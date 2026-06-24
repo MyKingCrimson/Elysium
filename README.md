@@ -51,6 +51,17 @@ the viewer shows every connection on each entity's page, in both directions.
 
 ---
 
+## The map
+
+The **🗺️ Map** tab renders the hand-drawn map of Aster Eve
+(`static/aster-eve-map.jpg`) with interactive markers: gold dots for cities and
+settlements, teal diamonds for regions and seas. Hover a marker to see its name
+and hook; click it to jump to that entry. Marker positions live in the
+`map_x` / `map_y` columns (percent of width/height) on `locations` and
+`regions`, so adding a pin is just setting two numbers on a row.
+
+---
+
 ## Extending or editing the world
 
 The database is built from SQL files (the `.db` itself is gitignored and
@@ -97,9 +108,10 @@ python3 app.py --db other.db   # point at a different database
 ## Files
 
 ```
-schema.sql         table definitions (the shape of the world)
-elysium_seed.sql   the world of Elysium — all 250+ entries and their links
-build_db.py        builds elysium.db from the .sql files
-app.py             zero-dependency web viewer
-elysium.db         the built database (gitignored, rebuildable)
+schema.sql              table definitions (the shape of the world)
+elysium_seed.sql        the world of Elysium — all entries, links, map coords
+build_db.py             builds elysium.db from the .sql files
+app.py                  zero-dependency web viewer (browse, search, map)
+static/aster-eve-map.jpg  the world map, served by the /map view
+elysium.db              the built database (gitignored, rebuildable)
 ```

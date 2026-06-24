@@ -15,6 +15,7 @@ Options:
 """
 import argparse
 import html
+import mimetypes
 import os
 import sqlite3
 import urllib.parse
@@ -93,6 +94,29 @@ PAGE = """<!doctype html>
   .empty {{ color:var(--muted); font-style:italic; padding:40px; text-align:center; }}
   .crumb {{ color:var(--muted); font-size:14px; margin-bottom:14px; }}
   footer {{ text-align:center; color:var(--muted); font-size:12px; padding:30px; }}
+  nav.cats a.mapL {{ background:var(--accent); color:#1a1410; font-weight:bold; }}
+  .mapwrap {{ position:relative; width:100%; max-width:1400px; margin:0 auto;
+    border:1px solid var(--line); border-radius:10px; overflow:hidden; line-height:0; }}
+  .mapwrap img {{ width:100%; display:block; }}
+  .marker {{ position:absolute; transform:translate(-50%,-50%); width:14px; height:14px;
+    border-radius:50%; border:2px solid #1a1410; cursor:pointer; z-index:2;
+    box-shadow:0 0 0 2px rgba(0,0,0,.35); transition:transform .1s; }}
+  .marker.loc {{ background:var(--accent); }}
+  .marker.reg {{ background:var(--accent2); width:13px; height:13px; border-radius:3px;
+    transform:translate(-50%,-50%) rotate(45deg); z-index:1; opacity:.85; }}
+  .marker:hover {{ transform:translate(-50%,-50%) scale(1.45); z-index:5; }}
+  .marker.reg:hover {{ transform:translate(-50%,-50%) rotate(45deg) scale(1.45); z-index:5; }}
+  .marker .lab {{ position:absolute; left:50%; bottom:160%; transform:translateX(-50%);
+    white-space:nowrap; background:rgba(20,17,15,.94); color:var(--ink); border:1px solid var(--line);
+    padding:3px 8px; border-radius:5px; font-size:13px; line-height:1.3; opacity:0; pointer-events:none;
+    transition:opacity .12s; }}
+  .marker.reg .lab {{ transform:translateX(-50%) rotate(-45deg); }}
+  .marker:hover .lab {{ opacity:1; }}
+  .maplegend {{ text-align:center; color:var(--muted); font-size:14px; margin:14px 0 4px; }}
+  .maplegend .dot {{ display:inline-block; width:11px; height:11px; border-radius:50%;
+    background:var(--accent); border:1px solid #000; vertical-align:middle; margin:0 4px 0 14px; }}
+  .maplegend .sq {{ display:inline-block; width:10px; height:10px; background:var(--accent2);
+    border:1px solid #000; transform:rotate(45deg); vertical-align:middle; margin:0 6px 0 14px; }}
 </style></head>
 <body>
 <header>
@@ -137,6 +161,22 @@ class World:
         with self.conn() as c:
             return c.execute(f"SELECT * FROM {table} WHERE id=?", (rid,)).fetchone()
 
+    def map_markers(self):
+        """Locations and regions that carry map coordinates, for the /map view."""
+        out = []
+        with self.conn() as c:
+            for table in ("regions", "locations"):
+                try:
+                    rows = c.execute(
+                        f"SELECT id, name, summary, map_x, map_y FROM {table} "
+                        f"WHERE map_x IS NOT NULL AND map_y IS NOT NULL").fetchall()
+                except sqlite3.OperationalError:
+                    continue
+                for r in rows:
+                    out.append((table, r["id"], r["name"], r["summary"],
+                                r["map_x"], r["map_y"]))
+        return out
+
     def relationships(self, table, rid):
         with self.conn() as c:
             out = []
@@ -177,8 +217,9 @@ class World:
 
 
 def nav_html():
-    parts = [f'<a href="/list?type={t}">{m["icon"]} {esc(m["label"])}</a>'
-             for t, m in CATEGORIES.items()]
+    parts = ['<a class="mapL" href="/map">🗺️ Map</a>']
+    parts += [f'<a href="/list?type={t}">{m["icon"]} {esc(m["label"])}</a>'
+              for t, m in CATEGORIES.items()]
     return "".join(parts)
 
 
@@ -204,6 +245,38 @@ def page_home(world):
     body = ('<h2>The World of Elysium</h2>'
             f'<div class="home-grid">{"".join(cards)}</div>')
     return render(world, "Home", body)
+
+
+MAP_IMAGE = "/static/aster-eve-map.jpg"
+
+
+def page_map(world):
+    markers = world.map_markers()
+    if not markers:
+        body = ('<h2>🗺️ The Continent of Aster Eve</h2>'
+                '<div class="empty">No mapped places yet. Add map_x / map_y '
+                'coordinates to regions and locations to pin them here.</div>')
+        return render(world, "Map", body)
+    pins = []
+    for table, rid, name, summary, x, y in markers:
+        cls = "reg" if table == "regions" else "loc"
+        kind = "Region" if table == "regions" else "Location"
+        lab = f'<span class="lab"><b>{esc(name)}</b>'
+        if summary:
+            lab += f'<br><span style="color:var(--muted)">{esc(summary)}</span>'
+        lab += '</span>'
+        pins.append(
+            f'<a class="marker {cls}" style="left:{x}%;top:{y}%" '
+            f'href="/entity?type={table}&id={rid}" title="{esc(name)} ({kind})">{lab}</a>')
+    body = (
+        '<h2>🗺️ The Continent of Aster Eve</h2>'
+        '<div class="maplegend">'
+        '<span class="dot"></span> cities &amp; settlements'
+        '<span class="sq"></span> regions &amp; seas'
+        ' &nbsp;·&nbsp; hover to name, click to open</div>'
+        f'<div class="mapwrap"><img src="{MAP_IMAGE}" alt="Map of Aster Eve">'
+        f'{"".join(pins)}</div>')
+    return render(world, "Map", body)
 
 
 def page_list(world, table):
@@ -324,6 +397,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _send_static(self, path):
+        """Serve a file from the static/ directory (no path traversal)."""
+        static_dir = os.path.join(ROOT, "static")
+        safe = os.path.normpath(os.path.join(static_dir, path.lstrip("/")))
+        if not safe.startswith(static_dir) or not os.path.isfile(safe):
+            self._send('<div class="empty">Not found.</div>', 404)
+            return
+        ctype = mimetypes.guess_type(safe)[0] or "application/octet-stream"
+        with open(safe, "rb") as fh:
+            data = fh.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
@@ -331,6 +421,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 self._send(page_home(self.world))
+            elif path == "/map":
+                self._send(page_map(self.world))
+            elif path.startswith("/static/"):
+                self._send_static(path[len("/static/"):])
             elif path == "/list":
                 self._send(page_list(self.world, qs.get("type", [""])[0]))
             elif path == "/entity":

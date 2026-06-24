@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS regions (
     summary     TEXT,                     -- one-line hook
     description TEXT,                     -- full lore
     parent_id   INTEGER REFERENCES regions(id) ON DELETE SET NULL,  -- sub-regions
+    map_x       REAL,                     -- marker position on the world map, % of width
+    map_y       REAL,                     -- marker position on the world map, % of height
     created_at  TEXT    DEFAULT (datetime('now'))
 );
 
@@ -39,6 +41,8 @@ CREATE TABLE IF NOT EXISTS locations (
     ruler       TEXT,                     -- quick free-text; link via relationships for detail
     summary     TEXT,
     description TEXT,
+    map_x       REAL,                     -- marker position on the world map, % of width
+    map_y       REAL,                     -- marker position on the world map, % of height
     created_at  TEXT    DEFAULT (datetime('now'))
 );
 

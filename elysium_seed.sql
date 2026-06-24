@@ -667,3 +667,34 @@ INSERT INTO entity_tags (tag_id, entity_type, entity_id) VALUES
  (8, 'deities', 5), (8, 'locations', 8), (8, 'items', 5),
  (9, 'species', 7), (9, 'species', 8), (9, 'characters', 6), (9, 'characters', 7), (9, 'deities', 22),
  (10, 'factions', 1), (10, 'items', 13), (10, 'deities', 12);
+
+-- ----------------------------------------------------------------------------
+--  MAP COORDINATES — marker positions on the Aster Eve map (% of width/height)
+--  Used by the /map view. Calibrated against static/aster-eve-map.jpg.
+-- ----------------------------------------------------------------------------
+UPDATE locations SET map_x = 26, map_y = 28 WHERE id = 2;   -- Astorre City
+UPDATE locations SET map_x = 39, map_y = 43 WHERE id = 1;   -- Auramvale
+UPDATE locations SET map_x = 30, map_y = 47 WHERE id = 3;   -- Vessina Sangrata
+UPDATE locations SET map_x = 37, map_y = 58 WHERE id = 4;   -- Lumengard
+UPDATE locations SET map_x = 34, map_y = 64 WHERE id = 20;  -- The Wall of Light
+UPDATE locations SET map_x = 46, map_y = 63 WHERE id = 5;   -- Arrendell
+UPDATE locations SET map_x = 81, map_y = 79 WHERE id = 6;   -- The City of Kairos
+UPDATE locations SET map_x = 52, map_y = 16 WHERE id = 7;   -- AshenFell
+UPDATE locations SET map_x = 53, map_y = 34 WHERE id = 8;   -- Siren's End
+UPDATE locations SET map_x = 32, map_y = 38 WHERE id = 11;  -- Brewham
+UPDATE locations SET map_x = 40, map_y = 52 WHERE id = 10;  -- Hearthholm
+UPDATE locations SET map_x = 28, map_y = 21 WHERE id = 12;  -- Houlgate
+UPDATE locations SET map_x = 26, map_y = 5  WHERE id = 15;  -- Coppmansthorpe
+UPDATE locations SET map_x = 40, map_y = 7  WHERE id = 16;  -- Yaegnte
+UPDATE locations SET map_x = 45, map_y = 6  WHERE id = 17;  -- Onsrun
+UPDATE locations SET map_x = 13, map_y = 22 WHERE id = 13;  -- Dalbry
+UPDATE locations SET map_x = 20, map_y = 18 WHERE id = 14;  -- Axholm
+UPDATE locations SET map_x = 8,  map_y = 33 WHERE id = 23;  -- The Bound Isle
+
+UPDATE regions SET map_x = 40, map_y = 42 WHERE id = 2;   -- The Orchard
+UPDATE regions SET map_x = 33, map_y = 17 WHERE id = 3;   -- The Asthopholes Colum
+UPDATE regions SET map_x = 40, map_y = 6  WHERE id = 4;   -- Beleth
+UPDATE regions SET map_x = 72, map_y = 48 WHERE id = 5;   -- The Sunless Sea
+UPDATE regions SET map_x = 60, map_y = 82 WHERE id = 6;   -- The Sunless Wastes
+UPDATE regions SET map_x = 35, map_y = 80 WHERE id = 7;   -- The Valley of Amaria
+UPDATE regions SET map_x = 56, map_y = 36 WHERE id = 12;  -- The Cradle
