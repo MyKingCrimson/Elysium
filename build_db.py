@@ -19,7 +19,7 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(ROOT, "elysium.db")
 SCHEMA = os.path.join(ROOT, "schema.sql")
-DEFAULT_SEEDS = ["seed_example.sql"]  # applied unless --no-seed
+DEFAULT_SEEDS = ["elysium_seed.sql"]  # applied unless --no-seed
 
 
 def apply_sql_file(conn, path):

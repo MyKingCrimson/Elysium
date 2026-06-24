@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS factions (
     kind         TEXT,                    -- kingdom / guild / cult / order / clan
     alignment    TEXT,                    -- freeform: "lawful", "zealous", etc.
     headquarters INTEGER REFERENCES locations(id) ON DELETE SET NULL,
+    parent_id    INTEGER REFERENCES factions(id) ON DELETE SET NULL,  -- sub-houses, sub-cults
     summary      TEXT,
     description  TEXT,
     created_at   TEXT    DEFAULT (datetime('now'))
@@ -92,8 +93,11 @@ CREATE TABLE IF NOT EXISTS deities (
     id          INTEGER PRIMARY KEY,
     name        TEXT    NOT NULL UNIQUE,
     title       TEXT,
+    category    TEXT,                     -- Primordial / Nature God / Contemporary God /
+                                          -- Aspect / Calamity / Eldritch Entity / Outer God
     domain      TEXT,                     -- "war, fire", "the harvest"
     alignment   TEXT,
+    status      TEXT,                     -- active / fallen / hidden / departed / dead
     symbol      TEXT,
     summary     TEXT,
     description TEXT,

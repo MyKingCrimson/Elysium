@@ -1,13 +1,17 @@
 # ⚜ Elysium — World Database
 
-A self-contained database and browser for the homebrew world of **Elysium**.
-Zero dependencies — just Python 3 (standard library only). SQLite under the
-hood, with a small built-in web viewer so you can browse and search the whole
-world in a browser.
+A self-contained database and browser for the homebrew world of **Elysium**,
+the fractured continent of **Aster Eve**. Zero dependencies — just Python 3
+(standard library only). SQLite under the hood, with a small built-in web
+viewer so you can browse and search the whole world in a browser.
 
-> **Status:** the structure is built and working, seeded with a few clearly
-> marked *placeholder* entries so the viewer renders. The real Elysium lore
-> still needs to go in — see [Adding your lore](#adding-your-lore).
+> **Status:** fully built and **seeded with the world of Elysium**, drawn from
+> *The First Sourcebook* (Veshen Von Honenheim, 103rd year of the Aftermath).
+> 250+ entries: 12 regions, 23 cities and sites, 20 peoples and great
+> creatures, the full divine hierarchy of 25 gods, 30 factions and houses,
+> 18 figures of note, 14 artifacts, 12 traditions of magic, and a 21-event
+> timeline from the Creator's departure to the Carriage's arrival at
+> Hearthholm — woven together by 65 relationships.
 
 ---
 
@@ -47,31 +51,35 @@ the viewer shows every connection on each entity's page, in both directions.
 
 ---
 
-## Adding your lore
+## Extending or editing the world
 
 The database is built from SQL files (the `.db` itself is gitignored and
-always rebuildable). To put your own world in:
+always rebuildable). The world lives in **`elysium_seed.sql`**.
 
-1. **Wipe the placeholder data** and start clean:
-   ```bash
-   python3 build_db.py --fresh --no-seed
-   ```
-2. **Write your lore** as a SQL file (e.g. `my_lore.sql`) following the same
-   `INSERT` style as `seed_example.sql`, then load it:
-   ```bash
-   python3 build_db.py --fresh --seed my_lore.sql
-   ```
+- **To add or change lore:** edit `elysium_seed.sql` (follow the existing
+  `INSERT` style — it's grouped by table with stable numeric ids), then rebuild:
+  ```bash
+  python3 build_db.py --fresh
+  ```
+- **To start from an empty world** (schema only, no entries):
+  ```bash
+  python3 build_db.py --fresh --no-seed
+  ```
+- **To layer extra lore** on top from another file:
+  ```bash
+  python3 build_db.py --fresh --seed my_additions.sql
+  ```
 
-Or — easiest — **just paste your notes to Claude** and have it generate the
-seed file for you from your descriptions. That's the intended workflow: you
-describe Elysium, the database gets written for you.
+Or — easiest — **just describe the new lore to Claude** and have it write the
+SQL for you. That's the intended workflow: you describe Elysium, the database
+gets written for you.
 
 ---
 
 ## Build script options
 
 ```bash
-python3 build_db.py            # schema + example seed
+python3 build_db.py            # schema + the Elysium seed
 python3 build_db.py --fresh    # delete and rebuild from scratch
 python3 build_db.py --no-seed  # schema only, empty world
 python3 build_db.py --seed FILE  # apply an extra seed file (repeatable)
@@ -90,7 +98,7 @@ python3 app.py --db other.db   # point at a different database
 
 ```
 schema.sql         table definitions (the shape of the world)
-seed_example.sql   placeholder demo data — REPLACE with your lore
+elysium_seed.sql   the world of Elysium — all 250+ entries and their links
 build_db.py        builds elysium.db from the .sql files
 app.py             zero-dependency web viewer
 elysium.db         the built database (gitignored, rebuildable)

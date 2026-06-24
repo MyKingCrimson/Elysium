@@ -31,7 +31,7 @@ CATEGORIES = {
     "species":       {"label": "Species",       "icon": "🧬", "card": ["lifespan"]},
     "factions":      {"label": "Factions",      "icon": "⚔️", "card": ["kind", "alignment"]},
     "characters":    {"label": "Characters",    "icon": "👤", "card": ["title", "status"]},
-    "deities":       {"label": "Deities",       "icon": "✨", "card": ["title", "domain"]},
+    "deities":       {"label": "Deities",       "icon": "✨", "card": ["category", "domain"]},
     "magic_systems": {"label": "Magic",         "icon": "🔮", "card": ["source"]},
     "items":         {"label": "Items",         "icon": "🗡️", "card": ["kind", "rarity"]},
     "events":        {"label": "Timeline",      "icon": "⏳", "card": ["era", "year_label"]},
@@ -249,8 +249,11 @@ def page_entity(world, table, rid):
         "region_id": "regions", "parent_id": "regions", "homeland_id": "regions",
         "species_id": "species", "faction_id": "factions",
         "location_id": "locations", "headquarters": "locations",
-        "owner_id": "characters",
+        "owner_id": "characters", "parent_id": None,  # resolved per-table below
     }
+    # parent_id points back at the same table the row lives in
+    if "parent_id" in row.keys():
+        fk_targets["parent_id"] = table
     fields = []
     for key in row.keys():
         if key in SKIP_FIELDS or row[key] in (None, ""):
