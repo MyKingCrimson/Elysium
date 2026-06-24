@@ -1,0 +1,11 @@
+# The database is always rebuildable from the tracked .sql files.
+elysium.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
