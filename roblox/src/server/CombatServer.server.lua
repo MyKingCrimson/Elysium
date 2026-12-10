@@ -13,7 +13,7 @@ local CFG = {
 	MaxResolve = 100, ResolveRegen = 22,
 	WalkSpeed = 16, BlockWalkSpeed = 8,
 	DefaultWeapon = "Sword",
-	ChainReset = 1.0, ChainEndRecovery = 0.6,
+	ChainReset = 0.7, ChainEndRecovery = 0.6,
 	ParryWindow = 0.2, ParryPoiseDamage = 40, ParryRefund = 20, ParryStagger = 0.6, ParryLockout = 0.5,
 	BlockChip = 0.2,
 	HitStun = 0.35,
@@ -157,6 +157,8 @@ end
 local function stun(f, duration, kind)
 	cancelSwing(f)
 	f.attackToken += 1 -- cancels any wind-up
+	f.chain = 0
+	f.buffered = nil
 	f.blocking = false
 	setState(f, "stunned")
 	setTell(f, kind or "Stunned", duration)
@@ -239,8 +241,45 @@ local function findTargets(attacker, range, cone)
 	return results
 end
 
-local function resolveHit(attacker, kind)
-	local atk = WEAPONS[attacker.weapon][kind]
+-- The last hit of a light chain is the finisher: Light values with the
+-- weapon's Finisher values on top.
+local function getAttack(weapon, kind, finisher)
+	local atk = weapon[kind]
+	if not (finisher and weapon.Finisher) then return atk end
+	local merged = table.clone(atk)
+	for k, v in pairs(weapon.Finisher) do merged[k] = v end
+	merged.Finisher = true
+	return merged
+end
+
+-- Pushes a fighter away from the attacker. Players own their character's
+-- physics, so their client applies the push; the server pushes NPCs.
+local function knockback(attacker, target, atk)
+	local offset = target.root.Position - attacker.root.Position
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local dir = flat.Magnitude > 0.1 and flat.Unit or attacker.root.CFrame.LookVector
+	local vel = dir * atk.Knockback + Vector3.new(0, atk.Lift, 0)
+	if target.player then
+		remote:FireClient(target.player, "Knockback", vel)
+	else
+		local root = target.root
+		local start = now()
+		local first = true
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			if now() - start > 0.18 or not root.Parent then
+				conn:Disconnect()
+				return
+			end
+			local y = first and vel.Y or root.AssemblyLinearVelocity.Y
+			first = false
+			root.AssemblyLinearVelocity = Vector3.new(vel.X, y, vel.Z)
+		end)
+	end
+	remote:FireAllClients("Pushed", target.char, attacker.char)
+end
+
+local function resolveHit(attacker, kind, atk)
 	for _, target in ipairs(findTargets(attacker, atk.Range, atk.Cone)) do
 		local t = now()
 		if target.state == "downed" then
@@ -269,32 +308,48 @@ local function resolveHit(attacker, kind)
 				stun(target, CFG.GuardBreakStun)
 				remote:FireAllClients("GuardBreak", target.char)
 			end
+			-- a blocked finisher still shoves the defender out of range
+			if atk.Finisher and target.state ~= "downed" then knockback(attacker, target, atk) end
 		else
 			local dmg = atk.Damage
 			if t < target.guardBrokenUntil then dmg *= CFG.GuardBreakBonus end
 			applyDamage(target, dmg)
 			if target.state ~= "downed" then
-				local tw = WEAPONS[target.weapon]
-				local armored = target.state == "windup" and tw and tw[target.attackKind] and tw[target.attackKind].HyperArmor
-				if not armored then stun(target, CFG.HitStun) end
+				if atk.Finisher then
+					-- the finisher breaks hyper armor and sends the target flying
+					stun(target, atk.Stun)
+					knockback(attacker, target, atk)
+				else
+					local tw = WEAPONS[target.weapon]
+					local armored = target.state == "windup" and tw and tw[target.attackKind] and tw[target.attackKind].HyperArmor
+					if not armored then stun(target, CFG.HitStun) end
+				end
 			end
 			remote:FireAllClients("Hit", target.char)
 		end
 	end
 end
 
-local function attack(f, kind)
+local attack
+function attack(f, kind)
 	local weapon = WEAPONS[f.weapon]
-	local atk = weapon[kind]
+	if (f.state == "windup" or f.state == "recovery") and f.player then
+		-- buffer a click made during a swing so combos flow without perfect timing
+		f.buffered, f.bufferedAt = kind, now()
+		return
+	end
 	if f.state ~= "idle" or f.blocking then return end
-	if f.resolve < atk.Cost then return end
+	if f.resolve < weapon[kind].Cost then return end
 	local t = now()
 	if kind == "Light" then
-		if t - f.lastAttackAt > CFG.ChainReset then f.chain = 0 end
+		-- the next light must come soon after the last one recovers
+		if t > (f.chainExpires or 0) then f.chain = 0 end
 		f.chain += 1
 	else
 		f.chain = 0
 	end
+	local finisher = kind == "Light" and f.chain >= weapon.Chain
+	local atk = getAttack(weapon, kind, finisher)
 	f.lastAttackAt = t
 	f.resolve -= atk.Cost
 	f.attackToken += 1
@@ -304,28 +359,36 @@ local function attack(f, kind)
 	setState(f, "windup")
 	setTell(f, kind, atk.Windup)
 	local recoveryTime = atk.Recovery
-	if kind == "Light" and f.chain >= weapon.Chain then recoveryTime = math.max(recoveryTime, CFG.ChainEndRecovery) end
+	if finisher then recoveryTime = math.max(recoveryTime, CFG.ChainEndRecovery) end
 	remote:FireAllClients("Swing", f.char, f.weapon, kind, f.chain, atk.Windup, recoveryTime)
 
 	task.delay(atk.Windup, function()
 		if f.attackToken ~= token or f.state ~= "windup" then return end
-		resolveHit(f, kind)
+		resolveHit(f, kind, atk)
 		if f.attackToken ~= token then return end -- got parried
 		setState(f, "recovery")
 		local recovery = recoveryTime
-		if kind == "Light" and f.chain >= weapon.Chain then f.chain = 0 end
+		if finisher then f.chain = 0 end
 		task.delay(recovery, function()
-			if f.attackToken == token and f.state == "recovery" then setState(f, "idle") end
+			if f.attackToken == token and f.state == "recovery" then
+				setState(f, "idle")
+				f.chainExpires = now() + CFG.ChainReset
+				local buffered = f.buffered
+				f.buffered = nil
+				if buffered and now() - f.bufferedAt < 0.8 then attack(f, buffered) end
+			end
 		end)
 	end)
 end
 
 local function feint(f)
 	if f.state ~= "windup" or f.attackKind ~= "Light" then return end
+	if f.chain >= WEAPONS[f.weapon].Chain then return end -- the finisher cannot be feinted
 	if now() - f.windupStart > WEAPONS[f.weapon].Light.Windup * CFG.FeintWindowRatio then return end
 	if f.resolve < CFG.FeintCost then return end
 	f.resolve -= CFG.FeintCost
 	cancelSwing(f)
+	f.buffered = nil
 	f.attackToken += 1
 	setTell(f, nil)
 	setState(f, "idle")
@@ -432,6 +495,7 @@ local function spawnDummy(position)
 	model:PivotTo(CFrame.new(position))
 	model.Parent = workspace
 	local f = register(model, nil)
+	pcall(function() f.root:SetNetworkOwner(nil) end)
 	dummyWeaponIndex = dummyWeaponIndex % #WEAPONS.Order + 1
 	f.weapon = WEAPONS.Order[dummyWeaponIndex]
 	giveWeapon(model, f.weapon)
@@ -468,7 +532,14 @@ local function spawnDummy(position)
 						if roll < 0.2 then
 							attack(f, "Heavy")
 						elseif roll < 0.7 then
-							attack(f, "Light")
+							-- a light combo: sometimes one hit, sometimes the full chain
+							local hits = math.random() < 0.5 and WEAPONS[f.weapon].Chain or math.random(1, 3)
+							for _ = 1, hits do
+								attack(f, "Light")
+								if f.state ~= "windup" then break end
+								repeat task.wait(0.05) until f.state ~= "windup" and f.state ~= "recovery"
+								if f.state ~= "idle" or not model.Parent then break end
+							end
 						elseif roll < 0.85 then
 							blockStart(f)
 							task.delay(0.8, function() blockEnd(f) end)

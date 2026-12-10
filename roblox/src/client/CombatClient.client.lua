@@ -1,7 +1,8 @@
 -- Elysium: Ringbearers — Milestone 1 combat prototype (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts.
 -- Controls: 1-4 = switch weapon (Dagger, Sword, Spear, Greataxe)
---           Left click = light attack chain   R = heavy attack
+--           Left click = light combo (4 hits, dagger 5; the last hit
+--             is a pushback finisher)   R = heavy attack
 --           Right click = feint (early in a light wind-up)
 --           F (hold) = block, tap just before a hit = parry
 --           Q = dodge (in the direction you are moving)
@@ -11,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims"))
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CombatRemote")
@@ -88,7 +90,7 @@ help.TextSize = 13
 help.TextColor3 = Color3.new(1, 1, 1)
 help.TextXAlignment = Enum.TextXAlignment.Left
 help.TextYAlignment = Enum.TextYAlignment.Top
-local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB light chain   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dodge   Shift-lock recommended\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
+local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB combo (last hit pushes)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dodge   Shift-lock recommended\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
 help.Text = HELP_TEXT
 help.Parent = gui
 
@@ -139,41 +141,11 @@ game:GetService("RunService").RenderStepped:Connect(refresh)
 
 ---------------------------------------------------------------------------
 -- Procedural weapon animations
--- Poses rotate the R15 joints (degrees: x = raise forward, z = swing
--- sideways, y = twist). Every client animates every character locally, so
--- nothing needs uploading to Roblox. Swap for real animation assets later.
+-- Poses live in ReplicatedStorage.WeaponAnims. Each swing has three keyframes
+-- (wind, hit, follow) for arms, waist, hips and knees. Every client animates
+-- every character locally, so nothing needs uploading to Roblox.
 ---------------------------------------------------------------------------
-local JOINTS = {
-	RS = { "RightUpperArm", "RightShoulder" }, RE = { "RightLowerArm", "RightElbow" },
-	RW = { "RightHand", "RightWrist" }, LS = { "LeftUpperArm", "LeftShoulder" },
-	LE = { "LeftLowerArm", "LeftElbow" }, W = { "UpperTorso", "Waist" },
-}
-
-local GUARD = {
-	Dagger = { RS = { 20, 0, 0 }, RE = { 50, 0, 0 }, RW = { -20, 0, 0 } },
-	Sword = { RS = { 25, 0, 5 }, RE = { 55, 0, 0 } },
-	Spear = { RS = { 30, 0, 10 }, RE = { 70, 0, 0 }, LS = { 60, 0, -25 }, LE = { 45, 0, 0 } },
-	Greataxe = { RS = { 20, 0, 0 }, RE = { 60, 0, 0 }, LS = { 45, 0, -25 }, LE = { 55, 0, 0 } },
-}
-
-local ANIMS = {
-	DaggerSlashA = { windup = { RS = { 70, 0, 50 }, RE = { 60, 0, 0 }, W = { 0, 20, 0 } }, strike = { RS = { 70, 0, -40 }, RE = { 20, 0, 0 }, W = { 0, -20, 0 } } },
-	DaggerSlashB = { windup = { RS = { 100, 0, -30 }, RE = { 70, 0, 0 }, W = { 0, -15, 0 } }, strike = { RS = { 50, 0, 40 }, RE = { 10, 0, 0 }, W = { 0, 20, 0 } } },
-	DaggerStab = { windup = { RS = { 40, 0, 20 }, RE = { 110, 0, 0 }, W = { 0, 30, 0 } }, strike = { RS = { 90, 0, 0 }, RE = { 0, 0, 0 }, W = { 0, -25, 0 } } },
-	SlashDown = { windup = { RS = { 150, 0, 40 }, RE = { 40, 0, 0 }, W = { 0, 25, 0 } }, strike = { RS = { 30, 0, -40 }, RE = { 10, 0, 0 }, W = { 0, -25, 0 } } },
-	SlashAcross = { windup = { RS = { 90, 0, 80 }, RE = { 30, 0, 0 }, W = { 0, 35, 0 } }, strike = { RS = { 90, 0, -60 }, RE = { 10, 0, 0 }, W = { 0, -35, 0 } } },
-	Overhead = { windup = { RS = { 170, 0, 10 }, RE = { 70, 0, 0 }, W = { -15, 0, 0 } }, strike = { RS = { 40, 0, 0 }, RE = { 5, 0, 0 }, W = { 20, 0, 0 } } },
-	Thrust = { windup = { RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, LS = { 55, 0, -10 }, LE = { 70, 0, 0 }, W = { 0, 30, 0 } },
-		strike = { RS = { 85, 0, 0 }, RE = { 5, 0, 0 }, LS = { 80, 0, -20 }, LE = { 20, 0, 0 }, W = { 0, -20, 0 } } },
-	LungeThrust = { windup = { RS = { 35, 0, 25 }, RE = { 120, 0, 0 }, LS = { 50, 0, -10 }, LE = { 80, 0, 0 }, W = { -10, 45, 0 } },
-		strike = { RS = { 90, 0, 0 }, RE = { 0, 0, 0 }, LS = { 85, 0, -25 }, LE = { 10, 0, 0 }, W = { 15, -30, 0 } } },
-	AxeSweepA = { windup = { RS = { 80, 0, 90 }, RE = { 40, 0, 0 }, LS = { 80, 0, 10 }, LE = { 60, 0, 0 }, W = { 0, 60, 0 } },
-		strike = { RS = { 80, 0, -50 }, RE = { 10, 0, 0 }, LS = { 70, 0, -60 }, LE = { 20, 0, 0 }, W = { 0, -50, 0 } } },
-	AxeSweepB = { windup = { RS = { 80, 0, -40 }, RE = { 30, 0, 0 }, LS = { 80, 0, -70 }, LE = { 40, 0, 0 }, W = { 0, -50, 0 } },
-		strike = { RS = { 80, 0, 80 }, RE = { 10, 0, 0 }, LS = { 80, 0, 20 }, LE = { 20, 0, 0 }, W = { 0, 50, 0 } } },
-	AxeOverhead = { windup = { RS = { 175, 0, 0 }, RE = { 80, 0, 0 }, LS = { 170, 0, 0 }, LE = { 80, 0, 0 }, W = { -25, 0, 0 } },
-		strike = { RS = { 50, 0, 0 }, RE = { 10, 0, 0 }, LS = { 55, 0, 0 }, LE = { 10, 0, 0 }, W = { 35, 0, 0 } } },
-}
+local RunService = game:GetService("RunService")
 
 local rigs = {}
 
@@ -185,7 +157,7 @@ local function getRig(char)
 	local r = rigs[char]
 	if r then return r end
 	r = { joints = {}, token = 0, weapon = nil }
-	for key, j in pairs(JOINTS) do
+	for key, j in pairs(ANIM.Joints) do
 		local part = char:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
 		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
@@ -202,13 +174,13 @@ local function getRig(char)
 	return r
 end
 
+local ZERO = { 0, 0, 0 }
 local function applyPose(char, poseTable, duration, style, direction)
 	local r = getRig(char)
 	local t = os.clock()
 	for key, js in pairs(r.joints) do
-		local a = poseTable[key] or { 0, 0, 0 }
 		js.from = js.cur
-		js.to = CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))
+		js.to = ANIM.toJoint(js.joint, poseTable[key] or ZERO)
 		js.t0 = t
 		js.dur = math.max(duration, 0.01)
 		js.style = style or Enum.EasingStyle.Quad
@@ -216,7 +188,7 @@ local function applyPose(char, poseTable, duration, style, direction)
 	end
 end
 
-game:GetService("RunService").PreSimulation:Connect(function()
+RunService.PreSimulation:Connect(function()
 	local t = os.clock()
 	for _, r in pairs(rigs) do
 		for _, js in pairs(r.joints) do
@@ -239,26 +211,59 @@ local function guard(char, duration)
 	local weapon = char:GetAttribute("Weapon")
 	local r = getRig(char)
 	r.weapon = weapon
-	applyPose(char, GUARD[weapon] or {}, duration or 0.25)
+	applyPose(char, ANIM.Guard[weapon] or {}, duration or 0.25)
+end
+
+-- Pushes your own character along a flat direction for a moment (you own
+-- your character's physics, so the push has to happen here).
+local function push(dir, speed, duration, lift)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local start = os.clock()
+	local first = true
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		if os.clock() - start > duration or not root.Parent then
+			conn:Disconnect()
+			return
+		end
+		local y = (first and lift) or root.AssemblyLinearVelocity.Y
+		first = false
+		root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, y, dir.Z * speed)
+	end)
 end
 
 local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	local data = WEAPONS[weaponName] and WEAPONS[weaponName][kind]
 	if not data then return end
 	local list = data.Anim
-	local anim = ANIMS[list[((math.max(chain, 1) - 1) % #list) + 1]]
+	local anim = ANIM.Swings[list[((math.max(chain, 1) - 1) % #list) + 1]]
 	if not anim then return end
 	local r = getRig(char)
 	r.token += 1
 	local token = r.token
-	applyPose(char, anim.windup, windup * 0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local strikeTime = math.min(0.1, windup * 0.4)
-	task.delay(windup - strikeTime * 0.6, function()
+	-- 1. wind up into the anticipation pose
+	applyPose(char, anim.wind, windup * 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	-- 2. snap into the strike so it lands exactly when the server resolves the hit
+	local snap = math.min(0.09, windup * 0.35)
+	task.delay(windup - snap, function()
 		if r.token ~= token then return end
-		applyPose(char, anim.strike, strikeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		task.delay(strikeTime + recovery * 0.4, function()
+		applyPose(char, anim.hit, snap, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if char == player.Character and root and (anim.lunge or 0) > 0 then
+			local look = root.CFrame.LookVector
+			push(Vector3.new(look.X, 0, look.Z).Unit, anim.lunge, snap + 0.08)
+		end
+		-- 3. follow through, then settle back into guard
+		task.delay(snap, function()
 			if r.token ~= token then return end
-			guard(char, recovery * 0.6 + 0.1)
+			local followTime = math.min(0.14, 0.06 + recovery * 0.25)
+			applyPose(char, anim.follow, followTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(followTime + recovery * 0.15, function()
+				if r.token ~= token then return end
+				guard(char, math.max(0.12, recovery * 0.7))
+			end)
 		end)
 	end)
 end
@@ -319,6 +324,13 @@ remote.OnClientEvent:Connect(function(event, a, b, ...)
 	elseif event == "Parry" then
 		if a == char then showPopup("PARRY!", Color3.new(1, 1, 1))
 		elseif b == char then showPopup("PARRIED", Color3.fromRGB(200, 120, 255)) end
+	elseif event == "Knockback" then
+		-- a finisher hit you: you are thrown back out of the combo
+		local flat = Vector3.new(a.X, 0, a.Z)
+		if flat.Magnitude > 0 then push(flat.Unit, flat.Magnitude, 0.2, a.Y) end
+		showPopup("PUSHED BACK", Color3.fromRGB(255, 170, 80))
+	elseif event == "Pushed" then
+		if b == char then showPopup("COMBO FINISHER!", Color3.fromRGB(255, 200, 60)) end
 	elseif event == "GuardBreak" then
 		if a == char then showPopup("GUARD BROKEN", Color3.fromRGB(255, 80, 80))
 		else showPopup("GUARD BREAK!", Color3.fromRGB(255, 200, 60)) end
