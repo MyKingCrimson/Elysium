@@ -1,6 +1,7 @@
 -- Elysium: Ringbearers — Milestone 1 combat prototype (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts.
--- Controls: Left click = light attack (chain of 4)   R = heavy attack
+-- Controls: 1-4 = switch weapon (Dagger, Sword, Spear, Greataxe)
+--           Left click = light attack chain   R = heavy attack
 --           Right click = feint (early in a light wind-up)
 --           F (hold) = block, tap just before a hit = parry
 --           Q = dodge (in the direction you are moving)
@@ -8,6 +9,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CombatRemote")
@@ -77,7 +80,7 @@ stateLabel.Parent = gui
 local help = Instance.new("TextLabel")
 help.AnchorPoint = Vector2.new(0, 1)
 help.Position = UDim2.new(0, 12, 1, -12)
-help.Size = UDim2.fromOffset(330, 112)
+help.Size = UDim2.fromOffset(330, 128)
 help.BackgroundTransparency = 0.5
 help.BackgroundColor3 = Color3.new(0, 0, 0)
 help.Font = Enum.Font.Gotham
@@ -85,7 +88,7 @@ help.TextSize = 13
 help.TextColor3 = Color3.new(1, 1, 1)
 help.TextXAlignment = Enum.TextXAlignment.Left
 help.TextYAlignment = Enum.TextYAlignment.Top
-local HELP_TEXT = "  LMB light (x4)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dodge   Shift-lock recommended\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
+local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB light chain   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dodge   Shift-lock recommended\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
 help.Text = HELP_TEXT
 help.Parent = gui
 
@@ -133,6 +136,148 @@ end
 
 game:GetService("RunService").RenderStepped:Connect(refresh)
 
+
+---------------------------------------------------------------------------
+-- Procedural weapon animations
+-- Poses rotate the R15 joints (degrees: x = raise forward, z = swing
+-- sideways, y = twist). Every client animates every character locally, so
+-- nothing needs uploading to Roblox. Swap for real animation assets later.
+---------------------------------------------------------------------------
+local JOINTS = {
+	RS = { "RightUpperArm", "RightShoulder" }, RE = { "RightLowerArm", "RightElbow" },
+	RW = { "RightHand", "RightWrist" }, LS = { "LeftUpperArm", "LeftShoulder" },
+	LE = { "LeftLowerArm", "LeftElbow" }, W = { "UpperTorso", "Waist" },
+}
+
+local GUARD = {
+	Dagger = { RS = { 20, 0, 0 }, RE = { 50, 0, 0 }, RW = { -20, 0, 0 } },
+	Sword = { RS = { 25, 0, 5 }, RE = { 55, 0, 0 } },
+	Spear = { RS = { 30, 0, 10 }, RE = { 70, 0, 0 }, LS = { 60, 0, -25 }, LE = { 45, 0, 0 } },
+	Greataxe = { RS = { 20, 0, 0 }, RE = { 60, 0, 0 }, LS = { 45, 0, -25 }, LE = { 55, 0, 0 } },
+}
+
+local ANIMS = {
+	DaggerSlashA = { windup = { RS = { 70, 0, 50 }, RE = { 60, 0, 0 }, W = { 0, 20, 0 } }, strike = { RS = { 70, 0, -40 }, RE = { 20, 0, 0 }, W = { 0, -20, 0 } } },
+	DaggerSlashB = { windup = { RS = { 100, 0, -30 }, RE = { 70, 0, 0 }, W = { 0, -15, 0 } }, strike = { RS = { 50, 0, 40 }, RE = { 10, 0, 0 }, W = { 0, 20, 0 } } },
+	DaggerStab = { windup = { RS = { 40, 0, 20 }, RE = { 110, 0, 0 }, W = { 0, 30, 0 } }, strike = { RS = { 90, 0, 0 }, RE = { 0, 0, 0 }, W = { 0, -25, 0 } } },
+	SlashDown = { windup = { RS = { 150, 0, 40 }, RE = { 40, 0, 0 }, W = { 0, 25, 0 } }, strike = { RS = { 30, 0, -40 }, RE = { 10, 0, 0 }, W = { 0, -25, 0 } } },
+	SlashAcross = { windup = { RS = { 90, 0, 80 }, RE = { 30, 0, 0 }, W = { 0, 35, 0 } }, strike = { RS = { 90, 0, -60 }, RE = { 10, 0, 0 }, W = { 0, -35, 0 } } },
+	Overhead = { windup = { RS = { 170, 0, 10 }, RE = { 70, 0, 0 }, W = { -15, 0, 0 } }, strike = { RS = { 40, 0, 0 }, RE = { 5, 0, 0 }, W = { 20, 0, 0 } } },
+	Thrust = { windup = { RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, LS = { 55, 0, -10 }, LE = { 70, 0, 0 }, W = { 0, 30, 0 } },
+		strike = { RS = { 85, 0, 0 }, RE = { 5, 0, 0 }, LS = { 80, 0, -20 }, LE = { 20, 0, 0 }, W = { 0, -20, 0 } } },
+	LungeThrust = { windup = { RS = { 35, 0, 25 }, RE = { 120, 0, 0 }, LS = { 50, 0, -10 }, LE = { 80, 0, 0 }, W = { -10, 45, 0 } },
+		strike = { RS = { 90, 0, 0 }, RE = { 0, 0, 0 }, LS = { 85, 0, -25 }, LE = { 10, 0, 0 }, W = { 15, -30, 0 } } },
+	AxeSweepA = { windup = { RS = { 80, 0, 90 }, RE = { 40, 0, 0 }, LS = { 80, 0, 10 }, LE = { 60, 0, 0 }, W = { 0, 60, 0 } },
+		strike = { RS = { 80, 0, -50 }, RE = { 10, 0, 0 }, LS = { 70, 0, -60 }, LE = { 20, 0, 0 }, W = { 0, -50, 0 } } },
+	AxeSweepB = { windup = { RS = { 80, 0, -40 }, RE = { 30, 0, 0 }, LS = { 80, 0, -70 }, LE = { 40, 0, 0 }, W = { 0, -50, 0 } },
+		strike = { RS = { 80, 0, 80 }, RE = { 10, 0, 0 }, LS = { 80, 0, 20 }, LE = { 20, 0, 0 }, W = { 0, 50, 0 } } },
+	AxeOverhead = { windup = { RS = { 175, 0, 0 }, RE = { 80, 0, 0 }, LS = { 170, 0, 0 }, LE = { 80, 0, 0 }, W = { -25, 0, 0 } },
+		strike = { RS = { 50, 0, 0 }, RE = { 10, 0, 0 }, LS = { 55, 0, 0 }, LE = { 10, 0, 0 }, W = { 35, 0, 0 } } },
+}
+
+local rigs = {}
+
+-- Each joint keeps an offset that eases from one pose to the next. Every frame,
+-- after the Animator has written its walk/idle pose, the offset is layered on
+-- top through Joint.Transform. This works for Motor6D and AnimationConstraint
+-- joints (new R15 rigs use AnimationConstraint, whose C0 is read-only).
+local function getRig(char)
+	local r = rigs[char]
+	if r then return r end
+	r = { joints = {}, token = 0, weapon = nil }
+	for key, j in pairs(JOINTS) do
+		local part = char:FindFirstChild(j[1])
+		local joint = part and part:FindFirstChild(j[2])
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+			r.joints[key] = {
+				joint = joint, from = CFrame.identity, to = CFrame.identity, cur = CFrame.identity,
+				t0 = 0, dur = 0.01, style = Enum.EasingStyle.Quad, dir = Enum.EasingDirection.Out,
+			}
+		end
+	end
+	rigs[char] = r
+	char.AncestryChanged:Connect(function(_, parent)
+		if not parent then rigs[char] = nil end
+	end)
+	return r
+end
+
+local function applyPose(char, poseTable, duration, style, direction)
+	local r = getRig(char)
+	local t = os.clock()
+	for key, js in pairs(r.joints) do
+		local a = poseTable[key] or { 0, 0, 0 }
+		js.from = js.cur
+		js.to = CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))
+		js.t0 = t
+		js.dur = math.max(duration, 0.01)
+		js.style = style or Enum.EasingStyle.Quad
+		js.dir = direction or Enum.EasingDirection.Out
+	end
+end
+
+game:GetService("RunService").PreSimulation:Connect(function()
+	local t = os.clock()
+	for _, r in pairs(rigs) do
+		for _, js in pairs(r.joints) do
+			local alpha = math.clamp((t - js.t0) / js.dur, 0, 1)
+			js.cur = js.from:Lerp(js.to, TweenService:GetValue(alpha, js.style, js.dir))
+			local joint = js.joint
+			local base = joint.Transform
+			-- If the Animator did not overwrite the joint this frame, start from
+			-- the base we used last frame so offsets do not stack up.
+			if js.lastWritten and base == js.lastWritten then base = js.lastBase end
+			local out = base * js.cur
+			js.lastBase = base
+			js.lastWritten = out
+			joint.Transform = out
+		end
+	end
+end)
+
+local function guard(char, duration)
+	local weapon = char:GetAttribute("Weapon")
+	local r = getRig(char)
+	r.weapon = weapon
+	applyPose(char, GUARD[weapon] or {}, duration or 0.25)
+end
+
+local function playSwing(char, weaponName, kind, chain, windup, recovery)
+	local data = WEAPONS[weaponName] and WEAPONS[weaponName][kind]
+	if not data then return end
+	local list = data.Anim
+	local anim = ANIMS[list[((math.max(chain, 1) - 1) % #list) + 1]]
+	if not anim then return end
+	local r = getRig(char)
+	r.token += 1
+	local token = r.token
+	applyPose(char, anim.windup, windup * 0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local strikeTime = math.min(0.1, windup * 0.4)
+	task.delay(windup - strikeTime * 0.6, function()
+		if r.token ~= token then return end
+		applyPose(char, anim.strike, strikeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.delay(strikeTime + recovery * 0.4, function()
+			if r.token ~= token then return end
+			guard(char, recovery * 0.6 + 0.1)
+		end)
+	end)
+end
+
+-- Put every armed character into its weapon's guard stance (covers the
+-- dummy, other players and respawns).
+task.spawn(function()
+	while true do
+		for _, model in ipairs(workspace:GetChildren()) do
+			local weapon = model:IsA("Model") and model:GetAttribute("Weapon")
+			if weapon and model:FindFirstChild("UpperTorso") then
+				local r = getRig(model)
+				if r.weapon ~= weapon then guard(model, 0.25) end
+			end
+		end
+		task.wait(0.5)
+	end
+end)
+
 ---------------------------------------------------------------------------
 -- Input
 ---------------------------------------------------------------------------
@@ -144,7 +289,7 @@ local function doDodge()
 	remote:FireServer("Dodge")
 end
 
-remote.OnClientEvent:Connect(function(event, a, b)
+remote.OnClientEvent:Connect(function(event, a, b, ...)
 	local char = player.Character
 	if event == "DodgeOk" then
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -162,6 +307,15 @@ remote.OnClientEvent:Connect(function(event, a, b)
 			end
 			root.AssemblyLinearVelocity = Vector3.new(dir.X * DODGE_SPEED, root.AssemblyLinearVelocity.Y, dir.Z * DODGE_SPEED)
 		end)
+	elseif event == "Swing" then
+		playSwing(a, b, ...)
+	elseif event == "SwingCancel" then
+		if a and a.Parent then
+			getRig(a).token += 1
+			guard(a, 0.2)
+		end
+	elseif event == "Equip" then
+		if a and a.Parent then guard(a, 0.25) end
 	elseif event == "Parry" then
 		if a == char then showPopup("PARRY!", Color3.new(1, 1, 1))
 		elseif b == char then showPopup("PARRIED", Color3.fromRGB(200, 120, 255)) end
@@ -183,6 +337,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		remote:FireServer("BlockStart")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
+	else
+		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
+		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
 	end
 end)
 

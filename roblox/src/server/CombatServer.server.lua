@@ -6,16 +6,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 
 local CFG = {
 	MaxPoise = 100, PoiseRegen = 30, PoiseRegenDelay = 1.5,
 	MaxResolve = 100, ResolveRegen = 22,
 	WalkSpeed = 16, BlockWalkSpeed = 8,
-	Attacks = {
-		Light = { Windup = 0.35, Recovery = 0.25, Damage = 8, Poise = 12, Range = 7, Cost = 0, HyperArmor = false },
-		Heavy = { Windup = 0.75, Recovery = 0.55, Damage = 18, Poise = 40, Range = 8, Cost = 15, HyperArmor = true },
-	},
-	ChainMax = 4, ChainReset = 1.0, ChainEndRecovery = 0.6,
+	DefaultWeapon = "Sword",
+	ChainReset = 1.0, ChainEndRecovery = 0.6,
 	ParryWindow = 0.2, ParryPoiseDamage = 40, ParryRefund = 20, ParryStagger = 0.6, ParryLockout = 0.5,
 	BlockChip = 0.2,
 	HitStun = 0.35,
@@ -72,23 +70,29 @@ local function flash(f, kind)
 	setTell(f, kind, 0.15)
 end
 
-local function giveWeapon(char)
+-- Grip sits in the palm; the weapon's +Y (blade) points forward out of the fist.
+local GRIP_OFFSET = CFrame.new(0, -0.25, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+
+local function giveWeapon(char, name)
+	local old = char:FindFirstChild("EquippedWeapon")
+	if old then old:Destroy() end
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
-	if not hand then return end
-	local blade = Instance.new("Part")
-	blade.Name = "Blade"
-	blade.Size = Vector3.new(0.25, 0.25, 4)
-	blade.Material = Enum.Material.Metal
-	blade.Color = Color3.fromRGB(190, 190, 200)
-	blade.CanCollide = false
-	blade.CanQuery = false
-	blade.Massless = true
-	blade.CFrame = hand.CFrame * CFrame.new(0, -0.3, -2)
-	local weld = Instance.new("WeldConstraint")
+	local folder = ReplicatedStorage:FindFirstChild("Weapons")
+	local template = folder and folder:FindFirstChild(name)
+	if not (hand and template) then return end
+	local model = template:Clone()
+	model.Name = "EquippedWeapon"
+	model:SetAttribute("WeaponName", name)
+	local grip = model.PrimaryPart or model:FindFirstChild("Grip")
+	model:PivotTo(hand.CFrame * GRIP_OFFSET)
+	local weld = Instance.new("Weld")
+	weld.Name = "GripWeld"
 	weld.Part0 = hand
-	weld.Part1 = blade
-	weld.Parent = blade
-	blade.Parent = char
+	weld.Part1 = grip
+	weld.C0 = GRIP_OFFSET
+	weld.Parent = grip
+	model.Parent = char
+	char:SetAttribute("Weapon", name)
 end
 
 local function register(char, player)
@@ -119,7 +123,8 @@ local function register(char, player)
 	char:SetAttribute("Poise", f.poise)
 	char:SetAttribute("Resolve", f.resolve)
 	char:SetAttribute("CombatState", "idle")
-	giveWeapon(char)
+	f.weapon = CFG.DefaultWeapon
+	giveWeapon(char, f.weapon)
 
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then fighters[char] = nil end
@@ -132,17 +137,25 @@ local function setState(f, state)
 	f.char:SetAttribute("CombatState", state)
 end
 
+local function cancelSwing(f)
+	if f.state == "windup" or f.state == "recovery" then
+		remote:FireAllClients("SwingCancel", f.char)
+	end
+end
+
 local function updateSpeed(f)
 	if f.state == "stunned" or f.state == "downed" then
 		f.hum.WalkSpeed = 0
 	elseif f.blocking then
 		f.hum.WalkSpeed = CFG.BlockWalkSpeed
 	else
-		f.hum.WalkSpeed = CFG.WalkSpeed
+		local w = WEAPONS[f.weapon]
+		f.hum.WalkSpeed = w and w.WalkSpeed or CFG.WalkSpeed
 	end
 end
 
 local function stun(f, duration, kind)
+	cancelSwing(f)
 	f.attackToken += 1 -- cancels any wind-up
 	f.blocking = false
 	setState(f, "stunned")
@@ -158,6 +171,7 @@ local function stun(f, duration, kind)
 end
 
 local function down(f)
+	cancelSwing(f)
 	f.attackToken += 1
 	f.blocking = false
 	f.hum.Health = 1
@@ -209,7 +223,7 @@ local function damagePoise(f, amount)
 	return f.poise <= 0
 end
 
-local function findTargets(attacker, range)
+local function findTargets(attacker, range, cone)
 	local results = {}
 	local origin = attacker.root.Position
 	local look = attacker.root.CFrame.LookVector
@@ -217,7 +231,7 @@ local function findTargets(attacker, range)
 		if f ~= attacker and char.Parent and f.state ~= "dead" then
 			local offset = f.root.Position - origin
 			local flat = Vector3.new(offset.X, 0, offset.Z)
-			if flat.Magnitude <= range and (flat.Magnitude < 1 or flat.Unit:Dot(look) > 0.35) then
+			if flat.Magnitude <= range and (flat.Magnitude < 1 or flat.Unit:Dot(look) > cone) then
 				table.insert(results, f)
 			end
 		end
@@ -226,8 +240,8 @@ local function findTargets(attacker, range)
 end
 
 local function resolveHit(attacker, kind)
-	local atk = CFG.Attacks[kind]
-	for _, target in ipairs(findTargets(attacker, atk.Range)) do
+	local atk = WEAPONS[attacker.weapon][kind]
+	for _, target in ipairs(findTargets(attacker, atk.Range, atk.Cone)) do
 		local t = now()
 		if target.state == "downed" then
 			if kind == "Heavy" then execute(target) end
@@ -260,7 +274,8 @@ local function resolveHit(attacker, kind)
 			if t < target.guardBrokenUntil then dmg *= CFG.GuardBreakBonus end
 			applyDamage(target, dmg)
 			if target.state ~= "downed" then
-				local armored = target.state == "windup" and target.attackKind == "Heavy"
+				local tw = WEAPONS[target.weapon]
+				local armored = target.state == "windup" and tw and tw[target.attackKind] and tw[target.attackKind].HyperArmor
 				if not armored then stun(target, CFG.HitStun) end
 			end
 			remote:FireAllClients("Hit", target.char)
@@ -269,7 +284,8 @@ local function resolveHit(attacker, kind)
 end
 
 local function attack(f, kind)
-	local atk = CFG.Attacks[kind]
+	local weapon = WEAPONS[f.weapon]
+	local atk = weapon[kind]
 	if f.state ~= "idle" or f.blocking then return end
 	if f.resolve < atk.Cost then return end
 	local t = now()
@@ -287,17 +303,17 @@ local function attack(f, kind)
 	f.windupStart = t
 	setState(f, "windup")
 	setTell(f, kind, atk.Windup)
+	local recoveryTime = atk.Recovery
+	if kind == "Light" and f.chain >= weapon.Chain then recoveryTime = math.max(recoveryTime, CFG.ChainEndRecovery) end
+	remote:FireAllClients("Swing", f.char, f.weapon, kind, f.chain, atk.Windup, recoveryTime)
 
 	task.delay(atk.Windup, function()
 		if f.attackToken ~= token or f.state ~= "windup" then return end
 		resolveHit(f, kind)
 		if f.attackToken ~= token then return end -- got parried
 		setState(f, "recovery")
-		local recovery = atk.Recovery
-		if kind == "Light" and f.chain >= CFG.ChainMax then
-			recovery = CFG.ChainEndRecovery
-			f.chain = 0
-		end
+		local recovery = recoveryTime
+		if kind == "Light" and f.chain >= weapon.Chain then f.chain = 0 end
 		task.delay(recovery, function()
 			if f.attackToken == token and f.state == "recovery" then setState(f, "idle") end
 		end)
@@ -306,9 +322,10 @@ end
 
 local function feint(f)
 	if f.state ~= "windup" or f.attackKind ~= "Light" then return end
-	if now() - f.windupStart > CFG.Attacks.Light.Windup * CFG.FeintWindowRatio then return end
+	if now() - f.windupStart > WEAPONS[f.weapon].Light.Windup * CFG.FeintWindowRatio then return end
 	if f.resolve < CFG.FeintCost then return end
 	f.resolve -= CFG.FeintCost
+	cancelSwing(f)
 	f.attackToken += 1
 	setTell(f, nil)
 	setState(f, "idle")
@@ -330,6 +347,15 @@ local function blockEnd(f)
 	f.blocking = false
 	setTell(f, nil)
 	updateSpeed(f)
+end
+
+local function equip(f, name)
+	if not WEAPONS[name] or f.state ~= "idle" or f.blocking or name == f.weapon then return end
+	f.weapon = name
+	f.chain = 0
+	giveWeapon(f.char, name)
+	updateSpeed(f)
+	remote:FireAllClients("Equip", f.char, name)
 end
 
 local function dodge(f)
@@ -358,6 +384,8 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		blockEnd(f)
 	elseif action == "Dodge" then
 		if dodge(f) then remote:FireClient(player, "DodgeOk") end
+	elseif action == "Equip" and typeof(arg) == "string" then
+		equip(f, arg)
 	end
 end)
 
@@ -391,6 +419,7 @@ end
 -- Training dummy: walks to the nearest player and attacks, so parry,
 -- dodge and feint can be practiced alone.
 ---------------------------------------------------------------------------
+local dummyWeaponIndex = 0
 local function spawnDummy(position)
 	local ok, model = pcall(function()
 		return Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
@@ -403,7 +432,11 @@ local function spawnDummy(position)
 	model:PivotTo(CFrame.new(position))
 	model.Parent = workspace
 	local f = register(model, nil)
-	f.hum.DisplayName = "Training Dummy"
+	dummyWeaponIndex = dummyWeaponIndex % #WEAPONS.Order + 1
+	f.weapon = WEAPONS.Order[dummyWeaponIndex]
+	giveWeapon(model, f.weapon)
+	updateSpeed(f)
+	f.hum.DisplayName = "Training Dummy (" .. f.weapon .. ")"
 
 	f.hum.Died:Connect(function()
 		task.wait(3)
@@ -425,7 +458,8 @@ local function spawnDummy(position)
 			if nearest and dist < 40 and f.state ~= "downed" and f.state ~= "stunned" then
 				local target = nearest.root.Position
 				f.root.CFrame = CFrame.lookAt(f.root.Position, Vector3.new(target.X, f.root.Position.Y, target.Z))
-				if dist > 5 then
+				local reach = math.max(4, WEAPONS[f.weapon].Light.Range - 1.5)
+				if dist > reach then
 					f.hum:MoveTo(target)
 				else
 					f.hum:MoveTo(f.root.Position)
