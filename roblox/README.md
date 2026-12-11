@@ -126,3 +126,32 @@ movement layer, so you can attack on the move.
 Hooks for later systems: `ServerStorage.GiveItem:Invoke(player, id, count)`,
 `ServerStorage.SetProficiency`, `ServerStorage.SetAttributePoints(player, "Strength", n)`.
 The look is defined in `ui/DESIGN.md`.
+
+## Grass
+
+Client-side grass that sways in the wind and parts around anyone walking
+through it (`src/shared/GrassSystem.lua` as `ReplicatedStorage.GrassSystem`,
+started by `src/client/GrassClient.client.lua` in StarterPlayerScripts). Install
+with `install/install_grass.lua` (paste into the command bar, Ctrl+Enter).
+
+- **Where it grows:** on Grass / LeafyGrass material and on green, flat-ish
+  parts (the map's terrain wedges), never on roads, walls, roofs, characters or
+  anything tagged or attributed `NoGrass`. Each player only builds the grass in
+  a circle around their own character (or the menu camera), in 16-stud chunks.
+- **Wind:** follows `workspace.GlobalWind` (falls back to a soft westerly):
+  a steady lean, rolling gusts that travel across the field, and a flutter.
+- **Walking through it:** players, NPCs, horses and any part tagged
+  `GrassPusher` fold the blades away from them; blades spring back over about
+  a second, leaving a short wake.
+- **Cost:** one `BulkMoveTo` per frame for every blade. Far chunks thin out and
+  shorten (no hard edge), near chunks animate every frame, middle ones every
+  other frame, far ones settle. Quality follows the player's graphics level
+  (Low 56 / Medium 76 / High 96 studs). Measured in Studio on Medium: about
+  2,400 blades at 1.2 ms a frame (up to about 2.5 ms while new chunks grow).
+- **Tuning:** every number is in `CFG` / `QUALITY` at the top of the module;
+  `Grass.setQuality("Low")` switches at runtime (hook for a Settings option).
+
+Approaches looked at first: SkinnedGrass (bone-driven skinned meshes, needs a
+rigged mesh made outside Studio, no license stated), boatbomber's WindShake (MIT,
+but only sways existing parts, no footsteps) and EditableMesh batching (new and
+memory-capped per client). Built from scratch instead, with no uploaded assets.
