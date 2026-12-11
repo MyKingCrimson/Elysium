@@ -20,6 +20,8 @@ local CFG = {
 	DodgeIFrames = 0.3, DodgeCooldown = 1.5, DodgeCost = 20,
 	FeintCost = 15, FeintWindowRatio = 0.7,
 	CancelCost = 10, -- extra resolve to dash- or jump-cancel a wind-up or recovery
+	DummyEngageTime = 20, -- a training dummy fights back this long after you last swing at it
+	DummyLeash = 40, -- and gives up once you are this far away
 	GuardBreakStun = 1.2, GuardBreakBonus = 1.5,
 	DownedTime = 20, ReviveHealthRatio = 0.3,
 	RingCracks = 5,
@@ -297,6 +299,10 @@ end
 local function resolveHit(attacker, kind, atk)
 	for _, target in ipairs(findTargets(attacker, atk.Range, atk.Cone)) do
 		local t = now()
+		-- swinging at a training dummy (hit, blocked or dodged) makes it fight back
+		if target.provoked and attacker.player then
+			target.provoked[attacker] = t + CFG.DummyEngageTime
+		end
 		if target.state == "downed" then
 			if kind == "Heavy" then execute(target) end
 		elseif t < target.iframesUntil then
@@ -542,8 +548,10 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 ---------------------------------------------------------------------------
--- Training dummy: walks to the nearest player and attacks, so parry,
--- dodge and feint can be practiced alone.
+-- Training dummy: stands at its post until a player swings at it, then
+-- walks to that player and attacks, so parry, dodge and feint can be
+-- practiced alone. It drops the fight after CFG.DummyEngageTime seconds
+-- without being swung at, or when the player leaves CFG.DummyLeash studs.
 ---------------------------------------------------------------------------
 local dummyWeaponIndex = 0
 local function spawnDummy(position)
@@ -561,6 +569,7 @@ local function spawnDummy(position)
 	model:PivotTo(CFrame.new(position))
 	model.Parent = workspace
 	local f = register(model, nil)
+	f.provoked = {} -- [player fighter] = engaged until (now())
 	pcall(function() f.root:SetNetworkOwner(nil) end)
 	dummyWeaponIndex = dummyWeaponIndex % #WEAPONS.Order + 1
 	f.weapon = WEAPONS.Order[dummyWeaponIndex]
@@ -578,14 +587,24 @@ local function spawnDummy(position)
 		while model.Parent and f.state ~= "dead" do
 			task.wait(0.25)
 			local nearest, dist
-			for _, p in ipairs(Players:GetPlayers()) do
-				local pf = p.Character and fighters[p.Character]
-				if pf and pf.state ~= "dead" then
-					local d = (pf.root.Position - f.root.Position).Magnitude
-					if not dist or d < dist then nearest, dist = pf, d end
+			local t = now()
+			for pf, untilT in pairs(f.provoked) do
+				local alive = pf.char.Parent and pf.state ~= "dead"
+				local d = alive and (pf.root.Position - f.root.Position).Magnitude
+				if not alive or t > untilT or d > CFG.DummyLeash then
+					f.provoked[pf] = nil
+				elseif not dist or d < dist then
+					nearest, dist = pf, d
 				end
 			end
-			if nearest and dist < 40 and f.state ~= "downed" and f.state ~= "stunned" then
+			if not nearest then
+				-- nobody engaged: walk back to the post and wait
+				local off = f.root.Position - position
+				if Vector3.new(off.X, 0, off.Z).Magnitude > 3 then
+					f.hum:MoveTo(position)
+				end
+			end
+			if nearest and dist < CFG.DummyLeash and f.state ~= "downed" and f.state ~= "stunned" then
 				local target = nearest.root.Position
 				f.root.CFrame = CFrame.lookAt(f.root.Position, Vector3.new(target.X, f.root.Position.Y, target.Z))
 				local reach = math.max(4, WEAPONS[f.weapon].Light.Range - 1.5)
@@ -620,4 +639,4 @@ end
 
 local spawnPoint = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 local base = spawnPoint and spawnPoint.Position or Vector3.new(0, 5, 0)
-spawnDummy(base + Vector3.new(0, 3, -15))
+spawnDummy(base + Vector3.new(0, 3, -25))
