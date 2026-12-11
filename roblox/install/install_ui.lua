@@ -1568,7 +1568,19 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, cc, d)
 		local s, t = from[b], to[d]
 		if not s then return end
 		local def = DEF[s.id]
-		if t and t.id == s.id and def and def.stack > 1 then
+		local stacking = t and t.id == s.id and def and def.stack > 1
+		-- does the held weapon leave the hotbar (packed away, or swapped out
+		-- for something that is not a weapon)?
+		local heldLeaves = not stacking and inv.active ~= 0 and (
+			(from == inv.bar and b == inv.active and to ~= inv.bar)
+			or (to == inv.bar and d == inv.active and from ~= inv.bar and not (def and def.kind == "weapon"))
+		)
+		if heldLeaves and not c.proficiencies.Fist then
+			notify(player, "Hold another weapon first. You have not learned to fight barehanded.")
+			sync(player)
+			return
+		end
+		if stacking then
 			local n = math.min(s.count, def.stack - t.count)
 			t.count += n
 			s.count -= n
@@ -1582,6 +1594,7 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, cc, d)
 		elseif to == inv.bar and d == inv.active and from == inv.bar then
 			inv.active = b
 		end
+		if heldLeaves then inv.active = 0 end -- empty hands (fist style)
 		sync(player)
 		equipActive(player)
 	elseif action == "Activate" then
