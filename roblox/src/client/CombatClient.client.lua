@@ -285,6 +285,213 @@ local function push(dir, speed, duration, lift)
 	end)
 end
 
+---------------------------------------------------------------------------
+-- Attack effects: smear frames, a swing trail, air streaks and an impact
+-- shockwave, so the speed and weight of a swing read at a glance.
+---------------------------------------------------------------------------
+local Debris = game:GetService("Debris")
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "SwingFX"
+fxFolder.Parent = workspace
+
+local function fxPart(size, cframe, transparency)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(240, 244, 255)
+	p.Transparency = transparency
+	p.Size = size
+	p.CFrame = cframe
+	p.Parent = fxFolder
+	return p
+end
+
+-- How far the weapon reaches along its shaft from the grip.
+local function weaponReach(model, grip)
+	local up, hi = grip.CFrame.UpVector, 0.5
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part.Transparency < 0.95 then
+			local h = part.Size / 2
+			for _, c in ipairs({ Vector3.new(h.X, h.Y, h.Z), Vector3.new(-h.X, h.Y, h.Z), Vector3.new(h.X, -h.Y, h.Z),
+				Vector3.new(h.X, h.Y, -h.Z), Vector3.new(-h.X, -h.Y, h.Z), Vector3.new(-h.X, h.Y, -h.Z),
+				Vector3.new(h.X, -h.Y, -h.Z), Vector3.new(-h.X, -h.Y, -h.Z) }) do
+				hi = math.max(hi, (part.CFrame:PointToWorldSpace(c) - grip.Position):Dot(up))
+			end
+		end
+	end
+	return hi
+end
+
+-- The equipped weapon, its grip and a (hidden) trail along its outer half.
+local function weaponFx(char)
+	local model = char:FindFirstChild("EquippedWeapon")
+	local grip = model and (model.PrimaryPart or model:FindFirstChild("Grip"))
+	if not grip then return end
+	local trail = grip:FindFirstChild("SwingTrail")
+	if not trail then
+		local reach = weaponReach(model, grip)
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TrailBase"
+		a0.Position = Vector3.new(0, reach * 0.45, 0)
+		a0.Parent = grip
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TrailTip"
+		a1.Position = Vector3.new(0, reach, 0)
+		a1.Parent = grip
+		trail = Instance.new("Trail")
+		trail.Name = "SwingTrail"
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime = 0.16
+		trail.MinLength = 0
+		trail.LightEmission = 0.8
+		trail.LightInfluence = 0
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 200, 255))
+		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.35) })
+		trail.Enabled = false
+		trail.Parent = grip
+	end
+	return model, grip, trail
+end
+
+-- Smear frame: a bright, fading copy of the weapon where it is this frame.
+local function weaponGhost(model, transparency)
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part.Transparency < 0.9 then
+			local g = part:Clone()
+			for _, c in ipairs(g:GetChildren()) do
+				if not c:IsA("DataModelMesh") then c:Destroy() end
+			end
+			g.Anchored = true
+			g.CanCollide, g.CanQuery, g.CanTouch = false, false, false
+			g.CastShadow = false
+			g.Material = Enum.Material.Neon
+			g.Color = Color3.fromRGB(235, 240, 255)
+			g.Transparency = transparency
+			if g:IsA("MeshPart") then g.TextureID = "" end
+			g.CFrame = part.CFrame
+			g.Parent = fxFolder
+			TweenService:Create(g, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 1 }):Play()
+			Debris:AddItem(g, 0.16)
+		end
+	end
+end
+
+-- Air drag: thin streaks peeling off behind the tip, stretched by its speed.
+local function streaks(tip, v, count)
+	local dir = v.Unit
+	local len = math.clamp(v.Magnitude * 1.8, 0.6, 5)
+	for _ = 1, count do
+		local side = dir:Cross(Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5))
+		local off = side.Magnitude > 1e-3 and side.Unit * math.random() * 0.8 or Vector3.zero
+		local mid = tip - dir * len * 0.5 + off
+		local p = fxPart(Vector3.new(0.05, 0.05, len), CFrame.lookAt(mid, mid + dir), 0.4)
+		TweenService:Create(p, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Transparency = 1, Size = Vector3.new(0.02, 0.02, len * 0.35), CFrame = p.CFrame * CFrame.new(0, 0, len * 0.4),
+		}):Play()
+		Debris:AddItem(p, 0.22)
+	end
+end
+
+-- Impact: a shimmering disc that bursts out in the plane of the swing.
+local function shockwave(pos, normal, size)
+	local cf = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.rad(90), 0)
+	local p = fxPart(Vector3.new(0.1, 1, 1), cf, 0.1)
+	p.Shape = Enum.PartType.Cylinder
+	p.Material = Enum.Material.ForceField
+	TweenService:Create(p, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.1, size, size), Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, 0.28)
+	local ring = fxPart(Vector3.new(0.05, 0.6, 0.6), cf, 0.3)
+	ring.Shape = Enum.PartType.Cylinder
+	TweenService:Create(ring, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, size * 0.6, size * 0.6), Transparency = 1,
+	}):Play()
+	Debris:AddItem(ring, 0.2)
+end
+
+local function cameraShake(magnitude, duration)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	local start = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		if t > duration or not hum.Parent then
+			conn:Disconnect()
+			hum.CameraOffset = Vector3.zero
+			return
+		end
+		local k = magnitude * (1 - t / duration)
+		hum.CameraOffset = Vector3.new((math.random() - 0.5) * k, (math.random() - 0.5) * k, 0)
+	end)
+end
+
+-- Runs the effects for one swing: from the start of the snap until the end of
+-- the follow-through. power: 1 light, 2 heavy, 3 finisher.
+local function swingFx(char, power, delay, snap, hold, total)
+	task.delay(delay, function()
+		local model, grip, trail = weaponFx(char)
+		if not grip then return end
+		local tipAtt = grip:FindFirstChild("TrailTip")
+		trail.Lifetime = 0.12 + 0.04 * power
+		trail.Enabled = true
+		local start = os.clock()
+		local lastTip, lastV = tipAtt.WorldPosition, nil
+		local ghosts, shocked = 0, false
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local t = os.clock() - start
+			if t > total or not grip.Parent then
+				conn:Disconnect()
+				if trail.Parent then trail.Enabled = false end
+				return
+			end
+			local tip = tipAtt.WorldPosition
+			local v = tip - lastTip
+			lastTip = tip
+			-- smear frames through the strike and into the follow-through
+			if ghosts < 3 + 2 * power and (t <= snap + 0.06 or t > snap + hold) then
+				ghosts += 1
+				weaponGhost(model, 0.45 + ghosts * 0.04)
+			end
+			if v.Magnitude > 0.25 then streaks(tip, v, power) end
+			if not shocked and t >= snap then
+				shocked = true
+				if power > 1 then
+					local n = (lastV and v.Magnitude > 0.05 and lastV.Magnitude > 0.05) and lastV:Cross(v) or Vector3.zero
+					if n.Magnitude < 1e-4 then n = grip.CFrame.RightVector end
+					shockwave(tip, n.Unit, power == 3 and 11 or 8)
+				end
+				if char == player.Character then
+					cameraShake(power == 1 and 0.12 or (power == 2 and 0.35 or 0.5), 0.12 + 0.05 * power)
+				end
+			end
+			if v.Magnitude > 0.05 then lastV = v end
+		end)
+	end)
+end
+
+-- Exaggeration: the wind-up coils further back than the authored pose and the
+-- follow-through overshoots past the strike, then everything settles to guard.
+local WIND_EXAG = { 1.3, 1.4, 1.5 }
+local FOLLOW_EXAG = { 2.2, 2.6, 2.8 }
+local function exaggerate(from, pose, factor)
+	local out = {}
+	for key, v in pairs(pose) do
+		local b = from[key] or ZERO
+		out[key] = {
+			math.clamp(b[1] + (v[1] - b[1]) * factor, -200, 200),
+			math.clamp(b[2] + (v[2] - b[2]) * factor, -120, 120),
+			math.clamp(b[3] + (v[3] - b[3]) * factor, -120, 120),
+		}
+	end
+	return out
+end
+
 local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	local data = WEAPONS[weaponName] and WEAPONS[weaponName][kind]
 	if not data then return end
@@ -295,26 +502,32 @@ local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	r.token += 1
 	r.inGuard = false
 	local token = r.token
-	-- 1. wind up into the anticipation pose
-	applyPose(char, anim.wind, windup * 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	-- 2. snap into the strike so it lands exactly when the server resolves the hit
-	local snap = math.min(0.09, windup * 0.35)
+	local power = anim.finisher and 3 or (kind == "Heavy" and 2 or 1)
+	local guardPose = ANIM.Guard[weaponName] or {}
+	local wind = exaggerate(guardPose, anim.wind, WIND_EXAG[power])
+	local follow = exaggerate(anim.hit, anim.follow, FOLLOW_EXAG[power])
+	-- 1. coil into the wind-up fast, then hang there (anticipation)
+	applyPose(char, wind, windup * 0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	-- 2. whip into the strike so it lands exactly when the server resolves the hit
+	local snap = math.min(0.07, windup * 0.3)
+	local hold = power == 1 and 0.03 or 0.06 -- hit-stop on contact
+	local followTime = math.min(0.16, 0.07 + recovery * 0.25)
+	swingFx(char, power, windup - snap, snap, hold, snap + hold + followTime * 0.8)
 	task.delay(windup - snap, function()
 		if r.token ~= token then return end
 		applyPose(char, anim.hit, snap, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		local root = char:FindFirstChild("HumanoidRootPart")
 		if char == player.Character and root and (anim.lunge or 0) > 0 then
 			local look = root.CFrame.LookVector
-			push(Vector3.new(look.X, 0, look.Z).Unit, anim.lunge, snap + 0.08)
+			push(Vector3.new(look.X, 0, look.Z).Unit, anim.lunge * 1.2, snap + 0.1)
 		end
-		-- 3. follow through, then settle back into guard
-		task.delay(snap, function()
+		-- 3. hold the impact for a beat, overshoot, then settle back into guard
+		task.delay(snap + hold, function()
 			if r.token ~= token then return end
-			local followTime = math.min(0.14, 0.06 + recovery * 0.25)
-			applyPose(char, anim.follow, followTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			applyPose(char, follow, followTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			task.delay(followTime + recovery * 0.15, function()
 				if r.token ~= token then return end
-				guard(char, math.max(0.12, recovery * 0.7))
+				guard(char, math.max(0.15, recovery * 0.75))
 			end)
 		end)
 	end)

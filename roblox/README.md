@@ -42,6 +42,12 @@ Swings are procedural: `WeaponAnims` holds a guard stance per weapon and three
 keyframes per swing (wind, hit, follow) for arms, waist, hips, knees and root, in degrees.
 The client eases between them on top of the movement layer by writing `Joint.Transform`,
 so nothing needs uploading. The attacker lunges forward a little on each hit.
+Swings are exaggerated at play time: the wind-up coils past the authored pose and
+hangs for a beat, the strike whips in, a short hit-stop holds the impact, and the
+follow-through overshoots before settling into guard. Effects sell the speed:
+smear frames (bright copies of the weapon along its arc), a swing trail, air
+streaks dragging off the tip, a shockwave disc on heavies and finishers, and a
+small camera shake for the attacker.
 
 Each weapon has its own set, modelled on how it was really fought: dagger as
 knife fighting (crouch, checking left hand, thrusts, teep kick), sword as German
