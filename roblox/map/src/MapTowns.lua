@@ -756,6 +756,92 @@ function Towns.build(ctx, f, loc, y)
 	end
 end
 
+
+---------------------------------------------------------------- shells of the instanced cities
+-- A major city's full streets and houses live in its own instance (MapCities). Out here it
+-- keeps its walls, gatehouses, landmark and a field of rooftops, so it still reads as a city
+-- from the road, at a fraction of the parts. An invisible ring inside the walls keeps
+-- players out; the gates take them into the city instead. Returns the gates, each with a
+-- CFrame on the ground at the gate whose -Z points into the city.
+function Towns.shell(ctx, f, loc, y, spec)
+	V3g = ctx.Vector3
+	local st = STYLES[loc.style] or STYLES.village
+	local V3, CF = ctx.Vector3, ctx.CFrame
+	local Rr = loc.size
+	local gates = loc.gates or {}
+	if #gates == 0 then
+		gates = spec.gates
+	end
+	local wallCol, roofCol = C3(ctx, spec.wall), C3(ctx, spec.wallRoof)
+	local o = { wall = wallCol, roof = roofCol, trim = ctx.rgb(60, 50, 40), window = ctx.rgb(60, 70, 88), scale = st.landmarkScale or 1 }
+	local K = LANDMARK[st.landmark](ctx, f, loc.x, loc.z, y, o) or 30
+	if st.landmark == "cathedral" then
+		K = 170
+	end
+	local wallR = Rr * 0.97
+	ringWall(ctx, f, loc, wallR, spec.wallH, 8, wallCol, roofCol, spec.sides, gates, false, C3(ctx, spec.banner))
+	local out = {}
+	for _, g in ipairs(gates) do
+		local gx, gz
+		if spec.sides == 4 then
+			local c, sn = math.cos(g), math.sin(g)
+			local m = math.max(math.abs(c), math.abs(sn))
+			gx, gz = loc.x + c / m * wallR * math.cos(math.pi / 4), loc.z + sn / m * wallR * math.cos(math.pi / 4)
+		else
+			gx, gz = loc.x + math.cos(g) * wallR, loc.z + math.sin(g) * wallR
+		end
+		local gy = ctx.groundY(gx, gz)
+		local cf = ctx.lookAt(V3.new(gx, gy, gz), V3.new(loc.x, gy, loc.z))
+		for side = -1, 1, 2 do
+			ctx.part("Part", V3.new(30, spec.wallH + 12, 8), cf * CF.new(side * 38, (spec.wallH + 12) / 2 - 4, 0), wallCol, f)
+		end
+		-- the gate passage: a dark doorway, so the city beyond reads as unseen
+		ctx.part("Part", V3.new(26, 24, 2), cf * CF.new(0, 12, -6), ctx.rgb(26, 22, 20), f)
+		table.insert(out, { angle = g, x = gx, z = gz, y = gy, cf = cf })
+	end
+	-- rooftops: cheap houses (a block and two roof slopes) in rings between the landmark and the wall
+	local pal = st.house or { spec.stone }
+	local roofs = st.roof or { spec.roof }
+	local function nearGate(a, r)
+		for _, g in ipairs(gates) do
+			local d = math.abs(((a - g + math.pi) % (math.pi * 2)) - math.pi)
+			if d * r < 22 then
+				return true
+			end
+		end
+		return false
+	end
+	for r = K + 24, wallR - 26, 30 do
+		local n = math.floor(2 * math.pi * r / 26)
+		for k = 0, n - 1 do
+			local a = (k + R(ctx) * 0.4) / n * math.pi * 2
+			if not nearGate(a, r) and R(ctx) < 0.85 then
+				local x, z = loc.x + math.cos(a) * r, loc.z + math.sin(a) * r
+				local gy = ctx.groundY(x, z)
+				local w, d, h = 12 + R(ctx) * 8, 14 + R(ctx) * 8, 9 + R(ctx) * 8
+				local cf = ctx.lookAt(V3.new(x, gy, z), V3.new(loc.x, gy, loc.z))
+				ctx.part("Part", V3.new(w, h + 4, d), cf * CF.new(0, h / 2 - 2, 0), C3(ctx, pick(ctx, pal)), f)
+				local rc = C3(ctx, pick(ctx, roofs))
+				local rh = w * 0.45
+				ctx.part("WedgePart", V3.new(d + 1, rh, w / 2 + 0.8), cf * CF.new(-w / 4 - 0.4, h + rh / 2, 0) * CF.Angles(0, math.pi / 2, 0), rc, f)
+				ctx.part("WedgePart", V3.new(d + 1, rh, w / 2 + 0.8), cf * CF.new(w / 4 + 0.4, h + rh / 2, 0) * CF.Angles(0, -math.pi / 2, 0), ctx.shade(rc, 0.86), f)
+			end
+		end
+	end
+	-- keep players out of the empty inside: an invisible ring just inside the walls
+	for k = 0, 47 do
+		local a = k / 48 * math.pi * 2
+		local rr = wallR - 14
+		local b = ctx.part("Part", V3.new(2 * math.pi * rr / 48 + 4, 220, 4),
+			CF.new(loc.x + math.cos(a) * rr, y + 90, loc.z + math.sin(a) * rr) * CF.Angles(0, -a - math.pi / 2, 0), ctx.rgb(255, 255, 255), f)
+		b.Name = "CityShellBarrier"
+		b.Transparency = 1
+		b.CastShadow = false
+		b.CanQuery = false
+	end
+	return out
+end
+
 ---------------------------------------------------------------- landmarks out in the world
 function Towns.landmark(ctx, f, lm)
 	V3g = ctx.Vector3

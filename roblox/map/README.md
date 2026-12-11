@@ -51,6 +51,41 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
   windmills, and fruit orchards in rows. Rare standing-stone circles in the grassland.
 - 70 clouds, and a low ash ceiling of flat round slabs over the Sunless Sea.
 
+## The eight cities and their gates
+
+Auramvale, Vessina Sangrata, Lumengard, Astorre City, Arrendell, Siren's End, StormWall
+and the City of Kairos each have a full city of their own (about 11,000 to 19,000 parts),
+built away from the continent at x = 30,000 and kept in `ServerStorage.CityInstances`.
+On the continent each one is a lighter shell: its landmark, its walls and its gates.
+
+- Walk into a gate on the continent (an invisible `CityGateEntry` trigger) and the screen
+  fades. You stand in that city's gatehouse with the doors shut while the server copies
+  the city into `Workspace.LiveCities` and streams it to you; the doors swing open after
+  at least 2.5 seconds. Walking back out of the gatehouse (`CityGateExit`) puts you at
+  the same gate on the continent. A city nobody has been in for 3 minutes is unloaded.
+- Everything stays on one server, so PvP carries on through the gates. The doors are
+  local to each player, so one player waiting does not block another.
+- Each city has its own lighting tint, and a short banner names each point of interest
+  the first time you walk up to it (markers in the city's `PointsOfInterest` folder,
+  attributes `Radius`, `Blurb`, `Kind`).
+- Auramvale and Vessina Sangrata follow the owner's Dungeondraft battlemaps
+  (`Aurumvale.map.png`, `Vessina Sangrata.jpg`). Auramvale: a walled grid city split by
+  the Watch corridor, the arena with its ring road on the east road, the Guild Hall and
+  Grand Bazaar by the Crossroads, the Gilded Octagon, and the temple quarter in the south
+  (Temple of the First Harvest, Observatory, Bathhouse, Orchard Garden, the Fey Stair),
+  with fields, woods and a pond outside the walls. Vessina Sangrata: an oval city cut by
+  the River of Wine, wine canals with towpaths and bridges draining into the Great Vat,
+  the Palazzo Sanguinius over its basin, the Gilded Path running gate to gate, the Opera
+  House, the Crimson Arena, the Blood Cathedral and the Piazza of the Masks. Their specs in
+  `src/MapCities.lua` are written in battlemap pixels, so they are easy to adjust against
+  the picture.
+- Scripts: `runtime/CityGates.server.lua` (Script in ServerScriptService) and
+  `runtime/CityGates.client.lua` (LocalScript in StarterPlayerScripts); `build_place.luau`
+  puts both into the place.
+
+To test in Studio: open `build/ElysiumMap.rbxl`, press Play, and walk (or teleport) into
+one of a city's gates on the continent.
+
 ## Hooks for the game
 
 - `ElysiumMap.Locations`: one invisible marker per place, with attributes `Kind`,
@@ -63,8 +98,9 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
 
 ## Performance
 
-About 390,000 parts (96k terrain, roads and water; 29k towns and landmarks; 265k
-nature), all anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
+About 385,000 parts on the continent (terrain, roads and water; towns, city shells and
+landmarks; 265k nature) plus about 117,000 in the eight city instances, which only load
+when someone walks into a gate. All anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
 (minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few thousand parts. Grass,
 flowers, reeds and other small props have `CanCollide`, `CanQuery` and `CastShadow` off. In
 Studio's edit mode the whole map is loaded at once, so expect Studio itself to be slower

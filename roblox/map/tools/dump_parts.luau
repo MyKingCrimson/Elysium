@@ -6,8 +6,10 @@ local process = require("@lune/process")
 local B = require("../src/MapBuilder")
 local D = require("../src/MapData")
 local T = require("../src/MapTowns")
+local Ci = require("../src/MapCities")
 local game = roblox.Instance.new("DataModel")
-local root = B.build(D, { env = { Instance = roblox.Instance, Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3, Enum = roblox.Enum }, towns = T, parent = game:GetService("Workspace") })
+local root, _, store = B.build(D, { env = { Instance = roblox.Instance, Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3, Enum = roblox.Enum, UDim2 = roblox.UDim2, Font = roblox.Font }, towns = T, cities = Ci, parent = game:GetService("Workspace") })
+if store then store.Parent = root end
 local out = {}
 for _, p in ipairs(root:GetDescendants()) do
 	if p:IsA("BasePart") and p.Transparency < 0.9 then

@@ -903,7 +903,56 @@ function Builder.build(data, opts)
 			return Color3.fromRGB(r, g, b)
 		end,
 		Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum, Instance = Instance, plant = plant,
+		UDim2 = env.UDim2, Font = env.Font,
 	}
+	-- the major cities: a shell out here, the full city in its own instance (MapCities)
+	local Cities = opts.cities
+	local cityStore, gatehouseF = nil, nil
+	if Cities then
+		cityStore = Instance.new("Folder")
+		cityStore.Name = "CityInstances"
+		gatehouseF = folder("CityGatehouses", root)
+	end
+	local function nearestGate(list, angle)
+		local best, bestD = nil, math.huge
+		for _, g in ipairs(list) do
+			local d = math.abs(((g.angle - angle + math.pi) % (math.pi * 2)) - math.pi)
+			if d < bestD then
+				best, bestD = g, d
+			end
+		end
+		return best
+	end
+	local function buildInstanced(f, loc)
+		local spec = Cities.SPECS[loc.name]
+		local owGates = Towns.shell(ctx, f, loc, groundY(loc.x, loc.z), spec)
+		local p0 = stats.parts
+		local res = Cities.build(ctx, Towns, loc.name)
+		stats.cityParts = (stats.cityParts or 0) + stats.parts - p0
+		res.city.Parent = cityStore
+		res.gatehouses.Parent = gatehouseF
+		for _, g in ipairs(owGates) do
+			local target = nearestGate(res.gates, g.angle)
+			local trig = part("Part", Vector3.new(30, 22, 8), g.cf * CFrame.new(0, 11, 1), Color3.new(1, 1, 1), f)
+			trig.Name = "CityGateEntry"
+			trig.Transparency = 1
+			trig.CanCollide = false
+			trig.CanQuery = false
+			trig.CastShadow = false
+			trig.CanTouch = true
+			trig:SetAttribute("City", loc.name)
+			trig:SetAttribute("Gate", target.name)
+			trig:AddTag("CityGateEntry")
+		end
+		for _, e in ipairs(res.exits) do
+			local og = nearestGate(owGates, e.angle)
+			local out = (og.cf * CFrame.new(0, 0, 46)).Position
+			local pos = Vector3.new(out.X, groundY(out.X, out.Z) + 0.5, out.Z)
+			e.trigger:SetAttribute("ReturnPos", pos)
+			e.trigger:SetAttribute("ReturnLook", (pos - Vector3.new(loc.x, pos.Y, loc.z)).Unit)
+		end
+		stats.cities = (stats.cities or 0) + 1
+	end
 	local function marker(name, x, z, attrs)
 		local m = part("Part", Vector3.new(4, 4, 4), CFrame.new(x, groundY(x, z) + 6, z), Color3.new(1, 1, 1), markersF)
 		m.Name = name
@@ -920,7 +969,11 @@ function Builder.build(data, opts)
 		for n, loc in ipairs(data.locations) do
 			local f = folder(loc.name, townsF)
 			ctx.seed, ctx.n = n * 101, 0
-			Towns.build(ctx, f, loc, groundY(loc.x, loc.z))
+			if Cities and Cities.SPECS[loc.name] then
+				buildInstanced(f, loc)
+			else
+				Towns.build(ctx, f, loc, groundY(loc.x, loc.z))
+			end
 			stats.towns += 1
 			marker(loc.name, loc.x, loc.z, { Kind = loc.kind, Style = loc.style, Radius = loc.size })
 		end
@@ -1300,7 +1353,7 @@ function Builder.build(data, opts)
 	end
 
 	root.Parent = opts.parent
-	return root, stats
+	return root, stats, cityStore
 end
 
 return Builder
