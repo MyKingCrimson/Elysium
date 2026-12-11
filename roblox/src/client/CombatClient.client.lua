@@ -227,7 +227,7 @@ RunService.PreSimulation:Connect(function(dt)
 			rayParams.FilterDescendantsInstances = { char }
 			local reach = hum.HipHeight + root.Size.Y / 2 + 0.9
 			local grounded = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), rayParams) ~= nil
-			local armed = (not w and "none") or (w.LeftHand and "two") or "one"
+			local armed = (not w and "none") or (w.LeftHand and not r.relaxed and "two") or "one"
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, armed)
 		end
 		local carry = r.inGuard and r.weapon and CARRY[r.weapon]
@@ -247,7 +247,7 @@ RunService.PreSimulation:Connect(function(dt)
 			js.joint.Transform = move * combat
 		end
 		-- two-handed weapons: put the left hand on the shaft
-		if w and w.LeftHand and r.joints.LS and r.joints.LE then
+		if w and w.LeftHand and not r.relaxed and r.joints.LS and r.joints.LE then
 			local shoulderT, elbowT = ANIM.leftArmIK(r.char, w.LeftHand)
 			if shoulderT then
 				r.joints.LS.joint.Transform = shoulderT
@@ -257,12 +257,27 @@ RunService.PreSimulation:Connect(function(dt)
 	end
 end)
 
+-- Out of combat the character eases into its weapon's relaxed stance
+-- (WeaponAnims.Idle); swings, hits, blocks and tells bring the guard back.
+local COMBAT_LINGER = 6
 local function guard(char, duration)
 	local weapon = char:GetAttribute("Weapon")
 	local r = getRig(char)
 	r.weapon = weapon
 	r.inGuard = true
-	applyPose(char, ANIM.Guard[weapon] or {}, duration or 0.25)
+	r.relaxed = os.clock() >= (r.combatUntil or 0) and ANIM.Idle[weapon] ~= nil
+	if r.relaxed then
+		applyPose(char, ANIM.Idle[weapon], duration or 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	else
+		applyPose(char, ANIM.Guard[weapon] or {}, duration or 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	end
+end
+
+local function markCombat(char)
+	local r = rigs[char]
+	if not r then return end
+	r.combatUntil = os.clock() + COMBAT_LINGER
+	if r.relaxed and r.inGuard then guard(char, 0.18) end
 end
 
 -- Pushes your own character along a flat direction for a moment (you own
@@ -356,9 +371,18 @@ local function weaponFx(char)
 	return model, grip, trail
 end
 
--- Smear frame: a bright, fading copy of the weapon where it is this frame.
-local function weaponGhost(model, transparency)
-	for _, part in ipairs(model:GetDescendants()) do
+-- Smear frame: a bright, fading copy of the weapon (and the striking arm)
+-- where it is this frame.
+local SMEAR_LIMBS = { "RightHand", "RightLowerArm" }
+local function weaponGhost(model, transparency, char)
+	local parts = model:GetDescendants()
+	if char then
+		for _, name in ipairs(SMEAR_LIMBS) do
+			local limb = char:FindFirstChild(name)
+			if limb then table.insert(parts, limb) end
+		end
+	end
+	for _, part in ipairs(parts) do
 		if part:IsA("BasePart") and part.Transparency < 0.9 then
 			local g = part:Clone()
 			for _, c in ipairs(g:GetChildren()) do
@@ -413,6 +437,20 @@ local function shockwave(pos, normal, size)
 	Debris:AddItem(ring, 0.2)
 end
 
+-- Motion blur: a quick pulse on the attacker's screen as the strike lands.
+local function blurPulse(size)
+	local Lighting = game:GetService("Lighting")
+	local blur = Lighting:FindFirstChild("SwingBlur")
+	if not blur then
+		blur = Instance.new("BlurEffect")
+		blur.Name = "SwingBlur"
+		blur.Size = 0
+		blur.Parent = Lighting
+	end
+	blur.Size = size
+	TweenService:Create(blur, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 0 }):Play()
+end
+
 local function cameraShake(magnitude, duration)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
@@ -456,7 +494,7 @@ local function swingFx(char, power, delay, snap, hold, total)
 			-- smear frames through the strike and into the follow-through
 			if ghosts < 3 + 2 * power and (t <= snap + 0.06 or t > snap + hold) then
 				ghosts += 1
-				weaponGhost(model, 0.45 + ghosts * 0.04)
+				weaponGhost(model, 0.45 + ghosts * 0.04, ghosts <= 3 and char or nil)
 			end
 			if v.Magnitude > 0.25 then streaks(tip, v, power) end
 			if not shocked and t >= snap then
@@ -467,6 +505,7 @@ local function swingFx(char, power, delay, snap, hold, total)
 					shockwave(tip, n.Unit, power == 3 and 11 or 8)
 				end
 				if char == player.Character then
+					blurPulse(4 + 4 * power)
 					cameraShake(power == 1 and 0.12 or (power == 2 and 0.35 or 0.5), 0.12 + 0.05 * power)
 				end
 			end
@@ -501,6 +540,8 @@ local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	local r = getRig(char)
 	r.token += 1
 	r.inGuard = false
+	r.relaxed = false
+	r.combatUntil = os.clock() + COMBAT_LINGER
 	local token = r.token
 	local power = anim.finisher and 3 or (kind == "Heavy" and 2 or 1)
 	local guardPose = ANIM.Guard[weaponName] or {}
@@ -543,9 +584,19 @@ task.spawn(function()
 				and (weapon or Players:GetPlayerFromCharacter(model)) then
 				local r = getRig(model)
 				if weapon and r.weapon ~= weapon then guard(model, 0.25) end
+				-- anything that reads as fighting keeps the guard up
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				local hl = model:FindFirstChildOfClass("Highlight")
+				local hurt = hum and r.lastHealth and hum.Health < r.lastHealth
+				r.lastHealth = hum and hum.Health
+				if hurt or (hl and hl.Enabled) or (model:GetAttribute("CombatState") or "idle") ~= "idle" then
+					markCombat(model)
+				elseif weapon and r.inGuard and not r.relaxed and os.clock() >= (r.combatUntil or 0) then
+					guard(model) -- the fight is over: relax
+				end
 			end
 		end
-		task.wait(0.5)
+		task.wait(0.25)
 	end
 end)
 
@@ -662,6 +713,9 @@ end
 
 remote.OnClientEvent:Connect(function(event, a, b, ...)
 	local char = player.Character
+	for _, who in ipairs({ a, b }) do
+		if typeof(who) == "Instance" and rigs[who] and event ~= "Swing" and event ~= "Equip" and event ~= "Dash" then markCombat(who) end
+	end
 	if event == "DodgeOk" then
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -720,6 +774,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.R then
 		remote:FireServer("Heavy")
 	elseif input.KeyCode == Enum.KeyCode.F then
+		if player.Character then markCombat(player.Character) end
 		remote:FireServer("BlockStart")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()

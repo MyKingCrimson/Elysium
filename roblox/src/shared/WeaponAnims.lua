@@ -49,6 +49,24 @@ A.Guard = {
 		W = { 0, -25, 0 }, RH = { 8, 0, 0 }, LH = { 8, 0, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
 }
 
+-- Relaxed stances out of combat. The character eases into these a few
+-- seconds after the last swing, hit or block, and snaps back to the guard
+-- the moment a fight starts. Two-handers let go with the left hand here.
+A.Idle = {
+	-- knife held low at the side, point down, left hand loose
+	Dagger = { RS = { 2, 0, 8 }, RE = { 25, 0, 0 }, RW = { -110, 0, 0 }, LS = { 5, 0, -6 }, LE = { 15, 0, 0 },
+		W = { 2, 4, 0 } },
+	-- sword resting back on the right shoulder
+	Sword = { RS = { 45, 0, -25 }, RE = { 110, 0, 0 }, RW = { 15, 0, 0 }, LS = { 0, 0, -6 }, LE = { 20, 0, 0 },
+		W = { 2, -6, 0 } },
+	-- spear upright beside the body, butt by the right foot
+	Spear = { RS = { 12, 0, 18 }, RE = { 70, 0, 0 }, RW = { 8, 0, 0 }, LS = { 0, 0, -6 }, LE = { 15, 0, 0 },
+		W = { 2, 5, 0 } },
+	-- greataxe hanging head-down at the right side, haft in a loose fist
+	Greataxe = { RS = { -5, 0, 12 }, RE = { 20, 0, 0 }, RW = { -95, 0, 0 }, LS = { 0, 0, -8 }, LE = { 18, 0, 0 },
+		W = { 4, -4, 0 }, R = { 0, 0, 2 } },
+}
+
 A.Swings = {
 	-- DAGGER -----------------------------------------------------------------
 	-- 1 straight jab-thrust from the hip while the left hand pulls back
