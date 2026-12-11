@@ -1,0 +1,80 @@
+-- Elysium: Ringbearers — item definitions (shared by server and client)
+-- Put this ModuleScript in ReplicatedStorage, named "ItemData".
+--
+-- kind:   "weapon" (equips through the combat system; Weapon = key in WeaponData)
+--         "consumable" (Use = what the server does), "currency", "material"
+-- rarity: common | uncommon | rare | legendary | unique (colours in ElysiumUI.Rarity)
+-- stack:  most of one item a slot holds (1 = does not stack)
+-- model:  weapon model name in ReplicatedStorage.Weapons, drawn as the icon
+-- icon:   drawn shape for items without a model: coin | flask | roll | loaf
+-- Text comes from the Elysium world database where the item exists there.
+
+local Items = {
+	Dagger = {
+		name = "Dagger", kind = "weapon", rarity = "common", stack = 1,
+		weapon = "Dagger", model = "Dagger", iconYaw = 80,
+		caption = "Knife · one hand",
+		desc = "A short double-edged blade. Fought close and low, with the off hand checking and a kick to make room.",
+	},
+	Sword = {
+		name = "Arming Sword", kind = "weapon", rarity = "common", stack = 1,
+		weapon = "Sword", model = "Sword", iconYaw = 80,
+		caption = "Sword · one hand",
+		desc = "A plain cross-hilted sword of the Orchard smiths. Cuts from the roof, from below and across, and a pommel strike when the binds close.",
+	},
+	Spear = {
+		name = "Infantry Spear", kind = "weapon", rarity = "common", stack = 1,
+		weapon = "Spear", model = "Spear", iconYaw = 80,
+		caption = "Spear · two hands",
+		desc = "Ash shaft, leaf head, iron butt-spike. Keeps a duel at the length you choose.",
+	},
+	Greataxe = {
+		name = "Dane Axe", kind = "weapon", rarity = "common", stack = 1,
+		weapon = "Greataxe", model = "Greataxe", iconYaw = 80,
+		caption = "Axe · two hands",
+		desc = "A broad bit on a long haft. Slow to start, impossible to ignore once it moves.",
+	},
+
+	Bandage = {
+		name = "Linen Bandage", kind = "consumable", rarity = "common", stack = 10,
+		icon = "roll", iconColor = Color3.fromHex("#e8ddc8"),
+		caption = "Consumable",
+		desc = "Clean linen from the tavern in Hearthholm. Binds wounds over a few seconds. Breaks if you are struck.",
+		use = { heal = 30, over = 3, needIdle = true, cooldown = 4 },
+	},
+	Ration = {
+		name = "Travel Ration", kind = "consumable", rarity = "common", stack = 10,
+		icon = "loaf", iconColor = Color3.fromHex("#b98a52"),
+		caption = "Consumable",
+		desc = "Hard bread and dried apple from the Orchard. Eaten quickly, mends a little.",
+		use = { heal = 12, over = 0, needIdle = true, cooldown = 6 },
+	},
+	PathCoin = {
+		name = "Path Coin", kind = "currency", rarity = "uncommon", stack = 99,
+		icon = "coin", iconColor = Color3.fromHex("#c9a14a"),
+		caption = "Coin",
+		desc = "Travelers press coins into the Gilded Path for luck. Pressed in at a shrine, one will mark where you wake. (Shrines are not built yet.)",
+	},
+	WhaleOil = {
+		name = "Dwarf Whale Oil", kind = "material", rarity = "rare", stack = 20,
+		icon = "flask", iconColor = Color3.fromHex("#6f8fa6"),
+		caption = "Material",
+		desc = "Rendered oil, a rare trade good. Burns clean and bright; the dwarves will not say how they come by it.",
+	},
+}
+
+-- What a new Ringbearer starts with. bar = hotbar slots (keys 1-9), bag = backpack.
+local Starter = {
+	bar = { { "Dagger", 1 }, { "Sword", 1 }, { "Spear", 1 }, { "Greataxe", 1 }, { "Bandage", 5 } },
+	bag = { { "Ration", 3 }, { "PathCoin", 3 }, { "WhaleOil", 1 } },
+	active = 2, -- hotbar slot held at spawn (the sword, matching the combat default)
+}
+
+return {
+	Items = Items,
+	Starter = Starter,
+	BagSize = 24,
+	BarSize = 9,
+	-- display order when sorting the backpack
+	KindOrder = { weapon = 1, consumable = 2, material = 3, currency = 4 },
+}

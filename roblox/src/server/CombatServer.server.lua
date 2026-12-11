@@ -463,9 +463,23 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		f.char:SetAttribute("Sprinting", on)
 		updateSpeed(f)
 	elseif action == "Equip" and typeof(arg) == "string" then
-		equip(f, arg)
+		-- with the inventory installed (GameServer), weapons equip through
+		-- CombatEquip below so only carried weapons can be held
+		if not player:GetAttribute("UsesInventory") then equip(f, arg) end
 	end
 end)
+
+-- Hook for GameServer's inventory: ServerStorage.CombatEquip:Invoke(character, weaponName)
+-- returns true once that character holds the weapon.
+local equipHook = game:GetService("ServerStorage"):FindFirstChild("CombatEquip") or Instance.new("BindableFunction")
+equipHook.Name = "CombatEquip"
+equipHook.OnInvoke = function(char, name)
+	local f = fighters[char]
+	if not f then return false end
+	equip(f, name)
+	return f.weapon == name
+end
+equipHook.Parent = game:GetService("ServerStorage")
 
 -- Resource regen
 RunService.Heartbeat:Connect(function(dt)

@@ -10,12 +10,24 @@ Milestone 1 from the game design doc: a duel-arena combat prototype.
 | `src/shared/WeaponAnims.lua` | ReplicatedStorage, named WeaponAnims (ModuleScript) |
 | `src/shared/Locomotion.lua` | ReplicatedStorage, named Locomotion (ModuleScript) |
 | (empty LocalScript named `Animate`) | StarterPlayer > StarterCharacterScripts, turns off Roblox's stock walk/idle |
+| `src/shared/ElysiumUI.lua` | ReplicatedStorage, named ElysiumUI (ModuleScript): the UI design system |
+| `src/shared/ItemData.lua` | ReplicatedStorage, named ItemData (ModuleScript): items and the starter kit |
+| `src/server/GameServer.server.lua` | ServerScriptService (Script): menu-to-spawn flow and inventory |
+| `src/client/MenuClient.client.lua` | StarterPlayerScripts (LocalScript): title screen and pause menu |
+| `src/client/HUDClient.client.lua` | StarterPlayerScripts (LocalScript): vitals, call-outs, hints, place titles |
+| `src/client/InventoryClient.client.lua` | StarterPlayerScripts (LocalScript): hotbar and inventory |
+
+`install/install_ui.lua` installs the six UI files in one go: paste it into
+Studio's command bar. It also adds the CombatEquip hook to CombatServer.
 
 The file suffixes follow Rojo's conventions, so the folder can later be synced with Rojo.
 
 ## Controls
 
-- 1-4: switch weapon (Dagger, Sword, Spear, Greataxe).
+- 1-9: hotbar. A weapon slot holds that weapon, an item slot uses it.
+  The starter hotbar is Dagger, Sword, Spear, Greataxe, Bandages.
+- ` (backquote) or B: inventory. Drag to move, right-click to use or hold, Sort tidies the pack.
+- M: menu (Resume, Controls, Settings). H: show or hide control hints.
 - Left click: light combo, 4 hits (dagger 5). Clicks during a swing are buffered.
   The last hit is a finisher that pushes the target back and stuns it, which ends the combo.
   A blocked finisher still pushes; it can be parried, dodged, but not feinted.
@@ -65,3 +77,16 @@ dash direction. The stride follows distance travelled so feet don't skate. While
 moving, the guard's stance gives way to the stride and the arms keep the guard;
 when sprinting, one-handed weapons drop into a low carry. Swings play over the
 movement layer, so you can attack on the move.
+
+## Menu, HUD and inventory
+
+Characters no longer load on join: a title screen drifts around Hearthholm
+and "Wake" spawns you. The HUD (vitals, ring cracks, call-outs, control hints,
+"entering" title cards for map places, notices) replaces the old debug HUD,
+which is hidden rather than deleted. The inventory is server-owned
+(GameServer): a 24-slot pack and a 9-slot hotbar. Weapons equip through
+`ServerStorage.CombatEquip`, so you can only hold weapons you carry; with the
+inventory installed, CombatServer ignores the old direct "Equip" request.
+Other server scripts can give items with `ServerStorage.GiveItem:Invoke(player, id, count)`.
+The inventory is not saved between sessions yet. The look is defined in
+`ui/DESIGN.md`.
