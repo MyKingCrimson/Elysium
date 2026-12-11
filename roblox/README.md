@@ -36,7 +36,7 @@ Colored outlines are the attack tells: yellow light, red heavy, blue block, purp
 
 Health, Poise (guard break at 0) and Resolve (stamina for dodge, feint, heavy).
 Downed state at 0 health (20 s), executed by a heavy, which cracks the ring (5 cracks = shattered; not persisted yet).
-A training dummy spawns near the spawn point and attacks the nearest player.
+A training dummy stands 25 studs from the spawn point. It only fights a player who swings at it, and it goes back to its post after 20 seconds without being swung at or once that player is 40 studs away.
 All numbers live in the `CFG` table at the top of the server script.
 
 ## Animations
