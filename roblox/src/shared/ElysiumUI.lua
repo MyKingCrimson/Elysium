@@ -154,6 +154,17 @@ UserInputService.LastInputTypeChanged:Connect(function(t)
 		modeChanged:Fire(m)
 	end
 end)
+-- Roblox key codes follow QWERTY key positions. A letter shortcut should follow
+-- the letter printed on the player's keyboard (on AZERTY, M sits where ; is).
+function UI.keyIs(input, letter)
+	local kc = input.KeyCode
+	local ok, printed = pcall(UserInputService.GetStringForKeyCode, UserInputService, kc)
+	if ok and type(printed) == "string" and printed ~= "" then
+		return printed:upper() == letter
+	end
+	return kc == Enum.KeyCode[letter]
+end
+
 function UI.isTouch() return UI.InputMode == "touch" end
 function UI.isGamepad() return UI.InputMode == "gamepad" end
 
@@ -235,6 +246,10 @@ function UI.padding(parent, all, horizontal)
 end
 
 function UI.list(parent, padding, direction, hAlign, vAlign)
+	-- a list layout would stack a panel's corner ticks as stray dots: drop them
+	for _, c in ipairs(parent:GetChildren()) do
+		if c:IsA("GuiObject") and c.Name:match("^Tick%d") then c:Destroy() end
+	end
 	return UI.new("UIListLayout", {
 		Padding = UDim.new(0, padding or 0),
 		FillDirection = direction or Enum.FillDirection.Vertical,

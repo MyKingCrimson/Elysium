@@ -748,7 +748,7 @@ local function togglePause()
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if input.KeyCode == Enum.KeyCode.M and not processed then
+	if UI.keyIs(input, "M") and (not processed or not UserInputService:GetFocusedTextBox()) then
 		togglePause()
 	elseif input.KeyCode == Enum.KeyCode.DPadDown then
 		togglePause()
