@@ -36,5 +36,5 @@ if not fs.isDir(outDir) then
 end
 fs.writeFile(outDir .. "/ElysiumMap.rbxl", roblox.serializePlace(game))
 fs.writeFile(outDir .. "/ElysiumMap.rbxm", roblox.serializeModel({ root }))
-print(string.format("built in %.1fs: %d parts (%d terrain triangles, %d trees and rocks, %d towns)",
-	os.clock() - t0, stats.parts, stats.triangles, stats.trees, stats.towns))
+print(string.format("built in %.1fs: %d parts (%d terrain triangles, %d trees and props, %d towns, %d houses)",
+	os.clock() - t0, stats.parts, stats.triangles, stats.trees, stats.towns, stats.houses))

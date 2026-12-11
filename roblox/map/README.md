@@ -1,8 +1,9 @@
 # Elysium: low-poly world map
 
 The whole continent of Aster Eve, built from `static/aster-eve-map.jpg` as a faceted
-low-poly world: about 16,400 x 12,300 studs (the Gilded Path from Astorre City to
-Lumengard is about 5,000 studs, roughly five minutes on foot).
+low-poly world: 32,768 x 24,576 studs (64-stud cells). The Gilded Path from Astorre
+City to Lumengard is about 10,000 studs, roughly ten minutes on foot, and the big cities
+are big enough to fight through: Auramvale is about 1,240 studs across.
 
 ## Use it
 
@@ -15,27 +16,32 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
 
 ## What is in it
 
-- Terrain: 18,900 triangles made of WedgePart pairs (four-stud-thick slabs), coloured
-  per biome, with rock on steep faces and snow above about 470 studs. Flat ground is
-  merged into bigger facets (a quadtree of 2, 4 and 8 cells of 48 studs), so the hills
-  keep their detail and the plains stay cheap.
-- Regions: the Orchard (grass, woods, the red wine fields and the River of Wine), Beleth
-  (snow pine forest), the Asthopholes Colum (snowy ridge), the volcanic east with lava
-  pockets, the Valley of Amaria (ring of mountains, pink bloom) behind the Wall of Light,
-  the Sunless Wastes (ash and dead trees), Kairos's green coast, the Desert of Glass and
-  the Neck, the Bound Isle, StormWall's rock, the islets east of the Cradle.
-- The sea (glass tiles at y = 0 over a sea floor plate), and the Sunless Sea: black
-  water under a roof of ash clouds at about 600 studs.
-- 19 places with their own low-poly recipe: Auramvale (walls, dark palace and spire, the
-  Arena), Astorre City (the Gilded Path's gate), Vessina Sangrata (ten vampire houses
-  with towers), Lumengard (square fortress), Arrendell (white spires, glass dome),
-  Hearthholm (the warm inn, a fire, the Carriage, a spawn), Brewham and the PC Settlement
-  (farms), Siren's End (giant rib arches), AshenFell and Onsrun (basalt, a ship on its
-  slipway), the Beleth towns (longhouses and palisades), Yaegnte (tents), StormWall
-  (tower in a ring of storm), the Bound Isle (golems), Kairos (obsidian spire), plus
-  the Wall of Light.
-- Roads: the Gilded Path (gold, with lantern posts) and ten dirt roads between towns.
-- About 9,400 trees, vines, rocks, glass shards and dead trees, by biome.
+- Terrain: about 45,000 triangles made of WedgePart pairs (four-stud-thick slabs). Each
+  vertex blends two biome colours with noise, steep faces turn to rock and high ground
+  fades to snow above about 560 studs. Flat ground is merged into bigger facets (a
+  quadtree of 2, 4 and 8 cells); towns and roads always keep full 64-stud detail.
+- The coastline, the Sunless Sea, the mountain ranges and the region borders are traced
+  from the colours of the map image, so the shapes follow the drawn map.
+- Regions: the Orchard (grass, woods, fields and fruit orchards, the red wine fields and
+  the River of Wine), Beleth (snow pine forest), the Asthopholes Colum (a tall snowy
+  ridge), the volcanic east with lava, the Valley of Amaria (ring of mountains, pink
+  bloom) behind the Wall of Light, the Sunless Wastes, Kairos's coast, the Desert of
+  Glass and the Neck, the Bound Isle, StormWall's rock, the Cradle islands.
+- Map features: the Colum Falls and its river, Ameria's Passage (a pass with a gate),
+  River's Fortune, the Neck, the ferry route to the Ferry Isle (buoys with lights), the
+  Ash Pyramid in the Wastes.
+- 22 places, each a real town: a landmark at the centre (palace, arena, cathedral,
+  keep, dome, rib arches, great hall...), main streets out to the gates, ring streets,
+  stone walls with towers and gatehouses (or palisades), and 2,239 houses on lots along
+  the streets, plus lamp posts, fields and fences. Styles: grand (Auramvale, with the
+  Arena and the market), gothic (Vessina Sangrata, ten vampire manors), fortress
+  (Lumengard), elven (Arrendell), hearth (Hearthholm, the inn and the Carriage), bones
+  (Siren's End), basalt, nordic, camp, storm, golem, obsidian, fort and village.
+  "Orchard Watchfort", "East Orchard Hamlet" and "Riverside Hamlet" are placeholders
+  for the MVP and can be renamed.
+- Roads: the Gilded Path (gold, with lantern posts) and 13 other roads and passes.
+- About 33,000 trees and props by biome (pines, broadleaf trees, dead trees, rocks,
+  glass, vines, bushes, flowers), plus 70 clouds.
 
 ## Hooks for the game
 
@@ -49,8 +55,8 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
 
 ## Performance
 
-About 73,000 parts, all anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
-(target radius 1,024 studs), so a player's client only holds the area around them: a few
+About 223,000 parts, all anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
+(minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few
 thousand parts. Lava, lanterns and the Wall's light are Neon; only Hearthholm's inn and
 campfires have PointLights.
 
@@ -59,7 +65,7 @@ campfires have PointLights.
 The map is generated, so change the generator rather than the parts:
 
 1. `python3 roblox/map/tools/prep_map.py` (needs numpy, scipy, Pillow) reads the map image
-   and writes `src/MapData.lua`: biomes per 48-stud cell, heights per vertex, and the
+   and writes `src/MapData.lua`: biomes per 64-stud cell, heights per vertex, and the
    towns, roads, rivers and the Wall with their positions. Town positions, roads and
    region shapes are set near the top of that script.
 2. `lune run roblox/map/tools/build_place.luau roblox/map/build` builds the place with
@@ -70,5 +76,7 @@ recipe per town style) also run inside Studio: put them and `MapData` in ServerS
 as ModuleScripts and call `Builder.build(Data, { env = {...}, towns = Towns, parent = workspace })`
 (see the header of `MapBuilder.lua`).
 
-`tools/dump_parts.luau` and `tools/render_preview.py` render rough preview pictures
-without Studio.
+Preview pictures without Studio: `lune run tools/dump_parts.luau` dumps the parts, then
+`tools/render_blender.py` renders them in Blender (Cycles, real light and shadows; views
+are given as `name:cx,cy,cz:tx,ty,tz:lens` in Roblox coordinates). `tools/render_preview.py`
+is the older, rougher renderer.
