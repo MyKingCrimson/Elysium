@@ -21,8 +21,11 @@ The file suffixes follow Rojo's conventions, so the folder can later be synced w
   A blocked finisher still pushes; it can be parried, dodged, but not feinted.
 - Right click early in a light wind-up: feint.
 - R: heavy attack (hyper-armor, breaks more poise, executes downed enemies).
-- F: hold to block. Pressing F within 0.2 s of a hit parries it.
+- F: hold to block. Pressing F just before a hit parries it: within 0.24 s with a dagger,
+  0.21 s sword, 0.2 s spear, 0.17 s greataxe (`ParryWindow` in WeaponData).
 - Q: dash in the direction you are moving (0.3 s of invulnerability, 1.5 s cooldown).
+  Dashing or jumping during a wind-up or recovery cancels the attack (10 extra resolve;
+  a finisher's wind-up is committed).
   A burst that eases out, with afterimages and a camera kick.
 - Double-tap W, or Left Ctrl to toggle: sprint (+9 speed). Attacking, blocking,
   getting hit or stopping ends it.

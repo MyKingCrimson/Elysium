@@ -309,13 +309,22 @@ local fxFolder = Instance.new("Folder")
 fxFolder.Name = "SwingFX"
 fxFolder.Parent = workspace
 
-local function fxPart(size, cframe, transparency)
+-- Base weapons leave greyish-white effects. A weapon can set TrailColor in
+-- WeaponData, and a character attribute FxColor (Color3, e.g. from an
+-- element or enchantment) overrides both.
+local BASE_FX = Color3.fromRGB(214, 216, 222)
+local function fxColor(char)
+	local w = WEAPONS[char:GetAttribute("Weapon") or ""]
+	return char:GetAttribute("FxColor") or (w and w.TrailColor) or BASE_FX
+end
+
+local function fxPart(size, cframe, transparency, color)
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 	p.CastShadow = false
 	p.Material = Enum.Material.Neon
-	p.Color = Color3.fromRGB(240, 244, 255)
+	p.Color = color or BASE_FX
 	p.Transparency = transparency
 	p.Size = size
 	p.CFrame = cframe
@@ -362,7 +371,6 @@ local function weaponFx(char)
 		trail.MinLength = 0
 		trail.LightEmission = 0.8
 		trail.LightInfluence = 0
-		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 200, 255))
 		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
 		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.35) })
 		trail.Enabled = false
@@ -374,7 +382,7 @@ end
 -- Smear frame: a bright, fading copy of the weapon (and the striking arm)
 -- where it is this frame.
 local SMEAR_LIMBS = { "RightHand", "RightLowerArm" }
-local function weaponGhost(model, transparency, char)
+local function weaponGhost(model, transparency, char, color)
 	local parts = model:GetDescendants()
 	if char then
 		for _, name in ipairs(SMEAR_LIMBS) do
@@ -392,7 +400,7 @@ local function weaponGhost(model, transparency, char)
 			g.CanCollide, g.CanQuery, g.CanTouch = false, false, false
 			g.CastShadow = false
 			g.Material = Enum.Material.Neon
-			g.Color = Color3.fromRGB(235, 240, 255)
+			g.Color = color or BASE_FX
 			g.Transparency = transparency
 			if g:IsA("MeshPart") then g.TextureID = "" end
 			g.CFrame = part.CFrame
@@ -404,14 +412,14 @@ local function weaponGhost(model, transparency, char)
 end
 
 -- Air drag: thin streaks peeling off behind the tip, stretched by its speed.
-local function streaks(tip, v, count)
+local function streaks(tip, v, count, color)
 	local dir = v.Unit
 	local len = math.clamp(v.Magnitude * 1.8, 0.6, 5)
 	for _ = 1, count do
 		local side = dir:Cross(Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5))
 		local off = side.Magnitude > 1e-3 and side.Unit * math.random() * 0.8 or Vector3.zero
 		local mid = tip - dir * len * 0.5 + off
-		local p = fxPart(Vector3.new(0.05, 0.05, len), CFrame.lookAt(mid, mid + dir), 0.4)
+		local p = fxPart(Vector3.new(0.05, 0.05, len), CFrame.lookAt(mid, mid + dir), 0.4, color)
 		TweenService:Create(p, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Transparency = 1, Size = Vector3.new(0.02, 0.02, len * 0.35), CFrame = p.CFrame * CFrame.new(0, 0, len * 0.4),
 		}):Play()
@@ -420,16 +428,16 @@ local function streaks(tip, v, count)
 end
 
 -- Impact: a shimmering disc that bursts out in the plane of the swing.
-local function shockwave(pos, normal, size)
+local function shockwave(pos, normal, size, color)
 	local cf = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.rad(90), 0)
-	local p = fxPart(Vector3.new(0.1, 1, 1), cf, 0.1)
+	local p = fxPart(Vector3.new(0.1, 1, 1), cf, 0.1, color)
 	p.Shape = Enum.PartType.Cylinder
 	p.Material = Enum.Material.ForceField
 	TweenService:Create(p, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.1, size, size), Transparency = 1,
 	}):Play()
 	Debris:AddItem(p, 0.28)
-	local ring = fxPart(Vector3.new(0.05, 0.6, 0.6), cf, 0.3)
+	local ring = fxPart(Vector3.new(0.05, 0.6, 0.6), cf, 0.3, color)
 	ring.Shape = Enum.PartType.Cylinder
 	TweenService:Create(ring, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.05, size * 0.6, size * 0.6), Transparency = 1,
@@ -470,10 +478,13 @@ end
 
 -- Runs the effects for one swing: from the start of the snap until the end of
 -- the follow-through. power: 1 light, 2 heavy, 3 finisher.
-local function swingFx(char, power, delay, snap, hold, total)
+local function swingFx(char, power, delay, snap, hold, total, stillOn)
 	task.delay(delay, function()
+		if stillOn and not stillOn() then return end -- cancelled before the strike
 		local model, grip, trail = weaponFx(char)
 		if not grip then return end
+		local color = fxColor(char)
+		trail.Color = ColorSequence.new(color, color:Lerp(Color3.fromRGB(120, 124, 135), 0.45))
 		local tipAtt = grip:FindFirstChild("TrailTip")
 		trail.Lifetime = 0.12 + 0.04 * power
 		trail.Enabled = true
@@ -494,15 +505,15 @@ local function swingFx(char, power, delay, snap, hold, total)
 			-- smear frames through the strike and into the follow-through
 			if ghosts < 3 + 2 * power and (t <= snap + 0.06 or t > snap + hold) then
 				ghosts += 1
-				weaponGhost(model, 0.45 + ghosts * 0.04, ghosts <= 3 and char or nil)
+				weaponGhost(model, 0.45 + ghosts * 0.04, ghosts <= 3 and char or nil, color)
 			end
-			if v.Magnitude > 0.25 then streaks(tip, v, power) end
+			if v.Magnitude > 0.25 then streaks(tip, v, power, color) end
 			if not shocked and t >= snap then
 				shocked = true
 				if power > 1 then
 					local n = (lastV and v.Magnitude > 0.05 and lastV.Magnitude > 0.05) and lastV:Cross(v) or Vector3.zero
 					if n.Magnitude < 1e-4 then n = grip.CFrame.RightVector end
-					shockwave(tip, n.Unit, power == 3 and 11 or 8)
+					shockwave(tip, n.Unit, power == 3 and 11 or 8, color)
 				end
 				if char == player.Character then
 					blurPulse(4 + 4 * power)
@@ -553,7 +564,7 @@ local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	local snap = math.min(0.07, windup * 0.3)
 	local hold = power == 1 and 0.03 or 0.06 -- hit-stop on contact
 	local followTime = math.min(0.16, 0.07 + recovery * 0.25)
-	swingFx(char, power, windup - snap, snap, hold, snap + hold + followTime * 0.8)
+	swingFx(char, power, windup - snap, snap, hold, snap + hold + followTime * 0.8, function() return r.token == token end)
 	task.delay(windup - snap, function()
 		if r.token ~= token then return end
 		applyPose(char, anim.hit, snap, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -743,9 +754,10 @@ remote.OnClientEvent:Connect(function(event, a, b, ...)
 	elseif event == "Swing" then
 		playSwing(a, b, ...)
 	elseif event == "SwingCancel" then
+		-- feint, dash-cancel or jump-cancel: flow straight back to the guard
 		if a and a.Parent then
 			getRig(a).token += 1
-			guard(a, 0.2)
+			guard(a, 0.15)
 		end
 	elseif event == "Equip" then
 		if a and a.Parent then guard(a, 0.25) end
@@ -778,6 +790,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		remote:FireServer("BlockStart")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
+
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
 		setSprint(not sprinting)
 	elseif input.KeyCode == Enum.KeyCode.W then
@@ -787,6 +800,17 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
 		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
+	end
+end)
+
+-- Jump-cancel: jumping out of a wind-up or recovery drops the attack.
+-- JumpRequest covers keyboard, gamepad and the touch jump button.
+local lastJumpCancel = 0
+UserInputService.JumpRequest:Connect(function()
+	local state = player.Character and player.Character:GetAttribute("CombatState")
+	if (state == "windup" or state == "recovery") and os.clock() - lastJumpCancel > 0.25 then
+		lastJumpCancel = os.clock()
+		remote:FireServer("JumpCancel")
 	end
 end)
 

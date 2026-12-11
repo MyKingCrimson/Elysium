@@ -19,6 +19,7 @@ local CFG = {
 	HitStun = 0.35,
 	DodgeIFrames = 0.3, DodgeCooldown = 1.5, DodgeCost = 20,
 	FeintCost = 15, FeintWindowRatio = 0.7,
+	CancelCost = 10, -- extra resolve to dash- or jump-cancel a wind-up or recovery
 	GuardBreakStun = 1.2, GuardBreakBonus = 1.5,
 	DownedTime = 20, ReviveHealthRatio = 0.3,
 	RingCracks = 5,
@@ -291,7 +292,7 @@ local function resolveHit(attacker, kind, atk)
 			if kind == "Heavy" then execute(target) end
 		elseif t < target.iframesUntil then
 			-- dodged
-		elseif target.blocking and t - target.blockStart <= CFG.ParryWindow then
+		elseif target.blocking and t - target.blockStart <= (WEAPONS[target.weapon].ParryWindow or CFG.ParryWindow) then
 			-- PARRY
 			flash(target, "Parry")
 			target.poise = math.min(CFG.MaxPoise, target.poise + CFG.ParryRefund)
@@ -399,6 +400,25 @@ local function feint(f)
 	setState(f, "idle")
 end
 
+-- Dash- or jump-cancel: drop a wind-up or recovery straight into movement.
+-- The finisher's wind-up is committed, like with feints.
+local function cancelAttack(f)
+	if f.state == "windup" then
+		if f.attackKind == "Light" and f.chain >= WEAPONS[f.weapon].Chain then return false end
+	elseif f.state ~= "recovery" then
+		return false
+	end
+	if f.resolve < CFG.CancelCost then return false end
+	f.resolve -= CFG.CancelCost
+	cancelSwing(f)
+	f.buffered = nil
+	f.attackToken += 1
+	setTell(f, nil)
+	setState(f, "idle")
+	f.chainExpires = now() + CFG.ChainReset
+	return true
+end
+
 local function blockStart(f)
 	if f.state ~= "idle" then return end
 	local t = now()
@@ -432,8 +452,11 @@ end
 
 local function dodge(f)
 	local t = now()
-	if f.state ~= "idle" and f.state ~= "recovery" then return false end
-	if t < f.dodgeReadyAt or f.resolve < CFG.DodgeCost then return false end
+	if t < f.dodgeReadyAt then return false end
+	local cancelling = f.state == "windup" or f.state == "recovery"
+	if f.state ~= "idle" and not cancelling then return false end
+	if f.resolve < CFG.DodgeCost + (cancelling and CFG.CancelCost or 0) then return false end
+	if cancelling and not cancelAttack(f) then return false end
 	f.resolve -= CFG.DodgeCost
 	f.dodgeReadyAt = t + CFG.DodgeCooldown
 	f.iframesUntil = t + CFG.DodgeIFrames
@@ -451,6 +474,8 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		attack(f, action)
 	elseif action == "Feint" then
 		feint(f)
+	elseif action == "JumpCancel" then
+		cancelAttack(f)
 	elseif action == "BlockStart" then
 		blockStart(f)
 	elseif action == "BlockEnd" then
