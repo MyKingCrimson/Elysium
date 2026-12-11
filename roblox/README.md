@@ -37,3 +37,10 @@ Swings are procedural: `WeaponAnims` holds a guard stance per weapon and three
 keyframes per swing (wind, hit, follow) for arms, waist, hips, knees and root, in degrees.
 The client eases between them on top of the walk animation by writing `Joint.Transform`,
 so nothing needs uploading. The attacker lunges forward a little on each hit.
+
+Each weapon has its own set, modelled on how it was really fought: dagger as
+knife fighting (crouch, checking left hand, thrusts, teep kick), sword as German
+school cuts (vom Tag, Oberhau, Unterhau, Mittelhau, pommel strike, Zornhau), spear
+as a two-handed infantry spear (bladed stance, jabs, beat, butt-spike strike, lunge),
+greataxe as a Dane axe (shoulder carry, figure-eight cuts, sweep, haft jab, overhead split).
+Two-handed weapons keep the left hand on the shaft with two-bone IK (`WeaponAnims.leftArmIK`).

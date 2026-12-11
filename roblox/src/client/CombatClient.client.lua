@@ -156,7 +156,7 @@ local rigs = {}
 local function getRig(char)
 	local r = rigs[char]
 	if r then return r end
-	r = { joints = {}, token = 0, weapon = nil }
+	r = { char = char, joints = {}, token = 0, weapon = nil }
 	for key, j in pairs(ANIM.Joints) do
 		local part = char:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
@@ -203,6 +203,17 @@ RunService.PreSimulation:Connect(function()
 			js.lastBase = base
 			js.lastWritten = out
 			joint.Transform = out
+		end
+		-- two-handed weapons: put the left hand on the shaft
+		local w = r.weapon and WEAPONS[r.weapon]
+		if w and w.LeftHand and r.joints.LS and r.joints.LE then
+			local shoulderT, elbowT = ANIM.leftArmIK(r.char, w.LeftHand)
+			if shoulderT then
+				r.joints.LS.joint.Transform = shoulderT
+				r.joints.LS.lastWritten = shoulderT
+				r.joints.LE.joint.Transform = elbowT
+				r.joints.LE.lastWritten = elbowT
+			end
 		end
 	end
 end)
