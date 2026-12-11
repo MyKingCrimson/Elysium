@@ -3963,11 +3963,10 @@ local NUM = {
 UserInputService.InputBegan:Connect(function(input, processed)
 	-- the default camera script binds I and O to zoom, which marks I as processed;
 	-- let I through unless the player is typing in a text box
-	local isI = UI.keyIs(input, "I")
-	if processed and not (isI and not UserInputService:GetFocusedTextBox()) then return end
+	if processed then return end
 	if UI.Overlay.Menu then return end
-	-- ` on QWERTY; B and I by the printed letter on every layout (` is ² on AZERTY)
-	if input.KeyCode == Enum.KeyCode.Backquote or UI.keyIs(input, "B") or isI then
+	-- ` on QWERTY; B by the printed letter on every layout (` is ² on AZERTY). I is bound below.
+	if input.KeyCode == Enum.KeyCode.Backquote or UI.keyIs(input, "B") then
 		if player.Character then setOpen(not invOpen) end
 		return
 	end
@@ -3981,6 +3980,16 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	end
 end)
+
+-- I: the default camera binds I to zoom and swallows it, so bind it above the camera
+game:GetService("ContextActionService"):BindActionAtPriority("ElysiumInventoryKey", function(_, state)
+	if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+	if UI.Overlay.Menu or UserInputService:GetFocusedTextBox() or not player.Character then
+		return Enum.ContextActionResult.Pass
+	end
+	setOpen(not invOpen)
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.I)
 
 -- gamepad: Y opens and closes, B closes (or drops the pick), X uses the selected slot
 local GuiService = game:GetService("GuiService")
