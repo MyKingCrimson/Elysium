@@ -79,6 +79,15 @@ On the continent each one is a lighter shell: its landmark, its walls and its ga
   House, the Crimson Arena, the Blood Cathedral and the Piazza of the Masks. Their specs in
   `src/MapCities.lua` are written in battlemap pixels, so they are easy to adjust against
   the picture.
+- Every building, prop and street piece claims its exact footprint (an oriented rectangle
+  or circle in a spatial hash) before it is placed, so houses, doorsteps, lamps, trees,
+  stalls and yard clutter never overlap each other, the streets or the walls. Street pieces
+  meet end to end with round joints at bends, and a smaller street that runs into a bigger
+  one stops under it instead of painting over it.
+- Life in the streets: little squares (well, fountain, shade tree or market cross, with
+  stalls, benches and a lamp), washing lines across narrow lanes, bunting over the main
+  roads, door steps, shutters, potted plants, sacks, woodpiles, back yards (vegetable beds,
+  washing, sheds, carts, fences, hedges) and rowboats moored along the water.
 - Scripts: `runtime/CityGates.server.lua` (Script in ServerScriptService) and
   `runtime/CityGates.client.lua` (LocalScript in StarterPlayerScripts); `build_place.luau`
   puts both into the place.
@@ -99,7 +108,7 @@ one of a city's gates on the continent.
 ## Performance
 
 About 385,000 parts on the continent (terrain, roads and water; towns, city shells and
-landmarks; 265k nature) plus about 117,000 in the eight city instances, which only load
+landmarks; 265k nature) plus about 164,000 in the eight city instances, which only load
 when someone walks into a gate. All anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
 (minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few thousand parts. Grass,
 flowers, reeds and other small props have `CanCollide`, `CanQuery` and `CastShadow` off. In

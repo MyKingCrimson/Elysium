@@ -27,37 +27,129 @@ local function pick(ctx, list)
 end
 local V3g -- Vector3 from the builder's environment (Lune has no global Vector3)
 
--- occupancy on an 8-stud grid
-local function key(i, j)
-	return i * 100003 + j
+-- occupancy: every street piece, wall, building and prop that is placed registers its
+-- footprint (an oriented rectangle or a circle) in a spatial hash, and nothing is placed
+-- where it would overlap something already there.
+local CELL = 24
+local function newSpace()
+	return { cells = {} }
 end
-local function occupyCircle(grid, x, z, r)
-	for i = math.floor((x - r) / 8), math.floor((x + r) / 8) do
-		for j = math.floor((z - r) / 8), math.floor((z + r) / 8) do
-			if ((i + 0.5) * 8 - x) ^ 2 + ((j + 0.5) * 8 - z) ^ 2 <= r * r then
-				grid[key(i, j)] = true
+local function shapeAdd(sp, s)
+	local r = s.br
+	for i = math.floor((s.x - r) / CELL), math.floor((s.x + r) / CELL) do
+		for j = math.floor((s.z - r) / CELL), math.floor((s.z + r) / CELL) do
+			local k = i * 100003 + j
+			local c = sp.cells[k]
+			if not c then
+				c = {}
+				sp.cells[k] = c
 			end
+			table.insert(c, s)
 		end
 	end
+	return s
 end
-local function footprintHits(grid, cf, w, d, pad)
-	for x = -w / 2 - pad, w / 2 + pad, 4 do
-		for z = -d / 2 - pad, d / 2 + pad, 4 do
-			local p = cf * V3g.new(x, 0, z)
-			if grid[key(math.floor(p.X / 8), math.floor(p.Z / 8))] then
-				return true
+local function overlaps(a, b)
+	local dx, dz = b.x - a.x, b.z - a.z
+	if dx * dx + dz * dz >= (a.br + b.br) ^ 2 then
+		return false
+	end
+	if a.r and b.r then
+		return true
+	end
+	if a.r then
+		a, b = b, a
+		dx, dz = -dx, -dz
+	end
+	if b.r then -- rectangle a, circle b
+		local lx, lz = dx * a.ux + dz * a.uz, -dx * a.uz + dz * a.ux
+		local cx, cz = math.clamp(lx, -a.hw, a.hw), math.clamp(lz, -a.hd, a.hd)
+		return (lx - cx) ^ 2 + (lz - cz) ^ 2 < b.r * b.r
+	end
+	for q = 1, 4 do -- separating axes of two rectangles
+		local px, pz
+		if q == 1 then
+			px, pz = a.ux, a.uz
+		elseif q == 2 then
+			px, pz = -a.uz, a.ux
+		elseif q == 3 then
+			px, pz = b.ux, b.uz
+		else
+			px, pz = -b.uz, b.ux
+		end
+		local ra = a.hw * math.abs(a.ux * px + a.uz * pz) + a.hd * math.abs(-a.uz * px + a.ux * pz)
+		local rb = b.hw * math.abs(b.ux * px + b.uz * pz) + b.hd * math.abs(-b.uz * px + b.ux * pz)
+		if math.abs(dx * px + dz * pz) >= ra + rb then
+			return false
+		end
+	end
+	return true
+end
+local function shapeHits(sp, s)
+	local r = s.br
+	for i = math.floor((s.x - r) / CELL), math.floor((s.x + r) / CELL) do
+		for j = math.floor((s.z - r) / CELL), math.floor((s.z + r) / CELL) do
+			local c = sp.cells[i * 100003 + j]
+			if c then
+				for _, o in ipairs(c) do
+					if o ~= s and overlaps(s, o) then
+						return true
+					end
+				end
 			end
 		end
 	end
 	return false
 end
-local function occupyRect(grid, cf, w, d, pad)
-	for x = -w / 2 - pad, w / 2 + pad, 4 do
-		for z = -d / 2 - pad, d / 2 + pad, 4 do
-			local p = cf * V3g.new(x, 0, z)
-			grid[key(math.floor(p.X / 8), math.floor(p.Z / 8))] = true
-		end
+local function circ(x, z, r)
+	return { x = x, z = z, r = r, br = r }
+end
+-- the footprint of a w x d thing on cf (front = -Z), grown by pad, reaching `front` further forward
+local function rectCF(cf, w, d, pad, front)
+	front = front or 0
+	local c = cf * V3g.new(0, 0, -front / 2)
+	local rv = cf.RightVector
+	local hw, hd = w / 2 + pad, d / 2 + pad + front / 2
+	return { x = c.X, z = c.Z, ux = rv.X, uz = rv.Z, hw = hw, hd = hd, br = math.sqrt(hw * hw + hd * hd) }
+end
+local function rectSeg(x0, z0, x1, z1, hw)
+	local dx, dz = x1 - x0, z1 - z0
+	local len = math.sqrt(dx * dx + dz * dz)
+	local ux, uz = -dz / len, dx / len -- across the segment
+	local hd = len / 2
+	return { x = (x0 + x1) / 2, z = (z0 + z1) / 2, ux = ux, uz = uz, hw = hw, hd = hd, br = math.sqrt(hw * hw + hd * hd) }
+end
+local function occupyCircle(grid, x, z, r)
+	shapeAdd(grid, circ(x, z, r))
+end
+local function occupySeg(grid, x0, z0, x1, z1, hw)
+	shapeAdd(grid, rectSeg(x0, z0, x1, z1, hw))
+end
+local function footprintHits(grid, cf, w, d, pad, front)
+	return shapeHits(grid, rectCF(cf, w, d, pad, front))
+end
+local function occupyRect(grid, cf, w, d, pad, front)
+	shapeAdd(grid, rectCF(cf, w, d, pad, front))
+end
+local function gridHit(grid, x, z, r)
+	return shapeHits(grid, circ(x, z, r or 1))
+end
+-- place-if-free helpers for props: test, then claim
+local function claimCircle(grid, x, z, r)
+	local s = circ(x, z, r)
+	if shapeHits(grid, s) then
+		return false
 	end
+	shapeAdd(grid, s)
+	return true
+end
+local function claimRect(grid, cf, w, d, pad, front)
+	local s = rectCF(cf, w, d, pad, front)
+	if shapeHits(grid, s) then
+		return false
+	end
+	shapeAdd(grid, s)
+	return true
 end
 
 ---------------------------------------------------------------- building kit
@@ -236,34 +328,70 @@ local function decorateHouse(kit, ctx, f, cf, o)
 	local CF = kit.CF
 	local w, d, h = o.w, o.d, o.h
 	local front = -d / 2
-	local r = R(ctx)
-	if r < 0.42 then
-		local aw = o.awning or ctx.rgb(170, 60, 50)
-		ctx.part("WedgePart", kit.V3.new(math.min(w * 0.7, 10), 1.6, 3.2), cf * CF.new(0, 1.6 + math.min(7, h - 1) + 1.4, front - 1.6) * CF.Angles(0, math.pi, 0), aw, f)
-	end
-	if R(ctx) < 0.28 then
-		kit.block(f, cf, w / 2 - 1.2, 1.6 + h * 0.62, front - 1.4, 0.4, 0.4, 3, ctx.rgb(50, 44, 40))
-		kit.block(f, cf, w / 2 - 1.2, 1.6 + h * 0.62 - 2.6, front - 2.4, 0.3, 2.4, 2.6, o.signCol or ctx.rgb(190, 150, 80), kit.E.Material.Wood)
-	end
-	if R(ctx) < 0.3 then
-		kit.barrel(f, cf * CF.new(-w / 2 + 1.8, 0.2, front - 2))
-		if R(ctx) < 0.5 then
-			kit.barrel(f, cf * CF.new(-w / 2 + 4.6, 0.2, front - 1.8))
+	local E = kit.E
+	local doorH = math.min(7, h - 1)
+	-- every house: a door step; most: shutters beside the windows
+	local step = kit.block(f, cf, 0, 0, front - 1.4, 4.4, 1.0, 1.4, ctx.shade(o.base or ctx.rgb(120, 114, 108), 1.1))
+	step.CastShadow = false
+	if w >= 12 and R(ctx) < 0.5 then
+		local sc = ctx.shade(o.trim or ctx.rgb(70, 60, 50), 1.15)
+		for s = -1, 1, 2 do
+			for e2 = -1, 1, 2 do
+				kit.block(f, cf, s * w * 0.3 + e2 * 1.75, 1.6 + h * 0.6 - 1.3, front - 0.3, 1.0, 2.6, 0.25, sc).CastShadow = false
+			end
 		end
-	elseif R(ctx) < 0.3 then
-		kit.crate(f, cf * CF.new(w / 2 - 2, 0.2, front - 2) * CF.Angles(0, 0.3, 0), 2.8)
 	end
-	if w >= 12 and R(ctx) < 0.3 then
+	if w >= 12 and R(ctx) < 0.3 then -- flower boxes under the windows
 		for s = -1, 1, 2 do
 			local fb = kit.block(f, cf, s * w * 0.3, 1.6 + h * 0.6 - 2.2, front - 0.7, 3, 0.9, 1, ctx.rgb(80, 120, 60))
 			fb.CastShadow = false
 			kit.block(f, cf, s * w * 0.3, 1.6 + h * 0.6 - 1.3, front - 0.7, 2.6, 0.5, 0.7, pick(ctx, { ctx.rgb(220, 70, 80), ctx.rgb(240, 200, 80), ctx.rgb(200, 120, 220) })).CastShadow = false
 		end
 	end
-	if R(ctx) < 0.2 then
-		kit.neon(f, cf * CF.new(2.8, 1.6 + math.min(7, h - 1) - 0.6, front - 0.8), 0.9, 1.3, 0.9, ctx.rgb(255, 196, 120))
+	if R(ctx) < 0.2 then -- a lantern by the door
+		kit.neon(f, cf * CF.new(2.8, 1.6 + doorH - 0.6, front - 0.8), 0.9, 1.3, 0.9, ctx.rgb(255, 196, 120))
 	end
-	if o.storeys == 2 and R(ctx) < 0.3 then
+	if R(ctx) < 0.16 then -- a woodpile against the side wall, under the eaves
+		local sx = (R(ctx) < 0.5 and -1 or 1) * (w / 2 + 0.75)
+		kit.block(f, cf, sx, 1.6, d * 0.18, 1.1, 2.6, d * 0.45, ctx.rgb(118, 84, 56), E.Material.WoodPlanks).CastShadow = false
+	end
+	if o.lite then
+		return -- a back-row house: nothing in front, it faces a yard
+	end
+	if R(ctx) < 0.42 then
+		local aw = o.awning or pick(ctx, { ctx.rgb(170, 60, 50), ctx.rgb(60, 110, 80), ctx.rgb(200, 160, 70), ctx.rgb(70, 90, 150) })
+		ctx.part("WedgePart", kit.V3.new(math.min(w * 0.7, 10), 1.6, 3.2), cf * CF.new(0, 1.6 + doorH + 1.4, front - 1.6) * CF.Angles(0, math.pi, 0), aw, f)
+	end
+	if R(ctx) < 0.28 then -- a hanging shop sign
+		kit.block(f, cf, w / 2 - 1.2, 1.6 + h * 0.62, front - 1.4, 0.4, 0.4, 3, ctx.rgb(50, 44, 40))
+		kit.block(f, cf, w / 2 - 1.2, 1.6 + h * 0.62 - 2.6, front - 2.4, 0.3, 2.4, 2.6, o.signCol or ctx.rgb(190, 150, 80), E.Material.Wood)
+	end
+	-- one thing either side of the door, never in front of it
+	local slotL, slotR = -(w / 2 - 1.8), w / 2 - 1.8
+	if slotR - 1.5 > 2.4 then
+		local r = R(ctx)
+		for _, sx in ipairs({ slotL, slotR }) do
+			r = R(ctx)
+			local at = cf * CF.new(sx, 0.2, front - 1.9)
+			if r < 0.18 then
+				kit.barrel(f, at)
+			elseif r < 0.3 then
+				kit.crate(f, at * CF.Angles(0, R(ctx) * 0.6, 0), 2.6)
+			elseif r < 0.44 then -- a potted plant
+				kit.block(f, at, 0, 0, 0, 1.6, 1.6, 1.6, ctx.rgb(170, 96, 64))
+				local leaf = kit.block(f, at * CF.Angles(0, 0.6, 0), 0, 1.6, 0, 2.2, 2.0, 2.2, pick(ctx, { ctx.rgb(70, 130, 60), ctx.rgb(90, 150, 70) }))
+				leaf.CastShadow = false
+			elseif r < 0.52 then -- sacks
+				for q = -1, 1, 2 do
+					kit.block(f, at * CF.Angles(0, q * 0.3, 0), q * 0.7, 0, 0, 1.4, 1.8, 1.2, ctx.rgb(196, 176, 130), E.Material.Fabric)
+				end
+			elseif r < 0.58 then -- a small bench against the wall
+				kit.block(f, at * CF.new(0, 0, 0.6), 0, 1.0, 0, 2.6, 0.4, 1.0, ctx.rgb(120, 90, 62), E.Material.Wood)
+				kit.block(f, at * CF.new(0, 0, 0.6), 0, 0, 0, 2.2, 1.0, 0.6, ctx.rgb(90, 70, 52))
+			end
+		end
+	end
+	if o.storeys == 2 and R(ctx) < 0.3 then -- a balcony on the upper floor
 		local top = 1.6 + h
 		kit.block(f, cf, 0, top - 0.4, front - 1.8, w * 0.55, 0.6, 3, ctx.shade(o.wall, 0.8))
 		kit.block(f, cf, 0, top + 0.2, front - 3.2, w * 0.55, 2.2, 0.3, o.trim or ctx.rgb(60, 50, 40))
@@ -1268,7 +1396,7 @@ SPECS["Vessina Sangrata"] = drawn({
 		{ hw = 9, canal = true, paths = true, pts = { { 1010, 915 }, { 1005, 1050 }, { 1020, 1150 }, { 1030, 1250 } } },
 	},
 	pools = { { 680, 545, 100, 44 }, { 1070, 880, 72, 46 } }, -- the palazzo basin and the Great Vat
-	waterColor = { 120, 16, 34 },
+	waterColor = { 120, 16, 34 }, boatCol = { 46, 36, 40 }, boats = 50,
 	laneGrid = { spacing = 60, width = 8, wobble = 12, breaks = 0.06, angle = -0.32 },
 	districts = {
 		{ name = "Palazzo Quarter", box = { 430, 280, 940, 520 }, style = "gothic" },
@@ -1561,7 +1689,7 @@ function Cities.build(baseCtx, Towns, name)
 	end
 	local ctx = setmetatable({ groundY = groundY, seed = #name * 977 + 13, n = 0, towns = Towns }, { __index = baseCtx })
 	local kit = makeKit(ctx)
-	local grid = {}
+	local grid = newSpace()
 
 	local city = ctx.Instance.new("Model")
 	city.Name = name
@@ -1928,7 +2056,7 @@ function Cities.build(baseCtx, Towns, name)
 							a, b = v, uu + wob
 						end
 						local lx, lz = a * ca - b * sa, a * sa + b * ca
-						if insideL(lx, lz, 24) and not noLane(lx, lz) and not inPoi(ox + lx, oz + lz, 6) and R(ctx) > (lg.breaks or 0) then
+						if insideL(lx, lz, 16) and not noLane(lx, lz) and not inPoi(ox + lx, oz + lz, 6) and R(ctx) > (lg.breaks or 0) then
 							table.insert(pts, { ox + lx, oz + lz })
 						else
 							flush()
@@ -2017,6 +2145,7 @@ function Cities.build(baseCtx, Towns, name)
 		end
 	end
 	local scol = col(spec.street)
+	local laneBridges = {}
 	for _, s in ipairs(streets) do
 		for k = 1, #s.pts - 1 do
 			local a, b = s.pts[k], s.pts[k + 1]
@@ -2033,18 +2162,45 @@ function Cities.build(baseCtx, Towns, name)
 				elseif s.outside then
 					okSeg = rr < extent - 8
 				else
-					okSeg = insideL(mx - ox, mz - oz, s.lane and 14 or 6)
+					okSeg = insideL(mx - ox, mz - oz, s.lane and 10 or 6)
 				end
-				if okSeg and not inPoi(mx, mz, 2) then
-					occupyCircle(grid, mx, mz, s.width / 2 + 2)
+				-- where a smaller street runs into one already laid, the one already there carries on unbroken
+				local under = false
+				if okSeg and not s.avenue then
+					local probe = circ(mx, mz, 0.5)
+					for _, o in ipairs(grid.cells[math.floor(mx / CELL) * 100003 + math.floor(mz / CELL)] or {}) do
+						if o.street and o.hw > 0 and overlaps(probe, o) and o.hw - 1 >= s.width / 2 - 0.5 then
+							under = true
+							break
+						end
+					end
+				end
+				if okSeg and under then
+					occupySeg(grid, x0, z0, x1, z1, s.width / 2 + 1)
+				elseif okSeg and not inPoi(mx, mz, 2) then
+					local sh = rectSeg(x0, z0, x1, z1, s.width / 2 + 1)
+					sh.street = true
+					shapeAdd(grid, sh)
 					local y0, y1 = groundY(x0, z0), groundY(x1, z1)
 					local wet = isWater(mx, mz) or isWater(x0, z0) or isWater(x1, z1)
 					local seg = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
 					local sc = s.col and col(s.col) or scol
-					if wet and (s.towpath or (s.lane and isWater(mx, mz) and isWater(x0, z0) and isWater(x1, z1))) then
+					local skipWet = wet and (s.towpath or (s.lane and isWater(mx, mz) and isWater(x0, z0) and isWater(x1, z1)))
+					if wet and not skipWet and s.lane then -- lanes share bridges: at most one every 80 studs
+						for _, q in ipairs(laneBridges) do
+							if (q[1] - mx) ^ 2 + (q[2] - mz) ^ 2 < 80 * 80 then
+								skipWet = true
+								break
+							end
+						end
+						if not skipWet then
+							table.insert(laneBridges, { mx, mz })
+						end
+					end
+					if skipWet then
 						-- a towpath does not cross water, and a lane only bridges a narrow canal
 					elseif wet then -- a bridge over the river or harbour
-						local by = BASE + 0.6
+						local by = BASE + 0.6 + (s.lift or 0) + (k % 2) * 0.015
 						local cf = ctx.lookAt(V3.new(mx, by, mz), V3.new(x1, by, z1))
 						kit.box(fStreets, cf, s.width, 1.6, seg + 1, s.avenue and ctx.shade(o0.stone, 0.9) or rgb(120, 92, 66), s.avenue and nil or E.Material.WoodPlanks)
 						for side = -1, 1, 2 do
@@ -2052,10 +2208,22 @@ function Cities.build(baseCtx, Towns, name)
 						end
 						kit.box(fStreets, cf * CF.new(0, -8, 0), s.width * 0.4, 14, 3, ctx.shade(o0.stone, 0.7))
 					elseif math.abs(y1 - y0) < 0.5 then
-						local lift = 0.25 + (s.lift or 0)
+						-- pieces of one straight run meet end to end; neighbouring runs sit 0.015 apart so
+						-- the corners where they overlap never share a surface
+						local lift = 0.25 + (s.lift or 0) + (k % 2) * 0.015
 						local cf = ctx.lookAt(V3.new(mx, y0 + lift, mz), V3.new(x1, y0 + lift, z1))
-						local p = kit.box(fStreets, cf, s.width, 0.6, seg + 0.6, s.lane and ctx.shade(sc, 0.92) or sc, E.Material.Cobblestone)
+						local p = kit.box(fStreets, cf, s.width, 0.6, seg + 0.02, s.lane and ctx.shade(sc, 0.92) or sc, E.Material.Cobblestone)
 						p.CastShadow = false
+						if t == 0 and k > 1 and not isWater(x0, z0) then -- fill the outside of the bend with a round joint
+							local pa = s.pts[k - 1]
+							local d1x, d1z = a[1] - pa[1], a[2] - pa[2]
+							local d2x, d2z = b[1] - a[1], b[2] - a[2]
+							local cosA = (d1x * d2x + d1z * d2z) / math.max(0.01, math.sqrt(d1x * d1x + d1z * d1z) * math.sqrt(d2x * d2x + d2z * d2z))
+							if cosA < 0.9995 then
+								local jd = kit.disc(fStreets, x0, y0 + 0.25 + (s.lift or 0) + 0.28, z0, s.width, 0.6, s.lane and ctx.shade(sc, 0.92) or sc, E.Material.Cobblestone)
+								jd.CastShadow = false
+							end
+						end
 					else -- a ramp where the street climbs a tier
 						local lowX, lowZ, highY, lowY = x0, z0, math.max(y0, y1), math.min(y0, y1)
 						if y0 > y1 then
@@ -2102,9 +2270,7 @@ function Cities.build(baseCtx, Towns, name)
 					local x0, z0 = ax + (bx - ax) * s2 / m, az + (bz - az) * s2 / m
 					local x1, z1 = ax + (bx - ax) * (s2 + 1) / m, az + (bz - az) * (s2 + 1) / m
 					local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-					for t = 0, 2 do
-						occupyCircle(grid, x0 + (x1 - x0) * t / 2, z0 + (z1 - z0) * t / 2, 14)
-					end
+					occupySeg(grid, x0, z0, x1, z1, 9)
 					if not nearGate(mx, mz) then
 						local seg = len / m + thick * 0.5
 						local cf = ctx.lookAt(V3.new(mx, BASE, mz), V3.new(x1, BASE, z1))
@@ -2119,6 +2285,7 @@ function Cities.build(baseCtx, Towns, name)
 						end
 					end
 				end
+				occupyCircle(grid, ax, az, 14)
 				if (closed or i > 1) and not isWater(ax, az) and not nearGate(ax, az) then
 					kit.tower(fWalls, CF.new(ax, BASE, az), thick * 2.4, H + 16, ctx.shade(wallCol, 0.95), roofCol)
 				end
@@ -2157,23 +2324,185 @@ function Cities.build(baseCtx, Towns, name)
 		end
 	end
 
-	-- avenue trees: their spots are kept free of houses now and planted with the street furniture
-	local avenueTrees = {}
+	---------------------------------------------------------------- street furniture spots
+	-- lamps, avenue trees and benches claim their spots before the houses, so no house front
+	-- or doorstep ends up on top of them; they are built with the rest of the furniture below
+	local spots = {}
+	local function spotOk(x, z)
+		return (not spec.drawn or insideL(x - ox, z - oz, 12)) and not isWater(x, z) and not inPoi(x, z, 3)
+	end
 	for _, s in ipairs(streets) do
-		if s.trees then
-			for k = 1, #s.pts - 1 do
+		if s.avenue then
+			local side = 1
+			local segs = spec.drawn and #s.pts - 1 or 1
+			for k = 1, segs do
 				local a, b = s.pts[k], s.pts[k + 1]
+				if not spec.drawn then
+					a, b = s.pts[1], s.pts[#s.pts]
+				end
 				local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
 				local ux, uz = (b[1] - a[1]) / len, (b[2] - a[2]) / len
-				for t = 46, len - 20, 44 do
-					for ts = -1, 1, 2 do
-						local tx, tz = a[1] + ux * t - uz * (s.width / 2 + 5) * ts, a[2] + uz * t + ux * (s.width / 2 + 5) * ts
-						if insideL(tx - ox, tz - oz, 14) and not inPoi(tx, tz, 4) and not isWater(tx, tz) then
-							occupyCircle(grid, tx, tz, 6)
-							table.insert(avenueTrees, { tx, tz })
+				local nx, nz = -uz, ux
+				for t = 24, len - 30, 44 do
+					local x, z = a[1] + ux * t, a[2] + uz * t
+					local lx, lz = x + nx * (s.width / 2 + 2.2) * side, z + nz * (s.width / 2 + 2.2) * side
+					if spotOk(lx, lz) and not isWater(x, z) and claimCircle(grid, lx, lz, 1.1) then
+						table.insert(spots, { kind = "lamp", x = lx, z = lz, nx = nx * side, nz = nz * side, banner = R(ctx) < 0.4 })
+					end
+					if s.trees then -- an avenue of trees between the lamps
+						for ts = -1, 1, 2 do
+							local tx, tz = x + ux * 22 + nx * (s.width / 2 + 5) * ts, z + uz * 22 + nz * (s.width / 2 + 5) * ts
+							if spotOk(tx, tz) and claimCircle(grid, tx, tz, 4.5) then
+								table.insert(spots, { kind = "tree", x = tx, z = tz })
+							end
+						end
+					end
+					side = -side
+				end
+			end
+		elseif s.ring and spec.boulevard and s.ring == spec.rings[spec.boulevard] then
+			for k = 1, #s.pts - 1 do
+				local a, b = s.pts[k], s.pts[k + 1]
+				local x, z = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+				local rr = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
+				local tx, tz = ox + (x - ox) * (rr - s.width / 2 - 5) / rr, oz + (z - oz) * (rr - s.width / 2 - 5) / rr
+				if spotOk(tx, tz) and claimCircle(grid, tx, tz, 4.5) then
+					table.insert(spots, { kind = "tree", x = tx, z = tz })
+				end
+			end
+		end
+	end
+	for _, g in ipairs(gateAng) do -- benches where the gate roads meet the rings
+		for _, rf in ipairs(spec.rings or {}) do
+			for side = -1, 1, 2 do
+				local a = g + side * 0.07 / rf
+				local x, z = ox + math.cos(a) * Rr * rf * 0.9, oz + math.sin(a) * Rr * rf * 0.9
+				if spotOk(x, z) then
+					local y = groundY(x, z)
+					local bcf = ctx.lookAt(V3.new(x, y, z), V3.new(ox, y, oz))
+					if claimRect(grid, bcf, 6, 2.4, 0.3) then
+						table.insert(spots, { kind = "bench", cf = bcf })
+					end
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------- little squares
+	-- here and there a street opens into a small square on one side: a well, a fountain or a
+	-- shade tree, market stalls round it, benches, crates and a lamp
+	local fSq = ctx.folder("Squares", city)
+	do
+		local cand = {}
+		for _, s in ipairs(streets) do
+			if not s.towpath and not s.outside and s.width <= 16 then
+				for k = 1, #s.pts - 1 do
+					local a, b = s.pts[k], s.pts[k + 1]
+					local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+					if len > 1 then
+						table.insert(cand, { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, -(b[2] - a[2]) / len, (b[1] - a[1]) / len, s.width })
+					end
+				end
+			end
+		end
+		local want = math.max(6, math.floor(Rr * Rr / 36000))
+		local placed = {}
+		local tries = 0
+		local awnings = { rgb(170, 60, 50), rgb(60, 110, 80), rgb(200, 160, 70), rgb(70, 90, 150), rgb(150, 70, 120) }
+		while #placed < want and tries < want * 40 and #cand > 0 do
+			tries += 1
+			local c = cand[1 + math.floor(R(ctx) * #cand) % #cand]
+			local r = 17 + R(ctx) * 7
+			local sd = R(ctx) < 0.5 and -1 or 1
+			local x, z = c[1] + c[3] * sd * (c[5] / 2 + r * 0.6), c[2] + c[4] * sd * (c[5] / 2 + r * 0.6)
+			local ok = (if spec.drawn then insideL(x - ox, z - oz, r + 16) else (x - ox) ^ 2 + (z - oz) ^ 2 < (Rr - r - 40) ^ 2) and not inPoi(x, z, r + 8)
+			if ok then
+				for _, q in ipairs(placed) do
+					if (q[1] - x) ^ 2 + (q[2] - z) ^ 2 < 150 * 150 then
+						ok = false
+					end
+				end
+			end
+			local y = groundY(x, z)
+			if ok then
+				for a = 0, 7 do
+					local px, pz = x + math.cos(a * PI / 4) * r, z + math.sin(a * PI / 4) * r
+					if isWater(px, pz) or math.abs(groundY(px, pz) - y) > 0.5 then
+						ok = false
+					end
+				end
+			end
+			-- the middle must be free of streets and anything else
+			if ok and shapeHits(grid, circ(x, z, 7)) then
+				ok = false
+			end
+			if ok then
+				table.insert(placed, { x, z })
+				local face = ctx.lookAt(V3.new(x, y, z), V3.new(x - c[3] * sd, y, z - c[4] * sd)) -- -Z towards the street
+				local pv = kit.plaza(fSq, x, y - 0.1, z, r, ctx.shade(o0.pave, 0.96))
+				pv.Name = "Square"
+				shapeAdd(grid, circ(x, z, 6.5))
+				local kind = R(ctx)
+				if kind < 0.35 then -- a well with a little roof
+					kit.disc(fSq, x, y + 3, z, 7, 3, ctx.shade(o0.stone, 0.85))
+					local wtr = kit.disc(fSq, x, y + 2.6, z, 5.4, 0.3, rgb(60, 100, 120), E.Material.Glass)
+					wtr.Transparency = 0.2
+					for q = -1, 1, 2 do
+						kit.block(fSq, face, q * 2.8, 3, 0, 0.6, 6.4, 0.6, rgb(90, 70, 50), E.Material.Wood)
+					end
+					kit.gable(fSq, face * CF.new(0, 9.4, 0) * CF.Angles(0, PI / 2, 0), 4, 8, 2.4, ctx.shade(o0.roof, 0.9))
+					kit.block(fSq, face, 0, 6.2, 0, 5, 0.5, 0.5, rgb(80, 64, 50), E.Material.Wood)
+				elseif kind < 0.6 then -- a small fountain
+					kit.disc(fSq, x, y + 2, z, 12, 2, o0.stone)
+					local wtr = kit.disc(fSq, x, y + 2.2, z, 10.6, 0.5, rgb(90, 170, 200), E.Material.Glass)
+					wtr.Transparency = 0.25
+					kit.disc(fSq, x, y + 6, z, 2.4, 4, o0.stone)
+					kit.disc(fSq, x, y + 6.6, z, 5, 0.6, o0.stone)
+				elseif kind < 0.85 then -- a shade tree in a round bench
+					kit.disc(fSq, x, y + 1.6, z, 9, 1.6, ctx.shade(o0.stone, 0.9))
+					kit.tree(fSq, x, y + 1.6, z, 1.2, spec.yardTree or "oak", math.floor(x + z))
+					for q = 0, 3 do
+						kit.bench(fSq, face * CF.Angles(0, q * PI / 2 + PI / 4, 0) * CF.new(0, 0, -6.2) * CF.Angles(0, PI, 0))
+					end
+				else -- a market cross and a notice board
+					kit.block(fSq, face, 0, 0, 0, 4, 2, 4, ctx.shade(o0.stone, 0.85))
+					kit.block(fSq, face, 0, 2, 0, 1.2, 12, 1.2, o0.stone)
+					kit.block(fSq, face, 0, 10.4, 0, 5, 1.2, 1.2, o0.stone)
+					kit.block(fSq, face * CF.new(0, 0, 3), 0, 0, 0, 0.5, 6, 0.5, rgb(90, 70, 50))
+					kit.block(fSq, face * CF.new(0, 0, 3.4), 0, 3.4, 0, 4, 2.8, 0.3, rgb(120, 90, 62), E.Material.Wood)
+					for q = -1, 1, 2 do
+						kit.block(fSq, face * CF.new(q * 1, 0, 3.0), 0, 4, 0, 1.2, 1.4, 0.1, rgb(236, 226, 200)).CastShadow = false
+					end
+				end
+				-- stalls round the back half, facing the middle
+				local nst = 1 + math.floor(R(ctx) * 3)
+				for q = 1, nst do
+					local a = PI * (0.55 + 0.9 * (q - 0.5) / nst) + (R(ctx) - 0.5) * 0.2
+					local sp = face * CF.Angles(0, a, 0) * CF.new(0, 0, -(r - 5))
+					local scf = ctx.lookAt(sp.Position, V3.new(x, sp.Position.Y, z))
+					if claimRect(grid, scf, 11, 7.5, 0.3) then
+						kit.stall(fSq, scf, awnings[1 + math.floor(R(ctx) * #awnings) % #awnings])
+						if R(ctx) < 0.6 then
+							local cc = scf * CF.new(6.6, 0, 1)
+							if claimCircle(grid, cc.X, cc.Z, 1.8) then
+								kit.crate(fSq, cc * CF.Angles(0, R(ctx), 0), 2.4)
+							end
 						end
 					end
 				end
+				for q = 1, 2 do -- benches and barrels on the open side
+					local a = PI * (1.55 + (q - 1.5) * 0.5)
+					local bp = face * CF.Angles(0, a, 0) * CF.new(0, 0, -(r - 4))
+					local bcf = ctx.lookAt(bp.Position, V3.new(x, bp.Position.Y, z)) * CF.Angles(0, PI, 0)
+					if claimRect(grid, bcf, 6, 2.4, 0.3) then
+						kit.bench(fSq, bcf)
+					end
+				end
+				local lp = face * CF.new(r - 3, 0, 0)
+				if claimCircle(grid, lp.X, lp.Z, 1.1) then
+					kit.lamp(fSq, lp.X, y, lp.Z)
+				end
+				shapeAdd(grid, circ(x, z, r - 2)) -- the rest of the square stays open
 			end
 		end
 	end
@@ -2208,6 +2537,7 @@ function Cities.build(baseCtx, Towns, name)
 		return HSTYLE[spec.style]
 	end
 	local limit = wallR - 22
+	local houses = {}
 	for _, s in ipairs(streets) do
 		for k = 1, #s.pts - 1 do
 			local a, b = s.pts[k], s.pts[k + 1]
@@ -2222,20 +2552,21 @@ function Cities.build(baseCtx, Towns, name)
 				local d = sz[3] + R(ctx) * (sz[4] - sz[3])
 				for side = -1, 1, 2 do
 					for row = 0, 2 do
-						local off = s.width / 2 + 4 + d / 2 + row * (d + 5)
+						local off = s.width / 2 + 5 + d / 2 + row * (d + 6)
 						local x = a[1] + ux * (t + w / 2) - uz * off * side
 						local z = a[2] + uz * (t + w / 2) + ux * off * side
 						local rr = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
 						local fits
 						if spec.drawn then
-							fits = insideL(x - ox, z - oz, d / 2 + w / 2 + 14)
+							fits = insideL(x - ox, z - oz, math.max(w, d) * 0.72 + 6)
 						else
 							fits = rr + d / 2 < limit
 						end
 						if fits and not inPoi(x, z, d / 2 + 4) then
 							local gy = groundY(x, z)
 							local cf = ctx.lookAt(V3.new(x, gy, z), V3.new(x + uz * side * 10, gy, z - ux * side * 10))
-							if not footprintHits(grid, cf, w, d, 1) then
+							local frontReach = row == 0 and 2.2 or 0.6
+							if not footprintHits(grid, cf, w + 2.8, d + 2.4, 0.3, frontReach) then
 								local okGround = not isWater(x, z)
 								for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
 									local p = cf * V3.new(c[1] * w / 2, 0, c[2] * d / 2)
@@ -2244,7 +2575,7 @@ function Cities.build(baseCtx, Towns, name)
 									end
 								end
 								if okGround then
-									occupyRect(grid, cf, w, d, 1)
+									occupyRect(grid, cf, w + 2.8, d + 2.4, 0.3, frontReach)
 									local st2 = styleAt(x, z)
 									local lit = R(ctx) < (st2.lit or 0.3)
 									local win = st2.window and col(st2.window) or (lit and rgb(255, 200, 120) or rgb(60, 70, 88))
@@ -2255,8 +2586,11 @@ function Cities.build(baseCtx, Towns, name)
 										window = win, lit = lit, timber = R(ctx) < (st2.timber or 0), chimney = R(ctx) < 0.35,
 									}
 									local hf = houseFolder(x, z)
-									Towns.house(ctx, hf, cf, ho)
+									local topY = Towns.house(ctx, hf, cf, ho)
+									ho.lite = row > 0
 									decorateHouse(kit, ctx, hf, cf, ho)
+									table.insert(houses, { cf = cf, w = w, d = d, h = ho.h, eave = 1.6 + ho.h * (ho.storeys == 2 and 1.85 or 1), top = topY,
+										row = row, street = s, side = side, folder = hf, wall = ho.wall })
 								end
 							end
 						end
@@ -2267,95 +2601,326 @@ function Cities.build(baseCtx, Towns, name)
 		end
 	end
 
-	---------------------------------------------------------------- yards
-	-- what the lots left empty becomes back gardens: trees, hedges, sheds, wells and carts
-	for zz = -Rr, Rr, 16 do
-		for xx = -Rr, Rr, 16 do
-			local x, z = ox + xx + 8, oz + zz + 8
-			local rr = math.sqrt(xx * xx + zz * zz)
-			if (if spec.drawn then insideL(x - ox, z - oz, 30) else (rr < Rr - 30 and rr > centreR + 10)) and not grid[key(math.floor(x / 8), math.floor(z / 8))] and not isWater(x, z) and not inPoi(x, z, 6) then
-				local roll = R(ctx)
-				local y = groundY(x, z)
-				local fy = houseFolder(x, z)
-				if roll < 0.16 then
-					kit.tree(fy, x + (R(ctx) - 0.5) * 8, y, z + (R(ctx) - 0.5) * 8, 0.8 + R(ctx) * 0.5, spec.yardTree or (R(ctx) < 0.3 and "birch" or "oak"), math.floor(x + z * 3))
-				elseif roll < 0.24 then
-					ctx.plant("bush", x, z, 1, fy, math.floor(x * 3 + z), y)
-				elseif roll < 0.28 then
-					local cf = CF.new(x, y, z) * CF.Angles(0, R(ctx) * PI, 0)
-					kit.block(fy, cf, 0, 0, 0, 7, 6, 6, rgb(130, 100, 70), E.Material.WoodPlanks)
-					kit.gable(fy, cf * CF.new(0, 6, 0), 8, 7, 3, ctx.shade(o0.roof, 0.9))
-				elseif roll < 0.3 then
-					local cf = CF.new(x, y, z) * CF.Angles(0, R(ctx) * PI, 0)
-					kit.block(fy, cf, 0, 0, 0, 6, 3, 6, ctx.shade(o0.stone, 0.8))
-					kit.block(fy, cf, 0, 3, 0, 0.6, 6, 0.6, rgb(90, 70, 50))
-					kit.block(fy, cf, 0, 8.4, 0, 7, 0.8, 3, ctx.shade(o0.roof, 0.9))
-				elseif roll < 0.33 then
-					local cf = CF.new(x, y, z) * CF.Angles(0, R(ctx) * PI, 0)
-					kit.block(fy, cf, 0, 1.6, 0, 5, 2.4, 9, rgb(120, 90, 60), E.Material.Wood)
-					for s2 = -1, 1, 2 do
-						kit.cyl(fy, cf * CF.new(s2 * 3, 2, 2.6), 0.8, 4, rgb(80, 60, 44), E.Material.Wood)
+	---------------------------------------------------------------- back-lot houses
+	-- the deep middles of blocks that no street reaches get houses too, facing the nearest street
+	do
+		local SC = 48
+		local hash = {}
+		for _, s in ipairs(streets) do
+			if not s.outside and not s.towpath then
+				for k = 1, #s.pts - 1 do
+					local a, b = s.pts[k], s.pts[k + 1]
+					local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+					for tt = 0, len, 12 do
+						local x, z = a[1] + (b[1] - a[1]) * tt / math.max(len, 0.01), a[2] + (b[2] - a[2]) * tt / math.max(len, 0.01)
+						local kk = math.floor(x / SC) * 100003 + math.floor(z / SC)
+						hash[kk] = hash[kk] or {}
+						table.insert(hash[kk], { x, z })
 					end
-				elseif roll < 0.38 then
-					kit.block(fy, CF.new(x, y, z) * CF.Angles(0, R(ctx) * PI, 0), 0, 0, 0, 12, 3, 3, rgb(52, 92, 52))
+				end
+			end
+		end
+		for zz = -Rr, Rr, 21 do
+			for xx = -Rr, Rr, 21 do
+				local x, z = ox + xx + (R(ctx) - 0.5) * 6, oz + zz + (R(ctx) - 0.5) * 6
+				local rr = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
+				local inside = if spec.drawn then insideL(x - ox, z - oz, 18) else (rr < Rr - 40 and rr > centreR + 10)
+				if inside and R(ctx) < 0.8 and not isWater(x, z) and not inPoi(x, z, 14) then
+					local best, bd = nil, 90
+					local ci, cj = math.floor(x / SC), math.floor(z / SC)
+					for i = -2, 2 do
+						for j = -2, 2 do
+							for _, q in ipairs(hash[(ci + i) * 100003 + cj + j] or {}) do
+								local dd = math.sqrt((q[1] - x) ^ 2 + (q[2] - z) ^ 2)
+								if dd < bd then
+									best, bd = q, dd
+								end
+							end
+						end
+					end
+					if best and bd > 16 then
+						local st = styleAt(x, z)
+						local sz = st.size
+						local w = sz[1] + R(ctx) * (sz[2] - sz[1])
+						local d = sz[3] + R(ctx) * (sz[4] - sz[3])
+						local gy = groundY(x, z)
+						local cf = ctx.lookAt(V3.new(x, gy, z), V3.new(best[1], gy, best[2]))
+						if not footprintHits(grid, cf, w + 2.8, d + 2.4, 0.3, 0.6) then
+							local okGround = true
+							for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
+								local p = cf * V3.new(c[1] * (w / 2 + 1), 0, c[2] * (d / 2 + 1))
+								if isWater(p.X, p.Z) or math.abs(groundY(p.X, p.Z) - gy) > 0.5 then
+									okGround = false
+								end
+							end
+							if okGround then
+								occupyRect(grid, cf, w + 2.8, d + 2.4, 0.3, 0.6)
+								local lit = R(ctx) < (st.lit or 0.3)
+								local ho = {
+									w = w, d = d, h = sz[5] + R(ctx) * (sz[6] - sz[5]), roofH = w * (st.roofMul or 0.5),
+									storeys = (R(ctx) < (st.storeys or 0)) and 2 or 1,
+									wall = col(pick(ctx, st.walls)), roof = col(pick(ctx, st.roofs)), trim = col(st.trim),
+									window = st.window and col(st.window) or (lit and rgb(255, 200, 120) or rgb(60, 70, 88)), lit = lit,
+									timber = R(ctx) < (st.timber or 0), chimney = R(ctx) < 0.35, lite = true,
+								}
+								local hf = houseFolder(x, z)
+								Towns.house(ctx, hf, cf, ho)
+								decorateHouse(kit, ctx, hf, cf, ho)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------- yards
+	-- the ground the lots left empty becomes back yards: trees, vegetable beds, washing,
+	-- woodpiles, sheds, wells, carts, hedges and fences. Each thing claims its own footprint.
+	local cloths = { rgb(236, 232, 220), rgb(200, 210, 226), rgb(220, 190, 170), rgb(180, 70, 60), rgb(110, 140, 180), rgb(220, 206, 140) }
+	local function washing(f, cf, len, y0)
+		-- a line from x = -len/2 to len/2 at height y0, with cloths pegged on it
+		local ln = kit.block(f, cf, 0, y0, 0, len, 0.15, 0.15, rgb(200, 196, 186))
+		ln.CanCollide = false
+		ln.CastShadow = false
+		local n = math.floor(len / 3)
+		for q = 1, n do
+			if R(ctx) < 0.7 then
+				local hgt = 1.4 + R(ctx) * 1.4
+				local cl = kit.block(f, cf, -len / 2 + (q - 0.5) * len / n, y0 - hgt, 0, 1.8 + R(ctx) * 0.6, hgt, 0.12, cloths[1 + math.floor(R(ctx) * #cloths) % #cloths], E.Material.Fabric)
+				cl.CanCollide = false
+				cl.CastShadow = false
+			end
+		end
+	end
+	for zz = -Rr, Rr, 14 do
+		for xx = -Rr, Rr, 14 do
+			local x, z = ox + xx + 7 + (R(ctx) - 0.5) * 5, oz + zz + 7 + (R(ctx) - 0.5) * 5
+			local rr = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
+			local y = groundY(x, z)
+			if (if spec.drawn then insideL(x - ox, z - oz, 14) else (rr < Rr - 30 and rr > centreR + 10)) and not isWater(x, z) and not inPoi(x, z, 6)
+				and math.abs(groundY(x + 6, z) - y) < 0.5 and math.abs(groundY(x - 6, z) - y) < 0.5 and math.abs(groundY(x, z + 6) - y) < 0.5 and math.abs(groundY(x, z - 6) - y) < 0.5 then
+				local roll = R(ctx)
+				local fy = houseFolder(x, z)
+				local cf = CF.new(x, y, z) * CF.Angles(0, math.floor(R(ctx) * 4) * PI / 2 + (R(ctx) - 0.5) * 0.3, 0)
+				if roll < 0.16 then
+					local sc = 0.8 + R(ctx) * 0.5
+					if claimCircle(grid, x, z, 4 * sc) then
+						kit.tree(fy, x, y, z, sc, spec.yardTree or (R(ctx) < 0.3 and "birch" or "oak"), math.floor(x + z * 3))
+					end
+				elseif roll < 0.23 then
+					if claimCircle(grid, x, z, 2.4) then
+						ctx.plant("bush", x, z, 1, fy, math.floor(x * 3 + z), y)
+					end
+				elseif roll < 0.3 then -- a vegetable bed
+					if claimRect(grid, cf, 10, 7, 0.4) then
+						kit.block(fy, cf, 0, -0.2, 0, 10, 0.6, 7, rgb(96, 72, 50), E.Material.Ground).CastShadow = false
+						local green = pick(ctx, { rgb(80, 140, 60), rgb(110, 150, 60), rgb(70, 120, 70) })
+						for q = -1, 1 do
+							kit.block(fy, cf, 0, 0.4, q * 2.2, 9, 0.9, 1.2, green, E.Material.Grass).CastShadow = false
+						end
+					end
+				elseif roll < 0.36 then -- washing on a line between two posts
+					if claimRect(grid, cf, 9, 3, 0.3) then
+						for q = -1, 1, 2 do
+							kit.block(fy, cf, q * 4.2, 0, 0, 0.4, 7, 0.4, rgb(100, 80, 60), E.Material.Wood)
+						end
+						washing(fy, cf, 8.4, 6.6)
+					end
+				elseif roll < 0.4 then -- a woodpile with a chopping block
+					if claimRect(grid, cf, 6, 4, 0.3) then
+						kit.block(fy, cf, 0, 0, 0.8, 5.4, 2.6, 1.8, rgb(118, 84, 56), E.Material.WoodPlanks)
+						kit.cyl(fy, cf * CF.new(1.2, 0.8, -1.4) * CF.Angles(0, 0, PI / 2), 1.6, 1.8, rgb(140, 104, 70), E.Material.Wood)
+					end
+				elseif roll < 0.44 then -- a shed
+					if claimRect(grid, cf, 8, 7, 0.4) then
+						kit.block(fy, cf, 0, 0, 0, 7, 6, 6, rgb(130, 100, 70), E.Material.WoodPlanks)
+						kit.gable(fy, cf * CF.new(0, 6, 0), 8, 7, 3, ctx.shade(o0.roof, 0.9))
+					end
+				elseif roll < 0.46 then -- a well
+					if claimCircle(grid, x, z, 4.2) then
+						kit.block(fy, cf, 0, 0, 0, 6, 3, 6, ctx.shade(o0.stone, 0.8))
+						kit.block(fy, cf, 0, 3, 0, 0.6, 6, 0.6, rgb(90, 70, 50))
+						kit.block(fy, cf, 0, 8.4, 0, 7, 0.8, 3, ctx.shade(o0.roof, 0.9))
+					end
+				elseif roll < 0.49 then -- a hand cart
+					if claimRect(grid, cf, 6, 10, 0.3) then
+						kit.block(fy, cf, 0, 1.6, 0, 5, 2.4, 9, rgb(120, 90, 60), E.Material.Wood)
+						for s2 = -1, 1, 2 do
+							kit.cyl(fy, cf * CF.new(s2 * 3, 2, 2.6), 0.8, 4, rgb(80, 60, 44), E.Material.Wood)
+						end
+						if R(ctx) < 0.5 then
+							kit.block(fy, cf, 0, 4, 0.5, 4, 1.6, 5, rgb(214, 190, 110), E.Material.Grass) -- a load of hay
+						end
+					end
+				elseif roll < 0.54 then -- a hedge
+					if claimRect(grid, cf, 12, 3, 0.2) then
+						kit.block(fy, cf, 0, 0, 0, 12, 3, 3, rgb(52, 92, 52))
+					end
+				elseif roll < 0.58 then -- a stretch of fence
+					if claimRect(grid, cf, 10, 1.2, 0.2) then
+						for q = -1, 1 do
+							kit.block(fy, cf, q * 4.6, 0, 0, 0.5, 3.4, 0.5, rgb(110, 86, 62), E.Material.Wood)
+						end
+						for q = 0, 1 do
+							kit.block(fy, cf, 0, 1.2 + q * 1.4, 0, 9.6, 0.35, 0.25, rgb(130, 102, 74), E.Material.Wood)
+						end
+					end
+				elseif roll < 0.6 then -- a bench under the eaves
+					if claimRect(grid, cf, 6, 2.4, 0.3) then
+						kit.bench(fy, cf)
+					end
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------- washing across the lanes
+	-- between two houses that face each other across a narrow street
+	do
+		local fronts = {}
+		local function fkey(x, z)
+			return math.floor(x / 12) * 100003 + math.floor(z / 12)
+		end
+		for _, hh in ipairs(houses) do
+			if hh.row == 0 then
+				local p = hh.cf * V3.new(0, 0, -hh.d / 2)
+				hh.fx, hh.fz = p.X, p.Z
+				local k = fkey(p.X, p.Z)
+				fronts[k] = fronts[k] or {}
+				table.insert(fronts[k], hh)
+			end
+		end
+		for _, hh in ipairs(houses) do
+			if hh.row == 0 and hh.street.width <= 14 and not hh.street.avenue and R(ctx) < 0.3 then
+				local lv = hh.cf.LookVector
+				local gap = hh.street.width + 10
+				local tx, tz = hh.fx + lv.X * gap, hh.fz + lv.Z * gap
+				local best, bd = nil, 7
+				for i = -1, 1 do
+					for j = -1, 1 do
+						for _, o2 in ipairs(fronts[fkey(tx, tz) + i * 100003 + j] or {}) do
+							local dd = math.sqrt((o2.fx - tx) ^ 2 + (o2.fz - tz) ^ 2)
+							local lv2 = o2.cf.LookVector
+							if o2 ~= hh and dd < bd and lv2.X * lv.X + lv2.Z * lv.Z < -0.8 then
+								best, bd = o2, dd
+							end
+						end
+					end
+				end
+				if best and not best.washed then
+					hh.washed, best.washed = true, true
+					local y = groundY(hh.fx, hh.fz) + math.min(hh.eave, best.eave) - 1.2
+					local a, b = V3.new(hh.fx, y, hh.fz), V3.new(best.fx, y, best.fz)
+					local len = (b - a).Magnitude
+					local wcf = ctx.lookAt((a + b) / 2, b) * CF.Angles(0, PI / 2, 0)
+					washing(hh.folder, wcf * CF.new(0, -y, 0), len, y)
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------- bunting over the avenues
+	do
+		local flagCols = { o0.accent, o0.gold, rgb(236, 232, 220), ctx.shade(o0.roof, 1.2) }
+		for _, s in ipairs(streets) do
+			if s.avenue and s.width >= 14 then
+				for k = 1, #s.pts - 1 do
+					local a, b = s.pts[k], s.pts[k + 1]
+					local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+					local ux, uz = (b[1] - a[1]) / len, (b[2] - a[2]) / len
+					local nx, nz = -uz, ux
+					for tt = 70, len - 40, 130 do
+						if R(ctx) < 0.45 then
+							local x, z = a[1] + ux * tt, a[2] + uz * tt
+							local off = s.width / 2 + 2.2
+							local px1, pz1, px2, pz2 = x + nx * off, z + nz * off, x - nx * off, z - nz * off
+							if spotOk(px1, pz1) and spotOk(px2, pz2) and not isWater(x, z) and not gridHit(grid, px1, pz1, 0.6) and not gridHit(grid, px2, pz2, 0.6) then
+								occupyCircle(grid, px1, pz1, 0.6)
+								occupyCircle(grid, px2, pz2, 0.6)
+								local y = groundY(x, z)
+								for _, pp in ipairs({ { px1, pz1 }, { px2, pz2 } }) do
+									kit.box(fProps, CF.new(pp[1], y + 8, pp[2]), 0.6, 16, 0.6, rgb(90, 70, 52), E.Material.Wood)
+								end
+								local span = off * 2
+								local bcf = ctx.lookAt(V3.new(x, y + 15, z), V3.new(px1, y + 15, pz1)) * CF.Angles(0, PI / 2, 0)
+								local rope = kit.box(fProps, bcf, span, 0.12, 0.12, rgb(200, 190, 170))
+								rope.CanCollide = false
+								local nf = math.floor(span / 2.6)
+								for q = 1, nf do
+									local fx = -span / 2 + (q - 0.5) * span / nf
+									local sag = 1.2 * (1 - (2 * fx / span) ^ 2)
+									local fl = ctx.part("WedgePart", V3.new(0.1, 1.8, 1.4), bcf * CF.new(fx, -0.9 - sag, 0) * CF.Angles(PI, 0, 0) * CF.Angles(0, PI / 2, 0),
+										flagCols[1 + q % #flagCols], fProps, E.Material.Fabric)
+									fl.CanCollide = false
+									fl.CastShadow = false
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------- boats
+	-- rowboats moored in the water near the banks, never under a bridge or on a quay
+	if spec.water then
+		local fB = ctx.folder("Boats", city)
+		local hullCol = spec.boatCol and col(spec.boatCol) or rgb(110, 80, 56)
+		local n = 0
+		for _ = 1, 3000 do
+			if n >= (spec.boats or 36) then
+				break
+			end
+			local x, z = ox + (R(ctx) * 2 - 1) * (Rr + 40), oz + (R(ctx) * 2 - 1) * (Rr + 40)
+			if isWater(x, z) then
+				local best, bd = nil, nil
+				for a = 0, 15 do
+					local ang = a / 16 * PI * 2
+					for dd = 2, 34, 2 do
+						if not isWater(x + math.cos(ang) * dd, z + math.sin(ang) * dd) then
+							if not bd or dd < bd then
+								best, bd = ang, dd
+							end
+							break
+						end
+					end
+				end
+				if bd and bd >= 10 and bd <= 24 then
+					local wy = BASE - 3
+					local p0 = V3.new(x, wy, z)
+					local bcf = ctx.lookAt(p0, p0 + V3.new(-math.sin(best), 0, math.cos(best))) -- along the bank
+					if claimRect(grid, bcf, 4.6, 13, 0.4) then
+						n += 1
+						kit.block(fB, bcf, 0, -0.6, 0, 4, 1.8, 9, hullCol, E.Material.WoodPlanks)
+						for q = -1, 1, 2 do
+							ctx.part("WedgePart", V3.new(4, 1.8, 2), bcf * CF.new(0, 0.3, q * 5.5) * CF.Angles(0, q > 0 and PI or 0, 0), hullCol, fB, E.Material.WoodPlanks)
+						end
+						kit.block(fB, bcf, 0, 1.0, 0, 3.4, 0.3, 1.2, rgb(150, 116, 80), E.Material.Wood)
+						kit.box(fB, bcf * CF.new(1.4, 1.4, 1) * CF.Angles(0.15, 0.3, 0), 0.3, 0.3, 8, rgb(150, 116, 80), E.Material.Wood)
+						if R(ctx) < 0.4 then
+							kit.barrel(fB, bcf * CF.new(0, 0.3, -2.6))
+						end
+					end
 				end
 			end
 		end
 	end
 
 	---------------------------------------------------------------- street furniture
-	for i2, tp in ipairs(avenueTrees) do
-		kit.tree(fProps, tp[1], groundY(tp[1], tp[2]), tp[2], 0.85, spec.avenueTree or "oak", i2 * 7)
-	end
-	for _, s in ipairs(streets) do
-		if s.avenue then
-			local side = 1
-			local segs = spec.drawn and #s.pts - 1 or 1
-			for k = 1, segs do
-				local a, b = s.pts[k], s.pts[k + 1]
-				if not spec.drawn then
-					a, b = s.pts[1], s.pts[#s.pts]
-				end
-				local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
-				local nx, nz = -(b[2] - a[2]) / len, (b[1] - a[1]) / len
-				for t = 24, len - 30, 44 do
-					local x, z = a[1] + (b[1] - a[1]) * t / len, a[2] + (b[2] - a[2]) * t / len
-					local lx, lz = x + nx * (s.width / 2 + 1.5) * side, z + nz * (s.width / 2 + 1.5) * side
-					local okL = not spec.drawn or insideL(lx - ox, lz - oz, 12)
-					if okL and not isWater(lx, lz) and not inPoi(lx, lz) and not isWater(x, z) then
-						local y = groundY(lx, lz)
-						kit.lamp(fProps, lx, y, lz)
-						if R(ctx) < 0.4 then
-							local bcf = ctx.lookAt(V3.new(lx, y, lz), V3.new(lx + nx, y, lz + nz))
-							kit.block(fProps, bcf, 0, 7, 0.9, 3, 5.5, 0.3, o0.accent, E.Material.Fabric).CastShadow = false
-						end
-					end
-					side = -side
-				end
+	for i2, sp in ipairs(spots) do
+		if sp.kind == "tree" then
+			kit.tree(fProps, sp.x, groundY(sp.x, sp.z), sp.z, 0.85, spec.avenueTree or "oak", i2 * 7)
+		elseif sp.kind == "lamp" then
+			local y = groundY(sp.x, sp.z)
+			kit.lamp(fProps, sp.x, y, sp.z)
+			if sp.banner then
+				local bcf = ctx.lookAt(V3.new(sp.x, y, sp.z), V3.new(sp.x + sp.nx, y, sp.z + sp.nz))
+				kit.block(fProps, bcf, 0, 7, 0.9, 3, 5.5, 0.3, o0.accent, E.Material.Fabric).CastShadow = false
 			end
-		elseif s.ring and spec.boulevard and s.ring == spec.rings[spec.boulevard] then
-			for k = 1, #s.pts - 1, 1 do
-				local a, b = s.pts[k], s.pts[k + 1]
-				local x, z = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
-				local rr = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
-				local tx, tz = ox + (x - ox) * (rr - s.width / 2 - 3) / rr, oz + (z - oz) * (rr - s.width / 2 - 3) / rr
-				if not inPoi(tx, tz, 4) and not isWater(tx, tz) then
-					kit.tree(fProps, tx, groundY(tx, tz), tz, 0.9, "oak", k * 31)
-				end
-			end
-		end
-	end
-	-- a few plaza trees and benches where streets meet the rings
-	for _, g in ipairs(gateAng) do
-		for _, rf in ipairs(spec.rings or {}) do
-			for side = -1, 1, 2 do
-				local a = g + side * 0.07 / rf
-				local x, z = ox + math.cos(a) * Rr * rf * 0.93, oz + math.sin(a) * Rr * rf * 0.93
-				if not isWater(x, z) and not inPoi(x, z, 2) then
-					local y = groundY(x, z)
-					kit.bench(fProps, ctx.lookAt(V3.new(x, y, z), V3.new(ox, y, oz)))
-				end
-			end
+		elseif sp.kind == "bench" then
+			kit.bench(fProps, sp.cf)
 		end
 	end
 
@@ -2384,14 +2949,14 @@ function Cities.build(baseCtx, Towns, name)
 					if forest then
 						for k = 1, 4 do
 							local tx, tz = x + (R(ctx) - 0.5) * CELL, z + (R(ctx) - 0.5) * CELL
-							if not isWater(tx, tz) and not grid[key(math.floor(tx / 8), math.floor(tz / 8))] then
+							if not isWater(tx, tz) and not gridHit(grid, tx, tz, 4) then
 								kit.tree(fOut, tx, BASE, tz, 1.1 + R(ctx) * 0.7, R(ctx) < 0.35 and "pine" or "oak", math.floor(tx * 3 + tz))
 							end
 						end
 					else
 						local clear = true
 						for _, c in ipairs({ { 0, 0 }, { -24, -24 }, { 24, -24 }, { -24, 24 }, { 24, 24 } }) do
-							if grid[key(math.floor((x + c[1]) / 8), math.floor((z + c[2]) / 8))] or isWater(x + c[1], z + c[2]) then
+							if gridHit(grid, x + c[1], z + c[2], 3) or isWater(x + c[1], z + c[2]) then
 								clear = false
 							end
 						end
