@@ -26,7 +26,8 @@
 --   Sword    one-handed arming sword, German school cuts: vom Tag guard over the
 --            shoulder, Oberhau, Unterhau, Mittelhau, a pommel strike, Zornhau.
 --   Spear    two-handed infantry spear: bladed stance, rear hand at the hip,
---            jab thrusts, a low-high feint, a shaft beat, a butt-spike strike,
+--            the shaft across the body, jab thrusts that slide through the front
+--            hand, a low-high feint, a shaft beat, a butt-spike strike,
 --            and a long lunge.
 --   Greataxe Dane axe: carried on the shoulder, figure-eight diagonal cuts,
 --            a full horizontal sweep, a haft-top jab, an overhead split.
@@ -40,12 +41,12 @@ A.Guard = {
 	-- vom Tag: sword up over the right shoulder, right foot forward
 	Sword = { RS = { 60, 0, 30 }, RE = { 80, 0, 0 }, RW = { -5, 0, 0 }, LS = { 20, 0, -15 }, LE = { 40, 0, 0 },
 		R = { 0, 15, 0 }, RH = { 15, 0, 0 }, LH = { -10, 0, 0 }, RK = { -10, 0, 0 }, LK = { -15, 0, 0 } },
-	-- low guard: rear hand at the hip, point at the face, left side forward
-	Spear = { RS = { 0, 0, 12 }, RE = { 30, 0, 0 }, RW = { -12, 0, 0 },
-		W = { 0, 10, 0 }, R = { 0, -25, 0 }, LH = { 20, 0, 0 }, RH = { -12, 0, 0 }, LK = { -15, 0, 0 }, RK = { -12, 0, 0 } },
-	-- shoulder carry: haft on the right shoulder, head up behind it
-	Greataxe = { RS = { 40, 0, 20 }, RE = { 110, 0, 0 }, RW = { 0, 0, 0 },
-		W = { 0, -15, 0 }, RH = { 8, 0, 0 }, LH = { 8, 0, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
+	-- low guard: rear hand at the hip, shaft across the body, point at the face
+	Spear = { RS = { 10, 20, -30 }, RE = { 35, 0, 0 }, RW = { -30, 15, 0 },
+		W = { 0, 5, 0 }, R = { 0, -35, 0 }, LH = { 20, 0, 0 }, RH = { -12, 0, 0 }, LK = { -18, 0, 0 }, RK = { -12, 0, 0 } },
+	-- shoulder carry: haft across the chest, head up behind the right shoulder
+	Greataxe = { RS = { 20, 0, -40 }, RE = { 110, 0, 0 }, RW = { -10, -35, 0 },
+		W = { 0, -25, 0 }, RH = { 8, 0, 0 }, LH = { 8, 0, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
 }
 
 A.Swings = {
@@ -90,8 +91,8 @@ A.Swings = {
 	-- 2 Unterhau: rising backhand from low left to high right
 	Sword2 = { lunge = 7,
 		wind = { RS = { 20, 0, -50 }, RE = { 30, 0, 0 }, RW = { -40, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { -10, 35, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
-		hit = { RS = { 110, 0, 50 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, -30, 0 } },
-		follow = { RS = { 140, 0, 60 }, RE = { 10, 0, 0 }, RW = { -50, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 5, -38, 0 } } },
+		hit = { RS = { 100, 0, 35 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, -25, 0 } },
+		follow = { RS = { 120, 0, 45 }, RE = { 10, 0, 0 }, RW = { -50, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 5, -32, 0 } } },
 	-- 3 Mittelhau: flat horizontal cut from the right
 	Sword3 = { lunge = 8,
 		wind = { RS = { 90, 0, 90 }, RE = { 60, 0, 0 }, RW = { -20, 0, 0 }, LS = { 40, 0, -20 }, LE = { 40, 0, 0 }, W = { 0, -40, 0 } },
@@ -109,58 +110,58 @@ A.Swings = {
 		follow = { RS = { 30, 0, -45 }, RE = { 0, 0, 0 }, RW = { -45, 0, 0 }, LS = { 25, 0, -15 }, LE = { 20, 0, 0 }, W = { -30, 32, 0 }, RH = { 40, 0, 0 }, RK = { -35, 0, 0 }, LH = { -25, 0, 0 } } },
 
 	-- SPEAR ------------------------------------------------------------------
-	-- 1 jab: the rear hand drives the shaft straight forward from the hip
+	-- 1 jab: the rear hand drives the shaft forward, sliding it through the front hand
 	Spear1 = { lunge = 10,
-		wind = { RS = { -15, 0, 12 }, RE = { 40, 0, 0 }, RW = { -15, 0, 0 }, W = { 0, -10, 0 }, R = { 0, -25, 0 }, LH = { 20, 0, 0 }, RH = { -12, 0, 0 }, LK = { -18, 0, 0 }, RK = { -12, 0, 0 } },
-		hit = { RS = { 45, 0, 0 }, RE = { 0, 0, 0 }, RW = { -40, 0, 0 }, W = { -10, 25, 0 }, R = { 0, -10, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } },
-		follow = { RS = { 50, 0, 0 }, RE = { 0, 0, 0 }, RW = { -45, 0, 0 }, W = { -12, 28, 0 }, R = { 0, -10, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } } },
+		wind = { RS = { -10, 20, -30 }, RE = { 55, 0, 0 }, RW = { -40, 15, 0 }, W = { 0, -5, 0 }, R = { 0, -35, 0 }, LH = { 20, 0, 0 }, RH = { -12, 0, 0 }, LK = { -18, 0, 0 }, RK = { -12, 0, 0 } },
+		hit = { RS = { 45, 20, -25 }, RE = { 0, 0, 0 }, RW = { -45, 15, 0 }, W = { -10, 15, 0 }, R = { 0, -30, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } },
+		follow = { RS = { 50, 20, -25 }, RE = { 0, 0, 0 }, RW = { -50, 15, 0 }, W = { -12, 18, 0 }, R = { 0, -30, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } } },
 	-- 2 feint low, thrust high: the point dips to the legs, then rises to the face
 	Spear2 = { lunge = 10,
-		wind = { RS = { 10, 0, 12 }, RE = { 10, 0, 0 }, RW = { -50, 0, 0 }, W = { -10, 0, 0 }, R = { 0, -25, 0 }, LH = { 25, 0, 0 }, LK = { -30, 0, 0 }, RK = { -25, 0, 0 } },
-		hit = { RS = { 65, 0, 0 }, RE = { 10, 0, 0 }, RW = { -55, 0, 0 }, W = { -8, 25, 0 }, R = { 0, -10, 0 }, LH = { 30, 0, 0 }, LK = { -20, 0, 0 }, RH = { -15, 0, 0 } },
-		follow = { RS = { 70, 0, 0 }, RE = { 10, 0, 0 }, RW = { -58, 0, 0 }, W = { -10, 28, 0 }, R = { 0, -10, 0 }, LH = { 30, 0, 0 }, LK = { -20, 0, 0 }, RH = { -15, 0, 0 } } },
+		wind = { RS = { 5, 20, -30 }, RE = { 20, 0, 0 }, RW = { -65, 15, 0 }, W = { -10, 0, 0 }, R = { 0, -35, 0 }, LH = { 25, 0, 0 }, LK = { -30, 0, 0 }, RK = { -25, 0, 0 } },
+		hit = { RS = { 60, 20, -25 }, RE = { 10, 0, 0 }, RW = { -60, 15, 0 }, W = { -8, 15, 0 }, R = { 0, -30, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } },
+		follow = { RS = { 65, 20, -25 }, RE = { 10, 0, 0 }, RW = { -63, 15, 0 }, W = { -10, 18, 0 }, R = { 0, -30, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 }, RH = { -15, 0, 0 } } },
 	-- 3 beat: the shaft sweeps right to left to knock the guard aside
 	Spear3 = { lunge = 6,
-		wind = { RS = { 30, 0, 60 }, RE = { 40, 0, 0 }, RW = { -40, 0, 0 }, W = { 0, -45, 0 }, R = { 0, -10, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
-		hit = { RS = { 40, 0, -40 }, RE = { 20, 0, 0 }, RW = { -40, 0, 0 }, W = { -5, 45, 0 }, R = { 0, -10, 0 }, LH = { 15, 0, 0 } },
-		follow = { RS = { 40, 0, -55 }, RE = { 20, 0, 0 }, RW = { -40, 0, 0 }, W = { -5, 55, 0 }, R = { 0, -10, 0 }, LH = { 15, 0, 0 } } },
-	-- 4 FINISHER: the spear spins and the butt spike drives into the chest
+		wind = { RS = { 30, 20, 5 }, RE = { 40, 0, 0 }, RW = { -40, 15, 0 }, W = { 0, -45, 0 }, R = { 0, -35, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
+		hit = { RS = { 40, 20, -50 }, RE = { 20, 0, 0 }, RW = { -40, 15, 0 }, W = { -5, 35, 0 }, R = { 0, -35, 0 }, LH = { 15, 0, 0 } },
+		follow = { RS = { 40, 20, -60 }, RE = { 20, 0, 0 }, RW = { -40, 15, 0 }, W = { -5, 45, 0 }, R = { 0, -35, 0 }, LH = { 15, 0, 0 } } },
+	-- 4 FINISHER: the spear turns and the butt spike drives into the chest
 	SpearShove = { lunge = 16, finisher = true,
-		wind = { RS = { 30, 0, 40 }, RE = { 90, 0, 0 }, RW = { 60, 0, 0 }, W = { 0, 50, 0 }, R = { 0, 10, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
-		hit = { RS = { 75, 0, 0 }, RE = { 10, 0, 0 }, RW = { 95, 0, 0 }, W = { -15, -15, 0 }, R = { -10, 0, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } },
-		follow = { RS = { 80, 0, 0 }, RE = { 5, 0, 0 }, RW = { 95, 0, 0 }, W = { -18, -18, 0 }, R = { -10, 0, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } } },
+		wind = { RS = { 30, 20, 20 }, RE = { 90, 0, 0 }, RW = { 60, 15, 0 }, W = { 0, 40, 0 }, R = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
+		hit = { RS = { 70, 20, -20 }, RE = { 10, 0, 0 }, RW = { 95, 15, 0 }, W = { -15, -10, 0 }, R = { -10, -30, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } },
+		follow = { RS = { 75, 20, -20 }, RE = { 5, 0, 0 }, RW = { 95, 15, 0 }, W = { -18, -12, 0 }, R = { -10, -30, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } } },
 	-- HEAVY: long lunge, front knee deep, rear leg straight, full extension
 	SpearHeavy = { lunge = 26,
-		wind = { RS = { -20, 0, 12 }, RE = { 50, 0, 0 }, RW = { -20, 0, 0 }, W = { 5, -35, 0 }, R = { 0, -25, 0 }, LK = { -35, 0, 0 }, RK = { -35, 0, 0 } },
-		hit = { RS = { 55, 0, 0 }, RE = { 0, 0, 0 }, RW = { -50, 0, 0 }, W = { -25, 30, 0 }, R = { -15, -5, 0 }, LH = { 55, 0, 0 }, LK = { -45, 0, 0 }, RH = { -35, 0, 0 }, RK = { 0, 0, 0 } },
-		follow = { RS = { 60, 0, 0 }, RE = { 0, 0, 0 }, RW = { -55, 0, 0 }, W = { -28, 32, 0 }, R = { -15, -5, 0 }, LH = { 55, 0, 0 }, LK = { -45, 0, 0 }, RH = { -35, 0, 0 }, RK = { 0, 0, 0 } } },
+		wind = { RS = { -20, 20, -30 }, RE = { 60, 0, 0 }, RW = { -40, 15, 0 }, W = { 5, -25, 0 }, R = { 0, -35, 0 }, LK = { -35, 0, 0 }, RK = { -35, 0, 0 } },
+		hit = { RS = { 55, 20, -25 }, RE = { 0, 0, 0 }, RW = { -50, 15, 0 }, W = { -25, 20, 0 }, R = { -15, -30, 0 }, LH = { 55, 0, 0 }, LK = { -45, 0, 0 }, RH = { -35, 0, 0 }, RK = { 0, 0, 0 } },
+		follow = { RS = { 60, 20, -25 }, RE = { 0, 0, 0 }, RW = { -55, 15, 0 }, W = { -28, 22, 0 }, R = { -15, -30, 0 }, LH = { 55, 0, 0 }, LK = { -45, 0, 0 }, RH = { -35, 0, 0 }, RK = { 0, 0, 0 } } },
 
 	-- GREATAXE ---------------------------------------------------------------
-	-- 1 descending diagonal from the shoulder, right high to left low
+	-- 1 descending diagonal off the shoulder, right high to left low
 	Axe1 = { lunge = 6,
-		wind = { RS = { 150, 0, 40 }, RE = { 60, 0, 0 }, RW = { 0, 0, 0 }, W = { 10, -35, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
-		hit = { RS = { 60, 0, -40 }, RE = { 0, 0, 0 }, RW = { -40, 0, 0 }, W = { -20, 35, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 } },
-		follow = { RS = { 35, 0, -55 }, RE = { 0, 0, 0 }, RW = { -45, 0, 0 }, W = { -24, 45, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 } } },
+		wind = { RS = { 145, 0, -15 }, RE = { 60, 0, 0 }, RW = { 0, -20, 0 }, W = { 10, -30, 0 }, RK = { -15, 0, 0 }, LK = { -15, 0, 0 } },
+		hit = { RS = { 60, 0, -50 }, RE = { 0, 0, 0 }, RW = { -40, 0, 0 }, W = { -20, 30, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 } },
+		follow = { RS = { 40, 0, -60 }, RE = { 0, 0, 0 }, RW = { -45, 0, 0 }, W = { -24, 40, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 } } },
 	-- 2 rising backhand: the figure-eight returns from low left to high right
 	Axe2 = { lunge = 6,
-		wind = { RS = { 20, 0, -50 }, RE = { 30, 0, 0 }, RW = { -40, 0, 0 }, W = { -10, 45, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
-		hit = { RS = { 110, 0, 50 }, RE = { 0, 0, 0 }, RW = { -50, 0, 0 }, W = { 0, -35, 0 } },
-		follow = { RS = { 135, 0, 60 }, RE = { 0, 0, 0 }, RW = { -50, 0, 0 }, W = { 5, -45, 0 } } },
+		wind = { RS = { 15, 0, -60 }, RE = { 30, 0, 0 }, RW = { -40, 0, 0 }, W = { -10, 40, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
+		hit = { RS = { 95, 0, 0 }, RE = { 0, 0, 0 }, RW = { -50, 0, 0 }, W = { 0, -35, 0 } },
+		follow = { RS = { 120, 0, 20 }, RE = { 0, 0, 0 }, RW = { -50, 0, 0 }, W = { 5, -42, 0 } } },
 	-- 3 full horizontal sweep from the right, hips leading
 	Axe3 = { lunge = 8,
-		wind = { RS = { 90, 0, 90 }, RE = { 50, 0, 0 }, RW = { -30, 0, 0 }, W = { 0, -60, 0 }, R = { 0, -15, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
-		hit = { RS = { 85, 0, -40 }, RE = { 0, 0, 0 }, RW = { -80, 0, 0 }, W = { -5, 45, 0 }, R = { 0, 10, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } },
-		follow = { RS = { 80, 0, -65 }, RE = { 0, 0, 0 }, RW = { -80, 0, 0 }, W = { -5, 60, 0 }, R = { 0, 15, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } } },
+		wind = { RS = { 75, 0, 15 }, RE = { 80, 0, 0 }, RW = { -30, 0, 0 }, W = { 0, -70, 0 }, R = { 0, -25, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
+		hit = { RS = { 85, 0, -50 }, RE = { 0, 0, 0 }, RW = { -80, 0, 0 }, W = { -5, 40, 0 }, R = { 0, 10, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } },
+		follow = { RS = { 80, 0, -65 }, RE = { 0, 0, 0 }, RW = { -80, 0, 0 }, W = { -5, 55, 0 }, R = { 0, 15, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } } },
 	-- 4 FINISHER: both hands drive the top of the haft forward in a jab
 	AxeShove = { lunge = 14, finisher = true,
-		wind = { RS = { 30, 0, 10 }, RE = { 100, 0, 0 }, RW = { -40, 0, 0 }, W = { 5, 40, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
-		hit = { RS = { 75, 0, 0 }, RE = { 10, 0, 0 }, RW = { -80, 0, 0 }, W = { -20, -10, 0 }, R = { -10, 0, 0 }, RH = { 40, 0, 0 }, RK = { -30, 0, 0 } },
-		follow = { RS = { 78, 0, 0 }, RE = { 5, 0, 0 }, RW = { -80, 0, 0 }, W = { -22, -12, 0 }, R = { -10, 0, 0 }, RH = { 40, 0, 0 }, RK = { -30, 0, 0 } } },
+		wind = { RS = { 25, 0, -20 }, RE = { 100, 0, 0 }, RW = { -40, 0, 0 }, W = { 5, 30, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
+		hit = { RS = { 70, 0, -15 }, RE = { 10, 0, 0 }, RW = { -80, 0, 0 }, W = { -20, -10, 0 }, R = { -10, 0, 0 }, RH = { 40, 0, 0 }, RK = { -30, 0, 0 } },
+		follow = { RS = { 73, 0, -15 }, RE = { 5, 0, 0 }, RW = { -80, 0, 0 }, W = { -22, -12, 0 }, R = { -10, 0, 0 }, RH = { 40, 0, 0 }, RK = { -30, 0, 0 } } },
 	-- HEAVY: overhead split, leaning back then folding over a deep step
 	AxeHeavy = { lunge = 10,
-		wind = { RS = { 175, 0, 0 }, RE = { 70, 0, 0 }, RW = { 20, 0, 0 }, W = { 25, 0, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
-		hit = { RS = { 45, 0, 0 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, W = { -40, 0, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LK = { -20, 0, 0 } },
-		follow = { RS = { 30, 0, 0 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, W = { -45, 0, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LK = { -20, 0, 0 } } },
+		wind = { RS = { 160, 0, -30 }, RE = { 80, 0, 0 }, RW = { 20, 0, 0 }, W = { 25, -10, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
+		hit = { RS = { 45, 0, -15 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, W = { -40, 0, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LK = { -20, 0, 0 } },
+		follow = { RS = { 30, 0, -15 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, W = { -45, 0, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LK = { -20, 0, 0 } } },
 }
 
 A.Joints = {
@@ -215,9 +216,12 @@ local function limbRotation(a, b, ref)
 end
 
 -- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
--- left hand on the equipped weapon, `offset` studs along its shaft from the
--- right hand's grip (+ towards the head). Uses last frame's part positions.
-function A.leftArmIK(char, offset)
+-- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
+-- the shaft from the right hand the left hand may hold (+ towards the head).
+-- Within that range the hand slides to the spot nearest a comfortable reach
+-- in front of the body, the way a spear slides through the front hand on a
+-- thrust. Uses last frame's part positions.
+function A.leftArmIK(char, gripRange)
 	local torso = char:FindFirstChild("UpperTorso")
 	local ua, la, hand = char:FindFirstChild("LeftUpperArm"), char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
 	local weapon = char:FindFirstChild("EquippedWeapon")
@@ -232,7 +236,15 @@ function A.leftArmIK(char, offset)
 	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
 	local tcf = torso.CFrame
 	local s = (tcf * sc0).Position
-	local target = (grip.CFrame * CFrame.new(0, offset, 0)).Position
+	local gcf = grip.CFrame
+	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
+	local t = math.clamp((rest - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
+	local target = gcf.Position + gcf.UpVector * t
+	if (target - s).Magnitude > l1 + l2 then
+		-- out of reach: grab the spot on the shaft nearest the shoulder instead
+		t = math.clamp((s - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
+		target = gcf.Position + gcf.UpVector * t
+	end
 	local toT = target - s
 	if toT.Magnitude < 1e-3 then return end
 	local dir = toT.Unit

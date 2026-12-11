@@ -10,8 +10,8 @@
 -- Chain = hits in the light combo. The last hit is the Finisher: a pushback
 -- move that knocks the target away and ends the combo. Finisher values
 -- override the Light ones for that hit. Knockback and Lift are studs/s.
--- LeftHand = where the left hand holds a two-handed weapon, in studs along the
--- shaft from the right hand (+ towards the head).
+-- LeftHand = {min, max}: where the left hand may hold a two-handed weapon, in
+-- studs along the shaft from the right hand (+ towards the head).
 
 return {
 	Order = { "Dagger", "Sword", "Spear", "Greataxe" },
@@ -33,7 +33,7 @@ return {
 	},
 
 	Spear = {
-		WalkSpeed = 16, Chain = 4, TwoHanded = true, LeftHand = 2.0,
+		WalkSpeed = 16, Chain = 4, TwoHanded = true, LeftHand = { 0.6, 2.6 },
 		Light = { Windup = 0.38, Recovery = 0.3, Damage = 8, Poise = 10, Range = 10.5, Cone = 0.85, Cost = 0, HyperArmor = false,
 			Anim = { "Spear1", "Spear2", "Spear3", "SpearShove" } },
 		Finisher = { Windup = 0.48, Recovery = 0.7, Range = 7, Cone = 0.5, Poise = 20, Knockback = 45, Lift = 18, Stun = 0.65 },
@@ -41,7 +41,7 @@ return {
 	},
 
 	Greataxe = {
-		WalkSpeed = 13, Chain = 4, TwoHanded = true, LeftHand = -1.4,
+		WalkSpeed = 13, Chain = 4, TwoHanded = true, LeftHand = { -1.5, -0.6 },
 		Light = { Windup = 0.6, Recovery = 0.5, Damage = 13, Poise = 25, Range = 8, Cone = 0.0, Cost = 0, HyperArmor = true,
 			Anim = { "Axe1", "Axe2", "Axe3", "AxeShove" } },
 		Finisher = { Windup = 0.65, Recovery = 0.8, Range = 6.5, Cone = 0.3, Poise = 35, Knockback = 50, Lift = 20, Stun = 0.75 },
