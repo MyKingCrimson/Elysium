@@ -40,8 +40,16 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
   "Orchard Watchfort", "East Orchard Hamlet" and "Riverside Hamlet" are placeholders
   for the MVP and can be renamed.
 - Roads: the Gilded Path (gold, with lantern posts) and 13 other roads and passes.
-- About 33,000 trees and props by biome (pines, broadleaf trees, dead trees, rocks,
-  glass, vines, bushes, flowers), plus 70 clouds.
+- Nature (about 82,000 trees and props): forests grow from a slow noise, thicker in valleys
+  and on lower hillsides and thinning at their edges, with oak, birch and pine mixed by
+  height (dark pines in Beleth, frosted pines on the snow, blooming trees in Amaria). Tree
+  crowns are two cubes stood on a corner (a faceted ball); pines are crossed wedge cones.
+  Under the trees: bushes, berry bushes, ferns, mushrooms, stumps, fallen logs and boulders.
+  Open ground gets grass clumps, tall grass and flower patches (thicker along roads and
+  around towns); shores and river banks get reeds and stones, the fresh river lily pads.
+- Farmland in the Orchard: patchwork fields with crop rows, hay bales, scarecrows, a few
+  windmills, and fruit orchards in rows. Rare standing-stone circles in the grassland.
+- 70 clouds, and a low ash ceiling of flat round slabs over the Sunless Sea.
 
 ## Hooks for the game
 
@@ -55,9 +63,12 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
 
 ## Performance
 
-About 223,000 parts, all anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
-(minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few
-thousand parts. Lava, lanterns and the Wall's light are Neon; only Hearthholm's inn and
+About 390,000 parts (96k terrain, roads and water; 29k towns and landmarks; 265k
+nature), all anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
+(minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few thousand parts. Grass,
+flowers, reeds and other small props have `CanCollide`, `CanQuery` and `CastShadow` off. In
+Studio's edit mode the whole map is loaded at once, so expect Studio itself to be slower
+than the game. Lava, lanterns and the Wall's light are Neon; only Hearthholm's inn and
 campfires have PointLights.
 
 ## Rebuild it

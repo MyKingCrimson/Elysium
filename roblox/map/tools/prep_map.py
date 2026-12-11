@@ -163,6 +163,8 @@ biome[amaria & ~vegs] = "k"
 valley_zone = amaria & ((ellipse_d(33, 82, 12, 7) + (noise(1500, 3, 21) - 0.5) * 0.5 < 1) | vegs)
 biome[valley_zone] = "j"
 bloom = valley_zone & (ndi.binary_closing(pinkish, iterations=1) | (noise(900, 3, 22) > 0.66))
+# round the bloom patches off so they read as meadows, not pixel blocks
+bloom = valley_zone & (ndi.gaussian_filter(bloom.astype(float), 2.0) > 0.45)
 biome[bloom] = "r"
 desert = (box(0, 75, 16, 100) | (box(37, 86, 52, 100) & (LUM > 120))) & land
 biome[desert] = "d"

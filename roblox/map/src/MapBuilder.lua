@@ -62,7 +62,7 @@ function Builder.build(data, opts)
 	local env = opts.env
 	local Instance, Vector3, CFrame, Color3, Enum = env.Instance, env.Vector3, env.CFrame, env.Color3, env.Enum
 	local yieldFn = opts.yield
-	local stats = { parts = 0, triangles = 0, trees = 0, towns = 0, houses = 0 }
+	local stats = { parts = 0, triangles = 0, trees = 0, towns = 0, houses = 0, natureParts = 0, townParts = 0 }
 	local MAT = Enum.Material
 	local SMOOTH = MAT.SmoothPlastic
 
@@ -211,7 +211,7 @@ function Builder.build(data, opts)
 		l = { rgb(Color3, 255, 104, 24), rgb(Color3, 255, 150, 40) },
 		k = { rgb(Color3, 132, 98, 84), rgb(Color3, 112, 86, 80) },
 		j = { rgb(Color3, 98, 130, 72), rgb(Color3, 118, 126, 78) },
-		r = { rgb(Color3, 206, 102, 170), rgb(Color3, 184, 88, 160) },
+		r = { rgb(Color3, 196, 126, 168), rgb(Color3, 168, 136, 140) },
 		d = { rgb(Color3, 234, 216, 170), rgb(Color3, 222, 200, 156) },
 		a = { rgb(Color3, 80, 80, 82), rgb(Color3, 64, 64, 68) },
 		h = { rgb(Color3, 66, 102, 62), rgb(Color3, 80, 108, 64) },
@@ -366,7 +366,8 @@ function Builder.build(data, opts)
 				end
 			end
 		end
-		if bestN * 4 >= sp * sp * 3 or sp <= 2 then
+		-- the bloom keeps its own facets, so its pink edges follow the meadows instead of big blocks
+		if (bestN * 4 >= sp * sp * 3 and not (count.r and bestN < sp * sp)) or sp <= 2 then
 			return best, detail
 		end
 		return nil
@@ -538,14 +539,28 @@ function Builder.build(data, opts)
 					end
 				end
 				if over then
+					-- a low, even overcast: flat round slabs that overlap into one dark ceiling
 					n += 1
 					local d = (gx * gx + gz * gz) / 100
-					local sz = 600 + hash(n, 3, 3) * 500
-					local c = part("Part", Vector3.new(sz, 140 + hash(n, 5, 3) * 120, sz * (0.7 + hash(n, 6, 3) * 0.3)),
-						CFrame.new(x, 900 + hash(n, 4, 3) * 140 - d * 120, z) * CFrame.Angles(math.rad(hash(n, 7, 3) * 24 - 12), hash(n, 8, 3) * math.pi, math.rad(hash(n, 9, 3) * 24 - 12)),
-						shade(ashColor, 0.8 + hash(n, 10, 3) * 0.4), roof)
+					local sz = 900 + hash(n, 3, 3) * 500
+					local y = 880 + hash(n, 4, 3) * 16 - d * 30
+					local c = part("Part", Vector3.new(70 + hash(n, 5, 3) * 10, sz, sz),
+						CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.pi / 2) * CFrame.Angles((hash(n, 7, 3) - 0.5) * 0.04, 0, 0),
+						shade(ashColor, 0.9 + hash(n, 10, 3) * 0.2), roof)
+					c.Shape = Enum.PartType.Cylinder
 					c.Name = "AshCloud"
 					c.CanCollide = false
+					c.CanQuery = false
+					if hash(n, 11, 3) < 0.5 then
+						local u = part("Part", Vector3.new(40, sz * 0.55, sz * 0.55),
+							CFrame.new(x + (hash(n, 12, 3) - 0.5) * sz * 0.4, y - 40, z + (hash(n, 13, 3) - 0.5) * sz * 0.4) * CFrame.Angles(0, 0, math.pi / 2),
+							shade(ashColor, 0.75), roof)
+						u.Shape = Enum.PartType.Cylinder
+						u.Name = "AshCloud"
+						u.CanCollide = false
+						u.CanQuery = false
+						u.CastShadow = false
+					end
 				end
 			end
 		end
@@ -585,12 +600,19 @@ function Builder.build(data, opts)
 		return made, pts
 	end
 
+	local riverPts = {} -- { x, z, normal x, normal z, kind, surface y } along every river, for its banks
 	for _, river in ipairs(data.rivers or {}) do
 		local f = folder(river.name, waterF)
 		local col = river.kind == "wine" and rgb(Color3, 150, 36, 58) or rgb(Color3, 90, 170, 196)
-		for _, p in ipairs((ribbon(river.points, 46, 32, col, f, 1.0, MAT.Glass, "River"))) do
+		local made, pts = ribbon(river.points, 46, 32, col, f, 1.0, MAT.Glass, "River")
+		for _, p in ipairs(made) do
 			p.Transparency = 0.12
 			p.CanCollide = false
+		end
+		for k = 1, #pts - 1 do
+			local dx, dz = pts[k + 1][1] - pts[k][1], pts[k + 1][2] - pts[k][2]
+			local l = math.max(1e-3, math.sqrt(dx * dx + dz * dz))
+			table.insert(riverPts, { pts[k][1], pts[k][2], -dz / l, dx / l, river.kind == "wine" and "wine" or "fresh", groundY(pts[k][1], pts[k][2]) + 1.0 })
 		end
 	end
 
@@ -649,42 +671,88 @@ function Builder.build(data, opts)
 	end
 
 	local TRUNK = rgb(Color3, 96, 70, 50)
+	local BIRCHBARK = rgb(Color3, 224, 220, 208)
 	local DIAMOND = CFrame.Angles(math.rad(45), 0, math.rad(35.26))
+	local Y45 = CFrame.Angles(0, math.pi / 4, 0)
+	local SIDE = CFrame.Angles(0, 0, math.pi / 2) -- turns a cylinder's X axis upright
+	local function deco(p)
+		p.CastShadow = false
+		p.CanCollide = false
+		p.CanQuery = false
+		return p
+	end
 	local function blob(cf, s, col, f)
 		return part("Part", Vector3.new(s, s, s), cf * DIAMOND, col, f)
 	end
+	-- a faceted crown: two cubes stood on a corner, turned 60 degrees apart, read as a low-poly ball;
+	-- tall crowns (birches) stack the two instead
+	local Y60 = CFrame.Angles(0, math.rad(60), 0)
+	local function gem(cf, w, h, col, f)
+		local e = w * 0.62
+		if h > w * 1.3 then
+			part("Part", Vector3.new(e, e, e), cf * CFrame.new(0, -h * 0.18, 0) * DIAMOND, col, f)
+			part("Part", Vector3.new(e * 0.85, e * 0.85, e * 0.85), cf * CFrame.new(0, h * 0.22, 0) * Y60 * DIAMOND, shade(col, 1.08), f)
+		else
+			part("Part", Vector3.new(e, e, e), cf * DIAMOND, col, f)
+			part("Part", Vector3.new(e, e, e), cf * Y60 * DIAMOND, shade(col, 1.08), f)
+		end
+	end
+	local function cyl(len, d, cf, col, f, mat)
+		local p = part("Part", Vector3.new(len, d, d), cf, col, f, mat)
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
 	local LEAF = {
-		oak = rgb(Color3, 72, 134, 62), bloom = rgb(Color3, 228, 124, 192), corrupt = rgb(Color3, 116, 134, 62),
-		dark = rgb(Color3, 48, 86, 52), jungle = rgb(Color3, 56, 152, 76), autumn = rgb(Color3, 196, 132, 58),
+		oak = rgb(Color3, 72, 134, 62), bloom = rgb(Color3, 236, 134, 196), corrupt = rgb(Color3, 116, 134, 62),
+		dark = rgb(Color3, 48, 86, 52), jungle = rgb(Color3, 56, 152, 76), autumn = rgb(Color3, 206, 136, 56),
+		birch = rgb(Color3, 128, 174, 74), gold = rgb(Color3, 214, 176, 64),
 	}
-	local FLOWERS = { rgb(Color3, 240, 220, 90), rgb(Color3, 236, 120, 150), rgb(Color3, 245, 245, 245), rgb(Color3, 150, 130, 230) }
-	local function plant(kind, x, z, s, f, seed)
-		local y = groundY(x, z)
+	local OAKS = { rgb(Color3, 72, 134, 62), rgb(Color3, 84, 142, 58), rgb(Color3, 62, 122, 64), rgb(Color3, 96, 146, 60) }
+	local FLOWERS = { rgb(Color3, 240, 220, 90), rgb(Color3, 236, 120, 150), rgb(Color3, 245, 245, 245), rgb(Color3, 150, 130, 230),
+		rgb(Color3, 232, 96, 72) }
+	local GRASS = { rgb(Color3, 104, 154, 66), rgb(Color3, 122, 166, 70), rgb(Color3, 90, 140, 62), rgb(Color3, 150, 170, 80) }
+	local function plantOne(kind, x, z, s, f, seed, y)
+		y = y or groundY(x, z)
 		local base = CFrame.new(x, y, z) * CFrame.Angles(0, hash(seed, 1, 1) * math.pi * 2, 0)
 		local v = 0.9 + hash(seed, 6, 6) * 0.2
+		local tilt = CFrame.Angles((hash(seed, 2, 2) - 0.5) * 0.2, 0, (hash(seed, 3, 3) - 0.5) * 0.2)
 		stats.trees += 1
 		if kind == "pine" or kind == "snowpine" or kind == "darkpine" then
 			local green = (kind == "snowpine" and rgb(Color3, 52, 94, 72)) or (kind == "darkpine" and rgb(Color3, 40, 84, 60)) or rgb(Color3, 50, 108, 62)
-			local tiers = s > 1.25 and 3 or 2
-			local hgt = 30 * s
-			part("Part", Vector3.new(2.2 * s, hgt * 0.45, 2.2 * s), base * CFrame.new(0, hgt * 0.2, 0), TRUNK, f)
-			for t = 0, tiers - 1 do
-				local w = (15 - t * 4) * s
-				local h = (13 - t * 2) * s
-				local cf = base * CFrame.new(0, hgt * 0.25 + t * 8 * s + h / 2, 0) * CFrame.Angles(0, t * math.pi / 2, 0)
-				local top = t == tiers - 1 and kind == "snowpine"
-				part("WedgePart", Vector3.new(w, h, w / 2), cf * CFrame.new(0, 0, w / 4), top and rgb(Color3, 236, 242, 246) or shade(green, v + t * 0.06), f)
-				part("WedgePart", Vector3.new(w, h, w / 2), cf * CFrame.new(0, 0, -w / 4) * CFrame.Angles(0, math.pi, 0), top and rgb(Color3, 214, 224, 232) or shade(green, (v - 0.08) + t * 0.06), f)
+			-- a cone from two crossed wedge prisms looks like a pine from every side; big ones get a lower skirt
+			local hgt = 34 * s
+			local snowy = kind == "snowpine"
+			part("Part", Vector3.new(2.2 * s, hgt * 0.3, 2.2 * s), base * CFrame.new(0, hgt * 0.13, 0), TRUNK, f)
+			local function cone(y0, w, h, col, col2)
+				for r = 0, 1 do
+					local cf = base * CFrame.new(0, y0 + h / 2, 0) * CFrame.Angles(0, r * math.pi / 2, 0)
+					-- a WedgePart's tall face is on its +Z side, so the +Z half is turned round to meet the other in the middle
+					part("WedgePart", Vector3.new(w * 0.5, h, w / 2), cf * CFrame.new(0, 0, w / 4) * CFrame.Angles(0, math.pi, 0), r == 0 and col or col2, f)
+					part("WedgePart", Vector3.new(w * 0.5, h, w / 2), cf * CFrame.new(0, 0, -w / 4), r == 0 and col2 or col, f)
+				end
 			end
+			if s > 1.9 then
+				cone(hgt * 0.18, 17 * s, 13 * s, shade(green, v - 0.06), shade(green, v - 0.14))
+			end
+			-- snow pines are frosted: one prism dusted pale, the other green
+			cone(hgt * 0.24, 13 * s, hgt * 0.76, snowy and lerpColor(green, rgb(Color3, 236, 242, 248), 0.55) or shade(green, v + 0.04), snowy and shade(green, v) or shade(green, v - 0.05))
+		elseif kind == "birch" then
+			local hgt = 20 * s
+			part("Part", Vector3.new(1.5 * s, hgt, 1.5 * s), base * tilt * CFrame.new(0, hgt / 2 - 1, 0), BIRCHBARK, f)
+			gem(base * tilt * CFrame.new(0, hgt + 2 * s, 0), 9 * s, 15 * s, shade(hash(seed, 4, 4) < 0.15 and LEAF.gold or LEAF.birch, v), f)
 		elseif kind == "dead" then
 			local c = rgb(Color3, 30, 28, 30)
 			part("Part", Vector3.new(2.2 * s, 20 * s, 2.2 * s), base * CFrame.new(0, 9 * s, 0) * CFrame.Angles(0.1, 0, 0.08), c, f)
 			part("Part", Vector3.new(1.2 * s, 9 * s, 1.2 * s), base * CFrame.new(2.5 * s, 15 * s, 0) * CFrame.Angles(0, 0, -0.7), c, f)
-		elseif kind == "rock" or kind == "basalt" or kind == "redrock" then
+		elseif kind == "rock" or kind == "basalt" or kind == "redrock" or kind == "boulder" or kind == "snowrock" then
 			local col = (kind == "basalt" and rgb(Color3, 42, 38, 40)) or (kind == "redrock" and rgb(Color3, 140, 104, 90)) or rgb(Color3, 132, 126, 120)
-			for r = 0, 1 + math.floor(hash(seed, 7, 7) * 2) do
+			local n = kind == "boulder" and 0 or 1 + math.floor(hash(seed, 7, 7) * 2)
+			for r = 0, n do
 				local rs = (9 - r * 3) * s
 				part("Part", Vector3.new(rs, rs * 0.7, rs * 0.85), base * CFrame.new(r * 4 * s, rs * 0.2, r * 3 * s) * CFrame.Angles(hash(seed, r, 2), hash(seed, r, 3), hash(seed, r, 4)), shade(col, 0.9 + r * 0.07), f)
+			end
+			if kind == "snowrock" then
+				part("Part", Vector3.new(7 * s, 1.2 * s, 6 * s), base * CFrame.new(0, 3.4 * s, 0) * CFrame.Angles(0.15, 0, 0.1), rgb(Color3, 238, 242, 248), f)
 			end
 		elseif kind == "glass" then
 			for r = 0, 1 do
@@ -694,27 +762,117 @@ function Builder.build(data, opts)
 		elseif kind == "vine" then
 			part("Part", Vector3.new(3.4 * s, 4.5 * s, 12 * s), base * CFrame.new(0, 2.4 * s, 0), rgb(Color3, 140 + math.floor(hash(seed, 5, 5) * 40), 26, 44), f)
 		elseif kind == "bush" then
-			blob(base * CFrame.new(0, 2 * s, 0), 6 * s, shade(rgb(Color3, 72, 128, 60), v), f)
-			blob(base * CFrame.new(3 * s, 1.4 * s, 1 * s), 4 * s, shade(rgb(Color3, 86, 140, 64), v), f)
+			local col = shade(OAKS[1 + math.floor(hash(seed, 9, 9) * 4) % 4], v * 0.95)
+			gem(base * CFrame.new(0, 2.2 * s, 0), 7 * s, 5 * s, col, f)
+		elseif kind == "berrybush" then
+			gem(base * CFrame.new(0, 2.2 * s, 0), 7 * s, 5 * s, shade(rgb(Color3, 60, 116, 58), v), f)
+			deco(part("Part", Vector3.new(1.2, 1.2, 1.2), base * CFrame.new(2 * s, 4.4 * s, 1.5 * s) * DIAMOND, rgb(Color3, 196, 40, 60), f))
 		elseif kind == "tuft" then
-			local col = shade(rgb(Color3, 108, 156, 70), v)
-			part("WedgePart", Vector3.new(0.4, 3 * s, 2 * s), base * CFrame.new(0, 1.2 * s, 0), col, f).CastShadow = false
-			part("WedgePart", Vector3.new(0.4, 2.4 * s, 2 * s), base * CFrame.new(0, 1 * s, 0) * CFrame.Angles(0, 2.1, 0), col, f).CastShadow = false
+			-- a clump of blades fanned out around one spot
+			local col = shade(GRASS[1 + math.floor(hash(seed, 8, 8) * 4) % 4], v)
+			for r = 0, 1 do
+				local h = (2.6 + hash(seed, r, 12) * 1.8) * s
+				deco(part("WedgePart", Vector3.new(0.35, h, 2.2 * s), base * CFrame.Angles(0, r * 2.4, 0) * CFrame.new(0.6, h / 2 - 0.3, 0) * CFrame.Angles(0, 0, -0.18), r == 1 and shade(col, 1.1) or col, f))
+			end
+		elseif kind == "tallgrass" then
+			local col = shade(rgb(Color3, 168, 176, 84), v)
+			for r = 0, 1 do
+				deco(part("WedgePart", Vector3.new(0.35, 5 * s, 2.2 * s), base * CFrame.Angles(0, r * 1.9, 0) * CFrame.new(0.5, 2.2 * s, 0) * CFrame.Angles(0, 0, -0.12), shade(col, 1 + r * 0.08), f))
+			end
+		elseif kind == "fern" then
+			local col = shade(rgb(Color3, 64, 120, 56), v)
+			for r = 0, 1 do
+				deco(part("WedgePart", Vector3.new(0.4, 1.6 * s, 5 * s), base * CFrame.Angles(0, r * math.pi, 0) * CFrame.new(0, 1.4 * s, 2.2 * s) * CFrame.Angles(-0.5, 0, 0), shade(col, 1 + r * 0.06), f))
+			end
 		elseif kind == "flowers" then
-			local col = FLOWERS[1 + math.floor(hash(seed, 8, 8) * 4) % 4]
+			local col = FLOWERS[1 + math.floor(hash(seed, 8, 8) * #FLOWERS) % #FLOWERS]
 			for r = 0, 2 do
-				local p = part("Part", Vector3.new(1.2, 1.2, 1.2), base * CFrame.new((r - 1) * 2.5, 1, hash(seed, r, 9) * 3) * DIAMOND, col, f)
-				p.CastShadow = false
-				p.CanCollide = false
+				deco(part("Part", Vector3.new(1.3, 1.3, 1.3), base * CFrame.new((r - 1) * 2.5, 1.1, hash(seed, r, 9) * 3) * DIAMOND, col, f))
+			end
+		elseif kind == "pinkflowers" then
+			for r = 0, 2 do
+				deco(part("Part", Vector3.new(1.4, 1.4, 1.4), base * CFrame.new((r - 1) * 2.6, 1.1, hash(seed, r, 9) * 3) * DIAMOND,
+					r == 1 and rgb(Color3, 250, 236, 246) or rgb(Color3, 240, 120, 190), f))
+			end
+		elseif kind == "mushroom" then
+			for r = 0, 0 do
+				local cf = base * CFrame.new(r * 2.4, 0, r * 1.5)
+				local sc = s * (1 - r * 0.35)
+				deco(part("Part", Vector3.new(0.8 * sc, 2 * sc, 0.8 * sc), cf * CFrame.new(0, 1 * sc, 0), rgb(Color3, 236, 228, 214), f))
+				deco(part("Part", Vector3.new(2.6 * sc, 1 * sc, 2.6 * sc), cf * CFrame.new(0, 2.2 * sc, 0) * Y45, rgb(Color3, 200, 46, 40), f))
+			end
+		elseif kind == "stump" then
+			cyl(3 * s, 3.2 * s, base * CFrame.new(0, 1 * s, 0) * SIDE, TRUNK, f)
+			deco(part("Part", Vector3.new(2.6 * s, 0.3, 2.6 * s), base * CFrame.new(0, 2.6 * s, 0) * Y45, rgb(Color3, 196, 160, 112), f))
+		elseif kind == "log" then
+			local p = cyl(16 * s, 2.6 * s, base * CFrame.new(0, 1.1 * s, 0) * CFrame.Angles(0, 0, 0.04), rgb(Color3, 104, 78, 56), f)
+			p.Name = "FallenLog"
+			deco(part("Part", Vector3.new(7 * s, 0.6, 1.8 * s), base * CFrame.new(-2 * s, 2.4 * s, 0), rgb(Color3, 86, 128, 58), f))
+		elseif kind == "reeds" then
+			for r = 0, 2 do
+				local h = (6 + hash(seed, r, 13) * 4) * s
+				local cf = base * CFrame.new((r - 1) * 1.6, h / 2 - 0.5, hash(seed, r, 14) * 2) * CFrame.Angles(0.08 * (r - 1), 0, 0.06)
+				deco(part("Part", Vector3.new(0.4, h, 0.4), cf, rgb(Color3, 118, 140, 66), f))
+				deco(part("Part", Vector3.new(0.8, 1.6, 0.8), cf * CFrame.new(0, h / 2 - 0.4, 0), rgb(Color3, 110, 78, 50), f))
+			end
+		elseif kind == "lily" then
+			deco(part("Part", Vector3.new(4 * s, 0.2, 4 * s), CFrame.new(x, y + 0.15, z) * Y45, rgb(Color3, 70, 140, 66), f))
+		elseif kind == "haybale" then
+			cyl(5, 5, base * CFrame.new(0, 2.4, 0), rgb(Color3, 216, 186, 96), f).Name = "HayBale"
+			if hash(seed, 9, 2) < 0.5 then
+				cyl(5, 5, base * CFrame.new(6, 2.4, 1.5) * CFrame.Angles(0, 0.4, 0), rgb(Color3, 206, 176, 90), f)
+			end
+		elseif kind == "scarecrow" then
+			part("Part", Vector3.new(0.7, 8, 0.7), base * CFrame.new(0, 4, 0), TRUNK, f)
+			part("Part", Vector3.new(6, 0.6, 0.6), base * CFrame.new(0, 6, 0), TRUNK, f)
+			part("Part", Vector3.new(2.6, 3, 1.4), base * CFrame.new(0, 5.6, 0), rgb(Color3, 150, 70, 54), f)
+			part("Part", Vector3.new(1.6, 1.6, 1.6), base * CFrame.new(0, 8.1, 0), rgb(Color3, 220, 196, 120), f)
+			part("Part", Vector3.new(3, 0.4, 3), base * CFrame.new(0, 9.1, 0) * Y45, rgb(Color3, 180, 150, 80), f)
+		elseif kind == "standingstones" then
+			for r = 0, 6 do
+				local a = r / 7 * math.pi * 2
+				local h = 9 + hash(seed, r, 15) * 6
+				local p = part("Part", Vector3.new(3.5, h, 2.5), base * CFrame.new(math.cos(a) * 16, h / 2 - 1, math.sin(a) * 16) * CFrame.Angles(0, -a, (hash(seed, r, 16) - 0.5) * 0.15),
+					shade(rgb(Color3, 140, 136, 128), 0.9 + hash(seed, r, 17) * 0.2), f)
+				p.Name = "StandingStone"
+			end
+			part("Part", Vector3.new(6, 1.6, 4), base * CFrame.new(0, 0.4, 0), rgb(Color3, 120, 116, 110), f)
+		elseif kind == "windmill" then
+			local stone = rgb(Color3, 196, 186, 166)
+			part("Part", Vector3.new(14, 26, 14), base * CFrame.new(0, 12, 0), stone, f)
+			part("Part", Vector3.new(12, 26, 12), base * CFrame.new(0, 13, 0) * Y45, shade(stone, 0.94), f)
+			part("WedgePart", Vector3.new(16, 9, 8), base * CFrame.new(0, 29.5, 4) * CFrame.Angles(0, math.pi, 0), rgb(Color3, 150, 74, 56), f)
+			part("WedgePart", Vector3.new(16, 9, 8), base * CFrame.new(0, 29.5, -4), rgb(Color3, 136, 66, 50), f)
+			part("Part", Vector3.new(3, 5, 1), base * CFrame.new(0, 3, -7.4), rgb(Color3, 96, 66, 44), f, MAT.Wood)
+			local hub = base * CFrame.new(0, 24, -8.6)
+			part("Part", Vector3.new(2.4, 2.4, 2), hub, TRUNK, f, MAT.Wood)
+			local spin = hash(seed, 5, 1) * math.pi
+			for r = 0, 3 do
+				local arm = hub * CFrame.Angles(0, 0, spin + r * math.pi / 2)
+				part("Part", Vector3.new(1, 22, 0.6), arm * CFrame.new(0, 11, -0.6), TRUNK, f, MAT.Wood).Name = "WindmillSail"
+				deco(part("Part", Vector3.new(4.5, 16, 0.3), arm * CFrame.new(2.6, 13, -0.6), rgb(Color3, 236, 228, 206), f, MAT.Fabric))
+			end
+		elseif kind == "bones" then
+			local c = rgb(Color3, 214, 206, 186)
+			for r = 0, 2 do
+				part("Part", Vector3.new(1.2, 9 - r, 1.2), base * CFrame.new(r * 3 - 3, 3.5, 0) * CFrame.Angles(0, 0, 0.5 - r * 0.15), c, f)
 			end
 		else
-			local leaf = LEAF[kind] or LEAF.oak
-			local hgt = (kind == "jungle" and 22 or 14) * s
-			part("Part", Vector3.new(2.4 * s, hgt, 2.4 * s), base * CFrame.new(0, hgt / 2 - 1, 0), TRUNK, f)
-			blob(base * CFrame.new(0, hgt + 3 * s, 0), 12 * s, shade(leaf, v), f)
-			blob(base * CFrame.new(4 * s, hgt + 1 * s, 2 * s), 8 * s, shade(leaf, v * 0.92), f)
-			blob(base * CFrame.new(-3 * s, hgt + 6 * s, -2 * s), 8 * s, shade(leaf, v * 1.08), f)
+			local leaf = LEAF[kind] or OAKS[1 + math.floor(hash(seed, 9, 9) * 4) % 4]
+			local hgt = (kind == "jungle" and 22 or 13) * s
+			part("Part", Vector3.new(2.4 * s, hgt, 2.4 * s), base * tilt * CFrame.new(0, hgt / 2 - 1, 0), TRUNK, f)
+			gem(base * tilt * CFrame.new(0, hgt + 4 * s, 0), (kind == "jungle" and 18 or 15) * s, (kind == "jungle" and 9 or 12) * s, shade(leaf, v), f)
+			if s >= 2.1 then
+				gem(base * tilt * CFrame.new(4.5 * s, hgt + 1 * s, 2.5 * s) * Y45, 9 * s, 8 * s, shade(leaf, v * 0.9), f)
+			end
 		end
+	end
+
+	stats.byKind = {}
+	local function plant(kind, x, z, s, f, seed, y)
+		local p0 = stats.parts
+		plantOne(kind, x, z, s, f, seed, y)
+		stats.byKind[kind] = (stats.byKind[kind] or 0) + stats.parts - p0
 	end
 
 	-------------------------------------------------------------- towns and landmarks (before nature, so trees keep out)
@@ -757,6 +915,7 @@ function Builder.build(data, opts)
 			m:SetAttribute(k, v)
 		end
 	end
+	local townStart = stats.parts
 	if Towns then
 		for n, loc in ipairs(data.locations) do
 			local f = folder(loc.name, townsF)
@@ -778,10 +937,67 @@ function Builder.build(data, opts)
 			Towns.ferryLights(ctx, folder("Ferry Route", landmarksF), data.ferry)
 		end
 	end
+	stats.townParts = stats.parts - townStart
 
 	-------------------------------------------------------------- nature
+	-- Forests grow where a slow noise says so, more in valleys and on lower hillsides, and
+	-- thin out at their edges; open ground gets grass clumps, flowers and the odd lone tree.
 	local KIND = { f = "oak", g = "oak", n = "darkpine", p = "snowpine", j = "corrupt", r = "bloom", h = "dark", q = "jungle",
 		a = "dead", d = "glass", m = "rock", v = "basalt", k = "redrock", x = "rock" }
+	local FOREST = { f = 0.78, n = 0.85, p = 0.4, q = 0.85, h = 0.72, j = 0.3, r = 0.35, g = 0 }
+	local MEADOW = { g = true, f = true, j = true, h = true, r = true, q = true, n = true }
+	local function forestKind(b, i, j, s)
+		local h = hv(i, j)
+		local roll = hash(i, j, s)
+		if b == "g" or b == "f" then
+			if h > 150 then
+				return "pine"
+			elseif h > 70 then
+				return roll < 0.5 and "pine" or (roll < 0.85 and "oak" or "birch")
+			end
+			return roll < 0.5 and "oak" or (roll < 0.72 and "birch" or (roll < 0.94 and "pine" or "autumn"))
+		elseif b == "h" then
+			return roll < 0.35 and "darkpine" or "dark"
+		elseif b == "n" then
+			return roll < 0.12 and "birch" or "darkpine"
+		elseif b == "r" then
+			return roll < 0.75 and "bloom" or "birch"
+		elseif b == "j" then
+			return roll < 0.55 and "corrupt" or (roll < 0.8 and "bloom" or "oak")
+		end
+		return KIND[b] or "oak"
+	end
+	local function forestAt(b, i, j)
+		local base = FOREST[b]
+		if not base then
+			return 0
+		end
+		local patch = vnoise(i / 13, j / 13, 91) * 0.65 + vnoise(i / 4, j / 4, 92) * 0.35
+		local h = hv(i, j)
+		local around = (hv(i - 3, j) + hv(i + 3, j) + hv(i, j - 3) + hv(i, j + 3)) / 4
+		local valley = math.clamp((around - h) / 25, -0.4, 0.6) -- ground lower than its neighbours
+		if b == "g" then
+			return (patch - 0.56) * 2.6 + valley * 0.7
+		end
+		return base + (patch - 0.5) * 1.3 + valley * 0.4
+	end
+
+	local riverCells = {}
+	for _, rp in ipairs(riverPts) do
+		local i, j = cellAt(rp[1], rp[2])
+		for di = -1, 1 do
+			for dj = -1, 1 do
+				riverCells[(j + dj) * NX + i + di] = true
+			end
+		end
+	end
+	local function isWater(i, j)
+		local b = bio(i, j)
+		return b == "o"
+	end
+
+	local natureStart = stats.parts
+	local lastMill = {}
 	for j = 0, NZ - 1 do
 		for i = 0, NX - 1 do
 			local key = j * NX + i
@@ -790,66 +1006,211 @@ function Builder.build(data, opts)
 				local slope = math.abs(hv(i + 1, j + 1) - hv(i, j)) + math.abs(hv(i + 1, j) - hv(i, j + 1))
 				local f = chunkFolder(i, j)
 				local onRoad = roadCells[key]
-				if b == "w" then
-					if not onRoad and hash(i, j, 31) < CFG.vineDensity and slope < 24 then
-						for r = 0, 3 do
-							plant("vine", wx(i) + 8 + r * 15, wz(j) + CELL / 2, 1.2, f, key * 4 + r)
-						end
+				local onRiver = riverCells[key]
+				local x0, z0 = wx(i), wz(j)
+				local function spot(salt)
+					local x, z = x0 + (0.08 + hash(i, j, salt) * 0.84) * CELL, z0 + (0.08 + hash(i, j, salt + 1) * 0.84) * CELL
+					local ci, cj = cellAt(x, z)
+					local k2 = cj * NX + ci
+					if roadCells[k2] or townCells[k2] or (riverCells[k2] and onRiver) then
+						return nil
 					end
-				elseif not onRoad then
-					local dens = CFG.treeDensity[b] or 0
-					if dens > 0 and hash(i, j, 21) < dens and (slope < 50 or b == "m" or b == "k" or b == "v") then
-						local kind = KIND[b]
-						if b == "f" and (hv(i, j) > 90 or hash(i, j, 22) < 0.3) then
-							kind = "pine"
-						elseif b == "f" and hash(i, j, 22) > 0.93 then
-							kind = "autumn"
-						end
-						plant(kind, wx(i) + (0.15 + hash(i, j, 23) * 0.7) * CELL, wz(j) + (0.15 + hash(i, j, 24) * 0.7) * CELL, 0.85 + hash(i, j, 25) * 0.6, f, key)
-						if hash(i, j, 26) < (CFG.secondTree[b] or 0) then
-							plant(kind, wx(i) + (0.1 + hash(i, j, 27) * 0.8) * CELL, wz(j) + (0.1 + hash(i, j, 28) * 0.8) * CELL, 0.8 + hash(i, j, 29) * 0.5, f, key + 7)
-						end
-					end
+					return x, z
 				end
+				local isField = false
 				-- the Orchard's farmland: fields in patchwork, and fruit orchards in rows
-				if b == "g" and not onRoad and slope < 8 then
+				if b == "g" and not onRoad and not onRiver and slope < 8 then
 					local farm = vnoise(i / 7, j / 7, 33)
 					if farm > 0.62 and hash(i, j, 34) < 0.8 then
+						isField = true
 						local fc = ({ rgb(Color3, 214, 190, 92), rgb(Color3, 150, 176, 72), rgb(Color3, 168, 132, 88), rgb(Color3, 190, 176, 96) })[1 + math.floor(hash(i, j, 35) * 4) % 4]
-						local x, z = wx(i) + CELL / 2, wz(j) + CELL / 2
-						local p = part("Part", Vector3.new(CELL * 0.86, 2, CELL * 0.86), CFrame.new(x, groundY(x, z) - 0.6, z) * CFrame.Angles(0, (hash(i, j, 36) - 0.5) * 0.1, 0), fc, f)
+						local x, z = x0 + CELL / 2, z0 + CELL / 2
+						local yaw = (hash(i, j, 36) - 0.5) * 0.1
+						local lo, hi = math.huge, -math.huge
+						for _, o in ipairs({ { -0.43, -0.43 }, { 0.43, -0.43 }, { -0.43, 0.43 }, { 0.43, 0.43 }, { 0, 0 } }) do
+							local gy = groundY(x + o[1] * CELL, z + o[2] * CELL)
+							lo, hi = math.min(lo, gy), math.max(hi, gy)
+						end
+						local top = hi + 0.3
+						local thickF = top - lo + 1
+						local p = part("Part", Vector3.new(CELL * 0.86, thickF, CELL * 0.86), CFrame.new(x, top - thickF / 2, z) * CFrame.Angles(0, yaw, 0), fc, f)
 						p.CastShadow = false
 						p.Name = "Field"
+						-- crop rows on green and gold fields
+						if fc.G > fc.R * 0.85 or hash(i, j, 41) < 0.4 then
+							for r = 0, 2 do
+								local rz = (r - 1) * 16
+								local q = part("Part", Vector3.new(CELL * 0.8, 1, 3), CFrame.new(x, top + 0.4, z) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, rz), shade(fc, 0.86), f)
+								q.CastShadow = false
+								q.CanCollide = false
+							end
+						end
+						local roll = hash(i, j, 42)
+						local far = true
+						for _, m in ipairs(lastMill) do
+							if (m[1] - x) ^ 2 + (m[2] - z) ^ 2 < 900 * 900 then
+								far = false
+							end
+						end
+						if roll < 0.06 and far and not isDetail(i, j) then
+							table.insert(lastMill, { x, z })
+							plant("windmill", x + 40, z + 10, 1, f, key)
+						elseif roll < 0.2 then
+							plant("haybale", x + (hash(i, j, 43) - 0.5) * 30, z + (hash(i, j, 44) - 0.5) * 30, 1, f, key)
+						elseif roll < 0.24 then
+							plant("scarecrow", x, z, 1, f, key)
+						end
 					elseif farm < 0.3 and vnoise(i / 5, j / 5, 37) > 0.55 then
+						isField = true
 						for r = 0, 2 do
 							for c = 0, 2 do
-								local x, z = wx(i) + 11 + r * 21, wz(j) + 11 + c * 21
+								local x, z = x0 + 11 + r * 21, z0 + 11 + c * 21
 								local y = groundY(x, z)
 								stats.trees += 1
 								part("Part", Vector3.new(1.4, 6, 1.4), CFrame.new(x, y + 2.5, z), TRUNK, f)
-								blob(CFrame.new(x, y + 7.5, z) * CFrame.Angles(0, hash(i + r, j + c, 38), 0), 7,
-									hash(i + r, j + c, 39) < 0.3 and rgb(Color3, 120, 150, 60) or rgb(Color3, 84, 140, 62), f)
+								local fruit = hash(i + r, j + c, 39)
+								gem(CFrame.new(x, y + 8, z) * CFrame.Angles(0, hash(i + r, j + c, 38), 0), 7, 6,
+									fruit < 0.3 and rgb(Color3, 120, 150, 60) or (fruit > 0.85 and rgb(Color3, 232, 196, 214) or rgb(Color3, 84, 140, 62)), f)
 							end
 						end
 					end
 				end
-				-- ground cover where players walk: along roads and around towns
-				if isDetail(i, j) and (b == "g" or b == "f" or b == "j" or b == "h") and slope < 30 then
-					for r = 0, 2 do
-						if hash(i, j, 40 + r) < CFG.coverDensity then
-							local x, z = wx(i) + hash(i, j, 50 + r) * CELL, wz(j) + hash(i, j, 60 + r) * CELL
+
+				if b == "w" then
+					if not onRoad and hash(i, j, 31) < CFG.vineDensity and slope < 24 then
+						for r = 0, 3 do
+							plant("vine", x0 + 8 + r * 15, z0 + CELL / 2, 1.2, f, key * 4 + r)
+						end
+					end
+				elseif not onRoad and not isField then
+					local fd = forestAt(b, i, j)
+					if slope > 40 then
+						fd -= (slope - 40) / 30
+					end
+					local nTrees = 0
+					if fd > 0.7 then
+						nTrees = hash(i, j, 89) < 0.35 and 3 or 2
+					elseif fd > 0.4 then
+						nTrees = hash(i, j, 89) < 0.6 and 2 or 1
+					elseif fd > 0.12 then
+						nTrees = hash(i, j, 90) < 0.6 and 1 or 0
+					end
+					if nTrees > 0 then
+						-- forest: big trees on a jittered 2x2 grid, one smaller one, and undergrowth
+						local q0 = math.floor(hash(i, j, 93) * 4)
+						for t = 0, nTrees - 1 do
+							local q = (q0 + t) % 4
+							local x = x0 + (q % 2) * CELL / 2 + (0.15 + hash(i, j, 94 + t) * 0.7) * CELL / 2
+							local z = z0 + math.floor(q / 2) * CELL / 2 + (0.15 + hash(i, j, 98 + t) * 0.7) * CELL / 2
 							local ci, cj = cellAt(x, z)
-							if not roadCells[cj * NX + ci] then
-								local roll = hash(i, j, 80 + r)
-								local kind = roll < 0.5 and "tuft" or (roll < 0.78 and "bush" or (roll < 0.93 and "flowers" or "rock"))
-								plant(kind, x, z, kind == "rock" and 0.5 or 1, f, key * 3 + r)
+							if not roadCells[cj * NX + ci] and not riverCells[cj * NX + ci] then
+								local kind = forestKind(b, i, j, 100 + t)
+								local s = t == 2 and (0.9 + hash(i, j, 104) * 0.3) or (1.4 + hash(i, j, 105 + t) * 0.9)
+								if kind == "pine" or kind == "darkpine" or kind == "snowpine" then
+									s *= 0.9
+								end
+								plant(kind, x, z, s, f, key * 5 + t)
 							end
+						end
+						local u = hash(i, j, 110)
+						local x, z = spot(111)
+						if x and (b == "f" or b == "g" or b == "h" or b == "n" or b == "q" or b == "j" or b == "r") then
+							local kind = u < 0.22 and "bush" or (u < 0.6 and "fern" or (u < 0.7 and "berrybush" or (u < 0.8 and "mushroom" or (u < 0.88 and "stump" or (u < 0.96 and "log" or "boulder")))))
+							plant(kind, x, z, kind == "boulder" and 0.6 or 1, f, key * 5 + 4)
+						elseif x and b == "p" and u < 0.2 then
+							plant("snowrock", x, z, 0.6, f, key * 5 + 4)
+						end
+					else
+						local dens = CFG.treeDensity[b] or 0
+						if dens > 0 and hash(i, j, 21) < dens and (slope < 50 or b == "m" or b == "k" or b == "v") then
+							local kind = KIND[b]
+							if b == "g" or b == "f" then
+								kind = forestKind(b, i, j, 22)
+							end
+							local x, z = spot(23)
+							if x then
+								plant(kind, x, z, 0.9 + hash(i, j, 25) * 0.7, f, key)
+							end
+						end
+					end
+					-- open ground: grass clumps and flowers, thicker where players walk
+					if MEADOW[b] and nTrees < 2 and slope < 30 then
+						local clump = vnoise(i / 3, j / 3, 95)
+						local n = (clump > 0.5 and 1 or 0) + (isDetail(i, j) and 1 or 0)
+						for r = 0, n - 1 do
+							local x, z = spot(120 + r * 2)
+							if x then
+								plant((b == "g" and hash(i, j, 130 + r) < 0.25) and "tallgrass" or "tuft", x, z, 1 + hash(i, j, 131 + r) * 0.4, f, key * 7 + r)
+							end
+						end
+						if b == "r" or vnoise(i / 5, j / 5, 96) > 0.68 then
+							local x, z = spot(140)
+							if x then
+								plant(b == "r" and "pinkflowers" or "flowers", x, z, 1, f, key * 7 + 5)
+							end
+						end
+						local roll = hash(i, j, 141)
+						if roll < 0.025 then
+							local x, z = spot(142)
+							if x then
+								plant("boulder", x, z, 0.5 + hash(i, j, 143) * 0.5, f, key * 7 + 6)
+							end
+						elseif roll < 0.04 and isDetail(i, j) then
+							local x, z = spot(144)
+							if x then
+								plant("bush", x, z, 1, f, key * 7 + 6)
+							end
+						elseif roll > 0.9985 and b == "g" and slope < 10 then
+							plant("standingstones", x0 + CELL / 2, z0 + CELL / 2, 1, f, key)
+						end
+					elseif (b == "m" or b == "k" or b == "x") and hash(i, j, 150) < 0.07 then
+						local x, z = spot(151)
+						if x then
+							plant(hv(i, j) > CFG.snowLine and "snowrock" or (b == "k" and "redrock" or "boulder"), x, z, 0.6 + hash(i, j, 152) * 0.6, f, key * 7 + 6)
+						end
+					elseif b == "a" and hash(i, j, 153) < 0.04 then
+						local x, z = spot(154)
+						if x then
+							plant(hash(i, j, 155) < 0.5 and "bones" or "basalt", x, z, 0.6, f, key * 7 + 6)
+						end
+					end
+					-- shores: reeds on green coasts
+					if MEADOW[b] and hv(i, j) < 10 and (isWater(i - 1, j) or isWater(i + 1, j) or isWater(i, j - 1) or isWater(i, j + 1)) and hash(i, j, 160) < 0.6 then
+						local x, z = spot(161)
+						if x and groundY(x, z) > 0.6 then
+							plant("reeds", x, z, 1, f, key * 7 + 3)
 						end
 					end
 				end
 			end
 		end
 	end
+	-- river banks: reeds, stones and lily pads
+	for k, rp in ipairs(riverPts) do
+		if k % 3 == 0 then
+			local nx, nz = rp[3], rp[4]
+			for side = -1, 1, 2 do
+				local roll = hash(k, side, 170)
+				local d = 27 + hash(k, side, 171) * 6
+				local x, z = rp[1] + nx * d * side, rp[2] + nz * d * side
+				local ci, cj = cellAt(x, z)
+				local b = bio(ci, cj)
+				if not townCells[cj * NX + ci] and not roadCells[cj * NX + ci] and b ~= "o" then
+					local f = chunkAt(x, z)
+					if roll < 0.45 and MEADOW[b] then
+						plant("reeds", x, z, 1, f, k * 2 + side)
+					elseif roll < 0.6 then
+						plant("boulder", x, z, 0.35, f, k * 2 + side)
+					end
+				end
+			end
+			if rp[5] == "fresh" and hash(k, 0, 172) < 0.25 then
+				local off = (hash(k, 0, 173) - 0.5) * 30
+				plant("lily", rp[1] + nx * off, rp[2] + nz * off, 0.8 + hash(k, 0, 174) * 0.6, chunkAt(rp[1], rp[2]), k, rp[6] + 0.6)
+			end
+		end
+	end
+	stats.natureParts = stats.parts - natureStart
 
 	-------------------------------------------------------------- clouds
 	local cloudF = folder("Clouds", skyF)

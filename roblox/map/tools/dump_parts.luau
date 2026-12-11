@@ -14,7 +14,9 @@ for _, p in ipairs(root:GetDescendants()) do
 		local cf, s, c = p.CFrame, p.Size, p.Color
 		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
 		local cls = p.ClassName
-		if cls == "Part" and p.Shape ~= roblox.Enum.PartType.Block then
+		if cls == "Part" and p.Shape == roblox.Enum.PartType.Cylinder then
+			cls = "Cylinder"
+		elseif cls == "Part" and p.Shape ~= roblox.Enum.PartType.Block then
 			cls = "Round"
 		end
 		local f = p.Material == roblox.Enum.Material.Neon and 1 or 0

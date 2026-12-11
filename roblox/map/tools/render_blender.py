@@ -17,6 +17,10 @@ BOX = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1],
 BOX_F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (3, 7, 6, 2), (0, 4, 7, 3), (1, 2, 6, 5)]
 WED = np.array([[-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1], [-1, -1, -1], [1, -1, -1]]) * 0.5
 WED_F = [(0, 1, 3, 2), (0, 4, 5, 1), (2, 3, 5, 4), (0, 2, 4), (1, 5, 3)]
+# a Roblox cylinder runs along its X axis: a 12-sided prism
+_a = np.linspace(0, 2 * np.pi, 13)[:-1]
+CYL = np.array([[sx, np.cos(t) * 0.5, np.sin(t) * 0.5] for sx in (-0.5, 0.5) for t in _a])
+CYL_F = [tuple(range(11, -1, -1)), tuple(range(12, 24))] + [(k, (k + 1) % 12, 12 + (k + 1) % 12, 12 + k) for k in range(12)]
 
 groups = {"solid": ([], [], []), "neon": ([], [], []), "glass": ([], [], []), "water": ([], [], [])}
 for line in open(src):
@@ -34,6 +38,9 @@ for line in open(src):
     g = "neon" if neon else ("water" if name in ("Sea", "River") else ("glass" if transp > 0.05 else "solid"))
     if cls == "WedgePart":
         verts, faces = WED * size @ Rm.T + pos, WED_F
+    elif cls == "Cylinder":
+        d = min(size[1], size[2])
+        verts, faces = CYL * np.array([size[0], d, d]) @ Rm.T + pos, CYL_F
     else:
         verts, faces = BOX * size @ Rm.T + pos, BOX_F
     V, F, C = groups[g]

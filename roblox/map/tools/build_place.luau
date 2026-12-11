@@ -38,3 +38,13 @@ fs.writeFile(outDir .. "/ElysiumMap.rbxl", roblox.serializePlace(game))
 fs.writeFile(outDir .. "/ElysiumMap.rbxm", roblox.serializeModel({ root }))
 print(string.format("built in %.1fs: %d parts (%d terrain triangles, %d trees and props, %d towns, %d houses)",
 	os.clock() - t0, stats.parts, stats.triangles, stats.trees, stats.towns, stats.houses))
+print(string.format("parts: towns and landmarks %d, nature %d, other %d", stats.townParts, stats.natureParts,
+	stats.parts - stats.townParts - stats.natureParts))
+local kinds = {}
+for k, v in pairs(stats.byKind or {}) do
+	table.insert(kinds, { k, v })
+end
+table.sort(kinds, function(a, b) return a[2] > b[2] end)
+for _, kv in ipairs(kinds) do
+	print(string.format("  %-14s %d", kv[1], kv[2]))
+end
