@@ -4169,7 +4169,7 @@ patch(WD, "WeaponData: Fists", "Fists = {", "}", [==[
 	-- their weapon and fight with these (GameServer checks the proficiency).
 	-- Not in Order, so the number keys and the training dummy skip it.
 	Fists = {
-		WalkSpeed = 17, Chain = 4, TwoHanded = false, NoModel = true,
+		WalkSpeed = 17, Chain = 4, TwoHanded = false, NoModel = true, ParryWindow = 0.25,
 		Light = { Windup = 0.18, Recovery = 0.14, Damage = 4, Poise = 8, Range = 4.5, Cone = 0.5, Cost = 0, HyperArmor = false,
 			Anim = { "Fist1", "Fist2", "Fist3", "FistShove" } },
 		Finisher = { Windup = 0.28, Recovery = 0.55, Range = 5, Poise = 14, Knockback = 36, Lift = 14, Stun = 0.55 },
