@@ -7,7 +7,7 @@
 -- Move items by dragging (mouse) or by picking a slot and then another
 -- (click/tap/A twice). Use or hold with right-click, X, or the Use button.
 -- Sort tidies the pack. The load bar shows carried weight against the
--- Fortitude-based carry limit. The server owns the data (GameServer); this
+-- carry limit (Strength, and a little Vigor). The server owns the data (GameServer); this
 -- script only draws it and sends requests.
 
 local Players = game:GetService("Players")

@@ -922,7 +922,8 @@ put("ReplicatedStorage", "ItemData", "ModuleScript", [==[-- Elysium: Ringbearers
 -- stack:  most of one item a slot holds (1 = does not stack)
 -- model:  weapon model name in ReplicatedStorage.Weapons, drawn as the icon
 -- icon:   drawn shape for items without a model: coin | flask | roll | loaf | bag
--- weight: carry weight of one; the carry limit is Carry.Base + Fortitude * Carry.PerFortitude
+-- weight: carry weight of one; the carry limit is Carry.Base + Strength * Carry.PerStrength
+--         + Vigor * Carry.PerVigor
 -- capacity: bags add this to the carry limit while carried (only the best bag counts)
 -- Text comes from the Elysium world database where the item exists there.
 
@@ -1008,7 +1009,7 @@ return {
 	-- display order when sorting the backpack
 	KindOrder = { weapon = 1, consumable = 2, bag = 3, material = 4, currency = 5 },
 	-- carry limit; over it you slow down, well over it you crawl
-	Carry = { Base = 40, PerFortitude = 3, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
+	Carry = { Base = 40, PerStrength = 3, PerVigor = 1, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
 	-- dying (without shattering the ring) drops some of the pack in a pouch;
 	-- the hotbar is kept
 	DeathLoss = { Chance = 0.35, PouchSeconds = 120 },
@@ -1057,7 +1058,7 @@ put("ServerScriptService", "GameServer", "Script", [==[-- Elysium: Ringbearers â
 -- Put this Script in ServerScriptService, named "GameServer".
 --
 -- Characters: each player has up to MAX_SLOTS Ringbearers (name, people, ring
--- cracks, inventory, proficiencies, Fortitude). The title menu lists them,
+-- cracks, inventory, proficiencies, attributes). The title menu lists them,
 -- creates new ones and picks one to play. Saved with DataStores; while the
 -- place is unpublished (or Studio API access is off) it runs without saving
 -- and tells the menu so.
@@ -1074,7 +1075,8 @@ put("ServerScriptService", "GameServer", "Script", [==[-- Elysium: Ringbearers â
 -- "Sync" back. Weapons equip through the combat server's CombatEquip hook.
 -- Pressing the held weapon's key again holsters it, only for characters
 -- proficient in the fist style, who then fight barehanded (WeaponData.Fists).
--- Carry weight over the Fortitude-based limit slows you (CarrySlow attribute).
+-- Carry weight over the limit (from Strength, and a little from Vigor) slows
+-- you (CarrySlow attribute).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1205,7 +1207,7 @@ local function deserialize(raw)
 			profile.slots[i] = {
 				name = c.name or "Ringbearer", race = isRace(c.race) and c.race or "Human",
 				created = c.created or os.time(), cracks = c.cracks or 0, shattered = c.shattered or false,
-				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Fortitude = 0 },
+				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Strength = 0, Vigor = 0 },
 				inv = {
 					bag = unpackList(c.inv and c.inv.bag, ITEMS.BagSize),
 					bar = unpackList(c.inv and c.inv.bar, ITEMS.BarSize),
@@ -1269,8 +1271,9 @@ local function carry(c)
 			end
 		end
 	end
-	local fort = (c.attributes and c.attributes.Fortitude) or 0
-	local capacity = ITEMS.Carry.Base + fort * ITEMS.Carry.PerFortitude + bagBonus
+	local a = c.attributes or {}
+	local capacity = ITEMS.Carry.Base + (a.Strength or 0) * ITEMS.Carry.PerStrength
+		+ (a.Vigor or 0) * ITEMS.Carry.PerVigor + bagBonus
 	return load, capacity
 end
 
@@ -1715,7 +1718,7 @@ profileRemote.OnServerInvoke = function(player, action, a, b, cc)
 		for k, v in pairs(DEV_PROFICIENCIES) do profs[k] = v end
 		entry.data.slots[slot] = {
 			name = clean, race = race, created = os.time(), cracks = 0, shattered = false, deaths = 0,
-			proficiencies = profs, attributes = { Fortitude = 0 }, inv = newInventory(),
+			proficiencies = profs, attributes = { Strength = 0, Vigor = 0 }, inv = newInventory(),
 		}
 		saveProfile(player)
 		return true, slotsPayload(player)
@@ -1853,7 +1856,7 @@ end)
 -- For other server scripts (loot, shops, quests, trainers):
 --   ServerStorage.GiveItem:Invoke(player, id, count) -> how many did not fit
 --   ServerStorage.SetProficiency:Invoke(player, "Fist", true)
---   ServerStorage.SetAttributePoints:Invoke(player, "Fortitude", value)
+--   ServerStorage.SetAttributePoints:Invoke(player, "Strength", value)
 local function bindable(name, fn)
 	local b = ServerStorage:FindFirstChild(name) or Instance.new("BindableFunction")
 	b.Name = name
@@ -3183,7 +3186,7 @@ put("StarterPlayerScripts", "InventoryClient", "LocalScript", [==[-- Elysium: Ri
 -- Move items by dragging (mouse) or by picking a slot and then another
 -- (click/tap/A twice). Use or hold with right-click, X, or the Use button.
 -- Sort tidies the pack. The load bar shows carried weight against the
--- Fortitude-based carry limit. The server owns the data (GameServer); this
+-- carry limit (Strength, and a little Vigor). The server owns the data (GameServer); this
 -- script only draws it and sends requests.
 
 local Players = game:GetService("Players")

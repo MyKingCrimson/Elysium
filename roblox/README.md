@@ -107,10 +107,9 @@ movement layer, so you can attack on the move.
   for 2 minutes; the hotbar is kept. When the ring shatters the character is
   marked Shattered and the player returns to the character list. Restoring a
   shattered ring (beat a hard boss and survive its timer) is planned, not built.
-- **Carry limit:** 40 + 3 per Fortitude point, plus the best bag carried
-  (Traveler's Satchel +15, Bag of Holding +45). Over the limit you lose 4 speed,
-  over 150% you lose 8. Fortitude is a new attribute (the design doc's six
-  don't include it) and starts at 0 until levelling exists.
+- **Carry limit:** 40 + 3 per Strength point + 1 per Vigor point, plus the best
+  bag carried (Traveler's Satchel +15, Bag of Holding +45). Over the limit you
+  lose 4 speed, over 150% you lose 8. Attributes start at 0 until levelling exists.
 - **Fist style:** pressing the held weapon's key again holsters it and you fight
   barehanded (jab, cross, hook, two-hand shove finisher, uppercut heavy), but only
   with the Fist proficiency. In Studio new characters start with it so it can be
@@ -125,5 +124,5 @@ movement layer, so you can attack on the move.
   DPad up holster, X use item, Y inventory, DPad down menu.
 
 Hooks for later systems: `ServerStorage.GiveItem:Invoke(player, id, count)`,
-`ServerStorage.SetProficiency`, `ServerStorage.SetAttributePoints(player, "Fortitude", n)`.
+`ServerStorage.SetProficiency`, `ServerStorage.SetAttributePoints(player, "Strength", n)`.
 The look is defined in `ui/DESIGN.md`.

@@ -7,7 +7,8 @@
 -- stack:  most of one item a slot holds (1 = does not stack)
 -- model:  weapon model name in ReplicatedStorage.Weapons, drawn as the icon
 -- icon:   drawn shape for items without a model: coin | flask | roll | loaf | bag
--- weight: carry weight of one; the carry limit is Carry.Base + Fortitude * Carry.PerFortitude
+-- weight: carry weight of one; the carry limit is Carry.Base + Strength * Carry.PerStrength
+--         + Vigor * Carry.PerVigor
 -- capacity: bags add this to the carry limit while carried (only the best bag counts)
 -- Text comes from the Elysium world database where the item exists there.
 
@@ -93,7 +94,7 @@ return {
 	-- display order when sorting the backpack
 	KindOrder = { weapon = 1, consumable = 2, bag = 3, material = 4, currency = 5 },
 	-- carry limit; over it you slow down, well over it you crawl
-	Carry = { Base = 40, PerFortitude = 3, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
+	Carry = { Base = 40, PerStrength = 3, PerVigor = 1, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
 	-- dying (without shattering the ring) drops some of the pack in a pouch;
 	-- the hotbar is kept
 	DeathLoss = { Chance = 0.35, PouchSeconds = 120 },
