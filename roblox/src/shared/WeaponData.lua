@@ -12,12 +12,16 @@
 -- override the Light ones for that hit. Knockback and Lift are studs/s.
 -- LeftHand = {min, max}: where the left hand may hold a two-handed weapon, in
 -- studs along the shaft from the right hand (+ towards the head).
+-- ParryWindow = seconds after pressing block in which a hit is parried. Light,
+-- quick weapons get a slightly wider window than heavy ones.
+-- TrailColor (optional Color3) tints swing trails and smears; base weapons
+-- leave it out and get greyish white.
 
 return {
 	Order = { "Dagger", "Sword", "Spear", "Greataxe" },
 
 	Dagger = {
-		WalkSpeed = 18, Chain = 5, TwoHanded = false,
+		WalkSpeed = 18, Chain = 5, TwoHanded = false, ParryWindow = 0.24,
 		Light = { Windup = 0.2, Recovery = 0.15, Damage = 5, Poise = 7, Range = 5, Cone = 0.45, Cost = 0, HyperArmor = false,
 			Anim = { "Dagger1", "Dagger2", "Dagger3", "Dagger4", "DaggerKick" } },
 		Finisher = { Windup = 0.3, Recovery = 0.6, Range = 5.5, Poise = 15, Knockback = 38, Lift = 16, Stun = 0.6 },
@@ -25,7 +29,7 @@ return {
 	},
 
 	Sword = {
-		WalkSpeed = 16, Chain = 4, TwoHanded = false,
+		WalkSpeed = 16, Chain = 4, TwoHanded = false, ParryWindow = 0.21,
 		Light = { Windup = 0.35, Recovery = 0.25, Damage = 8, Poise = 12, Range = 7, Cone = 0.35, Cost = 0, HyperArmor = false,
 			Anim = { "Sword1", "Sword2", "Sword3", "SwordShove" } },
 		Finisher = { Windup = 0.45, Recovery = 0.7, Range = 6, Poise = 20, Knockback = 42, Lift = 18, Stun = 0.65 },
@@ -33,7 +37,7 @@ return {
 	},
 
 	Spear = {
-		WalkSpeed = 16, Chain = 4, TwoHanded = true, LeftHand = { 0.6, 2.6 },
+		WalkSpeed = 16, Chain = 4, TwoHanded = true, LeftHand = { 0.6, 2.6 }, ParryWindow = 0.2,
 		Light = { Windup = 0.38, Recovery = 0.3, Damage = 8, Poise = 10, Range = 10.5, Cone = 0.85, Cost = 0, HyperArmor = false,
 			Anim = { "Spear1", "Spear2", "Spear3", "SpearShove" } },
 		Finisher = { Windup = 0.48, Recovery = 0.7, Range = 7, Cone = 0.5, Poise = 20, Knockback = 45, Lift = 18, Stun = 0.65 },
@@ -41,7 +45,7 @@ return {
 	},
 
 	Greataxe = {
-		WalkSpeed = 13, Chain = 4, TwoHanded = true, LeftHand = { -1.5, -0.6 },
+		WalkSpeed = 13, Chain = 4, TwoHanded = true, LeftHand = { -1.5, -0.6 }, ParryWindow = 0.17,
 		Light = { Windup = 0.6, Recovery = 0.5, Damage = 13, Poise = 25, Range = 8, Cone = 0.0, Cost = 0, HyperArmor = true,
 			Anim = { "Axe1", "Axe2", "Axe3", "AxeShove" } },
 		Finisher = { Windup = 0.65, Recovery = 0.8, Range = 6.5, Cone = 0.3, Poise = 35, Knockback = 50, Lift = 20, Stun = 0.75 },
