@@ -6,6 +6,7 @@
 --           Right click = feint (early in a light wind-up)
 --           F (hold) = block, tap just before a hit = parry
 --           Q = dodge (in the direction you are moving)
+--           double-tap W or Left Ctrl = sprint
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,12 +14,16 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims"))
+local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CombatRemote")
 
-local DODGE_SPEED = 55
-local DODGE_TIME = 0.22
+-- dash: a burst that eases out (speed = DASH_BASE + DASH_BURST * (1-t)^2)
+local DASH_BASE = 22
+local DASH_BURST = 78
+local DASH_TIME = 0.32
+local BASE_FOV = 70
 
 ---------------------------------------------------------------------------
 -- HUD
@@ -90,7 +95,7 @@ help.TextSize = 13
 help.TextColor3 = Color3.new(1, 1, 1)
 help.TextXAlignment = Enum.TextXAlignment.Left
 help.TextYAlignment = Enum.TextYAlignment.Top
-local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB combo (last hit pushes)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dodge   Shift-lock recommended\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
+local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB combo (last hit pushes)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dash   W W / Ctrl sprint   Shift-lock\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
 help.Text = HELP_TEXT
 help.Parent = gui
 
@@ -148,15 +153,18 @@ game:GetService("RunService").RenderStepped:Connect(refresh)
 local RunService = game:GetService("RunService")
 
 local rigs = {}
+local afterimages, fovKick -- defined with the dash effects below
 
--- Each joint keeps an offset that eases from one pose to the next. Every frame,
--- after the Animator has written its walk/idle pose, the offset is layered on
--- top through Joint.Transform. This works for Motor6D and AnimationConstraint
--- joints (new R15 rigs use AnimationConstraint, whose C0 is read-only).
+-- Every frame each joint gets two layers through Joint.Transform:
+--   movement (ReplicatedStorage.Locomotion: idle, walk, run, jump, dash)
+--   combat   (the guard or swing pose, eased between keyframes)
+-- Roblox's stock walk/idle animations are switched off so they never fight
+-- these layers (an empty "Animate" LocalScript in StarterCharacterScripts).
+-- Works for Motor6D and AnimationConstraint joints.
 local function getRig(char)
 	local r = rigs[char]
 	if r then return r end
-	r = { char = char, joints = {}, token = 0, weapon = nil }
+	r = { char = char, joints = {}, token = 0, weapon = nil, loco = LOCO.new(), carryW = 0, inGuard = true }
 	for key, j in pairs(ANIM.Joints) do
 		local part = char:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
@@ -166,6 +174,13 @@ local function getRig(char)
 				t0 = 0, dur = 0.01, style = Enum.EasingStyle.Quad, dir = Enum.EasingDirection.Out,
 			}
 		end
+	end
+	-- stop any stock animation that still plays on this character
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
+		animator.AnimationPlayed:Connect(function(track) track:Stop(0) end)
 	end
 	rigs[char] = r
 	char.AncestryChanged:Connect(function(_, parent)
@@ -188,31 +203,55 @@ local function applyPose(char, poseTable, duration, style, direction)
 	end
 end
 
-RunService.PreSimulation:Connect(function()
+-- Joints that carry the body: the stance of a guard gives way to the stride
+-- while moving.
+local LEGS = { R = true, RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
+-- One-handed weapons are carried low when sprinting out of guard: the sword
+-- hangs point-down beside the leg, the dagger stays low and forward.
+local CARRY = {
+	Dagger = { RS = { -20, 0, 12 }, RE = { 60, 0, 0 }, RW = { -70, 0, 0 }, LS = ZERO, LE = ZERO },
+	Sword = { RS = { -25, 0, 15 }, RE = { 25, 0, 0 }, RW = { -90, 0, 0 }, LS = ZERO, LE = ZERO },
+}
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+RunService.PreSimulation:Connect(function(dt)
 	local t = os.clock()
-	for _, r in pairs(rigs) do
-		for _, js in pairs(r.joints) do
+	for char, r in pairs(rigs) do
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local w = r.weapon and WEAPONS[r.weapon]
+		local pose, drop, weights = nil, 0, { move = 0, run = 0, air = 0 }
+		if root and hum and hum.Health > 0 then
+			rayParams.FilterDescendantsInstances = { char }
+			local reach = hum.HipHeight + root.Size.Y / 2 + 0.9
+			local grounded = workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), rayParams) ~= nil
+			local armed = (not w and "none") or (w.LeftHand and "two") or "one"
+			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, armed)
+		end
+		local carry = r.inGuard and r.weapon and CARRY[r.weapon]
+		r.carryW += ((carry and weights.run or 0) - r.carryW) * (1 - math.exp(-10 * dt))
+		local legFade = 1 - math.max(weights.move, weights.air) * (r.inGuard and 1 or 0.6)
+		for key, js in pairs(r.joints) do
 			local alpha = math.clamp((t - js.t0) / js.dur, 0, 1)
 			js.cur = js.from:Lerp(js.to, TweenService:GetValue(alpha, js.style, js.dir))
-			local joint = js.joint
-			local base = joint.Transform
-			-- If the Animator did not overwrite the joint this frame, start from
-			-- the base we used last frame so offsets do not stack up.
-			if js.lastWritten and base == js.lastWritten then base = js.lastBase end
-			local out = base * js.cur
-			js.lastBase = base
-			js.lastWritten = out
-			joint.Transform = out
+			local combat = js.cur
+			if LEGS[key] and legFade < 1 then combat = CFrame.identity:Lerp(combat, legFade) end
+			if carry and carry[key] and r.carryW > 0.01 then
+				combat = combat:Lerp(ANIM.toJoint(js.joint, carry[key]), r.carryW)
+			end
+			local move = CFrame.identity
+			if pose and pose[key] then move = ANIM.toJoint(js.joint, pose[key]) end
+			if key == "R" and drop ~= 0 then move = ANIM.offset(js.joint, Vector3.new(0, -drop, 0)) * move end
+			js.joint.Transform = move * combat
 		end
 		-- two-handed weapons: put the left hand on the shaft
-		local w = r.weapon and WEAPONS[r.weapon]
 		if w and w.LeftHand and r.joints.LS and r.joints.LE then
 			local shoulderT, elbowT = ANIM.leftArmIK(r.char, w.LeftHand)
 			if shoulderT then
 				r.joints.LS.joint.Transform = shoulderT
-				r.joints.LS.lastWritten = shoulderT
 				r.joints.LE.joint.Transform = elbowT
-				r.joints.LE.lastWritten = elbowT
 			end
 		end
 	end
@@ -222,6 +261,7 @@ local function guard(char, duration)
 	local weapon = char:GetAttribute("Weapon")
 	local r = getRig(char)
 	r.weapon = weapon
+	r.inGuard = true
 	applyPose(char, ANIM.Guard[weapon] or {}, duration or 0.25)
 end
 
@@ -253,6 +293,7 @@ local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	if not anim then return end
 	local r = getRig(char)
 	r.token += 1
+	r.inGuard = false
 	local token = r.token
 	-- 1. wind up into the anticipation pose
 	applyPose(char, anim.wind, windup * 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
@@ -285,12 +326,113 @@ task.spawn(function()
 	while true do
 		for _, model in ipairs(workspace:GetChildren()) do
 			local weapon = model:IsA("Model") and model:GetAttribute("Weapon")
-			if weapon and model:FindFirstChild("UpperTorso") then
+			if model:IsA("Model") and model:FindFirstChild("UpperTorso")
+				and (weapon or Players:GetPlayerFromCharacter(model)) then
 				local r = getRig(model)
-				if r.weapon ~= weapon then guard(model, 0.25) end
+				if weapon and r.weapon ~= weapon then guard(model, 0.25) end
 			end
 		end
 		task.wait(0.5)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Dash effects
+---------------------------------------------------------------------------
+local ghostFolder = Instance.new("Folder")
+ghostFolder.Name = "DashGhosts"
+ghostFolder.Parent = workspace
+
+-- A dark, fading copy of the body left behind along the dash.
+local function ghost(char)
+	local fade = {}
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 0.9 then
+			local g = part:Clone()
+			for _, c in ipairs(g:GetChildren()) do
+				if not (c:IsA("SpecialMesh") or c:IsA("DataModelMesh")) then c:Destroy() end
+			end
+			g.Anchored = true
+			g.CanCollide, g.CanQuery, g.CanTouch = false, false, false
+			g.CastShadow = false
+			g.Material = Enum.Material.SmoothPlastic
+			g.Color = Color3.fromRGB(30, 32, 44)
+			g.Transparency = 0.45
+			if g:IsA("MeshPart") then g.TextureID = "" end
+			g.CFrame = part.CFrame
+			g.Parent = ghostFolder
+			table.insert(fade, g)
+		end
+	end
+	local info = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, g in ipairs(fade) do
+		TweenService:Create(g, info, { Transparency = 1 }):Play()
+	end
+	task.delay(0.35, function()
+		for _, g in ipairs(fade) do g:Destroy() end
+	end)
+end
+
+afterimages = function(char)
+	for i = 0, 2 do
+		task.delay(i * 0.06, function()
+			if char.Parent then ghost(char) end
+		end)
+	end
+end
+
+local sprintFov = 0
+fovKick = function()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local base = BASE_FOV + sprintFov
+	cam.FieldOfView = base + 10
+	TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base }):Play()
+end
+
+---------------------------------------------------------------------------
+-- Sprint: double-tap W, or Left Ctrl to toggle. Stops when you stop moving,
+-- attack, block or get hit (the server clears it).
+---------------------------------------------------------------------------
+local sprinting = false
+local lastW = 0
+local stillSince = nil
+
+local function setSprint(on)
+	if on == sprinting then return end
+	sprinting = on
+	remote:FireServer("Sprint", on)
+	sprintFov = on and 6 or 0
+	local cam = workspace.CurrentCamera
+	if cam then
+		TweenService:Create(cam, TweenInfo.new(0.3, Enum.EasingStyle.Sine), { FieldOfView = BASE_FOV + sprintFov }):Play()
+	end
+end
+
+-- the server ends a sprint when you attack, block or get hit
+local function watchSprint(char)
+	char:GetAttributeChangedSignal("Sprinting"):Connect(function()
+		if char:GetAttribute("Sprinting") == false and sprinting then
+			setSprint(false)
+		end
+	end)
+end
+player.CharacterAdded:Connect(function(char)
+	sprinting = false
+	sprintFov = 0
+	watchSprint(char)
+end)
+if player.Character then watchSprint(player.Character) end
+
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (sprinting and hum) then stillSince = nil return end
+	if hum.MoveDirection.Magnitude < 0.1 then
+		stillSince = stillSince or os.clock()
+		if os.clock() - stillSince > 0.15 then setSprint(false) end
+	else
+		stillSince = nil
 	end
 end)
 
@@ -316,13 +458,21 @@ remote.OnClientEvent:Connect(function(event, a, b, ...)
 		dir = Vector3.new(dir.X, 0, dir.Z).Unit
 		local start = os.clock()
 		local conn
-		conn = game:GetService("RunService").Heartbeat:Connect(function()
-			if os.clock() - start > DODGE_TIME or not root.Parent then
+		conn = RunService.Heartbeat:Connect(function()
+			local u = (os.clock() - start) / DASH_TIME
+			if u >= 1 or not root.Parent then
 				conn:Disconnect()
 				return
 			end
-			root.AssemblyLinearVelocity = Vector3.new(dir.X * DODGE_SPEED, root.AssemblyLinearVelocity.Y, dir.Z * DODGE_SPEED)
+			local speed = DASH_BASE + DASH_BURST * (1 - u) ^ 2
+			root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, math.min(root.AssemblyLinearVelocity.Y, 4), dir.Z * speed)
 		end)
+		fovKick()
+	elseif event == "Dash" then
+		if a and a.Parent then
+			LOCO.dash(getRig(a).loco, DASH_TIME)
+			afterimages(a)
+		end
 	elseif event == "Swing" then
 		playSwing(a, b, ...)
 	elseif event == "SwingCancel" then
@@ -360,6 +510,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		remote:FireServer("BlockStart")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
+	elseif input.KeyCode == Enum.KeyCode.LeftControl then
+		setSprint(not sprinting)
+	elseif input.KeyCode == Enum.KeyCode.W then
+		local t = os.clock()
+		if t - lastW < 0.3 then setSprint(true) end
+		lastW = t
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
 		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end

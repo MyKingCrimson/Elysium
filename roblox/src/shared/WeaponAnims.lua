@@ -171,6 +171,9 @@ A.Joints = {
 	R = { "LowerTorso", "Root" }, RH = { "RightUpperLeg", "RightHip" },
 	LH = { "LeftUpperLeg", "LeftHip" }, RK = { "RightLowerLeg", "RightKnee" },
 	LK = { "LeftLowerLeg", "LeftKnee" },
+	-- used by the movement layer (ReplicatedStorage.Locomotion)
+	N = { "Head", "Neck" }, RA = { "RightFoot", "RightAnkle" },
+	LA = { "LeftFoot", "LeftAnkle" },
 }
 
 -- Builds the rotation for one joint from {x, y, z} degrees in parent space.
@@ -199,6 +202,19 @@ function A.toJoint(joint, angles)
 	end
 	frame = frame.Rotation
 	return frame:Inverse() * r * frame
+end
+
+-- A shift in the parent's space (studs) as a joint Transform.
+function A.offset(joint, v)
+	local frame
+	if joint:IsA("Motor6D") then
+		frame = joint.C0
+	elseif joint.Attachment0 then
+		frame = joint.Attachment0.CFrame
+	else
+		return CFrame.new(v)
+	end
+	return CFrame.new(frame.Rotation:VectorToObjectSpace(v))
 end
 
 -- Joint frames: Part0, its frame, and Part1's frame (Motor6D or AnimationConstraint).

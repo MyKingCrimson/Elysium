@@ -8,6 +8,8 @@ Milestone 1 from the game design doc: a duel-arena combat prototype.
 | `src/client/CombatClient.client.lua` | StarterPlayer > StarterPlayerScripts (LocalScript) |
 | `src/shared/WeaponData.lua` | ReplicatedStorage, named WeaponData (ModuleScript) |
 | `src/shared/WeaponAnims.lua` | ReplicatedStorage, named WeaponAnims (ModuleScript) |
+| `src/shared/Locomotion.lua` | ReplicatedStorage, named Locomotion (ModuleScript) |
+| (empty LocalScript named `Animate`) | StarterPlayer > StarterCharacterScripts, turns off Roblox's stock walk/idle |
 
 The file suffixes follow Rojo's conventions, so the folder can later be synced with Rojo.
 
@@ -20,7 +22,10 @@ The file suffixes follow Rojo's conventions, so the folder can later be synced w
 - Right click early in a light wind-up: feint.
 - R: heavy attack (hyper-armor, breaks more poise, executes downed enemies).
 - F: hold to block. Pressing F within 0.2 s of a hit parries it.
-- Q: dodge (0.3 s of invulnerability, 1.5 s cooldown).
+- Q: dash in the direction you are moving (0.3 s of invulnerability, 1.5 s cooldown).
+  A burst that eases out, with afterimages and a camera kick.
+- Double-tap W, or Left Ctrl to toggle: sprint (+9 speed). Attacking, blocking,
+  getting hit or stopping ends it.
 
 Colored outlines are the attack tells: yellow light, red heavy, blue block, purple staggered, white parry.
 
@@ -35,7 +40,7 @@ All numbers live in the `CFG` table at the top of the server script.
 
 Swings are procedural: `WeaponAnims` holds a guard stance per weapon and three
 keyframes per swing (wind, hit, follow) for arms, waist, hips, knees and root, in degrees.
-The client eases between them on top of the walk animation by writing `Joint.Transform`,
+The client eases between them on top of the movement layer by writing `Joint.Transform`,
 so nothing needs uploading. The attacker lunges forward a little on each hit.
 
 Each weapon has its own set, modelled on how it was really fought: dagger as
@@ -44,3 +49,13 @@ school cuts (vom Tag, Oberhau, Unterhau, Mittelhau, pommel strike, Zornhau), spe
 as a two-handed infantry spear (bladed stance, jabs, beat, butt-spike strike, lunge),
 greataxe as a Dane axe (shoulder carry, figure-eight cuts, sweep, haft jab, overhead split).
 Two-handed weapons keep the left hand on the shaft with two-bone IK (`WeaponAnims.leftArmIK`).
+
+## Movement
+
+Roblox's stock animations are off; `Locomotion` animates every character from its
+velocity each frame: idle breathing, walk, run/sprint (longer stride, lean, pumping
+arms), strafing, a jump tuck, a landing squash and a dash pose that leans into the
+dash direction. The stride follows distance travelled so feet don't skate. While
+moving, the guard's stance gives way to the stride and the arms keep the guard;
+when sprinting, one-handed weapons drop into a low carry. Swings play over the
+movement layer, so you can attack on the move.

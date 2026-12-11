@@ -11,7 +11,7 @@ local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local CFG = {
 	MaxPoise = 100, PoiseRegen = 30, PoiseRegenDelay = 1.5,
 	MaxResolve = 100, ResolveRegen = 22,
-	WalkSpeed = 16, BlockWalkSpeed = 8,
+	WalkSpeed = 16, BlockWalkSpeed = 8, SprintBonus = 9,
 	DefaultWeapon = "Sword",
 	ChainReset = 0.7, ChainEndRecovery = 0.6,
 	ParryWindow = 0.2, ParryPoiseDamage = 40, ParryRefund = 20, ParryStagger = 0.6, ParryLockout = 0.5,
@@ -113,7 +113,7 @@ local function register(char, player)
 		attackToken = 0, tellToken = 0,
 		attackKind = nil, windupStart = 0,
 		blocking = false, blockStart = 0, parryLockUntil = 0,
-		iframesUntil = 0, dodgeReadyAt = 0,
+		iframesUntil = 0, dodgeReadyAt = 0, sprinting = false,
 		chain = 0, lastAttackAt = 0,
 		poiseRegenAt = 0, guardBrokenUntil = 0,
 	}
@@ -135,6 +135,10 @@ end
 local function setState(f, state)
 	f.state = state
 	f.char:SetAttribute("CombatState", state)
+	if state ~= "idle" and f.sprinting then
+		f.sprinting = false
+		f.char:SetAttribute("Sprinting", false)
+	end
 end
 
 local function cancelSwing(f)
@@ -150,7 +154,8 @@ local function updateSpeed(f)
 		f.hum.WalkSpeed = CFG.BlockWalkSpeed
 	else
 		local w = WEAPONS[f.weapon]
-		f.hum.WalkSpeed = w and w.WalkSpeed or CFG.WalkSpeed
+		f.hum.WalkSpeed = (w and w.WalkSpeed or CFG.WalkSpeed)
+			+ ((f.sprinting and f.state == "idle") and CFG.SprintBonus or 0)
 	end
 end
 
@@ -398,6 +403,10 @@ local function blockStart(f)
 	if f.state ~= "idle" then return end
 	local t = now()
 	f.blocking = true
+	if f.sprinting then
+		f.sprinting = false
+		f.char:SetAttribute("Sprinting", false)
+	end
 	-- spamming block does not give fresh parry windows
 	f.blockStart = (t >= f.parryLockUntil) and t or -math.huge
 	f.parryLockUntil = t + CFG.ParryLockout
@@ -431,6 +440,7 @@ local function dodge(f)
 	f.blocking = false
 	setTell(f, "Dodge", CFG.DodgeIFrames)
 	updateSpeed(f)
+	remote:FireAllClients("Dash", f.char)
 	return true
 end
 
@@ -447,6 +457,11 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		blockEnd(f)
 	elseif action == "Dodge" then
 		if dodge(f) then remote:FireClient(player, "DodgeOk") end
+	elseif action == "Sprint" then
+		local on = arg == true and f.state == "idle" and not f.blocking
+		f.sprinting = on
+		f.char:SetAttribute("Sprinting", on)
+		updateSpeed(f)
 	elseif action == "Equip" and typeof(arg) == "string" then
 		equip(f, arg)
 	end
@@ -492,6 +507,9 @@ local function spawnDummy(position)
 		return
 	end
 	model.Name = "Training Dummy"
+	-- clients animate it procedurally (ReplicatedStorage.Locomotion)
+	local stock = model:FindFirstChild("Animate")
+	if stock then stock:Destroy() end
 	model:PivotTo(CFrame.new(position))
 	model.Parent = workspace
 	local f = register(model, nil)
