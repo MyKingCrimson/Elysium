@@ -104,6 +104,7 @@ local function giveWeapon(char, name)
 end
 
 local updateSpeed -- defined below
+local crackRing -- defined below
 
 local function register(char, player)
 	local hum = char:WaitForChild("Humanoid")
@@ -128,6 +129,16 @@ local function register(char, player)
 		poiseRegenAt = 0, guardBrokenUntil = 0,
 	}
 	fighters[char] = f
+	-- any death that is not an execution (a fall, drowning, a trap, a reset)
+	-- still cracks the ring; executions crack it in execute()
+	hum.Died:Connect(function()
+		if f.state ~= "dead" then
+			f.attackToken += 1
+			f.state = "dead"
+			char:SetAttribute("CombatState", "dead")
+			crackRing(f)
+		end
+	end)
 	char:SetAttribute("MaxPoise", CFG.MaxPoise)
 	char:SetAttribute("MaxResolve", CFG.MaxResolve)
 	char:SetAttribute("Poise", f.poise)
@@ -211,7 +222,7 @@ local function down(f)
 	end)
 end
 
-local function crackRing(f)
+function crackRing(f)
 	if not f.player then return end
 	local cracks = (f.player:GetAttribute("RingCracks") or 0) + 1
 	f.player:SetAttribute("RingCracks", cracks)
@@ -513,9 +524,25 @@ end)
 -- returns true once that character holds the weapon.
 local equipHook = game:GetService("ServerStorage"):FindFirstChild("CombatEquip") or Instance.new("BindableFunction")
 equipHook.Name = "CombatEquip"
+-- A swap asked for mid-swing, while blocking or while staggered is held
+-- for up to EQUIP_BUFFER seconds and made as soon as the fighter is free,
+-- instead of being dropped. A newer request replaces an older one.
+local EQUIP_BUFFER = 1.5
 equipHook.OnInvoke = function(char, name)
 	local f = fighters[char]
-	if not f then return false end
+	if not f or not WEAPONS[name] then return false end
+	if f.weapon == name then return true end
+	f.equipToken = (f.equipToken or 0) + 1
+	local token = f.equipToken
+	local t0 = os.clock()
+	while f.state ~= "idle" or f.blocking do
+		if f.equipToken ~= token or not char.Parent or f.state == "dead" or f.state == "downed"
+			or os.clock() - t0 > EQUIP_BUFFER then
+			return false
+		end
+		task.wait(0.05)
+	end
+	if f.equipToken ~= token then return false end
 	equip(f, name)
 	return f.weapon == name
 end
