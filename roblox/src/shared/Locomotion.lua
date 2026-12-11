@@ -132,6 +132,18 @@ function L.update(st, dt, root, grounded, armed)
 	add(pose, "LH", -3, 0, -2, idle)
 	add(pose, "RK", -6, 0, 0, idle)
 	add(pose, "LK", -2, 0, 0, idle)
+	-- slow weight shifts, a lazy torso sway and the head looking around,
+	-- on cycles that never line up so the idle never loops visibly
+	local tm = st.time
+	local shift = math.sin(tm * 0.85) * 0.7 + math.sin(tm * 0.31 + 1.7) * 0.3
+	add(pose, "R", 0, 2 * math.sin(tm * 0.43), 3 * shift, idle)
+	add(pose, "RH", 0, 0, -3 * shift, idle)
+	add(pose, "LH", 0, 0, -3 * shift, idle)
+	add(pose, "RK", -3 * math.max(0, -shift), 0, 0, idle)
+	add(pose, "LK", -3 * math.max(0, shift), 0, 0, idle)
+	add(pose, "W", 0, 3 * math.sin(tm * 0.57 + 0.8), -1.5 * shift, idle)
+	local look = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
+	add(pose, "N", 1.5 * math.sin(tm * 0.29), 12 * look, 0, idle)
 
 	-- air: tuck going up, open up coming down -----------------------------
 	local up = math.clamp(st.vy / 30, 0, 1)

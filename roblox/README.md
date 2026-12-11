@@ -61,6 +61,13 @@ smear frames (bright copies of the weapon along its arc), a swing trail, air
 streaks dragging off the tip, a shockwave disc on heavies and finishers, and a
 small camera shake for the attacker.
 
+Out of combat each weapon has a relaxed stance (`WeaponAnims.Idle`): dagger low at
+the side, sword resting on the shoulder, spear upright, greataxe hanging head-down.
+The character eases into it 6 s after the last swing, hit, block or tell, and snaps
+back to the guard when a fight starts. The idle adds slow weight shifts, torso sway
+and the head looking around. Strikes also pulse a motion blur for the attacker and
+smear the striking arm along with the weapon.
+
 Each weapon has its own set, modelled on how it was really fought: dagger as
 knife fighting (crouch, checking left hand, thrusts, teep kick), sword as German
 school cuts (vom Tag, Oberhau, Unterhau, Mittelhau, pommel strike, Zornhau), spear
