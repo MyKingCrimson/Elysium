@@ -221,7 +221,7 @@ local function showControls()
 			{ { "Q" }, "Dash in the direction you move" },
 			{ { "W", "W" }, "Sprint (or Left Ctrl)" },
 			{ { "1", "–", "9" }, "Hotbar; press the held weapon again to holster" },
-			{ { "`" }, "Inventory (or B)" },
+			{ { "B" }, "Inventory (or I, or ` on QWERTY)" },
 			{ { "H" }, "Show or hide control hints" },
 			{ { "M" }, "This menu" },
 		}

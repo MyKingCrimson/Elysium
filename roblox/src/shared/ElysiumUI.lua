@@ -830,7 +830,7 @@ function UI.itemIcon(def, parent)
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 20
 		local extent = math.max(size.X, size.Y) * 0.5
-		local dist = extent / math.tan(math.rad(10)) * 1.08
+		local dist = extent / math.tan(math.rad(10)) * 0.92 -- fill the slot; the tips may touch the edge
 		cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0, 0, dist), cf.Position)
 		cam.Parent = vp
 		vp.CurrentCamera = cam

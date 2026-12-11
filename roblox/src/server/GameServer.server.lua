@@ -630,6 +630,7 @@ local function play(player, slot)
 	player:SetAttribute("RingCracks", c.cracks)
 	player:SetAttribute("Proficiencies", (c.proficiencies.Fist and "Fist") or "")
 	pcall(function() player.ReplicationFocus = nil end)
+	sync(player) -- the hotbar fills right away, before the weapon swap below finishes
 	spawnCharacter(player)
 	return true
 end
@@ -696,6 +697,7 @@ local function onCharacter(player, char)
 	if c then
 		hum.DisplayName = c.name
 		char:SetAttribute("Race", c.race)
+		sync(player)
 	end
 	hum.Died:Connect(function()
 		healing[player] = nil

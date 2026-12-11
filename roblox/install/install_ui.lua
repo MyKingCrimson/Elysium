@@ -872,7 +872,7 @@ function UI.itemIcon(def, parent)
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 20
 		local extent = math.max(size.X, size.Y) * 0.5
-		local dist = extent / math.tan(math.rad(10)) * 1.08
+		local dist = extent / math.tan(math.rad(10)) * 0.92 -- fill the slot; the tips may touch the edge
 		cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0, 0, dist), cf.Position)
 		cam.Parent = vp
 		vp.CurrentCamera = cam
@@ -930,25 +930,25 @@ put("ReplicatedStorage", "ItemData", "ModuleScript", [==[-- Elysium: Ringbearers
 local Items = {
 	Dagger = {
 		name = "Dagger", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 80,
+		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 0,
 		caption = "Knife · one hand",
 		desc = "A short double-edged blade. Fought close and low, with the off hand checking and a kick to make room.",
 	},
 	Sword = {
 		name = "Arming Sword", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Sword", weight = 5, model = "Sword", iconYaw = 80,
+		weapon = "Sword", weight = 5, model = "Sword", iconYaw = 0,
 		caption = "Sword · one hand",
 		desc = "A plain cross-hilted sword of the Orchard smiths. Cuts from the roof, from below and across, and a pommel strike when the binds close.",
 	},
 	Spear = {
 		name = "Infantry Spear", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Spear", weight = 7, model = "Spear", iconYaw = 80,
+		weapon = "Spear", weight = 7, model = "Spear", iconYaw = 0,
 		caption = "Spear · two hands",
 		desc = "Ash shaft, leaf head, iron butt-spike. Keeps a duel at the length you choose.",
 	},
 	Greataxe = {
 		name = "Dane Axe", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Greataxe", weight = 12, model = "Greataxe", iconYaw = 80,
+		weapon = "Greataxe", weight = 12, model = "Greataxe", iconYaw = 0,
 		caption = "Axe · two hands",
 		desc = "A broad bit on a long haft. Slow to start, impossible to ignore once it moves.",
 	},
@@ -1686,6 +1686,7 @@ local function play(player, slot)
 	player:SetAttribute("RingCracks", c.cracks)
 	player:SetAttribute("Proficiencies", (c.proficiencies.Fist and "Fist") or "")
 	pcall(function() player.ReplicationFocus = nil end)
+	sync(player) -- the hotbar fills right away, before the weapon swap below finishes
 	spawnCharacter(player)
 	return true
 end
@@ -1752,6 +1753,7 @@ local function onCharacter(player, char)
 	if c then
 		hum.DisplayName = c.name
 		char:SetAttribute("Race", c.race)
+		sync(player)
 	end
 	hum.Died:Connect(function()
 		healing[player] = nil
@@ -2103,7 +2105,7 @@ local function showControls()
 			{ { "Q" }, "Dash in the direction you move" },
 			{ { "W", "W" }, "Sprint (or Left Ctrl)" },
 			{ { "1", "–", "9" }, "Hotbar; press the held weapon again to holster" },
-			{ { "`" }, "Inventory (or B)" },
+			{ { "B" }, "Inventory (or I, or ` on QWERTY)" },
 			{ { "H" }, "Show or hide control hints" },
 			{ { "M" }, "This menu" },
 		}
@@ -2889,18 +2891,22 @@ popupLine.Visible = false
 local hints = UI.new("Frame", {
 	Name = "Hints",
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -36, 1, -36),
-	Size = UDim2.fromOffset(250, 0),
+	Position = UDim2.new(1, -28, 1, -28),
+	Size = UDim2.fromOffset(200, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
+	BackgroundColor3 = C.Bg,
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
 	Parent = root,
 })
+UI.corner(hints)
+UI.padding(hints, 10, 12)
 UI.list(hints, 5, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right)
 for i, h in ipairs({
 	{ "LMB", "Combo" }, { "R", "Heavy" }, { "RMB", "Feint" }, { "F", "Block · Parry" },
-	{ "Q", "Dash" }, { "Ctrl", "Sprint" }, { "`", "Inventory" }, { "M", "Menu" }, { "H", "Hide hints" },
+	{ "Q", "Dash" }, { "Ctrl", "Sprint" }, { "B", "Inventory" }, { "M", "Menu" }, { "H", "Hide hints" },
 }) do
-	local row = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Size = UDim2.fromOffset(250, 20), Parent = hints })
+	local row = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Size = UDim2.fromOffset(176, 20), Parent = hints })
 	UI.list(row, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 	UI.text("Caption", h[2], {
 		LayoutOrder = 1,
@@ -3182,7 +3188,7 @@ put("StarterPlayerScripts", "InventoryClient", "LocalScript", [==[-- Elysium: Ri
 --
 -- Hotbar: bottom centre, keys 1-9. A weapon slot makes you hold that weapon;
 -- an item slot uses the item. The slot you hold is lit in gilt.
--- Inventory: ` (backquote) or B, Y on a gamepad, the Bag button on touch.
+-- Inventory: ` (backquote), B or I, Y on a gamepad, the Bag button on touch.
 -- Move items by dragging (mouse) or by picking a slot and then another
 -- (click/tap/A twice). Use or hold with right-click, X, or the Use button.
 -- Sort tidies the pack. The load bar shows carried weight against the
@@ -3584,7 +3590,7 @@ local function footHints()
 	elseif UI.isTouch() then
 		list = { { "Tap", "Pick, then tap a slot to place" } }
 	else
-		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "`", "Close" } }
+		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "B", "Close" } }
 	end
 	for _, h in ipairs(list) do
 		order += 1
@@ -3942,7 +3948,8 @@ local NUM = {
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if UI.Overlay.Menu then return end
-	if input.KeyCode == Enum.KeyCode.Backquote or input.KeyCode == Enum.KeyCode.B then
+	-- ` on QWERTY; B and I work on every layout (` is ² on AZERTY)
+	if input.KeyCode == Enum.KeyCode.Backquote or input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.I then
 		if player.Character then setOpen(not invOpen) end
 		return
 	end

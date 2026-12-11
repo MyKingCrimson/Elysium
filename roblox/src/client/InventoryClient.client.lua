@@ -3,7 +3,7 @@
 --
 -- Hotbar: bottom centre, keys 1-9. A weapon slot makes you hold that weapon;
 -- an item slot uses the item. The slot you hold is lit in gilt.
--- Inventory: ` (backquote) or B, Y on a gamepad, the Bag button on touch.
+-- Inventory: ` (backquote), B or I, Y on a gamepad, the Bag button on touch.
 -- Move items by dragging (mouse) or by picking a slot and then another
 -- (click/tap/A twice). Use or hold with right-click, X, or the Use button.
 -- Sort tidies the pack. The load bar shows carried weight against the
@@ -405,7 +405,7 @@ local function footHints()
 	elseif UI.isTouch() then
 		list = { { "Tap", "Pick, then tap a slot to place" } }
 	else
-		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "`", "Close" } }
+		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "B", "Close" } }
 	end
 	for _, h in ipairs(list) do
 		order += 1
@@ -763,7 +763,8 @@ local NUM = {
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if UI.Overlay.Menu then return end
-	if input.KeyCode == Enum.KeyCode.Backquote or input.KeyCode == Enum.KeyCode.B then
+	-- ` on QWERTY; B and I work on every layout (` is ² on AZERTY)
+	if input.KeyCode == Enum.KeyCode.Backquote or input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.I then
 		if player.Character then setOpen(not invOpen) end
 		return
 	end

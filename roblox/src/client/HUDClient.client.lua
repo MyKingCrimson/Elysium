@@ -220,18 +220,22 @@ popupLine.Visible = false
 local hints = UI.new("Frame", {
 	Name = "Hints",
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -36, 1, -36),
-	Size = UDim2.fromOffset(250, 0),
+	Position = UDim2.new(1, -28, 1, -28),
+	Size = UDim2.fromOffset(200, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
+	BackgroundColor3 = C.Bg,
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
 	Parent = root,
 })
+UI.corner(hints)
+UI.padding(hints, 10, 12)
 UI.list(hints, 5, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right)
 for i, h in ipairs({
 	{ "LMB", "Combo" }, { "R", "Heavy" }, { "RMB", "Feint" }, { "F", "Block · Parry" },
-	{ "Q", "Dash" }, { "Ctrl", "Sprint" }, { "`", "Inventory" }, { "M", "Menu" }, { "H", "Hide hints" },
+	{ "Q", "Dash" }, { "Ctrl", "Sprint" }, { "B", "Inventory" }, { "M", "Menu" }, { "H", "Hide hints" },
 }) do
-	local row = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Size = UDim2.fromOffset(250, 20), Parent = hints })
+	local row = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Size = UDim2.fromOffset(176, 20), Parent = hints })
 	UI.list(row, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 	UI.text("Caption", h[2], {
 		LayoutOrder = 1,

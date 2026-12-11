@@ -15,25 +15,25 @@
 local Items = {
 	Dagger = {
 		name = "Dagger", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 80,
+		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 0,
 		caption = "Knife · one hand",
 		desc = "A short double-edged blade. Fought close and low, with the off hand checking and a kick to make room.",
 	},
 	Sword = {
 		name = "Arming Sword", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Sword", weight = 5, model = "Sword", iconYaw = 80,
+		weapon = "Sword", weight = 5, model = "Sword", iconYaw = 0,
 		caption = "Sword · one hand",
 		desc = "A plain cross-hilted sword of the Orchard smiths. Cuts from the roof, from below and across, and a pommel strike when the binds close.",
 	},
 	Spear = {
 		name = "Infantry Spear", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Spear", weight = 7, model = "Spear", iconYaw = 80,
+		weapon = "Spear", weight = 7, model = "Spear", iconYaw = 0,
 		caption = "Spear · two hands",
 		desc = "Ash shaft, leaf head, iron butt-spike. Keeps a duel at the length you choose.",
 	},
 	Greataxe = {
 		name = "Dane Axe", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Greataxe", weight = 12, model = "Greataxe", iconYaw = 80,
+		weapon = "Greataxe", weight = 12, model = "Greataxe", iconYaw = 0,
 		caption = "Axe · two hands",
 		desc = "A broad bit on a long haft. Slow to start, impossible to ignore once it moves.",
 	},
