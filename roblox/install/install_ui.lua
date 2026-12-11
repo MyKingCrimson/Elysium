@@ -196,6 +196,17 @@ UserInputService.LastInputTypeChanged:Connect(function(t)
 		modeChanged:Fire(m)
 	end
 end)
+-- Roblox key codes follow QWERTY key positions. A letter shortcut should follow
+-- the letter printed on the player's keyboard (on AZERTY, M sits where ; is).
+function UI.keyIs(input, letter)
+	local kc = input.KeyCode
+	local ok, printed = pcall(UserInputService.GetStringForKeyCode, UserInputService, kc)
+	if ok and type(printed) == "string" and printed ~= "" then
+		return printed:upper() == letter
+	end
+	return kc == Enum.KeyCode[letter]
+end
+
 function UI.isTouch() return UI.InputMode == "touch" end
 function UI.isGamepad() return UI.InputMode == "gamepad" end
 
@@ -277,6 +288,10 @@ function UI.padding(parent, all, horizontal)
 end
 
 function UI.list(parent, padding, direction, hAlign, vAlign)
+	-- a list layout would stack a panel's corner ticks as stray dots: drop them
+	for _, c in ipairs(parent:GetChildren()) do
+		if c:IsA("GuiObject") and c.Name:match("^Tick%d") then c:Destroy() end
+	end
 	return UI.new("UIListLayout", {
 		Padding = UDim.new(0, padding or 0),
 		FillDirection = direction or Enum.FillDirection.Vertical,
@@ -2632,7 +2647,7 @@ local function togglePause()
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if input.KeyCode == Enum.KeyCode.M and not processed then
+	if UI.keyIs(input, "M") and (not processed or not UserInputService:GetFocusedTextBox()) then
 		togglePause()
 	elseif input.KeyCode == Enum.KeyCode.DPadDown then
 		togglePause()
@@ -3946,10 +3961,13 @@ local NUM = {
 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then return end
+	-- the default camera script binds I and O to zoom, which marks I as processed;
+	-- let I through unless the player is typing in a text box
+	local isI = UI.keyIs(input, "I")
+	if processed and not (isI and not UserInputService:GetFocusedTextBox()) then return end
 	if UI.Overlay.Menu then return end
-	-- ` on QWERTY; B and I work on every layout (` is ² on AZERTY)
-	if input.KeyCode == Enum.KeyCode.Backquote or input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.I then
+	-- ` on QWERTY; B and I by the printed letter on every layout (` is ² on AZERTY)
+	if input.KeyCode == Enum.KeyCode.Backquote or UI.keyIs(input, "B") or isI then
 		if player.Character then setOpen(not invOpen) end
 		return
 	end
