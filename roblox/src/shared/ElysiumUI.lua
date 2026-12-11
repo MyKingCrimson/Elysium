@@ -130,6 +130,65 @@ function UI.anyOverlay(except)
 end
 
 ---------------------------------------------------------------------------
+-- Input mode: "mouse", "touch" or "gamepad", from the last input used.
+-- Screens re-lay themselves out for touch (bigger targets, no key hints)
+-- and drive selection for gamepads.
+---------------------------------------------------------------------------
+local GuiService = game:GetService("GuiService")
+local modeChanged = Instance.new("BindableEvent")
+UI.InputModeChanged = modeChanged.Event
+local function modeOf(t)
+	if t == Enum.UserInputType.Touch then return "touch" end
+	if string.find(t.Name, "Gamepad") then return "gamepad" end
+	if t == Enum.UserInputType.Keyboard or string.find(t.Name, "Mouse") then return "mouse" end
+	return nil
+end
+UI.InputMode = modeOf(UserInputService:GetLastInputType())
+	or (UserInputService.TouchEnabled and not UserInputService.MouseEnabled and "touch")
+	or (UserInputService.GamepadEnabled and not UserInputService.MouseEnabled and "gamepad")
+	or "mouse"
+UserInputService.LastInputTypeChanged:Connect(function(t)
+	local m = modeOf(t)
+	if m and m ~= UI.InputMode then
+		UI.InputMode = m
+		modeChanged:Fire(m)
+	end
+end)
+function UI.isTouch() return UI.InputMode == "touch" end
+function UI.isGamepad() return UI.InputMode == "gamepad" end
+
+-- Point gamepad selection at a button (does nothing for mouse and touch).
+function UI.select(obj)
+	if UI.InputMode == "gamepad" and obj and obj:IsDescendantOf(game) then
+		GuiService.SelectedObject = obj
+	end
+end
+function UI.clearSelection()
+	GuiService.SelectedObject = nil
+end
+
+-- The gamepad selection ring: a gilt outline instead of Roblox's default.
+local selectionRing = Instance.new("Frame")
+selectionRing.Name = "ElysiumSelection"
+selectionRing.BackgroundTransparency = 1
+selectionRing.Size = UDim2.new(1, 6, 1, 6)
+selectionRing.Position = UDim2.fromOffset(-3, -3)
+do
+	local st = Instance.new("UIStroke")
+	st.Color = Color3.fromHex("#e6c46e")
+	st.Thickness = 2
+	st.Parent = selectionRing
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 4)
+	cr.Parent = selectionRing
+end
+function UI.selectable(obj)
+	obj.Selectable = true
+	obj.SelectionImageObject = selectionRing
+	return obj
+end
+
+---------------------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------------------
 function UI.new(className, props, children)
@@ -192,8 +251,9 @@ end
 local screens = {}
 local function viewportScale()
 	local cam = workspace.CurrentCamera
-	local h = cam and cam.ViewportSize.Y or 1080
-	return math.clamp(h / 1080, 0.6, 1.6) * (UI.Settings.UIScale or 1)
+	local v = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+	-- fit the 1920x1080 layout; phones stop at 0.5 so text stays readable
+	return math.clamp(math.min(v.X / 1920, v.Y / 1080), 0.5, 1.6) * (UI.Settings.UIScale or 1)
 end
 local function rescale()
 	local s = viewportScale()
@@ -454,6 +514,15 @@ function UI.button(text, onClick, props, variant)
 	b.MouseButton1Up:Connect(function()
 		UI.tween(scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back)
 	end)
+	UI.selectable(b)
+	b.SelectionGained:Connect(function()
+		hovered = true
+		paint()
+	end)
+	b.SelectionLost:Connect(function()
+		hovered = false
+		paint()
+	end)
 	if onClick then b.Activated:Connect(onClick) end
 	for k, v in pairs(props or {}) do
 		if k ~= "Parent" then b[k] = v end
@@ -501,6 +570,7 @@ function UI.choice(labelText, choices, current, onChange, props)
 		})
 		UI.corner(btn, 2)
 		UI.stroke(btn, UI.Color.Line)
+		UI.selectable(btn)
 		btn.Activated:Connect(function()
 			set(c[2])
 			if onChange then onChange(c[2]) end
@@ -600,7 +670,8 @@ local function buildTip()
 	UI.padding(tip, 12, 14)
 	UI.list(tip, 4)
 end
-function UI.showTooltip(lines)
+local tipAnchor
+function UI.showTooltip(lines, anchor)
 	if not tip then buildTip() end
 	for _, c in ipairs(tip:GetChildren()) do
 		if c:IsA("GuiObject") and c.Name ~= "Tick" then c:Destroy() end
@@ -640,11 +711,16 @@ function UI.showTooltip(lines)
 		add(UI.text("Caption", lines.hint, { TextColor3 = UI.Color.Accent2, Size = UDim2.new(1, 0, 0, 20) }))
 	end
 	tip.Visible = true
+	tipAnchor = anchor
 	UI.moveTooltip()
 end
 function UI.moveTooltip()
 	if not (tip and tip.Visible) then return end
 	local m = UserInputService:GetMouseLocation()
+	if tipAnchor and tipAnchor.Parent then
+		-- gamepad / touch: beside the slot instead of under a mouse
+		m = tipAnchor.AbsolutePosition + Vector2.new(tipAnchor.AbsoluteSize.X - 10, -10)
+	end
 	local s = tipRoot.Parent:FindFirstChildOfClass("UIScale") or tipRoot:FindFirstChildOfClass("UIScale")
 	local k = s and s.Scale or 1
 	local view = workspace.CurrentCamera.ViewportSize
@@ -656,9 +732,10 @@ function UI.moveTooltip()
 end
 function UI.hideTooltip()
 	if tip then tip.Visible = false end
+	tipAnchor = nil
 end
 UserInputService.InputChanged:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseMovement then UI.moveTooltip() end
+	if input.UserInputType == Enum.UserInputType.MouseMovement and not tipAnchor then UI.moveTooltip() end
 end)
 
 ---------------------------------------------------------------------------
@@ -697,6 +774,13 @@ local function drawShape(parent, def)
 		part(Vector2.new(0.5, 0.5), Vector2.new(0.58, 0.32), c, -30, 8)
 		part(Vector2.new(0.42, 0.55), Vector2.new(0.05, 0.3), UI.Color.Danger, -30)
 		part(Vector2.new(0.58, 0.45), Vector2.new(0.05, 0.3), UI.Color.Danger, -30)
+	elseif shape == "bag" then
+		part(Vector2.new(0.5, 0.58), Vector2.new(0.56, 0.46), c, 0, 8)
+		part(Vector2.new(0.5, 0.36), Vector2.new(0.4, 0.1), c, 0, 3)
+		local strap = part(Vector2.new(0.5, 0.24), Vector2.new(0.3, 0.16), c, 0, 99)
+		strap.BackgroundTransparency = 1
+		UI.stroke(strap, c, 2)
+		part(Vector2.new(0.5, 0.55), Vector2.new(0.1, 0.1), UI.Color.Accent, 45)
 	elseif shape == "loaf" then
 		part(Vector2.new(0.5, 0.55), Vector2.new(0.6, 0.34), c, 0, 10)
 		for i = 0, 2 do

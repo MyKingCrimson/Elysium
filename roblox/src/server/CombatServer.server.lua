@@ -79,6 +79,11 @@ local function giveWeapon(char, name)
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
 	local folder = ReplicatedStorage:FindFirstChild("Weapons")
 	local template = folder and folder:FindFirstChild(name)
+	if WEAPONS[name] and WEAPONS[name].NoModel then
+		-- bare hands: nothing to hold
+		char:SetAttribute("Weapon", name)
+		return
+	end
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model.Name = "EquippedWeapon"
@@ -94,6 +99,8 @@ local function giveWeapon(char, name)
 	model.Parent = char
 	char:SetAttribute("Weapon", name)
 end
+
+local updateSpeed -- defined below
 
 local function register(char, player)
 	local hum = char:WaitForChild("Humanoid")
@@ -126,6 +133,7 @@ local function register(char, player)
 	f.weapon = CFG.DefaultWeapon
 	giveWeapon(char, f.weapon)
 
+	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then fighters[char] = nil end
 	end)
@@ -147,15 +155,16 @@ local function cancelSwing(f)
 	end
 end
 
-local function updateSpeed(f)
+function updateSpeed(f)
 	if f.state == "stunned" or f.state == "downed" then
 		f.hum.WalkSpeed = 0
 	elseif f.blocking then
 		f.hum.WalkSpeed = CFG.BlockWalkSpeed
 	else
 		local w = WEAPONS[f.weapon]
-		f.hum.WalkSpeed = (w and w.WalkSpeed or CFG.WalkSpeed)
+		f.hum.WalkSpeed = math.max(4, (w and w.WalkSpeed or CFG.WalkSpeed)
 			+ ((f.sprinting and f.state == "idle") and CFG.SprintBonus or 0)
+			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
 	end
 end
 

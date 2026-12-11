@@ -47,4 +47,15 @@ return {
 		Finisher = { Windup = 0.65, Recovery = 0.8, Range = 6.5, Cone = 0.3, Poise = 35, Knockback = 50, Lift = 20, Stun = 0.75 },
 		Heavy = { Windup = 1.05, Recovery = 0.8, Damage = 28, Poise = 65, Range = 8.5, Cone = 0.2, Cost = 20, HyperArmor = true, Anim = { "AxeHeavy" } },
 	},
+
+	-- Bare hands. Only characters proficient in the fist style can holster
+	-- their weapon and fight with these (GameServer checks the proficiency).
+	-- Not in Order, so the number keys and the training dummy skip it.
+	Fists = {
+		WalkSpeed = 17, Chain = 4, TwoHanded = false, NoModel = true,
+		Light = { Windup = 0.18, Recovery = 0.14, Damage = 4, Poise = 8, Range = 4.5, Cone = 0.5, Cost = 0, HyperArmor = false,
+			Anim = { "Fist1", "Fist2", "Fist3", "FistShove" } },
+		Finisher = { Windup = 0.28, Recovery = 0.55, Range = 5, Poise = 14, Knockback = 36, Lift = 14, Stun = 0.55 },
+		Heavy = { Windup = 0.45, Recovery = 0.35, Damage = 11, Poise = 22, Range = 5, Cone = 0.6, Cost = 10, HyperArmor = true, Anim = { "FistHeavy" } },
+	},
 }

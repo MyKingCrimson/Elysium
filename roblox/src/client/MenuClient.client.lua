@@ -1,9 +1,12 @@
--- Elysium: Ringbearers — main menu and pause menu (client)
+-- Elysium: Ringbearers — title menu, characters and pause menu (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "MenuClient".
 --
 -- On join: a title screen over a slow camera drift around Hearthholm.
--- "Wake" asks the server to spawn the character. In game, M opens the same
--- menu as a pause menu (Resume, Controls, Settings).
+-- Wake opens the character list (up to three Ringbearers). An empty slot
+-- opens character creation: a name and one of the four peoples. Play spawns
+-- the character. In game, M (DPad down, or the menu button on touch) opens
+-- the pause menu: Resume, Characters, Controls, Settings.
+-- Works with mouse, touch and gamepad (ElysiumUI tracks the input mode).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,9 +15,11 @@ local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
+local RACES = require(ReplicatedStorage:WaitForChild("RaceData"))
 local C = UI.Color
 local player = Players.LocalPlayer
 local gameRemote = ReplicatedStorage:WaitForChild("GameRemote")
+local profileRemote = ReplicatedStorage:WaitForChild("ProfileRemote")
 
 -- Roblox's own backpack and health bar are replaced by the Elysium HUD.
 task.spawn(function()
@@ -35,6 +40,14 @@ local QUOTES = {
 	"Five cracks, and the ring is dust.",
 	"Everything in Elysium that watches has seen your mark.",
 }
+local NAMES = { "Aldric", "Maren", "Tobin", "Isolde", "Corwin", "Wren", "Edda", "Rowan", "Hale", "Sabine", "Oswin", "Liesl" }
+
+local function ask(...)
+	local args = table.pack(...)
+	local ok, a, b = pcall(function() return profileRemote:InvokeServer(table.unpack(args, 1, args.n)) end)
+	if not ok then return false, "No answer from the server." end
+	return a, b
+end
 
 ---------------------------------------------------------------------------
 -- Layout
@@ -52,10 +65,10 @@ local fade = UI.new("Frame", {
 local fadeText = UI.text("Subheading", "", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(900, 40),
+	Size = UDim2.fromOffset(1000, 40),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	FontFace = UI.Font.BodyItalic,
-	TextSize = 20,
+	TextSize = 22,
 	TextColor3 = C.Ink,
 	TextTransparency = 1,
 	ZIndex = 41,
@@ -64,7 +77,7 @@ local fadeText = UI.text("Subheading", "", {
 
 local menu = UI.new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = root })
 
--- left-weighted vignette so the title reads over any scenery
+-- vignette so the title and panels read over any scenery
 local vignette = UI.new("Frame", {
 	BackgroundColor3 = C.Bg,
 	BorderSizePixel = 0,
@@ -75,8 +88,8 @@ UI.new("UIGradient", {
 	Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.05),
 		NumberSequenceKeypoint.new(0.38, 0.35),
-		NumberSequenceKeypoint.new(0.7, 0.85),
-		NumberSequenceKeypoint.new(1, 0.65),
+		NumberSequenceKeypoint.new(0.62, 0.7),
+		NumberSequenceKeypoint.new(1, 0.25),
 	}),
 	Parent = vignette,
 })
@@ -88,34 +101,21 @@ local floor = UI.new("Frame", {
 	BorderSizePixel = 0,
 	Parent = menu,
 })
-UI.new("UIGradient", {
-	Rotation = 90,
-	Transparency = NumberSequence.new(1, 0.15),
-	Parent = floor,
-})
+UI.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.15), Parent = floor })
 
 local column = UI.new("Frame", {
 	Name = "Column",
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 140, 0.5, -10),
-	Size = UDim2.fromOffset(560, 640),
+	Size = UDim2.fromOffset(560, 660),
 	BackgroundTransparency = 1,
 	Parent = menu,
 })
 UI.list(column, 0)
 
 local eyebrow = UI.text("Label", "The Orchard  ·  Aftermath 103", { LayoutOrder = 1, TextColor3 = C.Accent2, Parent = column })
-local title = UI.text("Hero", "ELYSIUM", {
-	LayoutOrder = 2,
-	Size = UDim2.new(1, 0, 0, 112),
-	TextSize = 124,
-	Parent = column,
-})
-UI.new("UIGradient", {
-	Rotation = 90,
-	Color = ColorSequence.new(C.AccentHi, C.Accent),
-	Parent = title,
-})
+local title = UI.text("Hero", "ELYSIUM", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 112), TextSize = 124, Parent = column })
+UI.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.AccentHi, C.Accent), Parent = title })
 local subtitle = UI.text("Subheading", "R I N G B E A R E R S", {
 	LayoutOrder = 3,
 	TextSize = 24,
@@ -132,40 +132,24 @@ local quote = UI.text("Body", QUOTES[1], {
 	Parent = column,
 })
 UI.new("Frame", { LayoutOrder = 6, BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 34), Parent = column })
-
-local buttons = UI.new("Frame", {
-	LayoutOrder = 7,
-	BackgroundTransparency = 1,
-	Size = UDim2.fromOffset(360, 220),
-	Parent = column,
-})
+local buttons = UI.new("Frame", { LayoutOrder = 7, BackgroundTransparency = 1, Size = UDim2.fromOffset(360, 240), Parent = column })
 UI.list(buttons, 4)
 
-local footer = UI.text("Caption", "Prototype  ·  Milestone 1", {
+UI.text("Caption", "Prototype  ·  Milestone 1", {
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 140, 1, -36),
 	Size = UDim2.fromOffset(400, 18),
 	Parent = menu,
 })
-local footerRight = UI.new("Frame", {
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -48, 1, -32),
-	Size = UDim2.fromOffset(420, 24),
-	BackgroundTransparency = 1,
-	Parent = menu,
-})
-UI.list(footerRight, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
-UI.keycap("M", { LayoutOrder = 1, Parent = footerRight })
-local footerHint = UI.text("Caption", "Menu", { LayoutOrder = 2, Size = UDim2.fromOffset(60, 20), AutomaticSize = Enum.AutomaticSize.X, Parent = footerRight })
 
 ---------------------------------------------------------------------------
--- Side panels: Controls and Settings
+-- Side panel: Characters, Create, Controls, Settings
 ---------------------------------------------------------------------------
 local side = UI.panel({
 	Name = "Side",
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -120, 0.5, 0),
-	Size = UDim2.fromOffset(500, 0),
+	Size = UDim2.fromOffset(560, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	Visible = false,
 	Parent = menu,
@@ -184,40 +168,66 @@ local function sideHeader(text, order)
 	UI.divider({ LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 18) }, { align = "left" }).Parent = side
 end
 
-local function controlRow(keys, text, order)
-	local row = UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), Parent = side })
-	local keyBox = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(150, 26), Parent = row })
-	UI.list(keyBox, 4, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-	for i, k in ipairs(keys) do
-		UI.keycap(k, { LayoutOrder = i, Parent = keyBox })
-	end
-	UI.text("Small", text, {
-		Position = UDim2.fromOffset(160, 0),
-		Size = UDim2.new(1, -160, 1, 0),
-		TextColor3 = C.Ink,
-		Parent = row,
-	})
+local function spacer(order, h)
+	UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(1, h), Parent = side })
 end
 
-local openSide -- name of the open panel
+local function controlRow(keys, text, order)
+	local row = UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), Parent = side })
+	local keyBox = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(170, 26), Parent = row })
+	UI.list(keyBox, 4, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	for i, k in ipairs(keys) do UI.keycap(k, { LayoutOrder = i, Parent = keyBox }) end
+	UI.text("Small", text, { Position = UDim2.fromOffset(180, 0), Size = UDim2.new(1, -180, 1, 0), TextColor3 = C.Ink, Parent = row })
+end
+
+local openSide
+local firstInSide -- gamepad focus target for the open panel
 
 local function showControls()
 	clearSide()
 	sideHeader("Controls", 1)
-	local rows = {
-		{ { "LMB" }, "Light combo; the last hit pushes back" },
-		{ { "R" }, "Heavy attack, with hyper-armor" },
-		{ { "RMB" }, "Feint, early in a light wind-up" },
-		{ { "F" }, "Hold to block; tap just before a hit to parry" },
-		{ { "Q" }, "Dash in the direction you move" },
-		{ { "W", "W" }, "Sprint (or Left Ctrl)" },
-		{ { "1", "–", "9" }, "Hotbar: hold a weapon or use an item" },
-		{ { "`" }, "Inventory (or B)" },
-		{ { "H" }, "Show or hide control hints" },
-		{ { "M" }, "This menu" },
-	}
+	local rows
+	if UI.isGamepad() then
+		rows = {
+			{ { "RB" }, "Light combo; the last hit pushes back" },
+			{ { "RT" }, "Heavy attack, with hyper-armor" },
+			{ { "LT" }, "Feint, early in a light wind-up" },
+			{ { "LB" }, "Hold to block; tap just before a hit to parry" },
+			{ { "B" }, "Dash" },
+			{ { "L3" }, "Sprint" },
+			{ { "◀", "▶" }, "Switch weapon" },
+			{ { "▲" }, "Holster (fist style only)" },
+			{ { "X" }, "Use the first item on the hotbar" },
+			{ { "Y" }, "Inventory" },
+			{ { "▼" }, "This menu" },
+		}
+	elseif UI.isTouch() then
+		rows = {
+			{ { "Strike" }, "Light combo; the last hit pushes back" },
+			{ { "Heavy" }, "Heavy attack, with hyper-armor" },
+			{ { "Feint" }, "Feint, early in a light wind-up" },
+			{ { "Block" }, "Hold to block; tap just before a hit to parry" },
+			{ { "Dash" }, "Dash in the direction you move" },
+			{ { "Run" }, "Sprint on or off" },
+			{ { "Hotbar" }, "Tap a slot to hold or use it; tap the held weapon to holster" },
+			{ { "Bag" }, "Inventory" },
+		}
+	else
+		rows = {
+			{ { "LMB" }, "Light combo; the last hit pushes back" },
+			{ { "R" }, "Heavy attack, with hyper-armor" },
+			{ { "RMB" }, "Feint, early in a light wind-up" },
+			{ { "F" }, "Hold to block; tap just before a hit to parry" },
+			{ { "Q" }, "Dash in the direction you move" },
+			{ { "W", "W" }, "Sprint (or Left Ctrl)" },
+			{ { "1", "–", "9" }, "Hotbar; press the held weapon again to holster" },
+			{ { "`" }, "Inventory (or B)" },
+			{ { "H" }, "Show or hide control hints" },
+			{ { "M" }, "This menu" },
+		}
+	end
 	for i, r in ipairs(rows) do controlRow(r[1], r[2], 10 + i) end
-	UI.new("Frame", { LayoutOrder = 40, BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 8), Parent = side })
+	spacer(40, 8)
 	UI.text("Label", "Attack tells", { LayoutOrder = 41, Parent = side })
 	local tells = UI.new("Frame", { LayoutOrder = 42, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), Parent = side })
 	UI.list(tells, 14, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
@@ -233,12 +243,13 @@ local function showControls()
 		UI.new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(8, 8), Rotation = 45, BackgroundColor3 = t[2], BorderSizePixel = 0, Parent = item })
 		UI.text("Caption", t[1], { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), TextColor3 = C.Ink, Parent = item })
 	end
+	firstInSide = nil
 end
 
 local function showSettings()
 	clearSide()
 	sideHeader("Settings", 1)
-	UI.choice("Interface size", { { "Small", 0.9 }, { "Normal", 1 }, { "Large", 1.15 } }, UI.Settings.UIScale, function(v)
+	local first = UI.choice("Interface size", { { "Small", 0.9 }, { "Normal", 1 }, { "Large", 1.15 } }, UI.Settings.UIScale, function(v)
 		UI.setSetting("UIScale", v)
 	end, { LayoutOrder = 10, Parent = side })
 	UI.choice("Control hints", { { "Show", true }, { "Hide", false } }, UI.Settings.ShowHints, function(v)
@@ -247,8 +258,253 @@ local function showSettings()
 	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)
 		UI.setSetting("MenuMotion", v)
 	end, { LayoutOrder = 12, Parent = side })
-	UI.new("Frame", { LayoutOrder = 20, BackgroundTransparency = 1, Size = UDim2.fromOffset(1, 6), Parent = side })
+	spacer(20, 6)
 	UI.text("Small", "Settings last for this session.", { LayoutOrder = 21, TextColor3 = C.Muted, Parent = side })
+	firstInSide = first:FindFirstChildWhichIsA("TextButton", true)
+end
+
+-- forward declarations
+local showCharacters, showCreate, wake, closeMenu, openMenu
+
+local slotsData -- last answer to "Slots"
+
+local function ringPips(parent, cracks, order)
+	local row = UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(80, 14), Parent = parent })
+	UI.list(row, 5, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	for i = 1, 5 do
+		UI.new("Frame", {
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(8, 8),
+			Rotation = 45,
+			BackgroundColor3 = i <= cracks and C.Danger or C.Accent,
+			BorderSizePixel = 0,
+			Parent = row,
+		})
+	end
+	return row
+end
+
+local function slotCard(i, c, order)
+	local card = UI.panel({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, 96), Parent = side }, { raised = true, ornament = false })
+	UI.padding(card, 14, 18)
+	if not c then
+		UI.text("Subheading", "An empty seat in the Carriage", { Size = UDim2.new(1, -200, 0, 28), TextColor3 = C.Muted, Parent = card })
+		UI.text("Caption", ("Slot %d"):format(i), { Position = UDim2.fromOffset(0, 32), Size = UDim2.fromOffset(200, 16), Parent = card })
+		local b = UI.button("New Ringbearer", function() showCreate(i) end, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(180, 40),
+			Parent = card,
+		}, "primary")
+		return b
+	end
+	local race = RACES[c.race]
+	UI.text("Heading", c.name, { Size = UDim2.new(1, -220, 0, 30), TextColor3 = c.shattered and C.Muted or C.Ink, Parent = card })
+	local meta = UI.new("Frame", { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, -220, 0, 16), BackgroundTransparency = 1, Parent = card })
+	UI.list(meta, 10, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	UI.text("Caption", (race and race.name or c.race) .. "  ·  " .. (c.shattered and "Shattered" or ((5 - c.cracks) .. " of 5 left")), {
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 16),
+		TextColor3 = c.shattered and C.Danger or C.Accent2,
+		Parent = meta,
+	})
+	ringPips(meta, c.cracks, 2)
+	if c.shattered then
+		UI.text("Small", "The ring is dust. Restoring a shattered ring is not in the game yet.", {
+			Position = UDim2.fromOffset(0, 58),
+			Size = UDim2.new(1, -220, 0, 16),
+			TextSize = 12,
+			FontFace = UI.Font.BodyItalic,
+			TextColor3 = C.Muted,
+			Parent = card,
+		})
+	end
+	local btns = UI.new("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(210, 40),
+		BackgroundTransparency = 1,
+		Parent = card,
+	})
+	UI.list(btns, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
+	local confirmUntil = 0
+	local release, releaseLabel
+	release, releaseLabel = UI.button("Release", function()
+		if os.clock() > confirmUntil then
+			-- two presses to release a character, so it can't happen by accident
+			confirmUntil = os.clock() + 3
+			releaseLabel.Text = "SURE?"
+			task.delay(3, function()
+				if releaseLabel.Parent then releaseLabel.Text = "RELEASE" end
+			end)
+			return
+		end
+		local ok, res = ask("Delete", i)
+		if ok then
+			slotsData = res
+			showCharacters()
+			UI.select(firstInSide)
+		end
+	end, { LayoutOrder = 2, Size = UDim2.fromOffset(92, 40), Parent = btns }, "ghost")
+	if c.shattered then return release end
+	local play = UI.button("Play", function() task.spawn(wake, i) end, { LayoutOrder = 1, Size = UDim2.fromOffset(100, 40), Parent = btns }, "primary")
+	return play
+end
+
+function showCharacters()
+	clearSide()
+	sideHeader("Ringbearers", 1)
+	if not slotsData then
+		UI.text("Small", "Opening the Carriage…", { LayoutOrder = 3, TextColor3 = C.Muted, Parent = side })
+		firstInSide = nil
+		return
+	end
+	local first
+	for i = 1, slotsData.max do
+		local b = slotCard(i, slotsData.slots[i] or nil, 10 + i)
+		first = first or b
+	end
+	if not slotsData.saving then
+		spacer(30, 4)
+		UI.text("Small", "Saving is off here (the place is unpublished, or Studio API access is off). Characters last until you leave.", {
+			LayoutOrder = 31,
+			TextWrapped = true,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			TextSize = 12,
+			TextColor3 = C.Muted,
+			Parent = side,
+		})
+	end
+	firstInSide = first
+end
+
+function showCreate(slot)
+	clearSide()
+	openSide = "Create"
+	sideHeader("A new Ringbearer", 1)
+	local chosen = RACES.Order[1]
+	UI.text("Label", "Name", { LayoutOrder = 10, Parent = side })
+	local box = UI.new("TextBox", {
+		LayoutOrder = 11,
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = C.Black,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		FontFace = UI.Font.Display,
+		TextSize = 24,
+		TextColor3 = C.Ink,
+		PlaceholderText = "Your name in this life",
+		PlaceholderColor3 = C.Muted,
+		Text = NAMES[math.random(1, #NAMES)],
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = side,
+	})
+	UI.corner(box, 2)
+	local boxStroke = UI.stroke(box, C.Line)
+	UI.padding(box, 0, 12)
+	UI.selectable(box)
+	box.Focused:Connect(function() boxStroke.Color = C.Accent end)
+	box.FocusLost:Connect(function() boxStroke.Color = C.Line end)
+	spacer(12, 8)
+	UI.text("Label", "People", { LayoutOrder = 13, Parent = side })
+	local cards = {}
+	local function paint()
+		for id, e in pairs(cards) do
+			local on = id == chosen
+			e.stroke.Color = on and C.Accent or C.Line
+			e.stroke.Thickness = on and 2 or 1
+			e.mark.Visible = on
+		end
+	end
+	for i, id in ipairs(RACES.Order) do
+		local r = RACES[id]
+		local card = UI.new("TextButton", {
+			LayoutOrder = 20 + i,
+			AutoButtonColor = false,
+			Text = "",
+			Size = UDim2.new(1, 0, 0, 78),
+			BackgroundColor3 = C.Panel2,
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			Parent = side,
+		})
+		UI.corner(card, 2)
+		local st = UI.stroke(card, C.Line)
+		UI.selectable(card)
+		UI.padding(card, 8, 14)
+		UI.new("Frame", { Size = UDim2.new(0, 3, 1, 0), Position = UDim2.fromOffset(-14, 0), BackgroundColor3 = r.tint, BorderSizePixel = 0, Parent = card })
+		UI.text("Subheading", r.name, { Size = UDim2.fromOffset(160, 24), Parent = card })
+		UI.text("Small", r.blurb, {
+			Position = UDim2.fromOffset(150, 0),
+			Size = UDim2.new(1, -150, 0, 30),
+			TextWrapped = true,
+			TextSize = 12,
+			FontFace = UI.Font.BodyItalic,
+			TextColor3 = C.Muted,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = card,
+		})
+		UI.text("Caption", "+ " .. r.passive, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Accent2, Parent = card })
+		UI.text("Caption", "– " .. r.drawback, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Danger, Parent = card })
+		local mark = UI.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, 6, 0, 2),
+			Size = UDim2.fromOffset(9, 9),
+			Rotation = 45,
+			BackgroundColor3 = C.Accent,
+			BorderSizePixel = 0,
+			Visible = false,
+			Parent = card,
+		})
+		cards[id] = { stroke = st, mark = mark }
+		card.Activated:Connect(function()
+			chosen = id
+			paint()
+		end)
+	end
+	paint()
+	spacer(40, 6)
+	local err = UI.text("Small", "", { LayoutOrder = 41, TextColor3 = C.Danger, Parent = side })
+	local row = UI.new("Frame", { LayoutOrder = 42, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), Parent = side })
+	UI.list(row, 10, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
+	local busyCreate = false
+	local confirm = UI.button("Board the Carriage", function()
+		if busyCreate then return end
+		busyCreate = true
+		err.Text = ""
+		local ok, res = ask("Create", slot, box.Text, chosen)
+		busyCreate = false
+		if ok then
+			slotsData = res
+			openSide = "Characters"
+			showCharacters()
+			UI.select(firstInSide)
+		else
+			err.Text = tostring(res)
+		end
+	end, { LayoutOrder = 2, Size = UDim2.fromOffset(220, 42), Parent = row }, "primary")
+	UI.button("Back", function()
+		openSide = "Characters"
+		showCharacters()
+		UI.select(firstInSide)
+	end, { LayoutOrder = 1, Size = UDim2.fromOffset(100, 42), Parent = row }, "ghost")
+	firstInSide = confirm
+	UI.select(confirm)
+end
+
+local function refreshSlots()
+	for _ = 1, 20 do
+		local res = ask("Slots")
+		if type(res) == "table" then
+			slotsData = res
+			return true
+		end
+		task.wait(0.5)
+	end
+	return false
 end
 
 local function toggleSide(name)
@@ -261,10 +517,23 @@ local function toggleSide(name)
 		return
 	end
 	openSide = name
-	if name == "Controls" then showControls() else showSettings() end
+	if name == "Controls" then
+		showControls()
+	elseif name == "Settings" then
+		showSettings()
+	else
+		showCharacters()
+		task.spawn(function()
+			if refreshSlots() and openSide == "Characters" then
+				showCharacters()
+				UI.select(firstInSide)
+			end
+		end)
+	end
 	side.Position = UDim2.new(1, -90, 0.5, 0)
 	side.Visible = true
 	UI.tween(side, UI.Motion.Base, { Position = UDim2.new(1, -120, 0.5, 0) })
+	UI.select(firstInSide)
 end
 
 ---------------------------------------------------------------------------
@@ -302,73 +571,74 @@ local function stopMenuCamera()
 end
 
 ---------------------------------------------------------------------------
--- Open, close, wake
+-- Open, close, play
 ---------------------------------------------------------------------------
 local inGame = false
 local isOpen = false
 local busy = false
-local wake, closeMenu -- defined below
 
 -- frees the mouse from shift-lock while the pause menu is up
-local modal = UI.new("TextButton", {
-	BackgroundTransparency = 1,
-	Text = "",
-	Size = UDim2.fromOffset(0, 0),
-	Modal = false,
-	Parent = root,
-})
+local modal = UI.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromOffset(0, 0), Modal = false, Parent = root })
 
+local firstButton
 local function setButtons()
 	for _, c in ipairs(buttons:GetChildren()) do
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
 	local entries
 	if inGame then
-		entries = { { "Resume", "resume" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
+		entries = { { "Resume", "resume" }, { "Characters", "tomenu" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
 	else
-		entries = { { "Wake", "wake" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
+		entries = { { "Wake", "Characters" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
 	end
+	firstButton = nil
 	for i, e in ipairs(entries) do
-		local b = UI.button(e[1], nil, { LayoutOrder = i, Parent = buttons }, "menu")
-		b.Activated:Connect(function()
+		local b, label
+		b, label = UI.button(e[1], function()
 			if busy then return end
-			if e[2] == "wake" then
-				task.spawn(wake)
-			elseif e[2] == "resume" then
+			if e[2] == "resume" then
 				closeMenu()
+			elseif e[2] == "tomenu" then
+				-- back to the character list (saves first); refused mid-fight
+				local ok, res = ask("ToMenu")
+				if not ok then
+					label.Text = tostring(res)
+					task.delay(1.5, function()
+						if label.Parent then label.Text = e[1] end
+					end)
+				end
 			else
 				toggleSide(e[2])
 			end
-		end)
+		end, { LayoutOrder = i, Parent = buttons }, "menu")
+		firstButton = firstButton or b
 	end
 end
 
 local function animateIn()
-	local items = { eyebrow, title, subtitle, quote }
-	for i, inst in ipairs(items) do
+	for i, inst in ipairs({ eyebrow, title, subtitle, quote }) do
 		inst.TextTransparency = 1
-		task.delay(0.08 * i, function()
-			UI.tween(inst, UI.Motion.Slow, { TextTransparency = 0 })
-		end)
+		task.delay(0.08 * i, function() UI.tween(inst, UI.Motion.Slow, { TextTransparency = 0 }) end)
 	end
 	for i, b in ipairs(buttons:GetChildren()) do
-		if b:IsA("GuiObject") then
-			local label = b:FindFirstChild("Label")
-			if label then
-				label.TextTransparency = 1
-				label.Position = UDim2.fromOffset(-12, 0)
-				task.delay(0.3 + 0.07 * i, function()
-					UI.tween(label, UI.Motion.Base, { TextTransparency = 0, Position = UDim2.fromOffset(0, 0) })
-				end)
-			end
+		local label = b:IsA("GuiObject") and b:FindFirstChild("Label")
+		if label then
+			label.TextTransparency = 1
+			label.Position = UDim2.fromOffset(-12, 0)
+			task.delay(0.3 + 0.07 * i, function()
+				UI.tween(label, UI.Motion.Base, { TextTransparency = 0, Position = UDim2.fromOffset(0, 0) })
+			end)
 		end
 	end
 	vignette.BackgroundTransparency = 1
 	UI.tween(vignette, UI.Motion.Slow, { BackgroundTransparency = 0 })
 end
 
-local function openMenu()
-	if isOpen then return end
+function openMenu(view)
+	if isOpen then
+		if view and openSide ~= view then toggleSide(view) end
+		return
+	end
 	isOpen = true
 	UI.setOverlay("Menu", true)
 	quote.Text = QUOTES[math.random(1, #QUOTES)]
@@ -376,9 +646,10 @@ local function openMenu()
 	menu.Visible = true
 	gui.Enabled = true
 	modal.Modal = inGame
-	footerHint.Text = inGame and "Resume" or "Menu"
-	footerRight.Visible = inGame
 	animateIn()
+	openSide = nil
+	side.Visible = false
+	if view then toggleSide(view) else UI.select(firstButton) end
 end
 
 function closeMenu()
@@ -388,24 +659,35 @@ function closeMenu()
 	side.Visible = false
 	modal.Modal = false
 	menu.Visible = false
+	UI.clearSelection()
 	UI.setOverlay("Menu", false)
 end
 
-function wake()
+function wake(slot)
 	if busy or inGame then return end
 	busy = true
 	UI.tween(fade, 0.5, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
 	task.wait(0.5)
-	fadeText.Text = "You wake in the Carriage of Appointment…"
+	local c = slotsData and slotsData.slots[slot]
+	fadeText.Text = c and ("%s wakes in the Carriage of Appointment…"):format(c.name) or "You wake in the Carriage of Appointment…"
 	UI.tween(fadeText, 0.6, { TextTransparency = 0 })
-	local spawned = player.Character ~= nil
+	local spawned = false
 	local conn = player.CharacterAdded:Connect(function() spawned = true end)
-	gameRemote:FireServer("Play")
+	local ok, err = ask("Play", slot)
+	if not ok then
+		conn:Disconnect()
+		fadeText.Text = tostring(err)
+		task.wait(1.6)
+		UI.tween(fadeText, 0.3, { TextTransparency = 1 })
+		UI.tween(fade, 0.5, { BackgroundTransparency = 1 })
+		busy = false
+		return
+	end
 	local t0 = os.clock()
-	task.wait(1.2)
-	while not spawned and os.clock() - t0 < 15 do task.wait(0.1) end
+	task.wait(1.0)
+	while not spawned and not player.Character and os.clock() - t0 < 15 do task.wait(0.1) end
 	conn:Disconnect()
-	if not spawned then
+	if not player.Character then
 		fadeText.Text = "The Carriage did not arrive. Is GameServer in ServerScriptService?"
 		busy = false
 		return
@@ -419,6 +701,27 @@ function wake()
 	UI.tween(fade, 0.9, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 	busy = false
 end
+
+local function backToTitle(view)
+	inGame = false
+	closeMenu()
+	startMenuCamera()
+	openMenu(view)
+end
+
+gameRemote.OnClientEvent:Connect(function(event, a)
+	if event == "Shattered" then
+		fadeText.Text = ("Your ring shatters. %s is gone."):format(a or "The Ringbearer")
+		UI.tween(fade, 1.2, { BackgroundTransparency = 0.15 })
+		UI.tween(fadeText, 1.2, { TextTransparency = 0 })
+	elseif event == "ToMenu" then
+		backToTitle("Characters")
+		task.delay(1.5, function()
+			UI.tween(fadeText, 0.6, { TextTransparency = 1 })
+			UI.tween(fade, 0.8, { BackgroundTransparency = 1 })
+		end)
+	end
+end)
 
 -- quotes rotate slowly on the title screen
 task.spawn(function()
@@ -435,22 +738,49 @@ task.spawn(function()
 	end
 end)
 
+local function togglePause()
+	if not inGame or busy then return end
+	if isOpen then
+		closeMenu()
+	elseif not UI.anyOverlay("Menu") then
+		openMenu()
+	end
+end
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.M and not processed then
-		if not inGame or busy then return end
-		if isOpen then closeMenu() else
-			if UI.anyOverlay("Menu") then return end
-			openMenu()
+		togglePause()
+	elseif input.KeyCode == Enum.KeyCode.DPadDown then
+		togglePause()
+	elseif input.KeyCode == Enum.KeyCode.ButtonB and isOpen and openSide then
+		-- gamepad back: leave the side panel
+		if openSide == "Create" then
+			openSide = "Characters"
+			showCharacters()
+		else
+			toggleSide(openSide)
 		end
+		UI.select(firstInSide or firstButton)
 	end
 end)
 
--- If a character already exists (for example, the script was reloaded in a
--- running game), skip the title screen.
+-- the touch HUD's menu button opens the pause menu through this
+local hook = Instance.new("BindableEvent")
+hook.Name = "OpenMenu"
+hook.Parent = script
+hook.Event:Connect(togglePause)
+
+-- the Controls panel re-lays itself out for the input in use
+UI.InputModeChanged:Connect(function()
+	if isOpen and openSide == "Controls" then showControls() end
+end)
+
 if player.Character then
+	-- the script was reloaded in a running game: skip the title
 	inGame = true
 	menu.Visible = false
 else
 	startMenuCamera()
 	openMenu()
+	task.spawn(refreshSlots)
 end

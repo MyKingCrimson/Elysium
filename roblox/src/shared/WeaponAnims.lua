@@ -300,4 +300,40 @@ function A.leftArmIK(char, gripRange)
 	return shoulderT, elbowT, ls, le
 end
 
+-- FISTS ----------------------------------------------------------------------
+-- Bare-knuckle boxing, only for characters proficient in the fist style
+-- (GameServer lets them holster their weapon): a high guard with the fists by
+-- the chin, jab, cross, lead hook, a two-hand shove finisher and a crouching
+-- uppercut for the heavy. Kept in one block so it can be added to a place
+-- whose WeaponAnims has other changes.
+A.Guard.Fists = { RS = { 45, 0, -12 }, RE = { 115, 0, 0 }, RW = { -10, 0, 0 }, LS = { 55, 0, 12 }, LE = { 110, 0, 0 },
+	W = { -6, 15, 0 }, R = { 0, -20, 0 }, LH = { 15, 0, 0 }, RH = { -8, 0, 0 }, LK = { -15, 0, 0 }, RK = { -12, 0, 0 } }
+-- out of combat: hands loose at the sides
+A.Idle.Fists = { RS = { 4, 0, 6 }, RE = { 18, 0, 0 }, LS = { 4, 0, -6 }, LE = { 18, 0, 0 }, W = { 2, 0, 0 } }
+-- 1 lead-hand jab, turning the shoulder in
+A.Swings.Fist1 = { lunge = 6,
+	wind = { RS = { 45, 0, -12 }, RE = { 115, 0, 0 }, LS = { 42, 0, 10 }, LE = { 125, 0, 0 }, W = { -6, 22, 0 }, LK = { -18, 0, 0 } },
+	hit = { RS = { 50, 0, -12 }, RE = { 115, 0, 0 }, LS = { 90, 0, 6 }, LE = { 5, 0, 0 }, W = { -8, -18, 0 }, LH = { 20, 0, 0 }, LK = { -20, 0, 0 } },
+	follow = { RS = { 50, 0, -12 }, RE = { 115, 0, 0 }, LS = { 93, 0, 5 }, LE = { 0, 0, 0 }, W = { -9, -22, 0 }, LH = { 20, 0, 0 }, LK = { -20, 0, 0 } } }
+-- 2 rear-hand cross, hips turning through
+A.Swings.Fist2 = { lunge = 8,
+	wind = { RS = { 35, 0, -10 }, RE = { 125, 0, 0 }, LS = { 55, 0, 12 }, LE = { 110, 0, 0 }, W = { -5, 28, 0 }, RK = { -18, 0, 0 } },
+	hit = { RS = { 90, 0, -6 }, RE = { 5, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { -12, -32, 0 }, RH = { 20, 0, 0 }, RK = { -22, 0, 0 } },
+	follow = { RS = { 94, 0, -5 }, RE = { 0, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { -14, -38, 0 }, RH = { 20, 0, 0 }, RK = { -22, 0, 0 } } }
+-- 3 lead hook: the elbow comes up level and the body whips round
+A.Swings.Fist3 = { lunge = 6,
+	wind = { RS = { 45, 0, -12 }, RE = { 115, 0, 0 }, LS = { 75, 0, -55 }, LE = { 95, 0, 0 }, W = { -4, 32, 0 }, LK = { -22, 0, 0 } },
+	hit = { RS = { 50, 0, -12 }, RE = { 115, 0, 0 }, LS = { 85, 0, 20 }, LE = { 90, 0, 0 }, W = { -8, -36, 0 }, LK = { -18, 0, 0 } },
+	follow = { RS = { 50, 0, -12 }, RE = { 115, 0, 0 }, LS = { 85, 0, 30 }, LE = { 90, 0, 0 }, W = { -10, -44, 0 }, LK = { -18, 0, 0 } } }
+-- 4 finisher: both palms drive into the chest and shove
+A.Swings.FistShove = { lunge = 16, finisher = true,
+	wind = { RS = { 40, 0, 10 }, RE = { 125, 0, 0 }, RW = { 40, 0, 0 }, LS = { 40, 0, -10 }, LE = { 125, 0, 0 }, W = { 6, 0, 0 }, RK = { -28, 0, 0 }, LK = { -28, 0, 0 } },
+	hit = { RS = { 88, 0, 8 }, RE = { 10, 0, 0 }, RW = { 70, 0, 0 }, LS = { 88, 0, -8 }, LE = { 10, 0, 0 }, W = { -18, 0, 0 }, R = { -8, 0, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } },
+	follow = { RS = { 92, 0, 8 }, RE = { 5, 0, 0 }, RW = { 70, 0, 0 }, LS = { 92, 0, -8 }, LE = { 5, 0, 0 }, W = { -20, 0, 0 }, R = { -9, 0, 0 }, RH = { 35, 0, 0 }, RK = { -30, 0, 0 } } }
+-- HEAVY: drop low, then a rising rear uppercut
+A.Swings.FistHeavy = { lunge = 10,
+	wind = { RS = { 10, 0, -8 }, RE = { 120, 0, 0 }, LS = { 55, 0, 12 }, LE = { 115, 0, 0 }, W = { -14, 30, 0 }, R = { -6, 0, 0 }, RK = { -40, 0, 0 }, LK = { -40, 0, 0 }, RH = { 25, 0, 0 }, LH = { 25, 0, 0 } },
+	hit = { RS = { 120, 0, -10 }, RE = { 70, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { 8, -30, 0 }, R = { 4, 0, 0 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } },
+	follow = { RS = { 130, 0, -10 }, RE = { 60, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { 10, -34, 0 }, R = { 5, 0, 0 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } } }
+
 return A

@@ -1,34 +1,59 @@
--- Elysium: Ringbearers — game flow and inventory (server)
+-- Elysium: Ringbearers — characters, saving, game flow and inventory (server)
 -- Put this Script in ServerScriptService, named "GameServer".
 --
--- Game flow: characters do not load on join. The client shows the main menu
--- and sends "Play"; only then does the Ringbearer appear. On death the
--- character reloads after Players.RespawnTime.
+-- Characters: each player has up to MAX_SLOTS Ringbearers (name, people, ring
+-- cracks, inventory, proficiencies, Fortitude). The title menu lists them,
+-- creates new ones and picks one to play. Saved with DataStores; while the
+-- place is unpublished (or Studio API access is off) it runs without saving
+-- and tells the menu so.
 --
--- Inventory: a backpack (ItemData.BagSize slots) and a hotbar (ItemData.BarSize,
+-- Game flow: characters do not load on join; "Play" on a slot spawns it.
+-- On death the character reloads after Players.RespawnTime, minus some of
+-- the pack (dropped in a pouch others can loot). When the ring shatters the
+-- Ringbearer is lost: the slot is marked Shattered and the player goes back
+-- to the title menu. (A way to restore a shattered character, by beating a
+-- hard boss and surviving its timer, is planned and not built.)
+--
+-- Inventory: a pack (ItemData.BagSize slots) and a hotbar (ItemData.BarSize,
 -- keys 1-9). The server owns the data; clients send requests and get a full
--- "Sync" back. Weapons equip through the combat server's CombatEquip hook,
--- so a player can only hold a weapon they carry. Not saved between sessions
--- yet (no DataStore while the place is unpublished).
+-- "Sync" back. Weapons equip through the combat server's CombatEquip hook.
+-- Pressing the held weapon's key again holsters it, only for characters
+-- proficient in the fist style, who then fight barehanded (WeaponData.Fists).
+-- Carry weight over the Fortitude-based limit slows you (CarrySlow attribute).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
+local TextService = game:GetService("TextService")
+local RunService = game:GetService("RunService")
 
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
+local RACES = require(ReplicatedStorage:WaitForChild("RaceData"))
 local DEF = ITEMS.Items
+local function isRace(id)
+	return type(id) == "string" and table.find(RACES.Order, id) ~= nil
+end
 
-local function remoteEvent(name)
+local MAX_SLOTS = 3
+local STORE_NAME = "ElysiumProfiles_v1"
+local AUTOSAVE = 60
+-- In Studio, new characters start proficient in the fist style so holstering
+-- can be tested. Live servers start everyone without it.
+local DEV_PROFICIENCIES = RunService:IsStudio() and { Fist = true } or {}
+
+local function remote(class, name)
 	local r = ReplicatedStorage:FindFirstChild(name)
 	if not r then
-		r = Instance.new("RemoteEvent")
+		r = Instance.new(class)
 		r.Name = name
 		r.Parent = ReplicatedStorage
 	end
 	return r
 end
-local gameRemote = remoteEvent("GameRemote")
-local invRemote = remoteEvent("InventoryRemote")
+local gameRemote = remote("RemoteEvent", "GameRemote")
+local invRemote = remote("RemoteEvent", "InventoryRemote")
+local profileRemote = remote("RemoteFunction", "ProfileRemote")
 
 Players.CharacterAutoLoads = false
 
@@ -39,10 +64,8 @@ Players.CharacterAutoLoads = false
 local function findFocus()
 	local spawnMarker = workspace:FindFirstChild("HearthholmSpawn", true)
 	if spawnMarker and spawnMarker:IsA("BasePart") then return spawnMarker end
-	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	return spawn
+	return workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 end
-
 local focusPart = findFocus()
 ReplicatedStorage:SetAttribute("MenuFocus", focusPart and focusPart.Position or Vector3.new(0, 5, 0))
 
@@ -67,12 +90,15 @@ end
 index.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------------
--- Inventory data
+-- Saving
 ---------------------------------------------------------------------------
--- inv = { bag = {slot...}, bar = {slot...}, active = hotbar index or 0 }
--- slot = false (empty) or { id = "Sword", count = 1 }
-local inventories = {}
-local cooldowns = {} -- [player] = { [itemId] = readyAt }
+local store
+do
+	local ok, result = pcall(function() return DataStoreService:GetDataStore(STORE_NAME) end)
+	if ok then store = result else warn("GameServer: DataStores unavailable, not saving (" .. tostring(result) .. ")") end
+end
+
+local profiles = {} -- [player] = { data = profile, saving = bool, slot = index or nil }
 
 local function newInventory()
 	local inv = { bag = {}, bar = {}, active = ITEMS.Starter.active or 0 }
@@ -83,10 +109,143 @@ local function newInventory()
 	return inv
 end
 
-local function sync(player, notice)
-	local inv = inventories[player]
-	if not inv then return end
-	invRemote:FireClient(player, "Sync", inv, notice)
+-- DataStores keep JSON: arrays with holes do not survive, so empty slots
+-- are stored as 0 and turned back into false on load.
+local function packList(list)
+	local out = {}
+	for i, s in ipairs(list) do out[i] = s and { id = s.id, count = s.count } or 0 end
+	return out
+end
+local function unpackList(list, size)
+	local out = {}
+	for i = 1, size do
+		local s = list and list[i]
+		out[i] = (type(s) == "table" and DEF[s.id]) and { id = s.id, count = s.count } or false
+	end
+	return out
+end
+
+local function serialize(profile)
+	local out = { version = 1, slots = {} }
+	for i = 1, MAX_SLOTS do
+		local c = profile.slots[i]
+		if c then
+			out.slots[i] = {
+				name = c.name, race = c.race, created = c.created, cracks = c.cracks, shattered = c.shattered,
+				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
+				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
+			}
+		else
+			out.slots[i] = 0
+		end
+	end
+	return out
+end
+
+local function deserialize(raw)
+	local profile = { slots = {} }
+	for i = 1, MAX_SLOTS do
+		local c = raw and raw.slots and raw.slots[i]
+		if type(c) == "table" then
+			profile.slots[i] = {
+				name = c.name or "Ringbearer", race = isRace(c.race) and c.race or "Human",
+				created = c.created or os.time(), cracks = c.cracks or 0, shattered = c.shattered or false,
+				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Fortitude = 0 },
+				inv = {
+					bag = unpackList(c.inv and c.inv.bag, ITEMS.BagSize),
+					bar = unpackList(c.inv and c.inv.bar, ITEMS.BarSize),
+					active = (c.inv and c.inv.active) or 0,
+				},
+			}
+		else
+			profile.slots[i] = false
+		end
+	end
+	return profile
+end
+
+local function key(player) return "u_" .. player.UserId end
+
+local function loadProfile(player)
+	local entry = { data = deserialize(nil), saving = false }
+	if store then
+		local ok, raw = pcall(function() return store:GetAsync(key(player)) end)
+		if ok then
+			entry.data = deserialize(raw)
+			entry.saving = true
+		else
+			warn("GameServer: could not load " .. player.Name .. ": " .. tostring(raw))
+		end
+	end
+	return entry
+end
+
+local function saveProfile(player)
+	local entry = profiles[player]
+	if not (entry and entry.saving and store) then return end
+	local data = serialize(entry.data)
+	local ok, err = pcall(function()
+		store:UpdateAsync(key(player), function() return data end)
+	end)
+	if not ok then warn("GameServer: could not save " .. player.Name .. ": " .. tostring(err)) end
+end
+
+local function current(player)
+	local entry = profiles[player]
+	return entry and entry.slot and entry.data.slots[entry.slot] or nil
+end
+
+local function inventory(player)
+	local c = current(player)
+	return c and c.inv or nil
+end
+
+---------------------------------------------------------------------------
+-- Carry weight
+---------------------------------------------------------------------------
+local function carry(c)
+	local load, bagBonus = 0, 0
+	for _, list in ipairs({ c.inv.bag, c.inv.bar }) do
+		for _, s in ipairs(list) do
+			local def = s and DEF[s.id]
+			if def then
+				load += (def.weight or 0) * s.count
+				if def.capacity then bagBonus = math.max(bagBonus, def.capacity) end
+			end
+		end
+	end
+	local fort = (c.attributes and c.attributes.Fortitude) or 0
+	local capacity = ITEMS.Carry.Base + fort * ITEMS.Carry.PerFortitude + bagBonus
+	return load, capacity
+end
+
+local function applyCarry(player)
+	local c = current(player)
+	local char = player.Character
+	if not (c and char) then return end
+	local load, capacity = carry(c)
+	local slow = 0
+	if load > capacity * ITEMS.Carry.HeavyAt then
+		slow = ITEMS.Carry.HeavySlow
+	elseif load > capacity then
+		slow = ITEMS.Carry.Slow
+	end
+	if char:GetAttribute("CarrySlow") ~= slow then char:SetAttribute("CarrySlow", slow) end
+end
+
+---------------------------------------------------------------------------
+-- Inventory sync
+---------------------------------------------------------------------------
+local function sync(player)
+	local c = current(player)
+	if not c then return end
+	local load, capacity = carry(c)
+	invRemote:FireClient(player, "Sync", {
+		bag = c.inv.bag, bar = c.inv.bar, active = c.inv.active,
+		load = load, capacity = capacity,
+		fist = c.proficiencies.Fist == true,
+	})
+	applyCarry(player)
 end
 
 local function notify(player, text)
@@ -99,21 +258,20 @@ local function container(inv, name)
 	return nil
 end
 
--- Adds items to the bag, filling stacks first. Returns how many did not fit.
+-- Adds items to the pack, filling stacks first. Returns how many did not fit.
 local function addItem(player, id, count)
-	local inv = inventories[player]
+	local inv = inventory(player)
 	local def = DEF[id]
 	if not (inv and def) then return count end
 	for _, list in ipairs({ inv.bar, inv.bag }) do
 		for _, s in ipairs(list) do
+			if count == 0 then break end
 			if s and s.id == id and s.count < def.stack then
 				local n = math.min(count, def.stack - s.count)
 				s.count += n
 				count -= n
-				if count == 0 then break end
 			end
 		end
-		if count == 0 then break end
 	end
 	for i, s in ipairs(inv.bag) do
 		if count == 0 then break end
@@ -137,24 +295,31 @@ local function combatEquip(char, weapon)
 	return ok and result
 end
 
-local function equipActive(player)
-	local inv = inventories[player]
-	local char = player.Character
-	if not (inv and char) then return end
-	local s = inv.bar[inv.active]
+-- What the character should hold: the active hotbar weapon, or bare hands
+-- when holstered (active = 0) and proficient.
+local function wantedWeapon(c)
+	local s = c.inv.bar[c.inv.active]
 	local def = s and DEF[s.id]
-	if def and def.kind == "weapon" then
-		combatEquip(char, def.weapon)
-	end
+	if def and def.kind == "weapon" then return def.weapon end
+	if c.inv.active == 0 and c.proficiencies.Fist then return "Fists" end
+	return nil
+end
+
+local function equipActive(player)
+	local c = current(player)
+	local char = player.Character
+	if not (c and char) then return end
+	local w = wantedWeapon(c)
+	if w then combatEquip(char, w) end
 end
 
 ---------------------------------------------------------------------------
 -- Using items
 ---------------------------------------------------------------------------
+local cooldowns = {} -- [player] = { [itemId] = readyAt }
 local healing = {} -- [player] = token
 
 local function useItem(player, list, i)
-	local inv = inventories[player]
 	local s = list[i]
 	local def = s and DEF[s.id]
 	local char = player.Character
@@ -162,8 +327,10 @@ local function useItem(player, list, i)
 	if not (def and hum and hum.Health > 0) then return end
 	local use = def.use
 	if not use then
-		if def.kind == "currency" and s.id == "PathCoin" then
+		if s.id == "PathCoin" then
 			notify(player, "Press it into a Path shrine to mark where you wake.")
+		elseif def.kind == "bag" then
+			notify(player, ("Carried in your pack, it adds %d to your carry limit."):format(def.capacity))
 		end
 		return
 	end
@@ -215,30 +382,85 @@ local function useItem(player, list, i)
 end
 
 ---------------------------------------------------------------------------
--- Requests from the client
+-- Death: drop some of the pack in a pouch anyone can loot
+---------------------------------------------------------------------------
+local function dropPouch(position, items, ownerName)
+	if #items == 0 then return end
+	local pouch = Instance.new("Part")
+	pouch.Name = "LootPouch"
+	pouch.Size = Vector3.new(1.4, 1, 1.4)
+	pouch.Shape = Enum.PartType.Ball
+	pouch.Color = Color3.fromHex("#8a6a44")
+	pouch.Material = Enum.Material.Fabric
+	pouch.Anchored = false
+	pouch.CanCollide = true
+	pouch.CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0))
+	pouch.Parent = workspace
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Take"
+	prompt.ObjectText = ownerName .. "'s pouch"
+	prompt.HoldDuration = 0.6
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = pouch
+	prompt.Triggered:Connect(function(player)
+		if not current(player) then return end
+		local left = {}
+		for _, it in ipairs(items) do
+			local rest = addItem(player, it.id, it.count)
+			if rest > 0 then table.insert(left, { id = it.id, count = rest }) end
+		end
+		items = left
+		if #items == 0 then
+			pouch:Destroy()
+		else
+			notify(player, "Your pack is full.")
+		end
+	end)
+	task.delay(ITEMS.DeathLoss.PouchSeconds, function()
+		if pouch.Parent then pouch:Destroy() end
+	end)
+end
+
+local function loseItems(player, position)
+	local c = current(player)
+	if not c then return end
+	local lost, names = {}, {}
+	for i, s in ipairs(c.inv.bag) do
+		if s and math.random() < ITEMS.DeathLoss.Chance then
+			table.insert(lost, { id = s.id, count = s.count })
+			table.insert(names, ("%s%s"):format(DEF[s.id].name, s.count > 1 and (" x" .. s.count) or ""))
+			c.inv.bag[i] = false
+		end
+	end
+	if #lost > 0 then
+		dropPouch(position, lost, c.name)
+		invRemote:FireClient(player, "Lost", names)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Inventory requests from the client
 ---------------------------------------------------------------------------
 local function validIndex(list, i)
 	return typeof(i) == "number" and i == math.floor(i) and i >= 1 and i <= #list
 end
 
 local function sortBag(inv)
-	local items = {}
-	for _, s in ipairs(inv.bag) do
-		if s then table.insert(items, s) end
-	end
-	-- merge stacks of the same item
 	local merged, byId = {}, {}
-	for _, s in ipairs(items) do
-		local def = DEF[s.id]
-		local into = byId[s.id]
-		if into and def and into.count < def.stack then
-			local n = math.min(s.count, def.stack - into.count)
-			into.count += n
-			s.count -= n
-		end
-		if s.count > 0 then
-			table.insert(merged, s)
-			byId[s.id] = s
+	for _, s in ipairs(inv.bag) do
+		if s then
+			local def = DEF[s.id]
+			local into = byId[s.id]
+			if into and def and into.count < def.stack then
+				local n = math.min(s.count, def.stack - into.count)
+				into.count += n
+				s.count -= n
+			end
+			if s.count > 0 then
+				table.insert(merged, s)
+				byId[s.id] = s
+			end
 		end
 	end
 	table.sort(merged, function(a, b)
@@ -250,12 +472,24 @@ local function sortBag(inv)
 	for i = 1, ITEMS.BagSize do inv.bag[i] = merged[i] or false end
 end
 
-invRemote.OnServerEvent:Connect(function(player, action, a, b, c, d)
-	local inv = inventories[player]
-	if not inv then return end
+local function holster(player, c)
+	if not c.proficiencies.Fist then
+		notify(player, "You have not learned to fight barehanded.")
+		return
+	end
+	if player.Character and combatEquip(player.Character, "Fists") then
+		c.inv.active = 0
+		sync(player)
+	end
+end
+
+invRemote.OnServerEvent:Connect(function(player, action, a, b, cc, d)
+	local c = current(player)
+	if not c then return end
+	local inv = c.inv
 	if action == "Move" then
-		-- a, b = from container, index; c, d = to container, index
-		local from, to = container(inv, a), container(inv, c)
+		-- a, b = from container, index; cc, d = to container, index
+		local from, to = container(inv, a), container(inv, cc)
 		if not (from and to and validIndex(from, b) and validIndex(to, d)) then return end
 		if from == to and b == d then return end
 		local s, t = from[b], to[d]
@@ -278,22 +512,47 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, c, d)
 		sync(player)
 		equipActive(player)
 	elseif action == "Activate" then
-		-- a = hotbar index (keys 1-9 or a click on the hotbar)
+		-- a = hotbar index (keys 1-9 or a click/tap on the hotbar)
 		if not validIndex(inv.bar, a) then return end
 		local s = inv.bar[a]
 		local def = s and DEF[s.id]
 		if not def then return end
 		if def.kind == "weapon" then
-			local char = player.Character
-			if char and combatEquip(char, def.weapon) then
+			if a == inv.active then
+				-- the held weapon's key again: holster (fist style only)
+				holster(player, c)
+			elseif player.Character and combatEquip(player.Character, def.weapon) then
 				inv.active = a
 				sync(player)
 			end
 		else
 			useItem(player, inv.bar, a)
 		end
+	elseif action == "Holster" then
+		if inv.active ~= 0 then
+			holster(player, c)
+		else
+			equipActive(player)
+		end
+	elseif action == "Cycle" then
+		-- gamepad: hold the next (a = 1) or previous (a = -1) weapon on the hotbar
+		if a ~= 1 and a ~= -1 then return end
+		local n = #inv.bar
+		local i = inv.active
+		for _ = 1, n do
+			i = ((i - 1 + a) % n) + 1
+			local s = inv.bar[i]
+			local def = s and DEF[s.id]
+			if def and def.kind == "weapon" then
+				if i ~= inv.active and player.Character and combatEquip(player.Character, def.weapon) then
+					inv.active = i
+					sync(player)
+				end
+				return
+			end
+		end
 	elseif action == "Use" then
-		-- a, b = container, index (right-click in the inventory)
+		-- a, b = container, index (right-click, X on a gamepad, or the Use button)
 		local list = container(inv, a)
 		if not (list and validIndex(list, b)) then return end
 		local s = list[b]
@@ -301,7 +560,7 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, c, d)
 		if not def then return end
 		if def.kind == "weapon" then
 			if list == inv.bag then
-				-- move it to the first free hotbar slot (or swap into the active one), then hold it
+				-- move it to the first free hotbar slot (or swap into the held one), then hold it
 				local target
 				for i, slot in ipairs(inv.bar) do
 					if not slot then target = i break end
@@ -311,11 +570,9 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, c, d)
 				inv.active = target
 				sync(player)
 				equipActive(player)
-			else
-				if player.Character and combatEquip(player.Character, def.weapon) then
-					inv.active = b
-					sync(player)
-				end
+			elseif player.Character and combatEquip(player.Character, def.weapon) then
+				inv.active = b
+				sync(player)
 			end
 		else
 			useItem(player, list, b)
@@ -329,21 +586,129 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, c, d)
 end)
 
 ---------------------------------------------------------------------------
--- Players
+-- Characters (slots) from the title menu
 ---------------------------------------------------------------------------
-local playing = {}
-
-local function spawnCharacter(player)
-	if not player.Parent then return end
-	player:LoadCharacter()
+local function summary(c)
+	if not c then return false end
+	return { name = c.name, race = c.race, cracks = c.cracks, shattered = c.shattered, created = c.created, deaths = c.deaths }
 end
 
+local function slotsPayload(player)
+	local entry = profiles[player]
+	local list = {}
+	for i = 1, MAX_SLOTS do list[i] = summary(entry.data.slots[i]) end
+	return { saving = entry.saving, slots = list, max = MAX_SLOTS, playing = entry.slot }
+end
+
+local function cleanName(player, name)
+	if typeof(name) ~= "string" then return nil, "Give your Ringbearer a name." end
+	name = name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+	if #name < 3 or #name > 20 then return nil, "Names are 3 to 20 letters long." end
+	if not name:match("^[%a][%a '%-]*$") then return nil, "Use letters, spaces, hyphens and apostrophes only." end
+	local ok, filtered = pcall(function()
+		return TextService:FilterStringAsync(name, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok then return nil, "Could not check that name. Try again." end
+	if filtered ~= name then return nil, "That name is not allowed." end
+	return name
+end
+
+local function spawnCharacter(player)
+	if player.Parent and current(player) then player:LoadCharacter() end
+end
+
+local function play(player, slot)
+	local entry = profiles[player]
+	local c = entry.data.slots[slot]
+	if not c then return false, "That slot is empty." end
+	if c.shattered then return false, "This ring has shattered." end
+	entry.slot = slot
+	player:SetAttribute("CharacterName", c.name)
+	player:SetAttribute("Race", c.race)
+	player:SetAttribute("RingCracks", c.cracks)
+	player:SetAttribute("Proficiencies", (c.proficiencies.Fist and "Fist") or "")
+	pcall(function() player.ReplicationFocus = nil end)
+	spawnCharacter(player)
+	return true
+end
+
+local function toMenu(player)
+	local entry = profiles[player]
+	if not entry then return end
+	saveProfile(player)
+	entry.slot = nil
+	player:SetAttribute("CharacterName", nil)
+	if player.Character then player.Character:Destroy() end
+	player.Character = nil
+	if focusPart then pcall(function() player.ReplicationFocus = focusPart end) end
+	gameRemote:FireClient(player, "ToMenu")
+end
+
+profileRemote.OnServerInvoke = function(player, action, a, b, cc)
+	local entry = profiles[player]
+	if not entry then return false, "Still loading. Try again in a moment." end
+	if action == "Slots" then
+		return slotsPayload(player)
+	elseif action == "Create" then
+		local slot, name, race = a, b, cc
+		if typeof(slot) ~= "number" or slot < 1 or slot > MAX_SLOTS or slot ~= math.floor(slot) then return false, "No such slot." end
+		if entry.data.slots[slot] then return false, "That slot is taken." end
+		if not isRace(race) then return false, "Choose a people." end
+		local clean, err = cleanName(player, name)
+		if not clean then return false, err end
+		local profs = {}
+		for k, v in pairs(DEV_PROFICIENCIES) do profs[k] = v end
+		entry.data.slots[slot] = {
+			name = clean, race = race, created = os.time(), cracks = 0, shattered = false, deaths = 0,
+			proficiencies = profs, attributes = { Fortitude = 0 }, inv = newInventory(),
+		}
+		saveProfile(player)
+		return true, slotsPayload(player)
+	elseif action == "Delete" then
+		local slot = a
+		if typeof(slot) ~= "number" or not entry.data.slots[slot] then return false, "No such character." end
+		if entry.slot == slot then return false, "You are playing that character." end
+		entry.data.slots[slot] = false
+		saveProfile(player)
+		return true, slotsPayload(player)
+	elseif action == "Play" then
+		if entry.slot and player.Character then return false, "Already playing." end
+		if typeof(a) ~= "number" then return false, "No such slot." end
+		return play(player, a)
+	elseif action == "ToMenu" then
+		local char = player.Character
+		local state = char and char:GetAttribute("CombatState")
+		if state and state ~= "idle" then return false, "Not while fighting." end
+		toMenu(player)
+		return true, slotsPayload(player)
+	end
+	return false, "Unknown request."
+end
+
+---------------------------------------------------------------------------
+-- Players
+---------------------------------------------------------------------------
 local function onCharacter(player, char)
 	local hum = char:WaitForChild("Humanoid")
+	local c = current(player)
+	if c then
+		hum.DisplayName = c.name
+		char:SetAttribute("Race", c.race)
+	end
 	hum.Died:Connect(function()
 		healing[player] = nil
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local cur = current(player)
+		if cur and root then
+			cur.deaths += 1
+			loseItems(player, root.Position)
+			sync(player)
+		end
 		task.wait(Players.RespawnTime)
-		if player.Parent and player.Character == char then spawnCharacter(player) end
+		local now = current(player)
+		if player.Parent and player.Character == char and now and not now.shattered then
+			spawnCharacter(player)
+		end
 	end)
 	-- the combat server gives every new character its default weapon;
 	-- once it has, swap to the weapon held in the hotbar
@@ -352,62 +717,107 @@ local function onCharacter(player, char)
 		while char.Parent and char:GetAttribute("Weapon") == nil and os.clock() - t0 < 10 do
 			task.wait(0.1)
 		end
+		local cur = current(player)
+		if not cur then return end
+		local want = wantedWeapon(cur)
+		if not want then
+			-- no weapon in the held slot: point it at the weapon the character has
+			for i, slot in ipairs(cur.inv.bar) do
+				local sd = slot and DEF[slot.id]
+				if sd and sd.weapon == char:GetAttribute("Weapon") then
+					cur.inv.active = i
+					break
+				end
+			end
+			sync(player)
+			return
+		end
 		for _ = 1, 20 do
 			if not char.Parent then return end
-			local inv = inventories[player]
-			local s = inv and inv.bar[inv.active]
-			local def = s and DEF[s.id]
-			if not (def and def.kind == "weapon") then
-				-- holding no weapon slot: point the active slot at the weapon the character has
-				for i, slot in ipairs(inv and inv.bar or {}) do
-					local sd = slot and DEF[slot.id]
-					if sd and sd.weapon == char:GetAttribute("Weapon") then
-						inv.active = i
-						sync(player)
-						break
-					end
-				end
-				return
-			end
-			if combatEquip(char, def.weapon) then return end
+			if combatEquip(char, want) then break end
 			task.wait(0.25)
 		end
+		sync(player)
 	end)
 end
 
 local function onPlayer(player)
 	player:SetAttribute("UsesInventory", true)
-	inventories[player] = newInventory()
+	profiles[player] = loadProfile(player)
 	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
-	if player.Character then onCharacter(player, player.Character) end
-	if focusPart then
-		pcall(function() player.ReplicationFocus = focusPart end)
-	end
-	sync(player)
+	if focusPart then pcall(function() player.ReplicationFocus = focusPart end) end
+
+	-- the combat server keeps the ring on the player: mirror it into the save
+	player:GetAttributeChangedSignal("RingCracks"):Connect(function()
+		local c = current(player)
+		if c then c.cracks = player:GetAttribute("RingCracks") or 0 end
+	end)
+	player:GetAttributeChangedSignal("RingShattered"):Connect(function()
+		local c = current(player)
+		if not c then return end
+		c.shattered = true
+		c.cracks = 5
+		saveProfile(player)
+		gameRemote:FireClient(player, "Shattered", c.name)
+		task.delay(Players.RespawnTime + 1, function()
+			if player.Parent and current(player) == c then toMenu(player) end
+		end)
+	end)
+	gameRemote:FireClient(player, "Ready")
 end
 
+-- kept for older clients: "Play" with no slot plays the first living character
 gameRemote.OnServerEvent:Connect(function(player, action)
-	if action == "Play" then
-		if playing[player] and player.Character then return end
-		playing[player] = true
-		pcall(function() player.ReplicationFocus = nil end)
-		spawnCharacter(player)
+	if action == "Play" and profiles[player] and not profiles[player].slot then
+		for i = 1, MAX_SLOTS do
+			local c = profiles[player].data.slots[i]
+			if c and not c.shattered then play(player, i) return end
+		end
 	end
 end)
 
 Players.PlayerAdded:Connect(onPlayer)
-for _, p in ipairs(Players:GetPlayers()) do onPlayer(p) end
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayer, p) end
 Players.PlayerRemoving:Connect(function(player)
-	inventories[player] = nil
+	saveProfile(player)
+	profiles[player] = nil
 	cooldowns[player] = nil
 	healing[player] = nil
-	playing[player] = nil
 end)
 
--- For other server scripts (loot, shops, quests): give an item.
-local give = ServerStorage:FindFirstChild("GiveItem") or Instance.new("BindableFunction")
-give.Name = "GiveItem"
-give.OnInvoke = function(player, id, count)
-	return addItem(player, id, count or 1)
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE)
+		for _, p in ipairs(Players:GetPlayers()) do task.spawn(saveProfile, p) end
+	end
+end)
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do saveProfile(p) end
+end)
+
+-- For other server scripts (loot, shops, quests, trainers):
+--   ServerStorage.GiveItem:Invoke(player, id, count) -> how many did not fit
+--   ServerStorage.SetProficiency:Invoke(player, "Fist", true)
+--   ServerStorage.SetAttributePoints:Invoke(player, "Fortitude", value)
+local function bindable(name, fn)
+	local b = ServerStorage:FindFirstChild(name) or Instance.new("BindableFunction")
+	b.Name = name
+	b.OnInvoke = fn
+	b.Parent = ServerStorage
 end
-give.Parent = ServerStorage
+bindable("GiveItem", function(player, id, count) return addItem(player, id, count or 1) end)
+bindable("SetProficiency", function(player, name, on)
+	local c = current(player)
+	if not c then return false end
+	c.proficiencies[name] = on and true or nil
+	player:SetAttribute("Proficiencies", c.proficiencies.Fist and "Fist" or "")
+	sync(player)
+	return true
+end)
+bindable("SetAttributePoints", function(player, name, value)
+	local c = current(player)
+	if not c then return false end
+	c.attributes[name] = value
+	sync(player)
+	return true
+end)

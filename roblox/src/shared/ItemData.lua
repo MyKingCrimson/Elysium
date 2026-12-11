@@ -6,60 +6,75 @@
 -- rarity: common | uncommon | rare | legendary | unique (colours in ElysiumUI.Rarity)
 -- stack:  most of one item a slot holds (1 = does not stack)
 -- model:  weapon model name in ReplicatedStorage.Weapons, drawn as the icon
--- icon:   drawn shape for items without a model: coin | flask | roll | loaf
+-- icon:   drawn shape for items without a model: coin | flask | roll | loaf | bag
+-- weight: carry weight of one; the carry limit is Carry.Base + Fortitude * Carry.PerFortitude
+-- capacity: bags add this to the carry limit while carried (only the best bag counts)
 -- Text comes from the Elysium world database where the item exists there.
 
 local Items = {
 	Dagger = {
 		name = "Dagger", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Dagger", model = "Dagger", iconYaw = 80,
+		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 80,
 		caption = "Knife · one hand",
 		desc = "A short double-edged blade. Fought close and low, with the off hand checking and a kick to make room.",
 	},
 	Sword = {
 		name = "Arming Sword", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Sword", model = "Sword", iconYaw = 80,
+		weapon = "Sword", weight = 5, model = "Sword", iconYaw = 80,
 		caption = "Sword · one hand",
 		desc = "A plain cross-hilted sword of the Orchard smiths. Cuts from the roof, from below and across, and a pommel strike when the binds close.",
 	},
 	Spear = {
 		name = "Infantry Spear", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Spear", model = "Spear", iconYaw = 80,
+		weapon = "Spear", weight = 7, model = "Spear", iconYaw = 80,
 		caption = "Spear · two hands",
 		desc = "Ash shaft, leaf head, iron butt-spike. Keeps a duel at the length you choose.",
 	},
 	Greataxe = {
 		name = "Dane Axe", kind = "weapon", rarity = "common", stack = 1,
-		weapon = "Greataxe", model = "Greataxe", iconYaw = 80,
+		weapon = "Greataxe", weight = 12, model = "Greataxe", iconYaw = 80,
 		caption = "Axe · two hands",
 		desc = "A broad bit on a long haft. Slow to start, impossible to ignore once it moves.",
 	},
 
 	Bandage = {
 		name = "Linen Bandage", kind = "consumable", rarity = "common", stack = 10,
-		icon = "roll", iconColor = Color3.fromHex("#e8ddc8"),
+		icon = "roll", weight = 0.2, iconColor = Color3.fromHex("#e8ddc8"),
 		caption = "Consumable",
 		desc = "Clean linen from the tavern in Hearthholm. Binds wounds over a few seconds. Breaks if you are struck.",
 		use = { heal = 30, over = 3, needIdle = true, cooldown = 4 },
 	},
 	Ration = {
 		name = "Travel Ration", kind = "consumable", rarity = "common", stack = 10,
-		icon = "loaf", iconColor = Color3.fromHex("#b98a52"),
+		icon = "loaf", weight = 0.5, iconColor = Color3.fromHex("#b98a52"),
 		caption = "Consumable",
 		desc = "Hard bread and dried apple from the Orchard. Eaten quickly, mends a little.",
 		use = { heal = 12, over = 0, needIdle = true, cooldown = 6 },
 	},
 	PathCoin = {
 		name = "Path Coin", kind = "currency", rarity = "uncommon", stack = 99,
-		icon = "coin", iconColor = Color3.fromHex("#c9a14a"),
+		icon = "coin", weight = 0.02, iconColor = Color3.fromHex("#c9a14a"),
 		caption = "Coin",
 		desc = "Travelers press coins into the Gilded Path for luck. Pressed in at a shrine, one will mark where you wake. (Shrines are not built yet.)",
 	},
 	WhaleOil = {
 		name = "Dwarf Whale Oil", kind = "material", rarity = "rare", stack = 20,
-		icon = "flask", iconColor = Color3.fromHex("#6f8fa6"),
+		icon = "flask", weight = 2, iconColor = Color3.fromHex("#6f8fa6"),
 		caption = "Material",
 		desc = "Rendered oil, a rare trade good. Burns clean and bright; the dwarves will not say how they come by it.",
+	},
+
+	Satchel = {
+		name = "Traveler's Satchel", kind = "bag", rarity = "uncommon", stack = 1,
+		icon = "bag", iconColor = Color3.fromHex("#8a6a44"), weight = 1, capacity = 15,
+		caption = "Bag",
+		desc = "Waxed leather with a brass buckle. Lets you carry more while it is in your pack.",
+	},
+	BagOfHolding = {
+		name = "Bag of Holding", kind = "bag", rarity = "legendary", stack = 1,
+		icon = "bag", iconColor = Color3.fromHex("#6f5a8a"), weight = 1, capacity = 45,
+		caption = "Bag",
+		desc = "Fey work from the Marketplace beneath Auramvale. Bigger inside than out, and it does not like being asked how.",
 	},
 }
 
@@ -76,5 +91,10 @@ return {
 	BagSize = 24,
 	BarSize = 9,
 	-- display order when sorting the backpack
-	KindOrder = { weapon = 1, consumable = 2, material = 3, currency = 4 },
+	KindOrder = { weapon = 1, consumable = 2, bag = 3, material = 4, currency = 5 },
+	-- carry limit; over it you slow down, well over it you crawl
+	Carry = { Base = 40, PerFortitude = 3, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
+	-- dying (without shattering the ring) drops some of the pack in a pouch;
+	-- the hotbar is kept
+	DeathLoss = { Chance = 0.35, PouchSeconds = 120 },
 }

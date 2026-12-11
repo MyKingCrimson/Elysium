@@ -795,3 +795,24 @@ UserInputService.InputEnded:Connect(function(input)
 		remote:FireServer("BlockEnd")
 	end
 end)
+
+-- Touch and gamepad controls (ControlsClient) drive the same actions through
+-- this BindableEvent: Fire("Light" | "Heavy" | "Feint" | "BlockStart" |
+-- "BlockEnd" | "Dodge" | "Sprint").
+local actionHook = Instance.new("BindableEvent")
+actionHook.Name = "CombatAction"
+actionHook.Parent = script
+actionHook.Event:Connect(function(action)
+	if action == "Light" or action == "Heavy" or action == "Feint" then
+		remote:FireServer(action)
+	elseif action == "BlockStart" then
+		if player.Character then markCombat(player.Character) end
+		remote:FireServer("BlockStart")
+	elseif action == "BlockEnd" then
+		remote:FireServer("BlockEnd")
+	elseif action == "Dodge" then
+		doDodge()
+	elseif action == "Sprint" then
+		setSprint(not sprinting)
+	end
+end)

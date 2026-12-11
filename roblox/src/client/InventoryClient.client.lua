@@ -3,9 +3,12 @@
 --
 -- Hotbar: bottom centre, keys 1-9. A weapon slot makes you hold that weapon;
 -- an item slot uses the item. The slot you hold is lit in gilt.
--- Inventory: ` (backquote) or B. Drag items between the pack and the hotbar,
--- right-click to use or hold, Sort tidies the pack. The server owns the data
--- (GameServer); this script only draws it and sends requests.
+-- Inventory: ` (backquote) or B, Y on a gamepad, the Bag button on touch.
+-- Move items by dragging (mouse) or by picking a slot and then another
+-- (click/tap/A twice). Use or hold with right-click, X, or the Use button.
+-- Sort tidies the pack. The load bar shows carried weight against the
+-- Fortitude-based carry limit. The server owns the data (GameServer); this
+-- script only draws it and sends requests.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +26,7 @@ local remote = ReplicatedStorage:WaitForChild("InventoryRemote")
 local inv = nil -- last Sync from the server
 local slots = {} -- every drawn slot: { button, container, index, iconId, ... }
 local invOpen = false
+local picked -- slot picked for moving (see Picking below)
 
 ---------------------------------------------------------------------------
 -- Item text for tooltips and the held-weapon card
@@ -41,7 +45,7 @@ local function weaponStats(def)
 	}
 end
 
-local function tooltipFor(s, container)
+local function tooltipFor(s, container, anchor)
 	local def = s and DEF[s.id]
 	if not def then return end
 	local rarity = UI.Rarity[def.rarity] or UI.Rarity.common
@@ -65,7 +69,7 @@ local function tooltipFor(s, container)
 		body = def.desc,
 		stats = stats,
 		hint = hint,
-	})
+	}, (UI.InputMode ~= "mouse") and anchor or nil)
 end
 
 ---------------------------------------------------------------------------
@@ -137,6 +141,7 @@ local function makeSlot(parent, size, container, index, key, props)
 		container = container, index = index, iconId = nil, hovered = false,
 	}
 	for k, v in pairs(props or {}) do b[k] = v end
+	UI.selectable(b)
 	table.insert(slots, entry)
 	return entry
 end
@@ -159,9 +164,9 @@ local function paintSlot(entry)
 	local held = entry.container == "bar" and inv and inv.active == entry.index and s ~= nil and DEF[s.id] and DEF[s.id].kind == "weapon"
 	entry.mark.Visible = held and true or false
 	local rarity = s and DEF[s.id] and UI.Rarity[DEF[s.id].rarity]
-	local color = held and C.Accent or (entry.hovered and C.LineHi or C.Line)
+	local color = (picked == entry and C.AccentHi) or (held and C.Accent) or (entry.hovered and C.LineHi or C.Line)
 	entry.stroke.Color = color
-	entry.stroke.Thickness = held and 2 or 1
+	entry.stroke.Thickness = (held or picked == entry) and 2 or 1
 	entry.button.BackgroundTransparency = s and 0.12 or 0.45
 	-- a thin rarity line along the bottom of non-common items
 	local line = entry.button:FindFirstChild("Rarity")
@@ -201,6 +206,7 @@ UI.list(hotbar, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Cente
 local hudSlots = {}
 for i = 1, ITEMS.BarSize do
 	hudSlots[i] = makeSlot(hotbar, 58, "bar", i, i, { LayoutOrder = i })
+	hudSlots[i].button.Selectable = false
 end
 local heldName = UI.text("Label", "", {
 	AnchorPoint = Vector2.new(0.5, 1),
@@ -351,24 +357,67 @@ for i = 1, ITEMS.BarSize do
 	makeSlot(invBar, 58, "bar", i, i, { LayoutOrder = i })
 end
 
+local loadTop = barTop + 26 + 58 + 20
+UI.text("Label", "Load", { Position = UDim2.fromOffset(0, loadTop), Size = UDim2.fromOffset(100, 18), Parent = right })
+local loadValue = UI.text("Number", "", {
+	Position = UDim2.fromOffset(0, loadTop),
+	Size = UDim2.new(1, 0, 0, 18),
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextColor3 = C.Ink,
+	TextSize = 13,
+	Parent = right,
+})
+local loadBar = UI.bar(C.Accent2, 6, { Position = UDim2.fromOffset(0, loadTop + 22), Size = UDim2.new(1, 0, 0, 6), Parent = right })
+
+-- shown while a slot is picked: what you can do with it
+local actions = UI.new("Frame", {
+	Name = "Actions",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 32, 1, -16),
+	Size = UDim2.fromOffset(500, 34),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = panel,
+})
+UI.list(actions, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+local pickedLabel = UI.text("Label", "", { LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), TextColor3 = C.Accent, Parent = actions })
+local useButton, useLabel = UI.button("Use", nil, { LayoutOrder = 2, Size = UDim2.fromOffset(96, 32), Parent = actions }, "primary")
+local cancelButton = UI.button("Cancel", nil, { LayoutOrder = 3, Size = UDim2.fromOffset(96, 32), Parent = actions }, "ghost")
+
 -- footer hints
 local foot = UI.new("Frame", {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 32, 1, -20),
-	Size = UDim2.new(1, -64, 0, 22),
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -32, 1, -20),
+	Size = UDim2.fromOffset(420, 22),
 	BackgroundTransparency = 1,
 	Parent = panel,
 })
 UI.list(foot, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 local order = 0
-for _, h in ipairs({ { "LMB", "Drag to move" }, { "RMB", "Use or hold" }, { "1-9", "Hotbar" }, { "`", "Close" } }) do
-	order += 1
-	UI.keycap(h[1], { LayoutOrder = order, Parent = foot })
-	order += 1
-	UI.text("Caption", h[2], { LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Parent = foot })
-	order += 1
-	UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(10, 1), Parent = foot })
+local function footHints()
+	for _, c in ipairs(foot:GetChildren()) do
+		if c:IsA("GuiObject") then c:Destroy() end
+	end
+	order = 0
+	local list
+	if UI.isGamepad() then
+		list = { { "A", "Pick / place" }, { "X", "Use or hold" }, { "B", "Close" } }
+	elseif UI.isTouch() then
+		list = { { "Tap", "Pick, then tap a slot to place" } }
+	else
+		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "`", "Close" } }
+	end
+	for _, h in ipairs(list) do
+		order += 1
+		UI.keycap(h[1], { LayoutOrder = order, Parent = foot })
+		order += 1
+		UI.text("Caption", h[2], { LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Parent = foot })
+		order += 1
+		UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(10, 1), Parent = foot })
+	end
 end
+footHints()
+UI.InputModeChanged:Connect(footHints)
 
 local blur = Instance.new("BlurEffect")
 blur.Name = "ElysiumInventoryBlur"
@@ -380,10 +429,18 @@ blur.Parent = Lighting
 -- Drawing
 ---------------------------------------------------------------------------
 local lastHeldId
+local FISTS = {
+	name = "Bare hands", caption = "Fist style", weapon = "Fists", model = nil, icon = "fist",
+	iconColor = C.Ink, kind = "weapon",
+}
 local function renderHeld()
 	local s = inv and inv.bar[inv.active]
 	local def = s and DEF[s.id]
 	local id = def and def.kind == "weapon" and s.id or nil
+	if not id and inv and inv.active == 0 and inv.fist then
+		id = "Fists"
+		def = FISTS
+	end
 	if id == lastHeldId then return end
 	lastHeldId = id
 	heldIcon:ClearAllChildren()
@@ -391,11 +448,15 @@ local function renderHeld()
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
 	if not id then
-		heldTitle.Text = "Empty hands"
+		heldTitle.Text = "Nothing held"
 		heldCaption.Text = ""
 		return
 	end
-	UI.itemIcon(def, heldIcon)
+	if id == "Fists" then
+		UI.text("Title", "✊", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextSize = 64, TextColor3 = C.Ink, Parent = heldIcon })
+	else
+		UI.itemIcon(def, heldIcon)
+	end
 	heldTitle.Text = def.name
 	heldCaption.Text = string.upper(def.caption or "")
 	for i, st in ipairs(weaponStats(def)) do
@@ -422,11 +483,18 @@ local function render()
 		if s then used += 1 end
 	end
 	packCount.Text = ("%d / %d"):format(used, #inv.bag)
+	if inv.load and inv.capacity then
+		local over = inv.load > inv.capacity
+		loadValue.Text = ("%s%.1f / %d"):format(over and "OVERBURDENED  " or "", inv.load, inv.capacity)
+		loadValue.TextColor3 = over and C.Danger or C.Ink
+		loadBar.fill.BackgroundColor3 = over and C.Danger or C.Accent2
+		loadBar.set(math.min(1, inv.load / math.max(1, inv.capacity)))
+	end
 	renderHeld()
 	-- name of the held item flashes above the hotbar when it changes
 	if lastActive ~= nil and inv.active ~= lastActive then
 		local s = inv.bar[inv.active]
-		local def = s and DEF[s.id]
+		local def = (s and DEF[s.id]) or (inv.active == 0 and FISTS) or nil
 		if def then
 			heldToken += 1
 			local token = heldToken
@@ -461,6 +529,59 @@ remote:FireServer("Request")
 ---------------------------------------------------------------------------
 -- Open and close
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Picking: click/tap/A a slot to pick it, then another to place it there.
+---------------------------------------------------------------------------
+local function setPicked(e)
+	if picked and picked ~= e then
+		picked.stroke.Color = C.Line
+		picked.pickedTween = nil
+	end
+	picked = e
+	if e then
+		local s = slotData(e)
+		local def = s and DEF[s.id]
+		pickedLabel.Text = def and string.upper(def.name) or ""
+		useLabel.Text = (def and def.kind == "weapon") and "HOLD" or "USE"
+		actions.Visible = true
+		e.stroke.Color = C.AccentHi
+		e.stroke.Thickness = 2
+	else
+		actions.Visible = false
+	end
+	for _, x in ipairs(slots) do
+		if x ~= e then paintSlot(x) end
+	end
+end
+
+local function useEntry(e)
+	if not (e and slotData(e)) then return end
+	if e.container == "bar" then
+		remote:FireServer("Use", "bar", e.index)
+	else
+		remote:FireServer("Use", e.container, e.index)
+	end
+	UI.tween(e.scale, 0.06, { Scale = 0.94 })
+	task.delay(0.07, function() UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
+end
+
+local function place(target)
+	if not picked then return end
+	if target ~= picked then
+		remote:FireServer("Move", picked.container, picked.index, target.container, target.index)
+		UI.tween(target.scale, 0.06, { Scale = 1.1 })
+		task.delay(0.07, function() UI.tween(target.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
+	end
+	setPicked(nil)
+end
+
+useButton.Activated:Connect(function()
+	local e = picked
+	setPicked(nil)
+	useEntry(e)
+end)
+cancelButton.Activated:Connect(function() setPicked(nil) end)
+
 local function setOpen(open)
 	if open == invOpen then return end
 	if open and UI.anyOverlay("Inventory") then return end
@@ -477,7 +598,17 @@ local function setOpen(open)
 		UI.tween(panelScale, UI.Motion.Base, { Scale = 1 })
 		blur.Enabled = true
 		UI.tween(blur, UI.Motion.Base, { Size = 14 })
+		setPicked(nil)
+		-- gamepad: start on the first pack slot
+		for _, e in ipairs(slots) do
+			if e.container == "bag" then
+				UI.select(e.button)
+				break
+			end
+		end
 	else
+		setPicked(nil)
+		UI.clearSelection()
 		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
 		task.delay(UI.Motion.Fast, function()
 			if not invOpen then blur.Enabled = false end
@@ -514,6 +645,16 @@ end
 
 for _, e in ipairs(slots) do
 	local b = e.button
+	b.SelectionGained:Connect(function()
+		e.hovered = true
+		paintSlot(e)
+		tooltipFor(slotData(e), e.container, b)
+	end)
+	b.SelectionLost:Connect(function()
+		e.hovered = false
+		paintSlot(e)
+		UI.hideTooltip()
+	end)
 	b.MouseEnter:Connect(function()
 		e.hovered = true
 		UI.tween(e.scale, UI.Motion.Fast, { Scale = 1.04 })
@@ -532,9 +673,18 @@ for _, e in ipairs(slots) do
 		end
 	end)
 	b.Activated:Connect(function()
-		-- a plain click on the HUD hotbar holds or uses that slot
-		if not invOpen and e.container == "bar" and not dragging then
-			remote:FireServer("Activate", e.index)
+		if dragging then return end
+		if not invOpen then
+			-- a plain click or tap on the HUD hotbar holds or uses that slot
+			if e.container == "bar" then remote:FireServer("Activate", e.index) end
+			return
+		end
+		-- in the inventory: pick, then place
+		if picked then
+			place(e)
+		elseif slotData(e) then
+			setPicked(e)
+			if UI.isTouch() then tooltipFor(slotData(e), e.container, b) end
 		end
 	end)
 	b.MouseButton2Click:Connect(function()
@@ -626,6 +776,33 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			task.delay(0.06, function() UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 		end
 	end
+end)
+
+-- gamepad: Y opens and closes, B closes (or drops the pick), X uses the selected slot
+local GuiService = game:GetService("GuiService")
+UserInputService.InputBegan:Connect(function(input)
+	if UI.Overlay.Menu then return end
+	if input.KeyCode == Enum.KeyCode.ButtonY then
+		if player.Character then setOpen(not invOpen) end
+	elseif input.KeyCode == Enum.KeyCode.ButtonB and invOpen then
+		if picked then setPicked(nil) else setOpen(false) end
+	elseif input.KeyCode == Enum.KeyCode.ButtonX and invOpen then
+		local sel = GuiService.SelectedObject
+		for _, e in ipairs(slots) do
+			if e.button == sel then
+				useEntry(e)
+				break
+			end
+		end
+	end
+end)
+
+-- the touch Bag button (ControlsClient) toggles the inventory through this
+local toggleHook = Instance.new("BindableEvent")
+toggleHook.Name = "ToggleInventory"
+toggleHook.Parent = script
+toggleHook.Event:Connect(function()
+	if player.Character and not UI.Overlay.Menu then setOpen(not invOpen) end
 end)
 
 -- the menu closes the inventory; the HUD hotbar hides with the menu or without a character

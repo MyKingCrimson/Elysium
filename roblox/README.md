@@ -16,9 +16,14 @@ Milestone 1 from the game design doc: a duel-arena combat prototype.
 | `src/client/MenuClient.client.lua` | StarterPlayerScripts (LocalScript): title screen and pause menu |
 | `src/client/HUDClient.client.lua` | StarterPlayerScripts (LocalScript): vitals, call-outs, hints, place titles |
 | `src/client/InventoryClient.client.lua` | StarterPlayerScripts (LocalScript): hotbar and inventory |
+| `src/client/ControlsClient.client.lua` | StarterPlayerScripts (LocalScript): touch buttons and gamepad combat bindings |
+| `src/shared/RaceData.lua` | ReplicatedStorage, named RaceData (ModuleScript): the playable peoples |
 
-`install/install_ui.lua` installs the six UI files in one go: paste it into
-Studio's command bar. It also adds the CombatEquip hook to CombatServer.
+`install/install_ui.lua` installs the UI files in one go: paste it into
+Studio's command bar. It patches the combat scripts in place rather than
+replacing them (Fists in WeaponData and WeaponAnims, the CombatEquip hook and
+carry slow in CombatServer, the CombatAction hook in CombatClient), so other
+changes in those scripts are kept. Running it twice is safe.
 
 The file suffixes follow Rojo's conventions, so the folder can later be synced with Rojo.
 
@@ -85,15 +90,37 @@ moving, the guard's stance gives way to the stride and the arms keep the guard;
 when sprinting, one-handed weapons drop into a low carry. Swings play over the
 movement layer, so you can attack on the move.
 
-## Menu, HUD and inventory
+## Menu, characters, HUD and inventory
 
-Characters no longer load on join: a title screen drifts around Hearthholm
-and "Wake" spawns you. The HUD (vitals, ring cracks, call-outs, control hints,
-"entering" title cards for map places, notices) replaces the old debug HUD,
-which is hidden rather than deleted. The inventory is server-owned
-(GameServer): a 24-slot pack and a 9-slot hotbar. Weapons equip through
-`ServerStorage.CombatEquip`, so you can only hold weapons you carry; with the
-inventory installed, CombatServer ignores the old direct "Equip" request.
-Other server scripts can give items with `ServerStorage.GiveItem:Invoke(player, id, count)`.
-The inventory is not saved between sessions yet. The look is defined in
-`ui/DESIGN.md`.
+- **Title menu:** Wake opens the character list (3 slots). An empty slot opens
+  character creation: a name (filtered by Roblox) and one of the four MVP
+  peoples (Human, Dwarf, Vampire, Werewolf; their passives are shown and saved,
+  not yet applied). Play spawns that character. M opens the pause menu:
+  Resume, Characters (back to the list, refused mid-fight), Controls, Settings.
+- **Saving:** DataStore `ElysiumProfiles_v1`, autosave every 60 s and on leave.
+  It only works once the place is published and Studio API access is on;
+  otherwise the menu says saving is off and characters last for the session.
+- **Death:** some of the pack (each stack 35%) drops in a pouch anyone can loot
+  for 2 minutes; the hotbar is kept. When the ring shatters the character is
+  marked Shattered and the player returns to the character list. Restoring a
+  shattered ring (beat a hard boss and survive its timer) is planned, not built.
+- **Carry limit:** 40 + 3 per Fortitude point, plus the best bag carried
+  (Traveler's Satchel +15, Bag of Holding +45). Over the limit you lose 4 speed,
+  over 150% you lose 8. Fortitude is a new attribute (the design doc's six
+  don't include it) and starts at 0 until levelling exists.
+- **Fist style:** pressing the held weapon's key again holsters it and you fight
+  barehanded (jab, cross, hook, two-hand shove finisher, uppercut heavy), but only
+  with the Fist proficiency. In Studio new characters start with it so it can be
+  tested; live servers don't. `ServerStorage.SetProficiency:Invoke(player, "Fist", true)`
+  grants it.
+- **HUD:** numbers on the bars only while hovering the health bar or in combat.
+- **Phone and controller:** the UI scales to the screen and every menu works
+  with a gamepad (gilt selection ring) and touch (tap to pick, tap to place).
+  Phones get on-screen Strike, Heavy, Feint, Block, Dash and Run buttons and
+  Bag / Menu buttons; the vitals move to the top left. Gamepad: RB light,
+  RT heavy, LT feint, LB block/parry, B dash, L3 sprint, DPad left/right weapon,
+  DPad up holster, X use item, Y inventory, DPad down menu.
+
+Hooks for later systems: `ServerStorage.GiveItem:Invoke(player, id, count)`,
+`ServerStorage.SetProficiency`, `ServerStorage.SetAttributePoints(player, "Fortitude", n)`.
+The look is defined in `ui/DESIGN.md`.

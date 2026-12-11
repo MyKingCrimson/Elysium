@@ -125,6 +125,35 @@ end
 local hpBar, hpValue = barBlock(62, "Health", C.Health, 12, 330)
 local poiseBar, poiseValue = barBlock(96, "Poise", C.Poise, 5, 160)
 local resBar, resValue = barBlock(96, "Resolve", C.Resolve, 5, 160, 170)
+local numberLabels = { hpValue, poiseValue, resValue }
+
+-- Numbers show only while the mouse is over the health bar, or in combat
+-- (a fight, a hit or a swing in the last few seconds).
+local COMBAT_LINGER = 6
+local hoverHp = false
+local combatUntil = 0
+local hpHover = UI.new("TextButton", {
+	Name = "HealthHover",
+	BackgroundTransparency = 1,
+	Text = "",
+	Selectable = false,
+	Position = UDim2.fromOffset(0, 58),
+	Size = UDim2.fromOffset(330, 36),
+	Parent = vitals,
+})
+hpHover.MouseEnter:Connect(function() hoverHp = true end)
+hpHover.MouseLeave:Connect(function() hoverHp = false end)
+-- on touch, tapping the bar shows the numbers for a moment
+hpHover.Activated:Connect(function() combatUntil = math.max(combatUntil, os.clock() + 3) end)
+local function markCombat() combatUntil = os.clock() + COMBAT_LINGER end
+local numbersShown = nil
+local function showNumbers(on)
+	if on == numbersShown then return end
+	numbersShown = on
+	for _, l in ipairs(numberLabels) do
+		UI.tween(l, UI.Motion.Fast, { TextTransparency = on and 0 or 1 })
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Combat state and call-outs, centre
@@ -215,12 +244,25 @@ for i, h in ipairs({
 	UI.keycap(h[1], { LayoutOrder = 2, Parent = row })
 end
 local function applyHints()
-	hints.Visible = UI.Settings.ShowHints
+	hints.Visible = UI.Settings.ShowHints and UI.InputMode == "mouse"
 end
 applyHints()
 UI.SettingsChanged:Connect(function(key)
 	if key == "ShowHints" then applyHints() end
 end)
+
+local function applyLayout()
+	if UI.isTouch() then
+		vitals.AnchorPoint = Vector2.new(0, 0)
+		vitals.Position = UDim2.fromOffset(40, 70)
+	else
+		vitals.AnchorPoint = Vector2.new(0, 1)
+		vitals.Position = UDim2.new(0, 40, 1, -36)
+	end
+	applyHints()
+end
+applyLayout()
+UI.InputModeChanged:Connect(applyLayout)
 
 ---------------------------------------------------------------------------
 -- Place title cards, top centre ("entering Hearthholm")
@@ -374,6 +416,10 @@ invRemote.OnClientEvent:Connect(function(event, a, b)
 				if channelToken == token then channel.Visible = false end
 			end)
 		end
+	elseif event == "Lost" then
+		task.delay(1.5, function()
+			showNotice("Dropped where you fell: " .. table.concat(a, ", "))
+		end)
 	elseif event == "UseBroken" then
 		channelToken += 1
 		channel.Visible = false
@@ -386,6 +432,7 @@ end)
 local combatRemote = ReplicatedStorage:WaitForChild("CombatRemote")
 combatRemote.OnClientEvent:Connect(function(event, a, b)
 	local char = player.Character
+	if char and (a == char or b == char) then markCombat() end
 	if event == "Parry" then
 		if a == char then showPopup("PARRY", C.Parry)
 		elseif b == char then showPopup("PARRIED", C.Stagger) end
@@ -403,6 +450,7 @@ end)
 -- Per-frame update
 ---------------------------------------------------------------------------
 local lastCracks = -1
+local lastHp
 RunService.RenderStepped:Connect(function()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -410,6 +458,8 @@ RunService.RenderStepped:Connect(function()
 	if not hum then return end
 
 	local hp, maxHp = hum.Health, math.max(1, hum.MaxHealth)
+	if lastHp and hp < lastHp - 0.01 then markCombat() end
+	lastHp = hp
 	hpBar.set(hp / maxHp)
 	hpValue.Text = ("%d / %d"):format(math.ceil(hp), maxHp)
 	local p, mp = char:GetAttribute("Poise") or 0, char:GetAttribute("MaxPoise") or 100
@@ -420,6 +470,8 @@ RunService.RenderStepped:Connect(function()
 	resValue.Text = tostring(r)
 
 	local state = char:GetAttribute("CombatState") or "idle"
+	if state ~= "idle" then markCombat() end
+	showNumbers(hoverHp or os.clock() < combatUntil)
 	if state == "idle" or state == "windup" or state == "recovery" then
 		stateLabel.Text = ""
 	else
@@ -429,7 +481,8 @@ RunService.RenderStepped:Connect(function()
 
 	local weapon = char:GetAttribute("Weapon")
 	local wdef = weapon and ITEMS.Items[weapon]
-	weaponLabel.Text = string.upper(wdef and wdef.name or "Ringbearer")
+	weaponLabel.Text = string.upper((wdef and wdef.name) or (weapon == "Fists" and "Bare hands") or "Ringbearer")
+	nameLabel.Text = player:GetAttribute("CharacterName") or player.DisplayName
 
 	local cracks = player:GetAttribute("RingCracks") or 0
 	if cracks ~= lastCracks then
