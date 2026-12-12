@@ -56,6 +56,15 @@ local function tooltipFor(s, container, anchor)
 		hint = "Right-click to use"
 	end
 	local stats = weaponStats(def)
+	-- [ElysiumEquip] armor stats and hint
+	if def.stats and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") then
+		for _, k in ipairs({ "Armor", "Poise", "Health", "Resolve", "Ward", "Speed" }) do
+			local v = def.stats[k]
+			if v and v ~= 0 then table.insert(stats, { k, (k == "Speed" and "%+.1f" or "%d"):format(v) }) end
+		end
+		if def.set then table.insert(stats, { "Set", def.set }) end
+		hint = "Right-click to wear  ·  C opens Equipment"
+	end
 	if def.use then
 		table.insert(stats, { "Restores", ("%d health%s"):format(def.use.heal, def.use.over > 0 and (" over %gs"):format(def.use.over) or "") })
 	end
@@ -249,6 +258,17 @@ local panelScale = UI.new("UIScale", { Parent = panel })
 
 -- header
 UI.text("Title", "Inventory", { Position = UDim2.fromOffset(32, 20), Size = UDim2.fromOffset(400, 44), TextSize = 36, Parent = panel })
+-- [ElysiumEquip] Equipment button: swaps to the equipment screen
+UI.button("Equipment", function()
+	local s = player:WaitForChild("PlayerScripts"):FindFirstChild("EquipmentClient")
+	local hook = s and s:FindFirstChild("ToggleEquipment")
+	if hook then hook:Fire() end
+end, {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -300, 0, 24),
+	Size = UDim2.fromOffset(150, 32),
+	Parent = panel,
+}, "ghost")
 UI.text("Label", "Ringbearer  ·  " .. player.DisplayName, {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -32, 0, 34),

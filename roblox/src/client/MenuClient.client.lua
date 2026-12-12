@@ -157,7 +157,11 @@ local side = UI.panel({
 UI.padding(side, 26, 30)
 UI.list(side, 6)
 
+local racePreviewObj -- [ElysiumEquip] body preview in character creation
 local function clearSide()
+	if racePreviewObj then racePreviewObj:destroy() racePreviewObj = nil end
+	local rp = menu:FindFirstChild("RacePreview")
+	if rp then rp:Destroy() end
 	for _, c in ipairs(side:GetChildren()) do
 		if c:IsA("GuiObject") and not string.find(c.Name, "^Tick") then c:Destroy() end
 	end
@@ -466,6 +470,67 @@ function showCreate(slot)
 		end)
 	end
 	paint()
+	-- [ElysiumEquip] skin tone and a live preview of the people's body
+	local RB = require(ReplicatedStorage:WaitForChild("RaceBodies"))
+	local PreviewMod = require(ReplicatedStorage:WaitForChild("CharacterPreview"))
+	local skin = 1
+	spacer(30, 6)
+	UI.text("Label", "Skin", { LayoutOrder = 31, Parent = side })
+	local swatchRow = UI.new("Frame", { LayoutOrder = 32, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 38), Parent = side })
+	UI.list(swatchRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	local buildLabel = UI.text("Caption", "", { LayoutOrder = 33, TextColor3 = C.Accent2, Parent = side })
+	local box3d = UI.panel({
+		Name = "RacePreview",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -700, 0.5, 0),
+		Size = UDim2.fromOffset(380, 620),
+		Parent = menu,
+	})
+	UI.text("Caption", "Drag to turn", { Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(200, 14), ZIndex = 3, Parent = box3d })
+	racePreviewObj = PreviewMod.new(box3d)
+	racePreviewObj:captureWheel(true)
+	local rigShown, tries = nil, 0
+	local function refreshLook()
+		local r = RB.get(chosen)
+		if skin > #r.skins then skin = 1 end
+		for _, ch in ipairs(swatchRow:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+		for i, s in ipairs(r.skins) do
+			local sw = UI.new("TextButton", {
+				LayoutOrder = i, AutoButtonColor = false, Text = "", Size = UDim2.fromOffset(34, 34),
+				BackgroundColor3 = s.color, BorderSizePixel = 0, Parent = swatchRow,
+			})
+			UI.corner(sw, 2)
+			UI.stroke(sw, i == skin and C.AccentHi or C.Line, i == skin and 2 or 1)
+			UI.selectable(sw)
+			sw.Activated:Connect(function()
+				skin = i
+				refreshLook()
+			end)
+		end
+		buildLabel.Text = ("%s  ·  %s  ·  about %.1f m"):format(r.skins[skin].name, r.build, RB.heightStuds(chosen) / 3)
+		if not racePreviewObj then return end
+		local rigs = ReplicatedStorage:FindFirstChild("RaceBodyRigs")
+		local rig = rigs and rigs:FindFirstChild(chosen)
+		if rig then
+			if rigShown ~= chosen then
+				rigShown = chosen
+				racePreviewObj:setModel(rig:Clone())
+			end
+			if racePreviewObj.model then RB.decorate(racePreviewObj.model, chosen, { skin = skin }) end
+		elseif tries < 10 then
+			-- the server is still building the preview bodies
+			tries += 1
+			task.delay(1, function() if racePreviewObj then refreshLook() end end)
+		end
+	end
+	local basePaint = paint
+	paint = function()
+		basePaint()
+		refreshLook()
+	end
+	refreshLook()
 	spacer(40, 6)
 	local err = UI.text("Small", "", { LayoutOrder = 41, TextColor3 = C.Danger, Parent = side })
 	local row = UI.new("Frame", { LayoutOrder = 42, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), Parent = side })
@@ -475,7 +540,7 @@ function showCreate(slot)
 		if busyCreate then return end
 		busyCreate = true
 		err.Text = ""
-		local ok, res = ask("Create", slot, box.Text, chosen)
+		local ok, res = ask("Create", slot, box.Text, chosen, { skin = skin })
 		busyCreate = false
 		if ok then
 			slotsData = res

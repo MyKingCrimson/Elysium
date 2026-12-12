@@ -32,6 +32,8 @@ local RunService = game:GetService("RunService")
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local RACES = require(ReplicatedStorage:WaitForChild("RaceData"))
 local DEF = ITEMS.Items
+-- [ElysiumEquip] race bodies, worn gear and body upgrades
+local EQUIP = require(game:GetService("ServerScriptService"):WaitForChild("EquipmentService"))
 local function isRace(id)
 	return type(id) == "string" and table.find(RACES.Order, id) ~= nil
 end
@@ -134,6 +136,7 @@ local function serialize(profile)
 			out.slots[i] = {
 				name = c.name, race = c.race, created = c.created, cracks = c.cracks, shattered = c.shattered,
 				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
+				equipment = EQUIP.packEquipment(c), body = c.body or {}, look = EQUIP.packLook(c), -- [ElysiumEquip]
 				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
 			}
 		else
@@ -158,6 +161,7 @@ local function deserialize(raw)
 					active = (c.inv and c.inv.active) or 0,
 				},
 			}
+			EQUIP.unpackInto(profile.slots[i], c) -- [ElysiumEquip]
 		else
 			profile.slots[i] = false
 		end
@@ -215,6 +219,7 @@ local function carry(c)
 			end
 		end
 	end
+	load += EQUIP.load(c) -- [ElysiumEquip] worn gear
 	local a = c.attributes or {}
 	local capacity = ITEMS.Carry.Base + (a.Strength or 0) * ITEMS.Carry.PerStrength
 		+ (a.Vigor or 0) * ITEMS.Carry.PerVigor + bagBonus
@@ -253,6 +258,9 @@ end
 local function notify(player, text)
 	invRemote:FireClient(player, "Notice", text)
 end
+
+-- [ElysiumEquip] hand the equipment service the profile functions
+EQUIP.init({ current = current, sync = sync, notify = notify })
 
 local function container(inv, name)
 	if name == "bag" then return inv.bag end
@@ -327,6 +335,7 @@ local function useItem(player, list, i)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (def and hum and hum.Health > 0) then return end
+	if EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]
 	local use = def.use
 	if not use then
 		if s.id == "PathCoin" then
@@ -629,7 +638,7 @@ local function cleanName(player, name)
 end
 
 local function spawnCharacter(player)
-	if player.Parent and current(player) then player:LoadCharacter() end
+	if player.Parent and current(player) then EQUIP.spawn(player) end -- [ElysiumEquip] race body
 end
 
 local function play(player, slot)
@@ -660,7 +669,7 @@ local function toMenu(player)
 	gameRemote:FireClient(player, "ToMenu")
 end
 
-profileRemote.OnServerInvoke = function(player, action, a, b, cc)
+profileRemote.OnServerInvoke = function(player, action, a, b, cc, dd)
 	local entry = profiles[player]
 	if not entry then return false, "Still loading. Try again in a moment." end
 	if action == "Slots" then
@@ -678,6 +687,7 @@ profileRemote.OnServerInvoke = function(player, action, a, b, cc)
 			name = clean, race = race, created = os.time(), cracks = 0, shattered = false, deaths = 0,
 			proficiencies = profs, attributes = { Strength = 0, Vigor = 0 }, inv = newInventory(),
 		}
+		EQUIP.newCharacter(entry.data.slots[slot], dd) -- [ElysiumEquip] skin, starter clothes
 		saveProfile(player)
 		return true, slotsPayload(player)
 	elseif action == "Delete" then
@@ -711,6 +721,7 @@ local function onCharacter(player, char)
 		hum.DisplayName = c.name
 		char:SetAttribute("Race", c.race)
 		sync(player)
+		task.spawn(EQUIP.onCharacter, player, char) -- [ElysiumEquip]
 	end
 	hum.Died:Connect(function()
 		healing[player] = nil

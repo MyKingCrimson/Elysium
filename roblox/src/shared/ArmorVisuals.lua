@@ -1,0 +1,328 @@
+-- Elysium: Ringbearers — draws worn equipment on a character (shared)
+-- Put this ModuleScript in ReplicatedStorage, named "ArmorVisuals".
+--
+-- The server calls apply() on the real character (so everyone sees your
+-- gear); the equipment menu calls it on its preview clone so a change shows
+-- the moment you click, before the server answers.
+--
+-- Every piece is a plain low-poly Part welded to an R15 body part and sized
+-- as a fraction of that part, so the same armor fits a Dwarf, a Human and a
+-- Werewolf without per-race models. Pieces are massless and take no
+-- collision, touch or query, so combat and movement ignore them.
+
+local EQ = require(script.Parent:WaitForChild("EquipmentData"))
+
+local ArmorVisuals = {}
+
+---------------------------------------------------------------------------
+-- CONFIG
+---------------------------------------------------------------------------
+ArmorVisuals.CFG = {
+	ModelName = "ElysiumArmor",
+	-- layering: how much bigger than the body part each layer is
+	Under = 1.04, Pants = 1.07, Chest = 1.12, Boots = 1.13, Gloves = 1.14, Belt = 1.2,
+	Materials = {
+		cloth = Enum.Material.Fabric,
+		leather = Enum.Material.Leather,
+		mail = Enum.Material.DiamondPlate,
+		plate = Enum.Material.Metal,
+	},
+	TrimMaterial = Enum.Material.Metal,
+	RingLight = { Range = 4, Brightness = 0.8 },
+	-- which hand each ring slot sits on, and its knuckle (-1..1 across the hand)
+	RingPlaces = {
+		Ring1 = { hand = "RightHand", x = -0.25 },
+		Ring2 = { hand = "LeftHand", x = 0.25 },
+		Ring3 = { hand = "LeftHand", x = -0.15 },
+		Ring4 = { hand = "RightHand", x = 0.15 },
+		Ring5 = { hand = "LeftHand", x = 0.45 },
+	},
+}
+local CFG = ArmorVisuals.CFG
+
+local function materialOf(style)
+	return CFG.Materials[style or "cloth"] or Enum.Material.Fabric
+end
+
+---------------------------------------------------------------------------
+-- Piece builder
+---------------------------------------------------------------------------
+-- piece(ctx, partName, size (fraction of the part), offset (fraction of
+-- the part's size), color, material, rot (CFrame), name)
+local function piece(ctx, partName, size, offset, color, material, rot, name)
+	local body = ctx.char:FindFirstChild(partName)
+	if not (body and body:IsA("BasePart")) then return nil end
+	local s = body.Size
+	local p = Instance.new("Part")
+	p.Name = name or (ctx.slot .. "_" .. partName)
+	p.Size = Vector3.new(math.max(0.05, s.X * size.X), math.max(0.05, s.Y * size.Y), math.max(0.05, s.Z * size.Z))
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Anchored = false
+	p.Massless = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = ctx.shadows
+	p:SetAttribute("ArmorSlot", ctx.slot)
+	p:SetAttribute("BodyPart", partName)
+	p.CFrame = body.CFrame * CFrame.new(s.X * offset.X, s.Y * offset.Y, s.Z * offset.Z) * (rot or CFrame.identity)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = body
+	w.Part1 = p
+	w.Parent = p
+	p.Parent = ctx.folder
+	return p
+end
+
+local V = Vector3.new
+local function sides(fn)
+	fn("Left", -1)
+	fn("Right", 1)
+end
+
+---------------------------------------------------------------------------
+-- One builder per slot type. look = the item's look table.
+---------------------------------------------------------------------------
+local build = {}
+
+function build.Helmet(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	if look.visor then
+		-- closed plate helm: shell, brow band, visor slit, crest
+		piece(ctx, "Head", V(1.22, 1.18, 1.22), V(0, 0.05, 0), c, m)
+		piece(ctx, "Head", V(1.25, 0.09, 1.25), V(0, 0.22, 0), t, CFG.TrimMaterial)
+		piece(ctx, "Head", V(0.75, 0.06, 0.05), V(0, 0.08, -0.62), Color3.fromHex("#0b0908"), Enum.Material.SmoothPlastic)
+		piece(ctx, "Head", V(0.08, 0.5, 0.05), V(0, -0.2, -0.62), t, CFG.TrimMaterial)
+		if look.crest then
+			piece(ctx, "Head", V(0.14, 0.35, 1.0), V(0, 0.75, 0.05), look.crest, Enum.Material.Fabric)
+		end
+		return
+	end
+	-- open hood / coif: cap, back and cheeks, face left clear
+	piece(ctx, "Head", V(1.2, 0.34, 1.22), V(0, 0.44, 0.02), c, m)
+	piece(ctx, "Head", V(1.2, 1.08, 0.4), V(0, 0.02, 0.42), c, m)
+	sides(function(_, x)
+		piece(ctx, "Head", V(0.16, 0.95, 0.95), V(x * 0.54, 0.02, 0.05), c, m)
+	end)
+	if look.hood then
+		-- a soft point at the back and a trimmed edge round the face
+		piece(ctx, "Head", V(0.5, 0.4, 0.4), V(0, 0.42, 0.6), c, m, CFrame.Angles(math.rad(35), 0, 0))
+		piece(ctx, "Head", V(1.24, 0.06, 0.08), V(0, 0.28, -0.58), t, materialOf("leather"))
+	end
+	if look.coif then
+		-- mail falls to the shoulders; an arming-cap band at the brow
+		piece(ctx, "Head", V(1.45, 0.3, 1.45), V(0, -0.58, 0.05), c, m)
+		piece(ctx, "Head", V(1.24, 0.08, 1.24), V(0, 0.26, 0), t, Enum.Material.Fabric)
+	end
+end
+
+function build.Chest(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	local k = CFG.Chest
+	piece(ctx, "UpperTorso", V(k, 1.05, k + 0.06), V(0, 0, 0), c, m)
+	piece(ctx, "LowerTorso", V(k, 1.0, k + 0.06), V(0, 0, 0), c, m)
+	-- trim along the hem and up the front
+	piece(ctx, "LowerTorso", V(k + 0.02, 0.18, k + 0.08), V(0, -0.45, 0), t, CFG.TrimMaterial)
+	if look.style == "plate" then
+		piece(ctx, "UpperTorso", V(0.08, 0.95, 0.06), V(0, 0, -0.6), t, CFG.TrimMaterial)
+		piece(ctx, "UpperTorso", V(k + 0.03, 0.08, k + 0.09), V(0, 0.48, 0), t, CFG.TrimMaterial)
+	elseif look.style == "leather" then
+		-- side lacing
+		sides(function(_, x)
+			piece(ctx, "UpperTorso", V(0.04, 0.8, 0.5), V(x * 0.56, -0.05, 0), t, materialOf("leather"))
+		end)
+	end
+	if look.style == "mail" or look.style == "plate" then
+		-- skirt over the thighs
+		sides(function(side)
+			piece(ctx, side .. "UpperLeg", V(1.18, 0.42, 1.22), V(0, 0.3, 0), c, m)
+		end)
+	end
+	if look.surcoat then
+		piece(ctx, "UpperTorso", V(0.7, 1.0, 0.04), V(0, -0.02, -0.6), look.surcoat, Enum.Material.Fabric)
+		piece(ctx, "UpperTorso", V(0.7, 1.0, 0.04), V(0, -0.02, 0.6), look.surcoat, Enum.Material.Fabric)
+		piece(ctx, "LowerTorso", V(0.7, 1.4, 0.04), V(0, -0.5, -0.6), look.surcoat, Enum.Material.Fabric)
+	end
+	if look.pauldrons then
+		sides(function(side, x)
+			piece(ctx, side .. "UpperArm", V(1.5, 0.42, 1.45), V(x * 0.08, 0.36, 0), c, m, CFrame.Angles(0, 0, math.rad(x * -12)))
+			piece(ctx, side .. "UpperArm", V(1.55, 0.08, 1.5), V(x * 0.1, 0.16, 0), t, CFG.TrimMaterial, CFrame.Angles(0, 0, math.rad(x * -12)))
+		end)
+	end
+end
+
+function build.Underarmor(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	local k = CFG.Under
+	piece(ctx, "UpperTorso", V(k, 1.02, k + 0.02), V(0, 0, 0), c, m)
+	piece(ctx, "LowerTorso", V(k, 1.0, k + 0.02), V(0, 0, 0), c, m)
+	sides(function(side)
+		piece(ctx, side .. "UpperArm", V(k + 0.03, 1.0, k + 0.03), V(0, 0, 0), c, m)
+		piece(ctx, side .. "LowerArm", V(k + 0.02, 0.85, k + 0.02), V(0, 0.07, 0), c, m)
+	end)
+	if look.quilted then
+		for i = -1, 1 do
+			piece(ctx, "UpperTorso", V(k + 0.01, 0.04, k + 0.03), V(0, i * 0.28, 0), t, m)
+		end
+	end
+end
+
+function build.Belt(ctx, look)
+	local c, t = look.color, look.trim or look.color
+	local k = CFG.Belt
+	piece(ctx, "LowerTorso", V(k, 0.4, k + 0.06), V(0, 0.15, 0), c, materialOf("leather"))
+	piece(ctx, "LowerTorso", V(0.2, 0.5, 0.06), V(0, 0.15, -0.64), t, CFG.TrimMaterial)
+	if look.tassel then
+		piece(ctx, "LowerTorso", V(0.08, 1.2, 0.06), V(-0.35, -0.5, -0.62), look.tassel, Enum.Material.Fabric)
+	end
+end
+
+function build.Gloves(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	local k = CFG.Gloves
+	sides(function(side)
+		piece(ctx, side .. "Hand", V(k, k, k), V(0, 0, 0), c, m)
+		piece(ctx, side .. "LowerArm", V(k + 0.04, 0.42, k + 0.04), V(0, -0.3, 0), c, m)
+		piece(ctx, side .. "LowerArm", V(k + 0.07, 0.08, k + 0.07), V(0, -0.1, 0), t, CFG.TrimMaterial)
+		if look.style == "plate" then
+			piece(ctx, side .. "Hand", V(k + 0.04, 0.3, 0.3), V(0, -0.15, -0.45), t, CFG.TrimMaterial)
+		end
+	end)
+end
+
+function build.Pants(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	local k = CFG.Pants
+	piece(ctx, "LowerTorso", V(k, 1.02, k + 0.02), V(0, 0, 0), c, m)
+	sides(function(side)
+		piece(ctx, side .. "UpperLeg", V(k, 1.02, k + 0.02), V(0, 0, 0), c, m)
+		piece(ctx, side .. "LowerLeg", V(k - 0.01, 1.0, k), V(0, 0, 0), c, m)
+		-- knee: leather patch, or a plate poleyn
+		local knee = look.style == "plate" and V(0.75, 0.3, 0.3) or V(0.6, 0.25, 0.1)
+		piece(ctx, side .. "LowerLeg", knee, V(0, 0.42, -0.55), t, look.style == "plate" and CFG.TrimMaterial or materialOf("leather"))
+	end)
+end
+
+function build.Boots(ctx, look)
+	local m, c, t = materialOf(look.style), look.color, look.trim or look.color
+	local k = CFG.Boots
+	sides(function(side)
+		piece(ctx, side .. "Foot", V(k, k + 0.05, k - 0.02), V(0, 0.02, 0), c, m)
+		piece(ctx, side .. "LowerLeg", V(k, 0.55, k), V(0, -0.23, 0), c, m)
+		piece(ctx, side .. "LowerLeg", V(k + 0.03, 0.07, k + 0.03), V(0, 0.04, 0), t, look.style == "plate" and CFG.TrimMaterial or m)
+		if look.greaves or look.style == "plate" then
+			piece(ctx, side .. "LowerLeg", V(0.6, 0.7, 0.12), V(0, -0.05, -0.6), t, CFG.TrimMaterial)
+		end
+	end)
+end
+
+local function buildRing(ctx, slotId, def)
+	local place = CFG.RingPlaces[slotId]
+	if not place then return end
+	local look = def.look or {}
+	local band = piece(ctx, place.hand, V(0.3, 0.12, 1.12), V(place.x, -0.28, 0), look.color or Color3.new(0.6, 0.6, 0.6), CFG.TrimMaterial, nil, slotId)
+	if look.gem then
+		local gem = piece(ctx, place.hand, V(0.22, 0.14, 0.22), V(place.x, -0.28, -0.6), look.gem,
+			look.glow and Enum.Material.Neon or Enum.Material.Glass, nil, slotId .. "Gem")
+		if gem and look.glow then
+			local light = Instance.new("PointLight")
+			light.Color = look.color or look.gem
+			light.Range = CFG.RingLight.Range
+			light.Brightness = CFG.RingLight.Brightness
+			light.Shadows = false
+			light.Parent = gem
+		end
+	end
+	if band and def.locked then band:SetAttribute("Locked", true) end
+end
+
+local function buildAccessory(ctx, def)
+	local look = def.look or {}
+	local c, t = look.color, look.trim or look.color
+	if look.kind == "cloak" then
+		local torso = ctx.char:FindFirstChild("UpperTorso")
+		local lower = ctx.char:FindFirstChild("LowerTorso")
+		local leg = ctx.char:FindFirstChild("LeftUpperLeg")
+		if not (torso and lower and leg) then return end
+		-- a rigid fall from the shoulders to the knees, flaring a little
+		local drop = (torso.Size.Y + lower.Size.Y + leg.Size.Y * 0.95) / torso.Size.Y
+		piece(ctx, "UpperTorso", V(1.25, drop, 0.1), V(0, 0.5 - drop / 2, 0.62), c, Enum.Material.Fabric, CFrame.Angles(math.rad(-5), 0, 0))
+		piece(ctx, "UpperTorso", V(1.3, 0.22, 0.5), V(0, 0.45, 0.4), c, Enum.Material.Fabric) -- folded collar
+		sides(function(_, x)
+			piece(ctx, "UpperTorso", V(0.12, 0.12, 0.08), V(x * 0.45, 0.38, -0.58), t, CFG.TrimMaterial)
+		end)
+	elseif look.kind == "pendant" then
+		piece(ctx, "UpperTorso", V(0.5, 0.04, 0.05), V(0, 0.32, -0.6), t, CFG.TrimMaterial, CFrame.Angles(0, 0, 0))
+		piece(ctx, "UpperTorso", V(0.11, 0.17, 0.08), V(0, 0.12, -0.62), c, Enum.Material.Glass)
+	elseif look.kind == "charm" then
+		piece(ctx, "LowerTorso", V(0.04, 0.9, 0.05), V(0.5, -0.3, -0.5), t, materialOf("leather"))
+		piece(ctx, "LowerTorso", V(0.07, 0.45, 0.1), V(0.5, -0.85, -0.5), c, Enum.Material.SmoothPlastic)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Hair under a helmet
+---------------------------------------------------------------------------
+local function isHair(acc)
+	local ok, t = pcall(function() return acc.AccessoryType end)
+	return not ok or t == Enum.AccessoryType.Hair or t == Enum.AccessoryType.Unknown
+end
+
+function ArmorVisuals.setHairHidden(char, hidden)
+	for _, acc in ipairs(char:GetChildren()) do
+		if acc:IsA("Accessory") and isHair(acc) then
+			for _, p in ipairs(acc:GetDescendants()) do
+				if p:IsA("BasePart") then
+					if p:GetAttribute("BaseTransparency") == nil then p:SetAttribute("BaseTransparency", p.Transparency) end
+					p.Transparency = hidden and 1 or p:GetAttribute("BaseTransparency")
+				end
+			end
+		end
+	end
+end
+
+-- Should hair show? The player's choice wins; otherwise the helmet's default.
+function ArmorVisuals.hairHidden(equipment, look)
+	local helm = EQ.itemAt(equipment, "Helmet")
+	if not helm then return false end
+	if look and type(look.hideHair) == "boolean" then return look.hideHair end
+	return helm.hidesHair == true
+end
+
+---------------------------------------------------------------------------
+-- Draw everything worn. equipment = { [slotId] = { id = } | false }.
+-- opts.shadows: cast shadows (off in the preview's viewport)
+---------------------------------------------------------------------------
+function ArmorVisuals.apply(char, equipment, look, opts)
+	opts = opts or {}
+	local old = char:FindFirstChild(CFG.ModelName)
+	if old then old:Destroy() end
+	if not char:FindFirstChild("UpperTorso") then
+		warn("ArmorVisuals: " .. char.Name .. " is not an R15 body; armor not drawn")
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = CFG.ModelName
+	local ctx = { char = char, folder = model, slot = "", shadows = opts.shadows ~= false }
+	for _, s in ipairs(EQ.Slots) do
+		local def = EQ.itemAt(equipment, s.id)
+		if def then
+			ctx.slot = s.id
+			if s.type == "Ring" then
+				buildRing(ctx, s.id, def)
+			elseif s.type == "Accessory" then
+				buildAccessory(ctx, def)
+			elseif build[s.type] and def.look then
+				build[s.type](ctx, def.look)
+			end
+		end
+	end
+	model.Parent = char
+	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	return model
+end
+
+return ArmorVisuals
