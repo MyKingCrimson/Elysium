@@ -234,7 +234,7 @@ after editing `src` with `python3 roblox/install/make_installers.py`.
   minutes and blending over 2.5-5 minutes. Each drives `workspace.GlobalWind`
   (grass, clouds, particles and trees move together), cloud cover and colour,
   light, atmosphere, rain amount and lightning. Rain falls only around the
-  camera and stops at roofs; above 900 studs it snows. The ground gets wet
+  camera and stops at roofs; above 670 studs or over snowy ground it snows. The ground gets wet
   (darker terrain, more sheen, puddles in flat low spots) and dries over time.
   Storms throw lightning: a sky flash, a bolt when near, thunder delayed by
   distance.

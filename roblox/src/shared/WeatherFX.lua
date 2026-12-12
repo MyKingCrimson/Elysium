@@ -45,7 +45,8 @@ local CFG = {
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 900, -- camera height above which rain falls as snow
+	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
 	-- lightning
@@ -179,9 +180,30 @@ local function splashAt(pos)
 	end
 end
 
+-- Snow where the ground is snowy too (snow pines of Beleth, frosted peaks
+-- below the snow line): white, unsaturated ground or Snow/Glacier material.
+local snowGround, snowCheckAt = false, 0
+local function overSnow(cam)
+	local now = os.clock()
+	if now < snowCheckAt then return snowGround end
+	snowCheckAt = now + CFG.SnowGroundCheck
+	local hit = workspace:Raycast(cam, Vector3.new(0, -400, 0), rayParams)
+	snowGround = false
+	if hit then
+		if hit.Material == Enum.Material.Snow or hit.Material == Enum.Material.Glacier then
+			snowGround = true
+		elseif hit.Instance:IsA("BasePart") then
+			local c = hit.Instance.Color
+			local lo, hi = math.min(c.R, c.G, c.B), math.max(c.R, c.G, c.B)
+			snowGround = lo > 0.78 and hi - lo < 0.12
+		end
+	end
+	return snowGround
+end
+
 local rainParts, rainCFs = {}, {}
 local function stepRain(dt, w, cam)
-	local snowing = cam.Y > CFG.SnowLine
+	local snowing = cam.Y > CFG.SnowLine or (w.Rain > 0 and overSnow(cam))
 	local want = math.floor(#drops * math.clamp(w.Rain, 0, 1))
 	local fallV = snowing and CFG.SnowSpeed or CFG.RainSpeed
 	local vel = Vector3.new(0, -fallV, 0) + wind * (snowing and 0.6 or CFG.RainWindLean)
