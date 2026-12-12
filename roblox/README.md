@@ -187,3 +187,68 @@ is unchanged.
 - **Needs:** EditableMesh. It works in Studio; for a published game Roblox may ask
   for the Editable APIs to be allowed in the experience settings (and an
   ID-verified owner). Without it the sea falls back to the flat plates, still tidal.
+
+## Day and night, dawn fog, weather
+
+Install with `install/install_world.lua` (paste into the command bar, Ctrl+Enter).
+It installs the modules below and the updated grass. Rebuild the installers
+after editing `src` with `python3 roblox/install/make_installers.py`.
+
+| File | Goes in Studio at |
+| --- | --- |
+| `src/shared/WorldTime.lua` | ReplicatedStorage.WorldTime (ModuleScript): the clock, moon phases, events |
+| `src/shared/WeatherData.lua` | ReplicatedStorage.WeatherData (ModuleScript): weather states and blending |
+| `src/shared/SkySystem.lua` | ReplicatedStorage.SkySystem (ModuleScript, client): suns, moon, lighting, clouds |
+| `src/shared/DawnFog.lua` | ReplicatedStorage.DawnFog (ModuleScript, client): low dawn fog |
+| `src/shared/WeatherFX.lua` | ReplicatedStorage.WeatherFX (ModuleScript, client): wind, rain, lightning, puddles, tree sway |
+| `src/server/WeatherService.lua` | ServerScriptService.WeatherService (ModuleScript): weather state machine |
+| `src/server/WorldServer.server.lua` | ServerScriptService.WorldServer (Script): starts clock and weather, test hooks |
+| `src/client/WorldClient.client.lua` | StarterPlayerScripts.WorldClient (LocalScript): starts the client side |
+
+- **Clock:** one cycle is 75 real minutes. Day (06:00-18:00) takes 45 minutes,
+  night (18:00-06:00) 30. The server publishes only a start time and a speed
+  (`WT_Epoch`, `WT_Scale` attributes on ReplicatedStorage); every client
+  works out the same time from the server clock, so nothing is sent per frame.
+  `WorldTime.clock()`, `WorldTime.state()`, `WorldTime.on("FullMoon", fn)`
+  (also `DayStarted`, `NightStarted`, `FullMoonEnded`, `HourChanged`,
+  `PhaseChanged`); `ReplicatedStorage.WorldEvents.FullMoon` is a BindableEvent
+  for scripts that don't require the module.
+- **Directions:** north is -Z, east is +X (the map image's top is north).
+  `Lighting.GeographicLatitude` is 23. At start the client measures Roblox's
+  own sun path, prints where it rises, and nudges `Lighting.ClockTime` so the
+  sun meets the horizon at exactly 06:00 and 18:00 game time.
+- **Suns:** the red giant is the Roblox sun (light, shadows) with a large
+  orange-red disc drawn over it; light is warm, softer and a little dimmer.
+  The blue dwarf is a small, very bright billboard on a tilted orbit that rises
+  20 game minutes before the red giant and sets 20 after it; while it is up
+  alone the light turns blue.
+- **Moon:** larger than normal, four nights: crescent, half, gibbous, full.
+  Night light grows with the phase. The phases are drawn on an EditableImage
+  (same permission as the water). Without it the Sky moon is used, and
+  `SkySystem.CFG.Moon.Textures` can hold four uploaded phase textures.
+- **Dawn fog (05:00-07:30):** atmosphere haze plus a capped pool of slow
+  particle boxes lying on the ground around the player, waist high at most,
+  thicker in valleys and near water, thicker after a rainy day, lifting as the
+  suns climb.
+- **Weather:** Clear, Cloudy, Overcast, Rain, Storm, Fog, each lasting a few
+  minutes and blending over 2.5-5 minutes. Each drives `workspace.GlobalWind`
+  (grass, clouds, particles and trees move together), cloud cover and colour,
+  light, atmosphere, rain amount and lightning. Rain falls only around the
+  camera and stops at roofs; above 900 studs it snows. The ground gets wet
+  (darker terrain, more sheen, puddles in flat low spots) and dries over time.
+  Storms throw lightning: a sky flash, a bolt when near, thunder delayed by
+  distance.
+- **Trees:** models tagged `WindTree` sway with the wind near the player. Put
+  the model's pivot at the trunk base; parts with attribute `Foliage = true`
+  (or named Leaves/Crown/Canopy/Foliage) sway further.
+- **Cities:** set `Lighting:SetAttribute("SkyOverride", true)` on the client
+  to keep a city's own light; the sky leaves Lighting alone until it is cleared.
+- **Sound:** hooks only (`WeatherFX.CFG.Sounds`), off until sound ids are set.
+- **Grass:** `GlobalWind` now comes from the weather. Grass strength is 1 at
+  16 studs/s and up to 2 in storms. About 4.5% of blades carry a flower head.
+  Terrain grass decoration is turned on as the cheap base layer.
+
+Testing from the command bar (Server view during Play):
+`game.ServerStorage.SetClock:Invoke(5)`, `SetTimeScale:Invoke(30)`,
+`SetMoonPhase:Invoke(4)`, `SetWeather:Invoke("Storm")` (add `, true` to switch
+at once), `SetWetness:Invoke(1)`.
