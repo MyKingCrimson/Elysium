@@ -394,9 +394,9 @@ put(RS,"SkySystem","ModuleScript",[=====[
 --     Lighting.ClockTime is nudged so the real Roblox sun touches the horizon
 --     exactly at 06:00 and 18:00 game time, whatever the latitude does.
 --   * Red giant: the real Roblox sun (light and shadows). Its disc is drawn
---     large and orange-red by a billboard that sits on the sun's direction.
+--     large and orange-red by a screen-space disc on the sun's direction.
 --     Lighting is warm and a little softer and dimmer than a normal sun.
---   * Blue dwarf: a visual-only billboard, small and very bright blue-white.
+--   * Blue dwarf: a visual-only sky disc, small and very bright blue-white.
 --     It rises CFG.BlueDwarf.Lead game minutes before the red giant and sets
 --     the same time after it, on a slightly tilted orbit. While it is up alone
 --     the world takes a cool blue tint ("blue hour").
@@ -412,6 +412,7 @@ put(RS,"SkySystem","ModuleScript",[=====[
 --   Lighting:SetAttribute("SkyOverride", true) on the client; this module then
 --   leaves Lighting, Atmosphere and the clock alone until it is cleared.
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local AssetService = game:GetService("AssetService")
@@ -423,7 +424,7 @@ local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local Sky = {}
 
 local CFG = {
-	BodyDistance = 3000, -- studs from the camera the sky billboards sit at
+	BodyDistance = 3000, -- studs a hill or building can hide a sky disc from
 	ShadowSoftness = 0.45, -- red giant: softer shadows than a normal sun
 	SpecularBase = 0.3, -- Lighting.EnvironmentSpecularScale when dry
 	SpecularWet = 0.65, -- added when the ground is soaked (wet sheen)
@@ -613,39 +614,32 @@ local function blueDirAt(g)
 end
 
 ---------------------------------------------------------------------------
--- Billboards
+-- Sky discs
+-- Drawn in screen space (a ScreenGui behind all other UI) at the projected
+-- direction of each body. 3D billboards out at sky distance get swallowed by
+-- the Atmosphere (they turned into dark grey discs in testing); screen-space
+-- discs are never fogged. A ray towards each body hides it behind hills and
+-- buildings, with a short fade so it doesn't pop.
 ---------------------------------------------------------------------------
 local bodies = {}
-
-local function studsFor(deg)
-	return 2 * CFG.BodyDistance * math.tan(math.rad(deg) / 2)
-end
+local screen -- the ScreenGui
+local occParams = RaycastParams.new()
+occParams.FilterType = Enum.RaycastFilterType.Exclude
+occParams.IgnoreWater = true
 
 local function makeBody(name, deg, scale, brightness)
-	local anchor = Instance.new("Part")
-	anchor.Name = name
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.CastShadow = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.new(1, 1, 1)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Disc"
-	gui.LightInfluence = 0
-	gui.Brightness = brightness
-	gui.AlwaysOnTop = false
-	gui.MaxDistance = math.huge
-	local s = studsFor(deg) * scale
-	gui.Size = UDim2.fromScale(s, s)
-	gui.Parent = anchor
-	local b = { anchor = anchor, gui = gui, layers = {}, scale = scale, deg = deg }
+	local gui = Instance.new("Frame")
+	gui.Name = name
+	gui.AnchorPoint = Vector2.new(0.5, 0.5)
+	gui.BackgroundTransparency = 1
+	gui.BorderSizePixel = 0
+	gui.Visible = false
+	local b = { gui = gui, layers = {}, scale = scale, deg = deg, occ = 1, brightness = brightness }
 	bodies[name] = b
 	return b
 end
 
--- A soft disc: a circle of the given fraction of the billboard.
+-- A soft disc: a circle of the given fraction of the body's frame.
 local function addLayer(b, frac, color, transparency)
 	local f = Instance.new("Frame")
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -664,6 +658,7 @@ end
 
 local function setFade(b, visible)
 	-- visible 0..1; layers fade towards fully transparent
+	visible *= b.occ
 	if b.lastFade and math.abs(b.lastFade - visible) < 0.004 then return end
 	b.lastFade = visible
 	for _, l in ipairs(b.layers) do
@@ -672,11 +667,26 @@ local function setFade(b, visible)
 	if b.image then
 		b.image.ImageTransparency = 1 - visible
 	end
-	b.gui.Enabled = visible > 0.01
+	b.shown = visible > 0.01
 end
 
-local function placeBody(b, camPos, dir)
-	b.anchor.CFrame = CFrame.new(camPos + dir * CFG.BodyDistance)
+local function placeBody(b, cam, dir, dt)
+	local camPos = cam.CFrame.Position
+	local vp = cam.ViewportSize
+	local pt = cam:WorldToViewportPoint(camPos + dir * 1000)
+	local px = vp.Y * (b.deg * b.scale) / cam.FieldOfView
+	local margin = px / 2
+	local inView = pt.Z > 0 and pt.X > -margin and pt.X < vp.X + margin and pt.Y > -margin and pt.Y < vp.Y + margin
+	-- hidden behind the world?
+	local target = 1
+	if inView and b.shown ~= false then
+		local hit = workspace:Raycast(camPos, dir * CFG.BodyDistance, occParams)
+		if hit then target = 0 end
+	end
+	b.occ += (target - b.occ) * math.min(1, dt * 10)
+	b.gui.Position = UDim2.fromOffset(pt.X, pt.Y)
+	b.gui.Size = UDim2.fromOffset(px, px)
+	b.gui.Visible = inView and b.shown ~= false and b.occ > 0.01
 end
 
 ---------------------------------------------------------------------------
@@ -812,23 +822,27 @@ local function ensureObjects()
 end
 
 local function buildBodies()
-	folder = Instance.new("Folder")
-	folder.Name = "SkyBodies"
-	folder.Parent = workspace.CurrentCamera
+	screen = Instance.new("ScreenGui")
+	screen.Name = "SkyBodies"
+	screen.IgnoreGuiInset = true
+	screen.ResetOnSpawn = false
+	screen.DisplayOrder = -100 -- behind every other interface
+	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	folder = screen
 
 	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
 	addLayer(r, 1, CFG.RedGiant.Glow, 0.93) -- wide halo
 	addLayer(r, 0.6, CFG.RedGiant.Glow, 0.8)
 	addLayer(r, 0.42, CFG.RedGiant.Glow, 0.55)
 	r.core = addLayer(r, 1 / 3.2, CFG.RedGiant.Core, 0)
-	r.anchor.Parent = folder
+	r.gui.Parent = screen
 
 	local b = makeBody("BlueDwarf", CFG.BlueDwarf.AngularSize, 8, CFG.BlueDwarf.Brightness)
 	addLayer(b, 1, CFG.BlueDwarf.Glow, 0.9)
 	addLayer(b, 0.45, CFG.BlueDwarf.Glow, 0.7)
 	addLayer(b, 0.24, CFG.BlueDwarf.Glow, 0.35)
 	addLayer(b, 1 / 8, CFG.BlueDwarf.Core, 0)
-	b.anchor.Parent = folder
+	b.gui.Parent = screen
 
 	local m = makeBody("Moon", CFG.Moon.AngularSize, 2.2, CFG.Moon.Brightness)
 	addLayer(m, 1, Color3.fromRGB(180, 196, 230), 0.94)
@@ -840,7 +854,7 @@ local function buildBodies()
 	img.BackgroundTransparency = 1
 	img.Parent = m.gui
 	m.image = img
-	m.anchor.Parent = folder
+	m.gui.Parent = screen
 end
 
 local function applyMoonPhase(phase)
@@ -866,7 +880,6 @@ end
 local function step(dt)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
-	local camPos = cam.CFrame.Position
 	local st = WorldTime.state()
 	local w = WeatherData.current()
 	local override = Lighting:GetAttribute("SkyOverride") == true
@@ -905,14 +918,14 @@ local function step(dt)
 	-- bodies
 	local visible = w.Sun * (1 - math.clamp(addDensity * 1.4, 0, 0.85))
 	local r = bodies.RedGiant
-	placeBody(r, camPos, redDir)
+	placeBody(r, cam, redDir, dt)
 	r.core.BackgroundColor3 = CFG.RedGiant.HorizonCore:Lerp(CFG.RedGiant.Core, smoothstep(0, 0.35, redDir.Y))
 	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
 	local b = bodies.BlueDwarf
-	placeBody(b, camPos, blueDir)
+	placeBody(b, cam, blueDir, dt)
 	setFade(b, visible * smoothstep(-0.05, 0.01, blueDir.Y))
 	local m = bodies.Moon
-	placeBody(m, camPos, moonDir)
+	placeBody(m, cam, moonDir, dt)
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
 
@@ -997,6 +1010,21 @@ function Sky.start()
 		while started do
 			task.wait(10)
 			scanMapClouds()
+		end
+	end)
+	-- the sky discs are hidden by the world, not by people, grass, rain or fog
+	task.spawn(function()
+		while started do
+			local list = {}
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr.Character then table.insert(list, plr.Character) end
+			end
+			for _, n in ipairs({ "ClientGrass", "ClientWeather", "ClientDawnFog" }) do
+				local f = workspace:FindFirstChild(n)
+				if f then table.insert(list, f) end
+			end
+			occParams.FilterDescendantsInstances = list
+			task.wait(1)
 		end
 	end)
 	RunService:BindToRenderStep("ElysiumSky", Enum.RenderPriority.Camera.Value + 2, step)
@@ -1352,9 +1380,9 @@ local CFG = {
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
-	DropSize = Vector3.new(0.07, 1.9, 0.07),
+	DropSize = Vector3.new(0.09, 2.4, 0.09),
 	DropColor = Color3.fromRGB(196, 210, 228),
-	DropTransparency = 0.55,
+	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
 	SnowLine = 900, -- camera height above which rain falls as snow

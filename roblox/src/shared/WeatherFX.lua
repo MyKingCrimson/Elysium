@@ -40,9 +40,9 @@ local CFG = {
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
-	DropSize = Vector3.new(0.07, 1.9, 0.07),
+	DropSize = Vector3.new(0.09, 2.4, 0.09),
 	DropColor = Color3.fromRGB(196, 210, 228),
-	DropTransparency = 0.55,
+	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
 	SnowLine = 900, -- camera height above which rain falls as snow
