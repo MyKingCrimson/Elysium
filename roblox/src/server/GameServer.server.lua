@@ -136,6 +136,7 @@ local function serialize(profile)
 			out.slots[i] = {
 				name = c.name, race = c.race, created = c.created, cracks = c.cracks, shattered = c.shattered,
 				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
+				styles = c.styles, -- [ElysiumFight]
 				equipment = EQUIP.packEquipment(c), body = c.body or {}, look = EQUIP.packLook(c), -- [ElysiumEquip]
 				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
 			}
@@ -155,6 +156,7 @@ local function deserialize(raw)
 				name = c.name or "Ringbearer", race = isRace(c.race) and c.race or "Human",
 				created = c.created or os.time(), cracks = c.cracks or 0, shattered = c.shattered or false,
 				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Strength = 0, Vigor = 0 },
+				styles = type(c.styles) == "table" and c.styles or {}, -- [ElysiumFight]
 				inv = {
 					bag = unpackList(c.inv and c.inv.bag, ITEMS.BagSize),
 					bar = unpackList(c.inv and c.inv.bar, ITEMS.BarSize),
@@ -262,6 +264,10 @@ end
 -- [ElysiumEquip] hand the equipment service the profile functions
 EQUIP.init({ current = current, sync = sync, notify = notify })
 
+-- [ElysiumFight] fighting styles saved per character; bandages treat hurt limbs
+local LIMBS = require(game:GetService("ServerScriptService"):WaitForChild("LimbService"))
+require(game:GetService("ServerScriptService"):WaitForChild("StyleService")).init({ current = current, notify = notify })
+
 local function container(inv, name)
 	if name == "bag" then return inv.bag end
 	if name == "bar" then return inv.bar end
@@ -356,7 +362,7 @@ local function useItem(player, list, i)
 		notify(player, ("%s is not ready."):format(def.name))
 		return
 	end
-	if hum.Health >= hum.MaxHealth then
+	if hum.Health >= hum.MaxHealth and not LIMBS.isHurt(char) then -- [ElysiumFight] hurt limbs count
 		notify(player, "You are not hurt.")
 		return
 	end
@@ -367,6 +373,7 @@ local function useItem(player, list, i)
 
 	if (use.over or 0) <= 0 then
 		hum.Health = math.min(hum.MaxHealth, hum.Health + use.heal)
+		LIMBS.treat(char, use.heal) -- [ElysiumFight]
 		invRemote:FireClient(player, "Used", s.id, 0)
 		return
 	end
@@ -387,6 +394,7 @@ local function useItem(player, list, i)
 				return
 			end
 			hum.Health = math.min(hum.MaxHealth, hum.Health + per)
+			LIMBS.treat(char, per) -- [ElysiumFight]
 			last = hum.Health
 		end
 	end)
