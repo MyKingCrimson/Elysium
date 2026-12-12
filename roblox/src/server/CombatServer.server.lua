@@ -264,12 +264,27 @@ local function damagePoise(f, amount)
 	return f.poise <= 0
 end
 
+-- [ElysiumFight] no player-vs-player hits inside parts tagged NoPvP (the Gilded Path);
+-- dummies and mobs can still be hit there
+local CollectionService = game:GetService("CollectionService")
+local function inNoPvP(pos)
+	for _, part in ipairs(CollectionService:GetTagged("NoPvP")) do
+		if part:IsA("BasePart") then
+			local p = part.CFrame:PointToObjectSpace(pos)
+			local h = part.Size / 2
+			if math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then return true end
+		end
+	end
+	return false
+end
+
 local function findTargets(attacker, range, cone)
 	local results = {}
 	local origin = attacker.root.Position
 	local look = attacker.root.CFrame.LookVector
 	for char, f in pairs(fighters) do
-		if f ~= attacker and char.Parent and f.state ~= "dead" then
+		if f ~= attacker and char.Parent and f.state ~= "dead"
+			and not (f.player and attacker.player and (inNoPvP(f.root.Position) or inNoPvP(attacker.root.Position))) then -- [ElysiumFight]
 			local offset = f.root.Position - origin
 			local flat = Vector3.new(offset.X, 0, offset.Z)
 			if flat.Magnitude <= range and (flat.Magnitude < 1 or flat.Unit:Dot(look) > cone) then

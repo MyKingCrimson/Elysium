@@ -98,6 +98,27 @@ patch(*CS, "CombatServer: hurt core steadies slower", '"PoiseRegenMul"',
       "f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * dt)",
       'f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt) -- ' + TAG)
 
+patch(*CS, "CombatServer: no PvP on the Gilded Path", "inNoPvP",
+      "local function findTargets(attacker, range, cone)\n",
+      "-- " + TAG + " no player-vs-player hits inside parts tagged NoPvP (the Gilded Path);\n"
+      "-- dummies and mobs can still be hit there\n"
+      'local CollectionService = game:GetService("CollectionService")\n'
+      "local function inNoPvP(pos)\n"
+      '\tfor _, part in ipairs(CollectionService:GetTagged("NoPvP")) do\n'
+      '\t\tif part:IsA("BasePart") then\n'
+      "\t\t\tlocal p = part.CFrame:PointToObjectSpace(pos)\n"
+      "\t\t\tlocal h = part.Size / 2\n"
+      "\t\t\tif math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then return true end\n"
+      "\t\tend\n"
+      "\tend\n"
+      "\treturn false\n"
+      "end\n\n"
+      "local function findTargets(attacker, range, cone)\n")
+patch(*CS, "CombatServer: skip PvP targets in no-PvP zones", "attacker.player and (inNoPvP",
+      'if f ~= attacker and char.Parent and f.state ~= "dead" then',
+      'if f ~= attacker and char.Parent and f.state ~= "dead"\n'
+      '\t\t\tand not (f.player and attacker.player and (inNoPvP(f.root.Position) or inNoPvP(attacker.root.Position))) then -- ' + TAG)
+
 # --- CombatClient ------------------------------------------------------------
 CC = ("StarterPlayerScripts", "CombatClient", "client/CombatClient.client.lua")
 patch(*CC, "CombatClient: require layers and styles", "CharacterLayers",

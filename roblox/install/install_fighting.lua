@@ -2116,6 +2116,25 @@ patch("ServerScriptService", "CombatServer", [==[CombatServer: combo length from
 patch("ServerScriptService", "CombatServer", [==[CombatServer: feint window from the style]==], [==[styledWeapon(f).Light.Windup]==], [==[WEAPONS[f.weapon].Light.Windup]==], [==[styledWeapon(f).Light.Windup]==], false)
 patch("ServerScriptService", "CombatServer", [==[CombatServer: hurt torso breathes slower]==], [==["ResolveRegenMul"]==], [==[f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * dt)]==], [==[f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("ResolveRegenMul") or 1) * dt) -- [ElysiumFight]]==], false)
 patch("ServerScriptService", "CombatServer", [==[CombatServer: hurt core steadies slower]==], [==["PoiseRegenMul"]==], [==[f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * dt)]==], [==[f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt) -- [ElysiumFight]]==], false)
+patch("ServerScriptService", "CombatServer", [==[CombatServer: no PvP on the Gilded Path]==], [==[inNoPvP]==], [==[local function findTargets(attacker, range, cone)
+]==], [==[-- [ElysiumFight] no player-vs-player hits inside parts tagged NoPvP (the Gilded Path);
+-- dummies and mobs can still be hit there
+local CollectionService = game:GetService("CollectionService")
+local function inNoPvP(pos)
+	for _, part in ipairs(CollectionService:GetTagged("NoPvP")) do
+		if part:IsA("BasePart") then
+			local p = part.CFrame:PointToObjectSpace(pos)
+			local h = part.Size / 2
+			if math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then return true end
+		end
+	end
+	return false
+end
+
+local function findTargets(attacker, range, cone)
+]==], false)
+patch("ServerScriptService", "CombatServer", [==[CombatServer: skip PvP targets in no-PvP zones]==], [==[attacker.player and (inNoPvP]==], [==[if f ~= attacker and char.Parent and f.state ~= "dead" then]==], [==[if f ~= attacker and char.Parent and f.state ~= "dead"
+			and not (f.player and attacker.player and (inNoPvP(f.root.Position) or inNoPvP(attacker.root.Position))) then -- [ElysiumFight]]==], false)
 patch("StarterPlayerScripts", "CombatClient", [==[CombatClient: require layers and styles]==], [==[CharacterLayers]==], [==[local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
 ]==], [==[local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
 -- [ElysiumFight] hit reactions / hurt poses (ConditionClient) and fighting styles
