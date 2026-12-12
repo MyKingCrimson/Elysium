@@ -209,3 +209,49 @@ Preview pictures without Studio: `lune run tools/dump_parts.luau` dumps the part
 `tools/render_blender.py` renders them in Blender (Cycles, real light and shadows; views
 are given as `name:cx,cy,cz:tx,ty,tz:lens` in Roblox coordinates). `tools/render_preview.py`
 is the older, rougher renderer.
+
+## Quality check
+
+`lune run roblox/map/tools/audit.luau report.txt` builds the map in memory and checks it:
+parts Studio would clamp (over 2,048 studs) or that are unanchored; groups of parts that
+touch nothing that reaches the ground (floating); road segments the terrain pokes through
+or that hang over it; trees that float. It prints a summary and writes each finding, with
+coordinates, to the report. `tools/audit_dump.luau parts.tsv` dumps every part (path,
+CFrame, size, collision, material) as a table for other checks. Expected leftovers: boats,
+buoys and the Swampborn wharf (they float on water), lit windows on domes, and the Fey
+Stair (it goes down into the ground on purpose).
+
+What the first run found and what changed (Dec 12, 2026):
+
+| Found | Before | After |
+|---|---|---|
+| Road segments the terrain pokes through | 479 of 3,394 (worst 28.8 studs) | 3 (worst 1.0) |
+| Road segments hanging over the ground by more than a stud | 601 (worst 62.9) | 36, as low embankments (worst 4.1) |
+| Road segments steeper than 0.35 (19°) | 83 (worst 2.5, i.e. 68°) | 23 (worst 0.48, 26°) |
+| Astorre City | in a 550-stud pit, cliffs at 76° behind the walls | slopes of ~0.45 back up to the plateau |
+| Floating parts (not counting things on water) | 1,222 | 897, almost all boats, buoys and the wharf |
+
+- **Road grading** (`MapBuilder`, before the terrain is cut into triangles): every road
+  gets a height profile that never climbs more than `CFG.roadGrade` (0.3). It is mostly a
+  cutting (`roadCut` 0.7), with at most `roadMaxFill` (6) studs of embankment, and the
+  terrain along the road is cut and filled to it, level across the road, with banks of
+  `roadSideSlope` back to the land. City sites, towns and landmarks, river banks and the
+  sea are left alone. Road segments now sit on the highest ground across their width and
+  reach down to the lowest, so nothing shows through them.
+- **City sites** blend back into the land over a distance that grows with the height
+  difference (`CFG.siteSlope` 0.45, at most `siteBlendMax` 1,100 studs) instead of a fixed
+  200 studs.
+- **Bridge**: the Wine Road crosses the River of Wine on a stone bridge with ramps and
+  piers (any road that crosses a river gets one); before, the road ran under the wine.
+- **Cities**: the Rib Way's ribs are unbroken chains of bone (they were loose blocks with
+  gaps); bunting ropes sag with their flags (the middle flags hung a stud below a straight
+  rope); the Opera House and Theatre of Masks have a cupola on the stage house (their dome
+  hung in mid-air over the open auditorium); statue heads sit on the shoulders; in the
+  overworld copy of a city, houses that stand on terraces reach down to the ground.
+- **Props** on slopes stand on the lowest ground under them, so rocks and flowers no
+  longer hang over the downhill side.
+- **City gates** (`runtime/CityGates.server.lua`): a player waiting in a gatehouse now
+  counts as inside the city, so a city that had stood empty for almost three minutes can
+  no longer be unloaded while its doors open for them. Players who joined before the
+  script started are watched too.
+- Mountain passes take their width from `Towns.SCALE.road.pass` (14) like every other road.

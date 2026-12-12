@@ -173,6 +173,12 @@ local function enter(player: Player, trigger: BasePart)
 		return
 	end
 	event:FireClient(player, "gatehouse", city, gate)
+	-- count the player as inside from now on: a city that has stood empty for almost
+	-- CONFIG.unloadAfter could otherwise be unloaded while they wait for the doors
+	local s = cityState(city)
+	s.inside[player] = true
+	s.emptySince = nil
+	where[player] = city
 	loadCity(city)
 	pcall(function()
 		player:RequestStreamAroundAsync(inner.Position, 10)
@@ -182,10 +188,6 @@ local function enter(player: Player, trigger: BasePart)
 		task.wait(left)
 	end
 	if player.Parent then
-		local s = cityState(city)
-		s.inside[player] = true
-		s.emptySince = nil
-		where[player] = city
 		event:FireClient(player, "open", city, gate, pointsOfInterest(city))
 	end
 	busy[player] = nil
@@ -245,14 +247,18 @@ local function forget(player: Player)
 		where[player] = nil
 	end
 end
-Players.PlayerAdded:Connect(function(player)
+local function watch(player: Player)
 	player.CharacterAdded:Connect(function()
 		if not busy[player] then
 			forget(player)
 			event:FireClient(player, "reset")
 		end
 	end)
-end)
+end
+Players.PlayerAdded:Connect(watch)
+for _, player in ipairs(Players:GetPlayers()) do -- anyone who joined before this script ran
+	watch(player)
+end
 Players.PlayerRemoving:Connect(function(player)
 	forget(player)
 	busy[player] = nil

@@ -42,6 +42,13 @@ local CFG = {
 	worldScale = 1.5,
 	heightScale = 1.2,
 	walkSpeed = 16,
+	-- quality pass (Dec 2026): roads are graded into the land, city sites blend in gently
+	roadGrade = 0.3, -- steepest climb along a road (about 17 degrees)
+	roadCut = 0.7, -- 1 = cut the road into the hills only, 0 = build it up only
+	roadMaxFill = 6, -- studs a road may be built up above the land
+	roadSideSlope = 0.6, -- how steep the banks of a cutting or embankment are
+	siteSlope = 0.45, -- average slope from a city site back up (or down) to the land
+	siteBlendMax = 1100, -- studs; the widest that blend may be
 }
 Builder.CFG = CFG
 
@@ -226,6 +233,7 @@ function Builder.build(data, opts)
 	-- same footprint as the city space) sits on level ground: below street level inside the
 	-- walls, flush with the gates just outside, blending back into the land over ~200 studs.
 	local citySites = {}
+	local siteLocked = {} -- terrain vertices the city sites own (the road grading leaves them be)
 	if opts.cities then
 		for _, loc in ipairs(data.locations) do
 			local fp = opts.cities.footprint(loc.name)
@@ -239,7 +247,10 @@ function Builder.build(data, opts)
 				end
 				local y0 = math.max(6, math.floor(sum / math.max(n, 1) + 0.5))
 				citySites[loc.name] = { loc = loc, fp = fp, y = y0 }
-				local reach = fp.R + 260
+				-- the blend back into the land is wider where the land is far above or below the
+				-- site (at most CFG.siteSlope on average), so a city on an escarpment gets a long
+				-- slope instead of a cliff (Astorre City used to sit in a 550-stud pit)
+				local reach = fp.R + 60 + CFG.siteBlendMax
 				for i = math.floor((loc.x - reach - X0) / CELL), math.ceil((loc.x + reach - X0) / CELL) do
 					for j = math.floor((loc.z - reach - Z0) / CELL), math.ceil((loc.z + reach - Z0) / CELL) do
 						if i >= 0 and j >= 0 and i <= NX and j <= NZ then
@@ -247,15 +258,258 @@ function Builder.build(data, opts)
 							local k2 = j * VX + i
 							if d < -CELL * 0.4 then
 								H[k2] = y0 - 6
+								siteLocked[k2] = true
 							elseif d < 60 then
 								H[k2] = y0 - 0.6
-							elseif d < 260 then
-								local t = (d - 60) / 200
-								t = t * t * (3 - 2 * t)
-								H[k2] = (y0 - 0.6) * (1 - t) + H[k2] * t
+								siteLocked[k2] = true
+							else
+								local blend = math.clamp(math.abs(H[k2] - (y0 - 0.6)) / CFG.siteSlope, 200, CFG.siteBlendMax)
+								if d < 60 + blend then
+									local t = (d - 60) / blend
+									t = t * t * (3 - 2 * t)
+									H[k2] = (y0 - 0.6) * (1 - t) + H[k2] * t
+								end
 							end
 						end
 					end
+				end
+			end
+		end
+	end
+
+	-------------------------------------------------------------- roads, before the terrain is cut
+	local function samplePolyline(points, step)
+		local out = {}
+		for k = 1, #points - 1 do
+			local ax, az, bx, bz = points[k][1], points[k][2], points[k + 1][1], points[k + 1][2]
+			local n = math.max(1, math.floor(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / step))
+			for s = 0, n - 1 do
+				local t = s / n
+				table.insert(out, { ax + (bx - ax) * t, az + (bz - az) * t })
+			end
+		end
+		table.insert(out, { points[#points][1], points[#points][2] })
+		return out
+	end
+
+	-- Roads into an instanced city end at the outer gate of one of its barbicans (the one facing
+	-- the way the road comes from), going round the walls if they must; a road that runs through
+	-- the city leaves again from the gate on the far side.
+	local function rerouteRoads(roads)
+		local out = {}
+		local sites = {}
+		for _, site in pairs(citySites) do
+			if #site.fp.gates > 0 then
+				table.insert(sites, site)
+			end
+		end
+		local function gateFor(site, ang)
+			local best, bd = nil, math.huge
+			for _, g in ipairs(site.fp.gates) do
+				local ga = math.atan2(g.outZ, g.outX)
+				local d = math.abs(((ga - ang + math.pi) % (math.pi * 2)) - math.pi)
+				if d < bd then
+					best, bd = g, d
+				end
+			end
+			return best
+		end
+		local function arc(site, a0, a1, r)
+			local pts = {}
+			local da = ((a1 - a0 + math.pi) % (math.pi * 2)) - math.pi
+			local n = math.floor(math.abs(da) / 0.12)
+			for k = 1, n do
+				local a = a0 + da * k / (n + 1)
+				table.insert(pts, { site.loc.x + math.cos(a) * r, site.loc.z + math.sin(a) * r })
+			end
+			return pts
+		end
+		for _, road in ipairs(roads) do
+			local dense = samplePolyline(road.points, 24)
+			local cur = {}
+			local function flush()
+				if #cur >= 2 then
+					local c = {}
+					for kk, v in pairs(road) do
+						c[kk] = v
+					end
+					c.points = cur
+					table.insert(out, c)
+				end
+				cur = {}
+			end
+			local insideSite = nil
+			local entryAng = nil
+			for idx, p in ipairs(dense) do
+				local hit = nil
+				for _, site in ipairs(sites) do
+					local dx, dz = p[1] - site.loc.x, p[2] - site.loc.z
+					if dx * dx + dz * dz < (site.fp.R + 150) ^ 2 then
+						hit = site
+						break
+					end
+				end
+				if hit and not insideSite then -- entering: go round to the nearest gate and stop there
+					insideSite = hit
+					local prev = cur[#cur] or p
+					entryAng = math.atan2(prev[2] - hit.loc.z, prev[1] - hit.loc.x)
+					local g = gateFor(hit, entryAng)
+					local ga = math.atan2(g.outZ, g.outX)
+					if #cur > 0 then
+						for _, q in ipairs(arc(hit, entryAng, ga, hit.fp.R + 150)) do
+							table.insert(cur, q)
+						end
+						table.insert(cur, { hit.loc.x + g.outX, hit.loc.z + g.outZ })
+						table.insert(cur, { hit.loc.x + g.outX - g.ux * 20, hit.loc.z + g.outZ - g.uz * 20 })
+					end
+					flush()
+				elseif not hit and insideSite then -- leaving: start again from the gate on this side
+					local site = insideSite
+					insideSite = nil
+					local exitAng = math.atan2(p[2] - site.loc.z, p[1] - site.loc.x)
+					local g = gateFor(site, exitAng)
+					local ga = math.atan2(g.outZ, g.outX)
+					cur = { { site.loc.x + g.outX - g.ux * 20, site.loc.z + g.outZ - g.uz * 20 }, { site.loc.x + g.outX, site.loc.z + g.outZ } }
+					for _, q in ipairs(arc(site, ga, exitAng, site.fp.R + 150)) do
+						table.insert(cur, q)
+					end
+					table.insert(cur, p)
+				elseif not hit then
+					table.insert(cur, p)
+				end
+			end
+			flush()
+		end
+		return out
+	end
+	if next(citySites) then
+		data.roads = rerouteRoads(data.roads)
+	end
+
+	-- road widths follow the scale standard: the Gilded Path and the roads between cities are
+	-- main roads, lanes to hamlets and forts are country paths, mountain passes in between
+	local function roadWidth(road)
+		local S = opts.towns and opts.towns.SCALE and opts.towns.SCALE.road or { gilded = 24, main = 22, path = 10 }
+		if road.kind == "gilded" then
+			return S.gilded
+		elseif road.kind == "pass" then
+			return S.pass or 14
+		elseif string.find(road.name, "Lane") or string.find(road.name, "Riverside") then
+			return S.path
+		end
+		return S.main
+	end
+
+	-- Road grading (quality pass, Dec 2026). The roads used to be laid straight onto the
+	-- terrain, so on hillsides the terrain poked through them on the uphill side and they hung
+	-- in the air on the downhill side, and where the map climbs an escarpment the road went up
+	-- it at up to 68 degrees. Now each road gets a profile that never climbs steeper than
+	-- CFG.roadGrade: the lowest such profile under the ground (all cutting) and the highest over
+	-- it (all filling) are blended, mostly cutting, and the terrain along the road is cut and
+	-- filled to that profile: level across the road, with side slopes back to the land.
+	-- Nothing inside or at the walls of a city site, under the sea or next to a river moves.
+	do
+		local G = CFG.roadGrade
+		local function hAt(x, z) -- the terrain grid, bilinear (before it is cut into triangles)
+			local fx, fz = (x - X0) / CELL, (z - Z0) / CELL
+			local i, j = math.floor(fx), math.floor(fz)
+			local tx, tz = fx - i, fz - j
+			local a = hv(i, j) * (1 - tx) + hv(i + 1, j) * tx
+			local b = hv(i, j + 1) * (1 - tx) + hv(i + 1, j + 1) * tx
+			return a * (1 - tz) + b * tz
+		end
+		-- vertices near a river keep their height, so no road dams a river
+		local nearRiver = {}
+		for _, river in ipairs(data.rivers or {}) do
+			for _, p in ipairs(samplePolyline(river.points, CELL / 3)) do
+				local ci, cj = math.floor((p[1] - X0) / CELL + 0.5), math.floor((p[2] - Z0) / CELL + 0.5)
+				for dj = -1, 1 do
+					for di = -1, 1 do
+						nearRiver[(cj + dj) * VX + ci + di] = true
+					end
+				end
+			end
+		end
+		-- towns and landmarks keep their ground: their houses stand on it
+		for _, loc in ipairs(data.locations) do
+			if not citySites[loc.name] then
+				local r = (loc.size or 120) + 40
+				for i = math.floor((loc.x - r - X0) / CELL), math.ceil((loc.x + r - X0) / CELL) do
+					for j = math.floor((loc.z - r - Z0) / CELL), math.ceil((loc.z + r - Z0) / CELL) do
+						if (wx(i) - loc.x) ^ 2 + (wz(j) - loc.z) ^ 2 <= r * r then
+							siteLocked[j * VX + i] = true
+						end
+					end
+				end
+			end
+		end
+		local best = {} -- vertex key -> { d, target, core }
+		for _, road in ipairs(data.roads) do
+			local pts = samplePolyline(road.points, CELL / 4)
+			local n = #pts
+			if n >= 2 then
+				local s, t = { 0 }, {}
+				for k = 1, n do
+					if k > 1 then
+						s[k] = s[k - 1] + math.sqrt((pts[k][1] - pts[k - 1][1]) ^ 2 + (pts[k][2] - pts[k - 1][2]) ^ 2)
+					end
+					t[k] = hAt(pts[k][1], pts[k][2])
+				end
+				local lo, up = table.clone(t), table.clone(t)
+				for k = 2, n do
+					local ds = s[k] - s[k - 1]
+					lo[k] = math.min(lo[k], lo[k - 1] + G * ds)
+					up[k] = math.max(up[k], up[k - 1] - G * ds)
+				end
+				for k = n - 1, 1, -1 do
+					local ds = s[k + 1] - s[k]
+					lo[k] = math.min(lo[k], lo[k + 1] + G * ds)
+					up[k] = math.max(up[k], up[k + 1] - G * ds)
+				end
+				-- mostly cut; a little fill, but never more than roadMaxFill (a road that has to
+				-- come down off a plateau to a town must not lift the town up to meet it)
+				local prof = {}
+				for k = 1, n do
+					prof[k] = lo[k] + math.min((up[k] - lo[k]) * (1 - CFG.roadCut), CFG.roadMaxFill)
+				end
+				road.profile = { pts = pts, y = prof }
+				local core = roadWidth(road) / 2 + CELL * 0.55
+				local reach = core + CELL * 5
+				for k = 1, n - 1 do
+					local ax, az, bx, bz = pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2]
+					local dx, dz = bx - ax, bz - az
+					local l2 = math.max(dx * dx + dz * dz, 1e-6)
+					for i = math.floor((math.min(ax, bx) - reach - X0) / CELL), math.ceil((math.max(ax, bx) + reach - X0) / CELL) do
+						for j = math.floor((math.min(az, bz) - reach - Z0) / CELL), math.ceil((math.max(az, bz) + reach - Z0) / CELL) do
+							if i > 0 and j > 0 and i < NX and j < NZ then
+								local x = wx(i) + (hash(i, j, 1) - 0.5) * 2 * CFG.jitter * CELL
+								local z = wz(j) + (hash(i, j, 2) - 0.5) * 2 * CFG.jitter * CELL
+								local u = math.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1)
+								local d = math.sqrt((ax + dx * u - x) ^ 2 + (az + dz * u - z) ^ 2)
+								local key = j * VX + i
+								if d < reach and (not best[key] or d < best[key][1]) then
+									best[key] = { d, prof[k] + (prof[k + 1] - prof[k]) * u, core }
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		for key, b in pairs(best) do
+			local h0 = H[key]
+			if not siteLocked[key] and not nearRiver[key] and h0 > 1 then
+				local target = math.max(b[2], 1.5)
+				local side = math.clamp(math.abs(target - h0) / CFG.roadSideSlope, CELL, CELL * 5)
+				local w
+				if b[1] <= b[3] then
+					w = 1
+				else
+					w = 1 - math.clamp((b[1] - b[3]) / side, 0, 1)
+					w = w * w * (3 - 2 * w)
+				end
+				if w > 0 then
+					H[key] = h0 + (target - h0) * w
 				end
 			end
 		end
@@ -693,31 +947,40 @@ function Builder.build(data, opts)
 	end
 
 	-------------------------------------------------------------- ribbons (roads, streets, rivers)
-	local function samplePolyline(points, step)
-		local out = {}
-		for k = 1, #points - 1 do
-			local ax, az, bx, bz = points[k][1], points[k][2], points[k + 1][1], points[k + 1][2]
-			local n = math.max(1, math.floor(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / step))
-			for s = 0, n - 1 do
-				local t = s / n
-				table.insert(out, { ax + (bx - ax) * t, az + (bz - az) * t })
-			end
-		end
-		table.insert(out, { points[#points][1], points[#points][2] })
-		return out
-	end
-	local function ribbon(points, width, step, color, parentF, lift, material, name)
+	-- bed = true (roads): each segment sits on the highest ground under it, across its whole
+	-- width, and reaches down to the lowest, so no terrain shows through the road and no edge
+	-- hangs in the air; what is left after the grading reads as a low embankment
+	local function ribbon(points, width, step, color, parentF, lift, material, name, bed)
 		local pts = samplePolyline(points, step)
 		local made = {}
 		for k = 1, #pts - 1 do
 			local a, b = pts[k], pts[k + 1]
 			local ya = math.max(groundY(a[1], a[2]), groundY((a[1] + b[1]) / 2, (a[2] + b[2]) / 2) - 0.3)
 			local yb = groundY(b[1], b[2])
+			local thick = 1.2
+			if bed then
+				local dx, dz = b[1] - a[1], b[2] - a[2]
+				local l = math.max(1e-3, math.sqrt(dx * dx + dz * dz))
+				local nx, nz = -dz / l * width / 2, dx / l * width / 2
+				local lowest = math.huge
+				local function across(px, pz)
+					local hi = -math.huge
+					for _, f in ipairs({ -1, -0.5, 0, 0.5, 1 }) do
+						local g = groundY(px + nx * f, pz + nz * f)
+						hi = math.max(hi, g)
+						lowest = math.min(lowest, g)
+					end
+					return hi
+				end
+				ya = math.max(ya, across(a[1], a[2]), across((a[1] + b[1]) / 2, (a[2] + b[2]) / 2) - 0.3)
+				yb = math.max(yb, across(b[1], b[2]))
+				thick = math.max(1.2, math.min(ya, yb) + 0.6 - lowest + 0.4)
+			end
 			local l2 = lift + (k % 2) * 0.08 -- alternate heights so overlapping segments never z-fight
 			local pa, pb = Vector3.new(a[1], ya + l2, a[2]), Vector3.new(b[1], yb + l2, b[2])
 			local len = (pb - pa).Magnitude
 			if len > 0.5 then
-				local p = part("Part", Vector3.new(width, 1.2, len + width * 0.3), lookAt((pa + pb) / 2, pb), color, parentF or chunkAt(a[1], a[2]), material)
+				local p = part("Part", Vector3.new(width, thick, len + width * 0.3), lookAt((pa + pb) / 2, pb) * CFrame.new(0, (1.2 - thick) / 2, 0), color, parentF or chunkAt(a[1], a[2]), material)
 				p.Name = name or "Segment"
 				p.CastShadow = false
 				table.insert(made, p)
@@ -727,10 +990,12 @@ function Builder.build(data, opts)
 	end
 
 	local riverPts = {} -- { x, z, normal x, normal z, kind, surface y } along every river, for its banks
+	local riverLines = {} -- each river's sampled centre line, for the bridges
 	for _, river in ipairs(data.rivers or {}) do
 		local f = folder(river.name, waterF)
 		local col = river.kind == "wine" and rgb(Color3, 150, 36, 58) or rgb(Color3, 90, 170, 196)
 		local made, pts = ribbon(river.points, 46, 32, col, f, 1.0, MAT.Glass, "River")
+		table.insert(riverLines, pts)
 		for _, p in ipairs(made) do
 			p.Transparency = 0.12
 			p.CanCollide = false
@@ -742,120 +1007,14 @@ function Builder.build(data, opts)
 		end
 	end
 
-	-- Roads into an instanced city end at the outer gate of one of its barbicans (the one facing
-	-- the way the road comes from), going round the walls if they must; a road that runs through
-	-- the city leaves again from the gate on the far side.
-	local function rerouteRoads(roads)
-		local out = {}
-		local sites = {}
-		for _, site in pairs(citySites) do
-			if #site.fp.gates > 0 then
-				table.insert(sites, site)
-			end
-		end
-		local function gateFor(site, ang)
-			local best, bd = nil, math.huge
-			for _, g in ipairs(site.fp.gates) do
-				local ga = math.atan2(g.outZ, g.outX)
-				local d = math.abs(((ga - ang + math.pi) % (math.pi * 2)) - math.pi)
-				if d < bd then
-					best, bd = g, d
-				end
-			end
-			return best
-		end
-		local function arc(site, a0, a1, r)
-			local pts = {}
-			local da = ((a1 - a0 + math.pi) % (math.pi * 2)) - math.pi
-			local n = math.floor(math.abs(da) / 0.12)
-			for k = 1, n do
-				local a = a0 + da * k / (n + 1)
-				table.insert(pts, { site.loc.x + math.cos(a) * r, site.loc.z + math.sin(a) * r })
-			end
-			return pts
-		end
-		for _, road in ipairs(roads) do
-			local dense = samplePolyline(road.points, 24)
-			local cur = {}
-			local function flush()
-				if #cur >= 2 then
-					local c = {}
-					for kk, v in pairs(road) do
-						c[kk] = v
-					end
-					c.points = cur
-					table.insert(out, c)
-				end
-				cur = {}
-			end
-			local insideSite = nil
-			local entryAng = nil
-			for idx, p in ipairs(dense) do
-				local hit = nil
-				for _, site in ipairs(sites) do
-					local dx, dz = p[1] - site.loc.x, p[2] - site.loc.z
-					if dx * dx + dz * dz < (site.fp.R + 150) ^ 2 then
-						hit = site
-						break
-					end
-				end
-				if hit and not insideSite then -- entering: go round to the nearest gate and stop there
-					insideSite = hit
-					local prev = cur[#cur] or p
-					entryAng = math.atan2(prev[2] - hit.loc.z, prev[1] - hit.loc.x)
-					local g = gateFor(hit, entryAng)
-					local ga = math.atan2(g.outZ, g.outX)
-					if #cur > 0 then
-						for _, q in ipairs(arc(hit, entryAng, ga, hit.fp.R + 150)) do
-							table.insert(cur, q)
-						end
-						table.insert(cur, { hit.loc.x + g.outX, hit.loc.z + g.outZ })
-						table.insert(cur, { hit.loc.x + g.outX - g.ux * 20, hit.loc.z + g.outZ - g.uz * 20 })
-					end
-					flush()
-				elseif not hit and insideSite then -- leaving: start again from the gate on this side
-					local site = insideSite
-					insideSite = nil
-					local exitAng = math.atan2(p[2] - site.loc.z, p[1] - site.loc.x)
-					local g = gateFor(site, exitAng)
-					local ga = math.atan2(g.outZ, g.outX)
-					cur = { { site.loc.x + g.outX - g.ux * 20, site.loc.z + g.outZ - g.uz * 20 }, { site.loc.x + g.outX, site.loc.z + g.outZ } }
-					for _, q in ipairs(arc(site, ga, exitAng, site.fp.R + 150)) do
-						table.insert(cur, q)
-					end
-					table.insert(cur, p)
-				elseif not hit then
-					table.insert(cur, p)
-				end
-			end
-			flush()
-		end
-		return out
-	end
-	if next(citySites) then
-		data.roads = rerouteRoads(data.roads)
-	end
 
-	-- road widths follow the scale standard: the Gilded Path and the roads between cities are
-	-- main roads, lanes to hamlets and forts are country paths, mountain passes in between
-	local function roadWidth(road)
-		local S = opts.towns and opts.towns.SCALE and opts.towns.SCALE.road or { gilded = 24, main = 22, path = 10 }
-		if road.kind == "gilded" then
-			return S.gilded
-		elseif road.kind == "pass" then
-			return 14
-		elseif string.find(road.name, "Lane") or string.find(road.name, "Riverside") then
-			return S.path
-		end
-		return S.main
-	end
 
 	local roadCells = {}
 	for _, road in ipairs(data.roads) do
 		local f = folder(road.name, roadsF)
 		local gilded = road.kind == "gilded"
 		local col = gilded and rgb(Color3, 224, 186, 76) or (road.kind == "pass" and rgb(Color3, 150, 130, 108) or rgb(Color3, 148, 118, 84))
-		local _, pts = ribbon(road.points, roadWidth(road), 24, col, f, 0.25, gilded and MAT.SmoothPlastic or MAT.Ground, "Road")
+		local _, pts = ribbon(road.points, roadWidth(road), 24, col, f, 0.25, gilded and MAT.SmoothPlastic or MAT.Ground, "Road", true)
 		for _, p in ipairs(pts) do
 			local i, j = cellAt(p[1], p[2])
 			for di = -1, 1 do
@@ -865,6 +1024,49 @@ function Builder.build(data, opts)
 			end
 		end
 		-- lantern posts: every ~170 studs on the Gilded Path, every ~340 on other roads
+		-- a stone bridge wherever the road crosses a river (the road used to run under the water)
+		for k = 1, #pts - 1 do
+			local a, b = pts[k], pts[k + 1]
+			for _, rl in ipairs(riverLines) do
+				for q = 1, #rl - 1 do
+					local c, e = rl[q], rl[q + 1]
+					local d1x, d1z, d2x, d2z = b[1] - a[1], b[2] - a[2], e[1] - c[1], e[2] - c[2]
+					local den = d1x * d2z - d1z * d2x
+					if math.abs(den) > 1e-6 then
+						local t = ((c[1] - a[1]) * d2z - (c[2] - a[2]) * d2x) / den
+						local u = ((c[1] - a[1]) * d1z - (c[2] - a[2]) * d1x) / den
+						if t >= 0 and t <= 1 and u >= 0 and u <= 1 then
+							local x, z = a[1] + d1x * t, a[2] + d1z * t
+							local l = math.sqrt(d1x * d1x + d1z * d1z)
+							local ux, uz = d1x / l, d1z / l
+							local w = roadWidth(road) + 3
+							-- the river is 46 wide; crossing at an angle makes the span longer
+							local sinA = math.abs(d1x * d2z - d1z * d2x) / (l * math.sqrt(d2x * d2x + d2z * d2z))
+							local half = math.min(23 / math.max(sinA, 0.35) + 11, 90)
+							local yEnd = math.max(groundY(x - ux * (half + 18), z - uz * (half + 18)), groundY(x + ux * (half + 18), z + uz * (half + 18))) + 0.85
+							local deck = math.max(yEnd, groundY(x, z) + 1.6) + 4.5
+							local stone = rgb(Color3, 150, 140, 126)
+							local bf = folder("Bridge", f)
+							local mid = Vector3.new(x, deck - 0.9, z)
+							local cf = lookAt(mid, mid + Vector3.new(ux, 0, uz))
+							part("Part", Vector3.new(w, 1.8, half * 2), cf, stone, bf, MAT.Cobblestone).Name = "BridgeDeck"
+							for side = -1, 1, 2 do
+								part("Part", Vector3.new(1.2, 3, half * 2), cf * CFrame.new(side * (w / 2 - 0.6), 2.4, 0), shade(stone, 0.9), bf, MAT.Brick)
+								-- ramps down to the road at both ends
+								local endP = Vector3.new(x + ux * side * half, deck, z + uz * side * half)
+								local footP = Vector3.new(x + ux * side * (half + 18), yEnd, z + uz * side * (half + 18))
+								local rl2 = (footP - endP).Magnitude
+								part("Part", Vector3.new(w, 1.8, rl2 + 1), lookAt((endP + footP) / 2, footP) * CFrame.new(0, -0.9, 0), stone, bf, MAT.Cobblestone).Name = "BridgeRamp"
+								-- the arch's piers stand on the banks
+								local pier = Vector3.new(x + ux * side * (half - 4), 0, z + uz * side * (half - 4))
+								local gy = groundY(pier.X, pier.Z) - 2
+								part("Part", Vector3.new(w - 2, deck - 1.8 - gy, 6), lookAt(Vector3.new(pier.X, (deck - 1.8 + gy) / 2, pier.Z), Vector3.new(pier.X + ux, (deck - 1.8 + gy) / 2, pier.Z + uz)), shade(stone, 0.85), bf, MAT.Brick)
+							end
+						end
+					end
+				end
+			end
+		end
 		local every = gilded and 7 or 14
 		for k = 1, #pts, every do
 			local p, nxt = pts[k], pts[math.min(k + 1, #pts)]
@@ -1080,7 +1282,9 @@ function Builder.build(data, opts)
 	end
 
 	local function plantOne(kind, x, z, s, f, seed, y)
-		y = y or groundY(x, z)
+		-- stand on the lowest ground under the prop, so rocks, flowers and posts on a slope
+		-- sink into the uphill side instead of hanging over the downhill one
+		y = y or math.min(groundY(x, z), groundY(x + 3, z), groundY(x - 3, z), groundY(x, z + 3), groundY(x, z - 3)) - 0.2
 		local base = CFrame.new(x, y, z) * CFrame.Angles(0, hash(seed, 1, 1) * math.pi * 2, 0)
 		local v = 0.9 + hash(seed, 6, 6) * 0.2
 		local tilt = CFrame.Angles((hash(seed, 2, 2) - 0.5) * 0.2, 0, (hash(seed, 3, 3) - 0.5) * 0.2)
@@ -1759,6 +1963,7 @@ function Builder.build(data, opts)
 	end
 
 	root.Parent = opts.parent
+	stats.groundY = groundY -- exposed for tools/audit.luau
 	return root, stats, cityStore
 end
 

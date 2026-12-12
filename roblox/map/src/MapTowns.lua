@@ -26,7 +26,7 @@ local SCALE = {
 	ceiling = 13, -- inside, floor to ceiling
 	window = { w = 3, h = 4, sill = 3.5 }, -- sill height above the floor
 	plinth = 1.6, -- the stone base every house stands on
-	road = { main = 22, gilded = 24, street = 14, alley = 8, path = 10 },
+	road = { main = 22, gilded = 24, pass = 14, street = 14, alley = 8, path = 10 },
 	stair = { rise = 0.6, run = 1 },
 	seat = 1.6, -- bench and chair seat height
 	table = 2.6,
