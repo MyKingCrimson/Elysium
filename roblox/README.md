@@ -155,3 +155,35 @@ Approaches looked at first: SkinnedGrass (bone-driven skinned meshes, needs a
 rigged mesh made outside Studio, no license stated), boatbomber's WindShake (MIT,
 but only sways existing parts, no footsteps) and EditableMesh batching (new and
 memory-capped per client). Built from scratch instead, with no uploaded assets.
+
+## Water
+
+Sea with rolling waves and tides, rivers that flow, a falling waterfall
+(`src/shared/WaterSystem.lua` as `ReplicatedStorage.WaterSystem`, started by
+`src/client/WaterClient.client.lua`). Install with `install/install_water.lua`.
+Client only; it reads the map's own `ElysiumMap.Water` parts, so the map build
+is unchanged.
+
+- **Sea:** an EditableMesh grid (about 440 studs across) follows the camera and
+  is moved every frame by four Gerstner waves that travel with the wind
+  (`workspace.GlobalWind`, or `CFG.WaveDir`). Waves shrink in shallow water, the
+  colour runs from turquoise shallows to deep blue, crests catch the light and
+  foam, and a surf line pulses where the sea meets the shore. Past the grid the
+  map's flat sea plates carry on; the grid's rim bends down to meet them.
+- **Tides:** the sea rises and falls 1.6 studs over 20 minutes, timed by the
+  server clock so every player sees the same tide (`Water.tide()`).
+- **Rivers:** every river near the camera becomes a smooth ribbon whose streaks
+  and foam drift downstream, faster on slopes; banks froth and steep stretches
+  break into white water. The Wine river keeps its wine colours. The Colum Falls
+  gets a falling sheet and mist. The old ribbon pieces are hidden only where a
+  mesh replaces them.
+- **Wading:** over the sea you stand chest deep on an invisible shelf, and if you
+  fall in from a height you float back up instead of sinking to the sea floor
+  (real swimming comes with seafaring). River currents push you downstream.
+- **Cost:** measured in Studio on Medium: about 1.7 ms a frame for the sea, about
+  2.7 ms with a river and the waterfall in view. Wave phases are kept as sin/cos
+  pairs and rotated per frame, so there is no trigonometry per vertex. Quality
+  follows the player's graphics level (Low 44x44, Medium 56x56, High 66x66).
+- **Needs:** EditableMesh. It works in Studio; for a published game Roblox may ask
+  for the Editable APIs to be allowed in the experience settings (and an
+  ID-verified owner). Without it the sea falls back to the flat plates, still tidal.

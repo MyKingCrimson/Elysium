@@ -42,15 +42,15 @@ local CFG = {
 	WaveDir = Vector3.new(1, 0, 0.35), -- used while workspace.GlobalWind is zero
 	-- wavelength (studs), amplitude (studs), steepness 0..1, direction turn (radians from the wind)
 	Waves = {
-		{ L = 96, A = 0.85, Q = 0.5, turn = 0.0 },
-		{ L = 54, A = 0.45, Q = 0.6, turn = 0.5 },
-		{ L = 29, A = 0.22, Q = 0.7, turn = -0.65 },
-		{ L = 15, A = 0.1, Q = 0.75, turn = 1.2 },
+		{ L = 110, A = 1.45, Q = 0.55, turn = 0.0 },
+		{ L = 58, A = 0.75, Q = 0.65, turn = 0.5 },
+		{ L = 31, A = 0.36, Q = 0.7, turn = -0.65 },
+		{ L = 16, A = 0.16, Q = 0.75, turn = 1.2 },
 	},
 	WaveSpeed = 1.0, -- 1 = deep-water speed for each wavelength
 	FullWaveDepth = 12, -- waves reach full height in water this deep
-	RimDrop = 2.2, -- how far the grid's rim bends down to meet the flat sea plates
-	PlateColor = Color3.fromRGB(28, 96, 128),
+	RimDrop = 3.4, -- how far the grid's rim bends down to meet the flat sea plates
+	PlateColor = Color3.fromRGB(18, 70, 112),
 	DeepColor = Color3.fromRGB(16, 66, 108),
 	MidColor = Color3.fromRGB(30, 124, 148),
 	ShallowColor = Color3.fromRGB(86, 192, 186),
@@ -65,12 +65,12 @@ local CFG = {
 	RiverRebuild = 90, -- rebuild a river mesh after the camera moves this far
 	RiverFlow = 8, -- studs per second on flat ground; faster on slopes
 	RiverLift = 0.12, -- studs above the old ribbon's top
-	FreshDeep = Color3.fromRGB(34, 104, 118),
-	FreshEdge = Color3.fromRGB(104, 170, 150),
+	FreshDeep = Color3.fromRGB(20, 78, 96),
+	FreshEdge = Color3.fromRGB(64, 146, 138),
 	WineDeep = Color3.fromRGB(104, 16, 36),
 	WineEdge = Color3.fromRGB(160, 54, 74),
 	WineFoam = Color3.fromRGB(226, 160, 172),
-	RiverTransparency = 0.08,
+	RiverTransparency = 0.04,
 	CurrentPush = 14, -- studs/s^2 the current adds while you wade in a river
 	MaxRivers = 2,
 
@@ -211,15 +211,18 @@ end
 
 ---------------------------------------------------------------- sea plates (the map's flat sea)
 local plates = {} -- part -> original CFrame
+local plateOrig = {} -- part -> original look, put back by Water.stop()
 local function adoptPlate(p)
 	if plates[p] or not p:IsA("BasePart") then
 		return
 	end
 	plates[p] = p.CFrame
+	plateOrig[p] = { p.Color, p.Transparency, p.Reflectance, p.Material }
+	-- same finish as the wave mesh, so the seam at its rim disappears
 	p.Color = CFG.PlateColor
-	p.Transparency = useMesh and 0.18 or 0.12
+	p.Transparency = CFG.SeaTransparency
 	p.Reflectance = CFG.SeaReflectance
-	p.Material = Enum.Material.Glass
+	p.Material = Enum.Material.SmoothPlastic
 end
 
 local function isSeaPlate(d)
@@ -312,8 +315,12 @@ local function buildSea()
 	sea = {
 		em = em, part = mp, vids = vids, cids = cids, gx = gx, gz = gz, edge = edge, n = N, s = S,
 		cx = math.huge, cz = math.huge, pos = table.create(N * N), cols = table.create(N * N),
-		alphas = table.create(N * N), keys = table.create(N * N), depth = table.create(N * N), frame = 0,
+		alphas = table.create(N * N), keys = table.create(N * N), g = table.create(N * N), frame = 0, pending = 0,
+		sinP = {}, cosP = {},
 	}
+	for n = 1, #CFG.Waves do
+		sea.sinP[n], sea.cosP[n] = table.create(N * N, 0), table.create(N * N, 0)
+	end
 end
 
 local function destroySea()
@@ -325,10 +332,12 @@ local function destroySea()
 end
 
 -- wave constants for this frame
+local lastWaveAngle = nil
 local waveK, waveW, waveDX, waveDZ, waveA, waveQA, wavePh = {}, {}, {}, {}, {}, {}, {}
 local waveSumA = 1
 local function prepareWaves(dir, strength)
 	local base = math.atan2(dir.Z, dir.X)
+	lastWaveAngle = floor(base * 200 + 0.5) -- changes only when the wind turns noticeably
 	local scale = 0.85 + clamp(strength / 25, 0, 0.6) -- windier = bigger
 	waveSumA = 0
 	for n, w in ipairs(CFG.Waves) do
@@ -347,77 +356,124 @@ end
 local function updateSea(camPos, level, t, dt)
 	local s = sea
 	local N, S = s.n, s.s
+	local NN = N * N
+	local nW = #CFG.Waves
 	-- snap the grid to world multiples of its spacing so the surface never swims
 	local cx, cz = floor(camPos.X / S + 0.5) * S, floor(camPos.Z / S + 0.5) * S
 	local moved = cx ~= s.cx or cz ~= s.cz
+	local gx, gz = s.gx, s.gz
 	if moved then
 		s.cx, s.cz = cx, cz
 		s.part.CFrame = CFrame.new(cx, 0, cz)
-		local keys, depth = s.keys, s.depth
-		for k = 1, N * N do
-			local ix, iz = floor((cx + s.gx[k]) / S + 0.5), floor((cz + s.gz[k]) / S + 0.5)
-			local key = ix * 100000 + iz
+		local keys, gArr = s.keys, s.g
+		local pending = 0
+		for k = 1, NN do
+			local key = floor((cx + gx[k]) / S + 0.5) * 100000 + floor((cz + gz[k]) / S + 0.5)
 			keys[k] = key
+			local g = seabed[key]
+			gArr[k] = g
+			if g == nil then
+				pending += 1
+			end
 		end
+		s.pending = pending
 	end
 	-- seabed: a few hundred rays a frame until every vertex knows its ground
-	local budget = CFG.SeabedRaysPerFrame
-	local keys = s.keys
-	for k = 1, N * N do
-		local key = keys[k]
-		if seabed[key] == nil then
-			if budget <= 0 then
-				break
+	if s.pending > 0 then
+		local budget = CFG.SeabedRaysPerFrame
+		local keys, gArr = s.keys, s.g
+		for k = 1, NN do
+			if gArr[k] == nil then
+				local key = keys[k]
+				local g = seabed[key]
+				if g == nil then
+					if budget <= 0 then
+						break
+					end
+					budget -= 1
+					g = groundAt(cx + gx[k], cz + gz[k])
+					seabed[key] = g
+					seabedCount += 1
+				end
+				gArr[k] = g
+				s.pending -= 1
 			end
-			budget -= 1
-			seabed[key] = groundAt(cx + s.gx[k], cz + s.gz[k])
-			seabedCount += 1
+		end
+		if seabedCount > 250000 then
+			seabed, seabedCount = {}, 0
 		end
 	end
-	if seabedCount > 250000 then
-		seabed, seabedCount = {}, 0
+	-- spatial wave phases only change when the grid moves or the wind turns:
+	-- keep their sin/cos, and per frame rotate them by the time phase (no trig per vertex)
+	if moved or s.waveAngle ~= lastWaveAngle then
+		s.waveAngle = lastWaveAngle
+		for n = 1, nW do
+			local SS, CC = s.sinP[n], s.cosP[n]
+			local kx, kz, ph = waveK[n] * waveDX[n], waveK[n] * waveDZ[n], wavePh[n]
+			for k = 1, NN do
+				local sp = kx * (cx + gx[k]) + kz * (cz + gz[k]) + ph
+				SS[k], CC[k] = sin(sp), cos(sp)
+			end
+		end
+	end
+	local st, ct = {}, {}
+	for n = 1, nW do
+		st[n], ct[n] = sin(waveW[n] * t), cos(waveW[n] * t)
 	end
 
-	local nW = #CFG.Waves
-	local pos, gx, gz, edge = s.pos, s.gx, s.gz, s.edge
+	local pos, edge, gArr = s.pos, s.edge, s.g
 	local doColor = (s.frame % Q.ColorEvery) == 0
 	s.frame += 1
 	local cols, alphas = s.cols, s.alphas
-	local deep, mid, shallow, foamC = CFG.DeepColor, CFG.MidColor, CFG.ShallowColor, CFG.FoamColor
+	local dR, dG, dB = CFG.DeepColor.R, CFG.DeepColor.G, CFG.DeepColor.B
+	local mR, mG, mB = CFG.MidColor.R, CFG.MidColor.G, CFG.MidColor.B
+	local sR, sG, sB = CFG.ShallowColor.R, CFG.ShallowColor.G, CFG.ShallowColor.B
+	local fR, fG, fB = CFG.FoamColor.R, CFG.FoamColor.G, CFG.FoamColor.B
 	local full = CFG.FullWaveDepth
 	local rim = CFG.RimDrop
 	local invSum = 1 / max(waveSumA, 0.01)
-	for k = 1, N * N do
-		local wx, wz = cx + gx[k], cz + gz[k]
-		local g = seabed[keys[k]]
+	local sinP, cosP = s.sinP, s.cosP
+	for k = 1, NN do
+		local g = gArr[k]
 		local d = g and (level - g) or 3
 		local e = edge[k]
 		local a = clamp(d / full, 0.08, 1) * e
 		local ox, oy, oz = 0, 0, 0
 		for n = 1, nW do
-			local th = waveK[n] * (waveDX[n] * wx + waveDZ[n] * wz) - waveW[n] * t + wavePh[n]
-			local c = cos(th)
-			ox += waveQA[n] * waveDX[n] * c
-			oz += waveQA[n] * waveDZ[n] * c
-			oy += waveA[n] * sin(th)
+			local SS, CC = sinP[n][k], cosP[n][k]
+			-- theta = spatial - w t : cos = C cos(wt) + S sin(wt), sin = S cos(wt) - C sin(wt)
+			local c = CC * ct[n] + SS * st[n]
+			local q = waveQA[n] * c
+			ox += q * waveDX[n]
+			oz += q * waveDZ[n]
+			oy += waveA[n] * (SS * ct[n] - CC * st[n])
 		end
 		pos[k] = V3(gx[k] + ox * a, level + oy * a - rim * (1 - e), gz[k] + oz * a)
 		if doColor then
-			local col
-			if d < 18 then
-				local tt = clamp(d / 18, 0, 1)
-				col = tt < 0.35 and lerpC(shallow, mid, tt / 0.35) or lerpC(mid, deep, (tt - 0.35) / 0.65)
+			local r, gg, b
+			if d < 3 then
+				local tt = clamp(d / 3, 0, 1)
+				r, gg, b = sR + (mR - sR) * tt, sG + (mG - sG) * tt, sB + (mB - sB) * tt
+			elseif d < 16 then
+				local tt = (d - 3) / 13
+				r, gg, b = mR + (dR - mR) * tt, mG + (dG - mG) * tt, mB + (dB - mB) * tt
 			else
-				col = deep
+				r, gg, b = dR, dG, dB
 			end
-			-- foam: on high crests, and a surf line that pulses with the waves in the shallows
+			-- crests catch the light, troughs stay dark: makes the swell readable from afar
 			local crest = oy * invSum
-			local f = clamp((crest - 0.38) * 1.8, 0, 1) * 0.45 * e
-			if d < 2.2 then
-				f = max(f, clamp(1 - d / 2.2, 0, 1) * (0.55 + 0.45 * sin(t * 1.6 + wx * 0.05 + wz * 0.04)))
+			local lift = 1 + crest * 0.45 * e
+			r, gg, b = r * lift, gg * lift, b * lift
+			-- foam: on high crests, and a surf line that pulses with the waves in the shallows
+			local f = clamp((crest - 0.34) * 1.8, 0, 1) * 0.6 * e
+			if d < 2 then
+				f = max(f, clamp(1 - d / 2, 0, 1) * (0.5 + 0.5 * clamp(crest * 1.6 + 0.4, 0, 1)))
 			end
-			cols[k] = f > 0.01 and lerpC(col, foamC, f) or col
-			alphas[k] = 0.55 + 0.45 * clamp(d / 6, 0, 1)
+			if f > 0.01 then
+				r, gg, b = r + (fR - r) * f, gg + (fG - gg) * f, b + (fB - b) * f
+			end
+			cols[k] = Color3.new(min(r, 1), min(gg, 1), min(b, 1))
+			alphas[k] = 0.6 + 0.4 * clamp(d / 5, 0, 1)
 		end
 	end
 	setPositions(s.em, s.vids, pos)
@@ -813,26 +869,29 @@ local function updateRibbon(rm, t)
 		if falls then
 			pos[k] = b
 		else
+			local rough = 1 + clamp(sl * 4, 0, 2.5) -- rapids chop harder
 			local ripple = 0.07 * sin(flow * 0.32 + u * 2.1) + 0.05 * sin(flow * 0.71 - u * 3.3 + t * 0.9)
-			pos[k] = V3(b.X, b.Y + ripple * (1 - u * u * 0.6), b.Z)
+			pos[k] = V3(b.X, b.Y + ripple * rough * (1 - u * u * 0.6), b.Z)
 		end
 		if doColor then
 			local au = abs(u)
 			local col = lerpC(deepC, edgeC, au * au)
 			local streak = noise(flow * 0.06, u * 1.7, rm.wine and 3.3 or 1.1)
-			local f = clamp((streak - 0.12) * 2.4, 0, 1) * 0.5
+			local f = clamp((streak - 0.1) * 2.6, 0, 1) * 0.62
 			local fine = noise(flow * 0.19, u * 4.1, 7.7)
 			f = max(f, clamp((fine - 0.3) * 2, 0, 1) * 0.35)
 			if au > 0.82 then -- froth along the banks
 				f = max(f, (au - 0.82) / 0.18 * (0.45 + 0.35 * noise(flow * 0.15, u * 9, 2.2)))
 			end
 			if falls then
-				f = 0.55 + 0.45 * clamp(streak + 0.5, 0, 1)
-			elseif sl > 0.18 then -- white water on steep stretches
-				f = max(f, clamp((sl - 0.18) * 3, 0, 0.85) * (0.6 + 0.4 * fine))
+				-- bright falling ribbons with darker water between them
+				f = 0.3 + 0.7 * clamp(streak * 1.8 + 0.45, 0, 1)
+			elseif sl > 0.18 then -- white water on steep stretches, in broken patches
+				local ww = clamp((sl - 0.18) * 3, 0, 0.9)
+				f = max(f, ww * clamp((fine + 0.1) * 2.4, 0, 1))
 			end
 			cols[k] = f > 0.01 and lerpC(col, foamC, min(f, 1)) or col
-			alphas[k] = falls and (0.7 + 0.3 * f) or (0.82 + 0.18 * au)
+			alphas[k] = falls and (0.75 + 0.25 * f) or (0.93 + 0.07 * au)
 		end
 	end
 	setPositions(rm.em, rm.vids, pos)
@@ -935,18 +994,29 @@ local function updateWading(level)
 		seabed[key] = g
 	end
 	local surface = level
-	if g < surface - CFG.WadeDepth and p.Y < surface + 6 then
-		if not shelf then
-			shelf = Instance.new("Part")
-			shelf.Name = "WadingShelf"
-			shelf.Anchored = true
-			shelf.Transparency = 1
-			shelf.CanQuery = false
-			shelf.CanTouch = false
-			shelf.Size = V3(18, 1, 18)
+	local top = surface - CFG.WadeDepth -- where your feet rest while wading
+	if g < top and p.Y < surface + 8 then
+		if p.Y < top + 1.8 then
+			-- under the shelf (fell in, or dived): float back up instead of sinking to the sea floor
+			if shelf then
+				shelf.Parent = nil
+			end
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = V3(v.X * 0.92, max(v.Y, 24), v.Z * 0.92)
+		else
+			if not shelf then
+				shelf = Instance.new("Part")
+				shelf.Name = "WadingShelf"
+				shelf.Anchored = true
+				shelf.Transparency = 1
+				shelf.CanQuery = false
+				shelf.CanTouch = false
+				shelf.CastShadow = false
+				shelf.Size = V3(16, 6, 16) -- thick, so a fast fall can't pass through it
+			end
+			shelf.CFrame = CFrame.new(p.X, top - 3, p.Z)
+			shelf.Parent = folder
 		end
-		shelf.CFrame = CFrame.new(p.X, surface - CFG.WadeDepth - 0.5, p.Z)
-		shelf.Parent = folder
 	elseif shelf then
 		shelf.Parent = nil
 	end
@@ -1060,6 +1130,7 @@ function Water.setQuality(name)
 	end
 end
 
+local watchConn
 local function watch(d)
 	if isSeaPlate(d) then
 		adoptPlate(d)
@@ -1088,7 +1159,7 @@ function Water.start()
 	for _, d in ipairs(workspace:GetDescendants()) do
 		watch(d)
 	end
-	workspace.DescendantAdded:Connect(watch)
+	watchConn = workspace.DescendantAdded:Connect(watch)
 
 	task.spawn(function()
 		while started do
@@ -1111,11 +1182,31 @@ function Water.stop()
 	end
 	started = false
 	RunService:UnbindFromRenderStep("ElysiumWater")
+	if watchConn then
+		watchConn:Disconnect()
+		watchConn = nil
+	end
 	destroySea()
 	for _, rm in ipairs(riverMeshes) do
 		destroyRiverMesh(rm)
 	end
 	riverMeshes = {}
+	-- put the map's sea plates back as they were (matters when tested in edit mode)
+	local parts, cfs = {}, {}
+	for p, cf in pairs(plates) do
+		if p.Parent then
+			table.insert(parts, p)
+			table.insert(cfs, cf)
+			local o = plateOrig[p]
+			if o then
+				p.Color, p.Transparency, p.Reflectance, p.Material = o[1], o[2], o[3], o[4]
+			end
+		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	plates, plateOrig, plateLevel = {}, {}, nil
 	if shelf then
 		shelf:Destroy()
 		shelf = nil
