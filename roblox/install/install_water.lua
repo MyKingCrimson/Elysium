@@ -1,0 +1,1139 @@
+-- Elysium: install the sea, tides and flowing rivers. Paste into Studio's command bar, Ctrl+Enter.
+local RS=game:GetService("ReplicatedStorage") local SP=game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
+local function put(parent,name,class,src) local o=parent:FindFirstChild(name) if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent print(("WATER installed %s.%s (%d chars)"):format(parent.Name,name,#src)) end
+put(RS,"WaterSystem","ModuleScript",[=====[
+--!native
+-- Elysium: Ringbearers — sea with rolling waves and tides, rivers that flow.
+-- Put this ModuleScript in ReplicatedStorage, named "WaterSystem".
+-- Started by StarterPlayerScripts.WaterClient. Client only: nothing here replicates.
+--
+-- How it works
+--   * Sea: one EditableMesh grid follows the camera (about 220 studs each way).
+--     Every frame its vertices are moved by four Gerstner waves that travel with
+--     the wind (workspace.GlobalWind, or CFG.WaveDir when there is none). Waves
+--     shrink where the water is shallow, so they lap at beaches instead of
+--     cutting through them. The colour comes from the depth under each vertex
+--     (turquoise shallows, blue deep water) plus white foam on crests and in the
+--     surf line. Past the grid the map's own flat "Sea" plates carry on to the
+--     horizon; the grid's rim bends down to meet them so there is no seam.
+--   * Tides: the sea level rises and falls CFG.TideAmplitude studs over
+--     CFG.TidePeriod seconds, timed by workspace:GetServerTimeNow() so every
+--     player sees the same tide. Water.tide() returns the current level.
+--   * Rivers: every river in ElysiumMap.Water (its "River" ribbon parts) near the
+--     camera is rebuilt as a smooth EditableMesh ribbon. Bright streaks and foam
+--     drift downstream at a speed that grows with the slope, the banks froth,
+--     steep stretches turn to white water. Waterfalls (the Colum Falls) get a
+--     falling sheet and mist. The original parts are hidden only where a mesh
+--     replaces them, so far away the map looks as it always did.
+--   * Wading: over the sea the local player stands chest deep on an invisible
+--     shelf instead of dropping to the sea floor (real swimming comes with
+--     seafaring). In a river the current gently pushes you downstream.
+--   * If EditableMesh is unavailable, the sea falls back to the flat plates
+--     (restyled, still tidal) and the rivers keep their parts.
+--
+-- Tuning lives in CFG and QUALITY. Water.stats() returns counts and frame cost.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local AssetService = game:GetService("AssetService")
+
+local Water = {}
+
+local CFG = {
+	SeaLevel = 0, -- mean sea level (the map's sea plates sit at -0.6..0.4)
+	TideAmplitude = 1.6, -- studs above and below the mean
+	TidePeriod = 1200, -- seconds for a full tide (high to high)
+	WaveDir = Vector3.new(1, 0, 0.35), -- used while workspace.GlobalWind is zero
+	-- wavelength (studs), amplitude (studs), steepness 0..1, direction turn (radians from the wind)
+	Waves = {
+		{ L = 96, A = 0.85, Q = 0.5, turn = 0.0 },
+		{ L = 54, A = 0.45, Q = 0.6, turn = 0.5 },
+		{ L = 29, A = 0.22, Q = 0.7, turn = -0.65 },
+		{ L = 15, A = 0.1, Q = 0.75, turn = 1.2 },
+	},
+	WaveSpeed = 1.0, -- 1 = deep-water speed for each wavelength
+	FullWaveDepth = 12, -- waves reach full height in water this deep
+	RimDrop = 2.2, -- how far the grid's rim bends down to meet the flat sea plates
+	PlateColor = Color3.fromRGB(28, 96, 128),
+	DeepColor = Color3.fromRGB(16, 66, 108),
+	MidColor = Color3.fromRGB(30, 124, 148),
+	ShallowColor = Color3.fromRGB(86, 192, 186),
+	FoamColor = Color3.fromRGB(236, 248, 250),
+	SeaTransparency = 0.1,
+	SeaReflectance = 0.22,
+	SeabedRaysPerFrame = 260,
+
+	RiverRange = 300, -- studs of river around the camera that become a mesh
+	RiverStep = 5, -- studs between rows along a river
+	RiverCross = 9, -- vertices across a river
+	RiverRebuild = 90, -- rebuild a river mesh after the camera moves this far
+	RiverFlow = 8, -- studs per second on flat ground; faster on slopes
+	RiverLift = 0.12, -- studs above the old ribbon's top
+	FreshDeep = Color3.fromRGB(34, 104, 118),
+	FreshEdge = Color3.fromRGB(104, 170, 150),
+	WineDeep = Color3.fromRGB(104, 16, 36),
+	WineEdge = Color3.fromRGB(160, 54, 74),
+	WineFoam = Color3.fromRGB(226, 160, 172),
+	RiverTransparency = 0.08,
+	CurrentPush = 14, -- studs/s^2 the current adds while you wade in a river
+	MaxRivers = 2,
+
+	WadeDepth = 3.3, -- the shelf sits this far under the surface
+	FallsRange = 900,
+	FrontIsCCW = true, -- triangle winding that faces up (flip if the water shows from below only)
+}
+
+local QUALITY = {
+	Low = { Spacing = 10, N = 44, ColorEvery = 3 },
+	Medium = { Spacing = 8, N = 56, ColorEvery = 2 },
+	High = { Spacing = 7, N = 66, ColorEvery = 1 },
+}
+local Q = QUALITY.Medium
+
+local sin, cos, sqrt, floor, clamp, max, min, abs, noise =
+	math.sin, math.cos, math.sqrt, math.floor, math.clamp, math.max, math.min, math.abs, math.noise
+local TAU = math.pi * 2
+local V3 = Vector3.new
+
+local started = false
+local folder
+local useMesh = true
+local batchColors = true
+local lastStats = { level = 0, seaVerts = 0, rivers = 0, ms = 0 }
+
+---------------------------------------------------------------- helpers
+local function lerpC(a, b, t)
+	return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
+end
+
+local function tideLevel(now)
+	return CFG.SeaLevel + CFG.TideAmplitude * sin(now / CFG.TidePeriod * TAU)
+end
+
+local function windDir()
+	local w = workspace.GlobalWind
+	local v = V3(w.X, 0, w.Z)
+	if v.Magnitude < 0.05 then
+		v = V3(CFG.WaveDir.X, 0, CFG.WaveDir.Z)
+	end
+	return v.Unit, math.max(w.Magnitude, 0)
+end
+
+local function serverNow()
+	local ok, t = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	return ok and t or os.clock()
+end
+
+local function mapRoot()
+	return workspace:FindFirstChild("ElysiumMap")
+end
+
+local function newMeshPart(em, name)
+	local ok, mp = pcall(function()
+		return AssetService:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	end)
+	if not ok then
+		warn("[Water] could not make a mesh part: " .. tostring(mp))
+		return nil
+	end
+	mp.Name = name
+	mp.Anchored = true
+	mp.CanCollide = false
+	mp.CanQuery = false
+	mp.CanTouch = false
+	mp.CastShadow = false
+	mp.Color = Color3.new(1, 1, 1)
+	mp.Material = Enum.Material.SmoothPlastic
+	return mp
+end
+
+-- write many colours at once when the engine allows it
+local function setColors(em, ids, cols, alphas)
+	if batchColors then
+		local ok = pcall(em.BatchSetValues, em, ids, cols, alphas)
+		if ok then
+			return
+		end
+		batchColors = false
+	end
+	for k = 1, #ids do
+		em:SetColor(ids[k], cols[k])
+		em:SetColorAlpha(ids[k], alphas[k])
+	end
+end
+
+local batchPositions = true
+local function setPositions(em, ids, pos)
+	if batchPositions then
+		local ok = pcall(em.BatchSetValues, em, ids, pos)
+		if ok then
+			return
+		end
+		batchPositions = false
+	end
+	for k = 1, #ids do
+		em:SetPosition(ids[k], pos[k])
+	end
+end
+
+---------------------------------------------------------------- seabed lookups
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function refreshFilter()
+	local list = { folder }
+	local m = mapRoot()
+	if m then
+		for _, n in ipairs({ "Water", "Sky" }) do
+			local f = m:FindFirstChild(n)
+			if f then
+				table.insert(list, f)
+			end
+		end
+	end
+	local grass = workspace:FindFirstChild("ClientGrass")
+	if grass then
+		table.insert(list, grass)
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character then
+			table.insert(list, plr.Character)
+		end
+	end
+	rayParams.FilterDescendantsInstances = list
+end
+
+local seabed = {} -- world grid key -> ground height under the water
+local seabedCount = 0
+local function groundAt(x, z)
+	local hit = workspace:Raycast(V3(x, 90, z), V3(0, -150, 0), rayParams)
+	return hit and hit.Position.Y or -41
+end
+
+---------------------------------------------------------------- sea plates (the map's flat sea)
+local plates = {} -- part -> original CFrame
+local function adoptPlate(p)
+	if plates[p] or not p:IsA("BasePart") then
+		return
+	end
+	plates[p] = p.CFrame
+	p.Color = CFG.PlateColor
+	p.Transparency = useMesh and 0.18 or 0.12
+	p.Reflectance = CFG.SeaReflectance
+	p.Material = Enum.Material.Glass
+end
+
+local function isSeaPlate(d)
+	return d:IsA("BasePart") and d.Name == "Sea" and d.Parent and d.Parent.Name == "Water"
+end
+
+local plateLevel = nil
+local function movePlates(level)
+	-- the plates' top sits at level - RimDrop when the mesh is there, at level otherwise
+	local top = useMesh and (level - CFG.RimDrop) or level
+	if plateLevel and abs(top - plateLevel) < 0.03 then
+		return
+	end
+	plateLevel = top
+	local parts, cfs = {}, {}
+	for p, cf in pairs(plates) do
+		if p.Parent then
+			local half = p.Size.Y / 2
+			table.insert(parts, p)
+			table.insert(cfs, CFrame.new(cf.X, top - half, cf.Z))
+		else
+			plates[p] = nil
+		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+---------------------------------------------------------------- sea mesh
+local sea = nil -- { em, part, vids, cids, gx, gz, edge, n, s, cx, cz, phase }
+
+local function buildSea()
+	local N, S = Q.N, Q.Spacing
+	local ok, em = pcall(function()
+		return AssetService:CreateEditableMesh()
+	end)
+	if not ok or not em then
+		warn("[Water] EditableMesh unavailable, using flat sea plates: " .. tostring(em))
+		useMesh = false
+		return
+	end
+	local half = (N - 1) / 2
+	local vids, cids, gx, gz, edge = table.create(N * N), table.create(N * N), table.create(N * N), table.create(N * N), table.create(N * N)
+	for j = 0, N - 1 do
+		for i = 0, N - 1 do
+			local k = j * N + i + 1
+			local x, z = (i - half) * S, (j - half) * S
+			-- corners reach +-4 so the part's bounds (and its scale) are fixed from the start
+			local y = 0
+			if (i == 0 and j == 0) then
+				y = 4
+			elseif i == N - 1 and j == N - 1 then
+				y = -4
+			end
+			vids[k] = em:AddVertex(V3(x, y, z))
+			cids[k] = em:AddColor(CFG.MidColor, 1)
+			gx[k], gz[k] = x, z
+			local r = max(abs(i - half), abs(j - half)) / half -- 0 centre .. 1 rim
+			local e = clamp((1 - r) / 0.28, 0, 1)
+			edge[k] = e * e * (3 - 2 * e)
+		end
+	end
+	for j = 0, N - 2 do
+		for i = 0, N - 2 do
+			local a, b, c, d = j * N + i + 1, j * N + i + 2, (j + 1) * N + i + 1, (j + 1) * N + i + 2
+			if CFG.FrontIsCCW then
+				local f1 = em:AddTriangle(vids[a], vids[c], vids[b])
+				em:SetFaceColors(f1, { cids[a], cids[c], cids[b] })
+				local f2 = em:AddTriangle(vids[b], vids[c], vids[d])
+				em:SetFaceColors(f2, { cids[b], cids[c], cids[d] })
+			else
+				local f1 = em:AddTriangle(vids[a], vids[b], vids[c])
+				em:SetFaceColors(f1, { cids[a], cids[b], cids[c] })
+				local f2 = em:AddTriangle(vids[b], vids[d], vids[c])
+				em:SetFaceColors(f2, { cids[b], cids[d], cids[c] })
+			end
+		end
+	end
+	local mp = newMeshPart(em, "Sea")
+	if not mp then
+		em:Destroy()
+		useMesh = false
+		return
+	end
+	mp.Transparency = CFG.SeaTransparency
+	mp.Reflectance = CFG.SeaReflectance
+	mp.CFrame = CFrame.new(0, 0, 0)
+	mp.Parent = folder
+	sea = {
+		em = em, part = mp, vids = vids, cids = cids, gx = gx, gz = gz, edge = edge, n = N, s = S,
+		cx = math.huge, cz = math.huge, pos = table.create(N * N), cols = table.create(N * N),
+		alphas = table.create(N * N), keys = table.create(N * N), depth = table.create(N * N), frame = 0,
+	}
+end
+
+local function destroySea()
+	if sea then
+		sea.part:Destroy()
+		sea.em:Destroy()
+		sea = nil
+	end
+end
+
+-- wave constants for this frame
+local waveK, waveW, waveDX, waveDZ, waveA, waveQA, wavePh = {}, {}, {}, {}, {}, {}, {}
+local waveSumA = 1
+local function prepareWaves(dir, strength)
+	local base = math.atan2(dir.Z, dir.X)
+	local scale = 0.85 + clamp(strength / 25, 0, 0.6) -- windier = bigger
+	waveSumA = 0
+	for n, w in ipairs(CFG.Waves) do
+		local k = TAU / w.L
+		local ang = base + w.turn
+		waveK[n] = k
+		waveW[n] = sqrt(9.8 * k * 4) * CFG.WaveSpeed -- x4: Roblox studs are small metres
+		waveDX[n], waveDZ[n] = cos(ang), sin(ang)
+		waveA[n] = w.A * scale
+		waveQA[n] = w.Q * w.A * scale
+		wavePh[n] = n * 1.7
+		waveSumA += w.A * scale
+	end
+end
+
+local function updateSea(camPos, level, t, dt)
+	local s = sea
+	local N, S = s.n, s.s
+	-- snap the grid to world multiples of its spacing so the surface never swims
+	local cx, cz = floor(camPos.X / S + 0.5) * S, floor(camPos.Z / S + 0.5) * S
+	local moved = cx ~= s.cx or cz ~= s.cz
+	if moved then
+		s.cx, s.cz = cx, cz
+		s.part.CFrame = CFrame.new(cx, 0, cz)
+		local keys, depth = s.keys, s.depth
+		for k = 1, N * N do
+			local ix, iz = floor((cx + s.gx[k]) / S + 0.5), floor((cz + s.gz[k]) / S + 0.5)
+			local key = ix * 100000 + iz
+			keys[k] = key
+		end
+	end
+	-- seabed: a few hundred rays a frame until every vertex knows its ground
+	local budget = CFG.SeabedRaysPerFrame
+	local keys = s.keys
+	for k = 1, N * N do
+		local key = keys[k]
+		if seabed[key] == nil then
+			if budget <= 0 then
+				break
+			end
+			budget -= 1
+			seabed[key] = groundAt(cx + s.gx[k], cz + s.gz[k])
+			seabedCount += 1
+		end
+	end
+	if seabedCount > 250000 then
+		seabed, seabedCount = {}, 0
+	end
+
+	local nW = #CFG.Waves
+	local pos, gx, gz, edge = s.pos, s.gx, s.gz, s.edge
+	local doColor = (s.frame % Q.ColorEvery) == 0
+	s.frame += 1
+	local cols, alphas = s.cols, s.alphas
+	local deep, mid, shallow, foamC = CFG.DeepColor, CFG.MidColor, CFG.ShallowColor, CFG.FoamColor
+	local full = CFG.FullWaveDepth
+	local rim = CFG.RimDrop
+	local invSum = 1 / max(waveSumA, 0.01)
+	for k = 1, N * N do
+		local wx, wz = cx + gx[k], cz + gz[k]
+		local g = seabed[keys[k]]
+		local d = g and (level - g) or 3
+		local e = edge[k]
+		local a = clamp(d / full, 0.08, 1) * e
+		local ox, oy, oz = 0, 0, 0
+		for n = 1, nW do
+			local th = waveK[n] * (waveDX[n] * wx + waveDZ[n] * wz) - waveW[n] * t + wavePh[n]
+			local c = cos(th)
+			ox += waveQA[n] * waveDX[n] * c
+			oz += waveQA[n] * waveDZ[n] * c
+			oy += waveA[n] * sin(th)
+		end
+		pos[k] = V3(gx[k] + ox * a, level + oy * a - rim * (1 - e), gz[k] + oz * a)
+		if doColor then
+			local col
+			if d < 18 then
+				local tt = clamp(d / 18, 0, 1)
+				col = tt < 0.35 and lerpC(shallow, mid, tt / 0.35) or lerpC(mid, deep, (tt - 0.35) / 0.65)
+			else
+				col = deep
+			end
+			-- foam: on high crests, and a surf line that pulses with the waves in the shallows
+			local crest = oy * invSum
+			local f = clamp((crest - 0.38) * 1.8, 0, 1) * 0.45 * e
+			if d < 2.2 then
+				f = max(f, clamp(1 - d / 2.2, 0, 1) * (0.55 + 0.45 * sin(t * 1.6 + wx * 0.05 + wz * 0.04)))
+			end
+			cols[k] = f > 0.01 and lerpC(col, foamC, f) or col
+			alphas[k] = 0.55 + 0.45 * clamp(d / 6, 0, 1)
+		end
+	end
+	setPositions(s.em, s.vids, pos)
+	if doColor then
+		setColors(s.em, s.cids, cols, alphas)
+	end
+end
+
+---------------------------------------------------------------- rivers
+local riverGroups = {} -- folder -> { parts = {part=true}, wine = bool }
+local falls = {} -- part -> true
+
+local function adoptRiverPart(p)
+	local grp = p.Parent
+	local g = riverGroups[grp]
+	if not g then
+		g = { parts = {}, wine = false, folder = grp }
+		riverGroups[grp] = g
+	end
+	g.parts[p] = true
+	local c = p.Color
+	if c.R > c.B * 1.6 then
+		g.wine = true
+	end
+end
+
+local function isRiverPart(d)
+	return d:IsA("BasePart") and d.Name == "River" and d.Parent and d.Parent.Parent and d.Parent.Parent.Name == "Water"
+end
+
+local function isFallsPart(d)
+	if not d:IsA("BasePart") or d.Material ~= Enum.Material.Glass then
+		return false
+	end
+	local p = d.Parent
+	return p and string.find(p.Name, "Falls") ~= nil and d.Size.Y > 40 and d.Size.Z < 10
+end
+
+-- chains of segments (top-surface centre line), ordered downstream
+local function chainsFor(g)
+	local segs = {}
+	for p in pairs(g.parts) do
+		if p.Parent then
+			local cf, sz = p.CFrame, p.Size
+			local core = max(1, sz.Z - sz.X * 0.3)
+			local top = cf.UpVector * (sz.Y / 2)
+			local look = cf.LookVector
+			table.insert(segs, {
+				part = p, w = sz.X,
+				a = cf.Position - look * (core / 2) + top,
+				b = cf.Position + look * (core / 2) + top,
+			})
+		else
+			g.parts[p] = nil
+		end
+	end
+	-- link b -> nearest a
+	local used, chains = {}, {}
+	local function nextOf(sg)
+		local best, bd = nil, 26
+		for _, o in ipairs(segs) do
+			if not used[o] then
+				local d = (o.a - sg.b).Magnitude
+				if d < bd then
+					best, bd = o, d
+				end
+			end
+		end
+		return best
+	end
+	local hasPrev = {}
+	for _, sg in ipairs(segs) do
+		for _, o in ipairs(segs) do
+			if o ~= sg and (o.b - sg.a).Magnitude < 26 then
+				hasPrev[sg] = true
+				break
+			end
+		end
+	end
+	for _, sg in ipairs(segs) do
+		if not used[sg] and not hasPrev[sg] then
+			local chain = { sg }
+			used[sg] = true
+			local cur = sg
+			while true do
+				local n = nextOf(cur)
+				if not n then
+					break
+				end
+				used[n] = true
+				table.insert(chain, n)
+				cur = n
+			end
+			table.insert(chains, chain)
+		end
+	end
+	for _, sg in ipairs(segs) do -- loops or leftovers
+		if not used[sg] then
+			used[sg] = true
+			table.insert(chains, { sg })
+		end
+	end
+	-- water runs downhill: flip a chain that climbs
+	for ci, ch in ipairs(chains) do
+		if ch[1].a.Y < ch[#ch].b.Y - 0.5 then
+			local r = {}
+			for k = #ch, 1, -1 do
+				local sg = ch[k]
+				table.insert(r, { part = sg.part, w = sg.w, a = sg.b, b = sg.a })
+			end
+			chains[ci] = r
+		end
+	end
+	return chains
+end
+
+-- sample a chain into rows: { p = Vector3, t = tangent, s = distance, w = width, slope }
+local function rowsFor(chain, camPos, range, step)
+	local pts = { chain[1].a }
+	local widths = { chain[1].w }
+	for _, sg in ipairs(chain) do
+		table.insert(pts, sg.b)
+		table.insert(widths, sg.w)
+	end
+	-- Chaikin smoothing twice: rounds the corners between ribbon pieces
+	for _ = 1, 2 do
+		if #pts < 3 then
+			break
+		end
+		local np, nw = { pts[1] }, { widths[1] }
+		for k = 1, #pts - 1 do
+			local a, b = pts[k], pts[k + 1]
+			table.insert(np, a:Lerp(b, 0.25))
+			table.insert(np, a:Lerp(b, 0.75))
+			table.insert(nw, widths[k])
+			table.insert(nw, widths[k + 1])
+		end
+		table.insert(np, pts[#pts])
+		table.insert(nw, widths[#widths])
+		pts, widths = np, nw
+	end
+	local rows = {}
+	local s = 0
+	local carry = 0
+	local r2 = range * range
+	for k = 1, #pts - 1 do
+		local a, b = pts[k], pts[k + 1]
+		local seg = b - a
+		local len = seg.Magnitude
+		if len > 1e-3 then
+			local tan = seg / len
+			local flat = V3(seg.X, 0, seg.Z).Magnitude
+			local slope = flat > 1e-3 and (-(seg.Y) / flat) or 1
+			local d = carry
+			while d < len do
+				local p = a + tan * d
+				local dx, dz = p.X - camPos.X, p.Z - camPos.Z
+				if dx * dx + dz * dz < r2 then
+					table.insert(rows, { p = p, t = tan, s = s + d, w = widths[k] + (widths[k + 1] - widths[k]) * (d / len), slope = slope })
+				end
+				d += step
+			end
+			carry = d - len
+			s += len
+		end
+	end
+	-- keep the longest unbroken run (a river can leave the circle and come back)
+	local runs, cur = {}, {}
+	for k, r in ipairs(rows) do
+		if #cur > 0 and r.s - cur[#cur].s > step * 1.5 then
+			table.insert(runs, cur)
+			cur = {}
+		end
+		table.insert(cur, r)
+	end
+	if #cur > 0 then
+		table.insert(runs, cur)
+	end
+	return runs
+end
+
+local riverMeshes = {} -- list of { em, part, vids, cids, n, k, u, s, slope, base, dir, wine, hidden, falls, center }
+
+local function destroyRiverMesh(rm)
+	if rm.hidden then
+		for p, tr in pairs(rm.hidden) do
+			if p.Parent then
+				p.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	if rm.mist then
+		rm.mist:Destroy()
+	end
+	rm.part:Destroy()
+	rm.em:Destroy()
+end
+
+local function buildRibbon(rows, opts)
+	local K = opts.cross
+	local nRows = #rows
+	if nRows < 2 then
+		return nil
+	end
+	local ok, em = pcall(function()
+		return AssetService:CreateEditableMesh()
+	end)
+	if not ok or not em then
+		return nil
+	end
+	-- centre of the rows, so vertex positions stay small
+	local sum = V3()
+	for _, r in ipairs(rows) do
+		sum += r.p
+	end
+	local center = sum / nRows
+	local count = nRows * K
+	local us, ss, slopes, base, dirs =
+		table.create(count), table.create(count), table.create(count), table.create(count), table.create(count)
+	for ri, r in ipairs(rows) do
+		local side
+		if opts.side then
+			side = opts.side
+		else
+			local h = V3(r.t.X, 0, r.t.Z)
+			h = h.Magnitude > 1e-3 and h.Unit or V3(1, 0, 0)
+			side = V3(-h.Z, 0, h.X)
+		end
+		for c = 0, K - 1 do
+			local u = (c / (K - 1)) * 2 - 1
+			local p = r.p + side * (u * r.w * 0.5 * (opts.widthScale or 0.97)) + (opts.normal or V3(0, 1, 0)) * (opts.lift or 0)
+			local k = (ri - 1) * K + c + 1
+			us[k], ss[k], slopes[k], base[k], dirs[k] = u, r.s, r.slope, p - center, r.t
+		end
+	end
+	-- a mesh part is placed by the centre of its bounds: make that centre our origin,
+	-- with a little headroom above and below so ripples never leave the bounds
+	local bmin, bmax = V3(math.huge, math.huge, math.huge), V3(-math.huge, -math.huge, -math.huge)
+	for _, b in ipairs(base) do
+		bmin, bmax = bmin:Min(b), bmax:Max(b)
+	end
+	local mid = (bmin + bmax) / 2
+	local vids, cids = table.create(count), table.create(count)
+	for k = 1, count do
+		base[k] -= mid
+		vids[k] = em:AddVertex(base[k])
+		cids[k] = em:AddColor(opts.deep, 1)
+	end
+	local ext = (bmax - bmin) / 2
+	em:AddVertex(V3(ext.X, ext.Y + 3, ext.Z))
+	em:AddVertex(V3(-ext.X, -ext.Y - 3, -ext.Z))
+	for ri = 0, nRows - 2 do
+		for c = 0, K - 2 do
+			local a, b = ri * K + c + 1, ri * K + c + 2
+			local cc, d = (ri + 1) * K + c + 1, (ri + 1) * K + c + 2
+			local f1, f2
+			if CFG.FrontIsCCW then
+				f1 = em:AddTriangle(vids[a], vids[b], vids[cc])
+				f2 = em:AddTriangle(vids[b], vids[d], vids[cc])
+				em:SetFaceColors(f1, { cids[a], cids[b], cids[cc] })
+				em:SetFaceColors(f2, { cids[b], cids[d], cids[cc] })
+			else
+				f1 = em:AddTriangle(vids[a], vids[cc], vids[b])
+				f2 = em:AddTriangle(vids[b], vids[cc], vids[d])
+				em:SetFaceColors(f1, { cids[a], cids[cc], cids[b] })
+				em:SetFaceColors(f2, { cids[b], cids[cc], cids[d] })
+			end
+		end
+	end
+	local mp = newMeshPart(em, opts.name or "River")
+	if not mp then
+		em:Destroy()
+		return nil
+	end
+	mp.CFrame = CFrame.new(center + mid)
+	mp.Transparency = CFG.RiverTransparency
+	mp.Reflectance = 0.12
+	mp.Parent = folder
+	return {
+		em = em, part = mp, vids = vids, cids = cids, n = count, k = K, u = us, s = ss, slope = slopes,
+		base = base, dir = dirs, pos = table.create(count), cols = table.create(count),
+		alphas = table.create(count), frame = 0, rows = rows,
+	}
+end
+
+local function buildRiver(g, chain, camPos)
+	local runs = rowsFor(chain, camPos, CFG.RiverRange, CFG.RiverStep)
+	local best
+	for _, r in ipairs(runs) do
+		if not best or #r > #best then
+			best = r
+		end
+	end
+	if not best or #best < 3 then
+		return nil
+	end
+	local rm = buildRibbon(best, {
+		cross = CFG.RiverCross, lift = CFG.RiverLift, name = g.wine and "WineRiver" or "River",
+		deep = g.wine and CFG.WineDeep or CFG.FreshDeep,
+	})
+	if not rm then
+		return nil
+	end
+	rm.wine = g.wine
+	rm.center = camPos
+	rm.group = g
+	-- hide the ribbon pieces this mesh covers
+	rm.hidden = {}
+	local s0, s1 = best[1].s, best[#best].s
+	local acc = 0
+	for _, sg in ipairs(chain) do
+		local len = (sg.b - sg.a).Magnitude
+		local mid = acc + len / 2
+		if mid >= s0 - 4 and mid <= s1 + 4 then
+			rm.hidden[sg.part] = true
+			sg.part.LocalTransparencyModifier = 1
+		end
+		acc += len
+	end
+	return rm
+end
+
+local function buildFalls(p)
+	local cf, sz = p.CFrame, p.Size
+	-- the sheet falls along -Y on the face that looks out to the bay
+	local face = cf.LookVector
+	local top = cf.Position + cf.UpVector * (sz.Y / 2) + face * (sz.Z / 2 + 0.6)
+	local rows = {}
+	local h = sz.Y
+	local step = max(6, h / 110)
+	local d = 0
+	while d <= h do
+		table.insert(rows, { p = top - V3(0, d, 0), t = V3(0, -1, 0), s = d, w = sz.X, slope = 4 })
+		d += step
+	end
+	local rm = buildRibbon(rows, {
+		cross = 11, side = cf.RightVector, normal = face, name = "Waterfall", deep = CFG.FreshEdge,
+		widthScale = 1.0,
+	})
+	if not rm then
+		return nil
+	end
+	rm.falls = true
+	rm.hidden = { [p] = true }
+	p.LocalTransparencyModifier = 1
+	for _, s in ipairs(p.Parent:GetChildren()) do
+		if s:IsA("BasePart") and s.Material == Enum.Material.Neon and s.Size.Z <= 3 then
+			rm.hidden[s] = true
+			s.LocalTransparencyModifier = 1
+		end
+	end
+	-- mist where it lands
+	local anchor = Instance.new("Part")
+	anchor.Name = "FallsMist"
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+	anchor.Transparency = 1
+	anchor.Size = V3(sz.X, 2, 30)
+	anchor.CFrame = CFrame.new(cf.Position.X, cf.Position.Y - sz.Y / 2 + 4, cf.Position.Z) + face * 18
+	local pe = Instance.new("ParticleEmitter")
+	pe.Rate = 18
+	pe.Lifetime = NumberRange.new(3, 5)
+	pe.Speed = NumberRange.new(6, 14)
+	pe.SpreadAngle = Vector2.new(70, 70)
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 10), NumberSequenceKeypoint.new(1, 34) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	pe.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
+	pe.LightEmission = 0.2
+	pe.Acceleration = V3(0, 3, 0)
+	pe.Parent = anchor
+	anchor.Parent = folder
+	rm.mist = anchor
+	return rm
+end
+
+local function updateRibbon(rm, t)
+	local n = rm.n
+	local pos, base, us, ss, slopes = rm.pos, rm.base, rm.u, rm.s, rm.slope
+	local doColor = (rm.frame % Q.ColorEvery) == 0
+	rm.frame += 1
+	local deepC, edgeC, foamC
+	if rm.wine then
+		deepC, edgeC, foamC = CFG.WineDeep, CFG.WineEdge, CFG.WineFoam
+	else
+		deepC, edgeC, foamC = CFG.FreshDeep, CFG.FreshEdge, CFG.FoamColor
+	end
+	local cols, alphas = rm.cols, rm.alphas
+	local falls = rm.falls
+	for k = 1, n do
+		local u, s, sl = us[k], ss[k], slopes[k]
+		local speed = falls and 55 or clamp(CFG.RiverFlow * (1 + max(sl, 0) * 8), 5, 40)
+		local flow = s - t * speed -- pattern coordinate that slides downstream
+		local b = base[k]
+		if falls then
+			pos[k] = b
+		else
+			local ripple = 0.07 * sin(flow * 0.32 + u * 2.1) + 0.05 * sin(flow * 0.71 - u * 3.3 + t * 0.9)
+			pos[k] = V3(b.X, b.Y + ripple * (1 - u * u * 0.6), b.Z)
+		end
+		if doColor then
+			local au = abs(u)
+			local col = lerpC(deepC, edgeC, au * au)
+			local streak = noise(flow * 0.06, u * 1.7, rm.wine and 3.3 or 1.1)
+			local f = clamp((streak - 0.12) * 2.4, 0, 1) * 0.5
+			local fine = noise(flow * 0.19, u * 4.1, 7.7)
+			f = max(f, clamp((fine - 0.3) * 2, 0, 1) * 0.35)
+			if au > 0.82 then -- froth along the banks
+				f = max(f, (au - 0.82) / 0.18 * (0.45 + 0.35 * noise(flow * 0.15, u * 9, 2.2)))
+			end
+			if falls then
+				f = 0.55 + 0.45 * clamp(streak + 0.5, 0, 1)
+			elseif sl > 0.18 then -- white water on steep stretches
+				f = max(f, clamp((sl - 0.18) * 3, 0, 0.85) * (0.6 + 0.4 * fine))
+			end
+			cols[k] = f > 0.01 and lerpC(col, foamC, min(f, 1)) or col
+			alphas[k] = falls and (0.7 + 0.3 * f) or (0.82 + 0.18 * au)
+		end
+	end
+	setPositions(rm.em, rm.vids, pos)
+	if doColor then
+		setColors(rm.em, rm.cids, cols, alphas)
+	end
+end
+
+-- choose which rivers get meshes, rebuild ones the camera has left behind
+local riverBusy = false
+local function manageRivers(camPos)
+	if riverBusy then
+		return
+	end
+	riverBusy = true
+	task.spawn(function()
+		local keep = {}
+		-- rivers near the camera, nearest first
+		local cands = {}
+		for _, g in pairs(riverGroups) do
+			for _, ch in ipairs(chainsFor(g)) do
+				local bestD = math.huge
+				for _, sg in ipairs(ch) do
+					local d = ((sg.a + sg.b) / 2 - camPos) * V3(1, 0, 1)
+					bestD = min(bestD, d.Magnitude)
+				end
+				if bestD < CFG.RiverRange then
+					table.insert(cands, { g = g, ch = ch, d = bestD })
+				end
+			end
+		end
+		table.sort(cands, function(a, b)
+			return a.d < b.d
+		end)
+		local fresh = {}
+		for i = 1, min(#cands, CFG.MaxRivers) do
+			local c = cands[i]
+			local rm = buildRiver(c.g, c.ch, camPos)
+			if rm then
+				table.insert(fresh, rm)
+			end
+		end
+		-- waterfalls in range
+		for p in pairs(falls) do
+			if p.Parent and ((p.Position - camPos) * V3(1, 0, 1)).Magnitude < CFG.FallsRange then
+				local existing
+				for _, rm in ipairs(riverMeshes) do
+					if rm.falls and rm.hidden[p] then
+						existing = rm
+					end
+				end
+				if existing then
+					keep[existing] = true
+					table.insert(fresh, existing)
+				else
+					local rm = buildFalls(p)
+					if rm then
+						table.insert(fresh, rm)
+					end
+				end
+			end
+		end
+		local old = riverMeshes
+		riverMeshes = fresh
+		for _, rm in ipairs(old) do
+			if not keep[rm] then
+				destroyRiverMesh(rm)
+			end
+		end
+		-- pieces hidden by an old mesh but not by a new one show again
+		for _, rm in ipairs(fresh) do
+			for p in pairs(rm.hidden) do
+				if p.Parent then
+					p.LocalTransparencyModifier = 1
+				end
+			end
+		end
+		riverBusy = false
+	end)
+end
+
+---------------------------------------------------------------- wading and current
+local shelf
+local function updateWading(level)
+	local plr = Players.LocalPlayer
+	local char = plr and plr.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		if shelf then
+			shelf.Parent = nil
+		end
+		return
+	end
+	local p = root.Position
+	local S = Q.Spacing
+	local key = floor(p.X / S + 0.5) * 100000 + floor(p.Z / S + 0.5)
+	local g = seabed[key]
+	if g == nil then
+		g = groundAt(p.X, p.Z)
+		seabed[key] = g
+	end
+	local surface = level
+	if g < surface - CFG.WadeDepth and p.Y < surface + 6 then
+		if not shelf then
+			shelf = Instance.new("Part")
+			shelf.Name = "WadingShelf"
+			shelf.Anchored = true
+			shelf.Transparency = 1
+			shelf.CanQuery = false
+			shelf.CanTouch = false
+			shelf.Size = V3(18, 1, 18)
+		end
+		shelf.CFrame = CFrame.new(p.X, surface - CFG.WadeDepth - 0.5, p.Z)
+		shelf.Parent = folder
+	elseif shelf then
+		shelf.Parent = nil
+	end
+
+	-- river current
+	for _, rm in ipairs(riverMeshes) do
+		if not rm.falls then
+			for _, r in ipairs(rm.rows) do
+				local d = (r.p - p) * V3(1, 0, 1)
+				if d.Magnitude < r.w * 0.5 and p.Y - r.p.Y < 4 and p.Y - r.p.Y > -6 then
+					local dir = V3(r.t.X, 0, r.t.Z)
+					if dir.Magnitude > 1e-3 then
+						root.AssemblyLinearVelocity += dir.Unit * CFG.CurrentPush * (1 + max(r.slope, 0) * 4) / 60
+					end
+					return
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- main loop
+local lastRiverCheck = -1
+local riverCenter = nil
+local function step(dt)
+	local t0 = os.clock()
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local now = serverNow()
+	local level = tideLevel(now)
+	local dir, strength = windDir()
+	prepareWaves(dir, strength)
+
+	movePlates(level)
+	if sea then
+		updateSea(camPos, level, now, dt)
+	end
+
+	-- rivers: re-pick when the camera has moved on
+	if useMesh and os.clock() - lastRiverCheck > 1 then
+		lastRiverCheck = os.clock()
+		if not riverCenter or (riverCenter - camPos).Magnitude > CFG.RiverRebuild then
+			riverCenter = camPos
+			manageRivers(camPos)
+		end
+	end
+	for _, rm in ipairs(riverMeshes) do
+		if rm.part.Parent then
+			updateRibbon(rm, now)
+		end
+	end
+	updateWading(level)
+
+	local ms = (os.clock() - t0) * 1000
+	lastStats.ms = lastStats.ms * 0.95 + ms * 0.05
+	lastStats.level = level
+	lastStats.seaVerts = sea and sea.n * sea.n or 0
+	lastStats.rivers = #riverMeshes
+	if folder and (sea and sea.frame or 0) % 120 == 0 then
+		folder:SetAttribute("StepMs", math.round(lastStats.ms * 100) / 100)
+		folder:SetAttribute("Tide", math.round(level * 100) / 100)
+		folder:SetAttribute("Rivers", #riverMeshes)
+		folder:SetAttribute("Mesh", useMesh)
+	end
+end
+
+---------------------------------------------------------------- public
+local function autoQuality()
+	local ok, lvl = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	if not ok or lvl == 0 then
+		return "Medium"
+	end
+	if lvl <= 3 then
+		return "Low"
+	end
+	if lvl <= 7 then
+		return "Medium"
+	end
+	return "High"
+end
+
+function Water.tide()
+	return tideLevel(serverNow())
+end
+
+function Water.stats()
+	return lastStats
+end
+
+function Water.config()
+	return CFG, QUALITY
+end
+
+function Water.setQuality(name)
+	local q = QUALITY[name]
+	if not q or q == Q then
+		return
+	end
+	Q = q
+	if started and useMesh then
+		destroySea()
+		buildSea()
+	end
+	if folder then
+		folder:SetAttribute("Quality", name)
+	end
+end
+
+local function watch(d)
+	if isSeaPlate(d) then
+		adoptPlate(d)
+		plateLevel = nil
+	elseif isRiverPart(d) then
+		adoptRiverPart(d)
+	elseif isFallsPart(d) then
+		falls[d] = true
+	end
+end
+
+function Water.start()
+	if started then
+		return
+	end
+	started = true
+	folder = workspace:FindFirstChild("ClientWater") or Instance.new("Folder")
+	folder.Name = "ClientWater"
+	folder.Parent = workspace
+	Q = QUALITY[autoQuality()]
+	folder:SetAttribute("Quality", autoQuality())
+
+	buildSea()
+	refreshFilter()
+
+	for _, d in ipairs(workspace:GetDescendants()) do
+		watch(d)
+	end
+	workspace.DescendantAdded:Connect(watch)
+
+	task.spawn(function()
+		while started do
+			task.wait(2)
+			refreshFilter()
+		end
+	end)
+	pcall(function()
+		UserSettings():GetService("UserGameSettings"):GetPropertyChangedSignal("SavedQualityLevel"):Connect(function()
+			Water.setQuality(autoQuality())
+		end)
+	end)
+
+	RunService:BindToRenderStep("ElysiumWater", Enum.RenderPriority.Camera.Value + 2, step)
+end
+
+function Water.stop()
+	if not started then
+		return
+	end
+	started = false
+	RunService:UnbindFromRenderStep("ElysiumWater")
+	destroySea()
+	for _, rm in ipairs(riverMeshes) do
+		destroyRiverMesh(rm)
+	end
+	riverMeshes = {}
+	if shelf then
+		shelf:Destroy()
+		shelf = nil
+	end
+end
+
+return Water
+]=====])
+put(SP,"WaterClient","LocalScript",[=====[
+-- Elysium: Ringbearers — starts the sea, tides and rivers (client)
+-- Put this LocalScript in StarterPlayer.StarterPlayerScripts, named "WaterClient".
+-- The system itself is ReplicatedStorage.WaterSystem.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Water = require(ReplicatedStorage:WaitForChild("WaterSystem"))
+Water.start()
+]=====])
+print("WATER done")
