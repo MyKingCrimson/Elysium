@@ -50,6 +50,11 @@ client.Parent = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterP
 		return sps
 	end)()
 
+local life = roblox.Instance.new("LocalScript")
+life.Name = "ForestLife"
+life.Source = fs.readFile("roblox/map/runtime/ForestLife.client.lua")
+life.Parent = client.Parent
+
 if not fs.isDir(outDir) then
 	fs.writeDir(outDir)
 end
@@ -57,7 +62,7 @@ fs.writeFile(outDir .. "/ElysiumMap.rbxl", roblox.serializePlace(game))
 fs.writeFile(outDir .. "/ElysiumMap.rbxm", roblox.serializeModel({ root }))
 print(string.format("built in %.1fs: %d parts (%d terrain triangles, %d trees and props, %d towns, %d houses)",
 	os.clock() - t0, stats.parts, stats.triangles, stats.trees, stats.towns, stats.houses))
-print(string.format("city instances: %d cities, %d parts (in ServerStorage, loaded on demand)", stats.cities or 0, stats.cityParts or 0))
+print(string.format("city instances: %d cities, %d parts (in ServerStorage, loaded on demand); overworld copies %d parts", stats.cities or 0, stats.cityParts or 0, stats.shellParts or 0))
 print(string.format("parts: towns and landmarks %d, nature %d, other %d", stats.townParts, stats.natureParts,
 	stats.parts - stats.townParts - stats.natureParts))
 local kinds = {}

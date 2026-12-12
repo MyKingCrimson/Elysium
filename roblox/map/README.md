@@ -18,8 +18,9 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
 
 - Terrain: about 45,000 triangles made of WedgePart pairs (four-stud-thick slabs). Each
   vertex blends two biome colours with noise, steep faces turn to rock and high ground
-  fades to snow above about 560 studs. Flat ground is merged into bigger facets (a
-  quadtree of 2, 4 and 8 cells); towns and roads always keep full 64-stud detail.
+  fades to snow above about 670 studs. Flat ground is merged into bigger facets (a
+  quadtree of 2, 4 and 8 cells); towns and roads always keep full cell detail (96 studs
+  since the overworld was stretched 1.5x).
 - The coastline, the Sunless Sea, the mountain ranges and the region borders are traced
   from the colours of the map image, so the shapes follow the drawn map.
 - Regions: the Orchard (grass, woods, fields and fruit orchards, the red wine fields and
@@ -32,37 +33,83 @@ The combat scripts (`roblox/src`, other branch) go into the map place the same w
   Ash Pyramid in the Wastes.
 - 22 places, each a real town: a landmark at the centre (palace, arena, cathedral,
   keep, dome, rib arches, great hall...), main streets out to the gates, ring streets,
-  stone walls with towers and gatehouses (or palisades), and 2,239 houses on lots along
-  the streets, plus lamp posts, fields and fences. Styles: grand (Auramvale, with the
+  stone walls with towers and gatehouses (or palisades), and houses on lots along
+  the streets (8,277 in all, counting the city instances), plus lamp posts, fields and fences. Styles: grand (Auramvale, with the
   Arena and the market), gothic (Vessina Sangrata, ten vampire manors), fortress
   (Lumengard), elven (Arrendell), hearth (Hearthholm, the inn and the Carriage), bones
   (Siren's End), basalt, nordic, camp, storm, golem, obsidian, fort and village.
   "Orchard Watchfort", "East Orchard Hamlet" and "Riverside Hamlet" are placeholders
   for the MVP and can be renamed.
 - Roads: the Gilded Path (gold, with lantern posts) and 13 other roads and passes.
-- Nature (about 82,000 trees and props): forests grow from a slow noise, thicker in valleys
-  and on lower hillsides and thinning at their edges, with oak, birch and pine mixed by
-  height (dark pines in Beleth, frosted pines on the snow, blooming trees in Amaria). Tree
-  crowns are two cubes stood on a corner (a faceted ball); pines are crossed wedge cones.
-  Under the trees: bushes, berry bushes, ferns, mushrooms, stumps, fallen logs and boulders.
-  Open ground gets grass clumps, tall grass and flower patches (thicker along roads and
-  around towns); shores and river banks get reeds and stones, the fresh river lily pads.
+- Nature (about 96,000 trees and props): see Forests below. Tree crowns are two cubes
+  stood on a corner (a faceted ball); spruces are crossed wedge cones. Open ground gets
+  flower patches and a few grass clumps around towns and roads; shores and river banks get
+  reeds and stones, the fresh river lily pads.
 - Farmland in the Orchard: patchwork fields with crop rows, hay bales, scarecrows, a few
   windmills, and fruit orchards in rows. Rare standing-stone circles in the grassland.
 - 70 clouds, and a low ash ceiling of flat round slabs over the Sunless Sea.
 
+## World scale standard
+
+Every size in the world comes from one table, `Towns.SCALE` at the top of `src/MapTowns.lua`
+(the cities read it through `ctx.towns.SCALE`, the overworld roads through `opts.towns`).
+A player is about 5.5 studs tall (1.8 m), so 1 m is about 3 studs; places people move
+through use "gameplay scale", about 1.25x real:
+
+| Thing | Studs |
+|---|---|
+| House door | 5 wide x 8 tall (inns, halls, public buildings 7 x 11) |
+| City and barbican gates | 12 wide x 14 tall |
+| Storey | ground floor 12-14 outside, upper floors 12 (13 floor to ceiling inside) |
+| Windows | 3 x 4, sill 3.5 above the floor |
+| Main roads / Gilded Path | 22 / 24 (city avenues 20-26) |
+| City streets | 12-18 |
+| Alleys and lanes | 8 |
+| Country paths | 10 |
+| Stairs | rise about 0.6, run about 1 per step |
+| Seats | 1.6 |
+
+What changed in the audit: house doors were 3.6 x 7 and are now 5 x 8 with a frame; storeys
+were 8-13 studs and are now at least 12 (style sizes in both modules were raised to match);
+windows grew from 2.4 x 2.6 to 3 x 4; every flight of steps is rebuilt at 0.6 x 1 over the
+same height (`kit.steps`); benches went from 2.0 to 1.6 seat height; Vessina's main avenue
+went to 20; overworld roads were 14 (22 on the Gilded Path) and are now 22 between cities,
+24 on the Gilded Path and 10 for lanes. Trees are true scale now (see Forests). Street
+widths in the cities already matched (avenues 20-26, rings 14, grid streets 12, lanes 8).
+
+## Overworld layout
+
+- Objects are true scale; distances are compressed. The source map is stretched by
+  `CFG.worldScale = 1.5` (heights by 1.2) so that neighbouring settlements are 3-8 minutes
+  apart on foot at 16 studs/s: the median nearest neighbour is 4 minutes, which reads as
+  about 1:5 against real distances. See [DISTANCES.md](DISTANCES.md) for every location,
+  its coordinates and walking times.
+- The world is centred on the origin: x -24,576..24,576, z -18,432..18,432. The eight city
+  spaces sit in a row just south of it (z = 23,500, x -17,500..17,500), so nothing is more
+  than about 30,000 studs out. `Workspace.StreamingEnabled` is on.
+
 ## The eight cities and their gates
 
 Auramvale, Vessina Sangrata, Lumengard, Astorre City, Arrendell, Siren's End, StormWall
-and the City of Kairos each have a full city of their own (about 11,000 to 19,000 parts),
-built away from the continent at x = 30,000 and kept in `ServerStorage.CityInstances`.
-On the continent each one is a lighter shell: its landmark, its walls and its gates.
+and the City of Kairos each have a full city of their own (about 11,000 to 23,000 parts),
+built in their own space and kept in `ServerStorage.CityInstances`.
 
-- Walk into a gate on the continent (an invisible `CityGateEntry` trigger) and the screen
-  fades. You stand in that city's gatehouse with the doors shut while the server copies
-  the city into `Workspace.LiveCities` and streams it to you; the doors swing open after
-  at least 2.5 seconds. Walking back out of the gatehouse (`CityGateExit`) puts you at
-  the same gate on the continent. A city nobody has been in for 3 minutes is unloaded.
+- **Outside and inside match.** The overworld city is a copy of the real one, made from
+  the same build (`Cities.shell`): its walls, gate towers, barbicans, streets, paving and
+  landmarks, with every house as a plain block and roof. The site is flattened to fit the
+  city's footprint (`Cities.footprint`), and the overworld roads are rerouted to end at the
+  real gates, going round the walls if they must. A road that runs through a city leaves
+  again from the gate on the far side.
+- **Barbicans.** Every gate has one: outer gate (shut, portcullis down) -> a walled
+  courtyard 40 studs long with torches, banners, guards, a trough, barrels and a weapon
+  rack -> the inner gate with its own portcullis and doors. Sizes are in
+  `Cities.BARBICAN`. New players still spawn in Hearthholm square (the owner's choice).
+- Walk up to a city's outer gate in the overworld (an invisible `CityGateEntry` trigger)
+  and the screen fades. You stand in the courtyard of the same barbican in the city's own
+  space, inner gate shut, while the server copies the city into `Workspace.LiveCities` and
+  streams it to you; after at least 2.5 seconds the portcullis lifts and the doors swing
+  open on the street. Walking back to the outer gate (`CityGateExit`) puts you outside the
+  same gate in the overworld. A city nobody has been in for 3 minutes is unloaded.
 - Everything stays on one server, so PvP carries on through the gates. The doors are
   local to each player, so one player waiting does not block another.
 - Each city has its own lighting tint, and a short banner names each point of interest
@@ -88,9 +135,34 @@ On the continent each one is a lighter shell: its landmark, its walls and its ga
   stalls, benches and a lamp), washing lines across narrow lanes, bunting over the main
   roads, door steps, shutters, potted plants, sacks, woodpiles, back yards (vegetable beds,
   washing, sheds, carts, fences, hedges) and rowboats moored along the water.
-- Scripts: `runtime/CityGates.server.lua` (Script in ServerScriptService) and
-  `runtime/CityGates.client.lua` (LocalScript in StarterPlayerScripts); `build_place.luau`
-  puts both into the place.
+- While a city's own light preset is on, the client sets `Lighting` attribute
+  `SkyOverride` so the day/night sky leaves the light alone, and clears it on the way out.
+- Scripts: `runtime/CityGates.server.lua` (Script in ServerScriptService),
+  `runtime/CityGates.client.lua` and `runtime/ForestLife.client.lua` (LocalScripts in
+  StarterPlayerScripts); `build_place.luau` puts them into the place.
+
+## Forests
+
+- Six temperate species, each grown at the age it rolls (sapling, young, mature, old) with
+  +-20% size on top and a random turn: oak (~40 studs, old ones get extra limbs and root
+  flare), beech (~46, some copper), birch (~40, white bark), Scots pine (~55, bare trunk and
+  flat crowns), spruce (~54, one or two cones), willow (~32, on river banks), plus standing
+  dead snags. The darkwoods, northern pines, snow pines, bloom, corrupt and jungle woods
+  keep their own trees.
+- Woods have dense cores, thin edges and clearings (a noise field), and a species noise
+  makes stands rather than an even mix. Undergrowth in layers: bushes, ferns, berry
+  bushes, saplings, fallen logs, stumps, mossy stones, mushrooms and boulders; clearings
+  get flowers and tall grass.
+- Every tree is a Model tagged `WindTree` with its pivot at the foot of the trunk
+  (PrimaryPart = the trunk, PivotOffset down) for the weather's sway; leaves are parts
+  named `Crown` with collisions, queries and touches off; only trunks collide.
+- Nature is grouped in chunk models with `LevelOfDetail = StreamingMesh`, so woods out of
+  streaming range are drawn as Roblox's low-detail meshes.
+- Life: birds over the canopy by day and fireflies between the trunks at night
+  (`ForestLife.client.lua`, client only, driven by `Lighting.ClockTime`). Owl calls and
+  birdsong play only once sound ids are set in its `CONFIG` (the game has no sound yet).
+- The plains' grass is the client grass system's job; the map keeps only a few clumps
+  around towns and roads.
 
 To test in Studio: open `build/ElysiumMap.rbxl`, press Play, and walk (or teleport) into
 one of a city's gates on the continent.
@@ -107,11 +179,12 @@ one of a city's gates on the continent.
 
 ## Performance
 
-About 385,000 parts on the continent (terrain, roads and water; towns, city shells and
-landmarks; 265k nature) plus about 164,000 in the eight city instances, which only load
-when someone walks into a gate. All anchored with `CanTouch` off. `Workspace.StreamingEnabled` is on
-(minimum radius 256, target 1,280 studs), so a player's client only holds the area around them: a few thousand parts. Grass,
-flowers, reeds and other small props have `CanCollide`, `CanQuery` and `CastShadow` off. In
+About 497,000 parts in the overworld (terrain, roads and water ~105k; towns, landmarks and
+the eight city copies ~56k + 47k; nature ~337k) plus about 152,000 in the eight city
+instances, which only load when someone walks into a gate. All anchored with `CanTouch` off.
+`Workspace.StreamingEnabled` is on (minimum radius 256, target 1,280 studs), so a player's
+client only holds the area around them, and distant woods are low-detail meshes. Grass,
+flowers, reeds, leaves and other small props have `CanCollide` and `CanQuery` off. In
 Studio's edit mode the whole map is loaded at once, so expect Studio itself to be slower
 than the game. Lava, lanterns and the Wall's light are Neon; only Hearthholm's inn and
 campfires have PointLights.

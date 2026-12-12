@@ -15,6 +15,18 @@
 local Cities = {}
 
 local BASE = 40 -- ground height of every city space
+-- where the city spaces are built: a row south of the overworld, 5,000 studs apart, so the
+-- whole game stays within about 30,000 studs of the origin
+local INSTANCE = { z = 23500, x0 = -17500, step = 5000 }
+-- the barbican in front of every city gate (studs; see the barbicans section of Cities.build)
+local BARBICAN = {
+	innerZ = 4, -- the inner gate stands on the outer face of the city wall
+	length = 40, -- courtyard length, inner gate to outer gate
+	width = 28, -- courtyard width between the side walls
+	wallH = 22,
+	gateDepth = 10, -- depth of the outer gatehouse
+	towerW = 10,
+}
 local TILE = 8 -- ground is laid in strips of 8-stud tiles
 
 ---------------------------------------------------------------- small helpers
@@ -206,10 +218,16 @@ local function makeKit(ctx)
 		k.cyl(f, cf * CF.new(0, h / 2, 0) * CF.Angles(0, 0, math.pi / 2), h, d, col)
 		k.block(f, cf, 0, h - 1.4, 0, d + 1.6, 1.4, d + 1.6, ctx.shade(col, 0.92))
 	end
-	-- steps up to a podium: n steps, each `rise` high, along the front (-Z) of a w-wide podium
+	-- steps up to a podium along the front (-Z) of a w-wide podium. The caller gives the
+	-- overall flight as n steps of rise x run; it is rebuilt to the scale standard
+	-- (SCALE.stair: rise about 0.6, run about 1) over the same height and length.
 	function k.steps(f, cf, w, n, rise, run, col)
-		for s = 0, n - 1 do
-			k.block(f, cf, 0, 0, -s * run, w, (n - s) * rise, run + 0.1, ctx.shade(col, 1 - s * 0.02))
+		local st = ctx.towns.SCALE.stair
+		local H, L = n * rise, n * run
+		local m = math.max(1, math.ceil(H / st.rise - 0.01))
+		local r2, run2 = H / m, math.max(L / m, st.run * 0.6)
+		for s = 0, m - 1 do
+			k.block(f, cf, 0, 0, -s * run2 + (run - run2) / 2, w, (m - s) * r2, run2 + 0.05, ctx.shade(col, 1 - (s % 2) * 0.03))
 		end
 	end
 	function k.tower(f, cf, w, h, wall, roof, roofH)
@@ -246,10 +264,27 @@ local function makeKit(ctx)
 		k.neon(f, CF.new(x, y + 9.3, z) * CF.Angles(0, math.pi / 4, 0), 1.5, 1.6, 1.5, col or ctx.rgb(255, 206, 130))
 	end
 	function k.bench(f, cf, col)
-		k.block(f, cf, 0, 1.4, 0, 6, 0.6, 2, col or ctx.rgb(120, 90, 62), E.Material.Wood)
+		k.block(f, cf, 0, 1.0, 0, 6, 0.6, 2, col or ctx.rgb(120, 90, 62), E.Material.Wood) -- seat top at 1.6 (SCALE.seat)
 		for s = -1, 1, 2 do
-			k.block(f, cf, s * 2.4, 0, 0, 0.6, 1.4, 1.8, ctx.rgb(70, 64, 60))
+			k.block(f, cf, s * 2.4, 0, 0, 0.6, 1.0, 1.8, ctx.rgb(70, 64, 60))
 		end
+	end
+	-- a city guard standing at ease with spear and shield, about 5.5 studs tall (front = -Z)
+	function k.guard(f, cf, col)
+		local skin, mail, dark = ctx.rgb(200, 160, 130), ctx.rgb(130, 132, 140), ctx.rgb(56, 48, 44)
+		for s = -1, 1, 2 do
+			k.block(f, cf, s * 0.5, 0, 0, 0.9, 2.6, 0.9, dark) -- legs
+		end
+		k.block(f, cf, 0, 2.6, 0, 2.1, 2.0, 1.1, mail) -- body
+		k.block(f, cf, 0, 2.4, -0.02, 2.2, 1.3, 1.16, col, E.Material.Fabric) -- tabard
+		for s = -1, 1, 2 do
+			k.block(f, cf, s * 1.45, 2.7, 0, 0.75, 1.9, 0.8, mail) -- arms
+		end
+		k.block(f, cf, 0, 4.6, 0, 1.1, 1.0, 1.0, skin) -- head
+		k.block(f, cf, 0, 5.2, 0, 1.3, 0.6, 1.2, ctx.rgb(150, 152, 160), E.Material.Metal) -- helmet
+		k.box(f, cf * CF.new(1.6, 3.6, -0.4), 0.25, 8.5, 0.25, ctx.rgb(110, 84, 60)) -- spear
+		k.box(f, cf * CF.new(1.6, 8.2, -0.4) * CF.Angles(0, math.pi / 4, 0), 0.45, 1.3, 0.45, ctx.rgb(190, 192, 200), E.Material.Metal)
+		k.box(f, cf * CF.new(-1.75, 2.8, -0.2), 0.4, 2.8, 2.2, col) -- shield
 	end
 	function k.barrel(f, cf, col)
 		k.cyl(f, cf * CF.new(0, 1.7, 0) * CF.Angles(0, 0, math.pi / 2), 3.4, 2.8, col or ctx.rgb(124, 86, 56), E.Material.Wood)
@@ -329,27 +364,32 @@ local function decorateHouse(kit, ctx, f, cf, o)
 	local w, d, h = o.w, o.d, o.h
 	local front = -d / 2
 	local E = kit.E
-	local doorH = math.min(7, h - 1)
+	local S = ctx.towns.SCALE
+	local door, win = o.bigDoor and S.bigDoor or S.door, S.window
+	local doorH = door.h
+	local sill = S.plinth + win.sill -- window sill height above the ground frame
+	local hasWin = w >= door.w + 2 * win.w + 4
+	local winX = math.max(w * 0.3, door.w / 2 + win.w / 2 + 1.2)
 	-- every house: a door step; most: shutters beside the windows
-	local step = kit.block(f, cf, 0, 0, front - 1.4, 4.4, 1.0, 1.4, ctx.shade(o.base or ctx.rgb(120, 114, 108), 1.1))
+	local step = kit.block(f, cf, 0, 0, front - 1.4, door.w + 1.4, 1.0, 1.4, ctx.shade(o.base or ctx.rgb(120, 114, 108), 1.1))
 	step.CastShadow = false
-	if w >= 12 and R(ctx) < 0.5 then
+	if hasWin and R(ctx) < 0.5 then
 		local sc = ctx.shade(o.trim or ctx.rgb(70, 60, 50), 1.15)
 		for s = -1, 1, 2 do
 			for e2 = -1, 1, 2 do
-				kit.block(f, cf, s * w * 0.3 + e2 * 1.75, 1.6 + h * 0.6 - 1.3, front - 0.3, 1.0, 2.6, 0.25, sc).CastShadow = false
+				kit.block(f, cf, s * winX + e2 * (win.w / 2 + 0.6), sill, front - 0.3, 1.1, win.h, 0.25, sc).CastShadow = false
 			end
 		end
 	end
-	if w >= 12 and R(ctx) < 0.3 then -- flower boxes under the windows
+	if hasWin and R(ctx) < 0.3 then -- flower boxes under the windows
 		for s = -1, 1, 2 do
-			local fb = kit.block(f, cf, s * w * 0.3, 1.6 + h * 0.6 - 2.2, front - 0.7, 3, 0.9, 1, ctx.rgb(80, 120, 60))
+			local fb = kit.block(f, cf, s * winX, sill - 0.9, front - 0.7, win.w + 0.4, 0.9, 1, ctx.rgb(80, 120, 60))
 			fb.CastShadow = false
-			kit.block(f, cf, s * w * 0.3, 1.6 + h * 0.6 - 1.3, front - 0.7, 2.6, 0.5, 0.7, pick(ctx, { ctx.rgb(220, 70, 80), ctx.rgb(240, 200, 80), ctx.rgb(200, 120, 220) })).CastShadow = false
+			kit.block(f, cf, s * winX, sill, front - 0.7, win.w, 0.5, 0.7, pick(ctx, { ctx.rgb(220, 70, 80), ctx.rgb(240, 200, 80), ctx.rgb(200, 120, 220) })).CastShadow = false
 		end
 	end
 	if R(ctx) < 0.2 then -- a lantern by the door
-		kit.neon(f, cf * CF.new(2.8, 1.6 + doorH - 0.6, front - 0.8), 0.9, 1.3, 0.9, ctx.rgb(255, 196, 120))
+		kit.neon(f, cf * CF.new(door.w / 2 + 1.1, 1.6 + doorH - 0.6, front - 0.8), 0.9, 1.3, 0.9, ctx.rgb(255, 196, 120))
 	end
 	if R(ctx) < 0.16 then -- a woodpile against the side wall, under the eaves
 		local sx = (R(ctx) < 0.5 and -1 or 1) * (w / 2 + 0.75)
@@ -360,7 +400,7 @@ local function decorateHouse(kit, ctx, f, cf, o)
 	end
 	if R(ctx) < 0.42 then
 		local aw = o.awning or pick(ctx, { ctx.rgb(170, 60, 50), ctx.rgb(60, 110, 80), ctx.rgb(200, 160, 70), ctx.rgb(70, 90, 150) })
-		ctx.part("WedgePart", kit.V3.new(math.min(w * 0.7, 10), 1.6, 3.2), cf * CF.new(0, 1.6 + doorH + 1.4, front - 1.6) * CF.Angles(0, math.pi, 0), aw, f)
+		ctx.part("WedgePart", kit.V3.new(math.min(w * 0.7, 10), 1.6, 3.2), cf * CF.new(0, 1.6 + doorH + 1.2, front - 1.6) * CF.Angles(0, math.pi, 0), aw, f)
 	end
 	if R(ctx) < 0.28 then -- a hanging shop sign
 		kit.block(f, cf, w / 2 - 1.2, 1.6 + h * 0.62, front - 1.4, 0.4, 0.4, 3, ctx.rgb(50, 44, 40))
@@ -368,7 +408,7 @@ local function decorateHouse(kit, ctx, f, cf, o)
 	end
 	-- one thing either side of the door, never in front of it
 	local slotL, slotR = -(w / 2 - 1.8), w / 2 - 1.8
-	if slotR - 1.5 > 2.4 then
+	if slotR - 1.5 > door.w / 2 + 0.6 then
 		local r = R(ctx)
 		for _, sx in ipairs({ slotL, slotR }) do
 			r = R(ctx)
@@ -386,8 +426,8 @@ local function decorateHouse(kit, ctx, f, cf, o)
 					kit.block(f, at * CF.Angles(0, q * 0.3, 0), q * 0.7, 0, 0, 1.4, 1.8, 1.2, ctx.rgb(196, 176, 130), E.Material.Fabric)
 				end
 			elseif r < 0.58 then -- a small bench against the wall
-				kit.block(f, at * CF.new(0, 0, 0.6), 0, 1.0, 0, 2.6, 0.4, 1.0, ctx.rgb(120, 90, 62), E.Material.Wood)
-				kit.block(f, at * CF.new(0, 0, 0.6), 0, 0, 0, 2.2, 1.0, 0.6, ctx.rgb(90, 70, 52))
+				kit.block(f, at * CF.new(0, 0, 0.6), 0, S.seat - 0.6, 0, 2.6, 0.4, 1.2, ctx.rgb(120, 90, 62), E.Material.Wood)
+				kit.block(f, at * CF.new(0, 0, 0.6), 0, 0, 0, 2.2, S.seat - 0.6, 0.6, ctx.rgb(90, 70, 52))
 			end
 		end
 	end
@@ -1084,39 +1124,39 @@ end
 ---------------------------------------------------------------- house styles
 local HSTYLE = {
 	uptown = { walls = { { 232, 230, 222 }, { 214, 218, 216 }, { 240, 236, 226 } }, roofs = { { 70, 90, 104 }, { 96, 120, 126 }, { 60, 74, 90 } },
-		trim = { 110, 120, 126 }, size = { 13, 18, 14, 20, 11, 14 }, storeys = 0.6, timber = 0, lit = 0.3 },
+		trim = { 110, 120, 126 }, size = { 13, 18, 14, 20, 12, 14 }, storeys = 0.6, timber = 0, lit = 0.3 },
 	sangrata = { walls = { { 214, 186, 150 }, { 200, 170, 136 }, { 224, 200, 166 }, { 190, 150, 120 } }, roofs = { { 176, 84, 56 }, { 156, 70, 50 }, { 190, 100, 64 }, { 130, 40, 44 } },
-		trim = { 110, 70, 50 }, size = { 10, 15, 12, 17, 10, 13 }, storeys = 0.65, timber = 0.15, lit = 0.4 },
+		trim = { 110, 70, 50 }, size = { 10, 15, 12, 17, 12, 14 }, storeys = 0.65, timber = 0.15, lit = 0.4 },
 	cream = { walls = { { 226, 214, 190 }, { 214, 200, 176 }, { 236, 226, 204 } }, roofs = { { 70, 84, 120 }, { 84, 96, 130 }, { 150, 80, 60 } },
-		trim = { 90, 70, 52 }, size = { 12, 18, 14, 20, 10, 13 }, storeys = 0.6, timber = 0.3, lit = 0.25 },
+		trim = { 90, 70, 52 }, size = { 12, 18, 14, 20, 12, 14 }, storeys = 0.6, timber = 0.3, lit = 0.25 },
 	narrows = { walls = { { 120, 104, 92 }, { 100, 90, 84 }, { 132, 116, 100 } }, roofs = { { 60, 56, 60 }, { 74, 62, 56 } },
-		trim = { 50, 40, 34 }, size = { 9, 13, 12, 16, 10, 13 }, storeys = 0.75, timber = 0.5, lit = 0.45 },
+		trim = { 50, 40, 34 }, size = { 10, 13, 12, 16, 12, 14 }, storeys = 0.75, timber = 0.5, lit = 0.45 },
 	gothic = { walls = { { 84, 72, 82 }, { 70, 62, 72 }, { 96, 84, 92 } }, roofs = { { 120, 26, 40 }, { 90, 22, 34 }, { 60, 40, 56 } },
 		trim = { 30, 26, 30 }, size = { 12, 16, 14, 20, 12, 16 }, storeys = 0.8, timber = 0, lit = 0.5, window = { 200, 50, 60 } },
 	vintner = { walls = { { 176, 136, 112 }, { 156, 116, 100 }, { 190, 150, 120 } }, roofs = { { 120, 40, 46 }, { 140, 60, 50 } },
-		trim = { 80, 50, 40 }, size = { 12, 18, 14, 22, 10, 13 }, storeys = 0.4, timber = 0.4, lit = 0.3 },
+		trim = { 80, 50, 40 }, size = { 12, 18, 14, 22, 12, 14 }, storeys = 0.4, timber = 0.4, lit = 0.3 },
 	fortress = { walls = { { 226, 218, 198 }, { 214, 206, 186 }, { 236, 230, 214 } }, roofs = { { 170, 140, 70 }, { 150, 124, 64 }, { 90, 100, 130 } },
-		trim = { 120, 100, 70 }, size = { 12, 16, 14, 20, 10, 12 }, storeys = 0.5, timber = 0, lit = 0.25 },
+		trim = { 120, 100, 70 }, size = { 12, 16, 14, 20, 12, 14 }, storeys = 0.5, timber = 0, lit = 0.25 },
 	refuge = { walls = { { 200, 170, 140 }, { 150, 170, 190 }, { 190, 200, 160 }, { 210, 180, 190 } }, roofs = { { 150, 90, 56 }, { 80, 110, 90 }, { 120, 80, 120 } },
-		trim = { 90, 70, 52 }, size = { 10, 15, 12, 16, 9, 12 }, storeys = 0.5, timber = 0.4, lit = 0.35 },
+		trim = { 90, 70, 52 }, size = { 10, 15, 12, 16, 12, 14 }, storeys = 0.5, timber = 0.4, lit = 0.35 },
 	dwarf = { walls = { { 120, 116, 112 }, { 104, 100, 98 }, { 132, 126, 120 } }, roofs = { { 70, 80, 110 }, { 84, 86, 96 } },
-		trim = { 70, 66, 62 }, size = { 14, 20, 14, 20, 9, 11 }, storeys = 0.25, timber = 0, lit = 0.35, roofMul = 0.3 },
+		trim = { 70, 66, 62 }, size = { 14, 20, 14, 20, 12, 14 }, storeys = 0.25, timber = 0, lit = 0.35, roofMul = 0.3 },
 	plains = { walls = { { 196, 176, 146 }, { 206, 190, 160 }, { 186, 166, 136 } }, roofs = { { 150, 90, 56 }, { 110, 70, 52 }, { 70, 80, 110 } },
-		trim = { 80, 60, 44 }, size = { 12, 17, 13, 18, 10, 12 }, storeys = 0.45, timber = 0.5, lit = 0.25 },
+		trim = { 80, 60, 44 }, size = { 12, 17, 13, 18, 12, 14 }, storeys = 0.45, timber = 0.5, lit = 0.25 },
 	elven = { walls = { { 238, 240, 232 }, { 226, 234, 226 }, { 244, 244, 236 } }, roofs = { { 70, 150, 112 }, { 60, 130, 120 }, { 90, 160, 140 } },
-		trim = { 150, 190, 170 }, size = { 12, 16, 12, 18, 11, 14 }, storeys = 0.5, timber = 0, lit = 0.3, roofMul = 0.7 },
+		trim = { 150, 190, 170 }, size = { 12, 16, 12, 18, 12, 14 }, storeys = 0.5, timber = 0, lit = 0.3, roofMul = 0.7 },
 	swamp = { walls = { { 120, 104, 80 }, { 100, 92, 72 } }, roofs = { { 70, 92, 60 }, { 86, 80, 56 } }, trim = { 70, 56, 40 },
-		size = { 9, 12, 10, 13, 8, 10 }, storeys = 0, timber = 0.3, lit = 0.4 },
+		size = { 10, 13, 11, 14, 12, 14 }, storeys = 0, timber = 0.3, lit = 0.4 },
 	bones = { walls = { { 134, 124, 112 }, { 118, 112, 104 }, { 146, 136, 124 } }, roofs = { { 66, 78, 92 }, { 84, 90, 100 } },
-		trim = { 220, 214, 196 }, size = { 11, 16, 13, 18, 10, 13 }, storeys = 0.5, timber = 0.6, lit = 0.35 },
+		trim = { 220, 214, 196 }, size = { 11, 16, 13, 18, 12, 14 }, storeys = 0.5, timber = 0.6, lit = 0.35 },
 	storm = { walls = { { 86, 88, 104 }, { 74, 76, 92 }, { 98, 100, 114 } }, roofs = { { 40, 42, 56 }, { 56, 58, 74 } },
-		trim = { 50, 52, 64 }, size = { 11, 15, 12, 17, 10, 13 }, storeys = 0.6, timber = 0, lit = 0.55, window = { 180, 210, 255 } },
+		trim = { 50, 52, 64 }, size = { 11, 15, 12, 17, 12, 14 }, storeys = 0.6, timber = 0, lit = 0.55, window = { 180, 210, 255 } },
 	obsidian = { walls = { { 40, 38, 48 }, { 52, 48, 60 } }, roofs = { { 80, 50, 120 }, { 60, 40, 90 } }, trim = { 120, 90, 170 },
 		size = { 12, 16, 12, 18, 12, 16 }, storeys = 0.7, timber = 0, lit = 0.6, window = { 170, 110, 255 } },
 	living = { walls = { { 160, 146, 140 }, { 176, 164, 160 }, { 146, 140, 150 } }, roofs = { { 90, 70, 110 }, { 110, 90, 80 } },
-		trim = { 80, 66, 76 }, size = { 10, 14, 12, 16, 9, 12 }, storeys = 0.4, timber = 0.4, lit = 0.35 },
+		trim = { 80, 66, 76 }, size = { 10, 14, 12, 16, 12, 14 }, storeys = 0.4, timber = 0.4, lit = 0.35 },
 	medical = { walls = { { 226, 226, 230 }, { 214, 220, 222 } }, roofs = { { 70, 120, 110 }, { 60, 100, 96 } }, trim = { 120, 160, 150 },
-		size = { 16, 22, 16, 22, 11, 13 }, storeys = 0.7, timber = 0, lit = 0.5, window = { 160, 255, 200 } },
+		size = { 16, 22, 16, 22, 12, 14 }, storeys = 0.7, timber = 0, lit = 0.5, window = { 160, 255, 200 } },
 }
 
 ---------------------------------------------------------------- the eight cities
@@ -1635,10 +1675,12 @@ local BACKDROP = {
 }
 
 ---------------------------------------------------------------- the builder
+Cities.BARBICAN = BARBICAN
+Cities.INSTANCE = INSTANCE
 function Cities.origin(name)
 	for i, n in ipairs(Cities.ORDER) do
 		if n == name then
-			return 30000, BASE, -21000 + (i - 1) * 6000
+			return INSTANCE.x0 + (i - 1) * INSTANCE.step, BASE, INSTANCE.z
 		end
 	end
 	return nil
@@ -1652,6 +1694,165 @@ local function gatePoint(ox, oz, radius, sides, g)
 		return ox + c / m * radius * math.cos(math.pi / 4), oz + s / m * radius * math.cos(math.pi / 4)
 	end
 	return ox + math.cos(g) * radius, oz + math.sin(g) * radius
+end
+
+-- The city's footprint in its own local frame (origin = city centre): the wall outline (or
+-- radius), the farthest wall point, and every gate with its outward direction and the point in
+-- front of its barbican's outer gate. The overworld uses this to flatten the site and to bring
+-- its roads to the real gates, so outside and inside match.
+function Cities.footprint(name)
+	local spec = SPECS[name]
+	if not spec then
+		return nil
+	end
+	local fp = { poly = spec.poly, R = spec.radius, gates = {} }
+	if spec.poly then
+		local R = 0
+		for _, q in ipairs(spec.poly) do
+			R = math.max(R, math.sqrt(q[1] * q[1] + q[2] * q[2]))
+		end
+		fp.R = R
+	end
+	local depth = BARBICAN.innerZ + BARBICAN.length + BARBICAN.gateDepth
+	local function add(gx, gz, ix, iz, ang)
+		table.insert(fp.gates, { x = gx, z = gz, ux = -ix, uz = -iz, angle = ang,
+			outX = gx - ix * (depth + 24), outZ = gz - iz * (depth + 24) })
+	end
+	if spec.drawn then
+		for gi, gp in ipairs(spec.gatePts) do
+			add(gp.x, gp.z, gp.ix, gp.iz, spec.gates[gi])
+		end
+	else
+		for _, g in ipairs(spec.gates or {}) do
+			local gx, gz = gatePoint(0, 0, spec.radius, spec.sides, g)
+			local d = math.sqrt(gx * gx + gz * gz)
+			add(gx, gz, -gx / d, -gz / d, g)
+		end
+		if spec.sides == 4 then
+			fp.R = spec.radius
+		end
+	end
+	return fp
+end
+
+-- signed distance to the wall line: negative inside the city, positive outside
+function Cities.footprintDist(fp, lx, lz)
+	if fp.poly then
+		local d = distLine(lx, lz, fp.poly, true)
+		return pip(lx, lz, fp.poly) and -d or d
+	end
+	return math.sqrt(lx * lx + lz * lz) - fp.R
+end
+
+function Cities.insideFootprint(fp, lx, lz, margin)
+	if fp.poly then
+		return pip(lx, lz, fp.poly) and (not margin or distLine(lx, lz, fp.poly, true) >= margin)
+	end
+	return lx * lx + lz * lz < (fp.R - (margin or 0)) ^ 2
+end
+
+-- The overworld copy of a built city, moved by `offset`: its walls, gate towers, barbicans,
+-- streets, paving, quays and the outline of every landmark, with each house as a plain block
+-- and roof. From outside the walls (or from a hill) it is the same city the player walks into.
+function Cities.shell(ctx, res, offset, parent)
+	local V3, CF = ctx.Vector3, ctx.CFrame
+	local origin = res.origin
+	local spec = res.spec
+	local fp = Cities.footprint(res.city.Name)
+	local n0 = ctx.stats.parts
+	local function inside(p, margin)
+		local q = p - origin
+		return Cities.insideFootprint(fp, q.X, q.Z, margin)
+	end
+	local function copy(part, folder)
+		local c = part:Clone()
+		for _, ch in ipairs(c:GetChildren()) do
+			if not ch:IsA("SurfaceGui") then
+				ch:Destroy()
+			end
+		end
+		c.CFrame = part.CFrame + offset
+		c.Parent = folder
+		ctx.stats.parts += 1
+		return c
+	end
+	local function copyFolder(src, dest, keep)
+		for _, d in ipairs(src:GetDescendants()) do
+			if d:IsA("BasePart") and d.Transparency < 1 and (not keep or keep(d)) then
+				copy(d, dest)
+			end
+		end
+	end
+	local fWalls = ctx.folder("Walls", parent)
+	copyFolder(res.city.Walls, fWalls)
+	copyFolder(res.gatehouses, fWalls, function(d)
+		return d.Name ~= "GatehouseFloor" or true
+	end)
+	local fGround = ctx.folder("Ground", parent)
+	copyFolder(res.city.Ground, fGround, function(d)
+		return (d.Name == "GroundIn" or d.Name == "Retaining" or d.Name == "Quay") and inside(d.CFrame.Position, -12)
+	end)
+	copyFolder(res.city.Streets, ctx.folder("Streets", parent), function(d)
+		return inside(d.CFrame.Position, -4)
+	end)
+	-- landmarks: everything big enough to read from outside
+	local fPoi = ctx.folder("Landmarks", parent)
+	copyFolder(res.city.PointsOfInterest, fPoi, function(d)
+		local sz = d.Size
+		return math.max(sz.X, sz.Y, sz.Z) >= 8 and inside(d.CFrame.Position, -20)
+	end)
+	-- houses: one block and a roof each
+	local fHouses = ctx.folder("Rooftops", parent)
+	for _, h in ipairs(res.houses or {}) do
+		local cf = h.cf + offset
+		local w, d, top = h.w, h.d, h.top
+		ctx.part("Part", V3.new(w, top + 2, d), cf * CF.new(0, top / 2 - 1, 0), h.wall, fHouses)
+		local rw, rd = w / 2 + 1.4, d + 2.4
+		local t = cf * CF.new(0, top, 0)
+		ctx.part("WedgePart", V3.new(rd, h.rh, rw), t * CF.new(-rw / 2, h.rh / 2, 0) * CF.Angles(0, math.pi / 2, 0), h.roof, fHouses)
+		ctx.part("WedgePart", V3.new(rd, h.rh, rw), t * CF.new(rw / 2, h.rh / 2, 0) * CF.Angles(0, -math.pi / 2, 0), ctx.shade(h.roof, 0.86), fHouses)
+	end
+	-- water under the rivers and canals, only as wide as the walls (the terrain hides the rest)
+	if spec.water then
+		local R = fp.R + 10
+		local wc = spec.waterColor and ctx.rgb(spec.waterColor[1], spec.waterColor[2], spec.waterColor[3]) or ctx.rgb(48, 96, 120)
+		local w = ctx.part("Part", V3.new(2 * R, 1, 2 * R), CF.new(origin + offset + V3.new(0, -3.5, 0)), wc, fGround, ctx.Enum.Material.Glass)
+		w.Name = "Water"
+		w.Transparency = 0.15
+		w.CastShadow = false
+	end
+	-- keep players out of the copy: an invisible fence just inside the wall line
+	local fence = ctx.folder("Barrier", parent)
+	local pts = fp.poly
+	if not pts then
+		pts = {}
+		for k = 0, 47 do
+			local a = k / 48 * math.pi * 2
+			table.insert(pts, { math.cos(a) * fp.R * (spec.sides == 4 and 0.71 or 1), math.sin(a) * fp.R * (spec.sides == 4 and 0.71 or 1) })
+		end
+	end
+	local c0 = origin + offset
+	for i = 1, #pts do
+		local a, b = pts[i], pts[i % #pts + 1]
+		-- pull the fence 14 studs in towards the centre
+		local function pull(q)
+			local l = math.sqrt(q[1] * q[1] + q[2] * q[2])
+			local k = math.max(0, l - 14) / math.max(l, 1)
+			return V3.new(c0.X + q[1] * k, c0.Y, c0.Z + q[2] * k)
+		end
+		local pa, pb = pull(a), pull(b)
+		local len = (pb - pa).Magnitude
+		if len > 0.5 then
+			local mid = (pa + pb) / 2
+			local bcf = ctx.lookAt(mid, pb) * CF.new(0, 100, 0)
+			local bar = ctx.part("Part", V3.new(4, 240, len + 4), bcf, ctx.rgb(255, 255, 255), fence)
+			bar.Name = "CityShellBarrier"
+			bar.Transparency = 1
+			bar.CastShadow = false
+			bar.CanQuery = false
+		end
+	end
+	return ctx.stats.parts - n0
 end
 
 function Cities.build(baseCtx, Towns, name)
@@ -1687,7 +1888,8 @@ function Cities.build(baseCtx, Towns, name)
 		end
 		return BASE + tierFn(x - ox, z - oz)
 	end
-	local ctx = setmetatable({ groundY = groundY, seed = #name * 977 + 13, n = 0, towns = Towns }, { __index = baseCtx })
+	local houseLog = {}
+	local ctx = setmetatable({ groundY = groundY, seed = #name * 977 + 13, n = 0, towns = Towns, houseLog = houseLog }, { __index = baseCtx })
 	local kit = makeKit(ctx)
 	local grid = newSpace()
 
@@ -1724,6 +1926,7 @@ function Cities.build(baseCtx, Towns, name)
 				local p = ctx.part("Part", V3.new(len, 4 + h, TILE), CF.new(ox + runStart + len / 2, BASE + h - (4 + h) / 2, oz + zz + TILE / 2),
 					inside and insideCol or outsideCol, fGround)
 				p.CastShadow = false
+				p.Name = inside and "GroundIn" or "GroundOut"
 			end
 			runStart, runKey = nil, nil
 		end
@@ -1756,7 +1959,7 @@ function Cities.build(baseCtx, Towns, name)
 							local top, bot = math.max(h, h2), math.min(h, h2)
 							local mx, mz = xx + d[1] / 2, zz + d[2] / 2
 							ctx.part("Part", V3.new(d[1] == 0 and TILE + 1 or 3, top - bot + 2, d[1] == 0 and 3 or TILE + 1),
-								CF.new(ox + mx, BASE + bot + (top - bot) / 2 + 1, oz + mz), ctx.shade(o0.stone, 0.8), fGround)
+								CF.new(ox + mx, BASE + bot + (top - bot) / 2 + 1, oz + mz), ctx.shade(o0.stone, 0.8), fGround).Name = "Retaining"
 						end
 					end
 				end
@@ -2246,6 +2449,12 @@ function Cities.build(baseCtx, Towns, name)
 
 	---------------------------------------------------------------- walls
 	local wallCol, roofCol = col(spec.wall), col(spec.wallRoof)
+	-- keep the ground in front of every gate clear for its barbican
+	for _, g in ipairs(gates) do
+		local G = ctx.lookAt(V3.new(g.x, BASE, g.z), g.ix and V3.new(g.x + g.ix, BASE, g.z + g.iz) or V3.new(ox, BASE, oz))
+		local depth = BARBICAN.innerZ + BARBICAN.length + BARBICAN.gateDepth
+		occupyRect(grid, G * CF.new(0, 0, depth / 2 + 2), BARBICAN.width + 2 * BARBICAN.towerW + 6, depth + 8, 0)
+	end
 	if spec.drawn then
 		-- a wall along a drawn outline (closed) or an inner wall (open), towers at the corners
 		local function wallRun(pts, closed, gatesOn)
@@ -2589,7 +2798,7 @@ function Cities.build(baseCtx, Towns, name)
 									local topY = Towns.house(ctx, hf, cf, ho)
 									ho.lite = row > 0
 									decorateHouse(kit, ctx, hf, cf, ho)
-									table.insert(houses, { cf = cf, w = w, d = d, h = ho.h, eave = 1.6 + ho.h * (ho.storeys == 2 and 1.85 or 1), top = topY,
+									table.insert(houses, { cf = cf, w = w, d = d, h = ho.h, eave = 1.6 + math.max(ho.h, 12) + (ho.storeys == 2 and 12 or 0), top = topY,
 										row = row, street = s, side = side, folder = hf, wall = ho.wall })
 								end
 							end
@@ -2980,63 +3189,143 @@ function Cities.build(baseCtx, Towns, name)
 		end
 	end
 
-	---------------------------------------------------------------- gatehouses (always in Workspace)
+	---------------------------------------------------------------- barbicans (always in Workspace)
+	-- Each gate has a barbican in front of it: outer gate -> a walled courtyard about 40 studs
+	-- long -> the inner gate into the city. Players arriving from the overworld appear in the
+	-- courtyard with the inner gate shut while the city loads; then its portcullis lifts and the
+	-- doors swing open on the street beyond. The outer gate stays shut: walking up to it takes
+	-- you back out. Frame G: origin on the wall line, -Z into the city, +Z out along the road.
+	local B = Cities.BARBICAN
 	local exits = {}
+	local guardCol = col(spec.banner)
 	for _, g in ipairs(gates) do
 		local m = ctx.Instance.new("Model")
 		m.Name = g.name
 		m.Parent = gatehouses
-		local G = ctx.lookAt(V3.new(g.x, BASE, g.z), g.ix and V3.new(g.x + g.ix, BASE, g.z + g.iz) or V3.new(ox, BASE, oz)) -- -Z points into the city
-		local dark = ctx.shade(wallCol, 0.8)
-		local floor = kit.block(m, G, 0, -1.2, 20, 30, 1.3, 56, ctx.shade(o0.pave, 0.9), E.Material.Cobblestone)
+		local G = ctx.lookAt(V3.new(g.x, BASE, g.z), g.ix and V3.new(g.x + g.ix, BASE, g.z + g.iz) or V3.new(ox, BASE, oz))
+		local dark, trimC = ctx.shade(wallCol, 0.8), ctx.shade(wallCol, 0.9)
+		local wood, iron = rgb(104, 74, 50), rgb(54, 52, 56)
+		local z0, z1 = B.innerZ, B.innerZ + B.length -- courtyard
+		local hw = B.width / 2
+		local L = B.length
+		local outerZ = z1 + B.gateDepth -- outer face of the outer gatehouse
+		-- floor: the road runs through the courtyard
+		local floor = kit.block(m, G, 0, -1.2, (z0 + outerZ) / 2, B.width + 2, 1.3, outerZ - z0 + 2, ctx.shade(o0.pave, 0.9), E.Material.Cobblestone)
 		floor.Name = "GatehouseFloor"
+		kit.block(m, G, 0, -1.0, (z0 + outerZ) / 2, 12, 1.15, outerZ - z0 + 2, ctx.shade(o0.street or o0.pave, 0.82), E.Material.Cobblestone).CastShadow = false
+		-- side walls with a wall-walk and battlements
 		for side = -1, 1, 2 do
-			kit.block(m, G, side * 13.5, 0, 20, 3, 28, 56, wallCol)
-			for t = 0, 1 do -- torches, benches and banners along the walls
-				local tz = 6 + t * 26
-				local tcf = G * CF.new(side * 11.6, 11, tz)
-				kit.torch(m, tcf, true)
-				kit.bench(m, G * CF.new(side * 10.5, 0, tz + 10) * CF.Angles(0, side * PI / 2, 0))
-				local bn = kit.block(m, G, side * 11.8, 14, tz + 10, 0.3, 9, 5, o0.accent, E.Material.Fabric)
+			kit.block(m, G, side * (hw + 1.75), -4, (z0 + z1) / 2, 3.5, B.wallH + 4, L, wallCol)
+			kit.block(m, G, side * (hw + 0.6), B.wallH - 1.2, (z0 + z1) / 2, 2.6, 1.2, L, trimC) -- walk edge
+			for c = 0, math.floor(L / 6) - 1 do
+				kit.block(m, G, side * (hw + 2.9), B.wallH, z0 + 3 + c * 6, 1.2, 3.2, 3, wallCol)
+			end
+			-- buttresses and torches along the inside
+			for t = 0, 2 do
+				local tz = z0 + 6 + t * (L - 12) / 2
+				kit.block(m, G, side * (hw - 0.4), 0, tz, 1.6, B.wallH - 2, 3, dark)
+				kit.torch(m, G * CF.new(side * (hw - 1.6), 8.5, tz) * CF.Angles(0, 0, side * 0.25), t ~= 1)
+			end
+			-- banners between the buttresses
+			for t = 0, 1 do
+				local bz = z0 + 6 + (t + 0.5) * (L - 12) / 2
+				local bn = kit.block(m, G, side * (hw - 0.3), 9, bz, 0.3, 10, 5, guardCol, E.Material.Fabric)
 				bn.CastShadow = false
+				kit.block(m, G, side * (hw - 0.3), 19, bz, 0.4, 0.4, 6, iron)
 			end
 		end
-		kit.block(m, G, 0, 28, 20, 30, 2.5, 56, dark)
-		for b = 0, 3 do -- ceiling beams
-			kit.block(m, G, 0, 26.5, 2 + b * 13, 27, 1.6, 1.6, rgb(90, 66, 46), E.Material.Wood)
-		end
-		kit.block(m, G, 0, 0, 49.5, 30, 28, 3, wallCol) -- the outer wall, with the closed road doors
+		-- the inner gate: two piers, an arch, doors and a portcullis (the doors and portcullis are
+		-- templates; each player's own copies open, see CityGates.client.lua)
+		local gw, gh = ctx.towns.SCALE.gateDoor.w, ctx.towns.SCALE.gateDoor.h
 		for side = -1, 1, 2 do
-			kit.block(m, G, side * 5.75, 0, 47.6, 11.5, 20, 1.2, rgb(96, 68, 46), E.Material.Wood)
-			kit.block(m, G, side * 5.75, 6, 47, 11, 0.8, 0.5, rgb(60, 58, 60), E.Material.Metal)
-			kit.block(m, G, side * 5.75, 14, 47, 11, 0.8, 0.5, rgb(60, 58, 60), E.Material.Metal)
+			kit.block(m, G, side * (gw / 2 + 2.5), -2, z0 + 1.8, 5, gh + 8, 5.6, trimC)
+			kit.block(m, G, side * ((hw + gw / 2 + 5) / 2), -2, z0 + 1.8, hw - gw / 2 - 5 + 0.1, B.wallH + 2, 5.4, wallCol)
 		end
-		kit.block(m, G, 0, 20, -6, 27, 8, 3, wallCol) -- lintel over the inner doors
-		local sign = kit.sign(m, G * CF.new(0, 23.5, -4.2) * CF.Angles(0, PI, 0), 18, 4, string.upper(name), rgb(60, 46, 34))
+		kit.block(m, G, 0, gh, z0 + 1.8, gw + 10, 6, 5.8, trimC)
+		-- above the arch the front rises to the city wall's height, closing the city gate's passage
+		local frontH = math.max(B.wallH, spec.wallH + 5)
+		kit.block(m, G, 0, gh + 6, z0 + 1.8, B.width + 7, frontH - gh - 6, 5.4, wallCol)
+		for c = 0, 4 do
+			kit.block(m, G, -B.width / 2 + 1 + c * (B.width - 2) / 4, frontH, z0 + 1.8, 2.6, 3, 5.4, wallCol)
+		end
+		local sign = kit.sign(m, G * CF.new(0, gh + 3, z0 + 4.2), gw + 4, 3.4, string.upper(name), rgb(60, 46, 34))
 		sign.Name = "CitySign"
-		local out = kit.sign(m, G * CF.new(0, 23.5, 47.8), 16, 3.4, "To the road", rgb(60, 46, 34))
-		out.Name = "RoadSign"
-		for side = -1, 1, 2 do -- the inner doors: invisible templates each player shows and opens for themselves
-			local leaf = ctx.part("Part", V3.new(12, 20, 1.5), G * CF.new(side * 6, 10, -6), rgb(110, 78, 52), m, E.Material.Wood)
-			leaf.Name = "DoorTemplate"
-			leaf.Transparency = 1
-			leaf.CanCollide = false
-			leaf.CanQuery = false
-			leaf.CastShadow = false
-			leaf:SetAttribute("City", name)
-			leaf:SetAttribute("Gate", g.name)
-			leaf:SetAttribute("Hinge", side < 0 and "L" or "R")
-			leaf:SetAttribute("ShownTransparency", 0)
-			leaf:AddTag("CityGateDoor")
+		local function template(p, kind, hinge)
+			p.Transparency = 1
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CastShadow = false
+			p:SetAttribute("City", name)
+			p:SetAttribute("Gate", g.name)
+			p:SetAttribute("ShownTransparency", 0)
+			if kind == "Lift" then
+				p:SetAttribute("Kind", "Lift")
+				p:SetAttribute("LiftHeight", gh - 1)
+			else
+				p:SetAttribute("Hinge", hinge)
+			end
+			p:AddTag("CityGateDoor")
 		end
-		local arrive = ctx.part("Part", V3.new(2, 0.2, 2), G * CF.new(0, 0.1, 16), rgb(255, 255, 255), m)
+		for side = -1, 1, 2 do
+			local leaf = ctx.part("Part", V3.new(gw / 2, gh, 1.2), G * CF.new(side * gw / 4, gh / 2, z0 + 0.6), wood, m, E.Material.WoodPlanks)
+			leaf.Name = "DoorTemplate"
+			template(leaf, "Swing", side < 0 and "L" or "R")
+		end
+		for k = 0, 6 do -- portcullis bars, on the courtyard side of the doors
+			local bar = ctx.part("Part", V3.new(0.6, gh, 0.6), G * CF.new(-gw / 2 + 0.6 + k * (gw - 1.2) / 6, gh / 2, z0 + 3.2), iron, m, E.Material.Metal)
+			bar.Name = "PortcullisTemplate"
+			template(bar, "Lift")
+		end
+		for k = 1, 3 do
+			local rail = ctx.part("Part", V3.new(gw, 0.5, 0.7), G * CF.new(0, k * gh / 4, z0 + 3.2), iron, m, E.Material.Metal)
+			rail.Name = "PortcullisTemplate"
+			template(rail, "Lift")
+		end
+		-- the outer gatehouse: two towers, a shut gate with its portcullis down, a road sign
+		local oz0 = z1
+		for side = -1, 1, 2 do
+			kit.tower(m, G * CF.new(side * (hw + 3), 0, oz0 + B.gateDepth / 2), B.towerW, B.wallH + 10, ctx.shade(wallCol, 0.95), roofCol)
+			kit.block(m, G, side * (gw / 2 + 2), -2, oz0 + B.gateDepth / 2, 4, gh + 6, B.gateDepth, trimC)
+		end
+		kit.block(m, G, 0, gh, oz0 + B.gateDepth / 2, gw + 4.6, B.wallH - gh + 2, B.gateDepth - 0.6, wallCol)
+		kit.block(m, G, 0, gh - 0.5, oz0 + 1, gw + 2, 1, 2, dark)
+		for k = 0, 6 do
+			kit.block(m, G, -gw / 2 + 0.6 + k * (gw - 1.2) / 6, 0, oz0 + 1.6, 0.6, gh, 0.6, iron, E.Material.Metal)
+		end
+		for k = 1, 3 do
+			kit.block(m, G, 0, k * gh / 4, oz0 + 1.6, gw, 0.5, 0.7, iron, E.Material.Metal)
+		end
+		for side = -1, 1, 2 do
+			kit.block(m, G, side * gw / 4, 0, oz0 + B.gateDepth / 2 + 1, gw / 2, gh, 1.2, wood, E.Material.WoodPlanks)
+		end
+		local out = kit.sign(m, G * CF.new(0, gh + 2.5, oz0 - 0.4) * CF.Angles(0, PI, 0), 14, 3, "To the road", rgb(60, 46, 34))
+		out.Name = "RoadSign"
+		-- guards: two at each gate, facing the courtyard
+		for side = -1, 1, 2 do
+			kit.guard(m, G * CF.new(side * (gw / 2 + 3.4), 0, z0 + 7) * CF.Angles(0, PI, 0), guardCol)
+			kit.guard(m, G * CF.new(side * (gw / 2 + 3.4), 0, z1 - 4), guardCol)
+		end
+		-- life in the courtyard: a bench, barrels, crates, a trough, a weapon rack, hay
+		kit.bench(m, G * CF.new(-(hw - 2.4), 0, (z0 + z1) / 2) * CF.Angles(0, PI / 2, 0))
+		kit.barrel(m, G * CF.new(hw - 2.2, 0, z0 + 13))
+		kit.barrel(m, G * CF.new(hw - 2.2, 0, z0 + 16.2))
+		kit.crate(m, G * CF.new(hw - 2.4, 0, z0 + 19.6) * CF.Angles(0, 0.3, 0), 2.8)
+		kit.block(m, G, -(hw - 2.2), 0, z1 - 12, 2.4, 2.2, 6, ctx.shade(o0.stone, 0.9))
+		local water = kit.block(m, G, -(hw - 2.2), 1.9, z1 - 12, 1.8, 0.2, 5.4, rgb(70, 120, 150), E.Material.Glass)
+		water.Transparency = 0.2
+		kit.block(m, G, hw - 1.2, 0, z1 - 14, 0.6, 5, 6, wood) -- weapon rack
+		for k = 0, 3 do
+			kit.block(m, G, hw - 1.9, 0, z1 - 16.4 + k * 1.6, 0.3, 6.5, 0.3, rgb(120, 96, 70))
+		end
+		kit.block(m, G, hw - 2.6, 0, z1 - 7, 3, 2.4, 3.6, rgb(206, 180, 100), E.Material.Grass).CastShadow = false
+		-- markers and triggers
+		local arrive = ctx.part("Part", V3.new(2, 0.2, 2), G * CF.new(0, 0.1, (z0 + z1) / 2 + 4), rgb(255, 255, 255), m)
 		arrive.Name = "Arrive"
-		local inner = ctx.part("Part", V3.new(2, 0.2, 2), G * CF.new(0, 0.1, -90), rgb(255, 255, 255), m)
+		local inner = ctx.part("Part", V3.new(2, 0.2, 2), G * CF.new(0, 0.1, -60), rgb(255, 255, 255), m)
 		inner.Name = "Inner"
-		local exit = ctx.part("Part", V3.new(26, 14, 6), G * CF.new(0, 7, 41), rgb(255, 255, 255), m)
+		local exit = ctx.part("Part", V3.new(gw + 2, 12, 4), G * CF.new(0, 6, z1 - 2.5), rgb(255, 255, 255), m)
 		exit.Name = "ExitTrigger"
 		exit.CanTouch = true
-		exit.CanCollide = false
 		exit:SetAttribute("City", name)
 		exit:SetAttribute("Gate", g.name)
 		exit:AddTag("CityGateExit")
@@ -3049,10 +3338,13 @@ function Cities.build(baseCtx, Towns, name)
 		pcall(function()
 			m.ModelStreamingMode = E.ModelStreamingMode.Atomic
 		end)
-		table.insert(exits, { trigger = exit, angle = g.angle, name = g.name })
+		g.outer = G * CF.new(0, 0, outerZ) -- the outer face, facing out along -Z of this frame
+		g.G = G
+		table.insert(exits, { trigger = exit, angle = g.angle, name = g.name, G = G })
 	end
 
-	return { city = city, gatehouses = gatehouses, gates = gates, exits = exits }
+	ctx.houseLog = nil
+	return { city = city, gatehouses = gatehouses, gates = gates, exits = exits, houses = houseLog, origin = V3.new(ox, BASE, oz), spec = spec }
 end
 
 Cities.POI = POI

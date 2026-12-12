@@ -27,7 +27,7 @@ local CFG = {
 	seaFloorY = -40,
 	chunkCells = 16, -- terrain folders are 16x16 cells (1,024 studs)
 	waterTransparency = 0.3,
-	snowLine = 560,
+	snowLine = 670, -- (560 before heights were scaled by 1.2)
 	-- chance of a tree (or rock, shard...) per 64-stud cell, and of a second one
 	treeDensity = { f = 0.62, n = 0.66, p = 0.45, g = 0.07, j = 0.2, r = 0.25, h = 0.42, q = 0.62, a = 0.1,
 		d = 0.03, m = 0.05, v = 0.06, k = 0.06, x = 0.05, b = 0.0 },
@@ -35,6 +35,13 @@ local CFG = {
 	coverDensity = 0.35, -- bushes, grass tufts and flowers near roads and towns
 	vineDensity = 0.6,
 	clouds = 70,
+	-- Overworld layout (scale standard, section 3): objects are true scale, distances are
+	-- compressed. The source map is stretched by worldScale so neighbouring settlements sit
+	-- 3-8 minutes apart on foot (16 studs/s); heights by heightScale. 1.5 puts the median
+	-- neighbour about 4 minutes away, which reads as ~1:5 against real distances.
+	worldScale = 1.5,
+	heightScale = 1.2,
+	walkSpeed = 16,
 }
 Builder.CFG = CFG
 
@@ -58,7 +65,66 @@ local function vnoise(x, z, seed)
 	return a * (1 - tz) + b * tz
 end
 
+-- a copy of the map data with every horizontal position and size of the world stretched by k
+-- (town sizes stay: towns and cities are built at true scale)
+local function scaleData(data, k)
+	local function pts(list)
+		local o = {}
+		for i, p in ipairs(list) do
+			o[i] = { p[1] * k, p[2] * k }
+		end
+		return o
+	end
+	local out = {}
+	for key, v in pairs(data) do
+		out[key] = v
+	end
+	out.cell = data.cell * k
+	out.locations = {}
+	for i, l in ipairs(data.locations) do
+		local c = {}
+		for key, v in pairs(l) do
+			c[key] = v
+		end
+		c.x, c.z = l.x * k, l.z * k
+		out.locations[i] = c
+	end
+	out.landmarks = {}
+	for i, l in ipairs(data.landmarks or {}) do
+		local c = {}
+		for key, v in pairs(l) do
+			c[key] = v
+		end
+		c.x, c.z = l.x * k, l.z * k
+		out.landmarks[i] = c
+	end
+	for _, field in ipairs({ "roads", "rivers" }) do
+		out[field] = {}
+		for i, r in ipairs(data[field] or {}) do
+			local c = {}
+			for key, v in pairs(r) do
+				c[key] = v
+			end
+			c.points = pts(r.points)
+			out[field][i] = c
+		end
+	end
+	if data.ferry then
+		out.ferry = pts(data.ferry)
+	end
+	if data.wall then
+		out.wall = { from = { data.wall.from[1] * k, data.wall.from[2] * k }, to = { data.wall.to[1] * k, data.wall.to[2] * k }, height = data.wall.height }
+	end
+	return out
+end
+Builder.scaleData = scaleData
+
 function Builder.build(data, opts)
+	local k = opts.worldScale or CFG.worldScale
+	if k ~= 1 and not data.scaled then
+		data = scaleData(data, k)
+		data.scaled = k
+	end
 	local env = opts.env
 	local Instance, Vector3, CFrame, Color3, Enum = env.Instance, env.Vector3, env.CFrame, env.Color3, env.Enum
 	local yieldFn = opts.yield
@@ -125,7 +191,7 @@ function Builder.build(data, opts)
 	end
 	local H = {}
 	for k = 0, VX * (NZ + 1) - 1 do
-		H[k] = (dec[string.byte(heightStr, k * 2 + 1)] * 64 + dec[string.byte(heightStr, k * 2 + 2)]) * data.heightStep - data.heightOffset
+		H[k] = (dec[string.byte(heightStr, k * 2 + 1)] * 64 + dec[string.byte(heightStr, k * 2 + 2)]) * data.heightStep * CFG.heightScale - data.heightOffset * CFG.heightScale
 	end
 	local function hv(i, j)
 		i = math.clamp(i, 0, NX)
@@ -154,6 +220,45 @@ function Builder.build(data, opts)
 	end
 	local function cellAt(x, z)
 		return math.floor((x - X0) / CELL), math.floor((z - Z0) / CELL)
+	end
+
+	-- The instanced cities: flatten each site so the overworld copy of the city (built from the
+	-- same footprint as the city space) sits on level ground: below street level inside the
+	-- walls, flush with the gates just outside, blending back into the land over ~200 studs.
+	local citySites = {}
+	if opts.cities then
+		for _, loc in ipairs(data.locations) do
+			local fp = opts.cities.footprint(loc.name)
+			if fp then
+				local sum, n = 0, 0
+				for i = math.floor((loc.x - fp.R * 0.6 - X0) / CELL), math.ceil((loc.x + fp.R * 0.6 - X0) / CELL) do
+					for j = math.floor((loc.z - fp.R * 0.6 - Z0) / CELL), math.ceil((loc.z + fp.R * 0.6 - Z0) / CELL) do
+						sum += hv(i, j)
+						n += 1
+					end
+				end
+				local y0 = math.max(6, math.floor(sum / math.max(n, 1) + 0.5))
+				citySites[loc.name] = { loc = loc, fp = fp, y = y0 }
+				local reach = fp.R + 260
+				for i = math.floor((loc.x - reach - X0) / CELL), math.ceil((loc.x + reach - X0) / CELL) do
+					for j = math.floor((loc.z - reach - Z0) / CELL), math.ceil((loc.z + reach - Z0) / CELL) do
+						if i >= 0 and j >= 0 and i <= NX and j <= NZ then
+							local d = opts.cities.footprintDist(fp, wx(i) - loc.x, wz(j) - loc.z)
+							local k2 = j * VX + i
+							if d < -CELL * 0.4 then
+								H[k2] = y0 - 6
+							elseif d < 60 then
+								H[k2] = y0 - 0.6
+							elseif d < 260 then
+								local t = (d - 60) / 200
+								t = t * t * (3 - 2 * t)
+								H[k2] = (y0 - 0.6) * (1 - t) + H[k2] * t
+							end
+						end
+					end
+				end
+			end
+		end
 	end
 
 	-- Terrain triangles go into buckets as they are built, so groundY returns the exact
@@ -294,6 +399,27 @@ function Builder.build(data, opts)
 			chunks[key] = f
 		end
 		return f
+	end
+	-- nature goes into its own chunk models: with streaming on, a chunk out of range is drawn
+	-- as Roblox's low-detail mesh of it (LevelOfDetail = StreamingMesh), so forests on the far
+	-- hills stay visible without their parts being sent to the player
+	local natureF = nil
+	local natureChunks = {}
+	local function natureChunk(i, j)
+		local cx, cz = math.floor(i / CFG.chunkCells), math.floor(j / CFG.chunkCells)
+		local key = cx * 1000 + cz
+		local m = natureChunks[key]
+		if not m then
+			natureF = natureF or folder("Nature", root)
+			m = Instance.new("Model")
+			m.Name = string.format("Nature_%d_%d", cx, cz)
+			pcall(function()
+				m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+			end)
+			m.Parent = natureF
+			natureChunks[key] = m
+		end
+		return m
 	end
 	local function chunkAt(x, z)
 		local i, j = cellAt(x, z)
@@ -616,12 +742,120 @@ function Builder.build(data, opts)
 		end
 	end
 
+	-- Roads into an instanced city end at the outer gate of one of its barbicans (the one facing
+	-- the way the road comes from), going round the walls if they must; a road that runs through
+	-- the city leaves again from the gate on the far side.
+	local function rerouteRoads(roads)
+		local out = {}
+		local sites = {}
+		for _, site in pairs(citySites) do
+			if #site.fp.gates > 0 then
+				table.insert(sites, site)
+			end
+		end
+		local function gateFor(site, ang)
+			local best, bd = nil, math.huge
+			for _, g in ipairs(site.fp.gates) do
+				local ga = math.atan2(g.outZ, g.outX)
+				local d = math.abs(((ga - ang + math.pi) % (math.pi * 2)) - math.pi)
+				if d < bd then
+					best, bd = g, d
+				end
+			end
+			return best
+		end
+		local function arc(site, a0, a1, r)
+			local pts = {}
+			local da = ((a1 - a0 + math.pi) % (math.pi * 2)) - math.pi
+			local n = math.floor(math.abs(da) / 0.12)
+			for k = 1, n do
+				local a = a0 + da * k / (n + 1)
+				table.insert(pts, { site.loc.x + math.cos(a) * r, site.loc.z + math.sin(a) * r })
+			end
+			return pts
+		end
+		for _, road in ipairs(roads) do
+			local dense = samplePolyline(road.points, 24)
+			local cur = {}
+			local function flush()
+				if #cur >= 2 then
+					local c = {}
+					for kk, v in pairs(road) do
+						c[kk] = v
+					end
+					c.points = cur
+					table.insert(out, c)
+				end
+				cur = {}
+			end
+			local insideSite = nil
+			local entryAng = nil
+			for idx, p in ipairs(dense) do
+				local hit = nil
+				for _, site in ipairs(sites) do
+					local dx, dz = p[1] - site.loc.x, p[2] - site.loc.z
+					if dx * dx + dz * dz < (site.fp.R + 150) ^ 2 then
+						hit = site
+						break
+					end
+				end
+				if hit and not insideSite then -- entering: go round to the nearest gate and stop there
+					insideSite = hit
+					local prev = cur[#cur] or p
+					entryAng = math.atan2(prev[2] - hit.loc.z, prev[1] - hit.loc.x)
+					local g = gateFor(hit, entryAng)
+					local ga = math.atan2(g.outZ, g.outX)
+					if #cur > 0 then
+						for _, q in ipairs(arc(hit, entryAng, ga, hit.fp.R + 150)) do
+							table.insert(cur, q)
+						end
+						table.insert(cur, { hit.loc.x + g.outX, hit.loc.z + g.outZ })
+						table.insert(cur, { hit.loc.x + g.outX - g.ux * 20, hit.loc.z + g.outZ - g.uz * 20 })
+					end
+					flush()
+				elseif not hit and insideSite then -- leaving: start again from the gate on this side
+					local site = insideSite
+					insideSite = nil
+					local exitAng = math.atan2(p[2] - site.loc.z, p[1] - site.loc.x)
+					local g = gateFor(site, exitAng)
+					local ga = math.atan2(g.outZ, g.outX)
+					cur = { { site.loc.x + g.outX - g.ux * 20, site.loc.z + g.outZ - g.uz * 20 }, { site.loc.x + g.outX, site.loc.z + g.outZ } }
+					for _, q in ipairs(arc(site, ga, exitAng, site.fp.R + 150)) do
+						table.insert(cur, q)
+					end
+					table.insert(cur, p)
+				elseif not hit then
+					table.insert(cur, p)
+				end
+			end
+			flush()
+		end
+		return out
+	end
+	if next(citySites) then
+		data.roads = rerouteRoads(data.roads)
+	end
+
+	-- road widths follow the scale standard: the Gilded Path and the roads between cities are
+	-- main roads, lanes to hamlets and forts are country paths, mountain passes in between
+	local function roadWidth(road)
+		local S = opts.towns and opts.towns.SCALE and opts.towns.SCALE.road or { gilded = 24, main = 22, path = 10 }
+		if road.kind == "gilded" then
+			return S.gilded
+		elseif road.kind == "pass" then
+			return 14
+		elseif string.find(road.name, "Lane") or string.find(road.name, "Riverside") then
+			return S.path
+		end
+		return S.main
+	end
+
 	local roadCells = {}
 	for _, road in ipairs(data.roads) do
 		local f = folder(road.name, roadsF)
 		local gilded = road.kind == "gilded"
 		local col = gilded and rgb(Color3, 224, 186, 76) or (road.kind == "pass" and rgb(Color3, 150, 130, 108) or rgb(Color3, 148, 118, 84))
-		local _, pts = ribbon(road.points, gilded and 22 or 14, 24, col, f, 0.25, gilded and MAT.SmoothPlastic or MAT.Ground, "Road")
+		local _, pts = ribbon(road.points, roadWidth(road), 24, col, f, 0.25, gilded and MAT.SmoothPlastic or MAT.Ground, "Road")
 		for _, p in ipairs(pts) do
 			local i, j = cellAt(p[1], p[2])
 			for di = -1, 1 do
@@ -675,6 +909,7 @@ function Builder.build(data, opts)
 	local DIAMOND = CFrame.Angles(math.rad(45), 0, math.rad(35.26))
 	local Y45 = CFrame.Angles(0, math.pi / 4, 0)
 	local SIDE = CFrame.Angles(0, 0, math.pi / 2) -- turns a cylinder's X axis upright
+	local TREES, tree -- the tree species, defined with plantOne below
 	local function deco(p)
 		p.CastShadow = false
 		p.CanCollide = false
@@ -711,39 +946,152 @@ function Builder.build(data, opts)
 	local FLOWERS = { rgb(Color3, 240, 220, 90), rgb(Color3, 236, 120, 150), rgb(Color3, 245, 245, 245), rgb(Color3, 150, 130, 230),
 		rgb(Color3, 232, 96, 72) }
 	local GRASS = { rgb(Color3, 104, 154, 66), rgb(Color3, 122, 166, 70), rgb(Color3, 90, 140, 62), rgb(Color3, 150, 170, 80) }
+	-- Trees (section 5 of the spec). Every tree is a Model tagged WindTree whose pivot is the
+	-- base of its trunk (PrimaryPart = the trunk, PivotOffset down to its foot), so the weather's
+	-- client sway can bend it; leaves are parts named "Crown" that nothing collides with or
+	-- hits. Only trunks collide. `s` is the tree's age: ~0.4 a sapling, 0.7 young, 1 mature,
+	-- 1.3+ old (old trees get extra limbs and roots). Mature heights follow the scale standard
+	-- (1 m = 3 studs): oak ~40 studs, beech ~46, birch ~40, pine ~55, spruce ~54, willow ~32.
+	local function treeModel(base, f)
+		local m = Instance.new("Model")
+		m.Name = "Tree"
+		m:AddTag("WindTree")
+		m.Parent = f
+		return m
+	end
+	local function trunkPart(m, cf, w, h, col)
+		local t = part("Part", Vector3.new(w, h, w), cf * CFrame.new(0, h / 2 - 0.6, 0), col, m, MAT.Wood)
+		t.Name = "Trunk"
+		t.PivotOffset = CFrame.new(0, -h / 2 + 0.6, 0)
+		m.PrimaryPart = t
+		return t
+	end
+	local function leafy(p)
+		p.Name = "Crown"
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		return p
+	end
+	local function crown(m, cf, w, h, col)
+		local e = w * 0.62
+		if h > w * 1.3 then
+			leafy(part("Part", Vector3.new(e, e, e), cf * CFrame.new(0, -h * 0.18, 0) * DIAMOND, col, m))
+			leafy(part("Part", Vector3.new(e * 0.85, e * 0.85, e * 0.85), cf * CFrame.new(0, h * 0.22, 0) * Y60 * DIAMOND, shade(col, 1.08), m))
+		else
+			leafy(part("Part", Vector3.new(e, e * h / w, e), cf * DIAMOND, col, m))
+			leafy(part("Part", Vector3.new(e, e * h / w, e), cf * Y60 * DIAMOND, shade(col, 1.08), m))
+		end
+	end
+	-- a cone of two crossed wedge prisms (a WedgePart's tall face is its +Z side, so the +Z half
+	-- is turned round to meet the other in the middle)
+	local function cone(m, cf, w, h, col, col2)
+		for r = 0, 1 do
+			local c = cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, r * math.pi / 2, 0)
+			leafy(part("WedgePart", Vector3.new(w * 0.5, h, w / 2), c * CFrame.new(0, 0, w / 4) * CFrame.Angles(0, math.pi, 0), r == 0 and col or col2, m))
+			leafy(part("WedgePart", Vector3.new(w * 0.5, h, w / 2), c * CFrame.new(0, 0, -w / 4), r == 0 and col2 or col, m))
+		end
+	end
+	local BARK = { oak = rgb(Color3, 92, 70, 52), beech = rgb(Color3, 140, 134, 124), birch = rgb(Color3, 226, 222, 210),
+		pine = rgb(Color3, 140, 84, 56), spruce = rgb(Color3, 78, 60, 48), willow = rgb(Color3, 96, 84, 64), snag = rgb(Color3, 128, 120, 110) }
+	local CROWN = {
+		oak = { rgb(Color3, 72, 134, 62), rgb(Color3, 84, 142, 58), rgb(Color3, 62, 122, 64) },
+		beech = { rgb(Color3, 96, 150, 66), rgb(Color3, 110, 156, 70), rgb(Color3, 186, 120, 58) }, -- the last: a copper beech
+		birch = { rgb(Color3, 128, 174, 74), rgb(Color3, 144, 180, 80), rgb(Color3, 214, 176, 64) },
+		pine = { rgb(Color3, 50, 104, 62), rgb(Color3, 58, 112, 66) },
+		spruce = { rgb(Color3, 40, 92, 62), rgb(Color3, 46, 100, 66) },
+		snowpine = { rgb(Color3, 52, 94, 72) },
+		darkpine = { rgb(Color3, 36, 80, 58) },
+		willow = { rgb(Color3, 120, 160, 80), rgb(Color3, 132, 168, 86) },
+	}
+	TREES = { oak = true, beech = true, birch = true, pine = true, spruce = true, snowpine = true, darkpine = true, willow = true, snag = true, sapling = true }
+	function tree(kind, base, tilt, s, v, f, seed)
+		local m = treeModel(base, f)
+		local cols = CROWN[kind] or CROWN.oak
+		local leaf = shade(cols[1 + math.floor(hash(seed, 9, 9) * #cols) % #cols], v)
+		local old = s >= 1.25
+		if kind == "sapling" then
+			trunkPart(m, base * tilt, 0.7 * s * 2, 7 * s * 2, BARK.oak)
+			crown(m, base * tilt * CFrame.new(0, 8 * s * 2, 0), 6 * s * 2, 6 * s * 2, shade(CROWN.oak[2], v))
+		elseif kind == "oak" then
+			local h = 18 * s
+			trunkPart(m, base * tilt, 3 * s, h, BARK.oak)
+			crown(m, base * tilt * CFrame.new(0, h + 7 * s, 0), 28 * s, 20 * s, leaf)
+			crown(m, base * tilt * CFrame.new(9 * s, h + 2 * s, 4 * s) * Y45, 16 * s, 13 * s, shade(leaf, 0.92))
+			if old then -- old oaks: a second side crown, a low limb and root flare
+				crown(m, base * tilt * CFrame.new(-8 * s, h + 3 * s, -6 * s), 15 * s, 12 * s, shade(leaf, 1.04))
+				part("Part", Vector3.new(1.6 * s, 11 * s, 1.6 * s), base * tilt * CFrame.new(3.5 * s, h * 0.7, 0) * CFrame.Angles(0, 0, -0.9), BARK.oak, m, MAT.Wood)
+				for r = 0, 1 do
+					part("WedgePart", Vector3.new(1.4 * s, 3 * s, 3.5 * s), base * CFrame.Angles(0, r * math.pi + 0.7, 0) * CFrame.new(0, 1.2 * s, 2.6 * s), BARK.oak, m, MAT.Wood)
+				end
+			end
+		elseif kind == "beech" then
+			local h = 26 * s
+			trunkPart(m, base * tilt, 2.4 * s, h, BARK.beech)
+			crown(m, base * tilt * CFrame.new(0, h + 1 * s, 0), 24 * s, 18 * s, leaf)
+			crown(m, base * tilt * CFrame.new(1.5 * s, h + 12 * s, -1 * s) * Y45, 17 * s, 14 * s, shade(leaf, 1.06))
+		elseif kind == "birch" then
+			local h = 30 * s
+			trunkPart(m, base * tilt, 1.5 * s, h, BARK.birch)
+			if s >= 1 then -- a black mark on the bark
+				part("Part", Vector3.new(1.6 * s, 0.6 * s, 1.6 * s), base * tilt * CFrame.new(0, h * 0.35, 0), rgb(Color3, 40, 38, 36), m)
+			end
+			crown(m, base * tilt * CFrame.new(0, h + 2 * s, 0), 12 * s, 22 * s, leaf)
+		elseif kind == "pine" then -- a Scots pine: a long bare trunk and flat, broken crowns
+			local h = 40 * s
+			trunkPart(m, base * tilt, 2.2 * s, h, BARK.pine)
+			crown(m, base * tilt * CFrame.new(0, h + 1 * s, 0), 20 * s, 9 * s, leaf)
+			crown(m, base * tilt * CFrame.new(5 * s, h - 5 * s, 3 * s) * Y45, 13 * s, 7 * s, shade(leaf, 0.9))
+			if old then
+				crown(m, base * tilt * CFrame.new(-4 * s, h + 7 * s, -2 * s), 12 * s, 6 * s, shade(leaf, 1.06))
+			end
+		elseif kind == "spruce" or kind == "snowpine" or kind == "darkpine" then
+			local h = 54 * s
+			local snowy = kind == "snowpine"
+			trunkPart(m, base, 2.2 * s, h * 0.35, BARK.spruce)
+			local c1, c2 = shade(leaf, 1.02), shade(leaf, 0.9)
+			if snowy then
+				c1 = lerpColor(leaf, rgb(Color3, 236, 242, 248), 0.55)
+			end
+			if s >= 1.15 then -- big ones get a lower skirt of branches
+				cone(m, base * CFrame.new(0, h * 0.12, 0), 22 * s, h * 0.5, shade(c1, 0.94), shade(c2, 0.94))
+				cone(m, base * CFrame.new(0, h * 0.42, 0), 15 * s, h * 0.58, c1, c2)
+			else
+				cone(m, base * CFrame.new(0, h * 0.16, 0), 18 * s, h * 0.84, c1, c2)
+			end
+		elseif kind == "willow" then -- by the water: a short leaning trunk and a curtain of leaves
+			local h = 12 * s
+			local lean = base * CFrame.Angles(0.18, 0, 0)
+			trunkPart(m, lean, 3.2 * s, h, BARK.willow)
+			local top = lean * CFrame.new(0, h + 4 * s, 0)
+			crown(m, top, 30 * s, 13 * s, leaf)
+			for r = 0, 3 do
+				local a = r / 4 * math.pi * 2 + 0.4
+				leafy(part("Part", Vector3.new(11 * s, 14 * s, 2 * s), top * CFrame.Angles(0, a, 0) * CFrame.new(0, -7 * s, 10 * s) * CFrame.Angles(-0.12, 0, 0),
+					shade(leaf, 0.94 + r * 0.03), m))
+			end
+		elseif kind == "snag" then -- a dead tree still standing: grey, bare, broken limbs
+			local h = 24 * s
+			trunkPart(m, base * tilt, 2.4 * s, h, BARK.snag)
+			part("Part", Vector3.new(1.2 * s, 9 * s, 1.2 * s), base * tilt * CFrame.new(2.6 * s, h * 0.75, 0) * CFrame.Angles(0, 0, -0.8), BARK.snag, m, MAT.Wood)
+			part("Part", Vector3.new(1 * s, 6 * s, 1 * s), base * tilt * CFrame.new(-2 * s, h * 0.55, 1 * s) * CFrame.Angles(0.3, 0, 0.9), BARK.snag, m, MAT.Wood)
+		end
+		return m
+	end
+
 	local function plantOne(kind, x, z, s, f, seed, y)
 		y = y or groundY(x, z)
 		local base = CFrame.new(x, y, z) * CFrame.Angles(0, hash(seed, 1, 1) * math.pi * 2, 0)
 		local v = 0.9 + hash(seed, 6, 6) * 0.2
 		local tilt = CFrame.Angles((hash(seed, 2, 2) - 0.5) * 0.2, 0, (hash(seed, 3, 3) - 0.5) * 0.2)
 		stats.trees += 1
-		if kind == "pine" or kind == "snowpine" or kind == "darkpine" then
-			local green = (kind == "snowpine" and rgb(Color3, 52, 94, 72)) or (kind == "darkpine" and rgb(Color3, 40, 84, 60)) or rgb(Color3, 50, 108, 62)
-			-- a cone from two crossed wedge prisms looks like a pine from every side; big ones get a lower skirt
-			local hgt = 34 * s
-			local snowy = kind == "snowpine"
-			part("Part", Vector3.new(2.2 * s, hgt * 0.3, 2.2 * s), base * CFrame.new(0, hgt * 0.13, 0), TRUNK, f)
-			local function cone(y0, w, h, col, col2)
-				for r = 0, 1 do
-					local cf = base * CFrame.new(0, y0 + h / 2, 0) * CFrame.Angles(0, r * math.pi / 2, 0)
-					-- a WedgePart's tall face is on its +Z side, so the +Z half is turned round to meet the other in the middle
-					part("WedgePart", Vector3.new(w * 0.5, h, w / 2), cf * CFrame.new(0, 0, w / 4) * CFrame.Angles(0, math.pi, 0), r == 0 and col or col2, f)
-					part("WedgePart", Vector3.new(w * 0.5, h, w / 2), cf * CFrame.new(0, 0, -w / 4), r == 0 and col2 or col, f)
-				end
-			end
-			if s > 1.9 then
-				cone(hgt * 0.18, 17 * s, 13 * s, shade(green, v - 0.06), shade(green, v - 0.14))
-			end
-			-- snow pines are frosted: one prism dusted pale, the other green
-			cone(hgt * 0.24, 13 * s, hgt * 0.76, snowy and lerpColor(green, rgb(Color3, 236, 242, 248), 0.55) or shade(green, v + 0.04), snowy and shade(green, v) or shade(green, v - 0.05))
-		elseif kind == "birch" then
-			local hgt = 20 * s
-			part("Part", Vector3.new(1.5 * s, hgt, 1.5 * s), base * tilt * CFrame.new(0, hgt / 2 - 1, 0), BIRCHBARK, f)
-			gem(base * tilt * CFrame.new(0, hgt + 2 * s, 0), 9 * s, 15 * s, shade(hash(seed, 4, 4) < 0.15 and LEAF.gold or LEAF.birch, v), f)
-		elseif kind == "dead" then
+		if TREES[kind] then
+			tree(kind, base, tilt, s, v, f, seed)
+		elseif kind == "dead" then -- the ashen wastes' charred trunks
+			local m = treeModel(base, f)
 			local c = rgb(Color3, 30, 28, 30)
-			part("Part", Vector3.new(2.2 * s, 20 * s, 2.2 * s), base * CFrame.new(0, 9 * s, 0) * CFrame.Angles(0.1, 0, 0.08), c, f)
-			part("Part", Vector3.new(1.2 * s, 9 * s, 1.2 * s), base * CFrame.new(2.5 * s, 15 * s, 0) * CFrame.Angles(0, 0, -0.7), c, f)
+			trunkPart(m, base * CFrame.Angles(0.1, 0, 0.08), 2.4 * s, 24 * s, c)
+			part("Part", Vector3.new(1.2 * s, 10 * s, 1.2 * s), base * CFrame.new(2.8 * s, 17 * s, 0) * CFrame.Angles(0, 0, -0.7), c, m)
 		elseif kind == "rock" or kind == "basalt" or kind == "redrock" or kind == "boulder" or kind == "snowrock" then
 			local col = (kind == "basalt" and rgb(Color3, 42, 38, 40)) or (kind == "redrock" and rgb(Color3, 140, 104, 90)) or rgb(Color3, 132, 126, 120)
 			local n = kind == "boulder" and 0 or 1 + math.floor(hash(seed, 7, 7) * 2)
@@ -801,6 +1149,9 @@ function Builder.build(data, opts)
 				deco(part("Part", Vector3.new(0.8 * sc, 2 * sc, 0.8 * sc), cf * CFrame.new(0, 1 * sc, 0), rgb(Color3, 236, 228, 214), f))
 				deco(part("Part", Vector3.new(2.6 * sc, 1 * sc, 2.6 * sc), cf * CFrame.new(0, 2.2 * sc, 0) * Y45, rgb(Color3, 200, 46, 40), f))
 			end
+		elseif kind == "moss" then -- a low cushion of moss over a stone
+			part("Part", Vector3.new(3 * s, 1.4 * s, 2.6 * s), base * CFrame.new(0, 0.4 * s, 0) * CFrame.Angles(0.2, 0, 0.1), rgb(Color3, 120, 116, 108), f)
+			deco(part("Part", Vector3.new(6 * s, 0.5, 5 * s), base * CFrame.new(0.6, 0.15, 0) * Y45, shade(rgb(Color3, 86, 132, 58), v), f))
 		elseif kind == "stump" then
 			cyl(3 * s, 3.2 * s, base * CFrame.new(0, 1 * s, 0) * SIDE, TRUNK, f)
 			deco(part("Part", Vector3.new(2.6 * s, 0.3, 2.6 * s), base * CFrame.new(0, 2.6 * s, 0) * Y45, rgb(Color3, 196, 160, 112), f))
@@ -857,13 +1208,14 @@ function Builder.build(data, opts)
 			for r = 0, 2 do
 				part("Part", Vector3.new(1.2, 9 - r, 1.2), base * CFrame.new(r * 3 - 3, 3.5, 0) * CFrame.Angles(0, 0, 0.5 - r * 0.15), c, f)
 			end
-		else
+		else -- the strange woods (bloom, corrupt, dark, jungle): broad crowns at true scale
 			local leaf = LEAF[kind] or OAKS[1 + math.floor(hash(seed, 9, 9) * 4) % 4]
-			local hgt = (kind == "jungle" and 22 or 13) * s
-			part("Part", Vector3.new(2.4 * s, hgt, 2.4 * s), base * tilt * CFrame.new(0, hgt / 2 - 1, 0), TRUNK, f)
-			gem(base * tilt * CFrame.new(0, hgt + 4 * s, 0), (kind == "jungle" and 18 or 15) * s, (kind == "jungle" and 9 or 12) * s, shade(leaf, v), f)
-			if s >= 2.1 then
-				gem(base * tilt * CFrame.new(4.5 * s, hgt + 1 * s, 2.5 * s) * Y45, 9 * s, 8 * s, shade(leaf, v * 0.9), f)
+			local hgt = (kind == "jungle" and 30 or 18) * s
+			local m = treeModel(base, f)
+			trunkPart(m, base * tilt, 2.8 * s, hgt, TRUNK)
+			crown(m, base * tilt * CFrame.new(0, hgt + 5 * s, 0), (kind == "jungle" and 26 or 22) * s, (kind == "jungle" and 12 or 17) * s, shade(leaf, v))
+			if s >= 1.2 then
+				crown(m, base * tilt * CFrame.new(6 * s, hgt + 1 * s, 3.5 * s) * Y45, 13 * s, 11 * s, shade(leaf, v * 0.9))
 			end
 		end
 	end
@@ -924,16 +1276,20 @@ function Builder.build(data, opts)
 		return best
 	end
 	local function buildInstanced(f, loc)
-		local spec = Cities.SPECS[loc.name]
-		local owGates = Towns.shell(ctx, f, loc, groundY(loc.x, loc.z), spec)
+		local site = citySites[loc.name]
 		local p0 = stats.parts
 		local res = Cities.build(ctx, Towns, loc.name)
 		stats.cityParts = (stats.cityParts or 0) + stats.parts - p0
+		-- the overworld copy: the same city, moved from its own space onto the flattened site
+		local offset = Vector3.new(loc.x, site.y, loc.z) - res.origin
+		stats.shellParts = (stats.shellParts or 0) + Cities.shell(ctx, res, offset, f)
 		res.city.Parent = cityStore
 		res.gatehouses.Parent = gatehouseF
-		for _, g in ipairs(owGates) do
-			local target = nearestGate(res.gates, g.angle)
-			local trig = part("Part", Vector3.new(30, 22, 8), g.cf * CFrame.new(0, 11, 1), Color3.new(1, 1, 1), f)
+		for _, g in ipairs(res.gates) do
+			-- the trigger stands in front of the copy's shut outer gate; the player arrives in
+			-- the courtyard of the same barbican in the city space
+			local outer = g.outer + offset -- +Z of this frame points out along the road
+			local trig = part("Part", Vector3.new(16, 14, 6), outer * CFrame.new(0, 7, 4), Color3.new(1, 1, 1), f)
 			trig.Name = "CityGateEntry"
 			trig.Transparency = 1
 			trig.CanCollide = false
@@ -941,15 +1297,18 @@ function Builder.build(data, opts)
 			trig.CastShadow = false
 			trig.CanTouch = true
 			trig:SetAttribute("City", loc.name)
-			trig:SetAttribute("Gate", target.name)
+			trig:SetAttribute("Gate", g.name)
 			trig:AddTag("CityGateEntry")
 		end
 		for _, e in ipairs(res.exits) do
-			local og = nearestGate(owGates, e.angle)
-			local out = (og.cf * CFrame.new(0, 0, 46)).Position
-			local pos = Vector3.new(out.X, groundY(out.X, out.Z) + 0.5, out.Z)
-			e.trigger:SetAttribute("ReturnPos", pos)
-			e.trigger:SetAttribute("ReturnLook", (pos - Vector3.new(loc.x, pos.Y, loc.z)).Unit)
+			for _, g in ipairs(res.gates) do
+				if g.name == e.name then
+					local out = (g.outer * CFrame.new(0, 0, 16)).Position + offset
+					local pos = Vector3.new(out.X, groundY(out.X, out.Z) + 0.5, out.Z)
+					e.trigger:SetAttribute("ReturnPos", pos)
+					e.trigger:SetAttribute("ReturnLook", (g.G.LookVector * -1))
+				end
+			end
 		end
 		stats.cities = (stats.cities or 0) + 1
 	end
@@ -997,24 +1356,33 @@ function Builder.build(data, opts)
 	-- thin out at their edges; open ground gets grass clumps, flowers and the odd lone tree.
 	local KIND = { f = "oak", g = "oak", n = "darkpine", p = "snowpine", j = "corrupt", r = "bloom", h = "dark", q = "jungle",
 		a = "dead", d = "glass", m = "rock", v = "basalt", k = "redrock", x = "rock" }
-	local FOREST = { f = 0.78, n = 0.85, p = 0.4, q = 0.85, h = 0.72, j = 0.3, r = 0.35, g = 0 }
+	local FOREST = { f = 0.78, n = 0.85, p = 0.22, q = 0.85, h = 0.72, j = 0.3, r = 0.35, g = 0 }
 	local MEADOW = { g = true, f = true, j = true, h = true, r = true, q = true, n = true }
+	-- which species grows here: each wood is a mix, decided per tree; a slow noise makes
+	-- stands (one species dominating a patch) rather than an even salad
 	local function forestKind(b, i, j, s)
 		local h = hv(i, j)
 		local roll = hash(i, j, s)
+		local stand = vnoise(i / 9, j / 9, 61)
+		if roll < 0.05 and b ~= "q" then
+			return "snag"
+		end
 		if b == "g" or b == "f" then
-			if h > 150 then
-				return "pine"
-			elseif h > 70 then
-				return roll < 0.5 and "pine" or (roll < 0.85 and "oak" or "birch")
+			if h > 180 then
+				return roll < 0.55 and "spruce" or (roll < 0.9 and "pine" or "birch")
+			elseif h > 90 then
+				return roll < 0.35 and "pine" or (roll < 0.6 and "spruce" or (roll < 0.85 and "oak" or "birch"))
 			end
-			return roll < 0.5 and "oak" or (roll < 0.72 and "birch" or (roll < 0.94 and "pine" or "autumn"))
+			roll = (roll + stand * 0.6) % 1
+			return roll < 0.3 and "oak" or (roll < 0.5 and "beech" or (roll < 0.68 and "birch" or (roll < 0.84 and "pine" or "spruce")))
 		elseif b == "h" then
-			return roll < 0.35 and "darkpine" or "dark"
+			return roll < 0.4 and "darkpine" or "dark"
 		elseif b == "n" then
-			return roll < 0.12 and "birch" or "darkpine"
+			return roll < 0.14 and "birch" or (roll < 0.3 and "pine" or "darkpine")
+		elseif b == "p" then
+			return "snowpine"
 		elseif b == "r" then
-			return roll < 0.75 and "bloom" or "birch"
+			return roll < 0.7 and "bloom" or "birch"
 		elseif b == "j" then
 			return roll < 0.55 and "corrupt" or (roll < 0.8 and "bloom" or "oak")
 		end
@@ -1036,7 +1404,12 @@ function Builder.build(data, opts)
 	end
 
 	local riverCells = {}
+	local riverByCell = {}
 	for _, rp in ipairs(riverPts) do
+		local ci0, cj0 = cellAt(rp[1], rp[2])
+		local kk = cj0 * NX + ci0
+		riverByCell[kk] = riverByCell[kk] or {}
+		table.insert(riverByCell[kk], rp)
 		local i, j = cellAt(rp[1], rp[2])
 		for di = -1, 1 do
 			for dj = -1, 1 do
@@ -1057,7 +1430,7 @@ function Builder.build(data, opts)
 			if not townCells[key] then
 				local b = bio(i, j)
 				local slope = math.abs(hv(i + 1, j + 1) - hv(i, j)) + math.abs(hv(i + 1, j) - hv(i, j + 1))
-				local f = chunkFolder(i, j)
+				local f = natureChunk(i, j)
 				local onRoad = roadCells[key]
 				local onRiver = riverCells[key]
 				local x0, z0 = wx(i), wz(j)
@@ -1140,38 +1513,70 @@ function Builder.build(data, opts)
 					if slope > 40 then
 						fd -= (slope - 40) / 30
 					end
+					-- clearings: holes in the canopy where only grass, flowers and the odd old tree grow
+					local clearing = fd > 0.12 and vnoise(i / 5, j / 5, 77) > 0.74
 					local nTrees = 0
-					if fd > 0.7 then
-						nTrees = hash(i, j, 89) < 0.35 and 3 or 2
-					elseif fd > 0.4 then
-						nTrees = hash(i, j, 89) < 0.6 and 2 or 1
-					elseif fd > 0.12 then
-						nTrees = hash(i, j, 90) < 0.6 and 1 or 0
+					if clearing then
+						nTrees = hash(i, j, 89) < 0.25 and 1 or 0
+					elseif fd > 0.8 then -- dense cores
+						nTrees = 5
+					elseif fd > 0.55 then
+						nTrees = 3
+					elseif fd > 0.3 then
+						nTrees = 2
+					elseif fd > 0.12 then -- thin edges
+						nTrees = hash(i, j, 90) < 0.7 and 1 or 0
 					end
 					if nTrees > 0 then
-						-- forest: big trees on a jittered 2x2 grid, one smaller one, and undergrowth
-						local q0 = math.floor(hash(i, j, 93) * 4)
+						-- trees on a jittered 3x3 grid inside the cell, each a species, age and size of its own
+						local used = {}
+						local q0 = math.floor(hash(i, j, 93) * 9)
 						for t = 0, nTrees - 1 do
-							local q = (q0 + t) % 4
-							local x = x0 + (q % 2) * CELL / 2 + (0.15 + hash(i, j, 94 + t) * 0.7) * CELL / 2
-							local z = z0 + math.floor(q / 2) * CELL / 2 + (0.15 + hash(i, j, 98 + t) * 0.7) * CELL / 2
-							local ci, cj = cellAt(x, z)
-							if not roadCells[cj * NX + ci] and not riverCells[cj * NX + ci] then
-								local kind = forestKind(b, i, j, 100 + t)
-								local s = t == 2 and (0.9 + hash(i, j, 104) * 0.3) or (1.4 + hash(i, j, 105 + t) * 0.9)
-								if kind == "pine" or kind == "darkpine" or kind == "snowpine" then
-									s *= 0.9
+							local q = (q0 + t * (nTrees == 5 and 2 or 4)) % 9
+							if not used[q] then
+								used[q] = true
+								local x = x0 + (q % 3 + 0.2 + hash(i, j, 94 + t) * 0.6) * CELL / 3
+								local z = z0 + (math.floor(q / 3) + 0.2 + hash(i, j, 98 + t) * 0.6) * CELL / 3
+								local ci, cj = cellAt(x, z)
+								if not roadCells[cj * NX + ci] and not riverCells[cj * NX + ci] then
+									local kind = forestKind(b, i, j, 100 + t)
+									local ar = hash(i, j, 104 + t)
+									local age = clearing and 1.45 or (ar < 0.1 and 0.42 or (ar < 0.33 and 0.7 or (ar < 0.82 and 1 or 1.32)))
+									local sz = age * (0.8 + hash(i, j, 108 + t) * 0.4) -- +-20% on top of the age
+									if kind == "snag" or kind == "dead" then
+										sz = math.max(sz, 0.8)
+									end
+									plant(age < 0.5 and TREES[kind] and kind ~= "snag" and "sapling" or kind, x, z, sz, f, key * 5 + t)
 								end
-								plant(kind, x, z, s, f, key * 5 + t)
 							end
 						end
-						local u = hash(i, j, 110)
-						local x, z = spot(111)
-						if x and (b == "f" or b == "g" or b == "h" or b == "n" or b == "q" or b == "j" or b == "r") then
-							local kind = u < 0.22 and "bush" or (u < 0.6 and "fern" or (u < 0.7 and "berrybush" or (u < 0.8 and "mushroom" or (u < 0.88 and "stump" or (u < 0.96 and "log" or "boulder")))))
-							plant(kind, x, z, kind == "boulder" and 0.6 or 1, f, key * 5 + 4)
-						elseif x and b == "p" and u < 0.2 then
-							plant("snowrock", x, z, 0.6, f, key * 5 + 4)
+						-- undergrowth: layered, thicker in the cores
+						local nUnder = (fd > 0.55 and not clearing) and 2 or 1
+						for u2 = 0, nUnder - 1 do
+							local u = hash(i, j, 110 + u2)
+							local x, z = spot(111 + u2 * 2)
+							if x and (b == "f" or b == "g" or b == "h" or b == "n" or b == "q" or b == "j" or b == "r") then
+								local kind = u < 0.2 and "bush" or (u < 0.42 and "fern" or (u < 0.52 and "moss" or (u < 0.6 and "berrybush"
+									or (u < 0.68 and "mushroom" or (u < 0.72 and "sapling" or (u < 0.83 and "stump" or (u < 0.91 and "log" or "boulder")))))))
+								if clearing then
+									kind = u < 0.5 and "flowers" or "tallgrass"
+								end
+								plant(kind, x, z, (kind == "boulder" and 0.55) or (kind == "sapling" and 0.4) or 1, f, key * 9 + 4 + u2)
+							elseif x and b == "p" and u < 0.3 then
+								plant(u < 0.15 and "snowrock" or "stump", x, z, 0.6, f, key * 9 + 4 + u2)
+							end
+						end
+					elseif onRiver and (b == "g" or b == "f" or b == "h" or b == "r") and hash(i, j, 87) < 0.35 then
+						-- a willow on the bank
+						local list = riverByCell[key]
+						if list then
+							local rp = list[1 + math.floor(hash(i, j, 88) * #list) % #list]
+							local side = hash(i, j, 86) < 0.5 and -1 or 1
+							local x, z = rp[1] + rp[3] * side * 36, rp[2] + rp[4] * side * 36
+							local ci, cj = cellAt(x, z)
+							if not roadCells[cj * NX + ci] and not townCells[cj * NX + ci] then
+								plant("willow", x, z, 0.85 + hash(i, j, 85) * 0.4, f, key * 5)
+							end
 						end
 					else
 						local dens = CFG.treeDensity[b] or 0
@@ -1182,14 +1587,15 @@ function Builder.build(data, opts)
 							end
 							local x, z = spot(23)
 							if x then
-								plant(kind, x, z, 0.9 + hash(i, j, 25) * 0.7, f, key)
+								plant(kind, x, z, 0.85 + hash(i, j, 25) * 0.6, f, key)
 							end
 						end
 					end
 					-- open ground: grass clumps and flowers, thicker where players walk
 					if MEADOW[b] and nTrees < 2 and slope < 30 then
-						local clump = vnoise(i / 3, j / 3, 95)
-						local n = (clump > 0.5 and 1 or 0) + (isDetail(i, j) and 1 or 0)
+						-- (the plains' grass is the client grass system's job now; these few clumps
+						-- only mark the ground around towns and roads)
+						local n = isDetail(i, j) and 1 or 0
 						for r = 0, n - 1 do
 							local x, z = spot(120 + r * 2)
 							if x then

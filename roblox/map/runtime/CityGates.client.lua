@@ -8,7 +8,8 @@
 --
 -- The inner doors are this player's own copies: the map holds invisible templates (tag
 -- CityGateDoor, attributes City, Gate, Hinge = "L" or "R"), and each player shuts or opens their
--- copies, so someone still waiting never sees the doors open for someone else.
+-- copies, so someone still waiting never sees the doors open for someone else. Portcullis bars
+-- use the same mechanism with Kind = "Lift" (and LiftHeight): they rise instead of swinging.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -116,10 +117,16 @@ local function addDoor(template: Instance)
 	copy.CanCollide = true
 	copy.Anchored = true
 	copy.Name = "GateDoorLeaf"
-	local w = template.Size.X
-	local hinge = (template:GetAttribute("Hinge") :: string?) == "R" and 1 or -1
-	-- swing inward (toward the city, the leaf's -Z side) about the hinge edge
-	local openCF = template.CFrame * CFrame.new(hinge * w / 2, 0, 0) * CFrame.Angles(0, math.rad(-hinge * 100), 0) * CFrame.new(-hinge * w / 2, 0, 0)
+	local openCF: CFrame
+	if template:GetAttribute("Kind") == "Lift" then
+		-- a portcullis bar: rises straight up into the gate's lintel
+		openCF = template.CFrame + Vector3.new(0, (template:GetAttribute("LiftHeight") :: number?) or 12, 0)
+	else
+		local w = template.Size.X
+		local hinge = (template:GetAttribute("Hinge") :: string?) == "R" and 1 or -1
+		-- swing inward (toward the city, the leaf's -Z side) about the hinge edge
+		openCF = template.CFrame * CFrame.new(hinge * w / 2, 0, 0) * CFrame.Angles(0, math.rad(-hinge * 100), 0) * CFrame.new(-hinge * w / 2, 0, 0)
+	end
 	local leaf = { part = copy, closed = template.CFrame, open = openCF, city = city }
 	copy.CFrame = cityOpen[city] and openCF or template.CFrame
 	copy.Parent = localDoors -- made on this client, so only this player has it
@@ -162,6 +169,8 @@ local function applyPreset(city: string)
 	if not p then
 		return
 	end
+	-- tell the weather / day-night sky to stop writing the light while the city's preset holds it
+	Lighting:SetAttribute("SkyOverride", true)
 	local atmo, cc = atmosphere(), colorCorrection()
 	saved = {
 		Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime,
@@ -188,6 +197,7 @@ local function restoreLight()
 		return
 	end
 	saved = nil
+	Lighting:SetAttribute("SkyOverride", nil)
 	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness, Lighting.ClockTime = s.Ambient, s.OutdoorAmbient, s.Brightness, s.ClockTime
 	local atmo, cc = atmosphere(), colorCorrection()
 	if atmo and s.atmo then

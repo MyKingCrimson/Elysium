@@ -10,6 +10,31 @@
 local Towns = {}
 local V3g -- Vector3, set from ctx (Lune has no global Vector3)
 
+---------------------------------------------------------------- world scale standard
+-- One table for every size in the world, so towns, cities and the overworld agree.
+-- A player is about 5.5 studs tall (1.8 m), so 1 m is about 3 studs. Places people move
+-- through use "gameplay scale", about 1.25x real, so doors, rooms and streets never feel tight.
+local SCALE = {
+	charHeight = 5.5, -- studs, the reference character
+	studsPerMetre = 3,
+	gameplay = 1.25,
+	door = { w = 5, h = 8 }, -- every house door, fits the tallest race
+	bigDoor = { w = 7, h = 11 }, -- inns, halls, temples, shops on squares
+	gateDoor = { w = 12, h = 14 }, -- city and barbican gates
+	storey = 12, -- outside height of one storey
+	groundStorey = { 12, 14 }, -- ground floors are a little taller
+	ceiling = 13, -- inside, floor to ceiling
+	window = { w = 3, h = 4, sill = 3.5 }, -- sill height above the floor
+	plinth = 1.6, -- the stone base every house stands on
+	road = { main = 22, gilded = 24, street = 14, alley = 8, path = 10 },
+	stair = { rise = 0.6, run = 1 },
+	seat = 1.6, -- bench and chair seat height
+	table = 2.6,
+	counter = 3.4,
+	lampPost = 10,
+}
+Towns.SCALE = SCALE
+
 local function R(ctx, k)
 	ctx.n = (ctx.n or 0) + 1
 	return ctx.hash(ctx.seed, ctx.n, k or 0)
@@ -53,20 +78,27 @@ end
 
 ---------------------------------------------------------------- building blocks
 -- A house standing on `cf` (ground level, front facing -Z, i.e. along LookVector).
+-- Sizes follow SCALE: the ground storey is 12-14 studs, an upper storey 12, the door 5x8
+-- (o.bigDoor: 7x11) and windows 3x4 with the sill at 3.5 studs.
 local function house(ctx, f, cf, o)
 	local P, V3, CF, C = ctx.part, ctx.Vector3, ctx.CFrame, ctx.rgb
-	local w, d, h = o.w, o.d, o.h
+	local S = SCALE
+	local w, d = math.max(o.w, S.door.w + 4), math.max(o.d, 10)
+	local h = math.max(o.h, S.groundStorey[1])
+	o.h = h
 	local rh = o.roofH or w * 0.5
 	local neon = o.lit and ctx.Enum.Material.Neon or nil
+	local base = S.plinth
+	local win, door = S.window, o.bigDoor and S.bigDoor or S.door
 	ctx.stats.houses += 1
 	P("Part", V3.new(w + 1.4, 4, d + 1.4), cf * CF.new(0, -0.4, 0), o.base or C(120, 114, 108), f)
-	P("Part", V3.new(w, h, d), cf * CF.new(0, 1.6 + h / 2, 0), o.wall, f)
-	local top = 1.6 + h
+	P("Part", V3.new(w, h, d), cf * CF.new(0, base + h / 2, 0), o.wall, f)
+	local top = base + h
 	if o.storeys == 2 then
-		local h2 = h * 0.85
+		local h2 = S.storey
 		P("Part", V3.new(w + 1.2, h2, d + 1.2), cf * CF.new(0, top + h2 / 2, 0), o.wall2 or ctx.shade(o.wall, 1.04), f)
 		for s = -1, 1, 2 do
-			P("Part", V3.new(2.4, 2.6, 0.4), cf * CF.new(s * w * 0.25, top + h2 * 0.55, -d / 2 - 0.75), o.window, f, neon).CastShadow = false
+			P("Part", V3.new(win.w, win.h, 0.4), cf * CF.new(s * w * 0.25, top + win.sill + win.h / 2, -d / 2 - 0.75), o.window, f, neon).CastShadow = false
 		end
 		if o.timber then
 			P("Part", V3.new(w + 1.4, 0.8, 0.5), cf * CF.new(0, top, -d / 2 - 0.7), o.trim, f)
@@ -75,7 +107,7 @@ local function house(ctx, f, cf, o)
 	end
 	if o.timber then
 		for s = -1, 1, 2 do
-			P("Part", V3.new(0.8, h, 0.5), cf * CF.new(s * (w / 2 - 0.2), 1.6 + h / 2, -d / 2 - 0.15), o.trim, f)
+			P("Part", V3.new(0.8, h, 0.5), cf * CF.new(s * (w / 2 - 0.2), base + h / 2, -d / 2 - 0.15), o.trim, f)
 		end
 	end
 	-- roof: two slopes with eaves, and a ridge beam
@@ -84,15 +116,20 @@ local function house(ctx, f, cf, o)
 	P("WedgePart", V3.new(rd, rh, rw), t * CF.new(-rw / 2, rh / 2, 0) * CF.Angles(0, math.pi / 2, 0), o.roof, f)
 	P("WedgePart", V3.new(rd, rh, rw), t * CF.new(rw / 2, rh / 2, 0) * CF.Angles(0, -math.pi / 2, 0), ctx.shade(o.roof, 0.86), f)
 	P("Part", V3.new(0.9, 0.9, rd + 0.4), t * CF.new(0, rh + 0.1, 0), ctx.shade(o.roof, 0.7), f)
-	-- door and ground-floor windows
-	P("Part", V3.new(3.6, math.min(7, h - 1), 0.5), cf * CF.new(0, 1.6 + math.min(7, h - 1) / 2, -d / 2 - 0.2), o.door or C(80, 56, 40), f)
-	if w >= 12 then
+	-- door (with a frame) and ground-floor windows
+	P("Part", V3.new(door.w + 1, door.h + 0.6, 0.4), cf * CF.new(0, base + (door.h + 0.6) / 2, -d / 2 - 0.1), o.trim or C(70, 56, 44), f)
+	P("Part", V3.new(door.w, door.h, 0.5), cf * CF.new(0, base + door.h / 2, -d / 2 - 0.2), o.door or C(80, 56, 40), f)
+	if w >= door.w + 2 * win.w + 4 then
 		for s = -1, 1, 2 do
-			P("Part", V3.new(2.4, 2.6, 0.4), cf * CF.new(s * w * 0.3, 1.6 + h * 0.6, -d / 2 - 0.15), o.window, f, neon).CastShadow = false
+			local wx = s * math.max(w * 0.3, door.w / 2 + win.w / 2 + 1.2)
+			P("Part", V3.new(win.w, win.h, 0.4), cf * CF.new(wx, base + win.sill + win.h / 2, -d / 2 - 0.15), o.window, f, neon).CastShadow = false
 		end
 	end
 	if o.chimney then
 		P("Part", V3.new(2.6, rh + 4, 2.6), t * CF.new(w / 4, rh / 2 + 1.5, d / 4), C(116, 104, 98), f)
+	end
+	if ctx.houseLog then -- city builds keep a list, for the low-detail copy seen from the overworld
+		table.insert(ctx.houseLog, { cf = cf, w = w, d = d, top = top, rh = rh, wall = o.wall, roof = o.roof })
 	end
 	return top + rh
 end
@@ -515,11 +552,11 @@ end
 local STYLES = {
 	grand = { walls = { 200, 192, 178 }, wallRoof = { 64, 72, 98 }, wallH = 34, sides = 24, banner = { 40, 60, 140 },
 		house = { { 232, 222, 200 }, { 220, 206, 182 }, { 240, 232, 216 } }, roof = { { 70, 86, 116 }, { 86, 96, 126 }, { 112, 64, 58 } },
-		trim = { 90, 70, 56 }, storeys = 0.6, timber = 0.4, size = { 12, 20, 14, 22, 9, 13 }, street = { 172, 162, 150 }, rings = { 0.4, 0.7 },
+		trim = { 90, 70, 56 }, storeys = 0.6, timber = 0.4, size = { 12, 20, 14, 22, 12, 14 }, street = { 172, 162, 150 }, rings = { 0.4, 0.7 },
 		rows = 2, landmark = "palace", districts = { "arena", "market" } },
 	mountain = { walls = { 150, 146, 140 }, wallRoof = { 70, 80, 110 }, wallH = 26, sides = 14, banner = { 200, 170, 70 },
 		house = { { 160, 154, 146 }, { 148, 142, 134 } }, roof = { { 76, 86, 110 }, { 64, 72, 96 } }, trim = { 80, 70, 64 },
-		storeys = 0.3, timber = 0.1, size = { 12, 16, 14, 18, 9, 11 }, street = { 150, 146, 140 }, rings = { 0.55 }, rows = 1,
+		storeys = 0.3, timber = 0.1, size = { 12, 16, 14, 18, 12, 14 }, street = { 150, 146, 140 }, rings = { 0.55 }, rows = 1,
 		landmark = "keep", districts = { "market" } },
 	gothic = { walls = { 74, 64, 72 }, wallRoof = { 120, 26, 40 }, wallH = 32, sides = 20, banner = { 150, 20, 36 },
 		house = { { 82, 70, 80 }, { 94, 80, 88 }, { 70, 62, 70 } }, roof = { { 128, 28, 42 }, { 104, 22, 34 } }, trim = { 34, 28, 32 },
@@ -527,38 +564,38 @@ local STYLES = {
 		rows = 2, landmark = "cathedral", districts = { "market" }, window = { 200, 50, 60 } },
 	fortress = { walls = { 220, 210, 186 }, wallRoof = { 170, 140, 70 }, wallH = 44, sides = 4, banner = { 220, 190, 80 },
 		house = { { 214, 204, 180 }, { 200, 190, 168 } }, roof = { { 150, 120, 70 }, { 120, 100, 70 } }, trim = { 110, 90, 60 },
-		storeys = 0.4, timber = 0.0, size = { 12, 16, 14, 20, 10, 12 }, street = { 196, 188, 170 }, rings = { 0.5 }, rows = 1,
+		storeys = 0.4, timber = 0.0, size = { 12, 16, 14, 20, 12, 14 }, street = { 196, 188, 170 }, rings = { 0.5 }, rows = 1,
 		landmark = "keep", landmarkScale = 1.5, districts = { "market" } },
 	elven = { house = { { 238, 240, 232 }, { 226, 234, 226 } }, roof = { { 70, 150, 112 }, { 60, 130, 120 } }, trim = { 150, 190, 170 },
-		storeys = 0.5, timber = 0.0, size = { 10, 14, 12, 16, 10, 12 }, roofMul = 1.1, street = { 214, 226, 216 }, rings = { 0.5 },
+		storeys = 0.5, timber = 0.0, size = { 10, 14, 12, 16, 12, 14 }, roofMul = 1.1, street = { 214, 226, 216 }, rings = { 0.5 },
 		rows = 1, landmark = "dome", window = { 150, 230, 210 }, lit = true },
 	hearth = { house = { { 176, 140, 100 }, { 190, 156, 112 } }, roof = { { 110, 70, 52 }, { 196, 160, 84 } }, trim = { 76, 56, 42 },
-		storeys = 0.1, timber = 0.6, size = { 10, 14, 12, 15, 8, 10 }, street = { 150, 120, 86 }, streetMat = "Ground", rings = {}, rows = 1,
+		storeys = 0.1, timber = 0.6, size = { 10, 14, 12, 15, 12, 14 }, street = { 150, 120, 86 }, streetMat = "Ground", rings = {}, rows = 1,
 		landmark = "inn", fence = true, lit = true },
 	village = { house = { { 186, 150, 106 }, { 200, 170, 124 }, { 170, 136, 98 } }, roof = { { 196, 160, 84 }, { 150, 90, 56 } },
-		trim = { 86, 64, 46 }, storeys = 0.15, timber = 0.5, size = { 10, 15, 12, 16, 8, 10 }, street = { 150, 120, 86 },
+		trim = { 86, 64, 46 }, storeys = 0.15, timber = 0.5, size = { 10, 15, 12, 16, 12, 14 }, street = { 150, 120, 86 },
 		streetMat = "Ground", rings = { 0.55 }, rows = 1, landmark = "well", fields = true },
 	bones = { house = { { 134, 124, 112 }, { 118, 112, 104 } }, roof = { { 66, 78, 92 }, { 84, 90, 100 } }, trim = { 220, 214, 196 },
-		storeys = 0.3, timber = 0.5, size = { 10, 14, 12, 16, 8, 11 }, street = { 140, 134, 124 }, rings = { 0.55 }, rows = 1,
+		storeys = 0.3, timber = 0.5, size = { 10, 14, 12, 16, 12, 14 }, street = { 140, 134, 124 }, rings = { 0.55 }, rows = 1,
 		landmark = "ribs" },
 	basalt = { house = { { 50, 46, 48 }, { 60, 54, 56 } }, roof = { { 90, 44, 38 }, { 70, 40, 36 } }, trim = { 30, 28, 30 },
-		storeys = 0.2, timber = 0.0, size = { 11, 15, 12, 16, 9, 11 }, street = { 70, 66, 66 }, rings = { 0.55 }, rows = 1,
+		storeys = 0.2, timber = 0.0, size = { 11, 15, 12, 16, 12, 14 }, street = { 70, 66, 66 }, rings = { 0.55 }, rows = 1,
 		landmark = "ship", window = { 255, 140, 60 }, lit = true },
 	nordic = { walls = { 104, 80, 58 }, wood = true, wallH = 14, sides = 18, house = { { 110, 82, 58 }, { 98, 74, 54 } },
-		roof = { { 78, 62, 48 }, { 90, 74, 56 } }, trim = { 60, 46, 36 }, storeys = 0.0, timber = 0.3, size = { 12, 14, 24, 32, 7, 8 },
+		roof = { { 78, 62, 48 }, { 90, 74, 56 } }, trim = { 60, 46, 36 }, storeys = 0.0, timber = 0.3, size = { 12, 15, 24, 32, 12, 14 },
 		roofMul = 1.3, street = { 130, 110, 86 }, streetMat = "Ground", rings = { 0.6 }, rows = 1, landmark = "greathall" },
 	camp = { tents = true, landmark = "tents" },
 	storm = { walls = { 72, 74, 92 }, wallRoof = { 40, 42, 56 }, wallH = 26, sides = 12, banner = { 90, 120, 200 },
 		house = { { 90, 92, 108 }, { 80, 82, 98 } }, roof = { { 50, 52, 66 } }, trim = { 40, 40, 50 }, storeys = 0.3, timber = 0,
-		size = { 10, 13, 12, 15, 9, 11 }, street = { 90, 92, 104 }, rings = { 0.55 }, rows = 1, landmark = "stormtower" },
+		size = { 10, 13, 12, 15, 12, 14 }, street = { 90, 92, 104 }, rings = { 0.55 }, rows = 1, landmark = "stormtower" },
 	golem = { landmark = "golems", noStreets = true },
 	obsidian = { walls = { 30, 28, 38 }, wallRoof = { 80, 50, 120 }, wallH = 32, sides = 16, banner = { 120, 60, 200 },
 		house = { { 48, 44, 56 }, { 58, 52, 66 } }, roof = { { 74, 52, 100 }, { 60, 44, 84 } }, trim = { 20, 18, 26 },
-		storeys = 0.5, timber = 0, size = { 10, 14, 12, 18, 10, 14 }, street = { 52, 50, 60 }, rings = { 0.45, 0.75 }, rows = 1,
+		storeys = 0.5, timber = 0, size = { 10, 14, 12, 18, 12, 14 }, street = { 52, 50, 60 }, rings = { 0.45, 0.75 }, rows = 1,
 		landmark = "spire", window = { 170, 110, 255 }, lit = true },
 	fort = { walls = { 160, 152, 140 }, wallRoof = { 90, 70, 60 }, wallH = 22, sides = 4, banner = { 40, 60, 140 },
 		house = { { 150, 140, 126 } }, roof = { { 96, 70, 56 } }, trim = { 70, 56, 46 }, storeys = 0, timber = 0.3,
-		size = { 12, 12, 26, 30, 8, 8 }, street = { 140, 120, 96 }, streetMat = "Ground", rings = {}, rows = 1, landmark = "keep", landmarkScale = 0.6 },
+		size = { 12, 15, 26, 30, 12, 14 }, street = { 140, 120, 96 }, streetMat = "Ground", rings = {}, rows = 1, landmark = "keep", landmarkScale = 0.6 },
 }
 Towns.STYLES = STYLES
 
