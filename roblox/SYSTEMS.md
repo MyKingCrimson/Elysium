@@ -41,6 +41,7 @@ interface services; each thread adds the services it owns.
 - API: `Sky.start()`, `Sky.stop()`, `Sky.setContribution(name, { Density, Haze, Offset, Glare, Color, Weight })` (DawnFog uses it), `Sky.flash(strength)` (lightning), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps every star and drops the figure lines).
 - Contract: a place with its own light set puts `Lighting:SetAttribute("SkyOverride", true)` on the client; the module then leaves Lighting alone.
 - Constellations: static data in `roblox/src/shared/ConstellationData.lua` (`ReplicatedStorage.ConstellationData`): name, the god it belongs to, season, stars, lines. Other systems (a star chart, a quest) read the same table.
+- Night motion: stars twinkle (off at quality 0), shooting stars come from a pool of 3 streaks (`CFG.Meteors`; a shower on the first night of each season). Looking up thins haze and density (`CFG.LookUp`), so fog stays on the land.
 - Skybox faces: `roblox/assets/sky`, drawn by `roblox/tools/make_sky_textures.py`.
 
 ## Combat and animation
