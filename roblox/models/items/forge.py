@@ -21,9 +21,10 @@ SWATCHES = Path(__file__).resolve().parents[2] / "textures" / "maps"
 SWATCH_TILE = 1.5  # studs covered by one swatch
 METALS = {"Iron", "Steel", "Copper", "Silver", "Gold", "CrimsonSteel", "Lead", "ColdIron", "Platinum",
           "Electrum", "Brass", "Mithral", "Adamantine", "Mail", "Metal"}
-TINTED = "Metal"  # the neutral family: its faces become a separate mesh that Roblox tints per metal
+GLASSY = {"Gem", "Obsidian", "GlacialObsidian"}  # smooth minerals: no edge wear, crisp facets
+TINTED = {"Metal", "Gem"}  # pale neutral families: their faces become a separate "_Tint" mesh the game colours
 # How wear shows: metal brightens and smooths on edges; stone, wood and bone lighten.
-EDGE_LIGHTEN = {"metal": 0.45, "other": 0.22}
+EDGE_LIGHTEN = {"metal": 0.45, "other": 0.12, "glassy": 0.0}
 CREASE_DARKEN = 0.45  # ambient occlusion painted in creases only (no cast light)
 BEVEL_RADIUS = 0.03  # studs: the rounded edge baked into the normal map
 EDGE_WEAR_RADIUS = 0.05  # studs: how far wear reaches in from an edge
@@ -236,7 +237,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     breakup.inputs["Scale"].default_value = 9
     link(coord.outputs["Object"], breakup.inputs["Vector"])
     edge = math_node("MULTIPLY", edge, math_node("ADD", breakup.outputs["Fac"], 0.25))
-    lighten = EDGE_LIGHTEN["metal" if family in METALS else "other"]
+    lighten = EDGE_LIGHTEN["metal" if family in METALS else "glassy" if family in GLASSY else "other"]
     color = mix(color, (0.82, 0.78, 0.72, 1), math_node("MULTIPLY", edge, lighten))
     if family in METALS:
         rough = mix(rough, (0.15, 0.15, 0.15, 1), math_node("MULTIPLY", edge, 0.6))
@@ -345,18 +346,18 @@ def bake(item: bpy.types.Object, out: Path, size: int = MAP_SIZE) -> dict[str, P
 
 def split_meshes(item: bpy.types.Object) -> list[bpy.types.Object]:
     """After the bake: one mesh per moving piece ("@Visor") and, within each,
-    the neutral metal on its own ("_Metal") so the game can tint it. All meshes
+    the pale neutral faces on their own ("_Tint") so the game can colour them. All meshes
     keep the one UV layout and read the same maps."""
     def suffix(material_name: str) -> str:
         family = material_name.split("+")[0]
         piece = family.partition("@")[2]
-        tinted = family.partition("@")[0].partition("#")[0] == TINTED
-        return ("_" + piece if piece else "") + ("_Metal" if tinted else "")
+        tinted = family.partition("@")[0].partition("#")[0] in TINTED
+        return ("_" + piece if piece else "") + ("_Tint" if tinted else "")
 
     suffixes = [suffix(slot.material.name) for slot in item.material_slots]
     kinds = sorted(set(suffixes))
     if len(kinds) == 1:
-        item.name += kinds[0] if kinds[0] != "_Metal" else ""
+        item.name += kinds[0]
         return [item]
     base = item.name
     keep = "" if "" in kinds else kinds[0]
@@ -385,7 +386,7 @@ def split_meshes(item: bpy.types.Object) -> list[bpy.types.Object]:
 
 def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=(1, 1, 1)) -> None:
     """Replaces the family shaders by materials that read the baked maps, as a
-    SurfaceAppearance will in Roblox. The "_Metal" mesh is multiplied by `tint`."""
+    SurfaceAppearance will in Roblox. A "_Tint" mesh is multiplied by `tint`."""
     for obj in objects:
         mat = bpy.data.materials.new(obj.name)
         mat.use_nodes = True
@@ -398,7 +399,7 @@ def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=
             return node.outputs["Color"]
 
         colour = tex("Color")
-        if obj.name.endswith("_Metal"):
+        if obj.name.endswith("_Tint"):
             mix = nt.nodes.new("ShaderNodeMix")
             mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
             mix.inputs[0].default_value = 1
