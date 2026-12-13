@@ -352,13 +352,15 @@ C.Smithing = {
 	--   Weight   = base x (Weight / 9)
 	-- (proposed)
 	Grades = {
+		-- colours are the design system's grade tokens (ElysiumUI.Grade); a grade
+		-- is never shown by colour alone: it carries its word or its wedges
 		Order = { "Poor", "Common", "Fine", "Superior", "Masterwork", "Mythic" },
-		Poor = { mult = 0.85, min = 0, color = "#8a8172" },
-		Common = { mult = 1.0, min = 35, color = "#b9ad95" },
-		Fine = { mult = 1.1, min = 60, color = "#7c9c84" },
-		Superior = { mult = 1.25, min = 75, color = "#6f8fa6" },
-		Masterwork = { mult = 1.4, min = 87, color = "#c9a14a" },
-		Mythic = { mult = 1.6, min = 95, color = "#b07cc6" },
+		Poor = { mult = 0.85, min = 0, color = "#8F877D" },
+		Common = { mult = 1.0, min = 35, color = "#E9E3D9" },
+		Fine = { mult = 1.1, min = 60, color = "#7FB09A" },
+		Superior = { mult = 1.25, min = 75, color = "#8FB0D6" },
+		Masterwork = { mult = 1.4, min = 87, color = "#D9837B" },
+		Mythic = { mult = 1.6, min = 95, color = "#C2A059" },
 		-- grade roll = minigame score (0-100) + clamp((level - recipe level) * LevelBonus, 0, LevelBonusMax) + random(-Noise, Noise)
 		-- (crafting framework) the level bonus is kept small: the minigame score is the main factor
 		LevelBonus = 0.25, LevelBonusMax = 6, Noise = 4,

@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims"))
 local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
@@ -51,7 +52,7 @@ local function makeBar(name, color)
 	local back = Instance.new("Frame")
 	back.Name = name
 	back.Size = UDim2.new(1, 0, 0, 16)
-	back.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+	back.BackgroundColor3 = Theme.Color.Surface2
 	back.BorderSizePixel = 0
 	back.Parent = frame
 	local fill = Instance.new("Frame")
@@ -63,27 +64,24 @@ local function makeBar(name, color)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 12
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.FontFace = Theme.Font.LabelBold
+	label.TextSize = 11
+	label.TextColor3 = Theme.Color.Ink
 	label.Text = name
 	label.Parent = back
 	return fill, label
 end
 
-local hpFill, hpLabel = makeBar("Health", Color3.fromRGB(190, 40, 40))
-local poiseFill, poiseLabel = makeBar("Poise", Color3.fromRGB(220, 180, 60))
-local resFill, resLabel = makeBar("Resolve", Color3.fromRGB(70, 140, 230))
+local hpFill, hpLabel = makeBar("Health", Theme.Color.Health)
+local poiseFill, poiseLabel = makeBar("Poise", Theme.Color.Poise)
+local resFill, resLabel = makeBar("Resolve", Theme.Color.Resolve)
 
 local stateLabel = Instance.new("TextLabel")
 stateLabel.AnchorPoint = Vector2.new(0.5, 1)
 stateLabel.Position = UDim2.new(0.5, 0, 1, -94)
 stateLabel.Size = UDim2.fromOffset(320, 22)
 stateLabel.BackgroundTransparency = 1
-stateLabel.Font = Enum.Font.GothamBold
-stateLabel.TextSize = 16
-stateLabel.TextColor3 = Color3.new(1, 1, 1)
-stateLabel.TextStrokeTransparency = 0.5
+Theme.worldLabel(stateLabel, "HudLabel")
 stateLabel.Text = ""
 stateLabel.Parent = gui
 
@@ -91,14 +89,15 @@ local help = Instance.new("TextLabel")
 help.AnchorPoint = Vector2.new(0, 1)
 help.Position = UDim2.new(0, 12, 1, -12)
 help.Size = UDim2.fromOffset(330, 128)
-help.BackgroundTransparency = 0.5
-help.BackgroundColor3 = Color3.new(0, 0, 0)
-help.Font = Enum.Font.Gotham
+help.BackgroundTransparency = Theme.Alpha.HudPlate
+help.BackgroundColor3 = Theme.Color.HudPlate
+help.BorderSizePixel = 0
+help.FontFace = Theme.Font.Label
 help.TextSize = 13
-help.TextColor3 = Color3.new(1, 1, 1)
+help.TextColor3 = Theme.Color.InkSoft
 help.TextXAlignment = Enum.TextXAlignment.Left
 help.TextYAlignment = Enum.TextYAlignment.Top
-local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB combo (last hit pushes)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dash   W W / Ctrl sprint   Shift-lock\n  Yellow = light tell, Red = heavy, Blue = block\n  Purple = staggered, White = parry"
+local HELP_TEXT = "  1 Dagger  2 Sword  3 Spear  4 Greataxe\n  LMB combo (last hit pushes)   R heavy   RMB feint\n  F block / tap F right before a hit to PARRY\n  Q dash   W W / Ctrl sprint   Shift-lock\n  Pale = light attack or parry, amber = heavy attack\n  Wine = staggered"
 help.Text = HELP_TEXT
 help.Parent = gui
 
@@ -107,9 +106,7 @@ popup.AnchorPoint = Vector2.new(0.5, 0.5)
 popup.Position = UDim2.fromScale(0.5, 0.3)
 popup.Size = UDim2.fromOffset(400, 50)
 popup.BackgroundTransparency = 1
-popup.Font = Enum.Font.GothamBlack
-popup.TextSize = 36
-popup.TextStrokeTransparency = 0.3
+Theme.worldLabel(popup, "Judgement")
 popup.Text = ""
 popup.Parent = gui
 
@@ -315,7 +312,7 @@ fxFolder.Parent = workspace
 -- Base weapons leave greyish-white effects. A weapon can set TrailColor in
 -- WeaponData, and a character attribute FxColor (Color3, e.g. from an
 -- element or enchantment) overrides both.
-local BASE_FX = Color3.fromRGB(214, 216, 222)
+local BASE_FX = Theme.Color.Ink
 local function fxColor(char)
 	local w = WEAPONS[char:GetAttribute("Weapon") or ""]
 	return char:GetAttribute("FxColor") or (w and w.TrailColor) or BASE_FX
@@ -487,7 +484,7 @@ local function swingFx(char, power, delay, snap, hold, total, stillOn)
 		local model, grip, trail = weaponFx(char)
 		if not grip then return end
 		local color = fxColor(char)
-		trail.Color = ColorSequence.new(color, color:Lerp(Color3.fromRGB(120, 124, 135), 0.45))
+		trail.Color = ColorSequence.new(color, color:Lerp(Theme.Color.InkFaint, 0.45))
 		local tipAtt = grip:FindFirstChild("TrailTip")
 		trail.Lifetime = 0.12 + 0.04 * power
 		trail.Enabled = true
@@ -769,18 +766,18 @@ remote.OnClientEvent:Connect(function(event, a, b, ...)
 	elseif event == "Equip" then
 		if a and a.Parent then guard(a, 0.25) end
 	elseif event == "Parry" then
-		if a == char then showPopup("PARRY!", Color3.new(1, 1, 1))
-		elseif b == char then showPopup("PARRIED", Color3.fromRGB(200, 120, 255)) end
+		if a == char then showPopup("PARRY", Theme.Color.Ink)
+		elseif b == char then showPopup("PARRIED", Theme.Color.Alarm) end
 	elseif event == "Knockback" then
 		-- a finisher hit you: you are thrown back out of the combo
 		local flat = Vector3.new(a.X, 0, a.Z)
 		if flat.Magnitude > 0 then push(flat.Unit, flat.Magnitude, 0.2, a.Y) end
-		showPopup("PUSHED BACK", Color3.fromRGB(255, 170, 80))
+		showPopup("PUSHED BACK", Theme.Color.Alarm)
 	elseif event == "Pushed" then
-		if b == char then showPopup("COMBO FINISHER!", Color3.fromRGB(255, 200, 60)) end
+		if b == char then showPopup("FINISHER", Theme.Color.Ink) end
 	elseif event == "GuardBreak" then
-		if a == char then showPopup("GUARD BROKEN", Color3.fromRGB(255, 80, 80))
-		else showPopup("GUARD BREAK!", Color3.fromRGB(255, 200, 60)) end
+		if a == char then showPopup("GUARD BROKEN", Theme.Color.Alarm)
+		else showPopup("GUARD BREAK", Theme.Color.Ink) end
 	end
 end)
 

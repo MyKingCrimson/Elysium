@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 -- [ElysiumFight] limb damage and fighting styles
 local LIMBS = require(game:GetService("ServerScriptService"):WaitForChild("LimbService"))
@@ -36,13 +37,15 @@ local CFG = {
 }
 
 local COLORS = {
-	Light = Color3.fromRGB(255, 220, 60),
-	Heavy = Color3.fromRGB(255, 60, 40),
-	Block = Color3.fromRGB(80, 150, 255),
-	Parry = Color3.fromRGB(255, 255, 255),
-	Stunned = Color3.fromRGB(170, 80, 255),
-	Downed = Color3.fromRGB(40, 40, 40),
-	Dodge = Color3.fromRGB(120, 255, 160),
+	-- an effect's hue says what it is (design system, "Effects"): pale ink is
+	-- physical force, alarm is danger, wine is blood
+	Light = Theme.Color.Ink,
+	Heavy = Theme.Color.Alarm,
+	Block = Theme.Color.InkSoft,
+	Parry = Theme.Color.Ink,
+	Stunned = Theme.Color.WineSoft,
+	Downed = Theme.Color.Bg,
+	Dodge = Theme.Color.InkFaint,
 }
 
 local remote = ReplicatedStorage:FindFirstChild("CombatRemote")

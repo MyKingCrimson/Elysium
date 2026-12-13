@@ -23,203 +23,17 @@ local UserInputService = game:GetService("UserInputService")
 local UI = {}
 
 ---------------------------------------------------------------------------
--- Tokens
+-- Tokens: all of them live in ElysiumTheme (one source, shared with the
+-- server). They are re-exported here so interface scripts need one require.
 ---------------------------------------------------------------------------
+local Theme = require(script.Parent:WaitForChild("ElysiumTheme"))
+for key, value in pairs(Theme) do
+	UI[key] = value
+end
+UI.Theme = Theme
 local function hex(s)
 	return Color3.fromHex(s)
 end
-
--- Sunless. Names follow the design system's tokens (bg -> Bg, surface-2 ->
--- Surface2, ink-soft -> InkSoft ...).
-UI.Color = {
-	Bg = hex("#14110F"), -- the ground of a menu
-	Surface = hex("#1B1714"), -- raised areas: panels, cards
-	Surface2 = hex("#221D19"), -- recessed areas: slot wells, bar tracks, previews
-	Ink = hex("#E9E3D9"), -- text
-	InkSoft = hex("#A79F94"), -- secondary lines
-	InkFaint = hex("#8F877D"), -- small tracked-caps labels only
-	Rule = hex("#2F2822"), -- hairline borders
-	RuleSoft = hex("#241F1A"),
-	Wine = hex("#C4605A"), -- the house: current tab, selected slot, focus
-	WineSoft = hex("#A8514C"), -- hover borders, ornament
-	WineOnSurface = hex("#E9E3D9"), -- small wine text on a raised ground (ink in Sunless)
-	Alarm = hex("#D9934A"), -- trouble, and nothing else
-	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
-	OnWine = hex("#14110F"), -- text on a wine fill
-	OnAlarm = hex("#14110F"), -- text on an alarm fill
-	FocusRing = hex("#C4605A"),
-	Verdigris = hex("#7FB09A"),
-	Tide = hex("#8FB0D6"),
-	Health = hex("#C4605A"), -- wine
-	Stamina = hex("#7FB09A"), -- verdigris
-	Mana = hex("#8FB0D6"), -- tide
-	HudPlate = hex("#14110F"), -- with UI.Alpha.HudPlate
-	WorldHalo = hex("#14110F"), -- 1px stroke round text drawn on the world
-	Scrim = hex("#000000"),
-	Abyss = hex("#050404"),
-	Fog = hex("#4D463F"),
-	Wax = hex("#8F3C3C"),
-}
--- BackgroundTransparency for the tokens that carry an alpha.
-UI.Alpha = { Wash = 0.9, HudPlate = 0.1, Scrim = 0.53 }
-
--- Vellum: read this table instead of UI.Color for one sheet and its children.
-UI.Vellum = {
-	Bg = hex("#EFEDE7"), Surface = hex("#F8F6F2"), Surface2 = hex("#E7E3DA"),
-	Ink = hex("#1A1614"), InkSoft = hex("#55504B"), InkFaint = hex("#69625B"),
-	Rule = hex("#D8D3C9"), RuleSoft = hex("#E4DFD6"),
-	Wine = hex("#5E1F1F"), WineSoft = hex("#8A3A3A"), WineOnSurface = hex("#5E1F1F"),
-	Alarm = hex("#8C4A12"), Gold = hex("#8A6D33"),
-	OnWine = hex("#F8F6F2"), OnAlarm = hex("#F8F6F2"), FocusRing = hex("#5E1F1F"),
-	Verdigris = hex("#2F6652"), Tide = hex("#2F4F7A"),
-	Health = hex("#5E1F1F"), Stamina = hex("#2F6652"), Mana = hex("#2F4F7A"),
-	Wax = hex("#5E1F1F"),
-}
-
--- The game's own resources keep their names and take the system's fills:
--- Health is health (wine), Poise is stamina (verdigris), Resolve is mana (tide).
-UI.Color.Poise = UI.Color.Stamina
-UI.Color.Resolve = UI.Color.Mana
-
--- Names from the first interface (before the design system), kept so older
--- scripts keep working. New code uses the names above.
-do
-	local C = UI.Color
-	C.Panel = C.Surface
-	C.Panel2 = C.Surface2
-	C.Muted = C.InkSoft
-	C.Line = C.Rule
-	C.LineHi = C.WineSoft
-	C.Accent = C.Wine
-	C.AccentHi = C.Wine
-	C.Accent2 = C.Verdigris
-	C.Black = C.Bg
-	C.Danger = C.Alarm
-	C.Parry = C.Ink
-	C.Stagger = C.Alarm
-	C.HealthChip = C.Ink
-end
-
--- The six grades, in their fixed order. A grade is never shown by colour
--- alone: it always carries its word or its wedge count (UI.grade).
-UI.GradeOrder = { "poor", "common", "fine", "superior", "masterwork", "mythic" }
-UI.Grade = {
-	poor = { name = "Poor", pips = 1, color = hex("#8F877D") },
-	common = { name = "Common", pips = 2, color = hex("#E9E3D9") },
-	fine = { name = "Fine", pips = 3, color = hex("#7FB09A") },
-	superior = { name = "Superior", pips = 4, color = hex("#8FB0D6") },
-	masterwork = { name = "Masterwork", pips = 5, color = hex("#D9837B") },
-	mythic = { name = "Mythic", pips = 6, color = hex("#C2A059") },
-}
--- Item data written before the six grades used five rarity words. They are
--- the same scale now: uncommon is Fine, rare is Superior, legendary is
--- Masterwork, unique (and iconic) is Mythic.
-local GRADE_ALIAS = { uncommon = "fine", rare = "superior", legendary = "masterwork", unique = "mythic", iconic = "mythic" }
-function UI.gradeKey(word)
-	if type(word) ~= "string" then return "common" end
-	local k = string.lower(word)
-	k = GRADE_ALIAS[k] or k
-	return UI.Grade[k] and k or "common"
-end
-UI.Rarity = setmetatable({}, {
-	__index = function(_, word)
-		if type(word) ~= "string" then return nil end
-		local k = string.lower(word)
-		k = GRADE_ALIAS[k] or k
-		return UI.Grade[k]
-	end,
-})
-
--- Fonts. Roblox cannot load the system's font files; it has its own
--- catalogue. FontFamily holds the wanted family where the catalogue has it and
--- the system's named fallback where it does not (never a mix of the two).
-UI.FontFamily = {
-	Display = "rbxasset://fonts/families/RomanAntique.json", -- wanted: Cinzel
-	Body = "rbxasset://fonts/families/Merriweather.json", -- wanted: Gelasio
-	Hand = "rbxasset://fonts/families/Fondamento.json", -- wanted: IM Fell English
-	UI = "rbxasset://fonts/families/BuilderSans.json",
-}
-local function face(family, weight, style)
-	local ok, f = pcall(Font.new, UI.FontFamily[family], weight or Enum.FontWeight.Regular, style or Enum.FontStyle.Normal)
-	if ok then return f end
-	return Font.fromEnum(Enum.Font.SourceSans)
-end
-UI.Font = {
-	Display = face("Display", Enum.FontWeight.Medium),
-	DisplayBold = face("Display", Enum.FontWeight.SemiBold),
-	Body = face("Body", Enum.FontWeight.Regular),
-	BodyItalic = face("Body", Enum.FontWeight.Regular, Enum.FontStyle.Italic),
-	BodyBold = face("Body", Enum.FontWeight.SemiBold),
-	Label = face("UI", Enum.FontWeight.Regular),
-	LabelBold = face("UI", Enum.FontWeight.SemiBold),
-	Hand = face("Hand", Enum.FontWeight.Regular),
-	HandItalic = face("Hand", Enum.FontWeight.Regular, Enum.FontStyle.Italic),
-}
-
--- Type styles (px at 1920x1080). caps: the style sets its text in capitals;
--- track: thin spaces between characters stand in for letter spacing.
-UI.Type = {
-	-- the design system's styles
-	RegionTitle = { font = "DisplayBold", size = 44, caps = true, track = true, color = "Ink" },
-	WindowTitle = { font = "DisplayBold", size = 21, caps = true, color = "Ink" },
-	CardTitle = { font = "Display", size = 16, color = "Ink" },
-	Judgement = { font = "DisplayBold", size = 28, caps = true, color = "Ink" },
-	Damage = { font = "DisplayBold", size = 22, color = "Ink" },
-	Prose = { font = "Body", size = 17, color = "Ink" },
-	Lede = { font = "BodyItalic", size = 17, color = "InkSoft" },
-	Small = { font = "Body", size = 14, color = "InkSoft" },
-	Eyebrow = { font = "Label", size = 11, caps = true, track = true, color = "InkFaint" },
-	TabLabel = { font = "LabelBold", size = 11, caps = true, color = "InkSoft" },
-	HudLabel = { font = "LabelBold", size = 10, caps = true, color = "InkSoft" },
-	HudValue = { font = "LabelBold", size = 11, color = "Ink" },
-	Flag = { font = "Label", size = 10, caps = true, color = "InkFaint" },
-	Table = { font = "Label", size = 14, color = "Ink" },
-	Document = { font = "Hand", size = 19, color = "Ink" },
-	Signature = { font = "HandItalic", size = 22, color = "Ink" },
-	-- names from the first interface, mapped onto the styles above
-	Hero = { font = "DisplayBold", size = 88, caps = true, track = true, color = "Ink" },
-	Title = { font = "DisplayBold", size = 21, caps = true, color = "Ink" },
-	Heading = { font = "Display", size = 21, color = "Ink" },
-	Subheading = { font = "Display", size = 17, color = "Ink" },
-	Body = { font = "Body", size = 15, color = "Ink" },
-	Label = { font = "LabelBold", size = 11, caps = true, color = "InkSoft" },
-	Caption = { font = "Label", size = 11, caps = true, color = "InkFaint" },
-	Number = { font = "LabelBold", size = 13, color = "Ink" },
-}
-
--- Space and layout
-UI.Space = { xs = 4, s = 8, m = 12, l = 16, xl = 22, xxl = 34, [4] = 4, [8] = 8, [12] = 12, [16] = 16, [22] = 22, [26] = 26, [34] = 34 }
-UI.Radius = 3 -- radius-sm: buttons, inputs, key caps
-UI.RadiusXS = 2 -- radius-xs: slots, chips, tabs, flags
-UI.Size = { PanelNarrow = 360, PanelWide = 760, Slot = 56, SlotSmall = 40, BarHeight = 10, HudMargin = 22, TapMin = 44 }
-
--- Four durations and one curve (fast out, slow to rest, no overshoot).
-UI.Motion = {
-	State = 0.12, -- hover, press, a bar changing, a slot filling
-	Panel = 0.22, -- a panel, tooltip, toast or dialogue arriving or leaving
-	Travel = 0.42, -- the map flying to a place, the preview camera settling
-	Reveal = 0.9, -- a grade revealed, a level gained, a region named. Once.
-	Ease = Enum.EasingStyle.Cubic,
-}
-UI.Motion.Fast = UI.Motion.State
-UI.Motion.Base = UI.Motion.Panel
-UI.Motion.Slow = UI.Motion.Reveal
-
--- Uploaded ornament (white on transparent, tinted with ImageColor3) and the
--- seal (its own inks, never tinted). An empty id draws nothing, or a plain
--- stand-in where the mark carries meaning (the grade pips).
-UI.Image = {
-	Pip = "", -- the single wedge, AS: counts a grade
-	WedgeRule = "", -- divides major movements
-	Tailpiece = "", -- closes a record
-	Frieze = "", -- edges the most important panel on screen
-	Corner = "", -- frames an epigraph or title block
-	Bullet = "",
-	Seal = "", -- vvh-seal-dark: loading and title screens
-	SealFoil = "", -- vvh-seal-foil-dark: the title screen alone
-	SealMark = "", -- vvh-seal-mark-dark: the small mark in a menu corner
-}
-UI.ImageAspect = { Pip = 0.5, WedgeRule = 12, Tailpiece = 4, Frieze = 16, Corner = 1, Bullet = 1, Seal = 1, SealFoil = 1, SealMark = 1 }
 
 ---------------------------------------------------------------------------
 -- Settings shared by every client script (modules are shared per client)
@@ -799,6 +613,8 @@ end
 --   UI.grade("fine", props, { pips = true }) wedges alone (inside a slot)
 --   UI.grade("fine", props, { reveal = true }) the wedges count up one at a
 --     time, then the word appears. For a finished craft, once.
+--   opts.size (wedge height), opts.textKind (type style of the word),
+--   opts.centre (the row sizes to its content, for an anchored placement)
 ---------------------------------------------------------------------------
 function UI.pips(count, color, parent, size)
 	size = size or 9
@@ -840,14 +656,21 @@ function UI.grade(word, props, opts)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 14),
 	})
-	UI.list(row, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	local height = math.max(14, opts.size or 9)
+	if opts.centre then
+		row.Size = UDim2.fromOffset(0, height)
+		row.AutomaticSize = Enum.AutomaticSize.X
+	else
+		row.Size = UDim2.new(1, 0, 0, height)
+	end
+	UI.list(row, math.max(6, math.floor(height / 2)), Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 	local _, pips = UI.pips(g.pips, g.color, row, opts.size or 9)
 	local label
 	if not opts.pips then
-		label = UI.text("Flag", g.name, {
+		label = UI.text(opts.textKind or "Flag", g.name, {
 			LayoutOrder = 2,
 			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, 14),
+			Size = UDim2.fromOffset(0, height),
 			TextColor3 = g.color,
 			Parent = row,
 		})
@@ -867,6 +690,15 @@ function UI.grade(word, props, opts)
 			end
 			task.wait(step)
 			if label then UI.tween(label, UI.Motion.Panel, { TextTransparency = 0 }) end
+			if key == "mythic" then
+				-- Mythic alone: a single gilt sweep across the wedges
+				local sweep = UI.new("Frame", {
+					Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = UI.Color.Gold, BackgroundTransparency = 0.3,
+					BorderSizePixel = 0, ZIndex = 4, Parent = pips[1].Parent,
+				})
+				local t = UI.tween(sweep, UI.Motion.Reveal, { Position = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1 })
+				t.Completed:Once(function() sweep:Destroy() end)
+			end
 		end)
 	end
 	return apply(row, props), g

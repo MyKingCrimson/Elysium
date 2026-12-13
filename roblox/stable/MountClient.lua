@@ -150,7 +150,7 @@ local rideRoot, rideGui = UI.screen("ElysiumRide", 6)
 rideGui.Enabled = false
 local rideBox = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -128), Size = UDim2.fromOffset(300, 58), Parent = rideRoot })
 local rideName = UI.text("Label", "", { Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.Ink, Parent = rideBox })
-local staminaBar = UI.bar(UI.Color.Accent, 7, { Position = UDim2.fromOffset(0, 22), Parent = rideBox })
+local staminaBar = UI.bar(UI.Color.Stamina, 7, { Position = UDim2.fromOffset(0, 22), Parent = rideBox })
 local healthBar = UI.bar(UI.Color.Health, 5, { Position = UDim2.fromOffset(0, 34), Parent = rideBox })
 local dashBar = UI.bar(UI.Color.Ink, 3, { Position = UDim2.fromOffset(0, 44), Parent = rideBox })
 
@@ -243,7 +243,7 @@ local function steer(dt)
 	end
 	horse:SetAttribute("Winded", ride.winded or ride.stamina < 0.15)
 	staminaBar.set(ride.stamina)
-	staminaBar.fill.BackgroundColor3 = ride.winded and UI.Color.Danger or UI.Color.Accent
+	staminaBar.fill.BackgroundColor3 = ride.winded and UI.Color.Alarm or UI.Color.Stamina
 	healthBar.set(hh.MaxHealth > 0 and hh.Health / hh.MaxHealth or 0)
 
 	-- where the rider asks to go, and how far that is from where it's heading

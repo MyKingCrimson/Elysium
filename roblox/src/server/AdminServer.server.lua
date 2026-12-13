@@ -15,6 +15,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumTheme"))
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -308,7 +309,6 @@ end
 local function nameTag(horse, h)
 	local head = horse:FindFirstChild("Head")
 	if not head then return end
-	local hex = ({ common = "#b9ad95", uncommon = "#7c9c84", rare = "#6f8fa6", legendary = "#c9a14a", unique = "#b07cc6" })[h.rarity]
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HorseTag"
 	gui.Size = UDim2.fromOffset(200, 40)
@@ -316,24 +316,18 @@ local function nameTag(horse, h)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
 	gui.Parent = head
+	-- text on the world: ink with the world halo. Rarity is not shown by colour alone.
 	local n = Instance.new("TextLabel")
 	n.BackgroundTransparency = 1
 	n.Size = UDim2.new(1, 0, 0, 22)
-	n.FontFace = Font.new(Font.fromEnum(Enum.Font.Garamond).Family, Enum.FontWeight.Bold)
-	n.TextSize = 20
-	n.TextColor3 = Color3.fromHex(hex or "#e8ddc8")
-	n.TextStrokeTransparency = 0.55
+	Theme.worldLabel(n, "CardTitle")
 	n.Text = h.name
 	n.Parent = gui
 	local b = Instance.new("TextLabel")
 	b.BackgroundTransparency = 1
 	b.Position = UDim2.fromOffset(0, 21)
 	b.Size = UDim2.new(1, 0, 0, 16)
-	b.FontFace = Font.new(Font.fromEnum(Enum.Font.SourceSans).Family, Enum.FontWeight.SemiBold)
-	b.TextSize = 13
-	b.TextColor3 = Color3.fromHex("#e8ddc8")
-	b.TextStrokeTransparency = 0.6
-	local breed = H.Breeds[h.breed] and H.Breeds[h.breed].name or h.breed
+	Theme.worldLabel(b, "HudLabel")
 	b.Text = string.upper((h.iconic and "Iconic · " or "") .. breed .. " · spawned")
 	b.Parent = gui
 end

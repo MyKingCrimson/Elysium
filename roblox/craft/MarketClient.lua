@@ -32,13 +32,9 @@ local function call(action, ...)
 	return table.unpack(res, 2, res.n)
 end
 
+-- news goes to the shared toast stack on the right edge
 local function notice(text, color)
-	local t = UI.text("Subheading", text, {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(700, 30),
-		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color or UI.Color.Ink, Parent = root,
-	})
-	UI.tween(t, 2.5, { TextTransparency = 1, Position = UDim2.new(0.5, 0, 0, 96) }, Enum.EasingStyle.Quad)
-	Debris:AddItem(t, 2.6)
+	UI.toast("Market", text, nil, color == UI.Color.Danger and "warn" or nil)
 end
 
 local function clear(f)
@@ -60,7 +56,7 @@ end
 local win = UI.panel({ Name = "Market", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(1000, 620), Visible = false, Parent = root })
 UI.padding(win, 18, 22)
 local title = UI.text("Title", C.Market.Name, { Size = UDim2.new(1, -140, 0, 44), Parent = win })
-local goldText = UI.text("Number", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(0.5, 0, 0, 18), TextColor3 = UI.Color.Accent, Parent = win })
+local goldText = UI.text("Number", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(0.5, 0, 0, 18), Parent = win })
 local closeBtn = UI.button("Close", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(110, 34), Parent = win })
 local tabRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, Parent = win })
 UI.list(tabRow, 6, Enum.FillDirection.Horizontal)
@@ -134,14 +130,14 @@ local function chart(parent, hist, guide)
 	local n = #hist
 	-- guide line
 	local gy = 1 - (guide or 0) / maxP
-	UI.new("Frame", { Position = UDim2.new(0, 0, gy, 0), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = UI.Color.Accent, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
+	UI.new("Frame", { Position = UDim2.new(0, 0, gy, 0), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = UI.Color.InkFaint, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
 	for i, h in ipairs(hist) do
 		local x = (i - 0.5) / n
 		if h.v > 0 then
 			UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(x, 0, 1, 0), Size = UDim2.new(0.6 / n, 0, 0.3 * h.v / maxV, 0),
-				BackgroundColor3 = UI.Color.Accent2, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
-			UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 1 - h.p / maxP, 0), Size = UDim2.fromOffset(5, 5), Rotation = 45,
-				BackgroundColor3 = UI.Color.AccentHi, BorderSizePixel = 0, Parent = f })
+				BackgroundColor3 = UI.Color.InkSoft, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
+			UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(x, 0, 1 - h.p / maxP, 0), Size = UDim2.fromOffset(3, 7),
+				BackgroundColor3 = UI.Color.Ink, BorderSizePixel = 0, Parent = f })
 		end
 	end
 	UI.text("Caption", "30 days · dots: average price · bars: volume · line: guide", { Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 0, 14), Parent = f })
@@ -176,8 +172,10 @@ local function showDetail(panel, id)
 	local sideBtns = {}
 	local function paintSide()
 		for s, b in pairs(sideBtns) do
-			b.BackgroundColor3 = s == side and UI.Color.Accent or UI.Color.Panel2
-			b.Label.TextColor3 = s == side and UI.Color.Black or UI.Color.Ink
+			-- the current toggle: wine-wash ground, ink text
+			b.BackgroundColor3 = UI.Color.Wine
+			b.BackgroundTransparency = s == side and UI.Alpha.Wash or 1
+			b.Label.TextColor3 = s == side and UI.Color.Ink or UI.Color.InkSoft
 		end
 	end
 	sideBtns.buy = UI.button("Buy", function() side = "buy" paintSide() end, { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(90, 32), Parent = panel })
@@ -254,7 +252,7 @@ showOrders = function()
 	local list = scroller(body, UDim2.fromOffset(0, 44), UDim2.new(1, 0, 1, -44))
 	UI.button("Collect all", function()
 		local ok, r = call("MarketCollect", nil)
-		if ok and type(r) == "table" then notice(("Collected %d items and %s gold."):format(r.items, fmt(r.gold)), UI.Color.Accent) end
+		if ok and type(r) == "table" then notice(("Collected %d items and %s g."):format(r.items, fmt(r.gold)), UI.Color.Accent) end
 		showOrders()
 	end, { Size = UDim2.fromOffset(160, 34), Parent = body }, "primary")
 	local ok, orders = call("MarketMine")
@@ -265,13 +263,13 @@ showOrders = function()
 		local status = o.pending and "waiting for the ledger" or (o.cancelled and "cancelled" or (o.filled >= o.qty and "complete" or ("%d / %d filled"):format(o.filled, o.qty)))
 		local box = (o.collItems > 0 or o.collGold > 0) and ("box: %d items, %s gold"):format(o.collItems, fmt(o.collGold)) or ""
 		local r = rowButton(list, {
-			{ string.upper(o.side), 0.07, "Label", o.side == "buy" and UI.Color.Accent2 or UI.Color.Accent },
-			{ def and def.name or o.item, 0.33 }, { ("x%d @ %s"):format(o.qty, fmt(o.price)), 0.14 }, { status, 0.18, "Small", UI.Color.Muted }, { box, 0.28, "Small", UI.Color.AccentHi },
+			{ string.upper(o.side), 0.07, "Label", o.side == "buy" and UI.Color.Verdigris or UI.Color.InkSoft },
+			{ def and def.name or o.item, 0.33 }, { ("x%d @ %s"):format(o.qty, fmt(o.price)), 0.14 }, { status, 0.18, "Small", UI.Color.Muted }, { box, 0.28, "Small", UI.Color.Ink },
 		}, nil, 38)
 		if not o.pending then
 			UI.button("Collect", function()
 				local okC, res = call("MarketCollect", o.id)
-				if okC and type(res) == "table" then notice(("Collected %d items and %s gold."):format(res.items or 0, fmt(res.gold or 0)), UI.Color.Accent)
+				if okC and type(res) == "table" then notice(("Collected %d items and %s g."):format(res.items or 0, fmt(res.gold or 0)), UI.Color.Accent)
 				elseif not okC then notice(res or "Could not collect.", UI.Color.Danger) end
 				showOrders()
 			end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(84, 28), Parent = r })
@@ -310,7 +308,7 @@ showMerchant = function()
 			if i == 1 or n > 1 then
 				UI.button(i == 1 and "Sell 1" or ("Sell all"), function()
 					local ok, res = call("MerchantSell", id, q)
-					if ok then notice(("Sold for %s gold."):format(fmt(res)), UI.Color.Accent) else notice(res or "The merchant refused.", UI.Color.Danger) end
+					if ok then notice(("Sold for %s g."):format(fmt(res)), UI.Color.Accent) else notice(res or "The merchant refused.", UI.Color.Danger) end
 					task.wait(0.3)
 					showMerchant()
 				end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6 - (2 - i) * 96, 0.5, 0), Size = UDim2.fromOffset(88, 28), Parent = r })

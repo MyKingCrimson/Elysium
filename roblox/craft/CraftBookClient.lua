@@ -83,20 +83,9 @@ end
 ---------------------------------------------------------------------------
 -- Toasts (recipe learned, AFK warning, results)
 ---------------------------------------------------------------------------
-local toastStack = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(620, 400), BackgroundTransparency = 1, Parent = root })
-UI.list(toastStack, 8, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center)
-toastStack.ZIndex = 50 -- above the book window
+-- They go to the shared toast stack on the right edge (ElysiumUI.toast).
 local function toast(title, body, color, seconds)
-	local t = UI.panel({ Size = UDim2.fromOffset(560, body and 66 or 44), Parent = toastStack })
-	UI.text("Subheading", title, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -32, 0, 26), TextColor3 = color or UI.Color.Accent, Parent = t })
-	if body then UI.text("Small", body, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -32, 0, 20), TextColor3 = UI.Color.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Parent = t }) end
-	task.delay(seconds or 4, function()
-		UI.tween(t, 0.4, { BackgroundTransparency = 1 })
-		for _, d in ipairs(t:GetDescendants()) do
-			if d:IsA("TextLabel") then UI.tween(d, 0.4, { TextTransparency = 1 }) end
-		end
-		Debris:AddItem(t, 0.45)
-	end)
+	UI.toast("Crafting", title, body, color == UI.Color.Danger and "warn" or nil, seconds)
 end
 
 ---------------------------------------------------------------------------
@@ -186,7 +175,7 @@ local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0,
 -- BOTTOM: the bulk queue
 local qTitle = UI.text("Subheading", "No bulk craft running", { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(0.5, 0, 0, 26), Parent = bottom })
 local qInfo = UI.text("Caption", "Pick a recipe, a quantity and press Bulk craft. It runs while you play.", { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(0.6, 0, 0, 16), Parent = bottom })
-local qBar = UI.bar(UI.Color.Accent, 10, { Position = UDim2.fromOffset(16, 64), Size = UDim2.new(0.6, 0, 0, 10), Parent = bottom })
+local qBar = UI.bar(UI.Color.InkSoft, 10, { Position = UDim2.fromOffset(16, 64), Size = UDim2.new(0.6, 0, 0, 10), Parent = bottom })
 local qCancel = UI.button("Cancel", nil, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(130, 40), Parent = bottom })
 local qResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -156, 0.5, 0), Size = UDim2.fromOffset(170, 40), Parent = bottom }, "primary")
 
@@ -194,7 +183,7 @@ local qResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0.
 local tracker = UI.panel({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -170), Size = UDim2.fromOffset(330, 74), Visible = false, Parent = root })
 local tTitle = UI.text("Label", "", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 18), TextColor3 = UI.Color.Ink, TextTruncate = Enum.TextTruncate.AtEnd, Parent = tracker })
 local tInfo = UI.text("Caption", "", { Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 14), Parent = tracker })
-local tBar = UI.bar(UI.Color.Accent, 6, { Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -24, 0, 6), Parent = tracker })
+local tBar = UI.bar(UI.Color.InkSoft, 6, { Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -24, 0, 6), Parent = tracker })
 local tResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(130, 26), Visible = false, Parent = tracker }, "primary")
 -- progress bars are set directly (the shared bar's chip and tweens are for health and lag behind here)
 local function setBar(b, f)
@@ -287,7 +276,7 @@ local function buildList()
 				for _, e in ipairs(shown) do
 					local b
 					if e.known then
-						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or Color3.fromHex("#c9b9a0"))
+						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
 						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
 							function() showRecipe(e.rec) end, book.new[e.rec.id] == true)
 					else
@@ -308,7 +297,7 @@ end
 
 local function setFilter(f)
 	sel.filter = f
-	for id, b in pairs(filterBtns) do b.Label.TextColor3 = id == f and UI.Color.Accent or UI.Color.Muted end
+	for id, b in pairs(filterBtns) do b.Label.TextColor3 = id == f and UI.Color.Ink or UI.Color.InkSoft end
 	buildList()
 end
 for i, f in ipairs(FILTERS) do
@@ -366,7 +355,7 @@ showRecipe = function(rec)
 	if not known then
 		preview:set(outId)
 		preview:reveal(1)
-		for _, e in ipairs(preview.parts) do e.part.Color = Color3.fromHex("#1e1a16") end -- a silhouette
+		for _, e in ipairs(preview.parts) do e.part.Color = UI.Color.Surface end -- a silhouette: an unknown recipe stays unknown
 		itemName.Text = "???"
 		itemCaption.Text = string.upper(rec.skill .. " · level " .. rec.levelReq)
 		itemStats.Text = Recipes.hint(rec) .. "."
@@ -459,7 +448,7 @@ showRecipe = function(rec)
 	actionNote.Text = why or ""
 	local can = why == nil
 	for _, b in ipairs({ singleBtn, bulkBtn }) do
-		b.Label.TextColor3 = can and UI.Color.Accent or UI.Color.Muted
+		b.Label.TextColor3 = can and UI.Color.Ink or UI.Color.InkFaint
 		b.AutoButtonColor = false
 	end
 	if queue and queue.state == "running" then bulkBtn.Label.TextColor3 = UI.Color.Muted end
@@ -485,7 +474,7 @@ local function showSkill(skill)
 	clear(tabs)
 	for i, s in ipairs(R.Skills) do
 		local b = UI.button(("%s %d"):format(s, level(s)), function() showSkill(s) end, { Size = UDim2.fromOffset(190, 32), LayoutOrder = i, Parent = tabs })
-		b.Label.TextColor3 = s == skill and UI.Color.Accent or UI.Color.Muted
+		b.Label.TextColor3 = s == skill and UI.Color.Ink or UI.Color.InkSoft
 	end
 	local first = buildList()
 	local pick = sel.recipe and sel.recipe.skill == skill and sel.recipe or nil
@@ -564,7 +553,7 @@ qCancel.Activated:Connect(function()
 end)
 local function resume()
 	local ok, res = craftRemote:InvokeServer("BulkResume")
-	if ok then queue = res refreshQueue() else toast(res or "Can't resume.", nil, UI.Color.Danger) end
+	if ok then queue = res refreshQueue() else toast(res or "The queue cannot resume.", nil, UI.Color.Danger) end
 end
 qResume.Activated:Connect(resume)
 tResume.Activated:Connect(resume)
@@ -608,40 +597,21 @@ local function reveal(res, rec)
 	end)
 	local pv = ItemPreview.viewport(endScreen, { position = UDim2.fromOffset(24, 186), size = UDim2.new(1, -48, 0, 200) })
 	pv:set(res.id)
-	local gradeText = UI.text("Hero", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(560, 80),
-		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
-	local nameText = UI.text("Subheading", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 452), Size = UDim2.fromOffset(560, 24),
+	local nameText = UI.text("CardTitle", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 452), Size = UDim2.fromOffset(560, 24),
 		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
 	task.delay(0.25 * #lines + 0.4, function()
 		local g = res.grade
 		local idx = g and table.find(G.Order, g) or 2
-		gradeText.Text = g or "Made"
-		gradeText.TextColor3 = gradeColor(g)
-		gradeText.TextSize = 140
-		UI.tween(gradeText, 0.35, { TextSize = 72 }, Enum.EasingStyle.Back)
 		nameText.Text = (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
 		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
-		-- bigger celebration for higher grades
-		local bursts = reduce and 0 or math.max(0, idx - 2)
-		for b = 1, bursts do
-			task.delay(b * 0.15, function()
-				for _ = 1, 14 do
-					local dot = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(8, 8),
-						BackgroundColor3 = gradeColor(g), BorderSizePixel = 0, Parent = endScreen })
-					UI.corner(dot, 4)
-					local a = math.random() * math.pi * 2
-					local r = 120 + math.random() * 160 * (idx / 6)
-					UI.tween(dot, 0.8, { Position = UDim2.new(0.5, math.cos(a) * r, 0, 410 + math.sin(a) * r * 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-					Debris:AddItem(dot, 0.85)
-				end
-				sound(R.Sounds.Hit, 1.5 + b * 0.15, 0.2)
-			end)
-		end
-		if g == "Mythic" and not reduce then
-			local ray = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(600, 8),
-				BackgroundColor3 = gradeColor(g), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 0, Parent = endScreen })
-			UI.tween(ray, 2.5, { Rotation = 360, BackgroundTransparency = 1 })
-			Debris:AddItem(ray, 2.6)
+		-- the grade reveal: the wedges count up one at a time, then the word
+		-- appears. Mythic alone adds a single gilt sweep. Nothing bursts.
+		if g then
+			UI.grade(g, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0, 410),
+				Parent = endScreen,
+			}, { reveal = not reduce, size = 22, textKind = "Judgement", centre = true })
 		end
 	end)
 	local okBtn = UI.button("Continue", nil, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(200, 38), Parent = endScreen }, "primary")
@@ -806,10 +776,10 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c)
 		Debris:AddItem(t, 1.7)
 		if win.Visible then task.spawn(function() fetch() refreshBox() end) end
 	elseif kind == "AfkWarn" then
-		toast("Bulk crafting stops soon — you're idle", ("Move or press anything within %d s to keep it going."):format(a or 120), UI.Color.Danger, 8)
+		toast("Bulk crafting stops soon", ("You are idle. Move or press anything within %d s to keep it going."):format(a or 120), UI.Color.Danger, 8)
 		sound(R.Sounds.Warn, 0.7, 0.8)
 	elseif kind == "AfkStopped" then
-		toast("Bulk crafting stopped", "You were idle. Everything is saved; press Resume queue when you're back.", UI.Color.Danger, 10)
+		toast("Bulk crafting stopped", "You were idle. Everything is saved. Press Resume queue when you are back.", UI.Color.Danger, 10)
 		sound(R.Sounds.Warn, 0.5, 0.8)
 	elseif kind == "Dialogue" then
 		showDialogue(a)

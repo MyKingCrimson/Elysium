@@ -20,9 +20,10 @@ local C = UI.Color
 
 local RARITY = {
 	common = { name = "Common", color = UI.Rarity.common.color },
-	uncommon = { name = "Uncommon", color = UI.Rarity.uncommon.color },
-	rare = { name = "Rare", color = UI.Rarity.rare.color },
-	legendary = { name = "Legendary", color = UI.Rarity.legendary.color },
+	-- one scale for everything graded: the item grades' words and colours
+	uncommon = { name = "Fine", color = UI.Rarity.uncommon.color },
+	rare = { name = "Superior", color = UI.Rarity.rare.color },
+	legendary = { name = "Masterwork", color = UI.Rarity.legendary.color },
 	unique = { name = "Iconic", color = UI.Rarity.unique.color },
 }
 
@@ -55,7 +56,7 @@ UI.text("Title", "Stables", { Size = UDim2.new(0.5, 0, 0, 44), Parent = header }
 UI.text("Caption", "Maren Holt, Stablemaster of Hearthholm", { Position = UDim2.fromOffset(2, 42), Size = UDim2.new(0.6, 0, 0, 16), Parent = header })
 local marksLabel = UI.text("Subheading", "", {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -44, 0, 6), Size = UDim2.fromOffset(300, 30),
-	TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Accent, Parent = header,
+	TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Ink, Parent = header,
 })
 UI.text("Caption", "Silver Marks", {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -44, 0, 36), Size = UDim2.fromOffset(300, 16),
@@ -83,7 +84,7 @@ vpCam.Parent = vp
 vp.CurrentCamera = vpCam
 local world = Instance.new("WorldModel")
 world.Parent = vp
-local flash = UI.new("Frame", { BackgroundColor3 = C.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = viewBox })
+local flash = UI.new("Frame", { BackgroundColor3 = C.Ink, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = viewBox })
 UI.corner(flash)
 local reveal = UI.text("Title", "", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 50),
@@ -104,7 +105,7 @@ local statRows = {}
 for i, k in ipairs(H.StatOrder) do
 	local row = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 26), Parent = info })
 	UI.text("Label", k, { Size = UDim2.new(0, 120, 1, 0), TextColor3 = C.Ink, Parent = row })
-	local bar = UI.bar(C.Accent, 10, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 124, 0.5, 0), Size = UDim2.new(1, -180, 0, 10), Parent = row })
+	local bar = UI.bar(C.InkSoft, 10, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 124, 0.5, 0), Size = UDim2.new(1, -180, 0, 10), Parent = row })
 	local grade = UI.text("Number", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 46, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, Parent = row })
 	local hit = UI.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), Parent = row })
 	statRows[k] = { bar = bar, grade = grade, hit = hit }
@@ -120,7 +121,7 @@ local descLabel = UI.text("Small", "", { Position = UDim2.fromOffset(0, 452), Si
 
 -- actions
 local actions = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 92), Parent = left })
-local priceLabel = UI.text("Subheading", "", { Size = UDim2.new(0.5, 0, 0, 28), TextColor3 = C.Accent, Parent = actions })
+local priceLabel = UI.text("Subheading", "", { Size = UDim2.new(0.5, 0, 0, 28), Parent = actions })
 local pityLabel = UI.text("Caption", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.6, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Right, Parent = actions })
 local btnRow = UI.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 44), Parent = actions })
 UI.list(btnRow, 10, Enum.FillDirection.Horizontal)
@@ -165,7 +166,7 @@ local function notice(text, color)
 	noticeToken += 1
 	local t = noticeToken
 	noticeLabel.Text = text or ""
-	noticeLabel.TextColor3 = color or C.Accent2
+	noticeLabel.TextColor3 = color or C.InkSoft
 	noticeLabel.TextTransparency = 0
 	task.delay(5, function()
 		if noticeToken == t then UI.tween(noticeLabel, UI.Motion.Slow, { TextTransparency = 1 }) end
@@ -231,14 +232,15 @@ end)
 local function traitChip(id, order)
 	local T = H.Traits[id]
 	if not T then return end
-	local color = T.signature and RARITY.unique.color or (T.golden and C.Accent) or (T.quirk and C.Danger) or C.Ink
+	-- a quirk is trouble; everything else is ink. Gold is not spent on a trait.
+	local color = (T.quirk and C.Alarm) or C.Ink
 	local chip = UI.new("TextButton", {
 		AutoButtonColor = false, LayoutOrder = order, Text = "", BackgroundColor3 = C.Panel2, BackgroundTransparency = 0.2, BorderSizePixel = 0,
 		Parent = traitList,
 	})
 	UI.corner(chip, 2)
-	UI.stroke(chip, (T.golden or T.signature) and color or C.Line)
-	UI.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(6, 6), Rotation = 45, BackgroundColor3 = color, BorderSizePixel = 0, Parent = chip })
+	UI.stroke(chip, (T.golden or T.signature) and C.WineSoft or C.Rule)
+	UI.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(3, 9), BackgroundColor3 = color, BorderSizePixel = 0, Parent = chip })
 	UI.text("Label", T.name, { Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -28, 1, 0), TextColor3 = color, TextTruncate = Enum.TextTruncate.AtEnd, Parent = chip })
 	chip.MouseEnter:Connect(function()
 		UI.showTooltip({
@@ -282,9 +284,9 @@ local function render()
 	for _, k in ipairs(H.StatOrder) do
 		local r = h.stats[k]
 		statRows[k].bar.set(r / 1.15)
-		statRows[k].bar.fill.BackgroundColor3 = r >= 1 and RARITY.unique.color or (r >= 0.8 and C.Accent or (r >= 0.4 and C.Accent2 or C.Muted))
+		statRows[k].bar.fill.BackgroundColor3 = r >= 0.8 and C.Ink or C.InkSoft
 		statRows[k].grade.Text = H.grade(r)
-		statRows[k].grade.TextColor3 = r >= 1 and RARITY.unique.color or (r >= 0.8 and C.Accent or C.Ink)
+		statRows[k].grade.TextColor3 = r >= 0.8 and C.Ink or C.InkSoft
 	end
 	derivedLabel.Text = derivedText(h)
 	for _, c in ipairs(traitList:GetChildren()) do
@@ -386,7 +388,7 @@ local function request(action, arg)
 		return nil
 	end
 	if result.state then state = result.state end
-	if result.msg and result.msg ~= "" then notice(result.msg, result.ok and C.Accent2 or C.Danger) end
+	if result.msg and result.msg ~= "" then notice(result.msg, result.ok and C.InkSoft or C.Alarm) end
 	return result
 end
 

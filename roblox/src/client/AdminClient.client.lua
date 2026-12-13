@@ -70,8 +70,11 @@ local function chip(text, parent, onClick)
 	local s = new("UIStroke", { Color = C.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	b.Activated:Connect(onClick)
 	local function set(on)
-		b.TextColor3 = on and C.Accent or C.Muted
-		s.Color = on and C.Accent or C.Line
+		-- the current choice: wine-wash ground, wine-soft border, ink text
+		b.BackgroundColor3 = C.Wine
+		b.BackgroundTransparency = on and UI.Alpha.Wash or 1
+		b.TextColor3 = on and C.WineOnSurface or C.InkSoft
+		s.Color = on and C.WineSoft or C.Rule
 	end
 	return b, set
 end
@@ -192,7 +195,7 @@ new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = U
 
 local body = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 130), Size = UDim2.new(1, -48, 1, -180) }, window)
 
-local status = label("", 14, C.Accent2, UI.Font.Label, window, {
+local status = label("", 14, C.InkSoft, UI.Font.Label, window, {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -14), Size = UDim2.new(1, -52, 0, 20),
 	TextTruncate = Enum.TextTruncate.AtEnd,
 })
@@ -202,7 +205,7 @@ local function say(msg, good)
 	statusToken += 1
 	local token = statusToken
 	status.Text = msg or ""
-	status.TextColor3 = good == false and C.Danger or C.Accent2
+	status.TextColor3 = good == false and C.Alarm or C.InkSoft
 	task.delay(6, function() if statusToken == token then status.Text = "" end end)
 end
 
@@ -452,7 +455,7 @@ local function build()
 	for i, c in ipairs(cat.currencies) do
 		local r = new("Frame", { BackgroundColor3 = C.Panel2, BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 92), LayoutOrder = i }, cl)
 		new("UICorner", { CornerRadius = UDim.new(0, 3) }, r)
-		label(c.name, 20, C.Accent, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, 0, 0, 24) })
+		label(c.name, 17, C.Ink, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, 0, 0, 24) })
 		label(string.upper(c.desc), 12, C.Muted, UI.Font.Label, r, { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(0.6, 0, 0, 16) })
 		local have = label("", 15, C.Ink, UI.Font.LabelBold, r, {
 			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(220, 22), TextXAlignment = Enum.TextXAlignment.Right,
