@@ -1,0 +1,270 @@
+-- Elysium: Ringbearers — combat and movement animation config (shared)
+-- ModuleScript in ReplicatedStorage, named "AnimConfig".
+--
+-- Every timing of the animation overhaul lives here or in a moveset file
+-- (ReplicatedStorage.Movesets.<Id>). Frames are 60 per second everywhere.
+-- Values marked (proposed) are first guesses to tune in playtests; they are
+-- listed again in combat/ANIMATION-REPORT.md.
+
+local C = {}
+
+C.FPS = 60
+
+---------------------------------------------------------------------------
+-- FRAME DATA: allowed ranges per kind of move. Movesets.validate() checks
+-- every move of every weapon against these and CombatTests reports breaks.
+---------------------------------------------------------------------------
+C.Frames = {
+	light = { startup = { 10, 14 }, active = { 3, 6 }, recovery = { 12, 18 } },
+	heavy = { startup = { 22, 32 }, active = { 4, 8 }, recovery = { 24, 36 } },
+	finisher = { startup = { 14, 20 }, active = { 4, 8 }, recovery = { 30, 45 } }, -- the punish window
+	sprint = { startup = { 12, 18 }, active = { 4, 8 }, recovery = { 18, 28 } }, -- (proposed)
+	air = { startup = { 10, 16 }, active = { 5, 12 }, recovery = { 16, 26 } }, -- (proposed)
+	skill = { startup = { 18, 36 }, active = { 4, 14 }, recovery = { 26, 45 } }, -- (proposed)
+}
+
+-- How a move's phases are keyed (shares of the phase, see Clips.bake).
+C.Keying = {
+	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
+	AimMin = 3,
+	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
+	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
+	HitAt = 0.55, -- the strike pose is reached this far into the active frames
+	FollowFrames = 3, -- overshoot frames after the active window
+	SettleAt = 0.45, -- the body starts easing back to guard this far into recovery
+	BlendIn = 4, -- crossfade frames from whatever was playing into a new clip
+	BlendOut = 8, -- crossfade frames from a finished or cancelled clip back to the stance
+	CancelBlend = 7, -- feint, dash-cancel and jump-cancel flow out over this many frames
+}
+
+---------------------------------------------------------------------------
+-- NETWORK
+---------------------------------------------------------------------------
+C.Net = {
+	ReferencePing = 0.150, -- every heavy must stay reactable at this ping (round trip)
+	ReactionTime = 0.215, -- (proposed) visual reaction time of a ready player
+	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
+	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
+	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
+	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
+	History = 0.5, -- seconds of positions kept per fighter
+	SimPing = 0, -- test switch: seconds of extra round trip added to every player (CombatTests sets it)
+}
+
+---------------------------------------------------------------------------
+-- INPUT
+---------------------------------------------------------------------------
+C.Input = {
+	BufferFrames = 10, -- an attack pressed this close before you can act is queued
+	ChainResetFrames = 42, -- the light chain drops back to hit 1 this long after a recovery ends
+	FeintUntil = 0.7, -- a light can be feinted during this share of its startup
+	FeintCost = 15,
+	DashCancelFrom = 0.5, -- (proposed) dash- and jump-cancel open this far into recovery, never in startup
+	DashCancelFromKind = { finisher = 0.85 }, -- (proposed) the flourish stays committed longer: that is its punish window
+	CancelCost = 10, -- extra resolve for a cancel, on top of the dash's own cost
+	DashAttackFrames = 14, -- (proposed) after a dash ends, a light press inside this many frames is the dash attack
+	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
+	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
+	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
+}
+
+---------------------------------------------------------------------------
+-- HUES. The Elysium Game design system's Sunless palette: an effect's hue says
+-- what it is (ink = physical force, alarm = danger, wine = blood, tide = the
+-- arcane, gold = the divine only). These are copies of the design tokens; when
+-- the shared Theme module exists they should be read from it instead.
+---------------------------------------------------------------------------
+-- The shared theme (ReplicatedStorage.ElysiumTheme) is the source when it is
+-- installed; the hex values are the same tokens, used when it is not.
+local theme
+do
+	local module = script.Parent and script.Parent:FindFirstChild("ElysiumTheme")
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module)
+		if ok and type(result) == "table" then theme = result end
+	end
+end
+local function hue(name, hex)
+	if theme then
+		for _, source in ipairs({ theme, theme.Colors, theme.Color, theme.Sunless, theme.Palette }) do
+			local value = type(source) == "table" and source[name] or nil
+			if typeof(value) == "Color3" then return value end
+		end
+	end
+	return Color3.fromHex(hex)
+end
+C.Hue = {
+	ink = hue("Ink", "#E9E3D9"),
+	inkSoft = hue("InkSoft", "#A79F94"),
+	inkFaint = hue("InkFaint", "#8F877D"),
+	alarm = hue("Alarm", "#D9934A"),
+	wine = hue("Wine", "#C4605A"),
+	wineSoft = hue("WineSoft", "#A8514C"),
+	tide = hue("Tide", "#8FB0D6"),
+	fog = hue("Fog", "#4D463F"),
+	bg = hue("Bg", "#14110F"),
+	health = hue("Health", "#C4605A"),
+	stamina = hue("Stamina", "#7FB09A"),
+	mana = hue("Mana", "#8FB0D6"),
+}
+
+---------------------------------------------------------------------------
+-- HIT FEEL
+---------------------------------------------------------------------------
+C.Feel = {
+	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
+	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
+	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
+	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
+	CameraKickTime = 0.16,
+	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
+}
+
+-- Trails. Base weapons leave greyish white; a weapon's TrailColor or a
+-- character's FxColor (element, enchantment) replaces the base colour.
+C.Trail = {
+	Base = C.Hue.ink, -- physical force is pale
+	light = { width = 0.55, life = 0.11, alpha = 0.45 }, -- share of the blade, seconds, start transparency
+	heavy = { width = 1.0, life = 0.22, alpha = 0.05, tint = C.Hue.alarm }, -- a heavy is a warning: alarm, until a weapon sets its own colour
+	finisher = { width = 0.85, life = 0.2, alpha = 0.1 },
+	sprint = { width = 0.7, life = 0.16, alpha = 0.25 },
+	air = { width = 0.85, life = 0.2, alpha = 0.15 },
+	skill = { width = 1.0, life = 0.26, alpha = 0.0 },
+}
+
+-- Heavy startup: a glint on the weapon and an audio cue.
+C.Glint = { Frames = 9, Size = 2.4, Color = C.Hue.alarm } -- the wind-up cue is a warning
+
+-- Sounds. The rbxasset files ship with every Roblox client; they stand in
+-- until real sound design exists (see OPEN QUESTIONS in the report).
+C.Sounds = {
+	SwingLight = { id = "rbxasset://sounds/swordslash.wav", volume = 0.35, speed = 1.25 },
+	SwingHeavy = { id = "rbxasset://sounds/swordlunge.wav", volume = 0.5, speed = 0.8 },
+	HeavyCue = { id = "rbxasset://sounds/unsheath.wav", volume = 0.6, speed = 1.35 },
+	HitFlesh = { id = "rbxasset://sounds/hit.wav", volume = 0.6, speed = 1.0 },
+	HitMetal = { id = "rbxasset://sounds/metal.ogg", volume = 0.6, speed = 1.1 },
+	HitWood = { id = "rbxasset://sounds/snap.mp3", volume = 0.5, speed = 0.9 },
+	Parry = { id = "rbxasset://sounds/metal.ogg", volume = 0.9, speed = 1.7 },
+	GuardBreak = { id = "rbxasset://sounds/collide.wav", volume = 0.7, speed = 0.8 },
+	Blink = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.4, speed = 1.5 },
+}
+
+-- Sparks by what was hit.
+C.Sparks = {
+	flesh = { color = C.Hue.wine, count = 5, speed = 14 },
+	metal = { color = C.Hue.ink:Lerp(C.Hue.alarm, 0.5), count = 9, speed = 26 },
+	wood = { color = C.Hue.inkSoft, count = 6, speed = 16 },
+	parry = { color = C.Hue.ink, count = 14, speed = 34 },
+}
+
+
+---------------------------------------------------------------------------
+-- BLOCK AND PARRY (Phase 4)
+---------------------------------------------------------------------------
+C.Block = {
+	RaiseFrames = 6, -- (proposed) the guard is up this long after the block starts
+	WalkSpeed = 8,
+	Chip = 0.2, -- share of damage that gets through a block
+	Arc = 0.2, -- a block covers attackers whose direction has at least this dot with your facing (~156 degrees)
+	PushLight = { dist = 1.6, frames = 10 }, -- studs the blocker slides back (proposed)
+	PushHeavy = { dist = 4.5, frames = 16 },
+	StaminaPerPoise = 0.25, -- (proposed) resolve a blocked hit costs, per point of poise damage
+	GuardBreakStun = 1.2,
+	GuardBreakBonus = 1.5, -- damage multiplier on a guard-broken fighter
+}
+
+C.Parry = {
+	ClipFrames = 34, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
+	Window = 8, -- (proposed) active frames, from the first; weapons add ParryBonus (-2..+2)
+	HeavyWindowMul = 0.7, -- (proposed) heavies, finishers and skills are parried in a tighter window
+	HoldToBlockFrame = 18, -- (proposed) letting go of the key before this frame is a tapped parry: no guard, the full clip plays out (punishable). Held past the window, the guard stays up as a block
+	CooldownFrames = 30, -- (proposed) 0.5 s after the clip before the next parry; a press in between only blocks
+	Stagger = 0.6, -- seconds the parried attacker cannot act: the riposte window
+	PoiseDamage = 40, PoiseRefund = 20,
+	Arc = 0.0, -- a parry covers the front half
+}
+
+---------------------------------------------------------------------------
+-- HIT REACTIONS (receiver)
+---------------------------------------------------------------------------
+C.React = {
+	Flinch = 0.30, -- seconds a light hit stops you acting (hit-stun)
+	Stagger = 0.55, -- a heavy hit: longer, with a stumble back
+	StaggerPush = { dist = 2.4, frames = 14 },
+	Knockdown = { fall = 0.45, lie = 0.55, getUp = 0.6 }, -- seconds (proposed)
+	GetUpIFrames = 12, -- frames of invulnerability at the start of the get-up (proposed)
+	StaggerImmunity = 1.0, -- (proposed) seconds after a get-up in which hits cannot flinch, stagger or knock you down
+	ComboGuard = { hits = 6, window = 3.0, immunity = 0.8 }, -- (proposed) after this many stuns inside the window you get super armour
+	Death = 1.3, -- seconds of the death clip before the body is left lying
+	GroundedDamage = 0.5, -- (proposed) share of damage taken while knocked down; hits there cause no new reaction
+	ArmorPoise = 1.0, -- share of a hit's poise damage that super armour soaks into the poise bar; at 0 poise the armour breaks
+}
+
+---------------------------------------------------------------------------
+-- DASH (Phase 5). Build = the highest of Strength / Dexterity / Magic.
+---------------------------------------------------------------------------
+C.Dash = {
+	WeaponTagOverridesBuild = false, -- (proposed) true: the held weapon's main scaling tag picks the dash instead
+	DefaultBuild = "DEX",
+	Cooldown = 1.5,
+	Kinds = {
+		-- STR shoulder charge: short and heavy. Few i-frames, super armour throughout, bumps small enemies.
+		charge = { build = "STR", frames = 20, dist = 11, iframes = { 1, 4 }, armor = { 1, 20 }, cost = 20, recover = 8,
+			bump = { radius = 4.5, push = 26, poise = 20, maxScale = 0.85 } },
+		-- DEX roll (default), slide (from a sprint), backflip (backward input)
+		roll = { build = "DEX", frames = 26, dist = 16, iframes = { 2, 15 }, cost = 20, recover = 6 },
+		slide = { build = "DEX", frames = 30, dist = 19, iframes = { 2, 11 }, cost = 20, recover = 8, low = true },
+		backflip = { build = "DEX", frames = 28, dist = 13, iframes = { 2, 17 }, cost = 20, recover = 6 },
+		-- MAG blink-step: wind 5 frames with a trail at the start point, appear 9 studs on, settle.
+		blink = { build = "MAG", frames = 18, dist = 9, iframes = { 4, 11 }, cost = 22, recover = 7, teleportAt = 6 },
+	},
+	-- distance travelled over the dash, as shares of time -> shares of distance (eased burst)
+	Curve = { { 0, 0 }, { 0.12, 0.08 }, { 0.5, 0.72 }, { 0.8, 0.95 }, { 1, 1 } },
+}
+
+---------------------------------------------------------------------------
+-- LOCOMOTION (Phase 1)
+---------------------------------------------------------------------------
+C.Loco = {
+	-- gait bands by flat speed (studs/s): each is a full set of stride numbers,
+	-- blended by speed. cadence = steps per second per leg pair.
+	Gaits = {
+		--          speed  cadence stride hip  knee lift lean arm  elbow bob   twist
+		walk = { speed = 8, cadence = 1.55, hip = 24, knee = 8, lift = 34, lean = 3, arm = 20, elbow = 14, bob = 0.07, twist = 5 },
+		jog = { speed = 14, cadence = 2.25, hip = 32, knee = 12, lift = 55, lean = 7, arm = 34, elbow = 55, bob = 0.13, twist = 7 },
+		run = { speed = 19, cadence = 2.6, hip = 40, knee = 15, lift = 72, lean = 11, arm = 48, elbow = 78, bob = 0.18, twist = 8 },
+		sprint = { speed = 26, cadence = 3.0, hip = 50, knee = 18, lift = 92, lean = 18, arm = 64, elbow = 92, bob = 0.22, twist = 10 },
+	},
+	Backpedal = { hip = 0.6, lift = 0.5, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
+	Strafe = { hip = 0.6, cross = 12 }, -- sideways steps: share of the hip swing that goes sideways, hip roll
+	StartFrames = 12, StopFrames = 14, TurnFrames = 16, -- one-shot transitions
+	StartAccel = 55, StopDecel = 60, -- studs/s^2 that trigger them
+	TurnDot = -0.5, TurnMinSpeed = 9, -- a move direction flipped past this at this speed is the 180 turn
+	Jump = { crouch = 4 }, -- frames of take-off crouch
+	LandSoft = 18, LandHard = 42, -- fall speeds (studs/s) for the soft and the hard landing
+	LandSoftFrames = 12, LandHardFrames = 26,
+	HeadStable = 0.6, -- share of the body's lean and twist the neck takes back out
+	-- build flavour: subtle multipliers by the character's Build attribute
+	Flavour = {
+		STR = { cadence = 0.93, bob = 1.3, lean = 1.15, arm = 0.85, stance = 4, chest = -2 },
+		DEX = { cadence = 1.07, bob = 0.8, lean = 1.0, arm = 1.1, stance = -1, chest = 0 },
+		MAG = { cadence = 1.0, bob = 0.9, lean = 0.55, arm = 0.7, stance = 0, chest = 4 },
+	},
+}
+
+---------------------------------------------------------------------------
+-- ORIENTATION AUDIT (Phase 0)
+---------------------------------------------------------------------------
+C.Audit = {
+	EdgeTolerance = 15, -- degrees the cutting edge may trail off the direction of travel
+	ThrustTolerance = 18, -- degrees the point may stray from the thrust path
+	Scale = { -- weapon length as a share of character height (5.2 studs), per class
+		dagger = { 0.2, 0.45 }, sword = { 0.5, 0.95 }, greatsword = { 0.95, 1.35 }, spear = { 1.2, 1.9 },
+		axe = { 0.45, 0.9 }, greataxe = { 0.9, 1.4 }, staff = { 1.0, 1.6 }, mace = { 0.45, 0.85 }, dual = { 0.4, 0.8 },
+	},
+}
+
+function C.sec(frames) return frames / C.FPS end
+function C.frames(seconds) return math.floor(seconds * C.FPS + 0.5) end
+
+return C

@@ -43,6 +43,8 @@ local function part(props)
 	for k, v in pairs(props) do
 		if k ~= "Parent" then p[k] = v end
 	end
+	-- Built at run time, so it takes the world tone here (lights stay as they are).
+	if p.Material ~= Enum.Material.Neon then p.Color = Theme.worldTone(p.Color) end
 	p.Parent = props.Parent
 	return p
 end

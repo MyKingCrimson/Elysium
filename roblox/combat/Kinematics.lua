@@ -1,0 +1,249 @@
+-- Elysium: Ringbearers — skeleton maths (shared)
+-- ModuleScript in ReplicatedStorage, named "Kinematics".
+--
+-- Forward kinematics for the pose tables of WeaponAnims / Clips: given a pose
+-- ({ RS = {x, y, z}, ... } in degrees, parent space) it works out where the
+-- hands and the held weapon are, without touching the character. Used by
+--   * the server, to sweep the blade through the active frames of an attack
+--     (hitboxes come from the animation, never from parts touching),
+--   * Clips.bake, to turn the weapon so its cutting edge leads every slash,
+--   * the orientation audit and the debug visualiser (edge and tip path).
+--
+-- All results are in the space of the HumanoidRootPart (x right, y up,
+-- -z forward); multiply by the root CFrame for world space.
+
+local K = {}
+
+-- pose key -> { child part, joint name, parent key (nil = root part) }
+K.Chain = {
+	R = { "LowerTorso", "Root", nil },
+	W = { "UpperTorso", "Waist", "R" },
+	N = { "Head", "Neck", "W" },
+	RS = { "RightUpperArm", "RightShoulder", "W" },
+	RE = { "RightLowerArm", "RightElbow", "RS" },
+	RW = { "RightHand", "RightWrist", "RE" },
+	LS = { "LeftUpperArm", "LeftShoulder", "W" },
+	LE = { "LeftLowerArm", "LeftElbow", "LS" },
+	LW = { "LeftHand", "LeftWrist", "LE" },
+	RH = { "RightUpperLeg", "RightHip", "R" },
+	RK = { "RightLowerLeg", "RightKnee", "RH" },
+	RA = { "RightFoot", "RightAnkle", "RK" },
+	LH = { "LeftUpperLeg", "LeftHip", "R" },
+	LK = { "LeftLowerLeg", "LeftKnee", "LH" },
+	LA = { "LeftFoot", "LeftAnkle", "LK" },
+}
+
+-- Joint positions of a stock R15 body at scale 1: { in the parent, in the child }.
+local STOCK = {
+	R = { Vector3.new(0, -1, 0), Vector3.new(0, -0.2, 0) },
+	W = { Vector3.new(0, 0.2, 0), Vector3.new(0, -0.8, 0) },
+	N = { Vector3.new(0, 0.8, 0), Vector3.new(0, -0.5, 0) },
+	RS = { Vector3.new(1, 0.56, 0), Vector3.new(-0.5, 0.39, 0) },
+	RE = { Vector3.new(0, -0.33, 0), Vector3.new(0, 0.26, 0) },
+	RW = { Vector3.new(0, -0.5, 0), Vector3.new(0, 0.125, 0) },
+	LS = { Vector3.new(-1, 0.56, 0), Vector3.new(0.5, 0.39, 0) },
+	LE = { Vector3.new(0, -0.33, 0), Vector3.new(0, 0.26, 0) },
+	LW = { Vector3.new(0, -0.5, 0), Vector3.new(0, 0.125, 0) },
+	RH = { Vector3.new(0.5, -0.2, 0), Vector3.new(0, 0.42, 0) },
+	RK = { Vector3.new(0, -0.4, 0), Vector3.new(0, 0.38, 0) },
+	RA = { Vector3.new(0, -0.55, 0), Vector3.new(0, 0.1, 0) },
+	LH = { Vector3.new(-0.5, -0.2, 0), Vector3.new(0, 0.42, 0) },
+	LK = { Vector3.new(0, -0.4, 0), Vector3.new(0, 0.38, 0) },
+	LA = { Vector3.new(0, -0.55, 0), Vector3.new(0, 0.1, 0) },
+}
+
+-- The grip sits in the palm; the weapon's +Y (blade) points forward out of the fist.
+K.GRIP = CFrame.new(0, -0.25, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+
+local ID = CFrame.identity
+local ZERO = { 0, 0, 0 }
+
+-- Same rule as WeaponAnims.rotation: shoulders turn their sideways sweep into
+-- a horizontal swing as the arm rises.
+function K.rotation(key, a)
+	local x, y, z = math.rad(a[1]), math.rad(a[2]), math.rad(a[3])
+	if key == "RS" or key == "LS" then
+		local s = math.clamp(math.sin(x), 0, 1)
+		return CFrame.Angles(0, y - z * s, 0) * CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z * (1 - s))
+	end
+	return CFrame.Angles(x, y, z)
+end
+
+local function jointFrames(joint)
+	if joint:IsA("Motor6D") then return joint.C0, joint.C1 end
+	if joint.Attachment0 and joint.Attachment1 then return joint.Attachment0.CFrame, joint.Attachment1.CFrame end
+	return nil
+end
+
+local stock
+-- The stock skeleton at a body scale (used for baking and when a body cannot be read).
+function K.stockRig(scale)
+	scale = scale or 1
+	if scale == 1 and stock then return stock end
+	local rig = { scale = scale, joints = {} }
+	for key, v in pairs(STOCK) do
+		rig.joints[key] = { p0 = CFrame.new(v[1] * scale), fix = CFrame.new(-v[2] * scale) }
+	end
+	if scale == 1 then stock = rig end
+	return rig
+end
+
+local rigs = setmetatable({}, { __mode = "k" })
+-- Reads a character's own joints once (Motor6D or AnimationConstraint).
+function K.rigOf(char)
+	local rig = rigs[char]
+	if rig then return rig end
+	rig = { joints = {}, scale = 1 }
+	local ok = true
+	for key, def in pairs(K.Chain) do
+		local part = char:FindFirstChild(def[1])
+		local joint = part and part:FindFirstChild(def[2])
+		local c0, c1
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then c0, c1 = jointFrames(joint) end
+		if c0 then
+			-- child = parent * T(c0.p) * r * c0.rot * c1^-1   (see WeaponAnims.toJoint)
+			rig.joints[key] = { p0 = CFrame.new(c0.Position), fix = c0.Rotation * c1:Inverse() }
+		else
+			ok = false
+		end
+	end
+	if not ok then
+		local s = 1
+		pcall(function() s = char:GetScale() end)
+		local st = K.stockRig(s)
+		for key, j in pairs(st.joints) do
+			if not rig.joints[key] then rig.joints[key] = j end
+		end
+	end
+	rigs[char] = rig
+	return rig
+end
+
+-- CFrame of the part driven by `key`, in root space. cache: table reused within one pose.
+local function partCF(rig, pose, key, cache)
+	local c = cache[key]
+	if c then return c end
+	local def = K.Chain[key]
+	local parent = def[3] and partCF(rig, pose, def[3], cache) or ID
+	local j = rig.joints[key]
+	local r = K.rotation(key, pose[key] or ZERO)
+	if key == "R" and pose.yaw then r = CFrame.Angles(0, math.rad(pose.yaw), 0) * r end
+	c = parent * j.p0 * r * j.fix
+	if key == "R" and pose.drop then c = CFrame.new(0, -pose.drop, 0) * c end
+	cache[key] = c
+	return c
+end
+
+function K.part(rig, pose, key)
+	return partCF(rig, pose, key, {})
+end
+
+-- The weapon's grip frame in root space. hand: "R" or "L".
+-- grip: optional per-weapon CFrame offset; roll: degrees about the blade axis.
+function K.grip(rig, pose, hand, grip, roll, cache)
+	local h = partCF(rig, pose, hand == "L" and "LW" or "RW", cache or {})
+	local cf = h * K.GRIP
+	if grip then cf = cf * grip end
+	if roll and roll ~= 0 then cf = cf * CFrame.Angles(0, math.rad(roll), 0) end
+	return cf
+end
+
+-- Everything the hit sweep and the audit need for one pose:
+-- base and tip of the striking length, blade axis, edge direction.
+-- wdef: WeaponData entry (Reach, Butt, Edge, GripCF); hand "R"/"L".
+function K.blade(rig, pose, wdef, hand, roll)
+	local g = K.grip(rig, pose, hand, wdef and wdef.GripCF, (roll or 0) + (wdef and wdef.GripRoll or 0))
+	local reach = (wdef and wdef.Reach or 3) * (rig.scale or 1)
+	local from = (wdef and wdef.StrikeFrom or 0.2) * reach
+	local up = g.UpVector
+	local edge = g:VectorToWorldSpace(wdef and wdef.Edge or Vector3.new(0, 0, -1))
+	return {
+		grip = g, base = g.Position + up * from, tip = g.Position + up * reach, axis = up, edge = edge,
+		butt = g.Position - up * ((wdef and wdef.Butt or 0.4) * (rig.scale or 1)),
+	}
+end
+
+-- A limb end in root space (fists, feet, knees, elbows strike with these).
+local LIMB_END = {
+	RFist = { "RW", Vector3.new(0, -0.3, 0) }, LFist = { "LW", Vector3.new(0, -0.3, 0) },
+	RFoot = { "RA", Vector3.new(0, -0.1, -0.4) }, LFoot = { "LA", Vector3.new(0, -0.1, -0.4) },
+	RKnee = { "RK", Vector3.new(0, 0.38, -0.2) }, LKnee = { "LK", Vector3.new(0, 0.38, -0.2) },
+	RElbow = { "RE", Vector3.new(0, 0.3, 0) }, LElbow = { "LE", Vector3.new(0, 0.3, 0) },
+	Head = { "N", Vector3.new(0, 0.3, -0.5) }, Shoulder = { "RS", Vector3.new(0.3, 0.3, 0) },
+	Body = { "W", Vector3.new(0, 0, -0.6) },
+}
+function K.limb(rig, pose, name)
+	local def = LIMB_END[name]
+	if not def then return nil end
+	local cf = partCF(rig, pose, def[1], {})
+	return cf:PointToWorldSpace(def[2] * (rig.scale or 1)), cf
+end
+
+-- The striking segment of a move at a pose: { base, tip } in root space.
+-- src: "R" / "L" (weapon in that hand), "Butt" (other end of a shaft), or a limb name.
+function K.striker(rig, pose, wdef, src, roll)
+	if src == nil or src == "R" or src == "L" then
+		local b = K.blade(rig, pose, wdef, src or "R", roll)
+		return b.base, b.tip, b
+	elseif src == "Butt" then
+		local b = K.blade(rig, pose, wdef, "R", roll)
+		return b.grip.Position, b.butt, b
+	elseif src == "Shield" then
+		local cf = partCF(rig, pose, "LE", {})
+		local c = cf:PointToWorldSpace(Vector3.new(-0.35, -0.3, -0.2) * (rig.scale or 1))
+		return c - cf.UpVector * 0.9, c + cf.UpVector * 0.9
+	end
+	local p, cf = K.limb(rig, pose, src)
+	if not p then return nil end
+	local parent = partCF(rig, pose, K.Chain[LIMB_END[src][1]][3] or "R", {})
+	return parent.Position:Lerp(p, 0.5), p
+end
+
+-- Signed angle (degrees) to turn `edge` about `axis` so it points along `vel`
+-- (only the part of vel across the blade counts). double: either edge may lead.
+function K.edgeRoll(axis, edge, vel, double)
+	local v = vel - axis * vel:Dot(axis)
+	local e = edge - axis * edge:Dot(axis)
+	if v.Magnitude < 1e-4 or e.Magnitude < 1e-4 then return 0, 0 end
+	v, e = v.Unit, e.Unit
+	local ang = math.deg(math.atan2(axis:Dot(e:Cross(v)), e:Dot(v)))
+	if double then
+		if ang > 90 then ang -= 180 elseif ang < -90 then ang += 180 end
+	end
+	return ang, v.Magnitude
+end
+
+-- Angle (degrees) between two directions.
+function K.angle(a, b)
+	if a.Magnitude < 1e-5 or b.Magnitude < 1e-5 then return 0 end
+	return math.deg(math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1)))
+end
+
+-- Closest distance between segment p0-p1 and the vertical segment q0-q1.
+function K.segDist(p0, p1, q0, q1)
+	local d1, d2, r = p1 - p0, q1 - q0, p0 - q0
+	local a, e, f = d1:Dot(d1), d2:Dot(d2), d2:Dot(r)
+	local s, t
+	if a <= 1e-8 and e <= 1e-8 then return r.Magnitude end
+	if a <= 1e-8 then
+		s, t = 0, math.clamp(f / e, 0, 1)
+	else
+		local c = d1:Dot(r)
+		if e <= 1e-8 then
+			t, s = 0, math.clamp(-c / a, 0, 1)
+		else
+			local b = d1:Dot(d2)
+			local den = a * e - b * b
+			s = den > 1e-8 and math.clamp((b * f - c * e) / den, 0, 1) or 0
+			t = (b * s + f) / e
+			if t < 0 then
+				t, s = 0, math.clamp(-c / a, 0, 1)
+			elseif t > 1 then
+				t, s = 1, math.clamp((b - c) / a, 0, 1)
+			end
+		end
+	end
+	return ((p0 + d1 * s) - (q0 + d2 * t)).Magnitude, s, t
+end
+
+return K

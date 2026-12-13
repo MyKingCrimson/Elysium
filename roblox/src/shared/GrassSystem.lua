@@ -32,6 +32,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local Grass = {}
 
@@ -70,9 +71,9 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 local QUALITY = {
-	Low = { Radius = 56, Blades = 55, Anim = 18, Anim2 = 30 },
-	Medium = { Radius = 76, Blades = 85, Anim = 24, Anim2 = 42 },
-	High = { Radius = 96, Blades = 120, Anim = 30, Anim2 = 54 },
+	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30 },
+	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42 },
+	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54 },
 }
 
 local GREEN_MATERIALS = {
@@ -213,7 +214,7 @@ local function growChunk(cx, cz, topY)
 		local shade = 0.86 + rng:NextNumber() * 0.26
 		local warm = rng:NextNumber()
 		local flowerRoll = rng:NextNumber()
-		local flowerColor = CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)]
+		local flowerColor = Theme.worldTone(CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)])
 		local pos, solid, ground = groundAt(x, z, topY)
 		anyGround = anyGround or solid
 		if pos then
@@ -229,6 +230,7 @@ local function growChunk(cx, cz, topY)
 				w = w,
 				lift = CFrame.new(0, h / 2, 0),
 				color = c,
+				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
 				push = 0,
@@ -282,11 +284,21 @@ end
 ---------------------------------------------------------------------------
 -- Level of detail by distance, so the grass thins and shortens towards the
 -- edge of its range instead of stopping at a hard circle.
+-- Each band keeps fewer, shorter blades and tints them towards the ground
+-- colour, and the outermost bands drop flowers, so the field feathers out.
 local LOD = {
-	{ upTo = 0.55, keep = 1, height = 1 },
-	{ upTo = 0.78, keep = 0.6, height = 0.85 },
-	{ upTo = 2, keep = 0.3, height = 0.62 },
+	{ upTo = 0.34, keep = 1, height = 1, tint = 0 },
+	{ upTo = 0.5, keep = 0.78, height = 0.92, tint = 0.12 },
+	{ upTo = 0.66, keep = 0.52, height = 0.8, tint = 0.3 },
+	{ upTo = 0.82, keep = 0.3, height = 0.66, tint = 0.5, noFlowers = true },
+	{ upTo = 9, keep = 0.15, height = 0.52, tint = 0.72, noFlowers = true },
 }
+-- The edge is not a perfect circle: each chunk's distance is stretched or
+-- shrunk a little by smooth noise, so the outline wanders like a real meadow.
+local EDGE_WOBBLE = 0.22
+local function edgeDistance(d, cx, cz)
+	return d * (1 - EDGE_WOBBLE * math.clamp(math.noise(cx * 0.21, cz * 0.21, 3.7) * 1.6, -1, 1))
+end
 local function lodFor(d)
 	local f = d / Q.Radius
 	for i, l in ipairs(LOD) do
@@ -304,7 +316,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 		local p = takePart()
 		local h = b.h * l.height
 		p.Size = Vector3.new(CFG.Thickness, h, b.w)
-		p.Color = b.color
+		p.Color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 		b.lift = CFrame.new(0, h / 2, 0)
 		b.part = p
 		b.push, b.pushX, b.pushZ = 0, 0, 0
@@ -314,7 +326,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	local nb = count
 	for i = 1, count do
 		local b = data[i]
-		if b.flower then
+		if b.flower and not l.noFlowers then
 			local f = takeFlower()
 			f.Size = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 			f.Color = b.flower
@@ -421,7 +433,7 @@ local function step(dt)
 	local here = centre()
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
-	local reach = math.ceil(Q.Radius / size)
+	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
 	local ws, wx, wz = windVector()
 
 	-- 1. grow missing chunks, nearest first, a few per frame
@@ -430,7 +442,7 @@ local function step(dt)
 		for dz = -reach, reach do
 			local cx, cz = ccx + dx, ccz + dz
 			local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
-			local d = sqrt(mx * mx + mz * mz)
+			local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
 			if d <= Q.Radius then
 				local k = key(cx, cz)
 				want[k] = true

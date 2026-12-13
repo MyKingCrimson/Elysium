@@ -41,6 +41,7 @@ SCRIPTS = {
     "stable/MountClient.lua": (SPS + "MountClient", "LocalScript"),
     "stable/StableServer.lua": ("ServerScriptService.MountServer", "Script"),
     "map/runtime/CityGates.client.lua": (SPS + "CityGatesClient", "LocalScript"),
+    "src/shared/GrassSystem.lua": ("ReplicatedStorage.GrassSystem", "ModuleScript"),
 }
 OPEN, CLOSE = "[==========[", "]==========]"
 
@@ -119,6 +120,8 @@ def main():
             raise SystemExit(f"{rel} contains the long-string closer")
         live = index.get(path)
         expected = "new" if not live else str(djb2((live_dir / live["file"]).read_text(encoding="utf-8")))
+        if live and expected == str(djb2(src)):
+            continue  # the place already holds this source
         exp = '"new"' if expected == "new" else expected
         entries.append(f'put("{path}", "{cls}", {exp}, {OPEN}\n{src}{CLOSE})\n')
     parts, cur = [], []
@@ -126,7 +129,8 @@ def main():
         if cur and sum(map(len, cur)) + len(e) > limit:
             parts.append(cur); cur = []
         cur.append(e)
-    parts.append(cur)
+    if cur:
+        parts.append(cur)
     outdir = ROOT / "install"
     for old in outdir.glob("install_design_system_*.lua"):
         old.unlink()

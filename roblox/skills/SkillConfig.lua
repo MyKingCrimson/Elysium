@@ -66,6 +66,13 @@ K.Tags = {
 		Spear = { DEX = 100 },
 		Greataxe = { STR = 100 },
 		Fists = { STR = 60, DEX = 40 }, -- (proposed)
+		-- animation overhaul weapons (same split as WeaponData.<weapon>.Tag)
+		Karambit = { DEX = 100 }, Rapier = { DEX = 100 }, Katana = { DEX = 100 }, Sabre = { DEX = 100 },
+		Longsword = { STR = 50, DEX = 50 }, Gladius = { STR = 50, DEX = 50 }, Greatsword = { STR = 100 },
+		Qiang = { DEX = 100 }, Hoplite = { DEX = 100 }, Bo = { DEX = 100 },
+		Battleaxe = { STR = 100 }, VikingAxe = { STR = 100 }, Mace = { STR = 100 },
+		Kali = { DEX = 100 }, TwinBlades = { DEX = 100 },
+		Twinsun = { STR = 70, MAG = 30 }, Moonglaive = { DEX = 60, MAG = 40 }, -- iconic placeholders (proposed)
 	},
 	-- Weapon classes for gear that does not fight yet (ranged, foci, more melee)
 	Classes = {
