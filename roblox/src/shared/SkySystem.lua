@@ -74,7 +74,9 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
+	-- Thinner than the map thread's 0.34 / 0.3 / 1.6 at the owner's wish (Dec 13), so the skybox shows;
+	-- the far map (simplified at range by the engine) is a little less hidden.
+	Atmosphere = { Density = 0.27, Offset = 0.18, Haze = 0.7, Glare = 0.25 },
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
