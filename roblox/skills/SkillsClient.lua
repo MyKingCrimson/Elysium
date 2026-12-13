@@ -315,7 +315,9 @@ end
 
 skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "XP" then
-		popup(("+%s %s"):format(a >= 10 and tostring(math.floor(a)) or ("%.1f"):format(a), K.Skills.Names[b] or b), CFG.SkillColor[b] or Col.Accent2)
+		-- a = skill, b = amount (SkillService batches them)
+		local n = tonumber(b) or 0
+		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), CFG.SkillColor[a] or Col.Accent2)
 	elseif kind == "LevelUp" then
 		popup(("%s level %d"):format(K.Skills.Names[a] or a, b), Col.AccentHi)
 	elseif kind == "Kill" then

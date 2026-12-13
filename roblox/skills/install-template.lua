@@ -242,6 +242,10 @@ patch(SSS:FindFirstChild("GameServer"), "GameServer", {
 		"\tentry.slot = slot\n\tSKILLS.onPlay(player, c) -- [ElysiumSkills] skill levels and bonuses\n",
 	},
 	{
+		"local capacity = ITEMS.Carry.Base + (a.Strength or 0) * ITEMS.Carry.PerStrength\n",
+		"local capacity = ITEMS.Carry.Base -- [ElysiumSkills] old Strength stat retired; the Strength skill sets carry now\n",
+	},
+	{
 		"+ (a.Vigor or 0) * ITEMS.Carry.PerVigor + bagBonus\n",
 		"+ (a.Vigor or 0) * ITEMS.Carry.PerVigor + bagBonus\n\tcapacity *= SKILLS.carryMul(c) -- [ElysiumSkills] Strength skill\n",
 	},

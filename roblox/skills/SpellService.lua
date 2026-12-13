@@ -151,7 +151,7 @@ function SP.cast(player, spellId, aim)
 	return true, result
 end
 
-function SP.state(player) return state[player] end
+function SP.state(player) return stOf(player) end
 -- tests: forget cooldowns and refill mana
 function SP.reset(player)
 	state[player] = nil

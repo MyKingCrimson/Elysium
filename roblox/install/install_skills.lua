@@ -2029,7 +2029,7 @@ function SP.cast(player, spellId, aim)
 	return true, result
 end
 
-function SP.state(player) return state[player] end
+function SP.state(player) return stOf(player) end
 -- tests: forget cooldowns and refill mana
 function SP.reset(player)
 	state[player] = nil
@@ -2838,7 +2838,9 @@ end
 
 skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "XP" then
-		popup(("+%s %s"):format(a >= 10 and tostring(math.floor(a)) or ("%.1f"):format(a), K.Skills.Names[b] or b), CFG.SkillColor[b] or Col.Accent2)
+		-- a = skill, b = amount (SkillService batches them)
+		local n = tonumber(b) or 0
+		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), CFG.SkillColor[a] or Col.Accent2)
 	elseif kind == "LevelUp" then
 		popup(("%s level %d"):format(K.Skills.Names[a] or a, b), Col.AccentHi)
 	elseif kind == "Kill" then
@@ -3132,6 +3134,10 @@ patch(SSS:FindFirstChild("GameServer"), "GameServer", {
 	{
 		"\tentry.slot = slot\n",
 		"\tentry.slot = slot\n\tSKILLS.onPlay(player, c) -- [ElysiumSkills] skill levels and bonuses\n",
+	},
+	{
+		"local capacity = ITEMS.Carry.Base + (a.Strength or 0) * ITEMS.Carry.PerStrength\n",
+		"local capacity = ITEMS.Carry.Base -- [ElysiumSkills] old Strength stat retired; the Strength skill sets carry now\n",
 	},
 	{
 		"+ (a.Vigor or 0) * ITEMS.Carry.PerVigor + bagBonus\n",

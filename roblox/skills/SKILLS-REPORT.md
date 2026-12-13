@@ -133,7 +133,7 @@ Zones (marker, ring in studs, cap): Hearthholm meadows (220-520, 8: hare, grouse
 
 ## 6. OPEN QUESTIONS
 
-1. **Two "Strength" stats.** Characters already have `attributes.Strength` (attribute points, default 0, +3 carry each, set only through `ServerStorage.SetAttributePoints`; no menu sets it). The new Strength skill multiplies the result: carry = (40 + 3 x STR points + Vigor + bag) x (1 + skill bonus). Should the attribute points be retired, renamed (for example "Might"), or turned into the skill?
+1. **Two "Strength" stats (answered: retired).** Characters had `attributes.Strength` (attribute points, +3 carry each, no menu set it). You chose to retire it, so the installer drops it from the carry formula: carry = (40 + Vigor + bag) x (1 + Strength skill bonus). Saved points stay in old profiles but do nothing.
 2. **Creatures past level 55.** Combat XP drops after level 60 because nothing everyday is tougher than the level-40 bear. Which monsters fill 60-99, and where? (The world database has the Resplendent Abyss hunters and Vore hunts, which could be good homes.)
 3. **Werewolves.** I made the full-moon creature a Moonmarked Wolf (a wolf bearing Aranyi's mark), not a werewolf, because the database treats the absolved werewolves of Beleth as sacred. Is that right, or should something else come out on full moons?
 4. **Real spells.** Ember Bolt, Mend and Aegis are placeholders (Z/X/V). What is the spell list, how are spells learned, and is mana the right resource? The XP rules already work for any spell that calls the same hooks.
