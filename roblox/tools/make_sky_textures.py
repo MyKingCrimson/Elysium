@@ -5,15 +5,11 @@ Writes roblox/assets/sky/<set>-<face>.png for the faces lf, bk, rt, ft, up, dn
 (1024 px, the design system's largest map). Upload them in Studio (Home >
 Import) and put the ids in Theme.Sky.Skyboxes.
 
-The sky follows the design system's texture rules (2-textures.md):
-  * value first: the picture reads in greyscale, most of it in a narrow band;
-  * greyed colour: neutral ramp tinted a little, nothing saturated;
-  * three scales of detail and no more: cloud banks, brush dabs, bristle grain;
-  * no baked light: clouds have no lit side, because the two suns move; their
-    form is value only, light top planes and grey undersides;
-  * laid in oil: crossing layers of dabs, each one flat mix, over a soft
-    under-painting; banks glow into the air and thin veils run above them;
-  * no pure white: nothing is lighter than Vellum `surface`.
+The sky is ethereal rather than weather: soft banks that melt into the air,
+a glow round them and fine veils above. It keeps the design system's colour
+rules (2-textures.md): value first, greyed colour, no pure white (nothing
+lighter than Vellum `surface`) and no baked light: clouds have no lit side,
+because the two suns move; their form is light top planes and grey undersides.
 Clouds are painted on the sphere of directions, so the six faces meet without
 a seam. Face layout (seen from inside): turning right goes lf, bk, rt, ft; the
 bottom edge of `up` and the top edge of `dn` meet `lf`.
@@ -28,29 +24,25 @@ OUT = Path(__file__).resolve().parents[1] / "assets" / "sky"
 N = 1024
 LIGHTEST = np.array((248, 246, 242), float)  # Vellum `surface`
 
-# set name: zenith and horizon of the clear sky, the colour of a cloud bank,
-# the colour of the thin smoke under and between the banks, how much of the
-# sky the banks cover (0..1), and a seed.
+# set name: zenith and horizon of the clear sky, the colour of a cloud bank's
+# top planes and of its undersides, the glow in the air round it, how much of
+# the sky the banks cover (0..1), and a seed.
 SETS = {
     # look A: smoke and vellum (spring, autumn)
-    "vellum": dict(zenith=(138, 134, 128), horizon=(214, 208, 197), bank=(232, 227, 217), smoke=(118, 113, 108), cover=0.50, seed=3),
+    "vellum": dict(zenith=(132, 130, 128), horizon=(216, 210, 199), bank=(238, 234, 226), smoke=(128, 124, 122), glow=(226, 221, 211), cover=0.50, seed=3),
     # look B: the old blue put through world tone A (summer)
-    "slate": dict(zenith=(86, 104, 136), horizon=(168, 178, 190), bank=(226, 224, 218), smoke=(104, 112, 126), cover=0.38, seed=7),
+    "slate": dict(zenith=(82, 100, 134), horizon=(170, 180, 192), bank=(236, 235, 232), smoke=(116, 126, 146), glow=(196, 206, 220), cover=0.42, seed=7),
     # look C: heavy smoke (winter)
-    "smoke": dict(zenith=(92, 88, 83), horizon=(184, 176, 164), bank=(204, 197, 186), smoke=(74, 70, 67), cover=0.64, seed=11),
+    "smoke": dict(zenith=(90, 87, 84), horizon=(186, 179, 168), bank=(212, 206, 197), smoke=(86, 82, 80), glow=(176, 170, 162), cover=0.60, seed=11),
 }
 
-# The three scales of detail (cycles around the sphere) and what each adds.
-BROAD, MEDIUM, GRAIN = 3.4, 11.0, 30.0
+BROAD = 2.6  # size of the banks (cycles across the ceiling)
 FLATTEN = 2.0  # how far the cloud ceiling is stretched overall
 STREAK = 2.2  # banks are this much longer along the wind than across it
-RELIEF = 0.05  # how far up (radians) a cloud is compared with itself to find tops and bases
-DAB_SCALE = np.array((14.0, 44.0, 14.0))  # brush dabs per radian: wide and low
-DAB_SWAY = 0.05  # how much the dabs bend
-DAB_TONE = 0.06  # how much one dab's mix differs from the next
-DAB_LAYERS = (1.0, 1.7, 2.6)  # dab layers laid over each other, by fineness
-UNDER = 0.25  # share of the smooth under-painting left showing
-HALO, VEIL = 0.30, 0.42  # strength of the glow round a bank and of the high veils
+RELIEF = 0.04  # how far up (radians) a cloud is compared with itself to find tops and bases
+OCTAVES = 6  # layers of detail in a bank, down to wisps a few pixels wide
+WARP = 0.55  # how far the air drags the banks out of shape
+HALO, VEIL = 0.45, 0.55  # strength of the glow round a bank and of the high veils
 
 F0, R0, UP = np.array((0.0, 0.0, -1.0)), np.array((1.0, 0.0, 0.0)), np.array((0.0, 1.0, 0.0))
 # face: (forward, right, up) of the image, seen from inside the cube
@@ -88,39 +80,50 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
+def fbm(p, freq, grid, octaves):
+    """Layered noise 0..1: each octave twice as fine and half as strong."""
+    total, amp, norm = 0, 1.0, 0.0
+    for k in range(octaves):
+        total = total + noise(p + 17.0 * k, freq * 2 ** k, grid) * amp
+        norm += amp
+        amp *= 0.5
+    return total / norm
+
+
 def cloud_field(dirs, look, grids):
-    """Cloud thickness 0..1 in directions dirs: heaped banks on a flat ceiling."""
+    """Banks, their glow and the high veils (each 0..1) in directions dirs."""
     g1, g2, g3 = grids
     y = dirs[..., 1]
     # a flat ceiling above the viewer, so banks bunch and thin towards the horizon
     h = np.maximum(y, 0.0) + 0.16
     px, pz = dirs[..., 0] / h, dirs[..., 2] / h
     plane = np.stack(((px * 0.8 + pz * 0.6) / STREAK, np.zeros_like(y), pz * 0.8 - px * 0.6), -1) / FLATTEN
-    bend = noise(plane + 31.0, MEDIUM * 0.5, g3) - 0.5
-    plane = plane + np.stack((bend, np.zeros_like(y), -bend), -1) * 0.10
-    broad = noise(plane, BROAD, g1)
-    # billows: the medium scale folded, so the banks' edges heap up in lobes
-    billow = 1 - np.abs(noise(plane, MEDIUM, g2) * 2 - 1)
-    field = broad * 0.70 + billow * 0.30
+    # the air drags the banks out: bend the ceiling by a slow noise, twice
+    bend = np.stack((fbm(plane + 31.0, BROAD * 0.7, g3, 3), np.zeros_like(y), fbm(plane + 47.0, BROAD * 0.7, g3, 3)), -1) - 0.5
+    plane = plane + bend * WARP
+    field = fbm(plane, BROAD, g1, OCTAVES)
     cover = look["cover"]
-    lift = smooth(0.0, 0.10, y)
-    banks = smooth(1 - cover - 0.04, 1 - cover + 0.20, field) * lift
-    # the glow a bank throws into the air around it
-    halo = smooth(1 - cover - 0.30, 1 - cover + 0.10, field) * lift
-    # high veils: long thin strokes far above the banks
-    veil_plane = np.stack((plane[..., 0] * 0.35, plane[..., 1], plane[..., 2] * 2.4), -1) + bend[..., None] * 0.5
-    veil = smooth(0.62, 0.95, 1 - np.abs(noise(veil_plane + 57.0, MEDIUM * 0.7, g1) * 2 - 1)) * smooth(0.05, 0.35, y)
+    lift = smooth(0.0, 0.12, y)
+    mid = 0.5 + (0.5 - cover) * 0.45  # fbm gathers round 0.5
+    banks = smooth(mid - 0.02, mid + 0.20, field) * lift
+    halo = smooth(mid - 0.16, mid + 0.10, field) * lift
+    # high veils: long fine threads far above the banks
+    veil_plane = np.stack((plane[..., 0] * 0.3, plane[..., 1], plane[..., 2] * 2.2), -1) + bend * 0.6
+    threads = 1 - np.abs(fbm(veil_plane + 57.0, BROAD * 1.6, g2, OCTAVES) * 2 - 1)
+    veil = smooth(0.80, 0.99, threads) * smooth(0.04, 0.40, y)
     return banks, halo, veil
 
 
-def under_paint(dirs, look, grids):
-    """The picture before the brush: sky, and clouds with light tops and grey bases."""
-    col = {k: np.array(look[k], float) for k in ("zenith", "horizon", "bank", "smoke")}
+def paint(dirs, look):
+    """Colour (..., 3) of the sky in unit directions dirs."""
+    grids = tuple(lattice(look["seed"] + k) for k in range(3))
+    col = {k: np.array(look[k], float) for k in ("zenith", "horizon", "bank", "smoke", "glow")}
     y = dirs[..., 1]
     t = np.clip(np.arcsin(np.clip(y, -1, 1)) / (np.pi / 2), 0, 1) ** 0.6
     img = col["horizon"] * (1 - t[..., None]) + col["zenith"] * t[..., None]
     cloud, halo, veil = cloud_field(dirs, look, grids)
-    img = img + (col["bank"] - img) * (np.maximum(halo * HALO, veil * VEIL) * (1 - cloud))[..., None]
+    # the air shines round the banks and along the veils
+    img = img + (col["glow"] - img) * (np.maximum(halo * HALO, veil * VEIL) * (1 - cloud))[..., None]
     # form without a sun: compare with the cloud a little higher up. Where it
     # thins upwards this is a top plane (lightest); where it thickens, an
     # underside (darkest). Rule 1 of the texture standard, and no light direction.
@@ -128,59 +131,12 @@ def under_paint(dirs, look, grids):
     higher = dirs + tangent * RELIEF
     higher /= np.linalg.norm(higher, axis=-1, keepdims=True)
     slope = cloud - cloud_field(higher, look, grids)[0]  # > 0 on tops, < 0 on bases
-    light = np.clip(0.62 + slope * 1.3 + (cloud - 0.5) * 0.25, 0.12, 1)
+    light = np.clip(0.66 + slope * 1.1 + (cloud - 0.5) * 0.2, 0.2, 1)
     body = col["smoke"][None, None, :] * (1 - light[..., None]) + col["bank"][None, None, :] * light[..., None]
-    img = img + (body - img) * smooth(0.02, 0.45, cloud)[..., None]
-    return np.where((y < 0)[..., None], col["horizon"], img)
-
-
-def dabs(dirs, look, layer):
-    """For every direction, the centre of the brush dab that covers it, the
-    dab's own random number and how near the dab's edge it is (0 at the rim)."""
-    rng = np.random.default_rng(look["seed"] + 50 + layer)
-    scale = DAB_SCALE * DAB_LAYERS[layer]
-    jitter = rng.random((32, 32, 32, 3))
-    tone = rng.random((32, 32, 32))
-    # dabs bend with the hand: shift the lookup by a slow noise
-    g = lattice(look["seed"] + 51)
-    sway = np.stack((noise(dirs, 5.0, g), noise(dirs + 7.0, 5.0, g), noise(dirs + 13.0, 5.0, g)), -1) - 0.5
-    q = (dirs + sway * DAB_SWAY) * scale + 64.0 + 7.3 * layer
-    base = np.floor(q).astype(int)
-    best = np.full(dirs.shape[:-1], 1e9)
-    second = np.full(dirs.shape[:-1], 1e9)
-    centre = np.zeros_like(dirs)
-    rnd = np.zeros(dirs.shape[:-1])
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                cell = base + np.array((dx, dy, dz))
-                ix, iy, iz = cell[..., 0] % 32, cell[..., 1] % 32, cell[..., 2] % 32
-                pt = cell + jitter[ix, iy, iz]
-                d = ((pt - q) ** 2).sum(-1)
-                closer = d < best
-                second = np.where(closer, best, np.minimum(second, d))
-                best = np.where(closer, d, best)
-                centre = np.where(closer[..., None], pt, centre)
-                rnd = np.where(closer, tone[ix, iy, iz], rnd)
-    c = (centre - 64.0 - 7.3 * layer) / scale
-    c /= np.linalg.norm(c, axis=-1, keepdims=True)
-    return c, rnd, np.sqrt(second) - np.sqrt(best)
-
-
-def paint(dirs, look):
-    """Colour (..., 3) of the sky in unit directions dirs, laid in oil dabs."""
-    grids = tuple(lattice(look["seed"] + k) for k in range(3))
-    # the under-painting stays visible through the brushwork; over it go
-    # layers of dabs that cross each other, each dab one loaded brush: the
-    # under-painting's colour at its centre, mixed a little differently every time
-    img = under_paint(dirs, look, grids) * UNDER
-    for layer in range(len(DAB_LAYERS)):
-        centre, rnd, _ = dabs(dirs, look, layer)
-        img = img + under_paint(centre, look, grids) * (1 + (rnd - 0.5)[..., None] * DAB_TONE) * (1 - UNDER) / len(DAB_LAYERS)
-    # one fine grain: bristle lines along the stroke
-    bristle = noise(dirs * np.array((1.0, 9.0, 1.0)), GRAIN, lattice(look["seed"] + 60)) - 0.5
-    img = img * (1 + bristle[..., None] * 0.05)
-    img = np.where((dirs[..., 1] < 0)[..., None], np.array(look["horizon"], float), img)
+    # thin edges let the sky through, so a bank melts into the air
+    img = img + (body - img) * (smooth(0.0, 0.7, cloud) * 0.92)[..., None]
+    img = np.where((y < 0)[..., None], col["horizon"], img)
+    img += np.random.default_rng(1).uniform(-0.5, 0.5, img.shape)  # dither against banding
     return np.minimum(img, LIGHTEST)
 
 
