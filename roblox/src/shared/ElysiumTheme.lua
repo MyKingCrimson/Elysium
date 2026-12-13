@@ -225,9 +225,9 @@ UI.Sky = {
 	-- own Sky textures. Vellum: pale warm grey. Slate: a faint greyed blue.
 	-- Smoke: darker grey.
 	Skyboxes = {
-		Vellum = { Side = "", Up = "", Down = "" },
-		Slate = { Side = "", Up = "", Down = "" },
-		Smoke = { Side = "", Up = "", Down = "" },
+		Vellum = { Side = "rbxassetid://81666856286129", Up = "rbxassetid://78626808282605", Down = "rbxassetid://132500504397872" },
+		Slate = { Side = "rbxassetid://85348985776867", Up = "rbxassetid://85217448171980", Down = "rbxassetid://140716050984152" },
+		Smoke = { Side = "rbxassetid://86474962319421", Up = "rbxassetid://113737208575045", Down = "rbxassetid://115526876618236" },
 	},
 	-- What each season does to the sky, in order spring, summer, autumn, winter.
 	-- Bright multiplies the light; Density, Haze and Saturation are added;
