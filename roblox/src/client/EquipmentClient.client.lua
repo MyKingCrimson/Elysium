@@ -33,6 +33,8 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local EQ = require(ReplicatedStorage:WaitForChild("EquipmentData"))
 local BODY = require(ReplicatedStorage:WaitForChild("BodyData"))
+local LIMB = require(ReplicatedStorage:WaitForChild("LimbData")) -- [ElysiumFight] limb condition in the Body tab
+local LIMB_WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local RACES = require(ReplicatedStorage:WaitForChild("RaceData"))
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local Preview = require(ReplicatedStorage:WaitForChild("CharacterPreview"))
@@ -138,6 +140,13 @@ for i, name in ipairs({ "Equipment", "Body" }) do
 	tabButtons[name] = b
 end
 local rbCap = UI.keycap("RB", { LayoutOrder = 9, Visible = false, Parent = tabRow })
+-- [ElysiumFight] opens the fighting style picker (StyleClient)
+tabRow.Size = UDim2.fromOffset(680, 40)
+UI.button("Fighting styles", function()
+	local sc = player.PlayerScripts:FindFirstChild("StyleClient")
+	local hook = sc and sc:FindFirstChild("ToggleStyles")
+	if hook then hook:Fire() end
+end, { LayoutOrder = 10, Size = UDim2.fromOffset(180, 38), Parent = tabRow }, "ghost")
 local whoLabel = UI.text("Label", "", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -96, 0, 38),
@@ -496,7 +505,7 @@ for i, r in ipairs(BODY.Regions) do
 	local count = UI.text("Number", "", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(60, 18),
+		Size = UDim2.fromOffset(150, 18), -- [ElysiumFight] room for the condition word
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = C.Muted,
 		TextSize = 12,
@@ -762,6 +771,12 @@ local function paintRegionButtons()
 		local used = 0
 		for _ in pairs(body[id] or {}) do used += 1 end
 		rb.count.Text = ("%d / %d"):format(used, #r.slots)
+		do -- [ElysiumFight] limb condition next to the slot count
+			local cond = LIMB.describe(player.Character, id)
+			if cond and cond.cond.id ~= "healthy" then
+				rb.count.Text = ('<font color="#%s">%s</font>   %s'):format(cond.cond.color:ToHex(), string.upper(cond.cond.word), rb.count.Text)
+			end
+		end
 		rb.label.TextColor3 = id == selectedRegion and C.AccentHi or C.Ink
 		local stroke = rb.button:FindFirstChildOfClass("UIStroke")
 		if stroke then stroke.Color = id == selectedRegion and C.Accent or C.Line end
@@ -784,6 +799,29 @@ local function renderRegionDetail()
 	add(UI.text("Title", r.name, { TextSize = 34, Size = UDim2.new(1, 0, 0, 40) }))
 	if r.desc ~= "" then
 		add(UI.text("Small", r.desc, { FontFace = UI.Font.BodyItalic, TextColor3 = C.Muted, TextWrapped = true, Size = UDim2.new(1, 0, 0, 22) }))
+	end
+	do -- [ElysiumFight] condition of this region (limb damage)
+		local ch = player.Character
+		local held = ch and LIMB_WEAPONS[ch:GetAttribute("Weapon") or ""]
+		local cond = LIMB.describe(ch, r.id, held and held.TwoHanded == true)
+		if cond then
+			add(UI.divider({ Size = UDim2.new(1, 0, 0, 14) }, { align = "left" }))
+			local head = add(UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) }))
+			UI.text("Label", "Condition", { Size = UDim2.new(0.5, 0, 1, 0), Parent = head })
+			UI.text("Label", cond.cond.word .. ("  %d / %d"):format(cond.hp, LIMB.CFG.MaxHP), {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = cond.cond.color, Parent = head,
+			})
+			local barBack = add(UI.new("Frame", { Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = C.Black, BorderSizePixel = 0 }))
+			UI.stroke(barBack, C.Line)
+			UI.new("Frame", { Size = UDim2.new(math.clamp(cond.hp / LIMB.CFG.MaxHP, 0, 1), 0, 1, 0), BackgroundColor3 = cond.cond.color, BorderSizePixel = 0, Parent = barBack })
+			if #cond.lines == 0 then
+				add(UI.text("Small", "No lasting harm.", { FontFace = UI.Font.BodyItalic, TextColor3 = C.Muted, Size = UDim2.new(1, 0, 0, 20) }))
+			end
+			for _, line in ipairs(cond.lines) do
+				add(UI.text("Small", "·  " .. line, { TextSize = 13, Size = UDim2.new(1, 0, 0, 18) }))
+			end
+		end
 	end
 	add(UI.divider({ Size = UDim2.new(1, 0, 0, 14) }, { align = "left" }))
 	add(UI.text("Label", "Upgrade slots", { Size = UDim2.new(1, 0, 0, 20) }))
@@ -853,6 +891,11 @@ local function regionTints()
 			local u = BODY.Upgrades[e.id]
 			if u then map[regionId] = u.tint or BODY.CFG.Installed break end
 		end
+	end
+	-- [ElysiumFight] hurt regions glow in their condition colour (over upgrades)
+	for _, id in ipairs(LIMB.Regions) do
+		local cond = LIMB.describe(player.Character, id)
+		if cond and cond.cond.id ~= "healthy" then map[id] = cond.cond.color end
 	end
 	return map
 end
@@ -1363,6 +1406,26 @@ local hook = Instance.new("BindableEvent")
 hook.Name = "ToggleEquipment"
 hook.Parent = script
 hook.Event:Connect(function() setOpen(not isOpen) end)
+
+-- [ElysiumFight] the Body tab follows limb damage live (at most twice a second)
+do
+	local pending = false
+	local function watchLimbs(char)
+		char.AttributeChanged:Connect(function(name)
+			if not isOpen or pending then return end
+			if name:sub(1, 5) ~= "Limb_" and name:sub(1, 11) ~= "LimbBroken_" then return end
+			pending = true
+			task.delay(0.5, function()
+				pending = false
+				if not isOpen then return end
+				if tab == "Body" then renderRegionDetail() else paintRegionButtons() end
+				if pv then pv:setRegionTints(regionTints()) end
+			end)
+		end)
+	end
+	player.CharacterAdded:Connect(watchLimbs)
+	if player.Character then watchLimbs(player.Character) end
+end
 
 -- touch: a Gear button beside Bag and Menu (top right)
 local touchRoot, touchGui = UI.screen("ElysiumEquipTouch", 12)
