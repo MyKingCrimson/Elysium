@@ -224,6 +224,19 @@ function Clips.measure(clip, wdef, rig)
 	return res
 end
 
+-- The lowest the weapon's point gets from the strike to the end of the clip
+-- (studs, root space: the ground is at -Keying.FloorDepth).
+function Clips.lowest(clip, wdef, rig)
+	rig = rig or KIN.stockRig(1)
+	if not clip.marks.HitStart then return 0 end
+	local scratch, low = {}, 0
+	for f = clip.marks.HitStart, clip.len - 1 do
+		local _, tip = strikerAt(clip, f, rig, wdef, clip.src, scratch)
+		if tip and tip.Y < low then low = tip.Y end
+	end
+	return low
+end
+
 -- Turns the weapon about its own axis so the cutting edge leads through the
 -- active frames (writes clip.roll).
 local function solveEdge(clip, wdef, rig)
@@ -449,6 +462,58 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	return first, best
 end
 
+-- Keeps the weapon out of the ground. From the strike onward, any key whose
+-- point sinks below the floor has its wrist (then its elbow) eased up, a few
+-- degrees at a time, until the point rests on the floor. Returns how many keys
+-- were lifted.
+local function solveFloor(clip, wdef, rig)
+	local K = CFG.Keying
+	local floorY = -K.FloorDepth * (rig.scale or 1) + K.FloorClear
+	local left = clip.src == "L"
+	local joints = { left and "LW" or "RW", left and "LE" or "RE" }
+	local scratch = {}
+	local lifted = 0
+	local function tipY(f)
+		local _, tip = strikerAt(clip, f, rig, wdef, clip.src, scratch)
+		return tip and tip.Y or 0
+	end
+	for i, key in ipairs(clip.keys) do
+		if key.f >= clip.marks.HitStart and i < #clip.keys and tipY(key.f) < floorY then
+			-- the key gets its own pose table, so a pose shared with another clip is not changed
+			local pose = {}
+			for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
+			key.pose = pose
+			local used = {}
+			for _ = 1, K.FloorSteps do
+				local y = tipY(key.f)
+				if y >= floorY then break end
+				local bestGain, bestJoint, bestAxis, bestDir = 0.01, nil, nil, nil
+				for _, joint in ipairs(joints) do
+					local v = pose[joint]
+					if not v then v = { 0, 0, 0 } pose[joint] = v end
+					for axis = 1, 3 do
+						for _, dir in ipairs({ 1, -1 }) do
+							local id = joint .. axis
+							if math.abs((used[id] or 0) + dir * K.FloorStep) <= K.FloorMax then
+								v[axis] += dir * K.FloorStep
+								local gain = tipY(key.f) - y
+								v[axis] -= dir * K.FloorStep
+								if gain > bestGain then bestGain, bestJoint, bestAxis, bestDir = gain, joint, axis, dir end
+							end
+						end
+					end
+				end
+				if not bestJoint then break end
+				pose[bestJoint][bestAxis] += bestDir * K.FloorStep
+				local id = bestJoint .. bestAxis
+				used[id] = (used[id] or 0) + bestDir * K.FloorStep
+			end
+			lifted += 1
+		end
+	end
+	return lifted
+end
+
 -- Builds the clip of one attack.
 --   move: { id, kind, type, src, f = { startup, active, recovery }, wind, hit, follow,
 --           pre = { { at, pose } }, post = { { at, pose } }, lunge, lungeFrom, retreat,
@@ -575,6 +640,11 @@ function Clips.bake(move, guard, wdef)
 		elseif w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and clip.src ~= "Butt" then
 			clip.fix.roll = solveEdge(clip, w, rig)
 		end
+	end
+	-- and nothing is driven into the ground
+	if wdef and clip.kind ~= "air" and (clip.src == nil or clip.src == "R" or clip.src == "L") then
+		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
+		clip.fix.floor = solveFloor(clip, w, KIN.stockRig(1))
 	end
 	return clip
 end
