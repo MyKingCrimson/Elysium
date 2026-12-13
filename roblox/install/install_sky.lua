@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",{1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
+put(RS,"ElysiumTheme","ModuleScript",{2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -236,9 +236,9 @@ UI.Sky = {
 	-- own Sky textures. Vellum: pale warm grey. Slate: a faint greyed blue.
 	-- Smoke: darker grey.
 	Skyboxes = {
-		Vellum = { Side = "rbxassetid://81666856286129", Up = "rbxassetid://78626808282605", Down = "rbxassetid://132500504397872" },
-		Slate = { Side = "rbxassetid://85348985776867", Up = "rbxassetid://85217448171980", Down = "rbxassetid://140716050984152" },
-		Smoke = { Side = "rbxassetid://86474962319421", Up = "rbxassetid://113737208575045", Down = "rbxassetid://115526876618236" },
+		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://114780793271978", Dn = "rbxassetid://116622637386225" },
+		Slate = { Lf = "rbxassetid://125769752360920", Bk = "rbxassetid://111187681390946", Rt = "rbxassetid://140296596473700", Ft = "rbxassetid://101193234249147", Up = "rbxassetid://94087527669467", Dn = "rbxassetid://83352597917581" },
+		Smoke = { Lf = "rbxassetid://91058466025558", Bk = "rbxassetid://126771561459044", Rt = "rbxassetid://111648493345701", Ft = "rbxassetid://136260416189714", Up = "rbxassetid://94210599776388", Dn = "rbxassetid://83131524794809" },
 	},
 	-- What each season does to the sky, in order spring, summer, autumn, winter.
 	-- Bright multiplies the light; Density, Haze and Saturation are added;
@@ -692,7 +692,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -789,6 +789,8 @@ local CFG = {
 		MinHeight = 0.25, -- direction.Y below which none start
 		Cone = 55, -- degrees from the view direction in which they appear
 	},
+	-- The painted sky turns slowly about the vertical, so its clouds drift.
+	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
@@ -1464,6 +1466,7 @@ end
 local contributions = {} -- [name] = { Density, Haze, Offset, Color, Glare }
 local flashLevel = 0
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
+local skyDrift = 0 -- degrees the skybox is turned
 local started = false
 local skyObj, atmo, clouds, grade
 local lastPhase = 0
@@ -1514,9 +1517,11 @@ end
 -- The season's skybox. It changes at 06:00, under the dawn fog.
 local function applySeasonSkybox(season)
 	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
-	if not box or box.Side == "" then return end
-	skyObj.SkyboxBk, skyObj.SkyboxFt, skyObj.SkyboxLf, skyObj.SkyboxRt = box.Side, box.Side, box.Side, box.Side
-	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Down
+	if not box or box.Up == "" then return end
+	-- a set with one Side image (a plain gradient) uses it on all four sides
+	local side = box.Side
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf or side, box.Bk or side, box.Rt or side, box.Ft or side
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or box.Down
 end
 
 local function buildBodies()
@@ -1646,6 +1651,12 @@ local function step(dt)
 		applySeasonSkybox(st.season)
 	end
 	local season = seasonLook(st)
+	-- from server time, so every player sees the same sky
+	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
+	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
+		skyDrift = drift
+		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
+	end
 	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
 	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
 	stepStars(cam, dt, starLevel, st.yearFraction)

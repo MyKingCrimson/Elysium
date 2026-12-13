@@ -507,6 +507,8 @@ local CFG = {
 		MinHeight = 0.25, -- direction.Y below which none start
 		Cone = 55, -- degrees from the view direction in which they appear
 	},
+	-- The painted sky turns slowly about the vertical, so its clouds drift.
+	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
@@ -1182,6 +1184,7 @@ end
 local contributions = {} -- [name] = { Density, Haze, Offset, Color, Glare }
 local flashLevel = 0
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
+local skyDrift = 0 -- degrees the skybox is turned
 local started = false
 local skyObj, atmo, clouds, grade
 local lastPhase = 0
@@ -1232,9 +1235,11 @@ end
 -- The season's skybox. It changes at 06:00, under the dawn fog.
 local function applySeasonSkybox(season)
 	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
-	if not box or box.Side == "" then return end
-	skyObj.SkyboxBk, skyObj.SkyboxFt, skyObj.SkyboxLf, skyObj.SkyboxRt = box.Side, box.Side, box.Side, box.Side
-	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Down
+	if not box or box.Up == "" then return end
+	-- a set with one Side image (a plain gradient) uses it on all four sides
+	local side = box.Side
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf or side, box.Bk or side, box.Rt or side, box.Ft or side
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or box.Down
 end
 
 local function buildBodies()
@@ -1364,6 +1369,12 @@ local function step(dt)
 		applySeasonSkybox(st.season)
 	end
 	local season = seasonLook(st)
+	-- from server time, so every player sees the same sky
+	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
+	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
+		skyDrift = drift
+		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
+	end
 	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
 	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
 	stepStars(cam, dt, starLevel, st.yearFraction)
