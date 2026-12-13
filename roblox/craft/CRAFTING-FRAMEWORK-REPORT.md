@@ -2,7 +2,18 @@
 
 Report for the crafting framework task (Dec 13 2026). Everything below is in the repo and in
 `roblox/install/install_craft.lua` (plus a rebuilt `install_admin.lua`). It has been tested offline
-with the Luau CLI (`offline-tests/`, 26 of 26 checks pass) but **not yet in Studio**.
+with the Luau CLI (`offline-tests/`, 26 of 26 checks pass) and in Studio (see below).
+
+## Studio test (Dec 13 2026, Elysium Playtest)
+Installed `install_craft.lua` + `install_admin.lua` (backup first: `Elysium Playtest.before-crafting-framework.rbxl`), then played:
+- Workbench book opens; component discovery toasts ("3 new recipes learned") and New badges work.
+- Rhythm single craft runs end to end (12 s at difficulty 1), server scores it, grade reveal shows; with a full pack the item goes to the collection box.
+- Bulk craft: materials taken per item, progress panel, grades per item, cancel refunds the item in progress.
+- Furnace: Copper bar single craft with the heat/quench forge minigame works.
+- No server or client errors.
+- Fixed during the test: result screen text overlapped the Continue button; Copper bar said "made at the crimson forge"; collection box count and progress bar went stale; toasts sat behind the book; the tailor stood in the furnace's working spot; opening a station of another skill kept showing the last recipe; the assembling item now shows as a faint ghost before notes land.
+- Not exercised live: AFK cutoff (offline tested), scrolls, NPC dialogue, quests, Mythic rolls, gamepad/touch.
+
 
 ## What was built, per phase
 

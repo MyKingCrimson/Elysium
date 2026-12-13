@@ -1071,7 +1071,9 @@ function W.buildSmithy(entry)
 		local n = 0
 		for npcId, T in pairs(RC.Teachers) do
 			if T.besideSmithy and T.anchor == entry.anchor then
-				W.buildTeacher(npcId, T, face * CFrame.new(-9 - n * 4, 0.4, -6) * CFrame.Angles(0, math.pi, 0), m)
+				-- between the supplier (x 0) and the workbench (x 9), clear of the stations' working spots
+				local spots = { 4.5, -5.5, -9.5 }
+				W.buildTeacher(npcId, T, face * CFrame.new(spots[n + 1] or (-9.5 - (n - 2) * 3), 0.4, -6.5) * CFrame.Angles(0, math.pi, 0), m)
 				n += 1
 			end
 		end

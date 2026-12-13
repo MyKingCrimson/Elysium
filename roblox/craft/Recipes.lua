@@ -158,7 +158,13 @@ local SMELT_STATIONS = {}
 for kind, st in pairs(C.Smithing.Stations) do
 	if st.does == "smelt" then table.insert(SMELT_STATIONS, kind) end
 end
-table.sort(SMELT_STATIONS)
+-- ordinary furnaces first, so a recipe's default station is never the special forge
+local SMELT_ORDER = { Furnace = 1, GreatFurnace = 2 }
+table.sort(SMELT_STATIONS, function(a, b)
+	local oa, ob = SMELT_ORDER[a] or 9, SMELT_ORDER[b] or 9
+	if oa ~= ob then return oa < ob end
+	return a < b
+end)
 
 local FORGE_CAT = {
 	Pickaxe = "Tools", Hammer = "Tools", Hatchet = "Tools",

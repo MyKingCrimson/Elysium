@@ -273,7 +273,7 @@ function VP:reveal(frac)
 	local show = math.floor(frac * n + 0.0001)
 	if frac > 0 and show == 0 then show = 1 end
 	for i, e in ipairs(self.parts) do
-		e.part.Transparency = i <= show and e.t or 1
+		e.part.Transparency = i <= show and e.t or math.max(e.t, 0.88) -- unbuilt parts stay a faint ghost
 	end
 end
 

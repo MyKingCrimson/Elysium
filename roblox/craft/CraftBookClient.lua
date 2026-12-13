@@ -85,6 +85,7 @@ end
 ---------------------------------------------------------------------------
 local toastStack = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(620, 400), BackgroundTransparency = 1, Parent = root })
 UI.list(toastStack, 8, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center)
+toastStack.ZIndex = 50 -- above the book window
 local function toast(title, body, color, seconds)
 	local t = UI.panel({ Size = UDim2.fromOffset(560, body and 66 or 44), Parent = toastStack })
 	UI.text("Subheading", title, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -32, 0, 26), TextColor3 = color or UI.Color.Accent, Parent = t })
@@ -195,6 +196,13 @@ local tTitle = UI.text("Label", "", { Position = UDim2.fromOffset(12, 8), Size =
 local tInfo = UI.text("Caption", "", { Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 14), Parent = tracker })
 local tBar = UI.bar(UI.Color.Accent, 6, { Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -24, 0, 6), Parent = tracker })
 local tResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(130, 26), Visible = false, Parent = tracker }, "primary")
+-- progress bars are set directly (the shared bar's chip and tweens are for health and lag behind here)
+local function setBar(b, f)
+	f = math.clamp(f, 0, 1)
+	b.fill.Size = UDim2.fromScale(f, 1)
+	local chip = b.frame:FindFirstChild("Chip")
+	if chip then chip.Size = UDim2.fromScale(f, 1) end
+end
 
 ---------------------------------------------------------------------------
 -- Book contents
@@ -403,10 +411,11 @@ showRecipe = function(rec)
 	local diff = Recipes.difficulty(rec, lvl, gem)
 	local secs = Recipes.minigameSeconds(rec, lvl, gem)
 	local mg = rec.minigame == "rhythm" and "rhythm minigame" or (rec.minigame == "smelt" and "heat and quench" or (rec.minigame == "jewel" and "setting taps" or "heat, hammer, quench"))
-	local st = C.Smithing.Stations[rec.station]
+	local stKind = (station.kind and table.find(rec.stations, station.kind)) and station.kind or rec.station
+	local st = C.Smithing.Stations[stKind]
 	info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
 		(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * R.Bulk.XPShare + 0.5),
-		mg, secs, diff, rec.baseCraftTime, (st and st.name or rec.station):lower())
+		mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
 	-- gem sockets (rings and amulets)
 	if rec.gems then
 		UI.text("Caption", "Set a gem (optional; you must know how to cut it)", { Size = UDim2.new(1, 0, 0, 16), Parent = gemRow })
@@ -426,7 +435,7 @@ showRecipe = function(rec)
 	qtyNote.Text = ("You can make %d"):format(maxCraftable(rec, gem))
 	local why
 	if not stationOk(rec) then
-		why = rec.locked and ("Only at the %s."):format(st and st.name or rec.station) or ("Made at a %s."):format((st and st.name or rec.station):lower())
+		why = rec.locked and ("Only at the %s."):format(st and st.name or rec.station) or ("Made at a %s."):format((st and st.name or stKind):lower())
 	elseif lvl < req then why = ("You need %s %d."):format(rec.skill, req)
 	elseif missing then why = "You're missing materials." end
 	actionNote.Text = why or ""
@@ -467,6 +476,11 @@ local function showSkill(skill)
 			if book.known[rec.id] and stationOk(rec) then pick = rec break end
 		end
 	end
+	if not pick then -- nothing for this station: show a known recipe of this skill, never a stale one
+		for _, rec in ipairs(Recipes.forSkill(skill)) do
+			if book.known[rec.id] then pick = rec break end
+		end
+	end
 	if pick then showRecipe(pick) end
 	if UI.isGamepad() and first then GuiService.SelectedObject = first end
 end
@@ -503,8 +517,8 @@ local function refreshQueue()
 	if queue and queue.cur then
 		curStart, curDur = os.clock() - (queue.cur.elapsed or 0), math.max(0.1, queue.cur.dur or 1)
 	elseif not running then
-		qBar.set(queue and queue.state == "done" and 1 or 0)
-		tBar.set(0)
+		setBar(qBar, queue and queue.state == "done" and 1 or 0)
+		setBar(tBar, 0)
 	end
 	if queue and queue.state == "done" then
 		task.delay(6, function()
@@ -515,15 +529,15 @@ end
 RunService.Heartbeat:Connect(function()
 	if queue and queue.state == "running" and queue.cur then
 		local f = math.clamp((os.clock() - curStart) / curDur, 0, 1)
-		qBar.set(f)
-		tBar.set(f)
+		setBar(qBar, f)
+		setBar(tBar, f)
 	end
 end)
 
 qCancel.Activated:Connect(function()
 	if queue and queue.state == "running" then
 		local ok, left = craftRemote:InvokeServer("BulkCancel")
-		if ok then toast("Bulk craft cancelled", ("%d unstarted item%s refunded."):format(left or 0, left == 1 and "" or "s"), UI.Color.Ink) end
+		if ok then toast("Bulk craft cancelled", ("The item in progress was refunded; %d not started."):format(math.max(0, (left or 1) - 1)), UI.Color.Ink) end
 	else
 		craftRemote:InvokeServer("BulkClear")
 	end
@@ -541,7 +555,7 @@ tResume.Activated:Connect(resume)
 -- Single craft: the minigame, the end screen and the grade reveal
 ---------------------------------------------------------------------------
 local busy = false
-local endScreen = UI.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 520), Visible = false, Parent = root })
+local endScreen = UI.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 570), Visible = false, Parent = root })
 local function reveal(res, rec)
 	clear(endScreen)
 	endScreen.Visible = true
@@ -576,9 +590,9 @@ local function reveal(res, rec)
 	end)
 	local pv = ItemPreview.viewport(endScreen, { position = UDim2.fromOffset(24, 186), size = UDim2.new(1, -48, 0, 200) })
 	pv:set(res.id)
-	local gradeText = UI.text("Hero", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(560, 80),
+	local gradeText = UI.text("Hero", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(560, 80),
 		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
-	local nameText = UI.text("Subheading", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 462), Size = UDim2.fromOffset(560, 24),
+	local nameText = UI.text("Subheading", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 452), Size = UDim2.fromOffset(560, 24),
 		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
 	task.delay(0.25 * #lines + 0.4, function()
 		local g = res.grade
@@ -594,19 +608,19 @@ local function reveal(res, rec)
 		for b = 1, bursts do
 			task.delay(b * 0.15, function()
 				for _ = 1, 14 do
-					local dot = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(8, 8),
+					local dot = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(8, 8),
 						BackgroundColor3 = gradeColor(g), BorderSizePixel = 0, Parent = endScreen })
 					UI.corner(dot, 4)
 					local a = math.random() * math.pi * 2
 					local r = 120 + math.random() * 160 * (idx / 6)
-					UI.tween(dot, 0.8, { Position = UDim2.new(0.5, math.cos(a) * r, 0, 420 + math.sin(a) * r * 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+					UI.tween(dot, 0.8, { Position = UDim2.new(0.5, math.cos(a) * r, 0, 410 + math.sin(a) * r * 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 					Debris:AddItem(dot, 0.85)
 				end
 				sound(R.Sounds.Hit, 1.5 + b * 0.15, 0.2)
 			end)
 		end
 		if g == "Mythic" and not reduce then
-			local ray = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(600, 8),
+			local ray = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 410), Size = UDim2.fromOffset(600, 8),
 				BackgroundColor3 = gradeColor(g), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 0, Parent = endScreen })
 			UI.tween(ray, 2.5, { Rotation = 360, BackgroundTransparency = 1 })
 			Debris:AddItem(ray, 2.6)
@@ -772,6 +786,7 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c)
 			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = gradeColor(b), Parent = root })
 		UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 1, -290), TextTransparency = 1 })
 		Debris:AddItem(t, 1.7)
+		if win.Visible then task.spawn(function() fetch() refreshBox() end) end
 	elseif kind == "AfkWarn" then
 		toast("Bulk crafting stops soon — you're idle", ("Move or press anything within %d s to keep it going."):format(a or 120), UI.Color.Danger, 8)
 		sound(R.Sounds.Warn, 0.7, 0.8)
