@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and base and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if live~=base then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",2302582849,[=====[
+put(RS,"ElysiumTheme","ModuleScript",2360744489,[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -298,6 +298,15 @@ UI.WorldTone = {
 	Low = Color3.fromRGB(20, 17, 15), -- dark end of the ramp
 	High = Color3.fromRGB(233, 227, 217), -- light end of the ramp
 }
+
+-- The world tone as a function: world content that is built while the game
+-- runs passes its colours through this so it matches the toned map.
+function UI.worldTone(color: Color3): Color3
+	local t = UI.WorldTone
+	local h, s, v = color:ToHSV()
+	local value = v * t.Value
+	return Color3.fromHSV(h, s * t.Saturation, value):Lerp(t.Low:Lerp(t.High, value), t.Warm)
+end
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 -- damage number): the style's font and size, ink, and the 1px world halo.
