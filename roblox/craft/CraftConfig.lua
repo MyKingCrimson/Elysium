@@ -92,7 +92,7 @@ C.Components = {
 
 -- Tools the smithy supplier sells for gold, so a new miner can start (proposed).
 -- Every better pickaxe is forged at an anvil.
-C.SupplierTools = { ["Pickaxe_Copper@Common"] = 30 }
+C.SupplierTools = { ["Pickaxe_Copper@Common"] = 30, ["SkinningKnife_Copper@Common"] = 20 } -- [ElysiumSkills] a starter knife so anyone can hunt (proposed)
 
 -- By-products
 C.ByProducts = {
@@ -332,6 +332,10 @@ C.Smithing = {
 			metals = { "Copper", "Silver", "Gold", "Electrum", "Platinum", "Mithral", "Adamantine" }, base = { Ward = 1, Weight = 0.05 } },
 		Amulet = { name = "Amulet", station = "Jeweller", bars = 1, comps = { LeatherStrap = 1 }, lvl = 3, hits = 5, kind = "accessory", slot = "Accessory", gems = true,
 			metals = { "Silver", "Gold", "Electrum", "Platinum", "Mithral" }, base = { Ward = 2, Resolve = 1, Weight = 0.1 } },
+		-- [ElysiumSkills] Hunting's tool: better metal, more parts, faster skinning, more rare parts (SkillConfig.Knives)
+		SkinningKnife = { name = "Skinning Knife", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 1, hits = 4, kind = "tool", tool = "SkinningKnife",
+			icon = "knife", metals = { "Copper", "Iron", "Steel", "ColdIron", "Obsidian", "Mithral", "Adamantine" }, base = { Weight = 0.6 },
+			note = "Skins game for Hunting: better metal gives more parts, faster skinning and more rare parts." },
 		Gem = { name = "Cut", station = "Jeweller", bars = 0, comps = {}, lvl = 0, hits = 3, kind = "material", cut = true, ungraded = true,
 			metals = { "Amethyst", "Sapphire", "Emerald", "Ruby", "Diamond" } },
 	},

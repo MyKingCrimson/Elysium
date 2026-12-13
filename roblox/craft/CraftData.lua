@@ -260,7 +260,7 @@ function D.resolve(id)
 		end
 		def.stats = { Damage = stats.Damage }
 	elseif T.kind == "tool" then
-		def.icon = T.tool == "Pickaxe" and "pick" or (T.tool == "Hammer" and "hammer" or "hatchet")
+		def.icon = T.icon or (T.tool == "Pickaxe" and "pick" or (T.tool == "Hammer" and "hammer" or "hatchet")) -- [ElysiumSkills] T.icon
 		if T.tool == "Pickaxe" then
 			local tier = TOOL_TIER[info.mat]
 			def.craft.tool = "Pickaxe"
