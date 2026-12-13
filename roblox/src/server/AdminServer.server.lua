@@ -1,0 +1,539 @@
+-- Elysium: Ringbearers — admin tools (server)
+-- Put this Script in ServerScriptService, named "AdminServer".
+--
+-- Lets the owner and admins spawn items, horses and NPCs from the admin
+-- menu (F2, AdminClient). Every request is checked here: a player who is not
+-- an admin gets nothing, whatever their client sends.
+--
+-- Admins: anyone in Studio, the place's owner (or rank 254+ in the owning
+-- group), and the user ids in ADMINS below.
+--
+-- Hooks it uses (each is optional; the menu says so if one is missing):
+--   ServerStorage.GiveItem    (GameServer)    give an ItemData item
+--   ServerStorage.SpawnDummy  (CombatServer)  spawn a fighter NPC
+--   ServerStorage.StableAdmin (MountServer)   add a horse to a stable
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+
+local ADMINS = {
+	-- [userId] = true,
+}
+
+local ItemData = require(ReplicatedStorage:WaitForChild("ItemData"))
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local H = require(ReplicatedStorage:WaitForChild("HorseData"))
+local Look = require(ReplicatedStorage:WaitForChild("HorseLook"))
+local template = ReplicatedStorage:WaitForChild("HorseModel")
+
+local remote = ReplicatedStorage:FindFirstChild("AdminRemote") or Instance.new("RemoteFunction")
+remote.Name = "AdminRemote"
+remote.Parent = ReplicatedStorage
+
+local rng = Random.new()
+local TAG = "AdminSpawned"
+local MAX_COUNT = 10
+
+---------------------------------------------------------------------------
+-- Who is an admin
+---------------------------------------------------------------------------
+local adminCache = {}
+local function isAdmin(player)
+	if adminCache[player] ~= nil then return adminCache[player] end
+	local yes = RunService:IsStudio() or ADMINS[player.UserId] == true
+	if not yes then
+		if game.CreatorType == Enum.CreatorType.User then
+			yes = player.UserId == game.CreatorId
+		elseif game.CreatorType == Enum.CreatorType.Group then
+			local ok, rank = pcall(function() return player:GetRankInGroup(game.CreatorId) end)
+			yes = ok and rank >= 254
+		end
+	end
+	adminCache[player] = yes
+	player:SetAttribute("IsAdmin", yes)
+	return yes
+end
+Players.PlayerAdded:Connect(isAdmin)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(isAdmin, p) end
+Players.PlayerRemoving:Connect(function(p) adminCache[p] = nil end)
+
+---------------------------------------------------------------------------
+-- What can be spawned
+---------------------------------------------------------------------------
+local ENTITIES = {
+	{ id = "training", name = "Training Dummy", desc = "Stands at its post and fights back once struck." },
+	{ id = "passive", name = "Punching Bag", desc = "Never moves or attacks. For testing damage and combos." },
+	{ id = "wanderer", name = "Wanderer", desc = "Walks about the area and fights back once struck." },
+	{ id = "bandit", name = "Bandit", desc = "Hostile. Attacks any player who comes near." },
+	{ id = "horse", name = "Loose Horse", desc = "A random rideable horse with no owner." },
+}
+
+---------------------------------------------------------------------------
+-- Optional systems: crafting (gold, forged items) and pets
+---------------------------------------------------------------------------
+local function craftService()
+	local m = game:GetService("ServerScriptService"):FindFirstChild("CraftService")
+	if not m then return nil end
+	local ok, S = pcall(require, m)
+	return ok and S or nil
+end
+
+local function craftConfig()
+	local f = ReplicatedStorage:FindFirstChild("Craft")
+	local m = f and f:FindFirstChild("CraftConfig")
+	if not m then return nil end
+	local ok, C = pcall(require, m)
+	return ok and C or nil
+end
+
+-- Pets are not in the game yet. When they are, a ReplicatedStorage.PetData
+-- module ({ Pets = { [id] = { name, rarity, source, desc } } }) lists them and
+-- ServerStorage.GrantPet:Invoke(player, id) gives one; the menu picks both up.
+local function petData()
+	local m = ReplicatedStorage:FindFirstChild("PetData")
+	if not m then return nil end
+	local ok, P = pcall(require, m)
+	return ok and type(P) == "table" and P or nil
+end
+
+-- Forged items are never listed in ItemData (the combinations resolve on
+-- demand), so the menu builds their ids from the smithing tables.
+local function forgeCatalog()
+	local C = craftConfig()
+	if not (C and C.Smithing and C.Smithing.Types and C.Materials) then return nil end
+	local types, metals, gems = {}, {}, {}
+	local seen = {}
+	for id, T in pairs(C.Smithing.Types) do
+		if not T.cut and T.metals then
+			table.insert(types, { id = id, name = T.name or id })
+			for _, m in ipairs(T.metals) do
+				if not seen[m] and C.Materials[m] then
+					seen[m] = true
+					table.insert(metals, { id = m, name = C.Materials[m].name or m, lvl = C.Materials[m].smith or 0 })
+				end
+			end
+		end
+	end
+	for id, M in pairs(C.Materials) do
+		if M.gem then table.insert(gems, { id = id, name = M.name or id, lvl = M.smith or 0 }) end
+	end
+	table.sort(types, function(a, b) return a.name < b.name end)
+	table.sort(metals, function(a, b) return a.lvl < b.lvl end)
+	table.sort(gems, function(a, b) return a.lvl < b.lvl end)
+	return { types = types, metals = metals, gems = gems, grades = C.Smithing.Grades and C.Smithing.Grades.Order or { "Common" } }
+end
+
+local function currencyList()
+	local list = {}
+	if craftService() then table.insert(list, { id = "Gold", name = "Gold", attr = "Gold", desc = "Market and smithing money." }) end
+	if ServerStorage:FindFirstChild("StableAdmin") then table.insert(list, { id = "Marks", name = "Silver Marks", attr = "Marks", desc = "Spent at the Stablemaster." }) end
+	if ItemData.Items.PathCoin then table.insert(list, { id = "PathCoin", name = "Path Coins", item = true, desc = "Shrine coins, carried in the pack." }) end
+	return list
+end
+
+local function catalog()
+	local items = {}
+	for id, def in pairs(ItemData.Items) do
+		table.insert(items, { id = id, name = def.name or id, kind = def.kind or "material", rarity = def.rarity or "common", stack = def.stack or 1, caption = def.caption,
+			hidden = (def.hidden or def.secret or def.dev or def.boss) and true or nil })
+	end
+	local order = ItemData.KindOrder or {}
+	table.sort(items, function(a, b)
+		local ka, kb = order[a.kind] or 99, order[b.kind] or 99
+		if ka ~= kb then return ka < kb end
+		return a.name < b.name
+	end)
+	local breeds = {}
+	for id, b in pairs(H.Breeds) do table.insert(breeds, { id = id, name = b.name or id }) end
+	table.sort(breeds, function(a, b) return a.name < b.name end)
+	-- iconics the stable can roll, then the ones it never rolls (boss rewards
+	-- such as the Primordial Steed: noRoll, boss, or simply left out of IconicOrder)
+	local iconics, bossMounts, listed = {}, {}, {}
+	for _, id in ipairs(H.IconicOrder) do
+		local I = H.Iconic[id]
+		if I and not I.noRoll and not I.boss then
+			listed[id] = true
+			table.insert(iconics, { id = id, name = I.name, breed = I.breed, desc = I.desc })
+		end
+	end
+	for id, I in pairs(H.Iconic) do
+		if not listed[id] then
+			table.insert(bossMounts, { id = id, name = I.name, breed = I.breed, desc = I.desc, source = I.source or I.bossName })
+		end
+	end
+	table.sort(bossMounts, function(a, b) return a.name < b.name end)
+	local weapons = {}
+	for _, w in ipairs(WEAPONS.Order or {}) do table.insert(weapons, w) end
+	local P = petData()
+	local pets = {}
+	if P then
+		for id, def in pairs(P.Pets or P) do
+			if type(def) == "table" then
+				table.insert(pets, { id = id, name = def.name or id, rarity = def.rarity or "common", source = def.source or def.boss, desc = def.desc })
+			end
+		end
+		table.sort(pets, function(a, b) return a.name < b.name end)
+	end
+	return {
+		items = items,
+		forge = forgeCatalog(),
+		currencies = currencyList(),
+		pets = pets,
+		petHook = ServerStorage:FindFirstChild("GrantPet") ~= nil,
+		bossMounts = bossMounts,
+		breeds = breeds,
+		iconics = iconics,
+		rarities = { "common", "uncommon", "rare", "legendary" },
+		entities = ENTITIES,
+		weapons = weapons,
+		hooks = {
+			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
+			dummy = ServerStorage:FindFirstChild("SpawnDummy") ~= nil,
+			stable = ServerStorage:FindFirstChild("StableAdmin") ~= nil,
+		},
+	}
+end
+
+---------------------------------------------------------------------------
+-- Placement: in front of the admin, on the ground
+---------------------------------------------------------------------------
+local function groundAt(pos, ignore)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(pos + Vector3.new(0, 12, 0), Vector3.new(0, -80, 0), params)
+	return hit and hit.Position or pos
+end
+
+-- the i-th of n spots in an arc in front of the player
+local function spotFor(player, i, n, dist)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return nil end
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if look.Magnitude < 0.1 then look = Vector3.new(0, 0, -1) end
+	look = look.Unit
+	local spread = n > 1 and math.rad(70) or 0
+	local a = n > 1 and (-spread / 2 + spread * (i - 1) / (n - 1)) or 0
+	local dir = CFrame.Angles(0, a, 0):VectorToWorldSpace(look)
+	local pos = groundAt(root.Position + dir * (dist or 9), { player.Character })
+	return pos, look
+end
+
+local function mark(model, player)
+	model:SetAttribute("SpawnedBy", player.UserId)
+	CollectionService:AddTag(model, TAG)
+end
+
+---------------------------------------------------------------------------
+-- Horses: a spawned horse works like a summoned one (E to ride, Space off)
+-- but is not tied to anyone's stable. Anyone can ride it.
+---------------------------------------------------------------------------
+local function nameTag(horse, h)
+	local head = horse:FindFirstChild("Head")
+	if not head then return end
+	local hex = ({ common = "#b9ad95", uncommon = "#7c9c84", rare = "#6f8fa6", legendary = "#c9a14a", unique = "#b07cc6" })[h.rarity]
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HorseTag"
+	gui.Size = UDim2.fromOffset(200, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 70
+	gui.LightInfluence = 0
+	gui.Parent = head
+	local n = Instance.new("TextLabel")
+	n.BackgroundTransparency = 1
+	n.Size = UDim2.new(1, 0, 0, 22)
+	n.FontFace = Font.new(Font.fromEnum(Enum.Font.Garamond).Family, Enum.FontWeight.Bold)
+	n.TextSize = 20
+	n.TextColor3 = Color3.fromHex(hex or "#e8ddc8")
+	n.TextStrokeTransparency = 0.55
+	n.Text = h.name
+	n.Parent = gui
+	local b = Instance.new("TextLabel")
+	b.BackgroundTransparency = 1
+	b.Position = UDim2.fromOffset(0, 21)
+	b.Size = UDim2.new(1, 0, 0, 16)
+	b.FontFace = Font.new(Font.fromEnum(Enum.Font.SourceSans).Family, Enum.FontWeight.SemiBold)
+	b.TextSize = 13
+	b.TextColor3 = Color3.fromHex("#e8ddc8")
+	b.TextStrokeTransparency = 0.6
+	local breed = H.Breeds[h.breed] and H.Breeds[h.breed].name or h.breed
+	b.Text = string.upper((h.iconic and "Iconic · " or "") .. breed .. " · spawned")
+	b.Parent = gui
+end
+
+local function spawnHorse(player, h, pos, look)
+	local stats = H.derive(h)
+	local horse = template:Clone()
+	Look.apply(horse, h.look, h.breed)
+	local scale = horse:GetAttribute("Scale") or 1
+	horse.Name = h.name .. " (spawned)"
+	horse:SetAttribute("HorseId", h.id)
+	horse:SetAttribute("HorseName", h.name)
+	horse:SetAttribute("Rarity", h.rarity)
+	horse:SetAttribute("CanterSpeed", stats.canter)
+	horse:SetAttribute("GallopSpeed", stats.gallop)
+	horse:SetAttribute("StaminaSecs", stats.staminaSecs)
+	horse:SetAttribute("RegenSecs", stats.regenSecs)
+	horse:SetAttribute("AccelTime", stats.accelTime)
+	horse:SetAttribute("TurnRate", stats.turnRate)
+	horse:SetAttribute("Swimmer", stats.swimmer)
+	horse:SetAttribute("Embers", h.look.embers or false)
+	horse:SetAttribute("TurnFalloff", stats.turnFalloff)
+	horse:SetAttribute("BrakeDecel", stats.brake)
+	horse:SetAttribute("DashCooldown", stats.dashCooldown)
+	horse:SetAttribute("Hush", stats.hush)
+	horse:PivotTo(CFrame.lookAt(pos, pos - look) * CFrame.new(0, 3.8 * scale, 0))
+	nameTag(horse, h)
+	mark(horse, player)
+	horse.Parent = workspace
+	CollectionService:AddTag(horse, "ElysiumHorse")
+
+	local hh = horse:FindFirstChildOfClass("Humanoid")
+	if hh then
+		hh.MaxHealth = stats.vitality
+		hh.Health = stats.vitality
+		hh.MaxSlopeAngle = stats.slope
+		hh.WalkSpeed = stats.canter
+		for _, s in ipairs({ Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.Climbing, Enum.HumanoidStateType.Seated }) do
+			hh:SetStateEnabled(s, false)
+		end
+		hh.Died:Connect(function()
+			task.wait(2)
+			horse:Destroy()
+		end)
+	end
+	local root = horse:FindFirstChild("HumanoidRootPart")
+	local seat = horse:FindFirstChild("Saddle Seat")
+	local prompt = horse:FindFirstChild("RidePrompt", true)
+	if prompt then
+		prompt.ObjectText = h.name
+		prompt.Triggered:Connect(function(who)
+			local c = who.Character
+			local ch = c and c:FindFirstChildOfClass("Humanoid")
+			if ch and ch.Health > 0 and seat and not seat.Occupant then seat:Sit(ch) end
+		end)
+	end
+	if seat then
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if prompt then prompt.Enabled = seat.Occupant == nil end
+			local rider = seat.Occupant and Players:GetPlayerFromCharacter(seat.Occupant.Parent)
+			-- whoever rides it drives it
+			pcall(function() root:SetNetworkOwner(rider) end)
+			if not seat.Occupant and hh then hh:Move(Vector3.zero) end
+		end)
+	end
+	pcall(function() root:SetNetworkOwner(nil) end)
+	return horse
+end
+
+local function rollHorse(opts)
+	opts = type(opts) == "table" and opts or {}
+	local o = {}
+	if type(opts.iconic) == "string" and H.Iconic[opts.iconic] then
+		o.rarity = "unique"
+		o.iconic = opts.iconic
+	else
+		if type(opts.rarity) == "string" and H.Rarity[opts.rarity] and opts.rarity ~= "unique" then o.rarity = opts.rarity end
+		if type(opts.breed) == "string" and H.Breeds[opts.breed] then o.breed = opts.breed end
+	end
+	return H.roll(rng, o)
+end
+
+---------------------------------------------------------------------------
+-- Requests
+---------------------------------------------------------------------------
+local function count(n)
+	n = tonumber(n) or 1
+	return math.clamp(math.floor(n), 1, MAX_COUNT)
+end
+
+local handlers = {}
+
+handlers.Catalog = function()
+	return { ok = true, catalog = catalog() }
+end
+
+handlers.GiveItem = function(player, id, n)
+	local def = type(id) == "string" and ItemData.Items[id]
+	if not def then return { ok = false, msg = "No such item." } end
+	local give = ServerStorage:FindFirstChild("GiveItem")
+	if not give then return { ok = false, msg = "The inventory (GameServer) is not running." } end
+	n = math.clamp(math.floor(tonumber(n) or 1), 1, 999)
+	local left = give:Invoke(player, id, n) or 0
+	local got = n - left
+	if got <= 0 then return { ok = false, msg = "Nothing given: your pack is full, or no character is loaded." } end
+	return { ok = true, msg = ("Gave %d × %s%s."):format(got, def.name or id, left > 0 and (" (%d did not fit)"):format(left) or "") }
+end
+
+handlers.SpawnHorse = function(player, opts)
+	opts = type(opts) == "table" and opts or {}
+	local n = count(opts.count)
+	local names = {}
+	for i = 1, n do
+		local pos, look = spotFor(player, i, n, 10)
+		if not pos then return { ok = false, msg = "You have no character." } end
+		local h = rollHorse(opts)
+		spawnHorse(player, h, pos, look)
+		table.insert(names, h.name)
+	end
+	return { ok = true, msg = "Spawned " .. table.concat(names, ", ") .. "." }
+end
+
+handlers.GiveHorse = function(player, opts)
+	local hook = ServerStorage:FindFirstChild("StableAdmin")
+	if not hook then return { ok = false, msg = "The stable has no admin hook yet. Spawned horses still work." } end
+	local h = rollHorse(opts)
+	h.price = 0
+	local ok, res = pcall(function() return hook:Invoke("give", player, h) end)
+	if not ok then return { ok = false, msg = "Stable error: " .. tostring(res) } end
+	if res == false or type(res) == "string" then return { ok = false, msg = type(res) == "string" and res or "The stable refused." } end
+	return { ok = true, msg = ("%s is in your stable."):format(h.name) }
+end
+
+handlers.SpawnEntity = function(player, opts)
+	opts = type(opts) == "table" and opts or {}
+	local kind = opts.kind
+	local n = count(opts.count)
+	if kind == "horse" then
+		return handlers.SpawnHorse(player, { count = n })
+	end
+	local valid = false
+	for _, e in ipairs(ENTITIES) do if e.id == kind then valid = true end end
+	if not valid then return { ok = false, msg = "Unknown entity." } end
+	local hook = ServerStorage:FindFirstChild("SpawnDummy")
+	if not hook then return { ok = false, msg = "Combat (CombatServer) has no SpawnDummy hook." } end
+	local weapon = type(opts.weapon) == "string" and WEAPONS[opts.weapon] and opts.weapon or nil
+	local made = 0
+	for i = 1, n do
+		local pos = spotFor(player, i, n, 12)
+		if not pos then return { ok = false, msg = "You have no character." } end
+		local ok, model = pcall(function()
+			return hook:Invoke(pos + Vector3.new(0, 3, 0), { mode = kind, weapon = weapon, respawn = false })
+		end)
+		if ok and model then
+			mark(model, player)
+			made += 1
+		elseif not ok then
+			warn("Admin spawn:", model)
+		end
+	end
+	if made == 0 then return { ok = false, msg = "Nothing spawned (see the output)." } end
+	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "NPC" or "NPCs") }
+end
+
+handlers.Clear = function(player, mine)
+	local n = 0
+	for _, m in ipairs(CollectionService:GetTagged(TAG)) do
+		if m.Parent and (not mine or m:GetAttribute("SpawnedBy") == player.UserId) then
+			-- never delete a horse someone is still sitting on
+			local seat = m:FindFirstChild("Saddle Seat")
+			if seat and seat.Occupant then
+				seat.Occupant.Sit = false
+				seat.Occupant.Jump = true
+			end
+			m:Destroy()
+			n += 1
+		end
+	end
+	return { ok = true, msg = ("Removed %d spawned %s."):format(n, n == 1 and "thing" or "things") }
+end
+
+-- amount > 0 adds, amount < 0 takes away
+handlers.Currency = function(player, id, amount)
+	amount = math.floor(tonumber(amount) or 0)
+	if amount == 0 then return { ok = false, msg = "Enter an amount." } end
+	amount = math.clamp(amount, -1e9, 1e9)
+	if id == "Gold" then
+		local S = craftService()
+		if not S then return { ok = false, msg = "Crafting (CraftService) is not installed." } end
+		local ok
+		if amount > 0 then ok = S.addGold(player, amount) else ok = S.spendGold(player, math.min(-amount, S.gold(player))) end
+		if not ok then return { ok = false, msg = "No gold purse yet: play a character first." } end
+		return { ok = true, msg = ("%s %d gold. You have %d."):format(amount > 0 and "Added" or "Took", math.abs(amount), S.gold(player)) }
+	elseif id == "Marks" then
+		local hook = ServerStorage:FindFirstChild("StableAdmin")
+		if not hook then return { ok = false, msg = "The stable has no admin hook." } end
+		local ok, res = pcall(function() return hook:Invoke("marks", player, amount) end)
+		if not ok or type(res) ~= "number" then return { ok = false, msg = tostring(ok and res or "Stable error.") } end
+		return { ok = true, msg = ("%s %d Silver Marks. You have %d."):format(amount > 0 and "Added" or "Took", math.abs(amount), res) }
+	elseif id == "PathCoin" then
+		if amount < 0 then return { ok = false, msg = "Path Coins are items: drop them from the pack." } end
+		return handlers.GiveItem(player, "PathCoin", amount)
+	end
+	return { ok = false, msg = "Unknown currency." }
+end
+
+-- a forged item: <Type>_<Metal>[_<Gem>]@<Grade>. ItemData resolves the id or
+-- rejects the combination.
+handlers.GiveForged = function(player, opts)
+	opts = type(opts) == "table" and opts or {}
+	local function word(s) return type(s) == "string" and s:match("^%a+$") end
+	local t, m, g, gr = word(opts.type), word(opts.metal), word(opts.gem), word(opts.grade)
+	if not (t and m and gr) then return { ok = false, msg = "Pick a type, metal and grade." } end
+	local id = t .. "_" .. m .. (g and ("_" .. g) or "") .. "@" .. gr
+	if not ItemData.Items[id] then
+		return { ok = false, msg = ("A %s can't be forged from %s%s."):format(t, m, g and (" with " .. g) or "") }
+	end
+	return handlers.GiveItem(player, id, opts.count)
+end
+
+-- boss and other never-rolled horses go straight into the stable
+handlers.GrantMount = function(player, id)
+	if type(id) ~= "string" or not H.Iconic[id] then return { ok = false, msg = "No such mount." } end
+	local grant = ServerStorage:FindFirstChild("StableGrant")
+	if grant then
+		local ok, res = pcall(function() return grant:Invoke(player, id) end)
+		if not ok then return { ok = false, msg = "Stable error: " .. tostring(res) } end
+		if res ~= true then return { ok = false, msg = tostring(res) } end
+		return { ok = true, msg = ("%s is in your stable."):format(H.Iconic[id].name) }
+	end
+	return handlers.GiveHorse(player, { iconic = id })
+end
+
+handlers.GrantPet = function(player, id)
+	local hook = ServerStorage:FindFirstChild("GrantPet")
+	if not hook then return { ok = false, msg = "Pets are not in the game yet." } end
+	local ok, res = pcall(function() return hook:Invoke(player, id) end)
+	if not ok then return { ok = false, msg = "Pet error: " .. tostring(res) } end
+	if res ~= true then return { ok = false, msg = tostring(res or "Refused.") } end
+	return { ok = true, msg = "Pet granted." }
+end
+
+handlers.Heal = function(player)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return { ok = false, msg = "You have no living character." } end
+	hum.Health = hum.MaxHealth
+	return { ok = true, msg = "Healed." }
+end
+
+local lastCall = {}
+local function invoke(player, action, a, b)
+	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end
+	local fn = type(action) == "string" and handlers[action]
+	if not fn then return { ok = false, msg = "Unknown request." } end
+	local t = os.clock()
+	if action ~= "Catalog" and lastCall[player] and t - lastCall[player] < 0.15 then
+		return { ok = false, msg = "Slow down." }
+	end
+	if action ~= "Catalog" then lastCall[player] = t end
+	local ok, res = pcall(fn, player, a, b)
+	if not ok then
+		warn("AdminServer:", res)
+		return { ok = false, msg = "Error: " .. tostring(res) }
+	end
+	return res
+end
+remote.OnServerInvoke = invoke
+
+-- Test hook: ServerStorage.AdminDebug:Invoke(action, a, b) runs as the first player
+local dbg = ServerStorage:FindFirstChild("AdminDebug") or Instance.new("BindableFunction")
+dbg.Name = "AdminDebug"
+dbg.OnInvoke = function(action, a, b)
+	local p = Players:GetPlayers()[1]
+	if not p then return { ok = false, msg = "no player" } end
+	return invoke(p, action, a, b)
+end
+dbg.Parent = ServerStorage
