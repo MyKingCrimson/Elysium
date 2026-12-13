@@ -13,6 +13,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -55,44 +56,44 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local fade = Instance.new("Frame")
 fade.Size = UDim2.fromScale(1, 1)
-fade.BackgroundColor3 = Color3.new(0, 0, 0)
+fade.BackgroundColor3 = Theme.Color.Abyss
 fade.BackgroundTransparency = 1
 fade.BorderSizePixel = 0
 fade.Parent = gui
 
-local function label(y: number, size: number, font: Enum.Font): TextLabel
+-- text drawn straight on the world: the type style's font and size, ink, and the world halo
+local function label(y: number, kind: string): TextLabel
 	local t = Instance.new("TextLabel")
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
 	t.Position = UDim2.fromScale(0.5, y)
-	t.Size = UDim2.new(0.8, 0, 0, size + 8)
+	t.Size = UDim2.new(0.8, 0, 0, Theme.Type[kind].size + 8)
 	t.BackgroundTransparency = 1
-	t.Font = font
-	t.TextSize = size
-	t.TextColor3 = Color3.fromRGB(242, 230, 204)
-	t.TextStrokeTransparency = 0.6
+	Theme.worldLabel(t, kind)
 	t.TextTransparency = 1
-	t.TextStrokeColor3 = Color3.new(0, 0, 0)
 	t.Text = ""
 	t.Parent = gui
 	return t
 end
-local title = label(0.2, 46, Enum.Font.Garamond)
-local subtitle = label(0.2 + 0.065, 22, Enum.Font.Garamond)
-local status = label(0.86, 20, Enum.Font.Garamond)
-local toastTitle = label(0.74, 30, Enum.Font.Garamond)
-local toastText = label(0.74 + 0.045, 18, Enum.Font.Garamond)
+local title = label(0.2, "RegionTitle")
+local subtitle = label(0.2 + 0.065, "Lede")
+local status = label(0.86, "Small")
+local toastTitle = label(0.74, "Heading")
+local toastText = label(0.74 + 0.045, "Small")
+for _, l in ipairs({ subtitle, status, toastText }) do
+	l.TextColor3 = Theme.Color.Ink -- no plate behind them: ink only
+end
 
 local function tween(obj: Instance, t: number, props: { [string]: any }, style: Enum.EasingStyle?)
-	local tw = TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+	local tw = TweenService:Create(obj, TweenInfo.new(t, style or Theme.Motion.Ease, Enum.EasingDirection.Out), props)
 	tw:Play()
 	return tw
 end
 local function showText(lbl: TextLabel, text: string, t: number)
 	lbl.Text = text
-	tween(lbl, t, { TextTransparency = 0, TextStrokeTransparency = 0.6 })
+	tween(lbl, t, { TextTransparency = 0 })
 end
 local function hideText(lbl: TextLabel, t: number)
-	tween(lbl, t, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	tween(lbl, t, { TextTransparency = 1 })
 end
 
 ---------------------------------------------------------------- the player's own gatehouse doors

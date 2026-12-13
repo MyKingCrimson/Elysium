@@ -192,6 +192,7 @@ A.Joints = {
 	-- used by the movement layer (ReplicatedStorage.Locomotion)
 	N = { "Head", "Neck" }, RA = { "RightFoot", "RightAnkle" },
 	LA = { "LeftFoot", "LeftAnkle" },
+	LW = { "LeftHand", "LeftWrist" },
 }
 
 -- Builds the rotation for one joint from {x, y, z} degrees in parent space.
@@ -335,5 +336,183 @@ A.Swings.FistHeavy = { lunge = 10,
 	wind = { RS = { 10, 0, -8 }, RE = { 120, 0, 0 }, LS = { 55, 0, 12 }, LE = { 115, 0, 0 }, W = { -14, 30, 0 }, R = { -6, 0, 0 }, RK = { -40, 0, 0 }, LK = { -40, 0, 0 }, RH = { 25, 0, 0 }, LH = { 25, 0, 0 } },
 	hit = { RS = { 120, 0, -10 }, RE = { 70, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { 8, -30, 0 }, R = { 4, 0, 0 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } },
 	follow = { RS = { 130, 0, -10 }, RE = { 60, 0, 0 }, LS = { 50, 0, 15 }, LE = { 120, 0, 0 }, W = { 10, -34, 0 }, R = { 5, 0, 0 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } } }
+
+-- STYLE SWINGS --------------------------------------------------------------
+-- Moved here from FightingStyles: the swings of the reverse-grip knife, the
+-- rapier, the spinning staff, the berserker axe and the two extra fist styles.
+-- zone = where the swing lands (LimbData).
+
+-- 1 hammer-fist stab: the fist comes down, the point drives into the collarbone
+A.Swings.Silat1 = { lunge = 7, zone = "high",
+	wind = { RS = { 150, 0, 20 }, RE = { 40, 0, 0 }, RW = { -185, 0, 0 }, LS = { 70, 0, 10 }, LE = { 40, 0, 0 }, W = { 6, -15, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
+	hit = { RS = { 70, 0, -5 }, RE = { 15, 0, 0 }, RW = { -185, 0, 0 }, LS = { 35, 0, -10 }, LE = { 95, 0, 0 }, W = { -18, 12, 0 }, RH = { 25, 0, 0 }, RK = { -32, 0, 0 } },
+	follow = { RS = { 55, 0, -10 }, RE = { 15, 0, 0 }, RW = { -185, 0, 0 }, LS = { 35, 0, -10 }, LE = { 95, 0, 0 }, W = { -22, 14, 0 }, RH = { 25, 0, 0 }, RK = { -32, 0, 0 } } }
+-- 2 hooking slash: the blade rakes across the body from right to left
+A.Swings.Silat2 = { lunge = 6, zone = "mid",
+	wind = { RS = { 80, 0, 75 }, RE = { 55, 0, 0 }, RW = { -185, 0, 0 }, LS = { 55, 0, 15 }, LE = { 75, 0, 0 }, W = { -6, -30, 0 }, RK = { -28, 0, 0 } },
+	hit = { RS = { 85, 0, -45 }, RE = { 25, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -15 }, LE = { 90, 0, 0 }, W = { -10, 32, 0 } },
+	follow = { RS = { 80, 0, -70 }, RE = { 30, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -15 }, LE = { 90, 0, 0 }, W = { -12, 40, 0 } } }
+-- 3 the return: a backhand rip along the same line
+A.Swings.Silat3 = { lunge = 6, zone = "mid",
+	wind = { RS = { 85, 0, -65 }, RE = { 35, 0, 0 }, RW = { -185, 0, 0 }, LS = { 50, 0, 10 }, LE = { 80, 0, 0 }, W = { -8, 38, 0 } },
+	hit = { RS = { 80, 0, 60 }, RE = { 20, 0, 0 }, RW = { -185, 0, 0 }, LS = { 45, 0, -10 }, LE = { 85, 0, 0 }, W = { -10, -30, 0 }, LH = { 20, 0, 0 }, LK = { -25, 0, 0 } },
+	follow = { RS = { 75, 0, 80 }, RE = { 25, 0, 0 }, RW = { -185, 0, 0 }, LS = { 45, 0, -10 }, LE = { 85, 0, 0 }, W = { -10, -38, 0 }, LH = { 20, 0, 0 }, LK = { -25, 0, 0 } } }
+-- 4 elbow strike, the reversed blade trailing behind it
+A.Swings.Silat4 = { lunge = 8, zone = "head",
+	wind = { RS = { 60, 0, 60 }, RE = { 140, 0, 0 }, RW = { -185, 0, 0 }, LS = { 60, 0, 10 }, LE = { 70, 0, 0 }, W = { -4, -35, 0 }, RK = { -30, 0, 0 } },
+	hit = { RS = { 95, 0, -35 }, RE = { 145, 0, 0 }, RW = { -185, 0, 0 }, LS = { 30, 0, -20 }, LE = { 100, 0, 0 }, W = { -12, 38, 0 }, RH = { 22, 0, 0 } },
+	follow = { RS = { 95, 0, -50 }, RE = { 145, 0, 0 }, RW = { -185, 0, 0 }, LS = { 30, 0, -20 }, LE = { 100, 0, 0 }, W = { -14, 45, 0 }, RH = { 22, 0, 0 } } }
+-- 5 FINISHER: chambered side kick (tendangan samping) to the ribs
+A.Swings.SilatKick = { lunge = 4, finisher = true, zone = "mid",
+	wind = { R = { 0, -60, 0 }, RH = { 75, 0, 20 }, RK = { -120, 0, 0 }, LK = { -20, 0, 0 }, W = { 10, 20, 0 }, RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -185, 0, 0 }, LS = { 60, 0, 10 }, LE = { 80, 0, 0 } },
+	hit = { R = { 0, -75, 8 }, RH = { 80, 0, 55 }, RK = { -5, 0, 0 }, LK = { -12, 0, 0 }, W = { 18, 25, -10 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -25 }, LE = { 70, 0, 0 } },
+	follow = { R = { 0, -72, 8 }, RH = { 75, 0, 50 }, RK = { -15, 0, 0 }, LK = { -12, 0, 0 }, W = { 16, 25, -8 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -25 }, LE = { 70, 0, 0 } } }
+-- HEAVY: the left hand traps the arm, then a dropping two-step stab
+A.Swings.SilatHeavy = { lunge = 16, zone = "high",
+	wind = { RS = { 165, 0, 10 }, RE = { 50, 0, 0 }, RW = { -185, 0, 0 }, LS = { 90, 0, 5 }, LE = { 5, 0, 0 }, W = { 12, -25, 0 }, RK = { -15, 0, 0 } },
+	hit = { RS = { 55, 0, 0 }, RE = { 10, 0, 0 }, RW = { -185, 0, 0 }, LS = { 30, 0, -10 }, LE = { 110, 0, 0 }, W = { -28, 18, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LH = { -25, 0, 0 }, LK = { -30, 0, 0 } },
+	follow = { RS = { 40, 0, 0 }, RE = { 10, 0, 0 }, RW = { -185, 0, 0 }, LS = { 25, 0, -10 }, LE = { 115, 0, 0 }, W = { -32, 20, 0 }, R = { -10, 0, 0 }, RH = { 45, 0, 0 }, RK = { -50, 0, 0 }, LH = { -25, 0, 0 }, LK = { -30, 0, 0 } } }
+		
+
+-- 1 estocada: a straight thrust off the extended arm
+A.Swings.Destreza1 = { lunge = 11, zone = "high",
+	wind = { RS = { 80, 0, 10 }, RE = { 35, 0, 0 }, RW = { -110, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 6, 20, 0 }, R = { 0, -25, 0 } },
+	hit = { RS = { 92, 0, 0 }, RE = { 0, 0, 0 }, RW = { -90, 0, 0 }, LS = { -30, 0, -30 }, LE = { 40, 0, 0 }, W = { -8, 25, 0 }, R = { 0, -30, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 }, LH = { -15, 0, 0 } },
+	follow = { RS = { 94, 0, 0 }, RE = { 0, 0, 0 }, RW = { -92, 0, 0 }, LS = { -32, 0, -30 }, LE = { 40, 0, 0 }, W = { -10, 26, 0 }, R = { 0, -30, 0 }, RH = { 30, 0, 0 }, RK = { -25, 0, 0 }, LH = { -15, 0, 0 } } }
+-- 2 tajo: a short cut from the wrist, down and across
+A.Swings.Destreza2 = { lunge = 7, zone = "high",
+	wind = { RS = { 115, 0, 20 }, RE = { 10, 0, 0 }, RW = { -40, 0, 0 }, LS = { -10, 0, -25 }, LE = { 70, 0, 0 }, W = { 6, 10, 0 }, R = { 0, -20, 0 } },
+	hit = { RS = { 80, 0, -20 }, RE = { 0, 0, 0 }, RW = { -95, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { -4, 25, 0 }, R = { 0, -25, 0 }, RH = { 15, 0, 0 } },
+	follow = { RS = { 75, 0, -30 }, RE = { 0, 0, 0 }, RW = { -100, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { -6, 30, 0 }, R = { 0, -25, 0 }, RH = { 15, 0, 0 } } }
+-- 3 revés: the rising back cut, stepping round on the circle
+A.Swings.Destreza3 = { lunge = 7, zone = "mid",
+	wind = { RS = { 70, 0, -45 }, RE = { 15, 0, 0 }, RW = { -110, 0, 0 }, LS = { -10, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, 35, 0 }, R = { 0, -10, 0 }, LK = { -15, 0, 0 } },
+	hit = { RS = { 100, 0, 35 }, RE = { 0, 0, 0 }, RW = { -70, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, -10, 0 }, R = { 0, -40, 0 } },
+	follow = { RS = { 110, 0, 45 }, RE = { 5, 0, 0 }, RW = { -65, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 2, -16, 0 }, R = { 0, -42, 0 } } }
+-- 4 FINISHER: the sword draws back and the off hand shoves the chest
+A.Swings.DestrezaShove = { lunge = 15, finisher = true, zone = "mid",
+	wind = { RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -70, 0, 0 }, LS = { 40, 0, 10 }, LE = { 110, 0, 0 }, W = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
+	hit = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 90, 0, 0 }, LE = { 5, 0, 0 }, W = { -12, -30, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } },
+	follow = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 94, 0, 0 }, LE = { 0, 0, 0 }, W = { -14, -34, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } } }
+-- HEAVY: estocada de puño, the deep lunge with the back leg straight
+A.Swings.DestrezaHeavy = { lunge = 24, zone = "mid",
+	wind = { RS = { 70, 0, 15 }, RE = { 70, 0, 0 }, RW = { -130, 0, 0 }, LS = { 20, 0, -30 }, LE = { 60, 0, 0 }, W = { 10, 25, 0 }, R = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
+	hit = { RS = { 95, 0, 0 }, RE = { 0, 0, 0 }, RW = { -95, 0, 0 }, LS = { -40, 0, -35 }, LE = { 5, 0, 0 }, W = { -22, 25, 0 }, R = { -12, -30, 0 }, RH = { 55, 0, 0 }, RK = { -60, 0, 0 }, LH = { -40, 0, 0 } },
+	follow = { RS = { 96, 0, 0 }, RE = { 0, 0, 0 }, RW = { -96, 0, 0 }, LS = { -42, 0, -35 }, LE = { 5, 0, 0 }, W = { -25, 26, 0 }, R = { -12, -30, 0 }, RH = { 55, 0, 0 }, RK = { -60, 0, 0 }, LH = { -40, 0, 0 } } }
+		
+
+-- 1 lan-na-zha: the point circles the opponent's weapon, then thrusts
+A.Swings.Staff1 = { lunge = 10, zone = "mid",
+	wind = { RS = { 10, 10, -25 }, RE = { 60, 0, 0 }, RW = { -30, 45, 0 }, W = { 0, -5, 0 }, R = { 0, -30, 0 }, LH = { 22, 0, 0 }, LK = { -30, 0, 0 }, RK = { -25, 0, 0 } },
+	hit = { RS = { 50, 15, -20 }, RE = { 0, 0, 0 }, RW = { -50, 10, 0 }, W = { -12, 18, 0 }, R = { 0, -30, 0 }, LH = { 35, 0, 0 }, LK = { -30, 0, 0 }, RH = { -15, 0, 0 } },
+	follow = { RS = { 55, 15, -20 }, RE = { 0, 0, 0 }, RW = { -55, 10, 0 }, W = { -14, 20, 0 }, R = { 0, -30, 0 }, LH = { 35, 0, 0 }, LK = { -30, 0, 0 }, RH = { -15, 0, 0 } } }
+-- 2 the butt end swings up from below into the jaw
+A.Swings.Staff2 = { lunge = 8, zone = "head",
+	wind = { RS = { -25, 0, 10 }, RE = { 80, 0, 0 }, RW = { 40, 0, 0 }, W = { -6, -40, 0 }, R = { 0, -10, 0 }, LK = { -30, 0, 0 }, RK = { -30, 0, 0 } },
+	hit = { RS = { 40, 0, -40 }, RE = { 70, 0, 0 }, RW = { 70, 0, 0 }, W = { 4, 35, 0 }, R = { 0, 10, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } },
+	follow = { RS = { 50, 0, -50 }, RE = { 65, 0, 0 }, RW = { 75, 0, 0 }, W = { 6, 42, 0 }, R = { 0, 12, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } } }
+-- 3 pi: the shaft whips overhead and smashes down
+A.Swings.Staff3 = { lunge = 9, zone = "high",
+	wind = { RS = { 160, 0, 15 }, RE = { 30, 0, 0 }, RW = { 10, 0, 0 }, W = { 12, -10, 0 }, R = { 0, -15, 0 }, LK = { -10, 0, 0 } },
+	hit = { RS = { 75, 0, -5 }, RE = { 5, 0, 0 }, RW = { -65, 0, 0 }, W = { -22, 10, 0 }, R = { -6, -25, 0 }, LH = { 35, 0, 0 }, LK = { -40, 0, 0 }, RK = { -30, 0, 0 } },
+	follow = { RS = { 65, 0, -5 }, RE = { 5, 0, 0 }, RW = { -70, 0, 0 }, W = { -26, 12, 0 }, R = { -6, -25, 0 }, LH = { 35, 0, 0 }, LK = { -40, 0, 0 }, RK = { -30, 0, 0 } } }
+-- 4 FINISHER: sao, a low spinning sweep through the legs
+A.Swings.StaffSweep = { lunge = 5, finisher = true, zone = "low",
+	wind = { RS = { 30, 0, 80 }, RE = { 20, 0, 0 }, RW = { -70, 0, 0 }, W = { -10, -45, 0 }, R = { 0, 110, 0 }, RH = { 30, 0, 0 }, LH = { 30, 0, 0 }, RK = { -50, 0, 0 }, LK = { -55, 0, 0 } },
+	hit = { RS = { 40, 0, -50 }, RE = { 0, 0, 0 }, RW = { -95, 0, 0 }, W = { -18, 40, 0 }, R = { -4, -40, 0 }, RH = { 40, 0, 0 }, LH = { 20, 0, 0 }, RK = { -65, 0, 0 }, LK = { -45, 0, 0 } },
+	follow = { RS = { 35, 0, -70 }, RE = { 0, 0, 0 }, RW = { -95, 0, 0 }, W = { -18, 50, 0 }, R = { -4, -60, 0 }, RH = { 40, 0, 0 }, LH = { 20, 0, 0 }, RK = { -65, 0, 0 }, LK = { -45, 0, 0 } } }
+-- HEAVY: a leaping overhead slam, both feet leaving the ground
+A.Swings.StaffHeavy = { lunge = 18, zone = "high",
+	wind = { RS = { 170, 0, 5 }, RE = { 20, 0, 0 }, RW = { 25, 0, 0 }, W = { 18, 0, 0 }, R = { 6, -10, 0 }, RH = { 50, 0, 0 }, RK = { -90, 0, 0 }, LH = { 20, 0, 0 }, LK = { -60, 0, 0 } },
+	hit = { RS = { 70, 0, 0 }, RE = { 0, 0, 0 }, RW = { -75, 0, 0 }, W = { -30, 5, 0 }, R = { -10, -20, 0 }, RH = { 55, 0, 0 }, RK = { -70, 0, 0 }, LH = { -20, 0, 0 }, LK = { -30, 0, 0 } },
+	follow = { RS = { 62, 0, 0 }, RE = { 0, 0, 0 }, RW = { -80, 0, 0 }, W = { -34, 5, 0 }, R = { -10, -20, 0 }, RH = { 55, 0, 0 }, RK = { -70, 0, 0 }, LH = { -20, 0, 0 }, LK = { -30, 0, 0 } } }
+		
+
+-- 1 a rising diagonal from the low left
+A.Swings.Berserk1 = { lunge = 9, zone = "mid",
+	wind = { RS = { -20, 0, -30 }, RE = { 40, 0, 0 }, RW = { -60, 0, 0 }, W = { -20, 40, 0 }, R = { 0, 15, 0 }, RK = { -40, 0, 0 }, LK = { -35, 0, 0 } },
+	hit = { RS = { 120, 0, 40 }, RE = { 10, 0, 0 }, RW = { -30, 0, 0 }, W = { 5, -35, 0 }, R = { 0, -15, 0 }, RH = { 15, 0, 0 } },
+	follow = { RS = { 145, 0, 50 }, RE = { 15, 0, 0 }, RW = { -20, 0, 0 }, W = { 10, -45, 0 }, R = { 0, -20, 0 }, RH = { 15, 0, 0 } } }
+-- 2 the whole body spins and the axe follows, flat
+A.Swings.Berserk2 = { lunge = 7, zone = "mid",
+	wind = { RS = { 85, 0, 95 }, RE = { 30, 0, 0 }, RW = { -70, 0, 0 }, W = { -10, -50, 0 }, R = { 0, -70, 0 }, RK = { -30, 0, 0 }, LK = { -30, 0, 0 } },
+	hit = { RS = { 85, 0, -40 }, RE = { 0, 0, 0 }, RW = { -85, 0, 0 }, W = { -10, 45, 0 }, R = { 0, 40, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } },
+	follow = { RS = { 80, 0, -65 }, RE = { 0, 0, 0 }, RW = { -85, 0, 0 }, W = { -12, 55, 0 }, R = { 0, 55, 0 }, RK = { -25, 0, 0 }, LK = { -25, 0, 0 } } }
+-- 3 an overhead chop with a roar, bending at the hips
+A.Swings.Berserk3 = { lunge = 8, zone = "high",
+	wind = { RS = { 175, 0, 10 }, RE = { 50, 0, 0 }, RW = { 20, 0, 0 }, W = { 18, -5, 0 }, N = { -15, 0, 0 } },
+	hit = { RS = { 70, 0, -10 }, RE = { 0, 0, 0 }, RW = { -55, 0, 0 }, W = { -35, 8, 0 }, RH = { 35, 0, 0 }, RK = { -35, 0, 0 }, LH = { -15, 0, 0 }, N = { 10, 0, 0 } },
+	follow = { RS = { 55, 0, -10 }, RE = { 0, 0, 0 }, RW = { -60, 0, 0 }, W = { -40, 10, 0 }, RH = { 35, 0, 0 }, RK = { -35, 0, 0 }, LH = { -15, 0, 0 }, N = { 12, 0, 0 } } }
+-- 4 FINISHER: shoulder charge, the haft held across the body like a bar
+A.Swings.BerserkCharge = { lunge = 22, finisher = true, zone = "mid",
+	wind = { RS = { 20, 0, -45 }, RE = { 100, 0, 0 }, RW = { -20, -40, 0 }, W = { -10, -45, 0 }, R = { 0, -20, 0 }, RK = { -40, 0, 0 }, LK = { -40, 0, 0 } },
+	hit = { RS = { 35, 0, -50 }, RE = { 95, 0, 0 }, RW = { -20, -40, 0 }, W = { -30, -55, 0 }, R = { -12, 10, 0 }, RH = { 45, 0, 0 }, RK = { -40, 0, 0 }, LH = { -25, 0, 0 } },
+	follow = { RS = { 35, 0, -50 }, RE = { 95, 0, 0 }, RW = { -20, -40, 0 }, W = { -32, -58, 0 }, R = { -12, 10, 0 }, RH = { 45, 0, 0 }, RK = { -40, 0, 0 }, LH = { -25, 0, 0 } } }
+-- HEAVY: a wind-up that coils all the way round, then a full turning cleave
+A.Swings.BerserkHeavy = { lunge = 14, zone = "high",
+	wind = { RS = { 120, 0, 110 }, RE = { 40, 0, 0 }, RW = { -20, 0, 0 }, W = { 10, -60, 0 }, R = { 0, -110, 0 }, RK = { -30, 0, 0 }, LK = { -20, 0, 0 } },
+	hit = { RS = { 60, 0, -50 }, RE = { 0, 0, 0 }, RW = { -70, 0, 0 }, W = { -25, 50, 0 }, R = { -6, 60, 0 }, RH = { 35, 0, 0 }, RK = { -40, 0, 0 }, LH = { -20, 0, 0 } },
+	follow = { RS = { 45, 0, -70 }, RE = { 0, 0, 0 }, RW = { -75, 0, 0 }, W = { -28, 60, 0 }, R = { -6, 75, 0 }, RH = { 35, 0, 0 }, RK = { -40, 0, 0 }, LH = { -20, 0, 0 } } }
+		
+
+-- 1 right haymaker, swung wide from the shoulder
+A.Swings.Brawl1 = { lunge = 7, zone = "head",
+	wind = { RS = { 70, 0, 85 }, RE = { 70, 0, 0 }, LS = { 40, 0, -8 }, LE = { 90, 0, 0 }, W = { -4, -38, 0 }, RK = { -20, 0, 0 } },
+	hit = { RS = { 85, 0, -25 }, RE = { 55, 0, 0 }, LS = { 30, 0, -10 }, LE = { 90, 0, 0 }, W = { -12, 35, 0 }, RH = { 20, 0, 0 } },
+	follow = { RS = { 80, 0, -50 }, RE = { 50, 0, 0 }, LS = { 30, 0, -10 }, LE = { 90, 0, 0 }, W = { -14, 45, 0 }, RH = { 20, 0, 0 } } }
+-- 2 left hook dug into the gut
+A.Swings.Brawl2 = { lunge = 6, zone = "mid",
+	wind = { RS = { 35, 0, 10 }, RE = { 90, 0, 0 }, LS = { 30, 0, -55 }, LE = { 95, 0, 0 }, W = { -10, 32, 0 }, LK = { -25, 0, 0 }, RK = { -25, 0, 0 } },
+	hit = { RS = { 40, 0, 10 }, RE = { 95, 0, 0 }, LS = { 60, 0, 25 }, LE = { 95, 0, 0 }, W = { -18, -30, 0 }, LK = { -28, 0, 0 }, RK = { -28, 0, 0 } },
+	follow = { RS = { 40, 0, 10 }, RE = { 95, 0, 0 }, LS = { 62, 0, 35 }, LE = { 95, 0, 0 }, W = { -20, -38, 0 }, LK = { -28, 0, 0 }, RK = { -28, 0, 0 } } }
+-- 3 grab the collar with both hands and drive the forehead in
+A.Swings.Brawl3 = { lunge = 8, zone = "head",
+	wind = { RS = { 75, 0, -10 }, RE = { 60, 0, 0 }, LS = { 75, 0, 10 }, LE = { 60, 0, 0 }, W = { 14, 0, 0 }, N = { -25, 0, 0 } },
+	hit = { RS = { 70, 0, -15 }, RE = { 85, 0, 0 }, LS = { 70, 0, 15 }, LE = { 85, 0, 0 }, W = { -28, 0, 0 }, N = { 25, 0, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } },
+	follow = { RS = { 68, 0, -15 }, RE = { 88, 0, 0 }, LS = { 68, 0, 15 }, LE = { 88, 0, 0 }, W = { -30, 0, 0 }, N = { 28, 0, 0 }, RH = { 20, 0, 0 }, RK = { -20, 0, 0 } } }
+-- 4 FINISHER: a looping overhand right, all the weight behind it
+A.Swings.BrawlOverhand = { lunge = 14, finisher = true, zone = "head",
+	wind = { RS = { 150, 0, 60 }, RE = { 80, 0, 0 }, LS = { 50, 0, -10 }, LE = { 80, 0, 0 }, W = { 12, -35, 0 }, R = { 0, 10, 0 }, RK = { -15, 0, 0 } },
+	hit = { RS = { 80, 0, -20 }, RE = { 20, 0, 0 }, LS = { 20, 0, -20 }, LE = { 60, 0, 0 }, W = { -25, 35, 0 }, R = { -8, -10, 0 }, RH = { 35, 0, 0 }, RK = { -35, 0, 0 }, LH = { -15, 0, 0 } },
+	follow = { RS = { 65, 0, -35 }, RE = { 20, 0, 0 }, LS = { 20, 0, -20 }, LE = { 60, 0, 0 }, W = { -30, 42, 0 }, R = { -8, -10, 0 }, RH = { 35, 0, 0 }, RK = { -35, 0, 0 }, LH = { -15, 0, 0 } } }
+-- HEAVY: the bull rush, head down, arms wrapping the waist
+A.Swings.BrawlTackle = { lunge = 24, zone = "mid",
+	wind = { RS = { 20, 0, 30 }, RE = { 60, 0, 0 }, LS = { 20, 0, -30 }, LE = { 60, 0, 0 }, W = { -15, 0, 0 }, R = { 0, 0, 0 }, RK = { -50, 0, 0 }, LK = { -50, 0, 0 }, RH = { 35, 0, 0 }, LH = { 35, 0, 0 } },
+	hit = { RS = { 80, 0, -40 }, RE = { 70, 0, 0 }, LS = { 80, 0, 40 }, LE = { 70, 0, 0 }, W = { -40, 0, 0 }, R = { -18, 0, 0 }, RH = { 50, 0, 0 }, RK = { -40, 0, 0 }, LH = { -30, 0, 0 }, N = { -20, 0, 0 } },
+	follow = { RS = { 82, 0, -45 }, RE = { 75, 0, 0 }, LS = { 82, 0, 45 }, LE = { 75, 0, 0 }, W = { -42, 0, 0 }, R = { -18, 0, 0 }, RH = { 50, 0, 0 }, RK = { -40, 0, 0 }, LH = { -30, 0, 0 }, N = { -20, 0, 0 } } }
+		
+
+-- 1 lead horizontal elbow
+A.Swings.Muay1 = { lunge = 6, zone = "head",
+	wind = { RS = { 60, 0, -5 }, RE = { 100, 0, 0 }, LS = { 90, 0, -60 }, LE = { 145, 0, 0 }, W = { 0, 30, 0 } },
+	hit = { RS = { 60, 0, -5 }, RE = { 100, 0, 0 }, LS = { 95, 0, 35 }, LE = { 150, 0, 0 }, W = { -6, -30, 0 }, LH = { 15, 0, 0 } },
+	follow = { RS = { 60, 0, -5 }, RE = { 100, 0, 0 }, LS = { 95, 0, 45 }, LE = { 150, 0, 0 }, W = { -8, -38, 0 }, LH = { 15, 0, 0 } } }
+-- 2 hands clinch the neck, the rear knee drives up
+A.Swings.Muay2 = { lunge = 6, zone = "mid",
+	wind = { RS = { 100, 0, -10 }, RE = { 70, 0, 0 }, LS = { 100, 0, 10 }, LE = { 70, 0, 0 }, W = { 10, 0, 0 }, RH = { -25, 0, 0 }, RK = { -40, 0, 0 } },
+	hit = { RS = { 90, 0, -15 }, RE = { 95, 0, 0 }, LS = { 90, 0, 15 }, LE = { 95, 0, 0 }, W = { 14, 0, 0 }, R = { 8, 0, 0 }, RH = { 105, 0, 0 }, RK = { -130, 0, 0 }, LK = { -5, 0, 0 } },
+	follow = { RS = { 88, 0, -15 }, RE = { 98, 0, 0 }, LS = { 88, 0, 15 }, LE = { 98, 0, 0 }, W = { 15, 0, 0 }, R = { 8, 0, 0 }, RH = { 100, 0, 0 }, RK = { -130, 0, 0 }, LK = { -5, 0, 0 } } }
+-- 3 rear low kick: the shin turns over into the thigh
+A.Swings.Muay3 = { lunge = 4, zone = "low",
+	wind = { RS = { -20, 0, 20 }, RE = { 30, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 0, -25, 0 }, R = { 0, 20, 0 }, RH = { -20, 0, 10 }, RK = { -30, 0, 0 } },
+	hit = { RS = { -40, 0, 35 }, RE = { 20, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 8, 15, 0 }, R = { 0, -70, 6 }, RH = { 40, 0, 60 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } },
+	follow = { RS = { -45, 0, 40 }, RE = { 20, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 8, 18, 0 }, R = { 0, -85, 6 }, RH = { 35, 0, 55 }, RK = { -10, 0, 0 }, LK = { -10, 0, 0 } } }
+-- 4 spinning back elbow
+A.Swings.Muay4 = { lunge = 8, zone = "head",
+	wind = { RS = { 90, 0, -60 }, RE = { 140, 0, 0 }, LS = { 70, 0, 5 }, LE = { 80, 0, 0 }, W = { 0, -30, 0 }, R = { 0, 120, 0 } },
+	hit = { RS = { 95, 0, 50 }, RE = { 150, 0, 0 }, LS = { 60, 0, 10 }, LE = { 90, 0, 0 }, W = { -6, -20, 0 }, R = { 0, -20, 0 }, RH = { 15, 0, 0 } },
+	follow = { RS = { 95, 0, 65 }, RE = { 150, 0, 0 }, LS = { 60, 0, 10 }, LE = { 90, 0, 0 }, W = { -8, -26, 0 }, R = { 0, -30, 0 }, RH = { 15, 0, 0 } } }
+-- 5 FINISHER: teep, the push kick to the belly
+A.Swings.MuayTeep = { lunge = 3, finisher = true, zone = "mid",
+	wind = { RS = { 60, 0, -5 }, RE = { 100, 0, 0 }, LS = { 70, 0, 5 }, LE = { 80, 0, 0 }, W = { 10, 0, 0 }, RH = { 85, 0, 0 }, RK = { -120, 0, 0 }, LK = { -15, 0, 0 } },
+	hit = { RS = { 20, 0, 20 }, RE = { 60, 0, 0 }, LS = { 75, 0, 5 }, LE = { 80, 0, 0 }, W = { 22, 0, 0 }, R = { 10, 0, 0 }, RH = { 92, 0, 0 }, RK = { -4, 0, 0 }, LK = { -10, 0, 0 } },
+	follow = { RS = { 20, 0, 20 }, RE = { 60, 0, 0 }, LS = { 75, 0, 5 }, LE = { 80, 0, 0 }, W = { 20, 0, 0 }, R = { 9, 0, 0 }, RH = { 85, 0, 0 }, RK = { -15, 0, 0 }, LK = { -10, 0, 0 } } }
+-- HEAVY: khao loi, the flying knee
+A.Swings.MuayFlyingKnee = { lunge = 20, zone = "head",
+	wind = { RS = { 30, 0, 20 }, RE = { 60, 0, 0 }, LS = { 30, 0, -20 }, LE = { 60, 0, 0 }, W = { -10, 0, 0 }, RH = { 20, 0, 0 }, LH = { 20, 0, 0 }, RK = { -50, 0, 0 }, LK = { -50, 0, 0 } },
+	hit = { RS = { 150, 0, -10 }, RE = { 60, 0, 0 }, LS = { 150, 0, 10 }, LE = { 60, 0, 0 }, W = { 18, 0, 0 }, R = { 6, 0, 0 }, RH = { 115, 0, 0 }, RK = { -140, 0, 0 }, LH = { -20, 0, 0 }, LK = { -40, 0, 0 } },
+	follow = { RS = { 140, 0, -10 }, RE = { 70, 0, 0 }, LS = { 140, 0, 10 }, LE = { 70, 0, 0 }, W = { 16, 0, 0 }, R = { 5, 0, 0 }, RH = { 105, 0, 0 }, RK = { -135, 0, 0 }, LH = { -20, 0, 0 }, LK = { -40, 0, 0 } } }
+		
+
 
 return A

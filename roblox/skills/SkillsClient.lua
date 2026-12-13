@@ -30,8 +30,9 @@ local Col = UI.Color
 local CFG = {
 	OpenKey = "J",
 	PanelSize = Vector2.new(980, 700),
-	ManaColor = Color3.fromHex("#6f7fd0"),
-	SkillColor = { Strength = Color3.fromHex("#c0584a"), Dexterity = Color3.fromHex("#7c9c84"), Magic = Color3.fromHex("#8e7cc6"), Hunting = Color3.fromHex("#c9a14a") },
+	ManaColor = Col.Mana,
+	-- a skill is told by its name, not a colour of its own: lines fill in ink-soft
+	SkillColor = { Strength = Col.InkSoft, Dexterity = Col.InkSoft, Magic = Col.InkSoft, Hunting = Col.InkSoft },
 	AnimRadius = 260,
 }
 
@@ -49,10 +50,10 @@ local hud = UI.new("Frame", {
 	Name = "Magic", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118),
 	Size = UDim2.fromOffset(300, 46), BackgroundTransparency = 1, Visible = false, Parent = hudRoot,
 })
-local manaBar = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Black, BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = hud })
+local manaBar = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = hud })
 UI.stroke(manaBar, Col.Line)
 local manaFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = CFG.ManaColor, BorderSizePixel = 0, Parent = manaBar })
-local shieldLabel = UI.text("Caption", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Color3.fromHex("#9fb4ff"), Parent = hud })
+local shieldLabel = UI.text("Caption", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Col.Tide, Parent = hud })
 local spellRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = hud })
 UI.list(spellRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 local spellTiles = {}
@@ -71,8 +72,8 @@ local skinBack = UI.new("Frame", {
 })
 UI.stroke(skinBack, Col.Line)
 local skinText = UI.text("Caption", "Skinning", { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 16), Parent = skinBack })
-local skinTrack = UI.new("Frame", { Position = UDim2.fromOffset(10, 21), Size = UDim2.new(1, -20, 0, 5), BackgroundColor3 = Col.Black, BorderSizePixel = 0, Parent = skinBack })
-local skinFill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.Accent, BorderSizePixel = 0, Parent = skinTrack })
+local skinTrack = UI.new("Frame", { Position = UDim2.fromOffset(10, 21), Size = UDim2.new(1, -20, 0, 5), BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = skinBack })
+local skinFill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.InkSoft, BorderSizePixel = 0, Parent = skinTrack })
 local skinning = nil -- { t0, dur }
 
 local popY = 0
@@ -80,9 +81,10 @@ local function popup(text, color)
 	popY = (popY + 1) % 4
 	local t = UI.text("Number", text, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 500 + popY * 20), Size = UDim2.fromOffset(300, 20),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or Col.Accent, Parent = hudRoot,
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or Col.Ink, Parent = hudRoot,
 	})
-	UI.tween(t, 1.8, { Position = UDim2.new(1, -24, 0, 460 + popY * 20), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.halo(t)
+	UI.tween(t, 1.8, { TextTransparency = 1 })
 	Debris:AddItem(t, 1.9)
 end
 
@@ -103,11 +105,11 @@ end
 local root, gui = UI.screen("ElysiumSkills", 33)
 gui.Enabled = false
 local dim = UI.new("TextButton", {
-	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 0.35,
+	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 1,
 	BorderSizePixel = 0, Selectable = false, Size = UDim2.fromScale(1, 1), Parent = root,
 })
 local panel = UI.panel({
-	Name = "Skills", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Name = "Skills", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y), Parent = root,
 })
 local scale = UI.new("UIScale", { Parent = panel })
@@ -131,21 +133,21 @@ UI.list(body, 10, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, En
 local cards = {}
 local function card(order, title, color)
 	local c = UI.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Col.Panel2, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = body })
+		BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = body })
 	UI.stroke(c, Col.Line)
 	UI.padding(c, 12, 16)
-	local name = UI.text("Subheading", title, { Size = UDim2.new(0.6, 0, 0, 24), TextColor3 = color or Col.Ink, Parent = c })
+	local name = UI.text("Subheading", title, { Size = UDim2.new(0.6, 0, 0, 24), Parent = c })
 	local lvl = UI.text("Heading", "1", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 28),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Col.Accent, Parent = c })
-	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Black, BorderSizePixel = 0, Parent = c })
-	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = color or Col.Accent, BorderSizePixel = 0, Parent = track })
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Col.Ink, Parent = c })
+	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Col.Bg, BorderSizePixel = 0, Parent = c })
+	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.InkSoft, BorderSizePixel = 0, Parent = track })
 	local xp = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 16), Parent = c })
 	local lines = UI.text("Small", "", { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Col.Muted, Parent = c })
 	return { frame = c, lvl = lvl, fill = fill, xp = xp, lines = lines }
 end
 for i, skill in ipairs(K.Skills.Order) do cards[skill] = card(i, K.Skills.Names[skill], CFG.SkillColor[skill]) end
-for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill, Col.Accent2) end
+for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill) end
 local extra = card(30, "Hunting kit and spells", Col.Ink)
 extra.lvl.Text = ""
 extra.fill.Parent.Visible = false
@@ -317,11 +319,12 @@ skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "XP" then
 		-- a = skill, b = amount (SkillService batches them)
 		local n = tonumber(b) or 0
-		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), CFG.SkillColor[a] or Col.Accent2)
+		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), Col.InkSoft)
 	elseif kind == "LevelUp" then
-		popup(("%s level %d"):format(K.Skills.Names[a] or a, b), Col.AccentHi)
+		-- a level gained is announced, not cheered: the one gold thing on the HUD
+		UI.toast("Level gained", ("%s %d"):format(K.Skills.Names[a] or a, b), nil, "hope")
 	elseif kind == "Kill" then
-		popup(("%s hunted"):format(a), CFG.SkillColor.Hunting)
+		popup(("%s hunted"):format(a), Col.Ink)
 	elseif kind == "SkinStart" then
 		skinning = { t0 = os.clock(), dur = a }
 		skinText.Text = "Skinning " .. tostring(b or "")
@@ -330,7 +333,7 @@ skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 		skinning = nil
 		skinBack.Visible = false
 		local why = ({ moved = "You moved: skinning stopped.", hit = "You were struck: skinning stopped.", taken = "Someone else took it first." })[a]
-		if why then popup(why, Col.Danger) end
+		if why then UI.toast("Skinning", why, nil, "warn") end
 	elseif kind == "SkinDone" then
 		skinning = nil
 		skinBack.Visible = false

@@ -14,6 +14,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumTheme"))
 
 local D = require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftData"))
 local C = D.C
@@ -42,6 +43,8 @@ local function part(props)
 	for k, v in pairs(props) do
 		if k ~= "Parent" then p[k] = v end
 	end
+	-- Built at run time, so it takes the world tone here (lights stay as they are).
+	if p.Material ~= Enum.Material.Neon then p.Color = Theme.worldTone(p.Color) end
 	p.Parent = props.Parent
 	return p
 end
@@ -821,10 +824,7 @@ function W.buildEntrance(site, pos, parent, rng)
 	local tl = Instance.new("TextLabel")
 	tl.BackgroundTransparency = 1
 	tl.Size = UDim2.fromScale(1, 1)
-	tl.Font = Enum.Font.Garamond
-	tl.TextScaled = true
-	tl.TextColor3 = hex("#e8ddc8")
-	tl.TextStrokeTransparency = 0.4
+	Theme.worldLabel(tl, "Heading")
 	tl.Text = site.name
 	tl.Parent = sign
 	m.Parent = parent
@@ -905,10 +905,7 @@ local function label(parent, text, offset, size)
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
-	t.Font = Enum.Font.Garamond
-	t.TextScaled = true
-	t.TextColor3 = hex("#e8ddc8")
-	t.TextStrokeTransparency = 0.45
+	Theme.worldLabel(t, "CardTitle")
 	t.Text = text
 	t.Parent = b
 	return b

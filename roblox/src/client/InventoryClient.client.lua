@@ -13,7 +13,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
@@ -48,7 +47,6 @@ end
 local function tooltipFor(s, container, anchor)
 	local def = s and DEF[s.id]
 	if not def then return end
-	local rarity = UI.Rarity[def.rarity] or UI.Rarity.common
 	local hint
 	if def.kind == "weapon" then
 		hint = container == "bag" and "Right-click to hold" or "Right-click or press its key to hold"
@@ -60,7 +58,7 @@ local function tooltipFor(s, container, anchor)
 	if def.stats and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") then
 		for _, k in ipairs({ "Armor", "Poise", "Health", "Resolve", "Ward", "Speed" }) do
 			local v = def.stats[k]
-			if v and v ~= 0 then table.insert(stats, { k, (k == "Speed" and "%+.1f" or "%d"):format(v) }) end
+			if v and v ~= 0 then table.insert(stats, { k == "Armor" and "Armour" or k, (k == "Speed" and "%+.1f" or "%d"):format(v) }) end
 		end
 		if def.set then table.insert(stats, { "Set", def.set }) end
 		hint = "Right-click to wear  ·  C opens Equipment"
@@ -73,8 +71,8 @@ local function tooltipFor(s, container, anchor)
 	end
 	UI.showTooltip({
 		title = def.name,
-		titleColor = rarity.color,
-		caption = rarity.name .. "  ·  " .. (def.caption or def.kind),
+		caption = def.caption or def.kind,
+		grade = def.grade or def.rarity,
 		body = def.desc,
 		stats = stats,
 		hint = hint,
@@ -97,12 +95,6 @@ local function makeSlot(parent, size, container, index, key, props)
 	})
 	UI.corner(b, 2)
 	local stroke = UI.stroke(b, C.Line, 1)
-	-- inner bevel
-	UI.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190)),
-		Parent = b,
-	})
 	local holder = UI.new("Frame", {
 		Name = "Holder",
 		BackgroundTransparency = 1,
@@ -131,17 +123,15 @@ local function makeSlot(parent, size, container, index, key, props)
 			Parent = b,
 		})
 	end
-	-- the held marker: a gilt diamond on the top edge
+	-- the held weapon: a wine border on a wine-wash ground
 	local mark = UI.new("Frame", {
 		Name = "Held",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.fromOffset(8, 8),
-		Rotation = 45,
-		BackgroundColor3 = C.Accent,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.Wine,
+		BackgroundTransparency = UI.Alpha.Wash,
 		BorderSizePixel = 0,
 		Visible = false,
-		ZIndex = 4,
+		ZIndex = 0,
 		Parent = b,
 	})
 	local scale = UI.new("UIScale", { Parent = b })
@@ -172,29 +162,25 @@ local function paintSlot(entry)
 	entry.count.Text = (s and s.count > 1) and tostring(s.count) or ""
 	local held = entry.container == "bar" and inv and inv.active == entry.index and s ~= nil and DEF[s.id] and DEF[s.id].kind == "weapon"
 	entry.mark.Visible = held and true or false
-	local rarity = s and DEF[s.id] and UI.Rarity[DEF[s.id].rarity]
-	local color = (picked == entry and C.AccentHi) or (held and C.Accent) or (entry.hovered and C.LineHi or C.Line)
+	-- the border carries the grade from Fine upward; the wedges count it
+	local grade = s and DEF[s.id] and (DEF[s.id].grade or DEF[s.id].rarity)
+	local color = ((picked == entry or held) and C.Wine) or (entry.hovered and C.WineSoft) or (grade and UI.gradeBorder(grade)) or C.Rule
 	entry.stroke.Color = color
-	entry.stroke.Thickness = (held or picked == entry) and 2 or 1
-	entry.button.BackgroundTransparency = s and 0.12 or 0.45
-	-- a thin rarity line along the bottom of non-common items
-	local line = entry.button:FindFirstChild("Rarity")
-	if rarity and s and DEF[s.id].rarity ~= "common" then
-		if not line then
-			line = UI.new("Frame", {
-				Name = "Rarity",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -1),
-				Size = UDim2.new(1, -8, 0, 2),
-				BorderSizePixel = 0,
-				ZIndex = 2,
+	entry.stroke.Thickness = 1
+	entry.button.BackgroundTransparency = 0
+	local gradeKey = grade and UI.gradeKey(grade) or nil
+	if entry.gradeKey ~= gradeKey then
+		entry.gradeKey = gradeKey
+		local old = entry.button:FindFirstChild("Grade")
+		if old then old:Destroy() end
+		if gradeKey then
+			UI.grade(gradeKey, {
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 4, 1, -4),
+				ZIndex = 3,
 				Parent = entry.button,
-			})
+			}, { pips = true, size = 7 })
 		end
-		line.BackgroundColor3 = rarity.color
-		line.Visible = true
-	elseif line then
-		line.Visible = false
 	end
 end
 
@@ -205,16 +191,16 @@ local hudRoot, hudGui = UI.screen("ElysiumHotbar", 11)
 local hotbar = UI.new("Frame", {
 	Name = "Hotbar",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -36),
-	Size = UDim2.fromOffset(0, 60),
+	Position = UDim2.new(0.5, 0, 1, -UI.Size.HudMargin),
+	Size = UDim2.fromOffset(0, UI.Size.Slot),
 	AutomaticSize = Enum.AutomaticSize.X,
 	BackgroundTransparency = 1,
 	Parent = hudRoot,
 })
-UI.list(hotbar, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
+UI.list(hotbar, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
 local hudSlots = {}
 for i = 1, ITEMS.BarSize do
-	hudSlots[i] = makeSlot(hotbar, 58, "bar", i, i, { LayoutOrder = i })
+	hudSlots[i] = makeSlot(hotbar, UI.Size.Slot, "bar", i, i, { LayoutOrder = i })
 	hudSlots[i].button.Selectable = false
 end
 local heldName = UI.text("Label", "", {
@@ -223,10 +209,10 @@ local heldName = UI.text("Label", "", {
 	Size = UDim2.fromOffset(400, 18),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextColor3 = C.Ink,
-	TextStrokeTransparency = 0.6,
 	TextTransparency = 1,
 	Parent = hudRoot,
 })
+UI.halo(heldName)
 
 ---------------------------------------------------------------------------
 -- Inventory screen
@@ -239,8 +225,7 @@ local dim = UI.new("TextButton", {
 	AutoButtonColor = false,
 	Text = "",
 	Modal = true, -- frees the mouse from shift-lock
-	BackgroundColor3 = C.Bg,
-	BackgroundTransparency = 0.35,
+	BackgroundTransparency = 1, -- the world is never dimmed behind a menu
 	BorderSizePixel = 0,
 	Size = UDim2.fromScale(1, 1),
 	Parent = invRoot,
@@ -249,15 +234,16 @@ local dim = UI.new("TextButton", {
 local PANEL_W, PANEL_H = 960, 600
 local panel = UI.panel({
 	Name = "Inventory",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	-- docked left: the character and the world stay visible beside it
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(PANEL_W, PANEL_H),
 	Parent = invRoot,
 })
 local panelScale = UI.new("UIScale", { Parent = panel })
 
 -- header
-UI.text("Title", "Inventory", { Position = UDim2.fromOffset(32, 20), Size = UDim2.fromOffset(400, 44), TextSize = 36, Parent = panel })
+UI.text("WindowTitle", "Inventory", { Position = UDim2.fromOffset(32, 20), Size = UDim2.fromOffset(400, 44), Parent = panel })
 -- [ElysiumEquip] Equipment button: swaps to the equipment screen
 UI.button("Equipment", function()
 	local s = player:WaitForChild("PlayerScripts"):FindFirstChild("EquipmentClient")
@@ -299,7 +285,7 @@ local heldIcon = UI.new("Frame", {
 	Parent = heldCard,
 })
 local heldTitle = UI.text("Heading", "", { Position = UDim2.fromOffset(16, 136), Size = UDim2.new(1, -32, 0, 30), Parent = heldCard })
-local heldCaption = UI.text("Caption", "", { Position = UDim2.fromOffset(16, 166), Size = UDim2.new(1, -32, 0, 16), TextColor3 = C.Accent2, Parent = heldCard })
+local heldCaption = UI.text("Caption", "", { Position = UDim2.fromOffset(16, 166), Size = UDim2.new(1, -32, 0, 16), Parent = heldCard })
 local heldStats = UI.new("Frame", { Position = UDim2.fromOffset(16, 192), Size = UDim2.new(1, -32, 0, 100), BackgroundTransparency = 1, Parent = heldCard })
 UI.list(heldStats, 2)
 
@@ -308,7 +294,7 @@ local ringRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 364), Size = UD
 UI.list(ringRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 local ringPips = {}
 for i = 1, 5 do
-	local pip = UI.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = C.Accent, BorderSizePixel = 0, Parent = ringRow })
+	local pip = UI.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(5, 14), BackgroundColor3 = C.InkSoft, BorderSizePixel = 0, Parent = ringRow })
 	ringPips[i] = pip
 end
 local ringText = UI.text("Small", "", { LayoutOrder = 10, Size = UDim2.fromOffset(200, 24), TextColor3 = C.Muted, Parent = ringRow })
@@ -387,7 +373,7 @@ local loadValue = UI.text("Number", "", {
 	TextSize = 13,
 	Parent = right,
 })
-local loadBar = UI.bar(C.Accent2, 6, { Position = UDim2.fromOffset(0, loadTop + 22), Size = UDim2.new(1, 0, 0, 6), Parent = right })
+local loadBar = UI.bar(C.InkSoft, 6, { Position = UDim2.fromOffset(0, loadTop + 22), Size = UDim2.new(1, 0, 0, 6), Parent = right })
 
 -- shown while a slot is picked: what you can do with it
 local actions = UI.new("Frame", {
@@ -400,7 +386,7 @@ local actions = UI.new("Frame", {
 	Parent = panel,
 })
 UI.list(actions, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-local pickedLabel = UI.text("Label", "", { LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), TextColor3 = C.Accent, Parent = actions })
+local pickedLabel = UI.text("Label", "", { LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), TextColor3 = C.Ink, Parent = actions })
 local useButton, useLabel = UI.button("Use", nil, { LayoutOrder = 2, Size = UDim2.fromOffset(96, 32), Parent = actions }, "primary")
 local cancelButton = UI.button("Cancel", nil, { LayoutOrder = 3, Size = UDim2.fromOffset(96, 32), Parent = actions }, "ghost")
 
@@ -439,11 +425,6 @@ end
 footHints()
 UI.InputModeChanged:Connect(footHints)
 
-local blur = Instance.new("BlurEffect")
-blur.Name = "ElysiumInventoryBlur"
-blur.Size = 0
-blur.Enabled = false
-blur.Parent = Lighting
 
 ---------------------------------------------------------------------------
 -- Drawing
@@ -472,13 +453,9 @@ local function renderHeld()
 		heldCaption.Text = ""
 		return
 	end
-	if id == "Fists" then
-		UI.text("Title", "✊", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextSize = 64, TextColor3 = C.Ink, Parent = heldIcon })
-	else
-		UI.itemIcon(def, heldIcon)
-	end
+	UI.itemIcon(def, heldIcon)
 	heldTitle.Text = def.name
-	heldCaption.Text = string.upper(def.caption or "")
+	heldCaption.Text = UI.styleText("Caption", def.caption or "")
 	for i, st in ipairs(weaponStats(def)) do
 		local row = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Parent = heldStats })
 		UI.text("Caption", st[1], { Size = UDim2.fromScale(0.5, 1), Parent = row })
@@ -507,7 +484,7 @@ local function render()
 		local over = inv.load > inv.capacity
 		loadValue.Text = ("%s%.1f / %d"):format(over and "OVERBURDENED  " or "", inv.load, inv.capacity)
 		loadValue.TextColor3 = over and C.Danger or C.Ink
-		loadBar.fill.BackgroundColor3 = over and C.Danger or C.Accent2
+		loadBar.fill.BackgroundColor3 = over and C.Alarm or C.InkSoft
 		loadBar.set(math.min(1, inv.load / math.max(1, inv.capacity)))
 	end
 	renderHeld()
@@ -531,7 +508,7 @@ end
 local function renderRing()
 	local cracks = player:GetAttribute("RingCracks") or 0
 	for i, pip in ipairs(ringPips) do
-		pip.BackgroundColor3 = i <= cracks and C.Danger or C.Accent
+		pip.BackgroundColor3 = i <= cracks and C.Alarm or C.InkSoft
 	end
 	ringText.Text = cracks == 0 and "Whole" or ("%d of 5 cracked"):format(cracks)
 end
@@ -564,7 +541,7 @@ local function setPicked(e)
 		pickedLabel.Text = def and string.upper(def.name) or ""
 		useLabel.Text = (def and def.kind == "weapon") and "HOLD" or "USE"
 		actions.Visible = true
-		e.stroke.Color = C.AccentHi
+		e.stroke.Color = C.Wine
 		e.stroke.Thickness = 2
 	else
 		actions.Visible = false
@@ -581,16 +558,12 @@ local function useEntry(e)
 	else
 		remote:FireServer("Use", e.container, e.index)
 	end
-	UI.tween(e.scale, 0.06, { Scale = 0.94 })
-	task.delay(0.07, function() UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 end
 
 local function place(target)
 	if not picked then return end
 	if target ~= picked then
 		remote:FireServer("Move", picked.container, picked.index, target.container, target.index)
-		UI.tween(target.scale, 0.06, { Scale = 1.1 })
-		task.delay(0.07, function() UI.tween(target.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 	end
 	setPicked(nil)
 end
@@ -612,12 +585,9 @@ local function setOpen(open)
 		invGui.Enabled = true
 		hudGui.Enabled = false
 		renderRing()
-		dim.BackgroundTransparency = 1
-		UI.tween(dim, UI.Motion.Base, { BackgroundTransparency = 0.35 })
-		panelScale.Scale = 0.96
-		UI.tween(panelScale, UI.Motion.Base, { Scale = 1 })
-		blur.Enabled = true
-		UI.tween(blur, UI.Motion.Base, { Size = 14 })
+		-- a panel fades and slides 8px from the edge it belongs to; it does not zoom
+		panel.Position = UDim2.new(0, UI.Size.HudMargin - 8, 0.5, 0)
+		UI.tween(panel, UI.Motion.Panel, { Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0) })
 		setPicked(nil)
 		-- gamepad: start on the first pack slot
 		for _, e in ipairs(slots) do
@@ -629,10 +599,6 @@ local function setOpen(open)
 	else
 		setPicked(nil)
 		UI.clearSelection()
-		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
-		task.delay(UI.Motion.Fast, function()
-			if not invOpen then blur.Enabled = false end
-		end)
 		invGui.Enabled = false
 		hudGui.Enabled = true
 	end
@@ -677,13 +643,11 @@ for _, e in ipairs(slots) do
 	end)
 	b.MouseEnter:Connect(function()
 		e.hovered = true
-		UI.tween(e.scale, UI.Motion.Fast, { Scale = 1.04 })
 		paintSlot(e)
 		if not dragging and (invOpen or e.container == "bar") then tooltipFor(slotData(e), e.container) end
 	end)
 	b.MouseLeave:Connect(function()
 		e.hovered = false
-		UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 })
 		paintSlot(e)
 		UI.hideTooltip()
 	end)
@@ -714,8 +678,6 @@ for _, e in ipairs(slots) do
 		else
 			remote:FireServer("Use", e.container, e.index)
 		end
-		UI.tween(e.scale, 0.06, { Scale = 0.94 })
-		task.delay(0.07, function() UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 	end)
 end
 
@@ -766,8 +728,6 @@ UserInputService.InputEnded:Connect(function(input)
 	local target = slotAt(UserInputService:GetMouseLocation())
 	if target and target ~= d.from then
 		remote:FireServer("Move", d.from.container, d.from.index, target.container, target.index)
-		UI.tween(target.scale, 0.06, { Scale = 1.1 })
-		task.delay(0.07, function() UI.tween(target.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 	end
 end)
 
@@ -795,8 +755,6 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		remote:FireServer("Activate", n)
 		local e = hudSlots[n]
 		if e then
-			UI.tween(e.scale, 0.05, { Scale = 0.92 })
-			task.delay(0.06, function() UI.tween(e.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 		end
 	end
 end)

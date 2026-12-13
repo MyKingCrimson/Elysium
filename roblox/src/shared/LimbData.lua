@@ -43,10 +43,10 @@ L.CFG = {
 	TreatRatio = 1.2, -- bandage: region HP restored per point of health healed
 	OffArmWeight = 0.35, -- how much the off arm matters for one-handed weapons
 	Thresholds = { -- condition words, from best to worst (HP at or above)
-		{ min = 76, id = "healthy", word = "Healthy", color = Color3.fromHex("#7c9c84") },
-		{ min = 41, id = "bruised", word = "Bruised", color = Color3.fromHex("#c9a14a") },
-		{ min = 1, id = "wounded", word = "Wounded", color = Color3.fromHex("#d0783f") },
-		{ min = 0, id = "broken", word = "Broken", color = Color3.fromHex("#b3302a") },
+		{ min = 76, id = "healthy", word = "Healthy", color = Color3.fromHex("#7FB09A") },
+		{ min = 41, id = "bruised", word = "Bruised", color = Color3.fromHex("#A79F94") },
+		{ min = 1, id = "wounded", word = "Wounded", color = Color3.fromHex("#D9934A") },
+		{ min = 0, id = "broken", word = "Broken", color = Color3.fromHex("#C4605A") },
 	},
 	-- Per region effects: at 0 HP the effect is `full`; broken adds `broken`.
 	Effects = {

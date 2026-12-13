@@ -31,8 +31,9 @@ local Rh = R.Rhythm
 local G = {}
 
 local JCOLOR = {
-	Perfect = Color3.fromHex("#e6c46e"), Great = Color3.fromHex("#7c9c84"),
-	Good = Color3.fromHex("#6f8fa6"), Miss = Color3.fromHex("#d0533f"),
+	-- verdicts step down the ink ramp; Perfect is not gold (gold waits for the grade)
+	Perfect = UI.Color.Ink, Great = UI.Color.InkSoft,
+	Good = UI.Color.InkFaint, Miss = UI.Color.Alarm,
 }
 
 local function playSound(id, speed, volume)
@@ -98,7 +99,7 @@ function G.play(opts)
 	preview:set(opts.itemId)
 	preview:reveal(0)
 	local stepLabel = UI.text("Subheading", "Ready", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -50), Size = UDim2.new(1, -28, 0, 26), Parent = side })
-	local progBack = UI.bar(UI.Color.Accent, 8, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -20), Size = UDim2.new(1, -28, 0, 8), Parent = side })
+	local progBack = UI.bar(UI.Color.InkSoft, 8, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -20), Size = UDim2.new(1, -28, 0, 8), Parent = side })
 
 	progBack.set(0)
 	local comboLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.25, 0, 0.97, 0), Size = UDim2.fromOffset(300, 50), Parent = screen })
@@ -107,7 +108,7 @@ function G.play(opts)
 		or (UI.isTouch() and "Tap as the ring meets the circle · hold and follow sliders · spin on spinners"
 		or "Click (or Z / X) as the ring meets the circle · hold and follow sliders · spin on spinners"),
 		{ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.56, 0, 0.06, 0), Size = UDim2.fromOffset(900, 16), TextXAlignment = Enum.TextXAlignment.Center, Parent = screen })
-	local timeBar = UI.bar(UI.Color.Accent2, 4, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.56, 0, 0.1, 0), Size = UDim2.new(0.62, 0, 0, 4), Parent = screen })
+	local timeBar = UI.bar(UI.Color.InkFaint, 4, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.56, 0, 0.1, 0), Size = UDim2.new(0.62, 0, 0, 4), Parent = screen })
 
 	-- cursor (gamepad / touch feedback)
 	local cursor = circle(screen, 18, UI.Color.Ink, 20)
@@ -191,7 +192,7 @@ function G.play(opts)
 			preview:pulse()
 			for _, m in ipairs(Rh.Milestones) do
 				if state.combo == m then
-					popText(A / 2, 0.5, m .. " combo!", UI.Color.AccentHi, 40)
+					popText(A / 2, 0.5, m .. " in a row", UI.Color.InkSoft, 28)
 					playSound(R.Sounds.Reveal, 1.5, 0.4)
 					if not reduce then
 						local ring = circle(field, 10, UI.Color.Accent, 3)
@@ -326,7 +327,7 @@ function G.play(opts)
 			local meter = circle(root, 10, UI.Color.Accent, 3)
 			meter.Position = UDim2.fromScale(0.5, 0.5)
 			meter.BackgroundTransparency = 0.4
-			local lab = UI.text("Heading", "Spin!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 30),
+			local lab = UI.text("Heading", "Spin", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 30),
 				TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = root })
 			e.big, e.meter, e.label = big, meter, lab
 			e.spin, e.lastA = 0, nil
@@ -468,7 +469,7 @@ function G.play(opts)
 					local s = field.AbsoluteSize.Y * 0.7 * f
 					e.meter.Size = UDim2.fromOffset(s, s)
 					e.big.Rotation = math.deg(e.spin)
-					e.label.Text = f >= 1 and "Clear!" or "Spin!"
+					e.label.Text = f >= 1 and "Clear" or "Spin"
 				end
 				if t > endT then
 					local ratio = e.spin / (2 * math.pi) / math.max(0.5, p.spinRate * (n.t2 - n.t))

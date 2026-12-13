@@ -47,19 +47,15 @@ local function have(id)
 end
 local function level(skill) return D.levelForXp(player:GetAttribute(skill .. "XP") or 0) end
 
+-- news goes to the shared toast stack on the right edge
 local function notice(text, color)
-	local t = UI.text("Subheading", text, {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(700, 30),
-		TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color or UI.Color.Ink, Parent = root,
-	})
-	UI.tween(t, 2.5, { TextTransparency = 1, Position = UDim2.new(0.5, 0, 0, 96) }, Enum.EasingStyle.Quad)
-	Debris:AddItem(t, 2.6)
+	UI.toast("Forge", text, nil, color == UI.Color.Danger and "warn" or nil)
 end
 
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
-local win = UI.panel({ Name = "Station", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 560), Visible = false, Parent = root })
+local win = UI.panel({ Name = "Station", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(760, 560), Visible = false, Parent = root })
 UI.padding(win, 18, 22)
 local title = UI.text("Title", "Anvil", { Size = UDim2.new(1, -120, 0, 44), Parent = win })
 local sub = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 16), Parent = win })
@@ -117,7 +113,7 @@ end
 local function statsText(stats)
 	local out = {}
 	for _, k in ipairs({ "Damage", "Armor", "Poise", "Ward", "Health", "Resolve", "Speed", "Durability", "Magic" }) do
-		if stats[k] and stats[k] ~= 0 then table.insert(out, ("%s %s"):format(k, tostring(stats[k]))) end
+		if stats[k] and stats[k] ~= 0 then table.insert(out, ("%s %s"):format(k == "Armor" and "Armour" or k, tostring(stats[k]))) end
 	end
 	return table.concat(out, " · ")
 end
@@ -150,7 +146,7 @@ local function showSmelt()
 			for i, q in ipairs({ 1, 5, 14, 28 }) do
 				UI.button(("Smelt %d"):format(q), function()
 					local okR, msg = craftRemote:InvokeServer("Smelt", current.part, barId, q)
-					if not okR then notice(msg or "Can't smelt that.", UI.Color.Danger) else notice("Smelting...") end
+					if not okR then notice(msg or "That cannot be smelted.", UI.Color.Danger) else notice("Smelting") end
 				end, { Position = UDim2.fromOffset(((i - 1) % 2) * 170, y + math.floor((i - 1) / 2) * 44), Size = UDim2.fromOffset(160, 36), Parent = detail }, i == 1 and "primary" or "ghost")
 			end
 			UI.button("Stop", function() craftRemote:InvokeServer("StopSmelt") end, { Position = UDim2.fromOffset(0, y + 96), Size = UDim2.fromOffset(160, 36), Parent = detail })
@@ -163,7 +159,7 @@ end
 ---------------------------------------------------------------------------
 local CATS = {
 	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe" } },
-		{ "Armor", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Ammo", { "Arrowheads" } } },
+		{ "Armour", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Ammo", { "Arrowheads" } } },
 	Jeweller = { { "Rings", { "Ring" } }, { "Amulets", { "Amulet" } }, { "Cut gems", { "Gem" } } },
 }
 
@@ -232,7 +228,7 @@ local function showForge(kind)
 			local okQ, cost = craftRemote:InvokeServer("RepairQuote")
 			if not okQ or (cost or 0) <= 0 then notice("Nothing needs repair.") return end
 			local okR, res = craftRemote:InvokeServer("Repair", current.part)
-			if okR then notice(("Repaired for %d gold."):format(res), UI.Color.Accent) else notice(res or "Can't repair.", UI.Color.Danger) end
+			if okR then notice(("Repaired for %d g."):format(res), UI.Color.Accent) else notice(res or "That cannot be repaired.", UI.Color.Danger) end
 		end, { Size = UDim2.fromOffset(130, 30), LayoutOrder = 99, Parent = tabs }, "primary")
 	end
 	showCat(1)
@@ -269,7 +265,7 @@ local function showSupplier()
 			for i, q in ipairs(isTool and { 1 } or { 1, 10 }) do
 				UI.button(("Buy %d (%d gold)"):format(q, q * comp.price), function()
 					local okB, msg = craftRemote:InvokeServer("BuyComp", current.part, id, q)
-					if okB then notice(("Bought %d %s."):format(q, comp.name)) else notice(msg or "Can't buy that.", UI.Color.Danger) end
+					if okB then notice(("Bought %d %s."):format(q, comp.name)) else notice(msg or "That cannot be bought.", UI.Color.Danger) end
 				end, { Position = UDim2.fromOffset((i - 1) * 180, 96), Size = UDim2.fromOffset(170, 36), Parent = detail }, i == 1 and "primary" or "ghost")
 			end
 		end)
@@ -299,8 +295,8 @@ local gHint = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 32), Size 
 local gField = UI.new("Frame", { Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Parent = game_ })
 UI.corner(gField)
 UI.stroke(gField, UI.Color.Line)
-local band = UI.new("Frame", { Size = UDim2.new(0.2, 0, 1, 0), BackgroundColor3 = UI.Color.Accent, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = gField })
-local needle = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = Color3.fromHex("#ff7a1a"), BorderSizePixel = 0, Parent = gField })
+local band = UI.new("Frame", { Size = UDim2.new(0.2, 0, 1, 0), BackgroundColor3 = UI.Color.Alarm, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = gField })
+local needle = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = UI.Color.Ink, BorderSizePixel = 0, Parent = gField })
 local marksFrame = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gField })
 local gScore = UI.text("Small", "", { Position = UDim2.fromOffset(0, 128), Size = UDim2.new(1, 0, 0, 18), Parent = game_ })
 local bellowsBtn = UI.button("Bellows", nil, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0), Size = UDim2.fromOffset(150, 34), Parent = game_ }, "primary")
@@ -409,7 +405,7 @@ local function strike(x)
 	for i, m in ipairs(marks) do if m ~= "miss" or run.plan.beats[i].t < t + 0.2 then last = i end end
 	local m = marks[last] or "miss"
 	gScore.Text = string.upper(m)
-	gScore.TextColor3 = m == "perfect" and UI.Color.Accent or (m == "good" and UI.Color.Accent2 or UI.Color.Danger)
+	gScore.TextColor3 = m == "perfect" and UI.Color.Ink or (m == "good" and UI.Color.InkSoft or UI.Color.Alarm)
 end
 
 local function finish()
@@ -458,7 +454,7 @@ end
 
 startForge = function(typeId, matId, gemId)
 	local ok, info = craftRemote:InvokeServer("ForgeBegin", current.part, typeId, matId, gemId)
-	if not ok then notice(info or "Can't forge that.", UI.Color.Danger) return end
+	if not ok then notice(info or "That cannot be forged.", UI.Color.Danger) return end
 	win.Visible = false
 	UI.setOverlay("CraftForge", false)
 	playRun(info, current.part, nil)
@@ -540,7 +536,7 @@ RunService.RenderStepped:Connect(function()
 		needle.Visible = true
 		needle.Position = UDim2.fromScale(temp, 0)
 		local inside = math.abs(temp - c) <= w / 2
-		needle.BackgroundColor3 = inside and UI.Color.AccentHi or Color3.fromHex("#ff7a1a")
+		needle.BackgroundColor3 = inside and UI.Color.Ink or UI.Color.InkSoft
 		if run.piece then run.piece.Color = Color3.fromHex("#5a2a10"):Lerp(Color3.fromHex("#ffd27a"), temp) end
 		for _, m in pairs(run.markUI) do m.mk.Visible = false end
 	elseif ph == "hammer" then

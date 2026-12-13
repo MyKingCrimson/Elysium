@@ -8,7 +8,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -22,7 +21,6 @@ local C = UI.Color
 local CFG = {
 	OpenKey = "K", -- printed letter
 	PanelSize = Vector2.new(1180, 720),
-	BlurSize = 12,
 	TouchButtonX = -386, -- beside the Gear button (-268) on touch
 	WeaponNames = { Dagger = "Dagger", Sword = "Sword", Spear = "Spear", Greataxe = "Greataxe", Fists = "Bare hands" },
 }
@@ -38,11 +36,11 @@ local root, gui = UI.screen("ElysiumStyles", 33)
 gui.Enabled = false
 local dim = UI.new("TextButton", {
 	AutoButtonColor = false, Text = "", Modal = true, Selectable = false,
-	BackgroundColor3 = C.Bg, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+	BackgroundColor3 = C.Bg, BackgroundTransparency = 1, BorderSizePixel = 0,
 	Size = UDim2.fromScale(1, 1), Parent = root,
 })
 local panel = UI.panel({
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y), Parent = root,
 })
 local panelScale = UI.new("UIScale", { Parent = panel })
@@ -55,13 +53,8 @@ end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-local blur = Instance.new("BlurEffect")
-blur.Name = "ElysiumStylesBlur"
-blur.Size = 0
-blur.Enabled = false
-blur.Parent = Lighting
 
-UI.text("Title", "Fighting Styles", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(500, 46), TextSize = 38, Parent = panel })
+UI.text("Title", "Fighting Styles", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(500, 46), Parent = panel })
 UI.text("Small", "Each weapon can be fought in more than one way. Styles are learned from trainers and old masters; pick one per weapon.", {
 	Position = UDim2.fromOffset(34, 70), Size = UDim2.fromOffset(820, 22), FontFace = UI.Font.BodyItalic, TextColor3 = C.Muted, Parent = panel,
 })
@@ -207,15 +200,8 @@ local function setOpen(open)
 		fit()
 		status.Text = ""
 		refresh()
-		blur.Enabled = true
-		UI.tween(blur, UI.Motion.Base, { Size = CFG.BlurSize })
-		local target = panelScale.Scale
-		panelScale.Scale = target * 0.96
-		UI.tween(panelScale, UI.Motion.Base, { Scale = target })
 	else
 		UI.clearSelection()
-		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
-		task.delay(UI.Motion.Fast, function() if not isOpen then blur.Enabled = false end end)
 		gui.Enabled = false
 	end
 end

@@ -202,20 +202,32 @@ end)
 ---------------------------------------------------------------------------
 -- HUD
 ---------------------------------------------------------------------------
+-- [ElysiumSkills] combat and hunting skills join the gathering skills in this panel
+local SKILL_CFG, SKILL_DATA
+do
+	local f = game:GetService("ReplicatedStorage"):FindFirstChild("Skills")
+	local okC, rc = pcall(function() return require(f.SkillConfig) end)
+	local okD, rd = pcall(function() return require(f.SkillData) end)
+	if okC and okD then SKILL_CFG, SKILL_DATA = rc, rd end
+end
+local HUD_SKILLS = table.clone(C.Skills.Order)
+if SKILL_CFG then for _, s in ipairs(SKILL_CFG.Skills.Order) do table.insert(HUD_SKILLS, s) end end
+local HUD_EXTRA = 34 * (#HUD_SKILLS - #C.Skills.Order)
+local function isNewSkill(s) return SKILL_CFG ~= nil and table.find(SKILL_CFG.Skills.Order, s) ~= nil end
 local hudRoot = UI.screen("CraftHUD", 4)
 local hud = UI.panel({
 	Name = "Skills", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 170),
-	Size = UDim2.fromOffset(230, 36 + 34 * #C.Skills.Order), Visible = false, Parent = hudRoot,
+	Size = UDim2.fromOffset(230, 36 + 34 * #HUD_SKILLS), Visible = false, Parent = hudRoot,
 }, { transparency = 0.18 })
 UI.padding(hud, 10, 12)
-local goldLabel = UI.text("Number", "0 gold", { Size = UDim2.new(1, 0, 0, 20), TextColor3 = UI.Color.Accent, Parent = hud })
+local goldLabel = UI.text("Number", "0 g", { Size = UDim2.new(1, 0, 0, 20), Parent = hud })
 local bars = {}
-for i, skill in ipairs(C.Skills.Order) do
+for i, skill in ipairs(HUD_SKILLS) do
 	local y = 24 + (i - 1) * 34
-	local name = UI.text("Label", skill, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.6, 0, 0, 16), TextColor3 = UI.Color.Ink, Parent = hud })
+	local name = UI.text("Label", (isNewSkill(skill) and SKILL_CFG.Skills.Names[skill]) or skill, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.6, 0, 0, 16), TextColor3 = UI.Color.Ink, Parent = hud })
 	local lvl = UI.text("Number", "1", { Position = UDim2.new(0.6, 0, 0, y), Size = UDim2.new(0.4, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = hud })
 	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, y + 19), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Parent = hud })
-	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = i == 1 and UI.Color.Accent2 or UI.Color.Accent, BorderSizePixel = 0, Parent = track })
+	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UI.Color.InkSoft, BorderSizePixel = 0, Parent = track })
 	bars[skill] = { lvl = lvl, fill = fill, name = name }
 end
 
@@ -225,14 +237,20 @@ local function refreshHUD()
 	goldLabel.Text = ("%d gold"):format(player:GetAttribute("Gold") or 0)
 	for skill, b in pairs(bars) do
 		local xp = player:GetAttribute(skill .. "XP") or 0
-		local l = D.levelForXp(xp)
+		local l, frac
+		if isNewSkill(skill) then
+			frac, l = SKILL_DATA.progress(skill, xp) -- [ElysiumSkills] own curve (Hunting is 1.3x)
+		else
+			l = D.levelForXp(xp)
+			local a, z = D.xpForLevel(l), D.xpForLevel(l + 1)
+			frac = l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1)
+		end
 		b.lvl.Text = tostring(l)
-		local a, z = D.xpForLevel(l), D.xpForLevel(l + 1)
-		b.fill.Size = UDim2.fromScale(l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1), 1)
+		b.fill.Size = UDim2.fromScale(frac, 1)
 	end
 end
 local watched = { "Gold", "CharacterName" }
-for _, skill in ipairs(C.Skills.Order) do table.insert(watched, skill .. "XP") end
+for _, skill in ipairs(HUD_SKILLS) do table.insert(watched, skill .. "XP") end -- [ElysiumSkills]
 for _, a in ipairs(watched) do
 	player:GetAttributeChangedSignal(a):Connect(refreshHUD)
 end
@@ -241,10 +259,10 @@ refreshHUD()
 
 local function drop(text, color)
 	local t = UI.text("Number", text, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #C.Skills.Order), Size = UDim2.fromOffset(260, 20),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UI.Color.Accent2, Parent = hudRoot,
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #HUD_SKILLS), Size = UDim2.fromOffset(260, 20),
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UI.Color.InkSoft, Parent = hudRoot,
 	})
-	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #C.Skills.Order), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #HUD_SKILLS), TextTransparency = 1 }, Enum.EasingStyle.Quad)
 	Debris:AddItem(t, 1.7)
 end
 
@@ -306,7 +324,7 @@ end
 local mg = UI.panel({ Name = "ActiveMining", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(320, 58), Visible = false, Parent = hudRoot }, { transparency = 0.2 })
 UI.padding(mg, 8, 12)
 local mgTitle = UI.text("Label", "Vein", { Size = UDim2.new(0.7, 0, 0, 16), TextColor3 = UI.Color.Ink, Parent = mg })
-local mgCombo = UI.text("Number", "", { Position = UDim2.new(0.7, 0, 0, 0), Size = UDim2.new(0.3, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UI.Color.Accent, Parent = mg })
+local mgCombo = UI.text("Number", "", { Position = UDim2.new(0.7, 0, 0, 0), Size = UDim2.new(0.3, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UI.Color.Ink, Parent = mg })
 local mgTrack = UI.new("Frame", { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Parent = mg })
 local mgFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UI.Color.Danger, BorderSizePixel = 0, Parent = mgTrack })
 local mgHint = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 14), Parent = mg })
@@ -314,8 +332,8 @@ local mgHint = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 34), Size
 local reticle = UI.new("Frame", { Name = "Reticle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, Visible = false, Parent = hudRoot })
 do
 	UI.corner(reticle, 13)
-	UI.stroke(reticle, UI.Color.AccentHi, 2)
-	UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = UI.Color.AccentHi, BorderSizePixel = 0, Parent = reticle })
+	UI.stroke(reticle, UI.Color.Ink, 2)
+	UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = UI.Color.Ink, BorderSizePixel = 0, Parent = reticle })
 end
 local reticlePos = nil -- screen position (pixels) for the gamepad reticle
 
@@ -552,7 +570,8 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 	elseif kind == "XP" then
 		drop(("+%d %s xp"):format(math.floor(b + 0.5), a))
 	elseif kind == "LevelUp" then
-		drop(("%s level %d!"):format(a, b), UI.Color.Accent)
+		-- a level gained is announced, not cheered
+		UI.toast("Level gained", ("%s %d"):format(a, b), nil, "hope")
 	elseif kind == "CaveFade" then
 		caveFade(a)
 	end
@@ -571,22 +590,22 @@ fadeGui.ResetOnSpawn = false
 fadeGui.Parent = player:WaitForChild("PlayerGui")
 local fadeFrame = Instance.new("Frame")
 fadeFrame.Size = UDim2.fromScale(1, 1)
-fadeFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+fadeFrame.BackgroundColor3 = UI.Color.Abyss
 fadeFrame.BackgroundTransparency = 1
 fadeFrame.Parent = fadeGui
 local fadeText = Instance.new("TextLabel")
 fadeText.BackgroundTransparency = 1
 fadeText.Size = UDim2.new(1, 0, 0, 60)
 fadeText.Position = UDim2.fromScale(0, 0.45)
-fadeText.Font = Enum.Font.Garamond
-fadeText.TextSize = 38
-fadeText.TextColor3 = Color3.fromRGB(232, 221, 200)
+fadeText.FontFace = UI.Font[UI.Type.RegionTitle.font]
+fadeText.TextSize = UI.Type.RegionTitle.size
+fadeText.TextColor3 = UI.Color.Ink
 fadeText.TextTransparency = 1
 fadeText.Text = ""
 fadeText.Parent = fadeFrame
 
 caveFade = function(title)
-	fadeText.Text = title or ""
+	fadeText.Text = UI.styleText("RegionTitle", title or "")
 	sound(C.Sounds and C.Sounds.Lift or "rbxasset://sounds/action_falling.mp3", workspace.CurrentCamera, 0.5, 0.25)
 	TweenService:Create(fadeFrame, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
 	TweenService:Create(fadeText, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
