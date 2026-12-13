@@ -77,31 +77,29 @@ local fadeText = UI.text("Subheading", "", {
 
 local menu = UI.new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = root })
 
--- vignette so the title and panels read over any scenery
+-- The title column sits on a plate docked to the left edge, so the title and
+-- the menu read over any scenery and the rest of the scene stays clear.
 local vignette = UI.new("Frame", {
-	BackgroundColor3 = C.Bg,
+	Name = "Plate",
+	BackgroundColor3 = C.HudPlate,
+	BackgroundTransparency = UI.Alpha.HudPlate,
 	BorderSizePixel = 0,
-	Size = UDim2.fromScale(1, 1),
+	Size = UDim2.new(0, 760, 1, 0),
 	Parent = menu,
 })
-UI.new("UIGradient", {
-	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.05),
-		NumberSequenceKeypoint.new(0.38, 0.35),
-		NumberSequenceKeypoint.new(0.62, 0.7),
-		NumberSequenceKeypoint.new(1, 0.25),
-	}),
+UI.new("Frame", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.fromScale(1, 0),
+	Size = UDim2.new(0, 1, 1, 0),
+	BackgroundColor3 = C.Rule,
+	BorderSizePixel = 0,
 	Parent = vignette,
 })
-local floor = UI.new("Frame", {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.fromScale(0, 1),
-	Size = UDim2.new(1, 0, 0, 220),
-	BackgroundColor3 = C.Bg,
-	BorderSizePixel = 0,
-	Parent = menu,
-})
-UI.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.15), Parent = floor })
+-- the full seal: the title screen alone may use the foil
+do
+	local key = UI.Image.SealFoil ~= "" and "SealFoil" or "Seal"
+	UI.image(key, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40, 0, 40), Size = UDim2.fromOffset(96, 96), Parent = vignette })
+end
 
 local column = UI.new("Frame", {
 	Name = "Column",
@@ -113,17 +111,16 @@ local column = UI.new("Frame", {
 })
 UI.list(column, 0)
 
-local eyebrow = UI.text("Label", "The Orchard  ·  Aftermath 103", { LayoutOrder = 1, TextColor3 = C.Accent2, Parent = column })
-local title = UI.text("Hero", "ELYSIUM", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 112), TextSize = 124, Parent = column })
-UI.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.AccentHi, C.Accent), Parent = title })
-local subtitle = UI.text("Subheading", "R I N G B E A R E R S", {
+local eyebrow = UI.text("Eyebrow", "The Orchard  ·  103 M.", { LayoutOrder = 1, TextColor3 = C.Wine, Parent = column })
+local title = UI.text("Hero", "Elysium", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 112), Parent = column })
+local subtitle = UI.text("Eyebrow", "Ringbearers", {
 	LayoutOrder = 3,
-	TextSize = 24,
-	TextColor3 = C.Ink,
+	TextSize = 16,
+	TextColor3 = C.InkSoft,
 	Size = UDim2.new(1, 0, 0, 34),
 	Parent = column,
 })
-UI.divider({ LayoutOrder = 4, Size = UDim2.fromOffset(420, 26) }, { align = "left" }).Parent = column
+UI.divider({ LayoutOrder = 4, Size = UDim2.fromOffset(420, 26) }, { wedge = true }).Parent = column
 local quote = UI.text("Body", QUOTES[1], {
 	LayoutOrder = 5,
 	FontFace = UI.Font.BodyItalic,
@@ -163,12 +160,12 @@ local function clearSide()
 	local rp = menu:FindFirstChild("RacePreview")
 	if rp then rp:Destroy() end
 	for _, c in ipairs(side:GetChildren()) do
-		if c:IsA("GuiObject") and not string.find(c.Name, "^Tick") then c:Destroy() end
+		if c:IsA("GuiObject") then c:Destroy() end
 	end
 end
 
 local function sideHeader(text, order)
-	UI.text("Title", text, { LayoutOrder = order, TextSize = 34, Size = UDim2.new(1, 0, 0, 42), Parent = side })
+	UI.text("WindowTitle", text, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), Parent = side })
 	UI.divider({ LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 18) }, { align = "left" }).Parent = side
 end
 
@@ -235,16 +232,17 @@ local function showControls()
 	UI.text("Label", "Attack tells", { LayoutOrder = 41, Parent = side })
 	local tells = UI.new("Frame", { LayoutOrder = 42, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), Parent = side })
 	UI.list(tells, 14, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	-- an effect's hue says what it is: pale ink is physical force, alarm is danger
 	for i, t in ipairs({
-		{ "Light", Color3.fromRGB(255, 220, 60) },
-		{ "Heavy", Color3.fromRGB(255, 60, 60) },
-		{ "Block", Color3.fromRGB(80, 160, 255) },
-		{ "Stagger", Color3.fromRGB(190, 110, 255) },
-		{ "Parry", Color3.new(1, 1, 1) },
+		{ "Light attack", C.Ink },
+		{ "Heavy attack", C.Alarm },
+		{ "Block", C.InkSoft },
+		{ "Stagger", C.Alarm },
+		{ "Parry", C.Ink },
 	}) do
 		local item = UI.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Parent = tells })
 		UI.list(item, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-		UI.new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(8, 8), Rotation = 45, BackgroundColor3 = t[2], BorderSizePixel = 0, Parent = item })
+		UI.new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(4, 10), BackgroundColor3 = t[2], BorderSizePixel = 0, Parent = item })
 		UI.text("Caption", t[1], { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), TextColor3 = C.Ink, Parent = item })
 	end
 	firstInSide = nil
@@ -280,7 +278,7 @@ local function ringPips(parent, cracks, order)
 			LayoutOrder = i,
 			Size = UDim2.fromOffset(8, 8),
 			Rotation = 45,
-			BackgroundColor3 = i <= cracks and C.Danger or C.Accent,
+			BackgroundColor3 = i <= cracks and C.Alarm or C.InkSoft,
 			BorderSizePixel = 0,
 			Parent = row,
 		})
@@ -310,7 +308,7 @@ local function slotCard(i, c, order)
 		LayoutOrder = 1,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 16),
-		TextColor3 = c.shattered and C.Danger or C.Accent2,
+		TextColor3 = c.shattered and C.Alarm or C.InkSoft,
 		Parent = meta,
 	})
 	ringPips(meta, c.cracks, 2)
@@ -451,15 +449,16 @@ function showCreate(slot)
 			TextYAlignment = Enum.TextYAlignment.Top,
 			Parent = card,
 		})
-		UI.text("Caption", "+ " .. r.passive, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Accent2, Parent = card })
-		UI.text("Caption", "– " .. r.drawback, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Danger, Parent = card })
+		UI.text("Caption", "+ " .. r.passive, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Verdigris, Parent = card })
+		UI.text("Caption", "\u{2212} " .. r.drawback, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 14), TextColor3 = C.Danger, Parent = card })
 		local mark = UI.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, 6, 0, 2),
-			Size = UDim2.fromOffset(9, 9),
-			Rotation = 45,
-			BackgroundColor3 = C.Accent,
+			-- selected: a wine border on a wine-wash ground
+			Position = UDim2.fromOffset(-14, -8),
+			Size = UDim2.new(1, 28, 1, 16),
+			BackgroundColor3 = C.Wine,
+			BackgroundTransparency = UI.Alpha.Wash,
 			BorderSizePixel = 0,
+			ZIndex = 0,
 			Visible = false,
 			Parent = card,
 		})
@@ -478,7 +477,7 @@ function showCreate(slot)
 	UI.text("Label", "Skin", { LayoutOrder = 31, Parent = side })
 	local swatchRow = UI.new("Frame", { LayoutOrder = 32, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 38), Parent = side })
 	UI.list(swatchRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
-	local buildLabel = UI.text("Caption", "", { LayoutOrder = 33, TextColor3 = C.Accent2, Parent = side })
+	local buildLabel = UI.text("Caption", "", { LayoutOrder = 33, Parent = side })
 	local box3d = UI.panel({
 		Name = "RacePreview",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -502,7 +501,7 @@ function showCreate(slot)
 				BackgroundColor3 = s.color, BorderSizePixel = 0, Parent = swatchRow,
 			})
 			UI.corner(sw, 2)
-			UI.stroke(sw, i == skin and C.AccentHi or C.Line, i == skin and 2 or 1)
+			UI.stroke(sw, i == skin and C.Wine or C.Rule, i == skin and 2 or 1)
 			UI.selectable(sw)
 			sw.Activated:Connect(function()
 				skin = i
@@ -689,14 +688,14 @@ local function animateIn()
 		local label = b:IsA("GuiObject") and b:FindFirstChild("Label")
 		if label then
 			label.TextTransparency = 1
-			label.Position = UDim2.fromOffset(-12, 0)
+			label.Position = UDim2.fromOffset(-8, 0)
 			task.delay(0.3 + 0.07 * i, function()
 				UI.tween(label, UI.Motion.Base, { TextTransparency = 0, Position = UDim2.fromOffset(0, 0) })
 			end)
 		end
 	end
 	vignette.BackgroundTransparency = 1
-	UI.tween(vignette, UI.Motion.Slow, { BackgroundTransparency = 0 })
+	UI.tween(vignette, UI.Motion.Panel, { BackgroundTransparency = UI.Alpha.HudPlate })
 end
 
 function openMenu(view)

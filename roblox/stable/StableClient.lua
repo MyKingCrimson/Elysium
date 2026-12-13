@@ -8,7 +8,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local H = require(ReplicatedStorage:WaitForChild("HorseData"))
@@ -39,12 +38,12 @@ gui.Enabled = false
 
 local dim = UI.new("TextButton", {
 	Name = "Dim", AutoButtonColor = false, Text = "", Modal = true,
-	BackgroundColor3 = C.Bg, BackgroundTransparency = 0.35, BorderSizePixel = 0,
+	BackgroundColor3 = C.Bg, BackgroundTransparency = 1, BorderSizePixel = 0,
 	Size = UDim2.fromScale(1, 1), Parent = root,
 })
 
 local panel = UI.panel({
-	Name = "Stable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Name = "Stable", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(1180, 700), Parent = root,
 })
 local panelScale = UI.new("UIScale", { Parent = panel })
@@ -157,11 +156,6 @@ do
 	oddsLabel.Text = string.upper("Odds per roll:  ") .. table.concat(parts, "   ")
 end
 
-local blur = Instance.new("BlurEffect")
-blur.Name = "ElysiumStableBlur"
-blur.Size = 0
-blur.Enabled = false
-blur.Parent = Lighting
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -527,19 +521,9 @@ local function setOpen(open)
 		shown = nil
 		sellArmed = nil
 		gui.Enabled = true
-		dim.BackgroundTransparency = 1
-		UI.tween(dim, UI.Motion.Base, { BackgroundTransparency = 0.35 })
-		panelScale.Scale = 0.96
-		UI.tween(panelScale, UI.Motion.Base, { Scale = 1 })
-		blur.Enabled = true
-		UI.tween(blur, UI.Motion.Base, { Size = 14 })
 		local r = request("Get")
 		if r then render() end
 	else
-		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
-		task.delay(UI.Motion.Fast, function()
-			if not isOpen then blur.Enabled = false end
-		end)
 		gui.Enabled = false
 	end
 end

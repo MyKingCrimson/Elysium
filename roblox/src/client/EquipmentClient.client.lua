@@ -56,7 +56,6 @@ local CFG = {
 	PackTile = 72,
 	PackCols = 7,
 	DragThreshold = 6, -- pixels before a press becomes a drag
-	BlurSize = 14,
 }
 
 ---------------------------------------------------------------------------
@@ -95,7 +94,7 @@ local dim = UI.new("TextButton", {
 	Text = "",
 	Modal = true, -- frees the mouse from shift-lock
 	BackgroundColor3 = C.Bg,
-	BackgroundTransparency = 0.3,
+	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	Selectable = false,
 	Size = UDim2.fromScale(1, 1),
@@ -122,11 +121,6 @@ end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-local blur = Instance.new("BlurEffect")
-blur.Name = "ElysiumEquipmentBlur"
-blur.Size = 0
-blur.Enabled = false
-blur.Parent = Lighting
 
 -- header
 UI.text("Title", "Equipment", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(240, 46), TextSize = 38, Parent = panel })
@@ -172,19 +166,13 @@ local previewBox = UI.new("Frame", {
 	Name = "PreviewBox",
 	Position = UDim2.fromOffset(144, TOP),
 	Size = UDim2.fromOffset(560, CONTENT_H),
-	BackgroundColor3 = C.Black,
-	BackgroundTransparency = 0.2,
+	BackgroundColor3 = C.Surface2, -- recessed: the 3D preview
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	Parent = panel,
 })
 UI.corner(previewBox, 3)
 UI.stroke(previewBox, C.Line)
-UI.new("UIGradient", {
-	Rotation = 90,
-	Color = ColorSequence.new(Color3.fromRGB(70, 62, 52), Color3.fromRGB(20, 18, 16)),
-	Parent = previewBox,
-})
 local previewHolder = UI.new("Frame", { Name = "Holder", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = previewBox })
 local previewHint = UI.text("Caption", "", {
 	Position = UDim2.fromOffset(14, 10),
@@ -277,11 +265,6 @@ local function makeTile(parent, size, props)
 	})
 	UI.corner(b, 2)
 	local stroke = UI.stroke(b, C.Line, 1)
-	UI.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190)),
-		Parent = b,
-	})
 	local holder = UI.new("Frame", { Name = "Holder", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -16), Parent = b })
 	local empty = UI.text("Caption", "", {
 		Size = UDim2.fromScale(1, 1),
@@ -1300,12 +1283,7 @@ function setOpen(open)
 		invRemote:FireServer("Request")
 		renderAll()
 		setTab(tab)
-		dim.BackgroundTransparency = 1
-		UI.tween(dim, UI.Motion.Base, { BackgroundTransparency = 0.3 })
-		panelScale.Scale = fitScale * 0.96
-		UI.tween(panelScale, UI.Motion.Base, { Scale = fitScale })
-		blur.Enabled = true
-		UI.tween(blur, UI.Motion.Base, { Size = CFG.BlurSize })
+		panelScale.Scale = fitScale
 		bindGamepad(true)
 	else
 		selectedSlot = nil
@@ -1316,10 +1294,6 @@ function setOpen(open)
 			pv:setGamepad(nil, nil)
 		end
 		UI.clearSelection()
-		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
-		task.delay(UI.Motion.Fast, function()
-			if not isOpen then blur.Enabled = false end
-		end)
 		gui.Enabled = false
 	end
 end

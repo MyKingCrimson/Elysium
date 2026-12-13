@@ -103,11 +103,11 @@ end
 local root, gui = UI.screen("ElysiumSkills", 33)
 gui.Enabled = false
 local dim = UI.new("TextButton", {
-	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 0.35,
+	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 1,
 	BorderSizePixel = 0, Selectable = false, Size = UDim2.fromScale(1, 1), Parent = root,
 })
 local panel = UI.panel({
-	Name = "Skills", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Name = "Skills", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y), Parent = root,
 })
 local scale = UI.new("UIScale", { Parent = panel })

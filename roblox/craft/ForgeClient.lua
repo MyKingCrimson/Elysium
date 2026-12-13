@@ -59,7 +59,7 @@ end
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
-local win = UI.panel({ Name = "Station", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 560), Visible = false, Parent = root })
+local win = UI.panel({ Name = "Station", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(760, 560), Visible = false, Parent = root })
 UI.padding(win, 18, 22)
 local title = UI.text("Title", "Anvil", { Size = UDim2.new(1, -120, 0, 44), Parent = win })
 local sub = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 16), Parent = win })

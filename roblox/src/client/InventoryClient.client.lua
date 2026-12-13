@@ -13,7 +13,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
@@ -97,12 +96,6 @@ local function makeSlot(parent, size, container, index, key, props)
 	})
 	UI.corner(b, 2)
 	local stroke = UI.stroke(b, C.Line, 1)
-	-- inner bevel
-	UI.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190)),
-		Parent = b,
-	})
 	local holder = UI.new("Frame", {
 		Name = "Holder",
 		BackgroundTransparency = 1,
@@ -239,8 +232,7 @@ local dim = UI.new("TextButton", {
 	AutoButtonColor = false,
 	Text = "",
 	Modal = true, -- frees the mouse from shift-lock
-	BackgroundColor3 = C.Bg,
-	BackgroundTransparency = 0.35,
+	BackgroundTransparency = 1, -- the world is never dimmed behind a menu
 	BorderSizePixel = 0,
 	Size = UDim2.fromScale(1, 1),
 	Parent = invRoot,
@@ -249,8 +241,9 @@ local dim = UI.new("TextButton", {
 local PANEL_W, PANEL_H = 960, 600
 local panel = UI.panel({
 	Name = "Inventory",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	-- docked left: the character and the world stay visible beside it
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(PANEL_W, PANEL_H),
 	Parent = invRoot,
 })
@@ -439,11 +432,6 @@ end
 footHints()
 UI.InputModeChanged:Connect(footHints)
 
-local blur = Instance.new("BlurEffect")
-blur.Name = "ElysiumInventoryBlur"
-blur.Size = 0
-blur.Enabled = false
-blur.Parent = Lighting
 
 ---------------------------------------------------------------------------
 -- Drawing
@@ -612,12 +600,9 @@ local function setOpen(open)
 		invGui.Enabled = true
 		hudGui.Enabled = false
 		renderRing()
-		dim.BackgroundTransparency = 1
-		UI.tween(dim, UI.Motion.Base, { BackgroundTransparency = 0.35 })
-		panelScale.Scale = 0.96
-		UI.tween(panelScale, UI.Motion.Base, { Scale = 1 })
-		blur.Enabled = true
-		UI.tween(blur, UI.Motion.Base, { Size = 14 })
+		-- a panel fades and slides 8px from the edge it belongs to; it does not zoom
+		panel.Position = UDim2.new(0, UI.Size.HudMargin - 8, 0.5, 0)
+		UI.tween(panel, UI.Motion.Panel, { Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0) })
 		setPicked(nil)
 		-- gamepad: start on the first pack slot
 		for _, e in ipairs(slots) do
@@ -629,10 +614,6 @@ local function setOpen(open)
 	else
 		setPicked(nil)
 		UI.clearSelection()
-		UI.tween(blur, UI.Motion.Fast, { Size = 0 })
-		task.delay(UI.Motion.Fast, function()
-			if not invOpen then blur.Enabled = false end
-		end)
 		invGui.Enabled = false
 		hudGui.Enabled = true
 	end

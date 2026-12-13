@@ -171,8 +171,8 @@ gui.Enabled = false
 
 local window = UI.panel({
 	Name = "Window",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(900, 620),
 	Parent = root,
 })
