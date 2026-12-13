@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import bpy  # isort: skip  (bmesh only loads once bpy has)
 import bmesh
-import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 
@@ -389,9 +389,10 @@ def split_meshes(item: bpy.types.Object) -> list[bpy.types.Object]:
     return result
 
 
-def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=(1, 1, 1)) -> None:
+def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint: tuple | None = (1, 1, 1)) -> None:
     """Replaces the family shaders by materials that read the baked maps, as a
-    SurfaceAppearance will in Roblox. A "_Tint" mesh is multiplied by `tint`."""
+    SurfaceAppearance will in Roblox. A "_Tint" mesh is multiplied by `tint`;
+    pass None to leave the colour map wired straight in, as an FBX export needs."""
     for obj in objects:
         mat = bpy.data.materials.new(obj.name)
         mat.use_nodes = True
@@ -404,7 +405,7 @@ def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=
             return node.outputs["Color"]
 
         colour = tex("Color")
-        if obj.name.endswith("_Tint"):
+        if tint and obj.name.endswith("_Tint"):
             mix = nt.nodes.new("ShaderNodeMix")
             mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
             mix.inputs[0].default_value = 1

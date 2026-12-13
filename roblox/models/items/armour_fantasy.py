@@ -372,3 +372,7 @@ for _style in SETS:
 HINGES = {"WarlordHelm": {"piece": "Visor", "pivot": (0, 0, 0.06), "axis": "X", "open": -68},
           "RangerHood": {"piece": "Visor", "pivot": (0, 0, 0.0), "axis": "X", "open": 24}}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm", "Hood"))}
+# Left-side geometry: a MeshPart cannot be mirrored in the game. LEFT_ONLY pieces are modelled
+# as their right-hand twin and flipped at export; MIRRORED pieces are exported twice, the copy named <Name>L.
+LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]
+MIRRORED = [name for name in ITEMS if name.endswith(("Bracer", "Glove", "Thigh", "Greave")) or (name.endswith("Pauldron") and name + "L" not in ITEMS)]

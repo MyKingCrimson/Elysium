@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .wear(def, bodyPart), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,6 +16,16 @@ ItemModels.CFG = {
 	Folder = "ItemMeshes", -- in ReplicatedStorage; streams with the place, so always check it exists
 	TintSuffix = "_Tint", -- meshes painted pale, coloured by the item's metal, stone or dye
 	HingeAttribute = "HingeOpen",
+	RelAttribute = "Rel", -- each stored mesh: its CFrame relative to the model's origin (grip, or centre of the unit body part)
+	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
+	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
+	Worn = {
+		Helmet = { { "Helm", "Head" } },
+		Chest = { { "Torso", "UpperTorso" }, { "Skirt", "LowerTorso" }, { "Pauldron", "UpperArm", true }, { "Bracer", "LowerArm", true } },
+		Gloves = { { "Glove", "Hand", true } },
+		Pants = { { "Thigh", "UpperLeg", true }, { "Greave", "LowerLeg", true } },
+		Boots = { { "Boot", "Foot", true } },
+	},
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
@@ -88,6 +98,11 @@ local function tintOf(def: ItemDef): Color3?
 	return def.iconColor or (look and look.color) or nil
 end
 
+local function relOf(part: BasePart): CFrame
+	return (part:GetAttribute(CFG.RelAttribute) :: CFrame?) or CFrame.identity
+end
+
+-- Clones a model's meshes, standing at the world origin as modelled.
 local function cloneMeshes(name: string, tint: Color3?): Model?
 	local meshes = folder()
 	if not (meshes and ItemModels.available(name)) then return nil end
@@ -99,27 +114,65 @@ local function cloneMeshes(name: string, tint: Color3?): Model?
 		copy.Anchored = true
 		copy.CanCollide, copy.CanTouch, copy.CanQuery = false, false, false
 		copy.Massless = true
+		copy.CFrame = relOf(copy)
 		if tint and string.sub(meshName, -#CFG.TintSuffix) == CFG.TintSuffix then
 			local surface = copy:FindFirstChildOfClass("SurfaceAppearance")
 			if surface then surface.Color = tint end
-			copy.Color = tint -- shown where SurfaceAppearance is not drawn (thumbnails, lowest quality)
+			copy.Color = tint -- shown where SurfaceAppearance is not drawn (lowest quality)
 		end
 		copy.Parent = model
-		if not model.PrimaryPart then model.PrimaryPart = copy end
 	end
+	model.WorldPivot = CFrame.identity
 	return model
 end
 
--- A free-standing model of the item (thumbnail, hand, ground), or nil.
+-- A free-standing model of the item (thumbnail, ground), or nil.
 function ItemModels.build(def: ItemDef): Model?
 	local name = ItemModels.nameFor(def)
 	return name and cloneMeshes(name, tintOf(def)) or nil
 end
 
+local function weld(part0: BasePart, part1: BasePart)
+	part1.Anchored = false
+	local joint = Instance.new("WeldConstraint")
+	joint.Part0, joint.Part1 = part0, part1
+	joint.Parent = part1
+end
+
+-- A weapon for the hand: an unseen "Grip" PrimaryPart at the origin with the
+-- meshes welded to it, blade along +Y (the contract in WeaponData).
+function ItemModels.weapon(name: string, tint: Color3?): Model?
+	local model = cloneMeshes(name, tint)
+	if not model then return nil end
+	local grip = Instance.new("Part")
+	grip.Name = "Grip"
+	grip.Size = Vector3.new(0.2, 0.2, 0.2)
+	grip.Transparency = 1
+	grip.CanCollide, grip.CanQuery, grip.CanTouch = false, false, false
+	grip.Massless = true
+	for _, d in ipairs(model:GetChildren()) do
+		if d:IsA("BasePart") then
+			d.CastShadow = true
+			weld(grip, d)
+		end
+	end
+	grip.Parent = model
+	model.PrimaryPart = grip
+	return model
+end
+
+local function scaled(v: Vector3, size: Vector3): Vector3
+	return Vector3.new(v.X * size.X, v.Y * size.Y, v.Z * size.Z)
+end
+
+local function placed(base: CFrame, rel: CFrame, size: Vector3): CFrame
+	return base * CFrame.new(scaled(rel.Position, size)) * rel.Rotation
+end
+
 -- A model sized and welded to one body part of the wearer. Unit models are
 -- built around a 1 x 1 x 1 part, so scaling by the part's own size fits a
--- Dwarf, a Human, a Vampire and a Werewolf alike. mirror = true for a left limb.
-function ItemModels.wear(name: string, bodyPart: BasePart, tint: Color3?, mirror: boolean?): Model?
+-- Dwarf, a Human, a Vampire and a Werewolf alike.
+function ItemModels.wear(name: string, bodyPart: BasePart, tint: Color3?): Model?
 	local data = Data[name]
 	if not (data and data.unit) then return nil end
 	local model = cloneMeshes(name, tint)
@@ -127,18 +180,50 @@ function ItemModels.wear(name: string, bodyPart: BasePart, tint: Color3?, mirror
 	local size = bodyPart.Size
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("MeshPart") then
-			local offset = d.Position -- unit space: the body part's centre is the origin
-			d.Size = Vector3.new(d.Size.X * size.X, d.Size.Y * size.Y, d.Size.Z * size.Z)
-			local turn = mirror and CFrame.Angles(0, math.pi, 0) or CFrame.identity
-			d.CFrame = bodyPart.CFrame * turn * CFrame.new(offset.X * size.X, offset.Y * size.Y, offset.Z * size.Z)
-			d.Anchored = false
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = bodyPart, d
-			weld.Parent = d
+			d.Size = scaled(d.Size, size)
+			d.CFrame = placed(bodyPart.CFrame, relOf(d), size)
+			weld(bodyPart, d)
 		end
 	end
 	model:SetAttribute("UnitScale", size)
 	return model
+end
+
+local function styleOf(def: ItemDef): string?
+	local look = def.look
+	return look and (look.set or CFG.Style[look.style])
+end
+
+-- Dresses one equipment slot in mesh armour. Returns false when any piece is
+-- missing, having added nothing, so the caller draws its own shapes instead.
+function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: ItemDef, shadows: boolean): boolean
+	local pieces, style = CFG.Worn[slotType], styleOf(def)
+	local look = def.look
+	if not (pieces and style and look) then return false end
+	local wanted = {}
+	for _, piece in ipairs(pieces) do
+		local base = (slotType == "Helmet" and (look.helm or CFG.Helmet[look.style])) or (style .. piece[1])
+		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
+			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base
+			local bodyPart = char:FindFirstChild(side .. piece[2])
+			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
+			table.insert(wanted, { name = name, part = bodyPart })
+		end
+	end
+	for _, entry in ipairs(wanted) do
+		local model = ItemModels.wear(entry.name, entry.part, look.color)
+		if model then
+			for _, d in ipairs(model:GetChildren()) do
+				if d:IsA("BasePart") then
+					d.CastShadow = shadows
+					d:SetAttribute("ArmorSlot", slotType)
+					d:SetAttribute("BodyPart", entry.part.Name)
+				end
+			end
+			model.Parent = parent
+		end
+	end
+	return true
 end
 
 ---------------------------------------------------------------------------
@@ -150,17 +235,17 @@ function ItemModels.setHinge(model: Model, open: boolean)
 	local data = Data[model.Name]
 	local hinge = data and data.hinge
 	if not hinge or model:GetAttribute(CFG.HingeAttribute) == open then return end
-	local root = model.PrimaryPart
-	if not root then return end
-	local scale = (model:GetAttribute("UnitScale") :: Vector3?) or Vector3.one
-	local pivot = root.CFrame * CFrame.new(hinge.pivot * scale - root.CFrame:PointToObjectSpace(root.Position))
-	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(open and hinge.open or -hinge.open))
+	local size = (model:GetAttribute("UnitScale") :: Vector3?) or Vector3.one
+	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open))
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("BasePart") and string.find(d.Name, "_" .. hinge.piece, 1, true) then
-			local weld = d:FindFirstChildOfClass("WeldConstraint")
-			if weld then weld.Enabled = false end
-			d.CFrame = pivot * turn * pivot:ToObjectSpace(d.CFrame)
-			if weld then weld.Enabled = true end
+			local joint = d:FindFirstChildOfClass("WeldConstraint")
+			local base = if joint and joint.Part0 then joint.Part0.CFrame else model:GetPivot()
+			local pivot = base * CFrame.new(scaled(hinge.pivot, size))
+			local closed = placed(base, relOf(d), size)
+			if joint then joint.Enabled = false end
+			d.CFrame = if open then pivot * turn * pivot:ToObjectSpace(closed) else closed
+			if joint then joint.Enabled = true end
 		end
 	end
 	model:SetAttribute(CFG.HingeAttribute, open)
