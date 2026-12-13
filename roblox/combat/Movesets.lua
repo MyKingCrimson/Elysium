@@ -1,0 +1,272 @@
+-- Elysium: Ringbearers — movesets (shared)
+-- ModuleScript in ReplicatedStorage, named "Movesets". Its children are the
+-- moveset data assets, one ModuleScript per weapon family; each returns a
+-- moveset or a list of them.
+--
+-- A weapon has ONE fixed moveset (WeaponData.<weapon>.Moveset). Two weapons of
+-- the same class can fight in completely different ways. Bare hands are the
+-- exception: they have no item, so their moveset is the fist style the
+-- character has learned and picked (see FightingStyles).
+--
+-- A moveset:
+--   id, name, origin (what it is modelled on), desc, iconic (true: shares no clip)
+--   Guard, Idle     stance poses (in a fight / relaxed)
+--   Block           guard pose held while blocking
+--   Parry           { deflect = pose, settle = pose }
+--   Light           3 to 5 moves; the last is the flourish finisher
+--   Heavy           one move; charge = { max = frames, bonus = share } makes it chargeable
+--   Sprint, Air     sprint (and dash) attack, jump / falling attack
+--   Skill           optional unique move
+-- A move: id, kind, type ("slash" | "thrust" | "blunt" | "strike"), src (what
+--   strikes: nil = weapon in the right hand, "L", "Butt", "Shield", "RFoot" ...),
+--   f = { startup, active, recovery } in frames at 60 fps, wind / hit / follow
+--   poses, pre / post extra keys, lunge / retreat (studs), spin (degrees),
+--   zone ("head" | "high" | "mid" | "low"), dmg / poise multipliers,
+--   knockback = { back, lift }, knockdown, armor (super armour in startup).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
+local Clips = require(ReplicatedStorage:WaitForChild("Clips"))
+
+local M = {}
+M.Sets = {}
+M.Order = {}
+
+local SLOTS = { "Heavy", "Sprint", "Air", "Skill" }
+local SLOT_KIND = { Heavy = "heavy", Sprint = "sprint", Air = "air", Skill = "skill" }
+
+local function register(set)
+	if type(set) ~= "table" or not set.id then return end
+	if M.Sets[set.id] then warn("[Movesets] duplicate moveset id " .. set.id) end
+	for i, move in ipairs(set.Light or {}) do
+		move.kind = (i == #set.Light) and "finisher" or "light"
+		move.slot, move.index, move.set = "Light", i, set.id
+	end
+	for _, slot in ipairs(SLOTS) do
+		local move = set[slot]
+		if move then
+			move.kind = SLOT_KIND[slot]
+			move.slot, move.index, move.set = slot, 1, set.id
+		end
+	end
+	set.Chain = #(set.Light or {})
+	M.Sets[set.id] = set
+	table.insert(M.Order, set.id)
+end
+
+for _, child in ipairs(script:GetChildren()) do
+	if child:IsA("ModuleScript") then
+		local ok, res = pcall(require, child)
+		if not ok then
+			warn("[Movesets] " .. child.Name .. ": " .. tostring(res))
+		elseif type(res) == "table" then
+			if res.id then register(res) else
+				for _, set in ipairs(res) do register(set) end
+			end
+		end
+	end
+end
+table.sort(M.Order)
+
+function M.get(id)
+	return M.Sets[id]
+end
+
+-- Every move of a set, in order: lights, heavy, sprint, air, skill.
+function M.moves(set)
+	local out = {}
+	for _, move in ipairs(set.Light or {}) do table.insert(out, move) end
+	for _, slot in ipairs(SLOTS) do
+		if set[slot] then table.insert(out, set[slot]) end
+	end
+	return out
+end
+
+-- The move for an input. slot: "Light" (index = chain step) | "Heavy" | "Sprint" | "Air" | "Skill".
+function M.move(set, slot, index)
+	if slot == "Light" then
+		local list = set.Light
+		return list[math.clamp(index or 1, 1, #list)]
+	end
+	return set[slot] or (slot == "Sprint" and set.Light[1]) or (slot == "Air" and set.Heavy) or nil
+end
+
+local clipCache = {}
+-- The baked clip of a move for a weapon (cached). wdef: WeaponData entry.
+function M.clip(weaponName, wdef, set, move)
+	local key = weaponName .. "/" .. move.id
+	local clip = clipCache[key]
+	if not clip then
+		clip = Clips.bake(move, set.Guard, wdef)
+		clip.zone = move.zone
+		clipCache[key] = clip
+	end
+	return clip
+end
+
+local parryCache = {}
+-- The parry clip of a set: a sharp deflection in the first frames, then a
+-- slow recovery (the punishable whiff).
+function M.parryClip(set)
+	local clip = parryCache[set.id]
+	if clip then return clip end
+	local P = CFG.Parry
+	local p = set.Parry or {}
+	local guard = set.Block or set.Guard or {}
+	local deflect = p.deflect or guard
+	local settle = p.settle or Clips.lerpPose(deflect, set.Guard or {}, 0.5)
+	clip = Clips.make("Parry:" .. set.id, {
+		{ f = 0, pose = set.Guard or {} },
+		{ f = 3, pose = deflect, ease = "in" },
+		{ f = P.Window + 1, pose = deflect, ease = "lin" },
+		{ f = math.floor(P.ClipFrames * 0.6), pose = settle, ease = "out" },
+		{ f = P.ClipFrames, pose = set.Guard or {}, ease = "inout" },
+	}, { marks = { ParryStart = 1, ParryEnd = P.Window }, kind = "parry" })
+	parryCache[set.id] = clip
+	return clip
+end
+
+-- The moveset a weapon is fought with. Bare hands use the fist style the
+-- character picked (styleId: its FightStyle attribute); every other weapon
+-- has one fixed moveset.
+function M.forWeapon(wdef, styleId)
+	if not wdef then return nil end
+	if wdef.Class == "fists" and styleId and M.Sets[styleId] and M.Sets[styleId].fists then
+		return M.Sets[styleId]
+	end
+	return M.Sets[wdef.Moveset]
+end
+
+-- The numbers of one move on one weapon: damage, poise damage, resolve cost,
+-- knockback. Animation timing comes from the move; these come from the weapon.
+function M.attackOf(wdef, move)
+	local heavy = move.kind == "heavy" or move.kind == "skill"
+	local km = (wdef.KindMul or M.KindMul)[move.kind]
+	local dmg = heavy and wdef.HeavyDamage or wdef.Damage
+	local poise = heavy and wdef.HeavyPoise or wdef.Poise
+	if move.kind == "finisher" then poise = wdef.FinisherPoise or poise * 1.6 end
+	if km and move.kind ~= "finisher" then dmg, poise = dmg * km.dmg, poise * km.poise end
+	if km and move.kind == "finisher" then dmg = dmg * km.dmg end
+	local kb = move.knockback or (move.kind == "finisher" and { 40, 16 }) or nil
+	return {
+		Damage = dmg * (move.dmg or 1), Poise = poise * (move.poise or 1),
+		Cost = move.cost or (move.kind == "skill" and 25) or (move.kind == "heavy" and (wdef.HeavyCost or 15)) or 0,
+		Windup = move.f[1] / CFG.FPS, Recovery = move.f[3] / CFG.FPS, Active = move.f[2] / CFG.FPS,
+		Knockback = kb and kb[1] or nil, Lift = kb and kb[2] or nil,
+		Finisher = move.kind == "finisher" or nil, Stun = wdef.Stun or 0.6,
+		HyperArmor = move.armor == true, Zone = move.zone, Kind = move.kind, Move = move.id,
+		Anim = { move.id }, Range = (wdef.Reach or 3) + (move.lunge or 0) + 2.5, Cone = 0.35,
+	}
+end
+M.KindMul = {
+	finisher = { dmg = 1.5, poise = 1 }, sprint = { dmg = 1.3, poise = 1.3 }, air = { dmg = 1.4, poise = 1.4 }, skill = { dmg = 1.3, poise = 1.2 },
+}
+
+-- Adds the old WeaponData fields (Light / Heavy / Finisher tables in seconds,
+-- Chain, ParryWindow) to a weapon entry, from its moveset. Older scripts
+-- (inventory tooltips, limbs, skills, admin) read these.
+function M.fill(def)
+	local set = M.Sets[def.Moveset]
+	if not set then
+		warn("[Movesets] weapon " .. tostring(def.Id) .. " has no moveset " .. tostring(def.Moveset))
+		return def
+	end
+	def.Chain = #set.Light
+	def.ParryWindow = (CFG.Parry.Window + (def.ParryBonus or set.ParryBonus or 0)) / CFG.FPS
+	local light = M.attackOf(def, set.Light[1])
+	light.Anim = {}
+	for _, move in ipairs(set.Light) do table.insert(light.Anim, move.id) end
+	light.Finisher = nil
+	def.Light = light
+	local fin = M.attackOf(def, set.Light[#set.Light])
+	def.Finisher = { Windup = fin.Windup, Recovery = fin.Recovery, Range = fin.Range, Poise = fin.Poise,
+		Knockback = fin.Knockback or 40, Lift = fin.Lift or 16, Stun = fin.Stun }
+	def.Heavy = M.attackOf(def, set.Heavy)
+	return def
+end
+
+-- A move of a set by its id.
+function M.moveById(set, id)
+	for _, move in ipairs(set.Light) do
+		if move.id == id then return move end
+	end
+	for _, slot in ipairs(SLOTS) do
+		if set[slot] and set[slot].id == id then return set[slot] end
+	end
+	return nil
+end
+
+-- Height zone of a move id (LimbService uses it to pick the region hit).
+local zoneIndex
+function M.zoneOf(moveId)
+	if not zoneIndex then
+		zoneIndex = {}
+		for _, set in pairs(M.Sets) do
+			for _, move in ipairs(M.moves(set)) do zoneIndex[move.id] = move.zone end
+		end
+	end
+	return zoneIndex[moveId]
+end
+
+-- Checks every move against the frame-data ranges of AnimConfig and the
+-- rules of the brief. Returns a list of problems (empty = all good).
+function M.validate()
+	local problems = {}
+	local seenMove, seenPose = {}, {}
+	for _, id in ipairs(M.Order) do
+		local set = M.Sets[id]
+		local n = #(set.Light or {})
+		if n < 3 or n > 5 then table.insert(problems, ("%s: light chain has %d hits (3 to 5)"):format(id, n)) end
+		for _, need in ipairs({ "Guard", "Block", "Parry", "Heavy", "Sprint", "Air" }) do
+			if not set[need] then table.insert(problems, ("%s: no %s"):format(id, need)) end
+		end
+		for _, move in ipairs(M.moves(set)) do
+			local range = CFG.Frames[move.kind]
+			local f = move.f
+			if not (f and f[1] and f[2] and f[3]) then
+				table.insert(problems, ("%s/%s: no frame data"):format(id, move.id))
+			elseif range then
+				local names = { "startup", "active", "recovery" }
+				for i, nm in ipairs(names) do
+					if f[i] < range[nm][1] or f[i] > range[nm][2] then
+						table.insert(problems, ("%s/%s: %s %d outside %d-%d"):format(id, move.id, nm, f[i], range[nm][1], range[nm][2]))
+					end
+				end
+			end
+			if not (move.wind and move.hit) then table.insert(problems, ("%s/%s: no wind-up or strike pose"):format(id, move.id)) end
+			-- clips are per moveset; an iconic weapon may share nothing at all
+			local other = seenMove[move.id]
+			if other and other ~= id then
+				table.insert(problems, ("%s/%s: move id also used by %s"):format(id, move.id, other))
+			end
+			seenMove[move.id] = id
+			for _, pose in ipairs({ move.wind, move.hit }) do
+				local o = seenPose[pose]
+				if o and o.set ~= id and (set.iconic or o.iconic) then
+					table.insert(problems, ("%s/%s: shares a pose with %s (iconic movesets must be unique)"):format(id, move.id, o.set))
+				end
+				seenPose[pose] = { set = id, iconic = set.iconic }
+			end
+		end
+	end
+	return problems
+end
+
+-- Frame data of every move, as rows: { set, name, slot, move, startup, active, recovery, total, lunge, type }.
+function M.frameRows()
+	local rows = {}
+	for _, id in ipairs(M.Order) do
+		local set = M.Sets[id]
+		for _, move in ipairs(M.moves(set)) do
+			local label = move.slot == "Light" and ((move.kind == "finisher" and "Finisher " or "Light ") .. move.index) or move.slot
+			table.insert(rows, {
+				set = id, name = set.name, slot = label, move = move.id, startup = move.f[1], active = move.f[2], recovery = move.f[3],
+				total = move.f[1] + move.f[2] + move.f[3], lunge = move.lunge or 0, type = move.type or "slash",
+				charge = move.charge and move.charge.max or nil,
+			})
+		end
+	end
+	return rows
+end
+
+return M
