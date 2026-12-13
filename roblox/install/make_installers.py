@@ -71,7 +71,7 @@ write("install_world.lua", "install the day/night cycle, dawn fog and weather (a
 # ---------------------------------------------------------------------------
 import subprocess
 
-SKY_BASE = "origin/claude/project-thread-s2xhhs"
+SKY_BASE = "HEAD"  # every committed version: the design system base and this branch's own earlier installs
 # Versions found in the live place on Dec 13 that were never committed; their
 # changes are merged into roblox/src, so they may be replaced too.
 SKY_LIVE = {'SkySystem': 2453231683, 'WeatherFX': 3759067086}
