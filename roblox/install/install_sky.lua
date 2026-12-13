@@ -250,12 +250,14 @@ UI.Sky = {
 		{ Skybox = "Smoke", Bright = 0.84, Density = 0.06, Haze = 0.5, Saturation = -0.08, Stars = 1.15 },
 	},
 	Stars = { Color = UI.Color.Ink, Line = UI.Color.InkSoft },
-	-- The "old book" grade over everything; weather adds to it.
-	Grade = { Saturation = -0.15, Contrast = 0.05, Tint = rgb(255, 250, 243) },
+	-- Added to the place's own "old book" ColorCorrection; weather, season and
+	-- the hour (each key's Sat and Tint) add to it.
+	Grade = { Saturation = -0.15, Contrast = 0 },
 	RedGiant = {
 		Core = rgb(226, 170, 128), -- high in the sky: pale, paper-warm
 		HorizonCore = UI.Color.Wine, -- low: the wine hour
 		Glow = rgb(214, 132, 104),
+		HorizonGlow = rgb(214, 120, 110),
 	},
 	BlueDwarf = { Core = rgb(236, 246, 255), Glow = UI.Color.Tide },
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
@@ -264,25 +266,29 @@ UI.Sky = {
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180) },
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
+	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
+	-- the atmosphere (thinner at night, so the stars show). Values were tuned in
+	-- the place: the engine's own sunset is orange, so the wine hour leans on
+	-- a rose Tint and a lower Sat.
 	-- Night at the darkest (first) and the full moon.
 	NightDark = {
 		Bright = 0.12, Amb = UI.Color.Bg, Out = UI.Color.Surface2, Shift = rgb(62, 55, 48),
-		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 250, 243), Exp = -0.35,
+		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.35,
 	},
 	NightFull = {
 		Bright = 0.65, Amb = rgb(46, 41, 36), Out = rgb(98, 91, 82), Shift = UI.Color.InkSoft,
-		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 250, 243), Exp = -0.05,
+		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.05,
 	},
 	-- Day, keyed by game hour. "N" = the moon-scaled night above.
 	Keys = {
 		{ 0, "N" },
 		{ 5.2, "N" },
-		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(226, 170, 140), AtmoCol = rgb(178, 164, 142), Decay = rgb(120, 100, 90), Tint = rgb(255, 244, 236), Exp = 0.05 } },
-		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 196, 160), AtmoCol = rgb(200, 190, 172), Decay = rgb(140, 124, 110), Tint = rgb(255, 250, 243), Exp = 0.05 } },
-		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
-		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
-		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 140), AtmoCol = rgb(204, 178, 158), Decay = rgb(140, 112, 100), Tint = rgb(255, 244, 236), Exp = 0.05 } },
-		{ 18.0, { Bright = 0.85, Amb = rgb(78, 52, 52), Out = rgb(146, 84, 80), Shift = rgb(214, 110, 96), AtmoCol = rgb(172, 88, 80), Decay = rgb(110, 50, 52), Tint = rgb(255, 226, 220), Exp = 0.05 } },
+		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(220, 160, 140), AtmoCol = rgb(176, 160, 150), Decay = rgb(112, 96, 92), Tint = rgb(255, 232, 232), Sat = -0.1, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 206, 176), AtmoCol = rgb(204, 198, 188), Decay = rgb(140, 132, 124), Tint = rgb(255, 250, 246), Sat = 0, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 150), AtmoCol = rgb(200, 176, 168), Decay = rgb(130, 104, 104), Tint = rgb(255, 238, 238), Sat = -0.06, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 18.0, { Bright = 0.9, Amb = rgb(72, 50, 52), Out = rgb(132, 80, 80), Shift = rgb(206, 104, 96), AtmoCol = rgb(150, 92, 96), Decay = rgb(72, 40, 48), Tint = rgb(255, 212, 224), Sat = -0.17, Dens = 0, Haze = 0, Exp = 0.05 } },
 		{ 18.9, "N" },
 		{ 24, "N" },
 	},
@@ -766,13 +772,16 @@ local CFG = {
 	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
-		SizePx = { 2, 3, 4.5 }, -- star size 1..3 in pixels on a 1080-high screen
-		Alpha = { 0.55, 0.8, 1 }, -- opacity per star size
+		SizePx = { [0] = 1.5, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
+		Alpha = { [0] = 0.4, 0.55, 0.8, 1 }, -- opacity per star size
 		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
 		LineWidth = 1,
 		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
 		MoonDim = 0.35, -- share of star light lost under a full moon
 		ViewMargin = 30, -- degrees added to the view cone when culling a figure
+		FieldCount = 170, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
+		FieldSeed = 11,
+		FieldSectors = 16, -- the field is culled in this many patches of sky
 		-- per quality level 0..3: figure lines drawn, occlusion rays per frame
 		Quality = { [0] = { Lines = false, Rays = 2 }, { Lines = false, Rays = 3 }, { Lines = true, Rays = 5 }, { Lines = true, Rays = 8 } },
 	},
@@ -1077,6 +1086,49 @@ local function buildStars()
 	end
 end
 
+-- Nameless field stars, grouped into patches of sky so they cull like figures.
+local function buildField()
+	local S = CFG.Stars
+	local rng = Random.new(S.FieldSeed)
+	local sectors = {}
+	for i = 1, S.FieldSectors do
+		-- evenly spread centres (a golden-angle spiral over the sphere)
+		local y = 1 - (i - 0.5) / S.FieldSectors * 2
+		local ra = i * 2.39996
+		local gui = Instance.new("Frame")
+		gui.Name = "Field" .. i
+		gui.Size = UDim2.fromScale(1, 1)
+		gui.BackgroundTransparency = 1
+		gui.Visible = false
+		gui.Parent = starLayer
+		local fig = { gui = gui, centre = celestial(ra, math.asin(y)), radius = 0, stars = {}, lines = {}, visible = false }
+		sectors[i] = fig
+		table.insert(figures, fig)
+	end
+	for _ = 1, S.FieldCount do
+		local dec = math.asin(rng:NextNumber(-1, 1))
+		local star = celestial(rng:NextNumber(0, 2 * math.pi), dec)
+		local best, bestDot = sectors[1], -2
+		for _, fig in ipairs(sectors) do
+			local c = fig.centre
+			local d = c.a * star.a + c.s * star.s + c.b * star.b
+			if d > bestDot then best, bestDot = fig, d end
+		end
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BackgroundColor3 = LOOK.Stars.Color
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Parent = best.gui
+		star.frame = f
+		star.size = rng:NextNumber() < 0.8 and 0 or 1
+		star.occ, star.occTarget, star.alpha, star.dir, star.fig = 1, 1, 0, Vector3.yAxis, best
+		table.insert(best.stars, star)
+		table.insert(starList, star)
+		best.radius = math.max(best.radius, math.deg(math.acos(math.clamp(bestDot, -1, 1))))
+	end
+end
+
 local function hideStars()
 	if starLayer and starLayer.Visible then starLayer.Visible = false end
 end
@@ -1332,6 +1384,7 @@ local function buildBodies()
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	folder = screen
 	buildStars() -- first, so the suns and the moon draw over the stars
+	buildField()
 
 	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
 	addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
@@ -1426,7 +1479,13 @@ local function step(dt)
 	local visible = w.Sun * (1 - math.clamp(addDensity * 1.4, 0, 0.85))
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
-	r.core.BackgroundColor3 = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, smoothstep(0, 0.35, redDir.Y))
+	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
+	if high ~= r.high then
+		r.high = high
+		r.core.BackgroundColor3 = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high)
+		local glow = LOOK.RedGiant.HorizonGlow:Lerp(LOOK.RedGiant.Glow, high)
+		for i = 1, 3 do r.layers[i].frame.BackgroundColor3 = glow end
+	end
 	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
 	local b = bodies.BlueDwarf
 	placeBody(b, cam, blueDir, dt)
@@ -1480,8 +1539,8 @@ local function step(dt)
 
 	-- atmosphere
 	local A = CFG.Atmosphere
-	atmo.Density = math.clamp(A.Density + season.Density + w.Atmo + addDensity, 0, 1)
-	atmo.Haze = math.clamp(A.Haze + season.Haze + w.Haze + addHaze, 0, 10)
+	atmo.Density = math.clamp(A.Density + p.Dens + season.Density + w.Atmo + addDensity, 0, 1)
+	atmo.Haze = math.clamp(A.Haze + p.Haze + season.Haze + w.Haze + addHaze, 0, 10)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
@@ -1499,10 +1558,10 @@ local function step(dt)
 	-- grade: the old-book wash, tinted by the hour (wine at dusk); storms
 	-- desaturate further, wet ground is a little darker and richer
 	local G = LOOK.Grade
-	grade.Saturation = G.Saturation + season.Saturation - 0.28 * w.Grey + 0.08 * w.wet
+	grade.Saturation = G.Saturation + p.Sat + season.Saturation - 0.28 * w.Grey + 0.08 * w.wet
 	grade.Brightness = -0.03 * w.wet
 	grade.Contrast = G.Contrast + 0.04 * w.wet
-	grade.TintColor = bh > 0.001 and p.Tint:Lerp(G.Tint, bh) or p.Tint
+	grade.TintColor = p.Tint
 
 	if math.abs(w.CloudGrey - mapCloudGrey) > 0.03 then
 		mapCloudGrey = w.CloudGrey

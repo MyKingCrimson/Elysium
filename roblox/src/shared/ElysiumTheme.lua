@@ -239,12 +239,14 @@ UI.Sky = {
 		{ Skybox = "Smoke", Bright = 0.84, Density = 0.06, Haze = 0.5, Saturation = -0.08, Stars = 1.15 },
 	},
 	Stars = { Color = UI.Color.Ink, Line = UI.Color.InkSoft },
-	-- The "old book" grade over everything; weather adds to it.
-	Grade = { Saturation = -0.15, Contrast = 0.05, Tint = rgb(255, 250, 243) },
+	-- Added to the place's own "old book" ColorCorrection; weather, season and
+	-- the hour (each key's Sat and Tint) add to it.
+	Grade = { Saturation = -0.15, Contrast = 0 },
 	RedGiant = {
 		Core = rgb(226, 170, 128), -- high in the sky: pale, paper-warm
 		HorizonCore = UI.Color.Wine, -- low: the wine hour
 		Glow = rgb(214, 132, 104),
+		HorizonGlow = rgb(214, 120, 110),
 	},
 	BlueDwarf = { Core = rgb(236, 246, 255), Glow = UI.Color.Tide },
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
@@ -253,25 +255,29 @@ UI.Sky = {
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180) },
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
+	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
+	-- the atmosphere (thinner at night, so the stars show). Values were tuned in
+	-- the place: the engine's own sunset is orange, so the wine hour leans on
+	-- a rose Tint and a lower Sat.
 	-- Night at the darkest (first) and the full moon.
 	NightDark = {
 		Bright = 0.12, Amb = UI.Color.Bg, Out = UI.Color.Surface2, Shift = rgb(62, 55, 48),
-		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 250, 243), Exp = -0.35,
+		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.35,
 	},
 	NightFull = {
 		Bright = 0.65, Amb = rgb(46, 41, 36), Out = rgb(98, 91, 82), Shift = UI.Color.InkSoft,
-		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 250, 243), Exp = -0.05,
+		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.05,
 	},
 	-- Day, keyed by game hour. "N" = the moon-scaled night above.
 	Keys = {
 		{ 0, "N" },
 		{ 5.2, "N" },
-		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(226, 170, 140), AtmoCol = rgb(178, 164, 142), Decay = rgb(120, 100, 90), Tint = rgb(255, 244, 236), Exp = 0.05 } },
-		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 196, 160), AtmoCol = rgb(200, 190, 172), Decay = rgb(140, 124, 110), Tint = rgb(255, 250, 243), Exp = 0.05 } },
-		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
-		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
-		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 140), AtmoCol = rgb(204, 178, 158), Decay = rgb(140, 112, 100), Tint = rgb(255, 244, 236), Exp = 0.05 } },
-		{ 18.0, { Bright = 0.85, Amb = rgb(78, 52, 52), Out = rgb(146, 84, 80), Shift = rgb(214, 110, 96), AtmoCol = rgb(172, 88, 80), Decay = rgb(110, 50, 52), Tint = rgb(255, 226, 220), Exp = 0.05 } },
+		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(220, 160, 140), AtmoCol = rgb(176, 160, 150), Decay = rgb(112, 96, 92), Tint = rgb(255, 232, 232), Sat = -0.1, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 206, 176), AtmoCol = rgb(204, 198, 188), Decay = rgb(140, 132, 124), Tint = rgb(255, 250, 246), Sat = 0, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 150), AtmoCol = rgb(200, 176, 168), Decay = rgb(130, 104, 104), Tint = rgb(255, 238, 238), Sat = -0.06, Dens = 0, Haze = 0, Exp = 0.05 } },
+		{ 18.0, { Bright = 0.9, Amb = rgb(72, 50, 52), Out = rgb(132, 80, 80), Shift = rgb(206, 104, 96), AtmoCol = rgb(150, 92, 96), Decay = rgb(72, 40, 48), Tint = rgb(255, 212, 224), Sat = -0.17, Dens = 0, Haze = 0, Exp = 0.05 } },
 		{ 18.9, "N" },
 		{ 24, "N" },
 	},
