@@ -356,6 +356,13 @@ after editing `src` with `python3 roblox/install/make_installers.py`.
   (darker terrain, more sheen, puddles in flat low spots) and dries over time.
   Storms throw lightning: a sky flash, a bolt when near, thunder delayed by
   distance.
+- **Wind:** one shared field (`src/shared/WindField.lua`) that everything reads.
+  It has a prevailing direction that veers as the weather worsens and comes
+  back after, never snapping. Its strength has a rhythm: lulls where the air
+  is nearly still, a breeze that builds, gusts that come in groups. Gusts
+  cross the land as ragged fronts at 15 studs/s, so you see one coming through
+  the grass before it reaches you. Nights and dawns are calm, mid-afternoon is
+  windiest. Clear days are about a fifth lull; storms almost never rest.
 - **Trees:** models tagged `WindTree` sway with the wind near the player. Put
   the model's pivot at the trunk base; parts with attribute `Foliage = true`
   (or named Leaves/Crown/Canopy/Foliage) sway further.

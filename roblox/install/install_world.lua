@@ -383,6 +383,161 @@ end
 
 return WeatherData
 ]=====])
+put(RS,"WindField","ModuleScript",[=====[
+-- Elysium: Ringbearers — the wind: one shared field every system reads
+-- Put this ModuleScript in ReplicatedStorage, named "WindField".
+-- Client only. WeatherFX feeds it once a frame (WindField.update); the grass,
+-- trees, rain and workspace.GlobalWind all read the same field, so a gust that
+-- bends the grass is the gust that leans the trees and slants the rain.
+--
+-- How the wind behaves
+--   * Prevailing direction: the wind has a home direction (set by the server,
+--     W_WindAngle) and only veers from it as the weather changes. The field
+--     turns towards a new direction slowly (CFG.TurnSeconds), never snaps.
+--   * Rhythm: the strength breathes. Long lulls where the air is nearly still,
+--     a breeze that builds, then gusts that arrive in groups and die away.
+--     It is made of a slow swell (about a minute), a gust train (about 10 s)
+--     and a small flutter, all from smooth noise, so it never loops visibly.
+--   * Gust fronts travel: the same signal is read later the further downwind
+--     you are, so a gust sweeps across a field as a ragged line moving at
+--     CFG.FrontSpeed. You see it coming through the grass before it reaches you.
+--   * Time of day: calm at night and at dawn, freshening through the morning,
+--     strongest mid-afternoon, easing at dusk (CFG.Diurnal).
+--   * Weather sets the average strength and how gusty it is (WeatherData Wind
+--     and Gust): fog is still, clear days have long lulls, storms rarely rest.
+--   * Everyone sees the same gusts: the clock is the server's.
+--
+-- API
+--   WindField.update(base, gustiness, angleDeg, clock, dt)  (WeatherFX only)
+--   WindField.at(x, z) -> speed in studs/s at that spot, now
+--   WindField.vector(x, z) -> Vector3 wind at that spot
+--   WindField.direction() -> dx, dz (unit, eased)
+--   WindField.level() -> 0..1 how gusty this moment is at the camera (for sound)
+
+local WindField = {}
+
+local CFG = {
+	TurnSeconds = 45, -- time to swing most of the way to a new direction
+	FrontSpeed = 15, -- studs per second gust fronts travel downwind
+	FrontRagged = 3.5, -- seconds of unevenness along a front (0 = straight line)
+	FrontPatch = 0.012, -- size of that unevenness across the wind (smaller = longer fronts)
+	SwellSeconds = 50, -- length of the slow rise and fall (lulls happen in its troughs)
+	GustSeconds = 9, -- spacing of gusts inside a windy spell
+	LullFloor = 0.18, -- share of the wind left in a lull
+	LullShare = 0.3, -- higher = more of the time is lull (gusty weather always has fewer)
+	GustPeak = 1.0, -- extra wind at a gust's peak, times the weather's Gust
+	Flutter = 0.08, -- small fast unevenness
+	-- strength through the day: { game hour, multiplier }
+	Diurnal = { { 0, 0.6 }, { 5, 0.45 }, { 8, 0.7 }, { 12, 1.0 }, { 15, 1.15 }, { 18, 0.85 }, { 21, 0.65 }, { 24, 0.6 } },
+}
+WindField.CFG = CFG
+
+local noise, clamp, floor = math.noise, math.clamp, math.floor
+
+local base, gustiness, dayMul = 7, 0.25, 1
+local dirX, dirZ = 1, 0 -- eased direction
+-- the direction gust fronts travel along; it changes in steps with a
+-- cross-fade, because turning it smoothly would slide the whole pattern
+local patX, patZ = 1, 0
+local oldX, oldZ, fade = 1, 0, 1
+local camX, camZ = 0, 0
+
+local function smooth(e0, e1, x)
+	local t = clamp((x - e0) / (e1 - e0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local function diurnal(h)
+	local d = CFG.Diurnal
+	for i = 1, #d - 1 do
+		if h >= d[i][1] and h <= d[i + 1][1] then
+			local t = (h - d[i][1]) / (d[i + 1][1] - d[i][1])
+			return d[i][2] + (d[i + 1][2] - d[i][2]) * t
+		end
+	end
+	return 1
+end
+
+local function now()
+	-- kept small so the noise keeps its precision
+	return workspace:GetServerTimeNow() % 86400
+end
+
+-- The rhythm at signal time tt: 0 = dead calm .. 1 = the weather's average
+-- wind .. above 1 in a gust.
+local function rhythm(tt)
+	local swell = noise(tt / CFG.SwellSeconds, 3.7, 0.2) * 2 -- about -1..1
+	-- gusty weather has shorter, rarer lulls
+	local edge = CFG.LullShare * (1 - gustiness) - 0.6 * gustiness - 0.2
+	local windy = smooth(edge - 0.5, edge + 0.45, swell)
+	local train = noise(tt / CFG.GustSeconds, 11.3, 5.1) * 2
+	local gust = math.max(0, train) ^ 1.5 * CFG.GustPeak * (0.3 + 0.7 * gustiness)
+	local flutter = noise(tt / 1.7, 2.2, 8.8) * CFG.Flutter
+	return CFG.LullFloor + (1 - CFG.LullFloor) * windy * (1 + gust) + flutter * windy
+end
+
+local function sample(x, z, px, pz, t)
+	local along = x * px + z * pz
+	local across = x * -pz + z * px
+	local ragged = noise(across * CFG.FrontPatch, along * CFG.FrontPatch * 0.3, 4.4) * 2 * CFG.FrontRagged
+	return rhythm(t - along / CFG.FrontSpeed + ragged)
+end
+
+-- Wind speed (studs/s) at a spot.
+function WindField.at(x, z, t)
+	t = t or now()
+	local r = sample(x, z, patX, patZ, t)
+	if fade < 1 then
+		r = sample(x, z, oldX, oldZ, t) * (1 - fade) + r * fade
+	end
+	return math.max(0, base * dayMul * r)
+end
+
+function WindField.vector(x, z)
+	local s = WindField.at(x, z)
+	return Vector3.new(dirX * s, 0, dirZ * s)
+end
+
+function WindField.direction()
+	return dirX, dirZ
+end
+
+-- 0..1: how hard it is blowing at the camera compared with a strong wind.
+function WindField.level()
+	return clamp(WindField.at(camX, camZ) / 30, 0, 1)
+end
+
+-- The average the rhythm moves around (for anything that wants the mean).
+function WindField.mean()
+	return base * dayMul
+end
+
+function WindField.update(newBase, newGust, angleDeg, clock, dt, cx, cz)
+	base, gustiness = newBase, clamp(newGust, 0, 1)
+	dayMul = diurnal(clock % 24)
+	camX, camZ = cx or camX, cz or camZ
+	local a = math.rad(angleDeg)
+	local tx, tz = math.cos(a), math.sin(a)
+	-- ease the direction (shortest way round)
+	local k = 1 - math.exp(-dt * 3 / CFG.TurnSeconds)
+	local nx, nz = dirX + (tx - dirX) * k, dirZ + (tz - dirZ) * k
+	local m = math.sqrt(nx * nx + nz * nz)
+	if m < 1e-3 then
+		nx, nz, m = -dirZ, dirX, 1 -- exactly opposite: start turning
+	end
+	dirX, dirZ = nx / m, nz / m
+	-- fronts follow the eased direction in 15-degree steps, cross-faded
+	if fade < 1 then
+		fade = math.min(1, fade + dt / 12)
+	elseif dirX * patX + dirZ * patZ < math.cos(math.rad(15)) then
+		oldX, oldZ, fade = patX, patZ, 0
+		local q = math.rad(floor(math.deg(math.atan2(dirZ, dirX)) / 15 + 0.5) * 15)
+		patX, patZ = math.cos(q), math.sin(q)
+	end
+end
+
+return WindField
+]=====])
 put(RS,"SkySystem","ModuleScript",[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -1342,8 +1497,8 @@ put(RS,"WeatherFX","ModuleScript",[=====[
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
 --
---   * Wind: sets workspace.GlobalWind every frame from the weather blend plus
---     slow gusts. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
+--   * Wind: feeds the shared WindField (lulls, gust trains, travelling fronts,
+--     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
 --   * Rain / snow: a pool of thin parts falling around the camera only, moved
@@ -1369,12 +1524,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
 
 local FX = {}
 
 local CFG = {
-	GustSpeed = 0.12, -- how fast gusts come and go
-	GustAmount = 0.45, -- most extra wind in a gust, times the state's Gust
 	-- rain
 	RainArea = 46, -- studs around the camera drops fall in
 	RainTop = 42, -- studs above the camera drops start
@@ -1412,6 +1566,7 @@ local CFG = {
 	TreeLean = 0.8, -- degrees of steady lean in a 10 studs/s wind
 	FoliageExtra = 1.8, -- foliage sways this many times the trunk
 	TreeStormMax = 7, -- degrees cap
+	TreeLag = 0.8, -- seconds a tree takes to answer a change in the wind
 	-- ambient sound hooks (asset ids such as "rbxassetid://123"); empty = off
 	Sounds = {
 		Rain = { Id = "", Volume = 0.5 }, -- loops, follows Rain
@@ -1873,15 +2028,18 @@ local function refreshTrees()
 end
 
 local treeParts, treeCFs = {}, {}
-local function stepTrees(t)
-	local speed = wind.Magnitude
-	if speed < 0.05 then return end
-	local dir = wind.Unit
-	local axis = Vector3.new(dir.Z, 0, -dir.X) -- horizontal, at right angles to the wind
-	local k = speed / 10
+local function stepTrees(t, dt)
+	local dx, dz = WindField.direction()
+	local axis = Vector3.new(dz, 0, -dx) -- horizontal, at right angles to the wind
+	local follow = 1 - math.exp(-dt / CFG.TreeLag)
 	local n = 0
 	for _, rec in pairs(swaying) do
-		local s = math.sin(t * (1.1 + k * 0.4) + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
+		-- each tree feels the wind where it stands, a moment late (a crown is heavy)
+		local p = rec.pivot.Position
+		local target = WindField.at(p.X, p.Z) / 10
+		rec.k = (rec.k or target) + (target - (rec.k or target)) * follow
+		local k = rec.k
+		local s = math.sin(t * 1.3 + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
 		local angle = math.min(CFG.TreeStormMax, (CFG.TreeLean + CFG.TreeSway * s) * k)
 		local trunkRot = CFrame.fromAxisAngle(axis, math.rad(angle * 0.5))
 		local leafRot = CFrame.fromAxisAngle(axis, math.rad(angle * CFG.FoliageExtra * 0.5 + math.sin(t * 4.1 + rec.phase) * 0.4 * k))
@@ -1920,7 +2078,7 @@ local function stepSound(w, isDay)
 		if s then s.Volume = s.Volume + ((CFG.Sounds[key].Volume * v) - s.Volume) * 0.05 end
 	end
 	set("Rain", w.Rain)
-	set("Wind", math.clamp(wind.Magnitude / 30, 0, 1))
+	set("Wind", WindField.level())
 	set("DayBirds", isDay and (1 - w.Rain) or 0)
 	set("NightCrickets", (not isDay) and (1 - w.Rain) or 0)
 end
@@ -1931,20 +2089,19 @@ end
 local function step(dt)
 	local w = WeatherData.current()
 	local t = os.clock()
-	-- wind with gusts
-	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)
-	local veer = math.noise(t * CFG.GustSpeed * 0.5, 9.1, 1.7) * 0.25 * w.Gust
+	-- wind: feed the shared field, then read it at the camera. The field gives
+	-- the rhythm (lulls, gust trains, travelling fronts, calm nights).
+	local cam = cameraPos()
+	local clock = clockFn and clockFn() or 12
 	local d = w.windDir
-	local dir = Vector3.new(d.X * math.cos(veer) - d.Z * math.sin(veer), 0, d.X * math.sin(veer) + d.Z * math.cos(veer))
-	wind = dir * w.Wind * math.max(0.2, gust)
+	WindField.update(w.Wind, w.Gust, math.deg(math.atan2(d.Z, d.X)), clock, dt, cam.X, cam.Z)
+	wind = WindField.vector(cam.X, cam.Z)
 	workspace.GlobalWind = wind
 
-	local cam = cameraPos()
 	stepRain(dt, w, cam)
 	stepTerrainWet(w.wet)
 	stepPuddles(w.wet)
-	stepTrees(t)
-	local clock = clockFn and clockFn() or 12
+	stepTrees(t, dt)
 	stepSound(w, clock >= 6 and clock < 18)
 end
 
@@ -2063,6 +2220,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local Grass = {}
 
@@ -2087,6 +2245,8 @@ local CFG = {
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
 	WindFull = 16, -- workspace.GlobalWind speed (studs/s) that counts as a full wind
 	WindMax = 2.0, -- strongest wind multiplier (storms bend the grass far over)
+	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
+	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
 	FlowerSize = 0.42,
 	FlowerColors = {
@@ -2101,9 +2261,9 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 local QUALITY = {
-	Low = { Radius = 56, Blades = 55, Anim = 18, Anim2 = 30 },
-	Medium = { Radius = 76, Blades = 85, Anim = 24, Anim2 = 42 },
-	High = { Radius = 96, Blades = 120, Anim = 30, Anim2 = 54 },
+	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30 },
+	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42 },
+	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54 },
 }
 
 local GREEN_MATERIALS = {
@@ -2244,7 +2404,7 @@ local function growChunk(cx, cz, topY)
 		local shade = 0.86 + rng:NextNumber() * 0.26
 		local warm = rng:NextNumber()
 		local flowerRoll = rng:NextNumber()
-		local flowerColor = CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)]
+		local flowerColor = Theme.worldTone(CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)])
 		local pos, solid, ground = groundAt(x, z, topY)
 		anyGround = anyGround or solid
 		if pos then
@@ -2260,6 +2420,7 @@ local function growChunk(cx, cz, topY)
 				w = w,
 				lift = CFrame.new(0, h / 2, 0),
 				color = c,
+				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
 				push = 0,
@@ -2280,14 +2441,46 @@ local sin, max, exp, sqrt, noise = math.sin, math.max, math.exp, math.sqrt, math
 local fromAxisAngle = CFrame.fromAxisAngle
 local UP = Vector3.yAxis
 
+-- The shared wind field (ReplicatedStorage.WindField), when the weather system
+-- is installed: it gives every spot its own wind, so gusts cross the grass as
+-- moving fronts. Without it the grass falls back to workspace.GlobalWind.
+local WindField
+local function windField()
+	if WindField == nil then
+		local m = ReplicatedStorage:FindFirstChild("WindField")
+		local ok, mod = pcall(function() return m and require(m) end)
+		WindField = ok and mod or false
+	end
+	return WindField
+end
+
+local function strengthOf(speed)
+	return math.clamp(speed / CFG.WindFull, CFG.WindMin, CFG.WindMax)
+end
+
+-- Wind strength at a chunk: at its upwind and downwind edges, so blades in
+-- between can be blended and a front moves smoothly through the chunk.
+local function chunkWind(data, ws, wx, wz)
+	local F = windField()
+	if not F then return ws, ws end
+	local h = CFG.ChunkSize / 2
+	return strengthOf(F.at(data.x - wx * h, data.z - wz * h)), strengthOf(F.at(data.x + wx * h, data.z + wz * h))
+end
+
 local function windVector()
+	local F = windField()
+	if F then
+		local here = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or Vector3.zero
+		local dx, dz = F.direction()
+		return strengthOf(F.at(here.X, here.Z)), dx, dz
+	end
 	local w = workspace.GlobalWind
 	if w.Magnitude < 0.05 then w = CFG.Wind end
 	local flat = Vector3.new(w.X, 0, w.Z)
 	local speed = flat.Magnitude
 	if speed < 1e-3 then return 1, 0, 0 end
 	-- strength: 1 at CFG.WindFull studs/s (WeatherFX sets GlobalWind from the weather)
-	local strength = math.clamp(speed / CFG.WindFull, 0.2, CFG.WindMax)
+	local strength = strengthOf(speed)
 	return strength, flat.X / speed, flat.Z / speed
 end
 
@@ -2313,11 +2506,21 @@ end
 ---------------------------------------------------------------------------
 -- Level of detail by distance, so the grass thins and shortens towards the
 -- edge of its range instead of stopping at a hard circle.
+-- Each band keeps fewer, shorter blades and tints them towards the ground
+-- colour, and the outermost bands drop flowers, so the field feathers out.
 local LOD = {
-	{ upTo = 0.55, keep = 1, height = 1 },
-	{ upTo = 0.78, keep = 0.6, height = 0.85 },
-	{ upTo = 2, keep = 0.3, height = 0.62 },
+	{ upTo = 0.34, keep = 1, height = 1, tint = 0 },
+	{ upTo = 0.5, keep = 0.78, height = 0.92, tint = 0.12 },
+	{ upTo = 0.66, keep = 0.52, height = 0.8, tint = 0.3 },
+	{ upTo = 0.82, keep = 0.3, height = 0.66, tint = 0.5, noFlowers = true },
+	{ upTo = 9, keep = 0.15, height = 0.52, tint = 0.72, noFlowers = true },
 }
+-- The edge is not a perfect circle: each chunk's distance is stretched or
+-- shrunk a little by smooth noise, so the outline wanders like a real meadow.
+local EDGE_WOBBLE = 0.22
+local function edgeDistance(d, cx, cz)
+	return d * (1 - EDGE_WOBBLE * math.clamp(math.noise(cx * 0.21, cz * 0.21, 3.7) * 1.6, -1, 1))
+end
 local function lodFor(d)
 	local f = d / Q.Radius
 	for i, l in ipairs(LOD) do
@@ -2335,7 +2538,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 		local p = takePart()
 		local h = b.h * l.height
 		p.Size = Vector3.new(CFG.Thickness, h, b.w)
-		p.Color = b.color
+		p.Color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 		b.lift = CFrame.new(0, h / 2, 0)
 		b.part = p
 		b.push, b.pushX, b.pushZ = 0, 0, 0
@@ -2345,7 +2548,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	local nb = count
 	for i = 1, count do
 		local b = data[i]
-		if b.flower then
+		if b.flower and not l.noFlowers then
 			local f = takeFlower()
 			f.Size = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 			f.Color = b.flower
@@ -2362,7 +2565,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	for i = 1, nb do
 		parts[i].Parent = folder
 	end
-	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = 0 }
+	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = count % 8 }
 end
 
 local function hideChunk(k)
@@ -2452,7 +2655,7 @@ local function step(dt)
 	local here = centre()
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
-	local reach = math.ceil(Q.Radius / size)
+	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
 	local ws, wx, wz = windVector()
 
 	-- 1. grow missing chunks, nearest first, a few per frame
@@ -2461,7 +2664,7 @@ local function step(dt)
 		for dz = -reach, reach do
 			local cx, cz = ccx + dx, ccz + dz
 			local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
-			local d = sqrt(mx * mx + mz * mz)
+			local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
 			if d <= Q.Radius then
 				local k = key(cx, cz)
 				want[k] = true
@@ -2505,9 +2708,13 @@ local function step(dt)
 	-- 3. animate
 	gatherPushers(here, Q.Anim2 + 8)
 	local t = now
-	local sway = CFG.WindSway * RAD * ws
-	local gustA = CFG.GustStrength * RAD * ws
-	local speed = CFG.WindSpeed * (0.6 + 0.4 * ws)
+	-- per unit of wind strength; each chunk scales these by its own wind
+	local sway = CFG.WindSway * RAD
+	local gustA = CFG.GustStrength * RAD
+	-- a fixed ripple speed: scaling it by the wind made every blade's phase jump
+	-- whenever the wind changed, which read as random twitching
+	local speed = CFG.WindSpeed
+	local size16 = 1 / CFG.ChunkSize
 	local drift = t * CFG.GustSpeed
 	local gs = CFG.GustScale
 	local wave = CFG.WindWave
@@ -2524,13 +2731,18 @@ local function step(dt)
 			local d = sqrt(dx * dx + dz * dz)
 			local rate = d < Q.Anim and 1 or (d < Q.Anim2 and 2 or 0)
 			if rate == 0 then
-				if not ch.settled then
-					-- left the animated ring: come to rest once
+				-- far chunks: no ripple, but they still lean with the wind that is
+				-- over them, a few chunks per frame, so you see a gust coming
+				ch.skip += 1
+				if not ch.settled or ch.skip >= CFG.FarFrames then
+					ch.skip = 0
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local wl = (wa + wb) / 2
 					for i = 1, count do
 						local b = data[i]
 						b.push = 0
 						n += 1
-						local cf = restCFrame(b, ws, wx, wz)
+						local cf = restCFrame(b, wl, wx, wz)
 						movedParts[n] = b.part
 						movedCFrames[n] = cf
 						if b.fpart then
@@ -2549,6 +2761,8 @@ local function step(dt)
 					local cdt = dt * rate
 					local inC = rate == 1 and inK or (1 - exp(-CFG.PushIn * cdt))
 					local outC = 1 - exp(-CFG.PushOut * cdt)
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
 					local near = nil
 					local half = size * 0.75
@@ -2564,11 +2778,15 @@ local function step(dt)
 						local bp = b.pos
 						-- wind: steady lean + travelling sway + rolling gusts
 						local along = bp.X * wx + bp.Z * wz
-						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 + along * wave)
+						-- minus: the ripple runs downwind (it used to run into the wind)
+						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 - along * wave)
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
-						local lean = sway * s + gustA * max(0, g * 1.6)
+						-- this blade's wind: between the chunk's upwind and downwind edges
+						local f = (along - alongMid) * size16 + 0.5
+						local wl = wa + (wb - wa) * (f < 0 and 0 or (f > 1 and 1 or f))
+						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
 						-- flutter: a small fast wobble across the wind
-						local flutter = sin(t * 6.3 + b.phase) * 0.05 * ws
+						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
 						-- feet
@@ -2580,7 +2798,7 @@ local function step(dt)
 								if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
 									local dist = sqrt(dd)
 									local q = dist / ps.r
-									local f = 1 - q * q -- soft falloff: the outer ring still leans
+									local fl = 1 - q * q -- soft falloff: the outer ring still leans
 									if f > target then
 										target = f
 										if dist > 1e-3 then
@@ -2740,7 +2958,10 @@ local WeatherService = {}
 local CFG = {
 	StartState = "Clear",
 	Transition = { 150, 300 }, -- real seconds to blend into a new state
-	WindTurn = 50, -- most degrees the wind turns at a change of state
+	Prevailing = 20, -- degrees the wind usually blows towards (0 = east/+X, 90 = south/+Z)
+	-- the wind veers from the prevailing direction as the weather turns bad and comes back after
+	Veer = { Clear = 0, Cloudy = 12, Overcast = 28, Rain = 45, Storm = 70, Fog = -10 },
+	VeerJitter = 8, -- random degrees either way so no two fronts are identical
 	WetRate = 1 / 150, -- wetness per second at full rain (wet in ~2.5 min)
 	DryRateDay = 1 / 420, -- drying per second by day (~7 min)
 	DryRateNight = 1 / 900, -- drying per second at night (~15 min)
@@ -2789,7 +3010,7 @@ function WeatherService.set(name, instant)
 	ReplicatedStorage:SetAttribute("W_To", name)
 	ReplicatedStorage:SetAttribute("W_Start", now())
 	ReplicatedStorage:SetAttribute("W_Len", len)
-	local ang = (ReplicatedStorage:GetAttribute("W_WindAngle") or 20) + rng:NextNumber(-CFG.WindTurn, CFG.WindTurn)
+	local ang = CFG.Prevailing + (CFG.Veer[name] or 0) + rng:NextNumber(-CFG.VeerJitter, CFG.VeerJitter)
 	ReplicatedStorage:SetAttribute("W_WindAngle", ang % 360)
 	current = name
 	stateEnds = now() + len + minutesFor(name)

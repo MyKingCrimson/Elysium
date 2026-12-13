@@ -52,6 +52,7 @@ for _,a in ipairs({"WT_Epoch","WT_Scale","W_From","W_To","W_Start","W_Len","W_Wi
 write("install_world.lua", "install the day/night cycle, dawn fog and weather (and the grass)", "WORLD", [
     ("RS", "WorldTime", "ModuleScript", "shared/WorldTime.lua"),
     ("RS", "WeatherData", "ModuleScript", "shared/WeatherData.lua"),
+    ("RS", "WindField", "ModuleScript", "shared/WindField.lua"),
     ("RS", "SkySystem", "ModuleScript", "shared/SkySystem.lua"),
     ("RS", "DawnFog", "ModuleScript", "shared/DawnFog.lua"),
     ("RS", "WeatherFX", "ModuleScript", "shared/WeatherFX.lua"),
