@@ -225,9 +225,9 @@ UI.Sky = {
 	-- own Sky textures. Vellum: pale warm grey. Slate: a faint greyed blue.
 	-- Smoke: darker grey.
 	Skyboxes = {
-		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://114780793271978", Dn = "rbxassetid://116622637386225" },
-		Slate = { Lf = "rbxassetid://125769752360920", Bk = "rbxassetid://111187681390946", Rt = "rbxassetid://140296596473700", Ft = "rbxassetid://101193234249147", Up = "rbxassetid://94087527669467", Dn = "rbxassetid://83352597917581" },
-		Smoke = { Lf = "rbxassetid://91058466025558", Bk = "rbxassetid://126771561459044", Rt = "rbxassetid://111648493345701", Ft = "rbxassetid://136260416189714", Up = "rbxassetid://94210599776388", Dn = "rbxassetid://83131524794809" },
+		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://121405555810649", Dn = "rbxassetid://116622637386225" },
+		Slate = { Lf = "rbxassetid://125769752360920", Bk = "rbxassetid://111187681390946", Rt = "rbxassetid://140296596473700", Ft = "rbxassetid://101193234249147", Up = "rbxassetid://140449326319961", Dn = "rbxassetid://83352597917581" },
+		Smoke = { Lf = "rbxassetid://91058466025558", Bk = "rbxassetid://126771561459044", Rt = "rbxassetid://111648493345701", Ft = "rbxassetid://136260416189714", Up = "rbxassetid://113820520664033", Dn = "rbxassetid://83131524794809" },
 	},
 	-- What each season does to the sky, in order spring, summer, autumn, winter.
 	-- Bright multiplies the light; Density, Haze and Saturation are added;

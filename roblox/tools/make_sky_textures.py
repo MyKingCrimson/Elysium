@@ -12,7 +12,7 @@ lighter than Vellum `surface`) and no baked light: clouds have no lit side,
 because the two suns move; their form is light top planes and grey undersides.
 Clouds are painted on the sphere of directions, so the six faces meet without
 a seam. Face layout (seen from inside): turning right goes lf, bk, rt, ft; the
-bottom edge of `up` and the top edge of `dn` meet `lf`.
+top edge of `up` meets the top edge of `lf`.
 """
 import sys
 from pathlib import Path
@@ -51,7 +51,7 @@ FACES = {
     "bk": (R0, -F0, UP),
     "rt": (-F0, -R0, UP),
     "ft": (-R0, F0, UP),
-    "up": (UP, R0, -F0),
+    "up": (UP, -R0, F0),  # Roblox shows the top face turned half round (checked in Studio)
     "dn": (-UP, R0, F0),
 }
 
