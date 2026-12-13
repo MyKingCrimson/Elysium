@@ -692,7 +692,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -769,7 +769,9 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
+	-- Thinner than the map thread's 0.34 / 0.3 / 1.6 at the owner's wish (Dec 13), so the skybox shows;
+	-- the far map (simplified at range by the engine) is a little less hidden.
+	Atmosphere = { Density = 0.27, Offset = 0.18, Haze = 0.7, Glare = 0.25 },
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
