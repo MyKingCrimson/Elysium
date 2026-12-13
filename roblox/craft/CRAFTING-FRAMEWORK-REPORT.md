@@ -15,6 +15,14 @@ Installed `install_craft.lua` + `install_admin.lua` (backup first: `Elysium Play
 - Not exercised live: AFK cutoff (offline tested), scrolls, NPC dialogue, quests, Mythic rolls, gamepad/touch.
 
 
+## Bulk-only recipes (owner's change, Dec 13)
+Only equipment gets a minigame: weapons, armor, tools, rings, amulets/jewellery, charms, bags, clothing (and implants when they exist). Everything that stacks is made **only in bulk**, with no Single craft button, no minigame, and **full XP** per item (not the 75% bulk share):
+- Bars & alloys (13), cut gems (5), arrowheads (9), bandages (1): 28 of the current recipes. Any future stackable output (components, potions, food...) is bulk-only automatically.
+- Rule: a recipe whose output item stacks is bulk-only. Overrides per recipe in `RecipeConfig.BulkOnly.Force` / `.Minigame`; full-XP share in `RecipeConfig.BulkOnly.XPShare`.
+- The station shows one full-width **Craft** button with the quantity selector; the server also refuses a single craft of a bulk-only recipe.
+- Graded bulk-only items (bandages) roll from the bulk odds table; bars, gems and arrowheads stay ungraded.
+- Time per item stays the recipe's base time (bar 7 s, arrowheads about 10 s, cut gem about 3-8 s, bandage 12 s). OPEN: should bulk-only items be faster?
+
 ## What was built, per phase
 
 ### Phase 1: recipe data and unlocks

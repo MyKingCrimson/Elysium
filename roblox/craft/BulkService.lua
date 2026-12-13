@@ -8,6 +8,7 @@
 --     time per item = the recipe's baseCraftTime
 --   * each item rolls its own grade from a bell curve (Recipes.rollBulk);
 --     Mythic never comes from bulk; xp = RecipeConfig.Bulk.XPShare of single craft
+--     (bulk-only recipes, RecipeConfig.BulkOnly: full xp, no single craft at all)
 --   * finished items go to the pack, or the station's collection box when it is full
 --   * no offline crafting: leaving stops the queue; finished items stay,
 --     the item in progress and every unstarted item are refunded / never taken
@@ -114,7 +115,7 @@ local function run(player, q)
 		q.boxed += boxed
 		q.done += 1
 		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
-		local xp = Recipes.xp(rec, q.gem) * B.XPShare
+		local xp = Recipes.xp(rec, q.gem) * Recipes.bulkXPShare(rec)
 		q.xp += xp
 		S.addXP(player, rec.skill, xp)
 		S.fire(player, "BulkItem", outId, grade, q.done, q.total)

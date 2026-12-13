@@ -1917,6 +1917,17 @@ R.Single = {
 ---------------------------------------------------------------------------
 -- Bulk craft (passive, online only; Crafting and Smithing)
 ---------------------------------------------------------------------------
+-- Bulk-only recipes (owner, Dec 13): materials and other stackable items (bars, alloys, cut gems,
+-- arrowheads, bandages, components...) have no single craft and no minigame. They are made only
+-- through the bulk queue, at full XP. Only equipment (weapons, armor, tools, rings, jewellery,
+-- implants, bags, clothing: anything that does not stack) gets the minigame.
+R.BulkOnly = {
+	Rule = "stackable", -- a recipe whose output item stacks (stack > 1) is bulk-only
+	XPShare = 1.0, -- bulk-only recipes give their full xp per item (the 75% bulk share is for minigame recipes)
+	Force = {}, -- [recipeId] = true: bulk-only even if the output doesn't stack
+	Minigame = {}, -- [recipeId] = true: keep the minigame even if the output stacks
+}
+
 R.Bulk = {
 	XPShare = 0.75, -- bulk xp = 75% of single-craft xp (proposed)
 	-- time per item = the recipe's baseCraftTime (about one single-craft minigame) (proposed)
@@ -2277,7 +2288,24 @@ local function finish(rec)
 		rec.baseCraftTime = round(rec.baseCraftTime, 1)
 	end
 	rec.station = rec.stations[1]
+	-- bulk-only: stackable outputs (materials, consumables, components) have no minigame
+	local BO = R.BulkOnly or {}
+	if BO.Force and BO.Force[rec.id] then
+		rec.bulkOnly = true
+	elseif BO.Minigame and BO.Minigame[rec.id] then
+		rec.bulkOnly = false
+	else
+		local def = Recipes.itemDef(rec.outputItem)
+		local stack = rec.outStack or (def and def.stack) or 1
+		rec.bulkOnly = stack > 1
+	end
 	return rec
+end
+
+-- share of a recipe's xp that one bulk item gives
+function Recipes.bulkXPShare(rec)
+	if rec.bulkOnly then return (R.BulkOnly and R.BulkOnly.XPShare) or 1 end
+	return R.Bulk.XPShare
 end
 
 local function build()
@@ -2324,7 +2352,7 @@ local function build()
 					local id = "Smithing:" .. typeId .. "_" .. matId
 					add({
 						id = id, skill = "Smithing", levelReq = lvl, stations = { T.station }, typeId = typeId, matId = matId,
-						materials = sortedMaterials(inputs), outputItem = typeId .. "_" .. matId, outputQty = out, graded = not T.ungraded,
+						materials = sortedMaterials(inputs), outputItem = typeId .. "_" .. matId, outputQty = out, graded = not T.ungraded, outStack = T.stack,
 						rarity = D.rarityFor(lvl), xp = D.forgeXP(typeId, matId, nil), category = FORGE_CAT[typeId] or "Other",
 						minigame = T.station == "Jeweller" and "jewel" or "forge", hits = T.hits, gems = T.gems == true,
 						unlockSources = smithUnlock(id, D.materialItem(matId)),
@@ -7809,6 +7837,7 @@ function F.begin(player, part, rid, gemId)
 	if gemId ~= nil and typeof(gemId) ~= "string" then return false, "That gem can't be set here." end
 	local rec, inputs, lvl = F.check(player, kind, rid, gemId)
 	if not rec then return false, inputs end
+	if rec.bulkOnly then return false, "This is made in bulk: use Craft." end
 	if active[player] then F.cancel(player) end
 	local k, c = S.data(player)
 	if k.reserved then RS.refundJournal(player, c, "reserved") end
@@ -7939,6 +7968,7 @@ put(SSS, "ModuleScript", "BulkService", [==========[-- Elysium: Ringbearers — 
 --     time per item = the recipe's baseCraftTime
 --   * each item rolls its own grade from a bell curve (Recipes.rollBulk);
 --     Mythic never comes from bulk; xp = RecipeConfig.Bulk.XPShare of single craft
+--     (bulk-only recipes, RecipeConfig.BulkOnly: full xp, no single craft at all)
 --   * finished items go to the pack, or the station's collection box when it is full
 --   * no offline crafting: leaving stops the queue; finished items stay,
 --     the item in progress and every unstarted item are refunded / never taken
@@ -8045,7 +8075,7 @@ local function run(player, q)
 		q.boxed += boxed
 		q.done += 1
 		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
-		local xp = Recipes.xp(rec, q.gem) * B.XPShare
+		local xp = Recipes.xp(rec, q.gem) * Recipes.bulkXPShare(rec)
 		q.xp += xp
 		S.addXP(player, rec.skill, xp)
 		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
@@ -10479,14 +10509,18 @@ end)
 local function setOdds(rec, gem)
 	clear(oddsBar)
 	if not rec.graded then
-		gradeSingle.Text = "Not graded: every craft makes the same " .. Recipes.itemName(rec.outputItem):lower() .. "."
+		gradeSingle.Text = "Not graded: every craft makes the same " .. Recipes.itemName(rec.outputItem):lower() .. "." .. (rec.bulkOnly and " Made in bulk, no minigame." or "")
 		oddsText.Text = ""
 		return
 	end
 	local lvl = level(rec.skill)
 	local lo, hi = Recipes.gradeRange(rec, lvl, gem)
-	gradeSingle.Text = ("Single craft: <font color='#%s'>%s</font> to <font color='#%s'>%s</font>, by your minigame score"):format(
-		gradeColor(lo):ToHex(), lo, gradeColor(hi):ToHex(), hi)
+	if rec.bulkOnly then
+		gradeSingle.Text = "Made in bulk, no minigame: each item rolls a grade from the odds below."
+	else
+		gradeSingle.Text = ("Single craft: <font color='#%s'>%s</font> to <font color='#%s'>%s</font>, by your minigame score"):format(
+			gradeColor(lo):ToHex(), lo, gradeColor(hi):ToHex(), hi)
+	end
 	local odds = Recipes.bulkOdds(rec, lvl, gem)
 	local parts = {}
 	for i, g in ipairs(G.Order) do
@@ -10496,7 +10530,7 @@ local function setOdds(rec, gem)
 			table.insert(parts, ("%s %d%%"):format(g, math.floor(p * 100 + 0.5)))
 		end
 	end
-	oddsText.Text = "Bulk: " .. table.concat(parts, " · ") .. " · Mythic only from single craft"
+	oddsText.Text = "Bulk: " .. table.concat(parts, " · ") .. (rec.bulkOnly and "" or " · Mythic only from single craft")
 end
 
 local qtyMaxN = 1
@@ -10530,7 +10564,15 @@ showRecipe = function(rec)
 		return
 	end
 	matsTitle.Visible = true
-	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = true, true, true
+	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
+	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
+	if rec.bulkOnly then
+		bulkBtn.Position, bulkBtn.Size = UDim2.fromOffset(0, 470), UDim2.new(1, 0, 0, 52)
+		bulkBtn.Label.Text = "CRAFT"
+	else
+		bulkBtn.Position, bulkBtn.Size = UDim2.new(0.5, 6, 0, 470), UDim2.new(0.5, -6, 0, 52)
+		bulkBtn.Label.Text = "BULK CRAFT"
+	end
 	if book.new[rec.id] then
 		book.new[rec.id] = nil
 		task.spawn(function() craftRemote:InvokeServer("BookSeen", rec.id) end)
@@ -10569,9 +10611,15 @@ showRecipe = function(rec)
 	local mg = rec.minigame == "rhythm" and "rhythm minigame" or (rec.minigame == "smelt" and "heat and quench" or (rec.minigame == "jewel" and "setting taps" or "heat, hammer, quench"))
 	local stKind = (station.kind and table.find(rec.stations, station.kind)) and station.kind or rec.station
 	local st = C.Smithing.Stations[stKind]
-	info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
-		(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * R.Bulk.XPShare + 0.5),
-		mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+	if rec.bulkOnly then
+		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d per item\nMade in bulk (no minigame): %.1f s per item · at the %s"):format(
+			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			rec.baseCraftTime, (st and st.name or stKind):lower())
+	else
+		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
+			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+	end
 	-- gem sockets (rings and amulets)
 	if rec.gems then
 		UI.text("Caption", "Set a gem (optional; you must know how to cut it)", { Size = UDim2.new(1, 0, 0, 16), Parent = gemRow })

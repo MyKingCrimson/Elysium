@@ -78,6 +78,7 @@ function F.begin(player, part, rid, gemId)
 	if gemId ~= nil and typeof(gemId) ~= "string" then return false, "That gem can't be set here." end
 	local rec, inputs, lvl = F.check(player, kind, rid, gemId)
 	if not rec then return false, inputs end
+	if rec.bulkOnly then return false, "This is made in bulk: use Craft." end
 	if active[player] then F.cancel(player) end
 	local k, c = S.data(player)
 	if k.reserved then RS.refundJournal(player, c, "reserved") end

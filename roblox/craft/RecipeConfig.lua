@@ -103,6 +103,17 @@ R.Single = {
 ---------------------------------------------------------------------------
 -- Bulk craft (passive, online only; Crafting and Smithing)
 ---------------------------------------------------------------------------
+-- Bulk-only recipes (owner, Dec 13): materials and other stackable items (bars, alloys, cut gems,
+-- arrowheads, bandages, components...) have no single craft and no minigame. They are made only
+-- through the bulk queue, at full XP. Only equipment (weapons, armor, tools, rings, jewellery,
+-- implants, bags, clothing: anything that does not stack) gets the minigame.
+R.BulkOnly = {
+	Rule = "stackable", -- a recipe whose output item stacks (stack > 1) is bulk-only
+	XPShare = 1.0, -- bulk-only recipes give their full xp per item (the 75% bulk share is for minigame recipes)
+	Force = {}, -- [recipeId] = true: bulk-only even if the output doesn't stack
+	Minigame = {}, -- [recipeId] = true: keep the minigame even if the output stacks
+}
+
 R.Bulk = {
 	XPShare = 0.75, -- bulk xp = 75% of single-craft xp (proposed)
 	-- time per item = the recipe's baseCraftTime (about one single-craft minigame) (proposed)

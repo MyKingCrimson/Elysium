@@ -152,4 +152,27 @@ local talk = RS.talk(pl, "HearthholmTailor")
 check("NPC teaches what the level and flag allow", RS.knows(pl, "Crafting:TravelCloak") and RS.knows(pl, "Crafting:Gambeson") and #talk.taught == 2)
 local crim = RS.talk(pl, "CrimsonForgemaster")
 check("Crimson Forgemaster teaches crimson steel at Smithing 50+", RS.knows(pl, "Smithing:Bar_CrimsonSteel"))
+-- bulk-only (owner, Dec 13): stackable outputs have no minigame; equipment keeps it
+do
+  local cats = {}
+  local ok = true
+  for _, r in ipairs(Rec.all()) do
+    local key = r.category .. (r.bulkOnly and " [bulk]" or " [minigame]")
+    cats[key] = (cats[key] or 0) + 1
+    local def = Rec.itemDef(r.outputItem)
+    if (r.outStack or (def and def.stack) or 1) > 1 ~= r.bulkOnly then ok = false end
+  end
+  check("bulk-only follows stacking", ok)
+  check("bars are bulk-only", Rec.get("Smithing:Bar_Copper").bulkOnly == true)
+  check("bandage is bulk-only", Rec.get("Crafting:Bandage").bulkOnly == true)
+  check("swords keep the minigame", Rec.get("Smithing:Sword_Copper") ~= nil and Rec.get("Smithing:Sword_Copper").bulkOnly == false)
+  check("charm keeps the minigame", Rec.get("Crafting:HuntersCharm").bulkOnly == false)
+  check("arrowheads are bulk-only", Rec.get("Smithing:Arrowheads_Iron").bulkOnly == true)
+  check("bulk-only xp is full", Rec.bulkXPShare(Rec.get("Smithing:Bar_Copper")) == 1)
+  local keys = {}
+  for k, n in pairs(cats) do table.insert(keys, k .. " " .. n) end
+  table.sort(keys)
+  print(table.concat(keys, "; "))
+end
+
 print(("%d passed, %d failed"):format(pass, fail))

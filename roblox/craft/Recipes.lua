@@ -221,7 +221,24 @@ local function finish(rec)
 		rec.baseCraftTime = round(rec.baseCraftTime, 1)
 	end
 	rec.station = rec.stations[1]
+	-- bulk-only: stackable outputs (materials, consumables, components) have no minigame
+	local BO = R.BulkOnly or {}
+	if BO.Force and BO.Force[rec.id] then
+		rec.bulkOnly = true
+	elseif BO.Minigame and BO.Minigame[rec.id] then
+		rec.bulkOnly = false
+	else
+		local def = Recipes.itemDef(rec.outputItem)
+		local stack = rec.outStack or (def and def.stack) or 1
+		rec.bulkOnly = stack > 1
+	end
 	return rec
+end
+
+-- share of a recipe's xp that one bulk item gives
+function Recipes.bulkXPShare(rec)
+	if rec.bulkOnly then return (R.BulkOnly and R.BulkOnly.XPShare) or 1 end
+	return R.Bulk.XPShare
 end
 
 local function build()
@@ -268,7 +285,7 @@ local function build()
 					local id = "Smithing:" .. typeId .. "_" .. matId
 					add({
 						id = id, skill = "Smithing", levelReq = lvl, stations = { T.station }, typeId = typeId, matId = matId,
-						materials = sortedMaterials(inputs), outputItem = typeId .. "_" .. matId, outputQty = out, graded = not T.ungraded,
+						materials = sortedMaterials(inputs), outputItem = typeId .. "_" .. matId, outputQty = out, graded = not T.ungraded, outStack = T.stack,
 						rarity = D.rarityFor(lvl), xp = D.forgeXP(typeId, matId, nil), category = FORGE_CAT[typeId] or "Other",
 						minigame = T.station == "Jeweller" and "jewel" or "forge", hits = T.hits, gems = T.gems == true,
 						unlockSources = smithUnlock(id, D.materialItem(matId)),

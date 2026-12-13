@@ -323,14 +323,18 @@ end)
 local function setOdds(rec, gem)
 	clear(oddsBar)
 	if not rec.graded then
-		gradeSingle.Text = "Not graded: every craft makes the same " .. Recipes.itemName(rec.outputItem):lower() .. "."
+		gradeSingle.Text = "Not graded: every craft makes the same " .. Recipes.itemName(rec.outputItem):lower() .. "." .. (rec.bulkOnly and " Made in bulk, no minigame." or "")
 		oddsText.Text = ""
 		return
 	end
 	local lvl = level(rec.skill)
 	local lo, hi = Recipes.gradeRange(rec, lvl, gem)
-	gradeSingle.Text = ("Single craft: <font color='#%s'>%s</font> to <font color='#%s'>%s</font>, by your minigame score"):format(
-		gradeColor(lo):ToHex(), lo, gradeColor(hi):ToHex(), hi)
+	if rec.bulkOnly then
+		gradeSingle.Text = "Made in bulk, no minigame: each item rolls a grade from the odds below."
+	else
+		gradeSingle.Text = ("Single craft: <font color='#%s'>%s</font> to <font color='#%s'>%s</font>, by your minigame score"):format(
+			gradeColor(lo):ToHex(), lo, gradeColor(hi):ToHex(), hi)
+	end
 	local odds = Recipes.bulkOdds(rec, lvl, gem)
 	local parts = {}
 	for i, g in ipairs(G.Order) do
@@ -340,7 +344,7 @@ local function setOdds(rec, gem)
 			table.insert(parts, ("%s %d%%"):format(g, math.floor(p * 100 + 0.5)))
 		end
 	end
-	oddsText.Text = "Bulk: " .. table.concat(parts, " · ") .. " · Mythic only from single craft"
+	oddsText.Text = "Bulk: " .. table.concat(parts, " · ") .. (rec.bulkOnly and "" or " · Mythic only from single craft")
 end
 
 local qtyMaxN = 1
@@ -374,7 +378,15 @@ showRecipe = function(rec)
 		return
 	end
 	matsTitle.Visible = true
-	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = true, true, true
+	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
+	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
+	if rec.bulkOnly then
+		bulkBtn.Position, bulkBtn.Size = UDim2.fromOffset(0, 470), UDim2.new(1, 0, 0, 52)
+		bulkBtn.Label.Text = "CRAFT"
+	else
+		bulkBtn.Position, bulkBtn.Size = UDim2.new(0.5, 6, 0, 470), UDim2.new(0.5, -6, 0, 52)
+		bulkBtn.Label.Text = "BULK CRAFT"
+	end
 	if book.new[rec.id] then
 		book.new[rec.id] = nil
 		task.spawn(function() craftRemote:InvokeServer("BookSeen", rec.id) end)
@@ -413,9 +425,15 @@ showRecipe = function(rec)
 	local mg = rec.minigame == "rhythm" and "rhythm minigame" or (rec.minigame == "smelt" and "heat and quench" or (rec.minigame == "jewel" and "setting taps" or "heat, hammer, quench"))
 	local stKind = (station.kind and table.find(rec.stations, station.kind)) and station.kind or rec.station
 	local st = C.Smithing.Stations[stKind]
-	info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
-		(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * R.Bulk.XPShare + 0.5),
-		mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+	if rec.bulkOnly then
+		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d per item\nMade in bulk (no minigame): %.1f s per item · at the %s"):format(
+			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			rec.baseCraftTime, (st and st.name or stKind):lower())
+	else
+		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
+			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+	end
 	-- gem sockets (rings and amulets)
 	if rec.gems then
 		UI.text("Caption", "Set a gem (optional; you must know how to cut it)", { Size = UDim2.new(1, 0, 0, 16), Parent = gemRow })
