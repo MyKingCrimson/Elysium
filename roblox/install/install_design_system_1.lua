@@ -43,7 +43,7 @@ local function put(path, class, expected, source)
 	s.Source = source
 	table.insert(report, "wrote  " .. path)
 end
-put("ReplicatedStorage.ElysiumTheme", "ModuleScript", "new", [==========[
+put("ReplicatedStorage.ElysiumTheme", "ModuleScript", 501432519, [==========[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -247,15 +247,15 @@ UI.Motion.Slow = UI.Motion.Reveal
 -- seal (its own inks, never tinted). An empty id draws nothing, or a plain
 -- stand-in where the mark carries meaning (the grade pips).
 UI.Image = {
-	Pip = "", -- the single wedge, AS: counts a grade
-	WedgeRule = "", -- divides major movements
-	Tailpiece = "", -- closes a record
-	Frieze = "", -- edges the most important panel on screen
-	Corner = "", -- frames an epigraph or title block
-	Bullet = "",
-	Seal = "", -- vvh-seal-dark: loading and title screens
-	SealFoil = "", -- vvh-seal-foil-dark: the title screen alone
-	SealMark = "", -- vvh-seal-mark-dark: the small mark in a menu corner
+	Pip = "rbxassetid://78883569247544", -- the single wedge, AS: counts a grade
+	WedgeRule = "rbxassetid://125807581998758", -- divides major movements
+	Tailpiece = "rbxassetid://98694240417056", -- closes a record
+	Frieze = "rbxassetid://83703619005291", -- edges the most important panel on screen
+	Corner = "rbxassetid://138341315861116", -- frames an epigraph or title block
+	Bullet = "rbxassetid://78883569247544",
+	Seal = "rbxassetid://125309957643008", -- vvh-seal-dark: loading and title screens
+	SealFoil = "rbxassetid://95588425306655", -- vvh-seal-foil-dark: the title screen alone
+	SealMark = "rbxassetid://96291764794519", -- vvh-seal-mark-dark: the small mark in a menu corner
 }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
@@ -279,7 +279,7 @@ end
 
 return UI
 ]==========])
-put("ReplicatedStorage.ElysiumUI", "ModuleScript", 1922383334, [==========[
+put("ReplicatedStorage.ElysiumUI", "ModuleScript", 1989698791, [==========[
 -- Elysium: Ringbearers — the interface theme (shared, client side)
 -- Put this ModuleScript in ReplicatedStorage, named "ElysiumUI".
 --
@@ -900,15 +900,17 @@ end
 ---------------------------------------------------------------------------
 function UI.pips(count, color, parent, size)
 	size = size or 9
+	local hasImage = UI.Image.Pip ~= ""
+	-- the uploaded wedge lies on its side in a square; the stand-in is an upright stroke
+	local width = hasImage and size or math.ceil(size * 0.5)
 	local holder = UI.new("Frame", {
 		Name = "Pips",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(count * math.ceil(size * 0.5) + (count - 1) * 2, size),
+		Size = UDim2.fromOffset(count * width + (count - 1) * 2, size),
 		Parent = parent,
 	})
 	UI.list(holder, 2, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 	local list = {}
-	local hasImage = UI.Image.Pip ~= ""
 	for i = 1, count do
 		local pip
 		if hasImage then
@@ -922,7 +924,7 @@ function UI.pips(count, color, parent, size)
 		end
 		pip.Name = "Pip" .. i
 		pip.LayoutOrder = i
-		pip.Size = UDim2.fromOffset(math.ceil(size * 0.5), size)
+		pip.Size = UDim2.fromOffset(width, size)
 		pip.Parent = holder
 		list[i] = pip
 	end
@@ -1560,7 +1562,7 @@ end
 
 return UI
 ]==========])
-put("ReplicatedStorage.LimbData", "ModuleScript", 3851832520, [==========[
+put("ReplicatedStorage.LimbData", "ModuleScript", 753677690, [==========[
 -- Elysium: Ringbearers — limb damage data and rules (shared)
 -- Put this ModuleScript in ReplicatedStorage, named "LimbData".
 --
@@ -1794,7 +1796,7 @@ end
 
 return L
 ]==========])
-put("ReplicatedStorage.EquipmentData", "ModuleScript", 2757072688, [==========[
+put("ReplicatedStorage.EquipmentData", "ModuleScript", 2074370457, [==========[
 -- Elysium: Ringbearers — equipment: slots, armor, rings, accessories, sets (shared)
 -- Put this ModuleScript in ReplicatedStorage, named "EquipmentData".
 --
@@ -2259,7 +2261,7 @@ end
 
 return E
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.MenuClient", "LocalScript", 2307908809, [==========[
+put("StarterPlayer.StarterPlayerScripts.MenuClient", "LocalScript", 2262996549, [==========[
 -- Elysium: Ringbearers — title menu, characters and pause menu (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "MenuClient".
 --
@@ -2559,7 +2561,7 @@ local function slotCard(i, c, order)
 			Position = UDim2.fromScale(1, 0.5),
 			Size = UDim2.fromOffset(180, 40),
 			Parent = card,
-		}, "primary")
+		})
 		return b
 	end
 	local race = RACES[c.race]
@@ -3111,7 +3113,7 @@ else
 	task.spawn(refreshSlots)
 end
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.HUDClient", "LocalScript", 1304567476, [==========[
+put("StarterPlayer.StarterPlayerScripts.HUDClient", "LocalScript", 1343948262, [==========[
 -- Elysium: Ringbearers — in-game HUD (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "HUDClient".
 --
@@ -3597,7 +3599,7 @@ player.CharacterAdded:Connect(function()
 	currentPlace = nil
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.InventoryClient", "LocalScript", 1344176328, [==========[
+put("StarterPlayer.StarterPlayerScripts.InventoryClient", "LocalScript", 2361623717, [==========[
 -- Elysium: Ringbearers — hotbar and inventory (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "InventoryClient".
 --

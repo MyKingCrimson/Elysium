@@ -43,7 +43,7 @@ local function put(path, class, expected, source)
 	s.Source = source
 	table.insert(report, "wrote  " .. path)
 end
-put("ServerScriptService.CraftWorld", "ModuleScript", 2570533865, [==========[
+put("ServerScriptService.CraftWorld", "ModuleScript", 4145584267, [==========[
 -- Elysium: Ringbearers — mining sites, caves, smithies and market halls (server)
 -- Put this ModuleScript in ServerScriptService, named "CraftWorld".
 --
@@ -1259,7 +1259,7 @@ end
 
 return W
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.StableClient", "LocalScript", 3940588377, [==========[
+put("StarterPlayer.StarterPlayerScripts.StableClient", "LocalScript", 1239271891, [==========[
 -- Elysium: Ringbearers — the Stablemaster's screen (client)
 -- Put this LocalScript in StarterPlayerScripts, named "StableClient".
 -- Opens from the Stablemaster's prompt. Left: the horse for sale (or one of
@@ -1852,31 +1852,12 @@ ev.OnClientEvent:Connect(function(event, arg)
 		setOpen(false)
 	elseif event == "Notice" then
 		if isOpen then notice(arg, C.Muted) end
-		-- out in the world, show it above the hotbar
-		local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
-		local t = pg:FindFirstChild("ElysiumStableToast")
-		if not t then
-			local r2, g2 = UI.screen("ElysiumStableToast", 30)
-			g2.Name = "ElysiumStableToast"
-			UI.text("Body", "", {
-				Name = "Toast", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150),
-				Size = UDim2.fromOffset(800, 24), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5, Parent = r2,
-			})
-			t = g2
-		end
-		local label = t:FindFirstChild("Toast", true)
-		label.Text = arg
-		label.TextTransparency = 0
-		label.TextStrokeTransparency = 0.5
-		local token = os.clock()
-		label:SetAttribute("T", token)
-		task.delay(3.5, function()
-			if label:GetAttribute("T") == token then UI.tween(label, 0.6, { TextTransparency = 1, TextStrokeTransparency = 1 }) end
-		end)
+		-- out in the world it goes to the shared toasts
+		if not isOpen then UI.toast("Stable", "Stables", arg) end
 	end
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.MountClient", "LocalScript", 245266196, [==========[
+put("StarterPlayer.StarterPlayerScripts.MountClient", "LocalScript", 2319931950, [==========[
 -- Elysium: Ringbearers - horse mount (client)
 -- Steers the horse you ride (it is simulated on your machine, by the stats the
 -- server put on it) and animates every horse near the camera:
@@ -2291,7 +2272,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 ]==========])
-put("ServerScriptService.MountServer", "Script", 3444049495, [==========[
+put("ServerScriptService.MountServer", "Script", 530679743, [==========[
 -- Elysium: Ringbearers — stables and horses (server)
 -- Put this Script in ServerScriptService, named "MountServer" (it replaces the old one).
 --
@@ -2919,7 +2900,7 @@ adminHook.OnInvoke = function(cmd, player, horse)
 	return "Unknown command."
 end
 adminHook.Parent = ServerStorage]==========])
-put("StarterPlayer.StarterPlayerScripts.CityGatesClient", "LocalScript", 1916466957, [==========[
+put("StarterPlayer.StarterPlayerScripts.CityGatesClient", "LocalScript", 1735679014, [==========[
 --!strict
 -- Elysium: city gates, the player's side (LocalScript in StarterPlayerScripts).
 --

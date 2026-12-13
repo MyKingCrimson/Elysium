@@ -43,7 +43,7 @@ local function put(path, class, expected, source)
 	s.Source = source
 	table.insert(report, "wrote  " .. path)
 end
-put("StarterPlayer.StarterPlayerScripts.EquipmentClient", "LocalScript", 4245114400, [==========[
+put("StarterPlayer.StarterPlayerScripts.EquipmentClient", "LocalScript", 1456402068, [==========[
 -- Elysium: Ringbearers — equipment and body menu (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "EquipmentClient".
 --
@@ -1492,7 +1492,7 @@ end)
 refreshTouch()
 if player.Character then remote:FireServer("Request") end
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.StyleClient", "LocalScript", 2879284220, [==========[
+put("StarterPlayer.StarterPlayerScripts.StyleClient", "LocalScript", 1915849075, [==========[
 -- Elysium: Ringbearers — fighting style picker (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "StyleClient".
 -- K (the printed letter), the "Fighting styles" button in the Equipment menu,
@@ -1738,7 +1738,7 @@ player.CharacterAdded:Connect(function() task.defer(refreshTouch) end)
 player.CharacterRemoving:Connect(function() setOpen(false) task.defer(refreshTouch) end)
 refreshTouch()
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.ConditionClient", "LocalScript", 4124858955, [==========[
+put("StarterPlayer.StarterPlayerScripts.ConditionClient", "LocalScript", 2174860866, [==========[
 -- Elysium: Ringbearers — hit reactions, hurt animation and perception (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "ConditionClient".
 --
@@ -2238,7 +2238,7 @@ player.CharacterAdded:Connect(function(char)
 	task.defer(function() if char.Parent then info(char) end end)
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.ControlsClient", "LocalScript", 3434156910, [==========[
+put("StarterPlayer.StarterPlayerScripts.ControlsClient", "LocalScript", 3913183357, [==========[
 -- Elysium: Ringbearers — touch and gamepad controls (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "ControlsClient".
 --
@@ -2406,7 +2406,7 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == K.ButtonL1 then act("BlockEnd") end
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.AdminClient", "LocalScript", 1194706789, [==========[
+put("StarterPlayer.StarterPlayerScripts.AdminClient", "LocalScript", 993203350, [==========[
 -- Elysium: Ringbearers — admin menu (client)
 -- Put this LocalScript in StarterPlayer.StarterPlayerScripts, named "AdminClient".
 --
@@ -2676,7 +2676,7 @@ local function build()
 		if it.hidden then continue end
 		local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 		local caption = string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. (it.stack > 1 and ("  ·  stacks to " .. it.stack) or "") .. "  ·  " .. it.id)
-		local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, itemCount()) end } }
+		local buttons = { { text = "Give", onClick = function() call("GiveItem", it.id, itemCount()) end } }
 		if it.stack > 1 then
 			table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", it.id, it.stack) end })
 		end
@@ -2722,7 +2722,7 @@ local function build()
 	label("ICONIC HORSES", 12, C.Muted, UI.Font.LabelBold, hscroll, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
 	for i, ic in ipairs(cat.iconics) do
 		row(hscroll, ic.name, rarityColor("unique"), string.upper("Iconic  ·  " .. ic.breed), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
 			{ text = "Stable", width = 74, onClick = function() call("GiveHorse", { iconic = ic.id }) end },
 		}, 10 + i)
 	end
@@ -2766,7 +2766,7 @@ local function build()
 			for _, r in ipairs(g.rows) do
 				order += 1
 				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
-					{ text = "Give", variant = "primary", onClick = function()
+					{ text = "Give", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
 						call("GiveItem", id, craftCount())
@@ -2781,7 +2781,7 @@ local function build()
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do
 				order += 1
-				local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", r.id, craftCount()) end } }
+				local buttons = { { text = "Give", onClick = function() call("GiveItem", r.id, craftCount()) end } }
 				if r.stack > 1 then
 					table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", r.id, r.stack) end })
 				end
@@ -2845,7 +2845,7 @@ local function build()
 			anyHidden = true
 			local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 			row(hs, it.name, rarityColor(it.rarity), string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. "  ·  " .. it.id), {
-				{ text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, 1) end },
+				{ text = "Give", onClick = function() call("GiveItem", it.id, 1) end },
 			}, 20 + i)
 		end
 	end
@@ -2897,7 +2897,7 @@ local function build()
 	end
 	for i, m in ipairs(cat.bossMounts) do
 		row(rs, m.name, rarityColor("unique"), string.upper("Never rolled  ·  " .. m.breed .. (m.source and ("  ·  from " .. m.source) or "")), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
 			{ text = "To stable", width = 96, onClick = function() call("GrantMount", m.id) end },
 		}, 1 + i)
 	end
@@ -2908,7 +2908,7 @@ local function build()
 	end
 	for i, p in ipairs(cat.pets) do
 		row(rs, p.name, rarityColor(p.rarity), string.upper("Pet" .. (p.source and ("  ·  from " .. p.source) or "")), {
-			{ text = "Give", variant = "primary", onClick = function() call("GrantPet", p.id) end },
+			{ text = "Give", onClick = function() call("GrantPet", p.id) end },
 		}, 101 + i)
 	end
 
@@ -2927,7 +2927,7 @@ local function build()
 	local nlist = scroller(npcs, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 1, -104) })
 	for i, e in ipairs(cat.entities) do
 		local r = row(nlist, e.name, e.id == "bandit" and C.Danger or C.Ink, string.upper(e.desc), {
-			{ text = "Spawn", variant = "primary", onClick = function()
+			{ text = "Spawn", onClick = function()
 				local w = getWeapon()
 				call("SpawnEntity", { kind = e.id, weapon = w ~= "random" and w or nil, count = npcCount() })
 			end },
@@ -2971,7 +2971,7 @@ end)
 -- test hook for Studio: _G.AdminMenu.open(true) / .tab("Horses")
 _G.AdminMenu = { open = setOpen, tab = showTab, call = call }
 ]==========])
-put("ServerScriptService.AdminServer", "Script", 531047915, [==========[
+put("ServerScriptService.AdminServer", "Script", 848908932, [==========[
 -- Elysium: Ringbearers — admin tools (server)
 -- Put this Script in ServerScriptService, named "AdminServer".
 --
@@ -3596,7 +3596,7 @@ dbg.OnInvoke = function(action, a, b)
 end
 dbg.Parent = ServerStorage
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.SkillsClient", "LocalScript", 1378938636, [==========[
+put("StarterPlayer.StarterPlayerScripts.SkillsClient", "LocalScript", 442159757, [==========[
 -- Elysium: Ringbearers — skills window, mana, spells, skinning and creature animation (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "SkillsClient".
 --

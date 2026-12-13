@@ -267,7 +267,7 @@ local function build()
 		if it.hidden then continue end
 		local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 		local caption = string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. (it.stack > 1 and ("  ·  stacks to " .. it.stack) or "") .. "  ·  " .. it.id)
-		local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, itemCount()) end } }
+		local buttons = { { text = "Give", onClick = function() call("GiveItem", it.id, itemCount()) end } }
 		if it.stack > 1 then
 			table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", it.id, it.stack) end })
 		end
@@ -313,7 +313,7 @@ local function build()
 	label("ICONIC HORSES", 12, C.Muted, UI.Font.LabelBold, hscroll, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
 	for i, ic in ipairs(cat.iconics) do
 		row(hscroll, ic.name, rarityColor("unique"), string.upper("Iconic  ·  " .. ic.breed), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
 			{ text = "Stable", width = 74, onClick = function() call("GiveHorse", { iconic = ic.id }) end },
 		}, 10 + i)
 	end
@@ -357,7 +357,7 @@ local function build()
 			for _, r in ipairs(g.rows) do
 				order += 1
 				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
-					{ text = "Give", variant = "primary", onClick = function()
+					{ text = "Give", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
 						call("GiveItem", id, craftCount())
@@ -372,7 +372,7 @@ local function build()
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do
 				order += 1
-				local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", r.id, craftCount()) end } }
+				local buttons = { { text = "Give", onClick = function() call("GiveItem", r.id, craftCount()) end } }
 				if r.stack > 1 then
 					table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", r.id, r.stack) end })
 				end
@@ -436,7 +436,7 @@ local function build()
 			anyHidden = true
 			local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 			row(hs, it.name, rarityColor(it.rarity), string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. "  ·  " .. it.id), {
-				{ text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, 1) end },
+				{ text = "Give", onClick = function() call("GiveItem", it.id, 1) end },
 			}, 20 + i)
 		end
 	end
@@ -488,7 +488,7 @@ local function build()
 	end
 	for i, m in ipairs(cat.bossMounts) do
 		row(rs, m.name, rarityColor("unique"), string.upper("Never rolled  ·  " .. m.breed .. (m.source and ("  ·  from " .. m.source) or "")), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
 			{ text = "To stable", width = 96, onClick = function() call("GrantMount", m.id) end },
 		}, 1 + i)
 	end
@@ -499,7 +499,7 @@ local function build()
 	end
 	for i, p in ipairs(cat.pets) do
 		row(rs, p.name, rarityColor(p.rarity), string.upper("Pet" .. (p.source and ("  ·  from " .. p.source) or "")), {
-			{ text = "Give", variant = "primary", onClick = function() call("GrantPet", p.id) end },
+			{ text = "Give", onClick = function() call("GrantPet", p.id) end },
 		}, 101 + i)
 	end
 
@@ -518,7 +518,7 @@ local function build()
 	local nlist = scroller(npcs, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 1, -104) })
 	for i, e in ipairs(cat.entities) do
 		local r = row(nlist, e.name, e.id == "bandit" and C.Danger or C.Ink, string.upper(e.desc), {
-			{ text = "Spawn", variant = "primary", onClick = function()
+			{ text = "Spawn", onClick = function()
 				local w = getWeapon()
 				call("SpawnEntity", { kind = e.id, weapon = w ~= "random" and w or nil, count = npcCount() })
 			end },

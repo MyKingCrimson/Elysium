@@ -43,7 +43,7 @@ local function put(path, class, expected, source)
 	s.Source = source
 	table.insert(report, "wrote  " .. path)
 end
-put("ReplicatedStorage.Craft.CraftConfig", "ModuleScript", 3014395556, [==========[
+put("ReplicatedStorage.Craft.CraftConfig", "ModuleScript", 3551338555, [==========[
 -- Elysium: Ringbearers — mining, smithing and market numbers (shared)
 -- Put this ModuleScript in ReplicatedStorage.Craft, named "CraftConfig".
 --
@@ -463,7 +463,7 @@ C.Sounds = {
 
 return C
 ]==========])
-put("ReplicatedStorage.Craft.RhythmGame", "ModuleScript", 3507241615, [==========[
+put("ReplicatedStorage.Craft.RhythmGame", "ModuleScript", 2420843737, [==========[
 -- Elysium: Ringbearers — the Crafting skill's rhythm minigame (client)
 -- Put this ModuleScript in ReplicatedStorage.Craft, named "RhythmGame".
 --
@@ -1017,7 +1017,7 @@ end
 
 return G
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.CraftBookClient", "LocalScript", 2377071588, [==========[
+put("StarterPlayer.StarterPlayerScripts.CraftBookClient", "LocalScript", 488233432, [==========[
 -- Elysium: Ringbearers — the shared crafting interface: recipe book, single and bulk craft (client)
 -- Put this LocalScript in StarterPlayerScripts, named "CraftBookClient".
 --
@@ -1209,6 +1209,8 @@ local tResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0)
 local function setBar(b, f)
 	f = math.clamp(f, 0, 1)
 	b.fill.Size = UDim2.fromScale(f, 1)
+	local ghost = b.frame:FindFirstChild("Ghost")
+	if ghost then ghost.Size = UDim2.fromScale(f, 1) end
 	local chip = b.frame:FindFirstChild("Chip")
 	if chip then chip.Size = UDim2.fromScale(f, 1) end
 end
@@ -1468,8 +1470,7 @@ showRecipe = function(rec)
 	actionNote.Text = why or ""
 	local can = why == nil
 	for _, b in ipairs({ singleBtn, bulkBtn }) do
-		b.Label.TextColor3 = can and UI.Color.Ink or UI.Color.InkFaint
-		b.AutoButtonColor = false
+		b.Active = can
 	end
 	if queue and queue.state == "running" then bulkBtn.Label.TextColor3 = UI.Color.Muted end
 	local row = rowsByRecipe[rec.id]
@@ -1858,7 +1859,7 @@ task.delay(3, function()
 	if ok then refreshQueue() end
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.CraftClient", "LocalScript", 1717260741, [==========[
+put("StarterPlayer.StarterPlayerScripts.CraftClient", "LocalScript", 987793272, [==========[
 -- Elysium: Ringbearers — mining input, vein visuals, skills HUD (client)
 -- Put this LocalScript in StarterPlayerScripts, named "CraftClient".
 --
@@ -2534,7 +2535,7 @@ task.spawn(function()
 	end
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.ForgeClient", "LocalScript", 2144542435, [==========[
+put("StarterPlayer.StarterPlayerScripts.ForgeClient", "LocalScript", 3188854737, [==========[
 -- Elysium: Ringbearers — furnaces, anvils, jeweller's benches, supplier, forging minigame (client)
 -- Put this LocalScript in StarterPlayerScripts, named "ForgeClient".
 --
@@ -3137,7 +3138,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if win.Visible and (input.KeyCode == Enum.KeyCode.ButtonB or (input.KeyCode == Enum.KeyCode.Escape)) then close() end
 end)
 ]==========])
-put("StarterPlayer.StarterPlayerScripts.MarketClient", "LocalScript", 2432954915, [==========[
+put("StarterPlayer.StarterPlayerScripts.MarketClient", "LocalScript", 2040926824, [==========[
 -- Elysium: Ringbearers — The Trade Ledger and the merchant (client)
 -- Put this LocalScript in StarterPlayerScripts, named "MarketClient".
 --
@@ -3300,7 +3301,7 @@ local function showDetail(panel, id)
 	local def = D.get(id)
 	local rarity = def and UI.Rarity[def.rarity]
 	UI.text("Heading", d.name, { Size = UDim2.new(1, 0, 0, 30), TextColor3 = rarity and rarity.color or UI.Color.Ink, TextTruncate = Enum.TextTruncate.AtEnd, Parent = panel })
-	UI.text("Small", ("Guide %s · best buy %s · best sell %s"):format(fmt(d.guide), d.bestBuy and fmt(d.bestBuy) or "—", d.bestSell and fmt(d.bestSell) or "—"),
+	UI.text("Small", ("%sGuide %s · best buy %s · best sell %s"):format(rarity and (rarity.name .. " · ") or "", fmt(d.guide), d.bestBuy and fmt(d.bestBuy) or "—", d.bestSell and fmt(d.bestSell) or "—"),
 		{ Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 18), Parent = panel })
 	UI.text("Caption", ("Waiting to buy %d · to sell %d · you have %d · buy limit %d of %d / %dh · merchant pays %d"):format(d.depthBuy or 0, d.depthSell or 0, d.have, d.limitLeft, d.limit, C.Market.BuyLimitHours, d.npc),
 		{ Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 14), TextWrapped = true, Parent = panel })
@@ -3372,7 +3373,7 @@ showMarket = function()
 		rowButton(list, { { "ITEM", 0.55, "Caption" }, { "GUIDE", 0.15, "Caption" }, { "BUY", 0.15, "Caption" }, { "SELL", 0.15, "Caption" } }, nil, 20)
 		for _, e in ipairs(res) do
 			local r = UI.Rarity[e.rarity]
-			rowButton(list, { { e.name, 0.55, "Small", r and r.color or UI.Color.Ink }, { fmt(e.guide), 0.15 }, { e.bb > 0 and fmt(e.bb) or "—", 0.15 }, { e.bs > 0 and fmt(e.bs) or "—", 0.15 } },
+			rowButton(list, { { (r and r.name ~= "Common") and (e.name .. "  ·  " .. r.name) or e.name, 0.55, "Small", r and r.color or UI.Color.Ink }, { fmt(e.guide), 0.15 }, { e.bb > 0 and fmt(e.bb) or "—", 0.15 }, { e.bs > 0 and fmt(e.bs) or "—", 0.15 } },
 				function()
 					selected = e.id
 					showDetail(panel, e.id)

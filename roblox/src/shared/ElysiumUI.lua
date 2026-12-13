@@ -618,15 +618,17 @@ end
 ---------------------------------------------------------------------------
 function UI.pips(count, color, parent, size)
 	size = size or 9
+	local hasImage = UI.Image.Pip ~= ""
+	-- the uploaded wedge lies on its side in a square; the stand-in is an upright stroke
+	local width = hasImage and size or math.ceil(size * 0.5)
 	local holder = UI.new("Frame", {
 		Name = "Pips",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(count * math.ceil(size * 0.5) + (count - 1) * 2, size),
+		Size = UDim2.fromOffset(count * width + (count - 1) * 2, size),
 		Parent = parent,
 	})
 	UI.list(holder, 2, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 	local list = {}
-	local hasImage = UI.Image.Pip ~= ""
 	for i = 1, count do
 		local pip
 		if hasImage then
@@ -640,7 +642,7 @@ function UI.pips(count, color, parent, size)
 		end
 		pip.Name = "Pip" .. i
 		pip.LayoutOrder = i
-		pip.Size = UDim2.fromOffset(math.ceil(size * 0.5), size)
+		pip.Size = UDim2.fromOffset(width, size)
 		pip.Parent = holder
 		list[i] = pip
 	end

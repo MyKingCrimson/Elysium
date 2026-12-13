@@ -201,15 +201,15 @@ UI.Motion.Slow = UI.Motion.Reveal
 -- seal (its own inks, never tinted). An empty id draws nothing, or a plain
 -- stand-in where the mark carries meaning (the grade pips).
 UI.Image = {
-	Pip = "", -- the single wedge, AS: counts a grade
-	WedgeRule = "", -- divides major movements
-	Tailpiece = "", -- closes a record
-	Frieze = "", -- edges the most important panel on screen
-	Corner = "", -- frames an epigraph or title block
-	Bullet = "",
-	Seal = "", -- vvh-seal-dark: loading and title screens
-	SealFoil = "", -- vvh-seal-foil-dark: the title screen alone
-	SealMark = "", -- vvh-seal-mark-dark: the small mark in a menu corner
+	Pip = "rbxassetid://78883569247544", -- the single wedge, AS: counts a grade
+	WedgeRule = "rbxassetid://125807581998758", -- divides major movements
+	Tailpiece = "rbxassetid://98694240417056", -- closes a record
+	Frieze = "rbxassetid://83703619005291", -- edges the most important panel on screen
+	Corner = "rbxassetid://138341315861116", -- frames an epigraph or title block
+	Bullet = "rbxassetid://78883569247544",
+	Seal = "rbxassetid://125309957643008", -- vvh-seal-dark: loading and title screens
+	SealFoil = "rbxassetid://95588425306655", -- vvh-seal-foil-dark: the title screen alone
+	SealMark = "rbxassetid://96291764794519", -- vvh-seal-mark-dark: the small mark in a menu corner
 }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a

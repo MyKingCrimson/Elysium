@@ -189,6 +189,8 @@ local tResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0)
 local function setBar(b, f)
 	f = math.clamp(f, 0, 1)
 	b.fill.Size = UDim2.fromScale(f, 1)
+	local ghost = b.frame:FindFirstChild("Ghost")
+	if ghost then ghost.Size = UDim2.fromScale(f, 1) end
 	local chip = b.frame:FindFirstChild("Chip")
 	if chip then chip.Size = UDim2.fromScale(f, 1) end
 end
@@ -448,8 +450,7 @@ showRecipe = function(rec)
 	actionNote.Text = why or ""
 	local can = why == nil
 	for _, b in ipairs({ singleBtn, bulkBtn }) do
-		b.Label.TextColor3 = can and UI.Color.Ink or UI.Color.InkFaint
-		b.AutoButtonColor = false
+		b.Active = can
 	end
 	if queue and queue.state == "running" then bulkBtn.Label.TextColor3 = UI.Color.Muted end
 	local row = rowsByRecipe[rec.id]

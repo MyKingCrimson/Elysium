@@ -297,7 +297,7 @@ local function slotCard(i, c, order)
 			Position = UDim2.fromScale(1, 0.5),
 			Size = UDim2.fromOffset(180, 40),
 			Parent = card,
-		}, "primary")
+		})
 		return b
 	end
 	local race = RACES[c.race]
