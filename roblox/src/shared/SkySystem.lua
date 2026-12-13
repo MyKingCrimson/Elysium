@@ -77,16 +77,16 @@ local CFG = {
 	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
-		SizePx = { [0] = 1.5, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
-		Alpha = { [0] = 0.4, 0.55, 0.8, 1 }, -- opacity per star size
+		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
+		Alpha = { [0] = 0.5, 0.55, 0.8, 1 }, -- opacity per star size
 		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
 		LineWidth = 1,
 		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
 		MoonDim = 0.35, -- share of star light lost under a full moon
 		ViewMargin = 30, -- degrees added to the view cone when culling a figure
-		FieldCount = 170, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
+		FieldCount = 380, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
 		FieldSeed = 11,
-		FieldSectors = 16, -- the field is culled in this many patches of sky
+		FieldSectors = 24, -- the field is culled in this many patches of sky
 		-- per quality level 0..3: figure lines drawn, occlusion rays per frame
 		Quality = { [0] = { Lines = false, Rays = 2 }, { Lines = false, Rays = 3 }, { Lines = true, Rays = 5 }, { Lines = true, Rays = 8 } },
 	},

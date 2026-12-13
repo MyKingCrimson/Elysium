@@ -285,8 +285,8 @@ UI.Sky = {
 		{ 5.2, "N" },
 		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(220, 160, 140), AtmoCol = rgb(176, 160, 150), Decay = rgb(112, 96, 92), Tint = rgb(255, 232, 232), Sat = -0.1, Dens = 0, Haze = 0, Exp = 0.05 } },
 		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 206, 176), AtmoCol = rgb(204, 198, 188), Decay = rgb(140, 132, 124), Tint = rgb(255, 250, 246), Sat = 0, Dens = 0, Haze = 0, Exp = 0.05 } },
-		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
-		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(255, 253, 250), Sat = 0, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(248, 250, 255), Sat = -0.08, Dens = 0, Haze = 0, Exp = 0 } },
+		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 232, 220), AtmoCol = rgb(214, 213, 209), Decay = rgb(150, 150, 150), Tint = rgb(248, 250, 255), Sat = -0.08, Dens = 0, Haze = 0, Exp = 0 } },
 		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 150), AtmoCol = rgb(200, 176, 168), Decay = rgb(130, 104, 104), Tint = rgb(255, 238, 238), Sat = -0.06, Dens = 0, Haze = 0, Exp = 0.05 } },
 		{ 18.0, { Bright = 0.9, Amb = rgb(72, 50, 52), Out = rgb(132, 80, 80), Shift = rgb(206, 104, 96), AtmoCol = rgb(150, 92, 96), Decay = rgb(72, 40, 48), Tint = rgb(255, 212, 224), Sat = -0.17, Dens = 0, Haze = 0, Exp = 0.05 } },
 		{ 18.9, "N" },
@@ -772,16 +772,16 @@ local CFG = {
 	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
-		SizePx = { [0] = 1.5, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
-		Alpha = { [0] = 0.4, 0.55, 0.8, 1 }, -- opacity per star size
+		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
+		Alpha = { [0] = 0.5, 0.55, 0.8, 1 }, -- opacity per star size
 		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
 		LineWidth = 1,
 		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
 		MoonDim = 0.35, -- share of star light lost under a full moon
 		ViewMargin = 30, -- degrees added to the view cone when culling a figure
-		FieldCount = 170, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
+		FieldCount = 380, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
 		FieldSeed = 11,
-		FieldSectors = 16, -- the field is culled in this many patches of sky
+		FieldSectors = 24, -- the field is culled in this many patches of sky
 		-- per quality level 0..3: figure lines drawn, occlusion rays per frame
 		Quality = { [0] = { Lines = false, Rays = 2 }, { Lines = false, Rays = 3 }, { Lines = true, Rays = 5 }, { Lines = true, Rays = 8 } },
 	},
