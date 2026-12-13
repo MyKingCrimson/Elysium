@@ -60,6 +60,32 @@ local function swing(player)
 	local char = player.Character
 	if char then char:SetAttribute("CraftSwing", (char:GetAttribute("CraftSwing") or 0) + 1) end
 end
+M.setAction, M.swing = setAction, swing
+
+-- (crafting framework) what others see while a forge minigame runs: the phases on
+-- the plan's timeline. alive() returns false once the run ended.
+function M.animatePlan(player, plan, alive)
+	setAction(player, plan.heat and "Forge" or "Forge", plan.heat and "heat" or "hammer", plan.heat and "Tongs" or "Hammer")
+	task.spawn(function()
+		local t0 = os.clock()
+		if plan.heat then task.wait(plan.heat.t1) end
+		if not alive() then return end
+		if #plan.beats > 0 then
+			setAction(player, "Forge", "hammer", "Hammer")
+			for _, b in ipairs(plan.beats) do
+				local wait = b.t - (os.clock() - t0) - 0.25
+				if wait > 0 then task.wait(wait) end
+				if not alive() then return end
+				swing(player)
+			end
+		end
+		if plan.quench then
+			task.wait(math.max(0, plan.quench.t0 - (os.clock() - t0)))
+			if not alive() then return end
+			setAction(player, "Forge", "quench", "Tongs")
+		end
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- Smelting (furnaces): batch, server-timed
@@ -209,6 +235,15 @@ function M.forgeFinish(player, inputs)
 	if elapsed < f.plan.length - Mg.Slack then return false, "Too quick: the work was spoiled." end
 	if elapsed > Mg.MaxSeconds then return false, "The metal went cold." end
 	if not atStation(player, f.part) then return false, "You walked away from the work." end
+	local score, parts = M.scoreInputs(player, f.plan, inputs)
+	return M.finishForged(player, f, score, parts)
+end
+
+-- (crafting framework) re-scores a forge run's raw inputs on the server:
+-- sanitizes times and counts, caps machine-perfect taps. Returns score 0-100, parts.
+function M.scoreInputs(player, plan, inputs)
+	if type(inputs) ~= "table" then inputs = {} end
+	local f = { plan = plan }
 	-- sanitize: times within the run, bounded counts
 	local L = f.plan.length + 1
 	local presses = {}
@@ -233,6 +268,10 @@ function M.forgeFinish(player, inputs)
 		score = math.min(score, 85)
 		warn(("SmithingService: %s sent machine-perfect taps; score capped"):format(player.Name))
 	end
+	return score, parts
+end
+
+function M.finishForged(player, f, score, parts)
 	-- recheck the recipe now (materials may have moved since the start)
 	local r, msg = recipeCheck(player, f.kind, f.typeId, f.matId, f.gemId)
 	if not r then return false, msg end

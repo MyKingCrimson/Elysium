@@ -328,7 +328,7 @@ local function build()
 		for _, g in ipairs(cr.gems) do table.insert(gemOpts, { id = g.id, name = g.name }) end
 		local opts = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, craftTab)
 		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, opts)
-		local getGrade = chipRow(opts, "Grade (forged items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
+		local getGrade = chipRow(opts, "Grade (forged and crafted items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
 		local getGem = chipRow(opts, "Gem (rings and amulets)", gemOpts, "none", 2)
 		local clist = scroller(craftTab, { Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 1, -150) })
 		local crows, headers = {}, {}
@@ -340,11 +340,20 @@ local function build()
 			return h
 		end
 		local function plural(s) return (s:sub(-1) == "s" or s:sub(-1) == "x") and s or s .. "s" end
+		if cr.recipes then
+			-- crafting framework: the recipe book's knowledge, for testing
+			order += 1
+			local rb = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = order }, clist)
+			label("RECIPE BOOK", 12, C.Muted, UI.Font.LabelBold, rb, { Size = UDim2.fromOffset(120, 32) })
+			btn("Learn every recipe", function() call("Recipes", "learn") end, rb, { Position = UDim2.fromOffset(126, 0), Size = UDim2.fromOffset(190, 32) }, "primary")
+			btn("Forget all", function() call("Recipes", "forget") end, rb, { Position = UDim2.fromOffset(324, 0), Size = UDim2.fromOffset(120, 32) })
+		end
 		for _, g in ipairs(cr.forged) do
-			local h = header(plural(g.name) .. "  ·  forged")
+			local crafted = g.skill == "Crafting"
+			local h = header(crafted and (g.name .. "  ·  crafted (graded)") or (plural(g.name) .. "  ·  forged"))
 			for _, r in ipairs(g.rows) do
 				order += 1
-				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper("Smithing " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
+				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
 					{ text = "Give", variant = "primary", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
@@ -355,7 +364,7 @@ local function build()
 				table.insert(headers[h], rr)
 			end
 		end
-		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear" }
+		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear", scroll = "Recipe scrolls" }
 		for _, c in ipairs(cr.items) do
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do

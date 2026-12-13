@@ -67,8 +67,18 @@ function M.allIds()
 			if M.tradeable(id) then table.insert(allIds, id) end
 		end
 	end
+	-- (crafting framework) crafted items, one book per grade like forged items
+	local okR, Recipes = pcall(function() return require(game:GetService("ReplicatedStorage").Craft.Recipes) end)
+	if okR and Recipes then
+		for _, rec in ipairs(Recipes.forSkill("Crafting")) do
+			for _, g in ipairs(D.GradeOrder) do
+				local id = Recipes.outputId(rec, g)
+				if M.tradeable(id) then table.insert(allIds, id) end
+			end
+		end
+	end
 	-- raw goods first (what most people trade), then by value
-	local rank = { ore = 1, gem = 2, bar = 3, material = 4, component = 5, gear = 6 }
+	local rank = { ore = 1, gem = 2, bar = 3, material = 4, component = 5, scroll = 6, gear = 7 }
 	table.sort(allIds, function(a, b)
 		local ra, rb = rank[D.category(a)] or 9, rank[D.category(b)] or 9
 		if ra ~= rb then return ra < rb end

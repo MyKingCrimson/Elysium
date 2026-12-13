@@ -4,6 +4,12 @@
 --   ServerScriptService: CraftService, CraftWorld, MiningService, SmithingService,
 --     MarketService, CraftTests (ModuleScripts), CraftServer (Script)
 --   StarterPlayerScripts: CraftClient, ForgeClient, MarketClient (LocalScripts)
+-- Crafting framework (recipe book, discovery, single craft, bulk craft, rhythm minigame):
+--   ReplicatedStorage.Craft: RecipeConfig, Recipes, RhythmMap, ItemPreview, RhythmGame
+--   ServerScriptService: RecipeService, CraftFramework, BulkService (ModuleScripts)
+--   StarterPlayerScripts: CraftBookClient (LocalScript)
+--   Patches marked [ElysiumRecipe]: ItemData (recipe scrolls, graded crafted items),
+--   GameServer (reading scrolls, component discovery after inventory changes)
 -- Patches (each once, marked [ElysiumCraft]; all-or-nothing per script):
 --   ItemData        crafting items + forged ids (and forged armor in EquipmentData)
 --   GameServer      craft save data, tool wear in saves, session-locked load/save
@@ -51,7 +57,7 @@ local C = {}
 -- SKILLS (levels 1-99, RuneScape-style curve) (proposed)
 ---------------------------------------------------------------------------
 C.Skills = {
-	Order = { "Mining", "Smithing" },
+	Order = { "Mining", "Smithing", "Crafting" },
 	MaxLevel = 99,
 	-- xp needed for level L = floor( sum_{l=1}^{L-1} floor(l + Curve.A * 2^(l / Curve.B)) / Curve.D )
 	Curve = { A = 300, B = 7, D = 4 },
@@ -295,6 +301,8 @@ C.Smithing = {
 		Jeweller = { name = "Jeweller's Bench", does = "jewel" },
 		GreatFurnace = { name = "Great Furnace", does = "smelt", tier = 2, note = "AshenFell, the forge-city among the Colum volcanoes" },
 		CrimsonForge = { name = "Crimson Forge", does = "smelt", special = "CrimsonForge", note = "Vessina Sangrata, quenched in the River of Wine" },
+		-- the Crafting skill's station (RecipeConfig); one per smithy, by the supplier (proposed)
+		Workbench = { name = "Workbench", does = "craft" },
 		-- OPEN: where the strong magical fire burns (Glacial Obsidian alloy)
 	},
 	-- Which cities get which stations (anchor = ElysiumMap.Locations marker).
@@ -393,8 +401,11 @@ C.Smithing = {
 		Masterwork = { mult = 1.4, min = 87, color = "#c9a14a" },
 		Mythic = { mult = 1.6, min = 95, color = "#b07cc6" },
 		-- grade roll = minigame score (0-100) + clamp((level - recipe level) * LevelBonus, 0, LevelBonusMax) + random(-Noise, Noise)
-		LevelBonus = 0.4, LevelBonusMax = 12, Noise = 4,
-		MythicMinScore = 92, MythicMinLevel = 80, -- Mythic needs a near-perfect run at high level
+		-- (crafting framework) the level bonus is kept small: the minigame score is the main factor
+		LevelBonus = 0.25, LevelBonusMax = 6, Noise = 4,
+		-- Mythic needs a near-perfect run at a level at least the recipe's requirement + MythicLevelOverReq.
+		-- (Before the crafting framework this was Smithing 80+: MythicMinLevel = 80.) (proposed)
+		MythicMinScore = 92, MythicMinLevel = 0, MythicLevelOverReq = 0,
 	},
 	Minigame = {
 		Heat = { Seconds = 5, BandWidth = 0.22, BandSpeed = 0.55, BandAmp = 0.28, Rise = 0.55, Fall = 0.38, Start = 0.15, Weight = 0.3 },
@@ -673,12 +684,27 @@ function D.recipeLevel(typeId, matId, gemId)
 	return math.min(lvl, 99)
 end
 
+-- Extensions: other modules (Recipes) add item families that resolve on demand
+-- (graded crafted items, recipe scrolls), with their market category and guide value.
+--   D.extend({ resolve = fn(id) -> def|nil, category = fn(id) -> string|nil, guide = fn(id) -> number|nil })
+D.extensions = {}
+function D.extend(ext) table.insert(D.extensions, ext) end
+
 local resolved = {}
 function D.resolve(id)
 	local r = resolved[id]
 	if r ~= nil then return r or nil end
 	local info = D.parse(id)
-	if not info then return nil end -- not cached: ids can come from clients
+	if not info then
+		for _, ext in ipairs(D.extensions) do
+			local def = ext.resolve and ext.resolve(id)
+			if def then
+				resolved[id] = def
+				return def
+			end
+		end
+		return nil -- not cached: ids can come from clients
+	end
 	local T = C.Smithing.Types[info.type]
 	local M = C.Materials[info.mat]
 	local gem = info.gem and C.Materials[info.gem]
@@ -805,6 +831,10 @@ function D.guideValue(id)
 		return math.max(1, math.floor(sum / out * C.Smithing.ProductValueMarkup * G[info.grade].mult + 0.5))
 	end
 	if id == "Pickaxe_Runed" then return 0 end
+	for _, ext in ipairs(D.extensions) do
+		local g = ext.guide and ext.guide(id)
+		if g then return g end
+	end
 	return 0
 end
 
@@ -822,6 +852,10 @@ function D.category(id)
 	if info then
 		local T = C.Smithing.Types[info.type]
 		return T.kind == "material" and "material" or "gear"
+	end
+	for _, ext in ipairs(D.extensions) do
+		local c = ext.category and ext.category(id)
+		if c then return c end
 	end
 	return nil
 end
@@ -916,7 +950,8 @@ function D.forgePlan(seed, hits, jewel)
 	for i = 1, hits do
 		plan.beats[i] = { t = start + (i - 1) * M.Hammer.Interval * (0.9 + rng:NextNumber() * 0.2), x = 0.15 + rng:NextNumber() * 0.7 }
 	end
-	t = plan.beats[hits].t + M.Hammer.Interval
+	-- hits = 0: a smelt (furnace) run, heat then quench with no hammer phase
+	if hits > 0 then t = plan.beats[hits].t + M.Hammer.Interval end
 	if not jewel then
 		plan.quench = { t0 = t + 0.5, sweep = M.Quench.SweepSeconds, target = 0.55 + rng:NextNumber() * 0.35 }
 		t = plan.quench.t0 + plan.quench.sweep
@@ -970,6 +1005,7 @@ end
 -- hits = { {t, x}, ... } one per beat at most; returns score 0..1 and per-beat marks
 function D.hammerScore(plan, hits)
 	local M = C.Smithing.Minigame.Hammer
+	if #plan.beats == 0 then return 0, {} end
 	local total, marks = 0, {}
 	local used = {}
 	for i, b in ipairs(plan.beats) do
@@ -1013,6 +1049,10 @@ function D.forgeScore(plan, inputs)
 	if plan.jewel then return h * 100, { hammer = h } end
 	local heat = D.heatScore(plan, inputs.presses or {})
 	local q = D.quenchScore(plan, inputs.release)
+	if #plan.beats == 0 then -- smelt run: heat and quench share the weight
+		local w = M.Heat.Weight + M.Quench.Weight
+		return (heat * M.Heat.Weight + q * M.Quench.Weight) / w * 100, { heat = heat, quench = q }
+	end
 	local total = heat * M.Heat.Weight + h * M.Hammer.Weight + q * M.Quench.Weight
 	return total * 100, { heat = heat, hammer = h, quench = q }
 end
@@ -1025,7 +1065,8 @@ function D.gradeFor(score, level, recipeLevel, noise)
 	for _, g in ipairs(G.Order) do
 		if v >= G[g].min then grade = g end
 	end
-	if grade == "Mythic" and (score < G.MythicMinScore or level < G.MythicMinLevel) then grade = "Masterwork" end
+	if grade == "Mythic" and (score < G.MythicMinScore or level < (G.MythicMinLevel or 0)
+		or level < recipeLevel + (G.MythicLevelOverReq or 0)) then grade = "Masterwork" end
 	return grade, v
 end
 
@@ -1036,6 +1077,7 @@ end
 -- resolve there too, so the equipment code can wear and save them.
 local WEARABLE = { armor = true, ring = true, accessory = true }
 function D.install(itemTable, equipTable)
+	D.baseItems = itemTable -- the hand-written items (rawget only), for extensions
 	for id, def in pairs(Items) do itemTable[id] = def end
 	if not getmetatable(itemTable) then
 		setmetatable(itemTable, { __index = function(_, k) return D.resolve(k) end })
@@ -1770,6 +1812,1956 @@ RunService.RenderStepped:Connect(step)
 
 return A
 ]==========])
+put(craft, "ModuleScript", "RecipeConfig", [==========[-- Elysium: Ringbearers — crafting framework numbers (shared)
+-- Put this ModuleScript in ReplicatedStorage.Craft, named "RecipeConfig".
+--
+-- The shared crafting framework (recipe book, discovery, single craft, bulk
+-- craft, grades) reads every number from here and from CraftConfig. Values
+-- marked (proposed) are defaults; values marked (confirmed) are design rules.
+-- Smithing recipes are generated from CraftConfig.Smithing (bars, alloys,
+-- forged types x metals, cut gems); Crafting recipes are listed below.
+-- Anything the world database does not say is marked OPEN and listed in
+-- craft\CRAFTING-FRAMEWORK-REPORT.md.
+
+local R = {}
+
+---------------------------------------------------------------------------
+-- Skills that use the framework, in recipe-book tab order
+---------------------------------------------------------------------------
+R.Skills = { "Crafting", "Smithing" }
+R.Minigame = { Crafting = "rhythm", Smithing = "forge" } -- Smithing: the existing heat/hammer/quench minigame
+
+-- Which station kinds open which skill's recipe book
+R.StationSkill = {
+	Workbench = "Crafting",
+	Furnace = "Smithing", GreatFurnace = "Smithing", CrimsonForge = "Smithing",
+	Anvil = "Smithing", Jeweller = "Smithing",
+}
+
+---------------------------------------------------------------------------
+-- Difficulty (all skills' minigames)
+--   difficulty = rarity + material tier - (skillLevel - levelReq) / LevelStep, clamped
+---------------------------------------------------------------------------
+R.Difficulty = {
+	Rarity = { common = 1, uncommon = 2, rare = 3, legendary = 4, unique = 5 }, -- recipe rarity points (proposed)
+	-- material tier = highest rarity among the inputs: common 0 ... unique 4 (proposed)
+	MaterialTier = { common = 0, uncommon = 1, rare = 2, legendary = 3, unique = 4 },
+	LevelStep = 10, -- every 10 levels over the requirement lowers difficulty by 1 (proposed)
+	Min = 1, Max = 10,
+}
+
+---------------------------------------------------------------------------
+-- Crafting rhythm minigame (inspired by rhythm-circle games; mechanics only)
+-- Every value is given at difficulty 1 (Easy) and 10 (Hard) and lerped.
+---------------------------------------------------------------------------
+R.Rhythm = {
+	Bpm = { 92, 164 }, -- tempo (proposed)
+	Seconds = { 12, 28 }, -- run length; never outside MinSeconds..MaxSeconds (confirmed: 10-30 s)
+	MinSeconds = 10, MaxSeconds = 30,
+	LeadIn = 1.5, -- s before the first note (counts in the length)
+	Density = { 0.8, 1.3 }, -- notes per beat (proposed)
+	Approach = { 1.35, 0.6 }, -- s the approach ring takes to close (proposed)
+	-- timing windows (+- seconds) (proposed). Wider than rhythm-game norms at the easy end, so a beginner passes comfortably.
+	Perfect = { 0.075, 0.035 },
+	Great = { 0.14, 0.075 },
+	Good = { 0.22, 0.115 },
+	Radius = { 0.075, 0.05 }, -- hit circle radius as a share of the field height (proposed)
+	HitSlack = 1.35, -- a click counts within radius x this (touch and lag slack)
+	Spacing = { 0.16, 0.3 }, -- distance between consecutive notes (field heights)
+	-- sliders and spinners unlock at higher difficulty only (confirmed)
+	SliderFrom = 5, SliderShare = { 0.15, 0.3 }, -- share of notes that are sliders at SliderFrom .. 10
+	SliderBeats = { 1, 2 }, -- slider length in beats
+	SliderLength = { 0.18, 0.32 }, -- slider path length (field heights)
+	FollowRadius = 2.4, -- follow the ball within radius x this
+	FollowGreat = 0.9, FollowGood = 0.6, -- share of the slide followed: keep the head grade / drop one grade / miss
+	SpinnerFrom = 7, Spinners = { 1, 2 }, -- spinners per run at SpinnerFrom .. 10
+	SpinnerBeats = { 4, 6 },
+	SpinRate = { 1.2, 1.9 }, -- rotations per second needed for a clear spin
+	MaxSpinRate = 9, -- rotations per second no human hand makes: faster samples are impossible
+	-- judgement points (proposed)
+	Points = { Perfect = 300, Great = 200, Good = 100, Miss = 0 },
+	-- score for the grade (0-100) = accuracy ^ AccuracyCurve x AccuracyWeight + (max combo / notes) x ComboWeight (proposed)
+	-- the curve keeps Mythic for near-perfect runs: 90% accuracy scores about 70 (Fine), 99% about 97
+	AccuracyWeight = 90, ComboWeight = 10, AccuracyCurve = 3,
+	Milestones = { 10, 25, 50 }, -- combo flourishes
+	-- anti-cheat
+	Slack = 0.6, -- s: the run may be reported this much earlier than its length (clock drift)
+	MaxLate = 20, -- s past its length before a run goes stale
+	MinClickGap = 0.025, -- s: clicks closer than this are impossible (dropped)
+	MaxClicksPerNote = 3, -- more input than this x notes is spam: the run is spoiled
+	RoboticWindow = 0.004, -- s: every judged click this close to its note is machine input
+	RoboticCap = 85, -- score cap for machine-perfect input
+	MaxSamples = 1600, -- slider / spinner samples per run
+}
+
+-- The item assembles on screen as notes are hit; each hit adds a step.
+-- Step verbs per recipe category (proposed).
+R.AssemblySteps = {
+	Bandages = { "Fold", "Wrap", "Bind" },
+	Clothing = { "Cut", "Stitch", "Hem", "Stitch" },
+	Leather = { "Cut", "Punch", "Stitch", "Fit" },
+	Bags = { "Cut", "Stitch", "Fit", "Buckle" },
+	Charms = { "Carve", "Wrap", "Fit" },
+	default = { "Shape", "Fit", "Finish" },
+}
+
+---------------------------------------------------------------------------
+-- Single craft
+---------------------------------------------------------------------------
+R.Single = {
+	XPScore = false, -- (proposed) single-craft xp is the recipe's full xp whatever the score
+	TimeoutSlack = 15, -- s past the minigame length before a reserved craft is refunded
+	RefundRejected = true, -- (proposed) a run the server rejects refunds the materials instead of eating them
+}
+
+---------------------------------------------------------------------------
+-- Bulk craft (passive, online only; Crafting and Smithing)
+---------------------------------------------------------------------------
+R.Bulk = {
+	XPShare = 0.75, -- bulk xp = 75% of single-craft xp (proposed)
+	-- time per item = the recipe's baseCraftTime (about one single-craft minigame) (proposed)
+	MaxQuantity = 500, -- one queue (proposed)
+	-- grade odds at the recipe's level: a bell curve whose bins give these shares (proposed)
+	Odds = { Poor = 0.10, Common = 0.35, Fine = 0.35, Superior = 0.17, Masterwork = 0.03, Mythic = 0 },
+	-- the curve's centre moves up by ShiftPerLevel standard deviations per level over the recipe
+	-- level, at most ShiftMax (proposed). Mythic stays 0% in bulk at every level (confirmed).
+	ShiftPerLevel = 0.02, ShiftMax = 0.6,
+	RefundInProgressOnCancel = true, -- (proposed) cancel also refunds the item being made
+	RefundInProgressOnAfk = true, -- (proposed)
+	CollectionBox = true, -- finished items go to the station's collection box when the pack is full (proposed)
+	-- AFK cutoff (confirmed; Roblox kicks idle players at 20 min)
+	HeartbeatSeconds = 15, -- client reports its last input this often
+	AFK_WARN = 16 * 60, -- warning toast + sound (confirmed)
+	AFK_CUTOFF = 18 * 60, -- queue stops, everything saved (confirmed)
+	ProgressEvery = 0.5, -- s between progress pushes to the client
+}
+
+---------------------------------------------------------------------------
+-- Recipe unlocks
+---------------------------------------------------------------------------
+R.Unlock = {
+	ScrollConsumed = true, -- reading a recipe scroll uses it up (proposed)
+	ToastSound = "rbxasset://sounds/electronicpingshort.wav",
+}
+
+-- Smithing recipes everyone knows from the start (proposed): enough to begin with copper.
+R.SmithingStarter = {
+	"Smithing:Bar_Copper", "Smithing:Pickaxe_Copper", "Smithing:Hammer_Copper", "Smithing:Dagger_Copper",
+}
+-- Smithing recipes that do NOT unlock by finding their material (proposed)
+R.SmithingSpecial = {
+	["Smithing:Bar_CrimsonSteel"] = { { type = "npc", npc = "CrimsonForgemaster" } },
+	["Smithing:Bar_Adamantine"] = { { type = "scroll", item = "Scroll_AdamantineTreatise" } },
+}
+
+---------------------------------------------------------------------------
+-- Crafting recipes (proposed placeholders built from items the game already has;
+-- materials are the placeholder components until leatherworking, tailoring and
+-- woodcutting exist). Output items are graded: "<item>@<Grade>".
+--   station: Workbench. levelReq, xp, outputQty, category, unlockSources.
+---------------------------------------------------------------------------
+R.Crafting = {
+	{ output = "Bandage", qty = 3, level = 1, xp = 12, category = "Bandages",
+		materials = { { "Comp_ClothWrap", 2 } }, unlock = { { type = "starter" } } },
+	{ output = "LinenShirt", level = 3, xp = 20, category = "Clothing",
+		materials = { { "Comp_ClothWrap", 4 } }, unlock = { { type = "starter" } } },
+	{ output = "LeatherBelt", level = 5, xp = 26, category = "Leather",
+		materials = { { "Comp_LeatherStrap", 2 } }, unlock = { { type = "component", item = "Comp_LeatherStrap" } } },
+	{ output = "WayfarerHood", level = 8, xp = 34, category = "Clothing",
+		materials = { { "Comp_ClothWrap", 3 }, { "Comp_LeatherStrap", 1 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
+	{ output = "WayfarerGloves", level = 10, xp = 38, category = "Leather",
+		materials = { { "Comp_LeatherStrap", 2 }, { "Comp_ClothWrap", 1 } }, unlock = { { type = "component", item = "Comp_LeatherStrap" } } },
+	{ output = "WayfarerBoots", level = 12, xp = 44, category = "Leather",
+		materials = { { "Comp_LeatherStrap", 3 } }, unlock = { { type = "component", item = "Comp_LeatherStrap" } } },
+	{ output = "WayfarerTrousers", level = 14, xp = 50, category = "Clothing",
+		materials = { { "Comp_ClothWrap", 5 }, { "Comp_LeatherStrap", 1 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
+	{ output = "WayfarerJerkin", level = 18, xp = 64, category = "Leather",
+		materials = { { "Comp_LeatherStrap", 4 }, { "Comp_ClothWrap", 4 } }, unlock = { { type = "quest", quest = "WayfarerKit" } } },
+	{ output = "Satchel", level = 20, xp = 70, category = "Bags",
+		materials = { { "Comp_LeatherStrap", 4 }, { "Comp_ClothWrap", 2 } }, unlock = { { type = "scroll", item = "Scroll_SatchelPattern" } } },
+	{ output = "TravelCloak", level = 22, xp = 76, category = "Clothing",
+		materials = { { "Comp_ClothWrap", 6 }, { "Comp_LeatherStrap", 1 } }, unlock = { { type = "npc", npc = "HearthholmTailor" } } },
+	{ output = "Gambeson", level = 30, xp = 104, category = "Clothing",
+		materials = { { "Comp_ClothWrap", 8 }, { "Comp_LeatherStrap", 2 } }, unlock = { { type = "npc", npc = "HearthholmTailor" } } },
+	{ output = "HuntersCharm", level = 45, xp = 150, category = "Charms",
+		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
+}
+R.CraftingCategoryOrder = { "Bandages", "Clothing", "Leather", "Bags", "Charms" }
+R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
+
+-- How graded crafted items scale with grade (uses the smithing grade multipliers):
+-- numeric stats, a consumable's heal and a bag's capacity are multiplied.
+R.GradedScales = { "heal", "capacity" }
+
+---------------------------------------------------------------------------
+-- Recipe scrolls: tradeable items sold on the market (confirmed), consumed on use (proposed).
+-- OPEN: where scrolls drop or who sells them (for now: admin menu and the market).
+---------------------------------------------------------------------------
+R.Scrolls = {
+	Scroll_SatchelPattern = { name = "Pattern: Traveler's Satchel", teaches = { "Crafting:Satchel" }, value = 120, rarity = "uncommon",
+		desc = "A cut pattern on oiled paper, every seam marked. Reading it teaches the satchel." },
+	Scroll_AdamantineTreatise = { name = "Treatise on Adamantine", teaches = { "Smithing:Bar_Adamantine" }, value = 4000, rarity = "legendary",
+		desc = "A smith's notes on blending adamante with silver and electrum in the Great Furnace." },
+}
+R.ScrollBuyLimit = 50 -- market buy limit per 4 hours for scrolls (proposed)
+
+---------------------------------------------------------------------------
+-- NPC teachers: dialogue reveals hidden recipes; may need a skill level or a quest flag.
+-- OPEN: the NPCs' names and lines (placeholders below). anchor = ElysiumMap.Locations marker.
+---------------------------------------------------------------------------
+R.Teachers = {
+	HearthholmTailor = {
+		name = "Tailor", title = "Hearthholm tailor (placeholder)", anchor = "Hearthholm", besideSmithy = true,
+		greeting = "Mind the pins. Looking to learn a pattern or two?",
+		teaches = {
+			{ recipe = "Crafting:TravelCloak", skill = "Crafting", level = 15 },
+			{ recipe = "Crafting:Gambeson", skill = "Crafting", level = 25, flag = "WayfarerKit" },
+		},
+		notYet = "Come back when your stitches are straighter.",
+	},
+	CrimsonForgemaster = {
+		name = "Forgemaster", title = "Crimson Forge (placeholder)", anchor = "Vessina Sangrata", besideSmithy = true,
+		greeting = "Crimson steel is made here or nowhere.",
+		teaches = {
+			{ recipe = "Smithing:Bar_CrimsonSteel", skill = "Smithing", level = 50 },
+		},
+		notYet = "Your hands are not ready for crimson steel.",
+	},
+}
+
+-- Quests that grant recipes (the quest system does not exist yet: ServerStorage.RecipeGrant
+-- answers ("quest", player, questId) and sets the quest flag). OPEN: the quests themselves.
+R.Quests = {
+	WayfarerKit = { name = "A Wayfarer's Kit (placeholder)", grants = { "Crafting:WayfarerJerkin" } },
+}
+
+---------------------------------------------------------------------------
+-- Sounds and settings (stand-ins until real assets: see the report)
+---------------------------------------------------------------------------
+R.Sounds = {
+	Kick = "rbxasset://sounds/action_jump_land.mp3",
+	Hat = "rbxasset://sounds/clickfast.wav",
+	Snare = "rbxasset://sounds/impact_explosion_03.mp3",
+	Hit = "rbxasset://sounds/electronicpingshort.wav",
+	Miss = "rbxasset://sounds/action_falling.ogg",
+	Spin = "rbxasset://sounds/swoosh.wav",
+	Reveal = "rbxasset://sounds/electronicpingshort.wav",
+	Warn = "rbxasset://sounds/electronicpingshort.wav",
+	Learn = "rbxasset://sounds/electronicpingshort.wav",
+}
+R.Scale = { 0, 2, 4, 7, 9, 12, 14, 16 } -- pentatonic semitones for hit sounds rising with combo
+R.ReduceFlashingDefault = false -- optional "reduce flashing" setting (client)
+
+return R
+]==========])
+put(craft, "ModuleScript", "Recipes", [==========[-- Elysium: Ringbearers — the shared crafting framework's recipe data and formulas (shared)
+-- Put this ModuleScript in ReplicatedStorage.Craft, named "Recipes".
+--
+-- One recipe list for every production skill:
+--   Smithing:Bar_<Material>         smelting and alloys (furnaces)
+--   Smithing:<Type>_<Material>      forged at the anvil or the jeweller's bench (gems are an option)
+--   Smithing:Gem_<Gem>              cutting a rough gem (jeweller's bench)
+--   Crafting:<ItemId>               workbench recipes from RecipeConfig.Crafting
+-- Recipe fields: id, skill, levelReq, station, stations, materials { {item, qty} },
+--   outputItem, outputQty, graded, rarity, difficulty (base), baseCraftTime, xp,
+--   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
+--   minigame (rhythm | forge | jewel | smelt), hits, gems
+--
+-- Also: difficulty, rhythm parameters, grade previews, bulk odds and the
+-- graded crafted items ("WayfarerHood@Fine") and recipe scrolls, which resolve
+-- through CraftData's extension hook. The server decides; clients preview.
+--
+-- ItemData calls Recipes.install(Items) ([ElysiumRecipe] patch). This module
+-- never requires ItemData at load time (ItemData requires it).
+
+local Craft = script.Parent
+local D = require(Craft:WaitForChild("CraftData"))
+local R = require(Craft:WaitForChild("RecipeConfig"))
+local C = D.C
+local G = C.Smithing.Grades
+
+local Recipes = { R = R, D = D, C = C }
+
+local function lerp(a, b, t) return a + (b - a) * t end
+local function round(x, d)
+	local m = 10 ^ (d or 0)
+	return math.floor(x * m + 0.5) / m
+end
+
+---------------------------------------------------------------------------
+-- Items: base defs (hand-written ItemData + crafting items)
+---------------------------------------------------------------------------
+local function baseDef(id)
+	local base = D.baseItems
+	local def = base and rawget(base, id)
+	return def or D.Items[id]
+end
+function Recipes.itemDef(id)
+	if type(id) ~= "string" then return nil end
+	local def = baseDef(id)
+	if def then return def end
+	local items = D.baseItems
+	if items then return items[id] end -- resolves forged / graded ids
+	return D.get(id)
+end
+function Recipes.itemName(id)
+	local def = Recipes.itemDef(id)
+	return def and def.name or id
+end
+
+---------------------------------------------------------------------------
+-- Graded crafted items: "<ItemId>@<Grade>" for every Crafting output
+---------------------------------------------------------------------------
+local gradedBase = {} -- [itemId] = recipe
+for _, e in ipairs(R.Crafting) do gradedBase[e.output] = true end
+
+local function scaledCopy(v, mult, depth)
+	if type(v) ~= "table" or depth > 3 then return v end
+	local o = {}
+	for k, x in pairs(v) do o[k] = scaledCopy(x, mult, depth + 1) end
+	return o
+end
+
+function Recipes.parseGraded(id)
+	if type(id) ~= "string" then return nil end
+	local base, grade = id:match("^([%w]+)@(%a+)$")
+	if not (base and gradedBase[base] and G[grade]) then return nil end
+	return base, grade
+end
+
+local function resolveGraded(id)
+	local base, grade = Recipes.parseGraded(id)
+	if not base then return nil end
+	local src = baseDef(base)
+	if not src then return nil end
+	local mult = G[grade].mult
+	local def = scaledCopy(src, 1, 0)
+	def.id = id
+	def.name = (grade ~= "Common" and (grade .. " ") or "") .. (src.name or base)
+	def.grade = grade
+	def.gradeColor = Color3.fromHex(G[grade].color)
+	def.caption = grade .. " · " .. (src.caption or "Crafted")
+	def.craftedFrom = base
+	if type(def.stats) == "table" then
+		for k, v in pairs(def.stats) do
+			if type(v) == "number" then def.stats[k] = (k == "Speed") and v or round(v * mult, 1) end
+		end
+	end
+	if type(def.use) == "table" and type(def.use.heal) == "number" then def.use.heal = round(def.use.heal * mult) end
+	if type(def.capacity) == "number" then def.capacity = math.floor(def.capacity * mult + 0.5) end
+	def.locked = nil
+	return def
+end
+
+---------------------------------------------------------------------------
+-- Recipe scroll items
+---------------------------------------------------------------------------
+local scrollItems = {}
+for id, s in pairs(R.Scrolls) do
+	scrollItems[id] = {
+		name = s.name, kind = "consumable", rarity = s.rarity or "uncommon", stack = 10, weight = 0.1,
+		icon = "roll", iconColor = Color3.fromHex("#d9c9a0"),
+		caption = "Recipe scroll · read to learn",
+		desc = (s.desc or "") .. (R.Unlock.ScrollConsumed and " Used up when read." or ""),
+		scroll = { teaches = s.teaches },
+		craft = { cat = "scroll" }, -- listed in the admin menu's Crafting tab
+	}
+end
+Recipes.ScrollItems = scrollItems
+
+---------------------------------------------------------------------------
+-- Install (called by ItemData)
+---------------------------------------------------------------------------
+local installed = false
+function Recipes.install(itemTable)
+	if installed then return end
+	installed = true
+	D.baseItems = D.baseItems or itemTable
+	for id, def in pairs(scrollItems) do
+		itemTable[id] = def
+		D.Items[id] = def
+	end
+	C.Market.BuyLimits.scroll = C.Market.BuyLimits.scroll or R.ScrollBuyLimit
+	D.extend({
+		resolve = resolveGraded,
+		category = function(id)
+			if scrollItems[id] then return "scroll" end
+			local base = Recipes.parseGraded(id)
+			if base then
+				local def = baseDef(base)
+				return (def and def.kind == "consumable") and "material" or "gear"
+			end
+			return nil
+		end,
+		guide = function(id)
+			if scrollItems[id] then return R.Scrolls[id].value end
+			local base, grade = Recipes.parseGraded(id)
+			if not base then return nil end
+			local rec = Recipes.get("Crafting:" .. base)
+			if not rec then return nil end
+			local sum = 0
+			for _, m in ipairs(rec.materials) do sum += D.guideValue(m.item) * m.qty end
+			return math.max(1, math.floor(sum / rec.outputQty * C.Smithing.ProductValueMarkup * G[grade].mult + 0.5))
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Recipe list (built lazily, once ItemData exists)
+---------------------------------------------------------------------------
+local list, byId, bySkill
+local SMELT_STATIONS = {}
+for kind, st in pairs(C.Smithing.Stations) do
+	if st.does == "smelt" then table.insert(SMELT_STATIONS, kind) end
+end
+table.sort(SMELT_STATIONS)
+
+local FORGE_CAT = {
+	Pickaxe = "Tools", Hammer = "Tools", Hatchet = "Tools",
+	Dagger = "Weapons", Sword = "Weapons", Mace = "Weapons", Spear = "Weapons", Battleaxe = "Weapons",
+	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
+	Arrowheads = "Ammo", Ring = "Rings", Amulet = "Amulets", Gem = "Cut gems",
+}
+
+local function rarityOfItem(id)
+	local def = Recipes.itemDef(id)
+	return def and def.rarity or "common"
+end
+
+local function materialTier(materials)
+	local t = 0
+	for _, m in ipairs(materials) do
+		t = math.max(t, R.Difficulty.MaterialTier[rarityOfItem(m.item)] or 0)
+	end
+	return t
+end
+
+local function sortedMaterials(map)
+	local out = {}
+	for id, n in pairs(map) do table.insert(out, { item = id, qty = n }) end
+	table.sort(out, function(a, b) return a.item < b.item end)
+	return out
+end
+
+local function forgeLength(minigame, hits)
+	local M = C.Smithing.Minigame
+	local beats = hits > 0 and (M.Hammer.Lead + (hits - 1) * M.Hammer.Interval + M.Hammer.Interval) or 0
+	if minigame == "jewel" then return beats end
+	return M.Heat.Seconds + beats + 0.5 + M.Quench.SweepSeconds
+end
+
+local starterSet = {}
+for _, id in ipairs(R.SmithingStarter) do starterSet[id] = true end
+
+local function smithUnlock(id, pairedItem)
+	if R.SmithingSpecial[id] then return R.SmithingSpecial[id] end
+	if starterSet[id] then return { { type = "starter" } } end
+	return { { type = "component", item = pairedItem } }
+end
+
+local function finish(rec)
+	rec.materialTier = materialTier(rec.materials)
+	rec.difficulty = Recipes.difficulty(rec, rec.levelReq)
+	if not rec.baseCraftTime then
+		if rec.minigame == "rhythm" then
+			rec.baseCraftTime = Recipes.rhythmParams(rec.difficulty).seconds
+		else
+			rec.baseCraftTime = forgeLength(rec.minigame, rec.hits or 0)
+		end
+		rec.baseCraftTime = round(rec.baseCraftTime, 1)
+	end
+	rec.station = rec.stations[1]
+	return rec
+end
+
+local function build()
+	list, byId, bySkill = {}, {}, {}
+	local function add(rec)
+		finish(rec)
+		table.insert(list, rec)
+		byId[rec.id] = rec
+		bySkill[rec.skill] = bySkill[rec.skill] or {}
+		table.insert(bySkill[rec.skill], rec)
+	end
+	-- Smithing: bars and alloys
+	for barId, r in pairs(C.Smithing.Smelt) do
+		if not r.disabled and C.Materials[barId] then
+			local mats = sortedMaterials(r.inputs)
+			local paired
+			for _, m in ipairs(mats) do if m.item:match("^Bar_") then paired = m.item break end end
+			if not paired then for _, m in ipairs(mats) do if m.item:match("^Ore_") then paired = m.item break end end end
+			local id = "Smithing:Bar_" .. barId
+			add({
+				id = id, skill = "Smithing", levelReq = r.lvl, stations = r.station and { r.station } or table.clone(SMELT_STATIONS),
+				locked = r.station ~= nil, materials = mats, outputItem = "Bar_" .. barId, outputQty = 1, graded = false,
+				rarity = rarityOfItem("Bar_" .. barId), xp = r.xp, category = "Bars & alloys", minigame = "smelt", hits = 0,
+				unlockSources = smithUnlock(id, paired or mats[1].item),
+			})
+		end
+	end
+	-- Smithing: forged types x metals, cut gems
+	for typeId, T in pairs(C.Smithing.Types) do
+		for _, matId in ipairs(T.metals) do
+			local smelt = C.Smithing.Smelt[matId]
+			if C.Materials[matId] and not (smelt and smelt.disabled) then
+				if T.cut then
+					local id = "Smithing:Gem_" .. matId
+					add({
+						id = id, skill = "Smithing", levelReq = C.Materials[matId].smith, stations = { T.station },
+						materials = { { item = "Ore_" .. matId, qty = 1 } }, outputItem = "Gem_" .. matId, outputQty = 1, graded = false,
+						rarity = rarityOfItem("Gem_" .. matId), xp = math.floor(C.Ores[matId].xp * 0.6), category = "Cut gems",
+						minigame = "jewel", hits = T.hits, unlockSources = smithUnlock(id, "Ore_" .. matId),
+					})
+				else
+					local inputs, out = D.forgeInputs(typeId, matId, nil)
+					local lvl = D.recipeLevel(typeId, matId, nil)
+					local id = "Smithing:" .. typeId .. "_" .. matId
+					add({
+						id = id, skill = "Smithing", levelReq = lvl, stations = { T.station }, typeId = typeId, matId = matId,
+						materials = sortedMaterials(inputs), outputItem = typeId .. "_" .. matId, outputQty = out, graded = not T.ungraded,
+						rarity = D.rarityFor(lvl), xp = D.forgeXP(typeId, matId, nil), category = FORGE_CAT[typeId] or "Other",
+						minigame = T.station == "Jeweller" and "jewel" or "forge", hits = T.hits, gems = T.gems == true,
+						unlockSources = smithUnlock(id, D.materialItem(matId)),
+					})
+				end
+			end
+		end
+	end
+	-- Crafting
+	for _, e in ipairs(R.Crafting) do
+		local mats = {}
+		for _, m in ipairs(e.materials) do table.insert(mats, { item = m[1], qty = m[2] }) end
+		local outDef = Recipes.itemDef(e.output)
+		add({
+			id = "Crafting:" .. e.output, skill = "Crafting", levelReq = e.level, stations = { e.station or "Workbench" },
+			materials = mats, outputItem = e.output, outputQty = e.qty or 1, graded = true,
+			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
+			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time,
+		})
+	end
+	for _, l in pairs(bySkill) do
+		table.sort(l, function(a, b)
+			if a.levelReq ~= b.levelReq then return a.levelReq < b.levelReq end
+			return a.id < b.id
+		end)
+	end
+end
+
+function Recipes.all() if not list then build() end return list end
+function Recipes.get(id) if not list then build() end return type(id) == "string" and byId[id] or nil end
+function Recipes.forSkill(skill) if not list then build() end return bySkill[skill] or {} end
+
+---------------------------------------------------------------------------
+-- Inputs, outputs, xp (gem = optional socket for rings and amulets)
+---------------------------------------------------------------------------
+function Recipes.gemAllowed(rec, gemId)
+	if gemId == nil then return true end
+	return rec.gems == true and type(gemId) == "string" and C.Materials[gemId] ~= nil and C.Materials[gemId].gem == true
+end
+
+function Recipes.inputs(rec, gemId)
+	local map = {}
+	for _, m in ipairs(rec.materials) do map[m.item] = (map[m.item] or 0) + m.qty end
+	if gemId then map["Gem_" .. gemId] = (map["Gem_" .. gemId] or 0) + 1 end
+	return map
+end
+
+function Recipes.levelReq(rec, gemId)
+	if gemId and rec.typeId then return D.recipeLevel(rec.typeId, rec.matId, gemId) end
+	return rec.levelReq
+end
+
+function Recipes.xp(rec, gemId)
+	if gemId and rec.typeId then return D.forgeXP(rec.typeId, rec.matId, gemId) end
+	return rec.xp
+end
+
+function Recipes.outputBase(rec, gemId)
+	return rec.outputItem .. (gemId and ("_" .. gemId) or "")
+end
+
+function Recipes.outputId(rec, grade, gemId)
+	local base = Recipes.outputBase(rec, gemId)
+	if not rec.graded then return base end
+	return D.withGrade(base, grade or "Common")
+end
+
+-- the item to show in previews (Common grade)
+function Recipes.previewId(rec, gemId) return Recipes.outputId(rec, "Common", gemId) end
+
+---------------------------------------------------------------------------
+-- Difficulty and minigame parameters
+---------------------------------------------------------------------------
+function Recipes.difficulty(rec, skillLevel, gemId)
+	local Df = R.Difficulty
+	local req = Recipes.levelReq(rec, gemId)
+	local d = (Df.Rarity[rec.rarity] or 1) + (rec.materialTier or 0) - ((skillLevel or req) - req) / Df.LevelStep
+	return math.clamp(math.floor(d + 0.5), Df.Min, Df.Max)
+end
+
+-- rhythm minigame parameters at a difficulty (1-10)
+function Recipes.rhythmParams(difficulty)
+	local Rh = R.Rhythm
+	local Df = R.Difficulty
+	local t = math.clamp((difficulty - Df.Min) / (Df.Max - Df.Min), 0, 1)
+	local function L(pair) return lerp(pair[1], pair[2], t) end
+	local p = {
+		difficulty = difficulty,
+		bpm = round(L(Rh.Bpm)),
+		seconds = math.clamp(L(Rh.Seconds), Rh.MinSeconds, Rh.MaxSeconds),
+		density = L(Rh.Density),
+		approach = L(Rh.Approach),
+		perfect = L(Rh.Perfect), great = L(Rh.Great), good = L(Rh.Good),
+		radius = L(Rh.Radius),
+		spacing = L(Rh.Spacing),
+		sliders = difficulty >= Rh.SliderFrom,
+		spinners = difficulty >= Rh.SpinnerFrom,
+	}
+	local ts = math.clamp((difficulty - Rh.SliderFrom) / math.max(1, Df.Max - Rh.SliderFrom), 0, 1)
+	p.sliderShare = p.sliders and lerp(Rh.SliderShare[1], Rh.SliderShare[2], ts) or 0
+	p.sliderBeats = lerp(Rh.SliderBeats[1], Rh.SliderBeats[2], ts)
+	p.sliderLength = lerp(Rh.SliderLength[1], Rh.SliderLength[2], ts)
+	local tp = math.clamp((difficulty - Rh.SpinnerFrom) / math.max(1, Df.Max - Rh.SpinnerFrom), 0, 1)
+	p.spinnerCount = p.spinners and math.floor(lerp(Rh.Spinners[1], Rh.Spinners[2], tp) + 0.5) or 0
+	p.spinnerBeats = lerp(Rh.SpinnerBeats[1], Rh.SpinnerBeats[2], tp)
+	p.spinRate = lerp(Rh.SpinRate[1], Rh.SpinRate[2], tp)
+	return p
+end
+
+-- seconds a single craft's minigame takes at this level (for the UI)
+function Recipes.minigameSeconds(rec, skillLevel, gemId)
+	if rec.minigame == "rhythm" then
+		return round(Recipes.rhythmParams(Recipes.difficulty(rec, skillLevel, gemId)).seconds, 1)
+	end
+	return round(forgeLength(rec.minigame, rec.hits or 0), 1)
+end
+
+---------------------------------------------------------------------------
+-- Grades: single craft preview and bulk odds
+---------------------------------------------------------------------------
+function Recipes.gradeRange(rec, skillLevel, gemId)
+	if not rec.graded then return nil end
+	local req = Recipes.levelReq(rec, gemId)
+	local lo = D.gradeFor(0, skillLevel, req, -1)
+	local hi = D.gradeFor(100, skillLevel, req, 1)
+	return lo, hi
+end
+
+-- standard normal CDF and its inverse (Acklam), for the bulk bell curve
+local function phi(x)
+	if x == math.huge then return 1 end
+	if x == -math.huge then return 0 end
+	-- Abramowitz-Stegun 7.1.26 on erf
+	local s = x < 0 and -1 or 1
+	local z = math.abs(x) / math.sqrt(2)
+	local t = 1 / (1 + 0.3275911 * z)
+	local y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * math.exp(-z * z)
+	return 0.5 * (1 + s * y)
+end
+local function invPhi(p)
+	if p <= 0 then return -math.huge end
+	if p >= 1 then return math.huge end
+	local a = { -39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239 }
+	local b = { -54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572 }
+	local c = { -0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783 }
+	local d = { 0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416 }
+	local q, r
+	if p < 0.02425 then
+		q = math.sqrt(-2 * math.log(p))
+		return (((((c[1] * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) * q + c[6]) / ((((d[1] * q + d[2]) * q + d[3]) * q + d[4]) * q + 1)
+	elseif p > 1 - 0.02425 then
+		q = math.sqrt(-2 * math.log(1 - p))
+		return -(((((c[1] * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) * q + c[6]) / ((((d[1] * q + d[2]) * q + d[3]) * q + d[4]) * q + 1)
+	end
+	q = p - 0.5
+	r = q * q
+	return (((((a[1] * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * r + a[6]) * q / (((((b[1] * r + b[2]) * r + b[3]) * r + b[4]) * r + b[5]) * r + 1)
+end
+Recipes.phi, Recipes.invPhi = phi, invPhi
+
+-- cut points of the bulk curve (upper edge of each grade), from the odds table
+local cuts
+local function bulkCuts()
+	if cuts then return cuts end
+	cuts = {}
+	local acc = 0
+	for i, g in ipairs(G.Order) do
+		acc += (g == "Mythic") and 0 or (R.Bulk.Odds[g] or 0)
+		cuts[i] = (i == #G.Order or acc >= 0.999999) and math.huge or invPhi(acc)
+	end
+	return cuts
+end
+
+function Recipes.bulkShift(rec, skillLevel, gemId)
+	local over = math.max(0, (skillLevel or 1) - Recipes.levelReq(rec, gemId))
+	return math.min(R.Bulk.ShiftMax, over * R.Bulk.ShiftPerLevel)
+end
+
+-- { Poor = p, ..., Mythic = 0 } for a bulk craft at this level
+function Recipes.bulkOdds(rec, skillLevel, gemId)
+	local mu = Recipes.bulkShift(rec, skillLevel, gemId)
+	local cp = bulkCuts()
+	local out, prev = {}, 0
+	for i, g in ipairs(G.Order) do
+		local c = phi(cp[i] - mu)
+		out[g] = (g == "Mythic") and 0 or math.max(0, c - prev)
+		prev = math.max(prev, c)
+	end
+	return out
+end
+
+-- one bulk grade roll; rng = Random
+function Recipes.rollBulk(rec, skillLevel, rng, gemId)
+	local mu = Recipes.bulkShift(rec, skillLevel, gemId)
+	local u1 = math.max(1e-9, rng:NextNumber())
+	local u2 = rng:NextNumber()
+	local z = mu + math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2)
+	local cp = bulkCuts()
+	for i, g in ipairs(G.Order) do
+		if z < cp[i] then
+			if g == "Mythic" then return "Masterwork" end -- confirmed: no Mythic from bulk
+			return g
+		end
+	end
+	return "Masterwork"
+end
+
+---------------------------------------------------------------------------
+-- Unlock text
+---------------------------------------------------------------------------
+function Recipes.sourceHint(src)
+	if src.type == "starter" then return "Known from the start" end
+	if src.type == "component" then return "Learned the first time you obtain " .. Recipes.itemName(src.item) end
+	if src.type == "scroll" then return "Taught by a recipe scroll" end
+	if src.type == "quest" then
+		local q = R.Quests[src.quest]
+		return "A quest reward" .. (q and (": " .. q.name) or "")
+	end
+	if src.type == "npc" then
+		local t = R.Teachers[src.npc]
+		return t and ("Taught by the " .. t.name:lower() .. " in " .. t.anchor) or "Taught by someone, somewhere"
+	end
+	return "Unknown"
+end
+
+function Recipes.hint(rec)
+	local src = rec.unlockSources[1]
+	return src and Recipes.sourceHint(src) or "Unknown"
+end
+
+-- the recipes a scroll teaches
+function Recipes.scrollTeaches(itemId)
+	local s = R.Scrolls[itemId]
+	return s and s.teaches or nil
+end
+
+-- recipes paired with an item (component discovery)
+local paired
+function Recipes.pairedWith(itemId)
+	if not paired then
+		paired = {}
+		for _, rec in ipairs(Recipes.all()) do
+			for _, src in ipairs(rec.unlockSources) do
+				if src.type == "component" and src.item then
+					paired[src.item] = paired[src.item] or {}
+					table.insert(paired[src.item], rec.id)
+				end
+			end
+		end
+	end
+	return paired[itemId]
+end
+
+-- strip the grade: "Sword_Steel@Fine" -> "Sword_Steel" (discovery tracks base items)
+function Recipes.baseItemOf(id)
+	return (type(id) == "string" and id:match("^([^@]+)@") ) or id
+end
+
+return Recipes
+]==========])
+put(craft, "ModuleScript", "RhythmMap", [==========[-- Elysium: Ringbearers — crafting rhythm minigame: map generation and scoring (shared)
+-- Put this ModuleScript in ReplicatedStorage.Craft, named "RhythmMap".
+--
+-- Mechanics are inspired by rhythm-circle games (hit circles with closing
+-- approach rings, sliders, spinners); no assets or names are borrowed.
+--
+-- The server picks a seed; both sides build the same map from it
+-- (RhythmMap.build(seed, params)). The client plays it and returns only raw
+-- input: press times and positions, release times, and cursor samples while a
+-- slider or spinner is live. The server re-scores those with RhythmMap.score,
+-- drops impossible input and rejects spam.
+--
+-- Field coordinates: x in [0, ASPECT], y in [0, 1] (units of the field's height).
+
+local Craft = script.Parent
+local R = require(Craft:WaitForChild("RecipeConfig"))
+local Rh = R.Rhythm
+
+local M = { ASPECT = 4 / 3, SAMPLE_RATE = 30, EXPECT_RATE = 18 }
+
+local function dist(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+
+---------------------------------------------------------------------------
+-- Map
+---------------------------------------------------------------------------
+-- params = Recipes.rhythmParams(difficulty)
+function M.build(seed, params)
+	local rng = Random.new(seed)
+	local A = M.ASPECT
+	local beat = 60 / params.bpm
+	local length = params.seconds
+	local r = params.radius
+	local margin = r + 0.06
+	local notes = {}
+	local x, y = A / 2, 0.5
+	local ang = rng:NextNumber() * math.pi * 2
+	local function step()
+		ang += (rng:NextNumber() * 2 - 1) * 1.25
+		local d = params.spacing * (0.8 + rng:NextNumber() * 0.4)
+		for _ = 1, 8 do
+			local nx, ny = x + math.cos(ang) * d, y + math.sin(ang) * d
+			if nx >= margin and nx <= A - margin and ny >= margin and ny <= 1 - margin then
+				x, y = nx, ny
+				return
+			end
+			ang += math.pi * (0.5 + rng:NextNumber() * 0.5) -- turn away from the edge
+		end
+		x, y = math.clamp(x, margin, A - margin), math.clamp(y, margin, 1 - margin)
+	end
+	-- where spinners go (in beats from the lead-in), spaced through the run
+	local totalBeats = math.floor((length - Rh.LeadIn - 0.6) / beat)
+	local spinAt = {}
+	for i = 1, params.spinnerCount do
+		spinAt[math.floor(totalBeats * i / (params.spinnerCount + 1))] = true
+	end
+	-- mean step between notes = 1 / density beats, on a half-beat grid
+	local meanStep = 1 / params.density
+	local lo = math.max(0.5, math.floor(meanStep * 2) / 2)
+	local hi = lo + 0.5
+	local fracHi = math.clamp((meanStep - lo) / 0.5, 0, 1)
+	local b = 0 -- beats since the lead-in
+	local combo = 0
+	while true do
+		local t = Rh.LeadIn + b * beat
+		if t > length - 0.6 then break end
+		-- a spinner whose slot has come
+		local spinNow
+		for at in pairs(spinAt) do if b >= at then spinNow = at break end end
+		if spinNow then
+			spinAt[spinNow] = nil
+			local beats = math.floor(params.spinnerBeats + 0.5)
+			local t2 = t + beats * beat
+			if t2 <= length - 0.4 then
+				table.insert(notes, { kind = "spinner", t = t, t2 = t2, x = A / 2, y = 0.5 })
+				b += beats + 1
+				x, y = A / 2, 0.5
+				continue
+			end
+		end
+		combo += 1
+		step()
+		if params.sliders and rng:NextNumber() < params.sliderShare then
+			local beats = math.max(1, math.floor(params.sliderBeats * 2 + 0.5) / 2)
+			local t2 = t + beats * beat
+			if t2 <= length - 0.4 then
+				-- a path of one or two straight runs from the head
+				local path = { { x, y } }
+				local segs = rng:NextNumber() < 0.5 and 1 or 2
+				local px, py = x, y
+				local a2 = ang + (rng:NextNumber() * 2 - 1) * 1.0
+				for _ = 1, segs do
+					local d = params.sliderLength / segs
+					local nx, ny = px + math.cos(a2) * d, py + math.sin(a2) * d
+					if nx < margin or nx > A - margin then a2 = math.pi - a2 nx = px + math.cos(a2) * d end
+					if ny < margin or ny > 1 - margin then a2 = -a2 ny = py + math.sin(a2) * d end
+					nx, ny = math.clamp(nx, margin, A - margin), math.clamp(ny, margin, 1 - margin)
+					table.insert(path, { nx, ny })
+					px, py = nx, ny
+					a2 += (rng:NextNumber() * 2 - 1) * 1.4
+				end
+				table.insert(notes, { kind = "slider", t = t, t2 = t2, x = x, y = y, path = path })
+				x, y = px, py
+				b += beats + (rng:NextNumber() < fracHi and hi or lo)
+				continue
+			end
+		end
+		table.insert(notes, { kind = "circle", t = t, x = x, y = y })
+		b += (rng:NextNumber() < fracHi) and hi or lo
+	end
+	for i, n in ipairs(notes) do n.i = i end
+	return {
+		seed = seed, params = params, notes = notes, length = length, beat = beat,
+		bpm = params.bpm, radius = r,
+	}
+end
+
+-- position of a slider's ball at time t (linear along the path's length)
+function M.ballAt(note, t)
+	local path = note.path
+	local u = math.clamp((t - note.t) / (note.t2 - note.t), 0, 1)
+	local total, lens = 0, {}
+	for i = 2, #path do
+		lens[i] = dist(path[i - 1][1], path[i - 1][2], path[i][1], path[i][2])
+		total += lens[i]
+	end
+	local want = u * total
+	for i = 2, #path do
+		if want <= lens[i] or i == #path then
+			local f = lens[i] > 0 and math.clamp(want / lens[i], 0, 1) or 1
+			return path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f, path[i - 1][2] + (path[i][2] - path[i - 1][2]) * f
+		end
+		want -= lens[i]
+	end
+	return path[#path][1], path[#path][2]
+end
+
+-- judgement for a timing error (seconds)
+function M.judge(params, err)
+	err = math.abs(err)
+	if err <= params.perfect then return "Perfect" end
+	if err <= params.great then return "Great" end
+	if err <= params.good then return "Good" end
+	return "Miss"
+end
+
+local DOWN = { Perfect = "Great", Great = "Good", Good = "Miss", Miss = "Miss" }
+M.Down = DOWN
+
+---------------------------------------------------------------------------
+-- Input cleaning (server)
+---------------------------------------------------------------------------
+local function num(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
+
+-- returns clean input and a count of impossible entries dropped
+function M.clean(map, raw)
+	raw = type(raw) == "table" and raw or {}
+	local A = M.ASPECT
+	local L = map.length + 1
+	local bad = 0
+	local presses, releases, samples = {}, {}, {}
+	if type(raw.presses) == "table" then
+		for i = 1, math.min(#raw.presses, #map.notes * Rh.MaxClicksPerNote + 40) do
+			local p = raw.presses[i]
+			if type(p) == "table" and num(p[1]) and num(p[2]) and num(p[3]) and p[1] >= 0 and p[1] <= L
+				and p[2] >= -0.05 and p[2] <= A + 0.05 and p[3] >= -0.05 and p[3] <= 1.05 then
+				table.insert(presses, { p[1], p[2], p[3] })
+			else
+				bad += 1
+			end
+		end
+	end
+	table.sort(presses, function(a, b) return a[1] < b[1] end)
+	-- clicks closer together than a finger can manage are impossible
+	local kept, last = {}, -1
+	for _, p in ipairs(presses) do
+		if p[1] - last >= Rh.MinClickGap then
+			table.insert(kept, p)
+			last = p[1]
+		else
+			bad += 1
+		end
+	end
+	presses = kept
+	if type(raw.releases) == "table" then
+		for i = 1, math.min(#raw.releases, #presses + 4) do
+			local t = raw.releases[i]
+			if num(t) and t >= 0 and t <= L then table.insert(releases, t) else bad += 1 end
+		end
+	end
+	table.sort(releases)
+	if type(raw.samples) == "table" then
+		for i = 1, math.min(#raw.samples, Rh.MaxSamples) do
+			local s = raw.samples[i]
+			if type(s) == "table" and num(s[1]) and num(s[2]) and num(s[3]) and s[1] >= 0 and s[1] <= L then
+				table.insert(samples, { s[1], math.clamp(s[2], 0, A), math.clamp(s[3], 0, 1) })
+			else
+				bad += 1
+			end
+		end
+	end
+	table.sort(samples, function(a, b) return a[1] < b[1] end)
+	return { presses = presses, releases = releases, samples = samples, spam = type(raw.presses) == "table" and #raw.presses > #map.notes * Rh.MaxClicksPerNote + 40 }, bad
+end
+
+-- was the button held at time t (a press before t with no release in between)
+local function heldAt(input, t)
+	local lastPress
+	for _, p in ipairs(input.presses) do
+		if p[1] <= t then lastPress = p[1] else break end
+	end
+	if not lastPress then return false end
+	for _, r in ipairs(input.releases) do
+		if r > lastPress and r <= t then return false end
+	end
+	return true
+end
+M.heldAt = heldAt
+
+---------------------------------------------------------------------------
+-- Scoring (server authoritative; the client runs it for the end screen too)
+-- returns result { score 0-100, accuracy 0-1, maxCombo, counts, judgements } or nil, reason
+---------------------------------------------------------------------------
+function M.score(map, input)
+	local p = map.params
+	local hitR = map.radius * Rh.HitSlack
+	if input.spam then return nil, "spam" end
+	if #input.presses > #map.notes * Rh.MaxClicksPerNote + 20 then return nil, "spam" end
+	local used = {}
+	local judgements, errs = {}, {}
+	local counts = { Perfect = 0, Great = 0, Good = 0, Miss = 0 }
+	local points, combo, maxCombo = 0, 0, 0
+	local function award(j)
+		judgements[#judgements + 1] = j
+		counts[j] += 1
+		points += Rh.Points[j]
+		if j == "Miss" then combo = 0 else combo += 1 maxCombo = math.max(maxCombo, combo) end
+	end
+	local function headHit(n)
+		local best, bi
+		for i, c in ipairs(input.presses) do
+			if not used[i] then
+				local e = c[1] - n.t
+				if e > p.good then break end
+				if e >= -p.good and dist(c[2], c[3], n.x, n.y) <= hitR then
+					if not best or math.abs(e) < math.abs(best) then best, bi = e, i end
+				end
+			end
+		end
+		if bi then used[bi] = true return best end
+		return nil
+	end
+	for _, n in ipairs(map.notes) do
+		if n.kind == "circle" then
+			local e = headHit(n)
+			if e then
+				errs[#errs + 1] = e
+				award(M.judge(p, e))
+			else
+				award("Miss")
+			end
+		elseif n.kind == "slider" then
+			local e = headHit(n)
+			local head = e and M.judge(p, e) or "Miss"
+			if e then errs[#errs + 1] = e end
+			-- follow: samples while held, within the follow radius of the ball
+			local dur = n.t2 - n.t
+			local expect = math.max(1, math.floor(dur * M.EXPECT_RATE))
+			local inside = 0
+			for _, s in ipairs(input.samples) do
+				if s[1] >= n.t and s[1] <= n.t2 and heldAt(input, s[1]) then
+					local bx, by = M.ballAt(n, s[1])
+					if dist(s[2], s[3], bx, by) <= map.radius * Rh.FollowRadius then inside += 1 end
+				end
+			end
+			local follow = math.min(1, inside / expect)
+			local j
+			if head == "Miss" then
+				j = follow >= Rh.FollowGreat and "Good" or "Miss" -- caught late but followed: a Good
+			elseif follow >= Rh.FollowGreat then
+				j = head
+			elseif follow >= Rh.FollowGood then
+				j = DOWN[head]
+			else
+				j = "Miss"
+			end
+			award(j)
+		elseif n.kind == "spinner" then
+			local cx, cy = M.ASPECT / 2, 0.5
+			local total, lastA, lastT = 0, nil, nil
+			for _, s in ipairs(input.samples) do
+				if s[1] >= n.t and s[1] <= n.t2 and heldAt(input, s[1]) then
+					local a = math.atan2(s[3] - cy, s[2] - cx)
+					if lastA then
+						local d = a - lastA
+						if d > math.pi then d -= 2 * math.pi elseif d < -math.pi then d += 2 * math.pi end
+						local dt = math.max(1e-3, s[1] - lastT)
+						-- faster than a hand can spin: impossible, not counted
+						if math.abs(d) / dt <= Rh.MaxSpinRate * 2 * math.pi then total += math.abs(d) end
+					end
+					lastA, lastT = a, s[1]
+				else
+					lastA = nil
+				end
+			end
+			local need = p.spinRate * (n.t2 - n.t)
+			local ratio = (total / (2 * math.pi)) / math.max(0.5, need)
+			award(ratio >= 1 and "Perfect" or (ratio >= 0.75 and "Great" or (ratio >= 0.5 and "Good" or "Miss")))
+		end
+	end
+	local N = math.max(1, #map.notes)
+	local accuracy = points / (Rh.Points.Perfect * N)
+	local score = (accuracy ^ (Rh.AccuracyCurve or 1)) * Rh.AccuracyWeight + (maxCombo / N) * Rh.ComboWeight
+	-- machine-perfect input: every judged press within a few ms of its note
+	local robotic = #errs >= 8
+	for _, e in ipairs(errs) do
+		if math.abs(e) > Rh.RoboticWindow then robotic = false break end
+	end
+	if robotic then score = math.min(score, Rh.RoboticCap) end
+	return {
+		score = math.clamp(score, 0, 100), accuracy = accuracy, maxCombo = maxCombo, notes = N,
+		counts = counts, judgements = judgements, robotic = robotic,
+	}
+end
+
+return M
+]==========])
+put(craft, "ModuleScript", "ItemPreview", [==========[-- Elysium: Ringbearers — 3D item previews for the recipe book and the minigames (client)
+-- Put this ModuleScript in ReplicatedStorage.Craft, named "ItemPreview".
+--
+-- ItemPreview.model(id)          a Model of the item: the weapon model when one
+--                                exists, the tiered pickaxe, else a procedural stand-in
+--                                (bars, gems, armour pieces, rings, bags, bandages, scrolls)
+-- ItemPreview.viewport(parent)   a rotatable ViewportFrame:
+--   :set(id)  :rotate(degrees)  :reveal(fraction)  (parts appear one by one: the
+--   item "assembles" as rhythm notes are hit)  :pulse()  :destroy()
+-- Every stand-in shape is a placeholder for real art (see the report).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Craft = script.Parent
+local D = require(Craft:WaitForChild("CraftData"))
+
+local P = {}
+
+local function hex(s) return Color3.fromHex(s) end
+
+local function itemDef(id)
+	local okI, ITEMS = pcall(function() return require(ReplicatedStorage:WaitForChild("ItemData")) end)
+	return okI and ITEMS.Items[id] or D.get(id)
+end
+
+local function mk(m, class, size, cf, color, material, extra)
+	local p = Instance.new(class or "Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	for k, v in pairs(extra or {}) do p[k] = v end
+	p.Parent = m
+	return p
+end
+local function ball(m, d, cf, color, mat) return mk(m, "Part", Vector3.new(d, d, d), cf, color, mat, { Shape = Enum.PartType.Ball }) end
+local function cyl(m, len, d, cf, color, mat) return mk(m, "Part", Vector3.new(len, d, d), cf, color, mat, { Shape = Enum.PartType.Cylinder }) end
+local function ringOf(m, radius, thick, cf, color, mat, n)
+	n = n or 10
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		mk(m, "Part", Vector3.new(thick, thick, radius * 2 * math.sin(math.pi / n) + 0.02),
+			cf * CFrame.Angles(0, a, 0) * CFrame.new(radius, 0, 0), color, mat)
+	end
+end
+
+local BUILD = {}
+function BUILD.bar(m, c)
+	mk(m, "Part", Vector3.new(2.2, 0.6, 1), CFrame.new(), c, Enum.Material.Metal, { Reflectance = 0.15 })
+	mk(m, "Part", Vector3.new(1.8, 0.2, 0.7), CFrame.new(0, 0.4, 0), c:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.Metal, { Reflectance = 0.2 })
+end
+function BUILD.gem(m, c)
+	mk(m, "WedgePart", Vector3.new(1, 0.8, 0.6), CFrame.new(0, 0.4, -0.3), c, Enum.Material.Glass, { Transparency = 0.15 })
+	mk(m, "WedgePart", Vector3.new(1, 0.8, 0.6), CFrame.new(0, 0.4, 0.3) * CFrame.Angles(0, math.pi, 0), c, Enum.Material.Glass, { Transparency = 0.15 })
+	mk(m, "WedgePart", Vector3.new(1, 0.8, 0.6), CFrame.new(0, -0.4, -0.3) * CFrame.Angles(math.pi, math.pi, 0), c, Enum.Material.Glass, { Transparency = 0.15 })
+	mk(m, "WedgePart", Vector3.new(1, 0.8, 0.6), CFrame.new(0, -0.4, 0.3) * CFrame.Angles(math.pi, 0, 0), c, Enum.Material.Glass, { Transparency = 0.15 })
+end
+function BUILD.ore(m, c)
+	ball(m, 1.4, CFrame.new(), hex("#5e5750"), Enum.Material.Slate)
+	ball(m, 0.6, CFrame.new(0.4, 0.4, -0.3), c, Enum.Material.Neon)
+	ball(m, 0.45, CFrame.new(-0.4, 0.2, 0.4), c, Enum.Material.Neon)
+end
+function BUILD.roll(m, c)
+	cyl(m, 1.2, 1, CFrame.new(), c, Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(1.1, 0.05, 1.2), CFrame.new(0, -0.48, 0.7), c, Enum.Material.Fabric)
+	cyl(m, 1.25, 0.3, CFrame.new(), c:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Fabric)
+end
+function BUILD.scroll(m, c)
+	mk(m, "Part", Vector3.new(1.6, 0.04, 1.8), CFrame.new(0, 0, 0.2), c, Enum.Material.Fabric)
+	cyl(m, 1.8, 0.35, CFrame.new(0, 0.1, -0.75), c:Lerp(Color3.new(0, 0, 0), 0.15), Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(0.4, 0.06, 0.4), CFrame.new(0, 0.05, 0.6), hex("#8e1f26"), Enum.Material.SmoothPlastic)
+end
+function BUILD.bag(m, c)
+	mk(m, "Part", Vector3.new(1.8, 1.5, 0.9), CFrame.new(), c, Enum.Material.Leather)
+	mk(m, "Part", Vector3.new(1.85, 0.7, 0.95), CFrame.new(0, 0.5, 0.05), c:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Leather)
+	mk(m, "Part", Vector3.new(0.3, 0.3, 0.1), CFrame.new(0, 0.25, 0.52), hex("#c9a14a"), Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(0.2, 1.6, 0.1), CFrame.new(-0.8, 1.4, 0), c, Enum.Material.Leather, { Orientation = Vector3.new(0, 0, -30) })
+	mk(m, "Part", Vector3.new(0.2, 1.6, 0.1), CFrame.new(0.8, 1.4, 0), c, Enum.Material.Leather, { Orientation = Vector3.new(0, 0, 30) })
+end
+function BUILD.ring(m, c, gem)
+	ringOf(m, 0.7, 0.18, CFrame.Angles(math.rad(90), 0, 0), c, Enum.Material.Metal, 12)
+	if gem then ball(m, 0.45, CFrame.new(0, 0.8, 0), gem, Enum.Material.Glass) end
+end
+function BUILD.pendant(m, c, gem)
+	for i = -4, 4 do
+		ball(m, 0.14, CFrame.new(i * 0.18, 1.1 - (i * i) * 0.05, 0), hex("#c9a14a"), Enum.Material.Metal)
+	end
+	mk(m, "Part", Vector3.new(0.5, 0.7, 0.15), CFrame.new(0, 0, 0), c, Enum.Material.Metal)
+	if gem then ball(m, 0.35, CFrame.new(0, 0, 0.1), gem, Enum.Material.Glass) end
+end
+function BUILD.cloak(m, c)
+	mk(m, "Part", Vector3.new(2.4, 3, 0.15), CFrame.new(0, -0.5, 0) * CFrame.Angles(math.rad(8), 0, 0), c, Enum.Material.Fabric)
+	cyl(m, 2.4, 0.3, CFrame.new(0, 1.05, 0.1), c:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Fabric)
+	ball(m, 0.25, CFrame.new(0, 1.05, 0.3), hex("#c9a14a"), Enum.Material.Metal)
+end
+local SLOT = {}
+function SLOT.Helmet(m, c, t)
+	mk(m, "Part", Vector3.new(1.7, 1.5, 1.8), CFrame.new(0, 0.2, 0), c, Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(1.9, 0.2, 2), CFrame.new(0, -0.5, 0), t, Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(0.25, 0.9, 0.2), CFrame.new(0, -0.1, -0.95), t, Enum.Material.Metal)
+end
+function SLOT.Chest(m, c, t)
+	mk(m, "Part", Vector3.new(2, 2.2, 1.1), CFrame.new(), c, Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(0.9, 0.5, 1.2), CFrame.new(-1.2, 0.95, 0), t, Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(0.9, 0.5, 1.2), CFrame.new(1.2, 0.95, 0), t, Enum.Material.Metal)
+	mk(m, "Part", Vector3.new(2.05, 0.25, 1.15), CFrame.new(0, -0.8, 0), t, Enum.Material.Metal)
+end
+SLOT.Underarmor = function(m, c)
+	mk(m, "Part", Vector3.new(2, 2.2, 1), CFrame.new(), c, Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(0.8, 1.2, 0.9), CFrame.new(-1.4, 0.4, 0), c, Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(0.8, 1.2, 0.9), CFrame.new(1.4, 0.4, 0), c, Enum.Material.Fabric)
+end
+function SLOT.Gloves(m, c, t)
+	for _, sx in ipairs({ -1, 1 }) do
+		mk(m, "Part", Vector3.new(0.8, 1.1, 0.6), CFrame.new(sx * 0.7, 0, 0), c, Enum.Material.Leather)
+		mk(m, "Part", Vector3.new(0.85, 0.3, 0.65), CFrame.new(sx * 0.7, -0.5, 0), t, Enum.Material.Leather)
+	end
+end
+function SLOT.Pants(m, c, t)
+	mk(m, "Part", Vector3.new(2, 0.6, 1), CFrame.new(0, 1, 0), t, Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(0.9, 2.2, 0.9), CFrame.new(-0.5, -0.4, 0), c, Enum.Material.Fabric)
+	mk(m, "Part", Vector3.new(0.9, 2.2, 0.9), CFrame.new(0.5, -0.4, 0), c, Enum.Material.Fabric)
+end
+function SLOT.Boots(m, c, t)
+	for _, sx in ipairs({ -1, 1 }) do
+		mk(m, "Part", Vector3.new(0.8, 1.2, 0.8), CFrame.new(sx * 0.6, 0.3, 0), c, Enum.Material.Leather)
+		mk(m, "Part", Vector3.new(0.8, 0.4, 1.4), CFrame.new(sx * 0.6, -0.4, -0.3), t, Enum.Material.Leather)
+	end
+end
+function SLOT.Belt(m, c, t)
+	ringOf(m, 1, 0.25, CFrame.new(), c, Enum.Material.Leather, 14)
+	mk(m, "Part", Vector3.new(0.4, 0.35, 0.12), CFrame.new(0, 0, -1.02), hex("#c9a14a"), Enum.Material.Metal)
+end
+local function tool(m, c, headSize, headCF)
+	cyl(m, 3, 0.25, CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), hex("#7a5434"), Enum.Material.Wood)
+	mk(m, "Part", headSize, headCF, c, Enum.Material.Metal)
+end
+
+function P.model(id)
+	local def = itemDef(id)
+	local m = Instance.new("Model")
+	m.Name = "Preview"
+	if not def then
+		mk(m, "Part", Vector3.new(1, 1, 1), CFrame.new(), hex("#9b8e76"))
+		return m
+	end
+	local c = def.iconColor or (def.look and def.look.color) or hex("#b9ad95")
+	local trim = def.look and def.look.trim or c:Lerp(Color3.new(0, 0, 0), 0.35)
+	local weapons = ReplicatedStorage:FindFirstChild("Weapons")
+	local wm = def.model and weapons and weapons:FindFirstChild(def.model)
+	local craft = def.craft or {}
+	if wm then
+		local clone = wm:Clone()
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				if d.Name == "Grip" then d.Transparency = 1 end
+			elseif d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
+		end
+		return clone
+	elseif craft.tool == "Pickaxe" then
+		local okP, PM = pcall(function() return require(Craft:WaitForChild("PickaxeModels")) end)
+		if okP then return PM.build(id) end
+		tool(m, c, Vector3.new(2.4, 0.4, 0.4), CFrame.new(0, 1, 0))
+	elseif craft.tool == "Hammer" then
+		tool(m, c, Vector3.new(1.2, 0.6, 0.6), CFrame.new(0, 1, 0))
+	elseif craft.tool == "Hatchet" then
+		tool(m, c, Vector3.new(1, 0.9, 0.2), CFrame.new(0.4, 0.9, 0))
+	elseif def.icon == "mace" then
+		cyl(m, 2.6, 0.25, CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), hex("#7a5434"), Enum.Material.Wood)
+		ball(m, 1, CFrame.new(0, 1, 0), c, Enum.Material.Metal)
+	elseif def.icon == "arrowheads" then
+		for i = 0, 4 do
+			mk(m, "WedgePart", Vector3.new(0.12, 0.7, 0.4), CFrame.new(i * 0.35 - 0.7, 0, 0), c, Enum.Material.Metal)
+		end
+	elseif def.slot == "Ring" or def.kind == "ring" then
+		BUILD.ring(m, c, def.look and def.look.gem)
+	elseif def.slot == "Accessory" then
+		if def.icon == "pendant" or (def.look and def.look.kind == "pendant") then BUILD.pendant(m, trim, def.look and def.look.gem or c)
+		elseif (def.name or ""):lower():find("cloak") then BUILD.cloak(m, c)
+		else BUILD.pendant(m, c, nil) end
+	elseif def.slot and SLOT[def.slot] then
+		SLOT[def.slot](m, c, trim)
+	elseif def.kind == "bag" then BUILD.bag(m, c)
+	elseif def.scroll then BUILD.scroll(m, c)
+	elseif def.icon == "roll" then BUILD.roll(m, c)
+	elseif def.icon == "bar" then BUILD.bar(m, c)
+	elseif def.icon == "gem" then BUILD.gem(m, c)
+	elseif def.icon == "ore" then BUILD.ore(m, c)
+	elseif def.icon == "strap" then BUILD.roll(m, c)
+	else
+		mk(m, "Part", Vector3.new(1.2, 1.2, 1.2), CFrame.new(), c)
+	end
+	return m
+end
+
+---------------------------------------------------------------------------
+-- Viewport
+---------------------------------------------------------------------------
+local VP = {}
+VP.__index = VP
+
+function P.viewport(parent, opts)
+	opts = opts or {}
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "ItemPreview"
+	vp.BackgroundTransparency = 1
+	vp.Size = opts.size or UDim2.fromScale(1, 1)
+	vp.Position = opts.position or UDim2.new()
+	vp.AnchorPoint = opts.anchor or Vector2.new()
+	vp.Ambient = Color3.fromRGB(150, 140, 125)
+	vp.LightColor = Color3.fromRGB(255, 240, 215)
+	vp.LightDirection = Vector3.new(-1, -1.4, -0.8)
+	vp.Parent = parent
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	local self = setmetatable({ vp = vp, world = world, cam = cam, yaw = 30, pitch = -12, spin = opts.spin ~= false, parts = {}, frac = 1, base = 1 }, VP)
+	self.conn = RunService.RenderStepped:Connect(function(dt) self:_step(dt) end)
+	-- drag to rotate (mouse or touch)
+	local dragging, last
+	vp.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, last = true, input.Position
+			self.spinPause = os.clock() + 3
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - last
+			last = input.Position
+			self:rotate(d.X * 0.6, d.Y * 0.3)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end)
+	return self
+end
+
+function VP:set(id)
+	if self.model then self.model:Destroy() end
+	self.id = id
+	local m = P.model(id)
+	m.Parent = self.world
+	self.model = m
+	self.parts = {}
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(self.parts, { part = d, t = d.Transparency, cf = d.CFrame })
+		end
+	end
+	local cf, size = m:GetBoundingBox()
+	self.center = cf.Position
+	self.radius = math.max(size.Magnitude * 0.5, 0.5)
+	self:reveal(self.frac)
+end
+
+-- show the first fraction of the parts (the item assembling); 1 = whole
+function VP:reveal(frac)
+	self.frac = frac
+	local n = #self.parts
+	local show = math.floor(frac * n + 0.0001)
+	if frac > 0 and show == 0 then show = 1 end
+	for i, e in ipairs(self.parts) do
+		e.part.Transparency = i <= show and e.t or 1
+	end
+end
+
+function VP:pulse()
+	self.base = 1.12
+end
+
+function VP:rotate(dyaw, dpitch)
+	self.yaw += dyaw
+	self.pitch = math.clamp(self.pitch + (dpitch or 0), -60, 60)
+end
+
+function VP:_step(dt)
+	if not self.model then return end
+	if self.spin and (not self.spinPause or os.clock() > self.spinPause) then self.yaw += dt * 25 end
+	self.base = self.base + (1 - self.base) * math.min(1, dt * 8)
+	local dist = self.radius / math.tan(math.rad(15)) * 1.05 / self.base
+	local rot = CFrame.Angles(0, math.rad(self.yaw), 0) * CFrame.Angles(math.rad(self.pitch), 0, 0)
+	self.cam.CFrame = CFrame.new(self.center) * rot * CFrame.new(0, 0, dist)
+	self.cam.Focus = CFrame.new(self.center)
+end
+
+function VP:destroy()
+	if self.conn then self.conn:Disconnect() end
+	self.vp:Destroy()
+end
+
+return P
+]==========])
+put(craft, "ModuleScript", "RhythmGame", [==========[-- Elysium: Ringbearers — the Crafting skill's rhythm minigame (client)
+-- Put this ModuleScript in ReplicatedStorage.Craft, named "RhythmGame".
+--
+-- RhythmGame.play(opts) -> raw inputs (yields until the run ends)
+--   opts = { parent = Frame, map = RhythmMap.build(...), itemId = string,
+--            steps = { "Cut", "Stitch", ... }, reduceFlashing = bool, title = string }
+-- Hit circles with closing approach rings; sliders (hold and follow the ball)
+-- and spinners (hold and spin) at higher difficulty. Perfect / Great / Good /
+-- Miss, a combo counter, a short procedural beat. The item assembles beside
+-- the field as notes land: each hit adds a step.
+-- Input: mouse / touch direct (Z and X also press at the cursor); gamepad: an
+-- assisted cursor that leans toward the next note, A or R2 to press.
+-- Only raw input goes back: the server scores the run (RhythmMap.score).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Craft = script.Parent
+local RM = require(Craft:WaitForChild("RhythmMap"))
+local R = require(Craft:WaitForChild("RecipeConfig"))
+local ItemPreview = require(Craft:WaitForChild("ItemPreview"))
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
+local Rh = R.Rhythm
+
+local G = {}
+
+local JCOLOR = {
+	Perfect = Color3.fromHex("#e6c46e"), Great = Color3.fromHex("#7c9c84"),
+	Good = Color3.fromHex("#6f8fa6"), Miss = Color3.fromHex("#d0533f"),
+}
+
+local function playSound(id, speed, volume)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.PlaybackSpeed = speed or 1
+	s.Volume = volume or 0.4
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 3)
+end
+
+local function circle(parent, d, color, z)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = UDim2.fromOffset(d, d)
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	f.ZIndex = z or 2
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = f
+	f.Parent = parent
+	return f
+end
+
+function G.play(opts)
+	local map = opts.map
+	local p = map.params
+	local reduce = opts.reduceFlashing == true
+	local A = RM.ASPECT
+	local player = Players.LocalPlayer
+
+	-- layout: the playfield in the middle, the item assembling on the left
+	local screen = Instance.new("Frame")
+	screen.Name = "Rhythm"
+	screen.Size = UDim2.fromScale(1, 1)
+	screen.BackgroundColor3 = UI.Color.Bg
+	screen.BackgroundTransparency = 0.25
+	screen.BorderSizePixel = 0
+	screen.ZIndex = 1
+	screen.Parent = opts.parent
+
+	local field = Instance.new("Frame")
+	field.Name = "Field"
+	field.AnchorPoint = Vector2.new(0.5, 0.5)
+	field.Position = UDim2.fromScale(0.56, 0.52)
+	field.Size = UDim2.fromScale(0.62, 0.72)
+	field.BackgroundColor3 = UI.Color.Panel
+	field.BackgroundTransparency = 0.2
+	field.BorderSizePixel = 0
+	field.ClipsDescendants = false
+	field.Parent = screen
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = A
+	ar.Parent = field
+	UI.corner(field, 6)
+	local glow = UI.stroke(field, UI.Color.Accent, 2, 0.6)
+
+	local side = UI.panel({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.03, 0.52), Size = UDim2.fromScale(0.19, 0.5), Parent = screen })
+	UI.text("Caption", opts.title or "Crafting", { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 16), Parent = side })
+	local preview = ItemPreview.viewport(side, { position = UDim2.fromOffset(0, 30), size = UDim2.new(1, 0, 1, -110) })
+	preview:set(opts.itemId)
+	preview:reveal(0)
+	local stepLabel = UI.text("Subheading", "Ready", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -50), Size = UDim2.new(1, -28, 0, 26), Parent = side })
+	local progBack = UI.bar(UI.Color.Accent, 8, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -20), Size = UDim2.new(1, -28, 0, 8), Parent = side })
+
+	progBack.set(0)
+	local comboLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.25, 0, 0.97, 0), Size = UDim2.fromOffset(300, 50), Parent = screen })
+	local accLabel = UI.text("Number", "100.00%", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.97, 0, 0.04, 0), Size = UDim2.fromOffset(200, 24), TextXAlignment = Enum.TextXAlignment.Right, Parent = screen })
+	local hint = UI.text("Caption", UI.isGamepad() and "A or R2 to hit · hold through sliders · spin the stick on spinners"
+		or (UI.isTouch() and "Tap as the ring meets the circle · hold and follow sliders · spin on spinners"
+		or "Click (or Z / X) as the ring meets the circle · hold and follow sliders · spin on spinners"),
+		{ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.56, 0, 0.06, 0), Size = UDim2.fromOffset(900, 16), TextXAlignment = Enum.TextXAlignment.Center, Parent = screen })
+	local timeBar = UI.bar(UI.Color.Accent2, 4, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.56, 0, 0.1, 0), Size = UDim2.new(0.62, 0, 0, 4), Parent = screen })
+
+	-- cursor (gamepad / touch feedback)
+	local cursor = circle(screen, 18, UI.Color.Ink, 20)
+	cursor.BackgroundTransparency = 0.3
+	cursor.Visible = UI.isGamepad()
+
+	local function fieldPx() return field.AbsolutePosition, field.AbsoluteSize end
+	local function toField(sx, sy)
+		local pos, size = fieldPx()
+		return (sx - pos.X) / math.max(1, size.Y), (sy - pos.Y) / math.max(1, size.Y)
+	end
+	local function toScreenScale(x, y) return UDim2.fromScale(x / A, y) end
+	local function rpx() return field.AbsoluteSize.Y * map.radius * 2 end
+
+	-- notes' UI, built just before they appear
+	local ui = {}
+	local judged = {}
+	local state = {
+		presses = {}, releases = {}, samples = {}, held = false, combo = 0, maxCombo = 0, points = 0, count = 0, hits = 0,
+		gx = A / 2, gy = 0.5, lastSample = -1,
+	}
+	local t0 = os.clock()
+	local function now() return os.clock() - t0 end
+
+	local function particles(x, y, color, n)
+		n = reduce and math.min(n, 3) or n
+		for _ = 1, n do
+			local d = circle(field, math.random(4, 9), color, 6)
+			d.Position = toScreenScale(x, y)
+			local a = math.random() * math.pi * 2
+			local r = 0.04 + math.random() * 0.06
+			UI.tween(d, 0.45, { Position = toScreenScale(x + math.cos(a) * r, y + math.sin(a) * r), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+			Debris:AddItem(d, 0.5)
+		end
+	end
+
+	local function popText(x, y, text, color, size)
+		local t = UI.text("Subheading", text, { AnchorPoint = Vector2.new(0.5, 0.5), Position = toScreenScale(x, y - 0.06), Size = UDim2.fromOffset(160, 26),
+			TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color, ZIndex = 8, Parent = field })
+		if size then t.TextSize = size end
+		UI.tween(t, 0.6, { Position = toScreenScale(x, y - 0.11), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		Debris:AddItem(t, 0.65)
+	end
+
+	local function crack()
+		-- a miss: a small crack on the work, never harsh
+		local c = Instance.new("Frame")
+		c.AnchorPoint = Vector2.new(0.5, 0.5)
+		c.Position = UDim2.fromScale(0.35 + math.random() * 0.3, 0.3 + math.random() * 0.3)
+		c.Size = UDim2.new(0.25, 0, 0, 2)
+		c.Rotation = math.random(-50, 50)
+		c.BackgroundColor3 = UI.Color.Bg
+		c.BackgroundTransparency = 0.2
+		c.BorderSizePixel = 0
+		c.ZIndex = 5
+		c.Parent = preview.vp
+		UI.tween(c, 1.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		Debris:AddItem(c, 1.3)
+	end
+
+	local function award(j, x, y)
+		state.count += 1
+		state.points += Rh.Points[j]
+		if j == "Miss" then
+			if state.combo >= 5 then popText(x, y, "combo lost", UI.Color.Muted) end
+			state.combo = 0
+			playSound(R.Sounds.Miss, 0.6, 0.18)
+			crack()
+		else
+			state.combo += 1
+			state.hits += 1
+			state.maxCombo = math.max(state.maxCombo, state.combo)
+			local step = R.Scale[math.min(#R.Scale, 1 + math.floor(state.combo / 4))]
+			playSound(R.Sounds.Hit, 2 ^ (step / 12), 0.35)
+			particles(x, y, JCOLOR[j], j == "Perfect" and 10 or 6)
+			-- the item takes another step
+			local steps = opts.steps or { "Shape", "Fit" }
+			stepLabel.Text = steps[(state.hits - 1) % #steps + 1]
+			preview:reveal(state.hits / math.max(1, #map.notes))
+			progBack.set(state.hits / math.max(1, #map.notes))
+			preview:pulse()
+			for _, m in ipairs(Rh.Milestones) do
+				if state.combo == m then
+					popText(A / 2, 0.5, m .. " combo!", UI.Color.AccentHi, 40)
+					playSound(R.Sounds.Reveal, 1.5, 0.4)
+					if not reduce then
+						local ring = circle(field, 10, UI.Color.Accent, 3)
+						ring.BackgroundTransparency = 0.6
+						ring.Position = UDim2.fromScale(0.5, 0.5)
+						UI.tween(ring, 0.6, { Size = UDim2.fromOffset(field.AbsoluteSize.Y, field.AbsoluteSize.Y), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+						Debris:AddItem(ring, 0.7)
+					end
+				end
+			end
+		end
+		popText(x, y, j, JCOLOR[j])
+		comboLabel.Text = state.combo > 1 and (state.combo .. "×") or ""
+		accLabel.Text = ("%.2f%%"):format(state.points / (Rh.Points.Perfect * math.max(1, state.count)) * 100)
+		-- glow rises with the combo (held back with reduce flashing)
+		local g = math.clamp(state.combo / 30, 0, 1)
+		glow.Transparency = reduce and 0.6 or (0.6 - g * 0.5)
+		glow.Thickness = reduce and 2 or (2 + g * 3)
+	end
+
+	local function judgePress(t, x, y)
+		local hitR = map.radius * Rh.HitSlack
+		for i, n in ipairs(map.notes) do
+			if not judged[i] and (n.kind == "circle" or n.kind == "slider") and not (n.kind == "slider" and judged["h" .. i]) then
+				local e = t - n.t
+				if e > p.good then continue end
+				if e < -p.good then break end
+				if math.sqrt((x - n.x) ^ 2 + (y - n.y) ^ 2) <= hitR then
+					local j = RM.judge(p, e)
+					if n.kind == "circle" then
+						judged[i] = j
+						award(j, n.x, n.y)
+						if ui[i] then ui[i].root:Destroy() ui[i] = nil end
+					else
+						judged["h" .. i] = j -- the slide decides the rest
+						particles(n.x, n.y, JCOLOR[j], 4)
+					end
+					return
+				end
+			end
+		end
+	end
+
+	local function press(sx, sy)
+		local t = now()
+		local x, y = toField(sx, sy)
+		if #state.presses > 0 and t - state.presses[#state.presses][1] < Rh.MinClickGap then return end
+		table.insert(state.presses, { t, x, y })
+		state.held = true
+		judgePress(t, x, y)
+	end
+	local function release()
+		if not state.held then return end
+		state.held = false
+		table.insert(state.releases, now())
+	end
+
+	-- the pointer in screen pixels
+	local inset = GuiService:GetGuiInset()
+	local touchPos
+	local function pointer()
+		if UI.isGamepad() then
+			local pos, size = fieldPx()
+			return pos.X + state.gx * size.Y, pos.Y + state.gy * size.Y
+		end
+		if touchPos then return touchPos.X, touchPos.Y end
+		local m = UserInputService:GetMouseLocation()
+		return m.X, m.Y
+	end
+
+	-- input
+	local conns = {}
+	table.insert(conns, UserInputService.InputBegan:Connect(function(input)
+		local ut = input.UserInputType
+		if ut == Enum.UserInputType.MouseButton1 then
+			local x, y = pointer()
+			press(x, y)
+		elseif ut == Enum.UserInputType.Touch then
+			touchPos = Vector2.new(input.Position.X, input.Position.Y + inset.Y)
+			press(touchPos.X, touchPos.Y)
+		elseif input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.X then
+			local x, y = pointer()
+			press(x, y)
+		end
+	end))
+	table.insert(conns, UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touchPos = Vector2.new(input.Position.X, input.Position.Y + inset.Y)
+		end
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(input)
+		local ut = input.UserInputType
+		if ut == Enum.UserInputType.MouseButton1 or ut == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.X then
+			release()
+		end
+	end))
+	ContextActionService:BindActionAtPriority("RhythmPad", function(_, st)
+		if st == Enum.UserInputState.Begin then
+			local x, y = pointer()
+			press(x, y)
+		elseif st == Enum.UserInputState.End then
+			release()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 70, Enum.KeyCode.ButtonA, Enum.KeyCode.ButtonR2)
+	-- the camera and character stay put while the field takes the mouse
+	ContextActionService:BindActionAtPriority("RhythmBlock", function() return Enum.ContextActionResult.Sink end, false,
+		Enum.ContextActionPriority.High.Value + 69, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
+
+	-- the beat: kick on the beat, hat on the off-beat, snare on 2 and 4
+	local beatIdx = 0
+	local rng = Random.new(map.seed + 7)
+	local fills = {}
+	for b = 0, 200 do fills[b] = rng:NextNumber() < 0.18 end
+
+	local done = false
+	local finished = Instance.new("BindableEvent")
+	local function build(i, n)
+		local root = Instance.new("Frame")
+		root.BackgroundTransparency = 1
+		root.Size = UDim2.fromScale(1, 1)
+		root.ZIndex = 2
+		root.Parent = field
+		local e = { root = root }
+		local d = rpx()
+		if n.kind == "spinner" then
+			local big = circle(root, field.AbsoluteSize.Y * 0.7, UI.Color.Panel2, 2)
+			big.Position = UDim2.fromScale(0.5, 0.5)
+			big.BackgroundTransparency = 0.3
+			UI.stroke(big, UI.Color.Accent, 3, 0.2)
+			local meter = circle(root, 10, UI.Color.Accent, 3)
+			meter.Position = UDim2.fromScale(0.5, 0.5)
+			meter.BackgroundTransparency = 0.4
+			local lab = UI.text("Heading", "Spin!", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 30),
+				TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = root })
+			e.big, e.meter, e.label = big, meter, lab
+			e.spin, e.lastA = 0, nil
+		else
+			if n.kind == "slider" then
+				-- the path as a row of beads, and the ball to follow
+				local pts = {}
+				local steps = 18
+				for s = 0, steps do
+					local bx, by = RM.ballAt(n, n.t + (n.t2 - n.t) * s / steps)
+					local bead = circle(root, d * 0.75, UI.Color.Panel2, 2)
+					bead.Position = toScreenScale(bx, by)
+					bead.BackgroundTransparency = 0.25
+					table.insert(pts, bead)
+				end
+				local tail = circle(root, d * 0.8, UI.Color.Line, 2)
+				local ex, ey = RM.ballAt(n, n.t2)
+				tail.Position = toScreenScale(ex, ey)
+				e.ball = circle(root, d * 0.9, UI.Color.AccentHi, 5)
+				e.ball.Visible = false
+				e.follow = circle(root, d * Rh.FollowRadius, UI.Color.Accent, 4)
+				e.follow.BackgroundTransparency = 1
+				UI.stroke(e.follow, UI.Color.Accent, 2, 0.4)
+				e.follow.Visible = false
+			end
+			local head = circle(root, d, UI.Color.Accent, 3)
+			head.Position = toScreenScale(n.x, n.y)
+			UI.stroke(head, UI.Color.Ink, 2, 0)
+			local num = UI.text("Number", tostring(((i - 1) % 9) + 1), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.Bg, ZIndex = 4, Parent = head })
+			num.TextSize = math.max(12, d * 0.45)
+			local ring = circle(root, d * 3, UI.Color.Accent, 3)
+			ring.BackgroundTransparency = 1
+			ring.Position = toScreenScale(n.x, n.y)
+			UI.stroke(ring, UI.Color.AccentHi, 3, 0)
+			e.head, e.ring = head, ring
+		end
+		ui[i] = e
+		return e
+	end
+
+	local conn
+	conn = RunService.RenderStepped:Connect(function(dt)
+		if done then return end
+		local t = now()
+		-- beat track
+		while Rh.LeadIn + beatIdx * map.beat * 0.5 <= t + 0.02 do
+			local half = beatIdx % 2 == 1
+			local bar = beatIdx % 8
+			if not half then
+				playSound(R.Sounds.Kick, 1.1, 0.22)
+				if bar == 2 or bar == 6 then playSound(R.Sounds.Snare, 1.6, 0.08) end
+			else
+				playSound(R.Sounds.Hat, 1.8, 0.07)
+				if fills[math.floor(beatIdx / 2) % 200] then playSound(R.Sounds.Kick, 1.25, 0.12) end
+			end
+			beatIdx += 1
+		end
+		timeBar.set(math.clamp(1 - t / map.length, 0, 1))
+		-- gamepad assisted cursor: the stick moves it, and it leans toward the next note
+		if UI.isGamepad() then
+			cursor.Visible = true
+			local stick = Vector2.zero
+			for _, st in ipairs(UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1)) do
+				if st.KeyCode == Enum.KeyCode.Thumbstick1 then stick = Vector2.new(st.Position.X, -st.Position.Y) end
+			end
+			local spinning
+			for i, n in ipairs(map.notes) do
+				if n.kind == "spinner" and t >= n.t and t <= n.t2 and not judged[i] then spinning = n break end
+			end
+			if spinning and stick.Magnitude > 0.4 then
+				-- spinners: the stick's direction is the cursor around the centre
+				local u = stick.Unit
+				state.gx, state.gy = A / 2 + u.X * 0.25, 0.5 + u.Y * 0.25
+			else
+				if stick.Magnitude > 0.15 then
+					state.gx = math.clamp(state.gx + stick.X * dt * 1.4, 0, A)
+					state.gy = math.clamp(state.gy + stick.Y * dt * 1.4, 0, 1)
+				end
+				local target
+				for i, n in ipairs(map.notes) do
+					if not judged[i] and n.kind ~= "spinner" then
+						if n.kind == "slider" and judged["h" .. i] and t <= n.t2 then
+							target = { RM.ballAt(n, t) }
+						elseif not judged["h" .. i] and n.t - t < p.approach + 0.2 then
+							target = { n.x, n.y }
+						end
+						if target then break end
+					end
+				end
+				if target then
+					local k = math.min(1, dt * 7)
+					state.gx += (target[1] - state.gx) * k
+					state.gy += (target[2] - state.gy) * k
+				end
+			end
+			local pos, size = fieldPx()
+			cursor.Position = UDim2.fromOffset(pos.X + state.gx * size.Y, pos.Y + state.gy * size.Y)
+		else
+			cursor.Visible = false
+		end
+		-- samples while a slider or spinner is live and the button is held
+		local live = false
+		for _, n in ipairs(map.notes) do
+			if n.kind ~= "circle" and t >= n.t - 0.05 and t <= n.t2 then live = true break end
+			if n.t > t + 1 then break end
+		end
+		if live and state.held and t - state.lastSample >= 1 / RM.SAMPLE_RATE then
+			local sx, sy = pointer()
+			local x, y = toField(sx, sy)
+			table.insert(state.samples, { t, x, y })
+			state.lastSample = t
+		end
+		-- notes
+		for i, n in ipairs(map.notes) do
+			if judged[i] then continue end
+			local appear = n.t - p.approach
+			if t < appear then break end
+			local e = ui[i] or build(i, n)
+			local endT = (n.kind == "circle") and (n.t + p.good) or n.t2
+			if n.kind == "spinner" then
+				if t >= n.t then
+					if state.held then
+						local sx, sy = pointer()
+						local x, y = toField(sx, sy)
+						local a = math.atan2(y - 0.5, x - A / 2)
+						if e.lastA then
+							local da = a - e.lastA
+							if da > math.pi then da -= 2 * math.pi elseif da < -math.pi then da += 2 * math.pi end
+							e.spin += math.abs(da)
+							if math.abs(da) > 0.05 and math.random() < 0.2 then playSound(R.Sounds.Spin, 1 + e.spin / 30, 0.12) end
+						end
+						e.lastA = a
+					else
+						e.lastA = nil
+					end
+					local need = p.spinRate * (n.t2 - n.t) * 2 * math.pi
+					local f = math.clamp(e.spin / need, 0, 1)
+					local s = field.AbsoluteSize.Y * 0.7 * f
+					e.meter.Size = UDim2.fromOffset(s, s)
+					e.big.Rotation = math.deg(e.spin)
+					e.label.Text = f >= 1 and "Clear!" or "Spin!"
+				end
+				if t > endT then
+					local ratio = e.spin / (2 * math.pi) / math.max(0.5, p.spinRate * (n.t2 - n.t))
+					local j = ratio >= 1 and "Perfect" or (ratio >= 0.75 and "Great" or (ratio >= 0.5 and "Good" or "Miss"))
+					judged[i] = j
+					award(j, A / 2, 0.5)
+					e.root:Destroy()
+					ui[i] = nil
+				end
+			else
+				-- approach ring closes onto the circle
+				if e.ring then
+					local k = math.clamp((n.t - t) / p.approach, 0, 1)
+					local d = rpx()
+					e.ring.Size = UDim2.fromOffset(d * (1 + 2 * k), d * (1 + 2 * k))
+					e.ring.Visible = t < n.t + 0.05
+					local fade = math.clamp((t - appear) / 0.2, 0, 1)
+					e.head.BackgroundTransparency = 1 - fade
+				end
+				if n.kind == "slider" and t >= n.t then
+					local bx, by = RM.ballAt(n, t)
+					e.ball.Visible = true
+					e.ball.Position = toScreenScale(bx, by)
+					e.follow.Visible = state.held
+					e.follow.Position = e.ball.Position
+					if e.head then e.head.Visible = false end
+				end
+				if t > endT then
+					if n.kind == "circle" then
+						judged[i] = "Miss"
+						award("Miss", n.x, n.y)
+					else
+						-- the slide: same rule the server uses
+						local head = judged["h" .. i] or "Miss"
+						local expect = math.max(1, math.floor((n.t2 - n.t) * RM.EXPECT_RATE))
+						local inside = 0
+						for _, s in ipairs(state.samples) do
+							if s[1] >= n.t and s[1] <= n.t2 then
+								local bx, by = RM.ballAt(n, s[1])
+								if math.sqrt((s[2] - bx) ^ 2 + (s[3] - by) ^ 2) <= map.radius * Rh.FollowRadius then inside += 1 end
+							end
+						end
+						local follow = math.min(1, inside / expect)
+						local j
+						if head == "Miss" then j = follow >= Rh.FollowGreat and "Good" or "Miss"
+						elseif follow >= Rh.FollowGreat then j = head
+						elseif follow >= Rh.FollowGood then j = RM.Down[head]
+						else j = "Miss" end
+						judged[i] = j
+						local ex, ey = RM.ballAt(n, n.t2)
+						award(j, ex, ey)
+					end
+					e.root:Destroy()
+					ui[i] = nil
+				end
+			end
+		end
+		if t > map.length + 0.25 then
+			done = true
+			finished:Fire()
+		end
+	end)
+
+	finished.Event:Wait()
+	conn:Disconnect()
+	for _, c in ipairs(conns) do c:Disconnect() end
+	ContextActionService:UnbindAction("RhythmPad")
+	ContextActionService:UnbindAction("RhythmBlock")
+	if state.held then table.insert(state.releases, now()) end
+	preview:reveal(1)
+	task.delay(0.3, function()
+		preview:destroy()
+		screen:Destroy()
+	end)
+	return {
+		presses = state.presses, releases = state.releases, samples = state.samples,
+	}, { maxCombo = state.maxCombo, accuracy = state.points / (Rh.Points.Perfect * math.max(1, #map.notes)) }
+end
+
+return G
+]==========])
 put(SSS, "ModuleScript", "CraftService", [==========[-- Elysium: Ringbearers — crafting core: skills, gold, inventory helpers, save journal (server)
 -- Put this ModuleScript in ServerScriptService, named "CraftService".
 --
@@ -1783,6 +3775,13 @@ put(SSS, "ModuleScript", "CraftService", [==========[-- Elysium: Ringbearers —
 --   xp = { Mining =, Smithing = }   gold = number
 --   pending = { [opId] = op }  market steps written to the save before they touch the market
 --   orders = { [orderId] = bookItemId }   buys = { [itemId] = { t =, n = } }
+--   book = { known = { [recipeId] = true }, new = { [recipeId] = true },
+--            seen = { [baseItemId] = true }, flags = { [questFlag] = true } }   (crafting framework)
+--   reserved = { id, recipe, inputs = { [itemId] = n }, station }   materials held by a single craft
+--   bulkCur = { id, recipe, inputs, station }   materials taken by the bulk item in progress
+--   box = { [stationKind] = { [itemId] = n } }   station collection boxes
+-- reserved and bulkCur are journals: anything still in them when a character
+-- loads (crash, disconnect mid-craft) is refunded once by RecipeService.
 -- Every item or gold change that crosses into the market goes through the
 -- journal: write the intent to the profile (session-locked save) first, then
 -- do the idempotent market step, then clear the intent. A crash anywhere
@@ -1813,19 +3812,27 @@ local function defaults(raw)
 	raw = type(raw) == "table" and raw or {}
 	local xp = type(raw.xp) == "table" and raw.xp or {}
 	local out = {
-		xp = { Mining = tonumber(xp.Mining) or 0, Smithing = tonumber(xp.Smithing) or 0 },
+		xp = { Mining = tonumber(xp.Mining) or 0, Smithing = tonumber(xp.Smithing) or 0, Crafting = tonumber(xp.Crafting) or 0 },
 		gold = math.max(0, math.floor(tonumber(raw.gold) or C.Market.StartingGold)),
 		pending = type(raw.pending) == "table" and raw.pending or {},
 		orders = type(raw.orders) == "table" and raw.orders or {},
 		buys = type(raw.buys) == "table" and raw.buys or {},
 		applied = type(raw.applied) == "table" and raw.applied or {},
+		book = type(raw.book) == "table" and raw.book or {},
+		reserved = type(raw.reserved) == "table" and raw.reserved or nil,
+		bulkCur = type(raw.bulkCur) == "table" and raw.bulkCur or nil,
+		box = type(raw.box) == "table" and raw.box or {},
 	}
+	for _, k in ipairs({ "known", "new", "seen", "flags" }) do
+		if type(out.book[k]) ~= "table" then out.book[k] = {} end
+	end
 	return out
 end
 
 function S.pack(c)
 	local k = c.craft or defaults(nil)
-	return { xp = k.xp, gold = k.gold, pending = k.pending, orders = k.orders, buys = k.buys, applied = k.applied }
+	return { xp = k.xp, gold = k.gold, pending = k.pending, orders = k.orders, buys = k.buys, applied = k.applied,
+		book = k.book, reserved = k.reserved, bulkCur = k.bulkCur, box = k.box }
 end
 
 function S.unpackInto(slot, raw)
@@ -2107,9 +4114,17 @@ end
 local replayHandlers = {}
 function S.onReplay(kind, fn) replayHandlers[kind] = fn end
 
+local playHooks = {}
+-- fn(player, c) runs when a character slot starts playing (refund journals, discovery)
+function S.onPlayHook(fn) table.insert(playHooks, fn) end
+
 function S.onPlay(player, c)
 	c.craft = c.craft or defaults(nil)
 	S.publish(player)
+	for _, fn in ipairs(playHooks) do
+		local ok, err = pcall(fn, player, c)
+		if not ok then warn("CraftService: play hook failed: " .. tostring(err)) end
+	end
 	task.spawn(function()
 		task.wait(1)
 		S.replay(player)
@@ -3235,6 +5250,41 @@ function STATION_BUILD.CrimsonForge(m, cf, def)
 	return body
 end
 
+-- (crafting framework) the Crafting skill's station
+function STATION_BUILD.Workbench(m, cf)
+	local top = part({ Name = "Body", Size = Vector3.new(5.4, 0.5, 2.8), CFrame = cf * CFrame.new(0, 3, 0), Color = hex("#8a6440"), Material = Enum.Material.WoodPlanks, Parent = m })
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			part({ Name = "Leg", Size = Vector3.new(0.45, 3, 0.45), CFrame = cf * CFrame.new(sx * 2.4, 1.5, sz * 1.1), Color = hex("#5a3d26"), Material = Enum.Material.Wood, Parent = m })
+		end
+	end
+	-- a bolt of cloth, a coil of strap and a pair of shears on the top
+	part({ Name = "Cloth", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 0.7, 0.7), CFrame = cf * CFrame.new(-1.4, 3.6, -0.4), Color = hex("#d9cdb4"), Material = Enum.Material.Fabric, Parent = m })
+	part({ Name = "Strap", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.9, 0.9), CFrame = cf * CFrame.new(0.6, 3.4, 0.5) * CFrame.Angles(0, 0, math.rad(90)), Color = hex("#7a5434"), Material = Enum.Material.Leather, Parent = m })
+	part({ Name = "Shears", Size = Vector3.new(0.12, 0.08, 0.9), CFrame = cf * CFrame.new(1.7, 3.3, -0.5) * CFrame.Angles(0, math.rad(25), 0), Color = hex("#a3a9ae"), Material = Enum.Material.Metal, Parent = m })
+	return top
+end
+
+-- (crafting framework) an NPC who teaches recipes (placeholder figure, RecipeConfig.Teachers)
+function W.buildTeacher(npcId, T, cf, parent)
+	local m = Instance.new("Model")
+	m.Name = "Teacher_" .. npcId
+	local cloak = T.color and hex(T.color) or hex("#55705c")
+	part({ Name = "Legs", Size = Vector3.new(1.6, 2.4, 1), CFrame = cf * CFrame.new(0, 1.2, 0), Color = hex("#3a3128"), Material = Enum.Material.Fabric, Parent = m })
+	local body = part({ Name = "Body", Size = Vector3.new(2, 2.2, 1.1), CFrame = cf * CFrame.new(0, 3.5, 0), Color = cloak, Material = Enum.Material.Fabric, Parent = m })
+	part({ Name = "Head", Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 5.25, 0), Color = hex("#c99a76"), Material = Enum.Material.SmoothPlastic, Parent = m })
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = "Talk"
+	p.ObjectText = T.title or T.name
+	p.MaxActivationDistance = 9
+	p.RequiresLineOfSight = false
+	p:SetAttribute("Teacher", npcId)
+	p.Parent = body
+	label(body, T.name, Vector3.new(0, 3.4, 0))
+	m.Parent = parent
+	return m
+end
+
 local function supplier(m, cf)
 	local stall = part({ Name = "Counter", Size = Vector3.new(5, 3, 2), CFrame = cf * CFrame.new(0, 1.5, 0), Color = hex("#7a5434"), Material = Enum.Material.WoodPlanks, Parent = m })
 	part({ Name = "Awning", Size = Vector3.new(6, 0.3, 3.4), CFrame = cf * CFrame.new(0, 6, 0.4) * CFrame.Angles(math.rad(-10), 0, 0), Color = hex("#55705c"), Material = Enum.Material.Fabric, Parent = m })
@@ -3274,6 +5324,27 @@ function W.buildSmithy(entry)
 	prompt(stall, "Buy components", "Smithy supplier (placeholder)", { Supplier = true })
 	label(stall, "Supplier", Vector3.new(0, 4.5, 0))
 	sup.Parent = m
+	-- (crafting framework) a workbench beside the supplier in every smithy (proposed)
+	local wdef = C.Smithing.Stations.Workbench
+	if wdef and STATION_BUILD.Workbench then
+		local wm = Instance.new("Model")
+		wm.Name = "Workbench"
+		local wb = STATION_BUILD.Workbench(wm, face * CFrame.new(9, 0.4, -6) * CFrame.Angles(0, math.pi, 0))
+		prompt(wb, "Use", wdef.name, { Station = "Workbench", City = entry.anchor })
+		label(wb, wdef.name, Vector3.new(0, 3.5, 0))
+		wm.Parent = m
+	end
+	-- (crafting framework) recipe teachers who stand by this city's smithy
+	local okR, RC = pcall(function() return require(game:GetService("ReplicatedStorage").Craft.RecipeConfig) end)
+	if okR and RC and RC.Teachers then
+		local n = 0
+		for npcId, T in pairs(RC.Teachers) do
+			if T.besideSmithy and T.anchor == entry.anchor then
+				W.buildTeacher(npcId, T, face * CFrame.new(-9 - n * 4, 0.4, -6) * CFrame.Angles(0, math.pi, 0), m)
+				n += 1
+			end
+		end
+	end
 	m.Parent = stationFolder
 	return m
 end
@@ -3969,6 +6040,32 @@ local function swing(player)
 	local char = player.Character
 	if char then char:SetAttribute("CraftSwing", (char:GetAttribute("CraftSwing") or 0) + 1) end
 end
+M.setAction, M.swing = setAction, swing
+
+-- (crafting framework) what others see while a forge minigame runs: the phases on
+-- the plan's timeline. alive() returns false once the run ended.
+function M.animatePlan(player, plan, alive)
+	setAction(player, plan.heat and "Forge" or "Forge", plan.heat and "heat" or "hammer", plan.heat and "Tongs" or "Hammer")
+	task.spawn(function()
+		local t0 = os.clock()
+		if plan.heat then task.wait(plan.heat.t1) end
+		if not alive() then return end
+		if #plan.beats > 0 then
+			setAction(player, "Forge", "hammer", "Hammer")
+			for _, b in ipairs(plan.beats) do
+				local wait = b.t - (os.clock() - t0) - 0.25
+				if wait > 0 then task.wait(wait) end
+				if not alive() then return end
+				swing(player)
+			end
+		end
+		if plan.quench then
+			task.wait(math.max(0, plan.quench.t0 - (os.clock() - t0)))
+			if not alive() then return end
+			setAction(player, "Forge", "quench", "Tongs")
+		end
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- Smelting (furnaces): batch, server-timed
@@ -4118,6 +6215,15 @@ function M.forgeFinish(player, inputs)
 	if elapsed < f.plan.length - Mg.Slack then return false, "Too quick: the work was spoiled." end
 	if elapsed > Mg.MaxSeconds then return false, "The metal went cold." end
 	if not atStation(player, f.part) then return false, "You walked away from the work." end
+	local score, parts = M.scoreInputs(player, f.plan, inputs)
+	return M.finishForged(player, f, score, parts)
+end
+
+-- (crafting framework) re-scores a forge run's raw inputs on the server:
+-- sanitizes times and counts, caps machine-perfect taps. Returns score 0-100, parts.
+function M.scoreInputs(player, plan, inputs)
+	if type(inputs) ~= "table" then inputs = {} end
+	local f = { plan = plan }
 	-- sanitize: times within the run, bounded counts
 	local L = f.plan.length + 1
 	local presses = {}
@@ -4142,6 +6248,10 @@ function M.forgeFinish(player, inputs)
 		score = math.min(score, 85)
 		warn(("SmithingService: %s sent machine-perfect taps; score capped"):format(player.Name))
 	end
+	return score, parts
+end
+
+function M.finishForged(player, f, score, parts)
 	-- recheck the recipe now (materials may have moved since the start)
 	local r, msg = recipeCheck(player, f.kind, f.typeId, f.matId, f.gemId)
 	if not r then return false, msg end
@@ -4303,8 +6413,18 @@ function M.allIds()
 			if M.tradeable(id) then table.insert(allIds, id) end
 		end
 	end
+	-- (crafting framework) crafted items, one book per grade like forged items
+	local okR, Recipes = pcall(function() return require(game:GetService("ReplicatedStorage").Craft.Recipes) end)
+	if okR and Recipes then
+		for _, rec in ipairs(Recipes.forSkill("Crafting")) do
+			for _, g in ipairs(D.GradeOrder) do
+				local id = Recipes.outputId(rec, g)
+				if M.tradeable(id) then table.insert(allIds, id) end
+			end
+		end
+	end
 	-- raw goods first (what most people trade), then by value
-	local rank = { ore = 1, gem = 2, bar = 3, material = 4, component = 5, gear = 6 }
+	local rank = { ore = 1, gem = 2, bar = 3, material = 4, component = 5, scroll = 6, gear = 7 }
 	table.sort(allIds, function(a, b)
 		local ra, rb = rank[D.category(a)] or 9, rank[D.category(b)] or 9
 		if ra ~= rb then return ra < rb end
@@ -5266,6 +7386,801 @@ end
 
 return T
 ]==========])
+put(SSS, "ModuleScript", "RecipeService", [==========[-- Elysium: Ringbearers — recipe knowledge and unlocks, collection boxes, refunds (server)
+-- Put this ModuleScript in ServerScriptService, named "RecipeService".
+--
+-- Per character, saved permanently in c.craft.book (CraftService packs it):
+--   known  recipes learned          new    recipes not yet looked at ("new" badge)
+--   seen   base items ever obtained (component discovery)   flags  quest flags
+-- Unlock sources: starter, recipe scroll (read from the pack), quest grant,
+-- NPC dialogue (level / quest flag), component discovery (first time an item
+-- is obtained, every recipe paired with it unlocks).
+--
+-- Also the station collection boxes (items that did not fit the pack) and the
+-- refund of materials held in a journal (single craft reservation, bulk item
+-- in progress). Journals are cleared in the same step that gives the items
+-- back, so a refund happens exactly once whichever runs first: this code or
+-- the next load after a crash.
+--
+-- GameServer calls RS.onInventory(player, c) after every inventory change and
+-- RS.useScroll(player, list, i) when a scroll is used ([ElysiumRecipe] patch).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Craft = ReplicatedStorage:WaitForChild("Craft")
+local Recipes = require(Craft:WaitForChild("Recipes"))
+local R = Recipes.R
+
+local RS = { Recipes = Recipes }
+local S, D, C
+
+function RS.init(service)
+	S = service
+	D, C = S.D, S.C
+	S.onPlayHook(function(player, c) RS.onPlay(player, c) end)
+end
+
+local function book(player)
+	local k, c = S.data(player)
+	return k and k.book, k, c
+end
+
+---------------------------------------------------------------------------
+-- Knowledge
+---------------------------------------------------------------------------
+function RS.knows(player, rid)
+	local b = book(player)
+	return b ~= nil and b.known[rid] == true
+end
+
+-- learns recipes; returns the ids that were new. quiet = no toast (starter set)
+function RS.learn(player, rids, sourceText, quiet)
+	local b = book(player)
+	if not b then return {} end
+	local fresh = {}
+	for _, rid in ipairs(rids) do
+		if Recipes.get(rid) and not b.known[rid] then
+			b.known[rid] = true
+			if not quiet then b.new[rid] = true end
+			table.insert(fresh, rid)
+		end
+	end
+	if #fresh > 0 and not quiet then
+		local names = {}
+		for i, rid in ipairs(fresh) do
+			if i > 4 then table.insert(names, ("and %d more"):format(#fresh - 4)) break end
+			table.insert(names, Recipes.itemName(Recipes.get(rid).outputItem))
+		end
+		S.fire(player, "RecipesLearned", fresh, table.concat(names, ", "), sourceText)
+	end
+	return fresh
+end
+
+function RS.forget(player, rids)
+	local b = book(player)
+	if not b then return end
+	for _, rid in ipairs(rids) do b.known[rid] = nil b.new[rid] = nil end
+end
+
+function RS.markSeen(player, rid)
+	local b = book(player)
+	if not b then return end
+	if rid == "*" then b.new = {} else b.new[rid] = nil end
+end
+
+function RS.flag(player, name)
+	local b = book(player)
+	return b ~= nil and b.flags[name] == true
+end
+
+-- the client's view of the book
+function RS.state(player)
+	local b = book(player)
+	if not b then return nil end
+	return { known = b.known, new = b.new, flags = b.flags }
+end
+
+---------------------------------------------------------------------------
+-- Component discovery: the first time a player obtains an item
+---------------------------------------------------------------------------
+local function scan(player, c, quiet)
+	local b = c and c.craft and c.craft.book
+	if not b then return end
+	local fresh = {}
+	local function see(id)
+		local base = Recipes.baseItemOf(id)
+		if base and not b.seen[base] then
+			b.seen[base] = true
+			local list = Recipes.pairedWith(base)
+			if list then for _, rid in ipairs(list) do table.insert(fresh, rid) end end
+		end
+	end
+	for _, list in ipairs({ c.inv and c.inv.bar or {}, c.inv and c.inv.bag or {} }) do
+		for _, s in ipairs(list) do
+			if s and s.id then see(s.id) end
+		end
+	end
+	if type(c.equipment) == "table" then
+		for _, v in pairs(c.equipment) do
+			if type(v) == "string" then see(v) elseif type(v) == "table" and type(v.id) == "string" then see(v.id) end
+		end
+	end
+	if #fresh > 0 then RS.learn(player, fresh, "Discovered", quiet) end
+end
+
+-- after every inventory change (GameServer sync); cheap: a pass over ~35 slots
+function RS.onInventory(player, c)
+	if not (S and c and c.craft) then return end
+	local cur = select(2, S.data(player))
+	if cur ~= c then return end
+	scan(player, c, false)
+end
+
+function RS.discover(player)
+	local _, _, c = book(player)
+	if c then scan(player, c, false) end
+end
+
+---------------------------------------------------------------------------
+-- Character starts playing: starter recipes, refund journals, first scan
+---------------------------------------------------------------------------
+function RS.onPlay(player, c)
+	local k = c.craft
+	local starters = {}
+	for _, rec in ipairs(Recipes.all()) do
+		for _, src in ipairs(rec.unlockSources) do
+			if src.type == "starter" then table.insert(starters, rec.id) end
+		end
+	end
+	for _, rid in ipairs(starters) do k.book.known[rid] = true end
+	-- anything a crash or a disconnect left in a journal goes back once
+	if k.reserved then RS.refundJournal(player, c, "reserved", "Your unfinished craft was refunded.") end
+	if k.bulkCur then RS.refundJournal(player, c, "bulkCur", "The bulk item in progress was refunded.") end
+	task.defer(function()
+		if select(2, S.data(player)) == c then scan(player, c, false) S.publish(player) end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Giving items: the pack first, then the station's collection box
+---------------------------------------------------------------------------
+-- adds to a character that may not be the one playing (a slot switched mid-craft)
+local function addInto(player, c, id, n)
+	if select(2, S.data(player)) == c then return S.add(player, id, n) end
+	local def = D.get(id)
+	if not def then return n end
+	for _, list in ipairs({ c.inv.bar, c.inv.bag }) do
+		for _, s in ipairs(list) do
+			if n == 0 then break end
+			if s and s.id == id and s.count < def.stack then
+				local m = math.min(n, def.stack - s.count)
+				s.count += m
+				n -= m
+			end
+		end
+	end
+	for i, s in ipairs(c.inv.bag) do
+		if n == 0 then break end
+		if not s then
+			local m = math.min(n, def.stack)
+			c.inv.bag[i] = { id = id, count = m }
+			n -= m
+		end
+	end
+	return n
+end
+
+local function boxPut(c, station, id, n)
+	if n <= 0 then return end
+	c.craft.box[station] = c.craft.box[station] or {}
+	local b = c.craft.box[station]
+	b[id] = (b[id] or 0) + n
+end
+
+-- returns how many went to the box
+function RS.giveOrBox(player, c, station, id, n)
+	local left = addInto(player, c, id, n)
+	if left > 0 then
+		boxPut(c, station or "Workbench", id, left)
+		if select(2, S.data(player)) == c then
+			S.notify(player, ("Your pack is full: %d %s went to the %s's collection box."):format(left, Recipes.itemName(id),
+				((C.Smithing.Stations[station or ""] or {}).name or "station"):lower()))
+		end
+	end
+	return left
+end
+
+-- gives a journal's inputs back and clears the journal in the same step
+function RS.refundJournal(player, c, field, note)
+	local k = c and c.craft
+	local j = k and k[field]
+	if not j then return false end
+	k[field] = nil
+	local boxed = 0
+	if type(j.inputs) == "table" then
+		for id, n in pairs(j.inputs) do
+			if type(id) == "string" and type(n) == "number" and n > 0 and D.get(id) then
+				boxed += RS.giveOrBox(player, c, j.station, id, math.floor(n))
+			end
+		end
+	end
+	if note and select(2, S.data(player)) == c then S.notify(player, note) end
+	return true, boxed
+end
+
+function RS.boxCounts(player)
+	local k = S.data(player)
+	local out = {}
+	if not k then return out end
+	for station, b in pairs(k.box) do
+		local n = 0
+		for _, m in pairs(b) do n += m end
+		if n > 0 then out[station] = n end
+	end
+	return out
+end
+
+-- moves a station's box into the pack, as far as it fits
+function RS.collect(player, station)
+	local k, c = S.data(player)
+	if not k then return false, "Play a character first." end
+	local b = k.box[station]
+	if not b or next(b) == nil then return false, "The collection box is empty." end
+	local moved = 0
+	for id, n in pairs(b) do
+		if D.get(id) then
+			local left = S.add(player, id, n)
+			moved += n - left
+			b[id] = left > 0 and left or nil
+		else
+			b[id] = nil
+		end
+	end
+	if next(b) == nil then k.box[station] = nil end
+	if moved == 0 then return false, "Your pack is full." end
+	return true, moved
+end
+
+---------------------------------------------------------------------------
+-- Recipe scrolls (tradeable; consumed on use)
+---------------------------------------------------------------------------
+function RS.useScroll(player, list, i)
+	if not S then return false end
+	local s = list[i]
+	local def = s and D.get(s.id)
+	local teaches = def and def.scroll and def.scroll.teaches
+	if not teaches then return false end
+	local b = book(player)
+	if not b then return false end
+	local any = false
+	for _, rid in ipairs(teaches) do if not b.known[rid] then any = true end end
+	if not any then
+		S.notify(player, "You already know everything this scroll teaches.")
+		return true
+	end
+	if R.Unlock.ScrollConsumed then
+		s.count -= 1
+		if s.count <= 0 then list[i] = false end
+	end
+	RS.learn(player, teaches, "Read " .. (def.name or "a scroll"))
+	S.sync(player)
+	return true
+end
+
+---------------------------------------------------------------------------
+-- NPC teachers (dialogue reveals hidden recipes)
+---------------------------------------------------------------------------
+function RS.talk(player, npcId)
+	local T = R.Teachers[npcId]
+	if not T then return nil end
+	local b = book(player)
+	if not b then return nil end
+	local taught, missing = {}, {}
+	for _, e in ipairs(T.teaches) do
+		local rec = Recipes.get(e.recipe)
+		if rec and not b.known[e.recipe] then
+			local lvl = S.level(player, e.skill or rec.skill)
+			if lvl >= (e.level or 0) and (not e.flag or b.flags[e.flag]) then
+				table.insert(taught, e.recipe)
+			else
+				local need = {}
+				if lvl < (e.level or 0) then table.insert(need, ("%s %d"):format(e.skill or rec.skill, e.level)) end
+				if e.flag and not b.flags[e.flag] then
+					local q = R.Quests[e.flag]
+					table.insert(need, q and q.name or "a quest")
+				end
+				table.insert(missing, { recipe = e.recipe, need = table.concat(need, " and ") })
+			end
+		end
+	end
+	local fresh = RS.learn(player, taught, "Taught by the " .. T.name:lower())
+	local lines = { T.greeting }
+	if #fresh > 0 then
+		table.insert(lines, "Watch closely. There: now you know it.")
+	elseif #missing > 0 then
+		table.insert(lines, T.notYet)
+	else
+		table.insert(lines, "I have nothing more to teach you.")
+	end
+	return { name = T.name, title = T.title, lines = lines, taught = fresh, missing = missing }
+end
+
+---------------------------------------------------------------------------
+-- Quests (no quest system yet: ServerStorage.RecipeGrant answers ("quest", player, id))
+---------------------------------------------------------------------------
+function RS.grantQuest(player, questId)
+	local q = R.Quests[questId]
+	local b = book(player)
+	if not (q and b) then return false end
+	b.flags[questId] = true
+	RS.learn(player, q.grants or {}, "Quest reward: " .. q.name)
+	return true
+end
+
+
+return RS
+]==========])
+put(SSS, "ModuleScript", "CraftFramework", [==========[-- Elysium: Ringbearers — the shared crafting framework: single craft (server)
+-- Put this ModuleScript in ServerScriptService, named "CraftFramework".
+--
+-- Single craft, every skill:
+--   1 materials are reserved (taken from the pack into a journal in the save)
+--   2 the skill's minigame plays: Crafting = rhythm (RhythmMap), Smithing =
+--     the forging minigame (heat / hammer / quench; furnaces heat + quench;
+--     the jeweller's bench hammer only)
+--   3 the server re-scores the raw inputs (the client only sends timestamps)
+--   4 the grade is rolled from the score (main factor) + a small level bonus
+--   5 the item is made (pack, else the station's collection box) and revealed
+-- Cancel, disconnect, a stale run or a rejected run refunds the reservation.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Craft = ReplicatedStorage:WaitForChild("Craft")
+local Recipes = require(Craft:WaitForChild("Recipes"))
+local RM = require(Craft:WaitForChild("RhythmMap"))
+local R = Recipes.R
+
+local F = {}
+local S, D, C, RS, SMITH
+
+local active = {} -- [player] = run
+
+function F.init(service, recipeService, smithing)
+	S, RS, SMITH = service, recipeService, smithing
+	D, C = S.D, S.C
+	S.onPlayHook(function(player, c)
+		-- a character slot (re)starts: any run from the previous slot is over
+		local a = active[player]
+		if a and a.c ~= c then F.cancel(player, "Your craft was cancelled.") end
+	end)
+end
+
+-- the station a request names, if the player stands at it: kind, city
+function F.station(player, part)
+	return SMITH.atStation(player, part)
+end
+
+-- checks shared by single and bulk craft; returns rec, inputs, level | nil, message
+function F.check(player, kind, rid, gemId)
+	local rec = Recipes.get(rid)
+	if not rec then return nil, "Unknown recipe." end
+	if not RS.knows(player, rid) then return nil, "You haven't learned that recipe." end
+	if not table.find(rec.stations, kind) then
+		local st = C.Smithing.Stations[rec.station]
+		if rec.locked then
+			return nil, ("This can only be made at the %s."):format(st and st.name or rec.station)
+		end
+		return nil, ("Use a %s."):format((st and st.name or rec.station):lower())
+	end
+	if gemId ~= nil then
+		if not Recipes.gemAllowed(rec, gemId) then return nil, "That gem can't be set here." end
+		if not RS.knows(player, "Smithing:Gem_" .. gemId) then return nil, "Learn to cut that gem first." end
+	end
+	local lvl = S.level(player, rec.skill)
+	local req = Recipes.levelReq(rec, gemId)
+	if lvl < req then return nil, ("You need %s %d."):format(rec.skill, req) end
+	return rec, Recipes.inputs(rec, gemId), lvl
+end
+
+-- how many the materials allow
+function F.maxCraftable(player, inputs)
+	local n = math.huge
+	for id, need in pairs(inputs) do n = math.min(n, math.floor(S.count(player, id) / need)) end
+	return n == math.huge and 0 or n
+end
+
+---------------------------------------------------------------------------
+-- Single craft
+---------------------------------------------------------------------------
+function F.begin(player, part, rid, gemId)
+	local kind = F.station(player, part)
+	if not kind then return false, "Stand at a crafting station." end
+	if typeof(rid) ~= "string" then return false, "Unknown recipe." end
+	if gemId ~= nil and typeof(gemId) ~= "string" then return false, "That gem can't be set here." end
+	local rec, inputs, lvl = F.check(player, kind, rid, gemId)
+	if not rec then return false, inputs end
+	if active[player] then F.cancel(player) end
+	local k, c = S.data(player)
+	if k.reserved then RS.refundJournal(player, c, "reserved") end
+	-- 1 reserve the materials (journal first: a crash from here refunds on the next load)
+	for id, n in pairs(inputs) do
+		if S.count(player, id) < n then return false, "You don't have the materials." end
+	end
+	if not S.removeAll(player, inputs) then return false, "You don't have the materials." end
+	k.reserved = { id = S.newOpId(), recipe = rid, gem = gemId, inputs = inputs, station = kind, t = os.time() }
+	-- 2 the minigame, from a seed only the server picked
+	local seed = Random.new():NextInteger(1, 2 ^ 30)
+	local run = { rec = rec, gem = gemId, seed = seed, started = os.clock(), part = part, kind = kind, c = c, level = lvl, op = k.reserved.id }
+	local info = { recipe = rid, gem = gemId, seed = seed, minigame = rec.minigame }
+	if rec.minigame == "rhythm" then
+		local diff = Recipes.difficulty(rec, lvl, gemId)
+		run.map = RM.build(seed, Recipes.rhythmParams(diff))
+		run.length = run.map.length
+		run.maxLate = R.Rhythm.MaxLate
+		info.difficulty = diff
+		-- hands at the bench while the rhythm plays (the smelting stance; real art later)
+		SMITH.setAction(player, "Smelt", "smelt", nil)
+	else
+		local jewel = rec.minigame == "jewel"
+		run.plan = D.forgePlan(seed, rec.minigame == "smelt" and 0 or rec.hits, jewel)
+		run.length = run.plan.length
+		run.maxLate = math.max(5, C.Smithing.Minigame.MaxSeconds - run.length)
+		info.hits = rec.minigame == "smelt" and 0 or rec.hits
+		info.jewel = jewel
+		info.difficulty = Recipes.difficulty(rec, lvl, gemId)
+		SMITH.animatePlan(player, run.plan, function() return active[player] == run end)
+	end
+	info.length = run.length
+	active[player] = run
+	-- a run nobody finishes is refunded
+	task.delay(run.length + run.maxLate + R.Single.TimeoutSlack, function()
+		if active[player] == run then F.cancel(player, "The craft went stale; your materials were returned.") end
+	end)
+	return true, info
+end
+
+local function clearAnim(player)
+	if SMITH.setAction then SMITH.setAction(player, nil, nil, nil) end
+end
+
+local function reject(player, run, msg)
+	if R.Single.RefundRejected then RS.refundJournal(player, run.c, "reserved") end
+	return false, msg .. (R.Single.RefundRejected and " Your materials were returned." or "")
+end
+
+function F.finish(player, inputs)
+	local run = active[player]
+	active[player] = nil
+	clearAnim(player)
+	if not run then return false, "Nothing is being crafted." end
+	local k, c = S.data(player)
+	if c ~= run.c or not (k.reserved and k.reserved.id == run.op) then return false, "That craft was already settled." end
+	local elapsed = os.clock() - run.started
+	local slack = run.rec.minigame == "rhythm" and R.Rhythm.Slack or C.Smithing.Minigame.Slack
+	if elapsed < run.length - slack then return reject(player, run, "Too quick: the work was spoiled.") end
+	if elapsed > run.length + run.maxLate then return reject(player, run, "You took too long.") end
+	if not F.station(player, run.part) then return reject(player, run, "You walked away from the work.") end
+	if type(inputs) ~= "table" then return reject(player, run, "The work was spoiled.") end
+	-- 3 the server's score
+	local score, extra
+	if run.map then
+		local clean, bad = RM.clean(run.map, inputs)
+		if bad > math.max(12, #run.map.notes) then return reject(player, run, "Impossible input: the work was spoiled.") end
+		local res, why = RM.score(run.map, clean)
+		if not res then return reject(player, run, why == "spam" and "Too much input: the work was spoiled." or "The work was spoiled.") end
+		if res.robotic then warn(("CraftFramework: %s sent machine-perfect input; score capped"):format(player.Name)) end
+		score = res.score
+		extra = { accuracy = res.accuracy, maxCombo = res.maxCombo, notes = res.notes, counts = res.counts }
+	else
+		local parts
+		score, parts = SMITH.scoreInputs(player, run.plan, inputs)
+		extra = { parts = parts }
+	end
+	-- 4 the grade
+	local rec = run.rec
+	local lvl = S.level(player, rec.skill)
+	local grade
+	if rec.graded then
+		grade = D.gradeFor(score, lvl, Recipes.levelReq(rec, run.gem), Random.new():NextNumber() * 2 - 1)
+	end
+	-- 5 the item: the journal is cleared in the same step the item is given
+	local outId = Recipes.outputId(rec, grade, run.gem)
+	k.reserved = nil
+	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
+	S.addXP(player, rec.skill, Recipes.xp(rec, run.gem))
+	RS.discover(player)
+	local out = { id = outId, count = rec.outputQty, boxed = boxed, grade = grade, score = math.floor(score + 0.5), recipe = rec.id }
+	for kk, v in pairs(extra) do out[kk] = v end
+	return true, out
+end
+
+function F.cancel(player, note)
+	local run = active[player]
+	active[player] = nil
+	clearAnim(player)
+	if run then
+		RS.refundJournal(player, run.c, "reserved", note)
+	else
+		local _, c = S.data(player)
+		if c then RS.refundJournal(player, c, "reserved", note) end
+	end
+	return true
+end
+
+function F.running(player) return active[player] ~= nil end
+
+Players.PlayerRemoving:Connect(function(player)
+	local run = active[player]
+	active[player] = nil
+	-- the journal is in the save either way: refund now (if the save comes after
+	-- this) or on the next load (if it came first). Never both: refundJournal clears it.
+	if run and S then RS.refundJournal(player, run.c, "reserved") end
+end)
+
+return F
+]==========])
+put(SSS, "ModuleScript", "BulkService", [==========[-- Elysium: Ringbearers — the shared crafting framework: bulk craft queue (server)
+-- Put this ModuleScript in ServerScriptService, named "BulkService".
+--
+-- Passive crafting for every skill (Crafting and Smithing alike), online only:
+--   * the player picks a quantity (up to what the materials allow) at a station
+--     and walks off; the queue runs on the server while they mine, fight, ride
+--   * materials are taken per item as it starts (journal c.craft.bulkCur);
+--     time per item = the recipe's baseCraftTime
+--   * each item rolls its own grade from a bell curve (Recipes.rollBulk);
+--     Mythic never comes from bulk; xp = RecipeConfig.Bulk.XPShare of single craft
+--   * finished items go to the pack, or the station's collection box when it is full
+--   * no offline crafting: leaving stops the queue; finished items stay,
+--     the item in progress and every unstarted item are refunded / never taken
+--   * AFK: the client reports the time of its last input; at AFK_WARN a warning,
+--     at AFK_CUTOFF the queue pauses (item in progress refunded) and the profile
+--     is saved before any idle kick can land. "Resume queue" restarts it.
+--     Bulk crafting never counts as input: it can't keep anyone from the idle kick.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Craft = ReplicatedStorage:WaitForChild("Craft")
+local Recipes = require(Craft:WaitForChild("Recipes"))
+local B = Recipes.R.Bulk
+
+local Q = {}
+local S, D, C, RS, F
+
+local queues = {} -- [player] = queue
+local lastInput = {} -- [player] = os.clock() of the last input the client reported
+local warned = {}
+
+function Q.init(service, recipeService, framework)
+	S, RS, F = service, recipeService, framework
+	D, C = S.D, S.C
+	S.onPlayHook(function(player, c)
+		local q = queues[player]
+		if q and q.c ~= c then Q.stop(player, "slot") queues[player] = nil end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Activity (AFK)
+---------------------------------------------------------------------------
+-- idleSeconds = seconds since the client's last UserInputService input
+function Q.activity(player, idleSeconds)
+	idleSeconds = tonumber(idleSeconds)
+	if not idleSeconds or idleSeconds ~= idleSeconds then return end
+	local t = os.clock() - math.clamp(idleSeconds, 0, 3600)
+	-- reports only move the clock forward (a stale packet can't undo newer input)
+	if not lastInput[player] or t > lastInput[player] then lastInput[player] = t end
+	if os.clock() - lastInput[player] < B.AFK_WARN then warned[player] = nil end
+end
+-- any request from the client means someone pressed something
+function Q.touch(player) Q.activity(player, 0) end
+
+function Q.idle(player)
+	return os.clock() - (lastInput[player] or os.clock())
+end
+
+---------------------------------------------------------------------------
+-- State for the client's queue panel
+---------------------------------------------------------------------------
+local function snapshot(q)
+	if not q then return nil end
+	local rec = Recipes.get(q.rid)
+	local cur = q.cur and { elapsed = os.clock() - q.cur.t0, dur = q.cur.dur } or nil
+	return {
+		recipe = q.rid, gem = q.gem, total = q.total, done = q.done, state = q.state, reason = q.reason,
+		item = rec and Recipes.itemName(Recipes.previewId(rec, q.gem)) or q.rid, cur = cur,
+		station = q.station, boxed = q.boxed, grades = q.grades, xp = q.xp,
+	}
+end
+function Q.state(player) return snapshot(queues[player]) end
+local function push(player)
+	S.fire(player, "BulkState", snapshot(queues[player]))
+end
+
+---------------------------------------------------------------------------
+-- The loop
+---------------------------------------------------------------------------
+local function stillOurs(player, q)
+	return queues[player] == q and q.state == "running" and player.Parent ~= nil and select(2, S.data(player)) == q.c
+end
+
+local function run(player, q)
+	local rec = Recipes.get(q.rid)
+	local rng = Random.new()
+	local lastPush = 0
+	while stillOurs(player, q) and q.done < q.total do
+		if Q.idle(player) >= B.AFK_CUTOFF then Q.stop(player, "afk") return end
+		local inputs = Recipes.inputs(rec, q.gem)
+		local k = S.data(player)
+		local lvl = S.level(player, rec.skill)
+		if lvl < Recipes.levelReq(rec, q.gem) then Q.stop(player, "level") return end
+		-- materials are consumed per item as it starts (journal in the save)
+		if not S.removeAll(player, inputs) then Q.stop(player, "materials") return end
+		k.bulkCur = { id = S.newOpId(), recipe = q.rid, gem = q.gem, inputs = inputs, station = q.station, t = os.time() }
+		local journalId = k.bulkCur.id
+		q.cur = { t0 = os.clock(), dur = rec.baseCraftTime }
+		push(player)
+		while stillOurs(player, q) and os.clock() - q.cur.t0 < q.cur.dur do
+			task.wait(0.25)
+			if os.clock() - lastPush >= B.ProgressEvery * 4 then lastPush = os.clock() push(player) end
+		end
+		if not stillOurs(player, q) then return end -- stop() already refunded the journal
+		if not (k.bulkCur and k.bulkCur.id == journalId) then Q.stop(player, "error") return end
+		-- finished: independent grade roll, journal cleared in the same step the item is given
+		local grade = rec.graded and Recipes.rollBulk(rec, lvl, rng, q.gem) or nil
+		local outId = Recipes.outputId(rec, grade, q.gem)
+		k.bulkCur = nil
+		q.cur = nil
+		local boxed = RS.giveOrBox(player, q.c, q.station, outId, rec.outputQty)
+		q.boxed += boxed
+		q.done += 1
+		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
+		local xp = Recipes.xp(rec, q.gem) * B.XPShare
+		q.xp += xp
+		S.addXP(player, rec.skill, xp)
+		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
+	end
+	if queues[player] == q and q.state == "running" then
+		q.state = "done"
+		q.reason = nil
+		push(player)
+		S.notify(player, ("Bulk craft finished: %d %s."):format(q.done, Recipes.itemName(Recipes.previewId(rec, q.gem))))
+	end
+end
+
+---------------------------------------------------------------------------
+-- Requests
+---------------------------------------------------------------------------
+function Q.start(player, part, rid, gemId, qty)
+	local kind = F.station(player, part)
+	if not kind then return false, "Stand at a crafting station." end
+	if typeof(rid) ~= "string" then return false, "Unknown recipe." end
+	if gemId ~= nil and typeof(gemId) ~= "string" then return false, "That gem can't be set here." end
+	local q0 = queues[player]
+	if q0 and q0.state == "running" then return false, "A bulk craft is already running. Cancel it first." end
+	local rec, inputs = F.check(player, kind, rid, gemId)
+	if not rec then return false, inputs end
+	local can = F.maxCraftable(player, inputs)
+	qty = math.floor(tonumber(qty) or 1)
+	if qty ~= qty then qty = 1 end
+	qty = math.clamp(qty, 1, math.min(B.MaxQuantity, math.max(1, can)))
+	if can < 1 then return false, "You don't have the materials." end
+	local _, c = S.data(player)
+	local q = { rid = rid, gem = gemId, total = qty, done = 0, state = "running", station = kind, c = c,
+		boxed = 0, grades = {}, xp = 0 }
+	queues[player] = q
+	Q.touch(player)
+	warned[player] = nil
+	task.spawn(run, player, q)
+	return true, snapshot(q)
+end
+
+-- reason: "cancel" | "afk" | "leave" | "materials" | "level" | "slot" | "error"
+function Q.stop(player, reason)
+	local q = queues[player]
+	if not q then return false end
+	local wasRunning = q.state == "running"
+	local refundCur = reason ~= "afk" or B.RefundInProgressOnAfk
+	if reason == "cancel" and not B.RefundInProgressOnCancel then refundCur = false end
+	if refundCur and q.c and q.c.craft and q.c.craft.bulkCur then
+		RS.refundJournal(player, q.c, "bulkCur")
+	end
+	q.cur = nil
+	q.reason = reason
+	if reason == "afk" then
+		q.state = "paused"
+		S.notify(player, "Bulk crafting stopped: you were idle. Press Resume queue when you're back.")
+		S.fire(player, "AfkStopped")
+		-- everything is saved before any idle kick can happen
+		task.spawn(function() S.save(player) end)
+	elseif reason == "materials" then
+		q.state = "stopped"
+		S.notify(player, "Bulk craft stopped: you ran out of materials.")
+	elseif reason == "level" then
+		q.state = "stopped"
+	else
+		q.state = "stopped"
+	end
+	if wasRunning and player.Parent then push(player) end
+	return true
+end
+
+function Q.cancel(player)
+	local q = queues[player]
+	if not q then return false, "No bulk craft is running." end
+	if q.state == "running" then Q.stop(player, "cancel") end
+	local left = q.total - q.done
+	queues[player] = nil
+	push(player)
+	return true, left
+end
+
+function Q.resume(player)
+	local q = queues[player]
+	if not (q and q.state == "paused") then return false, "Nothing to resume." end
+	local rec = Recipes.get(q.rid)
+	if not rec then return false, "Unknown recipe." end
+	if select(2, S.data(player)) ~= q.c then return false, "That queue belonged to another character." end
+	local can = F.maxCraftable(player, Recipes.inputs(rec, q.gem))
+	if can < 1 then return false, "You don't have the materials." end
+	Q.touch(player)
+	warned[player] = nil
+	q.total = q.done + math.min(q.total - q.done, can)
+	q.state = "running"
+	q.reason = nil
+	task.spawn(run, player, q)
+	push(player)
+	return true, snapshot(q)
+end
+
+function Q.clear(player)
+	local q = queues[player]
+	if q and q.state ~= "running" then queues[player] = nil push(player) end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- AFK watch: warn, then cut off
+---------------------------------------------------------------------------
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for player, q in pairs(queues) do
+			if q.state == "running" and player.Parent then
+				local idle = Q.idle(player)
+				if idle >= B.AFK_CUTOFF then
+					Q.stop(player, "afk")
+				elseif idle >= B.AFK_WARN and not warned[player] then
+					warned[player] = true
+					S.fire(player, "AfkWarn", math.floor(B.AFK_CUTOFF - idle))
+				end
+			end
+		end
+	end
+end)
+
+Players.PlayerAdded:Connect(function(p) lastInput[p] = os.clock() end)
+for _, p in ipairs(Players:GetPlayers()) do lastInput[p] = lastInput[p] or os.clock() end
+
+Players.PlayerRemoving:Connect(function(player)
+	-- no offline crafting: finished items are already in the save; the item in
+	-- progress is refunded (here, or on the next load if the save came first)
+	if queues[player] then Q.stop(player, "leave") end
+	queues[player] = nil
+	lastInput[player] = nil
+	warned[player] = nil
+end)
+
+game:BindToClose(function()
+	for player, q in pairs(queues) do
+		if q.state == "running" then pcall(Q.stop, player, "leave") end
+	end
+end)
+
+return Q
+]==========])
 put(SSS, "Script", "CraftServer", [==========[-- Elysium: Ringbearers — mining, smithing and market wiring (server)
 -- Put this Script in ServerScriptService, named "CraftServer".
 --
@@ -5288,6 +8203,10 @@ local W = require(SSS:WaitForChild("CraftWorld"))
 local MINE = require(SSS:WaitForChild("MiningService"))
 local SMITH = require(SSS:WaitForChild("SmithingService"))
 local MARKET = require(SSS:WaitForChild("MarketService"))
+-- the shared crafting framework (recipe book, discovery, single and bulk craft)
+local RECIPES = require(SSS:WaitForChild("RecipeService"))
+local FRAME = require(SSS:WaitForChild("CraftFramework"))
+local BULK = require(SSS:WaitForChild("BulkService"))
 local D, C = S.D, S.C
 
 local function remote(class, name)
@@ -5307,6 +8226,9 @@ S.setEvent(craftEvent)
 MINE.init(S, W)
 SMITH.init(S)
 MARKET.init(S)
+RECIPES.init(S)
+FRAME.init(S, RECIPES, SMITH)
+BULK.init(S, RECIPES, FRAME)
 
 local report = W.build()
 for _, line in ipairs(report) do print("[CraftWorld] " .. line) end
@@ -5366,6 +8288,9 @@ PPS.PromptTriggered:Connect(function(prompt, player)
 		craftEvent:FireClient(player, "OpenMarket", part)
 	elseif prompt:GetAttribute("Merchant") then
 		craftEvent:FireClient(player, "OpenMerchant", part)
+	elseif prompt:GetAttribute("Teacher") then
+		local res = RECIPES.talk(player, prompt:GetAttribute("Teacher"))
+		if res then craftEvent:FireClient(player, "Dialogue", res) end
 	elseif part and part:GetAttribute("CaveEntrance") then
 		MINE.enterCave(player, part:GetAttribute("CaveEntrance"))
 	elseif part and part:GetAttribute("CaveExit") then
@@ -5397,6 +8322,10 @@ craftEvent.OnServerEvent:Connect(function(player, action, a, b)
 		return
 	end
 	if not allow(player) then return end
+	if action == "Activity" then -- seconds since the client's last input (bulk craft AFK cutoff)
+		BULK.activity(player, a)
+		return
+	end
 	if action == "MineStart" then
 		local vein = typeof(a) == "Instance" and veinOf(a) or nil
 		if vein then MINE.start(player, vein) end
@@ -5422,11 +8351,39 @@ function handlers.State(player)
 	}
 end
 
-handlers.Smelt = function(p, part, barId, qty) return SMITH.smelt(p, part, barId, qty) end
+-- Smelting and forging now go through the recipe book (known recipes, single or
+-- bulk craft); the old direct requests are closed so nothing skips the book.
+local function useBook() return false, "Use the recipe book at the station." end
+handlers.Smelt = useBook
+handlers.ForgeBegin = useBook
+handlers.ForgeFinish = useBook
 handlers.StopSmelt = function(p) SMITH.stopSmelt(p) return true end
-handlers.ForgeBegin = function(p, part, t, m, g) return SMITH.forgeBegin(p, part, t, m, g) end
-handlers.ForgeFinish = function(p, inputs) return SMITH.forgeFinish(p, inputs) end
-handlers.ForgeCancel = function(p) SMITH.cancel(p) return true end
+handlers.ForgeCancel = function(p) SMITH.cancel(p) FRAME.cancel(p) return true end
+
+-- the crafting framework
+handlers.BookState = function(p)
+	return true, {
+		book = RECIPES.state(p), boxes = RECIPES.boxCounts(p), queue = BULK.state(p),
+		levels = { Crafting = S.level(p, "Crafting"), Smithing = S.level(p, "Smithing") },
+	}
+end
+handlers.BookSeen = function(p, rid)
+	if rid ~= "*" and typeof(rid) ~= "string" then return false end
+	RECIPES.markSeen(p, rid)
+	return true
+end
+handlers.CraftBegin = function(p, part, rid, gem) return FRAME.begin(p, part, rid, gem) end
+handlers.CraftFinish = function(p, inputs) return FRAME.finish(p, inputs) end
+handlers.CraftCancel = function(p) return FRAME.cancel(p, "Craft cancelled: materials returned.") end
+handlers.BulkStart = function(p, part, rid, gem, qty) return BULK.start(p, part, rid, gem, qty) end
+handlers.BulkCancel = function(p) return BULK.cancel(p) end
+handlers.BulkResume = function(p) return BULK.resume(p) end
+handlers.BulkClear = function(p) return BULK.clear(p) end
+handlers.BoxCollect = function(p, part)
+	local kind = FRAME.station(p, part)
+	if not kind then return false, "Stand at the station." end
+	return RECIPES.collect(p, kind)
+end
 handlers.RepairQuote = function(p) return true, (SMITH.repairQuote(p)) end
 handlers.Repair = function(p, part) return SMITH.repair(p, part) end
 handlers.BuyComp = function(p, part, id, n) return SMITH.buyComponent(p, part, id, n) end
@@ -5456,6 +8413,7 @@ craftRemote.OnServerInvoke = function(player, action, ...)
 	if type(action) ~= "string" or not handlers[action] then return false, "Unknown request." end
 	if not allow(player, action:find("^Market") and 2 or 1) then return false, "Slow down." end
 	if not S.current(player) then return false, "Play a character first." end
+	BULK.touch(player) -- a request means someone pressed something
 	local res = table.pack(pcall(handlers[action], player, ...))
 	if not res[1] then
 		warn("CraftServer: " .. action .. " failed: " .. tostring(res[2]))
@@ -5465,6 +8423,22 @@ craftRemote.OnServerInvoke = function(player, action, ...)
 end
 
 Players.PlayerRemoving:Connect(function(p) buckets[p] = nil end)
+
+-- quests and other systems grant recipes through this hook:
+--   ServerStorage.RecipeGrant:Invoke("quest", player, questId)  sets the flag, learns its recipes
+--   ("learn", player, recipeId | { ids }, sourceText)            ("knows", player, recipeId)
+local grantHook = ServerStorage:FindFirstChild("RecipeGrant") or Instance.new("BindableFunction")
+grantHook.Name = "RecipeGrant"
+grantHook.Parent = ServerStorage
+grantHook.OnInvoke = function(cmd, player, a, b)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
+	if cmd == "quest" then return RECIPES.grantQuest(player, a)
+	elseif cmd == "learn" then return RECIPES.learn(player, type(a) == "table" and a or { a }, b or "Learned")
+	elseif cmd == "forget" then RECIPES.forget(player, type(a) == "table" and a or { a }) return true
+	elseif cmd == "knows" then return RECIPES.knows(player, a)
+	end
+	return false
+end
 
 -- the best pickaxe each character carries, so every client can draw it on their back
 task.spawn(function()
@@ -5535,7 +8509,21 @@ debugHook.OnInvoke = function(cmd, ...)
 			table.insert(o, ("zone %d%s c=%s R=%.0f noHit=%d noFloor=%d steep=%d blocked=%d"):format(cav.zone, cav.grotto and " grotto" or "", tostring(cav.center), cav.R, d.noHit or 0, d.noFloor or 0, d.wallSteep or 0, d.blocked or 0))
 		end
 		return table.concat(o, "\n")
-	elseif cmd == "modules" then return { S = S, W = W, MINE = MINE, SMITH = SMITH, MARKET = MARKET }
+	elseif cmd == "modules" then return { S = S, W = W, MINE = MINE, SMITH = SMITH, MARKET = MARKET, RECIPES = RECIPES, FRAME = FRAME, BULK = BULK }
+	elseif cmd == "learnall" then
+		local all = {}
+		for _, rec in ipairs(RECIPES.Recipes.all()) do table.insert(all, rec.id) end
+		return #RECIPES.learn(args[1], all, "Admin")
+	elseif cmd == "forgetall" then
+		local all = {}
+		for _, rec in ipairs(RECIPES.Recipes.all()) do table.insert(all, rec.id) end
+		RECIPES.forget(args[1], all)
+		return true
+	elseif cmd == "quest" then return RECIPES.grantQuest(args[1], args[2])
+	elseif cmd == "idle" then -- pretend the player has been idle this many seconds (AFK tests)
+		BULK.activity(args[1], args[2])
+		return BULK.idle(args[1])
+
 	end
 	return nil
 end
@@ -5747,7 +8735,7 @@ end)
 local hudRoot = UI.screen("CraftHUD", 4)
 local hud = UI.panel({
 	Name = "Skills", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 170),
-	Size = UDim2.fromOffset(230, 104), Visible = false, Parent = hudRoot,
+	Size = UDim2.fromOffset(230, 36 + 34 * #C.Skills.Order), Visible = false, Parent = hudRoot,
 }, { transparency = 0.18 })
 UI.padding(hud, 10, 12)
 local goldLabel = UI.text("Number", "0 gold", { Size = UDim2.new(1, 0, 0, 20), TextColor3 = UI.Color.Accent, Parent = hud })
@@ -5773,7 +8761,9 @@ local function refreshHUD()
 		b.fill.Size = UDim2.fromScale(l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1), 1)
 	end
 end
-for _, a in ipairs({ "Gold", "MiningXP", "SmithingXP", "CharacterName" }) do
+local watched = { "Gold", "CharacterName" }
+for _, skill in ipairs(C.Skills.Order) do table.insert(watched, skill .. "XP") end
+for _, a in ipairs(watched) do
 	player:GetAttributeChangedSignal(a):Connect(refreshHUD)
 end
 UI.OverlayChanged:Connect(refreshHUD)
@@ -5781,10 +8771,10 @@ refreshHUD()
 
 local function drop(text, color)
 	local t = UI.text("Number", text, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 280), Size = UDim2.fromOffset(260, 20),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #C.Skills.Order), Size = UDim2.fromOffset(260, 20),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UI.Color.Accent2, Parent = hudRoot,
 	})
-	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 236), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #C.Skills.Order), TextTransparency = 1 }, Enum.EasingStyle.Quad)
 	Debris:AddItem(t, 1.7)
 end
 
@@ -6205,6 +9195,11 @@ put(SPS, "LocalScript", "ForgeClient", [==========[-- Elysium: Ringbearers — f
 --             mark; keyboard/gamepad: Space / A strikes the current mark)
 --   3 QUENCH  hold to lift the work, release when the needle is in the gilt zone
 -- The client only records inputs; the server re-scores them and rolls the grade.
+--
+-- (crafting framework) Stations now open the shared recipe book (CraftBookClient).
+-- This script keeps the supplier and plays the forging minigame for the book:
+--   script.ForgeRun:Invoke(info, stationPart) -> raw inputs { presses, hits, release }
+-- info = { seed, hits (0 = smelt: heat + quench), jewel, length } from CraftBegin.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6548,7 +9543,7 @@ end
 local function phaseOf(t)
 	local p = run.plan
 	if p.heat and t < p.heat.t1 then return "heat" end
-	if p.quench and t >= p.quench.t0 - 0.4 then return "quench" end
+	if p.quench and (t >= p.quench.t0 - 0.4 or #p.beats == 0) then return "quench" end
 	return "hammer"
 end
 
@@ -6613,6 +9608,10 @@ local function finish()
 	if r.holding then table.insert(r.presses, { r.downAt, os.clock() - r.t0 }) end
 	if r.piece then r.piece:Destroy() end
 	ANIM.localPhase(nil, nil)
+	if r.onDone then -- the recipe book plays this run: hand back the raw inputs
+		r.onDone({ presses = r.presses, hits = r.hits, release = r.release })
+		return
+	end
 	local ok, res = craftRemote:InvokeServer("ForgeFinish", { presses = r.presses, hits = r.hits, release = r.release })
 	if ok and type(res) == "table" then
 		local def = D.get(res.id)
@@ -6624,13 +9623,9 @@ local function finish()
 	if current.part then open(current.part, current.kind) end
 end
 
-startForge = function(typeId, matId, gemId)
-	local ok, info = craftRemote:InvokeServer("ForgeBegin", current.part, typeId, matId, gemId)
-	if not ok then notice(info or "Can't forge that.", UI.Color.Danger) return end
-	win.Visible = false
-	UI.setOverlay("CraftForge", false)
+local function playRun(info, part, onDone)
 	local plan = D.forgePlan(info.seed, info.hits, info.jewel)
-	run = { plan = plan, t0 = os.clock(), presses = {}, hits = {}, holding = false, part = current.part, piece = current.part and workPiece(current.part) }
+	run = { plan = plan, t0 = os.clock(), presses = {}, hits = {}, holding = false, part = part, piece = part and workPiece(part), onDone = onDone }
 	game_.Visible = true
 	UI.setOverlay("CraftForgeGame", true)
 	bindKeys(true)
@@ -6646,6 +9641,31 @@ startForge = function(typeId, matId, gemId)
 		run.markUI[i] = { mk = mk, ring = ring }
 	end
 end
+
+startForge = function(typeId, matId, gemId)
+	local ok, info = craftRemote:InvokeServer("ForgeBegin", current.part, typeId, matId, gemId)
+	if not ok then notice(info or "Can't forge that.", UI.Color.Danger) return end
+	win.Visible = false
+	UI.setOverlay("CraftForge", false)
+	playRun(info, current.part, nil)
+end
+
+-- the recipe book asks for a forging run and waits for its raw inputs
+local forgeRun = Instance.new("BindableFunction")
+forgeRun.Name = "ForgeRun"
+forgeRun.OnInvoke = function(info, part)
+	if run then return nil end
+	local result
+	local doneEv = Instance.new("BindableEvent")
+	playRun(info, part, function(inputs)
+		result = inputs
+		doneEv:Fire()
+	end)
+	doneEv.Event:Wait()
+	doneEv:Destroy()
+	return result
+end
+forgeRun.Parent = script
 
 -- mouse / touch on the field: a strike at that x
 gField.InputBegan:Connect(function(input)
@@ -6744,7 +9764,9 @@ end)
 -- Server events
 ---------------------------------------------------------------------------
 craftEvent.OnClientEvent:Connect(function(kind, a, b)
-	if kind == "OpenStation" then open(a, b)
+	if kind == "OpenStation" then
+		-- the shared recipe book (CraftBookClient) opens stations now
+		if not script.Parent:FindFirstChild("CraftBookClient") then open(a, b) end
 	elseif kind == "OpenSupplier" then open(a, "Supplier")
 	elseif kind == "Smelted" then
 		if win.Visible and current.kind and C.Smithing.Stations[current.kind] and C.Smithing.Stations[current.kind].does == "smelt" then
@@ -7124,18 +10146,856 @@ UserInputService.InputBegan:Connect(function(input)
 	if win.Visible and input.KeyCode == Enum.KeyCode.ButtonB then close() end
 end)
 ]==========])
+put(SPS, "LocalScript", "CraftBookClient", [==========[-- Elysium: Ringbearers — the shared crafting interface: recipe book, single and bulk craft (client)
+-- Put this LocalScript in StarterPlayerScripts, named "CraftBookClient".
+--
+-- Opens at any crafting station (workbench, furnace, anvil, jeweller's bench,
+-- Great Furnace, Crimson Forge):
+--   LEFT    recipe book: skill tabs, categories, search, filters (Craftable now /
+--           Missing materials / All known); undiscovered recipes as "???" with a hint
+--   CENTER  live 3D preview (drag or right stick to rotate) and the grade range
+--           your level can reach, single craft and bulk odds
+--   RIGHT   materials (have / need, red when missing), level, xp, quantity,
+--           SINGLE CRAFT and BULK CRAFT
+--   BOTTOM  the bulk queue: current item, remaining, cancel, resume
+-- Also: "new recipe" toasts, the AFK warning, a small queue tracker while the
+-- book is closed, NPC teacher dialogue, the end screen and the grade reveal.
+-- Mouse, touch and gamepad. Renders only: the server decides everything.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+local Craft = ReplicatedStorage:WaitForChild("Craft")
+local D = require(Craft:WaitForChild("CraftData"))
+local C = D.C
+local Recipes = require(Craft:WaitForChild("Recipes"))
+local R = Recipes.R
+local RM = require(Craft:WaitForChild("RhythmMap"))
+local RhythmGame = require(Craft:WaitForChild("RhythmGame"))
+local ItemPreview = require(Craft:WaitForChild("ItemPreview"))
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
+local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
+local craftEvent = ReplicatedStorage:WaitForChild("CraftEvent")
+local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")
+
+local G = C.Smithing.Grades
+local root = UI.screen("CraftBook", 13)
+if UI.Settings.ReduceFlashing == nil then UI.Settings.ReduceFlashing = R.ReduceFlashingDefault end
+
+---------------------------------------------------------------------------
+-- Inventory mirror and helpers
+---------------------------------------------------------------------------
+local inv = { bag = {}, bar = {} }
+local onInventory -- set once the book is built
+ReplicatedStorage:WaitForChild("InventoryRemote").OnClientEvent:Connect(function(kind, data)
+	if kind == "Sync" and type(data) == "table" then
+		inv = data
+		if onInventory then onInventory() end
+	end
+end)
+local function have(id)
+	local n = 0
+	for _, list in ipairs({ inv.bag or {}, inv.bar or {} }) do
+		for _, s in ipairs(list) do
+			if type(s) == "table" and s.id == id then n += s.count end
+		end
+	end
+	return n
+end
+local function level(skill) return D.levelForXp(player:GetAttribute(skill .. "XP") or 0) end
+local function def(id) return ITEMS.Items[id] end
+local function gradeColor(g) return g and G[g] and Color3.fromHex(G[g].color) or UI.Color.Ink end
+
+local function sound(id, speed, vol)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.PlaybackSpeed = speed or 1
+	s.Volume = vol or 0.5
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 4)
+end
+
+local function clear(f)
+	for _, c in ipairs(f:GetChildren()) do
+		if not (c:IsA("UIListLayout") or c:IsA("UIPadding") or c:IsA("UIGridLayout")) then c:Destroy() end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Toasts (recipe learned, AFK warning, results)
+---------------------------------------------------------------------------
+local toastStack = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(620, 400), BackgroundTransparency = 1, Parent = root })
+UI.list(toastStack, 8, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center)
+local function toast(title, body, color, seconds)
+	local t = UI.panel({ Size = UDim2.fromOffset(560, body and 66 or 44), Parent = toastStack })
+	UI.text("Subheading", title, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -32, 0, 26), TextColor3 = color or UI.Color.Accent, Parent = t })
+	if body then UI.text("Small", body, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -32, 0, 20), TextColor3 = UI.Color.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Parent = t }) end
+	task.delay(seconds or 4, function()
+		UI.tween(t, 0.4, { BackgroundTransparency = 1 })
+		for _, d in ipairs(t:GetDescendants()) do
+			if d:IsA("TextLabel") then UI.tween(d, 0.4, { TextTransparency = 1 }) end
+		end
+		Debris:AddItem(t, 0.45)
+	end)
+end
+
+---------------------------------------------------------------------------
+-- State from the server
+---------------------------------------------------------------------------
+local book = { known = {}, new = {}, flags = {} }
+local boxes = {}
+local queue = nil
+local station = { part = nil, kind = nil }
+local function fetch()
+	local ok, st = craftRemote:InvokeServer("BookState")
+	if ok and type(st) == "table" then
+		book = st.book or book
+		boxes = st.boxes or {}
+		queue = st.queue
+	end
+end
+
+---------------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------------
+local W, H = 1500, 860
+local win = UI.panel({ Name = "RecipeBook", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Visible = false, Parent = root })
+UI.padding(win, 16, 20)
+local title = UI.text("Title", "Workbench", { Size = UDim2.new(0, 520, 0, 44), Parent = win })
+local sub = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(0, 520, 0, 16), Parent = win })
+local closeBtn = UI.button("Close", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(110, 34), Parent = win })
+local flashBtn = UI.button("", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -120, 0, 0), Size = UDim2.fromOffset(210, 34), Parent = win })
+local tabs = UI.new("Frame", { Position = UDim2.fromOffset(540, 6), Size = UDim2.fromOffset(420, 34), BackgroundTransparency = 1, Parent = win })
+UI.list(tabs, 6, Enum.FillDirection.Horizontal)
+
+local TOP, BOTTOM = 74, 104
+local left = UI.new("Frame", { Position = UDim2.fromOffset(0, TOP), Size = UDim2.new(0, 380, 1, -(TOP + BOTTOM)), BackgroundTransparency = 1, Parent = win })
+local center = UI.new("Frame", { Position = UDim2.fromOffset(396, TOP), Size = UDim2.new(0, 560, 1, -(TOP + BOTTOM)), BackgroundColor3 = UI.Color.Panel2, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = win })
+UI.corner(center)
+local right = UI.new("Frame", { Position = UDim2.fromOffset(972, TOP), Size = UDim2.new(1, -972, 1, -(TOP + BOTTOM)), BackgroundTransparency = 1, Parent = win })
+local bottom = UI.panel({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, BOTTOM - 14), Parent = win }, { raised = true })
+
+-- LEFT: search, filters, list
+local search = UI.new("TextBox", {
+	Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Text = "", PlaceholderText = "Search recipes…",
+	PlaceholderColor3 = UI.Color.Muted, TextColor3 = UI.Color.Ink, FontFace = UI.Font.Body, TextSize = 15, ClearTextOnFocus = false,
+	TextXAlignment = Enum.TextXAlignment.Left, Parent = left,
+})
+UI.corner(search)
+UI.padding(search, 0, 10)
+local filters = UI.new("Frame", { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = left })
+UI.list(filters, 4, Enum.FillDirection.Horizontal)
+local listFrame = UI.new("ScrollingFrame", {
+	Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 1, -78), BackgroundTransparency = 1, BorderSizePixel = 0,
+	ScrollBarThickness = 5, ScrollBarImageColor3 = UI.Color.LineHi, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
+	Selectable = false, Parent = left,
+})
+UI.list(listFrame, 3)
+
+-- CENTER: preview, name, stats, grade range
+local preview = ItemPreview.viewport(center, { position = UDim2.fromOffset(0, 0), size = UDim2.new(1, 0, 0, 380) })
+local itemName = UI.text("Heading", "", { Position = UDim2.fromOffset(18, 384), Size = UDim2.new(1, -36, 0, 34), TextWrapped = true, Parent = center })
+local itemCaption = UI.text("Caption", "", { Position = UDim2.fromOffset(18, 418), Size = UDim2.new(1, -36, 0, 16), Parent = center })
+local itemStats = UI.text("Small", "", { Position = UDim2.fromOffset(18, 440), Size = UDim2.new(1, -36, 0, 40), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = center })
+UI.text("Caption", "Grade range at your level", { Position = UDim2.fromOffset(18, 488), Size = UDim2.new(1, -36, 0, 16), Parent = center })
+local gradeSingle = UI.text("Small", "", { Position = UDim2.fromOffset(18, 508), Size = UDim2.new(1, -36, 0, 20), Parent = center })
+local oddsBar = UI.new("Frame", { Position = UDim2.fromOffset(18, 536), Size = UDim2.new(1, -36, 0, 16), BackgroundColor3 = UI.Color.Black, BorderSizePixel = 0, ClipsDescendants = true, Parent = center })
+UI.list(oddsBar, 0, Enum.FillDirection.Horizontal)
+local oddsText = UI.text("Caption", "", { Position = UDim2.fromOffset(18, 556), Size = UDim2.new(1, -36, 0, 30), TextWrapped = true, Parent = center })
+local rotateHint = UI.text("Caption", "Drag to rotate", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(200, 14), TextXAlignment = Enum.TextXAlignment.Right, Parent = center })
+
+-- RIGHT: materials, info, quantity, buttons
+local matsTitle = UI.text("Caption", "Materials", { Size = UDim2.new(1, 0, 0, 16), Parent = right })
+local matsList = UI.new("Frame", { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 200), BackgroundTransparency = 1, Parent = right })
+UI.list(matsList, 4)
+local info = UI.text("Small", "", { Position = UDim2.fromOffset(0, 230), Size = UDim2.new(1, 0, 0, 96), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = right })
+local gemRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 330), Size = UDim2.new(1, 0, 0, 70), BackgroundTransparency = 1, Parent = right })
+local qtyRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 410), Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = right })
+local qtyMinus = UI.button("–", nil, { Size = UDim2.fromOffset(44, 36), Parent = qtyRow })
+local qtyBox = UI.new("TextBox", { Position = UDim2.fromOffset(50, 0), Size = UDim2.fromOffset(90, 36), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Text = "1",
+	TextColor3 = UI.Color.Ink, FontFace = UI.Font.LabelBold, TextSize = 18, ClearTextOnFocus = true, Parent = qtyRow })
+UI.corner(qtyBox)
+local qtyPlus = UI.button("+", nil, { Position = UDim2.fromOffset(146, 0), Size = UDim2.fromOffset(44, 36), Parent = qtyRow })
+local qtyMax = UI.button("Max", nil, { Position = UDim2.fromOffset(196, 0), Size = UDim2.fromOffset(80, 36), Parent = qtyRow })
+local qtyNote = UI.text("Caption", "", { Position = UDim2.fromOffset(286, 10), Size = UDim2.new(1, -286, 0, 16), Parent = qtyRow })
+local singleBtn = UI.button("Single craft", nil, { Position = UDim2.fromOffset(0, 470), Size = UDim2.new(0.5, -6, 0, 52), Parent = right }, "primary")
+local bulkBtn = UI.button("Bulk craft", nil, { Position = UDim2.new(0.5, 6, 0, 470), Size = UDim2.new(0.5, -6, 0, 52), Parent = right }, "primary")
+local actionNote = UI.text("Small", "", { Position = UDim2.fromOffset(0, 530), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextColor3 = UI.Color.Danger, Parent = right })
+local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0, 580), Size = UDim2.new(1, 0, 0, 36), Visible = false, Parent = right })
+
+-- BOTTOM: the bulk queue
+local qTitle = UI.text("Subheading", "No bulk craft running", { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(0.5, 0, 0, 26), Parent = bottom })
+local qInfo = UI.text("Caption", "Pick a recipe, a quantity and press Bulk craft. It runs while you play.", { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(0.6, 0, 0, 16), Parent = bottom })
+local qBar = UI.bar(UI.Color.Accent, 10, { Position = UDim2.fromOffset(16, 64), Size = UDim2.new(0.6, 0, 0, 10), Parent = bottom })
+local qCancel = UI.button("Cancel", nil, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(130, 40), Parent = bottom })
+local qResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -156, 0.5, 0), Size = UDim2.fromOffset(170, 40), Parent = bottom }, "primary")
+
+-- the small tracker while the book is closed
+local tracker = UI.panel({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -170), Size = UDim2.fromOffset(330, 74), Visible = false, Parent = root })
+local tTitle = UI.text("Label", "", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 18), TextColor3 = UI.Color.Ink, TextTruncate = Enum.TextTruncate.AtEnd, Parent = tracker })
+local tInfo = UI.text("Caption", "", { Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 14), Parent = tracker })
+local tBar = UI.bar(UI.Color.Accent, 6, { Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -24, 0, 6), Parent = tracker })
+local tResume = UI.button("Resume queue", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(130, 26), Visible = false, Parent = tracker }, "primary")
+
+---------------------------------------------------------------------------
+-- Book contents
+---------------------------------------------------------------------------
+local sel = { skill = "Crafting", recipe = nil, gem = nil, qty = 1, filter = "all", query = "" }
+local FILTERS = { { "craftable", "Craftable now" }, { "missing", "Missing materials" }, { "all", "All known" } }
+local filterBtns = {}
+
+local function stationOk(rec) return station.kind ~= nil and table.find(rec.stations, station.kind) ~= nil end
+local function maxCraftable(rec, gem)
+	local n = math.huge
+	for id, need in pairs(Recipes.inputs(rec, gem)) do n = math.min(n, math.floor(have(id) / need)) end
+	return n == math.huge and 0 or n
+end
+local function statsText(d)
+	if not d then return "" end
+	local parts = {}
+	local stats = d.stats or (d.craft and d.craft.item) or {}
+	for _, k in ipairs({ "Damage", "Armor", "Poise", "Ward", "Health", "Resolve", "Speed", "Durability", "Magic" }) do
+		if stats[k] then table.insert(parts, ("%s %s"):format(k, tostring(stats[k]))) end
+	end
+	if d.use and d.use.heal then table.insert(parts, "Heals " .. d.use.heal) end
+	if d.capacity then table.insert(parts, "+" .. d.capacity .. " carry") end
+	return table.concat(parts, " · ")
+end
+
+local showRecipe -- below
+
+local function rowButton(text, rightText, color, onClick, badge, locked)
+	local b = UI.new("TextButton", { AutoButtonColor = false, Size = UDim2.new(1, -8, 0, 38), BackgroundColor3 = UI.Color.Panel2,
+		BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "", Selectable = true, Parent = listFrame })
+	UI.corner(b)
+	local s = UI.stroke(b, UI.Color.Line, 1, 0.3)
+	UI.text("Body", text, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0), TextColor3 = color or UI.Color.Ink,
+		TextTruncate = Enum.TextTruncate.AtEnd, FontFace = locked and UI.Font.BodyItalic or UI.Font.Body, Parent = b })
+	UI.text("Caption", rightText or "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(90, 38),
+		TextXAlignment = Enum.TextXAlignment.Right, Parent = b })
+	if badge then
+		local nb = UI.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -150, 0.5, 0), Size = UDim2.fromOffset(40, 18), BackgroundColor3 = UI.Color.Accent, BorderSizePixel = 0, Parent = b })
+		UI.corner(nb, 9)
+		UI.text("Caption", "New", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.Bg, Parent = nb })
+	end
+	b.MouseEnter:Connect(function() s.Color = UI.Color.LineHi end)
+	b.MouseLeave:Connect(function() s.Color = UI.Color.Line end)
+	b.SelectionGained:Connect(function() s.Color = UI.Color.Accent end)
+	b.SelectionLost:Connect(function() s.Color = UI.Color.Line end)
+	if onClick then b.Activated:Connect(onClick) end
+	return b, s
+end
+
+local function header(text)
+	UI.text("Caption", text, { Size = UDim2.new(1, 0, 0, 24), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = listFrame })
+end
+
+local rowsByRecipe = {}
+local function buildList()
+	clear(listFrame)
+	rowsByRecipe = {}
+	local q = string.lower(sel.query)
+	local order = sel.skill == "Crafting" and R.CraftingCategoryOrder or R.SmithingCategoryOrder
+	local cats = {}
+	for _, rec in ipairs(Recipes.forSkill(sel.skill)) do
+		cats[rec.category] = cats[rec.category] or {}
+		table.insert(cats[rec.category], rec)
+	end
+	local lvl = level(sel.skill)
+	local firstRow
+	for _, cat in ipairs(order) do
+		local recs = cats[cat]
+		if recs then
+			local shown = {}
+			for _, rec in ipairs(recs) do
+				local known = book.known[rec.id] == true
+				local name = Recipes.itemName(Recipes.previewId(rec))
+				local match = q == "" or (known and string.find(string.lower(name), q, 1, true) ~= nil)
+				local can = known and maxCraftable(rec) > 0
+				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and lvl >= rec.levelReq) or (sel.filter == "missing" and known and not can))
+				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
+			end
+			if #shown > 0 then
+				header(cat)
+				for _, e in ipairs(shown) do
+					local b
+					if e.known then
+						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or Color3.fromHex("#c9b9a0"))
+						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
+							function() showRecipe(e.rec) end, book.new[e.rec.id] == true)
+					else
+						-- undiscovered: a silhouette and a one-line hint of where it comes from
+						b = rowButton("??? · " .. Recipes.hint(e.rec), "lvl " .. e.rec.levelReq, UI.Color.Muted, function() showRecipe(e.rec) end, false, true)
+					end
+					rowsByRecipe[e.rec.id] = b
+					firstRow = firstRow or b
+				end
+			end
+		end
+	end
+	if not firstRow then
+		UI.text("Small", sel.filter == "craftable" and "Nothing you can make right now." or "No recipes match.", { Size = UDim2.new(1, 0, 0, 30), TextColor3 = UI.Color.Muted, Parent = listFrame })
+	end
+	return firstRow
+end
+
+local function setFilter(f)
+	sel.filter = f
+	for id, b in pairs(filterBtns) do b.Label.TextColor3 = id == f and UI.Color.Accent or UI.Color.Muted end
+	buildList()
+end
+for i, f in ipairs(FILTERS) do
+	local b = UI.button(f[2], function() setFilter(f[1]) end, { Size = UDim2.fromOffset(i == 3 and 104 or 132, 28), LayoutOrder = i, Parent = filters })
+	filterBtns[f[1]] = b
+end
+search:GetPropertyChangedSignal("Text"):Connect(function()
+	sel.query = search.Text
+	buildList()
+end)
+
+local function setOdds(rec, gem)
+	clear(oddsBar)
+	if not rec.graded then
+		gradeSingle.Text = "Not graded: every craft makes the same " .. Recipes.itemName(rec.outputItem):lower() .. "."
+		oddsText.Text = ""
+		return
+	end
+	local lvl = level(rec.skill)
+	local lo, hi = Recipes.gradeRange(rec, lvl, gem)
+	gradeSingle.Text = ("Single craft: <font color='#%s'>%s</font> to <font color='#%s'>%s</font>, by your minigame score"):format(
+		gradeColor(lo):ToHex(), lo, gradeColor(hi):ToHex(), hi)
+	local odds = Recipes.bulkOdds(rec, lvl, gem)
+	local parts = {}
+	for i, g in ipairs(G.Order) do
+		local p = odds[g] or 0
+		if p > 0.0005 then
+			UI.new("Frame", { Size = UDim2.fromScale(p, 1), BackgroundColor3 = gradeColor(g), BorderSizePixel = 0, LayoutOrder = i, Parent = oddsBar })
+			table.insert(parts, ("%s %d%%"):format(g, math.floor(p * 100 + 0.5)))
+		end
+	end
+	oddsText.Text = "Bulk: " .. table.concat(parts, " · ") .. " · Mythic only from single craft"
+end
+
+local qtyMaxN = 1
+local function setQty(n)
+	sel.qty = math.clamp(math.floor(tonumber(n) or 1), 1, math.max(1, math.min(qtyMaxN, R.Bulk.MaxQuantity)))
+	qtyBox.Text = tostring(sel.qty)
+end
+
+showRecipe = function(rec)
+	sel.recipe = rec
+	if sel.gem and not Recipes.gemAllowed(rec, sel.gem) then sel.gem = nil end
+	local known = book.known[rec.id] == true
+	local gem = sel.gem
+	local outId = Recipes.previewId(rec, gem)
+	local d = def(outId)
+	clear(matsList)
+	clear(gemRow)
+	actionNote.Text = ""
+	if not known then
+		preview:set(outId)
+		preview:reveal(1)
+		for _, e in ipairs(preview.parts) do e.part.Color = Color3.fromHex("#1e1a16") end -- a silhouette
+		itemName.Text = "???"
+		itemCaption.Text = string.upper(rec.skill .. " · level " .. rec.levelReq)
+		itemStats.Text = Recipes.hint(rec) .. "."
+		gradeSingle.Text, oddsText.Text = "", ""
+		clear(oddsBar)
+		info.Text = "You haven't learned this recipe yet."
+		singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = false, false, false
+		matsTitle.Visible = false
+		return
+	end
+	matsTitle.Visible = true
+	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = true, true, true
+	if book.new[rec.id] then
+		book.new[rec.id] = nil
+		task.spawn(function() craftRemote:InvokeServer("BookSeen", rec.id) end)
+	end
+	preview:set(outId)
+	preview:reveal(1)
+	itemName.Text = (d and d.name or outId):gsub("^Common ", "") .. (rec.outputQty > 1 and (" ×" .. rec.outputQty) or "")
+	local rar = d and UI.Rarity[d.rarity or "common"]
+	itemName.TextColor3 = rar and rar.color or UI.Color.Ink
+	itemCaption.Text = string.upper(("%s · %s%s"):format(rec.skill, rec.category, rec.locked and " · special station only" or ""))
+	itemStats.Text = statsText(d)
+	setOdds(rec, gem)
+	-- materials
+	local inputs = Recipes.inputs(rec, gem)
+	local ids = {}
+	for id in pairs(inputs) do table.insert(ids, id) end
+	table.sort(ids)
+	local missing = false
+	for _, id in ipairs(ids) do
+		local need, got = inputs[id], have(id)
+		if got < need then missing = true end
+		local row = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = matsList })
+		local ic = UI.new("Frame", { Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, Parent = row })
+		local md = def(id)
+		if md then UI.itemIcon(md, ic) end
+		UI.text("Body", md and md.name or id, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -140, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
+		UI.text("Number", ("%d / %d"):format(got, need), { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(100, 30),
+			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = got >= need and UI.Color.Accent2 or UI.Color.Danger, Parent = row })
+	end
+	-- info
+	local lvl = level(rec.skill)
+	local req = Recipes.levelReq(rec, gem)
+	local xp = Recipes.xp(rec, gem)
+	local diff = Recipes.difficulty(rec, lvl, gem)
+	local secs = Recipes.minigameSeconds(rec, lvl, gem)
+	local mg = rec.minigame == "rhythm" and "rhythm minigame" or (rec.minigame == "smelt" and "heat and quench" or (rec.minigame == "jewel" and "setting taps" or "heat, hammer, quench"))
+	local st = C.Smithing.Stations[rec.station]
+	info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
+		(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * R.Bulk.XPShare + 0.5),
+		mg, secs, diff, rec.baseCraftTime, (st and st.name or rec.station):lower())
+	-- gem sockets (rings and amulets)
+	if rec.gems then
+		UI.text("Caption", "Set a gem (optional; you must know how to cut it)", { Size = UDim2.new(1, 0, 0, 16), Parent = gemRow })
+		local opts = { { "None", nil } }
+		for _, g in ipairs({ "Amethyst", "Sapphire", "Emerald", "Ruby", "Diamond" }) do
+			if book.known["Smithing:Gem_" .. g] then table.insert(opts, { g, g }) end
+		end
+		for i, o in ipairs(opts) do
+			local b = UI.button(o[1], function() sel.gem = o[2] showRecipe(rec) end,
+				{ Position = UDim2.fromOffset((i - 1) * 88, 22), Size = UDim2.fromOffset(84, 30), Parent = gemRow })
+			if o[2] == gem then UI.stroke(b, UI.Color.Accent, 2) end
+		end
+	end
+	-- quantity and buttons
+	qtyMaxN = math.max(1, maxCraftable(rec, gem))
+	setQty(sel.qty)
+	qtyNote.Text = ("You can make %d"):format(maxCraftable(rec, gem))
+	local why
+	if not stationOk(rec) then
+		why = rec.locked and ("Only at the %s."):format(st and st.name or rec.station) or ("Made at a %s."):format((st and st.name or rec.station):lower())
+	elseif lvl < req then why = ("You need %s %d."):format(rec.skill, req)
+	elseif missing then why = "You're missing materials." end
+	actionNote.Text = why or ""
+	local can = why == nil
+	for _, b in ipairs({ singleBtn, bulkBtn }) do
+		b.Label.TextColor3 = can and UI.Color.Accent or UI.Color.Muted
+		b.AutoButtonColor = false
+	end
+	if queue and queue.state == "running" then bulkBtn.Label.TextColor3 = UI.Color.Muted end
+	local row = rowsByRecipe[rec.id]
+	for _, r in pairs(rowsByRecipe) do
+		local s = r:FindFirstChildOfClass("UIStroke")
+		if s then s.Color = UI.Color.Line s.Thickness = 1 end
+	end
+	if row then
+		local s = row:FindFirstChildOfClass("UIStroke")
+		if s then s.Color = UI.Color.Accent s.Thickness = 1.5 end
+	end
+end
+
+local function refreshBox()
+	local n = station.kind and boxes[station.kind] or 0
+	boxBtn.Visible = (n or 0) > 0
+	boxBtn.Label.Text = string.upper(("Collection box (%d)"):format(n or 0))
+end
+
+local function showSkill(skill)
+	sel.skill = skill
+	clear(tabs)
+	for i, s in ipairs(R.Skills) do
+		local b = UI.button(("%s %d"):format(s, level(s)), function() showSkill(s) end, { Size = UDim2.fromOffset(190, 32), LayoutOrder = i, Parent = tabs })
+		b.Label.TextColor3 = s == skill and UI.Color.Accent or UI.Color.Muted
+	end
+	local first = buildList()
+	local pick = sel.recipe and sel.recipe.skill == skill and sel.recipe or nil
+	if not pick then
+		for _, rec in ipairs(Recipes.forSkill(skill)) do
+			if book.known[rec.id] and stationOk(rec) then pick = rec break end
+		end
+	end
+	if pick then showRecipe(pick) end
+	if UI.isGamepad() and first then GuiService.SelectedObject = first end
+end
+
+---------------------------------------------------------------------------
+-- Bulk queue panel
+---------------------------------------------------------------------------
+local function queueLine(q)
+	if not q then return "No bulk craft running", "" end
+	local left = q.total - q.done
+	local words = { running = "Crafting", paused = "Paused", stopped = "Stopped", done = "Finished" }
+	local reason = ({ afk = "you were idle", materials = "out of materials", leave = "you left", cancel = "cancelled", level = "level too low" })[q.reason or ""]
+	local t1 = ("%s: %s"):format(words[q.state] or q.state, q.item or "?")
+	local g = {}
+	for _, gname in ipairs(G.Order) do
+		if q.grades and q.grades[gname] then table.insert(g, ("%d %s"):format(q.grades[gname], gname)) end
+	end
+	local t2 = ("%d of %d done · %d left%s%s"):format(q.done, q.total, left, reason and (" · " .. reason) or "", #g > 0 and (" · " .. table.concat(g, ", ")) or "")
+	if (q.boxed or 0) > 0 then t2 ..= (" · %d in the collection box"):format(q.boxed) end
+	return t1, t2
+end
+
+local curStart, curDur = 0, 1
+local function refreshQueue()
+	local t1, t2 = queueLine(queue)
+	qTitle.Text, qInfo.Text = t1, t2
+	tTitle.Text, tInfo.Text = t1, t2
+	local running = queue and queue.state == "running"
+	qCancel.Visible = queue ~= nil and queue.state ~= "done"
+	qCancel.Label.Text = running and "CANCEL" or "CLEAR"
+	qResume.Visible = queue ~= nil and queue.state == "paused"
+	tResume.Visible = qResume.Visible
+	tracker.Visible = not win.Visible and queue ~= nil and queue.state ~= "done"
+	if queue and queue.cur then
+		curStart, curDur = os.clock() - (queue.cur.elapsed or 0), math.max(0.1, queue.cur.dur or 1)
+	elseif not running then
+		qBar.set(queue and queue.state == "done" and 1 or 0)
+		tBar.set(0)
+	end
+	if queue and queue.state == "done" then
+		task.delay(6, function()
+			if queue and queue.state == "done" and not win.Visible then tracker.Visible = false end
+		end)
+	end
+end
+RunService.Heartbeat:Connect(function()
+	if queue and queue.state == "running" and queue.cur then
+		local f = math.clamp((os.clock() - curStart) / curDur, 0, 1)
+		qBar.set(f)
+		tBar.set(f)
+	end
+end)
+
+qCancel.Activated:Connect(function()
+	if queue and queue.state == "running" then
+		local ok, left = craftRemote:InvokeServer("BulkCancel")
+		if ok then toast("Bulk craft cancelled", ("%d unstarted item%s refunded."):format(left or 0, left == 1 and "" or "s"), UI.Color.Ink) end
+	else
+		craftRemote:InvokeServer("BulkClear")
+	end
+	queue = nil
+	refreshQueue()
+end)
+local function resume()
+	local ok, res = craftRemote:InvokeServer("BulkResume")
+	if ok then queue = res refreshQueue() else toast(res or "Can't resume.", nil, UI.Color.Danger) end
+end
+qResume.Activated:Connect(resume)
+tResume.Activated:Connect(resume)
+
+---------------------------------------------------------------------------
+-- Single craft: the minigame, the end screen and the grade reveal
+---------------------------------------------------------------------------
+local busy = false
+local endScreen = UI.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 520), Visible = false, Parent = root })
+local function reveal(res, rec)
+	clear(endScreen)
+	endScreen.Visible = true
+	UI.setOverlay("CraftBookResult", true)
+	local reduce = UI.Settings.ReduceFlashing
+	local d = def(res.id)
+	UI.text("Title", rec.minigame == "rhythm" and "Finished" or "Forged", { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 44), Parent = endScreen })
+	local lines = {}
+	table.insert(lines, ("Score  %d"):format(res.score or 0))
+	if res.accuracy then
+		table.insert(lines, ("Accuracy  %.2f%%"):format(res.accuracy * 100))
+		table.insert(lines, ("Max combo  %d / %d"):format(res.maxCombo or 0, res.notes or 0))
+		if res.counts then
+			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
+		end
+	elseif res.parts then
+		local p = res.parts
+		local t = {}
+		if p.heat then table.insert(t, ("Heat %d%%"):format(p.heat * 100)) end
+		if p.hammer then table.insert(t, ("Hammer %d%%"):format(p.hammer * 100)) end
+		if p.quench then table.insert(t, ("Quench %d%%"):format(p.quench * 100)) end
+		table.insert(lines, table.concat(t, " · "))
+	end
+	local stats = UI.text("Body", "", { Position = UDim2.fromOffset(24, 70), Size = UDim2.new(1, -48, 0, 110), TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, Parent = endScreen })
+	-- count the lines in one by one
+	task.spawn(function()
+		for i = 1, #lines do
+			stats.Text = table.concat(lines, "\n", 1, i)
+			sound(R.Sounds.Hit, 1 + i * 0.1, 0.25)
+			task.wait(0.25)
+		end
+	end)
+	local pv = ItemPreview.viewport(endScreen, { position = UDim2.fromOffset(24, 186), size = UDim2.new(1, -48, 0, 200) })
+	pv:set(res.id)
+	local gradeText = UI.text("Hero", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(560, 80),
+		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
+	local nameText = UI.text("Subheading", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 462), Size = UDim2.fromOffset(560, 24),
+		TextXAlignment = Enum.TextXAlignment.Center, Parent = endScreen })
+	task.delay(0.25 * #lines + 0.4, function()
+		local g = res.grade
+		local idx = g and table.find(G.Order, g) or 2
+		gradeText.Text = g or "Made"
+		gradeText.TextColor3 = gradeColor(g)
+		gradeText.TextSize = 140
+		UI.tween(gradeText, 0.35, { TextSize = 72 }, Enum.EasingStyle.Back)
+		nameText.Text = (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
+		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
+		-- bigger celebration for higher grades
+		local bursts = reduce and 0 or math.max(0, idx - 2)
+		for b = 1, bursts do
+			task.delay(b * 0.15, function()
+				for _ = 1, 14 do
+					local dot = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(8, 8),
+						BackgroundColor3 = gradeColor(g), BorderSizePixel = 0, Parent = endScreen })
+					UI.corner(dot, 4)
+					local a = math.random() * math.pi * 2
+					local r = 120 + math.random() * 160 * (idx / 6)
+					UI.tween(dot, 0.8, { Position = UDim2.new(0.5, math.cos(a) * r, 0, 420 + math.sin(a) * r * 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+					Debris:AddItem(dot, 0.85)
+				end
+				sound(R.Sounds.Hit, 1.5 + b * 0.15, 0.2)
+			end)
+		end
+		if g == "Mythic" and not reduce then
+			local ray = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 420), Size = UDim2.fromOffset(600, 8),
+				BackgroundColor3 = gradeColor(g), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 0, Parent = endScreen })
+			UI.tween(ray, 2.5, { Rotation = 360, BackgroundTransparency = 1 })
+			Debris:AddItem(ray, 2.6)
+		end
+	end)
+	local okBtn = UI.button("Continue", nil, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(200, 38), Parent = endScreen }, "primary")
+	local doneEv = Instance.new("BindableEvent")
+	okBtn.Activated:Connect(function() doneEv:Fire() end)
+	if UI.isGamepad() then task.delay(0.6, function() GuiService.SelectedObject = okBtn end) end
+	task.delay(12, function() doneEv:Fire() end)
+	doneEv.Event:Wait()
+	pv:destroy()
+	endScreen.Visible = false
+	UI.setOverlay("CraftBookResult", false)
+end
+
+local openBook -- below
+local function singleCraft()
+	local rec, gem = sel.recipe, sel.gem
+	if busy or not rec or not station.part then return end
+	busy = true
+	local part = station.part
+	local ok, info = craftRemote:InvokeServer("CraftBegin", part, rec.id, gem)
+	if not ok then
+		actionNote.Text = info or "Can't craft that."
+		busy = false
+		return
+	end
+	win.Visible = false
+	UI.setOverlay("CraftBook", false)
+	local inputs
+	if info.minigame == "rhythm" then
+		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
+		inputs = RhythmGame.play({
+			parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Crafting · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
+			steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
+		})
+	else
+		local fc = player:WaitForChild("PlayerScripts"):FindFirstChild("ForgeClient")
+		local fr = fc and fc:FindFirstChild("ForgeRun")
+		if fr then inputs = fr:Invoke(info, part) end
+	end
+	if not inputs then
+		craftRemote:InvokeServer("CraftCancel")
+		busy = false
+		openBook(part, station.kind)
+		return
+	end
+	local okF, res = craftRemote:InvokeServer("CraftFinish", inputs)
+	if okF and type(res) == "table" then
+		reveal(res, rec)
+	else
+		toast(res or "The work was spoiled.", nil, UI.Color.Danger, 5)
+	end
+	busy = false
+	if station.part == part then openBook(part, station.kind) end
+end
+
+local function bulkCraft()
+	local rec, gem = sel.recipe, sel.gem
+	if not rec or not station.part then return end
+	local ok, res = craftRemote:InvokeServer("BulkStart", station.part, rec.id, gem, sel.qty)
+	if ok then
+		queue = res
+		refreshQueue()
+		toast("Bulk craft started", ("%d × %s. It keeps going while you play; it stops if you leave or go idle."):format(res.total, res.item or ""), UI.Color.Accent)
+	else
+		actionNote.Text = res or "Can't start that."
+	end
+end
+singleBtn.Activated:Connect(function() task.spawn(singleCraft) end)
+bulkBtn.Activated:Connect(bulkCraft)
+qtyMinus.Activated:Connect(function() setQty(sel.qty - 1) end)
+qtyPlus.Activated:Connect(function() setQty(sel.qty + 1) end)
+qtyMax.Activated:Connect(function() setQty(qtyMaxN) end)
+qtyBox.FocusLost:Connect(function() setQty(qtyBox.Text) end)
+boxBtn.Activated:Connect(function()
+	local ok, res = craftRemote:InvokeServer("BoxCollect", station.part)
+	if ok then toast(("Collected %d item%s"):format(res, res == 1 and "" or "s"), nil, UI.Color.Accent2) else toast(res or "Nothing to collect.", nil, UI.Color.Danger) end
+	fetch()
+	refreshBox()
+end)
+
+local function refreshFlashBtn()
+	flashBtn.Label.Text = UI.Settings.ReduceFlashing and "REDUCE FLASHING: ON" or "REDUCE FLASHING: OFF"
+end
+flashBtn.Activated:Connect(function()
+	UI.setSetting("ReduceFlashing", not UI.Settings.ReduceFlashing)
+	refreshFlashBtn()
+end)
+
+---------------------------------------------------------------------------
+-- Open / close
+---------------------------------------------------------------------------
+local function close()
+	win.Visible = false
+	UI.setOverlay("CraftBook", false)
+	station.part, station.kind = nil, nil
+	refreshQueue()
+end
+closeBtn.Activated:Connect(close)
+
+openBook = function(part, kind)
+	station.part, station.kind = part, kind
+	fetch()
+	local st = C.Smithing.Stations[kind]
+	title.Text = st and st.name or kind
+	sub.Text = string.upper(("%s %d · %d gold"):format(R.StationSkill[kind] or "Crafting", level(R.StationSkill[kind] or "Crafting"), player:GetAttribute("Gold") or 0))
+	win.Visible = true
+	UI.setOverlay("CraftBook", true)
+	refreshFlashBtn()
+	setFilter(sel.filter)
+	refreshBox()
+	refreshQueue()
+	rotateHint.Text = UI.isGamepad() and "Right stick to rotate" or "Drag to rotate"
+	local skill = R.StationSkill[kind] or "Crafting"
+	if sel.recipe and not table.find(sel.recipe.stations, kind) then sel.recipe = nil end
+	showSkill(skill)
+end
+
+onInventory = function()
+	if win.Visible and sel.recipe then showRecipe(sel.recipe) end
+end
+
+---------------------------------------------------------------------------
+-- NPC teacher dialogue
+---------------------------------------------------------------------------
+local dialog = UI.panel({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(720, 210), Visible = false, Parent = root })
+local function showDialogue(res)
+	clear(dialog)
+	dialog.Visible = true
+	UI.text("Heading", res.name, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 30), Parent = dialog })
+	UI.text("Caption", res.title or "", { Position = UDim2.fromOffset(20, 42), Size = UDim2.new(1, -40, 0, 14), Parent = dialog })
+	local body = table.concat(res.lines or {}, "\n")
+	for _, m in ipairs(res.missing or {}) do
+		local rec = Recipes.get(m.recipe)
+		body ..= ("\n<font color='#9b8e76'>Later: %s (needs %s)</font>"):format(rec and Recipes.itemName(Recipes.previewId(rec)) or m.recipe, m.need)
+	end
+	UI.text("Body", body, { Position = UDim2.fromOffset(20, 62), Size = UDim2.new(1, -40, 0, 100), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = dialog })
+	local b = UI.button("Farewell", function() dialog.Visible = false end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = UDim2.fromOffset(140, 34), Parent = dialog })
+	if UI.isGamepad() then GuiService.SelectedObject = b end
+	task.delay(15, function() dialog.Visible = false end)
+end
+
+---------------------------------------------------------------------------
+-- Server events
+---------------------------------------------------------------------------
+craftEvent.OnClientEvent:Connect(function(kind, a, b, c)
+	if kind == "OpenStation" then
+		if R.StationSkill[b] then openBook(a, b) end
+	elseif kind == "RecipesLearned" then
+		for _, rid in ipairs(a or {}) do book.known[rid] = true book.new[rid] = true end
+		toast(#a == 1 and "New recipe learned" or ("%d new recipes learned"):format(#a), (c and (c .. ": ") or "") .. (b or ""), UI.Color.Accent, 5)
+		sound(R.Unlock.ToastSound, 1.2, 0.6)
+		if win.Visible then buildList() end
+	elseif kind == "BulkState" then
+		queue = a
+		refreshQueue()
+		if win.Visible and sel.recipe then showRecipe(sel.recipe) end
+	elseif kind == "BulkItem" then
+		local d = def(a)
+		local t = UI.text("Label", "+ " .. (d and d.name or a), { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -250), Size = UDim2.fromOffset(330, 18),
+			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = gradeColor(b), Parent = root })
+		UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 1, -290), TextTransparency = 1 })
+		Debris:AddItem(t, 1.7)
+	elseif kind == "AfkWarn" then
+		toast("Bulk crafting stops soon — you're idle", ("Move or press anything within %d s to keep it going."):format(a or 120), UI.Color.Danger, 8)
+		sound(R.Sounds.Warn, 0.7, 0.8)
+	elseif kind == "AfkStopped" then
+		toast("Bulk crafting stopped", "You were idle. Everything is saved; press Resume queue when you're back.", UI.Color.Danger, 10)
+		sound(R.Sounds.Warn, 0.5, 0.8)
+	elseif kind == "Dialogue" then
+		showDialogue(a)
+	end
+end)
+
+-- walk away or press B / Escape: close
+RunService.Heartbeat:Connect(function()
+	if win.Visible and station.part then
+		local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not r or (r.Position - station.part.Position).Magnitude > 16 then close() end
+	end
+end)
+UserInputService.InputBegan:Connect(function(input)
+	if win.Visible and not busy and (input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.Escape) then close() end
+	-- gamepad: shoulder buttons switch skill tabs
+	if win.Visible and (input.KeyCode == Enum.KeyCode.ButtonL1 or input.KeyCode == Enum.KeyCode.ButtonR1) then
+		local i = table.find(R.Skills, sel.skill) or 1
+		i = (i + (input.KeyCode == Enum.KeyCode.ButtonR1 and 1 or -1) - 1) % #R.Skills + 1
+		showSkill(R.Skills[i])
+	end
+end)
+-- gamepad: right stick rotates the preview
+RunService.RenderStepped:Connect(function(dt)
+	if not (win.Visible and UI.isGamepad()) then return end
+	for _, st in ipairs(UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1)) do
+		if st.KeyCode == Enum.KeyCode.Thumbstick2 and st.Position.Magnitude > 0.2 then
+			preview:rotate(st.Position.X * dt * 160, -st.Position.Y * dt * 80)
+			preview.spinPause = os.clock() + 2
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- AFK heartbeat: the time since this client's last input, every few seconds.
+-- (Bulk crafting stops at the cutoff; nothing here ever counts as input.)
+---------------------------------------------------------------------------
+local lastInput = os.clock()
+UserInputService.InputBegan:Connect(function() lastInput = os.clock() end)
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Gamepad1
+		or input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseWheel then
+		lastInput = os.clock()
+	end
+end)
+task.spawn(function()
+	while true do
+		task.wait(R.Bulk.HeartbeatSeconds)
+		craftEvent:FireServer("Activity", os.clock() - lastInput)
+	end
+end)
+
+-- a queue from before this script loaded (respawn, rejoin into the same server)
+task.delay(3, function()
+	local ok = pcall(fetch)
+	if ok then refreshQueue() end
+end)
+]==========])
 
 ---------------------------------------------------------------------------
 -- Patches
 ---------------------------------------------------------------------------
 local MARK = "[ElysiumCraft]"
 
-local function patch(script, label, edits, append)
+local function patch(script, label, edits, append, mark)
+	mark = mark or MARK
 	if not script then
 		table.insert(report, label .. " missing: NOT patched")
 		return false
 	end
-	if script.Source:find(MARK, 1, true) then
+	if script.Source:find(mark, 1, true) then
 		table.insert(report, label .. " already patched")
 		return true
 	end
@@ -7381,5 +11241,36 @@ patch(RS:FindFirstChild("ElysiumUI"), "ElysiumUI", {
 ]],
 	},
 })
+
+---------------------------------------------------------------------------
+-- Crafting framework patches (marked [ElysiumRecipe]; independent of the ones above)
+---------------------------------------------------------------------------
+local RMARK = "[ElysiumRecipe]"
+patch(RS:FindFirstChild("ItemData"), "ItemData (recipes)", {
+	{
+		"require(data).install(Items, okE and EQ and EQ.Items or nil)",
+		"require(data).install(Items, okE and EQ and EQ.Items or nil)\n"
+			.. "\t\t-- [ElysiumRecipe] recipe scrolls and graded crafted items (WayfarerHood@Fine)\n"
+			.. "\t\tlocal rec = craftFolder:FindFirstChild(\"Recipes\")\n"
+			.. "\t\tif rec then require(rec).install(Items) end",
+	},
+}, nil, RMARK)
+patch(SSS:FindFirstChild("GameServer"), "GameServer (recipes)", {
+	{
+		'local CRAFT = require(game:GetService("ServerScriptService"):WaitForChild("CraftService"))\n',
+		'local CRAFT = require(game:GetService("ServerScriptService"):WaitForChild("CraftService"))\n'
+			.. '-- [ElysiumRecipe] recipe book: scrolls, component discovery\n'
+			.. 'local RECIPES = require(game:GetService("ServerScriptService"):WaitForChild("RecipeService"))\n',
+	},
+	{
+		"\tapplyCarry(player)\nend\n\nlocal function notify(",
+		"\tapplyCarry(player)\n\tRECIPES.onInventory(player, c) -- [ElysiumRecipe] first time an item is obtained\nend\n\nlocal function notify(",
+	},
+	{
+		"\tif EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]\n",
+		"\tif EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]\n"
+			.. "\tif def.scroll then RECIPES.useScroll(player, list, i) return end -- [ElysiumRecipe] read a recipe scroll\n",
+	},
+}, nil, RMARK)
 
 return table.concat(report, "\n")
