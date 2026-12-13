@@ -356,6 +356,7 @@ def paint(name: str, out: Path) -> None:
     save(color_map(p), out / f"{name}_Color.png")
     save(normal_map(p.height), out / f"{name}_Normal.png")
     save(p.roughness, out / f"{name}_Roughness.png")
+    save(p.height, out / f"{name}_Height.png")  # source for bump when a mesh bakes its own maps
 
 
 def main() -> None:
