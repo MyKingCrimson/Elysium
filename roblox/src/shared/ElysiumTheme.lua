@@ -212,6 +212,17 @@ UI.Image = {
 	SealMark = "rbxassetid://96291764794519", -- vvh-seal-mark-dark: the small mark in a menu corner
 }
 
+-- World tone A (owner's choice, Dec 13): every world part colour is pulled
+-- towards ink and vellum. Applied once to the place by
+-- install/apply_world_tone.lua; new world content uses the same numbers.
+UI.WorldTone = {
+	Saturation = 0.55, -- share of the original saturation that is kept
+	Value = 0.9, -- share of the original brightness that is kept
+	Warm = 0.25, -- blend towards the neutral ramp below
+	Low = Color3.fromRGB(20, 17, 15), -- dark end of the ramp
+	High = Color3.fromRGB(233, 227, 217), -- light end of the ramp
+}
+
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 -- damage number): the style's font and size, ink, and the 1px world halo.
 function UI.worldLabel(label: TextLabel, kind: string?): TextLabel
