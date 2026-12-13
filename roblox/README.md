@@ -381,7 +381,9 @@ at once), `SetWetness:Invoke(1)`.
 
 F2 opens it for admins only: anyone in Studio, the place owner (or rank 254+ in the
 owning group), and the user ids in `ADMINS` at the top of AdminServer. The server
-checks every request. Tabs: Items, Hidden (any item by id, forged-item builder,
+checks every request. Tabs: Items, Crafting (every forged tool, weapon and armour per
+type and metal, plus ores, bars, gems and components, read from the game data so new
+craftables appear on their own), Hidden (any item by id, forged-item builder,
 items marked `hidden`), Currency (Gold, Silver Marks, Path Coins), Horses,
 Rewards (never-rolled boss mounts such as the Primordial Steed; pets once a
 `PetData` module and `GrantPet` hook exist), NPCs (training dummy, punching bag,

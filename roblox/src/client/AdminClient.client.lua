@@ -173,7 +173,7 @@ local window = UI.panel({
 	Name = "Window",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(860, 600),
+	Size = UDim2.fromOffset(900, 620),
 	Parent = root,
 })
 -- frees the mouse while the menu is open, even in first person
@@ -278,7 +278,7 @@ local function build()
 	local _ = hint
 
 	-- Horses --------------------------------------------------------------
-	local horses = addTab("Horses", 4)
+	local horses = addTab("Horses", 5)
 	local hscroll = scroller(horses, { Size = UDim2.fromScale(1, 1) })
 	local top = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, hscroll)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, top)
@@ -315,8 +315,73 @@ local function build()
 		}, 10 + i)
 	end
 
+	-- Crafting: every craftable, built from the game data ---------------
+	-- (forged tools, weapons and armour per type and metal, then ores, bars,
+	-- gems, components and any other item with a craft table)
+	if cat.crafting and (#cat.crafting.forged > 0 or #cat.crafting.items > 0) then
+		local cr = cat.crafting
+		local craftTab = addTab("Crafting", 2)
+		local csearch = textBox(craftTab, "Search craftables…", 240)
+		local craftCount = countBox(craftTab, 256, 0)
+		local gradeOpts, gemOpts = {}, { { id = "none", name = "No gem" } }
+		for _, g in ipairs(cr.grades) do table.insert(gradeOpts, { id = g, name = g }) end
+		for _, g in ipairs(cr.gems) do table.insert(gemOpts, { id = g.id, name = g.name }) end
+		local opts = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, craftTab)
+		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, opts)
+		local getGrade = chipRow(opts, "Grade (forged items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
+		local getGem = chipRow(opts, "Gem (rings and amulets)", gemOpts, "none", 2)
+		local clist = scroller(craftTab, { Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 1, -150) })
+		local crows, headers = {}, {}
+		local order = 0
+		local function header(text)
+			order += 1
+			local h = label(string.upper(text), 12, C.Muted, UI.Font.LabelBold, clist, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
+			headers[h] = {}
+			return h
+		end
+		local function plural(s) return (s:sub(-1) == "s" or s:sub(-1) == "x") and s or s .. "s" end
+		for _, g in ipairs(cr.forged) do
+			local h = header(plural(g.name) .. "  ·  forged")
+			for _, r in ipairs(g.rows) do
+				order += 1
+				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper("Smithing " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
+					{ text = "Give", variant = "primary", onClick = function()
+						local gem = getGem()
+						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
+						call("GiveItem", id, craftCount())
+					end },
+				}, order)
+				crows[rr] = string.lower(r.name .. " " .. r.base .. " " .. g.name .. " " .. g.kind)
+				table.insert(headers[h], rr)
+			end
+		end
+		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear" }
+		for _, c in ipairs(cr.items) do
+			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
+			for _, r in ipairs(c.rows) do
+				order += 1
+				local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", r.id, craftCount()) end } }
+				if r.stack > 1 then
+					table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", r.id, r.stack) end })
+				end
+				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper(r.id .. (r.stack > 1 and ("  ·  stacks to " .. r.stack) or "")), buttons, order)
+				crows[rr] = string.lower(r.name .. " " .. r.id .. " " .. c.id)
+				table.insert(headers[h], rr)
+			end
+		end
+		csearch:GetPropertyChangedSignal("Text"):Connect(function()
+			local q = string.lower(csearch.Text)
+			for r, key in pairs(crows) do r.Visible = q == "" or string.find(key, q, 1, true) ~= nil end
+			for h, list in pairs(headers) do
+				local any = false
+				for _, r in ipairs(list) do if r.Visible then any = true break end end
+				h.Visible = any
+			end
+		end)
+	end
+
 	-- Hidden: any item by id, forged items, items marked hidden ------------
-	local hiddenTab = addTab("Hidden", 2)
+	local hiddenTab = addTab("Hidden", 3)
 	local hs = scroller(hiddenTab, { Size = UDim2.fromScale(1, 1) })
 	hs:FindFirstChildOfClass("UIListLayout").Padding = UDim.new(0, 8)
 	local function section(text, order)
@@ -369,7 +434,7 @@ local function build()
 	end
 
 	-- Currency -----------------------------------------------------------
-	local cur = addTab("Currency", 3)
+	local cur = addTab("Currency", 4)
 	local cl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, cur)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, cl)
 	if #cat.currencies == 0 then
@@ -403,7 +468,7 @@ local function build()
 	end
 
 	-- Rewards: boss mounts and pets --------------------------------------
-	local rewards = addTab("Rewards", 5)
+	local rewards = addTab("Rewards", 6)
 	local rs = scroller(rewards, { Size = UDim2.fromScale(1, 1) })
 	label("BOSS AND SPECIAL MOUNTS", 12, C.Muted, UI.Font.LabelBold, rs, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 22) })
 	if #cat.bossMounts == 0 then
@@ -427,7 +492,7 @@ local function build()
 	end
 
 	-- NPCs ----------------------------------------------------------------
-	local npcs = addTab("NPCs", 6)
+	local npcs = addTab("NPCs", 7)
 	local ntop = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, npcs)
 	local wOpts = { { id = "random", name = "Any" } }
 	for _, w in ipairs(cat.weapons) do table.insert(wOpts, { id = w, name = w }) end
@@ -450,7 +515,7 @@ local function build()
 	end
 
 	-- Tools ---------------------------------------------------------------
-	local tools = addTab("Tools", 7)
+	local tools = addTab("Tools", 8)
 	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)
 	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tl)
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
