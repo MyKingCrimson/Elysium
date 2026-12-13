@@ -257,7 +257,6 @@ UI.Image = {
 	SealFoil = "", -- vvh-seal-foil-dark: the title screen alone
 	SealMark = "", -- vvh-seal-mark-dark: the small mark in a menu corner
 }
-UI.ImageAspect = { Pip = 0.5, WedgeRule = 12, Tailpiece = 4, Frieze = 16, Corner = 1, Bullet = 1, Seal = 1, SealFoil = 1, SealMark = 1 }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 -- damage number): the style's font and size, ink, and the 1px world halo.
@@ -647,7 +646,7 @@ function UI.panel(props, opts)
 			Position = UDim2.new(0.5, 0, 0, 6),
 			Size = UDim2.new(1, -32, 0, 10),
 			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(160, 10),
+			TileSize = UDim2.fromOffset(19, 10),
 			ZIndex = 2,
 			Parent = p,
 		})
@@ -688,7 +687,7 @@ function UI.divider(props, opts)
 		UI.image("WedgeRule", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(120, 10),
+			Size = UDim2.fromOffset(120, 16),
 			BackgroundColor3 = UI.Color.Surface,
 			Parent = d,
 		}, opts.gold and UI.Color.Gold or nil)

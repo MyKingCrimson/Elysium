@@ -364,7 +364,7 @@ function UI.panel(props, opts)
 			Position = UDim2.new(0.5, 0, 0, 6),
 			Size = UDim2.new(1, -32, 0, 10),
 			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(160, 10),
+			TileSize = UDim2.fromOffset(19, 10),
 			ZIndex = 2,
 			Parent = p,
 		})
@@ -405,7 +405,7 @@ function UI.divider(props, opts)
 		UI.image("WedgeRule", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(120, 10),
+			Size = UDim2.fromOffset(120, 16),
 			BackgroundColor3 = UI.Color.Surface,
 			Parent = d,
 		}, opts.gold and UI.Color.Gold or nil)

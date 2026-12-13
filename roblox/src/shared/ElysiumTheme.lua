@@ -211,7 +211,6 @@ UI.Image = {
 	SealFoil = "", -- vvh-seal-foil-dark: the title screen alone
 	SealMark = "", -- vvh-seal-mark-dark: the small mark in a menu corner
 }
-UI.ImageAspect = { Pip = 0.5, WedgeRule = 12, Tailpiece = 4, Frieze = 16, Corner = 1, Bullet = 1, Seal = 1, SealFoil = 1, SealMark = 1 }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 -- damage number): the style's font and size, ink, and the 1px world halo.
