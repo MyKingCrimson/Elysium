@@ -317,7 +317,7 @@ local function makeKit(ctx)
 			k.block(f, b, l * 1.1 * s, 0, 0, 1.8 * s, 6 * s, 2 * s, col)
 		end
 		k.block(f, b, 0, 6 * s, 0, 5 * s, 6 * s, 2.6 * s, col)
-		k.block(f, b, 0, 12.2 * s, 0, 2.4 * s, 2.6 * s, 2.4 * s, col)
+		k.block(f, b, 0, 12 * s, 0, 2.4 * s, 2.6 * s, 2.4 * s, col) -- head sits on the shoulders (was 0.2*s above them)
 		for a = -1, 1, 2 do
 			local raise = (pose == "raise" and a == 1) and -2.4 or 0
 			k.box(f, b * CF.new(a * 3.3 * s, 9 * s, 0) * CF.Angles(raise, 0, a * 0.12), 1.6 * s, 5.5 * s, 1.6 * s, col)
@@ -722,7 +722,11 @@ function POI.theatre(kit, f, cf, o)
 	kit.block(f, st, 0, 0, 10, r * 0.8, 4, 8, ctx.rgb(110, 70, 50), kit.E.Material.Wood)
 	local curtain = kit.block(f, st, 0, 4, 8.2, r * 0.7, 20, 0.6, o.accent, kit.E.Material.Fabric)
 	curtain.Name = "Curtain"
-	kit.ball(f, cf * CF.new(0, 46, 0), r * 0.9, o.roof)
+	-- a cupola on a drum over the stage house's ridge (the dome used to hang in mid-air over
+	-- the open auditorium, touching nothing)
+	local ridge = st * CF.new(0, 52, 0)
+	kit.disc(f, ridge.X, ridge.Y + 5, ridge.Z, 16, 10, ctx.shade(o.stone, 0.95))
+	kit.ball(f, ridge * CF.new(0, 5, 0), 15, o.roof)
 	return r + 14
 end
 
@@ -906,11 +910,18 @@ function POI.ribway(kit, f, cf, o)
 	local n = o.count or 8
 	for k = 0, n - 1 do
 		local q = cf * CF.new(0, 0, -k * 22)
+		-- each rib is a chain of bones along a quarter ellipse, every bone running from one
+		-- point of the curve to the next so the chain is unbroken (the old bones were placed
+		-- side by side and left gaps), tapering towards the tip
 		for s = -1, 1, 2 do
-			for seg = 0, 4 do
-				local a = seg / 5 * math.pi / 2
-				local r = 30
-				kit.box(f, q * CF.new(s * math.cos(a) * r, math.sin(a) * r * 1.6 + 6, 0) * CF.Angles(0, 0, s * (a - math.pi / 2) * 0.85), 4, 15, 4, bone)
+			local function at(a)
+				return q * kit.V3.new(s * math.cos(a) * 30, math.sin(a) * 48 - 1, 0)
+			end
+			for seg = 0, 5 do
+				local a0, a1 = seg / 6 * math.pi * 0.45, (seg + 1) / 6 * math.pi * 0.45
+				local p0, p1 = at(a0), at(a1)
+				local w = 4.4 - seg * 0.35
+				kit.box(f, ctx.lookAt((p0 + p1) / 2, p1), w, w, (p1 - p0).Magnitude + w * 0.8, bone)
 			end
 		end
 	end
@@ -1806,7 +1817,9 @@ function Cities.shell(ctx, res, offset, parent)
 	for _, h in ipairs(res.houses or {}) do
 		local cf = h.cf + offset
 		local w, d, top = h.w, h.d, h.top
-		ctx.part("Part", V3.new(w, top + 2, d), cf * CF.new(0, top / 2 - 1, 0), h.wall, fHouses)
+		-- the block reaches 14 studs down, so houses that stand on terraces in the city (which
+		-- the copy leaves out) still meet the ground instead of floating
+		ctx.part("Part", V3.new(w, top + 14, d), cf * CF.new(0, top / 2 - 7, 0), h.wall, fHouses)
 		local rw, rd = w / 2 + 1.4, d + 2.4
 		local t = cf * CF.new(0, top, 0)
 		ctx.part("WedgePart", V3.new(rd, h.rh, rw), t * CF.new(-rw / 2, h.rh / 2, 0) * CF.Angles(0, math.pi / 2, 0), h.roof, fHouses)
@@ -3053,8 +3066,18 @@ function Cities.build(baseCtx, Towns, name)
 								end
 								local span = off * 2
 								local bcf = ctx.lookAt(V3.new(x, y + 15, z), V3.new(px1, y + 15, pz1)) * CF.Angles(0, PI / 2, 0)
-								local rope = kit.box(fProps, bcf, span, 0.12, 0.12, rgb(200, 190, 170))
-								rope.CanCollide = false
+								-- the rope sags the same way as its flags (it was one straight bar, so the
+								-- middle flags hung a stud below it)
+								local function sagAt(fx)
+									return 1.2 * (1 - (2 * fx / span) ^ 2)
+								end
+								for q = 0, 5 do
+									local x0, x1 = -span / 2 + q * span / 6, -span / 2 + (q + 1) * span / 6
+									local p0 = bcf * V3.new(x0, -sagAt(x0), 0)
+									local p1 = bcf * V3.new(x1, -sagAt(x1), 0)
+									local rope = kit.box(fProps, ctx.lookAt((p0 + p1) / 2, p1), 0.12, 0.12, (p1 - p0).Magnitude + 0.1, rgb(200, 190, 170))
+									rope.CanCollide = false
+								end
 								local nf = math.floor(span / 2.6)
 								for q = 1, nf do
 									local fx = -span / 2 + (q - 0.5) * span / nf
