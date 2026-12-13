@@ -1,6 +1,6 @@
 """Paints the shared item materials of the Elysium Game design system.
 
-Purpose: one tiling PBR set (Color, Normal, Roughness, Metalness) per material
+Purpose: one tiling PBR set (Color, Normal, Roughness; metals share one Metalness map) per material
 family in design-system/2-textures.md, used by every item model through the
 ItemMaterials module. Dependencies: numpy, Pillow.
 Usage: python paint_item_textures.py <out-dir> [family ...]
@@ -198,10 +198,131 @@ def paint_bone(rng):
     return Painted(height, v, hex_rgb("#E2D6BC"), 0.6, 0.55 + 0.1 * hollows, stains=[(hollows * 0.6, hex_rgb("#B89C62"))])
 
 
+def paint_lead(rng):
+    # soft: dents and scratches stay bright
+    p = forged(rng, 0.62, hex_rgb("#9AA3AD"), 0.55, 0.7, hammer=0.5, brushed=0.2)
+    scratch = np.clip((noise(rng, 0.9, stretch=(1, 30), cut=8) - 0.72) * 6, 0, 1)
+    p.stains.append((scratch * 0.6, RAMP_HIGH))
+    p.roughness = p.roughness - 0.3 * scratch
+    return p
+
+
+def paint_cold_iron(rng):
+    # never rusts; a frost-like bloom on the surface
+    p = forged(rng, 0.30, hex_rgb("#4C5560"), 0.6, 0.5, hammer=0.6)
+    bloom = np.clip((noise(rng, 1.6, cut=3) - 0.55) * 3, 0, 1) * noise(rng, 0.6, cut=25)
+    p.stains.append((bloom * 0.5, hex_rgb("#C9D6E2")))
+    return p
+
+
+def paint_platinum(rng):
+    return forged(rng, 0.76, hex_rgb("#CFCBC2"), 0.5, 0.25, hammer=0.1, brushed=0.5)
+
+
+def paint_electrum(rng):
+    # pale straw between silver and gold, greenish in the hollows
+    return forged(rng, 0.68, hex_rgb("#CFC08A"), 0.8, 0.3, tell=0.5, tell_color=hex_rgb("#8C8F5A"), hammer=0.3, brushed=0.4)
+
+
+def paint_brass(rng):
+    # fittings and buckles: a dull copper alloy, so gold stays rare (brand rule 3)
+    return forged(rng, 0.5, hex_rgb("#8F7647"), 0.75, 0.45, tell=0.5, tell_color=hex_rgb("#4F4230"), hammer=0.3, brushed=0.5)
+
+
+def paint_mithral(rng):
+    # dark metal, thin sections and fine detail; the tide sheen comes from the low roughness
+    p = forged(rng, 0.22, hex_rgb("#3A4250"), 0.6, 0.25, hammer=0.05, brushed=0.8)
+    sheen = np.clip((noise(rng, 2.2, cut=1.5) - 0.5) * 2, 0, 1)
+    p.stains.append((sheen * 0.22, TIDE))
+    return p
+
+
+def paint_adamantine(rng):
+    # sleek dark alloy, almost no wear, a pale straw line where electrum shows
+    p = forged(rng, 0.16, hex_rgb("#2B2A2C"), 0.5, 0.2, hammer=0.0, brushed=0.3)
+    vein = np.exp(-np.abs(noise(rng, 2.0, stretch=(6, 1), cut=2) - 0.5) * 90)
+    p.stains.append((vein * 0.7, hex_rgb("#CFC08A")))
+    return p
+
+
+def paint_mail(rng):
+    # riveted rings in rows, each row leaning the other way
+    rows = 40
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE] / SIZE * rows
+    row = np.floor(yy)
+    fx = (xx + 0.5 * (row % 2)) % 1 - 0.5
+    fy = yy % 1 - 0.5
+    ring = np.exp(-((np.hypot(fx, fy * 1.25) - 0.36) ** 2) / 0.012)
+    broad = noise(rng, 2.2, cut=2)
+    height = unit(ring + 0.1 * noise(rng, 1.0, cut=10))
+    v = 0.16 + 0.34 * ring + 0.06 * (broad - 0.5)
+    rust = np.clip((noise(rng, 2.0, cut=2) - 0.62) * 4, 0, 1) * (1 - ring) * 0.5
+    return Painted(height, v, hex_rgb("#5F5C59"), 0.5, 0.55 + 0.2 * (1 - ring), metal=True, stains=[(rust, ALARM_DULL)])
+
+
+def glassy(rng, colour, rough, chips=60):
+    """Smooth minerals: flat facets, conchoidal chips, no grain."""
+    faces = planes(rng, chips)
+    broad = noise(rng, 2.4, cut=1.5)
+    height = unit(faces * 0.5 + 0.5 * broad)
+    v = 0.5 + 0.22 * (faces - 0.5) + 0.1 * (broad - 0.5)
+    return Painted(height, v, colour, 0.92, rough + 0.05 * (faces - 0.5))
+
+
+def paint_obsidian(rng):
+    p = glassy(rng, hex_rgb("#16110F"), 0.08)
+    p.value = p.value * 0.3
+    thin = np.clip((planes(rng, 40) - 0.8) * 5, 0, 1)  # brown-red where the glass is thin
+    p.stains.append((thin * 0.5, hex_rgb("#4A1E16")))
+    return p
+
+
+def paint_glacial_obsidian(rng):
+    p = glassy(rng, hex_rgb("#9CC3DE"), 0.05, chips=35)
+    p.value = 0.55 + (p.value - 0.5) * 0.8
+    return p
+
+
+def paint_gem(rng):
+    # near white: the part's colour gives amethyst, sapphire, emerald, ruby or diamond
+    p = glassy(rng, hex_rgb("#F2F0EC"), 0.08, chips=90)
+    p.value = 0.8 + (p.value - 0.5) * 0.5
+    return p
+
+
+def paint_vellum(rng):
+    fibre = noise(rng, 1.2, stretch=(3, 1), cut=6)
+    fox = np.clip((noise(rng, 2.0, cut=2) - 0.66) * 4, 0, 1)
+    height = unit(fibre)
+    v = 0.93 + 0.05 * (fibre - 0.5)
+    return Painted(height, v, hex_rgb("#F8F6F2"), 0.5, 0.9 + 0.04 * (fibre - 0.5), stains=[(fox * 0.35, hex_rgb("#B89C62"))])
+
+
+def paint_wax(rng):
+    broad = noise(rng, 2.3, cut=1.5)
+    drip = noise(rng, 1.6, stretch=(1, 5), cut=3)
+    height = unit(0.6 * broad + 0.4 * drip)
+    v = 0.36 + 0.10 * (height - 0.5)
+    return Painted(height, v, hex_rgb("#8F3C3C"), 0.95, 0.4 + 0.08 * (0.5 - height),
+                   stains=[(np.clip(0.4 - height, 0, 1) * 1.2, hex_rgb("#4A1616"))])
+
+
+def paint_food(rng):
+    # crust, dried fruit, cured meat: pale and matte, coloured by the part
+    crumb = noise(rng, 0.9, cut=14)
+    broad = noise(rng, 2.2, cut=2)
+    height = unit(0.5 * crumb + 0.5 * broad)
+    v = 0.78 + 0.14 * (height - 0.5)
+    return Painted(height, v, hex_rgb("#D9CDB8"), 0.5, 0.85 + 0.08 * (0.5 - crumb))
+
 FAMILIES = {
     "Iron": paint_iron, "Steel": paint_steel, "Copper": paint_copper, "Silver": paint_silver,
     "Gold": paint_gold, "CrimsonSteel": paint_crimson_steel, "Timber": paint_timber,
     "Leather": paint_leather, "Cloth": paint_cloth, "Rock": paint_rock, "Coal": paint_coal, "Bone": paint_bone,
+    "Lead": paint_lead, "ColdIron": paint_cold_iron, "Platinum": paint_platinum, "Electrum": paint_electrum,
+    "Brass": paint_brass, "Mithral": paint_mithral, "Adamantine": paint_adamantine, "Mail": paint_mail,
+    "Obsidian": paint_obsidian, "GlacialObsidian": paint_glacial_obsidian, "Gem": paint_gem,
+    "Vellum": paint_vellum, "Wax": paint_wax, "Food": paint_food,
 }
 
 
@@ -235,8 +356,6 @@ def paint(name: str, out: Path) -> None:
     save(color_map(p), out / f"{name}_Color.png")
     save(normal_map(p.height), out / f"{name}_Normal.png")
     save(p.roughness, out / f"{name}_Roughness.png")
-    if p.metal:
-        save(np.ones((SIZE, SIZE)), out / f"{name}_Metalness.png")  # 0 or 1, never grey
 
 
 def main() -> None:
@@ -244,6 +363,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or FAMILIES:
         paint(name, out)
+    # Metalness is 0 or 1, never grey: every true metal shares this one white map.
+    save(np.ones((64, 64, 3)), out / "Shared_Metalness.png")
 
 
 if __name__ == "__main__":
