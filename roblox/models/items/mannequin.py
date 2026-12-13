@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import armour_body  # noqa: E402
 import armour_gothic  # noqa: E402
 import armour_head  # noqa: E402
+import armour_options  # noqa: E402
 import build  # noqa: E402
 import forge  # noqa: E402
 
@@ -40,11 +41,14 @@ def dummy_material() -> bpy.types.Material:
 
 def figure(style: str, helm: str | None, out: Path, x: float, scale: float, skin) -> list[bpy.types.Object]:
     made = []
-    wanted = [(style + piece, part) for piece, (_, part) in armour_body.PIECES.items()]
+    modules = (armour_options, armour_gothic, armour_head, armour_body)
+    known = {name for mod in modules for name in mod.ITEMS}
+    # a style study only replaces some pieces; the rest fall back to the Gothic plates
+    wanted = [(style + piece if style + piece in known else "Gothic" + piece, part) for piece, (_, part) in armour_body.PIECES.items()]
     if helm:
         wanted.append((helm, "Head"))
     for name, part in wanted:
-        module = next(mod for mod in (armour_gothic, armour_head, armour_body) if name in mod.ITEMS)
+        module = next(mod for mod in modules if name in mod.ITEMS)
         item = forge.finish(name, module.ITEMS[name]())
         maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
         meshes = forge.split_meshes(item)
