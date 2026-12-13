@@ -79,10 +79,10 @@ local popY = 0
 local function popup(text, color)
 	popY = (popY + 1) % 4
 	local t = UI.text("Number", text, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 450 + popY * 20), Size = UDim2.fromOffset(300, 20),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 500 + popY * 20), Size = UDim2.fromOffset(300, 20),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or Col.Accent, Parent = hudRoot,
 	})
-	UI.tween(t, 1.8, { Position = UDim2.new(1, -24, 0, 410 + popY * 20), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.tween(t, 1.8, { Position = UDim2.new(1, -24, 0, 460 + popY * 20), TextTransparency = 1 }, Enum.EasingStyle.Quad)
 	Debris:AddItem(t, 1.9)
 end
 

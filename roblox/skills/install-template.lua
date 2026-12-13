@@ -66,6 +66,12 @@ local function patch(script, label, edits, append)
 	end
 	local src = script.Source:gsub("\r\n", "\n")
 	for i, e in ipairs(edits) do
+		if e.alt then -- several known versions of the script: use the first that matches
+			for _, v in ipairs(e.alt) do
+				if src:find(v[1], 1, true) then e = v break end
+			end
+			if e.alt then e = e.alt[1] end
+		end
 		local s, f = src:find(e[1], 1, true)
 		if not s then
 			table.insert(report, label .. " patch " .. i .. " did not match: NOT patched")
@@ -418,10 +424,12 @@ local function isNewSkill(s) return SKILL_CFG ~= nil and table.find(SKILL_CFG.Sk
 local hudRoot = UI.screen("CraftHUD", 4)
 ]],
 	},
-	{
-		"Size = UDim2.fromOffset(230, 104), Visible = false, Parent = hudRoot,",
-		"Size = UDim2.fromOffset(230, 104 + HUD_EXTRA), Visible = false, Parent = hudRoot,",
-	},
+	{ alt = {
+		{ "Size = UDim2.fromOffset(230, 104), Visible = false, Parent = hudRoot,",
+			"Size = UDim2.fromOffset(230, 104 + HUD_EXTRA), Visible = false, Parent = hudRoot," },
+		{ "Size = UDim2.fromOffset(230, 36 + 34 * #C.Skills.Order), Visible = false, Parent = hudRoot,",
+			"Size = UDim2.fromOffset(230, 36 + 34 * #HUD_SKILLS), Visible = false, Parent = hudRoot," },
+	} },
 	{
 		"for i, skill in ipairs(C.Skills.Order) do\n\tlocal y = 24 + (i - 1) * 34\n\tlocal name = UI.text(\"Label\", skill, {",
 		"for i, skill in ipairs(HUD_SKILLS) do\n\tlocal y = 24 + (i - 1) * 34\n\tlocal name = UI.text(\"Label\", (isNewSkill(skill) and SKILL_CFG.Skills.Names[skill]) or skill, {",
@@ -440,18 +448,24 @@ local hudRoot = UI.screen("CraftHUD", 4)
 		b.fill.Size = UDim2.fromScale(frac, 1)
 ]],
 	},
-	{
-		'for _, a in ipairs({ "Gold", "MiningXP", "SmithingXP", "CharacterName" }) do\n',
-		'local HUD_WATCH = { "Gold", "MiningXP", "SmithingXP", "CharacterName" }\nfor _, s in ipairs(HUD_SKILLS) do table.insert(HUD_WATCH, s .. "XP") end -- [ElysiumSkills]\nfor _, a in ipairs(HUD_WATCH) do\n',
-	},
-	{
-		"Position = UDim2.new(1, -24, 0, 280), Size = UDim2.fromOffset(260, 20),",
-		"Position = UDim2.new(1, -24, 0, 280 + HUD_EXTRA), Size = UDim2.fromOffset(260, 20),",
-	},
-	{
-		"{ Position = UDim2.new(1, -24, 0, 236), TextTransparency = 1 }",
-		"{ Position = UDim2.new(1, -24, 0, 236 + HUD_EXTRA), TextTransparency = 1 }",
-	},
+	{ alt = {
+		{ 'for _, a in ipairs({ "Gold", "MiningXP", "SmithingXP", "CharacterName" }) do\n',
+			'local HUD_WATCH = { "Gold", "MiningXP", "SmithingXP", "CharacterName" }\nfor _, s in ipairs(HUD_SKILLS) do table.insert(HUD_WATCH, s .. "XP") end -- [ElysiumSkills]\nfor _, a in ipairs(HUD_WATCH) do\n' },
+		{ 'for _, skill in ipairs(C.Skills.Order) do table.insert(watched, skill .. "XP") end\n',
+			'for _, skill in ipairs(HUD_SKILLS) do table.insert(watched, skill .. "XP") end -- [ElysiumSkills]\n' },
+	} },
+	{ alt = {
+		{ "Position = UDim2.new(1, -24, 0, 280), Size = UDim2.fromOffset(260, 20),",
+			"Position = UDim2.new(1, -24, 0, 280 + HUD_EXTRA), Size = UDim2.fromOffset(260, 20)," },
+		{ "Position = UDim2.new(1, -24, 0, 214 + 34 * #C.Skills.Order), Size",
+			"Position = UDim2.new(1, -24, 0, 214 + 34 * #HUD_SKILLS), Size" },
+	} },
+	{ alt = {
+		{ "{ Position = UDim2.new(1, -24, 0, 236), TextTransparency = 1 }",
+			"{ Position = UDim2.new(1, -24, 0, 236 + HUD_EXTRA), TextTransparency = 1 }" },
+		{ "{ Position = UDim2.new(1, -24, 0, 170 + 34 * #C.Skills.Order), TextTransparency = 1 }",
+			"{ Position = UDim2.new(1, -24, 0, 170 + 34 * #HUD_SKILLS), TextTransparency = 1 }" },
+	} },
 })
 
 return table.concat(report, "\n")
