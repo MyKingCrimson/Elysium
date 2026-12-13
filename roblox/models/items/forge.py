@@ -4,7 +4,7 @@ Purpose: build an item as a real mesh, paint it from the shared material
 families with wear that follows its edges and creases, and bake Color, Normal,
 Roughness and Metalness maps for a Roblox SurfaceAppearance.
 Dependencies: bpy (pip), numpy, the painted swatches in roblox/textures/maps.
-Public API: reset(), sweep(), lathe(), rock(), place(), finish(), bake(), split_tinted(), baked_material(), export(), triangles().
+Public API: reset(), sweep(), lathe(), arc(), rock(), place(), finish(), bake(), split_meshes(), baked_material(), export(), triangles().
 Units: 1 Blender unit = 1 stud. +Z is up (the blade or head direction).
 """
 from __future__ import annotations
@@ -122,6 +122,18 @@ def rock(name: str, family: str, radius: tuple[float, float, float], seed: int, 
     return _object(name, bm, family)
 
 
+def arc(name: str, family: str, radius: float, angle0: float, angle1: float, wall: list[tuple[float, float]],
+        segments: int = 10, flare: list[float] | None = None) -> bpy.types.Object:
+    """Part of a shell: a wall section of (height z, radial offset) carried round
+    Z from angle0 to angle1 (degrees; 0 looks along -Y, the face side)."""
+    path = []
+    for i in range(segments + 1):
+        a = math.radians(angle0 + (angle1 - angle0) * i / segments)
+        path.append((radius * math.sin(a), -radius * math.cos(a), 0))
+    scales = [(f, 1) for f in flare] if flare else None
+    return sweep(name, family, wall, path, scales, side=(0, 0, 1))
+
+
 def place(obj: bpy.types.Object, at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)) -> bpy.types.Object:
     obj.location = at
     obj.rotation_euler = [math.radians(a) for a in rot]
@@ -144,6 +156,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     key = family + ("+" + seam if seam else "")
     if key in bpy.data.materials:
         return bpy.data.materials[key]
+    family = family.partition("@")[0]  # "@Visor" only names the mesh the faces end up in
     family, _, dye = family.partition("#")  # "Cloth#8A3A3A": a pale family dyed with a plant or mineral colour
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
@@ -330,28 +343,44 @@ def bake(item: bpy.types.Object, out: Path, size: int = MAP_SIZE) -> dict[str, P
     return paths
 
 
-def split_tinted(item: bpy.types.Object) -> list[bpy.types.Object]:
-    """After the bake: moves the faces of the neutral metal into their own mesh
-    ("<Name>_Metal"), so the game can tint them. Both meshes keep the one UV
-    layout and read the same maps."""
-    slots = [slot.material.name.split("+")[0].split("#")[0] for slot in item.material_slots]
-    if TINTED not in slots or len(set(slots)) == 1:
+def split_meshes(item: bpy.types.Object) -> list[bpy.types.Object]:
+    """After the bake: one mesh per moving piece ("@Visor") and, within each,
+    the neutral metal on its own ("_Metal") so the game can tint it. All meshes
+    keep the one UV layout and read the same maps."""
+    def suffix(material_name: str) -> str:
+        family = material_name.split("+")[0]
+        piece = family.partition("@")[2]
+        tinted = family.partition("@")[0].partition("#")[0] == TINTED
+        return ("_" + piece if piece else "") + ("_Metal" if tinted else "")
+
+    suffixes = [suffix(slot.material.name) for slot in item.material_slots]
+    kinds = sorted(set(suffixes))
+    if len(kinds) == 1:
+        item.name += kinds[0] if kinds[0] != "_Metal" else ""
         return [item]
-    index = slots.index(TINTED)
-    bpy.ops.object.select_all(action="DESELECT")
-    item.select_set(True)
-    bpy.context.view_layer.objects.active = item
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="DESELECT")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    for poly in item.data.polygons:
-        poly.select = poly.material_index == index
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.separate(type="SELECTED")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    metal = next(o for o in bpy.context.selected_objects if o is not item)
-    metal.name = item.name + "_Metal"
-    return [item, metal]
+    base = item.name
+    keep = "" if "" in kinds else kinds[0]
+    result = [item]
+    for kind in kinds:
+        if kind == keep:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        item.select_set(True)
+        bpy.context.view_layer.objects.active = item
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="DESELECT")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for poly in item.data.polygons:
+            poly.select = suffixes[poly.material_index] == kind
+        before = set(bpy.data.objects)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.separate(type="SELECTED")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        piece = (set(bpy.data.objects) - before).pop()
+        piece.name = base + kind
+        result.append(piece)
+    item.name = base + keep
+    return result
 
 
 def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=(1, 1, 1)) -> None:
