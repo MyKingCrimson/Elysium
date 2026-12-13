@@ -198,6 +198,12 @@ def paint_bone(rng):
     return Painted(height, v, hex_rgb("#E2D6BC"), 0.6, 0.55 + 0.1 * hollows, stains=[(hollows * 0.6, hex_rgb("#B89C62"))])
 
 
+def paint_metal(rng):
+    # Pale and neutral: forged items take their metal from a colour tint, so one
+    # mesh and one map set serve every metal a smith can work.
+    return forged(rng, 0.86, hex_rgb("#DEDCD8"), 0.3, 0.38, hammer=0.25, brushed=0.6)
+
+
 def paint_lead(rng):
     # soft: dents and scratches stay bright
     p = forged(rng, 0.62, hex_rgb("#9AA3AD"), 0.55, 0.7, hammer=0.5, brushed=0.2)
@@ -322,7 +328,7 @@ FAMILIES = {
     "Lead": paint_lead, "ColdIron": paint_cold_iron, "Platinum": paint_platinum, "Electrum": paint_electrum,
     "Brass": paint_brass, "Mithral": paint_mithral, "Adamantine": paint_adamantine, "Mail": paint_mail,
     "Obsidian": paint_obsidian, "GlacialObsidian": paint_glacial_obsidian, "Gem": paint_gem,
-    "Vellum": paint_vellum, "Wax": paint_wax, "Food": paint_food,
+    "Vellum": paint_vellum, "Wax": paint_wax, "Food": paint_food, "Metal": paint_metal,
 }
 
 

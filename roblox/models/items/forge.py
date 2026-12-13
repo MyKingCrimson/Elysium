@@ -4,7 +4,7 @@ Purpose: build an item as a real mesh, paint it from the shared material
 families with wear that follows its edges and creases, and bake Color, Normal,
 Roughness and Metalness maps for a Roblox SurfaceAppearance.
 Dependencies: bpy (pip), numpy, the painted swatches in roblox/textures/maps.
-Public API: reset(), sweep(), lathe(), rock(), finish(), bake(), export().
+Public API: reset(), sweep(), lathe(), rock(), place(), finish(), bake(), split_tinted(), baked_material(), export(), triangles().
 Units: 1 Blender unit = 1 stud. +Z is up (the blade or head direction).
 """
 from __future__ import annotations
@@ -20,7 +20,8 @@ from mathutils import Matrix, Vector, noise
 SWATCHES = Path(__file__).resolve().parents[2] / "textures" / "maps"
 SWATCH_TILE = 1.5  # studs covered by one swatch
 METALS = {"Iron", "Steel", "Copper", "Silver", "Gold", "CrimsonSteel", "Lead", "ColdIron", "Platinum",
-          "Electrum", "Brass", "Mithral", "Adamantine", "Mail"}
+          "Electrum", "Brass", "Mithral", "Adamantine", "Mail", "Metal"}
+TINTED = "Metal"  # the neutral family: its faces become a separate mesh that Roblox tints per metal
 # How wear shows: metal brightens and smooths on edges; stone, wood and bone lighten.
 EDGE_LIGHTEN = {"metal": 0.45, "other": 0.22}
 CREASE_DARKEN = 0.45  # ambient occlusion painted in creases only (no cast light)
@@ -325,37 +326,71 @@ def bake(item: bpy.types.Object, out: Path, size: int = MAP_SIZE) -> dict[str, P
     return paths
 
 
-def baked_material(item: bpy.types.Object, maps: dict[str, Path]) -> None:
-    """Replaces the family shaders by one material that reads the baked maps,
-    as a SurfaceAppearance will in Roblox."""
-    mat = bpy.data.materials.new(item.name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-
-    def tex(channel: str):
-        node = nt.nodes.new("ShaderNodeTexImage")
-        node.image = _image(maps[channel], data=channel != "Color")
-        return node.outputs["Color"]
-
-    nt.links.new(tex("Color"), bsdf.inputs["Base Color"])
-    nt.links.new(tex("Roughness"), bsdf.inputs["Roughness"])
-    nt.links.new(tex("Metalness"), bsdf.inputs["Metallic"])
-    normal = nt.nodes.new("ShaderNodeNormalMap")
-    nt.links.new(tex("Normal"), normal.inputs["Color"])
-    nt.links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
-    item.data.materials.clear()
-    item.data.materials.append(mat)
-
-
-def export(item: bpy.types.Object, out: Path) -> Path:
+def split_tinted(item: bpy.types.Object) -> list[bpy.types.Object]:
+    """After the bake: moves the faces of the neutral metal into their own mesh
+    ("<Name>_Metal"), so the game can tint them. Both meshes keep the one UV
+    layout and read the same maps."""
+    slots = [slot.material.name.split("+")[0] for slot in item.material_slots]
+    if TINTED not in slots or len(set(slots)) == 1:
+        return [item]
+    index = slots.index(TINTED)
     bpy.ops.object.select_all(action="DESELECT")
     item.select_set(True)
-    path = out / f"{item.name}.fbx"
+    bpy.context.view_layer.objects.active = item
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for poly in item.data.polygons:
+        poly.select = poly.material_index == index
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.separate(type="SELECTED")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    metal = next(o for o in bpy.context.selected_objects if o is not item)
+    metal.name = item.name + "_Metal"
+    return [item, metal]
+
+
+def baked_material(objects: list[bpy.types.Object], maps: dict[str, Path], tint=(1, 1, 1)) -> None:
+    """Replaces the family shaders by materials that read the baked maps, as a
+    SurfaceAppearance will in Roblox. The "_Metal" mesh is multiplied by `tint`."""
+    for obj in objects:
+        mat = bpy.data.materials.new(obj.name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+
+        def tex(channel: str):
+            node = nt.nodes.new("ShaderNodeTexImage")
+            node.image = _image(maps[channel], data=channel != "Color")
+            return node.outputs["Color"]
+
+        colour = tex("Color")
+        if obj.name.endswith("_Metal"):
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            mix.inputs[7].default_value = (*tint, 1)
+            nt.links.new(colour, mix.inputs[6])
+            colour = mix.outputs[2]
+        nt.links.new(colour, bsdf.inputs["Base Color"])
+        nt.links.new(tex("Roughness"), bsdf.inputs["Roughness"])
+        nt.links.new(tex("Metalness"), bsdf.inputs["Metallic"])
+        normal = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(tex("Normal"), normal.inputs["Color"])
+        nt.links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+
+
+def export(objects: list[bpy.types.Object], out: Path) -> Path:
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    path = out / f"{objects[0].name}.fbx"
     bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, mesh_smooth_type="FACE",
                              bake_space_transform=True, add_leaf_bones=False)
     return path
 
 
-def triangles(item: bpy.types.Object) -> int:
-    return sum(len(p.vertices) - 2 for p in item.data.polygons)
+def triangles(objects: list[bpy.types.Object]) -> int:
+    return sum(len(p.vertices) - 2 for obj in objects for p in obj.data.polygons)
