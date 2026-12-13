@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",{3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
+put(RS,"ElysiumTheme","ModuleScript",{1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -692,7 +692,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
