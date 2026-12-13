@@ -20,6 +20,10 @@ local W = require(SSS:WaitForChild("CraftWorld"))
 local MINE = require(SSS:WaitForChild("MiningService"))
 local SMITH = require(SSS:WaitForChild("SmithingService"))
 local MARKET = require(SSS:WaitForChild("MarketService"))
+-- the shared crafting framework (recipe book, discovery, single and bulk craft)
+local RECIPES = require(SSS:WaitForChild("RecipeService"))
+local FRAME = require(SSS:WaitForChild("CraftFramework"))
+local BULK = require(SSS:WaitForChild("BulkService"))
 local D, C = S.D, S.C
 
 local function remote(class, name)
@@ -39,6 +43,9 @@ S.setEvent(craftEvent)
 MINE.init(S, W)
 SMITH.init(S)
 MARKET.init(S)
+RECIPES.init(S)
+FRAME.init(S, RECIPES, SMITH)
+BULK.init(S, RECIPES, FRAME)
 
 local report = W.build()
 for _, line in ipairs(report) do print("[CraftWorld] " .. line) end
@@ -98,6 +105,9 @@ PPS.PromptTriggered:Connect(function(prompt, player)
 		craftEvent:FireClient(player, "OpenMarket", part)
 	elseif prompt:GetAttribute("Merchant") then
 		craftEvent:FireClient(player, "OpenMerchant", part)
+	elseif prompt:GetAttribute("Teacher") then
+		local res = RECIPES.talk(player, prompt:GetAttribute("Teacher"))
+		if res then craftEvent:FireClient(player, "Dialogue", res) end
 	elseif part and part:GetAttribute("CaveEntrance") then
 		MINE.enterCave(player, part:GetAttribute("CaveEntrance"))
 	elseif part and part:GetAttribute("CaveExit") then
@@ -129,6 +139,10 @@ craftEvent.OnServerEvent:Connect(function(player, action, a, b)
 		return
 	end
 	if not allow(player) then return end
+	if action == "Activity" then -- seconds since the client's last input (bulk craft AFK cutoff)
+		BULK.activity(player, a)
+		return
+	end
 	if action == "MineStart" then
 		local vein = typeof(a) == "Instance" and veinOf(a) or nil
 		if vein then MINE.start(player, vein) end
@@ -154,11 +168,39 @@ function handlers.State(player)
 	}
 end
 
-handlers.Smelt = function(p, part, barId, qty) return SMITH.smelt(p, part, barId, qty) end
+-- Smelting and forging now go through the recipe book (known recipes, single or
+-- bulk craft); the old direct requests are closed so nothing skips the book.
+local function useBook() return false, "Use the recipe book at the station." end
+handlers.Smelt = useBook
+handlers.ForgeBegin = useBook
+handlers.ForgeFinish = useBook
 handlers.StopSmelt = function(p) SMITH.stopSmelt(p) return true end
-handlers.ForgeBegin = function(p, part, t, m, g) return SMITH.forgeBegin(p, part, t, m, g) end
-handlers.ForgeFinish = function(p, inputs) return SMITH.forgeFinish(p, inputs) end
-handlers.ForgeCancel = function(p) SMITH.cancel(p) return true end
+handlers.ForgeCancel = function(p) SMITH.cancel(p) FRAME.cancel(p) return true end
+
+-- the crafting framework
+handlers.BookState = function(p)
+	return true, {
+		book = RECIPES.state(p), boxes = RECIPES.boxCounts(p), queue = BULK.state(p),
+		levels = { Crafting = S.level(p, "Crafting"), Smithing = S.level(p, "Smithing") },
+	}
+end
+handlers.BookSeen = function(p, rid)
+	if rid ~= "*" and typeof(rid) ~= "string" then return false end
+	RECIPES.markSeen(p, rid)
+	return true
+end
+handlers.CraftBegin = function(p, part, rid, gem) return FRAME.begin(p, part, rid, gem) end
+handlers.CraftFinish = function(p, inputs) return FRAME.finish(p, inputs) end
+handlers.CraftCancel = function(p) return FRAME.cancel(p, "Craft cancelled: materials returned.") end
+handlers.BulkStart = function(p, part, rid, gem, qty) return BULK.start(p, part, rid, gem, qty) end
+handlers.BulkCancel = function(p) return BULK.cancel(p) end
+handlers.BulkResume = function(p) return BULK.resume(p) end
+handlers.BulkClear = function(p) return BULK.clear(p) end
+handlers.BoxCollect = function(p, part)
+	local kind = FRAME.station(p, part)
+	if not kind then return false, "Stand at the station." end
+	return RECIPES.collect(p, kind)
+end
 handlers.RepairQuote = function(p) return true, (SMITH.repairQuote(p)) end
 handlers.Repair = function(p, part) return SMITH.repair(p, part) end
 handlers.BuyComp = function(p, part, id, n) return SMITH.buyComponent(p, part, id, n) end
@@ -188,6 +230,7 @@ craftRemote.OnServerInvoke = function(player, action, ...)
 	if type(action) ~= "string" or not handlers[action] then return false, "Unknown request." end
 	if not allow(player, action:find("^Market") and 2 or 1) then return false, "Slow down." end
 	if not S.current(player) then return false, "Play a character first." end
+	BULK.touch(player) -- a request means someone pressed something
 	local res = table.pack(pcall(handlers[action], player, ...))
 	if not res[1] then
 		warn("CraftServer: " .. action .. " failed: " .. tostring(res[2]))
@@ -197,6 +240,22 @@ craftRemote.OnServerInvoke = function(player, action, ...)
 end
 
 Players.PlayerRemoving:Connect(function(p) buckets[p] = nil end)
+
+-- quests and other systems grant recipes through this hook:
+--   ServerStorage.RecipeGrant:Invoke("quest", player, questId)  sets the flag, learns its recipes
+--   ("learn", player, recipeId | { ids }, sourceText)            ("knows", player, recipeId)
+local grantHook = ServerStorage:FindFirstChild("RecipeGrant") or Instance.new("BindableFunction")
+grantHook.Name = "RecipeGrant"
+grantHook.Parent = ServerStorage
+grantHook.OnInvoke = function(cmd, player, a, b)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
+	if cmd == "quest" then return RECIPES.grantQuest(player, a)
+	elseif cmd == "learn" then return RECIPES.learn(player, type(a) == "table" and a or { a }, b or "Learned")
+	elseif cmd == "forget" then RECIPES.forget(player, type(a) == "table" and a or { a }) return true
+	elseif cmd == "knows" then return RECIPES.knows(player, a)
+	end
+	return false
+end
 
 -- the best pickaxe each character carries, so every client can draw it on their back
 task.spawn(function()
@@ -267,7 +326,21 @@ debugHook.OnInvoke = function(cmd, ...)
 			table.insert(o, ("zone %d%s c=%s R=%.0f noHit=%d noFloor=%d steep=%d blocked=%d"):format(cav.zone, cav.grotto and " grotto" or "", tostring(cav.center), cav.R, d.noHit or 0, d.noFloor or 0, d.wallSteep or 0, d.blocked or 0))
 		end
 		return table.concat(o, "\n")
-	elseif cmd == "modules" then return { S = S, W = W, MINE = MINE, SMITH = SMITH, MARKET = MARKET }
+	elseif cmd == "modules" then return { S = S, W = W, MINE = MINE, SMITH = SMITH, MARKET = MARKET, RECIPES = RECIPES, FRAME = FRAME, BULK = BULK }
+	elseif cmd == "learnall" then
+		local all = {}
+		for _, rec in ipairs(RECIPES.Recipes.all()) do table.insert(all, rec.id) end
+		return #RECIPES.learn(args[1], all, "Admin")
+	elseif cmd == "forgetall" then
+		local all = {}
+		for _, rec in ipairs(RECIPES.Recipes.all()) do table.insert(all, rec.id) end
+		RECIPES.forget(args[1], all)
+		return true
+	elseif cmd == "quest" then return RECIPES.grantQuest(args[1], args[2])
+	elseif cmd == "idle" then -- pretend the player has been idle this many seconds (AFK tests)
+		BULK.activity(args[1], args[2])
+		return BULK.idle(args[1])
+
 	end
 	return nil
 end

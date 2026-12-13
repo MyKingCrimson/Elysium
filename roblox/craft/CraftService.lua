@@ -11,6 +11,13 @@
 --   xp = { Mining =, Smithing = }   gold = number
 --   pending = { [opId] = op }  market steps written to the save before they touch the market
 --   orders = { [orderId] = bookItemId }   buys = { [itemId] = { t =, n = } }
+--   book = { known = { [recipeId] = true }, new = { [recipeId] = true },
+--            seen = { [baseItemId] = true }, flags = { [questFlag] = true } }   (crafting framework)
+--   reserved = { id, recipe, inputs = { [itemId] = n }, station }   materials held by a single craft
+--   bulkCur = { id, recipe, inputs, station }   materials taken by the bulk item in progress
+--   box = { [stationKind] = { [itemId] = n } }   station collection boxes
+-- reserved and bulkCur are journals: anything still in them when a character
+-- loads (crash, disconnect mid-craft) is refunded once by RecipeService.
 -- Every item or gold change that crosses into the market goes through the
 -- journal: write the intent to the profile (session-locked save) first, then
 -- do the idempotent market step, then clear the intent. A crash anywhere
@@ -41,19 +48,27 @@ local function defaults(raw)
 	raw = type(raw) == "table" and raw or {}
 	local xp = type(raw.xp) == "table" and raw.xp or {}
 	local out = {
-		xp = { Mining = tonumber(xp.Mining) or 0, Smithing = tonumber(xp.Smithing) or 0 },
+		xp = { Mining = tonumber(xp.Mining) or 0, Smithing = tonumber(xp.Smithing) or 0, Crafting = tonumber(xp.Crafting) or 0 },
 		gold = math.max(0, math.floor(tonumber(raw.gold) or C.Market.StartingGold)),
 		pending = type(raw.pending) == "table" and raw.pending or {},
 		orders = type(raw.orders) == "table" and raw.orders or {},
 		buys = type(raw.buys) == "table" and raw.buys or {},
 		applied = type(raw.applied) == "table" and raw.applied or {},
+		book = type(raw.book) == "table" and raw.book or {},
+		reserved = type(raw.reserved) == "table" and raw.reserved or nil,
+		bulkCur = type(raw.bulkCur) == "table" and raw.bulkCur or nil,
+		box = type(raw.box) == "table" and raw.box or {},
 	}
+	for _, k in ipairs({ "known", "new", "seen", "flags" }) do
+		if type(out.book[k]) ~= "table" then out.book[k] = {} end
+	end
 	return out
 end
 
 function S.pack(c)
 	local k = c.craft or defaults(nil)
-	return { xp = k.xp, gold = k.gold, pending = k.pending, orders = k.orders, buys = k.buys, applied = k.applied }
+	return { xp = k.xp, gold = k.gold, pending = k.pending, orders = k.orders, buys = k.buys, applied = k.applied,
+		book = k.book, reserved = k.reserved, bulkCur = k.bulkCur, box = k.box }
 end
 
 function S.unpackInto(slot, raw)
@@ -335,9 +350,17 @@ end
 local replayHandlers = {}
 function S.onReplay(kind, fn) replayHandlers[kind] = fn end
 
+local playHooks = {}
+-- fn(player, c) runs when a character slot starts playing (refund journals, discovery)
+function S.onPlayHook(fn) table.insert(playHooks, fn) end
+
 function S.onPlay(player, c)
 	c.craft = c.craft or defaults(nil)
 	S.publish(player)
+	for _, fn in ipairs(playHooks) do
+		local ok, err = pcall(fn, player, c)
+		if not ok then warn("CraftService: play hook failed: " .. tostring(err)) end
+	end
 	task.spawn(function()
 		task.wait(1)
 		S.replay(player)
