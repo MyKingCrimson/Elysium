@@ -16,8 +16,13 @@ STYLES = {  # style -> (main family, trim family)
 OVER = 0.56  # half width of a shell around a unit part: a little proud of the body
 
 
-def tube(name: str, family: str, profile: list[tuple[float, float]], squash: float = 1.0, segments: int = 12):
-    return forge.lathe(name, family, profile, segments, squash=squash)
+BOXY = 5.0  # limbs are rounded boxes, so the armour is too
+
+
+def tube(name: str, family: str, profile: list[tuple[float, float]], squash: float = 1.0, segments: int = 16):
+    """A shell around a unit part. The part is already 1 x 1 x 1 here, so no
+    squash is needed for a wide torso: the game's sizing stretches it."""
+    return forge.lathe(name, family, profile, 16, square=BOXY)
 
 
 def torso(main: str, trim: str, plate: bool):
@@ -80,7 +85,7 @@ def greave(main: str, trim: str, plate: bool):
 def boot(main: str, trim: str, plate: bool):
     """Around the Foot: sole, upper and toe."""
     upper = forge.sweep("Upper", main, [(-OVER, -0.42), (OVER, -0.42), (OVER * 0.9, 0.5), (-OVER * 0.9, 0.5)],
-                        [(0, 0.56, 0), (0, 0.2, 0), (0, -0.4, 0), (0, -0.78, -0.06)], [(0.9, 1), (1, 1), (0.95, 0.8), (0.6, 0.45)], side=(1, 0, 0))
+                        [(0, 0.56, 0), (0, 0.2, 0), (0, -0.4, -0.084), (0, -0.78, -0.23)], [(0.9, 1), (1, 1), (0.95, 0.8), (0.6, 0.45)], side=(1, 0, 0))
     sole = forge.sweep("Sole", "Leather", [(-OVER * 1.03, -0.56), (OVER * 1.03, -0.56), (OVER * 1.03, -0.42), (-OVER * 1.03, -0.42)],
                        [(0, 0.58, 0), (0, -0.4, 0), (0, -0.8, 0)], [(0.9, 1), (1, 1), (0.65, 1)], side=(1, 0, 0))
     return [upper, sole, tube("Top", trim, [(OVER * 0.84, 0.44), (OVER * 0.95, 0.46), (OVER * 0.95, 0.56), (OVER * 0.84, 0.58)], squash=1.0, segments=10)]

@@ -100,9 +100,14 @@ def sweep(name: str, family: str, section: list[tuple[float, float]], path: list
 
 
 def lathe(name: str, family: str, profile: list[tuple[float, float]], segments: int = 16,
-          squash: float = 1.0) -> bpy.types.Object:
-    """Turns a profile of (radius, z) around Z. squash < 1 flattens it along Y (an oval grip)."""
-    ring = [(math.cos(a), math.sin(a) * squash) for a in (2 * math.pi * i / segments for i in range(segments))]
+          squash: float = 1.0, square: float = 2.0) -> bpy.types.Object:
+    """Turns a profile of (radius, z) around Z. squash < 1 flattens it along Y (an
+    oval grip); square > 2 pushes the round towards a rounded box (armour that
+    must enclose a blocky limb)."""
+    def corner(v: float) -> float:
+        return math.copysign(abs(v) ** (2 / square), v)
+
+    ring = [(corner(math.cos(a)), corner(math.sin(a)) * squash) for a in (2 * math.pi * (i + 0.5) / segments for i in range(segments))]
     path = [(0, 0, z) for _, z in profile]
     scales = [(r, r) for r, _ in profile]
     return sweep(name, family, ring, path, scales)
