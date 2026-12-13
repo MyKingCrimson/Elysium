@@ -5,10 +5,10 @@ local FORCE={} -- e.g. {SkySystem=true}
 local function sum(s) s=s:gsub("\r","") local h=0 for i=1,#s do h=(h*31+s:byte(i))%4294967296 end return h end
 local report={}
 local function put(parent,name,class,base,src) local o=parent:FindFirstChild(name)
- if o and base and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
-  if live~=base then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
+ if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
+  if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",2360744489,[=====[
+put(RS,"ElysiumTheme","ModuleScript",{2360744489,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -329,7 +329,7 @@ end
 
 return UI
 ]=====])
-put(RS,"WorldTime","ModuleScript",621706110,[=====[
+put(RS,"WorldTime","ModuleScript",{621706110},[=====[
 -- Elysium: Ringbearers — world clock: uneven day/night and the four-night moon cycle
 -- Put this ModuleScript in ReplicatedStorage, named "WorldTime".
 --
@@ -620,7 +620,7 @@ end
 
 return WorldTime
 ]=====])
-put(RS,"ConstellationData","ModuleScript",nil,[=====[
+put(RS,"ConstellationData","ModuleScript",{},[=====[
 --!strict
 -- ConstellationData: the named star figures of Elysium's night sky (static data, no logic).
 -- Dependencies: none.
@@ -686,7 +686,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",3453797994,[=====[
+put(RS,"SkySystem","ModuleScript",{3453797994,3427138746},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -1565,7 +1565,7 @@ end
 
 return Sky
 ]=====])
-put(RS,"DawnFog","ModuleScript",254940680,[=====[
+put(RS,"DawnFog","ModuleScript",{254940680},[=====[
 -- Elysium: Ringbearers — low dawn fog over the grass (client)
 -- Put this ModuleScript in ReplicatedStorage, named "DawnFog".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
@@ -1862,7 +1862,7 @@ end
 
 return Fog
 ]=====])
-put(RS,"WeatherFX","ModuleScript",2296139074,[=====[
+put(RS,"WeatherFX","ModuleScript",{2296139074,3073918510,4107802135},[=====[
 -- Elysium: Ringbearers — client weather effects: wind, rain/snow, lightning, wet ground, tree sway
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
@@ -2554,7 +2554,7 @@ end
 
 return FX
 ]=====])
-put(SSS,"WorldServer","Script",1554788787,[=====[
+put(SSS,"WorldServer","Script",{1554788787},[=====[
 -- Elysium: Ringbearers — starts the world clock and the weather (server)
 -- Put this Script in ServerScriptService, named "WorldServer".
 -- Needs ReplicatedStorage.WorldTime, ReplicatedStorage.WeatherData and

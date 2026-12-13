@@ -66,7 +66,7 @@ write("install_world.lua", "install the day/night cycle, dawn fog and weather (a
 # ---------------------------------------------------------------------------
 # Sky restyle (design system sky, seasons, constellations). The live place can
 # run ahead of the repo, so each script is replaced only if its live source is
-# the version this change was built on (or is already the new one). Put a name
+# a version from the base branch's history (or is already the new one). Put a name
 # in FORCE to replace it anyway.
 # ---------------------------------------------------------------------------
 import subprocess
@@ -81,9 +81,16 @@ def checksum(text):
     return h
 
 
-def base_source(path):
-    r = subprocess.run(["git", "show", f"{SKY_BASE}:roblox/src/{path}"], capture_output=True, text=True, cwd=ROOT)
-    return r.stdout if r.returncode == 0 else None
+def base_sums(path):
+    """Checksums of every version of the file in the base branch's history."""
+    full = f"roblox/src/{path}"
+    r = subprocess.run(["git", "log", "--format=%H", SKY_BASE, "--", full], capture_output=True, text=True, cwd=ROOT.parent)
+    sums = []
+    for commit in r.stdout.split():
+        v = subprocess.run(["git", "show", f"{commit}:{full}"], capture_output=True, text=True, cwd=ROOT.parent)
+        if v.returncode == 0 and checksum(v.stdout) not in sums:
+            sums.append(checksum(v.stdout))
+    return sums
 
 
 SKY_HEAD = (
@@ -92,8 +99,8 @@ SKY_HEAD = (
     'local function sum(s) s=s:gsub("\\r","") local h=0 for i=1,#s do h=(h*31+s:byte(i))%4294967296 end return h end\n'
     'local report={}\n'
     'local function put(parent,name,class,base,src) local o=parent:FindFirstChild(name)\n'
-    ' if o and base and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end\n'
-    '  if live~=base then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end\n'
+    ' if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end\n'
+    '  if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end\n'
     ' if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end\n'
 )
 SKY_TAIL = (
@@ -119,8 +126,8 @@ def write_sky():
     for parent, name, cls, path in items:
         src = (SRC / path).read_text()
         assert f"]{BRACKET}]" not in src, path
-        base = base_source(path)
-        out += f'put({parent},"{name}","{cls}",{checksum(base) if base is not None else "nil"},[{BRACKET}[\n{src}]{BRACKET}])\n'
+        sums = ",".join(str(x) for x in base_sums(path))
+        out += f'put({parent},"{name}","{cls}",{{{sums}}},[{BRACKET}[\n{src}]{BRACKET}])\n'
     out += SKY_TAIL
     (ROOT / "install" / "install_sky.lua").write_text(out)
     print("install_sky.lua", len(out), "chars")
