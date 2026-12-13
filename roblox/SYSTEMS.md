@@ -19,7 +19,7 @@ interface services; each thread adds the services it owns.
 - Screens: `UI.screen(name, displayOrder)` gives one ScreenGui per layer, scaled to 1920 by 1080.
 - Windowing: `UI.setOverlay(name, open)`, `UI.anyOverlay(except)`, `UI.dock(panel, side, width, height)`. Menus dock left or right; no blur, no dim.
 - Input: `UI.InputMode`, `UI.isTouch()`, `UI.isGamepad()`, `UI.keyIs(input, letter)` (layout-safe letters, the owner types on AZERTY), `UI.select`, `UI.clearSelection`, `UI.selectable`.
-- Settings: `UI.Settings`, `UI.setSetting(key, value)`, signal `UI.SettingChanged`.
+- Settings: `UI.Settings`, `UI.setSetting(key, value)`, signals `UI.SettingsChanged`, `UI.OverlayChanged`.
 - Building: `UI.new`, `UI.text(kind, text, props)`, `UI.styleText`, `UI.panel`, `UI.topRule`, `UI.divider`, `UI.keycap`, `UI.button`, `UI.choice`, `UI.bar`, `UI.pips`, `UI.grade`, `UI.gradeBorder`, `UI.image`, `UI.stroke`, `UI.corner`, `UI.padding`, `UI.list`, `UI.wash`, `UI.halo`, `UI.track`.
 - Motion: `UI.tween(inst, time, props)` (always Cubic Out), `UI.tweenLinear` (bars), `UI.dur(t)` (honours reduced motion).
 - Tooltip: `UI.showTooltip(lines, anchor)`, `UI.moveTooltip()`, `UI.hideTooltip()`. One tooltip exists.
