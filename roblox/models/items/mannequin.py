@@ -2,7 +2,7 @@
 
 Purpose: review renders of unit-space armour stretched onto real body part
 sizes, as the game will do. Dependencies: forge.py, build.py, armour_body.py, armour_head.py.
-Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm] [Style[:Helm] ...]
+Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm[:#tint[:FallbackStyle]]] ...
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).parent))
 import armour_body  # noqa: E402
+import armour_fantasy  # noqa: E402
 import armour_gothic  # noqa: E402
 import armour_head  # noqa: E402
 import armour_options  # noqa: E402
@@ -39,25 +40,32 @@ def dummy_material() -> bpy.types.Material:
     return mat
 
 
-def figure(style: str, helm: str | None, out: Path, x: float, scale: float, skin) -> list[bpy.types.Object]:
-    made = []
-    modules = (armour_options, armour_gothic, armour_head, armour_body)
+def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin) -> list[bpy.types.Object]:
+    """One dressed dummy. A style study only replaces some pieces; the rest come
+    from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
+    x, scale, made = 0, 1.0, []
+    modules = (armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
-    # a style study only replaces some pieces; the rest fall back to the Gothic plates
-    wanted = [(style + piece if style + piece in known else "Gothic" + piece, part) for piece, (_, part) in armour_body.PIECES.items()]
+    wanted = []
+    for piece, (_, part) in armour_body.PIECES.items():
+        name = style + piece if style + piece in known else fallback + piece
+        left = name + "L" if name + "L" in known else name
+        wanted.append((name, part, (1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
+        if left != name:
+            wanted.append((left, part, (-1,)))
     if helm:
-        wanted.append((helm, "Head"))
-    for name, part in wanted:
+        wanted.append((helm, "Head", (1,)))
+    for name, part, sides in wanted:
         module = next(mod for mod in modules if name in mod.ITEMS)
         item = forge.finish(name, module.ITEMS[name]())
         maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
         meshes = forge.split_meshes(item)
-        forge.baked_material(meshes, maps, STEEL)
+        forge.baked_material(meshes, maps, tint)
         size, (px, pz) = BODY[part]
-        for side in ((-1, 1) if part in SIDED else (1,)):
+        for n, side in enumerate(sides):
             for mesh in meshes:
-                copy = mesh if side == 1 else mesh.copy()
-                if side == -1:
+                copy = mesh if n == 0 else mesh.copy()
+                if n > 0:
                     bpy.context.scene.collection.objects.link(copy)
                 copy.scale = (size[0] * scale * side, size[1] * scale, size[2] * scale)
                 copy.location = (x + px * side * scale, 300, pz * scale)  # parked away from the next bake
@@ -77,13 +85,15 @@ def figure(style: str, helm: str | None, out: Path, x: float, scale: float, skin
 
 def main() -> None:
     out, sheet = Path(sys.argv[1]), Path(sys.argv[2])
-    scale = float(build.option("--scale", "1"))
+    scale = 1.0
     forge.reset()
     skin = dummy_material()
     groups = []
     for i, spec in enumerate(a for a in sys.argv[3:] if not a.startswith("--") and a != str(scale)):
-        style, _, helm = spec.partition(":")
-        groups.append(figure(style, helm or None, out, 0, scale, skin))
+        fields = spec.split(":") + ["", "", ""]
+        style, helm, colour, fallback = fields[0], fields[1], fields[2] or "#80878F", fields[3] or "Gothic"
+        tint = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4))
+        groups.append(figure(style, helm or None, out, tint, fallback, skin))
     build.SHEET_TURN = 0
     for i, group in enumerate(groups):  # stand them in a row, turned a little
         for obj in group:
