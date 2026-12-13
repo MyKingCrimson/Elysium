@@ -1,0 +1,486 @@
+-- Elysium: Ringbearers — admin menu (client)
+-- Put this LocalScript in StarterPlayer.StarterPlayerScripts, named "AdminClient".
+--
+-- F2 opens the menu for admins (AdminServer sets the IsAdmin attribute; the
+-- server checks every request again). Tabs: Items, Horses, NPCs, Tools.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
+local remote = ReplicatedStorage:WaitForChild("AdminRemote")
+local C = UI.Color
+
+local TOGGLE = Enum.KeyCode.F2
+
+-- wait to learn whether we are an admin; non-admins never build the menu
+local t0 = os.clock()
+while player:GetAttribute("IsAdmin") == nil and os.clock() - t0 < 15 do task.wait(0.2) end
+if player:GetAttribute("IsAdmin") ~= true then return end
+
+---------------------------------------------------------------------------
+-- Small builders
+---------------------------------------------------------------------------
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props or {}) do o[k] = v end
+	if parent then o.Parent = parent end
+	return o
+end
+
+local function label(text, size, color, font, parent, props)
+	local l = new("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = text,
+		TextSize = size,
+		TextColor3 = color or C.Ink,
+		FontFace = font or UI.Font.Label,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		RichText = true,
+		Size = UDim2.new(1, 0, 0, size + 6),
+	}, parent)
+	for k, v in pairs(props or {}) do l[k] = v end
+	return l
+end
+
+local function btn(text, onClick, parent, props, variant)
+	local b = UI.button(text, onClick, props, variant)
+	b.Parent = parent
+	return b
+end
+
+-- a small toggle chip used for picking rarity / breed / weapon
+local function chip(text, parent, onClick)
+	local b = new("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = C.Panel2,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Text = string.upper(text),
+		TextSize = 13,
+		FontFace = UI.Font.LabelBold,
+		TextColor3 = C.Muted,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 26),
+	}, parent)
+	new("UICorner", { CornerRadius = UDim.new(0, 3) }, b)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, b)
+	local s = new("UIStroke", { Color = C.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	b.Activated:Connect(onClick)
+	local function set(on)
+		b.TextColor3 = on and C.Accent or C.Muted
+		s.Color = on and C.Accent or C.Line
+	end
+	return b, set
+end
+
+-- a row of chips where one is picked; returns a getter
+local function chipRow(parent, title, options, default, order)
+	local holder = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order or 0 }, parent)
+	label(title, 12, C.Muted, UI.Font.LabelBold, holder, { Text = string.upper(title) })
+	local row = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, holder)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	new("UIPadding", { PaddingBottom = UDim.new(0, 4) }, holder)
+	local value = default
+	local setters = {}
+	for i, opt in ipairs(options) do
+		local b, set = chip(opt.name, row, function()
+			value = opt.id
+			for id, s in pairs(setters) do s(id == value) end
+		end)
+		b.LayoutOrder = i
+		setters[opt.id] = set
+	end
+	for id, s in pairs(setters) do s(id == value) end
+	return function() return value end
+end
+
+local function textBox(parent, placeholder, width, default)
+	local box = new("TextBox", {
+		BackgroundColor3 = C.Panel2,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = placeholder,
+		PlaceholderColor3 = C.Muted,
+		Text = default or "",
+		TextColor3 = C.Ink,
+		TextSize = 15,
+		FontFace = UI.Font.Label,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.fromOffset(width, 30),
+	}, parent)
+	new("UICorner", { CornerRadius = UDim.new(0, 3) }, box)
+	new("UIStroke", { Color = C.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, box)
+	return box
+end
+
+local function scroller(parent, props)
+	local s = new("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = C.LineHi,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+	}, parent)
+	for k, v in pairs(props or {}) do s[k] = v end
+	new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, s)
+	new("UIPadding", { PaddingRight = UDim.new(0, 8) }, s)
+	return s
+end
+
+-- a list row: title (coloured), caption, and buttons on the right
+local function row(parent, title, color, caption, buttons, order)
+	local r = new("Frame", {
+		BackgroundColor3 = C.Panel2,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 40),
+		LayoutOrder = order or 0,
+	}, parent)
+	new("UICorner", { CornerRadius = UDim.new(0, 3) }, r)
+	label(title, 17, color or C.Ink, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 2), Size = UDim2.new(1, -24, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd })
+	if caption then
+		label(caption, 12, C.Muted, UI.Font.Label, r, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -24, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+	end
+	local x = -8
+	for i = #buttons, 1, -1 do
+		local spec = buttons[i]
+		local w = spec.width or 84
+		local b = UI.button(spec.text, spec.onClick, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, x, 0.5, 0),
+			Size = UDim2.fromOffset(w, 28),
+		}, spec.variant)
+		b.Parent = r
+		x -= w + 6
+	end
+	return r
+end
+
+---------------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------------
+local root, gui = UI.screen("AdminMenu", 40)
+gui.Enabled = false
+
+local window = UI.panel({
+	Name = "Window",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(860, 600),
+	Parent = root,
+})
+-- frees the mouse while the menu is open, even in first person
+new("TextButton", { Name = "Modal", Modal = true, BackgroundTransparency = 1, Text = "", Size = UDim2.fromOffset(0, 0) }, window)
+
+UI.text("Title", "Admin", { Parent = window, Position = UDim2.fromOffset(24, 14), Size = UDim2.new(1, -48, 0, 46) })
+label("F2 to close  ·  spawns appear in front of you", 13, C.Muted, UI.Font.Label, window, {
+	Position = UDim2.fromOffset(26, 58), Size = UDim2.new(1, -52, 0, 18),
+})
+local closeBtn = btn("Close", function() end, window, {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(90, 32),
+})
+
+local tabBar = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 86), Size = UDim2.new(1, -48, 0, 34) }, window)
+new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, tabBar)
+
+local body = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 130), Size = UDim2.new(1, -48, 1, -180) }, window)
+
+local status = label("", 14, C.Accent2, UI.Font.Label, window, {
+	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -14), Size = UDim2.new(1, -52, 0, 20),
+	TextTruncate = Enum.TextTruncate.AtEnd,
+})
+
+local statusToken = 0
+local function say(msg, good)
+	statusToken += 1
+	local token = statusToken
+	status.Text = msg or ""
+	status.TextColor3 = good == false and C.Danger or C.Accent2
+	task.delay(6, function() if statusToken == token then status.Text = "" end end)
+end
+
+local function call(action, a, b)
+	local ok, res = pcall(function() return remote:InvokeServer(action, a, b) end)
+	if not ok then say("Request failed: " .. tostring(res), false) return nil end
+	if type(res) == "table" and res.msg then say(res.msg, res.ok) end
+	return res
+end
+
+local pages, tabSetters = {}, {}
+local function showTab(name)
+	for n, p in pairs(pages) do p.Visible = n == name end
+	for n, set in pairs(tabSetters) do set(n == name) end
+end
+local function addTab(name, order)
+	local page = new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, body)
+	pages[name] = page
+	local b, set = chip(name, tabBar, function() showTab(name) end)
+	b.LayoutOrder = order
+	b.Size = UDim2.fromOffset(0, 32)
+	b.TextSize = 15
+	tabSetters[name] = set
+	return page
+end
+
+local function rarityColor(r)
+	return UI.Rarity[r] and UI.Rarity[r].color or C.Ink
+end
+
+local function countBox(parent, x, y)
+	label("COUNT", 12, C.Muted, UI.Font.LabelBold, parent, { Position = UDim2.fromOffset(x, y + 6), Size = UDim2.fromOffset(46, 18) })
+	local box = textBox(parent, "1", 56, "1")
+	box.Position = UDim2.fromOffset(x + 48, y)
+	return function()
+		return math.max(1, math.floor(tonumber(box.Text) or 1))
+	end
+end
+
+---------------------------------------------------------------------------
+-- Build the tabs from the server's catalog
+---------------------------------------------------------------------------
+local built = false
+local function build()
+	local res = call("Catalog")
+	if not (res and res.ok) then return false end
+	local cat = res.catalog
+	status.Text = ""
+
+	-- Items ---------------------------------------------------------------
+	local items = addTab("Items", 1)
+	local search = textBox(items, "Search items…", 260)
+	local itemCount = countBox(items, 276, 0)
+	local hint = label(cat.hooks.give and "Click Give to put it in your pack." or "Inventory (GameServer) is not running: items cannot be given.",
+		12, cat.hooks.give and C.Muted or C.Danger, UI.Font.Label, items, { Position = UDim2.fromOffset(400, 6), Size = UDim2.new(1, -400, 0, 18) })
+	local list = scroller(items, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
+	local rows = {}
+	for i, it in ipairs(cat.items) do
+		if it.hidden then continue end
+		local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
+		local caption = string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. (it.stack > 1 and ("  ·  stacks to " .. it.stack) or "") .. "  ·  " .. it.id)
+		local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, itemCount()) end } }
+		if it.stack > 1 then
+			table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", it.id, it.stack) end })
+		end
+		local r = row(list, it.name, rarityColor(it.rarity), caption, buttons, i)
+		rows[r] = string.lower(it.name .. " " .. it.id .. " " .. it.kind .. " " .. it.rarity)
+	end
+	search:GetPropertyChangedSignal("Text"):Connect(function()
+		local q = string.lower(search.Text)
+		for r, key in pairs(rows) do r.Visible = q == "" or string.find(key, q, 1, true) ~= nil end
+	end)
+	local _ = hint
+
+	-- Horses --------------------------------------------------------------
+	local horses = addTab("Horses", 4)
+	local hscroll = scroller(horses, { Size = UDim2.fromScale(1, 1) })
+	local top = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, hscroll)
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, top)
+	local rarOpts = { { id = "random", name = "Random" } }
+	for _, r in ipairs(cat.rarities) do table.insert(rarOpts, { id = r, name = UI.Rarity[r] and UI.Rarity[r].name or r }) end
+	local getRarity = chipRow(top, "Rarity", rarOpts, "random")
+	local breedOpts = { { id = "random", name = "Random" } }
+	for _, b in ipairs(cat.breeds) do table.insert(breedOpts, { id = b.id, name = b.name }) end
+	local getBreed = chipRow(top, "Breed", breedOpts, "random")
+	local actions = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 3 }, top)
+	local horseCount = countBox(actions, 0, 3)
+	local function rolled()
+		local o = {}
+		if getRarity() ~= "random" then o.rarity = getRarity() end
+		if getBreed() ~= "random" then o.breed = getBreed() end
+		return o
+	end
+	btn("Spawn horse", function()
+		local o = rolled()
+		o.count = horseCount()
+		call("SpawnHorse", o)
+	end, actions, { Position = UDim2.fromOffset(118, 0), Size = UDim2.fromOffset(150, 34) }, "primary")
+	btn("Add to my stable", function() call("GiveHorse", rolled()) end, actions,
+		{ Position = UDim2.fromOffset(276, 0), Size = UDim2.fromOffset(170, 34) })
+	if not cat.hooks.stable then
+		label("Adding to the stable needs the stable's admin hook.", 12, C.Muted, UI.Font.Label, actions,
+			{ Position = UDim2.fromOffset(456, 8), Size = UDim2.new(1, -456, 0, 18) })
+	end
+	label("ICONIC HORSES", 12, C.Muted, UI.Font.LabelBold, hscroll, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
+	for i, ic in ipairs(cat.iconics) do
+		row(hscroll, ic.name, rarityColor("unique"), string.upper("Iconic  ·  " .. ic.breed), {
+			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
+			{ text = "Stable", width = 74, onClick = function() call("GiveHorse", { iconic = ic.id }) end },
+		}, 10 + i)
+	end
+
+	-- Hidden: any item by id, forged items, items marked hidden ------------
+	local hiddenTab = addTab("Hidden", 2)
+	local hs = scroller(hiddenTab, { Size = UDim2.fromScale(1, 1) })
+	hs:FindFirstChildOfClass("UIListLayout").Padding = UDim.new(0, 8)
+	local function section(text, order)
+		label(string.upper(text), 12, C.Muted, UI.Font.LabelBold, hs, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 22), TextYAlignment = Enum.TextYAlignment.Bottom })
+	end
+	section("Any item by id", 1)
+	local byId = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34), LayoutOrder = 2 }, hs)
+	local idBox = textBox(byId, "Item id, e.g. Sword_Steel_Ruby@Masterwork", 360)
+	local idCount = countBox(byId, 372, 0)
+	btn("Give", function()
+		local id = idBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if id == "" then say("Type an item id.", false) return end
+		call("GiveItem", id, idCount())
+	end, byId, { Position = UDim2.fromOffset(490, 0), Size = UDim2.fromOffset(110, 32) }, "primary")
+
+	if cat.forge then
+		section("Forged items (never listed in the item table)", 3)
+		local f = cat.forge
+		local typeOpts, metalOpts, gemOpts, gradeOpts = {}, {}, { { id = "none", name = "No gem" } }, {}
+		for _, t in ipairs(f.types) do table.insert(typeOpts, { id = t.id, name = t.name }) end
+		for _, m in ipairs(f.metals) do table.insert(metalOpts, { id = m.id, name = m.name }) end
+		for _, g in ipairs(f.gems) do table.insert(gemOpts, { id = g.id, name = g.name }) end
+		for _, g in ipairs(f.grades) do table.insert(gradeOpts, { id = g, name = g }) end
+		local getType = chipRow(hs, "Type", typeOpts, typeOpts[1] and typeOpts[1].id, 4)
+		local getMetal = chipRow(hs, "Metal", metalOpts, metalOpts[1] and metalOpts[1].id, 5)
+		local getGem = chipRow(hs, "Gem (rings, amulets and some weapons)", gemOpts, "none", 6)
+		local getGrade = chipRow(hs, "Grade", gradeOpts, table.find(f.grades, "Common") and "Common" or gradeOpts[1].id, 7)
+		local fbar = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 8 }, hs)
+		local forgeCount = countBox(fbar, 0, 2)
+		btn("Forge and give", function()
+			local g = getGem()
+			call("GiveForged", { type = getType(), metal = getMetal(), gem = g ~= "none" and g or nil, grade = getGrade(), count = forgeCount() })
+		end, fbar, { Position = UDim2.fromOffset(118, 0), Size = UDim2.fromOffset(170, 34) }, "primary")
+	end
+
+	section("Items marked hidden", 20)
+	local anyHidden = false
+	for i, it in ipairs(cat.items) do
+		if it.hidden then
+			anyHidden = true
+			local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
+			row(hs, it.name, rarityColor(it.rarity), string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. "  ·  " .. it.id), {
+				{ text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, 1) end },
+			}, 20 + i)
+		end
+	end
+	if not anyHidden then
+		label("None yet. Give an item hidden = true in ItemData (or EquipmentData) and it shows here instead of on the Items tab.",
+			13, C.Muted, UI.Font.Label, hs, { LayoutOrder = 21, Size = UDim2.new(1, 0, 0, 20), TextWrapped = true })
+	end
+
+	-- Currency -----------------------------------------------------------
+	local cur = addTab("Currency", 3)
+	local cl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, cur)
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, cl)
+	if #cat.currencies == 0 then
+		label("No currencies are installed.", 14, C.Muted, UI.Font.Label, cl)
+	end
+	for i, c in ipairs(cat.currencies) do
+		local r = new("Frame", { BackgroundColor3 = C.Panel2, BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 92), LayoutOrder = i }, cl)
+		new("UICorner", { CornerRadius = UDim.new(0, 3) }, r)
+		label(c.name, 20, C.Accent, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, 0, 0, 24) })
+		label(string.upper(c.desc), 12, C.Muted, UI.Font.Label, r, { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(0.6, 0, 0, 16) })
+		local have = label("", 15, C.Ink, UI.Font.LabelBold, r, {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(220, 22), TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		if c.attr then
+			local function refresh() have.Text = "You have " .. tostring(player:GetAttribute(c.attr) or 0) end
+			refresh()
+			player:GetAttributeChangedSignal(c.attr):Connect(refresh)
+		end
+		local amount = textBox(r, "Amount", 120, "100")
+		amount.Position = UDim2.fromOffset(12, 52)
+		local function n() return math.max(0, math.floor(tonumber(amount.Text) or 0)) end
+		local x = 142
+		local function quick(text, fn, w, variant)
+			btn(text, fn, r, { Position = UDim2.fromOffset(x, 52), Size = UDim2.fromOffset(w, 30) }, variant)
+			x += w + 6
+		end
+		quick("Add", function() call("Currency", c.id, n()) end, 80, "primary")
+		if not c.item then quick("Take", function() call("Currency", c.id, -n()) end, 80) end
+		quick("+1,000", function() call("Currency", c.id, 1000) end, 84)
+		quick("+10,000", function() call("Currency", c.id, 10000) end, 92)
+	end
+
+	-- Rewards: boss mounts and pets --------------------------------------
+	local rewards = addTab("Rewards", 5)
+	local rs = scroller(rewards, { Size = UDim2.fromScale(1, 1) })
+	label("BOSS AND SPECIAL MOUNTS", 12, C.Muted, UI.Font.LabelBold, rs, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 22) })
+	if #cat.bossMounts == 0 then
+		label("None yet.", 13, C.Muted, UI.Font.Label, rs, { LayoutOrder = 2 })
+	end
+	for i, m in ipairs(cat.bossMounts) do
+		row(rs, m.name, rarityColor("unique"), string.upper("Never rolled  ·  " .. m.breed .. (m.source and ("  ·  from " .. m.source) or "")), {
+			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
+			{ text = "To stable", width = 96, onClick = function() call("GrantMount", m.id) end },
+		}, 1 + i)
+	end
+	label("PETS", 12, C.Muted, UI.Font.LabelBold, rs, { LayoutOrder = 100, Size = UDim2.new(1, 0, 0, 30), TextYAlignment = Enum.TextYAlignment.Bottom })
+	if #cat.pets == 0 then
+		label("No pets in the game yet. When a PetData module and a GrantPet hook exist, pets appear here.", 13, C.Muted, UI.Font.Label, rs,
+			{ LayoutOrder = 101, Size = UDim2.new(1, 0, 0, 20), TextWrapped = true })
+	end
+	for i, p in ipairs(cat.pets) do
+		row(rs, p.name, rarityColor(p.rarity), string.upper("Pet" .. (p.source and ("  ·  from " .. p.source) or "")), {
+			{ text = "Give", variant = "primary", onClick = function() call("GrantPet", p.id) end },
+		}, 101 + i)
+	end
+
+	-- NPCs ----------------------------------------------------------------
+	local npcs = addTab("NPCs", 6)
+	local ntop = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, npcs)
+	local wOpts = { { id = "random", name = "Any" } }
+	for _, w in ipairs(cat.weapons) do table.insert(wOpts, { id = w, name = w }) end
+	local getWeapon = chipRow(ntop, "Weapon", wOpts, "random")
+	local cbar = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 34) }, npcs)
+	local npcCount = countBox(cbar, 0, 2)
+	if not cat.hooks.dummy then
+		label("Combat has no SpawnDummy hook: only horses can be spawned here.", 12, C.Danger, UI.Font.Label, cbar,
+			{ Position = UDim2.fromOffset(118, 8), Size = UDim2.new(1, -118, 0, 18) })
+	end
+	local nlist = scroller(npcs, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 1, -104) })
+	for i, e in ipairs(cat.entities) do
+		local r = row(nlist, e.name, e.id == "bandit" and C.Danger or C.Ink, string.upper(e.desc), {
+			{ text = "Spawn", variant = "primary", onClick = function()
+				local w = getWeapon()
+				call("SpawnEntity", { kind = e.id, weapon = w ~= "random" and w or nil, count = npcCount() })
+			end },
+		}, i)
+		r.Size = UDim2.new(1, 0, 0, 44)
+	end
+
+	-- Tools ---------------------------------------------------------------
+	local tools = addTab("Tools", 7)
+	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)
+	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tl)
+	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
+	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
+	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+
+	showTab("Items")
+	built = true
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Open / close
+---------------------------------------------------------------------------
+local open = false
+local function setOpen(on)
+	if on and not built and not build() then return end
+	open = on
+	gui.Enabled = on
+	UI.setOverlay("Admin", on)
+end
+closeBtn.Activated:Connect(function() setOpen(false) end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == TOGGLE then
+		setOpen(not open)
+	elseif input.KeyCode == Enum.KeyCode.Escape and open and not processed then
+		setOpen(false)
+	end
+end)
+
+-- test hook for Studio: _G.AdminMenu.open(true) / .tab("Horses")
+_G.AdminMenu = { open = setOpen, tab = showTab, call = call }
