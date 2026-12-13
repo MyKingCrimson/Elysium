@@ -288,6 +288,15 @@ UI.WorldTone = {
 	High = Color3.fromRGB(233, 227, 217), -- light end of the ramp
 }
 
+-- The world tone as a function: world content that is built while the game
+-- runs passes its colours through this so it matches the toned map.
+function UI.worldTone(color: Color3): Color3
+	local t = UI.WorldTone
+	local h, s, v = color:ToHSV()
+	local value = v * t.Value
+	return Color3.fromHSV(h, s * t.Saturation, value):Lerp(t.Low:Lerp(t.High, value), t.Warm)
+end
+
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 -- damage number): the style's font and size, ink, and the 1px world halo.
 function UI.worldLabel(label: TextLabel, kind: string?): TextLabel
