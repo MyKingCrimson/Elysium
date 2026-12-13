@@ -796,6 +796,56 @@ local function drawShape(parent, def)
 		strap.BackgroundTransparency = 1
 		UI.stroke(strap, c, 2)
 		part(Vector2.new(0.5, 0.55), Vector2.new(0.1, 0.1), UI.Color.Accent, 45)
+	elseif shape == "ring" then
+		local band = part(Vector2.new(0.5, 0.56), Vector2.new(0.46, 0.46), c, 0, 99)
+		band.BackgroundTransparency = 1
+		UI.new("UIAspectRatioConstraint", { Parent = band })
+		UI.stroke(band, c, 4)
+		local gem = part(Vector2.new(0.5, 0.3), Vector2.new(0.16, 0.16), def.look and def.look.gem or UI.Color.AccentHi, 45)
+		UI.new("UIAspectRatioConstraint", { Parent = gem })
+	elseif shape == "cloak" then
+		part(Vector2.new(0.5, 0.58), Vector2.new(0.5, 0.58), c, 0, 6)
+		part(Vector2.new(0.5, 0.3), Vector2.new(0.62, 0.12), c, 0, 4)
+		part(Vector2.new(0.5, 0.3), Vector2.new(0.09, 0.09), (def.look and def.look.trim) or UI.Color.Accent, 45)
+	elseif shape == "pendant" then
+		part(Vector2.new(0.41, 0.36), Vector2.new(0.03, 0.34), UI.Color.Muted, 28)
+		part(Vector2.new(0.59, 0.36), Vector2.new(0.03, 0.34), UI.Color.Muted, -28)
+		local gem = part(Vector2.new(0.5, 0.62), Vector2.new(0.2, 0.2), c, 45)
+		UI.new("UIAspectRatioConstraint", { Parent = gem })
+		UI.stroke(gem, UI.Color.Accent, 1)
+	elseif shape == "charm" then
+		part(Vector2.new(0.5, 0.32), Vector2.new(0.03, 0.32), UI.Color.Muted)
+		part(Vector2.new(0.5, 0.62), Vector2.new(0.13, 0.32), c, 12, 8)
+	elseif shape == "armor_helmet" then
+		part(Vector2.new(0.5, 0.46), Vector2.new(0.5, 0.42), c, 0, 10)
+		part(Vector2.new(0.5, 0.62), Vector2.new(0.6, 0.08), (def.look and def.look.trim) or c, 0, 2)
+		part(Vector2.new(0.5, 0.5), Vector2.new(0.3, 0.05), UI.Color.Black)
+	elseif shape == "armor_chest" then
+		part(Vector2.new(0.5, 0.57), Vector2.new(0.48, 0.52), c, 0, 4)
+		part(Vector2.new(0.5, 0.33), Vector2.new(0.72, 0.15), c, 0, 5)
+		part(Vector2.new(0.5, 0.29), Vector2.new(0.14, 0.1), UI.Color.Panel2, 0, 3)
+		part(Vector2.new(0.5, 0.8), Vector2.new(0.5, 0.06), (def.look and def.look.trim) or c)
+	elseif shape == "armor_underarmor" then
+		part(Vector2.new(0.5, 0.56), Vector2.new(0.42, 0.5), c, 0, 3)
+		part(Vector2.new(0.27, 0.46), Vector2.new(0.12, 0.36), c, 22, 3)
+		part(Vector2.new(0.73, 0.46), Vector2.new(0.12, 0.36), c, -22, 3)
+	elseif shape == "armor_belt" then
+		part(Vector2.new(0.5, 0.5), Vector2.new(0.74, 0.14), c, 0, 2)
+		local buckle = part(Vector2.new(0.5, 0.5), Vector2.new(0.16, 0.22), UI.Color.Panel2, 0, 2)
+		UI.stroke(buckle, (def.look and def.look.trim) or UI.Color.Accent, 2)
+	elseif shape == "armor_gloves" then
+		part(Vector2.new(0.5, 0.52), Vector2.new(0.32, 0.3), c, 0, 4)
+		for i = 0, 3 do part(Vector2.new(0.39 + i * 0.075, 0.33), Vector2.new(0.055, 0.16), c, 0, 3) end
+		part(Vector2.new(0.3, 0.5), Vector2.new(0.08, 0.16), c, -30, 3)
+		part(Vector2.new(0.5, 0.74), Vector2.new(0.38, 0.12), (def.look and def.look.trim) or c, 0, 2)
+	elseif shape == "armor_pants" then
+		part(Vector2.new(0.5, 0.28), Vector2.new(0.46, 0.12), (def.look and def.look.trim) or c, 0, 2)
+		part(Vector2.new(0.4, 0.58), Vector2.new(0.19, 0.5), c, 4, 2)
+		part(Vector2.new(0.6, 0.58), Vector2.new(0.19, 0.5), c, -4, 2)
+	elseif shape == "armor_boots" then
+		part(Vector2.new(0.44, 0.42), Vector2.new(0.22, 0.42), c, 0, 2)
+		part(Vector2.new(0.52, 0.68), Vector2.new(0.42, 0.16), c, 0, 4)
+		part(Vector2.new(0.44, 0.24), Vector2.new(0.26, 0.06), (def.look and def.look.trim) or c)
 	elseif shape == "loaf" then
 		part(Vector2.new(0.5, 0.55), Vector2.new(0.6, 0.34), c, 0, 10)
 		for i = 0, 2 do

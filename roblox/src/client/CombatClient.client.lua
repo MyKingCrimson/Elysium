@@ -15,6 +15,9 @@ local TweenService = game:GetService("TweenService")
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims"))
 local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
+-- [ElysiumFight] hit reactions / hurt poses (ConditionClient) and fighting styles
+local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
+local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CombatRemote")
@@ -244,7 +247,7 @@ RunService.PreSimulation:Connect(function(dt)
 			local move = CFrame.identity
 			if pose and pose[key] then move = ANIM.toJoint(js.joint, pose[key]) end
 			if key == "R" and drop ~= 0 then move = ANIM.offset(js.joint, Vector3.new(0, -drop, 0)) * move end
-			js.joint.Transform = move * combat
+			js.joint.Transform = LAYERS.apply(char, key, js.joint, move * combat) -- [ElysiumFight]
 		end
 		-- two-handed weapons: put the left hand on the shaft
 		if w and w.LeftHand and not r.relaxed and r.joints.LS and r.joints.LE then
@@ -265,11 +268,11 @@ local function guard(char, duration)
 	local r = getRig(char)
 	r.weapon = weapon
 	r.inGuard = true
-	r.relaxed = os.clock() >= (r.combatUntil or 0) and ANIM.Idle[weapon] ~= nil
+	r.relaxed = os.clock() >= (r.combatUntil or 0) and STYLES.pose("Idle", weapon, char) ~= nil
 	if r.relaxed then
-		applyPose(char, ANIM.Idle[weapon], duration or 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		applyPose(char, STYLES.pose("Idle", weapon, char), duration or 0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	else
-		applyPose(char, ANIM.Guard[weapon] or {}, duration or 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		applyPose(char, STYLES.pose("Guard", weapon, char) or {}, duration or 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 	end
 end
 
@@ -543,7 +546,8 @@ local function exaggerate(from, pose, factor)
 end
 
 local function playSwing(char, weaponName, kind, chain, windup, recovery)
-	local data = WEAPONS[weaponName] and WEAPONS[weaponName][kind]
+	local styled = STYLES.resolve(weaponName, char:GetAttribute("FightStyle")) -- [ElysiumFight]
+	local data = styled and styled[kind]
 	if not data then return end
 	local list = data.Anim
 	local anim = ANIM.Swings[list[((math.max(chain, 1) - 1) % #list) + 1]]
@@ -555,7 +559,7 @@ local function playSwing(char, weaponName, kind, chain, windup, recovery)
 	r.combatUntil = os.clock() + COMBAT_LINGER
 	local token = r.token
 	local power = anim.finisher and 3 or (kind == "Heavy" and 2 or 1)
-	local guardPose = ANIM.Guard[weaponName] or {}
+	local guardPose = STYLES.pose("Guard", weaponName, char) or {}
 	local wind = exaggerate(guardPose, anim.wind, WIND_EXAG[power])
 	local follow = exaggerate(anim.hit, anim.follow, FOLLOW_EXAG[power])
 	-- 1. coil into the wind-up fast, then hang there (anticipation)
@@ -594,7 +598,10 @@ task.spawn(function()
 			if model:IsA("Model") and model:FindFirstChild("UpperTorso")
 				and (weapon or Players:GetPlayerFromCharacter(model)) then
 				local r = getRig(model)
-				if weapon and r.weapon ~= weapon then guard(model, 0.25) end
+				if weapon and (r.weapon ~= weapon or r.style ~= model:GetAttribute("FightStyle")) then -- [ElysiumFight]
+					r.style = model:GetAttribute("FightStyle")
+					guard(model, 0.25)
+				end
 				-- anything that reads as fighting keeps the guard up
 				local hum = model:FindFirstChildOfClass("Humanoid")
 				local hl = model:FindFirstChildOfClass("Highlight")

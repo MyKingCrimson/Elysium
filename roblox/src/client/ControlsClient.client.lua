@@ -30,7 +30,7 @@ task.spawn(function() inventoryHook = hook("InventoryClient", "ToggleInventory")
 task.spawn(function() menuHook = hook("MenuClient", "OpenMenu") end)
 
 local function act(action)
-	if UI.Overlay.Menu or UI.Overlay.Inventory then
+	if UI.Overlay.Menu or UI.Overlay.Inventory or UI.Overlay.Equipment then
 		-- no attacks from inside the menus; let go of block if it was held
 		if action ~= "BlockEnd" then return end
 	end
@@ -111,7 +111,7 @@ cornerButton("Bag", -146, function() if inventoryHook then inventoryHook:Fire() 
 
 local function refreshTouch()
 	gui.Enabled = UI.isTouch() and player.Character ~= nil and not UI.Overlay.Menu
-	root.Visible = not UI.Overlay.Inventory
+	root.Visible = not (UI.Overlay.Inventory or UI.Overlay.Equipment)
 end
 UI.InputModeChanged:Connect(refreshTouch)
 UI.OverlayChanged:Connect(refreshTouch)
@@ -137,7 +137,7 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if input.UserInputType.Name:sub(1, 7) ~= "Gamepad" then return end
-	if UI.Overlay.Menu or UI.Overlay.Inventory then return end
+	if UI.Overlay.Menu or UI.Overlay.Inventory or UI.Overlay.Equipment then return end
 	if processed and input.KeyCode ~= K.ButtonR2 and input.KeyCode ~= K.ButtonL2 then return end
 	local k = input.KeyCode
 	if k == K.ButtonR1 then

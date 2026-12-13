@@ -7,6 +7,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+-- [ElysiumFight] limb damage and fighting styles
+local LIMBS = require(game:GetService("ServerScriptService"):WaitForChild("LimbService"))
+local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
+require(game:GetService("ServerScriptService"):WaitForChild("StyleService"))
+-- the held weapon as fought in the fighter's chosen style (FightStyle attribute)
+local function styledWeapon(f)
+	return STYLES.resolve(f.weapon, f.char:GetAttribute("FightStyle")) or WEAPONS[f.weapon]
+end
 
 local CFG = {
 	MaxPoise = 100, PoiseRegen = 30, PoiseRegenDelay = 1.5,
@@ -129,6 +137,7 @@ local function register(char, player)
 		poiseRegenAt = 0, guardBrokenUntil = 0,
 	}
 	fighters[char] = f
+	LIMBS.track(char) -- [ElysiumFight]
 	-- any death that is not an execution (a fall, drowning, a trap, a reset)
 	-- still cracks the ring; executions crack it in execute()
 	hum.Died:Connect(function()
@@ -148,6 +157,8 @@ local function register(char, player)
 	giveWeapon(char, f.weapon)
 
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
+	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
+	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then fighters[char] = nil end
 	end)
@@ -176,8 +187,8 @@ function updateSpeed(f)
 		f.hum.WalkSpeed = CFG.BlockWalkSpeed
 	else
 		local w = WEAPONS[f.weapon]
-		f.hum.WalkSpeed = math.max(4, (w and w.WalkSpeed or CFG.WalkSpeed)
-			+ ((f.sprinting and f.state == "idle") and CFG.SprintBonus or 0)
+		f.hum.WalkSpeed = math.max(4, (w and w.WalkSpeed or CFG.WalkSpeed) * (f.char:GetAttribute("MoveMul") or 1) -- [ElysiumFight] hurt legs
+			+ ((f.sprinting and f.state == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
 	end
 end
@@ -253,12 +264,27 @@ local function damagePoise(f, amount)
 	return f.poise <= 0
 end
 
+-- [ElysiumFight] no player-vs-player hits inside parts tagged NoPvP (the Gilded Path);
+-- dummies and mobs can still be hit there
+local CollectionService = game:GetService("CollectionService")
+local function inNoPvP(pos)
+	for _, part in ipairs(CollectionService:GetTagged("NoPvP")) do
+		if part:IsA("BasePart") then
+			local p = part.CFrame:PointToObjectSpace(pos)
+			local h = part.Size / 2
+			if math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then return true end
+		end
+	end
+	return false
+end
+
 local function findTargets(attacker, range, cone)
 	local results = {}
 	local origin = attacker.root.Position
 	local look = attacker.root.CFrame.LookVector
 	for char, f in pairs(fighters) do
-		if f ~= attacker and char.Parent and f.state ~= "dead" then
+		if f ~= attacker and char.Parent and f.state ~= "dead"
+			and not (f.player and attacker.player and (inNoPvP(f.root.Position) or inNoPvP(attacker.root.Position))) then -- [ElysiumFight]
 			local offset = f.root.Position - origin
 			local flat = Vector3.new(offset.X, 0, offset.Z)
 			if flat.Magnitude <= range and (flat.Magnitude < 1 or flat.Unit:Dot(look) > cone) then
@@ -334,6 +360,8 @@ local function resolveHit(attacker, kind, atk)
 			return -- a parry stops the swing
 		elseif target.blocking then
 			applyDamage(target, atk.Damage * CFG.BlockChip)
+			LIMBS.hit(target.char, attacker.char, atk, kind, attacker.chain, true) -- [ElysiumFight]
+			remote:FireAllClients("Blocked", target.char, attacker.char)
 			if damagePoise(target, atk.Poise) then
 				target.guardBrokenUntil = t + CFG.GuardBreakStun
 				target.poise = CFG.MaxPoise
@@ -346,6 +374,7 @@ local function resolveHit(attacker, kind, atk)
 			local dmg = atk.Damage
 			if t < target.guardBrokenUntil then dmg *= CFG.GuardBreakBonus end
 			applyDamage(target, dmg)
+			local limbRegion = LIMBS.hit(target.char, attacker.char, atk, kind, attacker.chain, false) -- [ElysiumFight]
 			if target.state ~= "downed" then
 				if atk.Finisher then
 					-- the finisher breaks hyper armor and sends the target flying
@@ -354,17 +383,17 @@ local function resolveHit(attacker, kind, atk)
 				else
 					local tw = WEAPONS[target.weapon]
 					local armored = target.state == "windup" and tw and tw[target.attackKind] and tw[target.attackKind].HyperArmor
-					if not armored then stun(target, CFG.HitStun) end
+					if not armored then stun(target, CFG.HitStun * (target.char:GetAttribute("StunMul") or 1)) end -- [ElysiumFight]
 				end
 			end
-			remote:FireAllClients("Hit", target.char)
+			remote:FireAllClients("Hit", target.char, attacker.char, limbRegion, kind, atk.Finisher == true) -- [ElysiumFight]
 		end
 	end
 end
 
 local attack
 function attack(f, kind)
-	local weapon = WEAPONS[f.weapon]
+	local weapon = styledWeapon(f) -- [ElysiumFight] fighting style
 	if (f.state == "windup" or f.state == "recovery") and f.player then
 		-- buffer a click made during a swing so combos flow without perfect timing
 		f.buffered, f.bufferedAt = kind, now()
@@ -381,7 +410,7 @@ function attack(f, kind)
 		f.chain = 0
 	end
 	local finisher = kind == "Light" and f.chain >= weapon.Chain
-	local atk = getAttack(weapon, kind, finisher)
+	local atk = LIMBS.scaleAttack(f.char, getAttack(weapon, kind, finisher)) -- [ElysiumFight] hurt arms
 	f.lastAttackAt = t
 	f.resolve -= atk.Cost
 	f.attackToken += 1
@@ -415,8 +444,8 @@ end
 
 local function feint(f)
 	if f.state ~= "windup" or f.attackKind ~= "Light" then return end
-	if f.chain >= WEAPONS[f.weapon].Chain then return end -- the finisher cannot be feinted
-	if now() - f.windupStart > WEAPONS[f.weapon].Light.Windup * CFG.FeintWindowRatio then return end
+	if f.chain >= styledWeapon(f).Chain then return end -- the finisher cannot be feinted
+	if now() - f.windupStart > styledWeapon(f).Light.Windup * CFG.FeintWindowRatio then return end
 	if f.resolve < CFG.FeintCost then return end
 	f.resolve -= CFG.FeintCost
 	cancelSwing(f)
@@ -430,7 +459,7 @@ end
 -- The finisher's wind-up is committed, like with feints.
 local function cancelAttack(f)
 	if f.state == "windup" then
-		if f.attackKind == "Light" and f.chain >= WEAPONS[f.weapon].Chain then return false end
+		if f.attackKind == "Light" and f.chain >= styledWeapon(f).Chain then return false end
 	elseif f.state ~= "recovery" then
 		return false
 	end
@@ -553,9 +582,9 @@ RunService.Heartbeat:Connect(function(dt)
 	local t = now()
 	for char, f in pairs(fighters) do
 		if f.state ~= "downed" and f.state ~= "dead" then
-			f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * dt)
+			f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("ResolveRegenMul") or 1) * dt) -- [ElysiumFight]
 			if not f.blocking and t >= f.poiseRegenAt then
-				f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * dt)
+				f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt) -- [ElysiumFight]
 			end
 		end
 		local p, r = math.floor(f.poise), math.floor(f.resolve)
@@ -645,7 +674,7 @@ local function spawnDummy(position)
 							attack(f, "Heavy")
 						elseif roll < 0.7 then
 							-- a light combo: sometimes one hit, sometimes the full chain
-							local hits = math.random() < 0.5 and WEAPONS[f.weapon].Chain or math.random(1, 3)
+							local hits = math.random() < 0.5 and styledWeapon(f).Chain or math.random(1, 3)
 							for _ = 1, hits do
 								attack(f, "Light")
 								if f.state ~= "windup" then break end

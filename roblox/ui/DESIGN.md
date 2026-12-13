@@ -49,4 +49,10 @@ leave a pale chip that drains after a beat, so a hit reads at a glance.
 `screen`, `panel`, `text` (Hero, Title, Heading, Subheading, Body, Small,
 Label, Caption, Number), `divider`, `keycap`, `button` (primary, ghost, menu),
 `choice`, `bar`, `showTooltip`/`hideTooltip`, `itemIcon` (a 3D render of the
-weapon model, drawn shapes for other items).
+weapon model, drawn shapes for other items, including one per armor slot,
+rings, cloaks, pendants and charms).
+
+`CharacterPreview` is the shared 3D figure (equipment menu, body X-ray,
+character creation): dark-to-ink gradient behind it, a dark floor disc with a
+gilt rim, warm key light. The Ringbearer Ring's slot is the one tile with a
+permanent gilt frame and glow, so it reads as bound at a glance.
