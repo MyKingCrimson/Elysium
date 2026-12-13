@@ -103,8 +103,9 @@ local dim = UI.new("TextButton", {
 
 local panel = UI.panel({
 	Name = "Equipment",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	-- docked to the left edge like every other menu; the world stays visible beside it
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y),
 	Parent = root,
 })
