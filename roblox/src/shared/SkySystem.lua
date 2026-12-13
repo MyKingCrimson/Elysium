@@ -820,8 +820,10 @@ end
 local function applySeasonSkybox(season)
 	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
 	if not box or box.Up == "" then return end
-	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf, box.Bk, box.Rt, box.Ft
-	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn
+	-- a set with one Side image (a plain gradient) uses it on all four sides
+	local side = box.Side
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf or side, box.Bk or side, box.Rt or side, box.Ft or side
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or box.Down
 end
 
 local function buildBodies()
