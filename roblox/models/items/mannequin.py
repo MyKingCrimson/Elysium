@@ -2,7 +2,7 @@
 
 Purpose: review renders of unit-space armour stretched onto real body part
 sizes, as the game will do. Dependencies: forge.py, build.py, armour_body.py, armour_head.py.
-Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm] [Style[:Helm] ...] [--scale 0.8]
+Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm] [Style[:Helm] ...]
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).parent))
 import armour_body  # noqa: E402
+import armour_gothic  # noqa: E402
 import armour_head  # noqa: E402
 import build  # noqa: E402
 import forge  # noqa: E402
@@ -25,7 +26,9 @@ BODY = {
     "UpperLeg": ((1.0, 1.0, 1.2), (0.5, 2.1)), "LowerLeg": ((1.0, 1.0, 1.2), (0.5, 0.9)), "Foot": ((1.0, 1.0, 0.3), (0.5, 0.15)),
 }
 SIDED = {"UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"}
-STEEL = (0.72, 0.74, 0.75)
+STEEL = (0.5, 0.53, 0.57)
+FIGURE_HEIGHT = 7.0  # studs shown top to bottom
+VIEW_TURN = 18  # degrees the camera stands off to the side
 
 
 def dummy_material() -> bpy.types.Material:
@@ -41,9 +44,9 @@ def figure(style: str, helm: str | None, out: Path, x: float, scale: float, skin
     if helm:
         wanted.append((helm, "Head"))
     for name, part in wanted:
-        module = armour_head if name in armour_head.ITEMS else armour_body
+        module = next(mod for mod in (armour_gothic, armour_head, armour_body) if name in mod.ITEMS)
         item = forge.finish(name, module.ITEMS[name]())
-        maps = forge.bake(item, out, 256)
+        maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
         meshes = forge.split_meshes(item)
         forge.baked_material(meshes, maps, STEEL)
         size, (px, pz) = BODY[part]
@@ -86,10 +89,12 @@ def main() -> None:
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"
     width = 4.6 * len(groups)
-    cam.data.ortho_scale = max(width, 7.2 * 1.0)
-    scene.render.resolution_x, scene.render.resolution_y = 500 * len(groups), int(500 * len(groups) * 6.6 / max(width, 7.2))
-    cam.location = (width / 2 - 2.3 + 8, -30, 3.0 + 6)
-    cam.rotation_euler = (math.radians(80), 0, math.radians(15))
+    cam.data.ortho_scale = width
+    scene.render.resolution_x = 640 * len(groups)
+    scene.render.resolution_y = int(scene.render.resolution_x * FIGURE_HEIGHT / width)
+    turn = math.radians(VIEW_TURN)
+    cam.location = (width / 2 - 2.3 + 40 * math.sin(turn), -40 * math.cos(turn), FIGURE_HEIGHT / 2 - 0.25)
+    cam.rotation_euler = (math.radians(90), 0, turn)
     scene.collection.objects.link(cam)
     scene.camera = cam
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
