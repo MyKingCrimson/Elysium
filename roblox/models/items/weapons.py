@@ -12,6 +12,9 @@ import math
 import forge
 import parts as P
 
+# Dyes are plant and mineral (2-textures.md, Cloth): madder, woad, walnut.
+MADDER, WOAD, WALNUT = "Cloth#8A3A3A", "Cloth#3F5F8A", "Cloth#4A3A2C"
+
 
 def dagger():
     return [P.blade("Blade", 0.24, 1.15, 0.1, 0.035), P.guard("Guard", 0.22, 0.3, thick=0.045, sweep_up=0.03),
@@ -37,7 +40,7 @@ def rapier():
                           [(0.27, 0, 0.22), (0.33, 0, 0.0), (0.3, 0, -0.3), (0.12, 0, -0.42), (0.0, 0, -0.42)], side=(0, 1, 0))
     return [P.blade("Blade", 0.3, 3.7, 0.045, 0.03, fuller=False, taper=0.6), cup, knuckle,
             P.guard("Quillons", 0.16, 0.45, "Brass", thick=0.03, sweep_up=0.0, flare=1.6),
-            P.grip("Grip", -0.34, 0.1, 0.07, "Cloth"), P.pommel("Pommel", -0.44, 0.1, "Brass", wheel=False)]
+            P.grip("Grip", -0.34, 0.1, 0.07, WALNUT), P.pommel("Pommel", -0.44, 0.1, "Brass", wheel=False)]
 
 
 def longsword():
@@ -49,7 +52,7 @@ def katana():
     tsuba = forge.place(forge.lathe("Tsuba", "Brass", [(0, -0.02), (0.2, -0.02), (0.21, 0), (0.2, 0.02), (0, 0.02)], 12, squash=0.85), at=(0, 0, 0.3))
     collar = forge.lathe("Habaki", "Brass", [(0.09, 0.32), (0.095, 0.33), (0.095, 0.46), (0.085, 0.47)], 8, squash=0.45)
     return [P.blade("Blade", 0.32, 3.3, 0.085, 0.032, single_edge=True, curve=0.26, fuller=False, taper=0.8, tip=0.12, steps=8),
-            tsuba, collar, P.grip("Grip", -0.7, 0.27, 0.078, "Cloth", turns=11, squash=0.7),
+            tsuba, collar, P.grip("Grip", -0.7, 0.27, 0.078, WALNUT, turns=11, squash=0.7),
             forge.lathe("Kashira", "Iron", [(0, -0.76), (0.075, -0.75), (0.08, -0.7), (0.07, -0.69)], 8, squash=0.7)]
 
 
@@ -79,7 +82,7 @@ def gladius():
 def scutum():
     arc = [math.radians(a) for a in (-50, -35, -18, 0, 18, 35, 50)]
     section = [(-1.65, -0.035), (1.65, -0.035), (1.65, 0.035), (-1.65, 0.035)]
-    board = forge.sweep("Board", "Cloth", section, [(1.35 * math.sin(a), 1.35 * math.cos(a) - 1.47, 0) for a in arc], side=(0, 0, 1))
+    board = forge.sweep("Board", MADDER, section, [(1.35 * math.sin(a), 1.35 * math.cos(a) - 1.47, 0) for a in arc], side=(0, 0, 1))
     spine = forge.sweep("Spine", "Brass", [(-0.05, -0.03), (0.05, -0.03), (0.05, 0.03), (-0.05, 0.03)], [(0, -0.16, -1.5), (0, -0.16, 1.5)], side=(1, 0, 0))
     rim = [forge.sweep(f"Rim{i}", "Brass", [(-0.05, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.05, 0.05)],
                        [(1.35 * math.sin(a), 1.35 * math.cos(a) - 1.47, z) for a in arc], side=(0, 0, 1)) for i, z in enumerate((-1.65, 1.65))]
@@ -103,7 +106,7 @@ def spear():
 
 
 def qiang():
-    tassel = forge.lathe("Tassel", "Cloth", [(0.07, 4.95), (0.2, 4.8), (0.22, 4.6), (0.15, 4.45), (0.07, 4.5)], 10)
+    tassel = forge.lathe("Tassel", MADDER, [(0.07, 4.95), (0.2, 4.8), (0.22, 4.6), (0.15, 4.45), (0.07, 4.5)], 10)
     return [P.shaft("Shaft", -3.0, 5.0, 0.065, family="Bone")] + spearhead(5.0, 0.8, 0.1) + [tassel]
 
 
@@ -154,9 +157,9 @@ def kali_stick():
 
 
 def willow_blade():
-    tassel = forge.lathe("Tassel", "Cloth", [(0.02, -0.5), (0.06, -0.6), (0.07, -0.9), (0.02, -1.0)], 8)
+    tassel = forge.lathe("Tassel", MADDER, [(0.02, -0.5), (0.06, -0.6), (0.07, -0.9), (0.02, -1.0)], 8)
     return [P.blade("Blade", 0.24, 2.45, 0.085, 0.03, single_edge=True, curve=0.22, fuller=False),
-            P.guard("Guard", 0.22, 0.25, "Brass", thick=0.04, sweep_up=0.0), P.grip("Grip", -0.34, 0.18, 0.075, "Cloth"),
+            P.guard("Guard", 0.22, 0.25, "Brass", thick=0.04, sweep_up=0.0), P.grip("Grip", -0.34, 0.18, 0.075, MADDER),
             P.pommel("Pommel", -0.42, 0.09, "Brass", wheel=False), tassel]
 
 

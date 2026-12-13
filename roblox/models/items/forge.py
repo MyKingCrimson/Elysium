@@ -144,6 +144,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     key = family + ("+" + seam if seam else "")
     if key in bpy.data.materials:
         return bpy.data.materials[key]
+    family, _, dye = family.partition("#")  # "Cloth#8A3A3A": a pale family dyed with a plant or mineral colour
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -191,6 +192,9 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
 
     color, rough, height = swatch(family, "Color"), swatch(family, "Roughness"), swatch(family, "Height")
     metal: object = 1.0 if family in METALS else 0.0
+    if dye:
+        rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]
+        color = mix(color, (*rgb, 1), 1.0, "MULTIPLY")
     if seam:
         veins = new("ShaderNodeTexNoise")
         veins.inputs["Scale"].default_value = 2.2
@@ -330,7 +334,7 @@ def split_tinted(item: bpy.types.Object) -> list[bpy.types.Object]:
     """After the bake: moves the faces of the neutral metal into their own mesh
     ("<Name>_Metal"), so the game can tint them. Both meshes keep the one UV
     layout and read the same maps."""
-    slots = [slot.material.name.split("+")[0] for slot in item.material_slots]
+    slots = [slot.material.name.split("+")[0].split("#")[0] for slot in item.material_slots]
     if TINTED not in slots or len(set(slots)) == 1:
         return [item]
     index = slots.index(TINTED)
