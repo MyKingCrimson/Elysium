@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local H = require(ReplicatedStorage:WaitForChild("HorseData"))
 local RideStyles = require(ReplicatedStorage:WaitForChild("RideStyles"))
+local Saddles = require(ReplicatedStorage:WaitForChild("SaddleData"))
 local Look = require(ReplicatedStorage:WaitForChild("HorseLook"))
 local template = ReplicatedStorage:WaitForChild("HorseModel")
 local fn = ReplicatedStorage:WaitForChild("StableRemote")
@@ -134,8 +135,8 @@ local right = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector
 local stableTitle = UI.text("Label", "Your stable", { Size = UDim2.new(1, 0, 0, 18), Parent = right })
 local cards = UI.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 3 * 106), Parent = right })
 UI.list(cards, 10)
-local oddsLabel = UI.text("Caption", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -60), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom, Parent = right })
-local noticeLabel = UI.text("Small", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 50), TextWrapped = true, TextColor3 = C.Accent2, TextYAlignment = Enum.TextYAlignment.Bottom, Parent = right })
+local oddsLabel = UI.text("Caption", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 28), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom, Parent = right })
+local noticeLabel = UI.text("Small", "", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 26), TextWrapped = true, TextColor3 = C.Accent2, TextYAlignment = Enum.TextYAlignment.Bottom, Parent = right })
 
 -- riding style: how you sit a horse, rolled like a horse and kept once found
 local styleBox = UI.panel({ Position = UDim2.fromOffset(0, 356), Size = UDim2.new(1, 0, 0, 104), Parent = right }, { raised = true })
@@ -148,6 +149,17 @@ local styleNext = UI.button(">", nil, { AnchorPoint = Vector2.new(1, 0), Positio
 local styleRoll, styleRollLabel = UI.button("Roll style", nil, { Position = UDim2.fromOffset(0, 62), Size = UDim2.fromOffset(176, 30), Parent = styleBox })
 local styleCount = UI.text("Caption", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 62), Size = UDim2.fromOffset(180, 30), TextXAlignment = Enum.TextXAlignment.Right, Parent = styleBox })
 local styleHit = UI.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.new(1, -80, 0, 58), Parent = styleBox })
+
+-- saddle: found by rolling, kept once found, worn on any horse that is not an Iconic
+local saddleBox = UI.panel({ Position = UDim2.fromOffset(0, 464), Size = UDim2.new(1, 0, 0, 100), Parent = right }, { raised = true })
+UI.padding(saddleBox, 10, 14)
+UI.text("Caption", "SADDLE", { Size = UDim2.new(1, -80, 0, 16), Parent = saddleBox })
+local saddleName = UI.text("Subheading", "", { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, -80, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd, Parent = saddleBox })
+local saddleInfo = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, Parent = saddleBox })
+local saddlePrev = UI.button("<", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -38, 0, 10), Size = UDim2.fromOffset(32, 32), Parent = saddleBox })
+local saddleNext = UI.button(">", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 10), Size = UDim2.fromOffset(32, 32), Parent = saddleBox })
+local saddleRoll, saddleRollLabel = UI.button("Roll saddle", nil, { Position = UDim2.fromOffset(0, 62), Size = UDim2.fromOffset(176, 30), Parent = saddleBox })
+local saddleCount = UI.text("Caption", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 62), Size = UDim2.fromOffset(180, 30), TextXAlignment = Enum.TextXAlignment.Right, Parent = saddleBox })
 
 do
 	local parts = {}
@@ -324,6 +336,17 @@ local function render()
 	local styleStroke = styleBox:FindFirstChildOfClass("UIStroke")
 	if styleStroke then styleStroke.Color = (st.rarity == "legendary" or st.rarity == "unique") and SR.color or C.Line end
 
+	-- saddle
+	local sd = Saddles.get(state.saddle)
+	local SDR = sd and (RARITY[sd.rarity] or RARITY.common)
+	saddleName.Text = sd and sd.name or "Plain saddle"
+	saddleName.TextColor3 = sd and SDR.color or C.Ink
+	saddleInfo.Text = sd and (SDR.name .. "  ·  after " .. sd.after) or "The stable's own tack"
+	saddleRollLabel.Text = ("ROLL SADDLE  ·  %d"):format(Saddles.RollCost)
+	saddleCount.Text = ("%d / %d found  ·  sure within %d"):format(#(state.saddles or {}), #Saddles.Order, state.saddlePityLeft or Saddles.Pity)
+	local saddleStroke = saddleBox:FindFirstChildOfClass("UIStroke")
+	if saddleStroke then saddleStroke.Color = (sd and (sd.rarity == "legendary" or sd.rarity == "unique")) and SDR.color or C.Line end
+
 	-- stable cards
 	stableTitle.Text = ("YOUR STABLE  ·  %d / %d"):format(#state.horses, H.MaxHorses)
 	for _, e in ipairs(cardEntries) do e:Destroy() end
@@ -463,6 +486,29 @@ stylePrev.Activated:Connect(function() stepStyle(-1) end)
 styleNext.Activated:Connect(function() stepStyle(1) end)
 styleRoll.Activated:Connect(function()
 	local r = request("RollStyle")
+	if r and r.ok then
+		render()
+		playReveal(r.rolled)
+	end
+end)
+local function stepSaddle(dir)
+	-- the plain saddle first, then every saddle found, in catalogue order
+	local list = { "" }
+	for _, id in ipairs(Saddles.Order) do
+		if state and table.find(state.saddles or {}, id) then table.insert(list, id) end
+	end
+	if #list < 2 then
+		notice("Roll to find saddles.", C.Muted)
+		return
+	end
+	local i = table.find(list, state.saddle or "") or 1
+	request("SetSaddle", list[(i - 1 + dir) % #list + 1])
+	render()
+end
+saddlePrev.Activated:Connect(function() stepSaddle(-1) end)
+saddleNext.Activated:Connect(function() stepSaddle(1) end)
+saddleRoll.Activated:Connect(function()
+	local r = request("RollSaddle")
 	if r and r.ok then
 		render()
 		playReveal(r.rolled)

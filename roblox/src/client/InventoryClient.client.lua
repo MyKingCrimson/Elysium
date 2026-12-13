@@ -58,7 +58,7 @@ local function tooltipFor(s, container, anchor)
 	if def.stats and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") then
 		for _, k in ipairs({ "Armor", "Poise", "Health", "Resolve", "Ward", "Speed" }) do
 			local v = def.stats[k]
-			if v and v ~= 0 then table.insert(stats, { k, (k == "Speed" and "%+.1f" or "%d"):format(v) }) end
+			if v and v ~= 0 then table.insert(stats, { k == "Armor" and "Armour" or k, (k == "Speed" and "%+.1f" or "%d"):format(v) }) end
 		end
 		if def.set then table.insert(stats, { "Set", def.set }) end
 		hint = "Right-click to wear  ·  C opens Equipment"

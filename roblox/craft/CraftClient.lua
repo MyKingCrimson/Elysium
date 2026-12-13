@@ -202,17 +202,29 @@ end)
 ---------------------------------------------------------------------------
 -- HUD
 ---------------------------------------------------------------------------
+-- [ElysiumSkills] combat and hunting skills join the gathering skills in this panel
+local SKILL_CFG, SKILL_DATA
+do
+	local f = game:GetService("ReplicatedStorage"):FindFirstChild("Skills")
+	local okC, rc = pcall(function() return require(f.SkillConfig) end)
+	local okD, rd = pcall(function() return require(f.SkillData) end)
+	if okC and okD then SKILL_CFG, SKILL_DATA = rc, rd end
+end
+local HUD_SKILLS = table.clone(C.Skills.Order)
+if SKILL_CFG then for _, s in ipairs(SKILL_CFG.Skills.Order) do table.insert(HUD_SKILLS, s) end end
+local HUD_EXTRA = 34 * (#HUD_SKILLS - #C.Skills.Order)
+local function isNewSkill(s) return SKILL_CFG ~= nil and table.find(SKILL_CFG.Skills.Order, s) ~= nil end
 local hudRoot = UI.screen("CraftHUD", 4)
 local hud = UI.panel({
 	Name = "Skills", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 170),
-	Size = UDim2.fromOffset(230, 36 + 34 * #C.Skills.Order), Visible = false, Parent = hudRoot,
+	Size = UDim2.fromOffset(230, 36 + 34 * #HUD_SKILLS), Visible = false, Parent = hudRoot,
 }, { transparency = 0.18 })
 UI.padding(hud, 10, 12)
 local goldLabel = UI.text("Number", "0 g", { Size = UDim2.new(1, 0, 0, 20), Parent = hud })
 local bars = {}
-for i, skill in ipairs(C.Skills.Order) do
+for i, skill in ipairs(HUD_SKILLS) do
 	local y = 24 + (i - 1) * 34
-	local name = UI.text("Label", skill, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.6, 0, 0, 16), TextColor3 = UI.Color.Ink, Parent = hud })
+	local name = UI.text("Label", (isNewSkill(skill) and SKILL_CFG.Skills.Names[skill]) or skill, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.6, 0, 0, 16), TextColor3 = UI.Color.Ink, Parent = hud })
 	local lvl = UI.text("Number", "1", { Position = UDim2.new(0.6, 0, 0, y), Size = UDim2.new(0.4, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = hud })
 	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, y + 19), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = UI.Color.Panel2, BorderSizePixel = 0, Parent = hud })
 	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UI.Color.InkSoft, BorderSizePixel = 0, Parent = track })
@@ -225,14 +237,20 @@ local function refreshHUD()
 	goldLabel.Text = ("%d gold"):format(player:GetAttribute("Gold") or 0)
 	for skill, b in pairs(bars) do
 		local xp = player:GetAttribute(skill .. "XP") or 0
-		local l = D.levelForXp(xp)
+		local l, frac
+		if isNewSkill(skill) then
+			frac, l = SKILL_DATA.progress(skill, xp) -- [ElysiumSkills] own curve (Hunting is 1.3x)
+		else
+			l = D.levelForXp(xp)
+			local a, z = D.xpForLevel(l), D.xpForLevel(l + 1)
+			frac = l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1)
+		end
 		b.lvl.Text = tostring(l)
-		local a, z = D.xpForLevel(l), D.xpForLevel(l + 1)
-		b.fill.Size = UDim2.fromScale(l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1), 1)
+		b.fill.Size = UDim2.fromScale(frac, 1)
 	end
 end
 local watched = { "Gold", "CharacterName" }
-for _, skill in ipairs(C.Skills.Order) do table.insert(watched, skill .. "XP") end
+for _, skill in ipairs(HUD_SKILLS) do table.insert(watched, skill .. "XP") end -- [ElysiumSkills]
 for _, a in ipairs(watched) do
 	player:GetAttributeChangedSignal(a):Connect(refreshHUD)
 end
@@ -241,10 +259,10 @@ refreshHUD()
 
 local function drop(text, color)
 	local t = UI.text("Number", text, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #C.Skills.Order), Size = UDim2.fromOffset(260, 20),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #HUD_SKILLS), Size = UDim2.fromOffset(260, 20),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UI.Color.InkSoft, Parent = hudRoot,
 	})
-	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #C.Skills.Order), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #HUD_SKILLS), TextTransparency = 1 }, Enum.EasingStyle.Quad)
 	Debris:AddItem(t, 1.7)
 end
 

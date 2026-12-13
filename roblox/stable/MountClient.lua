@@ -35,6 +35,8 @@ local CONFIG = {
 	accelScale = 5,       -- AccelTime x this = seconds from a walk to full gallop
 	stopBelow = 15,       -- under this speed (a trot) it stops within a step or two...
 	stopDecel = 70,       -- ...at this many studs/s^2
+	backKey = Enum.KeyCode.C,  -- held at a standstill: rein-back (proposed key)
+	backSpeed = 3.5,      -- studs/s stepping back (proposed)
 	grip = true,          -- planted: velocity follows the heading exactly, no sideways drift
 	-- terrain: look ahead and climb before the body meets the slope
 	lookAhead = 0.14,     -- seconds of travel to look ahead (at least lookMin studs)
@@ -307,7 +309,7 @@ local function steer(dt)
 		ride.jumpAt = nil
 		launched = true
 		local size = horse:GetAttribute("Size") or 1
-		local vUp = math.sqrt(2 * workspace.Gravity * CONFIG.jumpHeight * math.sqrt(size))
+		local vUp = math.sqrt(2 * workspace.Gravity * (horse:GetAttribute("JumpHeight") or CONFIG.jumpHeight) * math.sqrt(size))
 		hh:ChangeState(Enum.HumanoidStateType.Jumping)
 		local v = hroot.AssemblyLinearVelocity
 		hroot.AssemblyLinearVelocity = Vector3.new(v.X, vUp, v.Z)
@@ -339,8 +341,22 @@ local function steer(dt)
 		end
 	else
 		ride.speed = 0
-		hh:Move(Vector3.zero, false)
-		if CONFIG.grip and not launched then
+		-- rein-back: from a standstill, hold the key and it steps straight back, still facing forward
+		local backKey = UserInputService:IsKeyDown(CONFIG.backKey) and not UserInputService:GetFocusedTextBox()
+		if TESTING and player:GetAttribute("TestBack") then backKey = true end
+		local backing = backKey and not moving and onGround and not launched and hh:GetState() ~= Enum.HumanoidStateType.Swimming
+		if backing then
+			hh.AutoRotate = false
+			hh.WalkSpeed = CONFIG.backSpeed
+			hh:Move(-ride.facing, false)
+			local v = hroot.AssemblyLinearVelocity
+			hroot.AssemblyLinearVelocity = Vector3.new(-ride.facing.X * CONFIG.backSpeed, v.Y, -ride.facing.Z * CONFIG.backSpeed)
+			hroot.AssemblyAngularVelocity = Vector3.zero
+			hroot.CFrame = CFrame.lookAt(hroot.Position, hroot.Position + ride.facing)
+		else
+			hh:Move(Vector3.zero, false)
+		end
+		if CONFIG.grip and not launched and not backing then
 			local v = hroot.AssemblyLinearVelocity
 			hroot.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
 			hroot.AssemblyAngularVelocity = Vector3.zero

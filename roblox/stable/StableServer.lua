@@ -18,6 +18,7 @@ local TextService = game:GetService("TextService")
 
 local H = require(ReplicatedStorage:WaitForChild("HorseData"))
 local RideStyles = require(ReplicatedStorage:WaitForChild("RideStyles"))
+local Saddles = require(ReplicatedStorage:WaitForChild("SaddleData"))
 local Look = require(ReplicatedStorage:WaitForChild("HorseLook"))
 local template = ReplicatedStorage:WaitForChild("HorseModel")
 local mountRemote = ReplicatedStorage:WaitForChild("MountRemote")
@@ -40,7 +41,7 @@ local function newData()
 	local starter = H.roll(rng, { rarity = "common", breed = "Cob", free = true })
 	starter.price = 120
 	return { marks = START_MARKS, horses = { starter }, active = starter.id, offer = H.roll(rng), pity = 0, rolls = 0,
-		style = RideStyles.Default, styles = { RideStyles.Default }, stylePity = 0 }
+		style = RideStyles.Default, styles = { RideStyles.Default }, stylePity = 0, saddles = {}, saddlePity = 0 }
 end
 
 local function load(player)
@@ -54,6 +55,9 @@ local function load(player)
 	d.styles = d.styles or { RideStyles.Default }
 	d.style = (d.style and RideStyles.Styles[d.style]) and d.style or RideStyles.Default
 	d.stylePity = d.stylePity or 0
+	d.saddles = d.saddles or {}
+	d.saddlePity = d.saddlePity or 0
+	if d.saddle and not (Saddles.Saddles[d.saddle] and table.find(d.saddles, d.saddle)) then d.saddle = nil end
 	data[player] = d
 	player:SetAttribute("Marks", d.marks)
 	player:SetAttribute("RideStyle", d.style)
@@ -183,7 +187,13 @@ local function summon(player)
 	local spot = groundBelow(root.Position + side, { char })
 
 	local horse = template:Clone()
-	Look.apply(horse, h.look, h.breed)
+	local look = h.look
+	local dd = data[player]
+	if dd and dd.saddle and not h.iconic then
+		look = table.clone(h.look)
+		look.saddle = dd.saddle
+	end
+	Look.apply(horse, look, h.breed)
 	local scale = horse:GetAttribute("Scale") or 1
 	horse.Name = player.Name .. "'s Horse"
 	horse:SetAttribute("Owner", player.UserId)
@@ -201,6 +211,7 @@ local function summon(player)
 	-- momentum (gameplay state the rider's client follows)
 	horse:SetAttribute("TurnFalloff", stats.turnFalloff)
 	horse:SetAttribute("BrakeDecel", stats.brake)
+	horse:SetAttribute("JumpHeight", stats.jumpHeight)
 	horse:SetAttribute("DashCooldown", stats.dashCooldown)
 	horse:SetAttribute("Hush", stats.hush)
 	horse:PivotTo(CFrame.lookAt(spot, spot + flatLook) * CFrame.new(0, 3.8 * scale, 0))
@@ -339,6 +350,9 @@ local function view(player)
 		style = d.style,
 		styles = d.styles,
 		stylePityLeft = math.max(1, RideStyles.Pity - d.stylePity),
+		saddle = d.saddle,
+		saddles = d.saddles,
+		saddlePityLeft = math.max(1, Saddles.Pity - d.saddlePity),
 		rolls = d.rolls,
 		out = horses[player] ~= nil,
 	}
@@ -439,6 +453,40 @@ local function handle(player, action, arg)
 				end
 				changed(player)
 			end
+		elseif action == "RollSaddle" then
+			if d.marks < Saddles.RollCost then
+				result = { ok = false, msg = ("A saddle roll costs %d Marks."):format(Saddles.RollCost) }
+			else
+				d.marks -= Saddles.RollCost
+				d.saddlePity += 1
+				local opts = {}
+				if d.saddlePity >= Saddles.Pity then opts.rarity = rng:NextNumber() < 0.12 and "unique" or "legendary" end
+				local id = Saddles.roll(rng, opts)
+				local sd = Saddles.Saddles[id]
+				if sd.rarity == "legendary" or sd.rarity == "unique" then d.saddlePity = 0 end
+				result.rolledSaddle = id
+				result.rolled = sd.rarity
+				if table.find(d.saddles, id) then
+					d.marks += Saddles.DupeRefund
+					result.msg = ("%s again. You already own it (%d Marks back)."):format(sd.name, Saddles.DupeRefund)
+				else
+					table.insert(d.saddles, id)
+					d.saddle = id
+					result.msg = ("New saddle: %s. It goes on your horse the next time you call it."):format(sd.name)
+				end
+				changed(player)
+			end
+		elseif action == "SetSaddle" then
+			-- a saddle you own, or "" for the plain tack
+			if arg == "" or arg == nil then
+				d.saddle = nil
+				result.msg = "Back to the plain saddle."
+				changed(player)
+			elseif type(arg) == "string" and table.find(d.saddles, arg) then
+				d.saddle = arg
+				result.msg = ("Saddle: %s. It goes on your horse the next time you call it."):format(Saddles.Saddles[arg].name)
+				changed(player)
+			end
 		elseif action == "SetStyle" then
 			if type(arg) == "string" and table.find(d.styles, arg) then
 				d.style = arg
@@ -532,6 +580,15 @@ dbg.OnInvoke = function(cmd, opts)
 	elseif cmd == "do" then
 		local r = handle(p, opts.action, opts.arg == "offer" and d.offer.id or (opts.arg == "last" and d.horses[#d.horses].id or opts.arg))
 		return tostring(r.ok) .. " " .. tostring(r.msg) .. " horses=" .. #d.horses .. " marks=" .. d.marks
+	elseif cmd == "saddle" then
+		-- give and wear a saddle: StableDebug:Invoke("saddle", "TourneyWar"); "" takes it off
+		if opts == "" then d.saddle = nil changed(p) return "plain" end
+		if Saddles.Saddles[opts] and Saddles.Saddles[opts].rarity ~= "iconic" then
+			if not table.find(d.saddles, opts) then table.insert(d.saddles, opts) end
+			d.saddle = opts
+			changed(p)
+		end
+		return tostring(d.saddle)
 	elseif cmd == "style" then
 		-- give and wear a style: StableDebug:Invoke("style", "lowline")
 		if RideStyles.Styles[opts] then

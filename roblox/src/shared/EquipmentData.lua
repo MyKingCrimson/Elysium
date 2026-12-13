@@ -35,7 +35,7 @@ E.CFG = {
 E.SlotTypes = {
 	Helmet = { name = "Helmet" },
 	Chest = { name = "Chestpiece" },
-	Underarmor = { name = "Underarmor", note = "Worn beneath the chestpiece" },
+	Underarmor = { name = "Underarmour", note = "Worn beneath the chestpiece" },
 	Belt = { name = "Belt" },
 	Gloves = { name = "Gloves" },
 	Pants = { name = "Pants" },
@@ -57,7 +57,7 @@ for i = 1, E.CFG.AccessorySlots do addSlot("Accessory" .. i, "Accessory", i) end
 
 -- Stats in display order. fmt: how a value reads; better: higher is better.
 E.Stats = {
-	{ id = "Armor", name = "Armor", fmt = "%d" },
+	{ id = "Armor", name = "Armour", fmt = "%d" },
 	{ id = "Poise", name = "Poise", fmt = "%d" },
 	{ id = "Health", name = "Health", fmt = "%d" },
 	{ id = "Resolve", name = "Resolve", fmt = "%d" },
@@ -200,14 +200,14 @@ E.Items = {
 	-- Underarmor, worn beneath the chestpiece
 	LinenShirt = {
 		name = "Linen Undershirt", kind = "armor", slot = "Underarmor", rarity = "common", stack = 1, weight = 0.5,
-		caption = "Underarmor · cloth",
+		caption = "Underarmour · cloth",
 		desc = "A long-sleeved shirt of undyed linen. Everyone starts somewhere.",
 		stats = { Resolve = 2 },
 		look = { style = "cloth", color = LINEN, trim = LINEN },
 	},
 	Gambeson = {
 		name = "Quilted Gambeson", kind = "armor", slot = "Underarmor", rarity = "uncommon", stack = 1, weight = 3,
-		caption = "Underarmor · padded",
+		caption = "Underarmour · padded",
 		desc = "Layers of quilted linen. Under mail it stops the rings from being driven into you.",
 		stats = { Armor = 4, Poise = 3 },
 		look = { style = "cloth", color = hex("#b9a27c"), trim = hex("#8c7655"), quilted = true },
@@ -306,7 +306,7 @@ E.Sets = {
 		name = "Orchard Warden",
 		bonuses = {
 			{ pieces = 2, stats = { Poise = 5 }, text = "+5 Poise" },
-			{ pieces = 4, stats = { Armor = 10 }, text = "+10 Armor" },
+			{ pieces = 4, stats = { Armor = 10 }, text = "+10 Armour" },
 			{ pieces = 6, stats = { Ward = 4, Health = 10 }, text = "+4 Ward, +10 Health" },
 		},
 	},

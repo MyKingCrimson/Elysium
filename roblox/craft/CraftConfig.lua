@@ -92,7 +92,7 @@ C.Components = {
 
 -- Tools the smithy supplier sells for gold, so a new miner can start (proposed).
 -- Every better pickaxe is forged at an anvil.
-C.SupplierTools = { ["Pickaxe_Copper@Common"] = 30, ["SkinningKnife_Copper@Common"] = 20 } -- [ElysiumSkills] a starter knife so anyone can hunt (proposed)
+C.SupplierTools = { ["Pickaxe_Copper@Common"] = 30, ["SkinningKnife_Copper@Common"] = 20 } -- a starter knife so anyone can hunt (proposed)
 
 -- By-products
 C.ByProducts = {

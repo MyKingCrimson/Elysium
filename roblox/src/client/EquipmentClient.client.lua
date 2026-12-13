@@ -141,6 +141,12 @@ UI.button("Fighting styles", function()
 	local hook = sc and sc:FindFirstChild("ToggleStyles")
 	if hook then hook:Fire() end
 end, { LayoutOrder = 10, Size = UDim2.fromOffset(180, 38), Parent = tabRow }, "ghost")
+-- [ElysiumSkills] opens the Skills window (SkillsClient)
+UI.button("Skills", function()
+	local sc = player.PlayerScripts:FindFirstChild("SkillsClient")
+	local hook = sc and sc:FindFirstChild("ToggleSkills")
+	if hook then hook:Fire() end
+end, { LayoutOrder = 11, Size = UDim2.fromOffset(120, 38), Parent = tabRow }, "ghost")
 local whoLabel = UI.text("Label", "", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -96, 0, 38),
@@ -186,7 +192,7 @@ local regionLabel = UI.text("Subheading", "", {
 	Position = UDim2.new(0.5, 0, 0, 34),
 	Size = UDim2.new(1, -28, 0, 26),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	TextColor3 = C.AccentHi,
+	TextColor3 = C.Ink,
 	ZIndex = 3,
 	Parent = previewBox,
 })
@@ -359,7 +365,7 @@ for i, s in ipairs(EQ.Slots) do
 			Position = UDim2.fromOffset(5, 3),
 			Size = UDim2.fromOffset(60, 12),
 			TextSize = 10,
-			TextColor3 = C.AccentHi,
+			TextColor3 = C.Ink,
 			ZIndex = 4,
 			Parent = t.button,
 		})
@@ -763,7 +769,7 @@ local function paintRegionButtons()
 				rb.count.Text = ('<font color="#%s">%s</font>   %s'):format(cond.cond.color:ToHex(), string.upper(cond.cond.word), rb.count.Text)
 			end
 		end
-		rb.label.TextColor3 = id == selectedRegion and C.AccentHi or C.Ink
+		rb.label.TextColor3 = C.Ink
 		local stroke = rb.button:FindFirstChildOfClass("UIStroke")
 		if stroke then stroke.Color = id == selectedRegion and C.Accent or C.Line end
 	end
@@ -1039,7 +1045,7 @@ UserInputService.InputChanged:Connect(function(input)
 			Parent = dragRoot,
 		})
 		UI.corner(ghost, 2)
-		UI.stroke(ghost, C.AccentHi, 2)
+		UI.stroke(ghost, C.Wine, 1)
 		local holder = UI.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), ZIndex = 51, Parent = ghost })
 		UI.itemIcon(drag.def, holder)
 		drag.ghost = ghost
@@ -1179,7 +1185,7 @@ function setTab(name)
 	for n, b in pairs(tabButtons) do
 		local on = n == name
 		local label = b:FindFirstChild("Label")
-		if label then label.TextColor3 = on and C.AccentHi or C.Ink end
+		if label then label.TextColor3 = on and C.Ink or C.InkSoft end
 		local stroke = b:FindFirstChildOfClass("UIStroke")
 		if stroke then stroke.Color = on and C.Accent or C.Line end
 	end

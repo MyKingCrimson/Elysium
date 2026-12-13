@@ -113,7 +113,7 @@ end
 local function statsText(stats)
 	local out = {}
 	for _, k in ipairs({ "Damage", "Armor", "Poise", "Ward", "Health", "Resolve", "Speed", "Durability", "Magic" }) do
-		if stats[k] and stats[k] ~= 0 then table.insert(out, ("%s %s"):format(k, tostring(stats[k]))) end
+		if stats[k] and stats[k] ~= 0 then table.insert(out, ("%s %s"):format(k == "Armor" and "Armour" or k, tostring(stats[k]))) end
 	end
 	return table.concat(out, " · ")
 end
@@ -159,7 +159,7 @@ end
 ---------------------------------------------------------------------------
 local CATS = {
 	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe" } },
-		{ "Armor", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Ammo", { "Arrowheads" } } },
+		{ "Armour", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Ammo", { "Arrowheads" } } },
 	Jeweller = { { "Rings", { "Ring" } }, { "Amulets", { "Amulet" } }, { "Cut gems", { "Gem" } } },
 }
 

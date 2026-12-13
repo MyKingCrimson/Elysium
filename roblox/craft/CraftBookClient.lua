@@ -211,7 +211,7 @@ local function statsText(d)
 	local parts = {}
 	local stats = d.stats or (d.craft and d.craft.item) or {}
 	for _, k in ipairs({ "Damage", "Armor", "Poise", "Ward", "Health", "Resolve", "Speed", "Durability", "Magic" }) do
-		if stats[k] then table.insert(parts, ("%s %s"):format(k, tostring(stats[k]))) end
+		if stats[k] then table.insert(parts, ("%s %s"):format(k == "Armor" and "Armour" or k, tostring(stats[k]))) end
 	end
 	if d.use and d.use.heal then table.insert(parts, "Heals " .. d.use.heal) end
 	if d.capacity then table.insert(parts, "+" .. d.capacity .. " carry") end
@@ -403,7 +403,7 @@ showRecipe = function(rec)
 		if md then UI.itemIcon(md, ic) end
 		UI.text("Body", md and md.name or id, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -140, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
 		UI.text("Number", ("%d / %d"):format(got, need), { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(100, 30),
-			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = got >= need and UI.Color.Accent2 or UI.Color.Danger, Parent = row })
+			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = got >= need and UI.Color.Ink or UI.Color.Alarm, Parent = row })
 	end
 	-- info
 	local lvl = level(rec.skill)
@@ -416,11 +416,11 @@ showRecipe = function(rec)
 	local st = C.Smithing.Stations[stKind]
 	if rec.bulkOnly then
 		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d per item\nMade in bulk (no minigame): %.1f s per item · at the %s"):format(
-			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
 			rec.baseCraftTime, (st and st.name or stKind):lower())
 	else
 		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
-			(lvl >= req and UI.Color.Accent2 or UI.Color.Danger):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
 			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
 	end
 	-- gem sockets (rings and amulets)
