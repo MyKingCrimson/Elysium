@@ -487,7 +487,7 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	Atmosphere = { Density = 0.27, Offset = 0.12, Haze = 1.1, Glare = 0.25 },
+	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { 2, 3, 4.5 }, -- star size 1..3 in pixels on a 1080-high screen
@@ -1635,7 +1635,7 @@ local CFG = {
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
 	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
@@ -2180,6 +2180,11 @@ end
 ---------------------------------------------------------------------------
 local function step(dt)
 	local w = WeatherData.current()
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InCave") then -- [ElysiumCraft] no weather underground
+		w = table.clone(w)
+		w.Rain = 0
+	end
 	local t = os.clock()
 	-- wind with gusts
 	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)

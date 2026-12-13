@@ -74,7 +74,7 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	Atmosphere = { Density = 0.27, Offset = 0.12, Haze = 1.1, Glare = 0.25 },
+	Atmosphere = { Density = 0.34, Offset = 0.3, Haze = 1.6, Glare = 0.25 }, -- offset/haze blend the far map (simplified at range by the engine) into the sky
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		SizePx = { 2, 3, 4.5 }, -- star size 1..3 in pixels on a 1080-high screen

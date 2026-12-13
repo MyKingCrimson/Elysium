@@ -72,6 +72,9 @@ write("install_world.lua", "install the day/night cycle, dawn fog and weather (a
 import subprocess
 
 SKY_BASE = "origin/claude/project-thread-s2xhhs"
+# Versions found in the live place on Dec 13 that were never committed; their
+# changes are merged into roblox/src, so they may be replaced too.
+SKY_LIVE = {'SkySystem': 2453231683, 'WeatherFX': 3759067086}
 
 
 def checksum(text):
@@ -126,7 +129,7 @@ def write_sky():
     for parent, name, cls, path in items:
         src = (SRC / path).read_text()
         assert f"]{BRACKET}]" not in src, path
-        sums = ",".join(str(x) for x in base_sums(path))
+        sums = ",".join(str(x) for x in base_sums(path) + ([SKY_LIVE[name]] if name in SKY_LIVE else []))
         out += f'put({parent},"{name}","{cls}",{{{sums}}},[{BRACKET}[\n{src}]{BRACKET}])\n'
     out += SKY_TAIL
     (ROOT / "install" / "install_sky.lua").write_text(out)

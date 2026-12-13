@@ -46,7 +46,7 @@ local CFG = {
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
 	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
@@ -591,6 +591,11 @@ end
 ---------------------------------------------------------------------------
 local function step(dt)
 	local w = WeatherData.current()
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InCave") then -- [ElysiumCraft] no weather underground
+		w = table.clone(w)
+		w.Rain = 0
+	end
 	local t = os.clock()
 	-- wind with gusts
 	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)
