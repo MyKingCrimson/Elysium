@@ -32,99 +32,86 @@ playerGui.ChildAdded:Connect(hideOld)
 local root, gui = UI.screen("ElysiumHUD", 10)
 
 ---------------------------------------------------------------------------
--- Vitals, bottom left
+-- Vitals, bottom left: the Bars block on a hud-plate. Health is wine,
+-- Poise is verdigris, Resolve is tide; each row carries its word and value.
 ---------------------------------------------------------------------------
-local vitals = UI.new("Frame", {
+local M = UI.Size.HudMargin
+local VITALS_W = 320
+local vitals = UI.panel({
 	Name = "Vitals",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 40, 1, -36),
-	Size = UDim2.fromOffset(340, 120),
-	BackgroundTransparency = 1,
+	Position = UDim2.new(0, M, 1, -M),
+	Size = UDim2.fromOffset(VITALS_W, 112),
 	Parent = root,
+}, { plate = true })
+
+local nameLabel = UI.text("CardTitle", player.DisplayName, {
+	Position = UDim2.fromOffset(12, 8),
+	Size = UDim2.fromOffset(VITALS_W - 110, 22),
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Parent = vitals,
+})
+local weaponLabel = UI.text("HudLabel", "Ringbearer", {
+	Position = UDim2.fromOffset(12, 30),
+	Size = UDim2.fromOffset(VITALS_W - 110, 14),
+	Parent = vitals,
 })
 
--- the ring: a gilt circle with five crack marks around it
+-- the ring: five upright marks, one for each crack it can take
 local ring = UI.new("Frame", {
 	Name = "Ring",
-	Position = UDim2.fromOffset(0, 0),
-	Size = UDim2.fromOffset(54, 54),
-	BackgroundColor3 = C.Black,
-	BackgroundTransparency = 0.3,
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -12, 0, 10),
+	Size = UDim2.fromOffset(86, 14),
+	BackgroundTransparency = 1,
 	Parent = vitals,
 })
-UI.corner(ring, 99)
-UI.stroke(ring, C.Accent, 2)
-local ringInner = UI.new("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(34, 34),
-	BackgroundTransparency = 1,
-	Parent = ring,
-})
-UI.corner(ringInner, 99)
-UI.stroke(ringInner, C.Line, 1)
-local crackCount = UI.text("Number", "0", {
-	Size = UDim2.fromScale(1, 1),
-	TextXAlignment = Enum.TextXAlignment.Center,
-	TextColor3 = C.Ink,
-	TextSize = 15,
-	Parent = ringInner,
-})
+UI.list(ring, 4, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
+UI.text("HudLabel", "Ring", { LayoutOrder = 0, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 14), Parent = ring })
 local pips = {}
 for i = 1, 5 do
-	local a = math.rad(-90 + (i - 1) * 72)
-	local pip = UI.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, math.cos(a) * 27, 0.5, math.sin(a) * 27),
-		Size = UDim2.fromOffset(7, 7),
-		Rotation = 45,
-		BackgroundColor3 = C.Accent,
+	pips[i] = UI.new("Frame", {
+		LayoutOrder = i,
+		Size = UDim2.fromOffset(4, 12),
+		BackgroundColor3 = C.InkSoft,
 		BorderSizePixel = 0,
-		ZIndex = 2,
 		Parent = ring,
 	})
-	UI.stroke(pip, C.Black, 1)
-	pips[i] = pip
 end
-
-local nameLabel = UI.text("Subheading", player.DisplayName, {
-	Position = UDim2.fromOffset(68, 2),
-	Size = UDim2.fromOffset(270, 26),
-	TextSize = 22,
-	Parent = vitals,
-})
-local weaponLabel = UI.text("Caption", "Ringbearer", {
-	Position = UDim2.fromOffset(68, 28),
-	Size = UDim2.fromOffset(270, 18),
-	TextColor3 = C.Accent2,
+local crackCount = UI.text("HudValue", "0", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -12, 0, 28),
+	Size = UDim2.fromOffset(86, 14),
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Visible = false, -- the marks carry it; kept for scripts that set its text
 	Parent = vitals,
 })
 
-local function barBlock(y, label, color, height, width, x)
-	local cap = UI.text("Caption", label, {
-		Position = UDim2.fromOffset(x or 0, y),
-		Size = UDim2.fromOffset(width, 16),
+local KEY_W, VALUE_W = 58, 62
+local function barBlock(y, label, color)
+	UI.text("HudLabel", label, {
+		Position = UDim2.fromOffset(12, y),
+		Size = UDim2.fromOffset(KEY_W, UI.Size.BarHeight),
 		Parent = vitals,
 	})
-	local value = UI.text("Number", "", {
-		Position = UDim2.fromOffset(x or 0, y),
-		Size = UDim2.fromOffset(width, 16),
+	local value = UI.text("HudValue", "", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, y),
+		Size = UDim2.fromOffset(VALUE_W, UI.Size.BarHeight),
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = C.Ink,
-		TextSize = 13,
 		Parent = vitals,
 	})
-	local bar = UI.bar(color, height, {
-		Position = UDim2.fromOffset(x or 0, y + 18),
-		Size = UDim2.fromOffset(width, height),
+	local bar = UI.bar(color, UI.Size.BarHeight, {
+		Position = UDim2.fromOffset(12 + KEY_W, y),
+		Size = UDim2.fromOffset(VITALS_W - 24 - KEY_W - VALUE_W - 8, UI.Size.BarHeight),
 		Parent = vitals,
 	})
-	return bar, value, cap
+	return bar, value
 end
 
-local hpBar, hpValue = barBlock(62, "Health", C.Health, 12, 330)
-local poiseBar, poiseValue = barBlock(96, "Poise", C.Poise, 5, 160)
-local resBar, resValue = barBlock(96, "Resolve", C.Resolve, 5, 160, 170)
+local hpBar, hpValue = barBlock(54, "Health", C.Health)
+local poiseBar, poiseValue = barBlock(72, "Poise", C.Poise)
+local resBar, resValue = barBlock(90, "Resolve", C.Resolve)
 local numberLabels = { hpValue, poiseValue, resValue }
 
 -- Numbers show only while the mouse is over the health bar, or in combat
@@ -137,8 +124,8 @@ local hpHover = UI.new("TextButton", {
 	BackgroundTransparency = 1,
 	Text = "",
 	Selectable = false,
-	Position = UDim2.fromOffset(0, 58),
-	Size = UDim2.fromOffset(330, 36),
+	Position = UDim2.fromOffset(0, 48),
+	Size = UDim2.new(1, 0, 0, 60),
 	Parent = vitals,
 })
 hpHover.MouseEnter:Connect(function() hoverHp = true end)
@@ -156,63 +143,47 @@ local function showNumbers(on)
 end
 
 ---------------------------------------------------------------------------
--- Combat state and call-outs, centre
+-- Combat state and call-outs. The centre of the screen belongs to the
+-- world: both sit low, as plain words with a world halo. An effect's hue
+-- says what it is: pale ink is physical force, alarm is trouble.
 ---------------------------------------------------------------------------
 local STATE_COLORS = {
-	stunned = C.Stagger, staggered = C.Stagger, downed = C.Danger, dead = C.Danger,
-	windup = C.Ink, recovery = C.Muted, blocking = C.Resolve,
+	stunned = C.Alarm, staggered = C.Alarm, downed = C.Alarm, dead = C.Alarm,
+	windup = C.Ink, recovery = C.InkSoft, blocking = C.Ink,
 }
-local stateLabel = UI.text("Label", "", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0.64, 0),
-	Size = UDim2.fromOffset(400, 22),
+local stateLabel = UI.text("HudLabel", "", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -204),
+	Size = UDim2.fromOffset(400, 16),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	TextSize = 15,
-	FontFace = UI.Font.LabelBold,
-	TextStrokeTransparency = 0.6,
+	TextSize = 12,
 	Parent = root,
 })
+UI.halo(stateLabel)
 
-local popup = UI.text("Title", "", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.3),
-	Size = UDim2.fromOffset(700, 60),
+local popup = UI.text("Judgement", "", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -226),
+	Size = UDim2.fromOffset(700, 34),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	TextSize = 48,
-	TextStrokeTransparency = 0.55,
-	TextStrokeColor3 = C.Black,
 	Parent = root,
 })
-local popupScale = UI.new("UIScale", { Parent = popup })
-local popupLine = UI.divider({
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 1, 2),
-	Size = UDim2.fromOffset(260, 9),
-	Parent = popup,
-})
+UI.halo(popup)
 local popupToken = 0
 local function showPopup(text, color)
 	popupToken += 1
 	local token = popupToken
-	popup.Text = text
-	popup.TextColor3 = color
+	popup.Text = UI.styleText("Judgement", text)
+	popup.TextColor3 = color or C.Ink
 	popup.TextTransparency = 0
-	popup.TextStrokeTransparency = 0.55
-	popupLine.Visible = true
-	popupScale.Scale = 1.35
-	UI.tween(popupScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-	task.delay(0.75, function()
+	task.delay(0.6, function()
 		if popupToken ~= token then return end
-		UI.tween(popup, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
-		task.delay(0.3, function()
-			if popupToken == token then
-				popup.Text = ""
-				popupLine.Visible = false
-			end
+		UI.tween(popup, UI.Motion.Panel, { TextTransparency = 1 })
+		task.delay(UI.Motion.Panel, function()
+			if popupToken == token then popup.Text = "" end
 		end)
 	end)
 end
-popupLine.Visible = false
 
 ---------------------------------------------------------------------------
 -- Control hints, bottom right
@@ -220,15 +191,15 @@ popupLine.Visible = false
 local hints = UI.new("Frame", {
 	Name = "Hints",
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -28, 1, -28),
+	Position = UDim2.new(1, -UI.Size.HudMargin, 1, -UI.Size.HudMargin),
 	Size = UDim2.fromOffset(200, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundColor3 = C.Bg,
-	BackgroundTransparency = 0.35,
+	BackgroundColor3 = C.HudPlate,
+	BackgroundTransparency = UI.Alpha.HudPlate,
 	BorderSizePixel = 0,
 	Parent = root,
 })
-UI.corner(hints)
+UI.stroke(hints, C.Rule)
 UI.padding(hints, 10, 12)
 UI.list(hints, 5, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right)
 for i, h in ipairs({
@@ -241,8 +212,7 @@ for i, h in ipairs({
 		LayoutOrder = 1,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 20),
-		TextColor3 = C.Ink,
-		TextStrokeTransparency = 0.7,
+		TextColor3 = C.InkSoft,
 		Parent = row,
 	})
 	UI.keycap(h[1], { LayoutOrder = 2, Parent = row })
@@ -258,10 +228,10 @@ end)
 local function applyLayout()
 	if UI.isTouch() then
 		vitals.AnchorPoint = Vector2.new(0, 0)
-		vitals.Position = UDim2.fromOffset(40, 70)
+		vitals.Position = UDim2.fromOffset(M, 70)
 	else
 		vitals.AnchorPoint = Vector2.new(0, 1)
-		vitals.Position = UDim2.new(0, 40, 1, -36)
+		vitals.Position = UDim2.new(0, M, 1, -M)
 	end
 	applyHints()
 end
@@ -271,60 +241,59 @@ UI.InputModeChanged:Connect(applyLayout)
 ---------------------------------------------------------------------------
 -- Place title cards, top centre ("entering Hearthholm")
 ---------------------------------------------------------------------------
+-- The RegionTitle: the kind of place over its name, drawn on the world with
+-- a halo, and the wedge rule under it drawing from the centre outward.
 local card = UI.new("Frame", {
 	Name = "PlaceCard",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.fromScale(0.5, 0.12),
-	Size = UDim2.fromOffset(800, 110),
+	Position = UDim2.fromScale(0.5, 0.1),
+	Size = UDim2.fromOffset(900, 110),
 	BackgroundTransparency = 1,
 	Visible = false,
 	Parent = root,
 })
-local cardEyebrow = UI.text("Label", "", {
-	Size = UDim2.new(1, 0, 0, 20),
+local cardEyebrow = UI.text("Eyebrow", "", {
+	Size = UDim2.new(1, 0, 0, 18),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	TextColor3 = C.Accent2,
-	TextStrokeTransparency = 0.7,
+	TextColor3 = C.InkSoft,
 	Parent = card,
 })
-local cardTitle = UI.text("Title", "", {
-	Position = UDim2.fromOffset(0, 20),
-	Size = UDim2.new(1, 0, 0, 64),
+UI.halo(cardEyebrow)
+local cardTitle = UI.text("RegionTitle", "", {
+	Position = UDim2.fromOffset(0, 22),
+	Size = UDim2.new(1, 0, 0, 52),
 	TextXAlignment = Enum.TextXAlignment.Center,
-	TextSize = 60,
-	TextStrokeTransparency = 0.6,
-	TextStrokeColor3 = C.Black,
 	Parent = card,
 })
+UI.halo(cardTitle)
 local cardLine = UI.divider({
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 90),
+	Position = UDim2.new(0.5, 0, 0, 84),
 	Size = UDim2.fromOffset(420, 9),
+	ClipsDescendants = true,
 	Parent = card,
-})
+}, { wedge = true, color = C.InkFaint })
 local cardToken = 0
 local function showPlace(name, kind)
 	cardToken += 1
 	local token = cardToken
-	-- "HearthholmSpawn" → "Hearthholm"; split CamelCase into words
+	-- "HearthholmSpawn" -> "Hearthholm"; split CamelCase into words
 	local pretty = name:gsub("Spawn$", ""):gsub("(%l)(%u)", "%1 %2")
-	cardTitle.Text = string.upper(pretty)
-	cardEyebrow.Text = string.upper(kind ~= "" and kind or "Aster Eve")
+	cardTitle.Text = UI.styleText("RegionTitle", pretty)
+	cardEyebrow.Text = UI.styleText("Eyebrow", kind ~= "" and kind or "Aster Eve")
 	card.Visible = true
 	for _, t in ipairs({ cardTitle, cardEyebrow }) do
 		t.TextTransparency = 1
-		t.TextStrokeTransparency = 1
-		UI.tween(t, UI.Motion.Slow, { TextTransparency = 0, TextStrokeTransparency = 0.65 })
+		UI.tween(t, UI.Motion.Reveal, { TextTransparency = 0 })
 	end
 	cardLine.Size = UDim2.fromOffset(0, 9)
-	UI.tween(cardLine, 0.9, { Size = UDim2.fromOffset(420, 9) })
-	task.delay(3.2, function()
+	UI.tween(cardLine, UI.Motion.Reveal, { Size = UDim2.fromOffset(420, 9) })
+	task.delay(UI.Motion.Reveal + 3, function()
 		if cardToken ~= token then return end
 		for _, t in ipairs({ cardTitle, cardEyebrow }) do
-			UI.tween(t, 0.9, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			UI.tween(t, UI.Motion.Reveal, { TextTransparency = 1 })
 		end
-		UI.tween(cardLine, 0.9, { Size = UDim2.fromOffset(0, 9) })
-		task.delay(0.9, function()
+		task.delay(UI.Motion.Reveal, function()
 			if cardToken == token then card.Visible = false end
 		end)
 	end)
@@ -365,7 +334,7 @@ local notice = UI.panel({
 	AutomaticSize = Enum.AutomaticSize.X,
 	Visible = false,
 	Parent = root,
-}, { ornament = false })
+}, { plate = true })
 UI.padding(notice, 0, 16)
 local noticeText = UI.text("Small", "", {
 	AutomaticSize = Enum.AutomaticSize.X,
@@ -397,10 +366,10 @@ local channelLabel = UI.text("Caption", "", {
 	Size = UDim2.new(1, 0, 0, 16),
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextColor3 = C.Ink,
-	TextStrokeTransparency = 0.6,
 	Parent = channel,
 })
-local channelBar = UI.bar(C.Accent2, 4, { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 4), Parent = channel })
+UI.halo(channelLabel)
+local channelBar = UI.bar(C.InkSoft, 4, { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 4), Parent = channel })
 local channelToken = 0
 
 local invRemote = ReplicatedStorage:WaitForChild("InventoryRemote")
@@ -412,10 +381,10 @@ invRemote.OnClientEvent:Connect(function(event, a, b)
 		if b and b > 0 and def then
 			channelToken += 1
 			local token = channelToken
-			channelLabel.Text = string.upper(a == "Bandage" and "Binding wounds" or ("Using " .. def.name))
+			channelLabel.Text = UI.styleText("Caption", a == "Bandage" and "Binding wounds" or ("Using " .. def.name))
 			channel.Visible = true
 			channelBar.fill.Size = UDim2.fromScale(0, 1)
-			UI.tween(channelBar.fill, b, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Linear)
+			UI.tweenLinear(channelBar.fill, b, { Size = UDim2.fromScale(1, 1) })
 			task.delay(b, function()
 				if channelToken == token then channel.Visible = false end
 			end)
@@ -438,15 +407,15 @@ combatRemote.OnClientEvent:Connect(function(event, a, b)
 	local char = player.Character
 	if char and (a == char or b == char) then markCombat() end
 	if event == "Parry" then
-		if a == char then showPopup("PARRY", C.Parry)
-		elseif b == char then showPopup("PARRIED", C.Stagger) end
+		if a == char then showPopup("Parry", C.Ink)
+		elseif b == char then showPopup("Parried", C.Alarm) end
 	elseif event == "Knockback" then
-		showPopup("PUSHED BACK", C.Danger)
+		showPopup("Pushed back", C.Alarm)
 	elseif event == "Pushed" then
-		if b == char then showPopup("FINISHER", C.AccentHi) end
+		if b == char then showPopup("Finisher", C.Ink) end
 	elseif event == "GuardBreak" then
-		if a == char then showPopup("GUARD BROKEN", C.Danger)
-		else showPopup("GUARD BREAK", C.AccentHi) end
+		if a == char then showPopup("Guard broken", C.Alarm)
+		else showPopup("Guard break", C.Ink) end
 	end
 end)
 
@@ -466,6 +435,8 @@ RunService.RenderStepped:Connect(function()
 	lastHp = hp
 	hpBar.set(hp / maxHp)
 	hpValue.Text = ("%d / %d"):format(math.ceil(hp), maxHp)
+	-- under a quarter the value turns alarm; the fill does not flash or pulse
+	hpValue.TextColor3 = (hp / math.max(1, maxHp) < 0.25) and C.Alarm or C.Ink
 	local p, mp = char:GetAttribute("Poise") or 0, char:GetAttribute("MaxPoise") or 100
 	local r, mr = char:GetAttribute("Resolve") or 0, char:GetAttribute("MaxResolve") or 100
 	poiseBar.set(p / math.max(1, mp))
@@ -479,23 +450,23 @@ RunService.RenderStepped:Connect(function()
 	if state == "idle" or state == "windup" or state == "recovery" then
 		stateLabel.Text = ""
 	else
-		stateLabel.Text = string.upper(state)
+		stateLabel.Text = UI.styleText("HudLabel", state)
 		stateLabel.TextColor3 = STATE_COLORS[state] or C.Ink
 	end
 
 	local weapon = char:GetAttribute("Weapon")
 	local wdef = weapon and ITEMS.Items[weapon]
-	weaponLabel.Text = string.upper((wdef and wdef.name) or (weapon == "Fists" and "Bare hands") or "Ringbearer")
+	weaponLabel.Text = UI.styleText("HudLabel", (wdef and wdef.name) or (weapon == "Fists" and "Bare hands") or "Ringbearer")
 	nameLabel.Text = player:GetAttribute("CharacterName") or player.DisplayName
 
 	local cracks = player:GetAttribute("RingCracks") or 0
 	if cracks ~= lastCracks then
 		for i, pip in ipairs(pips) do
 			local cracked = i <= cracks
-			UI.tween(pip, UI.Motion.Base, { BackgroundColor3 = cracked and C.Danger or C.Accent })
+			UI.tween(pip, UI.Motion.Base, { BackgroundColor3 = cracked and C.Alarm or C.InkSoft })
 		end
 		crackCount.Text = tostring(5 - cracks)
-		if lastCracks >= 0 and cracks > lastCracks then showPopup("YOUR RING CRACKS", C.Danger) end
+		if lastCracks >= 0 and cracks > lastCracks then showPopup("Your ring cracks", C.Alarm) end
 		lastCracks = cracks
 	end
 end)

@@ -1115,8 +1115,6 @@ for id, t in pairs(slotTiles) do
 	b.Activated:Connect(function()
 		if suppressClick then return end
 		if t.locked then
-			UI.tween(t.scale, 0.05, { Scale = 0.94 })
-			task.delay(0.06, function() UI.tween(t.scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back) end)
 			return
 		end
 		selectSlot(id)

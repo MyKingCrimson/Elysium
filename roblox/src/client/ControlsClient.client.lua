@@ -74,13 +74,11 @@ local function touchButton(text, size, offset, onDown, onUp, primary)
 	local scale = UI.new("UIScale", { Parent = b })
 	b.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Touch then return end
-		UI.tween(scale, 0.05, { Scale = 0.9 })
 		stroke.Color = C.AccentHi
 		if onDown then onDown() end
 	end)
 	b.InputEnded:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Touch then return end
-		UI.tween(scale, UI.Motion.Fast, { Scale = 1 }, Enum.EasingStyle.Back)
 		stroke.Color = primary and C.Accent or C.LineHi
 		if onUp then onUp() end
 	end)
