@@ -16,7 +16,7 @@ STYLES = {  # style -> (main family, trim family)
 OVER = 0.56  # half width of a shell around a unit part: a little proud of the body
 
 
-BOXY = 5.0  # limbs are rounded boxes, so the armour is too
+BOXY = 14.0  # R15 limbs are square boxes, so the plates are square with a small chamfered corner
 
 
 def tube(name: str, family: str, profile: list[tuple[float, float]], squash: float = 1.0, segments: int = 16):

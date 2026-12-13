@@ -15,7 +15,7 @@ import forge
 
 STEEL, GILT, STRAP = "Metal", "Brass", "Leather"
 H = 0.525  # half width of a plate shell around a unit part: close to the body
-BOXY = 5.0  # limbs are rounded boxes, so the plates are too
+BOXY = 14.0  # R15 limbs are square boxes, so the plates are square with a small chamfered corner
 RIDGE = [(-0.018, -0.01), (0.018, -0.01), (0.005, 0.02), (-0.005, 0.02)]  # a raised flute, crest outwards
 
 
