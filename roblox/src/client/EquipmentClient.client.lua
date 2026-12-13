@@ -123,7 +123,7 @@ fit()
 
 
 -- header
-UI.text("Title", "Equipment", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(240, 46), TextSize = 38, Parent = panel })
+UI.text("WindowTitle", "Equipment", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(240, 46), Parent = panel })
 local tabRow = UI.new("Frame", { Position = UDim2.fromOffset(300, 28), Size = UDim2.fromOffset(460, 40), BackgroundTransparency = 1, Parent = panel })
 UI.list(tabRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 local lbCap = UI.keycap("LB", { LayoutOrder = 0, Visible = false, Parent = tabRow })
@@ -248,7 +248,7 @@ local function crackPips(parent)
 	UI.list(row, 4, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 	local pips = {}
 	for i = 1, 5 do
-		pips[i] = UI.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(6, 6), Rotation = 45, BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 4, Parent = row })
+		pips[i] = UI.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(3, 8), BackgroundColor3 = C.InkSoft, BorderSizePixel = 0, ZIndex = 4, Parent = row })
 	end
 	return pips
 end
@@ -276,10 +276,10 @@ local function makeTile(parent, size, props)
 		Parent = b,
 	})
 	local rarityLine = UI.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -1),
-		Size = UDim2.new(1, -8, 0, 2),
-		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 4, 1, -4),
+		Size = UDim2.fromOffset(44, 7),
+		BackgroundTransparency = 1,
 		Visible = false,
 		ZIndex = 2,
 		Parent = b,
@@ -300,9 +300,15 @@ local function paintTile(t, def, opts)
 	end
 	t.empty.Visible = def == nil
 	local r = def and UI.Rarity[def.rarity]
-	t.rarity.Visible = r ~= nil and def.rarity ~= "common"
-	if r then t.rarity.BackgroundColor3 = r.color end
-	local color = opts.selected and C.AccentHi or (opts.hovered and C.LineHi) or (def and r and def.rarity ~= "common" and r.color) or C.Line
+	-- the border carries the grade from Fine upward; the wedges count it
+	local gradeKey = def and r and UI.gradeKey(def.grade or def.rarity) or nil
+	if t.gradeKey ~= gradeKey then
+		t.gradeKey = gradeKey
+		t.rarity:ClearAllChildren()
+		if gradeKey then UI.grade(gradeKey, { Parent = t.rarity }, { pips = true, size = 7 }) end
+	end
+	t.rarity.Visible = gradeKey ~= nil
+	local color = opts.selected and C.Wine or (opts.hovered and C.WineSoft) or (gradeKey and UI.gradeBorder(gradeKey)) or C.Rule
 	t.stroke.Color = color
 	t.stroke.Thickness = opts.selected and 2 or 1
 	t.button.BackgroundTransparency = def and 0.12 or 0.5
@@ -326,14 +332,14 @@ for i, s in ipairs(EQ.Slots) do
 	if s.type == "Accessory" then parent, size = accCol, CFG.RingTile end
 	local t = makeTile(parent, size, { LayoutOrder = i, Name = s.id })
 	t.slot = s
-	t.empty.Text = string.upper(EQ.SlotTypes[s.type].name)
+	t.empty.Text = UI.styleText("Caption", EQ.SlotTypes[s.type].name)
 	if s.id == "Ring1" then
 		-- the Ringbearer Ring: bound, gilt-framed, with the ring's cracks
 		t.locked = true
 		local glow = UI.new("Frame", {
 			Name = "Glow",
-			BackgroundColor3 = C.Accent,
-			BackgroundTransparency = 0.82,
+			BackgroundColor3 = C.Gold,
+			BackgroundTransparency = 1, -- the gold border alone marks the bound ring: no glow
 			BorderSizePixel = 0,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 0,
@@ -343,9 +349,8 @@ for i, s in ipairs(EQ.Slots) do
 		UI.new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0),
-			Size = UDim2.fromOffset(9, 9),
-			Rotation = 45,
-			BackgroundColor3 = C.AccentHi,
+			Size = UDim2.new(1, 0, 0, 2),
+			BackgroundColor3 = C.Wine,
 			BorderSizePixel = 0,
 			ZIndex = 5,
 			Parent = t.button,
@@ -412,7 +417,6 @@ UI.text("Label", "Pack: wearable", { Size = UDim2.fromOffset(200, 18), Parent = 
 local filterLabel = UI.text("Caption", "", {
 	Position = UDim2.fromOffset(160, 0),
 	Size = UDim2.new(1, -330, 0, 18),
-	TextColor3 = C.Accent2,
 	Parent = packBox,
 })
 local takeOffButton = UI.button("Take off", nil, {
@@ -609,7 +613,6 @@ end
 
 local function tooltipFor(def, anchor, slotId, equipped)
 	if not def then return end
-	local rarity = UI.Rarity[def.rarity] or UI.Rarity.common
 	local stats = {}
 	local current = (not equipped) and slotId and EQ.itemAt(shownEquipment(), slotId) or nil
 	for _, st in ipairs(EQ.Stats) do
@@ -650,8 +653,8 @@ local function tooltipFor(def, anchor, slotId, equipped)
 	end
 	UI.showTooltip({
 		title = def.name,
-		titleColor = rarity.color,
-		caption = rarity.name .. "  ·  " .. (def.caption or def.kind),
+		caption = def.caption or def.kind,
+		grade = def.grade or def.rarity,
 		body = body,
 		stats = stats,
 		hint = hint,
@@ -682,13 +685,13 @@ local function renderSlots()
 		local def = EQ.itemAt(eq, id)
 		paintTile(t, def, { selected = selectedSlot == id, hovered = hoveredTile == t })
 		if t.locked then
-			t.stroke.Color = C.Accent
-			t.stroke.Thickness = 2
+			t.stroke.Color = C.Gold -- the Ringbearer ring alone: a gold border
+			t.stroke.Thickness = 1
 		end
 	end
 	if ringPips then
 		local cracks = (state and state.cracks) or player:GetAttribute("RingCracks") or 0
-		for i, p in ipairs(ringPips) do p.BackgroundColor3 = i <= cracks and C.Danger or C.Accent end
+		for i, p in ipairs(ringPips) do p.BackgroundColor3 = i <= cracks and C.Alarm or C.InkSoft end
 	end
 end
 
@@ -779,7 +782,7 @@ local function renderRegionDetail()
 		inst.Parent = detailList
 		return inst
 	end
-	add(UI.text("Title", r.name, { TextSize = 34, Size = UDim2.new(1, 0, 0, 40) }))
+	add(UI.text("WindowTitle", r.name, { Size = UDim2.new(1, 0, 0, 34) }))
 	if r.desc ~= "" then
 		add(UI.text("Small", r.desc, { FontFace = UI.Font.BodyItalic, TextColor3 = C.Muted, TextWrapped = true, Size = UDim2.new(1, 0, 0, 22) }))
 	end
@@ -818,7 +821,7 @@ local function renderRegionDetail()
 		UI.stroke(row, u and C.Accent2 or C.Line)
 		UI.padding(row, 8, 14)
 		UI.new("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(10, 10), Rotation = 45,
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(4, 12),
 			BackgroundColor3 = u and C.Accent2 or C.Line, BorderSizePixel = 0, Parent = row,
 		})
 		UI.text("Subheading", u and ("%s  <font size=\"14\" color=\"#9b8e76\">rank %d</font>"):format(u.name, installed.rank or 1) or "Empty", {
@@ -827,7 +830,7 @@ local function renderRegionDetail()
 		})
 		UI.text("Caption", kind and kind.name or s.kind, {
 			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Size = UDim2.fromOffset(120, 16),
-			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Accent, Parent = row,
+			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Ink, Parent = row,
 		})
 		UI.text("Small", u and u.desc or (kind and kind.desc or ""), {
 			Position = UDim2.fromOffset(22, 26), Size = UDim2.new(1, -22, 0, 20), TextSize = 12,

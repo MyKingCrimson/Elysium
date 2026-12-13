@@ -54,7 +54,7 @@ root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
 
-UI.text("Title", "Fighting Styles", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(500, 46), TextSize = 38, Parent = panel })
+UI.text("Title", "Fighting Styles", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(500, 46), Parent = panel })
 UI.text("Small", "Each weapon can be fought in more than one way. Styles are learned from trainers and old masters; pick one per weapon.", {
 	Position = UDim2.fromOffset(34, 70), Size = UDim2.fromOffset(820, 22), FontFace = UI.Font.BodyItalic, TextColor3 = C.Muted, Parent = panel,
 })

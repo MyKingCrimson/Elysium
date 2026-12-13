@@ -334,7 +334,7 @@ local function edges(color)
 	return set
 end
 local darkEdges = edges(C.Black)
-local redEdges = edges(Color3.fromHex("#5a0e0b"))
+local redEdges = edges(Color3.fromHex("#4A1616")) -- wax-d: blood at the edge of sight
 local function setEdges(set, alpha)
 	for _, f in ipairs(set) do f.BackgroundTransparency = 1 - math.clamp(alpha, 0, 1) end
 end
@@ -360,16 +360,16 @@ end
 for _, d in ipairs(workspace:GetDescendants()) do adopt(d) end
 workspace.DescendantAdded:Connect(adopt)
 
--- noise markers: gilt diamonds at the screen edge
+-- noise markers at the screen edge: pale ink for a sound, alarm for a wind-up
 local markers = {}
 for k = 1, CFG.MaxMarkers do
 	local d = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(14, 14), Rotation = 45,
-		BackgroundColor3 = C.AccentHi, BorderSizePixel = 0, BackgroundTransparency = 1, Visible = false, Parent = root,
+		BackgroundColor3 = C.Ink, BorderSizePixel = 0, BackgroundTransparency = 1, Visible = false, Parent = root,
 	})
 	UI.stroke(d, C.Black, 1, 0.4)
 	local tail = UI.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 18), BackgroundColor3 = C.Accent,
+		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 18), BackgroundColor3 = C.InkSoft,
 		BorderSizePixel = 0, BackgroundTransparency = 1, Visible = false, Parent = root,
 	})
 	markers[k] = { dot = d, tail = tail }
@@ -463,7 +463,7 @@ RunService.RenderStepped:Connect(function(dt)
 						mk.dot.Visible, mk.tail.Visible = true, true
 						mk.dot.Position = UDim2.fromScale(cx, cy)
 						mk.dot.BackgroundTransparency = 1 - alpha
-						mk.dot.BackgroundColor3 = (st == "windup") and C.Danger or C.AccentHi
+						mk.dot.BackgroundColor3 = (st == "windup") and C.Alarm or C.Ink
 						mk.tail.Position = UDim2.new(cx, -math.sin(ang) * 14, cy, math.cos(ang) * 14)
 						mk.tail.Rotation = math.deg(ang)
 						mk.tail.BackgroundTransparency = 1 - alpha * 0.8
