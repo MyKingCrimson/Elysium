@@ -1,4 +1,6 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
+-- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
+-- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -8,8 +10,8 @@
 --     Lighting.ClockTime is nudged so the real Roblox sun touches the horizon
 --     exactly at 06:00 and 18:00 game time, whatever the latitude does.
 --   * Red giant: the real Roblox sun (light and shadows). Its disc is drawn
---     large and orange-red by a screen-space disc on the sun's direction.
---     Lighting is warm and a little softer and dimmer than a normal sun.
+--     large by a screen-space disc on the sun's direction: paper-warm when
+--     high, wine red when low. Its light is warm and low in saturation.
 --   * Blue dwarf: a visual-only sky disc, small and very bright blue-white.
 --     It rises CFG.BlueDwarf.Lead game minutes before the red giant and sets
 --     the same time after it, on a slightly tilted orbit. While it is up alone
@@ -19,6 +21,12 @@
 --     EditableImage is not allowed it falls back to the Sky moon, swapping
 --     Sky.MoonTextureId from CFG.Moon.Textures if you upload phase textures.
 --   * Weather: cloud cover, cloud colour, brightness, grey wash, atmosphere.
+--   * Seasons (WorldTime.state().season): each has its skybox and its own
+--     light, haze and saturation (Theme.Sky.Seasons), blended in over the
+--     first part of the season.
+--   * Constellations (ConstellationData): star figures on a sphere that turns
+--     with the night and a quarter turn per season, so each season has its own
+--     midnight figures. Drawn only at night, only those in view.
 --   * Other systems add to the atmosphere with SkySystem.setContribution
 --     (DawnFog does) and flash the sky with SkySystem.flash (lightning).
 --
@@ -34,6 +42,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
 
 local Sky = {}
 
@@ -47,22 +57,13 @@ local CFG = {
 	RedGiant = {
 		AngularSize = 11, -- degrees across the disc
 		SkySunAngularSize = 26, -- Sky.SunAngularSize (the Roblox sun under the billboard)
-		Core = Color3.fromRGB(255, 132, 70),
-		Glow = Color3.fromRGB(255, 92, 44),
-		HorizonCore = Color3.fromRGB(255, 84, 40), -- redder when low
-		Brightness = 1.6, -- billboard brightness (bloom)
+		Brightness = 1.6,
 	},
 	BlueDwarf = {
 		AngularSize = 1.3,
 		Lead = 20, -- game minutes it rises before / sets after the red giant
 		Tilt = 7, -- degrees its orbit is tilted from the red giant's
-		Core = Color3.fromRGB(236, 246, 255),
-		Glow = Color3.fromRGB(140, 186, 255),
 		Brightness = 4,
-	},
-	BlueHour = {
-		Tint = Color3.fromRGB(96, 132, 210), -- ambient tint while the blue dwarf is up alone
-		Strength = 0.55,
 	},
 	Moon = {
 		AngularSize = 7, -- billboard moon, degrees
@@ -70,37 +71,30 @@ local CFG = {
 		Textures = {}, -- optional Sky.MoonTextureId per phase {crescent, half, gibbous, full}
 		LitFraction = { 0.22, 0.5, 0.78, 1 }, -- share of the disc lit per phase
 		Resolution = 128,
-		Tint = Color3.fromRGB(232, 236, 246),
 		Brightness = 1.4,
-	},
-	-- Night palette at the darkest (crescent) and brightest (full) moon.
-	NightDark = {
-		Bright = 0.12, Amb = Color3.fromRGB(20, 22, 36), Out = Color3.fromRGB(34, 40, 64),
-		Shift = Color3.fromRGB(56, 66, 104), AtmoCol = Color3.fromRGB(34, 40, 62), Decay = Color3.fromRGB(18, 22, 36), Exp = -0.35,
-	},
-	NightFull = {
-		Bright = 0.65, Amb = Color3.fromRGB(46, 52, 76), Out = Color3.fromRGB(92, 104, 144),
-		Shift = Color3.fromRGB(150, 170, 220), AtmoCol = Color3.fromRGB(70, 82, 118), Decay = Color3.fromRGB(40, 48, 74), Exp = -0.05,
+		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
 	Atmosphere = { Density = 0.27, Offset = 0.12, Haze = 1.1, Glare = 0.25 },
+	SeasonBlend = 0.25, -- share of a season over which its look fades in
+	Stars = {
+		SizePx = { 2, 3, 4.5 }, -- star size 1..3 in pixels on a 1080-high screen
+		Alpha = { 0.55, 0.8, 1 }, -- opacity per star size
+		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
+		LineWidth = 1,
+		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
+		MoonDim = 0.35, -- share of star light lost under a full moon
+		ViewMargin = 30, -- degrees added to the view cone when culling a figure
+		-- per quality level 0..3: figure lines drawn, occlusion rays per frame
+		Quality = { [0] = { Lines = false, Rays = 2 }, { Lines = false, Rays = 3 }, { Lines = true, Rays = 5 }, { Lines = true, Rays = 8 } },
+	},
 	-- map's cloud parts (workspace.ElysiumMap.Sky.Clouds) follow the weather
-	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" }, White = Color3.fromRGB(250, 250, 252), Storm = Color3.fromRGB(92, 96, 108) },
+	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" } },
 }
 Sky.CFG = CFG
 
--- Daytime palette keyed by game hour. "N" entries use the moon-scaled night palette.
-local KEYS = {
-	{ 0, "N" },
-	{ 5.2, "N" },
-	{ 6.0, { Bright = 0.9, Amb = Color3.fromRGB(78, 58, 62), Out = Color3.fromRGB(150, 98, 92), Shift = Color3.fromRGB(255, 120, 74), AtmoCol = Color3.fromRGB(222, 150, 132), Decay = Color3.fromRGB(150, 86, 92), Exp = 0.05 } },
-	{ 7.2, { Bright = 1.7, Amb = Color3.fromRGB(88, 76, 74), Out = Color3.fromRGB(156, 128, 116), Shift = Color3.fromRGB(255, 166, 116), AtmoCol = Color3.fromRGB(216, 188, 168), Decay = Color3.fromRGB(150, 118, 108), Exp = 0.05 } },
-	{ 9.0, { Bright = 2.2, Amb = Color3.fromRGB(80, 74, 72), Out = Color3.fromRGB(142, 128, 120), Shift = Color3.fromRGB(255, 198, 162), AtmoCol = Color3.fromRGB(214, 204, 194), Decay = Color3.fromRGB(150, 130, 120), Exp = 0 } },
-	{ 15.0, { Bright = 2.2, Amb = Color3.fromRGB(80, 74, 72), Out = Color3.fromRGB(142, 128, 120), Shift = Color3.fromRGB(255, 198, 162), AtmoCol = Color3.fromRGB(214, 204, 194), Decay = Color3.fromRGB(150, 130, 120), Exp = 0 } },
-	{ 16.8, { Bright = 1.7, Amb = Color3.fromRGB(88, 74, 70), Out = Color3.fromRGB(158, 124, 108), Shift = Color3.fromRGB(255, 156, 100), AtmoCol = Color3.fromRGB(218, 178, 150), Decay = Color3.fromRGB(150, 110, 96), Exp = 0.05 } },
-	{ 18.0, { Bright = 0.85, Amb = Color3.fromRGB(80, 54, 58), Out = Color3.fromRGB(150, 88, 80), Shift = Color3.fromRGB(255, 104, 62), AtmoCol = Color3.fromRGB(224, 132, 110), Decay = Color3.fromRGB(150, 70, 80), Exp = 0.05 } },
-	{ 18.9, "N" },
-	{ 24, "N" },
-}
+-- Every colour of the sky comes from the design system (Theme.Sky).
+local LOOK = Theme.Sky
+local KEYS = LOOK.Keys
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -125,7 +119,7 @@ local function blendPalette(a, b, t)
 end
 
 local function nightPalette(moonLight)
-	return blendPalette(CFG.NightDark, CFG.NightFull, moonLight)
+	return blendPalette(LOOK.NightDark, LOOK.NightFull, moonLight)
 end
 
 local function paletteAt(h, moonLight)
@@ -304,6 +298,203 @@ local function placeBody(b, cam, dir, dt)
 end
 
 ---------------------------------------------------------------------------
+-- Constellations
+-- Each star has a fixed place on a sphere that turns about the same pole as
+-- the suns. A figure whose Season is S stands opposite the red giant in the
+-- middle of season S, so it is highest at midnight then.
+---------------------------------------------------------------------------
+local figures = {} -- { gui, centre = {a, s, b}, radius, stars = {...}, lines = {...}, visible }
+local starList = {} -- every star, for the staggered occlusion rays
+local starLayer
+local poleP, poleE1, poleE2 = Vector3.yAxis, Vector3.xAxis, Vector3.zAxis
+local noonClock = 12
+local starQuality = CFG.Stars.Quality[2]
+local rayCursor = 0
+
+-- (ra, dec) in radians -> coefficients on the turning frame
+local function celestial(ra, dec)
+	local cd = math.cos(dec)
+	return { a = cd * math.cos(ra), s = math.sin(dec), b = cd * math.sin(ra) }
+end
+
+local function measurePole()
+	local a, b, c = sunTable[0], sunTable[SAMPLES // 3], sunTable[2 * SAMPLES // 3]
+	local p = (b - a):Cross(c - b)
+	if p.Magnitude < 1e-4 then return end
+	p = p.Unit
+	if p.Y < 0 then p = -p end
+	noonClock = (riseClock + setClock) / 2
+	local n = sunDirAt(noonClock)
+	local e1 = n - p * n:Dot(p)
+	if e1.Magnitude < 1e-4 then return end
+	e1 = e1.Unit
+	local e2 = p:Cross(e1)
+	if sunDirAt(noonClock + 1):Dot(e2) < 0 then e2 = -e2 end -- the way the sky turns
+	poleP, poleE1, poleE2 = p, e1, e2
+end
+
+local function buildStars()
+	starLayer = Instance.new("Frame")
+	starLayer.Name = "Stars"
+	starLayer.Size = UDim2.fromScale(1, 1)
+	starLayer.BackgroundTransparency = 1
+	starLayer.Visible = false
+	starLayer.Parent = screen
+	for _, def in ipairs(ConstellationData.List) do
+		local gui = Instance.new("Frame")
+		gui.Name = def.Name
+		gui.Size = UDim2.fromScale(1, 1)
+		gui.BackgroundTransparency = 1
+		gui.Visible = false
+		gui.Parent = starLayer
+		-- season S is opposite the red giant at mid-season; 0 = round the pole
+		local ra0 = def.Season == 0 and 0 or math.rad((def.Season - 0.5) * 90 + 180)
+		local dec0 = math.rad(def.Dec)
+		local fig = { gui = gui, centre = celestial(ra0, dec0), radius = 0, stars = {}, lines = {}, visible = false }
+		local cosDec = math.max(0.05, math.cos(dec0))
+		for _, s in ipairs(def.Stars) do
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.BackgroundColor3 = LOOK.Stars.Color
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = f
+			f.Parent = gui
+			local star = celestial(ra0 + math.rad(s[1]) / cosDec, math.clamp(dec0 + math.rad(s[2]), -1.55, 1.55))
+			star.frame = f
+			star.size = s[3]
+			star.occ = 1
+			star.occTarget = 1
+			star.alpha = 0
+			star.dir = Vector3.yAxis
+			star.fig = fig
+			table.insert(fig.stars, star)
+			table.insert(starList, star)
+			fig.radius = math.max(fig.radius, math.sqrt(s[1] * s[1] + s[2] * s[2]))
+		end
+		for _, l in ipairs(def.Lines) do
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.BackgroundColor3 = LOOK.Stars.Line
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+			f.ZIndex = 0
+			f.Parent = gui
+			table.insert(fig.lines, { frame = f, from = fig.stars[l[1]], to = fig.stars[l[2]] })
+		end
+		table.insert(figures, fig)
+	end
+end
+
+local function hideStars()
+	if starLayer and starLayer.Visible then starLayer.Visible = false end
+end
+
+-- One staggered batch of rays: is the star behind a hill or a wall?
+local function probeStars(camPos)
+	local n = #starList
+	local left, tries = starQuality.Rays, 0
+	while left > 0 and tries < n do
+		rayCursor = rayCursor % n + 1
+		tries += 1
+		local star = starList[rayCursor]
+		if star.fig.visible and star.onScreen then
+			star.occTarget = workspace:Raycast(camPos, star.dir * CFG.BodyDistance, occParams) and 0 or 1
+			left -= 1
+		end
+	end
+end
+
+-- level: overall star visibility 0..1 (night, weather, moon).
+local function stepStars(cam, dt, level, yearFraction)
+	if level < 0.02 or #figures == 0 then
+		hideStars()
+		return
+	end
+	starLayer.Visible = true
+	local S = CFG.Stars
+	local camCF = cam.CFrame
+	local camPos, look = camCF.Position, camCF.LookVector
+	local vp = cam.ViewportSize
+	local pxScale = vp.Y / 1080
+	local halfDiag = math.deg(math.atan(math.tan(math.rad(cam.FieldOfView / 2)) * math.sqrt(1 + (vp.X / vp.Y) ^ 2)))
+	-- the sphere's turn: the hour, minus the red giant's place in the year
+	local phi = (Lighting.ClockTime - noonClock) / 24 * 2 * math.pi - yearFraction * 2 * math.pi
+	local c, s = math.cos(phi), math.sin(phi)
+	local U = poleE1 * c + poleE2 * s
+	local V = poleE2 * c - poleE1 * s
+	local k = math.min(1, dt * 8)
+	for _, fig in ipairs(figures) do
+		local ce = fig.centre
+		local centre = U * ce.a + V * ce.b + poleP * ce.s
+		local limit = math.cos(math.rad(math.min(179, halfDiag + fig.radius + 2)))
+		local show = centre.Y > -math.sin(math.rad(fig.radius)) and centre:Dot(look) > limit
+		if show ~= fig.visible then
+			fig.visible = show
+			fig.gui.Visible = show
+		end
+		if show then
+			for _, star in ipairs(fig.stars) do
+				local dir = U * star.a + V * star.b + poleP * star.s
+				star.dir = dir
+				local pt = cam:WorldToViewportPoint(camPos + dir * 1000)
+				star.onScreen = pt.Z > 0 and pt.X > 0 and pt.X < vp.X and pt.Y > 0 and pt.Y < vp.Y
+				star.x, star.y, star.front = pt.X, pt.Y, pt.Z > 0
+				star.occ += (star.occTarget - star.occ) * k
+				local a = star.front and level * S.Alpha[star.size] * star.occ * smoothstep(S.HorizonFade[1], S.HorizonFade[2], dir.Y) or 0
+				if math.abs(a - star.alpha) > 0.01 or (a == 0) ~= (star.alpha == 0) then
+					star.alpha = a
+					star.frame.BackgroundTransparency = 1 - a
+				end
+				local px = S.SizePx[star.size] * pxScale
+				star.frame.Position = UDim2.fromOffset(pt.X, pt.Y)
+				star.frame.Size = UDim2.fromOffset(px, px)
+			end
+			for _, line in ipairs(fig.lines) do
+				local p, q = line.from, line.to
+				local a = starQuality.Lines and p.front and q.front and math.min(p.alpha, q.alpha) * S.LineAlpha / S.Alpha[1] or 0
+				if a ~= line.alpha then
+					line.alpha = a
+					line.frame.BackgroundTransparency = 1 - math.min(1, a)
+				end
+				if a > 0 then
+					local dx, dy = q.x - p.x, q.y - p.y
+					line.frame.Position = UDim2.fromOffset((p.x + q.x) / 2, (p.y + q.y) / 2)
+					line.frame.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), S.LineWidth)
+					line.frame.Rotation = math.deg(math.atan2(dy, dx))
+				end
+			end
+		end
+	end
+	probeStars(camPos)
+end
+
+-- 0 (weakest device) .. 3. Level 0 still shows every star, without the lines.
+function Sky.setQuality(level)
+	starQuality = CFG.Stars.Quality[math.clamp(math.floor(level), 0, 3)]
+end
+
+---------------------------------------------------------------------------
+-- Seasons
+---------------------------------------------------------------------------
+local seasonNow = 0
+local function seasonLook(st)
+	local list = LOOK.Seasons
+	local cur = list[st.season]
+	local prev = list[(st.season - 2) % #list + 1]
+	local t = smoothstep(0, CFG.SeasonBlend, st.seasonProgress)
+	return {
+		Bright = lerp(prev.Bright, cur.Bright, t),
+		Density = lerp(prev.Density, cur.Density, t),
+		Haze = lerp(prev.Haze, cur.Haze, t),
+		Saturation = lerp(prev.Saturation, cur.Saturation, t),
+		Stars = lerp(prev.Stars, cur.Stars, t),
+	}
+end
+
+---------------------------------------------------------------------------
 -- Moon images
 ---------------------------------------------------------------------------
 local moonImages = {} -- [phase] = EditableImage
@@ -315,7 +506,7 @@ local function moonPixels(phase)
 	local a = math.acos(math.clamp(1 - 2 * k, -1, 1))
 	local lx, lz = math.sin(a), -math.cos(a)
 	local buf = buffer.create(n * n * 4)
-	local tint = CFG.Moon.Tint
+	local tint = LOOK.Moon.Tint
 	for py = 0, n - 1 do
 		for px = 0, n - 1 do
 			local x = (px + 0.5) / n * 2 - 1
@@ -435,6 +626,14 @@ local function ensureObjects()
 	end
 end
 
+-- The season's skybox. It changes at 06:00, under the dawn fog.
+local function applySeasonSkybox(season)
+	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
+	if not box or box.Side == "" then return end
+	skyObj.SkyboxBk, skyObj.SkyboxFt, skyObj.SkyboxLf, skyObj.SkyboxRt = box.Side, box.Side, box.Side, box.Side
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Down
+end
+
 local function buildBodies()
 	screen = Instance.new("ScreenGui")
 	screen.Name = "SkyBodies"
@@ -443,24 +642,28 @@ local function buildBodies()
 	screen.DisplayOrder = -100 -- behind every other interface
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	folder = screen
+	buildStars() -- first, so the suns and the moon draw over the stars
 
 	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
-	addLayer(r, 1, CFG.RedGiant.Glow, 0.93) -- wide halo
-	addLayer(r, 0.6, CFG.RedGiant.Glow, 0.8)
-	addLayer(r, 0.42, CFG.RedGiant.Glow, 0.55)
-	r.core = addLayer(r, 1 / 3.2, CFG.RedGiant.Core, 0)
+	addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
+	addLayer(r, 0.6, LOOK.RedGiant.Glow, 0.8)
+	addLayer(r, 0.42, LOOK.RedGiant.Glow, 0.55)
+	r.core = addLayer(r, 1 / 3.2, LOOK.RedGiant.Core, 0)
 	r.gui.Parent = screen
 
 	local b = makeBody("BlueDwarf", CFG.BlueDwarf.AngularSize, 8, CFG.BlueDwarf.Brightness)
-	addLayer(b, 1, CFG.BlueDwarf.Glow, 0.9)
-	addLayer(b, 0.45, CFG.BlueDwarf.Glow, 0.7)
-	addLayer(b, 0.24, CFG.BlueDwarf.Glow, 0.35)
-	addLayer(b, 1 / 8, CFG.BlueDwarf.Core, 0)
+	addLayer(b, 1, LOOK.BlueDwarf.Glow, 0.9)
+	addLayer(b, 0.45, LOOK.BlueDwarf.Glow, 0.7)
+	addLayer(b, 0.24, LOOK.BlueDwarf.Glow, 0.35)
+	addLayer(b, 1 / 8, LOOK.BlueDwarf.Core, 0)
 	b.gui.Parent = screen
 
 	local m = makeBody("Moon", CFG.Moon.AngularSize, 2.2, CFG.Moon.Brightness)
-	addLayer(m, 1, Color3.fromRGB(180, 196, 230), 0.94)
+	addLayer(m, 1, LOOK.Moon.Halo, 0.94)
 	m.halo = m.layers[1]
+	-- the full moon's gilt rim: a gold disc just wider than the moon, behind it
+	addLayer(m, (1 + CFG.Moon.RimWidth) / 2.2, LOOK.Moon.GiltRim, 1)
+	m.rim = m.layers[2]
 	local img = Instance.new("ImageLabel")
 	img.AnchorPoint = Vector2.new(0.5, 0.5)
 	img.Position = UDim2.fromScale(0.5, 0.5)
@@ -485,6 +688,7 @@ local function applyMoonPhase(phase)
 	end
 	-- the halo grows with the phase
 	m.halo.base = 1 - (0.02 + 0.06 * (phase / 4))
+	m.rim.base = phase == 4 and 0 or 1 -- gold touches the sky on the full moon only
 	m.lastFade = nil
 end
 
@@ -533,7 +737,7 @@ local function step(dt)
 	local visible = w.Sun * (1 - math.clamp(addDensity * 1.4, 0, 0.85))
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
-	r.core.BackgroundColor3 = CFG.RedGiant.HorizonCore:Lerp(CFG.RedGiant.Core, smoothstep(0, 0.35, redDir.Y))
+	r.core.BackgroundColor3 = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, smoothstep(0, 0.35, redDir.Y))
 	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
 	local b = bodies.BlueDwarf
 	placeBody(b, cam, blueDir, dt)
@@ -543,20 +747,29 @@ local function step(dt)
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
 
+	-- seasons and stars
+	if st.season ~= seasonNow then
+		seasonNow = st.season
+		applySeasonSkybox(st.season)
+	end
+	local season = seasonLook(st)
+	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
+	stepStars(cam, dt, visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight), st.yearFraction)
+
 	flashLevel = math.max(0, flashLevel - dt * 6)
 	if override then return end
 
 	-- lighting palette
 	local p = paletteAt(st.clock, st.moonLight)
 	local day = smoothstep(-0.05, 0.25, redDir.Y)
-	local bright = p.Bright * lerp(1, w.Light, 0.4 + 0.6 * day)
+	local bright = p.Bright * season.Bright * lerp(1, w.Light, 0.4 + 0.6 * day)
 	local amb, out, shift = p.Amb, p.Out, p.Shift
 	-- blue hour
-	local bh = blueAlone * CFG.BlueHour.Strength
+	local bh = blueAlone * LOOK.BlueHour.Strength
 	if bh > 0.001 then
-		amb = amb:Lerp(CFG.BlueHour.Tint, bh * 0.6)
-		out = out:Lerp(CFG.BlueHour.Tint, bh)
-		shift = shift:Lerp(CFG.BlueHour.Tint, bh)
+		amb = amb:Lerp(LOOK.BlueHour.Tint, bh * 0.6)
+		out = out:Lerp(LOOK.BlueHour.Tint, bh)
+		shift = shift:Lerp(LOOK.BlueHour.Tint, bh)
 	end
 	-- weather washes colour towards grey
 	out = out:Lerp(grey(out), w.Grey)
@@ -564,8 +777,8 @@ local function step(dt)
 	-- lightning
 	if flashLevel > 0 then
 		local f = math.min(1, flashLevel)
-		amb = amb:Lerp(Color3.fromRGB(210, 220, 255), f * 0.8)
-		out = out:Lerp(Color3.fromRGB(230, 236, 255), f * 0.8)
+		amb = amb:Lerp(LOOK.Lightning.Ambient, f * 0.8)
+		out = out:Lerp(LOOK.Lightning.Outdoor, f * 0.8)
 	end
 	Lighting.Brightness = bright
 	Lighting.Ambient = amb
@@ -578,12 +791,12 @@ local function step(dt)
 
 	-- atmosphere
 	local A = CFG.Atmosphere
-	atmo.Density = math.clamp(A.Density + w.Atmo + addDensity, 0, 1)
-	atmo.Haze = math.clamp(A.Haze + w.Haze + addHaze, 0, 10)
+	atmo.Density = math.clamp(A.Density + season.Density + w.Atmo + addDensity, 0, 1)
+	atmo.Haze = math.clamp(A.Haze + season.Haze + w.Haze + addHaze, 0, 10)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
-	if bh > 0.001 then ac = ac:Lerp(CFG.BlueHour.Tint, bh * 0.5) end
+	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
 	if fogColor then ac = ac:Lerp(fogColor, math.clamp(fogWeight, 0, 1)) end
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
@@ -591,17 +804,20 @@ local function step(dt)
 	-- clouds and stars
 	clouds.Cover = w.Cover
 	clouds.Density = w.Density
-	clouds.Color = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(70, 74, 84), w.CloudGrey)
-	skyObj.StarCount = math.floor(CFG.StarCount * (1 - w.Cover * 0.9) * (1 - 0.55 * st.moonLight))
+	clouds.Color = LOOK.Clouds.Fair:Lerp(LOOK.Clouds.Storm, w.CloudGrey)
+	skyObj.StarCount = math.floor(CFG.StarCount * season.Stars * (1 - w.Cover * 0.9) * (1 - 0.55 * st.moonLight))
 
-	-- grade: storms desaturate, wet ground is a little darker and richer
-	grade.Saturation = -0.28 * w.Grey + 0.08 * w.wet
+	-- grade: the old-book wash, tinted by the hour (wine at dusk); storms
+	-- desaturate further, wet ground is a little darker and richer
+	local G = LOOK.Grade
+	grade.Saturation = G.Saturation + season.Saturation - 0.28 * w.Grey + 0.08 * w.wet
 	grade.Brightness = -0.03 * w.wet
-	grade.Contrast = 0.04 * w.wet
+	grade.Contrast = G.Contrast + 0.04 * w.wet
+	grade.TintColor = bh > 0.001 and p.Tint:Lerp(G.Tint, bh) or p.Tint
 
 	if math.abs(w.CloudGrey - mapCloudGrey) > 0.03 then
 		mapCloudGrey = w.CloudGrey
-		local col = CFG.MapClouds.White:Lerp(CFG.MapClouds.Storm, w.CloudGrey)
+		local col = LOOK.Clouds.MapFair:Lerp(LOOK.Clouds.MapStorm, w.CloudGrey)
 		for _, part in ipairs(mapClouds) do
 			if part.Parent then part.Color = col end
 		end
@@ -616,6 +832,7 @@ function Sky.start()
 	started = true
 	ensureObjects()
 	measureSun()
+	measurePole()
 	skyObj.SunAngularSize = CFG.RedGiant.SkySunAngularSize
 	skyObj.CelestialBodiesShown = true
 	buildBodies()
@@ -650,7 +867,11 @@ function Sky.stop()
 	RunService:UnbindFromRenderStep("ElysiumSky")
 	if folder then folder:Destroy() end
 	table.clear(bodies)
+	table.clear(figures)
+	table.clear(starList)
+	starLayer = nil
 	lastPhase = 0
+	seasonNow = 0
 end
 
 return Sky

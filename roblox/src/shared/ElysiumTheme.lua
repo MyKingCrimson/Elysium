@@ -1,7 +1,7 @@
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
--- API: Theme.Color / Vellum / Alpha / Grade / GradeOrder / Rarity / Font / Type / Space / Size / Motion / Image,
+-- API: Theme.Color / Vellum / Alpha / Grade / GradeOrder / Rarity / Font / Type / Space / Size / Motion / Image / Sky,
 --      Theme.gradeKey(word), Theme.worldLabel(label, kind).
 --
 -- Put this ModuleScript in ReplicatedStorage, named "ElysiumTheme". This is the
@@ -210,6 +210,71 @@ UI.Image = {
 	Seal = "rbxassetid://125309957643008", -- vvh-seal-dark: loading and title screens
 	SealFoil = "rbxassetid://95588425306655", -- vvh-seal-foil-dark: the title screen alone
 	SealMark = "rbxassetid://96291764794519", -- vvh-seal-mark-dark: the small mark in a menu corner
+}
+
+-- The sky (look A "smoke and vellum", proposed Dec 13): no blue by day, the
+-- red giant's light is the colour of old paper, dusk is the wine hour, night
+-- sits near Bg and is never blue. SkySystem, DawnFog and WeatherFX read this
+-- table; no sky colour is typed anywhere else. To change the look, change
+-- these values only.
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+UI.Sky = {
+	-- Skybox faces (plain gradients, roblox/assets/sky). Empty = keep the place's
+	-- own Sky textures. Vellum: pale warm grey. Slate: a faint greyed blue.
+	-- Smoke: darker grey.
+	Skyboxes = {
+		Vellum = { Side = "", Up = "", Down = "" },
+		Slate = { Side = "", Up = "", Down = "" },
+		Smoke = { Side = "", Up = "", Down = "" },
+	},
+	-- What each season does to the sky, in order spring, summer, autumn, winter.
+	-- Bright multiplies the light; Density, Haze and Saturation are added;
+	-- Stars multiplies the star count.
+	Seasons = {
+		{ Skybox = "Vellum", Bright = 1, Density = 0, Haze = 0, Saturation = 0, Stars = 1 },
+		{ Skybox = "Slate", Bright = 1.06, Density = -0.03, Haze = -0.25, Saturation = 0.05, Stars = 1 },
+		{ Skybox = "Vellum", Bright = 0.95, Density = 0.03, Haze = 0.3, Saturation = -0.03, Stars = 0.9 },
+		{ Skybox = "Smoke", Bright = 0.84, Density = 0.06, Haze = 0.5, Saturation = -0.08, Stars = 1.15 },
+	},
+	Stars = { Color = UI.Color.Ink, Line = UI.Color.InkSoft },
+	-- The "old book" grade over everything; weather adds to it.
+	Grade = { Saturation = -0.15, Contrast = 0.05, Tint = rgb(255, 250, 243) },
+	RedGiant = {
+		Core = rgb(226, 170, 128), -- high in the sky: pale, paper-warm
+		HorizonCore = UI.Color.Wine, -- low: the wine hour
+		Glow = rgb(214, 132, 104),
+	},
+	BlueDwarf = { Core = rgb(236, 246, 255), Glow = UI.Color.Tide },
+	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
+	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold },
+	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
+	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
+	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180) },
+	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
+	-- Night at the darkest (first) and the full moon.
+	NightDark = {
+		Bright = 0.12, Amb = UI.Color.Bg, Out = UI.Color.Surface2, Shift = rgb(62, 55, 48),
+		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 250, 243), Exp = -0.35,
+	},
+	NightFull = {
+		Bright = 0.65, Amb = rgb(46, 41, 36), Out = rgb(98, 91, 82), Shift = UI.Color.InkSoft,
+		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 250, 243), Exp = -0.05,
+	},
+	-- Day, keyed by game hour. "N" = the moon-scaled night above.
+	Keys = {
+		{ 0, "N" },
+		{ 5.2, "N" },
+		{ 6.0, { Bright = 0.9, Amb = rgb(74, 62, 56), Out = rgb(140, 112, 98), Shift = rgb(226, 170, 140), AtmoCol = rgb(178, 164, 142), Decay = rgb(120, 100, 90), Tint = rgb(255, 244, 236), Exp = 0.05 } },
+		{ 7.2, { Bright = 1.7, Amb = rgb(84, 76, 70), Out = rgb(150, 132, 118), Shift = rgb(236, 196, 160), AtmoCol = rgb(200, 190, 172), Decay = rgb(140, 124, 110), Tint = rgb(255, 250, 243), Exp = 0.05 } },
+		{ 9.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
+		{ 15.0, { Bright = 2.2, Amb = rgb(80, 75, 70), Out = rgb(142, 134, 124), Shift = rgb(240, 226, 200), AtmoCol = rgb(218, 213, 203), Decay = rgb(150, 142, 130), Tint = rgb(255, 250, 243), Exp = 0 } },
+		{ 16.8, { Bright = 1.7, Amb = rgb(86, 74, 68), Out = rgb(154, 126, 112), Shift = rgb(232, 180, 140), AtmoCol = rgb(204, 178, 158), Decay = rgb(140, 112, 100), Tint = rgb(255, 244, 236), Exp = 0.05 } },
+		{ 18.0, { Bright = 0.85, Amb = rgb(78, 52, 52), Out = rgb(146, 84, 80), Shift = rgb(214, 110, 96), AtmoCol = rgb(172, 88, 80), Decay = rgb(110, 50, 52), Tint = rgb(255, 226, 220), Exp = 0.05 } },
+		{ 18.9, "N" },
+		{ 24, "N" },
+	},
 }
 
 -- World tone A (owner's choice, Dec 13): every world part colour is pulled

@@ -11,6 +11,8 @@
 -- speeds: with the defaults one game hour is 3.75 min by day, 2.5 min by night.
 -- The night that ends cycle N has moon phase (N mod 4) + 1:
 --   1 crescent, 2 half, 3 gibbous, 4 FULL.
+-- A season lasts CFG.SeasonCycles cycles; four seasons make a year. The sky,
+-- the constellations and (later) the weather read state.season.
 --
 -- Events (both sides; each side runs its own watcher, started by WorldTime.on):
 --   WorldTime.on("DayStarted", fn(state))     06:00
@@ -19,12 +21,13 @@
 --   WorldTime.on("FullMoonEnded", fn(state))  06:00 after it
 --   WorldTime.on("HourChanged", fn(state))    every game hour
 --   WorldTime.on("PhaseChanged", fn(state))   new moon phase (at 06:00)
+--   WorldTime.on("SeasonChanged", fn(state))  new season (at 06:00)
 -- FullMoon is also fired through ReplicatedStorage.WorldEvents.FullMoon
 -- (a BindableEvent, so scripts that don't require this module can listen).
 --
 -- Server only: WorldTime.setClock(hours), WorldTime.setScale(x),
--- WorldTime.setMoonPhase(1..4). ServerStorage.SetClock / SetTimeScale /
--- SetMoonPhase (BindableFunctions made by WorldServer) call these.
+-- WorldTime.setMoonPhase(1..4), WorldTime.setSeason(1..4). ServerStorage.SetClock /
+-- SetTimeScale / SetMoonPhase / SetSeason (BindableFunctions made by WorldServer) call these.
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,12 +42,17 @@ local CFG = {
 	Phases = 4, -- nights in a moon cycle; the last one is full
 	StartClock = 7.5, -- game hour a fresh server starts at
 	StartPhase = 1, -- moon phase of a fresh server's first night
+	SeasonCycles = 4, -- cycles in a season (one moon cycle with the defaults: 5 real hours)
+	StartSeason = 1, -- season a fresh server starts in
 	WatchInterval = 0.25, -- seconds between event checks
 }
 WorldTime.CFG = CFG
 
 local PHASE_NAMES = { "Crescent", "Half", "Gibbous", "Full" }
 WorldTime.PhaseNames = PHASE_NAMES
+local SEASON_NAMES = { "Spring", "Summer", "Autumn", "Winter" }
+WorldTime.SeasonNames = SEASON_NAMES
+local YEAR_CYCLES = CFG.SeasonCycles * #SEASON_NAMES
 
 local DAY_S = CFG.DayMinutes * 60
 local NIGHT_S = CFG.NightMinutes * 60
@@ -107,7 +115,13 @@ function WorldTime.state(t)
 	local pos = e - cycle * CYCLE_S
 	local clock = clockFromPos(pos)
 	local phase = cycle % CFG.Phases + 1
+	local yearPos = (cycle % YEAR_CYCLES + pos / CYCLE_S) / CFG.SeasonCycles -- 0..4 through the year
+	local season = math.floor(yearPos) % #SEASON_NAMES + 1
 	return {
+		season = season,
+		seasonName = SEASON_NAMES[season],
+		seasonProgress = yearPos % 1, -- 0..1 through this season
+		yearFraction = yearPos / #SEASON_NAMES, -- 0..1 through the year; 0 = first dawn of spring
 		clock = clock,
 		cycle = cycle,
 		pos = pos,
@@ -175,6 +189,9 @@ local function startWatcher()
 			if st.phase ~= last.phase then
 				fire("PhaseChanged", st)
 			end
+			if st.season ~= last.season then
+				fire("SeasonChanged", st)
+			end
 			last = st
 		end
 	end)
@@ -214,7 +231,7 @@ end
 function WorldTime.init()
 	requireServer()
 	if typeof(ReplicatedStorage:GetAttribute("WT_Epoch")) ~= "number" then
-		local cycle = (CFG.StartPhase - 1) % CFG.Phases
+		local cycle = (CFG.StartSeason - 1) * CFG.SeasonCycles + (CFG.StartPhase - 1) % CFG.Phases
 		publish(cycle * CYCLE_S + posFromClock(CFG.StartClock), 1)
 	end
 	local folder = ReplicatedStorage:FindFirstChild("WorldEvents")
@@ -257,6 +274,16 @@ function WorldTime.setMoonPhase(p)
 	local _, scale = epochAndScale()
 	local base = st.cycle - st.cycle % CFG.Phases
 	publish((base + (p - 1) % CFG.Phases) * CYCLE_S + st.pos, scale)
+end
+
+-- Keep the clock and the place within the season, change the season. With
+-- SeasonCycles a multiple of Phases (the default) the moon phase is kept too.
+function WorldTime.setSeason(s)
+	requireServer()
+	local st = WorldTime.state()
+	local _, scale = epochAndScale()
+	local shift = ((s - st.season) % #SEASON_NAMES) * CFG.SeasonCycles
+	publish((st.cycle + shift) * CYCLE_S + st.pos, scale)
 end
 
 return WorldTime
