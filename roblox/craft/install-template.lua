@@ -4,6 +4,12 @@
 --   ServerScriptService: CraftService, CraftWorld, MiningService, SmithingService,
 --     MarketService, CraftTests (ModuleScripts), CraftServer (Script)
 --   StarterPlayerScripts: CraftClient, ForgeClient, MarketClient (LocalScripts)
+-- Crafting framework (recipe book, discovery, single craft, bulk craft, rhythm minigame):
+--   ReplicatedStorage.Craft: RecipeConfig, Recipes, RhythmMap, ItemPreview, RhythmGame
+--   ServerScriptService: RecipeService, CraftFramework, BulkService (ModuleScripts)
+--   StarterPlayerScripts: CraftBookClient (LocalScript)
+--   Patches marked [ElysiumRecipe]: ItemData (recipe scrolls, graded crafted items),
+--   GameServer (reading scrolls, component discovery after inventory changes)
 -- Patches (each once, marked [ElysiumCraft]; all-or-nothing per script):
 --   ItemData        crafting items + forged ids (and forged armor in EquipmentData)
 --   GameServer      craft save data, tool wear in saves, session-locked load/save
@@ -41,28 +47,38 @@ put(craft, "ModuleScript", "CraftConfig", [==========[__CraftConfig__]==========
 put(craft, "ModuleScript", "CraftData", [==========[__CraftData__]==========])
 put(craft, "ModuleScript", "PickaxeModels", [==========[__PickaxeModels__]==========])
 put(craft, "ModuleScript", "CraftAnim", [==========[__CraftAnim__]==========])
+put(craft, "ModuleScript", "RecipeConfig", [==========[__RecipeConfig__]==========])
+put(craft, "ModuleScript", "Recipes", [==========[__Recipes__]==========])
+put(craft, "ModuleScript", "RhythmMap", [==========[__RhythmMap__]==========])
+put(craft, "ModuleScript", "ItemPreview", [==========[__ItemPreview__]==========])
+put(craft, "ModuleScript", "RhythmGame", [==========[__RhythmGame__]==========])
 put(SSS, "ModuleScript", "CraftService", [==========[__CraftService__]==========])
 put(SSS, "ModuleScript", "CraftWorld", [==========[__CraftWorld__]==========])
 put(SSS, "ModuleScript", "MiningService", [==========[__MiningService__]==========])
 put(SSS, "ModuleScript", "SmithingService", [==========[__SmithingService__]==========])
 put(SSS, "ModuleScript", "MarketService", [==========[__MarketService__]==========])
 put(SSS, "ModuleScript", "CraftTests", [==========[__CraftTests__]==========])
+put(SSS, "ModuleScript", "RecipeService", [==========[__RecipeService__]==========])
+put(SSS, "ModuleScript", "CraftFramework", [==========[__CraftFramework__]==========])
+put(SSS, "ModuleScript", "BulkService", [==========[__BulkService__]==========])
 put(SSS, "Script", "CraftServer", [==========[__CraftServer__]==========])
 put(SPS, "LocalScript", "CraftClient", [==========[__CraftClient__]==========])
 put(SPS, "LocalScript", "ForgeClient", [==========[__ForgeClient__]==========])
 put(SPS, "LocalScript", "MarketClient", [==========[__MarketClient__]==========])
+put(SPS, "LocalScript", "CraftBookClient", [==========[__CraftBookClient__]==========])
 
 ---------------------------------------------------------------------------
 -- Patches
 ---------------------------------------------------------------------------
 local MARK = "[ElysiumCraft]"
 
-local function patch(script, label, edits, append)
+local function patch(script, label, edits, append, mark)
+	mark = mark or MARK
 	if not script then
 		table.insert(report, label .. " missing: NOT patched")
 		return false
 	end
-	if script.Source:find(MARK, 1, true) then
+	if script.Source:find(mark, 1, true) then
 		table.insert(report, label .. " already patched")
 		return true
 	end
@@ -308,5 +324,36 @@ patch(RS:FindFirstChild("ElysiumUI"), "ElysiumUI", {
 ]],
 	},
 })
+
+---------------------------------------------------------------------------
+-- Crafting framework patches (marked [ElysiumRecipe]; independent of the ones above)
+---------------------------------------------------------------------------
+local RMARK = "[ElysiumRecipe]"
+patch(RS:FindFirstChild("ItemData"), "ItemData (recipes)", {
+	{
+		"require(data).install(Items, okE and EQ and EQ.Items or nil)",
+		"require(data).install(Items, okE and EQ and EQ.Items or nil)\n"
+			.. "\t\t-- [ElysiumRecipe] recipe scrolls and graded crafted items (WayfarerHood@Fine)\n"
+			.. "\t\tlocal rec = craftFolder:FindFirstChild(\"Recipes\")\n"
+			.. "\t\tif rec then require(rec).install(Items) end",
+	},
+}, nil, RMARK)
+patch(SSS:FindFirstChild("GameServer"), "GameServer (recipes)", {
+	{
+		'local CRAFT = require(game:GetService("ServerScriptService"):WaitForChild("CraftService"))\n',
+		'local CRAFT = require(game:GetService("ServerScriptService"):WaitForChild("CraftService"))\n'
+			.. '-- [ElysiumRecipe] recipe book: scrolls, component discovery\n'
+			.. 'local RECIPES = require(game:GetService("ServerScriptService"):WaitForChild("RecipeService"))\n',
+	},
+	{
+		"\tapplyCarry(player)\nend\n\nlocal function notify(",
+		"\tapplyCarry(player)\n\tRECIPES.onInventory(player, c) -- [ElysiumRecipe] first time an item is obtained\nend\n\nlocal function notify(",
+	},
+	{
+		"\tif EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]\n",
+		"\tif EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]\n"
+			.. "\tif def.scroll then RECIPES.useScroll(player, list, i) return end -- [ElysiumRecipe] read a recipe scroll\n",
+	},
+}, nil, RMARK)
 
 return table.concat(report, "\n")

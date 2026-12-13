@@ -9,6 +9,11 @@
 --             mark; keyboard/gamepad: Space / A strikes the current mark)
 --   3 QUENCH  hold to lift the work, release when the needle is in the gilt zone
 -- The client only records inputs; the server re-scores them and rolls the grade.
+--
+-- (crafting framework) Stations now open the shared recipe book (CraftBookClient).
+-- This script keeps the supplier and plays the forging minigame for the book:
+--   script.ForgeRun:Invoke(info, stationPart) -> raw inputs { presses, hits, release }
+-- info = { seed, hits (0 = smelt: heat + quench), jewel, length } from CraftBegin.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -352,7 +357,7 @@ end
 local function phaseOf(t)
 	local p = run.plan
 	if p.heat and t < p.heat.t1 then return "heat" end
-	if p.quench and t >= p.quench.t0 - 0.4 then return "quench" end
+	if p.quench and (t >= p.quench.t0 - 0.4 or #p.beats == 0) then return "quench" end
 	return "hammer"
 end
 
@@ -417,6 +422,10 @@ local function finish()
 	if r.holding then table.insert(r.presses, { r.downAt, os.clock() - r.t0 }) end
 	if r.piece then r.piece:Destroy() end
 	ANIM.localPhase(nil, nil)
+	if r.onDone then -- the recipe book plays this run: hand back the raw inputs
+		r.onDone({ presses = r.presses, hits = r.hits, release = r.release })
+		return
+	end
 	local ok, res = craftRemote:InvokeServer("ForgeFinish", { presses = r.presses, hits = r.hits, release = r.release })
 	if ok and type(res) == "table" then
 		local def = D.get(res.id)
@@ -428,13 +437,9 @@ local function finish()
 	if current.part then open(current.part, current.kind) end
 end
 
-startForge = function(typeId, matId, gemId)
-	local ok, info = craftRemote:InvokeServer("ForgeBegin", current.part, typeId, matId, gemId)
-	if not ok then notice(info or "Can't forge that.", UI.Color.Danger) return end
-	win.Visible = false
-	UI.setOverlay("CraftForge", false)
+local function playRun(info, part, onDone)
 	local plan = D.forgePlan(info.seed, info.hits, info.jewel)
-	run = { plan = plan, t0 = os.clock(), presses = {}, hits = {}, holding = false, part = current.part, piece = current.part and workPiece(current.part) }
+	run = { plan = plan, t0 = os.clock(), presses = {}, hits = {}, holding = false, part = part, piece = part and workPiece(part), onDone = onDone }
 	game_.Visible = true
 	UI.setOverlay("CraftForgeGame", true)
 	bindKeys(true)
@@ -450,6 +455,31 @@ startForge = function(typeId, matId, gemId)
 		run.markUI[i] = { mk = mk, ring = ring }
 	end
 end
+
+startForge = function(typeId, matId, gemId)
+	local ok, info = craftRemote:InvokeServer("ForgeBegin", current.part, typeId, matId, gemId)
+	if not ok then notice(info or "Can't forge that.", UI.Color.Danger) return end
+	win.Visible = false
+	UI.setOverlay("CraftForge", false)
+	playRun(info, current.part, nil)
+end
+
+-- the recipe book asks for a forging run and waits for its raw inputs
+local forgeRun = Instance.new("BindableFunction")
+forgeRun.Name = "ForgeRun"
+forgeRun.OnInvoke = function(info, part)
+	if run then return nil end
+	local result
+	local doneEv = Instance.new("BindableEvent")
+	playRun(info, part, function(inputs)
+		result = inputs
+		doneEv:Fire()
+	end)
+	doneEv.Event:Wait()
+	doneEv:Destroy()
+	return result
+end
+forgeRun.Parent = script
 
 -- mouse / touch on the field: a strike at that x
 gField.InputBegan:Connect(function(input)
@@ -548,7 +578,9 @@ end)
 -- Server events
 ---------------------------------------------------------------------------
 craftEvent.OnClientEvent:Connect(function(kind, a, b)
-	if kind == "OpenStation" then open(a, b)
+	if kind == "OpenStation" then
+		-- the shared recipe book (CraftBookClient) opens stations now
+		if not script.Parent:FindFirstChild("CraftBookClient") then open(a, b) end
 	elseif kind == "OpenSupplier" then open(a, "Supplier")
 	elseif kind == "Smelted" then
 		if win.Visible and current.kind and C.Smithing.Stations[current.kind] and C.Smithing.Stations[current.kind].does == "smelt" then

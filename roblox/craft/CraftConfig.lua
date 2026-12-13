@@ -12,7 +12,7 @@ local C = {}
 -- SKILLS (levels 1-99, RuneScape-style curve) (proposed)
 ---------------------------------------------------------------------------
 C.Skills = {
-	Order = { "Mining", "Smithing" },
+	Order = { "Mining", "Smithing", "Crafting" },
 	MaxLevel = 99,
 	-- xp needed for level L = floor( sum_{l=1}^{L-1} floor(l + Curve.A * 2^(l / Curve.B)) / Curve.D )
 	Curve = { A = 300, B = 7, D = 4 },
@@ -256,6 +256,8 @@ C.Smithing = {
 		Jeweller = { name = "Jeweller's Bench", does = "jewel" },
 		GreatFurnace = { name = "Great Furnace", does = "smelt", tier = 2, note = "AshenFell, the forge-city among the Colum volcanoes" },
 		CrimsonForge = { name = "Crimson Forge", does = "smelt", special = "CrimsonForge", note = "Vessina Sangrata, quenched in the River of Wine" },
+		-- the Crafting skill's station (RecipeConfig); one per smithy, by the supplier (proposed)
+		Workbench = { name = "Workbench", does = "craft" },
 		-- OPEN: where the strong magical fire burns (Glacial Obsidian alloy)
 	},
 	-- Which cities get which stations (anchor = ElysiumMap.Locations marker).
@@ -358,8 +360,11 @@ C.Smithing = {
 		Masterwork = { mult = 1.4, min = 87, color = "#c9a14a" },
 		Mythic = { mult = 1.6, min = 95, color = "#b07cc6" },
 		-- grade roll = minigame score (0-100) + clamp((level - recipe level) * LevelBonus, 0, LevelBonusMax) + random(-Noise, Noise)
-		LevelBonus = 0.4, LevelBonusMax = 12, Noise = 4,
-		MythicMinScore = 92, MythicMinLevel = 80, -- Mythic needs a near-perfect run at high level
+		-- (crafting framework) the level bonus is kept small: the minigame score is the main factor
+		LevelBonus = 0.25, LevelBonusMax = 6, Noise = 4,
+		-- Mythic needs a near-perfect run at a level at least the recipe's requirement + MythicLevelOverReq.
+		-- (Before the crafting framework this was Smithing 80+: MythicMinLevel = 80.) (proposed)
+		MythicMinScore = 92, MythicMinLevel = 0, MythicLevelOverReq = 0,
 	},
 	Minigame = {
 		Heat = { Seconds = 5, BandWidth = 0.22, BandSpeed = 0.55, BandAmp = 0.28, Rise = 0.55, Fall = 0.38, Start = 0.15, Weight = 0.3 },

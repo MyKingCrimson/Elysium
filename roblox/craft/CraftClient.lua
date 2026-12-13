@@ -205,7 +205,7 @@ end)
 local hudRoot = UI.screen("CraftHUD", 4)
 local hud = UI.panel({
 	Name = "Skills", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 170),
-	Size = UDim2.fromOffset(230, 104), Visible = false, Parent = hudRoot,
+	Size = UDim2.fromOffset(230, 36 + 34 * #C.Skills.Order), Visible = false, Parent = hudRoot,
 }, { transparency = 0.18 })
 UI.padding(hud, 10, 12)
 local goldLabel = UI.text("Number", "0 gold", { Size = UDim2.new(1, 0, 0, 20), TextColor3 = UI.Color.Accent, Parent = hud })
@@ -231,7 +231,9 @@ local function refreshHUD()
 		b.fill.Size = UDim2.fromScale(l >= 99 and 1 or math.clamp((xp - a) / math.max(1, z - a), 0, 1), 1)
 	end
 end
-for _, a in ipairs({ "Gold", "MiningXP", "SmithingXP", "CharacterName" }) do
+local watched = { "Gold", "CharacterName" }
+for _, skill in ipairs(C.Skills.Order) do table.insert(watched, skill .. "XP") end
+for _, a in ipairs(watched) do
 	player:GetAttributeChangedSignal(a):Connect(refreshHUD)
 end
 UI.OverlayChanged:Connect(refreshHUD)
@@ -239,10 +241,10 @@ refreshHUD()
 
 local function drop(text, color)
 	local t = UI.text("Number", text, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 280), Size = UDim2.fromOffset(260, 20),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 214 + 34 * #C.Skills.Order), Size = UDim2.fromOffset(260, 20),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or UI.Color.Accent2, Parent = hudRoot,
 	})
-	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 236), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.tween(t, 1.6, { Position = UDim2.new(1, -24, 0, 170 + 34 * #C.Skills.Order), TextTransparency = 1 }, Enum.EasingStyle.Quad)
 	Debris:AddItem(t, 1.7)
 end
 

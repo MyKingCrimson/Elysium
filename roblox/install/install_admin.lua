@@ -151,7 +151,7 @@ end
 -- new forge types, metals and craft items show up without touching this file:
 --   forged: one row per smithing type and metal (grade and gem picked in the menu)
 --   items:  every ItemData entry with a craft table (ores, bars, gems, components...)
-local KIND_ORDER = { tool = 1, weapon = 2, armor = 3, ring = 4, accessory = 5, material = 6 }
+local KIND_ORDER = { tool = 1, weapon = 2, armor = 3, ring = 4, accessory = 5, material = 6, crafted = 7 }
 local function craftCatalog()
 	local C = craftConfig()
 	local forged = {}
@@ -170,6 +170,21 @@ local function craftCatalog()
 				table.sort(group.rows, function(a, b) return a.lvl < b.lvl end)
 				if #group.rows > 0 then table.insert(forged, group) end
 			end
+		end
+	end
+	-- crafting framework: graded workbench items (<ItemId>@<Grade>), one group per recipe category
+	local okR, Recipes = pcall(function() return require(ReplicatedStorage.Craft.Recipes) end)
+	if okR and Recipes and Recipes.forSkill then
+		local groups = {}
+		for _, rec in ipairs(Recipes.forSkill("Crafting")) do
+			local g = groups[rec.category]
+			if not g then
+				g = { id = "Crafted_" .. rec.category, name = rec.category, kind = "crafted", skill = "Crafting", gems = false, rows = {} }
+				groups[rec.category] = g
+				table.insert(forged, g)
+			end
+			local d = ItemData.Items[rec.outputItem]
+			table.insert(g.rows, { base = rec.outputItem, name = d and d.name or rec.outputItem, rarity = d and d.rarity or "common", lvl = rec.levelReq, stack = d and d.stack or 1 })
 		end
 	end
 	table.sort(forged, function(a, b)
@@ -191,7 +206,7 @@ local function craftCatalog()
 				lvl = def.craft.lvl or (def.craft.level) or 0 })
 		end
 	end
-	local CAT_ORDER = { gear = 1, ore = 2, bar = 3, gem = 4, component = 5 }
+	local CAT_ORDER = { gear = 1, ore = 2, bar = 3, gem = 4, component = 5, scroll = 6 }
 	table.sort(catList, function(a, b)
 		local oa, ob = CAT_ORDER[a.id] or 9, CAT_ORDER[b.id] or 9
 		if oa ~= ob then return oa < ob end
@@ -201,7 +216,8 @@ local function craftCatalog()
 		table.sort(c.rows, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.name < b.name end)
 	end
 	local forge = forgeCatalog()
-	return { forged = forged, items = catList, grades = forge and forge.grades or { "Common" }, gems = forge and forge.gems or {} }
+	return { forged = forged, items = catList, grades = forge and forge.grades or { "Common" }, gems = forge and forge.gems or {},
+		recipes = ServerStorage:FindFirstChild("CraftDebug") ~= nil and game:GetService("ServerScriptService"):FindFirstChild("RecipeService") ~= nil }
 end
 
 local function currencyList()
@@ -557,6 +573,22 @@ handlers.GiveForged = function(player, opts)
 		return { ok = false, msg = ("A %s can't be forged from %s%s."):format(t, m, g and (" with " .. g) or "") }
 	end
 	return handlers.GiveItem(player, id, opts.count)
+end
+
+-- crafting framework: learn or forget every recipe (testing the recipe book)
+handlers.Recipes = function(player, what)
+	local hook = ServerStorage:FindFirstChild("CraftDebug")
+	if not hook then return { ok = false, msg = "Crafting is not installed." } end
+	if what == "learn" then
+		local ok, n = pcall(function() return hook:Invoke("learnall", player) end)
+		if not ok then return { ok = false, msg = tostring(n) } end
+		return { ok = true, msg = ("Learned %d recipes."):format(tonumber(n) or 0) }
+	elseif what == "forget" then
+		local ok, err = pcall(function() return hook:Invoke("forgetall", player) end)
+		if not ok then return { ok = false, msg = tostring(err) } end
+		return { ok = true, msg = "Forgot every recipe (starter recipes come back next time you play)." }
+	end
+	return { ok = false, msg = "Unknown." }
 end
 
 -- boss and other never-rolled horses go straight into the stable
@@ -947,7 +979,7 @@ local function build()
 		for _, g in ipairs(cr.gems) do table.insert(gemOpts, { id = g.id, name = g.name }) end
 		local opts = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, craftTab)
 		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, opts)
-		local getGrade = chipRow(opts, "Grade (forged items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
+		local getGrade = chipRow(opts, "Grade (forged and crafted items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
 		local getGem = chipRow(opts, "Gem (rings and amulets)", gemOpts, "none", 2)
 		local clist = scroller(craftTab, { Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 1, -150) })
 		local crows, headers = {}, {}
@@ -959,11 +991,20 @@ local function build()
 			return h
 		end
 		local function plural(s) return (s:sub(-1) == "s" or s:sub(-1) == "x") and s or s .. "s" end
+		if cr.recipes then
+			-- crafting framework: the recipe book's knowledge, for testing
+			order += 1
+			local rb = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = order }, clist)
+			label("RECIPE BOOK", 12, C.Muted, UI.Font.LabelBold, rb, { Size = UDim2.fromOffset(120, 32) })
+			btn("Learn every recipe", function() call("Recipes", "learn") end, rb, { Position = UDim2.fromOffset(126, 0), Size = UDim2.fromOffset(190, 32) }, "primary")
+			btn("Forget all", function() call("Recipes", "forget") end, rb, { Position = UDim2.fromOffset(324, 0), Size = UDim2.fromOffset(120, 32) })
+		end
 		for _, g in ipairs(cr.forged) do
-			local h = header(plural(g.name) .. "  ·  forged")
+			local crafted = g.skill == "Crafting"
+			local h = header(crafted and (g.name .. "  ·  crafted (graded)") or (plural(g.name) .. "  ·  forged"))
 			for _, r in ipairs(g.rows) do
 				order += 1
-				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper("Smithing " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
+				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
 					{ text = "Give", variant = "primary", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
@@ -974,7 +1015,7 @@ local function build()
 				table.insert(headers[h], rr)
 			end
 		end
-		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear" }
+		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear", scroll = "Recipe scrolls" }
 		for _, c in ipairs(cr.items) do
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do
@@ -1322,7 +1363,8 @@ adminHook.OnInvoke = function(cmd, player, horse)
 	end
 	return "Unknown command."
 end
-adminHook.Parent = ServerStorage]==========]
+adminHook.Parent = ServerStorage
+]==========]
 	if s then
 		if src:sub(s + 1) == hook then
 			table.insert(report, "MountServer hook already current")

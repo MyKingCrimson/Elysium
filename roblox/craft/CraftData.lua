@@ -226,12 +226,27 @@ function D.recipeLevel(typeId, matId, gemId)
 	return math.min(lvl, 99)
 end
 
+-- Extensions: other modules (Recipes) add item families that resolve on demand
+-- (graded crafted items, recipe scrolls), with their market category and guide value.
+--   D.extend({ resolve = fn(id) -> def|nil, category = fn(id) -> string|nil, guide = fn(id) -> number|nil })
+D.extensions = {}
+function D.extend(ext) table.insert(D.extensions, ext) end
+
 local resolved = {}
 function D.resolve(id)
 	local r = resolved[id]
 	if r ~= nil then return r or nil end
 	local info = D.parse(id)
-	if not info then return nil end -- not cached: ids can come from clients
+	if not info then
+		for _, ext in ipairs(D.extensions) do
+			local def = ext.resolve and ext.resolve(id)
+			if def then
+				resolved[id] = def
+				return def
+			end
+		end
+		return nil -- not cached: ids can come from clients
+	end
 	local T = C.Smithing.Types[info.type]
 	local M = C.Materials[info.mat]
 	local gem = info.gem and C.Materials[info.gem]
@@ -358,6 +373,10 @@ function D.guideValue(id)
 		return math.max(1, math.floor(sum / out * C.Smithing.ProductValueMarkup * G[info.grade].mult + 0.5))
 	end
 	if id == "Pickaxe_Runed" then return 0 end
+	for _, ext in ipairs(D.extensions) do
+		local g = ext.guide and ext.guide(id)
+		if g then return g end
+	end
 	return 0
 end
 
@@ -375,6 +394,10 @@ function D.category(id)
 	if info then
 		local T = C.Smithing.Types[info.type]
 		return T.kind == "material" and "material" or "gear"
+	end
+	for _, ext in ipairs(D.extensions) do
+		local c = ext.category and ext.category(id)
+		if c then return c end
 	end
 	return nil
 end
@@ -469,7 +492,8 @@ function D.forgePlan(seed, hits, jewel)
 	for i = 1, hits do
 		plan.beats[i] = { t = start + (i - 1) * M.Hammer.Interval * (0.9 + rng:NextNumber() * 0.2), x = 0.15 + rng:NextNumber() * 0.7 }
 	end
-	t = plan.beats[hits].t + M.Hammer.Interval
+	-- hits = 0: a smelt (furnace) run, heat then quench with no hammer phase
+	if hits > 0 then t = plan.beats[hits].t + M.Hammer.Interval end
 	if not jewel then
 		plan.quench = { t0 = t + 0.5, sweep = M.Quench.SweepSeconds, target = 0.55 + rng:NextNumber() * 0.35 }
 		t = plan.quench.t0 + plan.quench.sweep
@@ -523,6 +547,7 @@ end
 -- hits = { {t, x}, ... } one per beat at most; returns score 0..1 and per-beat marks
 function D.hammerScore(plan, hits)
 	local M = C.Smithing.Minigame.Hammer
+	if #plan.beats == 0 then return 0, {} end
 	local total, marks = 0, {}
 	local used = {}
 	for i, b in ipairs(plan.beats) do
@@ -566,6 +591,10 @@ function D.forgeScore(plan, inputs)
 	if plan.jewel then return h * 100, { hammer = h } end
 	local heat = D.heatScore(plan, inputs.presses or {})
 	local q = D.quenchScore(plan, inputs.release)
+	if #plan.beats == 0 then -- smelt run: heat and quench share the weight
+		local w = M.Heat.Weight + M.Quench.Weight
+		return (heat * M.Heat.Weight + q * M.Quench.Weight) / w * 100, { heat = heat, quench = q }
+	end
 	local total = heat * M.Heat.Weight + h * M.Hammer.Weight + q * M.Quench.Weight
 	return total * 100, { heat = heat, hammer = h, quench = q }
 end
@@ -578,7 +607,8 @@ function D.gradeFor(score, level, recipeLevel, noise)
 	for _, g in ipairs(G.Order) do
 		if v >= G[g].min then grade = g end
 	end
-	if grade == "Mythic" and (score < G.MythicMinScore or level < G.MythicMinLevel) then grade = "Masterwork" end
+	if grade == "Mythic" and (score < G.MythicMinScore or level < (G.MythicMinLevel or 0)
+		or level < recipeLevel + (G.MythicLevelOverReq or 0)) then grade = "Masterwork" end
 	return grade, v
 end
 
@@ -589,6 +619,7 @@ end
 -- resolve there too, so the equipment code can wear and save them.
 local WEARABLE = { armor = true, ring = true, accessory = true }
 function D.install(itemTable, equipTable)
+	D.baseItems = itemTable -- the hand-written items (rawget only), for extensions
 	for id, def in pairs(Items) do itemTable[id] = def end
 	if not getmetatable(itemTable) then
 		setmetatable(itemTable, { __index = function(_, k) return D.resolve(k) end })

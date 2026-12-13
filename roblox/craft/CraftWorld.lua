@@ -981,6 +981,41 @@ function STATION_BUILD.CrimsonForge(m, cf, def)
 	return body
 end
 
+-- (crafting framework) the Crafting skill's station
+function STATION_BUILD.Workbench(m, cf)
+	local top = part({ Name = "Body", Size = Vector3.new(5.4, 0.5, 2.8), CFrame = cf * CFrame.new(0, 3, 0), Color = hex("#8a6440"), Material = Enum.Material.WoodPlanks, Parent = m })
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			part({ Name = "Leg", Size = Vector3.new(0.45, 3, 0.45), CFrame = cf * CFrame.new(sx * 2.4, 1.5, sz * 1.1), Color = hex("#5a3d26"), Material = Enum.Material.Wood, Parent = m })
+		end
+	end
+	-- a bolt of cloth, a coil of strap and a pair of shears on the top
+	part({ Name = "Cloth", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 0.7, 0.7), CFrame = cf * CFrame.new(-1.4, 3.6, -0.4), Color = hex("#d9cdb4"), Material = Enum.Material.Fabric, Parent = m })
+	part({ Name = "Strap", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.9, 0.9), CFrame = cf * CFrame.new(0.6, 3.4, 0.5) * CFrame.Angles(0, 0, math.rad(90)), Color = hex("#7a5434"), Material = Enum.Material.Leather, Parent = m })
+	part({ Name = "Shears", Size = Vector3.new(0.12, 0.08, 0.9), CFrame = cf * CFrame.new(1.7, 3.3, -0.5) * CFrame.Angles(0, math.rad(25), 0), Color = hex("#a3a9ae"), Material = Enum.Material.Metal, Parent = m })
+	return top
+end
+
+-- (crafting framework) an NPC who teaches recipes (placeholder figure, RecipeConfig.Teachers)
+function W.buildTeacher(npcId, T, cf, parent)
+	local m = Instance.new("Model")
+	m.Name = "Teacher_" .. npcId
+	local cloak = T.color and hex(T.color) or hex("#55705c")
+	part({ Name = "Legs", Size = Vector3.new(1.6, 2.4, 1), CFrame = cf * CFrame.new(0, 1.2, 0), Color = hex("#3a3128"), Material = Enum.Material.Fabric, Parent = m })
+	local body = part({ Name = "Body", Size = Vector3.new(2, 2.2, 1.1), CFrame = cf * CFrame.new(0, 3.5, 0), Color = cloak, Material = Enum.Material.Fabric, Parent = m })
+	part({ Name = "Head", Class = "Part", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 5.25, 0), Color = hex("#c99a76"), Material = Enum.Material.SmoothPlastic, Parent = m })
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = "Talk"
+	p.ObjectText = T.title or T.name
+	p.MaxActivationDistance = 9
+	p.RequiresLineOfSight = false
+	p:SetAttribute("Teacher", npcId)
+	p.Parent = body
+	label(body, T.name, Vector3.new(0, 3.4, 0))
+	m.Parent = parent
+	return m
+end
+
 local function supplier(m, cf)
 	local stall = part({ Name = "Counter", Size = Vector3.new(5, 3, 2), CFrame = cf * CFrame.new(0, 1.5, 0), Color = hex("#7a5434"), Material = Enum.Material.WoodPlanks, Parent = m })
 	part({ Name = "Awning", Size = Vector3.new(6, 0.3, 3.4), CFrame = cf * CFrame.new(0, 6, 0.4) * CFrame.Angles(math.rad(-10), 0, 0), Color = hex("#55705c"), Material = Enum.Material.Fabric, Parent = m })
@@ -1020,6 +1055,29 @@ function W.buildSmithy(entry)
 	prompt(stall, "Buy components", "Smithy supplier (placeholder)", { Supplier = true })
 	label(stall, "Supplier", Vector3.new(0, 4.5, 0))
 	sup.Parent = m
+	-- (crafting framework) a workbench beside the supplier in every smithy (proposed)
+	local wdef = C.Smithing.Stations.Workbench
+	if wdef and STATION_BUILD.Workbench then
+		local wm = Instance.new("Model")
+		wm.Name = "Workbench"
+		local wb = STATION_BUILD.Workbench(wm, face * CFrame.new(9, 0.4, -6) * CFrame.Angles(0, math.pi, 0))
+		prompt(wb, "Use", wdef.name, { Station = "Workbench", City = entry.anchor })
+		label(wb, wdef.name, Vector3.new(0, 3.5, 0))
+		wm.Parent = m
+	end
+	-- (crafting framework) recipe teachers who stand by this city's smithy
+	local okR, RC = pcall(function() return require(game:GetService("ReplicatedStorage").Craft.RecipeConfig) end)
+	if okR and RC and RC.Teachers then
+		local n = 0
+		for npcId, T in pairs(RC.Teachers) do
+			if T.besideSmithy and T.anchor == entry.anchor then
+				-- between the supplier (x 0) and the workbench (x 9), clear of the stations' working spots
+				local spots = { 4.5, -5.5, -9.5 }
+				W.buildTeacher(npcId, T, face * CFrame.new(spots[n + 1] or (-9.5 - (n - 2) * 3), 0.4, -6.5) * CFrame.Angles(0, math.pi, 0), m)
+				n += 1
+			end
+		end
+	end
 	m.Parent = stationFolder
 	return m
 end
