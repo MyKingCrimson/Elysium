@@ -126,6 +126,63 @@ local function forgeCatalog()
 	return { types = types, metals = metals, gems = gems, grades = C.Smithing.Grades and C.Smithing.Grades.Order or { "Common" } }
 end
 
+-- Everything craftable, read from the game data every time the menu opens, so
+-- new forge types, metals and craft items show up without touching this file:
+--   forged: one row per smithing type and metal (grade and gem picked in the menu)
+--   items:  every ItemData entry with a craft table (ores, bars, gems, components...)
+local KIND_ORDER = { tool = 1, weapon = 2, armor = 3, ring = 4, accessory = 5, material = 6 }
+local function craftCatalog()
+	local C = craftConfig()
+	local forged = {}
+	if C and C.Smithing and C.Smithing.Types then
+		for typeId, T in pairs(C.Smithing.Types) do
+			if not T.cut and T.metals then
+				local group = { id = typeId, name = T.name or typeId, kind = T.kind or "material", gems = T.gems and true or false, rows = {} }
+				for _, m in ipairs(T.metals) do
+					local base = typeId .. "_" .. m
+					local def = ItemData.Items[base .. "@Common"]
+					if def then
+						table.insert(group.rows, { base = base, name = def.name or base, rarity = def.rarity or "common",
+							lvl = def.craft and def.craft.lvl or 0, stack = def.stack or 1 })
+					end
+				end
+				table.sort(group.rows, function(a, b) return a.lvl < b.lvl end)
+				if #group.rows > 0 then table.insert(forged, group) end
+			end
+		end
+	end
+	table.sort(forged, function(a, b)
+		local ka, kb = KIND_ORDER[a.kind] or 9, KIND_ORDER[b.kind] or 9
+		if ka ~= kb then return ka < kb end
+		-- pickaxes first: the tool every new player looks for
+		if (a.id == "Pickaxe") ~= (b.id == "Pickaxe") then return a.id == "Pickaxe" end
+		return a.name < b.name
+	end)
+	local cats, catList = {}, {}
+	for id, def in pairs(ItemData.Items) do
+		if type(def) == "table" and def.craft then
+			local cat = def.craft.cat or "other"
+			if not cats[cat] then
+				cats[cat] = { id = cat, rows = {} }
+				table.insert(catList, cats[cat])
+			end
+			table.insert(cats[cat].rows, { id = id, name = def.name or id, rarity = def.rarity or "common", stack = def.stack or 1,
+				lvl = def.craft.lvl or (def.craft.level) or 0 })
+		end
+	end
+	local CAT_ORDER = { gear = 1, ore = 2, bar = 3, gem = 4, component = 5 }
+	table.sort(catList, function(a, b)
+		local oa, ob = CAT_ORDER[a.id] or 9, CAT_ORDER[b.id] or 9
+		if oa ~= ob then return oa < ob end
+		return a.id < b.id
+	end)
+	for _, c in ipairs(catList) do
+		table.sort(c.rows, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.name < b.name end)
+	end
+	local forge = forgeCatalog()
+	return { forged = forged, items = catList, grades = forge and forge.grades or { "Common" }, gems = forge and forge.gems or {} }
+end
+
 local function currencyList()
 	local list = {}
 	if craftService() then table.insert(list, { id = "Gold", name = "Gold", attr = "Gold", desc = "Market and smithing money." }) end
@@ -180,6 +237,7 @@ local function catalog()
 	return {
 		items = items,
 		forge = forgeCatalog(),
+		crafting = craftCatalog(),
 		currencies = currencyList(),
 		pets = pets,
 		petHook = ServerStorage:FindFirstChild("GrantPet") ~= nil,
