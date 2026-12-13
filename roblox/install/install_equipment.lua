@@ -384,7 +384,7 @@ E.DevKit = {
 -- Helpers (server and client)
 ---------------------------------------------------------------------------
 function E.isEquipment(def)
-	return def ~= nil and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") and def.slot ~= nil
+	return type(def) == "table" and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") and def.slot ~= nil
 end
 
 -- Does item def fit in slot id?
@@ -1314,6 +1314,22 @@ function Preview.cloneCharacter(char)
 	return clone
 end
 
+-- A body joint as { joint, p0, p1, c0, c1 }: a Motor6D, or an
+-- AnimationConstraint (Roblox's newer avatar joints) between two attachments.
+local function jointInfo(d)
+	if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+		return { joint = d, name = d.Name, p0 = d.Part0, p1 = d.Part1, c0 = d.C0, c1 = d.C1 }
+	end
+	if d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1
+		and d.Attachment0.Parent and d.Attachment0.Parent:IsA("BasePart")
+		and d.Attachment1.Parent and d.Attachment1.Parent:IsA("BasePart") then
+		return { joint = d, name = d.Name, p0 = d.Attachment0.Parent, p1 = d.Attachment1.Parent,
+			c0 = d.Attachment0.CFrame, c1 = d.Attachment1.CFrame }
+	end
+	return nil
+end
+Preview.jointInfo = jointInfo
+
 local JOINTS = {
 	"Waist", "Neck", "Root", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
 	"LeftHip", "RightHip", "LeftKnee", "RightKnee",
@@ -1368,42 +1384,66 @@ function Preview:setModel(model)
 	self.saved = {}
 	self.bones = nil
 	self.model = model
+	self.chain = {}
+	self.joints = {}
 	if not model then return end
 	local root = model:FindFirstChild("HumanoidRootPart")
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.Anchored = d == root
-			d.CastShadow = false
-		end
-	end
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
-	model:PivotTo(CFrame.new(0, 0, 0))
-	model.Parent = self.world
-	-- frame on the body (armor and hair excluded so the camera doesn't jump on equip)
-	local minY, maxY = math.huge, -math.huge
-	for _, name in ipairs({ "Head", "LeftFoot", "RightFoot", "UpperTorso" }) do
-		local p = model:FindFirstChild(name)
-		if p then
-			minY = math.min(minY, p.Position.Y - p.Size.Y / 2)
-			maxY = math.max(maxY, p.Position.Y + p.Size.Y / 2)
+	-- The body is posed by hand (forward kinematics from the Motor6Ds), so it
+	-- never depends on whatever pose the character was in when copied, and
+	-- does not rely on the viewport's world solving joints. Body parts are
+	-- anchored, their joints off; anything welded to a body part (armor,
+	-- hair, weapon, bones) is unanchored and follows it.
+	local motors = {}
+	local seen = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		local info = jointInfo(d)
+		if info and not seen[info.p1] then
+			seen[info.p1] = true -- one joint per part (a part can't have two parents)
+			table.insert(motors, info)
+			if table.find(JOINTS, info.name) then self.joints[info.name] = d end
+		elseif d:IsA("BallSocketConstraint") or d:IsA("HingeConstraint") then
+			d.Enabled = false -- the newer avatar joints' limits: not needed for a posed figure
 		end
 	end
-	if minY == math.huge then
-		local cf, size = model:GetBoundingBox()
-		minY, maxY = cf.Position.Y - size.Y / 2, cf.Position.Y + size.Y / 2
+	local bodyParts = { [root or false] = true }
+	for _, m in ipairs(motors) do
+		bodyParts[m.p0] = true
+		bodyParts[m.p1] = true
 	end
-	self.height = maxY - minY
-	self.feet = minY
-	local head = model:FindFirstChild("Head")
-	self.headY = head and head.Position.Y or maxY - 0.6
-	self.joints = {}
-	for _, j in ipairs(model:GetDescendants()) do
-		if j:IsA("Motor6D") and table.find(JOINTS, j.Name) then self.joints[j.Name] = j end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = bodyParts[d] == true
+			d.CastShadow = false
+		end
 	end
+	-- order the joints from the root outwards
+	local placed = { [root or false] = true }
+	local remaining = motors
+	for _ = 1, 20 do
+		local nextRound = {}
+		for _, m in ipairs(remaining) do
+			if placed[m.p0] then
+				table.insert(self.chain, { name = m.name, p0 = m.p0, p1 = m.p1, c0 = m.c0, c1inv = m.c1:Inverse() })
+				placed[m.p1] = true
+				m.joint.Enabled = false
+			else
+				table.insert(nextRound, m)
+			end
+		end
+		remaining = nextRound
+		if #remaining == 0 then break end
+	end
+	self.root = root
+	if root then root.CFrame = CFrame.new() end
+	model.Parent = self.world
+	self.transforms = {}
+	self:_pose()
+	self:_measure()
 	if CFG.Floor and not self.floor then
 		local f = Instance.new("Part")
 		f.Name = "Floor"
@@ -1420,13 +1460,52 @@ function Preview:setModel(model)
 		ring.Parent = self.world
 		self.floor, self.floorRing = f, ring
 	end
-	if self.floor then
-		self.floor.CFrame = CFrame.new(0, self.feet - 0.1, 0) * CFrame.Angles(0, 0, math.rad(90))
-		self.floorRing.CFrame = CFrame.new(0, self.feet - 0.115, 0) * CFrame.Angles(0, 0, math.rad(90))
-	end
+	self:_measure()
 	if self.xray then
 		self.xray = false
 		self:setXray(true)
+	end
+end
+
+-- Place every body part from the root along the joint chain.
+function Preview:_pose()
+	if not self.root then return end
+	local cfs = { [self.root] = self.root.CFrame }
+	local T = self.transforms or {}
+	for _, j in ipairs(self.chain or {}) do
+		local base = cfs[j.p0] or j.p0.CFrame
+		local cf = base * j.c0 * (T[j.name] or CFrame.identity) * j.c1inv
+		cfs[j.p1] = cf
+		j.p1.CFrame = cf
+	end
+end
+
+-- Size of the body for framing (armor and hair left out so equipping
+-- doesn't move the camera).
+function Preview:_measure()
+	local model = self.model
+	if not model then return end
+	local minY, maxY, halfW = math.huge, -math.huge, 0
+	for _, j in ipairs(self.chain or {}) do
+		for _, p in ipairs({ j.p0, j.p1 }) do
+			local pos, sz = p.Position, p.Size
+			minY = math.min(minY, pos.Y - sz.Y / 2)
+			maxY = math.max(maxY, pos.Y + sz.Y / 2)
+			halfW = math.max(halfW, math.abs(pos.X) + sz.X / 2, math.abs(pos.Z) + sz.Z / 2)
+		end
+	end
+	if minY == math.huge then
+		local cf, size = model:GetBoundingBox()
+		minY, maxY, halfW = cf.Position.Y - size.Y / 2, cf.Position.Y + size.Y / 2, math.max(size.X, size.Z) / 2
+	end
+	self.height = maxY - minY
+	self.feet = minY
+	self.halfWidth = halfW
+	local head = model:FindFirstChild("Head")
+	self.headY = head and head.Position.Y or maxY - 0.6
+	if self.floor then
+		self.floor.CFrame = CFrame.new(0, self.feet - 0.1, 0) * CFrame.Angles(0, 0, math.rad(90))
+		self.floorRing.CFrame = CFrame.new(0, self.feet - 0.115, 0) * CFrame.Angles(0, 0, math.rad(90))
 	end
 end
 
@@ -1450,24 +1529,28 @@ function Preview:_step(dt)
 	local zoomT = math.clamp((CFG.ZoomStart - self.zoom) / (CFG.ZoomStart - CFG.ZoomMin), 0, 1)
 	local centerY = (self.feet or 0) + h * 0.5
 	centerY = centerY + ((self.headY or centerY) - h * 0.12 - centerY) * zoomT
-	local fullDist = (h * 0.62) / math.tan(math.rad(CFG.FieldOfView / 2))
+	local tanY = math.tan(math.rad(CFG.FieldOfView / 2))
+	local size = self.viewport.AbsoluteSize
+	local aspect = (size.Y > 0) and (size.X / size.Y) or 1
+	local fullDist = math.max((h * 0.78) / tanY, ((self.halfWidth or 1.5) * 1.15) / (tanY * aspect))
 	local dist = fullDist * self.zoom
 	local focus = Vector3.new(0, centerY, 0)
 	self.camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(math.rad(CFG.Pitch), 0, 0) * CFrame.new(0, 0, dist)
 	self.camera.Focus = CFrame.new(focus)
 	-- breathing idle on the joints
 	local I = CFG.Idle
-	local j = self.joints or {}
 	local b = math.sin(t * math.pi * 2 / I.Breath)
 	local look = math.sin(t * I.LookSpeed * math.pi * 2) * math.sin(t * I.LookSpeed * 1.7)
 	local R = math.rad
-	if j.Waist then j.Waist.Transform = CFrame.Angles(R(b * I.BreathAmount * 0.5), R(look * 3), 0) end
-	if j.Neck then j.Neck.Transform = CFrame.Angles(R(-b * I.BreathAmount * 0.4), R(look * I.LookAmount), 0) end
-	if j.LeftShoulder then j.LeftShoulder.Transform = CFrame.Angles(R(b * 1.5), 0, R(-5 - b * I.ArmSway)) end
-	if j.RightShoulder then j.RightShoulder.Transform = CFrame.Angles(R(b * 1.5), 0, R(5 + b * I.ArmSway)) end
-	if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(R(8 + b * 2), 0, 0) end
-	if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(R(8 + b * 2), 0, 0) end
-	if j.Root then j.Root.Transform = CFrame.new(0, b * 0.02, 0) end
+	local T = self.transforms
+	T.Waist = CFrame.Angles(R(b * I.BreathAmount * 0.5), R(look * 3), 0)
+	T.Neck = CFrame.Angles(R(-b * I.BreathAmount * 0.4), R(look * I.LookAmount), 0)
+	T.LeftShoulder = CFrame.Angles(R(b * 1.5), 0, R(-5 - b * I.ArmSway))
+	T.RightShoulder = CFrame.Angles(R(b * 1.5), 0, R(5 + b * I.ArmSway))
+	T.LeftElbow = CFrame.Angles(R(8 + b * 2), 0, 0)
+	T.RightElbow = CFrame.Angles(R(8 + b * 2), 0, 0)
+	T.Root = CFrame.new(0, b * 0.02, 0)
+	self:_pose()
 end
 
 function Preview:setZoom(z)
@@ -1497,13 +1580,15 @@ local function over(gui, pos)
 	return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
 end
 
--- screen position (with the top bar inset) of an input
+-- pointer position in GUI space (AbsolutePosition does not count the top bar inset)
+local function mousePos()
+	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+end
 local function screenPos(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		return UserInputService:GetMouseLocation()
+		return mousePos()
 	end
-	local inset = GuiService:GetGuiInset()
-	return Vector2.new(input.Position.X, input.Position.Y) + inset
+	return Vector2.new(input.Position.X, input.Position.Y)
 end
 
 function Preview:_visible()
@@ -1562,8 +1647,7 @@ function Preview:_bindInput()
 	-- pinch to zoom
 	table.insert(c, UserInputService.TouchPinch:Connect(function(positions, scale, _, state)
 		if not self:_visible() or not positions[1] then return end
-		local inset = GuiService:GetGuiInset()
-		if not over(vp, positions[1] + inset) then return end
+		if not over(vp, positions[1]) then return end
 		if state == Enum.UserInputState.Begin then
 			self.pinchStart = self.zoom
 			self.dragging = false
@@ -1580,7 +1664,7 @@ function Preview:captureWheel(on)
 	if on then
 		ContextActionService:BindActionAtPriority(name, function(_, state, input)
 			if state ~= Enum.UserInputState.Change then return Enum.ContextActionResult.Pass end
-			if not (self:_visible() and over(self.viewport, UserInputService:GetMouseLocation())) then
+			if not (self:_visible() and over(self.viewport, mousePos())) then
 				return Enum.ContextActionResult.Sink -- don't zoom the world camera behind the menu either
 			end
 			self:setZoom(self.zoom - input.Position.Z * CFG.WheelStep)
@@ -1694,6 +1778,7 @@ function Preview:setXray(on)
 					d.Transparency = X.transparency
 					d.Color = X.color
 					d.Material = Enum.Material.SmoothPlastic
+					d.CanQuery = true -- pickable on the figure (live characters may have it off)
 				elseif regionOf(d) then
 					-- the drawn eyes: lit, and pickable for the Eyes region
 					d.Material = Enum.Material.Neon
@@ -1714,8 +1799,9 @@ function Preview:setXray(on)
 		end
 		-- joints: a gilt bead at every joint
 		local J = BODY.CFG.XrayJoint
-		for _, m in ipairs(model:GetDescendants()) do
-			if m:IsA("Motor6D") and m.Part0 and m.Part1 and m.Name ~= "Root" then
+		for _, j in ipairs(self.chain or {}) do
+			local m = { Part1 = j.p1, C1 = j.c1inv:Inverse() }
+			if j.name ~= "Root" then
 				local bead = Instance.new("Part")
 				bead.Name = "Joint"
 				bead.Shape = Enum.PartType.Ball
@@ -2372,7 +2458,7 @@ local whoLabel = UI.text("Label", "", {
 	TextXAlignment = Enum.TextXAlignment.Right,
 	Parent = panel,
 })
-local closeButton = UI.button("✕", nil, {
+local closeButton = UI.button("X", nil, {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -28, 0, 26),
 	Size = UDim2.fromOffset(44, 44),
@@ -3200,11 +3286,12 @@ local dragRoot = UI.screen("ElysiumEquipDrag", 95)
 local drag -- { kind = "pack" | "slot", entry =, slotId =, def =, start =, ghost =, moved = }
 local suppressClick = false
 
+-- pointer position in GUI space (AbsolutePosition does not count the top bar inset)
 local function screenPos(input)
 	if input.UserInputType == Enum.UserInputType.Touch then
-		return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
+		return Vector2.new(input.Position.X, input.Position.Y)
 	end
-	return UserInputService:GetMouseLocation()
+	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 end
 local function inside(gui, pos)
 	if not (gui and gui.Visible) then return false end
@@ -3508,7 +3595,14 @@ function setOpen(open)
 end
 
 closeButton.Activated:Connect(function() setOpen(false) end)
-dim.Activated:Connect(function() setOpen(false) end)
+dim.Activated:Connect(function()
+	-- only a click outside the panel closes it (clicks on the 3D figure reach the dim too)
+	local m = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local p, sz = panel.AbsolutePosition, panel.AbsoluteSize
+	local x, y = m.X, m.Y
+	if x >= p.X and x <= p.X + sz.X and y >= p.Y and y <= p.Y + sz.Y then return end
+	setOpen(false)
+end)
 
 ---------------------------------------------------------------------------
 -- Preview events (hover / pick a body region on the figure)

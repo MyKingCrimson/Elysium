@@ -342,7 +342,7 @@ E.DevKit = {
 -- Helpers (server and client)
 ---------------------------------------------------------------------------
 function E.isEquipment(def)
-	return def ~= nil and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") and def.slot ~= nil
+	return type(def) == "table" and (def.kind == "armor" or def.kind == "ring" or def.kind == "accessory") and def.slot ~= nil
 end
 
 -- Does item def fit in slot id?
