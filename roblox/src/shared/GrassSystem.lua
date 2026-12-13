@@ -594,8 +594,8 @@ local function step(dt)
 						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 - along * wave)
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
 						-- this blade's wind: between the chunk's upwind and downwind edges
-						local f = (along - alongMid) * size16 + 0.5
-						local wl = wa + (wb - wa) * (f < 0 and 0 or (f > 1 and 1 or f))
+						local fr = (along - alongMid) * size16 + 0.5
+						local wl = wa + (wb - wa) * (fr < 0 and 0 or (fr > 1 and 1 or fr))
 						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
 						-- flutter: a small fast wobble across the wind
 						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
@@ -610,7 +610,7 @@ local function step(dt)
 								if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
 									local dist = sqrt(dd)
 									local q = dist / ps.r
-									local fl = 1 - q * q -- soft falloff: the outer ring still leans
+									local f = 1 - q * q -- soft falloff: the outer ring still leans
 									if f > target then
 										target = f
 										if dist > 1e-3 then

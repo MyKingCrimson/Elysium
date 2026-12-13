@@ -41,6 +41,7 @@ local CFG = {
 	LullShare = 0.3, -- higher = more of the time is lull (gusty weather always has fewer)
 	GustPeak = 1.0, -- extra wind at a gust's peak, times the weather's Gust
 	Flutter = 0.08, -- small fast unevenness
+	Ceiling = 1.8, -- a gust never exceeds this many times the weather's average wind
 	-- strength through the day: { game hour, multiplier }
 	Diurnal = { { 0, 0.6 }, { 5, 0.45 }, { 8, 0.7 }, { 12, 1.0 }, { 15, 1.15 }, { 18, 0.85 }, { 21, 0.65 }, { 24, 0.6 } },
 }
@@ -87,7 +88,10 @@ local function rhythm(tt)
 	local train = noise(tt / CFG.GustSeconds, 11.3, 5.1) * 2
 	local gust = math.max(0, train) ^ 1.5 * CFG.GustPeak * (0.3 + 0.7 * gustiness)
 	local flutter = noise(tt / 1.7, 2.2, 8.8) * CFG.Flutter
-	return CFG.LullFloor + (1 - CFG.LullFloor) * windy * (1 + gust) + flutter * windy
+	local r = CFG.LullFloor + (1 - CFG.LullFloor) * windy * (1 + gust) + flutter * windy
+	-- soft ceiling: the strongest gusts flatten off instead of spiking
+	local c = CFG.Ceiling
+	return r < 1 and r or 1 + (c - 1) * (1 - math.exp(-(r - 1) / (c - 1)))
 end
 
 local function sample(x, z, px, pz, t)
