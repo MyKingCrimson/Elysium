@@ -727,7 +727,7 @@ local function queueHit(attacker, target, a, frame)
 	local th = now()
 	local grace = target.player and backdate(target) or (target.simPing and math.min(target.simPing, ACFG.Net.DefenderGrace)) or 0
 	if grace > 0.001 then
-		table.insert(pending, { att = attacker, target = target, a = a, th = th, due = th + grace })
+		table.insert(pending, { att = attacker, target = target, a = a, th = th, due = th + grace + ACFG.Net.GraceJitter })
 	else
 		resolveHit(attacker, target, a, th)
 	end
@@ -776,9 +776,14 @@ local function sweep(f, a, f0, f1, t)
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(clip, fr, scratch)
 		pose.yaw = yaw
-		local base, tip = KIN.striker(rig, pose, a.wdef, move.src, roll)
+		local base, tip, blade = KIN.striker(rig, pose, a.wdef, move.src, roll)
 		pose.yaw = nil
 		if not base then return end
+		-- a thrust wounds with everything ahead of the hand: a target that has
+		-- stepped inside the point is still run onto the shaft
+		if clip.type == "thrust" and blade and blade.grip and move.src ~= "Butt" then
+			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
+		end
 		local wb, wt = rootCF * base, rootCF * tip
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]

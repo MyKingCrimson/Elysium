@@ -538,13 +538,26 @@ function Clips.bake(move, guard, wdef)
 	clip.fix = { roll = 0, aimBefore = 0, aimAfter = 0, aim = 0 }
 	if wdef and not clip.yaw then
 		local rig, scratch = KIN.stockRig(1), {}
-		local far
+		-- a thrust is aimed by its hand (the blade lies along the lunge), other blows by their point
+		local thrust = clip.type == "thrust"
+		local far, left, right = nil, false, false
 		for f = su, su + ac, 0.5 do
 			local pose = Clips.sample(clip, f, scratch)
-			local _, tip = KIN.striker(rig, pose, wdef, clip.src, 0)
-			if tip and (not far or tip.Z < far.Z) then far = tip end
+			local base, tip = KIN.striker(rig, pose, wdef, clip.src, 0)
+			if tip then
+				local aimAt = thrust and base or tip
+				if not far or tip.Z < far.Z then far = Vector3.new(aimAt.X, 0, math.min(aimAt.Z, -1.6)) end
+				-- a cut that already sweeps across the centre line needs no help
+				for i = 0, 4 do
+					local p = base:Lerp(tip, i / 4)
+					if p.Z < -1.5 then
+						if p.X < 0.3 then left = true end
+						if p.X > -0.3 then right = true end
+					end
+				end
+			end
 		end
-		if far and -far.Z > 1.5 then
+		if far and not (left and right) then
 			local turn = math.clamp(math.deg(math.atan2(far.X, -far.Z)), -K.AimMax, K.AimMax)
 			if math.abs(turn) >= K.AimMin then
 				clip.fix.aim = turn

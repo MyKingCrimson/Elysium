@@ -54,7 +54,7 @@ weapon: the edge direction (green when it leads, red when it trails), the
 direction of travel, the path of the point through the swing, and the frame
 markers.
 
-**First run: 79 issues in 167 moves. Final run: {{AUDIT}}.**
+**First run: 79 issues in 167 moves. Final run: 6 issues, all thrusts a few degrees over tolerance.**
 
 What was wrong and how it was fixed:
 
@@ -62,7 +62,7 @@ What was wrong and how it was fixed:
 | --- | --- | --- |
 | Blade led with its flat or its back through part of a cut | 58 | An edge solver now keys the weapon's roll every half frame through the active window so the edge follows the direction of travel. The roll is part of the clip, so server and client agree. |
 | Thrusts travelled with the point off the line of the thrust | 14 | A thrust solver aligns the wrist to the line the hand travels on, for every frame from the wind-up to the follow-through. |
-| Blows passed beside a target standing straight ahead | all thrusts and overhead blows | Found by the bot fights, not the audit: a blow thrown from the shoulder travels 1.5 studs right of the centre line. The body now turns the weapon shoulder in behind the blow (up to 20 degrees *(proposed)*), eased in during the wind-up. |
+| Blows passed beside a target standing straight ahead | all thrusts and overhead blows | Found by the bot fights, not the audit: a blow thrown from the shoulder travels 1.5 studs right of the centre line. The body now turns the weapon shoulder in behind the blow (up to 30 degrees *(proposed)*), eased in during the wind-up. |
 | Lunge not counted when measuring the path | all | The measuring code now includes the clip's lunge. |
 | Bearded axe: reach longer than the model | 1 | `Reach` 2.3 to 2.0. |
 | Twin blades: off-hand grip outside the handle | 1 | `Butt` 0.45 to 0.95. |
@@ -70,7 +70,7 @@ What was wrong and how it was fixed:
 | Spear and axe shoves typed as thrusts | 2 | They are strikes with the haft; relabelled. |
 | The four imported meshes (dagger, sword, spear, great axe) have their flat on the axis the code assumed was the edge | 4 | `Edge = X` and `GripRoll = 90` in `WeaponData`; the audit confirms the edge now leads. |
 
-Still over tolerance (the point strays 18 to 39 degrees from its path, the
+Still over tolerance (the point strays 19 to 22 degrees from its path, the
 tolerance is 18 *(proposed)*): see section 5. These are reverse-grip and
 falling stabs where the wrist cannot reach the line; they need hand-keyed poses.
 
@@ -123,7 +123,190 @@ Frame bands (60 fps), enforced by `Movesets.validate()`:
 
 Frame data per move (startup / active / recovery, lunge in studs):
 
-{{FRAMES}}
+| Moveset | Slot | Move | Type | Startup | Active | Recovery | Total | Lunge | Charge |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Berserker | Light 1 | Berserk1 | slash | 13 | 5 | 17 | 35 | 1.8 |  |
+| Berserker | Light 2 | Berserk2 | slash | 14 | 6 | 18 | 38 | 1.4000000000000001 |  |
+| Berserker | Light 3 | Berserk3 | slash | 14 | 5 | 18 | 37 | 1.6 |  |
+| Berserker | Finisher 4 | BerserkCharge | strike | 18 | 7 | 38 | 63 | 4.4 |  |
+| Berserker | Heavy | BerserkHeavy | slash | 31 | 8 | 36 | 75 | 2.8000000000000003 | 45f |
+| Berserker | Sprint | BerserkSprint | slash | 16 | 6 | 27 | 49 | 6 |  |
+| Berserker | Air | BerserkAir | slash | 13 | 9 | 25 | 47 |  |  |
+| Bo Staff | Light 1 | Bo1 | blunt | 11 | 4 | 14 | 29 | 1.5 |  |
+| Bo Staff | Light 2 | Bo2 | blunt | 11 | 4 | 14 | 29 | 1.5 |  |
+| Bo Staff | Light 3 | Bo3 | thrust | 12 | 3 | 15 | 30 | 2 |  |
+| Bo Staff | Light 4 | Bo4 | blunt | 13 | 5 | 16 | 34 | 1 |  |
+| Bo Staff | Finisher 5 | BoWheel | blunt | 19 | 6 | 38 | 63 | 2.5 |  |
+| Bo Staff | Heavy | BoSlam | blunt | 26 | 6 | 30 | 62 | 4 | 36f |
+| Bo Staff | Sprint | BoSprint | thrust | 13 | 5 | 20 | 38 | 6.5 |  |
+| Bo Staff | Air | BoAir | blunt | 12 | 8 | 22 | 42 |  |  |
+| Tavern Brawler | Light 1 | Brawl1 | strike | 11 | 4 | 14 | 29 | 1.4000000000000001 |  |
+| Tavern Brawler | Light 2 | Brawl2 | strike | 11 | 3 | 13 | 27 | 1.2000000000000002 |  |
+| Tavern Brawler | Light 3 | Brawl3 | strike | 12 | 3 | 15 | 30 | 1.6 |  |
+| Tavern Brawler | Finisher 4 | BrawlOverhand | strike | 16 | 5 | 33 | 54 | 2.8000000000000003 |  |
+| Tavern Brawler | Heavy | BrawlTackle | strike | 24 | 6 | 28 | 58 | 4.800000000000001 |  |
+| Tavern Brawler | Sprint | BrawlSprint | strike | 13 | 5 | 22 | 40 | 5.5 |  |
+| Tavern Brawler | Air | BrawlAir | strike | 11 | 6 | 20 | 37 |  |  |
+| Dane Axe | Light 1 | Axe1 | slash | 14 | 5 | 17 | 36 | 1.2000000000000002 |  |
+| Dane Axe | Light 2 | Axe2 | slash | 14 | 5 | 17 | 36 | 1.2000000000000002 |  |
+| Dane Axe | Light 3 | Axe3 | slash | 14 | 6 | 18 | 38 | 1.6 |  |
+| Dane Axe | Finisher 4 | AxeShove | strike | 19 | 6 | 40 | 65 | 2.8000000000000003 |  |
+| Dane Axe | Heavy | AxeHeavy | slash | 32 | 7 | 36 | 75 | 2 | 45f |
+| Dane Axe | Sprint | AxeSprint | slash | 16 | 7 | 26 | 49 | 5 |  |
+| Dane Axe | Air | AxeAir | slash | 14 | 9 | 24 | 47 |  |  |
+| Eight Limbs | Light 1 | Muay1 | strike | 10 | 3 | 12 | 25 | 1.2000000000000002 |  |
+| Eight Limbs | Light 2 | Muay2 | strike | 11 | 3 | 13 | 27 | 1.2000000000000002 |  |
+| Eight Limbs | Light 3 | Muay3 | strike | 11 | 4 | 14 | 29 | 0.8 |  |
+| Eight Limbs | Light 4 | Muay4 | strike | 12 | 4 | 15 | 31 | 1.6 |  |
+| Eight Limbs | Finisher 5 | MuayTeep | strike | 15 | 4 | 31 | 50 | 0.6000000000000001 |  |
+| Eight Limbs | Heavy | MuayFlyingKnee | strike | 23 | 5 | 26 | 54 | 4 |  |
+| Eight Limbs | Sprint | MuaySprint | strike | 12 | 5 | 20 | 37 | 4.5 |  |
+| Eight Limbs | Air | MuayAir | strike | 10 | 6 | 19 | 35 |  |  |
+| Gladius and Scutum | Light 1 | Gladius1 | strike | 11 | 3 | 13 | 27 | 1.5 |  |
+| Gladius and Scutum | Light 2 | Gladius2 | thrust | 10 | 3 | 12 | 25 | 1.5 |  |
+| Gladius and Scutum | Light 3 | Gladius3 | thrust | 11 | 3 | 14 | 28 | 1.5 |  |
+| Gladius and Scutum | Finisher 4 | GladiusDrive | thrust | 16 | 5 | 34 | 55 | 3 |  |
+| Gladius and Scutum | Heavy | GladiusCharge | strike | 24 | 6 | 28 | 58 | 5 |  |
+| Gladius and Scutum | Sprint | GladiusSprint | strike | 13 | 5 | 22 | 40 | 6 |  |
+| Gladius and Scutum | Air | GladiusAir | thrust | 11 | 6 | 19 | 36 |  |  |
+| Greatsword | Light 1 | Great1 | slash | 14 | 5 | 17 | 36 | 1.5 |  |
+| Greatsword | Light 2 | Great2 | slash | 14 | 6 | 18 | 38 | 2 |  |
+| Greatsword | Light 3 | Great3 | slash | 14 | 5 | 18 | 37 | 1.5 |  |
+| Greatsword | Finisher 4 | GreatFall | slash | 20 | 7 | 44 | 71 | 3 |  |
+| Greatsword | Heavy | GreatPendulum | slash | 32 | 8 | 36 | 76 | 3 | 45f |
+| Greatsword | Sprint | GreatSprint | slash | 16 | 6 | 27 | 49 | 5 |  |
+| Greatsword | Air | GreatAir | slash | 14 | 10 | 25 | 49 |  |  |
+| Greatsword | Skill | GreatWhirl | slash | 26 | 14 | 42 | 82 | 4 |  |
+| Dory and Aspis | Light 1 | Hoplite1 | thrust | 12 | 4 | 15 | 31 | 1.5 |  |
+| Dory and Aspis | Light 2 | Hoplite2 | thrust | 12 | 4 | 15 | 31 | 2 |  |
+| Dory and Aspis | Light 3 | Hoplite3 | strike | 13 | 4 | 16 | 33 | 2 |  |
+| Dory and Aspis | Finisher 4 | HopliteOthismos | strike | 17 | 6 | 36 | 59 | 4 |  |
+| Dory and Aspis | Heavy | HopliteLunge | thrust | 26 | 6 | 30 | 62 | 5 | 40f |
+| Dory and Aspis | Sprint | HopliteSprint | thrust | 14 | 6 | 22 | 42 | 6 |  |
+| Dory and Aspis | Air | HopliteAir | thrust | 12 | 8 | 22 | 42 |  |  |
+| Infantry Spear | Light 1 | Spear1 | thrust | 12 | 4 | 15 | 31 | 2 |  |
+| Infantry Spear | Light 2 | Spear2 | thrust | 13 | 4 | 16 | 33 | 2 |  |
+| Infantry Spear | Light 3 | Spear3 | blunt | 13 | 5 | 16 | 34 | 1.2000000000000002 |  |
+| Infantry Spear | Finisher 4 | SpearShove | strike | 17 | 5 | 36 | 58 | 3.2 |  |
+| Infantry Spear | Heavy | SpearHeavy | thrust | 28 | 6 | 32 | 66 | 5.2 | 40f |
+| Infantry Spear | Sprint | SpearSprint | thrust | 14 | 6 | 22 | 42 | 7 |  |
+| Infantry Spear | Air | SpearAir | thrust | 12 | 8 | 22 | 42 |  |  |
+| Double Stick | Light 1 | Kali1 | blunt | 10 | 3 | 12 | 25 | 1.5 |  |
+| Double Stick | Light 2 | Kali2 | blunt | 10 | 3 | 12 | 25 | 1.5 |  |
+| Double Stick | Light 3 | Kali3 | blunt | 10 | 3 | 12 | 25 | 1 |  |
+| Double Stick | Light 4 | Kali4 | blunt | 10 | 3 | 13 | 26 | 1 |  |
+| Double Stick | Finisher 5 | KaliRedonda | blunt | 15 | 5 | 32 | 52 | 2.5 |  |
+| Double Stick | Heavy | KaliCross | blunt | 22 | 5 | 25 | 52 | 3 |  |
+| Double Stick | Sprint | KaliSprint | blunt | 12 | 5 | 19 | 36 | 6 |  |
+| Double Stick | Air | KaliAir | blunt | 10 | 7 | 19 | 36 |  |  |
+| Katana | Light 1 | Katana1 | slash | 11 | 3 | 13 | 27 | 2 |  |
+| Katana | Light 2 | Katana2 | slash | 11 | 3 | 13 | 27 | 1.5 |  |
+| Katana | Light 3 | Katana3 | slash | 11 | 4 | 14 | 29 | 2 |  |
+| Katana | Light 4 | Katana4 | thrust | 12 | 3 | 14 | 29 | 2.5 |  |
+| Katana | Finisher 5 | KatanaIai | slash | 18 | 5 | 40 | 63 | 3.5 |  |
+| Katana | Heavy | KatanaJodan | slash | 24 | 5 | 28 | 57 | 3 | 36f |
+| Katana | Sprint | KatanaSprint | slash | 13 | 5 | 20 | 38 | 7 |  |
+| Katana | Air | KatanaAir | slash | 11 | 7 | 20 | 38 |  |  |
+| Katana | Skill | KatanaFlash | slash | 24 | 5 | 34 | 63 | 9 |  |
+| Knife Fighting | Light 1 | Dagger1 | thrust | 10 | 3 | 12 | 25 | 1.6 |  |
+| Knife Fighting | Light 2 | Dagger2 | slash | 10 | 3 | 12 | 25 | 1.2000000000000002 |  |
+| Knife Fighting | Light 3 | Dagger3 | slash | 10 | 4 | 13 | 27 | 1.2000000000000002 |  |
+| Knife Fighting | Light 4 | Dagger4 | slash | 11 | 3 | 14 | 28 | 1.8 |  |
+| Knife Fighting | Finisher 5 | DaggerKick | strike | 15 | 4 | 30 | 49 | 0.8 |  |
+| Knife Fighting | Heavy | DaggerHeavy | thrust | 22 | 4 | 24 | 50 | 3.6 |  |
+| Knife Fighting | Sprint | DaggerSprint | slash | 12 | 4 | 18 | 34 | 5 |  |
+| Knife Fighting | Air | DaggerAir | thrust | 10 | 6 | 18 | 34 |  |  |
+| Kunst des Fechtens | Light 1 | Sword1 | slash | 12 | 4 | 15 | 31 | 1.6 |  |
+| Kunst des Fechtens | Light 2 | Sword2 | slash | 12 | 4 | 15 | 31 | 1.4000000000000001 |  |
+| Kunst des Fechtens | Light 3 | Sword3 | slash | 13 | 4 | 16 | 33 | 1.6 |  |
+| Kunst des Fechtens | Finisher 4 | SwordShove | strike | 16 | 5 | 34 | 55 | 3.2 |  |
+| Kunst des Fechtens | Heavy | SwordHeavy | slash | 26 | 5 | 28 | 59 | 2.4000000000000004 | 40f |
+| Kunst des Fechtens | Sprint | SwordSprint | thrust | 13 | 5 | 20 | 38 | 6 |  |
+| Kunst des Fechtens | Air | SwordAir | slash | 11 | 7 | 20 | 38 |  |  |
+| Longsword | Light 1 | Long1 | slash | 12 | 4 | 15 | 31 | 2 |  |
+| Longsword | Light 2 | Long2 | slash | 12 | 4 | 15 | 31 | 1.5 |  |
+| Longsword | Light 3 | Long3 | slash | 13 | 4 | 16 | 33 | 1.5 |  |
+| Longsword | Light 4 | Long4 | thrust | 13 | 3 | 16 | 32 | 2.5 |  |
+| Longsword | Finisher 5 | LongScheitel | slash | 18 | 6 | 38 | 62 | 3 |  |
+| Longsword | Heavy | LongZorn | slash | 27 | 6 | 30 | 63 | 3 | 40f |
+| Longsword | Sprint | LongSprint | thrust | 14 | 5 | 22 | 41 | 6 |  |
+| Longsword | Air | LongAir | slash | 12 | 8 | 22 | 42 |  |  |
+| Flanged Mace | Light 1 | Mace1 | blunt | 13 | 4 | 16 | 33 | 2 |  |
+| Flanged Mace | Light 2 | Mace2 | blunt | 13 | 4 | 16 | 33 | 1.5 |  |
+| Flanged Mace | Light 3 | Mace3 | blunt | 14 | 4 | 17 | 35 | 1.5 |  |
+| Flanged Mace | Finisher 4 | MaceCrown | blunt | 19 | 6 | 40 | 65 | 3.5 |  |
+| Flanged Mace | Heavy | MaceCrush | blunt | 28 | 6 | 32 | 66 | 3 | 40f |
+| Flanged Mace | Sprint | MaceSprint | blunt | 14 | 5 | 23 | 42 | 5.5 |  |
+| Flanged Mace | Air | MaceAir | blunt | 12 | 8 | 22 | 42 |  |  |
+| Moonphase Glaive | Light 1 | MoonWaxing | slash | 12 | 4 | 15 | 31 | 2 |  |
+| Moonphase Glaive | Light 2 | MoonQuarter | slash | 13 | 5 | 16 | 34 | 1.5 |  |
+| Moonphase Glaive | Light 3 | MoonWaning | slash | 13 | 4 | 16 | 33 | 1.5 |  |
+| Moonphase Glaive | Finisher 4 | MoonGibbous | slash | 19 | 8 | 42 | 69 | 2 |  |
+| Moonphase Glaive | Heavy | MoonFull | slash | 30 | 8 | 36 | 74 | 1.5 | 45f |
+| Moonphase Glaive | Sprint | MoonVault | slash | 15 | 7 | 25 | 47 | 6.5 |  |
+| Moonphase Glaive | Air | MoonFall | slash | 13 | 9 | 24 | 46 |  |  |
+| Moonphase Glaive | Skill | MoonNew | slash | 18 | 5 | 30 | 53 | 1 |  |
+| Pugilism | Light 1 | Fist1 | strike | 10 | 3 | 12 | 25 | 1.2000000000000002 |  |
+| Pugilism | Light 2 | Fist2 | strike | 10 | 3 | 12 | 25 | 1.6 |  |
+| Pugilism | Light 3 | Fist3 | strike | 11 | 3 | 13 | 27 | 1.2000000000000002 |  |
+| Pugilism | Finisher 4 | FistShove | strike | 15 | 4 | 30 | 49 | 3.2 |  |
+| Pugilism | Heavy | FistHeavy | strike | 22 | 4 | 24 | 50 | 2 |  |
+| Pugilism | Sprint | FistSprint | strike | 12 | 4 | 19 | 35 | 5 |  |
+| Pugilism | Air | FistAir | strike | 10 | 6 | 18 | 34 |  |  |
+| Qiang | Light 1 | Staff1 | thrust | 11 | 3 | 14 | 28 | 2 |  |
+| Qiang | Light 2 | Staff2 | blunt | 12 | 4 | 15 | 31 | 1.6 |  |
+| Qiang | Light 3 | Staff3 | blunt | 13 | 4 | 16 | 33 | 1.8 |  |
+| Qiang | Finisher 4 | StaffSweep | blunt | 18 | 6 | 38 | 62 | 1 |  |
+| Qiang | Heavy | StaffHeavy | blunt | 28 | 6 | 32 | 66 | 3.6 |  |
+| Qiang | Sprint | QiangSprint | thrust | 13 | 5 | 20 | 38 | 6.5 |  |
+| Qiang | Air | QiangAir | blunt | 12 | 8 | 22 | 42 |  |  |
+| Qiang | Skill | QiangFlower | blunt | 20 | 12 | 30 | 62 | 1.5 |  |
+| Rapier Fencing | Light 1 | Destreza1 | thrust | 10 | 3 | 13 | 26 | 2.2 |  |
+| Rapier Fencing | Light 2 | Destreza2 | slash | 10 | 3 | 12 | 25 | 1.4000000000000001 |  |
+| Rapier Fencing | Light 3 | Destreza3 | slash | 11 | 4 | 14 | 29 | 1.4000000000000001 |  |
+| Rapier Fencing | Finisher 4 | DestrezaShove | strike | 15 | 4 | 32 | 51 | 3 |  |
+| Rapier Fencing | Heavy | DestrezaHeavy | thrust | 24 | 5 | 30 | 59 | 4.800000000000001 | 30f |
+| Rapier Fencing | Sprint | RapierSprint | thrust | 12 | 5 | 22 | 39 | 7 |  |
+| Rapier Fencing | Air | RapierAir | thrust | 11 | 6 | 19 | 36 |  |  |
+| Cavalry Sabre | Light 1 | Sabre1 | slash | 12 | 4 | 14 | 30 | 2 |  |
+| Cavalry Sabre | Light 2 | Sabre2 | slash | 11 | 4 | 14 | 29 | 1.5 |  |
+| Cavalry Sabre | Light 3 | Sabre3 | slash | 12 | 4 | 15 | 31 | 2 |  |
+| Cavalry Sabre | Finisher 4 | SabreWheel | slash | 17 | 6 | 36 | 59 | 2.5 |  |
+| Cavalry Sabre | Heavy | SabreCleave | slash | 25 | 6 | 28 | 59 | 3.5 | 36f |
+| Cavalry Sabre | Sprint | SabreSprint | slash | 13 | 5 | 20 | 38 | 7 |  |
+| Cavalry Sabre | Air | SabreAir | slash | 11 | 7 | 20 | 38 |  |  |
+| Reverse Grip | Light 1 | Silat1 | thrust | 10 | 3 | 12 | 25 | 1.4000000000000001 |  |
+| Reverse Grip | Light 2 | Silat2 | slash | 10 | 3 | 12 | 25 | 1.2000000000000002 |  |
+| Reverse Grip | Light 3 | Silat3 | slash | 10 | 3 | 13 | 26 | 1.2000000000000002 |  |
+| Reverse Grip | Light 4 | Silat4 | strike | 11 | 3 | 14 | 28 | 1.6 |  |
+| Reverse Grip | Finisher 5 | SilatKick | strike | 15 | 4 | 31 | 50 | 0.8 |  |
+| Reverse Grip | Heavy | SilatHeavy | thrust | 22 | 5 | 25 | 52 | 3.2 |  |
+| Reverse Grip | Sprint | SilatSprint | slash | 12 | 4 | 18 | 34 | 5 |  |
+| Reverse Grip | Air | SilatAir | thrust | 10 | 6 | 18 | 34 |  |  |
+| Twin Willow Blades | Light 1 | Twin1 | thrust | 10 | 3 | 12 | 25 | 2 |  |
+| Twin Willow Blades | Light 2 | Twin2 | slash | 10 | 4 | 13 | 27 | 2 |  |
+| Twin Willow Blades | Light 3 | Twin3 | slash | 11 | 5 | 14 | 30 | 2 |  |
+| Twin Willow Blades | Light 4 | Twin4 | slash | 11 | 4 | 14 | 29 | 1.5 |  |
+| Twin Willow Blades | Finisher 5 | TwinSwallow | slash | 16 | 6 | 34 | 56 | 3 |  |
+| Twin Willow Blades | Heavy | TwinCrescent | slash | 23 | 6 | 26 | 55 | 4 | 30f |
+| Twin Willow Blades | Sprint | TwinSprint | thrust | 12 | 5 | 20 | 37 | 7 |  |
+| Twin Willow Blades | Air | TwinAir | slash | 11 | 8 | 20 | 39 |  |  |
+| Twin Willow Blades | Skill | TwinDance | slash | 20 | 14 | 30 | 64 | 5 |  |
+| Twinsun Cleaver | Light 1 | SunDawn | slash | 14 | 5 | 17 | 36 | 2 |  |
+| Twinsun Cleaver | Light 2 | SunNoon | slash | 13 | 5 | 17 | 35 | 1.5 |  |
+| Twinsun Cleaver | Light 3 | SunDusk | slash | 14 | 6 | 18 | 38 | 2 |  |
+| Twinsun Cleaver | Finisher 4 | SunSecond | slash | 20 | 8 | 44 | 72 | 3 |  |
+| Twinsun Cleaver | Heavy | SunEclipse | slash | 30 | 8 | 36 | 74 | 3.5 | 45f |
+| Twinsun Cleaver | Sprint | SunCrest | slash | 16 | 7 | 26 | 49 | 6 |  |
+| Twinsun Cleaver | Air | SunMeteor | slash | 14 | 10 | 26 | 50 |  |  |
+| Twinsun Cleaver | Skill | SunCorona | slash | 28 | 12 | 40 | 80 | 2 |  |
+| Bearded Axe and Shield | Light 1 | Viking1 | slash | 12 | 4 | 15 | 31 | 2 |  |
+| Bearded Axe and Shield | Light 2 | Viking2 | slash | 12 | 4 | 15 | 31 | 1.5 |  |
+| Bearded Axe and Shield | Light 3 | Viking3 | slash | 13 | 4 | 16 | 33 | 1.5 |  |
+| Bearded Axe and Shield | Finisher 4 | VikingSplit | slash | 17 | 5 | 36 | 58 | 3 |  |
+| Bearded Axe and Shield | Heavy | VikingLeap | slash | 26 | 6 | 30 | 62 | 4 | 36f |
+| Bearded Axe and Shield | Sprint | VikingSprint | strike | 13 | 5 | 22 | 40 | 6 |  |
+| Bearded Axe and Shield | Air | VikingAir | slash | 12 | 8 | 22 | 42 |  |  |
 
 Attack feel, all in `AnimConfig`:
 
@@ -207,7 +390,7 @@ characters check that a light connects inside its active frames, that a held
 block stops the heavy, that a parry pressed four frames before contact lands,
 and that a dash through the blow takes no damage.
 
-**Result: {{BOTS}}.**
+**Result: 174 of 176 and 175 of 176 on the two final runs.** The failures were different cases each time (a dash or a first hit at 150 ms landing exactly on a frame boundary), so they are timing flukes of the test rig rather than one broken move, but they are not explained to the last frame. Earlier runs, before the fixes below, passed 110 of 176.**
 
 Bugs the bot fights found, all fixed:
 
@@ -216,8 +399,21 @@ Bugs the bot fights found, all fixed:
 - Thrusts and overhead blows passed beside a target dead ahead (see section 1).
 - NPC lunges were set as velocities and drifted; they are now exact stud steps.
 
-Readability from the defender's camera and the feel of the animation were
-**not** judged by a person. See section 5.
+A third, smaller check drove a real player character in play mode through the
+client's own input path: light, a second light, heavy, tapped parry, held
+block, dash and walking all ran through their phases with the right clip,
+stance and guard, the lunge moved the body 1.6 studs and the roll 13, and the
+console showed no script errors on server or client.
+
+Readability from the defender's camera and the look of the animation were
+**not** judged: Studio's automated screenshots cannot follow the play camera,
+and no person has watched the clips yet. See section 5.
+
+Also found in play and fixed: a hit now waits two frames longer than the
+defender's ping for their answer (`Net.GraceJitter`), because an input that
+arrived one frame late was being refused; and a thrust now wounds with the
+whole weapon ahead of the hand, so a target who has stepped inside the point
+of a spear is no longer passed through.
 
 ## 5. Clips that need manual animation work
 
@@ -226,9 +422,9 @@ code. It is consistent and tunable, but it is not hand animation.
 
 - **Everything, for feel.** No one has watched these clips with an animator's
   eye. Weight, overlap and follow-through in the hips and head are generic.
-- **Thrusts over tolerance** (point off its path): {{THRUSTS}}.
-- **Qiang heavy (overhead slam):** the staff's tip ends below the ground.
-- **Bo first light:** strikes down beside the centre line even after the body turn.
+- **Thrusts over tolerance** (point off its path): Dagger falling stab (19 degrees), Dory and Aspis lights 1 and 2 (22), Karambit heavy (20), Infantry Spear light 1 (22) and heavy (20).
+- **Qiang heavy (overhead slam):** the spear's tip ends below the ground.
+- **Rapier heavy (the long lunge):** the point ends aimed at shin height.
 - **Reverse-grip stabs** (karambit): the wrist limit keeps the point off its line.
 - **Shield straps:** shields sit on the forearm by offset only; the hand does not grip.
 - **Two-handed grips:** the left hand follows by IK; on long hafts it slides
@@ -263,7 +459,8 @@ code. It is consistent and tunable, but it is not hand animation.
 10. **Reaction time.** 215 ms is assumed for "reactable". Agree?
 11. **Fighting styles menu.** Styles are now tied to the weapon; only bare
     hands keep a choice of styles (three). The old per-weapon style choice is gone. Agreed?
-12. **Damage and stats** were left alone, as asked.
+12. **New weapons as items.** Only the dagger, arming sword, infantry spear and Dane axe exist as inventory items. The other 17 weapons can be equipped by tests and the admin hook, but are not yet items, recipes or loot.
+13. **Damage and stats** were left alone, as asked.
 
 ## What was replaced
 

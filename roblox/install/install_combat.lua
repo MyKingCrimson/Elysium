@@ -79,7 +79,7 @@ C.Frames = {
 
 -- How a move's phases are keyed (shares of the phase, see Clips.bake).
 C.Keying = {
-	AimMax = 20, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
+	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,
 	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
 	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
@@ -100,6 +100,7 @@ C.Net = {
 	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
 	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
 	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
+	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
 	History = 0.5, -- seconds of positions kept per fighter
 	SimPing = 0, -- test switch: seconds of extra round trip added to every player (CombatTests sets it)
 }
@@ -1116,13 +1117,26 @@ function Clips.bake(move, guard, wdef)
 	clip.fix = { roll = 0, aimBefore = 0, aimAfter = 0, aim = 0 }
 	if wdef and not clip.yaw then
 		local rig, scratch = KIN.stockRig(1), {}
-		local far
+		-- a thrust is aimed by its hand (the blade lies along the lunge), other blows by their point
+		local thrust = clip.type == "thrust"
+		local far, left, right = nil, false, false
 		for f = su, su + ac, 0.5 do
 			local pose = Clips.sample(clip, f, scratch)
-			local _, tip = KIN.striker(rig, pose, wdef, clip.src, 0)
-			if tip and (not far or tip.Z < far.Z) then far = tip end
+			local base, tip = KIN.striker(rig, pose, wdef, clip.src, 0)
+			if tip then
+				local aimAt = thrust and base or tip
+				if not far or tip.Z < far.Z then far = Vector3.new(aimAt.X, 0, math.min(aimAt.Z, -1.6)) end
+				-- a cut that already sweeps across the centre line needs no help
+				for i = 0, 4 do
+					local p = base:Lerp(tip, i / 4)
+					if p.Z < -1.5 then
+						if p.X < 0.3 then left = true end
+						if p.X > -0.3 then right = true end
+					end
+				end
+			end
 		end
-		if far and -far.Z > 1.5 then
+		if far and not (left and right) then
 			local turn = math.clamp(math.deg(math.atan2(far.X, -far.Z)), -K.AimMax, K.AimMax)
 			if math.abs(turn) >= K.AimMin then
 				clip.fix.aim = turn
@@ -5862,7 +5876,7 @@ local function queueHit(attacker, target, a, frame)
 	local th = now()
 	local grace = target.player and backdate(target) or (target.simPing and math.min(target.simPing, ACFG.Net.DefenderGrace)) or 0
 	if grace > 0.001 then
-		table.insert(pending, { att = attacker, target = target, a = a, th = th, due = th + grace })
+		table.insert(pending, { att = attacker, target = target, a = a, th = th, due = th + grace + ACFG.Net.GraceJitter })
 	else
 		resolveHit(attacker, target, a, th)
 	end
@@ -5911,9 +5925,14 @@ local function sweep(f, a, f0, f1, t)
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(clip, fr, scratch)
 		pose.yaw = yaw
-		local base, tip = KIN.striker(rig, pose, a.wdef, move.src, roll)
+		local base, tip, blade = KIN.striker(rig, pose, a.wdef, move.src, roll)
 		pose.yaw = nil
 		if not base then return end
+		-- a thrust wounds with everything ahead of the hand: a target that has
+		-- stepped inside the point is still run onto the shaft
+		if clip.type == "thrust" and blade and blade.grip and move.src ~= "Butt" then
+			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
+		end
 		local wb, wt = rootCF * base, rootCF * tip
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]

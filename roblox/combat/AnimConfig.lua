@@ -25,7 +25,7 @@ C.Frames = {
 
 -- How a move's phases are keyed (shares of the phase, see Clips.bake).
 C.Keying = {
-	AimMax = 20, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
+	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,
 	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
 	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
@@ -46,6 +46,7 @@ C.Net = {
 	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
 	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
 	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
+	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
 	History = 0.5, -- seconds of positions kept per fighter
 	SimPing = 0, -- test switch: seconds of extra round trip added to every player (CombatTests sets it)
 }
