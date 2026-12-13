@@ -19,8 +19,8 @@ ItemModels.CFG = {
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
-		Spear = "Spear", Battleaxe = "Greataxe", Arrowheads = "Arrowheads", Helm = "NasalHelm", Cuirass = "PlateTorso",
-		Gauntlets = "PlateGlove", Greaves = "PlateGreave",
+		Spear = "Spear", Battleaxe = "Greataxe", Arrowheads = "Arrowheads", Helm = "PaladinHelm", Cuirass = "PaladinTorso",
+		Gauntlets = "PaladinGlove", Greaves = "PaladinGreave",
 	},
 	-- The `icon` word older item data uses, and the model that replaces the drawn shape.
 	Icon = {
@@ -31,8 +31,9 @@ ItemModels.CFG = {
 	},
 	-- Worn armour: slot and style (EquipmentData look.style) to the thumbnail model.
 	Slot = { Helmet = "Helm", Chest = "Torso", Gloves = "Glove", Pants = "Greave", Boots = "Boot", Underarmor = "Torso" },
-	Style = { cloth = "Cloth", leather = "Leather", mail = "Mail", plate = "Plate" },
-	Helmet = { cloth = "LeatherHood", leather = "LeatherHood", mail = "MailCoif", plate = "PlateHelm" },
+	-- Fantasy sets, one silhouette per armour class. The Warlord set is reached by an item's own `model` field.
+	Style = { cloth = "Cloth", leather = "Ranger", mail = "Ashen", plate = "Paladin" },
+	Helmet = { cloth = "LeatherHood", leather = "RangerHood", mail = "AshenHelm", plate = "PaladinHelm" },
 	-- Items whose model is not the default of their icon.
 	ById = { BagOfHolding = "BagOfHolding", Ore_Coal = "Coal", Ore_Obsidian = "ObsidianShard", Ore_GlacialObsidian = "GlacialShard" },
 }

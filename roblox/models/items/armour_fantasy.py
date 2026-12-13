@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 import forge
-from armour_gothic import GILT, H, STEEL, STRAP, border, flute, lame, shell
+from armour_gothic import GILT, H, STEEL, STRAP, border, cop, flute, lame, shell
 
 R = 0.57  # helm radius around a unit head
 ASH, WINE, MOSS, FUR, BLACK = "Cloth#4A4640", "Cloth#7A2E2E", "Cloth#4E5A46", "Cloth#3A2E24", "Cloth#262220"
@@ -138,7 +138,7 @@ def ranger_hood():
     skull = forge.lathe("Hood", MOSS, [(R, 0.12), (R * 0.97, 0.3), (R * 0.8, 0.5), (R * 0.5, 0.64), (R * 0.2, 0.74), (0, 0.8)], 16)
     parts = [skull, wall("Back", MOSS, 46, 314, -0.55, 0.14, R, 16), wall("Peak", MOSS, -46, 46, 0.12, 0.26, R + 0.05, 8),
              forge.lathe("Cowl", MOSS, [(R - 0.03, -0.45), (R + 0.03, -0.5), (R + 0.22, -0.8), (R + 0.27, -0.98), (R + 0.22, -0.98)], 16),
-             wall("Mask", BLACK, -50, 50, -0.55, -0.16, R - 0.02, 8)]  # a scarf drawn over nose and mouth
+             wall("Mask", BLACK + "@Visor", -50, 50, -0.55, -0.16, R - 0.02, 8)]  # a scarf drawn over nose and mouth
     tail = forge.sweep("Tail", MOSS, [(-0.14, -0.1), (0.14, -0.1), (0.1, 0.1), (-0.1, 0.1)], [(0, R * 0.7, 0.5), (0, R + 0.12, 0.3), (0, R + 0.2, -0.05)], [(1, 1), (0.8, 0.8), (0.2, 0.2)], side=(1, 0, 0))
     return parts + [tail]
 
@@ -177,8 +177,8 @@ def ranger_pauldron_left():
 # --- Warlord: horned and masked, blackened plate with spikes, fur at the hips ---
 def warlord_helm():
     skull = forge.lathe("Skull", STEEL, [(R, -0.05), (R * 0.99, 0.2), (R * 0.87, 0.42), (R * 0.6, 0.6), (R * 0.24, 0.68), (0, 0.7)], 16)
-    parts = [skull, wall("Back", STEEL, 44, 316, -0.6, -0.03, R, 16), wall("Mask", STEEL, -44, 44, -0.6, -0.14, R + 0.01, 8, flare=[0.8, 0.9, 1, 1.05, 1.1, 1.05, 1, 0.9, 0.8]),
-             wall("Brow", STEEL, -44, 44, 0.0, 0.14, R + 0.03, 6), flute("Snout", [(0, -(R + 0.012), -0.56), (0, -(R + 0.06), -0.34), (0, -(R + 0.012), -0.14)]),
+    parts = [skull, wall("Back", STEEL, 44, 316, -0.6, -0.03, R, 16), wall("Mask", STEEL + "@Visor", -44, 44, -0.6, -0.14, R + 0.01, 8, flare=[0.8, 0.9, 1, 1.05, 1.1, 1.05, 1, 0.9, 0.8]),
+             wall("Brow", STEEL, -44, 44, 0.0, 0.14, R + 0.03, 6), flute("Snout", [(0, -(R + 0.012), -0.56), (0, -(R + 0.06), -0.34), (0, -(R + 0.012), -0.14)], STEEL + "@Visor"),
              flute("Crest", [(0, -(R + 0.03), 0.1), (0, -0.25, 0.7), (0, 0.3, 0.68), (0, R, 0.2)], out=(0, 0, 1), scales=[(1, 1), (1.4, 2.4), (1.4, 2.4), (1, 1)])]
     ring = [(math.cos(a) * 0.09, math.sin(a) * 0.09) for a in (math.radians(60 * i) for i in range(6))]
     for side in (-1, 1):  # horns curl forward and up
@@ -217,12 +217,158 @@ def warlord_pauldron():
     return parts
 
 
-ITEMS = {
-    "AshenHelm": ashen_helm, "AshenTorso": ashen_torso, "AshenSkirt": ashen_skirt, "AshenPauldron": ashen_pauldron, "AshenPauldronL": ashen_pauldron_left,
-    "PaladinHelm": paladin_helm, "PaladinTorso": paladin_torso, "PaladinSkirt": paladin_skirt, "PaladinPauldron": paladin_pauldron,
-    "RangerHood": ranger_hood, "RangerTorso": ranger_torso, "RangerSkirt": ranger_skirt, "RangerPauldron": ranger_pauldron, "RangerPauldronL": ranger_pauldron_left,
-    "WarlordHelm": warlord_helm, "WarlordTorso": warlord_torso, "WarlordSkirt": warlord_skirt, "WarlordPauldron": warlord_pauldron,
-}
-PART_OF = {"Helm": "Head", "Hood": "Head", "Torso": "UpperTorso", "Skirt": "LowerTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm"}
-UNIT_OF = {name: next(part for suffix, part in sorted(PART_OF.items(), key=lambda kv: -len(kv[0])) if name.endswith(suffix)) for name in ITEMS}
-MAP_SIZE = {name: 256 for name in ITEMS if "Pauldron" in name}
+
+# --- Limbs shared by the sets: each set passes its own materials and trim ---
+ARCH = [(-H, -0.5), (H, -0.5), (H, 0.2), (H * 0.6, 0.55), (-H * 0.6, 0.55), (-H, 0.2)]  # foot section: flat sole, arched instep
+DARK_LEATHER, HIDE, TROUSER = "Leather#6E5A48", "Leather#A08868", "Cloth#5A5248"
+
+
+def vambrace(family: str = STEEL):
+    return [shell("Vambrace", family, [(H - 0.04, -0.5), (H - 0.03, -0.3), (H + 0.005, 0.25), (H - 0.01, 0.5)])]
+
+
+def gauntlet(family: str = STEEL, cuff_top: float = 1.1, flare: float = 0.03):
+    """Plated hand with a short cuff that stays close to the forearm."""
+    return [shell("Hand", family, [(H * 0.6, -0.56), (H - 0.03, -0.4), (H, 0.1), (H - 0.02, 0.5)]),
+            lame("Knuckle1", -0.05, -0.3, H + 0.01, H + 0.02, family), lame("Knuckle2", 0.2, -0.08, H + 0.015, H + 0.025, family),
+            shell("Cuff", family, [(H - 0.03, 0.4), (H + 0.01, 0.6), (H + 0.01 + flare, cuff_top), (H - 0.01 + flare, cuff_top), (H - 0.04, 0.6)])]
+
+
+def blunt_boot(family: str = STEEL, sole: str = STRAP):
+    """A round-toed boot; the path sinks as the section shrinks so the sole stays flat."""
+    stations = [(0.58, 1, 1), (0.0, 1, 1), (-0.5, 0.95, 0.8), (-0.85, 0.8, 0.55), (-0.97, 0.5, 0.3), (-1.0, 0, 0)]
+    upper = forge.sweep("Upper", family, ARCH, [(0, y, -0.5 * (1 - sz)) for y, _, sz in stations], [(sx, sz) for _, sx, sz in stations], side=(1, 0, 0))
+    tread = forge.sweep("Sole", sole, [(-H, -0.58), (H, -0.58), (H, -0.5), (-H, -0.5)], [(0, 0.6, 0), (0, -0.5, 0), (0, -0.98, 0)], [(1.02, 1), (1, 1), (0.6, 1)], side=(1, 0, 0))
+    return [upper, tread]
+
+
+def cuisse(family: str = STEEL):
+    return [shell("Cuisse", family, [(H - 0.04, -0.5), (H - 0.02, -0.2), (H + 0.005, 0.3), (H - 0.01, 0.5)])]
+
+
+def shin(family: str = STEEL):
+    return [shell("Greave", family, [(H - 0.06, -0.5), (H - 0.03, -0.25), (H + 0.01, 0.2), (H - 0.02, 0.5)])]
+
+
+def wrap(name: str, family: str, z: float, r: float, height: float = 0.07):
+    return shell(name, family, [(r - 0.01, z - height / 2), (r + 0.012, z - height / 2 + 0.01), (r + 0.012, z + height / 2 - 0.01), (r - 0.01, z + height / 2)])
+
+
+# Ashen knight: bare, dented plate held together with rag bindings
+def ashen_bracer():
+    return vambrace() + cop("Couter", (0, H + 0.02, 0.5), 0.18, "back") + [wrap("Rag1", ASH, -0.3, H - 0.02, 0.12), wrap("Rag2", ASH, 0.2, H + 0.005, 0.08)]
+
+
+def ashen_glove():
+    return gauntlet(cuff_top=1.0, flare=0.02) + [wrap("Rag", ASH, 0.55, H + 0.01, 0.14)]
+
+
+def ashen_thigh():
+    return [shell("Mail", "Mail", [(H - 0.03, -0.5), (H - 0.01, 0.0), (H, 0.5)]), lame("Plate", 0.5, -0.1, H + 0.005, H + 0.02),
+            flute("Ridge", [(0, -H - 0.02, -0.06), (0, -H - 0.03, 0.44)])]
+
+
+def ashen_greave():
+    return shin() + cop("Poleyn", (0, -H - 0.01, 0.5), 0.2, "front") + [flute("Ridge", [(0, -H + 0.05, -0.46), (0, -H - 0.02, 0.1), (0, -H, 0.4)]),
+                                                                     wrap("Rag", ASH, -0.42, H - 0.04, 0.12)]
+
+
+def ashen_boot():
+    return blunt_boot() + [forge.sweep("Band", STRAP, ARCH, [(0, 0.1, 0.0), (0, -0.05, 0.0)], [(1.04, 1.04), (1.04, 1.04)], side=(1, 0, 0))]
+
+
+# Paladin: polished plate, every edge bound in gilt
+def paladin_bracer():
+    return vambrace() + cop("Couter", (0, H + 0.02, 0.5), 0.2, "back", wing=0.15) + [border("Wrist", -0.46, H - 0.03, 0.05), border("Elbow", 0.36, H + 0.002, 0.04),
+                                                                                flute("Ridge", [(0, H - 0.02, -0.4), (0, H + 0.015, 0.0), (0, H + 0.012, 0.3)], GILT, out=(0, 1, 0))]
+
+
+def paladin_glove():
+    return gauntlet(cuff_top=1.3, flare=0.04) + [border("CuffEdge", 1.27, H + 0.045, 0.1), border("Knuckle", -0.06, H + 0.015, 0.06)]
+
+
+def paladin_thigh():
+    return cuisse() + [border("Top", 0.46, H - 0.01, 0.05), border("Low", -0.44, H - 0.035, 0.04), flute("Ridge", [(0, -H + 0.03, -0.4), (0, -H - 0.02, 0.0), (0, -H - 0.02, 0.4)], GILT)]
+
+
+def paladin_greave():
+    return shin() + cop("Poleyn", (0, -H - 0.01, 0.5), 0.22, "front", wing=0.15) + [border("Ankle", -0.46, H - 0.05, 0.05), border("Knee", 0.3, H, 0.04),
+                                                                                flute("Ridge", [(0, -H + 0.05, -0.4), (0, -H - 0.02, 0.1), (0, -H - 0.005, 0.26)])]
+
+
+def paladin_boot():
+    return blunt_boot() + [forge.sweep("Band", GILT, ARCH, [(0, 0.12, 0.0), (0, 0.0, 0.0)], [(1.04, 1.04), (1.04, 1.04)], side=(1, 0, 0)),
+                           forge.sweep("ToeCap", GILT, ARCH, [(0, -0.6, -0.14), (0, -0.7, -0.17)], [(0.95, 0.74), (0.92, 0.68)], side=(1, 0, 0))]
+
+
+# Ranger: soft leather and cloth, buckled straps, tall folded boots
+def ranger_bracer():
+    return vambrace(STRAP) + [wrap("Strap1", DARK_LEATHER, -0.3, H - 0.02, 0.09), wrap("Strap2", DARK_LEATHER, 0.0, H - 0.005, 0.09), wrap("Strap3", DARK_LEATHER, 0.3, H + 0.008, 0.09),
+                              forge.place(forge.lathe("Buckle", GILT, [(0, 0.012), (0.035, 0.008), (0.035, -0.004), (0, -0.004)], 6), at=(H + 0.012, 0, 0.0), rot=(0, 90, 0))]
+
+
+def ranger_glove():
+    return [shell("Hand", DARK_LEATHER, [(H * 0.6, -0.56), (H - 0.03, -0.4), (H, 0.1), (H - 0.02, 0.5)]),
+            shell("Cuff", DARK_LEATHER, [(H - 0.03, 0.4), (H + 0.01, 0.55), (H + 0.03, 0.95), (H + 0.01, 0.95), (H - 0.04, 0.55)]), wrap("Strap", STRAP, 0.3, H + 0.002, 0.12)]
+
+
+def ranger_thigh():
+    parts = [shell("Trouser", TROUSER, [(H - 0.03, -0.5), (H - 0.015, 0.0), (H - 0.01, 0.5)]), wrap("Strap1", DARK_LEATHER, 0.2, H - 0.008, 0.07), wrap("Strap2", DARK_LEATHER, -0.1, H - 0.012, 0.07)]
+    sheath = forge.sweep("Sheath", DARK_LEATHER, [(-0.035, -0.07), (0.035, -0.07), (0.035, 0.07), (-0.035, 0.07)], [(H + 0.03, 0, 0.3), (H + 0.03, 0, -0.25), (H + 0.03, 0, -0.35)], [(1, 1), (0.9, 0.7), (0.5, 0.2)], side=(1, 0, 0))
+    hilt = forge.sweep("Hilt", "Timber", [(-0.025, -0.035), (0.025, -0.035), (0.025, 0.035), (-0.025, 0.035)], [(H + 0.03, 0, 0.3), (H + 0.03, 0, 0.48)], side=(1, 0, 0))
+    return parts + [sheath, hilt]
+
+
+def ranger_greave():
+    return [shell("Shaft", STRAP, [(H - 0.05, -0.5), (H - 0.03, -0.2), (H - 0.005, 0.3), (H, 0.42)]),
+            shell("Fold", DARK_LEATHER, [(H, 0.22), (H + 0.03, 0.2), (H + 0.035, 0.44), (H - 0.01, 0.46)]),
+            wrap("Strap", DARK_LEATHER, -0.3, H - 0.03, 0.08)] + cop("Knee", (0, -H - 0.005, 0.52), 0.17, "front")
+
+
+def ranger_boot():
+    return blunt_boot(STRAP, DARK_LEATHER) + [forge.sweep("Band", DARK_LEATHER, ARCH, [(0, 0.1, 0.0), (0, -0.02, 0.0)], [(1.04, 1.04), (1.04, 1.04)], side=(1, 0, 0))]
+
+
+# Warlord: blackened plate that bristles with spikes, fur at the joints
+def warlord_bracer():
+    parts = vambrace() + cop("Couter", (0, H + 0.02, 0.5), 0.2, "back") + [lame("Guard", 0.3, -0.2, H + 0.01, H + 0.03)]
+    for i, z in enumerate((-0.25, 0.0, 0.25)):  # a row of spikes along the outside of the forearm
+        parts.append(spike(f"Spike{i}", STEEL, (H + 0.01, 0, z), (0, 65, 0), length=0.3, base=0.07))
+    return parts
+
+
+def warlord_glove():
+    parts = gauntlet(cuff_top=1.2, flare=0.05)
+    for i, y in enumerate((-0.3, 0.0, 0.3)):  # clawed knuckles
+        parts.append(spike(f"Claw{i}", STEEL, (H + 0.01, y, -0.2), (0, 120, 0), length=0.3, base=0.08))
+    return parts
+
+
+def warlord_thigh():
+    return cuisse() + [lame("Plate", 0.3, -0.2, H + 0.005, H + 0.03), flute("Ridge", [(0, -H - 0.02, -0.4), (0, -H - 0.03, 0.4)])] + tufts("Fur", FUR, H, 0.42, 8, 0.2)
+
+
+def warlord_greave():
+    parts = shin() + cop("Poleyn", (0, -H - 0.01, 0.5), 0.22, "front") + [lame("Plate", 0.3, -0.2, H + 0.0, H + 0.02), flute("Ridge", [(0, -H + 0.05, -0.46), (0, -H - 0.03, 0.2)])]
+    parts.append(spike("KneeSpike", STEEL, (0, -H - 0.08, 0.5), (60, 0, 0), length=0.3, base=0.08))
+    return parts
+
+
+def warlord_boot():
+    return blunt_boot() + [spike("ToeSpike", STEEL, (0, -0.85, -0.25), (80, 0, 0), length=0.5, base=0.16),
+                           forge.sweep("Band", STRAP, ARCH, [(0, 0.12, 0.0), (0, 0.0, 0.0)], [(1.04, 1.04), (1.04, 1.04)], side=(1, 0, 0))]
+
+
+SETS = {"Ashen": "Helm", "Paladin": "Helm", "Ranger": "Hood", "Warlord": "Helm"}
+PART_OF = {"Helm": "Head", "Hood": "Head", "Torso": "UpperTorso", "Skirt": "LowerTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm",
+           "Bracer": "LowerArm", "Glove": "Hand", "Thigh": "UpperLeg", "Greave": "LowerLeg", "Boot": "Foot"}
+ITEMS, UNIT_OF = {}, {}
+for _style in SETS:
+    for _piece, _part in PART_OF.items():
+        _builder = globals().get(f"{_style.lower()}_{'pauldron_left' if _piece == 'PauldronL' else _piece.lower()}")
+        if _builder:
+            ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
+# Face covers that move: the warlord's mask lifts, the ranger's scarf pulls down.
+HINGES = {"WarlordHelm": {"piece": "Visor", "pivot": (0, 0, 0.06), "axis": "X", "open": -68},
+          "RangerHood": {"piece": "Visor", "pivot": (0, 0, 0.0), "axis": "X", "open": 24}}
+MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm", "Hood"))}
