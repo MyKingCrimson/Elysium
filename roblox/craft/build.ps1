@@ -8,5 +8,5 @@ foreach ($n in $names) {
   $t = $t.Replace("__${n}__", $src)
 }
 if ($t -match '__[A-Z][A-Za-z]+__') { throw "unreplaced placeholder $($Matches[0])" }
-[IO.File]::WriteAllText("$d\..\craft-install.lua", $t, (New-Object Text.UTF8Encoding $false))
-"built craft-install.lua ($($t.Length) chars)"
+[IO.File]::WriteAllText("$d\..\install\install_craft.lua", $t, (New-Object Text.UTF8Encoding $false))
+"built install_craft.lua ($($t.Length) chars)"
