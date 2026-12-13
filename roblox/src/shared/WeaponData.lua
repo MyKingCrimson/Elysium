@@ -95,7 +95,7 @@ local W = {
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	VikingAxe = { Name = "Bearded Axe and Shield", Class = "axe", Carry = "shield", Moveset = "VikingAxe", Model = "BeardedAxe",
 		OffHand = { Model = "RoundShield", Kind = "shield" },
-		Reach = 2.3, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = Z, WalkSpeed = 15.5, ParryBonus = 0,
+		Reach = 2.0, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = Z, WalkSpeed = 15.5, ParryBonus = 0,
 		Damage = 9, Poise = 15, HeavyDamage = 20, HeavyPoise = 45, HeavyCost = 16, FinisherPoise = 24, Stun = 0.65, Tag = { STR = 100 } },
 	Mace = { Name = "Flanged Mace", Class = "mace", Carry = "sword", Moveset = "Mace", Model = "Mace",
 		Reach = 2.4, Butt = 0.5, StrikeFrom = 0.7, EdgeMode = "blunt", Edge = Z, WalkSpeed = 15, ParryBonus = -1,
@@ -107,7 +107,7 @@ local W = {
 		Damage = 5, Poise = 9, HeavyDamage = 13, HeavyPoise = 28, HeavyCost = 12, FinisherPoise = 16, Stun = 0.55, Tag = { DEX = 100 } },
 	TwinBlades = { Name = "Twin Willow Blades", Class = "dual", Carry = "dual", Moveset = "TwinBlades", Model = "WillowBlade",
 		OffHand = { Model = "WillowBlade", Kind = "weapon" },
-		Reach = 2.7, Butt = 0.45, EdgeMode = "double", Edge = Z, WalkSpeed = 17.5, ParryBonus = 1,
+		Reach = 2.7, Butt = 0.95, EdgeMode = "double", Edge = Z, WalkSpeed = 17.5, ParryBonus = 1,
 		Damage = 6, Poise = 8, HeavyDamage = 15, HeavyPoise = 28, HeavyCost = 13, FinisherPoise = 16, Stun = 0.55, Tag = { DEX = 100 } },
 
 	-- Iconic weapons (placeholders: names, lore and models are open questions)

@@ -25,6 +25,8 @@ C.Frames = {
 
 -- How a move's phases are keyed (shares of the phase, see Clips.bake).
 C.Keying = {
+	AimMax = 20, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
+	AimMin = 3,
 	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
 	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
 	HitAt = 0.55, -- the strike pose is reached this far into the active frames
@@ -57,6 +59,7 @@ C.Input = {
 	FeintUntil = 0.7, -- a light can be feinted during this share of its startup
 	FeintCost = 15,
 	DashCancelFrom = 0.5, -- (proposed) dash- and jump-cancel open this far into recovery, never in startup
+	DashCancelFromKind = { finisher = 0.85 }, -- (proposed) the flourish stays committed longer: that is its punish window
 	CancelCost = 10, -- extra resolve for a cancel, on top of the dash's own cost
 	DashAttackFrames = 14, -- (proposed) after a dash ends, a light press inside this many frames is the dash attack
 	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
@@ -65,11 +68,53 @@ C.Input = {
 }
 
 ---------------------------------------------------------------------------
+-- HUES. The Elysium Game design system's Sunless palette: an effect's hue says
+-- what it is (ink = physical force, alarm = danger, wine = blood, tide = the
+-- arcane, gold = the divine only). These are copies of the design tokens; when
+-- the shared Theme module exists they should be read from it instead.
+---------------------------------------------------------------------------
+-- The shared theme (ReplicatedStorage.ElysiumTheme) is the source when it is
+-- installed; the hex values are the same tokens, used when it is not.
+local theme
+do
+	local module = script.Parent and script.Parent:FindFirstChild("ElysiumTheme")
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module)
+		if ok and type(result) == "table" then theme = result end
+	end
+end
+local function hue(name, hex)
+	if theme then
+		for _, source in ipairs({ theme, theme.Colors, theme.Color, theme.Sunless, theme.Palette }) do
+			local value = type(source) == "table" and source[name] or nil
+			if typeof(value) == "Color3" then return value end
+		end
+	end
+	return Color3.fromHex(hex)
+end
+C.Hue = {
+	ink = hue("Ink", "#E9E3D9"),
+	inkSoft = hue("InkSoft", "#A79F94"),
+	inkFaint = hue("InkFaint", "#8F877D"),
+	alarm = hue("Alarm", "#D9934A"),
+	wine = hue("Wine", "#C4605A"),
+	wineSoft = hue("WineSoft", "#A8514C"),
+	tide = hue("Tide", "#8FB0D6"),
+	fog = hue("Fog", "#4D463F"),
+	bg = hue("Bg", "#14110F"),
+	health = hue("Health", "#C4605A"),
+	stamina = hue("Stamina", "#7FB09A"),
+	mana = hue("Mana", "#8FB0D6"),
+}
+
+---------------------------------------------------------------------------
 -- HIT FEEL
 ---------------------------------------------------------------------------
 C.Feel = {
+	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
+	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
 	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
-	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0.2, air = 0.35, skill = 0.5 }, -- studs
+	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
 	CameraKickTime = 0.16,
 	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
 }
@@ -77,9 +122,9 @@ C.Feel = {
 -- Trails. Base weapons leave greyish white; a weapon's TrailColor or a
 -- character's FxColor (element, enchantment) replaces the base colour.
 C.Trail = {
-	Base = Color3.fromRGB(214, 216, 222),
+	Base = C.Hue.ink, -- physical force is pale
 	light = { width = 0.55, life = 0.11, alpha = 0.45 }, -- share of the blade, seconds, start transparency
-	heavy = { width = 1.0, life = 0.22, alpha = 0.05, tint = Color3.fromRGB(255, 226, 170) }, -- (proposed) warm tint until a weapon sets its colour
+	heavy = { width = 1.0, life = 0.22, alpha = 0.05, tint = C.Hue.alarm }, -- a heavy is a warning: alarm, until a weapon sets its own colour
 	finisher = { width = 0.85, life = 0.2, alpha = 0.1 },
 	sprint = { width = 0.7, life = 0.16, alpha = 0.25 },
 	air = { width = 0.85, life = 0.2, alpha = 0.15 },
@@ -87,7 +132,7 @@ C.Trail = {
 }
 
 -- Heavy startup: a glint on the weapon and an audio cue.
-C.Glint = { Frames = 9, Size = 2.4, Color = Color3.fromRGB(255, 244, 214) }
+C.Glint = { Frames = 9, Size = 2.4, Color = C.Hue.alarm } -- the wind-up cue is a warning
 
 -- Sounds. The rbxasset files ship with every Roblox client; they stand in
 -- until real sound design exists (see OPEN QUESTIONS in the report).
@@ -105,15 +150,12 @@ C.Sounds = {
 
 -- Sparks by what was hit.
 C.Sparks = {
-	flesh = { color = Color3.fromRGB(150, 24, 24), count = 5, speed = 14 },
-	metal = { color = Color3.fromRGB(255, 214, 140), count = 9, speed = 26 },
-	wood = { color = Color3.fromRGB(176, 140, 96), count = 6, speed = 16 },
-	parry = { color = Color3.fromRGB(255, 255, 255), count = 14, speed = 34 },
+	flesh = { color = C.Hue.wine, count = 5, speed = 14 },
+	metal = { color = C.Hue.ink:Lerp(C.Hue.alarm, 0.5), count = 9, speed = 26 },
+	wood = { color = C.Hue.inkSoft, count = 6, speed = 16 },
+	parry = { color = C.Hue.ink, count = 14, speed = 34 },
 }
 
--- The old coloured outlines (yellow light, red heavy, blue block ...) stay
--- as a training aid. Set false to rely on poses, trails and the glint only.
-C.Outlines = true
 
 ---------------------------------------------------------------------------
 -- BLOCK AND PARRY (Phase 4)
@@ -131,7 +173,7 @@ C.Block = {
 }
 
 C.Parry = {
-	ClipFrames = 30,
+	ClipFrames = 34, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
 	Window = 8, -- (proposed) active frames, from the first; weapons add ParryBonus (-2..+2)
 	HeavyWindowMul = 0.7, -- (proposed) heavies, finishers and skills are parried in a tighter window
 	HoldToBlockFrame = 18, -- (proposed) letting go of the key before this frame is a tapped parry: no guard, the full clip plays out (punishable). Held past the window, the guard stays up as a block
@@ -216,7 +258,7 @@ C.Audit = {
 	EdgeTolerance = 15, -- degrees the cutting edge may trail off the direction of travel
 	ThrustTolerance = 18, -- degrees the point may stray from the thrust path
 	Scale = { -- weapon length as a share of character height (5.2 studs), per class
-		dagger = { 0.2, 0.45 }, sword = { 0.55, 0.95 }, greatsword = { 0.95, 1.35 }, spear = { 1.2, 1.9 },
+		dagger = { 0.2, 0.45 }, sword = { 0.5, 0.95 }, greatsword = { 0.95, 1.35 }, spear = { 1.2, 1.9 },
 		axe = { 0.45, 0.9 }, greataxe = { 0.9, 1.4 }, staff = { 1.0, 1.6 }, mace = { 0.45, 0.85 }, dual = { 0.4, 0.8 },
 	},
 }

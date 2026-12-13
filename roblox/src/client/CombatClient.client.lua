@@ -78,7 +78,7 @@ if not script.Parent:FindFirstChild("HUDClient") then
 		local back = Instance.new("Frame")
 		back.Name = name
 		back.Size = UDim2.new(1, 0, 0, 16)
-		back.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+		back.BackgroundColor3 = ACFG.Hue.bg
 		back.BorderSizePixel = 0
 		back.Parent = frame
 		local fill = Instance.new("Frame")
@@ -91,14 +91,14 @@ if not script.Parent:FindFirstChild("HUDClient") then
 		label.Size = UDim2.fromScale(1, 1)
 		label.Font = Enum.Font.GothamBold
 		label.TextSize = 12
-		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextColor3 = ACFG.Hue.ink
 		label.Text = name
 		label.Parent = back
 		return fill, label
 	end
-	local hpFill, hpLabel = makeBar("Health", Color3.fromRGB(190, 40, 40))
-	local poiseFill, poiseLabel = makeBar("Poise", Color3.fromRGB(220, 180, 60))
-	local resFill, resLabel = makeBar("Resolve", Color3.fromRGB(70, 140, 230))
+	local hpFill, hpLabel = makeBar("Health", ACFG.Hue.health)
+	local poiseFill, poiseLabel = makeBar("Poise", ACFG.Hue.stamina)
+	local resFill, resLabel = makeBar("Resolve", ACFG.Hue.mana)
 	local popup = Instance.new("TextLabel")
 	popup.AnchorPoint = Vector2.new(0.5, 0.5)
 	popup.Position = UDim2.fromScale(0.5, 0.3)
@@ -154,6 +154,12 @@ local function playSound(def, parent, pitch)
 	Debris:AddItem(s, 3)
 end
 
+-- effects are not spawned where they cannot be seen
+local function tooFar(pos, range)
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and (cam.CFrame.Position - pos).Magnitude > (range or ACFG.Feel.FxRange)
+end
+
 local function fxPart(size, cframe, transparency, color)
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -170,7 +176,7 @@ end
 
 -- a burst of sparks at a point (cosmetic only)
 local function sparks(pos, dir, def)
-	if not def then return end
+	if not def or tooFar(pos) then return end
 	local p = fxPart(Vector3.new(0.2, 0.2, 0.2), CFrame.lookAt(pos, pos + (dir.Magnitude > 0.01 and dir or Vector3.yAxis)), 1)
 	local e = Instance.new("ParticleEmitter")
 	e.Color = ColorSequence.new(def.color)
@@ -191,6 +197,7 @@ end
 
 -- a ring that bursts out and fades (parry flash, heavy impact)
 local function shockwave(pos, normal, size, color)
+	if tooFar(pos) then return end
 	local cf = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.rad(90), 0)
 	local p = fxPart(Vector3.new(0.08, 0.6, 0.6), cf, 0.15, color)
 	p.Shape = Enum.PartType.Cylinder
@@ -201,6 +208,7 @@ local function shockwave(pos, normal, size, color)
 end
 
 local function flashLight(pos, color, brightness)
+	if tooFar(pos) then return end
 	local p = fxPart(Vector3.new(0.4, 0.4, 0.4), CFrame.new(pos), 0.2, color)
 	p.Shape = Enum.PartType.Ball
 	local l = Instance.new("PointLight")
@@ -316,7 +324,7 @@ end
 -- Heavy startup: a glint on the weapon and an audio cue, so a heavy reads at once.
 local function glint(char, wdef, move)
 	local part, _, to = strikerPart(char, wdef, move.src)
-	if not part then return end
+	if not part or tooFar(part.Position) then return end
 	local G = ACFG.Glint
 	playSound(ACFG.Sounds.HeavyCue, part)
 	local star = fxPart(Vector3.new(0.2, 0.2, 0.2), part.CFrame, 0, G.Color)
@@ -558,6 +566,8 @@ RunService.PreSimulation:Connect(function(dt)
 	for char, r in pairs(rigs) do
 		local root = char:FindFirstChild("HumanoidRootPart")
 		local hum = char:FindFirstChildOfClass("Humanoid")
+		-- far characters are left as they stand: nothing is posed beyond sight
+		if char ~= player.Character and root and tooFar(root.Position, ACFG.Feel.AnimRange) then continue end
 		local w = r.wdef
 		local phase = char:GetAttribute("CombatPhase") or "idle"
 
@@ -750,7 +760,7 @@ local function blinkFx(from, to)
 	local mid = (from + to) / 2
 	local len = (to - from).Magnitude
 	if len < 0.5 then return end
-	local color = Color3.fromRGB(150, 190, 255)
+	local color = ACFG.Hue.tide -- the arcane
 	local beam = fxPart(Vector3.new(0.5, 0.5, len), CFrame.lookAt(mid, to), 0.35, color)
 	TweenService:Create(beam, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(0.05, 0.05, len) }):Play()
 	Debris:AddItem(beam, 0.32)
@@ -765,8 +775,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and hum) or dt <= 0 then return end
 	local t = clock()
-	local add = Vector3.zero
-	local active, walk = false, 1
+	local add = Vector3.zero -- studs to move this frame
 	-- the lunge of the attack clip
 	local r = rigs[char]
 	local p = r and r.play
@@ -776,8 +785,7 @@ RunService.Heartbeat:Connect(function(dt)
 		p.lastMove = frame
 		if math.abs(d) > 1e-4 then
 			local look = root.CFrame.LookVector
-			add += Vector3.new(look.X, 0, look.Z).Unit * (d / dt)
-			active = true
+			add += Vector3.new(look.X, 0, look.Z).Unit * d
 		end
 	end
 	-- slides: block push, stagger, knockback
@@ -785,9 +793,8 @@ RunService.Heartbeat:Connect(function(dt)
 		local s = slides[i]
 		local u = math.clamp((t - s.t0) * FPS / s.frames, 0, 1)
 		local e = 1 - (1 - u) * (1 - u)
-		add += s.dir * ((e - s.last) * s.dist / dt)
+		add += s.dir * ((e - s.last) * s.dist)
 		s.last = e
-		active = true
 		if u >= 1 then table.remove(slides, i) end
 	end
 	-- dash
@@ -796,8 +803,6 @@ RunService.Heartbeat:Connect(function(dt)
 		local def = d.def
 		local frame = (t - d.t0) * FPS
 		local u = math.clamp(frame / def.frames, 0, 1)
-		walk = 0
-		active = true
 		if def.teleportAt then
 			-- blink-step: a very short teleport. Stand, vanish, arrive.
 			if not d.teleported and frame >= def.teleportAt then
@@ -811,7 +816,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		else
 			local s = CLIPS.track(ACFG.Dash.Curve, u)
-			add += d.dir * ((s - d.last) * def.dist / dt)
+			add += d.dir * ((s - d.last) * def.dist)
 			d.last = s
 		end
 		if u >= 1 then
@@ -819,11 +824,15 @@ RunService.Heartbeat:Connect(function(dt)
 			dashAttackUntil = t + ACFG.Input.DashAttackFrames / FPS
 		end
 	end
-	if active then
-		local mv = hum.MoveDirection * hum.WalkSpeed * walk
-		local vy = root.AssemblyLinearVelocity.Y
-		if d then vy = math.min(vy, 4) end
-		root.AssemblyLinearVelocity = Vector3.new(mv.X + add.X, vy, mv.Z + add.Z)
+	-- the body is moved by exactly the studs the clips ask for this frame; a ray
+	-- stops it short of walls and of other bodies
+	local dist = add.Magnitude
+	if dist > 1e-4 then
+		local dir = add / dist
+		rayParams.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
+		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if dist > 0 then root.CFrame += dir * dist end
 	end
 end)
 
@@ -847,7 +856,7 @@ local function ghost(char, color, transparency)
 			g.CanCollide, g.CanQuery, g.CanTouch = false, false, false
 			g.CastShadow = false
 			g.Material = color and Enum.Material.Neon or Enum.Material.SmoothPlastic
-			g.Color = color or Color3.fromRGB(30, 32, 44)
+			g.Color = color or ACFG.Hue.fog
 			g.Transparency = transparency or 0.45
 			if g:IsA("MeshPart") then g.TextureID = "" end
 			g.CFrame = part.CFrame
@@ -868,7 +877,7 @@ afterimages = function(char, kind)
 	if kind == "blink" then
 		-- a trail at the start and at the end of the step
 		local def = ACFG.Dash.Kinds.blink
-		local color = Color3.fromRGB(150, 190, 255)
+		local color = ACFG.Hue.tide
 		ghost(char, color, 0.3)
 		playSound(ACFG.Sounds.Blink, char:FindFirstChild("HumanoidRootPart"))
 		task.delay((def.teleportAt + 1) / FPS, function()
@@ -1043,8 +1052,8 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 	-- a parried b: flash, a crisp ring of steel, and b's swing drags to a crawl
 	local pos, dir = midpoint(a, b)
 	if pos then
-		flashLight(pos, Color3.new(1, 1, 1), 6)
-		shockwave(pos, dir, 7, Color3.new(1, 1, 1))
+		flashLight(pos, ACFG.Hue.ink, 6)
+		shockwave(pos, dir, 7, ACFG.Hue.ink)
 		sparks(pos, dir, ACFG.Sparks.parry)
 		playSound(ACFG.Sounds.Parry, a:FindFirstChild("HumanoidRootPart"))
 	end
@@ -1066,11 +1075,9 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 		end)
 	end
 	if a == player.Character then
-		showPopup("PARRY!", Color3.new(1, 1, 1))
-		cameraKick(0.25, 0.14)
+		showPopup("Parried", ACFG.Hue.ink)
 	elseif b == player.Character then
-		showPopup("PARRIED", Color3.fromRGB(200, 120, 255))
-		cameraKick(0.5, 0.2, true)
+		showPopup("Parried", ACFG.Hue.alarm)
 	end
 end
 
@@ -1084,7 +1091,6 @@ handlers.Blocked = function(a, b, heavy, stop)
 	end
 	local rb = b and rigs[b]
 	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock()) end
-	if a == player.Character and heavy then cameraKick(0.3, 0.14, true) end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -1100,10 +1106,9 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	local t = clock()
 	local rb = b and rigs[b]
 	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t) end
-	if b == player.Character then
+	-- one small kick on a heavy hit, given or taken; the camera never shakes
+	if a == player.Character or b == player.Character then
 		cameraKick(ACFG.Feel.CameraKick[info.kind or "light"] or 0, ACFG.Feel.CameraKickTime)
-	elseif a == player.Character then
-		cameraKick(info.kind == "light" and 0.15 or 0.4, 0.16, true)
 	end
 end
 
@@ -1122,7 +1127,7 @@ end
 
 handlers.GuardBreak = function(a)
 	playSound(ACFG.Sounds.GuardBreak, a and a:FindFirstChild("HumanoidRootPart"))
-	if a == player.Character then showPopup("GUARD BROKEN", Color3.fromRGB(255, 80, 80)) end
+	if a == player.Character then showPopup("Guard broken", ACFG.Hue.alarm) end
 end
 
 handlers.Slide = function(vec, frames)
@@ -1162,7 +1167,7 @@ handlers.Equip = function(char)
 end
 
 handlers.Pushed = function(_, b)
-	if b == player.Character then showPopup("COMBO FINISHER!", Color3.fromRGB(255, 200, 60)) end
+	if b == player.Character then showPopup("Finisher", ACFG.Hue.ink) end
 end
 
 remote.OnClientEvent:Connect(function(event, a, b, ...)

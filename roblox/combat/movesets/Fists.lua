@@ -43,7 +43,7 @@ table.insert(sets, {
 		L("Fist1", "LFist", { 10, 3, 12 }, { zone = "head" }),
 		L("Fist2", "RFist", { 10, 3, 12 }, { zone = "head" }),
 		L("Fist3", "LFist", { 11, 3, 13 }, { zone = "head" }),
-		L("FistShove", "RFist", { 14, 4, 30 }, { zone = "mid", knockback = { 36, 14 } }),
+		L("FistShove", "RFist", { 15, 4, 30 }, { zone = "mid", knockback = { 36, 14 } }),
 	},
 	Heavy = L("FistHeavy", "RFist", { 22, 4, 24 }, { zone = "head", armor = true }),
 	-- the superman punch: the rear leg kicks back as the cross flies

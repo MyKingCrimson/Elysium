@@ -32,8 +32,8 @@ table.insert(sets, {
 		L("Dagger1", "thrust", { 10, 3, 12 }, { zone = "mid" }),
 		L("Dagger2", "slash", { 10, 3, 12 }, { zone = "mid" }),
 		L("Dagger3", "slash", { 10, 4, 13 }),
-		L("Dagger4", "thrust", { 11, 3, 14 }),
-		L("DaggerKick", "strike", { 14, 4, 30 }, { src = "RFoot", knockback = { 38, 16 } }),
+		L("Dagger4", "slash", { 11, 3, 14 }), -- fendente: a descending cut that ends on the point
+		L("DaggerKick", "strike", { 15, 4, 30 }, { src = "RFoot", knockback = { 38, 16 } }),
 	},
 	Heavy = L("DaggerHeavy", "thrust", { 22, 4, 24 }, { zone = "mid", armor = true }),
 	-- a running slash that carries past the target
@@ -144,7 +144,7 @@ table.insert(sets, {
 		L("Spear1", "thrust", { 12, 4, 15 }, { zone = "mid" }),
 		L("Spear2", "thrust", { 13, 4, 16 }),
 		L("Spear3", "blunt", { 13, 5, 16 }, { zone = "mid" }),
-		L("SpearShove", "thrust", { 17, 5, 36 }, { src = "Butt", knockback = { 45, 18 } }),
+		L("SpearShove", "strike", { 17, 5, 36 }, { src = "Butt", knockback = { 45, 18 } }),
 	},
 	Heavy = L("SpearHeavy", "thrust", { 28, 6, 32 }, { armor = true, charge = { max = 40, bonus = 0.4 } }),
 	-- the couched charge: spear locked under the arm, the run does the work
@@ -204,7 +204,7 @@ table.insert(sets, {
 		L("Axe1", "slash", { 14, 5, 17 }, { zone = "high", armor = true }),
 		L("Axe2", "slash", { 14, 5, 17 }, { zone = "mid", armor = true }),
 		L("Axe3", "slash", { 14, 6, 18 }, { zone = "low", armor = true }),
-		L("AxeShove", "thrust", { 19, 6, 40 }, { zone = "head", knockback = { 50, 20 } }),
+		L("AxeShove", "strike", { 19, 6, 40 }, { zone = "head", knockback = { 50, 20 } }),
 	},
 	Heavy = L("AxeHeavy", "slash", { 32, 7, 36 }, { zone = "high", armor = true, charge = { max = 45, bonus = 0.5 }, knockdown = true }),
 	-- the run ends in a planted foot and a full-body sweep

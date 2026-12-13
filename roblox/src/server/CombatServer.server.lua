@@ -92,6 +92,19 @@ local npcPushes = {} -- [fighter] = { dir, dist, frames, t0, last } keyframed sl
 
 local function now() return os.clock() end
 
+-- Keyframed body motion of an NPC (lunges, slides, dashes): the root is moved
+-- by exactly the studs the clip asks for this frame. No velocity, no impulse.
+-- A ray stops it short of walls and of other bodies.
+local nudgeParams = RaycastParams.new()
+nudgeParams.FilterType = Enum.RaycastFilterType.Exclude
+local function nudge(f, dir, dist)
+	if dist <= 1e-4 or not f.root.Parent then return end
+	nudgeParams.FilterDescendantsInstances = { f.char }
+	local hit = workspace:Raycast(f.root.Position, dir * (dist + 1.3), nudgeParams)
+	if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+	if dist > 0 then f.root.CFrame += dir * dist end
+end
+
 ---------------------------------------------------------------------------
 -- Network helpers. AnimConfig.Net.SimPing (seconds, round trip) delays
 -- everything in both directions for latency tests (CombatTests sets it).
@@ -351,7 +364,7 @@ end
 
 function updateSpeed(f)
 	local s = f.state
-	if s == "stunned" or s == "downed" or s == "knockdown" or s == "getup" or s == "dead" or s == "parry" then
+	if s == "stunned" or s == "downed" or s == "knockdown" or s == "getup" or s == "dead" or s == "parry" or s == "dash" then
 		f.hum.WalkSpeed = 0
 	elseif f.blocking then
 		f.hum.WalkSpeed = ACFG.Block.WalkSpeed
@@ -756,7 +769,8 @@ local function sweep(f, a, f0, f1, t)
 	end
 	if not cands then return end
 	local rewind = math.min(pingOf(f) + (f.player and ACFG.Net.InterpDelay or 0), ACFG.Net.MaxRewind)
-	local steps = math.max(1, math.ceil((f1 - f0) / 0.5))
+	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
+	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
@@ -949,10 +963,9 @@ local function stepAttack(f, t, dt)
 	-- NPCs: the lunge of the clip moves the body (players move their own)
 	if not f.player and clip.move and not a.simple then
 		local d = CLIPS.track(clip.move, frame) - CLIPS.track(clip.move, a.lastFrame)
-		if math.abs(d) > 1e-3 and dt > 0 then
-			local look = f.root.CFrame.LookVector
-			local v = f.root.AssemblyLinearVelocity
-			f.root.AssemblyLinearVelocity = Vector3.new(look.X * d / dt, v.Y, look.Z * d / dt)
+		if math.abs(d) > 1e-3 then
+			local look = f.root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			if look.Magnitude > 0.1 then nudge(f, look.Unit * math.sign(d), math.abs(d)) end
 		end
 	end
 	a.lastFrame = frame
@@ -1146,10 +1159,7 @@ local function stepDash(f, t, dt)
 	if not f.player then
 		local u0, u1 = math.clamp((frame - dt * FPS) / def.frames, 0, 1), math.clamp(frame / def.frames, 0, 1)
 		local step = (CLIPS.track(ACFG.Dash.Curve, u1) - CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist
-		if dt > 0 then
-			local v = f.root.AssemblyLinearVelocity
-			f.root.AssemblyLinearVelocity = Vector3.new(d.dir.X * step / dt, v.Y, d.dir.Z * step / dt)
-		end
+		nudge(f, d.dir, step)
 	end
 	local bump = def.bump
 	if bump and frame >= def.armor[1] and frame <= def.armor[2] then
@@ -1283,11 +1293,7 @@ RunService.Heartbeat:Connect(function(dt)
 	for f, p in pairs(npcPushes) do
 		local u = math.clamp((t - p.t0) * FPS / p.frames, 0, 1)
 		local s = 1 - (1 - u) * (1 - u)
-		if f.root.Parent and dt > 0 then
-			local step = (s - p.last) * p.dist
-			local v = f.root.AssemblyLinearVelocity
-			f.root.AssemblyLinearVelocity = Vector3.new(p.dir.X * step / dt, v.Y, p.dir.Z * step / dt)
-		end
+		nudge(f, p.dir, (s - p.last) * p.dist)
 		p.last = s
 		if u >= 1 or not f.root.Parent then npcPushes[f] = nil end
 	end

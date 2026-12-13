@@ -162,6 +162,12 @@ local function strikerAt(clip, f, rig, wdef, src, scratch)
 	local pose, roll = fkPose(clip, f, scratch)
 	local base, tip, blade = KIN.striker(rig, pose, wdef, src, roll)
 	pose.yaw = nil
+	-- the lunge of the clip carries the whole body forward (root space: -Z)
+	local d = track(clip.move, f)
+	if d ~= 0 and base then
+		local off = Vector3.new(0, 0, -d)
+		base, tip = base + off, tip + off
+	end
 	return base, tip, blade
 end
 
@@ -175,25 +181,46 @@ function Clips.measure(clip, wdef, rig)
 	local scratch = {}
 	local s, e = clip.marks.HitStart, clip.marks.HitEnd
 	local steps = math.max(3, (e - s) * 2)
+	local list, peak = {}, 0
 	for i = 0, steps do
 		local f = s + (e - s) * i / steps
 		local _, tip0 = strikerAt(clip, f - 0.25, rig, wdef, src, scratch)
-		local _, tip1, blade = strikerAt(clip, f + 0.25, rig, wdef, src, scratch)
+		local _, tip1 = strikerAt(clip, f + 0.25, rig, wdef, src, scratch)
+		local _, _, blade = strikerAt(clip, f, rig, wdef, src, scratch) -- the blade as it is at f, its motion around f
 		if not blade then return res end
 		local vel = tip1 - tip0
-		if vel.Magnitude > 0.02 then
-			res.samples += 1
-			if clip.type == "thrust" then
-				local axis = src == "Butt" and -blade.axis or blade.axis
-				res.thrust = math.max(res.thrust, KIN.angle(axis, vel))
-			elseif wdef and wdef.EdgeMode ~= "blunt" and wdef.EdgeMode ~= "point" then
-				local ang = KIN.edgeRoll(blade.axis, blade.edge, vel, wdef.EdgeMode == "double")
-				res.edge = math.max(res.edge, math.abs(ang))
-			end
+		local speed, err, kind = 0, 0, nil
+		if clip.type == "thrust" then
+			local axis = src == "Butt" and -blade.axis or blade.axis
+			speed, err, kind = vel.Magnitude, KIN.angle(axis, vel), "thrust"
+		elseif wdef and wdef.EdgeMode ~= "blunt" and wdef.EdgeMode ~= "point" and src ~= "Butt" then
+			local across = vel - blade.axis * vel:Dot(blade.axis)
+			speed, kind = across.Magnitude, "edge"
+			err = math.abs((KIN.edgeRoll(blade.axis, blade.edge, vel, wdef.EdgeMode == "double")))
+		else
+			speed = vel.Magnitude
 		end
+		peak = math.max(peak, speed)
+		table.insert(list, { speed, err, kind })
 		local reach = math.sqrt(tip1.X * tip1.X + tip1.Z * tip1.Z)
 		if reach > res.reach then res.reach, res.height = reach, tip1.Y end
 	end
+	-- only the frames in which the weapon really travels count: where it
+	-- slows to a stop at the end of the stroke its direction means nothing
+	local sum, weight = 0, 0
+	for _, it in ipairs(list) do
+		if it[1] > 0.02 and it[1] >= peak * 0.35 then
+			res.samples += 1
+			if it[3] == "edge" then res.edge = math.max(res.edge, it[2]) end
+		end
+		if it[3] == "thrust" then
+			sum += it[2] * it[1]
+			weight += it[1]
+		end
+	end
+	-- a thrust is judged over the whole stroke: how far, on average and weighted
+	-- by speed, the point's travel is off the weapon's own line
+	if weight > 1e-4 then res.thrust = sum / weight end
 	return res
 end
 
@@ -203,19 +230,37 @@ local function solveEdge(clip, wdef, rig)
 	local s, e = clip.marks.HitStart, clip.marks.HitEnd
 	local double = wdef.EdgeMode == "double"
 	local scratch = {}
-	local keys = {}
-	local last = 0
-	for i = 0, 3 do
-		local f = s + (e - s) * i / 3
+	local samples, peak = {}, 0
+	local n = math.max(3, (e - s) * 2)
+	for i = 0, n do
+		local f = s + (e - s) * i / n
 		local _, tip0 = strikerAt(clip, f - 0.25, rig, wdef, clip.src, scratch)
-		local _, tip1, blade = strikerAt(clip, f + 0.25, rig, wdef, clip.src, scratch)
-		local ang = KIN.edgeRoll(blade.axis, blade.edge, tip1 - tip0, double)
-		-- stay on the same side as the previous key (no flips mid-cut)
-		local step = double and 180 or 360
-		while ang - last > step / 2 do ang -= step end
-		while ang - last < -step / 2 do ang += step end
-		last = ang
-		table.insert(keys, { f, ang, "lin" })
+		local _, tip1 = strikerAt(clip, f + 0.25, rig, wdef, clip.src, scratch)
+		local _, _, blade = strikerAt(clip, f, rig, wdef, clip.src, scratch) -- the blade as it is at f, its motion around f
+		local vel = tip1 - tip0
+		local across = (vel - blade.axis * vel:Dot(blade.axis)).Magnitude
+		peak = math.max(peak, across)
+		table.insert(samples, { f, (KIN.edgeRoll(blade.axis, blade.edge, vel, double)), across })
+	end
+	local keys = {}
+	local last
+	local step = double and 180 or 360
+	for _, sm in ipairs(samples) do
+		local ang = sm[2]
+		if sm[3] < peak * 0.2 then
+			ang = last -- too slow to tell: hold the roll
+		elseif last then
+			-- stay on the same side as the previous key (no flips mid-cut)
+			while ang - last > step / 2 do ang -= step end
+			while ang - last < -step / 2 do ang += step end
+		end
+		if ang then
+			if not last then
+				for _, k in ipairs(keys) do k[2] = ang end
+			end
+			last = ang
+		end
+		table.insert(keys, { sm[1], ang or 0, "lin" })
 	end
 	local windAt = round(clip.startup * CFG.Keying.WindAt)
 	local roll = { { 0, 0 }, { math.max(1, windAt - 2), 0 }, { math.max(windAt, s - 1), keys[1][2], "inout" } }
@@ -228,50 +273,178 @@ local function solveEdge(clip, wdef, rig)
 	return worst
 end
 
--- Bends the wrist of the hit and follow keys so the point travels along its
--- own axis on a thrust. Returns the degrees of correction applied.
+-- Thrusts: the point must travel along the weapon's own axis. The line of
+-- the thrust is the line the hand travels (body lunge included) from the
+-- chamber to the strike. On every key from the wind-up to the follow-through
+-- the wrist is bent (two axes) until the weapon lies along that line, so the
+-- weapon is aimed in the chamber and then driven straight down its own
+-- length instead of swinging through the stroke.
+-- Returns the error before and after (degrees, speed-weighted mean).
 local function solveThrust(clip, wdef, rig, hitKey, followKey)
-	local wristKey = clip.src == "L" and "LW" or "RW"
+	local left = clip.src == "L"
+	local wristKey = left and "LW" or "RW"
 	local scratch = {}
-	local f = (clip.marks.HitStart + clip.marks.HitEnd) / 2
+	local s, e = clip.marks.HitStart, clip.marks.HitEnd
 	local function err()
-		local _, tip0 = strikerAt(clip, f - 0.5, rig, wdef, clip.src, scratch)
-		local _, tip1, blade = strikerAt(clip, f + 0.5, rig, wdef, clip.src, scratch)
-		local axis = clip.src == "Butt" and -blade.axis or blade.axis
-		return KIN.angle(axis, tip1 - tip0)
+		local sum, weight = 0, 0
+		-- back-to-back half-frame steps: the whole path counts, nothing can hide between samples
+		for i = 0, (e - s) * 2 - 1 do
+			local f = s + 0.25 + i * 0.5
+			local _, tip0 = strikerAt(clip, f - 0.25, rig, wdef, clip.src, scratch)
+			local _, tip1 = strikerAt(clip, f + 0.25, rig, wdef, clip.src, scratch)
+			local _, _, blade = strikerAt(clip, f, rig, wdef, clip.src, scratch)
+			local vel = tip1 - tip0
+			local axis = clip.src == "Butt" and -blade.axis or blade.axis
+			local sp = vel.Magnitude
+			sum += KIN.angle(axis, vel) * sp
+			weight += sp
+		end
+		return weight > 1e-4 and sum / weight or 0
 	end
-	local function wrist(key)
-		local w = key.pose[wristKey]
-		if not w then w = { 0, 0, 0 } key.pose[wristKey] = w else w = { w[1], w[2], w[3] } key.pose[wristKey] = w end
-		return w
+	local first = err()
+	-- extra keys through the stroke (same motion, sampled), so the weapon can be
+	-- held on its line all the way instead of only at the ends
+	do
+		local add = {}
+		local function want(f)
+			f = round(f)
+			for _, k in ipairs(clip.keys) do
+				if k.f == f then return end
+			end
+			for _, k in ipairs(add) do
+				if k.f == f then return end
+			end
+			local pose = {}
+			for k, v in pairs((Clips.sample(clip, f, {}))) do pose[k] = { v[1], v[2], v[3] } end
+			table.insert(add, { f = f, pose = pose, ease = "lin" })
+		end
+		for f = s, followKey.f - 1 do want(f) end
+		if #add > 0 then
+			for _, k in ipairs(add) do table.insert(clip.keys, k) end
+			table.sort(clip.keys, function(x, y) return x.f < y.f end)
+			hitKey.ease, followKey.ease = "lin", "lin"
+		end
 	end
-	local wh, wf = wrist(hitKey), wrist(followKey)
+	local limit = (wdef and wdef.Class == "dagger") and 180 or 110 -- a knife turns over in the fist
+	-- where the hand is at a frame, in root space, with the lunge
+	local function handAt(f)
+		local pose, _, yaw = Clips.sample(clip, f, scratch)
+		pose.yaw = yaw
+		local cf = KIN.part(rig, pose, wristKey)
+		pose.yaw = nil
+		return cf.Position + Vector3.new(0, 0, -track(clip.move, f))
+	end
+	local line = handAt(hitKey.f) - handAt(s - 1)
+	if line.Magnitude < 0.15 then return first, first end
+	line = line.Unit
+	-- and the point should arrive in front of the body, not beside the target:
+	-- the line is turned inward (at most 12 degrees) until the point lands on the centre line
+	local longReach = (wdef and wdef.Reach or 3) >= 3 -- a short blade is used close, where it lands anyway
+	if false and clip.src ~= "Butt" and longReach then
+		local reach = (wdef and wdef.Reach or 3) * (rig.scale or 1)
+		local hx = handAt(hitKey.f).X
+		local centred = (line * reach + Vector3.new(-hx, 0, 0)).Unit
+		local turn = KIN.angle(line, centred)
+		if turn > 0.5 then line = line:Lerp(centred, math.min(1, 12 / turn)).Unit end
+	end
+	local windAt = round(clip.startup * CFG.Keying.WindAt)
+	local carry -- the bend found on the previous key: neighbours stay on the same side
+	for _, key in ipairs(clip.keys) do
+		if key.f >= windAt and key.f <= followKey.f then
+			local w = key.pose[wristKey]
+			w = w and { w[1], w[2], w[3] } or { 0, 0, 0 }
+			local pose = {}
+			for k, v in pairs(key.pose) do pose[k] = v end
+			pose[wristKey] = w
+			pose.yaw = track(clip.yaw, key.f)
+			local function off()
+				local blade = KIN.blade(rig, pose, wdef, left and "L" or "R", 0)
+				return KIN.angle(clip.src == "Butt" and -blade.axis or blade.axis, line)
+			end
+			local total = { 0, 0 }
+			local step = 24
+			if carry then
+				w[1] += carry[1]
+				w[2] += carry[2]
+				total = { carry[1], carry[2] }
+				step = 6
+			else
+				-- first key: try the big turns too, the descent only finds the nearest dip
+				local b0, pick = off(), nil
+				for _, c in ipairs({ { 90, 0 }, { -90, 0 }, { 180, 0 }, { 0, 90 }, { 0, -90 }, { 90, 90 }, { 90, -90 }, { -90, 90 }, { -90, -90 } }) do
+					if math.abs(c[1]) <= limit then
+						w[1] += c[1]
+						w[2] += c[2]
+						local e2 = off()
+						if e2 < b0 - 20 then b0, pick = e2, c end
+						w[1] -= c[1]
+						w[2] -= c[2]
+					end
+				end
+				if pick then
+					w[1] += pick[1]
+					w[2] += pick[2]
+					total = { pick[1], pick[2] }
+				end
+			end
+			local best = off()
+			for _ = 1, 40 do
+				local improved = false
+				for axis = 1, 2 do
+					for _, dir in ipairs({ 1, -1 }) do
+						local d = dir * step
+						if math.abs(total[axis] + d) <= limit then
+							w[axis] += d
+							local e2 = off()
+							if e2 < best - 0.01 then
+								best, improved = e2, true
+								total[axis] += d
+							else
+								w[axis] -= d
+							end
+						end
+					end
+				end
+				if best < 0.5 then break end
+				if not improved then step /= 2 end
+				if step < 0.25 then break end
+			end
+			pose.yaw = nil
+			key.pose = pose
+			carry = total
+		end
+	end
+	-- refine against the measured path of the point itself
+	local vars = {}
+	for _, key in ipairs(clip.keys) do
+		if key.f >= s - 1 and key.f <= followKey.f then table.insert(vars, key.pose[wristKey]) end
+	end
 	local best = err()
-	local first = best
-	local total = { 0, 0 }
+	local total = {}
 	local step = 8
-	for _ = 1, 14 do
+	for _ = 1, 28 do
+		if best < 4 then break end
 		local improved = false
-		for axis = 1, 2 do
-			for _, dir in ipairs({ 1, -1 }) do
-				local d = dir * step
-				if math.abs(total[axis] + d) <= 40 then
-					wh[axis] += d
-					wf[axis] += d
-					local e2 = err()
-					if e2 < best - 0.05 then
-						best = e2
-						total[axis] += d
-						improved = true
-					else
-						wh[axis] -= d
-						wf[axis] -= d
+		for vi, w in ipairs(vars) do
+			for axis = 1, 2 do
+				local id = vi * 2 + axis
+				for _, dir in ipairs({ 1, -1 }) do
+					local d = dir * step
+					if math.abs((total[id] or 0) + d) <= 45 then
+						w[axis] += d
+						local e2 = err()
+						if e2 < best - 0.05 then
+							best, improved = e2, true
+							total[id] = (total[id] or 0) + d
+						else
+							w[axis] -= d
+						end
 					end
 				end
 			end
 		end
 		if not improved then step /= 2 end
-		if step < 0.5 then break end
+		if step < 1 then break end
 	end
 	return first, best
 end
@@ -325,7 +498,7 @@ function Clips.bake(move, guard, wdef)
 		keys = keys, len = len, startup = su, active = ac, recovery = re,
 		marks = {
 			HitStart = su, HitEnd = su + ac,
-			Cancel = su + ac + round(re * CFG.Input.DashCancelFrom),
+			Cancel = su + ac + round(re * ((CFG.Input.DashCancelFromKind or {})[move.kind] or CFG.Input.DashCancelFrom)),
 			ChargeAt = move.charge and (su - 2) or nil,
 			Glint = (move.kind == "heavy" or move.kind == "skill") and 2 or nil,
 		},
@@ -357,8 +530,30 @@ function Clips.bake(move, guard, wdef)
 		table.insert(clip.move, { len, lunge - retreat })
 	end
 
+	-- Aim: a blow thrown from the shoulder travels beside the centre line and
+	-- would pass a target standing straight ahead. The body turns the weapon
+	-- shoulder in behind the blow (as a fencer or a boxer does) until the point
+	-- of furthest reach lies on the centre line. Keyed, eased in through the
+	-- wind-up and out through the recovery.
+	clip.fix = { roll = 0, aimBefore = 0, aimAfter = 0, aim = 0 }
+	if wdef and not clip.yaw then
+		local rig, scratch = KIN.stockRig(1), {}
+		local far
+		for f = su, su + ac, 0.5 do
+			local pose = Clips.sample(clip, f, scratch)
+			local _, tip = KIN.striker(rig, pose, wdef, clip.src, 0)
+			if tip and (not far or tip.Z < far.Z) then far = tip end
+		end
+		if far and -far.Z > 1.5 then
+			local turn = math.clamp(math.deg(math.atan2(far.X, -far.Z)), -K.AimMax, K.AimMax)
+			if math.abs(turn) >= K.AimMin then
+				clip.fix.aim = turn
+				clip.yaw = { { 0, 0 }, { round(su * 0.35), 0 }, { su, turn, "inout" }, { math.min(len - 1, su + ac + K.FollowFrames), turn }, { len, 0, "inout" } }
+			end
+		end
+	end
+
 	-- present the weapon correctly (Phase 0): edge leads, point follows its path
-	clip.fix = { roll = 0, aimBefore = 0, aimAfter = 0 }
 	if wdef and clip.type ~= "strike" and (clip.src == nil or clip.src == "R" or clip.src == "L" or clip.src == "Butt") then
 		local rig = KIN.stockRig(1)
 		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
