@@ -154,7 +154,7 @@ local whoLabel = UI.text("Label", "", {
 	TextXAlignment = Enum.TextXAlignment.Right,
 	Parent = panel,
 })
-local closeButton = UI.button("✕", nil, {
+local closeButton = UI.button("X", nil, {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -28, 0, 26),
 	Size = UDim2.fromOffset(44, 44),
@@ -1016,11 +1016,12 @@ local dragRoot = UI.screen("ElysiumEquipDrag", 95)
 local drag -- { kind = "pack" | "slot", entry =, slotId =, def =, start =, ghost =, moved = }
 local suppressClick = false
 
+-- pointer position in GUI space (AbsolutePosition does not count the top bar inset)
 local function screenPos(input)
 	if input.UserInputType == Enum.UserInputType.Touch then
-		return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
+		return Vector2.new(input.Position.X, input.Position.Y)
 	end
-	return UserInputService:GetMouseLocation()
+	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 end
 local function inside(gui, pos)
 	if not (gui and gui.Visible) then return false end
@@ -1324,7 +1325,14 @@ function setOpen(open)
 end
 
 closeButton.Activated:Connect(function() setOpen(false) end)
-dim.Activated:Connect(function() setOpen(false) end)
+dim.Activated:Connect(function()
+	-- only a click outside the panel closes it (clicks on the 3D figure reach the dim too)
+	local m = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local p, sz = panel.AbsolutePosition, panel.AbsoluteSize
+	local x, y = m.X, m.Y
+	if x >= p.X and x <= p.X + sz.X and y >= p.Y and y <= p.Y + sz.Y then return end
+	setOpen(false)
+end)
 
 ---------------------------------------------------------------------------
 -- Preview events (hover / pick a body region on the figure)
