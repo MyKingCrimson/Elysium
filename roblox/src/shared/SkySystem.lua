@@ -819,9 +819,9 @@ end
 -- The season's skybox. It changes at 06:00, under the dawn fog.
 local function applySeasonSkybox(season)
 	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
-	if not box or box.Side == "" then return end
-	skyObj.SkyboxBk, skyObj.SkyboxFt, skyObj.SkyboxLf, skyObj.SkyboxRt = box.Side, box.Side, box.Side, box.Side
-	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Down
+	if not box or box.Up == "" then return end
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf, box.Bk, box.Rt, box.Ft
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn
 end
 
 local function buildBodies()
