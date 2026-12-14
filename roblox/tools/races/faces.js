@@ -79,6 +79,9 @@ const BASE = [
   { id: 'Stern', name: 'Stern', grade: 'Common', eye: { w: 88, h: 36, lid: 0.16 }, brow: { tilt: 2, arch: -6, low: 12, thick: 1.3 }, mouth: { l: 5, r: 5, w: 0.95 }, lines: { furrow: 1, naso: 1 } },
   { id: 'Sly', name: 'Sly', grade: 'Common', eye: { w: 90, h: 38, tilt: 4, lid: 0.3 }, brow: { arch: 3, lift: { side: 1, by: 12 } }, mouth: { l: 2, r: -7 }, lines: { dimple: 0.5 } },
   { id: 'Weary', name: 'Weary', grade: 'Common', eye: { w: 86, h: 42, tilt: -5, lid: 0.14 }, brow: { tilt: -2.5, arch: 2 }, mouth: { l: 2, r: 2 }, lines: { bags: 1.3, crow: 1, naso: 0.6 } },
+  { id: 'Proud', name: 'Proud', grade: 'Common', eye: { w: 90, h: 38, tilt: 3, lid: 0.22 }, brow: { arch: 6, low: -2, len: 1.05 }, mouth: { l: 1, r: -3, w: 0.9 }, lines: {} },
+  { id: 'Wary', name: 'Wary', grade: 'Common', eye: { w: 86, h: 42, lid: 0.06 }, brow: { tilt: -1, arch: 3, low: 2 }, mouth: { l: 2, r: 2, w: 0.85 }, lines: {}, glance: 7 },
+  { id: 'Grim', name: 'Grim', grade: 'Common', eye: { w: 90, h: 34, lid: 0.18 }, brow: { tilt: 1, arch: -8, low: 8, thick: 1.15, len: 1.08 }, mouth: { l: 4, r: 4, w: 1.05 }, lines: { bags: 0.8, naso: 0.6 } },
   { id: 'Gentle', name: 'Gentle', grade: 'Common', eye: { w: 86, h: 46, tilt: 2 }, brow: { arch: 5, low: -4, thick: 0.8 }, mouth: { l: -3, r: -3, w: 0.95, full: 1.15 }, lines: {}, lashes: true },
   { id: 'Fierce', name: 'Fierce', grade: 'Masterwork', eye: { w: 98, h: 36, tilt: 9, lid: 0.1, lower: 0.22 }, brow: { tilt: 3, arch: 4, low: 12, thick: 1.2, len: 1.05 }, mouth: { grit: true, w: 0.95 }, lines: { furrow: 1, bags: 0.5 }, ink: 1.5, wing: true },
 ];
@@ -96,9 +99,17 @@ export const FACE_STYLES = [
   BASE.find((b) => b.id === 'Fierce'),
   special('Eclipse', 'Masterwork', 'Keen', { h: 44, w: 100 }, 'eclipse'), // dark iris with a corona
   special('Lotus', 'Masterwork', 'Gentle', { h: 54 }, 'lotus'), // six-petal flower pupils
+  special('Squint', 'Fine', 'Bright', {}, 'shut'), // the fox-eyed smile: eyes shut in arcs
+  special('Teary', 'Fine', 'Gentle', { h: 52 }, 'teary'), // wet, shining eyes
+  special('Cross', 'Superior', 'Keen', { h: 40 }, 'cross'), // cross-shaped pupils
+  special('Ghost', 'Superior', 'Weary', {}, 'ghost'), // the blind seer: pale, no pupil
+  special('Crowned', 'Mythic', 'Proud', { h: 46 }, 'crown'), // gold sunburst irises
+  special('Voidstar', 'Mythic', 'Stern', { h: 46 }, 'voidstar'), // black eyes, a star for a pupil
 ];
+const GRADE_ORDER = ['Common', 'Fine', 'Superior', 'Masterwork', 'Mythic'];
+FACE_STYLES.sort((a, b) => GRADE_ORDER.indexOf(a.grade) - GRADE_ORDER.indexOf(b.grade));
 // Chance of each grade when a face is rolled (split evenly between the styles of a grade)
-export const GRADE_WEIGHTS = { Common: 60, Fine: 25, Superior: 11, Masterwork: 4 };
+export const GRADE_WEIGHTS = { Common: 58, Fine: 25, Superior: 11, Masterwork: 5, Mythic: 1 };
 export const styleImageId = (st, L) => (L === 'Brows' || L === 'Mouth') && st.share ? st.share : st.id;
 export const styleOf = (id) => FACE_STYLES.find((s) => s.id === id) || FACE_STYLES[0];
 
@@ -136,8 +147,24 @@ const DARK = '#1e0f0a';
 
 function eyeWhites(c, r, side) {
   const g = eyeGeo(r, side), { x, y, w } = g, p = r.eyes.pupil;
-  if (p === 'hollow') {
+  if (p === 'hollow' || p === 'voidstar') {
     c.save(); almond(c, g); c.fillStyle = '#140d0d'; c.fill(); c.restore();
+    return;
+  }
+  if (p === 'shut') return;
+  if (p === 'crown') {
+    // gold sunburst irises, not dyed
+    c.save(); almond(c, g); c.fillStyle = '#f3eee6'; c.fill(); c.clip();
+    const ix = x - side * 3, iy = y - 1;
+    dot(c, ix, iy, 21, '#d9a83a'); c.save(); c.beginPath(); c.arc(ix, iy, 21, 0, Math.PI * 2); c.clip(); c.fillStyle = '#a8741e'; c.fillRect(ix - 21, iy - 21, 42, 18); c.restore();
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; line(c, [[ix + Math.cos(a) * 7, iy + Math.sin(a) * 7], [ix + Math.cos(a) * 18, iy + Math.sin(a) * 18]], 2.2, '#6a4410'); }
+    c.beginPath(); c.arc(ix, iy, 20, 0, Math.PI * 2); c.lineWidth = 2.5; c.strokeStyle = '#6a4410'; c.stroke();
+    dot(c, ix, iy, 6, '#3a2408');
+    c.restore();
+    return;
+  }
+  if (p === 'ghost') {
+    c.save(); almond(c, g); c.fillStyle = '#e8eef0'; c.fill(); c.restore();
     return;
   }
   if (p === 'mismatch' && side === 1) {
@@ -186,7 +213,7 @@ function eyeIris(c, r, side, dye) {
   const g = eyeGeo(r, side), { x, y } = g, p = r.eyes.pupil;
   const col = dye ? r.eyes.iris : '#ffffff';
   c.save(); almond(c, g); c.clip();
-  const ix = x - side * 3, iy = y - 1;
+  const ix = x - side * 3 + (r.style.glance || 0), iy = y - 1;
   if (p === 'glow') {
     const gr = c.createRadialGradient(ix, iy, 1, ix, iy, 30); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, shade(col, -0.3));
     c.fillStyle = gr; c.fillRect(x - 60, y - 40, 120, 80);
@@ -197,6 +224,17 @@ function eyeIris(c, r, side, dye) {
     // drawn in the Whites layer, which is not dyed
   } else if (p === 'mismatch' && side === 1) {
     // the undyed second eye is in the Whites layer
+  } else if (p === 'shut' || p === 'crown') {
+    // nothing: shut eyes have no iris, the crown eye is in the undyed Whites layer
+  } else if (p === 'teary') {
+    irisDisc(c, ix, iy, 22, col, 'round');
+  } else if (p === 'cross') {
+    irisDisc(c, ix, iy, 21, col, 'none');
+    c.fillStyle = INK; c.fillRect(ix - 2.5, iy - 13, 5, 26); c.fillRect(ix - 13, iy - 2.5, 26, 5);
+  } else if (p === 'ghost') {
+    c.beginPath(); c.arc(ix, iy, 18, 0, Math.PI * 2); c.lineWidth = 2.5; c.strokeStyle = rgba(col, 0.6); c.stroke();
+  } else if (p === 'voidstar') {
+    c.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 - Math.PI / 2, rr = k % 2 ? 4 : 16; c.lineTo(ix + Math.cos(a) * rr, iy + Math.sin(a) * rr); } c.closePath(); c.fillStyle = col; c.fill();
   } else if (p === 'glare') {
     irisDisc(c, ix, iy, 16, col, 'none'); dot(c, ix, iy, 5, INK);
   } else if (p === 'dull') {
@@ -235,13 +273,21 @@ function lashLine(c, g, side, k, wid, col) {
 
 function eyeShine(c, r, side) {
   const S = r.style, g = eyeGeo(r, side), { x, y, w, h } = g, ink = S.ink || 1;
-  const ix = x - side * 3, iy = y - 1, p = r.eyes.pupil;
+  if (r.eyes.pupil === 'shut') {
+    // a shut, smiling eye: one arched inked line with a flick, lashes at the outer end
+    taper(c, bez2([x - side * w * 0.5, y + 6], [x, y - h * 0.55], [x + side * w * 0.5, y + 2]), (u) => ink * (2 + 5 * Math.sin(Math.PI * u)), INK, -1, 24);
+    taper(c, bez2([x + side * w * 0.46, y + 2], [x + side * w * 0.56, y - 2], [x + side * w * 0.64, y - 10]), (u) => 3.5 * (1 - u), INK, -1, 8);
+    return;
+  }
+  const ix = x - side * 3 + (S.glance || 0), iy = y - 1, p = r.eyes.pupil;
   c.save(); almond(c, g); c.clip();
   if (p === 'glare') { c.fillStyle = rgba(INK, 0.72); c.fillRect(x - w, Math.min(g.u1[1], g.u2[1]) - 6, w * 2, (y - Math.min(g.u1[1], g.u2[1])) + 6); }
   // crisp highlights: one big, one small
   if (p === 'star') { star(c, ix - 6, iy - 6, 12, 3.4); star(c, ix + 9, iy + 8, 6, 2); }
   else if (p === 'pinpoint') dot(c, ix - 5, iy - 6, 2.4, '#ffffff');
   else if (p === 'glare') dot(c, ix - 4, iy + 4, 2.6, '#ffffff');
+  else if (p === 'teary') { c.beginPath(); c.ellipse(ix - 7, iy - 8, 7, 5.5, -0.5, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill(); dot(c, ix + 8, iy + 6, 3.4, '#ffffff'); dot(c, ix - 10, iy + 9, 2, '#ffffff'); c.fillStyle = 'rgba(190,225,240,0.55)'; c.fillRect(x - w, y + h * 0.18, w * 2, h); }
+  else if (p === 'ghost' || p === 'voidstar') { /* no shine */ }
   else if (p !== 'dull' && !(p === 'scar' && side === -1)) {
     c.beginPath(); c.ellipse(ix - 7, iy - 7, 5.5, 4.5, -0.5, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill();
     dot(c, ix + 8, iy + 7, 2.2, '#ffffff');
@@ -353,6 +399,41 @@ export function drawFaceLayer(c, r, L) { drawLayer(c, r, L, false); }
 export function drawHeadWrap(c, r) {
   c.fillStyle = r.skin; c.fillRect(0, 0, FW, FH);
   for (const L of LAYERS) drawLayer(c, r, L, true);
+  // extras, dyed: drawn on their own canvas and multiplied by their colour, as Decal.Color3 does
+  for (const ex of r.extras || []) {
+    const m = document.createElement('canvas'); m.width = FW; m.height = FH; drawExtra(m.getContext('2d'), ex.id);
+    const t = document.createElement('canvas'); t.width = FW; t.height = FH; const x = t.getContext('2d');
+    x.drawImage(m, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = ex.color; x.fillRect(0, 0, FW, FH);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); c.drawImage(t, 0, 0);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Face extras: scars, paint, tattoos and piercings a player picks freely (up to two), drawn
+// light so Decal.Color3 dyes them from EXTRA_COLORS. Same flat ink style as the faces.
+export const EXTRA_COLORS = [
+  { name: 'Natural', color: '#ffffff' }, { name: 'Ink', color: '#3a3438' }, { name: 'Ochre', color: '#b0563a' },
+  { name: 'Woad', color: '#4a6a9a' }, { name: 'Ash', color: '#d8d4cc' }, { name: 'Gold', color: '#d0a850' },
+];
+const SCAR = 'rgba(230,180,170,0.95)', SCAR_EDGE = 'rgba(150,90,84,0.8)';
+function scar(c, pts, wid) { const f = bez3(...pts); taper(c, f, (u) => wid * Math.sin(Math.PI * u), SCAR_EDGE, 1, 24); taper(c, f, (u) => wid * 0.5 * Math.sin(Math.PI * u), SCAR, 1, 24); }
+export const FACE_EXTRAS = [
+  { id: 'Freckles', name: 'Freckles', draw(c) { for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, k = Math.floor(i / 2), x = CX + sd * (26 + (k * 37) % 90), y = 352 + (k * 23) % 34; dot(c, x, y, 2 + (k % 3) * 0.5, 'rgba(200,170,150,0.9)'); } } },
+  { id: 'CheekScar', name: 'Cheek scar', draw(c) { scar(c, [[CX + 110, 340], [CX + 140, 380], [CX + 150, 420], [CX + 140, 470]], 9); } },
+  { id: 'LipScar', name: 'Lip scar', draw(c) { scar(c, [[CX - 30, 410], [CX - 24, 430], [CX - 20, 455], [CX - 26, 480]], 7); } },
+  { id: 'NoseScar', name: 'Nose scar', draw(c) { scar(c, [[CX - 70, 330], [CX - 20, 340], [CX + 20, 350], [CX + 70, 362]], 7); } },
+  { id: 'Bandage', name: 'Bandage', draw(c) { c.save(); c.translate(CX + 4, 352); c.rotate(-0.2); c.fillStyle = 'rgba(240,232,214,1)'; c.fillRect(-56, -12, 112, 24); c.strokeStyle = 'rgba(150,135,110,0.9)'; c.lineWidth = 2.5; c.strokeRect(-56, -12, 112, 24); for (const xx of [-30, 0, 30]) line(c, [[xx, -12], [xx, 12]], 1.4, 'rgba(150,135,110,0.7)'); c.restore(); } },
+  { id: 'EyeStripes', name: 'Eye stripes', draw(c) { for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) taper(c, bez2([CX + sd * (EYE_DX - 26 + i * 26), EYE_Y + 34], [CX + sd * (EYE_DX - 30 + i * 26), EYE_Y + 70], [CX + sd * (EYE_DX - 34 + i * 26), EYE_Y + 104]), (u) => 6 * (1 - u * 0.6), 'rgba(235,235,235,0.95)', sd, 12); } },
+  { id: 'WarPaint', name: 'War paint', draw(c) { const P = 'rgba(235,235,235,0.92)'; for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) taper(c, bez2([CX + sd * 70, 372 + i * 30], [CX + sd * 140, 352 + i * 30], [CX + sd * 215, 360 + i * 30]), (u) => 11 * Math.pow(1 - u, 0.7) + 1, P, sd, 18); taper(c, bez2([CX, 140], [CX + 2, 180], [CX, 226]), (u) => 13 * (1 - u) + 1, P, 1, 14); } },
+  { id: 'Tear', name: 'Tear tattoo', draw(c) { const x = CX - EYE_DX + 16, y = EYE_Y + 50; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 9, y + 16, x, y + 22); c.quadraticCurveTo(x - 9, y + 16, x, y); c.fillStyle = 'rgba(235,235,235,0.95)'; c.fill(); } },
+  { id: 'Runes', name: 'Cheek runes', draw(c) { const x = CX + 160, y = 360, w = 'rgba(235,235,235,0.95)'; line(c, [[x, y], [x, y + 50]], 3.5, w); line(c, [[x, y + 12], [x + 16, y]], 3.5, w); line(c, [[x + 30, y], [x + 30, y + 50]], 3.5, w); line(c, [[x + 30, y + 25], [x + 46, y + 10]], 3.5, w); line(c, [[x + 30, y + 25], [x + 46, y + 40]], 3.5, w); } },
+  { id: 'NoseRing', name: 'Nose ring', draw(c) { c.beginPath(); c.arc(CX - 14, 406, 9, -0.6, Math.PI + 0.2); c.lineWidth = 3.5; c.strokeStyle = 'rgba(240,240,240,1)'; c.stroke(); } },
+  { id: 'BrowRings', name: 'Brow rings', draw(c) { for (let i = 0; i < 2; i++) { c.beginPath(); c.arc(CX + EYE_DX + 44 + i * 12, EYE_Y - 66 + i * 4, 6, -1.2, Math.PI * 0.9); c.lineWidth = 3; c.strokeStyle = 'rgba(240,240,240,1)'; c.stroke(); } } },
+  { id: 'Mole', name: 'Beauty mark', draw(c) { dot(c, CX - 66, MOUTH_Y - 20, 4.5, 'rgba(120,90,80,1)'); } },
+];
+export function drawExtra(c, id) {
+  const e = FACE_EXTRAS.find((x) => x.id === id); if (!e) return;
+  c.save(); c.translate(...FACE_PIVOT); c.scale(FACE_SCALE, FACE_SCALE); c.translate(-FACE_PIVOT[0], -FACE_PIVOT[1]); e.draw(c); c.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -363,33 +444,32 @@ const DETAILS = {
     under(c, r) { for (const [x, y, rr] of [[-34, 352, 2.2], [-52, 360, 2.6], [-70, 354, 2], [-44, 372, 1.8], [-86, 366, 2.2], [34, 350, 2.2], [54, 358, 2.6], [72, 352, 2], [46, 372, 1.8], [88, 366, 2.2], [-8, 342, 1.6], [10, 344, 1.6]]) dot(c, CX + x, y + 8, rr, rgba('#6a3a22', 0.35)); },
   },
   Dwarf: {
-    // a drawn beard (dyed with the beard colour): full cheeks and chin, braided below the frame
+    // a drawn beard (dyed with the beard colour): one flat shape over cheeks and chin, a darker
+    // inner band and a few inked strands, the way decal faces draw hair
     under(c, r) {
-      const f = r.hair.color, fd = shade(f, -0.3), fl = shade(f, 0.25);
-      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      c.save();
-      c.beginPath(); c.moveTo(CX - 300, 300); c.quadraticCurveTo(CX - 260, 470, CX - 120, 600); c.lineTo(CX + 120, 600); c.quadraticCurveTo(CX + 260, 470, CX + 300, 300);
-      c.lineTo(CX + 250, 330); c.quadraticCurveTo(CX + 150, 395, CX + 70, 410); c.lineTo(CX - 70, 410); c.quadraticCurveTo(CX - 150, 395, CX - 250, 330); c.closePath();
-      c.fillStyle = rgba(f, 0.55); c.fill(); c.clip();
-      for (let i = 0; i < 900; i++) {
-        const x = CX - 300 + rnd() * 600, y = 300 + rnd() * 300, len = 18 + rnd() * 30, bend = (x - CX) / 300 * 8;
-        line(c, [[x, y], [x + bend + (rnd() - 0.5) * 6, y + len]], 1.4 + rnd() * 1.4, rgba(i % 3 === 0 ? fd : i % 3 === 1 ? f : fl, 0.85));
-      }
+      const f = r.hair.color, fd = shade(f, -0.28), ink = rgba(shade(f, -0.6), 0.85);
+      const outline = (k) => { c.beginPath(); c.moveTo(CX - 300 * k, 300); c.quadraticCurveTo(CX - 270 * k, 480, CX - 110 * k, 610); c.lineTo(CX + 110 * k, 610); c.quadraticCurveTo(CX + 270 * k, 480, CX + 300 * k, 300);
+        c.lineTo(CX + 250 * k, 330); c.quadraticCurveTo(CX + 150 * k, 398, CX + 60, 412); c.lineTo(CX - 60, 412); c.quadraticCurveTo(CX - 150 * k, 398, CX - 250 * k, 330); c.closePath(); };
+      outline(1); c.fillStyle = f; c.fill();
+      c.save(); outline(1); c.clip();
+      c.beginPath(); c.moveTo(CX - 200, 640); c.quadraticCurveTo(CX - 120, 480, CX - 40, 470); c.lineTo(CX + 40, 470); c.quadraticCurveTo(CX + 120, 480, CX + 200, 640); c.closePath(); c.fillStyle = fd; c.fill();
+      for (const [x0, y0, x1, y1] of [[-230, 360, -200, 470], [-160, 420, -140, 540], [-80, 470, -70, 590], [0, 480, 0, 610], [80, 470, 70, 590], [160, 420, 140, 540], [230, 360, 200, 470], [-270, 330, -250, 410], [270, 330, 250, 410]])
+        taper(c, bez2([CX + x0, y0], [CX + (x0 + x1) / 2 + 6, (y0 + y1) / 2], [CX + x1, y1]), (u) => 3 * Math.sin(Math.PI * u), ink, 1, 12);
       c.restore();
-      line(c, [[CX + 160, 230], [CX + 190, 330]], 3, rgba('#1e0f0a', 0.35));
+      outline(1); c.lineWidth = 3; c.strokeStyle = ink; c.stroke();
     },
-    // the moustache sits over the lip
+    // the moustache sits over the lip: two flat swept shapes
     over(c, r) {
-      const f = r.hair.color, fd = shade(f, -0.3);
-      let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      for (const s of [-1, 1]) for (let i = 0; i < 70; i++) {
-        const u = rnd(), x = CX + s * (8 + u * 70), y = 412 + u * 26 + rnd() * 8;
-        line(c, [[x, y], [x + s * (10 + rnd() * 10), y + 14 + rnd() * 10]], 1.6 + rnd(), rgba(i % 2 ? fd : f, 0.9));
+      const f = r.hair.color, ink = rgba(shade(f, -0.6), 0.85);
+      for (const s2 of [-1, 1]) {
+        c.beginPath(); c.moveTo(CX, 410); c.quadraticCurveTo(CX + s2 * 50, 404, CX + s2 * 86, 440); c.quadraticCurveTo(CX + s2 * 60, 438, CX + s2 * 40, 442); c.quadraticCurveTo(CX + s2 * 16, 440, CX, 428); c.closePath();
+        c.fillStyle = f; c.fill(); c.lineWidth = 2.5; c.strokeStyle = ink; c.stroke();
+        taper(c, bez2([CX + s2 * 14, 420], [CX + s2 * 40, 418], [CX + s2 * 66, 434]), (u) => 2 * Math.sin(Math.PI * u), ink, 1, 10);
       }
     },
   },
   HighElf: {
-    under(c, r) { softSpot(c, CX - EYE_DX, EYE_Y + 34, 40, 14, '#8a6ab0', 0.28); softSpot(c, CX + EYE_DX, EYE_Y + 34, 40, 14, '#8a6ab0', 0.28); },
+    under(c, r) { for (const s2 of [-1, 1]) taper(c, bez2([CX + s2 * (EYE_DX - 40), EYE_Y + 30], [CX + s2 * EYE_DX, EYE_Y + 44], [CX + s2 * (EYE_DX + 44), EYE_Y + 24]), (u) => 7 * Math.sin(Math.PI * u), 'rgba(138,106,176,0.4)', 1, 16); },
     over(c) {
       const G = '#c9a85c';
       for (const s of [-1, 1]) {
@@ -415,7 +495,7 @@ const DETAILS = {
     under(c, r) {
       const v = rgba('#6a5a7a', 0.5);
       for (const s of [-1, 1]) { const x = CX + s * 190; line(c, [[x, 220], [x - s * 10, 250], [x - s * 6, 270]], 1.6, v); line(c, [[x - s * 10, 250], [x - s * 26, 262]], 1.4, v); line(c, [[x - s * 4, 236], [x + s * 10, 246]], 1.2, v); }
-      softSpot(c, CX - EYE_DX, EYE_Y + 30, 44, 16, '#5e3a4a', 0.25); softSpot(c, CX + EYE_DX, EYE_Y + 30, 44, 16, '#5e3a4a', 0.25);
+      for (const s2 of [-1, 1]) taper(c, bez2([CX + s2 * (EYE_DX - 40), EYE_Y + 28], [CX + s2 * EYE_DX, EYE_Y + 42], [CX + s2 * (EYE_DX + 44), EYE_Y + 22]), (u) => 6 * Math.sin(Math.PI * u), 'rgba(94,58,74,0.4)', 1, 16);
     },
     over(c) {
       dot(c, CX + 70, MOUTH_Y - 18, 3.5, '#3a2226');
@@ -425,16 +505,20 @@ const DETAILS = {
   },
   Werewolf: {
     under(c, r) {
-      const f = r.hair.color, fd = shade(f, -0.25);
-      // fur along the cheeks and jaw, wrapping to the sides
-      for (const s of [-1, 1]) for (let i = 0; i < 70; i++) {
-        const y = 230 + i * 4.2, x0 = CX + s * (300 + Math.sin(i) * 8), len = 40 + (i % 5) * 14 + (y > 380 ? 40 : 0);
-        line(c, [[x0, y], [x0 - s * len, y + 10]], 4, i % 3 ? f : fd);
+      const f = r.hair.color, fd = shade(f, -0.3), ink = rgba(shade(f, -0.65), 0.85);
+      // fur along the cheeks and jaw: flat jagged tufts that wrap to the sides
+      for (const s2 of [-1, 1]) {
+        c.beginPath(); c.moveTo(CX + s2 * 420, 200);
+        const pts = []; for (let i = 0; i <= 9; i++) { const y = 230 + i * 38; pts.push([CX + s2 * (250 - (i % 2 ? 0 : 46) - (y > 420 ? (y - 420) * 0.5 : 0)), y]); }
+        for (const pt of pts) c.lineTo(...pt);
+        c.lineTo(CX + s2 * 420, 640); c.closePath(); c.fillStyle = f; c.fill(); c.lineWidth = 2.5; c.strokeStyle = ink; c.stroke();
+        for (let i = 0; i < 4; i++) taper(c, bez2([CX + s2 * (300 + i * 14), 260 + i * 70], [CX + s2 * (286 + i * 14), 290 + i * 70], [CX + s2 * (270 + i * 14), 300 + i * 70]), (u) => 2.4 * Math.sin(Math.PI * u), ink, 1, 10);
       }
-      for (const s of [-1, 1]) softSpot(c, CX + s * EYE_DX, EYE_Y - 6, 70, 46, fd, 0.35);
-      softSpot(c, CX + 4, 384, 18, 14, '#2a1a14', 0.55);
+      // a darker mask over the brow ridge and a dark nose tip
+      for (const s2 of [-1, 1]) { c.beginPath(); c.ellipse(CX + s2 * EYE_DX, EYE_Y - 34, 70, 30, s2 * 0.15, 0, Math.PI * 2); c.fillStyle = rgba(fd, 0.55); c.fill(); }
+      c.beginPath(); c.moveTo(CX - 16, 384); c.quadraticCurveTo(CX, 376, CX + 16, 384); c.quadraticCurveTo(CX, 404, CX - 16, 384); c.fillStyle = '#2a1a14'; c.fill();
     },
-    over(c) { for (let i = 0; i < 3; i++) line(c, [[CX + 70 + i * 16, 330], [CX + 108 + i * 16, 400]], 3, 'rgba(110,50,40,0.65)'); },
+    over(c) { for (let i = 0; i < 3; i++) taper(c, bez2([CX + 70 + i * 16, 330], [CX + 92 + i * 16, 360], [CX + 108 + i * 16, 400]), (u) => 3.4 * Math.sin(Math.PI * u), 'rgba(110,50,40,0.75)', 1, 12); },
   },
   Tiefling: {
     over(c, r) {
@@ -445,7 +529,6 @@ const DETAILS = {
         dot(c, x, EYE_Y + 104, 3, m);
       }
       line(c, [[CX - 14, 498], [CX, 520], [CX + 14, 498]], 3.5, m);
-      for (const s of [-1, 1]) softSpot(c, CX + s * EYE_DX, EYE_Y, 44, 30, '#e0b85a', 0.18);
     },
   },
   Orc: {
@@ -453,7 +536,6 @@ const DETAILS = {
       const p = '#6a2620';
       c.fillStyle = rgba(p, 0.85); c.fillRect(CX - 190, EYE_Y - 22, 380, 34);
       for (let x = -186; x <= 186; x += 14) { dot(c, CX + x, EYE_Y - 30, 3, rgba(p, 0.85)); dot(c, CX + x + 7, EYE_Y + 20, 3, rgba(p, 0.85)); }
-      softSpot(c, CX, EYE_Y - 58, 170, 30, '#1e0f0a', 0.25);
     },
     over(c, r) { line(c, [[CX + 82, 200], [CX + 120, 300]], 4, rgba('#fffaf0', 0.4)); line(c, [[CX + 90, 222], [CX + 104, 216]], 2, rgba('#fffaf0', 0.4)); line(c, [[CX + 100, 250], [CX + 114, 244]], 2, rgba('#fffaf0', 0.4)); },
   },
@@ -474,7 +556,7 @@ const DETAILS = {
   },
   Vanir: {
     under(c, r) {
-      for (const [x, y, rx] of [[-170, 220, 70], [190, 180, 80], [-210, 420, 60], [230, 400, 70], [0, 120, 90], [-420, 320, 90], [420, 300, 90]]) softSpot(c, CX + x, y, rx, rx * 0.7, '#fffaf0', 0.22);
+      for (const [x, y, rx] of [[-170, 220, 54], [190, 180, 60], [-210, 430, 44], [230, 410, 50], [0, 120, 70], [-420, 320, 70], [420, 300, 70]]) { c.beginPath(); c.ellipse(CX + x, y, rx, rx * 0.62, (x % 7) * 0.2, 0, Math.PI * 2); c.fillStyle = 'rgba(255,250,240,0.16)'; c.fill(); }
       const G = '#8a9a4a';
       const vein = (x, y, a, len, d) => { if (d > 3 || len < 8) return; const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; line(c, [[x, y], [x2, y2]], 3.2 - d * 0.7, rgba(G, 0.85)); vein(x2, y2, a - 0.5, len * 0.62, d + 1); vein(x2, y2, a + 0.45, len * 0.6, d + 1); };
       vein(CX - 230, 340, -1.2, 60, 0); vein(CX + 230, 340, -1.95, 60, 0); vein(CX - 120, 420, -0.4, 34, 1); vein(CX + 120, 420, -2.7, 34, 1);

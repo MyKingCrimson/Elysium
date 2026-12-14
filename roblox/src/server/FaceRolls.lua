@@ -1,7 +1,7 @@
 --!strict
 -- Elysium: face style rolls for character creation (server). Faces are rolled, never picked.
 -- Depends on: RaceBodies (FaceStyles, GradeWeights, rollFace, CFG.FaceRerolls). Makes ReplicatedStorage.FaceRollRemote.
--- API: FaceRolls.take(player) -> face index for a new character (EquipmentService.newCharacter).
+-- API: FaceRolls.take(player) -> face style id for a new character (EquipmentService.newCharacter).
 --
 -- The client asks through FaceRollRemote: "Get" shows the player's current roll (the first is
 -- free), "Reroll" spends one of CFG.FaceRerolls. Making a character takes the roll and the
@@ -19,7 +19,7 @@ FaceRolls.CFG = {
 }
 local CFG = FaceRolls.CFG
 
-type Pending = { face: number, left: number, at: number }
+type Pending = { face: string, left: number, at: number }
 local pending: { [Player]: Pending } = {}
 local rng = Random.new()
 
@@ -37,7 +37,7 @@ local function get(player: Player): Pending
 end
 
 -- The face for a character being made now; clears the roll so the next character rolls again
-function FaceRolls.take(player: Player?): number
+function FaceRolls.take(player: Player?): string
 	if not player then return RACEBODY.rollFace(rng) end
 	local face = get(player).face
 	pending[player] = nil

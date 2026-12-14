@@ -3,7 +3,7 @@
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName, styleImageId, GRADE_WEIGHTS } from './faces.js';
+import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName, styleImageId, GRADE_WEIGHTS, FACE_EXTRAS, EXTRA_COLORS, drawExtra } from './faces.js';
 import { RACE_PARTS, buildShape } from './parts.js';
 import { RACES, painterRace } from './races.js';
 
@@ -90,7 +90,10 @@ function shapeMeshes(race, shape) {
   return out;
 }
 
-const result = { crop: CROP, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, grade: s.grade, eyes: s.eyes, share: s.share })), gradeWeights: GRADE_WEIGHTS };
+// face extras: one image each, Extra_<id>, dyed in game
+for (const e of FACE_EXTRAS) { const w = document.createElement('canvas'); w.width = FW; w.height = FH; drawExtra(w.getContext('2d'), e.id); styleImages.push({ name: `Extra_${e.id}`, png: crop(w) }); }
+
+const result = { crop: CROP, extras: FACE_EXTRAS.map((e) => ({ id: e.id, name: e.name })), extraColors: EXTRA_COLORS, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, grade: s.grade, eyes: s.eyes, share: s.share })), gradeWeights: GRADE_WEIGHTS };
 for (const r of RACES) {
   const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
   result.races.push({ id: r.id, faces: faceLayers(r), slots });

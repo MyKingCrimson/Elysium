@@ -125,7 +125,7 @@ export function painterRace(r, opts = {}) {
   const style = styleOf(opts.face || r.look.face);
   const pick = (pal, i) => (pal[(i || 1) - 1] || pal[0]).color;
   return {
-    id: r.id, style, mouth: r.mouth, lip: r.lip, blush: r.blush, blushA: r.blushA,
+    id: r.id, style, extras: opts.extras || [], mouth: r.mouth, lip: r.lip, blush: r.blush, blushA: r.blushA,
     skin: pick(r.skins, opts.skin ?? r.look.skin),
     eyes: { ...r.eyes, pupil: style.eyes || r.eyes.pupil, iris: pick(r.eyePalette, opts.eye) },
     brow: { ...r.brow, color: pick(r.browPalette, opts.brow) },

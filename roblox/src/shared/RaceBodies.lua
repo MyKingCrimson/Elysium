@@ -3,7 +3,7 @@
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
 --   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
 -- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
---   FaceStyles, CFG.
+--   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
@@ -33,7 +33,8 @@ RaceBodies.CFG = {
 	FacePrefix = "ElysiumFace_", -- face decals on the head are named this plus the layer
 	HeadRefHeight = 1.2, -- head height the part meshes were made for
 	-- order of the face decals, bottom to top (ZIndex)
-	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver" },
+	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver", "Extra1", "Extra2" },
+	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -63,6 +64,12 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, eyes?, share? }
 RaceBodies.GradeWeights = DATA.GradeWeights :: { [string]: number } -- roll weight per grade
+RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name }, picked freely
+RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
+RaceBodies.FaceById = {} :: { [string]: any }
+for _, st in ipairs(RaceBodies.FaceStyles) do RaceBodies.FaceById[st.id] = st end
+local extraIds: { [string]: boolean } = {}
+for _, e in ipairs(RaceBodies.FaceExtras) do extraIds[e.id] = true end
 RaceBodies.Races = {} :: { [string]: any }
 for id, r in pairs(DATA.Races) do
 	local view = table.clone(r)
@@ -92,7 +99,8 @@ end
 ---------------------------------------------------------------------------
 -- Look: what the player chose, saved on the character. Ids and numbers only.
 --   skin, eye, brow, mark, part: palette indices (1 = default)
---   face: face style index into FaceStyles; only the server sets it (rollFace)
+--   face: face style id (saved by id, so new styles never shift old saves); only the server
+--     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
 --   marks: false hides the markings; body: body type index
 --   parts: shape index per race-part slot (0 = off, only for optional slots)
 --   hideHair: helmet rule override (EquipmentService)
@@ -103,11 +111,8 @@ local function index(v: any, max: number, default: number, allowZero: boolean?):
 	return default
 end
 
-local function defaultFace(r: any): number
-	for i, st in ipairs(RaceBodies.FaceStyles) do
-		if st.id == r.face then return i end
-	end
-	return 1
+local function defaultFace(r: any): string
+	return RaceBodies.FaceById[r.face] and r.face or RaceBodies.FaceStyles[1].id
 end
 
 -- trusted: true for looks the server stored or rolled itself. A client's face is never trusted:
@@ -115,7 +120,7 @@ end
 function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): any
 	local r = RaceBodies.get(raceId)
 	local raw = type(look) == "table" and look or {}
-	local face = trusted and index(raw.face, #RaceBodies.FaceStyles, defaultFace(r)) or defaultFace(r)
+	local face = (trusted and type(raw.face) == "string" and RaceBodies.FaceById[raw.face]) and raw.face or defaultFace(r)
 	local out: any = {
 		face = face,
 		skin = index(raw.skin, #r.skins, 1),
@@ -132,28 +137,37 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
+	out.extras = {}
+	if type(raw.extras) == "table" then
+		for i = 1, CFG.MaxExtras do
+			local e = raw.extras[i]
+			if type(e) == "table" and type(e.id) == "string" and extraIds[e.id] then
+				table.insert(out.extras, { id = e.id, color = index(e.color, #RaceBodies.ExtraColors, 1) })
+			end
+		end
+	end
 	return out
 end
 
 -- Server only: roll a face style. Each grade has a weight (GradeWeights), split evenly between
--- the styles of that grade. rng: a Random (tests pass their own). Returns a FaceStyles index.
-function RaceBodies.rollFace(rng: Random?): number
+-- the styles of that grade. rng: a Random (tests pass their own). Returns a face style id.
+function RaceBodies.rollFace(rng: Random?): string
 	local roll = rng or Random.new()
 	local total = 0
-	local byGrade: { [string]: { number } } = {}
-	for i, st in ipairs(RaceBodies.FaceStyles) do
+	local byGrade: { [string]: { string } } = {}
+	for _, st in ipairs(RaceBodies.FaceStyles) do
 		if not byGrade[st.grade] then
 			byGrade[st.grade] = {}
 			total += RaceBodies.GradeWeights[st.grade] or 0
 		end
-		table.insert(byGrade[st.grade], i)
+		table.insert(byGrade[st.grade], st.id)
 	end
 	local at = roll:NextNumber() * total
 	for grade, list in pairs(byGrade) do
 		at -= RaceBodies.GradeWeights[grade] or 0
 		if at < 0 then return list[roll:NextInteger(1, #list)] end
 	end
-	return 1
+	return RaceBodies.FaceStyles[1].id
 end
 
 ---------------------------------------------------------------------------
@@ -263,7 +277,7 @@ end
 -- Special eyes replace the people's pupil; brows and mouth may be the base style's (share).
 local function imageName(f: any, l: any): string
 	if not f.style then return f.name end
-	local st = RaceBodies.FaceStyles[l.face]
+	local st = RaceBodies.FaceById[l.face]
 	local name = f.name
 	if st.eyes and f.layer == "Iris" then name = "Iris_" .. st.eyes end
 	if st.eyes and f.layer == "Whites" then name = "Whites" end
@@ -273,7 +287,7 @@ end
 
 -- the layers a look shows: eye whites of a people without them only come with special eyes
 local function shown(f: any, l: any): boolean
-	if f.eyesOnly and not RaceBodies.FaceStyles[l.face].eyes then return false end
+	if f.eyesOnly and not RaceBodies.FaceById[l.face].eyes then return false end
 	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
 	return not (isMark and l.marks == false)
 end
@@ -281,6 +295,9 @@ end
 local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
 		if shown(f, l) and (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
+	end
+	for _, e in ipairs(l.extras or {}) do
+		if (IDS.Faces["Extra_" .. e.id] or 0) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
@@ -296,6 +313,19 @@ local function faceDecals(head: BasePart, r: any, l: any)
 			d.ZIndex = table.find(CFG.FaceOrder, f.layer) or 1
 			d.Parent = head
 		end
+	end
+end
+
+-- the picked extras: one Decal each, above the face, dyed from ExtraColors
+local function extraDecals(head: BasePart, l: any)
+	for i, e in ipairs(l.extras or {}) do
+		local d = Instance.new("Decal")
+		d.Name = CFG.FacePrefix .. "Extra" .. i
+		d.Face = Enum.NormalId.Front
+		d.Texture = "rbxassetid://" .. tostring(IDS.Faces["Extra_" .. e.id])
+		d.Color3 = (RaceBodies.ExtraColors[e.color] or RaceBodies.ExtraColors[1]).color
+		d.ZIndex = table.find(CFG.FaceOrder, "Extra" .. i) or #CFG.FaceOrder
+		d.Parent = head
 	end
 end
 
@@ -391,6 +421,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	clearFace(head, char)
 	if hasImages(r, l) then
 		faceDecals(head, r, l)
+		extraDecals(head, l)
 	else
 		fallbackFace(char, head, r, l)
 	end

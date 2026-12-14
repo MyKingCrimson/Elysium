@@ -118,7 +118,7 @@ module("RaceBodies", [=[
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
 --   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
 -- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
---   FaceStyles, CFG.
+--   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
@@ -148,7 +148,8 @@ RaceBodies.CFG = {
 	FacePrefix = "ElysiumFace_", -- face decals on the head are named this plus the layer
 	HeadRefHeight = 1.2, -- head height the part meshes were made for
 	-- order of the face decals, bottom to top (ZIndex)
-	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver" },
+	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver", "Extra1", "Extra2" },
+	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -178,6 +179,12 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, eyes?, share? }
 RaceBodies.GradeWeights = DATA.GradeWeights :: { [string]: number } -- roll weight per grade
+RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name }, picked freely
+RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
+RaceBodies.FaceById = {} :: { [string]: any }
+for _, st in ipairs(RaceBodies.FaceStyles) do RaceBodies.FaceById[st.id] = st end
+local extraIds: { [string]: boolean } = {}
+for _, e in ipairs(RaceBodies.FaceExtras) do extraIds[e.id] = true end
 RaceBodies.Races = {} :: { [string]: any }
 for id, r in pairs(DATA.Races) do
 	local view = table.clone(r)
@@ -207,7 +214,8 @@ end
 ---------------------------------------------------------------------------
 -- Look: what the player chose, saved on the character. Ids and numbers only.
 --   skin, eye, brow, mark, part: palette indices (1 = default)
---   face: face style index into FaceStyles; only the server sets it (rollFace)
+--   face: face style id (saved by id, so new styles never shift old saves); only the server
+--     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
 --   marks: false hides the markings; body: body type index
 --   parts: shape index per race-part slot (0 = off, only for optional slots)
 --   hideHair: helmet rule override (EquipmentService)
@@ -218,11 +226,8 @@ local function index(v: any, max: number, default: number, allowZero: boolean?):
 	return default
 end
 
-local function defaultFace(r: any): number
-	for i, st in ipairs(RaceBodies.FaceStyles) do
-		if st.id == r.face then return i end
-	end
-	return 1
+local function defaultFace(r: any): string
+	return RaceBodies.FaceById[r.face] and r.face or RaceBodies.FaceStyles[1].id
 end
 
 -- trusted: true for looks the server stored or rolled itself. A client's face is never trusted:
@@ -230,7 +235,7 @@ end
 function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): any
 	local r = RaceBodies.get(raceId)
 	local raw = type(look) == "table" and look or {}
-	local face = trusted and index(raw.face, #RaceBodies.FaceStyles, defaultFace(r)) or defaultFace(r)
+	local face = (trusted and type(raw.face) == "string" and RaceBodies.FaceById[raw.face]) and raw.face or defaultFace(r)
 	local out: any = {
 		face = face,
 		skin = index(raw.skin, #r.skins, 1),
@@ -247,28 +252,37 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
+	out.extras = {}
+	if type(raw.extras) == "table" then
+		for i = 1, CFG.MaxExtras do
+			local e = raw.extras[i]
+			if type(e) == "table" and type(e.id) == "string" and extraIds[e.id] then
+				table.insert(out.extras, { id = e.id, color = index(e.color, #RaceBodies.ExtraColors, 1) })
+			end
+		end
+	end
 	return out
 end
 
 -- Server only: roll a face style. Each grade has a weight (GradeWeights), split evenly between
--- the styles of that grade. rng: a Random (tests pass their own). Returns a FaceStyles index.
-function RaceBodies.rollFace(rng: Random?): number
+-- the styles of that grade. rng: a Random (tests pass their own). Returns a face style id.
+function RaceBodies.rollFace(rng: Random?): string
 	local roll = rng or Random.new()
 	local total = 0
-	local byGrade: { [string]: { number } } = {}
-	for i, st in ipairs(RaceBodies.FaceStyles) do
+	local byGrade: { [string]: { string } } = {}
+	for _, st in ipairs(RaceBodies.FaceStyles) do
 		if not byGrade[st.grade] then
 			byGrade[st.grade] = {}
 			total += RaceBodies.GradeWeights[st.grade] or 0
 		end
-		table.insert(byGrade[st.grade], i)
+		table.insert(byGrade[st.grade], st.id)
 	end
 	local at = roll:NextNumber() * total
 	for grade, list in pairs(byGrade) do
 		at -= RaceBodies.GradeWeights[grade] or 0
 		if at < 0 then return list[roll:NextInteger(1, #list)] end
 	end
-	return 1
+	return RaceBodies.FaceStyles[1].id
 end
 
 ---------------------------------------------------------------------------
@@ -378,7 +392,7 @@ end
 -- Special eyes replace the people's pupil; brows and mouth may be the base style's (share).
 local function imageName(f: any, l: any): string
 	if not f.style then return f.name end
-	local st = RaceBodies.FaceStyles[l.face]
+	local st = RaceBodies.FaceById[l.face]
 	local name = f.name
 	if st.eyes and f.layer == "Iris" then name = "Iris_" .. st.eyes end
 	if st.eyes and f.layer == "Whites" then name = "Whites" end
@@ -388,7 +402,7 @@ end
 
 -- the layers a look shows: eye whites of a people without them only come with special eyes
 local function shown(f: any, l: any): boolean
-	if f.eyesOnly and not RaceBodies.FaceStyles[l.face].eyes then return false end
+	if f.eyesOnly and not RaceBodies.FaceById[l.face].eyes then return false end
 	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
 	return not (isMark and l.marks == false)
 end
@@ -396,6 +410,9 @@ end
 local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
 		if shown(f, l) and (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
+	end
+	for _, e in ipairs(l.extras or {}) do
+		if (IDS.Faces["Extra_" .. e.id] or 0) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
@@ -411,6 +428,19 @@ local function faceDecals(head: BasePart, r: any, l: any)
 			d.ZIndex = table.find(CFG.FaceOrder, f.layer) or 1
 			d.Parent = head
 		end
+	end
+end
+
+-- the picked extras: one Decal each, above the face, dyed from ExtraColors
+local function extraDecals(head: BasePart, l: any)
+	for i, e in ipairs(l.extras or {}) do
+		local d = Instance.new("Decal")
+		d.Name = CFG.FacePrefix .. "Extra" .. i
+		d.Face = Enum.NormalId.Front
+		d.Texture = "rbxassetid://" .. tostring(IDS.Faces["Extra_" .. e.id])
+		d.Color3 = (RaceBodies.ExtraColors[e.color] or RaceBodies.ExtraColors[1]).color
+		d.ZIndex = table.find(CFG.FaceOrder, "Extra" .. i) or #CFG.FaceOrder
+		d.Parent = head
 	end
 end
 
@@ -506,6 +536,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	clearFace(head, char)
 	if hasImages(r, l) then
 		faceDecals(head, r, l)
+		extraDecals(head, l)
 	else
 		fallbackFace(char, head, r, l)
 	end
@@ -521,6 +552,7 @@ module("RaceLookData", [=[
 -- Faces: one Decal per layer, image id from RaceAssetIds by name; a layer with style = true names a
 -- shared face style image, Face_<style id>_<name>. FaceStyles: the faces a character can roll (grade
 -- = how rare; eyes = special eyes replacing the pupil; share = style whose brows and mouth it uses).
+-- FaceExtras: picked extras (scars, paint, piercings), image Extra_<id>, dyed from ExtraColors.
 -- Parts: MeshParts named as the
 -- mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a 1.2-stud head (Head anchor)
 -- or from the back of the waist (Waist anchor), Roblox axes. Face crop: 720 wrap px.
@@ -535,20 +567,51 @@ return {
 		{ id = "Stern", name = "Stern", grade = "Common" },
 		{ id = "Sly", name = "Sly", grade = "Common" },
 		{ id = "Weary", name = "Weary", grade = "Common" },
+		{ id = "Proud", name = "Proud", grade = "Common" },
+		{ id = "Wary", name = "Wary", grade = "Common" },
+		{ id = "Grim", name = "Grim", grade = "Common" },
 		{ id = "Gentle", name = "Gentle", grade = "Common" },
 		{ id = "Glare", name = "Glare", grade = "Fine", eyes = "glare", share = "Keen" },
 		{ id = "Sleepless", name = "Sleepless", grade = "Fine", eyes = "dull", share = "Hooded" },
 		{ id = "Mismatched", name = "Mismatched", grade = "Fine", eyes = "mismatch", share = "Steady" },
 		{ id = "Scarred", name = "Scarred", grade = "Fine", eyes = "scar", share = "Stern" },
+		{ id = "Squint", name = "Squint", grade = "Fine", eyes = "shut", share = "Bright" },
+		{ id = "Teary", name = "Teary", grade = "Fine", eyes = "teary", share = "Gentle" },
 		{ id = "Starstruck", name = "Starstruck", grade = "Superior", eyes = "star", share = "Bright" },
 		{ id = "Pinpoint", name = "Pinpoint", grade = "Superior", eyes = "pinpoint", share = "Bright" },
 		{ id = "Spiral", name = "Spiral", grade = "Superior", eyes = "spiral", share = "Steady" },
 		{ id = "Hollow", name = "Hollow", grade = "Superior", eyes = "hollow", share = "Stern" },
+		{ id = "Cross", name = "Cross", grade = "Superior", eyes = "cross", share = "Keen" },
+		{ id = "Ghost", name = "Ghost", grade = "Superior", eyes = "ghost", share = "Weary" },
 		{ id = "Fierce", name = "Fierce", grade = "Masterwork" },
 		{ id = "Eclipse", name = "Eclipse", grade = "Masterwork", eyes = "eclipse", share = "Keen" },
 		{ id = "Lotus", name = "Lotus", grade = "Masterwork", eyes = "lotus", share = "Gentle" },
+		{ id = "Crowned", name = "Crowned", grade = "Mythic", eyes = "crown", share = "Proud" },
+		{ id = "Voidstar", name = "Voidstar", grade = "Mythic", eyes = "voidstar", share = "Stern" },
 	},
-	GradeWeights = { Common = 60, Fine = 25, Superior = 11, Masterwork = 4 },
+	GradeWeights = { Common = 58, Fine = 25, Superior = 11, Masterwork = 5, Mythic = 1 },
+	FaceExtras = {
+		{ id = "Freckles", name = "Freckles" },
+		{ id = "CheekScar", name = "Cheek scar" },
+		{ id = "LipScar", name = "Lip scar" },
+		{ id = "NoseScar", name = "Nose scar" },
+		{ id = "Bandage", name = "Bandage" },
+		{ id = "EyeStripes", name = "Eye stripes" },
+		{ id = "WarPaint", name = "War paint" },
+		{ id = "Tear", name = "Tear tattoo" },
+		{ id = "Runes", name = "Cheek runes" },
+		{ id = "NoseRing", name = "Nose ring" },
+		{ id = "BrowRings", name = "Brow rings" },
+		{ id = "Mole", name = "Beauty mark" },
+	},
+	ExtraColors = {
+		{ name = "Natural", color = Color3.fromHex("#ffffff") },
+		{ name = "Ink", color = Color3.fromHex("#3a3438") },
+		{ name = "Ochre", color = Color3.fromHex("#b0563a") },
+		{ name = "Woad", color = Color3.fromHex("#4a6a9a") },
+		{ name = "Ash", color = Color3.fromHex("#d8d4cc") },
+		{ name = "Gold", color = Color3.fromHex("#d0a850") },
+	},
 	Races = {
 		Human = {
 			build = "Medium height, even build",
@@ -1183,6 +1246,21 @@ return {
 		["Face_Weary_Iris_round"] = 0,
 		["Face_Weary_Shine"] = 0,
 		["Face_Weary_Mouth"] = 0,
+		["Face_Proud_Brows"] = 0,
+		["Face_Proud_Whites"] = 0,
+		["Face_Proud_Iris_round"] = 0,
+		["Face_Proud_Shine"] = 0,
+		["Face_Proud_Mouth"] = 0,
+		["Face_Wary_Brows"] = 0,
+		["Face_Wary_Whites"] = 0,
+		["Face_Wary_Iris_round"] = 0,
+		["Face_Wary_Shine"] = 0,
+		["Face_Wary_Mouth"] = 0,
+		["Face_Grim_Brows"] = 0,
+		["Face_Grim_Whites"] = 0,
+		["Face_Grim_Iris_round"] = 0,
+		["Face_Grim_Shine"] = 0,
+		["Face_Grim_Mouth"] = 0,
 		["Face_Gentle_Brows"] = 0,
 		["Face_Gentle_Whites"] = 0,
 		["Face_Gentle_Iris_round"] = 0,
@@ -1200,6 +1278,12 @@ return {
 		["Face_Scarred_Whites"] = 0,
 		["Face_Scarred_Iris_scar"] = 0,
 		["Face_Scarred_Shine"] = 0,
+		["Face_Squint_Whites"] = 0,
+		["Face_Squint_Iris_shut"] = 0,
+		["Face_Squint_Shine"] = 0,
+		["Face_Teary_Whites"] = 0,
+		["Face_Teary_Iris_teary"] = 0,
+		["Face_Teary_Shine"] = 0,
 		["Face_Starstruck_Whites"] = 0,
 		["Face_Starstruck_Iris_star"] = 0,
 		["Face_Starstruck_Shine"] = 0,
@@ -1212,6 +1296,12 @@ return {
 		["Face_Hollow_Whites"] = 0,
 		["Face_Hollow_Iris_hollow"] = 0,
 		["Face_Hollow_Shine"] = 0,
+		["Face_Cross_Whites"] = 0,
+		["Face_Cross_Iris_cross"] = 0,
+		["Face_Cross_Shine"] = 0,
+		["Face_Ghost_Whites"] = 0,
+		["Face_Ghost_Iris_ghost"] = 0,
+		["Face_Ghost_Shine"] = 0,
 		["Face_Fierce_Brows"] = 0,
 		["Face_Fierce_Whites"] = 0,
 		["Face_Fierce_Iris_round"] = 0,
@@ -1223,6 +1313,12 @@ return {
 		["Face_Lotus_Whites"] = 0,
 		["Face_Lotus_Iris_lotus"] = 0,
 		["Face_Lotus_Shine"] = 0,
+		["Face_Crowned_Whites"] = 0,
+		["Face_Crowned_Iris_crown"] = 0,
+		["Face_Crowned_Shine"] = 0,
+		["Face_Voidstar_Whites"] = 0,
+		["Face_Voidstar_Iris_voidstar"] = 0,
+		["Face_Voidstar_Shine"] = 0,
 		["Face_Steady_BrowsThick"] = 0,
 		["Face_Keen_BrowsThick"] = 0,
 		["Face_Hooded_BrowsThick"] = 0,
@@ -1230,6 +1326,9 @@ return {
 		["Face_Stern_BrowsThick"] = 0,
 		["Face_Sly_BrowsThick"] = 0,
 		["Face_Weary_BrowsThick"] = 0,
+		["Face_Proud_BrowsThick"] = 0,
+		["Face_Wary_BrowsThick"] = 0,
+		["Face_Grim_BrowsThick"] = 0,
 		["Face_Gentle_BrowsThick"] = 0,
 		["Face_Fierce_BrowsThick"] = 0,
 		["Face_Steady_Iris_slit"] = 0,
@@ -1239,6 +1338,9 @@ return {
 		["Face_Stern_Iris_slit"] = 0,
 		["Face_Sly_Iris_slit"] = 0,
 		["Face_Weary_Iris_slit"] = 0,
+		["Face_Proud_Iris_slit"] = 0,
+		["Face_Wary_Iris_slit"] = 0,
+		["Face_Grim_Iris_slit"] = 0,
 		["Face_Gentle_Iris_slit"] = 0,
 		["Face_Fierce_Iris_slit"] = 0,
 		["Face_Steady_Iris_glow"] = 0,
@@ -1248,6 +1350,9 @@ return {
 		["Face_Stern_Iris_glow"] = 0,
 		["Face_Sly_Iris_glow"] = 0,
 		["Face_Weary_Iris_glow"] = 0,
+		["Face_Proud_Iris_glow"] = 0,
+		["Face_Wary_Iris_glow"] = 0,
+		["Face_Grim_Iris_glow"] = 0,
 		["Face_Gentle_Iris_glow"] = 0,
 		["Face_Fierce_Iris_glow"] = 0,
 		["Face_Steady_Iris_none"] = 0,
@@ -1257,6 +1362,9 @@ return {
 		["Face_Stern_Iris_none"] = 0,
 		["Face_Sly_Iris_none"] = 0,
 		["Face_Weary_Iris_none"] = 0,
+		["Face_Proud_Iris_none"] = 0,
+		["Face_Wary_Iris_none"] = 0,
+		["Face_Grim_Iris_none"] = 0,
 		["Face_Gentle_Iris_none"] = 0,
 		["Face_Fierce_Iris_none"] = 0,
 		["Face_Steady_Whites_rune"] = 0,
@@ -1273,6 +1381,12 @@ return {
 		["Face_Sly_Iris_rune"] = 0,
 		["Face_Weary_Whites_rune"] = 0,
 		["Face_Weary_Iris_rune"] = 0,
+		["Face_Proud_Whites_rune"] = 0,
+		["Face_Proud_Iris_rune"] = 0,
+		["Face_Wary_Whites_rune"] = 0,
+		["Face_Wary_Iris_rune"] = 0,
+		["Face_Grim_Whites_rune"] = 0,
+		["Face_Grim_Iris_rune"] = 0,
 		["Face_Gentle_Whites_rune"] = 0,
 		["Face_Gentle_Iris_rune"] = 0,
 		["Face_Fierce_Whites_rune"] = 0,
@@ -1284,8 +1398,23 @@ return {
 		["Face_Stern_Iris_goat"] = 0,
 		["Face_Sly_Iris_goat"] = 0,
 		["Face_Weary_Iris_goat"] = 0,
+		["Face_Proud_Iris_goat"] = 0,
+		["Face_Wary_Iris_goat"] = 0,
+		["Face_Grim_Iris_goat"] = 0,
 		["Face_Gentle_Iris_goat"] = 0,
 		["Face_Fierce_Iris_goat"] = 0,
+		["Extra_Freckles"] = 0,
+		["Extra_CheekScar"] = 0,
+		["Extra_LipScar"] = 0,
+		["Extra_NoseScar"] = 0,
+		["Extra_Bandage"] = 0,
+		["Extra_EyeStripes"] = 0,
+		["Extra_WarPaint"] = 0,
+		["Extra_Tear"] = 0,
+		["Extra_Runes"] = 0,
+		["Extra_NoseRing"] = 0,
+		["Extra_BrowRings"] = 0,
+		["Extra_Mole"] = 0,
 		["Human_Shade"] = 0,
 		["Human_MarksUnder"] = 0,
 		["Dwarf_Shade"] = 0,
@@ -1333,7 +1462,7 @@ function showCreate(slot)
 	local rolled, rerollsLeft = nil, 0
 	if rollRemote then
 		local ok, face, left = pcall(function() return rollRemote:InvokeServer("Get") end)
-		if ok and typeof(face) == "number" then rolled, rerollsLeft = face, left end
+		if ok and typeof(face) == "string" then rolled, rerollsLeft = face, left end
 	end
 	local function clean(l)
 		local out = RB.cleanLook(chosen, l)
@@ -1440,7 +1569,7 @@ function showCreate(slot)
 	-- face style: the rolled face, its grade, and a reroll button while rerolls are left
 	local rolling = false
 	local function faceRow()
-		local st = RB.FaceStyles[look.face]
+		local st = RB.FaceById[look.face]
 		local row = UI.new("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 		UI.text("Label", "Face", { Size = UDim2.new(0, 120, 1, 0), Parent = row })
 		UI.text("Body", st.name, { Position = UDim2.fromOffset(124, 0), Size = UDim2.fromOffset(90, 30), Parent = row })
@@ -1454,12 +1583,52 @@ function showCreate(slot)
 			rolling = true
 			local ok, face, left = pcall(function() return rollRemote:InvokeServer("Reroll") end)
 			rolling = false
-			if ok and typeof(face) == "number" then
+			if ok and typeof(face) == "string" then
 				rolled, rerollsLeft = face, left
 				look.face = face
 				refreshLook()
 			end
 		end)
+	end
+	-- face extras: a stepper over None and the extras, then the extra's colour
+	local function extraRow(i)
+		local cur = look.extras[i]
+		local ids = { false }
+		for _, e in ipairs(RB.FaceExtras) do table.insert(ids, e.id) end
+		local at = 1
+		for k, id in ipairs(ids) do
+			if cur and id == cur.id then at = k end
+		end
+		local function name(id)
+			for _, e in ipairs(RB.FaceExtras) do
+				if e.id == id then return e.name end
+			end
+			return "None"
+		end
+		local row = UI.new("Frame", { LayoutOrder = 40 + i * 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
+		UI.text("Label", "Extra " .. i, { Size = UDim2.new(0, 120, 1, 0), Parent = row })
+		local function pickAt(k)
+			local id = ids[k]
+			local list = table.clone(look.extras)
+			if id then list[i] = { id = id, color = cur and cur.color or 1 } else table.remove(list, i) end
+			set("extras", list)
+		end
+		local function arrow(x, glyph, step)
+			local b = UI.new("TextButton", { Position = UDim2.new(0, x, 0, 2), Size = UDim2.fromOffset(26, 26), AutoButtonColor = false, Text = glyph, TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = row })
+			UI.stroke(b, C.Rule, 1)
+			UI.selectable(b)
+			b.Activated:Connect(function() pickAt((at - 1 + step) % #ids + 1) end)
+		end
+		arrow(124, "\u{2039}", -1)
+		UI.text("Body", name(ids[at]), { Position = UDim2.fromOffset(154, 0), Size = UDim2.fromOffset(120, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
+		arrow(278, "\u{203A}", 1)
+		if cur then
+			swatchRow(41 + i * 2, "  Colour", RB.ExtraColors, cur.color, function(k)
+				local list = table.clone(look.extras)
+				list[i] = { id = cur.id, color = k }
+				set("extras", list)
+			end)
+		end
 	end
 	refreshLook = function()
 		for _, ch in ipairs(rows:GetChildren()) do
@@ -1467,6 +1636,7 @@ function showCreate(slot)
 		end
 		local r = RB.get(chosen)
 		faceRow()
+		for i = 1, math.min(#look.extras + 1, RB.CFG.MaxExtras) do extraRow(i) end
 		swatchRow(1, "Skin", r.skins, look.skin, function(i) set("skin", i) end)
 		swatchRow(2, "Eyes", r.eyes, look.eye, function(i) set("eye", i) end)
 		swatchRow(3, r.furFromBrow and "Fur" or (chosen == "Dwarf" and "Brows, beard" or "Brows"), r.brows, look.brow, function(i) set("brow", i) end)
@@ -1553,7 +1723,7 @@ do
 --!strict
 -- Elysium: face style rolls for character creation (server). Faces are rolled, never picked.
 -- Depends on: RaceBodies (FaceStyles, GradeWeights, rollFace, CFG.FaceRerolls). Makes ReplicatedStorage.FaceRollRemote.
--- API: FaceRolls.take(player) -> face index for a new character (EquipmentService.newCharacter).
+-- API: FaceRolls.take(player) -> face style id for a new character (EquipmentService.newCharacter).
 --
 -- The client asks through FaceRollRemote: "Get" shows the player's current roll (the first is
 -- free), "Reroll" spends one of CFG.FaceRerolls. Making a character takes the roll and the
@@ -1571,7 +1741,7 @@ FaceRolls.CFG = {
 }
 local CFG = FaceRolls.CFG
 
-type Pending = { face: number, left: number, at: number }
+type Pending = { face: string, left: number, at: number }
 local pending: { [Player]: Pending } = {}
 local rng = Random.new()
 
@@ -1589,7 +1759,7 @@ local function get(player: Player): Pending
 end
 
 -- The face for a character being made now; clears the roll so the next character rolls again
-function FaceRolls.take(player: Player?): number
+function FaceRolls.take(player: Player?): string
 	if not player then return RACEBODY.rollFace(rng) end
 	local face = get(player).face
 	pending[player] = nil

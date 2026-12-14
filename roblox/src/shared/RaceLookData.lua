@@ -4,6 +4,7 @@
 -- Faces: one Decal per layer, image id from RaceAssetIds by name; a layer with style = true names a
 -- shared face style image, Face_<style id>_<name>. FaceStyles: the faces a character can roll (grade
 -- = how rare; eyes = special eyes replacing the pupil; share = style whose brows and mouth it uses).
+-- FaceExtras: picked extras (scars, paint, piercings), image Extra_<id>, dyed from ExtraColors.
 -- Parts: MeshParts named as the
 -- mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a 1.2-stud head (Head anchor)
 -- or from the back of the waist (Waist anchor), Roblox axes. Face crop: 720 wrap px.
@@ -18,20 +19,51 @@ return {
 		{ id = "Stern", name = "Stern", grade = "Common" },
 		{ id = "Sly", name = "Sly", grade = "Common" },
 		{ id = "Weary", name = "Weary", grade = "Common" },
+		{ id = "Proud", name = "Proud", grade = "Common" },
+		{ id = "Wary", name = "Wary", grade = "Common" },
+		{ id = "Grim", name = "Grim", grade = "Common" },
 		{ id = "Gentle", name = "Gentle", grade = "Common" },
 		{ id = "Glare", name = "Glare", grade = "Fine", eyes = "glare", share = "Keen" },
 		{ id = "Sleepless", name = "Sleepless", grade = "Fine", eyes = "dull", share = "Hooded" },
 		{ id = "Mismatched", name = "Mismatched", grade = "Fine", eyes = "mismatch", share = "Steady" },
 		{ id = "Scarred", name = "Scarred", grade = "Fine", eyes = "scar", share = "Stern" },
+		{ id = "Squint", name = "Squint", grade = "Fine", eyes = "shut", share = "Bright" },
+		{ id = "Teary", name = "Teary", grade = "Fine", eyes = "teary", share = "Gentle" },
 		{ id = "Starstruck", name = "Starstruck", grade = "Superior", eyes = "star", share = "Bright" },
 		{ id = "Pinpoint", name = "Pinpoint", grade = "Superior", eyes = "pinpoint", share = "Bright" },
 		{ id = "Spiral", name = "Spiral", grade = "Superior", eyes = "spiral", share = "Steady" },
 		{ id = "Hollow", name = "Hollow", grade = "Superior", eyes = "hollow", share = "Stern" },
+		{ id = "Cross", name = "Cross", grade = "Superior", eyes = "cross", share = "Keen" },
+		{ id = "Ghost", name = "Ghost", grade = "Superior", eyes = "ghost", share = "Weary" },
 		{ id = "Fierce", name = "Fierce", grade = "Masterwork" },
 		{ id = "Eclipse", name = "Eclipse", grade = "Masterwork", eyes = "eclipse", share = "Keen" },
 		{ id = "Lotus", name = "Lotus", grade = "Masterwork", eyes = "lotus", share = "Gentle" },
+		{ id = "Crowned", name = "Crowned", grade = "Mythic", eyes = "crown", share = "Proud" },
+		{ id = "Voidstar", name = "Voidstar", grade = "Mythic", eyes = "voidstar", share = "Stern" },
 	},
-	GradeWeights = { Common = 60, Fine = 25, Superior = 11, Masterwork = 4 },
+	GradeWeights = { Common = 58, Fine = 25, Superior = 11, Masterwork = 5, Mythic = 1 },
+	FaceExtras = {
+		{ id = "Freckles", name = "Freckles" },
+		{ id = "CheekScar", name = "Cheek scar" },
+		{ id = "LipScar", name = "Lip scar" },
+		{ id = "NoseScar", name = "Nose scar" },
+		{ id = "Bandage", name = "Bandage" },
+		{ id = "EyeStripes", name = "Eye stripes" },
+		{ id = "WarPaint", name = "War paint" },
+		{ id = "Tear", name = "Tear tattoo" },
+		{ id = "Runes", name = "Cheek runes" },
+		{ id = "NoseRing", name = "Nose ring" },
+		{ id = "BrowRings", name = "Brow rings" },
+		{ id = "Mole", name = "Beauty mark" },
+	},
+	ExtraColors = {
+		{ name = "Natural", color = Color3.fromHex("#ffffff") },
+		{ name = "Ink", color = Color3.fromHex("#3a3438") },
+		{ name = "Ochre", color = Color3.fromHex("#b0563a") },
+		{ name = "Woad", color = Color3.fromHex("#4a6a9a") },
+		{ name = "Ash", color = Color3.fromHex("#d8d4cc") },
+		{ name = "Gold", color = Color3.fromHex("#d0a850") },
+	},
 	Races = {
 		Human = {
 			build = "Medium height, even build",

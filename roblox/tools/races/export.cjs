@@ -94,11 +94,12 @@ const lua = (v, ind = '') => {
 -- Faces: one Decal per layer, image id from RaceAssetIds by name; a layer with style = true names a
 -- shared face style image, Face_<style id>_<name>. FaceStyles: the faces a character can roll (grade
 -- = how rare; eyes = special eyes replacing the pupil; share = style whose brows and mouth it uses).
+-- FaceExtras: picked extras (scars, paint, piercings), image Extra_<id>, dyed from ExtraColors.
 -- Parts: MeshParts named as the
 -- mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a 1.2-stud head (Head anchor)
 -- or from the back of the waist (Waist anchor), Roblox axes. Face crop: ${result.crop} wrap px.
 `;
-  const body = `return {\n\tFixed = ${lua(FIXED, '\t')},\n\tFaceStyles = ${lua(result.styles, '\t')},\n\tGradeWeights = ${lua(result.gradeWeights, '\t')},\n\tRaces = ${lua(races, '\t')},\n}\n`;
+  const body = `return {\n\tFixed = ${lua(FIXED, '\t')},\n\tFaceStyles = ${lua(result.styles, '\t')},\n\tGradeWeights = ${lua(result.gradeWeights, '\t')},\n\tFaceExtras = ${lua(result.extras, '\t')},\n\tExtraColors = ${lua(result.extraColors, '\t')},\n\tRaces = ${lua(races, '\t')},\n}\n`;
   fs.writeFileSync(OUT_LUA, header + '\n' + body);
   // asset ids: keep every id already filled in, add new names as 0 (not uploaded)
   const old = fs.existsSync(OUT_IDS) ? fs.readFileSync(OUT_IDS, 'utf8') : '';

@@ -401,7 +401,7 @@ function showCreate(slot)
 	local rolled, rerollsLeft = nil, 0
 	if rollRemote then
 		local ok, face, left = pcall(function() return rollRemote:InvokeServer("Get") end)
-		if ok and typeof(face) == "number" then rolled, rerollsLeft = face, left end
+		if ok and typeof(face) == "string" then rolled, rerollsLeft = face, left end
 	end
 	local function clean(l)
 		local out = RB.cleanLook(chosen, l)
@@ -508,7 +508,7 @@ function showCreate(slot)
 	-- face style: the rolled face, its grade, and a reroll button while rerolls are left
 	local rolling = false
 	local function faceRow()
-		local st = RB.FaceStyles[look.face]
+		local st = RB.FaceById[look.face]
 		local row = UI.new("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 		UI.text("Label", "Face", { Size = UDim2.new(0, 120, 1, 0), Parent = row })
 		UI.text("Body", st.name, { Position = UDim2.fromOffset(124, 0), Size = UDim2.fromOffset(90, 30), Parent = row })
@@ -522,12 +522,52 @@ function showCreate(slot)
 			rolling = true
 			local ok, face, left = pcall(function() return rollRemote:InvokeServer("Reroll") end)
 			rolling = false
-			if ok and typeof(face) == "number" then
+			if ok and typeof(face) == "string" then
 				rolled, rerollsLeft = face, left
 				look.face = face
 				refreshLook()
 			end
 		end)
+	end
+	-- face extras: a stepper over None and the extras, then the extra's colour
+	local function extraRow(i)
+		local cur = look.extras[i]
+		local ids = { false }
+		for _, e in ipairs(RB.FaceExtras) do table.insert(ids, e.id) end
+		local at = 1
+		for k, id in ipairs(ids) do
+			if cur and id == cur.id then at = k end
+		end
+		local function name(id)
+			for _, e in ipairs(RB.FaceExtras) do
+				if e.id == id then return e.name end
+			end
+			return "None"
+		end
+		local row = UI.new("Frame", { LayoutOrder = 40 + i * 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
+		UI.text("Label", "Extra " .. i, { Size = UDim2.new(0, 120, 1, 0), Parent = row })
+		local function pickAt(k)
+			local id = ids[k]
+			local list = table.clone(look.extras)
+			if id then list[i] = { id = id, color = cur and cur.color or 1 } else table.remove(list, i) end
+			set("extras", list)
+		end
+		local function arrow(x, glyph, step)
+			local b = UI.new("TextButton", { Position = UDim2.new(0, x, 0, 2), Size = UDim2.fromOffset(26, 26), AutoButtonColor = false, Text = glyph, TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = row })
+			UI.stroke(b, C.Rule, 1)
+			UI.selectable(b)
+			b.Activated:Connect(function() pickAt((at - 1 + step) % #ids + 1) end)
+		end
+		arrow(124, "\u{2039}", -1)
+		UI.text("Body", name(ids[at]), { Position = UDim2.fromOffset(154, 0), Size = UDim2.fromOffset(120, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
+		arrow(278, "\u{203A}", 1)
+		if cur then
+			swatchRow(41 + i * 2, "  Colour", RB.ExtraColors, cur.color, function(k)
+				local list = table.clone(look.extras)
+				list[i] = { id = cur.id, color = k }
+				set("extras", list)
+			end)
+		end
 	end
 	refreshLook = function()
 		for _, ch in ipairs(rows:GetChildren()) do
@@ -535,6 +575,7 @@ function showCreate(slot)
 		end
 		local r = RB.get(chosen)
 		faceRow()
+		for i = 1, math.min(#look.extras + 1, RB.CFG.MaxExtras) do extraRow(i) end
 		swatchRow(1, "Skin", r.skins, look.skin, function(i) set("skin", i) end)
 		swatchRow(2, "Eyes", r.eyes, look.eye, function(i) set("eye", i) end)
 		swatchRow(3, r.furFromBrow and "Fur" or (chosen == "Dwarf" and "Brows, beard" or "Brows"), r.brows, look.brow, function(i) set("brow", i) end)
