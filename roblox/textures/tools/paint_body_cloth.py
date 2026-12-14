@@ -434,7 +434,111 @@ def jag_edge(d, w, y, bottom=128):
         d.polygon([(x, bottom), (x + 7, y + (x * 3) % 9), (x + 14, bottom)], fill=CLEAR)
 
 
+GOLD, BONE, BLOOD, INK = (206, 170, 92), (226, 216, 196), (132, 36, 34), (34, 30, 32)
+
+
+def emblem(d, kind, cx, cy, colour):
+    """A faction's mark, about 30 px across, stitched on the chest or back."""
+    c = colour
+    if kind == "road":            # the Gilded Path: a ring with the road through it
+        d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], outline=c, width=3)
+        d.line([cx, cy - 18, cx, cy + 18], fill=c, width=3)
+    elif kind == "flame":
+        d.polygon([(cx, cy - 16), (cx + 9, cy + 2), (cx + 5, cy + 13), (cx - 5, cy + 13), (cx - 9, cy + 2)], fill=c, outline=LINE)
+        d.polygon([(cx, cy - 4), (cx + 4, cy + 6), (cx, cy + 11), (cx - 4, cy + 6)], fill=LINE)
+    elif kind == "eye":
+        d.polygon([(cx - 16, cy), (cx, cy - 9), (cx + 16, cy), (cx, cy + 9)], outline=c, fill=INK)
+        d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=c)
+    elif kind == "eyeblade":      # the Shuddering Order: the eye, and the sword through it
+        emblem(d, "eye", cx, cy, c)
+        d.line([cx, cy - 18, cx, cy + 18], fill=PLATE, width=3)
+        d.line([cx - 6, cy - 11, cx + 6, cy - 11], fill=PLATE, width=2)
+    elif kind == "wail":          # the Echo's Wail: an open mouth
+        d.ellipse([cx - 9, cy - 15, cx + 9, cy + 15], fill=INK, outline=c, width=3)
+        for x in (-5, 0, 5):
+            d.line([cx + x, cy - 13, cx + x, cy - 8], fill=c, width=2)
+    elif kind == "grape":
+        for row, n in enumerate((3, 2, 1)):
+            for i in range(n):
+                x, y = cx + (i - (n - 1) / 2) * 9, cy - 4 + row * 8
+                d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=c, outline=LINE)
+        d.line([cx, cy - 9, cx + 4, cy - 17], fill=c, width=2)
+    elif kind == "blade":
+        d.polygon([(cx, cy - 18), (cx + 4, cy + 8), (cx - 4, cy + 8)], fill=PLATE, outline=LINE)
+        d.line([cx - 9, cy + 8, cx + 9, cy + 8], fill=c, width=3)
+        d.line([cx, cy + 8, cx, cy + 17], fill=c, width=3)
+    elif kind == "claw":
+        for x in (-9, 0, 9):
+            d.line([cx + x - 4, cy - 15, cx + x + 4, cy + 15], fill=c, width=4)
+    elif kind == "gear":
+        d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], outline=c, width=4)
+        for k in range(8):
+            ang = k * np.pi / 4
+            d.line([cx + 11 * np.cos(ang), cy + 11 * np.sin(ang), cx + 16 * np.cos(ang), cy + 16 * np.sin(ang)], fill=c, width=4)
+        d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=c)
+    elif kind == "coin":
+        d.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=c, outline=LINE, width=2)
+        d.rectangle([cx - 4, cy - 4, cx + 4, cy + 4], outline=LINE, width=2)
+    elif kind == "leaf":
+        d.polygon([(cx, cy - 16), (cx + 10, cy), (cx, cy + 16), (cx - 10, cy)], fill=c, outline=LINE)
+        d.line([cx, cy - 12, cx, cy + 18], fill=LINE, width=1)
+    elif kind == "ribs":          # leviathan ribs, sewn across the chest
+        d.line([cx, cy - 20, cx, cy + 22], fill=c, width=4)
+        for i, y in enumerate(range(-16, 20, 9)):
+            reach = 30 - abs(i - 1.5) * 5
+            d.arc([cx - reach, cy + y - 6, cx + reach, cy + y + 10], 180, 360, fill=c, width=3)
+    elif kind == "bolt":
+        d.polygon([(cx + 4, cy - 18), (cx - 8, cy + 2), (cx - 1, cy + 2), (cx - 5, cy + 18), (cx + 9, cy - 4), (cx + 1, cy - 4)], fill=c, outline=LINE)
+    elif kind == "hand":          # a handprint in ash
+        d.ellipse([cx - 9, cy - 4, cx + 9, cy + 16], fill=c)
+        for i, x in enumerate((-9, -4, 1, 6)):
+            d.rectangle([cx + x, cy - 18 + abs(i - 1.5) * 3, cx + x + 3, cy], fill=c)
+        d.polygon([(cx + 8, cy + 2), (cx + 16, cy - 4), (cx + 17, cy), (cx + 9, cy + 9)], fill=c)
+    elif kind == "bloom":         # Amaria: six petals round an eye
+        for k in range(6):
+            ang = k * np.pi / 3
+            x, y = cx + 10 * np.cos(ang), cy + 10 * np.sin(ang)
+            d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=c, outline=LINE)
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=INK)
+    elif kind == "wave":
+        for y in (-8, 0, 8):
+            d.line([(cx - 18 + i * 6, cy + y + (3 if i % 2 else -3)) for i in range(7)], fill=c, width=3)
+    elif kind == "root":          # Tyrraxiel's shamans paint Vore's root down the body
+        d.line([cx, cy - 22, cx - 3, cy - 6, cx + 2, cy + 8, cx, cy + 26], fill=c, width=4)
+        for y, dx in ((-10, -14), (-2, 13), (8, -12), (16, 10)):
+            d.line([cx, cy + y, cx + dx, cy + y + 9], fill=c, width=3)
+    elif kind == "crown":         # the Kairos rebellion: the lich's crown, broken
+        d.line([cx - 14, cy + 8, cx - 14, cy - 6, cx - 7, cy + 2, cx - 2, cy - 12], fill=c, width=3)
+        d.line([cx + 4, cy - 9, cx + 8, cy + 2, cx + 14, cy - 6, cx + 14, cy + 8], fill=c, width=3)
+        d.line([cx - 14, cy + 8, cx - 3, cy + 8], fill=c, width=3)
+        d.line([cx + 3, cy + 10, cx + 14, cy + 10], fill=c, width=3)
+
+
+def dyed(tone, dye):
+    return tuple(int(tone[k] * dye[k] / 255) for k in range(3))
+
+
 def garment(spec):
+    """Paints one shirt. A spec with a "dye" carries its own colours (lore pieces): the cloth tones are
+    dyed while it is painted, and the game leaves the sheet untinted."""
+    global LIGHT, BASE, SHADE, DEEP
+    keep = (LIGHT, BASE, SHADE, DEEP)
+    dye = spec.get("dye")
+    if dye:
+        LIGHT, BASE, SHADE, DEEP = (dyed(tone, dye) for tone in keep)
+        spec = dict(spec)
+        for key in ("fill", "trim"):
+            if spec.get(key) in ("LIGHT", "BASE", "SHADE", "DEEP"):
+                spec[key] = {"LIGHT": LIGHT, "BASE": BASE, "SHADE": SHADE, "DEEP": DEEP}[spec[key]]
+            elif key == "trim" and key not in spec:
+                spec[key] = dyed(keep[3], spec.get("dye2", dye))
+    try:
+        return paint_garment(spec)
+    finally:
+        LIGHT, BASE, SHADE, DEEP = keep
+
+
+def paint_garment(spec):
     """Paints one shirt from a spec: fill, pattern, neck, front, hem, sleeve, trim."""
     sheet = Image.new("RGBA", (W, H), CLEAR)
     fill, trim = spec.get("fill", BASE), spec.get("trim", DEEP)
@@ -515,6 +619,11 @@ def garment(spec):
             strap(d, x0 + 2, x0 + 62, 30)
             strap(d, x0 + 2, x0 + 62, 60)
         lames(d, 0, 384, 106, 127, 2)
+    if spec.get("emblem"):
+        d_colour = spec.get("emblem_colour", GOLD)
+        emblem(d, spec["emblem"], 64 if spec.get("front") not in ("toggles", "points") else 96, spec.get("emblem_y", 52), d_colour)
+        if spec.get("emblem_back", True):
+            emblem(d, spec["emblem"], 256, 50, d_colour)
     if top:
         d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
         d.line([0, top, 384, top], fill=LINE, width=2)
@@ -592,6 +701,31 @@ WARDROBE.update({
 })
 WARDROBE["MailShirt"]["finish"] = "mail"
 WARDROBE["ScaleVest"]["finish"] = "mail"
+
+
+LORE = {
+    "ViaticCoat": dict(dye=(168, 138, 88), pattern="folds", neck="collar", front="sash", trim=GOLD, emblem="road"),
+    "InquisitorCassock": dict(dye=(52, 44, 48), dye2=(150, 40, 40), pattern="plain", neck="collar", front="toggles", emblem="flame", emblem_colour=(206, 120, 52)),
+    "VigilShirt": dict(dye=(160, 160, 166), pattern="folds", neck="laced", emblem="eye", emblem_colour=(196, 196, 204), emblem_back=False),
+    "ShudderingCoat": dict(dye=(70, 82, 104), pattern="quilt", neck="collar", front="points", trim=LEATHER, studs=True, emblem="eyeblade", emblem_colour=BONE),
+    "WailRags": dict(dye=(66, 50, 78), pattern="tatters", neck="laced", hem="torn", emblem="wail", emblem_colour=BONE, emblem_y=70),
+    "SangiovessaDoublet": dict(dye=(110, 30, 44), pattern="brocade", neck="collar", front="sash", trim=GOLD, studs=True, emblem="grape", emblem_y=44),
+    "SyrahvorraJack": dict(dye=(84, 52, 72), pattern="panels", neck="collar", front="strap", trim=LEATHER_DARK, studs=True, emblem="blade", emblem_colour=GOLD, emblem_back=True),
+    "BelethHides": dict(dye=(128, 100, 74), pattern="fur", neck="fur", hem="fur", cuff="fur", sleeve="short", trim=LEATHER, emblem="claw", emblem_colour=BLOOD),
+    "AesirWeave": dict(dye=(96, 120, 146), pattern="runes", neck="collar", trim=PLATE, stitch=PLATE, emblem="gear", emblem_colour=PLATE, emblem_y=64),
+    "GuildLivery": dict(dye=(40, 96, 100), pattern="brocade", neck="collar", front="belt", trim=GOLD, emblem="coin", emblem_y=44),
+    "GreenGuildSmock": dict(dye=(88, 122, 72), pattern="folds", neck="round", front="belt", sleeve="short", emblem="leaf", emblem_colour=(190, 200, 120), emblem_y=46),
+    "SwampbornWrap": dict(dye=(86, 96, 70), pattern="tatters", neck="wrap", front="sash", hem="torn", sleeve="wraps"),
+    "ShipwrightRig": dict(dye=(110, 100, 92), pattern="panels", neck="round", trim=LEATHER_DARK, sleeve="short", emblem="ribs", emblem_colour=BONE, emblem_y=50),
+    "StormwallOilskin": dict(dye=(76, 92, 104), pattern="plain", neck="collar", front="toggles", trim=LEATHER_DARK, emblem="bolt", emblem_colour=(226, 214, 130)),
+    "AshMournerShift": dict(dye=(150, 146, 140), pattern="tatters", neck="round", hem="torn", emblem="hand", emblem_colour=(54, 50, 50), emblem_y=56),
+    "ShamanBindings": dict(dye=(196, 182, 160), pattern="wraps", cover="chest", sleeve="wraps", hem="none", fill="LIGHT", emblem="root", emblem_colour=BLOOD, emblem_y=74),
+    "RebelCoat": dict(dye=(104, 92, 80), pattern="tatters", neck="collar", front="belt", trim=LEATHER, emblem="crown", emblem_colour=(196, 160, 90), emblem_back=True, emblem_y=44),
+    "ValleyVestment": dict(dye=(150, 70, 110), pattern="brocade", neck="wrap", front="sash", hem="torn", trim=(206, 150, 170), emblem="bloom", emblem_colour=(236, 190, 206), emblem_y=58),
+    "Tidecloth": dict(dye=(40, 96, 110), pattern="scales", neck="round", front="sash", trim=(150, 200, 200), sleeve="short", emblem="wave", emblem_colour=(190, 226, 220), emblem_y=40, finish="mail"),
+    "Emberwrap": dict(dye=(150, 84, 44), pattern="folds", neck="wrap", front="sash", trim=(60, 40, 36), emblem="flame", emblem_colour=(240, 170, 70), emblem_back=True, emblem_y=64),
+}
+WARDROBE.update(LORE)
 
 
 def leggings(spec):
@@ -727,6 +861,9 @@ def main():
         legs_for = {"MailHauberk": "MailChausses", "MailShirt": "MailChausses", "PlateHarness": "PlatedLegs",
                     "Brigandine": "SplintedLeggings", "LamellarCorselet": "SplintedLeggings", "SplintedGambeson": "PaddedHose",
                     "LeatherJack": "LeatherBreeches", "ArmingDoublet": "PaddedHose", "FurTunic": "LeatherBreeches"}
+        dyes.update({name: (255, 255, 255) for name in LORE})
+        legs_for.update({"InquisitorCassock": "LeatherBreeches", "ShudderingCoat": "PaddedHose", "SyrahvorraJack": "LeatherBreeches",
+                         "BelethHides": "LeatherBreeches", "AesirWeave": "SplintedLeggings", "ShipwrightRig": "LeatherBreeches"})
         only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
         names = only or [n for n in sheets if n in dyes]
         cols = min(7, len(names))
@@ -735,6 +872,8 @@ def main():
         for i, name in enumerate(names):
             legs = legs_for.get(name, "ClothTrousers")
             fig = figure(sheets[name], sheets[legs], dyes[name], leg_dyes[legs], scale=1.5)
+            if "--back" in sys.argv:
+                fig = figure(sheets[name], sheets[legs], dyes[name], leg_dyes[legs], scale=1.5, back=True)
             board.paste(fig, (20 + (i % cols) * 400, 20 + (i // cols) * 520), fig)
         board.save(sys.argv[sys.argv.index("--preview") + 1])
 

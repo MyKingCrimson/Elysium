@@ -46,7 +46,7 @@ interface services; each thread adds the services it owns.
 - API: `BodyCloth.sheetFor(slotType, def)`, `BodyCloth.apply(char, equipment)` returns the slot types it drew. Only ArmorVisuals.apply calls it (patch markers `[BodyCloth]`); it then skips those slots.
 - Config: `CFG.Sheets` (uploaded image ids; 0 means the slot falls back to the old drawing), `CFG.ByStyle`, `CFG.Quilted`; an item may name a sheet with `look.sheet`.
 - Sheets: `roblox/assets/cloth/*.png` (585 x 559 classic layout, pale and neutral), painted by `roblox/textures/tools/paint_body_cloth.py`. Add a sheet there, upload it, add its id.
-- Items: 19 underarmours and 5 drawn leg armours (2 older, 22 added by the installer into EquipmentData, marker `[BodyCloth]`, source `roblox/install/body_cloth_items.lua.txt`); they reach ItemData and the F2 admin menu through EquipmentData.Items.
+- Items: 39 underarmours (20 of them lore pieces with their own colours and a faction mark) and 5 drawn leg armours (2 older, 42 added by the installer into EquipmentData, marker `[BodyCloth]`, source `roblox/install/body_cloth_items.lua.txt`); they reach ItemData and the F2 admin menu through EquipmentData.Items.
 - Layering rule (owner, Dec 14): drawn underarmour is always the base; sculpted armour is strapped on over it and any piece may be mixed with any underarmour. So ItemModels.CFG.Worn has no Skirt or Thigh pieces, and `CFG.Overlay` styles (mail and plate legwear) draw hose or chausses and keep their sculpted shin plates.
 - Bonuses are unchanged: they come from the item's `stats` in EquipmentData through EquipmentService (Gear<Stat> attributes).
 - Install: `roblox/install/install_body_cloth.lua` (built by `roblox/tools/build_install_cloth.py`).
