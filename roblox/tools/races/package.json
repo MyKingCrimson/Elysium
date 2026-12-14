@@ -1,0 +1,7 @@
+{
+  "name": "elysium-race-tools",
+  "private": true,
+  "type": "module",
+  "description": "Exports the race face layers, race part meshes and RaceLookData.lua; renders the proposal sheet.",
+  "dependencies": { "three": "0.160.0" }
+}

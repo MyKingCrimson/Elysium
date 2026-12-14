@@ -89,7 +89,7 @@ function S.packEquipment(c)
 	return EQ.pack(c.equipment)
 end
 function S.packLook(c)
-	return { skin = c.look and c.look.skin or 1, hideHair = c.look and c.look.hideHair }
+	return RACEBODY.cleanLook(c.race, c.look) -- [ElysiumRaces] every look field (ids and numbers)
 end
 function S.unpackInto(c, raw)
 	c.look = RACEBODY.cleanLook(c.race, raw and raw.look)

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head><body>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { FW, FH, layersFor, drawFaceLayer, TINTED } from './faces.js';
+import { RACE_PARTS, buildShape } from './parts.js';
+import { RACES, painterRace } from './races.js';
+
+// The face image is a square cut from the head wrap, centred on the face.
+// CROP is the width of that square in wrap pixels (533 px per stud): check it in
+// Studio against the standard head and re-export if the face sits too wide or narrow.
+const CROP = Number(new URLSearchParams(location.search).get('crop') || 720), OUT = 1024;
+
+function faceLayers(r) {
+  const pr = painterRace(r, { forExport: true });
+  const out = [];
+  for (const L of layersFor(pr)) {
+    const wrap = document.createElement('canvas'); wrap.width = FW; wrap.height = FH;
+    drawFaceLayer(wrap.getContext('2d'), pr, L);
+    const c = document.createElement('canvas'); c.width = c.height = OUT;
+    const x = c.getContext('2d');
+    const k = OUT / CROP;
+    x.drawImage(wrap, FW / 2 - CROP / 2, 0, CROP, FH, 0, (CROP - FH) / 2 * k, OUT, FH * k);
+    let tint = TINTED[L] || null;
+    if (tint === 'mark' && r.markTint === 'hair') tint = 'brow';
+    out.push({ name: `${r.id}_${L}`, layer: L, tint, png: c.toDataURL('image/png') });
+  }
+  return out;
+}
+
+// three.js (+Z front) to Roblox (-Z front): turn half a circle about Y
+const TO_ROBLOX = new THREE.Matrix4().makeRotationY(Math.PI);
+
+function objText(geo) {
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array;
+  const lines = ['# Elysium race part, studs, Roblox axes (front = -Z)'];
+  for (let i = 0; i < p.length; i += 3) lines.push(`v ${p[i].toFixed(5)} ${p[i + 1].toFixed(5)} ${p[i + 2].toFixed(5)}`);
+  for (let i = 0; i < n.length; i += 3) lines.push(`vn ${n[i].toFixed(4)} ${n[i + 1].toFixed(4)} ${n[i + 2].toFixed(4)}`);
+  for (let i = 1; i <= p.length / 3; i += 3) lines.push(`f ${i}//${i} ${i + 1}//${i + 1} ${i + 2}//${i + 2}`);
+  return lines.join('\n') + '\n';
+}
+
+function shapeMeshes(race, shape) {
+  const g = buildShape(shape); g.updateMatrixWorld(true);
+  const byChannel = {};
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld).applyMatrix4(TO_ROBLOX);
+    geo.computeVertexNormals();
+    (byChannel[m.userData.channel] ||= []).push(geo);
+  });
+  const out = [];
+  for (const [channel, list] of Object.entries(byChannel)) {
+    const pos = [], nor = [];
+    for (const geo of list) { pos.push(...geo.attributes.position.array); nor.push(...geo.attributes.normal.array); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3());
+    geo.translate(-c.x, -c.y, -c.z);
+    const name = `${race}_${shape}_${channel[0].toUpperCase()}${channel.slice(1)}`;
+    out.push({ name, channel, size: s.toArray(), offset: c.toArray(), tris: pos.length / 9, obj: objText(geo) });
+  }
+  return out;
+}
+
+const result = { crop: CROP, races: [] };
+for (const r of RACES) {
+  const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
+  result.races.push({ id: r.id, faces: faceLayers(r), slots });
+}
+window.EXPORT = result;
+document.body.dataset.done = '1';
+</script></body></html>

@@ -1,0 +1,22 @@
+# Race tools
+
+Sources for the ten playable peoples' looks (Dec 14 2026, owner's pick):
+
+- `races.js`: the one source of race scales, palettes (skin, eyes, brows/fur, markings, part dyes) and face settings.
+- `faces.js`: draws the face layers (Shade, MarksUnder, Brows, Whites, Iris, Shine, Mouth, MarksOver) for the standard Roblox head. Dyed layers are drawn in white so `Decal.Color3` colours them.
+- `parts.js`: the race part meshes (ears, horns, tusks, tails, antler graft, leaf growths, beard), tagged by colour channel.
+- `export.html` + `export.cjs`: writes `roblox/assets/races/faces/*.png`, `roblox/assets/races/parts/*.obj`, `roblox/src/shared/RaceLookData.lua` and `RaceAssetIds.lua` (ids already filled in are kept).
+
+```
+cd roblox/tools/races
+npm install
+node export.cjs            # --crop 720: width of the face square, in wrap pixels
+python3 ../../install/build_install_races.py
+```
+
+Then in Studio: run `install_races.lua` (edit mode), import the OBJ files into `ReplicatedStorage.RaceParts`
+(one MeshPart per file, keep the file name), upload the face PNGs and put their ids in `RaceAssetIds`.
+
+Open checks for the first Studio turn: how big the face square sits on the standard head (re-export
+with another `--crop` if needed), that imported meshes keep the exported axes (front = -Z), and the
+head part's height (`RaceBodies.CFG.HeadRefHeight`, 1.2).
