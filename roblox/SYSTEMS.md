@@ -67,7 +67,7 @@ interface services; each thread adds the services it owns.
 ## Clouds (moving cloud cards)
 
 - Owner: `roblox/src/shared/CloudCards.lua`, in the place `ReplicatedStorage.CloudCards`. Client only, started by `WorldClient` after SkySystem.
-- Flat painted cards (SurfaceGui on an anchored part, no collision, no shadow) in two layers that stay round the camera, drift with `WindField` and wrap. Count follows the weather's cover and `QualityService` (level 0 keeps 40%). Tint is the sky's `Cloud` colour.
+- Flat painted cards (SurfaceGui on an anchored part, no collision, no shadow) in two layers that stay round the camera, drift with `WindField` and wrap. Each cloud is a formation (`CFG.Formation`): one large card on its own grid square with 2 to 3 smaller, fainter cards beside, above and below it; level 0 shows the large cards alone. Count follows the weather's cover and `QualityService` (level 0 keeps 40%). Tint is the sky's `Cloud` colour.
 - API: `CloudCards.start(Sky)`, `CloudCards.stop()`, config in `CloudCards.CFG` (layers, drift, shares, fade).
 - Images: `Theme.Sky.CloudCards.Images`, painted by `roblox/tools/paint_cloud_cards.py`, ids in `roblox/tools/cloud_card_ids.json`, written into the theme by `sky_theme_block.py`.
 

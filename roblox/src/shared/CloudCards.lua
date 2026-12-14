@@ -12,7 +12,7 @@ local WindField = require(ReplicatedStorage:WaitForChild("WindField")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 type Layer = {
-	Count: number, -- cards in this layer at full cover and quality
+	Count: number, -- formations in this layer at full cover and quality
 	Height: number, -- studs above the camera
 	Near: number, -- cards closer than this (flat distance) are faded out: a flat card seen from below gives itself away
 	Far: number, -- half the side of the square the cards wrap in
@@ -31,6 +31,15 @@ local CFG = {
 		{ Count = 5, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.55 },
 	} :: { Layer },
 	Spread = { 0.25, 0.75 }, -- where in its own square of the layer a card may start: keeps the cards apart
+	-- a cloud is a formation: one large card with smaller ones set beside, above and below it, so it reads as layers of cloud
+	Formation = {
+		Followers = { 2, 3 }, -- smaller cards per formation, fewest and most
+		Size = { 0.32, 0.56 }, -- follower width as a share of the large card's
+		Aside = { 0.34, 0.66 }, -- flat distance from the large card's middle, as a share of its width
+		Lift = { -0.11, 0.13 }, -- height above the large card's middle, as a share of its width
+		Opacity = { 0.62, 0.92 }, -- follower opacity as a share of the layer's: the fainter ones read as further off
+		MinQuality = 1, -- below this level a formation is its large card alone
+	},
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
 	MinDrift = 4, -- studs per second the clouds keep in a dead calm, so the sky never stands still
@@ -51,7 +60,10 @@ type Card = {
 	layer: Layer,
 	x: number, -- offset from the camera, studs
 	z: number,
-	order: number, -- 0..1: cards with a low order are the first shown
+	lift: number, -- studs above the layer's height
+	opacity: number, -- share of the layer's opacity
+	minQuality: number, -- quality level from which the card is shown
+	order: number, -- 0..1: formations with a low order are the first shown
 	shown: number, -- 0..1 eased visibility
 }
 
@@ -70,8 +82,7 @@ local function smooth(a: number, b: number, x: number): number
 	return t * t * (3 - 2 * t)
 end
 
-local function makeCard(layer: Layer, image: string, rng: Random, parent: Instance, x: number, z: number): Card
-	local width = rng:NextNumber(layer.Width[1], layer.Width[2])
+local function makeCard(layer: Layer, image: string, parent: Instance, width: number, x: number, z: number): Card
 	local part = Instance.new("Part")
 	part.Name = "CloudCard"
 	part.Anchored = true
@@ -101,7 +112,10 @@ local function makeCard(layer: Layer, image: string, rng: Random, parent: Instan
 		layer = layer,
 		x = x,
 		z = z,
-		order = rng:NextNumber(),
+		lift = 0,
+		opacity = 1,
+		minQuality = 0,
+		order = 0,
 		shown = 0,
 	}
 end
@@ -127,9 +141,30 @@ local function build()
 			local col, row = squares[i] % side, squares[i] // side
 			local x = -layer.Far + (col + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
 			local z = -layer.Far + (row + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
-			local card = makeCard(layer, images[(n - 1) % #images + 1], rng, f, x, z)
-			table.insert(cards, card)
-			table.insert(parts, card.part)
+			local width = rng:NextNumber(layer.Width[1], layer.Width[2])
+			local lead = makeCard(layer, images[(n - 1) % #images + 1], f, width, x, z)
+			lead.order = rng:NextNumber()
+			table.insert(cards, lead)
+			table.insert(parts, lead.part)
+			local form = CFG.Formation
+			for k = 1, rng:NextInteger(form.Followers[1], form.Followers[2]) do
+				local angle = rng:NextNumber(0, 2 * math.pi)
+				local aside = rng:NextNumber(form.Aside[1], form.Aside[2]) * width
+				local card = makeCard(
+					layer,
+					images[(n + k - 1) % #images + 1],
+					f,
+					width * rng:NextNumber(form.Size[1], form.Size[2]),
+					x + math.cos(angle) * aside,
+					z + math.sin(angle) * aside
+				)
+				card.lift = rng:NextNumber(form.Lift[1], form.Lift[2]) * width
+				card.opacity = rng:NextNumber(form.Opacity[1], form.Opacity[2])
+				card.minQuality = form.MinQuality
+				card.order = lead.order
+				table.insert(cards, card)
+				table.insert(parts, card.part)
+			end
 		end
 	end
 	task.spawn(function()
@@ -160,14 +195,14 @@ local function step(dt: number)
 		local layer = card.layer
 		card.x = wrap(card.x + dirX * speed * layer.Speed * dt, layer.Far)
 		card.z = wrap(card.z + dirZ * speed * layer.Speed * dt, layer.Far)
-		local want = card.order <= share and 1 or 0
+		local want = (card.order <= share and quality >= card.minQuality) and 1 or 0
 		card.shown += (want - card.shown) * math.min(1, dt * CFG.FadeSpeed)
 		local flat = math.sqrt(card.x * card.x + card.z * card.z)
 		local band = (layer.Far - layer.Near) * CFG.Fade
 		local edge = smooth(layer.Near, layer.Near + band, flat) * (1 - smooth(layer.Far - band, layer.Far, flat))
-		card.image.ImageTransparency = 1 - layer.Opacity * card.shown * edge * hide
+		card.image.ImageTransparency = 1 - layer.Opacity * card.opacity * card.shown * edge * hide
 		if colour then card.image.ImageColor3 = colour end
-		local pos = origin + Vector3.new(card.x, layer.Height, card.z)
+		local pos = origin + Vector3.new(card.x, layer.Height + card.lift, card.z)
 		-- upright and turned to the camera, so the flat side is never seen edge-on
 		frames[i] = CFrame.lookAt(pos, Vector3.new(origin.X, pos.Y, origin.Z))
 	end
