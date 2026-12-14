@@ -26,6 +26,8 @@ type Entry = {
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
+	armor: { [string]: number }, -- studs of worn armour on each limb, measured when cloths are re-ranked
+	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
 	hanging: boolean, -- left in its rest shape (out of range or over the cap)
@@ -104,7 +106,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true,
+		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -118,11 +120,11 @@ local function unbind(part: Instance)
 	if at then table.remove(order, at) end
 end
 
-local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule })
+local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, armor: { [string]: number })
 	if not (part and part:IsA("BasePart")) then return end
 	local bottom = (lower and lower:IsA("BasePart")) and lower or part
-	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin
-	local x = side * math.max(0, part.Size.X * 0.5 - radius / Data.BodyMargin)
+	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(armor[part.Name] or 0, armor[bottom.Name] or 0)
+	local x = side * math.max(0, part.Size.X * 0.5 - math.min(part.Size.X, part.Size.Z) * 0.5)
 	local a = part.CFrame * Vector3.new(x, part.Size.Y * 0.5 - radius * 0.6, 0)
 	local b = bottom.CFrame * Vector3.new(side == 0 and 0 or x * (bottom.Size.X / part.Size.X), -bottom.Size.Y * 0.5, 0)
 	table.insert(list, { a = a :: any, b = b :: any, radius = radius })
@@ -151,12 +153,12 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	if not char or spec.Anchor == "" then return list end
 	if spec.Torso then -- a torso is a slab: two capsules side by side
 		local upper, lower = char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")
-		capsule(upper, lower, -1, list)
-		capsule(upper, lower, 1, list)
+		capsule(upper, lower, -1, list, entry.armor)
+		capsule(upper, lower, 1, list, entry.armor)
 	end
 	if spec.Legs then
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list)
+			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry.armor)
 		end
 	end
 	local raceParts = char:FindFirstChild(Data.RacePartsModel)
@@ -171,7 +173,63 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	end
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list)
+			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry.armor)
+		end
+	end
+	return list
+end
+
+-- The points of the cloth worn underneath that face this cloth's side, as small balls to stay outside of.
+local function underOf(entry: Entry, outward: { vector }?): { Solver.Capsule }?
+	local under = entry.under
+	if not (under and outward and not under.hanging and under.part.Parent) then return nil end
+	local inner, facing = under.cloth, under.outward
+	local list: { Solver.Capsule } = {}
+	for i = inner.cols + 1, inner.cols * inner.rows do
+		local normal = facing[(i - 1) % inner.cols + 1]
+		if normal and (normal :: any):Dot(outward[1]) > 0.3 then
+			local at = inner.pos[i]
+			table.insert(list, { a = at, b = at, radius = Data.OverRadius })
+		end
+	end
+	return list
+end
+
+-- How far worn armour stands off each limb, in studs: so cloth rides over a greave or a backplate, not through it.
+local function measureArmor(entry: Entry)
+	table.clear(entry.armor)
+	local char = entry.char
+	local worn = char and char:FindFirstChild(Data.ArmorModel)
+	if not (char and worn) then return end
+	for _, piece in ipairs(worn:GetDescendants()) do
+		local limbName = piece:IsA("BasePart") and piece:GetAttribute(Data.ArmorPartAttribute)
+		local limb = (typeof(limbName) == "string") and char:FindFirstChild(limbName) or nil
+		if piece:IsA("BasePart") and limb and limb:IsA("BasePart") then
+			local rel = limb.CFrame:ToObjectSpace(piece.CFrame)
+			local half = piece.Size * 0.5
+			local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
+			-- the piece's reach along the limb's X and Z (its thickness, not its length)
+			local reachX = math.abs(rel.X) + math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z - limb.Size.X * 0.5
+			local reachZ = math.abs(rel.Z) + math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z - limb.Size.Z * 0.5
+			local reach = math.clamp(math.max(reachX, reachZ), 0, Data.MaxArmorMargin)
+			if reach > (entry.armor[limb.Name] or 0) then entry.armor[limb.Name] = reach end
+		end
+	end
+end
+
+-- The solid blocks of this cloth's body: each named limb as a box, grown by its armour.
+local function blocksOf(entry: Entry): { Solver.Box }?
+	local names, char = Data.Kinds[entry.kind].Blocks, entry.char
+	if not (names and char) then return nil end
+	local list: { Solver.Box } = {}
+	for _, name in ipairs(names) do
+		local limb = char:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then
+			local frame, grow = limb.CFrame, Data.BlockMargin + (entry.armor[name] or 0)
+			table.insert(list, {
+				centre = frame.Position :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+			})
 		end
 	end
 	return list
@@ -224,9 +282,11 @@ local function advance(entry: Entry, dt: number)
 	end
 	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
+	local outward = outwardOf(entry)
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
-		outward = outwardOf(entry), inward = Data.InwardSlack,
+		outward = outward, inward = Data.InwardSlack,
+		boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
 	for row = 2, rows do
 		for col = 1, cols do
@@ -253,6 +313,16 @@ local function frame(dt: number)
 			entry.distance = (entry.part.Position - eye).Magnitude
 		end
 		table.sort(order, function(a: Entry, b: Entry) return a.distance < b.distance end)
+		for _, entry in ipairs(order) do
+			if entry.distance <= Data.SlowRange then measureArmor(entry) end
+			local inner = Data.Kinds[entry.kind].Over
+			entry.under = nil
+			if inner and entry.char then
+				for _, other in ipairs(order) do
+					if other.kind == inner and other.char == entry.char then entry.under = other break end
+				end
+			end
+		end
 		-- a cloth is tagged before its character reaches the workspace (or streams in), so look again for unbound ones
 		for _, part in ipairs(CollectionService:GetTagged(Data.Tag)) do
 			bind(part)

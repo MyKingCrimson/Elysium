@@ -20,7 +20,12 @@ export type Config = {
 export type Capsule = { a: vector, b: vector, radius: number }
 -- outward: optional, one unit vector per column pointing away from the body; no point may go further than `inward` studs
 -- to the body's side of its own pin. This is what stops a cape wrapping round to the chest in a hard sidestep.
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number? }
+-- boxes: optional solid blocks (limbs with their armour). A point whose outward line runs through a block is moved out
+-- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
+-- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
+-- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
+export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector }
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }? }
 export type Cloth = {
 	cols: number,
 	rows: number,
@@ -93,12 +98,35 @@ local function pushOut(p: vector, capsule: Capsule): vector
 	return nearest + away * (capsule.radius / dist)
 end
 
+-- How far along `dir` from `p` the far face of the box lies, or nil when the line misses the box or the box is wholly behind.
+local function exitDistance(p: vector, dir: vector, box: Box): number?
+	local rel = p - box.centre
+	local near, far = -math.huge, math.huge
+	local half = box.half
+	for axis = 1, 3 do
+		local unit = (axis == 1 and box.x) or (axis == 2 and box.y) or box.z
+		local extent = (axis == 1 and half.x) or (axis == 2 and half.y) or half.z
+		local offset, slope = vector.dot(rel, unit), vector.dot(dir, unit)
+		if math.abs(slope) < 1e-5 then
+			if math.abs(offset) > extent then return nil end
+		else
+			local t1, t2 = (-extent - offset) / slope, (extent - offset) / slope
+			if t1 > t2 then t1, t2 = t2, t1 end
+			near, far = math.max(near, t1), math.min(far, t2)
+			if near > far then return nil end
+		end
+	end
+	if far <= 0 or far == math.huge then return nil end
+	return far
+end
+
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local cfg, cols, rows, pos, prev = cloth.cfg, cloth.cols, cloth.rows, cloth.pos, cloth.prev
 	local keep = math.max(0, 1 - cfg.Damping * h)
 	local fall = vector.create(0, -cfg.Gravity * h * h, 0)
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
+	local boxes = env.boxes
 	for col = 1, cols do
 		pos[col], prev[col] = pins[col], pins[col]
 	end
@@ -111,7 +139,9 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 		prev[i] = p
 		pos[i] = p + velocity + fall + air * h
 	end
-	for _ = 1, cfg.Iterations do
+	local late = env.late
+	for pass = 1, cfg.Iterations do
+		local last = pass == cfg.Iterations
 		for row = 2, rows do
 			for col = 1, cols do
 				local i = at(cloth, col, row)
@@ -138,6 +168,17 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				local col = (i - 1) % cols + 1
 				local depth = vector.dot(p - pos[col], outward[col]) + slack
 				if depth < 0 then p -= outward[col] * depth end
+				if last and late then
+					for _, capsule in ipairs(late) do
+						p = pushOut(p, capsule)
+					end
+				end
+				if last and boxes then
+					for _, box in ipairs(boxes) do
+						local out = exitDistance(p, outward[col], box)
+						if out then p += outward[col] * out end
+					end
+				end
 			end
 			pos[i] = p
 		end
