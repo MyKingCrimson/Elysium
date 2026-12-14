@@ -27,6 +27,9 @@ C.Frames = {
 C.Keying = {
 	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,
+	FloorDepth = 3.0, -- studs from the root down to the ground (R15 at scale 1)
+	FloorClear = 0.1, -- the point of a weapon stays this far above it
+	FloorStep = 4, FloorSteps = 40, FloorMax = 60, FloorPasses = 14, -- degrees per step, steps, most a joint may be eased (proposed)
 	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
 	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
 	HitAt = 0.55, -- the strike pose is reached this far into the active frames
@@ -257,6 +260,7 @@ C.Loco = {
 ---------------------------------------------------------------------------
 C.Audit = {
 	EdgeTolerance = 15, -- degrees the cutting edge may trail off the direction of travel
+	FloorTolerance = 0.25, -- studs the point of a weapon may dip below the ground
 	ThrustTolerance = 18, -- degrees the point may stray from the thrust path
 	Scale = { -- weapon length as a share of character height (5.2 studs), per class
 		dagger = { 0.2, 0.45 }, sword = { 0.5, 0.95 }, greatsword = { 0.95, 1.35 }, spear = { 1.2, 1.9 },

@@ -326,7 +326,7 @@ function T.live(opts)
 				task.wait(0.6)
 				local before = hp(b)
 				hook:Invoke("attack", a, "Light")
-				untilFrame(a, contact - 5, ping)
+				untilFrame(a, contact - 8, ping) -- eight frames early: the roll is invulnerable from its 2nd to its 15th frame
 				hook:Invoke("dodge", b, 0, 1)
 				task.wait(0.6)
 				check(tag .. " dodge", hp(b) >= before - 0.01, ("lost %.1f"):format(before - hp(b)))
