@@ -16,7 +16,7 @@
 --   * Parts tagged "FogZone" (Block or Ball), for hand-placed zones (caves, a room, an event).
 --     Keep them in Workspace.FogZones (Model, ModelStreamingMode Persistent).
 -- Fields (data keys / part attributes):
---   FogLook   name in Looks (River, Valley, Marsh, Jungle, FogWall, Clear, AshRoof, Ashfall, HighCloud, Cave)
+--   FogLook   name in Looks (River, Valley, Marsh, Jungle, Forest, FogWall, Clear, AshRoof, Ashfall, HighCloud, Cave)
 --   When      "Always" (default), "Dawn", "Night", "Wet" (after rain)
 --   Strength  0..1, default 1
 --   FeatherIn studs inside the edge over which the zone fades in (default CFG.FeatherIn)
@@ -79,7 +79,8 @@ local Looks: { [string]: Look } = {
 	River = look(0.32, 0.8, 0.1, 70, 0.4, 0.5), -- river valleys at dawn
 	Valley = look(0.36, 1.0, 0.08, 50, 0.45, 0.6),
 	Marsh = look(0.42, 1.4, 0.06, 40, 0.55, 0.8),
-	Jungle = look(0.34, 1.1, 0.1, 90, 0.5, 0.35, "Forest"), -- Arrendell: warm, humid air all day
+	Jungle = look(0.34, 1.1, 0.1, 90, 0.7, 0.35, "Forest"), -- Arrendell: humid teal air all day
+	Forest = look(0.3, 0.8, 0.12, 110, 0.7, 0.45, "Forest"), -- woods: layered teal mist under the trees
 	FogWall = look(0.75, 3.0, 0, 0, 0.8, 0.8), -- Kairos: a wall you pass through
 	AshRoof = look(0.5, 2.5, 0.05, 30, 0.7, 0, "Ash"), -- the Sunless Wastes under the ash roof
 	Ashfall = look(0.36, 1.2, 0.1, 120, 0.5, 0, "Ash"), -- the volcanic ash lands

@@ -155,15 +155,16 @@ PATCHES['ReplicatedStorage.WeatherFX'] = { marker = [=[
 ]=] },
 }
 PATCHES['ReplicatedStorage.ElysiumTheme'] = { marker = [=[
-Forest = rgb(176, 178, 160)]=],
+Forest = UI.Color.Verdigris]=],
 	{ old = [=[
 DawnFog and WeatherFX re]=], new = [=[
 FogService and WeatherFX re]=] },
 	{ old = [=[
 Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180)]=], new = [=[
 -- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.
-	-- Forest and Ash are the fog of the Arrendell jungle and the ash lands (FogService looks).
-	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = rgb(176, 178, 160), Ash = UI.Color.Fog]=] },
+	-- Ash is the fog of the ash lands. Forest is teal (owner's choice, Dec 14, after the
+	-- stylised forest reference clip): verdigris softened towards the day fog.
+	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = UI.Color.Verdigris:Lerp(rgb(196, 190, 180), 0.3), Ash = UI.Color.Fog]=] },
 }
 local NEW = {}
 NEW['GroundMist'] = [=[
@@ -604,7 +605,7 @@ NEW['FogService'] = [=[
 --   * Parts tagged "FogZone" (Block or Ball), for hand-placed zones (caves, a room, an event).
 --     Keep them in Workspace.FogZones (Model, ModelStreamingMode Persistent).
 -- Fields (data keys / part attributes):
---   FogLook   name in Looks (River, Valley, Marsh, Jungle, FogWall, Clear, AshRoof, Ashfall, HighCloud, Cave)
+--   FogLook   name in Looks (River, Valley, Marsh, Jungle, Forest, FogWall, Clear, AshRoof, Ashfall, HighCloud, Cave)
 --   When      "Always" (default), "Dawn", "Night", "Wet" (after rain)
 --   Strength  0..1, default 1
 --   FeatherIn studs inside the edge over which the zone fades in (default CFG.FeatherIn)
@@ -667,7 +668,8 @@ local Looks: { [string]: Look } = {
 	River = look(0.32, 0.8, 0.1, 70, 0.4, 0.5), -- river valleys at dawn
 	Valley = look(0.36, 1.0, 0.08, 50, 0.45, 0.6),
 	Marsh = look(0.42, 1.4, 0.06, 40, 0.55, 0.8),
-	Jungle = look(0.34, 1.1, 0.1, 90, 0.5, 0.35, "Forest"), -- Arrendell: warm, humid air all day
+	Jungle = look(0.34, 1.1, 0.1, 90, 0.7, 0.35, "Forest"), -- Arrendell: humid teal air all day
+	Forest = look(0.3, 0.8, 0.12, 110, 0.7, 0.45, "Forest"), -- woods: layered teal mist under the trees
 	FogWall = look(0.75, 3.0, 0, 0, 0.8, 0.8), -- Kairos: a wall you pass through
 	AshRoof = look(0.5, 2.5, 0.05, 30, 0.7, 0, "Ash"), -- the Sunless Wastes under the ash roof
 	Ashfall = look(0.36, 1.2, 0.1, 120, 0.5, 0, "Ash"), -- the volcanic ash lands
