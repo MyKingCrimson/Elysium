@@ -12,7 +12,6 @@ local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
 
 local CFG = {
 	Tag = "LimbTracked",
-	ArmourModel = "ElysiumArmor", -- rebuilt by ArmorVisuals whenever equipment changes
 	Range = 70, -- studs from the camera within which injuries are drawn
 	CheckEvery = 1, -- seconds between range checks
 	MaxCharacters = { [0] = 3, 6, 10, 14 }, -- nearest characters that show injuries, by quality level
@@ -28,6 +27,8 @@ local CFG = {
 	-- regions that regrow whole when a break heals: their marks just go (SpellFX.regrow covers them)
 	Regrows = { LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true },
 }
+
+local armourModels: { string } = (require :: any)(ReplicatedStorage:WaitForChild("SpellData")).Fx.Mend.Armour.Models -- rebuilt whenever equipment changes
 
 local TIER: { [string]: number } = { healthy = 0, bruised = 1, wounded = 2, broken = 3 }
 
@@ -172,7 +173,7 @@ local function track(character: Instance)
 		end),
 		-- armour put on or taken off: marks move onto or off the new pieces
 		dressed = character.ChildAdded:Connect(function(child: Instance)
-			if child.Name ~= CFG.ArmourModel then return end
+			if not table.find(armourModels, child.Name) then return end
 			task.defer(function()
 				if bodies[character] ~= body or not body.near then return end
 				for _, regionId in LimbData.Regions do

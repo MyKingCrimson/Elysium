@@ -38,7 +38,8 @@ export type Spell = {
 --   line   degrees of the line that along and off are measured on, when the mark itself is turned differently (default: turn)
 --   hang   it hangs straight down from its spot whatever the turn (drips)
 --   on     "skin": only where no hard armour covers the spot; "cloth": the same, and only where drawn clothing covers it;
---          "plate": only where hard armour does; nil: everywhere. Shade "Cloth" is the garment's own colour, darkened.
+--          "plate": only where hard armour does; nil: everywhere. Shade "Cloth" is the colour of the garment or soft
+--          armour piece there, darkened; shade "Burr" is the colour of the plate there, lightened.
 --          Marks over armour are lifted onto the covering piece by SpellFX.
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
@@ -314,7 +315,19 @@ local MEND = {
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
-	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 },
+	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
+	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
+	-- this order, from: its attribute InjuryLook ("plate" | "soft" | "none"), its attribute ArmorStyle through
+	-- Styles, its attribute ArmorSlot through Slots, else Default. "none" = the piece is ignored (straps, trim).
+	-- Attribute InjuryLift (studs) overrides how far a mark stands off the limb's surface on that piece.
+	Armour = {
+		Models = { "ElysiumArmor" },
+		Styles = { cloth = "soft", leather = "soft", mail = "plate", plate = "plate" },
+		Slots = { Underarmor = "soft" },
+		Default = "plate",
+		Gap = 0.01, -- studs a mark sits off a piece
+		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
+	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
 	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.45 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
 	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends

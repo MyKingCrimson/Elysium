@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
 -- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
--- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
+-- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), armourReport(character) -> lines, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
 local Players = game:GetService("Players")
@@ -534,17 +534,32 @@ end
 ---------------------------------------------------------------------------
 -- Limbs knitting back
 ---------------------------------------------------------------------------
+-- What a worn piece is made of, for injuries: "plate", "soft" or "none" (see SpellData.Fx.Mend.Armour).
+local function pieceLook(piece: BasePart): string
+	local rule = (CFG :: any).Mend.Armour
+	local own = piece:GetAttribute("InjuryLook")
+	if type(own) == "string" then return own end
+	local style = piece:GetAttribute("ArmorStyle")
+	if type(style) == "string" and rule.Styles[style] then return rule.Styles[style] end
+	local slot = piece:GetAttribute("ArmorSlot")
+	if type(slot) == "string" and rule.Slots[slot] then return rule.Slots[slot] end
+	return rule.Default
+end
+
 -- Worn armour pieces of a character, by the name of the body part each is fixed to.
 local function armourOf(character: Model): { [string]: { BasePart } }
 	local byPart: { [string]: { BasePart } } = {}
-	local model = character:FindFirstChild((CFG :: any).Mend.Armour.Model)
-	if not model then return byPart end
-	for _, piece in model:GetDescendants() do
-		local name = if piece:IsA("BasePart") then piece:GetAttribute("BodyPart") else nil
-		if type(name) == "string" then
-			local list = byPart[name] or {}
-			byPart[name] = list
-			table.insert(list, piece :: BasePart)
+	for _, modelName in (CFG :: any).Mend.Armour.Models do
+		local model = character:FindFirstChild(modelName)
+		if model then
+			for _, piece in model:GetDescendants() do
+				local name = if piece:IsA("BasePart") then piece:GetAttribute("BodyPart") else nil
+				if type(name) == "string" and pieceLook(piece :: BasePart) ~= "none" then
+					local list = byPart[name] or {}
+					byPart[name] = list
+					table.insert(list, piece :: BasePart)
+				end
+			end
 		end
 	end
 	return byPart
@@ -878,28 +893,30 @@ local function reach(rel: CFrame, size: Vector3, axis: Vector3): number
 end
 
 -- What lies over a spot of a body part's face: the distance from the part's centre out to the top of the
--- armour there (nil when bare) and whether that armour is hard. Pieces are judged by their boxes.
-local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?): (number?, boolean)
-	if not pieces then return nil, false end
+-- armour there (nil when bare) and the piece itself. Pieces are judged by their boxes unless they carry InjuryLift.
+local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?): (number?, BasePart?)
+	if not pieces then return nil, nil end
 	local out, across, up = axes[1], axes[2], axes[3]
 	local size = host.Size
+	local surface = math.abs(out:Dot(size)) / 2
 	local spot = across * (def.at[1] * math.abs(across:Dot(size))) + up * (def.at[2] * math.abs(up:Dot(size)))
 	local best: number? = nil
-	local hard = false
+	local over: BasePart? = nil
 	for _, piece in pieces do
 		if piece.Transparency < 1 then
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			local offset = rel.Position - spot
 			if math.abs(offset:Dot(across)) <= reach(rel, piece.Size, across) and math.abs(offset:Dot(up)) <= reach(rel, piece.Size, up) then
-				local top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
-				if top > math.abs(out:Dot(size)) / 2 and (not best or top > best) then
+				local lift = piece:GetAttribute("InjuryLift")
+				local top = if type(lift) == "number" then surface + lift else rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				if top > surface and (not best or top > best) then
 					best = top
-					hard = MEND.Armour.Cloth[piece:GetAttribute("ArmorSlot")] ~= true
+					over = piece
 				end
 			end
 		end
 	end
-	return if best then best + MEND.Armour.Gap else nil, hard
+	return if best then best + MEND.Armour.Gap else nil, over
 end
 
 -- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
@@ -941,12 +958,21 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
-	local cover, hard = coverAt(host, axes, def, armour[host.Name])
-	local cloth = if hard then nil else clothOver(character, host)
+	local cover, piece = coverAt(host, axes, def, armour[host.Name])
+	local hard = piece ~= nil and pieceLook(piece) == "plate"
+	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
+	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
 	if def.on == "plate" and not hard then return nil end
 	if def.on == "skin" and hard then return nil end
 	if def.on == "cloth" and not cloth then return nil end
-	local shade = if def.shade == "Cloth" and cloth then cloth:Lerp(Color3.new(0, 0, 0), MEND.Clothing.Darken) else shadeOf(def.shade, host)
+	local shade: Color3
+	if def.shade == "Cloth" and cloth then
+		shade = cloth:Lerp(Color3.new(0, 0, 0), MEND.Clothing.Darken)
+	elseif def.shade == "Burr" and piece then
+		shade = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+	else
+		shade = shadeOf(def.shade, host)
+	end
 	local part = takeLayer(shade)
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
@@ -1076,7 +1102,7 @@ function Fx.strike(character: Model, regionId: string, kind: string)
 	if not host or not host:IsA("BasePart") then return end
 	local plated = false
 	for _, piece in armourOf(character)[host.Name] or {} do
-		if MEND.Armour.Cloth[piece:GetAttribute("ArmorSlot")] ~= true then plated = true end
+		if pieceLook(piece) == "plate" then plated = true end
 	end
 	local shade = if plated then MEND.Shades.Stitch elseif kind == "blunt" then MEND.Shades.Scar else MEND.Shades.Wound
 	local kit = takeKit({ Color = shade, Accent = shade }, math.max(host.Size.X, host.Size.Z))
@@ -1090,6 +1116,36 @@ function Fx.strike(character: Model, regionId: string, kind: string)
 	task.delay(0.6, function()
 		kitPool:give(kit)
 	end)
+end
+
+-- For whoever adds armour: what the injury system sees on a dressed character. One line per worn piece
+-- (body part, look, where the look was read from) and one per BasePart it cannot use, with the reason.
+function Fx.armourReport(character: Model): { string }
+	local lines: { string } = {}
+	for _, modelName in MEND.Armour.Models do
+		local model = character:FindFirstChild(modelName)
+		if not model then
+			table.insert(lines, "no model named " .. modelName .. " on " .. character.Name)
+			continue
+		end
+		for _, piece in model:GetDescendants() do
+			if piece:IsA("BasePart") then
+				local body = piece:GetAttribute("BodyPart")
+				if type(body) ~= "string" then
+					table.insert(lines, "IGNORED " .. piece:GetFullName() .. ": no BodyPart attribute")
+				elseif not character:FindFirstChild(body) then
+					table.insert(lines, "IGNORED " .. piece:GetFullName() .. ": BodyPart " .. body .. " is not a part of this body")
+				else
+					local from = if piece:GetAttribute("InjuryLook") ~= nil then "InjuryLook"
+						elseif MEND.Armour.Styles[piece:GetAttribute("ArmorStyle") :: any] then "ArmorStyle"
+						elseif MEND.Armour.Slots[piece:GetAttribute("ArmorSlot") :: any] then "ArmorSlot"
+						else "default"
+					table.insert(lines, string.format("%s on %s: %s (from %s)", piece.Name, body, pieceLook(piece), from))
+				end
+			end
+		end
+	end
+	return lines
 end
 
 -- InjuryFX calls this with true once it shows injuries itself; spell releases then leave the closing of marks to it.
