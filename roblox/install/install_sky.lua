@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",{2360744489,2302582849,1925131631,842850028,2958887860},[=====[
+put(RS,"ElysiumTheme","ModuleScript",{3221988563,4152594932,1688147424,3351629680,2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -240,8 +240,33 @@ UI.Sky = {
 	-- coloured. Haze is the sky's horizon colour, which the fog takes on.
 	-- BEGIN SKIES (generated)
 	Skies = {
+		BlueHour = { Lf = "rbxassetid://123376423858193", Bk = "rbxassetid://82302994005003", Rt = "rbxassetid://79658485575444", Ft = "rbxassetid://75942502700370", Up = "rbxassetid://127632919129023", Haze = hex("#4A60A8") },
+		ClearDawn = { Lf = "rbxassetid://95820681982625", Bk = "rbxassetid://77086162043932", Rt = "rbxassetid://89528318430535", Ft = "rbxassetid://92780232701747", Up = "rbxassetid://137907926717712", Haze = hex("#E7B4C4") },
 		ClearDay = { Lf = "rbxassetid://140432192668219", Bk = "rbxassetid://97896943635938", Rt = "rbxassetid://84077525677366", Ft = "rbxassetid://83685885281210", Up = "rbxassetid://79770402059439", Haze = hex("#C9BDE8") },
+		ClearDusk = { Lf = "rbxassetid://111050723760955", Bk = "rbxassetid://126825206954178", Rt = "rbxassetid://119477433471335", Ft = "rbxassetid://139847945187680", Up = "rbxassetid://127245003136672", Haze = hex("#C7578C") },
 		ClearNight = { Lf = "rbxassetid://107652553530138", Bk = "rbxassetid://91852312351282", Rt = "rbxassetid://102724078958520", Ft = "rbxassetid://135872979492135", Up = "rbxassetid://100114285682538", Haze = hex("#33276A") },
+		CloudyDawn = { Lf = "rbxassetid://120564342821031", Bk = "rbxassetid://95417652544485", Rt = "rbxassetid://132085668500047", Ft = "rbxassetid://90128551827769", Up = "rbxassetid://116938172628443", Haze = hex("#C8A8D0") },
+		CloudyDay = { Lf = "rbxassetid://89498014692103", Bk = "rbxassetid://91640846004682", Rt = "rbxassetid://115911985104349", Ft = "rbxassetid://99042875938740", Up = "rbxassetid://123074406876330", Haze = hex("#C4BAE4") },
+		CloudyDusk = { Lf = "rbxassetid://135337422200516", Bk = "rbxassetid://77864044634646", Rt = "rbxassetid://97843058246899", Ft = "rbxassetid://91214268433592", Up = "rbxassetid://122369946259485", Haze = hex("#A04C8A") },
+		CloudyNight = { Lf = "rbxassetid://98909441919098", Bk = "rbxassetid://95491439275075", Rt = "rbxassetid://74345309865178", Ft = "rbxassetid://121275222314066", Up = "rbxassetid://105345671336640", Haze = hex("#2A2258") },
+		FogDawn = { Lf = "rbxassetid://118773777353025", Bk = "rbxassetid://90024938138189", Rt = "rbxassetid://135042940261385", Ft = "rbxassetid://87562877385613", Up = "rbxassetid://93832115074173", Haze = hex("#E4DAEC") },
+		FogDay = { Lf = "rbxassetid://86850059400164", Bk = "rbxassetid://119757973930370", Rt = "rbxassetid://76368449808376", Ft = "rbxassetid://140537729756830", Up = "rbxassetid://105607607251987", Haze = hex("#D2C8E0") },
+		FogDusk = { Lf = "rbxassetid://130298098675537", Bk = "rbxassetid://117586723447838", Rt = "rbxassetid://129094259135314", Ft = "rbxassetid://100780005026837", Up = "rbxassetid://111477635151029", Haze = hex("#E0A898") },
+		FogNight = { Lf = "rbxassetid://75429693467464", Bk = "rbxassetid://93425770617993", Rt = "rbxassetid://83342093491494", Ft = "rbxassetid://130806997591255", Up = "rbxassetid://113936699934480", Haze = hex("#2A2A5C") },
+		FullMoon = { Lf = "rbxassetid://71813723540161", Bk = "rbxassetid://70813852707175", Rt = "rbxassetid://103113249188824", Ft = "rbxassetid://85519833660842", Up = "rbxassetid://88005088060245", Haze = hex("#443E88") },
+		Lightning = { Lf = "rbxassetid://72828617945166", Bk = "rbxassetid://87154822520157", Rt = "rbxassetid://126118078277918", Ft = "rbxassetid://129882464250021", Up = "rbxassetid://136980642570388", Haze = hex("#4A4470") },
+		OvercastDawn = { Lf = "rbxassetid://105320015445949", Bk = "rbxassetid://72899289243857", Rt = "rbxassetid://97964836469393", Ft = "rbxassetid://129680554950281", Up = "rbxassetid://86343878503857", Haze = hex("#C8B0C8") },
+		OvercastDay = { Lf = "rbxassetid://85085411993993", Bk = "rbxassetid://82503185206940", Rt = "rbxassetid://75019588672903", Ft = "rbxassetid://81680121036629", Up = "rbxassetid://130821377519778", Haze = hex("#9C94B8") },
+		OvercastDusk = { Lf = "rbxassetid://82957280034596", Bk = "rbxassetid://73733881166397", Rt = "rbxassetid://81710399775101", Ft = "rbxassetid://70842847891711", Up = "rbxassetid://139833191911893", Haze = hex("#7A4860") },
+		OvercastNight = { Lf = "rbxassetid://121879429191951", Bk = "rbxassetid://132348098691559", Rt = "rbxassetid://85059785800433", Ft = "rbxassetid://122834667637460", Up = "rbxassetid://117432559912807", Haze = hex("#1A1226") },
+		RainDawn = { Lf = "rbxassetid://135325383930305", Bk = "rbxassetid://71698674751192", Rt = "rbxassetid://140157887146961", Ft = "rbxassetid://140550541632404", Up = "rbxassetid://137003434294962", Haze = hex("#857E9E") },
+		RainDay = { Lf = "rbxassetid://132825971289062", Bk = "rbxassetid://126748231637556", Rt = "rbxassetid://99602377301990", Ft = "rbxassetid://74223293056371", Up = "rbxassetid://112620335455531", Haze = hex("#6E6890") },
+		RainDusk = { Lf = "rbxassetid://84679769238882", Bk = "rbxassetid://75232635452957", Rt = "rbxassetid://130273625359276", Ft = "rbxassetid://118752937262735", Up = "rbxassetid://85520252038390", Haze = hex("#5A3050") },
+		RainNight = { Lf = "rbxassetid://140069086399737", Bk = "rbxassetid://124276745720081", Rt = "rbxassetid://124653547145048", Ft = "rbxassetid://100757925711011", Up = "rbxassetid://102847251968034", Haze = hex("#181844") },
+		StormDawn = { Lf = "rbxassetid://94419852068851", Bk = "rbxassetid://84958622392059", Rt = "rbxassetid://125350620119939", Ft = "rbxassetid://137241177064913", Up = "rbxassetid://93220441109993", Haze = hex("#3A3848") },
+		StormDay = { Lf = "rbxassetid://100388996128805", Bk = "rbxassetid://133353708000978", Rt = "rbxassetid://102072953148025", Ft = "rbxassetid://120520653203181", Up = "rbxassetid://104092027003796", Haze = hex("#2E2648") },
+		StormDusk = { Lf = "rbxassetid://109860021186997", Bk = "rbxassetid://104677017901811", Rt = "rbxassetid://100496742936634", Ft = "rbxassetid://122595061087022", Up = "rbxassetid://70948474744736", Haze = hex("#4A2030") },
+		StormNight = { Lf = "rbxassetid://72390917317474", Bk = "rbxassetid://93602701783666", Rt = "rbxassetid://92721514583279", Ft = "rbxassetid://110319762292869", Up = "rbxassetid://115393649699656", Haze = hex("#0A0812") },
 	},
 	-- END SKIES
 	Skyboxes = {
@@ -344,7 +369,7 @@ end
 
 return UI
 ]=====])
-put(RS,"WorldTime","ModuleScript",{621706110},[=====[
+put(RS,"WorldTime","ModuleScript",{2439444115,621706110},[=====[
 -- Elysium: Ringbearers — world clock: uneven day/night and the four-night moon cycle
 -- Put this ModuleScript in ReplicatedStorage, named "WorldTime".
 --
@@ -635,7 +660,7 @@ end
 
 return WorldTime
 ]=====])
-put(RS,"ConstellationData","ModuleScript",{},[=====[
+put(RS,"ConstellationData","ModuleScript",{1717221272},[=====[
 --!strict
 -- ConstellationData: the named star figures of Elysium's night sky (static data, no logic).
 -- Dependencies: none.
@@ -701,7 +726,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{3390810382,1143259384,3525404525,1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -1958,7 +1983,7 @@ end
 
 return Sky
 ]=====])
-put(RS,"DawnFog","ModuleScript",{254940680},[=====[
+put(RS,"DawnFog","ModuleScript",{897559061,254940680},[=====[
 -- Elysium: Ringbearers — low dawn fog over the grass (client)
 -- Put this ModuleScript in ReplicatedStorage, named "DawnFog".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
@@ -2255,7 +2280,7 @@ end
 
 return Fog
 ]=====])
-put(RS,"WeatherFX","ModuleScript",{3030149231,2296139074,3073918510,4107802135,3759067086},[=====[
+put(RS,"WeatherFX","ModuleScript",{2231094759,3030149231,3476745894,1317972570,2296139074,3073918510,4107802135,3759067086},[=====[
 -- Elysium: Ringbearers — client weather effects: wind, rain/snow, lightning, wet ground, tree sway
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
@@ -2954,7 +2979,7 @@ end
 
 return FX
 ]=====])
-put(SSS,"WorldServer","Script",{1554788787},[=====[
+put(SSS,"WorldServer","Script",{376076843,1554788787},[=====[
 -- Elysium: Ringbearers — starts the world clock and the weather (server)
 -- Put this Script in ServerScriptService, named "WorldServer".
 -- Needs ReplicatedStorage.WorldTime, ReplicatedStorage.WeatherData and
