@@ -51,6 +51,20 @@ interface services; each thread adds the services it owns.
 - Bonuses are unchanged: they come from the item's `stats` in EquipmentData through EquipmentService (Gear<Stat> attributes).
 - Install: `roblox/install/install_body_cloth.lua` (built by `roblox/tools/build_install_cloth.py`).
 
+## Flowing cloth (capes and coat skirts)
+
+Status: built and checked offline (solver tests, type check); NOT yet imported or run in Studio.
+
+- Owners (`roblox/cloth/`, installed into ReplicatedStorage): `ClothData` (all numbers and kinds), `ClothSolver` (pure maths, no Roblox API), `ClothWear` (attaches the skinned mesh to a character), `ClothSim` (client simulation), `ClothShapeData` (generated). Bootstrap: `StarterPlayerScripts.ClothClient`.
+- Meshes: `ReplicatedStorage.ClothMeshes.Cape` / `.CoatSkirt`, skinned MeshParts with bones `C<column>_<row>` (row 1 pinned). Built by `roblox/models/cloth/cloth_meshes.py` (192 and 256 triangles).
+- API: `ClothWear.available(kind)`, `ClothWear.kindsFor(itemDef)`, `ClothWear.attach(parent, char, kind, color, shadows)`, `ClothWear.dress(parent, char, equipment, shadows)`; `ClothSim.start()`, `.stop()`, `.count()`; `ClothSolver.new(rest, cols, rows, cfg)`, `.step(cloth, pins, dt, env)`, `.hang(cloth, pins)`.
+- Which items flow: `look.kind == "cloak"` (or `look.cape`) wears a Cape; `look.coat = true` wears a CoatSkirt. `ArmorVisuals` calls `ClothWear.dress` (patch markers `[ClothWear]`); the old rigid cloak stays as the fallback while the Cape mesh is missing.
+- Server decides what is worn (equipment); every client simulates what it sees. Nothing is replicated per frame. Tag `ElysiumCloth` (CollectionService), attribute `ClothKind`.
+- Cost rules: one `PreRender` loop for all cloths; every frame within `FullRange` 45 studs, 20 Hz to `SlowRange` 100, hangs still beyond; at most `MaxSimulated` 0/4/8/14 cloths by the player's `Quality` attribute (level 0: cloth hangs in its rest shape, still visible). Wind from `WindField.vector`.
+- Body collision: capsules on torso, arms and legs, plus the `Outward` rule (a cape stays behind the back, each coat panel outside its own hip point).
+- Offline tests: `luau offline-tests/solver_test.lua` from `roblox/cloth`.
+- Installer: `roblox/install/install_cloth_sim.lua` (built by `roblox/tools/build_install_cloth_sim.py`); import `Cape.fbx` and `CoatSkirt.fbx` with the 3D importer first. Adds four coats to EquipmentData (Road Trenchcoat, Inquisitor's Greatcoat, Captain's Greatcoat, Sunless Duster; stats are proposals).
+
 ## TimeOfDay, MoonPhase and Seasons
 
 - Owner: `roblox/src/shared/WorldTime.lua`, in the place `ReplicatedStorage.WorldTime`. Both sides; the server owns the clock (`WT_Epoch`, `WT_Scale` attributes on ReplicatedStorage), nothing is sent per frame.

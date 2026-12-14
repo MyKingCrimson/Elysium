@@ -1,0 +1,182 @@
+"""Builds the flowing cloth meshes (cape, coat skirt): a skinned sheet with one bone per simulated point.
+
+Purpose: the meshes ClothWear attaches and ClothSim moves. Dependencies: bpy, numpy, Pillow.
+Usage: python cloth_meshes.py <out-dir>   -> <Kind>.fbx (+ embedded colour map), ClothShapeData.lua, preview.png
+Space: Blender, around the centre of the body part the cloth hangs from; front is -Y, up is +Z, 1 unit = 1 stud.
+Studio reads Blender (x, y, z) as (-x, z, y); ClothShapeData is written in Studio's space.
+Bones are named C<column>_<row>; row 1 is the pinned edge. No bone has a parent: the solver places each one.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+STUDIO_SCALE = 0.01  # Studio reads one FBX unit as 100 studs
+FINE = 2  # mesh quads per bone cell, each way
+MAP = (256, 512)
+
+
+def cape_points():
+    """Five columns across the shoulders, seven rows down to the knee, flaring and falling a little backward."""
+    cols, rows, top, step = 5, 7, 0.70, 0.56
+    grid = []
+    for row in range(rows):
+        t = row / (rows - 1)
+        half = 0.84 * (1 + 0.28 * t)
+        grid.append([(half * (2 * col / (cols - 1) - 1), 0.60 + 0.16 * t + 0.05 * math.cos(math.pi * (col / (cols - 1) - 0.5)) , top - step * row)
+                     for col in range(cols)])
+    return grid
+
+
+def skirt_points():
+    """Nine columns round the hips, open at the front, five rows down to the shin."""
+    cols, rows, top, step = 9, 5, 0.05, 0.56
+    grid = []
+    for row in range(rows):
+        t = row / (rows - 1)
+        half_w, half_d = 1.06 * (1 + 0.16 * t), 0.60 * (1 + 0.22 * t)
+        ring = []
+        for col in range(cols):
+            # from just right of the front centre, round the back, to just left of it
+            angle = math.radians(-90 + 12 + (360 - 24) * col / (cols - 1))
+            c, s = math.cos(angle), math.sin(angle)
+            power = 0.45  # a squared-off ring, to follow a block body
+            ring.append((half_w * math.copysign(abs(c) ** power, c), half_d * math.copysign(abs(s) ** power, s), top - step * row))
+        grid.append(ring)
+    return grid
+
+
+KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points}
+
+
+def paint_map(path: Path, hem: bool = True) -> None:
+    """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
+    w, h = MAP
+    rng = np.random.default_rng(5)
+
+    def noise(cx, cy):
+        grid = rng.random((h // cy + 2, w // cx + 2)) * 255
+        return np.asarray(Image.fromarray(grid.astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 127.5 - 1
+
+    image = Image.new("RGB", (w, h), (222, 218, 210))
+    d = ImageDraw.Draw(image)
+    if hem:
+        d.rectangle([0, h - 34, w, h], fill=(176, 171, 162))
+        d.line([0, h - 34, w, h - 34], fill=(84, 78, 72), width=3)
+        d.line([(x, h - 20 + (5 if (x // 10) % 2 else 0)) for x in range(0, w + 10, 10)], fill=(84, 78, 72), width=2)
+    d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
+    d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
+    rgb = np.asarray(image.filter(ImageFilter.GaussianBlur(1.2))).astype(float)
+    v = np.linspace(0, 1, h)[:, None]
+    crest = np.clip(1 - np.abs(noise(12, 400)) * 3, 0, 1) ** 2
+    shade = 1 + 0.12 * crest - 0.22 * np.roll(crest, 4, axis=1)
+    shade *= 1 + 0.07 * noise(30, 24)
+    shade *= 1 - 0.24 * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
+    yy, xx = np.mgrid[0:h, 0:w]
+    shade *= 0.95 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.02 * rng.standard_normal((h, w))
+    Image.fromarray(np.clip(rgb * shade[..., None], 0, 255).astype(np.uint8)).save(path)
+
+
+def lerp(a, b, t):
+    return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+
+
+def build(kind: str, out: Path) -> dict:
+    grid = KINDS[kind]()
+    rows, cols = len(grid), len(grid[0])
+    fine_rows, fine_cols = (rows - 1) * FINE + 1, (cols - 1) * FINE + 1
+    verts, uvs, weights = [], [], []
+    for fr in range(fine_rows):
+        r0, tr = min(fr // FINE, rows - 2), None
+        tr = (fr - r0 * FINE) / FINE
+        for fc in range(fine_cols):
+            c0 = min(fc // FINE, cols - 2)
+            tc = (fc - c0 * FINE) / FINE
+            top, bottom = lerp(grid[r0][c0], grid[r0][c0 + 1], tc), lerp(grid[r0 + 1][c0], grid[r0 + 1][c0 + 1], tc)
+            verts.append(lerp(top, bottom, tr))
+            uvs.append((fc / (fine_cols - 1), 1 - fr / (fine_rows - 1)))
+            weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
+    faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
+             for fr in range(fine_rows - 1) for fc in range(fine_cols - 1)]
+    mesh = bpy.data.meshes.new(kind)
+    mesh.from_pydata(verts, [], faces)
+    layer = mesh.uv_layers.new()
+    for poly in mesh.polygons:
+        for loop in poly.loop_indices:
+            layer.data[loop].uv = uvs[mesh.loops[loop].vertex_index]
+        poly.use_smooth = True
+    obj = bpy.data.objects.new(kind, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+
+    map_path = out / f"{kind}_Color.png"
+    paint_map(map_path)
+    mat = bpy.data.materials.new(kind)
+    mat.use_nodes = True
+    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(map_path))
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])  # wired straight in, or Studio drops the map
+    bsdf.inputs["Roughness"].default_value = 0.9
+    mesh.materials.append(mat)
+
+    armature = bpy.data.armatures.new(kind + "Rig")
+    rig = bpy.data.objects.new(kind + "Rig", armature)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for r in range(rows):
+        for c in range(cols):
+            bone = armature.edit_bones.new(f"C{c + 1}_{r + 1}")
+            bone.head = grid[r][c]
+            bone.tail = (grid[r][c][0], grid[r][c][1], grid[r][c][2] - 0.2)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for r in range(rows):
+        for c in range(cols):
+            group = obj.vertex_groups.new(name=f"C{c + 1}_{r + 1}")
+            for index, share in enumerate(weights):
+                if share.get((c, r), 0) > 1e-4:
+                    group.add([index], share[(c, r)], "REPLACE")
+    obj.parent = rig
+    modifier = obj.modifiers.new("Armature", "ARMATURE")
+    modifier.object = rig
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    rig.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=str(out / f"{kind}.fbx"), use_selection=True, add_leaf_bones=False, bake_anim=False,
+                             path_mode="COPY", embed_textures=True, global_scale=STUDIO_SCALE, mesh_smooth_type="FACE")
+
+    def studio(p):
+        return (-p[0], p[2], p[1])
+
+    first, last = studio(grid[0][0]), studio(grid[0][-1])
+    mid = tuple((first[k] + last[k]) / 2 for k in range(3))
+    span = math.dist(first, last)
+    across = tuple((last[k] - first[k]) / span for k in range(3))
+    return {"cols": cols, "rows": rows, "triangles": len(faces) * 2, "mid": mid, "across": across, "object": obj}
+
+
+def main() -> None:
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    lines = ["--!strict", "-- ClothShapeData: where each cloth's pinned edge sits on its body part. GENERATED by roblox/models/cloth/cloth_meshes.py.",
+             "-- Dependencies: none. Read by ClothWear to place a mesh whatever axes the importer gave it.",
+             "-- Public API: [kind] = { PinMid = middle of the pinned edge, Across = unit vector from its first to its last column } in the body part's space, in studs for a Human.",
+             "", "return {"]
+    for kind in KINDS:
+        info = build(kind, out)
+        print(kind, info["cols"], "x", info["rows"], "bones,", info["triangles"], "triangles")
+        lines.append("\t%s = { PinMid = Vector3.new(%.4f, %.4f, %.4f), Across = Vector3.new(%.4f, %.4f, %.4f), Columns = %d, Rows = %d },"
+                     % (kind, *info["mid"], *info["across"], info["cols"], info["rows"]))
+    lines += ["}", ""]
+    (out / "ClothShapeData.lua").write_text("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
