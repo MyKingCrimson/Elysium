@@ -110,7 +110,7 @@ function figure(pose, opt) {
 	const P = v => { const q = cam([v[0], v[1] + lift, v[2]]); return [ox + q[0] * S, oy - q[1] * S, q[2]]; };
 	const light = cam([0.35, 0.8, 0.5]);
 	const items = [];
-	const tone = k => opt.dim ? TONE.dim : (k === "N" ? TONE.head : (k[0] === "R" && k !== "R") ? TONE.right : (k[0] === "L") ? TONE.left : TONE.body);
+	const tone = k => opt.sil ? [233, 227, 217] : opt.dim ? TONE.dim : (k === "N" ? TONE.head : (k[0] === "R" && k !== "R") ? TONE.right : (k[0] === "L") ? TONE.left : TONE.body);
 	const pushBox = (c, size, col, off) => {
 		for (const f of boxFaces(c, size, off)) {
 			const n = cam(f.n);
@@ -118,24 +118,24 @@ function figure(pose, opt) {
 			const pts = f.pts.map(P);
 			const z = pts.reduce((a, p) => a + p[2], 0) / 4;
 			const l = Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
-			const k = 0.55 + 0.45 * l;
-			items.push({ z, svg: `<polygon points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="rgb(${col.map(v => Math.round(v * k)).join(",")})" stroke="${HUE.bg}" stroke-width="0.8" stroke-linejoin="round"/>` });
+			const k = opt.sil ? 1 : 0.55 + 0.45 * l;
+			items.push({ z, svg: `<polygon points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="rgb(${col.map(v => Math.round(v * k)).join(",")})" stroke="${opt.sil ? "rgb(233,227,217)" : HUE.bg}" stroke-width="0.8" stroke-linejoin="round"/>` });
 		}
 	};
 	for (const k of Object.keys(BOX)) pushBox(parts[k], BOX[k][0], tone(k));
 	// a dark visor on the front of the head, so facing reads at a glance
-	pushBox(parts.N, [0.8, 0.22, 0.06], [30, 26, 23], [0, 0.12, -0.6]);
+	if (!opt.sil) pushBox(parts.N, [0.8, 0.22, 0.06], [30, 26, 23], [0, 0.12, -0.6]);
 	let tip = null;
 	if (w) {
 		const hands = w.hands === "dual" ? ["R", "L"] : ["R"];
 		for (const hand of hands) {
 			const wp = weaponOf(parts, hand, w, pose.roll || 0);
 			const bladeC = cf(wp.g.r, add(wp.g.p, wp.up.map(v => v * (w.reach + w.guardAt) / 2)));
-			pushBox(bladeC, [w.wide, w.reach - w.guardAt, 0.07], opt.dim ? TONE.dim : TONE.steel);
+			pushBox(bladeC, [w.wide, w.reach - w.guardAt, 0.07], opt.sil ? [233, 227, 217] : opt.dim ? TONE.dim : TONE.steel);
 			const hiltC = cf(wp.g.r, add(wp.g.p, wp.up.map(v => v * (w.guardAt - w.butt) / 2)));
-			pushBox(hiltC, [0.16, w.guardAt + w.butt, 0.16], opt.dim ? TONE.dim : [112, 78, 48]);
+			pushBox(hiltC, [0.16, w.guardAt + w.butt, 0.16], opt.sil ? [233, 227, 217] : opt.dim ? TONE.dim : [112, 78, 48]);
 			const guardC = cf(wp.g.r, add(wp.g.p, wp.up.map(v => v * w.guardAt)));
-			pushBox(guardC, [w.cross, 0.12, 0.16], opt.dim ? TONE.dim : [150, 150, 150]);
+			pushBox(guardC, [w.cross, 0.12, 0.16], opt.sil ? [233, 227, 217] : opt.dim ? TONE.dim : [150, 150, 150]);
 			if (hand === "R") tip = wp.tip;
 		}
 	}
@@ -166,11 +166,23 @@ function cell(key, prev, opt, W, H) {
 	const o = { ...opt, ox: W / 2 + (opt.shift || 0), oy: H - 26, scale: opt.scale };
 	const f = figure(key.pose, o);
 	let extra = "";
-	if (prev && opt.weapon && !opt.dim && key.path !== false) {
+	if (prev && opt.weapon && !opt.dim && !opt.sil && key.path !== false) {
 		extra = `<polyline points="${tipPath(prev.pose, key.pose, o)}" fill="none" stroke="${key.hit ? HUE.alarm : HUE.inkFaint}" stroke-width="${key.hit ? 2.4 : 1.4}" stroke-dasharray="${key.hit ? "" : "4 4"}" stroke-linecap="round"/>`;
 	}
 	const ground = `<line x1="14" y1="${H - 26}" x2="${W - 14}" y2="${H - 26}" stroke="${HUE.rule}" stroke-width="1"/>`;
 	return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${key.label}">${ground}${f.svg}${extra}</svg>`;
+}
+
+function timing(t) {
+	const [a, b, c] = t.f, total = a + b + c, W = 760, x = n => (n / total) * W;
+	const ms = n => Math.round(n * 1000 / 60);
+	const seg = (x0, w, col, label) => `<rect x="${x0.toFixed(1)}" y="16" width="${Math.max(1, w - 2).toFixed(1)}" height="14" fill="${col}"/><text x="${x0.toFixed(1)}" y="11" fill="${HUE.inkSoft}" font-size="11">${label}</text>`;
+	let o = seg(0, x(a), HUE.inkFaint, `Anticipation ${a}f (${ms(a)} ms)`) + seg(x(a), x(b), HUE.alarm, `Strike ${b}f`) + seg(x(a + b), x(c), HUE.rule, `Recovery ${c}f (${ms(c)} ms)`);
+	const cx = x(a + b + c * (t.cancel || 0.7));
+	o += `<line x1="${cx.toFixed(1)}" y1="12" x2="${cx.toFixed(1)}" y2="36" stroke="${HUE.verdigris}" stroke-width="2"/><text x="${(cx + 5).toFixed(1)}" y="46" fill="${HUE.verdigris}" font-size="11">next input accepted</text>`;
+	const hx = x(a + 1);
+	o += `<text x="${hx.toFixed(1)}" y="46" fill="${HUE.alarm}" font-size="11">on hit: freeze ${t.stop}f</text>`;
+	return `<svg class="timing" viewBox="0 0 ${W} 52" width="${W}" height="52" role="img" aria-label="Timing">${o}</svg><p class="spacing">${esc(t.note)}</p>`;
 }
 
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
@@ -185,6 +197,12 @@ function build(sheet) {
 			html += `<figure class="${key.hit ? "hit" : ""}">${cell(key, i > 0 ? row.keys[i - 1] : null, { ...opt, ...(row.view || {}) }, W, H)}<figcaption><b>${esc(key.label)}</b><span>${esc(key.note || "")}</span></figcaption></figure>`;
 		});
 		html += `</div>`;
+		if (row.t) html += timing(row.t);
+		if (row.sil !== false) {
+			html += `<div class="now"><p>Silhouette test</p><div class="strip small">`;
+			row.keys.forEach(key => { html += `<figure>${cell(key, null, { ...opt, ...(row.view || {}), scale: opt.scale * 0.62, sil: true }, 150, 180)}<figcaption><span>${esc(key.label)}</span></figcaption></figure>`; });
+			html += `</div></div>`;
+		}
 		if (row.now) {
 			html += `<div class="now"><p>As it is now</p><div class="strip small">`;
 			row.now.forEach((key, i) => {
@@ -221,6 +239,14 @@ figcaption b { display: block; color: ${HUE.ink}; font-weight: 600; letter-spaci
 .now { margin-top: 10px; }
 .now p { color: ${HUE.inkFaint}; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 6px; }
 .strip.small figure { flex: 0 0 150px; background: ${HUE.surface2}; }
+.timing { display: block; max-width: 100%; height: auto; margin: 14px 0 2px; }
+.spacing { color: ${HUE.inkSoft}; font-size: 13px; margin: 0 0 6px; max-width: 80ch; }
+.rules { margin: 28px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+.rules div { background: ${HUE.surface}; border: 1px solid ${HUE.rule}; padding: 12px 14px; }
+.rules b { display: block; letter-spacing: 0.04em; margin-bottom: 4px; }
+.rules span { color: ${HUE.inkSoft}; font-size: 13px; }
+.src { color: ${HUE.inkFaint}; font-size: 12px; margin-top: 10px; }
+.src a { color: ${HUE.inkSoft}; }
 .ask { margin-top: 56px; border: 1px solid ${HUE.rule}; background: ${HUE.surface}; padding: 18px 20px; }
 .ask h2 { margin-bottom: 8px; }
 .ask li { margin: 4px 0; color: ${HUE.inkSoft}; }
@@ -228,6 +254,7 @@ figcaption b { display: block; color: ${HUE.ink}; font-weight: 600; letter-spaci
 <h1>${esc(sheet.title)}</h1>
 <p class="lede">${esc(sheet.lede)}</p>
 <div class="key"><span><i style="background:${HUE.wine}"></i>Right arm and leg (weapon side)</span><span><i style="background:${HUE.tide}"></i>Left arm and leg</span><span><i style="background:${HUE.alarm}"></i>Path of the point through the strike</span><span><i style="background:${HUE.inkFaint}"></i>Path of the point between other poses</span></div>
+${sheet.rules ? `<section><h2 style="margin-top:36px">The rules these poses are built on</h2><div class="rules">${sheet.rules.map(r => `<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join("")}</div><p class="src">Sources: ${sheet.sources.map(x => `<a href="${x[1]}">${esc(x[0])}</a>`).join(" · ")}</p></section>` : ""}
 ${html}
 <section class="ask"><h2>What I need from you</h2><ul>${sheet.asks.map(a => `<li>${esc(a)}</li>`).join("")}</ul></section>
 </main></body></html>`;
