@@ -3,7 +3,7 @@
 -- in the Studio command bar in edit mode. Safe to run again.
 local s = game:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("MenuClient")
 local result
-local find, put = "\tend, { LayoutOrder = 12, Parent = side })\n\tspacer(20, 6)\n", "\tend, { LayoutOrder = 12, Parent = side })\n\t-- QualityService follows the player's Quality attribute (0 lowest to 3 full)\n\tlocal quality = player:GetAttribute(\"Quality\")\n\tUI.choice(\"Graphics\", { { \"Low\", 0 }, { \"Medium\", 1 }, { \"High\", 2 }, { \"Full\", 3 } }, typeof(quality) == \"number\" and quality or 3, function(v)\n\t\tplayer:SetAttribute(\"Quality\", v)\n\tend, { LayoutOrder = 13, Parent = side })\n\tspacer(20, 6)\n"
+local find, put = "\tend, { LayoutOrder = 12, Parent = side })\n\tspacer(20, 6)\n", "\tend, { LayoutOrder = 12, Parent = side })\n\t-- QualityService follows the player's Quality attribute (0 lowest to 3 high, names as in QualityConfig.Levels)\n\tlocal quality = player:GetAttribute(\"Quality\")\n\tUI.choice(\"Graphics\", { { \"Lowest\", 0 }, { \"Low\", 1 }, { \"Medium\", 2 }, { \"High\", 3 } }, typeof(quality) == \"number\" and quality or 3, function(v)\n\t\tplayer:SetAttribute(\"Quality\", v)\n\tend, { LayoutOrder = 13, Parent = side })\n\tspacer(20, 6)\n"
 if not s then result = "MISSING MenuClient"
 elseif string.find(s.Source, 'UI.choice("Graphics"', 1, true) then result = "already installed  MenuClient"
 else
