@@ -31,8 +31,13 @@ local CFG = {
 	ValleyBonus = 0.6,
 	WaterBonus = 0.8,
 	WaterRadius = 45,
-	WaterFolders = { { "ElysiumMap", "Water" } }, -- parts that count as water
-	GroundRoots = { "ElysiumMap" }, -- Workspace children the mist lies on, with Terrain
+	WaterFolders = { { "ElysiumMap", "Water" } }, -- parts that count as water (Terrain water counts by material)
+	-- what the mist lies on: Terrain, and parts under these Workspace children that carry a
+	-- Ground attribute (the remade world's low-poly facets). A roof or a tree is not ground.
+	GroundRoots = { "ElysiumMap" },
+	-- share of the budget by the facet's Ground attribute: mist pools on meadows and river
+	-- beds, thins on bare rock, snow and ash (no attribute = 1)
+	GroundBias = { Grass = 1, Earth = 0.9, Bed = 1.2, Sand = 0.8, Rock = 0.35, Snow = 0.3, Ash = 0.25 },
 	Texture = "rbxasset://textures/particles/smoke_main.dds",
 	RateStep = 0.05, -- relative rate change worth writing to an emitter
 	ColourStep = 0.02, -- colour change worth writing
@@ -147,6 +152,14 @@ local function destroyBox(b: Box)
 	b.part:Destroy()
 end
 
+local function findPath(path: { string }): Instance?
+	local node: Instance? = workspace
+	for _, n in ipairs(path) do
+		node = node and node:FindFirstChild(n)
+	end
+	return node
+end
+
 local function refreshGround()
 	local list: { Instance } = { workspace.Terrain }
 	for _, name in ipairs(CFG.GroundRoots) do
@@ -159,10 +172,7 @@ end
 local function waterNear(pos: Vector3): boolean
 	local list: { Instance } = {}
 	for _, path in ipairs(CFG.WaterFolders) do
-		local node: Instance? = workspace
-		for _, n in ipairs(path) do
-			node = node and node:FindFirstChild(n)
-		end
+		local node = findPath(path)
 		if node then table.insert(list, node) end
 	end
 	if #list == 0 then return false end
@@ -192,12 +202,14 @@ local function place(b: Box, here: Vector3, feetY: number)
 		local d = CFG.Radius * math.sqrt(rng:NextNumber(0.04, 1))
 		local x, z = here.X + math.cos(a) * d, here.Z + math.sin(a) * d
 		local hit = workspace:Raycast(Vector3.new(x, feetY + 60, z), Vector3.new(0, -200, 0), groundParams)
-		if hit then
+		local kind = hit and hit.Instance:GetAttribute("Ground")
+		if hit and (hit.Instance == workspace.Terrain or typeof(kind) == "string") then
 			local y = hit.Position.Y
 			b.part.CFrame = CFrame.new(x, y + CFG.LayerHeight / 2 + 0.2, z)
 			local valley = smoothstep(0, CFG.ValleyDepth, feetY - y)
 			local onWater = hit.Material == Enum.Material.Water or waterNear(hit.Position)
-			b.mult = 1 + valley * CFG.ValleyBonus + (if onWater then CFG.WaterBonus else 0)
+			local bias: number = if typeof(kind) == "string" then (CFG.GroundBias :: { [string]: number })[kind] or 1 else 1
+			b.mult = (1 + valley * CFG.ValleyBonus + (if onWater then CFG.WaterBonus else 0)) * bias
 			b.placed = true
 			return
 		end
@@ -289,6 +301,7 @@ function GroundMist.stats()
 	return { boxes = #boxes, placed = placed, amount = amount, particles = math.floor(rate * life + 0.5), cap = Q.MaxParticles }
 end
 
+-- the ground streams in and out, and the map may be rebuilt: refresh when its root changes
 local function onRootChanged(child: Instance)
 	if table.find(CFG.GroundRoots, child.Name) then refreshGround() end
 end

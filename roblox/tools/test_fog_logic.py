@@ -17,6 +17,9 @@ local function sig() return { Connect = function() return { Disconnect = functio
 local mistAmount = 0
 Color3 = { new = function(r,g,b) local c = { R=r, G=g, B=b } function c:Lerp(o,t) return Color3.new(r+(o.R-r)*t, g+(o.G-g)*t, b+(o.B-b)*t) end return c end }
 local mods = {}
+useData = false
+ZONEDATA = { IsA = function(_, c) return c == "ModuleScript" end }
+local zoneRows = (function() @@ZONEDATA@@ end)()
 mods.WorldTime = { state = function() return { clock = clock } end }
 mods.ElysiumTheme = { Sky = { Fog = { Dawn = Color3.new(0.64,0.6,0.56), Day = Color3.new(0.77,0.74,0.7), Night = Color3.new(0.3,0.27,0.25) } } }
 mods.QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
@@ -24,9 +27,11 @@ mods.GroundMist = { setAmount = function(a) mistAmount = a end, start = function
 local V3mt = {}
 Vector3 = { new = function(x,y,z) return setmetatable({ X=x, Y=y, Z=z, Magnitude = math.sqrt(x*x+y*y+z*z) }, V3mt) end }
 V3mt.__mul = function(a, k) return Vector3.new(a.X*k, a.Y*k, a.Z*k) end
+V3mt.__sub = function(a, b) return Vector3.new(a.X-b.X, a.Y-b.Y, a.Z-b.Z) end
 Enum = { PartType = { Ball = "Ball", Block = "Block" } }
-local RS = { WaitForChild = function(_, n) return n end, GetAttribute = function(_, k) return attrs[k] end }
+local RS = { WaitForChild = function(_, n) return n end, GetAttribute = function(_, k) return attrs[k] end, FindFirstChild = function(_, n) if n == "FogZoneData" and useData then return ZONEDATA end return nil end }
 workspace = { GetServerTimeNow = function() return 1000 end, CurrentCamera = { CFrame = { Position = Vector3.new(0,0,0) } } }
+CFrame = { new = function(x,y,z) local c = { Position = Vector3.new(x,y,z) } setmetatable(c, { __mul = function(a, _) return a end }) function c:PointToObjectSpace(p) return p - self.Position end return c end, Angles = function() return {} end }
 local services = {
 	ReplicatedStorage = RS,
 	Lighting = { FindFirstChildOfClass = function() return { StartDistance = 0 } end },
@@ -35,12 +40,12 @@ local services = {
 game = { GetService = function(_, n) return services[n] end }
 local realRequire = require
 local WeatherData
-require = function(n) if n == "WeatherData" then return WeatherData end return mods[n] end
+require = function(n) if n == "WeatherData" then return WeatherData end if n == ZONEDATA then return zoneRows end return mods[n] end
 WeatherData = (function() @@WEATHERDATA@@ end)()
 local Fog = (function() @@FOGSERVICE@@ end)()
 local function zone(look, size, shape, prio)
-	local z = { Size = Vector3.new(size,size,size), Shape = shape, attrs = { FogLook = look, Priority = prio } }
-	z.CFrame = { PointToObjectSpace = function(_, p) return p end }
+	local z = { Name = look, Size = Vector3.new(size,size,size), Shape = shape, attrs = { FogLook = look, Priority = prio } }
+	z.CFrame = { Position = Vector3.new(0,0,0), PointToObjectSpace = function(_, p) return p end }
 	function z:IsA(c) return c == "BasePart" or c == "Part" end
 	function z:GetAttribute(k) return self.attrs[k] end
 	return z
@@ -64,11 +69,28 @@ scen("Clear dawn 5:30, no rain", "Clear", 5.8)
 scen("Clear dawn 5:30, after rain", "Clear", 5.8, 1)
 scen("Storm dawn after rain", "Storm", 5.8, 1)
 scen("Clear 9:00 after rain (lifted)", "Clear", 9, 1)
+useData = true
+local function at(name, x, y, z, w, h, boost)
+	workspace.CurrentCamera.CFrame.Position = Vector3.new(x, y, z)
+	scen(name, w, h, boost)
+end
+at("World: Vessina river, dawn", -6213, 160, 1651, "Clear", 5.8, 0)
+at("World: Vessina river, noon", -6213, 160, 1651, "Clear", 12, 0)
+at("World: Arrendell jungle, noon", 1555, 200, 6443, "Clear", 12, 0)
+at("World: Kairos, outside the wall", 11954 - 1500, 150, 8022, "Clear", 12, 0)
+at("World: Kairos, in the wall", 11954 - 1000, 150, 8022, "Clear", 12, 0)
+at("World: Kairos, in the city", 11954, 150, 8022, "Clear", 12, 0)
+at("World: northern peaks at 1,500", -1600, 1500, -11200, "Clear", 12, 0)
+at("World: ash lands", 4480, 900, -10640, "Clear", 12, 0)
+at("World: Hearthholm green, noon", -2910, 200, 1917, "Clear", 12, 0)
+useData = false
+workspace.CurrentCamera.CFrame.Position = Vector3.new(0, 0, 0)
 scen("Inside FogWall (Kairos ring)", "Clear", 12, 0, { zone("FogWall", 2000, "Ball", 0) })
 scen("Inside Clear city in FogWall", "Clear", 12, 0, { zone("FogWall", 2000, "Ball", 0), zone("Clear", 600, "Ball", 1) })
 '''
 
 code = HARNESS.replace("@@WEATHERDATA@@", (SHARED / "WeatherData.lua").read_text())
+code = code.replace("@@ZONEDATA@@", (SHARED / "FogZoneData.lua").read_text().split("\n", 2)[2].replace("return {", "return {", 1))
 code = code.replace("@@FOGSERVICE@@", (SHARED / "FogService.lua").read_text().replace("--!strict", ""))
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
     f.write(code)

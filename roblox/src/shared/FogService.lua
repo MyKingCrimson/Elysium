@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the one source of fog on this client. Decides Atmosphere Density, Haze, Offset and
 --   StartDistance from a few named looks blended by weather, dawn dew and tagged fog zones; drives GroundMist.
--- Dependencies: WorldTime, WeatherData, ElysiumTheme (fog tints), QualityService, GroundMist.
+-- Dependencies: WorldTime, WeatherData, ElysiumTheme (fog tints), QualityService, GroundMist, FogZoneData.
 -- Public: start(), stop(), atmosphere() -> FogState, state() -> debug table, Looks, CFG.
 --
 -- Why looks instead of sums: the old fog added six inputs together (base, palette, season,
@@ -10,15 +10,20 @@
 -- away from it. SkySystem asks atmosphere() each frame and adds its own night/season shading
 -- and look-up thinning; colours stay with the sky.
 --
--- Fog zones (placed by the map): a Part (Block or Ball) tagged "FogZone", kept in
--- Workspace.FogZones (Model, ModelStreamingMode Persistent). Attributes:
---   FogLook   name in Looks (Valley, River, Marsh, FogWall, Clear, AshRoof, Cave)
+-- Fog zones come from two places, read the same way:
+--   * FogZoneData (ReplicatedStorage): the world's zones as data, generated from the map's
+--     height plan (roblox/tools/fog_zone_plan.py). No instances, so streaming cannot lose them.
+--   * Parts tagged "FogZone" (Block or Ball), for hand-placed zones (caves, a room, an event).
+--     Keep them in Workspace.FogZones (Model, ModelStreamingMode Persistent).
+-- Fields (data keys / part attributes):
+--   FogLook   name in Looks (River, Valley, Marsh, Jungle, FogWall, Clear, AshRoof, Ashfall, HighCloud, Cave)
 --   When      "Always" (default), "Dawn", "Night", "Wet" (after rain)
 --   Strength  0..1, default 1
 --   FeatherIn studs inside the edge over which the zone fades in (default CFG.FeatherIn)
 --   FeatherOut studs outside the edge where it already starts (default 0)
 --   Priority  integer; higher zones are applied last (a Clear city inside a FogWall)
 --   Mist      0..1, overrides the look's ground mist
+-- A data zone's Ball may have unequal sizes (an ellipsoid: a wide, low valley).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +42,7 @@ export type Look = {
 	Start: number, -- Atmosphere.StartDistance in studs: clear air around the player
 	Tint: number, -- 0..1 how far the fog takes the design system's fog tint over the sky's horizon colour
 	Mist: number, -- 0..1 ground mist (GroundMist budget share)
+	Colour: string?, -- key of Theme.Sky.Fog for this look's tint (default: the hour's fog tint)
 }
 
 export type FogState = {
@@ -51,8 +57,8 @@ export type FogState = {
 
 local FogService = {}
 
-local function look(d: number, h: number, o: number, s: number, t: number, m: number): Look
-	return { Density = d, Haze = h, Offset = o, Start = s, Tint = t, Mist = m }
+local function look(d: number, h: number, o: number, s: number, t: number, m: number, colour: string?): Look
+	return { Density = d, Haze = h, Offset = o, Start = s, Tint = t, Mist = m, Colour = colour }
 end
 
 -- Starting values, to be tuned in the place. Tuned against the painted skies: haze stays
@@ -69,12 +75,15 @@ local Looks: { [string]: Look } = {
 	-- time of day (thickens the weather's look, never thins it)
 	Dawn = look(0.25, 0.35, 0.14, 240, 0.2, 0.12), -- an ordinary dawn: a little milkier, wisps by water
 	Dew = look(0.36, 0.9, 0.08, 80, 0.5, 1), -- the morning after rain: low mist over the fields
-	-- zones (placed by the map)
+	-- zones (FogZoneData and tagged parts)
+	River = look(0.32, 0.8, 0.1, 70, 0.4, 0.5), -- river valleys at dawn
 	Valley = look(0.36, 1.0, 0.08, 50, 0.45, 0.6),
-	River = look(0.32, 0.8, 0.1, 70, 0.4, 0.5),
 	Marsh = look(0.42, 1.4, 0.06, 40, 0.55, 0.8),
+	Jungle = look(0.34, 1.1, 0.1, 90, 0.5, 0.35, "Forest"), -- Arrendell: warm, humid air all day
 	FogWall = look(0.75, 3.0, 0, 0, 0.8, 0.8), -- Kairos: a wall you pass through
-	AshRoof = look(0.5, 2.5, 0.05, 30, 0.7, 0), -- under the Sunless Sea's ash
+	AshRoof = look(0.5, 2.5, 0.05, 30, 0.7, 0, "Ash"), -- the Sunless Wastes under the ash roof
+	Ashfall = look(0.36, 1.2, 0.1, 120, 0.5, 0, "Ash"), -- the volcanic ash lands
+	HighCloud = look(0.45, 1.6, 0.05, 40, 0.6, 0), -- walking into cloud on the high peaks
 	Cave = look(0.3, 0, 0, 40, 0.6, 0), -- no sky underground: dark close air, no haze glow
 }
 FogService.Looks = Looks
@@ -88,20 +97,30 @@ local CFG = {
 	ZoneEase = 1.5, -- per second: how fast a zone's weight follows the camera
 	ThickFrom = 0.22, -- Density at which the sun discs start to dim
 	ThickSpan = 0.4, -- Density above ThickFrom at which they are dimmest
-	ZoneFolder = "FogZones",
 	Tag = "FogZone",
+	CullMargin = 50, -- studs past a zone's reach before it is skipped
 }
 FogService.CFG = CFG
 
 type Zone = {
-	part: BasePart,
+	name: string,
+	look: Look,
+	cframe: CFrame,
+	half: Vector3,
+	ball: boolean,
+	reach: number, -- bounding radius plus FeatherOut: further than this, weight is 0
+	when: string,
+	strength: number,
+	featherIn: number,
+	featherOut: number,
+	priority: number,
 	weight: number, -- eased weight used for blending
 	target: number, -- weight measured at ZoneHz
 }
-
 local started = false
-local zones: { [BasePart]: Zone } = {}
-local ordered: { Zone } = {} -- zones sorted by Priority, rebuilt on change
+local dataZones: { Zone } = {}
+local partZones: { [BasePart]: Zone } = {}
+local ordered: { Zone } = {} -- every zone, sorted by Priority, rebuilt on change
 local connections: { RBXScriptConnection } = {}
 local zoneClock = 0
 local lastState: FogState? = nil
@@ -153,39 +172,94 @@ end
 ---------------------------------------------------------------------------
 -- Zones
 ---------------------------------------------------------------------------
-local function numberAttr(part: Instance, name: string, default: number): number
-	local v = part:GetAttribute(name)
+local function num(v: any, default: number): number
 	return if typeof(v) == "number" then v else default
+end
+
+-- One zone from a field reader (a data row or a part's attributes).
+local function makeZone(name: string, get: (string) -> any, cframe: CFrame, size: Vector3, ball: boolean): Zone?
+	local lookName = get("FogLook")
+	local base = if typeof(lookName) == "string" then Looks[lookName] else nil
+	if not base then return nil end
+	local l = base
+	local mist = get("Mist")
+	if typeof(mist) == "number" then
+		l = table.clone(base)
+		l.Mist = math.clamp(mist, 0, 1)
+	end
+	local half = size * 0.5
+	local featherOut = num(get("FeatherOut"), 0)
+	local when = get("When")
+	return {
+		name = name,
+		look = l,
+		cframe = cframe,
+		half = half,
+		ball = ball,
+		reach = half.Magnitude + featherOut + CFG.CullMargin,
+		when = if typeof(when) == "string" then when else "Always",
+		strength = math.clamp(num(get("Strength"), 1), 0, 1),
+		-- never deeper than the zone itself, or its centre would not reach full weight
+		featherIn = math.clamp(num(get("FeatherIn"), CFG.FeatherIn), 1, math.max(math.min(half.X, half.Y, half.Z), 1)),
+		featherOut = featherOut,
+		priority = num(get("Priority"), 0),
+		weight = 0,
+		target = 0,
+	}
 end
 
 local function sortZones()
 	table.clear(ordered)
-	for _, z in pairs(zones) do
+	for _, z in ipairs(dataZones) do
 		table.insert(ordered, z)
 	end
-	table.sort(ordered, function(a, b)
-		return numberAttr(a.part, "Priority", 0) < numberAttr(b.part, "Priority", 0)
+	for _, z in pairs(partZones) do
+		table.insert(ordered, z)
+	end
+	table.sort(ordered, function(a: Zone, b: Zone): boolean
+		return a.priority < b.priority
 	end)
 end
 
-local function addZone(inst: Instance)
-	if not inst:IsA("BasePart") or zones[inst] then return end
-	zones[inst] = { part = inst, weight = 0, target = 0 }
+local function loadData()
+	table.clear(dataZones)
+	local folder = ReplicatedStorage:FindFirstChild("FogZoneData")
+	if not folder or not folder:IsA("ModuleScript") then return end
+	local ok, rows = pcall(require, folder)
+	if not ok or type(rows) ~= "table" then
+		warn("[FogService] FogZoneData did not load: " .. tostring(rows))
+		return
+	end
+	for _, r in ipairs(rows :: { any }) do
+		local cf = CFrame.new(r.x, r.y, r.z) * CFrame.Angles(0, math.rad(r.rot or 0), 0)
+		local z = makeZone(r.name or "?", function(k) return r[k] end, cf, Vector3.new(r.sx, r.sy, r.sz), r.shape == "Ball")
+		if z then table.insert(dataZones, z) end
+	end
+end
+
+local function addPart(inst: Instance)
+	if not inst:IsA("BasePart") or partZones[inst] then return end
+	local ball = inst:IsA("Part") and inst.Shape == Enum.PartType.Ball
+	local z = makeZone(inst.Name, function(k) return inst:GetAttribute(k) end, inst.CFrame, inst.Size, ball)
+	if not z then return end
+	partZones[inst] = z
 	sortZones()
 end
 
-local function removeZone(inst: Instance)
-	if not inst:IsA("BasePart") or not zones[inst] then return end
-	zones[inst] = nil
+local function removePart(inst: Instance)
+	if not inst:IsA("BasePart") or not partZones[inst] then return end
+	partZones[inst] = nil
 	sortZones()
 end
 
 -- How far inside the zone a point is, in studs (negative = outside).
-local function depthInside(part: BasePart, at: Vector3): number
-	local p = part.CFrame:PointToObjectSpace(at)
-	local half = part.Size * 0.5
-	if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
-		return half.X - p.Magnitude
+local function depthInside(z: Zone, at: Vector3): number
+	local p = z.cframe:PointToObjectSpace(at)
+	local half = z.half
+	if z.ball then
+		-- ellipsoid: scale to a unit sphere, then back to studs by the smallest radius
+		local q = Vector3.new(p.X / half.X, p.Y / half.Y, p.Z / half.Z).Magnitude
+		return (1 - q) * math.min(half.X, half.Y, half.Z)
 	end
 	local dx, dy, dz = half.X - math.abs(p.X), half.Y - math.abs(p.Y), half.Z - math.abs(p.Z)
 	local inside = math.min(dx, dy, dz)
@@ -195,34 +269,22 @@ local function depthInside(part: BasePart, at: Vector3): number
 	return -math.sqrt(ox * ox + oy * oy + oz * oz)
 end
 
-local function whenFactor(part: BasePart, clock: number, w: any): number
-	local when = part:GetAttribute("When")
-	if when == "Dawn" then return dawnCurve(clock) end
-	if when == "Night" then return isNight(clock) and 1 or 0 end
-	if when == "Wet" then return (math.max(w.fogBoost, w.wet) >= CFG.WetFrom) and 1 or 0 end
+local function whenFactor(z: Zone, clock: number, w: any): number
+	if z.when == "Dawn" then return dawnCurve(clock) end
+	if z.when == "Night" then return if isNight(clock) then 1 else 0 end
+	if z.when == "Wet" then return if math.max(w.fogBoost, w.wet) >= CFG.WetFrom then 1 else 0 end
 	return 1
 end
 
 local function measureZones(at: Vector3, clock: number, w: any)
 	for _, z in ipairs(ordered) do
-		local part = z.part
-		local inner = numberAttr(part, "FeatherIn", CFG.FeatherIn)
-		local outer = numberAttr(part, "FeatherOut", 0)
-		local d = depthInside(part, at)
-		local w0 = smoothstep(-outer, math.max(inner, 1), d)
-		z.target = w0 * math.clamp(numberAttr(part, "Strength", 1), 0, 1) * whenFactor(part, clock, w)
+		if (z.cframe.Position - at).Magnitude > z.reach then
+			z.target = 0
+		else
+			local d = depthInside(z, at)
+			z.target = smoothstep(-z.featherOut, z.featherIn, d) * z.strength * whenFactor(z, clock, w)
+		end
 	end
-end
-
-local function zoneLook(part: BasePart): Look?
-	local name = part:GetAttribute("FogLook")
-	local base = if typeof(name) == "string" then Looks[name] else nil
-	if not base then return nil end
-	local mist = part:GetAttribute("Mist")
-	if typeof(mist) ~= "number" then return base end
-	local l = table.clone(base)
-	l.Mist = math.clamp(mist, 0, 1)
-	return l
 end
 
 ---------------------------------------------------------------------------
@@ -248,15 +310,15 @@ local function compute(dt: number): FogState
 	-- zones, lowest priority first; each one blends over what is below it
 	local ease = math.min(1, dt * CFG.ZoneEase)
 	local topName, topWeight = "", 0
+	local colour = fogColour(st.clock)
 	for _, z in ipairs(ordered) do
 		z.weight += (z.target - z.weight) * ease
 		if z.weight > 0.001 then
-			local zl = zoneLook(z.part)
-			if zl then
-				l = blend(l, zl, z.weight)
-				if z.weight >= topWeight then
-					topName, topWeight = tostring(z.part:GetAttribute("FogLook")), z.weight
-				end
+			l = blend(l, z.look, z.weight)
+			local own = z.look.Colour and Theme.Sky.Fog[z.look.Colour]
+			if own then colour = colour:Lerp(own, z.weight) end
+			if z.weight >= topWeight then
+				topName, topWeight = z.name, z.weight
 			end
 		end
 	end
@@ -268,7 +330,6 @@ local function compute(dt: number): FogState
 	debugInfo.zoneWeight = topWeight
 	debugInfo.mist = l.Mist
 
-	local colour = fogColour(st.clock)
 	GroundMist.setAmount(l.Mist, colour)
 	return {
 		Density = math.clamp(l.Density, 0, 1),
@@ -337,11 +398,13 @@ end
 function FogService.start()
 	if started then return end
 	started = true
+	loadData()
 	for _, inst in ipairs(CollectionService:GetTagged(CFG.Tag)) do
-		addZone(inst)
+		addPart(inst)
 	end
-	table.insert(connections, CollectionService:GetInstanceAddedSignal(CFG.Tag):Connect(addZone))
-	table.insert(connections, CollectionService:GetInstanceRemovedSignal(CFG.Tag):Connect(removeZone))
+	sortZones()
+	table.insert(connections, CollectionService:GetInstanceAddedSignal(CFG.Tag):Connect(addPart))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal(CFG.Tag):Connect(removePart))
 	GroundMist.start(QualityService.GetLevel())
 	table.insert(connections, QualityService.OnChanged(GroundMist.setQuality))
 end
@@ -353,7 +416,8 @@ function FogService.stop()
 		c:Disconnect()
 	end
 	table.clear(connections)
-	table.clear(zones)
+	table.clear(dataZones)
+	table.clear(partZones)
 	table.clear(ordered)
 	GroundMist.stop()
 	lastState = nil

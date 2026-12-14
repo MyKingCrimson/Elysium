@@ -292,8 +292,9 @@ UI.Sky = {
 	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
-	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value
-	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog },
+	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.
+	-- Forest and Ash are the fog of the Arrendell jungle and the ash lands (FogService looks).
+	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = rgb(176, 178, 160), Ash = UI.Color.Fog },
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
 	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
 	-- the atmosphere (thinner at night, so the stars show). Values were tuned in

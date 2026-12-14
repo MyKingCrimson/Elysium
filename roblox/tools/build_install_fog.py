@@ -18,10 +18,11 @@ PATCHED = {  # repo path -> (place path, text that shows the patch is already in
     f"{SRC}/shared/SkySystem.lua": ("ReplicatedStorage.SkySystem", "FogService.atmosphere()"),
     f"{SRC}/shared/WeatherData.lua": ("ReplicatedStorage.WeatherData", "FogService.Looks"),
     f"{SRC}/shared/WeatherFX.lua": ("ReplicatedStorage.WeatherFX", '"ClientMist"'),
-    f"{SRC}/shared/ElysiumTheme.lua": ("ReplicatedStorage.ElysiumTheme", "Night = UI.Color.Fog"),
+    f"{SRC}/shared/ElysiumTheme.lua": ("ReplicatedStorage.ElysiumTheme", "Forest = rgb(176, 178, 160)"),
 }
 NEW = {  # repo path -> ModuleScript name in ReplicatedStorage
     f"{SRC}/shared/GroundMist.lua": "GroundMist",
+    f"{SRC}/shared/FogZoneData.lua": "FogZoneData",
     f"{SRC}/shared/FogService.lua": "FogService",
 }
 
