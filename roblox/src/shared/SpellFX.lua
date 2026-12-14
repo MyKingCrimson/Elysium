@@ -922,10 +922,12 @@ end
 -- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
 local function clothOver(character: Model, host: BasePart): Color3?
 	for class, names in MEND.Clothing :: { [string]: any } do
-		if type(names) == "table" then
+		if class ~= "Names" and type(names) == "table" then
 			for _, name in names do
 				if string.find(host.Name, name, 1, true) then
-					local garment = character:FindFirstChildOfClass(class)
+					-- the game's own drawn garment first: a character can also carry the player's Roblox shirt, unseen
+					local own = MEND.Clothing.Names[class]
+					local garment = (own and character:FindFirstChild(own)) or character:FindFirstChildOfClass(class)
 					if garment and (garment:IsA("Shirt") or garment:IsA("Pants")) then return garment.Color3 end
 					return nil
 				end
