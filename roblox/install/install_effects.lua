@@ -153,6 +153,7 @@ return {
 			LeafTurns = 1.4,
 			TargetGlow = 0.8, -- seconds the healed character is washed with the colour (quality 2+)
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
+			GrassBloom = { Scale = 1.2, Time = 9 }, -- flowers open in the grass around the healed for this long
 		},
 		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
 		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.
@@ -594,6 +595,9 @@ local function grassImpulse(position: Vector3, look: any)
 	local ok, grass = pcall(require :: any, module)
 	if ok and type(grass) == "table" and type(grass.impulse) == "function" then
 		(grass :: any).impulse(position, look.Radius * look.GrassImpulse.Scale, look.GrassImpulse.Strength, look.GrassImpulse.Time)
+		if look.GrassBloom and type(grass.bloom) == "function" then
+			(grass :: any).bloom(position, look.Radius * look.GrassBloom.Scale, look.GrassBloom.Time)
+		end
 	end
 end
 
@@ -1023,6 +1027,18 @@ put('ReplicatedStorage', 'GrassSystem', 'ModuleScript', [=[
 --     from two parts per blade (a stem and a tip). The tip bends further
 --     than the stem and trails it a little, so blades curve instead of
 --     tilting like boards.
+--   * Variety: sprig meshes come in kinds, told apart by the mesh's name.
+--     Grass* is the common clump, Tall* is seed stalks that stand in the lush
+--     patches, Clover* is low leaf that fills the thin patches.
+--   * Trample: heavy or fast movers leave the grass lying for a while
+--     (CFG.Trample), so a horse or a sprint leaves a trail that slowly stands up.
+--   * Landings: anything that bends grass and lands hard sends out a ring.
+--   * Sweeps: GrassSystem.sweep(origin, direction, length, width, strength,
+--     seconds) lays the grass along a line (a sword's wind, a dash).
+--   * Cutting: GrassSystem.cut(position, radius) crops the blades there to
+--     stubble, throws a few clippings and lets them grow back (CFG.Cut).
+--   * Bloom: GrassSystem.bloom(position, radius, seconds) opens extra flowers
+--     for a while (healing magic).
 --   * Impulses: GrassSystem.impulse(position, radius, strength, seconds) sends
 --     one ring of bent grass outward (spell bursts, landings, heavy hits).
 --   * Motes: a single capped emitter of drifting glow motes follows the player
@@ -1075,7 +1091,34 @@ local CFG = {
 	LushHeight = 0.3, -- extra blade height in the middle of a lush patch (share)
 	LushWidth = 0.25, -- extra blade width there (share)
 	Flutter = 0.03, -- radians of small fast wobble across the wind
+	Trample = {
+		Hold = 0.75, -- how flat trampled grass stays (share of a full fold)
+		Fade = 14, -- seconds for fully trampled grass to stand up again
+		Heavy = 1.3, -- root size factor (see PushRadius) from which a mover tramples at full weight (horses)
+		RunWeight = 0.6, -- weight of a light mover at PushSpeedFull; standing still tramples nothing
+	},
+	Land = {
+		Speed = 26, -- studs/s of fall at which a landing sends out a ring
+		Radius = { 5, 11 }, -- ring radius at that speed and at three times it
+		Strength = 0.85,
+		Time = 0.55,
+	},
+	MaxSweeps = 8, -- live sweeps (the oldest is dropped)
+	Cut = {
+		To = 0.3, -- height left after a cut (share)
+		Delay = 20, -- seconds before cut grass starts to grow back
+		Regrow = 25, -- seconds it then takes
+		PerFrame = 24, -- cut blades re-sized per frame while they grow (spreads the work)
+		Clippings = { [0] = 0, 4, 8, 14 }, -- flying bits per cut, by quality level
+		ClipTime = 0.8,
+		MaxClippings = 40,
+	},
+	Bloom = {
+		Max = { [0] = 0, 12, 24, 36 }, -- extra flower heads per bloom, by quality level
+	},
 	Sprigs = {
+		Tall = { Share = 0.4, Above = 0.7, Height = { 1.5, 2.3 }, Width = { 0.7, 1.1 }, Straw = 0.3 }, -- seed stalks where lushness is above this
+		Clover = { Share = 0.45, Below = 0.32, Height = { 0.3, 0.5 }, Width = { 1.2, 1.9 }, Deepen = 0.12 }, -- low leaf where it is below this
 		Folder = "GrassSprigs", -- in ReplicatedStorage: one MeshPart per sprig shape (roblox/assets/grass/sprig*.obj)
 		Height = { 0.9, 1.6 }, -- sprig height: grass reaches the shin to the knee of a 5.5 stud character
 		Width = { 1.4, 2.2 }, -- sprig footprint; neighbours overlap, so the ground is covered
@@ -1182,6 +1225,7 @@ end
 -- cannot be set by script, so the meshes are imported once in Studio)
 local sprigTemplates = {}
 local sprigPools = {}
+local sprigKinds = { Grass = {}, Tall = {}, Clover = {} } -- kind -> template indices
 
 local function loadSprigs()
 	for _, list in pairs(sprigPools) do
@@ -1189,6 +1233,7 @@ local function loadSprigs()
 	end
 	table.clear(sprigPools)
 	table.clear(sprigTemplates)
+	for _, list in pairs(sprigKinds) do table.clear(list) end
 	local source = ReplicatedStorage:FindFirstChild(CFG.Sprigs.Folder)
 	if not source then return end
 	for _, child in ipairs(source:GetChildren()) do
@@ -1204,8 +1249,15 @@ local function loadSprigs()
 			t.Material = Enum.Material.SmoothPlastic
 			t.Locked = true
 			table.insert(sprigTemplates, t)
-			sprigPools[#sprigTemplates] = sprigPools[#sprigTemplates] or {}
+			sprigPools[#sprigTemplates] = {}
+			-- the kind is the start of the mesh's name; anything else counts as common grass
+			local kind = (string.find(child.Name, "^Tall") and "Tall") or (string.find(child.Name, "^Clover") and "Clover") or "Grass"
+			table.insert(sprigKinds[kind], #sprigTemplates)
 		end
+	end
+	if #sprigKinds.Grass == 0 then
+		-- without a common clump there is nothing to cover the ground with
+		table.clear(sprigTemplates)
 	end
 end
 
@@ -1334,6 +1386,21 @@ local function growChunk(cx, cz, topY)
 		local lush = math.clamp(math.noise(x * CFG.LushScale, z * CFG.LushScale, 9.1) * 1.4 + 0.5, 0, 1)
 		h *= 1 + CFG.LushHeight * lush
 		w *= 1 + CFG.LushWidth * lush
+		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+		local kind = "Grass"
+		if sprigs then
+			local T, C = CFG.Sprigs.Tall, CFG.Sprigs.Clover
+			local other = nil
+			if lush > T.Above and kindRoll < T.Share and #sprigKinds.Tall > 0 then
+				kind, other = "Tall", T
+			elseif lush < C.Below and kindRoll < C.Share and #sprigKinds.Clover > 0 then
+				kind, other = "Clover", C
+			end
+			if other then
+				h = other.Height[1] + (other.Height[2] - other.Height[1]) * sizeRoll
+				w = other.Width[1] + (other.Width[2] - other.Width[1]) * widthRoll
+			end
+		end
 		local flowerColor = Theme.worldTone(CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)])
 		local pos, solid, ground = groundAt(x, z, topY)
 		anyGround = anyGround or solid
@@ -1343,6 +1410,12 @@ local function growChunk(cx, cz, topY)
 			-- blades a little lighter and yellower than the ground, varied
 			local c = ground:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)
 			c = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
+			if kind == "Tall" then
+				c = c:Lerp(Theme.worldTone(Color3.fromRGB(196, 182, 112)), CFG.Sprigs.Tall.Straw) -- ripening seed heads
+			elseif kind == "Clover" then
+				c = c:Lerp(Color3.new(c.R * 0.6, c.G * 0.85, c.B * 0.6), CFG.Sprigs.Clover.Deepen * 4)
+			end
+			local list = sprigs and sprigKinds[kind]
 			data[n] = {
 				pos = pos - Vector3.new(0, 0.15, 0), -- root slightly into the ground
 				yaw = CFrame.Angles(0, yaw, 0),
@@ -1353,7 +1426,8 @@ local function growChunk(cx, cz, topY)
 				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
-				variant = sprigs and (1 + math.floor(phase * 997) % #sprigTemplates) or nil,
+				variant = list and list[1 + math.floor(phase * 997) % #list] or nil,
+				flat = 0,
 				push = 0,
 				pushV = 0,
 				pushX = 0,
@@ -1500,6 +1574,42 @@ local function lodFor(d)
 	return #LOD
 end
 
+local sweeps = {} -- sweeps: { x, z, dx, dz, len, half, t0, dur, f, y }
+local cutList = {} -- blades growing back: { b = blade, ch = chunk }
+local bloomList = {} -- extra flower heads: { b = blade, untilT = number }
+local clippings = {} -- flying bits: { part, x, y, z, vx, vy, vz, t0, spin }
+local clipPool = {}
+
+-- How much of its height a blade has right now (1 unless it was cut).
+local function cutFactor(b, now)
+	local at = b.cutAt
+	if not at then return 1 end
+	local C = CFG.Cut
+	local grown = (now - at - C.Delay) / C.Regrow
+	if grown >= 1 then
+		b.cutAt = nil
+		return 1
+	end
+	return C.To + (1 - C.To) * math.max(0, grown)
+end
+
+-- Sets a shown blade's height (parts, hinge offsets, flower seat).
+local function applyHeight(b, h)
+	if b.top then
+		local size = Vector3.new(CFG.Thickness, h / 2, b.w)
+		b.part.Size, b.top.Size = size, size
+		b.half = h / 2
+		b.lift = CFrame.new(0, h / 4, 0)
+	elseif b.sprig then
+		b.part.Size = Vector3.new(b.w, h, b.w)
+		b.lift = CFrame.new(0, h / 2, 0)
+	else
+		b.part.Size = Vector3.new(CFG.Thickness, h, b.w)
+		b.lift = CFrame.new(0, h / 2, 0)
+	end
+	b.tip = b.lift * FLOWER_TIP
+end
+
 local function showChunk(k, data, ws, wx, wz, lod)
 	local l = LOD[lod]
 	local count = math.floor(data.n * l.keep + 0.5)
@@ -1507,38 +1617,32 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	local parts, cfs = table.create(count), table.create(count)
 	local lean = restLean(ws)
 	local nb = 0
+	local shownAt = os.clock()
 	for i = 1, count do
 		local b = data[i]
 		local h = b.h * l.height
 		local color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 		if curved then
 			local stem, top = takeStem(), takePart()
-			local size = Vector3.new(CFG.Thickness, h / 2, b.w)
-			stem.Size, top.Size = size, size
 			stem.Color, top.Color = color, color
 			b.part, b.top = stem, top
-			b.half = h / 2
-			b.lift = CFrame.new(0, h / 4, 0)
 		elseif b.variant then
 			local p = takeSprig(b.variant)
-			p.Size = Vector3.new(b.w, h, b.w)
 			p.Color = color
 			b.part, b.top, b.sprig = p, nil, true
-			b.lift = CFrame.new(0, h / 2, 0)
 		else
 			local p = takePart()
-			p.Size = Vector3.new(CFG.Thickness, h, b.w)
 			p.Color = color
 			b.part, b.top = p, nil
-			b.lift = CFrame.new(0, h / 2, 0)
 		end
-		b.push, b.pushV, b.pushX, b.pushZ = 0, 0, 0, 0
+		b.hShown = h
+		applyHeight(b, h * cutFactor(b, shownAt))
+		b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
 		if b.flower and not l.noFlowers then
 			local f = takeFlower()
 			f.Size = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 			f.Color = b.flower
 			b.fpart = f
-			b.tip = b.lift * FLOWER_TIP
 		end
 		nb = pose(b, wx * lean, wz * lean, 0, parts, cfs, nb)
 	end
@@ -1570,8 +1674,10 @@ local function hideChunk(k)
 		if b.fpart then
 			giveFlower(b.fpart)
 			b.fpart = nil
+			b.bloom = nil
 		end
 	end
+	ch.gone = true -- cut and bloom lists still holding this chunk skip it
 	chunks[k] = nil
 end
 
@@ -1601,6 +1707,8 @@ local function scanCharacters()
 	end
 end
 
+local lastFall = setmetatable({}, { __mode = "k" }) -- [root] = vertical speed last frame
+
 local function gatherPushers(center, range)
 	table.clear(pushers)
 	local function add(root)
@@ -1613,7 +1721,17 @@ local function gatherPushers(center, range)
 				local speed = sqrt(v.X * v.X + v.Z * v.Z)
 				local sp = math.min(speed / CFG.PushSpeedFull, 1)
 				local r = CFG.PushRadius * math.clamp(max(size.X, size.Z) / 2, 1, 3) * (1 + CFG.PushSpeedGrow * sp)
-				local ps = { x = p.X, y = p.Y - size.Y / 2 - 2, z = p.Z, r = r, bias = 0, vx = 0, vz = 0 }
+				local big = math.clamp(max(size.X, size.Z) / 2, 1, 3)
+				local tramp = big >= CFG.Trample.Heavy and (speed > 1 and 1 or 0) or CFG.Trample.RunWeight * sp
+				local ps = { x = p.X, y = p.Y - size.Y / 2 - 2, z = p.Z, r = r, bias = 0, vx = 0, vz = 0, tramp = tramp }
+				-- a hard landing: it was falling fast last frame and is not any more
+				local fell = lastFall[root]
+				lastFall[root] = v.Y
+				if fell and fell < -CFG.Land.Speed and v.Y > -2 then
+					local L = CFG.Land
+					local hard = math.clamp((-fell - L.Speed) / (L.Speed * 2), 0, 1)
+					Grass.impulse(Vector3.new(ps.x, ps.y, ps.z), L.Radius[1] + (L.Radius[2] - L.Radius[1]) * hard, L.Strength, L.Time)
+				end
 				if speed > 1 then
 					ps.bias, ps.vx, ps.vz = CFG.WakeBias * sp, v.X / speed, v.Z / speed
 				end
@@ -1637,6 +1755,20 @@ local function gatherPushers(center, range)
 			local front = im.r * (1 - (1 - u) * (1 - u)) -- fast at first, slowing
 			local band = max(2, im.r * CFG.ImpulseBand)
 			table.insert(pushers, { x = im.x, y = im.y, z = im.z, r = front + band, ring = front, band = band, f = im.f * (1 - u) })
+		end
+	end
+	-- sweeps: a strip of grass laid along a line, running out from its origin and fading
+	for i = #sweeps, 1, -1 do
+		local sw = sweeps[i]
+		local u = (now - sw.t0) / sw.dur
+		if u >= 1 then
+			table.remove(sweeps, i)
+		else
+			local reach = sw.len * math.min(1, u * 3) -- the front runs out in the first third
+			table.insert(pushers, {
+				x = sw.x + sw.dx * sw.len / 2, y = sw.y, z = sw.z + sw.dz * sw.len / 2, r = sw.len / 2 + sw.half,
+				sweep = sw, reach = reach, f = sw.f * (1 - u * u),
+			})
 		end
 	end
 end
@@ -1802,6 +1934,59 @@ local function plan(here, now, ws, wx, wz)
 	return pending
 end
 
+-- Slow work spread over frames: cut grass growing back, bloom flowers closing,
+-- clippings in flight. Returns the new count of parts to move this frame.
+local cutCursor = 0
+local function housekeeping(now, n)
+	local C = CFG.Cut
+	local count = #cutList
+	for _ = 1, math.min(C.PerFrame, count) do
+		cutCursor = cutCursor % #cutList + 1
+		local entry = cutList[cutCursor]
+		local b, ch = entry.b, entry.ch
+		if ch.gone or not b.part then
+			-- its chunk went out of range: showChunk applies the cut when it comes back
+			table.remove(cutList, cutCursor)
+		else
+			local factor = cutFactor(b, now)
+			applyHeight(b, b.hShown * factor)
+			ch.settled = false
+			if factor >= 1 then table.remove(cutList, cutCursor) end
+		end
+		if #cutList == 0 then break end
+	end
+	for i = #bloomList, 1, -1 do
+		local entry = bloomList[i]
+		local b = entry.b
+		if not b.bloom then
+			table.remove(bloomList, i)
+		elseif now >= entry.untilT then
+			if b.fpart then giveFlower(b.fpart) end
+			b.fpart, b.bloom = nil, nil
+			table.remove(bloomList, i)
+		elseif b.fpart then
+			-- opens in the first half second, closes in the last
+			local open = math.min(1, (now - entry.t0) / 0.5, (entry.untilT - now) / 0.5)
+			local size = CFG.FlowerSize * math.max(0.05, open)
+			b.fpart.Size = Vector3.new(size, size, size)
+		end
+	end
+	for i = #clippings, 1, -1 do
+		local c = clippings[i]
+		local t = now - c.t0
+		if t >= C.ClipTime then
+			c.part.Parent = nil
+			table.insert(clipPool, c.part)
+			table.remove(clippings, i)
+		else
+			n += 1
+			movedParts[n] = c.part
+			movedCFrames[n] = CFrame.new(c.x + c.vx * t, c.y + c.vy * t - 20 * t * t, c.z + c.vz * t) * CFrame.Angles(c.spin * t, c.spin * 0.7 * t, 0)
+		end
+	end
+	return n
+end
+
 local function step(dt)
 	local t0 = os.clock()
 	frame += 1
@@ -1828,6 +2013,7 @@ local function step(dt)
 	local springW = CFG.SpringHz * 2 * math.pi
 	local springK, springC = springW * springW, 2 * CFG.SpringDamping * springW
 	local whipK = CFG.CurveWhip
+	local flatFade, flatHold = 1 / CFG.Trample.Fade, CFG.Trample.Hold
 	local t = now
 	-- per unit of wind strength; each chunk scales these by its own wind
 	local sway = CFG.WindSway * RAD
@@ -1875,7 +2061,7 @@ local function step(dt)
 					local lx, lz = wx * lean, wz * lean
 					for i = 1, count do
 						local b = data[i]
-						b.push, b.pushV = 0, 0
+						b.push, b.pushV, b.flat = 0, 0, 0
 						n = pose(b, lx, lz, 0, movedParts, movedCFrames, n)
 					end
 					ch.settled = true
@@ -1926,7 +2112,18 @@ local function step(dt)
 							if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
 								local dist = sqrt(dd)
 								local f
-								if ps.ring then
+								local sw = ps.sweep
+								if sw then
+									-- along and across the sweep line, from its origin
+									local rx, rz = bp.X - sw.x, bp.Z - sw.z
+									local al = rx * sw.dx + rz * sw.dz
+									local ac = (rz * sw.dx - rx * sw.dz) / sw.half
+									f = (al >= 0 and al <= ps.reach and ac > -1 and ac < 1) and ps.f * (1 - ac * ac) or 0
+									if f > target then
+										target, tx, tz = f, sw.dx, sw.dz
+									end
+									f = 0
+								elseif ps.ring then
 									local off = math.abs(dist - ps.ring) / ps.band
 									f = off < 1 and ps.f * (1 - off * off) or 0
 								else
@@ -1946,7 +2143,19 @@ local function step(dt)
 										local bl = sqrt(bx * bx + bz * bz)
 										if bl > 1e-3 then tx, tz = bx / bl, bz / bl end
 									end
+									local tr = ps.tramp
+									if tr and tr > 0 and f * tr > b.flat then b.flat = f * tr end
 								end
+							end
+						end
+						-- trampled grass stays down for a while, lying the way it was pushed
+						local flat = b.flat
+						local lying = false
+						if flat > 0 then
+							flat -= cdt * flatFade
+							b.flat = flat > 0 and flat or 0
+							if flat * flatHold > target then
+								target, lying = flat * flatHold, true
 							end
 						end
 						local push = b.push
@@ -1954,9 +2163,11 @@ local function step(dt)
 						if target > push then
 							push += (target - push) * inC
 							b.pushV = 0
-							-- turn towards the new direction instead of snapping to it
-							b.pushX += (tx - b.pushX) * inC
-							b.pushZ += (tz - b.pushZ) * inC
+							if not lying then
+								-- turn towards the new direction instead of snapping to it
+								b.pushX += (tx - b.pushX) * inC
+								b.pushZ += (tz - b.pushZ) * inC
+							end
 						elseif push ~= 0 or b.pushV ~= 0 then
 							-- released: a damped spring, so the blade swings past upright and settles
 							local pv = b.pushV + (-springK * (push - target) - springC * b.pushV) * cdt
@@ -1982,6 +2193,7 @@ local function step(dt)
 			end
 		end
 	end
+	n = housekeeping(now, n)
 	if n > 0 then
 		-- trim leftovers from a bigger frame
 		for i = n + 1, #movedParts do
@@ -2052,6 +2264,92 @@ function Grass.reloadSprigs()
 	if started then clearAll() end
 	loadSprigs()
 	planAt = 0
+end
+
+-- Lays the grass along a line: from `origin`, `length` studs along
+-- `direction`, `width` studs wide. For the wind of a swing or a dash.
+function Grass.sweep(origin, direction, length, width, strength, seconds)
+	if not started or typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then return end
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 1e-3 then return end
+	flat = flat.Unit
+	if #sweeps >= CFG.MaxSweeps then table.remove(sweeps, 1) end
+	table.insert(sweeps, {
+		x = origin.X, y = origin.Y, z = origin.Z, dx = flat.X, dz = flat.Z,
+		len = math.clamp(tonumber(length) or 6, 1, 30), half = math.clamp(tonumber(width) or 3, 0.5, 12) / 2,
+		t0 = os.clock(), dur = math.clamp(tonumber(seconds) or 0.5, 0.1, 3), f = math.clamp(tonumber(strength) or 1, 0, 1),
+	})
+end
+
+-- Calls fn(blade, chunk) for every shown blade within `radius` of `position`.
+local function eachBladeNear(position, radius, fn)
+	local reach = radius + CFG.ChunkSize * 0.75
+	for _, ch in pairs(chunks) do
+		local data = ch.data
+		if math.abs(data.x - position.X) < reach and math.abs(data.z - position.Z) < reach then
+			for i = 1, ch.n do
+				local b = data[i]
+				local ox, oz = b.pos.X - position.X, b.pos.Z - position.Z
+				if ox * ox + oz * oz < radius * radius and math.abs(b.pos.Y - position.Y) < CFG.FarPushRange then
+					fn(b, ch)
+				end
+			end
+		end
+	end
+end
+
+-- Crops the grass within `radius` of `position` to stubble. It grows back by
+-- itself (CFG.Cut). A few clippings fly, by quality level.
+function Grass.cut(position, radius)
+	if not started or typeof(position) ~= "Vector3" then return end
+	radius = math.clamp(tonumber(radius) or 3, 0.5, 12)
+	local now = os.clock()
+	local C = CFG.Cut
+	local bits = C.Clippings[level] or 0
+	eachBladeNear(position, radius, function(b, ch)
+		if b.cutAt and now - b.cutAt < C.Delay then return end -- already stubble
+		local fresh = b.cutAt == nil
+		b.cutAt = now
+		applyHeight(b, b.hShown * C.To)
+		ch.settled = false
+		if fresh then table.insert(cutList, { b = b, ch = ch }) end
+		if bits > 0 and #clippings < C.MaxClippings then
+			bits -= 1
+			local part = table.remove(clipPool) or template:Clone()
+			part.Size = Vector3.new(CFG.Thickness, 0.35, 0.16)
+			part.Color = b.color
+			part.Parent = folder
+			local a = b.phase
+			table.insert(clippings, {
+				part = part, x = b.pos.X, y = b.pos.Y + b.hShown * C.To, z = b.pos.Z,
+				vx = math.cos(a) * 4, vy = 9 + 5 * math.abs(math.sin(a * 3)), vz = math.sin(a) * 4,
+				t0 = now, spin = 9 + 6 * math.sin(a * 5),
+			})
+		end
+	end)
+end
+
+-- Opens extra flower heads on the grass within `radius` for `seconds`.
+function Grass.bloom(position, radius, seconds)
+	if not started or typeof(position) ~= "Vector3" then return end
+	radius = math.clamp(tonumber(radius) or 6, 1, 20)
+	local left = CFG.Bloom.Max[level] or 0
+	if left <= 0 then return end
+	local now = os.clock()
+	local untilT = now + math.clamp(tonumber(seconds) or 8, 1, 60)
+	local colors = CFG.FlowerColors
+	eachBladeNear(position, radius, function(b)
+		-- every third blade, so the flowers spread over the ring instead of filling one side
+		if left <= 0 or b.fpart or not b.part or (b.phase * 977) % 3 > 1 then return end
+		left -= 1
+		local f = takeFlower()
+		f.Size = Vector3.new(0.02, 0.02, 0.02)
+		f.Color = Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors])
+		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
+		f.Parent = folder
+		b.fpart, b.bloom = f, true
+		table.insert(bloomList, { b = b, t0 = now, untilT = untilT })
+	end)
 end
 
 function Grass.stats()
@@ -2129,11 +2427,128 @@ function Grass.stop()
 	table.clear(connections)
 	rescanAt = nil
 	table.clear(impulses)
+	table.clear(sweeps)
+	table.clear(cutList)
+	table.clear(bloomList)
+	for _, c in ipairs(clippings) do c.part:Destroy() end
+	table.clear(clippings)
 	if moteEmitter then moteEmitter.Rate = 0 end
 	clearAll()
 end
 
 return Grass
+]=])
+put('ReplicatedStorage', 'GrassReactions', 'ModuleScript', [=[
+--!strict
+-- GrassReactions: makes the grass answer to fights (client). Swings sweep it, heavy bladed swings crop it, dashes part it.
+-- Dependencies: GrassSystem (sweep, cut), WeaponData (weapon class), ReplicatedStorage.CombatRemote (the server's Swing and Dash events).
+-- Public API: GrassReactions.start(), GrassReactions.stop(), GrassReactions.config
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Grass = require(ReplicatedStorage:WaitForChild("GrassSystem")) :: any
+local WeaponData = require(ReplicatedStorage:WaitForChild("WeaponData")) :: any
+
+local CFG = {
+	Remote = "CombatRemote",
+	Range = 110, -- studs from the camera beyond which fights do not touch the grass
+	FeetBelow = 3, -- studs from the root part down to the ground
+	Swing = {
+		Light = { Length = 7, Width = 6, Strength = 0.6, Time = 0.45 },
+		Heavy = { Length = 10, Width = 8, Strength = 0.95, Time = 0.7 },
+	},
+	-- reach of the sweep by weapon class (1 where a class is not listed)
+	Reach = { dagger = 0.7, fists = 0.6, greatsword = 1.3, greataxe = 1.3, spear = 1.4, staff = 1.3 },
+	-- classes whose heavy swing crops the grass
+	Cuts = { sword = true, greatsword = true, axe = true, greataxe = true, dual = true },
+	Cut = { Ahead = 4.5, Radius = 3.2 },
+	Dash = { Length = 12, Width = 4, Strength = 0.8, Time = 0.5 },
+	MaxPending = 16, -- swings waiting for their wind-up at one time
+}
+
+local Reactions = { config = CFG }
+
+local connection: RBXScriptConnection? = nil
+local pending = 0
+local generation = 0
+
+local function rootOf(character: any): BasePart?
+	if typeof(character) ~= "Instance" then return nil end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then return nil end
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - root.Position).Magnitude > CFG.Range then return nil end
+	return root
+end
+
+local function weaponClass(weaponId: any): string
+	local weapon = type(weaponId) == "string" and (WeaponData[weaponId] or (WeaponData.Weapons and WeaponData.Weapons[weaponId])) or nil
+	return type(weapon) == "table" and type(weapon.Class) == "string" and weapon.Class or ""
+end
+
+local function swing(character: any, weaponId: any, kind: any)
+	local root = rootOf(character)
+	if not root then return end
+	local heavy = kind == "Heavy"
+	local look = heavy and CFG.Swing.Heavy or CFG.Swing.Light
+	local class = weaponClass(weaponId)
+	local reach = CFG.Reach[class] or 1
+	local feet = root.Position - Vector3.new(0, CFG.FeetBelow, 0)
+	local forward = root.CFrame.LookVector
+	Grass.sweep(feet, forward, look.Length * reach, look.Width, look.Strength, look.Time)
+	if heavy and CFG.Cuts[class] then
+		Grass.cut(feet + Vector3.new(forward.X, 0, forward.Z) * CFG.Cut.Ahead * reach, CFG.Cut.Radius * reach)
+	end
+end
+
+local function onCombat(what: any, character: any, a: any, b: any, _c: any, d: any)
+	if what == "Swing" then
+		-- a = weapon id, b = "Light" | "Heavy", d = wind-up in seconds: the grass moves when the blade does
+		if pending >= CFG.MaxPending then return end
+		pending += 1
+		local mine = generation
+		task.delay(math.clamp(tonumber(d) or 0, 0, 2), function()
+			pending -= 1
+			if mine == generation then swing(character, a, b) end
+		end)
+	elseif what == "Dash" then
+		-- b = direction of the dash
+		local root = rootOf(character)
+		if not root or typeof(b) ~= "Vector3" then return end
+		local look = CFG.Dash
+		Grass.sweep(root.Position - Vector3.new(0, CFG.FeetBelow, 0), b, look.Length, look.Width, look.Strength, look.Time)
+	end
+end
+
+function Reactions.start()
+	if connection then return end
+	generation += 1
+	local mine = generation
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild(CFG.Remote, 30)
+		if mine ~= generation or connection or not remote or not remote:IsA("RemoteEvent") then return end
+		connection = remote.OnClientEvent:Connect(onCombat)
+	end)
+end
+
+function Reactions.stop()
+	generation += 1 -- swings still waiting for their wind-up are dropped
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+return Reactions
+]=])
+put('StarterPlayerScripts', 'GrassClient', 'LocalScript', [=[
+-- Elysium: Ringbearers — starts the wind-and-footstep grass (client)
+-- Put this LocalScript in StarterPlayer.StarterPlayerScripts, named "GrassClient".
+-- The system itself is ReplicatedStorage.GrassSystem.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Grass = require(ReplicatedStorage:WaitForChild("GrassSystem"))
+Grass.start()
+require(ReplicatedStorage:WaitForChild("GrassReactions")).start()
 ]=])
 put('ServerScriptService', 'MagicService', 'ModuleScript', [=[
 --!strict

@@ -407,6 +407,9 @@ local function grassImpulse(position: Vector3, look: any)
 	local ok, grass = pcall(require :: any, module)
 	if ok and type(grass) == "table" and type(grass.impulse) == "function" then
 		(grass :: any).impulse(position, look.Radius * look.GrassImpulse.Scale, look.GrassImpulse.Strength, look.GrassImpulse.Time)
+		if look.GrassBloom and type(grass.bloom) == "function" then
+			(grass :: any).bloom(position, look.Radius * look.GrassBloom.Scale, look.GrassBloom.Time)
+		end
 	end
 end
 

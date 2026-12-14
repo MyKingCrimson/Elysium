@@ -76,6 +76,7 @@ return {
 			LeafTurns = 1.4,
 			TargetGlow = 0.8, -- seconds the healed character is washed with the colour (quality 2+)
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
+			GrassBloom = { Scale = 1.2, Time = 9 }, -- flowers open in the grass around the healed for this long
 		},
 		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
 		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.

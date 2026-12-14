@@ -24,6 +24,8 @@ MODULES = [
     ("ReplicatedStorage", "SpellData", "ModuleScript", "shared/SpellData.lua"),
     ("ReplicatedStorage", "SpellFX", "ModuleScript", "shared/SpellFX.lua"),
     ("ReplicatedStorage", "GrassSystem", "ModuleScript", "shared/GrassSystem.lua"),
+    ("ReplicatedStorage", "GrassReactions", "ModuleScript", "shared/GrassReactions.lua"),
+    ("StarterPlayerScripts", "GrassClient", "LocalScript", "client/GrassClient.client.lua"),
     ("ServerScriptService", "MagicService", "ModuleScript", "server/MagicService.lua"),
     ("ServerScriptService", "MagicServer", "Script", "server/MagicServer.server.lua"),
     ("StarterPlayerScripts", "MagicClient", "LocalScript", "client/MagicClient.client.lua"),
