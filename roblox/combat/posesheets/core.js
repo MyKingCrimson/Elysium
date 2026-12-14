@@ -57,8 +57,8 @@ const PoseCore = (() => {
 
 	// Two-handed weapons: the left hand is put on the haft by a small search over the
 	// left shoulder and elbow (the pose only has to say what the right hand does).
-	function reachLeft(parts, pose, target) {
-		let a = [(pose.LS || ZERO)[0], (pose.LS || ZERO)[2], (pose.LE || ZERO)[0]];
+	function reachLeft(parts, pose, target, hint) {
+		let a = hint ? hint.slice() : [(pose.LS || ZERO)[0], (pose.LS || ZERO)[2], (pose.LE || ZERO)[0]];
 		const hand = v => {
 			const ls = link(parts.W, "LS", [v[0], 0, v[1]]);
 			const le = link(ls, "LE", [v[2], 0, 0]);
@@ -80,7 +80,9 @@ const PoseCore = (() => {
 		return best.d;
 	}
 
-	function solve(pose, weapon) {
+	// hint: the left arm's solution on the frame before, so it does not jump between
+	// two ways of reaching the same place
+	function solve(pose, weapon, hint) {
 		const out = {};
 		const get = key => {
 			if (out[key]) return out[key];
@@ -94,7 +96,7 @@ const PoseCore = (() => {
 			let best = null;
 			for (let i = 0; i <= 4; i++) {
 				out.LS = save.LS; out.LE = save.LE; out.LW = save.LW;
-				const d = reachLeft(out, pose, add(g.p, scl(up, lh[0] + (lh[1] - lh[0]) * i / 4)));
+				const d = reachLeft(out, pose, add(g.p, scl(up, lh[0] + (lh[1] - lh[0]) * i / 4)), hint);
 				if (!best || d < best.d - 0.02) best = { d, LS: out.LS, LE: out.LE, LW: out.LW, left: out.left };
 			}
 			out.LS = best.LS; out.LE = best.LE; out.LW = best.LW; out.gap = best.d; out.left = best.left;
@@ -153,7 +155,7 @@ const PoseCore = (() => {
 		const windEnd = (a - snap) * 0.6;
 		let pose, phase, step = 0;
 		const move = row.move || 0;
-		if (fr < windEnd) { pose = blend(start, k.anticipation, easeOut(fr / windEnd), 0.25); phase = "anticipation"; }
+		if (fr < windEnd) { const u = fr / windEnd; pose = blend(start, k.anticipation, 0.5 * easeOut(u) + 0.5 * u * u * (3 - 2 * u), 0.25); phase = "anticipation"; } // quick into the wind-up, but not a snap
 		else if (fr < a - snap) { // moving hold: the wind-up keeps creeping, never frozen
 			const u = (fr - windEnd) / Math.max(1, a - snap - windEnd);
 			pose = blend(start, k.anticipation, 1 + 0.06 * u, 0); phase = "anticipation";
@@ -276,10 +278,12 @@ const PoseCore = (() => {
 		for (let pass = 0; pass < 2; pass++) { // second pass starts from the roll the first one ended on
 			// the poses first: the edge needs to know where the blow is going before it starts
 			const list = [];
+			let lastLeft = null;
 			for (let fr = 0; fr < n; fr++) {
 				const at = poseAt(row, fr);
 				if (hook) at.pose = hook(at.pose, fr, pass);
-				const parts = solve(at.pose, weapon);
+				const parts = solve(at.pose, weapon, lastLeft);
+				if (parts.left) lastLeft = parts.left;
 				if (parts.left) at.pose = Object.assign({}, at.pose, { LS: [parts.left[0], 0, parts.left[1]], LE: [parts.left[2], 0, 0], LW: [0, 0, 0], free: true });
 				const tips = {};
 				if (weapon && weapon.edged) for (const hand of hands) tips[hand] = add(weaponAt(parts, hand, weapon, 0).tip, [0, 0, -at.step]);
@@ -309,6 +313,7 @@ const PoseCore = (() => {
 					while (want - cur < -turn / 2) want += turn;
 					if (fr === 0 && pass === 0) rolls[hand] = want;
 					else rolls[hand] = cur + (want - cur) * rate;
+					if (rate > 0.2 && len(ref) > 0.2) rolls[hand] = want; // a fast blow: the edge is on the cut, not catching up with it
 				}
 				out.push({ pose: at.pose, step: at.step, phase: at.phase, rolls: { R: rolls.R, L: rolls.L }, gap: parts.gap || 0 });
 			}
@@ -322,6 +327,6 @@ const PoseCore = (() => {
 		return row.keys.map(k => m[k.role]);
 	}
 
-	return { solve, figure, bake, draw, keyFrames, poseAt, lengthOf, blend, weaponAt, HUE, KEYS };
+	return { solve, figure, bake, draw, keyFrames, poseAt, lengthOf, blend, weaponAt, gripOf, groundOf, rot, link, mul3, STOCK, BOX, HUE, KEYS };
 })();
 if (typeof module !== "undefined") module.exports = PoseCore;

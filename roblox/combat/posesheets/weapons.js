@@ -140,6 +140,7 @@ function build(spec, off, legs, opts) {
 // Two-handed weapons: a pose written for the right arm is pulled in until the left
 // hand can actually close on the haft, turning the blade as little as possible.
 function fitTwoHands(pose, weapon) {
+	return pose; // keys stay as drawn; holdTwo fits every frame, keeping the weapon's direction
 	if (weapon.hands !== 2) return pose;
 	const p = Object.assign({}, pose, { RS: pose.RS.slice(), RE: pose.RE.slice(), RW: pose.RW.slice(), W: pose.W.slice() });
 	const base = [p.RS[0], p.RS[2], p.RE[0], p.W[1]], sum = p.RS[0] + p.RE[0] + p.RW[0];
@@ -358,109 +359,251 @@ for (const [base, head, wpn] of VARIANTS) {
 }
 // Every frame of every move, baked here so the page only draws. On two-handed
 // weapons each frame is fitted like the keys, starting from the frame before it.
-// Thrusts travel on a line. The line is the weapon's axis at contact, aimed straight
-// ahead (a drawn pitch within a few degrees of level is kept; a point-down stab keeps
-// its angle). On every frame the weapon is turned onto that line and the hand is put
-// on it, at the distance along it the drawn pose had: the chamber pulls straight back,
-// the strike goes straight out, the recovery comes straight home. The arm (shoulder,
-// elbow, wrist) and, for two hands, the turn of the chest are what move to make it so;
-// the left hand then takes the haft as before.
-const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-function thrustRow(row, weapon) {
-	const h = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
-	const S = h + "S", E = h + "E", Wr = h + "W";
-	const [a, b, c] = row.f, n = a + b + c;
-	const snap = Math.min(4, Math.max(2, Math.round(a * 0.3))), windEnd = (a - snap) * 0.6, f1 = c * 0.38;
-	const grip = (pose) => { const parts = Core.solve(pose, weapon), w = Core.weaponAt(parts, h, weapon, 0); return { p: w.g.p, up: w.up, gap: parts.gap || 0 }; };
-	const vars = (p) => [p[S][0], p[S][1], p[S][2], p[E][0], p[Wr][0], p[Wr][2], p.W[1]];
-	const put = (p, b0, v) => {
-		p[S][0] = b0[0] + v[0]; p[S][1] = b0[1] + v[1]; p[S][2] = b0[2] + v[2]; p[E][0] = clamp(b0[3] + v[3], 0, 150);
-		p[Wr][0] = b0[4] + v[4]; p[Wr][2] = b0[5] + v[5]; p.W[1] = b0[6] + (two ? v[6] : 0);
-	};
-	const copy = (pose) => Object.assign({}, pose, { [S]: pose[S].slice(), [E]: pose[E].slice(), [Wr]: pose[Wr].slice(), W: pose.W.slice() });
-	// fit one pose: the axis onto dir, the hand onto the point `want` (or held where it is)
-	const fit = (pose, dir, want, start) => {
-		const p = copy(pose), b0 = vars(p);
-		const cost = (v) => {
-			put(p, b0, v);
-			const g = grip(p), d = vsub(g.p, want);
-			let reg = 0; for (let i = 0; i < 7; i++) reg += v[i] * v[i];
-			return 12 * (1 - vdot(g.up, dir)) + 1.5 * vdot(d, d) + (two ? 2 * g.gap * g.gap : 0) + 0.00002 * reg;
-		};
-		let v = start ? start.map(x => x * 0.95) : [0, 0, 0, 0, 0, 0, 0], best = cost(v), step = 12;
-		const nv = two ? 7 : 6;
-		for (let it = 0; it < 60 && step > 0.4; it++) {
-			let moved = false;
-			for (let i = 0; i < nv; i++) for (const sg of [step, -step]) {
-				const t = v.slice(); t[i] += sg;
-				const k = cost(t);
-				if (k < best - 1e-6) { best = k; v = t; moved = true; }
-			}
-			if (!moved) step *= 0.5;
+// How much of the weapon is inside the trunk, head or thighs (0 = clear). The fits
+// below pay for it, so a long haft is carried beside the body, not through it.
+const TRUNK = ["W", "R", "N", "RH", "LH"];
+function inBody(parts, hand, weapon) {
+	const wp = Core.weaponAt(parts, hand, weapon, 0);
+	let hits = 0;
+	for (let i = 0; i <= 12; i++) {
+		const t = -weapon.butt + (weapon.reach + weapon.butt) * i / 12;
+		if (Math.abs(t) < 0.55) continue;
+		const p = [wp.g.p[0] + wp.up[0] * t, wp.g.p[1] + wp.up[1] * t, wp.g.p[2] + wp.up[2] * t];
+		for (const k of TRUNK) {
+			const c = parts[k], r = c.r, d = [p[0] - c.p[0], p[1] - c.p[1], p[2] - c.p[2]], b = Core.BOX[k];
+			const q = [r[0] * d[0] + r[3] * d[1] + r[6] * d[2], r[1] * d[0] + r[4] * d[1] + r[7] * d[2], r[2] * d[0] + r[5] * d[1] + r[8] * d[2]];
+			if (Math.abs(q[0]) < b[0] / 2 - 0.05 && Math.abs(q[1]) < b[1] / 2 - 0.05 && Math.abs(q[2]) < b[2] / 2 - 0.05) { hits++; break; }
 		}
-		put(p, b0, v);
-		return { pose: p, v };
+	}
+	return hits;
+}
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// ---- placing the weapon exactly ------------------------------------------------
+// The weapon's pose (where the grip is, which way it points) is decided first; the
+// arms are then solved to hold it. Shoulder and elbow carry the wrist to its place by
+// Newton steps from where the arm was on the frame before, so the arm never jumps to
+// another way of reaching; the wrist's three angles are then read off directly.
+const tr = r => [r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]];
+const RX90 = [1, 0, 0, 0, 0, -1, 0, 1, 0];
+const D = 180 / Math.PI;
+function turnTo(from, to) { // the smallest rotation taking unit vector `from` to `to`
+	const ax = [from[1] * to[2] - from[2] * to[1], from[2] * to[0] - from[0] * to[2], from[0] * to[1] - from[1] * to[0]];
+	const sn = Math.hypot(ax[0], ax[1], ax[2]), cs = vdot(from, to);
+	if (sn < 1e-6) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+	const k = [ax[0] / sn, ax[1] / sn, ax[2] / sn], v = 1 - cs;
+	return [cs + k[0] * k[0] * v, k[0] * k[1] * v - k[2] * sn, k[0] * k[2] * v + k[1] * sn,
+		k[1] * k[0] * v + k[2] * sn, cs + k[1] * k[1] * v, k[1] * k[2] * v - k[0] * sn,
+		k[2] * k[0] * v - k[1] * sn, k[2] * k[1] * v + k[0] * sn, cs + k[2] * k[2] * v];
+}
+// Shoulder (x, z) and elbow (x) so that the point `off` on the forearm lands on `target`.
+// chest: the chest's frame; a: [shoulder x, shoulder z, elbow x] to start from; sy: shoulder twist.
+function reach(chest, hand, sy, off, target, a) {
+	const S = hand + "S", E = hand + "E";
+	const at = v => { const le = Core.link(Core.link(chest, S, [v[0], sy, v[1]]), E, [v[2], 0, 0]); const q = Core.rot(le.r, off); return { le, p: [le.p[0] + q[0], le.p[1] + q[1], le.p[2] + q[2]] }; };
+	let v = a.slice(), cur = at(v), e = vsub(cur.p, target), err = vdot(e, e), lam = 0.02;
+	for (let it = 0; it < 24 && err > 1e-6; it++) {
+		const J = [];
+		for (let k = 0; k < 3; k++) { const t = v.slice(); t[k] += 1; const d = vsub(at(t).p, cur.p); J.push(d); } // per degree
+		// (JtJ + lam I) dv = -Jt e
+		const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], g = [0, 0, 0];
+		for (let r = 0; r < 3; r++) { g[r] = -vdot(J[r], e); for (let q = 0; q < 3; q++) A[r][q] = vdot(J[r], J[q]) + (r === q ? lam : 0); }
+		const det = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+		if (Math.abs(det) < 1e-12) { lam *= 4; continue; }
+		const dv = [
+			(g[0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (g[1] * A[2][2] - A[1][2] * g[2]) + A[0][2] * (g[1] * A[2][1] - A[1][1] * g[2])) / det,
+			(A[0][0] * (g[1] * A[2][2] - A[1][2] * g[2]) - g[0] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * g[2] - g[1] * A[2][0])) / det,
+			(A[0][0] * (A[1][1] * g[2] - g[1] * A[2][1]) - A[0][1] * (A[1][0] * g[2] - g[1] * A[2][0]) + g[0] * (A[1][0] * A[2][1] - A[1][1] * A[2][0])) / det];
+		const m = Math.max(Math.abs(dv[0]), Math.abs(dv[1]), Math.abs(dv[2])), sc = m > 25 ? 25 / m : 1; // no leaps
+		const t = [v[0] + dv[0] * sc, v[1] + dv[1] * sc, clamp(v[2] + dv[2] * sc, 3, 150)];
+		const nx = at(t), ne = vsub(nx.p, target), nerr = vdot(ne, ne);
+		if (nerr < err) { v = t; cur = nx; e = ne; err = nerr; lam = Math.max(0.002, lam * 0.5); } else lam *= 4;
+		if (lam > 1e4) break;
+	}
+	return { v, le: cur.le, miss: Math.sqrt(err) };
+}
+// Holds a weapon at grip position gp with grip rotation gr (the blade along gr's Y).
+// p: a pose to write the arms into (its body joints are used as they are). hand: the
+// weapon hand. two: also put the other hand on the haft, between weapon.left[0] and
+// [1] studs from the grip. seed: { a, b } arm angles from the frame before.
+// Returns { miss (studs both hands are short by), strain (wrist bent past comfort, degrees), seed }.
+function hold(p, weapon, hand, gp, gr, two, seed) {
+	const parts = Core.solve(Object.assign({}, p, { free: true }), null), chest = parts.W;
+	const S = hand + "S", E = hand + "E", Wr = hand + "W", ST = Core.STOCK;
+	const wr = Core.mul3(gr, RX90);
+	const q = Core.rot(wr, [0, -0.25, 0]), j1 = Core.rot(wr, ST[Wr][1]);
+	const pivot = [gp[0] - q[0] + j1[0], gp[1] - q[1] + j1[1], gp[2] - q[2] + j1[2]];
+	const a0 = seed && seed.a ? seed.a : [p[S][0], p[S][2], p[E][0]];
+	const A = reach(chest, hand, p[S][1], ST[Wr][0], pivot, a0);
+	const jr = Core.mul3(tr(A.le.r), wr); // the wrist's own rotation: Rx . Ry . Rz
+	// two sets of angles give the same rotation; take the one nearest the frame before
+	// (or the drawn wrist), each angle unwound so it never jumps a full turn
+	const b1 = Math.asin(clamp(jr[2], -1, 1));
+	const ref = seed && seed.w ? seed.w : p[Wr];
+	const near = (x, r) => { while (x - r > 180) x -= 360; while (x - r < -180) x += 360; return x; };
+	const sets = [[Math.atan2(-jr[5], jr[8]) * D, b1 * D, Math.atan2(-jr[1], jr[0]) * D],
+		[Math.atan2(jr[5], -jr[8]) * D, 180 - b1 * D, Math.atan2(jr[1], -jr[0]) * D]]
+		.map(e => [near(e[0], ref[0]), near(e[1], ref[1]), near(e[2], ref[2])]);
+	const far = e => Math.abs(e[0] - ref[0]) + Math.abs(e[1] - ref[1]) + Math.abs(e[2] - ref[2]);
+	const we = far(sets[0]) <= far(sets[1]) ? sets[0] : sets[1];
+	const wa = we[0] / D, wb = we[1] / D, wc = we[2] / D;
+	p[S] = [A.v[0], p[S][1], A.v[1]]; p[E] = [A.v[2], 0, 0]; p[Wr] = we;
+	let miss = A.miss, b = null;
+	const fold = x => { x = Math.abs(x) % 360; return x > 180 ? 360 - x : x; };
+	const strain = Math.max(0, fold(wa * D) - 85) + Math.max(0, fold(wb * D) - 60) + Math.max(0, fold(wc * D) - 85);
+	if (two) {
+		const o = hand === "R" ? "L" : "R", OS = o + "S", OE = o + "E", OW = o + "W";
+		const up = [gr[1], gr[4], gr[7]];
+		const off = [ST[OW][0][0] - ST[OW][1][0], ST[OW][0][1] - ST[OW][1][1] - 0.25, ST[OW][0][2] - ST[OW][1][2]];
+		let b0 = seed && seed.b ? seed.b : [(p[OS] || [40, 0, 0])[0], (p[OS] || [0, 0, -10])[2], (p[OE] || [60])[0]];
+		let best = null;
+		// where on the haft: the place nearest the one used on the frame before that the hand can reach
+		const ts = seed && seed.t !== undefined ? [seed.t, seed.t - 0.2, seed.t + 0.2, seed.t - 0.5, seed.t + 0.5] : [0.5, 0.25, 0.75, 0, 1];
+		for (const t0 of ts) {
+			const t = clamp(t0, 0, 1), along = weapon.left[0] + (weapon.left[1] - weapon.left[0]) * t;
+			const B = reach(chest, o, 0, off, [gp[0] + up[0] * along, gp[1] + up[1] * along, gp[2] + up[2] * along], b0);
+			if (!best || B.miss < best.B.miss - 0.02) best = { B, t };
+			if (best.B.miss < 0.03) break;
+		}
+		p[OS] = [best.B.v[0], 0, best.B.v[1]]; p[OE] = [best.B.v[2], 0, 0]; p[OW] = [0, 0, 0]; p.free = true;
+		miss = Math.hypot(A.miss, best.B.miss); b = { b: best.B.v, t: best.t };
+	}
+	return { miss, strain, seed: Object.assign({ a: A.v, w: we }, b || {}) };
+}
+const bodyCopy = pose => { const p = {}; for (const k in pose) p[k] = Array.isArray(pose[k]) ? pose[k].slice() : pose[k]; if (!p.N) p.N = [0, 0, 0]; return p; };
+const drawnGrip = (pose, weapon, hand) => Core.weaponAt(Core.solve(Object.assign({}, pose, { free: true }), weapon), hand, weapon, 0).g;
+
+// A small search over a few numbers (hand offsets, chest turn): fn(v) -> cost.
+function search(v0, steps, fn, rounds) {
+	let v = v0.slice(), best = fn(v), step = steps.slice();
+	for (let it = 0; it < (rounds || 14); it++) {
+		let moved = false;
+		for (let k = 0; k < v.length; k++) for (const sg of [1, -1]) {
+			const t = v.slice(); t[k] += sg * step[k];
+			const c = fn(t);
+			if (c < best - 1e-5) { best = c; v = t; moved = true; }
+		}
+		if (!moved) { step = step.map(x => x * 0.5); if (step[0] < 0.04) break; }
+	}
+	fn(v);
+	return v;
+}
+
+// Fits one frame. gp, gr: where the weapon should be. The weapon keeps its direction
+// exactly; its grip may shift by v[0..2] studs and the chest turn by v[3] degrees until
+// both hands hold it, no wrist is wrenched and the haft is clear of the body.
+// free: which of the shifts may be used, e.g. [1, 1, 1, 1].
+function liftOffFloor(pose, weapon, gp, gr) {
+	const ground = Core.groundOf(Core.solve(Object.assign({}, pose, { free: true }), null)) + 0.06;
+	for (let it = 0; it < 3; it++) {
+		const up = [gr[1], gr[4], gr[7]];
+		const tipY = gp[1] + up[1] * weapon.reach, buttY = gp[1] - up[1] * weapon.butt;
+		const low = Math.min(tipY, buttY);
+		if (low >= ground) break;
+		// tip the low end up: turn the axis toward the vertical by the angle that clears it
+		const len = tipY < buttY ? weapon.reach : weapon.butt, sgn = tipY < buttY ? 1 : -1;
+		const want = clamp((ground - gp[1]) / len, -1, 1) * sgn; // the axis's new height component
+		const flat = Math.hypot(up[0], up[2]) || 1e-6, nf = Math.sqrt(Math.max(0, 1 - want * want));
+		const to = [up[0] / flat * nf, want, up[2] / flat * nf];
+		gr = Core.mul3(turnTo(up, to), gr);
+	}
+	return gr;
+}
+function fitFrame(pose, weapon, hand, gp, gr, two, state, free, shiftCost) {
+	let out = null;
+	gr = liftOffFloor(pose, weapon, gp, gr);
+	const w0 = pose.W[1], n0 = (pose.N || [0, 0, 0])[1];
+	const fn = v => {
+		const p = bodyCopy(pose);
+		p.W[1] = w0 + v[3]; p.N[1] = n0 - v[3]; // the head keeps looking where it looked
+		const h = hold(p, weapon, hand, [gp[0] + v[0], gp[1] + v[1], gp[2] + v[2]], gr, two, state.seed);
+		const parts = Core.solve(p, weapon);
+		const cost = 6 * h.miss * h.miss + (h.miss > 0.08 ? 0.03 : 0) + shiftCost * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + 0.0005 * v[3] * v[3]
+			+ 0.00008 * h.strain * h.strain + 0.5 * inBody(parts, hand, weapon);
+		out = { p, h, cost };
+		return cost;
 	};
-	// the line, from the drawn contact pose
-	const raw = fr => Core.poseAt(row, fr);
-	const rc = raw(a), gc = grip(rc.pose);
-	const drawn = Math.asin(clamp(gc.up[1], -1, 1)) * 180 / Math.PI;
-	const pitch = (drawn < -12 ? drawn : clamp(drawn, -6, 4)) * Math.PI / 180;
-	const dir = [0, Math.sin(pitch), -Math.cos(pitch)];
-	// the hand at contact: where it was drawn, but in front of its own shoulder side, not across the body
-	const first = fit(rc.pose, dir, gc.p, null);
-	const g0 = grip(first.pose), anchor = [g0.p[0], g0.p[1], g0.p[2] - rc.step]; // world: the body has stepped
-	let warm = first.v;
-	const memo = [];
+	let v = state.v ? state.v.slice() : [0, 0, 0, 0];
+	if (fn(v) > 0.006) {
+		const steps = [0.4 * free[0], 0.4 * free[1], 0.4 * free[2], 8 * free[3]];
+		v = search(v, steps.map(x => x || 1e-9), fn, 9);
+	}
+	state.v = v; state.seed = out.h.seed;
+	return out.p;
+}
+
+// Two hands on one weapon: the drawn pose says where the weapon is, and it stays there.
+function holdRow(row, weapon) {
+	const state = {}, memo = [];
 	return Core.bake(row, weapon, (pose, fr, pass) => {
 		if (pass === 1) return memo[fr];
-		const r = fr - a - b;
-		const w = fr < windEnd ? (fr / windEnd) * (fr / windEnd) * (3 - 2 * fr / windEnd)
-			: r < f1 ? 1 : 1 - Math.min(1, (r - f1) / Math.max(1, (c - f1) * 0.8));
-		if (w <= 0.001) return (memo[fr] = pose);
-		const st = raw(fr).step, g = grip(pose);
-		// the line in the body's space this frame, and the drawn hand's place along it
-		const org = [anchor[0], anchor[1], anchor[2] + st];
+		const g = drawnGrip(pose, weapon, "R");
+		return (memo[fr] = fitFrame(pose, weapon, "R", g.p, g.r, true, state, [1, 1, 1, 1], 0.05));
+	});
+}
+
+// Thrusts travel on a line. The line is the weapon's axis at contact, aimed straight
+// ahead (a drawn pitch within a few degrees of level is kept; a point-down stab keeps
+// its angle). On every frame the weapon lies along that line with the hand on it, at
+// the distance along it the drawn pose had: the chamber pulls straight back, the
+// strike goes straight out, the recovery comes straight home. With two hands the line
+// is first moved to where both hands can hold it at contact, and the rear hand may
+// stop short along it.
+function thrustRow(row, weapon) {
+	const h = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
+	const [a, b, c] = row.f;
+	const snap = Math.min(4, Math.max(2, Math.round(a * 0.3))), windEnd = (a - snap) * 0.6, f1 = c * 0.38;
+	const raw = fr => Core.poseAt(row, fr);
+	const rc = raw(a), gc = drawnGrip(rc.pose, weapon, h), upc = [gc.r[1], gc.r[4], gc.r[7]];
+	const drawnPitch = Math.asin(clamp(upc[1], -1, 1)) * D;
+	const pitch = (drawnPitch < -12 ? drawnPitch : clamp(drawnPitch, -6, 4)) / D;
+	const dir = [0, Math.sin(pitch), -Math.cos(pitch)];
+	const onLine = gr => Core.mul3(turnTo([gr[1], gr[4], gr[7]], dir), gr); // the grip turned the least it takes to lie on the line
+	// contact first: it fixes the line
+	const st0 = {};
+	const pc = fitFrame(rc.pose, weapon, h, gc.p, onLine(gc.r), two, st0, two ? [1, 1, 1, 1] : [0, 0, 0, 0], 0.04);
+	const g0 = drawnGrip(pc, weapon, h).p, anchor = [g0[0], g0[1], g0[2] - rc.step]; // world: the body has stepped
+	const state = {}, memo = [];
+	// along the line only (v[0] sideways and v[1] up are closed), plus the chest
+	const slide = two ? [0, 0, 1, 1] : [0, 0, 1, 0];
+	return Core.bake(row, weapon, (pose, fr, pass) => {
+		if (pass === 1) return memo[fr];
+		const r = fr - a - b, u = fr / windEnd;
+		const w = fr < windEnd ? u * u * (3 - 2 * u) : r < f1 ? 1 : 1 - Math.min(1, (r - f1) / Math.max(1, (c - f1) * 0.8));
+		const g = drawnGrip(pose, weapon, h), up = [g.r[1], g.r[4], g.r[7]];
+		if (w <= 0.001) return (memo[fr] = two ? fitFrame(pose, weapon, h, g.p, g.r, true, state, [1, 1, 1, 1], 0.05) : pose);
+		const st = raw(fr).step, org = [anchor[0], anchor[1], anchor[2] + st];
 		const along = vdot(vsub(g.p, org), dir);
-		const want = [org[0] + dir[0] * along, org[1] + dir[1] * along, org[2] + dir[2] * along];
-		const f = fit(pose, dir, want, warm);
-		warm = f.v;
-		if (w < 0.999) {
-			const p = copy(pose), b0 = vars(p);
-			put(p, b0, f.v.map(x => x * w));
-			return (memo[fr] = p);
-		}
-		return (memo[fr] = f.pose);
+		const on = [org[0] + dir[0] * along, org[1] + dir[1] * along, org[2] + dir[2] * along];
+		// easing on and off the line: the hand and the weapon's direction are blended toward it
+		const mid = [g.p[0] + (on[0] - g.p[0]) * w, g.p[1] + (on[1] - g.p[1]) * w, g.p[2] + (on[2] - g.p[2]) * w];
+		let d = [up[0] + (dir[0] - up[0]) * w, up[1] + (dir[1] - up[1]) * w, up[2] + (dir[2] - up[2]) * w];
+		const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
+		const gr = Core.mul3(turnTo(up, d), g.r);
+		// on the line the hand may only slide along it; while easing on or off it is free
+		return (memo[fr] = fitFrame(pose, weapon, h, mid, gr, two, state, w >= 0.999 ? slide : (two ? [1, 1, 1, 1] : [0, 0, 0, 0]), 0.05));
 	});
 }
 function bakeRow(row, weapon) {
 	if (row.kind === "thrust" && row.f && weapon.kind !== "fist") return thrustRow(row, weapon);
-	if (weapon.hands !== 2) return Core.bake(row, weapon);
-	let d = [0, 0, 0, 0];
-	const memo = [];
-	return Core.bake(row, weapon, (pose, fr, pass) => {
-		if (pass === 1) return memo[fr];
-		const p = Object.assign({}, pose, { RS: pose.RS.slice(), RE: pose.RE.slice(), RW: pose.RW.slice(), W: pose.W.slice() });
-		const b = [p.RS[0], p.RS[2], p.RE[0], p.W[1]], sum = p.RS[0] + p.RE[0] + p.RW[0];
-		const cost = v => {
-			p.RS[0] = b[0] + v[0]; p.RS[2] = b[1] + v[1]; p.RE[0] = clamp(b[2] + v[2], 0, 150); p.RW[0] = sum - p.RS[0] - p.RE[0]; p.W[1] = b[3] + v[3];
-			const gap = Core.solve(p, weapon).gap;
-			return gap * gap + 0.00002 * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + 2 * v[3] * v[3]) + (gap > 0.06 ? 0.01 : 0);
-		};
-		let v = d.map(x => x * 0.9), best = cost(v), step = 10;
-		for (let it = 0; it < 16 && step > 1.2; it++) {
-			let moved = false;
-			for (let i = 0; i < 4; i++) for (const s of [step, -step]) {
-				const t = v.slice(); t[i] += s;
-				const c = cost(t);
-				if (c < best - 1e-5) { best = c; v = t; moved = true; }
+	if (weapon.hands !== 2) {
+		// one hand (or one in each): the pose is used as drawn, unless the weapon would
+		// go under the floor; then it is tipped up about the hand
+		if (weapon.kind === "fist" || !row.f) return Core.bake(row, weapon);
+		const memo = [], hands = weapon.hands === "dual" ? ["R", "L"] : [row.hand === "L" ? "L" : "R"];
+		return Core.bake(row, weapon, (pose, fr, pass) => {
+			if (pass === 1) return memo[fr];
+			let p = pose;
+			for (const h of hands) {
+				const g = drawnGrip(p, weapon, h), gr = liftOffFloor(p, weapon, g.p, g.r);
+				if (gr !== g.r) { const q = bodyCopy(p); hold(q, weapon, h, g.p, gr, false, { w: p[h + "W"] }); p = q; }
 			}
-			if (!moved) step *= 0.5;
-		}
-		cost(v); d = v;
-		return (memo[fr] = p);
-	});
+			return (memo[fr] = p);
+		});
+	}
+	return holdRow(row, weapon);
 }
 const sheets = DEFS.map(sheet);
-for (const sh of sheets) for (const row of sh.rows) row.frames = bakeRow(row, sh.weapon);
+const ONLY = (process.env.SHEETS || "").split(",").filter(Boolean);
+for (const sh of sheets) if (!ONLY.length || ONLY.includes(sh.id)) for (const row of sh.rows) row.frames = bakeRow(row, sh.weapon);
 module.exports = { sheets, P, LEGS, mirror };

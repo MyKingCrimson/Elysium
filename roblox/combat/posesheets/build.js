@@ -3,9 +3,15 @@ const fs = require("fs"), path = require("path");
 // baking takes a couple of minutes (two-handed fitting): node build.js --fresh to redo it
 const cache = path.join(__dirname, "out", "sheets.json");
 let sheets;
-if (!process.argv.includes("--fresh") && fs.existsSync(cache)) sheets = JSON.parse(fs.readFileSync(cache, "utf8"));
+const onlyArg = process.argv.find(a => a.startsWith("--only="));
+if (!process.argv.includes("--fresh") && !onlyArg && fs.existsSync(cache)) sheets = JSON.parse(fs.readFileSync(cache, "utf8"));
 else {
+	// node build.js --only=spear,bo   rebakes those sheets, the rest come from the cache
+	const old = onlyArg && fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, "utf8")) : null;
+	if (onlyArg) process.env.SHEETS = onlyArg.slice(7);
 	sheets = require("./weapons.js").sheets;
+	const picked = onlyArg ? onlyArg.slice(7).split(",") : null;
+	if (picked) sheets = sheets.map(sh => picked.includes(sh.id) ? sh : (old && old.find(o => o.id === sh.id)) || sh);
 	for (const sh of sheets) for (const row of sh.rows) { for (const k of row.keys) delete k.pose; delete row.start; for (const f of row.frames) { delete f.gap; delete f.pose.free; f.pose.free = true; } }
 	fs.mkdirSync(path.join(__dirname, "out"), { recursive: true });
 	fs.writeFileSync(cache, JSON.stringify(sheets));
