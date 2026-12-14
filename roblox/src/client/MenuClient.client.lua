@@ -493,11 +493,31 @@ function showCreate(slot)
 		look = RB.cleanLook(chosen, look)
 		refreshLook()
 	end
+	-- face style: a stepper over the faces a player may pick (rare faces only come from the server's roll)
+	local function faceRow()
+		local pickable = {}
+		for i, st in ipairs(RB.FaceStyles) do
+			if not st.rare then table.insert(pickable, i) end
+		end
+		local at = table.find(pickable, look.face) or 1
+		local row = UI.new("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
+		UI.text("Label", "Face", { Size = UDim2.new(0, 120, 1, 0), Parent = row })
+		local function arrow(x, glyph, step)
+			local b = UI.new("TextButton", { Position = UDim2.new(0, x, 0, 2), Size = UDim2.fromOffset(26, 26), AutoButtonColor = false, Text = glyph, TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = row })
+			UI.stroke(b, C.Rule, 1)
+			UI.selectable(b)
+			b.Activated:Connect(function() set("face", pickable[(at - 1 + step) % #pickable + 1]) end)
+		end
+		arrow(124, "\u{2039}", -1)
+		UI.text("Body", RB.FaceStyles[look.face].name, { Position = UDim2.fromOffset(156, 0), Size = UDim2.fromOffset(110, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
+		arrow(272, "\u{203A}", 1)
+	end
 	refreshLook = function()
 		for _, ch in ipairs(rows:GetChildren()) do
 			if ch:IsA("GuiObject") then ch:Destroy() end
 		end
 		local r = RB.get(chosen)
+		faceRow()
 		swatchRow(1, "Skin", r.skins, look.skin, function(i) set("skin", i) end)
 		swatchRow(2, "Eyes", r.eyes, look.eye, function(i) set("eye", i) end)
 		swatchRow(3, r.furFromBrow and "Fur" or (chosen == "Dwarf" and "Brows, beard" or "Brows"), r.brows, look.brow, function(i) set("brow", i) end)

@@ -3,7 +3,7 @@
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { FW, FH, layersFor, drawFaceLayer, TINTED } from './faces.js';
+import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName } from './faces.js';
 import { RACE_PARTS, buildShape } from './parts.js';
 import { RACES, painterRace } from './races.js';
 
@@ -12,21 +12,42 @@ import { RACES, painterRace } from './races.js';
 // Studio against the standard head and re-export if the face sits too wide or narrow.
 const CROP = Number(new URLSearchParams(location.search).get('crop') || 720), OUT = 1024;
 
+const crop = (wrap) => {
+  const c = document.createElement('canvas'); c.width = c.height = OUT;
+  const k = OUT / CROP;
+  c.getContext('2d').drawImage(wrap, FW / 2 - CROP / 2, 0, CROP, FH, 0, (CROP - FH) / 2 * k, OUT, FH * k);
+  return c.toDataURL('image/png');
+};
+const drawn = (pr, L) => { const w = document.createElement('canvas'); w.width = FW; w.height = FH; drawFaceLayer(w.getContext('2d'), pr, L); return crop(w); };
+
+// A people's layer list. People layers are images of their own (<Race>_<Layer>); face style
+// layers name a shared image, Face_<Style>_<name>, chosen in game by the look's face style.
 function faceLayers(r) {
   const pr = painterRace(r, { forExport: true });
   const out = [];
   for (const L of layersFor(pr)) {
-    const wrap = document.createElement('canvas'); wrap.width = FW; wrap.height = FH;
-    drawFaceLayer(wrap.getContext('2d'), pr, L);
-    const c = document.createElement('canvas'); c.width = c.height = OUT;
-    const x = c.getContext('2d');
-    const k = OUT / CROP;
-    x.drawImage(wrap, FW / 2 - CROP / 2, 0, CROP, FH, 0, (CROP - FH) / 2 * k, OUT, FH * k);
     let tint = TINTED[L] || null;
     if (tint === 'mark' && r.markTint === 'hair') tint = 'brow';
-    out.push({ name: `${r.id}_${L}`, layer: L, tint, png: c.toDataURL('image/png') });
+    const style = !!STYLE_LAYERS[L];
+    out.push({ name: layerName(pr, L), layer: L, tint, style, png: style ? null : drawn(pr, L) });
   }
   return out;
+}
+
+// The shared face style images: every style layer any people uses, once per style
+const styleImages = [];
+{
+  const seen = new Set();
+  for (const r of RACES) for (const st of FACE_STYLES) {
+    const pr = painterRace(r, { forExport: true, face: st.id });
+    for (const L of layersFor(pr)) {
+      if (!STYLE_LAYERS[L]) continue;
+      const name = `Face_${st.id}_${layerName(pr, L)}`;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      styleImages.push({ name, png: drawn(pr, L) });
+    }
+  }
 }
 
 // three.js (+Z front) to Roblox (-Z front): turn half a circle about Y
@@ -66,7 +87,7 @@ function shapeMeshes(race, shape) {
   return out;
 }
 
-const result = { crop: CROP, races: [] };
+const result = { crop: CROP, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, rare: s.rare || undefined })) };
 for (const r of RACES) {
   const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
   result.races.push({ id: r.id, faces: faceLayers(r), slots });

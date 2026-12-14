@@ -69,7 +69,7 @@ end
 ---------------------------------------------------------------------------
 -- Fill in a new character's look, equipment and body (and the Studio kit).
 function S.newCharacter(c, look)
-	c.look = RACEBODY.cleanLook(c.race, look)
+	c.look = RACEBODY.rollFace(RACEBODY.cleanLook(c.race, look)) -- [ElysiumRaces] rare face roll
 	c.equipment = EQ.newEquipment()
 	c.body = BODY.newBody()
 	if CFG.DevKit and c.inv then
@@ -89,10 +89,10 @@ function S.packEquipment(c)
 	return EQ.pack(c.equipment)
 end
 function S.packLook(c)
-	return RACEBODY.cleanLook(c.race, c.look) -- [ElysiumRaces] every look field (ids and numbers)
+	return RACEBODY.cleanLook(c.race, c.look, true) -- [ElysiumRaces] every look field (ids and numbers)
 end
 function S.unpackInto(c, raw)
-	c.look = RACEBODY.cleanLook(c.race, raw and raw.look)
+	c.look = RACEBODY.cleanLook(c.race, raw and raw.look, true) -- [ElysiumRaces] stored by the server
 	c.equipment = raw and raw.equipment and EQ.unpack(raw.equipment) or EQ.newEquipment()
 	c.body = BODY.unpack(raw and raw.body)
 end

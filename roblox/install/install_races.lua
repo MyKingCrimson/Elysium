@@ -116,7 +116,8 @@ module("RaceBodies", [=[
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
 --   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, describe, hairFrom, decorate, BodyParts, Races, CFG.
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
+--   FaceStyles, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
@@ -158,6 +159,9 @@ RaceBodies.CFG = {
 	DarkenBy = 0.22,
 	TipLighten = 0.6,
 	MetalChannels = { gold = true, iron = true },
+	-- face styles: a new character's chance to roll a rare face instead of the one picked (Gakuran-style)
+	RareFaceChance = 0.01,
+	FaceImagePrefix = "Face_", -- shared face style images are named Face_<style id>_<layer name>
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
 		EyeSize = Vector3.new(0.16, 0.2, 0.06), -- fraction of the head's size
@@ -171,6 +175,7 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 -- Races: the generated data, plus the old fields callers read (scale, skins, build, eyes)
 ---------------------------------------------------------------------------
+RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, rare? }, in menu order
 RaceBodies.Races = {} :: { [string]: any }
 for id, r in pairs(DATA.Races) do
 	local view = table.clone(r)
@@ -200,6 +205,7 @@ end
 ---------------------------------------------------------------------------
 -- Look: what the player chose, saved on the character. Ids and numbers only.
 --   skin, eye, brow, mark, part: palette indices (1 = default)
+--   face: face style index into FaceStyles (a rare one only when the server rolled it)
 --   marks: false hides the markings; body: body type index
 --   parts: shape index per race-part slot (0 = off, only for optional slots)
 --   hideHair: helmet rule override (EquipmentService)
@@ -210,10 +216,22 @@ local function index(v: any, max: number, default: number, allowZero: boolean?):
 	return default
 end
 
-function RaceBodies.cleanLook(raceId: string?, look: any): any
+local function defaultFace(r: any): number
+	for i, st in ipairs(RaceBodies.FaceStyles) do
+		if st.id == r.face then return i end
+	end
+	return 1
+end
+
+-- allowRare: true for looks the server stored itself; a client's pick of a rare face falls back
+-- to the people's default face.
+function RaceBodies.cleanLook(raceId: string?, look: any, allowRare: boolean?): any
 	local r = RaceBodies.get(raceId)
 	local raw = type(look) == "table" and look or {}
+	local face = index(raw.face, #RaceBodies.FaceStyles, defaultFace(r))
+	if RaceBodies.FaceStyles[face].rare and not allowRare then face = defaultFace(r) end
 	local out: any = {
+		face = face,
 		skin = index(raw.skin, #r.skins, 1),
 		eye = index(raw.eye, #r.eyes, 1),
 		brow = index(raw.brow, #r.brows, 1),
@@ -231,13 +249,26 @@ function RaceBodies.cleanLook(raceId: string?, look: any): any
 	return out
 end
 
+-- Server only, once when a character is made: with CFG.RareFaceChance the picked face is
+-- replaced by a random rare face. rng: a Random (tests pass their own).
+function RaceBodies.rollFace(look: any, rng: Random?): any
+	local roll = rng or Random.new()
+	if roll:NextNumber() >= CFG.RareFaceChance then return look end
+	local rare = {}
+	for i, st in ipairs(RaceBodies.FaceStyles) do
+		if st.rare then table.insert(rare, i) end
+	end
+	if #rare > 0 then look.face = rare[roll:NextInteger(1, #rare)] end
+	return look
+end
+
 ---------------------------------------------------------------------------
 -- HumanoidDescription for a body. hair = accessory specs from the player's avatar, already
 -- filtered to hair (hairFrom). Head = 0 keeps the standard Roblox head.
 ---------------------------------------------------------------------------
 function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): HumanoidDescription
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look)
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	local bt = CFG.BodyTypes[l.body]
 	local d = Instance.new("HumanoidDescription")
@@ -330,12 +361,19 @@ local function layerColor(r: any, l: any, tint: string?): Color3
 	if tint == "eye" then return pick(r.eyes, l.eye) :: Color3 end
 	if tint == "brow" then return pick(r.brows, l.brow) :: Color3 end
 	if tint == "mark" then return pick(r.marks, l.mark) :: Color3 end
+	if tint == "lip" then return r.lip or Color3.new(1, 1, 1) end
 	return Color3.new(1, 1, 1)
 end
 
-local function hasImages(r: any): boolean
+-- the image name of a layer: a face style layer names the shared image of the chosen style
+local function imageName(f: any, l: any): string
+	if not f.style then return f.name end
+	return CFG.FaceImagePrefix .. RaceBodies.FaceStyles[l.face].id .. "_" .. f.name
+end
+
+local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
-		if (IDS.Faces[f.name] or 0) == 0 then return false end
+		if (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
@@ -347,7 +385,7 @@ local function faceDecals(head: BasePart, r: any, l: any)
 			local d = Instance.new("Decal")
 			d.Name = CFG.FacePrefix .. f.layer
 			d.Face = Enum.NormalId.Front
-			d.Texture = "rbxassetid://" .. tostring(IDS.Faces[f.name])
+			d.Texture = "rbxassetid://" .. tostring(IDS.Faces[imageName(f, l)])
 			d.Color3 = layerColor(r, l, f.tint)
 			d.ZIndex = table.find(CFG.FaceOrder, f.layer) or 1
 			d.Parent = head
@@ -436,7 +474,7 @@ end
 
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look)
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	for _, name in ipairs(BODY_PARTS) do
 		local p = char:FindFirstChild(name)
@@ -445,7 +483,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local head = char:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)
-	if hasImages(r) then
+	if hasImages(r, l) then
 		faceDecals(head, r, l)
 	else
 		fallbackFace(char, head, r, l)
@@ -459,12 +497,25 @@ module("RaceLookData", [=[
 --!strict
 -- GENERATED by roblox/tools/races/export.cjs from races.js, faces.js and parts.js. Do not edit:
 -- change the sources and export again. Static data for RaceBodies (ReplicatedStorage.RaceLookData).
--- Faces: one Decal per layer, image id from RaceAssetIds by name. Parts: MeshParts named as the
+-- Faces: one Decal per layer, image id from RaceAssetIds by name; a layer with style = true names a
+-- shared face style image, Face_<style id>_<name>. FaceStyles: the faces a player can wear (rare = rolled).
+-- Parts: MeshParts named as the
 -- mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a 1.2-stud head (Head anchor)
 -- or from the back of the waist (Waist anchor), Roblox axes. Face crop: 720 wrap px.
 
 return {
 	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), bead = Color3.fromHex("#e8e2d0"), inner = Color3.fromHex("#c98a7a") },
+	FaceStyles = {
+		{ id = "Steady", name = "Steady" },
+		{ id = "Keen", name = "Keen" },
+		{ id = "Hooded", name = "Hooded" },
+		{ id = "Bright", name = "Bright" },
+		{ id = "Stern", name = "Stern" },
+		{ id = "Sly", name = "Sly" },
+		{ id = "Weary", name = "Weary" },
+		{ id = "Gentle", name = "Gentle" },
+		{ id = "Fierce", name = "Fierce", rare = true },
+	},
 	Races = {
 		Human = {
 			build = "Medium height, even build",
@@ -477,6 +528,8 @@ return {
 				{ name = "Brown", color = Color3.fromHex("#7c5233") },
 				{ name = "Deep", color = Color3.fromHex("#4e321f") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Steady",
 			eyes = {
 				{ name = "Brown", color = Color3.fromHex("#5b3b22") },
 				{ name = "Hazel", color = Color3.fromHex("#7a6a3a") },
@@ -497,11 +550,11 @@ return {
 			faces = {
 				{ name = "Human_Shade", layer = "Shade" },
 				{ name = "Human_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "Human_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Human_Whites", layer = "Whites" },
-				{ name = "Human_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Human_Shine", layer = "Shine" },
-				{ name = "Human_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_round", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 			},
 			slots = {  },
 		},
@@ -515,6 +568,8 @@ return {
 				{ name = "Umber", color = Color3.fromHex("#7a4c30") },
 				{ name = "Stone", color = Color3.fromHex("#9a8f86") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Steady",
 			eyes = {
 				{ name = "Coal", color = Color3.fromHex("#2b1d12") },
 				{ name = "Iron", color = Color3.fromHex("#4a5054") },
@@ -534,11 +589,11 @@ return {
 			faces = {
 				{ name = "Dwarf_Shade", layer = "Shade" },
 				{ name = "Dwarf_MarksUnder", layer = "MarksUnder", tint = "brow" },
-				{ name = "Dwarf_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Dwarf_Whites", layer = "Whites" },
-				{ name = "Dwarf_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Dwarf_Shine", layer = "Shine" },
-				{ name = "Dwarf_Mouth", layer = "Mouth" },
+				{ name = "BrowsThick", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_round", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Dwarf_MarksOver", layer = "MarksOver", tint = "brow" },
 			},
 			slots = {  },
@@ -553,6 +608,8 @@ return {
 				{ name = "Dusk", color = Color3.fromHex("#a49a9c") },
 				{ name = "Nightborn", color = Color3.fromHex("#6e6264") },
 			},
+			lip = Color3.fromHex("#6e1e24"),
+			face = "Sly",
 			eyes = {
 				{ name = "Blood", color = Color3.fromHex("#b3221e") },
 				{ name = "Wine", color = Color3.fromHex("#7a1a2a") },
@@ -572,11 +629,11 @@ return {
 			faces = {
 				{ name = "Vampire_Shade", layer = "Shade" },
 				{ name = "Vampire_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "Vampire_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Vampire_Whites", layer = "Whites" },
-				{ name = "Vampire_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Vampire_Shine", layer = "Shine" },
-				{ name = "Vampire_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_slit", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Vampire_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {  },
@@ -591,6 +648,8 @@ return {
 				{ name = "Peat", color = Color3.fromHex("#5e3e29") },
 				{ name = "Frost", color = Color3.fromHex("#d9cbbd") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Keen",
 			eyes = {
 				{ name = "Amber", color = Color3.fromHex("#d8a028") },
 				{ name = "Gold", color = Color3.fromHex("#c2a040") },
@@ -614,11 +673,11 @@ return {
 			faces = {
 				{ name = "Werewolf_Shade", layer = "Shade" },
 				{ name = "Werewolf_MarksUnder", layer = "MarksUnder", tint = "brow" },
-				{ name = "Werewolf_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Werewolf_Whites", layer = "Whites" },
-				{ name = "Werewolf_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Werewolf_Shine", layer = "Shine" },
-				{ name = "Werewolf_Mouth", layer = "Mouth" },
+				{ name = "BrowsThick", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_round", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Werewolf_MarksOver", layer = "MarksOver", tint = "brow" },
 			},
 			slots = {
@@ -660,6 +719,8 @@ return {
 				{ name = "Lilac", color = Color3.fromHex("#dccfd8") },
 				{ name = "Honey", color = Color3.fromHex("#cbbcae") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Hooded",
 			eyes = {
 				{ name = "Violet", color = Color3.fromHex("#8a6bb8") },
 				{ name = "Lavender", color = Color3.fromHex("#a89ac8") },
@@ -684,11 +745,11 @@ return {
 			faces = {
 				{ name = "HighElf_Shade", layer = "Shade" },
 				{ name = "HighElf_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "HighElf_Brows", layer = "Brows", tint = "brow" },
-				{ name = "HighElf_Whites", layer = "Whites" },
-				{ name = "HighElf_Iris", layer = "Iris", tint = "eye" },
-				{ name = "HighElf_Shine", layer = "Shine" },
-				{ name = "HighElf_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_round", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "HighElf_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {
@@ -730,6 +791,8 @@ return {
 				{ name = "Mire", color = Color3.fromHex("#3c3234") },
 				{ name = "Night", color = Color3.fromHex("#2f2a2c") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Gentle",
 			eyes = {
 				{ name = "Pale", color = Color3.fromHex("#cfe3d6") },
 				{ name = "Moonlit", color = Color3.fromHex("#d8dcec") },
@@ -748,11 +811,10 @@ return {
 			},
 			faces = {
 				{ name = "WoodElf_Shade", layer = "Shade" },
-				{ name = "WoodElf_Brows", layer = "Brows", tint = "brow" },
-				{ name = "WoodElf_Whites", layer = "Whites" },
-				{ name = "WoodElf_Iris", layer = "Iris", tint = "eye" },
-				{ name = "WoodElf_Shine", layer = "Shine" },
-				{ name = "WoodElf_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Iris_glow", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "WoodElf_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {
@@ -783,6 +845,8 @@ return {
 				{ name = "Mortal", color = Color3.fromHex("#c4a29a") },
 				{ name = "Cinder", color = Color3.fromHex("#5a3a3a") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Keen",
 			eyes = {
 				{ name = "Gold", color = Color3.fromHex("#c2a059") },
 				{ name = "Ember", color = Color3.fromHex("#d07030") },
@@ -806,11 +870,10 @@ return {
 			},
 			faces = {
 				{ name = "Tiefling_Shade", layer = "Shade" },
-				{ name = "Tiefling_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Tiefling_Whites", layer = "Whites" },
-				{ name = "Tiefling_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Tiefling_Shine", layer = "Shine" },
-				{ name = "Tiefling_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Iris_none", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Tiefling_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {
@@ -857,6 +920,8 @@ return {
 				{ name = "Stone", color = Color3.fromHex("#8a8478") },
 				{ name = "Slate", color = Color3.fromHex("#5e5a4c") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Stern",
 			eyes = {
 				{ name = "Rust", color = Color3.fromHex("#6b2a1a") },
 				{ name = "Amber", color = Color3.fromHex("#a8701e") },
@@ -881,11 +946,11 @@ return {
 			faces = {
 				{ name = "Orc_Shade", layer = "Shade" },
 				{ name = "Orc_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "Orc_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Orc_Whites", layer = "Whites" },
-				{ name = "Orc_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Orc_Shine", layer = "Shine" },
-				{ name = "Orc_Mouth", layer = "Mouth" },
+				{ name = "BrowsThick", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_round", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Orc_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {
@@ -926,6 +991,8 @@ return {
 				{ name = "Ochre", color = Color3.fromHex("#a99482") },
 				{ name = "Iron", color = Color3.fromHex("#7d6c60") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Weary",
 			eyes = {
 				{ name = "Storm", color = Color3.fromHex("#5a7aa0") },
 				{ name = "Ice", color = Color3.fromHex("#9ab8c8") },
@@ -951,11 +1018,11 @@ return {
 			faces = {
 				{ name = "Aesir_Shade", layer = "Shade" },
 				{ name = "Aesir_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "Aesir_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Aesir_Whites", layer = "Whites" },
-				{ name = "Aesir_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Aesir_Shine", layer = "Shine" },
-				{ name = "Aesir_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites_rune", layer = "Whites", style = true },
+				{ name = "Iris_rune", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 				{ name = "Aesir_MarksOver", layer = "MarksOver", tint = "mark" },
 			},
 			slots = {
@@ -984,6 +1051,8 @@ return {
 				{ name = "Sand", color = Color3.fromHex("#c6ab8e") },
 				{ name = "Tide", color = Color3.fromHex("#8e9aa6") },
 			},
+			lip = Color3.fromHex("#8a3a34"),
+			face = "Bright",
 			eyes = {
 				{ name = "Chartreuse", color = Color3.fromHex("#b7c25a") },
 				{ name = "Amber", color = Color3.fromHex("#c8902a") },
@@ -1009,11 +1078,11 @@ return {
 			faces = {
 				{ name = "Vanir_Shade", layer = "Shade" },
 				{ name = "Vanir_MarksUnder", layer = "MarksUnder", tint = "mark" },
-				{ name = "Vanir_Brows", layer = "Brows", tint = "brow" },
-				{ name = "Vanir_Whites", layer = "Whites" },
-				{ name = "Vanir_Iris", layer = "Iris", tint = "eye" },
-				{ name = "Vanir_Shine", layer = "Shine" },
-				{ name = "Vanir_Mouth", layer = "Mouth" },
+				{ name = "Brows", layer = "Brows", tint = "brow", style = true },
+				{ name = "Whites", layer = "Whites", style = true },
+				{ name = "Iris_goat", layer = "Iris", tint = "eye", style = true },
+				{ name = "Shine", layer = "Shine", style = true },
+				{ name = "Mouth", layer = "Mouth", tint = "lip", style = true },
 			},
 			slots = {
 				{
@@ -1044,82 +1113,140 @@ module("RaceAssetIds", [=[
 
 return {
 	Faces = {
+		["Face_Steady_Brows"] = 0,
+		["Face_Steady_Whites"] = 0,
+		["Face_Steady_Iris_round"] = 0,
+		["Face_Steady_Shine"] = 0,
+		["Face_Steady_Mouth"] = 0,
+		["Face_Keen_Brows"] = 0,
+		["Face_Keen_Whites"] = 0,
+		["Face_Keen_Iris_round"] = 0,
+		["Face_Keen_Shine"] = 0,
+		["Face_Keen_Mouth"] = 0,
+		["Face_Hooded_Brows"] = 0,
+		["Face_Hooded_Whites"] = 0,
+		["Face_Hooded_Iris_round"] = 0,
+		["Face_Hooded_Shine"] = 0,
+		["Face_Hooded_Mouth"] = 0,
+		["Face_Bright_Brows"] = 0,
+		["Face_Bright_Whites"] = 0,
+		["Face_Bright_Iris_round"] = 0,
+		["Face_Bright_Shine"] = 0,
+		["Face_Bright_Mouth"] = 0,
+		["Face_Stern_Brows"] = 0,
+		["Face_Stern_Whites"] = 0,
+		["Face_Stern_Iris_round"] = 0,
+		["Face_Stern_Shine"] = 0,
+		["Face_Stern_Mouth"] = 0,
+		["Face_Sly_Brows"] = 0,
+		["Face_Sly_Whites"] = 0,
+		["Face_Sly_Iris_round"] = 0,
+		["Face_Sly_Shine"] = 0,
+		["Face_Sly_Mouth"] = 0,
+		["Face_Weary_Brows"] = 0,
+		["Face_Weary_Whites"] = 0,
+		["Face_Weary_Iris_round"] = 0,
+		["Face_Weary_Shine"] = 0,
+		["Face_Weary_Mouth"] = 0,
+		["Face_Gentle_Brows"] = 0,
+		["Face_Gentle_Whites"] = 0,
+		["Face_Gentle_Iris_round"] = 0,
+		["Face_Gentle_Shine"] = 0,
+		["Face_Gentle_Mouth"] = 0,
+		["Face_Fierce_Brows"] = 0,
+		["Face_Fierce_Whites"] = 0,
+		["Face_Fierce_Iris_round"] = 0,
+		["Face_Fierce_Shine"] = 0,
+		["Face_Fierce_Mouth"] = 0,
+		["Face_Steady_BrowsThick"] = 0,
+		["Face_Keen_BrowsThick"] = 0,
+		["Face_Hooded_BrowsThick"] = 0,
+		["Face_Bright_BrowsThick"] = 0,
+		["Face_Stern_BrowsThick"] = 0,
+		["Face_Sly_BrowsThick"] = 0,
+		["Face_Weary_BrowsThick"] = 0,
+		["Face_Gentle_BrowsThick"] = 0,
+		["Face_Fierce_BrowsThick"] = 0,
+		["Face_Steady_Iris_slit"] = 0,
+		["Face_Keen_Iris_slit"] = 0,
+		["Face_Hooded_Iris_slit"] = 0,
+		["Face_Bright_Iris_slit"] = 0,
+		["Face_Stern_Iris_slit"] = 0,
+		["Face_Sly_Iris_slit"] = 0,
+		["Face_Weary_Iris_slit"] = 0,
+		["Face_Gentle_Iris_slit"] = 0,
+		["Face_Fierce_Iris_slit"] = 0,
+		["Face_Steady_Iris_glow"] = 0,
+		["Face_Keen_Iris_glow"] = 0,
+		["Face_Hooded_Iris_glow"] = 0,
+		["Face_Bright_Iris_glow"] = 0,
+		["Face_Stern_Iris_glow"] = 0,
+		["Face_Sly_Iris_glow"] = 0,
+		["Face_Weary_Iris_glow"] = 0,
+		["Face_Gentle_Iris_glow"] = 0,
+		["Face_Fierce_Iris_glow"] = 0,
+		["Face_Steady_Iris_none"] = 0,
+		["Face_Keen_Iris_none"] = 0,
+		["Face_Hooded_Iris_none"] = 0,
+		["Face_Bright_Iris_none"] = 0,
+		["Face_Stern_Iris_none"] = 0,
+		["Face_Sly_Iris_none"] = 0,
+		["Face_Weary_Iris_none"] = 0,
+		["Face_Gentle_Iris_none"] = 0,
+		["Face_Fierce_Iris_none"] = 0,
+		["Face_Steady_Whites_rune"] = 0,
+		["Face_Steady_Iris_rune"] = 0,
+		["Face_Keen_Whites_rune"] = 0,
+		["Face_Keen_Iris_rune"] = 0,
+		["Face_Hooded_Whites_rune"] = 0,
+		["Face_Hooded_Iris_rune"] = 0,
+		["Face_Bright_Whites_rune"] = 0,
+		["Face_Bright_Iris_rune"] = 0,
+		["Face_Stern_Whites_rune"] = 0,
+		["Face_Stern_Iris_rune"] = 0,
+		["Face_Sly_Whites_rune"] = 0,
+		["Face_Sly_Iris_rune"] = 0,
+		["Face_Weary_Whites_rune"] = 0,
+		["Face_Weary_Iris_rune"] = 0,
+		["Face_Gentle_Whites_rune"] = 0,
+		["Face_Gentle_Iris_rune"] = 0,
+		["Face_Fierce_Whites_rune"] = 0,
+		["Face_Fierce_Iris_rune"] = 0,
+		["Face_Steady_Iris_goat"] = 0,
+		["Face_Keen_Iris_goat"] = 0,
+		["Face_Hooded_Iris_goat"] = 0,
+		["Face_Bright_Iris_goat"] = 0,
+		["Face_Stern_Iris_goat"] = 0,
+		["Face_Sly_Iris_goat"] = 0,
+		["Face_Weary_Iris_goat"] = 0,
+		["Face_Gentle_Iris_goat"] = 0,
+		["Face_Fierce_Iris_goat"] = 0,
 		["Human_Shade"] = 0,
 		["Human_MarksUnder"] = 0,
-		["Human_Brows"] = 0,
-		["Human_Whites"] = 0,
-		["Human_Iris"] = 0,
-		["Human_Shine"] = 0,
-		["Human_Mouth"] = 0,
 		["Dwarf_Shade"] = 0,
 		["Dwarf_MarksUnder"] = 0,
-		["Dwarf_Brows"] = 0,
-		["Dwarf_Whites"] = 0,
-		["Dwarf_Iris"] = 0,
-		["Dwarf_Shine"] = 0,
-		["Dwarf_Mouth"] = 0,
 		["Dwarf_MarksOver"] = 0,
 		["Vampire_Shade"] = 0,
 		["Vampire_MarksUnder"] = 0,
-		["Vampire_Brows"] = 0,
-		["Vampire_Whites"] = 0,
-		["Vampire_Iris"] = 0,
-		["Vampire_Shine"] = 0,
-		["Vampire_Mouth"] = 0,
 		["Vampire_MarksOver"] = 0,
 		["Werewolf_Shade"] = 0,
 		["Werewolf_MarksUnder"] = 0,
-		["Werewolf_Brows"] = 0,
-		["Werewolf_Whites"] = 0,
-		["Werewolf_Iris"] = 0,
-		["Werewolf_Shine"] = 0,
-		["Werewolf_Mouth"] = 0,
 		["Werewolf_MarksOver"] = 0,
 		["HighElf_Shade"] = 0,
 		["HighElf_MarksUnder"] = 0,
-		["HighElf_Brows"] = 0,
-		["HighElf_Whites"] = 0,
-		["HighElf_Iris"] = 0,
-		["HighElf_Shine"] = 0,
-		["HighElf_Mouth"] = 0,
 		["HighElf_MarksOver"] = 0,
 		["WoodElf_Shade"] = 0,
-		["WoodElf_Brows"] = 0,
-		["WoodElf_Whites"] = 0,
-		["WoodElf_Iris"] = 0,
-		["WoodElf_Shine"] = 0,
-		["WoodElf_Mouth"] = 0,
 		["WoodElf_MarksOver"] = 0,
 		["Tiefling_Shade"] = 0,
-		["Tiefling_Brows"] = 0,
-		["Tiefling_Whites"] = 0,
-		["Tiefling_Iris"] = 0,
-		["Tiefling_Shine"] = 0,
-		["Tiefling_Mouth"] = 0,
 		["Tiefling_MarksOver"] = 0,
 		["Orc_Shade"] = 0,
 		["Orc_MarksUnder"] = 0,
-		["Orc_Brows"] = 0,
-		["Orc_Whites"] = 0,
-		["Orc_Iris"] = 0,
-		["Orc_Shine"] = 0,
-		["Orc_Mouth"] = 0,
 		["Orc_MarksOver"] = 0,
 		["Aesir_Shade"] = 0,
 		["Aesir_MarksUnder"] = 0,
-		["Aesir_Brows"] = 0,
-		["Aesir_Whites"] = 0,
-		["Aesir_Iris"] = 0,
-		["Aesir_Shine"] = 0,
-		["Aesir_Mouth"] = 0,
 		["Aesir_MarksOver"] = 0,
 		["Vanir_Shade"] = 0,
 		["Vanir_MarksUnder"] = 0,
-		["Vanir_Brows"] = 0,
-		["Vanir_Whites"] = 0,
-		["Vanir_Iris"] = 0,
-		["Vanir_Shine"] = 0,
-		["Vanir_Mouth"] = 0,
 	},
 }
 ]=], true)
@@ -1233,11 +1360,31 @@ function showCreate(slot)
 		look = RB.cleanLook(chosen, look)
 		refreshLook()
 	end
+	-- face style: a stepper over the faces a player may pick (rare faces only come from the server's roll)
+	local function faceRow()
+		local pickable = {}
+		for i, st in ipairs(RB.FaceStyles) do
+			if not st.rare then table.insert(pickable, i) end
+		end
+		local at = table.find(pickable, look.face) or 1
+		local row = UI.new("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
+		UI.text("Label", "Face", { Size = UDim2.new(0, 120, 1, 0), Parent = row })
+		local function arrow(x, glyph, step)
+			local b = UI.new("TextButton", { Position = UDim2.new(0, x, 0, 2), Size = UDim2.fromOffset(26, 26), AutoButtonColor = false, Text = glyph, TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = row })
+			UI.stroke(b, C.Rule, 1)
+			UI.selectable(b)
+			b.Activated:Connect(function() set("face", pickable[(at - 1 + step) % #pickable + 1]) end)
+		end
+		arrow(124, "\u{2039}", -1)
+		UI.text("Body", RB.FaceStyles[look.face].name, { Position = UDim2.fromOffset(156, 0), Size = UDim2.fromOffset(110, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
+		arrow(272, "\u{203A}", 1)
+	end
 	refreshLook = function()
 		for _, ch in ipairs(rows:GetChildren()) do
 			if ch:IsA("GuiObject") then ch:Destroy() end
 		end
 		local r = RB.get(chosen)
+		faceRow()
 		swatchRow(1, "Skin", r.skins, look.skin, function(i) set("skin", i) end)
 		swatchRow(2, "Eyes", r.eyes, look.eye, function(i) set("eye", i) end)
 		swatchRow(3, r.furFromBrow and "Fur" or (chosen == "Dwarf" and "Brows, beard" or "Brows"), r.brows, look.brow, function(i) set("brow", i) end)
@@ -1315,18 +1462,42 @@ else
 	else menu.Source = string.sub(src, 1, a - 1) .. NEW_CREATE .. string.sub(src, b + 1) note("patched MenuClient (character creation)") end
 end
 
--- EquipmentService: save every look field
+-- EquipmentService: save every look field, roll rare faces, keep stored rare faces
 local eq = game:GetService("ServerScriptService"):FindFirstChild("EquipmentService")
-local OLD_PACK = "\treturn { skin = c.look and c.look.skin or 1, hideHair = c.look and c.look.hideHair }\n"
-local NEW_PACK = [=[
+local EQ_EDITS = {
+	{ [=[
+	return RACEBODY.cleanLook(c.race, c.look, true) -- [ElysiumRaces] every look field (ids and numbers)
+]=], [=[
+	return { skin = c.look and c.look.skin or 1, hideHair = c.look and c.look.hideHair }
+]=], [=[
 	return RACEBODY.cleanLook(c.race, c.look) -- [ElysiumRaces] every look field (ids and numbers)
-]=]
+]=] },
+	{ [=[
+	c.look = RACEBODY.rollFace(RACEBODY.cleanLook(c.race, look)) -- [ElysiumRaces] rare face roll
+]=], [=[
+	c.look = RACEBODY.cleanLook(c.race, look)
+]=] },
+	{ [=[
+	c.look = RACEBODY.cleanLook(c.race, raw and raw.look, true) -- [ElysiumRaces] stored by the server
+]=], [=[
+	c.look = RACEBODY.cleanLook(c.race, raw and raw.look)
+]=] },
+}
 if not eq then note("MISSING EquipmentService")
-elseif string.find(eq.Source, "[ElysiumRaces]", 1, true) then note("EquipmentService already patched")
 else
-	local a, b = string.find(eq.Source, OLD_PACK, 1, true)
-	if not a then note("ANCHOR NOT FOUND, skipped EquipmentService.packLook")
-	else eq.Source = string.sub(eq.Source, 1, a - 1) .. NEW_PACK .. string.sub(eq.Source, b + 1) note("patched EquipmentService.packLook") end
+	-- each entry: the new line, then the lines it may replace
+	for i, e in ipairs(EQ_EDITS) do
+		local src = eq.Source
+		if string.find(src, e[1], 1, true) then note(("EquipmentService edit %d already in"):format(i))
+		else
+			local done = false
+			for k = 2, #e do
+				local a, b = string.find(src, e[k], 1, true)
+				if a and not done then eq.Source = string.sub(src, 1, a - 1) .. e[1] .. string.sub(src, b + 1) done = true end
+			end
+			note(done and ("patched EquipmentService edit %d"):format(i) or ("ANCHOR NOT FOUND, skipped EquipmentService edit %d"):format(i))
+		end
+	end
 end
 
 -- RaceParts folder for the imported meshes

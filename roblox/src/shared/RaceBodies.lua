@@ -2,7 +2,8 @@
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
 --   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, describe, hairFrom, decorate, BodyParts, Races, CFG.
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
+--   FaceStyles, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
@@ -44,6 +45,9 @@ RaceBodies.CFG = {
 	DarkenBy = 0.22,
 	TipLighten = 0.6,
 	MetalChannels = { gold = true, iron = true },
+	-- face styles: a new character's chance to roll a rare face instead of the one picked (Gakuran-style)
+	RareFaceChance = 0.01,
+	FaceImagePrefix = "Face_", -- shared face style images are named Face_<style id>_<layer name>
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
 		EyeSize = Vector3.new(0.16, 0.2, 0.06), -- fraction of the head's size
@@ -57,6 +61,7 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 -- Races: the generated data, plus the old fields callers read (scale, skins, build, eyes)
 ---------------------------------------------------------------------------
+RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, rare? }, in menu order
 RaceBodies.Races = {} :: { [string]: any }
 for id, r in pairs(DATA.Races) do
 	local view = table.clone(r)
@@ -86,6 +91,7 @@ end
 ---------------------------------------------------------------------------
 -- Look: what the player chose, saved on the character. Ids and numbers only.
 --   skin, eye, brow, mark, part: palette indices (1 = default)
+--   face: face style index into FaceStyles (a rare one only when the server rolled it)
 --   marks: false hides the markings; body: body type index
 --   parts: shape index per race-part slot (0 = off, only for optional slots)
 --   hideHair: helmet rule override (EquipmentService)
@@ -96,10 +102,22 @@ local function index(v: any, max: number, default: number, allowZero: boolean?):
 	return default
 end
 
-function RaceBodies.cleanLook(raceId: string?, look: any): any
+local function defaultFace(r: any): number
+	for i, st in ipairs(RaceBodies.FaceStyles) do
+		if st.id == r.face then return i end
+	end
+	return 1
+end
+
+-- allowRare: true for looks the server stored itself; a client's pick of a rare face falls back
+-- to the people's default face.
+function RaceBodies.cleanLook(raceId: string?, look: any, allowRare: boolean?): any
 	local r = RaceBodies.get(raceId)
 	local raw = type(look) == "table" and look or {}
+	local face = index(raw.face, #RaceBodies.FaceStyles, defaultFace(r))
+	if RaceBodies.FaceStyles[face].rare and not allowRare then face = defaultFace(r) end
 	local out: any = {
+		face = face,
 		skin = index(raw.skin, #r.skins, 1),
 		eye = index(raw.eye, #r.eyes, 1),
 		brow = index(raw.brow, #r.brows, 1),
@@ -117,13 +135,26 @@ function RaceBodies.cleanLook(raceId: string?, look: any): any
 	return out
 end
 
+-- Server only, once when a character is made: with CFG.RareFaceChance the picked face is
+-- replaced by a random rare face. rng: a Random (tests pass their own).
+function RaceBodies.rollFace(look: any, rng: Random?): any
+	local roll = rng or Random.new()
+	if roll:NextNumber() >= CFG.RareFaceChance then return look end
+	local rare = {}
+	for i, st in ipairs(RaceBodies.FaceStyles) do
+		if st.rare then table.insert(rare, i) end
+	end
+	if #rare > 0 then look.face = rare[roll:NextInteger(1, #rare)] end
+	return look
+end
+
 ---------------------------------------------------------------------------
 -- HumanoidDescription for a body. hair = accessory specs from the player's avatar, already
 -- filtered to hair (hairFrom). Head = 0 keeps the standard Roblox head.
 ---------------------------------------------------------------------------
 function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): HumanoidDescription
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look)
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	local bt = CFG.BodyTypes[l.body]
 	local d = Instance.new("HumanoidDescription")
@@ -216,12 +247,19 @@ local function layerColor(r: any, l: any, tint: string?): Color3
 	if tint == "eye" then return pick(r.eyes, l.eye) :: Color3 end
 	if tint == "brow" then return pick(r.brows, l.brow) :: Color3 end
 	if tint == "mark" then return pick(r.marks, l.mark) :: Color3 end
+	if tint == "lip" then return r.lip or Color3.new(1, 1, 1) end
 	return Color3.new(1, 1, 1)
 end
 
-local function hasImages(r: any): boolean
+-- the image name of a layer: a face style layer names the shared image of the chosen style
+local function imageName(f: any, l: any): string
+	if not f.style then return f.name end
+	return CFG.FaceImagePrefix .. RaceBodies.FaceStyles[l.face].id .. "_" .. f.name
+end
+
+local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
-		if (IDS.Faces[f.name] or 0) == 0 then return false end
+		if (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
@@ -233,7 +271,7 @@ local function faceDecals(head: BasePart, r: any, l: any)
 			local d = Instance.new("Decal")
 			d.Name = CFG.FacePrefix .. f.layer
 			d.Face = Enum.NormalId.Front
-			d.Texture = "rbxassetid://" .. tostring(IDS.Faces[f.name])
+			d.Texture = "rbxassetid://" .. tostring(IDS.Faces[imageName(f, l)])
 			d.Color3 = layerColor(r, l, f.tint)
 			d.ZIndex = table.find(CFG.FaceOrder, f.layer) or 1
 			d.Parent = head
@@ -322,7 +360,7 @@ end
 
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look)
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	for _, name in ipairs(BODY_PARTS) do
 		local p = char:FindFirstChild(name)
@@ -331,7 +369,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local head = char:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)
-	if hasImages(r) then
+	if hasImages(r, l) then
 		faceDecals(head, r, l)
 	else
 		fallbackFace(char, head, r, l)
