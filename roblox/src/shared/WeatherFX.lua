@@ -30,6 +30,7 @@ local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local FX = {}
 
@@ -40,11 +41,11 @@ local CFG = {
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
 	DropSize = Vector3.new(0.09, 2.4, 0.09),
-	DropColor = Color3.fromRGB(196, 210, 228),
+	DropColor = Theme.Sky.Rain.Drop,
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
 	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
@@ -61,7 +62,7 @@ local CFG = {
 	PuddleCell = 11, -- grid spacing of puddle spots
 	PuddleChance = 0.22, -- share of flat spots that can hold a puddle
 	PuddleSize = { 3, 9 }, -- studs across, at full wetness
-	PuddleColor = Color3.fromRGB(58, 66, 78),
+	PuddleColor = Theme.Sky.Rain.Puddle,
 	PuddleReflectance = 0.32,
 	PuddleTransparency = 0.3,
 	-- trees
@@ -312,7 +313,7 @@ local function bolt(groundPos, seed)
 			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * (1 - k * 0.6)
 		end
 		local len = (target - prev).Magnitude
-		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Color3.fromRGB(214, 228, 255), 0)
+		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Theme.Sky.Lightning.Bolt, 0)
 		p.Material = Enum.Material.Neon
 		p.CFrame = CFrame.lookAt((prev + target) / 2, target)
 		p.Parent = folder
@@ -322,7 +323,7 @@ local function bolt(groundPos, seed)
 	local light = Instance.new("PointLight")
 	light.Range = 60
 	light.Brightness = 10
-	light.Color = Color3.fromRGB(200, 214, 255)
+	light.Color = Theme.Sky.Lightning.Light
 	light.Parent = parts[#parts]
 	-- flicker twice, then gone
 	task.spawn(function()
@@ -593,6 +594,11 @@ end
 ---------------------------------------------------------------------------
 local function step(dt)
 	local w = WeatherData.current()
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InCave") then -- [ElysiumCraft] no weather underground
+		w = table.clone(w)
+		w.Rain = 0
+	end
 	local t = os.clock()
 	-- wind: feed the shared field, then read it at the camera. The field gives
 	-- the rhythm (lulls, gust trains, travelling fronts, calm nights).
