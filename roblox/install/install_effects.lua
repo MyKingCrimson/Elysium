@@ -1013,7 +1013,13 @@ put('ReplicatedStorage', 'GrassSystem', 'ModuleScript', [=[
 --   * Wake: a moving character pushes blades ahead of and beside it further
 --     than a standing one, and released blades spring back with a small
 --     overshoot instead of easing straight up.
---   * Curved blades: at Medium and High the nearest band of grass is built
+--   * Tufts (the main look once CFG.Cards.Textures holds image ids): each
+--     part is a small flat card showing a painted tuft of about fourteen short
+--     blades, tinted to the ground it stands on. One part then draws fourteen
+--     blades, so the meadow is far denser for fewer moving parts. Cards hinge
+--     at the root like single blades. Without image ids the grass falls back
+--     to one wedge per blade.
+--   * Curved blades (wedge fallback only): at Medium and High the nearest band of grass is built
 --     from two parts per blade (a stem and a tip). The tip bends further
 --     than the stem and trails it a little, so blades curve instead of
 --     tilting like boards.
@@ -1036,23 +1042,23 @@ local Grass = {}
 local CFG = {
 	ChunkSize = 16, -- studs per chunk side
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
-	Height = { 1.0, 2.3 }, -- blade height range
-	Width = { 0.35, 0.65 }, -- blade width range
+	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
+	Width = { 0.24, 0.45 }, -- blade width range (wedge fallback)
 	Thickness = 0.06,
 	MaxSlope = 0.72, -- surface normal Y below this: too steep for grass
 	Wind = Vector3.new(1, 0, 0.35), -- used when workspace.GlobalWind is zero
-	WindSway = 13, -- degrees of steady lean and sway
+	WindSway = 8, -- degrees of steady lean and sway (kept small: grass should stir, not thrash)
 	WindSpeed = 1.7, -- sway speed
 	WindWave = 0.12, -- how tightly the sway wave travels across the field
-	GustStrength = 16, -- extra degrees in a gust
+	GustStrength = 9, -- extra degrees in a gust
 	GustScale = 0.018, -- gust patch size (smaller = bigger patches)
 	GustSpeed = 6, -- studs per second the gust pattern drifts downwind
 	PushRadius = 3.6, -- studs around a character's feet that part the grass
-	PushAngle = 72, -- degrees a blade folds right under a foot
+	PushAngle = 58, -- degrees a blade folds right under a foot
 	PushIn = 20, -- fold speed (higher = snappier)
 	SpringHz = 0.75, -- spring-back: swings per second of a released blade
-	SpringDamping = 0.5, -- 1 = no overshoot, lower = more wobble after release
-	SpringOvershoot = 0.4, -- furthest a blade may swing past upright (share of PushAngle)
+	SpringDamping = 0.62, -- 1 = no overshoot, lower = more wobble after release
+	SpringOvershoot = 0.22, -- furthest a blade may swing past upright (share of PushAngle)
 	PushSpeedFull = 26, -- studs/s at which a mover pushes its widest wake
 	PushSpeedGrow = 0.45, -- wake radius gained at that speed (share of PushRadius)
 	WakeBias = 0.55, -- at that speed, how much blades fold along the travel direction instead of straight away
@@ -1066,8 +1072,17 @@ local CFG = {
 	MaxImpulses = 8, -- live impulse rings (the oldest is dropped)
 	ImpulseBand = 0.35, -- width of an impulse ring's bent band (share of its radius, at least 2 studs)
 	LushScale = 0.03, -- size of the tall-grass patches (smaller = bigger patches)
-	LushHeight = 0.45, -- extra blade height in the middle of a lush patch (share)
-	LushWidth = 0.5, -- extra blade width there (share)
+	LushHeight = 0.3, -- extra blade height in the middle of a lush patch (share)
+	LushWidth = 0.25, -- extra blade width there (share)
+	Flutter = 0.03, -- radians of small fast wobble across the wind
+	Cards = {
+		-- Tuft images (roblox/assets/grass/tuft1..4.png, white blades on transparent, tinted in game).
+		-- Empty until they are uploaded: the grass then uses one wedge per blade.
+		Textures = {},
+		Height = { 0.75, 1.3 }, -- card height: grass reaches the shin to the knee of a 5.5 stud character
+		Width = { 1.5, 2.3 }, -- card width; each card shows about fourteen blades
+		Transparency = 0, -- of the tuft image
+	},
 	Motes = {
 		Texture = "", -- own glow-dot image once uploaded; empty = Roblox's built-in sparkle
 		Box = Vector3.new(56, 5, 56), -- volume around the player the motes appear in
@@ -1084,7 +1099,7 @@ local CFG = {
 	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
 	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
-	FlowerSize = 0.42,
+	FlowerSize = 0.3,
 	FlowerColors = {
 		Color3.fromRGB(246, 232, 120), -- buttercup
 		Color3.fromRGB(250, 250, 244), -- daisy
@@ -1096,11 +1111,12 @@ local CFG = {
 
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
+-- Cards = tufts per chunk when tuft images are set (each shows about fourteen blades).
 local QUALITY = {
-	Lowest = { Radius = 56, Blades = 34, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54, Curve = true },
+	Lowest = { Radius = 56, Blades = 34, Cards = 40, Anim = 14, Anim2 = 22, Curve = false },
+	Low = { Radius = 80, Blades = 55, Cards = 70, Anim = 18, Anim2 = 30, Curve = false },
+	Medium = { Radius = 112, Blades = 85, Cards = 105, Anim = 24, Anim2 = 42, Curve = true },
+	High = { Radius = 144, Blades = 120, Cards = 140, Anim = 30, Anim2 = 54, Curve = true },
 }
 
 local GREEN_MATERIALS = {
@@ -1163,6 +1179,44 @@ end
 local function givePart(p)
 	p.Parent = nil
 	table.insert(pool, p)
+end
+
+-- a tuft card: an invisible thin part with the tuft image on both broad faces
+local cardPool = {}
+local cardTemplate = Instance.new("Part")
+cardTemplate.Name = "Tuft"
+cardTemplate.Anchored = true
+cardTemplate.CanCollide = false
+cardTemplate.CanQuery = false
+cardTemplate.CanTouch = false
+cardTemplate.CastShadow = false
+cardTemplate.Massless = true
+cardTemplate.Transparency = 1
+cardTemplate.Locked = true
+for _, face in ipairs({ Enum.NormalId.Right, Enum.NormalId.Left }) do
+	local decal = Instance.new("Decal")
+	decal.Name = face.Name
+	decal.Face = face
+	decal.Parent = cardTemplate
+end
+
+local function usingCards()
+	return #CFG.Cards.Textures > 0
+end
+
+local function takeCard(texture, color)
+	local p = table.remove(cardPool) or cardTemplate:Clone()
+	for _, decal in ipairs(p:GetChildren()) do
+		decal.Texture = texture
+		decal.Color3 = color
+		decal.Transparency = CFG.Cards.Transparency
+	end
+	return p
+end
+
+local function giveCard(p)
+	p.Parent = nil
+	table.insert(cardPool, p)
 end
 
 -- the lower half of a curved blade: a flat strip (the wedge above it is the tip)
@@ -1257,15 +1311,18 @@ local function growChunk(cx, cz, topY)
 	local size = CFG.ChunkSize
 	local rng = Random.new(cx * 73856093 + cz * 19349663)
 	local x0, z0 = cx * size, cz * size
-	local data = { n = 0, x = x0 + size / 2, z = z0 + size / 2 }
+	local cards = usingCards()
+	local data = { n = 0, x = x0 + size / 2, z = z0 + size / 2, cards = cards }
 	local anyGround = false
-	for _ = 1, Q.Blades do
+	local heights, widths = cards and CFG.Cards.Height or CFG.Height, cards and CFG.Cards.Width or CFG.Width
+	local textures = CFG.Cards.Textures
+	for _ = 1, cards and Q.Cards or Q.Blades do
 		local x = x0 + rng:NextNumber() * size
 		local z = z0 + rng:NextNumber() * size
 		-- random numbers are drawn whether or not the blade lands, so a chunk
 		-- grows the same blades every time
-		local h = CFG.Height[1] + (CFG.Height[2] - CFG.Height[1]) * rng:NextNumber() ^ 1.4
-		local w = CFG.Width[1] + (CFG.Width[2] - CFG.Width[1]) * rng:NextNumber()
+		local h = heights[1] + (heights[2] - heights[1]) * rng:NextNumber() ^ 1.4
+		local w = widths[1] + (widths[2] - widths[1]) * rng:NextNumber()
 		local yaw = rng:NextNumber() * math.pi * 2
 		local phase = rng:NextNumber() * math.pi * 2
 		local shade = 0.86 + rng:NextNumber() * 0.26
@@ -1294,6 +1351,7 @@ local function growChunk(cx, cz, topY)
 				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
+				texture = cards and textures[1 + math.floor(phase * 997) % #textures] or nil,
 				push = 0,
 				pushV = 0,
 				pushX = 0,
@@ -1443,7 +1501,7 @@ end
 local function showChunk(k, data, ws, wx, wz, lod)
 	local l = LOD[lod]
 	local count = math.floor(data.n * l.keep + 0.5)
-	local curved = Q.Curve and lod == 1
+	local curved = Q.Curve and lod == 1 and not data.cards
 	local parts, cfs = table.create(count), table.create(count)
 	local lean = restLean(ws)
 	local nb = 0
@@ -1459,6 +1517,11 @@ local function showChunk(k, data, ws, wx, wz, lod)
 			b.part, b.top = stem, top
 			b.half = h / 2
 			b.lift = CFrame.new(0, h / 4, 0)
+		elseif b.texture then
+			local p = takeCard(b.texture, color)
+			p.Size = Vector3.new(CFG.Thickness, h, b.w)
+			b.part, b.top, b.card = p, nil, true
+			b.lift = CFrame.new(0, h / 2, 0)
 		else
 			local p = takePart()
 			p.Size = Vector3.new(CFG.Thickness, h, b.w)
@@ -1494,6 +1557,9 @@ local function hideChunk(k)
 			giveStem(b.part)
 			givePart(b.top)
 			b.part, b.top = nil, nil
+		elseif b.card then
+			giveCard(b.part)
+			b.part, b.card = nil, nil
 		elseif b.part then
 			givePart(b.part)
 			b.part = nil
@@ -1845,7 +1911,7 @@ local function step(dt)
 						local wl = wa + (wb - wa) * (fr < 0 and 0 or (fr > 1 and 1 or fr))
 						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
 						-- flutter: a small fast wobble across the wind
-						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
+						local flutter = sin(t * 6.3 + b.phase) * CFG.Flutter * wl
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
 						-- feet and impulse rings
@@ -1975,6 +2041,15 @@ function Grass.impulse(position, radius, strength, seconds)
 		t0 = os.clock(), dur = math.clamp(tonumber(seconds) or 0.6, 0.1, 3),
 		f = math.clamp(tonumber(strength) or 1, 0, 1),
 	})
+end
+
+-- Sets the tuft images (asset ids as "rbxassetid://..." strings) and regrows
+-- the grass as cards. An empty list goes back to one wedge per blade.
+function Grass.setTuftTextures(list)
+	if type(list) ~= "table" then return end
+	CFG.Cards.Textures = list
+	if started then clearAll() end
+	planAt = 0
 end
 
 function Grass.stats()

@@ -94,6 +94,7 @@ and should now be read from Theme (above).
 ## Grass
 
 - Owner: `roblox/src/shared/GrassSystem.lua` (`ReplicatedStorage.GrassSystem`), client only, started by `StarterPlayerScripts.GrassClient`. Reads wind only from WindField and time only from WorldTime.
+- Look: small tuft cards (one invisible part with a tuft image on both faces, about fourteen blades each, tinted to the ground) once `CFG.Cards.Textures` holds image ids; images in `roblox/assets/grass`, painted by `roblox/tools/paint_grass_tufts.py`. Without ids it falls back to one wedge per blade. `Grass.setTuftTextures(list)` switches at run time.
 - API: `Grass.start()`, `Grass.stop()`, `Grass.setQuality("Lowest" | "Low" | "Medium" | "High")`, `Grass.impulse(position, radius, strength, seconds)` (one ring of bent grass travelling outward: spell bursts, landings, heavy hits; capped at `CFG.MaxImpulses`), `Grass.stats()`, `Grass.config()`.
 - Who bends grass: every model with a Humanoid, and any part tagged `GrassPusher`. Movers push a wider wake and lay blades along their path. Ground tagged or attributed `NoGrass` grows none.
 - Quality: follows the player's `Quality` attribute (0 to 3) when set, else Roblox's graphics level. Motes are off at level 0.
