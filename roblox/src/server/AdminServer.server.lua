@@ -328,6 +328,7 @@ local function nameTag(horse, h)
 	b.Position = UDim2.fromOffset(0, 21)
 	b.Size = UDim2.new(1, 0, 0, 16)
 	Theme.worldLabel(b, "HudLabel")
+	local breed = H.Breeds[h.breed] and H.Breeds[h.breed].name or h.breed or "Horse"
 	b.Text = string.upper((h.iconic and "Iconic · " or "") .. breed .. " · spawned")
 	b.Parent = gui
 end
