@@ -9,6 +9,10 @@ local L = {}
 -- Every horse is built this much bigger than its rolled size, so horses stand
 -- tall next to a Roblox character (the rolled size still varies on top).
 L.Size = 1.3
+-- how far a saddle may raise or lower the rider from the plain seat (studs at size 1), and a trim on top
+L.SeatLift = { max = 0.6, add = 0 }
+-- chest strap of a saddle: laid round each body (studs at size 1). shoulderOut = how far past the barrel the shoulder stands
+L.Strap = { width = 0.1, thick = 0.04, clear = 0.05, shoulderOut = 1.16, chestHeight = 0.62 }
 
 -- The aura that replaces the Horsemen's halo rings: a soft light and a faint
 -- drifting haze centred on the head. Never louder than the horse.
@@ -17,12 +21,24 @@ L.Aura = {
 	rate = 5, lifetime = { 2.5, 4 }, size = { 1.5, 2.4 }, opacity = 0.13,
 	speed = { 0.15, 0.45 }, texture = "rbxasset://textures/particles/smoke_main.dds",
 }
+-- Parts smaller than this (studs, before scaling) cast no shadow: mane tufts, eyes,
+-- hooves and small tack. The body, neck, legs, head and mane sheets still do.
+L.ShadowMinSize = 0.9
 
 local COAT = { "Body", "Belly", "Chest", "Withers", "Rump", "Shoulders", "Neck", "Throat", "Head", "Cheek" }
 local LEGS = { "FL", "FR", "BL", "BR" }
 local BODY_HOSTS = { "Body", "Rump", "Chest", "Shoulders" }
 
-local function col(hex) return Color3.fromHex(hex) end
+-- Style A, "old book": coats are greyed, natural and matte. Every coat, point, mane and hoof
+-- colour is pulled a little toward a warm neutral and loses some saturation. Glows keep their
+-- full colour (iconic horses may break the palette in that one direction).
+L.Grey = { neutral = Color3.fromRGB(143, 133, 120), toward = 0.12, sat = 0.76, val = 0.95 }
+local function raw(hex) return Color3.fromHex(hex) end
+local function col(hex)
+	local c = Color3.fromHex(hex)
+	local h, s, v = c:ToHSV()
+	return Color3.fromHSV(h, s * L.Grey.sat, v * L.Grey.val):Lerp(L.Grey.neutral, L.Grey.toward)
+end
 
 local function each(model, name, fn)
 	for _, p in ipairs(model:GetChildren()) do
@@ -215,6 +231,7 @@ function L.dress(model, name)
 			e.Size = NumberSequence.new(A.size[1], A.size[2])
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1 - A.opacity), NumberSequenceKeypoint.new(1, 1) })
 			e.LockedToPart = true
+			e:SetAttribute("FX", true) -- HorseFX quiets it out of range
 			e.Parent = at
 		end
 	end
@@ -344,12 +361,28 @@ function L.dress2(model, name, look)
 			if seg == "MLUpper" or seg == "MRUpper" then mname = seg:sub(1, 2) .. "Hip"
 			elseif seg == "MLLower" or seg == "MRLower" then mname = seg:sub(1, 2) .. "KneeJoint"
 			elseif seg == "EarL" or seg == "EarR" then mname = seg .. "Joint"
-			else mname = "Hair_" .. seg end
+			elseif hairGroup(seg) then mname = "Hair_" .. seg
+			else mname = seg .. "Joint" end   -- Hind, Head, Jaw, Lid?, ??Foot
 			motor(mname, parent, h, w)
 		elseif src:GetAttribute("P_" .. seg) then
 			table.insert(pending, seg) -- its parent isn't built yet
 		end
 	end
+
+	-- the quarters carry the hind legs, so the loin can flex
+	if hosts.Hind then
+		for _, leg in ipairs({ "BL", "BR" }) do
+			local m = model:FindFirstChild(leg .. "Hip", true)
+			local w = pivot(leg .. "Upper")
+			if m and m:IsA("Motor6D") and m.Part1 and w then
+				m.Part0 = hosts.Hind
+				m.C0 = hosts.Hind.CFrame:ToObjectSpace(w)
+				m.C1 = m.Part1.CFrame:ToObjectSpace(w)
+			end
+		end
+	end
+	local blink = src:GetAttribute("V_Blink")
+	if blink then model:SetAttribute("Blink", blink) end
 
 	-- the meshes
 	local coatParts, pointParts = {}, {}
@@ -398,6 +431,111 @@ function L.dress2(model, name, look)
 		end
 	end
 
+	-- a found saddle (or an Iconic's own) takes the place of the plain tack. It was built on a
+	-- reference back, so it is stretched to this body's width, depth and length about the seat.
+	local okS, Saddles = pcall(require, game:GetService("ReplicatedStorage"):FindFirstChild("SaddleData"))
+	local sadId = okS and look and ((look.iconic and Saddles.forIconic(look.iconic)) or (not look.iconic and look.saddle)) or nil
+	local sadDef = sadId and Saddles.get(sadId)
+	local sadSrc = sadDef and game:GetService("ReplicatedStorage"):FindFirstChild("Saddles") and game:GetService("ReplicatedStorage").Saddles:FindFirstChild(sadId)
+	local back = okS and Saddles.Backs[name]
+	if sadSrc and back then
+		local host
+		for _, p in ipairs(model:GetChildren()) do
+			if p:IsA("BasePart") and KEEP[p.Name] then
+				local w = p:FindFirstChildOfClass("WeldConstraint")
+				if p.Name == "Saddle" and w then host = w.Part0 end
+				p.Transparency = 1
+				p.CastShadow = false
+				p:SetAttribute("Hidden", true)
+			end
+		end
+		host = host or root
+		local R = sadDef.ref
+		local sv = Vector3.new(back.w / R.w, back.d / R.d, back.h / R.h)
+		local a0, a1 = Vector3.new(0, R.y, R.z), Vector3.new(0, back.y, back.z)
+		local holder = Instance.new("Model")
+		holder.Name = "SaddleModel"
+		local breast, boss
+		for _, sp in ipairs(sadSrc:GetChildren()) do
+			if sp:IsA("BasePart") and sp:GetAttribute("Strap") == "breast" then breast = sp
+			elseif sp:IsA("BasePart") and sp:GetAttribute("Strap") == "boss" then boss = sp end
+		end
+		for _, sp in ipairs(sadSrc:GetChildren()) do
+			if sp:IsA("BasePart") and not sp:GetAttribute("Strap") then
+				local q = sp:Clone()
+				local rot = sp.CFrame.Rotation
+				local ls = rot:VectorToObjectSpace(sv)
+				q.Size = sp.Size * Vector3.new(math.abs(ls.X), math.abs(ls.Y), math.abs(ls.Z))
+				q.CFrame = F * CFrame.new(a1 + (sp.Position - a0) * sv) * rot
+				q.Anchored = false
+				q.CanCollide, q.CanTouch, q.CanQuery, q.Massless = false, false, false, true
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = host
+				w.Part1 = q
+				w.Parent = q
+				q.Parent = holder
+			end
+		end
+		-- the chest strap is laid round this horse's own shoulders and chest, never stretched from the
+		-- reference, so it cannot cut through a broad horse or hang off a narrow one
+		if breast then
+			local function strapPart(a, b, wide, thick, src)
+				local p = Instance.new("Part")
+				p.Name = "ChestStrap"
+				p.Size = Vector3.new(thick, wide, (b - a).Magnitude + thick)
+				p.CFrame = F * CFrame.lookAt((a + b) / 2, b)
+				p.Color, p.Material, p.Reflectance = src.Color, src.Material, src.Reflectance
+				p.Anchored = false
+				p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+				p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = host
+				w.Part1 = p
+				w.Parent = p
+				p.Parent = holder
+				return p
+			end
+			local half = src:GetAttribute("HalfWidth") or back.w / 2
+			local top, bottom = src:GetAttribute("BodyTop") or back.y, src:GetAttribute("BodyBottom") or (back.y - back.d)
+			local front = src:GetAttribute("BodyFront") or (back.z - back.h * 1.9)
+			local depth = top - bottom
+			local out = half * L.Strap.shoulderOut + L.Strap.clear
+			local chestY = bottom + depth * L.Strap.chestHeight
+			for _, side in ipairs({ -1, 1 }) do
+				local pts = {
+					Vector3.new(side * (half * 0.86 + L.Strap.clear), top - depth * 0.2, back.z - 0.5 * sv.Z),   -- under the front of the saddle
+					Vector3.new(side * out, top - depth * 0.3, (back.z + front) / 2),                       -- along the ribs
+					Vector3.new(side * out, chestY + depth * 0.06, front + (back.z - front) * 0.2),              -- round the point of the shoulder
+					Vector3.new(side * half * 0.62, chestY, front - L.Strap.clear * 0.6),                      -- onto the chest
+				}
+				for i = 1, #pts - 1 do strapPart(pts[i], pts[i + 1], L.Strap.width, L.Strap.thick, breast) end
+			end
+			local a, b = Vector3.new(-half * 0.62, chestY, front - L.Strap.clear * 0.6), Vector3.new(half * 0.62, chestY, front - L.Strap.clear * 0.6)
+			strapPart(a, b, L.Strap.width * 1.2, L.Strap.thick, breast)
+			if boss then
+				local p = strapPart(Vector3.new(0, chestY, front - L.Strap.clear * 0.6 - 0.02), Vector3.new(0, chestY, front - L.Strap.clear * 0.6 - 0.07), 0.28, 0.28, boss)
+				p.Name = "ChestBoss"
+			end
+		end
+		-- the rider sits on THIS saddle: the seat goes to where its leather is on this horse, so a deep
+		-- war saddle, a thin racing pad and a tall or broad horse all put the rider on the seat
+		if R.sit then
+			local plain, seat
+			for _, p in ipairs(model:GetChildren()) do
+				if p:IsA("Seat") then seat = p elseif p.Name == "Saddle" and p:IsA("BasePart") then plain = p end
+			end
+			if seat and plain then
+				local was = F:ToObjectSpace(plain.CFrame).Y + plain.Size.Y / 2
+				local now = a1.Y + (R.sit - R.y) * sv.Y
+				local lift = math.clamp(now - was, -L.SeatLift.max, L.SeatLift.max) + L.SeatLift.add
+				move(seat, CFrame.new(F.UpVector * lift) * seat.CFrame)
+				model:SetAttribute("SeatLift", lift)
+			end
+		end
+		holder.Parent = model
+		model:SetAttribute("Saddle", sadId)
+	end
+
 	-- the Horsemen's aura, centred on the head
 	local auraColor = src:GetAttribute("AuraColor")
 	local headAt = src:GetAttribute("HeadCentre")
@@ -429,6 +567,7 @@ function L.dress2(model, name, look)
 		e.Size = NumberSequence.new(A.size[1], A.size[2])
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1 - A.opacity), NumberSequenceKeypoint.new(1, 1) })
 		e.LockedToPart = true
+		e:SetAttribute("FX", true) -- HorseFX quiets it out of range
 		e.Parent = at
 		-- a slow pulse: the client breathes the light in and out
 		at:SetAttribute("Pulse", A.lightBrightness)
@@ -468,7 +607,7 @@ end
 local function paintBody2(model, look, src, coatParts, pointParts, white)
 	local coat, points, mane = col(look.coat), col(look.points), col(look.mane)
 	local tail = col(look.tail or look.mane)
-	local glow = look.glow and col(look.glow)
+	local glow = look.glow and raw(look.glow)
 	if not look.fixed then
 		for _, p in ipairs(model:GetChildren()) do
 			local role = p:IsA("MeshPart") and p:GetAttribute("Role")
@@ -481,7 +620,7 @@ local function paintBody2(model, look, src, coatParts, pointParts, white)
 					p.Color = coat
 					if look.shine then p.Reflectance = look.shine end
 				elseif role == "Points" then
-					if seg == "Neck" then p.Color = col(look.muzzle or look.points)
+					if seg == "Neck" or seg == "Head" or seg == "Jaw" then p.Color = col(look.muzzle or look.points)
 					elseif kind == "sock" or kind == "stocking" then p.Color = white
 					else p.Color = points end
 				elseif role == "Mane" then
@@ -559,7 +698,7 @@ end
 local function paintBody(model, look, rng, white)
 	local coat, points, mane = col(look.coat), col(look.points), col(look.mane)
 	local tail = col(look.tail or look.mane)
-	local glow = look.glow and col(look.glow)
+	local glow = look.glow and raw(look.glow)
 	local pat = look.pattern
 	local pintoLegs = {}
 	if pat and pat.kind == "pinto" then
@@ -576,7 +715,7 @@ local function paintBody(model, look, rng, white)
 					p.Color = (pintoLegs[leg] and col(pat.color)) or coat
 					if look.shine then p.Reflectance = look.shine end
 				elseif role == "Points" then
-					if seg == "Neck" then p.Color = col(look.muzzle or look.points)
+					if seg == "Neck" or seg == "Head" or seg == "Jaw" then p.Color = col(look.muzzle or look.points)
 					elseif kind == "sock" or kind == "stocking" then p.Color = white
 					elseif pintoLegs[leg] then p.Color = col(pat.color)
 					else p.Color = points end
@@ -637,7 +776,8 @@ function L.apply(model, look, breed)
 	local tail = col(look.tail or look.mane)
 	local white = Color3.fromHex("#ebe5da")
 	local rng = Random.new((look.pattern and look.pattern.seed) or 1)
-	local bodyName = look.body or BODY_FOR[breed or ""]
+	local bodies2 = game:GetService("ReplicatedStorage"):FindFirstChild("HorseBodies2")
+	local bodyName = look.body or (bodies2 and breed and bodies2:FindFirstChild(breed) and breed) or BODY_FOR[breed or ""]
 	local dressed, coatParts, pointParts = L.dress2(model, bodyName, look)
 	if dressed then
 		paintBody2(model, look, dressed, coatParts, pointParts, white)
@@ -648,7 +788,7 @@ function L.apply(model, look, breed)
 	if look.iconic then model:SetAttribute("Iconic", look.iconic) end
 	local glowOnly = dressed ~= nil
 
-	local glow = look.glow and col(look.glow)
+	local glow = look.glow and raw(look.glow)
 	if not glowOnly then
 	for _, n in ipairs(COAT) do each(model, n, function(p) p.Color = coat end) end
 	each(model, "Ear", function(p) p.Color = shade end)
@@ -805,6 +945,12 @@ function L.apply(model, look, breed)
 				e.Rate = 0
 				e.Parent = hoof
 			end
+		end
+	end
+
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p.CastShadow and math.max(p.Size.X, p.Size.Y, p.Size.Z) < L.ShadowMinSize then
+			p.CastShadow = false
 		end
 	end
 

@@ -98,3 +98,17 @@ and should now be read from Theme (above).
 - Weather: states and blending in `roblox/src/shared/WeatherData.lua` (`WeatherData.current()` on both sides); the state machine is `roblox/src/server/WeatherService.lua` (`WeatherService.set(name, instant)`, `get()`, `setWetness(x)`). Published as `W_*` attributes on ReplicatedStorage; lightning through `ReplicatedStorage.WorldRemotes.Lightning`. Config: `WeatherData.States`, `WeatherService.CFG` (prevailing wind direction and veer per state live here).
 - Wind: `roblox/src/shared/WindField.lua` (`ReplicatedStorage.WindField`), client only, the one source of wind. `WindField.at(x, z)` speed at a spot, `WindField.vector(x, z)`, `WindField.direction()`, `WindField.level()`, `WindField.mean()`. Fed only by WeatherFX (`WindField.update`), which also writes `workspace.GlobalWind` from it. Grass, tree sway, rain and wind sound read it; anything new that moves in the wind should too. Config: `WindField.CFG` (lull share, gust spacing, front speed, strength through the day).
 - Client effects: `FogService` (see Fog below), `SkySystem` (suns, moon, lighting, clouds; `flash`), `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), `CloudCards`, started in that order by `StarterPlayerScripts.WorldClient`.
+
+## Admin menu (F2) — every new thing must be spawnable
+
+Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).
+
+- Owner: `roblox/src/server/AdminServer.server.lua` (server, validates admins, `ADMINS` list at the top) and `roblox/src/client/AdminClient.client.lua` (menu). Remote: `ReplicatedStorage.AdminRemote` (RemoteFunction, returns `{ ok, msg }`).
+- What it reads by itself, every time the menu opens (so registering in the data is usually enough):
+  - Items: every entry of `ItemData.Items` (EquipmentData items are merged into it). Hidden list: set `hidden`, `secret`, `dev` or `boss` on the item.
+  - Crafting tab: `CraftConfig.Smithing.Types` x metals (forged `<Type>_<Metal>[_<Gem>]@<Grade>`), `Craft.Recipes.forSkill("Crafting")`, and every `ItemData` item with a `craft` table.
+  - Horses: `HorseData.Breeds`, `HorseData.Rarity`, `HorseData.Iconic` (boss mounts: `source`/`bossName`).
+  - Currencies: Gold (CraftService), Silver Marks (`ServerStorage.StableAdmin`), Path Coins (`ItemData.Items.PathCoin`).
+  - Pets: `ReplicatedStorage.PetData` + `ServerStorage.GrantPet` hook, when pets exist.
+- What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
+- Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.

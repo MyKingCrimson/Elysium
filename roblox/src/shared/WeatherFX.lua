@@ -68,6 +68,7 @@ local CFG = {
 	-- trees
 	TreeTag = "WindTree",
 	TreeRadius = 140,
+	TreeIndexPerFrame = 4000, -- trees filed per frame while the tree grid is first built
 	TreeSway = 1.4, -- degrees of sway in a 10 studs/s wind
 	TreeLean = 0.8, -- degrees of steady lean in a 10 studs/s wind
 	FoliageExtra = 1.8, -- foliage sways this many times the trunk
@@ -507,15 +508,67 @@ local function restoreTree(rec)
 	if #ps > 0 then workspace:BulkMoveTo(ps, cs, Enum.BulkMoveMode.FireCFrameChanged) end
 end
 
+-- Trees are filed in a coarse grid (cells TreeRadius wide) as they stream in
+-- and out, so the refresh reads the 3x3 cells round the player instead of
+-- every tagged tree in the world (47,843 trees cost ~50 ms, once a second).
+local treeCells = {} -- [cell key] = { [tree] = position }
+local treeCellOf = {} -- [tree] = cell key
+local treeConns = {}
+local function treeKey(cx, cz)
+	return (cx + 32768) * 65536 + (cz + 32768)
+end
+local function fileTree(m)
+	if treeCellOf[m] or not (m:IsA("Model") or m:IsA("BasePart")) then return end
+	local pos = m:IsA("Model") and m:GetPivot().Position or m.Position
+	local k = treeKey(math.floor(pos.X / CFG.TreeRadius), math.floor(pos.Z / CFG.TreeRadius))
+	local cell = treeCells[k]
+	if not cell then
+		cell = {}
+		treeCells[k] = cell
+	end
+	cell[m] = pos
+	treeCellOf[m] = k
+end
+local function unfileTree(m)
+	local k = treeCellOf[m]
+	if not k then return end
+	treeCellOf[m] = nil
+	local cell = treeCells[k]
+	if cell then cell[m] = nil end
+end
+local function startTreeIndex()
+	table.insert(treeConns, CollectionService:GetInstanceAddedSignal(CFG.TreeTag):Connect(fileTree))
+	table.insert(treeConns, CollectionService:GetInstanceRemovedSignal(CFG.TreeTag):Connect(unfileTree))
+	task.spawn(function()
+		-- the first pass is spread over frames so joining does not hitch
+		for i, m in ipairs(CollectionService:GetTagged(CFG.TreeTag)) do
+			if not started then return end
+			fileTree(m)
+			if i % CFG.TreeIndexPerFrame == 0 then task.wait() end
+		end
+	end)
+end
+local function stopTreeIndex()
+	for _, c in ipairs(treeConns) do c:Disconnect() end
+	table.clear(treeConns)
+	table.clear(treeCells)
+	table.clear(treeCellOf)
+end
+
 local function refreshTrees()
 	local root = localRoot()
 	local here = root and root.Position or cameraPos()
 	local near = {}
-	for _, m in ipairs(CollectionService:GetTagged(CFG.TreeTag)) do
-		if m.Parent and (m:IsA("Model") or m:IsA("BasePart")) then
-			local pos = m:IsA("Model") and m:GetPivot().Position or m.Position
-			local d = (Vector3.new(pos.X - here.X, 0, pos.Z - here.Z)).Magnitude
-			if d < CFG.TreeRadius then table.insert(near, { m = m, d = d }) end
+	local cx, cz = math.floor(here.X / CFG.TreeRadius), math.floor(here.Z / CFG.TreeRadius)
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			local cell = treeCells[treeKey(cx + dx, cz + dz)]
+			if cell then
+				for m, pos in pairs(cell) do
+					local d = (Vector3.new(pos.X - here.X, 0, pos.Z - here.Z)).Magnitude
+					if d < CFG.TreeRadius and m.Parent then table.insert(near, { m = m, d = d }) end
+				end
+			end
 		end
 	end
 	table.sort(near, function(a, b) return a.d < b.d end)
@@ -653,6 +706,7 @@ function FX.start(skySystem)
 		if key ~= "Thunder" then sounds[key] = loop(key) end
 	end
 
+	startTreeIndex()
 	-- the rain should land on the world, not on players, grass or itself
 	task.spawn(function()
 		while started do
@@ -685,6 +739,7 @@ function FX.stop()
 	RunService:UnbindFromRenderStep("ElysiumWeather")
 	for _, rec in pairs(swaying) do restoreTree(rec) end
 	table.clear(swaying)
+	stopTreeIndex()
 	for _, s in pairs(sounds) do s:Destroy() end
 	table.clear(sounds)
 	if folder then folder:Destroy() end
