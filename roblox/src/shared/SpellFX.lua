@@ -1,0 +1,723 @@
+--!strict
+-- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
+-- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
+-- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), stats() -> { active, pooled }.
+--   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
+local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
+
+local CFG = SpellData.Fx
+local HEAL = CFG.Heal
+local REGROW = CFG.Regrow
+
+-- Regions that visibly regrow as a limb; the others (head, trunk) only knit.
+local LIMB_REGIONS = { LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true }
+local RING_PIXELS = 256
+local TAU = math.pi * 2
+
+type Effect = {
+	update: (now: number) -> boolean, -- false when the effect is over
+	cleanup: () -> (),
+}
+
+local Fx = {}
+
+local folder: Folder? = nil
+local active: { Effect } = {}
+local charges: { [Model]: Effect } = {}
+local hidden: { [BasePart]: number } = {} -- limb parts hidden by a regrow, with the transparency to give back
+local stepConn: RBXScriptConnection? = nil
+local remoteConn: RBXScriptConnection? = nil
+local started = false
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+---------------------------------------------------------------------------
+-- Small helpers
+---------------------------------------------------------------------------
+local function level(): number
+	local player = Players.LocalPlayer
+	local value = player and player:GetAttribute("Quality")
+	if typeof(value) == "number" then return math.clamp(math.floor(value), 0, 3) end
+	return 3
+end
+
+local function colour(key: string | Color3): Color3
+	if typeof(key) == "Color3" then return key end
+	return Theme.Color[key] or Color3.new(1, 1, 1)
+end
+
+local function easeOut(u: number): number
+	local v = 1 - math.clamp(u, 0, 1)
+	return 1 - v * v * v
+end
+
+local function span(u: number, from: number, to: number): number
+	return math.clamp((u - from) / (to - from), 0, 1)
+end
+
+local function fxFolder(): Folder
+	local existing = folder
+	if existing and existing.Parent then return existing end
+	local made = Instance.new("Folder")
+	made.Name = "ClientFx"
+	made.Parent = workspace
+	folder = made
+	return made
+end
+
+local function rootOf(character: Model): BasePart?
+	local root = character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function tooFar(position: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude > CFG.MaxDistance
+end
+
+-- The ground under a character, so rings lie on it and not at hip height.
+local function groundUnder(character: Model, root: BasePart): Vector3
+	local ignore: { Instance } = { fxFolder(), character }
+	local grass = workspace:FindFirstChild("ClientGrass")
+	if grass then table.insert(ignore, grass) end
+	rayParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -14, 0), rayParams)
+	if hit then return hit.Position end
+	return root.Position - Vector3.new(0, 3, 0)
+end
+
+local function plainPart(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	part.Locked = true
+end
+
+---------------------------------------------------------------------------
+-- Pools
+---------------------------------------------------------------------------
+local blockPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxBlock"
+	plainPart(part)
+	part.Material = Enum.Material.SmoothPlastic
+	return part
+end, 48)
+
+local leafPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("WedgePart")
+	part.Name = "FxLeaf"
+	plainPart(part)
+	part.Material = Enum.Material.SmoothPlastic
+	part.Size = Vector3.new(0.05, 0.36, 0.22)
+	return part
+end, 32)
+
+local function strokeRing(parent: Instance, name: string, scale: number, thickness: number): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromScale(scale, scale)
+	frame.BackgroundTransparency = 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Stroke"
+	stroke.Thickness = thickness
+	stroke.Parent = frame
+	frame.Parent = parent
+	return frame
+end
+
+-- A ground ring is drawn by a SurfaceGui (two stroked circles), so it needs no image.
+local ringPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxRing"
+	plainPart(part)
+	part.Transparency = 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Gui"
+	gui.Face = Enum.NormalId.Top
+	gui.CanvasSize = Vector2.new(RING_PIXELS, RING_PIXELS)
+	gui.LightInfluence = 0
+	gui.Brightness = 2
+	gui.Parent = part
+	local margin = 1 - HEAL.RingStroke * 2
+	strokeRing(gui, "Outer", margin, RING_PIXELS * HEAL.RingStroke)
+	strokeRing(gui, "Inner", margin * 0.74, RING_PIXELS * HEAL.RingStroke * 0.4)
+	return part
+end, 8)
+
+local function styleEmitter(emitter: ParticleEmitter, texture: string)
+	if texture ~= "" then emitter.Texture = texture end
+	emitter.LightEmission = 1
+	emitter.LightInfluence = 0
+	emitter.Rate = 0
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+-- A kit is one invisible part carrying everything particle-like an effect needs.
+local kitPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxKit"
+	plainPart(part)
+	part.Transparency = 1
+	part.Shape = Enum.PartType.Ball
+	local inward = Instance.new("ParticleEmitter")
+	inward.Name = "In"
+	styleEmitter(inward, CFG.Textures.Glow)
+	inward.Shape = Enum.ParticleEmitterShape.Sphere
+	inward.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	inward.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	inward.Parent = part
+	local burst = Instance.new("ParticleEmitter")
+	burst.Name = "Burst"
+	styleEmitter(burst, CFG.Textures.Spark)
+	burst.Shape = Enum.ParticleEmitterShape.Sphere
+	burst.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	burst.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	burst.Drag = 3
+	burst.Parent = part
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = part
+	return part
+end, 12)
+
+local pillarPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxPillar"
+	plainPart(part)
+	part.Transparency = 1
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	local low = Instance.new("Attachment")
+	low.Name = "Low"
+	low.Parent = part
+	local high = Instance.new("Attachment")
+	high.Name = "High"
+	high.Parent = part
+	local beam = Instance.new("Beam")
+	beam.Name = "Beam"
+	beam.Attachment0 = low
+	beam.Attachment1 = high
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.6, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Parent = part
+	return part
+end, 6)
+
+local highlightPool = ObjectPool.new(function(): Instance
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "FxGlow"
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	return highlight
+end, 6)
+
+---------------------------------------------------------------------------
+-- Effect runner: one RenderStepped connection, only while something is alive
+---------------------------------------------------------------------------
+local function finishEffect(effect: Effect)
+	local index = table.find(active, effect)
+	if not index then return end
+	table.remove(active, index)
+	effect.cleanup()
+end
+
+local function step()
+	local now = os.clock()
+	for index = #active, 1, -1 do
+		local effect = active[index]
+		local ok, alive = pcall(effect.update, now)
+		if not ok or not alive then finishEffect(effect) end
+	end
+	if #active == 0 and stepConn then
+		stepConn:Disconnect()
+		stepConn = nil
+	end
+end
+
+local function run(effect: Effect)
+	if #active >= CFG.MaxActive then finishEffect(active[1]) end
+	table.insert(active, effect)
+	if not stepConn then stepConn = RunService.RenderStepped:Connect(step) end
+end
+
+---------------------------------------------------------------------------
+-- Pieces
+---------------------------------------------------------------------------
+local function ringStrokes(ring: Part): (UIStroke, UIStroke)
+	local gui = ring:FindFirstChild("Gui") :: SurfaceGui
+	local outer = (gui:FindFirstChild("Outer") :: Frame):FindFirstChild("Stroke") :: UIStroke
+	local inner = (gui:FindFirstChild("Inner") :: Frame):FindFirstChild("Stroke") :: UIStroke
+	return outer, inner
+end
+
+local function takeRing(look: any): Part
+	local ring = ringPool:take() :: Part
+	local outer, inner = ringStrokes(ring)
+	outer.Color = colour(look.Color)
+	inner.Color = colour(look.Accent)
+	outer.Transparency = 1
+	inner.Transparency = 1
+	ring.Parent = fxFolder()
+	return ring
+end
+
+local function placeRing(ring: Part, ground: Vector3, radius: number, turn: number, fade: number)
+	local diameter = math.max(radius * 2, 0.1)
+	ring.Size = Vector3.new(diameter, 0.05, diameter)
+	ring.CFrame = CFrame.new(ground + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, turn, 0)
+	local outer, inner = ringStrokes(ring)
+	outer.Transparency = fade
+	inner.Transparency = math.min(1, fade + 0.15)
+end
+
+local function takeKit(look: any, diameter: number): Part
+	local kit = kitPool:take() :: Part
+	kit.Size = Vector3.new(diameter, diameter, diameter)
+	local sequence = ColorSequence.new(colour(look.Color), colour(look.Accent))
+	local inward = kit:FindFirstChild("In") :: ParticleEmitter
+	inward.Color = sequence
+	inward.Rate = 0
+	local burst = kit:FindFirstChild("Burst") :: ParticleEmitter
+	burst.Color = sequence
+	local light = kit:FindFirstChild("Light") :: PointLight
+	light.Color = colour(look.Color)
+	light.Enabled = false
+	kit.Parent = fxFolder()
+	return kit
+end
+
+-- Where a caster holds the charge: between the hands, else in front of the chest.
+local function castPoint(character: Model, root: BasePart): Vector3
+	local left = character:FindFirstChild("LeftHand")
+	local right = character:FindFirstChild("RightHand")
+	if left and right and left:IsA("BasePart") and right:IsA("BasePart") then
+		return (left.Position + right.Position) / 2 + root.CFrame.LookVector * 0.5
+	end
+	return root.Position + root.CFrame.LookVector * 1.3 + Vector3.new(0, 0.6, 0)
+end
+
+---------------------------------------------------------------------------
+-- Healing: charge
+---------------------------------------------------------------------------
+local function startCharge(caster: Model, seconds: number, look: any)
+	local root = rootOf(caster)
+	if not root or tooFar(root.Position) then return end
+	local old = charges[caster]
+	if old then finishEffect(old) end
+
+	local quality = level()
+	local t0 = os.clock()
+	local ended: number? = nil -- set when the cast releases or breaks: the charge fades out
+	local ground = groundUnder(caster, root)
+	local ring = takeRing(look)
+	local orb = blockPool:take() :: Part
+	orb.Shape = Enum.PartType.Ball
+	orb.Material = Enum.Material.Neon
+	orb.Color = colour(look.Color)
+	orb.Transparency = 0.1
+	orb.Parent = fxFolder()
+	local kit = takeKit(look, 6)
+	local inward = kit:FindFirstChild("In") :: ParticleEmitter
+	inward.Lifetime = NumberRange.new(0.7, 0.95)
+	inward.Speed = NumberRange.new(3, 3.6)
+	inward.Size = NumberSequence.new(0.22, 0.05)
+	inward.Rate = look.ChargeMotes[quality] or 0
+	local light = kit:FindFirstChild("Light") :: PointLight
+	light.Range = look.Light.Range * 0.6
+	light.Brightness = 0
+	light.Enabled = quality >= 1
+
+	local effect: Effect
+	effect = {
+		update = function(now: number): boolean
+			local liveRoot = rootOf(caster)
+			if not liveRoot or not caster.Parent then return false end
+			local u = math.min((now - t0) / seconds, 1)
+			local fade = 0
+			if ended then
+				fade = (now - ended) / 0.18
+				if fade >= 1 then return false end
+			elseif now - t0 > seconds + 0.5 then
+				ended = now -- the release never arrived (lost packet): fade out by ourselves
+			end
+			local point = castPoint(caster, liveRoot)
+			local size = look.Orb.From + (look.Orb.To - look.Orb.From) * easeOut(u)
+			size *= (1 + look.Orb.Pulse * math.sin(now * look.Orb.PulseHz * TAU)) * (1 - fade)
+			orb.Size = Vector3.new(size, size, size)
+			orb.CFrame = CFrame.new(point)
+			kit.CFrame = CFrame.new(point)
+			light.Brightness = look.Light.Brightness * 0.5 * u * (1 - fade)
+			local here = Vector3.new(liveRoot.Position.X, ground.Y, liveRoot.Position.Z)
+			placeRing(ring, here, look.Radius * look.RingGrow * easeOut(u), math.rad(look.RingSpin) * (now - t0), 1 - (1 - fade) * math.min(1, u * 3))
+			return true
+		end,
+		cleanup = function()
+			if charges[caster] == effect then charges[caster] = nil end
+			inward.Rate = 0
+			light.Enabled = false
+			ringPool:give(ring)
+			blockPool:give(orb)
+			kitPool:give(kit)
+		end,
+	}
+	charges[caster] = effect
+	run(effect)
+end
+
+local function endCharge(caster: Model)
+	local effect = charges[caster]
+	if effect then finishEffect(effect) end
+end
+
+---------------------------------------------------------------------------
+-- Healing: release
+---------------------------------------------------------------------------
+local function grassImpulse(position: Vector3, look: any)
+	local module = ReplicatedStorage:FindFirstChild("GrassSystem")
+	if not module or not module:IsA("ModuleScript") then return end
+	local ok, grass = pcall(require :: any, module)
+	if ok and type(grass) == "table" and type(grass.impulse) == "function" then
+		(grass :: any).impulse(position, look.Radius * look.GrassImpulse.Scale, look.GrassImpulse.Strength, look.GrassImpulse.Time)
+	end
+end
+
+-- The burst on the healed character: ring, shockwave, pillar, motes, leaves, light, glow.
+function Fx.heal(target: Model, lookOverride: any?)
+	local look = lookOverride or HEAL
+	local root = rootOf(target)
+	if not root or tooFar(root.Position) then return end
+	local quality = level()
+	local t0 = os.clock()
+	local ground = groundUnder(target, root)
+	local total = math.max(look.RingFade, look.LeafTime, look.Pillar.Time, look.Shock.Time)
+
+	local ring = takeRing(look)
+	local shock = takeRing(look)
+	local kit = takeKit(look, 1.2)
+	local burst = kit:FindFirstChild("Burst") :: ParticleEmitter
+	burst.Lifetime = NumberRange.new(0.6, 1.1)
+	burst.Speed = NumberRange.new(6, 12)
+	burst.Size = NumberSequence.new(0.28, 0)
+	kit.CFrame = CFrame.new(root.Position)
+	burst:Emit(look.BurstMotes[quality] or 0)
+	local light = kit:FindFirstChild("Light") :: PointLight
+	light.Range = look.Light.Range
+	light.Enabled = quality >= 1
+
+	local pillar: Part? = nil
+	local beam: Beam? = nil
+	if quality >= 1 then
+		local made = pillarPool:take() :: Part
+		made.CFrame = CFrame.new(ground)
+		local high = made:FindFirstChild("High") :: Attachment
+		high.Position = Vector3.new(0, look.Pillar.Height, 0)
+		local b = made:FindFirstChild("Beam") :: Beam
+		b.Color = ColorSequence.new(colour(look.Color), colour(look.Accent))
+		b.Width0, b.Width1 = 0, 0
+		made.Parent = fxFolder()
+		pillar, beam = made, b
+	end
+
+	local leaves: { BasePart } = {}
+	local leafSeeds: { number } = {}
+	local leafFrames: { CFrame } = {}
+	for index = 1, look.Leaves[quality] or 0 do
+		local leaf = leafPool:take() :: BasePart
+		leaf.Color = colour(if index % 3 == 0 then look.Accent else look.Color)
+		leaf.Transparency = 0
+		leaf.Parent = fxFolder()
+		leaves[index] = leaf
+		leafSeeds[index] = (index * 0.618034) % 1
+		leafFrames[index] = CFrame.new(ground)
+	end
+
+	local glow: Highlight? = nil
+	if quality >= 2 then
+		local made = highlightPool:take() :: Highlight
+		made.FillColor = colour(look.Color)
+		made.OutlineTransparency = 1
+		made.FillTransparency = 1
+		made.Adornee = target
+		made.Parent = fxFolder()
+		glow = made
+	end
+
+	grassImpulse(ground, look)
+
+	run({
+		update = function(now: number): boolean
+			local t = now - t0
+			if t >= total then return false end
+			local liveRoot = rootOf(target)
+			local centre = if liveRoot then Vector3.new(liveRoot.Position.X, ground.Y, liveRoot.Position.Z) else ground
+			local spin = math.rad(look.RingSpin) * t
+			placeRing(ring, centre, look.Radius * (look.RingGrow + (1 - look.RingGrow) * easeOut(t / 0.25)), spin, span(t, look.RingFade * 0.35, look.RingFade))
+			local s = t / look.Shock.Time
+			placeRing(shock, centre, look.Radius * look.Shock.Scale * easeOut(s), -spin, math.clamp(s, 0, 1))
+			light.Brightness = look.Light.Brightness * (1 - span(t, 0, look.Light.Time))
+			if beam and pillar then
+				local p = t / look.Pillar.Time
+				-- widens fast, thins slowly
+				local width = if p < 0.2 then look.Pillar.Width * easeOut(p / 0.2) else look.Pillar.Width * (1 - span(p, 0.2, 1))
+				beam.Width0, beam.Width1 = width, width * 0.6
+				pillar.CFrame = CFrame.new(centre)
+			end
+			if glow then
+				local g = t / look.TargetGlow
+				glow.FillTransparency = if g >= 1 then 1 else 0.5 + 0.5 * math.abs(g * 2 - 1)
+			end
+			local count = #leaves
+			if count > 0 then
+				local u = math.min(t / look.LeafTime, 1)
+				for index = 1, count do
+					local seed = leafSeeds[index]
+					local lu = math.clamp(u * 1.25 - seed * 0.25, 0, 1) -- leaves start a moment apart
+					local angle = seed * TAU * 3 + look.LeafTurns * TAU * lu
+					local radius = look.Radius * (0.28 + 0.3 * seed) * (1 - 0.35 * lu)
+					local offset = Vector3.new(math.cos(angle) * radius, 0.3 + look.LeafRise * easeOut(lu) * (0.6 + 0.4 * seed), math.sin(angle) * radius)
+					leafFrames[index] = CFrame.new(centre + offset) * CFrame.Angles(angle * 2.3, angle, lu * 9)
+					leaves[index].Transparency = span(lu, 0.7, 1)
+				end
+				workspace:BulkMoveTo(leaves, leafFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+			return true
+		end,
+		cleanup = function()
+			light.Enabled = false
+			ringPool:give(ring)
+			ringPool:give(shock)
+			kitPool:give(kit)
+			if pillar then pillarPool:give(pillar) end
+			if glow then
+				glow.Adornee = nil
+				highlightPool:give(glow)
+			end
+			for _, leaf in leaves do
+				leafPool:give(leaf)
+			end
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Limbs knitting back
+---------------------------------------------------------------------------
+type Layer = { limb: BasePart, bone: Part, muscle: Part, from: number, to: number }
+
+local function takeLayer(shade: Color3, material: Enum.Material): Part
+	local part = blockPool:take() :: Part
+	part.Shape = Enum.PartType.Block
+	part.Material = material
+	part.Color = shade
+	part.Transparency = 0
+	part.Parent = fxFolder()
+	return part
+end
+
+-- Grows a block down a limb part from its upper end. grow 0..1 is the share of its length.
+local function sheath(part: Part, limb: BasePart, width: number, grow: number)
+	local size = limb.Size
+	local length = math.max(size.Y * grow, 0.02)
+	part.Size = Vector3.new(size.X * width, length, size.Z * width)
+	part.CFrame = limb.CFrame * CFrame.new(0, (size.Y - length) / 2, 0)
+end
+
+-- One region of a character mends: bone grows out, muscle covers it, then the limb itself returns.
+-- Head and trunk regions keep their shape and only show the outline and flecks.
+function Fx.regrow(character: Model, regionId: string, delay: number?)
+	local names = LimbData.Parts[regionId]
+	local root = rootOf(character)
+	if not names or not root or tooFar(root.Position) then return end
+	local quality = level()
+	local t0 = os.clock() + (delay or 0)
+	local layers: { Layer } = {}
+	local shown = false
+	local isLimb = LIMB_REGIONS[regionId] == true
+
+	local limbs: { BasePart } = {}
+	for _, name in names do
+		local limb = character:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") and hidden[limb] == nil then table.insert(limbs, limb) end
+	end
+	if #limbs == 0 then return end
+
+	local outline: Highlight? = nil
+	local kit: Part? = nil
+	local flecks: ParticleEmitter? = nil
+
+	local function show()
+		shown = true
+		if isLimb then
+			for index, limb in limbs do
+				hidden[limb] = limb.Transparency
+				limb.Transparency = 1
+				table.insert(layers, {
+					limb = limb,
+					bone = takeLayer(REGROW.Bone, Enum.Material.SmoothPlastic),
+					muscle = takeLayer(colour(REGROW.Muscle), Enum.Material.SmoothPlastic),
+					from = (index - 1) / #limbs,
+					to = index / #limbs,
+				})
+			end
+		end
+		if quality >= 2 then
+			local made = highlightPool:take() :: Highlight
+			made.FillTransparency = 1
+			made.OutlineColor = colour(REGROW.Outline)
+			made.OutlineTransparency = 0
+			made.Adornee = limbs[1]
+			made.Parent = fxFolder()
+			outline = made
+		end
+		local rate = REGROW.GoreMotes[quality] or 0
+		if REGROW.Gore and rate > 0 then
+			local made = takeKit({ Color = REGROW.Muscle, Accent = REGROW.Muscle }, 2.4)
+			local inward = made:FindFirstChild("In") :: ParticleEmitter
+			inward.Lifetime = NumberRange.new(0.35, 0.5)
+			inward.Speed = NumberRange.new(2.2, 2.8)
+			inward.Size = NumberSequence.new(0.16, 0.04)
+			inward.Rate = rate
+			kit, flecks = made, inward
+		end
+	end
+
+	run({
+		update = function(now: number): boolean
+			if not character.Parent then return false end
+			local u = (now - t0) / REGROW.Time
+			if u < 0 then return true end
+			if u >= 1 then return false end
+			if not shown then show() end
+			local boneU = span(u, 0, REGROW.BoneUntil)
+			local muscleU = span(u, REGROW.MuscleFrom, REGROW.MuscleUntil)
+			local skinU = span(u, REGROW.SkinFrom, 1)
+			for _, layer in layers do
+				local limb = layer.limb
+				sheath(layer.bone, limb, REGROW.BoneWidth, span(boneU, layer.from, layer.to))
+				sheath(layer.muscle, limb, REGROW.MuscleWidth, span(muscleU, layer.from, layer.to))
+				layer.muscle.Transparency = if muscleU <= 0 then 1 else skinU
+				layer.bone.Transparency = if muscleU >= 1 then 1 else 0
+				local back = hidden[limb] or 0
+				limb.Transparency = 1 + (back - 1) * skinU
+			end
+			if outline then outline.OutlineTransparency = span(u, 0.8, 1) end
+			if kit and flecks then
+				kit.CFrame = limbs[math.min(#limbs, 1 + math.floor(muscleU * #limbs))].CFrame
+				flecks.Rate = if muscleU > 0 and muscleU < 1 then REGROW.GoreMotes[quality] or 0 else 0
+			end
+			return true
+		end,
+		cleanup = function()
+			for _, layer in layers do
+				local back = hidden[layer.limb]
+				if back ~= nil then
+					hidden[layer.limb] = nil
+					pcall(function()
+						layer.limb.Transparency = back
+					end)
+				end
+				blockPool:give(layer.bone)
+				blockPool:give(layer.muscle)
+			end
+			if outline then
+				outline.Adornee = nil
+				highlightPool:give(outline)
+			end
+			if kit and flecks then
+				flecks.Rate = 0
+				kitPool:give(kit)
+			end
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Remote
+---------------------------------------------------------------------------
+local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: unknown, mask: unknown)
+	-- a character that has not streamed in arrives as nil: nothing to draw on
+	if typeof(caster) ~= "Instance" or not caster:IsA("Model") or type(spellId) ~= "string" then return end
+	local spell = SpellData.Spells[spellId]
+	local look = spell and (CFG :: any)[spell.Fx]
+	if not spell or type(look) ~= "table" then return end
+	if phase == "Start" then
+		startCharge(caster, spell.Cast, look)
+	elseif phase == "Cancel" then
+		endCharge(caster)
+	elseif phase == "Release" then
+		endCharge(caster)
+		local aim = if typeof(target) == "Instance" and target:IsA("Model") then target else caster
+		Fx.heal(aim, look)
+		if type(mask) == "number" and mask > 0 then
+			local order = 0
+			for index, regionId in LimbData.Regions do
+				if bit32.band(mask, bit32.lshift(1, index - 1)) ~= 0 then
+					Fx.regrow(aim, regionId, order * REGROW.Stagger)
+					order += 1
+				end
+			end
+		end
+	end
+end
+
+function Fx.stats(): { active: number, pooled: number }
+	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size()
+	return { active = #active, pooled = pooled }
+end
+
+function Fx.start()
+	if started then return end
+	started = true
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild(SpellData.Net.Folder)
+		local remote = remotes:WaitForChild("Fx") :: UnreliableRemoteEvent
+		if started then remoteConn = remote.OnClientEvent:Connect(onFx) end
+	end)
+end
+
+function Fx.stop()
+	if not started then return end
+	started = false
+	if remoteConn then
+		remoteConn:Disconnect()
+		remoteConn = nil
+	end
+	for index = #active, 1, -1 do
+		finishEffect(active[index])
+	end
+	if stepConn then
+		stepConn:Disconnect()
+		stepConn = nil
+	end
+end
+
+return Fx

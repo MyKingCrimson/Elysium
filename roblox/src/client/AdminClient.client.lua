@@ -533,6 +533,15 @@ local function build()
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
+	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
+	if okSpells and type(spellData) == "table" then
+		for i, id in ipairs(spellData.Order) do
+			local spell = spellData.Spells[id]
+			row(tl, "Spell: " .. spell.name, nil, spell.caption, { { text = "Cast", variant = "primary", onClick = function() call("CastSpell", id) end } }, 10 + i)
+		end
+		row(tl, "Break my limbs", nil, "FOR TESTING HEALING AND LIMB REGROWTH", { { text = "Break", onClick = function() call("BreakLimbs") end } }, 30)
+	end -- [ElysiumMagic] end
 
 	showTab("Items")
 	built = true

@@ -607,6 +607,27 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
+handlers.CastSpell = function(player, spellId)
+	local hook = ServerStorage:FindFirstChild("CastSpell")
+	if not hook then return { ok = false, msg = "Magic is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	local ok, reason = hook:Invoke(player.Character, tostring(spellId))
+	if not ok then return { ok = false, msg = tostring(reason or "Refused.") } end
+	return { ok = true, msg = "Casting " .. tostring(spellId) .. "." }
+end
+
+-- [ElysiumMagic] for testing healing: breaks every limb region of your character
+handlers.BreakLimbs = function(player)
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	for _, region in ipairs({ "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Torso" }) do
+		hook:Invoke(player.Character, region, 1000)
+	end
+	return { ok = true, msg = "Limbs broken." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end

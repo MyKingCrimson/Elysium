@@ -74,8 +74,10 @@ interface services; each thread adds the services it owns.
 | Combat client | `src/client/CombatClient.client.lua` | `CombatAction` (BindableEvent: Light, Heavy, Skill, Feint, Block, Dodge...), `Peek` (BindableFunction) | `ReplicatedStorage.CombatIntent` to server: Light, Heavy, HeavyRelease, Skill, Feint, JumpCancel, BlockStart, BlockEnd, Dodge, Sprint, Equip | `Feel`, `Trail`, `Glint`, `Sounds`, `Sparks`, `Hue` |
 | Tools | `combat/WeaponDebug.lua`, `combat/OrientationAudit.lua`, `combat/CombatTests.lua` | `WeaponDebug.step/clear`, `OrientationAudit.run()`, `CombatTests.analyse()`, `CombatTests.live(opts)` | none | `Audit` |
 
-Combat is not yet on shared services. Scheduler, Network, ObjectPool and
-QualityService do not exist yet. `AnimConfig.Hue` is a copy of the design tokens
+Combat is not yet on shared services. Scheduler and Network do not exist yet.
+ObjectPool exists (see "Shared utilities"). QualityService lives on the fog
+rework branch (PR 25) and in the place; until it is merged, client effects read
+the player's `Quality` attribute (0 to 3), which it mirrors. `AnimConfig.Hue` is a copy of the design tokens
 and should now be read from Theme (above).
 
 ## Time of day, moon phase, weather and wind
@@ -84,6 +86,32 @@ and should now be read from Theme (above).
 - Weather: states and blending in `roblox/src/shared/WeatherData.lua` (`WeatherData.current()` on both sides); the state machine is `roblox/src/server/WeatherService.lua` (`WeatherService.set(name, instant)`, `get()`, `setWetness(x)`). Published as `W_*` attributes on ReplicatedStorage; lightning through `ReplicatedStorage.WorldRemotes.Lightning`. Config: `WeatherData.States`, `WeatherService.CFG` (prevailing wind direction and veer per state live here).
 - Wind: `roblox/src/shared/WindField.lua` (`ReplicatedStorage.WindField`), client only, the one source of wind. `WindField.at(x, z)` speed at a spot, `WindField.vector(x, z)`, `WindField.direction()`, `WindField.level()`, `WindField.mean()`. Fed only by WeatherFX (`WindField.update`), which also writes `workspace.GlobalWind` from it. Grass, tree sway, rain and wind sound read it; anything new that moves in the wind should too. Config: `WindField.CFG` (lull share, gust spacing, front speed, strength through the day).
 - Client effects: `SkySystem` (suns, moon, lighting, clouds; `setContribution`, `flash`), `DawnFog`, `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), started in that order by `StarterPlayerScripts.WorldClient`.
+
+## Shared utilities
+
+- ObjectPool: `roblox/src/shared/ObjectPool.lua` (`ReplicatedStorage.ObjectPool`). `ObjectPool.new(make, cap?)`, `pool:take()`, `pool:give(inst)` (unparents; destroys beyond the cap), `pool:size()`, `pool:destroy()`. The one pool for effect parts, emitters and UI rows. GrassSystem still has its own blade pool from before this existed.
+
+## Grass
+
+- Owner: `roblox/src/shared/GrassSystem.lua` (`ReplicatedStorage.GrassSystem`), client only, started by `StarterPlayerScripts.GrassClient`. Reads wind only from WindField and time only from WorldTime.
+- API: `Grass.start()`, `Grass.stop()`, `Grass.setQuality("Lowest" | "Low" | "Medium" | "High")`, `Grass.impulse(position, radius, strength, seconds)` (one ring of bent grass travelling outward: spell bursts, landings, heavy hits; capped at `CFG.MaxImpulses`), `Grass.stats()`, `Grass.config()`.
+- Who bends grass: every model with a Humanoid, and any part tagged `GrassPusher`. Movers push a wider wake and lay blades along their path. Ground tagged or attributed `NoGrass` grows none.
+- Quality: follows the player's `Quality` attribute (0 to 3) when set, else Roblox's graphics level. Motes are off at level 0.
+- Config: `CFG` (push, spring, wake, impulses, lush patches, `Motes`) and `QUALITY` at the top of the module. Live numbers: attributes `Blades`, `StepMs`, `Quality` on `workspace.ClientGrass`.
+
+## Magic
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Spells (data) | `src/shared/SpellData.lua` | The table: `Spells`, `Order`, `KnownByAll`, `Net`, `Input`, `Fx` | none | all of it |
+| Spell service | `src/server/MagicService.lua`, started by `MagicServer` | `start()`, `cast(character, spellId, target?) -> (ok, reason)`, `cancel(character)`, `isCasting(character)`; hook `ServerStorage.CastSpell:Invoke(character, spellId, target?)` | `ReplicatedStorage.MagicRemotes.Cast` (client to server: spellId, target?), `MagicRemotes.Fx` (unreliable, to players within `Net.FxRange`: phase Start, Release or Cancel, caster, spellId, target, mask of regrown regions). Attributes: character `Casting`, `CastMoveMul`; player `CD_<spell>` (server time it is ready) | `SpellData.Spells`, `SpellData.Net` |
+| Spell effects | `src/shared/SpellFX.lua`, started by `StarterPlayerScripts.MagicClient` | `start()`, `stop()`, `heal(target, look?)`, `regrow(character, regionId, delay?)`, `stats()` | listens to `MagicRemotes.Fx` | `SpellData.Fx` (counts per quality level 0 to 3, `MaxDistance`, `MaxActive`, `Regrow.Gore`) |
+
+- The server validates every cast: known spell, living caster, not already casting, `CombatState` idle, cooldown, request gap, target alive and in range. A hit or any combat action breaks the cast. Healing goes through `Humanoid.Health` and `LimbService.treat`.
+- A new spell is a row in `SpellData.Spells` plus a look in `SpellData.Fx`; it then shows in the F2 menu (Tools tab) by itself. Until talents exist, `SpellData.KnownByAll` says who may cast.
+- Effects are pooled (ObjectPool), skipped beyond `Fx.MaxDistance` from the camera, capped at `Fx.MaxActive`, and scaled by the `Quality` attribute. Level 0 keeps the ring, the charge orb and the bone and muscle layers.
+- Own particle images: `roblox/assets/vfx` (glow, spark). Put their ids in `SpellData.Fx.Textures` and `GrassSystem` `CFG.Motes.Texture` once uploaded; until then Roblox's built-in sparkle is used.
+- Installer: `roblox/install/install_effects.lua`, built by `build_install_effects.py`.
 
 ## Admin menu (F2) — every new thing must be spawnable
 
@@ -96,5 +124,6 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
   - Horses: `HorseData.Breeds`, `HorseData.Rarity`, `HorseData.Iconic` (boss mounts: `source`/`bossName`).
   - Currencies: Gold (CraftService), Silver Marks (`ServerStorage.StableAdmin`), Path Coins (`ItemData.Items.PathCoin`).
   - Pets: `ReplicatedStorage.PetData` + `ServerStorage.GrantPet` hook, when pets exist.
+  - Spells: every id in `SpellData.Order` gets a Cast row in the Tools tab (`CastSpell "<id>"`); `BreakLimbs` is there for testing healing.
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
