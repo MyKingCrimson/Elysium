@@ -159,6 +159,12 @@ function A.run(opts)
 				if m.edge > CFG.Audit.EdgeTolerance then
 					issue(name, ("%s: the edge trails the cut by %.0f deg"):format(move.id, m.edge), "re-key the wrist of the strike pose")
 				end
+				if clip.kind ~= "air" and (clip.src == nil or clip.src == "R" or clip.src == "L") then
+					local under = -CFG.Keying.FloorDepth - Clips.lowest(clip, def)
+					if under > CFG.Audit.FloorTolerance then
+						issue(name, ("%s: the point sinks %.1f studs into the ground"):format(move.id, under), "raise the strike and follow-through poses")
+					end
+				end
 				if m.thrust > CFG.Audit.ThrustTolerance then
 					issue(name, ("%s: the point strays %.0f deg from the thrust path"):format(move.id, m.thrust), "re-key the strike pose")
 				end

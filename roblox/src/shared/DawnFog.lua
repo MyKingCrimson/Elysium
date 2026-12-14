@@ -4,7 +4,7 @@
 --
 -- Around dawn (CFG.Curve, game hours) a low fog lies over the ground:
 --   * distance haze: it adds to the Atmosphere through SkySystem.setContribution
---     (density, haze, a lower offset so it sits close, a cool dawn colour);
+--     (density, haze, a lower offset so it sits close, the fog tint);
 --   * ground layer: a small pool of invisible box parts around the player,
 --     each with two ParticleEmitters of big, slow, soft particles: flat sheets
 --     lying on the ground and wide squashed puffs no higher than the waist.
@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local Fog = {}
 
@@ -43,8 +44,8 @@ local CFG = {
 	WaterRadius = 45,
 	WaterFolders = { { "ElysiumMap", "Water" } }, -- parts that count as water
 	Texture = "rbxasset://textures/particles/smoke_main.dds",
-	DawnColor = Color3.fromRGB(206, 214, 232),
-	DayColor = Color3.fromRGB(226, 228, 232),
+	DawnColor = Theme.Sky.Fog.Dawn, -- fog is always the fog tint
+	DayColor = Theme.Sky.Fog.Day,
 	-- atmosphere added at full fog
 	Atmo = { Density = 0.16, Haze = 1.8, Offset = -0.09, Glare = -0.15, Weight = 0.55 },
 }

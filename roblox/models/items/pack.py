@@ -1,0 +1,81 @@
+"""Packs several item models into one FBX with their baked maps embedded.
+
+Purpose: Studio's 3D importer takes one file per dialog; a pack brings in many
+models at once, each mesh as a MeshPart with its SurfaceAppearance.
+Dependencies: forge.py and the model modules. Public API: command line only.
+Usage: python pack.py <out.fbx> <work-dir> module[:Name,Name] [module ...]
+"""
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+
+import bpy
+import bmesh  # noqa: E402  (needs bpy loaded first)
+
+sys.path.insert(0, str(Path(__file__).parent))
+import forge  # noqa: E402
+
+STUDIO_SCALE = 0.01  # Studio reads one FBX unit as 100 studs
+
+
+def mirror(objects: list) -> None:
+    """Flips meshes across X for the left side of the body. A MeshPart cannot
+    be mirrored in the game, so the left limb needs geometry of its own."""
+    for obj in objects:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        for v in bm.verts:
+            v.co.x = -v.co.x
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+
+
+def left_copy(objects: list, name: str) -> list:
+    copies = []
+    for obj in objects:
+        copy = obj.copy()
+        copy.data = obj.data.copy()
+        copy.name = copy.data.name = name + "L" + obj.name[len(name):]
+        bpy.context.scene.collection.objects.link(copy)
+        copies.append(copy)
+    mirror(copies)
+    return copies
+
+
+def main() -> None:
+    target, work = Path(sys.argv[1]), Path(sys.argv[2])
+    work.mkdir(parents=True, exist_ok=True)
+    forge.reset()
+    packed = []
+    for spec in sys.argv[3:]:
+        module_name, _, only = spec.partition(":")
+        module = importlib.import_module(module_name)
+        for name in (only.split(",") if only else list(module.ITEMS)):
+            item = forge.finish(name, module.ITEMS[name]())
+            maps = forge.bake(item, work, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
+            objects = forge.split_meshes(item)
+            forge.baked_material(objects, maps, tint=None)
+            for obj in objects:
+                obj.parent = None
+                obj.location = (0, 300 + 20 * len(packed), 0)  # away from the next bake; reset before export
+            packed.append(objects)
+            if name in getattr(module, "LEFT_ONLY", ()):
+                mirror(objects)
+            elif name in getattr(module, "MIRRORED", ()):
+                packed.append(left_copy(objects, name))
+    bpy.ops.object.select_all(action="DESELECT")
+    for objects in packed:
+        for obj in objects:
+            obj.location = (0, 0, 0)
+            obj.select_set(True)
+    bpy.ops.export_scene.fbx(filepath=str(target), use_selection=True, mesh_smooth_type="FACE", bake_space_transform=True,
+                             add_leaf_bones=False, path_mode="COPY", embed_textures=True,
+                             global_scale=STUDIO_SCALE)
+    print(f"{target.name}: {sum(len(o) for o in packed)} meshes from {len(packed)} models")
+
+
+if __name__ == "__main__":
+    main()

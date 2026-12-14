@@ -57,6 +57,8 @@ local CFG = {
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
 	WindFull = 16, -- workspace.GlobalWind speed (studs/s) that counts as a full wind
 	WindMax = 2.0, -- strongest wind multiplier (storms bend the grass far over)
+	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
+	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
 	FlowerSize = 0.42,
 	FlowerColors = {
@@ -251,14 +253,46 @@ local sin, max, exp, sqrt, noise = math.sin, math.max, math.exp, math.sqrt, math
 local fromAxisAngle = CFrame.fromAxisAngle
 local UP = Vector3.yAxis
 
+-- The shared wind field (ReplicatedStorage.WindField), when the weather system
+-- is installed: it gives every spot its own wind, so gusts cross the grass as
+-- moving fronts. Without it the grass falls back to workspace.GlobalWind.
+local WindField
+local function windField()
+	if WindField == nil then
+		local m = ReplicatedStorage:FindFirstChild("WindField")
+		local ok, mod = pcall(function() return m and require(m) end)
+		WindField = ok and mod or false
+	end
+	return WindField
+end
+
+local function strengthOf(speed)
+	return math.clamp(speed / CFG.WindFull, CFG.WindMin, CFG.WindMax)
+end
+
+-- Wind strength at a chunk: at its upwind and downwind edges, so blades in
+-- between can be blended and a front moves smoothly through the chunk.
+local function chunkWind(data, ws, wx, wz)
+	local F = windField()
+	if not F then return ws, ws end
+	local h = CFG.ChunkSize / 2
+	return strengthOf(F.at(data.x - wx * h, data.z - wz * h)), strengthOf(F.at(data.x + wx * h, data.z + wz * h))
+end
+
 local function windVector()
+	local F = windField()
+	if F then
+		local here = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or Vector3.zero
+		local dx, dz = F.direction()
+		return strengthOf(F.at(here.X, here.Z)), dx, dz
+	end
 	local w = workspace.GlobalWind
 	if w.Magnitude < 0.05 then w = CFG.Wind end
 	local flat = Vector3.new(w.X, 0, w.Z)
 	local speed = flat.Magnitude
 	if speed < 1e-3 then return 1, 0, 0 end
 	-- strength: 1 at CFG.WindFull studs/s (WeatherFX sets GlobalWind from the weather)
-	local strength = math.clamp(speed / CFG.WindFull, 0.2, CFG.WindMax)
+	local strength = strengthOf(speed)
 	return strength, flat.X / speed, flat.Z / speed
 end
 
@@ -343,7 +377,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	for i = 1, nb do
 		parts[i].Parent = folder
 	end
-	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = 0 }
+	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = count % 8 }
 end
 
 local function hideChunk(k)
@@ -486,9 +520,13 @@ local function step(dt)
 	-- 3. animate
 	gatherPushers(here, Q.Anim2 + 8)
 	local t = now
-	local sway = CFG.WindSway * RAD * ws
-	local gustA = CFG.GustStrength * RAD * ws
-	local speed = CFG.WindSpeed * (0.6 + 0.4 * ws)
+	-- per unit of wind strength; each chunk scales these by its own wind
+	local sway = CFG.WindSway * RAD
+	local gustA = CFG.GustStrength * RAD
+	-- a fixed ripple speed: scaling it by the wind made every blade's phase jump
+	-- whenever the wind changed, which read as random twitching
+	local speed = CFG.WindSpeed
+	local size16 = 1 / CFG.ChunkSize
 	local drift = t * CFG.GustSpeed
 	local gs = CFG.GustScale
 	local wave = CFG.WindWave
@@ -505,13 +543,18 @@ local function step(dt)
 			local d = sqrt(dx * dx + dz * dz)
 			local rate = d < Q.Anim and 1 or (d < Q.Anim2 and 2 or 0)
 			if rate == 0 then
-				if not ch.settled then
-					-- left the animated ring: come to rest once
+				-- far chunks: no ripple, but they still lean with the wind that is
+				-- over them, a few chunks per frame, so you see a gust coming
+				ch.skip += 1
+				if not ch.settled or ch.skip >= CFG.FarFrames then
+					ch.skip = 0
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local wl = (wa + wb) / 2
 					for i = 1, count do
 						local b = data[i]
 						b.push = 0
 						n += 1
-						local cf = restCFrame(b, ws, wx, wz)
+						local cf = restCFrame(b, wl, wx, wz)
 						movedParts[n] = b.part
 						movedCFrames[n] = cf
 						if b.fpart then
@@ -530,6 +573,8 @@ local function step(dt)
 					local cdt = dt * rate
 					local inC = rate == 1 and inK or (1 - exp(-CFG.PushIn * cdt))
 					local outC = 1 - exp(-CFG.PushOut * cdt)
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
 					local near = nil
 					local half = size * 0.75
@@ -545,11 +590,15 @@ local function step(dt)
 						local bp = b.pos
 						-- wind: steady lean + travelling sway + rolling gusts
 						local along = bp.X * wx + bp.Z * wz
-						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 + along * wave)
+						-- minus: the ripple runs downwind (it used to run into the wind)
+						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 - along * wave)
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
-						local lean = sway * s + gustA * max(0, g * 1.6)
+						-- this blade's wind: between the chunk's upwind and downwind edges
+						local fr = (along - alongMid) * size16 + 0.5
+						local wl = wa + (wb - wa) * (fr < 0 and 0 or (fr > 1 and 1 or fr))
+						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
 						-- flutter: a small fast wobble across the wind
-						local flutter = sin(t * 6.3 + b.phase) * 0.05 * ws
+						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
 						-- feet

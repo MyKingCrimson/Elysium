@@ -108,7 +108,8 @@ end
 -- Window
 ---------------------------------------------------------------------------
 local W, H = 1500, 860
-local win = UI.panel({ Name = "RecipeBook", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Visible = false, Parent = root })
+-- docked to the left edge like every other menu; the world stays visible beside it
+local win = UI.panel({ Name = "RecipeBook", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(W, H), Visible = false, Parent = root })
 UI.padding(win, 16, 20)
 local title = UI.text("Title", "Workbench", { Size = UDim2.new(0, 520, 0, 44), Parent = win })
 local sub = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 46), Size = UDim2.new(0, 520, 0, 16), Parent = win })
