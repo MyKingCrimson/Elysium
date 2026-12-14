@@ -125,7 +125,7 @@ script("ModuleScript", RS, "ClothShapeData", [==[--!strict
 
 return {
 	Cape = { PinMid = Vector3.new(0.0000, 0.7000, 0.6000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.680, Length = 3.372 },
-	CoatSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 9, Rows = 5, Width = 1.046, Length = 2.245 },
+	CoatSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 9, Rows = 5, Width = 1.046, Length = 2.257 },
 	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
 	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
 }

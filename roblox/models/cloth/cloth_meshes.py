@@ -39,7 +39,7 @@ def skirt_points():
     grid = []
     for row in range(rows):
         t = row / (rows - 1)
-        half_w, half_d = 1.06 * (1 + 0.16 * t), 0.60 * (1 + 0.22 * t)
+        half_w, half_d = 1.06 * (1 + 0.26 * t), 0.60 * (1 + 0.40 * t)  # flares like a greatcoat, most to the back
         ring = []
         for col in range(cols):
             # from just right of the front centre, round the back, to just left of it
@@ -68,7 +68,7 @@ KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points,
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2)}
 
 
-def paint_map(path: Path, hem: bool = True) -> None:
+def paint_map(path: Path, hem: bool = True, coat: bool = False) -> None:
     """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
     w, h = MAP
     rng = np.random.default_rng(5)
@@ -85,6 +85,26 @@ def paint_map(path: Path, hem: bool = True) -> None:
         d.line([(x, h - 20 + (5 if (x // 10) % 2 else 0)) for x in range(0, w + 10, 10)], fill=(84, 78, 72), width=2)
     d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
     d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
+    if coat:
+        # u runs from the right front edge, round the back, to the left front edge
+        seam, facing, button = (84, 78, 72), (196, 191, 182), (120, 104, 78)
+        band = int(w * 0.07)
+        for x0, x1, stitch in ((0, band, band), (w - band, w, w - band)):
+            d.rectangle([x0, 18, x1, h], fill=facing)
+            d.line([stitch, 18, stitch, h], fill=seam, width=3)
+        for k in range(4):  # a button row down the right facing, holes down the left
+            y = 60 + k * int((h - 150) / 3)
+            d.ellipse([band // 2 - 5, y - 5, band // 2 + 5, y + 5], fill=button, outline=seam, width=2)
+            d.line([w - band // 2 - 5, y, w - band // 2 + 5, y], fill=seam, width=3)
+        for u in (0.25, 0.75):  # side seams with a line of top stitching
+            x = int(w * u)
+            d.line([x, 18, x, h], fill=seam, width=3)
+            d.line([(x + 7, y) for y in range(24, h, 8)][::1], fill=(150, 144, 136), width=1)
+        centre = w // 2  # the riding vent up the back
+        d.polygon([(centre - 2, int(h * 0.38)), (centre + 2, int(h * 0.38)), (centre + 9, h), (centre - 9, h)], fill=(58, 54, 50))
+        d.line([centre - 12, int(h * 0.38), centre + 12, int(h * 0.38)], fill=seam, width=3)
+        d.rectangle([0, 18, w, 44], fill=(150, 144, 136))  # the belt line the skirt hangs from
+        d.line([0, 44, w, 44], fill=seam, width=3)
     rgb = np.asarray(image.filter(ImageFilter.GaussianBlur(1.2))).astype(float)
     v = np.linspace(0, 1, h)[:, None]
     crest = np.clip(1 - np.abs(noise(12, 400)) * 3, 0, 1) ** 2
@@ -128,7 +148,7 @@ def build(kind: str, out: Path) -> dict:
     bpy.context.scene.collection.objects.link(obj)
 
     map_path = out / f"{kind}_Color.png"
-    paint_map(map_path)
+    paint_map(map_path, coat=(kind == "CoatSkirt"))
     mat = bpy.data.materials.new(kind)
     mat.use_nodes = True
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")

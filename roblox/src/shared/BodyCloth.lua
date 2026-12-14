@@ -99,6 +99,11 @@ BodyCloth.CFG = {
 	Quilted = { Underarmor = "QuiltedShirt" } :: { [string]: string },
 	CoatSlot = "Chest", -- a chestpiece with look.coat and look.sheet is drawn on the body,
 	CoatLayer = "Underarmor", -- through the shirt layer, over whatever underarmour is worn
+	-- Worn when a drawn slot is empty, so no body is bare under strapped-on armour (owner's rule: underarmour is always the base).
+	Base = {
+		Underarmor = { sheet = "LinenShirt", color = Color3.fromRGB(196, 184, 160) },
+		Pants = { sheet = "ClothTrousers", color = Color3.fromRGB(92, 80, 66) },
+	} :: { [string]: { sheet: string, color: Color3 } },
 	NoTint = Color3.new(1, 1, 1),
 	AssetPrefix = "rbxassetid://",
 }
@@ -134,10 +139,15 @@ function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 	for slotType, layer in pairs(CFG.Layers) do
 		local def = EQ.itemAt(equipment, slotType) :: ItemDef?
 		local sheet = BodyCloth.sheetFor(slotType, def)
-		setLayer(char, layer, sheet, def and def.look and def.look.color)
+		local tint = def and def.look and def.look.color
+		local base = CFG.Base[slotType]
+		if not def and base and (CFG.Sheets[base.sheet] or 0) ~= 0 then
+			sheet, tint = base.sheet, base.color
+		end
+		setLayer(char, layer, sheet, tint)
 		local look = def and def.look
 		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
-		if sheet and not overlay then drawn[slotType] = true end
+		if def and sheet and not overlay then drawn[slotType] = true end
 	end
 	-- A coat is a chestpiece drawn in place of the underarmour it covers; its skirt is ClothWear's.
 	local coat = EQ.itemAt(equipment, CFG.CoatSlot) :: ItemDef?
