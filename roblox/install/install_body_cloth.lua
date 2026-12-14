@@ -490,7 +490,11 @@ end
 local function patch(script, label, find, replace)
 	if not script then note(label .. ": SCRIPT MISSING") return end
 	local source = script.Source
-	if string.find(source, replace, 1, true) then note(label .. ": already patched") return end
+	local lastLine = string.match(replace, "([^\n]+)\n?$")
+	if string.find(source, replace, 1, true) or (lastLine and lastLine ~= string.match(find, "([^\n]+)\n?$") and string.find(source, lastLine, 1, true)) then
+		note(label .. ": already patched") -- another installer may have put its lines between ours, so the last line is proof enough
+		return
+	end
 	local a, b = string.find(source, find, 1, true)
 	if not a then note(label .. ": ANCHOR NOT FOUND, left alone") return end
 	script.Source = string.sub(source, 1, a - 1) .. replace .. string.sub(source, b + 1)
