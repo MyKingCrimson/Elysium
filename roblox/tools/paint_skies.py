@@ -74,30 +74,69 @@ def L(base, height, cover, width, far, anvil=0.0, bump=0.35, alpha=1.0, seed=0):
 
 
 SEA = L(-0.06, 0.13, 0.97, 9, 0.6, bump=0.45, seed=1)
-SKIES = {
-    # name: Zenith, Mid, Horizon sky colours; Shadow, Body, Lit cloud colours; Haze; layers; extras
-    "ClearDawn": dict(Sky=("#5B4A9E", "#B98AC8", "#FFC9A8"), Cloud=("#6A4F96", "#E79AA6", "#FFD9B8"), Haze="#E7B4C4",
-                      Layers=[SEA, L(0.0, 0.3, 0.45, 5, 0.35, seed=2), L(-0.03, 0.7, 0.4, 3, 0.08, seed=3)], Wisp=0.55),
-    "ClearDay": dict(Sky=("#2F6F9E", "#5FB3C4", "#C9B8E6"), Cloud=("#8A7FC0", "#E8DCF2", "#FFF6EA"), Haze="#C9BDE8",
-                     Layers=[SEA, L(0.0, 0.28, 0.42, 6, 0.4, seed=4), L(-0.03, 0.6, 0.35, 3, 0.08, seed=5)], Wisp=0.4),
-    "ClearDusk": dict(Sky=("#3B2A78", "#A2408E", "#FF8A66"), Cloud=("#4A2E78", "#D8527A", "#FFA070"), Haze="#C7578C",
-                      Layers=[SEA, L(0.0, 0.32, 0.45, 5, 0.35, seed=6), L(-0.03, 0.75, 0.4, 3, 0.08, seed=7)], Wisp=0.6),
-    "ClearNight": dict(Sky=("#0B0A26", "#1D1650", "#3A2A70"), Cloud=("#0F0D2C", "#2A2260", "#5A50A0"), Haze="#33276A",
-                       Layers=[SEA, L(0.02, 0.16, 0.25, 6, 0.4, seed=8)], Wisp=0.25, Nebula=0.5),
-    "CloudyDay": dict(Sky=("#3A78A8", "#78B8D0", "#CFC2EA"), Cloud=("#7C74B8", "#DCD2F0", "#FFFAF2"), Haze="#C4BAE4",
-                      Layers=[SEA, L(0.0, 0.3, 0.7, 5, 0.4, seed=9), L(-0.03, 0.7, 0.5, 2.0, 0.06, seed=10)], Wisp=0.5),
-    "CloudyDusk": dict(Sky=("#35266E", "#8A3C8C", "#F08060"), Cloud=("#3A245E", "#8E4A90", "#FF9A58"), Haze="#A04C8A",
-                       Layers=[SEA, L(0.0, 0.32, 0.7, 5, 0.4, seed=11), L(-0.03, 0.75, 0.5, 2.0, 0.06, seed=12)], Wisp=0.5),
-    "OvercastDay": dict(Sky=("#6E6690", "#8A82A8", "#A9A0C0"), Cloud=("#4E4870", "#8C84AC", "#C6BEDC"), Haze="#9C94B8",
-                        Layers=[SEA, L(0.0, 0.25, 0.9, 6, 0.45, seed=13)], Wisp=0.2, Sheet=0.95),
-    "RainDay": dict(Sky=("#4A4470", "#5E5884", "#7A7498"), Cloud=("#2E2A50", "#5A5482", "#8E88B0"), Haze="#6E6890",
-                    Layers=[SEA, L(0.0, 0.3, 0.95, 5, 0.4, seed=14)], Wisp=0.0, Sheet=1.0, Veils=0.8),
-    "StormDay": dict(Sky=("#141026", "#241C40", "#3A3058"), Cloud=("#0C0A1C", "#2A2248", "#5A5080"), Haze="#2E2648",
-                     Layers=[SEA, L(0.0, 0.4, 0.9, 4, 0.3, anvil=0.5, seed=15), L(-0.03, 0.9, 0.6, 1.8, 0.05, anvil=0.9, seed=16)],
-                     Wisp=0.0, Sheet=1.0, Veils=0.5),
-    "FogDay": dict(Sky=("#B8AED4", "#C8BEDC", "#D6CCE2"), Cloud=("#A89EC8", "#CEC4E0", "#E8E0F0"), Haze="#D2C8E0",
-                   Layers=[L(-0.05, 0.3, 0.8, 4, 0.8, seed=17)], Wisp=0.3, Murk=0.75),
+# Cloud structure per weather. The same shapes serve every time of day, so a
+# change of hour is a pure change of colour and never moves a cloud.
+WEATHER = {
+    "Clear": dict(Seed=1, Layers=[SEA, L(0.0, 0.28, 0.42, 6, 0.4, seed=4), L(-0.03, 0.6, 0.32, 3, 0.08, seed=5)], Wisp=0.5),
+    "Cloudy": dict(Seed=2, Layers=[SEA, L(0.0, 0.32, 0.7, 5, 0.4, seed=9), L(-0.03, 0.75, 0.5, 2.0, 0.06, seed=10)], Wisp=0.5),
+    "Overcast": dict(Seed=3, Layers=[SEA, L(0.0, 0.25, 0.9, 6, 0.45, seed=13)], Sheet=0.95),
+    "Rain": dict(Seed=4, Layers=[SEA, L(0.0, 0.3, 0.95, 5, 0.4, seed=14)], Sheet=1.0, Veils=0.8),
+    "Storm": dict(Seed=5, Layers=[SEA, L(0.0, 0.4, 0.9, 4, 0.3, anvil=0.5, seed=15), L(-0.03, 0.9, 0.6, 1.8, 0.05, anvil=0.9, seed=16)],
+                  Sheet=1.0, Veils=0.5),
+    "Fog": dict(Seed=6, Layers=[L(-0.05, 0.3, 0.8, 4, 0.72, seed=17), L(-0.05, 0.55, 0.5, 2.5, 0.6, seed=18)], Wisp=0.35, Murk=0.5),
 }
+# Colours per weather and time: sky zenith, mid, horizon; cloud shadow, body,
+# lit; haze; then an optional glow band on the horizon under a closed sky.
+COLOURS = {
+    "ClearDawn": "5B4A9E B98AC8 FFC9A8 6A4F96 E79AA6 FFD9B8 E7B4C4",
+    "ClearDay": "2F6F9E 5FB3C4 C9B8E6 8A7FC0 E8DCF2 FFF6EA C9BDE8",
+    "ClearDusk": "3B2A78 A2408E FF8A66 4A2E78 D8527A FFA070 C7578C",
+    "ClearNight": "0B0A26 1D1650 3A2A70 141036 3A3078 8478C8 33276A",
+    "CloudyDawn": "6658A8 A890CC F0C0B0 6E5A9E B8A0D8 FFD0B0 C8A8D0",
+    "CloudyDay": "3A78A8 78B8D0 CFC2EA 7C74B8 DCD2F0 FFFAF2 C4BAE4",
+    "CloudyDusk": "35266E 8A3C8C F08060 3A245E 8E4A90 FF9A58 A04C8A",
+    "CloudyNight": "0C0B28 1A1648 2E2660 0E0C2A 2C2860 B8B4E8 2A2258",
+    "OvercastDawn": "9A8CB8 B8A6C8 E0C0C8 7A6C9C B09CC0 E6D0DC C8B0C8 F4D4C4",
+    "OvercastDay": "6E6690 8A82A8 A9A0C0 4E4870 8C84AC C6BEDC 9C94B8",
+    "OvercastDusk": "3A2848 5A3860 C0603C 2E2040 5E4068 9A6078 7A4860 D0683C",
+    "OvercastNight": "08060E 120C1C 1E1428 06050C 160F22 2A1E38 1A1226",
+    "RainDawn": "5A5478 77708F 9A90A8 3C3660 6C6690 A098B8 857E9E",
+    "RainDay": "4A4470 5E5884 7A7498 2E2A50 5A5482 8E88B0 6E6890",
+    "RainDusk": "2C1E44 4A2C58 7A3840 22183A 4C3060 8A3C48 5A3050 8A3C40",
+    "RainNight": "080820 10103A 1C1A4C 060618 14143C 2C2A60 181844",
+    "StormDawn": "16122A 2A2244 A8A848 0E0C1E 2C2648 5E5880 3A3848 B0B048",
+    "StormDay": "141026 241C40 3A3058 0C0A1C 2A2248 5A5080 2E2648",
+    "StormDusk": "120A1E 2A1230 D0481C 0A0614 2A1430 7A3028 4A2030 D8501C",
+    "StormNight": "030308 07060F 0E0C1A 020206 0A0814 1A1630 0A0812",
+    "FogDawn": "D0C4E4 DCD0E8 E8DCEC C0B4DC DCD2EA F2ECF6 E4DAEC",
+    "FogDay": "B8AED4 C8BEDC D6CCE2 A89EC8 CEC4E0 E8E0F0 D2C8E0",
+    "FogDusk": "B88CA0 D8A090 F0B890 A07898 D8A098 F4C8A0 E0A898",
+    "FogNight": "1C1C48 26265A 303068 181840 2C2C60 44447C 2A2A5C",
+    # events: name = structure it borrows, colours
+    "BlueHour": "14204E 2A4A8C 5A78C0 1A2050 3A4A90 A8D0FF 4A60A8",
+    "FullMoon": "10103A 2A2668 4A4490 1A1848 5450A0 C8C4F0 443E88",
+    "Lightning": "2A2448 4A4070 6A6090 1A1630 6A64A0 E8E4FF 4A4470",
+}
+EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm"}
+TIMES = ("Dawn", "Day", "Dusk", "Night")
+
+
+def build_skies():
+    skies = {}
+    for name, cols in COLOURS.items():
+        c = cols.split()
+        weather = EVENT_WEATHER.get(name) or next(w for w in WEATHER if name.startswith(w))
+        look = dict(WEATHER[weather], Sky=c[0:3], Cloud=c[3:6], Haze=c[6])
+        if len(c) > 7:
+            look["Band"] = c[7]
+        if name in ("ClearNight", "FullMoon", "FogNight"):
+            look["Nebula"] = 0.5 if name != "FogNight" else 0.0
+            look["Wisp"] = 0.3
+        skies[name] = look
+    return skies
+
+
+SKIES = build_skies()
 
 
 def sky_gradient(el, d, look, grid):
@@ -113,7 +152,7 @@ def sky_gradient(el, d, look, grid):
 def wisps(d, grid):
     """High cirrus on a ceiling plane, combed along one direction."""
     y = np.maximum(d[..., 1], 0) + 0.12
-    p = np.stack((d[..., 0] / y * 0.55, np.zeros_like(y), d[..., 2] / y * 1.9), -1)
+    p = np.stack((d[..., 0] / y * 0.8, np.zeros_like(y), d[..., 2] / y * 1.5), -1)
     warp = fbm(p, 0.6, grid, 3)
     p = p + (warp[..., None] - 0.5) * 1.4
     n = fbm(p, 1.1, grid, 6)
@@ -156,7 +195,7 @@ def cumulus(d, az, el, layer, grids):
 
 def paint(d, look):
     d = d.astype(np.float32)
-    grids = [lattice(look["Layers"][0]["Seed"] * 7 + k) for k in range(6)]
+    grids = [lattice(look["Seed"] * 7 + k) for k in range(6)]
     az = np.arctan2(d[..., 0], -d[..., 2])
     el = np.arcsin(np.clip(d[..., 1], -1, 1)) - HORIZON
     shadow, body, lit = (rgb(c) for c in look["Cloud"])
@@ -174,12 +213,15 @@ def paint(d, look):
         up = smooth(-0.02, 0.2, el)
         img = mix(img, mix(haze, ceil, smooth(0.0, 0.5, el)), up * look["Sheet"])
 
+    if look.get("Band"):
+        img = mix(img, rgb(look["Band"]), np.exp(-np.maximum(el, 0) / 0.05) * 0.9)
+
     if look.get("Wisp"):
         w = wisps(d, grids[3]) * look["Wisp"]
         img = mix(img, mix(body, lit, smooth(0.2, 0.9, w)), w)
 
     # violet haze on the horizon, behind the clouds
-    img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * 0.75)
+    img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") else 0.75))
 
     for layer in look["Layers"]:
         a, light, edge = cumulus(d, az, el, layer, grids)
@@ -212,7 +254,7 @@ def main():
     mode, target = args[0], args[1]
     names = args[2:] or list(SKIES)
     if mode == "--sheet":
-        w, h, cols = 640, 360, 2
+        w, h, cols = 480, 270, 4
         rows = (len(names) + cols - 1) // cols
         sheet_img = Image.new("RGB", (cols * w, rows * h))
         for i, name in enumerate(names):
