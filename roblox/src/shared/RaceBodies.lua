@@ -45,8 +45,8 @@ RaceBodies.CFG = {
 	DarkenBy = 0.22,
 	TipLighten = 0.6,
 	MetalChannels = { gold = true, iron = true },
-	-- face styles: a new character's chance to roll a rare face instead of the one picked (Gakuran-style)
-	RareFaceChance = 0.01,
+	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
+	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
 	FaceImagePrefix = "Face_", -- shared face style images are named Face_<style id>_<layer name>
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
@@ -61,7 +61,8 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 -- Races: the generated data, plus the old fields callers read (scale, skins, build, eyes)
 ---------------------------------------------------------------------------
-RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, rare? }, in menu order
+RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, eyes?, share? }
+RaceBodies.GradeWeights = DATA.GradeWeights :: { [string]: number } -- roll weight per grade
 RaceBodies.Races = {} :: { [string]: any }
 for id, r in pairs(DATA.Races) do
 	local view = table.clone(r)
@@ -91,7 +92,7 @@ end
 ---------------------------------------------------------------------------
 -- Look: what the player chose, saved on the character. Ids and numbers only.
 --   skin, eye, brow, mark, part: palette indices (1 = default)
---   face: face style index into FaceStyles (a rare one only when the server rolled it)
+--   face: face style index into FaceStyles; only the server sets it (rollFace)
 --   marks: false hides the markings; body: body type index
 --   parts: shape index per race-part slot (0 = off, only for optional slots)
 --   hideHair: helmet rule override (EquipmentService)
@@ -109,13 +110,12 @@ local function defaultFace(r: any): number
 	return 1
 end
 
--- allowRare: true for looks the server stored itself; a client's pick of a rare face falls back
--- to the people's default face.
-function RaceBodies.cleanLook(raceId: string?, look: any, allowRare: boolean?): any
+-- trusted: true for looks the server stored or rolled itself. A client's face is never trusted:
+-- it becomes the people's default face, and the server puts its own roll in afterwards.
+function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): any
 	local r = RaceBodies.get(raceId)
 	local raw = type(look) == "table" and look or {}
-	local face = index(raw.face, #RaceBodies.FaceStyles, defaultFace(r))
-	if RaceBodies.FaceStyles[face].rare and not allowRare then face = defaultFace(r) end
+	local face = trusted and index(raw.face, #RaceBodies.FaceStyles, defaultFace(r)) or defaultFace(r)
 	local out: any = {
 		face = face,
 		skin = index(raw.skin, #r.skins, 1),
@@ -135,17 +135,25 @@ function RaceBodies.cleanLook(raceId: string?, look: any, allowRare: boolean?): 
 	return out
 end
 
--- Server only, once when a character is made: with CFG.RareFaceChance the picked face is
--- replaced by a random rare face. rng: a Random (tests pass their own).
-function RaceBodies.rollFace(look: any, rng: Random?): any
+-- Server only: roll a face style. Each grade has a weight (GradeWeights), split evenly between
+-- the styles of that grade. rng: a Random (tests pass their own). Returns a FaceStyles index.
+function RaceBodies.rollFace(rng: Random?): number
 	local roll = rng or Random.new()
-	if roll:NextNumber() >= CFG.RareFaceChance then return look end
-	local rare = {}
+	local total = 0
+	local byGrade: { [string]: { number } } = {}
 	for i, st in ipairs(RaceBodies.FaceStyles) do
-		if st.rare then table.insert(rare, i) end
+		if not byGrade[st.grade] then
+			byGrade[st.grade] = {}
+			total += RaceBodies.GradeWeights[st.grade] or 0
+		end
+		table.insert(byGrade[st.grade], i)
 	end
-	if #rare > 0 then look.face = rare[roll:NextInteger(1, #rare)] end
-	return look
+	local at = roll:NextNumber() * total
+	for grade, list in pairs(byGrade) do
+		at -= RaceBodies.GradeWeights[grade] or 0
+		if at < 0 then return list[roll:NextInteger(1, #list)] end
+	end
+	return 1
 end
 
 ---------------------------------------------------------------------------
@@ -154,7 +162,7 @@ end
 ---------------------------------------------------------------------------
 function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): HumanoidDescription
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	local bt = CFG.BodyTypes[l.body]
 	local d = Instance.new("HumanoidDescription")
@@ -251,23 +259,35 @@ local function layerColor(r: any, l: any, tint: string?): Color3
 	return Color3.new(1, 1, 1)
 end
 
--- the image name of a layer: a face style layer names the shared image of the chosen style
+-- the image name of a layer: a face style layer names the shared image of the chosen style.
+-- Special eyes replace the people's pupil; brows and mouth may be the base style's (share).
 local function imageName(f: any, l: any): string
 	if not f.style then return f.name end
-	return CFG.FaceImagePrefix .. RaceBodies.FaceStyles[l.face].id .. "_" .. f.name
+	local st = RaceBodies.FaceStyles[l.face]
+	local name = f.name
+	if st.eyes and f.layer == "Iris" then name = "Iris_" .. st.eyes end
+	if st.eyes and f.layer == "Whites" then name = "Whites" end
+	local id = (st.share and (f.layer == "Brows" or f.layer == "Mouth")) and st.share or st.id
+	return CFG.FaceImagePrefix .. id .. "_" .. name
+end
+
+-- the layers a look shows: eye whites of a people without them only come with special eyes
+local function shown(f: any, l: any): boolean
+	if f.eyesOnly and not RaceBodies.FaceStyles[l.face].eyes then return false end
+	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
+	return not (isMark and l.marks == false)
 end
 
 local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
-		if (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
+		if shown(f, l) and (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
 
 local function faceDecals(head: BasePart, r: any, l: any)
 	for _, f in ipairs(r.faces) do
-		local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
-		if not (isMark and l.marks == false) then
+		if shown(f, l) then
 			local d = Instance.new("Decal")
 			d.Name = CFG.FacePrefix .. f.layer
 			d.Face = Enum.NormalId.Front
@@ -360,7 +380,7 @@ end
 
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
-	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look, rare faces included
+	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
 	local skin = RaceBodies.skinColor(raceId, l.skin)
 	for _, name in ipairs(BODY_PARTS) do
 		local p = char:FindFirstChild(name)

@@ -127,7 +127,7 @@ export function painterRace(r, opts = {}) {
   return {
     id: r.id, style, mouth: r.mouth, lip: r.lip, blush: r.blush, blushA: r.blushA,
     skin: pick(r.skins, opts.skin ?? r.look.skin),
-    eyes: { ...r.eyes, iris: pick(r.eyePalette, opts.eye) },
+    eyes: { ...r.eyes, pupil: style.eyes || r.eyes.pupil, iris: pick(r.eyePalette, opts.eye) },
     brow: { ...r.brow, color: pick(r.browPalette, opts.brow) },
     hair: { ...r.look.hair, color: r.markTint === 'hair' && opts.forExport ? '#e6e6e6' : pick(r.browPalette, opts.brow) },
   };

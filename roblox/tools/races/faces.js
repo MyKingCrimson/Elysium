@@ -27,6 +27,11 @@ function glowDot(c, x, y, r, col) {
   const g = c.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
   c.fillStyle = g; c.fillRect(x - r * 4, y - r * 4, r * 8, r * 8); dot(c, x, y, r, col);
 }
+function star(c, x, y, R, r0) {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r0 : R; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.closePath(); c.fillStyle = 'rgba(255,255,255,0.95)'; c.fill();
+}
 function softSpot(c, x, y, rx, ry, col, a) {
   c.save(); c.translate(x, y); c.scale(1, ry / rx);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
@@ -44,18 +49,42 @@ const INK = '#1d1512';
 //      arch, low = whole brow lowered, len, thick, lift = one brow raised {side, by}.
 // mouth: l/r = corner drop in px (negative = smile), w = width, grit = teeth showing.
 // lines: bags, crow (crow's feet), naso (cheek folds), furrow (between the brows), dimple.
-// ink: weight of the lash line. rare: only from a reroll (like Gakuran's rare faces).
-export const FACE_STYLES = [
-  { id: 'Steady', name: 'Steady', eye: {}, brow: {}, mouth: {}, lines: {} },
-  { id: 'Keen', name: 'Keen', eye: { w: 96, h: 34, tilt: 7, lid: 0.08 }, brow: { tilt: 2.5, arch: 1, low: 6, len: 1.05 }, mouth: { w: 0.9 }, lines: { furrow: 0.5 }, ink: 1.3 },
-  { id: 'Hooded', name: 'Hooded', eye: { w: 88, h: 40, lid: 0.32 }, brow: { tilt: 0.5, arch: -3, low: 4 }, mouth: { l: 3, r: 3 }, lines: { bags: 1 } },
-  { id: 'Bright', name: 'Bright', eye: { w: 84, h: 54, tilt: 1 }, brow: { arch: 6, low: -10 }, mouth: { l: -5, r: -5, w: 1.05 }, lines: { dimple: 1 } },
-  { id: 'Stern', name: 'Stern', eye: { w: 88, h: 36, lid: 0.16 }, brow: { tilt: 2, arch: -6, low: 12, thick: 1.3 }, mouth: { l: 5, r: 5, w: 0.95 }, lines: { furrow: 1, naso: 1 } },
-  { id: 'Sly', name: 'Sly', eye: { w: 90, h: 38, tilt: 4, lid: 0.3 }, brow: { arch: 3, lift: { side: 1, by: 12 } }, mouth: { l: 2, r: -7 }, lines: { dimple: 0.5 } },
-  { id: 'Weary', name: 'Weary', eye: { w: 86, h: 42, tilt: -5, lid: 0.14 }, brow: { tilt: -2.5, arch: 2 }, mouth: { l: 2, r: 2 }, lines: { bags: 1.3, crow: 1, naso: 0.6 } },
-  { id: 'Gentle', name: 'Gentle', eye: { w: 86, h: 46, tilt: 2 }, brow: { arch: 5, low: -4, thick: 0.8 }, mouth: { l: -3, r: -3, w: 0.95, full: 1.15 }, lines: {}, lashes: true },
-  { id: 'Fierce', name: 'Fierce', rare: true, eye: { w: 98, h: 36, tilt: 9, lid: 0.1, lower: 0.22 }, brow: { tilt: 3, arch: 4, low: 12, thick: 1.2, len: 1.05 }, mouth: { grit: true, w: 0.95 }, lines: { furrow: 1, bags: 0.5 }, ink: 1.5, wing: true },
+// ink: weight of the lash line. grade: how rare a roll is (design system grade names).
+// eyes: a special eye of the style (pop culture eye tropes); it replaces the people's pupil.
+// share: the style whose brows and mouth images this one reuses.
+const special = (id, grade, base, eye, eyes, extra = {}) => {
+  const b = BASE.find((x) => x.id === base);
+  return { ...b, ...extra, id, name: id, grade, share: base, eye: { ...b.eye, w: (b.eye.w || 86) * 1.1, h: (b.eye.h || 44) * 1.12, ...eye }, eyes, lines: { ...b.lines, ...(extra.lines || {}) } };
+};
+const BASE = [
+  { id: 'Steady', name: 'Steady', grade: 'Common', eye: {}, brow: {}, mouth: {}, lines: {} },
+  { id: 'Keen', name: 'Keen', grade: 'Common', eye: { w: 96, h: 34, tilt: 7, lid: 0.08 }, brow: { tilt: 2.5, arch: 1, low: 6, len: 1.05 }, mouth: { w: 0.9 }, lines: { furrow: 0.5 }, ink: 1.3 },
+  { id: 'Hooded', name: 'Hooded', grade: 'Common', eye: { w: 88, h: 40, lid: 0.32 }, brow: { tilt: 0.5, arch: -3, low: 4 }, mouth: { l: 3, r: 3 }, lines: { bags: 1 } },
+  { id: 'Bright', name: 'Bright', grade: 'Common', eye: { w: 84, h: 54, tilt: 1 }, brow: { arch: 6, low: -10 }, mouth: { l: -5, r: -5, w: 1.05 }, lines: { dimple: 1 } },
+  { id: 'Stern', name: 'Stern', grade: 'Common', eye: { w: 88, h: 36, lid: 0.16 }, brow: { tilt: 2, arch: -6, low: 12, thick: 1.3 }, mouth: { l: 5, r: 5, w: 0.95 }, lines: { furrow: 1, naso: 1 } },
+  { id: 'Sly', name: 'Sly', grade: 'Common', eye: { w: 90, h: 38, tilt: 4, lid: 0.3 }, brow: { arch: 3, lift: { side: 1, by: 12 } }, mouth: { l: 2, r: -7 }, lines: { dimple: 0.5 } },
+  { id: 'Weary', name: 'Weary', grade: 'Common', eye: { w: 86, h: 42, tilt: -5, lid: 0.14 }, brow: { tilt: -2.5, arch: 2 }, mouth: { l: 2, r: 2 }, lines: { bags: 1.3, crow: 1, naso: 0.6 } },
+  { id: 'Gentle', name: 'Gentle', grade: 'Common', eye: { w: 86, h: 46, tilt: 2 }, brow: { arch: 5, low: -4, thick: 0.8 }, mouth: { l: -3, r: -3, w: 0.95, full: 1.15 }, lines: {}, lashes: true },
+  { id: 'Fierce', name: 'Fierce', grade: 'Masterwork', eye: { w: 98, h: 36, tilt: 9, lid: 0.1, lower: 0.22 }, brow: { tilt: 3, arch: 4, low: 12, thick: 1.2, len: 1.05 }, mouth: { grit: true, w: 0.95 }, lines: { furrow: 1, bags: 0.5 }, ink: 1.5, wing: true },
 ];
+// Rolled faces with special eyes, from common anime and fantasy tropes (original drawings)
+export const FACE_STYLES = [
+  ...BASE.filter((b) => b.grade === 'Common'),
+  special('Glare', 'Fine', 'Keen', { h: 32, lid: 0.12 }, 'glare'), // shadowed villain eyes
+  special('Sleepless', 'Fine', 'Hooded', {}, 'dull', { lines: { bags: 1.8 } }), // dead-eyed, no shine
+  special('Mismatched', 'Fine', 'Steady', {}, 'mismatch'), // heterochromia: one ice-blue eye
+  special('Scarred', 'Fine', 'Stern', {}, 'scar'), // a blind, scarred eye
+  special('Starstruck', 'Superior', 'Bright', { h: 56 }, 'star'), // star-shaped shine
+  special('Pinpoint', 'Superior', 'Bright', { h: 56, w: 88 }, 'pinpoint'), // tiny pupils, wide whites
+  special('Spiral', 'Superior', 'Steady', { h: 52 }, 'spiral'), // hypnotic spiral irises
+  special('Hollow', 'Superior', 'Stern', { h: 44 }, 'hollow'), // black eyes with burning rings
+  BASE.find((b) => b.id === 'Fierce'),
+  special('Eclipse', 'Masterwork', 'Keen', { h: 44, w: 100 }, 'eclipse'), // dark iris with a corona
+  special('Lotus', 'Masterwork', 'Gentle', { h: 54 }, 'lotus'), // six-petal flower pupils
+];
+// Chance of each grade when a face is rolled (split evenly between the styles of a grade)
+export const GRADE_WEIGHTS = { Common: 60, Fine: 25, Superior: 11, Masterwork: 4 };
+export const styleImageId = (st, L) => (L === 'Brows' || L === 'Mouth') && st.share ? st.share : st.id;
 export const styleOf = (id) => FACE_STYLES.find((s) => s.id === id) || FACE_STYLES[0];
 
 // The eye opening of a style, as points: the inner corner (towards the nose) sits a little
@@ -87,11 +116,30 @@ export const PUPILS = ['round', 'slit', 'goat', 'glow', 'none', 'rune'];
 
 const hasIris = (p) => p !== 'none' && p !== 'glow';
 const hasWhites = (p) => hasIris(p);
+export const SPECIAL_EYES = ['glare', 'dull', 'mismatch', 'scar', 'star', 'pinpoint', 'spiral', 'hollow', 'eclipse', 'lotus'];
 const DARK = '#1e0f0a';
 
 function eyeWhites(c, r, side) {
-  const g = eyeGeo(r, side), { x, y, w } = g;
-  if (r.eyes.pupil === 'rune' && side === -1) {
+  const g = eyeGeo(r, side), { x, y, w } = g, p = r.eyes.pupil;
+  if (p === 'hollow') {
+    c.save(); almond(c, g); c.fillStyle = '#140d0d'; c.fill(); c.restore();
+    return;
+  }
+  if (p === 'mismatch' && side === 1) {
+    // the second, undyed eye: ice blue
+    c.save(); almond(c, g); c.fillStyle = '#efe8de'; c.fill(); c.clip();
+    irisDisc(c, x - side * 3, y - 1, 20, '#9cc8de', 'round');
+    c.restore();
+    return;
+  }
+  if (p === 'scar' && side === -1) {
+    // a blind eye: milky, no pupil
+    c.save(); almond(c, g); c.fillStyle = '#e6e2da'; c.fill(); c.clip();
+    softSpot(c, x - side * 3, y - 1, 20, 20, '#a8b4b8', 0.7);
+    c.restore();
+    return;
+  }
+  if (p === 'rune' && side === -1) {
     // the Aesir rune eye: a gold Odin-Unit mark in place of the right eye
     c.save(); almond(c, g); c.clip();
     const gr = c.createRadialGradient(x, y, 2, x, y, 40); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(0.5, '#e0b85a'); gr.addColorStop(1, '#8a6d33');
@@ -127,8 +175,33 @@ function eyeIris(c, r, side, dye) {
   } else if (p === 'none') {
     const gr = c.createRadialGradient(x, y - 3, 1, x, y, 34); gr.addColorStop(0, shade(col, 0.45)); gr.addColorStop(0.6, col); gr.addColorStop(1, shade(col, -0.45));
     c.fillStyle = gr; c.fillRect(x - 60, y - 40, 120, 80);
-  } else if (p === 'rune' && side === -1) {
-    // the rune eye is in the Whites layer, which is not dyed
+  } else if ((p === 'rune' || p === 'scar') && side === -1) {
+    // drawn in the Whites layer, which is not dyed
+  } else if (p === 'mismatch' && side === 1) {
+    // the undyed second eye is in the Whites layer
+  } else if (p === 'glare') {
+    irisDisc(c, ix, iy, 16, col, 'none'); dot(c, ix, iy, 5, INK);
+  } else if (p === 'dull') {
+    dot(c, ix, iy, 19, shade(col, -0.15)); dot(c, ix, iy, 8, INK);
+  } else if (p === 'pinpoint') {
+    irisDisc(c, ix, iy, 10, col, 'none'); dot(c, ix, iy, 2.6, INK);
+  } else if (p === 'hollow') {
+    // a burning ring on black, dyed with the eye colour
+    const gr = c.createRadialGradient(ix, iy, 6, ix, iy, 24); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(0.45, col); gr.addColorStop(0.62, '#ffffff'); gr.addColorStop(0.8, col); gr.addColorStop(1, rgba(col, 0));
+    c.fillStyle = gr; c.fillRect(ix - 26, iy - 26, 52, 52); dot(c, ix, iy, 4, '#ffffff');
+  } else if (p === 'spiral') {
+    irisDisc(c, ix, iy, 23, col, 'none');
+    c.beginPath(); for (let t = 0; t < Math.PI * 6; t += 0.1) { const rr = 1.5 + t * 1.12; c.lineTo(ix + side * Math.cos(t) * rr, iy + Math.sin(t) * rr); }
+    c.lineWidth = 3.6; c.strokeStyle = INK; c.stroke();
+  } else if (p === 'eclipse') {
+    // a dark disc with a corona of the eye colour
+    const gr = c.createRadialGradient(ix, iy, 15, ix, iy, 30); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#ffffff'); gr.addColorStop(0.5, col); gr.addColorStop(1, rgba(col, 0));
+    c.fillStyle = gr; c.fillRect(ix - 32, iy - 32, 64, 64); dot(c, ix, iy, 16, '#0e0a0a');
+    c.beginPath(); c.ellipse(ix, iy, 2, 11, 0, 0, Math.PI * 2); c.fillStyle = shade(col, 0.4); c.fill();
+  } else if (p === 'lotus') {
+    dot(c, ix, iy, 24, shade(col, -0.45));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; c.save(); c.translate(ix, iy); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(9, -12, 0, -22); c.quadraticCurveTo(-9, -12, 0, 0); c.fillStyle = shade(col, 0.35); c.fill(); c.lineWidth = 1.2; c.strokeStyle = rgba(INK, 0.6); c.stroke(); c.restore(); }
+    dot(c, ix, iy, 4.5, INK);
   } else {
     irisDisc(c, ix, iy, 20, col, p === 'rune' ? 'round' : p);
   }
@@ -146,7 +219,11 @@ function eyeShine(c, r, side) {
   const S = r.style, g = eyeGeo(r, side), { x, y, w, h } = g, ink = (S.ink || 1) * 1.2;
   const ix = x - side * 3, iy = y - 1;
   c.save(); almond(c, g); c.clip();
-  dot(c, ix - 6, iy - 7, 4.2, rgba('#ffffff', 0.95)); dot(c, ix + 7, iy + 6, 2, rgba('#ffffff', 0.55));
+  const p = r.eyes.pupil;
+  if (p === 'star') { star(c, ix - 6, iy - 6, 12, 3.4); star(c, ix + 9, iy + 8, 6, 2); }
+  else if (p === 'pinpoint') dot(c, ix - 5, iy - 6, 2.2, rgba('#ffffff', 0.9));
+  else if (p !== 'dull' && !(p === 'scar' && side === -1)) { dot(c, ix - 6, iy - 7, 4.2, rgba('#ffffff', 0.95)); dot(c, ix + 7, iy + 6, 2, rgba('#ffffff', 0.55)); }
+  if (p === 'glare') { const top = Math.min(g.u1[1], g.u2[1]); const sg = c.createLinearGradient(0, top - 4, 0, y + 6); sg.addColorStop(0, rgba(INK, 0.85)); sg.addColorStop(0.7, rgba(INK, 0.5)); sg.addColorStop(1, rgba(INK, 0)); c.fillStyle = sg; c.fillRect(x - w, top - 6, w * 2, y + 6 - top + 6); dot(c, ix - 4, iy + 3, 2.4, rgba('#ffffff', 0.9)); }
   // the upper lid casts a shadow on the ball
   const top = Math.min(g.u1[1], g.u2[1]);
   const lg = c.createLinearGradient(0, top, 0, top + h * 0.5); lg.addColorStop(0, rgba('#2a1a14', 0.5 + g.lid * 0.6)); lg.addColorStop(1, rgba('#2a1a14', 0));
@@ -170,6 +247,13 @@ function eyeShine(c, r, side) {
   // the face style's lines
   const Ln = S.lines || {};
   if (Ln.bags) { curve(c, [x - side * w * 0.3, ly + 16], [x + side * 2, ly + 30 * Ln.bags], [x + side * w * 0.38, ly + 10], 2, rgba(DARK, 0.22 * Ln.bags)); softSpot(c, x, ly + 18, w * 0.45, 10, '#3a2030', 0.12 * Ln.bags); }
+  if (r.eyes.pupil === 'scar' && side === -1) {
+    // the scar runs from the brow over the eye to the cheek
+    const pts = [[x + 14, y - 92], [x + 4, y - 30], [x - 6, y + 30], [x - 14, y + 78]];
+    line(c, pts, 9, rgba('#6a2e2a', 0.45)); line(c, pts, 3.5, rgba('#f0c8b8', 0.55));
+    for (let i = 0; i < 5; i++) { const [px, py] = [x + 12 - i * 6.5, y - 80 + i * 38]; line(c, [[px - 9, py - 2], [px + 9, py + 2]], 2, rgba('#6a2e2a', 0.4)); }
+  }
+  if (r.eyes.pupil === 'dull') softSpot(c, x, y + h * 0.95, w * 0.55, 14, '#3a2040', 0.22);
   if (Ln.crow) for (let i = -1; i <= 1; i++) curve(c, [o[0] + side * 10, o[1] + 8 + i * 10], [o[0] + side * 22, o[1] + 6 + i * 14], [o[0] + side * 34, o[1] + 4 + i * 18], 1.4, rgba(DARK, 0.22 * Ln.crow));
 }
 
@@ -276,11 +360,13 @@ export function layersFor(r) {
   const D = DETAILS[r.id] || {};
   return LAYERS.filter((L) => (L !== 'MarksUnder' || D.under) && (L !== 'MarksOver' || D.over) && (L !== 'Mouth' || r.mouth !== 'beard') && (L !== 'Whites' || hasWhites(r.eyes.pupil)));
 }
-// Image name of a layer: style layers are shared by every people (the Iris also by pupil)
+// Image name of a layer: style layers are shared by every people (the Iris also by pupil);
+// brows and mouth of a style with special eyes are its base style's (styleImageId)
 // (without the Face_<Style>_ prefix, which the game adds for the chosen style)
 export function layerName(r, L) {
   if (!STYLE_LAYERS[L]) return `${r.id}_${L}`;
   if (L === 'Iris') return `Iris_${r.eyes.pupil}`;
+  if (L === 'Whites' && r.style.eyes) return 'Whites';
   if (L === 'Brows' && r.brow.thick) return 'BrowsThick';
   if (L === 'Whites' && r.eyes.pupil === 'rune') return 'Whites_rune';
   return L;

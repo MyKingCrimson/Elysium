@@ -396,7 +396,19 @@ function showCreate(slot)
 	local chosen = RACES.Order[1]
 	local RB = require(ReplicatedStorage:WaitForChild("RaceBodies"))
 	local PreviewMod = require(ReplicatedStorage:WaitForChild("CharacterPreview"))
-	local look = RB.cleanLook(chosen, nil)
+	-- the face is the server's roll (FaceRolls); the client only shows it and asks for rerolls
+	local rollRemote = ReplicatedStorage:FindFirstChild("FaceRollRemote")
+	local rolled, rerollsLeft = nil, 0
+	if rollRemote then
+		local ok, face, left = pcall(function() return rollRemote:InvokeServer("Get") end)
+		if ok and typeof(face) == "number" then rolled, rerollsLeft = face, left end
+	end
+	local function clean(l)
+		local out = RB.cleanLook(chosen, l)
+		if rolled then out.face = rolled end
+		return out
+	end
+	local look = clean(nil)
 	UI.text("Label", "Name", { LayoutOrder = 10, Parent = side })
 	local box = UI.new("TextBox", {
 		LayoutOrder = 11,
@@ -455,7 +467,7 @@ function showCreate(slot)
 		card.Activated:Connect(function()
 			if chosen == id then return end
 			chosen = id
-			look = RB.cleanLook(chosen, nil)
+			look = clean(nil)
 			paint()
 			refreshLook()
 		end)
@@ -490,27 +502,32 @@ function showCreate(slot)
 	local rigShown, tries = nil, 0
 	local function set(key, value)
 		look[key] = value
-		look = RB.cleanLook(chosen, look)
+		look = clean(look)
 		refreshLook()
 	end
-	-- face style: a stepper over the faces a player may pick (rare faces only come from the server's roll)
+	-- face style: the rolled face, its grade, and a reroll button while rerolls are left
+	local rolling = false
 	local function faceRow()
-		local pickable = {}
-		for i, st in ipairs(RB.FaceStyles) do
-			if not st.rare then table.insert(pickable, i) end
-		end
-		local at = table.find(pickable, look.face) or 1
+		local st = RB.FaceStyles[look.face]
 		local row = UI.new("Frame", { LayoutOrder = 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 		UI.text("Label", "Face", { Size = UDim2.new(0, 120, 1, 0), Parent = row })
-		local function arrow(x, glyph, step)
-			local b = UI.new("TextButton", { Position = UDim2.new(0, x, 0, 2), Size = UDim2.fromOffset(26, 26), AutoButtonColor = false, Text = glyph, TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = row })
-			UI.stroke(b, C.Rule, 1)
-			UI.selectable(b)
-			b.Activated:Connect(function() set("face", pickable[(at - 1 + step) % #pickable + 1]) end)
-		end
-		arrow(124, "\u{2039}", -1)
-		UI.text("Body", RB.FaceStyles[look.face].name, { Position = UDim2.fromOffset(156, 0), Size = UDim2.fromOffset(110, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
-		arrow(272, "\u{203A}", 1)
+		UI.text("Body", st.name, { Position = UDim2.fromOffset(124, 0), Size = UDim2.fromOffset(90, 30), Parent = row })
+		UI.grade(st.grade, { Position = UDim2.fromOffset(216, 8), Size = UDim2.fromOffset(110, 14), Parent = row })
+		local can = rollRemote ~= nil and rerollsLeft > 0
+		local b = UI.new("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Size = UDim2.fromOffset(96, 26), AutoButtonColor = false, Text = can and ("Reroll (%d)"):format(rerollsLeft) or "No rerolls", TextColor3 = can and C.Ink or C.Muted, FontFace = UI.Font.Body, TextSize = 12, BackgroundTransparency = 1, Parent = row })
+		UI.stroke(b, can and C.Wine or C.Rule, 1)
+		UI.selectable(b)
+		b.Activated:Connect(function()
+			if not can or rolling then return end
+			rolling = true
+			local ok, face, left = pcall(function() return rollRemote:InvokeServer("Reroll") end)
+			rolling = false
+			if ok and typeof(face) == "number" then
+				rolled, rerollsLeft = face, left
+				look.face = face
+				refreshLook()
+			end
+		end)
 	end
 	refreshLook = function()
 		for _, ch in ipairs(rows:GetChildren()) do
@@ -533,7 +550,7 @@ function showCreate(slot)
 				if s.optional then table.insert(choices, { "Off", 0 }) end
 				local row = UI.choice(s.slot, choices, look.parts[i], function(v)
 					look.parts[i] = v
-					look = RB.cleanLook(chosen, look)
+					look = clean(look)
 					refreshLook()
 				end)
 				row.LayoutOrder = 10 + i

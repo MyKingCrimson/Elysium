@@ -27,6 +27,7 @@ local RunService = game:GetService("RunService")
 local EQ = require(ReplicatedStorage:WaitForChild("EquipmentData"))
 local BODY = require(ReplicatedStorage:WaitForChild("BodyData"))
 local RACEBODY = require(ReplicatedStorage:WaitForChild("RaceBodies"))
+local FACEROLLS = require(script.Parent:WaitForChild("FaceRolls")) -- [ElysiumRaces] makes FaceRollRemote
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local DEF = ITEMS.Items
@@ -68,8 +69,9 @@ end
 -- Profile fields
 ---------------------------------------------------------------------------
 -- Fill in a new character's look, equipment and body (and the Studio kit).
-function S.newCharacter(c, look)
-	c.look = RACEBODY.rollFace(RACEBODY.cleanLook(c.race, look)) -- [ElysiumRaces] rare face roll
+function S.newCharacter(c, look, player)
+	c.look = RACEBODY.cleanLook(c.race, look) -- [ElysiumRaces] face from the server's roll
+	c.look.face = FACEROLLS.take(player)
 	c.equipment = EQ.newEquipment()
 	c.body = BODY.newBody()
 	if CFG.DevKit and c.inv then

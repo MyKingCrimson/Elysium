@@ -3,7 +3,7 @@
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName } from './faces.js';
+import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName, styleImageId, GRADE_WEIGHTS } from './faces.js';
 import { RACE_PARTS, buildShape } from './parts.js';
 import { RACES, painterRace } from './races.js';
 
@@ -25,11 +25,14 @@ const drawn = (pr, L) => { const w = document.createElement('canvas'); w.width =
 function faceLayers(r) {
   const pr = painterRace(r, { forExport: true });
   const out = [];
-  for (const L of layersFor(pr)) {
+  const layers = layersFor(pr);
+  // peoples without eye whites still need the slot for faces with special eyes
+  const L0 = layers.includes('Whites') ? layers : [...layers.slice(0, layers.indexOf('Iris')), 'Whites', ...layers.slice(layers.indexOf('Iris'))];
+  for (const L of L0) {
     let tint = TINTED[L] || null;
     if (tint === 'mark' && r.markTint === 'hair') tint = 'brow';
     const style = !!STYLE_LAYERS[L];
-    out.push({ name: layerName(pr, L), layer: L, tint, style, png: style ? null : drawn(pr, L) });
+    out.push({ name: layerName(pr, L), layer: L, tint, style, eyesOnly: !layers.includes(L) || undefined, png: style ? null : drawn(pr, L) });
   }
   return out;
 }
@@ -42,7 +45,7 @@ const styleImages = [];
     const pr = painterRace(r, { forExport: true, face: st.id });
     for (const L of layersFor(pr)) {
       if (!STYLE_LAYERS[L]) continue;
-      const name = `Face_${st.id}_${layerName(pr, L)}`;
+      const name = `Face_${styleImageId(st, L)}_${layerName(pr, L)}`;
       if (seen.has(name)) continue;
       seen.add(name);
       styleImages.push({ name, png: drawn(pr, L) });
@@ -87,7 +90,7 @@ function shapeMeshes(race, shape) {
   return out;
 }
 
-const result = { crop: CROP, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, rare: s.rare || undefined })) };
+const result = { crop: CROP, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, grade: s.grade, eyes: s.eyes, share: s.share })), gradeWeights: GRADE_WEIGHTS };
 for (const r of RACES) {
   const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
   result.races.push({ id: r.id, faces: faceLayers(r), slots });

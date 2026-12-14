@@ -3,9 +3,9 @@
 Sources for the ten playable peoples' looks (Dec 14 2026, owner's pick):
 
 - `races.js`: the one source of race scales, palettes (skin, eyes, brows/fur, markings, part dyes) and face settings.
-- `faces.js`: draws the face layers (Shade, MarksUnder, Brows, Whites, Iris, Shine, Mouth, MarksOver) for the standard Roblox head. Dyed layers are drawn in white so `Decal.Color3` colours them. `FACE_STYLES` holds the nine face styles (eye shape, lids, brows, mouth, lines) that every people shares; Shade and the markings belong to each people. Add a style there and export again.
+- `faces.js`: draws the face layers (Shade, MarksUnder, Brows, Whites, Iris, Shine, Mouth, MarksOver) for the standard Roblox head. Dyed layers are drawn in white so `Decal.Color3` colours them. `FACE_STYLES` holds the nineteen rolled face styles (eye shape, lids, brows, mouth, lines, special eyes) with their grades, and `GRADE_WEIGHTS` the roll chances; every people shares them; Shade and the markings belong to each people. Add a style there and export again.
 - `parts.js`: the race part meshes (ears, horns, tusks, tails, antler graft, leaf growths, beard), tagged by colour channel.
-- `export.html` + `export.cjs`: writes `roblox/assets/races/faces/*.png`, `roblox/assets/races/parts/*.obj`, `roblox/src/shared/RaceLookData.lua` and `RaceAssetIds.lua` (ids already filled in are kept). The faces and parts folders are cleared first, so removed layers do not linger. Each people's default face (`look.face`) must not be a rare style.
+- `export.html` + `export.cjs`: writes `roblox/assets/races/faces/*.png`, `roblox/assets/races/parts/*.obj`, `roblox/src/shared/RaceLookData.lua` and `RaceAssetIds.lua` (ids already filled in are kept). The faces and parts folders are cleared first, so removed layers do not linger. Each people's default face (`look.face`) must be a Common style.
 
 ```
 cd roblox/tools/races
