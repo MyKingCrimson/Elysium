@@ -23,6 +23,9 @@ type Entry = {
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
+	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+	side: Vector3?, -- their outer side in that part's space,
+	colliders: { BasePart }, -- and the parts that push them away
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
 	hanging: boolean, -- left in its rest shape (out of range or over the cap)
@@ -90,8 +93,17 @@ local function bind(part: Instance)
 			offset[i] = frameAt(rest, cols, rows, col, row):ToObjectSpace(part.CFrame * restLocal[i])
 		end
 	end
+	local anchorValue = part:FindFirstChild(Data.AnchorName)
+	local anchor = anchorValue and anchorValue:IsA("ObjectValue") and anchorValue.Value
+	local side = part:GetAttribute(Data.OutwardAttribute)
+	local colliders: { BasePart } = {}
+	for _, child in ipairs(part:GetChildren()) do
+		local target = (child.Name == Data.ColliderName and child:IsA("ObjectValue")) and child.Value or nil
+		if target and target:IsA("BasePart") then table.insert(colliders, target) end
+	end
 	local entry: Entry = {
-		part = part, kind = kind, char = characterOf(part), cloth = cloth, bones = bones, restLocal = restLocal,
+		part = part, kind = kind, char = characterOf(part), cloth = cloth,
+		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
 		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true,
 	}
 	entries[part] = entry
@@ -116,10 +128,27 @@ local function capsule(part: Instance?, lower: Instance?, side: number, list: { 
 	table.insert(list, { a = a :: any, b = b :: any, radius = radius })
 end
 
+-- A capsule along a part's longest side: good enough for a horse's barrel or a leg.
+local function capsuleAlong(part: BasePart, list: { Solver.Capsule })
+	local size = part.Size
+	local axis: Vector3, length: number, radius: number = Vector3.zAxis, size.Z, math.min(size.X, size.Y)
+	if size.X >= size.Y and size.X >= size.Z then
+		axis, length, radius = Vector3.xAxis, size.X, math.min(size.Y, size.Z)
+	elseif size.Y >= size.X and size.Y >= size.Z then
+		axis, length, radius = Vector3.yAxis, size.Y, math.min(size.X, size.Z)
+	end
+	radius *= 0.5 * Data.BodyMargin
+	local half = math.max(0, length * 0.5 - radius * 0.6)
+	table.insert(list, { a = (part.CFrame * (axis * half)) :: any, b = (part.CFrame * (axis * -half)) :: any, radius = radius })
+end
+
 local function bodyOf(entry: Entry): { Solver.Capsule }
 	local list: { Solver.Capsule } = {}
 	local char, spec = entry.char, Data.Kinds[entry.kind]
-	if not char then return list end
+	for _, part in ipairs(entry.colliders) do -- a hung cloth names its own colliders
+		if part.Parent then capsuleAlong(part, list) end
+	end
+	if not char or spec.Anchor == "" then return list end
 	if spec.Torso then -- a torso is a slab: two capsules side by side
 		local upper, lower = char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")
 		capsule(upper, lower, -1, list)
@@ -141,11 +170,16 @@ end
 -- One unit vector per column pointing away from the body, or nil when the anchor part is not there (streamed out).
 local function outwardOf(entry: Entry): { vector }?
 	local spec = Data.Kinds[entry.kind]
-	local anchor = entry.char and entry.char:FindFirstChild(spec.Anchor)
-	if not (anchor and anchor:IsA("BasePart")) then return nil end
+	if spec.Outward == "None" then return nil end
+	local anchor: Instance? = entry.anchor or (entry.char and entry.char:FindFirstChild(spec.Anchor))
+	if not (anchor and anchor:IsA("BasePart") and anchor.Parent) then return nil end
 	local frame = anchor.CFrame
 	local list = entry.outward
 	local back = -frame.LookVector
+	if spec.Outward == "Side" then
+		if not entry.side then return nil end
+		back = frame:VectorToWorldSpace(entry.side)
+	end
 	for col = 1, entry.cloth.cols do
 		local normal = back
 		if spec.Outward == "Ring" then
