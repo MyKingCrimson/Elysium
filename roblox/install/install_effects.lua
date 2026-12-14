@@ -109,13 +109,15 @@ export type Spell = {
 --   move   { across, up } it travels to between appearing and going
 --   square size's second number is a share of the face's width, not its height (lines keep their thickness on any part)
 --   along  shift along the turned line, share of the face's width (stitches spaced down a cut)
+--   alongTo it travels to this `along` between appearing and starting to go (the spark that closes a cut)
+--   disc   a round flat mark; shadeTo + shift = { from, to }: its colour turns to shadeTo over those shares of Time
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
 ---------------------------------------------------------------------------
 export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
-	move: { number }?, part: number?, square: boolean?, along: number?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -123,40 +125,56 @@ local function mark(list: { Mark }, m: Mark)
 	table.insert(list, m)
 end
 
--- A dark blotch that thins out and fades, under a line of light passing down the part.
+-- A bruise: a round discolouring in three soft layers. Its dark heart draws in first, the purple
+-- turns to the yellow-green of an old bruise, and the last stain fades. spot = { face, across, up, width, part? }
 local function bruise(spots: { { any } }): Recipe
 	local marks: { Mark } = {}
 	for index, spot in spots do
-		mark(marks, { face = spot[1], at = { spot[2], spot[3] }, size = { spot[4], spot[5] }, shade = "Bruise", alpha = 0.3,
-			thick = 0.03, t = { 0, 0.1, 0.2 + index * 0.08, 0.75 + index * 0.06 }, go = "fade", part = spot[6], min = if index > 2 then 2 else 0 })
-		mark(marks, { face = spot[1], at = { spot[2] * 0.9, spot[3] + 0.08 }, size = { spot[4] * 0.55, spot[5] * 0.5 }, shade = "BruiseDeep", alpha = 0.2,
-			thick = 0.035, t = { 0, 0.1, 0.1 + index * 0.08, 0.5 + index * 0.06 }, go = "shrink", part = spot[6], min = 1 })
+		local face, x, y, width, part = spot[1], spot[2], spot[3], spot[4], spot[5]
+		local lead = (index - 1) * 0.07
+		local least = if index > 2 then 2 else 0
+		-- overlapping lobes, not rings, so the blotch has an uneven edge
+		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.78, thick = 0.02,
+			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1) })
+		mark(marks, { face = face, at = { x + width * 0.08, y - width * 0.05 }, size = { width * 0.78, width * 0.78 }, square = true, disc = true,
+			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.22 + lead, 0.6 + lead }, alpha = 0.55, thick = 0.025,
+			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least })
+		mark(marks, { face = face, at = { x - width * 0.2, y + width * 0.12 }, size = { width * 0.5, width * 0.5 }, square = true, disc = true,
+			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.18 + lead, 0.5 + lead }, alpha = 0.6, thick = 0.027,
+			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1 })
+		mark(marks, { face = face, at = { x + width * 0.14, y + width * 0.02 }, size = { width * 0.36, width * 0.36 }, square = true, disc = true,
+			shade = "BruiseDeep", shadeTo = "Bruise", shift = { 0.08 + lead, 0.36 + lead }, alpha = 0.55, thick = 0.03, grow = "both",
+			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2 })
 	end
-	mark(marks, { face = spots[1][1], at = { 0, 0.5 }, move = { 0, -0.5 }, size = { 1, 0.05 }, shade = "Glow", neon = true, alpha = 0.25,
-		thick = 0.04, t = { 0.05, 0.1, 0.85, 1 }, go = "fade", part = spots[1][6], min = 1 })
-	return { Time = 1.1, Marks = marks }
+	return { Time = 1.5, Marks = marks }
 end
 
--- Open cuts that close from both ends while stitches of light pull them shut, leaving a pale line that fades.
+-- A cut: a thin dark line with a raw rim, a little crooked and tapering to its ends. It zips shut from one
+-- end to the other behind a spark, and the pale line it leaves fades. cut = { face, across, up, length, turn, part? }
 local function wound(cuts: { { any } }): Recipe
 	local marks: { Mark } = {}
+	local widths = { 0.6, 1, 0.55 } -- the three stretches of a cut: thin, full, thin
+	local bends = { -7, 4, -5 } -- degrees each stretch is off the cut's line
 	for index, cut in cuts do
 		local face, x, y, length, turn, part = cut[1], cut[2], cut[3], cut[4], cut[5], cut[6]
-		local lead = (index - 1) * 0.12
+		local lead = (index - 1) * 0.14
 		local least = if index > 1 then 1 else 0
-		mark(marks, { face = face, at = { x, y }, size = { length, 0.09 }, square = true, turn = turn, shade = "WoundEdge", thick = 0.03,
-			t = { 0, 0.1, 0.2 + lead, 0.62 + lead }, go = "shrink", part = part, min = least })
-		mark(marks, { face = face, at = { x, y }, size = { length * 0.92, 0.04 }, square = true, turn = turn, shade = "Wound", thick = 0.04,
-			t = { 0, 0.1, 0.12 + lead, 0.55 + lead }, go = "shrink", part = part, min = least })
-		mark(marks, { face = face, at = { x, y }, size = { length, 0.025 }, square = true, turn = turn, shade = "Scar", thick = 0.035,
-			t = { 0.5 + lead, 0.62 + lead, 0.8, 1 }, grow = "across", from = 0, go = "fade", part = part, min = 2 })
-		for stitch = -1, 1 do
-			mark(marks, { face = face, at = { x, y }, along = stitch * length * 0.3, size = { 0.03, 0.17 }, square = true, turn = turn,
-				shade = "Stitch", neon = true, thick = 0.05, grow = "up", from = 0, go = "fade", part = part, min = if stitch == 0 then least else 1,
-				t = { 0.1 + lead + (stitch + 1) * 0.07, 0.17 + lead + (stitch + 1) * 0.07, 0.6 + lead, 0.78 + lead } })
+		local zipFrom, zipTo = 0.2 + lead, 0.58 + lead
+		for piece = 1, 3 do
+			local along = (piece - 2) * length / 3
+			local closes = zipFrom + (zipTo - zipFrom) * (piece - 1) / 3
+			local closed = zipFrom + (zipTo - zipFrom) * piece / 3
+			mark(marks, { face = face, at = { x, y }, along = along, size = { length / 3 * 1.06, 0.05 * widths[piece] }, square = true, turn = turn + bends[piece],
+				shade = "WoundEdge", thick = 0.02, from = 1, t = { 0, 0.08, closes, closed }, go = "shrink", part = part, min = math.max(least, 1) })
+			mark(marks, { face = face, at = { x, y }, along = along, size = { length / 3 * 1.02, 0.022 * widths[piece] }, square = true, turn = turn + bends[piece],
+				shade = "Wound", thick = 0.028, from = 1, t = { 0, 0.08, closes, closed }, go = "shrink", part = part, min = least })
 		end
+		mark(marks, { face = face, at = { x, y }, size = { length, 0.012 }, square = true, turn = turn, shade = "Scar", alpha = 0.25, thick = 0.022,
+			grow = "across", from = -1, t = { zipFrom, zipTo, 0.75, 1 }, go = "fade", part = part, min = 1 })
+		mark(marks, { face = face, at = { x, y }, along = -length / 2, alongTo = length / 2, size = { 0.07, 0.07 }, square = true, ball = true, shade = "Stitch", neon = true,
+			thick = 0.05, grow = "both", t = { zipFrom - 0.04, zipFrom, zipTo, zipTo + 0.07 }, go = "shrink", part = part, min = least })
 	end
-	return { Time = 1.7, Marks = marks }
+	return { Time = 1.6, Marks = marks }
 end
 
 -- Shared ending of the trunk and head recipes: bare skin closes over, then gives way to the body.
@@ -217,39 +235,49 @@ local function brokenCore(): Recipe
 	return { Time = 2.8, Marks = marks }
 end
 
--- Skull: plates drift in and lock, brow and jaw set, cheek muscle runs down, skin closes.
-local function brokenHead(): Recipe
-	local marks: { Mark } = {}
-	local plates: { { any } } = { { "Top", 0 }, { "Left", 0.06 }, { "Right", 0.1 }, { "Back", 0.14 } }
-	for index, plate in plates do
-		mark(marks, { face = plate[1], at = { 0, 0 }, size = { 0.94, 0.94 }, shade = "Bone", thick = 0.05, slide = 0.7, grow = "both", from = 0,
-			t = { plate[2], plate[2] + 0.2, 0.62, 0.68 }, go = "fade", min = if index > 2 then 1 else 0 })
+-- One crack: a crooked dark line over a face. Gold light runs along it from its first point, the dark closes
+-- behind the light, and the gold fades. points are { across, up } on a square face.
+local function crack(marks: { Mark }, face: string, points: { { number } }, starts: number, ends: number, least: number)
+	local pieces = #points - 1
+	for piece = 1, pieces do
+		local a, b = points[piece], points[piece + 1]
+		local dx, dy = b[1] - a[1], b[2] - a[2]
+		local length = math.sqrt(dx * dx + dy * dy)
+		local turn = math.deg(math.atan2(dy, dx))
+		local lit = starts + (ends - starts) * (piece - 1) / pieces
+		local done = starts + (ends - starts) * piece / pieces
+		mark(marks, { face = face, at = { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }, size = { length * 1.05, 0.022 }, square = true, turn = turn, shade = "Crack",
+			thick = 0.02, from = 1, t = { 0, 0.08, lit, done }, go = "shrink", min = least })
+		mark(marks, { face = face, at = { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }, size = { length * 1.05, 0.03 }, square = true, turn = turn, shade = "Stitch", neon = true,
+			thick = 0.026, grow = "across", from = -1, t = { lit, done, 0.74, 0.98 }, go = "fade", min = least })
 	end
-	mark(marks, { face = "Front", at = { 0, 0.33 }, size = { 0.94, 0.3 }, shade = "Bone", thick = 0.05, slide = 0.5, t = { 0.1, 0.3, 0.62, 0.68 }, go = "fade" })
-	mark(marks, { face = "Front", at = { 0, -0.36 }, size = { 0.8, 0.24 }, shade = "Bone", thick = 0.05, slide = 0.5, t = { 0.18, 0.36, 0.62, 0.68 }, go = "fade" })
-	mark(marks, { face = "Front", at = { 0, -0.05 }, size = { 0.12, 0.42 }, shade = "Bone", thick = 0.05, grow = "up", from = 1, t = { 0.24, 0.36, 0.62, 0.68 }, go = "fade", min = 1 })
-	for side = -1, 1, 2 do
-		for strand = 1, 2 do
-			mark(marks, { face = "Front", at = { side * (0.16 + strand * 0.13), -0.08 }, size = { 0.11, 0.62 }, shade = if strand == 1 then "Muscle" else "MuscleDark",
-				thick = 0.07, grow = "up", from = 1, t = { 0.34 + strand * 0.05, 0.56 + strand * 0.05, 0.86, 0.9 }, go = "fade", min = strand - 1 })
-		end
-	end
-	skinOver(marks, { "Front", "Left", "Right", "Back", "Top" }, 0.62)
-	return { Time = 2.8, Marks = marks }
 end
 
--- Eyes: dark sockets, the eyeballs swell, the irises light, a blink of light, then the face returns.
+-- Skull: nothing is laid bare. Cracks show across the head and are sealed with gold light, brow first.
+local function brokenHead(): Recipe
+	local marks: { Mark } = {}
+	crack(marks, "Front", { { -0.3, 0.5 }, { -0.16, 0.3 }, { -0.24, 0.12 }, { -0.02, -0.04 }, { 0.08, -0.3 } }, 0.16, 0.56, 0)
+	crack(marks, "Front", { { -0.16, 0.3 }, { 0.08, 0.36 }, { 0.26, 0.22 } }, 0.3, 0.5, 1)
+	crack(marks, "Top", { { -0.3, -0.5 }, { -0.12, -0.2 }, { -0.2, 0.08 }, { 0.06, 0.3 } }, 0.12, 0.44, 1)
+	crack(marks, "Left", { { 0.5, 0.2 }, { 0.2, 0.28 }, { 0.02, 0.1 }, { -0.2, 0.16 } }, 0.24, 0.56, 2)
+	crack(marks, "Right", { { -0.5, -0.05 }, { -0.2, 0.06 }, { 0.05, -0.1 } }, 0.34, 0.6, 2)
+	crack(marks, "Back", { { 0.2, 0.5 }, { 0.05, 0.2 }, { 0.16, -0.05 } }, 0.3, 0.58, 2)
+	return { Time = 2.2, Marks = marks }
+end
+
+-- Eyes: sight returns. The shadow over each eye lifts, a line of light opens across them, each eye gives one glint.
 local function brokenEyes(): Recipe
 	local marks: { Mark } = {}
 	for side = -1, 1, 2 do
 		local x = side * 0.19
-		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.26, 0.2 }, shade = "Socket", thick = 0.03, t = { 0, 0.06, 0.8, 1 }, grow = "both", from = 0, go = "fade" })
-		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.19, 0.19 }, shade = "Eye", thick = 0.1, ball = true, grow = "both", from = 0, t = { 0.12, 0.45, 0.8, 1 }, go = "shrink" })
-		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.09, 0.09 }, shade = "Glow", neon = true, thick = 0.16, ball = true, grow = "both", from = 0,
-			t = { 0.42, 0.58, 0.8, 1 }, go = "shrink" })
-		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.3, 0.035 }, shade = "Stitch", neon = true, thick = 0.18, grow = "across", from = 0, t = { 0.6, 0.66, 0.7, 0.8 }, go = "fade", min = 1 })
+		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.22, 0.22 }, square = true, disc = true, shade = "Socket", alpha = 0.65, thick = 0.02,
+			t = { 0, 0.1, 0.2, 0.62 }, go = "fade" })
+		mark(marks, { face = "Front", at = { x, 0.1 }, size = { 0.1, 0.1 }, square = true, disc = true, shade = "Glow", neon = true, thick = 0.035, grow = "both",
+			t = { 0.5, 0.6, 0.66, 0.92 }, go = "shrink" })
 	end
-	return { Time = 2, Marks = marks }
+	mark(marks, { face = "Front", at = { 0, 0.1 }, size = { 0.8, 0.02 }, square = true, shade = "Glow", neon = true, thick = 0.03, grow = "across", from = 0,
+		t = { 0.22, 0.5, 0.58, 0.8 }, go = "fade", min = 1 })
+	return { Time = 1.6, Marks = marks }
 end
 
 local MEND = {
@@ -262,30 +290,31 @@ local MEND = {
 		WoundEdge = Color3.fromRGB(168, 62, 58),
 		Scar = Color3.fromRGB(232, 200, 186),
 		Stitch = "Gold",
-		Bruise = Color3.fromRGB(74, 48, 92),
-		BruiseDeep = Color3.fromRGB(44, 30, 60),
+		Bruise = Color3.fromRGB(92, 58, 104),
+		BruiseDeep = Color3.fromRGB(52, 34, 70),
+		BruiseEdge = Color3.fromRGB(150, 142, 84), -- the yellow-green of a bruise on its way out
+		Crack = Color3.fromRGB(40, 24, 22),
 		Glow = "Verdigris",
 		Socket = Color3.fromRGB(28, 16, 18),
-		Eye = Color3.fromRGB(240, 236, 226),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
 	-- by severity (1 bruised, 2 wounded, 3 broken) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
-		Head = bruise({ { "Front", -0.2, 0.2, 0.4, 0.35 }, { "Left", 0.1, 0, 0.5, 0.4 } }),
-		Eyes = bruise({ { "Front", -0.19, 0.1, 0.3, 0.26 }, { "Front", 0.19, 0.1, 0.3, 0.26 } }),
-		Torso = bruise({ { "Front", 0.2, 0.15, 0.4, 0.35 }, { "Front", -0.22, -0.2, 0.34, 0.3 }, { "Back", 0, 0.1, 0.5, 0.4 } }),
-		Core = bruise({ { "Front", -0.15, 0, 0.5, 0.8 }, { "Back", 0.15, 0, 0.4, 0.8 } }),
-		Arm = bruise({ { "Outer", 0, 0.1, 0.7, 0.4, 1 }, { "Front", 0, -0.1, 0.6, 0.35, 2 }, { "Outer", 0, 0, 0.6, 0.5, 3 } }),
-		Leg = bruise({ { "Front", 0, 0, 0.7, 0.4, 1 }, { "Outer", 0, 0.15, 0.6, 0.3, 2 }, { "Front", 0, -0.2, 0.6, 0.3, 2 } }),
+		Head = bruise({ { "Front", -0.24, 0.26, 0.36 }, { "Left", 0.1, 0, 0.5 } }),
+		Eyes = bruise({ { "Front", -0.19, 0.08, 0.34 } }),
+		Torso = bruise({ { "Front", 0.2, 0.15, 0.36 }, { "Front", -0.22, -0.2, 0.28 }, { "Back", 0, 0.1, 0.4 } }),
+		Core = bruise({ { "Front", -0.2, 0, 0.17 }, { "Back", 0.2, 0, 0.17 } }),
+		Arm = bruise({ { "Outer", 0, 0.1, 0.6, 1 }, { "Front", 0.05, -0.1, 0.5, 2 } }),
+		Leg = bruise({ { "Front", 0, 0, 0.6, 1 }, { "Outer", 0, 0.1, 0.5, 2 } }),
 	},
 	Wounded = {
-		Head = wound({ { "Front", -0.18, 0.3, 0.5, -20 }, { "Left", 0, 0, 0.6, 35 } }),
-		Eyes = wound({ { "Front", 0.19, 0.12, 0.34, 70 }, { "Front", -0.19, 0.12, 0.3, 110 } }),
-		Torso = wound({ { "Front", 0.05, 0.1, 0.8, 32 }, { "Front", -0.2, -0.25, 0.4, -18 }, { "Back", 0, 0, 0.7, -28 } }),
-		Core = wound({ { "Front", 0, 0, 0.7, -8 }, { "Back", 0.1, 0, 0.45, 8 } }),
-		Arm = wound({ { "Outer", 0, 0.05, 0.8, 55, 1 }, { "Front", 0, 0, 0.75, -50, 2 } }),
-		Leg = wound({ { "Front", 0, 0.1, 0.8, 50, 1 }, { "Outer", 0, 0, 0.75, -55, 2 } }),
+		Head = wound({ { "Front", -0.16, 0.32, 0.4, -18 }, { "Left", 0, 0, 0.4, 30 } }),
+		Eyes = wound({ { "Front", 0.19, 0.24, 0.3, 14 } }),
+		Torso = wound({ { "Front", 0.05, 0.1, 0.55, 28 }, { "Back", 0, 0, 0.5, -24 } }),
+		Core = wound({ { "Front", 0.1, 0, 0.4, -6 }, { "Back", -0.1, 0, 0.35, 6 } }),
+		Arm = wound({ { "Outer", 0, 0, 0.7, 62, 1 }, { "Front", 0, 0, 0.6, -58, 2 } }),
+		Leg = wound({ { "Front", 0, 0, 0.7, 58, 1 }, { "Outer", 0, 0, 0.6, -60, 2 } }),
 	},
 	Broken = {
 		Head = brokenHead(),
@@ -1139,7 +1168,7 @@ local FACES: { [string]: { Vector3 } } = {
 }
 local marksAlive = 0
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3? }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -1187,19 +1216,28 @@ local function drawMark(live: LiveMark, u: number)
 	end
 	-- the end that stays put while it grows
 	local from = def.from or 0
-	local shiftX = if def.grow == "across" then from * (1 - sx) * def.size[1] / 2 else 0
+	local shiftX = if def.grow == "across" or def.go == "shrink" then from * (1 - sx) * def.size[1] / 2 else 0
 	local shiftY = if def.grow == "up" then from * (1 - sy) * h / faceH / 2 else 0
 	local thick = def.thick or 0.04
 	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
 	local turn = math.rad(def.turn or 0)
 	-- shifts are worked out in studs so a turned line stays straight on a face that is not square
-	local alongX = shiftX * faceW + (def.along or 0) * faceW
+	local along = def.along or 0
+	if def.alongTo then along += (def.alongTo - along) * span(u, t[2], t[3]) end
+	local alongX = shiftX * faceW + along * faceW
+	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
 	local alongY = shiftY * faceH
 	local spot = out * lift
 		+ across * (x * faceW + alongX * math.cos(turn) - alongY * math.sin(turn))
 		+ up * (y * faceH + alongX * math.sin(turn) + alongY * math.cos(turn))
 	part.Transparency = alpha
-	if def.ball then
+	if def.disc then
+		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
+		local d = math.min(w * sx, h * sy)
+		part.Size = Vector3.new(thick, d, d)
+		part.CFrame = host.CFrame * CFrame.fromMatrix(spot, out, up)
+		return
+	elseif def.ball then
 		local d = math.min(w * sx, h * sy)
 		part.Size = Vector3.new(d, d, d)
 	else
@@ -1232,11 +1270,13 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 				if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 				local axes = FACES[face]
 				if host and host:IsA("BasePart") and axes then
-					local part = takeLayer(shadeOf(def.shade, host))
+					local shade = shadeOf(def.shade, host)
+					local part = takeLayer(shade)
 					if def.neon then part.Material = Enum.Material.Neon end
-					if def.ball then part.Shape = Enum.PartType.Ball end
+					if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 					marksAlive += 1
-					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0 })
+					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
+						shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil })
 				end
 			end
 		end

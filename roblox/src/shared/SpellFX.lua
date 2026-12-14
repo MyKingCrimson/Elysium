@@ -749,7 +749,7 @@ local FACES: { [string]: { Vector3 } } = {
 }
 local marksAlive = 0
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3? }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -797,19 +797,28 @@ local function drawMark(live: LiveMark, u: number)
 	end
 	-- the end that stays put while it grows
 	local from = def.from or 0
-	local shiftX = if def.grow == "across" then from * (1 - sx) * def.size[1] / 2 else 0
+	local shiftX = if def.grow == "across" or def.go == "shrink" then from * (1 - sx) * def.size[1] / 2 else 0
 	local shiftY = if def.grow == "up" then from * (1 - sy) * h / faceH / 2 else 0
 	local thick = def.thick or 0.04
 	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
 	local turn = math.rad(def.turn or 0)
 	-- shifts are worked out in studs so a turned line stays straight on a face that is not square
-	local alongX = shiftX * faceW + (def.along or 0) * faceW
+	local along = def.along or 0
+	if def.alongTo then along += (def.alongTo - along) * span(u, t[2], t[3]) end
+	local alongX = shiftX * faceW + along * faceW
+	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
 	local alongY = shiftY * faceH
 	local spot = out * lift
 		+ across * (x * faceW + alongX * math.cos(turn) - alongY * math.sin(turn))
 		+ up * (y * faceH + alongX * math.sin(turn) + alongY * math.cos(turn))
 	part.Transparency = alpha
-	if def.ball then
+	if def.disc then
+		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
+		local d = math.min(w * sx, h * sy)
+		part.Size = Vector3.new(thick, d, d)
+		part.CFrame = host.CFrame * CFrame.fromMatrix(spot, out, up)
+		return
+	elseif def.ball then
 		local d = math.min(w * sx, h * sy)
 		part.Size = Vector3.new(d, d, d)
 	else
@@ -842,11 +851,13 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 				if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 				local axes = FACES[face]
 				if host and host:IsA("BasePart") and axes then
-					local part = takeLayer(shadeOf(def.shade, host))
+					local shade = shadeOf(def.shade, host)
+					local part = takeLayer(shade)
 					if def.neon then part.Material = Enum.Material.Neon end
-					if def.ball then part.Shape = Enum.PartType.Ball end
+					if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 					marksAlive += 1
-					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0 })
+					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
+						shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil })
 				end
 			end
 		end
