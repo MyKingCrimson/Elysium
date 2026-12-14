@@ -51,9 +51,8 @@ def face_shading(d, faces, h=128, y0=0):
 
 
 def fold(d, x, y, length, lean=6, width=7):
-    """One painted fold: a shaded wedge with a light edge beside it."""
-    d.polygon([(x, y), (x + width, y), (x + lean, y + length)], fill=SHADE)
-    d.line([(x - 2, y + 2), (x + lean - 3, y + length - 4)], fill=LIGHT, width=2)
+    """Kept for the callers: folds are painted over the whole strip in realise()."""
+    return
 
 
 def zigzag(d, w, y, step=6, height=3, fill=LINE):
@@ -87,15 +86,29 @@ def realise(image, faces):
     x = 0
     for fw in faces:                                   # each face turns away at its edges
         u = np.linspace(-1, 1, fw)
-        shade[:, x:x + fw] *= (1.0 - 0.20 * np.abs(u) ** 2.4 + 0.04 * (-u))[None, :]
+        shade[:, x:x + fw] *= (1.0 - 0.34 * np.abs(u) ** 2.0 + 0.05 * (-u))[None, :]
         x += fw
-    shade *= 1.0 + 0.11 * soft_noise(w, h, 7, 46)      # long folds
-    shade *= 1.0 + 0.06 * soft_noise(w, h, 22, 18)     # crumple
-    v = np.linspace(0, 1, h)[:, None]
-    shade *= 1.03 - 0.12 * v ** 1.6                    # light falls from above
-    shade *= 1.0 - 0.10 * np.clip(1 - v * 9, 0, 1)     # shadow under the collar and shoulder seam
     yy, xx = np.mgrid[0:h, 0:w]
-    shade *= 1.0 + 0.022 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.018 * RNG.standard_normal((h, w))
+    v = np.linspace(0, 1, h)[:, None]
+    # hanging folds: ridged noise gives a thin lit crest with a deep shadow beside it
+    hang = soft_noise(w, h, 10, 220)
+    crest = np.clip(1.0 - np.abs(hang) * 3.0, 0, 1) ** 2 * (0.35 + 0.65 * np.clip(soft_noise(w, h, 30, 40) + 0.5, 0, 1))
+    valley = np.clip(np.roll(crest, 3, axis=1), 0, 1)
+    shade *= 1.0 + 0.13 * crest - 0.24 * valley
+    # pulled folds: the same, sheared, as cloth drags toward the armpit and the belt
+    wide = soft_noise(w + h, h, 16, 200)
+    drag = np.stack([np.roll(wide[y], -int(y * 0.55))[:w] for y in range(h)])
+    pull = np.clip(1.0 - np.abs(drag) * 3.2, 0, 1) ** 2 * np.clip(soft_noise(w, h, 40, 30) + 0.2, 0, 1)
+    shade *= 1.0 + 0.08 * pull - 0.16 * np.roll(pull, 3, axis=1)
+    # bunching where the body bends: short creases across the middle of the strip
+    bend = np.exp(-((v - 0.48) / 0.10) ** 2)
+    shade *= 1.0 - 0.16 * bend * np.clip(soft_noise(w, h, 14, 4), 0, 1)
+    shade *= 1.0 + 0.07 * soft_noise(w, h, 22, 18)     # crumple
+    shade *= 1.00 - 0.20 * v ** 1.4                    # light falls from above
+    shade *= 1.0 - 0.18 * np.clip(1 - v * 8, 0, 1)     # shadow under the collar and shoulder seam
+    grime = np.clip(soft_noise(w, h, 16, 12) + 0.2, 0, 1)
+    shade *= 1.0 - 0.22 * grime * np.clip((v - 0.55) * 2.4, 0, 1)   # dirt gathers low
+    shade *= 0.94 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.022 * RNG.standard_normal((h, w))
     rgb = np.clip(rgb * shade[..., None], 0, 255)
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
 
@@ -507,12 +520,8 @@ def main():
     for name, sheet in sheets.items():
         sheet.save(out / f"{name}.png")
     if "--preview" in sys.argv:
-        wool = (122, 108, 92)
-        dyes = {"LinenShirt": (216, 204, 178), "QuiltedShirt": (185, 162, 124), "WoolTunic": (128, 136, 104),
-                "PilgrimWrap": (196, 186, 170), "LeatherJack": (150, 112, 82), "MailShirt": (150, 154, 160),
-                "ArmingDoublet": (156, 60, 56), "Wardweave": (92, 110, 136), "FighterWraps": (222, 212, 196),
-                "DeckhandStripes": (190, 196, 204), "Brocade": (124, 44, 58), "Shroud": (84, 80, 92),
-                "ScaleVest": (112, 138, 120), "FurTunic": (160, 132, 104)}
+        wool = (96, 84, 72)
+        dyes = {'LinenShirt': (176, 166, 146), 'QuiltedShirt': (150, 128, 96), 'WoolTunic': (92, 100, 78), 'PilgrimWrap': (160, 150, 136), 'LeatherJack': (118, 86, 62), 'MailShirt': (124, 128, 134), 'ArmingDoublet': (118, 46, 44), 'Wardweave': (70, 84, 106), 'FighterWraps': (188, 178, 160), 'DeckhandStripes': (150, 156, 164), 'Brocade': (96, 34, 46), 'Shroud': (62, 58, 70), 'ScaleVest': (84, 106, 92), 'FurTunic': (126, 102, 80)}
         names = [n for n in sheets if n != "ClothTrousers"]
         cols = 7
         rows = (len(names) + cols - 1) // cols
