@@ -52,6 +52,14 @@ patch(AV, "ArmorVisuals skip drawn",
 	"\t\t\telseif drawn[s.type] then\n"
 	.. "\t\t\t\tctx.slot = s.id -- [BodyCloth] drawn on the body: nothing to build\n"
 	.. "\t\t\telseif build[s.type] and def.look then\n")
+-- InjuryFX (effects) reads ArmorStyle on every worn piece to choose a cloth tear or a metal rent.
+patch(AV, "ArmorVisuals style label",
+	"\tp:SetAttribute(\"ArmorSlot\", ctx.slot)\n",
+	"\tp:SetAttribute(\"ArmorSlot\", ctx.slot)\n"
+	.. "\tp:SetAttribute(\"ArmorStyle\", ctx.style) -- [BodyCloth] for InjuryFX\n")
+patch(AV, "ArmorVisuals style per slot",
+	"\t\t\tctx.slot = s.id\n\t\t\tif s.type",
+	"\t\t\tctx.slot = s.id\n\t\t\tctx.style = def.look and def.look.style -- [BodyCloth]\n\t\t\tif s.type")
 
 -- New underarmours, added in front of the belts. Their sheets are named by look.sheet.
 local ED = RS:FindFirstChild("EquipmentData")

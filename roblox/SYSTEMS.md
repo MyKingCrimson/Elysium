@@ -50,10 +50,11 @@ interface services; each thread adds the services it owns.
 - Layering rule (owner, Dec 14): drawn underarmour is always the base; sculpted armour is strapped on over it and any piece may be mixed with any underarmour. So ItemModels.CFG.Worn has no Skirt or Thigh pieces, and `CFG.Overlay` styles (mail and plate legwear) draw hose or chausses and keep their sculpted shin plates.
 - Bonuses are unchanged: they come from the item's `stats` in EquipmentData through EquipmentService (Gear<Stat> attributes).
 - Install: `roblox/install/install_body_cloth.lua` (built by `roblox/tools/build_install_cloth.py`).
+- Status (Dec 14): all 65 sheets uploaded (ids in `CFG.Sheets`), installed and saved in the playtest place. Every worn armour BasePart carries `ArmorSlot`, `BodyPart` and `ArmorStyle` (the item's `look.style`); InjuryFX reads them. `ArmorStyle` is in the repo and the installer but not yet in the place: re-run the installer at the next Studio turn.
 
 ## Flowing cloth (capes and coat skirts)
 
-Status: built and checked offline (solver tests, type check); NOT yet imported or run in Studio.
+Status (Dec 14): installed and saved in the playtest place (4 meshes imported, cape and coat skirt seen flowing in Play). Coats (`look.coat`) draw their top through BodyCloth (`look.sheet`, shirt layer) and tint the skirt with `look.clothColor`. Imported cloth meshes need a SurfaceAppearance to take a tint (the installer makes it). Not yet verified: Quality 0, a second player's view, race tails, saddle cloth, many cloaks at once.
 
 - Owners (`roblox/cloth/`, installed into ReplicatedStorage): `ClothData` (all numbers and kinds), `ClothSolver` (pure maths, no Roblox API), `ClothWear` (attaches the skinned mesh to a character), `ClothSim` (client simulation), `ClothShapeData` (generated). Bootstrap: `StarterPlayerScripts.ClothClient`.
 - Meshes: `ReplicatedStorage.ClothMeshes.Cape` / `.CoatSkirt`, skinned MeshParts with bones `C<column>_<row>` (row 1 pinned). Built by `roblox/models/cloth/cloth_meshes.py` (192 and 256 triangles). Also `.SaddleDrape` and `.Pennant` (flat panels).

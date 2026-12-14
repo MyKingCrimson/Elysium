@@ -45,6 +45,15 @@ for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant" }) do
 	else
 		note(name .. ": MESH NOT FOUND, import " .. name .. ".fbx first (cloth of this kind will not show)")
 	end
+	-- An imported mesh carries its colour map in TextureID, which Color does not tint; a SurfaceAppearance does.
+	local filed = folder:FindFirstChild(name)
+	if filed and filed.TextureID ~= "" and not filed:FindFirstChildOfClass("SurfaceAppearance") then
+		local look = Instance.new("SurfaceAppearance")
+		look.ColorMap = filed.TextureID
+		look.Parent = filed
+		filed.TextureID = ""
+		note(name .. ": colour map moved to a SurfaceAppearance")
+	end
 end
 
 local function patch(target, label, find, replace, marker)

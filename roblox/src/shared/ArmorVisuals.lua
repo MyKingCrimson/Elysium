@@ -67,6 +67,7 @@ local function piece(ctx, partName, size, offset, color, material, rot, name)
 	p.CanQuery = false
 	p.CastShadow = ctx.shadows
 	p:SetAttribute("ArmorSlot", ctx.slot)
+	p:SetAttribute("ArmorStyle", ctx.style)
 	p:SetAttribute("BodyPart", partName)
 	p.CFrame = body.CFrame * CFrame.new(s.X * offset.X, s.Y * offset.Y, s.Z * offset.Z) * (rot or CFrame.identity)
 	local w = Instance.new("WeldConstraint")
@@ -311,6 +312,7 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 		local def = EQ.itemAt(equipment, s.id)
 		if def then
 			ctx.slot = s.id
+			ctx.style = def.look and def.look.style
 			if s.type == "Ring" then
 				buildRing(ctx, s.id, def)
 			elseif s.type == "Accessory" then

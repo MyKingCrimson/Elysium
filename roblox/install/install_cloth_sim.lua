@@ -36,6 +36,15 @@ for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant" }) do
 	else
 		note(name .. ": MESH NOT FOUND, import " .. name .. ".fbx first (cloth of this kind will not show)")
 	end
+	-- An imported mesh carries its colour map in TextureID, which Color does not tint; a SurfaceAppearance does.
+	local filed = folder:FindFirstChild(name)
+	if filed and filed.TextureID ~= "" and not filed:FindFirstChildOfClass("SurfaceAppearance") then
+		local look = Instance.new("SurfaceAppearance")
+		look.ColorMap = filed.TextureID
+		look.Parent = filed
+		filed.TextureID = ""
+		note(name .. ": colour map moved to a SurfaceAppearance")
+	end
 end
 
 local function patch(target, label, find, replace, marker)
@@ -82,7 +91,7 @@ local ClothData = {
 	Solver = {
 		Gravity = 70,
 		Damping = 1.4,
-		Drag = 2.6,
+		Drag = 1.7,
 		Iterations = 3,
 		Stretch = 1,
 		Bend = 0.4,
@@ -318,7 +327,7 @@ local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 
 local ClothWear = {}
 
-type Look = { kind: string?, color: Color3?, coat: boolean?, cape: boolean? }
+type Look = { kind: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean? }
 type ItemDef = { look: Look? }
 
 local function template(kind: string): MeshPart?
@@ -384,7 +393,7 @@ local function place(parent: Instance, anchor: BasePart, kind: string, edge: CFr
 		return nil
 	end
 	-- lay the mesh's pinned edge on its place, whatever axes the importer gave the mesh
-	holder:PivotTo(anchor.CFrame * edge * seat:Inverse())
+	cloth.CFrame = anchor.CFrame * edge * seat:Inverse() -- not PivotTo: an imported mesh has its own pivot offset
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = anchor, cloth
 	weld.Parent = cloth
@@ -446,7 +455,7 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
 		for _, kind in ipairs(ClothWear.kindsFor(def)) do
 			if not worn[kind] then -- one cape and one skirt at most
-				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and def.look.color, shadows) ~= nil
+				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and (def.look.clothColor or def.look.color), shadows) ~= nil
 			end
 		end
 	end
@@ -776,28 +785,28 @@ patch(RS:FindFirstChild("EquipmentData"), "EquipmentData coats", "\t-- Belts\n",
 		caption = "Chestpiece · coat",
 		desc = "Waxed against rain and dust, long enough to sleep in.",
 		stats = { Armor = 4, Speed = 0.1 },
-		look = { style = "leather", set = "Cloth", color = hex("#6e5a44"), trim = hex("#4a3a2c"), coat = true },
+		look = { style = "leather", color = hex("#8a7052"), trim = hex("#4a3a2c"), coat = true, sheet = "LeatherJack" },
 	},
 	InquisitorGreatcoat = {
 		name = "Inquisitor's Greatcoat", kind = "armor", slot = "Chest", rarity = "rare", stack = 1, weight = 5,
 		caption = "Chestpiece · coat",
 		desc = "Black to the shin. It is meant to be seen arriving.",
 		stats = { Armor = 5, Ward = 4 },
-		look = { style = "leather", set = "Cloth", color = hex("#2e2a2e"), trim = hex("#96282a"), coat = true },
+		look = { style = "leather", color = hex("#ffffff"), clothColor = hex("#3a3438"), trim = hex("#96282a"), coat = true, sheet = "InquisitorCassock" },
 	},
 	CaptainsGreatcoat = {
 		name = "Captain's Greatcoat", kind = "armor", slot = "Chest", rarity = "rare", stack = 1, weight = 5,
 		caption = "Chestpiece · coat",
 		desc = "StormWall navy, heavy with salt. It snaps in any wind worth the name.",
 		stats = { Armor = 4, Resolve = 3 },
-		look = { style = "leather", set = "Cloth", color = hex("#2c3a5c"), trim = hex("#ceaa5c"), coat = true },
+		look = { style = "leather", color = hex("#ffffff"), clothColor = hex("#3a4a6e"), trim = hex("#ceaa5c"), coat = true, sheet = "CaptainsCoat" },
 	},
 	SunlessDuster = {
 		name = "Sunless Duster", kind = "armor", slot = "Chest", rarity = "rare", stack = 1, weight = 3,
 		caption = "Chestpiece · coat",
 		desc = "Ash grey, and it never comes clean.",
 		stats = { Ward = 5, Speed = 0.2 },
-		look = { style = "leather", set = "Cloth", color = hex("#8a8680"), trim = hex("#56524e"), coat = true },
+		look = { style = "leather", color = hex("#9a9690"), trim = hex("#56524e"), coat = true, sheet = "Shroud" },
 	},
 ]==] .. "\n\t-- Belts\n", "RoadTrenchcoat = {")
 

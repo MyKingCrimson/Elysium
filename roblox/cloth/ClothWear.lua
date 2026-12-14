@@ -13,7 +13,7 @@ local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 
 local ClothWear = {}
 
-type Look = { kind: string?, color: Color3?, coat: boolean?, cape: boolean? }
+type Look = { kind: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean? }
 type ItemDef = { look: Look? }
 
 local function template(kind: string): MeshPart?
@@ -79,7 +79,7 @@ local function place(parent: Instance, anchor: BasePart, kind: string, edge: CFr
 		return nil
 	end
 	-- lay the mesh's pinned edge on its place, whatever axes the importer gave the mesh
-	holder:PivotTo(anchor.CFrame * edge * seat:Inverse())
+	cloth.CFrame = anchor.CFrame * edge * seat:Inverse() -- not PivotTo: an imported mesh has its own pivot offset
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = anchor, cloth
 	weld.Parent = cloth
@@ -141,7 +141,7 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
 		for _, kind in ipairs(ClothWear.kindsFor(def)) do
 			if not worn[kind] then -- one cape and one skirt at most
-				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and def.look.color, shadows) ~= nil
+				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and (def.look.clothColor or def.look.color), shadows) ~= nil
 			end
 		end
 	end

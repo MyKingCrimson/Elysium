@@ -15,7 +15,7 @@ local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 
 local BodyCloth = {}
 
-type Look = { style: string?, color: Color3?, quilted: boolean?, sheet: string? }
+type Look = { style: string?, color: Color3?, quilted: boolean?, sheet: string?, coat: boolean? }
 type ItemDef = { look: Look? }
 type Layer = { class: string, name: string, property: string }
 
@@ -23,71 +23,71 @@ BodyCloth.CFG = {
 	-- Uploaded sheets (roblox/assets/cloth, painted by roblox/textures/tools/paint_body_cloth.py). 0 = not uploaded:
 	-- that slot is then left to ArmorVisuals, which draws it the old way.
 	Sheets = {
-		LinenShirt = 0,
-		QuiltedShirt = 0,
-		ClothTrousers = 0,
-		WoolTunic = 0,
-		PilgrimWrap = 0,
-		LeatherJack = 0,
-		MailShirt = 0,
-		ArmingDoublet = 0,
-		Wardweave = 0,
-		FighterWraps = 0,
-		DeckhandStripes = 0,
-		Brocade = 0,
-		Shroud = 0,
-		ScaleVest = 0,
-		FurTunic = 0,
-		MailHauberk = 0,
-		Brigandine = 0,
-		PlateHarness = 0,
-		LamellarCorselet = 0,
-		SplintedGambeson = 0,
-		PaddedHose = 0,
-		LeatherBreeches = 0,
-		SplintedLeggings = 0,
-		MailChausses = 0,
-		PlatedLegs = 0,
-		ViaticCoat = 0,
-		InquisitorCassock = 0,
-		VigilShirt = 0,
-		ShudderingCoat = 0,
-		WailRags = 0,
-		SangiovessaDoublet = 0,
-		SyrahvorraJack = 0,
-		BelethHides = 0,
-		AesirWeave = 0,
-		GuildLivery = 0,
-		GreenGuildSmock = 0,
-		SwampbornWrap = 0,
-		ShipwrightRig = 0,
-		StormwallOilskin = 0,
-		AshMournerShift = 0,
-		ShamanBindings = 0,
-		RebelCoat = 0,
-		ValleyVestment = 0,
-		Tidecloth = 0,
-		Emberwrap = 0,
-		AglioneroDoublet = 0,
-		BarolerisCoat = 0,
-		AmarantisRobe = 0,
-		BrunelciaVest = 0,
-		MontefalcorTunic = 0,
-		NebbiarnoHabit = 0,
-		MalbecariSilks = 0,
-		TempranissioCoat = 0,
-		LevitharCoat = 0,
-		NoNameWaistcoat = 0,
-		CaptainsCoat = 0,
-		NaturalistCoat = 0,
-		ViaticBreeches = 0,
-		InquisitorHose = 0,
-		VessinaHose = 0,
-		BelethLegwraps = 0,
-		DeckSlops = 0,
-		AshLegBindings = 0,
-		AesirGreaveweave = 0,
-		SwampbornLegwraps = 0,
+		LinenShirt = 122787151709538,
+		QuiltedShirt = 115066107664715,
+		ClothTrousers = 79425951416390,
+		WoolTunic = 105547708766969,
+		PilgrimWrap = 117643028027488,
+		LeatherJack = 82184875450125,
+		MailShirt = 120741683696603,
+		ArmingDoublet = 124072963858146,
+		Wardweave = 93029427889368,
+		FighterWraps = 125611641555083,
+		DeckhandStripes = 95587819444759,
+		Brocade = 83642183488781,
+		Shroud = 86866694220063,
+		ScaleVest = 103040005405924,
+		FurTunic = 95978865408564,
+		MailHauberk = 77909939315056,
+		Brigandine = 131179175345992,
+		PlateHarness = 104631699809671,
+		LamellarCorselet = 100768239726870,
+		SplintedGambeson = 109462510089834,
+		PaddedHose = 130925401105202,
+		LeatherBreeches = 92624652523289,
+		SplintedLeggings = 91191834598288,
+		MailChausses = 91852752982412,
+		PlatedLegs = 98097167225885,
+		ViaticCoat = 136620252978478,
+		InquisitorCassock = 85439915523992,
+		VigilShirt = 103322622864682,
+		ShudderingCoat = 115990669695840,
+		WailRags = 72742599950825,
+		SangiovessaDoublet = 129625189281974,
+		SyrahvorraJack = 98121357727796,
+		BelethHides = 115389586060722,
+		AesirWeave = 139236788282624,
+		GuildLivery = 117448470017334,
+		GreenGuildSmock = 103878433769386,
+		SwampbornWrap = 138894745130008,
+		ShipwrightRig = 126028777441741,
+		StormwallOilskin = 106661788434187,
+		AshMournerShift = 72894387375907,
+		ShamanBindings = 137153762260966,
+		RebelCoat = 135545272119833,
+		ValleyVestment = 99495982333220,
+		Tidecloth = 116536609196686,
+		Emberwrap = 133360504083648,
+		AglioneroDoublet = 96173748869328,
+		BarolerisCoat = 133010038443360,
+		AmarantisRobe = 96605566885580,
+		BrunelciaVest = 116982479457377,
+		MontefalcorTunic = 92171764429540,
+		NebbiarnoHabit = 132203063922462,
+		MalbecariSilks = 107653961048555,
+		TempranissioCoat = 101534168061138,
+		LevitharCoat = 127565131132067,
+		NoNameWaistcoat = 73986556045207,
+		CaptainsCoat = 93671760858519,
+		NaturalistCoat = 87539461326770,
+		ViaticBreeches = 110064727999992,
+		InquisitorHose = 119731217204125,
+		VessinaHose = 95177739296954,
+		BelethLegwraps = 131204089086229,
+		DeckSlops = 104850990217763,
+		AshLegBindings = 73957014851526,
+		AesirGreaveweave = 120460467950594,
+		SwampbornLegwraps = 102702274891212,
 	} :: { [string]: number },
 	-- Which slot is drawn through which clothing instance.
 	Layers = {
@@ -105,6 +105,8 @@ BodyCloth.CFG = {
 		Pants = { mail = true, plate = true },
 	} :: { [string]: { [string]: boolean } },
 	Quilted = { Underarmor = "QuiltedShirt" } :: { [string]: string },
+	CoatSlot = "Chest", -- a chestpiece with look.coat and look.sheet is drawn on the body,
+	CoatLayer = "Underarmor", -- through the shirt layer, over whatever underarmour is worn
 	NoTint = Color3.new(1, 1, 1),
 	AssetPrefix = "rbxassetid://",
 }
@@ -144,6 +146,13 @@ function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 		local look = def and def.look
 		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
 		if sheet and not overlay then drawn[slotType] = true end
+	end
+	-- A coat is a chestpiece drawn in place of the underarmour it covers; its skirt is ClothWear's.
+	local coat = EQ.itemAt(equipment, CFG.CoatSlot) :: ItemDef?
+	local coatLook = coat and coat.look
+	if coatLook and coatLook.coat and coatLook.sheet and (CFG.Sheets[coatLook.sheet] or 0) ~= 0 then
+		setLayer(char, CFG.Layers[CFG.CoatLayer], coatLook.sheet, coatLook.color)
+		drawn[CFG.CoatSlot] = true
 	end
 	return drawn
 end
@@ -413,6 +422,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 				if d:IsA("BasePart") then
 					d.CastShadow = shadows
 					d:SetAttribute("ArmorSlot", slotType)
+					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
 					d:SetAttribute("BodyPart", entry.part.Name)
 				end
 			end
@@ -492,6 +502,14 @@ patch(AV, "ArmorVisuals skip drawn",
 	"\t\t\telseif drawn[s.type] then\n"
 	.. "\t\t\t\tctx.slot = s.id -- [BodyCloth] drawn on the body: nothing to build\n"
 	.. "\t\t\telseif build[s.type] and def.look then\n")
+-- InjuryFX (effects) reads ArmorStyle on every worn piece to choose a cloth tear or a metal rent.
+patch(AV, "ArmorVisuals style label",
+	"\tp:SetAttribute(\"ArmorSlot\", ctx.slot)\n",
+	"\tp:SetAttribute(\"ArmorSlot\", ctx.slot)\n"
+	.. "\tp:SetAttribute(\"ArmorStyle\", ctx.style) -- [BodyCloth] for InjuryFX\n")
+patch(AV, "ArmorVisuals style per slot",
+	"\t\t\tctx.slot = s.id\n\t\t\tif s.type",
+	"\t\t\tctx.slot = s.id\n\t\t\tctx.style = def.look and def.look.style -- [BodyCloth]\n\t\t\tif s.type")
 
 -- New underarmours, added in front of the belts. Their sheets are named by look.sheet.
 local ED = RS:FindFirstChild("EquipmentData")
