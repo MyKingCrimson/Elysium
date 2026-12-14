@@ -162,7 +162,11 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	local raceParts = char:FindFirstChild(Data.RacePartsModel)
 	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
 		for _, part in ipairs(raceParts:GetChildren()) do
-			if part:IsA("BasePart") and string.find(part.Name, Data.TailPattern) then capsuleAlong(part, list) end
+			-- a tail is several meshes of one shape (one per colour): one capsule is enough
+			if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then
+				capsuleAlong(part, list)
+				break
+			end
 		end
 	end
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it

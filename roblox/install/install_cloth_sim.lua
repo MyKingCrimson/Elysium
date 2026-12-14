@@ -76,7 +76,8 @@ local ClothData = {
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
 	MaxColliders = 4,
 	RacePartsModel = "ElysiumRaceParts", -- RaceBodies' model of race parts under a character
-	TailPattern = "Tail", -- race parts with this in their name push cloth away
+	RaceSlotAttribute = "RaceSlot", -- set by RaceBodies on every race part
+	TailSlot = "Tail", -- race parts in this slot push cloth away
 
 	Solver = {
 		Gravity = 70,
@@ -617,7 +618,11 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	local raceParts = char:FindFirstChild(Data.RacePartsModel)
 	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
 		for _, part in ipairs(raceParts:GetChildren()) do
-			if part:IsA("BasePart") and string.find(part.Name, Data.TailPattern) then capsuleAlong(part, list) end
+			-- a tail is several meshes of one shape (one per colour): one capsule is enough
+			if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then
+				capsuleAlong(part, list)
+				break
+			end
 		end
 	end
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
@@ -814,7 +819,12 @@ patch(AV, "ArmorVisuals cloak",
 patch(AV, "ArmorVisuals dress",
 	"\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"\tif CLOTHWEAR then CLOTHWEAR.dress(model, char, equipment, ctx.shadows) end -- [ClothWear]\n"
-	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", ArmorVisuals.hairHidden(equipment, look) == true) -- [ClothWear] RaceBodies hides horns and ears on this\n"
+	.. "\tlocal headCovered = ArmorVisuals.hairHidden(equipment, look) == true -- [ClothWear] horns, ears and antlers go under a hood or helm\n"
+	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", headCovered) -- RaceBodies.decorate reads this when it rebuilds the parts\n"
+	.. "\tlocal raceParts = char:FindFirstChild(\"ElysiumRaceParts\")\n"
+	.. "\tfor _, racePart in ipairs(raceParts and raceParts:GetChildren() or {}) do\n"
+	.. "\t\tif racePart:IsA(\"BasePart\") and racePart:GetAttribute(\"HideUnderHelm\") then racePart.Transparency = headCovered and 1 or 0 end\n"
+	.. "\tend\n"
 	.. "\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"CLOTHWEAR.dress(")
 

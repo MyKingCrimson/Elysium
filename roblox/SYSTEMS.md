@@ -63,7 +63,7 @@ Status: built and checked offline (solver tests, type check); NOT yet imported o
 - Server decides what is worn (equipment); every client simulates what it sees. Nothing is replicated per frame. Tag `ElysiumCloth` (CollectionService), attribute `ClothKind`.
 - Cost rules: one `PreRender` loop for all cloths; every frame within `FullRange` 45 studs, 20 Hz to `SlowRange` 100, hangs still beyond; at most `MaxSimulated` 0/4/8/14 cloths by the player's `Quality` attribute (level 0: cloth hangs in its rest shape, still visible). Wind from `WindField.vector`.
 - Body collision: capsules on torso, arms and legs, plus the `Outward` rule (a cape stays behind the back, each coat panel outside its own hip point).
-- Race bodies: parts of `ElysiumRaceParts` with "Tail" in their name push cloth away. `ArmorVisuals.apply` sets the character attribute `ElysiumHeadCovered` (boolean, true when a hood or helm hides the hair); RaceBodies reads it to hide horns, ears and antlers.
+- Race bodies: a part of `ElysiumRaceParts` with attribute `RaceSlot = "Tail"` pushes cloth away. `ArmorVisuals.apply` sets the character attribute `ElysiumHeadCovered` (boolean, true when a hood or helm hides the hair) and sets Transparency 1/0 on race parts with attribute `HideUnderHelm`; `RaceBodies.decorate` reads the attribute when it rebuilds the parts.
 - Offline tests: `luau offline-tests/solver_test.lua` from `roblox/cloth`.
 - Installer: `roblox/install/install_cloth_sim.lua` (built by `roblox/tools/build_install_cloth_sim.py`); import `Cape.fbx` and `CoatSkirt.fbx` with the 3D importer first. Adds four coats to EquipmentData (Road Trenchcoat, Inquisitor's Greatcoat, Captain's Greatcoat, Sunless Duster; stats are proposals).
 

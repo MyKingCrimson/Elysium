@@ -80,7 +80,12 @@ patch(AV, "ArmorVisuals cloak",
 patch(AV, "ArmorVisuals dress",
 	"\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"\tif CLOTHWEAR then CLOTHWEAR.dress(model, char, equipment, ctx.shadows) end -- [ClothWear]\n"
-	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", ArmorVisuals.hairHidden(equipment, look) == true) -- [ClothWear] RaceBodies hides horns and ears on this\n"
+	.. "\tlocal headCovered = ArmorVisuals.hairHidden(equipment, look) == true -- [ClothWear] horns, ears and antlers go under a hood or helm\n"
+	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", headCovered) -- RaceBodies.decorate reads this when it rebuilds the parts\n"
+	.. "\tlocal raceParts = char:FindFirstChild(\"ElysiumRaceParts\")\n"
+	.. "\tfor _, racePart in ipairs(raceParts and raceParts:GetChildren() or {}) do\n"
+	.. "\t\tif racePart:IsA(\"BasePart\") and racePart:GetAttribute(\"HideUnderHelm\") then racePart.Transparency = headCovered and 1 or 0 end\n"
+	.. "\tend\n"
 	.. "\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"CLOTHWEAR.dress(")
 
