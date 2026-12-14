@@ -30,13 +30,13 @@
 --   * Wake: a moving character pushes blades ahead of and beside it further
 --     than a standing one, and released blades spring back with a small
 --     overshoot instead of easing straight up.
---   * Tufts (the main look once CFG.Cards.Textures holds image ids): each
---     part is a small flat card showing a painted tuft of about fourteen short
---     blades, tinted to the ground it stands on. One part then draws fourteen
---     blades, so the meadow is far denser for fewer moving parts. Cards hinge
---     at the root like single blades. Without image ids the grass falls back
---     to one wedge per blade.
---   * Curved blades (wedge fallback only): at Medium and High the nearest band of grass is built
+--   * Sprigs (the main look once ReplicatedStorage.GrassSprigs holds the
+--     sprig meshes): each part is a small 3D mesh of nine short curved blades
+--     standing in a clump, coloured like the ground it stands on. One part
+--     then draws nine real blades, so the meadow is far denser for the same
+--     number of moving parts. A sprig hinges at the root like a single blade.
+--     Without the meshes the grass falls back to single blades.
+--   * Curved blades (single-blade fallback only): at Medium and High the nearest band of grass is built
 --     from two parts per blade (a stem and a tip). The tip bends further
 --     than the stem and trails it a little, so blades curve instead of
 --     tilting like boards.
@@ -92,13 +92,10 @@ local CFG = {
 	LushHeight = 0.3, -- extra blade height in the middle of a lush patch (share)
 	LushWidth = 0.25, -- extra blade width there (share)
 	Flutter = 0.03, -- radians of small fast wobble across the wind
-	Cards = {
-		-- Tuft images (roblox/assets/grass/tuft1..4.png, white blades on transparent, tinted in game).
-		-- Empty until they are uploaded: the grass then uses one wedge per blade.
-		Textures = {},
-		Height = { 0.75, 1.3 }, -- card height: grass reaches the shin to the knee of a 5.5 stud character
-		Width = { 1.5, 2.3 }, -- card width; each card shows about fourteen blades
-		Transparency = 0, -- of the tuft image
+	Sprigs = {
+		Folder = "GrassSprigs", -- in ReplicatedStorage: one MeshPart per sprig shape (roblox/assets/grass/sprig*.obj)
+		Height = { 0.9, 1.6 }, -- sprig height: grass reaches the shin to the knee of a 5.5 stud character
+		Width = { 1.4, 2.2 }, -- sprig footprint; neighbours overlap, so the ground is covered
 	},
 	Motes = {
 		Texture = "", -- own glow-dot image once uploaded; empty = Roblox's built-in sparkle
@@ -128,12 +125,12 @@ local CFG = {
 
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
--- Cards = tufts per chunk when tuft images are set (each shows about fourteen blades).
+-- Sprigs = sprig meshes per chunk when the meshes are installed (nine blades each).
 local QUALITY = {
-	Lowest = { Radius = 56, Blades = 34, Cards = 40, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 55, Cards = 70, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 85, Cards = 105, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 120, Cards = 140, Anim = 30, Anim2 = 54, Curve = true },
+	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
+	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
+	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true },
+	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true },
 }
 
 local GREEN_MATERIALS = {
@@ -198,42 +195,48 @@ local function givePart(p)
 	table.insert(pool, p)
 end
 
--- a tuft card: an invisible thin part with the tuft image on both broad faces
-local cardPool = {}
-local cardTemplate = Instance.new("Part")
-cardTemplate.Name = "Tuft"
-cardTemplate.Anchored = true
-cardTemplate.CanCollide = false
-cardTemplate.CanQuery = false
-cardTemplate.CanTouch = false
-cardTemplate.CastShadow = false
-cardTemplate.Massless = true
-cardTemplate.Transparency = 1
-cardTemplate.Locked = true
-for _, face in ipairs({ Enum.NormalId.Right, Enum.NormalId.Left }) do
-	local decal = Instance.new("Decal")
-	decal.Name = face.Name
-	decal.Face = face
-	decal.Parent = cardTemplate
-end
+-- sprig meshes: templates come from ReplicatedStorage.GrassSprigs (MeshIds
+-- cannot be set by script, so the meshes are imported once in Studio)
+local sprigTemplates = {}
+local sprigPools = {}
 
-local function usingCards()
-	return #CFG.Cards.Textures > 0
-end
-
-local function takeCard(texture, color)
-	local p = table.remove(cardPool) or cardTemplate:Clone()
-	for _, decal in ipairs(p:GetChildren()) do
-		decal.Texture = texture
-		decal.Color3 = color
-		decal.Transparency = CFG.Cards.Transparency
+local function loadSprigs()
+	for _, list in pairs(sprigPools) do
+		for _, p in ipairs(list) do p:Destroy() end
 	end
-	return p
+	table.clear(sprigPools)
+	table.clear(sprigTemplates)
+	local source = ReplicatedStorage:FindFirstChild(CFG.Sprigs.Folder)
+	if not source then return end
+	for _, child in ipairs(source:GetChildren()) do
+		if child:IsA("MeshPart") then
+			local t = child:Clone()
+			t.Name = "Sprig"
+			t.Anchored = true
+			t.CanCollide = false
+			t.CanQuery = false
+			t.CanTouch = false
+			t.CastShadow = false
+			t.Massless = true
+			t.Material = Enum.Material.SmoothPlastic
+			t.Locked = true
+			table.insert(sprigTemplates, t)
+			sprigPools[#sprigTemplates] = sprigPools[#sprigTemplates] or {}
+		end
+	end
 end
 
-local function giveCard(p)
+local function usingSprigs()
+	return #sprigTemplates > 0
+end
+
+local function takeSprig(variant)
+	return table.remove(sprigPools[variant]) or sprigTemplates[variant]:Clone()
+end
+
+local function giveSprig(p, variant)
 	p.Parent = nil
-	table.insert(cardPool, p)
+	table.insert(sprigPools[variant], p)
 end
 
 -- the lower half of a curved blade: a flat strip (the wedge above it is the tip)
@@ -328,12 +331,11 @@ local function growChunk(cx, cz, topY)
 	local size = CFG.ChunkSize
 	local rng = Random.new(cx * 73856093 + cz * 19349663)
 	local x0, z0 = cx * size, cz * size
-	local cards = usingCards()
-	local data = { n = 0, x = x0 + size / 2, z = z0 + size / 2, cards = cards }
+	local sprigs = usingSprigs()
+	local data = { n = 0, x = x0 + size / 2, z = z0 + size / 2, sprigs = sprigs }
 	local anyGround = false
-	local heights, widths = cards and CFG.Cards.Height or CFG.Height, cards and CFG.Cards.Width or CFG.Width
-	local textures = CFG.Cards.Textures
-	for _ = 1, cards and Q.Cards or Q.Blades do
+	local heights, widths = sprigs and CFG.Sprigs.Height or CFG.Height, sprigs and CFG.Sprigs.Width or CFG.Width
+	for _ = 1, sprigs and Q.Sprigs or Q.Blades do
 		local x = x0 + rng:NextNumber() * size
 		local z = z0 + rng:NextNumber() * size
 		-- random numbers are drawn whether or not the blade lands, so a chunk
@@ -368,7 +370,7 @@ local function growChunk(cx, cz, topY)
 				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
-				texture = cards and textures[1 + math.floor(phase * 997) % #textures] or nil,
+				variant = sprigs and (1 + math.floor(phase * 997) % #sprigTemplates) or nil,
 				push = 0,
 				pushV = 0,
 				pushX = 0,
@@ -518,7 +520,7 @@ end
 local function showChunk(k, data, ws, wx, wz, lod)
 	local l = LOD[lod]
 	local count = math.floor(data.n * l.keep + 0.5)
-	local curved = Q.Curve and lod == 1 and not data.cards
+	local curved = Q.Curve and lod == 1 and not data.sprigs
 	local parts, cfs = table.create(count), table.create(count)
 	local lean = restLean(ws)
 	local nb = 0
@@ -534,10 +536,11 @@ local function showChunk(k, data, ws, wx, wz, lod)
 			b.part, b.top = stem, top
 			b.half = h / 2
 			b.lift = CFrame.new(0, h / 4, 0)
-		elseif b.texture then
-			local p = takeCard(b.texture, color)
-			p.Size = Vector3.new(CFG.Thickness, h, b.w)
-			b.part, b.top, b.card = p, nil, true
+		elseif b.variant then
+			local p = takeSprig(b.variant)
+			p.Size = Vector3.new(b.w, h, b.w)
+			p.Color = color
+			b.part, b.top, b.sprig = p, nil, true
 			b.lift = CFrame.new(0, h / 2, 0)
 		else
 			local p = takePart()
@@ -574,9 +577,9 @@ local function hideChunk(k)
 			giveStem(b.part)
 			givePart(b.top)
 			b.part, b.top = nil, nil
-		elseif b.card then
-			giveCard(b.part)
-			b.part, b.card = nil, nil
+		elseif b.sprig then
+			giveSprig(b.part, b.variant)
+			b.part, b.sprig = nil, nil
 		elseif b.part then
 			givePart(b.part)
 			b.part = nil
@@ -1060,12 +1063,11 @@ function Grass.impulse(position, radius, strength, seconds)
 	})
 end
 
--- Sets the tuft images (asset ids as "rbxassetid://..." strings) and regrows
--- the grass as cards. An empty list goes back to one wedge per blade.
-function Grass.setTuftTextures(list)
-	if type(list) ~= "table" then return end
-	CFG.Cards.Textures = list
+-- Re-reads ReplicatedStorage.GrassSprigs and regrows the grass (after the
+-- sprig meshes are installed or changed while the game runs).
+function Grass.reloadSprigs()
 	if started then clearAll() end
+	loadSprigs()
 	planAt = 0
 end
 
@@ -1084,6 +1086,7 @@ function Grass.start()
 	folder.Name = "ClientGrass"
 	folder.Parent = workspace
 	rayParams.FilterDescendantsInstances = { folder }
+	loadSprigs()
 	Grass.setQuality(autoQuality())
 	folder:SetAttribute("Quality", autoQuality())
 
