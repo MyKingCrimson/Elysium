@@ -165,11 +165,13 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 -- Sprigs = sprig meshes per chunk when the meshes are installed (nine blades each).
+-- Measured in Studio Dec 14 (town, desktop): 80/120/160 sprigs per chunk gave 59/48/34 fps at Low/Medium/High;
+-- these counts give 60/59/52. Raise them again only with a cheaper step (see SYSTEMS.md, Grass).
 local QUALITY = {
 	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true },
+	Low = { Radius = 80, Blades = 75, Sprigs = 50, Anim = 18, Anim2 = 30, Curve = false },
+	Medium = { Radius = 112, Blades = 115, Sprigs = 55, Anim = 24, Anim2 = 42, Curve = true },
+	High = { Radius = 144, Blades = 160, Sprigs = 60, Anim = 30, Anim2 = 54, Curve = true },
 }
 
 local GREEN_MATERIALS = {
