@@ -44,6 +44,12 @@ PATCHES = [
     ("ServerScriptService", "LimbService", "server/LimbService.lua", "LimbService: tag bodies that have limb health",
      '\tchar:AddTag("LimbTracked")', '\tchar:AddTag("LimbTracked")',
      '\ttracked[char] = st\n'),
+    ("ReplicatedStorage", "LimbData", "shared/LimbData.lua", "LimbData: which weapon classes pierce or batter",
+     '\tWoundKinds = {', '\tWoundKinds = {',
+     '\tMinSense = 0.15,\n'),
+    ("ServerScriptService", "LimbService", "server/LimbService.lua", "LimbService: publish what made each injury",
+     '\t-- ' + TAG + ' what made the injury', '\ttargetChar:SetAttribute("LimbHurt_" .. region, hurtBy)',
+     '\tlocal broke = S.damage(targetChar, region, LIMB.hitDamage(atk, kind, blocked))\n'),
     ("ServerScriptService", "AdminServer", "server/AdminServer.server.lua", "AdminServer: cast spells, break limbs, injure",
      '-- ' + TAG + ' spells go through the real spell service', '\treturn { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }\nend\n',
      None),  # goes before "local lastCall = {}"

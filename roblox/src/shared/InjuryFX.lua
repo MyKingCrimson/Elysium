@@ -16,9 +16,14 @@ local CFG = {
 	Range = 70, -- studs from the camera within which injuries are drawn
 	CheckEvery = 1, -- seconds between range checks
 	MaxCharacters = { [0] = 3, 6, 10, 14 }, -- nearest characters that show injuries, by quality level
-	-- which looks a region wears in each state (1 bruised, 2 wounded, 3 broken), as SpellFX severities
-	Looks = { { 1 }, { 2 }, { 2, 1 } },
-	-- regions whose broken state has a look of its own (the others show cuts and bruises while broken)
+	-- which looks a region wears, by what made the injury (LimbHurt_<Region>: cut, pierce, blunt) and its state
+	-- (1 bruised, 2 wounded, 3 broken). Looks are SpellFX numbers: 1 bruise, 2 slash, 3 broken, 4 stab, 5 battering.
+	Looks = {
+		cut = { { 1 }, { 2 }, { 2, 1 } },
+		pierce = { { 1 }, { 4 }, { 4, 1 } },
+		blunt = { { 1 }, { 5 }, { 5 } },
+	},
+	-- regions whose broken state has a look of its own, worn with nothing else
 	OwnBroken = { Head = true, Eyes = true },
 	-- regions that regrow whole when a break heals: their marks just go (SpellFX.regrow covers them)
 	Regrows = { LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true },
@@ -31,6 +36,8 @@ type Body = {
 	near: boolean,
 	tiers: { [string]: number },
 	held: { [string]: { () -> () } },
+	looks: { [string]: { number } }, -- what each region wears now, so it closes as what it was
+	seed: { [string]: number }, -- sets one injury apart from the next (SpellFX Vary)
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
 	changed: RBXScriptConnection,
 	dressed: RBXScriptConnection,
@@ -58,9 +65,12 @@ local function tierOf(character: Model, regionId: string): number
 	return TIER[LimbData.condition(hp, broken).id] or 0
 end
 
-local function looksOf(regionId: string, tier: number): { number }
+local function looksOf(character: Model, regionId: string, tier: number): { number }
 	if tier == 3 and CFG.OwnBroken[regionId] then return { 3 } end
-	return CFG.Looks[tier] or {}
+	local kind = character:GetAttribute("LimbHurt_" .. regionId)
+	local looks = CFG.Looks :: { [string]: { { number } } }
+	local byKind = looks[if type(kind) == "string" then kind else "cut"] or looks.cut
+	return byKind[tier] or {}
 end
 
 local function drop(body: Body, regionId: string)
@@ -75,8 +85,10 @@ end
 local function show(body: Body, regionId: string)
 	drop(body, regionId)
 	local list: { () -> () } = {}
-	for _, severity in looksOf(regionId, body.tiers[regionId] or 0) do
-		local take = SpellFX.hold(body.character, regionId, severity)
+	local looks = looksOf(body.character, regionId, body.tiers[regionId] or 0)
+	body.looks[regionId] = looks
+	for _, look in looks do
+		local take = SpellFX.hold(body.character, regionId, look, body.seed[regionId])
 		if take then table.insert(list, take) end
 	end
 	if #list > 0 then body.held[regionId] = list end
@@ -95,18 +107,22 @@ local function update(body: Body, regionId: string)
 	if now < was then
 		drop(body, regionId)
 		if not (was == 3 and CFG.Regrows[regionId]) then
-			for _, severity in looksOf(regionId, was) do
-				closing = math.max(closing, SpellFX.mend(body.character, regionId, severity, 0, SpellFX.holdShare()) or 0)
+			for _, look in body.looks[regionId] or {} do
+				closing = math.max(closing, SpellFX.mend(body.character, regionId, look, 0, SpellFX.holdShare(), body.seed[regionId]) or 0)
 			end
 			if was == 3 and not CFG.OwnBroken[regionId] then
 				closing = math.max(closing, SpellFX.mend(body.character, regionId, 3) or 0)
 			end
 		end
+	else
+		-- a new injury: it sits somewhere new, and flecks fly as it lands
+		body.seed[regionId] = math.random(1, 1e6)
+		task.defer(function()
+			local kind = body.character:GetAttribute("LimbHurt_" .. regionId)
+			SpellFX.strike(body.character, regionId, if type(kind) == "string" then kind else "cut")
+		end)
 	end
-	if closing <= 0 then
-		show(body, regionId)
-		return
-	end
+	-- deferred: what made the injury arrives in the same batch of attributes, just after the health
 	task.delay(closing, function()
 		if bodies[body.character] == body and body.near and body.token[regionId] == token then show(body, regionId) end
 	end)
@@ -118,6 +134,7 @@ local function setNear(body: Body, near: boolean)
 	for _, regionId in LimbData.Regions do
 		if near then
 			body.tiers[regionId] = tierOf(body.character, regionId)
+			body.seed[regionId] = body.seed[regionId] or math.random(1, 1e6)
 			show(body, regionId)
 		else
 			body.token[regionId] = (body.token[regionId] or 0) + 1
@@ -146,6 +163,8 @@ local function track(character: Instance)
 		near = false,
 		tiers = {},
 		held = {},
+		looks = {},
+		seed = {},
 		token = {},
 		changed = character.AttributeChanged:Connect(function(name: string)
 			local regionId = string.match(name, "^Limb_(.+)$") or string.match(name, "^LimbBroken_(.+)$")

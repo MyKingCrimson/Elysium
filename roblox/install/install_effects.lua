@@ -215,6 +215,48 @@ local function wound(cuts: { { any } }): Recipe
 	return { Time = 1.6, Marks = marks }
 end
 
+-- A stab: a small round hole with a raw rim. Cloth is torn round it, a plate is holed with a burr. It draws
+-- shut round a spark. stab = { face, across, up, part? }
+local function pierced(stabs: { { any } }): Recipe
+	local marks: { Mark } = {}
+	for index, stab in stabs do
+		local face, x, y, part = stab[1], stab[2], stab[3], stab[4]
+		local lead = (index - 1) * 0.14
+		local least = if index > 1 then 1 else 0
+		local shuts, shut = 0.22 + lead, 0.55 + lead
+		local late = math.min(1, shut + 0.3)
+		local function dot(shade: string, width: number, thick: number, on: string?, min: number, t: { number }, go: string)
+			mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = shade, thick = thick,
+				grow = if go == "shrink" then "both" else nil, t = t, go = go, part = part, min = min, on = on })
+		end
+		dot("Burr", 0.19, 0.012, "plate", 2, { 0, 0.08, shut, late }, "fade")
+		dot("Rent", 0.17, 0.014, "plate", least, { 0, 0.08, shut, late }, "fade")
+		dot("Cloth", 0.15, 0.014, "cloth", 1, { 0, 0.08, shut, late }, "fade")
+		dot("WoundEdge", 0.1, 0.02, nil, 1, { 0, 0.001, shuts, shut }, "shrink")
+		dot("Wound", 0.078, 0.028, nil, least, { 0, 0.001, shuts, shut }, "shrink")
+		if index == 1 then
+			mark(marks, { face = face, at = { x, y - 0.01 }, size = { 0.016, 0.12 }, square = true, shade = "Wound", thick = 0.024, grow = "up", from = 1,
+				t = { 0, 0.08, shuts, shut }, go = "fade", part = part, min = 2, on = "skin", hang = true })
+		end
+		mark(marks, { face = face, at = { x, y }, size = { 0.08, 0.08 }, square = true, ball = true, shade = "Stitch", neon = true, thick = 0.05, grow = "both",
+			t = { shuts - 0.04, shuts + 0.1, shut - 0.08, shut + 0.06 }, go = "shrink", part = part, min = least })
+		dot("Scar", 0.05, 0.022, nil, 1, { shut - 0.05, shut, 0.78, 1 }, "fade")
+	end
+	return { Time = 1.5, Marks = marks }
+end
+
+-- Battering from a blunt weapon: heavy bruising and one short split in the skin.
+local function battered(spots: { { any } }, split: { any }): Recipe
+	local marks: { Mark } = {}
+	for _, made in bruise(spots).Marks do
+		table.insert(marks, made)
+	end
+	for _, made in wound({ split }).Marks do
+		table.insert(marks, made)
+	end
+	return { Time = 1.6, Marks = marks }
+end
+
 -- Shared ending of the trunk and head recipes: bare skin closes over, then gives way to the body.
 local function skinOver(marks: { Mark }, faces: { string }, from: number)
 	for _, face in faces do
@@ -352,10 +394,13 @@ local MEND = {
 	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 },
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
 	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.45 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
+	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
+	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
+	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
-	-- by severity (1 bruised, 2 wounded, 3 broken) then region; arms and legs that were broken regrow whole (Fx.Regrow)
+	-- by look (1 Bruised, 2 Wounded = slashed, 3 Broken, 4 Pierced, 5 Battered) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
 		Head = bruise({ { "Front", -0.24, 0.26, 0.36 }, { "Left", 0.1, 0, 0.5 } }),
 		Eyes = bruise({ { "Front", -0.19, 0.08, 0.34 } }),
@@ -371,6 +416,22 @@ local MEND = {
 		Core = wound({ { "Front", 0.1, 0, 0.4, -6 }, { "Back", -0.1, 0, 0.35, 6 } }),
 		Arm = wound({ { "Outer", 0, 0, 0.7, 62, 1 }, { "Front", 0, 0, 0.6, -58, 2 } }),
 		Leg = wound({ { "Front", 0, 0, 0.7, 58, 1 }, { "Outer", 0, 0, 0.6, -60, 2 } }),
+	},
+	Pierced = {
+		Head = pierced({ { "Front", -0.22, 0.3 }, { "Left", 0.05, 0.05 } }),
+		Eyes = pierced({ { "Front", 0.26, 0.22 } }),
+		Torso = pierced({ { "Front", 0.18, 0.14 }, { "Front", -0.14, -0.18 }, { "Back", 0.05, 0.1 } }),
+		Core = pierced({ { "Front", -0.18, 0 }, { "Back", 0.15, 0 } }),
+		Arm = pierced({ { "Outer", 0, 0.1, 1 }, { "Front", 0.05, 0, 2 } }),
+		Leg = pierced({ { "Front", 0.05, 0.1, 1 }, { "Outer", 0, 0, 2 } }),
+	},
+	Battered = {
+		Head = battered({ { "Front", -0.2, 0.24, 0.46 }, { "Left", 0.1, 0, 0.56 } }, { "Front", -0.2, 0.3, 0.2, -12 }),
+		Eyes = battered({ { "Front", -0.19, 0.08, 0.42 } }, { "Front", -0.19, 0.24, 0.16, 8 }),
+		Torso = battered({ { "Front", 0.18, 0.12, 0.46 }, { "Front", -0.2, -0.2, 0.36 }, { "Back", 0, 0.1, 0.5 } }, { "Front", 0.18, 0.14, 0.2, 20 }),
+		Core = battered({ { "Front", -0.2, 0, 0.19 }, { "Back", 0.2, 0, 0.19 } }, { "Front", -0.2, 0, 0.12, 0 }),
+		Arm = battered({ { "Outer", 0, 0.08, 0.72, 1 }, { "Front", 0.05, -0.1, 0.6, 2 } }, { "Outer", 0, 0.1, 0.3, 40, 1 }),
+		Leg = battered({ { "Front", 0, 0, 0.72, 1 }, { "Outer", 0, 0.1, 0.6, 2 } }, { "Front", 0, 0.02, 0.3, 40, 1 }),
 	},
 	Broken = {
 		Head = brokenHead(),
@@ -476,7 +537,7 @@ put('ReplicatedStorage', 'SpellFX', 'ModuleScript', [=[
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
 -- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
--- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, severity) -> drop?, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
+-- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
 local Players = game:GetService("Players")
@@ -1253,7 +1314,7 @@ end
 -- Mending marks: bruises fading, cuts stitched shut, trunk, skull and eyes rebuilt (recipes in SpellData.Fx.Mend)
 ---------------------------------------------------------------------------
 local MEND = (CFG :: any).Mend
-local SEVERITY = { "Bruised", "Wounded", "Broken" }
+local SEVERITY = { "Bruised", "Wounded", "Broken", "Pierced", "Battered" }
 -- face -> the part's axis that points out of it, then the axes that run across and up on it
 local FACES: { [string]: { Vector3 } } = {
 	Front = { Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 1, 0) },
@@ -1266,7 +1327,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -1306,7 +1367,7 @@ local function drawMark(live: LiveMark, u: number)
 		part.Transparency = 1
 		return
 	end
-	local x, y = def.at[1], def.at[2]
+	local x, y = def.at[1] + live.dx, def.at[2] + live.dy
 	if def.move then
 		local travel = span(u, t[1], t[3])
 		x += (def.move[1] - x) * travel
@@ -1318,7 +1379,7 @@ local function drawMark(live: LiveMark, u: number)
 	local shiftY = if def.grow == "up" then from * (1 - sy) * h / faceH / 2 else 0
 	local thick = def.thick or 0.04
 	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
-	local turn = math.rad(def.turn or 0)
+	local turn = math.rad((def.turn or 0) + live.dturn)
 	local lean = if def.hang then 0 else turn -- a drip is placed along the cut but hangs straight
 	-- worked out in studs so a turned line stays straight on a face that is not square:
 	-- along and off follow the cut's line, the growing end follows the mark's own lean
@@ -1327,7 +1388,7 @@ local function drawMark(live: LiveMark, u: number)
 	local lineX, lineY = along * faceW, (def.off or 0) * faceW
 	local ownX, ownY = shiftX * faceW, shiftY * faceH - (if def.hang then h / 2 else 0)
 	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
-	local line = if def.line then math.rad(def.line) else turn
+	local line = if def.line then math.rad(def.line + live.dturn) else turn
 	local spot = out * lift
 		+ across * (x * faceW + lineX * math.cos(line) - lineY * math.sin(line) + ownX * math.cos(lean) - ownY * math.sin(lean))
 		+ up * (y * faceH + lineX * math.sin(line) + lineY * math.cos(line) + ownX * math.sin(lean) + ownY * math.cos(lean))
@@ -1393,6 +1454,14 @@ local function clothOver(character: Model, host: BasePart): Color3?
 	return nil
 end
 
+-- The shift (across, up) and turn that set one injury apart from the next, from its seed.
+local function varyOf(regionId: string, seed: number?): Vector3
+	local rule = MEND.Vary
+	if not seed or rule.Fixed[regionId] then return Vector3.zero end
+	local random = Random.new(seed)
+	return Vector3.new(random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Turn, rule.Turn))
+end
+
 local function recipeFor(regionId: string, severity: number): any
 	local set = MEND[SEVERITY[severity] or ""]
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
@@ -1400,7 +1469,7 @@ local function recipeFor(regionId: string, severity: number): any
 end
 
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
-local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }): LiveMark?
+local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
 	local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
@@ -1418,7 +1487,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
-		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover }
+		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover, dx = vary.X, dy = vary.Y, dturn = vary.Z }
 end
 
 -- A few motes of light rise from a part as its injury closes (quality 2 and up).
@@ -1440,8 +1509,9 @@ end
 
 -- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk).
 -- from: the share of the recipe already past, for marks that were being held on the body (see Fx.hold).
+-- seed: the same number the marks were held with, so they close where they sat.
 -- Returns the seconds until it is over, or nil when nothing is played.
-function Fx.mend(character: Model, regionId: string, severity: number, delay: number?, from: number?): number?
+function Fx.mend(character: Model, regionId: string, severity: number, delay: number?, from: number?, seed: number?): number?
 	local root = rootOf(character)
 	local recipe = recipeFor(regionId, severity)
 	if not LimbData.Parts[regionId] or not root or not recipe or tooFar(root.Position) then return nil end
@@ -1454,9 +1524,10 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 	local function show()
 		shown = true
 		local armour = armourOf(character)
+		local vary = varyOf(regionId, seed)
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
-				local mark = makeMark(character, regionId, def, armour)
+				local mark = makeMark(character, regionId, def, armour, vary)
 				if mark then
 					marksAlive += 1
 					table.insert(live, mark)
@@ -1491,16 +1562,17 @@ end
 -- Shows a region's injury on the body and leaves it there: the recipe's marks as they stand at MEND.HoldAt,
 -- welded to the body so they cost nothing per frame. Returns a function that takes them away again.
 -- To heal them in view: call the returned function, then Fx.mend(..., 0, MEND.HoldAt).
-function Fx.hold(character: Model, regionId: string, severity: number): (() -> ())?
+function Fx.hold(character: Model, regionId: string, severity: number, seed: number?): (() -> ())?
 	local recipe = recipeFor(regionId, severity)
 	if not LimbData.Parts[regionId] or not recipe then return nil end
 	local quality = level()
 	local at = MEND.HoldAt
 	local parts: { Part } = {}
 	local armour = armourOf(character)
+	local vary = varyOf(regionId, seed)
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
-			local mark = makeMark(character, regionId, def, armour)
+			local mark = makeMark(character, regionId, def, armour, vary)
 			if mark then
 				drawMark(mark, at)
 				local weld = Instance.new("Weld")
@@ -1528,6 +1600,32 @@ function Fx.hold(character: Model, regionId: string, severity: number): (() -> (
 			blockPool:give(part)
 		end
 	end
+end
+
+-- The moment an injury lands: a few flecks fly from the spot. Sparks off hard armour, dust from a blunt blow, else red.
+function Fx.strike(character: Model, regionId: string, kind: string)
+	local names = LimbData.Parts[regionId]
+	local root = rootOf(character)
+	local count = MEND.Strike[level()] or 0
+	if not names or not root or count <= 0 or tooFar(root.Position) then return end
+	local host = character:FindFirstChild(names[1])
+	if not host or not host:IsA("BasePart") then return end
+	local plated = false
+	for _, piece in armourOf(character)[host.Name] or {} do
+		if MEND.Armour.Cloth[piece:GetAttribute("ArmorSlot")] ~= true then plated = true end
+	end
+	local shade = if plated then MEND.Shades.Stitch elseif kind == "blunt" then MEND.Shades.Scar else MEND.Shades.Wound
+	local kit = takeKit({ Color = shade, Accent = shade }, math.max(host.Size.X, host.Size.Z))
+	kit.CFrame = host.CFrame
+	local burst = kit:FindFirstChild("Burst") :: ParticleEmitter
+	burst.Lifetime = NumberRange.new(0.25, 0.45)
+	burst.Speed = NumberRange.new(4, 8)
+	burst.Acceleration = Vector3.new(0, -18, 0)
+	burst.Size = NumberSequence.new(0.09, 0)
+	burst:Emit(count)
+	task.delay(0.6, function()
+		kitPool:give(kit)
+	end)
 end
 
 -- InjuryFX calls this with true once it shows injuries itself; spell releases then leave the closing of marks to it.
@@ -1623,9 +1721,14 @@ local CFG = {
 	Range = 70, -- studs from the camera within which injuries are drawn
 	CheckEvery = 1, -- seconds between range checks
 	MaxCharacters = { [0] = 3, 6, 10, 14 }, -- nearest characters that show injuries, by quality level
-	-- which looks a region wears in each state (1 bruised, 2 wounded, 3 broken), as SpellFX severities
-	Looks = { { 1 }, { 2 }, { 2, 1 } },
-	-- regions whose broken state has a look of its own (the others show cuts and bruises while broken)
+	-- which looks a region wears, by what made the injury (LimbHurt_<Region>: cut, pierce, blunt) and its state
+	-- (1 bruised, 2 wounded, 3 broken). Looks are SpellFX numbers: 1 bruise, 2 slash, 3 broken, 4 stab, 5 battering.
+	Looks = {
+		cut = { { 1 }, { 2 }, { 2, 1 } },
+		pierce = { { 1 }, { 4 }, { 4, 1 } },
+		blunt = { { 1 }, { 5 }, { 5 } },
+	},
+	-- regions whose broken state has a look of its own, worn with nothing else
 	OwnBroken = { Head = true, Eyes = true },
 	-- regions that regrow whole when a break heals: their marks just go (SpellFX.regrow covers them)
 	Regrows = { LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true },
@@ -1638,6 +1741,8 @@ type Body = {
 	near: boolean,
 	tiers: { [string]: number },
 	held: { [string]: { () -> () } },
+	looks: { [string]: { number } }, -- what each region wears now, so it closes as what it was
+	seed: { [string]: number }, -- sets one injury apart from the next (SpellFX Vary)
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
 	changed: RBXScriptConnection,
 	dressed: RBXScriptConnection,
@@ -1665,9 +1770,12 @@ local function tierOf(character: Model, regionId: string): number
 	return TIER[LimbData.condition(hp, broken).id] or 0
 end
 
-local function looksOf(regionId: string, tier: number): { number }
+local function looksOf(character: Model, regionId: string, tier: number): { number }
 	if tier == 3 and CFG.OwnBroken[regionId] then return { 3 } end
-	return CFG.Looks[tier] or {}
+	local kind = character:GetAttribute("LimbHurt_" .. regionId)
+	local looks = CFG.Looks :: { [string]: { { number } } }
+	local byKind = looks[if type(kind) == "string" then kind else "cut"] or looks.cut
+	return byKind[tier] or {}
 end
 
 local function drop(body: Body, regionId: string)
@@ -1682,8 +1790,10 @@ end
 local function show(body: Body, regionId: string)
 	drop(body, regionId)
 	local list: { () -> () } = {}
-	for _, severity in looksOf(regionId, body.tiers[regionId] or 0) do
-		local take = SpellFX.hold(body.character, regionId, severity)
+	local looks = looksOf(body.character, regionId, body.tiers[regionId] or 0)
+	body.looks[regionId] = looks
+	for _, look in looks do
+		local take = SpellFX.hold(body.character, regionId, look, body.seed[regionId])
 		if take then table.insert(list, take) end
 	end
 	if #list > 0 then body.held[regionId] = list end
@@ -1702,18 +1812,22 @@ local function update(body: Body, regionId: string)
 	if now < was then
 		drop(body, regionId)
 		if not (was == 3 and CFG.Regrows[regionId]) then
-			for _, severity in looksOf(regionId, was) do
-				closing = math.max(closing, SpellFX.mend(body.character, regionId, severity, 0, SpellFX.holdShare()) or 0)
+			for _, look in body.looks[regionId] or {} do
+				closing = math.max(closing, SpellFX.mend(body.character, regionId, look, 0, SpellFX.holdShare(), body.seed[regionId]) or 0)
 			end
 			if was == 3 and not CFG.OwnBroken[regionId] then
 				closing = math.max(closing, SpellFX.mend(body.character, regionId, 3) or 0)
 			end
 		end
+	else
+		-- a new injury: it sits somewhere new, and flecks fly as it lands
+		body.seed[regionId] = math.random(1, 1e6)
+		task.defer(function()
+			local kind = body.character:GetAttribute("LimbHurt_" .. regionId)
+			SpellFX.strike(body.character, regionId, if type(kind) == "string" then kind else "cut")
+		end)
 	end
-	if closing <= 0 then
-		show(body, regionId)
-		return
-	end
+	-- deferred: what made the injury arrives in the same batch of attributes, just after the health
 	task.delay(closing, function()
 		if bodies[body.character] == body and body.near and body.token[regionId] == token then show(body, regionId) end
 	end)
@@ -1725,6 +1839,7 @@ local function setNear(body: Body, near: boolean)
 	for _, regionId in LimbData.Regions do
 		if near then
 			body.tiers[regionId] = tierOf(body.character, regionId)
+			body.seed[regionId] = body.seed[regionId] or math.random(1, 1e6)
 			show(body, regionId)
 		else
 			body.token[regionId] = (body.token[regionId] or 0) + 1
@@ -1753,6 +1868,8 @@ local function track(character: Instance)
 		near = false,
 		tiers = {},
 		held = {},
+		looks = {},
+		seed = {},
 		token = {},
 		changed = character.AttributeChanged:Connect(function(name: string)
 			local regionId = string.match(name, "^Limb_(.+)$") or string.match(name, "^LimbBroken_(.+)$")
@@ -3725,6 +3842,15 @@ patch('ServerScriptService', 'CombatServer', 'CombatServer: slower while casting
 patch('ServerScriptService', 'LimbService', 'LimbService: tag bodies that have limb health', 'char:AddTag("LimbTracked")', '\ttracked[char] = st', [=[
 	char:AddTag("LimbTracked") -- [ElysiumMagic] clients find bodies with limb health by this tag (InjuryFX)
 ]=], false)
+patch('ReplicatedStorage', 'LimbData', 'LimbData: which weapon classes pierce or batter', 'WoundKinds = {', '\tMinSense = 0.15,', [=[
+	WoundKinds = { dagger = "pierce", spear = "pierce", mace = "blunt", staff = "blunt", fists = "blunt" }, -- [ElysiumMagic] by weapon class; anything else cuts
+]=], false)
+patch('ServerScriptService', 'LimbService', 'LimbService: publish what made each injury', '-- [ElysiumMagic] what made the injury', '\tlocal broke = S.damage(targetChar, region, LIMB.hitDamage(atk, kind, blocked))', [=[
+	-- [ElysiumMagic] what made the injury (cut, pierce, blunt), so clients can draw the right one (InjuryFX)
+	local held = attackerChar and WEAPONS[attackerChar:GetAttribute("Weapon") or ""]
+	local hurtBy = blocked and "blunt" or (LIMB.CFG.WoundKinds and LIMB.CFG.WoundKinds[held and held.Class or "fists"]) or "cut"
+	targetChar:SetAttribute("LimbHurt_" .. region, hurtBy)
+]=], false)
 patch('ServerScriptService', 'AdminServer', 'AdminServer: cast spells, break limbs, injure', '-- [ElysiumMagic] spells go through the real spell service', 'local lastCall = {}', [=[
 -- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
 handlers.CastSpell = function(player, spellId)
@@ -3750,6 +3876,7 @@ end
 -- [ElysiumMagic] for testing healing: one injury of every kind (a = "Bruise" | "Wound" | "Break" | "Mix")
 local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
 local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
+local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
 handlers.Injure = function(player, kind)
 	local hook = ServerStorage:FindFirstChild("DamageLimb")
 	local heal = ServerStorage:FindFirstChild("HealLimbs")
@@ -3758,6 +3885,7 @@ handlers.Injure = function(player, kind)
 	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
 	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
 	for region, mixed in pairs(INJURY_MIX) do
+		player.Character:SetAttribute("LimbHurt_" .. region, INJURY_BY[region]) -- what made it, as a real hit would say
 		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
 	end
 	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }

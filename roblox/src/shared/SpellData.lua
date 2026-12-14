@@ -138,6 +138,48 @@ local function wound(cuts: { { any } }): Recipe
 	return { Time = 1.6, Marks = marks }
 end
 
+-- A stab: a small round hole with a raw rim. Cloth is torn round it, a plate is holed with a burr. It draws
+-- shut round a spark. stab = { face, across, up, part? }
+local function pierced(stabs: { { any } }): Recipe
+	local marks: { Mark } = {}
+	for index, stab in stabs do
+		local face, x, y, part = stab[1], stab[2], stab[3], stab[4]
+		local lead = (index - 1) * 0.14
+		local least = if index > 1 then 1 else 0
+		local shuts, shut = 0.22 + lead, 0.55 + lead
+		local late = math.min(1, shut + 0.3)
+		local function dot(shade: string, width: number, thick: number, on: string?, min: number, t: { number }, go: string)
+			mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = shade, thick = thick,
+				grow = if go == "shrink" then "both" else nil, t = t, go = go, part = part, min = min, on = on })
+		end
+		dot("Burr", 0.19, 0.012, "plate", 2, { 0, 0.08, shut, late }, "fade")
+		dot("Rent", 0.17, 0.014, "plate", least, { 0, 0.08, shut, late }, "fade")
+		dot("Cloth", 0.15, 0.014, "cloth", 1, { 0, 0.08, shut, late }, "fade")
+		dot("WoundEdge", 0.1, 0.02, nil, 1, { 0, 0.001, shuts, shut }, "shrink")
+		dot("Wound", 0.078, 0.028, nil, least, { 0, 0.001, shuts, shut }, "shrink")
+		if index == 1 then
+			mark(marks, { face = face, at = { x, y - 0.01 }, size = { 0.016, 0.12 }, square = true, shade = "Wound", thick = 0.024, grow = "up", from = 1,
+				t = { 0, 0.08, shuts, shut }, go = "fade", part = part, min = 2, on = "skin", hang = true })
+		end
+		mark(marks, { face = face, at = { x, y }, size = { 0.08, 0.08 }, square = true, ball = true, shade = "Stitch", neon = true, thick = 0.05, grow = "both",
+			t = { shuts - 0.04, shuts + 0.1, shut - 0.08, shut + 0.06 }, go = "shrink", part = part, min = least })
+		dot("Scar", 0.05, 0.022, nil, 1, { shut - 0.05, shut, 0.78, 1 }, "fade")
+	end
+	return { Time = 1.5, Marks = marks }
+end
+
+-- Battering from a blunt weapon: heavy bruising and one short split in the skin.
+local function battered(spots: { { any } }, split: { any }): Recipe
+	local marks: { Mark } = {}
+	for _, made in bruise(spots).Marks do
+		table.insert(marks, made)
+	end
+	for _, made in wound({ split }).Marks do
+		table.insert(marks, made)
+	end
+	return { Time = 1.6, Marks = marks }
+end
+
 -- Shared ending of the trunk and head recipes: bare skin closes over, then gives way to the body.
 local function skinOver(marks: { Mark }, faces: { string }, from: number)
 	for _, face in faces do
@@ -275,10 +317,13 @@ local MEND = {
 	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 },
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
 	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.45 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
+	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
+	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
+	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
-	-- by severity (1 bruised, 2 wounded, 3 broken) then region; arms and legs that were broken regrow whole (Fx.Regrow)
+	-- by look (1 Bruised, 2 Wounded = slashed, 3 Broken, 4 Pierced, 5 Battered) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
 		Head = bruise({ { "Front", -0.24, 0.26, 0.36 }, { "Left", 0.1, 0, 0.5 } }),
 		Eyes = bruise({ { "Front", -0.19, 0.08, 0.34 } }),
@@ -294,6 +339,22 @@ local MEND = {
 		Core = wound({ { "Front", 0.1, 0, 0.4, -6 }, { "Back", -0.1, 0, 0.35, 6 } }),
 		Arm = wound({ { "Outer", 0, 0, 0.7, 62, 1 }, { "Front", 0, 0, 0.6, -58, 2 } }),
 		Leg = wound({ { "Front", 0, 0, 0.7, 58, 1 }, { "Outer", 0, 0, 0.6, -60, 2 } }),
+	},
+	Pierced = {
+		Head = pierced({ { "Front", -0.22, 0.3 }, { "Left", 0.05, 0.05 } }),
+		Eyes = pierced({ { "Front", 0.26, 0.22 } }),
+		Torso = pierced({ { "Front", 0.18, 0.14 }, { "Front", -0.14, -0.18 }, { "Back", 0.05, 0.1 } }),
+		Core = pierced({ { "Front", -0.18, 0 }, { "Back", 0.15, 0 } }),
+		Arm = pierced({ { "Outer", 0, 0.1, 1 }, { "Front", 0.05, 0, 2 } }),
+		Leg = pierced({ { "Front", 0.05, 0.1, 1 }, { "Outer", 0, 0, 2 } }),
+	},
+	Battered = {
+		Head = battered({ { "Front", -0.2, 0.24, 0.46 }, { "Left", 0.1, 0, 0.56 } }, { "Front", -0.2, 0.3, 0.2, -12 }),
+		Eyes = battered({ { "Front", -0.19, 0.08, 0.42 } }, { "Front", -0.19, 0.24, 0.16, 8 }),
+		Torso = battered({ { "Front", 0.18, 0.12, 0.46 }, { "Front", -0.2, -0.2, 0.36 }, { "Back", 0, 0.1, 0.5 } }, { "Front", 0.18, 0.14, 0.2, 20 }),
+		Core = battered({ { "Front", -0.2, 0, 0.19 }, { "Back", 0.2, 0, 0.19 } }, { "Front", -0.2, 0, 0.12, 0 }),
+		Arm = battered({ { "Outer", 0, 0.08, 0.72, 1 }, { "Front", 0.05, -0.1, 0.6, 2 } }, { "Outer", 0, 0.1, 0.3, 40, 1 }),
+		Leg = battered({ { "Front", 0, 0, 0.72, 1 }, { "Outer", 0, 0.1, 0.6, 2 } }, { "Front", 0, 0.02, 0.3, 40, 1 }),
 	},
 	Broken = {
 		Head = brokenHead(),
