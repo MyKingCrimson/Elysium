@@ -18,6 +18,8 @@ return {
 		["Dwarf_Whites"] = 0,
 		["Dwarf_Iris"] = 0,
 		["Dwarf_Shine"] = 0,
+		["Dwarf_Mouth"] = 0,
+		["Dwarf_MarksOver"] = 0,
 		["Vampire_Shade"] = 0,
 		["Vampire_MarksUnder"] = 0,
 		["Vampire_Brows"] = 0,

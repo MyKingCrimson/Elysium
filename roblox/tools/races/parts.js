@@ -78,17 +78,6 @@ function sphere(r, x, y, z, channel, sx = 1, sy = 1, sz = 1) {
 
 // Each builder fills a group (the slot) and returns it. dims = body scales (unit for export).
 export const SHAPES = {
-  // --- Dwarf
-  Beard_Full(slot) {
-    const { R, H } = HEAD;
-    slot.add(sphere(1, 0, -H * 0.5, R * 0.62, 'hair', R * 0.92, 0.48, 0.34));
-    const tip = M(new THREE.ConeGeometry(0.36, 0.5, 24), 'hair'); tip.rotation.x = Math.PI; tip.scale.z = 0.55; tip.position.set(0, -H * 0.84, R * 0.72); slot.add(tip);
-    for (const s of [-1, 1]) {
-      const mu = M(new THREE.CapsuleGeometry(0.06, 0.2, 6, 12), 'hair'); mu.rotation.z = s * 1.2; mu.position.set(s * 0.14, -H * 0.16, R * 1.0); slot.add(mu);
-      for (let i = 0; i < 3; i++) slot.add(sphere(0.07, s * 0.2, -H * 0.85 - i * 0.12, R * 0.82, 'hair'));
-      const ring = M(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 14), 'gold'); ring.position.set(s * 0.2, -H * 0.85 - 0.06, R * 0.82); slot.add(ring);
-    }
-  },
   // --- High Elf
   Ears_Long(slot) { earPair(slot, 0.62, 0.32, 0, 0.45); },
   Circlet_Seer(slot) {
@@ -174,7 +163,6 @@ export const SHAPES = {
 
 // Which slots and shapes each people has. anchor: Head or Waist (hips, back).
 export const RACE_PARTS = {
-  Dwarf: [{ slot: 'Beard', anchor: 'Head', shapes: ['Beard_Full'] }],
   HighElf: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Long'] }, { slot: 'Circlet', anchor: 'Head', shapes: ['Circlet_Seer'], optional: true }],
   WoodElf: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Droop'] }],
   Werewolf: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Wolf'] }, { slot: 'Tail', anchor: 'Waist', shapes: ['Tail_Wolf'] }],

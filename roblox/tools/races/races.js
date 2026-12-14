@@ -26,9 +26,8 @@ export const RACES = [
     skins: p([['Ruddy', '#e0a98a'], ['Weathered', '#c58f6c'], ['Copper', '#a86a45'], ['Umber', '#7a4c30'], ['Stone', '#9a8f86']]),
     eyePalette: p([['Coal', '#2b1d12'], ['Iron', '#4a5054'], ['Amber', '#8a5a1a'], ['Moss', '#4a5a30']]),
     browPalette: p([['Copper', '#7a3518'], ['Black', '#1c1714'], ['Ash', '#6a6460'], ['Gold', '#a8803a'], ['White', '#d8d2c8']]),
-    markPalette: p([['Natural', '#ffffff']]),
-    eyes: { pupil: 'round' }, brow: { thick: true, bushy: true }, mouth: 'beard',
-    parts: { dye: p([['Hair', '#8a3f1e']]) },
+    markPalette: p([['Beard', '#ffffff']]), markTint: 'hair',
+    eyes: { pupil: 'round' }, brow: { thick: true, bushy: true }, mouth: 'line', blush: '#c4605a', blushA: 0.3,
     look: { skin: 2, hair: { style: 'short', color: '#8a3f1e' }, shirt: 'QuiltedShirt', tint: '#b9a27a', pants: '#5a4a3a' },
   },
   {
@@ -118,7 +117,7 @@ export const FIXED = { gold: '#c9a85c', iron: '#5a5e62', gem: '#8a6bb8', bead: '
 export function painterRace(r, opts = {}) {
   const pick = (pal, i) => (pal[(i || 1) - 1] || pal[0]).color;
   return {
-    id: r.id, mouth: r.mouth, lashes: r.lashes, lip: r.lip, blushA: r.blushA,
+    id: r.id, mouth: r.mouth, lashes: r.lashes, lip: r.lip, blush: r.blush, blushA: r.blushA,
     skin: pick(r.skins, opts.skin ?? r.look.skin),
     eyes: { ...r.eyes, iris: pick(r.eyePalette, opts.eye) },
     brow: { ...r.brow, color: pick(r.browPalette, opts.brow) },

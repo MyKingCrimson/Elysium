@@ -71,34 +71,19 @@ return {
 				{ name = "White", color = Color3.fromHex("#d8d2c8") },
 			},
 			marks = {
-				{ name = "Natural", color = Color3.fromHex("#ffffff") },
-			},
-			partDyes = {
-				{ name = "Hair", color = Color3.fromHex("#8a3f1e") },
+				{ name = "Beard", color = Color3.fromHex("#ffffff") },
 			},
 			faces = {
 				{ name = "Dwarf_Shade", layer = "Shade" },
-				{ name = "Dwarf_MarksUnder", layer = "MarksUnder", tint = "mark" },
+				{ name = "Dwarf_MarksUnder", layer = "MarksUnder", tint = "brow" },
 				{ name = "Dwarf_Brows", layer = "Brows", tint = "brow" },
 				{ name = "Dwarf_Whites", layer = "Whites" },
 				{ name = "Dwarf_Iris", layer = "Iris", tint = "eye" },
 				{ name = "Dwarf_Shine", layer = "Shine" },
+				{ name = "Dwarf_Mouth", layer = "Mouth" },
+				{ name = "Dwarf_MarksOver", layer = "MarksOver", tint = "brow" },
 			},
-			slots = {
-				{
-					slot = "Beard",
-					anchor = "Head",
-					shapes = {
-						{
-							shape = "Beard_Full",
-							meshes = {
-								{ name = "Dwarf_Beard_Full_Hair", channel = "hair", size = { 1.1408, 1.2342, 0.68 }, offset = { 0, -0.7129, -0.3844 } },
-								{ name = "Dwarf_Beard_Full_Gold", channel = "gold", size = { 0.5267, 0.06, 0.13 }, offset = { 0, -1.08, -0.5084 } },
-							},
-						},
-					},
-				},
-			},
+			slots = {  },
 		},
 		Vampire = {
 			build = "Tall and slender",
