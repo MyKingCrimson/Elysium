@@ -955,12 +955,15 @@ end
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
-	local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
+	local hostName = names[math.min(def.part or 1, #names)]
+	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
+	local shell = MEND.Shells[hostName]
+	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
 	local face = def.face
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
-	local cover, piece = coverAt(host, axes, def, armour[host.Name])
+	local cover, piece = coverAt(host, axes, def, armour[hostName])
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)

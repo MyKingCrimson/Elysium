@@ -314,6 +314,8 @@ local MEND = {
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
+	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
+	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in

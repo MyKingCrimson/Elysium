@@ -391,6 +391,8 @@ local MEND = {
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
+	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
+	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
@@ -1505,12 +1507,15 @@ end
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
-	local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
+	local hostName = names[math.min(def.part or 1, #names)]
+	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
+	local shell = MEND.Shells[hostName]
+	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
 	local face = def.face
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
-	local cover, piece = coverAt(host, axes, def, armour[host.Name])
+	local cover, piece = coverAt(host, axes, def, armour[hostName])
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
