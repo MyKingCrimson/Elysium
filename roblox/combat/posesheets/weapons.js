@@ -173,16 +173,27 @@ const HOLDS = {
 		chop: { ant: { at: [-0.05, 0.77, -0.82], aim: [0.05, 0.75, 0.65] }, con: { at: [1.2, -0.3, -0.2], aim: [-0.22, 0.2, -1], turn: -60 }, fol: { at: [1.2, -0.25, -0.2], aim: [-0.2, -0.4, -0.9], turn: -55 } },
 		thrust: { ant: { at: [1.15, -0.45, 0.3], aim: [-0.2, 0.05, -1] }, con: { at: [1.2, -0.3, -0.45], aim: [-0.2, 0.03, -1], turn: -60 }, fol: { at: [1.2, -0.3, -0.55], aim: [-0.2, 0.03, -1], turn: -60 } },
 	},
+	// long-hafted axes: the right hand is a third of the way up the haft and the left near
+	// its end, so at full reach the haft would run back into the chest. The blow lands
+	// with the chest turned left and the haft lying across the front of it, left hand by
+	// the left hip. own: at and aim are in the turned chest's own frame.
+	haft: {
+		downL: { con: { own: true, turn: 37, at: [0.25, 0.15, -1.35], aim: [1, 0.25, -0.9] }, fol: { own: true, turn: 55, at: [0.1, -0.35, -1.45], aim: [0.5, -0.35, -0.8] } },
+		flatR: { con: { own: true, turn: 30, at: [0.25, 0.15, -1.35], aim: [1, 0.05, -0.9] } },
+		riseR: { con: { own: true, turn: 37, at: [0.25, 0.1, -1.35], aim: [1, 0.5, -0.85] } },
+		chop: { con: { own: true, turn: 37, at: [0.25, 0.15, -1.35], aim: [1, 0.2, -0.9] }, fol: { own: true, turn: 50, at: [0.1, -0.3, -1.45], aim: [0.5, -0.3, -0.8] } },
+	},
 	guard: {
-		low: { at: [1.15, -0.5, -0.1], aim: [-0.2, 0.2, -1] }, staff: { at: [1.15, -0.45, -0.15], aim: [-0.15, 0.35, -0.95] },
+		low: { at: [1.15, -0.5, -0.1], aim: [-0.2, 0.2, -1], turn: -52 }, staff: { at: [1.15, -0.45, -0.15], aim: [-0.15, 0.35, -0.95], turn: -55 },
 		shoulder: { at: [0.6, 0.75, -0.55], aim: [0.15, 0.9, 0.4] }, high: { at: [0.65, 0.85, -0.5], aim: [0.2, 0.75, 0.6] },
-		middle: { at: [0.1, -0.35, -0.95], aim: [0, 0.55, -0.85] }, plough: { at: [0.6, -0.5, -0.5], aim: [-0.25, 0.45, -0.85] },
+		middle: { at: [0.3, -0.2, -1.2], aim: [-0.08, 0.55, -0.85] }, plough: { at: [0.6, -0.5, -0.5], aim: [-0.25, 0.45, -0.85] },
 	},
 };
 function holdKey(pose, weapon, cutName, phase) {
 	if (weapon.hands !== 2) return pose;
 	const fam = weapon.left[1] - weapon.left[0] > 1.2 ? "pole" : "hilt";
-	const h = phase === "guard" ? HOLDS.guard[fam === "pole" && cutName === "middle" ? "staff" : cutName] : ((HOLDS[fam] || {})[cutName] || {})[phase];
+	const long = fam === "hilt" && weapon.butt >= 1.8 && phase !== "guard" && (HOLDS.haft[cutName] || {})[phase];
+	const h = long || (phase === "guard" ? HOLDS.guard[fam === "pole" && cutName === "middle" ? "staff" : cutName] : ((HOLDS[fam] || {})[cutName] || {})[phase]);
 	if (!h) return pose;
 	const q = Object.assign({}, pose, { RS: [60, 0, 15], RE: [60, 0, 0], RW: [0, 0, 0] });
 	if (h.turn !== undefined) { const was = q.W[1]; q.W = [q.W[0], h.turn - q.R[1], q.W[2]]; q.N = [q.N[0], clamp(q.N[1] + was - q.W[1], -65, 65), q.N[2]]; }
@@ -190,7 +201,8 @@ function holdKey(pose, weapon, cutName, phase) {
 	// The hand may be turned any way about the weapon's own length. It is turned the way a
 	// hand holds a haft: bent at the wrist in one plane only, with no twist, which is also
 	// how the one-handed poses are drawn, so the game can blend from any key to any other.
-	const d = unit(h.aim), base = turnTo([0, 1, 0], d), gp = [chest[0] + h.at[0], chest[1] + h.at[1], chest[2] + h.at[2]];
+	const own = h.own ? Core.jointRot("W", [0, q.R[1] + q.W[1], 0]) : [1, 0, 0, 0, 1, 0, 0, 0, 1], at = Core.rot(own, h.at);
+	const d = unit(Core.rot(own, h.aim)), base = turnTo([0, 1, 0], d), gp = [chest[0] + at[0], chest[1] + at[1], chest[2] + at[2]];
 	let best = null;
 	for (let k = 0; k < 36; k++) {
 		const a = k * 10 / D, cs = Math.cos(a), sn = Math.sin(a), v = 1 - cs;
@@ -203,7 +215,7 @@ function holdKey(pose, weapon, cutName, phase) {
 	}
 	if (process.env.HOLDS) { // how far the fit had to move the hold from where it was asked for
 		const g = drawnGrip(best.got, weapon, "R"), c2 = Core.solve(Object.assign({}, best.got, { free: true }), null).W.p;
-		const moved = Math.hypot(g.p[0] - c2[0] - h.at[0], g.p[1] - c2[1] - h.at[1], g.p[2] - c2[2] - h.at[2]);
+		const moved = Math.hypot(g.p[0] - c2[0] - at[0], g.p[1] - c2[1] - at[1], g.p[2] - c2[2] - at[2]);
 		console.log((weapon.kind + " " + fam + " " + cutName + " " + phase).padEnd(28), "moved", moved.toFixed(2), "to", [g.p[0] - c2[0], g.p[1] - c2[1], g.p[2] - c2[2]].map(x => x.toFixed(2)).join(","), "chest turn", (best.got.W[1] - q.W[1]).toFixed(0), "RE", best.got.RE[0].toFixed(0), "LE", best.got.LE[0].toFixed(0), "RW", best.got.RW.map(Math.round).join(","));
 	}
 	return best.got;
