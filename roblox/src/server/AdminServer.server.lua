@@ -37,6 +37,8 @@ remote.Parent = ReplicatedStorage
 local rng = Random.new()
 local TAG = "AdminSpawned"
 local MAX_COUNT = 10
+local SPOT_CLEAR = 7 -- studs kept free round each spawn, so spawns never land inside each other
+local SPOT_TURNS = { 0, 25, -25, 50, -50 } -- degrees tried either side of the first spot
 
 ---------------------------------------------------------------------------
 -- Who is an admin
@@ -283,7 +285,10 @@ local function groundAt(pos, ignore)
 	return hit and hit.Position or pos
 end
 
--- the i-th of n spots in an arc in front of the player
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Include
+
+-- the i-th of n spots in an arc in front of the player, clear of earlier spawns
 local function spotFor(player, i, n, dist)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
@@ -293,8 +298,16 @@ local function spotFor(player, i, n, dist)
 	local spread = n > 1 and math.rad(70) or 0
 	local a = n > 1 and (-spread / 2 + spread * (i - 1) / (n - 1)) or 0
 	local dir = CFrame.Angles(0, a, 0):VectorToWorldSpace(look)
-	local pos = groundAt(root.Position + dir * (dist or 9), { player.Character })
-	return pos, look
+	-- step outwards until the spot is clear of anything the menu spawned before
+	overlap.FilterDescendantsInstances = CollectionService:GetTagged(TAG)
+	for ring = 0, 3 do
+		for _, turn in ipairs(SPOT_TURNS) do
+			local d = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(dir)
+			local pos = groundAt(root.Position + d * ((dist or 9) + ring * SPOT_CLEAR), { player.Character })
+			if pos and #workspace:GetPartBoundsInRadius(pos, SPOT_CLEAR / 2, overlap) == 0 then return pos, look end
+		end
+	end
+	return groundAt(root.Position + dir * (dist or 9), { player.Character }), look
 end
 
 local function mark(model, player)

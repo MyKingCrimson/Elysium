@@ -387,6 +387,21 @@ local function steer(dt)
 	fovSet = cam2.FieldOfView
 end
 
+-- the aura attachment is looked up once per horse, not searched for every frame;
+-- a horse still streaming in is looked at again after a moment
+local auraCache = setmetatable({}, { __mode = "k" }) -- [horse] = attachment or retry time
+local function auraOf(h, t)
+	local a = auraCache[h]
+	if typeof(a) == "Instance" then
+		if a.Parent then return a end
+	elseif a and t < a then
+		return nil
+	end
+	local found = h:FindFirstChild("Aura", true)
+	auraCache[h] = found or (t + 2)
+	return found
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	local ok, err = pcall(steer, dt)
 	if not ok and TESTING and player:GetAttribute("MountError") ~= err then
@@ -403,7 +418,7 @@ RunService.RenderStepped:Connect(function(dt)
 			Hair.step(h, dt, dist)
 			FX.step(h, dt, dist)
 			-- the Horsemen's aura breathes slowly
-			local aura = dist < 150 and h:FindFirstChild("Aura", true)
+			local aura = dist < 150 and auraOf(h, t)
 			if aura and aura:IsA("Attachment") then
 				local light = aura:FindFirstChildOfClass("PointLight")
 				if light then light.Brightness = (aura:GetAttribute("Pulse") or 0.55) * (0.7 + 0.3 * math.sin(t * 1.3)) end
