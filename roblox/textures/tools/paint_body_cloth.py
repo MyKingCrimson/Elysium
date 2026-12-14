@@ -2,15 +2,15 @@
 Dependencies: numpy, Pillow. Layout: Roblox classic clothing template, 585 x 559.
 Usage: python paint_body_cloth.py <out-dir> [--preview sheet.png]
 
-Stylised on purpose: flat tones in three steps, thick dark seams, big simple folds,
-chunky fittings. Cloth is pale and neutral, because the game tints the sheet with the
+Painted look: the designs are drawn as bold shapes (seams, folds, fittings), then realise()
+softens them and paints form, hanging folds and weave over the top. Cloth is pale and neutral, because the game tints the sheet with the
 item's own colour (Shirt.Color3 / Pants.Color3); leather and brass carry a little hue.
 """
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 585, 559
 TORSO = {"up": (231, 8, 128, 64), "front": (231, 74, 128, 128), "down": (231, 204, 128, 64),
@@ -46,12 +46,8 @@ def band(d, w, y0, y1, fill, outline=True):
 
 
 def face_shading(d, faces, h=128, y0=0):
-    """Block shading: every face gets a light left edge and a shaded right edge, so the body reads as carved."""
-    x = 0
-    for fw in faces:
-        d.rectangle([x, y0, x + 3, h], fill=LIGHT)
-        d.rectangle([x + fw - 7, y0, x + fw - 1, h], fill=SHADE)
-        x += fw
+    """Kept for the callers: the shading itself is painted softly over the whole strip in realise()."""
+    return
 
 
 def fold(d, x, y, length, lean=6, width=7):
@@ -70,7 +66,42 @@ def cross_stitch(d, x, y, size=3, fill=LINE):
     d.line([x - size, y + size, x + size, y - size], fill=fill, width=2)
 
 
+RNG = np.random.default_rng(11)
+
+
+def soft_noise(w, h, cell_x, cell_y):
+    """Smooth noise in -1..1, stretched by its cell size (tall cells give hanging drapery)."""
+    grid = RNG.random((max(2, h // cell_y + 2), max(2, w // cell_x + 2))) * 255
+    image = Image.fromarray(grid.astype(np.uint8)).resize((w, h), Image.BICUBIC)
+    return np.asarray(image).astype(float) / 127.5 - 1.0
+
+
+def realise(image, faces):
+    """Turns the flat drawing into painted cloth: softened lines, rounded form on every face,
+    hanging folds, a darker lower half and a fine weave. Alpha is kept as drawn."""
+    w, h = image.size
+    alpha = np.asarray(image)[..., 3]
+    big = image.convert("RGB").resize((w * 3, h * 3), Image.NEAREST).filter(ImageFilter.GaussianBlur(2.2))
+    rgb = np.asarray(big.resize((w, h), Image.LANCZOS)).astype(float)
+    shade = np.ones((h, w))
+    x = 0
+    for fw in faces:                                   # each face turns away at its edges
+        u = np.linspace(-1, 1, fw)
+        shade[:, x:x + fw] *= (1.0 - 0.20 * np.abs(u) ** 2.4 + 0.04 * (-u))[None, :]
+        x += fw
+    shade *= 1.0 + 0.11 * soft_noise(w, h, 7, 46)      # long folds
+    shade *= 1.0 + 0.06 * soft_noise(w, h, 22, 18)     # crumple
+    v = np.linspace(0, 1, h)[:, None]
+    shade *= 1.03 - 0.12 * v ** 1.6                    # light falls from above
+    shade *= 1.0 - 0.10 * np.clip(1 - v * 9, 0, 1)     # shadow under the collar and shoulder seam
+    yy, xx = np.mgrid[0:h, 0:w]
+    shade *= 1.0 + 0.022 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.018 * RNG.standard_normal((h, w))
+    rgb = np.clip(rgb * shade[..., None], 0, 255)
+    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+
+
 def put(sheet, rects, wrap, image):
+    image = realise(image, [rects[face][2] for face in wrap])
     x = 0
     for face in wrap:
         fx, fy, fw, fh = rects[face]
@@ -466,7 +497,7 @@ def figure(shirt_sheet, pants_sheet, shirt_tint, pants_tint, skin=(214, 178, 150
     for key, (x, y, rect) in spots.items():
         if not key.startswith("leg"):
             body.alpha_composite(layer(shirt_sheet, rect, shirt_tint), (x, y))
-    return body.resize((int(256 * scale), int(330 * scale)), Image.NEAREST)
+    return body.resize((int(256 * scale), int(330 * scale)), Image.BICUBIC)
 
 
 def main():
