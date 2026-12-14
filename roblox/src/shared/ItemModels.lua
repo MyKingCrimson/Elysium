@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,7 +15,21 @@ local ItemModels = {}
 ItemModels.CFG = {
 	Folder = "ItemMeshes", -- in ReplicatedStorage; streams with the place, so always check it exists
 	TintSuffix = "_Tint", -- meshes painted pale, coloured by the item's metal, stone or dye
-	HingeAttribute = "HingeOpen",
+	HingeAttribute = "HingeOpen", -- on a hinged model: how far its piece is swung, 0 shut to 1 open
+	TintAttribute = "Tint",
+	DefaultMetal = Color3.fromRGB(128, 135, 143), -- a weapon nobody forged: plain steel
+	Held = { "EquippedWeapon", "OffHandWeapon" }, -- the names CombatServer gives the models in the hands
+	ArmourModel = "ElysiumArmor", -- ArmorVisuals.CFG.ModelName (that module requires this one, so it cannot be read from there)
+	-- Face covers (visor, mask, scarf): a looks-only toggle. The server owns the character attribute.
+	FaceCover = {
+		Remote = "FaceCoverEvent",
+		Attribute = "FaceCoverOpen",
+		Cooldown = 0.4, -- seconds between toggles the server accepts from one player
+		Key = "^", -- by the printed character, so it follows the keyboard layout
+		KeyPosition = Enum.KeyCode.LeftBracket, -- where ^ sits on AZERTY (a dead key prints nothing)
+		Gamepad = Enum.KeyCode.ButtonR3, -- pressed twice
+		DoubleTap = 0.35,
+	},
 	RelAttribute = "Rel", -- each stored mesh: its CFrame relative to the model's origin (grip, or centre of the unit body part)
 	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
 	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
@@ -161,6 +175,29 @@ function ItemModels.weapon(name: string, tint: Color3?): Model?
 	return model
 end
 
+-- Colours the tinted meshes of a model (a forged weapon shows its metal).
+function ItemModels.tint(model: Model, color: Color3)
+	if model:GetAttribute(CFG.TintAttribute) == color then return end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and string.sub(d.Name, -#CFG.TintSuffix) == CFG.TintSuffix then
+			local surface = d:FindFirstChildOfClass("SurfaceAppearance")
+			if surface then surface.Color = color end
+			d.Color = color
+		end
+	end
+	model:SetAttribute(CFG.TintAttribute, color)
+end
+
+-- Tints what a character holds; nil = the default metal. Part-built weapons are left alone.
+function ItemModels.tintHeld(char: Model, color: Color3?)
+	for _, name in ipairs(CFG.Held) do
+		local held = char:FindFirstChild(name)
+		if held and held:IsA("Model") and held:GetAttribute("MeshBuilt") then
+			ItemModels.tint(held, color or CFG.DefaultMetal)
+		end
+	end
+end
+
 local function scaled(v: Vector3, size: Vector3): Vector3
 	return Vector3.new(v.X * size.X, v.Y * size.Y, v.Z * size.Z)
 end
@@ -231,12 +268,25 @@ end
 ---------------------------------------------------------------------------
 local AXES = { X = Vector3.xAxis, Y = Vector3.yAxis, Z = Vector3.zAxis }
 
-function ItemModels.setHinge(model: Model, open: boolean)
+-- The worn model with a moving face cover on this character, or nil.
+function ItemModels.hinged(char: Model): Model?
+	local armour = char:FindFirstChild(CFG.ArmourModel)
+	if not armour then return nil end
+	for _, d in ipairs(armour:GetChildren()) do
+		local data = d:IsA("Model") and Data[d.Name]
+		if data and data.hinge then return d :: Model end
+	end
+	return nil
+end
+
+-- Swings the hinged piece: true or 1 = open, false or 0 = shut, between = part of the way (for a tween).
+function ItemModels.setHinge(model: Model, open: boolean | number)
 	local data = Data[model.Name]
 	local hinge = data and data.hinge
-	if not hinge or model:GetAttribute(CFG.HingeAttribute) == open then return end
+	local fraction = if type(open) == "number" then math.clamp(open, 0, 1) elseif open then 1 else 0
+	if not hinge then return end
 	local size = (model:GetAttribute("UnitScale") :: Vector3?) or Vector3.one
-	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open))
+	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("BasePart") and string.find(d.Name, "_" .. hinge.piece, 1, true) then
 			local joint = d:FindFirstChildOfClass("WeldConstraint")
@@ -244,11 +294,11 @@ function ItemModels.setHinge(model: Model, open: boolean)
 			local pivot = base * CFrame.new(scaled(hinge.pivot, size))
 			local closed = placed(base, relOf(d), size)
 			if joint then joint.Enabled = false end
-			d.CFrame = if open then pivot * turn * pivot:ToObjectSpace(closed) else closed
+			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 		end
 	end
-	model:SetAttribute(CFG.HingeAttribute, open)
+	model:SetAttribute(CFG.HingeAttribute, fraction)
 end
 
 return ItemModels
