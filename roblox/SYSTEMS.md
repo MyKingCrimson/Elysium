@@ -40,7 +40,7 @@ interface services; each thread adds the services it owns.
 - Face covers: `FaceCoverServer` (ServerScriptService) owns the character attribute `FaceCoverOpen` and the RemoteEvent `ReplicatedStorage.FaceCoverEvent` (toggle request; rate-limited, needs a hinged helm); `FaceCoverClient` swings the hinge for every player and binds the ^ key, right stick pressed twice, and a Visor button on touch. Config: `ItemModels.CFG.FaceCover`. Looks only.
 - Forged weapons in the hand: `ItemModels.tintHeld(char, color)`, called by GameServer on inventory sync and equip with the active item's `iconColor` (its metal).
 - Warlord set: five items in EquipmentData (`look.set = "Warlord"`, `boss = "Future boss"`: hidden list of the F2 menu, no recipe).
-- Status (Dec 14): part 1 installed in the playtest place (172 meshes). Part 2 (`roblox/install/install_item_models_2.lua`: face covers, Warlord items, weapon tint) compiles and its anchors match the live scripts, but it is not yet run in Studio.
+- Status (Dec 14): parts 1 and 2 installed and saved in the playtest place (172 meshes; face covers, Warlord items, weapon tint). The live ElysiumUI, ArmorVisuals, EquipmentData and GameServer carry `[ItemModels]` patches: patch them in place, never replace them whole. Not yet verified: the ^ key press itself, gamepad and touch input, a second player's view, phone performance.
 
 ## Combat and animation
 
