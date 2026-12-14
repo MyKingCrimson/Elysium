@@ -853,6 +853,7 @@ function fitFrame(pose, weapon, hand, gp, gr, two, state, opt) {
 // drawn pitch within a few degrees of level is kept; a point-down stab keeps its
 // angle). The chamber pulls straight back along it, the strike goes straight out, the
 // recovery comes straight home, and only then does the weapon leave the line.
+const CHEST_Y = (() => { const p = Core.solve({ free: true }, null); return p.W.p[1] - Core.groundOf(p); })(); // a standing chest, from the ground
 function weaponRow(row, weapon) {
 	const main = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
 	const hands = weapon.hands === "dual" ? ["R", "L"] : [main];
@@ -881,6 +882,20 @@ function weaponRow(row, weapon) {
 		const org = [anchor[0], anchor[1] + Core.groundOf(Core.solve(Object.assign({}, ra.pose, { free: true }), null)), anchor[2] + ra.step];
 		const v = vsub(ga, org), al = vdot(v, dir);
 		chamberOnLine = Math.hypot(v[0] - dir[0] * al, v[1] - dir[1] * al, v[2] - dir[2] * al) > 0.8;
+		// The game aims a thrusting weapon along the path its hand travels from the wind-up
+		// pose to the hit pose, so a chamber drawn beside the line must itself be the start
+		// of the line: from where the hand is chambered, straight at the middle of the
+		// target's chest, and the hand goes out along it. Never more than a few degrees
+		// up: a thrust from the hip lands in the belly, it does not climb.
+		if (!chamberOnLine && drawnPitch >= -12) {
+			const kf = a - snap - 1, rk = Core.poseAt(row, kf), gk = drawnGrip(rk.pose, weapon, main).p;
+			const G = [gk[0], gk[1] - Core.groundOf(Core.solve(Object.assign({}, rk.pose, { free: true }), null)), gk[2] - rk.step];
+			const T = [0, CHEST_Y, anchor[2] - weapon.reach];
+			const flat = Math.hypot(T[0] - G[0], T[2] - G[2]), rise = clamp(Math.atan2(T[1] - G[1], flat) * D, -10, 5) / D;
+			dir = unit([(T[0] - G[0]) / flat * Math.cos(rise), Math.sin(rise), (T[2] - G[2]) / flat * Math.cos(rise)]);
+			anchor = G;
+			chamberOnLine = true;
+		}
 	}
 	const states = { R: {}, L: {} }, memo = [], n = a + b + c;
 	for (let fr = 0; fr < n; fr++) {

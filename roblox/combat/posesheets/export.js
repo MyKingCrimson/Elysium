@@ -69,7 +69,7 @@ for (const s of sheets) {
 		if (!(by.anticipation && by.contact && by.follow)) continue;
 		rows++;
 		const wind = wound(by.anticipation.pose), hit = wound(by.contact.pose, wind), follow = wound(by.follow.pose, hit);
-		keysOut.push({ sheet: s.id, title: r.title, hand: r.hand || "R", thrust: r.kind === "thrust", wind, hit, follow });
+		keysOut.push({ sheet: s.id, title: r.title, hand: r.hand || "R", thrust: r.kind === "thrust", move: r.move || 0, wind, hit, follow });
 		for (const [a, b, name] of [[wind, hit, "wind to hit"], [hit, follow, "hit to follow"]]) for (const k of JOINTS) if (a[k] && b[k]) {
 			const R0 = PoseCore.jointRot(k, a[k]), R1 = PoseCore.jointRot(k, b[k]); let t = 0; for (let i = 0; i < 9; i++) t += R0[i] * R1[i];
 			const real = Math.acos(Math.max(-1, Math.min(1, (t - 1) / 2))) * 180 / Math.PI, byNumbers = Math.hypot(b[k][0] - a[k][0], b[k][1] - a[k][1], b[k][2] - a[k][2]);
