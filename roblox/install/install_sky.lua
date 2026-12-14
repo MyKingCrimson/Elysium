@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",{1688147424,3351629680,2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
+put(RS,"ElysiumTheme","ModuleScript",{4152594932,1688147424,3351629680,2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -282,11 +282,11 @@ UI.Sky = {
 	-- Night at the darkest (first) and the full moon.
 	NightDark = {
 		Bright = 0.12, Amb = UI.Color.Bg, Out = UI.Color.Surface2, Shift = rgb(62, 55, 48),
-		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.35,
+		AtmoCol = rgb(30, 26, 23), Decay = rgb(16, 13, 11), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.09, Haze = -1.2, Exp = -0.35,
 	},
 	NightFull = {
 		Bright = 0.65, Amb = rgb(46, 41, 36), Out = rgb(98, 91, 82), Shift = UI.Color.InkSoft,
-		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.2, Haze = -1.2, Exp = -0.05,
+		AtmoCol = UI.Color.Fog, Decay = rgb(44, 38, 33), Tint = rgb(255, 252, 248), Sat = 0, Dens = -0.09, Haze = -1.2, Exp = -0.05,
 	},
 	-- Day, keyed by game hour. "N" = the moon-scaled night above.
 	Keys = {
@@ -701,7 +701,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{3525404525,1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{1143259384,3525404525,1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -806,6 +806,14 @@ local CFG = {
 	-- event skies. Roblox cannot blend two skyboxes, so a change is hidden by a
 	-- short veil of haze: Rise, Hold and Fall in seconds; Density and Haze are
 	-- what the veil adds at its peak. Times: the slot that starts at each hour.
+	-- Roblox blacks out the skybox as its own sun sinks (full at sun height 0.18,
+	-- black at -0.08, measured). The painted dusk and night skies must stay
+	-- visible, so the engine's sun is never let below MinSunY: near the horizon
+	-- it waits at that height, and at night it stands in for the moon. The discs
+	-- the player sees are drawn by this module at the true positions. FlipAt is
+	-- the true sun height at which the light changes from sun to moon; the light
+	-- fades out within FlipDip of it so no shadow is seen to jump.
+	SkyLit = { MinSunY = 0.2, FlipAt = -0.1, FlipDip = 0.06 },
 	SkySet = {
 		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Density = 0.4, Haze = 4 },
 		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
@@ -934,11 +942,47 @@ local function measureSun()
 	Sky.measured = { rise = riseClock, set = setClock, risesEast = east }
 end
 
+local litMorning, litEvening = 7, 17 -- first and last ClockTime with the sun at MinSunY
+
+local function measureLitClocks()
+	local minY = CFG.SkyLit.MinSunY
+	local noon = (riseClock + setClock) / 2
+	for i = 0, SAMPLES * 4 do
+		local c = riseClock + (noon - riseClock) * i / (SAMPLES * 4)
+		local f = (c % 24) / 24 * SAMPLES
+		local k = math.floor(f)
+		if sunTable[k]:Lerp(sunTable[math.min(k + 1, SAMPLES)], f - k).Unit.Y >= minY then
+			litMorning, litEvening = c, setClock - (c - riseClock)
+			return
+		end
+	end
+	litMorning, litEvening = noon, noon
+end
+
 local function sunDirAt(c)
 	local f = (c % 24) / 24 * SAMPLES
 	local i = math.floor(f)
 	local a, b = sunTable[i], sunTable[math.min(i + 1, SAMPLES)]
 	return a:Lerp(b, f - i).Unit
+end
+
+-- A sky clock (where a body truly is) -> the nearest clock at which that
+-- body is at least MinSunY high.
+local function litClock(c)
+	c %= 24
+	if sunDirAt(c).Y >= CFG.SkyLit.MinSunY then return c end
+	local noon = (riseClock + setClock) / 2
+	return ((c - noon) % 24 > 12) and litMorning or litEvening
+end
+
+-- True sun clock -> the ClockTime given to the engine, and 0..1 how much
+-- direct light survives the sun-to-moon change.
+local function engineClock(c)
+	local y = sunDirAt(c).Y
+	local L = CFG.SkyLit
+	local dip = smoothstep(0, L.FlipDip, math.abs(y - L.FlipAt))
+	if y >= L.FlipAt then return litClock(c), dip, y >= L.MinSunY end
+	return litClock(c + 12), dip, false
 end
 
 -- Game clock -> Lighting.ClockTime, so the sun is on the horizon at 06:00 and 18:00.
@@ -1514,7 +1558,7 @@ function Sky.directions()
 	return {
 		red = sunDirAt(sunClockFor(st.clock)),
 		blue = blueDirAt(st.clock),
-		moon = Lighting:GetMoonDirection(),
+		moon = sunDirAt(sunClockFor(st.clock) + 12),
 	}
 end
 
@@ -1702,15 +1746,20 @@ local function step(dt)
 	local st = WorldTime.state()
 	local w = WeatherData.current()
 	local override = Lighting:GetAttribute("SkyOverride") == true
+	local trueClk = sunClockFor(st.clock)
+	local engineClk, lightDip, engineTrue = engineClock(trueClk)
 
 	if not override then
-		Lighting.ClockTime = sunClockFor(st.clock)
+		Lighting.ClockTime = engineClk
 	end
+	-- Roblox's own sun disc only shows while it is where the red giant truly is
+	local sunSize = engineTrue and CFG.RedGiant.SkySunAngularSize or 0
+	if skyObj.SunAngularSize ~= sunSize then skyObj.SunAngularSize = sunSize end
 
 	-- directions
-	local redDir = Lighting:GetSunDirection()
+	local redDir = sunDirAt(trueClk)
 	local blueDir = blueDirAt(st.clock)
-	local moonDir = Lighting:GetMoonDirection()
+	local moonDir = sunDirAt(trueClk + 12) -- the moon rides the sun's arc, half a day behind
 	local redUp = smoothstep(-0.03, 0.05, redDir.Y)
 	local blueUp = smoothstep(-0.02, 0.05, blueDir.Y)
 	local blueAlone = blueUp * (1 - redUp)
@@ -1796,7 +1845,7 @@ local function step(dt)
 		amb = amb:Lerp(LOOK.Lightning.Ambient, f * 0.8)
 		out = out:Lerp(LOOK.Lightning.Outdoor, f * 0.8)
 	end
-	Lighting.Brightness = bright
+	Lighting.Brightness = bright * lightDip
 	Lighting.Ambient = amb
 	Lighting.OutdoorAmbient = out
 	Lighting.ColorShift_Top = shift
@@ -1859,6 +1908,7 @@ function Sky.start()
 	started = true
 	ensureObjects()
 	measureSun()
+	measureLitClocks()
 	measurePole()
 	skyObj.SunAngularSize = CFG.RedGiant.SkySunAngularSize
 	skyObj.CelestialBodiesShown = true
