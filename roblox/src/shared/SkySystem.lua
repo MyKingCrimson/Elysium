@@ -100,8 +100,10 @@ local CFG = {
 	-- The painted sky turns slowly about the vertical, so its clouds drift.
 	-- Painted skies (Theme.Sky.Skies), one per weather and time of day plus the
 	-- event skies. Roblox cannot blend two skyboxes, so a change is hidden by a
-	-- short veil of haze: Rise, Hold and Fall in seconds; Density and Haze are
-	-- what the veil adds at its peak. Times: the slot that starts at each hour.
+	-- short veil of haze: Rise, Hold and Fall in seconds; Haze is what the
+	-- Atmosphere's haze reaches at the peak. Haze alone flattens the sky and
+	-- leaves the land clear (seen in Studio), so the veil adds no fog density.
+	-- Times: the slot that starts at each hour.
 	-- Roblox blacks out the skybox as its own sun sinks (full at sun height 0.18,
 	-- black at -0.08, measured). The painted dusk and night skies must stay
 	-- visible, so the engine's sun is never let below MinSunY: near the horizon
@@ -111,7 +113,7 @@ local CFG = {
 	-- fades out within FlipDip of it so no shadow is seen to jump.
 	SkyLit = { MinSunY = 0.2, FlipAt = -0.1, FlipDip = 0.06 },
 	SkySet = {
-		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Density = 0.4, Haze = 4 },
+		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Haze = 10 },
 		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
 		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
 		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
@@ -1157,8 +1159,9 @@ local function step(dt)
 	-- the veil must also close the sky overhead, so it undoes the look-up thinning
 	local V = CFG.SkySet.Veil
 	local up = lookUp * (1 - veil)
-	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity + veil * V.Density) * lerp(1, U.Density, up), 0, 1)
-	atmo.Haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze + veil * V.Haze) * lerp(1, U.Haze, up), 0, 10)
+	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity) * lerp(1, U.Density, lookUp), 0, 1)
+	local haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze) * lerp(1, U.Haze, up), 0, 10)
+	atmo.Haze = lerp(haze, V.Haze, veil)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
