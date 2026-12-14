@@ -49,8 +49,13 @@ BodyCloth.CFG = {
 	-- Slot and look.style to a sheet. A look may name its own with look.sheet. Styles not listed stay sculpted.
 	ByStyle = {
 		Underarmor = { cloth = "LinenShirt" },
-		Pants = { cloth = "ClothTrousers" },
+		Pants = { cloth = "ClothTrousers", leather = "LeatherBreeches", mail = "MailChausses", plate = "PaddedHose" },
 	} :: { [string]: { [string]: string } },
+	-- Slot and look.style whose sculpted pieces are still strapped on over the drawn layer (shin plates over hose).
+	-- An item that names its own sheet with look.sheet is drawn only.
+	Overlay = {
+		Pants = { mail = true, plate = true },
+	} :: { [string]: { [string]: boolean } },
 	Quilted = { Underarmor = "QuiltedShirt" } :: { [string]: string },
 	NoTint = Color3.new(1, 1, 1),
 	AssetPrefix = "rbxassetid://",
@@ -80,15 +85,17 @@ local function setLayer(char: Model, layer: Layer, sheet: string?, tint: Color3?
 	clothing.Parent = char
 end
 
--- Draws the worn underarmour and trousers on the body and returns the slot types it covered,
--- so the caller skips building parts or meshes for them. Removes a layer whose slot is empty.
+-- Draws the worn underarmour and legwear on the body and returns the slot types it covered completely,
+-- so the caller skips building parts or meshes for them (overlay styles keep their sculpted pieces). Removes a layer whose slot is empty.
 function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 	local drawn: { [string]: boolean } = {}
 	for slotType, layer in pairs(CFG.Layers) do
 		local def = EQ.itemAt(equipment, slotType) :: ItemDef?
 		local sheet = BodyCloth.sheetFor(slotType, def)
 		setLayer(char, layer, sheet, def and def.look and def.look.color)
-		if sheet then drawn[slotType] = true end
+		local look = def and def.look
+		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
+		if sheet and not overlay then drawn[slotType] = true end
 	end
 	return drawn
 end

@@ -18,6 +18,15 @@ module.Source = [==[%SERVICE%]==]
 module.Parent = RS
 note("BodyCloth: written")
 
+-- ItemModels: armour pieces now leave the waist and thighs to the drawn layer (CFG.Worn).
+local models = RS:FindFirstChild("ItemModels")
+if models then
+	models.Source = [==[%MODELS%]==]
+	note("ItemModels: written")
+else
+	note("ItemModels: MISSING, run the item models installers first")
+end
+
 local function patch(script, label, find, replace)
 	if not script then note(label .. ": SCRIPT MISSING") return end
 	local source = script.Source
@@ -64,7 +73,7 @@ def main():
     assert "]==]" not in service
     out = ROOT / "install/install_body_cloth.lua"
     items = (ROOT / "install/body_cloth_items.lua.txt").read_text()
-    out.write_text(TEMPLATE.replace("%SERVICE%", service).replace("%ITEMS%", items))
+    out.write_text(TEMPLATE.replace("%SERVICE%", service).replace("%ITEMS%", items).replace("%MODELS%", (ROOT / "src/shared/ItemModels.lua").read_text()))
     print(out, out.stat().st_size)
 
 if __name__ == "__main__":
