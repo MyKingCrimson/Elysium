@@ -507,6 +507,44 @@ def emblem(d, kind, cx, cy, colour):
         d.line([cx, cy - 22, cx - 3, cy - 6, cx + 2, cy + 8, cx, cy + 26], fill=c, width=4)
         for y, dx in ((-10, -14), (-2, 13), (8, -12), (16, 10)):
             d.line([cx, cy + y, cx + dx, cy + y + 9], fill=c, width=3)
+    elif kind == "fang":
+        for x in (-7, 7):
+            d.polygon([(cx + x - 5, cy - 12), (cx + x + 5, cy - 12), (cx + x, cy + 14)], fill=c, outline=LINE)
+        d.line([cx - 16, cy - 13, cx + 16, cy - 13], fill=c, width=3)
+    elif kind == "scales":        # a balance: beam, post and two pans
+        d.line([cx, cy - 14, cx, cy + 16], fill=c, width=3)
+        d.line([cx - 15, cy - 10, cx + 15, cy - 10], fill=c, width=3)
+        for x in (-15, 15):
+            d.line([cx + x, cy - 10, cx + x, cy + 2], fill=c, width=1)
+            d.chord([cx + x - 8, cy - 6, cx + x + 8, cy + 8], 0, 180, fill=c)
+        d.line([cx - 7, cy + 16, cx + 7, cy + 16], fill=c, width=3)
+    elif kind == "book":
+        d.polygon([(cx - 16, cy - 10), (cx, cy - 6), (cx, cy + 12), (cx - 16, cy + 8)], fill=c, outline=LINE)
+        d.polygon([(cx + 16, cy - 10), (cx, cy - 6), (cx, cy + 12), (cx + 16, cy + 8)], fill=c, outline=LINE)
+        for y in (-3, 2):
+            d.line([cx - 12, cy + y, cx - 4, cy + y + 2], fill=LINE)
+            d.line([cx + 12, cy + y, cx + 4, cy + y + 2], fill=LINE)
+    elif kind == "drop":
+        d.polygon([(cx, cy - 17), (cx + 9, cy + 3), (cx - 9, cy + 3)], fill=c)
+        d.ellipse([cx - 10, cy - 6, cx + 10, cy + 14], fill=c)
+        d.ellipse([cx - 5, cy + 1, cx - 1, cy + 6], fill=LIGHT)
+    elif kind == "goblet":
+        d.chord([cx - 11, cy - 22, cx + 11, cy + 2], 0, 180, fill=c, outline=LINE)
+        d.line([cx - 11, cy - 10, cx + 11, cy - 10], fill=c, width=3)
+        d.line([cx, cy + 2, cx, cy + 13], fill=c, width=3)
+        d.line([cx - 8, cy + 14, cx + 8, cy + 14], fill=c, width=3)
+    elif kind == "anchor":
+        d.line([cx, cy - 14, cx, cy + 14], fill=c, width=3)
+        d.line([cx - 8, cy - 8, cx + 8, cy - 8], fill=c, width=3)
+        d.ellipse([cx - 4, cy - 20, cx + 4, cy - 12], outline=c, width=2)
+        d.arc([cx - 14, cy - 6, cx + 14, cy + 16], 0, 180, fill=c, width=3)
+    elif kind == "lens":          # the naturalist's glass
+        d.ellipse([cx - 12, cy - 15, cx + 8, cy + 5], outline=c, width=3)
+        d.line([cx + 5, cy + 3, cx + 15, cy + 16], fill=c, width=4)
+    elif kind == "harpoon":       # the Titan Houses were each founded on a leviathan kill
+        d.line([cx - 14, cy + 16, cx + 12, cy - 14], fill=c, width=3)
+        d.polygon([(cx + 16, cy - 19), (cx + 4, cy - 14), (cx + 12, cy - 6)], fill=c, outline=LINE)
+        d.line([cx - 4, cy + 12, cx - 12, cy + 6], fill=c, width=2)
     elif kind == "crown":         # the Kairos rebellion: the lich's crown, broken
         d.line([cx - 14, cy + 8, cx - 14, cy - 6, cx - 7, cy + 2, cx - 2, cy - 12], fill=c, width=3)
         d.line([cx + 4, cy - 9, cx + 8, cy + 2, cx + 14, cy - 6, cx + 14, cy + 8], fill=c, width=3)
@@ -725,10 +763,40 @@ LORE = {
     "Tidecloth": dict(dye=(40, 96, 110), pattern="scales", neck="round", front="sash", trim=(150, 200, 200), sleeve="short", emblem="wave", emblem_colour=(190, 226, 220), emblem_y=40, finish="mail"),
     "Emberwrap": dict(dye=(150, 84, 44), pattern="folds", neck="wrap", front="sash", trim=(60, 40, 36), emblem="flame", emblem_colour=(240, 170, 70), emblem_back=True, emblem_y=64),
 }
+LORE.update({
+    "AglioneroDoublet": dict(dye=(46, 34, 40), dye2=(140, 30, 34), pattern="brocade", neck="collar", front="sash", studs=True, emblem="fang", emblem_colour=BONE, emblem_y=44),
+    "BarolerisCoat": dict(dye=(120, 60, 50), pattern="plain", neck="collar", front="toggles", trim=LEATHER_DARK, emblem="scales", emblem_colour=GOLD),
+    "AmarantisRobe": dict(dye=(142, 56, 96), pattern="folds", neck="wrap", front="sash", trim=GOLD, emblem="book", emblem_colour=BONE, emblem_y=62),
+    "BrunelciaVest": dict(dye=(96, 50, 40), pattern="quilt", neck="collar", front="belt", trim=LEATHER_DARK, sleeve="short", emblem="goblet", emblem_colour=GOLD, emblem_y=50),
+    "MontefalcorTunic": dict(dye=(132, 70, 54), pattern="folds", neck="round", front="belt", sleeve="short", emblem="leaf", emblem_colour=GOLD, emblem_y=46),
+    "NebbiarnoHabit": dict(dye=(112, 104, 124), pattern="runes", neck="laced", stitch=BLOOD, emblem="drop", emblem_colour=BLOOD, emblem_y=70, emblem_back=True),
+    "MalbecariSilks": dict(dye=(84, 44, 110), pattern="stripes", neck="wrap", front="sash", trim=GOLD, fill="LIGHT", emblem="goblet", emblem_colour=GOLD, emblem_y=64),
+    "TempranissioCoat": dict(dye=(150, 40, 48), pattern="panels", neck="collar", front="belt", trim=LEATHER, studs=True, emblem="gear", emblem_colour=GOLD, emblem_y=46),
+    "LevitharCoat": dict(dye=(52, 62, 70), pattern="panels", neck="collar", front="strap", trim=BONE, studs=True, emblem="harpoon", emblem_colour=BONE),
+    "NoNameWaistcoat": dict(dye=(72, 70, 74), pattern="stripes", neck="collar", front="toggles", sleeve="short", trim=INK),
+    "CaptainsCoat": dict(dye=(44, 58, 92), pattern="plain", neck="collar", front="toggles", trim=GOLD, studs=True, emblem="anchor", emblem_colour=GOLD),
+    "NaturalistCoat": dict(dye=(160, 138, 104), pattern="panels", neck="collar", front="belt", trim=LEATHER, emblem="lens", emblem_colour=INK, emblem_y=46),
+})
 WARDROBE.update(LORE)
 
 
 def leggings(spec):
+    """Paints one pair of legs. A spec with a "dye" carries its own colours, as a lore shirt does."""
+    global LIGHT, BASE, SHADE, DEEP
+    keep = (LIGHT, BASE, SHADE, DEEP)
+    dye = spec.get("dye")
+    if dye:
+        LIGHT, BASE, SHADE, DEEP = (dyed(tone, dye) for tone in keep)
+        spec = dict(spec)
+        spec["fill"] = {"LIGHT": LIGHT, "BASE": BASE, "SHADE": SHADE, "DEEP": DEEP}[spec.get("fill", "SHADE")]
+        spec.setdefault("trim", dyed(keep[3], spec.get("dye2", dye)))
+    try:
+        return paint_leggings(spec)
+    finally:
+        LIGHT, BASE, SHADE, DEEP = keep
+
+
+def paint_leggings(spec):
     """Paints one pair of legs from a spec: fill, pattern, knee, shin, plates."""
     sheet = Image.new("RGBA", (W, H), CLEAR)
     fill, trim = spec.get("fill", SHADE), spec.get("trim", DEEP)
@@ -796,6 +864,17 @@ def leggings(spec):
     return sheet
 
 
+LORE_LEGS = {
+    "ViaticBreeches": dict(dye=(150, 122, 80), pattern="folds", knee="patch", shin="garters"),
+    "InquisitorHose": dict(dye=(50, 44, 48), dye2=(150, 40, 40), pattern="plain", shin="band"),
+    "VessinaHose": dict(dye=(96, 30, 42), pattern="brocade", shin="band", trim=GOLD),
+    "BelethLegwraps": dict(dye=(118, 92, 68), pattern="fur", shin="garters", trim=LEATHER),
+    "DeckSlops": dict(dye=(170, 176, 186), pattern="stripes", fill="LIGHT", shin="band"),
+    "AshLegBindings": dict(dye=(146, 142, 136), pattern="wraps", fill="LIGHT", shin="band"),
+    "AesirGreaveweave": dict(dye=(90, 112, 138), pattern="runes", shin="splints", knee="cop", trim=PLATE, finish="mail"),
+    "SwampbornLegwraps": dict(dye=(82, 92, 66), pattern="tatters", shin="garters"),
+}
+
 LEGWEAR = {
     "PaddedHose": dict(pattern="quilt", fill=BASE, trim=LEATHER, shin="band"),
     "LeatherBreeches": dict(pattern="panels", fill=SHADE, trim=LEATHER_DARK, knee="patch", shin="garters"),
@@ -815,6 +894,7 @@ def cloth_sheet(paint):
 SHEETS = {"LinenShirt": cloth_sheet(linen_shirt), "QuiltedShirt": cloth_sheet(quilted_shirt), "ClothTrousers": cloth_sheet(trousers)}
 for _name, _spec in WARDROBE.items():
     SHEETS[_name] = (lambda spec=_spec: garment(spec))
+LEGWEAR.update(LORE_LEGS)
 for _name, _spec in LEGWEAR.items():
     SHEETS[_name] = (lambda spec=_spec: leggings(spec))
 
@@ -862,6 +942,11 @@ def main():
                     "Brigandine": "SplintedLeggings", "LamellarCorselet": "SplintedLeggings", "SplintedGambeson": "PaddedHose",
                     "LeatherJack": "LeatherBreeches", "ArmingDoublet": "PaddedHose", "FurTunic": "LeatherBreeches"}
         dyes.update({name: (255, 255, 255) for name in LORE})
+        leg_dyes.update({name: (255, 255, 255) for name in LORE_LEGS})
+        legs_for.update({"ViaticCoat": "ViaticBreeches", "InquisitorCassock": "InquisitorHose", "SangiovessaDoublet": "VessinaHose",
+                         "AglioneroDoublet": "VessinaHose", "BelethHides": "BelethLegwraps", "CaptainsCoat": "DeckSlops",
+                         "AshMournerShift": "AshLegBindings", "AesirWeave": "AesirGreaveweave", "SwampbornWrap": "SwampbornLegwraps",
+                         "LevitharCoat": "DeckSlops", "ShamanBindings": "BelethLegwraps"})
         legs_for.update({"InquisitorCassock": "LeatherBreeches", "ShudderingCoat": "PaddedHose", "SyrahvorraJack": "LeatherBreeches",
                          "BelethHides": "LeatherBreeches", "AesirWeave": "SplintedLeggings", "ShipwrightRig": "LeatherBreeches"})
         only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
