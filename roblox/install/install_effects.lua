@@ -125,11 +125,30 @@ export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
 	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, off: number?, hang: boolean?, line: number?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	-- drawn marks: draw = image kind, variant = which drawing, single = one image without stages, tint = "cloth" | "piece",
+	-- layer = order above the surface; blocks = an old block mark that only stands in while the images are missing
+	draw: string?, variant: number?, single: boolean?, tint: string?, layer: number?, blocks: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
 local function mark(list: { Mark }, m: Mark)
 	table.insert(list, m)
+end
+
+-- How big a drawing's card is against the wound in it, and how many drawings each kind has (roblox/tools/injuries/draw.js).
+local DRAWN = {
+	Slash = { Card = 1.35, Variants = 3 }, -- card width per unit of cut length
+	Stab = { Card = 0.62, Variants = 2 }, -- card width as a share of the face, before the recipe's own scale
+	Bruise = { Card = 2.1, Variants = 3 }, -- card width per unit of bruise width
+	Crack = { Card = 0.9, Variants = 2 },
+	Tear = { Variants = 2 }, Rent = { Variants = 2 }, Dent = { Variants = 1 },
+}
+
+-- Marks every mark added to the list since `from` as an old block mark (kept only as the stand-in for drawings).
+local function asBlocks(list: { Mark }, from: number, keep: ((Mark) -> boolean)?)
+	for index = from + 1, #list do
+		if not keep or not keep(list[index]) then list[index].blocks = true end
+	end
 end
 
 -- A bruise: a round discolouring in three soft layers. Its dark heart draws in first, the purple
@@ -143,6 +162,12 @@ local function bruise(spots: { { any } }): Recipe
 		local face, x, y, width, part = spot[1], spot[2], spot[3], spot[4] * BRUISE_SIZE, spot[5]
 		local lead = (index - 1) * 0.07
 		local least = if index > 2 then 2 else 0
+		local before = #marks
+		mark(marks, { face = face, at = { x, y }, size = { width * DRAWN.Bruise.Card }, shade = "Skin", draw = "Bruise", variant = (index - 1) % DRAWN.Bruise.Variants + 1,
+			t = { 0, 0.25 + lead, 0.55 + lead, 0.95 }, part = part, min = least, on = "skin", square = true })
+		mark(marks, { face = face, at = { x, y }, size = { width * 1.5 }, shade = "Skin", draw = "Dent", single = true, tint = "piece",
+			t = { 0, 0.25 + lead, 0.5 + lead, 0.9 }, part = part, min = least, on = "plate", square = true })
+		before = #marks
 		-- overlapping lobes, not rings, so the blotch has an uneven edge
 		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.86, thick = 0.02,
 			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1), on = "skin" })
@@ -160,6 +185,7 @@ local function bruise(spots: { { any } }): Recipe
 			shade = "DentLight", alpha = 0.55, thick = 0.012, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
 		mark(marks, { face = face, at = { x, y }, size = { width * 0.74, width * 0.74 }, square = true, disc = true,
 			shade = "Dent", alpha = 0.5, thick = 0.016, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = least, on = "plate" })
+		asBlocks(marks, before)
 	end
 	return { Time = 1.5, Marks = marks }
 end
@@ -185,6 +211,15 @@ local function wound(cuts: { { any } }): Recipe
 		local zipFrom, zipTo = 0.2 + lead, 0.58 + lead
 		local late = math.min(1, zipTo + 0.3)
 		local bowSide = if index % 2 == 0 then -1 else 1
+		local variant = (index - 1) % DRAWN.Slash.Variants + 1
+		local card = length * DRAWN.Slash.Card
+		mark(marks, { face = face, at = { x, y }, size = { card * 1.12 }, turn = turn, shade = "Skin", draw = "Tear", variant = (index - 1) % DRAWN.Tear.Variants + 1, single = true,
+			tint = "cloth", t = { 0, zipFrom, zipTo, late }, part = part, min = 1, on = "cloth", square = true })
+		mark(marks, { face = face, at = { x, y }, size = { card }, turn = turn, shade = "Skin", draw = "Rent", variant = (index - 1) % DRAWN.Rent.Variants + 1, single = true,
+			tint = "piece", t = { 0, zipFrom, zipTo, late }, part = part, min = least, on = "plate", square = true })
+		mark(marks, { face = face, at = { x, y }, size = { card }, turn = turn, shade = "Skin", draw = "Slash", variant = variant, layer = 1,
+			t = { 0, zipFrom, zipTo, late }, part = part, min = least, on = "flesh", square = true })
+		local before = #marks
 		for piece = 1, count do
 			local step = piece - (count + 1) / 2 -- -2 .. 2
 			local along = step * length / count
@@ -213,6 +248,8 @@ local function wound(cuts: { { any } }): Recipe
 		end
 		mark(marks, { face = face, at = { x, y }, size = { length * 0.9, 0.012 }, square = true, turn = turn, off = bowSide * SLASH.Bow * length * 0.6, shade = "Scar",
 			alpha = 0.25, thick = 0.022, grow = "across", from = -1, t = { zipFrom, zipTo, 0.75, 1 }, go = "fade", part = part, min = 1 })
+		asBlocks(marks, before)
+		-- the spark that runs along the cut as it closes belongs to both looks
 		mark(marks, { face = face, at = { x, y }, along = -length / 2, alongTo = length / 2, off = bowSide * SLASH.Bow * length * 0.5, size = { 0.07, 0.07 }, square = true,
 			ball = true, shade = "Stitch", neon = true, thick = 0.05, grow = "both", t = { zipFrom - 0.04, zipFrom, zipTo, zipTo + 0.07 }, go = "shrink", part = part, min = least })
 	end
@@ -230,6 +267,14 @@ local function pierced(stabs: { { any } }, scale: number?): Recipe
 		local least = if index > 1 then 1 else 0
 		local shuts, shut = 0.22 + lead, 0.55 + lead
 		local late = math.min(1, shut + 0.3)
+		local card = DRAWN.Stab.Card * k
+		mark(marks, { face = face, at = { x, y }, size = { card * 0.9 }, turn = 25, shade = "Skin", draw = "Tear", variant = index % DRAWN.Tear.Variants + 1, single = true,
+			tint = "cloth", t = { 0, shuts, shut, late }, part = part, min = 1, on = "cloth", square = true })
+		mark(marks, { face = face, at = { x, y }, size = { card * 0.7 }, turn = 25, shade = "Skin", draw = "Rent", variant = index % DRAWN.Rent.Variants + 1, single = true,
+			tint = "piece", t = { 0, shuts, shut, late }, part = part, min = least, on = "plate", square = true })
+		mark(marks, { face = face, at = { x, y }, size = { card }, shade = "Skin", draw = "Stab", variant = (index - 1) % DRAWN.Stab.Variants + 1, layer = 1,
+			t = { 0, shuts, shut, late }, part = part, min = least, on = "flesh", square = true })
+		local before = #marks
 		local function dot(shade: string, width: number, thick: number, on: string?, min: number, t: { number }, go: string)
 			mark(marks, { face = face, at = { x, y }, size = { width * k, width * k }, square = true, disc = true, shade = shade, thick = thick,
 				grow = if go == "shrink" then "both" else nil, t = t, go = go, part = part, min = min, on = on })
@@ -246,6 +291,9 @@ local function pierced(stabs: { { any } }, scale: number?): Recipe
 		mark(marks, { face = face, at = { x, y }, size = { 0.08, 0.08 }, square = true, ball = true, shade = "Stitch", neon = true, thick = 0.05, grow = "both",
 			t = { shuts - 0.04, shuts + 0.1, shut - 0.08, shut + 0.06 }, go = "shrink", part = part, min = least })
 		dot("Scar", 0.05, 0.022, nil, 1, { shut - 0.05, shut, 0.78, 1 }, "fade")
+		asBlocks(marks, before, function(made: Mark): boolean
+			return made.ball == true -- the closing spark belongs to both looks
+		end)
 	end
 	return { Time = 1.5, Marks = marks }
 end
@@ -395,6 +443,16 @@ local MEND = {
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
+	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): asset ids by image name. While
+	-- Slash1_Fresh is 0 the block marks stand in. Lift = studs a card floats off the surface, per layer.
+	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08 },
+	Images = {
+		Slash1_Fresh = 0, Slash1_Closing = 0, Slash1_Healed = 0, Slash2_Fresh = 0, Slash2_Closing = 0, Slash2_Healed = 0, Slash3_Fresh = 0, Slash3_Closing = 0, Slash3_Healed = 0,
+		Stab1_Fresh = 0, Stab1_Closing = 0, Stab1_Healed = 0, Stab2_Fresh = 0, Stab2_Closing = 0, Stab2_Healed = 0,
+		Bruise1_Fresh = 0, Bruise1_Closing = 0, Bruise1_Healed = 0, Bruise2_Fresh = 0, Bruise2_Closing = 0, Bruise2_Healed = 0, Bruise3_Fresh = 0, Bruise3_Closing = 0, Bruise3_Healed = 0,
+		Crack1_Fresh = 0, Crack1_Closing = 0, Crack1_Healed = 0, Crack2_Fresh = 0, Crack2_Closing = 0, Crack2_Healed = 0,
+		Tear1 = 0, Tear2 = 0, Rent1 = 0, Rent2 = 0, Dent1 = 0,
+	} :: { [string]: number },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
@@ -671,6 +729,34 @@ local blockPool = ObjectPool.new(function(): Instance
 	part.Material = Enum.Material.SmoothPlastic
 	return part
 end, 128)
+
+-- A drawn injury: an unseen card that carries one image per stage on its outer face.
+local CARD_STAGES = { "Fresh", "Closing", "Healed" }
+local cardPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxCard"
+	plainPart(part)
+	part.Transparency = 1
+	for _, stage in CARD_STAGES do
+		local decal = Instance.new("Decal")
+		decal.Name = stage
+		decal.Face = Enum.NormalId.Back -- the card's +Z is turned to point out of the body
+		decal.Transparency = 1
+		decal.Parent = part
+	end
+	return part
+end, 48)
+
+local function giveMark(part: Part)
+	if part.Name == "FxCard" then
+		for _, stage in CARD_STAGES do
+			(part:FindFirstChild(stage) :: Decal).Transparency = 1
+		end
+		cardPool:give(part)
+	else
+		blockPool:give(part)
+	end
+end
 
 local leafPool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
@@ -1370,8 +1456,59 @@ local function shadeOf(key: string, host: BasePart): Color3
 	return if value ~= nil then colour(value) else Color3.new(1, 1, 1)
 end
 
+-- Which image a drawn mark shows: its kind and variant, per stage when it has stages.
+local function imageOf(def: any, stage: string?): string?
+	local id = MEND.Images[def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")]
+	return if id and id ~= 0 then "rbxassetid://" .. tostring(id) else nil
+end
+
+-- True once the drawn images are uploaded; until then the old block marks stand in.
+local function drawnReady(): boolean
+	local id = MEND.Images.Slash1_Fresh
+	return id ~= nil and id ~= 0
+end
+
+-- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
+local function drawCard(live: LiveMark, u: number)
+	local def, host, part = live.def, live.host, live.part
+	local t = def.t
+	local fresh = part:FindFirstChild("Fresh") :: Decal
+	local closing = part:FindFirstChild("Closing") :: Decal
+	local healed = part:FindFirstChild("Healed") :: Decal
+	if u < t[1] or u >= t[4] then
+		fresh.Transparency, closing.Transparency, healed.Transparency = 1, 1, 1
+		return
+	end
+	local across, up, out = live.axes[2], live.axes[3], live.axes[1]
+	local size = host.Size
+	local faceW, faceH = math.abs(across:Dot(size)), math.abs(up:Dot(size))
+	local depth = live.cover or math.abs(out:Dot(size)) / 2
+	local w = def.size[1] * faceW
+	local fade = MEND.Drawn.Fade
+	local shown = span(u, t[1], t[1] + fade)
+	if def.single then
+		-- torn cloth, rents and dents have one drawing: it stays until the wound under it has closed
+		fresh.Transparency = 1 - shown * (1 - span(u, t[3], t[4]))
+		closing.Transparency, healed.Transparency = 1, 1
+	else
+		local toClosing = span(u, t[2], t[2] + fade)
+		local toHealed = span(u, t[3], t[3] + fade)
+		fresh.Transparency = 1 - shown * (1 - toClosing)
+		closing.Transparency = 1 - toClosing * (1 - toHealed)
+		healed.Transparency = 1 - toHealed * (1 - span(u, t[3] + fade, t[4]))
+	end
+	local lift = depth + MEND.Drawn.Lift * (1 + (def.layer or 0))
+	local spot = out * lift + across * ((def.at[1] + live.dx) * faceW) + up * ((def.at[2] + live.dy) * faceH)
+	part.Size = Vector3.new(w, w, MEND.Drawn.Thick)
+	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
+end
+
 local function drawMark(live: LiveMark, u: number)
 	local def, host, part = live.def, live.host, live.part
+	if def.draw then
+		drawCard(live, u)
+		return
+	end
 	local t = def.t
 	if u < t[1] or u >= t[4] then
 		part.Transparency = 1
@@ -1524,8 +1661,31 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
 	if def.on == "plate" and not hard then return nil end
-	if def.on == "skin" and hard then return nil end
+	if (def.on == "skin" or def.on == "flesh") and hard then return nil end
 	if def.on == "cloth" and not cloth then return nil end
+	-- drawn marks need their images; the block marks they replace stand in until those are uploaded
+	local ready = drawnReady()
+	if def.draw and not ready then return nil end
+	if def.blocks and ready then return nil end
+	if def.draw then
+		local card = cardPool:take() :: Part
+		card.Parent = fxFolder()
+		local tint = Color3.new(1, 1, 1)
+		if def.tint == "cloth" and cloth then
+			tint = cloth
+		elseif def.tint == "piece" and piece then
+			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		end
+		for _, stage in CARD_STAGES do
+			local decal = card:FindFirstChild(stage) :: Decal
+			decal.Texture = imageOf(def, if def.single then nil else stage) or ""
+			decal.Color3 = tint
+			decal.Transparency = 1
+			if def.single then break end
+		end
+		return { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover,
+			dx = vary.X, dy = vary.Y, dturn = vary.Z }
+	end
 	local shade: Color3
 	if def.shade == "Cloth" and cloth then
 		shade = cloth:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)
@@ -1602,7 +1762,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 		end,
 		cleanup = function()
 			for _, mark in live do
-				blockPool:give(mark.part)
+				giveMark(mark.part)
 			end
 			marksAlive -= #live
 		end,
@@ -1648,7 +1808,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 			part.Anchored = true
 			local weld = part:FindFirstChild("Hold")
 			if weld then weld:Destroy() end
-			blockPool:give(part)
+			giveMark(part)
 		end
 	end
 end

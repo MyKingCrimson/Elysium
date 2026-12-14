@@ -116,6 +116,34 @@ local blockPool = ObjectPool.new(function(): Instance
 	return part
 end, 128)
 
+-- A drawn injury: an unseen card that carries one image per stage on its outer face.
+local CARD_STAGES = { "Fresh", "Closing", "Healed" }
+local cardPool = ObjectPool.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name = "FxCard"
+	plainPart(part)
+	part.Transparency = 1
+	for _, stage in CARD_STAGES do
+		local decal = Instance.new("Decal")
+		decal.Name = stage
+		decal.Face = Enum.NormalId.Back -- the card's +Z is turned to point out of the body
+		decal.Transparency = 1
+		decal.Parent = part
+	end
+	return part
+end, 48)
+
+local function giveMark(part: Part)
+	if part.Name == "FxCard" then
+		for _, stage in CARD_STAGES do
+			(part:FindFirstChild(stage) :: Decal).Transparency = 1
+		end
+		cardPool:give(part)
+	else
+		blockPool:give(part)
+	end
+end
+
 local leafPool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
 	part.Name = "FxLeaf"
@@ -814,8 +842,59 @@ local function shadeOf(key: string, host: BasePart): Color3
 	return if value ~= nil then colour(value) else Color3.new(1, 1, 1)
 end
 
+-- Which image a drawn mark shows: its kind and variant, per stage when it has stages.
+local function imageOf(def: any, stage: string?): string?
+	local id = MEND.Images[def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")]
+	return if id and id ~= 0 then "rbxassetid://" .. tostring(id) else nil
+end
+
+-- True once the drawn images are uploaded; until then the old block marks stand in.
+local function drawnReady(): boolean
+	local id = MEND.Images.Slash1_Fresh
+	return id ~= nil and id ~= 0
+end
+
+-- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
+local function drawCard(live: LiveMark, u: number)
+	local def, host, part = live.def, live.host, live.part
+	local t = def.t
+	local fresh = part:FindFirstChild("Fresh") :: Decal
+	local closing = part:FindFirstChild("Closing") :: Decal
+	local healed = part:FindFirstChild("Healed") :: Decal
+	if u < t[1] or u >= t[4] then
+		fresh.Transparency, closing.Transparency, healed.Transparency = 1, 1, 1
+		return
+	end
+	local across, up, out = live.axes[2], live.axes[3], live.axes[1]
+	local size = host.Size
+	local faceW, faceH = math.abs(across:Dot(size)), math.abs(up:Dot(size))
+	local depth = live.cover or math.abs(out:Dot(size)) / 2
+	local w = def.size[1] * faceW
+	local fade = MEND.Drawn.Fade
+	local shown = span(u, t[1], t[1] + fade)
+	if def.single then
+		-- torn cloth, rents and dents have one drawing: it stays until the wound under it has closed
+		fresh.Transparency = 1 - shown * (1 - span(u, t[3], t[4]))
+		closing.Transparency, healed.Transparency = 1, 1
+	else
+		local toClosing = span(u, t[2], t[2] + fade)
+		local toHealed = span(u, t[3], t[3] + fade)
+		fresh.Transparency = 1 - shown * (1 - toClosing)
+		closing.Transparency = 1 - toClosing * (1 - toHealed)
+		healed.Transparency = 1 - toHealed * (1 - span(u, t[3] + fade, t[4]))
+	end
+	local lift = depth + MEND.Drawn.Lift * (1 + (def.layer or 0))
+	local spot = out * lift + across * ((def.at[1] + live.dx) * faceW) + up * ((def.at[2] + live.dy) * faceH)
+	part.Size = Vector3.new(w, w, MEND.Drawn.Thick)
+	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
+end
+
 local function drawMark(live: LiveMark, u: number)
 	local def, host, part = live.def, live.host, live.part
+	if def.draw then
+		drawCard(live, u)
+		return
+	end
 	local t = def.t
 	if u < t[1] or u >= t[4] then
 		part.Transparency = 1
@@ -968,8 +1047,31 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
 	if def.on == "plate" and not hard then return nil end
-	if def.on == "skin" and hard then return nil end
+	if (def.on == "skin" or def.on == "flesh") and hard then return nil end
 	if def.on == "cloth" and not cloth then return nil end
+	-- drawn marks need their images; the block marks they replace stand in until those are uploaded
+	local ready = drawnReady()
+	if def.draw and not ready then return nil end
+	if def.blocks and ready then return nil end
+	if def.draw then
+		local card = cardPool:take() :: Part
+		card.Parent = fxFolder()
+		local tint = Color3.new(1, 1, 1)
+		if def.tint == "cloth" and cloth then
+			tint = cloth
+		elseif def.tint == "piece" and piece then
+			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		end
+		for _, stage in CARD_STAGES do
+			local decal = card:FindFirstChild(stage) :: Decal
+			decal.Texture = imageOf(def, if def.single then nil else stage) or ""
+			decal.Color3 = tint
+			decal.Transparency = 1
+			if def.single then break end
+		end
+		return { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover,
+			dx = vary.X, dy = vary.Y, dturn = vary.Z }
+	end
 	local shade: Color3
 	if def.shade == "Cloth" and cloth then
 		shade = cloth:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)
@@ -1046,7 +1148,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 		end,
 		cleanup = function()
 			for _, mark in live do
-				blockPool:give(mark.part)
+				giveMark(mark.part)
 			end
 			marksAlive -= #live
 		end,
@@ -1092,7 +1194,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 			part.Anchored = true
 			local weld = part:FindFirstChild("Hold")
 			if weld then weld:Destroy() end
-			blockPool:give(part)
+			giveMark(part)
 		end
 	end
 end
