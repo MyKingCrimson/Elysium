@@ -19,6 +19,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local UserInputService = game:GetService("UserInputService")
 
 local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour"))
@@ -69,13 +70,16 @@ local function ray(from, dir)
 	if model and model:FindFirstChildOfClass("Humanoid") then return nil end
 	return hit
 end
-local function isWall(hit) return hit ~= nil and math.abs(hit.Normal.Y) <= CFG.WallMaxTilt end
+local function isWall(hit)
+	return hit ~= nil and math.abs(hit.Normal.Y) <= CFG.WallMaxTilt and not CollectionService:HasTag(hit.Instance, CFG.Tags.Never)
+end
 
 local function grounded()
 	return hum.FloorMaterial ~= Enum.Material.Air
 end
+local held = false -- another system has the body (Parkour.Local.hold)
 local function free()
-	if not (hum and hum.Health > 0) or hum.SeatPart then return false end
+	if held or not (hum and hum.Health > 0) or hum.SeatPart then return false end
 	local phase = char:GetAttribute("CombatPhase")
 	return phase == nil or CFG.Server.Phases[phase] == true
 end
@@ -224,6 +228,21 @@ local function launch(velocity, pose, poseTime)
 	if pose then show(pose, poseTime) end
 end
 
+LOCAL.launch = function(velocity, pose, seconds)
+	if not (root and hum) or typeof(velocity) ~= "Vector3" then return end
+	if pose ~= nil and not PARKOUR.States[pose] then pose = nil end
+	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+	airDashes, climbed = 0, false
+end
+LOCAL.hold = function(on)
+	held = on == true
+	if held and root and hum then
+		leave(false)
+		clearShown()
+		carry = 0
+	end
+end
+
 -- starting moves --------------------------------------------------------------
 local function wallFree(part)
 	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock
@@ -241,7 +260,7 @@ local function tryVault(fromAir)
 	local topFrom = Vector3.new(front.Position.X, pos.Y + maxAbove + 0.5, front.Position.Z) + look * 0.6
 	if ray(pos, UP * (maxAbove + 0.5)) then return false end -- a ceiling over you
 	local top = ray(topFrom, -UP * (maxAbove + 0.5 + half))
-	if not top or top.Normal.Y < 0.7 then return false end
+	if not top or top.Normal.Y < 0.7 or CollectionService:HasTag(top.Instance, CFG.Tags.Never) then return false end
 	local above = top.Position.Y - (pos.Y - half) -- edge height over the feet
 	if above < V.MinHeight then return false end
 	if not fromAir and above > V.GroundMax then return false end
@@ -388,6 +407,7 @@ end
 
 local function stepClimb(dt, now)
 	local C = CFG.Climb
+	if wall.part and CollectionService:HasTag(wall.part, CFG.Tags.Climbable) then t0 = math.max(t0, now - C.Time * 0.5) end
 	local u = (now - t0) / C.Time
 	local hit = ray(root.Position, -wall.normal * (C.Reach + 0.6))
 	if tryVault(true) then return end
@@ -524,6 +544,7 @@ RunService.Heartbeat:Connect(function(dt)
 	stepFree(dt, now)
 	if shown and state == nil and (now >= shownUntil or shownUntil == math.huge) then clearShown() end
 	local speed = root.AssemblyLinearVelocity.Magnitude
+	LOCAL.speed, LOCAL.busy = flat(root.AssemblyLinearVelocity).Magnitude, state ~= nil
 	setTrails(speed >= CFG.Fx.TrailFrom)
 	stepRings()
 end)
@@ -557,7 +578,7 @@ local function onCharacter(c)
 	char, root, hum, drive = c, nil, nil, nil
 	state, wall, vault, shown = nil, nil, nil, nil
 	LOCAL.state = nil
-	carry, airTime, airDashes, climbed, wasGrounded = 0, 0, 0, false, true
+	carry, airTime, airDashes, climbed, wasGrounded, held = 0, 0, 0, false, true, false
 	local r = c:WaitForChild("HumanoidRootPart", 10)
 	local h = c:WaitForChild("Humanoid", 10)
 	if not (r and h) or player.Character ~= c then return end

@@ -83,6 +83,7 @@ interface services; each thread adds the services it owns.
 | Parkour server | `parkour/ParkourServer.server.lua` | none. Never moves anyone | Character attribute `Parkour` (wallrunL, wallrunR, climb, slide, vault, airdash, kick, roll, or nil); cleared when `CombatPhase` is not idle or dash | `Parkour.Config.Server` |
 
 Poses live in `Locomotion` (`opts.parkour`, `L.ParkourPoses`). Installer: `install/install_parkour.lua`, built by `node parkour/build.js`.
+Working with other systems: the map tags parts `NoParkour` (never run, climb or vault there) or `Climbable` (a climb that does not run out) with CollectionService. Client systems that move the body (pole swing, grapple) call `Parkour.Local.hold(true)` while they own it and `Parkour.Local.launch(velocity, pose, seconds)` to release with momentum; effects read `Parkour.Local.speed`, `.state`, `.busy`. Cloth and anything else that follows the body should read the limbs (Motor6D transforms are written every frame by CombatClient) and the character attribute `Parkour`, not the humanoid's stock animations, which are not used.
 Keys: jump on a wall kicks off, jump in the air dashes, C (pad B) slides. There is no stamina system; the moves are limited by timers and one air dash per jump.
 
 Combat is not yet on shared services. Scheduler, Network, ObjectPool and

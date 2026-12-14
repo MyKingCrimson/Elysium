@@ -65,6 +65,11 @@ P.Config = {
 	SlideBuffer = 0.25, -- a slide asked for in the air starts if you land within this long
 	JumpGap = 0.12, -- two jump requests closer than this are one held press
 
+	-- CollectionService tags the map can put on parts:
+	--   NoParkour  never run, climb or vault on this part
+	--   Climbable  a wall climb on this part does not run out (ladders, vines, rough rock)
+	Tags = { Never = "NoParkour", Climbable = "Climbable" },
+
 	-- server-side sanity: how often a state may change, and which combat phases allow it
 	Server = { MaxPerSecond = 14, Phases = { idle = true, dash = true } },
 }
@@ -76,6 +81,14 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 
 -- The local player's own state, written by ParkourClient and read by CombatClient
 -- so their own body never waits for the server (same module instance on a client).
-P.Local = { state = nil, since = 0 }
+-- Other client systems (pole swing, grapple, speed lines) work through this table:
+--   Local.state, Local.since   the move showing now, and when it began
+--   Local.speed                flat speed in studs per second, every frame
+--   Local.busy                 true while a move owns the body's velocity
+--   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
+--       momentum, refills the air dash; pose is a P.States name or nil
+--   Local.hold(on)             true: parkour starts no move (while another system
+--       swings or reels the body); false gives it back
+P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
 
 return P
