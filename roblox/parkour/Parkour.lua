@@ -1,0 +1,75 @@
+-- Elysium: Ringbearers — parkour movement (shared config and state)
+-- ModuleScript in ReplicatedStorage, named "Parkour".
+--
+-- Momentum movement laid over sprinting: wall run, wall climb and kick-off, air
+-- dash, slide and ledge vault. The moves are simulated on the player's own client
+-- (ParkourClient); ParkourServer checks each state change and publishes it as the
+-- character attribute "Parkour" so everyone else sees the right pose (Locomotion).
+--
+-- Every number is here. Speeds in studs per second, times in seconds.
+
+local P = {}
+
+P.Config = {
+	-- shared gates
+	MinSpeed = 14, -- flat speed needed to start a wall run or a slide
+	MaxSpeed = 52, -- no move may leave you faster than this
+	WallCheck = 2.7, -- how close a wall must be, from the body's centre
+	WallMaxTilt = 0.35, -- |normal.Y| above this is a slope, not a wall
+	SameWallLock = 0.45, -- cannot re-grab the wall you just left for this long
+
+	-- momentum: speed above your walking speed that a move left you with is kept
+	-- on the ground while you keep running, and bleeds away
+	Carry = { Max = 14, Decay = 5, StopBelow = 0.2 },
+
+	WallRun = {
+		Speed = 30, -- at least this fast along the wall
+		Lift = 5, -- upward speed on grabbing the wall
+		Gravity = 13, -- how fast that turns into a fall
+		MaxTime = 1.5,
+		MaxFall = -15, -- dropping faster than this lets go
+		Along = 0.35, -- how much of your motion must be along the wall (dot)
+		Stick = 3, -- push into the wall so corners do not shake you off
+		KickOut = 22, KickUp = 30, KickKeep = 0.9, -- jump off: away, up, share of speed kept
+	},
+	Climb = {
+		Speed = 24, -- upward speed at the start of a run up the wall
+		Time = 0.7, -- it fades to nothing over this long
+		Facing = 0.72, -- how squarely you must face the wall (dot)
+		KickOut = 30, KickUp = 34, -- jump off backwards
+		Reach = 2.4,
+	},
+	AirDash = {
+		Charges = 1, -- per time in the air; a wall kick gives it back
+		Speed = 38, Up = 16, PoseTime = 0.35,
+	},
+	Slide = {
+		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
+		Boost = 5, Friction = 11, Slope = 55, -- speed gained on entry, lost per second, gained per second downhill
+		MinTime = 0.35, MaxTime = 1.6, EndSpeed = 9,
+		Steer = 1.6, -- radians per second you can bend the slide
+		JumpBoost = 4, -- a jump out of a slide keeps the speed and adds this
+	},
+	Vault = {
+		Reach = 2.6, -- how far ahead an edge can be
+		MinHeight = 1.4, GroundMax = 4.8, AirMax = 3.4, -- edge height above the feet (ground) or above the body's centre (air)
+		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9,
+	},
+	Camera = {
+		Fov = 12, FovFrom = 22, FovTo = 48, -- extra field of view between these speeds
+		Roll = 8, SlideRoll = 0, -- degrees of tilt on a wall
+		Smooth = 9,
+	},
+	Fx = { TrailFrom = 30, TrailTime = 0.16, Ring = true },
+
+	-- server-side sanity: how often a state may change, and which combat phases allow it
+	Server = { MaxPerSecond = 14, Phases = { idle = true, dash = true } },
+}
+
+P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, airdash = true, kick = true }
+
+-- The local player's own state, written by ParkourClient and read by CombatClient
+-- so their own body never waits for the server (same module instance on a client).
+P.Local = { state = nil, since = 0 }
+
+return P
