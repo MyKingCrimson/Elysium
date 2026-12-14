@@ -261,7 +261,7 @@ UI.Sky = {
 	-- The flat cloud cards CloudCards.lua moves round the camera (painted by
 	-- roblox/tools/paint_cloud_cards.py; near white, tinted by each sky's Cloud colour).
 	-- BEGIN CLOUD CARDS (generated)
-	CloudCards = { Images = { "rbxassetid://126133922070968", "rbxassetid://94956584834573", "rbxassetid://99616410307997", "rbxassetid://71316614870123", "rbxassetid://73259319440674", "rbxassetid://115755651744016" } },
+	CloudCards = { Images = { "rbxassetid://84160554758787", "rbxassetid://92068120060068", "rbxassetid://129887509128275", "rbxassetid://126130419546371", "rbxassetid://126790390635863", "rbxassetid://110897868388096" } },
 	-- END CLOUD CARDS
 	Skyboxes = {
 		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://121405555810649", Dn = "rbxassetid://116622637386225" },
