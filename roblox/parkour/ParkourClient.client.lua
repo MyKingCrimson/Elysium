@@ -49,7 +49,7 @@ local carryDir = Vector3.zero
 local airTime, wasGrounded, lastVy = 0, true, 0
 local airDashes = 0
 local climbed = false -- one climb per time off the ground, until a kick-off
-local lastWall, lastWallAt = nil, 0
+local lastWall, lastWallAt, lastNormal = nil, 0, Vector3.zero
 local wall = nil -- { normal, tangent, side, part }
 local vy = 0
 local slideDir, slideSpeed = Vector3.zero, 0
@@ -207,7 +207,7 @@ end
 -- leaving a move -------------------------------------------------------------
 local function leave(keepSpeed)
 	if state == "wallrun" or state == "climb" or state == "vault" then holdRotation(false) end
-	if wall then lastWall, lastWallAt = wall.part, clock() end
+	if wall then lastWall, lastWallAt, lastNormal = wall.part, clock(), wall.normal end
 	state, wall, vault = nil, nil, nil
 	driveOff()
 	if keepSpeed then
@@ -244,8 +244,8 @@ LOCAL.hold = function(on)
 end
 
 -- starting moves --------------------------------------------------------------
-local function wallFree(part)
-	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock
+local function wallFree(part, normal)
+	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock or (normal ~= nil and normal:Dot(lastNormal) < 0.5)
 end
 
 local function tryVault(fromAir)
@@ -284,7 +284,7 @@ local function tryWalls()
 	-- climb: a wall straight ahead
 	if not climbed then
 		local hit = ray(pos, look * CFG.Climb.Reach)
-		if isWall(hit) and wallFree(hit.Instance) and -hit.Normal:Dot(look) >= CFG.Climb.Facing and move:Dot(-hit.Normal) > 0.4 then
+		if isWall(hit) and wallFree(hit.Instance, hit.Normal) and -hit.Normal:Dot(look) >= CFG.Climb.Facing and move:Dot(-hit.Normal) > 0.4 then
 			leave(false)
 			state, t0, climbed = "climb", clock(), true
 			wall = { normal = unit(flat(hit.Normal)), part = hit.Instance }
@@ -298,7 +298,7 @@ local function tryWalls()
 		local right = root.CFrame.RightVector
 		for side = 1, -1, -2 do
 			local hit = ray(pos, right * side * CFG.WallCheck)
-			if isWall(hit) and wallFree(hit.Instance) then
+			if isWall(hit) and wallFree(hit.Instance, hit.Normal) then
 				local n = unit(flat(hit.Normal))
 				local tangent = n:Cross(UP)
 				if tangent:Dot(dir) < 0 then tangent = -tangent end
@@ -336,14 +336,14 @@ local function onJump()
 		local n, along, part = wall.normal, wall.tangent * wall.speed * W.KickKeep, wall.part
 		ring(root.Position - n * 1.2, n)
 		launch(along + n * W.KickOut + UP * W.KickUp, "kick", PARKOUR.PoseTime.kick)
-		lastWall, lastWallAt = part, clock()
+		lastWall, lastWallAt, lastNormal = part, clock(), n
 		airDashes, climbed = 0, false
 	elseif state == "climb" then
 		local n, part = wall.normal, wall.part
 		ring(root.Position - n * 1.2, n)
 		launch(n * CFG.Climb.KickOut + UP * CFG.Climb.KickUp, "kick", PARKOUR.PoseTime.kick)
 		face(n)
-		lastWall, lastWallAt = part, clock()
+		lastWall, lastWallAt, lastNormal = part, clock(), n
 		airDashes, climbed = 0, false
 	elseif state == "slide" then
 		local v = slideDir * math.min(slideSpeed + CFG.Slide.JumpBoost, CFG.MaxSpeed)
