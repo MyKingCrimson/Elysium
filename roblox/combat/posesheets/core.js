@@ -66,7 +66,7 @@ const PoseCore = (() => {
 			return { ls, le, lw, d: len(sub(add(lw.p, rot(lw.r, [0, -0.25, 0])), target)) };
 		};
 		let best = hand(a), step = 24;
-		for (let it = 0; it < 28 && best.d > 0.03; it++) {
+		for (let it = 0; it < 40 && best.d > 0.02; it++) {
 			let moved = false;
 			for (let i = 0; i < 3; i++) for (const s of [step, -step]) {
 				const b = a.slice(); b[i] += s;
@@ -76,7 +76,8 @@ const PoseCore = (() => {
 			}
 			if (!moved) step *= 0.5;
 		}
-		parts.LS = best.ls; parts.LE = best.le; parts.LW = best.lw;
+		parts.LS = best.ls; parts.LE = best.le; parts.LW = best.lw; parts.left = a;
+		return best.d;
 	}
 
 	function solve(pose, weapon) {
@@ -89,7 +90,14 @@ const PoseCore = (() => {
 		for (const k of KEYS) get(k);
 		if (weapon && weapon.hands === 2 && !pose.free) {
 			const g = gripOf(out, "R");
-			reachLeft(out, pose, add(g.p, scl(rot(g.r, [0, 1, 0]), weapon.left)));
+			const up = rot(g.r, [0, 1, 0]), lh = weapon.left, save = { LS: out.LS, LE: out.LE, LW: out.LW };
+			let best = null;
+			for (let i = 0; i <= 4; i++) {
+				out.LS = save.LS; out.LE = save.LE; out.LW = save.LW;
+				const d = reachLeft(out, pose, add(g.p, scl(up, lh[0] + (lh[1] - lh[0]) * i / 4)));
+				if (!best || d < best.d - 0.02) best = { d, LS: out.LS, LE: out.LE, LW: out.LW, left: out.left };
+			}
+			out.LS = best.LS; out.LE = best.LE; out.LW = best.LW; out.gap = best.d; out.left = best.left;
 		}
 		return out;
 	}
@@ -205,7 +213,10 @@ const PoseCore = (() => {
 				items.push({ z, svg: `<polygon points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="${fill}" stroke="${sil ? fill : HUE.bg}" stroke-width="0.8" stroke-linejoin="round"/>` });
 			}
 		};
-		for (const k of KEYS) box(parts[k], BOX[k], tone(k));
+		for (const k of KEYS) {
+			if (k === "RW" || k === "LW") box(parts[k], [0.9, 0.56, 0.9], tone(k), [0, -0.12, 0]);
+			else box(parts[k], BOX[k], tone(k));
+		}
 		if (!sil) box(parts.N, [0.8, 0.22, 0.06], [30, 26, 23], [0, 0.12, -0.6]);
 		const tips = {};
 		if (w) {
@@ -237,23 +248,26 @@ const PoseCore = (() => {
 			};
 			if (w.kind !== "fist") { draw("R"); if (w.hands === "dual") draw("L"); }
 			else { tips.R = parts.RW.p; tips.L = parts.LW.p; }
-			if (w.shield) box(parts.LE, [0.16, w.shield, w.shield * 0.85], col(TONE.wood), [-0.56, -0.15, 0]);
+			if (w.shield) box(parts.LE, [w.shield * 0.85, w.shield, 0.16], col(TONE.wood), [0, -0.1, 0.56]); // strapped to the outside of the forearm
 		}
 		items.sort((a, b) => a.z - b.z);
 		const tip = {};
 		for (const h in tips) tip[h] = P(tips[h]);
-		return { svg: items.map(i => i.svg).join(""), tip, parts };
+		return { svg: items.map(i => i.svg).join(""), tip, parts, gap: parts.gap || 0 };
 	}
 
 	// Every frame of a row: pose, step forward, and the roll that turns the edge into
 	// the cut (it follows the travel of the point, quicker the faster the point moves).
-	function bake(row, weapon) {
+	function bake(row, weapon, hook) {
 		const n = lengthOf(row), out = [], rolls = { R: 0, L: 0 }, last = {};
 		const hands = weapon && weapon.hands === "dual" ? ["R", "L"] : ["R"];
 		for (let pass = 0; pass < 2; pass++) { // second pass starts from the roll the first one ended on
 			out.length = 0;
 			for (let fr = 0; fr < n; fr++) {
-				const at = poseAt(row, fr), parts = solve(at.pose, weapon);
+				const at = poseAt(row, fr);
+				if (hook) at.pose = hook(at.pose, fr, pass);
+				const parts = solve(at.pose, weapon);
+				if (parts.left) at.pose = Object.assign({}, at.pose, { LS: [parts.left[0], 0, parts.left[1]], LE: [parts.left[2], 0, 0], LW: [0, 0, 0], free: true });
 				if (weapon && weapon.edged && row.kind !== "thrust") for (const hand of hands) {
 					const tip = add(weaponAt(parts, hand, weapon, 0).tip, [0, 0, -at.step]);
 					if (last[hand] && fr > 0) {
@@ -267,7 +281,7 @@ const PoseCore = (() => {
 					}
 					last[hand] = tip;
 				}
-				out.push({ pose: at.pose, step: at.step, phase: at.phase, rolls: { R: rolls.R, L: rolls.L } });
+				out.push({ pose: at.pose, step: at.step, phase: at.phase, rolls: { R: rolls.R, L: rolls.L }, gap: parts.gap || 0 });
 			}
 		}
 		return out;

@@ -6,7 +6,7 @@
 	const VIEWS = { "Three-quarter": 232, Side: 270, Front: 180 };
 	const state = { speed: 1, playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, yaw: 232, sheet: null };
 	const baked = new Map();
-	const bakeOf = (sh, row) => { let b = baked.get(row); if (!b) baked.set(row, b = C.bake(row, sh.weapon)); return b; };
+	const bakeOf = (sh, row) => row.frames;
 	const ms = n => Math.round(n * 1000 / 60);
 
 	function timing(row) {

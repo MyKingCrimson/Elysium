@@ -5,7 +5,7 @@ let h = "<body style='background:#14110F;color:#ddd;font:11px sans-serif;margin:
 for (const sh of sheets) {
 	if (ids.length && !ids.includes(sh.id)) continue;
 	for (const row of sh.rows) {
-		const baked = Core.bake(row, sh.weapon), kf = Core.keyFrames(row);
+		const baked = row.frames, kf = Core.keyFrames(row);
 		h += `<div style='display:flex'>`;
 		row.keys.forEach((key, i) => {
 			const f = Core.draw(baked[Math.min(baked.length - 1, kf[i])], { weapon: sh.weapon, yaw, pitch: 8, scale: 20, ox: 105, oy: 165, still: true });

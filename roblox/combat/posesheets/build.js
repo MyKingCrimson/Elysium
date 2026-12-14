@@ -1,6 +1,15 @@
 // node build.js  ->  out/index.html (one self-contained page with every weapon)
 const fs = require("fs"), path = require("path");
-const { sheets } = require("./weapons.js");
+// baking takes a couple of minutes (two-handed fitting): node build.js --fresh to redo it
+const cache = path.join(__dirname, "out", "sheets.json");
+let sheets;
+if (!process.argv.includes("--fresh") && fs.existsSync(cache)) sheets = JSON.parse(fs.readFileSync(cache, "utf8"));
+else {
+	sheets = require("./weapons.js").sheets;
+	for (const sh of sheets) for (const row of sh.rows) { for (const k of row.keys) delete k.pose; delete row.start; for (const f of row.frames) { delete f.gap; delete f.pose.free; f.pose.free = true; } }
+	fs.mkdirSync(path.join(__dirname, "out"), { recursive: true });
+	fs.writeFileSync(cache, JSON.stringify(sheets));
+}
 const round = v => Array.isArray(v) ? v.map(round) : typeof v === "number" ? Math.round(v * 10) / 10 : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v;
 const H = { bg: "#14110F", surface: "#1B1714", surface2: "#221D19", ink: "#E9E3D9", inkSoft: "#A79F94", inkFaint: "#8F877D", rule: "#2F2822", wine: "#C4605A", alarm: "#D9934A", tide: "#8FB0D6" };
 const RULES = [
@@ -77,7 +86,7 @@ figcaption b { display: block; color: ${H.ink}; font-weight: 600; letter-spacing
 .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
 </style></head><body><main>
 <h1>Key poses: all weapons</h1>
-<p class="lede">Every weapon is built from one shared set of cuts, so they all follow the same rules. Pick a weapon. Each move plays on the left with its real timing, the freeze on a hit, and the path of the point; its key poses are underneath. Nothing here is in the game yet: this is for you to mark up first.</p>
+<p class="lede">Every weapon is built from one shared set of cuts, so they all follow the same rules. Each weapon is drawn at its real length, held at the game's own grip point, with the left hand on the haft where the game allows it. Pick a weapon. Each move plays on the left with its real timing, the freeze on a hit, and the path of the point; its key poses are underneath. Nothing here is in the game yet: this is for you to mark up first.</p>
 <details><summary>The ten rules every move follows</summary><div class="rules">${RULES.map(r => `<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join("")}</div><p class="src">Sources: ${SOURCES.map(x => `<a href="${x[1]}">${esc(x[0])}</a>`).join(" · ")}</p></details>
 <div id="tabs" role="group" aria-label="Weapon"></div>
 <div class="bar"><button type="button" id="play">Pause</button><div class="grp" id="speed" role="group" aria-label="Speed"></div><div class="grp" id="view" role="group" aria-label="View"></div></div>
