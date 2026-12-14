@@ -351,7 +351,7 @@ local function noGrass(inst)
 	return false
 end
 
-local terrainGrass
+local terrainGrass = {} -- [material] = colour, read once
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
 	if not hit then return nil, false end
@@ -360,8 +360,12 @@ local function groundAt(x, z, topY)
 	local color
 	if inst:IsA("Terrain") then
 		if not GREEN_MATERIALS[hit.Material] then return nil, true end
-		terrainGrass = terrainGrass or workspace.Terrain:GetMaterialColor(Enum.Material.Grass)
-		color = terrainGrass
+		-- each green terrain material has its own colour (meadow Grass, dry upland LeafyGrass)
+		color = terrainGrass[hit.Material]
+		if not color then
+			color = workspace.Terrain:GetMaterialColor(hit.Material)
+			terrainGrass[hit.Material] = color
+		end
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true end
 		if not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then return nil, true end
