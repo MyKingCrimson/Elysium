@@ -214,7 +214,7 @@ UI.Image = {
 
 -- The sky (look A "smoke and vellum", proposed Dec 13): no blue by day, the
 -- red giant's light is the colour of old paper, dusk is the wine hour, night
--- sits near Bg and is never blue. SkySystem, DawnFog and WeatherFX read this
+-- sits near Bg and is never blue. SkySystem, FogService and WeatherFX read this
 -- table; no sky colour is typed anywhere else. To change the look, change
 -- these values only.
 local function rgb(r, g, b)
@@ -292,7 +292,8 @@ UI.Sky = {
 	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
-	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180) },
+	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value
+	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog },
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
 	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
 	-- the atmosphere (thinner at night, so the stars show). Values were tuned in

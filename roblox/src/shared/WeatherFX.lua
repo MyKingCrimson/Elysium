@@ -660,7 +660,7 @@ function FX.start(skySystem)
 			for _, plr in ipairs(Players:GetPlayers()) do
 				if plr.Character then table.insert(list, plr.Character) end
 			end
-			for _, n in ipairs({ "ClientGrass", "ClientDawnFog" }) do
+			for _, n in ipairs({ "ClientGrass", "ClientMist" }) do
 				local f = workspace:FindFirstChild(n)
 				if f then table.insert(list, f) end
 			end

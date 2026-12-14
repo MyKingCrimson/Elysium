@@ -53,7 +53,7 @@ interface services; each thread adds the services it owns.
 
 - Owner: `roblox/src/shared/SkySystem.lua`, in the place `ReplicatedStorage.SkySystem`. Client only, started by `WorldClient`.
 - Every colour comes from `Theme.Sky` (palette by hour, night, suns, moon, fog, rain, lightning, clouds, skybox ids, what each season changes). Change the look there, not in the module.
-- API: `Sky.start()`, `Sky.stop()`, `Sky.setContribution(name, { Density, Haze, Offset, Glare, Color, Weight })` (DawnFog uses it), `Sky.flash(strength)` (lightning), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps every star and drops the figure lines).
+- API: `Sky.start()`, `Sky.stop()`, `Sky.flash(strength)` (lightning), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps every star and drops the figure lines).
 - Contract: a place with its own light set puts `Lighting:SetAttribute("SkyOverride", true)` on the client; the module then leaves Lighting alone.
 - Constellations: static data in `roblox/src/shared/ConstellationData.lua` (`ReplicatedStorage.ConstellationData`): name, the god it belongs to, season, stars, lines. Other systems (a star chart, a quest) read the same table.
 - Night motion: stars twinkle (off at quality 0), shooting stars come from a pool of 3 streaks (`CFG.Meteors`; a shower on the first night of each season). Looking up thins haze and density (`CFG.LookUp`), so fog stays on the land.
@@ -81,9 +81,20 @@ Combat is not yet on shared services. Scheduler, Network, ObjectPool and
 QualityService do not exist yet. `AnimConfig.Hue` is a copy of the design tokens
 and should now be read from Theme (above).
 
+## Fog (atmosphere thickness, fog zones, ground mist)
+
+- Owner: `roblox/src/shared/FogService.lua` (`ReplicatedStorage.FogService`), client only, the one source of fog. Ground mist: `roblox/src/shared/GroundMist.lua` (`ReplicatedStorage.GroundMist`), driven only by FogService.
+- How it decides: each weather state names a look in `FogService.Looks` (Density, Haze, Offset, Start = `Atmosphere.StartDistance`, Tint, Mist); the two states of a weather change blend; dawn thickens it (`Dawn`, or `Dew` after rain via `W_FogBoost`); fog zones blend over that by priority. SkySystem calls `FogService.atmosphere()` each frame, then adds its night/season shading (`Theme.Sky` palette `Dens`/`Haze`, seasons), the look-up thinning and the colours. Nothing else writes Atmosphere Density/Haze/Offset/StartDistance (cities with `SkyOverride` excepted, see CityGates).
+- API: `FogService.start()`, `.stop()`, `.atmosphere()` -> `{ Density, Haze, Offset, StartDistance, Color, Tint, Thick }`, `.hasStartDistance()`, `.state()` (debug: weather, dawn, dew, zone, mist, zone count, ground-mist stats). `GroundMist.start(level)`, `.stop()`, `.setAmount(a, colour)`, `.setQuality(level)`, `.stats()`.
+- Fog zones (map contract): a Part (Block or Ball), Anchored, CanCollide/CanQuery/CanTouch off, Transparency 1, CollectionService tag `FogZone`, kept in `Workspace.FogZones` (Model, `ModelStreamingMode = Persistent`). Attributes: `FogLook` (a key of `FogService.Looks`: Valley, River, Marsh, FogWall, Clear, AshRoof, Cave), `When` (Always, Dawn, Night, Wet), `Strength` 0..1, `FeatherIn` studs (default 40), `FeatherOut` studs (default 0), `Priority` (higher applies last), `Mist` 0..1 (optional). Zones are measured at 4 Hz against the camera, eased per frame.
+- Quality (`QualityService` level): ground mist 0 = none (Atmosphere only), 1 = 4 boxes / 50 particles, 2 = 7 / 110, 3 = 10 / 180 with camera-facing puffs. Mist updates at 4 Hz; emitters are disabled when there is no mist.
+- Colours: `Theme.Sky.Fog` (`Dawn`, `Day`, `Night`), the design system's `fog` tint.
+- Config: `FogService.CFG` (dawn hours, night hours, zone rate and easing), `FogService.Looks`, `GroundMist.CFG`, `GroundMist.Quality`. Events: none.
+- Not on shared services yet: no Scheduler exists, so GroundMist runs one throttled Heartbeat (4 Hz) and FogService runs inside SkySystem's render step.
+
 ## Time of day, moon phase, weather and wind
 
 - TimeOfDay and MoonPhase: `roblox/src/shared/WorldTime.lua` (`ReplicatedStorage.WorldTime`). Server owns the clock (`WT_Epoch`, `WT_Scale` attributes); both sides read `WorldTime.state()`, `WorldTime.clock()`, `WorldTime.moonPhase()`. Events through `WorldTime.on(name, fn)`: `DayStarted`, `NightStarted`, `FullMoon`, `FullMoonEnded`, `HourChanged`, `PhaseChanged`. Server only: `setClock`, `setScale`, `setMoonPhase`.
 - Weather: states and blending in `roblox/src/shared/WeatherData.lua` (`WeatherData.current()` on both sides); the state machine is `roblox/src/server/WeatherService.lua` (`WeatherService.set(name, instant)`, `get()`, `setWetness(x)`). Published as `W_*` attributes on ReplicatedStorage; lightning through `ReplicatedStorage.WorldRemotes.Lightning`. Config: `WeatherData.States`, `WeatherService.CFG` (prevailing wind direction and veer per state live here).
 - Wind: `roblox/src/shared/WindField.lua` (`ReplicatedStorage.WindField`), client only, the one source of wind. `WindField.at(x, z)` speed at a spot, `WindField.vector(x, z)`, `WindField.direction()`, `WindField.level()`, `WindField.mean()`. Fed only by WeatherFX (`WindField.update`), which also writes `workspace.GlobalWind` from it. Grass, tree sway, rain and wind sound read it; anything new that moves in the wind should too. Config: `WindField.CFG` (lull share, gust spacing, front speed, strength through the day).
-- Client effects: `SkySystem` (suns, moon, lighting, clouds; `setContribution`, `flash`), `DawnFog`, `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), started in that order by `StarterPlayerScripts.WorldClient`.
+- Client effects: `FogService` (see Fog below), `SkySystem` (suns, moon, lighting, clouds; `flash`), `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), `CloudCards`, started in that order by `StarterPlayerScripts.WorldClient`.
