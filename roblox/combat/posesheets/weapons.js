@@ -358,7 +358,83 @@ for (const [base, head, wpn] of VARIANTS) {
 }
 // Every frame of every move, baked here so the page only draws. On two-handed
 // weapons each frame is fitted like the keys, starting from the frame before it.
+// Thrusts travel on a line. The line is the weapon's axis at contact, aimed straight
+// ahead (a drawn pitch within a few degrees of level is kept; a point-down stab keeps
+// its angle). On every frame the weapon is turned onto that line and the hand is put
+// on it, at the distance along it the drawn pose had: the chamber pulls straight back,
+// the strike goes straight out, the recovery comes straight home. The arm (shoulder,
+// elbow, wrist) and, for two hands, the turn of the chest are what move to make it so;
+// the left hand then takes the haft as before.
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function thrustRow(row, weapon) {
+	const h = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
+	const S = h + "S", E = h + "E", Wr = h + "W";
+	const [a, b, c] = row.f, n = a + b + c;
+	const snap = Math.min(4, Math.max(2, Math.round(a * 0.3))), windEnd = (a - snap) * 0.6, f1 = c * 0.38;
+	const grip = (pose) => { const parts = Core.solve(pose, weapon), w = Core.weaponAt(parts, h, weapon, 0); return { p: w.g.p, up: w.up, gap: parts.gap || 0 }; };
+	const vars = (p) => [p[S][0], p[S][1], p[S][2], p[E][0], p[Wr][0], p[Wr][2], p.W[1]];
+	const put = (p, b0, v) => {
+		p[S][0] = b0[0] + v[0]; p[S][1] = b0[1] + v[1]; p[S][2] = b0[2] + v[2]; p[E][0] = clamp(b0[3] + v[3], 0, 150);
+		p[Wr][0] = b0[4] + v[4]; p[Wr][2] = b0[5] + v[5]; p.W[1] = b0[6] + (two ? v[6] : 0);
+	};
+	const copy = (pose) => Object.assign({}, pose, { [S]: pose[S].slice(), [E]: pose[E].slice(), [Wr]: pose[Wr].slice(), W: pose.W.slice() });
+	// fit one pose: the axis onto dir, the hand onto the point `want` (or held where it is)
+	const fit = (pose, dir, want, start) => {
+		const p = copy(pose), b0 = vars(p);
+		const cost = (v) => {
+			put(p, b0, v);
+			const g = grip(p), d = vsub(g.p, want);
+			let reg = 0; for (let i = 0; i < 7; i++) reg += v[i] * v[i];
+			return 12 * (1 - vdot(g.up, dir)) + 1.5 * vdot(d, d) + (two ? 2 * g.gap * g.gap : 0) + 0.00002 * reg;
+		};
+		let v = start ? start.map(x => x * 0.95) : [0, 0, 0, 0, 0, 0, 0], best = cost(v), step = 12;
+		const nv = two ? 7 : 6;
+		for (let it = 0; it < 60 && step > 0.4; it++) {
+			let moved = false;
+			for (let i = 0; i < nv; i++) for (const sg of [step, -step]) {
+				const t = v.slice(); t[i] += sg;
+				const k = cost(t);
+				if (k < best - 1e-6) { best = k; v = t; moved = true; }
+			}
+			if (!moved) step *= 0.5;
+		}
+		put(p, b0, v);
+		return { pose: p, v };
+	};
+	// the line, from the drawn contact pose
+	const raw = fr => Core.poseAt(row, fr);
+	const rc = raw(a), gc = grip(rc.pose);
+	const drawn = Math.asin(clamp(gc.up[1], -1, 1)) * 180 / Math.PI;
+	const pitch = (drawn < -12 ? drawn : clamp(drawn, -6, 4)) * Math.PI / 180;
+	const dir = [0, Math.sin(pitch), -Math.cos(pitch)];
+	// the hand at contact: where it was drawn, but in front of its own shoulder side, not across the body
+	const first = fit(rc.pose, dir, gc.p, null);
+	const g0 = grip(first.pose), anchor = [g0.p[0], g0.p[1], g0.p[2] - rc.step]; // world: the body has stepped
+	let warm = first.v;
+	const memo = [];
+	return Core.bake(row, weapon, (pose, fr, pass) => {
+		if (pass === 1) return memo[fr];
+		const r = fr - a - b;
+		const w = fr < windEnd ? (fr / windEnd) * (fr / windEnd) * (3 - 2 * fr / windEnd)
+			: r < f1 ? 1 : 1 - Math.min(1, (r - f1) / Math.max(1, (c - f1) * 0.8));
+		if (w <= 0.001) return (memo[fr] = pose);
+		const st = raw(fr).step, g = grip(pose);
+		// the line in the body's space this frame, and the drawn hand's place along it
+		const org = [anchor[0], anchor[1], anchor[2] + st];
+		const along = vdot(vsub(g.p, org), dir);
+		const want = [org[0] + dir[0] * along, org[1] + dir[1] * along, org[2] + dir[2] * along];
+		const f = fit(pose, dir, want, warm);
+		warm = f.v;
+		if (w < 0.999) {
+			const p = copy(pose), b0 = vars(p);
+			put(p, b0, f.v.map(x => x * w));
+			return (memo[fr] = p);
+		}
+		return (memo[fr] = f.pose);
+	});
+}
 function bakeRow(row, weapon) {
+	if (row.kind === "thrust" && row.f && weapon.kind !== "fist") return thrustRow(row, weapon);
 	if (weapon.hands !== 2) return Core.bake(row, weapon);
 	let d = [0, 0, 0, 0];
 	const memo = [];

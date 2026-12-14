@@ -110,6 +110,7 @@ const PoseCore = (() => {
 		const up = rot(g.r, [0, 1, 0]);
 		return { g, up, tip: add(g.p, scl(up, weapon.reach)), edge: rot(g.r, [1, 0, 0]) };
 	}
+	const PRESENT = [0, -0.35, -1]; // forward and a little down
 	function edgeRoll(parts, hand, vel) {
 		const g = gripOf(parts, hand);
 		const a = dot(vel, rot(g.r, [1, 0, 0])), b = dot(vel, rot(g.r, [0, 0, 1]));
@@ -248,7 +249,16 @@ const PoseCore = (() => {
 			};
 			if (w.kind !== "fist") { draw("R"); if (w.hands === "dual") draw("L"); }
 			else { tips.R = parts.RW.p; tips.L = parts.LW.p; }
-			if (w.shield) box(parts.LE, [w.shield * 0.85, w.shield, 0.16], col(TONE.wood), [0, -0.1, 0.56]); // strapped to the outside of the forearm
+			if (w.shield) {
+				// strapped to the forearm, but carried upright: the board stays vertical and
+				// faces the enemy whatever the forearm's own pitch, as a shield is held
+				const z = rot(parts.LE.r, [0, 0, 1]);
+				let nx = z[0] * 0.6 - 0.35, nz = z[2] * 0.6 - 1;
+				const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+				// columns: x = up × n, y = up, z = n
+				const r = [nz, 0, nx, 0, 1, 0, -nx, 0, nz];
+				box(cf(r, add(parts.LE.p, [nx * 0.5, 0, nz * 0.5])), [w.shield * 0.85, w.shield, 0.16], col(TONE.wood));
+			}
 		}
 		items.sort((a, b) => a.z - b.z);
 		const tip = {};
@@ -259,27 +269,46 @@ const PoseCore = (() => {
 	// Every frame of a row: pose, step forward, and the roll that turns the edge into
 	// the cut (it follows the travel of the point, quicker the faster the point moves).
 	function bake(row, weapon, hook) {
-		const n = lengthOf(row), out = [], rolls = { R: 0, L: 0 }, last = {};
+		const n = lengthOf(row), out = [], rolls = { R: 0, L: 0 };
 		const hands = weapon && weapon.hands === "dual" ? ["R", "L"] : ["R"];
+		const [fa, fb, fc] = row.f || [0, 0, 0];
+		const snap = Math.min(4, Math.max(2, Math.round(fa * 0.3))), strike = fa - snap;
 		for (let pass = 0; pass < 2; pass++) { // second pass starts from the roll the first one ended on
-			out.length = 0;
+			// the poses first: the edge needs to know where the blow is going before it starts
+			const list = [];
 			for (let fr = 0; fr < n; fr++) {
 				const at = poseAt(row, fr);
 				if (hook) at.pose = hook(at.pose, fr, pass);
 				const parts = solve(at.pose, weapon);
 				if (parts.left) at.pose = Object.assign({}, at.pose, { LS: [parts.left[0], 0, parts.left[1]], LE: [parts.left[2], 0, 0], LW: [0, 0, 0], free: true });
-				if (weapon && weapon.edged && row.kind !== "thrust") for (const hand of hands) {
-					const tip = add(weaponAt(parts, hand, weapon, 0).tip, [0, 0, -at.step]);
-					if (last[hand] && fr > 0) {
-						const vel = sub(tip, last[hand]);
-						if (len(vel) > 0.04) {
-							let want = edgeRoll(parts, hand, vel); const cur = rolls[hand], turn = weapon.double ? 180 : 360;
-							while (want - cur > turn / 2) want -= turn;
-							while (want - cur < -turn / 2) want += turn;
-							rolls[hand] = cur + (want - cur) * clamp(len(vel) * 0.9, 0.1, 0.8);
-						}
+				const tips = {};
+				if (weapon && weapon.edged) for (const hand of hands) tips[hand] = add(weaponAt(parts, hand, weapon, 0).tip, [0, 0, -at.step]);
+				list.push({ at, parts, tips });
+			}
+			out.length = 0;
+			for (let fr = 0; fr < n; fr++) {
+				const { at, parts, tips } = list[fr];
+				// The edge leads the cut while the blow travels (strike, contact, follow-through).
+				// Before that it is presented the way the blow is about to go, so an axe drawn
+				// back keeps its bit toward the cut instead of trailing it. Afterwards it comes
+				// back to face the enemy, forward and a little down. A thrust never rolls with
+				// its travel: its edge stays presented.
+				if (weapon && weapon.edged) for (const hand of hands) {
+					const cutRow = row.f && row.kind !== "thrust";
+					let ref = PRESENT, rate = 0.3;
+					if (cutRow && fr < strike) {
+						const v = sub(list[Math.min(n - 1, strike + 2)].tips[hand], list[strike].tips[hand]);
+						if (len(v) > 0.05) ref = v;
+					} else if (cutRow && fr < fa + fb + fc * 0.38 && fr > 0) {
+						const v = sub(tips[hand], list[fr - 1].tips[hand]);
+						if (len(v) > 0.04) { ref = v; rate = clamp(len(v) * 0.9, 0.1, 0.8); }
+						else rate = 0;
 					}
-					last[hand] = tip;
+					let want = edgeRoll(parts, hand, ref); const cur = rolls[hand], turn = weapon.double ? 180 : 360;
+					while (want - cur > turn / 2) want -= turn;
+					while (want - cur < -turn / 2) want += turn;
+					if (fr === 0 && pass === 0) rolls[hand] = want;
+					else rolls[hand] = cur + (want - cur) * rate;
 				}
 				out.push({ pose: at.pose, step: at.step, phase: at.phase, rolls: { R: rolls.R, L: rolls.L }, gap: parts.gap || 0 });
 			}

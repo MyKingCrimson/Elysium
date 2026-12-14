@@ -1,5 +1,6 @@
 // Contact sheet for checking poses by eye: node check.js <ids,comma> [yaw]
-const fs = require("fs"); const Core = require("./core.js"); const { sheets } = require("./weapons.js");
+const fs = require("fs"); const Core = require("./core.js"); // reads the baked sheets (node build.js --fresh first), so it is quick
+const sheets = JSON.parse(fs.readFileSync(require("path").join(__dirname, "out/sheets.json"), "utf8"));
 const ids = (process.argv[2] || "").split(",").filter(Boolean), yaw = +(process.argv[3] || 232);
 let h = "<body style='background:#14110F;color:#ddd;font:11px sans-serif;margin:0'>";
 for (const sh of sheets) {
