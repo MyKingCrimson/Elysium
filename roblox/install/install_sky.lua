@@ -692,7 +692,7 @@ Data.List = {
 
 return Data
 ]=====])
-put(RS,"SkySystem","ModuleScript",{1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
+put(RS,"SkySystem","ModuleScript",{3525404525,1046365226,2161480327,1281920502,4214635801,1289684413,1578796228,719668709,2195572596,1601607143,3453797994,3427138746,2453231683},[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
 -- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
@@ -736,6 +736,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local AssetService = game:GetService("AssetService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
@@ -774,7 +775,9 @@ local CFG = {
 	},
 	-- Thinner than the map thread's 0.34 / 0.3 / 1.6 at the owner's wish (Dec 13), so the skybox shows;
 	-- the far map (simplified at range by the engine) is a little less hidden.
-	Atmosphere = { Density = 0.27, Offset = 0.18, Haze = 0.7, Glare = 0.25 },
+	-- A clear day is clear: this is the fair-weather floor. Heavy fog comes only
+	-- from the weather (WeatherData Atmo/Haze per state) and the dawn fog.
+	Atmosphere = { Density = 0.16, Offset = 0.18, Haze = 0.15, Glare = 0.25 },
 	-- Looking up thins the air, so the fog lies on the land and not in the sky.
 	LookUp = { From = 0.02, To = 0.5, Haze = 0.25, Density = 0.7, Speed = 3 }, -- look.Y range; multipliers when looking fully up
 	-- Shooting stars: a streak now and then on a clear night, many on the first night of a season.
@@ -790,6 +793,19 @@ local CFG = {
 		Cone = 55, -- degrees from the view direction in which they appear
 	},
 	-- The painted sky turns slowly about the vertical, so its clouds drift.
+	-- Painted skies (Theme.Sky.Skies), one per weather and time of day plus the
+	-- event skies. Roblox cannot blend two skyboxes, so a change is hidden by a
+	-- short veil of haze: Rise, Hold and Fall in seconds; Density and Haze are
+	-- what the veil adds at its peak. Times: the slot that starts at each hour.
+	SkySet = {
+		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Density = 0.4, Haze = 4 },
+		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
+		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
+		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
+		PreloadTimeout = 8, -- seconds to wait for the next sky's images before swapping anyway
+		BlueHourFrom = 0.5, -- how alone the blue dwarf must be (0..1) for its sky
+		Events = { BlueHour = { Clear = true, Cloudy = true }, FullMoon = { Clear = true } }, -- weathers an event sky replaces
+	},
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
@@ -1467,6 +1483,9 @@ local contributions = {} -- [name] = { Density, Haze, Offset, Color, Glare }
 local flashLevel = 0
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
 local skyDrift = 0 -- degrees the skybox is turned
+local skyNow: string? = nil -- name of the painted sky on show
+local swap = nil -- the change under way: { name, box, ready, t, stage }
+local hazeNow: Color3? = nil -- the painted sky's horizon colour, eased
 local started = false
 local skyObj, atmo, clouds, grade
 local lastPhase = 0
@@ -1514,8 +1533,89 @@ local function ensureObjects()
 	end
 end
 
--- The season's skybox. It changes at 06:00, under the dawn fog.
+---------------------------------------------------------------------------
+-- Painted skies: which one fits, and the veiled swap
+---------------------------------------------------------------------------
+local function paintedSkies()
+	return LOOK.Skies and next(LOOK.Skies) ~= nil
+end
+
+local function timeSlot(hour)
+	local times = CFG.SkySet.Times
+	local name = times[#times][2]
+	for _, t in ipairs(times) do
+		if hour >= t[1] then name = t[2] end
+	end
+	return name
+end
+
+local function wantedSky(st, w, blueAlone)
+	local events = CFG.SkySet.Events
+	if blueAlone > CFG.SkySet.BlueHourFrom and events.BlueHour[w.name] then return "BlueHour" end
+	local slot = timeSlot(st.clock)
+	if slot == "Night" and st.fullMoon and events.FullMoon[w.name] then return "FullMoon" end
+	return w.name .. slot
+end
+
+local function setFaces(box)
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf, box.Bk, box.Rt, box.Ft
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or LOOK.SkyDown or box.Up
+end
+
+local function beginSwap(name)
+	local box = LOOK.Skies[name]
+	if not box then return false end
+	local this = { name = name, box = box, ready = false, t = 0, stage = "load" }
+	swap = this
+	-- the next sky is in memory before the veil rises, so the swap never pops
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ box.Lf, box.Bk, box.Rt, box.Ft, box.Up })
+		end)
+		this.ready = true
+	end)
+	return true
+end
+
+-- Runs the swap; returns how thick the veil is, 0..1.
+local function stepSwap(dt, want)
+	if not swap then
+		if want == skyNow then return 0 end
+		if skyNow == nil then
+			-- the first sky of the session needs no veil
+			local box = LOOK.Skies[want]
+			if box then setFaces(box) end
+			skyNow = want
+		elseif not beginSwap(want) then
+			skyNow = want
+		end
+		return 0
+	end
+	local V = CFG.SkySet.Veil
+	swap.t += dt
+	if swap.stage == "load" then
+		if swap.ready or swap.t > CFG.SkySet.PreloadTimeout then swap.stage, swap.t = "rise", 0 end
+		return 0
+	elseif swap.stage == "rise" then
+		if swap.t < V.Rise then return smoothstep(0, 1, swap.t / V.Rise) end
+		setFaces(swap.box)
+		skyNow = swap.name
+		swap.stage, swap.t = "hold", 0
+		return 1
+	elseif swap.stage == "hold" then
+		if swap.t >= V.Hold then swap.stage, swap.t = "fall", 0 end
+		return 1
+	end
+	if swap.t >= V.Fall then
+		swap = nil
+		return 0
+	end
+	return 1 - smoothstep(0, 1, swap.t / V.Fall)
+end
+
+-- The season's skybox, used only while no painted skies are installed.
 local function applySeasonSkybox(season)
+	if paintedSkies() then return end
 	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
 	if not box or box.Up == "" then return end
 	-- a set with one Side image (a plain gradient) uses it on all four sides
@@ -1651,6 +1751,7 @@ local function step(dt)
 		applySeasonSkybox(st.season)
 	end
 	local season = seasonLook(st)
+	local veil = paintedSkies() and stepSwap(dt, wantedSky(st, w, blueAlone)) or 0
 	-- from server time, so every player sees the same sky
 	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
 	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
@@ -1699,12 +1800,21 @@ local function step(dt)
 	local A = CFG.Atmosphere
 	local U = CFG.LookUp
 	lookUp += (smoothstep(U.From, U.To, cam.CFrame.LookVector.Y) - lookUp) * math.min(1, dt * U.Speed)
-	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity) * lerp(1, U.Density, lookUp), 0, 1)
-	atmo.Haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze) * lerp(1, U.Haze, lookUp), 0, 10)
+	-- the veil must also close the sky overhead, so it undoes the look-up thinning
+	local V = CFG.SkySet.Veil
+	local up = lookUp * (1 - veil)
+	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity + veil * V.Density) * lerp(1, U.Density, up), 0, 1)
+	atmo.Haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze + veil * V.Haze) * lerp(1, U.Haze, up), 0, 10)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
 	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
+	local box = skyNow and LOOK.Skies and LOOK.Skies[skyNow]
+	if box and box.Haze then
+		-- the fog meets the painted horizon in its own colour, so land and sky join
+		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * CFG.SkySet.HazeSpeed))
+		ac = ac:Lerp(hazeNow, CFG.SkySet.HazeTint)
+	end
 	if fogColor then ac = ac:Lerp(fogColor, math.clamp(fogWeight, 0, 1)) end
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
@@ -1781,6 +1891,7 @@ function Sky.stop()
 	starLayer = nil
 	lastPhase = 0
 	seasonNow = 0
+	skyNow, swap, hazeNow = nil, nil, nil
 end
 
 return Sky
