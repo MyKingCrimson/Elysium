@@ -171,8 +171,9 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 -- Sprigs = sprig meshes per chunk when the meshes are installed (nine blades each).
--- Measured in Studio Dec 14 (town, desktop, before the step was made cheaper): 80/120/160 sprigs per
--- chunk ran at 59/48/34 fps at Low/Medium/High with a 1.4/4.4/10.3 ms step. Measure again after any change here.
+-- Measured in Studio Dec 15 (town, desktop, warm session, Studio in focus, 60 fps cap): these counts hold
+-- 60 fps at every level with a 0.2 / 0.4 / 0.9 / 1.3 ms step (High: about 11,000 sprigs). Before the step was
+-- made cheaper the same counts ran at 59 / 48 / 34 fps at Low / Medium / High. Measure again after any change here.
 local QUALITY = {
 	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
 	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
@@ -580,10 +581,10 @@ end
 -- colour, and the outermost bands drop flowers, so the field feathers out.
 local LOD = {
 	{ upTo = 0.34, keep = 1, height = 1, tint = 0 },
-	{ upTo = 0.5, keep = 0.78, height = 0.92, tint = 0.12 },
-	{ upTo = 0.66, keep = 0.52, height = 0.8, tint = 0.3 },
-	{ upTo = 0.82, keep = 0.3, height = 0.66, tint = 0.5, noFlowers = true },
-	{ upTo = 9, keep = 0.15, height = 0.52, tint = 0.72, noFlowers = true },
+	{ upTo = 0.5, keep = 0.7, height = 0.92, tint = 0.12 },
+	{ upTo = 0.66, keep = 0.42, height = 0.8, tint = 0.3 },
+	{ upTo = 0.82, keep = 0.22, height = 0.66, tint = 0.5, noFlowers = true },
+	{ upTo = 9, keep = 0.1, height = 0.52, tint = 0.72, noFlowers = true },
 }
 -- The edge is not a perfect circle: each chunk's distance is stretched or
 -- shrunk a little by smooth noise, so the outline wanders like a real meadow.

@@ -57,23 +57,26 @@ end
 
 -- A bruise: a round discolouring in three soft layers. Its dark heart draws in first, the purple
 -- turns to the yellow-green of an old bruise, and the last stain fades. spot = { face, across, up, width, part? }
+-- Seen in Play (Dec 15): at full size and strength the blotches read as flat pink stickers under the game's bloom.
+local BRUISE_SIZE = 0.72 -- share of the widths given in the recipes below
+
 local function bruise(spots: { { any } }): Recipe
 	local marks: { Mark } = {}
 	for index, spot in spots do
-		local face, x, y, width, part = spot[1], spot[2], spot[3], spot[4], spot[5]
+		local face, x, y, width, part = spot[1], spot[2], spot[3], spot[4] * BRUISE_SIZE, spot[5]
 		local lead = (index - 1) * 0.07
 		local least = if index > 2 then 2 else 0
 		-- overlapping lobes, not rings, so the blotch has an uneven edge
-		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.78, thick = 0.02,
+		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.86, thick = 0.02,
 			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1), on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.08, y - width * 0.05 }, size = { width * 0.78, width * 0.78 }, square = true, disc = true,
-			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.22 + lead, 0.6 + lead }, alpha = 0.55, thick = 0.025,
+			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.22 + lead, 0.6 + lead }, alpha = 0.66, thick = 0.025,
 			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least, on = "skin" })
 		mark(marks, { face = face, at = { x - width * 0.2, y + width * 0.12 }, size = { width * 0.5, width * 0.5 }, square = true, disc = true,
-			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.18 + lead, 0.5 + lead }, alpha = 0.6, thick = 0.027,
+			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.18 + lead, 0.5 + lead }, alpha = 0.68, thick = 0.027,
 			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1, on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.14, y + width * 0.02 }, size = { width * 0.36, width * 0.36 }, square = true, disc = true,
-			shade = "BruiseDeep", shadeTo = "Bruise", shift = { 0.08 + lead, 0.36 + lead }, alpha = 0.55, thick = 0.03, grow = "both",
+			shade = "BruiseDeep", shadeTo = "Bruise", shift = { 0.08 + lead, 0.36 + lead }, alpha = 0.62, thick = 0.03, grow = "both",
 			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2, on = "skin" })
 		-- under hard armour the bruise cannot be seen: the plate shows a dent instead, which smooths out as the bruise heals
 		mark(marks, { face = face, at = { x + width * 0.05, y - width * 0.05 }, size = { width * 0.8, width * 0.8 }, square = true, disc = true,
@@ -89,10 +92,10 @@ end
 -- hard armour there is a rent of the same shape with a bright burr along one lip. It zips shut from one end
 -- to the other behind a spark (one drip runs from the first cut and draws back up as it closes), and the pale line it leaves fades. cut = { face, across, up, length, turn, part? }
 local SLASH = {
-	Pieces = 5,
-	Widths = { 0.3, 0.72, 1, 0.72, 0.3 }, -- share of the full width along the cut
+	Pieces = 7,
+	Widths = { 0.25, 0.6, 0.88, 1, 0.88, 0.6, 0.25 }, -- share of the full width along the cut
 	Bow = 0.07, -- how far the middle bows out of the straight line, share of the cut's length
-	Core = 0.026, Rim = 0.058, Tear = 0.1, Rent = 0.1, Burr = 0.022, -- full widths, shares of the face's width
+	Core = 0.026, Rim = 0.058, Tear = 0.065, Rent = 0.08, Burr = 0.022, -- full widths, shares of the face's width
 }
 
 local function wound(cuts: { { any } }): Recipe
@@ -141,7 +144,8 @@ end
 
 -- A stab: a small round hole with a raw rim. Cloth is torn round it, a plate is holed with a burr. It draws
 -- shut round a spark. stab = { face, across, up, part? }
-local function pierced(stabs: { { any } }): Recipe
+local function pierced(stabs: { { any } }, scale: number?): Recipe
+	local k = scale or 1 -- broad faces (chest, belly, head) take a smaller hole than a limb
 	local marks: { Mark } = {}
 	for index, stab in stabs do
 		local face, x, y, part = stab[1], stab[2], stab[3], stab[4]
@@ -150,7 +154,7 @@ local function pierced(stabs: { { any } }): Recipe
 		local shuts, shut = 0.22 + lead, 0.55 + lead
 		local late = math.min(1, shut + 0.3)
 		local function dot(shade: string, width: number, thick: number, on: string?, min: number, t: { number }, go: string)
-			mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = shade, thick = thick,
+			mark(marks, { face = face, at = { x, y }, size = { width * k, width * k }, square = true, disc = true, shade = shade, thick = thick,
 				grow = if go == "shrink" then "both" else nil, t = t, go = go, part = part, min = min, on = on })
 		end
 		dot("Burr", 0.19, 0.012, "plate", 2, { 0, 0.08, shut, late }, "fade")
@@ -302,9 +306,9 @@ local MEND = {
 		WoundEdge = Color3.fromRGB(168, 62, 58),
 		Scar = Color3.fromRGB(232, 200, 186),
 		Stitch = "Gold",
-		Bruise = Color3.fromRGB(92, 58, 104),
-		BruiseDeep = Color3.fromRGB(52, 34, 70),
-		BruiseEdge = Color3.fromRGB(150, 142, 84), -- the yellow-green of a bruise on its way out
+		Bruise = Color3.fromRGB(74, 46, 84),
+		BruiseDeep = Color3.fromRGB(44, 28, 58),
+		BruiseEdge = Color3.fromRGB(118, 108, 66), -- the yellow-green of a bruise on its way out
 		Crack = Color3.fromRGB(40, 24, 22),
 		Rent = Color3.fromRGB(22, 18, 18), -- the gap of a cut through armour
 		Burr = Color3.fromRGB(214, 208, 196), -- raised bright metal round a rent
@@ -331,7 +335,7 @@ local MEND = {
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
-	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.45,
+	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.6, Shadow = Color3.fromRGB(46, 30, 24), -- torn weave: the garment colour, this far towards Shadow
 		Names = { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } }, -- Names: BodyCloth's drawn garments, looked for before any other Shirt / Pants.
 	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
 	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
@@ -341,32 +345,32 @@ local MEND = {
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
 	-- by look (1 Bruised, 2 Wounded = slashed, 3 Broken, 4 Pierced, 5 Battered) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
-		Head = bruise({ { "Front", -0.24, 0.26, 0.36 }, { "Left", 0.1, 0, 0.5 } }),
-		Eyes = bruise({ { "Front", -0.19, 0.08, 0.34 } }),
+		Head = bruise({ { "Front", -0.14, -0.1, 0.3 }, { "Left", 0.05, -0.05, 0.36 } }),
+		Eyes = bruise({ { "Front", -0.19, 0.08, 0.28 } }),
 		Torso = bruise({ { "Front", 0.2, 0.15, 0.36 }, { "Front", -0.22, -0.2, 0.28 }, { "Back", 0, 0.1, 0.4 } }),
 		Core = bruise({ { "Front", -0.2, 0, 0.17 }, { "Back", 0.2, 0, 0.17 } }),
 		Arm = bruise({ { "Outer", 0, 0.1, 0.6, 1 }, { "Front", 0.05, -0.1, 0.5, 2 } }),
 		Leg = bruise({ { "Front", 0, 0, 0.6, 1 }, { "Outer", 0, 0.1, 0.5, 2 } }),
 	},
 	Wounded = {
-		Head = wound({ { "Front", -0.16, 0.32, 0.4, -18 }, { "Left", 0, 0, 0.4, 30 } }),
-		Eyes = wound({ { "Front", 0.19, 0.24, 0.3, 14 } }),
+		Head = wound({ { "Front", -0.13, -0.1, 0.28, -18 }, { "Left", 0, -0.05, 0.3, 30 } }),
+		Eyes = wound({ { "Front", 0.17, 0.2, 0.2, 14 } }),
 		Torso = wound({ { "Front", 0.05, 0.1, 0.55, 28 }, { "Back", 0, 0, 0.5, -24 } }),
 		Core = wound({ { "Front", 0.1, 0, 0.4, -6 }, { "Back", -0.1, 0, 0.35, 6 } }),
 		Arm = wound({ { "Outer", 0, 0, 0.7, 62, 1 }, { "Front", 0, 0, 0.6, -58, 2 } }),
 		Leg = wound({ { "Front", 0, 0, 0.7, 58, 1 }, { "Outer", 0, 0, 0.6, -60, 2 } }),
 	},
 	Pierced = {
-		Head = pierced({ { "Front", -0.22, 0.3 }, { "Left", 0.05, 0.05 } }),
-		Eyes = pierced({ { "Front", 0.26, 0.22 } }),
-		Torso = pierced({ { "Front", 0.18, 0.14 }, { "Front", -0.14, -0.18 }, { "Back", 0.05, 0.1 } }),
-		Core = pierced({ { "Front", -0.18, 0 }, { "Back", 0.15, 0 } }),
+		Head = pierced({ { "Front", -0.14, -0.1 }, { "Left", 0.05, -0.05 } }, 0.7),
+		Eyes = pierced({ { "Front", 0.2, 0.18 } }, 0.7),
+		Torso = pierced({ { "Front", 0.18, 0.14 }, { "Front", -0.14, -0.18 }, { "Back", 0.05, 0.1 } }, 0.6),
+		Core = pierced({ { "Front", -0.18, 0 }, { "Back", 0.15, 0 } }, 0.6),
 		Arm = pierced({ { "Outer", 0, 0.1, 1 }, { "Front", 0.05, 0, 2 } }),
 		Leg = pierced({ { "Front", 0.05, 0.1, 1 }, { "Outer", 0, 0, 2 } }),
 	},
 	Battered = {
-		Head = battered({ { "Front", -0.2, 0.24, 0.46 }, { "Left", 0.1, 0, 0.56 } }, { "Front", -0.2, 0.3, 0.2, -12 }),
-		Eyes = battered({ { "Front", -0.19, 0.08, 0.42 } }, { "Front", -0.19, 0.24, 0.16, 8 }),
+		Head = battered({ { "Front", -0.13, -0.1, 0.36 }, { "Left", 0.05, -0.05, 0.42 } }, { "Front", -0.13, -0.04, 0.16, -12 }),
+		Eyes = battered({ { "Front", -0.19, 0.08, 0.32 } }, { "Front", -0.17, 0.2, 0.14, 8 }),
 		Torso = battered({ { "Front", 0.18, 0.12, 0.46 }, { "Front", -0.2, -0.2, 0.36 }, { "Back", 0, 0.1, 0.5 } }, { "Front", 0.18, 0.14, 0.2, 20 }),
 		Core = battered({ { "Front", -0.2, 0, 0.19 }, { "Back", 0.2, 0, 0.19 } }, { "Front", -0.2, 0, 0.12, 0 }),
 		Arm = battered({ { "Outer", 0, 0.08, 0.72, 1 }, { "Front", 0.05, -0.1, 0.6, 2 } }, { "Outer", 0, 0.1, 0.3, 40, 1 }),

@@ -972,7 +972,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.on == "cloth" and not cloth then return nil end
 	local shade: Color3
 	if def.shade == "Cloth" and cloth then
-		shade = cloth:Lerp(Color3.new(0, 0, 0), MEND.Clothing.Darken)
+		shade = cloth:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)
 	elseif def.shade == "Burr" and piece then
 		shade = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
 	else
