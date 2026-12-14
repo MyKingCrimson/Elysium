@@ -111,13 +111,15 @@ export type Spell = {
 --   along  shift along the turned line, share of the face's width (stitches spaced down a cut)
 --   alongTo it travels to this `along` between appearing and starting to go (the spark that closes a cut)
 --   disc   a round flat mark; shadeTo + shift = { from, to }: its colour turns to shadeTo over those shares of Time
+--   on     "skin": only where no hard armour covers the spot; "plate": only where it does; nil: both.
+--          Marks over armour are lifted onto the covering piece by SpellFX.
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
 ---------------------------------------------------------------------------
 export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
-	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -135,16 +137,21 @@ local function bruise(spots: { { any } }): Recipe
 		local least = if index > 2 then 2 else 0
 		-- overlapping lobes, not rings, so the blotch has an uneven edge
 		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.78, thick = 0.02,
-			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1) })
+			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1), on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.08, y - width * 0.05 }, size = { width * 0.78, width * 0.78 }, square = true, disc = true,
 			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.22 + lead, 0.6 + lead }, alpha = 0.55, thick = 0.025,
-			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least })
+			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least, on = "skin" })
 		mark(marks, { face = face, at = { x - width * 0.2, y + width * 0.12 }, size = { width * 0.5, width * 0.5 }, square = true, disc = true,
 			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.18 + lead, 0.5 + lead }, alpha = 0.6, thick = 0.027,
-			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1 })
+			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1, on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.14, y + width * 0.02 }, size = { width * 0.36, width * 0.36 }, square = true, disc = true,
 			shade = "BruiseDeep", shadeTo = "Bruise", shift = { 0.08 + lead, 0.36 + lead }, alpha = 0.55, thick = 0.03, grow = "both",
-			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2 })
+			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2, on = "skin" })
+		-- under hard armour the bruise cannot be seen: the plate shows a dent instead, which smooths out as the bruise heals
+		mark(marks, { face = face, at = { x + width * 0.05, y - width * 0.05 }, size = { width * 0.8, width * 0.8 }, square = true, disc = true,
+			shade = "DentLight", alpha = 0.55, thick = 0.012, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
+		mark(marks, { face = face, at = { x, y }, size = { width * 0.74, width * 0.74 }, square = true, disc = true,
+			shade = "Dent", alpha = 0.5, thick = 0.016, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = least, on = "plate" })
 	end
 	return { Time = 1.5, Marks = marks }
 end
@@ -160,6 +167,11 @@ local function wound(cuts: { { any } }): Recipe
 		local lead = (index - 1) * 0.14
 		local least = if index > 1 then 1 else 0
 		local zipFrom, zipTo = 0.2 + lead, 0.58 + lead
+		-- through hard armour: a rent with a bright burr round it, the cut seen inside; it closes once the cut has
+		mark(marks, { face = face, at = { x, y }, size = { length * 1.3, 0.13 }, square = true, turn = turn, shade = "Burr", thick = 0.008,
+			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
+		mark(marks, { face = face, at = { x, y }, size = { length * 1.22, 0.09 }, square = true, turn = turn, shade = "Rent", thick = 0.014,
+			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = least, on = "plate" })
 		for piece = 1, 3 do
 			local along = (piece - 2) * length / 3
 			local closes = zipFrom + (zipTo - zipFrom) * (piece - 1) / 3
@@ -211,6 +223,10 @@ local function brokenTorso(): Recipe
 			grow = "up", from = 1, t = { 0.34, 0.6, 0.86, 0.9 }, go = "fade", min = 2 })
 	end
 	skinOver(marks, { "Front", "Back" }, 0.6)
+	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
+	for _, made in marks do
+		made.on = "skin"
+	end
 	return { Time = 2.8, Marks = marks }
 end
 
@@ -232,6 +248,10 @@ local function brokenCore(): Recipe
 			grow = "across", from = if band == 1 then 1 else -1, t = { 0.32 + band * 0.06, 0.54 + band * 0.06, 0.86, 0.9 }, go = "fade", min = 2 })
 	end
 	skinOver(marks, { "Front", "Back" }, 0.6)
+	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
+	for _, made in marks do
+		made.on = "skin"
+	end
 	return { Time = 2.8, Marks = marks }
 end
 
@@ -294,11 +314,16 @@ local MEND = {
 		BruiseDeep = Color3.fromRGB(52, 34, 70),
 		BruiseEdge = Color3.fromRGB(150, 142, 84), -- the yellow-green of a bruise on its way out
 		Crack = Color3.fromRGB(40, 24, 22),
+		Rent = Color3.fromRGB(22, 18, 18), -- the gap of a cut through armour
+		Burr = Color3.fromRGB(214, 208, 196), -- raised bright metal round a rent
+		Dent = Color3.fromRGB(26, 22, 22),
+		DentLight = Color3.fromRGB(236, 230, 218),
 		Glow = "Verdigris",
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
+	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
@@ -956,9 +981,26 @@ end
 ---------------------------------------------------------------------------
 -- Limbs knitting back
 ---------------------------------------------------------------------------
+-- Worn armour pieces of a character, by the name of the body part each is fixed to.
+local function armourOf(character: Model): { [string]: { BasePart } }
+	local byPart: { [string]: { BasePart } } = {}
+	local model = character:FindFirstChild((CFG :: any).Mend.Armour.Model)
+	if not model then return byPart end
+	for _, piece in model:GetDescendants() do
+		local name = if piece:IsA("BasePart") then piece:GetAttribute("BodyPart") else nil
+		if type(name) == "string" then
+			local list = byPart[name] or {}
+			byPart[name] = list
+			table.insert(list, piece :: BasePart)
+		end
+	end
+	return byPart
+end
+
 -- One limb part's layers. from..to is its share of each stage, so the upper arm leads and the hand comes last.
 type Segment = {
 	limb: BasePart,
+	worn: { BasePart },
 	from: number,
 	to: number,
 	shaft: Part,
@@ -1000,19 +1042,30 @@ local function stage(u: number, range: { number }): number
 	return span(u, range[1], range[2])
 end
 
-local function buildSegments(limbs: { BasePart }, detail: number): { Segment }
+local function buildSegments(character: Model, limbs: { BasePart }, detail: number): { Segment }
 	local segments: { Segment } = {}
 	local muscle = colour(REGROW.Muscle)
 	local dark = muscle:Lerp(Color3.new(0, 0, 0), REGROW.MuscleShade)
+	local armour = armourOf(character)
 	for index, limb in limbs do
 		hidden[limb] = limb.Transparency
 		limb.Transparency = 1
+		-- armour fixed to a limb that is gone goes with it, and comes back with it
+		local worn: { BasePart } = {}
+		for _, piece in armour[limb.Name] or {} do
+			if hidden[piece] == nil then
+				hidden[piece] = piece.Transparency
+				piece.Transparency = 1
+				table.insert(worn, piece)
+			end
+		end
 		local strands: { Part } = {}
 		for strand = 1, if detail >= 2 then REGROW.Strands else 1 do
 			strands[strand] = takeLayer(if strand % 2 == 0 then dark else muscle)
 		end
 		table.insert(segments, {
 			limb = limb,
+			worn = worn,
 			from = (index - 1) / #limbs,
 			to = index / #limbs,
 			shaft = takeLayer(REGROW.Bone),
@@ -1054,6 +1107,9 @@ local function drawSegment(segment: Segment, boneU: number, muscleU: number, ski
 	-- skin closes from the top down, then gives way to the real limb
 	lay(segment.skin, limb, REGROW.SkinWidth, 0, if limbU < 1 then skin else 0, 0, 0)
 	limb.Transparency = 1 + ((hidden[limb] or 0) - 1) * limbU
+	for _, piece in segment.worn do
+		piece.Transparency = 1 + ((hidden[piece] or 0) - 1) * limbU
+	end
 end
 
 local function releaseSegments(segments: { Segment })
@@ -1065,6 +1121,15 @@ local function releaseSegments(segments: { Segment })
 			pcall(function()
 				segment.limb.Transparency = back
 			end)
+		end
+		for _, piece in segment.worn do
+			local shown = hidden[piece]
+			hidden[piece] = nil
+			if shown ~= nil then
+				pcall(function()
+					piece.Transparency = shown
+				end)
+			end
 		end
 		blockPool:give(segment.shaft)
 		if segment.knobTop then blockPool:give(segment.knobTop) end
@@ -1101,7 +1166,7 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 
 	local function show()
 		shown = true
-		if isLimb then segments = buildSegments(limbs, REGROW.Detail[quality] or 0) end
+		if isLimb then segments = buildSegments(character, limbs, REGROW.Detail[quality] or 0) end
 		if quality >= 2 then
 			local made = highlightPool:take() :: Highlight
 			made.FillTransparency = 1
@@ -1173,7 +1238,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number? }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -1195,7 +1260,7 @@ local function drawMark(live: LiveMark, u: number)
 	local size = host.Size
 	local faceW = math.abs(across:Dot(size))
 	local faceH = math.abs(up:Dot(size))
-	local depth = math.abs(out:Dot(size)) / 2
+	local depth = live.cover or math.abs(out:Dot(size)) / 2
 	local w, h = def.size[1] * faceW, def.size[2] * (if def.square then faceW else faceH)
 	local sx, sy = 1, 1
 	if def.grow == "across" or def.grow == "both" then sx = grown end
@@ -1251,6 +1316,36 @@ local function drawMark(live: LiveMark, u: number)
 	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, turn)
 end
 
+-- How far a box reaches from its centre along a direction, both given in the host's space.
+local function reach(rel: CFrame, size: Vector3, axis: Vector3): number
+	return (math.abs(rel.XVector:Dot(axis)) * size.X + math.abs(rel.YVector:Dot(axis)) * size.Y + math.abs(rel.ZVector:Dot(axis)) * size.Z) / 2
+end
+
+-- What lies over a spot of a body part's face: the distance from the part's centre out to the top of the
+-- armour there (nil when bare) and whether that armour is hard. Pieces are judged by their boxes.
+local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?): (number?, boolean)
+	if not pieces then return nil, false end
+	local out, across, up = axes[1], axes[2], axes[3]
+	local size = host.Size
+	local spot = across * (def.at[1] * math.abs(across:Dot(size))) + up * (def.at[2] * math.abs(up:Dot(size)))
+	local best: number? = nil
+	local hard = false
+	for _, piece in pieces do
+		if piece.Transparency < 1 then
+			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+			local offset = rel.Position - spot
+			if math.abs(offset:Dot(across)) <= reach(rel, piece.Size, across) and math.abs(offset:Dot(up)) <= reach(rel, piece.Size, up) then
+				local top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				if top > math.abs(out:Dot(size)) / 2 and (not best or top > best) then
+					best = top
+					hard = MEND.Armour.Cloth[piece:GetAttribute("ArmorSlot")] ~= true
+				end
+			end
+		end
+	end
+	return if best then best + MEND.Armour.Gap else nil, hard
+end
+
 local function recipeFor(regionId: string, severity: number): any
 	local set = MEND[SEVERITY[severity] or ""]
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
@@ -1258,7 +1353,7 @@ local function recipeFor(regionId: string, severity: number): any
 end
 
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
-local function makeMark(character: Model, regionId: string, def: any): LiveMark?
+local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }): LiveMark?
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
 	local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
@@ -1266,12 +1361,14 @@ local function makeMark(character: Model, regionId: string, def: any): LiveMark?
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
+	local cover, hard = coverAt(host, axes, def, armour[host.Name])
+	if def.on and def.on ~= (if hard then "plate" else "skin") then return nil end
 	local shade = shadeOf(def.shade, host)
 	local part = takeLayer(shade)
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
-		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil }
+		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover }
 end
 
 -- A few motes of light rise from a part as its injury closes (quality 2 and up).
@@ -1306,9 +1403,10 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 
 	local function show()
 		shown = true
+		local armour = armourOf(character)
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
-				local mark = makeMark(character, regionId, def)
+				local mark = makeMark(character, regionId, def, armour)
 				if mark then
 					marksAlive += 1
 					table.insert(live, mark)
@@ -1349,9 +1447,10 @@ function Fx.hold(character: Model, regionId: string, severity: number): (() -> (
 	local quality = level()
 	local at = MEND.HoldAt
 	local parts: { Part } = {}
+	local armour = armourOf(character)
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
-			local mark = makeMark(character, regionId, def)
+			local mark = makeMark(character, regionId, def, armour)
 			if mark then
 				drawMark(mark, at)
 				local weld = Instance.new("Weld")
@@ -1470,6 +1569,7 @@ local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
 
 local CFG = {
 	Tag = "LimbTracked",
+	ArmourModel = "ElysiumArmor", -- rebuilt by ArmorVisuals whenever equipment changes
 	Range = 70, -- studs from the camera within which injuries are drawn
 	CheckEvery = 1, -- seconds between range checks
 	MaxCharacters = { [0] = 3, 6, 10, 14 }, -- nearest characters that show injuries, by quality level
@@ -1490,6 +1590,7 @@ type Body = {
 	held: { [string]: { () -> () } },
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
 	changed: RBXScriptConnection,
+	dressed: RBXScriptConnection,
 }
 
 type Spot = { body: Body, distance: number }
@@ -1587,6 +1688,7 @@ local function untrack(character: Instance)
 	if not body then return end
 	bodies[character :: Model] = nil
 	body.changed:Disconnect()
+	body.dressed:Disconnect()
 	body.near = false
 	for regionId in body.held do
 		drop(body, regionId)
@@ -1605,6 +1707,16 @@ local function track(character: Instance)
 		changed = character.AttributeChanged:Connect(function(name: string)
 			local regionId = string.match(name, "^Limb_(.+)$") or string.match(name, "^LimbBroken_(.+)$")
 			if regionId and LimbData.Parts[regionId] then update(body, regionId) end
+		end),
+		-- armour put on or taken off: marks move onto or off the new pieces
+		dressed = character.ChildAdded:Connect(function(child: Instance)
+			if child.Name ~= CFG.ArmourModel then return end
+			task.defer(function()
+				if bodies[character] ~= body or not body.near then return end
+				for _, regionId in LimbData.Regions do
+					show(body, regionId)
+				end
+			end)
 		end),
 	}
 	bodies[character] = body

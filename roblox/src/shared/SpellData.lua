@@ -34,13 +34,15 @@ export type Spell = {
 --   along  shift along the turned line, share of the face's width (stitches spaced down a cut)
 --   alongTo it travels to this `along` between appearing and starting to go (the spark that closes a cut)
 --   disc   a round flat mark; shadeTo + shift = { from, to }: its colour turns to shadeTo over those shares of Time
+--   on     "skin": only where no hard armour covers the spot; "plate": only where it does; nil: both.
+--          Marks over armour are lifted onto the covering piece by SpellFX.
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
 ---------------------------------------------------------------------------
 export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
-	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -58,16 +60,21 @@ local function bruise(spots: { { any } }): Recipe
 		local least = if index > 2 then 2 else 0
 		-- overlapping lobes, not rings, so the blotch has an uneven edge
 		mark(marks, { face = face, at = { x, y }, size = { width, width }, square = true, disc = true, shade = "BruiseEdge", alpha = 0.78, thick = 0.02,
-			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1) })
+			t = { 0, 0.1, 0.5 + lead, 0.95 }, go = "fade", part = part, min = math.max(least, 1), on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.08, y - width * 0.05 }, size = { width * 0.78, width * 0.78 }, square = true, disc = true,
 			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.22 + lead, 0.6 + lead }, alpha = 0.55, thick = 0.025,
-			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least })
+			t = { 0, 0.1, 0.4 + lead, 0.82 + lead }, go = "fade", part = part, min = least, on = "skin" })
 		mark(marks, { face = face, at = { x - width * 0.2, y + width * 0.12 }, size = { width * 0.5, width * 0.5 }, square = true, disc = true,
 			shade = "Bruise", shadeTo = "BruiseEdge", shift = { 0.18 + lead, 0.5 + lead }, alpha = 0.6, thick = 0.027,
-			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1 })
+			t = { 0, 0.1, 0.3 + lead, 0.7 + lead }, go = "fade", part = part, min = 1, on = "skin" })
 		mark(marks, { face = face, at = { x + width * 0.14, y + width * 0.02 }, size = { width * 0.36, width * 0.36 }, square = true, disc = true,
 			shade = "BruiseDeep", shadeTo = "Bruise", shift = { 0.08 + lead, 0.36 + lead }, alpha = 0.55, thick = 0.03, grow = "both",
-			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2 })
+			t = { 0, 0.001, 0.1 + lead, 0.46 + lead }, go = "shrink", part = part, min = 2, on = "skin" })
+		-- under hard armour the bruise cannot be seen: the plate shows a dent instead, which smooths out as the bruise heals
+		mark(marks, { face = face, at = { x + width * 0.05, y - width * 0.05 }, size = { width * 0.8, width * 0.8 }, square = true, disc = true,
+			shade = "DentLight", alpha = 0.55, thick = 0.012, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
+		mark(marks, { face = face, at = { x, y }, size = { width * 0.74, width * 0.74 }, square = true, disc = true,
+			shade = "Dent", alpha = 0.5, thick = 0.016, t = { 0, 0.1, 0.45 + lead, 0.9 }, go = "fade", part = part, min = least, on = "plate" })
 	end
 	return { Time = 1.5, Marks = marks }
 end
@@ -83,6 +90,11 @@ local function wound(cuts: { { any } }): Recipe
 		local lead = (index - 1) * 0.14
 		local least = if index > 1 then 1 else 0
 		local zipFrom, zipTo = 0.2 + lead, 0.58 + lead
+		-- through hard armour: a rent with a bright burr round it, the cut seen inside; it closes once the cut has
+		mark(marks, { face = face, at = { x, y }, size = { length * 1.3, 0.13 }, square = true, turn = turn, shade = "Burr", thick = 0.008,
+			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
+		mark(marks, { face = face, at = { x, y }, size = { length * 1.22, 0.09 }, square = true, turn = turn, shade = "Rent", thick = 0.014,
+			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = least, on = "plate" })
 		for piece = 1, 3 do
 			local along = (piece - 2) * length / 3
 			local closes = zipFrom + (zipTo - zipFrom) * (piece - 1) / 3
@@ -134,6 +146,10 @@ local function brokenTorso(): Recipe
 			grow = "up", from = 1, t = { 0.34, 0.6, 0.86, 0.9 }, go = "fade", min = 2 })
 	end
 	skinOver(marks, { "Front", "Back" }, 0.6)
+	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
+	for _, made in marks do
+		made.on = "skin"
+	end
 	return { Time = 2.8, Marks = marks }
 end
 
@@ -155,6 +171,10 @@ local function brokenCore(): Recipe
 			grow = "across", from = if band == 1 then 1 else -1, t = { 0.32 + band * 0.06, 0.54 + band * 0.06, 0.86, 0.9 }, go = "fade", min = 2 })
 	end
 	skinOver(marks, { "Front", "Back" }, 0.6)
+	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
+	for _, made in marks do
+		made.on = "skin"
+	end
 	return { Time = 2.8, Marks = marks }
 end
 
@@ -217,11 +237,16 @@ local MEND = {
 		BruiseDeep = Color3.fromRGB(52, 34, 70),
 		BruiseEdge = Color3.fromRGB(150, 142, 84), -- the yellow-green of a bruise on its way out
 		Crack = Color3.fromRGB(40, 24, 22),
+		Rent = Color3.fromRGB(22, 18, 18), -- the gap of a cut through armour
+		Burr = Color3.fromRGB(214, 208, 196), -- raised bright metal round a rent
+		Dent = Color3.fromRGB(26, 22, 22),
+		DentLight = Color3.fromRGB(236, 230, 218),
 		Glow = "Verdigris",
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
+	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes

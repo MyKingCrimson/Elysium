@@ -12,6 +12,7 @@ local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
 
 local CFG = {
 	Tag = "LimbTracked",
+	ArmourModel = "ElysiumArmor", -- rebuilt by ArmorVisuals whenever equipment changes
 	Range = 70, -- studs from the camera within which injuries are drawn
 	CheckEvery = 1, -- seconds between range checks
 	MaxCharacters = { [0] = 3, 6, 10, 14 }, -- nearest characters that show injuries, by quality level
@@ -32,6 +33,7 @@ type Body = {
 	held: { [string]: { () -> () } },
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
 	changed: RBXScriptConnection,
+	dressed: RBXScriptConnection,
 }
 
 type Spot = { body: Body, distance: number }
@@ -129,6 +131,7 @@ local function untrack(character: Instance)
 	if not body then return end
 	bodies[character :: Model] = nil
 	body.changed:Disconnect()
+	body.dressed:Disconnect()
 	body.near = false
 	for regionId in body.held do
 		drop(body, regionId)
@@ -147,6 +150,16 @@ local function track(character: Instance)
 		changed = character.AttributeChanged:Connect(function(name: string)
 			local regionId = string.match(name, "^Limb_(.+)$") or string.match(name, "^LimbBroken_(.+)$")
 			if regionId and LimbData.Parts[regionId] then update(body, regionId) end
+		end),
+		-- armour put on or taken off: marks move onto or off the new pieces
+		dressed = character.ChildAdded:Connect(function(child: Instance)
+			if child.Name ~= CFG.ArmourModel then return end
+			task.defer(function()
+				if bodies[character] ~= body or not body.near then return end
+				for _, regionId in LimbData.Regions do
+					show(body, regionId)
+				end
+			end)
 		end),
 	}
 	bodies[character] = body
