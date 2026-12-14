@@ -30,6 +30,16 @@ BodyCloth.CFG = {
 		Shroud = 0,
 		ScaleVest = 0,
 		FurTunic = 0,
+		MailHauberk = 0,
+		Brigandine = 0,
+		PlateHarness = 0,
+		LamellarCorselet = 0,
+		SplintedGambeson = 0,
+		PaddedHose = 0,
+		LeatherBreeches = 0,
+		SplintedLeggings = 0,
+		MailChausses = 0,
+		PlatedLegs = 0,
 	} :: { [string]: number },
 	-- Which slot is drawn through which clothing instance.
 	Layers = {

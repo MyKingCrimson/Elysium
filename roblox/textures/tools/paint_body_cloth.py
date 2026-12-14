@@ -75,18 +75,30 @@ def soft_noise(w, h, cell_x, cell_y):
     return np.asarray(image).astype(float) / 127.5 - 1.0
 
 
-def realise(image, faces):
-    """Turns the flat drawing into painted cloth: softened lines, rounded form on every face,
-    hanging folds, a darker lower half and a fine weave. Alpha is kept as drawn."""
+# How strongly each painted effect shows, by what the strip is made of.
+FINISH = {
+    "cloth": dict(edge=0.34, crest=0.13, valley=0.24, pull=1.0, bend=0.16, crumple=0.07, weave=0.03, gleam=0.0, scratch=0.0),
+    "mail": dict(edge=0.36, crest=0.05, valley=0.10, pull=0.3, bend=0.10, crumple=0.05, weave=0.0, gleam=0.10, scratch=0.0),
+    "plate": dict(edge=0.30, crest=0.0, valley=0.0, pull=0.0, bend=0.0, crumple=0.04, weave=0.0, gleam=0.22, scratch=0.05),
+}
+KIND = ["cloth"]   # the finish put() uses; a builder sets it for its sheet
+
+
+def realise(image, faces, kind="cloth"):
+    """Turns the flat drawing into a painted surface: softened lines, rounded form on every face,
+    folds and weave for cloth, a gleam and scratches for metal, dirt low down. Alpha is kept as drawn."""
+    f = FINISH[kind]
     w, h = image.size
     alpha = np.asarray(image)[..., 3]
-    big = image.convert("RGB").resize((w * 3, h * 3), Image.NEAREST).filter(ImageFilter.GaussianBlur(2.2))
+    big = image.convert("RGB").resize((w * 3, h * 3), Image.NEAREST).filter(ImageFilter.GaussianBlur(2.2 if kind == "cloth" else 1.5))
     rgb = np.asarray(big.resize((w, h), Image.LANCZOS)).astype(float)
     shade = np.ones((h, w))
     x = 0
     for fw in faces:                                   # each face turns away at its edges
         u = np.linspace(-1, 1, fw)
-        shade[:, x:x + fw] *= (1.0 - 0.34 * np.abs(u) ** 2.0 + 0.05 * (-u))[None, :]
+        form = 1.0 - f["edge"] * np.abs(u) ** 2.0 + 0.05 * (-u)
+        form += f["gleam"] * np.exp(-((u + 0.38) / 0.20) ** 2)      # metal catches the light left of centre
+        shade[:, x:x + fw] *= form[None, :]
         x += fw
     yy, xx = np.mgrid[0:h, 0:w]
     v = np.linspace(0, 1, h)[:, None]
@@ -94,27 +106,28 @@ def realise(image, faces):
     hang = soft_noise(w, h, 10, 220)
     crest = np.clip(1.0 - np.abs(hang) * 3.0, 0, 1) ** 2 * (0.35 + 0.65 * np.clip(soft_noise(w, h, 30, 40) + 0.5, 0, 1))
     valley = np.clip(np.roll(crest, 3, axis=1), 0, 1)
-    shade *= 1.0 + 0.13 * crest - 0.24 * valley
+    shade *= 1.0 + f["crest"] * crest - f["valley"] * valley
     # pulled folds: the same, sheared, as cloth drags toward the armpit and the belt
     wide = soft_noise(w + h, h, 16, 200)
     drag = np.stack([np.roll(wide[y], -int(y * 0.55))[:w] for y in range(h)])
     pull = np.clip(1.0 - np.abs(drag) * 3.2, 0, 1) ** 2 * np.clip(soft_noise(w, h, 40, 30) + 0.2, 0, 1)
-    shade *= 1.0 + 0.08 * pull - 0.16 * np.roll(pull, 3, axis=1)
+    shade *= 1.0 + f["pull"] * (0.08 * pull - 0.16 * np.roll(pull, 3, axis=1))
     # bunching where the body bends: short creases across the middle of the strip
     bend = np.exp(-((v - 0.48) / 0.10) ** 2)
-    shade *= 1.0 - 0.16 * bend * np.clip(soft_noise(w, h, 14, 4), 0, 1)
-    shade *= 1.0 + 0.07 * soft_noise(w, h, 22, 18)     # crumple
+    shade *= 1.0 - f["bend"] * bend * np.clip(soft_noise(w, h, 14, 4), 0, 1)
+    shade *= 1.0 + f["crumple"] * soft_noise(w, h, 22, 18)
+    shade *= 1.0 + f["scratch"] * np.clip(soft_noise(w, h, 3, 40) - 0.55, 0, 1) * 4   # fine vertical scratches
     shade *= 1.00 - 0.20 * v ** 1.4                    # light falls from above
     shade *= 1.0 - 0.18 * np.clip(1 - v * 8, 0, 1)     # shadow under the collar and shoulder seam
     grime = np.clip(soft_noise(w, h, 16, 12) + 0.2, 0, 1)
     shade *= 1.0 - 0.22 * grime * np.clip((v - 0.55) * 2.4, 0, 1)   # dirt gathers low
-    shade *= 0.94 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.022 * RNG.standard_normal((h, w))
+    shade *= 0.94 + f["weave"] * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.022 * RNG.standard_normal((h, w))
     rgb = np.clip(rgb * shade[..., None], 0, 255)
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
 
 
 def put(sheet, rects, wrap, image):
-    image = realise(image, [rects[face][2] for face in wrap])
+    image = realise(image, [rects[face][2] for face in wrap], KIND[0])
     x = 0
     for face in wrap:
         fx, fy, fw, fh = rects[face]
@@ -345,8 +358,68 @@ def pat_wraps(d, w, y0, y1):
         d.line([0, y + 11, w, y + tilt + 11], fill=LINE, width=2)
 
 
+PLATE, PLATE_HI, PLATE_SH = (214, 216, 220), (250, 250, 252), (150, 153, 160)
+
+
+def rivet(d, x, y):
+    d.rectangle([x - 1, y - 1, x + 1, y + 1], fill=LINE)
+    d.point((x - 1, y - 1), fill=PLATE_HI)
+
+
+def plate(d, x0, y0, x1, y1, ridge=False, rivets=True):
+    """One steel plate: dark edge, lit top and left, shaded bottom and right."""
+    d.rectangle([x0, y0, x1, y1], fill=PLATE, outline=LINE, width=2)
+    d.line([x0 + 2, y0 + 2, x1 - 2, y0 + 2], fill=PLATE_HI, width=1)
+    d.line([x0 + 2, y1 - 3, x1 - 2, y1 - 3], fill=PLATE_SH, width=2)
+    if ridge:
+        mid = (x0 + x1) // 2
+        d.line([mid, y0 + 3, mid, y1 - 3], fill=PLATE_SH, width=2)
+        d.line([mid - 2, y0 + 3, mid - 2, y1 - 3], fill=PLATE_HI, width=1)
+    if rivets and x1 - x0 > 16:
+        rivet(d, x0 + 5, y0 + 6)
+        rivet(d, x1 - 5, y0 + 6)
+
+
+def lames(d, x0, x1, y0, y1, count):
+    """Overlapping bands of plate, as on a fauld, a pauldron or a sabaton."""
+    step = (y1 - y0) / count
+    for i in range(count):
+        plate(d, x0, int(y0 + i * step), x1, int(y0 + (i + 1) * step), rivets=(i == 0))
+
+
+def strap(d, x0, x1, y):
+    d.rectangle([x0, y, x1, y + 6], fill=LEATHER, outline=LINE)
+    d.rectangle([(x0 + x1) // 2 - 3, y - 1, (x0 + x1) // 2 + 3, y + 7], fill=BRASS, outline=LINE)
+
+
+def pat_lamellar(d, w, y0, y1):
+    """Small upright plates laced in rows, each row overlapping the one below."""
+    for row, y in enumerate(range(y0, y1, 13)):
+        for x in range(-4 + (row % 2) * 4, w, 8):
+            d.rectangle([x, y, x + 7, y + 14], fill=PLATE, outline=LINE)
+            d.line([x + 2, y + 2, x + 2, y + 11], fill=PLATE_HI)
+            d.point((x + 4, y + 3), fill=LEATHER_DARK)
+            d.point((x + 4, y + 9), fill=LEATHER_DARK)
+
+
+def pat_brig(d, w, y0, y1):
+    """Brigandine: cloth over hidden plates, each plate held by a trio of rivets."""
+    for x in range(0, w, 16):
+        d.line([x, y0, x, y1], fill=DEEP, width=1)
+    for row, y in enumerate(range(y0 + 8, y1, 14)):
+        for x in range(8, w, 16):
+            for dx in (-4, 0, 4):
+                d.rectangle([x + dx - 1, y - 1, x + dx + 1, y + 1], fill=LIGHT, outline=None)
+                d.point((x + dx + 1, y + 1), fill=LINE)
+
+
+def pat_plain(d, w, y0, y1):
+    return
+
+
 PATTERNS = {"rings": pat_rings, "scales": pat_scales, "stripes": pat_stripes, "brocade": pat_brocade, "runes": pat_runes,
-            "panels": pat_panels, "tatters": pat_tatters, "fur": pat_fur, "folds": pat_folds, "wraps": pat_wraps, "quilt": quilt}
+            "panels": pat_panels, "tatters": pat_tatters, "fur": pat_fur, "folds": pat_folds, "wraps": pat_wraps, "quilt": quilt,
+            "lamellar": pat_lamellar, "brig": pat_brig, "plain": pat_plain}
 
 
 def fur_edge(d, w, y, fill=LIGHT, depth=9):
@@ -367,6 +440,7 @@ def garment(spec):
     fill, trim = spec.get("fill", BASE), spec.get("trim", DEEP)
     pattern = PATTERNS[spec.get("pattern", "folds")]
     top = 0 if spec.get("cover", "full") == "full" else 34       # "chest": the shoulders stay bare
+    KIND[0] = spec.get("finish", "cloth")
     image, d = strip(384, fill=fill)
     pattern(d, 384, 8, 104)
     face_shading(d, [128, 64, 128, 64])
@@ -429,6 +503,18 @@ def garment(spec):
         d.line([(100, 0), (10, 104)], fill=LEATHER, width=9)
         d.line([(200, 0), (310, 104)], fill=LEATHER, width=9)
         d.rectangle([48, 44, 58, 54], fill=BRASS, outline=LINE)
+    if spec.get("plates") == "harness":                           # breast and back plate over the cloth or mail
+        band(d, 384, 0, 9, PLATE)
+        plate(d, 14, 11, 114, 74, ridge=True)
+        d.arc([20, 2, 62, 44], 20, 110, fill=PLATE_SH, width=2)   # the swell of the chest, either side of the ridge
+        d.arc([66, 2, 108, 44], 70, 160, fill=PLATE_SH, width=2)
+        lames(d, 20, 108, 74, 104, 3)
+        plate(d, 206, 11, 306, 68, ridge=True)
+        lames(d, 212, 300, 68, 104, 3)
+        for x0 in (128, 320):                                     # side straps hold the two halves together
+            strap(d, x0 + 2, x0 + 62, 30)
+            strap(d, x0 + 2, x0 + 62, 60)
+        lames(d, 0, 384, 106, 127, 2)
     if top:
         d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
         d.line([0, top, 384, top], fill=LINE, width=2)
@@ -459,6 +545,21 @@ def garment(spec):
                 if spec.get("studs"):
                     for x in range(10, 256, 20):
                         d.rectangle([x, end - 8, x + 3, end - 5], fill=BRASS)
+            arm = spec.get("arm")
+            if arm == "harness":                                  # pauldron, elbow cop, vambrace
+                lames(d, 0, 256, 0, 36, 3)
+                plate(d, 0, 50, 256, 66, rivets=False)
+                for x in range(32, 256, 64):
+                    d.ellipse([x - 9, 47, x + 9, 69], fill=PLATE, outline=LINE, width=2)
+                    d.ellipse([x - 4, 52, x + 2, 58], fill=PLATE_HI)
+                for x in range(0, 256, 64):
+                    plate(d, x, 72, x + 63, cuff, ridge=True)
+            elif arm == "splints":                                # strips of steel riveted down the forearm
+                for x in range(4, 256, 16):
+                    plate(d, x, 66, x + 9, cuff - 2, rivets=False)
+                    rivet(d, x + 5, 70)
+                    rivet(d, x + 5, cuff - 7)
+                strap(d, 0, 256, 78)
             d.rectangle([0, end + 1, 256, 128], fill=CLEAR)
         for rects in (LIMB_R, LIMB_L):
             put(sheet, rects, LIMB_WRAP, image)
@@ -482,9 +583,106 @@ WARDROBE = {
     "FurTunic": dict(pattern="fur", neck="fur", hem="fur", cuff="fur", front="belt", trim=LEATHER),
 }
 
-SHEETS = {"LinenShirt": linen_shirt, "QuiltedShirt": quilted_shirt, "ClothTrousers": trousers}
+WARDROBE.update({
+    "MailHauberk": dict(pattern="rings", neck="round", fill=IRON, trim=LEATHER, hem="dags", finish="mail"),
+    "Brigandine": dict(pattern="brig", neck="collar", front="belt", trim=LEATHER, fill=SHADE, studs=True),
+    "PlateHarness": dict(pattern="rings", neck="collar", fill=IRON, trim=PLATE, hem="none", plates="harness", arm="harness", finish="plate"),
+    "LamellarCorselet": dict(pattern="lamellar", neck="collar", front="sash", fill=IRON, trim=LEATHER, sleeve="short", finish="plate"),
+    "SplintedGambeson": dict(pattern="quilt", neck="collar", front="belt", trim=LEATHER, arm="splints"),
+})
+WARDROBE["MailShirt"]["finish"] = "mail"
+WARDROBE["ScaleVest"]["finish"] = "mail"
+
+
+def leggings(spec):
+    """Paints one pair of legs from a spec: fill, pattern, knee, shin, plates."""
+    sheet = Image.new("RGBA", (W, H), CLEAR)
+    fill, trim = spec.get("fill", SHADE), spec.get("trim", DEEP)
+    pattern = PATTERNS[spec.get("pattern", "plain")]
+    KIND[0] = spec.get("finish", "cloth")
+    plates = spec.get("plates")
+    image, d = strip(384, fill=fill)
+    top = 128 - WAIST_PX
+    pattern(d, 384, top, 128)
+    band(d, 384, top, top + 10, trim)
+    if plates == "harness":                                       # tassets hang from the belt, front and back
+        for x in (4, 68, 196, 260):
+            plate(d, x, top + 12, x + 56, 127)
+    d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
+    put(sheet, TORSO, TORSO_WRAP, image)
+    cap(sheet, TORSO["down"], DEEP)
+
+    image, d = strip(256, fill=fill)
+    hem = 128 - FOOT_PX
+    pattern(d, 256, 0, 128)
+    if plates == "harness":                                       # cuisse, poleyn, greave, sabaton
+        for x in (0, 64, 192):
+            plate(d, x + 2, 3, x + 61, 44, ridge=(x == 0))
+        strap(d, 128, 192, 12)
+        strap(d, 128, 192, 30)
+        plate(d, 0, 46, 256, 68, rivets=False)
+        d.ellipse([16, 42, 48, 72], fill=PLATE, outline=LINE, width=2)
+        d.ellipse([24, 48, 34, 58], fill=PLATE_HI)
+        d.polygon([(64, 50), (84, 57), (64, 64)], fill=PLATE, outline=LINE)      # the wings of the knee
+        d.polygon([(256, 50), (236, 57), (256, 64)], fill=PLATE, outline=LINE)
+        for x in range(0, 256, 64):
+            plate(d, x, 70, x + 63, hem, ridge=(x == 0))
+        strap(d, 128, 192, 82)
+        lames(d, 0, 256, hem, 127, 2)
+    else:
+        if spec.get("knee") == "cop":                             # a steel knee cup on a leather strap
+            strap(d, 64, 256, 54)
+            d.ellipse([14, 42, 50, 72], fill=PLATE, outline=LINE, width=2)
+            d.ellipse([22, 48, 32, 58], fill=PLATE_HI)
+        elif spec.get("knee") == "patch":
+            d.rectangle([14, 44, 50, 74], fill=BASE, outline=LINE, width=2)
+            for x, y in ((19, 49), (45, 49), (19, 69), (45, 69)):
+                cross_stitch(d, x, y, 2)
+        shin = spec.get("shin")
+        if shin == "splints":
+            for x in range(4, 256, 16):
+                plate(d, x, 76, x + 9, hem - 2, rivets=False)
+                rivet(d, x + 5, 80)
+                rivet(d, x + 5, hem - 7)
+            strap(d, 0, 256, 92)
+        elif shin == "band":
+            band(d, 256, hem - 12, hem, trim)
+        elif shin == "garters":
+            band(d, 256, hem - 34, hem, DEEP)
+            for x in range(-34, 256, 32):
+                d.line([x, hem - 32, x + 34, hem - 2], fill=LEATHER, width=4)
+                d.line([x + 34, hem - 32, x, hem - 2], fill=LEATHER, width=4)
+        d.line([128, 0, 128, 72], fill=LINE, width=1)             # outer seam
+        d.rectangle([0, hem + 1, 256, 128], fill=CLEAR)
+    for rects in (LIMB_R, LIMB_L):
+        put(sheet, rects, LIMB_WRAP, image)
+        cap(sheet, rects["up"], trim)
+        if plates == "harness":
+            cap(sheet, rects["down"], PLATE_SH)
+    return sheet
+
+
+LEGWEAR = {
+    "PaddedHose": dict(pattern="quilt", fill=BASE, trim=LEATHER, shin="band"),
+    "LeatherBreeches": dict(pattern="panels", fill=SHADE, trim=LEATHER_DARK, knee="patch", shin="garters"),
+    "SplintedLeggings": dict(pattern="panels", fill=SHADE, trim=LEATHER_DARK, knee="cop", shin="splints"),
+    "MailChausses": dict(pattern="rings", fill=IRON, trim=LEATHER, shin="band", finish="mail"),
+    "PlatedLegs": dict(pattern="rings", fill=IRON, trim=LEATHER, plates="harness", finish="plate"),
+}
+
+
+def cloth_sheet(paint):
+    def run():
+        KIND[0] = "cloth"
+        return paint()
+    return run
+
+
+SHEETS = {"LinenShirt": cloth_sheet(linen_shirt), "QuiltedShirt": cloth_sheet(quilted_shirt), "ClothTrousers": cloth_sheet(trousers)}
 for _name, _spec in WARDROBE.items():
     SHEETS[_name] = (lambda spec=_spec: garment(spec))
+for _name, _spec in LEGWEAR.items():
+    SHEETS[_name] = (lambda spec=_spec: leggings(spec))
 
 
 def figure(shirt_sheet, pants_sheet, shirt_tint, pants_tint, skin=(214, 178, 150), scale=3, back=False):
@@ -522,12 +720,21 @@ def main():
     if "--preview" in sys.argv:
         wool = (96, 84, 72)
         dyes = {'LinenShirt': (176, 166, 146), 'QuiltedShirt': (150, 128, 96), 'WoolTunic': (92, 100, 78), 'PilgrimWrap': (160, 150, 136), 'LeatherJack': (118, 86, 62), 'MailShirt': (124, 128, 134), 'ArmingDoublet': (118, 46, 44), 'Wardweave': (70, 84, 106), 'FighterWraps': (188, 178, 160), 'DeckhandStripes': (150, 156, 164), 'Brocade': (96, 34, 46), 'Shroud': (62, 58, 70), 'ScaleVest': (84, 106, 92), 'FurTunic': (126, 102, 80)}
-        names = [n for n in sheets if n != "ClothTrousers"]
-        cols = 7
+        dyes.update({"MailHauberk": (128, 132, 138), "Brigandine": (92, 44, 42), "PlateHarness": (150, 154, 160),
+                     "LamellarCorselet": (138, 132, 122), "SplintedGambeson": (120, 104, 82)})
+        leg_dyes = {"ClothTrousers": wool, "PaddedHose": (140, 122, 96), "LeatherBreeches": (104, 78, 58),
+                    "SplintedLeggings": (110, 88, 70), "MailChausses": (128, 132, 138), "PlatedLegs": (150, 154, 160)}
+        legs_for = {"MailHauberk": "MailChausses", "MailShirt": "MailChausses", "PlateHarness": "PlatedLegs",
+                    "Brigandine": "SplintedLeggings", "LamellarCorselet": "SplintedLeggings", "SplintedGambeson": "PaddedHose",
+                    "LeatherJack": "LeatherBreeches", "ArmingDoublet": "PaddedHose", "FurTunic": "LeatherBreeches"}
+        only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+        names = only or [n for n in sheets if n in dyes]
+        cols = min(7, len(names))
         rows = (len(names) + cols - 1) // cols
         board = Image.new("RGB", (cols * 400 + 20, rows * 520 + 20), (38, 34, 32))
         for i, name in enumerate(names):
-            fig = figure(sheets[name], sheets["ClothTrousers"], dyes[name], wool, scale=1.5)
+            legs = legs_for.get(name, "ClothTrousers")
+            fig = figure(sheets[name], sheets[legs], dyes[name], leg_dyes[legs], scale=1.5)
             board.paste(fig, (20 + (i % cols) * 400, 20 + (i // cols) * 520), fig)
         board.save(sys.argv[sys.argv.index("--preview") + 1])
 
