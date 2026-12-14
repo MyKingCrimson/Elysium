@@ -2,7 +2,9 @@
 
 Purpose: review renders of unit-space armour stretched onto real body part
 sizes, as the game will do. Dependencies: forge.py, build.py, armour_body.py, armour_head.py.
-Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm[:#tint[:FallbackStyle]]] ...
+Usage: python mannequin.py <out-dir> <sheet.png> Style[:Helm[:#tint[:FallbackStyle[:Base[:Pieces]]]]] ...
+Base = Shirt#rrggbb+Pants#rrggbb (drawn clothing sheets from roblox/assets/cloth, painted on the body).
+Pieces = Torso+Pauldron+... (only these armour pieces are worn; default all).
 """
 from __future__ import annotations
 
@@ -40,14 +42,75 @@ def dummy_material() -> bpy.types.Material:
     return mat
 
 
-def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin) -> list[bpy.types.Object]:
+CLOTH_DIR = Path(__file__).resolve().parents[2] / "assets" / "cloth"
+SHEET_W, SHEET_H = 585, 559
+SKIN = (214, 178, 150)
+# Classic clothing template: face rectangles (x, y, w, h) and the share of the strip each R15 part takes, top to bottom.
+T_TORSO = {"front": (231, 74, 128, 128), "right": (165, 74, 64, 128), "left": (361, 74, 64, 128), "back": (427, 74, 128, 128)}
+T_RIGHT = {"left": (19, 355, 64, 128), "back": (85, 355, 64, 128), "right": (151, 355, 64, 128), "front": (217, 355, 64, 128)}
+T_LEFT = {"front": (308, 355, 64, 128), "left": (374, 355, 64, 128), "back": (440, 355, 64, 128), "right": (506, 355, 64, 128)}
+SPAN = {"UpperTorso": (0.0, 0.8), "LowerTorso": (0.8, 1.0), "UpperArm": (0.0, 0.47), "LowerArm": (0.47, 0.88), "Hand": (0.88, 1.0),
+        "UpperLeg": (0.0, 0.445), "LowerLeg": (0.445, 0.89), "Foot": (0.89, 1.0)}
+
+
+def body_material(base: str, out: Path) -> bpy.types.Material:
+    """Skin with the drawn shirt and trousers painted on, as one image laid out like the clothing template."""
+    import numpy as np
+    from PIL import Image
+    canvas = Image.new("RGBA", (SHEET_W, SHEET_H), SKIN + (255,))
+    shirt, pants = (base.split("+") + [""])[:2]
+    for layer in (pants, shirt):          # the shirt lies over the trousers
+        if not layer:
+            continue
+        name, colour = layer.split("#")
+        tint = np.array([int(colour[k:k + 2], 16) for k in (0, 2, 4)]) / 255.0
+        pixels = np.asarray(Image.open(CLOTH_DIR / f"{name}.png").convert("RGBA")).astype(float)
+        pixels[..., :3] *= tint
+        canvas.alpha_composite(Image.fromarray(pixels.astype(np.uint8), "RGBA"))
+    path = out / f"body_{base.replace('#', '_').replace('+', '_')}.png"
+    canvas.convert("RGB").save(path)
+    mat = bpy.data.materials.new("Body")
+    mat.use_nodes = True
+    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(path))
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.85
+    return mat
+
+
+def map_box(box: bpy.types.Object, part: str, side: int) -> None:
+    """Lays the template over a body box: every side face takes its strip, cut to the part's share of it."""
+    rects = T_TORSO if "Torso" in part else (T_RIGHT if side < 0 else T_LEFT)   # the figure faces -Y: its right is at -X
+    top, bottom = SPAN[part]
+    mesh = box.data
+    uv = mesh.uv_layers.active or mesh.uv_layers.new()
+    for poly in mesh.polygons:
+        n = poly.normal
+        face = "front" if n.y < -0.5 else "back" if n.y > 0.5 else "right" if n.x < -0.5 else "left" if n.x > 0.5 else None
+        for loop in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[loop].vertex_index].co
+            if face is None:
+                uv.data[loop].uv = (0.01, 0.99)
+                continue
+            fx, fy, fw, fh = rects[face]
+            across = {"front": co.x + 0.5, "back": 0.5 - co.x, "right": 0.5 - co.y, "left": co.y + 0.5}[face]
+            down = top + (0.5 - co.z) * (bottom - top)
+            uv.data[loop].uv = ((fx + across * fw) / SHEET_W, 1 - (fy + down * fh) / SHEET_H)
+
+
+def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, base: str = "", pieces: str = "") -> list[bpy.types.Object]:
     """One dressed dummy. A style study only replaces some pieces; the rest come
     from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
     x, scale, made = 0, 1.0, []
     modules = (armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
     wanted = []
+    only = set(pieces.split("+")) if pieces else None
+    drawn = body_material(base, out) if base else None
     for piece, (_, part) in armour_body.PIECES.items():
+        if only is not None and piece not in only:
+            continue
         name = style + piece if style + piece in known else fallback + piece
         left = name + "L" if name + "L" in known else name
         wanted.append((name, part, (1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
@@ -78,9 +141,16 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin) -
                 bpy.ops.mesh.primitive_cube_add(size=1, location=(x + px * side * scale, 300, pz * scale))
             box = bpy.context.active_object
             box.scale = tuple(s * scale * 0.98 for s in size)
-            box.data.materials.append(skin)
+            if drawn and part != "Head":
+                map_box(box, part, side)
+                box.data.materials.append(drawn)
+            else:
+                box.data.materials.append(drawn and SKIN_MAT[0] or skin)
             made.append(box)
     return made
+
+
+SKIN_MAT: list = []
 
 
 def main() -> None:
@@ -88,12 +158,16 @@ def main() -> None:
     scale = 1.0
     forge.reset()
     skin = dummy_material()
+    flesh = bpy.data.materials.new("Skin")
+    flesh.use_nodes = True
+    flesh.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple((c / 255) ** 2.2 for c in SKIN) + (1,)
+    SKIN_MAT.append(flesh)
     groups = []
     for i, spec in enumerate(a for a in sys.argv[3:] if not a.startswith("--") and a != str(scale)):
-        fields = spec.split(":") + ["", "", ""]
+        fields = spec.split(":") + ["", "", "", "", ""]
         style, helm, colour, fallback = fields[0], fields[1], fields[2] or "#80878F", fields[3] or "Gothic"
         tint = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4))
-        groups.append(figure(style, helm or None, out, tint, fallback, skin))
+        groups.append(figure(style, helm or None, out, tint, fallback, skin, fields[4], fields[5]))
     build.SHEET_TURN = 0
     for i, group in enumerate(groups):  # stand them in a row, turned a little
         for obj in group:
