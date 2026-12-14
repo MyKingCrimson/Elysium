@@ -541,6 +541,12 @@ local function build()
 			row(tl, "Spell: " .. spell.name, nil, spell.caption, { { text = "Cast", variant = "primary", onClick = function() call("CastSpell", id) end } }, 10 + i)
 		end
 		row(tl, "Break my limbs", nil, "FOR TESTING HEALING AND LIMB REGROWTH", { { text = "Break", onClick = function() call("BreakLimbs") end } }, 30)
+		row(tl, "Injure me", nil, "EVERY BODY REGION: BRUISES, WOUNDS, BREAKS OR A MIX", {
+			{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise") end },
+			{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound") end },
+			{ text = "Break", width = 80, onClick = function() call("Injure", "Break") end },
+			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
+		}, 31)
 	end -- [ElysiumMagic] end
 
 	showTab("Items")

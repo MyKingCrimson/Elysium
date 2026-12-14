@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
 -- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
--- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), stats() -> { active, pooled }.
+-- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
 local Players = game:GetService("Players")
@@ -735,6 +735,145 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 end
 
 ---------------------------------------------------------------------------
+-- Mending marks: bruises fading, cuts stitched shut, trunk, skull and eyes rebuilt (recipes in SpellData.Fx.Mend)
+---------------------------------------------------------------------------
+local MEND = (CFG :: any).Mend
+local SEVERITY = { "Bruised", "Wounded", "Broken" }
+-- face -> the part's axis that points out of it, then the axes that run across and up on it
+local FACES: { [string]: { Vector3 } } = {
+	Front = { Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 1, 0) },
+	Back = { Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0), Vector3.new(0, 1, 0) },
+	Left = { Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1), Vector3.new(0, 1, 0) },
+	Right = { Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 1, 0) },
+	Top = { Vector3.new(0, 1, 0), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1) },
+}
+local marksAlive = 0
+
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number }
+
+local function shadeOf(key: string, host: BasePart): Color3
+	if key == "Skin" then return host.Color end
+	local value = MEND.Shades[key]
+	return if value ~= nil then colour(value) else Color3.new(1, 1, 1)
+end
+
+local function drawMark(live: LiveMark, u: number)
+	local def, host, part = live.def, live.host, live.part
+	local t = def.t
+	if u < t[1] or u >= t[4] then
+		part.Transparency = 1
+		return
+	end
+	local grown = easeOut(span(u, t[1], t[2]))
+	local leaving = if u > t[3] then span(u, t[3], t[4]) else 0
+	local across, up = live.axes[2], live.axes[3]
+	local out = live.axes[1]
+	local size = host.Size
+	local faceW = math.abs(across:Dot(size))
+	local faceH = math.abs(up:Dot(size))
+	local depth = math.abs(out:Dot(size)) / 2
+	local w, h = def.size[1] * faceW, def.size[2] * (if def.square then faceW else faceH)
+	local sx, sy = 1, 1
+	if def.grow == "across" or def.grow == "both" then sx = grown end
+	if def.grow == "up" or def.grow == "both" then sy = grown end
+	local alpha = live.alpha
+	if def.go == "shrink" then
+		-- a cut closes along its length; anything else shrinks evenly
+		sx *= 1 - leaving
+		if def.grow == "both" or def.ball then sy *= 1 - leaving end
+	else
+		alpha += (1 - alpha) * leaving
+	end
+	if def.grow == nil and def.slide == nil then alpha += (1 - alpha) * (1 - grown) end
+	if sx <= 0.01 or sy <= 0.01 then
+		part.Transparency = 1
+		return
+	end
+	local x, y = def.at[1], def.at[2]
+	if def.move then
+		local travel = span(u, t[1], t[3])
+		x += (def.move[1] - x) * travel
+		y += (def.move[2] - y) * travel
+	end
+	-- the end that stays put while it grows
+	local from = def.from or 0
+	local shiftX = if def.grow == "across" then from * (1 - sx) * def.size[1] / 2 else 0
+	local shiftY = if def.grow == "up" then from * (1 - sy) * h / faceH / 2 else 0
+	local thick = def.thick or 0.04
+	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
+	local turn = math.rad(def.turn or 0)
+	-- shifts are worked out in studs so a turned line stays straight on a face that is not square
+	local alongX = shiftX * faceW + (def.along or 0) * faceW
+	local alongY = shiftY * faceH
+	local spot = out * lift
+		+ across * (x * faceW + alongX * math.cos(turn) - alongY * math.sin(turn))
+		+ up * (y * faceH + alongX * math.sin(turn) + alongY * math.cos(turn))
+	part.Transparency = alpha
+	if def.ball then
+		local d = math.min(w * sx, h * sy)
+		part.Size = Vector3.new(d, d, d)
+	else
+		part.Size = Vector3.new(w * sx, h * sy, thick)
+	end
+	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, turn)
+end
+
+-- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk).
+function Fx.mend(character: Model, regionId: string, severity: number, delay: number?)
+	local names = LimbData.Parts[regionId]
+	local root = rootOf(character)
+	local set = MEND[SEVERITY[severity] or ""]
+	if not names or not root or not set or tooFar(root.Position) then return end
+	local side = LimbData.Side[regionId] or 0
+	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
+	local recipe = set[key]
+	if not recipe then return end
+	local quality = level()
+	local t0 = os.clock() + (delay or 0)
+	local live: { LiveMark } = {}
+	local shown = false
+
+	local function show()
+		shown = true
+		for _, def in recipe.Marks do
+			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
+				local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
+				local face = def.face
+				if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
+				local axes = FACES[face]
+				if host and host:IsA("BasePart") and axes then
+					local part = takeLayer(shadeOf(def.shade, host))
+					if def.neon then part.Material = Enum.Material.Neon end
+					if def.ball then part.Shape = Enum.PartType.Ball end
+					marksAlive += 1
+					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0 })
+				end
+			end
+		end
+	end
+
+	run({
+		update = function(now: number): boolean
+			if not character.Parent then return false end
+			local u = (now - t0) / recipe.Time
+			if u < 0 then return true end
+			if u >= 1 then return false end
+			if not shown then show() end
+			for _, mark in live do
+				drawMark(mark, u)
+			end
+			return true
+		end,
+		cleanup = function()
+			for _, mark in live do
+				blockPool:give(mark.part)
+			end
+			marksAlive -= #live
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
 -- Remote
 ---------------------------------------------------------------------------
 local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: unknown, mask: unknown)
@@ -752,10 +891,13 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 		local aim = if typeof(target) == "Instance" and target:IsA("Model") then target else caster
 		Fx.heal(aim, look)
 		if type(mask) == "number" and mask > 0 then
+			-- two bits per region: 1 a bruise went, 2 a wound closed, 3 a break mended
 			local order = 0
 			for index, regionId in LimbData.Regions do
-				if bit32.band(mask, bit32.lshift(1, index - 1)) ~= 0 then
-					Fx.regrow(aim, regionId, order * REGROW.Stagger)
+				local severity = bit32.extract(mask, (index - 1) * 2, 2)
+				if severity > 0 then
+					if severity == 3 then Fx.regrow(aim, regionId, order * REGROW.Stagger) end
+					if severity < 3 or not LIMB_REGIONS[regionId] then Fx.mend(aim, regionId, severity, order * MEND.Stagger) end
 					order += 1
 				end
 			end

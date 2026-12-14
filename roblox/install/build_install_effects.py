@@ -40,8 +40,8 @@ PATCHES = [
     ("ServerScriptService", "CombatServer", "server/CombatServer.server.lua", "CombatServer: slower while casting",
      '\t\tspeed *= f.char:GetAttribute("CastMoveMul")', '\t\tspeed *= f.char:GetAttribute("CastMoveMul")',
      '\t\tif f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end\n'),
-    ("ServerScriptService", "AdminServer", "server/AdminServer.server.lua", "AdminServer: cast spells, break limbs",
-     '-- ' + TAG + ' spells go through the real spell service', '\treturn { ok = true, msg = "Limbs broken." }\nend\n',
+    ("ServerScriptService", "AdminServer", "server/AdminServer.server.lua", "AdminServer: cast spells, break limbs, injure",
+     '-- ' + TAG + ' spells go through the real spell service', '\treturn { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }\nend\n',
      None),  # goes before "local lastCall = {}"
     ("StarterPlayerScripts", "AdminClient", "client/AdminClient.client.lua", "AdminClient: spell rows in Tools",
      '\t-- ' + TAG + ' every spell in SpellData', '\tend -- ' + TAG + ' end',

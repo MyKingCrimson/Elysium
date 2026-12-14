@@ -98,23 +98,28 @@ local function endCast(character: Model): CastState?
 	return state
 end
 
--- Bit i-1 set = region i of LimbData.Regions was broken before the heal and is whole after it.
+-- Two bits per region of LimbData.Regions (region i in bits 2i-2 and 2i-1): what the heal mended there.
+-- 0 nothing to show, 1 a bruise went, 2 a wound closed, 3 a break mended.
+local TIER = { healthy = 0, bruised = 1, wounded = 2, broken = 3 }
+
 local function healLimbs(target: Model, amount: number): number
 	local service = limbs()
 	if not service then return 0 end
 	local before = service.get(target)
 	if not before then return 0 end
-	local wasBroken = {}
+	local limbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
+	local was = {}
 	for id, limb in before do
-		wasBroken[id] = limb.broken == true
+		was[id] = TIER[limbData.condition(limb.hp, limb.broken).id] or 0
 	end
 	service.treat(target, amount)
 	local after = service.get(target)
-	local regions = (require :: any)(ReplicatedStorage:WaitForChild("LimbData")).Regions
 	local mask = 0
-	for index, id in regions do
-		if wasBroken[id] and after[id] and not after[id].broken then
-			mask += bit32.lshift(1, index - 1)
+	for index, id in limbData.Regions do
+		local limb = after[id]
+		local now = if limb then TIER[limbData.condition(limb.hp, limb.broken).id] or 0 else 0
+		if (was[id] or 0) > now then
+			mask += bit32.lshift(was[id], (index - 1) * 2)
 		end
 	end
 	return mask

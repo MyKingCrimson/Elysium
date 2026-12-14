@@ -628,6 +628,22 @@ handlers.BreakLimbs = function(player)
 	return { ok = true, msg = "Limbs broken." }
 end
 
+-- [ElysiumMagic] for testing healing: one injury of every kind (a = "Bruise" | "Wound" | "Break" | "Mix")
+local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
+local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
+handlers.Injure = function(player, kind)
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	local heal = ServerStorage:FindFirstChild("HealLimbs")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
+	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
+	for region, mixed in pairs(INJURY_MIX) do
+		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
+	end
+	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end
