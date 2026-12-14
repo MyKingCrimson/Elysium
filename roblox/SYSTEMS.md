@@ -69,10 +69,21 @@ interface services; each thread adds the services it owns.
 | Movesets (data) | `combat/Movesets.lua`, `combat/movesets/*` | `forWeapon(wdef)`, `moves(set)`, `moveById(set, id)`, `clip(weapon, wdef, set, move)`, `parryClip(set)`, `attackOf(wdef, move)`, `validate()`, `frameRows()` | none | `Frames` |
 | Weapons (data) | `src/shared/WeaponData.lua`, `combat/WeaponModels.lua` | The table; `WeaponModels.ensure()` | none | `Audit.Scale` |
 | Reactions | `combat/Reactions.lua` | `clip(name, seconds, stance)`, `Names` | none | `React` |
-| Locomotion | `src/shared/Locomotion.lua` | `new()`, `update(state, dt, root, grounded, opts)`, `carryPose(class, run, out)`, `dash(state, seconds, kind, fwd, side)` | none | `Loco` |
+| Locomotion | `src/shared/Locomotion.lua` | `new()`, `update(state, dt, root, grounded, opts)`, `carryPose(class, run, out)`, `dash(state, seconds, kind, fwd, side)`; `opts.parkour` picks a parkour pose | none | `Loco` |
 | Combat server | `src/server/CombatServer.server.lua` | `ServerStorage.CombatEquip`, `SpawnDummy`, `CombatNPC` (register, attack, state, damage), `CombatTest` (Studio only) | `ReplicatedStorage.CombatEvent` to clients: Swing, SwingCancel, Equip, Dash, Dodged, Parry, Slide, Pushed, GuardBreak, Hit, Blocked, Guard, Charge, React, JumpOk. Attributes on characters: `CombatState`, `CombatPhase`, `Weapon`, `Poise`, `Resolve` | `Net`, `Input`, `Block`, `Parry`, `React`, `Dash` |
 | Combat client | `src/client/CombatClient.client.lua` | `CombatAction` (BindableEvent: Light, Heavy, Skill, Feint, Block, Dodge...), `Peek` (BindableFunction) | `ReplicatedStorage.CombatIntent` to server: Light, Heavy, HeavyRelease, Skill, Feint, JumpCancel, BlockStart, BlockEnd, Dodge, Sprint, Equip | `Feel`, `Trail`, `Glint`, `Sounds`, `Sparks`, `Hue` |
 | Tools | `combat/WeaponDebug.lua`, `combat/OrientationAudit.lua`, `combat/CombatTests.lua` | `WeaponDebug.step/clear`, `OrientationAudit.run()`, `CombatTests.analyse()`, `CombatTests.live(opts)` | none | `Audit` |
+
+### Parkour movement
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Parkour (config, local state) | `parkour/Parkour.lua` (ReplicatedStorage.Parkour) | `Config`, `States`, `PoseTime`, `Local.state` (the local player's move, read by CombatClient) | none | all of it |
+| Parkour client | `parkour/ParkourClient.client.lua` | none. Owns the `ParkourDrive` LinearVelocity on the local root; adds to the camera's field of view above CombatClient's base and rolls the camera on a wall | `ReplicatedStorage.ParkourRemote` to server: the state name or nil | `Parkour.Config` |
+| Parkour server | `parkour/ParkourServer.server.lua` | none. Never moves anyone | Character attribute `Parkour` (wallrunL, wallrunR, climb, slide, vault, airdash, kick, roll, or nil); cleared when `CombatPhase` is not idle or dash | `Parkour.Config.Server` |
+
+Poses live in `Locomotion` (`opts.parkour`, `L.ParkourPoses`). Installer: `install/install_parkour.lua`, built by `node parkour/build.js`.
+Keys: jump on a wall kicks off, jump in the air dashes, C (pad B) slides. There is no stamina system; the moves are limited by timers and one air dash per jump.
 
 Combat is not yet on shared services. Scheduler, Network, ObjectPool and
 QualityService do not exist yet. `AnimConfig.Hue` is a copy of the design tokens

@@ -12,7 +12,7 @@ local P = {}
 
 P.Config = {
 	-- shared gates
-	MinSpeed = 14, -- flat speed needed to start a wall run or a slide
+	MinSpeed = 20, -- flat speed needed to start a wall run or a slide (a sprint, not a walk)
 	MaxSpeed = 52, -- no move may leave you faster than this
 	WallCheck = 2.7, -- how close a wall must be, from the body's centre
 	WallMaxTilt = 0.35, -- |normal.Y| above this is a slope, not a wall
@@ -55,18 +55,24 @@ P.Config = {
 		MinHeight = 1.4, GroundMax = 4.8, AirMax = 3.4, -- edge height above the feet (ground) or above the body's centre (air)
 		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9,
 	},
+	Roll = { Fall = 55, Time = 0.45, Keep = 0.85 }, -- landing this hard at speed rolls and keeps this share of the speed
 	Camera = {
 		Fov = 12, FovFrom = 22, FovTo = 48, -- extra field of view between these speeds
 		Roll = 8, SlideRoll = 0, -- degrees of tilt on a wall
 		Smooth = 9,
 	},
-	Fx = { TrailFrom = 30, TrailTime = 0.16, Ring = true },
+	Fx = { TrailFrom = 30, TrailTime = 0.16, Ring = true, RingSize = 9, RingTime = 0.28 },
+	SlideBuffer = 0.25, -- a slide asked for in the air starts if you land within this long
+	JumpGap = 0.12, -- two jump requests closer than this are one held press
 
 	-- server-side sanity: how often a state may change, and which combat phases allow it
 	Server = { MaxPerSecond = 14, Phases = { idle = true, dash = true } },
 }
 
-P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, airdash = true, kick = true }
+P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, airdash = true, kick = true, roll = true }
+
+-- how long the one-shot poses last (the others last as long as the move)
+P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.3, roll = P.Config.Roll.Time }
 
 -- The local player's own state, written by ParkourClient and read by CombatClient
 -- so their own body never waits for the server (same module instance on a client).

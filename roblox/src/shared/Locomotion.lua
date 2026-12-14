@@ -15,6 +15,8 @@
 --   backpedal  short, careful steps, weight back
 --   jump, fall, land soft / land hard
 --   dash       one pose set per kind: shoulder charge, roll, slide, backflip, blink
+--   parkour    wall run, wall climb, kick-off, air dash, slide, vault, landing roll
+--              (opts.parkour names the move; ParkourClient simulates it)
 --   carry      how each weapon class is carried while travelling (upper body layer)
 --   flavour    STR heavier and grounded, DEX lighter and quicker, MAG composed and upright
 --
@@ -71,6 +73,7 @@ function L.new()
 		start = 0, stop = 0, turn = 0, turnSide = 1, jump = 0,
 		landSoft = 0, landHard = 0, slowDir = Vector3.zero, slowSpeed = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
+		pkState = nil, pkT = 0, pkW = 0,
 	}
 end
 
@@ -275,12 +278,129 @@ DASH.lean = function(pose, t, f, s, w, rArm, lArm)
 end
 L.DashPoses = DASH
 
+-- Parkour poses -----------------------------------------------------------------
+-- fn(pose, t, u, w): t seconds in the move, u 0..1 through a one-shot (0 for held
+-- moves), w the blend weight. Returns the root drop (studs). Each one is written
+-- for the whole body; what was there is faded out by the caller.
+local PK = {}
+local PK_TIME = { vault = 0.34, airdash = 0.35, kick = 0.3, roll = 0.45 }
+local pkTemp = {}
+-- wall on the right: feet out on the wall, the body leaning away, the near hand
+-- trailing on the stone, the far arm thrown out for balance; the legs keep running
+local function wallrun(pose, t, w, side)
+	local c = math.sin(t * 17)
+	local c2 = math.cos(t * 17)
+	local near, far = side > 0 and "R" or "L", side > 0 and "L" or "R"
+	add(pose, "R", -10, 0, -20 * side, w)
+	add(pose, "W", -6, 10 * side, 6 * side, w)
+	add(pose, "N", 8, -8 * side, 14 * side, w)
+	add(pose, near .. "S", 24, 0, 62 * side, w)
+	add(pose, near .. "E", 22, 0, 0, w)
+	add(pose, far .. "S", -18 + 22 * c, 0, -38 * side, w)
+	add(pose, far .. "E", 48, 0, 0, w)
+	add(pose, "RH", 22 + 46 * c, 0, 6 * side, w)
+	add(pose, "LH", 22 - 46 * c, 0, 6 * side, w)
+	add(pose, "RK", -52 - 38 * c2, 0, 0, w)
+	add(pose, "LK", -52 + 38 * c2, 0, 0, w)
+	return 0
+end
+PK.wallrunR = function(pose, t, u, w) return wallrun(pose, t, w, 1) end
+PK.wallrunL = function(pose, t, u, w) return wallrun(pose, t, w, -1) end
+-- running up the wall: chest to the stone, hands reaching in turn, knees driving high
+PK.climb = function(pose, t, u, w)
+	local c = math.sin(t * 19)
+	local up, dn = math.max(0, c), math.max(0, -c)
+	add(pose, "R", 8, 0, 0, w)
+	add(pose, "W", -10, 8 * c, 0, w)
+	add(pose, "N", 18, 0, 0, w)
+	add(pose, "RS", 128 + 34 * up, 0, 10, w)
+	add(pose, "LS", 128 + 34 * dn, 0, -10, w)
+	add(pose, "RE", 58 - 40 * up, 0, 0, w)
+	add(pose, "LE", 58 - 40 * dn, 0, 0, w)
+	add(pose, "RH", 18 + 74 * dn, 0, 0, w)
+	add(pose, "LH", 18 + 74 * up, 0, 0, w)
+	add(pose, "RK", -30 - 80 * dn, 0, 0, w)
+	add(pose, "LK", -30 - 80 * up, 0, 0, w)
+	return 0
+end
+-- kick-off: the pushing leg snaps long behind, the body opens and the arms throw wide,
+-- then everything gathers for the flight
+PK.kick = function(pose, t, u, w)
+	local push = envelope(u, 0.18, 0.6)
+	local gather = smooth((u - 0.45) / 0.55)
+	add(pose, "R", -14 * push, 0, 0, w)
+	add(pose, "W", 12 * push - 6 * gather, 0, 0, w)
+	add(pose, "N", -8 * push, 0, 0, w)
+	add(pose, "RH", -34 * push + 40 * gather, 0, 0, w)
+	add(pose, "RK", -6 * push - 60 * gather, 0, 0, w)
+	add(pose, "LH", 62 * push + 30 * gather, 0, 0, w)
+	add(pose, "LK", -84 * push - 50 * gather, 0, 0, w)
+	add(pose, "RS", -30 * push + 30 * gather, 0, 58 * push + 24 * gather, w)
+	add(pose, "LS", -30 * push + 30 * gather, 0, -58 * push - 24 * gather, w)
+	add(pose, "RE", 20, 0, 0, w)
+	add(pose, "LE", 20, 0, 0, w)
+	return 0
+end
+-- air dash: a flat dive along the line of travel, arms swept back, legs trailing long;
+-- it opens at the end so the fall pose can take over
+PK.airdash = function(pose, t, u, w)
+	local e = envelope(u, 0.15, 0.4)
+	add(pose, "R", -58 * e, 0, 0, w)
+	add(pose, "W", 10 * e, 0, 0, w)
+	add(pose, "N", 40 * e, 0, 0, w)
+	add(pose, "RS", -62 * e, 0, 16, w)
+	add(pose, "LS", -62 * e, 0, -16, w)
+	add(pose, "RE", 12, 0, 0, w)
+	add(pose, "LE", 12, 0, 0, w)
+	add(pose, "RH", -16 * e + 20 * (1 - e), 0, 0, w)
+	add(pose, "RK", -14 * e - 30 * (1 - e), 0, 0, w)
+	add(pose, "LH", 14 * e + 10 * (1 - e), 0, 0, w)
+	add(pose, "LK", -62 * e - 20 * (1 - e), 0, 0, w)
+	return 0
+end
+-- slide: the dash slide, held for as long as the slide lasts
+PK.slide = function(pose, t, u, w)
+	table.clear(pkTemp)
+	DASH.slide(pkTemp, 0.5, 1, 0, 1)
+	addPose(pose, pkTemp, w)
+	add(pose, "N", 0, 4 * math.sin(t * 3), 0, w)
+	return 1.45 * w
+end
+-- vault: both hands plant on the edge and the body swings through, knees tucked to
+-- the chest; the hands push off behind as the legs reach for the ground
+PK.vault = function(pose, t, u, w)
+	local plant = envelope(u, 0.2, 0.45)
+	local tuck = envelope(u, 0.3, 0.3)
+	local reach = smooth((u - 0.6) / 0.4)
+	add(pose, "R", -26 * plant + 6 * reach, 0, 0, w)
+	add(pose, "W", -14 * tuck, 0, 0, w)
+	add(pose, "N", 18 * plant, 0, 0, w)
+	add(pose, "RS", 58 * plant - 34 * reach, 0, 10, w)
+	add(pose, "LS", 58 * plant - 34 * reach, 0, -10, w)
+	add(pose, "RE", 16 + 30 * reach, 0, 0, w)
+	add(pose, "LE", 16 + 30 * reach, 0, 0, w)
+	add(pose, "RH", 96 * tuck + 30 * reach, 0, 5, w)
+	add(pose, "LH", 84 * tuck + 12 * reach, 0, -5, w)
+	add(pose, "RK", -112 * tuck - 12 * reach, 0, 0, w)
+	add(pose, "LK", -104 * tuck - 34 * reach, 0, 0, w)
+	return 0
+end
+-- landing roll: the dodge roll, forward
+PK.roll = function(pose, t, u, w)
+	table.clear(pkTemp)
+	local drop = DASH.roll(pkTemp, u, 1, 0, 1)
+	addPose(pose, pkTemp, w)
+	return drop * w
+end
+L.ParkourPoses = PK
+
 local NONE = { 1, 1 }
 local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
---   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool }
+--   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
+--     parkour = a Parkour state name or nil }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
 --   { move, run, air, full (a dash pose owns the whole body), phase, land }.
 function L.update(st, dt, root, grounded, opts)
@@ -500,6 +620,29 @@ function L.update(st, dt, root, grounded, opts)
 		local d, whole = fn(pose, dashU, df, ds, dw, rArm, lArm)
 		dashDrop = d or 0
 		if whole then full = math.min(1, dashU / 0.1) * (dashU > 0.8 and (1 - dashU) / 0.2 or 1) end
+	end
+
+	-- parkour: the pose of the move takes the whole body, eased in and out ----------
+	local pk = type(opts) == "table" and opts.parkour or nil
+	if pk and not PK[pk] then pk = nil end
+	if pk then
+		if pk ~= st.pkState then st.pkState, st.pkT = pk, 0 end
+		st.pkT += dt
+	end
+	st.pkW = approach(st.pkW or 0, pk and 1 or 0, pk and 26 or 14, dt)
+	if st.pkW < 0.01 and not pk then st.pkW, st.pkState = 0, nil end
+	if st.pkState and st.pkW > 0 then
+		local pw = st.pkW
+		for _, v in pairs(pose) do
+			v[1] *= 1 - pw
+			v[2] *= 1 - pw
+			v[3] *= 1 - pw
+		end
+		local dur = PK_TIME[st.pkState]
+		local pu = dur and math.clamp((st.pkT or 0) / dur, 0, 1) or 0
+		local d = PK[st.pkState](pose, st.pkT or 0, pu, pw)
+		dashDrop = dashDrop * (1 - pw) + (d or 0)
+		full = math.max(full, pw)
 	end
 
 	-- feet roughly flat ---------------------------------------------------------
