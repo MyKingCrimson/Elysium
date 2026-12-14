@@ -1,5 +1,5 @@
 --!strict
--- Purpose: starts spell effects on this client and sends cast requests (keyboard, gamepad and a touch button).
+-- Purpose: starts spell effects and the injuries shown on bodies on this client and sends cast requests (keyboard, gamepad and a touch button).
 -- Dependencies: ReplicatedStorage.SpellData, SpellFX; remotes made by ServerScriptService.MagicService.
 -- Public: none. Put this LocalScript in StarterPlayer.StarterPlayerScripts, named "MagicClient".
 
@@ -15,6 +15,7 @@ local castRemote = ReplicatedStorage:WaitForChild(SpellData.Net.Folder):WaitForC
 local lastSent = 0
 
 SpellFX.start()
+require(ReplicatedStorage:WaitForChild("InjuryFX")).start()
 
 -- The server decides; this only avoids sending requests it would refuse anyway.
 local function ready(spellId: string): boolean

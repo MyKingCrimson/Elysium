@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
 -- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
--- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?), stats() -> { active, pooled }.
+-- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, severity) -> drop?, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
 local Players = game:GetService("Players")
@@ -748,6 +748,8 @@ local FACES: { [string]: { Vector3 } } = {
 	Top = { Vector3.new(0, 1, 0), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1) },
 }
 local marksAlive = 0
+local heldAlive = 0
+local injuriesShown = false
 
 type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3? }
 
@@ -827,18 +829,56 @@ local function drawMark(live: LiveMark, u: number)
 	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, turn)
 end
 
--- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk).
-function Fx.mend(character: Model, regionId: string, severity: number, delay: number?)
-	local names = LimbData.Parts[regionId]
-	local root = rootOf(character)
+local function recipeFor(regionId: string, severity: number): any
 	local set = MEND[SEVERITY[severity] or ""]
-	if not names or not root or not set or tooFar(root.Position) then return end
-	local side = LimbData.Side[regionId] or 0
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
-	local recipe = set[key]
-	if not recipe then return end
+	return set and set[key]
+end
+
+-- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
+local function makeMark(character: Model, regionId: string, def: any): LiveMark?
+	local names = LimbData.Parts[regionId]
+	local side = LimbData.Side[regionId] or 0
+	local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
+	local face = def.face
+	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
+	local axes = FACES[face]
+	if not host or not host:IsA("BasePart") or not axes then return nil end
+	local shade = shadeOf(def.shade, host)
+	local part = takeLayer(shade)
+	if def.neon then part.Material = Enum.Material.Neon end
+	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
+	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
+		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil }
+end
+
+-- A few motes of light rise from a part as its injury closes (quality 2 and up).
+local function mendMotes(host: BasePart, quality: number)
+	local count = MEND.Motes[quality] or 0
+	if count <= 0 then return end
+	local kit = takeKit({ Color = MEND.Shades.Glow, Accent = MEND.Shades.Stitch }, math.max(host.Size.X, host.Size.Z))
+	kit.CFrame = host.CFrame
+	local burst = kit:FindFirstChild("Burst") :: ParticleEmitter
+	burst.Lifetime = NumberRange.new(0.5, 0.9)
+	burst.Speed = NumberRange.new(0.6, 1.4)
+	burst.Acceleration = Vector3.new(0, 3, 0)
+	burst.Size = NumberSequence.new(0.12, 0)
+	burst:Emit(count)
+	task.delay(1, function()
+		kitPool:give(kit)
+	end)
+end
+
+-- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk).
+-- from: the share of the recipe already past, for marks that were being held on the body (see Fx.hold).
+-- Returns the seconds until it is over, or nil when nothing is played.
+function Fx.mend(character: Model, regionId: string, severity: number, delay: number?, from: number?): number?
+	local root = rootOf(character)
+	local recipe = recipeFor(regionId, severity)
+	if not LimbData.Parts[regionId] or not root or not recipe or tooFar(root.Position) then return nil end
 	local quality = level()
-	local t0 = os.clock() + (delay or 0)
+	local wait = (delay or 0) - (from or 0) * recipe.Time
+	local t0 = os.clock() + wait
 	local live: { LiveMark } = {}
 	local shown = false
 
@@ -846,21 +886,14 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 		shown = true
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
-				local host = character:FindFirstChild(names[math.min(def.part or 1, #names)])
-				local face = def.face
-				if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
-				local axes = FACES[face]
-				if host and host:IsA("BasePart") and axes then
-					local shade = shadeOf(def.shade, host)
-					local part = takeLayer(shade)
-					if def.neon then part.Material = Enum.Material.Neon end
-					if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
+				local mark = makeMark(character, regionId, def)
+				if mark then
 					marksAlive += 1
-					table.insert(live, { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
-						shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil })
+					table.insert(live, mark)
 				end
 			end
 		end
+		if live[1] then mendMotes(live[1].host, quality) end
 	end
 
 	run({
@@ -882,6 +915,57 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 			marksAlive -= #live
 		end,
 	})
+	return wait + recipe.Time
+end
+
+-- Shows a region's injury on the body and leaves it there: the recipe's marks as they stand at MEND.HoldAt,
+-- welded to the body so they cost nothing per frame. Returns a function that takes them away again.
+-- To heal them in view: call the returned function, then Fx.mend(..., 0, MEND.HoldAt).
+function Fx.hold(character: Model, regionId: string, severity: number): (() -> ())?
+	local recipe = recipeFor(regionId, severity)
+	if not LimbData.Parts[regionId] or not recipe then return nil end
+	local quality = level()
+	local at = MEND.HoldAt
+	local parts: { Part } = {}
+	for _, def in recipe.Marks do
+		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
+			local mark = makeMark(character, regionId, def)
+			if mark then
+				drawMark(mark, at)
+				local weld = Instance.new("Weld")
+				weld.Name = "Hold"
+				weld.Part0 = mark.host
+				weld.Part1 = mark.part
+				weld.C0 = mark.host.CFrame:ToObjectSpace(mark.part.CFrame)
+				weld.Parent = mark.part
+				mark.part.Anchored = false
+				heldAlive += 1
+				table.insert(parts, mark.part)
+			end
+		end
+	end
+	if #parts == 0 then return nil end
+	local gone = false
+	return function()
+		if gone then return end
+		gone = true
+		heldAlive -= #parts
+		for _, part in parts do
+			part.Anchored = true
+			local weld = part:FindFirstChild("Hold")
+			if weld then weld:Destroy() end
+			blockPool:give(part)
+		end
+	end
+end
+
+-- InjuryFX calls this with true once it shows injuries itself; spell releases then leave the closing of marks to it.
+function Fx.setInjuriesShown(on: boolean)
+	injuriesShown = on
+end
+
+function Fx.holdShare(): number
+	return MEND.HoldAt
 end
 
 ---------------------------------------------------------------------------
@@ -908,7 +992,7 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 				local severity = bit32.extract(mask, (index - 1) * 2, 2)
 				if severity > 0 then
 					if severity == 3 then Fx.regrow(aim, regionId, order * REGROW.Stagger) end
-					if severity < 3 or not LIMB_REGIONS[regionId] then Fx.mend(aim, regionId, severity, order * MEND.Stagger) end
+					if not injuriesShown and (severity < 3 or not LIMB_REGIONS[regionId]) then Fx.mend(aim, regionId, severity, order * MEND.Stagger) end
 					order += 1
 				end
 			end

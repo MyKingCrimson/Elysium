@@ -23,6 +23,7 @@ MODULES = [
     ("ReplicatedStorage", "ObjectPool", "ModuleScript", "shared/ObjectPool.lua"),
     ("ReplicatedStorage", "SpellData", "ModuleScript", "shared/SpellData.lua"),
     ("ReplicatedStorage", "SpellFX", "ModuleScript", "shared/SpellFX.lua"),
+    ("ReplicatedStorage", "InjuryFX", "ModuleScript", "shared/InjuryFX.lua"),
     ("ReplicatedStorage", "GrassSystem", "ModuleScript", "shared/GrassSystem.lua"),
     ("ReplicatedStorage", "GrassReactions", "ModuleScript", "shared/GrassReactions.lua"),
     ("StarterPlayerScripts", "GrassClient", "LocalScript", "client/GrassClient.client.lua"),
@@ -40,6 +41,9 @@ PATCHES = [
     ("ServerScriptService", "CombatServer", "server/CombatServer.server.lua", "CombatServer: slower while casting",
      '\t\tspeed *= f.char:GetAttribute("CastMoveMul")', '\t\tspeed *= f.char:GetAttribute("CastMoveMul")',
      '\t\tif f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end\n'),
+    ("ServerScriptService", "LimbService", "server/LimbService.lua", "LimbService: tag bodies that have limb health",
+     '\tchar:AddTag("LimbTracked")', '\tchar:AddTag("LimbTracked")',
+     '\ttracked[char] = st\n'),
     ("ServerScriptService", "AdminServer", "server/AdminServer.server.lua", "AdminServer: cast spells, break limbs, injure",
      '-- ' + TAG + ' spells go through the real spell service', '\treturn { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }\nend\n',
      None),  # goes before "local lastCall = {}"
