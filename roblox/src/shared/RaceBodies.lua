@@ -42,6 +42,14 @@ RaceBodies.CFG = {
 	ClothColliderSlots = { Tail = true },
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
+	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
+	-- face, and decals on it follow its UV atlas. The drawn faces need the classic head, so a
+	-- classic-shaped shell (SpecialMesh Head) is welded over it and the dynamic head is hidden.
+	HeadShell = {
+		Name = "ElysiumHeadShell",
+		MeshScale = 1.2, -- classic head mesh scale that draws a head HeadRefHeight studs tall
+		PartSize = Vector3.new(2, 1, 1), -- classic head part box at that scale
+	},
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -267,8 +275,36 @@ local function clearFace(head: BasePart, char: Model)
 	for _, d in ipairs(head:GetChildren()) do
 		if d:IsA("Decal") and (d.Name:lower() == "face" or d.Name:sub(1, #CFG.FacePrefix) == CFG.FacePrefix) then d:Destroy() end
 	end
-	local old = char:FindFirstChild("ElysiumFace")
-	if old then old:Destroy() end
+	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Name }) do
+		local old = char:FindFirstChild(name)
+		if old then old:Destroy() end
+	end
+	if head:IsA("MeshPart") then head.Transparency = 0 end -- faceSurface hides it again
+end
+
+-- The surface the face is drawn on: the head itself when it is classic, else a classic shell
+-- welded over the dynamic head (which is hidden; its hair attachments still carry the hair).
+local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
+	if not head:IsA("MeshPart") then return head end
+	local H = CFG.HeadShell
+	local s = head.Size.Y / CFG.HeadRefHeight
+	local shell = Instance.new("Part")
+	shell.Name = H.Name
+	shell.Size = H.PartSize * s
+	shell.Color = skin
+	shell.Material = Enum.Material.SmoothPlastic
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = Vector3.one * H.MeshScale * s
+	mesh.Parent = shell
+	weld(shell, head, head.CFrame, char)
+	shell.CastShadow = true
+	shell.Parent = char
+	head.Transparency = 1
+	for _, d in ipairs(head:GetChildren()) do
+		if d:IsA("Decal") then d:Destroy() end
+	end
+	return shell
 end
 
 -- the tint of a face layer from the look
@@ -431,8 +467,9 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)
 	if hasImages(r, l) then
-		faceDecals(head, r, l)
-		extraDecals(head, l)
+		local surface = faceSurface(char, head, skin)
+		faceDecals(surface, r, l)
+		extraDecals(surface, l)
 	else
 		fallbackFace(char, head, r, l)
 	end
