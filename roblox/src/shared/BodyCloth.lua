@@ -18,6 +18,18 @@ BodyCloth.CFG = {
 		LinenShirt = 0,
 		QuiltedShirt = 0,
 		ClothTrousers = 0,
+		WoolTunic = 0,
+		PilgrimWrap = 0,
+		LeatherJack = 0,
+		MailShirt = 0,
+		ArmingDoublet = 0,
+		Wardweave = 0,
+		FighterWraps = 0,
+		DeckhandStripes = 0,
+		Brocade = 0,
+		Shroud = 0,
+		ScaleVest = 0,
+		FurTunic = 0,
 	} :: { [string]: number },
 	-- Which slot is drawn through which clothing instance.
 	Layers = {

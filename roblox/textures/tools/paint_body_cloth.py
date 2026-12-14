@@ -219,7 +219,228 @@ def trousers():
     return sheet
 
 
+# ---------------------------------------------------------------------------
+# The wider wardrobe: one builder, many garments. A pattern fills the cloth,
+# then neck, front, hem and sleeves are drawn over it.
+# ---------------------------------------------------------------------------
+def pat_rings(d, w, y0, y1):
+    """Mail: rows of chunky half rings, every other row shifted."""
+    for row, y in enumerate(range(y0, y1, 6)):
+        for x in range(-4 + (row % 2) * 4, w, 8):
+            d.arc([x, y, x + 8, y + 8], 180, 360, fill=LINE, width=2)
+            d.point((x + 4, y + 1), fill=LIGHT)
+
+
+def pat_scales(d, w, y0, y1):
+    for row, y in enumerate(range(y0 - 6, y1, 10)):
+        for x in range(-8 + (row % 2) * 8, w, 16):
+            d.pieslice([x, y - 8, x + 16, y + 12], 0, 180, fill=BASE if (x // 16 + row) % 3 else LIGHT, outline=LINE, width=2)
+
+
+def pat_stripes(d, w, y0, y1):
+    for y in range(y0 + 4, y1, 16):
+        d.rectangle([0, y, w, y + 7], fill=DEEP)
+
+
+def pat_brocade(d, w, y0, y1):
+    for row, y in enumerate(range(y0 + 10, y1 - 4, 20)):
+        for x in range(10 + (row % 2) * 12, w, 24):
+            d.polygon([(x, y - 7), (x + 6, y), (x, y + 7), (x - 6, y)], outline=BRASS, fill=SHADE)
+            d.rectangle([x - 1, y - 1, x + 1, y + 1], fill=BRASS)
+
+
+def pat_runes(d, w, y0, y1):
+    """A band of stitched marks round the chest and a second at the waist."""
+    for y in (y0 + 34, y1 - 40):
+        d.line([0, y - 9, w, y - 9], fill=LINE, width=1)
+        d.line([0, y + 9, w, y + 9], fill=LINE, width=1)
+        for i, x in enumerate(range(8, w, 16)):
+            kind = i % 4
+            if kind == 0: d.line([x, y - 6, x, y + 6, x + 5, y], fill=BRASS, width=2)
+            elif kind == 1: d.line([x - 3, y + 6, x + 1, y - 6, x + 5, y + 6], fill=BRASS, width=2)
+            elif kind == 2: d.line([x - 3, y - 6, x + 4, y, x - 3, y + 6], fill=BRASS, width=2)
+            else: d.ellipse([x - 3, y - 4, x + 4, y + 4], outline=BRASS, width=2)
+
+
+def pat_panels(d, w, y0, y1):
+    """Leather cut in big stitched panels."""
+    for x in range(0, w, 32):
+        d.line([x, y0, x, y1], fill=LINE, width=2)
+        for y in range(y0 + 4, y1, 7):
+            d.point((x + 3, y), fill=LIGHT)
+            d.point((x - 3, y), fill=LIGHT)
+    for y in (y0 + (y1 - y0) // 3, y0 + 2 * (y1 - y0) // 3):
+        d.line([0, y, w, y], fill=LINE, width=2)
+        d.line([0, y + 2, w, y + 2], fill=LIGHT, width=1)
+
+
+def pat_tatters(d, w, y0, y1):
+    for x in range(6, w, 22):
+        fold(d, x, y0 + 30 + (x * 7) % 20, 44, lean=4, width=5)
+    for x in range(14, w, 38):
+        d.rectangle([x, y0 + 60 + (x * 5) % 24, x + 10, y0 + 70 + (x * 5) % 24], fill=SHADE, outline=LINE)
+        cross_stitch(d, x + 5, y0 + 65 + (x * 5) % 24, 2)
+
+
+def pat_fur(d, w, y0, y1):
+    for x in (18, 92, 150, 214, 286, 340):
+        if x < w: fold(d, x, y0 + 50, 36)
+
+
+def pat_folds(d, w, y0, y1):
+    for x in range(18, w, 64):
+        fold(d, x, y0 + 50, 34)
+        fold(d, x + 30, y0 + 60, 22, lean=-5)
+
+
+def pat_wraps(d, w, y0, y1):
+    """Bandage: slanting bands with a dark under-edge."""
+    for i, y in enumerate(range(y0, y1 + 12, 12)):
+        tilt = 5 if i % 2 else -5
+        d.polygon([(0, y), (w, y + tilt), (w, y + tilt + 11), (0, y + 11)], fill=BASE if i % 2 else LIGHT)
+        d.line([0, y + 11, w, y + tilt + 11], fill=LINE, width=2)
+
+
+PATTERNS = {"rings": pat_rings, "scales": pat_scales, "stripes": pat_stripes, "brocade": pat_brocade, "runes": pat_runes,
+            "panels": pat_panels, "tatters": pat_tatters, "fur": pat_fur, "folds": pat_folds, "wraps": pat_wraps, "quilt": quilt}
+
+
+def fur_edge(d, w, y, fill=LIGHT, depth=9):
+    """A ruff of fur: a row of pale tufts."""
+    for x in range(-4, w, 8):
+        d.polygon([(x, y), (x + 8, y), (x + 5, y + depth), (x + 2, y + depth - 3)], fill=fill, outline=LINE)
+
+
+def jag_edge(d, w, y, bottom=128):
+    """A torn hem: bites of nothing cut into the cloth."""
+    for x in range(0, w, 14):
+        d.polygon([(x, bottom), (x + 7, y + (x * 3) % 9), (x + 14, bottom)], fill=CLEAR)
+
+
+def garment(spec):
+    """Paints one shirt from a spec: fill, pattern, neck, front, hem, sleeve, trim."""
+    sheet = Image.new("RGBA", (W, H), CLEAR)
+    fill, trim = spec.get("fill", BASE), spec.get("trim", DEEP)
+    pattern = PATTERNS[spec.get("pattern", "folds")]
+    top = 0 if spec.get("cover", "full") == "full" else 34       # "chest": the shoulders stay bare
+    image, d = strip(384, fill=fill)
+    pattern(d, 384, 8, 104)
+    face_shading(d, [128, 64, 128, 64])
+    hem = spec.get("hem", "band")
+    if hem == "band":
+        band(d, 384, 104, 127, trim)
+        zigzag(d, 384, 113, step=8, height=5, fill=spec.get("stitch", LINE))
+    elif hem == "fur":
+        fur_edge(d, 384, 108, depth=14)
+    elif hem == "torn":
+        jag_edge(d, 384, 104)
+    elif hem == "dags":
+        for x in range(0, 384, 16):
+            d.polygon([(x, 104), (x + 16, 104), (x + 8, 127)], fill=trim, outline=LINE)
+        d.rectangle([0, 105, 384, 128], fill=CLEAR) if False else None
+    neck = spec.get("neck", "round")
+    if neck == "laced":
+        d.polygon([(48, 0), (80, 0), (64, 46)], fill=CLEAR)
+        d.line([(48, 0), (64, 46), (80, 0)], fill=LINE, width=3)
+        for y in (10, 20, 30):
+            half = 13 - y // 3
+            d.line([64 - half, y, 64 + half, y + 6], fill=LEATHER_DARK, width=2)
+            d.line([64 + half, y, 64 - half, y + 6], fill=LEATHER_DARK, width=2)
+    elif neck == "round":
+        d.pieslice([44, -18, 84, 18], 0, 180, fill=CLEAR)
+        d.arc([42, -20, 86, 20], 0, 180, fill=LINE, width=3)
+        band(d, 384, 0, 4, trim, outline=False)
+        d.rectangle([47, 0, 81, 4], fill=CLEAR)
+    elif neck == "wrap":
+        d.polygon([(40, 0), (88, 0), (60, 40)], fill=CLEAR)
+        d.line([(88, 0), (20, 104)], fill=LINE, width=3)          # the front crosses over, right on left
+        d.line([(92, 0), (26, 104)], fill=trim, width=6)
+        d.line([(40, 0), (60, 40)], fill=trim, width=6)
+    elif neck == "collar":
+        band(d, 384, 0, 10, trim)
+    elif neck == "fur":
+        fur_edge(d, 384, 0, depth=12)
+    front = spec.get("front")
+    if front == "toggles":
+        d.rectangle([54, 10, 74, 104], fill=SHADE, outline=LINE)
+        for y in (20, 40, 60, 80):
+            d.rectangle([46, y, 82, y + 6], fill=LEATHER_DARK, outline=LINE)
+            d.rectangle([61, y + 1, 67, y + 5], fill=BRASS)
+    elif front == "points":                                       # arming points: pairs of laces to tie plate to
+        d.line([64, 10, 64, 104], fill=LINE, width=2)
+        for y in range(18, 100, 12):
+            d.rectangle([59, y, 61, y + 3], fill=BRASS)
+            d.rectangle([67, y, 69, y + 3], fill=BRASS)
+        for x in (12, 116, 204, 308):
+            d.line([x, 12, x - 3, 26], fill=LEATHER, width=2)
+            d.line([x + 4, 12, x + 7, 26], fill=LEATHER, width=2)
+    elif front == "belt":
+        band(d, 384, 84, 96, LEATHER)
+        d.rectangle([56, 82, 72, 98], fill=BRASS, outline=LINE)
+        d.rectangle([60, 86, 68, 94], fill=LEATHER_DARK)
+    elif front == "sash":
+        band(d, 384, 80, 98, trim)
+        d.polygon([(30, 98), (44, 98), (40, 124), (28, 120)], fill=trim, outline=LINE)
+    elif front == "strap":                                        # a baldric from the right shoulder to the left hip
+        d.line([(100, 0), (10, 104)], fill=LEATHER, width=9)
+        d.line([(200, 0), (310, 104)], fill=LEATHER, width=9)
+        d.rectangle([48, 44, 58, 54], fill=BRASS, outline=LINE)
+    if top:
+        d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
+        d.line([0, top, 384, top], fill=LINE, width=2)
+    put(sheet, TORSO, TORSO_WRAP, image)
+    if not top: cap(sheet, TORSO["up"], trim)
+    cap(sheet, TORSO["down"], DEEP)
+
+    sleeve = spec.get("sleeve", "long")
+    if sleeve != "bare":
+        image, d = strip(256, fill=fill)
+        cuff = 128 - HAND_PX
+        if sleeve == "wraps":                                     # bare arm, bound forearm
+            d.rectangle([0, 0, 256, 128], fill=CLEAR)
+            image2, d2 = strip(256, fill=LIGHT)
+            pat_wraps(d2, 256, 0, 128)
+            face_shading(d2, [64] * 4)
+            image.paste(image2.crop((0, 62, 256, cuff)), (0, 62))
+            d.line([0, 62, 256, 62], fill=LINE, width=2)
+        else:
+            pattern(d, 256, 12, cuff - 12)
+            face_shading(d, [64] * 4)
+            band(d, 256, 0, 12, trim)
+            end = cuff if sleeve == "long" else 46
+            if spec.get("cuff") == "fur":
+                fur_edge(d, 256, end - 12, depth=12)
+            else:
+                band(d, 256, end - 12, end, trim)
+                if spec.get("studs"):
+                    for x in range(10, 256, 20):
+                        d.rectangle([x, end - 8, x + 3, end - 5], fill=BRASS)
+            d.rectangle([0, end + 1, 256, 128], fill=CLEAR)
+        for rects in (LIMB_R, LIMB_L):
+            put(sheet, rects, LIMB_WRAP, image)
+            if sleeve != "wraps": cap(sheet, rects["up"], trim)
+    return sheet
+
+
+IRON, DARK = (206, 208, 212), (168, 164, 160)
+WARDROBE = {
+    "WoolTunic": dict(pattern="folds", neck="round", front="belt", sleeve="short"),
+    "PilgrimWrap": dict(pattern="folds", neck="wrap", front="sash", trim=SHADE),
+    "LeatherJack": dict(pattern="panels", neck="collar", front="toggles", trim=LEATHER_DARK, fill=SHADE, studs=True),
+    "MailShirt": dict(pattern="rings", neck="round", fill=IRON, trim=LEATHER, hem="dags", sleeve="short"),
+    "ArmingDoublet": dict(pattern="quilt", neck="collar", front="points", trim=LEATHER, studs=True),
+    "Wardweave": dict(pattern="runes", neck="laced", trim=SHADE, stitch=BRASS),
+    "FighterWraps": dict(pattern="wraps", cover="chest", sleeve="wraps", hem="none", fill=LIGHT),
+    "DeckhandStripes": dict(pattern="stripes", neck="round", sleeve="short", trim=DEEP, fill=LIGHT),
+    "Brocade": dict(pattern="brocade", neck="collar", front="sash", trim=BRASS, studs=True),
+    "Shroud": dict(pattern="tatters", neck="laced", hem="torn", fill=DARK, trim=DEEP),
+    "ScaleVest": dict(pattern="scales", neck="collar", sleeve="bare", trim=LEATHER, front="strap"),
+    "FurTunic": dict(pattern="fur", neck="fur", hem="fur", cuff="fur", front="belt", trim=LEATHER),
+}
+
 SHEETS = {"LinenShirt": linen_shirt, "QuiltedShirt": quilted_shirt, "ClothTrousers": trousers}
+for _name, _spec in WARDROBE.items():
+    SHEETS[_name] = (lambda spec=_spec: garment(spec))
 
 
 def figure(shirt_sheet, pants_sheet, shirt_tint, pants_tint, skin=(214, 178, 150), scale=3, back=False):
@@ -255,13 +476,19 @@ def main():
     for name, sheet in sheets.items():
         sheet.save(out / f"{name}.png")
     if "--preview" in sys.argv:
-        linen, quilt, wool = (216, 204, 178), (185, 162, 124), (122, 108, 92)
-        looks = [("LinenShirt", linen, False), ("LinenShirt", linen, True), ("QuiltedShirt", quilt, False),
-                 ("QuiltedShirt", quilt, True), ("LinenShirt", (110, 60, 66), False)]
-        board = Image.new("RGB", (len(looks) * 540 + 40, 720), (38, 34, 32))
-        for i, (name, tint, back) in enumerate(looks):
-            fig = figure(sheets[name], sheets["ClothTrousers"], tint, wool, scale=2, back=back)
-            board.paste(fig, (40 + i * 540, 30), fig)
+        wool = (122, 108, 92)
+        dyes = {"LinenShirt": (216, 204, 178), "QuiltedShirt": (185, 162, 124), "WoolTunic": (128, 136, 104),
+                "PilgrimWrap": (196, 186, 170), "LeatherJack": (150, 112, 82), "MailShirt": (150, 154, 160),
+                "ArmingDoublet": (156, 60, 56), "Wardweave": (92, 110, 136), "FighterWraps": (222, 212, 196),
+                "DeckhandStripes": (190, 196, 204), "Brocade": (124, 44, 58), "Shroud": (84, 80, 92),
+                "ScaleVest": (112, 138, 120), "FurTunic": (160, 132, 104)}
+        names = [n for n in sheets if n != "ClothTrousers"]
+        cols = 7
+        rows = (len(names) + cols - 1) // cols
+        board = Image.new("RGB", (cols * 400 + 20, rows * 520 + 20), (38, 34, 32))
+        for i, name in enumerate(names):
+            fig = figure(sheets[name], sheets["ClothTrousers"], dyes[name], wool, scale=1.5)
+            board.paste(fig, (20 + (i % cols) * 400, 20 + (i // cols) * 520), fig)
         board.save(sys.argv[sys.argv.index("--preview") + 1])
 
 

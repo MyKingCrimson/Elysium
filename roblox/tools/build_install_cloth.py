@@ -44,6 +44,14 @@ patch(AV, "ArmorVisuals skip drawn",
 	.. "\t\t\t\tctx.slot = s.id -- [BodyCloth] drawn on the body: nothing to build\n"
 	.. "\t\t\telseif build[s.type] and def.look then\n")
 
+-- New underarmours, added in front of the belts. Their sheets are named by look.sheet.
+local ED = RS:FindFirstChild("EquipmentData")
+if ED and string.find(ED.Source, "WoolTunic = {", 1, true) then
+	note("EquipmentData underarmours: already patched")
+else
+	patch(ED, "EquipmentData underarmours", "\t-- Belts\n", [==[%ITEMS%]==] .. "\n\t-- Belts\n")
+end
+
 local report = SS:FindFirstChild("BodyClothInstallReport") or Instance.new("StringValue")
 report.Name = "BodyClothInstallReport"
 report.Value = table.concat(lines, "\n")
@@ -55,7 +63,8 @@ def main():
     service = (ROOT / "src/shared/BodyCloth.lua").read_text()
     assert "]==]" not in service
     out = ROOT / "install/install_body_cloth.lua"
-    out.write_text(TEMPLATE.replace("%SERVICE%", service))
+    items = (ROOT / "install/body_cloth_items.lua.txt").read_text()
+    out.write_text(TEMPLATE.replace("%SERVICE%", service).replace("%ITEMS%", items))
     print(out, out.stat().st_size)
 
 if __name__ == "__main__":
