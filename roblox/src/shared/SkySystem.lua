@@ -120,7 +120,17 @@ local CFG = {
 		PreloadTimeout = 8, -- seconds to wait for the next sky's images before swapping anyway
 		BlueHourFrom = 0.5, -- how alone the blue dwarf must be (0..1) for its sky
 		Events = { BlueHour = { Clear = true, Cloudy = true }, FullMoon = { Clear = true } }, -- weathers an event sky replaces
+		-- A painted sky already shows the weather, so the engine's own cloud deck,
+		-- haze and greying step back or they bury the picture (seen in Studio:
+		-- cover 0.94 and saturation -0.49 turned the rain skies flat grey).
+		Painted = {
+			CloudCover = 0.34, -- most the moving engine clouds may cover
+			CloudTint = 0.6, -- how far those clouds take the painted sky's haze colour
+			WeatherHaze = 0.25, -- share of a weather's haze that still applies
+			WeatherGrey = 0.35, -- share of a weather's desaturation that still applies
+		},
 	},
+	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
@@ -1160,7 +1170,9 @@ local function step(dt)
 	local V = CFG.SkySet.Veil
 	local up = lookUp * (1 - veil)
 	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity) * lerp(1, U.Density, lookUp), 0, 1)
-	local haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze) * lerp(1, U.Haze, up), 0, 10)
+	local painted = paintedSkies() and CFG.SkySet.Painted or nil
+	local weatherHaze = w.Haze * (painted and painted.WeatherHaze or 1)
+	local haze = math.clamp((A.Haze + p.Haze + season.Haze + weatherHaze + addHaze) * lerp(1, U.Haze, up), 0, 10)
 	atmo.Haze = lerp(haze, V.Haze, veil)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
@@ -1177,15 +1189,17 @@ local function step(dt)
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
 
 	-- clouds and stars
-	clouds.Cover = w.Cover
+	clouds.Cover = painted and math.min(w.Cover, painted.CloudCover) or w.Cover
 	clouds.Density = w.Density
-	clouds.Color = LOOK.Clouds.Fair:Lerp(LOOK.Clouds.Storm, w.CloudGrey)
+	local cloudCol = LOOK.Clouds.Fair:Lerp(LOOK.Clouds.Storm, w.CloudGrey)
+	if painted and hazeNow then cloudCol = cloudCol:Lerp(hazeNow, painted.CloudTint) end
+	clouds.Color = cloudCol
 	skyObj.StarCount = math.floor(CFG.StarCount * season.Stars * (1 - w.Cover * 0.9) * (1 - 0.55 * st.moonLight))
 
 	-- grade: the old-book wash, tinted by the hour (wine at dusk); storms
 	-- desaturate further, wet ground is a little darker and richer
 	local G = LOOK.Grade
-	grade.Saturation = G.Saturation + p.Sat + season.Saturation - 0.28 * w.Grey + 0.08 * w.wet
+	grade.Saturation = G.Saturation + p.Sat + season.Saturation - CFG.GreyDesaturate * w.Grey * (painted and painted.WeatherGrey or 1) + 0.08 * w.wet
 	grade.Brightness = -0.03 * w.wet
 	grade.Contrast = G.Contrast + 0.04 * w.wet
 	grade.TintColor = p.Tint
