@@ -18,7 +18,7 @@ type Layer = {
 	Far: number, -- half the side of the square the cards wrap in
 	Width: { number }, -- card width in studs, smallest and largest
 	Speed: number, -- share of the wind this layer moves with
-	Opacity: number,
+	Opacity: number, -- below 1 the painted sky shows through, so a card sits in the sky and not on it
 }
 
 local CFG = {
@@ -27,9 +27,10 @@ local CFG = {
 	Aspect = 0.5, -- card height / width, the shape of the painted images
 	Canvas = Vector2.new(512, 256), -- pixels of the card's gui; the image is scaled to it
 	Layers = {
-		{ Count = 5, Height = 430, Near = 620, Far = 1500, Width = { 620, 900 }, Speed = 1, Opacity = 0.96 },
-		{ Count = 7, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.9 },
+		{ Count = 4, Height = 430, Near = 620, Far = 1500, Width = { 620, 900 }, Speed = 1, Opacity = 0.72 },
+		{ Count = 5, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.55 },
 	} :: { Layer },
+	Spread = { 0.25, 0.75 }, -- where in its own square of the layer a card may start: keeps the cards apart
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
 	MinDrift = 4, -- studs per second the clouds keep in a dead calm, so the sky never stands still
@@ -69,7 +70,7 @@ local function smooth(a: number, b: number, x: number): number
 	return t * t * (3 - 2 * t)
 end
 
-local function makeCard(layer: Layer, image: string, rng: Random, parent: Instance): Card
+local function makeCard(layer: Layer, image: string, rng: Random, parent: Instance, x: number, z: number): Card
 	local width = rng:NextNumber(layer.Width[1], layer.Width[2])
 	local part = Instance.new("Part")
 	part.Name = "CloudCard"
@@ -98,8 +99,8 @@ local function makeCard(layer: Layer, image: string, rng: Random, parent: Instan
 		part = part,
 		image = label,
 		layer = layer,
-		x = rng:NextNumber(-layer.Far, layer.Far),
-		z = rng:NextNumber(-layer.Far, layer.Far),
+		x = x,
+		z = z,
 		order = rng:NextNumber(),
 		shown = 0,
 	}
@@ -115,9 +116,18 @@ local function build()
 	local rng = Random.new(7)
 	local n = 0
 	for _, layer in ipairs(CFG.Layers) do
-		for _ = 1, layer.Count do
+		-- one card per square of a grid over the layer: a layer moves as a whole, so cards that start apart stay apart
+		local side = math.ceil(math.sqrt(layer.Count))
+		local cell = 2 * layer.Far / side
+		local squares = table.create(side * side)
+		for k = 1, side * side do squares[k] = k - 1 end
+		rng:Shuffle(squares)
+		for i = 1, layer.Count do
 			n += 1
-			local card = makeCard(layer, images[(n - 1) % #images + 1], rng, f)
+			local col, row = squares[i] % side, squares[i] // side
+			local x = -layer.Far + (col + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
+			local z = -layer.Far + (row + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
+			local card = makeCard(layer, images[(n - 1) % #images + 1], rng, f, x, z)
 			table.insert(cards, card)
 			table.insert(parts, card.part)
 		end

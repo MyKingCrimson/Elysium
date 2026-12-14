@@ -19,16 +19,17 @@ W, H = 1024, 512
 SPAN = 0.96  # radians of horizon one card covers; its height covers half of that
 FLOOR = -0.04  # elevation of the card's lower edge
 SHADOW, BODY, LIT = rgb("8A7FC0"), rgb("E8DCF2"), rgb("FFF6EA")  # the clear-day cloud colours of paint_skies
-BUMP = 0.3  # how far the billows push the outline in and out
+BUMP = 0.26  # how far the billows push the outline in and out
+ROUND = 0.72  # size of the biggest billows as a share of the cloud's height: larger = rounder, calmer heaps
 # name: seed, height of the cloud (radians), then the heaps that make its
-# outline as (centre, half width, height share), centre and width in shares of the card
+# outline as domes (centre, half width, height share), centre and width in shares of the card
 CARDS = {
-    "heap": (11, 0.30, [(0.44, 0.13, 1.0), (0.58, 0.12, 0.92), (0.30, 0.10, 0.6), (0.72, 0.09, 0.5)]),
-    "long": (23, 0.22, [(0.28, 0.12, 0.7), (0.46, 0.12, 1.0), (0.60, 0.11, 0.9), (0.74, 0.10, 0.6)]),
-    "tower": (37, 0.33, [(0.52, 0.09, 1.0), (0.60, 0.09, 0.85), (0.38, 0.12, 0.55), (0.72, 0.09, 0.4)]),
-    "twin": (41, 0.29, [(0.30, 0.10, 1.0), (0.38, 0.09, 0.9), (0.64, 0.12, 0.78), (0.50, 0.10, 0.45)]),
-    "small": (59, 0.20, [(0.47, 0.09, 1.0), (0.56, 0.08, 0.85), (0.37, 0.07, 0.5)]),
-    "shelf": (67, 0.19, [(0.24, 0.09, 0.6), (0.40, 0.11, 0.9), (0.58, 0.12, 1.0), (0.74, 0.08, 0.55)]),
+    "heap": (11, 0.27, [(0.50, 0.22, 1.0), (0.31, 0.15, 0.66), (0.70, 0.15, 0.6)]),
+    "long": (23, 0.19, [(0.33, 0.18, 0.8), (0.53, 0.19, 1.0), (0.73, 0.15, 0.72)]),
+    "tower": (37, 0.30, [(0.53, 0.17, 1.0), (0.36, 0.15, 0.62), (0.71, 0.13, 0.5)]),
+    "twin": (41, 0.25, [(0.35, 0.19, 1.0), (0.65, 0.18, 0.82)]),
+    "small": (59, 0.18, [(0.52, 0.16, 1.0), (0.39, 0.11, 0.62)]),
+    "shelf": (67, 0.17, [(0.29, 0.15, 0.72), (0.49, 0.18, 1.0), (0.70, 0.15, 0.78)]),
 }
 
 
@@ -65,16 +66,17 @@ def paint(spec):
     u = xx / W
     prof = np.zeros_like(u)
     for centre, width, share in heaps:
-        prof = np.maximum(prof, share * np.exp(-(np.abs((u - centre) / width) ** 2.6)))  # round shoulders, no spire
-    cells = max(8, round(6.283 / (height * 0.42)))
+        prof = np.maximum(prof, share * np.sqrt(np.clip(1 - ((u - centre) / width) ** 2, 0, 1)))  # each heap is a dome
+    cells = max(8, round(6.283 / (height * ROUND)))
     b = billows(az, el, cells, seed)
     b_up = billows(az, el + 0.03 * height / 0.3, cells, seed)
-    top = height * (0.06 + 0.94 * prof ** 1.25)
+    top = height * prof
     rel = np.clip(el / np.maximum(top, 1e-3), 0, 1.5)
     field = (top - el) / (height * 0.5) + (b - 0.42) * BUMP * 5.0
-    alpha = smooth(-0.03, 0.06, field) * smooth(0.03, 0.14, prof + (b - 0.5) * 0.12)
-    # the underside: nearly level, a little ragged, never a ruled line
-    alpha = alpha * smooth(-0.012, 0.022, el + (b - 0.5) * 0.035)
+    alpha = smooth(-0.03, 0.06, field) * smooth(0.02, 0.2, prof + (b - 0.5) * 0.15)
+    # the underside: nearly level in the middle, soft and a little ragged, never a ruled line
+    under = height * 0.3 * (1 - np.clip(prof, 0, 1)) ** 2  # the base curls up towards the ends, so no square corners
+    alpha = alpha * smooth(-0.02, 0.035, el - under + (b - 0.5) * 0.05)
     emboss = np.clip((b - b_up) * 4.5 + 0.45, 0, 1)  # surfaces that face up catch light
     # lit from above: the height in the cloud counts most, the billows model the surface on top of it
     light = (0.12 + 0.5 * smooth(0.05, 0.85, rel) + 0.42 * emboss) * (0.8 + 0.2 * smooth(0.18, 0.5, b))
