@@ -137,53 +137,100 @@ function build(spec, off, legs, opts) {
 	return P(o);
 }
 
-// Two-handed weapons: a pose written for the right arm is pulled in until the left
-// hand can actually close on the haft, turning the blade as little as possible.
-function fitTwoHands(pose, weapon) {
-	return pose; // keys stay as drawn; holdTwo fits every frame, keeping the weapon's direction
+// Two-handed weapons are not drawn from the right arm: one arm can reach behind the
+// head, two hands on one haft cannot. Their keys say where the leading hand is and
+// which way the weapon points, and both arms are then solved to hold it there.
+// at: the leading (right) hand from the middle of the chest, in studs (x to the
+// fighter's right, y up, z behind; the target is straight ahead at -z).
+// aim: the way the weapon points, butt to tip.
+const HOLDS = {
+	// hilt weapons: the left hand sits just below the right, on the pommel or the haft's end
+	hilt: {
+		downL: { ant: { at: [0.6, 1.05, -0.35], aim: [0.3, 0.8, 0.5] }, con: { at: [0.1, 0.35, -1.45], aim: [-0.25, 0.22, -1] }, fol: { at: [-0.6, -0.7, -0.9], aim: [-0.6, -0.55, -0.6] } },
+		downR: { ant: { at: [-0.5, 1.05, -0.15], aim: [-0.3, 0.8, 0.5] }, con: { at: [0, 0.35, -1.45], aim: [0.25, 0.22, -1] }, fol: { at: [0.7, -0.7, -0.85], aim: [0.6, -0.55, -0.6] } },
+		riseR: { ant: { at: [-0.65, -0.7, -0.45], aim: [-0.45, -0.6, 0.65] }, con: { at: [0, 0.3, -1.4], aim: [0.2, 0.45, -0.9] }, fol: { at: [0.7, 1.15, -0.5], aim: [0.45, 0.8, 0.35] } },
+		riseL: { ant: { at: [0.75, -0.7, -0.3], aim: [0.4, -0.6, 0.7] }, con: { at: [0.05, 0.3, -1.4], aim: [-0.2, 0.45, -0.9] }, fol: { at: [-0.55, 1.15, -0.55], aim: [-0.45, 0.8, 0.35] } },
+		flatL: { ant: { at: [0.85, 0.5, -0.2], aim: [0.75, 0.18, 0.65] }, con: { at: [0.1, 0.3, -1.4], aim: [-0.3, 0.03, -1] }, fol: { at: [-0.7, 0.3, -0.8], aim: [-0.9, 0.05, 0.3] } },
+		flatR: { ant: { at: [-0.65, 0.5, -0.4], aim: [-0.75, 0.18, 0.65] }, con: { at: [0, 0.3, -1.4], aim: [0.3, 0.03, -1] }, fol: { at: [0.85, 0.3, -0.75], aim: [0.9, 0.05, 0.3] } },
+		chop: { ant: { at: [0.15, 1.55, -0.2], aim: [0.05, 0.72, 0.7] }, con: { at: [0.05, 0.3, -1.4], aim: [0, 0.12, -1] }, fol: { at: [0, -0.65, -1.15], aim: [0, -0.6, -0.8] } },
+		thrust: { ant: { at: [0.7, -0.5, -0.2], aim: [-0.12, 0.06, -1] } },
+	},
+	// polearms: the right hand is the rear hand and the left holds the shaft 0.6 studs or
+	// more ahead of it, sliding as the blow needs (the game's own left-hand solver does
+	// the same). at is the rear hand. turn: the chest's own turn at that key: a polearm
+	// is struck with the chest near square, because the leading hand's shoulder cannot
+	// swing back out of reach the way a one-handed cut lets it.
+	// A polearm is gripped well up the shaft, so two or three studs of it run on behind
+	// the rear hand. When the point is forward that length has to pass the body: the rear
+	// hand sits at the right flank and the chest is turned side-on, left shoulder leading,
+	// which is how a spear is carried. In the wind-ups the shaft is swung the other way up
+	// (butt forward) and the rear hand comes in front of the chest.
+	pole: {
+		downL: { ant: { at: [0.36, 0.08, -0.75], aim: [0.2, 0.77, 0.61] }, con: { at: [1.2, -0.35, -0.2], aim: [-0.22, 0.28, -1], turn: -60 }, fol: { at: [1.15, -0.3, -0.25], aim: [-0.4, -0.35, -0.85], turn: -50 } },
+		riseR: { ant: { at: [-0.3, -0.2, -0.8], aim: [-0.5, -0.5, 0.7], turn: 35 }, con: { at: [1.2, -0.4, -0.2], aim: [-0.15, 0.45, -0.9], turn: -60 }, fol: { at: [0.25, 0.12, -0.8], aim: [0.45, 0.8, 0.3], turn: -30 } },
+		flatL: { ant: { at: [-0.03, 0.24, -0.78], aim: [0.8, 0.1, 0.6] }, con: { at: [1.2, -0.1, -0.2], aim: [-0.25, 0.05, -1], turn: -60 }, fol: { at: [0.3, 0.1, -0.85], aim: [-0.95, 0.02, -0.3], turn: 20 } },
+		flatR: { ant: { at: [-0.14, 0.23, -0.74], aim: [-0.8, 0.1, 0.6], turn: 35 }, con: { at: [1.2, -0.1, -0.2], aim: [-0.12, 0.05, -1], turn: -60 }, fol: { at: [1.3, -0.1, -0.2], aim: [0.45, 0.02, -0.9], turn: -70 } },
+		chop: { ant: { at: [-0.05, 0.77, -0.82], aim: [0.05, 0.75, 0.65] }, con: { at: [1.2, -0.3, -0.2], aim: [-0.22, 0.2, -1], turn: -60 }, fol: { at: [1.2, -0.25, -0.2], aim: [-0.2, -0.4, -0.9], turn: -55 } },
+		thrust: { ant: { at: [1.15, -0.45, 0.3], aim: [-0.2, 0.05, -1] }, con: { at: [1.2, -0.3, -0.45], aim: [-0.2, 0.03, -1], turn: -60 }, fol: { at: [1.2, -0.3, -0.55], aim: [-0.2, 0.03, -1], turn: -60 } },
+	},
+	guard: {
+		low: { at: [1.15, -0.5, -0.1], aim: [-0.2, 0.2, -1] }, staff: { at: [1.15, -0.45, -0.15], aim: [-0.15, 0.35, -0.95] },
+		shoulder: { at: [0.6, 0.75, -0.55], aim: [0.15, 0.9, 0.4] }, high: { at: [0.65, 0.85, -0.5], aim: [0.2, 0.75, 0.6] },
+		middle: { at: [0.1, -0.35, -0.95], aim: [0, 0.55, -0.85] }, plough: { at: [0.6, -0.5, -0.5], aim: [-0.25, 0.45, -0.85] },
+	},
+};
+function holdKey(pose, weapon, cutName, phase) {
 	if (weapon.hands !== 2) return pose;
-	const p = Object.assign({}, pose, { RS: pose.RS.slice(), RE: pose.RE.slice(), RW: pose.RW.slice(), W: pose.W.slice() });
-	const base = [p.RS[0], p.RS[2], p.RE[0], p.W[1]], sum = p.RS[0] + p.RE[0] + p.RW[0];
-	const cost = v => {
-		p.RS[0] = v[0]; p.RS[2] = v[1]; p.RE[0] = v[2]; p.RW[0] = sum - v[0] - v[2]; p.W[1] = v[3]; // blade pitch kept
-		const gap = Core.solve(p, weapon).gap;
-		return gap * gap + 0.00002 * ((v[0] - base[0]) ** 2 + (v[1] - base[1]) ** 2 + (v[2] - base[2]) ** 2 + 2 * (v[3] - base[3]) ** 2) + (gap > 0.06 ? 0.01 : 0);
-	};
-	let v = base.slice(), best = cost(v), step = 16;
-	for (let it = 0; it < 30 && step > 1.5; it++) {
-		let moved = false;
-		for (let i = 0; i < 4; i++) for (const s of [step, -step]) {
-			const t = v.slice(); t[i] += s; if (i === 2) t[2] = clamp(t[2], 0, 150);
-			const c = cost(t);
-			if (c < best - 1e-5) { best = c; v = t; moved = true; }
-		}
-		if (!moved) step *= 0.5;
+	const fam = weapon.left[1] - weapon.left[0] > 1.2 ? "pole" : "hilt";
+	const h = phase === "guard" ? HOLDS.guard[fam === "pole" && cutName === "middle" ? "staff" : cutName] : ((HOLDS[fam] || {})[cutName] || {})[phase];
+	if (!h) return pose;
+	const q = Object.assign({}, pose, { RS: [60, 0, 15], RE: [60, 0, 0], RW: [0, 0, 0] });
+	if (h.turn !== undefined) { const was = q.W[1]; q.W = [q.W[0], h.turn - q.R[1], q.W[2]]; q.N = [q.N[0], clamp(q.N[1] + was - q.W[1], -65, 65), q.N[2]]; }
+	const chest = Core.solve(Object.assign({}, q, { free: true }), null).W.p;
+	// The hand may be turned any way about the weapon's own length. It is turned the way a
+	// hand holds a haft: bent at the wrist in one plane only, with no twist, which is also
+	// how the one-handed poses are drawn, so the game can blend from any key to any other.
+	const d = unit(h.aim), base = turnTo([0, 1, 0], d), gp = [chest[0] + h.at[0], chest[1] + h.at[1], chest[2] + h.at[2]];
+	let best = null;
+	for (let k = 0; k < 36; k++) {
+		const a = k * 10 / D, cs = Math.cos(a), sn = Math.sin(a), v = 1 - cs;
+		const about = [cs + d[0] * d[0] * v, d[0] * d[1] * v - d[2] * sn, d[0] * d[2] * v + d[1] * sn,
+			d[1] * d[0] * v + d[2] * sn, cs + d[1] * d[1] * v, d[1] * d[2] * v - d[0] * sn,
+			d[2] * d[0] * v - d[1] * sn, d[2] * d[1] * v + d[0] * sn, cs + d[2] * d[2] * v];
+		const got = fitFrame(q, weapon, "R", gp, Core.mul3(about, base), true, {}, { keepRoll: true });
+		const w = got.RW, cost = w[1] * w[1] + w[2] * w[2] + 0.02 * Math.max(0, Math.abs(w[0] + 45) - 130) ** 2;
+		if (!best || cost < best.cost) best = { cost, got };
 	}
-	cost(v);
-	return p;
+	if (process.env.HOLDS) { // how far the fit had to move the hold from where it was asked for
+		const g = drawnGrip(best.got, weapon, "R"), c2 = Core.solve(Object.assign({}, best.got, { free: true }), null).W.p;
+		const moved = Math.hypot(g.p[0] - c2[0] - h.at[0], g.p[1] - c2[1] - h.at[1], g.p[2] - c2[2] - h.at[2]);
+		console.log((weapon.kind + " " + fam + " " + cutName + " " + phase).padEnd(28), "moved", moved.toFixed(2), "to", [g.p[0] - c2[0], g.p[1] - c2[1], g.p[2] - c2[2]].map(x => x.toFixed(2)).join(","), "chest turn", (best.got.W[1] - q.W[1]).toFixed(0), "RE", best.got.RE[0].toFixed(0), "LE", best.got.LE[0].toFixed(0), "RW", best.got.RW.map(Math.round).join(","));
+	}
+	return best.got;
 }
+function fitTwoHands(pose) { return pose; }
 
 // weapon: drawing and grip. moves: [title, cut, step, power, [startup, active, recovery], idea, options]
 function sheet(def) {
 	const w = def.weapon, offKind = def.off || (w.hands === 2 ? "two" : w.hands === "dual" ? "dual" : w.shield ? "shield" : w.kind === "fist" ? "fist" : "free");
 	const off = OFF[offKind];
-	const guard = fitTwoHands(build(GUARDS[def.guard], off.guard, def.stance || "stance"), w);
+	const guard = holdKey(build(GUARDS[def.guard], off.guard, def.stance || "stance"), w, def.guard, "guard");
 	const made = def.moves.map(mv => {
 		const [title, cutName, step, p, f, idea, opt] = mv, o = opt || {};
 		const c = CUTS[cutName](p);
 		const left = o.hand === "L";
-		const fin = pose => left ? mirror(pose) : fitTwoHands(pose, w);
+		const fin = (pose, phase) => left ? mirror(pose) : holdKey(pose, w, cutName, phase);
 		const antLegs = o.legs || c.ant.legs;
 		const set = {
-			ant: fin(build(c.ant, off.ant, antLegs)),
-			con: fin(build(c.con, off.con, step)),
-			fol: fin(build(c.fol, off.fol, FAR[step] || step)),
+			ant: fin(build(c.ant, off.ant, antLegs), "ant"),
+			con: fin(build(c.con, off.con, step), "con"),
+			fol: fin(build(c.fol, off.fol, FAR[step] || step), "fol"),
 		};
 		return { title, cutName, f, idea, o, set, p, left };
 	});
 	const rows = made.map((mv, i) => {
 		const next = made[i + 1] && !made[i + 1].o.opener && !mv.o.last ? made[i + 1].set.ant : guard;
-		let rec = Core.blend(mv.set.fol, next, 0.6, 0);
+		let rec = w.kind === "fist" ? Core.blend(mv.set.fol, next, 0.6, 0) : keyBetween(mv.set.fol, next, 0.6, w, w.hands === "dual" ? ["R", "L"] : [mv.left ? "L" : "R"]);
 		Object.assign(rec, LEGS.step); if (mv.left) Object.assign(rec, mirror(LEGS.step));
 		for (const k of ["RH", "RK", "RA", "LH", "LK", "LA"]) rec[k] = Core.blend({ [k]: mv.set.fol[k] || [0, 0, 0] }, { [k]: (mv.left ? mirror(LEGS.step) : LEGS.step)[k] || [0, 0, 0] }, 0.7, 0)[k];
 		rec = fitTwoHands(rec, w);
@@ -396,79 +443,129 @@ function turnTo(from, to) { // the smallest rotation taking unit vector `from` t
 		k[1] * k[0] * v + k[2] * sn, cs + k[1] * k[1] * v, k[1] * k[2] * v - k[0] * sn,
 		k[2] * k[0] * v - k[1] * sn, k[2] * k[1] * v + k[0] * sn, cs + k[2] * k[2] * v];
 }
-// Shoulder (x, z) and elbow (x) so that the point `off` on the forearm lands on `target`.
-// chest: the chest's frame; a: [shoulder x, shoulder z, elbow x] to start from; sy: shoulder twist.
-function reach(chest, hand, sy, off, target, a) {
-	const S = hand + "S", E = hand + "E";
-	const at = v => { const le = Core.link(Core.link(chest, S, [v[0], sy, v[1]]), E, [v[2], 0, 0]); const q = Core.rot(le.r, off); return { le, p: [le.p[0] + q[0], le.p[1] + q[1], le.p[2] + q[2]] }; };
-	let v = a.slice(), cur = at(v), e = vsub(cur.p, target), err = vdot(e, e), lam = 0.02;
-	for (let it = 0; it < 24 && err > 1e-6; it++) {
-		const J = [];
-		for (let k = 0; k < 3; k++) { const t = v.slice(); t[k] += 1; const d = vsub(at(t).p, cur.p); J.push(d); } // per degree
-		// (JtJ + lam I) dv = -Jt e
-		const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], g = [0, 0, 0];
-		for (let r = 0; r < 3; r++) { g[r] = -vdot(J[r], e); for (let q = 0; q < 3; q++) A[r][q] = vdot(J[r], J[q]) + (r === q ? lam : 0); }
-		const det = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
-		if (Math.abs(det) < 1e-12) { lam *= 4; continue; }
-		const dv = [
-			(g[0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (g[1] * A[2][2] - A[1][2] * g[2]) + A[0][2] * (g[1] * A[2][1] - A[1][1] * g[2])) / det,
-			(A[0][0] * (g[1] * A[2][2] - A[1][2] * g[2]) - g[0] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * g[2] - g[1] * A[2][0])) / det,
-			(A[0][0] * (A[1][1] * g[2] - g[1] * A[2][1]) - A[0][1] * (A[1][0] * g[2] - g[1] * A[2][0]) + g[0] * (A[1][0] * A[2][1] - A[1][1] * A[2][0])) / det];
-		const m = Math.max(Math.abs(dv[0]), Math.abs(dv[1]), Math.abs(dv[2])), sc = m > 25 ? 25 / m : 1; // no leaps
-		const t = [v[0] + dv[0] * sc, v[1] + dv[1] * sc, clamp(v[2] + dv[2] * sc, 3, 150)];
-		const nx = at(t), ne = vsub(nx.p, target), nerr = vdot(ne, ne);
-		if (nerr < err) { v = t; cur = nx; e = ne; err = nerr; lam = Math.max(0.002, lam * 0.5); } else lam *= 4;
-		if (lam > 1e4) break;
-	}
-	return { v, le: cur.le, miss: Math.sqrt(err) };
+// The arm, solved outright. The point `off` on the forearm is to land on `target`.
+// How far the target is from the shoulder fixes the elbow's bend; the shoulder then
+// swings the arm onto it (x lifts it, y turns it). The shoulder's third angle, z, is
+// kept as given: it says how far the elbow is carried out to the side, which is the
+// arm's style, not its aim. One answer for one input, so nothing can hop.
+// ref: [x, y, z] the shoulder as drawn (or as it was); eyz: the forearm's twist.
+function solveArm(chest, hand, ref, off, target, eyz, was) {
+	eyz = eyz || [0, 0];
+	was = was || ref; // which of the two ways to take: the one nearer this (the arm on the frame before)
+	const ST = Core.STOCK, S = hand + "S", E = hand + "E";
+	const j = Core.rot(chest.r, ST[S][0]), sj = [chest.p[0] + j[0], chest.p[1] + j[1], chest.p[2] + j[2]];
+	const g = vsub(target, sj), cr = chest.r;
+	let v = [cr[0] * g[0] + cr[3] * g[1] + cr[6] * g[2], cr[1] * g[0] + cr[4] * g[1] + cr[7] * g[2], cr[2] * g[0] + cr[5] * g[1] + cr[8] * g[2]]; // in the chest's frame
+	const u = vsub(ST[E][0], ST[S][1]);
+	const tw = Core.jointRot(E, [0, eyz[0], eyz[1]]), f = Core.rot(tw, vsub(off, ST[E][1]));
+	// |u + Rx(e) f|^2 = uu + ff + 2 (K0 + P cos e + Q sin e)
+	const uu = vdot(u, u), ff = vdot(f, f), K0 = u[0] * f[0], Pc = u[1] * f[1] + u[2] * f[2], Qs = u[2] * f[1] - u[1] * f[2], H = Math.hypot(Pc, Qs), ph = Math.atan2(Qs, Pc);
+	const distAt = e => Math.sqrt(Math.max(0, uu + ff + 2 * (K0 + H * Math.cos(e / D - ph))));
+	const far = distAt(3), near = distAt(150);
+	let dist = Math.hypot(v[0], v[1], v[2]) || 1e-6, pulled = 0;
+	const to = clamp(dist, near + 0.005, far - 0.005);
+	if (to !== dist) { pulled = Math.abs(dist - to); v = [v[0] / dist * to, v[1] / dist * to, v[2] / dist * to]; dist = to; }
+	const k = clamp((dist * dist - uu - ff) / 2 - K0, -H, H) / H;
+	let e = (ph + Math.acos(k)) * D; // the bend between 3 and 150 degrees
+	if (e < 3 || e > 150) e = (ph - Math.acos(k)) * D;
+	e = clamp(e, 3, 150);
+	const fe = Core.rot(Core.jointRot(E, [e, 0, 0]), f), w = [u[0] + fe[0], u[1] + fe[1], u[2] + fe[2]];
+	const wrap = (x, r) => { while (x - r > 180) x -= 360; while (x - r < -180) x += 360; return x; };
+	const z = ref[2];
+	// there are two ways to swing the arm onto the target (lifted to the front and turned,
+	// or lifted over and turned the other way); the one nearer the arm as drawn is taken
+	const way = sign => {
+		let x = was[0], a = 0;
+		for (let it = 0; it < 6; it++) {
+			const c = z * (1 - clamp(Math.sin(x / D), 0, 1)) / D, cc = Math.cos(c), sc = Math.sin(c);
+			const w1 = [cc * w[0] - sc * w[1], sc * w[0] + cc * w[1], w[2]];
+			// Rx(x) w1 has height  cos x * w1y - sin x * w1z, which must be v's
+			const R = Math.hypot(w1[1], w1[2]) || 1e-6, phi = Math.atan2(w1[2], w1[1]), q = Math.acos(clamp(v[1] / R, -1, 1));
+			x = wrap((-phi + sign * q) * D, was[0]);
+			const cx = Math.cos(x / D), sx = Math.sin(x / D), r = [w1[0], cx * w1[1] - sx * w1[2], sx * w1[1] + cx * w1[2]];
+			a = (Math.atan2(v[0], v[2]) - Math.atan2(r[0], r[2])) * D;
+		}
+		const y = wrap(a + z * clamp(Math.sin(x / D), 0, 1), was[1]);
+		return { sh: [x, y, z], far: Math.abs(x - was[0]) + Math.abs(y - was[1]) };
+	};
+	// a way that does not land on the target is no answer; between two that do, the nearer
+	const land = o => { o.le = Core.link(Core.link(chest, S, o.sh), E, [e, eyz[0], eyz[1]]); const at = Core.rot(o.le.r, off); o.slip = Math.hypot(o.le.p[0] + at[0] - target[0], o.le.p[1] + at[1] - target[1], o.le.p[2] + at[2] - target[2]); return o; };
+	// Which way: the one nearer the arm as drawn (by the true angle between the shoulder
+	// rotations, not by their numbers), so every key keeps the drawn arm's way of
+	// reaching and the game can blend between keys. The way of the frame before is kept
+	// until the other is clearly nearer, so the arm does not flicker between the two.
+	const angleTo = R => o => { const M = Core.mul3(tr(R), Core.jointRot(S, o.sh)); return Math.acos(clamp((M[0] + M[4] + M[8] - 1) / 2, -1, 1)) * D; };
+	const toDrawn = angleTo(Core.jointRot(S, ref)), toWas = angleTo(Core.jointRot(S, was));
+	const turned = o => { o.far = toDrawn(o); o.step = toWas(o); return o; };
+	const w1 = turned(land(way(1))), w2 = turned(land(way(-1)));
+	if (was !== ref) { const kept = w1.step <= w2.step ? w1 : w2; kept.far -= 25; }
+	const nearer = w1.far <= w2.far ? w1 : w2, other = nearer === w1 ? w2 : w1;
+	const best = nearer.slip > 0.03 && other.slip < nearer.slip - 0.03 ? other : nearer;
+	return { s: best.sh, e, le: best.le, miss: best.slip + 0 * pulled };
 }
-// Holds a weapon at grip position gp with grip rotation gr (the blade along gr's Y).
-// p: a pose to write the arms into (its body joints are used as they are). hand: the
-// weapon hand. two: also put the other hand on the haft, between weapon.left[0] and
-// [1] studs from the grip. seed: { a, b } arm angles from the frame before.
-// Returns { miss (studs both hands are short by), strain (wrist bent past comfort, degrees), seed }.
-function hold(p, weapon, hand, gp, gr, two, seed) {
-	const parts = Core.solve(Object.assign({}, p, { free: true }), null), chest = parts.W;
+// The weapon hand. gp, gr: where the grip should be and how it is turned (the blade
+// along gr's Y). p: a pose to write the arm into; its body joints are used as they
+// are, and its arm as drawn says which way the arm is carried. prev: the wrist on the
+// frame before.
+function armMain(p, chest, hand, gp, gr, prev, keepRoll) {
 	const S = hand + "S", E = hand + "E", Wr = hand + "W", ST = Core.STOCK;
-	const wr = Core.mul3(gr, RX90);
+	const d = [gr[1], gr[4], gr[7]];
+	const eyz = [p[E][1] || 0, p[E][2] || 0]; // the drawn twist of the forearm is kept
+	const drawn = p[S].slice();
+	let wr = Core.mul3(gr, RX90);
+	// The weapon's place and direction are given; how the hand is turned about the
+	// weapon's own axis is not (the edge is set separately). It is turned to be as near
+	// as it can to the hand as drawn on this frame, so the arm stays the drawn arm.
+	// (keepRoll: the caller has chosen the turn itself.)
+	if (!keepRoll) {
+		const M = Core.link(Core.link(Core.link(chest, S, p[S]), E, p[E]), Wr, p[Wr]).r;
+		const N = Core.mul3(M, tr(wr));
+		const dNd = d[0] * (N[0] * d[0] + N[1] * d[1] + N[2] * d[2]) + d[1] * (N[3] * d[0] + N[4] * d[1] + N[5] * d[2]) + d[2] * (N[6] * d[0] + N[7] * d[1] + N[8] * d[2]);
+		const cc = N[0] + N[4] + N[8] - dNd, sc = -d[2] * N[1] + d[1] * N[2] + d[2] * N[3] - d[0] * N[5] - d[1] * N[6] + d[0] * N[7];
+		const phi = Math.atan2(sc, cc), cs = Math.cos(phi), sn = Math.sin(phi), v = 1 - cs;
+		wr = Core.mul3([cs + d[0] * d[0] * v, d[0] * d[1] * v - d[2] * sn, d[0] * d[2] * v + d[1] * sn,
+			d[1] * d[0] * v + d[2] * sn, cs + d[1] * d[1] * v, d[1] * d[2] * v - d[0] * sn,
+			d[2] * d[0] * v - d[1] * sn, d[2] * d[1] * v + d[0] * sn, cs + d[2] * d[2] * v], wr);
+	}
 	const q = Core.rot(wr, [0, -0.25, 0]), j1 = Core.rot(wr, ST[Wr][1]);
-	const pivot = [gp[0] - q[0] + j1[0], gp[1] - q[1] + j1[1], gp[2] - q[2] + j1[2]];
-	const a0 = seed && seed.a ? seed.a : [p[S][0], p[S][2], p[E][0]];
-	const A = reach(chest, hand, p[S][1], ST[Wr][0], pivot, a0);
+	const A = solveArm(chest, hand, drawn, ST[Wr][0], [gp[0] - q[0] + j1[0], gp[1] - q[1] + j1[1], gp[2] - q[2] + j1[2]], eyz, prev && prev.s);
 	const jr = Core.mul3(tr(A.le.r), wr); // the wrist's own rotation: Rx . Ry . Rz
 	// two sets of angles give the same rotation; take the one nearest the frame before
 	// (or the drawn wrist), each angle unwound so it never jumps a full turn
 	const b1 = Math.asin(clamp(jr[2], -1, 1));
-	const ref = seed && seed.w ? seed.w : p[Wr];
+	const ref = prev && prev.w ? prev.w : p[Wr];
 	const near = (x, r) => { while (x - r > 180) x -= 360; while (x - r < -180) x += 360; return x; };
 	const sets = [[Math.atan2(-jr[5], jr[8]) * D, b1 * D, Math.atan2(-jr[1], jr[0]) * D],
 		[Math.atan2(jr[5], -jr[8]) * D, 180 - b1 * D, Math.atan2(jr[1], -jr[0]) * D]]
 		.map(e => [near(e[0], ref[0]), near(e[1], ref[1]), near(e[2], ref[2])]);
 	const far = e => Math.abs(e[0] - ref[0]) + Math.abs(e[1] - ref[1]) + Math.abs(e[2] - ref[2]);
 	const we = far(sets[0]) <= far(sets[1]) ? sets[0] : sets[1];
-	const wa = we[0] / D, wb = we[1] / D, wc = we[2] / D;
-	p[S] = [A.v[0], p[S][1], A.v[1]]; p[E] = [A.v[2], 0, 0]; p[Wr] = we;
-	let miss = A.miss, b = null;
-	const fold = x => { x = Math.abs(x) % 360; return x > 180 ? 360 - x : x; };
-	const strain = Math.max(0, fold(wa * D) - 85) + Math.max(0, fold(wb * D) - 60) + Math.max(0, fold(wc * D) - 85);
-	if (two) {
-		const o = hand === "R" ? "L" : "R", OS = o + "S", OE = o + "E", OW = o + "W";
-		const up = [gr[1], gr[4], gr[7]];
-		const off = [ST[OW][0][0] - ST[OW][1][0], ST[OW][0][1] - ST[OW][1][1] - 0.25, ST[OW][0][2] - ST[OW][1][2]];
-		let b0 = seed && seed.b ? seed.b : [(p[OS] || [40, 0, 0])[0], (p[OS] || [0, 0, -10])[2], (p[OE] || [60])[0]];
-		let best = null;
-		// where on the haft: the place nearest the one used on the frame before that the hand can reach
-		const ts = seed && seed.t !== undefined ? [seed.t, seed.t - 0.2, seed.t + 0.2, seed.t - 0.5, seed.t + 0.5] : [0.5, 0.25, 0.75, 0, 1];
-		for (const t0 of ts) {
-			const t = clamp(t0, 0, 1), along = weapon.left[0] + (weapon.left[1] - weapon.left[0]) * t;
-			const B = reach(chest, o, 0, off, [gp[0] + up[0] * along, gp[1] + up[1] * along, gp[2] + up[2] * along], b0);
-			if (!best || B.miss < best.B.miss - 0.02) best = { B, t };
-			if (best.B.miss < 0.03) break;
-		}
-		p[OS] = [best.B.v[0], 0, best.B.v[1]]; p[OE] = [best.B.v[2], 0, 0]; p[OW] = [0, 0, 0]; p.free = true;
-		miss = Math.hypot(A.miss, best.B.miss); b = { b: best.B.v, t: best.t };
+	p[S] = A.s; p[E] = [A.e, eyz[0], eyz[1]]; p[Wr] = we;
+	return { miss: A.miss, w: we, s: A.s };
+}
+// The other hand of a two-handed weapon: on the haft at `spot`, the wrist turned so
+// the fingers close round it (less so the more the haft runs along the forearm).
+function armOff(p, chest, hand, spot, d, prev) {
+	const OS = hand + "S", OE = hand + "E", OW = hand + "W", ST = Core.STOCK;
+	const off = [ST[OW][0][0] - ST[OW][1][0], ST[OW][0][1] - ST[OW][1][1] - 0.25, ST[OW][0][2] - ST[OW][1][2]];
+	const ref = prev || (hand === "L" ? [50, 0, -15] : [50, 0, 15]); // an arm held easily in front, elbow a little out
+	let B = solveArm(chest, hand, ref, off, spot, null);
+	let lw = [0, 0, 0];
+	const handR = Core.link(B.le, OW, [0, 0, 0]).r;
+	const gy = Core.rot(Core.mul3(handR, tr(RX90)), [0, 1, 0]); // the hand's grip axis in the world
+	const sgn = vdot(gy, d) >= 0 ? 1 : -1, want = [d[0] * sgn, d[1] * sgn, d[2] * sgn];
+	const ang = Math.acos(clamp(vdot(gy, want), -1, 1)) * D;
+	const turn = ang * clamp((90 - ang) / 35, 0, 1);
+	if (turn > 0.5) {
+		const wr2 = Core.mul3(turnTo(gy, arc(gy, want, turn / ang)), handR);
+		const q2 = Core.rot(wr2, [0, -0.25, 0]), j2 = Core.rot(wr2, ST[OW][1]);
+		const B2 = solveArm(chest, hand, B.s, ST[OW][0], [spot[0] - q2[0] + j2[0], spot[1] - q2[1] + j2[1], spot[2] - q2[2] + j2[2]], null);
+		const jl = Core.mul3(tr(B2.le.r), wr2);
+		lw = [Math.atan2(-jl[5], jl[8]) * D, Math.asin(clamp(jl[2], -1, 1)) * D, Math.atan2(-jl[1], jl[0]) * D];
+		B = B2;
 	}
-	return { miss, strain, seed: Object.assign({ a: A.v, w: we }, b || {}) };
+	p[OS] = B.s; p[OE] = [B.e, 0, 0]; p[OW] = lw; p.free = true;
+	return { miss: B.miss, b: B.s };
 }
 const bodyCopy = pose => { const p = {}; for (const k in pose) p[k] = Array.isArray(pose[k]) ? pose[k].slice() : pose[k]; if (!p.N) p.N = [0, 0, 0]; return p; };
 const drawnGrip = (pose, weapon, hand) => Core.weaponAt(Core.solve(Object.assign({}, pose, { free: true }), weapon), hand, weapon, 0).g;
@@ -489,10 +586,6 @@ function search(v0, steps, fn, rounds) {
 	return v;
 }
 
-// Fits one frame. gp, gr: where the weapon should be. The weapon keeps its direction
-// exactly; its grip may shift by v[0..2] studs and the chest turn by v[3] degrees until
-// both hands hold it, no wrist is wrenched and the haft is clear of the body.
-// free: which of the shifts may be used, e.g. [1, 1, 1, 1].
 function liftOffFloor(pose, weapon, gp, gr) {
 	const ground = Core.groundOf(Core.solve(Object.assign({}, pose, { free: true }), null)) + 0.06;
 	for (let it = 0; it < 3; it++) {
@@ -509,101 +602,313 @@ function liftOffFloor(pose, weapon, gp, gr) {
 	}
 	return gr;
 }
-function fitFrame(pose, weapon, hand, gp, gr, two, state, free, shiftCost) {
-	let out = null;
-	gr = liftOffFloor(pose, weapon, gp, gr);
-	const w0 = pose.W[1], n0 = (pose.N || [0, 0, 0])[1];
-	const fn = v => {
-		const p = bodyCopy(pose);
-		p.W[1] = w0 + v[3]; p.N[1] = n0 - v[3]; // the head keeps looking where it looked
-		const h = hold(p, weapon, hand, [gp[0] + v[0], gp[1] + v[1], gp[2] + v[2]], gr, two, state.seed);
-		const parts = Core.solve(p, weapon);
-		const cost = 6 * h.miss * h.miss + (h.miss > 0.08 ? 0.03 : 0) + shiftCost * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + 0.0005 * v[3] * v[3]
-			+ 0.00008 * h.strain * h.strain + 0.5 * inBody(parts, hand, weapon);
-		out = { p, h, cost };
-		return cost;
-	};
-	let v = state.v ? state.v.slice() : [0, 0, 0, 0];
-	if (fn(v) > 0.006) {
-		const steps = [0.4 * free[0], 0.4 * free[1], 0.4 * free[2], 8 * free[3]];
-		v = search(v, steps.map(x => x || 1e-9), fn, 9);
+
+// ---- the weapon is animated in space, the arms follow ---------------------------
+// Between two key poses the weapon's axis swings on the shortest arc from one to the
+// other (a clean cutting plane), lagging the body the way the wrist does. Blending
+// joint angles instead can send the blade the long way round, through the back.
+function rotBetween(Ra, Rb, t) { // Ra turned t of the way to Rb
+	const M = Core.mul3(tr(Ra), Rb);
+	const ang = Math.acos(clamp((M[0] + M[4] + M[8] - 1) / 2, -1, 1));
+	if (ang < 1e-5) return Ra;
+	let ax;
+	if (Math.PI - ang > 1e-3) { const k = 2 * Math.sin(ang); ax = [(M[7] - M[5]) / k, (M[2] - M[6]) / k, (M[3] - M[1]) / k]; }
+	else { // half a turn: the axis is read from the diagonal
+		const x = Math.sqrt(Math.max(0, (M[0] + 1) / 2)), y = Math.sqrt(Math.max(0, (M[4] + 1) / 2)), z = Math.sqrt(Math.max(0, (M[8] + 1) / 2));
+		ax = x >= y && x >= z ? [x, (M[1] + M[3]) / (4 * x), (M[2] + M[6]) / (4 * x)] : y >= z ? [(M[1] + M[3]) / (4 * y), y, (M[5] + M[7]) / (4 * y)] : [(M[2] + M[6]) / (4 * z), (M[5] + M[7]) / (4 * z), z];
 	}
-	state.v = v; state.seed = out.h.seed;
-	return out.p;
+	const l = Math.hypot(ax[0], ax[1], ax[2]) || 1; ax = [ax[0] / l, ax[1] / l, ax[2] / l];
+	const a = ang * t, cs = Math.cos(a), sn = Math.sin(a), v = 1 - cs;
+	const R = [cs + ax[0] * ax[0] * v, ax[0] * ax[1] * v - ax[2] * sn, ax[0] * ax[2] * v + ax[1] * sn,
+		ax[1] * ax[0] * v + ax[2] * sn, cs + ax[1] * ax[1] * v, ax[1] * ax[2] * v - ax[0] * sn,
+		ax[2] * ax[0] * v - ax[1] * sn, ax[2] * ax[1] * v + ax[0] * sn, cs + ax[2] * ax[2] * v];
+	return Core.mul3(Ra, R);
+}
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+function arc(a, b, t) { // unit vector a swung t of the way to b
+	const ang = Math.acos(clamp(vdot(a, b), -1, 1));
+	if (ang < 1e-4) return a;
+	const s = Math.sin(ang), k0 = Math.sin((1 - t) * ang) / s, k1 = Math.sin(t * ang) / s;
+	return unit([a[0] * k0 + b[0] * k1, a[1] * k0 + b[1] * k1, a[2] * k0 + b[2] * k1]);
+}
+// Where the weapon should be on a frame: the hand where the blended arm puts it, the
+// axis on the arc between the two keys the frame lies between.
+function weaponTarget(at, weapon, hand) {
+	const g = drawnGrip(at.pose, weapon, hand), m = at.mix;
+	if (!m) return g;
+	const ga = drawnGrip(m.a, weapon, hand), gb = drawnGrip(m.b, weapon, hand);
+	// The hand goes from its place in one key to its place in the next round the shoulder,
+	// measured in the chest's own frame, so it is carried by the body as the body turns.
+	// If the short way would take it in across the body it goes out past the arm's own side.
+	const frame = pose => { const c = Core.solve(Object.assign({}, pose, { free: true }), null).W, j = Core.rot(c.r, Core.STOCK[hand + "S"][0]); return { c, sj: [c.p[0] + j[0], c.p[1] + j[1], c.p[2] + j[2]] }; };
+	const local = (pose, pt) => { const f = frame(pose), q = vsub(pt, f.sj), r = f.c.r; return [r[0] * q[0] + r[3] * q[1] + r[6] * q[2], r[1] * q[0] + r[4] * q[1] + r[7] * q[2], r[2] * q[0] + r[5] * q[1] + r[8] * q[2]]; };
+	{
+		const la = local(m.a, ga.p), lb = local(m.b, gb.p), ra = Math.hypot(la[0], la[1], la[2]) || 1e-6, rb = Math.hypot(lb[0], lb[1], lb[2]) || 1e-6;
+		const da = [la[0] / ra, la[1] / ra, la[2] / ra], db = [lb[0] / rb, lb[1] / rb, lb[2] / rb];
+		const oh = (m.o || 0) * 0.5, up = m.lin !== undefined ? 0.8 * m.t + 0.2 * m.lin : oh ? clamp((m.t - oh) / (1 - oh), 0, 1) : m.t; // the arm's share of the blend
+		// Three ways to go: round the shoulder (a swing), straight across (a short move in
+		// front of the chest), or round the shoulder by the arm's own side. The first that
+		// keeps the hand out of the trunk and off its own shoulder all the way is taken.
+		const sd = hand === "R" ? 1 : -1, via = unit([sd, -0.3, -0.3]);
+		const a1 = Math.acos(clamp(vdot(da, via), -1, 1)), a2 = Math.acos(clamp(vdot(via, db), -1, 1)), cutAt = a1 / Math.max(1e-6, a1 + a2);
+		const ways = [
+			x => { const dd = arc(da, db, x), l = ra + (rb - ra) * x; return [dd[0] * l, dd[1] * l, dd[2] * l]; },
+			x => [la[0] + (lb[0] - la[0]) * x, la[1] + (lb[1] - la[1]) * x, la[2] + (lb[2] - la[2]) * x],
+			x => { const dd = x < cutAt ? arc(da, via, x / Math.max(1e-6, cutAt)) : arc(via, db, (x - cutAt) / Math.max(1e-6, 1 - cutAt)), l = ra + (rb - ra) * x; return [dd[0] * l, dd[1] * l, dd[2] * l]; },
+		];
+		// each is marked on how much of it lies in the trunk or jammed against the shoulder,
+		// then on its length
+		const cost = way => {
+			let k = 0, far = 0, was = way(0);
+			for (let q = 1; q <= 10; q++) {
+				const l = way(q / 10), cx = l[0] + sd, cy = l[1] + 0.56, cz = l[2];
+				far += Math.hypot(l[0] - was[0], l[1] - was[1], l[2] - was[2]); was = l;
+				if (q === 10) break;
+				if (Math.abs(cx) < 1.0 && Math.abs(cz) < 0.55 && cy < 1.1 && cy > -1.5) k += 2; // in the trunk
+				else if (Math.hypot(l[0], l[1], l[2]) < 0.6) k++; // jammed against the shoulder
+			}
+			return k * 10 + far;
+		};
+		// a swing goes round the shoulder unless that is much the longer or the dirtier way
+		let pick = ways[0], least = cost(ways[0]) - 1.5;
+		for (const q of [1, 2]) { const b = cost(ways[q]); if (b < least) { least = b; pick = ways[q]; } }
+		const f = frame(at.pose), w = Core.rot(f.c.r, pick(up));
+		g.p = [f.sj[0] + w[0], f.sj[1] + w[1], f.sj[2] + w[2]];
+	}
+	// the weapon turns late, as the wrist does, but a blow of three or four frames still
+	// has to show its arc: in the strike the turn is spread over every frame of it
+	const o = (m.o || 0) * 0.35;
+	const u = m.lin !== undefined ? 0.6 * m.t + 0.4 * m.lin : o ? clamp((m.t - o) / (1 - o), 0, 1) : m.t;
+	const ua = [ga.r[1], ga.r[4], ga.r[7]], ub = [gb.r[1], gb.r[4], gb.r[7]];
+	const ang = Math.acos(clamp(vdot(ua, ub), -1, 1)) * D;
+	let d;
+	// Which way round is decided by the arm: mid-swing a weapon carries on the line of
+	// the arm, out from the chest through the hand. If the short way would point it back
+	// in at the body instead (a mace hanging behind the back does not swing down through
+	// the legs to come forward, it goes over the top), it goes round by the arm's line.
+	const mid = Core.blend(m.a, m.b, 0.5, 0), parts = Core.solve(Object.assign({}, mid, { free: true }), null);
+	const hp = Core.gripOf(parts, hand).p, via = unit([hp[0] - parts.W.p[0], hp[1] - parts.W.p[1] + 0.4, hp[2] - parts.W.p[2]]);
+	if (ang < 150 && (ang < 60 || vdot(arc(ua, ub, 0.5), via) > -0.1)) d = arc(ua, ub, u);
+	else {
+		const a1 = Math.acos(clamp(vdot(ua, via), -1, 1)), a2 = Math.acos(clamp(vdot(via, ub), -1, 1)), cut = a1 / Math.max(1e-6, a1 + a2);
+		d = u < cut ? arc(ua, via, u / Math.max(1e-6, cut)) : arc(via, ub, (u - cut) / Math.max(1e-6, 1 - cut));
+	}
+	const R = rotBetween(ga.r, gb.r, u);
+	return { p: g.p, r: Core.mul3(turnTo([R[1], R[4], R[7]], d), R) };
 }
 
-// Two hands on one weapon: the drawn pose says where the weapon is, and it stays there.
-function holdRow(row, weapon) {
-	const state = {}, memo = [];
-	return Core.bake(row, weapon, (pose, fr, pass) => {
-		if (pass === 1) return memo[fr];
-		const g = drawnGrip(pose, weapon, "R");
-		return (memo[fr] = fitFrame(pose, weapon, "R", g.p, g.r, true, state, [1, 1, 1, 1], 0.05));
-	});
+// A key pose part of the way from one key to another, made the same way: the body
+// blends, the weapon swings on its arc, and the weapon arm is set to hold it.
+function keyBetween(a, b, t, weapon, hands) {
+	const body = bodyCopy(Core.blend(a, b, t, 0));
+	for (const h of hands) {
+		const g = weaponTarget({ pose: body, mix: { a, b, t, o: 0 } }, weapon, h);
+		const chest = Core.solve(Object.assign({}, body, { free: true }), null).W;
+		armMain(body, chest, h, g.p, g.r, null);
+	}
+	delete body.free;
+	return body;
 }
 
-// Thrusts travel on a line. The line is the weapon's axis at contact, aimed straight
-// ahead (a drawn pitch within a few degrees of level is kept; a point-down stab keeps
-// its angle). On every frame the weapon lies along that line with the hand on it, at
-// the distance along it the drawn pose had: the chamber pulls straight back, the
-// strike goes straight out, the recovery comes straight home. With two hands the line
-// is first moved to where both hands can hold it at contact, and the rear hand may
-// stop short along it.
-function thrustRow(row, weapon) {
-	const h = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
+// Keeps a weapon, and the hand on it, out of the body. The trunk is taken as an
+// upright oval column in the chest's own frame (wider than it is deep, hips to
+// shoulders), the head as a ball. Returns how far, and which way, the weapon has to
+// move to clear them: sideways out of the trunk, straight away from the head (so a
+// hand that would be inside the head goes over it).
+function clearOfBody(parts, gp, d, weapon, side) {
+	const c = parts.W, HX = 1.08, HZ = 0.62, hd = parts.N.p, HR = 0.74;
+	const loc = v => { const q = vsub(v, c.p); return [c.r[0] * q[0] + c.r[3] * q[1] + c.r[6] * q[2], c.r[1] * q[0] + c.r[4] * q[1] + c.r[7] * q[2], c.r[2] * q[0] + c.r[5] * q[1] + c.r[8] * q[2]]; };
+	// every point that is inside pushes its own way, weighted by how deep it is: the
+	// answer changes smoothly as the weapon moves, it does not switch from point to point
+	let worst = 0, sum = [0, 0, 0], wt = 0;
+	const add = (pen, v) => { if (pen <= 0) return; worst = Math.max(worst, pen); sum[0] += v[0] * pen; sum[1] += v[1] * pen; sum[2] += v[2] * pen; wt += pen; };
+	for (const seg of [[0, 0], [-weapon.butt, -0.55], [0.55, weapon.reach]]) {
+		const fist = seg[0] === 0 && seg[1] === 0 ? 0.12 : 0; // the hand is thicker than the haft
+		if (!fist && seg[1] <= seg[0]) continue;
+		for (let i = 0; i <= (fist ? 0 : 8); i++) {
+			const t = seg[0] + (seg[1] - seg[0]) * i / 8;
+			const pt = [gp[0] + d[0] * t, gp[1] + d[1] * t, gp[2] + d[2] * t];
+			// the head
+			const hv = vsub(pt, hd), hl = Math.hypot(hv[0], hv[1], hv[2]), hpen = HR + fist - hl;
+			if (hpen > 0) {
+				const up = hl < 0.1 ? [0, 1, 0] : [hv[0] / hl, hv[1] / hl, hv[2] / hl];
+				add(hpen, [up[0] * hpen, up[1] * hpen, up[2] * hpen]);
+			}
+			// the trunk; the column fades out over its ends, so the push fades in instead of switching on
+			const q = loc(pt);
+			const fade = clamp((q[1] + 2.4) / 0.5, 0, 1) * clamp((1.15 - q[1]) / 0.4, 0, 1);
+			if (fade <= 0) continue;
+			let x = q[0] / (HX + fist), z = q[2] / (HZ + fist);
+			const r = Math.hypot(x, z), pen = (1 - r) * fade;
+			if (pen > 0) {
+				// straight out from the column; near dead centre, leaning out to the weapon hand's side and forward
+				const k = clamp(1 - r / 0.3, 0, 1); x += side * 0.25 * k; z -= 0.12 * k;
+				const l = Math.hypot(x, z) || 1;
+				add(pen, Core.rot(c.r, [x / l * (HX + fist) * pen, 0, z / l * (HZ + fist) * pen]));
+			}
+		}
+	}
+	return { pen: worst, push: wt ? [sum[0] / wt, sum[1] / wt, sum[2] / wt] : sum };
+}
+// Fits one frame: the weapon is wanted at gp, turned gr. It is moved only as far as
+// it must be: out of the trunk, to within the weapon arm's reach, and (two hands) to
+// where the other hand can reach the haft. Every step is a plain projection, the same
+// for the same input, so a smooth course in gives a smooth course out.
+// opt.line: a thrust's direction; on it the weapon may only slide along the line.
+function fitFrame(pose, weapon, hand, gp, gr, two, state, opt) {
+	opt = opt || {};
+	const p = bodyCopy(pose), other = hand === "R" ? "L" : "R", side = hand === "R" ? 1 : -1, ST = Core.STOCK, line = opt.line, REACH = 1.74;
+	const w0 = p.W[1], n0 = p.N[1];
+	let parts, chest, sj, so;
+	const body = yaw => { // the chest turned by yaw from where it was drawn; the head keeps looking where it looked
+		p.W[1] = w0 + yaw; p.N[1] = n0 - yaw;
+		parts = Core.solve(Object.assign({}, p, { free: true }), null); chest = parts.W;
+		const joint = h => { const j = Core.rot(chest.r, ST[h + "S"][0]); return [chest.p[0] + j[0], chest.p[1] + j[1], chest.p[2] + j[2]]; };
+		sj = joint(hand); so = joint(other);
+	};
+	body(0);
+	gr = liftOffFloor(p, weapon, gp, gr);
+	const d = [gr[1], gr[4], gr[7]];
+	gp = gp.slice();
+	const move = (v, k) => { // along the line only, if there is one
+		if (line) { const al = vdot(v, line); v = [line[0] * al, line[1] * al, line[2] * al]; }
+		gp[0] += v[0] * k; gp[1] += v[1] * k; gp[2] += v[2] * k;
+	};
+	// where on the haft the other hand goes: a place it reaches with the elbow easy (an
+	// arm's comfortable length from its shoulder, not jammed against it), and near where
+	// it held on the frame before, so the hand slides along the haft and never hops
+	const haft = () => {
+		const lo = weapon.left[0], hi = weapon.left[1];
+		let best = null;
+		for (let i = 0; i <= 24; i++) {
+			const t = lo + (hi - lo) * i / 24, q = [gp[0] + d[0] * t, gp[1] + d[1] * t, gp[2] + d[2] * t];
+			const dist = Math.hypot(q[0] - so[0], q[1] - so[1], q[2] - so[2]);
+			const over = Math.max(0, dist - REACH), cost = (dist - 1.25) ** 2 + 30 * over * over + (state.t !== undefined ? 0.5 * (t - state.t) ** 2 : 0);
+			if (!best || cost < best.cost) best = { t, p: q, cost, dist };
+		}
+		return best;
+	};
+	const offDist = () => haft().dist;
+	let yaw = 0;
+	for (let round = 0; round < 14; round++) {
+		if (two) {
+			// The other hand must reach the haft. The chest turns toward it first (up to 40
+			// degrees), as a body does to get both hands on a weapon held out to one side.
+			const far = offDist() - REACH;
+			if (far > 0 && Math.abs(yaw) < 40) {
+				body(yaw + 2); const up = offDist(); body(yaw - 2); const dn = offDist();
+				const g = (up - dn) / 4; // studs per degree
+				yaw = clamp(yaw - clamp(far * g / (g * g + 0.00004), -10, 10), -40, 40);
+				body(yaw);
+			}
+		}
+		if (!line) {
+			const c = clearOfBody(parts, gp, d, weapon, side); // out of the body
+			if (c.pen > 0) move(c.push, 0.8);
+			const v = vsub(gp, sj), dist = Math.hypot(v[0], v[1], v[2]) || 1e-6; // within the weapon arm's reach, and not jammed against its shoulder
+			if (dist > 1.75) move([-v[0] / dist, -v[1] / dist, -v[2] / dist], dist - 1.75);
+			else if (dist < 0.8) move([v[0] / dist, v[1] / dist, v[2] / dist], 0.8 - dist);
+		}
+		if (two) {
+			// What the turn could not do: the weapon comes toward that hand's shoulder, by
+			// the least it has to (the nearest place on the haft's grip is brought into reach).
+			const h = haft().p, v = vsub(so, h), dist = Math.hypot(v[0], v[1], v[2]) || 1e-6;
+			if (dist > REACH) move([v[0] / dist, v[1] / dist, v[2] / dist], (dist - REACH) * (line ? 1.5 : 1));
+		}
+	}
+	let A = armMain(p, chest, hand, gp, gr, state.main, opt.keepRoll);
+	// on a thrust's line a hand that cannot reach its place slides along the line to where it can
+	for (let k = 0; line && k < 6 && A.miss > 0.02; k++) {
+		// toward the place on the line nearest the shoulder, never past it
+		const foot = vdot(vsub(sj, gp), line), sl = Math.sign(foot) * Math.min(Math.abs(foot), A.miss * 1.4);
+		if (Math.abs(sl) < 0.01) break;
+		gp = [gp[0] + line[0] * sl, gp[1] + line[1] * sl, gp[2] + line[2] * sl];
+		Object.assign(p, { [hand + "S"]: pose[hand + "S"].slice(), [hand + "E"]: pose[hand + "E"].slice(), [hand + "W"]: pose[hand + "W"].slice() });
+		A = armMain(p, chest, hand, gp, gr, state.main, opt.keepRoll);
+	}
+	state.main = { w: A.w, s: A.s };
+	if (two) {
+		gp = drawnGrip(p, weapon, hand).p; // the haft is where the weapon hand really is
+		const at = haft();
+		const B = armOff(p, chest, other, at.p, d, state.off);
+		state.off = B.b; state.t = at.t;
+	}
+	return p;
+}
+
+// Every weapon row: the weapon is placed, then the arms are solved to hold it.
+// A thrust travels on a line: the weapon's axis at contact, aimed straight ahead (a
+// drawn pitch within a few degrees of level is kept; a point-down stab keeps its
+// angle). The chamber pulls straight back along it, the strike goes straight out, the
+// recovery comes straight home, and only then does the weapon leave the line.
+function weaponRow(row, weapon) {
+	const main = row.hand === "L" ? "L" : "R", two = weapon.hands === 2;
+	const hands = weapon.hands === "dual" ? ["R", "L"] : [main];
 	const [a, b, c] = row.f;
 	const snap = Math.min(4, Math.max(2, Math.round(a * 0.3))), windEnd = (a - snap) * 0.6, f1 = c * 0.38;
-	const raw = fr => Core.poseAt(row, fr);
-	const rc = raw(a), gc = drawnGrip(rc.pose, weapon, h), upc = [gc.r[1], gc.r[4], gc.r[7]];
-	const drawnPitch = Math.asin(clamp(upc[1], -1, 1)) * D;
-	const pitch = (drawnPitch < -12 ? drawnPitch : clamp(drawnPitch, -6, 4)) / D;
-	const dir = [0, Math.sin(pitch), -Math.cos(pitch)];
-	const onLine = gr => Core.mul3(turnTo([gr[1], gr[4], gr[7]], dir), gr); // the grip turned the least it takes to lie on the line
-	// contact first: it fixes the line
-	const st0 = {};
-	const pc = fitFrame(rc.pose, weapon, h, gc.p, onLine(gc.r), two, st0, two ? [1, 1, 1, 1] : [0, 0, 0, 0], 0.04);
-	const g0 = drawnGrip(pc, weapon, h).p, anchor = [g0[0], g0[1], g0[2] - rc.step]; // world: the body has stepped
-	const state = {}, memo = [];
-	// along the line only (v[0] sideways and v[1] up are closed), plus the chest
-	const slide = two ? [0, 0, 1, 1] : [0, 0, 1, 0];
-	return Core.bake(row, weapon, (pose, fr, pass) => {
-		if (pass === 1) return memo[fr];
-		const r = fr - a - b, u = fr / windEnd;
-		const w = fr < windEnd ? u * u * (3 - 2 * u) : r < f1 ? 1 : 1 - Math.min(1, (r - f1) / Math.max(1, (c - f1) * 0.8));
-		const g = drawnGrip(pose, weapon, h), up = [g.r[1], g.r[4], g.r[7]];
-		if (w <= 0.001) return (memo[fr] = two ? fitFrame(pose, weapon, h, g.p, g.r, true, state, [1, 1, 1, 1], 0.05) : pose);
-		const st = raw(fr).step, org = [anchor[0], anchor[1], anchor[2] + st];
-		const along = vdot(vsub(g.p, org), dir);
-		const on = [org[0] + dir[0] * along, org[1] + dir[1] * along, org[2] + dir[2] * along];
-		// easing on and off the line: the hand and the weapon's direction are blended toward it
-		const mid = [g.p[0] + (on[0] - g.p[0]) * w, g.p[1] + (on[1] - g.p[1]) * w, g.p[2] + (on[2] - g.p[2]) * w];
-		let d = [up[0] + (dir[0] - up[0]) * w, up[1] + (dir[1] - up[1]) * w, up[2] + (dir[2] - up[2]) * w];
-		const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
-		const gr = Core.mul3(turnTo(up, d), g.r);
-		// on the line the hand may only slide along it; while easing on or off it is free
-		return (memo[fr] = fitFrame(pose, weapon, h, mid, gr, two, state, w >= 0.999 ? slide : (two ? [1, 1, 1, 1] : [0, 0, 0, 0]), 0.05));
-	});
+	const thrust = row.kind === "thrust";
+	let dir = null, anchor = null, chamberOnLine = false;
+	if (thrust) {
+		const rc = Core.poseAt(row, a), gc = drawnGrip(rc.pose, weapon, main), upc = [gc.r[1], gc.r[4], gc.r[7]];
+		const drawnPitch = Math.asin(clamp(upc[1], -1, 1)) * D;
+		const pitch = (drawnPitch < -12 ? drawnPitch : clamp(drawnPitch, -6, 4)) / D;
+		// a shaft carried at the flank is aimed in at the centre line, where the target is
+		const inward = two && weapon.left[1] - weapon.left[0] > 1.2 ? -(gc.p[0] - Core.solve(Object.assign({}, rc.pose, { free: true }), null).W.p[0]) / (weapon.reach + 1) : 0;
+		dir = unit([inward * Math.cos(pitch), Math.sin(pitch), -Math.cos(pitch)]);
+		// contact first: it fixes where the line runs
+		const gx = gc.p[0];
+		const pc = fitFrame(rc.pose, weapon, main, [gx, gc.p[1], gc.p[2]], Core.mul3(turnTo(upc, dir), gc.r), two, {});
+		const g0 = drawnGrip(pc, weapon, main).p;
+		// in the world: the body has stepped, and it stands on the ground however it is crouched
+		anchor = [g0[0], g0[1] - Core.groundOf(Core.solve(Object.assign({}, pc, { free: true }), null)), g0[2] - rc.step];
+		// Two kinds of chamber. Drawn close beside the line (a hilt at the hip): the hand
+		// keeps its drawn place and only the point is laid on the line. Drawn far from it
+		// (a stab cocked beside the head): the whole weapon is brought onto the line in the
+		// wind-up and driven straight down it.
+		const ra = Core.poseAt(row, Math.round(windEnd)), ga = drawnGrip(ra.pose, weapon, main).p;
+		const org = [anchor[0], anchor[1] + Core.groundOf(Core.solve(Object.assign({}, ra.pose, { free: true }), null)), anchor[2] + ra.step];
+		const v = vsub(ga, org), al = vdot(v, dir);
+		chamberOnLine = Math.hypot(v[0] - dir[0] * al, v[1] - dir[1] * al, v[2] - dir[2] * al) > 0.8;
+	}
+	const states = { R: {}, L: {} }, memo = [], n = a + b + c;
+	for (let fr = 0; fr < n; fr++) {
+		const at = Core.poseAt(row, fr), r = fr - a - b;
+		let p = at.pose;
+		for (const h of hands) {
+			const g = weaponTarget(Object.assign({}, at, { pose: p }), weapon, h);
+			let gp = g.p, gr = g.r, opt = null;
+			if (thrust && h === main) {
+				const u = fr / windEnd;
+				const w = fr < windEnd ? u * u * (3 - 2 * u) : r < f1 ? 1 : 1 - Math.min(1, (r - f1) / Math.max(1, (c - f1) * 0.8));
+				if (w > 0.001) {
+					const up = [gr[1], gr[4], gr[7]], org = [anchor[0], anchor[1] + Core.groundOf(Core.solve(Object.assign({}, p, { free: true }), null)), anchor[2] + at.step];
+					const along = vdot(vsub(gp, org), dir);
+					const on = [org[0] + dir[0] * along, org[1] + dir[1] * along, org[2] + dir[2] * along];
+					// The point goes onto the line first and stays there: through the wind-up the
+					// hand keeps its drawn place (the chamber at the hip is the pose the game is
+					// given) and the weapon is turned about the hand until its point is on the
+					// line. The hand itself joins the line as the blow goes out, and from contact
+					// until the weapon is drawn back it may only slide along it.
+					const s0 = a - snap, hu = clamp((fr - s0) / Math.max(1, a - s0), 0, 1);
+					const wh = chamberOnLine ? w : fr < a ? hu * hu * (3 - 2 * hu) : w, eh = wh * wh * (3 - 2 * wh), e = w * w * (3 - 2 * w);
+					gp = [gp[0] + (on[0] - gp[0]) * eh, gp[1] + (on[1] - gp[1]) * eh, gp[2] + (on[2] - gp[2]) * eh];
+					const off = vsub(gp, on), perp = Math.hypot(off[0], off[1], off[2]), ahead = along + Math.sqrt(Math.max(0.01, weapon.reach * weapon.reach - perp * perp));
+					const toPoint = chamberOnLine ? dir : unit(vsub([org[0] + dir[0] * ahead, org[1] + dir[1] * ahead, org[2] + dir[2] * ahead], gp));
+					gr = Core.mul3(turnTo(up, arc(up, toPoint, e)), gr);
+					if (wh >= 0.999) opt = { line: dir }; // on the line the hand may only slide along it
+				}
+			}
+			p = fitFrame(p, weapon, h, gp, gr, two, states[h], opt);
+		}
+		memo[fr] = p;
+	}
+	return Core.bake(row, weapon, (pose, fr) => memo[fr]);
 }
 function bakeRow(row, weapon) {
-	if (row.kind === "thrust" && row.f && weapon.kind !== "fist") return thrustRow(row, weapon);
-	if (weapon.hands !== 2) {
-		// one hand (or one in each): the pose is used as drawn, unless the weapon would
-		// go under the floor; then it is tipped up about the hand
-		if (weapon.kind === "fist" || !row.f) return Core.bake(row, weapon);
-		const memo = [], hands = weapon.hands === "dual" ? ["R", "L"] : [row.hand === "L" ? "L" : "R"];
-		return Core.bake(row, weapon, (pose, fr, pass) => {
-			if (pass === 1) return memo[fr];
-			let p = pose;
-			for (const h of hands) {
-				const g = drawnGrip(p, weapon, h), gr = liftOffFloor(p, weapon, g.p, g.r);
-				if (gr !== g.r) { const q = bodyCopy(p); hold(q, weapon, h, g.p, gr, false, { w: p[h + "W"] }); p = q; }
-			}
-			return (memo[fr] = p);
-		});
-	}
-	return holdRow(row, weapon);
+	if (weapon.kind === "fist" || !row.f) return Core.bake(row, weapon);
+	return weaponRow(row, weapon);
 }
 const sheets = DEFS.map(sheet);
 const ONLY = (process.env.SHEETS || "").split(",").filter(Boolean);
 for (const sh of sheets) if (!ONLY.length || ONLY.includes(sh.id)) for (const row of sh.rows) row.frames = bakeRow(row, sh.weapon);
-module.exports = { sheets, P, LEGS, mirror };
+module.exports = { sheets, P, LEGS, mirror, _dbg: { fitFrame, clearOfBody, weaponTarget, drawnGrip, inBody } };

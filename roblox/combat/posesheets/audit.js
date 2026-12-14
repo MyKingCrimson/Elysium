@@ -58,9 +58,11 @@ for (const sh of sheets) {
 			for (const k in LIMITS) { const x = (f.pose[k] || [0])[0]; const over = Math.max(LIMITS[k][0] - x, x - LIMITS[k][1]); if (over > limit) { limit = over; limitAt = k + " " + x.toFixed(0) + " f" + fr; } }
 			if (prev) for (const k of Core.KEYS) {
 				const p0 = prev[k] || [0, 0, 0], p1 = f.pose[k] || [0, 0, 0];
-				const fold = x => { x = Math.abs(x) % 360; return x > 180 ? 360 - x : x; };
-				const d = Math.max(fold(p1[0] - p0[0]), fold(p1[1] - p0[1]), fold(p1[2] - p0[2]));
-				const fast = fr >= strike && fr <= a + 1;
+				// compared as rotations: angles far apart can be nearly the same pose
+				const r0 = Core.jointRot(k, p0), r1 = Core.jointRot(k, p1);
+				let trc = 0; for (let i = 0; i < 9; i++) trc += r0[i] * r1[i];
+				const d = deg(Math.acos(Math.max(-1, Math.min(1, (trc - 1) / 2))));
+				const fast = (fr >= strike && fr <= a + 1) || (strike * 0.6 < 6 && fr <= strike * 0.6 + 1); // a wind-up of a few frames is as quick as a blow
 				const score = d / (fast ? 95 : 30);
 				if (score > pop) { pop = score; popAt = k + " " + d.toFixed(0) + "° f" + fr + (fast ? " (strike)" : ""); }
 			}

@@ -153,24 +153,25 @@ const PoseCore = (() => {
 		const [a, b, c] = row.f;
 		const start = row.start || k.ready, snap = Math.min(4, Math.max(2, Math.round(a * 0.3)));
 		const windEnd = (a - snap) * 0.6;
-		let pose, phase, step = 0;
+		let pose, phase, step = 0, mix;
 		const move = row.move || 0;
-		if (fr < windEnd) { const u = fr / windEnd; pose = blend(start, k.anticipation, 0.5 * easeOut(u) + 0.5 * u * u * (3 - 2 * u), 0.25); phase = "anticipation"; } // quick into the wind-up, but not a snap
+		const bl = (p, q, t, o) => { mix = { a: p, b: q, t, o }; return blend(p, q, t, o); }; // the last blend made is the frame's
+		if (fr < windEnd) { const u = fr / windEnd; pose = bl(start, k.anticipation, 0.5 * easeOut(u) + 0.5 * u * u * (3 - 2 * u), 0.25); phase = "anticipation"; } // quick into the wind-up, but not a snap
 		else if (fr < a - snap) { // moving hold: the wind-up keeps creeping, never frozen
 			const u = (fr - windEnd) / Math.max(1, a - snap - windEnd);
-			pose = blend(start, k.anticipation, 1 + 0.06 * u, 0); phase = "anticipation";
+			pose = bl(start, k.anticipation, 1 + 0.06 * u, 0); phase = "anticipation";
 		} else if (fr < a) { // the strike: slow out of the wind-up, fastest two thirds through
 			const u = (fr - (a - snap)) / snap;
-			pose = blend(blend(start, k.anticipation, 1.06, 0), k.contact, easeIn(u) * 0.97 + u * 0.03, 0.45); phase = "strike"; step = move * easeIn(u);
+			pose = bl(blend(start, k.anticipation, 1.06, 0), k.contact, easeIn(u) * 0.97 + u * 0.03, 0.45); mix.lin = u; phase = "strike"; step = move * easeIn(u);
 		} else if (fr < a + b) { // contact held, drifting a little toward the follow-through
 			const u = (fr - a) / b;
-			pose = blend(k.contact, k.follow, 0.22 * u, 0); phase = "strike"; step = move;
+			pose = bl(k.contact, k.follow, 0.22 * u, 0); phase = "strike"; step = move;
 		} else {
 			const r = fr - a - b, f1 = c * 0.38; step = move;
-			if (r < f1) { pose = blend(blend(k.contact, k.follow, 0.22, 0), k.follow, easeOut(r / f1), 0.3); phase = "recovery"; }
-			else { pose = blend(k.follow, k.recovery, easeIO(clamp((r - f1) / (c - f1), 0, 1)), 0.2); phase = "recovery"; }
+			if (r < f1) { pose = bl(blend(k.contact, k.follow, 0.22, 0), k.follow, easeOut(r / f1), 0.3); phase = "recovery"; }
+			else { { const u = clamp((r - f1) / (c - f1), 0, 1); pose = bl(k.follow, k.recovery, u * u * (3 - 2 * u), 0.2); } phase = "recovery"; }
 		}
-		return { pose, phase, step };
+		return { pose, phase, step, mix };
 	}
 	// Rows without frame data (guards, parries, dodges): each key eased into and held.
 	function sequenceAt(row, fr) {
@@ -327,6 +328,6 @@ const PoseCore = (() => {
 		return row.keys.map(k => m[k.role]);
 	}
 
-	return { solve, figure, bake, draw, keyFrames, poseAt, lengthOf, blend, weaponAt, gripOf, groundOf, rot, link, mul3, STOCK, BOX, HUE, KEYS };
+	return { solve, figure, bake, draw, keyFrames, poseAt, lengthOf, blend, weaponAt, gripOf, groundOf, rot, link, jointRot, mul3, STOCK, BOX, HUE, KEYS };
 })();
 if (typeof module !== "undefined") module.exports = PoseCore;
