@@ -23,7 +23,15 @@
 --   * Cost control: chunks near you animate every frame, mid-range chunks every
 --     other frame, far chunks hold still at their rest lean. Blade count, range
 --     and animation range follow Roblox's graphics quality (Low/Medium/High),
---     or GrassSystem.setQuality(name).
+--     or GrassSystem.setQuality(name). The player's "Quality" attribute
+--     (0..3, written by QualityService and the Graphics setting) wins when set.
+--   * Wake: a moving character pushes blades ahead of and beside it further
+--     than a standing one, and released blades spring back with a small
+--     overshoot instead of easing straight up.
+--   * Impulses: GrassSystem.impulse(position, radius, strength, seconds) sends
+--     one ring of bent grass outward (spell bursts, landings, heavy hits).
+--   * Motes: a single capped emitter of drifting glow motes follows the player
+--     over grass, more of them at dusk and night. Off at the lowest quality.
 --
 -- Tuning lives in CFG and QUALITY below. GrassSystem.stats() returns the
 -- live blade count and the average milliseconds per frame.
@@ -53,7 +61,27 @@ local CFG = {
 	PushRadius = 3.6, -- studs around a character's feet that part the grass
 	PushAngle = 72, -- degrees a blade folds right under a foot
 	PushIn = 20, -- fold speed (higher = snappier)
-	PushOut = 1.9, -- spring-back speed (lower = longer trail)
+	SpringHz = 0.75, -- spring-back: swings per second of a released blade
+	SpringDamping = 0.5, -- 1 = no overshoot, lower = more wobble after release
+	SpringOvershoot = 0.4, -- furthest a blade may swing past upright (share of PushAngle)
+	PushSpeedFull = 26, -- studs/s at which a mover pushes its widest wake
+	PushSpeedGrow = 0.45, -- wake radius gained at that speed (share of PushRadius)
+	WakeBias = 0.55, -- at that speed, how much blades fold along the travel direction instead of straight away
+	MaxImpulses = 8, -- live impulse rings (the oldest is dropped)
+	ImpulseBand = 0.35, -- width of an impulse ring's bent band (share of its radius, at least 2 studs)
+	LushScale = 0.03, -- size of the tall-grass patches (smaller = bigger patches)
+	LushHeight = 0.45, -- extra blade height in the middle of a lush patch (share)
+	LushWidth = 0.5, -- extra blade width there (share)
+	Motes = {
+		Texture = "", -- own glow-dot image once uploaded; empty = Roblox's built-in sparkle
+		Box = Vector3.new(56, 5, 56), -- volume around the player the motes appear in
+		Rate = { [0] = 0, 2, 4, 7 }, -- motes per second by quality level, at night over full grass
+		DayShare = 0.3, -- share of that rate in daylight (pollen instead of fireflies)
+		MinBlades = 300, -- fewer live blades than this: not a meadow, no motes
+		Lifetime = NumberRange.new(4, 7),
+		Size = 0.16,
+		Follow = 6, -- studs the player moves before the emitter is re-centred
+	},
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
 	WindFull = 16, -- workspace.GlobalWind speed (studs/s) that counts as a full wind
 	WindMax = 2.0, -- strongest wind multiplier (storms bend the grass far over)
@@ -73,6 +101,7 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 local QUALITY = {
+	Lowest = { Radius = 56, Blades = 34, Anim = 14, Anim2 = 22 },
 	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30 },
 	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42 },
 	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54 },
@@ -100,6 +129,12 @@ local started = false
 local frame = 0
 local stepTimes, stepCount = 0, 0
 local lastStats = { blades = 0, chunks = 0, ms = 0 }
+local impulses = {} -- live impulse rings: { x, y, z, r, t0, dur, f }
+local level = 2 -- quality level 0..3 (motes read it)
+local LEVEL_NAMES = { [0] = "Lowest", "Low", "Medium", "High" }
+local LEVEL_OF = { Lowest = 0, Low = 1, Medium = 2, High = 3 }
+local moteAnchor, moteEmitter
+local moteAt = Vector3.zero
 
 local function key(cx, cz)
 	return cx .. "," .. cz
@@ -216,6 +251,10 @@ local function growChunk(cx, cz, topY)
 		local shade = 0.86 + rng:NextNumber() * 0.26
 		local warm = rng:NextNumber()
 		local flowerRoll = rng:NextNumber()
+		-- tall-grass patches: smooth noise over the world, so they keep their place
+		local lush = math.clamp(math.noise(x * CFG.LushScale, z * CFG.LushScale, 9.1) * 1.4 + 0.5, 0, 1)
+		h *= 1 + CFG.LushHeight * lush
+		w *= 1 + CFG.LushWidth * lush
 		local flowerColor = Theme.worldTone(CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)])
 		local pos, solid, ground = groundAt(x, z, topY)
 		anyGround = anyGround or solid
@@ -236,6 +275,7 @@ local function growChunk(cx, cz, topY)
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
 				push = 0,
+				pushV = 0,
 				pushX = 0,
 				pushZ = 0,
 			}
@@ -353,7 +393,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 		p.Color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 		b.lift = CFrame.new(0, h / 2, 0)
 		b.part = p
-		b.push, b.pushX, b.pushZ = 0, 0, 0
+		b.push, b.pushV, b.pushX, b.pushZ = 0, 0, 0, 0
 		parts[i] = p
 		cfs[i] = restCFrame(b, ws, wx, wz)
 	end
@@ -429,8 +469,15 @@ local function gatherPushers(center, range)
 			if (Vector3.new(p.X - center.X, 0, p.Z - center.Z)).Magnitude < range then
 				-- feet, not hips: a character's root sits ~3 studs up
 				local size = root.Size
-				local r = CFG.PushRadius * math.clamp(max(size.X, size.Z) / 2, 1, 3)
-				table.insert(pushers, { x = p.X, y = p.Y - size.Y / 2 - 2, z = p.Z, r = r })
+				local v = root.AssemblyLinearVelocity
+				local speed = sqrt(v.X * v.X + v.Z * v.Z)
+				local sp = math.min(speed / CFG.PushSpeedFull, 1)
+				local r = CFG.PushRadius * math.clamp(max(size.X, size.Z) / 2, 1, 3) * (1 + CFG.PushSpeedGrow * sp)
+				local ps = { x = p.X, y = p.Y - size.Y / 2 - 2, z = p.Z, r = r, bias = 0, vx = 0, vz = 0 }
+				if speed > 1 then
+					ps.bias, ps.vx, ps.vz = CFG.WakeBias * sp, v.X / speed, v.Z / speed
+				end
+				table.insert(pushers, ps)
 			end
 		end
 	end
@@ -439,6 +486,19 @@ local function gatherPushers(center, range)
 		add(c and c:FindFirstChild("HumanoidRootPart"))
 	end
 	for _, r in ipairs(extraRoots) do add(r) end
+	-- impulse rings: a band of bent grass that travels outward and fades
+	local now = os.clock()
+	for i = #impulses, 1, -1 do
+		local im = impulses[i]
+		local u = (now - im.t0) / im.dur
+		if u >= 1 then
+			table.remove(impulses, i)
+		else
+			local front = im.r * (1 - (1 - u) * (1 - u)) -- fast at first, slowing
+			local band = max(2, im.r * CFG.ImpulseBand)
+			table.insert(pushers, { x = im.x, y = im.y, z = im.z, r = front + band, ring = front, band = band, f = im.f * (1 - u) })
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -453,6 +513,85 @@ local function centre()
 	if typeof(focus) == "Vector3" then return focus end
 	local cam = workspace.CurrentCamera
 	return cam and cam.CFrame.Position or Vector3.zero
+end
+
+---------------------------------------------------------------------------
+-- Motes: one emitter that follows the player over grass
+---------------------------------------------------------------------------
+local WorldTime
+local function nightShare()
+	if WorldTime == nil then
+		local m = ReplicatedStorage:FindFirstChild("WorldTime")
+		local ok, mod = pcall(function() return m and require(m) end)
+		WorldTime = ok and mod or false
+	end
+	if not WorldTime then return 0 end
+	local ok, clock = pcall(WorldTime.clock)
+	if not ok or type(clock) ~= "number" then return 0 end
+	-- 0 by day, 1 at night, easing through the hour around 06:00 and 18:00
+	local toDusk = math.min(math.abs(clock - 6), math.abs(clock - 18))
+	local dark = (clock < 6 or clock > 18) and 1 or 0
+	return toDusk >= 0.5 and dark or (0.5 + (dark - 0.5) * toDusk * 2)
+end
+
+local function ensureMotes()
+	if moteEmitter then return end
+	local M = CFG.Motes
+	moteAnchor = Instance.new("Part")
+	moteAnchor.Name = "GrassMotes"
+	moteAnchor.Anchored = true
+	moteAnchor.CanCollide = false
+	moteAnchor.CanQuery = false
+	moteAnchor.CanTouch = false
+	moteAnchor.CastShadow = false
+	moteAnchor.Transparency = 1
+	moteAnchor.Size = M.Box
+	moteEmitter = Instance.new("ParticleEmitter")
+	moteEmitter.Name = "Motes"
+	if M.Texture ~= "" then moteEmitter.Texture = M.Texture end
+	moteEmitter.Color = ColorSequence.new(Theme.Color.Gold)
+	moteEmitter.LightEmission = 1
+	moteEmitter.LightInfluence = 0
+	moteEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, M.Size),
+		NumberSequenceKeypoint.new(0.8, M.Size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	moteEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.15),
+		NumberSequenceKeypoint.new(0.75, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	moteEmitter.Lifetime = M.Lifetime
+	moteEmitter.Speed = NumberRange.new(0.2, 0.9)
+	moteEmitter.SpreadAngle = Vector2.new(180, 180)
+	moteEmitter.Drag = 0.6
+	moteEmitter.Rate = 0
+	moteEmitter.Parent = moteAnchor
+	moteAnchor.Parent = folder
+end
+
+-- Called with the stats, twice a second or so: rate follows quality, time of
+-- day and how much grass is actually around; motes drift with the wind.
+local function tuneMotes(blades, ws, wx, wz)
+	local M = CFG.Motes
+	local rate = 0
+	if blades >= M.MinBlades then
+		rate = (M.Rate[level] or 0) * (M.DayShare + (1 - M.DayShare) * nightShare())
+	end
+	if rate <= 0 and not moteEmitter then return end
+	ensureMotes()
+	moteEmitter.Rate = rate
+	moteEmitter.Acceleration = Vector3.new(wx * ws * 1.5, 0.15, wz * ws * 1.5)
+end
+
+local function followMotes(here)
+	if not moteAnchor or moteEmitter.Rate <= 0 then return end
+	if (here - moteAt).Magnitude < CFG.Motes.Follow then return end
+	moteAt = here
+	moteAnchor.CFrame = CFrame.new(here.X, here.Y + CFG.Motes.Box.Y / 2 - 2, here.Z)
 end
 
 ---------------------------------------------------------------------------
@@ -519,6 +658,9 @@ local function step(dt)
 
 	-- 3. animate
 	gatherPushers(here, Q.Anim2 + 8)
+	local overshoot = -CFG.SpringOvershoot
+	local springW = CFG.SpringHz * 2 * math.pi
+	local springK, springC = springW * springW, 2 * CFG.SpringDamping * springW
 	local t = now
 	-- per unit of wind strength; each chunk scales these by its own wind
 	local sway = CFG.WindSway * RAD
@@ -552,7 +694,7 @@ local function step(dt)
 					local wl = (wa + wb) / 2
 					for i = 1, count do
 						local b = data[i]
-						b.push = 0
+						b.push, b.pushV = 0, 0
 						n += 1
 						local cf = restCFrame(b, wl, wx, wz)
 						movedParts[n] = b.part
@@ -570,9 +712,8 @@ local function step(dt)
 				if ch.skip >= rate then
 					ch.skip = 0
 					ch.settled = false
-					local cdt = dt * rate
+					local cdt = math.min(dt * rate, 0.1) -- a hitch must not kick the springs
 					local inC = rate == 1 and inK or (1 - exp(-CFG.PushIn * cdt))
-					local outC = 1 - exp(-CFG.PushOut * cdt)
 					local wa, wb = chunkWind(data, ws, wx, wz)
 					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
@@ -609,8 +750,14 @@ local function step(dt)
 								local dd = ox * ox + oz * oz
 								if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
 									local dist = sqrt(dd)
-									local q = dist / ps.r
-									local f = 1 - q * q -- soft falloff: the outer ring still leans
+									local f
+									if ps.ring then
+										local off = math.abs(dist - ps.ring) / ps.band
+										f = off < 1 and ps.f * (1 - off * off) or 0
+									else
+										local q = dist / ps.r
+										f = 1 - q * q -- soft falloff: the outer ring still leans
+									end
 									if f > target then
 										target = f
 										if dist > 1e-3 then
@@ -618,20 +765,36 @@ local function step(dt)
 										else
 											tx, tz = wx, wz
 										end
+										if not ps.ring and ps.bias > 0 then
+											-- a mover lays the grass along its path, not only aside
+											local bx, bz = tx + (ps.vx - tx) * ps.bias, tz + (ps.vz - tz) * ps.bias
+											local bl = sqrt(bx * bx + bz * bz)
+											if bl > 1e-3 then tx, tz = bx / bl, bz / bl end
+										end
 									end
 								end
 							end
 						end
-						if target > b.push then
-							b.push += (target - b.push) * inC
+						local push = b.push
+						if target > push then
+							push += (target - push) * inC
+							b.pushV = 0
 							b.pushX, b.pushZ = tx, tz
-						else
-							b.push += (target - b.push) * outC
+						elseif push ~= 0 or b.pushV ~= 0 then
+							-- released: a damped spring, so the blade swings past upright and settles
+							local pv = b.pushV + (-springK * (push - target) - springC * b.pushV) * cdt
+							push += pv * cdt
+							if push < overshoot then push, pv = overshoot, 0 end
+							if target == 0 and push > -0.004 and push < 0.004 and pv > -0.02 and pv < 0.02 then
+								push, pv = 0, 0
+							end
+							b.pushV = pv
 						end
-						if b.push > 0.002 then
-							local pa = b.push * pushMax
+						b.push = push
+						if push ~= 0 then
+							local pa = push * pushMax
 							-- a folded blade barely feels the wind
-							local keep = 1 - b.push * 0.85
+							local keep = 1 - math.min(math.abs(push), 1) * 0.85
 							ax = ax * keep + b.pushX * pa
 							az = az * keep + b.pushZ * pa
 						end
@@ -658,6 +821,7 @@ local function step(dt)
 		workspace:BulkMoveTo(movedParts, movedCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 
+	followMotes(here)
 	stepTimes += os.clock() - t0
 	stepCount += 1
 	if stepCount >= 120 then
@@ -666,6 +830,7 @@ local function step(dt)
 		lastStats = { blades = blades, chunks = count, ms = stepTimes / stepCount * 1000 }
 		folder:SetAttribute("Blades", blades)
 		folder:SetAttribute("StepMs", math.floor(lastStats.ms * 100) / 100)
+		tuneMotes(blades, ws, wx, wz)
 		stepTimes, stepCount = 0, 0
 	end
 end
@@ -674,12 +839,16 @@ end
 -- Public
 ---------------------------------------------------------------------------
 local function autoQuality()
-	local ok, level = pcall(function()
+	-- the game's own Graphics setting (QualityService mirrors it here) comes first
+	local plr = Players.LocalPlayer
+	local own = plr and plr:GetAttribute("Quality")
+	if typeof(own) == "number" and LEVEL_NAMES[own] then return LEVEL_NAMES[own] end
+	local ok, saved = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
 	end)
-	if not ok or level == 0 then return "Medium" end -- 0 = Automatic
-	if level <= 3 then return "Low" end
-	if level <= 7 then return "Medium" end
+	if not ok or saved == 0 then return "Medium" end -- 0 = Automatic
+	if saved <= 3 then return "Low" end
+	if saved <= 7 then return "Medium" end
 	return "High"
 end
 
@@ -687,8 +856,23 @@ function Grass.setQuality(name)
 	local q = QUALITY[name]
 	if not q or q == Q then return end
 	Q = q
+	level = LEVEL_OF[name] or level
 	if started then clearAll() end
 	if folder then folder:SetAttribute("Quality", name) end
+end
+
+-- One ring of bent grass travelling outward from `position` to `radius` studs
+-- over `seconds`. strength 0..1 is how far the blades fold at the start.
+-- Client only and purely cosmetic: call it from effect code on each client.
+function Grass.impulse(position, radius, strength, seconds)
+	if not started or typeof(position) ~= "Vector3" then return end
+	radius = math.clamp(tonumber(radius) or 8, 1, 40)
+	if #impulses >= CFG.MaxImpulses then table.remove(impulses, 1) end
+	table.insert(impulses, {
+		x = position.X, y = position.Y, z = position.Z, r = radius,
+		t0 = os.clock(), dur = math.clamp(tonumber(seconds) or 0.6, 0.1, 3),
+		f = math.clamp(tonumber(strength) or 1, 0, 1),
+	})
 end
 
 function Grass.stats()
@@ -732,6 +916,12 @@ function Grass.start()
 			Grass.setQuality(autoQuality())
 		end)
 	end)
+	local plr = Players.LocalPlayer
+	if plr then
+		plr:GetAttributeChangedSignal("Quality"):Connect(function()
+			Grass.setQuality(autoQuality())
+		end)
+	end
 
 	RunService:BindToRenderStep("ElysiumGrass", Enum.RenderPriority.Camera.Value + 1, step)
 end
@@ -740,6 +930,8 @@ function Grass.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep("ElysiumGrass")
+	table.clear(impulses)
+	if moteEmitter then moteEmitter.Rate = 0 end
 	clearAll()
 end
 
