@@ -1,6 +1,6 @@
 """Writes the Theme.Sky.Skies block (between the BEGIN/END SKIES markers of
 ElysiumTheme.lua) from sky_ids.json (uploaded asset ids per face) and the haze
-colours in paint_skies.COLOURS. Only skies with all five faces are written.
+and lit-cloud colours in paint_skies.COLOURS. Only skies with all five faces are written.
 Usage: python roblox/tools/sky_theme_block.py
 """
 import json
@@ -29,6 +29,7 @@ def main():
             continue
         parts = [f'{lua} = "rbxassetid://{faces[k]}"' for lua, k in FACES]
         parts.append(f'Haze = hex("#{cols[name][6]}")')
+        parts.append(f'Cloud = hex("#{cols[name][5]}")')
         lines.append(f"\t\t{name} = {{ {', '.join(parts)} }},")
     lines += ["\t},", "\t-- END SKIES"]
     text = THEME.read_text()

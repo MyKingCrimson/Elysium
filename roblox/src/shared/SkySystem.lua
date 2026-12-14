@@ -1,6 +1,6 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
--- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
+-- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook().
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -128,6 +128,7 @@ local CFG = {
 			CloudTint = 0.6, -- how far those clouds take the painted sky's haze colour
 			WeatherHaze = 0.25, -- share of a weather's haze that still applies
 			WeatherGrey = 0.35, -- share of a weather's desaturation that still applies
+			EngineClouds = false, -- the engine's cloud layer; off, because CloudCards draws the moving clouds
 		},
 	},
 	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
@@ -155,7 +156,8 @@ local CFG = {
 		},
 	},
 	-- map's cloud parts (workspace.ElysiumMap.Sky.Clouds) follow the weather
-	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" } },
+	-- the map's own blocky cloud parts: hidden on this client (not removed) while CloudCards draws the clouds
+	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" }, Hidden = true },
 }
 Sky.CFG = CFG
 
@@ -831,7 +833,10 @@ local function scanMapClouds()
 	table.clear(mapClouds)
 	if node then
 		for _, p in ipairs(node:GetDescendants()) do
-			if p:IsA("BasePart") then table.insert(mapClouds, p) end
+			if p:IsA("BasePart") then
+				table.insert(mapClouds, p)
+				p.LocalTransparencyModifier = CFG.MapClouds.Hidden and 1 or 0
+			end
 		end
 	end
 	if #mapClouds ~= before then mapCloudGrey = -1 end -- recolour newly streamed clouds
@@ -847,6 +852,8 @@ local skyDrift = 0 -- degrees the skybox is turned
 local skyNow: string? = nil -- name of the painted sky on show
 local swap = nil -- the change under way: { name, box, ready, t, stage }
 local hazeNow: Color3? = nil -- the painted sky's horizon colour, eased
+-- what CloudCards reads: the weather's cloud cover, the sky's cloud colour, the sky-change veil
+local cardCover, cardColour, cardVeil = 0, nil :: Color3?, 0
 local started = false
 local skyObj, atmo, clouds, grade
 local lastPhase = 0
@@ -859,6 +866,12 @@ end
 -- Lightning: brief flash, 0..1 (several flashes stack, capped).
 function Sky.flash(strength)
 	flashLevel = math.min(1.5, flashLevel + strength)
+end
+
+-- For CloudCards: cloud cover 0..1, the current painted sky's cloud colour
+-- (nil without painted skies), and how closed the sky-change veil is (0..1).
+function Sky.cloudLook(): (number, Color3?, number)
+	return cardCover, cardColour, cardVeil
 end
 
 function Sky.directions()
@@ -1189,7 +1202,9 @@ local function step(dt)
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
 
 	-- clouds and stars
+	clouds.Enabled = not painted or painted.EngineClouds
 	clouds.Cover = painted and math.min(w.Cover, painted.CloudCover) or w.Cover
+	cardCover, cardColour, cardVeil = w.Cover, box and box.Cloud or nil, veil
 	clouds.Density = w.Density
 	local cloudCol = LOOK.Clouds.Fair:Lerp(LOOK.Clouds.Storm, w.CloudGrey)
 	if painted and hazeNow then cloudCol = cloudCol:Lerp(hazeNow, painted.CloudTint) end
