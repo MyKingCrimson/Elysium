@@ -114,7 +114,7 @@ local blockPool = ObjectPool.new(function(): Instance
 	plainPart(part)
 	part.Material = Enum.Material.SmoothPlastic
 	return part
-end, 48)
+end, 128)
 
 local leafPool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
@@ -531,27 +531,127 @@ end
 ---------------------------------------------------------------------------
 -- Limbs knitting back
 ---------------------------------------------------------------------------
-type Layer = { limb: BasePart, bone: Part, muscle: Part, from: number, to: number }
+-- One limb part's layers. from..to is its share of each stage, so the upper arm leads and the hand comes last.
+type Segment = {
+	limb: BasePart,
+	from: number,
+	to: number,
+	shaft: Part,
+	knobTop: Part?,
+	knobEnd: Part?,
+	strands: { Part },
+	skin: Part,
+}
 
-local function takeLayer(shade: Color3, material: Enum.Material): Part
+local STAGES = REGROW.Stages
+-- corner offsets of the muscle strands round the bone, in units of StrandSpread
+local STRAND_SPOTS = { Vector2.new(1, 1), Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1) }
+
+local function takeLayer(shade: Color3): Part
 	local part = blockPool:take() :: Part
 	part.Shape = Enum.PartType.Block
-	part.Material = material
+	part.Material = Enum.Material.SmoothPlastic
 	part.Color = shade
-	part.Transparency = 0
+	part.Transparency = 1
 	part.Parent = fxFolder()
 	return part
 end
 
--- Grows a block down a limb part from its upper end. grow 0..1 is the share of its length.
-local function sheath(part: Part, limb: BasePart, width: number, grow: number)
+-- A block lying along a limb part, growing down from its upper end. width and
+-- offsets are shares of the limb's thickness; from/grow are shares of its length.
+local function lay(part: Part, limb: BasePart, width: number, from: number, grow: number, offX: number, offZ: number)
+	if grow <= 0.004 then
+		part.Transparency = 1
+		return
+	end
 	local size = limb.Size
-	local length = math.max(size.Y * grow, 0.02)
+	local length = size.Y * grow
+	part.Transparency = 0
 	part.Size = Vector3.new(size.X * width, length, size.Z * width)
-	part.CFrame = limb.CFrame * CFrame.new(0, (size.Y - length) / 2, 0)
+	part.CFrame = limb.CFrame * CFrame.new(size.X * offX, size.Y * (0.5 - from) - length / 2, size.Z * offZ)
 end
 
--- One region of a character mends: bone grows out, muscle covers it, then the limb itself returns.
+local function stage(u: number, range: { number }): number
+	return span(u, range[1], range[2])
+end
+
+local function buildSegments(limbs: { BasePart }, detail: number): { Segment }
+	local segments: { Segment } = {}
+	local muscle = colour(REGROW.Muscle)
+	local dark = muscle:Lerp(Color3.new(0, 0, 0), REGROW.MuscleShade)
+	for index, limb in limbs do
+		hidden[limb] = limb.Transparency
+		limb.Transparency = 1
+		local strands: { Part } = {}
+		for strand = 1, if detail >= 2 then REGROW.Strands else 1 do
+			strands[strand] = takeLayer(if strand % 2 == 0 then dark else muscle)
+		end
+		table.insert(segments, {
+			limb = limb,
+			from = (index - 1) / #limbs,
+			to = index / #limbs,
+			shaft = takeLayer(REGROW.Bone),
+			knobTop = if detail >= 1 then takeLayer(REGROW.Bone) else nil,
+			knobEnd = if detail >= 1 then takeLayer(REGROW.Bone) else nil,
+			strands = strands,
+			skin = takeLayer(limb.Color), -- a limb part's own colour is the character's skin tone
+		})
+	end
+	return segments
+end
+
+local function drawSegment(segment: Segment, boneU: number, muscleU: number, skinU: number, limbU: number)
+	local limb = segment.limb
+	local bone = span(boneU, segment.from, segment.to)
+	local flesh = span(muscleU, segment.from, segment.to)
+	local skin = span(skinU, segment.from, segment.to)
+	-- bone shows until muscle has covered this part
+	local boneShown = flesh < 1
+	lay(segment.shaft, limb, REGROW.BoneWidth, 0, if boneShown then bone else 0, 0, 0)
+	if segment.knobTop and segment.knobEnd then
+		local knob = REGROW.JointLength
+		lay(segment.knobTop, limb, REGROW.JointWidth, 0, if boneShown then knob * span(bone, 0, 0.2) else 0, 0, 0)
+		lay(segment.knobEnd, limb, REGROW.JointWidth * span(bone, 0.85, 1), 1 - knob, if boneShown and bone > 0.85 then knob else 0, 0, 0)
+	end
+	-- muscle shows until skin has covered this part
+	local count = #segment.strands
+	if count == 1 then
+		lay(segment.strands[1], limb, REGROW.MuscleWidth, 0, if skin < 1 then flesh else 0, 0, 0)
+	else
+		local width = REGROW.StrandWidth[1] + (REGROW.StrandWidth[2] - REGROW.StrandWidth[1]) * span(flesh, 0.55, 1)
+		for index, part in segment.strands do
+			-- strands start one after another and all arrive by 0.7
+			local run = span(flesh, (index - 1) * 0.12, 0.34 + index * 0.09)
+			local spot = STRAND_SPOTS[(index - 1) % #STRAND_SPOTS + 1]
+			lay(part, limb, width, 0, if skin < 1 then run else 0, spot.X * REGROW.StrandSpread, spot.Y * REGROW.StrandSpread)
+		end
+	end
+	-- skin closes from the top down, then gives way to the real limb
+	lay(segment.skin, limb, REGROW.SkinWidth, 0, if limbU < 1 then skin else 0, 0, 0)
+	limb.Transparency = 1 + ((hidden[limb] or 0) - 1) * limbU
+end
+
+local function releaseSegments(segments: { Segment })
+	for _, segment in segments do
+		local back = hidden[segment.limb]
+		if back ~= nil then
+			hidden[segment.limb] = nil
+			-- the limb may be gone with its character
+			pcall(function()
+				segment.limb.Transparency = back
+			end)
+		end
+		blockPool:give(segment.shaft)
+		if segment.knobTop then blockPool:give(segment.knobTop) end
+		if segment.knobEnd then blockPool:give(segment.knobEnd) end
+		for _, part in segment.strands do
+			blockPool:give(part)
+		end
+		blockPool:give(segment.skin)
+	end
+end
+
+-- One region of a character mends: bone grows out, muscle strands cover it, skin closes over, the limb returns.
 -- Head and trunk regions keep their shape and only show the outline and flecks.
 function Fx.regrow(character: Model, regionId: string, delay: number?)
 	local names = LimbData.Parts[regionId]
@@ -559,8 +659,6 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 	if not names or not root or tooFar(root.Position) then return end
 	local quality = level()
 	local t0 = os.clock() + (delay or 0)
-	local layers: { Layer } = {}
-	local shown = false
 	local isLimb = LIMB_REGIONS[regionId] == true
 
 	local limbs: { BasePart } = {}
@@ -570,25 +668,15 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 	end
 	if #limbs == 0 then return end
 
+	local shown = false
+	local segments: { Segment } = {}
 	local outline: Highlight? = nil
 	local kit: Part? = nil
 	local flecks: ParticleEmitter? = nil
 
 	local function show()
 		shown = true
-		if isLimb then
-			for index, limb in limbs do
-				hidden[limb] = limb.Transparency
-				limb.Transparency = 1
-				table.insert(layers, {
-					limb = limb,
-					bone = takeLayer(REGROW.Bone, Enum.Material.SmoothPlastic),
-					muscle = takeLayer(colour(REGROW.Muscle), Enum.Material.SmoothPlastic),
-					from = (index - 1) / #limbs,
-					to = index / #limbs,
-				})
-			end
-		end
+		if isLimb then segments = buildSegments(limbs, REGROW.Detail[quality] or 0) end
 		if quality >= 2 then
 			local made = highlightPool:take() :: Highlight
 			made.FillTransparency = 1
@@ -605,7 +693,6 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 			inward.Lifetime = NumberRange.new(0.35, 0.5)
 			inward.Speed = NumberRange.new(2.2, 2.8)
 			inward.Size = NumberSequence.new(0.16, 0.04)
-			inward.Rate = rate
 			kit, flecks = made, inward
 		end
 	end
@@ -617,37 +704,21 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 			if u < 0 then return true end
 			if u >= 1 then return false end
 			if not shown then show() end
-			local boneU = span(u, 0, REGROW.BoneUntil)
-			local muscleU = span(u, REGROW.MuscleFrom, REGROW.MuscleUntil)
-			local skinU = span(u, REGROW.SkinFrom, 1)
-			for _, layer in layers do
-				local limb = layer.limb
-				sheath(layer.bone, limb, REGROW.BoneWidth, span(boneU, layer.from, layer.to))
-				sheath(layer.muscle, limb, REGROW.MuscleWidth, span(muscleU, layer.from, layer.to))
-				layer.muscle.Transparency = if muscleU <= 0 then 1 else skinU
-				layer.bone.Transparency = if muscleU >= 1 then 1 else 0
-				local back = hidden[limb] or 0
-				limb.Transparency = 1 + (back - 1) * skinU
+			local boneU, muscleU = stage(u, STAGES.Bone), stage(u, STAGES.Muscle)
+			local skinU, limbU = stage(u, STAGES.Skin), stage(u, STAGES.Limb)
+			for _, segment in segments do
+				drawSegment(segment, boneU, muscleU, skinU, limbU)
 			end
-			if outline then outline.OutlineTransparency = span(u, 0.8, 1) end
+			if outline then outline.OutlineTransparency = stage(u, STAGES.Limb) end
 			if kit and flecks then
+				-- flecks gather where the muscle is knitting at this moment
 				kit.CFrame = limbs[math.min(#limbs, 1 + math.floor(muscleU * #limbs))].CFrame
 				flecks.Rate = if muscleU > 0 and muscleU < 1 then REGROW.GoreMotes[quality] or 0 else 0
 			end
 			return true
 		end,
 		cleanup = function()
-			for _, layer in layers do
-				local back = hidden[layer.limb]
-				if back ~= nil then
-					hidden[layer.limb] = nil
-					pcall(function()
-						layer.limb.Transparency = back
-					end)
-				end
-				blockPool:give(layer.bone)
-				blockPool:give(layer.muscle)
-			end
+			releaseSegments(segments)
 			if outline then
 				outline.Adornee = nil
 				highlightPool:give(outline)

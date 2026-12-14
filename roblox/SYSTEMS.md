@@ -97,6 +97,7 @@ and should now be read from Theme (above).
 - API: `Grass.start()`, `Grass.stop()`, `Grass.setQuality("Lowest" | "Low" | "Medium" | "High")`, `Grass.impulse(position, radius, strength, seconds)` (one ring of bent grass travelling outward: spell bursts, landings, heavy hits; capped at `CFG.MaxImpulses`), `Grass.stats()`, `Grass.config()`.
 - Who bends grass: every model with a Humanoid, and any part tagged `GrassPusher`. Movers push a wider wake and lay blades along their path. Ground tagged or attributed `NoGrass` grows none.
 - Quality: follows the player's `Quality` attribute (0 to 3) when set, else Roblox's graphics level. Motes are off at level 0.
+- Cost: client only (the server and the network carry nothing). Which chunks exist is re-planned every `CFG.PlanInterval` seconds or on crossing a chunk edge, not per frame. Chunks behind the camera animate every `CFG.BehindRate` frames. Pushers are tracked by events with a slow safety re-scan. Curved two-part blades only in the nearest detail band at Medium and High (`QUALITY[...].Curve`).
 - Config: `CFG` (push, spring, wake, impulses, lush patches, `Motes`) and `QUALITY` at the top of the module. Live numbers: attributes `Blades`, `StepMs`, `Quality` on `workspace.ClientGrass`.
 
 ## Magic

@@ -77,18 +77,29 @@ return {
 			TargetGlow = 0.8, -- seconds the healed character is washed with the colour (quality 2+)
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
 		},
-		-- A broken region knitting back: bone, then muscle, then the limb itself returns.
+		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
+		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.
 		Regrow = {
-			Time = 1.7, -- seconds per region
-			Stagger = 0.18, -- seconds between regions when several mend at once
-			BoneUntil = 0.38, -- share of Time by which the bone has grown out
-			MuscleFrom = 0.26, -- share at which muscle starts to cover it
-			MuscleUntil = 0.72,
-			SkinFrom = 0.66, -- share at which the real limb fades back in
-			BoneWidth = 0.34, -- share of the limb's thickness
-			MuscleWidth = 0.84,
+			Time = 2.8, -- seconds per region
+			Stagger = 0.3, -- seconds between regions when several mend at once
+			Stages = {
+				Bone = { 0, 0.34 }, -- shafts grow out joint by joint, each ending in a knuckle
+				Muscle = { 0.3, 0.64 }, -- strands run down the bone one after another, then swell
+				Skin = { 0.6, 0.9 }, -- bare skin closes over the muscle from the top down
+				Limb = { 0.88, 1 }, -- the real limb (with its clothing) fades back in
+			},
+			BoneWidth = 0.3, -- shares of the limb part's thickness
+			JointWidth = 0.48,
+			JointLength = 0.14, -- share of the limb part's length
+			Strands = 4, -- muscle strands per limb part at Detail 2
+			StrandWidth = { 0.2, 0.46 }, -- thin when they arrive, swollen when done
+			StrandSpread = 0.21, -- how far strands sit from the bone's centre line
+			MuscleWidth = 0.86, -- the single sheath used at Detail 0 and 1
+			SkinWidth = 0.97,
+			Detail = { [0] = 0, 1, 2, 2 }, -- by quality: 0 shaft + sheath + skin, 1 adds knuckles, 2 adds strands
 			Bone = Color3.fromRGB(226, 216, 196),
 			Muscle = "Health", -- wine
+			MuscleShade = 0.22, -- every other strand is this much darker
 			Outline = "Wine",
 			Gore = true, -- inward flecks of the muscle colour while it knits; false turns them off for everyone
 			GoreMotes = { [0] = 0, 6, 12, 18 }, -- per second per region

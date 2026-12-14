@@ -154,18 +154,29 @@ return {
 			TargetGlow = 0.8, -- seconds the healed character is washed with the colour (quality 2+)
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
 		},
-		-- A broken region knitting back: bone, then muscle, then the limb itself returns.
+		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
+		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.
 		Regrow = {
-			Time = 1.7, -- seconds per region
-			Stagger = 0.18, -- seconds between regions when several mend at once
-			BoneUntil = 0.38, -- share of Time by which the bone has grown out
-			MuscleFrom = 0.26, -- share at which muscle starts to cover it
-			MuscleUntil = 0.72,
-			SkinFrom = 0.66, -- share at which the real limb fades back in
-			BoneWidth = 0.34, -- share of the limb's thickness
-			MuscleWidth = 0.84,
+			Time = 2.8, -- seconds per region
+			Stagger = 0.3, -- seconds between regions when several mend at once
+			Stages = {
+				Bone = { 0, 0.34 }, -- shafts grow out joint by joint, each ending in a knuckle
+				Muscle = { 0.3, 0.64 }, -- strands run down the bone one after another, then swell
+				Skin = { 0.6, 0.9 }, -- bare skin closes over the muscle from the top down
+				Limb = { 0.88, 1 }, -- the real limb (with its clothing) fades back in
+			},
+			BoneWidth = 0.3, -- shares of the limb part's thickness
+			JointWidth = 0.48,
+			JointLength = 0.14, -- share of the limb part's length
+			Strands = 4, -- muscle strands per limb part at Detail 2
+			StrandWidth = { 0.2, 0.46 }, -- thin when they arrive, swollen when done
+			StrandSpread = 0.21, -- how far strands sit from the bone's centre line
+			MuscleWidth = 0.86, -- the single sheath used at Detail 0 and 1
+			SkinWidth = 0.97,
+			Detail = { [0] = 0, 1, 2, 2 }, -- by quality: 0 shaft + sheath + skin, 1 adds knuckles, 2 adds strands
 			Bone = Color3.fromRGB(226, 216, 196),
 			Muscle = "Health", -- wine
+			MuscleShade = 0.22, -- every other strand is this much darker
 			Outline = "Wine",
 			Gore = true, -- inward flecks of the muscle colour while it knits; false turns them off for everyone
 			GoreMotes = { [0] = 0, 6, 12, 18 }, -- per second per region
@@ -290,7 +301,7 @@ local blockPool = ObjectPool.new(function(): Instance
 	plainPart(part)
 	part.Material = Enum.Material.SmoothPlastic
 	return part
-end, 48)
+end, 128)
 
 local leafPool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
@@ -707,27 +718,127 @@ end
 ---------------------------------------------------------------------------
 -- Limbs knitting back
 ---------------------------------------------------------------------------
-type Layer = { limb: BasePart, bone: Part, muscle: Part, from: number, to: number }
+-- One limb part's layers. from..to is its share of each stage, so the upper arm leads and the hand comes last.
+type Segment = {
+	limb: BasePart,
+	from: number,
+	to: number,
+	shaft: Part,
+	knobTop: Part?,
+	knobEnd: Part?,
+	strands: { Part },
+	skin: Part,
+}
 
-local function takeLayer(shade: Color3, material: Enum.Material): Part
+local STAGES = REGROW.Stages
+-- corner offsets of the muscle strands round the bone, in units of StrandSpread
+local STRAND_SPOTS = { Vector2.new(1, 1), Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1) }
+
+local function takeLayer(shade: Color3): Part
 	local part = blockPool:take() :: Part
 	part.Shape = Enum.PartType.Block
-	part.Material = material
+	part.Material = Enum.Material.SmoothPlastic
 	part.Color = shade
-	part.Transparency = 0
+	part.Transparency = 1
 	part.Parent = fxFolder()
 	return part
 end
 
--- Grows a block down a limb part from its upper end. grow 0..1 is the share of its length.
-local function sheath(part: Part, limb: BasePart, width: number, grow: number)
+-- A block lying along a limb part, growing down from its upper end. width and
+-- offsets are shares of the limb's thickness; from/grow are shares of its length.
+local function lay(part: Part, limb: BasePart, width: number, from: number, grow: number, offX: number, offZ: number)
+	if grow <= 0.004 then
+		part.Transparency = 1
+		return
+	end
 	local size = limb.Size
-	local length = math.max(size.Y * grow, 0.02)
+	local length = size.Y * grow
+	part.Transparency = 0
 	part.Size = Vector3.new(size.X * width, length, size.Z * width)
-	part.CFrame = limb.CFrame * CFrame.new(0, (size.Y - length) / 2, 0)
+	part.CFrame = limb.CFrame * CFrame.new(size.X * offX, size.Y * (0.5 - from) - length / 2, size.Z * offZ)
 end
 
--- One region of a character mends: bone grows out, muscle covers it, then the limb itself returns.
+local function stage(u: number, range: { number }): number
+	return span(u, range[1], range[2])
+end
+
+local function buildSegments(limbs: { BasePart }, detail: number): { Segment }
+	local segments: { Segment } = {}
+	local muscle = colour(REGROW.Muscle)
+	local dark = muscle:Lerp(Color3.new(0, 0, 0), REGROW.MuscleShade)
+	for index, limb in limbs do
+		hidden[limb] = limb.Transparency
+		limb.Transparency = 1
+		local strands: { Part } = {}
+		for strand = 1, if detail >= 2 then REGROW.Strands else 1 do
+			strands[strand] = takeLayer(if strand % 2 == 0 then dark else muscle)
+		end
+		table.insert(segments, {
+			limb = limb,
+			from = (index - 1) / #limbs,
+			to = index / #limbs,
+			shaft = takeLayer(REGROW.Bone),
+			knobTop = if detail >= 1 then takeLayer(REGROW.Bone) else nil,
+			knobEnd = if detail >= 1 then takeLayer(REGROW.Bone) else nil,
+			strands = strands,
+			skin = takeLayer(limb.Color), -- a limb part's own colour is the character's skin tone
+		})
+	end
+	return segments
+end
+
+local function drawSegment(segment: Segment, boneU: number, muscleU: number, skinU: number, limbU: number)
+	local limb = segment.limb
+	local bone = span(boneU, segment.from, segment.to)
+	local flesh = span(muscleU, segment.from, segment.to)
+	local skin = span(skinU, segment.from, segment.to)
+	-- bone shows until muscle has covered this part
+	local boneShown = flesh < 1
+	lay(segment.shaft, limb, REGROW.BoneWidth, 0, if boneShown then bone else 0, 0, 0)
+	if segment.knobTop and segment.knobEnd then
+		local knob = REGROW.JointLength
+		lay(segment.knobTop, limb, REGROW.JointWidth, 0, if boneShown then knob * span(bone, 0, 0.2) else 0, 0, 0)
+		lay(segment.knobEnd, limb, REGROW.JointWidth * span(bone, 0.85, 1), 1 - knob, if boneShown and bone > 0.85 then knob else 0, 0, 0)
+	end
+	-- muscle shows until skin has covered this part
+	local count = #segment.strands
+	if count == 1 then
+		lay(segment.strands[1], limb, REGROW.MuscleWidth, 0, if skin < 1 then flesh else 0, 0, 0)
+	else
+		local width = REGROW.StrandWidth[1] + (REGROW.StrandWidth[2] - REGROW.StrandWidth[1]) * span(flesh, 0.55, 1)
+		for index, part in segment.strands do
+			-- strands start one after another and all arrive by 0.7
+			local run = span(flesh, (index - 1) * 0.12, 0.34 + index * 0.09)
+			local spot = STRAND_SPOTS[(index - 1) % #STRAND_SPOTS + 1]
+			lay(part, limb, width, 0, if skin < 1 then run else 0, spot.X * REGROW.StrandSpread, spot.Y * REGROW.StrandSpread)
+		end
+	end
+	-- skin closes from the top down, then gives way to the real limb
+	lay(segment.skin, limb, REGROW.SkinWidth, 0, if limbU < 1 then skin else 0, 0, 0)
+	limb.Transparency = 1 + ((hidden[limb] or 0) - 1) * limbU
+end
+
+local function releaseSegments(segments: { Segment })
+	for _, segment in segments do
+		local back = hidden[segment.limb]
+		if back ~= nil then
+			hidden[segment.limb] = nil
+			-- the limb may be gone with its character
+			pcall(function()
+				segment.limb.Transparency = back
+			end)
+		end
+		blockPool:give(segment.shaft)
+		if segment.knobTop then blockPool:give(segment.knobTop) end
+		if segment.knobEnd then blockPool:give(segment.knobEnd) end
+		for _, part in segment.strands do
+			blockPool:give(part)
+		end
+		blockPool:give(segment.skin)
+	end
+end
+
+-- One region of a character mends: bone grows out, muscle strands cover it, skin closes over, the limb returns.
 -- Head and trunk regions keep their shape and only show the outline and flecks.
 function Fx.regrow(character: Model, regionId: string, delay: number?)
 	local names = LimbData.Parts[regionId]
@@ -735,8 +846,6 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 	if not names or not root or tooFar(root.Position) then return end
 	local quality = level()
 	local t0 = os.clock() + (delay or 0)
-	local layers: { Layer } = {}
-	local shown = false
 	local isLimb = LIMB_REGIONS[regionId] == true
 
 	local limbs: { BasePart } = {}
@@ -746,25 +855,15 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 	end
 	if #limbs == 0 then return end
 
+	local shown = false
+	local segments: { Segment } = {}
 	local outline: Highlight? = nil
 	local kit: Part? = nil
 	local flecks: ParticleEmitter? = nil
 
 	local function show()
 		shown = true
-		if isLimb then
-			for index, limb in limbs do
-				hidden[limb] = limb.Transparency
-				limb.Transparency = 1
-				table.insert(layers, {
-					limb = limb,
-					bone = takeLayer(REGROW.Bone, Enum.Material.SmoothPlastic),
-					muscle = takeLayer(colour(REGROW.Muscle), Enum.Material.SmoothPlastic),
-					from = (index - 1) / #limbs,
-					to = index / #limbs,
-				})
-			end
-		end
+		if isLimb then segments = buildSegments(limbs, REGROW.Detail[quality] or 0) end
 		if quality >= 2 then
 			local made = highlightPool:take() :: Highlight
 			made.FillTransparency = 1
@@ -781,7 +880,6 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 			inward.Lifetime = NumberRange.new(0.35, 0.5)
 			inward.Speed = NumberRange.new(2.2, 2.8)
 			inward.Size = NumberSequence.new(0.16, 0.04)
-			inward.Rate = rate
 			kit, flecks = made, inward
 		end
 	end
@@ -793,37 +891,21 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 			if u < 0 then return true end
 			if u >= 1 then return false end
 			if not shown then show() end
-			local boneU = span(u, 0, REGROW.BoneUntil)
-			local muscleU = span(u, REGROW.MuscleFrom, REGROW.MuscleUntil)
-			local skinU = span(u, REGROW.SkinFrom, 1)
-			for _, layer in layers do
-				local limb = layer.limb
-				sheath(layer.bone, limb, REGROW.BoneWidth, span(boneU, layer.from, layer.to))
-				sheath(layer.muscle, limb, REGROW.MuscleWidth, span(muscleU, layer.from, layer.to))
-				layer.muscle.Transparency = if muscleU <= 0 then 1 else skinU
-				layer.bone.Transparency = if muscleU >= 1 then 1 else 0
-				local back = hidden[limb] or 0
-				limb.Transparency = 1 + (back - 1) * skinU
+			local boneU, muscleU = stage(u, STAGES.Bone), stage(u, STAGES.Muscle)
+			local skinU, limbU = stage(u, STAGES.Skin), stage(u, STAGES.Limb)
+			for _, segment in segments do
+				drawSegment(segment, boneU, muscleU, skinU, limbU)
 			end
-			if outline then outline.OutlineTransparency = span(u, 0.8, 1) end
+			if outline then outline.OutlineTransparency = stage(u, STAGES.Limb) end
 			if kit and flecks then
+				-- flecks gather where the muscle is knitting at this moment
 				kit.CFrame = limbs[math.min(#limbs, 1 + math.floor(muscleU * #limbs))].CFrame
 				flecks.Rate = if muscleU > 0 and muscleU < 1 then REGROW.GoreMotes[quality] or 0 else 0
 			end
 			return true
 		end,
 		cleanup = function()
-			for _, layer in layers do
-				local back = hidden[layer.limb]
-				if back ~= nil then
-					hidden[layer.limb] = nil
-					pcall(function()
-						layer.limb.Transparency = back
-					end)
-				end
-				blockPool:give(layer.bone)
-				blockPool:give(layer.muscle)
-			end
+			releaseSegments(segments)
 			if outline then
 				outline.Adornee = nil
 				highlightPool:give(outline)
@@ -922,13 +1004,19 @@ put('ReplicatedStorage', 'GrassSystem', 'ModuleScript', [=[
 --     Humanoid) pushes blades within CFG.PushRadius away from it. Blades fold
 --     fast and spring back slowly, so a trail stays behind you for a moment.
 --   * Cost control: chunks near you animate every frame, mid-range chunks every
---     other frame, far chunks hold still at their rest lean. Blade count, range
+--     other frame, far chunks hold still at their rest lean. Chunks behind
+--     the camera animate at a quarter rate. Which chunks should exist is worked
+--     out a few times a second, not every frame. Blade count, range
 --     and animation range follow Roblox's graphics quality (Low/Medium/High),
 --     or GrassSystem.setQuality(name). The player's "Quality" attribute
 --     (0..3, written by QualityService and the Graphics setting) wins when set.
 --   * Wake: a moving character pushes blades ahead of and beside it further
 --     than a standing one, and released blades spring back with a small
 --     overshoot instead of easing straight up.
+--   * Curved blades: at Medium and High the nearest band of grass is built
+--     from two parts per blade (a stem and a tip). The tip bends further
+--     than the stem and trails it a little, so blades curve instead of
+--     tilting like boards.
 --   * Impulses: GrassSystem.impulse(position, radius, strength, seconds) sends
 --     one ring of bent grass outward (spell bursts, landings, heavy hits).
 --   * Motes: a single capped emitter of drifting glow motes follows the player
@@ -968,6 +1056,13 @@ local CFG = {
 	PushSpeedFull = 26, -- studs/s at which a mover pushes its widest wake
 	PushSpeedGrow = 0.45, -- wake radius gained at that speed (share of PushRadius)
 	WakeBias = 0.55, -- at that speed, how much blades fold along the travel direction instead of straight away
+	CurveLow = 0.55, -- curved blades: share of the lean the stem takes
+	CurveHigh = 1.45, -- and the tip (more than 1: the tip bends past the stem)
+	CurveWhip = 0.05, -- how far the tip trails behind when a blade swings back (radians per unit of swing speed)
+	CrossWave = 0.3, -- share of the sway that comes from a second, faster ripple running at an angle
+	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
+	BehindRate = 4, -- chunks behind the camera animate every this many frames
+	RescanInterval = 5, -- seconds between safety re-scans for things that bend grass (events catch the rest)
 	MaxImpulses = 8, -- live impulse rings (the oldest is dropped)
 	ImpulseBand = 0.35, -- width of an impulse ring's bent band (share of its radius, at least 2 studs)
 	LushScale = 0.03, -- size of the tall-grass patches (smaller = bigger patches)
@@ -1002,10 +1097,10 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 local QUALITY = {
-	Lowest = { Radius = 56, Blades = 34, Anim = 14, Anim2 = 22 },
-	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30 },
-	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42 },
-	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54 },
+	Lowest = { Radius = 56, Blades = 34, Anim = 14, Anim2 = 22, Curve = false },
+	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30, Curve = false },
+	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42, Curve = true },
+	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54, Curve = true },
 }
 
 local GREEN_MATERIALS = {
@@ -1068,6 +1163,30 @@ end
 local function givePart(p)
 	p.Parent = nil
 	table.insert(pool, p)
+end
+
+-- the lower half of a curved blade: a flat strip (the wedge above it is the tip)
+local stemPool = {}
+local stemTemplate = Instance.new("Part")
+stemTemplate.Name = "Stem"
+stemTemplate.Anchored = true
+stemTemplate.CanCollide = false
+stemTemplate.CanQuery = false
+stemTemplate.CanTouch = false
+stemTemplate.CastShadow = false
+stemTemplate.Massless = true
+stemTemplate.Material = Enum.Material.SmoothPlastic
+stemTemplate.TopSurface = Enum.SurfaceType.Smooth
+stemTemplate.BottomSurface = Enum.SurfaceType.Smooth
+stemTemplate.Locked = true
+
+local function takeStem()
+	return table.remove(stemPool) or stemTemplate:Clone()
+end
+
+local function giveStem(p)
+	p.Parent = nil
+	table.insert(stemPool, p)
 end
 
 local flowerTemplate = Instance.new("Part")
@@ -1249,9 +1368,48 @@ local function bladeCFrame(b, ax, az)
 	return base * fromAxisAngle(axis, mag) * b.yaw * b.lift
 end
 
-local function restCFrame(b, ws, wx, wz)
-	local lean = CFG.WindSway * 0.55 * ws * RAD
-	return bladeCFrame(b, wx * lean, wz * lean)
+-- Writes one blade's parts and CFrames into the lists from index n, and
+-- returns the new n. A curved blade is a stem leaning part of the way and a
+-- tip hinged on the stem's top leaning further; whip is extra tip lean.
+local sinf, cosf = math.sin, math.cos
+local function pose(b, ax, az, whip, parts, cfs, n)
+	local top = b.top
+	local cf
+	if not top then
+		cf = bladeCFrame(b, ax, az)
+		n += 1
+		parts[n] = b.part
+		cfs[n] = cf
+	else
+		local mag = sqrt(ax * ax + az * az)
+		local bp = b.pos
+		if mag < 1e-4 then
+			local low = CFrame.new(bp) * b.yaw * b.lift
+			cf = low * b.lift * b.lift
+			parts[n + 1], cfs[n + 1] = b.part, low
+		else
+			local dx, dz = ax / mag, az / mag
+			local axis = Vector3.new(dz, 0, -dx)
+			local a1 = mag * CFG.CurveLow
+			local half = b.half
+			local s1 = sinf(a1) * half
+			parts[n + 1], cfs[n + 1] = b.part, CFrame.new(bp) * fromAxisAngle(axis, a1) * b.yaw * b.lift
+			cf = CFrame.new(bp.X + dx * s1, bp.Y + cosf(a1) * half, bp.Z + dz * s1)
+				* fromAxisAngle(axis, mag * CFG.CurveHigh + whip) * b.yaw * b.lift
+		end
+		parts[n + 2], cfs[n + 2] = top, cf
+		n += 2
+	end
+	if b.fpart then
+		n += 1
+		parts[n] = b.fpart
+		cfs[n] = cf * b.tip
+	end
+	return n
+end
+
+local function restLean(ws)
+	return CFG.WindSway * 0.55 * ws * RAD
 end
 
 ---------------------------------------------------------------------------
@@ -1285,32 +1443,38 @@ end
 local function showChunk(k, data, ws, wx, wz, lod)
 	local l = LOD[lod]
 	local count = math.floor(data.n * l.keep + 0.5)
+	local curved = Q.Curve and lod == 1
 	local parts, cfs = table.create(count), table.create(count)
+	local lean = restLean(ws)
+	local nb = 0
 	for i = 1, count do
 		local b = data[i]
-		local p = takePart()
 		local h = b.h * l.height
-		p.Size = Vector3.new(CFG.Thickness, h, b.w)
-		p.Color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
-		b.lift = CFrame.new(0, h / 2, 0)
-		b.part = p
+		local color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
+		if curved then
+			local stem, top = takeStem(), takePart()
+			local size = Vector3.new(CFG.Thickness, h / 2, b.w)
+			stem.Size, top.Size = size, size
+			stem.Color, top.Color = color, color
+			b.part, b.top = stem, top
+			b.half = h / 2
+			b.lift = CFrame.new(0, h / 4, 0)
+		else
+			local p = takePart()
+			p.Size = Vector3.new(CFG.Thickness, h, b.w)
+			p.Color = color
+			b.part, b.top = p, nil
+			b.lift = CFrame.new(0, h / 2, 0)
+		end
 		b.push, b.pushV, b.pushX, b.pushZ = 0, 0, 0, 0
-		parts[i] = p
-		cfs[i] = restCFrame(b, ws, wx, wz)
-	end
-	local nb = count
-	for i = 1, count do
-		local b = data[i]
 		if b.flower and not l.noFlowers then
 			local f = takeFlower()
 			f.Size = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 			f.Color = b.flower
 			b.fpart = f
-			b.tip = CFrame.new(0, b.h * LOD[lod].height / 2, 0) * FLOWER_TIP
-			nb += 1
-			parts[nb] = f
-			cfs[nb] = cfs[i] * b.tip
+			b.tip = b.lift * FLOWER_TIP
 		end
+		nb = pose(b, wx * lean, wz * lean, 0, parts, cfs, nb)
 	end
 	if nb > 0 then
 		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
@@ -1326,7 +1490,11 @@ local function hideChunk(k)
 	if not ch then return end
 	for i = 1, ch.n do
 		local b = ch.data[i]
-		if b.part then
+		if b.top then
+			giveStem(b.part)
+			givePart(b.top)
+			b.part, b.top = nil, nil
+		elseif b.part then
 			givePart(b.part)
 			b.part = nil
 		end
@@ -1347,6 +1515,8 @@ end
 -- Who bends grass
 ---------------------------------------------------------------------------
 local extraRoots = {}
+local rescanAt = nil -- os.clock() of the next scan for grass pushers; nil while stopped
+local connections = {} -- everything Grass.start connects, for Grass.stop
 local function scanCharacters()
 	table.clear(extraRoots)
 	for _, m in ipairs(workspace:GetChildren()) do
@@ -1499,19 +1669,20 @@ end
 -- Per frame
 ---------------------------------------------------------------------------
 local movedParts, movedCFrames = {}, {}
+local nearBuf = {}
+local want, wantList = {}, {}
+local planAt, planCx, planCz, planPending = 0, nil, nil, false
+local byDistance = function(a, b) return a.d < b.d end
 
-local function step(dt)
-	local t0 = os.clock()
-	frame += 1
-	local now = os.clock()
-	local here = centre()
+-- Which chunks should exist: grows missing ones nearest first (a few per
+-- call), rebuilds ones that crossed into another detail band, drops ones out
+-- of range. Returns true while chunks are still waiting to be grown.
+local function plan(here, now, ws, wx, wz)
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
 	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
-	local ws, wx, wz = windVector()
-
-	-- 1. grow missing chunks, nearest first, a few per frame
-	local want = {}
+	table.clear(want)
+	table.clear(wantList)
 	for dx = -reach, reach do
 		for dz = -reach, reach do
 			local cx, cz = ccx + dx, ccz + dz
@@ -1522,7 +1693,7 @@ local function step(dt)
 				want[k] = true
 				local ch = chunks[k]
 				if not ch then
-					table.insert(want, { k = k, cx = cx, cz = cz, d = d })
+					table.insert(wantList, { k = k, cx = cx, cz = cz, d = d })
 				else
 					local lod = lodFor(d)
 					if ch.lod ~= lod then
@@ -1534,11 +1705,15 @@ local function step(dt)
 			end
 		end
 	end
-	if #want > 0 then
-		table.sort(want, function(a, b) return a.d < b.d end)
+	local pending = false
+	if #wantList > 0 then
+		table.sort(wantList, byDistance)
 		local grown = 0
-		for _, w in ipairs(want) do
-			if grown >= CFG.ChunksPerFrame then break end
+		for _, w in ipairs(wantList) do
+			if grown >= CFG.ChunksPerFrame then
+				pending = true
+				break
+			end
 			local data = cache[w.k]
 			if data == nil or (data.retryAt and now >= data.retryAt) then
 				data = growChunk(w.cx, w.cz, here.Y + 120) or { n = 0, retryAt = now + 2, empty = true }
@@ -1552,16 +1727,38 @@ local function step(dt)
 			end
 		end
 	end
-	-- 2. drop chunks out of range
 	for k in pairs(chunks) do
 		if not want[k] then hideChunk(k) end
 	end
+	return pending
+end
 
-	-- 3. animate
+local function step(dt)
+	local t0 = os.clock()
+	frame += 1
+	local now = t0
+	local here = centre()
+	local size = CFG.ChunkSize
+	local ws, wx, wz = windVector()
+
+	-- 1. chunks: while some are still growing every frame, otherwise only when
+	-- you cross a chunk edge or the interval is up
+	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
+	if planPending or ccx ~= planCx or ccz ~= planCz or now >= planAt then
+		planCx, planCz, planAt = ccx, ccz, now + CFG.PlanInterval
+		planPending = plan(here, now, ws, wx, wz)
+	end
+	if rescanAt and now >= rescanAt then
+		rescanAt = now + CFG.RescanInterval
+		scanCharacters()
+	end
+
+	-- 2. animate
 	gatherPushers(here, Q.Anim2 + 8)
 	local overshoot = -CFG.SpringOvershoot
 	local springW = CFG.SpringHz * 2 * math.pi
 	local springK, springC = springW * springW, 2 * CFG.SpringDamping * springW
+	local whipK = CFG.CurveWhip
 	local t = now
 	-- per unit of wind strength; each chunk scales these by its own wind
 	local sway = CFG.WindSway * RAD
@@ -1573,8 +1770,15 @@ local function step(dt)
 	local drift = t * CFG.GustSpeed
 	local gs = CFG.GustScale
 	local wave = CFG.WindWave
+	local cross = CFG.CrossWave
+	local main = 0.45 * (1 - cross)
+	local crossA = 0.45 * cross
 	local pushMax = CFG.PushAngle * RAD
 	local inK = 1 - exp(-CFG.PushIn * dt)
+	local behindRate = CFG.BehindRate
+	local cam = workspace.CurrentCamera
+	local look = cam and cam.CFrame.LookVector or Vector3.zAxis
+	local camPos = cam and cam.CFrame.Position or here
 	local n = 0
 	local blades = 0
 	for _, ch in pairs(chunks) do
@@ -1585,6 +1789,12 @@ local function step(dt)
 			local dx, dz = data.x - here.X, data.z - here.Z
 			local d = sqrt(dx * dx + dz * dz)
 			local rate = d < Q.Anim and 1 or (d < Q.Anim2 and 2 or 0)
+			if rate ~= 0 then
+				-- a chunk wholly behind the camera is not seen: keep its springs
+				-- and wind moving, but only now and then
+				local vx, vz = data.x - camPos.X, data.z - camPos.Z
+				if vx * look.X + vz * look.Z < -size then rate = behindRate end
+			end
 			if rate == 0 then
 				-- far chunks: no ripple, but they still lean with the wind that is
 				-- over them, a few chunks per frame, so you see a gust coming
@@ -1592,19 +1802,12 @@ local function step(dt)
 				if not ch.settled or ch.skip >= CFG.FarFrames then
 					ch.skip = 0
 					local wa, wb = chunkWind(data, ws, wx, wz)
-					local wl = (wa + wb) / 2
+					local lean = restLean((wa + wb) / 2)
+					local lx, lz = wx * lean, wz * lean
 					for i = 1, count do
 						local b = data[i]
 						b.push, b.pushV = 0, 0
-						n += 1
-						local cf = restCFrame(b, wl, wx, wz)
-						movedParts[n] = b.part
-						movedCFrames[n] = cf
-						if b.fpart then
-							n += 1
-							movedParts[n] = b.fpart
-							movedCFrames[n] = cf * b.tip
-						end
+						n = pose(b, lx, lz, 0, movedParts, movedCFrames, n)
 					end
 					ch.settled = true
 				end
@@ -1618,22 +1821,24 @@ local function step(dt)
 					local wa, wb = chunkWind(data, ws, wx, wz)
 					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
-					local near = nil
+					local nearN = 0
 					local half = size * 0.75
 					local cxm, czm = data.x, data.z
 					for _, ps in ipairs(pushers) do
 						if math.abs(ps.x - cxm) < half + ps.r and math.abs(ps.z - czm) < half + ps.r then
-							near = near or {}
-							table.insert(near, ps)
+							nearN += 1
+							nearBuf[nearN] = ps
 						end
 					end
 					for i = 1, count do
 						local b = data[i]
 						local bp = b.pos
-						-- wind: steady lean + travelling sway + rolling gusts
+						-- wind: steady lean + travelling sway + a faster cross ripple + rolling gusts
 						local along = bp.X * wx + bp.Z * wz
+						local across = bp.Z * wx - bp.X * wz
 						-- minus: the ripple runs downwind (it used to run into the wind)
-						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 - along * wave)
+						local s = 0.55 + main * sin(t * speed + b.phase * 0.35 - along * wave)
+							+ crossA * sin(t * speed * 1.73 + b.phase - (along * 0.6 + across) * wave * 1.9)
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
 						-- this blade's wind: between the chunk's upwind and downwind edges
 						local fr = (along - alongMid) * size16 + 0.5
@@ -1643,44 +1848,46 @@ local function step(dt)
 						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
-						-- feet
+						-- feet and impulse rings
 						local target, tx, tz = 0, 0, 0
-						if near then
-							for _, ps in ipairs(near) do
-								local ox, oz = bp.X - ps.x, bp.Z - ps.z
-								local dd = ox * ox + oz * oz
-								if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
-									local dist = sqrt(dd)
-									local f
-									if ps.ring then
-										local off = math.abs(dist - ps.ring) / ps.band
-										f = off < 1 and ps.f * (1 - off * off) or 0
+						for j = 1, nearN do
+							local ps = nearBuf[j]
+							local ox, oz = bp.X - ps.x, bp.Z - ps.z
+							local dd = ox * ox + oz * oz
+							if dd < ps.r * ps.r and math.abs(bp.Y - ps.y) < CFG.FarPushRange then
+								local dist = sqrt(dd)
+								local f
+								if ps.ring then
+									local off = math.abs(dist - ps.ring) / ps.band
+									f = off < 1 and ps.f * (1 - off * off) or 0
+								else
+									local q = dist / ps.r
+									f = 1 - q * q -- soft falloff: the outer ring still leans
+								end
+								if f > target then
+									target = f
+									if dist > 1e-3 then
+										tx, tz = ox / dist, oz / dist
 									else
-										local q = dist / ps.r
-										f = 1 - q * q -- soft falloff: the outer ring still leans
+										tx, tz = wx, wz
 									end
-									if f > target then
-										target = f
-										if dist > 1e-3 then
-											tx, tz = ox / dist, oz / dist
-										else
-											tx, tz = wx, wz
-										end
-										if not ps.ring and ps.bias > 0 then
-											-- a mover lays the grass along its path, not only aside
-											local bx, bz = tx + (ps.vx - tx) * ps.bias, tz + (ps.vz - tz) * ps.bias
-											local bl = sqrt(bx * bx + bz * bz)
-											if bl > 1e-3 then tx, tz = bx / bl, bz / bl end
-										end
+									if not ps.ring and ps.bias > 0 then
+										-- a mover lays the grass along its path, not only aside
+										local bx, bz = tx + (ps.vx - tx) * ps.bias, tz + (ps.vz - tz) * ps.bias
+										local bl = sqrt(bx * bx + bz * bz)
+										if bl > 1e-3 then tx, tz = bx / bl, bz / bl end
 									end
 								end
 							end
 						end
 						local push = b.push
+						local whip = 0
 						if target > push then
 							push += (target - push) * inC
 							b.pushV = 0
-							b.pushX, b.pushZ = tx, tz
+							-- turn towards the new direction instead of snapping to it
+							b.pushX += (tx - b.pushX) * inC
+							b.pushZ += (tz - b.pushZ) * inC
 						elseif push ~= 0 or b.pushV ~= 0 then
 							-- released: a damped spring, so the blade swings past upright and settles
 							local pv = b.pushV + (-springK * (push - target) - springC * b.pushV) * cdt
@@ -1690,6 +1897,7 @@ local function step(dt)
 								push, pv = 0, 0
 							end
 							b.pushV = pv
+							whip = -pv * whipK -- the tip trails the stem on the way back
 						end
 						b.push = push
 						if push ~= 0 then
@@ -1699,15 +1907,7 @@ local function step(dt)
 							ax = ax * keep + b.pushX * pa
 							az = az * keep + b.pushZ * pa
 						end
-						n += 1
-						local cf = bladeCFrame(b, ax, az)
-						movedParts[n] = b.part
-						movedCFrames[n] = cf
-						if b.fpart then
-							n += 1
-							movedParts[n] = b.fpart
-							movedCFrames[n] = cf * b.tip
-						end
+						n = pose(b, ax, az, whip, movedParts, movedCFrames, n)
 					end
 				end
 			end
@@ -1728,7 +1928,7 @@ local function step(dt)
 	if stepCount >= 120 then
 		local count = 0
 		for _ in pairs(chunks) do count += 1 end
-		lastStats = { blades = blades, chunks = count, ms = stepTimes / stepCount * 1000 }
+		lastStats = { blades = blades, chunks = count, ms = stepTimes / stepCount * 1000, parts = n }
 		folder:SetAttribute("Blades", blades)
 		folder:SetAttribute("StepMs", math.floor(lastStats.ms * 100) / 100)
 		tuneMotes(blades, ws, wx, wz)
@@ -1759,6 +1959,7 @@ function Grass.setQuality(name)
 	Q = q
 	level = LEVEL_OF[name] or level
 	if started then clearAll() end
+	planAt = 0
 	if folder then folder:SetAttribute("Quality", name) end
 end
 
@@ -1803,25 +2004,40 @@ function Grass.start()
 		rayParams.FilterDescendantsInstances = list
 	end
 	refreshFilter()
-	task.spawn(function()
-		while started do
+	-- characters and other pushers are tracked by events; step() re-scans
+	-- shortly after anything changes and on a slow safety interval
+	local function soon()
+		rescanAt = math.min(rescanAt or math.huge, os.clock() + 0.5)
+	end
+	local function watch(plr)
+		table.insert(connections, plr.CharacterAdded:Connect(function()
 			refreshFilter()
-			scanCharacters()
-			task.wait(1)
-		end
-	end)
+			soon()
+		end))
+		table.insert(connections, plr.CharacterRemoving:Connect(function()
+			task.defer(refreshFilter)
+			soon()
+		end))
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do watch(plr) end
+	table.insert(connections, Players.PlayerAdded:Connect(watch))
+	table.insert(connections, workspace.ChildAdded:Connect(soon))
+	table.insert(connections, workspace.ChildRemoved:Connect(soon))
+	table.insert(connections, CollectionService:GetInstanceAddedSignal("GrassPusher"):Connect(soon))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal("GrassPusher"):Connect(soon))
+	rescanAt = os.clock()
 
 	pcall(function()
 		local settingsObj = UserSettings():GetService("UserGameSettings")
-		settingsObj:GetPropertyChangedSignal("SavedQualityLevel"):Connect(function()
+		table.insert(connections, settingsObj:GetPropertyChangedSignal("SavedQualityLevel"):Connect(function()
 			Grass.setQuality(autoQuality())
-		end)
+		end))
 	end)
 	local plr = Players.LocalPlayer
 	if plr then
-		plr:GetAttributeChangedSignal("Quality"):Connect(function()
+		table.insert(connections, plr:GetAttributeChangedSignal("Quality"):Connect(function()
 			Grass.setQuality(autoQuality())
-		end)
+		end))
 	end
 
 	RunService:BindToRenderStep("ElysiumGrass", Enum.RenderPriority.Camera.Value + 1, step)
@@ -1831,6 +2047,9 @@ function Grass.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep("ElysiumGrass")
+	for _, c in ipairs(connections) do c:Disconnect() end
+	table.clear(connections)
+	rescanAt = nil
 	table.clear(impulses)
 	if moteEmitter then moteEmitter.Rate = 0 end
 	clearAll()
