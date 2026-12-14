@@ -27,15 +27,15 @@ local CFG = {
 	Aspect = 0.5, -- card height / width, the shape of the painted images
 	Canvas = Vector2.new(512, 256), -- pixels of the card's gui; the image is scaled to it
 	Layers = {
-		{ Count = 4, Height = 430, Near = 620, Far = 1500, Width = { 620, 900 }, Speed = 1, Opacity = 0.72 },
-		{ Count = 5, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.55 },
+		{ Count = 5, Height = 430, Near = 620, Far = 1500, Width = { 620, 900 }, Speed = 1, Opacity = 0.72 },
+		{ Count = 7, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.55 },
 	} :: { Layer },
 	Spread = { 0.25, 0.75 }, -- where in its own square of the layer a card may start: keeps the cards apart
 	-- a cloud is a formation: one large card with smaller ones set beside, above and below it, so it reads as layers of cloud
 	Formation = {
 		Followers = { 2, 3 }, -- smaller cards per formation, fewest and most
 		Size = { 0.32, 0.56 }, -- follower width as a share of the large card's
-		Aside = { 0.34, 0.66 }, -- flat distance from the large card's middle, as a share of its width
+		Aside = { 0.28, 0.55 }, -- flat distance from the large card's middle, as a share of its width
 		Lift = { -0.11, 0.13 }, -- height above the large card's middle, as a share of its width
 		Opacity = { 0.62, 0.92 }, -- follower opacity as a share of the layer's: the fainter ones read as further off
 		MinQuality = 1, -- below this level a formation is its large card alone
@@ -44,7 +44,7 @@ local CFG = {
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
 	MinDrift = 4, -- studs per second the clouds keep in a dead calm, so the sky never stands still
 	-- share of the cards shown: Base + PerCover * the weather's cloud cover (0..1), at most 1
-	Share = { Base = 0.3, PerCover = 0.9 },
+	Share = { Base = 0.5, PerCover = 0.9 },
 	QualityShare = { [0] = 0.4, [1] = 0.6, [2] = 0.8, [3] = 1 }, -- level 0 still has moving clouds
 	FadeSpeed = 0.5, -- per second: how fast a card appears or leaves when the weather changes
 	ColourSpeed = 0.4, -- per second: how fast the cards take a new sky's cloud colour
