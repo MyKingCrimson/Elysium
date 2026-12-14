@@ -75,6 +75,8 @@ local ClothData = {
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
 	MaxColliders = 4,
+	RacePartsModel = "ElysiumRaceParts", -- RaceBodies' model of race parts under a character
+	TailPattern = "Tail", -- race parts with this in their name push cloth away
 
 	Solver = {
 		Gravity = 70,
@@ -612,6 +614,12 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list)
 		end
 	end
+	local raceParts = char:FindFirstChild(Data.RacePartsModel)
+	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
+		for _, part in ipairs(raceParts:GetChildren()) do
+			if part:IsA("BasePart") and string.find(part.Name, Data.TailPattern) then capsuleAlong(part, list) end
+		end
+	end
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
 			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list)
@@ -806,6 +814,7 @@ patch(AV, "ArmorVisuals cloak",
 patch(AV, "ArmorVisuals dress",
 	"\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"\tif CLOTHWEAR then CLOTHWEAR.dress(model, char, equipment, ctx.shadows) end -- [ClothWear]\n"
+	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", ArmorVisuals.hairHidden(equipment, look) == true) -- [ClothWear] RaceBodies hides horns and ears on this\n"
 	.. "\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"CLOTHWEAR.dress(")
 

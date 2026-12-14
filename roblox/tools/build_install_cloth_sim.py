@@ -80,6 +80,7 @@ patch(AV, "ArmorVisuals cloak",
 patch(AV, "ArmorVisuals dress",
 	"\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"\tif CLOTHWEAR then CLOTHWEAR.dress(model, char, equipment, ctx.shadows) end -- [ClothWear]\n"
+	.. "\tchar:SetAttribute(\"ElysiumHeadCovered\", ArmorVisuals.hairHidden(equipment, look) == true) -- [ClothWear] RaceBodies hides horns and ears on this\n"
 	.. "\tmodel.Parent = char\n\tArmorVisuals.setHairHidden",
 	"CLOTHWEAR.dress(")
 

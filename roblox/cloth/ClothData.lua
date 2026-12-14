@@ -24,6 +24,8 @@ local ClothData = {
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
 	MaxColliders = 4,
+	RacePartsModel = "ElysiumRaceParts", -- RaceBodies' model of race parts under a character
+	TailPattern = "Tail", -- race parts with this in their name push cloth away
 
 	Solver = {
 		Gravity = 70,
