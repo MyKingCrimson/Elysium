@@ -1,6 +1,7 @@
 """Writes the Theme.Sky.Skies block (between the BEGIN/END SKIES markers of
 ElysiumTheme.lua) from sky_ids.json (uploaded asset ids per face) and the haze
 and lit-cloud colours in paint_skies.COLOURS. Only skies with all five faces are written.
+Also writes Theme.Sky.CloudCards from cloud_card_ids.json (BEGIN/END CLOUD CARDS).
 Usage: python roblox/tools/sky_theme_block.py
 """
 import json
@@ -34,8 +35,12 @@ def main():
     lines += ["\t},", "\t-- END SKIES"]
     text = THEME.read_text()
     new = re.sub(r"\t-- BEGIN SKIES \(generated\).*?\t-- END SKIES", lambda _: "\n".join(lines), text, flags=re.S)
+    cards = json.loads((HERE / "cloud_card_ids.json").read_text())
+    images = ", ".join(f'"rbxassetid://{cards[k]}"' for k in sorted(cards))
+    block = f"\t-- BEGIN CLOUD CARDS (generated)\n\tCloudCards = {{ Images = {{ {images} }} }},\n\t-- END CLOUD CARDS"
+    new = re.sub(r"\t-- BEGIN CLOUD CARDS \(generated\).*?\t-- END CLOUD CARDS", lambda _: block, new, flags=re.S)
     THEME.write_text(new)
-    print(len(lines) - 4, "skies written")
+    print(len(lines) - 4, "skies and", len(cards), "cloud cards written")
 
 
 if __name__ == "__main__":

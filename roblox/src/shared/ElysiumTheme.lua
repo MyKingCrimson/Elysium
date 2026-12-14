@@ -247,21 +247,21 @@ UI.Sky = {
 		OvercastDawn = { Lf = "rbxassetid://105320015445949", Bk = "rbxassetid://72899289243857", Rt = "rbxassetid://97964836469393", Ft = "rbxassetid://129680554950281", Up = "rbxassetid://86343878503857", Haze = hex("#C8B0C8"), Cloud = hex("#E6D0DC") },
 		OvercastDay = { Lf = "rbxassetid://85085411993993", Bk = "rbxassetid://82503185206940", Rt = "rbxassetid://75019588672903", Ft = "rbxassetid://81680121036629", Up = "rbxassetid://130821377519778", Haze = hex("#9C94B8"), Cloud = hex("#C6BEDC") },
 		OvercastDusk = { Lf = "rbxassetid://82957280034596", Bk = "rbxassetid://73733881166397", Rt = "rbxassetid://81710399775101", Ft = "rbxassetid://70842847891711", Up = "rbxassetid://139833191911893", Haze = hex("#7A4860"), Cloud = hex("#9A6078") },
-		OvercastNight = { Lf = "rbxassetid://121879429191951", Bk = "rbxassetid://132348098691559", Rt = "rbxassetid://85059785800433", Ft = "rbxassetid://122834667637460", Up = "rbxassetid://117432559912807", Haze = hex("#3C3050"), Cloud = hex("#584A7A") },
+		OvercastNight = { Lf = "rbxassetid://84110711017875", Bk = "rbxassetid://134639687599521", Rt = "rbxassetid://126395421941064", Ft = "rbxassetid://132994063161007", Up = "rbxassetid://110777865108280", Haze = hex("#3C3050"), Cloud = hex("#584A7A") },
 		RainDawn = { Lf = "rbxassetid://135325383930305", Bk = "rbxassetid://71698674751192", Rt = "rbxassetid://140157887146961", Ft = "rbxassetid://140550541632404", Up = "rbxassetid://137003434294962", Haze = hex("#857E9E"), Cloud = hex("#A098B8") },
 		RainDay = { Lf = "rbxassetid://132825971289062", Bk = "rbxassetid://126748231637556", Rt = "rbxassetid://99602377301990", Ft = "rbxassetid://74223293056371", Up = "rbxassetid://112620335455531", Haze = hex("#6E6890"), Cloud = hex("#8E88B0") },
 		RainDusk = { Lf = "rbxassetid://84679769238882", Bk = "rbxassetid://75232635452957", Rt = "rbxassetid://130273625359276", Ft = "rbxassetid://118752937262735", Up = "rbxassetid://85520252038390", Haze = hex("#5A3050"), Cloud = hex("#8A3C48") },
-		RainNight = { Lf = "rbxassetid://140069086399737", Bk = "rbxassetid://124276745720081", Rt = "rbxassetid://124653547145048", Ft = "rbxassetid://100757925711011", Up = "rbxassetid://102847251968034", Haze = hex("#34346A"), Cloud = hex("#54528C") },
+		RainNight = { Lf = "rbxassetid://83960229897695", Bk = "rbxassetid://131256136546212", Rt = "rbxassetid://137311364012444", Ft = "rbxassetid://106507758552599", Up = "rbxassetid://97401714781113", Haze = hex("#34346A"), Cloud = hex("#54528C") },
 		StormDawn = { Lf = "rbxassetid://94419852068851", Bk = "rbxassetid://84958622392059", Rt = "rbxassetid://125350620119939", Ft = "rbxassetid://137241177064913", Up = "rbxassetid://93220441109993", Haze = hex("#3A3848"), Cloud = hex("#5E5880") },
 		StormDay = { Lf = "rbxassetid://100388996128805", Bk = "rbxassetid://133353708000978", Rt = "rbxassetid://102072953148025", Ft = "rbxassetid://120520653203181", Up = "rbxassetid://104092027003796", Haze = hex("#2E2648"), Cloud = hex("#5A5080") },
 		StormDusk = { Lf = "rbxassetid://109860021186997", Bk = "rbxassetid://104677017901811", Rt = "rbxassetid://100496742936634", Ft = "rbxassetid://122595061087022", Up = "rbxassetid://70948474744736", Haze = hex("#4A2030"), Cloud = hex("#7A3028") },
-		StormNight = { Lf = "rbxassetid://72390917317474", Bk = "rbxassetid://93602701783666", Rt = "rbxassetid://92721514583279", Ft = "rbxassetid://110319762292869", Up = "rbxassetid://115393649699656", Haze = hex("#2E2A40"), Cloud = hex("#4C4470") },
+		StormNight = { Lf = "rbxassetid://133995113094957", Bk = "rbxassetid://102096149017910", Rt = "rbxassetid://90467168871755", Ft = "rbxassetid://131963197738348", Up = "rbxassetid://86756343180327", Haze = hex("#2E2A40"), Cloud = hex("#4C4470") },
 	},
 	-- END SKIES
 	-- The flat cloud cards CloudCards.lua moves round the camera (painted by
 	-- roblox/tools/paint_cloud_cards.py; near white, tinted by each sky's Cloud colour).
 	-- BEGIN CLOUD CARDS (generated)
-	CloudCards = { Images = {} },
+	CloudCards = { Images = { "rbxassetid://126133922070968", "rbxassetid://94956584834573", "rbxassetid://99616410307997", "rbxassetid://71316614870123", "rbxassetid://73259319440674", "rbxassetid://115755651744016" } },
 	-- END CLOUD CARDS
 	Skyboxes = {
 		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://121405555810649", Dn = "rbxassetid://116622637386225" },
