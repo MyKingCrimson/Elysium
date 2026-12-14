@@ -131,6 +131,7 @@ module("RaceBodies", [=[
 -- Avatar Settings must not force one character height, or every people would be the same size.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
@@ -150,6 +151,11 @@ RaceBodies.CFG = {
 	-- order of the face decals, bottom to top (ZIndex)
 	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver", "Extra1", "Extra2" },
 	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
+	-- shared with gear (ArmorVisuals, cloth): race-part slots a full helm hides (attribute
+	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
+	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true },
+	ClothColliderSlots = { Tail = true },
+	ClothColliderTag = "ClothCollider",
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -516,6 +522,8 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 					p.Color = channelColor(r, l, skin, m.channel)
 					p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
 					p:SetAttribute("RaceSlot", slot.slot)
+					p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
+					if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
 					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale), holder)
 				end
 			end
