@@ -534,7 +534,12 @@ local function stepFree(dt, now)
 end
 
 RunService.Heartbeat:Connect(function(dt)
-	if not (char and root and hum and drive) or not root.Parent or hum.Health <= 0 then return end
+	if not (char and root and hum and drive) or not root.Parent then return end
+	if hum.Health <= 0 then
+		-- nothing drives a body that has died
+		if drive.Enabled or state then leave(false) clearShown() carry = 0 end
+		return
+	end
 	dt = math.min(dt, 0.1)
 	local now = clock()
 	if state == "wallrun" then stepWallRun(dt, now)
