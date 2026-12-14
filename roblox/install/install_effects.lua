@@ -2026,6 +2026,8 @@ end
 return Injury
 ]=])
 put('ReplicatedStorage', 'GrassSystem', 'ModuleScript', [=[
+--!native
+--!optimize 2
 -- Elysium: Ringbearers — grass that sways in the wind and parts when walked through
 -- Put this ModuleScript in ReplicatedStorage, named "GrassSystem".
 -- Started by StarterPlayerScripts.GrassClient. Client only: every player
@@ -2124,7 +2126,11 @@ local CFG = {
 	CurveWhip = 0.05, -- how far the tip trails behind when a blade swings back (radians per unit of swing speed)
 	CrossWave = 0.3, -- share of the sway that comes from a second, faster ripple running at an angle
 	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
-	BehindRate = 4, -- chunks behind the camera animate every this many frames
+	BehindRate = 4, -- chunks outside the view animate every this many frames
+	ViewMargin = 12, -- degrees added to the camera's half angle before a chunk counts as out of view
+	NearShare = 0.5, -- share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
+	FarRate = 4, -- chunks between Anim and Anim2 move every this many frames
+	StillAngle = 0.003, -- radians: a blade whose lean changed less than this since it was last posed is not moved
 	RescanInterval = 5, -- seconds between safety re-scans for things that bend grass (events catch the rest)
 	MaxImpulses = 8, -- live impulse rings (the oldest is dropped)
 	ImpulseBand = 0.35, -- width of an impulse ring's bent band (share of its radius, at least 2 studs)
@@ -2193,13 +2199,13 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 -- Sprigs = sprig meshes per chunk when the meshes are installed (nine blades each).
--- Measured in Studio Dec 14 (town, desktop): 80/120/160 sprigs per chunk gave 59/48/34 fps at Low/Medium/High;
--- these counts give 60/59/52. Raise them again only with a cheaper step (see SYSTEMS.md, Grass).
+-- Measured in Studio Dec 14 (town, desktop, before the step was made cheaper): 80/120/160 sprigs per
+-- chunk ran at 59/48/34 fps at Low/Medium/High with a 1.4/4.4/10.3 ms step. Measure again after any change here.
 local QUALITY = {
 	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 75, Sprigs = 50, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 115, Sprigs = 55, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 160, Sprigs = 60, Anim = 30, Anim2 = 54, Curve = true },
+	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
+	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true },
+	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true },
 }
 
 local GREEN_MATERIALS = {
@@ -2655,6 +2661,7 @@ local function applyHeight(b, h)
 		b.lift = CFrame.new(0, h / 2, 0)
 	end
 	b.tip = b.lift * FLOWER_TIP
+	b.ax = nil -- its hinge moved: pose it again even if the lean is the same
 end
 
 local function showChunk(k, data, ws, wx, wz, lod)
@@ -3081,6 +3088,21 @@ local function step(dt)
 	local cam = workspace.CurrentCamera
 	local look = cam and cam.CFrame.LookVector or Vector3.zAxis
 	local camPos = cam and cam.CFrame.Position or here
+	-- the view as a wedge on the ground: chunks outside it are not seen, so they
+	-- only tick over. Looking steeply up or down the wedge means little, so
+	-- everything counts as seen then.
+	local lookLen = sqrt(look.X * look.X + look.Z * look.Z)
+	local lookX, lookZ = 0, 0
+	local viewCos = -2
+	if cam and lookLen > 0.5 then
+		lookX, lookZ = look.X / lookLen, look.Z / lookLen
+		local vp = cam.ViewportSize
+		local halfH = math.atan(math.tan(math.rad(cam.FieldOfView) / 2) * (vp.X / math.max(vp.Y, 1)))
+		viewCos = math.cos(math.min(halfH + CFG.ViewMargin * RAD, math.pi))
+	end
+	local nearRange = Q.Anim * CFG.NearShare
+	local farRate = CFG.FarRate
+	local still = CFG.StillAngle
 	local n = 0
 	local blades = 0
 	for _, ch in pairs(chunks) do
@@ -3090,12 +3112,14 @@ local function step(dt)
 		if count > 0 then
 			local dx, dz = data.x - here.X, data.z - here.Z
 			local d = sqrt(dx * dx + dz * dz)
-			local rate = d < Q.Anim and 1 or (d < Q.Anim2 and 2 or 0)
-			if rate ~= 0 then
-				-- a chunk wholly behind the camera is not seen: keep its springs
-				-- and wind moving, but only now and then
+			-- how often this chunk moves: every frame around you, less often further out
+			local rate = d < nearRange and 1 or (d < Q.Anim and 2 or (d < Q.Anim2 and farRate or 0))
+			if rate ~= 0 and rate < behindRate then
+				-- a chunk outside the view is not seen: keep its springs and wind
+				-- moving, but only now and then. Chunks right at the camera always count as seen.
 				local vx, vz = data.x - camPos.X, data.z - camPos.Z
-				if vx * look.X + vz * look.Z < -size then rate = behindRate end
+				local vd = sqrt(vx * vx + vz * vz)
+				if vd > size * 1.5 and vx * lookX + vz * lookZ < viewCos * vd then rate = behindRate end
 			end
 			if rate == 0 then
 				-- far chunks: no ripple, but they still lean with the wind that is
@@ -3106,10 +3130,16 @@ local function step(dt)
 					local wa, wb = chunkWind(data, ws, wx, wz)
 					local lean = restLean((wa + wb) / 2)
 					local lx, lz = wx * lean, wz * lean
-					for i = 1, count do
-						local b = data[i]
-						b.push, b.pushV, b.flat = 0, 0, 0
-						n = pose(b, lx, lz, 0, movedParts, movedCFrames, n)
+					-- steady wind: the chunk already stands like this, nothing to move
+					local ox, oz = ch.leanX, ch.leanZ
+					if not ch.settled or not ox or math.abs(lx - ox) + math.abs(lz - oz) > still then
+						ch.leanX, ch.leanZ = lx, lz
+						for i = 1, count do
+							local b = data[i]
+							b.push, b.pushV, b.flat = 0, 0, 0
+							b.ax = nil
+							n = pose(b, lx, lz, 0, movedParts, movedCFrames, n)
+						end
 					end
 					ch.settled = true
 				end
@@ -3234,7 +3264,12 @@ local function step(dt)
 							ax = ax * keep + b.pushX * pa
 							az = az * keep + b.pushZ * pa
 						end
-						n = pose(b, ax, az, whip, movedParts, movedCFrames, n)
+						-- a blade that would land where it already stands is left alone
+						local pax = b.ax
+						if whip ~= 0 or not pax or math.abs(ax - pax) + math.abs(az - b.az) > still then
+							b.ax, b.az = ax, az
+							n = pose(b, ax, az, whip, movedParts, movedCFrames, n)
+						end
 					end
 				end
 			end
@@ -3395,6 +3430,7 @@ function Grass.bloom(position, radius, seconds)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
 		f.Parent = folder
 		b.fpart, b.bloom = f, true
+		b.ax = nil -- pose the new flower head on the next step
 		table.insert(bloomList, { b = b, t0 = now, untilT = untilT })
 	end)
 end
