@@ -8,7 +8,7 @@ local function put(parent,name,class,base,src) local o=parent:FindFirstChild(nam
  if o and not FORCE[name] then local live=sum(o.Source) if live==sum(src) then table.insert(report,name..": already current") return end
   if not table.find(base,live) then table.insert(report,name..": SKIPPED, the live script differs from the repo (merge by hand or FORCE)") return end end
  if o then o:Destroy() end local s=Instance.new(class) s.Name=name s.Source=src s.Parent=parent table.insert(report,name..": installed") end
-put(RS,"ElysiumTheme","ModuleScript",{3351629680,2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
+put(RS,"ElysiumTheme","ModuleScript",{1688147424,3351629680,2685420804,1485583457,3352035971,3643735256,3858765040,2360744489,1365465403,2302582849,1925131631,842850028,2958887860},[=====[
 --!strict
 -- ElysiumTheme: every value of the Elysium Game design system (colours, type, space, motion, ornament ids).
 -- Dependencies: none. Safe to require on the server and the client.
@@ -235,6 +235,15 @@ UI.Sky = {
 	-- Skybox faces (plain gradients, roblox/assets/sky). Empty = keep the place's
 	-- own Sky textures. Vellum: pale warm grey. Slate: a faint greyed blue.
 	-- Smoke: darker grey.
+	-- Painted skies, one per weather and time of day plus the event skies
+	-- (roblox/tools/paint_skies.py). The sky is the one place the game is richly
+	-- coloured. Haze is the sky's horizon colour, which the fog takes on.
+	-- BEGIN SKIES (generated)
+	Skies = {
+		ClearDay = { Lf = "rbxassetid://140432192668219", Bk = "rbxassetid://97896943635938", Rt = "rbxassetid://84077525677366", Ft = "rbxassetid://83685885281210", Up = "rbxassetid://79770402059439", Haze = hex("#C9BDE8") },
+		ClearNight = { Lf = "rbxassetid://107652553530138", Bk = "rbxassetid://91852312351282", Rt = "rbxassetid://102724078958520", Ft = "rbxassetid://135872979492135", Up = "rbxassetid://100114285682538", Haze = hex("#33276A") },
+	},
+	-- END SKIES
 	Skyboxes = {
 		Vellum = { Lf = "rbxassetid://124009160621480", Bk = "rbxassetid://125399515547387", Rt = "rbxassetid://88145812363357", Ft = "rbxassetid://111046781389457", Up = "rbxassetid://121405555810649", Dn = "rbxassetid://116622637386225" },
 		Slate = { Lf = "rbxassetid://125769752360920", Bk = "rbxassetid://111187681390946", Rt = "rbxassetid://140296596473700", Ft = "rbxassetid://101193234249147", Up = "rbxassetid://140449326319961", Dn = "rbxassetid://83352597917581" },
