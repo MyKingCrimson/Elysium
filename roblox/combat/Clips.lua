@@ -462,54 +462,74 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	return first, best
 end
 
--- Keeps the weapon out of the ground. From the strike onward, any key whose
--- point sinks below the floor has its wrist (then its elbow) eased up, a few
--- degrees at a time, until the point rests on the floor. Returns how many keys
--- were lifted.
+-- Keeps the weapon out of the ground. From the strike onward, wherever the
+-- point sinks below the floor the arm is eased up (wrist, then elbow, then
+-- shoulder), a few degrees at a time, until the point rests on the floor. Where
+-- the dip falls between two keys a key is added there first. Returns how many
+-- keys were lifted.
 local function solveFloor(clip, wdef, rig)
 	local K = CFG.Keying
 	local floorY = -K.FloorDepth * (rig.scale or 1) + K.FloorClear
 	local left = clip.src == "L"
-	local joints = { left and "LW" or "RW", left and "LE" or "RE" }
+	local joints = { left and "LW" or "RW", left and "LE" or "RE", left and "LS" or "RS" }
 	local scratch = {}
 	local lifted = 0
 	local function tipY(f)
 		local _, tip = strikerAt(clip, f, rig, wdef, clip.src, scratch)
 		return tip and tip.Y or 0
 	end
-	for i, key in ipairs(clip.keys) do
-		if key.f >= clip.marks.HitStart and i < #clip.keys and tipY(key.f) < floorY then
-			-- the key gets its own pose table, so a pose shared with another clip is not changed
-			local pose = {}
-			for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
-			key.pose = pose
-			local used = {}
-			for _ = 1, K.FloorSteps do
-				local y = tipY(key.f)
-				if y >= floorY then break end
-				local bestGain, bestJoint, bestAxis, bestDir = 0.01, nil, nil, nil
-				for _, joint in ipairs(joints) do
-					local v = pose[joint]
-					if not v then v = { 0, 0, 0 } pose[joint] = v end
-					for axis = 1, 3 do
-						for _, dir in ipairs({ 1, -1 }) do
-							local id = joint .. axis
-							if math.abs((used[id] or 0) + dir * K.FloorStep) <= K.FloorMax then
-								v[axis] += dir * K.FloorStep
-								local gain = tipY(key.f) - y
-								v[axis] -= dir * K.FloorStep
-								if gain > bestGain then bestGain, bestJoint, bestAxis, bestDir = gain, joint, axis, dir end
-							end
+	local function lift(key)
+		-- the key gets its own pose table, so a pose shared with another clip is not changed
+		local pose = {}
+		for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
+		key.pose = pose
+		local used = {}
+		for _ = 1, K.FloorSteps do
+			local y = tipY(key.f)
+			if y >= floorY then break end
+			local bestGain, bestJoint, bestAxis, bestDir = 0.01, nil, nil, nil
+			for _, joint in ipairs(joints) do
+				local v = pose[joint]
+				if not v then v = { 0, 0, 0 } pose[joint] = v end
+				for axis = 1, 3 do
+					for _, dir in ipairs({ 1, -1 }) do
+						local id = joint .. axis
+						if math.abs((used[id] or 0) + dir * K.FloorStep) <= K.FloorMax then
+							v[axis] += dir * K.FloorStep
+							local gain = tipY(key.f) - y
+							v[axis] -= dir * K.FloorStep
+							if gain > bestGain then bestGain, bestJoint, bestAxis, bestDir = gain, joint, axis, dir end
 						end
 					end
 				end
-				if not bestJoint then break end
-				pose[bestJoint][bestAxis] += bestDir * K.FloorStep
-				local id = bestJoint .. bestAxis
-				used[id] = (used[id] or 0) + bestDir * K.FloorStep
 			end
-			lifted += 1
+			if not bestJoint then break end
+			pose[bestJoint][bestAxis] += bestDir * K.FloorStep
+			local id = bestJoint .. bestAxis
+			used[id] = (used[id] or 0) + bestDir * K.FloorStep
 		end
+		lifted += 1
+	end
+	for _ = 1, K.FloorPasses do
+		for i, key in ipairs(clip.keys) do
+			if key.f >= clip.marks.HitStart and i < #clip.keys and tipY(key.f) < floorY then lift(key) end
+		end
+		-- the deepest point left between the keys gets a key of its own
+		local worstF, worstY = nil, floorY - 0.05
+		for f = clip.marks.HitStart, clip.len - 1 do
+			local y = tipY(f)
+			if y < worstY then worstF, worstY = f, y end
+		end
+		if not worstF then break end
+		local exists = false
+		for _, key in ipairs(clip.keys) do
+			if key.f == worstF then exists = true end
+		end
+		if exists then break end -- already at its limit
+		local pose = {}
+		for k, v in pairs((Clips.sample(clip, worstF, {}))) do pose[k] = { v[1], v[2], v[3] } end
+		table.insert(clip.keys, { f = worstF, pose = pose, ease = "lin" })
+		table.sort(clip.keys, function(x, y) return x.f < y.f end)
 	end
 	return lifted
 end
@@ -635,16 +655,18 @@ function Clips.bake(move, guard, wdef)
 	if wdef and clip.type ~= "strike" and (clip.src == nil or clip.src == "R" or clip.src == "L" or clip.src == "Butt") then
 		local rig = KIN.stockRig(1)
 		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
+		-- nothing is driven into the ground: a thrust is lifted after its line is
+		-- set, a cut before its edge is turned (the roll is solved on the final path)
+		local floored = clip.kind ~= "air" and clip.src ~= "Butt"
 		if clip.type == "thrust" then
 			clip.fix.aimBefore, clip.fix.aimAfter = solveThrust(clip, w, rig, hitKey, followKey)
-		elseif w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and clip.src ~= "Butt" then
-			clip.fix.roll = solveEdge(clip, w, rig)
+			if floored then clip.fix.floor = solveFloor(clip, w, rig) end
+		else
+			if floored then clip.fix.floor = solveFloor(clip, w, rig) end
+			if w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and clip.src ~= "Butt" then
+				clip.fix.roll = solveEdge(clip, w, rig)
+			end
 		end
-	end
-	-- and nothing is driven into the ground
-	if wdef and clip.kind ~= "air" and (clip.src == nil or clip.src == "R" or clip.src == "L") then
-		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
-		clip.fix.floor = solveFloor(clip, w, KIN.stockRig(1))
 	end
 	return clip
 end

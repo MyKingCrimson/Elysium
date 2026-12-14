@@ -83,7 +83,7 @@ C.Keying = {
 	AimMin = 3,
 	FloorDepth = 3.0, -- studs from the root down to the ground (R15 at scale 1)
 	FloorClear = 0.1, -- the point of a weapon stays this far above it
-	FloorStep = 4, FloorSteps = 24, FloorMax = 48, -- degrees per step, steps, most a joint may be eased (proposed)
+	FloorStep = 4, FloorSteps = 40, FloorMax = 60, FloorPasses = 14, -- degrees per step, steps, most a joint may be eased (proposed)
 	WindAt = 0.55, -- the wind-up pose is reached this far into startup, then held (the telegraph)
 	WindDrift = 0.06, -- while held, the coil keeps creeping this far past the pose
 	HitAt = 0.55, -- the strike pose is reached this far into the active frames
@@ -1045,54 +1045,74 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	return first, best
 end
 
--- Keeps the weapon out of the ground. From the strike onward, any key whose
--- point sinks below the floor has its wrist (then its elbow) eased up, a few
--- degrees at a time, until the point rests on the floor. Returns how many keys
--- were lifted.
+-- Keeps the weapon out of the ground. From the strike onward, wherever the
+-- point sinks below the floor the arm is eased up (wrist, then elbow, then
+-- shoulder), a few degrees at a time, until the point rests on the floor. Where
+-- the dip falls between two keys a key is added there first. Returns how many
+-- keys were lifted.
 local function solveFloor(clip, wdef, rig)
 	local K = CFG.Keying
 	local floorY = -K.FloorDepth * (rig.scale or 1) + K.FloorClear
 	local left = clip.src == "L"
-	local joints = { left and "LW" or "RW", left and "LE" or "RE" }
+	local joints = { left and "LW" or "RW", left and "LE" or "RE", left and "LS" or "RS" }
 	local scratch = {}
 	local lifted = 0
 	local function tipY(f)
 		local _, tip = strikerAt(clip, f, rig, wdef, clip.src, scratch)
 		return tip and tip.Y or 0
 	end
-	for i, key in ipairs(clip.keys) do
-		if key.f >= clip.marks.HitStart and i < #clip.keys and tipY(key.f) < floorY then
-			-- the key gets its own pose table, so a pose shared with another clip is not changed
-			local pose = {}
-			for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
-			key.pose = pose
-			local used = {}
-			for _ = 1, K.FloorSteps do
-				local y = tipY(key.f)
-				if y >= floorY then break end
-				local bestGain, bestJoint, bestAxis, bestDir = 0.01, nil, nil, nil
-				for _, joint in ipairs(joints) do
-					local v = pose[joint]
-					if not v then v = { 0, 0, 0 } pose[joint] = v end
-					for axis = 1, 3 do
-						for _, dir in ipairs({ 1, -1 }) do
-							local id = joint .. axis
-							if math.abs((used[id] or 0) + dir * K.FloorStep) <= K.FloorMax then
-								v[axis] += dir * K.FloorStep
-								local gain = tipY(key.f) - y
-								v[axis] -= dir * K.FloorStep
-								if gain > bestGain then bestGain, bestJoint, bestAxis, bestDir = gain, joint, axis, dir end
-							end
+	local function lift(key)
+		-- the key gets its own pose table, so a pose shared with another clip is not changed
+		local pose = {}
+		for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
+		key.pose = pose
+		local used = {}
+		for _ = 1, K.FloorSteps do
+			local y = tipY(key.f)
+			if y >= floorY then break end
+			local bestGain, bestJoint, bestAxis, bestDir = 0.01, nil, nil, nil
+			for _, joint in ipairs(joints) do
+				local v = pose[joint]
+				if not v then v = { 0, 0, 0 } pose[joint] = v end
+				for axis = 1, 3 do
+					for _, dir in ipairs({ 1, -1 }) do
+						local id = joint .. axis
+						if math.abs((used[id] or 0) + dir * K.FloorStep) <= K.FloorMax then
+							v[axis] += dir * K.FloorStep
+							local gain = tipY(key.f) - y
+							v[axis] -= dir * K.FloorStep
+							if gain > bestGain then bestGain, bestJoint, bestAxis, bestDir = gain, joint, axis, dir end
 						end
 					end
 				end
-				if not bestJoint then break end
-				pose[bestJoint][bestAxis] += bestDir * K.FloorStep
-				local id = bestJoint .. bestAxis
-				used[id] = (used[id] or 0) + bestDir * K.FloorStep
 			end
-			lifted += 1
+			if not bestJoint then break end
+			pose[bestJoint][bestAxis] += bestDir * K.FloorStep
+			local id = bestJoint .. bestAxis
+			used[id] = (used[id] or 0) + bestDir * K.FloorStep
 		end
+		lifted += 1
+	end
+	for _ = 1, K.FloorPasses do
+		for i, key in ipairs(clip.keys) do
+			if key.f >= clip.marks.HitStart and i < #clip.keys and tipY(key.f) < floorY then lift(key) end
+		end
+		-- the deepest point left between the keys gets a key of its own
+		local worstF, worstY = nil, floorY - 0.05
+		for f = clip.marks.HitStart, clip.len - 1 do
+			local y = tipY(f)
+			if y < worstY then worstF, worstY = f, y end
+		end
+		if not worstF then break end
+		local exists = false
+		for _, key in ipairs(clip.keys) do
+			if key.f == worstF then exists = true end
+		end
+		if exists then break end -- already at its limit
+		local pose = {}
+		for k, v in pairs((Clips.sample(clip, worstF, {}))) do pose[k] = { v[1], v[2], v[3] } end
+		table.insert(clip.keys, { f = worstF, pose = pose, ease = "lin" })
+		table.sort(clip.keys, function(x, y) return x.f < y.f end)
 	end
 	return lifted
 end
@@ -1218,16 +1238,18 @@ function Clips.bake(move, guard, wdef)
 	if wdef and clip.type ~= "strike" and (clip.src == nil or clip.src == "R" or clip.src == "L" or clip.src == "Butt") then
 		local rig = KIN.stockRig(1)
 		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
+		-- nothing is driven into the ground: a thrust is lifted after its line is
+		-- set, a cut before its edge is turned (the roll is solved on the final path)
+		local floored = clip.kind ~= "air" and clip.src ~= "Butt"
 		if clip.type == "thrust" then
 			clip.fix.aimBefore, clip.fix.aimAfter = solveThrust(clip, w, rig, hitKey, followKey)
-		elseif w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and clip.src ~= "Butt" then
-			clip.fix.roll = solveEdge(clip, w, rig)
+			if floored then clip.fix.floor = solveFloor(clip, w, rig) end
+		else
+			if floored then clip.fix.floor = solveFloor(clip, w, rig) end
+			if w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and clip.src ~= "Butt" then
+				clip.fix.roll = solveEdge(clip, w, rig)
+			end
 		end
-	end
-	-- and nothing is driven into the ground
-	if wdef and clip.kind ~= "air" and (clip.src == nil or clip.src == "R" or clip.src == "L") then
-		local w = (clip.src == "L" and wdef.OffHand and wdef.OffHand.Weapon) or wdef
-		clip.fix.floor = solveFloor(clip, w, KIN.stockRig(1))
 	end
 	return clip
 end
@@ -3765,41 +3787,41 @@ local W = {
 		"Twinsun", "Moonglaive" },
 
 	Dagger = { Name = "Dagger", Class = "dagger", Carry = "dagger", Moveset = "KnifeFighting", Model = "Dagger",
-		Reach = 1.4, Butt = 0.35, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 18, ParryBonus = 2,
+		Reach = 1.4, Butt = 0.62, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 18, ParryBonus = 2,
 		Damage = 5, Poise = 7, HeavyDamage = 13, HeavyPoise = 25, HeavyCost = 12, FinisherPoise = 15, Stun = 0.6, Tag = { DEX = 100 } },
 	Karambit = { Name = "Karambit", Class = "dagger", Carry = "dagger", Moveset = "Silat", Model = "Karambit",
-		Reach = 1.0, Butt = 0.3, EdgeMode = "single", Edge = Z, WalkSpeed = 18, ParryBonus = 2,
+		Reach = 1.0, Butt = 0.66, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 18, ParryBonus = 2,
 		Damage = 5, Poise = 7, HeavyDamage = 13, HeavyPoise = 25, HeavyCost = 12, FinisherPoise = 15, Stun = 0.6, Tag = { DEX = 100 } },
 
 	Sword = { Name = "Arming Sword", Class = "sword", Carry = "sword", Moveset = "Liechtenauer", Model = "Sword",
-		Reach = 3.45, Butt = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 16, ParryBonus = 0,
+		Reach = 3.45, Butt = 1.01, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 16, ParryBonus = 0,
 		Damage = 8, Poise = 12, HeavyDamage = 18, HeavyPoise = 40, HeavyCost = 15, FinisherPoise = 20, Stun = 0.65, Tag = { STR = 50, DEX = 50 } },
 	Rapier = { Name = "Rapier", Class = "sword", Carry = "sword", Moveset = "Rapier", Model = "Rapier",
-		Reach = 4.0, Butt = 0.55, EdgeMode = "double", Edge = Z, WalkSpeed = 17, ParryBonus = 2,
+		Reach = 4.0, Butt = 0.55, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 17, ParryBonus = 2,
 		Damage = 7, Poise = 9, HeavyDamage = 17, HeavyPoise = 30, HeavyCost = 14, FinisherPoise = 16, Stun = 0.6, Tag = { DEX = 100 } },
 	Longsword = { Name = "Longsword", Class = "greatsword", Carry = "greatsword", Moveset = "Longsword", Model = "Longsword",
 		TwoHanded = true, LeftHand = { -0.85, -0.4 },
-		Reach = 4.2, Butt = 1.0, EdgeMode = "double", Edge = Z, WalkSpeed = 15, ParryBonus = 0,
+		Reach = 4.2, Butt = 1.0, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 15, ParryBonus = 0,
 		Damage = 10, Poise = 15, HeavyDamage = 22, HeavyPoise = 48, HeavyCost = 17, FinisherPoise = 24, Stun = 0.65, Tag = { STR = 50, DEX = 50 } },
 	Katana = { Name = "Katana", Class = "sword", Carry = "sword", Moveset = "Katana", Model = "Katana",
 		TwoHanded = true, LeftHand = { -0.7, -0.35 }, OffHand = { Model = "Saya", Kind = "sheath" },
-		Reach = 3.6, Butt = 0.8, EdgeMode = "single", Edge = Z, WalkSpeed = 16.5, ParryBonus = 1,
+		Reach = 3.6, Butt = 0.8, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
 		Damage = 9, Poise = 11, HeavyDamage = 20, HeavyPoise = 38, HeavyCost = 15, FinisherPoise = 18, Stun = 0.6, Tag = { DEX = 100 } },
 	Sabre = { Name = "Cavalry Sabre", Class = "sword", Carry = "sword", Moveset = "Sabre", Model = "Sabre",
-		Reach = 3.4, Butt = 0.5, EdgeMode = "single", Edge = Z, WalkSpeed = 16.5, ParryBonus = 1,
+		Reach = 3.4, Butt = 0.5, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
 		Damage = 8, Poise = 11, HeavyDamage = 18, HeavyPoise = 36, HeavyCost = 15, FinisherPoise = 18, Stun = 0.6, Tag = { DEX = 100 } },
 	Gladius = { Name = "Gladius and Scutum", Class = "sword", Carry = "shield", Moveset = "Gladius", Model = "Gladius",
 		OffHand = { Model = "Scutum", Kind = "shield" },
-		Reach = 2.4, Butt = 0.45, EdgeMode = "double", Edge = Z, WalkSpeed = 15, ParryBonus = 1,
+		Reach = 2.4, Butt = 0.45, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 15, ParryBonus = 1,
 		Damage = 7, Poise = 12, HeavyDamage = 16, HeavyPoise = 40, HeavyCost = 14, FinisherPoise = 20, Stun = 0.65, Tag = { STR = 50, DEX = 50 } },
 	Greatsword = { Name = "Greatsword", Class = "greatsword", Carry = "greatsword", Moveset = "Greatsword", Model = "Greatsword",
 		TwoHanded = true, LeftHand = { -1.15, -0.45 },
-		Reach = 5.2, Butt = 1.4, EdgeMode = "double", Edge = Z, WalkSpeed = 12.5, ParryBonus = -2,
+		Reach = 5.2, Butt = 1.4, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 12.5, ParryBonus = -2,
 		Damage = 14, Poise = 26, HeavyDamage = 30, HeavyPoise = 68, HeavyCost = 20, FinisherPoise = 36, Stun = 0.75, Tag = { STR = 100 } },
 
 	Spear = { Name = "Infantry Spear", Class = "spear", Carry = "spear", Moveset = "InfantrySpear", Model = "Spear",
 		TwoHanded = true, LeftHand = { 0.6, 2.6 },
-		Reach = 5.7, Butt = 2.65, StrikeFrom = 0.75, EdgeMode = "point", Edge = X, GripRoll = 90, WalkSpeed = 16, ParryBonus = -1,
+		Reach = 5.1, Butt = 3.5, StrikeFrom = 0.75, EdgeMode = "point", Edge = X, GripRoll = 90, WalkSpeed = 16, ParryBonus = -1,
 		Damage = 8, Poise = 10, HeavyDamage = 18, HeavyPoise = 35, HeavyCost = 15, FinisherPoise = 20, Stun = 0.65, Tag = { DEX = 100 } },
 	Qiang = { Name = "Qiang", Class = "spear", Carry = "spear", Moveset = "Qiang", Model = "Qiang",
 		TwoHanded = true, LeftHand = { 0.6, 2.8 },
@@ -3816,15 +3838,15 @@ local W = {
 
 	Greataxe = { Name = "Dane Axe", Class = "greataxe", Carry = "greatsword", Moveset = "DaneAxe", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },
-		Reach = 4.4, Butt = 1.6, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
+		Reach = 3.45, Butt = 2, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	Battleaxe = { Name = "Battleaxe", Class = "greataxe", Carry = "greatsword", Moveset = "Berserker", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },
-		Reach = 4.4, Butt = 1.6, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
+		Reach = 3.45, Butt = 2, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	VikingAxe = { Name = "Bearded Axe and Shield", Class = "axe", Carry = "shield", Moveset = "VikingAxe", Model = "BeardedAxe",
 		OffHand = { Model = "RoundShield", Kind = "shield" },
-		Reach = 2.0, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = Z, WalkSpeed = 15.5, ParryBonus = 0,
+		Reach = 2.0, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = -X, GripRoll = -90, WalkSpeed = 15.5, ParryBonus = 0,
 		Damage = 9, Poise = 15, HeavyDamage = 20, HeavyPoise = 45, HeavyCost = 16, FinisherPoise = 24, Stun = 0.65, Tag = { STR = 100 } },
 	Mace = { Name = "Flanged Mace", Class = "mace", Carry = "sword", Moveset = "Mace", Model = "Mace",
 		Reach = 2.4, Butt = 0.5, StrikeFrom = 0.7, EdgeMode = "blunt", Edge = Z, WalkSpeed = 15, ParryBonus = -1,
@@ -3836,18 +3858,18 @@ local W = {
 		Damage = 5, Poise = 9, HeavyDamage = 13, HeavyPoise = 28, HeavyCost = 12, FinisherPoise = 16, Stun = 0.55, Tag = { DEX = 100 } },
 	TwinBlades = { Name = "Twin Willow Blades", Class = "dual", Carry = "dual", Moveset = "TwinBlades", Model = "WillowBlade",
 		OffHand = { Model = "WillowBlade", Kind = "weapon" },
-		Reach = 2.7, Butt = 0.95, EdgeMode = "double", Edge = Z, WalkSpeed = 17.5, ParryBonus = 1,
+		Reach = 2.7, Butt = 0.95, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 17.5, ParryBonus = 1,
 		Damage = 6, Poise = 8, HeavyDamage = 15, HeavyPoise = 28, HeavyCost = 13, FinisherPoise = 16, Stun = 0.55, Tag = { DEX = 100 } },
 
 	-- Iconic weapons (placeholders: names, lore and models are open questions)
 	Twinsun = { Name = "Twinsun Cleaver", Class = "greatsword", Carry = "greatsword", Moveset = "Twinsun", Model = "Twinsun", Iconic = true,
 		TwoHanded = true, LeftHand = { -1.15, -0.45 },
-		Reach = 5.4, Butt = 1.4, EdgeMode = "single", Edge = Z, WalkSpeed = 12.5, ParryBonus = -1,
+		Reach = 5.4, Butt = 1.4, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 12.5, ParryBonus = -1,
 		TrailColor = Color3.fromRGB(255, 196, 96),
 		Damage = 15, Poise = 28, HeavyDamage = 32, HeavyPoise = 70, HeavyCost = 20, FinisherPoise = 38, Stun = 0.75, Tag = { STR = 70, MAG = 30 } },
 	Moonglaive = { Name = "Moonphase Glaive", Class = "spear", Carry = "spear", Moveset = "Moonglaive", Model = "Moonglaive", Iconic = true,
 		TwoHanded = true, LeftHand = { 0.7, 2.4 },
-		Reach = 5.6, Butt = 2.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = Z, WalkSpeed = 15, ParryBonus = 0,
+		Reach = 5.6, Butt = 2.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 15, ParryBonus = 0,
 		TrailColor = Color3.fromRGB(176, 204, 255),
 		Damage = 11, Poise = 16, HeavyDamage = 24, HeavyPoise = 50, HeavyCost = 18, FinisherPoise = 26, Stun = 0.65, Tag = { DEX = 60, MAG = 40 } },
 
@@ -5203,7 +5225,7 @@ function T.live(opts)
 				task.wait(0.6)
 				local before = hp(b)
 				hook:Invoke("attack", a, "Light")
-				untilFrame(a, contact - 5, ping)
+				untilFrame(a, contact - 8, ping) -- eight frames early: the roll is invulnerable from its 2nd to its 15th frame
 				hook:Invoke("dodge", b, 0, 1)
 				task.wait(0.6)
 				check(tag .. " dodge", hp(b) >= before - 0.01, ("lost %.1f"):format(before - hp(b)))
