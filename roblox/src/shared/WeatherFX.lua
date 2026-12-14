@@ -2,8 +2,8 @@
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
 --
---   * Wind: sets workspace.GlobalWind every frame from the weather blend plus
---     slow gusts. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
+--   * Wind: feeds the shared WindField (lulls, gust trains, travelling fronts,
+--     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
 --   * Rain / snow: a pool of thin parts falling around the camera only, moved
@@ -29,12 +29,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
 
 local FX = {}
 
 local CFG = {
-	GustSpeed = 0.12, -- how fast gusts come and go
-	GustAmount = 0.45, -- most extra wind in a gust, times the state's Gust
 	-- rain
 	RainArea = 46, -- studs around the camera drops fall in
 	RainTop = 42, -- studs above the camera drops start
@@ -72,6 +71,7 @@ local CFG = {
 	TreeLean = 0.8, -- degrees of steady lean in a 10 studs/s wind
 	FoliageExtra = 1.8, -- foliage sways this many times the trunk
 	TreeStormMax = 7, -- degrees cap
+	TreeLag = 0.8, -- seconds a tree takes to answer a change in the wind
 	-- ambient sound hooks (asset ids such as "rbxassetid://123"); empty = off
 	Sounds = {
 		Rain = { Id = "", Volume = 0.5 }, -- loops, follows Rain
@@ -533,15 +533,18 @@ local function refreshTrees()
 end
 
 local treeParts, treeCFs = {}, {}
-local function stepTrees(t)
-	local speed = wind.Magnitude
-	if speed < 0.05 then return end
-	local dir = wind.Unit
-	local axis = Vector3.new(dir.Z, 0, -dir.X) -- horizontal, at right angles to the wind
-	local k = speed / 10
+local function stepTrees(t, dt)
+	local dx, dz = WindField.direction()
+	local axis = Vector3.new(dz, 0, -dx) -- horizontal, at right angles to the wind
+	local follow = 1 - math.exp(-dt / CFG.TreeLag)
 	local n = 0
 	for _, rec in pairs(swaying) do
-		local s = math.sin(t * (1.1 + k * 0.4) + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
+		-- each tree feels the wind where it stands, a moment late (a crown is heavy)
+		local p = rec.pivot.Position
+		local target = WindField.at(p.X, p.Z) / 10
+		rec.k = (rec.k or target) + (target - (rec.k or target)) * follow
+		local k = rec.k
+		local s = math.sin(t * 1.3 + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
 		local angle = math.min(CFG.TreeStormMax, (CFG.TreeLean + CFG.TreeSway * s) * k)
 		local trunkRot = CFrame.fromAxisAngle(axis, math.rad(angle * 0.5))
 		local leafRot = CFrame.fromAxisAngle(axis, math.rad(angle * CFG.FoliageExtra * 0.5 + math.sin(t * 4.1 + rec.phase) * 0.4 * k))
@@ -580,7 +583,7 @@ local function stepSound(w, isDay)
 		if s then s.Volume = s.Volume + ((CFG.Sounds[key].Volume * v) - s.Volume) * 0.05 end
 	end
 	set("Rain", w.Rain)
-	set("Wind", math.clamp(wind.Magnitude / 30, 0, 1))
+	set("Wind", WindField.level())
 	set("DayBirds", isDay and (1 - w.Rain) or 0)
 	set("NightCrickets", (not isDay) and (1 - w.Rain) or 0)
 end
@@ -591,20 +594,19 @@ end
 local function step(dt)
 	local w = WeatherData.current()
 	local t = os.clock()
-	-- wind with gusts
-	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)
-	local veer = math.noise(t * CFG.GustSpeed * 0.5, 9.1, 1.7) * 0.25 * w.Gust
+	-- wind: feed the shared field, then read it at the camera. The field gives
+	-- the rhythm (lulls, gust trains, travelling fronts, calm nights).
+	local cam = cameraPos()
+	local clock = clockFn and clockFn() or 12
 	local d = w.windDir
-	local dir = Vector3.new(d.X * math.cos(veer) - d.Z * math.sin(veer), 0, d.X * math.sin(veer) + d.Z * math.cos(veer))
-	wind = dir * w.Wind * math.max(0.2, gust)
+	WindField.update(w.Wind, w.Gust, math.deg(math.atan2(d.Z, d.X)), clock, dt, cam.X, cam.Z)
+	wind = WindField.vector(cam.X, cam.Z)
 	workspace.GlobalWind = wind
 
-	local cam = cameraPos()
 	stepRain(dt, w, cam)
 	stepTerrainWet(w.wet)
 	stepPuddles(w.wet)
-	stepTrees(t)
-	local clock = clockFn and clockFn() or 12
+	stepTrees(t, dt)
 	stepSound(w, clock >= 6 and clock < 18)
 end
 

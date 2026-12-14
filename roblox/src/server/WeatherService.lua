@@ -22,7 +22,10 @@ local WeatherService = {}
 local CFG = {
 	StartState = "Clear",
 	Transition = { 150, 300 }, -- real seconds to blend into a new state
-	WindTurn = 50, -- most degrees the wind turns at a change of state
+	Prevailing = 20, -- degrees the wind usually blows towards (0 = east/+X, 90 = south/+Z)
+	-- the wind veers from the prevailing direction as the weather turns bad and comes back after
+	Veer = { Clear = 0, Cloudy = 12, Overcast = 28, Rain = 45, Storm = 70, Fog = -10 },
+	VeerJitter = 8, -- random degrees either way so no two fronts are identical
 	WetRate = 1 / 150, -- wetness per second at full rain (wet in ~2.5 min)
 	DryRateDay = 1 / 420, -- drying per second by day (~7 min)
 	DryRateNight = 1 / 900, -- drying per second at night (~15 min)
@@ -71,7 +74,7 @@ function WeatherService.set(name, instant)
 	ReplicatedStorage:SetAttribute("W_To", name)
 	ReplicatedStorage:SetAttribute("W_Start", now())
 	ReplicatedStorage:SetAttribute("W_Len", len)
-	local ang = (ReplicatedStorage:GetAttribute("W_WindAngle") or 20) + rng:NextNumber(-CFG.WindTurn, CFG.WindTurn)
+	local ang = CFG.Prevailing + (CFG.Veer[name] or 0) + rng:NextNumber(-CFG.VeerJitter, CFG.VeerJitter)
 	ReplicatedStorage:SetAttribute("W_WindAngle", ang % 360)
 	current = name
 	stateEnds = now() + len + minutesFor(name)
