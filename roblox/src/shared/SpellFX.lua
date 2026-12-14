@@ -844,15 +844,18 @@ local function drawMark(live: LiveMark, u: number)
 	local thick = def.thick or 0.04
 	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
 	local turn = math.rad(def.turn or 0)
-	-- shifts are worked out in studs so a turned line stays straight on a face that is not square
+	local lean = if def.hang then 0 else turn -- a drip is placed along the cut but hangs straight
+	-- worked out in studs so a turned line stays straight on a face that is not square:
+	-- along and off follow the cut's line, the growing end follows the mark's own lean
 	local along = def.along or 0
 	if def.alongTo then along += (def.alongTo - along) * span(u, t[2], t[3]) end
-	local alongX = shiftX * faceW + along * faceW
+	local lineX, lineY = along * faceW, (def.off or 0) * faceW
+	local ownX, ownY = shiftX * faceW, shiftY * faceH - (if def.hang then h / 2 else 0)
 	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
-	local alongY = shiftY * faceH
+	local line = if def.line then math.rad(def.line) else turn
 	local spot = out * lift
-		+ across * (x * faceW + alongX * math.cos(turn) - alongY * math.sin(turn))
-		+ up * (y * faceH + alongX * math.sin(turn) + alongY * math.cos(turn))
+		+ across * (x * faceW + lineX * math.cos(line) - lineY * math.sin(line) + ownX * math.cos(lean) - ownY * math.sin(lean))
+		+ up * (y * faceH + lineX * math.sin(line) + lineY * math.cos(line) + ownX * math.sin(lean) + ownY * math.cos(lean))
 	part.Transparency = alpha
 	if def.disc then
 		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
@@ -866,7 +869,7 @@ local function drawMark(live: LiveMark, u: number)
 	else
 		part.Size = Vector3.new(w * sx, h * sy, thick)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, turn)
+	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean)
 end
 
 -- How far a box reaches from its centre along a direction, both given in the host's space.
@@ -899,6 +902,22 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 	return if best then best + MEND.Armour.Gap else nil, hard
 end
 
+-- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
+local function clothOver(character: Model, host: BasePart): Color3?
+	for class, names in MEND.Clothing :: { [string]: any } do
+		if type(names) == "table" then
+			for _, name in names do
+				if string.find(host.Name, name, 1, true) then
+					local garment = character:FindFirstChildOfClass(class)
+					if garment and (garment:IsA("Shirt") or garment:IsA("Pants")) then return garment.Color3 end
+					return nil
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local function recipeFor(regionId: string, severity: number): any
 	local set = MEND[SEVERITY[severity] or ""]
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
@@ -915,8 +934,11 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
 	local cover, hard = coverAt(host, axes, def, armour[host.Name])
-	if def.on and def.on ~= (if hard then "plate" else "skin") then return nil end
-	local shade = shadeOf(def.shade, host)
+	local cloth = if hard then nil else clothOver(character, host)
+	if def.on == "plate" and not hard then return nil end
+	if def.on == "skin" and hard then return nil end
+	if def.on == "cloth" and not cloth then return nil end
+	local shade = if def.shade == "Cloth" and cloth then cloth:Lerp(Color3.new(0, 0, 0), MEND.Clothing.Darken) else shadeOf(def.shade, host)
 	local part = takeLayer(shade)
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end

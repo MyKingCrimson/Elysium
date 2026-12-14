@@ -111,7 +111,11 @@ export type Spell = {
 --   along  shift along the turned line, share of the face's width (stitches spaced down a cut)
 --   alongTo it travels to this `along` between appearing and starting to go (the spark that closes a cut)
 --   disc   a round flat mark; shadeTo + shift = { from, to }: its colour turns to shadeTo over those shares of Time
---   on     "skin": only where no hard armour covers the spot; "plate": only where it does; nil: both.
+--   off    shift across the turned line, share of the face's width (a cut that bows)
+--   line   degrees of the line that along and off are measured on, when the mark itself is turned differently (default: turn)
+--   hang   it hangs straight down from its spot whatever the turn (drips)
+--   on     "skin": only where no hard armour covers the spot; "cloth": the same, and only where drawn clothing covers it;
+--          "plate": only where hard armour does; nil: everywhere. Shade "Cloth" is the garment's own colour, darkened.
 --          Marks over armour are lifted onto the covering piece by SpellFX.
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
@@ -119,7 +123,7 @@ export type Spell = {
 export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
-	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, off: number?, hang: boolean?, line: number?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -156,35 +160,57 @@ local function bruise(spots: { { any } }): Recipe
 	return { Time = 1.5, Marks = marks }
 end
 
--- A cut: a thin dark line with a raw rim, a little crooked and tapering to its ends. It zips shut from one
--- end to the other behind a spark, and the pale line it leaves fades. cut = { face, across, up, length, turn, part? }
+-- A slash: a curved cut that is widest in the middle and runs out to a point at both ends, as a blade's arc
+-- leaves it. Raw rim, dark heart, a few drips below. Through cloth the weave is torn back round it; through
+-- hard armour there is a rent of the same shape with a bright burr along one lip. It zips shut from one end
+-- to the other behind a spark (one drip runs from the first cut and draws back up as it closes), and the pale line it leaves fades. cut = { face, across, up, length, turn, part? }
+local SLASH = {
+	Pieces = 5,
+	Widths = { 0.3, 0.72, 1, 0.72, 0.3 }, -- share of the full width along the cut
+	Bow = 0.07, -- how far the middle bows out of the straight line, share of the cut's length
+	Core = 0.026, Rim = 0.058, Tear = 0.1, Rent = 0.1, Burr = 0.022, -- full widths, shares of the face's width
+}
+
 local function wound(cuts: { { any } }): Recipe
 	local marks: { Mark } = {}
-	local widths = { 0.6, 1, 0.55 } -- the three stretches of a cut: thin, full, thin
-	local bends = { -7, 4, -5 } -- degrees each stretch is off the cut's line
+	local count = SLASH.Pieces
 	for index, cut in cuts do
 		local face, x, y, length, turn, part = cut[1], cut[2], cut[3], cut[4], cut[5], cut[6]
 		local lead = (index - 1) * 0.14
 		local least = if index > 1 then 1 else 0
 		local zipFrom, zipTo = 0.2 + lead, 0.58 + lead
-		-- through hard armour: a rent with a bright burr round it, the cut seen inside; it closes once the cut has
-		mark(marks, { face = face, at = { x, y }, size = { length * 1.3, 0.13 }, square = true, turn = turn, shade = "Burr", thick = 0.008,
-			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = math.max(least, 1), on = "plate" })
-		mark(marks, { face = face, at = { x, y }, size = { length * 1.22, 0.09 }, square = true, turn = turn, shade = "Rent", thick = 0.014,
-			t = { 0, 0.08, zipTo, math.min(1, zipTo + 0.3) }, go = "fade", part = part, min = least, on = "plate" })
-		for piece = 1, 3 do
-			local along = (piece - 2) * length / 3
-			local closes = zipFrom + (zipTo - zipFrom) * (piece - 1) / 3
-			local closed = zipFrom + (zipTo - zipFrom) * piece / 3
-			mark(marks, { face = face, at = { x, y }, along = along, size = { length / 3 * 1.06, 0.05 * widths[piece] }, square = true, turn = turn + bends[piece],
-				shade = "WoundEdge", thick = 0.02, from = 1, t = { 0, 0.08, closes, closed }, go = "shrink", part = part, min = math.max(least, 1) })
-			mark(marks, { face = face, at = { x, y }, along = along, size = { length / 3 * 1.02, 0.022 * widths[piece] }, square = true, turn = turn + bends[piece],
-				shade = "Wound", thick = 0.028, from = 1, t = { 0, 0.08, closes, closed }, go = "shrink", part = part, min = least })
+		local late = math.min(1, zipTo + 0.3)
+		local bowSide = if index % 2 == 0 then -1 else 1
+		for piece = 1, count do
+			local step = piece - (count + 1) / 2 -- -2 .. 2
+			local along = step * length / count
+			local off = bowSide * SLASH.Bow * length * (1 - (2 * step / count) ^ 2)
+			local bend = turn + math.deg(math.atan(-8 * bowSide * SLASH.Bow * step / count))
+			local width = SLASH.Widths[piece]
+			local each = length / count * 1.12
+			local closes = zipFrom + (zipTo - zipFrom) * (piece - 1) / count
+			local closed = zipFrom + (zipTo - zipFrom) * piece / count
+			local function lay(shade: string, full: number, thick: number, on: string?, min: number, rise: number?, t: { number }, go: string)
+				mark(marks, { face = face, at = { x, y }, along = along, off = off + (rise or 0), size = { each, full * width }, square = true, turn = bend, line = turn,
+					shade = shade, thick = thick, from = 1, t = t, go = go, part = part, min = min, on = on })
+			end
+			-- hard armour: the rent, and a burr along its upper lip
+			lay("Burr", SLASH.Burr, 0.012, "plate", 2, SLASH.Rent * width * 0.5, { 0, 0.08, zipTo, late }, "fade")
+			lay("Rent", SLASH.Rent, 0.014, "plate", least, nil, { 0, 0.08, zipTo, late }, "fade")
+			-- cloth: the weave torn back, a shade darker than the garment
+			lay("Cloth", SLASH.Tear, 0.014, "cloth", 1, nil, { 0, 0.08, zipTo, late }, "fade")
+			-- the cut itself
+			lay("WoundEdge", SLASH.Rim, 0.02, nil, 1, nil, { 0, 0.08, closes, closed }, "shrink")
+			lay("Wound", SLASH.Core, 0.028, nil, least, nil, { 0, 0.08, closes, closed }, "shrink")
 		end
-		mark(marks, { face = face, at = { x, y }, size = { length, 0.012 }, square = true, turn = turn, shade = "Scar", alpha = 0.25, thick = 0.022,
-			grow = "across", from = -1, t = { zipFrom, zipTo, 0.75, 1 }, go = "fade", part = part, min = 1 })
-		mark(marks, { face = face, at = { x, y }, along = -length / 2, alongTo = length / 2, size = { 0.07, 0.07 }, square = true, ball = true, shade = "Stitch", neon = true,
-			thick = 0.05, grow = "both", t = { zipFrom - 0.04, zipFrom, zipTo, zipTo + 0.07 }, go = "shrink", part = part, min = least })
+		if index == 1 then
+			mark(marks, { face = face, at = { x, y }, along = length * 0.12, line = turn, size = { 0.016, 0.09 }, square = true, shade = "Wound", thick = 0.024,
+				grow = "up", from = 1, t = { 0, 0.08, zipFrom + 0.1, zipTo }, go = "fade", part = part, min = 2, on = "skin", hang = true })
+		end
+		mark(marks, { face = face, at = { x, y }, size = { length * 0.9, 0.012 }, square = true, turn = turn, off = bowSide * SLASH.Bow * length * 0.6, shade = "Scar",
+			alpha = 0.25, thick = 0.022, grow = "across", from = -1, t = { zipFrom, zipTo, 0.75, 1 }, go = "fade", part = part, min = 1 })
+		mark(marks, { face = face, at = { x, y }, along = -length / 2, alongTo = length / 2, off = bowSide * SLASH.Bow * length * 0.5, size = { 0.07, 0.07 }, square = true,
+			ball = true, shade = "Stitch", neon = true, thick = 0.05, grow = "both", t = { zipFrom - 0.04, zipFrom, zipTo, zipTo + 0.07 }, go = "shrink", part = part, min = least })
 	end
 	return { Time = 1.6, Marks = marks }
 end
@@ -323,7 +349,9 @@ local MEND = {
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
-	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
+	Armour = { Model = "ElysiumArmor", Cloth = { Underarmor = true }, Gap = 0.01 },
+	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
+	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.45 }, -- worn pieces (ArmorVisuals / ItemModels); slots that count as cloth, studs a mark sits off a piece
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
@@ -1291,15 +1319,18 @@ local function drawMark(live: LiveMark, u: number)
 	local thick = def.thick or 0.04
 	local lift = depth + thick / 2 + (if def.slide then def.slide * (1 - grown) else 0)
 	local turn = math.rad(def.turn or 0)
-	-- shifts are worked out in studs so a turned line stays straight on a face that is not square
+	local lean = if def.hang then 0 else turn -- a drip is placed along the cut but hangs straight
+	-- worked out in studs so a turned line stays straight on a face that is not square:
+	-- along and off follow the cut's line, the growing end follows the mark's own lean
 	local along = def.along or 0
 	if def.alongTo then along += (def.alongTo - along) * span(u, t[2], t[3]) end
-	local alongX = shiftX * faceW + along * faceW
+	local lineX, lineY = along * faceW, (def.off or 0) * faceW
+	local ownX, ownY = shiftX * faceW, shiftY * faceH - (if def.hang then h / 2 else 0)
 	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
-	local alongY = shiftY * faceH
+	local line = if def.line then math.rad(def.line) else turn
 	local spot = out * lift
-		+ across * (x * faceW + alongX * math.cos(turn) - alongY * math.sin(turn))
-		+ up * (y * faceH + alongX * math.sin(turn) + alongY * math.cos(turn))
+		+ across * (x * faceW + lineX * math.cos(line) - lineY * math.sin(line) + ownX * math.cos(lean) - ownY * math.sin(lean))
+		+ up * (y * faceH + lineX * math.sin(line) + lineY * math.cos(line) + ownX * math.sin(lean) + ownY * math.cos(lean))
 	part.Transparency = alpha
 	if def.disc then
 		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
@@ -1313,7 +1344,7 @@ local function drawMark(live: LiveMark, u: number)
 	else
 		part.Size = Vector3.new(w * sx, h * sy, thick)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, turn)
+	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean)
 end
 
 -- How far a box reaches from its centre along a direction, both given in the host's space.
@@ -1346,6 +1377,22 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 	return if best then best + MEND.Armour.Gap else nil, hard
 end
 
+-- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
+local function clothOver(character: Model, host: BasePart): Color3?
+	for class, names in MEND.Clothing :: { [string]: any } do
+		if type(names) == "table" then
+			for _, name in names do
+				if string.find(host.Name, name, 1, true) then
+					local garment = character:FindFirstChildOfClass(class)
+					if garment and (garment:IsA("Shirt") or garment:IsA("Pants")) then return garment.Color3 end
+					return nil
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local function recipeFor(regionId: string, severity: number): any
 	local set = MEND[SEVERITY[severity] or ""]
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
@@ -1362,8 +1409,11 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
 	local cover, hard = coverAt(host, axes, def, armour[host.Name])
-	if def.on and def.on ~= (if hard then "plate" else "skin") then return nil end
-	local shade = shadeOf(def.shade, host)
+	local cloth = if hard then nil else clothOver(character, host)
+	if def.on == "plate" and not hard then return nil end
+	if def.on == "skin" and hard then return nil end
+	if def.on == "cloth" and not cloth then return nil end
+	local shade = if def.shade == "Cloth" and cloth then cloth:Lerp(Color3.new(0, 0, 0), MEND.Clothing.Darken) else shadeOf(def.shade, host)
 	local part = takeLayer(shade)
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
