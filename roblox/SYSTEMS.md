@@ -110,7 +110,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Race parts: MeshParts in `ReplicatedStorage.RaceParts` named like the OBJ files, cloned and welded into `ElysiumRaceParts` under the character; colour by channel (skin, skinDark, hair = brow/fur colour, hairTip, part dye, partDark, fixed gold/iron/gem/bead/inner). A missing mesh is skipped.
 - Install: `install/install_races.lua` (built by `install/build_install_races.py`), edit mode; writes `ServerScriptService.FaceRolls`; patches MenuClient (`showCreate`), EquipmentService (`packLook`, `newCharacter`, `unpackInto`, FaceRolls require) and GameServer (passes the player to `newCharacter`) in place, marker `[ElysiumRaces]`. Report `ServerStorage.RaceInstallReport`.
 - Config: `RaceBodies.CFG` (`StudsPerHeightScale`, `HairTypes`, `PartsFolder`, `PartsModel`, `FacePrefix`, `HeadRefHeight`, `FaceOrder`, `BodyTypes`, `DefaultBodyType`, `FaceRerolls`, `MaxExtras`, `FaceImagePrefix`, `DarkenBy`, `TipLighten`, `MetalChannels`, `Fallback`). Events: none.
-- Shared with gear: each race part carries attributes `RaceSlot` and `HideUnderHelm` (true for Ears, Horns, Circlet, Graft, Growth; tusks stay), tails are tagged `ClothCollider` for the cloth solver. ArmorVisuals (item models thread) reads them.
+- Shared with gear: each race part carries attributes `RaceSlot` and `HideUnderHelm` (true for Ears, Horns, Circlet, Graft, Growth; tusks stay), tails are tagged `ClothCollider` for the cloth solver. ArmorVisuals (item models thread) reads them, and sets the character attribute `ElysiumHeadCovered`; `decorate` builds HideUnderHelm parts hidden while it is true.
 - Passives and drawbacks are text only; no combat code reads them yet.
 
 ## Face rolls (character creation)

@@ -156,6 +156,7 @@ RaceBodies.CFG = {
 	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true },
 	ClothColliderSlots = { Tail = true },
 	ClothColliderTag = "ClothCollider",
+	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -523,6 +524,8 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 					p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
 					p:SetAttribute("RaceSlot", slot.slot)
 					p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
+					-- ArmorVisuals sets ElysiumHeadCovered under hoods and helms; rebuilt parts follow it
+					if CFG.HideUnderHelm[slot.slot] and char:GetAttribute(CFG.HeadCoveredAttr) == true then p.Transparency = 1 end
 					if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
 					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale), holder)
 				end
