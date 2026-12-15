@@ -161,6 +161,14 @@ RaceBodies.CFG = {
 	-- Studio's OBJ importer turned the race meshes half a circle about Y (ram horns curled
 	-- forward in Play); every race mesh is turned back by this about its own centre.
 	MeshTurn = CFrame.Angles(0, math.pi, 0),
+	-- The ear designs swept their tips forward. The imported ear meshes are already mirrored
+	-- front to back, so they skip MeshTurn and are mirrored about the ear root (z, head units)
+	-- instead; beads and gems hanging at the root keep their place.
+	EarMirror = {
+		Shapes = { Ears_Long = true, Ears_Droop = true, Ears_Orc = true },
+		RootZ = 0.06,
+		KeepChannels = { bead = true, gem = true },
+	},
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
@@ -599,7 +607,12 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 				scale = anchor.Size.Y / CFG.HeadRefHeight * (hair and CFG.HairClearance[slot.slot] or 1)
 				base = anchor.CFrame
 			end
+			local mirror = CFG.EarMirror.Shapes[shape.shape] == true
 			for _, m in ipairs(shape.meshes) do
+				local oz, turn = m.offset[3], CFG.MeshTurn
+				if mirror and not CFG.EarMirror.KeepChannels[m.channel] then
+					oz, turn = 2 * CFG.EarMirror.RootZ - oz, CFrame.identity
+				end
 				local template = folder:FindFirstChild(m.name)
 				if template and template:IsA("BasePart") then
 					local p = template:Clone()
@@ -611,7 +624,7 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 					-- ArmorVisuals sets ElysiumHeadCovered under hoods and helms; rebuilt parts follow it
 					if CFG.HideUnderHelm[slot.slot] and char:GetAttribute(CFG.HeadCoveredAttr) == true then p.Transparency = 1 end
 					if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
-					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
+					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], oz) * scale) * turn, holder)
 				end
 			end
 		end
