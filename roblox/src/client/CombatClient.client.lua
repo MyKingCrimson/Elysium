@@ -601,7 +601,7 @@ RunService.PreSimulation:Connect(function(dt)
 				or ((w.Class == "fists") and "none") or "one"
 			opts.carry = wantCarry and carryClass or nil
 			opts.build = char:GetAttribute("Build")
-			opts.parkour = (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour")
+			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then

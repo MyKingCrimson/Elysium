@@ -43,8 +43,18 @@ put(SPS, "LocalScript", "ParkourClient", ${lit("parkour/ParkourClient.client.lua
 local cc = SPS:FindFirstChild("CombatClient")
 if not cc then
 	table.insert(report, "CombatClient not found: run install_combat.lua first")
-elseif cc.Source:find("opts.parkour", 1, true) then
+elseif cc.Source:find("TraverseLean", 1, true) then
 	table.insert(report, "CombatClient already patched")
+elseif cc.Source:find("opts.parkour", 1, true) then
+	-- an earlier install: the pose line learns the Traverse attribute
+	local old = 'opts.parkour = (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour")'
+	local i, j = cc.Source:find(old, 1, true)
+	if i then
+		cc.Source = cc.Source:sub(1, i - 1) .. 'opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")' .. cc.Source:sub(j + 1)
+		table.insert(report, "updated CombatClient (Traverse poses)")
+	else
+		table.insert(report, "CombatClient not updated: the parkour line has changed (Traverse poses will not show)")
+	end
 else
 	local src = cc.Source:gsub("\\r\\n", "\\n")
 	local a = 'local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))\\n'
@@ -53,7 +63,7 @@ else
 	local i2, j2 = src:find(b, 1, true)
 	if i1 and i2 then
 		src = src:sub(1, j2)
-			.. '\\t\\t\\topts.parkour = (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour")\\n'
+			.. '\\t\\t\\topts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\\n'
 			.. src:sub(j2 + 1)
 		src = src:sub(1, j1)
 			.. 'local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves\\n'

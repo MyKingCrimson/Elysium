@@ -513,6 +513,86 @@ PK.roll = function(pose, t, u, w)
 	addPose(pose, pkTemp, w)
 	return drop * w
 end
+-- Traversal poses (pole swing, hang, perch, rope reel): another client system owns the
+-- body and names the pose with the character attribute "Traverse". lean is degrees:
+-- positive swings the feet forward of the hands.
+-- swing: both hands up on the bar, the body a long line that trails the swing, the
+-- legs a beat behind the chest and the toes pointed
+PK.swing = function(pose, t, u, w, lean)
+	local a = math.clamp(lean or 0, -80, 80)
+	local k = a / 80
+	add(pose, "R", a, 0, 0, w)
+	add(pose, "W", -10 * k, 0, 0, w)
+	add(pose, "N", -14 * k - 6, 0, 0, w)
+	add(pose, "RS", 172 - 8 * math.abs(k), 0, 8, w)
+	add(pose, "LS", 172 - 8 * math.abs(k), 0, -8, w)
+	add(pose, "RE", 6, 0, 0, w)
+	add(pose, "LE", 6, 0, 0, w)
+	add(pose, "RH", -22 * k + 6, 0, 2, w)
+	add(pose, "LH", -30 * k - 4, 0, -2, w)
+	add(pose, "RK", -12 - 26 * math.max(0, -k), 0, 0, w)
+	add(pose, "LK", -18 - 34 * math.max(0, -k), 0, 0, w)
+	add(pose, "RA", -26, 0, 0, w)
+	add(pose, "LA", -26, 0, 0, w)
+	return 0
+end
+-- hang: still, arms straight up, the weight hanging off the shoulders, the legs loose
+PK.hang = function(pose, t, u, w)
+	local s = math.sin(t * 1.3)
+	add(pose, "R", 2 * s, 0, 1.5 * math.sin(t * 0.9), w)
+	add(pose, "N", -12, 0, 0, w)
+	add(pose, "RS", 174, 0, 7, w)
+	add(pose, "LS", 174, 0, -7, w)
+	add(pose, "RE", 4, 0, 0, w)
+	add(pose, "LE", 4, 0, 0, w)
+	add(pose, "RH", 5 - 3 * s, 0, 2, w)
+	add(pose, "LH", -3 + 3 * s, 0, -2, w)
+	add(pose, "RK", -10, 0, 0, w)
+	add(pose, "LK", -16, 0, 0, w)
+	add(pose, "RA", -22, 0, 0, w)
+	add(pose, "LA", -22, 0, 0, w)
+	return 0
+end
+-- perch: a deep crouch balanced on the balls of the feet, knees wide, the arms out
+-- and low, always correcting. The root drops so the soles stay where a standing
+-- body's would be.
+PK.perch = function(pose, t, u, w)
+	local s = math.sin(t * 2.1)
+	local s2 = math.sin(t * 3.3 + 1)
+	add(pose, "R", -16, 0, 2.5 * s, w)
+	add(pose, "W", -12, 0, -2 * s, w)
+	add(pose, "N", 22, 0, 0, w)
+	add(pose, "RH", 104, 0, 16, w)
+	add(pose, "LH", 104, 0, -16, w)
+	add(pose, "RK", -128, 0, 0, w)
+	add(pose, "LK", -128, 0, 0, w)
+	add(pose, "RA", 40, 0, 0, w)
+	add(pose, "LA", 40, 0, 0, w)
+	add(pose, "RS", 24, 0, 46 + 7 * s + 3 * s2, w)
+	add(pose, "LS", 24, 0, -46 + 7 * s - 3 * s2, w)
+	add(pose, "RE", 34, 0, 0, w)
+	add(pose, "LE", 34, 0, 0, w)
+	return 1.0 * w
+end
+-- reel: flying up the rope, the right arm out along it, the left swept back, the body
+-- a line behind the hand and the legs trailing
+PK.reel = function(pose, t, u, w)
+	local f = math.sin(t * 9)
+	add(pose, "R", -46, 0, 6, w)
+	add(pose, "W", 6, -8, 0, w)
+	add(pose, "N", 34, 6, 0, w)
+	add(pose, "RS", 166, 0, 4, w)
+	add(pose, "RE", 5, 0, 0, w)
+	add(pose, "LS", -44, 0, -18, w)
+	add(pose, "LE", 18, 0, 0, w)
+	add(pose, "RH", 4 + 3 * f, 0, 0, w)
+	add(pose, "LH", -16 - 3 * f, 0, 0, w)
+	add(pose, "RK", -18, 0, 0, w)
+	add(pose, "LK", -42, 0, 0, w)
+	add(pose, "RA", -28, 0, 0, w)
+	add(pose, "LA", -28, 0, 0, w)
+	return 0
+end
 L.ParkourPoses = PK
 
 local NONE = { 1, 1 }
@@ -521,7 +601,8 @@ local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0,
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
 --   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
---     parkour = a Parkour state name or nil }
+--     parkour = a Parkour state name, or swing / hang / perch / reel, or nil;
+--     lean = radians, for swing }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
 --   { move, run, air, full (a dash pose owns the whole body), phase, land }.
 function L.update(st, dt, root, grounded, opts)
@@ -761,7 +842,8 @@ function L.update(st, dt, root, grounded, opts)
 		end
 		local dur = PK_TIME[st.pkState]
 		local pu = dur and math.clamp((st.pkT or 0) / dur, 0, 1) or 0
-		local d = PK[st.pkState](pose, st.pkT or 0, pu, pw)
+		st.pkLean = approach(st.pkLean or 0, math.deg(type(opts) == "table" and tonumber(opts.lean) or 0), 14, dt)
+		local d = PK[st.pkState](pose, st.pkT or 0, pu, pw, st.pkLean)
 		dashDrop = dashDrop * (1 - pw) + (d or 0)
 		full = math.max(full, pw)
 	end
@@ -1486,8 +1568,18 @@ if player.Character then task.spawn(onCharacter, player.Character) end
 local cc = SPS:FindFirstChild("CombatClient")
 if not cc then
 	table.insert(report, "CombatClient not found: run install_combat.lua first")
-elseif cc.Source:find("opts.parkour", 1, true) then
+elseif cc.Source:find("TraverseLean", 1, true) then
 	table.insert(report, "CombatClient already patched")
+elseif cc.Source:find("opts.parkour", 1, true) then
+	-- an earlier install: the pose line learns the Traverse attribute
+	local old = 'opts.parkour = (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour")'
+	local i, j = cc.Source:find(old, 1, true)
+	if i then
+		cc.Source = cc.Source:sub(1, i - 1) .. 'opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")' .. cc.Source:sub(j + 1)
+		table.insert(report, "updated CombatClient (Traverse poses)")
+	else
+		table.insert(report, "CombatClient not updated: the parkour line has changed (Traverse poses will not show)")
+	end
 else
 	local src = cc.Source:gsub("\r\n", "\n")
 	local a = 'local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))\n'
@@ -1496,7 +1588,7 @@ else
 	local i2, j2 = src:find(b, 1, true)
 	if i1 and i2 then
 		src = src:sub(1, j2)
-			.. '\t\t\topts.parkour = (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour")\n'
+			.. '\t\t\topts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n'
 			.. src:sub(j2 + 1)
 		src = src:sub(1, j1)
 			.. 'local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves\n'
