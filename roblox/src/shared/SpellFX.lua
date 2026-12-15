@@ -124,7 +124,8 @@ local cardPool = ObjectPool.new(function(): Instance
 	plainPart(part)
 	part.Transparency = 1
 	for order, stage in CARD_STAGES do
-		local decal = Instance.new("Decal")
+		-- a Texture, not a Decal: it can show one cell of a sheet (tile size and offset are set when the card is sized)
+		local decal = Instance.new("Texture")
 		decal.Name = stage
 		decal.ZIndex = order -- a fixed draw order, so two stages never swap places while they cross-fade
 		decal.Face = Enum.NormalId.Back -- the card's +Z is turned to point out of the body
@@ -835,7 +836,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number? }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -843,25 +844,38 @@ local function shadeOf(key: string, host: BasePart): Color3
 	return if value ~= nil then colour(value) else Color3.new(1, 1, 1)
 end
 
--- Which image a drawn mark shows: its kind and variant, per stage when it has stages.
-local function imageOf(def: any, stage: string?): string?
-	local id = MEND.Images[def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")]
-	return if id and id ~= 0 then "rbxassetid://" .. tostring(id) else nil
+-- Where a drawing sits: its sheet's asset and its cell (column, row), or nil while the sheets are not uploaded.
+local function imageOf(def: any, stage: string?): (string?, number, number)
+	local cell = MEND.Images[def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")]
+	local id = cell and MEND.Sheets[cell[1]]
+	if not cell or not id or id == 0 then return nil, 0, 0 end
+	return "rbxassetid://" .. tostring(id), cell[2], cell[3]
 end
 
--- True once the drawn images are uploaded; until then the old block marks stand in.
+-- True once the drawn sheets are uploaded; until then the old block marks stand in.
 local function drawnReady(): boolean
-	local id = MEND.Images.Slash1_Fresh
+	local id = MEND.Sheets[1]
 	return id ~= nil and id ~= 0
+end
+
+-- Shows one cell of its sheet on a card face w studs wide.
+local function showCell(texture: Texture, w: number)
+	local grid = MEND.Drawn.Grid
+	local col = texture:GetAttribute("Col") or 0
+	local row = texture:GetAttribute("Row") or 0
+	texture.StudsPerTileU = w * grid
+	texture.StudsPerTileV = w * grid
+	texture.OffsetStudsU = w * (if MEND.Drawn.FlipU then grid - 1 - col else col)
+	texture.OffsetStudsV = w * (if MEND.Drawn.FlipV then grid - 1 - row else row)
 end
 
 -- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
 local function drawCard(live: LiveMark, u: number)
 	local def, host, part = live.def, live.host, live.part
 	local t = def.t
-	local fresh = part:FindFirstChild("Fresh") :: Decal
-	local closing = part:FindFirstChild("Closing") :: Decal
-	local healed = part:FindFirstChild("Healed") :: Decal
+	local fresh = part:FindFirstChild("Fresh") :: Texture
+	local closing = part:FindFirstChild("Closing") :: Texture
+	local healed = part:FindFirstChild("Healed") :: Texture
 	if u < t[1] or u >= t[4] then
 		fresh.Transparency, closing.Transparency, healed.Transparency = 1, 1, 1
 		return
@@ -886,7 +900,14 @@ local function drawCard(live: LiveMark, u: number)
 	end
 	local lift = depth + MEND.Drawn.Lift * (1 + (def.layer or 0))
 	local spot = out * lift + across * ((def.at[1] + live.dx) * faceW) + up * ((def.at[2] + live.dy) * faceH)
-	part.Size = Vector3.new(w, w, MEND.Drawn.Thick)
+	if live.cardW ~= w then
+		-- the cell windows follow the card's size; it only changes when the host part is resized
+		live.cardW = w
+		part.Size = Vector3.new(w, w, MEND.Drawn.Thick)
+		showCell(fresh, w)
+		showCell(closing, w)
+		showCell(healed, w)
+	end
 	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
 end
 
@@ -1065,7 +1086,10 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal
-			decal.Texture = imageOf(def, if def.single then nil else stage) or ""
+			local image, col, row = imageOf(def, if def.single then nil else stage)
+			decal.Texture = image or ""
+			decal:SetAttribute("Col", col)
+			decal:SetAttribute("Row", row)
 			decal.Color3 = tint
 			decal.Transparency = 1
 			if def.single then break end

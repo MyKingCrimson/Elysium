@@ -400,18 +400,27 @@ local MEND = {
 		Socket = Color3.fromRGB(28, 16, 18),
 	},
 	Stagger = 0.18, -- seconds between regions when several mend at once
-	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): asset ids by image name. While
-	-- Slash1_Fresh is 0 the block marks stand in. Lift = studs a card floats off the surface, per layer.
-	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08 },
+	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): the drawings are packed into
+	-- sheets of Grid x Grid cells (atlas.py); Sheets holds the uploaded sheets' asset ids and Images says where
+	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
+	-- Lift = studs a card floats off the surface, per layer. FlipU / FlipV turn the cell walk round if a face
+	-- shows the sheet mirrored.
+	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false },
+	Sheets = { 0, 0, 0 },
 	Images = {
-		Slash1_Fresh = 0, Slash1_Closing = 0, Slash1_Healed = 0, Slash2_Fresh = 0, Slash2_Closing = 0, Slash2_Healed = 0, Slash3_Fresh = 0, Slash3_Closing = 0, Slash3_Healed = 0,
-		Stab1_Fresh = 0, Stab1_Closing = 0, Stab1_Healed = 0, Stab2_Fresh = 0, Stab2_Closing = 0, Stab2_Healed = 0,
-		Bruise1_Fresh = 0, Bruise1_Closing = 0, Bruise1_Healed = 0, Bruise2_Fresh = 0, Bruise2_Closing = 0, Bruise2_Healed = 0, Bruise3_Fresh = 0, Bruise3_Closing = 0, Bruise3_Healed = 0,
-		Crack1_Fresh = 0, Crack1_Closing = 0, Crack1_Healed = 0, Crack2_Fresh = 0, Crack2_Closing = 0, Crack2_Healed = 0,
-		BlackEye1_Fresh = 0, BlackEye1_Closing = 0, BlackEye1_Healed = 0, BlackEye2_Fresh = 0, BlackEye2_Closing = 0, BlackEye2_Healed = 0,
-		Graze1_Fresh = 0, Graze1_Closing = 0, Graze1_Healed = 0, Graze2_Fresh = 0, Graze2_Closing = 0, Graze2_Healed = 0,
-		Tear1 = 0, Tear2 = 0, Rent1 = 0, Rent2 = 0, Dent1 = 0,
-	} :: { [string]: number },
+		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
+		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
+		Bruise1_Healed = { 1, 0, 2 }, Bruise2_Closing = { 1, 1, 2 }, Bruise2_Fresh = { 1, 2, 2 }, Bruise2_Healed = { 1, 3, 2 },
+		Bruise3_Closing = { 1, 0, 3 }, Bruise3_Fresh = { 1, 1, 3 }, Bruise3_Healed = { 1, 2, 3 }, Crack1_Closing = { 1, 3, 3 },
+		Crack1_Fresh = { 2, 0, 0 }, Crack1_Healed = { 2, 1, 0 }, Crack2_Closing = { 2, 2, 0 }, Crack2_Fresh = { 2, 3, 0 },
+		Crack2_Healed = { 2, 0, 1 }, Dent1 = { 2, 1, 1 }, Graze1_Closing = { 2, 2, 1 }, Graze1_Fresh = { 2, 3, 1 },
+		Graze1_Healed = { 2, 0, 2 }, Graze2_Closing = { 2, 1, 2 }, Graze2_Fresh = { 2, 2, 2 }, Graze2_Healed = { 2, 3, 2 },
+		Rent1 = { 2, 0, 3 }, Rent2 = { 2, 1, 3 }, Slash1_Closing = { 2, 2, 3 }, Slash1_Fresh = { 2, 3, 3 },
+		Slash1_Healed = { 3, 0, 0 }, Slash2_Closing = { 3, 1, 0 }, Slash2_Fresh = { 3, 2, 0 }, Slash2_Healed = { 3, 3, 0 },
+		Slash3_Closing = { 3, 0, 1 }, Slash3_Fresh = { 3, 1, 1 }, Slash3_Healed = { 3, 2, 1 }, Stab1_Closing = { 3, 3, 1 },
+		Stab1_Fresh = { 3, 0, 2 }, Stab1_Healed = { 3, 1, 2 }, Stab2_Closing = { 3, 2, 2 }, Stab2_Fresh = { 3, 3, 2 },
+		Stab2_Healed = { 3, 0, 3 }, Tear1 = { 3, 1, 3 }, Tear2 = { 3, 2, 3 },
+	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
