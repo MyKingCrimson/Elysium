@@ -1,12 +1,20 @@
-"""Build roblox/install/install_loot.lua: loot bags into the playtest place.
-Usage: python3 roblox/loot/build_install.py [--dry <folder of scripts from rbxl_scripts.py>]
+"""Build an installer from a patch set: roblox/<set>/patches.py -> roblox/install/<OUT>.
+Usage: python3 roblox/loot/build_install.py [--set loot|controls] [--dry <folder of scripts from rbxl_scripts.py>]
+Default set: loot (roblox/install/install_loot.lua).
 The installer adds LootConfig, LootService, LootClient and patches GameServer, InventoryClient,
 AdminServer, AdminClient in place (anchors, all-or-nothing, backups in ServerStorage.LootInstallBackup)."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
-sys.path.insert(0, HERE)
-from patches import MARKER, PATCHES, NEW
+import importlib.util
+SET = 'loot'
+if '--set' in sys.argv:
+    i = sys.argv.index('--set'); SET = sys.argv[i + 1]; del sys.argv[i:i + 2]
+_spec = importlib.util.spec_from_file_location('patches', os.path.join(REPO, 'roblox', SET, 'patches.py'))
+_mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
+PATCHES, NEW = _mod.PATCHES, _mod.NEW
+NAME = getattr(_mod, 'NAME', 'Loot')
+OUT = getattr(_mod, 'OUT', 'install_loot.lua')
 
 def long(s):
     n = 1
@@ -25,10 +33,10 @@ def dry(folder):
     return ok
 
 def build():
-    out = ['-- Elysium: loot bags installer (dropped items and death pouches as bags on the ground).',
+    out = ['-- Elysium: %s installer.' % NAME,
            '-- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.',
                       'local report = {}',
-           'local function log(s) table.insert(report, s) print("[LootInstall] " .. s) end',
+           'local function log(s) table.insert(report, s) print("[%sInstall] " .. s) end' % NAME,
            'local function find(path)',
            '\tlocal node = game',
            '\tfor part in string.gmatch(path, "[^%.]+") do',
@@ -71,8 +79,8 @@ for _, p in ipairs(PATCHES) do
 end
 -- 2. back up what will change
 local ServerStorage = game:GetService("ServerStorage")
-local backup = ServerStorage:FindFirstChild("LootInstallBackup") or Instance.new("Folder")
-backup.Name = "LootInstallBackup"
+local backup = ServerStorage:FindFirstChild("__NAME__InstallBackup") or Instance.new("Folder")
+backup.Name = "__NAME__InstallBackup"
 backup.Parent = ServerStorage
 for _, p in ipairs(planned) do
 	if not backup:FindFirstChild(p.path) then
@@ -102,17 +110,17 @@ for _, p in ipairs(planned) do
 	p.script.Source = p.source
 	log(("patched %s: %d hunks (%d chars)"):format(p.path, p.hunks, #p.source))
 end
-local rv = ServerStorage:FindFirstChild("LootInstallReport") or Instance.new("StringValue")
-rv.Name = "LootInstallReport"
+local rv = ServerStorage:FindFirstChild("__NAME__InstallReport") or Instance.new("StringValue")
+rv.Name = "__NAME__InstallReport"
 rv.Value = os.date("%Y-%m-%d %H:%M") .. "\n" .. table.concat(report, "\n")
 rv.Parent = ServerStorage
-print("[LootInstall] done: " .. #planned .. " patched, " .. #NEW .. " written")
+print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " written")
 ''')
-    return '\n'.join(out) + '\n'
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--dry':
         print('dry run ok' if dry(sys.argv[2]) else 'DRY RUN FAILED'); sys.exit(0)
-    dst = os.path.join(REPO, 'roblox', 'install', 'install_loot.lua')
+    dst = os.path.join(REPO, 'roblox', 'install', OUT)
     open(dst, 'w', encoding='utf-8', newline='\n').write(build())
     print('wrote', dst, os.path.getsize(dst))

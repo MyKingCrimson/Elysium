@@ -1,4 +1,4 @@
--- Elysium: loot bags installer (dropped items and death pouches as bags on the ground).
+-- Elysium: Loot installer.
 -- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.
 local report = {}
 local function log(s) table.insert(report, s) print("[LootInstall] " .. s) end

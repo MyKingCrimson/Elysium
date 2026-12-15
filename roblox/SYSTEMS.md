@@ -151,6 +151,14 @@ and should now be read from Theme (above).
 - F2: Tools > "Loot bag" (`handlers.LootBag`).
 - Installer: `roblox/install/install_loot.lua`, built by `roblox/loot/build_install.py` (patches in `roblox/loot/patches.py`, marker `[ElysiumLoot]`; each hunk is skipped when its text is already in place, so a newer installer adds only what is missing; `--dry <scripts folder>` checks the anchors against a place's scripts).
 
+## Controls (key list, F1 sheet)
+
+- Owner: `roblox/src/shared/ControlsData.lua` (`ReplicatedStorage.ControlsData`, client): the one list of every control, by group, for the F1 sheet (`roblox/src/client/ControlsSheet.client.lua`), the HUD hints and the pause menu. Systems that keep a key in config (Parkour, TraverseData, SpellData, SkillConfig) are read from there; keys hard-coded in a script must be changed here too.
+- A bind is an `Enum.KeyCode` (by position, shown as printed on the player's layout through `GetStringForKeyCode`: AZERTY shows Q as A, W as Z), `"=X"` (a printed letter, for scripts that use `UI.keyIs`) or a fixed label.
+- API: `ControlsData.label(bind)`, `.keys(entry, mode)`, `.hud()`, `.rows(mode)`, `.Groups`, `.SheetKey` (F1). Hook: `ControlsSheet.ToggleControls` (BindableEvent).
+- Rule for new keys: check this list first. Letters by position for actions held with the left hand (they stay put on AZERTY); never bind a printed W, A, S, D, Z or Q (movement on QWERTY or AZERTY).
+- Dec 15 clash fixes (installer `roblox/install/install_controls.lua`, set `roblox/controls/patches.py`): Equipment C -> P (C is slide), horse call G -> N (G is Mend), Ember Bolt by position KeyCode.Z (printed Z is forward on AZERTY). Open on gamepad: B is both dash and slide, D-pad up both holster and hook.
+
 ## Admin menu (F2) — every new thing must be spawnable
 
 Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).
