@@ -23,6 +23,7 @@ from armour_forged import (BLACK, GEM, R, band, boot, dome, gauntlet, glove, hel
 from armour_gothic import H
 
 FRONT, BACK = -(H + 0.03), H + 0.03
+LEAFISH = [(-0.5, 0.0), (0.0, 0.016), (0.5, 0.0), (0.0, -0.012)]
 
 # metal: (plate family, trim family, leather, cloth colour, motif)
 METALS = {
@@ -86,33 +87,70 @@ def rune_line(name, points):
 # DEXTERITY: the duelist. A half helm with a face wrap, a leather jerkin under a brigandine half
 # breast, one strapped shoulder cop, light vambraces, fingerless gloves, knee cops and splints.
 # =====================================================================================
+DEX_HELM = {"Copper": "wrap", "CrimsonSteel": "wrap", "Obsidian": "wrap", "Iron": "burgonet", "Steel": "burgonet", "Adamantine": "burgonet",
+            "Gold": "hat", "Silver": "hat", "Platinum": "hat", "ColdIron": "halfmask", "Mithral": "halfmask"}
+HALF_MASK = [(-0.5, R + 0.04, R + 0.02), (-0.2, R + 0.075, R + 0.025), (-0.04, R + 0.05, R + 0.02)]
+
+
+def brim(name, family, z, reach, droop=0.04, segments=20):
+    """A hat brim: a thin ring round the head at height z."""
+    return forge.lathe(name, family, [(R - 0.02, z + 0.01), (R + reach, z - droop), (R + reach, z - droop - 0.022), (R - 0.02, z - 0.02)], segments)
+
+
 def dex_helm(metal):
+    """Four duelist's heads, shared out by metal so no two neighbours match: a steel cap over a
+    face wrap, an open burgonet with a peak and cheek plates, a brimmed hat with a metal band,
+    and a cloth coif over a metal half mask."""
     plate, trim, leather, colour, _ = METALS[metal]
-    parts = [helm_skull("Cap", plate, top=0.66, low=0.14), kit.hband("Rim", trim, 0.16, R + 0.012, 0.035),
-             wall("Nape", leather, 70, 290, -0.5, 0.16, R - 0.01, 12),
-             wall("Wrap", cloth(colour), -78, 78, -0.5, -0.12, R + 0.005, 12, flare=[1.0, 1.01, 1.02, 1.03, 1.04, 1.05, 1.05, 1.05, 1.04, 1.03, 1.02, 1.01, 1.0]),
-             wall("WrapFold", cloth(colour), -60, 60, -0.16, -0.1, R + 0.03, 10),
-             kit.block("Nasal", plate, (0, -(R + 0.02), 0.18), (0, -(R + 0.03), -0.06), (0.035, 0.012), (0.024, 0.012), side=(1, 0, 0), c=0.3)]
-    for s in (-1, 1):  # cheek plates on straps
-        parts.append(wall(f"Cheek{s}", plate, (40 if s > 0 else 284), (76 if s > 0 else 320), -0.2, 0.16, R + 0.02, 4))
-    return parts + motif("Badge", metal, (0, -(R + 0.02), 0.32), 0.7)
+    kind = DEX_HELM[metal]
+    if kind == "wrap":
+        parts = [helm_skull("Cap", plate, low=0.16), kit.hband("Rim", trim, 0.18, R + 0.012, 0.04),
+                 wall("Nape", cloth(colour), 78, 282, -0.5, 0.18, R - 0.01, 12), wall("Wrap", cloth(colour), -78, 78, -0.5, -0.06, R + 0.005, 12),
+                 wall("WrapFold", cloth(colour), -84, 84, -0.12, -0.05, R + 0.028, 12)]
+        return parts + motif("Badge", metal, (0, -(R + 0.02), 0.34), 0.7)
+    if kind == "burgonet":
+        parts = [helm_skull("Skull", plate, low=0.1), wall("Back", plate, 66, 294, -0.46, 0.12, R, 14), neck("Collar", leather, R + 0.02),
+                 forge.sweep("Peak", plate, kit.chamf(0.2), [(0, -(R - 0.04), 0.25), (0, -(R + 0.2), 0.17)], [(0.4, 0.014), (0.26, 0.01)], side=(1, 0, 0)),
+                 kit.hband("Brow", trim, 0.24, R + 0.014, 0.035),
+                 rib("Comb", plate, [(0, -(R * 0.9), 0.36), (0, -0.2, 0.77), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1)),
+                 wall("CheekL", plate, 30, 66, -0.44, 0.12, R + 0.012, 5, flare=[0.4, 0.75, 1, 1, 1, 1]),
+                 wall("CheekR", plate, 294, 330, -0.44, 0.12, R + 0.012, 5, flare=[1, 1, 1, 1, 0.75, 0.4])]
+        return parts
+    if kind == "hat":
+        felt = "Leather#2E2A2A" if metal != "Gold" else "Leather#4A2A22"
+        parts = [helm_skull("Crown", felt, top=0.72, low=0.2), brim("Brim", felt, 0.24, 0.3), kit.hband("Band", plate, 0.3, R + 0.014, 0.07),
+                 wall("Coif", cloth(colour), 60, 300, -0.5, 0.22, R - 0.015, 14),
+                 forge.sweep("Feather", cloth(colour), LEAFISH, [(R + 0.02, -0.1, 0.3), (R + 0.12, 0.2, 0.52), (R + 0.1, 0.56, 0.5)], [(0.05, 1), (0.09, 1), (0.0, 0.0)], side=(0, 0, 1))]
+        return parts + motif("Badge", metal, (0, -(R + 0.03), 0.3), 0.6)
+    parts = [helm_skull("Coif", cloth(colour), top=0.74), wall("Drape", cloth(colour), 62, 298, -0.5, 0.0, R + 0.004, 14),
+             kit.hband("Circlet", trim, 0.26, R + 0.014, 0.03),
+             kit.visor("Mask", plate, 62, HALF_MASK, 1.3)]
+    for s in (-1, 1):
+        for i in range(3):
+            parts.append(kit.visor(f"Breath{s}{i}", BLACK, 62, HALF_MASK, 1.3, 0.006, zs=[-0.36, -0.2], span=(s * (12 + 8 * i) - 1.6, s * (12 + 8 * i) + 1.6), thick=0.02, n=2))
+    return parts + motif("Badge", metal, (0, -(R + 0.02), 0.36), 0.6)
 
 
 def dex_torso(metal):
+    """A leather jerkin under a short breastplate that stops at the ribs, one bandolier of
+    throwing knives slung across it, a belt with a pouch."""
     plate, trim, leather, colour, _ = METALS[metal]
-    parts = [shell("Jerkin", leather, [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.42), (0.34, 0.5)])]
-    # a brigandine half breast over the left side (the leading side in a duelist's stance), riveted
-    parts.append(kit.block("Brigandine", plate, (0.14, FRONT - 0.005, 0.44), (0.14, FRONT - 0.03, -0.18), (0.3, 0.02), (0.26, 0.02), side=(1, 0, 0), c=0.2))
-    parts += kit.rivets("Rivet", trim, [(x, FRONT - 0.035, z) for x in (-0.08, 0.14, 0.36) for z in (0.36, 0.16, -0.06)], 0.016)
-    parts += strap_x("Strap", "Leather#3A2C22", FRONT - 0.03, 0.46, -0.32, 0.06)
-    parts += kit.buckle_belt("Belt", "Leather#3A2C22", trim)
-    for i in range(4):  # throwing knives along the belt
-        x = -0.36 + i * 0.08
-        parts.append(kit.block(f"Knife{i}", plate, (x, FRONT - 0.03, -0.34), (x, FRONT - 0.03, -0.54), (0.018, 0.006), (0.004, 0.004), side=(1, 0, 0), c=0.4))
-        parts.append(kit.block(f"KnifeGrip{i}", "Leather#3A2C22", (x, FRONT - 0.03, -0.24), (x, FRONT - 0.03, -0.34), (0.014, 0.014), side=(1, 0, 0), c=0.4))
-    parts += kit.pouch("Pouch", leather, (0.34, FRONT - 0.04, -0.3), flap="Leather#3A2C22")
-    parts += [kit.block("Bandolier", "Leather#3A2C22", (-0.38, BACK + 0.01, 0.44), (0.36, BACK + 0.01, -0.3), (0.04, 0.01), side=(0, 1, 0))]
-    return parts + motif("Badge", metal, (0.14, FRONT - 0.05, 0.3), 0.8) + socket("Gem", trim, (0.14, FRONT - 0.04, 0.06), 0.03)
+    dark = "Leather#3A2C22"
+    parts = [shell("Jerkin", leather, [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.42), (0.34, 0.5)]),
+             shell("Breast", plate, [(H + 0.012, 0.04), (H + 0.03, 0.1), (H + 0.03, 0.3), (0.5, 0.43), (0.36, 0.5)]),
+             band("BreastEdge", trim, 0.06, H + 0.022, 0.03),
+             rib("Keel", plate, [(0, FRONT - 0.012, 0.08), (0, FRONT - 0.028, 0.42)])]
+    a, b = (-0.44, FRONT - 0.03, 0.44), (0.44, FRONT - 0.03, -0.3)
+    parts.append(forge.sweep("Bandolier", dark, [(-0.04, -0.012), (0.04, -0.012), (0.04, 0.012), (-0.04, 0.012)], [a, b], side=(0.64, 0, 0.77)))
+    parts.append(kit.block("BandolierBack", dark, (-0.44, BACK + 0.012, 0.44), (0.44, BACK + 0.012, -0.3), (0.04, 0.01), side=(0, 1, 0)))
+    for i in range(3):  # knives sheathed along the bandolier, grips up
+        t = 0.3 + i * 0.2
+        x, z = a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t
+        parts.append(kit.block(f"Sheath{i}", leather, (x, FRONT - 0.05, z + 0.03), (x, FRONT - 0.05, z - 0.13), (0.026, 0.01), (0.012, 0.008), side=(1, 0, 0), c=0.3))
+        parts.append(kit.block(f"KnifeGrip{i}", trim, (x, FRONT - 0.05, z + 0.12), (x, FRONT - 0.05, z + 0.03), (0.014, 0.012), side=(1, 0, 0), c=0.4))
+    parts += kit.buckle_belt("Belt", dark, trim)
+    parts += kit.pouch("Pouch", leather, (-0.3, FRONT - 0.04, -0.3), flap=dark)
+    return parts + motif("Badge", metal, (0.24, FRONT - 0.045, 0.32), 0.7) + socket("Gem", trim, (0, FRONT - 0.04, 0.16), 0.03)
 
 
 def dex_pauldron(metal):
@@ -135,9 +173,11 @@ def dex_glove(metal):
 
 def dex_greave(metal):
     plate, trim, leather, _, _ = METALS[metal]
-    return [shell("Legging", leather, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]), dome("Knee", plate, (0, -H - 0.02, 0.46), 0.15, "front", 0.05, 10),
-            kit.block("Splint", plate, (0, -(H + 0.005), -0.4), (0, -(H + 0.02), 0.3), (0.12, 0.012), (0.1, 0.012), side=(1, 0, 0), c=0.3),
-            band("Tie", "Leather#3A2C22", -0.1, H, 0.04)]
+    return [shell("Legging", leather, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]),
+            kit.block("Shin", plate, (0, -(H + 0.012), 0.36), (0, -(H + 0.004), -0.42), (0.26, 0.014), (0.17, 0.012), side=(1, 0, 0), c=0.2),
+            rib("ShinRidge", plate, [(0, -(H + 0.02), 0.34), (0, -(H + 0.012), -0.4)]),
+            dome("Knee", plate, (0, -H - 0.02, 0.42), 0.12, "front", 0.04, 10),
+            band("Tie", "Leather#3A2C22", 0.2, H, 0.04), band("Tie2", "Leather#3A2C22", -0.24, H - 0.01, 0.04)]
 
 
 def dex_boot(metal):
@@ -150,16 +190,40 @@ def dex_boot(metal):
 # gorget and collar plates, rune channels that glow, a focus over the heart, a tome on the belt,
 # layered mantles with a small rune cop, rune cuffs, soft boots.
 # =====================================================================================
+ARCANE_HELM = {"Steel": "mask", "Obsidian": "mask", "ColdIron": "mask", "Mithral": "diadem", "Silver": "diadem", "Platinum": "diadem",
+               "Copper": "hat", "Iron": "hat", "Adamantine": "hat", "Gold": "brow", "CrimsonSteel": "brow"}
+SPELL_MASK = [(-0.48, R + 0.04, R + 0.02), (-0.1, R + 0.07, R + 0.025), (0.22, R + 0.04, R + 0.02)]
+
+
 def arcane_helm(metal):
+    """Four spellward's heads by metal: a faceless mask with one upright seam of light, an open
+    diadem over a veil, a wide hat with a rune band, and a rune-cut brow plate and jaw guard over a veil."""
     plate, trim, leather, colour, _ = METALS[metal]
-    parts = [helm_skull("Coif", cloth(colour), top=0.64), kit.hband("Circlet", trim, 0.26, R + 0.02, 0.04),
-             wall("Mask", plate + "@Visor", -50, 50, -0.46, 0.22, R + 0.03, 10, flare=[0.98, 1.0, 1.02, 1.03, 1.04, 1.04, 1.04, 1.03, 1.02, 1.0, 0.98]),
-             neck("Gorget", plate, R + 0.04)]
-    for s in (-1, 1):  # sunk eyes with a faint rune light deep in them
-        parts += [kit.block(f"Eye{s}", BLACK + "@Visor", (s * 0.06, -(R + 0.07), 0.06), (s * 0.24, -(R + 0.06), 0.08), (0.02, 0.01), side=(0, 0, 1), c=0.4),
-                  kit.block(f"EyeLight{s}", GEM + "@Visor", (s * 0.1, -(R + 0.055), 0.07), (s * 0.2, -(R + 0.05), 0.075), (0.006, 0.004), side=(0, 0, 1), c=0.4)]
-    parts.append(rune_line("Rune", [(0, -(R + 0.07), -0.02), (0, -(R + 0.075), -0.3)]))
-    return parts + motif("Crest", metal, (0, -(R + 0.035), 0.36), 0.7) + socket("Gem", trim, (0, -(R + 0.04), 0.26), 0.026)
+    kind = ARCANE_HELM[metal]
+    coif = [helm_skull("Coif", cloth(colour), top=0.74), wall("Veil", cloth(colour), 60, 300, -0.5, 0.0, R + 0.004, 14)]
+    if kind == "mask":
+        parts = coif + [kit.hband("Circlet", trim, 0.25, R + 0.02, 0.04), kit.visor("Mask", plate + "@Visor", 60, SPELL_MASK, 1.4), neck("Gorget", plate, R + 0.04),
+                        kit.visor("SeamBed", BLACK + "@Visor", 60, SPELL_MASK, 1.4, 0.005, zs=[-0.4, 0.16], span=(-5.5, 5.5), thick=0.02, n=2),
+                        kit.visor("Seam", GEM + "@Visor", 60, SPELL_MASK, 1.4, 0.01, zs=[-0.36, 0.12], span=(-2.6, 2.6), thick=0.02, n=2)]
+        return parts + socket("Gem", trim, (0, -(R + 0.04), 0.26), 0.026)
+    if kind == "diadem":
+        parts = coif + [kit.hband("Diadem", plate, 0.24, R + 0.02, 0.05),
+                        kit.block("Peak", plate, (0, -(R + 0.03), 0.22), (0, -(R + 0.015), 0.44), (0.1, 0.012), (0.02, 0.01), side=(1, 0, 0), c=0.3),
+                        wall("CheekL", plate, 40, 62, -0.3, 0.22, R + 0.014, 3, flare=[0.5, 0.9, 1, 1]), wall("CheekR", plate, 298, 320, -0.3, 0.22, R + 0.014, 3, flare=[1, 1, 0.9, 0.5]),
+                        wall("Chin", cloth(colour), -60, 60, -0.5, -0.24, R + 0.002, 10)]
+        return parts + socket("Gem", trim, (0, -(R + 0.045), 0.29), 0.034)
+    if kind == "hat":
+        felt = cloth(colour)
+        parts = [helm_skull("Crown", felt, top=0.8, low=0.2), brim("Brim", felt, 0.23, 0.36, droop=0.06), kit.hband("Band", plate, 0.3, R + 0.014, 0.08),
+                 wall("Veil", cloth(colour), 60, 300, -0.5, 0.22, R - 0.015, 14),
+                 kit.hband("BandRune", GEM, 0.3, R + 0.02, 0.016)]
+        return parts + socket("Gem", trim, (0, -(R + 0.035), 0.3), 0.034)
+    brow = [(0.1, R + 0.03, R + 0.02), (0.26, R + 0.05, R + 0.025), (0.42, R + 0.02, R + 0.01)]
+    parts = coif + [kit.visor("BrowPlate", plate, 62, brow, 1.3), kit.hband("Brow", trim, 0.1, R + 0.022, 0.03),
+                    kit.visor("BrowRune", GEM, 62, brow, 1.3, 0.008, zs=[0.2, 0.235], span=(-34, 34), thick=0.02, n=8),
+                    wall("Chin", cloth(colour), -62, 62, -0.5, -0.2, R + 0.002, 10),
+                    kit.visor("Jaw", plate, 62, [(-0.5, R + 0.04, R + 0.02), (-0.34, R + 0.05, R + 0.02)], 1.3)]
+    return parts + socket("Gem", trim, (0, -(R + 0.058), 0.34), 0.03)
 
 
 def arcane_torso(metal):
@@ -169,14 +233,14 @@ def arcane_torso(metal):
              shell("Collar", plate, [(0.36, 0.5), (0.5, 0.46), (H + 0.04, 0.34), (H + 0.03, 0.26), (H + 0.01, 0.24)])]
     # the focus: a framed stone over the heart, rune channels running out of it
     parts += [dome("FocusFrame", plate, (0, FRONT - 0.01, 0.1), 0.17, "front", 0.04, 8)] + socket("Focus", trim, (0, FRONT - 0.05, 0.1), 0.07)
-    for s in (-1, 1):
-        parts.append(rune_line(f"Rune{s}", [(s * 0.16, FRONT - 0.012, 0.1), (s * 0.3, FRONT - 0.012, 0.2), (s * 0.3, FRONT - 0.012, 0.32)]))
-        parts.append(kit.block(f"Lapel{s}", robe, (s * 0.12, FRONT - 0.012, 0.3), (s * 0.24, FRONT - 0.012, -0.36), (0.06, 0.01), (0.1, 0.01), side=(1, 0, 0), c=0.15))
+    for s in (-1, 1):  # a stole: two bands from the collar to the sash, rune marks down each
+        parts.append(kit.block(f"Stole{s}", "Cloth#1E1A22" if colour != "#1A1A20" else "Cloth#4A4658", (s * 0.3, FRONT - 0.012, 0.44), (s * 0.3, FRONT - 0.012, -0.34), (0.075, 0.01), side=(1, 0, 0), c=0.1))
+        for k, z in enumerate((0.3, 0.12, -0.06, -0.24)):
+            parts.append(kit.block(f"StoleRune{s}{k}", GEM, (s * 0.3, FRONT - 0.024, z + 0.04), (s * 0.3, FRONT - 0.024, z - 0.04), (0.008 + 0.022 * (k % 2), 0.004), side=(1, 0, 0), c=0.3))
     parts += kit.buckle_belt("Sash", robe, trim, height=0.12)
     parts.append(kit.block("Tome", leather, (-0.32, FRONT - 0.07, -0.48), (-0.32, FRONT - 0.07, -0.26), (0.11, 0.05), side=(1, 0, 0), c=0.15))
     parts.append(kit.block("TomeClasp", trim, (-0.32, FRONT - 0.125, -0.4), (-0.32, FRONT - 0.125, -0.34), (0.03, 0.01), side=(1, 0, 0)))
     parts += kit.cell("Phial", (0.3, FRONT - 0.07, -0.36), 0.12, 0.035, cage=trim)
-    parts += motif("Badge", metal, (0, FRONT - 0.04, 0.34), 0.8)
     parts += [rune_line("SpineRune", [(0, BACK + 0.012, 0.4), (0, BACK + 0.012, -0.2)])]
     return parts
 
@@ -232,7 +296,7 @@ for _metal in METALS:
                 _build = kit.squared(_build)
             ITEMS[_metal + _cut + _piece], UNIT_OF[_metal + _cut + _piece] = _build, _part
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
-HINGES = {_metal + "ArcaneHelm": {"piece": "Visor", "pivot": (0, 0, 0.22), "axis": "X", "open": -78} for _metal in METALS}
+HINGES = {_metal + "ArcaneHelm": {"piece": "Visor", "pivot": (0, 0, 0.22), "axis": "X", "open": -78} for _metal in METALS if ARCANE_HELM[_metal] == "mask"}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
 LEFT_ONLY: list[str] = []
 MIRRORED = [name for name in ITEMS if name.endswith(("Pauldron", "Bracer", "Glove", "Greave"))]

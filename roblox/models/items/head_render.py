@@ -17,11 +17,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 import armour_forged  # noqa: E402
 import armour_hide  # noqa: E402
 import armour_lore  # noqa: E402
+import armour_styles  # noqa: E402
 import forge  # noqa: E402
 import mannequin  # noqa: E402
 
 SPACING = 3.2  # studs between heads
 TURN = 35  # degrees the heads are turned towards the camera's right
+LOOK_DOWN = 14  # degrees the camera looks down, so a crown reads as a dome
 
 
 def main() -> None:
@@ -34,7 +36,7 @@ def main() -> None:
     cloth = bpy.data.materials.new("Shirt")
     cloth.use_nodes = True
     cloth.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.12, 0.1, 0.09, 1)
-    modules = (armour_forged, armour_hide, armour_lore)
+    modules = (armour_forged, armour_styles, armour_hide, armour_lore)
     for i, spec in enumerate(specs):
         name, _, colour = spec.partition(":")
         tint = tuple((int((colour or "#80878F").lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4))
@@ -71,8 +73,8 @@ def main() -> None:
     cam.data.ortho_scale = width
     scene.render.resolution_x = 700 * len(specs)
     scene.render.resolution_y = int(scene.render.resolution_x * 3.2 / width)
-    cam.location = (width / 2 - SPACING / 2, -40, 0.25)
-    cam.rotation_euler = (math.radians(90), 0, 0)
+    cam.location = (width / 2 - SPACING / 2, -40, 0.25 + 40 * math.tan(math.radians(LOOK_DOWN)))
+    cam.rotation_euler = (math.radians(90 - LOOK_DOWN), 0, 0)
     scene.collection.objects.link(cam)
     scene.camera = cam
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))

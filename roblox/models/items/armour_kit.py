@@ -136,7 +136,7 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
 # The head is a rounded cube, so a round helm reads as a bucket on it. squared() pushes every
 # vertex of a built helm out along a superellipse round Z: the axes stay where they are, the
 # diagonals fill out to the head's corners. HELM_SQUARE is the exponent (2 = round, higher = boxier).
-HELM_SQUARE = 3.2
+HELM_SQUARE = 2.6
 
 
 def squared(builder, n=HELM_SQUARE):
@@ -159,3 +159,66 @@ def squared(builder, n=HELM_SQUARE):
                 v.co = inv @ w
         return parts
     return build
+
+
+# ---------- shaped visors ----------
+# wall() only makes a straight band (its flare stretches the band's height, not its reach). A real
+# visor swells: a beak, a hound's snout, a keel. visor() lofts one from levels of (z, reach at the
+# middle, reach at the edges); the same call with `lift` and a narrow z range lays a sight slit,
+# a trim strip or a flute exactly on that surface.
+def _level(levels, z):
+    """(r_mid, r_edge) at height z, interpolated between the levels (sorted by z)."""
+    if z <= levels[0][0]:
+        return levels[0][1], levels[0][2]
+    for (z0, m0, e0), (z1, m1, e1) in zip(levels, levels[1:]):
+        if z <= z1:
+            t = (z - z0) / (z1 - z0)
+            return m0 + (m1 - m0) * t, e0 + (e1 - e0) * t
+    return levels[-1][1], levels[-1][2]
+
+
+def visor_point(a, levels, angle, z, p=1.5, lift=0.0):
+    """The point on a visor's surface at `angle` (degrees, 0 = straight ahead) and height z."""
+    mid, edge = _level(levels, z)
+    r = edge + (mid - edge) * max(0.0, math.cos(math.pi / 2 * min(1.0, abs(angle) / a))) ** p + lift
+    return (math.sin(math.radians(angle)) * r, -math.cos(math.radians(angle)) * r, z)
+
+
+def visor(name, family, a, levels, p=1.5, lift=0.0, zs=None, span=None, thick=None, n=12):
+    """A visor (or a strip lying on one). a = half angle the visor's shape is defined over; levels =
+    [(z, reach at the middle, reach at the edges)]; p shapes the swell (1 = a keel, 2+ = a snout);
+    zs = heights of the rings (default: the levels'); span = (angle0, angle1) actually covered;
+    lift raises a strip off the surface; thick = shell thickness (default: back to inside the helm)."""
+    import bmesh
+
+    zs = zs or [lv[0] for lv in levels]
+    a0, a1 = span or (-a, a)
+    bm = bmesh.new()
+    rings = []
+    for z in zs:
+        outer = [visor_point(a, levels, a0 + (a1 - a0) * i / n, z, p, lift) for i in range(n + 1)]
+        if thick is None:
+            inner = [(math.sin(math.radians(t)) * (R - 0.03), -math.cos(math.radians(t)) * (R - 0.03), z) for t in (a1 + (a0 - a1) * i / n for i in range(n + 1))]
+        else:
+            inner = [visor_point(a, levels, a1 + (a0 - a1) * i / n, z, p, lift - thick) for i in range(n + 1)]
+        rings.append([bm.verts.new(pt) for pt in outer + inner])
+    count = len(rings[0])
+    for lo, hi in zip(rings, rings[1:]):
+        for i in range(count):
+            j = (i + 1) % count
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    return forge._object(name, bm, family)
+
+
+def crescent(name, family, at, radius=0.24, width=0.07, depth=0.03, span=118, tilt=0.0):
+    """A crescent moon standing up, horns raised and tapering to points, facing front (-Y)."""
+    x, y, z = at
+    n = 14
+    path, scales = [], []
+    for i in range(n + 1):
+        t = -span + 2 * span * i / n
+        path.append((x + math.sin(math.radians(t)) * radius, y - tilt * (1 - math.cos(math.radians(t))), z - math.cos(math.radians(t)) * radius))
+        scales.append((1.0, max(0.04, math.cos(math.radians(t) * 90 / span)) ** 0.8))
+    return forge.sweep(name, family, [(-depth / 2, -width / 2), (depth / 2, -width / 2), (depth / 2, width / 2), (-depth / 2, width / 2)], path, scales, side=(0, 1, 0))
