@@ -153,7 +153,8 @@ const HOLDS = {
 		flatL: { ant: { at: [0.85, 0.5, -0.2], aim: [0.75, 0.18, 0.65] }, con: { at: [0.1, 0.3, -1.4], aim: [-0.3, 0.03, -1] }, fol: { at: [-0.7, 0.3, -0.8], aim: [-0.9, 0.05, 0.3] } },
 		flatR: { ant: { at: [-0.65, 0.5, -0.4], aim: [-0.75, 0.18, 0.65] }, con: { at: [0, 0.3, -1.4], aim: [0.3, 0.03, -1] }, fol: { at: [0.85, 0.3, -0.75], aim: [0.9, 0.05, 0.3] } },
 		chop: { ant: { at: [0.15, 1.55, -0.2], aim: [0.05, 0.72, 0.7] }, con: { at: [0.05, 0.3, -1.4], aim: [0, 0.12, -1] }, fol: { at: [0, -0.65, -1.15], aim: [0, -0.6, -0.8] } },
-		thrust: { ant: { at: [0.7, -0.5, -0.2], aim: [-0.12, 0.06, -1] } },
+		// both hands on a hilt reach barely a stud ahead of a square chest: the lunge carries the thrust
+		thrust: { ant: { at: [0.7, -0.5, -0.2], aim: [-0.12, 0.06, -1] }, con: { at: [0.35, -0.15, -1.15], aim: [-0.06, 0.03, -1], turn: 12 }, fol: { at: [0.35, -0.15, -1.25], aim: [-0.06, 0.03, -1], turn: 14 } },
 	},
 	// polearms: the right hand is the rear hand and the left holds the shaft 0.6 studs or
 	// more ahead of it, sliding as the blow needs (the game's own left-hand solver does

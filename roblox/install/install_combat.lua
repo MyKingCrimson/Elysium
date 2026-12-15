@@ -751,11 +751,31 @@ local function strikerAt(clip, f, rig, wdef, src, scratch)
 	pose.yaw = nil
 	-- the lunge of the clip carries the whole body forward (root space: -Z)
 	local d = track(clip.move, f)
-	if d ~= 0 and base then
-		local off = Vector3.new(0, 0, -d)
+	-- and the body sinks as far as its legs fold (clip.drop)
+	local sink = track(clip.drop, f)
+	if (d ~= 0 or sink ~= 0) and base then
+		local off = Vector3.new(0, -sink, -d)
 		base, tip = base + off, tip + off
 	end
 	return base, tip, blade
+end
+
+-- How far the lower foot hangs above where it stands with straight legs (studs):
+-- a pose with folded legs must sink this far or it would hover.
+local function footLift(rig, pose)
+	local low = math.huge
+	local was = pose.yaw
+	pose.yaw = nil
+	for _, key in ipairs({ "RA", "LA" }) do
+		local cf = KIN.part(rig, pose, key)
+		-- the sole under the toes and under the heel
+		local s = rig.scale or 1
+		for _, z in ipairs({ -0.45, 0.45 }) do
+			low = math.min(low, (cf * Vector3.new(0, -0.15 * s, z * s)).Y)
+		end
+	end
+	pose.yaw = was
+	return low
 end
 
 -- Measures how well the weapon is presented through the active frames.
@@ -880,7 +900,7 @@ end
 -- weapon is aimed in the chamber and then driven straight down its own
 -- length instead of swinging through the stroke.
 -- Returns the error before and after (degrees, speed-weighted mean).
-local function solveThrust(clip, wdef, rig, hitKey, followKey)
+local function solveThrustOnce(clip, wdef, rig, hitKey, followKey, straighten)
 	local left = clip.src == "L"
 	local wristKey = left and "LW" or "RW"
 	local scratch = {}
@@ -907,7 +927,7 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	do
 		local add = {}
 		local function want(f)
-			f = round(f)
+			f = round(f * 2) / 2
 			for _, k in ipairs(clip.keys) do
 				if k.f == f then return end
 			end
@@ -919,6 +939,10 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 			table.insert(add, { f = f, pose = pose, ease = "lin" })
 		end
 		for f = s, followKey.f - 1 do want(f) end
+		-- the blow itself crosses most of its path inside one frame: half frames there too
+		if straighten == 2 then
+			for f = s - 0.5, hitKey.f - 0.5 do want(f) end
+		end
 		if #add > 0 then
 			for _, k in ipairs(add) do table.insert(clip.keys, k) end
 			table.sort(clip.keys, function(x, y) return x.f < y.f end)
@@ -932,7 +956,7 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		pose.yaw = yaw
 		local cf = KIN.part(rig, pose, wristKey)
 		pose.yaw = nil
-		return cf.Position + Vector3.new(0, 0, -track(clip.move, f))
+		return cf.Position + Vector3.new(0, -track(clip.drop, f), -track(clip.move, f))
 	end
 	local line = handAt(hitKey.f) - handAt(s - 1)
 	if line.Magnitude < 0.15 then return first, first end
@@ -946,6 +970,54 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		local centred = (line * reach + Vector3.new(-hx, 0, 0)).Unit
 		local turn = KIN.angle(line, centred)
 		if turn > 0.5 then line = line:Lerp(centred, math.min(1, 12 / turn)).Unit end
+	end
+	-- The hand itself is driven down the line. Between the chamber and the hit the
+	-- blend of the two poses carries the arm round in an arc (the hand swings out and
+	-- hooks back in), so on every frame of the stroke the shoulder and the elbow are
+	-- eased until the hand sits on the line, as far along it as it had come.
+	if straighten then
+		local from = handAt(s - 1)
+		local armS, armE = left and "LS" or "RS", left and "LE" or "RE"
+		for _, key in ipairs(clip.keys) do
+			if key.f >= s and key.f < hitKey.f then
+				local pose = {}
+				for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
+				pose[armS] = pose[armS] or { 0, 0, 0 }
+				pose[armE] = pose[armE] or { 0, 0, 0 }
+				pose.yaw = track(clip.yaw, key.f)
+				local shift = Vector3.new(0, -track(clip.drop, key.f), -track(clip.move, key.f))
+				local function hand() return KIN.part(rig, pose, wristKey).Position + shift end
+				local target = from + line * math.max(0, (hand() - from):Dot(line))
+				local best = (hand() - target).Magnitude
+				local vars = { { pose[armS], 1 }, { pose[armS], 2 }, { pose[armS], 3 }, { pose[armE], 1 } }
+				local turned = { 0, 0, 0, 0 } -- an easing of the arm, never a new pose: 45 degrees a joint at most
+				local step = 8
+				for _ = 1, 40 do
+					if best < 0.03 then break end
+					local improved = false
+					for vi, v in ipairs(vars) do
+						for _, dir in ipairs({ 1, -1 }) do
+							local d = dir * step
+							local now = v[1][v[2]] + d
+							if math.abs(turned[vi] + d) <= 45 and (vi < 4 or (now >= 0 and now <= 150)) then
+								v[1][v[2]] = now
+								local e2 = (hand() - target).Magnitude
+								if e2 < best - 0.002 then
+									best, improved = e2, true
+									turned[vi] += d
+								else
+									v[1][v[2]] = now - d
+								end
+							end
+						end
+					end
+					if not improved then step /= 2 end
+					if step < 0.25 then break end
+				end
+				pose.yaw = nil
+				key.pose = pose
+			end
+		end
 	end
 	local windAt = round(clip.startup * CFG.Keying.WindAt)
 	local carry -- the bend found on the previous key: neighbours stay on the same side
@@ -1023,7 +1095,8 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	local total = {}
 	local step = 8
 	for _ = 1, 28 do
-		if best < 4 then break end
+		-- (with the hand already on the line every key is aimed: nothing left to search for)
+		if best < 4 or straighten then break end
 		local improved = false
 		for vi, w in ipairs(vars) do
 			for axis = 1, 2 do
@@ -1046,6 +1119,38 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		if not improved then step /= 2 end
 		if step < 1 then break end
 	end
+	return first, best
+end
+
+-- The stroke is solved with the hand eased onto the line; where that does not come
+-- out clean (an arm that cannot follow the line), it is solved again as keyed and the
+-- better of the two is kept.
+local function solveThrust(clip, wdef, rig, hitKey, followKey)
+	local function snapshot()
+		local list = {}
+		for i, k in ipairs(clip.keys) do list[i] = { key = k, pose = k.pose, ease = k.ease } end
+		return list
+	end
+	local function restore(list)
+		local keys = {}
+		for i, it in ipairs(list) do
+			it.key.pose, it.key.ease = it.pose, it.ease
+			keys[i] = it.key
+		end
+		clip.keys = keys
+	end
+	local before = snapshot()
+	local first, best, kept
+	-- 2: hand on the line, with half-frame keys; 1: hand on the line; false: as keyed, the wrists searched
+	for _, mode in ipairs({ 2, 1, false }) do
+		restore(before)
+		local f0 = solveThrustOnce(clip, wdef, rig, hitKey, followKey, mode)
+		first = first or f0
+		local got = Clips.measure(clip, wdef, rig).thrust -- judged the way the audit judges it
+		if not best or got < best then best, kept = got, snapshot() end
+		if best <= 12 then break end
+	end
+	restore(kept)
 	return first, best
 end
 
@@ -1176,6 +1281,21 @@ function Clips.bake(move, guard, wdef)
 		},
 		charge = move.charge,
 	}
+
+	-- The legs fold in a lunge or a crouch: the body sinks so the feet stay on the
+	-- ground (the root would otherwise hold its height and the feet would hang in the
+	-- air). Measured against the guard the clip starts from, so nothing moves at rest.
+	if move.kind ~= "air" then
+		local rig = KIN.stockRig(1)
+		local rest = footLift(rig, guard)
+		local drop, any = {}, false
+		for _, key in ipairs(keys) do
+			local d = math.max(0, footLift(rig, key.pose) - rest)
+			if d > 0.02 then any = true end
+			table.insert(drop, { key.f, d, key.ease or "inout" })
+		end
+		if any then clip.drop = drop end
+	end
 
 	-- body spin
 	if move.spin and move.spin ~= 0 then
@@ -2027,9 +2147,9 @@ S.Sheets = {
 			hit = { R = { 0, 13.5, 0 }, W = { -5.4, 32.4, 0 }, N = { 3.2, -45.9, 0 }, RS = { 89.2, 0.1, 40.9 }, RE = { 10.1, 0, 0 }, RW = { -89, -0.1, 0 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 22.5, 0 }, W = { -5.4, 54, 0 }, N = { 3.2, -51.5, 0 }, RS = { 89.4, 0, -3.5 }, RE = { 14, 0, 0 }, RW = { -88, 0, 0 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 44, 0, 12 }, RK = { -52, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 22, 0, 0 } } },
 		{ title = "Finisher · the long thrust", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -25.9, 0 }, W = { -8, -37.7, 0 }, N = { 4.8, 63.1, 0 }, RS = { -19.3, 51.5, 14.3 }, RE = { 111.1, 0, 0 }, RW = { -84, 14.9, 0.1 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -22.7, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.1, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 25, 0 }, W = { -22, 40, 0 }, N = { 13.2, -65, 0 }, RS = { 104.5, 0, 65 }, RE = { 10.1, 0, 0 }, RW = { -91, -2.1, -0.8 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 25, 0 }, W = { -30, 42, 0 }, N = { 18, -65, 0 }, RS = { 122.2, -4.8, 67 }, RE = { 10.1, 0, 0 }, RW = { -101.2, 1.9, 0.8 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -25.9, 0 }, W = { -8, -37.7, 0 }, N = { 4.8, 63.1, 0 }, RS = { -21.5, 49.9, 14.3 }, RE = { 112.6, 0, 0 }, RW = { -77, 13.8, -0.6 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -22.7, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.1, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 25, 0 }, W = { -22, 40, 0 }, N = { 13.2, -65, 0 }, RS = { 109.8, 9.9, 65 }, RE = { 31.7, 0, 0 }, RW = { -117.5, -3.1, 4 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 25, 0 }, W = { -30, 42, 0 }, N = { 18, -65, 0 }, RS = { 164, 15.6, 67 }, RE = { 10.1, 0, 0 }, RW = { -116.2, -1.2, 59.1 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · Zornhau, the wrath cut", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -30.5, 0 }, W = { 10.1, -49.9, 0 }, N = { -6.1, 66.8, 0 }, RS = { 155.9, 87.1, -34.4 }, RE = { 83.6, 0, 0 }, RW = { -133, 47.6, 67.6 }, LS = { 81.9, 0, -10 }, LE = { 18.1, 0, 0 }, RH = { 66, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 18, 0 }, W = { -18, 38.4, 0 }, N = { 10.8, -56.4, 0 }, RS = { 97.9, 0, 46.4 }, RE = { 10.1, 0, 0 }, RW = { -70.1, 0, 0 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2049,9 +2169,9 @@ S.Sheets = {
 			hit = { R = { 0, 13.5, 0 }, W = { -5.4, 32.4, 0 }, N = { 3.2, -45.9, 0 }, RS = { 79.8, 34.1, 15 }, RE = { 58, 0, 0 }, RW = { 232.6, -47.8, -5.2 }, LS = { 55.8, -98.8, -15 }, LE = { 49.2, 0, 0 }, LW = { 10.7, -9.9, 0.8 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 22.5, 0 }, W = { -5.4, 43.9, 0 }, N = { 3.2, -41.4, 0 }, RS = { 54.8, 75.9, 15 }, RE = { 97.8, 0, 0 }, RW = { 210.4, -19.1, -6.7 }, LS = { 53.7, -102.7, -15 }, LE = { 43.3, 0, 0 }, LW = { 25.7, 19.7, -3.6 }, RH = { 44, 0, 12 }, RK = { -52, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 22, 0, 0 } } },
 		{ title = "Finisher · thrust from the plough", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -25.9, 0 }, W = { -8.1, -49.3, 0 }, N = { 4.8, 74.8, 0 }, RS = { 29.4, 94, 15 }, RE = { 60.3, 0, 0 }, RW = { -72.4, -6, -3.9 }, LS = { 14.7, -99.2, -15 }, LE = { 58.6, 0, 0 }, LW = { -25.7, -4.6, -0.7 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 25, 0 }, W = { -22, 50, 0 }, N = { 13.2, -75, 0 }, RS = { 103.5, -44, 65 }, RE = { 113.1, 0, 0 }, RW = { -189.6, 28.9, -19.8 }, LS = { 46.7, -146.4, -15 }, LE = { 75.4, 0, 0 }, LW = { -7.5, 6.1, 0.4 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 25, 0 }, W = { -30, 52, 0 }, N = { 18, -75, 0 }, RS = { 133.5, -25.3, 67 }, RE = { 75.7, 0, 0 }, RW = { -178.5, 11.5, -1.6 }, LS = { 85.6, -143.8, -15 }, LE = { 30.8, 0, 0 }, LW = { -31.1, 21.3, 6.2 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -25.9, 0 }, W = { -8.1, -48.3, 0 }, N = { 4.8, 73.8, 0 }, RS = { 31.9, 94.1, 15 }, RE = { 57.4, 0, 0 }, RW = { -79.1, -3.9, -4 }, LS = { 20.4, -99.7, -15 }, LE = { 58.4, 0, 0 }, LW = { -38, -6.7, -1.8 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 25, 0 }, W = { -22, -28.7, 0 }, N = { 13.2, 3.7, 0 }, RS = { 82.8, 53.1, 15 }, RE = { 47.1, 0, 0 }, RW = { -101.8, -28.5, -4.1 }, LS = { 49.2, -93.3, -15 }, LE = { 54.3, 0, 0 }, LW = { -9.7, 40.5, 3.4 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 25, 0 }, W = { -30, -18, 0 }, N = { 18, -5, 0 }, RS = { 89.8, 48.7, 15 }, RE = { 64.4, 0, 0 }, RW = { -115.4, -32.8, -1.1 }, LS = { 57.6, -98.6, -15 }, LE = { 55.3, 0, 0 }, LW = { -26.1, 43.2, 10.2 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · Scheitelhau", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -14.1, 0 }, W = { 17.7, -19.6, 0 }, N = { -10.6, 33.7, 0 }, RS = { 97.8, 85.7, 15 }, RE = { 54.6, 0, 0 }, RW = { -35.8, 11.6, -4.1 }, LS = { 50.5, -68.3, -15 }, LE = { 111.7, 0, 0 }, LW = { -77.7, -26.2, -17.7 }, RH = { 66.1, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 16.8, 0 }, W = { -38.4, 24, 0 }, N = { 23, -40.8, 0 }, RS = { 82.2, 39, 15 }, RE = { 110.1, 0, 0 }, RW = { -121.3, -43.7, -0.7 }, LS = { 68.4, -98.8, -15 }, LE = { 48.9, 0, 0 }, LW = { -54.2, 22, 11.8 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2107,9 +2227,9 @@ S.Sheets = {
 			hit = { R = { 0, 12.8, 0 }, W = { -5.1, 30.2, 0 }, N = { 3.1, -42.9, 0 }, RS = { 63.8, 40.7, 15 }, RE = { 84.3, 0, 0 }, RW = { 221.9, -51.7, -5.5 }, LS = { 52.5, -100.6, -15 }, LE = { 51.5, 0, 0 }, LW = { 5.5, -6.3, 0.3 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 21.2, 0 }, W = { -5.1, 42.3, 0 }, N = { 3.1, -38.5, 0 }, RS = { 53.6, 73.2, 15 }, RE = { 90.7, 0, 0 }, RW = { 218.6, -13.5, -7.4 }, LS = { 50.8, -98.3, -15 }, LE = { 45.3, 0, 0 }, LW = { 21.1, 16.9, -2.5 }, RH = { 44, 0, 12 }, RK = { -51.9, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 21.9, 0, 0 } } },
 		{ title = "Finisher · tsuki", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -24.6, 0 }, W = { -8.1, -45.8, 0 }, N = { 4.8, 69.9, 0 }, RS = { 35.1, 135, 15 }, RE = { 58.5, 0, 0 }, RW = { -82.7, -51.8, 5.7 }, LS = { -28.2, -144.1, -15 }, LE = { 94.7, 0, 0 }, LW = { 4.8, -2.4, 0.1 }, RH = { -22.6, 0, 8.2 }, RK = { -54.7, 0, 0 }, LH = { 43, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 23.8, 0 }, W = { -20.9, 28, 0 }, N = { 12.5, -51.7, 0 }, RS = { 71.8, 113.5, 61.8 }, RE = { 116.4, 0, 0 }, RW = { -64.2, -63.5, 129.4 }, LS = { 33.2, -105, -15 }, LE = { 81.2, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 23.8, 0 }, W = { -28.5, 29.9, 0 }, N = { 17.1, -53.6, 0 }, RS = { 109.1, 145.8, 63.6 }, RE = { 107.1, 0, 0 }, RW = { -73.3, -33.6, 157.5 }, LS = { 44.6, -110.9, -15 }, LE = { 79.9, 0, 0 }, LW = { 1.6, -0.8, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -24.6, 0 }, W = { -8.1, -46.6, 0 }, N = { 4.8, 70.7, 0 }, RS = { 26.5, 93.4, 15 }, RE = { 63.5, 0, 0 }, RW = { -79.7, -7.1, -4.8 }, LS = { 20, -99.8, -15 }, LE = { 58.6, 0, 0 }, LW = { -37.4, -7.6, -2.1 }, RH = { -22.6, 0, 8.2 }, RK = { -54.7, 0, 0 }, LH = { 43, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 23.8, 0 }, W = { -20.9, -16.9, 0 }, N = { 12.5, -6.8, 0 }, RS = { 58.3, 54.3, 15 }, RE = { 97.3, 0, 0 }, RW = { -124.9, -39, -2 }, LS = { 47.6, -101.4, -15 }, LE = { 54.8, 0, 0 }, LW = { -10.3, 39.5, 3.5 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 23.8, 0 }, W = { -28.5, -16.6, 0 }, N = { 17.1, -7.2, 0 }, RS = { 72.2, 61.1, 15 }, RE = { 109.9, 0, 0 }, RW = { -138.2, -41.9, 9.4 }, LS = { 53.7, -106.6, -15 }, LE = { 55, 0, 0 }, LW = { -15.9, 48.1, 6.9 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · kirioroshi", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -14.1, 0 }, W = { 17, -19.1, 0 }, N = { -10.2, 33.2, 0 }, RS = { 99.8, 86, 15 }, RE = { 55.4, 0, 0 }, RW = { -34.2, 14.4, -2.8 }, LS = { 56.6, -68.4, -15 }, LE = { 106, 0, 0 }, LW = { -69.8, -30, -17.9 }, RH = { 66, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 16.1, 0 }, W = { -36.8, 23, 0 }, N = { 22.1, -39.1, 0 }, RS = { 77.2, 44.4, 15 }, RE = { 122.1, 0, 0 }, RW = { -126.3, -45.9, -6.1 }, LS = { 68.8, -100.1, -15 }, LE = { 50.8, 0, 0 }, LW = { -50.9, 23, 11.3 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2129,9 +2249,9 @@ S.Sheets = {
 			hit = { R = { 0, 12.8, 0 }, W = { -5.1, 30.6, 0 }, N = { 3.1, -43.3, 0 }, RS = { 88.9, 0.1, 38.3 }, RE = { 10.1, 0, 0 }, RW = { -89, -0.1, 0 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 21.2, 0 }, W = { -5.1, 50.8, 0 }, N = { 3.1, -47, 0 }, RS = { 89.1, 0, -7.7 }, RE = { 14, 0, 0 }, RW = { -88, 0.3, 0 }, LS = { -47.8, 0, -16 }, LE = { 40, 0, 0 }, RH = { 44, 0, 12 }, RK = { -51.9, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 21.9, 0, 0 } } },
 		{ title = "Finisher · the point", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -24.6, 0 }, W = { -8.1, -35.8, 0 }, N = { 4.8, 59.9, 0 }, RS = { -19.6, 48.7, 14.4 }, RE = { 111.2, 0, 0 }, RW = { -83.4, 13.9, 0.1 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -22.6, 0, 8.2 }, RK = { -54.7, 0, 0 }, LH = { 43, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 23.8, 0 }, W = { -20.9, 38, 0 }, N = { 12.5, -61.7, 0 }, RS = { 103.5, 0.1, 61.8 }, RE = { 10.1, 0, 0 }, RW = { -91, -1.9, -0.7 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 23.8, 0 }, W = { -28.5, 39.9, 0 }, N = { 17.1, -63.6, 0 }, RS = { 115.5, -5.8, 63.6 }, RE = { 17.4, 0, 0 }, RW = { -103.4, 2.6, -2 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -24.6, 0 }, W = { -8.1, -35.8, 0 }, N = { 4.8, 59.9, 0 }, RS = { -21.6, 47.2, 14.4 }, RE = { 112.7, 0, 0 }, RW = { -76.8, 13.6, -0.6 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -22.6, 0, 8.2 }, RK = { -54.7, 0, 0 }, LH = { 43, 0, 0.1 }, LK = { -62.3, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 23.8, 0 }, W = { -20.9, 38, 0 }, N = { 12.5, -61.7, 0 }, RS = { 104.6, 12.2, 61.8 }, RE = { 38.5, 0, 0 }, RW = { -119.9, -4.7, 4.2 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 23.8, 0 }, W = { -28.5, 39.9, 0 }, N = { 17.1, -63.6, 0 }, RS = { 101.1, 7.4, 63.6 }, RE = { 120.5, 0, 0 }, RW = { -191.2, -1.2, 2 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · the downright cut", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -13, 0 }, W = { 17.2, -18.6, 0 }, N = { -10.3, 31.7, 0 }, RS = { 157.8, 6, -8.5 }, RE = { 86.9, 0, 0 }, RW = { -24.6, 13.6, -2.4 }, LS = { 81.9, 0, -10 }, LE = { 18.2, 0, 0 }, RH = { 66, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 16.1, 0 }, W = { -36.8, 23, 0 }, N = { 22.1, -39.1, 0 }, RS = { 83.3, 0.4, 33.1 }, RE = { 26.9, 0, 0 }, RW = { -69.4, -0.3, 0.2 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2139,21 +2259,21 @@ S.Sheets = {
 	},
 	rapier = {
 		{ title = "Light 1 · stoccata", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -17.1, 0 }, W = { -8.2, -25.6, 0 }, N = { 4.9, 42.7, 0 }, RS = { -23.9, 35.1, 16.2 }, RE = { 113.5, 0, 0 }, RW = { -78.7, 4.5, 0.2 }, LS = { 81.4, 0, -10 }, LE = { 18.7, 0, 0 }, RH = { -14, 0, 8 }, RK = { -24, 0, 0 }, LH = { 28, 0, 0 }, LK = { -34, 0, 0 } },
-			hit = { R = { 0, 17.5, 0 }, W = { -15.4, 28, 0 }, N = { 9.2, -45.5, 0 }, RS = { 98.1, 0.1, 45.5 }, RE = { 10.1, 0, 0 }, RW = { -90.9, -0.9, -0.2 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
-			follow = { R = { 0, 17.5, 0 }, W = { -21, 29.4, 0 }, N = { 12.6, -46.9, 0 }, RS = { 110.9, -2.7, 46.9 }, RE = { 10.1, 0, 0 }, RW = { -98.4, 1.4, -0.3 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
+			wind = { R = { 0, -17.1, 0 }, W = { -8.2, -25.6, 0 }, N = { 4.9, 42.7, 0 }, RS = { -23.9, 33.9, 16.2 }, RE = { 115.5, 0, 0 }, RW = { -78.9, 9.4, -0.2 }, LS = { 81.4, 0, -10 }, LE = { 18.7, 0, 0 }, RH = { -14, 0, 8 }, RK = { -24, 0, 0 }, LH = { 28, 0, 0 }, LK = { -34, 0, 0 } },
+			hit = { R = { 0, 17.5, 0 }, W = { -15.4, 28, 0 }, N = { 9.2, -45.5, 0 }, RS = { 80.7, 17.5, 45.5 }, RE = { 52.6, 0, 0 }, RW = { -116.3, -7.7, 4.7 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
+			follow = { R = { 0, 17.5, 0 }, W = { -21, 29.4, 0 }, N = { 12.6, -46.9, 0 }, RS = { 95.9, 16.7, 46.9 }, RE = { 51.3, 0, 0 }, RW = { -124.7, -6.9, 5.9 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
 		{ title = "Light 2 · imbroccata", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -21.9, 0 }, W = { -7.8, -31.6, 0 }, N = { 4.7, 53.5, 0 }, RS = { -20.1, 43, 13.5 }, RE = { 112.2, 0, 0 }, RW = { -78.4, 9.9, 0 }, LS = { 82.1, 0, -9.9 }, LE = { 19.7, 0, 0 }, RH = { -22.5, 0, 8.3 }, RK = { -54.5, 0, 0 }, LH = { 42.8, 0, 0 }, LK = { -62.1, 0, 0 }, LA = { -0.2, 0, 0 } },
-			hit = { R = { 0, 21.3, 0 }, W = { -18.7, 34, 0 }, N = { 11.2, -55.2, 0 }, RS = { 101.4, 0.1, 55.3 }, RE = { 10.1, 0, 0 }, RW = { -90.9, -1.4, -0.4 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { -28, 0, 0 }, RK = { -8, 0, 0 }, RA = { 20, 0, 0 }, LH = { 40, 0, 0 }, LK = { -30, 0, 0 } },
-			follow = { R = { 0, 21.3, 0 }, W = { -25.5, 35.7, 0 }, N = { 15.3, -56.9, 0 }, RS = { 110.5, -3.5, 56.9 }, RE = { 10.1, 0, 0 }, RW = { -93.8, 1.1, -1.4 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { -34, 0, 0 }, RK = { -10, 0, 0 }, RA = { 28, 0, 0 }, LH = { 40, 0, 0 }, LK = { -22, 0, 0 } } },
+			wind = { R = { 0, -21.9, 0 }, W = { -7.8, -31.6, 0 }, N = { 4.7, 53.5, 0 }, RS = { -20, 43, 13.5 }, RE = { 112, 0, 0 }, RW = { -78.6, 12, -0.1 }, LS = { 82.1, 0, -9.9 }, LE = { 19.7, 0, 0 }, RH = { -22.5, 0, 8.3 }, RK = { -54.5, 0, 0 }, LH = { 42.8, 0, 0 }, LK = { -62.1, 0, 0 }, LA = { -0.2, 0, 0 } },
+			hit = { R = { 0, 21.3, 0 }, W = { -18.7, 34, 0 }, N = { 11.2, -55.2, 0 }, RS = { 82.3, 14.2, 55.3 }, RE = { 47.3, 0, 0 }, RW = { -108.4, -6.2, 4.4 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { -28, 0, 0 }, RK = { -8, 0, 0 }, RA = { 20, 0, 0 }, LH = { 40, 0, 0 }, LK = { -30, 0, 0 } },
+			follow = { R = { 0, 21.3, 0 }, W = { -25.5, 35.7, 0 }, N = { 15.3, -56.9, 0 }, RS = { 92.2, 11.9, 56.9 }, RE = { 48.5, 0, 0 }, RW = { -112.9, -4.5, 4.4 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { -34, 0, 0 }, RK = { -10, 0, 0 }, RA = { 28, 0, 0 }, LH = { 40, 0, 0 }, LK = { -22, 0, 0 } } },
 		{ title = "Light 3 · stramazzone", thrust = false, heavy = false, hand = "R",
 			wind = { R = { 0, 14.9, 0 }, W = { 5, 34.5, 0 }, N = { -3, -49.4, 0 }, RS = { 114.7, 2.8, -13.6 }, RE = { 87.6, 0, 0 }, RW = { -56.8, 4.7, 2.3 }, LS = { 82.1, 0, -9.9 }, LE = { 19.7, 0, 0 }, RH = { -27.6, 0, 6.2 }, RK = { -34.4, 0, 0 }, RA = { -0.3, 0, 0 }, LH = { 31.4, 0, 0 }, LK = { -45.3, 0, 0 } },
 			hit = { R = { 0, -7.5, 0 }, W = { -10.5, -22.5, 0 }, N = { 6.3, 30, 0 }, RS = { 90.4, 0, -20 }, RE = { 10.1, 0, 0 }, RW = { -70.1, 0, 0 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { -28, 0, 0 }, RK = { -8, 0, 0 }, RA = { 20, 0, 0 }, LH = { 40, 0, 0 }, LK = { -30, 0, 0 } },
 			follow = { R = { 0, -15, 0 }, W = { -19.5, -36, 0 }, N = { 11.7, 31, 0 }, RS = { 55.4, 0, 11 }, RE = { 10.1, 0, 0 }, RW = { -86.1, 0, 0 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { -34, 0, 0 }, RK = { -10, 0, 0 }, RA = { 28, 0, 0 }, LH = { 40, 0, 0 }, LK = { -22, 0, 0 } } },
 		{ title = "Finisher · the lunge", thrust = true, heavy = true, hand = "R",
-			wind = { R = { 0, -26.5, 0 }, W = { -7.8, -37.8, 0 }, N = { 4.7, 64.7, 0 }, RS = { -17.3, 53.6, 14.1 }, RE = { 110.6, 0, 0 }, RW = { -86, 13.7, 0.2 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -21.6, 0, 8.4 }, RK = { -55.4, 0, 0 }, RA = { -0.4, 0, 0 }, LH = { 42.1, 0, 0 }, LK = { -62.2, 0, 0 } },
-			hit = { R = { 0, 26.3, 0 }, W = { -23.1, 42, 0 }, N = { 13.9, -65, 0 }, RS = { 105.5, 0, 68.3 }, RE = { 10.1, 0, 0 }, RW = { -91.1, -2.3, -1 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 26.2, 0 }, W = { -31.5, 44.1, 0 }, N = { 18.9, -65, 0 }, RS = { 124.5, -5, 70.3 }, RE = { 10.1, 0, 0 }, RW = { -102.2, 1.8, 1.6 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -26.5, 0 }, W = { -7.8, -37.8, 0 }, N = { 4.7, 64.7, 0 }, RS = { -19.7, 52.5, 14.1 }, RE = { 112.2, 0, 0 }, RW = { -79.5, 12, -0.3 }, LS = { 82.4, 0, -9.9 }, LE = { 19.6, 0, 0 }, RH = { -21.6, 0, 8.4 }, RK = { -55.4, 0, 0 }, RA = { -0.4, 0, 0 }, LH = { 42.1, 0, 0 }, LK = { -62.2, 0, 0 } },
+			hit = { R = { 0, 26.3, 0 }, W = { -23.1, 42, 0 }, N = { 13.9, -65, 0 }, RS = { 120.6, 6.2, 68.3 }, RE = { 14.2, 0, 0 }, RW = { -110, 0, 5.9 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 26.2, 0 }, W = { -31.5, 44.1, 0 }, N = { 18.9, -65, 0 }, RS = { 160.3, 11.3, 70.3 }, RE = { 10.1, 0, 0 }, RW = { -116.8, 0.8, 52.2 }, LS = { -48, 0, -16 }, LE = { 40, 0, 0 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · passata sotto", thrust = true, heavy = true, hand = "R",
 			wind = { R = { 0, -30.1, 0 }, W = { -8.2, -44.7, 0 }, N = { 4.9, 66.2, 0 }, RS = { -48.6, 145.6, 16.9 }, RE = { 80.7, 0, 0 }, RW = { -30.3, -83.3, 15.7 }, LS = { 81.8, 0, -10 }, LE = { 18.2, 0, 0 }, RH = { -20.3, 0, 8 }, RK = { -55.6, 0, 0 }, LH = { 40.6, 0, 0 }, LK = { -61.4, 0, 0 } },
 			hit = { R = { 0, 30, 0 }, W = { -26.4, 48, 0 }, N = { 15.8, -65, 0 }, RS = { 108.6, 0, 78 }, RE = { 10.1, 0, 0 }, RW = { -92, -3.1, -1.6 }, LS = { -35, 0, -20 }, LE = { 50, 0, 0 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2161,9 +2281,9 @@ S.Sheets = {
 	},
 	gladius = {
 		{ title = "Light 1 · thrust under the rim", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -17.3, 0 }, W = { -8.3, -25.6, 0 }, N = { 5, 43, 0 }, RS = { -21.2, 33.6, 14.2 }, RE = { 113.1, 0, 0 }, RW = { -76.5, 10.9, -0.6 }, LS = { 62.2, 0, 22.1 }, LE = { 83.8, 0, 0 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61, 0, 0 } },
-			hit = { R = { 0, 17.5, 0 }, W = { -15.4, 28, 0 }, N = { 9.2, -45.5, 0 }, RS = { 98.1, 0.1, 45.5 }, RE = { 10.1, 0, 0 }, RW = { -90.9, -0.9, -0.2 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
-			follow = { R = { 0, 17.5, 0 }, W = { -21, 29.4, 0 }, N = { 12.6, -46.9, 0 }, RS = { 110.9, -2.7, 46.9 }, RE = { 10.1, 0, 0 }, RW = { -98.4, 1.4, -0.3 }, LS = { 36, 0, 24 }, LE = { 66, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
+			wind = { R = { 0, -17.3, 0 }, W = { -8.3, -25.6, 0 }, N = { 5, 43, 0 }, RS = { -21, 33.5, 14.2 }, RE = { 113.2, 0, 0 }, RW = { -76.9, 13.5, -0.8 }, LS = { 62.2, 0, 22.1 }, LE = { 83.8, 0, 0 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61, 0, 0 } },
+			hit = { R = { 0, 17.5, 0 }, W = { -15.4, 28, 0 }, N = { 9.2, -45.5, 0 }, RS = { 73.5, 25.7, 45.5 }, RE = { 63.7, 0, 0 }, RW = { -117.9, -13.6, 7.5 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
+			follow = { R = { 0, 17.5, 0 }, W = { -21, 29.4, 0 }, N = { 12.6, -46.9, 0 }, RS = { 88.6, 26.4, 46.9 }, RE = { 65.4, 0, 0 }, RW = { -128.9, -13.7, 10.3 }, LS = { 36, 0, 24 }, LE = { 66, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
 		{ title = "Light 2 · the high stab", thrust = true, heavy = false, hand = "R",
 			wind = { R = { 0, -17.1, 0 }, W = { 8, -29.5, 0 }, N = { -4.8, 46.5, 0 }, RS = { 144.5, 54.3, 4.3 }, RE = { 10.1, 0, 0 }, RW = { 174, -3.3, -27.5 }, LS = { 62.4, 0, 22 }, LE = { 84.3, 0, 0 }, RH = { -28.8, 0, 6.2 }, RK = { -33.7, 0, 0 }, LH = { 32.4, 0, 0 }, LK = { -45.4, 0, 0 }, LA = { -0.2, 0, 0 } },
 			hit = { R = { 0, 12, 0 }, W = { -15, 25.5, 0 }, N = { 9, -37.5, 0 }, RS = { 112.9, 0, 33.5 }, RE = { 10.1, 0, 0 }, RW = { 227.9, -3.4, 0 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
@@ -2227,9 +2347,9 @@ S.Sheets = {
 	},
 	spear = {
 		{ title = "Light 1 · the thrust", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -18.3, 0 }, W = { -8.1, -40.1, 0 }, N = { 4.8, 58.4, 0 }, RS = { -25.2, 60.5, 15 }, RE = { 108.6, 0, 0 }, RW = { -75.2, -5.1, -7.7 }, LS = { 25.7, -56.9, -15 }, LE = { 54.6, 0, 0 }, LW = { -3.1, -5.6, -0.1 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61.1, 0, 0 } },
-			hit = { R = { 0, 18.8, 0 }, W = { -16.5, -78.7, 0 }, N = { 9.9, 60, 0 }, RS = { 50.5, 69.2, 15 }, RE = { 36.4, 0, 0 }, RW = { -67.7, 14.3, 1.9 }, LS = { 35.6, -34.2, -15 }, LE = { 57.5, 0, 0 }, LW = { 1.2, 28.7, -0.3 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
-			follow = { R = { 0, 18.7, 0 }, W = { -22.4, -78.6, 0 }, N = { 13.5, 60, 0 }, RS = { 52.1, 68, 15 }, RE = { 45.5, 0, 0 }, RW = { -72.4, 14.4, -0.7 }, LS = { 35, -42.9, -15 }, LE = { 66.2, 0, 0 }, LW = { 6.8, 40.5, -2.4 }, RH = { 57.9, 0, 0 }, RK = { -63.9, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 19.9, 0, 0 } } },
+			wind = { R = { 0, -18.3, 0 }, W = { -8.1, -34.6, 0 }, N = { 4.8, 52.9, 0 }, RS = { -36.7, 59.6, 15 }, RE = { 114.9, 0, 0 }, RW = { -67.9, -9.1, -5.5 }, LS = { 28.7, -57.7, -15 }, LE = { 52.7, 0, 0 }, LW = { 2.5, 5, -0.1 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61.1, 0, 0 } },
+			hit = { R = { 0, 18.8, 0 }, W = { -16.5, -78.7, 0 }, N = { 9.9, 60, 0 }, RS = { 27.1, 84.6, 15 }, RE = { 83.5, 0, 0 }, RW = { -91.7, -8.5, 3.3 }, LS = { 13.6, -28.1, -15 }, LE = { 96, 0, 0 }, LW = { -1.7, 18.9, 0.3 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
+			follow = { R = { 0, 18.7, 0 }, W = { -22.4, -78.6, 0 }, N = { 13.5, 60, 0 }, RS = { 32.7, 82.9, 15 }, RE = { 89.4, 0, 0 }, RW = { -96.9, -6, 3.2 }, LS = { 20.5, -37.2, -15 }, LE = { 101.7, 0, 0 }, LW = { -4.3, 35.4, 1.3 }, RH = { 57.9, 0, 0 }, RK = { -63.9, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 19.9, 0, 0 } } },
 		{ title = "Light 2 · the cutting stroke", thrust = false, heavy = false, hand = "R",
 			wind = { R = { 0, -20.7, 0 }, W = { 6.9, -31.2, 0 }, N = { -4.1, 51.9, 0 }, RS = { 38.9, 94.3, 15 }, RE = { 29.4, 0, 0 }, RW = { 58, 0.3, 1.9 }, LS = { 32.2, -94.8, -15 }, LE = { 116.2, 0, 0 }, LW = { -67.2, -7.6, -2.9 }, RH = { -28.9, 0, 6.3 }, RK = { -33.7, 0, 0 }, LH = { 32.5, 0, 0 }, LK = { -45.5, 0, 0 }, LA = { -0.3, 0, 0 } },
 			hit = { R = { 0, 12, 0 }, W = { -12, -72, 0 }, N = { 7.2, 60, 0 }, RS = { 17.2, 65.9, 15 }, RE = { 72.6, 0, 0 }, RW = { -60.4, 7.7, -3.1 }, LS = { 23.3, -58.5, -15 }, LE = { 60.6, 0, 0 }, LW = { 31.6, 35.4, -9.3 }, RH = { -28, 0, 0 }, RK = { -8, 0, 0 }, RA = { 20, 0, 0 }, LH = { 40, 0, 0 }, LK = { -30, 0, 0 } },
@@ -2239,9 +2359,9 @@ S.Sheets = {
 			hit = { R = { 0, 13.5, 0 }, W = { -5.4, -73.5, 0 }, N = { 3.2, 60, 0 }, RS = { 27.6, 66.3, 15 }, RE = { 82.6, 0, 0 }, RW = { 260.5, 17.1, 4 }, LS = { 20.9, -58.9, -15 }, LE = { 69.2, 0, 0 }, LW = { 3, 3, -0.1 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 22.5, 0 }, W = { -5.4, -2.5, 0 }, N = { 3.2, 5, 0 }, RS = { 7.2, 74.5, 15 }, RE = { 131.6, 0, 0 }, RW = { 221.5, -18.8, -15.6 }, LS = { 23, -71.3, -15 }, LE = { 78.2, 0, 0 }, LW = { 3.5, 5.1, -0.1 }, RH = { 44, 0, 12 }, RK = { -52, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 22, 0, 0 } } },
 		{ title = "Finisher · the long thrust", thrust = true, heavy = true, hand = "R",
-			wind = { R = { 0, -27.2, 0 }, W = { -8.1, -38.5, 0 }, N = { 4.8, 65.2, 0 }, RS = { -17.5, 65.6, 15 }, RE = { 100.6, 0, 0 }, RW = { -77.1, -0.4, 6.3 }, LS = { 16.5, -53.7, -15 }, LE = { 63.6, 0, 0 }, LW = { -14.8, -20.3, -2.5 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 26.3, 0 }, W = { -23.1, -86.2, 0 }, N = { 13.9, 63.3, 0 }, RS = { 41.5, 72.4, 15 }, RE = { 46.6, 0, 0 }, RW = { -63.4, 7.8, 7.1 }, LS = { 34, -34.9, -15 }, LE = { 64.4, 0, 0 }, LW = { -0.7, 37.8, 0.2 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 26.2, 0 }, W = { -31.5, -86.2, 0 }, N = { 18.9, 65, 0 }, RS = { 43.7, 69.4, 15 }, RE = { 54.4, 0, 0 }, RW = { -65.2, 8.6, 2.5 }, LS = { 38, -44.8, -15 }, LE = { 68.2, 0, 0 }, LW = { 1.2, 50.5, -0.5 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -27.2, 0 }, W = { -8.1, -38.5, 0 }, N = { 4.8, 65.2, 0 }, RS = { -16.8, 61.9, 15 }, RE = { 100.6, 0, 0 }, RW = { -71.2, 5.1, 5.2 }, LS = { 9.7, -45.6, -15 }, LE = { 75.8, 0, 0 }, LW = { -5.2, -7.5, -0.3 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 26.3, 0 }, W = { -23.1, -86.2, 0 }, N = { 13.9, 63.3, 0 }, RS = { 25.2, 81.5, 15 }, RE = { 101.2, 0, 0 }, RW = { -101.7, -8.1, 8.6 }, LS = { 36.6, -34.8, -15 }, LE = { 92.7, 0, 0 }, LW = { -12.5, 33, 3.5 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 26.2, 0 }, W = { -31.5, -86.2, 0 }, N = { 18.9, 65, 0 }, RS = { 31, 76.6, 15 }, RE = { 106.5, 0, 0 }, RW = { -104.4, -4, 5.1 }, LS = { 41, -54.8, -15 }, LE = { 91.5, 0, 0 }, LW = { -15.6, 52.9, 7.5 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · the overhead smash", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -13.6, 0 }, W = { 18, -19, 0 }, N = { -10.8, 32.6, 0 }, RS = { 68.2, 84.6, 15 }, RE = { 51, 0, 0 }, RW = { -0.4, 10.9, -4.6 }, LS = { 67.9, -86, -15 }, LE = { 96.4, 0, 0 }, LW = { -12.1, -4.1, -0.3 }, RH = { 66.1, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 16.8, 0 }, W = { -38.4, -76.8, 0 }, N = { 23, 60, 0 }, RS = { 19.6, 67.3, 15 }, RE = { 65.3, 0, 0 }, RW = { -34.9, 0.1, -6.4 }, LS = { 28.1, -61.1, -15 }, LE = { 70.5, 0, 0 }, LW = { 17, 40.6, -5.9 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2249,9 +2369,9 @@ S.Sheets = {
 	},
 	qiang = {
 		{ title = "Light 1 · the thrust", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -18.3, 0 }, W = { -8.1, -39.8, 0 }, N = { 4.8, 58, 0 }, RS = { -26, 60.6, 15 }, RE = { 109.1, 0, 0 }, RW = { -74.9, -5.5, -7.5 }, LS = { 25.7, -57.8, -15 }, LE = { 54.6, 0, 0 }, LW = { -3.2, -5.7, -0.1 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61.1, 0, 0 } },
-			hit = { R = { 0, 18.8, 0 }, W = { -16.5, -78.7, 0 }, N = { 9.9, 60, 0 }, RS = { 50.6, 69.2, 15 }, RE = { 36.2, 0, 0 }, RW = { -67.9, 13.2, 2 }, LS = { 36.9, -35.5, -15 }, LE = { 55.3, 0, 0 }, LW = { 1.3, 29.1, -0.3 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
-			follow = { R = { 0, 18.7, 0 }, W = { -22.4, -78.6, 0 }, N = { 13.5, 60, 0 }, RS = { 52.4, 67.9, 15 }, RE = { 45, 0, 0 }, RW = { -72.5, 13.4, -0.6 }, LS = { 35.6, -45, -15 }, LE = { 63.8, 0, 0 }, LW = { 8.3, 40.5, -2.9 }, RH = { 57.9, 0, 0 }, RK = { -63.9, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 19.9, 0, 0 } } },
+			wind = { R = { 0, -18.3, 0 }, W = { -8.1, -35.8, 0 }, N = { 4.8, 54.1, 0 }, RS = { -33.7, 59.2, 15 }, RE = { 113.2, 0, 0 }, RW = { -69.3, -7.6, -6.2 }, LS = { 28.4, -57.1, -15 }, LE = { 52.9, 0, 0 }, LW = { 2, 3.9, -0.1 }, RH = { -20.2, 0, 8 }, RK = { -55.2, 0, 0 }, LH = { 40.5, 0, 0 }, LK = { -61.1, 0, 0 } },
+			hit = { R = { 0, 18.8, 0 }, W = { -16.5, -78.7, 0 }, N = { 9.9, 60, 0 }, RS = { 29, 83.1, 15 }, RE = { 80, 0, 0 }, RW = { -90.3, -7.1, 3.1 }, LS = { 16.1, -29.6, -15 }, LE = { 91.8, 0, 0 }, LW = { -1.8, 19.9, 0.3 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
+			follow = { R = { 0, 18.7, 0 }, W = { -22.4, -78.6, 0 }, N = { 13.5, 60, 0 }, RS = { 34.4, 81.3, 15 }, RE = { 85.9, 0, 0 }, RW = { -95.3, -4.8, 2.7 }, LS = { 21.6, -38.7, -15 }, LE = { 97.8, 0, 0 }, LW = { -3.2, 36, 1 }, RH = { 57.9, 0, 0 }, RK = { -63.9, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 19.9, 0, 0 } } },
 		{ title = "Light 2 · the cutting stroke", thrust = false, heavy = false, hand = "R",
 			wind = { R = { 0, -20.7, 0 }, W = { 6.9, -31.2, 0 }, N = { -4.1, 51.9, 0 }, RS = { 39.5, 94.1, 15 }, RE = { 27.5, 0, 0 }, RW = { 59.5, 0.2, 1.6 }, LS = { 26.5, -92.7, -15 }, LE = { 120.2, 0, 0 }, LW = { -84.4, -7.4, -3.9 }, RH = { -28.9, 0, 6.3 }, RK = { -33.7, 0, 0 }, LH = { 32.5, 0, 0 }, LK = { -45.5, 0, 0 }, LA = { -0.3, 0, 0 } },
 			hit = { R = { 0, 12, 0 }, W = { -12, -72, 0 }, N = { 7.2, 60, 0 }, RS = { 17.2, 65.9, 15 }, RE = { 72.6, 0, 0 }, RW = { -60.4, 7.7, -3.1 }, LS = { 24.3, -61, -15 }, LE = { 57.1, 0, 0 }, LW = { 33.7, 33.8, -9.3 }, RH = { -28, 0, 0 }, RK = { -8, 0, 0 }, RA = { 20, 0, 0 }, LH = { 40, 0, 0 }, LK = { -30, 0, 0 } },
@@ -2261,9 +2381,9 @@ S.Sheets = {
 			hit = { R = { 0, 13.5, 0 }, W = { -5.4, -73.5, 0 }, N = { 3.2, 60, 0 }, RS = { 27.6, 66.3, 15 }, RE = { 82.6, 0, 0 }, RW = { 260.5, 17.1, 4 }, LS = { 20.5, -58.3, -15 }, LE = { 69.7, 0, 0 }, LW = { 2.9, 2.9, -0.1 }, RH = { 42, 0, 12 }, RK = { -46, 0, 0 }, LH = { -26, 0, -8 }, LK = { -8, 0, 0 } },
 			follow = { R = { 0, 22.5, 0 }, W = { -5.4, -2.5, 0 }, N = { 3.2, 5, 0 }, RS = { 7.2, 74.5, 15 }, RE = { 131.6, 0, 0 }, RW = { 221.5, -18.8, -15.6 }, LS = { 23, -70.7, -15 }, LE = { 78.4, 0, 0 }, LW = { 3.2, 4.8, -0.1 }, RH = { 44, 0, 12 }, RK = { -52, 0, 0 }, LH = { -32, 0, -8 }, LK = { -14, 0, 0 }, LA = { 22, 0, 0 } } },
 		{ title = "Finisher · the long thrust", thrust = true, heavy = true, hand = "R",
-			wind = { R = { 0, -27.2, 0 }, W = { -8.1, -38.5, 0 }, N = { 4.8, 65.2, 0 }, RS = { -17.6, 65.5, 15 }, RE = { 100.7, 0, 0 }, RW = { -76.7, -0.2, 6.3 }, LS = { 15.7, -54.3, -15 }, LE = { 65, 0, 0 }, LW = { -15.4, -19.9, -2.5 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 26.3, 0 }, W = { -23.1, -86.2, 0 }, N = { 13.9, 63.3, 0 }, RS = { 41.7, 72.5, 15 }, RE = { 46.2, 0, 0 }, RW = { -63.6, 6.8, 7.2 }, LS = { 35, -36.1, -15 }, LE = { 62.3, 0, 0 }, LW = { -0.4, 38, 0.1 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
-			follow = { R = { 0, 26.2, 0 }, W = { -31.5, -86.2, 0 }, N = { 18.9, 65, 0 }, RS = { 44, 69.3, 15 }, RE = { 53.9, 0, 0 }, RW = { -65.4, 7.7, 2.6 }, LS = { 38.2, -46.8, -15 }, LE = { 65.7, 0, 0 }, LW = { 3.7, 50.4, -1.7 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
+			wind = { R = { 0, -27.2, 0 }, W = { -8.1, -38.5, 0 }, N = { 4.8, 65.2, 0 }, RS = { -16.7, 62, 15 }, RE = { 100.5, 0, 0 }, RW = { -71.7, 4.5, 5.2 }, LS = { 11.2, -49.5, -15 }, LE = { 73.5, 0, 0 }, LW = { -6.2, -8, -0.4 }, RH = { -22.8, 0, 8.2 }, RK = { -54.8, 0, 0 }, LH = { 43.2, 0, 0.1 }, LK = { -62.4, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 26.3, 0 }, W = { -23.1, -86.2, 0 }, N = { 13.9, 63.3, 0 }, RS = { 26.8, 79.8, 15 }, RE = { 97.6, 0, 0 }, RW = { -100, -6.6, 8.1 }, LS = { 33.9, -38.1, -15 }, LE = { 90.8, 0, 0 }, LW = { -9.6, 36, 3 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
+			follow = { R = { 0, 26.2, 0 }, W = { -31.5, -86.2, 0 }, N = { 18.9, 65, 0 }, RS = { 32.4, 74.8, 15 }, RE = { 102.6, 0, 0 }, RW = { -102.2, -2.6, 4.3 }, LS = { 40.5, -55.9, -15 }, LE = { 87.5, 0, 0 }, LW = { -10.8, 53.4, 5.2 }, RH = { 76, 0, 0 }, RK = { -90, 0, 0 }, LH = { -52, 0, 0 }, LK = { -8, 0, 0 }, LA = { 32, 0, 0 } } },
 		{ title = "Heavy · the overhead smash", thrust = false, heavy = true, hand = "R",
 			wind = { R = { 0, -13.6, 0 }, W = { 18, -19, 0 }, N = { -10.8, 32.6, 0 }, RS = { 67.3, 85.8, 15 }, RE = { 51.2, 0, 0 }, RW = { 0.1, 11.5, -3.4 }, LS = { 65.3, -86.6, -15 }, LE = { 98.8, 0, 0 }, LW = { -8, -2.6, -0.1 }, RH = { 66.1, 0, -0.4 }, RK = { -87.2, 0, 0 }, LH = { -7.8, 0, 0 }, LK = { -29.8, 0, 0 } },
 			hit = { R = { 0, 16.8, 0 }, W = { -38.4, -76.8, 0 }, N = { 23, 60, 0 }, RS = { 19.6, 67.3, 15 }, RE = { 65.3, 0, 0 }, RW = { -34.9, 0.1, -6.4 }, LS = { 28.2, -60.6, -15 }, LE = { 71.3, 0, 0 }, LW = { 15.7, 40.8, -5.5 }, RH = { 66, 0, 0 }, RK = { -74, 0, 0 }, LH = { -48, 0, 0 }, LK = { -4, 0, 0 }, LA = { 26, 0, 0 } },
@@ -2275,9 +2395,9 @@ S.Sheets = {
 			hit = { R = { 0, 12, 0 }, W = { -15, 25.5, 0 }, N = { 9, -37.5, 0 }, RS = { 112.9, 0, 33.5 }, RE = { 10.1, 0, 0 }, RW = { 227.9, -3.4, 0 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
 			follow = { R = { 0, 14.9, 0 }, W = { -22.5, 29.9, 0 }, N = { 13.5, -44.8, 0 }, RS = { 118.8, -8.3, 35 }, RE = { 10.1, 0, 0 }, RW = { 229, -0.9, 3.5 }, LS = { 36, 0, 24 }, LE = { 66, 0, 0 }, RH = { 57.9, 0, 0 }, RK = { -63.9, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 19.9, 0, 0 } } },
 		{ title = "Light 2 · the underarm thrust", thrust = true, heavy = false, hand = "R",
-			wind = { R = { 0, -20.6, 0 }, W = { -7.7, -29.8, 0 }, N = { 4.6, 50.4, 0 }, RS = { -19.9, 40.4, 13.6 }, RE = { 111.7, 0, 0 }, RW = { -78.7, 8.5, -0.2 }, LS = { 62.5, 0, 22 }, LE = { 84.3, 0, 0 }, RH = { -22.7, 0, 8.3 }, RK = { -54.5, 0, 0 }, LH = { 42.9, 0, 0 }, LK = { -62.2, 0, 0 }, LA = { -0.3, 0, 0 } },
-			hit = { R = { 0, 20, 0 }, W = { -17.6, 32, 0 }, N = { 10.6, -52, 0 }, RS = { 100.3, 0.1, 52 }, RE = { 10.1, 0, 0 }, RW = { -90.9, -1.2, -0.3 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
-			follow = { R = { 0, 20, 0 }, W = { -24, 33.6, 0 }, N = { 14.4, -53.6, 0 }, RS = { 114.6, -3.5, 53.6 }, RE = { 10.1, 0, 0 }, RW = { -99.3, 1.6, -0.3 }, LS = { 36, 0, 24 }, LE = { 66, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
+			wind = { R = { 0, -20.6, 0 }, W = { -7.7, -29.8, 0 }, N = { 4.6, 50.4, 0 }, RS = { -20.1, 40.4, 13.6 }, RE = { 111.8, 0, 0 }, RW = { -78.4, 11.4, -0.3 }, LS = { 62.5, 0, 22 }, LE = { 84.3, 0, 0 }, RH = { -22.7, 0, 8.3 }, RK = { -54.5, 0, 0 }, LH = { 42.9, 0, 0 }, LK = { -62.2, 0, 0 }, LA = { -0.3, 0, 0 } },
+			hit = { R = { 0, 20, 0 }, W = { -17.6, 32, 0 }, N = { 10.6, -52, 0 }, RS = { 81.9, 14.1, 52 }, RE = { 48, 0, 0 }, RW = { -109.7, -6, 4.3 }, LS = { 44, 0, 30 }, LE = { 70, 0, 0 }, RH = { 50, 0, 0 }, RK = { -50, 0, 0 }, LH = { -35, 0, 0 }, LK = { -8, 0, 0 }, LA = { 15, 0, 0 } },
+			follow = { R = { 0, 20, 0 }, W = { -24, 33.6, 0 }, N = { 14.4, -53.6, 0 }, RS = { 97.9, 12, 53.6 }, RE = { 47.6, 0, 0 }, RW = { -119.1, -4.2, 4.5 }, LS = { 36, 0, 24 }, LE = { 66, 0, 0 }, RH = { 58, 0, 0 }, RK = { -64, 0, 0 }, LH = { -40, 0, 0 }, LK = { -10, 0, 0 }, LA = { 20, 0, 0 } } },
 		{ title = "Light 3 · the shield shove", thrust = false, heavy = false, hand = "L",
 			wind = { R = { 0, 18.7, 0 }, W = { -3.7, 37.5, 0 }, N = { 2.2, -56.1, 0 }, RS = { 61.8, 0.1, -23.3 }, RE = { 83.9, 0, 0 }, RW = { 1.8, 2.3, -0.2 }, LS = { 74.6, 0, -24.7 }, LE = { 80.2, 0, 0 }, LW = { -55.8, 0, 0 }, RH = { 29.5, 0, 0 }, RK = { -44.1, 0, 0 }, LH = { -25.9, 0, -6.3 }, LK = { -35, 0, 0 }, LA = { -0.3, 0, 0 } },
 			hit = { R = { 0, -13.6, 0 }, W = { -6.8, -37.4, 0 }, N = { 4.1, 51, 0 }, RS = { 44, 0, -30 }, RE = { 70, 0, 0 }, LS = { 92.8, 0, -21 }, LE = { 64, 0, 0 }, LW = { -80, 0, 0 }, RH = { -26, 0, 8 }, RK = { -8, 0, 0 }, LH = { 42, 0, -12 }, LK = { -46, 0, 0 } },
@@ -5382,7 +5502,9 @@ function A.run(opts)
 				row.headSide = side
 				local headed = def.Class == "axe" or def.Class == "greataxe"
 				-- (a curved single-edged blade may sit a little behind its edge line)
-				if def.EdgeMode == "single" and side < (headed and -0.03 or -0.2) then
+				-- (the Sabre mesh, checked vertex by vertex on 15 Dec 2026: knuckle bow and edge on +X,
+				-- the blade curving back to -0.5 at the point, measures -0.20 here)
+				if def.EdgeMode == "single" and side < (headed and -0.03 or -0.3) then
 					issue(name, ("the head sits %.2f studs behind the grip on the back of the declared edge: it would strike backwards"):format(-side), "flip Edge (or GripRoll + 180)")
 				end
 				-- hand placement

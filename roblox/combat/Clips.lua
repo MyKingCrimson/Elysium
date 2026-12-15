@@ -164,11 +164,31 @@ local function strikerAt(clip, f, rig, wdef, src, scratch)
 	pose.yaw = nil
 	-- the lunge of the clip carries the whole body forward (root space: -Z)
 	local d = track(clip.move, f)
-	if d ~= 0 and base then
-		local off = Vector3.new(0, 0, -d)
+	-- and the body sinks as far as its legs fold (clip.drop)
+	local sink = track(clip.drop, f)
+	if (d ~= 0 or sink ~= 0) and base then
+		local off = Vector3.new(0, -sink, -d)
 		base, tip = base + off, tip + off
 	end
 	return base, tip, blade
+end
+
+-- How far the lower foot hangs above where it stands with straight legs (studs):
+-- a pose with folded legs must sink this far or it would hover.
+local function footLift(rig, pose)
+	local low = math.huge
+	local was = pose.yaw
+	pose.yaw = nil
+	for _, key in ipairs({ "RA", "LA" }) do
+		local cf = KIN.part(rig, pose, key)
+		-- the sole under the toes and under the heel
+		local s = rig.scale or 1
+		for _, z in ipairs({ -0.45, 0.45 }) do
+			low = math.min(low, (cf * Vector3.new(0, -0.15 * s, z * s)).Y)
+		end
+	end
+	pose.yaw = was
+	return low
 end
 
 -- Measures how well the weapon is presented through the active frames.
@@ -293,7 +313,7 @@ end
 -- weapon is aimed in the chamber and then driven straight down its own
 -- length instead of swinging through the stroke.
 -- Returns the error before and after (degrees, speed-weighted mean).
-local function solveThrust(clip, wdef, rig, hitKey, followKey)
+local function solveThrustOnce(clip, wdef, rig, hitKey, followKey, straighten)
 	local left = clip.src == "L"
 	local wristKey = left and "LW" or "RW"
 	local scratch = {}
@@ -320,7 +340,7 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	do
 		local add = {}
 		local function want(f)
-			f = round(f)
+			f = round(f * 2) / 2
 			for _, k in ipairs(clip.keys) do
 				if k.f == f then return end
 			end
@@ -332,6 +352,10 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 			table.insert(add, { f = f, pose = pose, ease = "lin" })
 		end
 		for f = s, followKey.f - 1 do want(f) end
+		-- the blow itself crosses most of its path inside one frame: half frames there too
+		if straighten == 2 then
+			for f = s - 0.5, hitKey.f - 0.5 do want(f) end
+		end
 		if #add > 0 then
 			for _, k in ipairs(add) do table.insert(clip.keys, k) end
 			table.sort(clip.keys, function(x, y) return x.f < y.f end)
@@ -345,7 +369,7 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		pose.yaw = yaw
 		local cf = KIN.part(rig, pose, wristKey)
 		pose.yaw = nil
-		return cf.Position + Vector3.new(0, 0, -track(clip.move, f))
+		return cf.Position + Vector3.new(0, -track(clip.drop, f), -track(clip.move, f))
 	end
 	local line = handAt(hitKey.f) - handAt(s - 1)
 	if line.Magnitude < 0.15 then return first, first end
@@ -359,6 +383,54 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		local centred = (line * reach + Vector3.new(-hx, 0, 0)).Unit
 		local turn = KIN.angle(line, centred)
 		if turn > 0.5 then line = line:Lerp(centred, math.min(1, 12 / turn)).Unit end
+	end
+	-- The hand itself is driven down the line. Between the chamber and the hit the
+	-- blend of the two poses carries the arm round in an arc (the hand swings out and
+	-- hooks back in), so on every frame of the stroke the shoulder and the elbow are
+	-- eased until the hand sits on the line, as far along it as it had come.
+	if straighten then
+		local from = handAt(s - 1)
+		local armS, armE = left and "LS" or "RS", left and "LE" or "RE"
+		for _, key in ipairs(clip.keys) do
+			if key.f >= s and key.f < hitKey.f then
+				local pose = {}
+				for k, v in pairs(key.pose) do pose[k] = { v[1], v[2], v[3] } end
+				pose[armS] = pose[armS] or { 0, 0, 0 }
+				pose[armE] = pose[armE] or { 0, 0, 0 }
+				pose.yaw = track(clip.yaw, key.f)
+				local shift = Vector3.new(0, -track(clip.drop, key.f), -track(clip.move, key.f))
+				local function hand() return KIN.part(rig, pose, wristKey).Position + shift end
+				local target = from + line * math.max(0, (hand() - from):Dot(line))
+				local best = (hand() - target).Magnitude
+				local vars = { { pose[armS], 1 }, { pose[armS], 2 }, { pose[armS], 3 }, { pose[armE], 1 } }
+				local turned = { 0, 0, 0, 0 } -- an easing of the arm, never a new pose: 45 degrees a joint at most
+				local step = 8
+				for _ = 1, 40 do
+					if best < 0.03 then break end
+					local improved = false
+					for vi, v in ipairs(vars) do
+						for _, dir in ipairs({ 1, -1 }) do
+							local d = dir * step
+							local now = v[1][v[2]] + d
+							if math.abs(turned[vi] + d) <= 45 and (vi < 4 or (now >= 0 and now <= 150)) then
+								v[1][v[2]] = now
+								local e2 = (hand() - target).Magnitude
+								if e2 < best - 0.002 then
+									best, improved = e2, true
+									turned[vi] += d
+								else
+									v[1][v[2]] = now - d
+								end
+							end
+						end
+					end
+					if not improved then step /= 2 end
+					if step < 0.25 then break end
+				end
+				pose.yaw = nil
+				key.pose = pose
+			end
+		end
 	end
 	local windAt = round(clip.startup * CFG.Keying.WindAt)
 	local carry -- the bend found on the previous key: neighbours stay on the same side
@@ -436,7 +508,8 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 	local total = {}
 	local step = 8
 	for _ = 1, 28 do
-		if best < 4 then break end
+		-- (with the hand already on the line every key is aimed: nothing left to search for)
+		if best < 4 or straighten then break end
 		local improved = false
 		for vi, w in ipairs(vars) do
 			for axis = 1, 2 do
@@ -459,6 +532,38 @@ local function solveThrust(clip, wdef, rig, hitKey, followKey)
 		if not improved then step /= 2 end
 		if step < 1 then break end
 	end
+	return first, best
+end
+
+-- The stroke is solved with the hand eased onto the line; where that does not come
+-- out clean (an arm that cannot follow the line), it is solved again as keyed and the
+-- better of the two is kept.
+local function solveThrust(clip, wdef, rig, hitKey, followKey)
+	local function snapshot()
+		local list = {}
+		for i, k in ipairs(clip.keys) do list[i] = { key = k, pose = k.pose, ease = k.ease } end
+		return list
+	end
+	local function restore(list)
+		local keys = {}
+		for i, it in ipairs(list) do
+			it.key.pose, it.key.ease = it.pose, it.ease
+			keys[i] = it.key
+		end
+		clip.keys = keys
+	end
+	local before = snapshot()
+	local first, best, kept
+	-- 2: hand on the line, with half-frame keys; 1: hand on the line; false: as keyed, the wrists searched
+	for _, mode in ipairs({ 2, 1, false }) do
+		restore(before)
+		local f0 = solveThrustOnce(clip, wdef, rig, hitKey, followKey, mode)
+		first = first or f0
+		local got = Clips.measure(clip, wdef, rig).thrust -- judged the way the audit judges it
+		if not best or got < best then best, kept = got, snapshot() end
+		if best <= 12 then break end
+	end
+	restore(kept)
 	return first, best
 end
 
@@ -589,6 +694,21 @@ function Clips.bake(move, guard, wdef)
 		},
 		charge = move.charge,
 	}
+
+	-- The legs fold in a lunge or a crouch: the body sinks so the feet stay on the
+	-- ground (the root would otherwise hold its height and the feet would hang in the
+	-- air). Measured against the guard the clip starts from, so nothing moves at rest.
+	if move.kind ~= "air" then
+		local rig = KIN.stockRig(1)
+		local rest = footLift(rig, guard)
+		local drop, any = {}, false
+		for _, key in ipairs(keys) do
+			local d = math.max(0, footLift(rig, key.pose) - rest)
+			if d > 0.02 then any = true end
+			table.insert(drop, { key.f, d, key.ease or "inout" })
+		end
+		if any then clip.drop = drop end
+	end
 
 	-- body spin
 	if move.spin and move.spin ~= 0 then
