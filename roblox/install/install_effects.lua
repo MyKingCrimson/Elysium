@@ -2359,7 +2359,7 @@ local Grass = {}
 local CFG = {
 	ChunkSize = 16, -- studs per chunk side
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
-	PlanBudgetMs = 1.2, -- (0.6 tested Dec 15: +6 fps riding but grass could not keep up and left a bare patch around the rider) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
+	PlanBudgetMs = 0.6, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
 	CacheChunks = 900, -- most chunks whose placed blades are remembered; past this the furthest are forgotten (regrown if you come back)
 	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
 	Width = { 0.24, 0.45 }, -- blade width range (wedge fallback)
@@ -2386,6 +2386,8 @@ local CFG = {
 	CurveWhip = 0.05, -- how far the tip trails behind when a blade swings back (radians per unit of swing speed)
 	CrossWave = 0.3, -- share of the sway that comes from a second, faster ripple running at an angle
 	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
+	PlanLead = 0.35, -- seconds ahead along your travel that chunks are ranked from, so grass ahead of a rider is drawn first
+	PlanLeadMax = 120, -- studs/s above which movement counts as a teleport (no lead)
 	BehindRate = 12, -- chunks outside the view animate every this many frames (was 4, then 8; Dec 15 perf pass: unseen, so only the springs need to keep going)
 	ViewMargin = 12, -- degrees added to the camera's half angle before a chunk counts as out of view
 	NearShare = 0.4, -- (was 0.5, Dec 15 perf) share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
@@ -2485,7 +2487,7 @@ local flowerPool = {} -- spare flower heads
 local chunks = {} -- [key] = chunk (live)
 local cache = {} -- [key] = blade data (placed once, kept up to CFG.CacheChunks)
 local cacheCount = 0
-local growJob = nil -- { k, cx, cz, co }: the chunk whose blades are being placed over several frames
+local growJob = nil -- { k, co, need }: the nearest chunk whose blades are being placed over several frames
 local pushers = {} -- HumanoidRootParts that bend grass
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -3092,7 +3094,8 @@ end
 --   ch.target blades its band shows
 --   ch.fix    blades 1..fix still carry the previous band's colour and sinking
 --   ch.fixAt  next blade to re-detail
-local busy = {} -- keys of chunks with work left, oldest first
+local busy = {} -- keys of chunks with work left, nearest to the lead point first
+local leadX, leadZ = 0, 0 -- the point chunks are ranked from (where you will be in PlanLead seconds)
 local workParts, workCFrames = {}, {}
 
 local function workChunk(k, ch, stopAt)
@@ -3206,9 +3209,18 @@ local function redetailChunk(k, ws, wx, wz, lod)
 	ch.queued = true
 end
 
--- Carries on the chunks with work left, oldest first, until stopAt.
--- Returns true while any is left.
+local function leadDistance(k)
+	local ch = chunks[k]
+	if not ch then return -1 end -- gone: dropped first
+	local dx, dz = ch.data.x - leadX, ch.data.z - leadZ
+	return dx * dx + dz * dz
+end
+local byLead = function(a, b) return leadDistance(a) < leadDistance(b) end
+
+-- Carries on the chunks with work left, nearest to the lead point first,
+-- until stopAt. Returns true while any is left.
 local function workBusy(stopAt)
+	if #busy > 1 then table.sort(busy, byLead) end
 	local i = 1
 	while i <= #busy do
 		if os.clock() >= stopAt then return true end
@@ -3427,7 +3439,7 @@ local movedParts, movedCFrames = {}, {}
 local nearBuf = {}
 local want, wantList = {}, {}
 local planAt, planCx, planCz, planPending = 0, nil, nil, false
-local byDistance = function(a, b) return a.d < b.d end
+local byDistance = function(a, b) return a.s < b.s end -- ranked from the lead point
 local forgetList = {}
 local byFar = function(a, b) return a.d > b.d end
 
@@ -3460,7 +3472,7 @@ end
 -- Which chunks should exist: grows missing ones nearest first (a few per
 -- call), rebuilds ones that crossed into another detail band, drops ones out
 -- of range. Returns true while chunks are still waiting to be grown.
-local function plan(here, now, ws, wx, wz, full)
+local function plan(here, now, ws, wx, wz, full, lead)
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
 	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
@@ -3470,6 +3482,7 @@ local function plan(here, now, ws, wx, wz, full)
 	local pending = false
 	-- the wanted set is worked out when you cross a chunk edge or the interval
 	-- is up; frames in between only carry on down the same list
+	leadX, leadZ = lead.X, lead.Z
 	if full then
 		table.clear(want)
 		table.clear(wantList)
@@ -3485,7 +3498,8 @@ local function plan(here, now, ws, wx, wz, full)
 					local lod = lodFor(d)
 					if not ch or ch.lod ~= lod then
 						-- missing, or crossed into another detail band
-						table.insert(wantList, { k = k, cx = cx, cz = cz, d = d, lod = lod })
+						local sx, sz = (cx + 0.5) * size - lead.X, (cz + 0.5) * size - lead.Z
+						table.insert(wantList, { k = k, cx = cx, cz = cz, d = d, s = sx * sx + sz * sz, lod = lod })
 					end
 				end
 			end
@@ -3494,20 +3508,11 @@ local function plan(here, now, ws, wx, wz, full)
 	end
 	-- chunks part-way through being shown come first (they are on screen)
 	if workBusy(stopAt) then pending = true end
-	-- a chunk part-way through growing carries on next; one that fell out of
-	-- range stops (what it placed so far is kept)
+	-- growth goes to the nearest chunk that needs it: a far chunk part-way
+	-- through growing is left (what it placed so far is kept, and a later job
+	-- carries on from there) when a nearer one comes up
 	growStopAt = stopAt
 	if growJob and not want[growJob.k] then growJob = nil end
-	if growJob then
-		local tGrow = os.clock()
-		local ok = coroutine.resume(growJob.co)
-		growTimes += os.clock() - tGrow
-		if not ok or coroutine.status(growJob.co) == "dead" then
-			growJob = nil
-		else
-			pending = true
-		end
-	end
 	if #wantList > 0 then
 		for _, w in ipairs(wantList) do
 			local k = w.k
@@ -3528,19 +3533,22 @@ local function plan(here, now, ws, wx, wz, full)
 				local need = needFor(data, w.lod)
 				if data.tried < need then
 					-- needs more blades placed first: one chunk grows at a time
-					if growJob then
-						pending = true
-						break
-					end
-					local co = coroutine.create(growMore)
 					local tGrow = os.clock()
-					local ok = coroutine.resume(co, data, need, here.Y + 120)
+					local co, ok
+					if growJob and growJob.k == k and growJob.need == need then
+						co = growJob.co
+						ok = coroutine.resume(co)
+					else
+						co = coroutine.create(growMore)
+						ok = coroutine.resume(co, data, need, here.Y + 120)
+					end
 					growTimes += os.clock() - tGrow
 					if ok and coroutine.status(co) ~= "dead" then
-						growJob = { k = k, co = co }
+						growJob = { k = k, co = co, need = need }
 						pending = true
 						break
 					end
+					growJob = nil
 				end
 				if data.tried >= need then
 					if data.tried > 0 and not data.anyGround then
@@ -3628,11 +3636,25 @@ local function housekeeping(now, n)
 	return n
 end
 
+local lastCentre, leadVel = nil, Vector3.zero
 local function step(dt)
 	local t0 = os.clock()
 	frame += 1
 	local now = t0
 	local here = centre()
+	-- where you will be shortly: chunks are ranked from there, so a rider's
+	-- grass ahead is drawn before the grass at their sides
+	if lastCentre and dt > 0 then
+		local v = (here - lastCentre) / dt
+		local flat = Vector3.new(v.X, 0, v.Z)
+		if flat.Magnitude <= CFG.PlanLeadMax then
+			leadVel = leadVel:Lerp(flat, math.min(1, dt * 8))
+		else
+			leadVel = Vector3.zero -- a teleport or respawn
+		end
+	end
+	lastCentre = here
+	local lead = here + leadVel * CFG.PlanLead
 	local size = CFG.ChunkSize
 	local ws, wx, wz = windVector()
 
@@ -3642,7 +3664,7 @@ local function step(dt)
 	local crossed = ccx ~= planCx or ccz ~= planCz or now >= planAt
 	if planPending or crossed then
 		if crossed then planCx, planCz, planAt = ccx, ccz, now + CFG.PlanInterval end
-		planPending = plan(here, now, ws, wx, wz, crossed)
+		planPending = plan(here, now, ws, wx, wz, crossed, lead)
 		planTimes += os.clock() - t0
 	end
 	if rescanAt and now >= rescanAt then
