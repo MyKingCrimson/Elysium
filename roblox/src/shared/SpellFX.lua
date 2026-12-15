@@ -123,9 +123,10 @@ local cardPool = ObjectPool.new(function(): Instance
 	part.Name = "FxCard"
 	plainPart(part)
 	part.Transparency = 1
-	for _, stage in CARD_STAGES do
+	for order, stage in CARD_STAGES do
 		local decal = Instance.new("Decal")
 		decal.Name = stage
+		decal.ZIndex = order -- a fixed draw order, so two stages never swap places while they cross-fade
 		decal.Face = Enum.NormalId.Back -- the card's +Z is turned to point out of the body
 		decal.Transparency = 1
 		decal.Parent = part
