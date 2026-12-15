@@ -218,7 +218,7 @@ function G.play(opts)
 	local unbuild -- below, once the layers exist
 	local state = {
 		presses = {}, releases = {}, samples = {}, held = false, combo = 0, maxCombo = 0, points = 0, count = 0, hits = 0,
-		gx = A / 2, gy = 0.5, lastSample = -1, glowBase = 0.6,
+		gx = A / 2, gy = 0.5, lastSample = -1, glowBase = 0.6, errSum = 0, errN = 0,
 	}
 	local t0 -- set when the run starts (after the how-to card)
 	local function now() return t0 and (os.clock() - t0) or -1 end
@@ -316,6 +316,8 @@ function G.play(opts)
 				if math.sqrt((x - n.x) ^ 2 + (y - n.y) ^ 2) <= hitR then
 					local j = RM.judge(p, e)
 					tick(e, JCOLOR[j])
+					state.errSum += e
+					state.errN += 1
 					if n.kind == "circle" then
 						judged[i] = j
 						award(j, n.x, n.y, e)
@@ -770,7 +772,9 @@ function G.play(opts)
 	end)
 	return {
 		presses = state.presses, releases = state.releases, samples = state.samples,
-	}, { maxCombo = state.maxCombo, accuracy = state.points / (Rh.Points.Perfect * math.max(1, #map.notes)) }
+	}, { maxCombo = state.maxCombo, accuracy = state.points / (Rh.Points.Perfect * math.max(1, #map.notes)),
+		-- mean timing error of the hits (s; below 0 = early), for the end screen's tip
+		meanErr = state.errN > 0 and state.errSum / state.errN or nil, hits = state.errN }
 end
 
 return G

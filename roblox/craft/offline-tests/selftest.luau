@@ -183,6 +183,7 @@ cdata.inv.bag[3] = { id = "Scroll_SatchelPattern", count = 2 }
 local list = cdata.inv.bag
 RS.useScroll(pl, list, 3)
 check("reading a scroll teaches its recipe and uses one up", RS.knows(pl, "Crafting:Satchel") and list[3].count == 1)
+check("book state carries personal bests", type(RS.state(pl)) == "table" and type(RS.state(pl).best) == "table")
 RS.useScroll(pl, list, 3)
 check("a known scroll is not used up", list[3].count == 1)
 -- quest and NPC

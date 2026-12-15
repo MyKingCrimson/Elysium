@@ -1,7 +1,7 @@
--- Elysium: crafting rhythm minigame rework (bigger board, steady beat, count-in,
--- lines to the next note, early/late meter, difficulty rising with Crafting level).
--- Run in Studio (Edit mode), command bar. Rewrites only these ModuleScripts in
--- ReplicatedStorage.Craft: RecipeConfig, Recipes, RhythmMap, RhythmGame. Safe to rerun.
+-- Elysium: crafting rhythm minigame (rework + add-ons). Run in Studio (Edit mode), command bar.
+-- Rewrites ReplicatedStorage.Craft: RecipeConfig, Recipes, RhythmMap, RhythmGame.
+-- Patches in place: CraftFramework, RecipeService, CraftBookClient (practice runs, personal bests, timing tip).
+-- Safe to rerun.
 local craft = game:GetService("ReplicatedStorage"):WaitForChild("Craft")
 local report = {}
 local function put(name, source)
@@ -9,7 +9,26 @@ local function put(name, source)
 	if s and not s:IsA("ModuleScript") then s:Destroy() s = nil end
 	if not s then s = Instance.new("ModuleScript") s.Name = name s.Parent = craft end
 	s.Source = source
-	table.insert(report, "wrote " .. s:GetFullName() .. " (" .. #source .. ")")
+	table.insert(report, "wrote " .. name)
+end
+local function find(path, name)
+	local p = game
+	for part in string.gmatch(path, "[^.]+") do p = p and (p == game and game:GetService(part) or p:FindFirstChild(part)) end
+	return p and p:FindFirstChild(name)
+end
+local function patch(path, name, hunks)
+	local s = find(path, name)
+	if not s then table.insert(report, "MISSING " .. name) return end
+	local src, done, skip, drift = s.Source, 0, 0, 0
+	for _, h in ipairs(hunks) do
+		local a = string.find(src, h[1], 1, true)
+		if string.find(src, h[2], 1, true) then skip += 1
+		elseif a then src = string.sub(src, 1, a - 1) .. h[2] .. string.sub(src, a + #h[1]) done += 1
+		else drift += 1 end
+	end
+	if drift > 0 then table.insert(report, ("DRIFT %s: %d hunk(s) not found, script left unchanged"):format(name, drift)) return end
+	s.Source = src
+	table.insert(report, ("patched %s: %d applied, %d already in"):format(name, done, skip))
 end
 put("RecipeConfig", [==========[-- Elysium: Ringbearers — crafting framework numbers (shared)
 -- Put this ModuleScript in ReplicatedStorage.Craft, named "RecipeConfig".
@@ -1504,7 +1523,7 @@ function G.play(opts)
 	local unbuild -- below, once the layers exist
 	local state = {
 		presses = {}, releases = {}, samples = {}, held = false, combo = 0, maxCombo = 0, points = 0, count = 0, hits = 0,
-		gx = A / 2, gy = 0.5, lastSample = -1, glowBase = 0.6,
+		gx = A / 2, gy = 0.5, lastSample = -1, glowBase = 0.6, errSum = 0, errN = 0,
 	}
 	local t0 -- set when the run starts (after the how-to card)
 	local function now() return t0 and (os.clock() - t0) or -1 end
@@ -1602,6 +1621,8 @@ function G.play(opts)
 				if math.sqrt((x - n.x) ^ 2 + (y - n.y) ^ 2) <= hitR then
 					local j = RM.judge(p, e)
 					tick(e, JCOLOR[j])
+					state.errSum += e
+					state.errN += 1
 					if n.kind == "circle" then
 						judged[i] = j
 						award(j, n.x, n.y, e)
@@ -2056,10 +2077,216 @@ function G.play(opts)
 	end)
 	return {
 		presses = state.presses, releases = state.releases, samples = state.samples,
-	}, { maxCombo = state.maxCombo, accuracy = state.points / (Rh.Points.Perfect * math.max(1, #map.notes)) }
+	}, { maxCombo = state.maxCombo, accuracy = state.points / (Rh.Points.Perfect * math.max(1, #map.notes)),
+		-- mean timing error of the hits (s; below 0 = early), for the end screen's tip
+		meanErr = state.errN > 0 and state.errSum / state.errN or nil, hits = state.errN }
 end
 
 return G
 ]==========])
+patch("ServerScriptService", "CraftFramework", {
+	{ [==========[	RS.discover(player)
+	local out = { id = outId, count = rec.outputQty, boxed = boxed, grade = grade, score = math.floor(score + 0.5), recipe = rec.id }
+	for kk, v in pairs(extra) do out[kk] = v end
+	return true, out
+]==========], [==========[	RS.discover(player)
+	local out = { id = outId, count = rec.outputQty, boxed = boxed, grade = grade, score = math.floor(score + 0.5), recipe = rec.id }
+	-- personal best per recipe (kept in the book, so it saves with it)
+	if run.map and k.book then
+		k.book.best = type(k.book.best) == "table" and k.book.best or {}
+		local prev = tonumber(k.book.best[rec.id]) or 0
+		if out.score > prev then k.book.best[rec.id] = out.score end
+		out.best, out.prevBest = math.max(prev, out.score), prev
+	end
+	for kk, v in pairs(extra) do out[kk] = v end
+	return true, out
+]==========] }
+})
+patch("ServerScriptService", "RecipeService", {
+	{ [==========[	local b = book(player)
+	if not b then return nil end
+	return { known = b.known, new = b.new, flags = b.flags }
+end
+
+]==========], [==========[	local b = book(player)
+	if not b then return nil end
+	return { known = b.known, new = b.new, flags = b.flags, best = type(b.best) == "table" and b.best or {} }
+end
+
+]==========] }
+})
+patch("StarterPlayer.StarterPlayerScripts", "CraftBookClient", {
+	{ [==========[-- State from the server
+---------------------------------------------------------------------------
+local book = { known = {}, new = {}, flags = {} }
+local boxes = {}
+local queue = nil
+]==========], [==========[-- State from the server
+---------------------------------------------------------------------------
+local book = { known = {}, new = {}, flags = {}, best = {} }
+local boxes = {}
+local queue = nil
+]==========] },
+	{ [==========[	if ok and type(st) == "table" then
+		book = st.book or book
+		boxes = st.boxes or {}
+		queue = st.queue
+]==========], [==========[	if ok and type(st) == "table" then
+		book = st.book or book
+		book.best = book.best or {}
+		boxes = st.boxes or {}
+		queue = st.queue
+]==========] },
+	{ [==========[local actionNote = UI.text("Small", "", { Position = UDim2.fromOffset(0, 530), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextColor3 = UI.Color.Danger, Parent = right })
+local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0, 580), Size = UDim2.new(1, 0, 0, 36), Visible = false, Parent = right })
+
+-- BOTTOM: the bulk queue
+]==========], [==========[local actionNote = UI.text("Small", "", { Position = UDim2.fromOffset(0, 530), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextColor3 = UI.Color.Danger, Parent = right })
+local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0, 580), Size = UDim2.new(1, 0, 0, 36), Visible = false, Parent = right })
+-- practice: the same minigame at your difficulty, free (no materials, XP or item)
+local practiceBtn = UI.button("Practice (free)", nil, { Position = UDim2.fromOffset(0, 626), Size = UDim2.new(1, 0, 0, 34), Visible = false, Parent = right })
+
+-- BOTTOM: the bulk queue
+]==========] },
+	{ [==========[		info.Text = "You haven't learned this recipe yet."
+		singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = false, false, false
+		matsTitle.Visible = false
+		return
+]==========], [==========[		info.Text = "You haven't learned this recipe yet."
+		singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = false, false, false
+		practiceBtn.Visible = false
+		matsTitle.Visible = false
+		return
+]==========] },
+	{ [==========[	matsTitle.Visible = true
+	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
+	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
+	if rec.bulkOnly then
+]==========], [==========[	matsTitle.Visible = true
+	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
+	practiceBtn.Visible = not rec.bulkOnly and rec.minigame == "rhythm"
+	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
+	if rec.bulkOnly then
+]==========] },
+	{ [==========[			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+	end
+	-- gem sockets (rings and amulets)
+]==========], [==========[			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
+			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+		if rec.minigame == "rhythm" and book.best[rec.id] then
+			info.Text ..= ("\nYour best: %d"):format(book.best[rec.id])
+		end
+	end
+	-- gem sockets (rings and amulets)
+]==========] },
+	{ [==========[	local reduce = UI.Settings.ReduceFlashing
+	local d = def(res.id)
+	UI.text("Title", rec.minigame == "rhythm" and "Finished" or "Forged", { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 44), Parent = endScreen })
+	local lines = {}
+	table.insert(lines, ("Score  %d"):format(res.score or 0))
+]==========], [==========[	local reduce = UI.Settings.ReduceFlashing
+	local d = def(res.id)
+	UI.text("Title", res.practice and "Practice" or (rec.minigame == "rhythm" and "Finished" or "Forged"), { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 44), Parent = endScreen })
+	local lines = {}
+	table.insert(lines, ("Score  %d"):format(res.score or 0))
+]==========] },
+	{ [==========[		if res.counts then
+			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
+		end
+	elseif res.parts then
+]==========], [==========[		if res.counts then
+			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
+		end
+		-- a timing tip from the hits' average error
+		if res.timing and (res.hits or 0) >= 3 then
+			local ms = math.floor(math.abs(res.timing) * 1000 + 0.5)
+			table.insert(lines, ms < 15 and "Timing: well centred on the beat"
+				or ("Timing: about %d ms %s on average, so press a touch %s"):format(ms, res.timing < 0 and "early" or "late", res.timing < 0 and "later" or "sooner"))
+		end
+		if res.best and not res.practice then
+			table.insert(lines, (res.score or 0) > (res.prevBest or 0) and (res.prevBest or 0) > 0 and ("New personal best (was %d)"):format(res.prevBest)
+				or ("Your best  %d"):format(res.best))
+		end
+	elseif res.parts then
+]==========] },
+	{ [==========[		local g = res.grade
+		local idx = g and table.find(G.Order, g) or 2
+		nameText.Text = (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
+		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
+		-- the grade reveal: the wedges count up one at a time, then the word
+]==========], [==========[		local g = res.grade
+		local idx = g and table.find(G.Order, g) or 2
+		nameText.Text = res.practice and "Practice run: nothing was used or made" or (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
+		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
+		-- the grade reveal: the wedges count up one at a time, then the word
+]==========] },
+	{ [==========[	win.Visible = false
+	UI.setOverlay("CraftBook", false)
+	local inputs
+	if info.minigame == "rhythm" then
+		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
+]==========], [==========[	win.Visible = false
+	UI.setOverlay("CraftBook", false)
+	local inputs, stats
+	if info.minigame == "rhythm" then
+		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
+]==========] },
+	{ [==========[	if info.minigame == "rhythm" then
+		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
+		inputs = RhythmGame.play({
+			parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Crafting · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
+			steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
+]==========], [==========[	if info.minigame == "rhythm" then
+		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
+		inputs, stats = RhythmGame.play({
+			parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Crafting · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
+			steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
+]==========] },
+	{ [==========[	local okF, res = craftRemote:InvokeServer("CraftFinish", inputs)
+	if okF and type(res) == "table" then
+		reveal(res, rec)
+	else
+]==========], [==========[	local okF, res = craftRemote:InvokeServer("CraftFinish", inputs)
+	if okF and type(res) == "table" then
+		if stats then res.timing, res.hits = stats.meanErr, stats.hits end
+		if res.best then book.best[rec.id] = res.best end
+		reveal(res, rec)
+	else
+]==========] },
+	{ [==========[	end
+end
+singleBtn.Activated:Connect(function() task.spawn(singleCraft) end)
+bulkBtn.Activated:Connect(bulkCraft)
+]==========], [==========[	end
+end
+-- a practice run: built and scored here only; the server is never asked, so it
+-- can't give anything, and it costs nothing
+local function practice()
+	local rec, gem = sel.recipe, sel.gem
+	if busy or not rec or rec.minigame ~= "rhythm" then return end
+	busy = true
+	local part = station.part
+	win.Visible = false
+	UI.setOverlay("CraftBook", false)
+	local diff = Recipes.difficulty(rec, level(rec.skill), gem)
+	local map = RM.build(Random.new():NextInteger(1, 2 ^ 30), Recipes.rhythmParams(diff))
+	local inputs, stats = RhythmGame.play({
+		parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Practice · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
+		steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
+	})
+	local res = inputs and RM.score(map, (RM.clean(map, inputs)))
+	if res then
+		reveal({ practice = true, id = Recipes.previewId(rec, gem), score = math.floor(res.score + 0.5), accuracy = res.accuracy,
+			maxCombo = res.maxCombo, notes = res.notes, counts = res.counts, timing = stats and stats.meanErr, hits = stats and stats.hits }, rec)
+	end
+	busy = false
+	if part and station.part == part then openBook(part, station.kind) end
+end
+practiceBtn.Activated:Connect(function() task.spawn(practice) end)
+singleBtn.Activated:Connect(function() task.spawn(singleCraft) end)
+bulkBtn.Activated:Connect(bulkCraft)
+]==========] }
+})
 print("[ElysiumRhythm] " .. table.concat(report, "; "))
 game:GetService("ReplicatedStorage"):SetAttribute("_RhythmInstall", table.concat(report, "; "))
