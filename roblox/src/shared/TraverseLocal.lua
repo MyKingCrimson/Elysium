@@ -79,6 +79,12 @@ function Local.able(humanoid: Humanoid): boolean
 end
 
 function Local.send(state: string?, part: BasePart?, point: Vector3?)
+	-- the pose on this client does not wait for the server: the same attribute, written here first
+	local character = player.Character
+	if character then
+		character:SetAttribute(Data.Net.Attribute, state)
+		if state == nil then character:SetAttribute(Data.Net.Lean, nil) end
+	end
 	if not stateRemote then return end
 	stateRemote:FireServer(state, part, point)
 end

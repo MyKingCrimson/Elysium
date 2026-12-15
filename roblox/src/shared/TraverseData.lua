@@ -9,14 +9,15 @@ Data.Net = {
 	Folder = "TraverseRemotes", -- State (client to server: name, part?, point?), Refuse (server to that client)
 	MaxPerSecond = 10, -- state changes one player may send
 	Phases = { idle = true, dash = true }, -- combat phases that allow swinging and reeling
-	Attribute = "Traverse", -- on the character: swing, hang, pullup, reel or nil
+	Attribute = "Traverse", -- on the character: swing, hang, perch, reel or nil. Locomotion poses the body from it
 	Point = "TraverseAt", -- on the character: where the hands or the hook hold (Vector3)
-	Lean = "TraverseLean", -- on the character: swing angle in radians, a few times a second, for the pose
-	LeanRate = 8, -- times a second the swing angle is sent
+	Lean = "TraverseLean", -- on the character: swing angle in radians, feet ahead of the hands is positive. Never sent: each client works it out from the body and the bar
+	LeanRange = 120, -- other players' swing angles are worked out within this of the camera
+	LeanStep = 0.02, -- and written only when they changed by this much
 	Tag = "Traversing", -- CollectionService tag on characters that hold a pole or a rope
 }
 
-Data.States = { swing = true, hang = true, pullup = true, reel = true }
+Data.States = { swing = true, hang = true, perch = true, reel = true }
 
 -- Poles are parts tagged "SwingPole" that lie flat (bars set in walls, beams, branches).
 Data.Pole = {

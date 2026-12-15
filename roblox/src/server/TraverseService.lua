@@ -170,7 +170,7 @@ local function onState(player: Player, state: any, part: any, point: any)
 		-- a new throw replaces whatever the body was marked with; the client only sends one after it let go
 		if held ~= nil then TraverseService.clear(character) end
 		at, reason = checkHook(player, character, root, part, point)
-	elseif state == "pullup" then
+	elseif state == "perch" then
 		if held == "swing" or held == "hang" then at = checkPole(root, part) end
 	else
 		if held == "reel" then TraverseService.clear(character) end

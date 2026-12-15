@@ -15,6 +15,8 @@
 --   backpedal  short, careful steps, weight back
 --   jump, fall, land soft / land hard
 --   dash       one pose set per kind: shoulder charge, roll, slide, backflip, blink
+--   parkour    wall run, wall climb, kick-off, air dash, slide, vault, landing roll
+--              (opts.parkour names the move; ParkourClient simulates it)
 --   carry      how each weapon class is carried while travelling (upper body layer)
 --   flavour    STR heavier and grounded, DEX lighter and quicker, MAG composed and upright
 --
@@ -71,6 +73,7 @@ function L.new()
 		start = 0, stop = 0, turn = 0, turnSide = 1, jump = 0,
 		landSoft = 0, landHard = 0, slowDir = Vector3.zero, slowSpeed = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
+		pkState = nil, pkT = 0, pkW = 0,
 	}
 end
 
@@ -275,12 +278,245 @@ DASH.lean = function(pose, t, f, s, w, rArm, lArm)
 end
 L.DashPoses = DASH
 
+-- Parkour poses -----------------------------------------------------------------
+-- fn(pose, t, u, w): t seconds in the move, u 0..1 through a one-shot (0 for held
+-- moves), w the blend weight. Returns the root drop (studs). Each one is written
+-- for the whole body; what was there is faded out by the caller.
+local PK = {}
+local PK_TIME = { vault = 0.36, vaultside = 0.3, vaultstep = 0.22, airdash = 0.35, kick = 0.3, roll = 0.45 }
+local pkTemp = {}
+-- wall on the right: feet out on the wall, the body leaning away, the near hand
+-- trailing on the stone, the far arm thrown out for balance; the legs keep running
+local function wallrun(pose, t, w, side)
+	local c = math.sin(t * 17)
+	local c2 = math.cos(t * 17)
+	local near, far = side > 0 and "R" or "L", side > 0 and "L" or "R"
+	add(pose, "R", -10, 0, -20 * side, w)
+	add(pose, "W", -6, 10 * side, 6 * side, w)
+	add(pose, "N", 8, -8 * side, 14 * side, w)
+	add(pose, near .. "S", 24, 0, 62 * side, w)
+	add(pose, near .. "E", 22, 0, 0, w)
+	add(pose, far .. "S", -18 + 22 * c, 0, -38 * side, w)
+	add(pose, far .. "E", 48, 0, 0, w)
+	add(pose, "RH", 22 + 46 * c, 0, 6 * side, w)
+	add(pose, "LH", 22 - 46 * c, 0, 6 * side, w)
+	add(pose, "RK", -52 - 38 * c2, 0, 0, w)
+	add(pose, "LK", -52 + 38 * c2, 0, 0, w)
+	return 0
+end
+PK.wallrunR = function(pose, t, u, w) return wallrun(pose, t, w, 1) end
+PK.wallrunL = function(pose, t, u, w) return wallrun(pose, t, w, -1) end
+-- running up the wall: chest to the stone, hands reaching in turn, knees driving high
+PK.climb = function(pose, t, u, w)
+	local c = math.sin(t * 19)
+	local up, dn = math.max(0, c), math.max(0, -c)
+	add(pose, "R", 8, 0, 0, w)
+	add(pose, "W", -10, 8 * c, 0, w)
+	add(pose, "N", 18, 0, 0, w)
+	add(pose, "RS", 128 + 34 * up, 0, 10, w)
+	add(pose, "LS", 128 + 34 * dn, 0, -10, w)
+	add(pose, "RE", 58 - 40 * up, 0, 0, w)
+	add(pose, "LE", 58 - 40 * dn, 0, 0, w)
+	add(pose, "RH", 18 + 74 * dn, 0, 0, w)
+	add(pose, "LH", 18 + 74 * up, 0, 0, w)
+	add(pose, "RK", -30 - 80 * dn, 0, 0, w)
+	add(pose, "LK", -30 - 80 * up, 0, 0, w)
+	return 0
+end
+-- kick-off: the pushing leg snaps long behind, the body opens and the arms throw wide,
+-- then everything gathers for the flight
+PK.kick = function(pose, t, u, w)
+	local push = envelope(u, 0.18, 0.6)
+	local gather = smooth((u - 0.45) / 0.55)
+	add(pose, "R", -14 * push, 0, 0, w)
+	add(pose, "W", 12 * push - 6 * gather, 0, 0, w)
+	add(pose, "N", -8 * push, 0, 0, w)
+	add(pose, "RH", -34 * push + 40 * gather, 0, 0, w)
+	add(pose, "RK", -6 * push - 60 * gather, 0, 0, w)
+	add(pose, "LH", 62 * push + 30 * gather, 0, 0, w)
+	add(pose, "LK", -84 * push - 50 * gather, 0, 0, w)
+	add(pose, "RS", -30 * push + 30 * gather, 0, 58 * push + 24 * gather, w)
+	add(pose, "LS", -30 * push + 30 * gather, 0, -58 * push - 24 * gather, w)
+	add(pose, "RE", 20, 0, 0, w)
+	add(pose, "LE", 20, 0, 0, w)
+	return 0
+end
+-- air dash: a flat dive along the line of travel, arms swept back, legs trailing long;
+-- it opens at the end so the fall pose can take over
+PK.airdash = function(pose, t, u, w)
+	local e = envelope(u, 0.15, 0.4)
+	add(pose, "R", -58 * e, 0, 0, w)
+	add(pose, "W", 10 * e, 0, 0, w)
+	add(pose, "N", 40 * e, 0, 0, w)
+	add(pose, "RS", -62 * e, 0, 16, w)
+	add(pose, "LS", -62 * e, 0, -16, w)
+	add(pose, "RE", 12, 0, 0, w)
+	add(pose, "LE", 12, 0, 0, w)
+	add(pose, "RH", -16 * e + 20 * (1 - e), 0, 0, w)
+	add(pose, "RK", -14 * e - 30 * (1 - e), 0, 0, w)
+	add(pose, "LH", 14 * e + 10 * (1 - e), 0, 0, w)
+	add(pose, "LK", -62 * e - 20 * (1 - e), 0, 0, w)
+	return 0
+end
+-- slide: the dash slide, held for as long as the slide lasts
+PK.slide = function(pose, t, u, w)
+	table.clear(pkTemp)
+	DASH.slide(pkTemp, 0.5, 1, 0, 1)
+	addPose(pose, pkTemp, w)
+	add(pose, "N", 0, 4 * math.sin(t * 3), 0, w)
+	return 1.45 * w
+end
+-- vault: both hands plant on the edge and the body swings through, knees tucked to
+-- the chest; the hands push off behind as the legs reach for the ground
+PK.vault = function(pose, t, u, w)
+	local plant = envelope(u, 0.2, 0.45)
+	local tuck = envelope(u, 0.3, 0.3)
+	local reach = smooth((u - 0.6) / 0.4)
+	add(pose, "R", -26 * plant + 6 * reach, 0, 0, w)
+	add(pose, "W", -14 * tuck, 0, 0, w)
+	add(pose, "N", 18 * plant, 0, 0, w)
+	add(pose, "RS", 58 * plant - 34 * reach, 0, 10, w)
+	add(pose, "LS", 58 * plant - 34 * reach, 0, -10, w)
+	add(pose, "RE", 16 + 30 * reach, 0, 0, w)
+	add(pose, "LE", 16 + 30 * reach, 0, 0, w)
+	add(pose, "RH", 96 * tuck + 30 * reach, 0, 5, w)
+	add(pose, "LH", 84 * tuck + 12 * reach, 0, -5, w)
+	add(pose, "RK", -112 * tuck - 12 * reach, 0, 0, w)
+	add(pose, "LK", -104 * tuck - 34 * reach, 0, 0, w)
+	return 0
+end
+-- speed vault: the right hand plants beside the hip and the body tips over it, both
+-- legs swinging through together on the left, the left arm thrown out for balance
+PK.vaultside = function(pose, t, u, w)
+	local e = envelope(u, 0.28, 0.4)
+	local out = smooth((u - 0.6) / 0.4)
+	add(pose, "R", -12 * e, 10 * e, 38 * e, w)
+	add(pose, "W", -8 * e, -12 * e, -10 * e, w)
+	add(pose, "N", 10 * e, 0, -22 * e, w)
+	add(pose, "RS", 14 * e - 30 * out, 0, 42 * e + 8, w)
+	add(pose, "RE", 10 + 26 * out, 0, 0, w)
+	add(pose, "LS", 30 * e + 10, 0, -64 * e - 10, w)
+	add(pose, "LE", 24, 0, 0, w)
+	add(pose, "RH", 74 * e + 24 * out, 0, 0, w)
+	add(pose, "LH", 86 * e + 6 * out, 0, -6, w)
+	add(pose, "RK", -46 * e - 14 * out, 0, 0, w)
+	add(pose, "LK", -58 * e - 30 * out, 0, 0, w)
+	return 0
+end
+-- step-over: the stride just gets bigger. The lead knee drives high over the edge,
+-- the trailing leg folds through behind it, the arms keep their running swing.
+PK.vaultstep = function(pose, t, u, w)
+	local lead = envelope(u, 0.3, 0.45)
+	local trail = envelope(u - 0.3, 0.3, 0.3)
+	add(pose, "R", -10, 0, 0, w)
+	add(pose, "N", 6, 0, 0, w)
+	add(pose, "RH", 92 * lead - 20 * trail, 0, 0, w)
+	add(pose, "RK", -96 * lead - 10, 0, 0, w)
+	add(pose, "LH", -26 * lead + 78 * trail, 0, 0, w)
+	add(pose, "LK", -30 * lead - 104 * trail - 8, 0, 0, w)
+	add(pose, "RS", -36 * lead + 30 * trail, 0, 12, w)
+	add(pose, "LS", 44 * lead - 20 * trail, 0, -12, w)
+	add(pose, "RE", 62, 0, 0, w)
+	add(pose, "LE", 62, 0, 0, w)
+	return 0
+end
+-- landing roll: the dodge roll, forward
+PK.roll = function(pose, t, u, w)
+	table.clear(pkTemp)
+	local drop = DASH.roll(pkTemp, u, 1, 0, 1)
+	addPose(pose, pkTemp, w)
+	return drop * w
+end
+-- Traversal poses (pole swing, hang, perch, rope reel): another client system owns the
+-- body and names the pose with the character attribute "Traverse". lean is degrees:
+-- positive swings the feet forward of the hands.
+-- swing: both hands up on the bar, the body a long line that trails the swing, the
+-- legs a beat behind the chest and the toes pointed
+PK.swing = function(pose, t, u, w, lean)
+	local a = math.clamp(lean or 0, -80, 80)
+	local k = a / 80
+	add(pose, "R", a, 0, 0, w)
+	add(pose, "W", -10 * k, 0, 0, w)
+	add(pose, "N", -14 * k - 6, 0, 0, w)
+	add(pose, "RS", 172 - 8 * math.abs(k), 0, 8, w)
+	add(pose, "LS", 172 - 8 * math.abs(k), 0, -8, w)
+	add(pose, "RE", 6, 0, 0, w)
+	add(pose, "LE", 6, 0, 0, w)
+	add(pose, "RH", -22 * k + 6, 0, 2, w)
+	add(pose, "LH", -30 * k - 4, 0, -2, w)
+	add(pose, "RK", -12 - 26 * math.max(0, -k), 0, 0, w)
+	add(pose, "LK", -18 - 34 * math.max(0, -k), 0, 0, w)
+	add(pose, "RA", -26, 0, 0, w)
+	add(pose, "LA", -26, 0, 0, w)
+	return 0
+end
+-- hang: still, arms straight up, the weight hanging off the shoulders, the legs loose
+PK.hang = function(pose, t, u, w)
+	local s = math.sin(t * 1.3)
+	add(pose, "R", 2 * s, 0, 1.5 * math.sin(t * 0.9), w)
+	add(pose, "N", -12, 0, 0, w)
+	add(pose, "RS", 174, 0, 7, w)
+	add(pose, "LS", 174, 0, -7, w)
+	add(pose, "RE", 4, 0, 0, w)
+	add(pose, "LE", 4, 0, 0, w)
+	add(pose, "RH", 5 - 3 * s, 0, 2, w)
+	add(pose, "LH", -3 + 3 * s, 0, -2, w)
+	add(pose, "RK", -10, 0, 0, w)
+	add(pose, "LK", -16, 0, 0, w)
+	add(pose, "RA", -22, 0, 0, w)
+	add(pose, "LA", -22, 0, 0, w)
+	return 0
+end
+-- perch: a deep crouch balanced on the balls of the feet, knees wide, the arms out
+-- and low, always correcting. The root drops so the soles stay where a standing
+-- body's would be.
+PK.perch = function(pose, t, u, w)
+	local s = math.sin(t * 2.1)
+	local s2 = math.sin(t * 3.3 + 1)
+	add(pose, "R", -16, 0, 2.5 * s, w)
+	add(pose, "W", -12, 0, -2 * s, w)
+	add(pose, "N", 22, 0, 0, w)
+	add(pose, "RH", 104, 0, 16, w)
+	add(pose, "LH", 104, 0, -16, w)
+	add(pose, "RK", -128, 0, 0, w)
+	add(pose, "LK", -128, 0, 0, w)
+	add(pose, "RA", 40, 0, 0, w)
+	add(pose, "LA", 40, 0, 0, w)
+	add(pose, "RS", 24, 0, 46 + 7 * s + 3 * s2, w)
+	add(pose, "LS", 24, 0, -46 + 7 * s - 3 * s2, w)
+	add(pose, "RE", 34, 0, 0, w)
+	add(pose, "LE", 34, 0, 0, w)
+	return 1.0 * w
+end
+-- reel: flying up the rope, the right arm out along it, the left swept back, the body
+-- a line behind the hand and the legs trailing
+PK.reel = function(pose, t, u, w)
+	local f = math.sin(t * 9)
+	add(pose, "R", -46, 0, 6, w)
+	add(pose, "W", 6, -8, 0, w)
+	add(pose, "N", 34, 6, 0, w)
+	add(pose, "RS", 166, 0, 4, w)
+	add(pose, "RE", 5, 0, 0, w)
+	add(pose, "LS", -44, 0, -18, w)
+	add(pose, "LE", 18, 0, 0, w)
+	add(pose, "RH", 4 + 3 * f, 0, 0, w)
+	add(pose, "LH", -16 - 3 * f, 0, 0, w)
+	add(pose, "RK", -18, 0, 0, w)
+	add(pose, "LK", -42, 0, 0, w)
+	add(pose, "RA", -28, 0, 0, w)
+	add(pose, "LA", -28, 0, 0, w)
+	return 0
+end
+L.ParkourPoses = PK
+
 local NONE = { 1, 1 }
 local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
---   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool }
+--   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
+--     parkour = a Parkour state name, or swing / hang / perch / reel, or nil;
+--     lean = radians, for swing }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
 --   { move, run, air, full (a dash pose owns the whole body), phase, land }.
 function L.update(st, dt, root, grounded, opts)
@@ -500,6 +736,30 @@ function L.update(st, dt, root, grounded, opts)
 		local d, whole = fn(pose, dashU, df, ds, dw, rArm, lArm)
 		dashDrop = d or 0
 		if whole then full = math.min(1, dashU / 0.1) * (dashU > 0.8 and (1 - dashU) / 0.2 or 1) end
+	end
+
+	-- parkour: the pose of the move takes the whole body, eased in and out ----------
+	local pk = type(opts) == "table" and opts.parkour or nil
+	if pk and not PK[pk] then pk = nil end
+	if pk then
+		if pk ~= st.pkState then st.pkState, st.pkT = pk, 0 end
+		st.pkT += dt
+	end
+	st.pkW = approach(st.pkW or 0, pk and 1 or 0, pk and 26 or 14, dt)
+	if st.pkW < 0.01 and not pk then st.pkW, st.pkState = 0, nil end
+	if st.pkState and st.pkW > 0 then
+		local pw = st.pkW
+		for _, v in pairs(pose) do
+			v[1] *= 1 - pw
+			v[2] *= 1 - pw
+			v[3] *= 1 - pw
+		end
+		local dur = PK_TIME[st.pkState]
+		local pu = dur and math.clamp((st.pkT or 0) / dur, 0, 1) or 0
+		st.pkLean = approach(st.pkLean or 0, math.deg(type(opts) == "table" and tonumber(opts.lean) or 0), 14, dt)
+		local d = PK[st.pkState](pose, st.pkT or 0, pu, pw, st.pkLean)
+		dashDrop = dashDrop * (1 - pw) + (d or 0)
+		full = math.max(full, pw)
 	end
 
 	-- feet roughly flat ---------------------------------------------------------

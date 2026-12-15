@@ -40,14 +40,15 @@ Data.Net = {
 	Folder = "TraverseRemotes", -- State (client to server: name, part?, point?), Refuse (server to that client)
 	MaxPerSecond = 10, -- state changes one player may send
 	Phases = { idle = true, dash = true }, -- combat phases that allow swinging and reeling
-	Attribute = "Traverse", -- on the character: swing, hang, pullup, reel or nil
+	Attribute = "Traverse", -- on the character: swing, hang, perch, reel or nil. Locomotion poses the body from it
 	Point = "TraverseAt", -- on the character: where the hands or the hook hold (Vector3)
-	Lean = "TraverseLean", -- on the character: swing angle in radians, a few times a second, for the pose
-	LeanRate = 8, -- times a second the swing angle is sent
+	Lean = "TraverseLean", -- on the character: swing angle in radians, feet ahead of the hands is positive. Never sent: each client works it out from the body and the bar
+	LeanRange = 120, -- other players' swing angles are worked out within this of the camera
+	LeanStep = 0.02, -- and written only when they changed by this much
 	Tag = "Traversing", -- CollectionService tag on characters that hold a pole or a rope
 }
 
-Data.States = { swing = true, hang = true, pullup = true, reel = true }
+Data.States = { swing = true, hang = true, perch = true, reel = true }
 
 -- Poles are parts tagged "SwingPole" that lie flat (bars set in walls, beams, branches).
 Data.Pole = {
@@ -225,6 +226,12 @@ function Local.able(humanoid: Humanoid): boolean
 end
 
 function Local.send(state: string?, part: BasePart?, point: Vector3?)
+	-- the pose on this client does not wait for the server: the same attribute, written here first
+	local character = player.Character
+	if character then
+		character:SetAttribute(Data.Net.Attribute, state)
+		if state == nil then character:SetAttribute(Data.Net.Lean, nil) end
+	end
 	if not stateRemote then return end
 	stateRemote:FireServer(state, part, point)
 end
@@ -306,6 +313,7 @@ put('ReplicatedStorage', 'PoleSwing', 'ModuleScript', [=[
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -313,7 +321,7 @@ local UserInputService = game:GetService("UserInputService")
 local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 local Local = require(ReplicatedStorage:WaitForChild("TraverseLocal"))
 
-local POLE = Data.Pole
+local POLE, NET = Data.Pole, Data.Net
 local UP = Vector3.yAxis
 local JUMP_GAP = 0.22 -- one held jump press fires many requests; they count once
 local CATCH_GRACE = 0.25 -- the jump that carried you to the bar does not also let go of it
@@ -329,6 +337,7 @@ type Swing = {
 	theta: number,
 	omega: number,
 	face: number,
+	lean: number,
 	mode: string,
 	since: number,
 	pullFrom: Vector3?,
@@ -344,6 +353,7 @@ local lockedPole: BasePart? = nil
 local lockedUntil = 0
 local lastJump = 0
 local caught = 0
+local others: { [Model]: boolean } = {}
 local DROP_ACTION = "PoleDrop"
 local dropAction: (string, Enum.UserInputState, InputObject) -> Enum.ContextActionResult
 
@@ -408,7 +418,7 @@ local function catch(pole: BasePart, axis: Vector3, pivot: Vector3, root: BasePa
 	local arm = root.Position - pivot
 	local theta = math.atan2(arm:Dot(side), arm:Dot(down))
 	local velocity = root.AssemblyLinearVelocity
-	local s: Swing = { root = root, pole = pole, pivot = pivot, down = down, side = side, theta = theta, omega = 0, face = 1,
+	local s: Swing = { root = root, pole = pole, pivot = pivot, down = down, side = side, theta = theta, omega = 0, face = 1, lean = 0,
 		mode = "swing", since = os.clock(), pullFrom = nil, pullAt = 0 }
 	s.omega = math.clamp(velocity:Dot(tangentOf(s)) / POLE.Arm * POLE.StartBoost, -POLE.MaxSpin, POLE.MaxSpin)
 	local heading = velocity:Dot(side)
@@ -475,7 +485,14 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 	s.theta += s.omega * dt
 	local arm = armOf(s)
 	position.Position = s.pivot + arm * POLE.Arm
-	turn.CFrame = CFrame.lookAlong(Vector3.zero, tangentOf(s) * s.face, -arm)
+	-- the root stays upright and only faces along the swing: the pose leans the body by the swing angle (Locomotion, "Traverse")
+	turn.CFrame = CFrame.lookAlong(Vector3.zero, s.side * s.face, UP)
+	local lean = math.atan2(math.sin(s.theta), math.cos(s.theta)) * s.face
+	if math.abs(lean - s.lean) >= NET.LeanStep then
+		s.lean = lean
+		local body = root.Parent
+		if body then body:SetAttribute(NET.Lean, lean) end
+	end
 	local still = math.abs(s.omega) < POLE.HangSpin and math.abs(math.sin(s.theta)) < POLE.HangAngle and math.cos(s.theta) > 0
 	local moving = math.abs(s.omega) > POLE.HangSpin * 1.6 or math.abs(math.sin(s.theta)) > POLE.HangAngle * 1.6
 	if s.mode == "swing" and still then
@@ -487,7 +504,27 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 	end
 end
 
+-- Other players on a bar: their swing angle, from where the body is under the hands. Local only, never sent.
+local function leanOthers()
+	local camera = workspace.CurrentCamera
+	if not camera then return end
+	local eye = camera.CFrame.Position
+	for character in others do
+		local at = character:GetAttribute(NET.Point)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if character:GetAttribute(NET.Attribute) == "swing" and typeof(at) == "Vector3" and root and root:IsA("BasePart")
+			and (root.Position - eye).Magnitude <= NET.LeanRange then
+			local offset = root.Position - (at :: Vector3)
+			local forward = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local lean = if forward.Magnitude > 0.01 then math.atan2(offset:Dot(forward.Unit), -offset.Y) else 0
+			local was = character:GetAttribute(NET.Lean)
+			if type(was) ~= "number" or math.abs(was - lean) >= NET.LeanStep then character:SetAttribute(NET.Lean, lean) end
+		end
+	end
+end
+
 local function step(dt: number)
+	if next(others) ~= nil then leanOthers() end
 	local _, root, humanoid = Local.body()
 	local s = swing
 	if not root or not humanoid or (s and s.root ~= root) then
@@ -516,7 +553,7 @@ local function onJump()
 	if s.mode == "hang" then
 		local _, root = Local.body()
 		s.mode, s.pullAt, s.pullFrom = "pullup", now, if root then root.Position else nil
-		Local.send("pullup", s.pole)
+		Local.send("perch", s.pole)
 		return
 	end
 	finish(releaseVelocity(s, POLE.ReleaseBoost, POLE.ReleaseUp))
@@ -535,6 +572,14 @@ function PoleSwing.start()
 	if stepConnection then return end
 	stepConnection = RunService.Heartbeat:Connect(step)
 	table.insert(connections, UserInputService.JumpRequest:Connect(onJump))
+	local function watch(character: Instance)
+		if character:IsA("Model") and character ~= Players.LocalPlayer.Character then others[character] = true end
+	end
+	table.insert(connections, CollectionService:GetInstanceAddedSignal(NET.Tag):Connect(watch))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal(NET.Tag):Connect(function(character)
+		if character:IsA("Model") then others[character] = nil end
+	end))
+	for _, character in CollectionService:GetTagged(NET.Tag) do watch(character) end
 	Local.onRefuse(function()
 		local s = swing
 		if s then finish(releaseVelocity(s, 1, 0)) end
@@ -548,6 +593,7 @@ function PoleSwing.stop()
 	for _, connection in connections do connection:Disconnect() end
 	table.clear(connections)
 	table.clear(nearby)
+	table.clear(others)
 end
 
 function PoleSwing.stats(): { [string]: any }
@@ -1314,7 +1360,7 @@ local function onState(player: Player, state: any, part: any, point: any)
 		-- a new throw replaces whatever the body was marked with; the client only sends one after it let go
 		if held ~= nil then TraverseService.clear(character) end
 		at, reason = checkHook(player, character, root, part, point)
-	elseif state == "pullup" then
+	elseif state == "perch" then
 		if held == "swing" or held == "hang" then at = checkPole(root, part) end
 	else
 		if held == "reel" then TraverseService.clear(character) end

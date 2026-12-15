@@ -68,6 +68,58 @@ for _, child in ipairs(script:GetChildren()) do
 end
 table.sort(M.Order)
 
+-- Poses from the approved key pose sheets ----------------------------------------
+-- Each weapon move (right or left hand; body strikes, shield bumps and butt
+-- strikes are left alone) takes the first unused sheet row of its kind: a thrust
+-- for a thrust, a cut for a cut, the heavy row for the heavy. Frame data, reach,
+-- zones and lunges stay the game's; only wind, hit and follow change. Moves with
+-- their own extra keys (pre, post, spin) keep their old poses. M.SheetReport
+-- lists what was matched.
+M.SheetReport = {}
+local function copyPose(p)
+	local o = {}
+	for k, v in pairs(p) do o[k] = { v[1], v[2], v[3] } end
+	return o
+end
+local function applySheets(SHEETS)
+	for _, id in ipairs(M.Order) do
+		local set = M.Sets[id]
+		local rows = SHEETS.Sheets[SHEETS.Sets[id] or ""]
+		if rows then
+			local used = {}
+			local function take(move, heavy)
+				local line = id .. "." .. tostring(move.id) .. ": "
+				if move.pre or move.post or move.spin or (move.src ~= nil and move.src ~= "L") or move.type == "strike" then
+					table.insert(M.SheetReport, line .. "kept (own keys or a body strike)")
+					return
+				end
+				local hand = move.src == "L" and "L" or "R"
+				for i, row in ipairs(rows) do
+					if not used[i] and row.heavy == heavy and row.hand == hand and row.thrust == (move.type == "thrust") then
+						used[i] = true
+						move.wind, move.hit, move.follow = copyPose(row.wind), copyPose(row.hit), copyPose(row.follow)
+						move.exag, move.legacy, move.sheet = { 1, 1 }, nil, row.title
+						table.insert(M.SheetReport, line .. row.title)
+						return
+					end
+				end
+				table.insert(M.SheetReport, line .. "kept (no matching row)")
+			end
+			for _, move in ipairs(set.Light or {}) do take(move, false) end
+			if set.Heavy then take(set.Heavy, true) end
+		end
+	end
+end
+if CFG.Sheets and CFG.Sheets.Enabled then
+	local module = ReplicatedStorage:FindFirstChild("SheetPoses")
+	local ok, res = pcall(function() return module and require(module) end)
+	if ok and type(res) == "table" then
+		applySheets(res)
+	elseif not ok then
+		warn("[Movesets] SheetPoses: " .. tostring(res))
+	end
+end
+
 function M.get(id)
 	return M.Sets[id]
 end

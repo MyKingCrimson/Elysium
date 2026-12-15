@@ -95,7 +95,7 @@ local W = {
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	VikingAxe = { Name = "Bearded Axe and Shield", Class = "axe", Carry = "shield", Moveset = "VikingAxe", Model = "BeardedAxe",
 		OffHand = { Model = "RoundShield", Kind = "shield" },
-		Reach = 2.0, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = -X, GripRoll = -90, WalkSpeed = 15.5, ParryBonus = 0,
+		Reach = 2.0, Butt = 0.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 15.5, ParryBonus = 0,
 		Damage = 9, Poise = 15, HeavyDamage = 20, HeavyPoise = 45, HeavyCost = 16, FinisherPoise = 24, Stun = 0.65, Tag = { STR = 100 } },
 	Mace = { Name = "Flanged Mace", Class = "mace", Carry = "sword", Moveset = "Mace", Model = "Mace",
 		Reach = 2.4, Butt = 0.5, StrikeFrom = 0.7, EdgeMode = "blunt", Edge = Z, WalkSpeed = 15, ParryBonus = -1,
