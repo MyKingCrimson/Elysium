@@ -4,9 +4,8 @@ Purpose: armour that tells you where its wearer stands, each set finished to the
 standard: its own silhouette, a centrepiece on the breast, a back piece, layered and trimmed
 plates, and a light of its own (the tinted "Gem" mesh). Flowing cloth is never modelled here:
 DRAPES names the real cloth (ClothWear kinds) each set's chest piece hangs in the game.
-Every helm also has a hooded version (<Set>HoodedHelm), a cowl worn over it.
 Dependencies: forge.py, armour_kit.py, armour_forged.py, armour_fantasy.py, fitting.py.
-Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, LEFT_ONLY, MIRRORED, SETS, GLOW, DRAPES, HOODS.
+Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, LEFT_ONLY, MIRRORED, SETS, GLOW, DRAPES.
 """
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ import forge
 from armour_fantasy import ARCH, spike, wall
 from armour_forged import BLACK, DARK, GEM, R, band, boot, dome, gauntlet, glove, helm_skull, lame, neck, rib, shell, shin, strap_x, vambrace
 from armour_gothic import H
-from armour_kit import block, buckle_belt, cell, chamf, conduit, cross, hband, hooded, pauldron, plackart, pouch, rivets, seal, tassets
+from armour_kit import block, buckle_belt, cell, chamf, conduit, cross, hband, pauldron, plackart, pouch, rivets, seal, tassets
 
 FRONT, BACK = -(H + 0.03), H + 0.03
 
@@ -38,11 +37,6 @@ DRAPES = {
     "Aesir": [("Cape", "#34466A"), ("Tabard", "#4A3A2A")],
     "Gladiator": [("Tabard", "#8A2A22"), ("Cape", "#7A221C")],
 }
-# The cowl of each hooded helm: (cloth family, hem trim or None).
-HOODS = {"WallPaladin": ("Cloth#E8E0C8", "Gold"), "Inquisitor": ("Cloth#22201E", "Cloth#6E1A1A"), "Viatic": ("Cloth#8A7458", "Brass"),
-         "StormWall": ("Cloth#3E4A50", "Copper#7AC0A8"), "Astorre": ("Cloth#5A4030", "Brass"),
-         "FellLegion": ("Cloth#1E2420", None), "Vessina": ("Cloth#3A0E16", "Gold"), "Arrendell": ("Cloth#4A5E34", None),
-         "Aesir": ("Cloth#5A4A3A", "Gold"), "Gladiator": ("Cloth#7A221C", "Gold")}
 
 
 def sunk_slit(name, at_angle, z, r, width=0.055, height=0.009, slant=0.18, socket=(0.065, 0.11), side=1):
@@ -798,15 +792,12 @@ for _style in SETS:
         _builder = globals().get(f"{_style.lower()}_{'pauldron_left' if _piece == 'PauldronL' else _piece.lower()}")
         if _builder:
             ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
-    if _style in HOODS:  # the Leviathan skull is a hood already
-        _family, _trim = HOODS[_style]
-        ITEMS[_style + "HoodedHelm"], UNIT_OF[_style + "HoodedHelm"] = hooded(ITEMS[_style + "Helm"], _family, _trim), "Head"
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
 _VISORS = {"WallPaladin": (0.12, -80), "Inquisitor": (-0.06, 24), "Vessina": (0.1, -60), "Astorre": (0.1, -75), "Aesir": (0.06, -60),
            "Gladiator": (0.16, -85), "StormWall": (0.12, -80), "Arrendell": (0.04, -70)}
 HINGES = {}
 for _style, (_pivot, _open) in _VISORS.items():
-    for _helm in (h for h in (_style + "Helm", _style + "HoodedHelm") if h in ITEMS):
+    for _helm in (_style + "Helm",):
         HINGES[_helm] = {"piece": "Visor", "pivot": (0, 0, _pivot), "axis": "X", "open": _open}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]

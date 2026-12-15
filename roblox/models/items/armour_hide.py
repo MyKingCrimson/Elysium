@@ -487,7 +487,6 @@ DRAPES = {
     "Moonmarked": [("Cape", "#E4E8F0"), ("Tabard", "#9A9EAE")],
 }
 GLOW = {"Moonmarked": "#BFD8FF"}
-# The beast heads are hoods already: no separate hooded helm.
 SETS = list(PELT)
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
 ITEMS, UNIT_OF = {}, {}

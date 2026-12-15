@@ -5,13 +5,12 @@ Purpose: one place for the small parts every set uses, so each set only says wha
 Space: unit space around one body part, front -Y, up +Z (see forge.py); H = shell half width.
 Dependencies: forge.py, armour_forged.py, armour_fantasy.py, armour_gothic.py.
 Public API: hband, cross, seal, conduit, cell, rivets, buckle_belt, pouch, block, chamf, pauldron, plackart,
-tassets, hood, HOOD_DROP, hooded.
+tassets.
 """
 from __future__ import annotations
 
 import math
 
-import bpy
 
 import forge
 from armour_fantasy import wall
@@ -131,47 +130,3 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
                 parts.append(forge.sweep(f"{prefix}{side_name}{s}{i}Edge", trim, [(-0.21, -0.006), (0.21, -0.006), (0.21, 0.006), (-0.21, 0.006)],
                                          [(s * 0.28, y * 1.04 + y_sign * 0.012, z - step * 1.05), (s * 0.28, y * 1.04 + y_sign * 0.012, z - step * 1.12)], side=(1, 0, 0)))
     return parts
-
-
-# ---------- hooded helms ----------
-# A cloth hood worn over a helm: a deep cowl over the crown and the back of the helm, open at the face,
-# its lower edge stopping on the shoulders. The helm's crest pieces named in HOOD_DROP are left off under it.
-HOOD_DROP = ("Comb", "Crest", "Plume", "Rod", "Fin", "Wing", "Horn", "Antler", "Beam", "Tine", "Ear", "Spike", "Knob", "Ridge", "Bristle", "Feather", "Halo")
-HOOD_OPEN = 42  # half the angle of the face opening, degrees: the helm's face stays visible
-
-
-def hood(family, trim=None, rise=0.1, r=R + 0.1, peak=True):
-    """A cowl over a helm: a round crown, sides and back falling to the shoulders, and a face
-    opening in front (the helm's visor and sight show through), framed by a rolled edge."""
-    top = 0.8 + rise
-    a = HOOD_OPEN
-    crown = forge.lathe("Cowl", family, [(r, 0.4), (r * 0.99, 0.52), (r * 0.92, 0.66), (r * 0.78, top - 0.1), (r * 0.5, top - 0.02), (0, top)], 20)
-    parts = [crown,
-             wall("CowlBack", family, 90, 270, -0.5, 0.42, r, 14),
-             wall("CowlSideL", family, a, 90, -0.5, 0.42, r, 6, flare=[0.94, 0.96, 0.98, 1, 1, 1, 1]),
-             wall("CowlSideR", family, 270, 360 - a, -0.5, 0.42, r, 6, flare=[1, 1, 1, 1, 0.98, 0.96, 0.94]),
-             wall("CowlBrow", family, -a, a, 0.3, 0.44, r * 0.95, 8)]
-    if peak:  # the rolled edge framing the face: over the brow and down both cheeks
-        rim = [(-0.03, -0.03), (0.03, -0.03), (0.03, 0.03), (-0.03, 0.03)]
-        edge = []
-        for z in (-0.5, -0.1, 0.25):
-            edge.append((math.sin(math.radians(-a)) * r * 0.95, -math.cos(math.radians(-a)) * r * 0.95, z))
-        for deg in range(-a, a + 1, a // 3):
-            edge.append((math.sin(math.radians(deg)) * (r * 0.97), -math.cos(math.radians(deg)) * (r * 0.97) - 0.02, 0.33 + 0.03 * math.cos(math.radians(deg * 2))))
-        for z in (0.25, -0.1, -0.5):
-            edge.append((math.sin(math.radians(a)) * r * 0.95, -math.cos(math.radians(a)) * r * 0.95, z))
-        parts.append(forge.sweep("Peak", trim or family, rim, edge, side=(0, 0, 1)))
-    return parts
-
-
-def hooded(helm_fn, family, trim=None, keep=()):
-    """A hooded version of a helm: the helm without its crest pieces, under a cowl."""
-    def build():
-        parts = []
-        for p in helm_fn():
-            if p.name in keep or not any(word in p.name for word in HOOD_DROP):
-                parts.append(p)
-            else:
-                bpy.data.objects.remove(p, do_unlink=True)  # left off under the hood
-        return parts + hood(family, trim)
-    return build

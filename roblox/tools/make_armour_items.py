@@ -3,8 +3,7 @@
 Purpose: one source for the new sets' item data (names, slots, stats, looks),
 generated so the entries stay consistent. Outputs:
 - roblox/install/armour_items.lua.txt: inserted into the live EquipmentData by the
-  armour installer (before "-- Belts"). Hide and lore pieces, plus a hooded helm for
-  every lore and forged set (<Set>HoodedHelm; forged hooded helms until smithing has a recipe).
+  armour installer (before "-- Belts"). Hide and lore pieces.
 - roblox/cloth/ClothSetDrapes.lua: the real cloth each set's chest piece wears, read
   from DRAPES in armour_forged/hide/lore.py (the model files are the one source).
 Stats are first proposals for the owner to tune. Forged metal pieces are not here:
@@ -20,11 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "install" / "armour_items.lua.txt"
 DRAPES_OUT = ROOT / "cloth" / "ClothSetDrapes.lua"
 MODELS = [ROOT / "models" / "items" / f"armour_{name}.py" for name in ("forged", "hide", "lore")]
-# forged sets: (title, armour of a hooded helm, rarity), by smithing tier. Proposals.
-FORGED = {"Copper": ("Wayfarer's Bronze", 3, "common"), "Iron": ("Footman's Iron", 4, "common"), "Steel": ("Knight's Steel", 5, "uncommon"),
-          "ColdIron": ("Rimeguard", 6, "uncommon"), "CrimsonSteel": ("Sanguine", 7, "rare"), "Mithral": ("Leafguard", 7, "rare"),
-          "Adamantine": ("Bastion", 9, "legendary"), "Silver": ("Nightwarden", 6, "rare"), "Gold": ("Sunwarden", 6, "rare"),
-          "Obsidian": ("Glasswrought", 7, "rare"), "Platinum": ("Hallowed", 8, "legendary")}
 
 # slot: (id suffix, caption word, share of the set's armour, of its poise, of its weight)
 SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chestpiece", 0.42, 0.42, 0.45),
@@ -78,26 +72,7 @@ def entries() -> str:
             lines.append(f"\t\tstats = {{ {stat_text} }},")
             lines.append(f"\t\tlook = {{ {look} }},")
             lines.append("\t},")
-        if key in HIDES:
-            continue  # the beast heads are hoods already
-        lines += hooded(key, f"Hooded {title} Helm", rarity, max(1, round(armor * 0.2)), max(0, round(poise * 0.2)), round(weight * 0.15, 1), glow, desc)
-    for key, (title, armor, rarity) in FORGED.items():
-        lines += hooded(key, f"Hooded {title} Helm", rarity, armor, 1, 1.2, None, "A cowl worn over the helm: the crest stays home, the rain stays out.")
     return "\n".join(lines) + "\n"
-
-
-HIDES = {"Hare", "Deer", "Boar", "Wolf", "Bear", "AlphaWolf", "Moonmarked", "Leviathan"}  # their heads are hoods already
-
-
-def hooded(key: str, name: str, rarity: str, armor: int, poise: int, weight: float, glow: str | None, desc: str) -> list[str]:
-    stats = f"Armor = {armor}" + (f", Poise = {poise}" if poise else "")
-    return [f"\t{key}HoodedHelm = {{",
-            f'\t\tname = "{name}", kind = "armor", slot = "Helmet", set = "{key}", rarity = "{rarity}", stack = 1, weight = {num(weight)}, hidesHair = true,',
-            '\t\tcaption = "Helm · hooded",',
-            f'\t\tdesc = "{desc}",',
-            f"\t\tstats = {{ {stats} }},",
-            f'\t\tlook = {{ set = "{key}", style = "plate", color = hex("{glow or "#ffffff"}"), helm = "{key}HoodedHelm" }},',
-            "\t},"]
 
 
 def set_drapes() -> dict[str, list[tuple[str, str]]]:
