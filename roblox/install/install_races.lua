@@ -155,6 +155,9 @@ RaceBodies.CFG = {
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
 	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true },
 	ClothColliderSlots = { Tail = true },
+	-- Head parts that sit where a player's Roblox hair sits grow by this much while the body wears
+	-- hair, so horns and antlers still show above a big hairstyle (seen buried at 1.0 in Play).
+	HairClearance = { Horns = 1.35, Graft = 1.2, Growth = 1.2 },
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
@@ -559,6 +562,17 @@ local function bodyHeightScale(char: Model): number
 	return (v and v:IsA("NumberValue")) and v.Value or 1
 end
 
+-- does the body wear Roblox hair (the avatar's hair accessories)?
+local function wearsHair(char: Model): boolean
+	for _, acc in ipairs(char:GetChildren()) do
+		if acc:IsA("Accessory") then
+			local ok, t = pcall(function() return (acc :: any).AccessoryType end)
+			if ok and t == Enum.AccessoryType.Hair then return true end
+		end
+	end
+	return false
+end
+
 local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	local old = char:FindFirstChild(CFG.PartsModel)
 	if old then old:Destroy() end
@@ -566,6 +580,7 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	local head = char:FindFirstChild("Head") :: BasePart?
 	local waist = char:FindFirstChild("LowerTorso") :: BasePart?
 	if not (folder and r.slots and #r.slots > 0) then return end
+	local hair = wearsHair(char)
 	local holder = Instance.new("Model")
 	holder.Name = CFG.PartsModel
 	holder.Parent = char
@@ -578,7 +593,7 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 				scale = bodyHeightScale(char)
 				base = anchor.CFrame * CFrame.new(0, -anchor.Size.Y / 2, anchor.Size.Z / 2)
 			else
-				scale = anchor.Size.Y / CFG.HeadRefHeight
+				scale = anchor.Size.Y / CFG.HeadRefHeight * (hair and CFG.HairClearance[slot.slot] or 1)
 				base = anchor.CFrame
 			end
 			for _, m in ipairs(shape.meshes) do
