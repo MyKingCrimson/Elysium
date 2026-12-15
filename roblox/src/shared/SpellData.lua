@@ -63,7 +63,9 @@ local DRAWN = {
 	Slash = { Card = 1.35, Variants = 3 }, -- card width per unit of cut length
 	Stab = { Card = 0.62, Variants = 2 }, -- card width as a share of the face, before the recipe's own scale
 	Bruise = { Card = 2.1, Variants = 3 }, -- card width per unit of bruise width
-	Crack = { Card = 0.9, Variants = 2 },
+	Crack = { Card = 0.9, Variants = 2 }, -- card width as a share of the face
+	BlackEye = { Card = 0.42, Variants = 2 },
+	Graze = { Card = 1.6, Variants = 2 }, -- card width per unit of the split's length
 	Tear = { Variants = 2 }, Rent = { Variants = 2 }, Dent = { Variants = 1 },
 }
 
@@ -221,6 +223,20 @@ local function pierced(stabs: { { any } }, scale: number?): Recipe
 	return { Time = 1.5, Marks = marks }
 end
 
+-- A bruised eye: one black eye, drawn; the plain bruise stands in while the images are missing. side -1 | 1
+local function blackEye(side: number): Recipe
+	local recipe = bruise({ { "Front", side * 0.19, 0.08, 0.28 } })
+	asBlocks(recipe.Marks, 0, function(made: Mark): boolean
+		return made.draw == "Dent" -- a helm over it still dents
+	end)
+	for index = #recipe.Marks, 1, -1 do
+		if recipe.Marks[index].draw == "Bruise" then table.remove(recipe.Marks, index) end
+	end
+	mark(recipe.Marks, { face = "Front", at = { side * 0.19, 0.08 }, size = { DRAWN.BlackEye.Card }, shade = "Skin", draw = "BlackEye", variant = if side < 0 then 1 else 2,
+		t = { 0, 0.25, 0.55, 0.95 }, on = "skin", square = true })
+	return recipe
+end
+
 -- Battering from a blunt weapon: heavy bruising and one short split in the skin.
 local function battered(spots: { { any } }, split: { any }): Recipe
 	local marks: { Mark } = {}
@@ -230,6 +246,9 @@ local function battered(spots: { { any } }, split: { any }): Recipe
 	for _, made in wound({ split }).Marks do
 		table.insert(marks, made)
 	end
+	-- drawn: the skin round the split is scraped
+	mark(marks, { face = split[1], at = { split[2], split[3] }, size = { split[4] * DRAWN.Graze.Card }, turn = (split[5] or 0) + 20, shade = "Skin", draw = "Graze",
+		variant = 1, t = { 0, 0.3, 0.6, 0.95 }, part = split[6], min = 1, on = "skin", square = true })
 	return { Time = 1.6, Marks = marks }
 end
 
@@ -326,6 +345,13 @@ local function brokenHead(): Recipe
 	crack(marks, "Left", { { 0.5, 0.2 }, { 0.2, 0.28 }, { 0.02, 0.1 }, { -0.2, 0.16 } }, 0.24, 0.56, 2)
 	crack(marks, "Right", { { -0.5, -0.05 }, { -0.2, 0.06 }, { 0.05, -0.1 } }, 0.34, 0.6, 2)
 	crack(marks, "Back", { { 0.2, 0.5 }, { 0.05, 0.2 }, { 0.16, -0.05 } }, 0.3, 0.58, 2)
+	asBlocks(marks, 0)
+	-- drawn: one crack across the brow and one on each side of the skull, sealed with gold and fading to a pale line
+	for index, spot in { { "Front", -0.08, 0.12, 0 }, { "Left", 0, 0.1, 1 }, { "Right", 0, 0.08, 2 } } :: { { any } } do
+		local lead = (index - 1) * 0.08
+		mark(marks, { face = spot[1], at = { spot[2], spot[3] }, size = { DRAWN.Crack.Card }, turn = (index - 1) * 70, shade = "Skin", draw = "Crack",
+			variant = (index - 1) % DRAWN.Crack.Variants + 1, t = { 0, 0.2 + lead, 0.56 + lead, 0.96 }, min = spot[4], square = true })
+	end
 	return { Time = 2.2, Marks = marks }
 end
 
@@ -341,6 +367,14 @@ local function brokenEyes(): Recipe
 	end
 	mark(marks, { face = "Front", at = { 0, 0.1 }, size = { 0.8, 0.02 }, square = true, shade = "Glow", neon = true, thick = 0.03, grow = "across", from = 0,
 		t = { 0.22, 0.5, 0.58, 0.8 }, go = "fade", min = 1 })
+	-- drawn: both eyes blackened; the old socket shadows only stand in for them
+	for _, made in marks do
+		if made.shade == "Socket" then made.blocks = true end
+	end
+	for index, side in { -1, 1 } do
+		mark(marks, { face = "Front", at = { side * 0.19, 0.08 }, size = { DRAWN.BlackEye.Card }, shade = "Skin", draw = "BlackEye", variant = index,
+			t = { 0, 0.2, 0.5, 0.9 }, square = true })
+	end
 	return { Time = 1.6, Marks = marks }
 end
 
@@ -374,6 +408,8 @@ local MEND = {
 		Stab1_Fresh = 0, Stab1_Closing = 0, Stab1_Healed = 0, Stab2_Fresh = 0, Stab2_Closing = 0, Stab2_Healed = 0,
 		Bruise1_Fresh = 0, Bruise1_Closing = 0, Bruise1_Healed = 0, Bruise2_Fresh = 0, Bruise2_Closing = 0, Bruise2_Healed = 0, Bruise3_Fresh = 0, Bruise3_Closing = 0, Bruise3_Healed = 0,
 		Crack1_Fresh = 0, Crack1_Closing = 0, Crack1_Healed = 0, Crack2_Fresh = 0, Crack2_Closing = 0, Crack2_Healed = 0,
+		BlackEye1_Fresh = 0, BlackEye1_Closing = 0, BlackEye1_Healed = 0, BlackEye2_Fresh = 0, BlackEye2_Closing = 0, BlackEye2_Healed = 0,
+		Graze1_Fresh = 0, Graze1_Closing = 0, Graze1_Healed = 0, Graze2_Fresh = 0, Graze2_Closing = 0, Graze2_Healed = 0,
 		Tear1 = 0, Tear2 = 0, Rent1 = 0, Rent2 = 0, Dent1 = 0,
 	} :: { [string]: number },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
@@ -404,7 +440,7 @@ local MEND = {
 	-- by look (1 Bruised, 2 Wounded = slashed, 3 Broken, 4 Pierced, 5 Battered) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
 		Head = bruise({ { "Front", -0.14, -0.1, 0.3 }, { "Left", 0.05, -0.05, 0.36 } }),
-		Eyes = bruise({ { "Front", -0.19, 0.08, 0.28 } }),
+		Eyes = blackEye(-1),
 		Torso = bruise({ { "Front", 0.2, 0.15, 0.36 }, { "Front", -0.22, -0.2, 0.28 }, { "Back", 0, 0.1, 0.4 } }),
 		Core = bruise({ { "Front", -0.2, 0, 0.17 }, { "Back", 0.2, 0, 0.17 } }),
 		Arm = bruise({ { "Outer", 0, 0.1, 0.6, 1 }, { "Front", 0.05, -0.1, 0.5, 2 } }),

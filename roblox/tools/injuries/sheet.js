@@ -12,9 +12,9 @@
   const put = (img, cx, cy, size, rot) => { x.save(); x.translate(cx, cy); x.rotate(rot || 0); x.drawImage(img, -size / 2, -size / 2, size, size); x.restore(); };
   const label = (t, lx, ly, big) => { x.fillStyle = big ? '#e9dfc9' : '#b9ad95'; x.font = (big ? '600 19px' : '14px') + ' Georgia'; x.fillText(t, lx, ly); };
   label('Drawn injuries: fresh, closing under Mend, healed', 30, 36, true);
-  const rows = [['Slash', 1, 'Cut (sword, axe)'], ['Stab', 1, 'Stab (dagger, spear)'], ['Bruise', 2, 'Bruise (mace, fists)'], ['Crack', 1, 'Broken bone (head)']];
+  const rows = [['Slash', 1, 'Cut (sword, axe)'], ['Stab', 1, 'Stab (dagger, spear)'], ['Bruise', 2, 'Bruise (mace, fists)'], ['Graze', 1, 'Scrape (battering)'], ['BlackEye', 1, 'Black eye'], ['Crack', 1, 'Broken bone (head)']];
   rows.forEach(([k, v, name], r) => {
-    const y = 60 + r * 150; label(name, 30, y + 78);
+    const y = 60 + r * 152; label(name, 30, y + 78);
     for (let s = 0; s < 3; s++) { const gx = 230 + s * 190; ground(gx, y, 170, 135, 'skin'); put(tex(k, v, s), gx + 85, y + 62, 150, k === 'Slash' ? -0.35 : 0); }
     if (r === 0) ['Fresh', 'Closing', 'Healed'].forEach((t, s) => label(t, 230 + s * 190, 54));
   });
@@ -35,8 +35,8 @@
   x.fillStyle = '#3a2a22'; x.fillRect(bx - 22, by + 34, 10, 6); x.fillRect(bx + 12, by + 34, 10, 6); x.fillRect(bx - 12, by + 62, 24, 3);
   x.save(); x.beginPath(); x.rect(bx - 90, by + 100, 180, 170); x.clip(); put(tinted(tex('Tear', 1, 0), LINEN), bx + 5, by + 170, 190, -0.5); put(tex('Slash', 1, 0), bx + 5, by + 170, 165, -0.5); x.restore();
   x.save(); x.beginPath(); x.rect(bx - 180, by + 100, 80, 170); x.clip(); put(tex('Bruise', 1, 0), bx - 140, by + 190, 95, 0); x.restore();
-  x.save(); x.beginPath(); x.rect(bx + 100, by + 100, 80, 170); x.clip(); put(tex('Stab', 1, 0), bx + 140, by + 160, 80, 0); x.restore();
-  x.save(); x.beginPath(); x.rect(bx - 45, by, 90, 90); x.clip(); put(tex('Bruise', 3, 0), bx + 22, by + 44, 60, 0); put(tex('Slash', 3, 0), bx - 18, by + 60, 60, 0.5); x.restore();
+  x.save(); x.beginPath(); x.rect(bx + 100, by + 100, 80, 170); x.clip(); put(tex('Stab', 1, 0), bx + 140, by + 150, 80, 0); put(tex('Graze', 2, 0), bx + 140, by + 225, 78, 1.2); x.restore();
+  x.save(); x.beginPath(); x.rect(bx - 45, by, 90, 90); x.clip(); put(tex('BlackEye', 1, 0), bx + 17, by + 37, 46, 0); put(tex('Slash', 3, 0), bx - 20, by + 64, 56, 0.5); x.restore();
   x.save(); x.beginPath(); x.rect(bx - 90, by + 280, 85, 150); x.clip(); put(tinted(tex('Tear', 2, 0), LINEN), bx - 48, by + 350, 100, 0.9); put(tex('Slash', 2, 1), bx - 48, by + 350, 90, 0.9); x.restore();
   label('Mock-up of the drawings only. In game each one is a flat image laid on the body part, so it follows the limb.', 840, 985);
 })();

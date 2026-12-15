@@ -20,7 +20,7 @@ function lens(ctx, pts, full, p, from, to) {
   for (const [x, y, t] of pts) {
     if (t < from || t > to) continue;
     const u = (t - from) / Math.max(to - from, 1e-3);
-    const w = full * Math.pow(Math.sin(Math.PI * u), p) * (0.55 + 0.45 * Math.sin(Math.PI * t));
+    const w = full * Math.pow(Math.sin(Math.PI * u), p) * (0.55 + 0.45 * Math.sin(Math.PI * t)) * (1 + 0.16 * Math.sin(t * 41 + full) + 0.1 * Math.sin(t * 97 + full * 3));
     top.push([x, y - w]); bot.push([x, y + w]);
   }
   if (top.length < 2) return false;
@@ -37,6 +37,13 @@ function slash(ctx, seed, stage) {
     if (lens(ctx, pts, 13, 0.75, open, 1)) { ctx.fillStyle = LIP; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; }
     if (lens(ctx, pts, 9.5, 0.8, open, 1)) { ctx.fillStyle = RAW; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke(); }
     if (lens(ctx, pts, 4.6, 1, open + 0.03, 0.97)) { ctx.fillStyle = BLOOD; ctx.fill(); }
+    // a wet glint along the deep part, short ink ticks where the skin pulled, and a little spatter
+    ctx.strokeStyle = 'rgba(240,150,140,0.75)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath();
+    let lit = false; for (const [x, y, t] of pts) { if (t < Math.max(open + 0.12, 0.3) || t > 0.72) continue; lit ? ctx.lineTo(x, y - 1.6) : ctx.moveTo(x, y - 1.6); lit = true; } ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) { const t = Math.max(open + 0.05, 0.08 + r() * 0.84), q = pts[Math.round(t * 24)], sgn = r() > 0.5 ? 1 : -1, w = 11 * Math.pow(Math.sin(Math.PI * t), 0.75) + 2; const a = (r() - 0.5) * 0.9; ctx.beginPath(); ctx.moveTo(q[0], q[1] + sgn * w); ctx.lineTo(q[0] + Math.sin(a) * 7, q[1] + sgn * (w + 5 + r() * 5)); ctx.stroke(); }
+    ctx.fillStyle = BLOOD;
+    for (let i = 0; i < (stage === 0 ? 11 : 4); i++) { const t = Math.max(open, r()), q = pts[Math.round(t * 24)]; ctx.beginPath(); ctx.arc(q[0] + (r() - 0.5) * 26, q[1] + 10 + r() * 34, 0.9 + r() * 1.9, 0, 7); ctx.fill(); }
     // drips
     ctx.strokeStyle = BLOOD; ctx.lineCap = 'round';
     for (let i = 0; i < (stage === 0 ? 3 : 1); i++) {
@@ -105,6 +112,29 @@ function crack(ctx, seed, stage) {
   for (const a of [0.3, 2.3, 4.2]) walk(0, 0, a + r() * 0.5, 5, stage === 0 ? 3.4 : 2.6);
   ctx.globalAlpha = 1;
 }
+function blackeye(ctx, seed, stage) {
+  // a swollen dark ring round the eye socket; the eye itself stays the face's own drawing, so the middle is left clear
+  const r = rng(seed), cols = [['#33203f', '#5b2f55'], ['#5d4a5e', '#857a52'], ['#9a9458', '#a89a62']][stage], alpha = [0.7, 0.45, 0.25][stage];
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * 6.2832 + r() * 0.3, low = Math.sin(a) > 0 ? 1.25 : 0.8; // heavier under the eye
+    const x = Math.cos(a) * 46, y = Math.sin(a) * 30 * low, rad = (18 + r() * 12) * low, c = cols[i % 2];
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad); const hex = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
+    g.addColorStop(0, c + hex(alpha)); g.addColorStop(0.6, c + hex(alpha * 0.55)); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+  }
+  if (stage === 0) { ctx.strokeStyle = 'rgba(42,13,16,0.7)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, 10, 40, 22, 0, 0.35, 2.8); ctx.stroke(); }
+}
+function graze(ctx, seed, stage) {
+  // a scrape: a patch of thin parallel scratches, some beaded with blood
+  const r = rng(seed); ctx.lineCap = 'round';
+  for (let i = 0; i < 11; i++) {
+    const y = -34 + i * 6.5 + (r() - 0.5) * 3, x0 = -70 + r() * 30, l = 60 + r() * 70;
+    ctx.strokeStyle = stage === 0 ? (i % 3 ? RAW : BLOOD) : stage === 1 ? LIP : SCAR; ctx.globalAlpha = stage === 0 ? 0.95 : stage === 1 ? 0.8 : 0.55; ctx.lineWidth = stage === 0 ? 1.4 + r() * 1.6 : 1.4;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo(x0 + l / 2, y - 4 + r() * 3, x0 + l, y - 7); ctx.stroke();
+    if (stage === 0 && r() > 0.55) { ctx.fillStyle = BLOOD; ctx.beginPath(); ctx.arc(x0 + l * r(), y - 3, 2 + r() * 1.5, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  if (stage === 0) { const g = ctx.createRadialGradient(0, -6, 10, 0, -6, 90); g.addColorStop(0, 'rgba(190,80,70,0.28)'); g.addColorStop(1, 'rgba(190,80,70,0)'); ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -6, 92, 52, -0.05, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+}
 // what the wound does to what is worn over it. Drawn light so the game can tint it with the garment's or plate's colour.
 function tear(ctx, seed) {
   const r = rng(seed), pts = spine(r, 200, 0.07);
@@ -123,7 +153,7 @@ function dent(ctx, seed) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 60, 48, 0.3, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(0, 0, 52, 40, 0.3, 0.3, 2.2); ctx.stroke();
 }
-const KINDS = { Slash: [slash, 3, 3], Stab: [stab, 2, 3], Bruise: [bruise, 3, 3], Crack: [crack, 2, 3], Tear: [tear, 2, 1], Rent: [rent, 2, 1], Dent: [dent, 1, 1] };
+const KINDS = { Slash: [slash, 3, 3], Stab: [stab, 2, 3], Bruise: [bruise, 3, 3], Crack: [crack, 2, 3], BlackEye: [blackeye, 2, 3], Graze: [graze, 2, 3], Tear: [tear, 2, 1], Rent: [rent, 2, 1], Dent: [dent, 1, 1] };
 const STAGE = ['Fresh', 'Closing', 'Healed'];
 function list() { const out = []; for (const [k, [, variants, stages]] of Object.entries(KINDS)) for (let v = 1; v <= variants; v++) for (let s = 0; s < stages; s++) out.push({ name: k + v + (stages > 1 ? '_' + STAGE[s] : ''), kind: k, v, s }); return out; }
 function draw(canvas, item) { canvas.width = canvas.height = S; const ctx = canvas.getContext('2d'); ctx.translate(S / 2, S / 2); KINDS[item.kind][0](ctx, item.v * 7919 + 13, item.s); }
