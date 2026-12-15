@@ -74,6 +74,12 @@ add('High cloud, northern range', 'HighCloud', 'Block', -2000, 1100+600, -14000,
 # The Neck (low land between seas)
 lo, med, hi = stats(-1966, 16589, 900)
 add('The Neck', 'Marsh', 'Ball', -1966, med, 16589, 1800*S, 400, 1800*S, When='Dawn', FeatherIn=200)
+# Forests (world studs from the map thread: centre X, Z and radius). Teal "Forest" look all day,
+# above the river zones (Priority 1) so a grove by the water keeps its own mist.
+FORESTS = [("Pilot forest grove", -4700, 2250, 330)]
+for name, wx, wz, r in FORESTS:
+    lo, med, hi = stats(wx/S, wz/S, r/S)
+    add(name, 'Forest', 'Ball', wx/S, med + 40, wz/S, 2*r, (hi - lo) + 160, 2*r, Strength=0.85, FeatherIn=90, Priority=1)
 
 KEYS = ["name", "FogLook", "shape", "x", "y", "z", "sx", "sy", "sz", "rot", "When", "Strength", "FeatherIn", "FeatherOut", "Priority"]
 def lua(v):
