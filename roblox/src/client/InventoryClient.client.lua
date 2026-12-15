@@ -612,7 +612,14 @@ local function setOpen(open)
 	end
 end
 
-dim.Activated:Connect(function() setOpen(false) end)
+local droppedAt = 0 -- [ElysiumLoot] when an item was last dragged out and dropped
+dim.Activated:Connect(function()
+	-- deferred: the drag's own mouse-up runs first and marks a drop
+	task.defer(function()
+		if os.clock() - droppedAt < 0.5 then return end
+		setOpen(false)
+	end)
+end)
 
 ---------------------------------------------------------------------------
 -- Slot input: hover, click, right-click, drag and drop
@@ -741,7 +748,10 @@ UserInputService.InputEnded:Connect(function(input)
 		-- [ElysiumLoot] let go outside the inventory panel: drop it on the ground
 		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
 		local inside = m.X >= p.X and m.X <= p.X + s.X and m.Y >= p.Y and m.Y <= p.Y + s.Y
-		if not inside then remote:FireServer("Drop", d.from.container, d.from.index) end
+		if not inside then
+			droppedAt = os.clock()
+			remote:FireServer("Drop", d.from.container, d.from.index)
+		end
 	end
 end)
 

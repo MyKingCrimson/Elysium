@@ -1,6 +1,5 @@
 -- Elysium: loot bags installer (dropped items and death pouches as bags on the ground).
 -- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.
-local MARKER = "[ElysiumLoot]"
 local report = {}
 local function log(s) table.insert(report, s) print("[LootInstall] " .. s) end
 local function find(path)
@@ -34,8 +33,11 @@ local LootConfig = {
 	Seconds = { Drop = 300, Admin = 300 },
 	-- most item stacks in one bag; a drop next to your own full bag starts a new one
 	MaxEntries = 24,
+	-- most bags one player may have lying about from drops (death pouches do not count);
+	-- past it a drop is refused, so nobody can push other people's bags out
+	MaxOwnBags = 12,
 	-- most bags in the server at once; past it the oldest bag goes first
-	MaxBags = 150,
+	MaxBags = 300,
 	-- a drop within this many studs of your own recent bag goes into that bag
 	MergeRadius = 6,
 	-- drop and take requests per player: at most Burst at once, refilled at PerSecond
@@ -302,26 +304,43 @@ local function oldestBag(): Bag?
 	return oldest
 end
 
+local function bagsOf(userId: number): number
+	local n = 0
+	for _, b in pairs(bags) do
+		if b.kind == "Drop" and b.ownerId == userId then n += 1 end
+	end
+	return n
+end
+
+-- Builds and shows the bag, and registers it only as the very last step, so a
+-- failure part-way leaves no bag that could hold an item twice.
 local function newBag(cf: CFrame, items: { Slot }, ownerName: string, kind: string, ownerId: number?): Bag
 	while bagCount >= CFG.MaxBags do
 		local o = oldestBag()
 		if not o then break end
 		removeBag(o)
 	end
-	nextId += 1
+	local id = nextId + 1
 	local model = template:Clone()
-	model:PivotTo(cf)
-	model:SetAttribute(CFG.BagAttribute, nextId)
-	model:SetAttribute("Kind", kind)
-	if kind == "Death" then
-		for _, name in ipairs({ "Sack", "Neck", "Tuft" }) do
-			local p = model:FindFirstChild(name)
-			if p and p:IsA("BasePart") then p.Color = CFG.Look.DeathSack end
+	local ok, err = pcall(function()
+		model:PivotTo(cf)
+		model:SetAttribute(CFG.BagAttribute, id)
+		model:SetAttribute("Kind", kind)
+		if kind == "Death" then
+			for _, name in ipairs({ "Sack", "Neck", "Tuft" }) do
+				local p = model:FindFirstChild(name)
+				if p and p:IsA("BasePart") then p.Color = CFG.Look.DeathSack end
+			end
 		end
+		CollectionService:AddTag(model, CFG.Tag)
+	end)
+	if not ok then
+		model:Destroy()
+		error(err)
 	end
 	local now = os.clock()
 	local bag: Bag = {
-		id = nextId,
+		id = id,
 		items = items,
 		model = model,
 		ownerId = ownerId,
@@ -331,11 +350,11 @@ local function newBag(cf: CFrame, items: { Slot }, ownerName: string, kind: stri
 		expires = now + (kind == "Death" and ITEMS.DeathLoss.PouchSeconds or CFG.Seconds[kind] or CFG.Seconds.Drop),
 		viewers = {},
 	}
-	bags[bag.id] = bag
-	bagCount += 1
 	refreshLabel(bag)
-	CollectionService:AddTag(model, CFG.Tag)
 	model.Parent = folder
+	nextId = id
+	bags[id] = bag
+	bagCount += 1
 	return bag
 end
 
@@ -388,24 +407,33 @@ function LootService.drop(player: Player, list, index: number, count: number?): 
 	local at = root.Position + look * CFG.DropAhead
 	local entry: Slot = { id = s.id, count = n, dur = s.dur }
 
-	-- take it out of the pack first, then put it in a bag; if the bag cannot be
-	-- made, put it straight back, so an error never deletes or doubles the item
+	-- a drop next to your own bag joins it: a plain table insert that cannot fail
+	-- part-way, so the item is never in the bag and the pack at once
+	local bag = ownBagNear(player, at)
+	if bag then
+		if n >= s.count then list[index] = false else s.count -= n end
+		table.insert(bag.items, entry)
+		bag.expires = os.clock() + CFG.Seconds.Drop
+		local shown, err = pcall(changed, bag)
+		if not shown then warn("LootService: bag display failed:", err) end
+		return true, nil
+	end
+	if bagsOf(player.UserId) >= CFG.MaxOwnBags then
+		return false, "You have left too many bags lying about."
+	end
+	-- a new bag: take it out of the pack, then make the bag; if that fails the
+	-- item goes straight back, and the bag was never registered
 	if n >= s.count then list[index] = false else s.count -= n end
-	local ok, err = pcall(function()
-		local bag = ownBagNear(player, at)
-		if bag then
-			table.insert(bag.items, entry)
-			bag.expires = os.clock() + CFG.Seconds.Drop
-			changed(bag)
-		else
-			local name = player:GetAttribute("CharacterName") or player.DisplayName
-			newBag(groundAt(at, { char }), { entry }, tostring(name), "Drop", player.UserId)
-		end
-	end)
+	local name = player:GetAttribute("CharacterName") or player.DisplayName
+	local ok, err = pcall(newBag, groundAt(at, { char }), { entry }, tostring(name), "Drop", player.UserId)
 	if not ok then
 		warn("LootService: drop failed, item returned:", err)
 		local back = list[index]
-		if back and back.id == entry.id then back.count += n else list[index] = { id = entry.id, count = n, dur = entry.dur } end
+		if back and back.id == entry.id and back.dur == nil and entry.dur == nil then
+			back.count += n
+		else
+			list[index] = { id = entry.id, count = n, dur = entry.dur }
+		end
 		return false, "Could not drop that."
 	end
 	return true, nil
@@ -887,7 +915,21 @@ end)]=] }, { [=[
 		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
 		local inside = m.X >= p.X and m.X <= p.X + s.X and m.Y >= p.Y and m.Y <= p.Y + s.Y
 		if not inside then remote:FireServer("Drop", d.from.container, d.from.index) end
-	end]=] } } })
+	end]=] }, { [=[
+dim.Activated:Connect(function() setOpen(false) end)]=], [=[
+local droppedAt = 0 -- [ElysiumLoot] when an item was last dragged out and dropped
+dim.Activated:Connect(function()
+	-- deferred: the drag's own mouse-up runs first and marks a drop
+	task.defer(function()
+		if os.clock() - droppedAt < 0.5 then return end
+		setOpen(false)
+	end)
+end)]=] }, { [=[
+		if not inside then remote:FireServer("Drop", d.from.container, d.from.index) end]=], [=[
+		if not inside then
+			droppedAt = os.clock()
+			remote:FireServer("Drop", d.from.container, d.from.index)
+		end]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
 local lastCall = {}
 local function invoke(player, action, a, b)]=], [=[
@@ -915,17 +957,23 @@ for _, p in ipairs(PATCHES) do
 	local s = find(p.path)
 	assert(s and s:IsA("LuaSourceContainer"), "missing script " .. p.path)
 	local src = s.Source:gsub("\r\n", "\n")
-	if string.find(src, MARKER, 1, true) then
-		log("already patched: " .. p.path)
-	else
-		for i, h in ipairs(p.hunks) do
-			local a, r = h[1]:sub(1, -1), h[2]
+	-- each hunk on its own: one already in place is skipped, so a newer
+	-- installer adds only what is missing
+	local applied = 0
+	for i, h in ipairs(p.hunks) do
+		local a, r = h[1], h[2]
+		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
+			applied += 1
 		end
-		table.insert(planned, { script = s, source = src, path = p.path })
+	end
+	if applied > 0 then
+		table.insert(planned, { script = s, source = src, path = p.path, hunks = applied })
+	else
+		log("already patched: " .. p.path)
 	end
 end
 -- 2. back up what will change
@@ -959,7 +1007,7 @@ end
 -- 4. patches
 for _, p in ipairs(planned) do
 	p.script.Source = p.source
-	log(("patched %s (%d chars)"):format(p.path, #p.source))
+	log(("patched %s: %d hunks (%d chars)"):format(p.path, p.hunks, #p.source))
 end
 local rv = ServerStorage:FindFirstChild("LootInstallReport") or Instance.new("StringValue")
 rv.Name = "LootInstallReport"

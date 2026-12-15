@@ -17,9 +17,8 @@ def dry(folder):
     ok = True
     for path, ps in PATCHES:
         src = open(os.path.join(folder, path + '.lua'), encoding='utf-8').read().replace('\r\n', '\n')
-        if MARKER in src:
-            print('already patched', path); continue
         for a, r in ps:
+            if r in src: continue
             n = src.count(a)
             if n != 1: print('ANCHOR', n, path, a[:60].replace('\n', ' ')); ok = False
             src = src.replace(a, r)
@@ -28,8 +27,7 @@ def dry(folder):
 def build():
     out = ['-- Elysium: loot bags installer (dropped items and death pouches as bags on the ground).',
            '-- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.',
-           'local MARKER = "[ElysiumLoot]"',
-           'local report = {}',
+                      'local report = {}',
            'local function log(s) table.insert(report, s) print("[LootInstall] " .. s) end',
            'local function find(path)',
            '\tlocal node = game',
@@ -52,17 +50,23 @@ for _, p in ipairs(PATCHES) do
 	local s = find(p.path)
 	assert(s and s:IsA("LuaSourceContainer"), "missing script " .. p.path)
 	local src = s.Source:gsub("\r\n", "\n")
-	if string.find(src, MARKER, 1, true) then
-		log("already patched: " .. p.path)
-	else
-		for i, h in ipairs(p.hunks) do
-			local a, r = h[1]:sub(1, -1), h[2]
+	-- each hunk on its own: one already in place is skipped, so a newer
+	-- installer adds only what is missing
+	local applied = 0
+	for i, h in ipairs(p.hunks) do
+		local a, r = h[1], h[2]
+		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
+			applied += 1
 		end
-		table.insert(planned, { script = s, source = src, path = p.path })
+	end
+	if applied > 0 then
+		table.insert(planned, { script = s, source = src, path = p.path, hunks = applied })
+	else
+		log("already patched: " .. p.path)
 	end
 end
 -- 2. back up what will change
@@ -96,7 +100,7 @@ end
 -- 4. patches
 for _, p in ipairs(planned) do
 	p.script.Source = p.source
-	log(("patched %s (%d chars)"):format(p.path, #p.source))
+	log(("patched %s: %d hunks (%d chars)"):format(p.path, p.hunks, #p.source))
 end
 local rv = ServerStorage:FindFirstChild("LootInstallReport") or Instance.new("StringValue")
 rv.Name = "LootInstallReport"

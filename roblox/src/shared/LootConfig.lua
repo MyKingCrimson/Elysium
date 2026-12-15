@@ -19,8 +19,11 @@ local LootConfig = {
 	Seconds = { Drop = 300, Admin = 300 },
 	-- most item stacks in one bag; a drop next to your own full bag starts a new one
 	MaxEntries = 24,
+	-- most bags one player may have lying about from drops (death pouches do not count);
+	-- past it a drop is refused, so nobody can push other people's bags out
+	MaxOwnBags = 12,
 	-- most bags in the server at once; past it the oldest bag goes first
-	MaxBags = 150,
+	MaxBags = 300,
 	-- a drop within this many studs of your own recent bag goes into that bag
 	MergeRadius = 6,
 	-- drop and take requests per player: at most Burst at once, refilled at PerSecond

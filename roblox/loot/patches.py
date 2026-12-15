@@ -109,6 +109,25 @@ end)"""),
 	end"""),
 ]
 
+# v2 (Dec 15): letting go of a dragged item over the world dropped it, and the
+# same click closed the inventory. The close waits a moment and skips a drop.
+INVENTORY_CLIENT += [
+("""dim.Activated:Connect(function() setOpen(false) end)""",
+"""local droppedAt = 0 -- [ElysiumLoot] when an item was last dragged out and dropped
+dim.Activated:Connect(function()
+	-- deferred: the drag's own mouse-up runs first and marks a drop
+	task.defer(function()
+		if os.clock() - droppedAt < 0.5 then return end
+		setOpen(false)
+	end)
+end)"""),
+("""		if not inside then remote:FireServer("Drop", d.from.container, d.from.index) end""",
+"""		if not inside then
+			droppedAt = os.clock()
+			remote:FireServer("Drop", d.from.container, d.from.index)
+		end"""),
+]
+
 ADMIN_SERVER = [
 ("""local lastCall = {}
 local function invoke(player, action, a, b)""",

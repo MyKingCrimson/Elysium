@@ -232,26 +232,43 @@ local function oldestBag(): Bag?
 	return oldest
 end
 
+local function bagsOf(userId: number): number
+	local n = 0
+	for _, b in pairs(bags) do
+		if b.kind == "Drop" and b.ownerId == userId then n += 1 end
+	end
+	return n
+end
+
+-- Builds and shows the bag, and registers it only as the very last step, so a
+-- failure part-way leaves no bag that could hold an item twice.
 local function newBag(cf: CFrame, items: { Slot }, ownerName: string, kind: string, ownerId: number?): Bag
 	while bagCount >= CFG.MaxBags do
 		local o = oldestBag()
 		if not o then break end
 		removeBag(o)
 	end
-	nextId += 1
+	local id = nextId + 1
 	local model = template:Clone()
-	model:PivotTo(cf)
-	model:SetAttribute(CFG.BagAttribute, nextId)
-	model:SetAttribute("Kind", kind)
-	if kind == "Death" then
-		for _, name in ipairs({ "Sack", "Neck", "Tuft" }) do
-			local p = model:FindFirstChild(name)
-			if p and p:IsA("BasePart") then p.Color = CFG.Look.DeathSack end
+	local ok, err = pcall(function()
+		model:PivotTo(cf)
+		model:SetAttribute(CFG.BagAttribute, id)
+		model:SetAttribute("Kind", kind)
+		if kind == "Death" then
+			for _, name in ipairs({ "Sack", "Neck", "Tuft" }) do
+				local p = model:FindFirstChild(name)
+				if p and p:IsA("BasePart") then p.Color = CFG.Look.DeathSack end
+			end
 		end
+		CollectionService:AddTag(model, CFG.Tag)
+	end)
+	if not ok then
+		model:Destroy()
+		error(err)
 	end
 	local now = os.clock()
 	local bag: Bag = {
-		id = nextId,
+		id = id,
 		items = items,
 		model = model,
 		ownerId = ownerId,
@@ -261,11 +278,11 @@ local function newBag(cf: CFrame, items: { Slot }, ownerName: string, kind: stri
 		expires = now + (kind == "Death" and ITEMS.DeathLoss.PouchSeconds or CFG.Seconds[kind] or CFG.Seconds.Drop),
 		viewers = {},
 	}
-	bags[bag.id] = bag
-	bagCount += 1
 	refreshLabel(bag)
-	CollectionService:AddTag(model, CFG.Tag)
 	model.Parent = folder
+	nextId = id
+	bags[id] = bag
+	bagCount += 1
 	return bag
 end
 
@@ -318,24 +335,33 @@ function LootService.drop(player: Player, list, index: number, count: number?): 
 	local at = root.Position + look * CFG.DropAhead
 	local entry: Slot = { id = s.id, count = n, dur = s.dur }
 
-	-- take it out of the pack first, then put it in a bag; if the bag cannot be
-	-- made, put it straight back, so an error never deletes or doubles the item
+	-- a drop next to your own bag joins it: a plain table insert that cannot fail
+	-- part-way, so the item is never in the bag and the pack at once
+	local bag = ownBagNear(player, at)
+	if bag then
+		if n >= s.count then list[index] = false else s.count -= n end
+		table.insert(bag.items, entry)
+		bag.expires = os.clock() + CFG.Seconds.Drop
+		local shown, err = pcall(changed, bag)
+		if not shown then warn("LootService: bag display failed:", err) end
+		return true, nil
+	end
+	if bagsOf(player.UserId) >= CFG.MaxOwnBags then
+		return false, "You have left too many bags lying about."
+	end
+	-- a new bag: take it out of the pack, then make the bag; if that fails the
+	-- item goes straight back, and the bag was never registered
 	if n >= s.count then list[index] = false else s.count -= n end
-	local ok, err = pcall(function()
-		local bag = ownBagNear(player, at)
-		if bag then
-			table.insert(bag.items, entry)
-			bag.expires = os.clock() + CFG.Seconds.Drop
-			changed(bag)
-		else
-			local name = player:GetAttribute("CharacterName") or player.DisplayName
-			newBag(groundAt(at, { char }), { entry }, tostring(name), "Drop", player.UserId)
-		end
-	end)
+	local name = player:GetAttribute("CharacterName") or player.DisplayName
+	local ok, err = pcall(newBag, groundAt(at, { char }), { entry }, tostring(name), "Drop", player.UserId)
 	if not ok then
 		warn("LootService: drop failed, item returned:", err)
 		local back = list[index]
-		if back and back.id == entry.id then back.count += n else list[index] = { id = entry.id, count = n, dur = entry.dur } end
+		if back and back.id == entry.id and back.dur == nil and entry.dur == nil then
+			back.count += n
+		else
+			list[index] = { id = entry.id, count = n, dur = entry.dur }
+		end
 		return false, "Could not drop that."
 	end
 	return true, nil
