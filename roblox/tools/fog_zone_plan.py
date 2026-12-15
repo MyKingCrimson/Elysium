@@ -1,9 +1,9 @@
 """Fog zones for the remade world, as data: writes roblox/src/shared/FogZoneData.lua.
 
 Usage: python3 roblox/tools/fog_zone_plan.py <heightplan.json from the map remake>
-Feature positions (rivers, basins, Kairos, the Neck) are the map remake's own, in OLD map
-coordinates (heightplan.js); the built world is that times S = 0.8 in X and Z, heights
-unchanged. River zones are boxes along each river, cut every ~600 studs, from 40 studs under
+River courses and water levels come from heightplan.json (world studs). Other features
+(basins, biomes in biomes.json, Kairos, the Neck) are the map remake's own, in OLD map
+coordinates (heightplan.js); the built world is that times S = 0.8 in X and Z, heights unchanged. River zones are boxes along each river, cut every ~600 studs, from 40 studs under
 the water up to about half the gorge wall, so the valley floor fogs at dawn and the rim does not.
 """
 import json, math, pathlib, sys
@@ -22,46 +22,48 @@ def stats(ox, oz, r):
 zones = []
 def add(name, look, shape, ox, cy, oz, sx, sy, sz, rot=0, **a):
     zones.append(dict(name=name, look=look, shape=shape, x=round(ox*S), y=round(cy), z=round(oz*S), sx=round(sx), sy=round(sy), sz=round(sz), rot=round(rot), **a))
-RIVERS = [
-  ('River of Wine', 330, 230, [[-5200, 8500], [-6300, 5600], [-7300, 3300], [-7766, 2200], [-8700, 1300], [-10600, 600], [-12700, 150]]),
-  ('Colum Falls River', 300, 200, [[1671, -8479], [1750, -7300], [1300, -6300], [900, -5500]]),
-  ('Hearthholm ravine', 220, 150, [[-1500, 4600], [-2500, 3300], [-2900, 2500], [-2200, 600], [-900, 300], [1100, 900]]),
-  ('Astorre meltwater', 260, 180, [[-7600, -9600], [-7900, -7000], [-9800, -5600], [-11900, -5200]]),
-  ('Arrendell stream', 240, 120, [[-900, 11800], [600, 9400], [1944, 8054], [3300, 6900]]),
-]
-for name, w, wall, pts in RIVERS:
-    n = 0
-    for k in range(len(pts)-1):
-        (ax, az), (bx, bz) = pts[k], pts[k+1]
-        seg = math.hypot(bx-ax, bz-az)
-        parts = max(1, math.ceil(seg*S/600))
-        ang = math.degrees(math.atan2(-(bz-az), bx-ax))
-        for p in range(parts):
-            t0, t1 = p/parts, (p+1)/parts
-            px0, pz0 = ax+(bx-ax)*t0, az+(bz-az)*t0
-            px1, pz1 = ax+(bx-ax)*t1, az+(bz-az)*t1
-            mx, mz = (px0+px1)/2, (pz0+pz1)/2
-            samples = [ (px0+(px1-px0)*t, pz0+(pz1-pz0)*t) for t in (0,0.25,0.5,0.75,1) ]
-            wl = [water(x,z) for x,z in samples]; wl=[v for v in wl if v is not None]
-            gl = [ground(x,z) for x,z in samples]
-            lo = min(wl) if wl else min(gl)
-            hi = max(wl) if wl else min(gl)
-            bot = lo - 40
-            top = hi + wall*0.55
-            n += 1
-            add(f'{name} {n}', 'River', 'Block', mx, (top+bot)/2, mz, seg*S/parts + 120, top-bot, 2*w*S + 160, ang, When='Dawn', FeatherIn=60)
-# basins and lowland valleys
+# gorge width (half, old studs) and wall height per river, from heightplan.js RIVERS;
+# the courses and water levels themselves come from heightplan.json "rivers" (world studs)
+GORGE = {"River of Wine": (330, 230), "Colum Falls River": (300, 200), "Hearthholm ravine": (190, 270),
+         "Astorre meltwater": (260, 180), "Arrendell stream": (240, 120)}
+BRANCH = (100, 60)  # side channels and leats: narrow, low banks
+PIECE = 600  # studs of river per zone
+for r in D["rivers"]:
+    name = r["name"]
+    w, wall = next((v for k, v in GORGE.items() if name.startswith(k)), BRANCH)
+    pts = r["pts"]
+    # walk the polyline, cutting a zone every PIECE studs
+    run, start, n = 0.0, 0, 0
+    for k in range(1, len(pts)):
+        run += math.hypot(pts[k][0] - pts[k-1][0], pts[k][1] - pts[k-1][1])
+        if run < PIECE and k < len(pts) - 1:
+            continue
+        seg = pts[start:k+1]
+        (ax, az, _), (bx, bz, _) = seg[0], seg[-1]
+        levels = [p[2] for p in seg]
+        lo, hi = min(levels), max(levels)
+        length = max(math.hypot(bx - ax, bz - az), 1)
+        ang = math.degrees(math.atan2(-(bz - az), bx - ax))
+        bot, top = lo - 40, hi + wall * 0.55
+        n += 1
+        add(f"{name} {n}", "River", "Block", (ax + bx) / 2 / S, (top + bot) / 2, (az + bz) / 2 / S,
+            length + 120, top - bot, 2 * w * S + 160, ang, When="Dawn", FeatherIn=60)
+        run, start = 0.0, k
+
+# basins and lowland valleys (old coords, heightplan.js BASINS and the Vessina open valley)
 for name, ox, oz, r, look, when, strength in [
-    ('Arrendell jungle valley', 1944, 8054, 1700, 'Jungle', 'Always', 1),
-    ('Hearthholm green', -3637, 2396, 700, 'Valley', 'Dawn', 0.7),
-    ('Vessina open valley', -7766, 2064, 1500, 'River', 'Dawn', 1)]:
+    ("Arrendell jungle valley", 1944, 8054, 1700, "Jungle", "Always", 1),
+    ("Vessina open valley", -7766, 2064, 1500, "River", "Dawn", 1)]:
     lo, med, hi = stats(ox, oz, r)
-    add(name, look, 'Ball', ox, med, oz, 2*r*S, 500, 2*r*S, When=when, Strength=strength, FeatherIn=round(r*S*0.35))  # a low, wide ellipsoid
-# Sunless Wastes and the ash lands
-lo, med, hi = stats(9000, 11500, 2500)
-add('Sunless Wastes (ash roof)', 'AshRoof', 'Block', 9800, med+300, 11800, 8000*S, 1400, 5600*S, FeatherIn=500, FeatherOut=200)
+    add(name, look, "Ball", ox, med, oz, 2*r*S, 500, 2*r*S, When=when, Strength=strength, FeatherIn=round(r*S*0.35))  # a low, wide ellipsoid
+# biomes (biomes.json, old coords): the Sunless Wastes under the ash roof, the Kairos marsh
+lo, med, hi = stats(8200, 12200, 3000)
+add("Sunless Wastes (ash roof)", "AshRoof", "Ball", 8200, med + 200, 12200, 2*4600*S, 1600, 2*4600*S, FeatherIn=500, FeatherOut=200)
+lo, med, hi = stats(14942, 10027, 3000)
+add("Kairos marsh", "Marsh", "Ball", 14942, max(med, 0), 10027, 2*3000*S, 500, 2*3000*S, When="Dawn", FeatherIn=300)
+# the volcanic ash lands (the ground builder's ash rule: new x > 600, z < -8600)
 lo, med, hi = stats(4000, -12500, 2500)
-add('Volcanic ash lands', 'Ashfall', 'Block', 5600, med+300, -13300, 10000*S, 2200, 6000*S, FeatherIn=400)
+add("Volcanic ash lands", "Ashfall", "Block", 5600, med+300, -13300, 10000*S, 2200, 6000*S, FeatherIn=400)
 # Kairos: a ring of fog round a clear city
 lo, med, hi = stats(14942, 10027, 1100)
 med = 150  # the obsidian shelf top (PLATEAUS)
