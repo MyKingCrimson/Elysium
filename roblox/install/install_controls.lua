@@ -14,7 +14,7 @@ local PATCHES = {}
 table.insert(NEW, { path = 'ReplicatedStorage.ControlsData', class = 'ModuleScript', source = [=[
 -- Purpose: the one list of every control in the game, for the controls sheet (F1), the HUD hints and the pause menu.
 -- Dependencies: Parkour, TraverseData, SpellData, Skills.SkillConfig (their key fields are read, not copied), UserInputService.
--- Public: ControlsData.Groups, .label(bind), .keys(entry, mode), .hud(), .rows(mode), .SheetKey.
+-- Public: ControlsData.Groups, .label(bind), .keys(entry, mode), .hud(), .rows(mode), .SheetKey, .SheetLetter.
 
 -- A keyboard bind is one of:
 --   an Enum.KeyCode  a key by POSITION (Roblox key codes follow QWERTY positions); shown
@@ -60,7 +60,9 @@ local function spellKey(id: string): any
 end
 
 local ControlsData = {}
+-- L by its printed letter, and F1 (Studio keeps F1 for its own help while testing)
 ControlsData.SheetKey = K.F1
+ControlsData.SheetLetter = "L"
 
 local NAMES = {
 	[K.Space] = "Space", [K.LeftControl] = "Ctrl", [K.LeftShift] = "Shift", [K.Escape] = "Esc",
@@ -91,7 +93,7 @@ ControlsData.Groups = {
 		name = "Moving",
 		{ text = "Move", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
 		{ text = "Jump; again in the air for an air dash", kb = { K.Space }, pad = { K.ButtonA } },
-		{ text = "Sprint (or tap forward twice)", kb = { K.LeftControl }, pad = { K.ButtonL3 }, hud = true },
+		{ text = "Sprint (or tap forward twice)", kb = { K.LeftControl }, pad = { K.ButtonL3 }, hud = "Sprint" },
 		{ text = "Slide while running", kb = { SLIDE }, pad = { K.ButtonB } },
 		{ text = "Vault: sprint at a low edge", kb = { "Sprint" }, pad = { "Sprint" } },
 		{ text = "Wall run or climb: run along or into a wall; jump kicks off", kb = { "Run" }, pad = { "Run" } },
@@ -104,7 +106,7 @@ ControlsData.Groups = {
 		{ text = "Block; tap just before a hit to parry", kb = { K.F }, pad = { K.ButtonL1 }, hud = "Block · Parry" },
 		{ text = "Dash in the direction you move", kb = { K.Q }, pad = { K.ButtonB }, hud = "Dash" },
 		{ text = "Weapon skill", kb = { K.T } },
-		{ text = "Hotbar; the held weapon's key again holsters", kb = { K.One, "–", K.Nine }, pad = { K.DPadLeft, K.DPadRight } },
+		{ text = "Hotbar; the held weapon's key again holsters", kb = { "1–9" }, pad = { K.DPadLeft, K.DPadRight } },
 	},
 	{
 		name = "Magic",
@@ -141,7 +143,7 @@ ControlsData.Groups = {
 		{ text = "Fighting styles", kb = { "=K" } },
 		{ text = "Skills", kb = { "=J" } },
 		{ text = "Menu", kb = { "=M" }, pad = { K.DPadDown }, hud = true },
-		{ text = "This list of controls", kb = { K.F1 }, hud = "Controls" },
+		{ text = "This list of controls", kb = { "=L", K.F1 }, hud = "Controls" },
 		{ text = "Show or hide these hints", kb = { K.H }, hud = "Hide hints" },
 	},
 }
@@ -185,7 +187,7 @@ return ControlsData
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.ControlsSheet', class = 'LocalScript', source = [=[
 -- Purpose: the controls sheet: a small panel (F1) listing everything you can do, with the keys printed on your own keyboard.
 -- Dependencies: ElysiumUI (design system), ControlsData (the one list of controls).
--- Public: none. F1 shows or hides it; Esc closes it. It does not block play, so it can stay open while you try things.
+-- Public: none. L or F1 shows or hides it; Esc closes it. It does not block play, so it can stay open while you try things.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -194,7 +196,7 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local CONTROLS = require(ReplicatedStorage:WaitForChild("ControlsData"))
 local C = UI.Color
 
-local COLUMN_W = 330
+local COLUMN_W = 400
 local KEYS_W = 118
 local ROW_H = 22
 -- which groups stand in which column (by name, in ControlsData order otherwise)
@@ -230,7 +232,7 @@ local function column(order: number): Frame
 end
 local cols = { column(1), column(2) }
 
-UI.text("Caption", "F1 hides this list · Esc closes it", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 18), TextColor3 = C.InkFaint, Parent = panel })
+UI.text("Caption", "L or F1 hides this list · Esc closes it", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 18), TextColor3 = C.InkFaint, Parent = panel })
 
 local function row(parent: Frame, order: number, caps: { string }, text: string)
 	local r = UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW_H), Parent = parent })
@@ -294,7 +296,7 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if UserInputService:GetFocusedTextBox() then return end
-	if input.KeyCode == CONTROLS.SheetKey then
+	if input.KeyCode == CONTROLS.SheetKey or (not processed and UI.keyIs(input, CONTROLS.SheetLetter)) then
 		setOpen(not open)
 	elseif open and input.KeyCode == Enum.KeyCode.Escape then
 		setOpen(false)

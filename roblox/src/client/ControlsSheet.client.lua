@@ -1,6 +1,6 @@
 -- Purpose: the controls sheet: a small panel (F1) listing everything you can do, with the keys printed on your own keyboard.
 -- Dependencies: ElysiumUI (design system), ControlsData (the one list of controls).
--- Public: none. F1 shows or hides it; Esc closes it. It does not block play, so it can stay open while you try things.
+-- Public: none. L or F1 shows or hides it; Esc closes it. It does not block play, so it can stay open while you try things.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +9,7 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local CONTROLS = require(ReplicatedStorage:WaitForChild("ControlsData"))
 local C = UI.Color
 
-local COLUMN_W = 330
+local COLUMN_W = 400
 local KEYS_W = 118
 local ROW_H = 22
 -- which groups stand in which column (by name, in ControlsData order otherwise)
@@ -45,7 +45,7 @@ local function column(order: number): Frame
 end
 local cols = { column(1), column(2) }
 
-UI.text("Caption", "F1 hides this list · Esc closes it", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 18), TextColor3 = C.InkFaint, Parent = panel })
+UI.text("Caption", "L or F1 hides this list · Esc closes it", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 18), TextColor3 = C.InkFaint, Parent = panel })
 
 local function row(parent: Frame, order: number, caps: { string }, text: string)
 	local r = UI.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW_H), Parent = parent })
@@ -109,7 +109,7 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if UserInputService:GetFocusedTextBox() then return end
-	if input.KeyCode == CONTROLS.SheetKey then
+	if input.KeyCode == CONTROLS.SheetKey or (not processed and UI.keyIs(input, CONTROLS.SheetLetter)) then
 		setOpen(not open)
 	elseif open and input.KeyCode == Enum.KeyCode.Escape then
 		setOpen(false)
