@@ -2137,37 +2137,6 @@ local queue = nil
 		boxes = st.boxes or {}
 		queue = st.queue
 ]==========] },
-	{ [==========[local actionNote = UI.text("Small", "", { Position = UDim2.fromOffset(0, 530), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextColor3 = UI.Color.Danger, Parent = right })
-local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0, 580), Size = UDim2.new(1, 0, 0, 36), Visible = false, Parent = right })
-
--- BOTTOM: the bulk queue
-]==========], [==========[local actionNote = UI.text("Small", "", { Position = UDim2.fromOffset(0, 530), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, TextColor3 = UI.Color.Danger, Parent = right })
-local boxBtn = UI.button("Collection box", nil, { Position = UDim2.fromOffset(0, 580), Size = UDim2.new(1, 0, 0, 36), Visible = false, Parent = right })
--- practice: the same minigame at your difficulty, free (no materials, XP or item)
-local practiceBtn = UI.button("Practice (free)", nil, { Position = UDim2.fromOffset(0, 626), Size = UDim2.new(1, 0, 0, 34), Visible = false, Parent = right })
-
--- BOTTOM: the bulk queue
-]==========] },
-	{ [==========[		info.Text = "You haven't learned this recipe yet."
-		singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = false, false, false
-		matsTitle.Visible = false
-		return
-]==========], [==========[		info.Text = "You haven't learned this recipe yet."
-		singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = false, false, false
-		practiceBtn.Visible = false
-		matsTitle.Visible = false
-		return
-]==========] },
-	{ [==========[	matsTitle.Visible = true
-	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
-	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
-	if rec.bulkOnly then
-]==========], [==========[	matsTitle.Visible = true
-	singleBtn.Visible, bulkBtn.Visible, qtyRow.Visible = not rec.bulkOnly, true, true
-	practiceBtn.Visible = not rec.bulkOnly and rec.minigame == "rhythm"
-	-- bulk-only recipes: one full-width Craft button (queue of the chosen quantity)
-	if rec.bulkOnly then
-]==========] },
 	{ [==========[			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
 			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
 	end
@@ -2180,23 +2149,11 @@ local practiceBtn = UI.button("Practice (free)", nil, { Position = UDim2.fromOff
 	end
 	-- gem sockets (rings and amulets)
 ]==========] },
-	{ [==========[	local reduce = UI.Settings.ReduceFlashing
-	local d = def(res.id)
-	UI.text("Title", rec.minigame == "rhythm" and "Finished" or "Forged", { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 44), Parent = endScreen })
-	local lines = {}
-	table.insert(lines, ("Score  %d"):format(res.score or 0))
-]==========], [==========[	local reduce = UI.Settings.ReduceFlashing
-	local d = def(res.id)
-	UI.text("Title", res.practice and "Practice" or (rec.minigame == "rhythm" and "Finished" or "Forged"), { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 44), Parent = endScreen })
-	local lines = {}
-	table.insert(lines, ("Score  %d"):format(res.score or 0))
-]==========] },
-	{ [==========[		if res.counts then
-			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
+	{ [==========[			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
 		end
 	elseif res.parts then
-]==========], [==========[		if res.counts then
-			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
+		local p = res.parts
+]==========], [==========[			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
 		end
 		-- a timing tip from the hits' average error
 		if res.timing and (res.hits or 0) >= 3 then
@@ -2204,22 +2161,12 @@ local practiceBtn = UI.button("Practice (free)", nil, { Position = UDim2.fromOff
 			table.insert(lines, ms < 15 and "Timing: well centred on the beat"
 				or ("Timing: about %d ms %s on average, so press a touch %s"):format(ms, res.timing < 0 and "early" or "late", res.timing < 0 and "later" or "sooner"))
 		end
-		if res.best and not res.practice then
+		if res.best then
 			table.insert(lines, (res.score or 0) > (res.prevBest or 0) and (res.prevBest or 0) > 0 and ("New personal best (was %d)"):format(res.prevBest)
 				or ("Your best  %d"):format(res.best))
 		end
 	elseif res.parts then
-]==========] },
-	{ [==========[		local g = res.grade
-		local idx = g and table.find(G.Order, g) or 2
-		nameText.Text = (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
-		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
-		-- the grade reveal: the wedges count up one at a time, then the word
-]==========], [==========[		local g = res.grade
-		local idx = g and table.find(G.Order, g) or 2
-		nameText.Text = res.practice and "Practice run: nothing was used or made" or (d and d.name or res.id) .. ((res.count or 1) > 1 and (" ×" .. res.count) or "") .. ((res.boxed or 0) > 0 and " (in the collection box)" or "")
-		sound(R.Sounds.Reveal, 0.8 + idx * 0.12, 0.5)
-		-- the grade reveal: the wedges count up one at a time, then the word
+		local p = res.parts
 ]==========] },
 	{ [==========[	win.Visible = false
 	UI.setOverlay("CraftBook", false)
@@ -2253,39 +2200,6 @@ local practiceBtn = UI.button("Practice (free)", nil, { Position = UDim2.fromOff
 		if res.best then book.best[rec.id] = res.best end
 		reveal(res, rec)
 	else
-]==========] },
-	{ [==========[	end
-end
-singleBtn.Activated:Connect(function() task.spawn(singleCraft) end)
-bulkBtn.Activated:Connect(bulkCraft)
-]==========], [==========[	end
-end
--- a practice run: built and scored here only; the server is never asked, so it
--- can't give anything, and it costs nothing
-local function practice()
-	local rec, gem = sel.recipe, sel.gem
-	if busy or not rec or rec.minigame ~= "rhythm" then return end
-	busy = true
-	local part = station.part
-	win.Visible = false
-	UI.setOverlay("CraftBook", false)
-	local diff = Recipes.difficulty(rec, level(rec.skill), gem)
-	local map = RM.build(Random.new():NextInteger(1, 2 ^ 30), Recipes.rhythmParams(diff))
-	local inputs, stats = RhythmGame.play({
-		parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Practice · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
-		steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
-	})
-	local res = inputs and RM.score(map, (RM.clean(map, inputs)))
-	if res then
-		reveal({ practice = true, id = Recipes.previewId(rec, gem), score = math.floor(res.score + 0.5), accuracy = res.accuracy,
-			maxCombo = res.maxCombo, notes = res.notes, counts = res.counts, timing = stats and stats.meanErr, hits = stats and stats.hits }, rec)
-	end
-	busy = false
-	if part and station.part == part then openBook(part, station.kind) end
-end
-practiceBtn.Activated:Connect(function() task.spawn(practice) end)
-singleBtn.Activated:Connect(function() task.spawn(singleCraft) end)
-bulkBtn.Activated:Connect(bulkCraft)
 ]==========] }
 })
 print("[ElysiumRhythm] " .. table.concat(report, "; "))

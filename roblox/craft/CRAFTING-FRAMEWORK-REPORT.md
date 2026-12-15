@@ -179,7 +179,6 @@ Asked for: bigger, less awkward, fairer timing, more direction, and a learning c
 - Installer: `roblox/install/install_craft_rhythm.lua` (built by `build_rhythm.py`) rewrites only RecipeConfig, Recipes, RhythmMap and RhythmGame, so it does not undo the mining fix in PR 32.
 
 ## Minigame add-ons (Dec 15)
-- **Practice (free)** button under a rhythm recipe: the same minigame at your difficulty with a fresh map. It is built and scored on the client only; the server is never asked, so it uses no materials and gives no XP or item.
 - **Personal best** per recipe: the server keeps the best single-craft score in the book (`book.best`, saved with it). The book shows "Your best", the end screen shows the best or "New personal best (was N)".
 - **Timing tip** on the end screen: the average timing of your hits, e.g. "about 40 ms early on average, so press a touch later", or "well centred on the beat".
 - Installer `install_craft_rhythm.lua` patches CraftFramework, RecipeService and CraftBookClient in place by exact text (skips what is already in, reports DRIFT and leaves a script alone if its text was changed by someone else), so it does not overwrite live edits.
