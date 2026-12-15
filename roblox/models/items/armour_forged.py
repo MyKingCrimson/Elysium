@@ -387,14 +387,14 @@ def crimsonsteel_helm():
     top, breaths pierced down its sides; a thorned ridge over the crown."""
     parts = [helm_skull("Skull", CR), wall("Back", CR, 58, 302, -0.5, -0.02, R, 14), neck("Gorget", CRD, R + 0.04),
              wall("Visor", CR + "@Visor", -60, 60, -0.48, 0.2, R + 0.03, 10)]
-    snout = forge.lathe("Snout", CR + "@Visor", [(0.32, -0.02), (0.31, 0.04), (0.22, 0.14), (0.1, 0.25), (0.03, 0.3), (0, 0.31)], 8, squash=0.85)
+    snout = forge.lathe("Snout", CR + "@Visor", [(0.3, -0.02), (0.29, 0.04), (0.21, 0.16), (0.12, 0.3), (0.05, 0.4), (0, 0.42)], 8, squash=0.8)
     snout = forge.place(snout, at=(0, -(R + 0.0), -0.06), rot=(90, 0, 22.5))
     parts.append(snout)
     for s in (-1, 1):
         parts.append(kit.block(f"Sight{s}", BLACK + "@Visor", (s * 0.06, -(R + 0.1), 0.14), (s * 0.2, -(R + 0.04), 0.1), (0.014, 0.01), side=(0, 0, 1)))
         for i in range(3):
             parts.append(dome(f"Breath{s}{i}", BLACK + "@Visor", (s * (0.17 - i * 0.03), -(R + 0.1 + i * 0.05), -0.12 - i * 0.02), 0.016, "out" if s > 0 else "in", 0.006, 6))
-    parts.append(rib("Ridge", CRD + "@Visor", [(0, -(R + 0.02), 0.2), (0, -(R + 0.14), 0.13), (0, -(R + 0.29), -0.06)], out=(0, -0.4, 1)))
+    parts.append(rib("Ridge", CRD + "@Visor", [(0, -(R + 0.02), 0.2), (0, -(R + 0.18), 0.12), (0, -(R + 0.4), -0.05)], out=(0, -0.4, 1)))
     for k in range(5):  # a ridge of thorns over the crown
         parts += thorns(f"Thorn{k}", CRD, [(0, -0.3 + k * 0.16, 0.72 - abs(k - 2) * 0.03)], 0.05, (0, 0, 1))
     return parts + socket("Gem", CRD, (0, -(R + 0.035), 0.3), 0.035)
