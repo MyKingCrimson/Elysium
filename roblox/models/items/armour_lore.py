@@ -40,7 +40,7 @@ DRAPES = {
 }
 # The cowl of each hooded helm: (cloth family, hem trim or None).
 HOODS = {"WallPaladin": ("Cloth#E8E0C8", "Gold"), "Inquisitor": ("Cloth#22201E", "Cloth#6E1A1A"), "Viatic": ("Cloth#8A7458", "Brass"),
-         "Leviathan": ("Cloth#6A6E62", None), "StormWall": ("Cloth#3E4A50", "Copper#7AC0A8"), "Astorre": ("Cloth#5A4030", "Brass"),
+         "StormWall": ("Cloth#3E4A50", "Copper#7AC0A8"), "Astorre": ("Cloth#5A4030", "Brass"),
          "FellLegion": ("Cloth#1E2420", None), "Vessina": ("Cloth#3A0E16", "Gold"), "Arrendell": ("Cloth#4A5E34", None),
          "Aesir": ("Cloth#5A4A3A", "Gold"), "Gladiator": ("Cloth#7A221C", "Gold")}
 
@@ -798,14 +798,15 @@ for _style in SETS:
         _builder = globals().get(f"{_style.lower()}_{'pauldron_left' if _piece == 'PauldronL' else _piece.lower()}")
         if _builder:
             ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
-    _family, _trim = HOODS[_style]
-    ITEMS[_style + "HoodedHelm"], UNIT_OF[_style + "HoodedHelm"] = hooded(ITEMS[_style + "Helm"], _family, _trim), "Head"
+    if _style in HOODS:  # the Leviathan skull is a hood already
+        _family, _trim = HOODS[_style]
+        ITEMS[_style + "HoodedHelm"], UNIT_OF[_style + "HoodedHelm"] = hooded(ITEMS[_style + "Helm"], _family, _trim), "Head"
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
 _VISORS = {"WallPaladin": (0.12, -80), "Inquisitor": (-0.06, 24), "Vessina": (0.1, -60), "Astorre": (0.1, -75), "Aesir": (0.06, -60),
            "Gladiator": (0.16, -85), "StormWall": (0.12, -80), "Arrendell": (0.04, -70)}
 HINGES = {}
 for _style, (_pivot, _open) in _VISORS.items():
-    for _helm in (_style + "Helm", _style + "HoodedHelm"):
+    for _helm in (h for h in (_style + "Helm", _style + "HoodedHelm") if h in ITEMS):
         HINGES[_helm] = {"piece": "Visor", "pivot": (0, 0, _pivot), "axis": "X", "open": _open}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]

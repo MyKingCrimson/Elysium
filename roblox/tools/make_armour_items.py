@@ -78,7 +78,7 @@ def entries() -> str:
             lines.append(f"\t\tstats = {{ {stat_text} }},")
             lines.append(f"\t\tlook = {{ {look} }},")
             lines.append("\t},")
-        if style == "leather" and key in HIDES:
+        if key in HIDES:
             continue  # the beast heads are hoods already
         lines += hooded(key, f"Hooded {title} Helm", rarity, max(1, round(armor * 0.2)), max(0, round(poise * 0.2)), round(weight * 0.15, 1), glow, desc)
     for key, (title, armor, rarity) in FORGED.items():
@@ -86,7 +86,7 @@ def entries() -> str:
     return "\n".join(lines) + "\n"
 
 
-HIDES = {"Hare", "Deer", "Boar", "Wolf", "Bear", "AlphaWolf", "Moonmarked"}
+HIDES = {"Hare", "Deer", "Boar", "Wolf", "Bear", "AlphaWolf", "Moonmarked", "Leviathan"}  # their heads are hoods already
 
 
 def hooded(key: str, name: str, rarity: str, armor: int, poise: int, weight: float, glow: str | None, desc: str) -> list[str]:

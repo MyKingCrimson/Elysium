@@ -136,23 +136,31 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
 # ---------- hooded helms ----------
 # A cloth hood worn over a helm: a deep cowl over the crown and the back of the helm, open at the face,
 # its lower edge stopping on the shoulders. The helm's crest pieces named in HOOD_DROP are left off under it.
-HOOD_DROP = ("Comb", "Crest", "Plume", "Rod", "Fin", "Wing", "Horn", "Antler", "Beam", "Tine", "Ear", "Spike", "Knob", "Ridge", "Bristle", "Feather")
+HOOD_DROP = ("Comb", "Crest", "Plume", "Rod", "Fin", "Wing", "Horn", "Antler", "Beam", "Tine", "Ear", "Spike", "Knob", "Ridge", "Bristle", "Feather", "Halo")
+HOOD_OPEN = 42  # half the angle of the face opening, degrees: the helm's face stays visible
 
 
-def hood(family, trim=None, rise=0.16, r=R + 0.1, peak=True):
-    """A cowl wide enough to go over a helm (r) and a little higher than it (rise)."""
-    top = 0.78 + rise
-    parts = [forge.lathe("Cowl", family, [(r, -0.2), (r + 0.02, 0.2), (r * 0.98, 0.45), (r * 0.82, top - 0.14), (r * 0.5, top - 0.03), (0, top)], 16),
-             wall("CowlBack", family, 62, 298, -0.5, -0.18, r - 0.01, 14),
-             wall("CowlSideL", family, 34, 62, -0.5, -0.18, r + 0.01, 4), wall("CowlSideR", family, 298, 326, -0.5, -0.18, r + 0.01, 4)]
-    if peak:  # the hood's front edge folds forward over the brow in a soft point
-        parts.append(forge.sweep("Peak", family, [(-0.04, -0.015), (0.04, -0.015), (0.04, 0.015), (-0.04, 0.015)],
-                                 [(-0.42, -(r - 0.12), 0.2), (-0.2, -(r + 0.02), 0.5), (0, -(r + 0.07), top - 0.12), (0.2, -(r + 0.02), 0.5), (0.42, -(r - 0.12), 0.2)],
-                                 [(1, 1), (1.2, 1), (1.3, 1), (1.2, 1), (1, 1)], side=(0, 0, 1)))
-    if trim:
-        parts.append(forge.sweep("Hem", trim, [(-0.02, -0.01), (0.02, -0.01), (0.02, 0.01), (-0.02, 0.01)],
-                                 [(math.sin(math.radians(a)) * (r + 0.015), -math.cos(math.radians(a)) * (r + 0.015), 0.2 if abs(a) < 34 else -0.18)
-                                  for a in range(-34, 35, 17)], side=(0, 0, 1)))
+def hood(family, trim=None, rise=0.1, r=R + 0.1, peak=True):
+    """A cowl over a helm: a round crown, sides and back falling to the shoulders, and a face
+    opening in front (the helm's visor and sight show through), framed by a rolled edge."""
+    top = 0.8 + rise
+    a = HOOD_OPEN
+    crown = forge.lathe("Cowl", family, [(r, 0.4), (r * 0.99, 0.52), (r * 0.92, 0.66), (r * 0.78, top - 0.1), (r * 0.5, top - 0.02), (0, top)], 20)
+    parts = [crown,
+             wall("CowlBack", family, 90, 270, -0.5, 0.42, r, 14),
+             wall("CowlSideL", family, a, 90, -0.5, 0.42, r, 6, flare=[0.94, 0.96, 0.98, 1, 1, 1, 1]),
+             wall("CowlSideR", family, 270, 360 - a, -0.5, 0.42, r, 6, flare=[1, 1, 1, 1, 0.98, 0.96, 0.94]),
+             wall("CowlBrow", family, -a, a, 0.3, 0.44, r * 0.95, 8)]
+    if peak:  # the rolled edge framing the face: over the brow and down both cheeks
+        rim = [(-0.03, -0.03), (0.03, -0.03), (0.03, 0.03), (-0.03, 0.03)]
+        edge = []
+        for z in (-0.5, -0.1, 0.25):
+            edge.append((math.sin(math.radians(-a)) * r * 0.95, -math.cos(math.radians(-a)) * r * 0.95, z))
+        for deg in range(-a, a + 1, a // 3):
+            edge.append((math.sin(math.radians(deg)) * (r * 0.97), -math.cos(math.radians(deg)) * (r * 0.97) - 0.02, 0.33 + 0.03 * math.cos(math.radians(deg * 2))))
+        for z in (0.25, -0.1, -0.5):
+            edge.append((math.sin(math.radians(a)) * r * 0.95, -math.cos(math.radians(a)) * r * 0.95, z))
+        parts.append(forge.sweep("Peak", trim or family, rim, edge, side=(0, 0, 1)))
     return parts
 
 

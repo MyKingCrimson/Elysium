@@ -405,13 +405,6 @@
 		stats = { Armor = 3, Poise = 2 },
 		look = { set = "Leviathan", style = "mail", color = hex("#7FD0D8") },
 	},
-	LeviathanHoodedHelm = {
-		name = "Hooded Leviathan Bone Helm", kind = "armor", slot = "Helmet", set = "Leviathan", rarity = "rare", stack = 1, weight = 2.2, hidesHair = true,
-		caption = "Helm · hooded",
-		desc = "Siren's End armour cut from a leviathan calf, roped together the way they rig their bone ships.",
-		stats = { Armor = 6, Poise = 2 },
-		look = { set = "Leviathan", style = "plate", color = hex("#7FD0D8"), helm = "LeviathanHoodedHelm" },
-	},
 	StormWallHelm = {
 		name = "StormWall Guard Helm", kind = "armor", slot = "Helmet", set = "StormWall", rarity = "rare", stack = 1, weight = 2.7, hidesHair = true,
 		caption = "Helmet · plate",
