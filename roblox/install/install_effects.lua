@@ -3896,6 +3896,21 @@ local function step(dt)
 		folder:SetAttribute("ShowsPerFrame", math.floor(showCount / stepCount * 100) / 100)
 		planTimes, moveTimes, movedCount = 0, 0, 0
 		showTimes, showCount, hideTimes, growTimes = 0, 0, 0, 0
+		-- live tuning while measuring: a number attribute TuneX on the folder sets
+		-- CFG.X, TuneQ_X sets the current quality's X (Studio only)
+		if RunService:IsStudio() then
+			for name, value in pairs(folder:GetAttributes()) do
+				if type(value) == "number" then
+					local q = string.match(name, "^TuneQ_(.+)$")
+					local c = not q and string.match(name, "^Tune(.+)$")
+					if q and type(Q[q]) == "number" then
+						Q[q] = value
+					elseif c and type(CFG[c]) == "number" then
+						CFG[c] = value
+					end
+				end
+			end
+		end
 		tuneMotes(blades, ws, wx, wz)
 		stepTimes, stepCount = 0, 0
 	end
