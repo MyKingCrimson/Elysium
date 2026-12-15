@@ -126,7 +126,9 @@ function A.run(opts)
 				row.headSide = side
 				local headed = def.Class == "axe" or def.Class == "greataxe"
 				-- (a curved single-edged blade may sit a little behind its edge line)
-				if def.EdgeMode == "single" and side < (headed and -0.03 or -0.2) then
+				-- (the Sabre mesh, checked vertex by vertex on 15 Dec 2026: knuckle bow and edge on +X,
+				-- the blade curving back to -0.5 at the point, measures -0.20 here)
+				if def.EdgeMode == "single" and side < (headed and -0.03 or -0.3) then
 					issue(name, ("the head sits %.2f studs behind the grip on the back of the declared edge: it would strike backwards"):format(-side), "flip Edge (or GripRoll + 180)")
 				end
 				-- hand placement

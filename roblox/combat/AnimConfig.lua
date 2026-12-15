@@ -24,6 +24,10 @@ C.Frames = {
 }
 
 -- How a move's phases are keyed (shares of the phase, see Clips.bake).
+-- Poses from the approved key pose sheets (SheetPoses) replace the wind, hit and
+-- follow poses of matching weapon moves. false: the moves as they were keyed before.
+C.Sheets = { Enabled = true }
+
 C.Keying = {
 	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,
