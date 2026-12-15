@@ -59,6 +59,9 @@ ItemModels.CFG = {
 	-- Fantasy sets, one silhouette per armour class. The Warlord set is reached by an item's own `model` field.
 	Style = { cloth = "Cloth", leather = "Ranger", mail = "Ashen", plate = "Paladin" },
 	Helmet = { cloth = "LeatherHood", leather = "RangerHood", mail = "AshenHelm", plate = "PaladinHelm" },
+	-- Sets with their own models (look.set = "Copper", "Wolf", "WallPaladin"...): their "_Tint" faces are
+	-- gem sockets or glowing details, coloured by look.gem, else this when the socket is empty, else look.color.
+	EmptySocket = Color3.fromRGB(38, 32, 30),
 	-- Items whose model is not the default of their icon.
 	ById = { BagOfHolding = "BagOfHolding", Ore_Coal = "Coal", Ore_Obsidian = "ObsidianShard", Ore_GlacialObsidian = "GlacialShard" },
 }
@@ -69,13 +72,20 @@ export type ItemDef = { [string]: any }
 ---------------------------------------------------------------------------
 -- Which model
 ---------------------------------------------------------------------------
+-- The set an item's own models belong to, when those models exist (else nil: the class's fantasy set is used).
+local function setOf(look: { [string]: any }?): string?
+	local set = look and look.set
+	return (set and Data[set .. "Torso"]) and set or nil
+end
+
 local function armourName(def: ItemDef): string?
 	local look = def.look
 	local style = look and look.style
 	if not (def.slot and style) then return nil end
-	if def.slot == "Helmet" then return CFG.Helmet[style] end
-	local piece, family = CFG.Slot[def.slot], CFG.Style[style]
-	return piece and family and (family .. piece) or nil
+	local set = setOf(look)
+	if def.slot == "Helmet" then return (set and look.helm and Data[look.helm] and look.helm) or CFG.Helmet[style] end
+	local piece: string?, family: string? = CFG.Slot[def.slot], set or CFG.Style[style]
+	return (piece and family) and (family .. piece) or nil
 end
 
 -- The model an item shows as, or nil when it has none yet (the caller keeps
@@ -84,6 +94,7 @@ function ItemModels.nameFor(def: ItemDef): string?
 	local craft = def.craft
 	local name = (def.id and CFG.ById[def.id])
 		or (craft and craft.ore and CFG.ById["Ore_" .. craft.ore])
+		or (setOf(def.look) and armourName(def))
 		or (craft and craft.type and CFG.Forged[craft.type])
 		or (def.model and Data[def.model] and def.model)
 		or (craft and craft.cat == "gem" and (def.cut and "CutGem" or "RoughGem"))
@@ -229,7 +240,13 @@ end
 
 local function styleOf(def: ItemDef): string?
 	local look = def.look
-	return look and (look.set or CFG.Style[look.style])
+	return look and (setOf(look) or CFG.Style[look.style])
+end
+
+-- What the worn pieces' "_Tint" faces show: a set's gem or glow, a fantasy set's metal or dye.
+local function wornTint(look: { [string]: any }): Color3?
+	if not setOf(look) then return look.color end
+	return look.gem or (look.socket and CFG.EmptySocket) or look.color
 end
 
 -- Dresses one equipment slot in mesh armour. Returns false when any piece is
@@ -240,7 +257,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 	if not (pieces and style and look) then return false end
 	local wanted = {}
 	for _, piece in ipairs(pieces) do
-		local base = (slotType == "Helmet" and (look.helm or CFG.Helmet[look.style])) or (style .. piece[1])
+		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base
 			local bodyPart = char:FindFirstChild(side .. piece[2])
@@ -249,7 +266,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 		end
 	end
 	for _, entry in ipairs(wanted) do
-		local model = ItemModels.wear(entry.name, entry.part, look.color)
+		local model = ItemModels.wear(entry.name, entry.part, wornTint(look))
 		if model then
 			for _, d in ipairs(model:GetChildren()) do
 				if d:IsA("BasePart") then

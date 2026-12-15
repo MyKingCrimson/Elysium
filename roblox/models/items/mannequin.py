@@ -19,6 +19,7 @@ import armour_body  # noqa: E402
 import armour_fantasy  # noqa: E402
 import armour_forged  # noqa: E402
 import armour_hide  # noqa: E402
+import armour_lore  # noqa: E402
 import armour_gothic  # noqa: E402
 import armour_head  # noqa: E402
 import armour_options  # noqa: E402
@@ -105,7 +106,7 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
     """One dressed dummy. A style study only replaces some pieces; the rest come
     from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
     x, scale, made = 0, 1.0, []
-    modules = (armour_forged, armour_hide, armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
+    modules = (armour_forged, armour_hide, armour_lore, armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
     wanted = []
     only = set(pieces.split("+")) if pieces else None

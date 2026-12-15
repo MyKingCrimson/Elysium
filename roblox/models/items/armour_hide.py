@@ -47,22 +47,110 @@ def ear(name, family, at, lean, length=0.3, width=0.12):
                        [(1, 1), (0.7, 1), (0, 1)], side=(0, 1, 0))
 
 
-def animal_hood(fur, hide, snout=0.35, ear_len=0.28, ear_lean=(0.15, 0.05), brow=0.32, teeth=0):
-    """A beast's head worn on top of the head: its skull sits over the crown, its
-    muzzle juts out over the brow and shades the eyes, the pelt falls down the back."""
-    top = 0.94
-    parts = [forge.lathe("Scalp", fur, [(R + 0.04, 0.12), (R + 0.06, 0.4), (R * 0.95, 0.66), (R * 0.72, 0.84), (R * 0.36, top - 0.02), (0, top)], 16),
-             wall("Mane", fur, 50, 310, -0.5, 0.2, R + 0.04, 16)]
-    base_z = 0.62  # the muzzle springs from the brow of the worn skull
-    muzzle = [(-0.24, -0.13), (0.24, -0.13), (0.2, 0.12), (-0.2, 0.12)]
-    parts.append(forge.sweep("Muzzle", fur, muzzle, [(0, -(R - 0.12), base_z + 0.06), (0, -(R + snout * 0.5), base_z - 0.02), (0, -(R + snout), base_z - 0.1)],
-                             [(1, 1.15), (0.78, 0.85), (0.46, 0.5)], side=(1, 0, 0)))
-    parts.append(dome("Nose", "Leather#3A3030", (0, -(R + snout + 0.02), base_z - 0.08), 0.07, "front", 0.04, 8))
+def oval(n=12, flat=0.35):
+    """A rounded section, a little flattened underneath like a muzzle."""
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        x, y = math.cos(a), math.sin(a)
+        pts.append((x, y * (1 - flat) if y < 0 else y))
+    return pts
+
+
+# How each beast's head is shaped: muzzle length and drop, its width and height where it leaves
+# the skull and at the nose, the ears (shape, size, lean), brow ridge, fangs or tusks, cheek ruff.
+BEAST = {
+    "Wolf": dict(snout=0.62, drop=0.14, base=(0.46, 0.34), tip=(0.13, 0.11), ears="point", ear=0.36, lean=(0.12, 0.1), brow=0.07, fangs=2, ruff=0.2, nose="pad", skull=0.98),
+    "Bear": dict(snout=0.44, drop=0.08, base=(0.54, 0.4), tip=(0.22, 0.16), ears="round", ear=0.15, lean=(0.2, 0.0), brow=0.09, fangs=2, ruff=0.22, nose="pad", skull=1.06),
+    "Boar": dict(snout=0.58, drop=0.2, base=(0.5, 0.38), tip=(0.2, 0.18), ears="flop", ear=0.26, lean=(0.5, -0.4), brow=0.07, fangs=0, ruff=0.0, nose="disc", skull=1.0, tusks=True),
+}
+
+
+def locks(prefix, fur, centre_z, radius, count, length, a0=0, a1=360, droop=0.6, seed=0):
+    """Fur as tapered locks that lie back and down, not lumps: a ruff, a mane, a mantle."""
+    parts = []
+    for i in range(count):
+        a = math.radians(a0 + (a1 - a0) * (i + 0.5) / count)
+        jitter = 0.85 + 0.3 * abs(math.sin(i * 2.7 + seed))
+        ox, oy = math.sin(a), -math.cos(a)
+        start = (ox * radius, oy * radius, centre_z + 0.03 * math.sin(i * 1.3 + seed))
+        mid = (ox * (radius + length * 0.45 * jitter), oy * (radius + length * 0.45 * jitter) + length * 0.15, start[2] - length * droop * 0.4 * jitter)
+        end = (ox * (radius + length * 0.7 * jitter), oy * (radius + length * 0.7 * jitter) + length * 0.3, start[2] - length * droop * jitter)
+        w = length * 0.28
+        parts.append(forge.sweep(f"{prefix}{i}", fur, [(x * w, y * w * 0.45) for x, y in oval(6, 0.0)], [start, mid, end], [(1, 1), (0.75, 0.9), (0.0, 0.0)], side=(-oy, ox, 0)))
+    return parts
+
+
+def beast_ear(name, fur, inner, at, kind, size, lean, side):
+    """An ear with a cupped front (inner skin) and a furred back."""
+    x, y, z = at
+    if kind == "round":
+        outer = forge.lathe(name, fur, [(0, 0.03), (size * 0.8, 0.025), (size, 0.0), (size * 0.8, -0.02), (0, -0.025)], 10)
+        cup = forge.lathe(name + "In", inner, [(0, 0.0), (size * 0.6, -0.005), (size * 0.7, -0.02), (0, -0.03)], 10)
+        return [forge.place(o, at=(x, y - 0.02 * i, z + size * 0.4), rot=(80, 0, side * 15), scale=(1, 1, 1)) for i, o in enumerate((outer, cup))]
+    cupped = [(-1, 0.0), (-0.6, -0.35), (0, -0.45), (0.6, -0.35), (1, 0.0), (0.6, 0.25), (0, 0.32), (-0.6, 0.25)]
+    w = size * 0.42
+    if kind == "flop":  # boar: ears that lean out and droop forward
+        path = [(x, y, z), (x + side * size * 0.45, y - size * 0.2, z + size * 0.25), (x + side * size * 0.8, y - size * 0.55, z + size * 0.05)]
+    else:  # wolf: tall pointed ears, a little apart and leaning back
+        path = [(x, y, z), (x + side * lean[0] * size * 0.5, y + lean[1] * size * 0.5, z + size * 0.55), (x + side * lean[0] * size, y + lean[1] * size, z + size)]
+    outer = forge.sweep(name, fur, [(cx * w, cy * 0.09) for cx, cy in cupped], path, [(1, 1), (0.75, 1), (0.0, 0.0)], side=(1, 0, 0))
+    inner_path = [(px, py - 0.035, pz) for px, py, pz in path]
+    cup = forge.sweep(name + "In", inner, [(cx * w * 0.6, cy * 0.04) for cx, cy in cupped], inner_path[:2] + [inner_path[2]], [(0.9, 1), (0.6, 1), (0.0, 0.0)], side=(1, 0, 0))
+    return [outer, cup]
+
+
+def animal_hood(fur, hide, kind="Wolf", alpha=False):
+    """A beast's head worn over the crown: the skull sits on the head, the muzzle
+    juts out over the brow and shades the eyes, the pelt falls down the back."""
+    b = BEAST[kind]
+    k = b["skull"]
+    inner = "Vellum#C89488"  # the skin inside the ears and on the lips
+    top = 0.96
+    parts = [forge.lathe("Scalp", fur, [(R + 0.04, 0.12), (R * k + 0.07, 0.42), (R * k, 0.68), (R * 0.74 * k, 0.86), (R * 0.36 * k, top - 0.02), (0, top)], 18),
+             wall("Mane", fur, 70, 290, -0.5, 0.3, R + 0.05, 16)]
+    bz = 0.56  # the muzzle's underside line meets the face here, over the brow
+    y0, y1 = -(R * k - 0.32), -(R * k + b["snout"])  # it grows out of the skull, so the forehead slopes into it
+    (bw, bh), (tw, th) = b["base"], b["tip"]
+    stations = 7
+    path, scales = [], []
+    for i in range(stations):
+        t = i / (stations - 1)
+        ease = t * t * (3 - 2 * t)
+        path.append((0, y0 + (y1 - y0) * t, bz + 0.14 - b["drop"] * ease + 0.12 * (1 - t) ** 2))
+        bulge = 1 + 0.1 * math.sin(math.pi * min(1.0, t * 1.4))  # full over the cheeks, narrow at the nose
+        scales.append(((bw + (tw - bw) * ease) * bulge, (bh + (th - bh) * ease) * (1 + 0.15 * (1 - t))))
+    parts.append(forge.sweep("Muzzle", fur, oval(16), path, scales, side=(1, 0, 0)))
+    tip = path[-1]
+    for s in (-1, 1):  # the dark line of the mouth along the lower jaw
+        parts.append(forge.sweep(f"Lip{s}", "Leather#2A2224", [(-0.014, -0.014), (0.014, -0.014), (0.014, 0.014), (-0.014, 0.014)],
+                                 [(s * sx * 0.86, py, pz - sy * 0.5) for (px, py, pz), (sx, sy) in zip(path[2:-1], scales[2:-1])], side=(0, 0, 1)))
+    if b["nose"] == "disc":  # a boar's flat round snout end with two nostrils
+        disc = forge.lathe("Nose", inner, [(0, 0.03), (tw * 0.95, 0.025), (tw, 0.0), (0, -0.01)], 14)
+        parts.append(forge.place(disc, at=(0, tip[1] - 0.005, tip[2]), rot=(90, 0, 0), scale=(1, 0.85, 1)))
+        parts += [dome(f"Nostril{s}", "Leather#2A2020", (s * tw * 0.35, tip[1] - 0.04, tip[2]), tw * 0.2, "front", 0.01, 6) for s in (-1, 1)]
+    else:
+        nose = forge.lathe("Nose", "Leather#2A2224", [(0, 0.07), (tw * 0.6, 0.06), (tw * 0.85, 0.0), (tw * 0.55, -0.06), (0, -0.07)], 12)
+        parts.append(forge.place(nose, at=(0, tip[1] + 0.02, tip[2] + th * 0.5), rot=(90, 0, 0), scale=(1, 0.75, 1)))
+    eye_t = 2
+    (ex0, ey, ez0), (esx, esy) = path[eye_t], scales[eye_t]
     for s in (-1, 1):
-        parts.append(ear(f"Ear{s}", fur, (s * 0.3, -0.02, 0.8), (s * ear_lean[0], ear_lean[1]), ear_len, 0.13))
-        parts.append(dome(f"Eye{s}", "Obsidian", (s * 0.2, -(R + 0.02), base_z + 0.04), 0.04, "front", 0.025, 6))
-        for t in range(teeth):
-            parts.append(spike(f"Fang{s}{t}", BONE, (s * (0.1 - t * 0.04), -(R + snout - 0.04 - t * 0.1), base_z - 0.2), (180, 0, 0), length=0.12 - t * 0.03, base=0.03))
+        ex, ez = s * esx * 0.8, ez0 + esy * 0.42  # on the side of the head where the muzzle leaves it, under a brow
+        rim = forge.lathe(f"Socket{s}", "Leather#2A2224", [(0, 0.02), (0.075, 0.015), (0.09, 0.0), (0, -0.01)], 10)
+        parts.append(forge.place(rim, at=(ex, ey - 0.01, ez), rot=(90, 0, -s * 50)))
+        eye = forge.lathe(f"Eye{s}", "Obsidian", [(0, 0.045), (0.045, 0.035), (0.06, 0.0), (0, -0.01)], 8)
+        parts.append(forge.place(eye, at=(ex - s * 0.012, ey - 0.03, ez), rot=(90, 0, -s * 50)))
+        parts += beast_ear(f"Ear{s}", fur, inner, (s * R * 0.55 * k, 0.0, 0.8), b["ears"], b["ear"] * (1.15 if alpha else 1.0), b["lean"], s)
+        for t in range(b["fangs"]):  # fangs hang from the upper jaw at the corners of the mouth
+            (fx, fy, fz), (fsx, fsy) = path[3 + t], scales[3 + t]
+            parts.append(spike(f"Fang{s}{t}", BONE, (s * fsx * 0.55, fy, fz - fsy * 0.6), (180, 0, 0), length=0.14 - t * 0.04, base=0.035))
+        if b.get("tusks"):
+            (qx, qy, qz), (qsx, qsy) = path[4], scales[4]
+            tusk = [(s * qsx * 0.85, qy, qz - qsy * 0.4), (s * (qsx + 0.07), qy - 0.05, qz + 0.02), (s * (qsx + 0.05), qy - 0.08, qz + 0.16)]
+            parts.append(forge.sweep(f"Tusk{s}", BONE, oval(8, 0.0), tusk, [(0.04, 0.04), (0.032, 0.032), (0.0, 0.0)], side=(0, 1, 0)))
+    if b["ruff"]:  # cheek fur sweeping back from the jaw
+        r = b["ruff"] * (1.3 if alpha else 1.0)
+        parts += locks("RuffL", fur, 0.32, R * k + 0.02, 6, r * 1.6, 35, 120, 0.5) + locks("RuffR", fur, 0.32, R * k + 0.02, 6, r * 1.6, 240, 325, 0.5, 1)
     parts.append(neck("Collar", hide, R + 0.04))
     return parts
 
@@ -84,14 +172,14 @@ def hare_helm():
     fur, hide, trim = PELT["Hare"]
     parts = [forge.lathe("Hood", fur, [(R + 0.01, 0.1), (R, 0.3), (R * 0.82, 0.52), (R * 0.5, 0.66), (0, 0.72)], 16), wall("Back", fur, 48, 312, -0.5, 0.12, R + 0.01, 16),
              neck("Cowl", hide, R + 0.04)]
-    for s in (-1, 1):  # long ears, laid back along the head
-        parts.append(forge.sweep(f"Ear{s}", fur, [(-0.08, -0.02), (0.08, -0.02), (0.06, 0.02), (-0.06, 0.02)], [(s * 0.2, 0.0, 0.62), (s * 0.26, 0.35, 0.7), (s * 0.28, 0.7, 0.55)], [(1, 1), (1.1, 1), (0, 1)], side=(1, 0, 0)))
+    for s in (-1, 1):  # long upright ears, leaning back, skin inside
+        parts += beast_ear(f"Ear{s}", fur, "Vellum#C89488", (s * 0.2, 0.05, 0.62), "point", 0.62, (0.15, 0.45), s)
     return parts
 
 
 def hare_torso():
     fur, hide, trim = PELT["Hare"]
-    return jerkin(hide, trim) + tufts("Trim", fur, 0.44, 0.56, 12, 0.12) + laces("Lace", trim, -(H + 0.01), (-0.2, 0.0, 0.2))
+    return jerkin(hide, trim) + locks("Trim", fur, 0.54, 0.4, 14, 0.18) + laces("Lace", trim, -(H + 0.01), (-0.2, 0.0, 0.2))
 
 
 def hare_pauldron():
@@ -165,9 +253,7 @@ def deer_boot():
 # --- Boar: the brigand's bristled hide; a boar mask with tusks, a bristle crest ---
 def boar_helm():
     fur, hide, trim = PELT["Boar"]
-    parts = animal_hood(fur, hide, snout=0.28, ear_len=0.2, ear_lean=(0.35, 0.1), brow=0.3)
-    for s in (-1, 1):
-        parts.append(forge.sweep(f"Tusk{s}", BONE, [(-0.03, -0.03), (0.03, -0.03), (0.03, 0.03), (-0.03, 0.03)], [(s * 0.12, -(R + 0.18), 0.2), (s * 0.2, -(R + 0.24), 0.32), (s * 0.18, -(R + 0.22), 0.44)], [(1, 1), (0.7, 0.7), (0, 0)], side=(1, 0, 0)))
+    parts = animal_hood(fur, hide, "Boar")
     parts += [spike(f"Bristle{i}", fur, (0, -0.3 + i * 0.12, 0.7 - abs(i - 3) * 0.03), (-20 + i * 8, 0, 0), length=0.22, base=0.04) for i in range(7)]
     return parts
 
@@ -212,16 +298,14 @@ def wolf_set(kind):
     alpha, moon = kind == "AlphaWolf", kind == "Moonmarked"
 
     def helm():
-        parts = animal_hood(fur, hide, snout=0.42, ear_len=0.3, ear_lean=(0.12, 0.08), brow=0.34, teeth=2)
-        if alpha:
-            parts += tufts("Ruff", fur, R + 0.08, 0.2, 10, 0.12, 60, 300)
+        parts = animal_hood(fur, hide, "Wolf", alpha)
         if moon:  # Aranyi's crescent on the brow
-            parts.append(forge.place(forge.arc("Crescent", "Silver", 0.1, -120, 120, [(-0.012, 0.0), (0.012, 0.0), (0.012, 0.025), (-0.012, 0.025)], 10), at=(0, -(R + 0.08), 0.62), rot=(90, 0, 0)))
+            parts.append(forge.place(forge.arc("Crescent", "Silver", 0.1, -120, 120, [(-0.012, 0.0), (0.012, 0.0), (0.012, 0.025), (-0.012, 0.025)], 10), at=(0, -(R + 0.02), 0.86), rot=(90, 0, 0)))
         return parts
 
     def torso():
         front = -(H + 0.02)
-        parts = jerkin(hide, trim) + tufts("Mantle", fur, 0.46, 0.56, 16, 0.2 if alpha else 0.17)
+        parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.4, 18, 0.34 if alpha else 0.28)
         parts += tatters("Pelt", fur, H + 0.06, 0.44, [2.4, 2.9, 3.1, 2.9, 2.4], width=0.96)
         if alpha:  # a necklace of fangs
             parts += [spike(f"Fang{i}", BONE, (-0.3 + i * 0.1, front - 0.03, 0.36 - 0.12 * math.sin(math.pi * i / 6)), (180, 0, 0), length=0.12, base=0.025) for i in range(7)]
@@ -230,7 +314,7 @@ def wolf_set(kind):
         return parts
 
     def pauldron():
-        return [lame("Pad", hide, 0.58, 0.28, 0.42, H + 0.04)] + tufts("Fur", fur, 0.44, 0.58, 8, 0.17 if alpha else 0.14, 190, 350)
+        return [lame("Pad", hide, 0.58, 0.28, 0.42, H + 0.04)] + locks("Fur", fur, 0.58, 0.42, 9, 0.3 if alpha else 0.24, 190, 350)
 
     def bracer():
         return [shell("Bracer", hide, [(H - 0.02, -0.42), (H, 0.0), (H + 0.01, 0.3)])] + wraps(trim, (-0.32, 0.22), H + 0.01)
@@ -251,15 +335,14 @@ def wolf_set(kind):
 # --- Bear: the berserker; a bear's skull and scalp as a helm, a heavy pelt, claws ---
 def bear_helm():
     fur, hide, trim = PELT["Bear"]
-    parts = animal_hood(fur, hide, snout=0.4, ear_len=0.14, ear_lean=(0.3, 0.0), brow=0.36, teeth=2)
-    parts.append(forge.lathe("Skull", BONE, [(0.22, 0.66), (0.2, 0.74), (0.1, 0.8), (0, 0.81)], 10))
+    parts = animal_hood(fur, hide, "Bear")
     return parts
 
 
 def bear_torso():
     fur, hide, trim = PELT["Bear"]
     front = -(H + 0.02)
-    parts = jerkin(hide, trim) + tufts("Mantle", fur, 0.48, 0.56, 18, 0.22) + tufts("Mantle2", fur, 0.52, 0.4, 12, 0.18, 100, 260)
+    parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.42, 20, 0.38) + locks("Mantle2", fur, 0.4, 0.5, 12, 0.3, 100, 260, seed=2)
     parts += tatters("Pelt", fur, H + 0.07, 0.44, [2.8, 3.2, 3.4, 3.2, 2.8], width=1.0)
     parts += [spike(f"Claw{i}", BONE, (-0.24 + i * 0.12, front - 0.03, 0.3 - 0.08 * math.sin(math.pi * i / 4)), (180, 0, 0), length=0.16, base=0.035) for i in range(5)]
     return parts
@@ -267,7 +350,7 @@ def bear_torso():
 
 def bear_pauldron():
     fur, hide, trim = PELT["Bear"]
-    return [lame("Pad", hide, 0.62, 0.2, 0.42, H + 0.08)] + tufts("Fur", fur, 0.46, 0.6, 10, 0.22, 170, 370)
+    return [lame("Pad", hide, 0.62, 0.2, 0.42, H + 0.08)] + locks("Fur", fur, 0.6, 0.44, 11, 0.34, 170, 370)
 
 
 def bear_bracer():
