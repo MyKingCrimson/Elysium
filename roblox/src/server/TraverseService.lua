@@ -96,7 +96,9 @@ local function worldRay(origin: Vector3, direction: Vector3, params: RaycastPara
 		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
 		local list = skipped or table.clone(base)
 		skipped = list
-		table.insert(list, hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance)
+		-- a whole body when it is one (it has a Humanoid), else just the loose part: a model can also be the map itself
+		local model = hit.Instance:FindFirstAncestorOfClass("Model")
+		table.insert(list, if model and model:FindFirstChildOfClass("Humanoid") then model else hit.Instance)
 		params.FilterDescendantsInstances = list
 		hit = nil
 	end
