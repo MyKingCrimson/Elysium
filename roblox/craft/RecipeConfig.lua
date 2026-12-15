@@ -61,7 +61,7 @@ R.Rhythm = {
 	CountIn = 4, -- beats counted out loud (3, 2, 1, go) before the first note
 	HowToRuns = 3, -- the how-to card shows on a player's first runs each session
 	HowToSeconds = 12, -- it starts by itself after this (keep well under MaxLate)
-	Density = { 0.65, 1.35 }, -- notes per beat (proposed); notes fall on the beat, half beats only from HalfBeatsFrom
+	Density = { 0.8, 1.35 }, -- notes per beat (proposed); notes fall on the beat, half beats only from HalfBeatsFrom
 	HalfBeatsFrom = 4, -- difficulty where off-beat (half beat) notes start
 	Approach = { 1.5, 0.7 }, -- s the approach ring takes to close (proposed)
 	-- timing windows (+- seconds) (proposed). Wider than rhythm-game norms at the easy end, so a beginner passes comfortably.
@@ -70,7 +70,7 @@ R.Rhythm = {
 	Good = { 0.24, 0.13 },
 	Radius = { 0.1, 0.068 }, -- hit circle radius as a share of the field height (proposed)
 	HitSlack = 1.3, -- a click counts within radius x this (touch and lag slack)
-	Spacing = { 0.2, 0.34 }, -- distance per beat between consecutive notes (field heights): longer gap, longer jump
+	Spacing = { 0.3, 0.36 }, -- distance per beat between consecutive notes (field heights): longer gap, longer jump
 	MinSeparation = 2.4, -- notes on screen together stay at least radius x this apart (never overlap)
 	MaxJump = 0.45, -- longest jump between two notes (field heights)
 	-- sliders and spinners unlock at higher difficulty only (confirmed)

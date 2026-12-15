@@ -74,7 +74,7 @@ R.Rhythm = {
 	CountIn = 4, -- beats counted out loud (3, 2, 1, go) before the first note
 	HowToRuns = 3, -- the how-to card shows on a player's first runs each session
 	HowToSeconds = 12, -- it starts by itself after this (keep well under MaxLate)
-	Density = { 0.65, 1.35 }, -- notes per beat (proposed); notes fall on the beat, half beats only from HalfBeatsFrom
+	Density = { 0.8, 1.35 }, -- notes per beat (proposed); notes fall on the beat, half beats only from HalfBeatsFrom
 	HalfBeatsFrom = 4, -- difficulty where off-beat (half beat) notes start
 	Approach = { 1.5, 0.7 }, -- s the approach ring takes to close (proposed)
 	-- timing windows (+- seconds) (proposed). Wider than rhythm-game norms at the easy end, so a beginner passes comfortably.
@@ -83,7 +83,7 @@ R.Rhythm = {
 	Good = { 0.24, 0.13 },
 	Radius = { 0.1, 0.068 }, -- hit circle radius as a share of the field height (proposed)
 	HitSlack = 1.3, -- a click counts within radius x this (touch and lag slack)
-	Spacing = { 0.2, 0.34 }, -- distance per beat between consecutive notes (field heights): longer gap, longer jump
+	Spacing = { 0.3, 0.36 }, -- distance per beat between consecutive notes (field heights): longer gap, longer jump
 	MinSeparation = 2.4, -- notes on screen together stay at least radius x this apart (never overlap)
 	MaxJump = 0.45, -- longest jump between two notes (field heights)
 	-- sliders and spinners unlock at higher difficulty only (confirmed)
@@ -1481,7 +1481,7 @@ function G.play(opts)
 	end
 
 	-- the count-in: 3, 2, 1, go in the middle of the field
-	local countLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 90),
+	local countLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromOffset(300, 90),
 		TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 9, Parent = field })
 	countLabel.TextSize = 72
 
@@ -1717,7 +1717,7 @@ function G.play(opts)
 		local ax, ay = noteEnd(prev)
 		local dx, dy = n.x - ax, n.y - ay
 		local dd = math.sqrt(dx * dx + dy * dy)
-		local trim = map.radius * 1.25
+		local trim = map.radius * 1.15
 		if dd <= trim * 2 + 0.02 then return nil end
 		local H = field.AbsoluteSize.Y
 		local line = Instance.new("Frame")
@@ -1776,12 +1776,12 @@ function G.play(opts)
 				local steps = 18
 				for s = 0, steps do
 					local bx, by = RM.ballAt(n, n.t + (n.t2 - n.t) * s / steps)
-					local bead = circle(root, d * 0.75, UI.Color.Panel2, 2)
+					local bead = circle(root, d * 0.75, UI.Color.InkFaint, 2)
 					bead.Position = toScreenScale(bx, by)
-					bead.BackgroundTransparency = 0.25
+					bead.BackgroundTransparency = 0.55
 					table.insert(pts, bead)
 				end
-				local tail = circle(root, d * 0.8, UI.Color.Line, 2)
+				local tail = circle(root, d * 0.8, UI.Color.InkSoft, 2)
 				local ex, ey = RM.ballAt(n, n.t2)
 				tail.Position = toScreenScale(ex, ey)
 				e.ball = circle(root, d * 0.9, UI.Color.AccentHi, 5)
@@ -1821,7 +1821,10 @@ function G.play(opts)
 				countLabel.Text = left > 0 and tostring(math.min(left, 3)) or "Go"
 				if left > 3 then countLabel.Text = "Ready" end
 				countLabel.TextTransparency = 0
-				UI.tween(countLabel, map.beat * 0.9, { TextTransparency = 1 })
+				local shown = countLabel.Text
+				task.delay(map.beat * 0.55, function()
+					if countLabel.Parent and countLabel.Text == shown then UI.tween(countLabel, map.beat * 0.35, { TextTransparency = 1 }) end
+				end)
 				playSound(R.Sounds.Hat, left > 0 and 2.2 or 2.8, 0.35)
 			end
 		end
@@ -1956,8 +1959,11 @@ function G.play(opts)
 					e.headStroke.Thickness = isNext and 3 or 2
 					e.ringStroke.Transparency = isNext and 0 or 0.6
 					if e.link then
-						-- the line in to the next note shows fully; lines further on stay faint
-						e.link.BackgroundTransparency = 1 - fade * (isNext and 0.55 or 0.25)
+						-- a line leads from each waiting note to this one; it goes once the
+						-- note it starts from is hit. The way on from the next note is brightest.
+						local fromNext = (i - 1) == nextI
+						local gone = judged[i - 1] ~= nil
+						e.link.BackgroundTransparency = gone and 1 or (1 - fade * (fromNext and 0.8 or 0.4))
 						e.linkTip.Transparency = e.link.BackgroundTransparency
 					end
 				end

@@ -195,7 +195,7 @@ function G.play(opts)
 	end
 
 	-- the count-in: 3, 2, 1, go in the middle of the field
-	local countLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 90),
+	local countLabel = UI.text("Title", "", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromOffset(300, 90),
 		TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 9, Parent = field })
 	countLabel.TextSize = 72
 
@@ -431,7 +431,7 @@ function G.play(opts)
 		local ax, ay = noteEnd(prev)
 		local dx, dy = n.x - ax, n.y - ay
 		local dd = math.sqrt(dx * dx + dy * dy)
-		local trim = map.radius * 1.25
+		local trim = map.radius * 1.15
 		if dd <= trim * 2 + 0.02 then return nil end
 		local H = field.AbsoluteSize.Y
 		local line = Instance.new("Frame")
@@ -490,12 +490,12 @@ function G.play(opts)
 				local steps = 18
 				for s = 0, steps do
 					local bx, by = RM.ballAt(n, n.t + (n.t2 - n.t) * s / steps)
-					local bead = circle(root, d * 0.75, UI.Color.Panel2, 2)
+					local bead = circle(root, d * 0.75, UI.Color.InkFaint, 2)
 					bead.Position = toScreenScale(bx, by)
-					bead.BackgroundTransparency = 0.25
+					bead.BackgroundTransparency = 0.55
 					table.insert(pts, bead)
 				end
-				local tail = circle(root, d * 0.8, UI.Color.Line, 2)
+				local tail = circle(root, d * 0.8, UI.Color.InkSoft, 2)
 				local ex, ey = RM.ballAt(n, n.t2)
 				tail.Position = toScreenScale(ex, ey)
 				e.ball = circle(root, d * 0.9, UI.Color.AccentHi, 5)
@@ -535,7 +535,10 @@ function G.play(opts)
 				countLabel.Text = left > 0 and tostring(math.min(left, 3)) or "Go"
 				if left > 3 then countLabel.Text = "Ready" end
 				countLabel.TextTransparency = 0
-				UI.tween(countLabel, map.beat * 0.9, { TextTransparency = 1 })
+				local shown = countLabel.Text
+				task.delay(map.beat * 0.55, function()
+					if countLabel.Parent and countLabel.Text == shown then UI.tween(countLabel, map.beat * 0.35, { TextTransparency = 1 }) end
+				end)
 				playSound(R.Sounds.Hat, left > 0 and 2.2 or 2.8, 0.35)
 			end
 		end
@@ -670,8 +673,11 @@ function G.play(opts)
 					e.headStroke.Thickness = isNext and 3 or 2
 					e.ringStroke.Transparency = isNext and 0 or 0.6
 					if e.link then
-						-- the line in to the next note shows fully; lines further on stay faint
-						e.link.BackgroundTransparency = 1 - fade * (isNext and 0.55 or 0.25)
+						-- a line leads from each waiting note to this one; it goes once the
+						-- note it starts from is hit. The way on from the next note is brightest.
+						local fromNext = (i - 1) == nextI
+						local gone = judged[i - 1] ~= nil
+						e.link.BackgroundTransparency = gone and 1 or (1 - fade * (fromNext and 0.8 or 0.4))
 						e.linkTip.Transparency = e.link.BackgroundTransparency
 					end
 				end

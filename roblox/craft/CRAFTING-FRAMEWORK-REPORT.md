@@ -175,6 +175,7 @@ Asked for: bigger, less awkward, fairer timing, more direction, and a learning c
 - **Fair**: the jump to the next note grows with the time to it (no long jump on a short gap); notes on screen together are always at least 2.4 radii apart (checked on 2,000 maps, closest 2.4 radii); spinners appear one beat before they start instead of covering notes early.
 - **Learning curve**: see the difficulty line above.
 - Server scoring is unchanged (same RhythmMap on both sides). Offline tests: 37 pass, including the new overlap, beat-grid, jump and learning-curve checks.
+- Studio test (Dec 15, Elysium Playtest.rbxl, saved; backup Elysium Playtest.before-rhythm-rework.rbxl): runs at Crafting 3 (difficulty 1/10), 60 (6/10) and 85 (8/10) all play end to end and the server accepts them, including after the how-to card. Bulk time stays 12 s. Seen in game: count-in, lines with arrows, dim later notes, slides, spinner, early/late meter. Tuned after the first run: wider spacing at the easy end so the lines show, count-in held longer and moved above the first note, a line fades once the note it starts from is hit, clearer slide paths.
 - Installer: `roblox/install/install_craft_rhythm.lua` (built by `build_rhythm.py`) rewrites only RecipeConfig, Recipes, RhythmMap and RhythmGame, so it does not undo the mining fix in PR 32.
 
 ## Assets that need manual art or audio
