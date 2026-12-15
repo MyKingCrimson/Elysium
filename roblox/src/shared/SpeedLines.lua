@@ -49,17 +49,19 @@ end
 -- Puts every streak at a fresh angle round the screen, pointing at the middle.
 local function shuffle(screen: ScreenGui, amount: number)
 	local size = screen.AbsoluteSize
-	local half = math.sqrt(size.X * size.X + size.Y * size.Y) / 2
+	local half = math.min(size.X, size.Y) / 2
 	local long = LINES.Length[1] + (LINES.Length[2] - LINES.Length[1]) * amount
 	local thick = LINES.Thick[1] + (LINES.Thick[2] - LINES.Thick[1]) * amount
 	for _, frame in frames do
+		-- a point on an oval that fits the screen, so wide screens get streaks on every side
 		local angle = random:NextNumber(0, math.pi * 2)
-		local start = half * random:NextNumber(LINES.Inner, 1)
+		local outer = random:NextNumber(LINES.Inner, 1) + long
+		local x, y = math.cos(angle) * size.X / 2 * outer, math.sin(angle) * size.Y / 2 * outer
 		local length = half * long * random:NextNumber(0.6, 1)
-		-- the frame's left end is the outer end; it is turned to point inwards and fades towards the middle
-		frame.Position = UDim2.fromOffset(size.X / 2 + math.cos(angle) * (start + length), size.Y / 2 + math.sin(angle) * (start + length))
+		-- the frame's left end is the outer end; it is turned to point at the middle and fades towards it
+		frame.Position = UDim2.fromOffset(size.X / 2 + x, size.Y / 2 + y)
 		frame.Size = UDim2.fromOffset(length, thick)
-		frame.Rotation = math.deg(angle) + 180
+		frame.Rotation = math.deg(math.atan2(-y, -x))
 		frame.BackgroundTransparency = 1 - LINES.Alpha * amount * random:NextNumber(0.5, 1)
 	end
 end

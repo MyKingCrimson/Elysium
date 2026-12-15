@@ -59,14 +59,16 @@ Data.Pole = {
 	Search = 14, -- poles looked for within this of the body, a few times a second
 	SearchRate = 6,
 	SameBarLock = 0.55, -- seconds before the bar you left can be caught again
+	Gravity = 0.6, -- share of the world's gravity felt on the bar, so a swing keeps its speed through the arc
 	Damp = 0.35, -- swing lost per second without pumping
-	Pump = 7.5, -- angular push from holding forward or back, at the bottom of the swing
-	MaxSpin = 5.2, -- radians per second
+	Pump = 7.5, -- angular push from holding forward (with the swing) or back (against it), at the bottom of the swing
+	PumpFrom = 0.25, -- slower than this, forward pushes the way you face
+	MaxSpin = 9, -- radians per second; a full turn over the bar would need about 15
 	StartBoost = 1.1, -- share of your incoming speed that becomes swing
 	HangSpin = 0.5, -- slower than this near the bottom counts as hanging still
 	HangAngle = 0.22,
-	ReleaseBoost = 1.12, -- share of the swing speed you leave with
-	ReleaseUp = 9, -- extra lift on release
+	ReleaseBoost = 1.45, -- share of the swing speed you leave with
+	ReleaseUp = 10, -- extra lift on release
 	MaxRelease = 50, -- no release leaves you faster
 	PullTime = 0.55, -- seconds to climb onto the bar from a hang
 	StandUp = 3.1, -- the body's centre above the bar when standing on it
@@ -89,7 +91,8 @@ Data.Grapple = {
 	Cooldown = 2.2, -- seconds from letting go to the next throw
 	RopeSpeed = 170, -- studs a second the hook flies
 	ReelSpeed = 30, -- studs a second the rope shortens
-	ReelPull = 85, -- acceleration towards the hook while the rope is taut
+	ReelPull = 40, -- acceleration towards the hook while the rope is taut
+	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	MinLength = 4.5,
 	Arrive = 6, -- closer than this to the hook lets go by itself
 	ArriveHop = 16, -- lift when it does
@@ -108,8 +111,8 @@ Data.SpeedLines = {
 	Full = 48, -- and where they are strongest
 	Count = { 6, 10, 16, 24 }, -- by quality level 0 to 3
 	Redraw = 0.05, -- seconds between shuffles (20 a second, not every frame)
-	Inner = 0.62, -- where a streak starts, as a share of the half diagonal
-	Length = { 0.1, 0.3 }, -- as a share of the half diagonal, slowest to fastest
+	Inner = 0.55, -- where a streak ends, as a share of the way from the middle to the screen edge
+	Length = { 0.12, 0.34 }, -- as a share of half the screen's short side, slowest to fastest
 	Thick = { 1, 2 }, -- pixels
 	Alpha = 0.55, -- strongest opacity
 	Fade = 0.18, -- seconds to fade in or out
@@ -419,8 +422,10 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		if u >= 1 then finish(Vector3.zero, true) end
 		return
 	end
-	local push = humanoid.MoveDirection:Dot(s.side)
-	local pull = -(workspace.Gravity / POLE.Arm) * math.sin(s.theta) - POLE.Damp * s.omega + POLE.Pump * push * math.cos(s.theta)
+	-- holding forward feeds the swing whichever way it is going, holding back brakes it; from rest, forward starts it
+	local forward = humanoid.MoveDirection:Dot(s.side) * s.face
+	local way = if math.abs(s.omega) > POLE.PumpFrom then math.sign(s.omega) else s.face
+	local pull = -(workspace.Gravity * POLE.Gravity / POLE.Arm) * math.sin(s.theta) - POLE.Damp * s.omega + POLE.Pump * forward * way * math.cos(s.theta)
 	s.omega = math.clamp(s.omega + pull * dt, -POLE.MaxSpin, POLE.MaxSpin)
 	s.theta += s.omega * dt
 	local arm = armOf(s)
@@ -735,9 +740,10 @@ local function step(dt: number)
 	t.length = math.max(GRAPPLE.MinLength, math.min(t.length, distance) - GRAPPLE.ReelSpeed * dt)
 	local velocity = root.AssemblyLinearVelocity
 	if distance > t.length then
-		-- the rope is taut: nothing carries the body further out, and the reel pulls it in
-		local outward = -velocity:Dot(dir)
-		if outward > 0 then velocity += dir * outward end
+		-- the rope is taut: the body comes in at least as fast as the rope is stretched, and the reel pulls on top
+		local inward = velocity:Dot(dir)
+		local needed = math.min(GRAPPLE.MaxSpeed, (distance - t.length) * GRAPPLE.Tighten)
+		if inward < needed then velocity += dir * (needed - inward) end
 		velocity += dir * (GRAPPLE.ReelPull * dt)
 	end
 	local _, right = Local.moveInput()
@@ -888,17 +894,19 @@ end
 -- Puts every streak at a fresh angle round the screen, pointing at the middle.
 local function shuffle(screen: ScreenGui, amount: number)
 	local size = screen.AbsoluteSize
-	local half = math.sqrt(size.X * size.X + size.Y * size.Y) / 2
+	local half = math.min(size.X, size.Y) / 2
 	local long = LINES.Length[1] + (LINES.Length[2] - LINES.Length[1]) * amount
 	local thick = LINES.Thick[1] + (LINES.Thick[2] - LINES.Thick[1]) * amount
 	for _, frame in frames do
+		-- a point on an oval that fits the screen, so wide screens get streaks on every side
 		local angle = random:NextNumber(0, math.pi * 2)
-		local start = half * random:NextNumber(LINES.Inner, 1)
+		local outer = random:NextNumber(LINES.Inner, 1) + long
+		local x, y = math.cos(angle) * size.X / 2 * outer, math.sin(angle) * size.Y / 2 * outer
 		local length = half * long * random:NextNumber(0.6, 1)
-		-- the frame's left end is the outer end; it is turned to point inwards and fades towards the middle
-		frame.Position = UDim2.fromOffset(size.X / 2 + math.cos(angle) * (start + length), size.Y / 2 + math.sin(angle) * (start + length))
+		-- the frame's left end is the outer end; it is turned to point at the middle and fades towards it
+		frame.Position = UDim2.fromOffset(size.X / 2 + x, size.Y / 2 + y)
 		frame.Size = UDim2.fromOffset(length, thick)
-		frame.Rotation = math.deg(angle) + 180
+		frame.Rotation = math.deg(math.atan2(-y, -x))
 		frame.BackgroundTransparency = 1 - LINES.Alpha * amount * random:NextNumber(0.5, 1)
 	end
 end

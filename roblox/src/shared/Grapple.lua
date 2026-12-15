@@ -225,9 +225,10 @@ local function step(dt: number)
 	t.length = math.max(GRAPPLE.MinLength, math.min(t.length, distance) - GRAPPLE.ReelSpeed * dt)
 	local velocity = root.AssemblyLinearVelocity
 	if distance > t.length then
-		-- the rope is taut: nothing carries the body further out, and the reel pulls it in
-		local outward = -velocity:Dot(dir)
-		if outward > 0 then velocity += dir * outward end
+		-- the rope is taut: the body comes in at least as fast as the rope is stretched, and the reel pulls on top
+		local inward = velocity:Dot(dir)
+		local needed = math.min(GRAPPLE.MaxSpeed, (distance - t.length) * GRAPPLE.Tighten)
+		if inward < needed then velocity += dir * (needed - inward) end
 		velocity += dir * (GRAPPLE.ReelPull * dt)
 	end
 	local _, right = Local.moveInput()

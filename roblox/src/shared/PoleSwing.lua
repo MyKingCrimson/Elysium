@@ -184,8 +184,10 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		if u >= 1 then finish(Vector3.zero, true) end
 		return
 	end
-	local push = humanoid.MoveDirection:Dot(s.side)
-	local pull = -(workspace.Gravity / POLE.Arm) * math.sin(s.theta) - POLE.Damp * s.omega + POLE.Pump * push * math.cos(s.theta)
+	-- holding forward feeds the swing whichever way it is going, holding back brakes it; from rest, forward starts it
+	local forward = humanoid.MoveDirection:Dot(s.side) * s.face
+	local way = if math.abs(s.omega) > POLE.PumpFrom then math.sign(s.omega) else s.face
+	local pull = -(workspace.Gravity * POLE.Gravity / POLE.Arm) * math.sin(s.theta) - POLE.Damp * s.omega + POLE.Pump * forward * way * math.cos(s.theta)
 	s.omega = math.clamp(s.omega + pull * dt, -POLE.MaxSpin, POLE.MaxSpin)
 	s.theta += s.omega * dt
 	local arm = armOf(s)
