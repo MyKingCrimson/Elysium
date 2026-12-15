@@ -695,7 +695,7 @@ profileRemote.OnServerInvoke = function(player, action, a, b, cc, dd)
 			name = clean, race = race, created = os.time(), cracks = 0, shattered = false, deaths = 0,
 			proficiencies = profs, attributes = { Strength = 0, Vigor = 0 }, inv = newInventory(),
 		}
-		EQUIP.newCharacter(entry.data.slots[slot], dd) -- [ElysiumEquip] skin, starter clothes
+		EQUIP.newCharacter(entry.data.slots[slot], dd, player) -- [ElysiumEquip] skin, starter clothes; [ElysiumRaces] face roll
 		saveProfile(player)
 		return true, slotsPayload(player)
 	elseif action == "Delete" then

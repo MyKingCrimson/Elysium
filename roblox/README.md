@@ -17,8 +17,9 @@ Milestone 1 from the game design doc: a duel-arena combat prototype.
 | `src/client/HUDClient.client.lua` | StarterPlayerScripts (LocalScript): vitals, call-outs, hints, place titles |
 | `src/client/InventoryClient.client.lua` | StarterPlayerScripts (LocalScript): hotbar and inventory |
 | `src/client/ControlsClient.client.lua` | StarterPlayerScripts (LocalScript): touch buttons and gamepad combat bindings |
-| `src/shared/RaceData.lua` | ReplicatedStorage, named RaceData (ModuleScript): the playable peoples |
-| `src/shared/RaceBodies.lua` | ReplicatedStorage (ModuleScript): each people's base body, skin tones, drawn face |
+| `src/shared/RaceData.lua` | ReplicatedStorage, named RaceData (ModuleScript): the ten playable peoples (names, blurbs) |
+| `src/shared/RaceLookData.lua`, `src/shared/RaceAssetIds.lua` | ReplicatedStorage (ModuleScripts): generated race looks and face image ids (see SYSTEMS.md, Races) |
+| `src/shared/RaceBodies.lua` | ReplicatedStorage (ModuleScript): each people's body on the standard head, face decals, race parts |
 | `src/shared/EquipmentData.lua` | ReplicatedStorage (ModuleScript): equipment slots, armor, rings, accessories, sets |
 | `src/shared/ArmorVisuals.lua` | ReplicatedStorage (ModuleScript): draws worn gear on any body |
 | `src/shared/BodyData.lua` | ReplicatedStorage (ModuleScript): body regions and the upgrade slot data |

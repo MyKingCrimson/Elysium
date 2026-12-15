@@ -51,9 +51,10 @@ ItemModels.CFG = {
 	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
 	Worn = {
 		Helmet = { { "Helm", "Head" } },
-		Chest = { { "Torso", "UpperTorso" }, { "Skirt", "LowerTorso" }, { "Pauldron", "UpperArm", true }, { "Bracer", "LowerArm", true } },
+		-- Armour is strapped on over the drawn underarmour (BodyCloth), so it leaves the waist and thighs to it.
+		Chest = { { "Torso", "UpperTorso" }, { "Pauldron", "UpperArm", true }, { "Bracer", "LowerArm", true } },
 		Gloves = { { "Glove", "Hand", true } },
-		Pants = { { "Thigh", "UpperLeg", true }, { "Greave", "LowerLeg", true } },
+		Pants = { { "Greave", "LowerLeg", true } },
 		Boots = { { "Boot", "Foot", true } },
 	},
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
@@ -270,6 +271,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 				if d:IsA("BasePart") then
 					d.CastShadow = shadows
 					d:SetAttribute("ArmorSlot", slotType)
+					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
 					d:SetAttribute("BodyPart", entry.part.Name)
 				end
 			end

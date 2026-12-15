@@ -25,7 +25,8 @@ GLASSY = {"Gem", "Obsidian", "GlacialObsidian"}  # smooth minerals: no edge wear
 TINTED = {"Metal", "Gem"}  # pale neutral families: their faces become a separate "_Tint" mesh the game colours
 # How wear shows: metal brightens and smooths on edges; stone, wood and bone lighten.
 EDGE_LIGHTEN = {"metal": 0.45, "other": 0.12, "glassy": 0.0}
-CREASE_DARKEN = 0.45  # ambient occlusion painted in creases only (no cast light)
+CREASE_DARKEN = 0.6  # ambient occlusion painted in creases only (no cast light)
+GRIME = 0.28  # broad soot and handling dirt, heavier low on the piece, to sit with the worn drawn clothing
 BEVEL_RADIUS = 0.03  # studs: the rounded edge baked into the normal map
 EDGE_WEAR_RADIUS = 0.05  # studs: how far wear reaches in from an edge
 MAP_SIZE = 512  # small props: 256 or 512
@@ -253,6 +254,18 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     ao.inputs["Distance"].default_value = 0.25
     shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], CREASE_DARKEN), 1 - CREASE_DARKEN)
     color = mix((0.06, 0.05, 0.045, 1), color, shade)
+
+    # grime: large soft blotches, stronger toward the bottom of the piece
+    if family not in GLASSY:
+        soot = new("ShaderNodeTexNoise")
+        soot.inputs["Scale"].default_value = 3.5
+        soot.inputs["Detail"].default_value = 3
+        link(coord.outputs["Object"], soot.inputs["Vector"])
+        separate = new("ShaderNodeSeparateXYZ")
+        link(coord.outputs["Generated"], separate.inputs["Vector"])
+        low = math_node("SUBTRACT", 1.15, separate.outputs["Z"])
+        amount = math_node("MULTIPLY", math_node("MULTIPLY", soot.outputs["Fac"], low), GRIME * 1.6)
+        color = mix(color, (0.09, 0.075, 0.06, 1), amount)
 
     # surface relief: the family's height, plus the rounded edge
     small_bevel = new("ShaderNodeBevel")

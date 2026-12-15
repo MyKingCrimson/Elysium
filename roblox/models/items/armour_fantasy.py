@@ -74,8 +74,7 @@ def ashen_skirt():
 
 
 def ashen_pauldron():
-    return [lame("Cap", 0.6, 0.3, 0.4, H + 0.05), lame("Lame1", 0.34, 0.1, H + 0.035, H + 0.045), lame("Lame2", 0.14, -0.1, H + 0.02, H + 0.03),
-            shell("Sleeve", "Mail", [(H, -0.5), (H + 0.008, -0.1), (H, -0.08)])]
+    return [lame("Cap", 0.6, 0.3, 0.4, H + 0.05), lame("Lame1", 0.34, 0.1, H + 0.035, H + 0.045), lame("Lame2", 0.14, -0.1, H + 0.02, H + 0.03)]
 
 
 def ashen_pauldron_left():
@@ -128,8 +127,7 @@ def paladin_skirt():
 def paladin_pauldron():
     parts = [shell("Cap", STEEL, [(0.2, 0.62), (0.44, 0.58), (H + 0.07, 0.44), (H + 0.1, 0.3), (H + 0.12, 0.2), (H + 0.09, 0.2)]),
              border("CapEdge", 0.22, H + 0.11, 0.04), lame("Lame1", 0.24, 0.02, H + 0.05, H + 0.07), border("Edge1", 0.03, H + 0.065, 0.03),
-             lame("Lame2", 0.06, -0.16, H + 0.03, H + 0.045), border("Edge2", -0.15, H + 0.04, 0.03),
-             shell("Rerebrace", STEEL, [(H - 0.02, -0.52), (H, -0.5), (H, -0.1), (H - 0.02, -0.08)])]
+             lame("Lame2", 0.06, -0.16, H + 0.03, H + 0.045), border("Edge2", -0.15, H + 0.04, 0.03)]
     return parts
 
 
@@ -166,7 +164,8 @@ def ranger_skirt():
 
 
 def ranger_pauldron():
-    return [shell("Sleeve", MOSS, [(H - 0.01, -0.5), (H, 0.0), (H, 0.44), (0.4, 0.52)])]
+    """The bow arm stays free: a strap and a small leather cap, the sleeve is the underarmour's."""
+    return [lame("Cap", 0.56, 0.3, 0.42, H + 0.02, STRAP), wrap("Strap", STRAP, 0.12, H, 0.07)]
 
 
 def ranger_pauldron_left():
@@ -210,8 +209,7 @@ def warlord_skirt():
 
 def warlord_pauldron():
     parts = [shell("Cap", STEEL, [(0.2, 0.62), (0.44, 0.58), (H + 0.07, 0.44), (H + 0.09, 0.28), (H + 0.06, 0.26)]),
-             lame("Lame1", 0.3, 0.06, H + 0.05, H + 0.065), lame("Lame2", 0.1, -0.14, H + 0.03, H + 0.045),
-             shell("Rerebrace", STEEL, [(H - 0.02, -0.52), (H, -0.5), (H, -0.1), (H - 0.02, -0.08)])]
+             lame("Lame1", 0.3, 0.06, H + 0.05, H + 0.065), lame("Lame2", 0.1, -0.14, H + 0.03, H + 0.045)]
     for i, (y, lean) in enumerate(((-0.3, -20), (0.0, 0), (0.3, 20))):  # a row of spikes along the crown
         parts.append(spike(f"Spike{i}", STEEL, (0.2, y, 0.56), (lean, 25, 0), length=0.36, base=0.08))
     return parts
@@ -224,7 +222,8 @@ DARK_LEATHER, HIDE, TROUSER = "Leather#6E5A48", "Leather#A08868", "Cloth#5A5248"
 
 
 def vambrace(family: str = STEEL):
-    return [shell("Vambrace", family, [(H - 0.04, -0.5), (H - 0.03, -0.3), (H + 0.005, 0.25), (H - 0.01, 0.5)])]
+    """Forearm plate that stops short of the elbow and the wrist, so the underarmour shows at both."""
+    return [shell("Vambrace", family, [(H - 0.03, -0.42), (H - 0.02, -0.25), (H + 0.005, 0.18), (H - 0.01, 0.3)])]
 
 
 def gauntlet(family: str = STEEL, cuff_top: float = 1.1, flare: float = 0.03):
@@ -247,7 +246,7 @@ def cuisse(family: str = STEEL):
 
 
 def shin(family: str = STEEL):
-    return [shell("Greave", family, [(H - 0.06, -0.5), (H - 0.03, -0.25), (H + 0.01, 0.2), (H - 0.02, 0.5)])]
+    return [shell("Greave", family, [(H - 0.05, -0.46), (H - 0.03, -0.25), (H + 0.01, 0.2), (H - 0.02, 0.36)])]
 
 
 def wrap(name: str, family: str, z: float, r: float, height: float = 0.07):
