@@ -8,7 +8,6 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 local Local = require(ReplicatedStorage:WaitForChild("TraverseLocal"))
@@ -265,7 +264,7 @@ dropAction = onDrop
 function PoleSwing.start()
 	if stepConnection then return end
 	stepConnection = RunService.Heartbeat:Connect(step)
-	table.insert(connections, UserInputService.JumpRequest:Connect(onJump))
+	for _, connection in Local.onJump(onJump) do table.insert(connections, connection) end
 	local function watch(character: Instance)
 		if character:IsA("Model") and character ~= Players.LocalPlayer.Character then others[character] = true end
 	end

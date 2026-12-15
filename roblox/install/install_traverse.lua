@@ -149,7 +149,7 @@ put('ReplicatedStorage', 'TraverseLocal', 'ModuleScript', [=[
 --!strict
 -- Purpose: what pole swing, grapple and speed lines share on the local client: the body, the hand-over with Parkour, the one remote.
 -- Dependencies: ReplicatedStorage.TraverseData; ReplicatedStorage.Parkour when the parkour movement is installed (optional).
--- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput(), .holders(root), .able(humanoid).
+-- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .onJump(fn), .moveInput(), .holders(root), .able(humanoid).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -289,6 +289,19 @@ function Local.holders(root: BasePart): (AlignPosition, AlignOrientation)
 	return newPosition, newTurn
 end
 
+-- Jump presses, heard two ways: JumpRequest (touch button, default controls) and the key or pad button itself.
+-- Seen in Play: while the body is held (humanoid in Physics state) Space arrives as input but no JumpRequest fires.
+function Local.onJump(fn: () -> ()): { RBXScriptConnection }
+	local UserInputService = game:GetService("UserInputService")
+	return {
+		UserInputService.JumpRequest:Connect(fn),
+		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			if processed then return end
+			if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then fn() end
+		end),
+	}
+end
+
 function Local.onRefuse(fn: (string) -> ())
 	table.insert(refused, fn)
 end
@@ -317,7 +330,6 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 local Local = require(ReplicatedStorage:WaitForChild("TraverseLocal"))
@@ -574,7 +586,7 @@ dropAction = onDrop
 function PoleSwing.start()
 	if stepConnection then return end
 	stepConnection = RunService.Heartbeat:Connect(step)
-	table.insert(connections, UserInputService.JumpRequest:Connect(onJump))
+	for _, connection in Local.onJump(onJump) do table.insert(connections, connection) end
 	local function watch(character: Instance)
 		if character:IsA("Model") and character ~= Players.LocalPlayer.Character then others[character] = true end
 	end
@@ -617,7 +629,6 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 local Local = require(ReplicatedStorage:WaitForChild("TraverseLocal"))
@@ -1057,10 +1068,10 @@ function Grapple.start()
 		return Enum.ContextActionResult.Sink
 	end, true, GRAPPLE.Key, GRAPPLE.Pad)
 	ContextActionService:SetTitle(ACTION, "Hook")
-	table.insert(connections, UserInputService.JumpRequest:Connect(function()
+	for _, connection in Local.onJump(function()
 		local t = throw
 		if t and os.clock() - t.startedAt > GRAPPLE.TapTime then letGo() end
-	end))
+	end) do table.insert(connections, connection) end
 	table.insert(connections, CollectionService:GetInstanceAddedSignal(NET.Tag):Connect(watchOther))
 	for _, character in CollectionService:GetTagged(NET.Tag) do watchOther(character) end
 	Local.onRefuse(function()

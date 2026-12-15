@@ -1498,7 +1498,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart? }
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -1543,7 +1543,7 @@ local function drawCard(live: LiveMark, u: number)
 		return
 	end
 	local across, up, out = live.axes[2], live.axes[3], live.axes[1]
-	local size = host.Size
+	local size = (live.measure or host).Size
 	local faceW, faceH = math.abs(across:Dot(size)), math.abs(up:Dot(size))
 	local depth = live.cover or math.abs(out:Dot(size)) / 2
 	local w = def.size[1] * faceW
@@ -1598,7 +1598,7 @@ local function drawMark(live: LiveMark, u: number)
 	local leaving = if u > t[3] then span(u, t[3], t[4]) else 0
 	local across, up = live.axes[2], live.axes[3]
 	local out = live.axes[1]
-	local size = host.Size
+	local size = (live.measure or host).Size
 	local faceW = math.abs(across:Dot(size))
 	local faceH = math.abs(up:Dot(size))
 	local depth = live.cover or math.abs(out:Dot(size)) / 2
@@ -1732,6 +1732,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
 	local shell = MEND.Shells[hostName]
 	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
+	-- a shell's own Size is not what is seen (the races' head shell is a 2 x 1 x 1 part with a mesh, measured in Play): marks are laid out by the size of the part it stands in for
+	local stoodFor = character:FindFirstChild(hostName)
+	local measure: BasePart? = if host and host.Name == shell and stoodFor and stoodFor:IsA("BasePart") then stoodFor else nil
 	local face = def.face
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
@@ -1766,7 +1769,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			decal.Transparency = 1
 			if def.single then break end
 		end
-		return { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover,
+		return { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover, measure = measure,
 			dx = vary.X, dy = vary.Y, dturn = vary.Z }
 	end
 	local shade: Color3
@@ -1781,7 +1784,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
-		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover, dx = vary.X, dy = vary.Y, dturn = vary.Z }
+		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
 end
 
 -- A few motes of light rise from a part as its injury closes (quality 2 and up).

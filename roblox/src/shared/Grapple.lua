@@ -8,7 +8,6 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 local Local = require(ReplicatedStorage:WaitForChild("TraverseLocal"))
@@ -448,10 +447,10 @@ function Grapple.start()
 		return Enum.ContextActionResult.Sink
 	end, true, GRAPPLE.Key, GRAPPLE.Pad)
 	ContextActionService:SetTitle(ACTION, "Hook")
-	table.insert(connections, UserInputService.JumpRequest:Connect(function()
+	for _, connection in Local.onJump(function()
 		local t = throw
 		if t and os.clock() - t.startedAt > GRAPPLE.TapTime then letGo() end
-	end))
+	end) do table.insert(connections, connection) end
 	table.insert(connections, CollectionService:GetInstanceAddedSignal(NET.Tag):Connect(watchOther))
 	for _, character in CollectionService:GetTagged(NET.Tag) do watchOther(character) end
 	Local.onRefuse(function()
