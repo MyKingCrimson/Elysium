@@ -9,7 +9,8 @@
 --   kick-off     jump while on a wall
 --   air dash     jump again in the air, once per time off the ground (a kick-off gives it back)
 --   slide        C (pad B) while sprinting; steer a little, jump out to keep the speed
---   vault        sprint into a waist-to-head-high edge
+--   vault        sprint into an edge: a step-over when low, a one-hand speed vault at the
+--                waist, a two-hand kong at the chest; over it when thin, onto it when deep
 --   roll         land hard while moving fast
 --
 -- One LinearVelocity on the root does all of it. In "plane" mode it holds the
@@ -55,7 +56,7 @@ local vy = 0
 local slideDir, slideSpeed = Vector3.zero, 0
 local slideWanted = 0
 local slideHeld = false
-local vault = nil -- { from, to, dir, speed }
+local vault = nil -- { from, to, dir, speed, time, peak }
 local lastJumpAt = 0
 local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
@@ -255,6 +256,7 @@ local function tryVault(fromAir)
 	local pos = root.Position
 	local half = root.Size.Y / 2 + hum.HipHeight -- centre to feet
 	local front = ray(pos - UP * (fromAir and 0 or half * 0.45), look * V.Reach)
+	if not isWall(front) and not fromAir then front = ray(pos - UP * (half - V.StepMin * 0.6), look * V.Reach) end -- a low obstacle
 	if not isWall(front) then return false end
 	local maxAbove = fromAir and V.AirMax or (V.GroundMax - half)
 	local topFrom = Vector3.new(front.Position.X, pos.Y + maxAbove + 0.5, front.Position.Z) + look * 0.6
@@ -262,15 +264,39 @@ local function tryVault(fromAir)
 	local top = ray(topFrom, -UP * (maxAbove + 0.5 + half))
 	if not top or top.Normal.Y < 0.7 or CollectionService:HasTag(top.Instance, CFG.Tags.Never) then return false end
 	local above = top.Position.Y - (pos.Y - half) -- edge height over the feet
-	if above < V.MinHeight then return false end
+	if above < (fromAir and V.MinHeight or V.StepMin) then return false end
 	if not fromAir and above > V.GroundMax then return false end
 	if ray(top.Position + UP * 0.2, UP * (half * 2 + 0.5)) then return false end -- no room to stand
+	local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, hum.WalkSpeed)
+	local plan
+	if fromAir then
+		-- a mantle: pulled up onto the top
+		plan = { name = "vault", to = top.Position + UP * (half + 0.15) + look * V.Forward, time = V.Time, speed = speed * V.ExitKeep }
+	else
+		local name = above < V.StepMax and "vaultstep" or (above < V.SideMax and speed >= V.SideSpeed) and "vaultside" or "vault"
+		-- how deep is it? Walk along the top until it ends.
+		local edge = Vector3.new(front.Position.X, top.Position.Y + 0.6, front.Position.Z) + look * 0.6
+		local depth = nil
+		for d = 1, V.MaxDepth do
+			if ray(edge, look * d) then break end -- something stands on it
+			if not ray(edge + look * d, -UP * 1.5) then depth = d break end
+		end
+		local clear = V.Clear[name]
+		if depth and not ray(edge + look * depth, look * (V.Past + 1)) then
+			-- over it: an arc whose top clears the edge, let go beyond the far side
+			local to = Vector3.new(edge.X, top.Position.Y + clear - 0.5, edge.Z) + look * (depth + V.Past)
+			plan = { name = name, to = to, peak = math.max(pos.Y + 0.3, top.Position.Y + clear), speed = speed * V.GroundKeep, exitUp = -3 }
+		else
+			-- too deep to clear: up onto it, without stopping
+			plan = { name = name, to = top.Position + UP * (half + 0.15) + look * V.Forward, speed = speed * V.GroundKeep }
+		end
+		plan.time = math.clamp(flat(plan.to - pos).Magnitude / speed, V.MinTime[name], V.MaxTime)
+	end
 	leave(false)
 	state, t0 = "vault", clock()
-	local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, hum.WalkSpeed)
-	vault = { from = pos, to = top.Position + UP * (half + 0.15) + look * V.Forward, dir = look, speed = speed * V.ExitKeep }
+	vault = { from = pos, to = plan.to, dir = look, speed = plan.speed, time = plan.time, peak = plan.peak, exitUp = plan.exitUp }
 	holdRotation(true)
-	show("vault", V.Time + 0.08)
+	show(plan.name, plan.time + 0.08)
 	return true
 end
 
@@ -447,26 +473,37 @@ local function stepSlide(dt, now)
 	drivePlane(slideDir * slideSpeed)
 end
 
+local function smooth(x) x = math.clamp(x, 0, 1) return x * x * (3 - 2 * x) end
 local function stepVault(dt, now)
-	local V = CFG.Vault
-	local u = math.clamp((now - t0) / V.Time, 0, 1)
+	local u = math.clamp((now - t0) / vault.time, 0, 1)
 	if u >= 1 or not free() then
 		local v = vault
 		leave(false)
-		root.AssemblyLinearVelocity = v.dir * v.speed
+		root.AssemblyLinearVelocity = v.dir * v.speed + UP * (v.exitUp or 0)
 		carry = math.clamp(v.speed - hum.WalkSpeed, 0, CFG.Carry.Max)
 		carryDir = v.dir
 		airDashes, climbed = 0, false
+		if slideHeld then slideWanted = now end -- held through the vault: slide out of the landing
 		return
 	end
-	-- up first, then over: height eases out, the way forward eases in
-	local u2 = math.min(1, u + dt / V.Time)
-	local rise = 1 - (1 - u2) ^ 3
-	local go = u2 * u2
+	-- the way forward keeps the speed of the run; the height eases in and out
+	local u2 = math.min(1, u + dt / vault.time)
+	local y
+	if vault.peak then
+		-- an arc: up to the top over the near edge, down beyond the far one
+		if u2 < 0.55 then
+			y = vault.from.Y + (vault.peak - vault.from.Y) * smooth(u2 / 0.55)
+		else
+			local k = (u2 - 0.55) / 0.45
+			y = vault.peak + (vault.to.Y - vault.peak) * k * k
+		end
+	else
+		y = vault.from.Y + (vault.to.Y - vault.from.Y) * smooth(u2 / 0.85)
+	end
 	local target = Vector3.new(
-		vault.from.X + (vault.to.X - vault.from.X) * go,
-		vault.from.Y + (vault.to.Y - vault.from.Y) * rise,
-		vault.from.Z + (vault.to.Z - vault.from.Z) * go)
+		vault.from.X + (vault.to.X - vault.from.X) * u2,
+		y,
+		vault.from.Z + (vault.to.Z - vault.from.Z) * u2)
 	local v = (target - root.Position) / math.max(dt, 1 / 240)
 	if v.Magnitude > 90 then v = v.Unit * 90 end
 	driveVector(v)

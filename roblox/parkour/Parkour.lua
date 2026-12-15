@@ -53,7 +53,15 @@ P.Config = {
 	Vault = {
 		Reach = 2.6, -- how far ahead an edge can be
 		MinHeight = 1.4, GroundMax = 4.8, AirMax = 3.4, -- edge height above the feet (ground) or above the body's centre (air)
-		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9,
+		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9, -- a mantle from the air: time, how far onto the top, share of speed kept
+		-- from a sprint the edge height picks the vault: a step-over, a one-hand speed
+		-- vault (needs SideSpeed), or a two-hand kong
+		StepMin = 1.0, StepMax = 2.1, SideMax = 3.6, SideSpeed = 20,
+		MaxDepth = 4, -- an obstacle no deeper than this is cleared; a deeper one is landed on
+		Past = 1.3, -- how far beyond the far edge the body is let go
+		Clear = { vaultstep = 2.2, vaultside = 2.0, vault = 1.9 }, -- the body's centre above the edge at the top of the arc (the legs tuck)
+		MinTime = { vaultstep = 0.14, vaultside = 0.22, vault = 0.28 }, MaxTime = 0.5, -- the vault takes as long as the run across it would
+		GroundKeep = 1, -- share of speed kept by a vault from a sprint
 	},
 	Roll = { Fall = 55, Time = 0.45, Keep = 0.85 }, -- landing this hard at speed rolls and keeps this share of the speed
 	Camera = {
@@ -74,7 +82,7 @@ P.Config = {
 	Server = { MaxPerSecond = 14, Phases = { idle = true, dash = true } },
 }
 
-P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, airdash = true, kick = true, roll = true }
+P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
 
 -- how long the one-shot poses last (the others last as long as the move)
 P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.3, roll = P.Config.Roll.Time }

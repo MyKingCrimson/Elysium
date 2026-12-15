@@ -283,7 +283,7 @@ L.DashPoses = DASH
 -- moves), w the blend weight. Returns the root drop (studs). Each one is written
 -- for the whole body; what was there is faded out by the caller.
 local PK = {}
-local PK_TIME = { vault = 0.34, airdash = 0.35, kick = 0.3, roll = 0.45 }
+local PK_TIME = { vault = 0.36, vaultside = 0.3, vaultstep = 0.22, airdash = 0.35, kick = 0.3, roll = 0.45 }
 local pkTemp = {}
 -- wall on the right: feet out on the wall, the body leaning away, the near hand
 -- trailing on the stone, the far arm thrown out for balance; the legs keep running
@@ -383,6 +383,41 @@ PK.vault = function(pose, t, u, w)
 	add(pose, "LH", 84 * tuck + 12 * reach, 0, -5, w)
 	add(pose, "RK", -112 * tuck - 12 * reach, 0, 0, w)
 	add(pose, "LK", -104 * tuck - 34 * reach, 0, 0, w)
+	return 0
+end
+-- speed vault: the right hand plants beside the hip and the body tips over it, both
+-- legs swinging through together on the left, the left arm thrown out for balance
+PK.vaultside = function(pose, t, u, w)
+	local e = envelope(u, 0.28, 0.4)
+	local out = smooth((u - 0.6) / 0.4)
+	add(pose, "R", -12 * e, 10 * e, 38 * e, w)
+	add(pose, "W", -8 * e, -12 * e, -10 * e, w)
+	add(pose, "N", 10 * e, 0, -22 * e, w)
+	add(pose, "RS", 14 * e - 30 * out, 0, 42 * e + 8, w)
+	add(pose, "RE", 10 + 26 * out, 0, 0, w)
+	add(pose, "LS", 30 * e + 10, 0, -64 * e - 10, w)
+	add(pose, "LE", 24, 0, 0, w)
+	add(pose, "RH", 74 * e + 24 * out, 0, 0, w)
+	add(pose, "LH", 86 * e + 6 * out, 0, -6, w)
+	add(pose, "RK", -46 * e - 14 * out, 0, 0, w)
+	add(pose, "LK", -58 * e - 30 * out, 0, 0, w)
+	return 0
+end
+-- step-over: the stride just gets bigger. The lead knee drives high over the edge,
+-- the trailing leg folds through behind it, the arms keep their running swing.
+PK.vaultstep = function(pose, t, u, w)
+	local lead = envelope(u, 0.3, 0.45)
+	local trail = envelope(u - 0.3, 0.3, 0.3)
+	add(pose, "R", -10, 0, 0, w)
+	add(pose, "N", 6, 0, 0, w)
+	add(pose, "RH", 92 * lead - 20 * trail, 0, 0, w)
+	add(pose, "RK", -96 * lead - 10, 0, 0, w)
+	add(pose, "LH", -26 * lead + 78 * trail, 0, 0, w)
+	add(pose, "LK", -30 * lead - 104 * trail - 8, 0, 0, w)
+	add(pose, "RS", -36 * lead + 30 * trail, 0, 12, w)
+	add(pose, "LS", 44 * lead - 20 * trail, 0, -12, w)
+	add(pose, "RE", 62, 0, 0, w)
+	add(pose, "LE", 62, 0, 0, w)
 	return 0
 end
 -- landing roll: the dodge roll, forward
