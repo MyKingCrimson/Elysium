@@ -9,6 +9,7 @@ Pieces = Torso+Pauldron+... (only these armour pieces are worn; default all).
 from __future__ import annotations
 
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -35,7 +36,7 @@ BODY = {
 SIDED = {"UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"}
 STEEL = (0.5, 0.53, 0.57)
 FIGURE_HEIGHT = 7.0  # studs shown top to bottom
-VIEW_TURN = 18  # degrees the camera stands off to the side
+VIEW_TURN = float(os.environ.get("VIEW_TURN", 18))  # degrees the camera stands off to the side (env VIEW_TURN, e.g. 160 to see backs)
 
 
 def dummy_material() -> bpy.types.Material:

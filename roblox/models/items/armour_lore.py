@@ -34,50 +34,104 @@ def vial(name, at, height=0.16, radius=0.05, facing="front"):
     return [forge.place(o, at=at, rot=rot) for o in (glass, cage, cap)]
 
 
-# ---------- Wall paladin (Lumengard): knights cased in moving gold light ----------
-WP, WG = "Steel#E8E0D0", "Gold"
+def hband(name, family, z, r, height=0.05):
+    """A round band for a helm (band() is squared to fit the blocky torso)."""
+    return forge.lathe(name, family, [(r - 0.02, z - height / 2 - 0.01), (r + 0.012, z - height / 2), (r + 0.012, z + height / 2), (r - 0.02, z + height / 2 + 0.01)], 20)
+
+
+# ---------- Wall paladin (Lumengard): a holy templar in blackened plate, run on reliquary batteries ----------
+# Black plate trimmed in gold, a white tabard with the gold cross, red wax seals with prayer strips.
+# The light is stored: glass cells of gold light on a reliquary pack on the back feed, through
+# brass conduits, a sun-core on the breast, the halo and cells on the shoulders and wrists.
+WP, WG, SEAL, PRAYER = "Steel#5A5A64", "Gold", "Cloth#8A1C1C", "Vellum"
+
+
+def seal(name, at, facing="front", strips=2):
+    """A purity seal: a red wax disc pressed with gold, prayer strips hanging from it."""
+    x, y, z = at
+    parts = [dome(name, SEAL, at, 0.06, facing, 0.025, 8), dome(name + "Press", WG, (x, y - 0.02 if facing == "front" else y, z), 0.028, facing, 0.012, 6)]
+    for i in range(strips):
+        dx = (i - (strips - 1) / 2) * 0.04
+        parts.append(forge.sweep(f"{name}Strip{i}", PRAYER, [(-0.016, -0.003), (0.016, -0.003), (0.016, 0.003), (-0.016, 0.003)],
+                                 [(x + dx, y - 0.004, z - 0.04), (x + dx * 1.3, y - 0.002, z - 0.2 - 0.04 * i)], side=(1, 0, 0)))
+    return parts
+
+
+def cross(name, family, at, size, depth=0.02):
+    """A raised cross with flared arms, facing front."""
+    x, y, z = at
+    w = size * 0.18
+    sec = [(-w, -depth / 2), (w, -depth / 2), (w, depth / 2), (-w, depth / 2)]
+    return [forge.sweep(name + "V", family, sec, [(x, y, z - size), (x, y, z + size * 0.7)], [(1.4, 1), (1.4, 1)], side=(1, 0, 0)),
+            forge.sweep(name + "H", family, [(-depth / 2, -w), (depth / 2, -w), (depth / 2, w), (-depth / 2, w)], [(x - size * 0.6, y, z + size * 0.15), (x + size * 0.6, y, z + size * 0.15)], side=(0, 1, 0))]
+
+
+def conduit(name, points, radius=0.022):
+    ring = [(math.cos(a) * radius, math.sin(a) * radius) for a in (2 * math.pi * i / 6 for i in range(6))]
+    return forge.sweep(name, "Brass", ring, points, side=(0, 0, 1) if abs(points[-1][2] - points[0][2]) < 0.01 else (1, 0, 0))
 
 
 def wallpaladin_helm():
-    parts = [helm_skull("Skull", WP), wall("Face", WP + "@Visor", -58, 58, -0.5, 0.16, R + 0.025, 10, flare=[0.96, 1, 1.04, 1.08, 1.1, 1.1, 1.1, 1.08, 1.04, 1, 0.96]),
-             wall("Slit", BLACK + "@Visor", -38, 38, 0.0, 0.04, R + 0.065, 8), wall("Back", WP, 58, 302, -0.5, -0.02, R, 14), neck("Gorget", WP, R + 0.04),
-             rib("Comb", WG, [(0, -(R * 0.9), 0.4), (0, -0.2, 0.76), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1))]
-    halo = forge.lathe("Halo", WG, [(0.5, -0.012), (0.56, -0.012), (0.56, 0.012), (0.5, 0.012)], 24)
-    parts.append(forge.place(halo, at=(0, 0.42, 0.62), rot=(70, 0, 0)))  # a ring of gold behind the crown
+    """A templar great helm: round skull, a face plate with a cross-shaped sight, a gold cross on
+    the brow, and a halo lit from the batteries behind the crown."""
+    parts = [helm_skull("Skull", WP), wall("Face", WP + "@Visor", -60, 60, -0.5, 0.18, R + 0.025, 10, flare=[0.96, 1, 1.04, 1.08, 1.1, 1.1, 1.1, 1.08, 1.04, 1, 0.96]),
+             wall("Slit", BLACK + "@Visor", -42, 42, -0.01, 0.055, R + 0.068, 8),
+             wall("SlitTop", WG + "@Visor", -46, 46, 0.06, 0.085, R + 0.072, 8), wall("SlitLow", WG + "@Visor", -46, 46, -0.04, -0.015, R + 0.072, 8), wall("Back", WP, 60, 300, -0.5, -0.02, R, 14), neck("Gorget", WP, R + 0.04),
+             rib("Comb", WG, [(0, -(R * 0.9), 0.4), (0, -0.2, 0.76), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1)),
+             hband("Brow", WG, 0.2, R + 0.03, 0.035)]
+    sight = forge.sweep("Sight", BLACK + "@Visor", [(-0.034, -0.012), (0.034, -0.012), (0.034, 0.012), (-0.034, 0.012)], [(0, -(R + 0.075), -0.3), (0, -(R + 0.075), 0.05)], side=(1, 0, 0))
+    parts.append(sight)  # the vertical arm of the cross-shaped sight, under the eye slit
+    halo = forge.arc("Halo", WG, 0.54, 0, 360, [(-0.016, -0.045), (0.016, -0.045), (0.016, 0.045), (-0.016, 0.045)], 32)
+    light = forge.arc("HaloLight", GEM, 0.47, 0, 360, [(-0.022, -0.018), (0.022, -0.018), (0.022, 0.018), (-0.022, 0.018)], 32)
+    parts += [forge.place(o, at=(0, 0.72, 0.5), rot=(82, 0, 0)) for o in (halo, light)]
+    parts.append(conduit("HaloFeed", [(0, R * 0.95, 0.0), (0, R + 0.1, 0.06), (0, 0.72, -0.02)]))
     return parts
 
 
 def wallpaladin_torso():
-    front = -(H + 0.03)
+    front, back = -(H + 0.03), H + 0.03
     parts = [shell("Breast", WP, [(0.5, -0.5), (0.51, -0.3), (H + 0.02, 0.0), (H + 0.02, 0.28), (0.49, 0.42), (0.34, 0.5)]),
-             band("Waist", WG, -0.44, 0.525, 0.05), rib("Keel", WG, [(0, front - 0.01, -0.4), (0, front - 0.03, 0.0), (0, front + 0.01, 0.4)])]
-    for x in (-0.24, 0.24):  # two reservoirs on the breast, three on the back
-        parts += vial(f"Vial{x}", (x, front - 0.04, 0.12), 0.26, 0.06)
-    for x in (-0.25, 0.0, 0.25):
-        parts += vial(f"Back{x}", (x, -front + 0.05, 0.1), 0.34, 0.07)
-    parts += tatters("Tabard", "Cloth#E8E0C8", -(H + 0.05), -0.38, [1.6, 1.8, 1.6], width=0.5)
+             band("Waist", WG, -0.44, 0.525, 0.05), rib("Keel", WG, [(0, front - 0.01, -0.4), (0, front - 0.03, -0.05)])]
+    # the sun-core: a lit disc on the breast in a gold cross frame
+    parts += cross("CoreCross", WG, (0, front - 0.03, 0.2), 0.26, 0.03)
+    parts += [dome("CoreRim", WG, (0, front - 0.035, 0.24), 0.13, "front", 0.04, 12), dome("Core", GEM, (0, front - 0.06, 0.24), 0.1, "front", 0.04, 12)]
+    parts += seal("SealL", (-0.32, front - 0.02, 0.32)) + seal("SealR", (0.3, front - 0.02, -0.1), strips=3)
+    # the reliquary pack on the back: a black case, three tall battery cells of gold light, a gold cross
+    parts.append(forge.lathe("Pack", WP, [(0.0, -0.2), (0.3, -0.2), (0.3, 0.42), (0.0, 0.42)], 4, square=12))
+    parts[-1].location = (0, back + 0.17, 0.0)
+    parts[-1].scale = (1.25, 0.55, 1.0)
+    for i, x in enumerate((-0.24, 0.0, 0.24)):
+        parts += vial(f"Cell{i}", (x, back + 0.36, 0.24 if i == 1 else 0.18), 0.4 if i == 1 else 0.32, 0.075)
+    parts += cross("PackCross", WG, (0, back + 0.02, -0.05), 0.12)
+    for side in (-1, 1):  # conduits from the pack over the shoulders to the core
+        parts.append(conduit(f"Feed{side}", [(side * 0.2, back + 0.1, 0.36), (side * 0.22, 0.0, 0.56), (side * 0.18, front - 0.02, 0.46), (side * 0.1, front - 0.05, 0.3)]))
+    parts += tatters("Tabard", "Cloth#E8E0C8", -(H + 0.05), -0.38, [1.7, 1.9, 1.7], width=0.52)
+    parts += cross("TabardCross", WG, (0, -(H + 0.075), -0.7), 0.14, 0.01)
     return parts
 
 
 def wallpaladin_pauldron():
-    return [shell("Cap", WP, [(0.2, 0.62), (0.44, 0.58), (H + 0.06, 0.44), (H + 0.08, 0.28), (H + 0.05, 0.26)]), lame("Lame", WP, 0.28, 0.06, H + 0.05, H + 0.065),
-            band("Edge", WG, 0.28, H + 0.08, 0.03)] + vial("Vial", (H + 0.1, 0, 0.36), 0.16, 0.045)
+    """A broad rounded shoulder in black with a gold rim, the templar cross and a battery cell."""
+    return [shell("Cap", WP, [(0.2, 0.66), (0.46, 0.62), (H + 0.09, 0.46), (H + 0.11, 0.24), (H + 0.07, 0.2)]), lame("Lame", WP, 0.24, 0.02, H + 0.07, H + 0.085),
+            band("Edge", WG, 0.24, H + 0.11, 0.035), band("Edge2", WG, 0.03, H + 0.085, 0.03)] + \
+        [forge.place(o, at=(H + 0.12, 0, 0.36), rot=(0, 0, 90)) for o in cross("Cross", WG, (0, 0, 0), 0.1, 0.02)] + vial("Cell", (H + 0.1, 0.17, 0.36), 0.16, 0.04) + \
+        seal("Seal", (H + 0.06, -0.2, 0.42), strips=2)
 
 
 def wallpaladin_bracer():
-    return vambrace(WP) + [band("Edge", WG, 0.28, H, 0.03), dome("Couter", WP, (0, H + 0.02, 0.46), 0.17, "back")]
+    return vambrace(WP) + [band("Edge", WG, 0.28, H, 0.03), dome("Couter", WP, (0, H + 0.02, 0.46), 0.17, "back")] + vial("Cell", (H + 0.06, 0, -0.08), 0.18, 0.04)
 
 
 def wallpaladin_glove():
-    return gauntlet(WP, cuff_top=1.05, flare=0.05) + [band("CuffEdge", WG, 1.0, H + 0.06, 0.05)]
+    return gauntlet(WP, cuff_top=1.05, flare=0.05) + [band("CuffEdge", WG, 1.0, H + 0.06, 0.05), dome("Knuckle", GEM, (0, -(H + 0.02), -0.05), 0.05, "front", 0.02, 8)]
 
 
 def wallpaladin_greave():
-    return shin(WP) + [dome("Poleyn", WP, (0, -H - 0.01, 0.5), 0.19, "front"), band("Knee", WG, 0.32, H, 0.03)]
+    return shin(WP) + [dome("Poleyn", WP, (0, -H - 0.01, 0.5), 0.19, "front"), band("Knee", WG, 0.32, H, 0.03)] + cross("Cross", WG, (0, -(H + 0.03), 0.02), 0.09, 0.015)
 
 
 def wallpaladin_boot():
-    return boot(WP, DARK, point=0.1)
+    return boot(WP, DARK, point=0.1) + [band("Cuff", WG, 0.4, H + 0.01, 0.03)]
 
 
 # ---------- Inquisitor: capotain hat, long black coat, iron seal and red cord ----------
@@ -299,11 +353,22 @@ FL = "Iron#4A4A4E"
 
 
 def felllegion_helm():
-    parts = [helm_skull("Skull", FL), wall("Mask", FL, -58, 58, -0.5, 0.2, R + 0.03, 10), wall("Back", FL, 58, 302, -0.5, -0.02, R, 14), neck("Neck", FL, R + 0.04)]
-    for s in (-1, 1):  # eye sockets burn with fell-fire
-        parts.append(dome(f"Eye{s}", GEM, (s * 0.18, -(R + 0.06), 0.06), 0.06, "front", 0.02, 8))
-    parts += [rib(f"Tooth{i}", FL, [(x, -(R + 0.05), -0.32), (x, -(R + 0.06), -0.18)]) for i, x in enumerate((-0.15, -0.05, 0.05, 0.15))]
-    parts.append(rib("Brow", FL, [(-0.34, -(R + 0.04), 0.18), (0, -(R + 0.07), 0.14), (0.34, -(R + 0.04), 0.18)]))
+    """A black iron skull: the mask is part of the helm, its sockets sink dark into it,
+    and the fell-fire is a small ember deep in each socket, not a lamp on the front."""
+    r = R + 0.006
+    parts = [helm_skull("Skull", FL), wall("Mask", FL, -60, 60, -0.5, 0.12, r, 12), wall("Back", FL, 60, 300, -0.5, -0.02, R, 14), neck("Neck", FL, R + 0.04)]
+    for s in (-1, 1):
+        a = math.radians(s * 19)
+        nx, ny = math.sin(a), -math.cos(a)
+        hole = [(z * 0.065 + (-s * 0.3 * y * 0.11), y * 0.11) for z, y in ((-1, -0.55), (-0.45, -1), (0.55, -1), (1, -0.4), (1, 0.4), (0.55, 1), (-0.45, 1), (-1, 0.55))]
+        parts.append(forge.sweep(f"Socket{s}", "Obsidian", hole, [(nx * (r - 0.03), ny * (r - 0.03), 0.0), (nx * (r + 0.004), ny * (r + 0.004), 0.0)], side=(0, 0, 1)))
+        slit = [(z * 0.009 + (-s * 0.18 * y * 0.055), y * 0.055) for z, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        parts.append(forge.sweep(f"Eye{s}", GEM, slit, [(nx * (r - 0.01), ny * (r - 0.01), 0.0), (nx * (r + 0.008), ny * (r + 0.008), 0.0)], side=(0, 0, 1)))
+        # a heavy brow over each socket and a cheekbone under it, so the sockets read as sunk
+        parts.append(rib(f"Brow{s}", FL, [(s * 0.04, -(r + 0.01), 0.1), (s * 0.18, -(r + 0.02), 0.11), (s * 0.32, -(r - 0.03), 0.08)]))
+        parts.append(rib(f"Cheek{s}", FL, [(s * 0.1, -(r + 0.01), -0.11), (s * 0.3, -(r - 0.03), -0.08)]))
+    parts += [rib(f"Tooth{i}", FL, [(x, -(r + 0.01), -0.34), (x, -(r + 0.015), -0.2)]) for i, x in enumerate((-0.15, -0.05, 0.05, 0.15))]
+    parts.append(rib("Nose", FL, [(0, -(r + 0.02), 0.04), (0, -(r + 0.04), -0.12)]))
     return parts
 
 
@@ -343,10 +408,22 @@ VW, VI_IRON = "Cloth#5A1A24", "Iron#3A3434"
 
 
 def vessina_helm():
-    crown = forge.lathe("Crown", BLACK, [(R - 0.02, 0.12), (R + 0.005, 0.16), (R * 0.95, 0.46), (R * 0.75, 0.56), (0, 0.58)], 16)
-    brim = forge.lathe("Brim", BLACK, [(R - 0.02, 0.12), (R + 0.38, 0.06), (R + 0.4, 0.09), (R + 0.36, 0.1), (R - 0.02, 0.18)], 20)
-    veil = forge.lathe("Veil", "Cloth#1A1416@Visor", [(R + 0.38, 0.07), (R + 0.38, -0.2), (R + 0.3, -0.42), (R + 0.26, -0.5), (R + 0.24, -0.5), (R + 0.36, 0.07)], 20)
-    return [crown, brim, veil, band("Band", WINE, 0.18, R + 0.0, 0.06)]
+    """A courtier's wine hood held by a gold circlet with a glass jewel; a sheer black veil
+    hangs from the circlet over the face (the visor, toggled up and down)."""
+    hood = forge.lathe("Hood", VW, [(R + 0.0, 0.1), (R + 0.01, 0.34), (R * 0.9, 0.56), (R * 0.6, 0.68), (0, 0.72)], 16)
+    parts = [hood, wall("Drape", VW, 52, 308, -0.5, 0.12, R + 0.005, 14), neck("Collar", VW, R + 0.03),
+             hband("Circlet", "Gold", 0.22, R + 0.015, 0.05), dome("Jewel", GEM, (0, -(R + 0.035), 0.22), 0.055, "front", 0.03, 8),
+             dome("Drop", "Gold@Visor", (0, -(R + 0.05), -0.36), 0.03, "front", 0.02, 6)]
+    path, sizes = [], []
+    for i in range(17):  # one smooth sheet round the face, falling to a point under the chin
+        a = math.radians(-62 + i * 124 / 16)
+        h = 0.54 - 0.24 * abs(math.degrees(a)) / 62
+        path.append((math.sin(a) * (R + 0.03), -math.cos(a) * (R + 0.03), 0.2 - h / 2))
+        sizes.append((h / 2, 0.008))
+    parts.append(forge.sweep("Veil", "Cloth#2A1A20@Visor", [(-1, -1), (1, -1), (1, 1), (-1, 1)], path, sizes, side=(0, 0, 1)))
+    for s in (-1, 1):  # small gold drops where the veil is pinned
+        parts.append(dome(f"Pin{s}", "Gold", (s * math.sin(math.radians(60)) * (R + 0.04), -math.cos(math.radians(60)) * (R + 0.04), 0.2), 0.035, "front", 0.02, 6))
+    return parts
 
 
 def vessina_torso():
