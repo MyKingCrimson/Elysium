@@ -1,0 +1,379 @@
+--!strict
+-- ClothSim: moves every worn cloth near the camera (client). One loop for all of them; far cloth is slowed, then left hanging.
+-- Dependencies: ClothData, ClothSolver, WindField (the one source of wind). Started by the ClothClient bootstrap.
+-- Public API: ClothSim.start(), ClothSim.stop(), ClothSim.count() -> tracked, simulated
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Data = require(script.Parent:WaitForChild("ClothData"))
+local Solver = require(script.Parent:WaitForChild("ClothSolver"))
+
+local ClothSim = {}
+
+type Entry = {
+	part: MeshPart,
+	kind: string,
+	char: Model?,
+	cloth: Solver.Cloth,
+	bones: { Bone },
+	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
+	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
+	pins: { vector },
+	outward: { vector },
+	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+	side: Vector3?, -- their outer side in that part's space,
+	colliders: { BasePart }, -- and the parts that push them away
+	armor: { [string]: number }, -- studs of worn armour on each limb, measured when cloths are re-ranked
+	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	distance: number,
+	wait: number, -- seconds since this cloth was last stepped
+	hanging: boolean, -- left in its rest shape (out of range or over the cap)
+}
+
+local entries: { [MeshPart]: Entry } = {}
+local order: { Entry } = {}
+local connections: { RBXScriptConnection } = {}
+local sortClock = 0
+local simulated = 0
+local windField: any = nil
+
+-- The frame of a cloth point: Y up along the cloth toward the pin, X across it.
+local function frameAt(pos: { vector }, cols: number, rows: number, col: number, row: number): CFrame
+	local i = (row - 1) * cols + col
+	local p = pos[i]
+	local up = (row > 1) and (pos[i - cols] - p) or (p - pos[i + cols])
+	local right = pos[(row - 1) * cols + math.min(cols, col + 1)] - pos[(row - 1) * cols + math.max(1, col - 1)]
+	if vector.magnitude(up) < 1e-4 or vector.magnitude(right) < 1e-4 then return CFrame.new(p :: any) end
+	return CFrame.fromMatrix(p :: any, right :: any, up :: any)
+end
+
+local function characterOf(part: Instance): Model?
+	local node = part.Parent
+	while node and node ~= workspace do
+		if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") then return node end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function bind(part: Instance)
+	if not part:IsA("MeshPart") or entries[part] or not part:IsDescendantOf(workspace) then return end
+	local kind = part:GetAttribute(Data.KindAttribute)
+	if type(kind) ~= "string" or not Data.Kinds[kind] then return end
+	local grid: { [number]: { [number]: Bone } } = {}
+	local cols: number, rows: number = 0, 0
+	for _, child in ipairs(part:GetDescendants()) do -- the importer may nest bones under a root bone
+		if child:IsA("Bone") then
+			local c, r = string.match(child.Name, Data.BonePattern)
+			local col: number, row: number = tonumber(c) or 0, tonumber(r) or 0
+			if col > 0 and row > 0 then
+				grid[row] = grid[row] or {}
+				grid[row][col] = child
+				cols, rows = math.max(cols, col), math.max(rows, row)
+			end
+		end
+	end
+	if cols < 2 or rows < 2 then return end
+	local bones: { Bone }, restLocal: { CFrame }, rest: { vector } = {}, {}, {}
+	for row = 1, rows do
+		for col = 1, cols do
+			local bone = grid[row] and grid[row][col]
+			if not bone then return end -- an incomplete grid cannot be simulated; it stays as imported
+			local i = (row - 1) * cols + col
+			bones[i], restLocal[i] = bone, part.CFrame:ToObjectSpace(bone.WorldCFrame)
+			rest[i] = bone.WorldCFrame.Position :: any
+		end
+	end
+	local cloth = Solver.new(rest, cols, rows, Data.Solver)
+	local offset = {}
+	for row = 1, rows do
+		for col = 1, cols do
+			local i = (row - 1) * cols + col
+			offset[i] = frameAt(rest, cols, rows, col, row):ToObjectSpace(part.CFrame * restLocal[i])
+		end
+	end
+	local anchorValue = part:FindFirstChild(Data.AnchorName)
+	local anchor = anchorValue and anchorValue:IsA("ObjectValue") and anchorValue.Value
+	local side = part:GetAttribute(Data.OutwardAttribute)
+	local colliders: { BasePart } = {}
+	for _, child in ipairs(part:GetChildren()) do
+		local target = (child.Name == Data.ColliderName and child:IsA("ObjectValue")) and child.Value or nil
+		if target and target:IsA("BasePart") then table.insert(colliders, target) end
+	end
+	local entry: Entry = {
+		part = part, kind = kind, char = characterOf(part), cloth = cloth,
+		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
+		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+	}
+	entries[part] = entry
+	table.insert(order, entry)
+end
+
+local function unbind(part: Instance)
+	local entry = entries[part :: MeshPart]
+	if not entry then return end
+	entries[part :: MeshPart] = nil
+	local at = table.find(order, entry)
+	if at then table.remove(order, at) end
+end
+
+local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, armor: { [string]: number })
+	if not (part and part:IsA("BasePart")) then return end
+	local bottom = (lower and lower:IsA("BasePart")) and lower or part
+	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(armor[part.Name] or 0, armor[bottom.Name] or 0)
+	local x = side * math.max(0, part.Size.X * 0.5 - math.min(part.Size.X, part.Size.Z) * 0.5)
+	local a = part.CFrame * Vector3.new(x, part.Size.Y * 0.5 - radius * 0.6, 0)
+	local b = bottom.CFrame * Vector3.new(side == 0 and 0 or x * (bottom.Size.X / part.Size.X), -bottom.Size.Y * 0.5, 0)
+	table.insert(list, { a = a :: any, b = b :: any, radius = radius })
+end
+
+-- A capsule along a part's longest side: good enough for a horse's barrel or a leg.
+local function capsuleAlong(part: BasePart, list: { Solver.Capsule })
+	local size = part.Size
+	local axis: Vector3, length: number, radius: number = Vector3.zAxis, size.Z, math.min(size.X, size.Y)
+	if size.X >= size.Y and size.X >= size.Z then
+		axis, length, radius = Vector3.xAxis, size.X, math.min(size.Y, size.Z)
+	elseif size.Y >= size.X and size.Y >= size.Z then
+		axis, length, radius = Vector3.yAxis, size.Y, math.min(size.X, size.Z)
+	end
+	radius *= 0.5 * Data.BodyMargin
+	local half = math.max(0, length * 0.5 - radius * 0.6)
+	table.insert(list, { a = (part.CFrame * (axis * half)) :: any, b = (part.CFrame * (axis * -half)) :: any, radius = radius })
+end
+
+local function bodyOf(entry: Entry): { Solver.Capsule }
+	local list: { Solver.Capsule } = {}
+	local char, spec = entry.char, Data.Kinds[entry.kind]
+	for _, part in ipairs(entry.colliders) do -- a hung cloth names its own colliders
+		if part.Parent then capsuleAlong(part, list) end
+	end
+	if not char or spec.Anchor == "" then return list end
+	if spec.Torso then -- a torso is a slab: two capsules side by side
+		local upper, lower = char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")
+		capsule(upper, lower, -1, list, entry.armor)
+		capsule(upper, lower, 1, list, entry.armor)
+	end
+	if spec.Legs then
+		for _, side in ipairs({ "Left", "Right" }) do
+			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry.armor)
+		end
+	end
+	local raceParts = char:FindFirstChild(Data.RacePartsModel)
+	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
+		for _, part in ipairs(raceParts:GetChildren()) do
+			-- a tail is several meshes of one shape (one per colour): one capsule is enough
+			if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then
+				capsuleAlong(part, list)
+				break
+			end
+		end
+	end
+	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
+		for _, side in ipairs({ "Left", "Right" }) do
+			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry.armor)
+		end
+	end
+	return list
+end
+
+-- The points of the cloth worn underneath that face this cloth's side, as small balls to stay outside of.
+local function underOf(entry: Entry, outward: { vector }?): { Solver.Capsule }?
+	local under = entry.under
+	if not (under and outward and not under.hanging and under.part.Parent) then return nil end
+	local inner, facing = under.cloth, under.outward
+	local list: { Solver.Capsule } = {}
+	for i = inner.cols + 1, inner.cols * inner.rows do
+		local normal = facing[(i - 1) % inner.cols + 1]
+		if normal and (normal :: any):Dot(outward[1]) > 0.3 then
+			local at = inner.pos[i]
+			table.insert(list, { a = at, b = at, radius = Data.OverRadius })
+		end
+	end
+	return list
+end
+
+-- How far worn armour stands off each limb, in studs: so cloth rides over a greave or a backplate, not through it.
+local function measureArmor(entry: Entry)
+	table.clear(entry.armor)
+	local char = entry.char
+	local worn = char and char:FindFirstChild(Data.ArmorModel)
+	if not (char and worn) then return end
+	for _, piece in ipairs(worn:GetDescendants()) do
+		local limbName = piece:IsA("BasePart") and piece:GetAttribute(Data.ArmorPartAttribute)
+		local limb = (typeof(limbName) == "string") and char:FindFirstChild(limbName) or nil
+		if piece:IsA("BasePart") and limb and limb:IsA("BasePart") then
+			local rel = limb.CFrame:ToObjectSpace(piece.CFrame)
+			local half = piece.Size * 0.5
+			local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
+			-- the piece's reach along the limb's X and Z (its thickness, not its length)
+			local reachX = math.abs(rel.X) + math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z - limb.Size.X * 0.5
+			local reachZ = math.abs(rel.Z) + math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z - limb.Size.Z * 0.5
+			local reach = math.clamp(math.max(reachX, reachZ), 0, Data.MaxArmorMargin)
+			if reach > (entry.armor[limb.Name] or 0) then entry.armor[limb.Name] = reach end
+		end
+	end
+end
+
+-- The solid blocks of this cloth's body: each named limb as a box, grown by its armour.
+local function blocksOf(entry: Entry): { Solver.Box }?
+	local names, char = Data.Kinds[entry.kind].Blocks, entry.char
+	if not (names and char) then return nil end
+	local list: { Solver.Box } = {}
+	for _, name in ipairs(names) do
+		local limb = char:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then
+			local frame, grow = limb.CFrame, Data.BlockMargin + (entry.armor[name] or 0)
+			table.insert(list, {
+				centre = frame.Position :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+			})
+		end
+	end
+	return list
+end
+
+-- One unit vector per column pointing away from the body, or nil when the anchor part is not there (streamed out).
+local function outwardOf(entry: Entry): { vector }?
+	local spec = Data.Kinds[entry.kind]
+	if spec.Outward == "None" then return nil end
+	local anchor: Instance? = entry.anchor or (entry.char and entry.char:FindFirstChild(spec.Anchor))
+	if not (anchor and anchor:IsA("BasePart") and anchor.Parent) then return nil end
+	local frame = anchor.CFrame
+	local list = entry.outward
+	local back = -frame.LookVector
+	if spec.Outward == "Side" then
+		if not entry.side then return nil end
+		back = frame:VectorToWorldSpace(entry.side)
+	end
+	for col = 1, entry.cloth.cols do
+		local normal = back
+		if spec.Outward == "Ring" then
+			local at = frame:PointToObjectSpace(entry.pins[col] :: any)
+			local flat = Vector3.new(at.X, 0, at.Z)
+			if flat.Magnitude > 1e-3 then normal = frame:VectorToWorldSpace(flat.Unit) end
+		end
+		list[col] = normal :: any
+	end
+	return list
+end
+
+local function hang(entry: Entry)
+	if entry.hanging then return end
+	entry.hanging = true
+	local partCFrame = entry.part.CFrame
+	for i, bone in ipairs(entry.bones) do
+		bone.WorldCFrame = partCFrame * entry.restLocal[i]
+	end
+end
+
+local function advance(entry: Entry, dt: number)
+	local part, cloth = entry.part, entry.cloth
+	local cols, rows = cloth.cols, cloth.rows
+	local partCFrame = part.CFrame
+	for col = 1, cols do
+		entry.pins[col] = (partCFrame * entry.restLocal[col]).Position :: any
+	end
+	if entry.hanging then
+		Solver.hang(cloth, entry.pins)
+		entry.hanging = false
+	end
+	local here = partCFrame.Position
+	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
+	local outward = outwardOf(entry)
+	Solver.step(cloth, entry.pins, dt, {
+		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
+		outward = outward, inward = Data.InwardSlack,
+		boxes = blocksOf(entry), late = underOf(entry, outward),
+	})
+	for row = 2, rows do
+		for col = 1, cols do
+			local i = (row - 1) * cols + col
+			entry.bones[i].WorldCFrame = frameAt(cloth.pos, cols, rows, col, row) * entry.offset[i]
+		end
+	end
+end
+
+local function quality(): number
+	local player = Players.LocalPlayer
+	local value = player and player:GetAttribute(Data.QualityAttribute)
+	return (type(value) == "number") and math.clamp(math.floor(value), 0, 3) or Data.DefaultQuality
+end
+
+local function frame(dt: number)
+	local camera = workspace.CurrentCamera
+	if not camera then return end
+	local eye = camera.CFrame.Position
+	sortClock += dt
+	if sortClock >= Data.SortEvery then
+		sortClock = 0
+		for _, entry in ipairs(order) do
+			entry.distance = (entry.part.Position - eye).Magnitude
+		end
+		table.sort(order, function(a: Entry, b: Entry) return a.distance < b.distance end)
+		for _, entry in ipairs(order) do
+			if entry.distance <= Data.SlowRange then measureArmor(entry) end
+			local inner = Data.Kinds[entry.kind].Over
+			entry.under = nil
+			if inner and entry.char then
+				for _, other in ipairs(order) do
+					if other.kind == inner and other.char == entry.char then entry.under = other break end
+				end
+			end
+		end
+		-- a cloth is tagged before its character reaches the workspace (or streams in), so look again for unbound ones
+		for _, part in ipairs(CollectionService:GetTagged(Data.Tag)) do
+			bind(part)
+		end
+	end
+	local budget = Data.MaxSimulated[quality()] or 0
+	simulated = 0
+	for rank, entry in ipairs(order) do
+		if rank > budget or entry.distance > Data.SlowRange or not entry.part:IsDescendantOf(workspace) then
+			hang(entry)
+		else
+			entry.wait += dt
+			if entry.distance <= Data.FullRange or entry.wait >= Data.SlowRate then
+				advance(entry, entry.wait)
+				entry.wait = 0
+			end
+			simulated += 1
+		end
+	end
+end
+
+function ClothSim.count(): (number, number)
+	return #order, simulated
+end
+
+function ClothSim.start()
+	if #connections > 0 then return end
+	local module = ReplicatedStorage:FindFirstChild("WindField")
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module)
+		windField = ok and result or nil
+	end
+	table.insert(connections, CollectionService:GetInstanceAddedSignal(Data.Tag):Connect(bind))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal(Data.Tag):Connect(unbind))
+	for _, part in ipairs(CollectionService:GetTagged(Data.Tag)) do
+		bind(part)
+	end
+	-- after animation and physics, before the frame is drawn, so the cloth hangs from this frame's pose
+	table.insert(connections, RunService.PreRender:Connect(frame))
+end
+
+function ClothSim.stop()
+	for _, connection in ipairs(connections) do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	for _, entry in ipairs(order) do
+		hang(entry)
+	end
+	table.clear(entries)
+	table.clear(order)
+end
+
+return ClothSim

@@ -296,6 +296,16 @@ def main() -> None:
     target = ROOT / "install/install_item_models_2.lua"
     target.write_text(second)
     print(target, len(second), "bytes")
+    # A re-import of armour packs (slimmer pieces): the mesh filing and twin steps of the first installer, then fresh data and service.
+    head = TEMPLATE[:TEMPLATE.index("module(\"ItemModels\"")]
+    refresh = (head.replace("Item models installer", "Armour pack refresh")
+               .replace("%WEAPONS%", "").replace("%TWINS%", ", ".join(f'"{t}"' for t in TWINS)).replace("%DATA%", DATA)
+               + 'module("ItemModels", [==[' + (shared / "ItemModels.lua").read_text() + ']==])\nnote("modules written")\n'
+               + 'local report = SS:FindFirstChild("ArmourRefreshReport") or Instance.new("StringValue")\n'
+               + 'report.Name = "ArmourRefreshReport"\nreport.Value = table.concat(log, "\\n")\nreport.Parent = SS\nprint(report.Value)\n')
+    target = ROOT / "install/install_armour_refresh.lua"
+    target.write_text(refresh)
+    print(target, len(refresh), "bytes")
 
 
 if __name__ == "__main__":
