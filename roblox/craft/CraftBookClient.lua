@@ -658,10 +658,18 @@ local function singleCraft()
 	local inputs, stats
 	if info.minigame == "rhythm" then
 		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
-		inputs, stats = RhythmGame.play({
+		-- a minigame error must not leave the book stuck busy: the craft is cancelled and refunded
+		local okP, i2, s2 = pcall(RhythmGame.play, {
 			parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Crafting · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
 			steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
 		})
+		if okP then
+			inputs, stats = i2, s2
+		else
+			warn("CraftBook: the minigame failed: " .. tostring(i2))
+			local left = root:FindFirstChild("Rhythm")
+			if left then left:Destroy() end
+		end
 	else
 		local fc = player:WaitForChild("PlayerScripts"):FindFirstChild("ForgeClient")
 		local fr = fc and fc:FindFirstChild("ForgeRun")

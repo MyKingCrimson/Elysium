@@ -150,6 +150,8 @@ function G.play(opts)
 	hint.TextSize = 12
 	-- time left, along the top edge of the field
 	local timeBar = UI.bar(UI.Color.InkFaint, 4, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 0, -6), Size = UDim2.new(1, 0, 0, 4), Parent = field })
+	local ghostBar = timeBar.frame:FindFirstChild("Ghost")
+	if ghostBar then ghostBar.Visible = false end
 
 	-- early / late meter along the bottom of the field: each hit leaves a tick
 	local meter = Instance.new("Frame")
@@ -215,6 +217,8 @@ function G.play(opts)
 	-- notes' UI, built just before they appear
 	local ui = {}
 	local judged = {}
+	local headJ = {} -- a slide's head judgement (the slide itself is judged at its end)
+	local first = 1 -- notes before this one are all judged (the loops start here)
 	local unbuild -- below, once the layers exist
 	local state = {
 		presses = {}, releases = {}, samples = {}, held = false, combo = 0, maxCombo = 0, points = 0, count = 0, hits = 0,
@@ -308,8 +312,9 @@ function G.play(opts)
 
 	local function judgePress(t, x, y)
 		local hitR = map.radius * Rh.HitSlack
-		for i, n in ipairs(map.notes) do
-			if not judged[i] and (n.kind == "circle" or n.kind == "slider") and not (n.kind == "slider" and judged["h" .. i]) then
+		for i = first, #map.notes do
+			local n = map.notes[i]
+			if not judged[i] and (n.kind == "circle" or n.kind == "slider") and not (n.kind == "slider" and headJ[i]) then
 				local e = t - n.t
 				if e > p.good then continue end
 				if e < -p.good then break end
@@ -323,7 +328,7 @@ function G.play(opts)
 						award(j, n.x, n.y, e)
 						unbuild(i)
 					else
-						judged["h" .. i] = j -- the slide decides the rest
+						headJ[i] = j -- the slide decides the rest
 						particles(n.x, n.y, JCOLOR[j], 4)
 						playSound(R.Sounds.Hit, 1, 0.25)
 					end
@@ -562,7 +567,9 @@ function G.play(opts)
 			end
 			beatIdx += 1
 		end
-		timeBar.set(math.clamp(1 - t / map.length, 0, 1))
+		-- the time bar is set straight each frame (UI.bar's set tweens, too much per frame)
+		timeBar.fill.Size = UDim2.fromScale(math.clamp(1 - t / map.length, 0, 1), 1)
+		while map.notes[first] and judged[first] do first += 1 end
 		-- gamepad assisted cursor: the stick moves it, and it leans toward the next note
 		if UI.isGamepad() then
 			cursor.Visible = true
@@ -571,7 +578,8 @@ function G.play(opts)
 				if st.KeyCode == Enum.KeyCode.Thumbstick1 then stick = Vector2.new(st.Position.X, -st.Position.Y) end
 			end
 			local spinning
-			for i, n in ipairs(map.notes) do
+			for i = first, #map.notes do
+				local n = map.notes[i]
 				if n.kind == "spinner" and t >= n.t and t <= n.t2 and not judged[i] then spinning = n break end
 			end
 			if spinning and stick.Magnitude > 0.4 then
@@ -584,11 +592,12 @@ function G.play(opts)
 					state.gy = math.clamp(state.gy + stick.Y * dt * 1.4, 0, 1)
 				end
 				local target
-				for i, n in ipairs(map.notes) do
+				for i = first, #map.notes do
+					local n = map.notes[i]
 					if not judged[i] and n.kind ~= "spinner" then
-						if n.kind == "slider" and judged["h" .. i] and t <= n.t2 then
+						if n.kind == "slider" and headJ[i] and t <= n.t2 then
 							target = { RM.ballAt(n, t) }
-						elseif not judged["h" .. i] and n.t - t < p.approach + 0.2 then
+						elseif not headJ[i] and n.t - t < p.approach + 0.2 then
 							target = { n.x, n.y }
 						end
 						if target then break end
@@ -607,7 +616,8 @@ function G.play(opts)
 		end
 		-- samples while a slider or spinner is live and the button is held
 		local live = false
-		for _, n in ipairs(map.notes) do
+		for i = first, #map.notes do
+			local n = map.notes[i]
 			if n.kind ~= "circle" and t >= n.t - 0.05 and t <= n.t2 then live = true break end
 			if n.t > t + 1 then break end
 		end
@@ -619,11 +629,13 @@ function G.play(opts)
 		end
 		-- notes: the next one to hit is drawn brightest, the ones after it dimmer
 		local nextI
-		for i, n in ipairs(map.notes) do
-			if not judged[i] and not judged["h" .. i] and n.kind ~= "spinner" then nextI = i break end
+		for i = first, #map.notes do
+			local n = map.notes[i]
+			if not judged[i] and not headJ[i] and n.kind ~= "spinner" then nextI = i break end
 			if not judged[i] and n.kind == "spinner" then break end
 		end
-		for i, n in ipairs(map.notes) do
+		for i = first, #map.notes do
+			local n = map.notes[i]
 			if judged[i] then continue end
 			local appear = n.t - ((n.kind == "spinner") and math.min(p.approach, map.beat) or p.approach)
 			if t < appear then break end
@@ -697,7 +709,7 @@ function G.play(opts)
 						award("Miss", n.x, n.y)
 					else
 						-- the slide: same rule the server uses
-						local head = judged["h" .. i] or "Miss"
+						local head = headJ[i] or "Miss"
 						local expect = math.max(1, math.floor((n.t2 - n.t) * RM.EXPECT_RATE))
 						local inside = 0
 						for _, s in ipairs(state.samples) do
@@ -758,6 +770,13 @@ function G.play(opts)
 		card:Destroy()
 	end
 	t0 = os.clock()
+	-- watchdog: the run always ends (and unbinds its keys) even if a frame errors
+	task.delay(map.length + 3, function()
+		if not done then
+			done = true
+			finished:Fire()
+		end
+	end)
 
 	finished.Event:Wait()
 	conn:Disconnect()

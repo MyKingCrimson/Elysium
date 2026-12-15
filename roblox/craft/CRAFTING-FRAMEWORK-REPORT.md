@@ -183,6 +183,12 @@ Asked for: bigger, less awkward, fairer timing, more direction, and a learning c
 - **Timing tip** on the end screen: the average timing of your hits, e.g. "about 40 ms early on average, so press a touch later", or "well centred on the beat".
 - Installer `install_craft_rhythm.lua` patches CraftFramework, RecipeService and CraftBookClient in place by exact text (skips what is already in, reports DRIFT and leaves a script alone if its text was changed by someone else), so it does not overwrite live edits.
 
+## Optimize and bugfix pass (Dec 15)
+- The time bar started a new tween (and, as it shrank, a delayed task) every frame: hundreds per run. It is now sized directly.
+- Per-frame loops start at the first unjudged note instead of the first note, and slide head judgements live in their own table (no string building every frame).
+- A watchdog ends a run that stops advancing, so the keys it holds (Space, A) are always released.
+- If the minigame ever errors, the book cancels the craft (materials refunded) instead of staying stuck.
+
 ## Assets that need manual art or audio
 - Item previews are procedural stand-ins (`ItemPreview.lua`): real models for crafted gear, bars, gems, scrolls.
 - Workbench and teacher NPCs are blockouts beside the smithy.
