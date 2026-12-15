@@ -130,3 +130,32 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
                 parts.append(forge.sweep(f"{prefix}{side_name}{s}{i}Edge", trim, [(-0.21, -0.006), (0.21, -0.006), (0.21, 0.006), (-0.21, 0.006)],
                                          [(s * 0.28, y * 1.04 + y_sign * 0.012, z - step * 1.05), (s * 0.28, y * 1.04 + y_sign * 0.012, z - step * 1.12)], side=(1, 0, 0)))
     return parts
+
+
+# ---------- helms that follow the Roblox head ----------
+# The head is a rounded cube, so a round helm reads as a bucket on it. squared() pushes every
+# vertex of a built helm out along a superellipse round Z: the axes stay where they are, the
+# diagonals fill out to the head's corners. HELM_SQUARE is the exponent (2 = round, higher = boxier).
+HELM_SQUARE = 3.2
+
+
+def squared(builder, n=HELM_SQUARE):
+    """A helm builder whose parts are pushed from round towards the head's rounded square."""
+    import bpy  # Blender is only present when building
+
+    def build():
+        parts = builder()
+        bpy.context.view_layer.update()
+        for obj in parts:
+            m, inv = obj.matrix_world, obj.matrix_world.inverted()
+            for v in obj.data.vertices:
+                w = m @ v.co
+                r = math.hypot(w.x, w.y)
+                if r < 1e-6:
+                    continue
+                c, s = abs(w.x) / r, abs(w.y) / r
+                k = math.hypot(c ** (2 / n), s ** (2 / n))  # 1 on the axes, most on the diagonals
+                w.x, w.y = w.x * k, w.y * k
+                v.co = inv @ w
+        return parts
+    return build
