@@ -66,36 +66,10 @@ local function armOf(s: Swing): Vector3
 	return s.down * math.cos(s.theta) + s.side * math.sin(s.theta)
 end
 
--- The two constraints that hold the body to the swing; made once per character and switched on and off.
-local function holders(root: BasePart): (AlignPosition, AlignOrientation)
-	local position = root:FindFirstChild("TraverseHold")
-	local turn = root:FindFirstChild("TraverseTurn")
-	if position and position:IsA("AlignPosition") and turn and turn:IsA("AlignOrientation") then return position, turn end
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "TraverseGrip"
-	attachment.Parent = root
-	local newPosition = Instance.new("AlignPosition")
-	newPosition.Name = "TraverseHold"
-	newPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
-	newPosition.Attachment0 = attachment
-	newPosition.MaxForce = math.huge
-	newPosition.MaxVelocity = math.huge
-	newPosition.Responsiveness = POLE.Follow
-	newPosition.Enabled = false
-	newPosition.Parent = root
-	local newTurn = Instance.new("AlignOrientation")
-	newTurn.Name = "TraverseTurn"
-	newTurn.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	newTurn.Attachment0 = attachment
-	newTurn.MaxTorque = math.huge
-	newTurn.Responsiveness = POLE.Follow
-	newTurn.Enabled = false
-	newTurn.Parent = root
-	return newPosition, newTurn
-end
-
 local function setHeld(root: BasePart, humanoid: Humanoid, on: boolean)
-	local position, turn = holders(root)
+	local position, turn = Local.holders(root)
+	position.Responsiveness = POLE.Follow
+	turn.Responsiveness = POLE.Turn
 	position.Enabled = on
 	turn.Enabled = on
 	humanoid.AutoRotate = not on
@@ -171,7 +145,7 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		finish(root.AssemblyLinearVelocity)
 		return
 	end
-	local position, turn = holders(root)
+	local position, turn = Local.holders(root)
 	if s.mode == "pullup" then
 		local from = s.pullFrom or root.Position
 		local u = math.clamp((os.clock() - s.pullAt) / POLE.PullTime, 0, 1)

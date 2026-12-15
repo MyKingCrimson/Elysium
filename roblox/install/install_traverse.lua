@@ -73,12 +73,14 @@ Data.Pole = {
 	PullTime = 0.55, -- seconds to climb onto the bar from a hang
 	StandUp = 3.1, -- the body's centre above the bar when standing on it
 	Follow = 55, -- how hard the body is held to the swing (AlignPosition responsiveness)
+	Turn = 26, -- how quickly the body turns with the swing (AlignOrientation responsiveness)
 	DropKey = Enum.KeyCode.C,
 	DropPad = Enum.KeyCode.ButtonB,
 	Server = { Slack = 9 }, -- studs the server allows between the body and the bar it claims
 }
 
 -- The hook is an item; holding one anywhere in the pack is enough.
+-- Hold the key to swing on the line and let go to be thrown on; a quick tap zips straight to the point.
 Data.Grapple = {
 	Item = "GrapplingHook",
 	Key = Enum.KeyCode.B,
@@ -88,19 +90,38 @@ Data.Grapple = {
 	Range = 75,
 	MinRange = 7,
 	AimSnap = 0.12, -- how far off the aim (1 - cosine) a marked point may be and still be taken
-	Cooldown = 2.2, -- seconds from letting go to the next throw
+	AimAbove = 4, -- a surface you look at is taken when it is at least this far above you; else one is found for you
+	Cooldown = 0.4, -- seconds from letting go to the next throw: short, so swings chain
+	TapTime = 0.18, -- a press shorter than this is a zip
+	RopeFly = 0.12, -- the longest the line is seen flying out; the pull starts at once
 	RopeSpeed = 170, -- studs a second the hook flies
-	ReelSpeed = 30, -- studs a second the rope shortens
-	ReelPull = 40, -- acceleration towards the hook while the rope is taut
-	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	MinLength = 4.5,
-	Arrive = 6, -- closer than this to the hook lets go by itself
-	ArriveHop = 16, -- lift when it does
 	MaxTime = 5, -- seconds on one throw
-	MaxSpeed = 50,
-	ReleaseBoost = 1.05,
-	ReleaseUp = 8,
+	MaxSpeed = 52, -- the same cap the parkour moves keep
+	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	Steer = 16, -- sideways acceleration from the move keys while on the rope
+	-- Finding a hold when you are not looking at one: rays ahead and up, the highest hold ahead wins.
+	Find = { Range = 60, Pitch = { 60, 45, 30 }, Yaw = { 0, 22, -22 }, HeightWeight = 1, AheadWeight = 0.5 },
+	Swing = {
+		GroundClear = 3.5, -- the rope is cut short so the bottom of the arc clears the ground by this much
+		Shorten = 3, -- studs a second the rope shortens while you hang on it
+		Boost = 22, -- acceleration along the swing, so a swing gains speed instead of losing it
+		BoostTo = 46, -- no boost above this speed
+		ReleaseBoost = 1.08, -- share of the speed you are thrown on with
+		ReleaseUp = 14, -- lift when you let go on the way up
+		ReleaseKick = 6, -- extra forward speed when you let go
+		AutoRelease = 0.2, -- lets go by itself when the rope is this close to level on the way up (sine of its angle)
+	},
+	Zip = {
+		ReelSpeed = 45, -- studs a second the rope shortens
+		Pull = 60, -- acceleration towards the hook
+		Arrive = 6, -- closer than this to the hook lets go by itself
+		ArriveHop = 16, -- lift when it does
+		ReleaseBoost = 1.05,
+		ReleaseUp = 8,
+	},
+	Turn = 12, -- how quickly the body turns into the swing (AlignOrientation responsiveness): low is smooth
+	Lean = 0.5, -- how far the body leans along the rope, 0 upright to 1 in line with it
 	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160 }, -- other players' ropes are drawn within Range
 	Server = { Slack = 10, SightGap = 3 }, -- extra studs allowed; how near the hook point a sight ray must end
 }
@@ -125,7 +146,7 @@ put('ReplicatedStorage', 'TraverseLocal', 'ModuleScript', [=[
 --!strict
 -- Purpose: what pole swing, grapple and speed lines share on the local client: the body, the hand-over with Parkour, the one remote.
 -- Dependencies: ReplicatedStorage.TraverseData; ReplicatedStorage.Parkour when the parkour movement is installed (optional).
--- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput().
+-- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput(), .holders(root).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -218,6 +239,32 @@ function Local.moveInput(): (number, number)
 	return move:Dot(look), move:Dot(right)
 end
 
+-- The two constraints that can hold the body's place and facing; made once per character, switched on by whoever owns the body.
+function Local.holders(root: BasePart): (AlignPosition, AlignOrientation)
+	local position = root:FindFirstChild("TraverseHold")
+	local turn = root:FindFirstChild("TraverseTurn")
+	if position and position:IsA("AlignPosition") and turn and turn:IsA("AlignOrientation") then return position, turn end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "TraverseGrip"
+	attachment.Parent = root
+	local newPosition = Instance.new("AlignPosition")
+	newPosition.Name = "TraverseHold"
+	newPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
+	newPosition.Attachment0 = attachment
+	newPosition.MaxForce = math.huge
+	newPosition.MaxVelocity = math.huge
+	newPosition.Enabled = false
+	newPosition.Parent = root
+	local newTurn = Instance.new("AlignOrientation")
+	newTurn.Name = "TraverseTurn"
+	newTurn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	newTurn.Attachment0 = attachment
+	newTurn.MaxTorque = math.huge
+	newTurn.Enabled = false
+	newTurn.Parent = root
+	return newPosition, newTurn
+end
+
 function Local.onRefuse(fn: (string) -> ())
 	table.insert(refused, fn)
 end
@@ -304,36 +351,10 @@ local function armOf(s: Swing): Vector3
 	return s.down * math.cos(s.theta) + s.side * math.sin(s.theta)
 end
 
--- The two constraints that hold the body to the swing; made once per character and switched on and off.
-local function holders(root: BasePart): (AlignPosition, AlignOrientation)
-	local position = root:FindFirstChild("TraverseHold")
-	local turn = root:FindFirstChild("TraverseTurn")
-	if position and position:IsA("AlignPosition") and turn and turn:IsA("AlignOrientation") then return position, turn end
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "TraverseGrip"
-	attachment.Parent = root
-	local newPosition = Instance.new("AlignPosition")
-	newPosition.Name = "TraverseHold"
-	newPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
-	newPosition.Attachment0 = attachment
-	newPosition.MaxForce = math.huge
-	newPosition.MaxVelocity = math.huge
-	newPosition.Responsiveness = POLE.Follow
-	newPosition.Enabled = false
-	newPosition.Parent = root
-	local newTurn = Instance.new("AlignOrientation")
-	newTurn.Name = "TraverseTurn"
-	newTurn.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	newTurn.Attachment0 = attachment
-	newTurn.MaxTorque = math.huge
-	newTurn.Responsiveness = POLE.Follow
-	newTurn.Enabled = false
-	newTurn.Parent = root
-	return newPosition, newTurn
-end
-
 local function setHeld(root: BasePart, humanoid: Humanoid, on: boolean)
-	local position, turn = holders(root)
+	local position, turn = Local.holders(root)
+	position.Responsiveness = POLE.Follow
+	turn.Responsiveness = POLE.Turn
 	position.Enabled = on
 	turn.Enabled = on
 	humanoid.AutoRotate = not on
@@ -409,7 +430,7 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		finish(root.AssemblyLinearVelocity)
 		return
 	end
-	local position, turn = holders(root)
+	local position, turn = Local.holders(root)
 	if s.mode == "pullup" then
 		local from = s.pullFrom or root.Position
 		local u = math.clamp((os.clock() - s.pullAt) / POLE.PullTime, 0, 1)
@@ -514,7 +535,7 @@ return PoleSwing
 ]=])
 put('ReplicatedStorage', 'Grapple', 'ModuleScript', [=[
 --!strict
--- Purpose: the rope grappling hook. The local player throws it, is reeled in on a swinging rope and lets go with the momentum; every nearby rope is drawn.
+-- Purpose: the rope grappling hook. Hold to swing on the line and be thrown on when you let go; tap to zip to the point. Every nearby rope is drawn.
 -- Dependencies: ReplicatedStorage.TraverseData, TraverseLocal, ObjectPool, ElysiumTheme. TraverseService checks each throw (item, range, sight, cooldown).
 -- Public: Grapple.start(), .stop(), .stats().
 
@@ -531,15 +552,15 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 local GRAPPLE, NET = Data.Grapple, Data.Net
-local ROPE = GRAPPLE.Rope
+local ROPE, SWING, ZIP, FIND = GRAPPLE.Rope, GRAPPLE.Swing, GRAPPLE.Zip, GRAPPLE.Find
 local UP = Vector3.yAxis
 local ACTION = "Grapple"
 local PRESS_GAP = 0.3 -- seconds between throws the client even asks for
-local SLACK_FLYING, SLACK_TAUT = 0.35, 0.03 -- how far the rope hangs below the straight line, as a share of its length
+local SLACK_FLYING, SLACK_TAUT = 0.2, 0.03 -- how far the rope hangs below the straight line, as a share of its length
 
 local Grapple = {}
 
-type Throw = { part: BasePart, point: Vector3, startedAt: number, flyTime: number, length: number, reeling: boolean }
+type Throw = { part: BasePart, point: Vector3, startedAt: number, length: number, zip: boolean, held: boolean }
 type Rope = { kit: Part, hand: BasePart, point: Vector3, startedAt: number, flyTime: number, taut: boolean }
 
 local player = Players.LocalPlayer :: Player
@@ -669,7 +690,7 @@ local function watchOther(character: Instance)
 			if not ropes[character] then
 				local hand = handOf(character)
 				local distance = if hand then (hand.Position - point).Magnitude else 0
-				local rope = addRope(character, point, distance / GRAPPLE.RopeSpeed)
+				local rope = addRope(character, point, math.min(distance / GRAPPLE.RopeSpeed, GRAPPLE.RopeFly))
 				if rope then rope.taut = true end
 			end
 		else
@@ -687,6 +708,15 @@ local function watchOther(character: Instance)
 	refresh()
 end
 
+local function setTurning(on: boolean)
+	local _, root, humanoid = Local.body()
+	if not root or not humanoid then return end
+	local _, turn = Local.holders(root)
+	turn.Responsiveness = GRAPPLE.Turn
+	turn.Enabled = on
+	humanoid.AutoRotate = not on
+end
+
 local function finish(velocity: Vector3?)
 	local t = throw
 	if not t then return end
@@ -695,16 +725,29 @@ local function finish(velocity: Vector3?)
 		stepConnection:Disconnect()
 		stepConnection = nil
 	end
+	setTurning(false)
 	local character = player.Character
 	if character then removeRope(character) end
 	Local.send(nil)
 	Local.release(velocity)
 end
 
-local function leaveVelocity(root: BasePart, lift: number): Vector3
-	local velocity = root.AssemblyLinearVelocity * GRAPPLE.ReleaseBoost + UP * lift
-	if velocity.Magnitude > GRAPPLE.MaxSpeed then velocity = velocity.Unit * GRAPPLE.MaxSpeed end
-	return velocity
+local function capped(velocity: Vector3): Vector3
+	return if velocity.Magnitude > GRAPPLE.MaxSpeed then velocity.Unit * GRAPPLE.MaxSpeed else velocity
+end
+
+-- The throw you leave a swing with: the speed you have, a kick forward, and lift if you were already rising.
+local function swingRelease(root: BasePart): Vector3
+	local velocity = root.AssemblyLinearVelocity
+	local flat = velocity * Vector3.new(1, 0, 1)
+	local out = velocity * SWING.ReleaseBoost
+	if flat.Magnitude > 1 then out += flat.Unit * SWING.ReleaseKick end
+	if velocity.Y > -4 then out += UP * SWING.ReleaseUp end
+	return capped(out)
+end
+
+local function zipRelease(root: BasePart, lift: number): Vector3
+	return capped(root.AssemblyLinearVelocity * ZIP.ReleaseBoost + UP * lift)
 end
 
 local function step(dt: number)
@@ -715,45 +758,83 @@ local function step(dt: number)
 		finish(nil)
 		return
 	end
-	local now = os.clock()
-	local elapsed = now - t.startedAt
-	if elapsed < t.flyTime then return end
+	local elapsed = os.clock() - t.startedAt
 	local to = t.point - root.Position
 	local distance = to.Magnitude
-	if not t.reeling then
-		t.reeling = true
-		t.length = distance
-		local rope = ropes[character]
-		if rope then rope.taut = true end
-		-- feet on the ground grip it: leave the ground first
-		if humanoid.FloorMaterial ~= Enum.Material.Air then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
-	end
-	if distance <= GRAPPLE.Arrive then
-		finish(leaveVelocity(root, GRAPPLE.ArriveHop))
+	if elapsed > GRAPPLE.MaxTime then
+		finish(if t.zip then zipRelease(root, 0) else swingRelease(root))
 		return
 	end
-	if elapsed > GRAPPLE.MaxTime then
-		finish(leaveVelocity(root, 0))
+	if t.zip and distance <= ZIP.Arrive then
+		finish(zipRelease(root, ZIP.ArriveHop))
 		return
 	end
 	local dir = to / distance
-	t.length = math.max(GRAPPLE.MinLength, math.min(t.length, distance) - GRAPPLE.ReelSpeed * dt)
 	local velocity = root.AssemblyLinearVelocity
+	if not t.zip and dir.Y < SWING.AutoRelease and velocity.Y > 0 and elapsed > GRAPPLE.TapTime then
+		-- the top of the upswing: holding on any longer would only drag you back
+		finish(swingRelease(root))
+		return
+	end
+	t.length = math.max(GRAPPLE.MinLength, math.min(t.length, distance) - (if t.zip then ZIP.ReelSpeed else SWING.Shorten) * dt)
 	if distance > t.length then
-		-- the rope is taut: the body comes in at least as fast as the rope is stretched, and the reel pulls on top
+		-- the rope is taut: the body comes in at least as fast as the rope is stretched
 		local inward = velocity:Dot(dir)
 		local needed = math.min(GRAPPLE.MaxSpeed, (distance - t.length) * GRAPPLE.Tighten)
 		if inward < needed then velocity += dir * (needed - inward) end
-		velocity += dir * (GRAPPLE.ReelPull * dt)
+		if t.zip then velocity += dir * (ZIP.Pull * dt) end
+	end
+	local camera = workspace.CurrentCamera
+	local flat = velocity * Vector3.new(1, 0, 1)
+	local heading = if flat.Magnitude > 3 then flat.Unit elseif camera then (camera.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit else root.CFrame.LookVector
+	if not t.zip and velocity.Magnitude < SWING.BoostTo then
+		-- along the swing, not through the rope: the push follows the arc
+		local along = heading - dir * heading:Dot(dir)
+		if along.Magnitude > 0.05 then velocity += along.Unit * (SWING.Boost * dt) end
 	end
 	local _, right = Local.moveInput()
-	local camera = workspace.CurrentCamera
 	if camera and right ~= 0 then velocity += camera.CFrame.RightVector * (GRAPPLE.Steer * right * dt) end
-	if velocity.Magnitude > GRAPPLE.MaxSpeed then velocity = velocity.Unit * GRAPPLE.MaxSpeed end
+	velocity = capped(velocity)
 	root.AssemblyLinearVelocity = velocity
+	-- the body turns into the swing and leans along the rope, eased by the constraint
+	local _, turn = Local.holders(root)
+	local lean = UP:Lerp(dir, GRAPPLE.Lean)
+	if heading == heading and lean.Magnitude > 0.01 and math.abs(heading:Dot(lean.Unit)) < 0.98 then
+		turn.CFrame = CFrame.lookAlong(Vector3.zero, heading, lean.Unit)
+	end
 end
 
--- Where the hook would bite: a marked point near the aim first, else whatever solid thing the camera looks at.
+local function validHold(root: BasePart, hit: RaycastResult?): boolean
+	if not hit or not hit.Instance:IsA("BasePart") or CollectionService:HasTag(hit.Instance, GRAPPLE.NeverTag) then return false end
+	local distance = (hit.Position - root.Position).Magnitude
+	return distance <= GRAPPLE.Range and distance >= GRAPPLE.MinRange
+end
+
+-- A hold found for you: rays ahead and up from the body; the highest one ahead wins.
+local function findHold(root: BasePart, look: Vector3): (BasePart?, Vector3?)
+	local flat = look * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 0.01 then return nil, nil end
+	local ahead = CFrame.lookAlong(root.Position, flat.Unit)
+	local bestPart: BasePart? = nil
+	local bestPoint: Vector3? = nil
+	local bestScore = -math.huge
+	for _, pitch in FIND.Pitch do
+		for _, yaw in FIND.Yaw do
+			local direction = (ahead * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)).LookVector
+			local hit = workspace:Raycast(root.Position, direction * FIND.Range, aimParams)
+			if hit and validHold(root, hit) then
+				local offset = hit.Position - root.Position
+				local score = offset.Y * FIND.HeightWeight + offset:Dot(flat.Unit) * FIND.AheadWeight
+				if score > bestScore then
+					bestScore, bestPart, bestPoint = score, hit.Instance :: BasePart, hit.Position
+				end
+			end
+		end
+	end
+	return bestPart, bestPoint
+end
+
+-- Where the hook bites: a marked point near the aim, else the surface you look up at, else a hold found ahead and above.
 local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	local camera = workspace.CurrentCamera
 	if not camera then return nil, nil end
@@ -777,11 +858,20 @@ local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	end
 	if best then return best, best.Position end
 	local reach = GRAPPLE.Range + (origin - root.Position).Magnitude
-	local hit = workspace:Raycast(origin, look * reach, aimParams)
-	if not hit or not hit.Instance:IsA("BasePart") or CollectionService:HasTag(hit.Instance, GRAPPLE.NeverTag) then return nil, nil end
-	local distance = (hit.Position - root.Position).Magnitude
-	if distance > GRAPPLE.Range or distance < GRAPPLE.MinRange then return nil, nil end
-	return hit.Instance, hit.Position
+	local looked = workspace:Raycast(origin, look * reach, aimParams)
+	local lookedOk = validHold(root, looked)
+	if looked and lookedOk and looked.Position.Y - root.Position.Y >= GRAPPLE.AimAbove then return looked.Instance :: BasePart, looked.Position end
+	local part, point = findHold(root, look)
+	if part then return part, point end
+	if looked and lookedOk then return looked.Instance :: BasePart, looked.Position end
+	return nil, nil
+end
+
+-- How long the rope may be so that the bottom of the swing clears the ground under you.
+local function swingLength(root: BasePart, point: Vector3, distance: number): number
+	local ground = workspace:Raycast(root.Position, -UP * (GRAPPLE.Range * 2), aimParams)
+	if not ground then return distance end
+	return math.clamp(point.Y - ground.Position.Y - SWING.GroundClear, GRAPPLE.MinLength, distance)
 end
 
 local function tryThrow()
@@ -790,15 +880,20 @@ local function tryThrow()
 	lastPress = now
 	local readyAt = player:GetAttribute("CD_Grapple")
 	if typeof(readyAt) == "number" and readyAt > workspace:GetServerTimeNow() then return end
-	local character, root = Local.body()
-	if not character or not root then return end
+	local character, root, humanoid = Local.body()
+	if not character or not root or not humanoid then return end
 	local part, point = aim(character, root)
 	if not part or not point or not Local.take("rope") then return end
-	local flyTime = (point - root.Position).Magnitude / GRAPPLE.RopeSpeed
-	throw = { part = part, point = point, startedAt = now, flyTime = flyTime, length = 0, reeling = false }
+	local distance = (point - root.Position).Magnitude
+	-- the pull starts with the press; only the drawn line takes a moment to arrive
+	throw = { part = part, point = point, startedAt = now, length = swingLength(root, point, distance), zip = false, held = true }
 	thrown += 1
-	addRope(character, point, flyTime)
+	local rope = addRope(character, point, math.min(distance / GRAPPLE.RopeSpeed, GRAPPLE.RopeFly))
+	if rope then rope.taut = true end
 	Local.send("reel", part, point)
+	-- feet on the ground grip it: leave the ground first
+	if humanoid.FloorMaterial ~= Enum.Material.Air then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+	setTurning(true)
 	if not stepConnection then stepConnection = RunService.Heartbeat:Connect(step) end
 end
 
@@ -806,20 +901,46 @@ local function letGo()
 	local t = throw
 	local _, root = Local.body()
 	if not t then return end
-	finish(if root and t.reeling then leaveVelocity(root, GRAPPLE.ReleaseUp) else nil)
+	if not root then
+		finish(nil)
+	elseif t.zip then
+		finish(zipRelease(root, ZIP.ReleaseUp))
+	else
+		finish(swingRelease(root))
+	end
+end
+
+-- The key came up: a quick tap turns the throw into a zip, a hold ends the swing.
+local function onKeyUp()
+	local t = throw
+	if not t or not t.held then return end
+	t.held = false
+	if t.zip then return end
+	if os.clock() - t.startedAt < GRAPPLE.TapTime then
+		local _, root = Local.body()
+		t.zip = true
+		if root then t.length = (t.point - root.Position).Magnitude end
+		return
+	end
+	letGo()
 end
 
 function Grapple.start()
 	if #connections > 0 then return end
 	ContextActionService:BindAction(ACTION, function(_, state: Enum.UserInputState): Enum.ContextActionResult
-		if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
-		if throw then letGo() else tryThrow() end
+		if state == Enum.UserInputState.Begin then
+			if throw then letGo() else tryThrow() end
+		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			onKeyUp()
+		else
+			return Enum.ContextActionResult.Pass
+		end
 		return Enum.ContextActionResult.Sink
 	end, true, GRAPPLE.Key, GRAPPLE.Pad)
 	ContextActionService:SetTitle(ACTION, "Hook")
 	table.insert(connections, UserInputService.JumpRequest:Connect(function()
 		local t = throw
-		if t and t.reeling then letGo() end
+		if t and os.clock() - t.startedAt > GRAPPLE.TapTime then letGo() end
 	end))
 	table.insert(connections, CollectionService:GetInstanceAddedSignal(NET.Tag):Connect(watchOther))
 	for _, character in CollectionService:GetTagged(NET.Tag) do watchOther(character) end

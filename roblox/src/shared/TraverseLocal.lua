@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what pole swing, grapple and speed lines share on the local client: the body, the hand-over with Parkour, the one remote.
 -- Dependencies: ReplicatedStorage.TraverseData; ReplicatedStorage.Parkour when the parkour movement is installed (optional).
--- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput().
+-- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput(), .holders(root).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -92,6 +92,32 @@ function Local.moveInput(): (number, number)
 	look = look.Unit
 	local right = Vector3.new(-look.Z, 0, look.X)
 	return move:Dot(look), move:Dot(right)
+end
+
+-- The two constraints that can hold the body's place and facing; made once per character, switched on by whoever owns the body.
+function Local.holders(root: BasePart): (AlignPosition, AlignOrientation)
+	local position = root:FindFirstChild("TraverseHold")
+	local turn = root:FindFirstChild("TraverseTurn")
+	if position and position:IsA("AlignPosition") and turn and turn:IsA("AlignOrientation") then return position, turn end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "TraverseGrip"
+	attachment.Parent = root
+	local newPosition = Instance.new("AlignPosition")
+	newPosition.Name = "TraverseHold"
+	newPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
+	newPosition.Attachment0 = attachment
+	newPosition.MaxForce = math.huge
+	newPosition.MaxVelocity = math.huge
+	newPosition.Enabled = false
+	newPosition.Parent = root
+	local newTurn = Instance.new("AlignOrientation")
+	newTurn.Name = "TraverseTurn"
+	newTurn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	newTurn.Attachment0 = attachment
+	newTurn.MaxTorque = math.huge
+	newTurn.Enabled = false
+	newTurn.Parent = root
+	return newPosition, newTurn
 end
 
 function Local.onRefuse(fn: (string) -> ())

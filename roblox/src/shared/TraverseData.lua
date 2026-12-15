@@ -42,12 +42,14 @@ Data.Pole = {
 	PullTime = 0.55, -- seconds to climb onto the bar from a hang
 	StandUp = 3.1, -- the body's centre above the bar when standing on it
 	Follow = 55, -- how hard the body is held to the swing (AlignPosition responsiveness)
+	Turn = 26, -- how quickly the body turns with the swing (AlignOrientation responsiveness)
 	DropKey = Enum.KeyCode.C,
 	DropPad = Enum.KeyCode.ButtonB,
 	Server = { Slack = 9 }, -- studs the server allows between the body and the bar it claims
 }
 
 -- The hook is an item; holding one anywhere in the pack is enough.
+-- Hold the key to swing on the line and let go to be thrown on; a quick tap zips straight to the point.
 Data.Grapple = {
 	Item = "GrapplingHook",
 	Key = Enum.KeyCode.B,
@@ -57,19 +59,38 @@ Data.Grapple = {
 	Range = 75,
 	MinRange = 7,
 	AimSnap = 0.12, -- how far off the aim (1 - cosine) a marked point may be and still be taken
-	Cooldown = 2.2, -- seconds from letting go to the next throw
+	AimAbove = 4, -- a surface you look at is taken when it is at least this far above you; else one is found for you
+	Cooldown = 0.4, -- seconds from letting go to the next throw: short, so swings chain
+	TapTime = 0.18, -- a press shorter than this is a zip
+	RopeFly = 0.12, -- the longest the line is seen flying out; the pull starts at once
 	RopeSpeed = 170, -- studs a second the hook flies
-	ReelSpeed = 30, -- studs a second the rope shortens
-	ReelPull = 40, -- acceleration towards the hook while the rope is taut
-	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	MinLength = 4.5,
-	Arrive = 6, -- closer than this to the hook lets go by itself
-	ArriveHop = 16, -- lift when it does
 	MaxTime = 5, -- seconds on one throw
-	MaxSpeed = 50,
-	ReleaseBoost = 1.05,
-	ReleaseUp = 8,
+	MaxSpeed = 52, -- the same cap the parkour moves keep
+	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	Steer = 16, -- sideways acceleration from the move keys while on the rope
+	-- Finding a hold when you are not looking at one: rays ahead and up, the highest hold ahead wins.
+	Find = { Range = 60, Pitch = { 60, 45, 30 }, Yaw = { 0, 22, -22 }, HeightWeight = 1, AheadWeight = 0.5 },
+	Swing = {
+		GroundClear = 3.5, -- the rope is cut short so the bottom of the arc clears the ground by this much
+		Shorten = 3, -- studs a second the rope shortens while you hang on it
+		Boost = 22, -- acceleration along the swing, so a swing gains speed instead of losing it
+		BoostTo = 46, -- no boost above this speed
+		ReleaseBoost = 1.08, -- share of the speed you are thrown on with
+		ReleaseUp = 14, -- lift when you let go on the way up
+		ReleaseKick = 6, -- extra forward speed when you let go
+		AutoRelease = 0.2, -- lets go by itself when the rope is this close to level on the way up (sine of its angle)
+	},
+	Zip = {
+		ReelSpeed = 45, -- studs a second the rope shortens
+		Pull = 60, -- acceleration towards the hook
+		Arrive = 6, -- closer than this to the hook lets go by itself
+		ArriveHop = 16, -- lift when it does
+		ReleaseBoost = 1.05,
+		ReleaseUp = 8,
+	},
+	Turn = 12, -- how quickly the body turns into the swing (AlignOrientation responsiveness): low is smooth
+	Lean = 0.5, -- how far the body leans along the rope, 0 upright to 1 in line with it
 	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160 }, -- other players' ropes are drawn within Range
 	Server = { Slack = 10, SightGap = 3 }, -- extra studs allowed; how near the hook point a sight ray must end
 }

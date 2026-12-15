@@ -119,7 +119,7 @@ and should now be read from Theme (above).
 - With the parkour movement installed, `TraverseLocal` takes the body with `Parkour.Local.hold(true)` and gives it back with `Parkour.Local.launch(velocity)`. Without it the same code sets the root's velocity.
 - For the map: tag flat bars, beams and branches `SwingPole` (any part whose longest side lies flat; it must collide if players should stand on it). Tag rings, hooks and beam ends `GrapplePoint` to make the aim snap to them; the hook also bites any solid part or terrain in range except parts tagged `NoParkour`.
 - For poses: read the character attribute `Traverse`; the swing angle is the direction from `TraverseAt` to the body's centre.
-- Keys: a bar is caught by itself while falling past it; jump lets go with the swing, or climbs on top from a still hang; C (pad B, touch button) drops. Hook: B (pad D-pad up, touch button); again or jump lets go.
+- Keys: a bar is caught by itself while falling past it; jump lets go with the swing, or climbs on top from a still hang; C (pad B, touch button) drops. Hook: hold B (pad D-pad up, touch button) to swing and let go to be thrown on; a tap shorter than `Grapple.TapTime` zips to the point; jump also lets go. With nothing aimed at, `Grapple.Find` picks the highest hold ahead. The pull starts with the press (client-run), the server check follows and can refuse.
 - Ropes are pooled beams in `workspace.ClientRopes`, drawn only within `Grapple.Rope.Range`. Speed lines: one ScreenGui, 6 to 24 frames by quality, shuffled 20 times a second only above `SpeedLines.From`.
 - Installer: `install/install_traverse.lua`, built by `python3 roblox/install/build_install_traverse.py`. F2: the item is listed by itself; Tools has "Swing and hook course".
 

@@ -1,41 +1,42 @@
 <!doctype html><html><body style="margin:0;background:#14110F"><canvas id="c" width="1280" height="720"></canvas>
 <script src="sim.js"></script>
 <script>
-const F=simulate(), W=1280,H=720, S=17, c=document.getElementById('c'), g=c.getContext('2d');
+const F=simulate(), W=1280,H=720, S=15, c=document.getElementById('c'), g=c.getContext('2d');
 const LINES={From:30,Full:48,Count:16,Inner:0.55,Length:[0.12,0.34],Thick:[1,2],Alpha:0.55};
 let camX=0, camY=0, seed=1; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
 function sx(x){ return W*0.4+(x-camX)*S; } function sy(y){ return H*0.80-(y-camY)*S; }
 function limb(x1,y1,x2,y2,w,col){ g.strokeStyle=col; g.lineWidth=w*S; g.lineCap='round'; g.beginPath(); g.moveTo(sx(x1),sy(y1)); g.lineTo(sx(x2),sy(y2)); g.stroke(); }
-function caption(s){ return {run:'Sprint',air:'Jump at a bar: it is caught by itself',swing:'Swing · hold forward to build speed · jump lets go',hang:'Hang · jump climbs on top · C drops',pullup:'Climb on top',stand:'Stand on the bar',throw:'Grappling hook (B): the line flies out',reel:'Reeled in on a swinging rope · jump lets go',fly:'Let go and keep the speed',land:'Land running'}[s.mode]||''; }
+function caption(s){ return {run:'Sprint',air:'Jump at a bar: it is caught by itself',swing:'Swing · hold forward to build speed · jump lets go',hang:'Hang · jump climbs on top · C drops',pullup:'Climb on top',stand:'Stand on the bar',rope:'Hold B: the hook finds a hold and you swing at once',zip:'Tap B: zip straight to the point',fly:'Let go on the way up and you are thrown on',land:'Land running'}[s.mode]||''; }
+// Pose targets per frame (body lean, two leg angles, two arm angles or a hand target), then eased so no pose snaps.
+function target(s,i){
+  const p={ux:0,uy:1,l1:0,l2:0,a1:0.3,a2:-0.3,reach:0,hx:0,hy:0};
+  const prev=F[Math.max(0,i-1)];
+  if((s.mode==='swing'||s.mode==='hang')&&s.bar){ p.ux=(s.bar.x-s.x)/3.3; p.uy=(s.bar.y-s.y)/3.3; p.reach=1; p.hx=s.bar.x; p.hy=s.bar.y; const tr=-Math.max(-0.8,Math.min(0.8,(s.theta-prev.theta)*60*0.1)); p.l1=tr+0.14; p.l2=tr-0.14; }
+  else if(s.mode==='pullup'&&s.bar){ p.reach=1; p.hx=s.bar.x; p.hy=s.bar.y; p.l1=0.8; p.l2=0.2; }
+  else if(s.mode==='rope'||s.mode==='zip'){ const a=s.rope.at, dx=a.x-s.x, dy=a.y-s.y, d=Math.hypot(dx,dy); p.ux=dx/d*0.5; p.uy=Math.sqrt(1-p.ux*p.ux); p.reach=0.6; p.hx=s.x+dx/d*2.6; p.hy=s.y+dy/d*2.6+0.9;
+    const sw=Math.max(-1,Math.min(1,-(s.vx*(dy/d)-s.vy*(dx/d))/45)); p.l1=-0.9*sw+0.25; p.l2=-0.9*sw-0.35; p.a2=-0.9; }
+  else if(s.mode==='run'||s.mode==='land'){ p.ux=0.2; p.uy=Math.sqrt(1-p.ux*p.ux); p.l1=Math.sin(s.t*15)*0.85; p.l2=-p.l1; p.a1=-p.l1*0.8; p.a2=p.l1*0.8; }
+  else if(s.mode==='air'){ p.ux=0.12; p.uy=Math.sqrt(1-p.ux*p.ux); p.l1=0.55; p.l2=-0.3; p.a1=2.6; p.a2=2.2; }
+  else if(s.mode==='fly'){ const up=Math.max(-1,Math.min(1,s.vy/40)); p.ux=0.25; p.uy=Math.sqrt(1-p.ux*p.ux); p.l1=0.7-0.3*up; p.l2=-0.5-0.3*up; p.a1=1.2+up; p.a2=-0.9; }
+  return p;
+}
+const POSES=[]; (function(){ let q=null; for(let i=0;i<F.length;i++){ const t=target(F[i],i); if(!q){q=t;} else { const k=(F[i].mode==='run'||F[i].mode==='land')?0.5:0.22; for(const key in t){ q[key]+= (t[key]-q[key])*(key==='hx'||key==='hy'?0.45:k); } const m=Math.hypot(q.ux,q.uy)||1; q.ux/=m; q.uy/=m; } POSES.push({...q}); } })();
 function figure(s,i){
-  const skin='#C9A98A', cloth='#5E4A3A', dark='#2F2822';
-  let ux=0, uy=1; // body up direction
-  let hands=null, lean=0;
-  if((s.mode==='swing'||s.mode==='hang')&&s.bar){ ux=(s.bar.x-s.x)/3.3; uy=(s.bar.y-s.y)/3.3; hands=[s.bar.x,s.bar.y]; }
-  else if(s.mode==='pullup'&&s.bar){ hands=[s.bar.x,s.bar.y]; }
-  else if(s.mode==='reel'){ const dx=ring.x-s.x, dy=ring.y-s.y, d=Math.hypot(dx,dy); ux=dx/d*0.45; uy=Math.sqrt(1-ux*ux); }
-  else if(s.mode==='run'||s.mode==='land'){ ux=0.18; uy=Math.sqrt(1-ux*ux); }
-  else if(s.mode==='air'||s.mode==='fly'){ ux=0.12; uy=Math.sqrt(1-ux*ux); }
-  const rx=uy, ry=-ux; // body right (forward in this view)
-  const hip=[s.x-ux*1.0,s.y-uy*1.0], sh=[s.x+ux*0.9,s.y+uy*0.9], head=[s.x+ux*1.9,s.y+uy*1.9];
-  // legs
-  let a1=0,a2=0;
-  if(s.mode==='run'||s.mode==='land'){ a1=Math.sin(s.t*16)*0.8; a2=-a1; }
-  else if(s.mode==='swing'){ const tr=-Math.max(-0.7,Math.min(0.7,(F[i].theta-(F[Math.max(0,i-1)].theta))*60*0.09)); a1=tr+0.12; a2=tr-0.12; }
-  else if(s.mode==='air'||s.mode==='fly'){ a1=0.5; a2=-0.35; }
-  else if(s.mode==='reel'){ a1=-0.5; a2=-0.8; }
-  else if(s.mode==='pullup'){ a1=0.7; a2=0.2; }
-  for(const a of [a2,a1]){ const dx=-ux*Math.cos(a)+rx*Math.sin(a), dy=-uy*Math.cos(a)+ry*Math.sin(a); limb(hip[0],hip[1],hip[0]+dx*2,hip[1]+dy*2,0.55,a===a2?dark:cloth); }
-  // torso
+  const skin='#C9A98A', cloth='#5E4A3A', dark='#2F2822', p=POSES[i];
+  const ux=p.ux, uy=p.uy, rx=uy, ry=-ux;
+  const hip=[s.x-ux*1.0,s.y-uy*1.0], sh=[s.x+ux*0.9,s.y+uy*0.9], head=[s.x+ux*1.95,s.y+uy*1.95];
+  const seg=(o,a,len)=>[o[0]+(-ux*Math.cos(a)+rx*Math.sin(a))*len, o[1]+(-uy*Math.cos(a)+ry*Math.sin(a))*len];
+  // far leg, far arm, torso, near leg, near arm: two-part limbs with a soft knee and elbow
+  const leg=(a,col)=>{ const knee=seg(hip,a,1.05), bend=Math.max(0,0.5-0.4*Math.cos(a)), foot=seg(knee,a-bend*1.4,1.05); limb(hip[0],hip[1],knee[0],knee[1],0.56,col); limb(knee[0],knee[1],foot[0],foot[1],0.5,col); };
+  const arm=(a,col)=>{ const el=seg(sh,a,0.85), hand=seg(el,a+0.5,0.85); limb(sh[0],sh[1],el[0],el[1],0.4,col); limb(el[0],el[1],hand[0],hand[1],0.36,col); return hand; };
+  leg(p.l2,dark); arm(p.a2,'#A88B70');
   limb(hip[0],hip[1],sh[0],sh[1],1.25,cloth);
-  // arms
-  if(hands){ limb(sh[0],sh[1],hands[0],hands[1],0.42,skin); }
-  else if(s.mode==='throw'||s.mode==='reel'){ const dx=ring.x-sh[0], dy=ring.y-sh[1], d=Math.hypot(dx,dy); limb(sh[0],sh[1],sh[0]+dx/d*1.7,sh[1]+dy/d*1.7,0.42,skin); limb(sh[0],sh[1],sh[0]-rx*0.6-ux*1.2,sh[1]-ry*0.6-uy*1.2,0.42,skin); }
-  else if(s.mode==='air'){ limb(sh[0],sh[1],sh[0]+rx*0.7+ux*1.5,sh[1]+ry*0.7+uy*1.5,0.42,skin); }
-  else { const a=(s.mode==='run'||s.mode==='land')?Math.sin(s.t*16+3.1)*0.7:0.3; limb(sh[0],sh[1],sh[0]-ux*1.5*Math.cos(a)+rx*1.5*Math.sin(a),sh[1]-uy*1.5*Math.cos(a)+ry*1.5*Math.sin(a),0.42,skin); }
-  // head
+  leg(p.l1,cloth);
+  let hand;
+  if(p.reach>0.05){ const free=seg(seg(sh,p.a1,0.85),p.a1+0.5,0.85); hand=[free[0]+(p.hx-free[0])*Math.min(1,p.reach*1.6), free[1]+(p.hy-free[1])*Math.min(1,p.reach*1.6)]; const mid=[(sh[0]+hand[0])/2-rx*0.12,(sh[1]+hand[1])/2-ry*0.12]; limb(sh[0],sh[1],mid[0],mid[1],0.4,skin); limb(mid[0],mid[1],hand[0],hand[1],0.36,skin); }
+  else hand=arm(p.a1,skin);
   g.fillStyle=skin; g.beginPath(); g.arc(sx(head[0]),sy(head[1]),0.62*S,0,7); g.fill();
-  return sh;
+  return hand;
 }
 function draw(i){
   const s=F[i]; seed=1+i*7919;
@@ -49,13 +50,13 @@ function draw(i){
   g.fillStyle='#7C7264'; g.fillRect(sx(28),sy(24),(56-28)*S,24*S); g.fillStyle='#6A6155';
   for(let yy=2;yy<24;yy+=3){ g.fillRect(sx(28),sy(yy),(56-28)*S,2); }
   for(const b of bars){ g.fillStyle='#3B2E22'; g.beginPath(); g.arc(sx(b.x),sy(b.y),0.34*S,0,7); g.fill(); g.strokeStyle='#221A13'; g.lineWidth=2; g.stroke(); }
-  // tower and ring
-  g.fillStyle='#7C7264'; g.fillRect(sx(93),sy(54),5*S,54*S); g.fillStyle='#6A6155'; g.fillRect(sx(92.4),sy(54.8),6.2*S,0.8*S);
-  g.strokeStyle='#C2A059'; g.lineWidth=4; g.beginPath(); g.arc(sx(ring.x),sy(ring.y),0.6*S,0,7); g.stroke();
+  // towers with hook rings
+  for(const r of rings){ g.fillStyle='#7C7264'; g.fillRect(sx(r.x+1),sy(r.y+4),5*S,(r.y+4)*S); g.fillStyle='#6A6155'; g.fillRect(sx(r.x+0.4),sy(r.y+4.8),6.2*S,0.8*S);
+    g.strokeStyle='#C2A059'; g.lineWidth=4; g.beginPath(); g.arc(sx(r.x),sy(r.y),0.6*S,0,7); g.stroke(); }
   const sh=figure(s,i);
   // rope
-  if(s.rope){ const r=s.rope, flown=Math.min(1,(s.t-r.t0)/r.fly), hx=sh[0], hy=sh[1], tx2=hx+(ring.x-hx)*flown, ty2=hy+(ring.y-hy)*flown;
-    const len=Math.hypot(tx2-hx,ty2-hy), slack=(r.reeling?0.03:0.35*(1-flown*0.5)), dx=(tx2-hx)/len, dy=(ty2-hy)/len;
+  if(s.rope){ const r=s.rope, at=r.at, flown=Math.min(1,(s.t-r.t0)/r.fly), hx=sh[0], hy=sh[1], tx2=hx+(at.x-hx)*flown, ty2=hy+(at.y-hy)*flown;
+    const len=Math.hypot(tx2-hx,ty2-hy), slack=(flown>=1?0.03:0.2*(1-flown*0.5)), dx=(tx2-hx)/len, dy=(ty2-hy)/len;
     g.strokeStyle='#A79F94'; g.lineWidth=0.16*S; g.beginPath(); g.moveTo(sx(hx),sy(hy));
     g.bezierCurveTo(sx(hx+dx*len/3),sy(hy+(dy-slack)*len/3),sx(tx2-dx*len/3),sy(ty2-(dy+slack)*len/3),sx(tx2),sy(ty2)); g.stroke(); }
   // speed lines
