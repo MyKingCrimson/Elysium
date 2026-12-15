@@ -297,6 +297,14 @@ local function makeMarker(r)
 	l.Range = 6
 	l.Brightness = 2
 	l.Parent = m
+	local hl = Instance.new("Highlight") -- seen through the rock and the character
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.FillColor = Color3.fromHex("#ffcf6a")
+	hl.FillTransparency = 0.35
+	hl.OutlineColor = Color3.fromHex("#fff1c8")
+	hl.OutlineTransparency = 0.1
+	hl.Adornee = m
+	hl.Parent = m
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromScale(r * 3.2, r * 3.2)
 	b.AlwaysOnTop = true
@@ -358,7 +366,9 @@ local function setActiveHUD()
 	reticle.Visible = UI.isGamepad()
 end
 
+local PromptService = game:GetService("ProximityPromptService")
 local function endActive()
+	PromptService.Enabled = true -- the E prompts come back
 	clearMarker()
 	active = nil
 	reticlePos = nil
@@ -369,23 +379,37 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
+-- a strike is judged along the click ray, not on the rock's surface: the spot can
+-- be hit from any angle, even through the rock or the character in the way
 local function strikeAt(screenPos)
 	if not active then return end
 	local vein = active.vein
 	local cam = workspace.CurrentCamera
 	local ray = cam:ViewportPointToRay(screenPos.X, screenPos.Y)
-	rayParams.FilterDescendantsInstances = { vein }
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * 200, rayParams)
-	if not hit then return end
+	local dir = ray.Direction.Unit
+	local point
+	local sp = spotWorld()
+	if sp then
+		-- closest point on the click ray to the spot
+		local t = math.max(0, (sp - ray.Origin):Dot(dir))
+		local closest = ray.Origin + dir * t
+		if (closest - sp).Magnitude <= active.spot.r * C.Mining.Active.SpotPickSlack then point = closest end
+	end
+	if not point then
+		rayParams.FilterDescendantsInstances = { vein }
+		local hit = workspace:Raycast(ray.Origin, dir * 200, rayParams)
+		if not hit then return end
+		point = hit.Position
+	end
 	local t = os.clock()
 	if active.lastClick and t - active.lastClick < C.Mining.Active.ClickInterval then return end
 	active.lastClick = t
-	craftEvent:FireServer("MineHit", vein, hit.Position)
-	ANIM.strike(hit.Position)
+	craftEvent:FireServer("MineHit", vein, point)
+	ANIM.strike(point)
 	-- face the vein
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if root then
-		local look = Vector3.new(hit.Position.X, root.Position.Y, hit.Position.Z)
+		local look = Vector3.new(point.X, root.Position.Y, point.Z)
 		if (look - root.Position).Magnitude > 0.5 then root.CFrame = CFrame.lookAt(root.Position, look) end
 	end
 end
@@ -520,6 +544,7 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 		if not active or active.vein ~= vein then
 			endActive()
 			active = { vein = vein, combo = 0 }
+			PromptService.Enabled = false -- no E prompt in the way while striking
 			if UI.isGamepad() then
 				bindGamepadAim()
 				-- start the reticle on the rock, not wherever it was last

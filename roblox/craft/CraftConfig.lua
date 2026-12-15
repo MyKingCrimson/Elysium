@@ -136,6 +136,9 @@ C.Mining = {
 		SpotRadius = 1.15, SpotShrinkPerCombo = 0.06, SpotShrinkPerTier = 0.06, SpotMinRadius = 0.45,
 		SpotMoveSeconds = 2.6, SpotMoveFaster = 0.12, SpotMoveMin = 0.9, -- seconds a spot takes to drift
 		SpotDrift = 1.4, -- studs a spot drifts while it waits
+		SpotFacing = 0.35, -- spots only on the rock's side facing you (dot with the direction to you)
+		SpotMinHeight = 0.35, -- and no lower than this share of half the rock's height below its middle
+		SpotPickSlack = 1.6, -- client: a click whose ray passes within this many spot radii of the spot aims at it
 		Tolerance = 0.35, -- studs of slack on the spot hit test (lag)
 		LagWindow = 0.35, -- s: a hit counts if it matches the spot anywhere in the last LagWindow
 		Yield = { 3, 5 }, BonusRolls = 3, BonusChance = 0.3, -- extra rolls on break
