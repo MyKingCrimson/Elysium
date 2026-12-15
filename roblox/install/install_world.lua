@@ -16,6 +16,8 @@ put(RS,"WorldTime","ModuleScript",[=====[
 -- speeds: with the defaults one game hour is 3.75 min by day, 2.5 min by night.
 -- The night that ends cycle N has moon phase (N mod 4) + 1:
 --   1 crescent, 2 half, 3 gibbous, 4 FULL.
+-- A season lasts CFG.SeasonCycles cycles; four seasons make a year. The sky,
+-- the constellations and (later) the weather read state.season.
 --
 -- Events (both sides; each side runs its own watcher, started by WorldTime.on):
 --   WorldTime.on("DayStarted", fn(state))     06:00
@@ -24,12 +26,13 @@ put(RS,"WorldTime","ModuleScript",[=====[
 --   WorldTime.on("FullMoonEnded", fn(state))  06:00 after it
 --   WorldTime.on("HourChanged", fn(state))    every game hour
 --   WorldTime.on("PhaseChanged", fn(state))   new moon phase (at 06:00)
+--   WorldTime.on("SeasonChanged", fn(state))  new season (at 06:00)
 -- FullMoon is also fired through ReplicatedStorage.WorldEvents.FullMoon
 -- (a BindableEvent, so scripts that don't require this module can listen).
 --
 -- Server only: WorldTime.setClock(hours), WorldTime.setScale(x),
--- WorldTime.setMoonPhase(1..4). ServerStorage.SetClock / SetTimeScale /
--- SetMoonPhase (BindableFunctions made by WorldServer) call these.
+-- WorldTime.setMoonPhase(1..4), WorldTime.setSeason(1..4). ServerStorage.SetClock /
+-- SetTimeScale / SetMoonPhase / SetSeason (BindableFunctions made by WorldServer) call these.
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,12 +47,17 @@ local CFG = {
 	Phases = 4, -- nights in a moon cycle; the last one is full
 	StartClock = 7.5, -- game hour a fresh server starts at
 	StartPhase = 1, -- moon phase of a fresh server's first night
+	SeasonCycles = 4, -- cycles in a season (one moon cycle with the defaults: 5 real hours)
+	StartSeason = 1, -- season a fresh server starts in
 	WatchInterval = 0.25, -- seconds between event checks
 }
 WorldTime.CFG = CFG
 
 local PHASE_NAMES = { "Crescent", "Half", "Gibbous", "Full" }
 WorldTime.PhaseNames = PHASE_NAMES
+local SEASON_NAMES = { "Spring", "Summer", "Autumn", "Winter" }
+WorldTime.SeasonNames = SEASON_NAMES
+local YEAR_CYCLES = CFG.SeasonCycles * #SEASON_NAMES
 
 local DAY_S = CFG.DayMinutes * 60
 local NIGHT_S = CFG.NightMinutes * 60
@@ -112,7 +120,13 @@ function WorldTime.state(t)
 	local pos = e - cycle * CYCLE_S
 	local clock = clockFromPos(pos)
 	local phase = cycle % CFG.Phases + 1
+	local yearPos = (cycle % YEAR_CYCLES + pos / CYCLE_S) / CFG.SeasonCycles -- 0..4 through the year
+	local season = math.floor(yearPos) % #SEASON_NAMES + 1
 	return {
+		season = season,
+		seasonName = SEASON_NAMES[season],
+		seasonProgress = yearPos % 1, -- 0..1 through this season
+		yearFraction = yearPos / #SEASON_NAMES, -- 0..1 through the year; 0 = first dawn of spring
 		clock = clock,
 		cycle = cycle,
 		pos = pos,
@@ -180,6 +194,9 @@ local function startWatcher()
 			if st.phase ~= last.phase then
 				fire("PhaseChanged", st)
 			end
+			if st.season ~= last.season then
+				fire("SeasonChanged", st)
+			end
 			last = st
 		end
 	end)
@@ -219,7 +236,7 @@ end
 function WorldTime.init()
 	requireServer()
 	if typeof(ReplicatedStorage:GetAttribute("WT_Epoch")) ~= "number" then
-		local cycle = (CFG.StartPhase - 1) % CFG.Phases
+		local cycle = (CFG.StartSeason - 1) * CFG.SeasonCycles + (CFG.StartPhase - 1) % CFG.Phases
 		publish(cycle * CYCLE_S + posFromClock(CFG.StartClock), 1)
 	end
 	local folder = ReplicatedStorage:FindFirstChild("WorldEvents")
@@ -262,6 +279,16 @@ function WorldTime.setMoonPhase(p)
 	local _, scale = epochAndScale()
 	local base = st.cycle - st.cycle % CFG.Phases
 	publish((base + (p - 1) % CFG.Phases) * CYCLE_S + st.pos, scale)
+end
+
+-- Keep the clock and the place within the season, change the season. With
+-- SeasonCycles a multiple of Phases (the default) the moon phase is kept too.
+function WorldTime.setSeason(s)
+	requireServer()
+	local st = WorldTime.state()
+	local _, scale = epochAndScale()
+	local shift = ((s - st.season) % #SEASON_NAMES) * CFG.SeasonCycles
+	publish((st.cycle + shift) * CYCLE_S + st.pos, scale)
 end
 
 return WorldTime
@@ -383,8 +410,169 @@ end
 
 return WeatherData
 ]=====])
+put(RS,"WindField","ModuleScript",[=====[
+-- Elysium: Ringbearers — the wind: one shared field every system reads
+-- Put this ModuleScript in ReplicatedStorage, named "WindField".
+-- Client only. WeatherFX feeds it once a frame (WindField.update); the grass,
+-- trees, rain and workspace.GlobalWind all read the same field, so a gust that
+-- bends the grass is the gust that leans the trees and slants the rain.
+--
+-- How the wind behaves
+--   * Prevailing direction: the wind has a home direction (set by the server,
+--     W_WindAngle) and only veers from it as the weather changes. The field
+--     turns towards a new direction slowly (CFG.TurnSeconds), never snaps.
+--   * Rhythm: the strength breathes. Long lulls where the air is nearly still,
+--     a breeze that builds, then gusts that arrive in groups and die away.
+--     It is made of a slow swell (about a minute), a gust train (about 10 s)
+--     and a small flutter, all from smooth noise, so it never loops visibly.
+--   * Gust fronts travel: the same signal is read later the further downwind
+--     you are, so a gust sweeps across a field as a ragged line moving at
+--     CFG.FrontSpeed. You see it coming through the grass before it reaches you.
+--   * Time of day: calm at night and at dawn, freshening through the morning,
+--     strongest mid-afternoon, easing at dusk (CFG.Diurnal).
+--   * Weather sets the average strength and how gusty it is (WeatherData Wind
+--     and Gust): fog is still, clear days have long lulls, storms rarely rest.
+--   * Everyone sees the same gusts: the clock is the server's.
+--
+-- API
+--   WindField.update(base, gustiness, angleDeg, clock, dt)  (WeatherFX only)
+--   WindField.at(x, z) -> speed in studs/s at that spot, now
+--   WindField.vector(x, z) -> Vector3 wind at that spot
+--   WindField.direction() -> dx, dz (unit, eased)
+--   WindField.level() -> 0..1 how gusty this moment is at the camera (for sound)
+
+local WindField = {}
+
+local CFG = {
+	TurnSeconds = 45, -- time to swing most of the way to a new direction
+	FrontSpeed = 15, -- studs per second gust fronts travel downwind
+	FrontRagged = 3.5, -- seconds of unevenness along a front (0 = straight line)
+	FrontPatch = 0.012, -- size of that unevenness across the wind (smaller = longer fronts)
+	SwellSeconds = 50, -- length of the slow rise and fall (lulls happen in its troughs)
+	GustSeconds = 9, -- spacing of gusts inside a windy spell
+	LullFloor = 0.18, -- share of the wind left in a lull
+	LullShare = 0.3, -- higher = more of the time is lull (gusty weather always has fewer)
+	GustPeak = 1.0, -- extra wind at a gust's peak, times the weather's Gust
+	Flutter = 0.08, -- small fast unevenness
+	Ceiling = 1.8, -- a gust never exceeds this many times the weather's average wind
+	-- strength through the day: { game hour, multiplier }
+	Diurnal = { { 0, 0.6 }, { 5, 0.45 }, { 8, 0.7 }, { 12, 1.0 }, { 15, 1.15 }, { 18, 0.85 }, { 21, 0.65 }, { 24, 0.6 } },
+}
+WindField.CFG = CFG
+
+local noise, clamp, floor = math.noise, math.clamp, math.floor
+
+local base, gustiness, dayMul = 7, 0.25, 1
+local dirX, dirZ = 1, 0 -- eased direction
+-- the direction gust fronts travel along; it changes in steps with a
+-- cross-fade, because turning it smoothly would slide the whole pattern
+local patX, patZ = 1, 0
+local oldX, oldZ, fade = 1, 0, 1
+local camX, camZ = 0, 0
+
+local function smooth(e0, e1, x)
+	local t = clamp((x - e0) / (e1 - e0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local function diurnal(h)
+	local d = CFG.Diurnal
+	for i = 1, #d - 1 do
+		if h >= d[i][1] and h <= d[i + 1][1] then
+			local t = (h - d[i][1]) / (d[i + 1][1] - d[i][1])
+			return d[i][2] + (d[i + 1][2] - d[i][2]) * t
+		end
+	end
+	return 1
+end
+
+local function now()
+	-- kept small so the noise keeps its precision
+	return workspace:GetServerTimeNow() % 86400
+end
+
+-- The rhythm at signal time tt: 0 = dead calm .. 1 = the weather's average
+-- wind .. above 1 in a gust.
+local function rhythm(tt)
+	local swell = noise(tt / CFG.SwellSeconds, 3.7, 0.2) * 2 -- about -1..1
+	-- gusty weather has shorter, rarer lulls
+	local edge = CFG.LullShare * (1 - gustiness) - 0.6 * gustiness - 0.2
+	local windy = smooth(edge - 0.5, edge + 0.45, swell)
+	local train = noise(tt / CFG.GustSeconds, 11.3, 5.1) * 2
+	local gust = math.max(0, train) ^ 1.5 * CFG.GustPeak * (0.3 + 0.7 * gustiness)
+	local flutter = noise(tt / 1.7, 2.2, 8.8) * CFG.Flutter
+	local r = CFG.LullFloor + (1 - CFG.LullFloor) * windy * (1 + gust) + flutter * windy
+	-- soft ceiling: the strongest gusts flatten off instead of spiking
+	local c = CFG.Ceiling
+	return r < 1 and r or 1 + (c - 1) * (1 - math.exp(-(r - 1) / (c - 1)))
+end
+
+local function sample(x, z, px, pz, t)
+	local along = x * px + z * pz
+	local across = x * -pz + z * px
+	local ragged = noise(across * CFG.FrontPatch, along * CFG.FrontPatch * 0.3, 4.4) * 2 * CFG.FrontRagged
+	return rhythm(t - along / CFG.FrontSpeed + ragged)
+end
+
+-- Wind speed (studs/s) at a spot.
+function WindField.at(x, z, t)
+	t = t or now()
+	local r = sample(x, z, patX, patZ, t)
+	if fade < 1 then
+		r = sample(x, z, oldX, oldZ, t) * (1 - fade) + r * fade
+	end
+	return math.max(0, base * dayMul * r)
+end
+
+function WindField.vector(x, z)
+	local s = WindField.at(x, z)
+	return Vector3.new(dirX * s, 0, dirZ * s)
+end
+
+function WindField.direction()
+	return dirX, dirZ
+end
+
+-- 0..1: how hard it is blowing at the camera compared with a strong wind.
+function WindField.level()
+	return clamp(WindField.at(camX, camZ) / 30, 0, 1)
+end
+
+-- The average the rhythm moves around (for anything that wants the mean).
+function WindField.mean()
+	return base * dayMul
+end
+
+function WindField.update(newBase, newGust, angleDeg, clock, dt, cx, cz)
+	base, gustiness = newBase, clamp(newGust, 0, 1)
+	dayMul = diurnal(clock % 24)
+	camX, camZ = cx or camX, cz or camZ
+	local a = math.rad(angleDeg)
+	local tx, tz = math.cos(a), math.sin(a)
+	-- ease the direction (shortest way round)
+	local k = 1 - math.exp(-dt * 3 / CFG.TurnSeconds)
+	local nx, nz = dirX + (tx - dirX) * k, dirZ + (tz - dirZ) * k
+	local m = math.sqrt(nx * nx + nz * nz)
+	if m < 1e-3 then
+		nx, nz, m = -dirZ, dirX, 1 -- exactly opposite: start turning
+	end
+	dirX, dirZ = nx / m, nz / m
+	-- fronts follow the eased direction in 15-degree steps, cross-faded
+	if fade < 1 then
+		fade = math.min(1, fade + dt / 12)
+	elseif dirX * patX + dirZ * patZ < math.cos(math.rad(15)) then
+		oldX, oldZ, fade = patX, patZ, 0
+		local q = math.rad(floor(math.deg(math.atan2(dirZ, dirX)) / 15 + 0.5) * 15)
+		patX, patZ = math.cos(q), math.sin(q)
+	end
+end
+
+return WindField
+]=====])
 put(RS,"SkySystem","ModuleScript",[=====[
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
+-- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
+-- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -394,8 +582,8 @@ put(RS,"SkySystem","ModuleScript",[=====[
 --     Lighting.ClockTime is nudged so the real Roblox sun touches the horizon
 --     exactly at 06:00 and 18:00 game time, whatever the latitude does.
 --   * Red giant: the real Roblox sun (light and shadows). Its disc is drawn
---     large and orange-red by a screen-space disc on the sun's direction.
---     Lighting is warm and a little softer and dimmer than a normal sun.
+--     large by a screen-space disc on the sun's direction: paper-warm when
+--     high, wine red when low. Its light is warm and low in saturation.
 --   * Blue dwarf: a visual-only sky disc, small and very bright blue-white.
 --     It rises CFG.BlueDwarf.Lead game minutes before the red giant and sets
 --     the same time after it, on a slightly tilted orbit. While it is up alone
@@ -405,6 +593,15 @@ put(RS,"SkySystem","ModuleScript",[=====[
 --     EditableImage is not allowed it falls back to the Sky moon, swapping
 --     Sky.MoonTextureId from CFG.Moon.Textures if you upload phase textures.
 --   * Weather: cloud cover, cloud colour, brightness, grey wash, atmosphere.
+--   * Seasons (WorldTime.state().season): each has its skybox and its own
+--     light, haze and saturation (Theme.Sky.Seasons), blended in over the
+--     first part of the season.
+--   * Constellations (ConstellationData): star figures on a sphere that turns
+--     with the night and a quarter turn per season, so each season has its own
+--     midnight figures. Drawn only at night, only those in view. Stars
+--     twinkle; shooting stars cross now and then, many on the first night
+--     of a season.
+--   * Looking up thins the haze (CFG.LookUp), so fog lies on the land, not in the sky.
 --   * Other systems add to the atmosphere with SkySystem.setContribution
 --     (DawnFog does) and flash the sky with SkySystem.flash (lightning).
 --
@@ -416,10 +613,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local AssetService = game:GetService("AssetService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
 
 local Sky = {}
 
@@ -433,22 +633,13 @@ local CFG = {
 	RedGiant = {
 		AngularSize = 11, -- degrees across the disc
 		SkySunAngularSize = 26, -- Sky.SunAngularSize (the Roblox sun under the billboard)
-		Core = Color3.fromRGB(255, 132, 70),
-		Glow = Color3.fromRGB(255, 92, 44),
-		HorizonCore = Color3.fromRGB(255, 84, 40), -- redder when low
-		Brightness = 1.6, -- billboard brightness (bloom)
+		Brightness = 1.6,
 	},
 	BlueDwarf = {
 		AngularSize = 1.3,
 		Lead = 20, -- game minutes it rises before / sets after the red giant
 		Tilt = 7, -- degrees its orbit is tilted from the red giant's
-		Core = Color3.fromRGB(236, 246, 255),
-		Glow = Color3.fromRGB(140, 186, 255),
 		Brightness = 4,
-	},
-	BlueHour = {
-		Tint = Color3.fromRGB(96, 132, 210), -- ambient tint while the blue dwarf is up alone
-		Strength = 0.55,
 	},
 	Moon = {
 		AngularSize = 7, -- billboard moon, degrees
@@ -456,37 +647,83 @@ local CFG = {
 		Textures = {}, -- optional Sky.MoonTextureId per phase {crescent, half, gibbous, full}
 		LitFraction = { 0.22, 0.5, 0.78, 1 }, -- share of the disc lit per phase
 		Resolution = 128,
-		Tint = Color3.fromRGB(232, 236, 246),
 		Brightness = 1.4,
+		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	-- Night palette at the darkest (crescent) and brightest (full) moon.
-	NightDark = {
-		Bright = 0.12, Amb = Color3.fromRGB(20, 22, 36), Out = Color3.fromRGB(34, 40, 64),
-		Shift = Color3.fromRGB(56, 66, 104), AtmoCol = Color3.fromRGB(34, 40, 62), Decay = Color3.fromRGB(18, 22, 36), Exp = -0.35,
+	-- Thinner than the map thread's 0.34 / 0.3 / 1.6 at the owner's wish (Dec 13), so the skybox shows;
+	-- the far map (simplified at range by the engine) is a little less hidden.
+	-- A clear day is clear: this is the fair-weather floor. Heavy fog comes only
+	-- from the weather (WeatherData Atmo/Haze per state) and the dawn fog.
+	Atmosphere = { Density = 0.16, Offset = 0.18, Haze = 0.15, Glare = 0.25 },
+	-- Looking up thins the air, so the fog lies on the land and not in the sky.
+	LookUp = { From = 0.02, To = 0.5, Haze = 0.25, Density = 0.7, Speed = 3 }, -- look.Y range; multipliers when looking fully up
+	-- Shooting stars: a streak now and then on a clear night, many on the first night of a season.
+	Meteors = {
+		PerMinute = 2, -- on an ordinary clear night
+		ShowerPerMinute = 14, -- on the first night of each season
+		Pool = 3, -- most streaks alive at once
+		Duration = { 0.45, 0.9 }, -- seconds
+		Travel = { 10, 22 }, -- degrees of sky crossed
+		Trail = 5, -- degrees of tail
+		Width = 2, -- pixels on a 1080-high screen
+		MinHeight = 0.25, -- direction.Y below which none start
+		Cone = 55, -- degrees from the view direction in which they appear
 	},
-	NightFull = {
-		Bright = 0.65, Amb = Color3.fromRGB(46, 52, 76), Out = Color3.fromRGB(92, 104, 144),
-		Shift = Color3.fromRGB(150, 170, 220), AtmoCol = Color3.fromRGB(70, 82, 118), Decay = Color3.fromRGB(40, 48, 74), Exp = -0.05,
+	-- The painted sky turns slowly about the vertical, so its clouds drift.
+	-- Painted skies (Theme.Sky.Skies), one per weather and time of day plus the
+	-- event skies. Roblox cannot blend two skyboxes, so a change is hidden by a
+	-- short veil of haze: Rise, Hold and Fall in seconds; Haze is what the
+	-- Atmosphere's haze reaches at the peak. Haze alone flattens the sky and
+	-- leaves the land clear (seen in Studio), so the veil adds no fog density.
+	-- Times: the slot that starts at each hour.
+	-- Roblox blacks out the skybox as its own sun sinks (full at sun height 0.18,
+	-- black at -0.08, measured). The painted dusk and night skies must stay
+	-- visible, so the engine's sun is never let below MinSunY: near the horizon
+	-- it waits at that height, and at night it stands in for the moon. The discs
+	-- the player sees are drawn by this module at the true positions. FlipAt is
+	-- the true sun height at which the light changes from sun to moon; the light
+	-- fades out within FlipDip of it so no shadow is seen to jump.
+	SkyLit = { MinSunY = 0.2, FlipAt = -0.1, FlipDip = 0.06 },
+	SkySet = {
+		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Haze = 10 },
+		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
+		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
+		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
+		PreloadTimeout = 8, -- seconds to wait for the next sky's images before swapping anyway
+		BlueHourFrom = 0.5, -- how alone the blue dwarf must be (0..1) for its sky
+		Events = { BlueHour = { Clear = true, Cloudy = true }, FullMoon = { Clear = true } }, -- weathers an event sky replaces
 	},
-	Atmosphere = { Density = 0.27, Offset = 0.12, Haze = 1.1, Glare = 0.25 },
+	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
+	SeasonBlend = 0.25, -- share of a season over which its look fades in
+	Stars = {
+		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
+		Alpha = { [0] = 0.5, 0.55, 0.8, 1 }, -- opacity per star size
+		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
+		LineWidth = 1,
+		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
+		MoonDim = 0.35, -- share of star light lost under a full moon
+		ViewMargin = 30, -- degrees added to the view cone when culling a figure
+		Twinkle = 0.5, -- share of a star's light that comes and goes
+		TwinkleRate = { 0.5, 2.4 }, -- radians per second, each star its own
+		FieldCount = 380, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
+		FieldSeed = 11,
+		FieldSectors = 24, -- the field is culled in this many patches of sky
+		-- per quality level 0..3: figure lines drawn, occlusion rays per frame, stars twinkle
+		Quality = {
+			[0] = { Lines = false, Rays = 2, Twinkle = false },
+			{ Lines = false, Rays = 3, Twinkle = true },
+			{ Lines = true, Rays = 5, Twinkle = true },
+			{ Lines = true, Rays = 8, Twinkle = true },
+		},
+	},
 	-- map's cloud parts (workspace.ElysiumMap.Sky.Clouds) follow the weather
-	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" }, White = Color3.fromRGB(250, 250, 252), Storm = Color3.fromRGB(92, 96, 108) },
+	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" } },
 }
 Sky.CFG = CFG
 
--- Daytime palette keyed by game hour. "N" entries use the moon-scaled night palette.
-local KEYS = {
-	{ 0, "N" },
-	{ 5.2, "N" },
-	{ 6.0, { Bright = 0.9, Amb = Color3.fromRGB(78, 58, 62), Out = Color3.fromRGB(150, 98, 92), Shift = Color3.fromRGB(255, 120, 74), AtmoCol = Color3.fromRGB(222, 150, 132), Decay = Color3.fromRGB(150, 86, 92), Exp = 0.05 } },
-	{ 7.2, { Bright = 1.7, Amb = Color3.fromRGB(88, 76, 74), Out = Color3.fromRGB(156, 128, 116), Shift = Color3.fromRGB(255, 166, 116), AtmoCol = Color3.fromRGB(216, 188, 168), Decay = Color3.fromRGB(150, 118, 108), Exp = 0.05 } },
-	{ 9.0, { Bright = 2.2, Amb = Color3.fromRGB(80, 74, 72), Out = Color3.fromRGB(142, 128, 120), Shift = Color3.fromRGB(255, 198, 162), AtmoCol = Color3.fromRGB(214, 204, 194), Decay = Color3.fromRGB(150, 130, 120), Exp = 0 } },
-	{ 15.0, { Bright = 2.2, Amb = Color3.fromRGB(80, 74, 72), Out = Color3.fromRGB(142, 128, 120), Shift = Color3.fromRGB(255, 198, 162), AtmoCol = Color3.fromRGB(214, 204, 194), Decay = Color3.fromRGB(150, 130, 120), Exp = 0 } },
-	{ 16.8, { Bright = 1.7, Amb = Color3.fromRGB(88, 74, 70), Out = Color3.fromRGB(158, 124, 108), Shift = Color3.fromRGB(255, 156, 100), AtmoCol = Color3.fromRGB(218, 178, 150), Decay = Color3.fromRGB(150, 110, 96), Exp = 0.05 } },
-	{ 18.0, { Bright = 0.85, Amb = Color3.fromRGB(80, 54, 58), Out = Color3.fromRGB(150, 88, 80), Shift = Color3.fromRGB(255, 104, 62), AtmoCol = Color3.fromRGB(224, 132, 110), Decay = Color3.fromRGB(150, 70, 80), Exp = 0.05 } },
-	{ 18.9, "N" },
-	{ 24, "N" },
-}
+-- Every colour of the sky comes from the design system (Theme.Sky).
+local LOOK = Theme.Sky
+local KEYS = LOOK.Keys
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -511,7 +748,7 @@ local function blendPalette(a, b, t)
 end
 
 local function nightPalette(moonLight)
-	return blendPalette(CFG.NightDark, CFG.NightFull, moonLight)
+	return blendPalette(LOOK.NightDark, LOOK.NightFull, moonLight)
 end
 
 local function paletteAt(h, moonLight)
@@ -575,11 +812,47 @@ local function measureSun()
 	Sky.measured = { rise = riseClock, set = setClock, risesEast = east }
 end
 
+local litMorning, litEvening = 7, 17 -- first and last ClockTime with the sun at MinSunY
+
+local function measureLitClocks()
+	local minY = CFG.SkyLit.MinSunY
+	local noon = (riseClock + setClock) / 2
+	for i = 0, SAMPLES * 4 do
+		local c = riseClock + (noon - riseClock) * i / (SAMPLES * 4)
+		local f = (c % 24) / 24 * SAMPLES
+		local k = math.floor(f)
+		if sunTable[k]:Lerp(sunTable[math.min(k + 1, SAMPLES)], f - k).Unit.Y >= minY then
+			litMorning, litEvening = c, setClock - (c - riseClock)
+			return
+		end
+	end
+	litMorning, litEvening = noon, noon
+end
+
 local function sunDirAt(c)
 	local f = (c % 24) / 24 * SAMPLES
 	local i = math.floor(f)
 	local a, b = sunTable[i], sunTable[math.min(i + 1, SAMPLES)]
 	return a:Lerp(b, f - i).Unit
+end
+
+-- A sky clock (where a body truly is) -> the nearest clock at which that
+-- body is at least MinSunY high.
+local function litClock(c)
+	c %= 24
+	if sunDirAt(c).Y >= CFG.SkyLit.MinSunY then return c end
+	local noon = (riseClock + setClock) / 2
+	return ((c - noon) % 24 > 12) and litMorning or litEvening
+end
+
+-- True sun clock -> the ClockTime given to the engine, and 0..1 how much
+-- direct light survives the sun-to-moon change.
+local function engineClock(c)
+	local y = sunDirAt(c).Y
+	local L = CFG.SkyLit
+	local dip = smoothstep(0, L.FlipDip, math.abs(y - L.FlipAt))
+	if y >= L.FlipAt then return litClock(c), dip, y >= L.MinSunY end
+	return litClock(c + 12), dip, false
 end
 
 -- Game clock -> Lighting.ClockTime, so the sun is on the horizon at 06:00 and 18:00.
@@ -690,6 +963,363 @@ local function placeBody(b, cam, dir, dt)
 end
 
 ---------------------------------------------------------------------------
+-- Constellations
+-- Each star has a fixed place on a sphere that turns about the same pole as
+-- the suns. A figure whose Season is S stands opposite the red giant in the
+-- middle of season S, so it is highest at midnight then.
+---------------------------------------------------------------------------
+local figures = {} -- { gui, centre = {a, s, b}, radius, stars = {...}, lines = {...}, visible }
+local starList = {} -- every star, for the staggered occlusion rays
+local starLayer
+local poleP, poleE1, poleE2 = Vector3.yAxis, Vector3.xAxis, Vector3.zAxis
+local noonClock = 12
+local starQuality = CFG.Stars.Quality[2]
+local rayCursor = 0
+local twinkleRng = Random.new(5)
+local starClock = 0
+
+-- (ra, dec) in radians -> coefficients on the turning frame
+local function celestial(ra, dec)
+	local cd = math.cos(dec)
+	return { a = cd * math.cos(ra), s = math.sin(dec), b = cd * math.sin(ra) }
+end
+
+local function measurePole()
+	local a, b, c = sunTable[0], sunTable[SAMPLES // 3], sunTable[2 * SAMPLES // 3]
+	local p = (b - a):Cross(c - b)
+	if p.Magnitude < 1e-4 then return end
+	p = p.Unit
+	if p.Y < 0 then p = -p end
+	noonClock = (riseClock + setClock) / 2
+	local n = sunDirAt(noonClock)
+	local e1 = n - p * n:Dot(p)
+	if e1.Magnitude < 1e-4 then return end
+	e1 = e1.Unit
+	local e2 = p:Cross(e1)
+	if sunDirAt(noonClock + 1):Dot(e2) < 0 then e2 = -e2 end -- the way the sky turns
+	poleP, poleE1, poleE2 = p, e1, e2
+end
+
+local function buildStars()
+	starLayer = Instance.new("Frame")
+	starLayer.Name = "Stars"
+	starLayer.Size = UDim2.fromScale(1, 1)
+	starLayer.BackgroundTransparency = 1
+	starLayer.Visible = false
+	starLayer.Parent = screen
+	for _, def in ipairs(ConstellationData.List) do
+		local gui = Instance.new("Frame")
+		gui.Name = def.Name
+		gui.Size = UDim2.fromScale(1, 1)
+		gui.BackgroundTransparency = 1
+		gui.Visible = false
+		gui.Parent = starLayer
+		-- season S is opposite the red giant at mid-season; 0 = round the pole
+		local ra0 = def.Season == 0 and 0 or math.rad((def.Season - 0.5) * 90 + 180)
+		local dec0 = math.rad(def.Dec)
+		local fig = { gui = gui, centre = celestial(ra0, dec0), radius = 0, stars = {}, lines = {}, visible = false }
+		local cosDec = math.max(0.05, math.cos(dec0))
+		for _, s in ipairs(def.Stars) do
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.BackgroundColor3 = LOOK.Stars.Color
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = f
+			f.Parent = gui
+			local star = celestial(ra0 + math.rad(s[1]) / cosDec, math.clamp(dec0 + math.rad(s[2]), -1.55, 1.55))
+			star.frame = f
+			star.size = s[3]
+			star.occ = 1
+			star.occTarget = 1
+			star.alpha = 0
+			star.dir = Vector3.yAxis
+			star.fig = fig
+			star.rate = twinkleRng:NextNumber(CFG.Stars.TwinkleRate[1], CFG.Stars.TwinkleRate[2])
+			star.ph = twinkleRng:NextNumber(0, 6.28)
+			table.insert(fig.stars, star)
+			table.insert(starList, star)
+			fig.radius = math.max(fig.radius, math.sqrt(s[1] * s[1] + s[2] * s[2]))
+		end
+		for _, l in ipairs(def.Lines) do
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.BackgroundColor3 = LOOK.Stars.Line
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+			f.ZIndex = 0
+			f.Parent = gui
+			table.insert(fig.lines, { frame = f, from = fig.stars[l[1]], to = fig.stars[l[2]] })
+		end
+		table.insert(figures, fig)
+	end
+end
+
+-- Nameless field stars, grouped into patches of sky so they cull like figures.
+local function buildField()
+	local S = CFG.Stars
+	local rng = Random.new(S.FieldSeed)
+	local sectors = {}
+	for i = 1, S.FieldSectors do
+		-- evenly spread centres (a golden-angle spiral over the sphere)
+		local y = 1 - (i - 0.5) / S.FieldSectors * 2
+		local ra = i * 2.39996
+		local gui = Instance.new("Frame")
+		gui.Name = "Field" .. i
+		gui.Size = UDim2.fromScale(1, 1)
+		gui.BackgroundTransparency = 1
+		gui.Visible = false
+		gui.Parent = starLayer
+		local fig = { gui = gui, centre = celestial(ra, math.asin(y)), radius = 0, stars = {}, lines = {}, visible = false }
+		sectors[i] = fig
+		table.insert(figures, fig)
+	end
+	for _ = 1, S.FieldCount do
+		local dec = math.asin(rng:NextNumber(-1, 1))
+		local star = celestial(rng:NextNumber(0, 2 * math.pi), dec)
+		local best, bestDot = sectors[1], -2
+		for _, fig in ipairs(sectors) do
+			local c = fig.centre
+			local d = c.a * star.a + c.s * star.s + c.b * star.b
+			if d > bestDot then best, bestDot = fig, d end
+		end
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BackgroundColor3 = LOOK.Stars.Color
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Parent = best.gui
+		star.frame = f
+		star.size = rng:NextNumber() < 0.8 and 0 or 1
+		star.occ, star.occTarget, star.alpha, star.dir, star.fig = 1, 1, 0, Vector3.yAxis, best
+		star.rate = rng:NextNumber(S.TwinkleRate[1], S.TwinkleRate[2])
+		star.ph = rng:NextNumber(0, 6.28)
+		table.insert(best.stars, star)
+		table.insert(starList, star)
+		best.radius = math.max(best.radius, math.deg(math.acos(math.clamp(bestDot, -1, 1))))
+	end
+end
+
+local function hideStars()
+	if starLayer and starLayer.Visible then starLayer.Visible = false end
+end
+
+-- One staggered batch of rays: is the star behind a hill or a wall?
+local function probeStars(camPos)
+	local n = #starList
+	local left, tries = starQuality.Rays, 0
+	while left > 0 and tries < n do
+		rayCursor = rayCursor % n + 1
+		tries += 1
+		local star = starList[rayCursor]
+		if star.fig.visible and star.onScreen then
+			star.occTarget = workspace:Raycast(camPos, star.dir * CFG.BodyDistance, occParams) and 0 or 1
+			left -= 1
+		end
+	end
+end
+
+-- level: overall star visibility 0..1 (night, weather, moon).
+local function stepStars(cam, dt, level, yearFraction)
+	if level < 0.02 or #figures == 0 then
+		hideStars()
+		return
+	end
+	starLayer.Visible = true
+	local S = CFG.Stars
+	local camCF = cam.CFrame
+	local camPos, look = camCF.Position, camCF.LookVector
+	local vp = cam.ViewportSize
+	local pxScale = vp.Y / 1080
+	local halfDiag = math.deg(math.atan(math.tan(math.rad(cam.FieldOfView / 2)) * math.sqrt(1 + (vp.X / vp.Y) ^ 2)))
+	-- the sphere's turn: the hour, minus the red giant's place in the year
+	local phi = (Lighting.ClockTime - noonClock) / 24 * 2 * math.pi - yearFraction * 2 * math.pi
+	local c, s = math.cos(phi), math.sin(phi)
+	local U = poleE1 * c + poleE2 * s
+	local V = poleE2 * c - poleE1 * s
+	local k = math.min(1, dt * 8)
+	starClock += dt
+	local twinkle = starQuality.Twinkle and S.Twinkle or 0
+	for _, fig in ipairs(figures) do
+		local ce = fig.centre
+		local centre = U * ce.a + V * ce.b + poleP * ce.s
+		local limit = math.cos(math.rad(math.min(179, halfDiag + fig.radius + 2)))
+		local show = centre.Y > -math.sin(math.rad(fig.radius)) and centre:Dot(look) > limit
+		if show ~= fig.visible then
+			fig.visible = show
+			fig.gui.Visible = show
+		end
+		if show then
+			for _, star in ipairs(fig.stars) do
+				local dir = U * star.a + V * star.b + poleP * star.s
+				star.dir = dir
+				local pt = cam:WorldToViewportPoint(camPos + dir * 1000)
+				star.onScreen = pt.Z > 0 and pt.X > 0 and pt.X < vp.X and pt.Y > 0 and pt.Y < vp.Y
+				star.x, star.y, star.front = pt.X, pt.Y, pt.Z > 0
+				star.occ += (star.occTarget - star.occ) * k
+				local a = star.front and level * S.Alpha[star.size] * star.occ * smoothstep(S.HorizonFade[1], S.HorizonFade[2], dir.Y) or 0
+				star.steady = a
+				if twinkle > 0 and a > 0 then
+					a *= 1 - twinkle * (0.5 + 0.5 * math.sin(starClock * star.rate + star.ph))
+				end
+				if math.abs(a - star.alpha) > 0.01 or (a == 0) ~= (star.alpha == 0) then
+					star.alpha = a
+					star.frame.BackgroundTransparency = 1 - a
+				end
+				local px = S.SizePx[star.size] * pxScale
+				star.frame.Position = UDim2.fromOffset(pt.X, pt.Y)
+				star.frame.Size = UDim2.fromOffset(px, px)
+			end
+			for _, line in ipairs(fig.lines) do
+				local p, q = line.from, line.to
+				local a = starQuality.Lines and p.front and q.front and math.min(p.steady, q.steady) * S.LineAlpha / S.Alpha[1] or 0
+				a = math.floor(a * 100 + 0.5) / 100
+				if a ~= line.alpha then
+					line.alpha = a
+					line.frame.BackgroundTransparency = 1 - math.min(1, a)
+				end
+				if a > 0 then
+					local dx, dy = q.x - p.x, q.y - p.y
+					line.frame.Position = UDim2.fromOffset((p.x + q.x) / 2, (p.y + q.y) / 2)
+					line.frame.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), S.LineWidth)
+					line.frame.Rotation = math.deg(math.atan2(dy, dx))
+				end
+			end
+		end
+	end
+	probeStars(camPos)
+end
+
+---------------------------------------------------------------------------
+-- Shooting stars: pooled streaks, client only, at night under a clear sky
+---------------------------------------------------------------------------
+local meteors = {} -- pool: { head, tail, t, dur, from, to, live }
+local meteorRng = Random.new()
+local meteorWait = 0
+
+local function buildMeteors()
+	for i = 1, CFG.Meteors.Pool do
+		local m = { live = false }
+		for _, part in ipairs({ "tail", "head" }) do
+			local f = Instance.new("Frame")
+			f.Name = "Meteor" .. i .. part
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.BackgroundColor3 = LOOK.Stars.Color
+			f.BackgroundTransparency = 1
+			f.BorderSizePixel = 0
+			f.Visible = false
+			f.Parent = starLayer
+			m[part] = f
+		end
+		meteors[i] = m
+	end
+end
+
+local function launchMeteor(look)
+	local M = CFG.Meteors
+	local m
+	for _, c in ipairs(meteors) do
+		if not c.live then m = c break end
+	end
+	if not m then return end
+	-- a start point near where the player looks, above the land
+	local from
+	for _ = 1, 6 do
+		local spread = math.rad(M.Cone)
+		local d = (CFrame.lookAt(Vector3.zero, look) * CFrame.Angles(meteorRng:NextNumber(-spread, spread) * 0.6, meteorRng:NextNumber(-spread, spread), 0)).LookVector
+		if d.Y > M.MinHeight then from = d break end
+	end
+	if not from then return end
+	-- travel along the sky, more down than up
+	local side = from:Cross(Vector3.yAxis)
+	if side.Magnitude < 0.01 then side = Vector3.xAxis end
+	local dirOnSky = (side.Unit * meteorRng:NextNumber(-1, 1) + from:Cross(side.Unit) * meteorRng:NextNumber(-0.2, 1)).Unit
+	local travel = math.rad(meteorRng:NextNumber(M.Travel[1], M.Travel[2]))
+	m.from = from
+	m.axis = from:Cross(dirOnSky).Unit
+	m.travel = travel
+	m.t = 0
+	m.dur = meteorRng:NextNumber(M.Duration[1], M.Duration[2])
+	m.live = true
+end
+
+local function drawStreak(frame, cam, a, b, alpha, width)
+	local camPos = cam.CFrame.Position
+	local p = cam:WorldToViewportPoint(camPos + a * 1000)
+	local q = cam:WorldToViewportPoint(camPos + b * 1000)
+	if p.Z <= 0 or q.Z <= 0 or alpha <= 0.01 then
+		frame.Visible = false
+		return
+	end
+	local dx, dy = q.X - p.X, q.Y - p.Y
+	frame.Position = UDim2.fromOffset((p.X + q.X) / 2, (p.Y + q.Y) / 2)
+	frame.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), width)
+	frame.Rotation = math.deg(math.atan2(dy, dx))
+	frame.BackgroundTransparency = 1 - alpha
+	frame.Visible = true
+end
+
+-- level: star visibility 0..1; shower: true on the first night of a season.
+local function stepMeteors(cam, dt, level, shower)
+	local M = CFG.Meteors
+	if level > 0.5 then
+		meteorWait -= dt
+		if meteorWait <= 0 then
+			local perMinute = shower and M.ShowerPerMinute or M.PerMinute
+			-- exponential gaps give an irregular, natural rhythm
+			meteorWait = -math.log(1 - meteorRng:NextNumber(0, 0.999)) * 60 / perMinute
+			launchMeteor(cam.CFrame.LookVector)
+		end
+	end
+	local width = M.Width * cam.ViewportSize.Y / 1080
+	local trail = math.rad(M.Trail)
+	for _, m in ipairs(meteors) do
+		if m.live then
+			m.t += dt
+			local u = m.t / m.dur
+			if u >= 1 or level < 0.02 then
+				m.live = false
+				m.head.Visible = false
+				m.tail.Visible = false
+			else
+				local ang = m.travel * u
+				local head = CFrame.fromAxisAngle(m.axis, ang) * m.from
+				local mid = CFrame.fromAxisAngle(m.axis, math.max(0, ang - trail * 0.4)) * m.from
+				local tail = CFrame.fromAxisAngle(m.axis, math.max(0, ang - trail)) * m.from
+				local fade = level * math.sin(u * math.pi) ^ 0.6 -- in, then out
+				drawStreak(m.head, cam, mid, head, fade, width)
+				drawStreak(m.tail, cam, tail, mid, fade * 0.35, width)
+			end
+		end
+	end
+end
+
+-- 0 (weakest device) .. 3. Level 0 still shows every star, without the lines.
+function Sky.setQuality(level)
+	starQuality = CFG.Stars.Quality[math.clamp(math.floor(level), 0, 3)]
+end
+
+---------------------------------------------------------------------------
+-- Seasons
+---------------------------------------------------------------------------
+local seasonNow = 0
+local function seasonLook(st)
+	local list = LOOK.Seasons
+	local cur = list[st.season]
+	local prev = list[(st.season - 2) % #list + 1]
+	local t = smoothstep(0, CFG.SeasonBlend, st.seasonProgress)
+	return {
+		Bright = lerp(prev.Bright, cur.Bright, t),
+		Density = lerp(prev.Density, cur.Density, t),
+		Haze = lerp(prev.Haze, cur.Haze, t),
+		Saturation = lerp(prev.Saturation, cur.Saturation, t),
+		Stars = lerp(prev.Stars, cur.Stars, t),
+	}
+end
+
+---------------------------------------------------------------------------
 -- Moon images
 ---------------------------------------------------------------------------
 local moonImages = {} -- [phase] = EditableImage
@@ -701,7 +1331,7 @@ local function moonPixels(phase)
 	local a = math.acos(math.clamp(1 - 2 * k, -1, 1))
 	local lx, lz = math.sin(a), -math.cos(a)
 	local buf = buffer.create(n * n * 4)
-	local tint = CFG.Moon.Tint
+	local tint = LOOK.Moon.Tint
 	for py = 0, n - 1 do
 		for px = 0, n - 1 do
 			local x = (px + 0.5) / n * 2 - 1
@@ -774,6 +1404,11 @@ end
 ---------------------------------------------------------------------------
 local contributions = {} -- [name] = { Density, Haze, Offset, Color, Glare }
 local flashLevel = 0
+local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
+local skyDrift = 0 -- degrees the skybox is turned
+local skyNow: string? = nil -- name of the painted sky on show
+local swap = nil -- the change under way: { name, box, ready, t, stage }
+local hazeNow: Color3? = nil -- the painted sky's horizon colour, eased
 local started = false
 local skyObj, atmo, clouds, grade
 local lastPhase = 0
@@ -793,7 +1428,7 @@ function Sky.directions()
 	return {
 		red = sunDirAt(sunClockFor(st.clock)),
 		blue = blueDirAt(st.clock),
-		moon = Lighting:GetMoonDirection(),
+		moon = sunDirAt(sunClockFor(st.clock) + 12),
 	}
 end
 
@@ -821,6 +1456,97 @@ local function ensureObjects()
 	end
 end
 
+---------------------------------------------------------------------------
+-- Painted skies: which one fits, and the veiled swap
+---------------------------------------------------------------------------
+local function paintedSkies()
+	return LOOK.Skies and next(LOOK.Skies) ~= nil
+end
+
+local function timeSlot(hour)
+	local times = CFG.SkySet.Times
+	local name = times[#times][2]
+	for _, t in ipairs(times) do
+		if hour >= t[1] then name = t[2] end
+	end
+	return name
+end
+
+local function wantedSky(st, w, blueAlone)
+	local events = CFG.SkySet.Events
+	if blueAlone > CFG.SkySet.BlueHourFrom and events.BlueHour[w.name] then return "BlueHour" end
+	local slot = timeSlot(st.clock)
+	if slot == "Night" and st.fullMoon and events.FullMoon[w.name] then return "FullMoon" end
+	return w.name .. slot
+end
+
+local function setFaces(box)
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf, box.Bk, box.Rt, box.Ft
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or LOOK.SkyDown or box.Up
+end
+
+local function beginSwap(name)
+	local box = LOOK.Skies[name]
+	if not box then return false end
+	local this = { name = name, box = box, ready = false, t = 0, stage = "load" }
+	swap = this
+	-- the next sky is in memory before the veil rises, so the swap never pops
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ box.Lf, box.Bk, box.Rt, box.Ft, box.Up })
+		end)
+		this.ready = true
+	end)
+	return true
+end
+
+-- Runs the swap; returns how thick the veil is, 0..1.
+local function stepSwap(dt, want)
+	if not swap then
+		if want == skyNow then return 0 end
+		if skyNow == nil then
+			-- the first sky of the session needs no veil
+			local box = LOOK.Skies[want]
+			if box then setFaces(box) end
+			skyNow = want
+		elseif not beginSwap(want) then
+			skyNow = want
+		end
+		return 0
+	end
+	local V = CFG.SkySet.Veil
+	swap.t += dt
+	if swap.stage == "load" then
+		if swap.ready or swap.t > CFG.SkySet.PreloadTimeout then swap.stage, swap.t = "rise", 0 end
+		return 0
+	elseif swap.stage == "rise" then
+		if swap.t < V.Rise then return smoothstep(0, 1, swap.t / V.Rise) end
+		setFaces(swap.box)
+		skyNow = swap.name
+		swap.stage, swap.t = "hold", 0
+		return 1
+	elseif swap.stage == "hold" then
+		if swap.t >= V.Hold then swap.stage, swap.t = "fall", 0 end
+		return 1
+	end
+	if swap.t >= V.Fall then
+		swap = nil
+		return 0
+	end
+	return 1 - smoothstep(0, 1, swap.t / V.Fall)
+end
+
+-- The season's skybox, used only while no painted skies are installed.
+local function applySeasonSkybox(season)
+	if paintedSkies() then return end
+	local box = LOOK.Skyboxes[LOOK.Seasons[season].Skybox]
+	if not box or box.Up == "" then return end
+	-- a set with one Side image (a plain gradient) uses it on all four sides
+	local side = box.Side
+	skyObj.SkyboxLf, skyObj.SkyboxBk, skyObj.SkyboxRt, skyObj.SkyboxFt = box.Lf or side, box.Bk or side, box.Rt or side, box.Ft or side
+	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or box.Down
+end
+
 local function buildBodies()
 	screen = Instance.new("ScreenGui")
 	screen.Name = "SkyBodies"
@@ -829,24 +1555,30 @@ local function buildBodies()
 	screen.DisplayOrder = -100 -- behind every other interface
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	folder = screen
+	buildStars() -- first, so the suns and the moon draw over the stars
+	buildField()
+	buildMeteors()
 
 	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
-	addLayer(r, 1, CFG.RedGiant.Glow, 0.93) -- wide halo
-	addLayer(r, 0.6, CFG.RedGiant.Glow, 0.8)
-	addLayer(r, 0.42, CFG.RedGiant.Glow, 0.55)
-	r.core = addLayer(r, 1 / 3.2, CFG.RedGiant.Core, 0)
+	addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
+	addLayer(r, 0.6, LOOK.RedGiant.Glow, 0.8)
+	addLayer(r, 0.42, LOOK.RedGiant.Glow, 0.55)
+	r.core = addLayer(r, 1 / 3.2, LOOK.RedGiant.Core, 0)
 	r.gui.Parent = screen
 
 	local b = makeBody("BlueDwarf", CFG.BlueDwarf.AngularSize, 8, CFG.BlueDwarf.Brightness)
-	addLayer(b, 1, CFG.BlueDwarf.Glow, 0.9)
-	addLayer(b, 0.45, CFG.BlueDwarf.Glow, 0.7)
-	addLayer(b, 0.24, CFG.BlueDwarf.Glow, 0.35)
-	addLayer(b, 1 / 8, CFG.BlueDwarf.Core, 0)
+	addLayer(b, 1, LOOK.BlueDwarf.Glow, 0.9)
+	addLayer(b, 0.45, LOOK.BlueDwarf.Glow, 0.7)
+	addLayer(b, 0.24, LOOK.BlueDwarf.Glow, 0.35)
+	addLayer(b, 1 / 8, LOOK.BlueDwarf.Core, 0)
 	b.gui.Parent = screen
 
 	local m = makeBody("Moon", CFG.Moon.AngularSize, 2.2, CFG.Moon.Brightness)
-	addLayer(m, 1, Color3.fromRGB(180, 196, 230), 0.94)
+	addLayer(m, 1, LOOK.Moon.Halo, 0.94)
 	m.halo = m.layers[1]
+	-- the full moon's gilt rim: a gold disc just wider than the moon, behind it
+	addLayer(m, (1 + CFG.Moon.RimWidth) / 2.2, LOOK.Moon.GiltRim, 1)
+	m.rim = m.layers[2]
 	local img = Instance.new("ImageLabel")
 	img.AnchorPoint = Vector2.new(0.5, 0.5)
 	img.Position = UDim2.fromScale(0.5, 0.5)
@@ -871,6 +1603,7 @@ local function applyMoonPhase(phase)
 	end
 	-- the halo grows with the phase
 	m.halo.base = 1 - (0.02 + 0.06 * (phase / 4))
+	m.rim.base = phase == 4 and 0 or 1 -- gold touches the sky on the full moon only
 	m.lastFade = nil
 end
 
@@ -883,15 +1616,20 @@ local function step(dt)
 	local st = WorldTime.state()
 	local w = WeatherData.current()
 	local override = Lighting:GetAttribute("SkyOverride") == true
+	local trueClk = sunClockFor(st.clock)
+	local engineClk, lightDip, engineTrue = engineClock(trueClk)
 
 	if not override then
-		Lighting.ClockTime = sunClockFor(st.clock)
+		Lighting.ClockTime = engineClk
 	end
+	-- Roblox's own sun disc only shows while it is where the red giant truly is
+	local sunSize = engineTrue and CFG.RedGiant.SkySunAngularSize or 0
+	if skyObj.SunAngularSize ~= sunSize then skyObj.SunAngularSize = sunSize end
 
 	-- directions
-	local redDir = Lighting:GetSunDirection()
+	local redDir = sunDirAt(trueClk)
 	local blueDir = blueDirAt(st.clock)
-	local moonDir = Lighting:GetMoonDirection()
+	local moonDir = sunDirAt(trueClk + 12) -- the moon rides the sun's arc, half a day behind
 	local redUp = smoothstep(-0.03, 0.05, redDir.Y)
 	local blueUp = smoothstep(-0.02, 0.05, blueDir.Y)
 	local blueAlone = blueUp * (1 - redUp)
@@ -919,7 +1657,13 @@ local function step(dt)
 	local visible = w.Sun * (1 - math.clamp(addDensity * 1.4, 0, 0.85))
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
-	r.core.BackgroundColor3 = CFG.RedGiant.HorizonCore:Lerp(CFG.RedGiant.Core, smoothstep(0, 0.35, redDir.Y))
+	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
+	if high ~= r.high then
+		r.high = high
+		r.core.BackgroundColor3 = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high)
+		local glow = LOOK.RedGiant.HorizonGlow:Lerp(LOOK.RedGiant.Glow, high)
+		for i = 1, 3 do r.layers[i].frame.BackgroundColor3 = glow end
+	end
 	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
 	local b = bodies.BlueDwarf
 	placeBody(b, cam, blueDir, dt)
@@ -929,20 +1673,38 @@ local function step(dt)
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
 
+	-- seasons and stars
+	if st.season ~= seasonNow then
+		seasonNow = st.season
+		applySeasonSkybox(st.season)
+	end
+	local season = seasonLook(st)
+	local veil = paintedSkies() and stepSwap(dt, wantedSky(st, w, blueAlone)) or 0
+	-- from server time, so every player sees the same sky
+	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
+	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
+		skyDrift = drift
+		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
+	end
+	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
+	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
+	stepStars(cam, dt, starLevel, st.yearFraction)
+	stepMeteors(cam, dt, visible * nightLevel, st.seasonProgress < 1 / WorldTime.CFG.SeasonCycles)
+
 	flashLevel = math.max(0, flashLevel - dt * 6)
 	if override then return end
 
 	-- lighting palette
 	local p = paletteAt(st.clock, st.moonLight)
 	local day = smoothstep(-0.05, 0.25, redDir.Y)
-	local bright = p.Bright * lerp(1, w.Light, 0.4 + 0.6 * day)
+	local bright = p.Bright * season.Bright * lerp(1, w.Light, 0.4 + 0.6 * day)
 	local amb, out, shift = p.Amb, p.Out, p.Shift
 	-- blue hour
-	local bh = blueAlone * CFG.BlueHour.Strength
+	local bh = blueAlone * LOOK.BlueHour.Strength
 	if bh > 0.001 then
-		amb = amb:Lerp(CFG.BlueHour.Tint, bh * 0.6)
-		out = out:Lerp(CFG.BlueHour.Tint, bh)
-		shift = shift:Lerp(CFG.BlueHour.Tint, bh)
+		amb = amb:Lerp(LOOK.BlueHour.Tint, bh * 0.6)
+		out = out:Lerp(LOOK.BlueHour.Tint, bh)
+		shift = shift:Lerp(LOOK.BlueHour.Tint, bh)
 	end
 	-- weather washes colour towards grey
 	out = out:Lerp(grey(out), w.Grey)
@@ -950,10 +1712,10 @@ local function step(dt)
 	-- lightning
 	if flashLevel > 0 then
 		local f = math.min(1, flashLevel)
-		amb = amb:Lerp(Color3.fromRGB(210, 220, 255), f * 0.8)
-		out = out:Lerp(Color3.fromRGB(230, 236, 255), f * 0.8)
+		amb = amb:Lerp(LOOK.Lightning.Ambient, f * 0.8)
+		out = out:Lerp(LOOK.Lightning.Outdoor, f * 0.8)
 	end
-	Lighting.Brightness = bright
+	Lighting.Brightness = bright * lightDip
 	Lighting.Ambient = amb
 	Lighting.OutdoorAmbient = out
 	Lighting.ColorShift_Top = shift
@@ -964,12 +1726,24 @@ local function step(dt)
 
 	-- atmosphere
 	local A = CFG.Atmosphere
-	atmo.Density = math.clamp(A.Density + w.Atmo + addDensity, 0, 1)
-	atmo.Haze = math.clamp(A.Haze + w.Haze + addHaze, 0, 10)
+	local U = CFG.LookUp
+	lookUp += (smoothstep(U.From, U.To, cam.CFrame.LookVector.Y) - lookUp) * math.min(1, dt * U.Speed)
+	-- the veil must also close the sky overhead, so it undoes the look-up thinning
+	local V = CFG.SkySet.Veil
+	local up = lookUp * (1 - veil)
+	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity) * lerp(1, U.Density, lookUp), 0, 1)
+	local haze = math.clamp((A.Haze + p.Haze + season.Haze + w.Haze + addHaze) * lerp(1, U.Haze, up), 0, 10)
+	atmo.Haze = lerp(haze, V.Haze, veil)
 	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
 	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
-	if bh > 0.001 then ac = ac:Lerp(CFG.BlueHour.Tint, bh * 0.5) end
+	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
+	local box = skyNow and LOOK.Skies and LOOK.Skies[skyNow]
+	if box and box.Haze then
+		-- the fog meets the painted horizon in its own colour, so land and sky join
+		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * CFG.SkySet.HazeSpeed))
+		ac = ac:Lerp(hazeNow, CFG.SkySet.HazeTint)
+	end
 	if fogColor then ac = ac:Lerp(fogColor, math.clamp(fogWeight, 0, 1)) end
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
@@ -977,17 +1751,20 @@ local function step(dt)
 	-- clouds and stars
 	clouds.Cover = w.Cover
 	clouds.Density = w.Density
-	clouds.Color = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(70, 74, 84), w.CloudGrey)
-	skyObj.StarCount = math.floor(CFG.StarCount * (1 - w.Cover * 0.9) * (1 - 0.55 * st.moonLight))
+	clouds.Color = LOOK.Clouds.Fair:Lerp(LOOK.Clouds.Storm, w.CloudGrey)
+	skyObj.StarCount = math.floor(CFG.StarCount * season.Stars * (1 - w.Cover * 0.9) * (1 - 0.55 * st.moonLight))
 
-	-- grade: storms desaturate, wet ground is a little darker and richer
-	grade.Saturation = -0.28 * w.Grey + 0.08 * w.wet
+	-- grade: the old-book wash, tinted by the hour (wine at dusk); storms
+	-- desaturate further, wet ground is a little darker and richer
+	local G = LOOK.Grade
+	grade.Saturation = G.Saturation + p.Sat + season.Saturation - 0.28 * w.Grey + 0.08 * w.wet
 	grade.Brightness = -0.03 * w.wet
-	grade.Contrast = 0.04 * w.wet
+	grade.Contrast = G.Contrast + 0.04 * w.wet
+	grade.TintColor = p.Tint
 
 	if math.abs(w.CloudGrey - mapCloudGrey) > 0.03 then
 		mapCloudGrey = w.CloudGrey
-		local col = CFG.MapClouds.White:Lerp(CFG.MapClouds.Storm, w.CloudGrey)
+		local col = LOOK.Clouds.MapFair:Lerp(LOOK.Clouds.MapStorm, w.CloudGrey)
 		for _, part in ipairs(mapClouds) do
 			if part.Parent then part.Color = col end
 		end
@@ -1002,6 +1779,8 @@ function Sky.start()
 	started = true
 	ensureObjects()
 	measureSun()
+	measureLitClocks()
+	measurePole()
 	skyObj.SunAngularSize = CFG.RedGiant.SkySunAngularSize
 	skyObj.CelestialBodiesShown = true
 	buildBodies()
@@ -1036,7 +1815,13 @@ function Sky.stop()
 	RunService:UnbindFromRenderStep("ElysiumSky")
 	if folder then folder:Destroy() end
 	table.clear(bodies)
+	table.clear(figures)
+	table.clear(starList)
+	table.clear(meteors)
+	starLayer = nil
 	lastPhase = 0
+	seasonNow = 0
+	skyNow, swap, hazeNow = nil, nil, nil
 end
 
 return Sky
@@ -1048,7 +1833,7 @@ put(RS,"DawnFog","ModuleScript",[=====[
 --
 -- Around dawn (CFG.Curve, game hours) a low fog lies over the ground:
 --   * distance haze: it adds to the Atmosphere through SkySystem.setContribution
---     (density, haze, a lower offset so it sits close, a cool dawn colour);
+--     (density, haze, a lower offset so it sits close, the fog tint);
 --   * ground layer: a small pool of invisible box parts around the player,
 --     each with two ParticleEmitters of big, slow, soft particles: flat sheets
 --     lying on the ground and wide squashed puffs no higher than the waist.
@@ -1066,6 +1851,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local Fog = {}
 
@@ -1087,8 +1873,8 @@ local CFG = {
 	WaterRadius = 45,
 	WaterFolders = { { "ElysiumMap", "Water" } }, -- parts that count as water
 	Texture = "rbxasset://textures/particles/smoke_main.dds",
-	DawnColor = Color3.fromRGB(206, 214, 232),
-	DayColor = Color3.fromRGB(226, 228, 232),
+	DawnColor = Theme.Sky.Fog.Dawn, -- fog is always the fog tint
+	DayColor = Theme.Sky.Fog.Day,
 	-- atmosphere added at full fog
 	Atmo = { Density = 0.16, Haze = 1.8, Offset = -0.09, Glare = -0.15, Weight = 0.55 },
 }
@@ -1342,8 +2128,8 @@ put(RS,"WeatherFX","ModuleScript",[=====[
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
 --
---   * Wind: sets workspace.GlobalWind every frame from the weather blend plus
---     slow gusts. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
+--   * Wind: feeds the shared WindField (lulls, gust trains, travelling fronts,
+--     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
 --   * Rain / snow: a pool of thin parts falling around the camera only, moved
@@ -1369,23 +2155,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local FX = {}
 
 local CFG = {
-	GustSpeed = 0.12, -- how fast gusts come and go
-	GustAmount = 0.45, -- most extra wind in a gust, times the state's Gust
 	-- rain
 	RainArea = 46, -- studs around the camera drops fall in
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
 	DropSize = Vector3.new(0.09, 2.4, 0.09),
-	DropColor = Color3.fromRGB(196, 210, 228),
+	DropColor = Theme.Sky.Rain.Drop,
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
 	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
@@ -1402,7 +2188,7 @@ local CFG = {
 	PuddleCell = 11, -- grid spacing of puddle spots
 	PuddleChance = 0.22, -- share of flat spots that can hold a puddle
 	PuddleSize = { 3, 9 }, -- studs across, at full wetness
-	PuddleColor = Color3.fromRGB(58, 66, 78),
+	PuddleColor = Theme.Sky.Rain.Puddle,
 	PuddleReflectance = 0.32,
 	PuddleTransparency = 0.3,
 	-- trees
@@ -1412,6 +2198,7 @@ local CFG = {
 	TreeLean = 0.8, -- degrees of steady lean in a 10 studs/s wind
 	FoliageExtra = 1.8, -- foliage sways this many times the trunk
 	TreeStormMax = 7, -- degrees cap
+	TreeLag = 0.8, -- seconds a tree takes to answer a change in the wind
 	-- ambient sound hooks (asset ids such as "rbxassetid://123"); empty = off
 	Sounds = {
 		Rain = { Id = "", Volume = 0.5 }, -- loops, follows Rain
@@ -1652,7 +2439,7 @@ local function bolt(groundPos, seed)
 			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * (1 - k * 0.6)
 		end
 		local len = (target - prev).Magnitude
-		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Color3.fromRGB(214, 228, 255), 0)
+		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Theme.Sky.Lightning.Bolt, 0)
 		p.Material = Enum.Material.Neon
 		p.CFrame = CFrame.lookAt((prev + target) / 2, target)
 		p.Parent = folder
@@ -1662,7 +2449,7 @@ local function bolt(groundPos, seed)
 	local light = Instance.new("PointLight")
 	light.Range = 60
 	light.Brightness = 10
-	light.Color = Color3.fromRGB(200, 214, 255)
+	light.Color = Theme.Sky.Lightning.Light
 	light.Parent = parts[#parts]
 	-- flicker twice, then gone
 	task.spawn(function()
@@ -1873,15 +2660,18 @@ local function refreshTrees()
 end
 
 local treeParts, treeCFs = {}, {}
-local function stepTrees(t)
-	local speed = wind.Magnitude
-	if speed < 0.05 then return end
-	local dir = wind.Unit
-	local axis = Vector3.new(dir.Z, 0, -dir.X) -- horizontal, at right angles to the wind
-	local k = speed / 10
+local function stepTrees(t, dt)
+	local dx, dz = WindField.direction()
+	local axis = Vector3.new(dz, 0, -dx) -- horizontal, at right angles to the wind
+	local follow = 1 - math.exp(-dt / CFG.TreeLag)
 	local n = 0
 	for _, rec in pairs(swaying) do
-		local s = math.sin(t * (1.1 + k * 0.4) + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
+		-- each tree feels the wind where it stands, a moment late (a crown is heavy)
+		local p = rec.pivot.Position
+		local target = WindField.at(p.X, p.Z) / 10
+		rec.k = (rec.k or target) + (target - (rec.k or target)) * follow
+		local k = rec.k
+		local s = math.sin(t * 1.3 + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
 		local angle = math.min(CFG.TreeStormMax, (CFG.TreeLean + CFG.TreeSway * s) * k)
 		local trunkRot = CFrame.fromAxisAngle(axis, math.rad(angle * 0.5))
 		local leafRot = CFrame.fromAxisAngle(axis, math.rad(angle * CFG.FoliageExtra * 0.5 + math.sin(t * 4.1 + rec.phase) * 0.4 * k))
@@ -1920,7 +2710,7 @@ local function stepSound(w, isDay)
 		if s then s.Volume = s.Volume + ((CFG.Sounds[key].Volume * v) - s.Volume) * 0.05 end
 	end
 	set("Rain", w.Rain)
-	set("Wind", math.clamp(wind.Magnitude / 30, 0, 1))
+	set("Wind", WindField.level())
 	set("DayBirds", isDay and (1 - w.Rain) or 0)
 	set("NightCrickets", (not isDay) and (1 - w.Rain) or 0)
 end
@@ -1930,21 +2720,25 @@ end
 ---------------------------------------------------------------------------
 local function step(dt)
 	local w = WeatherData.current()
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InCave") then -- [ElysiumCraft] no weather underground
+		w = table.clone(w)
+		w.Rain = 0
+	end
 	local t = os.clock()
-	-- wind with gusts
-	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)
-	local veer = math.noise(t * CFG.GustSpeed * 0.5, 9.1, 1.7) * 0.25 * w.Gust
+	-- wind: feed the shared field, then read it at the camera. The field gives
+	-- the rhythm (lulls, gust trains, travelling fronts, calm nights).
+	local cam = cameraPos()
+	local clock = clockFn and clockFn() or 12
 	local d = w.windDir
-	local dir = Vector3.new(d.X * math.cos(veer) - d.Z * math.sin(veer), 0, d.X * math.sin(veer) + d.Z * math.cos(veer))
-	wind = dir * w.Wind * math.max(0.2, gust)
+	WindField.update(w.Wind, w.Gust, math.deg(math.atan2(d.Z, d.X)), clock, dt, cam.X, cam.Z)
+	wind = WindField.vector(cam.X, cam.Z)
 	workspace.GlobalWind = wind
 
-	local cam = cameraPos()
 	stepRain(dt, w, cam)
 	stepTerrainWet(w.wet)
 	stepPuddles(w.wet)
-	stepTrees(t)
-	local clock = clockFn and clockFn() or 12
+	stepTrees(t, dt)
 	stepSound(w, clock >= 6 and clock < 18)
 end
 
@@ -2063,6 +2857,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local Grass = {}
 
@@ -2087,6 +2882,8 @@ local CFG = {
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
 	WindFull = 16, -- workspace.GlobalWind speed (studs/s) that counts as a full wind
 	WindMax = 2.0, -- strongest wind multiplier (storms bend the grass far over)
+	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
+	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
 	FlowerSize = 0.42,
 	FlowerColors = {
@@ -2101,9 +2898,9 @@ local CFG = {
 -- Grass quality presets. Radius = how far grass grows; Blades = per chunk on
 -- full grass ground; Anim = full-rate animation range; Anim2 = half-rate range.
 local QUALITY = {
-	Low = { Radius = 56, Blades = 55, Anim = 18, Anim2 = 30 },
-	Medium = { Radius = 76, Blades = 85, Anim = 24, Anim2 = 42 },
-	High = { Radius = 96, Blades = 120, Anim = 30, Anim2 = 54 },
+	Low = { Radius = 80, Blades = 55, Anim = 18, Anim2 = 30 },
+	Medium = { Radius = 112, Blades = 85, Anim = 24, Anim2 = 42 },
+	High = { Radius = 144, Blades = 120, Anim = 30, Anim2 = 54 },
 }
 
 local GREEN_MATERIALS = {
@@ -2244,7 +3041,7 @@ local function growChunk(cx, cz, topY)
 		local shade = 0.86 + rng:NextNumber() * 0.26
 		local warm = rng:NextNumber()
 		local flowerRoll = rng:NextNumber()
-		local flowerColor = CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)]
+		local flowerColor = Theme.worldTone(CFG.FlowerColors[rng:NextInteger(1, #CFG.FlowerColors)])
 		local pos, solid, ground = groundAt(x, z, topY)
 		anyGround = anyGround or solid
 		if pos then
@@ -2260,6 +3057,7 @@ local function growChunk(cx, cz, topY)
 				w = w,
 				lift = CFrame.new(0, h / 2, 0),
 				color = c,
+				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
 				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
 				push = 0,
@@ -2280,14 +3078,46 @@ local sin, max, exp, sqrt, noise = math.sin, math.max, math.exp, math.sqrt, math
 local fromAxisAngle = CFrame.fromAxisAngle
 local UP = Vector3.yAxis
 
+-- The shared wind field (ReplicatedStorage.WindField), when the weather system
+-- is installed: it gives every spot its own wind, so gusts cross the grass as
+-- moving fronts. Without it the grass falls back to workspace.GlobalWind.
+local WindField
+local function windField()
+	if WindField == nil then
+		local m = ReplicatedStorage:FindFirstChild("WindField")
+		local ok, mod = pcall(function() return m and require(m) end)
+		WindField = ok and mod or false
+	end
+	return WindField
+end
+
+local function strengthOf(speed)
+	return math.clamp(speed / CFG.WindFull, CFG.WindMin, CFG.WindMax)
+end
+
+-- Wind strength at a chunk: at its upwind and downwind edges, so blades in
+-- between can be blended and a front moves smoothly through the chunk.
+local function chunkWind(data, ws, wx, wz)
+	local F = windField()
+	if not F then return ws, ws end
+	local h = CFG.ChunkSize / 2
+	return strengthOf(F.at(data.x - wx * h, data.z - wz * h)), strengthOf(F.at(data.x + wx * h, data.z + wz * h))
+end
+
 local function windVector()
+	local F = windField()
+	if F then
+		local here = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or Vector3.zero
+		local dx, dz = F.direction()
+		return strengthOf(F.at(here.X, here.Z)), dx, dz
+	end
 	local w = workspace.GlobalWind
 	if w.Magnitude < 0.05 then w = CFG.Wind end
 	local flat = Vector3.new(w.X, 0, w.Z)
 	local speed = flat.Magnitude
 	if speed < 1e-3 then return 1, 0, 0 end
 	-- strength: 1 at CFG.WindFull studs/s (WeatherFX sets GlobalWind from the weather)
-	local strength = math.clamp(speed / CFG.WindFull, 0.2, CFG.WindMax)
+	local strength = strengthOf(speed)
 	return strength, flat.X / speed, flat.Z / speed
 end
 
@@ -2313,11 +3143,21 @@ end
 ---------------------------------------------------------------------------
 -- Level of detail by distance, so the grass thins and shortens towards the
 -- edge of its range instead of stopping at a hard circle.
+-- Each band keeps fewer, shorter blades and tints them towards the ground
+-- colour, and the outermost bands drop flowers, so the field feathers out.
 local LOD = {
-	{ upTo = 0.55, keep = 1, height = 1 },
-	{ upTo = 0.78, keep = 0.6, height = 0.85 },
-	{ upTo = 2, keep = 0.3, height = 0.62 },
+	{ upTo = 0.34, keep = 1, height = 1, tint = 0 },
+	{ upTo = 0.5, keep = 0.78, height = 0.92, tint = 0.12 },
+	{ upTo = 0.66, keep = 0.52, height = 0.8, tint = 0.3 },
+	{ upTo = 0.82, keep = 0.3, height = 0.66, tint = 0.5, noFlowers = true },
+	{ upTo = 9, keep = 0.15, height = 0.52, tint = 0.72, noFlowers = true },
 }
+-- The edge is not a perfect circle: each chunk's distance is stretched or
+-- shrunk a little by smooth noise, so the outline wanders like a real meadow.
+local EDGE_WOBBLE = 0.22
+local function edgeDistance(d, cx, cz)
+	return d * (1 - EDGE_WOBBLE * math.clamp(math.noise(cx * 0.21, cz * 0.21, 3.7) * 1.6, -1, 1))
+end
 local function lodFor(d)
 	local f = d / Q.Radius
 	for i, l in ipairs(LOD) do
@@ -2335,7 +3175,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 		local p = takePart()
 		local h = b.h * l.height
 		p.Size = Vector3.new(CFG.Thickness, h, b.w)
-		p.Color = b.color
+		p.Color = (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 		b.lift = CFrame.new(0, h / 2, 0)
 		b.part = p
 		b.push, b.pushX, b.pushZ = 0, 0, 0
@@ -2345,7 +3185,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	local nb = count
 	for i = 1, count do
 		local b = data[i]
-		if b.flower then
+		if b.flower and not l.noFlowers then
 			local f = takeFlower()
 			f.Size = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 			f.Color = b.flower
@@ -2362,7 +3202,7 @@ local function showChunk(k, data, ws, wx, wz, lod)
 	for i = 1, nb do
 		parts[i].Parent = folder
 	end
-	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = 0 }
+	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = count % 8 }
 end
 
 local function hideChunk(k)
@@ -2452,7 +3292,7 @@ local function step(dt)
 	local here = centre()
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
-	local reach = math.ceil(Q.Radius / size)
+	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
 	local ws, wx, wz = windVector()
 
 	-- 1. grow missing chunks, nearest first, a few per frame
@@ -2461,7 +3301,7 @@ local function step(dt)
 		for dz = -reach, reach do
 			local cx, cz = ccx + dx, ccz + dz
 			local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
-			local d = sqrt(mx * mx + mz * mz)
+			local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
 			if d <= Q.Radius then
 				local k = key(cx, cz)
 				want[k] = true
@@ -2505,9 +3345,13 @@ local function step(dt)
 	-- 3. animate
 	gatherPushers(here, Q.Anim2 + 8)
 	local t = now
-	local sway = CFG.WindSway * RAD * ws
-	local gustA = CFG.GustStrength * RAD * ws
-	local speed = CFG.WindSpeed * (0.6 + 0.4 * ws)
+	-- per unit of wind strength; each chunk scales these by its own wind
+	local sway = CFG.WindSway * RAD
+	local gustA = CFG.GustStrength * RAD
+	-- a fixed ripple speed: scaling it by the wind made every blade's phase jump
+	-- whenever the wind changed, which read as random twitching
+	local speed = CFG.WindSpeed
+	local size16 = 1 / CFG.ChunkSize
 	local drift = t * CFG.GustSpeed
 	local gs = CFG.GustScale
 	local wave = CFG.WindWave
@@ -2524,13 +3368,18 @@ local function step(dt)
 			local d = sqrt(dx * dx + dz * dz)
 			local rate = d < Q.Anim and 1 or (d < Q.Anim2 and 2 or 0)
 			if rate == 0 then
-				if not ch.settled then
-					-- left the animated ring: come to rest once
+				-- far chunks: no ripple, but they still lean with the wind that is
+				-- over them, a few chunks per frame, so you see a gust coming
+				ch.skip += 1
+				if not ch.settled or ch.skip >= CFG.FarFrames then
+					ch.skip = 0
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local wl = (wa + wb) / 2
 					for i = 1, count do
 						local b = data[i]
 						b.push = 0
 						n += 1
-						local cf = restCFrame(b, ws, wx, wz)
+						local cf = restCFrame(b, wl, wx, wz)
 						movedParts[n] = b.part
 						movedCFrames[n] = cf
 						if b.fpart then
@@ -2549,6 +3398,8 @@ local function step(dt)
 					local cdt = dt * rate
 					local inC = rate == 1 and inK or (1 - exp(-CFG.PushIn * cdt))
 					local outC = 1 - exp(-CFG.PushOut * cdt)
+					local wa, wb = chunkWind(data, ws, wx, wz)
+					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
 					local near = nil
 					local half = size * 0.75
@@ -2564,11 +3415,15 @@ local function step(dt)
 						local bp = b.pos
 						-- wind: steady lean + travelling sway + rolling gusts
 						local along = bp.X * wx + bp.Z * wz
-						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 + along * wave)
+						-- minus: the ripple runs downwind (it used to run into the wind)
+						local s = 0.55 + 0.45 * sin(t * speed + b.phase * 0.35 - along * wave)
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
-						local lean = sway * s + gustA * max(0, g * 1.6)
+						-- this blade's wind: between the chunk's upwind and downwind edges
+						local fr = (along - alongMid) * size16 + 0.5
+						local wl = wa + (wb - wa) * (fr < 0 and 0 or (fr > 1 and 1 or fr))
+						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
 						-- flutter: a small fast wobble across the wind
-						local flutter = sin(t * 6.3 + b.phase) * 0.05 * ws
+						local flutter = sin(t * 6.3 + b.phase) * 0.05 * wl
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
 						-- feet
@@ -2740,7 +3595,10 @@ local WeatherService = {}
 local CFG = {
 	StartState = "Clear",
 	Transition = { 150, 300 }, -- real seconds to blend into a new state
-	WindTurn = 50, -- most degrees the wind turns at a change of state
+	Prevailing = 20, -- degrees the wind usually blows towards (0 = east/+X, 90 = south/+Z)
+	-- the wind veers from the prevailing direction as the weather turns bad and comes back after
+	Veer = { Clear = 0, Cloudy = 12, Overcast = 28, Rain = 45, Storm = 70, Fog = -10 },
+	VeerJitter = 8, -- random degrees either way so no two fronts are identical
 	WetRate = 1 / 150, -- wetness per second at full rain (wet in ~2.5 min)
 	DryRateDay = 1 / 420, -- drying per second by day (~7 min)
 	DryRateNight = 1 / 900, -- drying per second at night (~15 min)
@@ -2789,7 +3647,7 @@ function WeatherService.set(name, instant)
 	ReplicatedStorage:SetAttribute("W_To", name)
 	ReplicatedStorage:SetAttribute("W_Start", now())
 	ReplicatedStorage:SetAttribute("W_Len", len)
-	local ang = (ReplicatedStorage:GetAttribute("W_WindAngle") or 20) + rng:NextNumber(-CFG.WindTurn, CFG.WindTurn)
+	local ang = CFG.Prevailing + (CFG.Veer[name] or 0) + rng:NextNumber(-CFG.VeerJitter, CFG.VeerJitter)
 	ReplicatedStorage:SetAttribute("W_WindAngle", ang % 360)
 	current = name
 	stateEnds = now() + len + minutesFor(name)
@@ -2890,6 +3748,7 @@ put(SSS,"WorldServer","Script",[=====[
 --   game.ServerStorage.SetClock:Invoke(5)          -- jump to 05:00
 --   game.ServerStorage.SetTimeScale:Invoke(30)     -- 30x speed (1 = normal)
 --   game.ServerStorage.SetMoonPhase:Invoke(4)      -- tonight is a full moon
+--   game.ServerStorage.SetSeason:Invoke(4)         -- 1 spring, 2 summer, 3 autumn, 4 winter
 --   game.ServerStorage.SetWeather:Invoke("Storm")  -- blend to a state
 --   game.ServerStorage.SetWeather:Invoke("Rain", true) -- switch at once
 --   game.ServerStorage.SetWetness:Invoke(1)        -- soak the ground
@@ -2922,6 +3781,7 @@ end
 hook("SetClock", function(h) WorldTime.setClock(h) return WorldTime.clock() end)
 hook("SetTimeScale", function(x) WorldTime.setScale(x) return x end)
 hook("SetMoonPhase", function(p) WorldTime.setMoonPhase(p) return WorldTime.moonPhase() end)
+hook("SetSeason", function(s) WorldTime.setSeason(s) return WorldTime.state().seasonName end)
 hook("SetWeather", function(name, instant) WeatherService.set(name, instant) return name end)
 hook("SetWetness", function(x) WeatherService.setWetness(x) return x end)
 

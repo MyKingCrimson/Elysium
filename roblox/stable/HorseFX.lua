@@ -645,7 +645,8 @@ function FX.step(horse, dt, dist)
 		-- out of range: drop followers and quiet the emitters
 		for _, sp in ipairs(s.spectres) do sp.m:Destroy() spectresAlive -= 1 end
 		table.clear(s.spectres)
-		if s.body then
+		-- once, on leaving range (this used to walk the whole horse every frame)
+		if not s.off then
 			for _, e in ipairs(horse:GetDescendants()) do
 				if e:IsA("ParticleEmitter") and e.Parent and e:GetAttribute("FX") then e.Enabled = false end
 			end
@@ -717,7 +718,16 @@ function FX.hush(origin)
 	TweenService:Create(cc, TweenInfo.new(0.15), { Saturation = H.saturation, TintColor = H.tint, Contrast = 0.1 }):Play()
 	-- sound cuts out
 	local muted = {}
-	for _, snd in ipairs(game:GetDescendants()) do
+	-- world sounds play through the PerceptionWorld group (ConditionClient), so muting
+	-- the group covers them; ambience lives under SoundService. This used to walk
+	-- every instance in the game (~265k on a client) on each hush.
+	local SoundService = game:GetService("SoundService")
+	local group = SoundService:FindFirstChild("PerceptionWorld")
+	if group and group:IsA("SoundGroup") and group.Volume > 0 then
+		table.insert(muted, { group, group.Volume })
+		group.Volume = 0
+	end
+	for _, snd in ipairs(SoundService:GetDescendants()) do
 		if snd:IsA("Sound") and snd.IsPlaying and snd.Volume > 0 then
 			table.insert(muted, { snd, snd.Volume })
 			snd.Volume = 0

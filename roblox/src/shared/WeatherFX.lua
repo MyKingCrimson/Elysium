@@ -2,8 +2,8 @@
 -- Put this ModuleScript in ReplicatedStorage, named "WeatherFX".
 -- Started by StarterPlayerScripts.WorldClient, after SkySystem.
 --
---   * Wind: sets workspace.GlobalWind every frame from the weather blend plus
---     slow gusts. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
+--   * Wind: feeds the shared WindField (lulls, gust trains, travelling fronts,
+--     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
 --   * Rain / snow: a pool of thin parts falling around the camera only, moved
@@ -29,23 +29,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
+local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local FX = {}
 
 local CFG = {
-	GustSpeed = 0.12, -- how fast gusts come and go
-	GustAmount = 0.45, -- most extra wind in a gust, times the state's Gust
 	-- rain
 	RainArea = 46, -- studs around the camera drops fall in
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
 	DropSize = Vector3.new(0.09, 2.4, 0.09),
-	DropColor = Color3.fromRGB(196, 210, 228),
+	DropColor = Theme.Sky.Rain.Drop,
 	DropTransparency = 0.38,
 	SplashLife = 0.28,
 	-- snow
-	SnowLine = 670, -- camera height above which rain falls as snow (the map paints snow from ~670)
+	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
 	SnowGroundCheck = 0.5, -- seconds between checks of the ground under the camera
 	SnowSpeed = 7,
 	FlakeSize = 0.22,
@@ -62,16 +62,18 @@ local CFG = {
 	PuddleCell = 11, -- grid spacing of puddle spots
 	PuddleChance = 0.22, -- share of flat spots that can hold a puddle
 	PuddleSize = { 3, 9 }, -- studs across, at full wetness
-	PuddleColor = Color3.fromRGB(58, 66, 78),
+	PuddleColor = Theme.Sky.Rain.Puddle,
 	PuddleReflectance = 0.32,
 	PuddleTransparency = 0.3,
 	-- trees
 	TreeTag = "WindTree",
 	TreeRadius = 140,
+	TreeIndexPerFrame = 4000, -- trees filed per frame while the tree grid is first built
 	TreeSway = 1.4, -- degrees of sway in a 10 studs/s wind
 	TreeLean = 0.8, -- degrees of steady lean in a 10 studs/s wind
 	FoliageExtra = 1.8, -- foliage sways this many times the trunk
 	TreeStormMax = 7, -- degrees cap
+	TreeLag = 0.8, -- seconds a tree takes to answer a change in the wind
 	-- ambient sound hooks (asset ids such as "rbxassetid://123"); empty = off
 	Sounds = {
 		Rain = { Id = "", Volume = 0.5 }, -- loops, follows Rain
@@ -312,7 +314,7 @@ local function bolt(groundPos, seed)
 			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * (1 - k * 0.6)
 		end
 		local len = (target - prev).Magnitude
-		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Color3.fromRGB(214, 228, 255), 0)
+		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Theme.Sky.Lightning.Bolt, 0)
 		p.Material = Enum.Material.Neon
 		p.CFrame = CFrame.lookAt((prev + target) / 2, target)
 		p.Parent = folder
@@ -322,7 +324,7 @@ local function bolt(groundPos, seed)
 	local light = Instance.new("PointLight")
 	light.Range = 60
 	light.Brightness = 10
-	light.Color = Color3.fromRGB(200, 214, 255)
+	light.Color = Theme.Sky.Lightning.Light
 	light.Parent = parts[#parts]
 	-- flicker twice, then gone
 	task.spawn(function()
@@ -506,15 +508,67 @@ local function restoreTree(rec)
 	if #ps > 0 then workspace:BulkMoveTo(ps, cs, Enum.BulkMoveMode.FireCFrameChanged) end
 end
 
+-- Trees are filed in a coarse grid (cells TreeRadius wide) as they stream in
+-- and out, so the refresh reads the 3x3 cells round the player instead of
+-- every tagged tree in the world (47,843 trees cost ~50 ms, once a second).
+local treeCells = {} -- [cell key] = { [tree] = position }
+local treeCellOf = {} -- [tree] = cell key
+local treeConns = {}
+local function treeKey(cx, cz)
+	return (cx + 32768) * 65536 + (cz + 32768)
+end
+local function fileTree(m)
+	if treeCellOf[m] or not (m:IsA("Model") or m:IsA("BasePart")) then return end
+	local pos = m:IsA("Model") and m:GetPivot().Position or m.Position
+	local k = treeKey(math.floor(pos.X / CFG.TreeRadius), math.floor(pos.Z / CFG.TreeRadius))
+	local cell = treeCells[k]
+	if not cell then
+		cell = {}
+		treeCells[k] = cell
+	end
+	cell[m] = pos
+	treeCellOf[m] = k
+end
+local function unfileTree(m)
+	local k = treeCellOf[m]
+	if not k then return end
+	treeCellOf[m] = nil
+	local cell = treeCells[k]
+	if cell then cell[m] = nil end
+end
+local function startTreeIndex()
+	table.insert(treeConns, CollectionService:GetInstanceAddedSignal(CFG.TreeTag):Connect(fileTree))
+	table.insert(treeConns, CollectionService:GetInstanceRemovedSignal(CFG.TreeTag):Connect(unfileTree))
+	task.spawn(function()
+		-- the first pass is spread over frames so joining does not hitch
+		for i, m in ipairs(CollectionService:GetTagged(CFG.TreeTag)) do
+			if not started then return end
+			fileTree(m)
+			if i % CFG.TreeIndexPerFrame == 0 then task.wait() end
+		end
+	end)
+end
+local function stopTreeIndex()
+	for _, c in ipairs(treeConns) do c:Disconnect() end
+	table.clear(treeConns)
+	table.clear(treeCells)
+	table.clear(treeCellOf)
+end
+
 local function refreshTrees()
 	local root = localRoot()
 	local here = root and root.Position or cameraPos()
 	local near = {}
-	for _, m in ipairs(CollectionService:GetTagged(CFG.TreeTag)) do
-		if m.Parent and (m:IsA("Model") or m:IsA("BasePart")) then
-			local pos = m:IsA("Model") and m:GetPivot().Position or m.Position
-			local d = (Vector3.new(pos.X - here.X, 0, pos.Z - here.Z)).Magnitude
-			if d < CFG.TreeRadius then table.insert(near, { m = m, d = d }) end
+	local cx, cz = math.floor(here.X / CFG.TreeRadius), math.floor(here.Z / CFG.TreeRadius)
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			local cell = treeCells[treeKey(cx + dx, cz + dz)]
+			if cell then
+				for m, pos in pairs(cell) do
+					local d = (Vector3.new(pos.X - here.X, 0, pos.Z - here.Z)).Magnitude
+					if d < CFG.TreeRadius and m.Parent then table.insert(near, { m = m, d = d }) end
+				end
+			end
 		end
 	end
 	table.sort(near, function(a, b) return a.d < b.d end)
@@ -533,15 +587,18 @@ local function refreshTrees()
 end
 
 local treeParts, treeCFs = {}, {}
-local function stepTrees(t)
-	local speed = wind.Magnitude
-	if speed < 0.05 then return end
-	local dir = wind.Unit
-	local axis = Vector3.new(dir.Z, 0, -dir.X) -- horizontal, at right angles to the wind
-	local k = speed / 10
+local function stepTrees(t, dt)
+	local dx, dz = WindField.direction()
+	local axis = Vector3.new(dz, 0, -dx) -- horizontal, at right angles to the wind
+	local follow = 1 - math.exp(-dt / CFG.TreeLag)
 	local n = 0
 	for _, rec in pairs(swaying) do
-		local s = math.sin(t * (1.1 + k * 0.4) + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
+		-- each tree feels the wind where it stands, a moment late (a crown is heavy)
+		local p = rec.pivot.Position
+		local target = WindField.at(p.X, p.Z) / 10
+		rec.k = (rec.k or target) + (target - (rec.k or target)) * follow
+		local k = rec.k
+		local s = math.sin(t * 1.3 + rec.phase) * 0.6 + math.sin(t * 2.3 + rec.phase * 1.7) * 0.4
 		local angle = math.min(CFG.TreeStormMax, (CFG.TreeLean + CFG.TreeSway * s) * k)
 		local trunkRot = CFrame.fromAxisAngle(axis, math.rad(angle * 0.5))
 		local leafRot = CFrame.fromAxisAngle(axis, math.rad(angle * CFG.FoliageExtra * 0.5 + math.sin(t * 4.1 + rec.phase) * 0.4 * k))
@@ -580,7 +637,7 @@ local function stepSound(w, isDay)
 		if s then s.Volume = s.Volume + ((CFG.Sounds[key].Volume * v) - s.Volume) * 0.05 end
 	end
 	set("Rain", w.Rain)
-	set("Wind", math.clamp(wind.Magnitude / 30, 0, 1))
+	set("Wind", WindField.level())
 	set("DayBirds", isDay and (1 - w.Rain) or 0)
 	set("NightCrickets", (not isDay) and (1 - w.Rain) or 0)
 end
@@ -590,21 +647,25 @@ end
 ---------------------------------------------------------------------------
 local function step(dt)
 	local w = WeatherData.current()
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InCave") then -- [ElysiumCraft] no weather underground
+		w = table.clone(w)
+		w.Rain = 0
+	end
 	local t = os.clock()
-	-- wind with gusts
-	local gust = 1 + w.Gust * CFG.GustAmount * math.noise(t * CFG.GustSpeed, 0.5, 3.3)
-	local veer = math.noise(t * CFG.GustSpeed * 0.5, 9.1, 1.7) * 0.25 * w.Gust
+	-- wind: feed the shared field, then read it at the camera. The field gives
+	-- the rhythm (lulls, gust trains, travelling fronts, calm nights).
+	local cam = cameraPos()
+	local clock = clockFn and clockFn() or 12
 	local d = w.windDir
-	local dir = Vector3.new(d.X * math.cos(veer) - d.Z * math.sin(veer), 0, d.X * math.sin(veer) + d.Z * math.cos(veer))
-	wind = dir * w.Wind * math.max(0.2, gust)
+	WindField.update(w.Wind, w.Gust, math.deg(math.atan2(d.Z, d.X)), clock, dt, cam.X, cam.Z)
+	wind = WindField.vector(cam.X, cam.Z)
 	workspace.GlobalWind = wind
 
-	local cam = cameraPos()
 	stepRain(dt, w, cam)
 	stepTerrainWet(w.wet)
 	stepPuddles(w.wet)
-	stepTrees(t)
-	local clock = clockFn and clockFn() or 12
+	stepTrees(t, dt)
 	stepSound(w, clock >= 6 and clock < 18)
 end
 
@@ -645,6 +706,7 @@ function FX.start(skySystem)
 		if key ~= "Thunder" then sounds[key] = loop(key) end
 	end
 
+	startTreeIndex()
 	-- the rain should land on the world, not on players, grass or itself
 	task.spawn(function()
 		while started do
@@ -677,6 +739,7 @@ function FX.stop()
 	RunService:UnbindFromRenderStep("ElysiumWeather")
 	for _, rec in pairs(swaying) do restoreTree(rec) end
 	table.clear(swaying)
+	stopTreeIndex()
 	for _, s in pairs(sounds) do s:Destroy() end
 	table.clear(sounds)
 	if folder then folder:Destroy() end

@@ -7,6 +7,7 @@
 --   game.ServerStorage.SetClock:Invoke(5)          -- jump to 05:00
 --   game.ServerStorage.SetTimeScale:Invoke(30)     -- 30x speed (1 = normal)
 --   game.ServerStorage.SetMoonPhase:Invoke(4)      -- tonight is a full moon
+--   game.ServerStorage.SetSeason:Invoke(4)         -- 1 spring, 2 summer, 3 autumn, 4 winter
 --   game.ServerStorage.SetWeather:Invoke("Storm")  -- blend to a state
 --   game.ServerStorage.SetWeather:Invoke("Rain", true) -- switch at once
 --   game.ServerStorage.SetWetness:Invoke(1)        -- soak the ground
@@ -39,6 +40,7 @@ end
 hook("SetClock", function(h) WorldTime.setClock(h) return WorldTime.clock() end)
 hook("SetTimeScale", function(x) WorldTime.setScale(x) return x end)
 hook("SetMoonPhase", function(p) WorldTime.setMoonPhase(p) return WorldTime.moonPhase() end)
+hook("SetSeason", function(s) WorldTime.setSeason(s) return WorldTime.state().seasonName end)
 hook("SetWeather", function(name, instant) WeatherService.set(name, instant) return name end)
 hook("SetWetness", function(x) WeatherService.setWetness(x) return x end)
 
