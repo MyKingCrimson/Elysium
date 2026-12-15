@@ -116,10 +116,10 @@ local CFG = {
 	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
 	BehindRate = 8, -- chunks outside the view animate every this many frames (was 4; Dec 15 perf pass: unseen, so only the springs need to keep going)
 	ViewMargin = 12, -- degrees added to the camera's half angle before a chunk counts as out of view
-	NearShare = 0.5, -- share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
+	NearShare = 0.4, -- (was 0.5, Dec 15 perf) share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
 	MidRate = 3, -- chunks between NearShare of Anim and Anim move every this many frames (was 2)
 	FarRate = 6, -- chunks between Anim and Anim2 move every this many frames (was 4; Dec 15: a full meadow on High moved ~1,200 parts a frame, 2.9 ms of BulkMoveTo)
-	StillAngle = 0.003, -- radians: a blade whose lean changed less than this since it was last posed is not moved
+	StillAngle = 0.005, -- (was 0.003, Dec 15 perf) radians: a blade whose lean changed less than this since it was last posed is not moved
 	RescanInterval = 5, -- seconds between safety re-scans for things that bend grass (events catch the rest)
 	MaxImpulses = 8, -- live impulse rings (the oldest is dropped)
 	ImpulseBand = 0.35, -- width of an impulse ring's bent band (share of its radius, at least 2 studs)
@@ -273,7 +273,10 @@ local function flushPark()
 	table.clear(parkCFrames)
 end
 
+-- a part handed out must not still wait in the park list (it would be parked
+-- again after it was placed): every take flushes first
 local function takePart()
+	if #parkParts > 0 then flushPark() end
 	local p = table.remove(pool)
 	if not p then
 		p = template:Clone()
@@ -331,6 +334,7 @@ local function usingSprigs()
 end
 
 local function takeSprig(variant)
+	if #parkParts > 0 then flushPark() end
 	return table.remove(sprigPools[variant]) or sprigTemplates[variant]:Clone()
 end
 
@@ -355,6 +359,7 @@ stemTemplate.BottomSurface = Enum.SurfaceType.Smooth
 stemTemplate.Locked = true
 
 local function takeStem()
+	if #parkParts > 0 then flushPark() end
 	return table.remove(stemPool) or stemTemplate:Clone()
 end
 
@@ -377,6 +382,7 @@ flowerTemplate.Locked = true
 local FLOWER_TIP = CFrame.Angles(math.rad(45), 0, math.rad(45))
 
 local function takeFlower()
+	if #parkParts > 0 then flushPark() end
 	return table.remove(flowerPool) or flowerTemplate:Clone()
 end
 
@@ -806,40 +812,86 @@ local function releaseBlade(b)
 	end
 end
 
-local function showChunk(k, data, ws, wx, wz, lod)
-	local tShow = os.clock()
-	local l = LOD[lod]
-	local count = shownCount(data, lod)
-	local curved = Q.Curve and lod == 1 and not data.sprigs
-	local parts, cfs = table.create(count), table.create(count)
-	-- posed at the same lean the far-chunk pass would give it, and remembered,
-	-- so the next frame does not move every new blade a second time
-	local wa, wb = chunkWind(data, ws, wx, wz)
-	local lean = restLean((wa + wb) / 2)
-	local lx, lz = wx * lean, wz * lean
+-- Showing a chunk, or moving it to another detail band, is spread over
+-- frames: each chunk keeps a cursor, and workChunk dresses or re-details
+-- blades until the frame's plan budget is spent. A chunk part-way through is
+-- shown as far as it got.
+--   ch.n      blades that have parts (animated)
+--   ch.target blades its band shows
+--   ch.fix    blades 1..fix still carry the previous band's colour and sinking
+--   ch.fixAt  next blade to re-detail
+local busy = {} -- keys of chunks with work left, oldest first
+local workParts, workCFrames = {}, {}
+
+local function workChunk(k, ch, stopAt)
+	local data, l = ch.data, LOD[ch.lod]
+	local curved = Q.Curve and ch.lod == 1 and not data.sprigs
+	local lx, lz = ch.leanX, ch.leanZ
+	local now = os.clock()
 	local nb = 0
-	local shownAt = os.clock()
-	for i = 1, count do
+	local steps = 0
+	while ch.fixAt <= ch.fix do
+		local b = data[ch.fixAt]
+		local color = bandColor(b, l)
+		setColor(b.part, color)
+		if b.top then setColor(b.top, color) end
+		b.lodH = curved and 1 or l.height
+		b.hShown = b.h * l.height
+		applyHeight(b, b.hShown * cutFactor(b, now))
+		if l.noFlowers then
+			if b.fpart then
+				giveFlower(b.fpart)
+				b.fpart, b.bloom = nil, nil
+			end
+		elseif b.flower and not b.fpart then
+			dressFlower(b)
+		end
+		nb = pose(b, lx, lz, 0, workParts, workCFrames, nb)
+		b.ax, b.az = lx, lz
+		ch.fixAt += 1
+		steps += 1
+		if steps % 8 == 0 and os.clock() >= stopAt then break end
+	end
+	while ch.fixAt > ch.fix and ch.n < ch.target and (steps % 8 ~= 0 or steps == 0 or os.clock() < stopAt) do
+		local i = ch.n + 1
 		local b = data[i]
 		dressBlade(b, bandColor(b, l), curved)
 		b.lodH = curved and 1 or l.height
 		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, shownAt))
+		applyHeight(b, b.hShown * cutFactor(b, now))
 		b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
 		if b.flower and not l.noFlowers then dressFlower(b) end
-		nb = pose(b, lx, lz, 0, parts, cfs, nb)
+		nb = pose(b, lx, lz, 0, workParts, workCFrames, nb)
 		b.ax, b.az = lx, lz
+		ch.n = i
+		steps += 1
 	end
 	if nb > 0 then
-		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		for i = nb + 1, #workParts do
+			workParts[i] = nil
+			workCFrames[i] = nil
+		end
+		workspace:BulkMoveTo(workParts, workCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		for i = 1, nb do
+			local p = workParts[i]
+			if p.Parent ~= folder then p.Parent = folder end
+		end
 	end
-	for i = 1, nb do
-		local p = parts[i]
-		if p.Parent ~= folder then p.Parent = folder end
-	end
-	chunks[k] = { data = data, n = count, lod = lod, settled = true, skip = count % 8, leanX = lx, leanZ = lz }
-	showTimes += os.clock() - tShow
-	showCount += 1
+	flushPark() -- flowers given back in a band without flowers
+	return ch.fixAt > ch.fix and ch.n >= ch.target
+end
+
+local function showChunk(k, data, ws, wx, wz, lod)
+	-- posed at the same lean the far-chunk pass would give it, and remembered,
+	-- so the next frame does not move every new blade a second time
+	local wa, wb = chunkWind(data, ws, wx, wz)
+	local lean = restLean((wa + wb) / 2)
+	local count = shownCount(data, lod)
+	chunks[k] = {
+		data = data, n = 0, target = count, fix = 0, fixAt = 1, lod = lod,
+		settled = true, skip = count % 8, leanX = wx * lean, leanZ = wz * lean, queued = true,
+	}
+	table.insert(busy, k)
 end
 
 local function hideChunk(k)
@@ -856,8 +908,8 @@ local function hideChunk(k)
 end
 
 -- A shown chunk that crossed into another detail band keeps the parts of the
--- blades it still shows: only their colour and sinking change, blades it no
--- longer shows go back to the pools and new ones are dressed.
+-- blades it still shows: only their colour and sinking change (over frames),
+-- blades it no longer shows go back to the pools and new ones are dressed.
 local function redetailChunk(k, ws, wx, wz, lod)
 	local ch = chunks[k]
 	local data = ch.data
@@ -868,57 +920,50 @@ local function redetailChunk(k, ws, wx, wz, lod)
 		showChunk(k, data, ws, wx, wz, lod)
 		return
 	end
-	local tShow = os.clock()
-	local l = LOD[lod]
-	local old, count = ch.n, shownCount(data, lod)
-	for i = count + 1, old do
+	local count = shownCount(data, lod)
+	for i = count + 1, ch.n do
 		releaseBlade(data[i])
 	end
-	flushPark() -- before any part is taken again
-	local lx, lz = ch.leanX or 0, ch.leanZ or 0
-	local parts, cfs = table.create(count), table.create(count)
-	local nb = 0
-	local now = os.clock()
-	for i = 1, count do
-		local b = data[i]
-		local color = bandColor(b, l)
-		if i > old then
-			dressBlade(b, color, curved)
-			b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
+	flushPark()
+	ch.n = math.min(ch.n, count)
+	ch.fix, ch.fixAt = ch.n, 1
+	ch.target, ch.lod = count, lod
+	if not ch.queued then
+		table.insert(busy, k)
+	end
+	ch.queued = true
+end
+
+-- Carries on the chunks with work left, oldest first, until stopAt.
+-- Returns true while any is left.
+local function workBusy(stopAt)
+	local i = 1
+	while i <= #busy do
+		if os.clock() >= stopAt then return true end
+		local k = busy[i]
+		local ch = chunks[k]
+		if not ch then
+			table.remove(busy, i)
 		else
-			setColor(b.part, color)
-			if b.top then setColor(b.top, color) end
-		end
-		b.lodH = curved and 1 or l.height
-		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, now))
-		if l.noFlowers then
-			if b.fpart then
-				giveFlower(b.fpart)
-				b.fpart, b.bloom = nil, nil
+			local t0 = os.clock()
+			local done = workChunk(k, ch, stopAt)
+			showTimes += os.clock() - t0
+			showCount += 1
+			if done then
+				ch.queued = nil
+				table.remove(busy, i)
+			else
+				return true
 			end
-		elseif b.flower and not b.fpart then
-			dressFlower(b)
 		end
-		nb = pose(b, lx, lz, 0, parts, cfs, nb)
-		b.ax, b.az = lx, lz
 	end
-	if nb > 0 then
-		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-	end
-	for i = 1, nb do
-		local p = parts[i]
-		if p.Parent ~= folder then p.Parent = folder end
-	end
-	flushPark() -- flowers given back in a band without flowers
-	ch.n, ch.lod, ch.settled = count, lod, true
-	showTimes += os.clock() - tShow
-	showCount += 1
+	return false
 end
 
 local function clearAll()
 	for k in pairs(chunks) do hideChunk(k) end
 	table.clear(cache)
+	table.clear(busy)
 	cacheCount = 0
 	growJob = nil
 end
@@ -1175,7 +1220,9 @@ local function plan(here, now, ws, wx, wz, full)
 		end
 		table.sort(wantList, byDistance)
 	end
-	-- a chunk part-way through growing carries on first; one that fell out of
+	-- chunks part-way through being shown come first (they are on screen)
+	if workBusy(stopAt) then pending = true end
+	-- a chunk part-way through growing carries on next; one that fell out of
 	-- range stops (what it placed so far is kept)
 	growStopAt = stopAt
 	if growJob and not want[growJob.k] then growJob = nil end
@@ -1240,6 +1287,12 @@ local function plan(here, now, ws, wx, wz, full)
 		end
 	end
 	growStopAt = math.huge
+	-- chunks queued this frame start with what is left of the budget
+	if os.clock() < stopAt then
+		if workBusy(stopAt) then pending = true end
+	elseif #busy > 0 then
+		pending = true
+	end
 	if full then
 		for k in pairs(chunks) do
 			if not want[k] then hideChunk(k) end
