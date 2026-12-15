@@ -1,7 +1,7 @@
 --!strict
--- ClothWear: puts a flowing cloth (cape, coat skirt) on a character. It only attaches; ClothSim moves it.
--- Dependencies: ClothData, EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
--- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
+-- ClothWear: puts a flowing cloth (cape, coat skirt, armour tabard) on a character. It only attaches; ClothSim moves it.
+-- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
+-- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def) -> { {kind, color} }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
 -- ClothWear.attachTo(parent, anchor, kind, place) for cloth on anything else (saddle drapes, pennants), ClothWear.size(kind)
 
 local CollectionService = game:GetService("CollectionService")
@@ -10,11 +10,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(script.Parent:WaitForChild("ClothData"))
 local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
+local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
 
 local ClothWear = {}
 
-type Look = { kind: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean? }
-type ItemDef = { look: Look? }
+-- drapes: armour cloth that really flows, e.g. { { kind = "Tabard", color = Color3 }, { kind = "Cape", color = Color3 } }
+type Drape = { kind: string, color: Color3? }
+type Look = { kind: string?, set: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean?, drapes: { Drape }? }
+type ItemDef = { slot: string?, look: Look? }
 
 local function template(kind: string): MeshPart?
 	local spec = Data.Kinds[kind]
@@ -36,6 +39,22 @@ function ClothWear.kindsFor(def: ItemDef?): { string }
 		if look.coat then table.insert(kinds, "CoatSkirt") end
 	end
 	return kinds
+end
+
+-- Every cloth an item brings with its colour: its cape or coat skirt, then its armour drapes (tabards, capes):
+-- the item's own look.drapes, else, on a chest piece, its armour set's cloth (forged chests come from smithing with only look.set).
+function ClothWear.drapesFor(def: ItemDef?): { Drape }
+	local look = def and def.look
+	local list: { Drape } = {}
+	if not look then return list end
+	for _, kind in ipairs(ClothWear.kindsFor(def)) do
+		table.insert(list, { kind = kind, color = look.clothColor or look.color })
+	end
+	local drapes = look.drapes or (def and def.slot == "Chest" and look.set and SetDrapes[look.set]) or {}
+	for _, drape in ipairs(drapes) do
+		if Data.Kinds[drape.kind] then table.insert(list, drape) end
+	end
+	return list
 end
 
 -- The frame of the mesh's pinned edge in the part's own space: origin at its middle, X along it, Y up from the cloth.
@@ -139,9 +158,9 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 	local worn: { [string]: boolean } = {}
 	for _, slot in ipairs(EQ.Slots) do
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
-		for _, kind in ipairs(ClothWear.kindsFor(def)) do
-			if not worn[kind] then -- one cape and one skirt at most
-				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and (def.look.clothColor or def.look.color), shadows) ~= nil
+		for _, drape in ipairs(ClothWear.drapesFor(def)) do
+			if not worn[drape.kind] then -- one of each kind at most (one cape, one skirt, one tabard front and back)
+				worn[drape.kind] = ClothWear.attach(parent, char, drape.kind, drape.color, shadows) ~= nil
 			end
 		end
 	end

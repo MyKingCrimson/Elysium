@@ -17,6 +17,8 @@ from armour_fantasy import ARCH, tatters, tufts, wall
 from armour_forged import R, band, boot, dome, glove, lame, neck, shell, spike
 from armour_gothic import H
 
+import armour_kit as kit  # noqa: E402  (imports armour_forged, which this module needs loaded first)
+
 BONE, SINEW = "Bone", "Leather#3A2C22"
 # Each pelt: fur (dyed cloth tufts), hide (dyed leather), trim (darker leather).
 PELT = {  # hides are dyed Vellum (a pale skin): the Leather swatch is already dark brown and every dye only darkened it
@@ -195,6 +197,61 @@ def wraps(fam, zs, r=H - 0.01):
     return [band(f"Wrap{i}", fam, z, r, 0.08) for i, z in enumerate(zs)]
 
 
+FRONT, BACK = -(H + 0.03), H + 0.03
+
+
+def lamellar(prefix, hide, trim, z_top, rows, front=True, width=0.8, n=6, step=0.11):
+    """Boiled-leather lamellae laced in overlapping rows: the hunter's answer to plate."""
+    parts = []
+    y_sign = -1 if front else 1
+    w = width / n
+    for r in range(rows):
+        z = z_top - r * step
+        y = y_sign * (H + 0.025 + r * 0.004)
+        for i in range(n):
+            x = -width / 2 + (i + 0.5) * w + (w * 0.5 if r % 2 else 0) * (1 if i < n - 1 else 0)
+            parts.append(block(f"{prefix}{r}_{i}", hide, (x, y, z), (x, y + y_sign * 0.01, z - step * 1.15), (w * 0.46, 0.012), (w * 0.42, 0.012), side=(1, 0, 0), c=0.35))
+        parts.append(block(f"{prefix}Lace{r}", trim, (-width / 2, y + y_sign * 0.014, z - 0.02), (width / 2, y + y_sign * 0.014, z - 0.02), (0.008, 0.006), side=(0, 0, 1)))
+    return parts
+
+
+def knife(name, at, down=True, length=0.34):
+    """A sheathed skinning knife: bone grip, leather sheath."""
+    x, y, z = at
+    sign = -1 if down else 1
+    return [block(name + "Sheath", "Leather#3A2C22", (x, y, z), (x, y, z + sign * length * 0.6), (0.045, 0.02), (0.03, 0.018), side=(1, 0, 0)),
+            block(name + "Grip", BONE, (x, y, z - sign * 0.02), (x, y, z - sign * length * 0.4), (0.025, 0.022), side=(1, 0, 0), c=0.4)]
+
+
+def quiver(prefix, at, arrows=5, fletch="Cloth#D8D0C0"):
+    """A hide quiver on the back with arrows standing out of it."""
+    x, y, z = at
+    parts = [block(prefix, "Leather#5A4232", (x - 0.12, y, z - 0.5), (x + 0.12, y, z + 0.2), (0.09, 0.07), (0.1, 0.08), side=(0, 1, 0)),
+             block(prefix + "Rim", "Leather#3A2C22", (x + 0.11, y, z + 0.18), (x + 0.13, y, z + 0.24), (0.11, 0.09), side=(0, 1, 0))]
+    for i in range(arrows):
+        dx = (i - arrows / 2) * 0.03
+        top = (x + 0.24 + dx * 0.4, y + 0.01 * (i % 2), z + 0.46 + 0.02 * (i % 3))
+        parts.append(kit.conduit(f"{prefix}Shaft{i}", [(x + 0.12 + dx * 0.3, y + 0.01 * (i % 2), z + 0.2), top], radius=0.011, family="Timber#8A6A48"))
+        parts.append(block(f"{prefix}Fletch{i}", fletch, (top[0] - 0.03, top[1], top[2] - 0.1), top, (0.025, 0.004), (0.012, 0.004), side=(0, 1, 0), c=0.1))
+    return parts
+
+
+def toggles(prefix, at_x, front, zs):
+    """Bone toggles closing a jerkin."""
+    return [block(f"{prefix}{i}", BONE, (at_x - 0.06, front - 0.02, z), (at_x + 0.06, front - 0.02, z), (0.018, 0.018), (0.012, 0.012), side=(0, 0, 1), c=0.4) for i, z in enumerate(zs)]
+
+
+def trophies(prefix, family, n, front, z=0.34, length=0.12, sag=0.12, width=0.6):
+    """A necklace of fangs or claws hanging on a thong across the chest."""
+    parts = [kit.conduit(prefix + "Thong", [(-width / 2 - 0.06, front - 0.01, z + 0.06), (0, front - 0.03, z - sag), (width / 2 + 0.06, front - 0.01, z + 0.06)], radius=0.01, family="Leather#3A2C22")]
+    for i in range(n):
+        t = i / (n - 1)
+        x = -width / 2 + t * width
+        zz = z - sag * (1 - (2 * t - 1) ** 2)
+        parts.append(tooth(f"{prefix}{i}", (x, front - 0.035, zz), length * (1.2 if i == n // 2 else 1.0), 0.026, family))
+    return parts
+
+
 # --- Hare: light and quick; a pale fur hood with long ears laid back ---
 def hare_helm():
     fur, hide, trim = PELT["Hare"]
@@ -203,12 +260,17 @@ def hare_helm():
 
 def hare_torso():
     fur, hide, trim = PELT["Hare"]
-    return jerkin(hide, trim) + locks("Trim", fur, 0.54, 0.4, 14, 0.18) + laces("Lace", trim, -(H + 0.01), (-0.2, 0.0, 0.2))
+    parts = jerkin(hide, trim) + locks("Trim", fur, 0.54, 0.4, 14, 0.18, blocky=True) + laces("Lace", trim, -(H + 0.01), (-0.2, 0.0, 0.2))
+    parts += [forge.sweep("Baldric", trim, [(-0.05, -0.01), (0.05, -0.01), (0.05, 0.01), (-0.05, 0.01)], [(-0.42, FRONT, 0.44), (0.0, FRONT - 0.01, 0.0), (0.42, FRONT, -0.4)], side=(0.7, 0, 0.7))]
+    parts += [kit.block(f"Dart{i}", "Iron", (-0.24 + i * 0.1, FRONT - 0.03, 0.24 - i * 0.1), (-0.3 + i * 0.1, FRONT - 0.03, 0.08 - i * 0.1), (0.018, 0.008), (0.003, 0.004), side=(1, 0, 0), c=0.4) for i in range(3)]
+    parts += kit.buckle_belt("Belt", trim, "Iron") + kit.pouch("Pouch", hide, (0.3, FRONT - 0.04, -0.3), flap=trim) + kit.pouch("Pouch2", hide, (-0.32, FRONT - 0.04, -0.3), flap=trim)
+    parts.append(kit.block("Horn", BONE, (0.4, FRONT - 0.04, -0.5), (0.48, FRONT - 0.04, -0.66), (0.04, 0.04), (0.015, 0.015), side=(0, 1, 0), c=0.4))
+    return parts + kit.pouch("Roll", fur, (0, BACK + 0.06, 0.3), (0.36, 0.06, 0.07))
 
 
 def hare_pauldron():
     fur, hide, trim = PELT["Hare"]
-    return [lame("Pad", hide, 0.56, 0.3, 0.42, H + 0.02)] + tufts("Fur", fur, 0.36, 0.56, 6, 0.08, 220, 320)
+    return [lame("Pad", hide, 0.6, 0.24, 0.42, H + 0.03), band("Edge", trim, 0.26, H + 0.035, 0.025)] + locks("Fur", fur, 0.58, 0.4, 7, 0.16, 200, 340, blocky=True)
 
 
 def hare_bracer():
@@ -245,13 +307,17 @@ def deer_helm():
 def deer_torso():
     fur, hide, trim = PELT["Deer"]
     front = -(H + 0.012)
-    return jerkin(hide, trim) + fringe("Fringe", hide, front - 0.005, 0.22) + laces("Lace", trim, front, (-0.25, -0.08, 0.09)) + \
-        [forge.sweep("Strap", trim, [(-0.04, -0.01), (0.04, -0.01), (0.04, 0.01), (-0.04, 0.01)], [(-0.42, front - 0.012, 0.42), (0.0, front - 0.02, 0.0), (0.42, front - 0.012, -0.44)], side=(0.7, 0, 0.7))]
+    parts = jerkin(hide, trim) + fringe("Fringe", hide, front - 0.005, 0.22) + toggles("Toggle", 0.0, front, (0.08, -0.08, -0.24))
+    parts += [forge.sweep("Strap", trim, [(-0.04, -0.01), (0.04, -0.01), (0.04, 0.01), (-0.04, 0.01)], [(-0.42, front - 0.012, 0.42), (0.0, front - 0.02, 0.0), (0.42, front - 0.012, -0.44)], side=(0.7, 0, 0.7))]
+    parts += lamellar("Lam", hide, trim, 0.44, 1, width=0.7, n=5) + kit.buckle_belt("Belt", trim, BONE) + knife("Knife", (-0.3, FRONT - 0.04, -0.34))
+    parts += quiver("Quiver", (0.0, BACK + 0.1, 0.1)) + [tooth(f"Tine{i}", (0.22 + i * 0.06, FRONT - 0.03, 0.1 - i * 0.03), 0.08, 0.02) for i in range(2)]
+    return parts
 
 
 def deer_pauldron():
     fur, hide, trim = PELT["Deer"]
-    return [lame("Cape", hide, 0.6, 0.2, 0.42, H + 0.05)] + fringe("Fringe", hide, -(H + 0.05), 0.2, 0.8, 7, 0.16)
+    return [lame("Cape", hide, 0.62, 0.16, 0.42, H + 0.05), band("Edge", trim, 0.18, H + 0.055, 0.025)] + fringe("Fringe", hide, -(H + 0.05), 0.18, 0.8, 7, 0.16) + \
+        [block("Toggle", BONE, (H + 0.06, -0.06, 0.42), (H + 0.06, 0.06, 0.42), (0.018, 0.018), side=(1, 0, 0), c=0.4)]
 
 
 def deer_bracer():
@@ -285,15 +351,20 @@ def boar_torso():
     fur, hide, trim = PELT["Boar"]
     front = -(H + 0.02)
     parts = jerkin(hide, trim) + [shell("Plate", hide, [(H + 0.005, -0.2), (H + 0.03, 0.0), (H + 0.035, 0.3), (0.5, 0.42), (H + 0.01, 0.4)])]
-    parts += [spike(f"Ridge{i}", fur, (0, H + 0.03, 0.4 - i * 0.12), (-110, 0, 0), length=0.16, base=0.035) for i in range(7)]
+    parts += locks("Ridge", fur, 0.5, 0.12, 9, 0.2, 120, 240, blocky=True)  # a bristle ridge down the back
+    parts += kit.rivets("Stud", "Iron", [(x, front - 0.015, z) for x in (-0.36, -0.2, 0.2, 0.36) for z in (0.3, 0.12)], 0.022)
+    parts += lamellar("Lam", hide, trim, -0.06, 2, width=0.86, n=6) + kit.buckle_belt("Belt", trim, "Iron")
+    parts += trophies("Tusk", BONE, 5, front, z=0.38, length=0.1, width=0.5)
+    parts += [block("Cleaver", "Iron", (0.34, front - 0.05, -0.36), (0.34, front - 0.05, -0.62), (0.08, 0.01), (0.1, 0.01), side=(1, 0, 0), c=0.15),
+              block("CleaverGrip", "Timber#5A4030", (0.34, front - 0.05, -0.3), (0.34, front - 0.05, -0.38), (0.02, 0.02), side=(1, 0, 0))]
     parts += [forge.sweep(f"Toggle{i}", BONE, [(-0.015, -0.015), (0.015, -0.015), (0.015, 0.015), (-0.015, 0.015)], [(-0.07, front - 0.02, 0.3 - i * 0.18), (0.07, front - 0.02, 0.3 - i * 0.18)], [(0.5, 0.5), (1, 1)], side=(0, 0, 1)) for i in range(3)]
     return parts
 
 
 def boar_pauldron():
     fur, hide, trim = PELT["Boar"]
-    return [lame("Cap", hide, 0.62, 0.3, 0.42, H + 0.06), lame("Lame", hide, 0.32, 0.08, H + 0.04, H + 0.05)] + \
-        [spike(f"Bristle{i}", fur, (0.25, -0.25 + i * 0.1, 0.58), (0, 40, 0), length=0.16, base=0.03) for i in range(6)]
+    return kit.pauldron("P", hide, trim, layers=2, reach=0.1, drop=0.17) + locks("Bristle", fur, 0.62, 0.36, 7, 0.16, 200, 340, blocky=True) + \
+        kit.rivets("Stud", "Iron", [(H + 0.11, y, 0.32) for y in (-0.24, 0.0, 0.24)], 0.024, "out")
 
 
 def boar_bracer():
@@ -328,16 +399,23 @@ def wolf_set(kind):
 
     def torso():
         front = -(H + 0.02)
-        parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.4, 18, 0.34 if alpha else 0.28)
-        parts += tatters("Pelt", fur, H + 0.06, 0.44, [2.4, 2.9, 3.1, 2.9, 2.4], width=0.96)
+        parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.4, 18, 0.34 if alpha else 0.28, blocky=True)
+        parts += lamellar("Lam", hide, trim, 0.2, 3, width=0.8, n=6) + kit.buckle_belt("Belt", trim, BONE if not moon else "Silver") + knife("Knife", (0.3, FRONT - 0.04, -0.34))
+        parts += kit.pouch("Pouch", hide, (-0.3, FRONT - 0.04, -0.32), flap=trim)
         if alpha:  # a necklace of fangs
-            parts += [spike(f"Fang{i}", BONE, (-0.3 + i * 0.1, front - 0.03, 0.36 - 0.12 * math.sin(math.pi * i / 6)), (180, 0, 0), length=0.12, base=0.025) for i in range(7)]
+            parts += trophies("Fang", BONE, 7, front - 0.01, z=0.4, length=0.12)
+            parts += [block(f"Bone{i}", BONE, (x, front - 0.04, 0.1), (x, front - 0.04, -0.12), (0.06, 0.012), (0.05, 0.012), side=(1, 0, 0), c=0.4) for i, x in enumerate((-0.2, 0.2))]
         if moon:
-            parts.append(forge.place(forge.arc("Moon", "Silver", 0.16, -130, 130, [(-0.02, 0.0), (0.02, 0.0), (0.02, 0.03), (-0.02, 0.03)], 12), at=(0, front - 0.02, 0.12), rot=(90, 0, 0)))
+            parts.append(forge.place(forge.arc("Moon", "Silver", 0.16, -130, 130, [(-0.02, 0.0), (0.02, 0.0), (0.02, 0.03), (-0.02, 0.03)], 12), at=(0, front - 0.06, 0.3), rot=(90, 0, 0)))
+            parts += kit.cell("Moonstone", (0, front - 0.08, 0.3), 0.1, 0.04, cage="Silver")  # a moonstone held in the crescent: the set's glow
         return parts
 
     def pauldron():
-        return [lame("Pad", hide, 0.58, 0.28, 0.42, H + 0.04)] + locks("Fur", fur, 0.58, 0.42, 9, 0.3 if alpha else 0.24, 190, 350)
+        parts = [lame("Pad", hide, 0.6, 0.22, 0.42, H + 0.05), band("Edge", trim, 0.24, H + 0.055, 0.025)] + locks("Fur", fur, 0.6, 0.42, 9, 0.3 if alpha else 0.24, 190, 350, blocky=True)
+        if alpha:  # a wolf's jaw bone strapped over the shoulder
+            parts.append(block("Jaw", BONE, (H + 0.08, -0.26, 0.3), (H + 0.08, 0.26, 0.3), (0.04, 0.05), side=(1, 0, 0), c=0.4))
+            parts += [tooth(f"JawTooth{i}", (H + 0.09, -0.2 + i * 0.1, 0.26), 0.07, 0.018) for i in range(5)]
+        return parts
 
     def bracer():
         return [shell("Bracer", hide, [(H - 0.02, -0.42), (H, 0.0), (H + 0.01, 0.3)])] + wraps(trim, (-0.32, 0.22), H + 0.01)
@@ -365,15 +443,18 @@ def bear_helm():
 def bear_torso():
     fur, hide, trim = PELT["Bear"]
     front = -(H + 0.02)
-    parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.42, 20, 0.38) + locks("Mantle2", fur, 0.4, 0.5, 12, 0.3, 100, 260, seed=2)
-    parts += tatters("Pelt", fur, H + 0.07, 0.44, [2.8, 3.2, 3.4, 3.2, 2.8], width=1.0)
-    parts += [spike(f"Claw{i}", BONE, (-0.24 + i * 0.12, front - 0.03, 0.3 - 0.08 * math.sin(math.pi * i / 4)), (180, 0, 0), length=0.16, base=0.035) for i in range(5)]
+    parts = jerkin(hide, trim) + locks("Mantle", fur, 0.54, 0.42, 20, 0.38, blocky=True) + locks("Mantle2", fur, 0.4, 0.5, 12, 0.3, 100, 260, seed=2, blocky=True)
+    parts += lamellar("Lam", hide, trim, 0.1, 3, width=0.86, n=5, step=0.13) + kit.buckle_belt("Belt", trim, "Iron", height=0.12)
+    parts += trophies("Claw", BONE, 5, front, z=0.38, length=0.16, width=0.5)
+    parts += [block("Axe", "Iron", (0.2, BACK + 0.08, 0.5), (0.36, BACK + 0.08, 0.7), (0.12, 0.012), (0.16, 0.012), side=(0, 1, 0), c=0.15),
+              kit.conduit("Haft", [(-0.36, BACK + 0.07, -0.4), (0.3, BACK + 0.07, 0.62)], radius=0.022, family="Timber#5A4030")]
     return parts
 
 
 def bear_pauldron():
     fur, hide, trim = PELT["Bear"]
-    return [lame("Pad", hide, 0.62, 0.2, 0.42, H + 0.08)] + locks("Fur", fur, 0.6, 0.44, 11, 0.34, 170, 370)
+    return kit.pauldron("P", hide, trim, layers=2, reach=0.12, drop=0.18) + locks("Fur", fur, 0.66, 0.44, 11, 0.34, 170, 370, blocky=True) + \
+        [tooth(f"Claw{i}", (H + 0.12, -0.16 + i * 0.16, 0.26), 0.12, 0.03) for i in range(3)]
 
 
 def bear_bracer():
@@ -395,6 +476,18 @@ def bear_boot():
     return boot(hide, trim, toe=1.05) + tufts("Fur", fur, H + 0.02, 0.5, 12, 0.13)
 
 
+# The real cloth each set's chest piece wears (ClothData kinds): pelts hang as capes, hides as flaps.
+DRAPES = {
+    "Hare": [("Cape", "#D8CCB4")],
+    "Deer": [("Tabard", "#9A7050")],
+    "Boar": [("Tabard", "#5A4A3E"), ("BackTabard", "#5A4A3E")],
+    "Wolf": [("Cape", "#8E8A84")],
+    "Bear": [("Cape", "#5E4434"), ("Tabard", "#4A3428")],
+    "AlphaWolf": [("Cape", "#4E4A46")],
+    "Moonmarked": [("Cape", "#E4E8F0"), ("Tabard", "#9A9EAE")],
+}
+GLOW = {"Moonmarked": "#BFD8FF"}
+# The beast heads are hoods already: no separate hooded helm.
 SETS = list(PELT)
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
 ITEMS, UNIT_OF = {}, {}

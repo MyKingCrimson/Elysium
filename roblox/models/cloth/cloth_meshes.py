@@ -63,8 +63,25 @@ def panel_points(cols, rows, width, length, flare=0.0):
     return points
 
 
-# name -> grid builder. The first two are worn by people; the panels are placed by the caller (ClothWear.attachTo).
-KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points,
+def tabard_points(side):
+    """An armour tabard or loin panel pinned along the belt of the LowerTorso (front: side -1, back: side 1),
+    three columns across, five rows down to the knee, flaring a little and falling clear of the legs."""
+    def points():
+        cols, rows, top, step = 3, 5, 0.12, 0.42
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            half = 0.42 * (1 + 0.12 * t)
+            cols_x = [half * (2 * col / (cols - 1) - 1) for col in range(cols)]
+            if side > 0:
+                cols_x.reverse()  # the first column is on the cloth's left as seen from outside
+            grid.append([(x, side * (0.56 + 0.08 * t), top - step * row) for x in cols_x])
+        return grid
+    return points
+
+
+# name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
+KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2)}
 
 

@@ -137,6 +137,7 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
                 copy.scale = (size[0] * scale * side, size[1] * scale, size[2] * scale)
                 copy.location = (x + px * side * scale, 300, pz * scale)  # parked away from the next bake
                 made.append(copy)
+    made += drapes(style, x, scale)
     for part, (size, (px, pz)) in BODY.items():
         for side in ((-1, 1) if part in SIDED else (1,)):
             if part == "Head":  # the default R15 head is round
@@ -155,6 +156,34 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
 
 
 SKIN_MAT: list = []
+CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso"}
+
+
+def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
+    """The set's flowing cloths (look.drapes in the game), shown hanging at rest from their real cloth meshes' grids."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
+    import cloth_meshes  # noqa: E402
+    made = []
+    for mod in (armour_forged, armour_hide, armour_lore):
+        for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
+            grid = cloth_meshes.KINDS[kind]()
+            _, (px, pz) = BODY[CLOTH_ANCHOR[kind]]
+            rows, cols = len(grid), len(grid[0])
+            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for row in grid for p in row]
+            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1)]
+            mesh = bpy.data.meshes.new(kind)
+            mesh.from_pydata(verts, [], faces)
+            obj = bpy.data.objects.new(style + kind, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            solid = obj.modifiers.new("Solid", "SOLIDIFY")
+            solid.thickness = 0.03
+            mat = bpy.data.materials.new(style + kind)
+            mat.use_nodes = True
+            mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4)) + (1,)
+            mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+            mesh.materials.append(mat)
+            made.append(obj)
+    return made
 
 
 def main() -> None:
