@@ -500,6 +500,9 @@ local MEND = {
 	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
+	-- parts that are round, not boxes: marks on their sides are wrapped onto the curve (value = radius as a share of half the part's depth)
+	Round = { Head = 1, ElysiumHeadShell = 1 },
+	RoundLimit = 0.92, -- how far round towards the silhouette a mark may sit (sine of the angle)
 	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
@@ -1566,6 +1569,16 @@ local function drawCard(live: LiveMark, u: number)
 		showCell(fresh, w)
 		showCell(closing, w)
 		showCell(healed, w)
+	end
+	local round = MEND.Round[host.Name]
+	if round and not live.cover and math.abs(out.Y) < 0.5 then
+		-- a round head: the card is carried round the curve and laid flat against it there, not held on a plane in front of the face
+		local radius = math.abs(out:Dot(size)) / 2 * round
+		local angle = math.asin(math.clamp((def.at[1] + live.dx) * faceW / radius, -MEND.RoundLimit, MEND.RoundLimit))
+		local outAt = out * math.cos(angle) + across * math.sin(angle)
+		across = across * math.cos(angle) - out * math.sin(angle)
+		out = outAt
+		spot = out * (radius + MEND.Drawn.Lift * (1 + (def.layer or 0))) + up * ((def.at[2] + live.dy) * faceH)
 	end
 	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
 end
