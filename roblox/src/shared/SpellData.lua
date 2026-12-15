@@ -448,7 +448,7 @@ local MEND = {
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
 	-- by look (1 Bruised, 2 Wounded = slashed, 3 Broken, 4 Pierced, 5 Battered) then region; arms and legs that were broken regrow whole (Fx.Regrow)
 	Bruised = {
-		Head = bruise({ { "Front", -0.14, -0.1, 0.3 }, { "Left", 0.05, -0.05, 0.36 } }),
+		Head = bruise({ { "Front", -0.14, -0.1, 0.3 }, { "Front", 0.17, -0.17, 0.3 } }),
 		Eyes = blackEye(-1),
 		Torso = bruise({ { "Front", 0.2, 0.15, 0.36 }, { "Front", -0.22, -0.2, 0.28 }, { "Back", 0, 0.1, 0.4 } }),
 		Core = bruise({ { "Front", -0.2, 0, 0.17 }, { "Back", 0.2, 0, 0.17 } }),
@@ -456,7 +456,7 @@ local MEND = {
 		Leg = bruise({ { "Front", 0, 0, 0.6, 1 }, { "Outer", 0, 0.1, 0.5, 2 } }),
 	},
 	Wounded = {
-		Head = wound({ { "Front", -0.13, -0.1, 0.28, -18 }, { "Left", 0, -0.05, 0.3, 30 } }),
+		Head = wound({ { "Front", -0.13, -0.1, 0.28, -18 }, { "Front", 0.17, -0.17, 0.24, 30 } }),
 		Eyes = wound({ { "Front", 0.17, 0.2, 0.2, 14 } }),
 		Torso = wound({ { "Front", 0.05, 0.1, 0.55, 28 }, { "Back", 0, 0, 0.5, -24 } }),
 		Core = wound({ { "Front", 0.1, 0, 0.4, -6 }, { "Back", -0.1, 0, 0.35, 6 } }),
@@ -464,7 +464,7 @@ local MEND = {
 		Leg = wound({ { "Front", 0, 0, 0.7, 58, 1 }, { "Outer", 0, 0, 0.6, -60, 2 } }),
 	},
 	Pierced = {
-		Head = pierced({ { "Front", -0.14, -0.1 }, { "Left", 0.05, -0.05 } }, 0.7),
+		Head = pierced({ { "Front", -0.14, -0.1 }, { "Front", 0.17, -0.17 } }, 0.7),
 		Eyes = pierced({ { "Front", 0.2, 0.18 } }, 0.7),
 		Torso = pierced({ { "Front", 0.18, 0.14 }, { "Front", -0.14, -0.18 }, { "Back", 0.05, 0.1 } }, 0.6),
 		Core = pierced({ { "Front", -0.18, 0 }, { "Back", 0.15, 0 } }, 0.6),
@@ -472,7 +472,7 @@ local MEND = {
 		Leg = pierced({ { "Front", 0.05, 0.1, 1 }, { "Outer", 0, 0, 2 } }),
 	},
 	Battered = {
-		Head = battered({ { "Front", -0.13, -0.1, 0.36 }, { "Left", 0.05, -0.05, 0.42 } }, { "Front", -0.13, -0.04, 0.16, -12 }),
+		Head = battered({ { "Front", -0.13, -0.1, 0.36 }, { "Front", 0.17, -0.17, 0.34 } }, { "Front", -0.13, -0.04, 0.16, -12 }),
 		Eyes = battered({ { "Front", -0.19, 0.08, 0.32 } }, { "Front", -0.17, 0.2, 0.14, 8 }),
 		Torso = battered({ { "Front", 0.18, 0.12, 0.46 }, { "Front", -0.2, -0.2, 0.36 }, { "Back", 0, 0.1, 0.5 } }, { "Front", 0.18, 0.14, 0.2, 20 }),
 		Core = battered({ { "Front", -0.2, 0, 0.19 }, { "Back", 0.2, 0, 0.19 } }, { "Front", -0.2, 0, 0.12, 0 }),

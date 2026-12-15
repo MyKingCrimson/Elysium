@@ -41,6 +41,7 @@ Data.Pole = {
 	ReleaseUp = 10, -- extra lift on release
 	MaxRelease = 50, -- no release leaves you faster
 	PullTime = 0.55, -- seconds to climb onto the bar from a hang
+	PullOut = 1.7, -- studs the body bows back from the bar on the way up, to clear it
 	StandUp = 3.1, -- the body's centre above the bar when standing on it
 	Follow = 55, -- how hard the body is held to the swing (AlignPosition responsiveness)
 	Turn = 26, -- how quickly the body turns with the swing (AlignOrientation responsiveness)
@@ -53,7 +54,7 @@ Data.Pole = {
 -- Hold the key to swing on the line and let go to be thrown on; a quick tap zips straight to the point.
 Data.Grapple = {
 	Item = "GrapplingHook",
-	Key = Enum.KeyCode.B,
+	Key = Enum.KeyCode.Y, -- B opens the inventory in the live place
 	Pad = Enum.KeyCode.DPadUp,
 	PointTag = "GrapplePoint", -- parts the aim snaps to (rings, hooks, beams the map marks)
 	NeverTag = "NoParkour", -- the hook does not bite here (same tag the parkour moves respect)

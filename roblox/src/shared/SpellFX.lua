@@ -128,7 +128,7 @@ local cardPool = ObjectPool.new(function(): Instance
 		local decal = Instance.new("Texture")
 		decal.Name = stage
 		decal.ZIndex = order -- a fixed draw order, so two stages never swap places while they cross-fade
-		decal.Face = Enum.NormalId.Back -- the card's +Z is turned to point out of the body
+		decal.Face = Enum.NormalId.Front -- seen in Play: the card's -Z is the side that looks out of the body
 		decal.Transparency = 1
 		decal.Parent = part
 	end

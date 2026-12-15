@@ -164,7 +164,9 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		local top = s.pivot + UP * POLE.StandUp
 		-- up first, then over: the body rises past the bar before it moves onto it
 		local lift = math.min(1, eased * 1.6)
-		position.Position = Vector3.new(from.X + (top.X - from.X) * eased, from.Y + (top.Y - from.Y) * lift, from.Z + (top.Z - from.Z) * eased)
+		-- and out round it: straight up from a hang the head meets the bar (seen in Play), so the path bows backwards
+		local out = -s.side * s.face * (math.sqrt(math.sin(math.pi * u)) * POLE.PullOut)
+		position.Position = Vector3.new(from.X + (top.X - from.X) * eased, from.Y + (top.Y - from.Y) * lift, from.Z + (top.Z - from.Z) * eased) + out
 		turn.CFrame = CFrame.lookAlong(Vector3.zero, s.side * s.face, UP)
 		if u >= 1 then finish(Vector3.zero, true) end
 		return

@@ -159,8 +159,13 @@ local function onState(player: Player, state: any, part: any, point: any)
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
-	if type(state) ~= "string" or not Data.States[state] or not phaseAllows(character) or seated then
-		refuseRemote:FireClient(player, "refused")
+	if type(state) ~= "string" or not Data.States[state] then
+		refuseRemote:FireClient(player, "bad request")
+		return
+	end
+	if seated or not phaseAllows(character) then
+		-- mid-attack, stunned or riding: said by name, so a refusal seen in a test can be told from a failed check
+		refuseRemote:FireClient(player, "busy")
 		return
 	end
 	local held = character:GetAttribute(NET.Attribute)

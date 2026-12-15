@@ -72,6 +72,7 @@ Data.Pole = {
 	ReleaseUp = 10, -- extra lift on release
 	MaxRelease = 50, -- no release leaves you faster
 	PullTime = 0.55, -- seconds to climb onto the bar from a hang
+	PullOut = 1.7, -- studs the body bows back from the bar on the way up, to clear it
 	StandUp = 3.1, -- the body's centre above the bar when standing on it
 	Follow = 55, -- how hard the body is held to the swing (AlignPosition responsiveness)
 	Turn = 26, -- how quickly the body turns with the swing (AlignOrientation responsiveness)
@@ -84,7 +85,7 @@ Data.Pole = {
 -- Hold the key to swing on the line and let go to be thrown on; a quick tap zips straight to the point.
 Data.Grapple = {
 	Item = "GrapplingHook",
-	Key = Enum.KeyCode.B,
+	Key = Enum.KeyCode.Y, -- B opens the inventory in the live place
 	Pad = Enum.KeyCode.DPadUp,
 	PointTag = "GrapplePoint", -- parts the aim snaps to (rings, hooks, beams the map marks)
 	NeverTag = "NoParkour", -- the hook does not bite here (same tag the parkour moves respect)
@@ -472,7 +473,9 @@ local function stepSwing(s: Swing, root: BasePart, humanoid: Humanoid, dt: numbe
 		local top = s.pivot + UP * POLE.StandUp
 		-- up first, then over: the body rises past the bar before it moves onto it
 		local lift = math.min(1, eased * 1.6)
-		position.Position = Vector3.new(from.X + (top.X - from.X) * eased, from.Y + (top.Y - from.Y) * lift, from.Z + (top.Z - from.Z) * eased)
+		-- and out round it: straight up from a hang the head meets the bar (seen in Play), so the path bows backwards
+		local out = -s.side * s.face * (math.sqrt(math.sin(math.pi * u)) * POLE.PullOut)
+		position.Position = Vector3.new(from.X + (top.X - from.X) * eased, from.Y + (top.Y - from.Y) * lift, from.Z + (top.Z - from.Z) * eased) + out
 		turn.CFrame = CFrame.lookAlong(Vector3.zero, s.side * s.face, UP)
 		if u >= 1 then finish(Vector3.zero, true) end
 		return
@@ -1349,8 +1352,13 @@ local function onState(player: Player, state: any, part: any, point: any)
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
-	if type(state) ~= "string" or not Data.States[state] or not phaseAllows(character) or seated then
-		refuseRemote:FireClient(player, "refused")
+	if type(state) ~= "string" or not Data.States[state] then
+		refuseRemote:FireClient(player, "bad request")
+		return
+	end
+	if seated or not phaseAllows(character) then
+		-- mid-attack, stunned or riding: said by name, so a refusal seen in a test can be told from a failed check
+		refuseRemote:FireClient(player, "busy")
 		return
 	end
 	local held = character:GetAttribute(NET.Attribute)
