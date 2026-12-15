@@ -187,3 +187,15 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
   - Spells: every id in `SpellData.Order` gets a Cast row in the Tools tab (`CastSpell "<id>"`); `BreakLimbs` is there for testing healing.
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
+
+## Lens flares and eye adaptation
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Lens effects | `src/shared/LensFX.lua` (client), started by `LensClient` | `start()`, `stop()`, `setQuality(level)`, `stats()` | none | `CFG` at the top: `Strength` (one number for how loud the flares are), `Sheet`, `Ghosts` by quality, `Eye` |
+
+- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
+- Eye adaptation has its own `ColorCorrectionEffect` in Lighting (`EyeAdaptation`); `Lighting.ExposureCompensation` stays SkySystem's. Its light level is a guess from open sky above the camera and the suns' height, not from the picture.
+- Cost: one ray every `CFG.Tick` (0.1 s) in turn for sun sight and sky looks; label positions are written per frame only while a flare shows. Quality 0: no flares, no adaptation, no rays.
+- Shapes: `tools/lensflare/sheet.py` draws the 2 x 2 sheet; upload it and set `CFG.Sheet`. While it is 0, plain round frames stand in.
+- Installer: `install/install_lens.lua`, built by `install/build_install_lens.py`.
