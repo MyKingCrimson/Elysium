@@ -79,6 +79,7 @@ Data.Grapple = {
 		ReleaseBoost = 1.08, -- share of the speed you are thrown on with
 		ReleaseUp = 14, -- lift when you let go on the way up
 		ReleaseKick = 6, -- extra forward speed when you let go
+		GroundGrace = 0.3, -- seconds with feet on the ground before a swing lets go
 		AutoRelease = 0.2, -- lets go by itself when the rope is this close to level on the way up (sine of its angle)
 	},
 	Zip = {
@@ -90,7 +91,7 @@ Data.Grapple = {
 		ReleaseUp = 8,
 	},
 	Turn = 12, -- how quickly the body turns into the swing (AlignOrientation responsiveness): low is smooth
-	Lean = 0.5, -- how far the body leans along the rope, 0 upright to 1 in line with it
+	Lean = 0, -- how far the body leans along the rope, 0 upright to 1 in line with it. 0 until seen in Studio: a humanoid keeps itself upright and may fight a lean; the pose carries it instead
 	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160 }, -- other players' ropes are drawn within Range
 	Server = { Slack = 10, SightGap = 3 }, -- extra studs allowed; how near the hook point a sight ray must end
 }

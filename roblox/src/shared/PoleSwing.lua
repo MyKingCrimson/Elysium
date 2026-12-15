@@ -20,6 +20,7 @@ local CATCH_GRACE = 0.25 -- the jump that carried you to the bar does not also l
 local PoleSwing = {}
 
 type Swing = {
+	root: BasePart,
 	pole: BasePart,
 	pivot: Vector3,
 	down: Vector3,
@@ -82,10 +83,17 @@ local function finish(velocity: Vector3?, stand: boolean?)
 	swing = nil
 	ContextActionService:UnbindAction(DROP_ACTION)
 	lockedPole, lockedUntil = s.pole, os.clock() + POLE.SameBarLock
-	local _, root, humanoid = Local.body()
-	if root and humanoid then
-		setHeld(root, humanoid, false)
-		if stand then humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end
+	-- the body that was swinging, which after a respawn is no longer the current one
+	local root = s.root
+	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local position, turn = Local.holders(root)
+		position.Enabled = false
+		turn.Enabled = false
+		humanoid.AutoRotate = true
+		if humanoid.Health > 0 then
+			humanoid:ChangeState(if stand then Enum.HumanoidStateType.GettingUp else Enum.HumanoidStateType.Freefall)
+		end
 	end
 	Local.send(nil)
 	Local.release(velocity)
@@ -99,7 +107,7 @@ local function catch(pole: BasePart, axis: Vector3, pivot: Vector3, root: BasePa
 	local arm = root.Position - pivot
 	local theta = math.atan2(arm:Dot(side), arm:Dot(down))
 	local velocity = root.AssemblyLinearVelocity
-	local s: Swing = { pole = pole, pivot = pivot, down = down, side = side, theta = theta, omega = 0, face = 1,
+	local s: Swing = { root = root, pole = pole, pivot = pivot, down = down, side = side, theta = theta, omega = 0, face = 1,
 		mode = "swing", since = os.clock(), pullFrom = nil, pullAt = 0 }
 	s.omega = math.clamp(velocity:Dot(tangentOf(s)) / POLE.Arm * POLE.StartBoost, -POLE.MaxSpin, POLE.MaxSpin)
 	local heading = velocity:Dot(side)
@@ -180,14 +188,14 @@ end
 
 local function step(dt: number)
 	local _, root, humanoid = Local.body()
-	if not root or not humanoid then
-		if swing then finish(nil) end
+	local s = swing
+	if not root or not humanoid or (s and s.root ~= root) then
+		if s then finish(nil) end
 		return
 	end
-	local s = swing
 	if s then
 		stepSwing(s, root, humanoid, math.min(dt, 1 / 20))
-	elseif Local.owner == nil and humanoid:GetState() == Enum.HumanoidStateType.Freefall then
+	elseif Local.owner == nil and humanoid:GetState() == Enum.HumanoidStateType.Freefall and Local.able(humanoid) then
 		seek(root, humanoid, os.clock())
 	end
 end

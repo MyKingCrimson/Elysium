@@ -125,7 +125,9 @@ local function onState(player: Player, state: any, part: any, point: any)
 		TraverseService.clear(character)
 		return
 	end
-	if type(state) ~= "string" or not Data.States[state] or not phaseAllows(character) then
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
+	if type(state) ~= "string" or not Data.States[state] or not phaseAllows(character) or seated then
 		refuseRemote:FireClient(player, "refused")
 		return
 	end
@@ -133,8 +135,7 @@ local function onState(player: Player, state: any, part: any, point: any)
 	local at: Vector3?
 	local reason: string? = "refused"
 	if state == "reel" then
-		if held ~= nil then return end
-		at, reason = checkHook(player, character, root, part, point)
+		if held == nil then at, reason = checkHook(player, character, root, part, point) end
 	elseif state == "pullup" then
 		if held == "swing" or held == "hang" then at = checkPole(root, part) end
 	else

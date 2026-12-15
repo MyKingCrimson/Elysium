@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what pole swing, grapple and speed lines share on the local client: the body, the hand-over with Parkour, the one remote.
 -- Dependencies: ReplicatedStorage.TraverseData; ReplicatedStorage.Parkour when the parkour movement is installed (optional).
--- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput(), .holders(root).
+-- Public: Local.body(), .owner, .take(name), .release(velocity?), .send(state, part?, point?), .speed(), .quality(), .onRefuse(fn), .moveInput(), .holders(root), .able(humanoid).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,14 +53,29 @@ function Local.release(velocity: Vector3?)
 	if Local.owner == nil then return end
 	Local.owner = nil
 	local moves = parkourLocal()
-	if moves and moves.hold then moves.hold(false) end
-	if not velocity then return end
-	if moves and moves.launch then
-		moves.launch(velocity, nil, nil)
+	local function giveBack()
+		-- unless someone here took the body again in the meantime
+		if Local.owner == nil and moves and moves.hold then moves.hold(false) end
+	end
+	if not velocity then
+		giveBack()
 		return
 	end
+	if moves and moves.launch then
+		moves.launch(velocity, nil, nil)
+		-- the jump press that let go must not also be read by parkour as an air dash: it gets the body back after this input is over
+		task.defer(giveBack)
+		return
+	end
+	giveBack()
 	local _, root = Local.body()
 	if root then root.AssemblyLinearVelocity = velocity end
+end
+
+-- False while the body may not start a swing or a throw: seated (a horse, a cart) or swimming.
+function Local.able(humanoid: Humanoid): boolean
+	if humanoid.SeatPart ~= nil or humanoid.Sit then return false end
+	return humanoid:GetState() ~= Enum.HumanoidStateType.Swimming
 end
 
 function Local.send(state: string?, part: BasePart?, point: Vector3?)

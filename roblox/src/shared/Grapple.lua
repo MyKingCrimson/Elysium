@@ -19,12 +19,13 @@ local GRAPPLE, NET = Data.Grapple, Data.Net
 local ROPE, SWING, ZIP, FIND = GRAPPLE.Rope, GRAPPLE.Swing, GRAPPLE.Zip, GRAPPLE.Find
 local UP = Vector3.yAxis
 local ACTION = "Grapple"
-local PRESS_GAP = 0.3 -- seconds between throws the client even asks for
+local PRESS_GAP = 0.15 -- seconds between throws the client even asks for
+local COOLDOWN_MARGIN = 0.12 -- on top of the cooldown, for the trip to the server
 local SLACK_FLYING, SLACK_TAUT = 0.2, 0.03 -- how far the rope hangs below the straight line, as a share of its length
 
 local Grapple = {}
 
-type Throw = { part: BasePart, point: Vector3, startedAt: number, length: number, zip: boolean, held: boolean }
+type Throw = { character: Model, root: BasePart, groundedAt: number?, part: BasePart, point: Vector3, startedAt: number, length: number, zip: boolean, held: boolean }
 type Rope = { kit: Part, hand: BasePart, point: Vector3, startedAt: number, flyTime: number, taut: boolean }
 
 local player = Players.LocalPlayer :: Player
@@ -35,6 +36,7 @@ local throw: Throw? = nil
 local ropes: { [Model]: Rope } = {}
 local ropeCount = 0
 local lastPress = 0
+local lastRelease = 0
 local thrown = 0
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -110,14 +112,21 @@ local function drawRope(rope: Rope, now: number)
 	beam.Enabled = true
 end
 
+local removeRope: (Model) -> ()
+
 local function drawAll()
 	local now = os.clock()
 	for character, rope in ropes do
-		if rope.hand.Parent and character.Parent then drawRope(rope, now) end
+		if rope.hand.Parent and character.Parent then
+			drawRope(rope, now)
+		else
+			-- the body it hung from is gone
+			removeRope(character)
+		end
 	end
 end
 
-local function removeRope(character: Model)
+removeRope = function(character: Model)
 	local rope = ropes[character]
 	if not rope then return end
 	ropes[character] = nil
@@ -172,9 +181,9 @@ local function watchOther(character: Instance)
 	refresh()
 end
 
-local function setTurning(on: boolean)
-	local _, root, humanoid = Local.body()
-	if not root or not humanoid then return end
+local function setTurning(root: BasePart, on: boolean)
+	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
 	local _, turn = Local.holders(root)
 	turn.Responsiveness = GRAPPLE.Turn
 	turn.Enabled = on
@@ -185,13 +194,13 @@ local function finish(velocity: Vector3?)
 	local t = throw
 	if not t then return end
 	throw = nil
+	lastRelease = os.clock()
 	if stepConnection then
 		stepConnection:Disconnect()
 		stepConnection = nil
 	end
-	setTurning(false)
-	local character = player.Character
-	if character then removeRope(character) end
+	setTurning(t.root, false)
+	removeRope(t.character)
 	Local.send(nil)
 	Local.release(velocity)
 end
@@ -218,11 +227,23 @@ local function step(dt: number)
 	local t = throw
 	local character, root, humanoid = Local.body()
 	if not t then return end
-	if not character or not root or not humanoid or not t.part.Parent then
+	if not character or not root or not humanoid or root ~= t.root or not t.part.Parent or not Local.able(humanoid) then
 		finish(nil)
 		return
 	end
-	local elapsed = os.clock() - t.startedAt
+	local now = os.clock()
+	local elapsed = now - t.startedAt
+	-- feet back on the ground end a swing: a taut rope and a walking body only fight each other
+	if not t.zip and humanoid.FloorMaterial ~= Enum.Material.Air and elapsed > SWING.GroundGrace then
+		local since = t.groundedAt or now
+		t.groundedAt = since
+		if now - since > SWING.GroundGrace then
+			finish(nil)
+			return
+		end
+	else
+		t.groundedAt = nil
+	end
 	local to = t.point - root.Position
 	local distance = to.Magnitude
 	if elapsed > GRAPPLE.MaxTime then
@@ -342,22 +363,24 @@ local function tryThrow()
 	local now = os.clock()
 	if now - lastPress < PRESS_GAP then return end
 	lastPress = now
+	-- the server would refuse a throw inside the cooldown; never start one it will take back
+	if now - lastRelease < GRAPPLE.Cooldown + COOLDOWN_MARGIN then return end
 	local readyAt = player:GetAttribute("CD_Grapple")
 	if typeof(readyAt) == "number" and readyAt > workspace:GetServerTimeNow() then return end
 	local character, root, humanoid = Local.body()
-	if not character or not root or not humanoid then return end
+	if not character or not root or not humanoid or not Local.able(humanoid) then return end
 	local part, point = aim(character, root)
 	if not part or not point or not Local.take("rope") then return end
 	local distance = (point - root.Position).Magnitude
 	-- the pull starts with the press; only the drawn line takes a moment to arrive
-	throw = { part = part, point = point, startedAt = now, length = swingLength(root, point, distance), zip = false, held = true }
+	throw = { character = character, root = root, groundedAt = nil, part = part, point = point, startedAt = now, length = swingLength(root, point, distance), zip = false, held = true }
 	thrown += 1
 	local rope = addRope(character, point, math.min(distance / GRAPPLE.RopeSpeed, GRAPPLE.RopeFly))
 	if rope then rope.taut = true end
 	Local.send("reel", part, point)
 	-- feet on the ground grip it: leave the ground first
 	if humanoid.FloorMaterial ~= Enum.Material.Air then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
-	setTurning(true)
+	setTurning(root, true)
 	if not stepConnection then stepConnection = RunService.Heartbeat:Connect(step) end
 end
 
