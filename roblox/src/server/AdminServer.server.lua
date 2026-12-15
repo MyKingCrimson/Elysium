@@ -646,6 +646,18 @@ handlers.Injure = function(player, kind)
 	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }
 end
 
+-- [ElysiumTraverse] swing bars and hook rings in front of you, for testing pole swing and the grappling hook
+handlers.TraverseCourse = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnTraverseCourse")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hook then return { ok = false, msg = "Pole swing and grapple are not installed." } end
+	if not root then return { ok = false, msg = "You have no character." } end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local origin = CFrame.lookAlong(root.Position - Vector3.new(0, 3, 0), if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis)
+	hook:Invoke(origin)
+	return { ok = true, msg = "Swing bars and hook rings are ahead of you." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end

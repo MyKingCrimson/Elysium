@@ -104,6 +104,25 @@ and should now be read from Theme (above).
 - Cost: client only (the server and the network carry nothing). Which chunks exist is re-planned every `CFG.PlanInterval` seconds or on crossing a chunk edge, not per frame. Chunks behind the camera animate every `CFG.BehindRate` frames. Pushers are tracked by events with a slow safety re-scan. Curved two-part blades only in the nearest detail band at Medium and High (`QUALITY[...].Curve`).
 - Config: `CFG` (push, spring, wake, impulses, lush patches, `Motes`) and `QUALITY` at the top of the module. Live numbers: attributes `Blades`, `StepMs`, `Quality` on `workspace.ClientGrass`.
 
+## Pole swing, grappling hook, speed lines
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Traverse data | `src/shared/TraverseData.lua` | the table | none | `Net`, `Pole`, `Grapple`, `SpeedLines` |
+| Traverse service | `src/server/TraverseService.lua`, started by `TraverseServer` | `start()`, `clear(character)`; hook `ServerStorage.SpawnTraverseCourse:Invoke(cframe)` | `ReplicatedStorage.TraverseRemotes.State` (client to server: swing, hang, pullup, reel or nil, the part, the point), `.Refuse` (to that client). Character attributes `Traverse`, `TraverseAt`; tag `Traversing`; player `CD_Grapple` | `TraverseData.Net`, `.Pole.Server`, `.Grapple.Server` |
+| Local hand-over | `src/shared/TraverseLocal.lua` (client) | `take(name)`, `release(velocity?)`, `owner`, `send`, `speed()`, `quality()`, `moveInput()` | none | none |
+| Pole swing | `src/shared/PoleSwing.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.Pole` |
+| Grappling hook | `src/shared/Grapple.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.Grapple` |
+| Speed lines | `src/shared/SpeedLines.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.SpeedLines` |
+
+- The moves run on the player's own client, like the parkour moves; the server never moves anyone. It checks each state (rate, combat phase, distance to the bar; for the hook: the item `GrapplingHook` through `ServerStorage.CountItem`, cooldown, range, the point lies on the part, line of sight) and publishes it.
+- With the parkour movement installed, `TraverseLocal` takes the body with `Parkour.Local.hold(true)` and gives it back with `Parkour.Local.launch(velocity)`. Without it the same code sets the root's velocity.
+- For the map: tag flat bars, beams and branches `SwingPole` (any part whose longest side lies flat; it must collide if players should stand on it). Tag rings, hooks and beam ends `GrapplePoint` to make the aim snap to them; the hook also bites any solid part or terrain in range except parts tagged `NoParkour`.
+- For poses: read the character attribute `Traverse`; the swing angle is the direction from `TraverseAt` to the body's centre.
+- Keys: a bar is caught by itself while falling past it; jump lets go with the swing, or climbs on top from a still hang; C (pad B, touch button) drops. Hook: B (pad D-pad up, touch button); again or jump lets go.
+- Ropes are pooled beams in `workspace.ClientRopes`, drawn only within `Grapple.Rope.Range`. Speed lines: one ScreenGui, 6 to 24 frames by quality, shuffled 20 times a second only above `SpeedLines.From`.
+- Installer: `install/install_traverse.lua`, built by `python3 roblox/install/build_install_traverse.py`. F2: the item is listed by itself; Tools has "Swing and hook course".
+
 ## Magic
 
 | Service | Owner | Public API | Events | Config |

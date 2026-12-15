@@ -842,6 +842,18 @@ local function bindable(name, fn)
 	b.Parent = ServerStorage
 end
 bindable("GiveItem", function(player, id, count) return addItem(player, id, count or 1) end)
+-- [ElysiumTraverse] how many of an item the player carries (pack and hotbar)
+bindable("CountItem", function(player, id)
+	local inv = inventory(player)
+	local total = 0
+	if not inv then return total end
+	for _, list in ipairs({ inv.bar, inv.bag }) do
+		for _, s in ipairs(list) do
+			if s and s.id == id then total += s.count end
+		end
+	end
+	return total
+end)
 bindable("SetProficiency", function(player, name, on)
 	local c = current(player)
 	if not c then return false end

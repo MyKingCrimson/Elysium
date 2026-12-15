@@ -13,6 +13,13 @@
 -- Text comes from the Elysium world database where the item exists there.
 
 local Items = {
+	-- [ElysiumTraverse] the rope hook: carried, not equipped; TraverseData.Grapple holds its numbers
+	GrapplingHook = {
+		name = "Grappling Hook", kind = "material", rarity = "uncommon", stack = 1,
+		icon = "roll", weight = 3, iconColor = Color3.fromHex("#a79f94"),
+		caption = "Tool · carried",
+		desc = "Three iron flukes on a coil of tarred hemp, the kind Tidewall riggers throw. Carry it and you can cast a line at anything that will hold your weight.",
+	},
 	Dagger = {
 		name = "Dagger", kind = "weapon", rarity = "common", stack = 1,
 		weapon = "Dagger", weight = 2, model = "Dagger", iconYaw = 0,

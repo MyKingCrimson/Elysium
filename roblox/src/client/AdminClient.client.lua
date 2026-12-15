@@ -548,6 +548,8 @@ local function build()
 			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
 		}, 31)
 	end -- [ElysiumMagic] end
+	-- [ElysiumTraverse] test course for pole swing and the grappling hook
+	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
 
 	showTab("Items")
 	built = true
