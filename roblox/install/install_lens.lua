@@ -44,9 +44,11 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 local CFG = {
 	-- the one number for how loud the flares are (the owner asked for subtle); 0 turns them off
-	Strength = 0.5,
+	Strength = 1,
+	-- the suns' colours are pulled this far towards white: screen labels cannot add light, so on a bright sky a full colour reads as dirt
+	Whiten = 0.55,
 	-- one sheet of Grid x Grid cells: glow, ring, hexagon, streak (tools/lensflare/sheet.py). While 0, plain round frames stand in.
-	Sheet = 0,
+	Sheet = 105005807225429, -- LensFlareSheet, uploaded Dec 15 2026
 	Grid = 2,
 	CellPixels = 256,
 	Cell = { glow = { 0, 0 }, ring = { 1, 0 }, hex = { 0, 1 }, streak = { 1, 1 } },
@@ -65,15 +67,15 @@ local CFG = {
 	},
 	Glow = { size = 4.2, alpha = 0.42 },
 	Core = { size = 1.0, alpha = 0.55 },
-	Streak = { size = 5.2, thick = 0.16, alpha = 0.5 },
+	Streak = { size = 5.2, thick = 0.1, alpha = 0.7 },
 	-- along the line from the sun through the middle of the screen: 0 = at the sun, 1 = the middle, 2 = mirrored
 	GhostList = {
-		{ at = 1.0, size = 1.1, kind = "ring", alpha = 0.10 },
-		{ at = 0.62, size = 0.22, kind = "hex", alpha = 0.16 },
-		{ at = 0.35, size = 0.45, kind = "glow", alpha = 0.14 },
-		{ at = 1.28, size = 0.32, kind = "hex", alpha = 0.12 },
-		{ at = 1.55, size = 0.7, kind = "glow", alpha = 0.09 },
-		{ at = 1.9, size = 1.5, kind = "ring", alpha = 0.07 },
+		{ at = 1.0, size = 1.1, kind = "ring", alpha = 0.2 },
+		{ at = 0.62, size = 0.22, kind = "hex", alpha = 0.26 },
+		{ at = 0.35, size = 0.45, kind = "glow", alpha = 0.26 },
+		{ at = 1.28, size = 0.32, kind = "hex", alpha = 0.2 },
+		{ at = 1.55, size = 0.7, kind = "glow", alpha = 0.18 },
+		{ at = 1.9, size = 1.5, kind = "ring", alpha = 0.14 },
 	},
 	Eye = {
 		MinQuality = 1,
@@ -117,7 +119,7 @@ end
 
 local function sunColour(key: string, part: string): Color3
 	local look = if key == "red" then Theme.Sky.RedGiant else Theme.Sky.BlueDwarf
-	return look[part]
+	return look[part]:Lerp(Color3.new(1, 1, 1), CFG.Whiten)
 end
 
 local function makePiece(parent: Instance, kind: string, colour: Color3): GuiObject
