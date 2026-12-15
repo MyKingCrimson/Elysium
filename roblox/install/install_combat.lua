@@ -5992,14 +5992,15 @@ local CFG = {
 	RingCracks = 5,
 }
 
+-- Tell colours from the design system: force is pale, a heavy is a warning.
 local COLORS = {
-	Light = Color3.fromRGB(255, 220, 60),
-	Heavy = Color3.fromRGB(255, 60, 40),
-	Block = Color3.fromRGB(80, 150, 255),
-	Parry = Color3.fromRGB(255, 255, 255),
-	Stunned = Color3.fromRGB(170, 80, 255),
-	Downed = Color3.fromRGB(40, 40, 40),
-	Dodge = Color3.fromRGB(120, 255, 160),
+	Light = ACFG.Hue.ink,
+	Heavy = ACFG.Hue.alarm,
+	Block = ACFG.Hue.inkSoft,
+	Parry = ACFG.Hue.ink,
+	Stunned = ACFG.Hue.wineSoft,
+	Downed = ACFG.Hue.bg,
+	Dodge = ACFG.Hue.inkFaint,
 }
 
 local remote = ReplicatedStorage:FindFirstChild("CombatRemote")
