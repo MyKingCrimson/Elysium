@@ -607,6 +607,16 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumLoot] a bag of a few random items on the ground ahead, for testing drops and looting
+handlers.LootBag = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnLootBag")
+	if not hook then return { ok = false, msg = "Loot bags are not installed." } end
+	local pos = spotFor(player, 1, 1, 6)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local id = hook:Invoke(pos)
+	return { ok = id ~= nil, msg = id and "A loot bag lies ahead of you." or "Could not make a bag." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end

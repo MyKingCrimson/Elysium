@@ -140,6 +140,17 @@ and should now be read from Theme (above).
 - Wind: `roblox/src/shared/WindField.lua` (`ReplicatedStorage.WindField`), client only, the one source of wind. `WindField.at(x, z)` speed at a spot, `WindField.vector(x, z)`, `WindField.direction()`, `WindField.level()`, `WindField.mean()`. Fed only by WeatherFX (`WindField.update`), which also writes `workspace.GlobalWind` from it. Grass, tree sway, rain and wind sound read it; anything new that moves in the wind should too. Config: `WindField.CFG` (lull share, gust spacing, front speed, strength through the day).
 - Client effects: `SkySystem` (suns, moon, lighting, clouds; `setContribution`, `flash`), `DawnFog`, `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), started in that order by `StarterPlayerScripts.WorldClient`.
 
+## Loot bags (dropped items, death pouches)
+
+- Owner: `roblox/src/server/LootService.lua` (`ServerScriptService.LootService`, server), window `roblox/src/client/LootClient.client.lua`, config `roblox/src/shared/LootConfig.lua` (`ReplicatedStorage.LootConfig`; every number, the prompt, the sack's colours through `Theme.worldTone`).
+- Server decides everything. Bags live in `workspace.LootBags` (models tagged `LootBag`, attribute `LootBagId`, Atomic streaming); their contents stay on the server. The client sends only a bag id, an entry index and the item id it saw there; a take moves items into the pack in one step with no yield, so two players cannot take one stack and a repeated or stale request takes nothing. Reach, rate limit (token bucket) and a live character are checked on every request.
+- API: `LootService.init({ current, inventory, sync, notify })` (GameServer calls it), `LootService.drop(player, list, index, count?)` (removes from the pack, then bags it; puts it back if the bag cannot be made), `LootService.spawn(position, items, ownerName, kind, ownerId?)` (kind `Drop`, `Death`, `Admin`), `LootService.contents(id)`, `LootService.count()`. Hook: `ServerStorage.SpawnLootBag:Invoke(position, items?)` (random items when nil).
+- Remote `ReplicatedStorage.LootRemote`: client to server `Take` (bagId, index, itemId), `TakeAll` (bagId), `Close` (bagId), `Open` (bagId); server to client `Open` / `Update` (payload `{ id, title, kind, items }`), `Close` (bagId). Drops go through `InventoryRemote` action `Drop` (container, index, count?).
+- Rules: a drop within `MergeRadius` of your own drop bag joins it (up to `MaxEntries`); bags expire after `Seconds[kind]` (death pouch: `ItemData.DeathLoss.PouchSeconds`); at most `MaxBags` in a server, oldest goes first; one housekeeping loop for all bags. Worn tools keep their wear (`dur`).
+- Input: inventory Drop button (mouse, touch, gamepad selection), drag an item out of the inventory panel to drop it; hold E / pad X on a sack to search; B or Escape closes the window, as does walking out of the prompt's range.
+- F2: Tools > "Loot bag" (`handlers.LootBag`).
+- Installer: `roblox/install/install_loot.lua`, built by `roblox/loot/build_install.py` (patches in `roblox/loot/patches.py`, marker `[ElysiumLoot]`; `--dry <scripts folder>` checks the anchors against a place's scripts).
+
 ## Admin menu (F2) — every new thing must be spawnable
 
 Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).

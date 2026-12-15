@@ -533,6 +533,8 @@ local function build()
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
+	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 
 	showTab("Items")
 	built = true
