@@ -524,7 +524,8 @@ function Preview:setXray(on)
 					d.Material = Enum.Material.SmoothPlastic
 					d.CanQuery = true -- pickable on the figure (live characters may have it off)
 				elseif regionOf(d) then
-					-- the drawn eyes: lit, and pickable for the Eyes region
+					-- the eyes (part eyes, or the hidden targets over drawn eyes): shown, lit, pickable
+					d.Transparency = 0
 					d.Material = Enum.Material.Neon
 					d.CanQuery = true
 				else

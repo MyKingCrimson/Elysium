@@ -50,6 +50,16 @@ RaceBodies.CFG = {
 		MeshScale = 1.2, -- classic head mesh scale that draws a head HeadRefHeight studs tall
 		PartSize = Vector3.new(2, 1, 1), -- classic head part box at that scale
 	},
+	-- Invisible eye targets over the drawn eyes, so the body X-ray menu can still pick and light
+	-- the Eyes region (it reads parts with BodyRegion = "Eyes" in the ElysiumFace model).
+	-- Fractions of the visible head size, measured from the face images (eye centres at 31% and
+	-- 69% across, 45% down; eye 14% x 6.4%).
+	EyeTargets = {
+		Across = 0.1875,
+		Up = 0.053,
+		Depth = 0.46,
+		Size = Vector3.new(0.14, 0.07, 0.04),
+	},
 	-- body types on top of each people's own scale
 	BodyTypes = {
 		{ name = "Lean", width = -0.08, depth = -0.06 },
@@ -301,10 +311,30 @@ local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
 	shell.CastShadow = true
 	shell.Parent = char
 	head.Transparency = 1
+	head.TextureID = "" -- the baked dynamic face would show through X-ray views
 	for _, d in ipairs(head:GetChildren()) do
 		if d:IsA("Decal") then d:Destroy() end
 	end
 	return shell
+end
+
+-- invisible eye targets over the drawn eyes (see CFG.EyeTargets)
+local function eyeTargets(char: Model, surface: BasePart, r: any, l: any)
+	local E = CFG.EyeTargets
+	local face = Instance.new("Model")
+	face.Name = "ElysiumFace"
+	face.Parent = char
+	local d = surface.Size.Y * (surface == char:FindFirstChild("Head") and 1 or CFG.HeadShell.MeshScale)
+	for _, side in ipairs({ -1, 1 }) do
+		local eye = Instance.new("Part")
+		eye.Name = side < 0 and "EyeL" or "EyeR"
+		eye.Size = E.Size * d
+		eye.Transparency = 1
+		eye.Material = Enum.Material.SmoothPlastic
+		eye.Color = pick(r.eyes, l.eye) :: Color3
+		eye:SetAttribute("BodyRegion", "Eyes")
+		weld(eye, surface, surface.CFrame * CFrame.new(side * E.Across * d, E.Up * d, -E.Depth * d), face)
+	end
 end
 
 -- the tint of a face layer from the look
@@ -470,6 +500,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		local surface = faceSurface(char, head, skin)
 		faceDecals(surface, r, l)
 		extraDecals(surface, l)
+		eyeTargets(char, surface, r, l)
 	else
 		fallbackFace(char, head, r, l)
 	end
