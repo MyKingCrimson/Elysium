@@ -92,8 +92,8 @@ Data.Grapple = {
 	},
 	Turn = 12, -- how quickly the body turns into the swing (AlignOrientation responsiveness): low is smooth
 	Lean = 0, -- how far the body leans along the rope, 0 upright to 1 in line with it. 0 until seen in Studio: a humanoid keeps itself upright and may fight a lean; the pose carries it instead
-	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160 }, -- other players' ropes are drawn within Range
-	Server = { Slack = 10, SightGap = 3 }, -- extra studs allowed; how near the hook point a sight ray must end
+	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160, Max = { 4, 8, 12, 16 } }, -- other players' ropes are drawn within Range, at most Max of them by quality level 0 to 3
+	Server = { Slack = 10, SightGap = 3, Lead = 0.2 }, -- extra studs allowed; how near the hook point a sight ray must end; seconds of travel the body may be ahead of what the server sees
 }
 
 -- Streaks from the edge of the screen towards the middle while the local player moves fast.

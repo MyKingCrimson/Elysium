@@ -12,6 +12,8 @@ local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 
 local NET, POLE, GRAPPLE = Data.Net, Data.Pole, Data.Grapple
 
+local WORLD_RAY_TRIES = 4 -- bodies in the way a sight ray will pass through before it gives up
+
 local TraverseService = {}
 
 type Record = { windowStart: number, sent: number, token: number, readyAt: number }
@@ -84,8 +86,26 @@ local function ownsHook(player: Player): boolean
 	return ok and type(count) == "number" and count > 0
 end
 
+-- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+local function worldRay(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+	local skipped: { Instance }? = nil
+	local base = params.FilterDescendantsInstances
+	local hit: RaycastResult? = nil
+	for _ = 1, WORLD_RAY_TRIES do
+		hit = workspace:Raycast(origin, direction, params)
+		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
+		local list = skipped or table.clone(base)
+		skipped = list
+		table.insert(list, hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance)
+		params.FilterDescendantsInstances = list
+		hit = nil
+	end
+	if skipped then params.FilterDescendantsInstances = base end
+	return hit
+end
+
 local function checkPole(root: BasePart, part: any): Vector3?
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not CollectionService:HasTag(part, POLE.Tag) then return nil end
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part.Anchored or not CollectionService:HasTag(part, POLE.Tag) then return nil end
 	local point = barPoint(part, root.Position)
 	if not point or (point - root.Position).Magnitude > POLE.Arm + POLE.Server.Slack then return nil end
 	return point
@@ -97,6 +117,8 @@ local function checkHook(player: Player, character: Model, root: BasePart, part:
 	if workspace:GetServerTimeNow() < recordOf(player).readyAt then return nil, "not ready" end
 	if not ownsHook(player) then return nil, "no hook" end
 	if not part:IsDescendantOf(workspace) or CollectionService:HasTag(part, GRAPPLE.NeverTag) then return nil, "no grip" end
+	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose
+	if not part.Anchored and not part:IsA("Terrain") then return nil, "no grip" end
 	local distance = (point - root.Position).Magnitude
 	if distance > GRAPPLE.Range + GRAPPLE.Server.Slack or distance < GRAPPLE.MinRange - 2 then return nil, "out of range" end
 	if not part:IsA("Terrain") then
@@ -105,9 +127,13 @@ local function checkHook(player: Player, character: Model, root: BasePart, part:
 		if math.abs(localPoint.X) > half.X or math.abs(localPoint.Y) > half.Y or math.abs(localPoint.Z) > half.Z then return nil, "bad request" end
 	end
 	sightParams.FilterDescendantsInstances = { character }
-	local hit = workspace:Raycast(root.Position, point - root.Position, sightParams)
-	if hit and (hit.Position - point).Magnitude > GRAPPLE.Server.SightGap then return nil, "blocked" end
-	return point, nil
+	-- the server sees the body a little behind where its player does: the sight line may also start where it is heading
+	local ahead = root.Position + root.AssemblyLinearVelocity * GRAPPLE.Server.Lead
+	for _, from in { root.Position, ahead } do
+		local hit = worldRay(from, point - from, sightParams)
+		if not hit or (hit.Position - point).Magnitude <= GRAPPLE.Server.SightGap then return point, nil end
+	end
+	return nil, "blocked"
 end
 
 local function onState(player: Player, state: any, part: any, point: any)
@@ -117,12 +143,16 @@ local function onState(player: Player, state: any, part: any, point: any)
 		record.windowStart, record.sent = now, 0
 	end
 	record.sent += 1
-	if record.sent > NET.MaxPerSecond then return end
 	local character = player.Character
+	if state == nil then
+		-- letting go is always heard, however fast the requests came: a lost one would leave the body marked as swinging
+		if character then TraverseService.clear(character) end
+		return
+	end
 	local root = rootOf(character)
 	if not character or not root then return end
-	if state == nil then
-		TraverseService.clear(character)
+	if record.sent > NET.MaxPerSecond then
+		refuseRemote:FireClient(player, "too fast")
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -135,13 +165,18 @@ local function onState(player: Player, state: any, part: any, point: any)
 	local at: Vector3?
 	local reason: string? = "refused"
 	if state == "reel" then
-		if held == nil then at, reason = checkHook(player, character, root, part, point) end
+		-- a new throw replaces whatever the body was marked with; the client only sends one after it let go
+		if held ~= nil then TraverseService.clear(character) end
+		at, reason = checkHook(player, character, root, part, point)
 	elseif state == "pullup" then
 		if held == "swing" or held == "hang" then at = checkPole(root, part) end
 	else
-		if held == nil or held == "swing" or held == "hang" then at = checkPole(root, part) end
+		if held == "reel" then TraverseService.clear(character) end
+		at = checkPole(root, part)
 	end
 	if not at then
+		-- nothing stays published for a move the client was told to stop
+		if character:GetAttribute(NET.Attribute) ~= nil then TraverseService.clear(character) end
 		refuseRemote:FireClient(player, reason or "refused")
 		return
 	end

@@ -123,8 +123,8 @@ Data.Grapple = {
 	},
 	Turn = 12, -- how quickly the body turns into the swing (AlignOrientation responsiveness): low is smooth
 	Lean = 0, -- how far the body leans along the rope, 0 upright to 1 in line with it. 0 until seen in Studio: a humanoid keeps itself upright and may fight a lean; the pose carries it instead
-	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160 }, -- other players' ropes are drawn within Range
-	Server = { Slack = 10, SightGap = 3 }, -- extra studs allowed; how near the hook point a sight ray must end
+	Rope = { Width = 0.14, Sag = 3.5, Segments = 10, Range = 160, Max = { 4, 8, 12, 16 } }, -- other players' ropes are drawn within Range, at most Max of them by quality level 0 to 3
+	Server = { Slack = 10, SightGap = 3, Lead = 0.2 }, -- extra studs allowed; how near the hook point a sight ray must end; seconds of travel the body may be ahead of what the server sees
 }
 
 -- Streaks from the edge of the screen towards the middle while the local player moves fast.
@@ -429,7 +429,7 @@ local function seek(root: BasePart, humanoid: Humanoid, now: number)
 		searchedAt = now
 		table.clear(nearby)
 		for _, part in CollectionService:GetTagged(POLE.Tag) do
-			if part:IsA("BasePart") and part:IsDescendantOf(workspace) and (part.Position - root.Position).Magnitude <= POLE.Search + part.Size.Magnitude / 2 then
+			if part:IsA("BasePart") and part.Anchored and part:IsDescendantOf(workspace) and (part.Position - root.Position).Magnitude <= POLE.Search + part.Size.Magnitude / 2 then
 				table.insert(nearby, part)
 			end
 		end
@@ -580,6 +580,7 @@ local ROPE, SWING, ZIP, FIND = GRAPPLE.Rope, GRAPPLE.Swing, GRAPPLE.Zip, GRAPPLE
 local UP = Vector3.yAxis
 local ACTION = "Grapple"
 local PRESS_GAP = 0.15 -- seconds between throws the client even asks for
+local WORLD_RAY_TRIES = 4 -- bodies in the way a ray will pass through before it gives up
 local COOLDOWN_MARGIN = 0.12 -- on top of the cooldown, for the trip to the server
 local SLACK_FLYING, SLACK_TAUT = 0.2, 0.03 -- how far the rope hangs below the straight line, as a share of its length
 
@@ -720,7 +721,7 @@ local function watchOther(character: Instance)
 		local camera = workspace.CurrentCamera
 		local point = if typeof(at) == "Vector3" then at :: Vector3 else nil
 		if point and camera and character:GetAttribute(NET.Attribute) == "reel" and (camera.CFrame.Position - point).Magnitude <= ROPE.Range then
-			if not ropes[character] then
+			if not ropes[character] and ropeCount < (ROPE.Max[Local.quality() + 1] or ROPE.Max[1]) then
 				local hand = handOf(character)
 				local distance = if hand then (hand.Position - point).Magnitude else 0
 				local rope = addRope(character, point, math.min(distance / GRAPPLE.RopeSpeed, GRAPPLE.RopeFly))
@@ -849,8 +850,28 @@ local function step(dt: number)
 	end
 end
 
+-- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+local function worldRay(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+	local skipped: { Instance }? = nil
+	local base = params.FilterDescendantsInstances
+	local hit: RaycastResult? = nil
+	for _ = 1, WORLD_RAY_TRIES do
+		hit = workspace:Raycast(origin, direction, params)
+		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
+		local list = skipped or table.clone(base)
+		skipped = list
+		table.insert(list, hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance)
+		params.FilterDescendantsInstances = list
+		hit = nil
+	end
+	if skipped then params.FilterDescendantsInstances = base end
+	return hit
+end
+
 local function validHold(root: BasePart, hit: RaycastResult?): boolean
 	if not hit or not hit.Instance:IsA("BasePart") or CollectionService:HasTag(hit.Instance, GRAPPLE.NeverTag) then return false end
+	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose (the server checks the same)
+	if not hit.Instance.Anchored and not hit.Instance:IsA("Terrain") then return false end
 	local distance = (hit.Position - root.Position).Magnitude
 	return distance <= GRAPPLE.Range and distance >= GRAPPLE.MinRange
 end
@@ -866,7 +887,7 @@ local function findHold(root: BasePart, look: Vector3): (BasePart?, Vector3?)
 	for _, pitch in FIND.Pitch do
 		for _, yaw in FIND.Yaw do
 			local direction = (ahead * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)).LookVector
-			local hit = workspace:Raycast(root.Position, direction * FIND.Range, aimParams)
+			local hit = worldRay(root.Position, direction * FIND.Range, aimParams)
 			if hit and validHold(root, hit) then
 				local offset = hit.Position - root.Position
 				local score = offset.Y * FIND.HeightWeight + offset:Dot(flat.Unit) * FIND.AheadWeight
@@ -888,12 +909,12 @@ local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	local best: BasePart? = nil
 	local bestOff = GRAPPLE.AimSnap
 	for _, part in CollectionService:GetTagged(GRAPPLE.PointTag) do
-		if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
+		if part:IsA("BasePart") and part.Anchored and part:IsDescendantOf(workspace) then
 			local distance = (part.Position - root.Position).Magnitude
 			if distance <= GRAPPLE.Range and distance >= GRAPPLE.MinRange then
 				local off = 1 - (part.Position - origin).Unit:Dot(look)
 				if off < bestOff then
-					local hit = workspace:Raycast(root.Position, part.Position - root.Position, aimParams)
+					local hit = worldRay(root.Position, part.Position - root.Position, aimParams)
 					if not hit or hit.Instance == part then
 						best, bestOff = part, off
 					end
@@ -903,7 +924,7 @@ local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	end
 	if best then return best, best.Position end
 	local reach = GRAPPLE.Range + (origin - root.Position).Magnitude
-	local looked = workspace:Raycast(origin, look * reach, aimParams)
+	local looked = worldRay(origin, look * reach, aimParams)
 	local lookedOk = validHold(root, looked)
 	if looked and lookedOk and looked.Position.Y - root.Position.Y >= GRAPPLE.AimAbove then return looked.Instance :: BasePart, looked.Position end
 	local part, point = findHold(root, look)
@@ -914,7 +935,7 @@ end
 
 -- How long the rope may be so that the bottom of the swing clears the ground under you.
 local function swingLength(root: BasePart, point: Vector3, distance: number): number
-	local ground = workspace:Raycast(root.Position, -UP * (GRAPPLE.Range * 2), aimParams)
+	local ground = worldRay(root.Position, -UP * (GRAPPLE.Range * 2), aimParams)
 	if not ground then return distance end
 	return math.clamp(point.Y - ground.Position.Y - SWING.GroundClear, GRAPPLE.MinLength, distance)
 end
@@ -1133,6 +1154,8 @@ local Data = require(ReplicatedStorage:WaitForChild("TraverseData"))
 
 local NET, POLE, GRAPPLE = Data.Net, Data.Pole, Data.Grapple
 
+local WORLD_RAY_TRIES = 4 -- bodies in the way a sight ray will pass through before it gives up
+
 local TraverseService = {}
 
 type Record = { windowStart: number, sent: number, token: number, readyAt: number }
@@ -1205,8 +1228,26 @@ local function ownsHook(player: Player): boolean
 	return ok and type(count) == "number" and count > 0
 end
 
+-- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+local function worldRay(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+	local skipped: { Instance }? = nil
+	local base = params.FilterDescendantsInstances
+	local hit: RaycastResult? = nil
+	for _ = 1, WORLD_RAY_TRIES do
+		hit = workspace:Raycast(origin, direction, params)
+		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
+		local list = skipped or table.clone(base)
+		skipped = list
+		table.insert(list, hit.Instance:FindFirstAncestorOfClass("Model") or hit.Instance)
+		params.FilterDescendantsInstances = list
+		hit = nil
+	end
+	if skipped then params.FilterDescendantsInstances = base end
+	return hit
+end
+
 local function checkPole(root: BasePart, part: any): Vector3?
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not CollectionService:HasTag(part, POLE.Tag) then return nil end
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part.Anchored or not CollectionService:HasTag(part, POLE.Tag) then return nil end
 	local point = barPoint(part, root.Position)
 	if not point or (point - root.Position).Magnitude > POLE.Arm + POLE.Server.Slack then return nil end
 	return point
@@ -1218,6 +1259,8 @@ local function checkHook(player: Player, character: Model, root: BasePart, part:
 	if workspace:GetServerTimeNow() < recordOf(player).readyAt then return nil, "not ready" end
 	if not ownsHook(player) then return nil, "no hook" end
 	if not part:IsDescendantOf(workspace) or CollectionService:HasTag(part, GRAPPLE.NeverTag) then return nil, "no grip" end
+	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose
+	if not part.Anchored and not part:IsA("Terrain") then return nil, "no grip" end
 	local distance = (point - root.Position).Magnitude
 	if distance > GRAPPLE.Range + GRAPPLE.Server.Slack or distance < GRAPPLE.MinRange - 2 then return nil, "out of range" end
 	if not part:IsA("Terrain") then
@@ -1226,9 +1269,13 @@ local function checkHook(player: Player, character: Model, root: BasePart, part:
 		if math.abs(localPoint.X) > half.X or math.abs(localPoint.Y) > half.Y or math.abs(localPoint.Z) > half.Z then return nil, "bad request" end
 	end
 	sightParams.FilterDescendantsInstances = { character }
-	local hit = workspace:Raycast(root.Position, point - root.Position, sightParams)
-	if hit and (hit.Position - point).Magnitude > GRAPPLE.Server.SightGap then return nil, "blocked" end
-	return point, nil
+	-- the server sees the body a little behind where its player does: the sight line may also start where it is heading
+	local ahead = root.Position + root.AssemblyLinearVelocity * GRAPPLE.Server.Lead
+	for _, from in { root.Position, ahead } do
+		local hit = worldRay(from, point - from, sightParams)
+		if not hit or (hit.Position - point).Magnitude <= GRAPPLE.Server.SightGap then return point, nil end
+	end
+	return nil, "blocked"
 end
 
 local function onState(player: Player, state: any, part: any, point: any)
@@ -1238,12 +1285,16 @@ local function onState(player: Player, state: any, part: any, point: any)
 		record.windowStart, record.sent = now, 0
 	end
 	record.sent += 1
-	if record.sent > NET.MaxPerSecond then return end
 	local character = player.Character
+	if state == nil then
+		-- letting go is always heard, however fast the requests came: a lost one would leave the body marked as swinging
+		if character then TraverseService.clear(character) end
+		return
+	end
 	local root = rootOf(character)
 	if not character or not root then return end
-	if state == nil then
-		TraverseService.clear(character)
+	if record.sent > NET.MaxPerSecond then
+		refuseRemote:FireClient(player, "too fast")
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -1256,13 +1307,18 @@ local function onState(player: Player, state: any, part: any, point: any)
 	local at: Vector3?
 	local reason: string? = "refused"
 	if state == "reel" then
-		if held == nil then at, reason = checkHook(player, character, root, part, point) end
+		-- a new throw replaces whatever the body was marked with; the client only sends one after it let go
+		if held ~= nil then TraverseService.clear(character) end
+		at, reason = checkHook(player, character, root, part, point)
 	elseif state == "pullup" then
 		if held == "swing" or held == "hang" then at = checkPole(root, part) end
 	else
-		if held == nil or held == "swing" or held == "hang" then at = checkPole(root, part) end
+		if held == "reel" then TraverseService.clear(character) end
+		at = checkPole(root, part)
 	end
 	if not at then
+		-- nothing stays published for a move the client was told to stop
+		if character:GetAttribute(NET.Attribute) ~= nil then TraverseService.clear(character) end
 		refuseRemote:FireClient(player, reason or "refused")
 		return
 	end

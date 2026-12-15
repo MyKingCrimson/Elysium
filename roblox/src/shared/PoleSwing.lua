@@ -128,7 +128,7 @@ local function seek(root: BasePart, humanoid: Humanoid, now: number)
 		searchedAt = now
 		table.clear(nearby)
 		for _, part in CollectionService:GetTagged(POLE.Tag) do
-			if part:IsA("BasePart") and part:IsDescendantOf(workspace) and (part.Position - root.Position).Magnitude <= POLE.Search + part.Size.Magnitude / 2 then
+			if part:IsA("BasePart") and part.Anchored and part:IsDescendantOf(workspace) and (part.Position - root.Position).Magnitude <= POLE.Search + part.Size.Magnitude / 2 then
 				table.insert(nearby, part)
 			end
 		end
