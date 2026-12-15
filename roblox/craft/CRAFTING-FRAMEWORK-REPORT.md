@@ -43,7 +43,7 @@ Only equipment gets a minigame: weapons, armor, tools, rings, amulets/jewellery,
 - Crafting uses a new rhythm minigame (original mechanics only, no third-party assets or branding): hit circles with approach rings, sliders from difficulty 5, spinners from 7, Perfect/Great/Good/Miss, combo, accuracy, procedural beat, the item assembling as notes land, particles and pops, combo glow, milestones at 10/25/50, soft miss, end screen. Reduce-flashing toggle. Gamepad gets an assisted cursor.
 - Smithing single craft uses the existing forge minigame (heat, hammer, quench); smelting bars is heat + quench only.
 - Anti-cheat: the server picks the seed and builds the same map, the client sends timestamps and positions, the server re-judges every note, drops impossible input (too fast, out of range, NaN), rejects spam, caps machine-perfect timing at score 85, and rejects runs that finish too fast, too slow, or after walking away (materials refunded).
-- Difficulty = rarity + material tier - (skill - levelReq)/10, clamped 1-10.
+- Minigame difficulty rises with the player's skill (Dec 15 rework): 1 + 7 x (level/90)^0.9, plus 0.4 per rarity step and 0.25 per material tier, clamped 1-10. Crafting level 1 plays at 1, level 40 at about 4, level 90 at about 8. Grades still reward skill. The old recipe-only rating (rarity + material tier - (skill - levelReq)/10) still sets each recipe's base craft time, so bulk times did not change.
 - Grades Poor / Common / Fine / Superior / Masterwork / Mythic from score plus a small level bonus. Mythic needs score 92+.
 
 ### Phase 4: bulk craft (`BulkService.lua`)
@@ -81,16 +81,18 @@ Only equipment gets a minigame: weapons, armor, tools, rings, amulets/jewellery,
 ### Crafting (rhythm)
 | Difficulty | Length (s) | BPM | Notes (avg) | Sliders | Spinners | Approach (s) | Perfect / Great / Good (± ms) | Circle size |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 12.0 | 92 | 13 | 0.0 | 0.0 | 1.35 | 75 / 140 / 220 | 0.075 |
-| 2 | 13.8 | 100 | 17 | 0.0 | 0.0 | 1.27 | 70 / 132 / 208 | 0.072 |
-| 3 | 15.6 | 108 | 22 | 0.0 | 0.0 | 1.18 | 66 / 125 / 196 | 0.069 |
-| 4 | 17.3 | 116 | 29 | 0.0 | 0.0 | 1.10 | 61 / 118 / 185 | 0.067 |
-| 5 | 19.1 | 124 | 32 | 4.5 | 0.0 | 1.02 | 57 / 111 / 173 | 0.064 |
-| 6 | 20.9 | 132 | 38 | 6.9 | 0.0 | 0.93 | 52 / 103 / 161 | 0.061 |
-| 7 | 22.7 | 140 | 38 | 7.5 | 1.0 | 0.85 | 48 / 96 / 150 | 0.058 |
-| 8 | 24.4 | 148 | 43 | 9.5 | 1.0 | 0.77 | 43 / 89 / 138 | 0.056 |
-| 9 | 26.2 | 156 | 40 | 10.2 | 2.0 | 0.68 | 39 / 82 / 126 | 0.053 |
-| 10 | 28.0 | 164 | 45 | 12.2 | 2.0 | 0.60 | 35 / 75 / 115 | 0.050 |
+| 1 | 12.0 | 84 | 7 | 0.0 | 0.0 | 1.50 | 80 / 150 / 240 | 0.100 |
+| 2 | 13.8 | 91 | 11 | 0.0 | 0.0 | 1.41 | 75 / 142 / 227 | 0.096 |
+| 3 | 15.6 | 99 | 16 | 0.0 | 0.0 | 1.32 | 71 / 134 / 215 | 0.093 |
+| 4 | 17.3 | 106 | 22 | 0.0 | 0.0 | 1.23 | 66 / 126 / 203 | 0.089 |
+| 5 | 19.1 | 113 | 27 | 2.8 | 0.0 | 1.14 | 62 / 118 / 191 | 0.086 |
+| 6 | 20.9 | 121 | 33 | 4.0 | 0.0 | 1.06 | 57 / 111 / 178 | 0.082 |
+| 7 | 22.7 | 128 | 34 | 3.6 | 1.0 | 0.97 | 53 / 103 / 166 | 0.079 |
+| 8 | 24.4 | 135 | 40 | 4.8 | 1.0 | 0.88 | 48 / 95 / 154 | 0.075 |
+| 9 | 26.2 | 143 | 40 | 5.8 | 2.0 | 0.79 | 44 / 87 / 142 | 0.072 |
+| 10 | 28.0 | 150 | 46 | 8.0 | 2.0 | 0.70 | 40 / 80 / 130 | 0.068 |
+
+The run includes 0.8 s of quiet and a 4-beat count-in before the first note.
 
 ### Smithing (forge)
 | Forge hits | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
@@ -164,6 +166,16 @@ Jeweller's bench: 3.2-8.2 s. Smelting a bar: 7.0 s.
 | Smithing:Cuirass_Mithral | **Bulk** | +0 | – |  10.3 |  34.5 |  35.1 |  17.0 |   3.1 |   0.0 |
 | Smithing:Cuirass_Mithral | **Bulk** | +10 | – |   6.9 |  29.8 |  37.5 |  21.4 |   4.3 |   0.0 |
 | Smithing:Cuirass_Mithral | **Bulk** | +30 | – |   5.2 |  26.9 |  36.8 |  25.0 |   6.1 |   0.0 |
+
+## Rhythm minigame rework (Dec 15)
+Asked for: bigger, less awkward, fairer timing, more direction, and a learning curve that rises with Crafting skill.
+- **Bigger**: the board fills 86% of the screen height (was 72%), centred, with a slim item column on the left. Circles are a third bigger (radius 0.10 to 0.068 of the board, was 0.075 to 0.05), numbers bigger.
+- **Timing**: sounds are made once and reused (a new Sound per beat loaded late and drifted off the beat). Notes now sit on a steady beat in 4-beat bars from set patterns: quarter notes only until difficulty 4, half beats after; two bars often repeat like a phrase. A 3, 2, 1, Go count-in on the beat, and the board's edge pulses on every beat. Slightly wider windows at the easy end (Good 240 ms at difficulty 1).
+- **Direction**: a line with an arrow from each note to the next; the next note is drawn brightest and the later ones dimmer; each hit says early or late, and a meter under the board shows where each hit landed. A how-to card shows on a player's first 3 runs per session (Begin, Z/X/Enter/A, or by itself after 12 s).
+- **Fair**: the jump to the next note grows with the time to it (no long jump on a short gap); notes on screen together are always at least 2.4 radii apart (checked on 2,000 maps, closest 2.4 radii); spinners appear one beat before they start instead of covering notes early.
+- **Learning curve**: see the difficulty line above.
+- Server scoring is unchanged (same RhythmMap on both sides). Offline tests: 37 pass, including the new overlap, beat-grid, jump and learning-curve checks.
+- Installer: `roblox/install/install_craft_rhythm.lua` (built by `build_rhythm.py`) rewrites only RecipeConfig, Recipes, RhythmMap and RhythmGame, so it does not undo the mining fix in PR 32.
 
 ## Assets that need manual art or audio
 - Item previews are procedural stand-ins (`ItemPreview.lua`): real models for crafted gear, bars, gems, scrolls.

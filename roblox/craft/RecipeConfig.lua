@@ -26,13 +26,26 @@ R.StationSkill = {
 
 ---------------------------------------------------------------------------
 -- Difficulty (all skills' minigames)
---   difficulty = rarity + material tier - (skillLevel - levelReq) / LevelStep, clamped
+--   The minigame grows with the player's skill (a learning curve): a new
+--   crafter gets slow, steady, roomy runs; a master gets fast, dense ones with
+--   sliders and spinners. Rarer recipes and materials add a little on top.
+--   difficulty = 1 + SkillSpan x (skill / SkillCap) ^ SkillCurve
+--              + (rarity - 1) x RarityWeight + material tier x TierWeight, clamped
+--   Grades still reward skill (CraftData.gradeFor), so a harder run at a high
+--   level is the price of better odds, not a penalty.
+-- RecipeDifficulty (the old recipe-only rating) still sets each recipe's own
+-- base craft time, so bulk times do not change with this curve.
 ---------------------------------------------------------------------------
 R.Difficulty = {
 	Rarity = { common = 1, uncommon = 2, rare = 3, legendary = 4, unique = 5 }, -- recipe rarity points (proposed)
 	-- material tier = highest rarity among the inputs: common 0 ... unique 4 (proposed)
 	MaterialTier = { common = 0, uncommon = 1, rare = 2, legendary = 3, unique = 4 },
-	LevelStep = 10, -- every 10 levels over the requirement lowers difficulty by 1 (proposed)
+	LevelStep = 10, -- recipe rating only: every 10 levels over the requirement lowers it by 1
+	-- the skill curve (proposed)
+	SkillCap = 90, -- skill level where the curve tops out
+	SkillSpan = 7, -- difficulty the skill adds from level 1 to SkillCap
+	SkillCurve = 0.9, -- < 1: the early levels climb a little faster
+	RarityWeight = 0.4, TierWeight = 0.25, -- what a rarer recipe / material adds
 	Min = 1, Max = 10,
 }
 
@@ -41,19 +54,25 @@ R.Difficulty = {
 -- Every value is given at difficulty 1 (Easy) and 10 (Hard) and lerped.
 ---------------------------------------------------------------------------
 R.Rhythm = {
-	Bpm = { 92, 164 }, -- tempo (proposed)
+	Bpm = { 84, 150 }, -- tempo (proposed)
 	Seconds = { 12, 28 }, -- run length; never outside MinSeconds..MaxSeconds (confirmed: 10-30 s)
 	MinSeconds = 10, MaxSeconds = 30,
-	LeadIn = 1.5, -- s before the first note (counts in the length)
-	Density = { 0.8, 1.3 }, -- notes per beat (proposed)
-	Approach = { 1.35, 0.6 }, -- s the approach ring takes to close (proposed)
+	LeadIn = 0.8, -- s of quiet before the count-in starts (counts in the length)
+	CountIn = 4, -- beats counted out loud (3, 2, 1, go) before the first note
+	HowToRuns = 3, -- the how-to card shows on a player's first runs each session
+	HowToSeconds = 12, -- it starts by itself after this (keep well under MaxLate)
+	Density = { 0.65, 1.35 }, -- notes per beat (proposed); notes fall on the beat, half beats only from HalfBeatsFrom
+	HalfBeatsFrom = 4, -- difficulty where off-beat (half beat) notes start
+	Approach = { 1.5, 0.7 }, -- s the approach ring takes to close (proposed)
 	-- timing windows (+- seconds) (proposed). Wider than rhythm-game norms at the easy end, so a beginner passes comfortably.
-	Perfect = { 0.075, 0.035 },
-	Great = { 0.14, 0.075 },
-	Good = { 0.22, 0.115 },
-	Radius = { 0.075, 0.05 }, -- hit circle radius as a share of the field height (proposed)
-	HitSlack = 1.35, -- a click counts within radius x this (touch and lag slack)
-	Spacing = { 0.16, 0.3 }, -- distance between consecutive notes (field heights)
+	Perfect = { 0.08, 0.04 },
+	Great = { 0.15, 0.08 },
+	Good = { 0.24, 0.13 },
+	Radius = { 0.1, 0.068 }, -- hit circle radius as a share of the field height (proposed)
+	HitSlack = 1.3, -- a click counts within radius x this (touch and lag slack)
+	Spacing = { 0.2, 0.34 }, -- distance per beat between consecutive notes (field heights): longer gap, longer jump
+	MinSeparation = 2.4, -- notes on screen together stay at least radius x this apart (never overlap)
+	MaxJump = 0.45, -- longest jump between two notes (field heights)
 	-- sliders and spinners unlock at higher difficulty only (confirmed)
 	SliderFrom = 5, SliderShare = { 0.15, 0.3 }, -- share of notes that are sliders at SliderFrom .. 10
 	SliderBeats = { 1, 2 }, -- slider length in beats
