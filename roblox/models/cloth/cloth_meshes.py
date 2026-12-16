@@ -54,6 +54,7 @@ def skirt_points():
 # Hunters' coat skirts (hide sets, Dec 16): split at the back and both sides so they clear a saddle. A split is a column
 # given twice at the same place: the solver ties no point across a zero-width gap and the mesh leaves that cell open.
 SPLIT_ANGLES = (-78, -40, 0, 0, 45, 90, 90, 135, 180, 180, 220, 258)  # degrees round the hips; 0 = right side, 90 = back
+VENT = 7  # degrees each side of a split stands apart at the hem, at rest
 
 
 def split_skirt_points(rows, step):
@@ -63,9 +64,12 @@ def split_skirt_points(rows, step):
         grid = []
         for row in range(rows):
             t = row / (rows - 1)
-            half_w, half_d = 1.06 * (1 + 0.24 * t), 0.60 * (1 + 0.38 * t)
+            half_w, half_d = 1.06 * (1 + 0.36 * t), 0.60 * (1 + 0.6 * t)  # an A-line: it flares from the belt
             ring = []
-            for deg in SPLIT_ANGLES:
+            for k, deg in enumerate(SPLIT_ANGLES):
+                twin = SPLIT_ANGLES[k - 1] == deg if k else False  # the second column of a split
+                first = k + 1 < len(SPLIT_ANGLES) and SPLIT_ANGLES[k + 1] == deg
+                deg += VENT * t * (1 if twin else -1 if first else 0)  # the vent hangs open, wider toward the hem
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
                 ring.append((half_w * math.copysign(abs(c) ** 0.45, c), half_d * math.copysign(abs(s) ** 0.45, s), top - step * row))
             grid.append(ring)
