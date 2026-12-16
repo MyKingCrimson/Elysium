@@ -2342,10 +2342,29 @@ def baldric(leather, family, shape, y_front, y_back, tokens=(0.32, 0.52), back=T
     return parts
 
 
+ARM_TOP = 0.5  # the upper arm's top in its unit space: a cloak with no plate under it rests here
+
+
+def _seat(parts, r, a0, a1, share=0.97):
+    """Where a cloak's top rests: on the highest plate under its own cap (a neck guard or rim outside the cap does not
+    lift it; a stray stud is ignored), or on the arm itself. The owner saw cloaks float above the shoulder (Dec 16)."""
+    heights = []
+    for obj in parts:
+        basis = obj.matrix_basis
+        for v in obj.data.vertices:
+            p = basis @ v.co
+            deg = math.degrees(math.atan2(p.x, -p.y)) % 360
+            if math.hypot(p.x, p.y) > r * 0.45 and a0 <= deg <= a1 and p.z > 0.2:
+                heights.append(p.z)
+    heights.sort()
+    plate = heights[int(share * (len(heights) - 1))] if heights else ARM_TOP
+    return max(plate, ARM_TOP) + 0.015
+
+
 def half_cloak(parts, cloth, trim, low=-0.95, a0=15, a1=205, knots=None):
     """A cloak worn over one shoulder: it clears whatever the shoulder already wears and hangs outside the arm."""
     r = max(_extent(parts, 0, 1, lambda p: -0.2 < p.z < 0.5, H), math.hypot(H, H) - 0.04) + 0.03
-    top = max(_extent(parts, 2, 1, None, 0.6), 0.58) + 0.03
+    top = _seat(parts, r, a0, a1)
     wall_ = [(top, -r * 0.55), (top - 0.05, -0.1), (top - 0.3, -0.005), (low, 0.03), (low, 0.012), (top - 0.3, -0.025), (top - 0.07, -0.12)]
     taper = [1.0 - 0.26 * (abs(i - 6) / 6) ** 1.5 for i in range(13)]  # the hem rises toward both edges: it hangs, it is not a board
     made = [forge.arc("SoftCloak", cloth, r, a0, a1, wall_, 12, taper),
