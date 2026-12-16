@@ -2388,7 +2388,7 @@ def badge(parts, family, shape, trim=None):
     x = _extent(parts, 0, 1, lambda p: 0.0 < p.z < 0.45 and abs(p.y) < 0.3, H) + 0.012
     out = (1, 0, 0)
     if shape == "disc":
-        return [dome("Badge", family, (x, 0, 0.22), 0.2, "out", 0.05, 10)] + kit.rivets("BadgeBoss", trim or family, [(x + 0.05, 0, 0.22)], 0.05, "out")
+        return [dome("Badge", family, (x, 0, 0.22), 0.16, "out", 0.045, 10)] + kit.rivets("BadgeBoss", trim or family, [(x + 0.045, 0, 0.22)], 0.04, "out")  # 20% smaller (critic)
     if shape == "square":
         return [dome("Badge", family, (x, 0, 0.22), 0.22, "out", 0.04, 4)] + kit.rivets("BadgeBoss", trim or family, [(x + 0.04, 0, 0.22)], 0.05, "out")
     if shape == "leaf":
