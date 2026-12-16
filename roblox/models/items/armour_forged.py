@@ -1422,9 +1422,9 @@ def gilt_breast(prefix, rows, sun_z, rays):
     return parts
 
 
-def halo(name="RigidHalo", z=0.1, radius=0.74):
+def halo(name="RigidHalo", z=0.04, radius=0.74):
     """The Sunwarden's halo: a thin ring standing behind the head."""
-    return forge.place(forge.arc(name, AU, radius, 0, 360, [(-0.014, -0.03), (0.014, -0.03), (0.014, 0.03), (-0.014, 0.03)], 32), at=(0, R + 0.05, z), rot=(90, 0, 0))
+    return forge.place(forge.arc(name, AU, radius, 0, 360, [(-0.014, -0.03), (0.014, -0.03), (0.014, 0.03), (-0.014, 0.03)], 32), at=(0, 0.16, z), rot=(90, 0, 0))
 
 
 def crown_points(prefix, z, tall=0.17):
@@ -1443,7 +1443,7 @@ def gold_helm(cut="Str"):
     sight. Dexterity: the crowned skull open-faced. Arcane: the crown and the halo over a cloth cap."""
     spec, b = SHELLS["Gold"], brow_of("Gold")
     if cut == "Arc":
-        return kit.cloth_cap(AU_CLOTH) + [kit.hband("SoftCirclet", AUD, 0.2, R + 0.012, 0.07, 24)] + crown_points("SoftPoint", 0.21, 0.15) + [halo("RigidHalo", 0.1, 0.72)] + \
+        return kit.cloth_cap(AU_CLOTH) + [kit.hband("SoftCirclet", AUD, 0.2, R + 0.012, 0.07, 24)] + crown_points("SoftPoint", 0.21, 0.15) + [halo("RigidHalo", 0.04, 0.72)] + \
             beads("SoftBead", [(math.sin(math.radians(a)) * (R + 0.03), -math.cos(math.radians(a)) * (R + 0.03), 0.2) for a in range(15, 360, 30)], "up", 0.018) + socket("Gem", AU, (0, -(R + 0.04), 0.2), 0.024)
     skull = [kit.helm_dome("Skull", AU, b, spec["top"], spec["bulge"]), kit.hband("Brow", AUD, b, R + 0.036, 0.05)] + crown_points("Point", b) + [halo()]
     if cut == "Dex":

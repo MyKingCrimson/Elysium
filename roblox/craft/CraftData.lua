@@ -291,11 +291,13 @@ function D.resolve(id)
 	elseif T.kind == "armor" then
 		def.slot = T.slot
 		def.icon = SLOT_ICON[T.slot]
-		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward }
-		-- Each metal has its own set of models (ItemModels: <Metal>Helm, <Metal>Torso...); a socketed gem
-		-- colours its sockets. Metals without a set fall back to the plate set tinted by `color`.
+		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
+		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>DexHelm,
+		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
+		-- the plate set tinted by `color`.
+		local set = info.mat .. (T.armorCut or "")
 		def.look = { style = "plate", color = hex(M.color), trim = hex(M.color):Lerp(Color3.new(0, 0, 0), 0.35),
-			set = info.mat, helm = info.mat .. "Helm", socket = true, gem = gem and hex(gem.color) or nil }
+			set = set, helm = set .. "Helm", socket = true, gem = gem and hex(gem.color) or nil }
 		def.hidesHair = T.slot == "Helmet"
 	elseif T.kind == "ring" then
 		def.slot = "Ring"
