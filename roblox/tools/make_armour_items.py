@@ -5,7 +5,7 @@ generated so the entries stay consistent. Outputs:
 - roblox/install/armour_items.lua.txt: inserted into the live EquipmentData by the
   armour installer (before "-- Belts"). Hide and lore pieces.
 - roblox/cloth/ClothSetDrapes.lua: the real cloth each set's chest piece wears, read
-  from DRAPES in armour_forged/hide/lore.py and METALS in armour_styles.py (the model files are the one source).
+  from DRAPES in armour_forged/hide/lore.py and OWN_WEAR in armour_styles.py (the model files are the one source).
 Stats are first proposals for the owner to tune. Forged metal pieces are not here:
 smithing makes those (CraftData), and ItemModels picks their model by metal.
 Usage: python roblox/tools/make_armour_items.py
@@ -83,14 +83,11 @@ def set_drapes() -> dict[str, list[tuple[str, str]]]:
         for node in ast.parse(path.read_text()).body:
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "DRAPES" for t in node.targets):
                 found.update(ast.literal_eval(node.value))
-    # the Dexterity and Arcane cuts of the forged metals build their drapes from METALS (armour_styles.py)
+    # the Dexterity and Arcane cuts of the forged metals: OWN_WEAR in armour_styles.py holds (drapes, underarmour) per cut
     for node in ast.parse(STYLES.read_text()).body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "METALS" for t in node.targets):
-            for metal, row in ast.literal_eval(node.value).items():
-                hide = "#" + row[2].partition("#")[2]
-                dark = metal in ("ColdIron", "Obsidian", "Adamantine")  # FAMILY "dark" in armour_styles.py
-                found[metal + "Dex"] = [("Tabard", hide), ("BackTabard", hide)] if dark else [("Cape", row[3])]
-                found[metal + "Arcane"] = [("CoatSkirt", row[3]), ("Cape", row[3])]
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "OWN_WEAR" for t in node.targets):
+            for metal, wear in ast.literal_eval(node.value).items():
+                found[metal + "Dex"], found[metal + "Arcane"] = wear["Dex"][0], wear["Arcane"][0]
     return found
 
 
