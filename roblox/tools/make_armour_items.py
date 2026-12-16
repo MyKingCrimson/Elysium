@@ -87,7 +87,9 @@ def set_drapes() -> dict[str, list[tuple[str, str]]]:
     for node in ast.parse(STYLES.read_text()).body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "METALS" for t in node.targets):
             for metal, row in ast.literal_eval(node.value).items():
-                found[metal + "Dex"] = [("Cape", row[3])]
+                hide = "#" + row[2].partition("#")[2]
+                dark = metal in ("ColdIron", "Obsidian", "Adamantine")  # FAMILY "dark" in armour_styles.py
+                found[metal + "Dex"] = [("Tabard", hide), ("BackTabard", hide)] if dark else [("Cape", row[3])]
                 found[metal + "Arcane"] = [("CoatSkirt", row[3]), ("Cape", row[3])]
     return found
 

@@ -207,6 +207,10 @@ def main() -> None:
         for obj in group:
             obj.location.y -= 300
             obj.location.x += i * 4.6
+    worn = {obj for group in groups for obj in group}
+    for obj in bpy.context.scene.objects:  # bake helpers left at the origin must not show at the first figure's feet
+        if obj.type == "MESH" and obj not in worn:
+            obj.hide_render = True
     scene = bpy.context.scene
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"

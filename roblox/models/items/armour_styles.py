@@ -30,13 +30,13 @@ METALS = {
     "Copper": ("Copper", "Brass", "Leather#7A5A40", "#8A4A2E", "disc"),
     "Iron": ("Iron", "Iron#5A5A5E", "Leather#5E4632", "#5A5248", "rivets"),
     "Steel": ("Steel", "Brass", "Leather#4A3A2E", "#2A3A5A", "cross"),
-    "ColdIron": ("ColdIron", "Silver", "Leather#46525E", "#5E6E7E", "shards"),  # grey-blue
+    "ColdIron": ("ColdIron", "Silver", "Leather#5E6E80", "#7888A0", "shards"),  # blue-grey wool
     "CrimsonSteel": ("CrimsonSteel#C8484C", "Iron#3A2A2C", "Leather#4A1A1E", "#4A0E14", "thorns"),  # oxblood
     "Mithral": ("Silver#E0F0FF", "Gold", "Leather#56685C", "#5A7A6A", "leaves"),  # grey-green
-    "Adamantine": ("Steel#3E5C4A", "Brass#8A7A50", "Leather#24362A", "#2E3A30", "horns"),  # deep green
+    "Adamantine": ("Steel#3E5C4A", "Brass#B8A070", "Leather#34503C", "#3E5A46", "horns"),  # deep green, pale bronze trim
     "Silver": ("Silver", "Gold", "Leather#1E2A44", "#1E2A44", "crescent"),  # navy
     "Gold": ("Gold", "Brass#8A6A30", "Leather#B8A47C", "#E8E0C8", "sun"),  # cream
-    "Obsidian": ("Obsidian", "Leather#2A2626", "Leather#1C1A1E", "#1A1A20", "shards"),  # black
+    "Obsidian": ("Obsidian", "Silver#8A8494", "Leather#5A585E", "#6A6870", "shards"),  # ash grey, violet lining
     "Platinum": ("Platinum", "Brass", "Leather#9C9C98", "#D8D0C0", "filigree"),  # pale grey
 }
 # Eight bodies, not twenty-two (design thread, Dec 16): four families of metals, each with its own
@@ -136,6 +136,11 @@ DARK_STRAP = "Leather#3A2C22"
 DARK_CORD = "Leather#2A2018"
 
 
+def emblems(metal, z, y):
+    """The metal's motif large on the chest (about 40% of its width) and small on the belt's end."""
+    return motif("Emblem", metal, (0, y, z), 2.0) + motif("BeltEmblem", metal, (0.3, FRONT - 0.04, -0.38), 0.6)
+
+
 def bandolier(parts, leather, trim):
     """One bandolier of throwing knives slung from the right shoulder to the left hip."""
     a, b = (-0.44, FRONT - 0.03, 0.44), (0.44, FRONT - 0.03, -0.3)
@@ -162,35 +167,36 @@ def dex_torso(metal):
     plate, trim, leather, colour, _ = METALS[metal]
     parts = [shell("Jerkin", leather, [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.42), (0.34, 0.5)])]
     if FAMILY[metal] == "dark":
-        parts += [shell("Yoke", plate, [(H + 0.012, 0.24), (H + 0.03, 0.29), (0.5, 0.43), (0.36, 0.5)]), band("YokeEdge", trim, 0.25, H + 0.02, 0.028),
-                  kit.block("Placket", plate, (0, FRONT - 0.02, 0.26), (0, FRONT - 0.02, -0.32), (0.06, 0.014), side=(1, 0, 0), c=0.2)]
+        parts += [shell("Yoke", plate, [(H + 0.012, 0.2), (H + 0.03, 0.25), (0.5, 0.43), (0.36, 0.5)]),
+                  kit.block("YokeEdge", trim, (-0.5, FRONT - 0.022, 0.215), (0.5, FRONT - 0.022, 0.215), (0.016, 0.01), side=(0, 0, 1)),
+                  kit.block("Placket", plate, (0, FRONT - 0.02, 0.2), (0, FRONT - 0.02, -0.32), (0.06, 0.014), side=(1, 0, 0), c=0.2)]
         parts += kit.rivets("Brig", trim, [(x, FRONT - 0.012, z) for x in (-0.38, -0.24, 0.24, 0.38) for z in (0.14, 0.0, -0.14, -0.28)], 0.02)
         parts += kit.rivets("BrigBack", trim, [(x, BACK + 0.012, z) for x in (-0.3, -0.1, 0.1, 0.3) for z in (0.14, -0.04, -0.22)], 0.02, "back")
         parts += kit.rivets("PlacketStud", trim, [(0, FRONT - 0.04, z) for z in (0.18, 0.0, -0.18)], 0.026)
         parts += kit.buckle_belt("Belt", DARK_STRAP, trim) + kit.tassets("Tasset", plate, trim, rows=1)
-        return parts + motif("Badge", metal, (-0.26, FRONT - 0.045, 0.34), 0.75) + socket("Gem", trim, (0, FRONT - 0.045, 0.34), 0.03)
-    parts += [shell("Breast", plate, [(H + 0.012, 0.04), (H + 0.03, 0.1), (H + 0.03, 0.3), (0.5, 0.43), (0.36, 0.5)]), band("BreastEdge", trim, 0.06, H + 0.022, 0.03),
+        return parts + emblems(metal, 0.36, FRONT - 0.045) + socket("Gem", trim, (0, FRONT - 0.045, 0.44), 0.026)
+    parts += [shell("Breast", plate, [(H + 0.012, 0.04), (H + 0.03, 0.1), (H + 0.03, 0.3), (0.5, 0.43), (0.36, 0.5)]),
+              kit.block("BreastEdge", trim, (-0.5, FRONT - 0.026, 0.075), (0.5, FRONT - 0.026, 0.075), (0.016, 0.01), side=(0, 0, 1)),
               rib("Keel", plate, [(0, FRONT - 0.012, 0.08), (0, FRONT - 0.028, 0.42)])]
     bandolier(parts, leather, trim)
     parts += kit.buckle_belt("Belt", DARK_STRAP, trim)
     hip_plate(parts, plate, trim)
     parts += kit.pouch("Pouch", leather, (-0.3, FRONT - 0.04, -0.3), flap=DARK_STRAP)
-    return parts + motif("Badge", metal, (0.24, FRONT - 0.045, 0.32), 0.7) + socket("Gem", trim, (0, FRONT - 0.04, 0.16), 0.03)
+    return parts + emblems(metal, 0.3, FRONT - 0.045) + socket("Gem", trim, (0, FRONT - 0.045, 0.45), 0.026)
 
 
 def dex_pauldron(metal):
-    """The leading (right) shoulder: common a strapped cop, dark one large layered pauldron."""
+    """The armoured shoulder: layered plates a third larger than a plain cop, the metal's motif on its cap."""
     plate, trim, leather, _, _ = METALS[metal]
-    if FAMILY[metal] == "dark":
-        return kit.pauldron("P", plate, trim, layers=3, reach=0.15, drop=0.19) + motif("Badge", metal, (H + 0.2, 0, 0.44), 0.55, "out")
-    return [lame("Pad", leather, 0.62, 0.16, 0.42, H + 0.03), dome("Cop", plate, (H + 0.05, 0, 0.42), 0.3, "out", 0.09, 12),
-            lame("CopLame", plate, 0.2, 0.02, H + 0.05, H + 0.035), band("Strap", DARK_STRAP, -0.04, H + 0.035, 0.05)] + motif("Badge", metal, (H + 0.14, 0, 0.42), 0.5, "out")
+    dark = FAMILY[metal] == "dark"
+    parts = kit.pauldron("P", plate, trim, layers=3 if dark else 2, reach=0.17 if dark else 0.14, drop=0.19)
+    return parts + motif("Badge", metal, (H + (0.22 if dark else 0.19), 0, 0.46), 0.9, "out")
 
 
 def dex_pauldron_left(metal):
-    """The off (left) arm stays light: a leather pad and a strap."""
+    """The off arm stays light and clearly narrower: a thin leather cap and a strap."""
     plate, trim, leather, _, _ = METALS[metal]
-    return [lame("Pad", leather, 0.62, 0.2, 0.42, H + 0.03), band("PadEdge", DARK_STRAP, 0.22, H + 0.03, 0.04), band("Strap", DARK_STRAP, -0.04, H + 0.03, 0.05)]
+    return [lame("Cap", leather, 0.6, 0.36, 0.42, H + 0.012), band("Strap", DARK_STRAP, 0.3, H + 0.006, 0.04)]
 
 
 def dex_bracer(metal):
@@ -204,14 +210,18 @@ def dex_glove(metal):
 
 
 def dex_greave(metal):
-    """A full greave, knee to ankle, 70% of the leg's front, under a small knee cap."""
+    """A full greave, knee to ankle: a front plate with returns round both sides of the shin,
+    tied behind with straps, under a small knee cap."""
     plate, trim, leather, _, _ = METALS[metal]
-    return [shell("Legging", leather, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]),
-            kit.block("Shin", plate, (0, -(H + 0.014), 0.38), (0, -(H + 0.004), -0.46), (0.37, 0.016), (0.3, 0.014), side=(1, 0, 0), c=0.16),
-            rib("ShinRidge", plate, [(0, -(H + 0.024), 0.36), (0, -(H + 0.014), -0.44)]),
-            kit.block("ShinEdge", trim, (0, -(H + 0.017), -0.42), (0, -(H + 0.008), -0.46), (0.3, 0.014), side=(1, 0, 0), c=0.16),
-            dome("Knee", plate, (0, -H - 0.024, 0.42), 0.14, "front", 0.045, 10),
-            band("Tie", DARK_STRAP, 0.18, H - 0.005, 0.04), band("Tie2", DARK_STRAP, -0.26, H - 0.012, 0.04)]
+    parts = [shell("Legging", leather, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]),
+             kit.block("Shin", plate, (0, -(H + 0.016), 0.38), (0, -(H + 0.008), -0.46), (0.5, 0.016), (0.47, 0.014), side=(1, 0, 0), c=0.08),
+             rib("ShinRidge", plate, [(0, -(H + 0.026), 0.36), (0, -(H + 0.018), -0.44)]),
+             dome("Knee", plate, (0, -H - 0.026, 0.42), 0.14, "front", 0.045, 10),
+             band("Tie", DARK_STRAP, 0.16, H - 0.004, 0.04), band("Tie2", DARK_STRAP, -0.3, H - 0.012, 0.04)]
+    for s in (-1, 1):
+        parts.append(kit.block(f"ShinSide{s}", plate, (s * (H + 0.016), -0.28, 0.36), (s * (H + 0.008), -0.3, -0.46), (0.26, 0.014), (0.22, 0.012), side=(0, 1, 0), c=0.1))
+        parts.append(kit.block(f"ShinSideEdge{s}", trim, (s * (H + 0.02), -0.05, 0.34), (s * (H + 0.012), -0.1, -0.44), (0.016, 0.012), side=(0, 1, 0), c=0.2))
+    return parts
 
 
 def dex_boot(metal):
@@ -226,8 +236,8 @@ def dex_boot(metal):
 # gorget and collar plates, rune channels that glow, a focus over the heart, a tome on the belt,
 # layered mantles with a small rune cop, rune cuffs, soft boots.
 # =====================================================================================
-ARCANE_HELM = {"Steel": "mask", "Obsidian": "mask", "ColdIron": "mask", "Mithral": "circlet", "Silver": "circlet", "Platinum": "circlet",
-               "Copper": "hat", "Iron": "hat", "Adamantine": "hat", "Gold": "veil", "CrimsonSteel": "veil"}
+ARCANE_HELM = {"Obsidian": "mask", "ColdIron": "circlet", "Mithral": "circlet", "Silver": "circlet", "Platinum": "circlet",
+               "Copper": "hat", "Iron": "hat", "Steel": "hat", "Adamantine": "hat", "Gold": "veil", "CrimsonSteel": "veil"}  # the one closed mask is Obsidian's
 SPELL_MASK = [(-0.5, F, F - 0.01), (-0.1, F + 0.04, F), (0.24, F, F - 0.01)]
 
 
@@ -283,18 +293,19 @@ def arcane_torso(metal):
     dark tunic, plate lapel edges, talismans hanging from the sash; its skirt is the cloth system's."""
     plate, trim, leather, colour, _ = METALS[metal]
     robe = cloth(colour)
-    dark = "Cloth#1E1A22" if colour != "#1A1A20" else "Cloth#3A3644"
+    dark = "Cloth#3A2A4E" if metal == "Obsidian" else "Cloth#1E1A22"  # Obsidian's lining is violet
     parts = [shell("Robe", robe, [(0.5, -0.5), (H, -0.3), (H + 0.008, 0.3), (0.49, 0.42), (0.34, 0.5)]),
              shell("Collar", plate, [(0.36, 0.5), (0.5, 0.46), (H + 0.04, 0.34), (H + 0.03, 0.26), (H + 0.01, 0.24)])]
     if FAMILY[metal] == "dark":
         parts.append(kit.block("Tunic", dark, (0, FRONT - 0.008, 0.44), (0, FRONT - 0.008, -0.5), (0.13, 0.008), (0.2, 0.008), side=(1, 0, 0), c=0.05))
         for s in (-1, 1):  # the coat's front edges, bound in metal
-            parts.append(kit.block(f"CoatEdge{s}", plate, (s * 0.14, FRONT - 0.016, 0.42), (s * 0.21, FRONT - 0.016, -0.5), (0.022, 0.012), side=(1, 0, 0), c=0.2))
+            parts.append(kit.block(f"CoatEdge{s}", trim, (s * 0.14, FRONT - 0.016, 0.42), (s * 0.21, FRONT - 0.016, -0.5), (0.022, 0.012), side=(1, 0, 0), c=0.2))
         parts += kit.buckle_belt("Sash", dark, trim, height=0.1)
         for i, (x, drop) in enumerate(((-0.34, 0.1), (-0.24, 0.05), (0.3, 0.08))):  # talismans on cords
             parts.append(kit.conduit(f"Cord{i}", [(x, FRONT - 0.03, -0.36), (x, FRONT - 0.035, -0.4 - drop * 0.4)], radius=0.008, family=DARK_CORD))
             parts.append(kit.block(f"Talisman{i}", plate, (x, FRONT - 0.035, -0.39 - drop * 0.4), (x, FRONT - 0.035, -0.47 - drop * 0.3), (0.034, 0.008), (0.022, 0.008), side=(1, 0, 0), c=0.3))
-        parts += pectoral(metal, 0.26)
+        parts += [shell("Mantle", robe, [(H + 0.02, 0.16), (H + 0.055, 0.2), (H + 0.055, 0.36), (0.5, 0.45), (0.36, 0.5)]), band("MantleEdge", trim, 0.18, H + 0.045, 0.024)]
+        parts += pectoral(metal, 0.3)
         return parts + [rune_line("SpineRune", [(0, BACK + 0.012, 0.4), (0, BACK + 0.012, -0.2)])]
     for s in (-1, 1):  # a stole: two bands from the collar to the sash, one sunk slit of light down each
         parts.append(kit.block(f"Stole{s}", dark, (s * 0.3, FRONT - 0.012, 0.44), (s * 0.3, FRONT - 0.012, -0.34), (0.075, 0.01), side=(1, 0, 0), c=0.1))
@@ -313,9 +324,8 @@ def arcane_pauldron(metal):
     layers, clasped with the metal's motif."""
     plate, trim, leather, colour, _ = METALS[metal]
     robe = cloth(colour)
-    if FAMILY[metal] == "dark":
-        return [lame("Mantle", robe, 0.66, 0.26, 0.44, H + 0.1), lame("Mantle2", robe, 0.34, 0.06, H + 0.08, H + 0.11), lame("Mantle3", robe, 0.14, -0.16, H + 0.06, H + 0.09),
-                band("MantleEdge", trim, -0.14, H + 0.085, 0.022), dome("Clasp", plate, (H + 0.1, 0, 0.44), 0.1, "out", 0.03, 10)] + motif("Badge", metal, (H + 0.14, 0, 0.44), 0.5, "out")
+    if FAMILY[metal] == "dark":  # the torso's mantle carries on over the shoulders as one draped piece
+        return [lame("Mantle", robe, 0.66, 0.2, 0.44, H + 0.06), band("MantleEdge", trim, 0.21, H + 0.05, 0.024)]
     parts = [lame("Mantle", robe, 0.64, 0.1, 0.44, H + 0.05), lame("Mantle2", robe, 0.4, -0.06, H + 0.05, H + 0.07),
              shell("Cop", plate, [(0.2, 0.66), (0.44, 0.62), (H + 0.06, 0.5), (H + 0.08, 0.36), (H + 0.05, 0.34)]), band("CopEdge", trim, 0.36, H + 0.08, 0.025)]
     parts.append(rune_line("Rune", [(H + 0.085, -0.2, 0.44), (H + 0.085, 0.2, 0.44)]))
@@ -346,10 +356,11 @@ def arcane_boot(metal):
 
 
 # The real cloth each cut's chest piece wears. Duelists: a short cape, or for the dark family the
-# brigandine coat's split skirt. Spellwards: a robe or coat skirt and a cape.
+# closed brigandine coat's front and back skirts (legs free at the sides). Spellwards: a robe or coat skirt and a cape.
 DRAPES = {}
 for _metal, (_plate, _trim, _leather, _colour, _kind) in METALS.items():
-    DRAPES[_metal + "Dex"] = [("CoatSkirt", "#" + _leather.partition("#")[2])] if FAMILY[_metal] == "dark" else [("Cape", _colour)]
+    _hide = "#" + _leather.partition("#")[2]
+    DRAPES[_metal + "Dex"] = [("Tabard", _hide), ("BackTabard", _hide)] if FAMILY[_metal] == "dark" else [("Cape", _colour)]
     DRAPES[_metal + "Arcane"] = [("CoatSkirt", _colour), ("Cape", _colour)]
 
 PIECES = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
