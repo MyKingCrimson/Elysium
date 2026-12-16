@@ -5,7 +5,7 @@ Purpose: one place for the small parts every set uses, so each set only says wha
 Space: unit space around one body part, front -Y, up +Z (see forge.py); H = shell half width.
 Dependencies: forge.py, armour_forged.py, armour_fantasy.py, armour_gothic.py.
 Public API: hband, cross, seal, conduit, cell, rivets, buckle_belt, pouch, block, chamf, pauldron, plackart,
-tassets.
+tassets, squared, visor, face, helm_dome, cloth_cap, curved_plate, plate_point, ring, rope, tile, tiles_flat, tiles_round.
 """
 from __future__ import annotations
 
@@ -316,3 +316,113 @@ def cheek_line(a_in, a_out=62, rise=0.16, steps=6):
         top = -0.5 + rise * (i + 1) / steps
         out += [(-0.51, top, a0, a1 + 0.01), (-0.51, top, -a1 - 0.01, -a0)]
     return out
+
+
+# ---------- smithing techniques (one per metal; see armour_forged.py) ----------
+def curved_plate(name, family, rows, p=2.0, n=10, sign=-1, base=H, back=0.012):
+    """A plate lying on the front (sign -1) or back (+1) of a boxy part and swelling off it.
+    rows = [(z, half width, swell at the edges, swell at the middle)]; p shapes the swell across
+    the plate: 2 = a beaten bowl, 1.2 = two curved faces meeting in a crisp keel."""
+    import bmesh
+
+    bm = bmesh.new()
+    grid = []
+    for z, w, edge, mid in rows:
+        xs = [(2 * i / n - 1) for i in range(n + 1)]
+        grid.append(([bm.verts.new((t * w, sign * (base + edge + (mid - edge) * (1 - abs(t) ** p)), z)) for t in xs],
+                     [bm.verts.new((t * w, sign * (base - back), z)) for t in xs]))
+    for (f0, r0), (f1, r1) in zip(grid, grid[1:]):
+        for i in range(n):
+            bm.faces.new((f0[i], f0[i + 1], f1[i + 1], f1[i]))
+            bm.faces.new((r0[i], r1[i], r1[i + 1], r0[i + 1]))
+        for i in (0, n):
+            bm.faces.new((f0[i], f1[i], r1[i], r0[i]))
+    for front, rear in (grid[0], grid[-1]):
+        for i in range(n):
+            bm.faces.new((front[i], front[i + 1], rear[i + 1], rear[i]))
+    return forge._object(name, bm, family)
+
+
+def plate_point(rows, t, z, p=2.0, sign=-1, base=H, lift=0.0):
+    """The point on a curved_plate's face at t (-1..1 across it) and height z."""
+    rows = sorted(rows)
+    lo, hi = rows[0], rows[-1]
+    for a, b in zip(rows, rows[1:]):
+        if a[0] <= z <= b[0]:
+            lo, hi = a, b
+            break
+    f = 0.0 if hi[0] == lo[0] else min(1.0, max(0.0, (z - lo[0]) / (hi[0] - lo[0])))
+    w, edge, mid = (lo[k] + (hi[k] - lo[k]) * f for k in (1, 2, 3))
+    return (t * w, sign * (base + edge + (mid - edge) * (1 - abs(t) ** p) + lift), z)
+
+
+def ring(r, z, a0=0.0, a1=360.0, n=24):
+    """Points round Z at radius r (0 degrees looks along -Y, the face side)."""
+    return [(math.sin(math.radians(a)) * r, -math.cos(math.radians(a)) * r, z) for a in (a0 + (a1 - a0) * i / n for i in range(n + 1))]
+
+
+def rope(name, family, points, radius=0.014, pitch=0.075, out=(0, -1, 0)):
+    """A roped edge: a square bar twisted along the points (a quarter turn every `pitch`)."""
+    import bmesh
+    from mathutils import Vector
+
+    pts = [Vector(q) for q in points]
+    step, path = pitch / 3, [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        count = max(1, round((b - a).length / step))
+        path += [a + (b - a) * (i + 1) / count for i in range(count)]
+    bm = bmesh.new()
+    rings = []
+    for i, q in enumerate(path):
+        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        x = Vector(out) - t * Vector(out).dot(t)
+        x = x.normalized() if x.length > 1e-6 else t.orthogonal().normalized()
+        y = t.cross(x)
+        turn = i * math.pi / 6
+        rings.append([bm.verts.new(q + (x * math.cos(turn + k * math.pi / 2) + y * math.sin(turn + k * math.pi / 2)) * radius) for k in range(4)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(4):
+            bm.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    return forge._object(name, bm, family)
+
+
+LENS = [(-1, 0), (0, -1), (1, 0), (0, 1)]  # a knapped flake's section: two faces meeting in a ridge
+
+
+def tile(name, family, top, bottom, width, thick=0.016, side=(1, 0, 0), stand=(0, 0, 0)):
+    """One knapped tile from `top` down to `bottom`: full width for most of its length, then flaked
+    in to a blunt scallop. stand = how far its lower end stands off the surface (it overlaps the row below)."""
+    mid = tuple(a + (b - a) * 0.62 + s * 0.7 for a, b, s in zip(top, bottom, stand))
+    low = tuple(b + s for b, s in zip(bottom, stand))
+    return forge.sweep(name, family, LENS, [top, mid, low], [(width, thick * 0.7), (width, thick), (width * 0.5, thick * 0.5)], side=side)
+
+
+def tiles_flat(prefix, family, z_top, length, count, half, at, axis="x", sign=-1, shift=0.0, thick=0.016, centre=0.0):
+    """A row of tiles on a flat face. axis "x": on the front (sign -1) or back (+1) face at y = sign * at,
+    spread over x in [-half, half]; axis "y": on a side face at x = sign * at, spread over y."""
+    parts, w = [], half / count
+    for i in range(count):
+        c = -half + w * (2 * i + 1) + shift * w
+        if abs(c) > half - 1e-6:  # a shifted row is one tile short: nothing hangs over the corner
+            continue
+        c += centre
+        if axis == "x":
+            top, bottom, side, stand = (c, sign * at, z_top), (c, sign * at, z_top - length), (1, 0, 0), (0, sign * 0.022, 0)
+        else:
+            top, bottom, side, stand = (sign * at, c, z_top), (sign * at, c, z_top - length), (0, 1, 0), (sign * 0.022, 0, 0)
+        parts.append(tile(f"{prefix}{i}", family, top, bottom, w * 0.94, thick, side, stand))
+    return parts
+
+
+def tiles_round(prefix, family, z_top, length, count, r, a0, a1, thick=0.016, up=False):
+    """A row of tiles round a helm from angle a0 to a1; up = the tiles stand upright (a diadem)."""
+    parts, step = [], (a1 - a0) / count
+    for i in range(count):
+        a = math.radians(a0 + step * (i + 0.5))
+        s, c = math.sin(a), -math.cos(a)
+        w = r * math.radians(step) / 2 * 0.94
+        z_end = z_top + length if up else z_top - length
+        parts.append(tile(f"{prefix}{i}", family, (s * r, c * r, z_top), (s * r, c * r, z_end), w, thick, (-c, s, 0), (s * 0.02, c * 0.02, 0)))
+    return parts

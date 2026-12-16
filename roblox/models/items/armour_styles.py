@@ -12,8 +12,10 @@ Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, LEFT_ONLY, MIRRORED, SETS, DRAPES,
 """
 from __future__ import annotations
 
+import inspect
 import math
 
+import armour_forged
 import armour_kit as kit
 import fitting
 import forge
@@ -355,12 +357,31 @@ def arcane_boot(metal):
     return boot(leather, "Leather#2A2018", point=0.12) + [band("Ankle", trim, 0.2, H + 0.015, 0.035)]
 
 
-# The real cloth each cut's chest piece wears. Duelists: a short cape, or for the dark family the
-# closed brigandine coat's front and back skirts (legs free at the sides). Spellwards: a robe or coat skirt and a cape.
+# Metals rebuilt to their own smithing technique (armour_forged.py, design thread Dec 16): their
+# Dexterity and Arcane cuts are the Strength set's own parts at a lighter coverage, built by the
+# metal's builders with cut="Dex" / "Arc" ("DexOff" = the plain off shoulder). The rest still use
+# the shared bodies above until their turn comes.
+OWN_CUT = {"Dex": "Dex", "Arcane": "Arc"}
+
+
+def own_builder(metal, cut, piece):
+    """The metal's own builder for a piece of a cut, or None while it still shares a body."""
+    name = f"{metal.lower()}_{'pauldron' if piece == 'PauldronL' else piece.lower()}"
+    builder = getattr(armour_forged, name, None)
+    if builder is None or "cut" not in inspect.signature(builder).parameters:
+        return None
+    arg = "DexOff" if piece == "PauldronL" else OWN_CUT[cut]
+    return lambda: builder(cut=arg)
+
+
+OWN = [metal for metal in METALS if own_builder(metal, "Dex", "Torso")]
+
+# The real cloth each cut's chest piece wears. Duelists: a short cape (the old dark family: the
+# brigandine coat's front and back skirts). Spellwards: a robe skirt and a cape.
 DRAPES = {}
 for _metal, (_plate, _trim, _leather, _colour, _kind) in METALS.items():
     _hide = "#" + _leather.partition("#")[2]
-    DRAPES[_metal + "Dex"] = [("Tabard", _hide), ("BackTabard", _hide)] if FAMILY[_metal] == "dark" else [("Cape", _colour)]
+    DRAPES[_metal + "Dex"] = [("Tabard", _hide), ("BackTabard", _hide)] if FAMILY[_metal] == "dark" and _metal not in OWN else [("Cape", _colour)]
     DRAPES[_metal + "Arcane"] = [("CoatSkirt", _colour), ("Cape", _colour)]
 
 PIECES = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
@@ -372,12 +393,14 @@ ITEMS, UNIT_OF = {}, {}
 for _metal in METALS:
     for _cut, _pieces in BUILDERS.items():
         for _piece, _builder in _pieces.items():
-            _build = (lambda f=_builder, m=_metal: f(m))
+            _own = own_builder(_metal, _cut, _piece)
+            _build = _own or (lambda f=_builder, m=_metal: f(m))
             if _piece == "Helm":
-                _build = kit.squared(_build)
+                _spec = armour_forged.SHELLS.get(_metal, {}) if _own else {}
+                _build = kit.squared(_build, _spec.get("square", 3.0), _spec.get("taper", 1.0), _spec.get("width", 1.0))
             ITEMS[_metal + _cut + _piece], UNIT_OF[_metal + _cut + _piece] = _build, PIECES[_piece]
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
-HINGES = {_metal + "ArcaneHelm": {"piece": "Visor", "pivot": (0, 0, 0.22), "axis": "X", "open": -78} for _metal in METALS if ARCANE_HELM[_metal] == "mask"}
+HINGES = {_metal + "ArcaneHelm": {"piece": "Visor", "pivot": (0, 0, 0.22), "axis": "X", "open": -78} for _metal in METALS if ARCANE_HELM[_metal] == "mask" and _metal not in OWN}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]
 MIRRORED = [name for name in ITEMS if name.endswith(("Pauldron", "Bracer", "Glove", "Greave"))]
