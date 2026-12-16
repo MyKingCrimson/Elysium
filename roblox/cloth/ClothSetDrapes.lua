@@ -7,7 +7,7 @@ local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
 	Adamantine = {  },
-	AdamantineArcane = { { kind = "BackTabard", color = hex("#2E3A34") } },
+	AdamantineArcane = { { kind = "BackTabard", color = hex("#3E5A46") } },
 	AdamantineDex = {  },
 	Aesir = { { kind = "Cape", color = hex("#34466A") }, { kind = "Tabard", color = hex("#4A3A2A") } },
 	AlphaWolf = { { kind = "Cape", color = hex("#4E4A46") } },
@@ -37,11 +37,11 @@ return {
 	IronDex = {  },
 	Leviathan = { { kind = "Tabard", color = hex("#B8B09A") }, { kind = "BackTabard", color = hex("#5E6A64") } },
 	Mithral = { { kind = "Cape", color = hex("#C8D8D0") } },
-	MithralArcane = { { kind = "Cape", color = hex("#C8D8D0") } },
+	MithralArcane = { { kind = "Cape", color = hex("#E4E0D8") } },
 	MithralDex = { { kind = "Cape", color = hex("#C8D8D0") } },
 	Moonmarked = { { kind = "Cape", color = hex("#E4E8F0") }, { kind = "Tabard", color = hex("#9A9EAE") } },
 	Obsidian = { { kind = "Cape", color = hex("#1A1A20") } },
-	ObsidianArcane = { { kind = "Tabard", color = hex("#34303C") }, { kind = "BackTabard", color = hex("#4A2A6A") } },
+	ObsidianArcane = { { kind = "BackTabard", color = hex("#4A2A6A") } },
 	ObsidianDex = {  },
 	Platinum = { { kind = "Cape", color = hex("#5A2A4A") } },
 	PlatinumArcane = { { kind = "Cape", color = hex("#D8D0C0") } },

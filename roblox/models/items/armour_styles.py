@@ -381,17 +381,17 @@ OWN = [metal for metal in METALS if own_builder(metal, "Dex", "Torso")]
 # The cloth and the suggested drawn underarmour belong to the metal, not to the cut:
 # cut: (drapes, "shirt#tint+trousers#tint").
 OWN_WEAR = {
-    "Copper": {"": "QuiltedShirt#B08A60+PaddedHose#8A5A3A", "Dex": ([("Cape", "#8A4A2E")], "LeatherJack#A0603C+LeatherBreeches#7A4A32"), "Arcane": ([("CoatSkirt", "#8A4A2E")], "WoolTunic#8A4A2E+ClothTrousers#6A4030")},
+    "Copper": {"": "QuiltedShirt#B08A60+PaddedHose#8A5A3A", "Dex": ([("Cape", "#8A4A2E")], "LeatherJack#A0603C+LeatherBreeches#7A4A32"), "Arcane": ([], "WoolTunic#8A4A2E+ClothTrousers#6A4030")},
     "Iron": {"": "SplintedGambeson#6A6258+SplintedLeggings#5A5248", "Dex": ([], "Brigandine#6A5038+LeatherBreeches#4A3A2E"), "Arcane": ([("Tabard", "#5A5248"), ("BackTabard", "#5A5248")], "PilgrimWrap#5A5248+ClothTrousers#4A443C")},
     "Steel": {"": "MailHauberk#ffffff+MailChausses#ffffff", "Dex": ([("Cape", "#2A3A5A")], "ArmingDoublet#3A4A6E+PaddedHose#2A3450"), "Arcane": ([("CoatSkirt", "#2A3A5A")], "Wardweave#2A3A5A+ClothTrousers#28324A")},
-    "ColdIron": {"": "FurTunic#C8D0D8+PaddedHose#3E4854", "Dex": ([("Cape", "#D8DCE0")], "LeatherJack#5E6E80+LeatherBreeches#4A5868"), "Arcane": ([("CoatSkirt", "#7888A0"), ("Tabard", "#D8DCE0")], "NebbiarnoHabit#7888A0+ClothTrousers#5A6678")},
-    "CrimsonSteel": {"": "ArmingDoublet#4A0E14+PaddedHose#2A0A0E", "Dex": ([("Cape", "#3A0E12")], "LeatherJack#5A2026+LeatherBreeches#3A1418"), "Arcane": ([("CoatSkirt", "#4A0E14"), ("Cape", "#3A0E12")], "Wardweave#4A0E14+ClothTrousers#2A0A0E")},
-    "Mithral": {"": "MailHauberk#F0F8FF+MailChausses#F0F8FF", "Dex": ([("Cape", "#C8D8D0")], "ArmingDoublet#C8D8D0+PaddedHose#A8C0B0"), "Arcane": ([("CoatSkirt", "#A8C0B0"), ("Cape", "#E4E0D8")], "Tidecloth#A8C0B0+ClothTrousers#8AA296")},
-    "Adamantine": {"": "ArmingDoublet#2E3A34+PaddedHose#26302C", "Dex": ([], "LeatherJack#3A4640+LeatherBreeches#2E3834"), "Arcane": ([("CoatSkirt", "#3E5A46")], "PilgrimWrap#34423A+ClothTrousers#2A342E")},
+    "ColdIron": {"": "FurTunic#C8D0D8+PaddedHose#3E4854", "Dex": ([("Cape", "#D8DCE0")], "LeatherJack#5E6E80+LeatherBreeches#4A5868"), "Arcane": ([("Cape", "#D8DCE0")], "NebbiarnoHabit#7888A0+ClothTrousers#5A6678")},
+    "CrimsonSteel": {"": "ArmingDoublet#4A0E14+PaddedHose#2A0A0E", "Dex": ([("Cape", "#3A0E12")], "LeatherJack#5A2026+LeatherBreeches#3A1418"), "Arcane": ([("Cape", "#3A0E12")], "Wardweave#4A0E14+ClothTrousers#2A0A0E")},
+    "Mithral": {"": "MailHauberk#F0F8FF+MailChausses#F0F8FF", "Dex": ([("Cape", "#C8D8D0")], "ArmingDoublet#C8D8D0+PaddedHose#A8C0B0"), "Arcane": ([("Cape", "#E4E0D8")], "Tidecloth#A8C0B0+ClothTrousers#8AA296")},
+    "Adamantine": {"": "ArmingDoublet#2E3A34+PaddedHose#26302C", "Dex": ([], "LeatherJack#3A4640+LeatherBreeches#2E3834"), "Arcane": ([("BackTabard", "#3E5A46")], "PilgrimWrap#34423A+ClothTrousers#2A342E")},
     "Silver": {"": "MailShirt#D8DCE0+PaddedHose#1A1A1E", "Dex": ([("Cape", "#C8CCD0")], "ArmingDoublet#2A2A2E+LeatherBreeches#1A1A1E"), "Arcane": ([("CoatSkirt", "#1A1A1E"), ("Cape", "#C8CCD0")], "Wardweave#1A1A1E+ClothTrousers#141416")},
-    "Gold": {"": "ArmingDoublet#F0E8D0+PaddedHose#D8CCA8", "Dex": ([("Cape", "#E8E0C8")], "LeatherJack#B8A47C+LeatherBreeches#9A8660"), "Arcane": ([("CoatSkirt", "#E8E0C8"), ("Cape", "#A07820")], "Brocade#E8E0C8+ClothTrousers#C8BC98")},
-    "Platinum": {"": "Brocade#5A2A4A+PaddedHose#4A2440", "Dex": ([("Cape", "#5A2A4A")], "ArmingDoublet#5A2A4A+LeatherBreeches#4A2440"), "Arcane": ([("CoatSkirt", "#5A2A4A"), ("Cape", "#D8D0C0")], "Brocade#5A2A4A+ClothTrousers#4A2440")},
-    "Obsidian": {"": "LeatherJack#2A2630+LeatherBreeches#2A2630", "Dex": ([], "FighterWraps#3A363E+LeatherBreeches#2A2630"), "Arcane": ([("Tabard", "#34303C"), ("BackTabard", "#4A2A6A")], "Shroud#34303C+ClothTrousers#4A2A6A")},
+    "Gold": {"": "ArmingDoublet#F0E8D0+PaddedHose#D8CCA8", "Dex": ([("Cape", "#E8E0C8")], "LeatherJack#B8A47C+LeatherBreeches#9A8660"), "Arcane": ([("Tabard", "#E8E0C8"), ("Cape", "#A07820")], "Brocade#E8E0C8+ClothTrousers#C8BC98")},
+    "Platinum": {"": "Brocade#5A2A4A+PaddedHose#4A2440", "Dex": ([("Cape", "#5A2A4A")], "ArmingDoublet#5A2A4A+LeatherBreeches#4A2440"), "Arcane": ([("Cape", "#D8D0C0")], "Brocade#5A2A4A+ClothTrousers#4A2440")},
+    "Obsidian": {"": "LeatherJack#2A2630+LeatherBreeches#2A2630", "Dex": ([], "FighterWraps#3A363E+LeatherBreeches#2A2630"), "Arcane": ([("BackTabard", "#4A2A6A")], "Shroud#34303C+ClothTrousers#4A2A6A")},
 }
 
 # The real cloth each cut's chest piece wears. Duelists: a short cape (the old dark family: the

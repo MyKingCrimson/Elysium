@@ -1803,6 +1803,12 @@ def _round(obj, at, r):
     return forge.place(obj, at=at, scale=(r * 0.5, r, r * 0.625))
 
 
+def _stretch(obj, at, scale):
+    """Moves and stretches a disc that dome() has already turned to face its way."""
+    obj.location, obj.scale = at, scale
+    return obj
+
+
 def bottle(name, at, size=0.15, collar=STRAPS):
     """A stoppered vial hung at the belt (0.3 studs tall at the default size): the liquid is the tinted mesh."""
     x, y, z = at
@@ -1830,7 +1836,7 @@ def charms(prefix, family, xs, shape="disc", z=-0.43, cord=STRAPS, sign=-1):
         parts.append(kit.conduit(f"{prefix}Cord{i}", [(x, y, z), end], radius=0.009, family=cord))
         name = f"{prefix}{i}"
         if shape == "disc":
-            parts.append(forge.place(dome(name, family, (0, 0, 0), 0.12, "front" if sign < 0 else "back", 0.03, 8), at=(x, end[1], end[2] - 0.08), scale=(0.62, 1, 0.78)))
+            parts.append(_stretch(dome(name, family, (0, 0, 0), 0.12, "front" if sign < 0 else "back", 0.03, 8), at=(x, end[1], end[2] - 0.08), scale=(0.62, 1, 0.78)))
         elif shape == "leaf":
             parts.append(leaf(name, family, end, (x, end[1], end[2] - 0.26), 0.1))
         elif shape == "drop":
@@ -1857,56 +1863,162 @@ def seals(prefix, family, xs, z=-0.43, length=0.38):
     return parts
 
 
-def veil(cloth, kind="face", trim=None):
-    """A veil on the headpiece: "face" hangs from below the eyes to the collarbone, "back" falls to mid-back, "full" does both."""
+def veil(cloth, kind="face", trim=None, top=-0.06, low=-0.66, back_low=-1.0):
+    """A veil on the headpiece: "face" hangs from `top` to the collarbone, "back" falls to mid-back, "full" does both."""
     parts = []
     if kind in ("face", "full"):
-        parts += [wall("SoftVeilL", cloth, 0, 58, -0.66, -0.06, R + 0.02, 6), wall("SoftVeilR", cloth, 302, 360, -0.66, -0.06, R + 0.02, 6)]
+        parts += [wall("SoftVeilL", cloth, 0, 58, low, top, R + 0.02, 6), wall("SoftVeilR", cloth, 302, 360, low, top, R + 0.02, 6)]
         if trim:
-            parts += [wall("SoftVeilRimL", trim, 0, 58, -0.085, -0.055, R + 0.028, 6), wall("SoftVeilRimR", trim, 302, 360, -0.085, -0.055, R + 0.028, 6)]
+            parts += [wall("SoftVeilRimL", trim, 0, 58, top - 0.025, top + 0.005, R + 0.028, 6), wall("SoftVeilRimR", trim, 302, 360, top - 0.025, top + 0.005, R + 0.028, 6)]
     if kind in ("back", "full"):
-        parts.append(wall("SoftVeilBack", cloth, 70, 290, -1.0, 0.16, R + 0.05, 16))
+        parts.append(wall("SoftVeilBack", cloth, 70, 290, back_low, 0.16, R + 0.05, 16))
         if trim:
-            parts.append(wall("SoftVeilBackRim", trim, 70, 290, -1.0, -0.96, R + 0.058, 16))
+            parts.append(wall("SoftVeilBackRim", trim, 70, 290, back_low, back_low + 0.04, R + 0.058, 16))
     return parts
 
 
-def over_robe(cloth, trim):
-    """The robe worn over the armour: open down the front so the worked metal shows, draped from the neck."""
-    parts = [forge.lathe("RobeYoke", cloth, [(0.2, 0.56), (0.38, 0.545), (H + 0.05, 0.47), (H + 0.07, 0.36), (H + 0.05, 0.35)], 16, square=BOXY),
-             kit.block("RobeBack", cloth, (0, BACK + 0.03, 0.5), (0, BACK + 0.05, -0.5), (0.54, 0.05), (0.58, 0.05), side=(1, 0, 0), c=0.2)]
+def brim_veil(cloth, trim, radius=0.74):
+    """A veil hung all round a hat's brim, parted at the face."""
+    return [wall("SoftBrimVeil", cloth, 24, 336, -0.6, 0.26, radius, 22), wall("SoftBrimVeilRim", trim, 24, 336, -0.6, -0.56, radius + 0.008, 22)]
+
+
+def bead_veil(family, stone=True):
+    """Strands of beads across the face, hung from the brow."""
+    parts = []
+    for i, deg in enumerate((-48, -32, -16, 0, 16, 32, 48)):
+        a = math.radians(deg)
+        x, y = math.sin(a) * (R + 0.02), -math.cos(a) * (R + 0.02)
+        low = -0.5 + 0.12 * abs(deg) / 48
+        parts.append(kit.conduit(f"SoftStrand{i}", [(x, y, 0.0), (x, y, low)], radius=0.008, family=family))
+        zs = [0.0 - 0.11 * k for k in range(1, 5) if 0.0 - 0.11 * k > low]
+        parts += kit.rivets(f"SoftBead{i}_", family, [(x * 1.02, y * 1.02, z) for z in zs], 0.03, deg)
+    if stone:
+        parts.append(dome("SoftVeilGem", GEM, (0, -(R + 0.045), -0.52), 0.045, "front", 0.014, 8))
+    return parts
+
+
+def stitched_eye(family, z=-0.2):
+    """An eye stitched on a mourning veil: the wearer sees through the stone."""
+    y = -(R + 0.03)
+    return [kit.block(f"SoftEyeLid{k}", family, (-0.16, y, z), (0.0, y - 0.004, z + s * 0.07), (0.012, 0.006), side=(0, 0, 1), c=0.2) for k, s in ((0, 1), (1, -1))] + \
+        [kit.block(f"SoftEyeLid{k + 2}", family, (0.0, y - 0.004, z + s * 0.07), (0.16, y, z), (0.012, 0.006), side=(0, 0, 1), c=0.2) for k, s in ((0, 1), (1, -1))] + \
+        [dome("SoftEyeGem", GEM, (0, y - 0.006, z), 0.04, "front", 0.012, 8)]
+
+
+def blindfold(cloth, trim):
+    """A seer's blindfold with long trailing ends: a band across the eyes, one eye stone that sees for them."""
+    z0, z1 = -0.27, -0.04
+    parts = [wall("SoftBlindL", cloth, 0, 66, z0, z1, R + 0.024, 6), wall("SoftBlindR", cloth, 294, 360, z0, z1, R + 0.024, 6), wall("SoftBlindBack", cloth, 66, 294, z0 + 0.03, z1 - 0.03, R + 0.02, 14),
+             dome("SoftEyeBed", trim, (0, -(R + 0.02), -0.155), 0.085, "front", 0.02, 8), dome("SoftEyeGem", GEM, (0, -(R + 0.04), -0.155), 0.05, "front", 0.014, 8)]
+    for k, (x, low) in enumerate(((-0.12, -1.25), (0.1, -1.05))):  # the ends of the knot trail down the back
+        parts.append(kit.block(f"SoftBlindTail{k}", cloth, (x * 0.4, R + 0.04, -0.15), (x * 1.6, R + 0.16, low), (0.07, 0.012), (0.09, 0.01), side=(1, 0, 0), c=0.1))
+    return parts
+
+
+def sleeve_veil(cloth, trim=None):
+    """A veil hung from the wrist, falling past the hand."""
+    parts = [kit.block("SleeveVeil", cloth, (H + 0.03, 0, -0.28), (H + 0.07, 0, -1.05), (0.34, 0.012), (0.42, 0.008), side=(0, 1, 0), c=0.05), band("SleeveVeilTie", trim or cloth, -0.28, H + 0.02, 0.05)]
+    return parts
+
+
+def rune_stitch(prefix, x, z0, z1, count=5, y=None):
+    """Rune stitches in a robe's edge: short strokes of the tinted mesh, so they take the gem's colour."""
+    y = FRONT - 0.155 if y is None else y
+    return [kit.block(f"{prefix}Gem{i}", GEM, (x - 0.012 + 0.024 * (i % 2), y, z0 + (z1 - z0) * (i + 0.2) / count), (x + 0.012 - 0.024 * (i % 2), y, z0 + (z1 - z0) * (i + 0.7) / count), (0.008, 0.004), side=(1, 0, 0), c=0.2) for i in range(count)]
+
+
+def over_robe(cloth, trim, style="open"):
+    """The robe worn over the armour, cut the way the metal's people wear it, always open enough
+    for the worked metal to show: "open" (two front edges), "coat" (the same with a high standing
+    collar), "wrap" (one wide edge crossing the chest), "habit" (a deep cowl round the neck),
+    "stole" (two long strips from the shoulders, no body), "cope" (short: it ends at mid-chest)."""
+    low = 0.02 if style == "cope" else -0.5
+    parts = [forge.lathe("RobeYoke", cloth, [(0.2, 0.56), (0.38, 0.545), (H + 0.05, 0.47), (H + 0.07, 0.36), (H + 0.05, 0.35)], 16, square=BOXY)]
+    if style == "stole":
+        for s in (-1, 1):
+            parts.append(kit.block(f"Stole{s}", trim, (s * 0.3, FRONT - 0.12, 0.5), (s * 0.3, FRONT - 0.14, -0.86), (0.09, 0.03), (0.1, 0.022), side=(1, 0, 0), c=0.08))
+            parts += rune_stitch(f"Stole{s}", s * 0.3, -0.3, -0.8, 4, FRONT - 0.165)
+        return parts
+    parts.append(kit.block("RobeBack", cloth, (0, BACK + 0.03, 0.5), (0, BACK + 0.05, low), (0.54, 0.05), (0.58, 0.05), side=(1, 0, 0), c=0.2))
     for s in (-1, 1):
-        parts.append(kit.block(f"RobeFront{s}", cloth, (s * 0.44, FRONT - 0.07, 0.5), (s * 0.46, FRONT - 0.085, -0.5), (0.115, 0.075), (0.13, 0.075), side=(1, 0, 0), c=0.2))
-        parts.append(kit.block(f"RobeEdge{s}", trim, (s * 0.32, FRONT - 0.13, 0.48), (s * 0.325, FRONT - 0.145, -0.5), (0.018, 0.022), side=(1, 0, 0), c=0.3))
+        wide = style == "wrap" and s == 1
+        x0, half = (0.3, 0.255) if wide else (0.44, 0.115)
+        parts.append(kit.block(f"RobeFront{s}", cloth, (s * x0, FRONT - 0.07, 0.5), (s * (x0 + 0.02), FRONT - 0.085, low), (half, 0.075), (half + 0.015, 0.075), side=(1, 0, 0), c=0.2))
+        edge = s * (x0 - half)
+        parts.append(kit.block(f"RobeEdge{s}", trim, (edge, FRONT - 0.13, 0.48), (edge, FRONT - 0.145, low), (0.018, 0.022), side=(1, 0, 0), c=0.3))
+        if not wide:
+            parts += rune_stitch(f"Rune{s}", s * 0.44, low + 0.06, 0.3, 5)
+    if style == "coat":
+        parts.append(kit.block("HighCollar", cloth, (0, BACK + 0.02, 0.44), (0, BACK + 0.1, 0.82), (0.4, 0.02), (0.5, 0.015), side=(1, 0, 0), c=0.2))
+        parts += [kit.block(f"CollarWing{s}", cloth, (s * 0.4, 0.25, 0.44), (s * 0.5, 0.25, 0.76), (0.3, 0.015), (0.24, 0.012), side=(0, 1, 0), c=0.2) for s in (-1, 1)]
+        parts.append(kit.block("CollarEdge", trim, (-0.5, BACK + 0.1, 0.82), (0.5, BACK + 0.1, 0.82), (0.02, 0.02), side=(0, 0, 1), c=0.3))
+    elif style == "habit":
+        parts.append(shell("Cowl", cloth, [(0.36, 0.5), (0.5, 0.49), (H + 0.09, 0.45), (H + 0.11, 0.36), (H + 0.09, 0.27), (H + 0.03, 0.25)]))
     return parts
 
 
-def robe_sleeve(cloth):
-    """The over-robe's sleeve: cloth sloping from the neck over the upper arm, a soft lower edge."""
-    return [forge.lathe("Sleeve", cloth, [(0.0, 0.57), (0.3, 0.565), (H + 0.03, 0.5), (H + 0.065, 0.2), (H + 0.08, -0.06), (H + 0.06, -0.08)], 16, square=BOXY)]
+def robe_sleeve(cloth, hem=-0.06):
+    """The over-robe's sleeve: cloth draped from the neck, sloping down over the upper arm to a soft edge."""
+    return [forge.lathe("Sleeve", cloth, [(0.0, 0.6), (0.22, 0.585), (0.42, 0.52), (H + 0.03, 0.4), (H + 0.065, 0.2), (H + 0.085, hem), (H + 0.06, hem - 0.03)], 16, square=BOXY)]
+
+
+def bell(name, at, family):
+    """A small bell on a cord."""
+    x, y, z = at
+    return [kit.conduit(name + "Cord", [(x, y + 0.02, z + 0.2), (x, y, z + 0.06)], radius=0.008, family=STRAPS),
+            _round(forge.lathe(name, family, [(0, 1), (0.3, 0.95), (0.6, 0.5), (0.8, -0.4), (1, -0.9), (0.9, -1), (0, -0.9)], 8), at, 0.1)]
+
+
+def hourglass(at, family):
+    """An hourglass at the belt: the sand is the tinted mesh."""
+    x, y, z = at
+    return [_round(forge.lathe("HourglassGem", GEM, [(0, -1), (0.8, -1), (0.8, -0.8), (0.12, 0), (0.8, 0.8), (0.8, 1), (0, 1)], 8), at, 0.13),
+            _round(forge.lathe("HourglassTop", family, [(0, 1), (1, 1), (1, 1.2), (0, 1.2)], 8), at, 0.13), _round(forge.lathe("HourglassFoot", family, [(0, -1.2), (1, -1.2), (1, -1), (0, -1)], 8), at, 0.13),
+            kit.conduit("HourglassCord", [(x, y + 0.04, z + 0.3), (x, y, z + 0.1)], radius=0.009, family=family)]
+
+
+def keyring(at, family):
+    """A ring of long keys at the belt."""
+    x, y, z = at
+    parts = [forge.place(forge.arc("KeyRing", family, 0.09, 0, 360, [(-0.012, -0.012), (0.012, -0.012), (0.012, 0.012), (-0.012, 0.012)], 12), at=(x, y, z), rot=(90, 0, 0), scale=(0.6, 1, 1))]
+    for k, dx in enumerate((-0.035, 0.0, 0.04)):
+        low = z - 0.3 - 0.05 * (k % 2)
+        parts.append(kit.block(f"KeyShaft{k}", family, (x + dx, y - 0.01, z - 0.08), (x + dx * 1.6, y - 0.012, low), (0.01, 0.01), side=(1, 0, 0)))
+        parts.append(kit.block(f"KeyBit{k}", family, (x + dx * 1.6, y - 0.012, low + 0.06), (x + dx * 1.6 + 0.035, y - 0.012, low + 0.06), (0.03, 0.008), side=(0, 0, 1), c=0.1))
+    return parts
+
+
+def scroll(at, family, across=0.13):
+    """A star chart rolled in its case, capped in the metal."""
+    x, y, z = at
+    return [kit.block("Scroll", PAPER, (x - across, y, z), (x + across, y, z), (0.05, 0.05), side=(0, 0, 1), c=0.3),
+            kit.block("ScrollCapA", family, (x - across - 0.02, y, z), (x - across + 0.01, y, z), (0.06, 0.06), side=(0, 0, 1), c=0.3),
+            kit.block("ScrollCapB", family, (x + across - 0.01, y, z), (x + across + 0.02, y, z), (0.06, 0.06), side=(0, 0, 1), c=0.3),
+            kit.conduit("ScrollCord", [(x, y + 0.03, z + 0.2), (x, y, z + 0.05)], radius=0.009, family=STRAPS)]
 
 
 # --- one large signature piece per metal (at least half a stud), made in the metal's craft ---
 def hero_copper():
     """A big beaten censer bowl on three chains."""
-    c, top = (0.32, FRONT - 0.26, -0.84), (0.32, FRONT - 0.1, -0.42)
-    parts = [_round(forge.lathe("Bowl", CU, [(0, -0.5), (0.7, -0.4), (1, 0), (1.08, 0.06), (0.9, 0.06), (0.6, -0.28), (0, -0.36)], 10), c, 0.26),
-             _round(forge.lathe("BowlGem", GEM, [(0, -0.3), (0.62, -0.26), (0.86, 0.02), (0, 0.1)], 8), c, 0.26)]
+    c, top = (0.26, FRONT - 0.36, -0.9), (0.26, FRONT - 0.1, -0.42)
+    parts = [_round(forge.lathe("Bowl", CU, [(0, -0.5), (0.7, -0.4), (1, 0), (1.08, 0.06), (0.9, 0.06), (0.6, -0.28), (0, -0.36)], 10), c, 0.36),
+             _round(forge.lathe("BowlGem", GEM, [(0, -0.3), (0.62, -0.26), (0.86, 0.02), (0, 0.1)], 8), c, 0.36)]
     for i in range(3):
         a = math.radians(90 + 120 * i)
-        parts.append(kit.conduit(f"BowlChain{i}", [top, (c[0] + math.cos(a) * 0.125, c[1] + math.sin(a) * 0.25, c[2])], radius=0.009, family="Brass"))
+        parts.append(kit.conduit(f"BowlChain{i}", [top, (c[0] + math.cos(a) * 0.17, c[1] + math.sin(a) * 0.34, c[2])], radius=0.012, family="Brass"))
     return parts
 
 
 def hero_iron():
-    """A chained book at the hip, banded in iron."""
-    x, y, z = -0.34, FRONT - 0.1, -0.74
-    return [kit.block("Book", "Leather#3A3028", (x, y, z + 0.17), (x, y, z - 0.17), (0.115, 0.07), side=(1, 0, 0), c=0.08),
-            kit.block("BookPages", PAPER, (x + 0.012, y + 0.004, z + 0.155), (x + 0.012, y + 0.004, z - 0.155), (0.112, 0.052), side=(1, 0, 0), c=0.05),
-            kit.block("BookBand", FE, (x - 0.12, y - 0.074, z + 0.08), (x + 0.12, y - 0.074, z + 0.08), (0.025, 0.008), side=(0, 0, 1), c=0.2),
-            kit.block("BookBand2", FE, (x - 0.12, y - 0.074, z - 0.08), (x + 0.12, y - 0.074, z - 0.08), (0.025, 0.008), side=(0, 0, 1), c=0.2),
-            kit.conduit("BookChain", [(x - 0.08, FRONT - 0.05, -0.42), (x - 0.06, y - 0.02, z + 0.17)], radius=0.012, family=FE),
-            kit.conduit("BookChain2", [(x + 0.1, FRONT - 0.05, -0.42), (x + 0.06, y - 0.02, z + 0.17)], radius=0.012, family=FE)] + square_rivets("BookStud", [(x, y - 0.08, z + 0.08), (x, y - 0.08, z - 0.08)])
+    """A great chained book at the hip, banded in iron."""
+    x, y, z = -0.3, FRONT - 0.14, -0.8
+    return [kit.block("Book", "Leather#3A3028", (x, y, z + 0.25), (x, y, z - 0.25), (0.17, 0.1), side=(1, 0, 0), c=0.08),
+            kit.block("BookPages", PAPER, (x + 0.014, y + 0.004, z + 0.23), (x + 0.014, y + 0.004, z - 0.23), (0.166, 0.078), side=(1, 0, 0), c=0.05),
+            kit.block("BookBand", FE, (x - 0.175, y - 0.104, z + 0.12), (x + 0.175, y - 0.104, z + 0.12), (0.03, 0.008), side=(0, 0, 1), c=0.2),
+            kit.block("BookBand2", FE, (x - 0.175, y - 0.104, z - 0.12), (x + 0.175, y - 0.104, z - 0.12), (0.03, 0.008), side=(0, 0, 1), c=0.2),
+            dome("BookGem", GEM, (x, y - 0.106, z), 0.05, "front", 0.014, 8),
+            kit.conduit("BookChain", [(x - 0.1, FRONT - 0.05, -0.42), (x - 0.08, y - 0.02, z + 0.25)], radius=0.014, family=FE),
+            kit.conduit("BookChain2", [(x + 0.12, FRONT - 0.05, -0.42), (x + 0.08, y - 0.02, z + 0.25)], radius=0.014, family=FE)] + square_rivets("BookStud", [(x - 0.1, y - 0.112, z + 0.12), (x + 0.1, y - 0.112, z + 0.12), (x - 0.1, y - 0.112, z - 0.12), (x + 0.1, y - 0.112, z - 0.12)])
 
 
 def hero_steel():
@@ -1940,9 +2052,9 @@ def hero_crimson():
 
 def hero_adamantine():
     """A heavy block tome on the belt, keyed shut."""
-    x, z = 0.3, -0.72
-    return [ground("Tome", (x, FRONT + 0.0, z), (x, FRONT - 0.2, z), (0.14, 0.2), 0.88), kit.block("TomePages", PAPER, (x + 0.01, FRONT - 0.03, z), (x + 0.01, FRONT - 0.17, z), (0.142, 0.18), side=(1, 0, 0), c=0.04),
-            key("TomeKey", (x, FRONT - 0.205, z), 0.1, 0.055), kit.conduit("TomeChain", [(x, FRONT - 0.05, -0.42), (x, FRONT - 0.1, z + 0.2)], radius=0.014, family=AD)]
+    x, z = 0.28, -0.8
+    return [ground("Tome", (x, FRONT + 0.0, z), (x, FRONT - 0.26, z), (0.2, 0.27), 0.88), kit.block("TomePages", PAPER, (x + 0.012, FRONT - 0.04, z), (x + 0.012, FRONT - 0.22, z), (0.202, 0.24), side=(1, 0, 0), c=0.04),
+            key("TomeKey", (x, FRONT - 0.265, z + 0.1), 0.13, 0.07), key("TomeKey2", (x, FRONT - 0.265, z - 0.1), 0.13, 0.07), kit.conduit("TomeChain", [(x, FRONT - 0.05, -0.42), (x, FRONT - 0.1, z + 0.27)], radius=0.016, family=AD)]
 
 
 def hero_silver():
@@ -1954,32 +2066,38 @@ def hero_silver():
 def hero_gold():
     """A sun monstrance hung on the chest."""
     c = (0, FRONT - 0.2, -0.16)
-    parts = [forge.place(dome("Monstrance", AU, (0, 0, 0), 0.16, "front", 0.04, 14), at=c, scale=(0.8, 1, 1))] + sunburst("MonstranceRay", AU, (c[0], c[1] - 0.012, c[2]), 0.13, 0.27, 16, stretch=0.8)
+    parts = [_stretch(dome("Monstrance", AU, (0, 0, 0), 0.16, "front", 0.04, 14), at=c, scale=(0.8, 1, 1))] + sunburst("MonstranceRay", AU, (c[0], c[1] - 0.012, c[2]), 0.13, 0.27, 16, stretch=0.8)
     parts += focus((c[0], c[1] - 0.042, c[2]), 0.07)
     return parts + [kit.conduit(f"MonstranceChain{s}", [(s * 0.2, FRONT - 0.14, 0.46), (s * 0.03, c[1] + 0.01, c[2] + 0.14)], radius=0.01, family=AU) for s in (-1, 1)]
 
 
 def hero_platinum():
     """A lattice lantern on a chain: light held in pierced platinum."""
-    x, y, z = 0.36, FRONT - 0.2, -0.82
-    parts = [kit.block("LanternGem", GEM, (x, y, z - 0.14), (x, y, z + 0.14), (0.055, 0.11), side=(1, 0, 0), c=0.2),
-             kit.block("LanternTop", PT, (x, y, z + 0.14), (x, y, z + 0.2), (0.075, 0.15), (0.02, 0.04), side=(1, 0, 0), c=0.2),
-             kit.block("LanternFoot", PT, (x, y, z - 0.17), (x, y, z - 0.14), (0.075, 0.15), side=(1, 0, 0), c=0.2),
-             kit.conduit("LanternChain", [(x, FRONT - 0.05, -0.42), (x, y, z + 0.2)], radius=0.01, family=PT)]
+    x, y, z = 0.3, FRONT - 0.26, -0.86
+    w, d, t = 0.11, 0.2, 0.22
+    parts = [kit.block("LanternGem", GEM, (x, y, z - t), (x, y, z + t), (w - 0.02, d - 0.04), side=(1, 0, 0), c=0.2),
+             kit.block("LanternTop", PT, (x, y, z + t), (x, y, z + t + 0.1), (w + 0.01, d + 0.02), (0.03, 0.05), side=(1, 0, 0), c=0.2),
+             kit.block("LanternFoot", PT, (x, y, z - t - 0.04), (x, y, z - t), (w + 0.01, d + 0.02), side=(1, 0, 0), c=0.2),
+             kit.conduit("LanternChain", [(x, FRONT - 0.05, -0.42), (x, y, z + t + 0.1)], radius=0.012, family=PT)]
     for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
-        parts.append(kit.block(f"LanternPost{i}", PT, (x + dx * 0.065, y + dy * 0.13, z - 0.14), (x + dx * 0.065, y + dy * 0.13, z + 0.14), (0.012, 0.02), side=(1, 0, 0)))
-    for i, (a, b) in enumerate((((-1, -0.14), (1, 0.0)), ((1, -0.14), (-1, 0.0)), ((-1, 0.0), (1, 0.14)), ((1, 0.0), (-1, 0.14)))):  # the lozenge lattice on its front
-        parts.append(strip(f"LanternBar{i}", PT, [(x + a[0] * 0.065, y - 0.135, z + a[1]), (x + b[0] * 0.065, y - 0.135, z + b[1])], (0, -1, 0), 0.016, 0.012))
+        parts.append(kit.block(f"LanternPost{i}", PT, (x + dx * w, y + dy * d, z - t), (x + dx * w, y + dy * d, z + t), (0.014, 0.024), side=(1, 0, 0)))
+    for i, (a, b) in enumerate((((-1, -t), (1, 0.0)), ((1, -t), (-1, 0.0)), ((-1, 0.0), (1, t)), ((1, 0.0), (-1, t)))):  # the lozenge lattice on its front
+        parts.append(strip(f"LanternBar{i}", PT, [(x + a[0] * w, y - d - 0.005, z + a[1]), (x + b[0] * w, y - d - 0.005, z + b[1])], (0, -1, 0), 0.02, 0.014))
     return parts
 
 
 def hero_obsidian():
-    """A knapped scrying mirror: a disc of black glass in a dark frame."""
-    c = (-0.32, FRONT - 0.1, -0.78)
-    return [forge.place(dome("MirrorFrame", OB_FRAME, (0, 0, 0), 0.3, "front", 0.03, 8), at=c, scale=(0.62, 1, 1)),
-            forge.place(dome("Mirror", "Obsidian", (0, 0, 0), 0.25, "front", 0.03, 8), at=(c[0], c[1] - 0.02, c[2]), scale=(0.62, 1, 1)),
-            forge.place(dome("MirrorGem", GEM, (0, 0, 0), 0.05, "front", 0.012, 8), at=(c[0], c[1] - 0.052, c[2]), scale=(0.62, 1, 1)),
-            kit.conduit("MirrorCord", [(c[0], FRONT - 0.05, -0.42), (c[0], c[1], c[2] + 0.28)], radius=0.012, family=OB_CORD)]
+    """A knapped scrying mirror at the belt: a disc of glass that shows the gem's colour, in a dark toothed frame."""
+    c = (0.0, FRONT - 0.2, -0.74)
+    parts = [_stretch(dome("MirrorFrame", OB_FRAME, (0, 0, 0), 0.42, "front", 0.04, 8), at=c, scale=(0.62, 1, 1)),
+             _stretch(dome("MirrorGem", GEM, (0, 0, 0), 0.33, "front", 0.03, 8), at=(c[0], c[1] - 0.03, c[2]), scale=(0.62, 1, 1)),
+             kit.conduit("MirrorCord", [(c[0] - 0.1, FRONT - 0.05, -0.42), (c[0] - 0.08, c[1], c[2] + 0.36)], radius=0.012, family=OB_CORD),
+             kit.conduit("MirrorCord2", [(c[0] + 0.1, FRONT - 0.05, -0.42), (c[0] + 0.08, c[1], c[2] + 0.36)], radius=0.012, family=OB_CORD)]
+    for i in range(8):  # knapped flakes round the frame
+        a = math.radians(22.5 + 45 * i)
+        px, pz = math.cos(a) * 0.42 * 0.62, math.sin(a) * 0.42
+        parts.append(kit.block(f"MirrorFlake{i}", "Obsidian", (c[0] + px * 0.9, c[1] - 0.01, c[2] + pz * 0.9), (c[0] + px * 1.3, c[1] - 0.01, c[2] + pz * 1.3), (0.04, 0.014), (0.004, 0.006), side=(-math.sin(a), 0, math.cos(a)), c=0.2))
+    return parts
 
 
 def blindfold(cloth, trim):
@@ -2036,41 +2154,51 @@ def shard_crown():
     return parts
 
 
-# metal: (robe cloth, its binding)
-ARCANE_ROBE = {"Copper": (CU_CLOTH, "Brass"), "Iron": (FE_CLOTH, FE), "Steel": (ST_CLOTH, STG), "ColdIron": (CI_CLOTH, "Cloth#D8DCE0"), "CrimsonSteel": (CR_CLOTH, CR),
-               "Mithral": (MI_CLOTH, MI_WIRE), "Adamantine": (AD_CLOTH, AD), "Silver": (NIGHT, AG), "Gold": (AU_CLOTH, AU), "Obsidian": (OB_CLOTH, OB_LINING), "Platinum": (PT_CLOTH, PT)}
-# metal: what its Arcane torso carries and the veil on its headpiece. The left side of the belt is +X.
+# metal: (robe cloth, its binding, the robe's cut, sleeve hem or None for bare arms)
+ARCANE_ROBE = {"Copper": (CU_CLOTH, "Brass", "wrap", 0.1), "Iron": (FE_CLOTH, FE, "habit", -0.06), "Steel": (ST_CLOTH, STG, "coat", -0.06), "ColdIron": (CI_CLOTH, "Cloth#D8DCE0", "stole", None),
+               "CrimsonSteel": (CR_CLOTH, CR, "open", -0.06), "Mithral": (MI_CLOTH, MI_WIRE, "cope", 0.2), "Adamantine": (AD_CLOTH, AD, "cope", 0.1), "Silver": (NIGHT, AG, "open", -0.06),
+               "Gold": (AU_CLOTH, AU, "open", -0.06), "Obsidian": (OB_CLOTH, OB_LINING, "stole", None), "Platinum": (PT_CLOTH, PT, "open", 0.1)}
+MOURN_CR, MOURN_OB, STEEL_VEIL, COPPER_VEIL = "Cloth#9A4A50", "Cloth#5E5470", "Cloth#8A9AB8", "Cloth#D8B8A0"
+HIP = FRONT - 0.13  # where belt items hang
+# metal: what each Arcane piece carries besides its robe. The left side of the belt is +X.
 ARCANA = {
-    "Copper": {"Torso": lambda: hero_copper() + charms("Charm", CU, (-0.42, -0.26)) + prayer_beads("Bead", "Brass"), "Helm": lambda: veil(CU_CLOTH, "back", "Brass"),
+    "Copper": {"Torso": lambda: hero_copper() + skirt("Skirt", CU_CLOTH, -0.9, 0.09, "Brass") + prayer_beads("Bead", "Brass") + bell("Bell", (-0.44, HIP, -0.66), CU) + bell("Bell2", (-0.3, HIP, -0.72), CU) + hourglass((-0.1, HIP, -0.72), "Brass"),
+               "Helm": lambda: brim_veil(COPPER_VEIL, "Brass") + [kit.block("SoftHatSeal", PAPER, (0.2, -(R + 0.2), 0.3), (0.22, -(R + 0.22), 0.0), (0.05, 0.006), side=(1, 0, 0), c=0.05)],
                "Bracer": lambda: sleeve_seals("Talisman", CU, (0.0,))},
-    "Iron": {"Torso": lambda: hero_iron() + seals("Seal", FE, (0.12, 0.27, 0.42)), "Helm": lambda: blindfold(FE_CLOTH, FE) + veil(FE_CLOTH, "back"),
+    "Iron": {"Torso": lambda: hero_iron() + seals("Seal", FE, (0.12, 0.27)) + keyring((0.44, HIP, -0.52), FE), "Helm": lambda: blindfold(FE_CLOTH, FE),
              "Pauldron": lambda: candles("Candle", FE), "Bracer": lambda: sleeve_seals("Talisman", FE)},
-    "Steel": {"Torso": lambda: hero_steel() + charms("Charm", ST, (0.3, 0.44), "wedge"), "Helm": lambda: veil(ST_CLOTH, "full", STG)},
-    "ColdIron": {"Torso": lambda: hero_coldiron() + seals("Seal", CI, (-0.4, 0.4)) + charms("Charm", CI, (-0.2, 0.2), "wedge") + prayer_beads("Bead", CI, "wedge"),
+    "Steel": {"Torso": lambda: hero_steel() + charms("Charm", ST, (0.44,), "wedge") + hourglass((0.26, HIP, -0.66), STG) + scroll((-0.34, HIP, -0.62), STG),
+              "Helm": lambda: veil(STEEL_VEIL, "face", STG, top=-0.24)},
+    "ColdIron": {"Torso": lambda: hero_coldiron() + seals("Seal", CI, (-0.06, 0.08)) + prayer_beads("Bead", CI, "wedge") + keyring((-0.46, HIP, -0.52), CI),
                  "Helm": lambda: veil("Cloth#D8DCE0", "full"), "Bracer": lambda: sleeve_seals("Talisman", CI, (-0.15, 0.15))},
-    "CrimsonSteel": {"Torso": lambda: hero_crimson() + charms("Charm", CR, (0.26, 0.42), "drop") + prayer_beads("Bead", CR, "drop"), "Helm": lambda: veil("Cloth#7A2A30", "full", CR),
-                     "Pauldron": lambda: candles("Candle", CR, ((0.2, -0.1, 0.24), (0.2, 0.16, 0.16)))},
-    "Mithral": {"Torso": lambda: charms("Charm", MI, (0.14, 0.3, 0.44), "leaf") + bottle("Vial", (-0.38, FRONT - 0.13, -0.62)) + prayer_beads("Bead", MI_WIRE, "leaf"), "Helm": lambda: veil(SHEER, "full", MI_WIRE)},
-    "Adamantine": {"Torso": lambda: hero_adamantine() + seals("Seal", ADK, (-0.42, -0.26), length=0.44), "Helm": lambda: blindfold(AD_CLOTH, AD) + veil(AD_CLOTH, "back"),
+    "CrimsonSteel": {"Torso": lambda: hero_crimson() + skirt("Skirt", CR_CLOTH, -0.8, 0.05) + charms("Charm", CR, (0.26, 0.42), "drop") + prayer_beads("Bead", CR, "drop"),
+                     "Helm": lambda: veil(MOURN_CR, "full", CR, top=0.16, back_low=-1.2) + stitched_eye(CR), "Pauldron": lambda: candles("Candle", CR, ((0.2, -0.1, 0.24), (0.2, 0.16, 0.16))),
+                     "Bracer": lambda: sleeve_veil(MOURN_CR, CR)},
+    "Mithral": {"Torso": lambda: charms("Charm", MI, (0.3, 0.44), "leaf") + bottle("Vial", (-0.38, HIP, -0.62)) + prayer_beads("Bead", MI_WIRE, "leaf") + hourglass((0.1, HIP, -0.66), MI_WIRE) + skirt("Skirt", SHEER, -0.95, 0.06),
+                "Helm": lambda: veil(SHEER, "full", MI_WIRE, back_low=-1.2), "Bracer": lambda: sleeve_veil(SHEER, MI_WIRE)},
+    "Adamantine": {"Torso": lambda: hero_adamantine() + seals("Seal", ADK, (-0.42, -0.26), length=0.44) + keyring((-0.08, HIP, -0.52), ADK), "Helm": lambda: blindfold(AD_CLOTH, AD),
                    "Bracer": lambda: sleeve_seals("Talisman", ADK)},
-    "Silver": {"Torso": lambda: hero_silver() + charms("Charm", MOON, (0.14, 0.3, 0.44)) + prayer_beads("Bead", MOON), "Helm": lambda: veil(SHEER, "full", AG) + moon_disc()},
-    "Gold": {"Torso": lambda: hero_gold() + seals("Seal", AU, (-0.42, 0.42)), "Helm": lambda: veil(SHEER, "full", AU), "Pauldron": lambda: candles("Candle", AU)},
-    "Obsidian": {"Torso": lambda: hero_obsidian() + bottle("Vial", (0.4, FRONT - 0.13, -0.62)) + bottle("Vial2", (0.22, FRONT - 0.13, -0.64), 0.125), "Helm": lambda: veil(OB_CLOTH, "full", OB_FRAME) + shard_crown(),
-                 "Bracer": lambda: sleeve_seals("Talisman", "Obsidian", (-0.15, 0.15))},
-    "Platinum": {"Torso": lambda: hero_platinum() + charms("Charm", PT, (-0.44, -0.3), "lozenge") + prayer_beads("Bead", PT, "lozenge"), "Helm": lambda: veil(SHEER, "full", PT)},
+    "Silver": {"Torso": lambda: hero_silver() + charms("Charm", MOON, (0.3, 0.44)) + prayer_beads("Bead", MOON) + scroll((0.08, HIP, -0.6), AG), "Helm": lambda: bead_veil(MOON) + veil(SHEER, "back", AG) + moon_disc(),
+               "Bracer": lambda: sleeve_veil(SHEER, AG)},
+    "Gold": {"Torso": lambda: hero_gold() + seals("Seal", AU, (-0.42, 0.42)) + bell("Bell", (0.26, HIP, -0.68), AU) + scroll((-0.2, HIP, -0.6), AU), "Helm": lambda: veil(SHEER, "back", AU, back_low=-1.25),
+             "Pauldron": lambda: candles("Candle", AU)},
+    "Obsidian": {"Torso": lambda: hero_obsidian() + bottle("Vial", (0.44, HIP, -0.62)) + bottle("Vial2", (-0.44, HIP, -0.64), 0.125),
+                 "Helm": lambda: veil(MOURN_OB, "full", OB_FRAME, top=0.16, back_low=-1.2) + stitched_eye(OB_LINING) + shard_crown(), "Bracer": lambda: sleeve_seals("Talisman", "Obsidian", (-0.15, 0.15))},
+    "Platinum": {"Torso": lambda: hero_platinum() + charms("Charm", PT, (-0.44, -0.3), "lozenge") + prayer_beads("Bead", PT, "lozenge") + skirt("Skirt", SHEER, -0.86, 0.06, PT),
+                 "Helm": lambda: bead_veil(PT) + veil(SHEER, "back", PT), "Bracer": lambda: sleeve_veil(SHEER, PT)},
 }
 ARCANE_CORE = ("Torso", "Bracer", "Greave")  # pieces whose metal is the Dexterity cut's, worn under the robe
 
 
 def arcana(metal, piece):
     """The robe and the mystic kit a metal's Arcane piece wears over its core, or nothing."""
-    cloth, trim = ARCANE_ROBE[metal]
+    cloth, trim, style, sleeve = ARCANE_ROBE[metal]
     build = ARCANA.get(metal, {}).get(piece)
     parts = build() if build else []
     if piece == "Torso":
-        parts += over_robe(cloth, trim)
-    elif piece == "Pauldron":
-        parts += robe_sleeve(cloth)
+        parts += over_robe(cloth, trim, style)
+    elif piece == "Pauldron" and sleeve is not None:
+        parts += robe_sleeve(cloth, sleeve)
     return parts
 
 
