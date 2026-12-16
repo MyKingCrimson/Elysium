@@ -153,11 +153,11 @@ def lock(name, fur, start, length, out, width, tip=None):
     end = (x + ox * length * 0.3, y + oy * length * 0.3, z - length)
     sec = [(px * width, py * width * 0.5) for px, py in oval(8, 0.0)]
     side = (-oy, ox, 0) if abs(ox) + abs(oy) > 1e-6 else (1, 0, 0)
-    parts = [forge.sweep(name, fur, sec, [start, mid, end], [(1, 1), (0.8, 0.85), (0.32, 0.4)], side=side)]
+    parts = [forge.sweep(name, fur, sec, [start, mid, end], [(1, 1), (0.85, 0.9), (0.5, 0.55)], side=side)]
     if tip:
         t0 = tuple(m + (e - m) * 0.35 for m, e in zip(mid, end))
         lift = (ox * 0.008, oy * 0.008, 0)
-        parts.append(forge.sweep(name + "Tip", tip, sec, [tuple(p + d for p, d in zip(t0, lift)), tuple(p + d for p, d in zip(end, lift))], [(0.66, 0.7), (0.3, 0.36)], side=side))
+        parts.append(forge.sweep(name + "Tip", tip, sec, [tuple(p + d for p, d in zip(t0, lift)), tuple(p + d for p, d in zip(end, lift))], [(0.72, 0.76), (0.48, 0.52)], side=side))
     return parts
 
 
@@ -172,8 +172,8 @@ def clumps(prefix, fur, z, radius, count, length, a0=0, a1=360, seed=0, tip=None
             a = math.radians(a0 + step * (i + 0.5) + step * (k - 1) * 0.45)
             ox, oy = math.sin(a), -math.cos(a)
             ln = length * (0.6 + 0.6 * h)
-            start = (ox * radius, oy * radius, z + 0.04 * (_hash(i + 7 * k, seed + 1) - 0.5) - 0.03 * k)
-            parts += lock(f"{prefix}{i}_{k}", fur, start, ln, (ox * out, oy * out), 0.05 + 0.16 * length * (0.8 + 0.4 * h), tip)
+            start = (ox * radius, oy * radius, z + 0.08 * (_hash(i + 7 * k, seed + 1) - 0.5) - 0.03 * k)
+            parts += lock(f"{prefix}{i}_{k}", fur, start, ln, (ox * out, oy * out), 0.06 + 0.22 * length * (0.8 + 0.4 * h), tip)
     return parts
 
 
@@ -276,8 +276,8 @@ def hunt_torso(pelt):
         parts += fur_strip("Lapel", c["fur"], [(s_ * (0.3 - 0.06 * i), FRONT - 0.03, 0.42 - 0.12 * i) for s_ in (-1, 1) for i in range(4)], 0.24, (0, -1), 4)
         parts += strap_row("Strap", c["trim"], c["fit"], (-0.3,))
     elif pelt == "AlphaWolf":  # the wolf's mantle, white-tipped, under the hood's cape; fur down the front edges to the hem
-        parts += fur_ruff("Ruff", ALPHA_FUR, 20, 0.3, 0.62, tip=c["fur"]) + fur_tier("TierA", ALPHA_FUR, 0.4, 0.34, count=20, tip=c["fur"]) + fur_tier("TierB", ALPHA_FUR, 0.2, 0.3, 1, 100, 260, 10, tip=c["fur"])
-        parts += fur_strip("EdgeFur", ALPHA_FUR, [(s_ * 0.07, FRONT - 0.02, z) for s_ in (-1, 1) for z in (0.06, -0.1, -0.26, -0.42, -0.58)], 0.2, (0, -1), tip=c["fur"])
+        parts += fur_ruff("Ruff", ALPHA_FUR, 20, 0.3, 0.62, tip=c["fur"]) + fur_tier("TierA", ALPHA_FUR, 0.4, 0.34, count=20) + fur_tier("TierB", ALPHA_FUR, 0.2, 0.3, 1, 100, 260, 10)
+        parts += fur_strip("EdgeFur", ALPHA_FUR, [(s_ * 0.07, FRONT - 0.02, z) for s_ in (-1, 1) for z in (0.06, -0.1, -0.26, -0.42, -0.58)], 0.2, (0, -1))
         parts.append(kit.conduit("FangChain", [(-0.28, FRONT - 0.02, 0.44), (0.0, FRONT - 0.05, 0.1), (0.28, FRONT - 0.02, 0.44)], radius=0.012, family=c["fit"]))
         parts.append(tooth("ChainFang", (0.0, FRONT - 0.06, 0.12), 0.24, 0.045))
         parts += strap_row("Strap", c["trim"], c["fit"], (-0.22, -0.32))
@@ -379,6 +379,11 @@ def crown(name, family, top=0.72, low=0.1, r=R + 0.02):
     return forge.lathe(name, family, [(r, low), (r + 0.01, 0.36), (r * 0.86, top - 0.08), (r * 0.5, top), (0, top + 0.01)], 16)
 
 
+def hat_band(name, family, z, r, height=0.05):
+    """A band round a hat or cap. (band() is a body shell: on a head it stands off like a second brim.)"""
+    return forge.lathe(name, family, [(r - 0.02, z - height / 2 - 0.01), (r + 0.012, z - height / 2), (r + 0.012, z + height / 2), (r - 0.02, z + height / 2 + 0.01)], 16)
+
+
 def soft_brim(name, family, z, reach, droop=0.06):
     return forge.lathe("Soft" + name, family, [(R - 0.02, z + 0.01), (R + reach * 0.5, z - droop * 0.3), (R + reach, z - droop), (R + reach, z - droop - 0.024), (R - 0.02, z - 0.022)], 24)
 
@@ -393,7 +398,7 @@ def muzzle_mask(name, family, trim, alpha=False):
              forge.sweep(name + "Snout", family, chamf(0.38), snout, [(0.22, 0.17), (0.17, 0.125), (0.1, 0.085)], side=(1, 0, 0)),
              block(name + "Nose", dark, (0, -(R + 0.24), -0.17), (0, -(R + 0.3), -0.18), (0.075, 0.05), (0.06, 0.04), side=(1, 0, 0), c=0.4),
              forge.sweep(name + "Seam", trim, chamf(0.3), [(0, -(R + 0.02), -0.03), (0, -(R + 0.14), -0.085), (0, -(R + 0.24), -0.14)], [(0.01, 0.008), (0.01, 0.008), (0.008, 0.006)], side=(1, 0, 0)),
-             band(name + "Strap", trim, -0.12, R - 0.01, 0.05), band(name + "StrapLow", trim, -0.36, R - 0.01, 0.04)]
+             wall(name + "Strap", trim, 60, 300, -0.145, -0.095, R + 0.015, 12), wall(name + "StrapLow", trim, 60, 300, -0.38, -0.34, R + 0.015, 12)]
     parts += kit.rivets(name + "Buckle", TIN, [(0.0, R + 0.02, -0.12), (0.0, R + 0.02, -0.36)], 0.03, "back")
     for s_ in (-1, 1):
         for i in range(4):  # one closed row: upper teeth point down, lower teeth up, set between them
@@ -435,29 +440,29 @@ def hunt_helm(pelt):
             parts.append(block(f"EarFlapIn{s}", "Vellum#C89488", (s * (R + 0.0), 0.04, 0.24), (s * (R + 0.04), 0.1, -0.5), (0.08, 0.012), (0.03, 0.01), side=(0, 1, 0), c=0.3))
         return parts
     if pelt == "Deer":  # a soft brim hat, a band set with stag tines
-        parts = [crown("Crown", c["coat"], 0.82, 0.1), soft_brim("Brim", c["coat"], 0.16, 0.34, 0.08), band("Band", c["trim"], 0.24, R + 0.02, 0.07)]
+        parts = [crown("Crown", c["coat"], 0.82, 0.1), soft_brim("Brim", c["coat"], 0.16, 0.34, 0.08), hat_band("Band", c["trim"], 0.24, R + 0.02, 0.07)]
         for s in (-1, 1):
             for i, (lean, up) in enumerate(((0.06, 0.24), (0.12, 0.2))):  # tines about a quarter stud
                 base = (s * (R + 0.02), 0.08 + i * 0.12, 0.26)
                 parts.append(forge.sweep(f"Tine{s}{i}", BONE, chamf(0.3), [base, (base[0] + s * lean, base[1] + 0.05, base[2] + up * 0.6), (base[0] + s * lean * 1.5, base[1] + 0.1, base[2] + up)], [(0.036, 0.034), (0.026, 0.024), (0.006, 0.006)], side=(0, 1, 0)))
         return parts
     if pelt == "Boar":  # a low flat cap of oxblood leather, no brim, crested with bristles, cheek guards
-        parts = [forge.lathe("Cap", c["coat"], [(R + 0.02, 0.04), (R + 0.04, 0.3), (R + 0.02, 0.5), (R * 0.7, 0.58), (0, 0.6)], 16), band("CapEdge", c["trim"], 0.06, R + 0.03, 0.03)]
+        parts = [forge.lathe("Cap", c["coat"], [(R + 0.02, 0.04), (R + 0.04, 0.3), (R + 0.02, 0.5), (R * 0.7, 0.58), (0, 0.6)], 16), hat_band("CapEdge", c["trim"], 0.06, R + 0.03, 0.03)]
         parts += [block(f"Crest{i}", c["fur"], (0.0, y, 0.56), (0.0, y * 1.05, 0.84 - 0.2 * abs(y)), (0.024, 0.045), (0.004, 0.012), side=(1, 0, 0), c=0.2)
                   for i, y in enumerate((-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36))]
         return parts + [wall(f"Cheek{s}", c["coat"], s * 62 - 14, s * 62 + 14, -0.4, 0.0, R + 0.02, 4) for s in (-1, 1)]
     if pelt == "Wolf":
         return muzzle_mask("Mask", c["coat"], c["trim"])
     if pelt == "Bear":  # a deep flat-topped fur cap with ear guards, no brim, small round ears
-        parts = [forge.lathe("Cap", c["fur"], [(R + 0.05, -0.02), (R + 0.07, 0.36), (R + 0.04, 0.6), (R * 0.8, 0.68), (0, 0.69)], 16)]
-        parts += [wall(f"Guard{s}", c["fur"], s * 90 - 38, s * 90 + 38, -0.5, 0.06, R + 0.06, 6) for s in (-1, 1)]
-        parts += clumps("CapFur", c["fur"], 0.66, R + 0.04, 16, 0.2, seed=2) + clumps("CapEdgeFur", c["fur"], 0.06, R + 0.07, 12, 0.12, 120, 240, 3)
-        parts += [p for s in (-1, 1) for p in clumps(f"GuardFur{s}", c["fur"], 0.02, R + 0.08, 4, 0.22, s * 90 - 34, s * 90 + 34, 4 + s)]
+        parts = [forge.lathe("Cap", c["fur"], [(R + 0.03, 0.16), (R + 0.07, 0.24), (R + 0.07, 0.42), (R + 0.04, 0.6), (R * 0.8, 0.68), (0, 0.69)], 16)]
+        parts += [wall(f"Guard{s}", c["fur"], s * 90 - 38, s * 90 + 38, -0.5, 0.22, R + 0.06, 6) for s in (-1, 1)]
+        parts += clumps("CapShag", c["fur"], 0.38, R + 0.08, 16, 0.16, 40, 320, 2, out=0.15)
+        parts += [p for s in (-1, 1) for p in clumps(f"GuardFur{s}", c["fur"], 0.1, R + 0.08, 4, 0.22, s * 90 - 34, s * 90 + 34, 4 + s)]
         return parts + beast_ear("EarL", c["fur"], "Vellum#8A6450", (-0.34, 0.06, 0.66), "round", 0.16, (0, 0), -1) + beast_ear("EarR", c["fur"], "Vellum#8A6450", (0.34, 0.06, 0.66), "round", 0.16, (0, 0), 1)
     if pelt == "AlphaWolf":  # the hood (owner, Dec 16 22:30) over the scarred alpha muzzle
         return alpha_hood(c) + muzzle_mask("Mask", c["coat"], c["trim"], alpha=True)
     # Moonmarked: a soft hat (the collar covers the mouth), a phase band
-    parts = [crown("Crown", c["lining"], 0.78, 0.1), soft_brim("Brim", c["lining"], 0.16, 0.5, 0.14), band("Band", c["fur"], 0.24, R + 0.02, 0.06)]  # wide, soft, drooping; the eye slot sits between it and the collar
+    parts = [crown("Crown", c["lining"], 0.78, 0.1), soft_brim("Brim", c["lining"], 0.16, 0.5, 0.14), hat_band("Band", c["fur"], 0.24, R + 0.02, 0.06)]  # wide, soft, drooping; the eye slot sits between it and the collar
     parts.append(forge.place(forge.arc("SoftBrimMoon", c["fur"], 0.13, -125, 125, [(-0.006, 0.0), (0.006, 0.0), (0.006, 0.05), (-0.006, 0.05)], 12), at=(R + 0.3, 0.0, 0.1), rot=(0, 0, 90)))  # the crescent cut in the brim
     return parts + [dome(f"BandPhase{i}", "Cloth#C8D0DC", (math.sin(math.radians(a)) * (R + 0.04), -math.cos(math.radians(a)) * (R + 0.04), 0.24), 0.035, a, 0.01, 8) for i, a in enumerate((-40, -20, 0, 20, 40))]
 

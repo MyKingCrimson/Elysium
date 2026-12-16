@@ -2363,11 +2363,18 @@ def half_cloak(parts, cloth, trim, low=-0.95, a0=15, a1=205, knots=None):
     """A cloak worn over one shoulder: it clears whatever the shoulder already wears and hangs outside the arm."""
     r = max(_extent(parts, 0, 1, lambda p: -0.2 < p.z < 0.5, H), math.hypot(H, H) - 0.04) + 0.03
     top = _seat(parts, r, a0, a1)
-    wall_ = [(top, -r * 0.55), (top - 0.05, -0.1), (top - 0.3, -0.005), (low, 0.03), (low, 0.012), (top - 0.3, -0.025), (top - 0.07, -0.12)]
+    # the cloth lies across the whole shoulder top (owner, Dec 16 22:41: "doesn't sit properly on the shoulder"), rounds
+    # over its outer edge and falls close to the plate; no roll standing on top. The cap is level all round; only the
+    # fall below it is tapered, about its own top, so the hem rises toward both edges while the cap stays seated.
+    zt = top - 0.3
+    cap = [(top, -r * 0.92), (top - 0.005, -r * 0.45), (top - 0.05, -0.1), (top - 0.14, -0.01), (zt - 0.02, -0.004),
+           (zt - 0.02, -0.024), (top - 0.14, -0.03), (top - 0.08, -0.11), (top - 0.035, -r * 0.45), (top - 0.03, -r * 0.92)]
+    fall = [(0.0, -0.004), (low - zt, 0.03), (low - zt, 0.012), (0.0, -0.024)]
+    hem = [(low - zt + 0.07, 0.038), (low - zt + 0.02, 0.042), (low - zt + 0.02, 0.02), (low - zt + 0.07, 0.02)]
     taper = [1.0 - 0.26 * (abs(i - 6) / 6) ** 1.5 for i in range(13)]  # the hem rises toward both edges: it hangs, it is not a board
-    made = [forge.arc("SoftCloak", cloth, r, a0, a1, wall_, 12, taper),
-            forge.arc("SoftCloakHem", trim, r, a0, a1, [(low + 0.07, 0.038), (low + 0.02, 0.042), (low + 0.02, 0.02), (low + 0.07, 0.02)], 12, taper),
-            forge.arc("SoftCloakRoll", cloth, r, a0, a1, [(top - 0.02, -0.14), (top + 0.04, -0.1), (top + 0.02, 0.0), (top - 0.1, 0.03), (top - 0.14, -0.04)], 12)]
+    made = [forge.arc("SoftCloak", cloth, r, a0, a1, cap, 12),
+            forge.place(forge.arc("SoftCloakFall", cloth, r, a0, a1, fall, 12, taper), at=(0, 0, zt)),
+            forge.place(forge.arc("SoftCloakHem", trim, r, a0, a1, hem, 12, taper), at=(0, 0, zt))]
     a = math.radians(a0 + 14)
     made.append(dome("CloakBrooch", trim, (math.sin(a) * (r + 0.02), -math.cos(a) * (r + 0.02), top - 0.2), 0.1, a0 + 14, 0.04, 8))
     for i, (deg, z) in enumerate(knots or ()):  # things knotted into the cloak (Obsidian's shards)
