@@ -136,18 +136,22 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
 # The head is a rounded cube, so a round helm reads as a bucket on it. squared() pushes every
 # vertex of a built helm out along a superellipse round Z: the axes stay where they are, the
 # diagonals fill out to the head's corners. HELM_SQUARE is the exponent (2 = round, higher = boxier).
-HELM_SQUARE = 4.5
+HELM_SQUARE = 3.0  # corner radius about 35 to 40% of the width
+HEAD_RADIUS = 0.5
 
 
-def squared(builder, n=HELM_SQUARE):
-    """A helm builder whose parts are pushed from round towards the head's rounded square."""
+def squared(builder, n=HELM_SQUARE, taper=1.0, width=1.0, taper_from=0.0):
+    """A helm builder whose parts are pushed from round towards the head's rounded square.
+    taper = the helm's width at the chin as a share of its width at the brow (it never cuts into
+    the head); width scales the footprint. Parts named Rigid* are left alone (flat add-ons must
+    not bend); parts named Soft* (cloth caps) stay round."""
     import bpy  # Blender is only present when building
 
     def build():
         parts = builder()
         bpy.context.view_layer.update()
         for obj in parts:
-            if obj.name.startswith("Rigid"):  # flat add-ons (a peak, a crescent, a wing) must not bend
+            if obj.name.startswith(("Rigid", "Soft")):
                 continue
             m, inv = obj.matrix_world, obj.matrix_world.inverted()
             for v in obj.data.vertices:
@@ -156,7 +160,10 @@ def squared(builder, n=HELM_SQUARE):
                 if r < 1e-6:
                     continue
                 c, s = abs(w.x) / r, abs(w.y) / r
-                k = (c ** n + s ** n) ** (-1 / n)  # a superellipse: 1 on the axes, most on the diagonals
+                k = (c ** n + s ** n) ** (-1 / n) * width  # a superellipse: 1 on the axes, most on the diagonals
+                if taper < 1.0 and w.z < taper_from and r > HEAD_RADIUS:
+                    f = 1.0 - (1.0 - taper) * (taper_from - w.z) / (taper_from + 0.5)
+                    k = max(k * f, min(k, (HEAD_RADIUS + 0.02 + (r - R)) / r))  # keep each layer's stand-off from the head
                 w.x, w.y = w.x * k, w.y * k
                 v.co = inv @ w
         return parts
@@ -228,10 +235,24 @@ def crescent(name, family, at, radius=0.24, width=0.07, depth=0.03, span=118, ti
     return forge.sweep(name, family, [(-depth / 2, -width / 2), (depth / 2, -width / 2), (depth / 2, width / 2), (-depth / 2, width / 2)], path, scales, side=(0, 1, 0))
 
 
-def helm_shell(name, family, top=0.66, low=-0.05, segments=32):
-    """The shared helm crown (design thread's proportions): straight sides, a short bevel and a
-    nearly flat top close over the head. squared() turns it into the head's rounded square."""
-    return forge.lathe(name, family, [(R, low), (R, top - 0.2), (R * 0.985, top - 0.13), (R * 0.94, top - 0.07), (R * 0.85, top - 0.03), (R * 0.7, top - 0.01), (R * 0.4, top - 0.002), (0, top)], segments)
+def helm_dome(name, family, base, top, bulge=2.0, low=None, segments=32, lean=0.0, radius=R):
+    """A helm's crown: a straight band from `low` up to `base`, then a dome to `top`. bulge shapes
+    the dome (2 = round, 1.4 = a pointed arch or almond, 5 = nearly flat); lean moves the peak back."""
+    low = base - 0.06 if low is None else low
+    steps = [0.0, 0.2, 0.4, 0.58, 0.74, 0.86, 0.94, 0.985]
+    profile = [(radius, low)] + [(radius * (1 - t ** bulge) ** (1 / bulge), base + (top - base) * t) for t in steps] + [(0, top)]
+    obj = forge.lathe(name, family, profile, segments)
+    if lean:
+        for v in obj.data.vertices:
+            if v.co.z > base:
+                v.co.y += lean * ((v.co.z - base) / (top - base)) ** 2
+    return obj
+
+
+def cloth_cap(family, top=0.7, low=0.0, a=66, name="SoftCap"):
+    """A cloth cap or coif: round and soft (never squared), with its fall down the back of the head."""
+    return [helm_dome(name, family, 0.2, top, 2.0, low=low, segments=24, radius=R - 0.005),
+            forge.arc(name + "Fall", family, R - 0.005, a, 360 - a, [(-0.5, -0.03), (low + 0.02, -0.03), (low + 0.02, 0.0), (-0.5, 0.0)], 20)]
 
 
 def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.035, n=16, span=None):
