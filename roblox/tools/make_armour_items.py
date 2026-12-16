@@ -5,7 +5,7 @@ generated so the entries stay consistent. Outputs:
 - roblox/install/armour_items.lua.txt: inserted into the live EquipmentData by the
   armour installer (before "-- Belts"). Hide and lore pieces.
 - roblox/cloth/ClothSetDrapes.lua: the real cloth each set's chest piece wears, read
-  from DRAPES in armour_forged/hide/lore.py (the model files are the one source).
+  from DRAPES in armour_forged/hide/lore.py and METALS in armour_styles.py (the model files are the one source).
 Stats are first proposals for the owner to tune. Forged metal pieces are not here:
 smithing makes those (CraftData), and ItemModels picks their model by metal.
 Usage: python roblox/tools/make_armour_items.py
@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "install" / "armour_items.lua.txt"
 DRAPES_OUT = ROOT / "cloth" / "ClothSetDrapes.lua"
 MODELS = [ROOT / "models" / "items" / f"armour_{name}.py" for name in ("forged", "hide", "lore")]
+STYLES = ROOT / "models" / "items" / "armour_styles.py"
 
 # slot: (id suffix, caption word, share of the set's armour, of its poise, of its weight)
 SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chestpiece", 0.42, 0.42, 0.45),
@@ -82,6 +83,12 @@ def set_drapes() -> dict[str, list[tuple[str, str]]]:
         for node in ast.parse(path.read_text()).body:
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "DRAPES" for t in node.targets):
                 found.update(ast.literal_eval(node.value))
+    # the Dexterity and Arcane cuts of the forged metals build their drapes from METALS (armour_styles.py)
+    for node in ast.parse(STYLES.read_text()).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "METALS" for t in node.targets):
+            for metal, row in ast.literal_eval(node.value).items():
+                found[metal + "Dex"] = [("Cape", row[3])]
+                found[metal + "Arcane"] = [("CoatSkirt", row[3]), ("Cape", row[3])]
     return found
 
 
