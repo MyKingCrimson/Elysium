@@ -468,7 +468,9 @@ def hunt_helm(pelt):
         return alpha_hood(c) + muzzle_mask("Mask", c["coat"], c["trim"], alpha=True)
     # Moonmarked: a soft hat (the collar covers the mouth), a phase band
     parts = [crown("Crown", c["lining"], 0.78, 0.1), soft_brim("Brim", c["lining"], 0.16, 0.5, 0.14), hat_band("Band", c["fur"], 0.24, R + 0.02, 0.06)]  # wide, soft, drooping; the eye slot sits between it and the collar
-    parts.append(forge.place(forge.arc("SoftBrimMoon", c["fur"], 0.13, -125, 125, [(-0.006, 0.0), (0.006, 0.0), (0.006, 0.05), (-0.006, 0.05)], 12), at=((R + 0.3) * 0.64, -(R + 0.3) * 0.77, 0.1), rot=(0, 0, 40)))  # on the front quarter, so it reads from the front (critic v3)  # the crescent cut in the brim
+    ts = [-130 + 260 * k / 16 for k in range(17)]  # a crescent badge standing on the crown above the band, horns up and tilted, thick in the middle and pointed at the horns, so it reads from the front (critic v3; flat on the brim it vanished in Studio)
+    parts.append(forge.sweep("SoftBrimMoon", c["fur"], chamf(0.3), [(0.08 + 0.12 * math.sin(math.radians(t + 25)), -(R + 0.05), 0.46 - 0.12 * math.cos(math.radians(t + 25))) for t in ts],
+                             [(0.01, max(0.005, 0.036 * math.cos(math.radians(t * 90 / 130)))) for t in ts], side=(0, 1, 0)))
     return parts + [dome(f"BandPhase{i}", "Cloth#C8D0DC", (math.sin(math.radians(a)) * (R + 0.04), -math.cos(math.radians(a)) * (R + 0.04), 0.24), 0.035, a, 0.01, 8) for i, a in enumerate((-40, -20, 0, 20, 40))]
 
 
