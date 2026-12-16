@@ -55,6 +55,22 @@ def num(v: float) -> str:
     return str(int(v)) if abs(v - round(v)) < 1e-9 else f"{v:.2f}".rstrip("0")
 
 
+# the hunters' leathers are coats (armour_hide.py); Hare's is a short riding jacket
+COAT_WORD = {"Hare": "Jacket", "Deer": "Coat", "Boar": "Coat", "Wolf": "Coat", "Bear": "Greatcoat", "AlphaWolf": "Greatcoat", "Moonmarked": "Greatcoat"}
+
+
+def chest_word(key: str, style: str) -> str:
+    if key in COAT_WORD:
+        return COAT_WORD[key]
+    return "Jerkin" if style in ("leather", "cloth") else "Harness"
+
+
+def piece_name(title: str, suffix: str, key: str, style: str) -> str:
+    if suffix != "Chest":
+        return f"{title} {suffix}"
+    return title if title.lower().endswith("coat") else f"{title} {chest_word(key, style)}"
+
+
 def entries() -> str:
     lines = ["\t-- [ArmourSets] hide and lore armour (roblox/tools/make_armour_items.py). Stats are first proposals."]
     for key, (title, style, rarity, armor, poise, weight, (extra, amount), glow, hides, desc) in SETS.items():
@@ -67,7 +83,7 @@ def entries() -> str:
             look = f'set = "{key}", style = "{style}", color = hex("{glow or "#ffffff"}")' + (f', helm = "{key}Helm"' if slot == "Helmet" else "")
             hair = ", hidesHair = true" if slot == "Helmet" and hides else ""
             lines.append(f"\t{key}{suffix} = {{")
-            lines.append(f'\t\tname = "{title} {suffix if suffix != "Chest" else ("Jerkin" if style in ("leather", "cloth") else "Harness")}", kind = "armor", slot = "{slot}", set = "{key}", rarity = "{rarity}", stack = 1, weight = {num(round(weight * sw, 1))}{hair},')
+            lines.append(f'\t\tname = "{piece_name(title, suffix, key, style)}", kind = "armor", slot = "{slot}", set = "{key}", rarity = "{rarity}", stack = 1, weight = {num(round(weight * sw, 1))}{hair},')
             lines.append(f'\t\tcaption = "{caption} · {style}",')
             lines.append(f'\t\tdesc = "{desc}",')
             lines.append(f"\t\tstats = {{ {stat_text} }},")

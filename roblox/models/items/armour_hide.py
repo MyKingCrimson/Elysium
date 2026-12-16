@@ -94,15 +94,14 @@ FRONT, BACK = -(H + 0.03), H + 0.03
 TIN, BLACK_IRON = "Iron#9A9890", "Iron#3A3634"
 # pelt: coat leather, lining, trim leather, fur, fittings, skirt cloth kind (None = hip length) and its colour
 COAT = {
-    "Hare": dict(coat="Vellum#B89470", lining="Cloth#6A5444", trim="Leather#7A6050", fur="Cloth#D8CCB4", fit=TIN, skirt=None),
-    "Deer": dict(coat="Vellum#A07850", lining="Cloth#5A4636", trim="Leather#6A5040", fur="Cloth#C8A888", fit=TIN, skirt="SplitSkirtKnee"),
-    "Boar": dict(coat="Vellum#5E1F1F", lining="Cloth#3A2622", trim="Leather#5A3A30", fur="Cloth#3A3230", fit=BLACK_IRON, skirt="SplitSkirt"),
-    "Wolf": dict(coat="Vellum#6A6866", lining="Cloth#3E3C3C", trim="Leather#5A5654", fur="Cloth#8E8A84", fit=TIN, skirt="SplitSkirt"),
-    "Bear": dict(coat="Vellum#4A3628", lining="Cloth#2E241E", trim="Leather#6A5040", fur="Cloth#5E4434", fit=BLACK_IRON, skirt="SplitSkirt"),
-    "AlphaWolf": dict(coat="Vellum#2A2628", lining="Cloth#5A1A26", trim="Leather#4A4246", fur="Cloth#E8E6E0", fit=BLACK_IRON, skirt="SplitSkirtLong"),
-    "Moonmarked": dict(coat="Vellum#6A7686", lining="Cloth#3A4250", trim="Leather#7A8494", fur="Cloth#A8B4C8", fit=TIN, skirt="SplitSkirtLong"),
+    "Hare": dict(coat="Vellum#B89470", lining="Cloth#6A5444", trim="Leather#7A6050", fur="Cloth#D8CCB4", fit=TIN),
+    "Deer": dict(coat="Vellum#A07850", lining="Cloth#5A4636", trim="Leather#6A5040", fur="Cloth#C8A888", fit=TIN),
+    "Boar": dict(coat="Vellum#5E1F1F", lining="Cloth#3A2622", trim="Leather#5A3A30", fur="Cloth#3A3230", fit=BLACK_IRON),
+    "Wolf": dict(coat="Vellum#6A6866", lining="Cloth#3E3C3C", trim="Leather#5A5654", fur="Cloth#8E8A84", fit=TIN),
+    "Bear": dict(coat="Vellum#4A3628", lining="Cloth#2E241E", trim="Leather#6A5040", fur="Cloth#5E4434", fit=BLACK_IRON),
+    "AlphaWolf": dict(coat="Vellum#2A2628", lining="Cloth#5A1A26", trim="Leather#4A4246", fur="Cloth#E8E6E0", fit=BLACK_IRON),
+    "Moonmarked": dict(coat="Vellum#6A7686", lining="Cloth#3A4250", trim="Leather#7A8494", fur="Cloth#A8B4C8", fit=TIN),
 }
-SKIRT_TINT = {"Hare": "#B89470", "Deer": "#A07850", "Boar": "#5E1F1F", "Wolf": "#5E5C5A", "Bear": "#3E2E22", "AlphaWolf": "#221E20", "Moonmarked": "#5E6A7A"}
 NECK = (0.34, 0.66)  # the head's footprint on the torso's top, in torso units (x, y): a collar stands just outside it
 
 
@@ -390,7 +389,16 @@ def hunt_helm(pelt):
     return parts + [dome(f"BandPhase{i}", "Cloth#C8D0DC", (math.sin(math.radians(a)) * (R + 0.04), -math.cos(math.radians(a)) * (R + 0.04), 0.24), 0.035, a, 0.01, 8) for i, a in enumerate((-40, -20, 0, 20, 40))]
 
 
-DRAPES = {pelt: ([(COAT[pelt]["skirt"], SKIRT_TINT[pelt])] if COAT[pelt]["skirt"] else []) for pelt in COAT}
+# the coat's skirt is real cloth, split at the back and sides (ClothData SplitSkirt*), tinted like the coat; a literal so make_armour_items.py reads it as data
+DRAPES = {
+    "Hare": [],
+    "Deer": [("SplitSkirtKnee", "#A07850")],
+    "Boar": [("SplitSkirt", "#5E1F1F")],
+    "Wolf": [("SplitSkirt", "#5E5C5A")],
+    "Bear": [("SplitSkirt", "#3E2E22")],
+    "AlphaWolf": [("SplitSkirtLong", "#221E20")],
+    "Moonmarked": [("SplitSkirtLong", "#5E6A7A")],
+}
 GLOW: dict = {}
 SETS = list(COAT)
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
