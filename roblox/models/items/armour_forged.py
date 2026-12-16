@@ -148,16 +148,16 @@ F = R + 0.03  # how far a face plate stands off the head
 # the helm's top, bulge = the dome's shape, square = footprint exponent, taper = chin width as a
 # share of the brow's, width = footprint scale. The brow band sits where the dome starts.
 SHELLS = {
-    "Copper": dict(crown=0.45, top=0.72, bulge=2.0, taper=0.85),
-    "Steel": dict(crown=0.42, top=0.70, bulge=2.0, taper=0.80),
-    "ColdIron": dict(crown=0.40, top=0.68, bulge=1.6, taper=0.90),
-    "CrimsonSteel": dict(crown=0.38, top=0.68, bulge=2.0, taper=0.90),
-    "Mithral": dict(crown=0.50, top=0.75, bulge=1.5, taper=0.85, lean=0.07),
+    "Copper": dict(crown=0.45, top=0.72, bulge=2.8, taper=0.85),
+    "Steel": dict(crown=0.42, top=0.70, bulge=2.8, taper=0.80),
+    "ColdIron": dict(crown=0.40, top=0.70, bulge=2.6, taper=0.90),
+    "CrimsonSteel": dict(crown=0.38, top=0.68, bulge=3.0, taper=0.90),
+    "Mithral": dict(crown=0.50, top=0.80, bulge=2.3, taper=0.85, lean=0.03),
     "Adamantine": dict(crown=0.28, top=0.66, bulge=5.0, taper=1.0, square=4.5, width=1.035),
-    "Silver": dict(crown=0.48, top=0.74, bulge=2.0, taper=0.88),
-    "Gold": dict(crown=0.42, top=0.70, bulge=2.0, taper=0.92),
-    "Obsidian": dict(crown=0.45, top=0.72, bulge=1.3, taper=0.90, segments=8),
-    "Platinum": dict(crown=0.50, top=0.75, bulge=1.45, taper=0.85, width=0.985),
+    "Silver": dict(crown=0.48, top=0.74, bulge=2.8, taper=0.88),
+    "Gold": dict(crown=0.42, top=0.70, bulge=2.8, taper=0.92),
+    "Obsidian": dict(crown=0.45, top=0.74, bulge=2.5, taper=0.90, segments=8),
+    "Platinum": dict(crown=0.50, top=0.80, bulge=2.3, taper=0.85, width=0.985),
 }
 
 
@@ -189,9 +189,9 @@ def comb(family, metal, rise=0.0):
     """A low ridge over the crown, following the metal's dome."""
     spec, b = SHELLS[metal], brow_of(metal)
     pts = []
-    for y in (-0.5, -0.36, -0.18, 0.0, 0.18, 0.36, 0.5):
+    for y in (-0.52, -0.44, -0.32, -0.16, 0.0, 0.16, 0.32, 0.44, 0.52):
         t = max(0.0, 1 - (abs(y) / R) ** spec["bulge"]) ** (1 / spec["bulge"])
-        pts.append((0, y + spec.get("lean", 0.0) * t * t, b + (spec["top"] - b) * t + 0.004 + rise * t))
+        pts.append((0, y + spec.get("lean", 0.0) * t * t, b + (spec["top"] - b) * t - 0.012 + rise * 0.3 * t))
     return rib("Comb", family, pts, out=(0, 0, 1))
 
 
@@ -508,7 +508,7 @@ def mithral_helm():
     parts = great_shell("Mithral", MI, "Gold") + [
         wall("CheekL", MI, 24, 62, -0.47, 0.02, R + 0.012, 5, flare=[0.3, 0.62, 0.9, 1, 1, 1]),
         wall("CheekR", MI, 298, 336, -0.47, 0.02, R + 0.012, 5, flare=[1, 1, 1, 0.9, 0.62, 0.3]),
-        kit.block("Nasal", MI, (0, -(R + 0.04), b), (0, -(R + 0.05), -0.22), (0.05, 0.012), (0.008, 0.008), side=(1, 0, 0), c=0.3), comb("Gold", "Mithral", 0.03)]
+        kit.block("Nasal", MI, (0, -(R + 0.04), b), (0, -(R + 0.05), -0.22), (0.05, 0.012), (0.008, 0.008), side=(1, 0, 0), c=0.3), comb("Gold", "Mithral", 0.06)]
     for s in (-1, 1):
         parts.append(kit.block(f"RigidWing{s}", MI, (s * (R + 0.05), -0.22, 0.16), (s * (R + 0.09), R + 0.25, 0.5), (0.014, 0.15), (0.004, 0.012), side=(1, 0, 0), c=0.3))
         parts.append(kit.block(f"RigidWingLow{s}", "Gold", (s * (R + 0.065), -0.14, 0.08), (s * (R + 0.09), R + 0.16, 0.24), (0.012, 0.085), (0.004, 0.01), side=(1, 0, 0), c=0.3))
@@ -743,7 +743,7 @@ def obsidian_helm():
     mask = [(-0.5, R + 0.1, F - 0.01), (-0.05, R + 0.3, F), (b, R + 0.08, F - 0.01)]
     parts = great_shell("Obsidian", OB, OB, base=False, band=False)
     parts += kit.face("Mask", OB + "@Visor", 62, mask, -1.0, [(0.05, 0.095, -46, 46)], back=GEM, n=2)
-    parts.append(forge.sweep("RigidBlade", OB, kit.chamf(0.6), [(0, -0.32, 0.6), (0, 0.06, 0.78), (0, 0.5, 0.6)], [(0.012, 0.03), (0.012, 0.06), (0.004, 0.01)], side=(1, 0, 0)))
+    parts.append(forge.sweep("RigidBlade", OB, kit.chamf(0.6), [(0, -0.36, 0.66), (0, 0.06, 0.84), (0, 0.5, 0.62)], [(0.012, 0.03), (0.012, 0.06), (0.004, 0.01)], side=(1, 0, 0)))
     return parts
 
 

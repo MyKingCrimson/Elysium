@@ -121,7 +121,7 @@ def dex_helm(metal):
                  wall("CheekR", plate, 294, 330, -0.46, 0.12, R + 0.012, 5, flare=[1, 1, 1, 1, 0.75, 0.4])]
         return parts
     if kind == "coif":
-        parts = [kit.helm_dome("SoftCoif", "Mail", 0.2, 0.7, low=-0.02, segments=24), wall("Aventail", "Mail", 52, 308, -0.5, 0.0, R + 0.004, 24), wall("Chin", "Mail", -52, 52, -0.5, -0.24, R + 0.004, 10),
+        parts = [kit.helm_dome("SoftCoif", "Mail", 0.2, 0.7, 3.0, low=-0.02, segments=24), wall("Aventail", "Mail", 52, 308, -0.5, 0.0, R + 0.004, 24), wall("Chin", "Mail", -52, 52, -0.5, -0.24, R + 0.004, 10),
                  kit.hband("Band", plate, 0.24, R + 0.02, 0.09), kit.hband("BandEdge", trim, 0.3, R + 0.026, 0.02), kit.hband("BandEdge2", trim, 0.18, R + 0.026, 0.02)]
         return parts + motif("Badge", metal, (0, -(R + 0.04), 0.24), 0.6)
     cuts = [(-0.38, -0.2, s * (12 + 8 * i) - 1.6, s * (12 + 8 * i) + 1.6) for s in (-1, 1) for i in range(3)]
@@ -205,7 +205,7 @@ def arcane_helm(metal):
         return parts + socket("Gem", trim, (0, -(R + 0.05), 0.26), 0.026)
     if kind == "hat":
         felt = cloth(colour)
-        parts = [kit.helm_dome("SoftCrown", felt, 0.3, 0.72, 1.5, low=0.18, segments=24, lean=0.16, radius=R - 0.005),  # a soft crown bent back
+        parts = [kit.helm_dome("SoftCrown", felt, 0.3, 0.8, 2.4, low=0.18, segments=24, lean=0.08, radius=R - 0.005),  # a soft crown bent back
                  brim("SoftBrim", felt, 0.22, 0.34, droop=0.07), kit.hband("SoftBand", plate, 0.29, R + 0.008, 0.08),
                  forge.arc("SoftFall", felt, R - 0.015, 100, 260, [(-0.5, -0.03), (0.2, -0.03), (0.2, 0.0), (-0.5, 0.0)], 10), kit.hband("SoftBandRune", GEM, 0.29, R + 0.014, 0.016)]
         return parts + socket("Gem", trim, (0, -(R + 0.035), 0.29), 0.034)

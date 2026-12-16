@@ -235,9 +235,10 @@ def crescent(name, family, at, radius=0.24, width=0.07, depth=0.03, span=118, ti
     return forge.sweep(name, family, [(-depth / 2, -width / 2), (depth / 2, -width / 2), (depth / 2, width / 2), (-depth / 2, width / 2)], path, scales, side=(0, 1, 0))
 
 
-def helm_dome(name, family, base, top, bulge=2.0, low=None, segments=32, lean=0.0, radius=R):
+def helm_dome(name, family, base, top, bulge=2.8, low=None, segments=32, lean=0.0, radius=R):
     """A helm's crown: a straight band from `low` up to `base`, then a dome to `top`. bulge shapes
-    the dome (2 = round, 1.4 = a pointed arch or almond, 5 = nearly flat); lean moves the peak back."""
+    the dome (2.8 = a full round crown, 2.3 = leaner, 5 = nearly flat; under about 2.3 a low dome cuts
+    into the head's top edge); lean moves the peak back."""
     low = base - 0.06 if low is None else low
     steps = [0.0, 0.2, 0.4, 0.58, 0.74, 0.86, 0.94, 0.985]
     profile = [(radius, low)] + [(radius * (1 - t ** bulge) ** (1 / bulge), base + (top - base) * t) for t in steps] + [(0, top)]
@@ -251,7 +252,7 @@ def helm_dome(name, family, base, top, bulge=2.0, low=None, segments=32, lean=0.
 
 def cloth_cap(family, top=0.7, low=0.0, a=66, name="SoftCap"):
     """A cloth cap or coif: round and soft (never squared), with its fall down the back of the head."""
-    return [helm_dome(name, family, 0.2, top, 2.0, low=low, segments=24, radius=R - 0.005),
+    return [helm_dome(name, family, 0.2, top, 3.0, low=low, segments=24, radius=R - 0.005),
             forge.arc(name + "Fall", family, R - 0.005, a, 360 - a, [(-0.5, -0.03), (low + 0.02, -0.03), (low + 0.02, 0.0), (-0.5, 0.0)], 20)]
 
 
