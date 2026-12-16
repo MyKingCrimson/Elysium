@@ -375,6 +375,15 @@ def own_builder(metal, cut, piece):
 
 
 OWN = [metal for metal in METALS if own_builder(metal, "Dex", "Torso")]
+# The cloth and the suggested drawn underarmour belong to the metal, not to the cut:
+# cut: (drapes, "shirt#tint+trousers#tint").
+OWN_WEAR = {
+    "Copper": {"": "QuiltedShirt#B08A60+PaddedHose#8A5A3A", "Dex": ([("Cape", "#8A4A2E")], "LeatherJack#A0603C+LeatherBreeches#7A4A32"), "Arcane": ([("CoatSkirt", "#8A4A2E")], "WoolTunic#8A4A2E+ClothTrousers#6A4030")},
+    "Iron": {"": "SplintedGambeson#6A6258+SplintedLeggings#5A5248", "Dex": ([], "Brigandine#6A5038+LeatherBreeches#4A3A2E"), "Arcane": ([("CoatSkirt", "#5A5248")], "PilgrimWrap#5A5248+ClothTrousers#4A443C")},
+    "Steel": {"": "MailHauberk#ffffff+MailChausses#ffffff", "Dex": ([("Cape", "#2A3A5A")], "ArmingDoublet#3A4A6E+PaddedHose#2A3450"), "Arcane": ([("CoatSkirt", "#2A3A5A"), ("Cape", "#2A3A5A")], "Wardweave#2A3A5A+ClothTrousers#28324A")},
+    "ColdIron": {"": "FurTunic#C8D0D8+PaddedHose#7888A0", "Dex": ([("Cape", "#D8DCE0")], "LeatherJack#5E6E80+LeatherBreeches#4A5868"), "Arcane": ([("CoatSkirt", "#7888A0"), ("Cape", "#D8DCE0")], "NebbiarnoHabit#7888A0+ClothTrousers#5A6678")},
+    "Obsidian": {"": "LamellarCorselet#34303C+FighterWraps#4A2A6A", "Dex": ([], "FighterWraps#3A363E+LeatherBreeches#2A2630"), "Arcane": ([("Tabard", "#34303C"), ("BackTabard", "#4A2A6A")], "Shroud#34303C+ClothTrousers#4A2A6A")},
+}
 
 # The real cloth each cut's chest piece wears. Duelists: a short cape (the old dark family: the
 # brigandine coat's front and back skirts). Spellwards: a robe skirt and a cape.
@@ -383,6 +392,8 @@ for _metal, (_plate, _trim, _leather, _colour, _kind) in METALS.items():
     _hide = "#" + _leather.partition("#")[2]
     DRAPES[_metal + "Dex"] = [("Tabard", _hide), ("BackTabard", _hide)] if FAMILY[_metal] == "dark" and _metal not in OWN else [("Cape", _colour)]
     DRAPES[_metal + "Arcane"] = [("CoatSkirt", _colour), ("Cape", _colour)]
+for _metal, _wear in OWN_WEAR.items():
+    DRAPES[_metal + "Dex"], DRAPES[_metal + "Arcane"] = _wear["Dex"][0], _wear["Arcane"][0]
 
 PIECES = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
 BUILDERS = {"Dex": {"Helm": dex_helm, "Torso": dex_torso, "Pauldron": dex_pauldron, "PauldronL": dex_pauldron_left, "Bracer": dex_bracer, "Glove": dex_glove,

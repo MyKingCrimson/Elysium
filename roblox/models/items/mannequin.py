@@ -126,9 +126,14 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
     for name, part, sides in wanted:
         module = next(mod for mod in modules if name in mod.ITEMS)
         item = forge.finish(name, module.ITEMS[name]())
-        maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
-        meshes = forge.split_meshes(item)
-        forge.baked_material(meshes, maps, tint)
+        if GREY:  # the plain grey test: shapes only, no paint
+            item.data.materials.clear()
+            item.data.materials.append(grey_material())
+            meshes = [item]
+        else:
+            maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
+            meshes = forge.split_meshes(item)
+            forge.baked_material(meshes, maps, tint)
         size, (px, pz) = BODY[part]
         for n, side in enumerate(sides):
             for mesh in meshes:
@@ -157,6 +162,16 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
 
 
 SKIN_MAT: list = []
+GREY = bool(os.environ.get("MANNEQUIN_GREY"))
+
+
+def grey_material() -> bpy.types.Material:
+    mat = bpy.data.materials.get("PlainGrey") or bpy.data.materials.new("PlainGrey")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
+    bsdf.inputs["Roughness"].default_value = 0.6
+    return mat
 CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso"}
 
 
@@ -165,6 +180,8 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
     import cloth_meshes  # noqa: E402
     made = []
+    if GREY:
+        return made
     for mod in (armour_forged, armour_styles, armour_hide, armour_lore):
         for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
             grid = cloth_meshes.KINDS[kind]()

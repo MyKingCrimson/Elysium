@@ -361,7 +361,7 @@ def ring(r, z, a0=0.0, a1=360.0, n=24):
     return [(math.sin(math.radians(a)) * r, -math.cos(math.radians(a)) * r, z) for a in (a0 + (a1 - a0) * i / n for i in range(n + 1))]
 
 
-def rope(name, family, points, radius=0.014, pitch=0.075, out=(0, -1, 0)):
+def rope(name, family, points, radius=0.024, pitch=0.12, out=(0, -1, 0)):
     """A roped edge: a square bar twisted along the points (a quarter turn every `pitch`)."""
     import bmesh
     from mathutils import Vector

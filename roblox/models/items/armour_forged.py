@@ -244,10 +244,10 @@ def beaten_disc(prefix, family, at, radius, facing="front", height=0.06, spiral=
              forge.arc(prefix + "Rim", rim, radius, 0, 360, [(math.cos(a) * 0.02 + 0.006, math.sin(a) * 0.02) for a in (math.pi / 3 * k for k in range(6))], 20)]
     if spiral:
         pts = []
-        for i in range(22):
-            rho, turn = radius * (0.2 + 0.5 * i / 21), 2 * math.pi * 1.6 * i / 21
+        for i in range(34):
+            rho, turn = radius * (0.16 + 0.56 * i / 33), 2 * math.pi * 2.5 * i / 33
             pts.append((math.cos(turn) * rho, math.sin(turn) * rho, rise(rho) - 0.002))
-        local.append(forge.sweep(prefix + "Spiral", rim, [(-0.004, -0.024), (0.03, 0.0), (-0.004, 0.024)], pts, [(0.4, 0.4)] + [(1, 1)] * 20 + [(0.4, 0.4)], side=(0, 0, 1)))
+        local.append(forge.sweep(prefix + "Spiral", rim, [(-0.004, -0.02), (0.034, 0.0), (-0.004, 0.02)], pts, [(0.4, 0.4)] + [(1, 1)] * 32 + [(0.4, 0.4)], side=(0, 0, 1)))
     for i in range(studs):
         a = 2 * math.pi * (i + 0.5) / studs
         stud = forge.lathe(f"{prefix}Stud{i}", rim, [(0, 0.02), (0.016, 0.015), (0.026, 0.0), (0, -0.004)], 6)
@@ -326,7 +326,7 @@ def copper_helm(cut="Str"):
     return parts + socket("Gem", "Brass", (0, -(R + 0.045), b), 0.022)
 
 
-GIRDLE = [(-0.5, 0.36, 0.02, 0.05), (-0.36, 0.43, 0.03, 0.085), (-0.22, 0.4, 0.02, 0.05)]
+GIRDLE = [(-0.78, 0.1, 0.02, 0.04), (-0.72, 0.24, 0.025, 0.07), (-0.62, 0.36, 0.03, 0.1), (-0.48, 0.43, 0.03, 0.12), (-0.34, 0.45, 0.03, 0.1), (-0.22, 0.42, 0.02, 0.05)]
 
 
 def copper_torso(cut="Str"):
@@ -354,7 +354,7 @@ def copper_torso(cut="Str"):
     parts.append(band("RibStrap", STRAPS, 0.14, H + 0.004, 0.07))
     parts += [kit.curved_plate("Girdle", CU, GIRDLE, 2.0), kit.conduit("GirdleRoll", [kit.plate_point(GIRDLE, t / 4, -0.22, lift=0.004) for t in range(-4, 5)], radius=0.02, family="Brass"),
               band("Belt", STRAPS, -0.34, H + 0.006, 0.1)]
-    parts += kit.rivets("GirdleStud", "Brass", [kit.plate_point(GIRDLE, t, -0.37, lift=0.0) for t in (-0.7, 0.0, 0.7)], 0.03)
+    parts += kit.rivets("GirdleStud", "Brass", [kit.plate_point(GIRDLE, t, -0.44, lift=0.0) for t in (-0.7, 0.0, 0.7)], 0.034)
     for s, facing in ((-1, "in"), (1, "out")):
         parts += beaten_disc(f"Hip{s}", CU, (s * (H + 0.03), 0.0, -0.4), 0.3, facing, 0.05, spiral=False, studs=6, stretch=TORSO_SIDE_ROUND)
     return parts + kit.tassets("Pteruges", STRAPS, CU, rows=1, back=True, step=0.11)
@@ -369,12 +369,12 @@ def spaulder(prefix, family, trim, reach=0.13, bottom=0.0, top=0.66):
 def copper_pauldron(cut="Str"):
     """A beaten disc strapped to the shoulder. Dexterity: one, a third larger, the other arm a leather cap."""
     if cut == "DexOff":
-        return [lame("Cap", LEATHER, 0.6, 0.36, 0.42, H + 0.012), band("Strap", STRAPS, 0.3, H + 0.006, 0.04)]
+        return [band("Strap", STRAPS, 0.34, H + 0.004, 0.05)]  # the off arm stays a plain sleeve
     if cut == "Arc":
         return [lame("Mantle", CU_CLOTH, 0.64, 0.2, 0.44, H + 0.05), band("MantleRoll", "Brass", 0.22, H + 0.045, 0.03)]
     big = cut == "Dex"
     return [lame("Pad", LEATHER, 0.64, 0.2, 0.42, H + 0.03), band("Strap", STRAPS, 0.05, H, 0.08)] + \
-        beaten_disc("Disc", CU, (H + 0.05, 0, 0.3), 0.44 if big else 0.36, "out", 0.11 if big else 0.09, studs=8, stretch=ARM_ROUND)
+        beaten_disc("Disc", CU, (H + 0.1, 0, 0.32), 0.5 if big else 0.43, "out", 0.12 if big else 0.1, studs=8, stretch=ARM_ROUND)
 
 
 def copper_bracer(cut="Str"):
@@ -415,52 +415,149 @@ def copper_boot(cut="Str"):
 
 
 # ---------- IRON: the Footman. The levies of every city, dented and mended.
-# Elden Ring kin: Godrick's soldiers and the Banished Knights. A kettle hat over a mail coif,
-# a riveted brigandine breast with a plackart, one broad layered spaulder per arm, a quiver
-# of javelins on the back; a grey surcoat front and back as real cloth.
-FE = "Iron"
+# Smithing: BANDED. Bloomery iron comes as bars, never as wide sheet, so the armour is built
+# from strips: horizontal hoops round the body, upright splints on the limbs, all riveted to
+# leather with rows of square rivets; black fire scale worn bright on the edges.
+# Motif: the crossed bands.
+FE, FE_RIVET = "Iron", "Iron#8A8A90"
+FE_LEATHER, FE_CLOTH = "Leather#5E4632", "Cloth#5A5248"
+FE_SKULL = dict(base=0.2, top=0.66, bulge=2.8)
 
 
-def iron_helm():
-    """A kettle hat: a low crown, a broad brim sloping down all round, a mail coif tapering in to the neck."""
-    parts = [helm_skull("Skull", FE, top=0.62), forge.lathe("Brim", FE, [(R - 0.02, 0.17), (R + 0.3, 0.08), (R + 0.32, 0.1), (R + 0.28, 0.13), (R - 0.02, 0.23)], 24),
-             kit.hband("BrimRoll", FE, 0.09, R + 0.305, 0.03), forge.lathe("Coif", "Mail", [(R + 0.01, 0.17), (R + 0.012, -0.1), (R - 0.01, -0.5), (R - 0.04, -0.5)], 16),
-             wall("Face", "Mail@Visor", -40, 40, -0.5, -0.1, R + 0.018, 8)]
-    parts += kit.rivets("Rivet", FE, [(math.sin(math.radians(a)) * (R * 0.99), -math.cos(math.radians(a)) * (R * 0.99), 0.31) for a in range(0, 360, 45)], 0.03)
-    return parts + socket("Gem", FE, (0, -(R + 0.02), 0.31), 0.022)
+def strip(name, family, points, out=(0, -1, 0), width=0.05, thick=0.014):
+    """A flat forged strip along points, lying on a surface whose normal is `out`."""
+    first, last = points[0], points[-1]
+    along = (last[0] - first[0], last[1] - first[1], last[2] - first[2])
+    ox, oy, oz = out
+    side = (along[1] * oz - along[2] * oy, along[2] * ox - along[0] * oz, along[0] * oy - along[1] * ox)
+    return forge.sweep(name, family, [(-width, -0.008), (width, -0.008), (width, thick), (-width, thick)], points, side=side)
 
 
-def iron_torso():
-    parts = [shell("Gambeson", "Cloth#5A5248", [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.42), (0.34, 0.5)]),
-             shell("Breast", FE, [(H + 0.01, -0.36), (H + 0.03, -0.2), (H + 0.03, 0.3), (0.5, 0.44), (H + 0.01, 0.44)])]
-    parts += kit.rivets("Brig", "Brass", [(x, FRONT - 0.01, z) for x in (-0.36, -0.18, 0.18, 0.36) for z in (0.3, 0.14, -0.02)], 0.018)
-    parts += kit.plackart("Plackart", FE, "Iron#5A5A5E", FRONT, -0.02, -0.34, 0.3) + kit.buckle_belt("Belt", STRAPS, FE)
-    parts += kit.tassets("Fauld", FE, "Iron#5A5A5E", rows=2)
-    parts.append(kit.block("Quiver", LEATHER, (-0.28, BACK + 0.1, -0.4), (0.24, BACK + 0.12, 0.5), (0.09, 0.07), (0.1, 0.08), side=(0, 1, 0)))
-    parts += [kit.conduit(f"Javelin{i}", [(-0.2 + i * 0.07, BACK + 0.12, 0.3), (0.3 + i * 0.07, BACK + 0.12, 0.9)], radius=0.016, family="Timber#6A5038") for i in range(3)]
-    parts += [forge.sweep(f"Head{i}", FE, kit.chamf(0.2), [(0.3 + i * 0.07, BACK + 0.12, 0.9), (0.36 + i * 0.07, BACK + 0.12, 1.02)], [(0.03, 0.012), (0.0, 0.0)], side=(0, 1, 0)) for i in range(3)]
-    return parts + socket("Gem", FE, (0, FRONT - 0.06, 0.2), 0.045)
+def square_rivets(prefix, points, facing="front", size=0.024):
+    return [dome(f"{prefix}{i}", FE_RIVET, p, size, facing, 0.014, 4) for i, p in enumerate(points)]
 
 
-def iron_pauldron():
-    return spaulder("Spaulder", FE, "Iron#5A5A5E", reach=0.13, bottom=0.02) + [band("Mail", "Mail", -0.1, H + 0.005, 0.18)] + \
-        kit.rivets("Rivet", "Brass", [(H + 0.15, y, 0.12) for y in (-0.3, -0.1, 0.1, 0.3)], 0.022, "out")
+def crown_bands(prefix, family, spec, width=0.05, soft=False):
+    """Two bands crossed over a crown: brow to nape and ear to ear, a square rivet where they meet."""
+    base, top, bulge = spec["base"], spec["top"], spec["bulge"]
+    line = []
+    for u in (-0.56, -0.5, -0.4, -0.26, -0.12, 0.0, 0.12, 0.26, 0.4, 0.5, 0.56):
+        t = max(0.0, 1 - (abs(u) / R) ** bulge) ** (1 / bulge)
+        line.append((u, base + (top - base) * t - 0.004))
+    name = ("Soft" if soft else "") + prefix
+    return [strip(name + "Long", family, [(0, u, z) for u, z in line], (0, 0, 1), width), strip(name + "Cross", family, [(u, 0, z) for u, z in line], (0, 0, 1), width),
+            dome(name + "Rivet", FE_RIVET, (0, 0, top + 0.006), 0.04, "up", 0.02, 4)]
 
 
-def iron_bracer():
-    return vambrace(FE) + [dome("Couter", FE, (0, H + 0.02, 0.46), 0.16, "back")] + kit.rivets("Rivet", "Brass", [(H + 0.01, 0, z) for z in (-0.3, -0.1, 0.1)], 0.02, "out")
+def crossed(prefix, at, half, rise, facing=-1, width=0.04):
+    """Iron's motif: two bands crossed on the front (facing -1) or back, a square rivet at each end and the crossing."""
+    x, y, z = at
+    out = (0, facing, 0)
+    parts = [strip(f"{prefix}{k}", FE, [(x - half, y, z + s * rise), (x, y + facing * 0.012, z), (x + half, y, z - s * rise)], out, width) for k, s in enumerate((-1, 1))]
+    return parts + square_rivets(prefix + "Rivet", [(x + sx * half * 0.86, y + facing * 0.018, z + sz * rise * 0.86) for sx in (-1, 1) for sz in (-1, 1)], "front" if facing < 0 else "back")
 
 
-def iron_glove():
-    return gauntlet(FE, cuff_top=0.95, flare=0.04)
+def hoops(prefix, tops, height, r, rivet_xs=(-0.4, -0.2, 0.0, 0.2, 0.4), grow=0.006):
+    """Overlapping hoops round a boxy part, each with a row of square rivets on the front."""
+    parts = []
+    for i, z in enumerate(tops):
+        ri = r + grow * i
+        parts.append(lame(f"{prefix}{i}", FE, z, z - height, ri, ri + 0.012))
+        parts += square_rivets(f"{prefix}{i}R", [(x, -(ri + 0.012), z - height * 0.5) for x in rivet_xs], "front", 0.02)
+    return parts
 
 
-def iron_greave():
-    return shin(FE) + [dome("Poleyn", FE, (0, -H - 0.01, 0.48), 0.18, "front"), band("Strap", STRAPS, 0.0, H + 0.01, 0.05)]
+def splints(prefix, z_top, z_bottom, at, faces=("front", "out", "back", "in"), each=2):
+    """Upright splints riveted to leather, `each` to a face."""
+    parts = []
+    for face in faces:
+        for k in range(each):
+            c = (k + 0.5) / each * 0.8 - 0.4
+            if face in ("front", "back"):
+                s = -1 if face == "front" else 1
+                a, b, out, where = (c, s * at, z_top), (c, s * at, z_bottom), (0, s, 0), face
+            else:
+                s = 1 if face == "out" else -1
+                a, b, out, where = (s * at, c, z_top), (s * at, c, z_bottom), (s, 0, 0), face
+            parts.append(strip(f"{prefix}{face[0]}{k}", FE, [a, b], out, 0.07, 0.016))
+            lift = tuple(o * 0.018 for o in out)
+            parts += square_rivets(f"{prefix}{face[0]}{k}R", [tuple(p + l for p, l in zip((a[0], a[1], z_top - 0.07), lift)), tuple(p + l for p, l in zip((a[0], a[1], z_bottom + 0.07), lift))], where, 0.02)
+    return parts
 
 
-def iron_boot():
-    return boot(LEATHER, DARK) + [forge.sweep("ToeCap", FE, ARCH, [(0, -0.6, -0.14), (0, -0.75, -0.18)], [(0.95, 0.72), (0.9, 0.64)], side=(1, 0, 0))]
+def iron_helm(cut="Str"):
+    """A spangenhelm: four panels under crossed bands and a broad brow band. Strength: a kettle
+    brim all round and a mail coif. Dexterity: the same skull with a nasal bar, no brim.
+    Arcane: the bands alone as a cap over cloth."""
+    if cut == "Arc":
+        cap = dict(base=0.2, top=0.7, bulge=3.0)
+        return kit.cloth_cap(FE_CLOTH) + crown_bands("Band", FE, cap, 0.045, soft=True) + [kit.hband("SoftHoop", FE, 0.2, R + 0.012, 0.08, 24)] + \
+            square_rivets("SoftRivet", [(math.sin(math.radians(a)) * (R + 0.022), -math.cos(math.radians(a)) * (R + 0.022), 0.2) for a in range(45, 360, 90)], "up") + socket("Gem", FE, (0, -(R + 0.03), 0.2), 0.024)
+    parts = [kit.helm_dome("Skull", FE, FE_SKULL["base"], FE_SKULL["top"], FE_SKULL["bulge"]), kit.hband("Brow", FE, 0.22, R + 0.02, 0.09)] + crown_bands("Band", FE, FE_SKULL)
+    parts += kit.rivets("Rivet", FE_RIVET, [(math.sin(math.radians(a)) * (R + 0.03), -math.cos(math.radians(a)) * (R + 0.03), 0.22) for a in range(22, 360, 45)], 0.026, "up")
+    if cut == "Dex":
+        parts += [wall("Nape", FE_LEATHER, 70, 290, -0.3, 0.18, R - 0.004, 16), strip("Nasal", FE, [(0, -(R + 0.03), 0.2), (0, -(R + 0.04), -0.16)], (0, -1, 0), 0.045, 0.02)]
+        return parts + socket("Gem", FE, (0, -(R + 0.045), 0.24), 0.022)
+    parts += [forge.lathe("Brim", FE, [(R - 0.02, 0.17), (R + 0.3, 0.08), (R + 0.32, 0.1), (R + 0.28, 0.13), (R - 0.02, 0.23)], 24), kit.hband("BrimRoll", FE, 0.09, R + 0.305, 0.03),
+              forge.lathe("Coif", "Mail", [(R + 0.01, 0.17), (R + 0.012, -0.1), (R - 0.01, -0.5), (R - 0.04, -0.5)], 16), wall("Face", "Mail@Visor", -40, 40, -0.5, -0.1, R + 0.018, 8)]
+    return parts + socket("Gem", FE, (0, -(R + 0.045), 0.24), 0.022)
+
+
+def iron_torso(cut="Str"):
+    """Strength: hooped from neck to hip, six overlapping hoops riveted to leather, the crossed
+    bands over the breast. Dexterity: three hoops over the ribs. Arcane: one hoop as a collar and
+    the crossed bands round the focus, on a robe."""
+    if cut == "Arc":
+        parts = robe(FE_CLOTH, FE) + [lame("Collar", FE, 0.48, 0.34, 0.47, H + 0.03)] + square_rivets("CollarR", [(x, -(H + 0.03), 0.39) for x in (-0.36, -0.12, 0.12, 0.36)])
+        parts += crossed("Cross", (0, FRONT - 0.004, 0.14), 0.15, 0.12, width=0.03) + focus((0, FRONT - 0.03, 0.14), 0.05)
+        return parts + [band("Sash", FE_LEATHER, -0.38, H + 0.012, 0.09), lame("SashHoop", FE, -0.34, -0.42, H + 0.02, H + 0.022)]
+    parts = [jerkin(FE_LEATHER)]
+    if cut == "Dex":
+        parts += hoops("Hoop", (0.32, 0.19, 0.06), 0.16, H + 0.012) + crossed("Cross", (0, FRONT - 0.016, 0.17), 0.2, 0.16)
+        parts += kit.buckle_belt("Belt", STRAPS, FE) + kit.pouch("Pouch", FE_LEATHER, (-0.3, FRONT - 0.04, -0.3))
+        return parts + socket("Gem", FE, (0, FRONT - 0.04, 0.17), 0.028)
+    parts += hoops("Hoop", (0.4, 0.26, 0.12, -0.02, -0.16, -0.3), 0.17, H + 0.012) + crossed("Cross", (0, FRONT - 0.03, 0.2), 0.22, 0.2, width=0.045) + crossed("BackCross", (0, BACK + 0.03, 0.2), 0.22, 0.2, 1, 0.045)
+    parts += kit.buckle_belt("Belt", STRAPS, FE, z=-0.44, r=H + 0.05)
+    return parts + socket("Gem", FE, (0, FRONT - 0.06, 0.2), 0.034)
+
+
+def iron_pauldron(cut="Str"):
+    """Hooped shoulders: overlapping hoops stepping down the arm."""
+    if cut == "DexOff":
+        return [band("Strap", STRAPS, 0.34, H + 0.004, 0.05)]  # the off arm stays a plain sleeve
+    if cut == "Arc":
+        return [lame("Mantle", FE_CLOTH, 0.64, 0.2, 0.44, H + 0.05), band("MantleHoop", FE, 0.22, H + 0.045, 0.06)]
+    reach, tops = (0.13, (0.52, 0.36, 0.2)) if cut == "Dex" else (0.09, (0.5, 0.36, 0.22, 0.08))
+    parts = [shell("Top", FE, [(0.2, 0.66), (0.44, 0.63), (H + reach - 0.02, 0.54), (H + reach, 0.46), (H + reach - 0.03, 0.44)])]
+    for i, z in enumerate(tops):
+        r = H + reach - 0.01 * i
+        parts.append(lame(f"Hoop{i}", FE, z, z - 0.18, r, r + 0.012))
+        parts += square_rivets(f"Hoop{i}R", [(r + 0.012, y, z - 0.09) for y in (-0.3, 0.0, 0.3)], "out", 0.022)
+    return parts
+
+
+def iron_bracer(cut="Str"):
+    wrap = [shell("Wrap", FE_LEATHER, [(H - 0.03, -0.42), (H - 0.01, 0.0), (H, 0.3)])]
+    if cut == "Arc":
+        return wrap + [band(f"Hoop{i}", FE, z, H + 0.008, 0.1) for i, z in enumerate((0.18, -0.06, -0.3))]
+    return wrap + splints("Splint", 0.28, -0.4, H + 0.004, ("front", "out", "back", "in") if cut == "Str" else ("out", "back")) + [lame("Wrist", FE, -0.3, -0.42, H + 0.012, H + 0.016)]
+
+
+def iron_glove(cut="Str"):
+    return gauntlet(FE, cuff_top=0.95, flare=0.04) if cut == "Str" else glove(FE_LEATHER, 0.8)
+
+
+def iron_greave(cut="Str"):
+    if cut == "Arc":
+        return [shell("Trouser", FE_CLOTH, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]), band("Wrap", FE_LEATHER, -0.3, H - 0.01, 0.06)]
+    parts = [shell("Legging", FE_LEATHER, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)])]
+    parts += splints("Splint", 0.36, -0.44, H + 0.002, ("front", "out", "back", "in") if cut == "Str" else ("front",), 2 if cut == "Str" else 3)
+    return parts + [lame("Knee", FE, 0.52, 0.34, H + 0.014, H + 0.022)] + square_rivets("KneeR", [(x, -(H + 0.024), 0.43) for x in (-0.3, 0.0, 0.3)])
+
+
+def iron_boot(cut="Str"):
+    toe = forge.sweep("ToeCap", FE, ARCH, [(0, -0.6, -0.14), (0, -0.75, -0.18)], [(0.95, 0.72), (0.9, 0.64)], side=(1, 0, 0))
+    return boot(FE_LEATHER if cut != "Str" else LEATHER, DARK) + ([toe] if cut != "Arc" else [])
 
 
 # ---------- STEEL: the Knight. The sworn knights of the great houses.
@@ -470,7 +567,7 @@ def iron_boot():
 ST, STG = "Steel", "Brass"
 ST_LEATHER, ST_CLOTH = "Leather#4A3A2E", "Cloth#2A3A5A"
 KEEL = 1.25  # curved_plate's p for steel: two swelling faces meeting in a crisp ridge
-BREAST = [(-0.16, 0.36, 0.0, 0.04), (-0.06, 0.43, 0.012, 0.11), (0.1, 0.5, 0.014, 0.15), (0.28, 0.5, 0.012, 0.1), (0.38, 0.44, 0.006, 0.05), (0.45, 0.3, 0.004, 0.025)]
+BREAST = [(-0.3, 0.3, 0.0, 0.05), (-0.18, 0.34, 0.012, 0.12), (0.0, 0.44, 0.014, 0.19), (0.16, 0.5, 0.014, 0.2), (0.3, 0.5, 0.012, 0.13), (0.4, 0.42, 0.006, 0.06), (0.46, 0.3, 0.004, 0.03)]
 HALF_BREAST = [(0.02, 0.38, 0.0, 0.04), (0.1, 0.46, 0.012, 0.11), (0.22, 0.49, 0.014, 0.135), (0.34, 0.46, 0.01, 0.08), (0.45, 0.3, 0.004, 0.025)]
 PECTORAL = [(-0.02, 0.03, 0.0, 0.012), (0.18, 0.15, 0.006, 0.05), (0.3, 0.16, 0.006, 0.05), (0.35, 0.13, 0.004, 0.03)]
 SHIN_KEEL = [(-0.46, 0.4, 0.004, 0.035), (-0.1, 0.44, 0.006, 0.065), (0.2, 0.44, 0.006, 0.06), (0.38, 0.38, 0.004, 0.03)]
@@ -478,7 +575,7 @@ SHIN_KEEL = [(-0.46, 0.4, 0.004, 0.035), (-0.1, 0.44, 0.006, 0.065), (0.2, 0.44,
 
 def medial(name, rows, z0, z1):
     """The medial ridge raised along a keeled plate's centre line."""
-    return rib(name, ST, [kit.plate_point(rows, 0, z0 + (z1 - z0) * i / 4, KEEL, lift=-0.004) for i in range(5)])
+    return rib(name, ST, [kit.plate_point(rows, 0, z0 + (z1 - z0) * i / 6, KEEL, lift=-0.006) for i in range(7)], scales=[(0.8, 0.6)] + [(1.8, 1.8)] * 5 + [(0.8, 0.6)])
 
 
 def roped(name, rows, z, span=1.0, lift=0.012):
@@ -491,7 +588,7 @@ def steel_helm(cut="Str"):
     beak with a sharp centre crease. Dexterity: the same skull open-faced, cheek plates and a short
     keeled peak. Arcane: the skull as a keeled cap over a cloth coif."""
     b = brow_of("Steel")
-    brow = kit.rope("BrowRope", STG, kit.ring(R + 0.03, b, 0, 360, 32), 0.018, 0.1)
+    brow = kit.rope("BrowRope", STG, kit.ring(R + 0.03, b, 0, 360, 32), 0.024, 0.12)
     if cut == "Arc":
         spec = SHELLS["Steel"]
         return kit.cloth_cap(ST_CLOTH, top=0.6) + [kit.helm_dome("Cap", ST, b, spec["top"], spec["bulge"], low=b - 0.05), comb(ST, "Steel", 0.04), brow] + socket("Gem", STG, (0, -(R + 0.05), b + 0.09), 0.024)
@@ -523,27 +620,27 @@ def steel_torso(cut="Str"):
                  band("Strap", ST_LEATHER, 0.14, H + 0.004, 0.05), band("Strap2", ST_LEATHER, 0.34, H + 0.004, 0.05)]
         parts += kit.buckle_belt("Belt", STRAPS, STG) + kit.pouch("Pouch", ST_LEATHER, (-0.3, FRONT - 0.04, -0.3))
         return parts + socket("Gem", STG, kit.plate_point(HALF_BREAST, 0, 0.34, KEEL, lift=0.004), 0.026)
-    parts = [shell("Cuirass", ST, [(0.5, -0.18), (H + 0.012, -0.12), (H + 0.02, 0.28), (0.49, 0.42), (0.34, 0.5)]),
-             kit.curved_plate("Breast", ST, BREAST, KEEL, n=12), medial("Keel", BREAST, -0.14, 0.28), roped("NeckRope", BREAST, 0.44, 0.94),
+    parts = [shell("Cuirass", ST, [(0.5, -0.3), (H + 0.012, -0.24), (H + 0.02, 0.28), (0.49, 0.42), (0.34, 0.5)]),
+             kit.curved_plate("Breast", ST, BREAST, KEEL, n=12), medial("Keel", BREAST, -0.28, 0.26), roped("NeckRope", BREAST, 0.45, 0.94),
              rib("Spine", ST, [(0, BACK + 0.012, -0.1), (0, BACK + 0.03, 0.42)], out=(0, 1, 0))]
     for i in range(3):  # the fauld: three lames sliding on rivets
-        z, r = -0.12 - i * 0.12, H + 0.03 + i * 0.014
-        parts.append(lame(f"Fauld{i}", ST, z, z - 0.16, r, r + 0.016))
-        parts += kit.rivets(f"Slide{i}", STG, [(s * 0.42, -(r + 0.016), z - 0.06) for s in (-1, 1)], 0.018)
-    parts.append(kit.rope("HemRope", STG, [(-0.5, -(H + 0.082), -0.505), (0.5, -(H + 0.082), -0.505)]))
+        z, r = -0.24 - i * 0.1, H + 0.03 + i * 0.03
+        parts.append(lame(f"Fauld{i}", ST, z, z - 0.14, r, r + 0.03))
+        parts += kit.rivets(f"Slide{i}", STG, [(s * 0.42, -(r + 0.024), z - 0.07) for s in (-1, 1)], 0.022)
+    parts.append(kit.rope("HemRope", STG, [(-0.56, -(H + 0.13), -0.58), (0.56, -(H + 0.13), -0.58)]))
     return parts + socket("Gem", STG, kit.plate_point(BREAST, 0, 0.32, KEEL, lift=0.004), 0.03)
 
 
 def steel_pauldron(cut="Str"):
     if cut == "DexOff":
-        return [lame("Cap", ST_LEATHER, 0.6, 0.36, 0.42, H + 0.012), band("Strap", STRAPS, 0.3, H + 0.006, 0.04)]
+        return [band("Strap", STRAPS, 0.34, H + 0.004, 0.05)]  # the off arm stays a plain sleeve
     if cut == "Arc":
         return [lame("Mantle", ST_CLOTH, 0.64, 0.2, 0.44, H + 0.05), band("MantleEdge", STG, 0.22, H + 0.045, 0.026)]
     ridge = lambda reach: rib("Keel", ST, [(H + reach - 0.03, 0, 0.58), (H + reach + 0.03, 0, 0.42), (H + reach + 0.025, 0, 0.28)], out=(1, 0, 0))
     if cut == "Dex":
-        return kit.pauldron("P", ST, STG, layers=2, reach=0.15, drop=0.19) + [ridge(0.15)]
+        return kit.pauldron("P", ST, STG, layers=2, reach=0.15, drop=0.19) + [ridge(0.15), wall("NeckGuard", ST, 215, 325, 0.56, 0.76, 0.37, 6, flare=[0.5, 0.9, 1, 1, 1, 0.9, 0.5])]
     besagew = [dome("Besagew", ST, (0.3, -(H + 0.1), 0.2), 0.13, "front", 0.04, 12), dome("BesagewBoss", STG, (0.3, -(H + 0.14), 0.2), 0.04, "front", 0.02, 8)]
-    return besagew + kit.pauldron("P", ST, STG, layers=3, reach=0.11) + [ridge(0.11)]
+    return besagew + kit.pauldron("P", ST, STG, layers=3, reach=0.11) + [ridge(0.11), wall("NeckGuard", ST, 205, 335, 0.56, 0.82, 0.37, 8, flare=[0.5, 0.85, 1, 1, 1, 1, 1, 0.85, 0.5]), wall("NeckGuardEdge", STG, 215, 325, 0.79, 0.83, 0.38, 6)]
 
 
 def steel_bracer(cut="Str"):
@@ -577,61 +674,133 @@ def steel_boot(cut="Str"):
 
 
 # ---------- COLD IRON: the Rimeguard of the northern passes.
-# Elden Ring kin: the Zamor knights. Smooth frost-grey plate with a swept crescent crest, ice
-# shards (the gem) growing from the breast and shoulders, a white fur mantle cut in slabs;
-# a pale fur cape as real cloth.
+# Smithing: CUT COLD. Cold iron loses its virtue in fire, so it is sawn from slabs, chiselled and
+# filed: thick flat plates with hard facets, nothing curved, pinned with wedges and staples,
+# never welded. Matte frost grey with straight file marks. Motif: chevron chisel cuts.
 CI = "ColdIron"
-FROST = "Cloth#E4E8EC"
+CI_CUT = "Steel#16181C"  # a chisel cut's shadow
+CI_LEATHER, CI_CLOTH = "Leather#5E6E80", "Cloth#7888A0"
+FACETS = 6.0  # curved_plate's p for cold iron with n=3: three flat planes
+SLAB = [(-0.3, 0.46, 0.02, 0.09), (0.1, 0.5, 0.02, 0.115), (0.34, 0.5, 0.02, 0.1), (0.45, 0.4, 0.02, 0.06)]
+HALF_SLAB = [(0.04, 0.44, 0.02, 0.09), (0.18, 0.5, 0.02, 0.115), (0.34, 0.5, 0.02, 0.1), (0.45, 0.4, 0.02, 0.06)]
+CI_PECTORAL = [(0.0, 0.04, 0.012, 0.04), (0.14, 0.17, 0.012, 0.06), (0.34, 0.17, 0.012, 0.06)]
 
 
-def coldiron_helm():
-    """A keeled mask under a gabled crown: two flat planes meet in a pale silver ridge down the face,
-    an eye slit cut in each; the ridge runs on over the crown."""
-    b = brow_of("ColdIron")
-    mask = [(-0.5, R + 0.09, F), (-0.15, R + 0.17, F), (b, R + 0.07, F)]
-    cuts = [(0.05, 0.1, 8, 44), (0.05, 0.1, -44, -8)]
-    parts = great_shell("ColdIron", CI, "Silver") + kit.face("Mask", CI + "@Visor", 62, mask, -1.0, cuts, notches=kit.cheek_line(44, rise=0.12, steps=4))
-    parts.append(kit.visor("Keel", "Silver@Visor", 62, mask, -1.0, 0.012, zs=[-0.5, -0.15, b - 0.02], span=(-3, 3), thick=0.03, n=2))
-    return parts + [comb("Silver", "ColdIron", 0.06)] + socket("Gem", "Silver", (0, -(R + 0.09), b), 0.022)
-
-
-def shard(name, at, height, lean=(0, 0)):
+def chevron(name, at, half, drop, out=(0, -1, 0), family=CI_CUT, width=0.014):
+    """Cold iron's motif: a chevron chisel cut, point down, on a face whose normal is `out`."""
     x, y, z = at
-    return forge.sweep(name, GEM, kit.chamf(0.5), [(x, y, z), (x + lean[0], y + lean[1], z + height)], [(0.04, 0.03), (0.0, 0.0)], side=(1, 0, 0))
+    if out[0]:
+        ends = [(x, y - half, z + drop), (x, y + half, z + drop)]
+    else:
+        ends = [(x - half, y, z + drop), (x + half, y, z + drop)]
+    return [strip(f"{name}{k}", family, [end, at], out, width, 0.006) for k, end in enumerate(ends)]
 
 
-def coldiron_torso():
-    parts = [shell("Breast", CI, [(0.5, -0.5), (0.51, -0.3), (H + 0.02, 0.0), (H + 0.02, 0.28), (0.49, 0.42), (0.34, 0.5)])]
-    parts += kit.plackart("Plackart", CI, "Silver", FRONT, 0.0, -0.34, 0.32) + kit.buckle_belt("Belt", DARK, "Silver")
-    for s in (-1, 1):  # the fur mantle, cut in slabs, over both shoulders
-        for k in range(4):
-            x = s * (0.1 + k * 0.11)
-            parts.append(kit.block(f"Fur{s}{k}", FROST, (x, 0.0, 0.58), (x * 1.04, FRONT - 0.07, 0.36 - 0.03 * (k % 2)), (0.065, 0.045), (0.05, 0.02), side=(1, 0, 0)))
-            parts.append(kit.block(f"FurB{s}{k}", FROST, (x, 0.0, 0.58), (x * 1.04, BACK + 0.07, 0.3 - 0.04 * (k % 2)), (0.065, 0.045), (0.05, 0.02), side=(1, 0, 0)))
-    parts += [shard(f"Shard{i}", (x, FRONT - 0.04, z), h, (lx, -0.02)) for i, (x, z, h, lx) in enumerate(((-0.12, 0.18, 0.16, -0.04), (0.0, 0.2, 0.22, 0.0), (0.12, 0.18, 0.14, 0.05)))]
-    parts += kit.tassets("Tasset", CI, "Silver", rows=2)
-    return parts + socket("Gem", "Silver", (0, FRONT - 0.04, 0.1), 0.05)
+def staple(name, at, half=0.06, out=(0, -1, 0), family="Silver"):
+    """A staple across a seam with the wedge that locks it."""
+    x, y, z = at
+    a, b = ((x, y - half, z), (x, y + half, z)) if out[0] else ((x - half, y, z), (x + half, y, z))
+    lift = tuple(o * 0.012 for o in out)
+    return [strip(name, family, [a, b], out, 0.016, 0.016),
+            forge.sweep(name + "Wedge", family, kit.chamf(0.2), [tuple(p + l for p, l in zip((x, y, z + 0.05), lift)), tuple(p + l for p, l in zip((x, y, z - 0.045), lift))], [(0.024, 0.014), (0.008, 0.008)],
+                        side=(0, 1, 0) if out[0] else (1, 0, 0))]
 
 
-def coldiron_pauldron():
-    return [lame("Under", CI, 0.64, 0.1, 0.46, H + 0.05), dome("Cop", CI, (H + 0.04, 0, 0.36), 0.42, "out", 0.16, 18), band("Rim", "Silver", 0.1, H + 0.06, 0.03)] + [shard(f"Shard{i}", (H + 0.14, -0.12 + i * 0.12, 0.5), 0.12 + 0.05 * (i % 2), (0.04, 0)) for i in range(3)] + \
-        [kit.block(f"Fur{k}", FROST, (0.1 + k * 0.1, -0.25 + k * 0.12, 0.68), (0.18 + k * 0.12, -0.2 + k * 0.12, 0.46), (0.06, 0.05), (0.04, 0.03), side=(0, 1, 0)) for k in range(3)]
+def gable(name, family, base, rise=0.4, eave=0.24):
+    """A crown of flat slabs: two planes meeting in a ridge from brow to nape, hipped at the ends."""
+    half = R + 0.03
+    section = [(-half, -0.03), (-half, eave), (0, rise), (half, eave), (half, -0.03)]
+    return forge.sweep(name, family, section, [(0, half, base), (0, half - 0.14, base), (0, -half + 0.14, base), (0, -half, base)], [(0.9, 0.86), (1, 1), (1, 1), (0.9, 0.86)], side=(1, 0, 0))  # nape to brow: the section's y is up
 
 
-def coldiron_bracer():
-    return vambrace(CI) + [band("Edge", "Silver", 0.28, H, 0.03), shard("Shard", (H + 0.01, 0, 0.1), 0.12, (0.03, 0))]
+def coldiron_helm(cut="Str"):
+    """A sallet of flat slabs under a gabled crown. Strength: a bevor of two planes meeting in a
+    stapled seam, one cut slit. Dexterity: the gabled skull open-faced with slab cheeks.
+    Arcane: a low gabled cap of slabs over cloth."""
+    b = 0.3
+    if cut == "Arc":
+        return kit.cloth_cap(CI_CLOTH, top=0.5) + [gable("RigidCap", CI, 0.3, 0.34, 0.2), kit.block("RigidRidge", "Silver", (0, -(R + 0.02), 0.64), (0, R + 0.02, 0.64), (0.02, 0.014), side=(1, 0, 0))] + \
+            chevron("RigidCut", (0, -(R + 0.034), 0.34), 0.2, 0.1) + socket("Gem", "Silver", (0, -(R + 0.035), 0.44), 0.022)
+    parts = [gable("RigidCrown", CI, b), kit.block("RigidRidge", "Silver", (0, -(R + 0.02), b + 0.4), (0, R + 0.02, b + 0.4), (0.022, 0.016), side=(1, 0, 0))]
+    if cut == "Dex":
+        parts += [wall("Back", CI, 70, 290, -0.3, b, R, 6)]
+        for s in (-1, 1):
+            parts.append(kit.block(f"RigidCheek{s}", CI, (s * (R + 0.02), -0.3, b), (s * (R + 0.02), -0.36, -0.44), (0.2, 0.02), (0.1, 0.02), side=(0, 1, 0), c=0.2))
+        return parts + chevron("RigidCut", (0, -(R + 0.034), b + 0.04), 0.2, 0.1) + socket("Gem", "Silver", (0, -(R + 0.035), b + 0.15), 0.022)
+    mask = [(-0.5, R + 0.09, F), (-0.15, R + 0.17, F), (b, R + 0.07, F)]
+    parts += [wall("Back", CI, 62, 298, -0.5, b, R, 6)] + kit.face("Mask", CI + "@Visor", 62, mask, -1.0, [(0.06, 0.11, -44, 44)], notches=kit.cheek_line(44, rise=0.12, steps=4), n=2)
+    for i, z in enumerate((-0.42, -0.28, -0.14)):  # the bevor's two slabs are stapled together down the seam
+        parts.append(kit.visor(f"Staple{i}", "Silver@Visor", 62, mask, -1.0, 0.012, zs=[z, z + 0.035], span=(-9, 9), thick=0.03, n=2))
+    return parts + chevron("RigidCut", (0, -(R + 0.034), b + 0.04), 0.2, 0.1) + socket("Gem", "Silver", (0, -(R + 0.035), b + 0.15), 0.022)
 
 
-def coldiron_glove():
-    return gauntlet(CI, cuff_top=1.0, flare=0.06) + [kit.block(f"Fur{i}", FROST, (math.sin(a) * (H + 0.03), -math.cos(a) * (H + 0.03), 1.0), (math.sin(a) * (H + 0.06), -math.cos(a) * (H + 0.06), 0.8), (0.05, 0.035), side=(0, 0, 1)) for i, a in enumerate(math.radians(d) for d in range(0, 360, 45))]
+def cut_slab(prefix, rows, chevrons, staples):
+    """A chest slab in three flat planes: chevron cuts on its middle plane, staples down the centre."""
+    parts = [kit.curved_plate(prefix, CI, rows, FACETS, n=3)]
+    for i, z in enumerate(chevrons):
+        parts += chevron(f"{prefix}Cut{i}", kit.plate_point(rows, 0, z, FACETS, lift=0.002), 0.14, 0.09)
+    for i, z in enumerate(staples):
+        parts += staple(f"{prefix}Staple{i}", kit.plate_point(rows, 0, z, FACETS, lift=0.004))
+    return parts
 
 
-def coldiron_greave():
-    return shin(CI) + [dome("Poleyn", CI, (0, -H - 0.01, 0.5), 0.18, "front"), band("Knee", "Silver", 0.32, H, 0.03)]
+def coldiron_torso(cut="Str"):
+    """Strength: a slab cuirass in three planes, chevron cuts on the breast, stapled and wedged
+    down the centre, slab tassets. Dexterity: the breast slab alone on leather. Arcane: a
+    pointed slab pectoral cut with a chevron round the focus, on a robe."""
+    if cut == "Arc":
+        parts = robe(CI_CLOTH, "Silver") + [kit.curved_plate("Pectoral", CI, CI_PECTORAL, FACETS, n=3)] + chevron("PectoralCut", kit.plate_point(CI_PECTORAL, 0, 0.24, FACETS, lift=0.002), 0.11, 0.07)
+        parts += focus(kit.plate_point(CI_PECTORAL, 0, 0.14, FACETS, lift=0.0), 0.04) + staple("Clasp", (0, FRONT - 0.012, 0.4), 0.12)
+        return parts + kit.buckle_belt("Sash", CI_CLOTH, "Silver", height=0.1) + staple("SashStaple", (0.3, FRONT - 0.02, -0.38), 0.05)
+    if cut == "Dex":
+        parts = [jerkin(CI_LEATHER)] + cut_slab("Slab", HALF_SLAB, (0.2, 0.3), (0.1,)) + [band("Strap", DARK, 0.14, H + 0.004, 0.05), band("Strap2", DARK, 0.34, H + 0.004, 0.05)]
+        parts += kit.buckle_belt("Belt", DARK, "Silver") + kit.pouch("Pouch", CI_LEATHER, (-0.3, FRONT - 0.04, -0.3))
+        return parts + socket("Gem", "Silver", kit.plate_point(HALF_SLAB, 0, 0.39, FACETS, lift=0.004), 0.024)
+    parts = [shell("Cuirass", CI, [(0.5, -0.5), (0.51, -0.3), (H + 0.02, 0.0), (H + 0.02, 0.28), (0.49, 0.42), (0.34, 0.5)])] + cut_slab("Slab", SLAB, (0.12, 0.22, 0.32), (-0.02, -0.14, -0.26))
+    parts += kit.buckle_belt("Belt", DARK, "Silver", z=-0.4, r=H + 0.03) + kit.tassets("Tasset", CI, "Silver", rows=2)
+    parts += staple("BackStaple", (0, BACK + 0.012, 0.3), 0.08, (0, 1, 0)) + staple("BackStaple2", (0, BACK + 0.012, 0.0), 0.08, (0, 1, 0))
+    return parts + socket("Gem", "Silver", kit.plate_point(SLAB, 0, 0.41, FACETS, lift=0.004), 0.028)
 
 
-def coldiron_boot():
-    return boot(CI, DARK) + [kit.block(f"Fur{i}", FROST, (math.sin(a) * H, -math.cos(a) * H, 0.52), (math.sin(a) * (H + 0.05), -math.cos(a) * (H + 0.05), 0.3), (0.06, 0.04), side=(0, 0, 1)) for i, a in enumerate(math.radians(d) for d in range(0, 360, 45))]
+def coldiron_pauldron(cut="Str"):
+    """A shoulder of two thick flat slabs, the lower wedged under the upper."""
+    if cut == "DexOff":
+        return [band("Strap", DARK, 0.34, H + 0.004, 0.05)]  # the off arm stays a plain sleeve
+    if cut == "Arc":
+        return [lame("Mantle", CI_CLOTH, 0.64, 0.2, 0.44, H + 0.05), band("MantleEdge", "Silver", 0.22, H + 0.045, 0.026)]
+    reach = 0.15 if cut == "Dex" else 0.11
+    parts = [shell("Upper", CI, [(0.22, 0.68), (H + reach - 0.04, 0.62), (H + reach, 0.56), (H + reach, 0.3), (H + reach - 0.04, 0.27)]),
+             shell("Lower", CI, [(H + reach - 0.06, 0.32), (H + reach - 0.03, 0.3), (H + reach - 0.03, 0.04), (H + reach - 0.07, 0.01)])]
+    parts += chevron("Cut", (H + reach + 0.002, 0, 0.36), 0.22, 0.12, (1, 0, 0)) + staple("Staple", (H + reach - 0.01, 0, 0.29), 0.1, (1, 0, 0))
+    return parts
+
+
+def coldiron_bracer(cut="Str"):
+    if cut == "Arc":
+        return [shell("Sleeve", CI_CLOTH, [(H - 0.02, -0.42), (H, 0.0), (H + 0.02, 0.3)]), shell("Cuff", CI, [(H, -0.42), (H + 0.03, -0.38), (H + 0.03, -0.06), (H, -0.02)])] + \
+            chevron("Cut", (H + 0.032, 0, -0.3), 0.18, 0.12, (1, 0, 0))
+    parts = vambrace(CI) + chevron("Cut", (H + 0.008, 0, -0.16), 0.2, 0.14, (1, 0, 0)) + chevron("Cut2", (H + 0.008, 0, -0.3), 0.2, 0.14, (1, 0, 0))
+    return parts + (staple("Staple", (0, H + 0.004, 0.0), 0.08, (0, 1, 0)) if cut == "Str" else [band("Buckle", DARK, 0.2, H + 0.004, 0.04)])
+
+
+def coldiron_glove(cut="Str"):
+    return gauntlet(CI, cuff_top=1.0, flare=0.02) if cut == "Str" else glove(CI_LEATHER, 0.8)
+
+
+def coldiron_greave(cut="Str"):
+    if cut == "Arc":
+        return [shell("Trouser", CI_CLOTH, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]), band("Wrap", CI_LEATHER, -0.3, H - 0.01, 0.06)]
+    cuts = chevron("Cut", (0, -(H + 0.014), -0.1), 0.22, 0.14) + chevron("Cut2", (0, -(H + 0.014), -0.26), 0.22, 0.14)
+    knee = [kit.block("Knee", CI, (0, -(H + 0.03), 0.3), (0, -(H + 0.03), 0.58), (0.2, 0.03), (0.12, 0.02), side=(1, 0, 0), c=0.3)]
+    if cut == "Dex":
+        return [shell("Legging", CI_LEATHER, [(H - 0.04, -0.46), (H - 0.02, 0.0), (H - 0.005, 0.4)]), kit.curved_plate("Shin", CI, [(-0.46, 0.4, 0.006, 0.04), (0.38, 0.42, 0.006, 0.05)], FACETS, n=3),
+                band("Tie", DARK, 0.12, H - 0.004, 0.04), band("Tie2", DARK, -0.36, H - 0.012, 0.04)] + \
+            chevron("Cut", (0, -(H + 0.052), -0.06), 0.14, 0.1) + chevron("Cut2", (0, -(H + 0.05), -0.2), 0.14, 0.1) + knee
+    return shin(CI) + cuts + knee
+
+
+def coldiron_boot(cut="Str"):
+    return boot(CI, DARK) if cut == "Str" else boot(CI_LEATHER, DARK) + ([toe_cap(CI)] if cut == "Dex" else [])
 
 
 # ---------- CRIMSON STEEL: the Sanguine knights of the blood houses.
@@ -944,7 +1113,7 @@ def gold_boot():
 OB = "Obsidian"
 OBL = "Leather#2A2626"
 OB_FRAME, OB_CORD = "Iron#2E2C32", "Leather#6A5A4A"
-OB_LEATHER, OB_CLOTH = "Leather#5A585E", "Cloth#6A6870"
+OB_LEATHER, OB_CLOTH, OB_LINING = "Leather#3A363E", "Cloth#34303C", "Cloth#4A2A6A"
 STD = [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.42), (0.34, 0.5)]
 
 
@@ -997,12 +1166,12 @@ def obsidian_torso(cut="Str"):
     framed panel of tiles over the heart, on leather. Arcane: a robe with one row of tiles at the
     collar and one great flake as the focus."""
     if cut == "Arc":
-        parts = robe(OB_CLOTH, OB_CORD) + [shell("CollarFrame", OB_FRAME, [(H + 0.008, 0.34), (H + 0.022, 0.38), (0.5, 0.46), (0.36, 0.5)])]
-        parts += laced_rows("Collar", (0.46,), 0.16, 7, 0.5, H + 0.026, ("front", "back", "out", "in"), cord=False)
-        parts.append(kit.tile("Flake", OB, (0, FRONT - 0.016, 0.26), (0, FRONT - 0.016, -0.14), 0.1, 0.034, stand=(0, -0.012, 0)))
-        parts += [kit.block("FocusBed", BLACK, (0, FRONT - 0.05, 0.19), (0, FRONT - 0.058, -0.02), (0.022, 0.004), side=(1, 0, 0), c=0.4),
-                  kit.block("Focus", GEM, (0, FRONT - 0.054, 0.17), (0, FRONT - 0.061, 0.0), (0.009, 0.004), side=(1, 0, 0), c=0.4)]
-        parts += [strap(f"Cord{s}", OB_CORD, (s * 0.03, FRONT - 0.006, 0.26), (s * 0.24, FRONT - 0.004, 0.36), 0.025) for s in (-1, 1)]
+        parts = robe(OB_CLOTH, OB_LINING) + [shell("CollarFrame", OB_FRAME, [(H + 0.008, 0.34), (H + 0.022, 0.38), (0.5, 0.46), (0.36, 0.5)])]
+        parts += laced_rows("Collar", (0.47, 0.37, 0.27), 0.17, 7, 0.5, H + 0.022, ("front", "back", "out", "in"), cord=False)
+        parts.append(kit.tile("Flake", OB, (0, FRONT - 0.03, 0.2), (0, FRONT - 0.03, -0.46), 0.2, 0.05, stand=(0, -0.012, 0)))
+        parts += [kit.block("FocusBed", BLACK, (0, FRONT - 0.072, 0.12), (0, FRONT - 0.088, -0.24), (0.04, 0.004), side=(1, 0, 0), c=0.4),
+                  kit.block("Focus", GEM, (0, FRONT - 0.076, 0.09), (0, FRONT - 0.092, -0.2), (0.018, 0.004), side=(1, 0, 0), c=0.4)]
+        parts += [strap(f"Cord{s}", OB_CORD, (s * 0.06, FRONT - 0.006, 0.2), (s * 0.3, FRONT - 0.004, 0.3), 0.025) for s in (-1, 1)]
         return parts + [band("Sash", OB_CORD, -0.36, H + 0.014, 0.05), band("Sash2", OB_CORD, -0.42, H + 0.014, 0.03)]
     if cut == "Dex":
         parts = [jerkin(OB_LEATHER)] + laced_rows("Panel", (0.4, 0.28, 0.16), 0.17, 3, 0.2, H + 0.02, ("front",), centre=0.21)
@@ -1012,14 +1181,18 @@ def obsidian_torso(cut="Str"):
         parts += kit.buckle_belt("Belt", OBL, OB_FRAME) + kit.pouch("Pouch", OB_LEATHER, (-0.3, FRONT - 0.04, -0.3), flap=OBL)
         return parts + socket("Gem", OB_FRAME, (0.21, FRONT - 0.03, 0.425), 0.02)
     parts = [shell("Coat", OBL, STD), shell("Yoke", OB_FRAME, [(H + 0.012, 0.32), (H + 0.034, 0.36), (0.5, 0.45), (0.36, 0.5)])]
-    parts += laced_rows("T", (0.34, 0.19, 0.04, -0.11, -0.26, -0.41), 0.2, 7, 0.5, H + 0.014, ("front", "back", "out", "in"))
+    parts += laced_rows("T", (0.34, 0.19, 0.04, -0.11, -0.26), 0.2, 7, 0.5, H + 0.014, ("front", "back", "out", "in"))
+    for face, sign in (("f", -1), ("b", 1)):  # a toothed hem: long flakes, every other one longer
+        for k in range(7):
+            x = -0.5 + (k + 0.5) / 7
+            parts.append(kit.tile(f"Hem{face}{k}", OB, (x, sign * (H + 0.04), -0.4), (x, sign * (H + 0.04), -0.66 - 0.1 * (k % 2)), 0.066, 0.02, stand=(0, sign * 0.04, 0)))
     parts += kit.buckle_belt("Belt", OB_FRAME, OB, z=-0.29, r=H + 0.05, height=0.05)
     return parts + socket("Gem", OB_FRAME, (0, FRONT - 0.022, 0.41), 0.03)
 
 
 def obsidian_pauldron(cut="Str"):
     if cut == "DexOff":
-        return [lame("Cap", OB_LEATHER, 0.6, 0.36, 0.42, H + 0.012), band("Strap", OBL, 0.3, H + 0.006, 0.04)]
+        return [band("Strap", OBL, 0.34, H + 0.004, 0.05)]  # the off arm stays a plain sleeve
     if cut == "Arc":
         return [lame("Mantle", OB_CLOTH, 0.64, 0.2, 0.44, H + 0.05), band("MantleCord", OB_CORD, 0.22, H + 0.045, 0.022)]
     big = cut == "Dex"
@@ -1030,6 +1203,9 @@ def obsidian_pauldron(cut="Str"):
         at = H + reach - 0.006 * i
         parts += kit.tiles_flat(f"O{i}_", OB, z, length, n, 0.46, at, "y", 1, shift=i % 2) + kit.tiles_flat(f"F{i}_", OB, z, length, n - 1, 0.46, at, "x", -1, shift=i % 2) + \
             kit.tiles_flat(f"B{i}_", OB, z, length, n - 1, 0.46, at, "x", 1, shift=i % 2)
+    for k, y in enumerate((-0.32, -0.11, 0.11, 0.32)):  # a jagged fringe of flakes standing off the shoulder
+        tall = 0.2 if k in (1, 2) else 0.14
+        parts.append(kit.tile(f"Fringe{k}", OB, (H + reach - 0.04, y, 0.5), (H + reach + 0.1 + tall * 0.5, y * 1.1, 0.5 + tall), 0.1, 0.02, side=(0, 1, 0)))
     return parts
 
 
@@ -1113,10 +1289,10 @@ def platinum_boot():
 
 # The real cloth each set's chest piece wears (ClothData kinds): (kind, colour).
 DRAPES = {
-    "Copper": [("Tabard", "#6E2626"), ("Cape", "#A8885C")],
-    "Iron": [("Tabard", "#5A5248"), ("BackTabard", "#5A5248")],
+    "Copper": [("Cape", "#A8885C")],
+    "Iron": [("BackTabard", "#5A5248")],
     "Steel": [("Tabard", "#2A3A5A"), ("Cape", "#2A3A5A")],
-    "ColdIron": [("Cape", "#D8DCE0"), ("Tabard", "#4A5A66")],
+    "ColdIron": [("Cape", "#D8DCE0")],
     "CrimsonSteel": [("Cape", "#3A0E12"), ("Tabard", "#5A1418")],
     "Mithral": [("Cape", "#5A7A6A"), ("Tabard", "#C8D8D0")],
     "Adamantine": [("Tabard", "#2E3A30")],
@@ -1137,8 +1313,8 @@ for _style in SETS:
         if _builder:
             ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
-_VISORS = {"Iron": (-0.1, 24)}
-_VISORS.update({_metal: (brow_of(_metal), -78) for _metal in ("Steel", "ColdIron", "CrimsonSteel", "Adamantine", "Silver", "Gold", "Obsidian", "Platinum")})
+_VISORS = {"Iron": (-0.1, 24), "ColdIron": (0.3, -78)}
+_VISORS.update({_metal: (brow_of(_metal), -78) for _metal in ("Steel", "CrimsonSteel", "Adamantine", "Silver", "Gold", "Obsidian", "Platinum")})
 HINGES = {}
 for _style, (_pivot, _open) in _VISORS.items():
     for _helm in (_style + "Helm",):
