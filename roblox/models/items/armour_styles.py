@@ -374,6 +374,8 @@ def own_builder(metal, cut, piece):
     if cut == "Arcane":  # the metal's Dexterity core under an over-robe, with its metal's mystic kit (armour_forged ARCANA)
         core = "Dex" if piece in armour_forged.ARCANE_CORE else arg
         return lambda: builder(cut=core) + armour_forged.arcana(metal, piece)
+    if cut == "Dex" and piece != "PauldronL":
+        return lambda: builder(cut=arg) + armour_forged.wargear(metal, "Dex", piece)
     return lambda: builder(cut=arg)
 
 
