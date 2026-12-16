@@ -2072,18 +2072,16 @@ def hero_gold():
 
 
 def hero_platinum():
-    """A lattice lantern on a chain: light held in pierced platinum."""
-    x, y, z = 0.3, FRONT - 0.26, -0.86
-    w, d, t = 0.11, 0.2, 0.22
-    parts = [kit.block("LanternGem", GEM, (x, y, z - t), (x, y, z + t), (w - 0.02, d - 0.04), side=(1, 0, 0), c=0.2),
-             kit.block("LanternTop", PT, (x, y, z + t), (x, y, z + t + 0.1), (w + 0.01, d + 0.02), (0.03, 0.05), side=(1, 0, 0), c=0.2),
-             kit.block("LanternFoot", PT, (x, y, z - t - 0.04), (x, y, z - t), (w + 0.01, d + 0.02), side=(1, 0, 0), c=0.2),
-             kit.conduit("LanternChain", [(x, FRONT - 0.05, -0.42), (x, y, z + t + 0.1)], radius=0.012, family=PT)]
-    for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
-        parts.append(kit.block(f"LanternPost{i}", PT, (x + dx * w, y + dy * d, z - t), (x + dx * w, y + dy * d, z + t), (0.014, 0.024), side=(1, 0, 0)))
-    for i, (a, b) in enumerate((((-1, -t), (1, 0.0)), ((1, -t), (-1, 0.0)), ((-1, 0.0), (1, t)), ((1, 0.0), (-1, t)))):  # the lozenge lattice on its front
-        parts.append(strip(f"LanternBar{i}", PT, [(x + a[0] * w, y - d - 0.005, z + a[1]), (x + b[0] * w, y - d - 0.005, z + b[1])], (0, -1, 0), 0.02, 0.014))
-    return parts
+    """A relic book on a chain: plum covers under a pierced platinum lattice, a stone set at the crossing."""
+    x, y, z = 0.3, FRONT - 0.2, -0.86
+    w, d, t = 0.16, 0.08, 0.22
+    parts = [kit.block("RelicBook", PT_LINING, (x, y, z - t), (x, y, z + t), (w, d), side=(1, 0, 0), c=0.2),
+             kit.block("RelicBookPages", "Cloth#E8E0C8", (x + 0.012, y, z - t + 0.02), (x + 0.012, y, z + t - 0.02), (w - 0.005, d - 0.025), side=(1, 0, 0), c=0.1),
+             kit.block("RelicBookSpine", PT, (x - w, y, z - t - 0.01), (x - w, y, z + t + 0.01), (0.025, d + 0.012), side=(1, 0, 0), c=0.2),
+             kit.conduit("RelicBookChain", [(x, FRONT - 0.05, -0.42), (x - w + 0.02, y, z + t)], radius=0.012, family=PT)]
+    for i, (a, b) in enumerate((((-1, -t), (1, 0.0)), ((1, -t), (-1, 0.0)), ((-1, 0.0), (1, t)), ((1, 0.0), (-1, t)))):  # the lozenge lattice on its front cover
+        parts.append(strip(f"RelicBookBar{i}", PT, [(x + a[0] * w, y - d - 0.005, z + a[1]), (x + b[0] * w, y - d - 0.005, z + b[1])], (0, -1, 0), 0.02, 0.014))
+    return parts + kit.rivets("RelicBookStone", GEM, [(x, y - d - 0.01, z)], 0.045, "front")
 
 
 def hero_obsidian():
@@ -2507,16 +2505,23 @@ _TOKEN = {"moon": "disc", "sun": "disc"}
 # --- The back piece: one hero piece per metal, carried where the shield used to hang (design review, Dec 16):
 # the calling's own gear from the smithing identity doc. Strength wears it high on the back; Dexterity a
 # lighter travel piece low on the back. All of it at least a quarter stud. y = the back face.
-def back_lantern(prefix, at, frame, w=0.1, d=0.18, t=0.17, cord=STRAPS):
-    """A lantern hung on the back: the light is the tinted mesh, held in a frame of the metal."""
+# No lamps or lanterns on ore armour (user, Dec 16 22:22 Brussels): lamps become a carried item later.
+def back_bell(prefix, at, metal, band, size=1.0):
+    """A hand bell hung mouth down on a cord: the watch's alarm."""
     x, y, z = at
-    parts = [kit.block(prefix + "Gem", GEM, (x, y, z - t), (x, y, z + t), (w - 0.02, d - 0.04), side=(1, 0, 0), c=0.2),
-             kit.block(prefix + "Top", frame, (x, y, z + t), (x, y, z + t + 0.09), (w + 0.012, d + 0.025), (0.03, 0.05), side=(1, 0, 0), c=0.2),
-             kit.block(prefix + "Foot", frame, (x, y, z - t - 0.04), (x, y, z - t), (w + 0.012, d + 0.025), side=(1, 0, 0), c=0.2),
-             kit.conduit(prefix + "Hang", [(x, y - d * 0.4, z + t + 0.26), (x, y, z + t + 0.09)], radius=0.012, family=cord)]
-    for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
-        parts.append(kit.block(f"{prefix}Post{i}", frame, (x + dx * w, y + dy * d, z - t), (x + dx * w, y + dy * d, z + t), (0.014, 0.026), side=(1, 0, 0)))
-    parts += [kit.block(f"{prefix}Bar{i}", frame, (x - w, y + d + 0.004, z + dz), (x + w, y + d + 0.004, z + dz), (0.014, 0.012), side=(0, 0, 1)) for i, dz in enumerate((-t * 0.33, t * 0.33))]
+    bell = forge.place(forge.lathe(prefix, metal, [(0, 1), (0.3, 1), (0.42, 0.7), (0.5, 0.1), (0.8, -0.55), (1, -0.8), (0.92, -0.86), (0.7, -0.7), (0, -0.7)], 12),
+                       at=(x, y + 0.1 * size, z), scale=(0.12 * size, 0.1 * size, 0.16 * size))
+    return [bell, kit.block(prefix + "Band", band, (x, y + 0.1 * size, z - 0.04 * size), (x, y + 0.1 * size, z - 0.01 * size), (0.07 * size, 0.06 * size), side=(1, 0, 0), c=0.4),
+            kit.conduit(prefix + "Cord", [(x - 0.1, y + 0.04, z + 0.36 * size), (x, y + 0.1 * size, z + 0.17 * size)], radius=0.012, family=STRAPS)]
+
+
+def watch_log(prefix, at, cover, band):
+    """An iron-bound watch log on a short chain: the night's hours written down."""
+    x, y, z = at
+    parts = [kit.block(prefix, cover, (x, y + 0.06, z - 0.15), (x, y + 0.06, z + 0.15), (0.12, 0.05), side=(1, 0, 0), c=0.2),
+             kit.block(prefix + "Pages", "Cloth#E8E0C8", (x + 0.01, y + 0.06, z - 0.14), (x + 0.01, y + 0.06, z + 0.14), (0.115, 0.03), side=(1, 0, 0), c=0.1),
+             kit.conduit(prefix + "Chain", [(x - 0.14, y + 0.02, z + 0.3), (x - 0.1, y + 0.06, z + 0.15)], radius=0.011, family=band)]
+    parts += [kit.block(f"{prefix}Band{i}", band, (x - 0.125, y + 0.06, dz), (x + 0.125, y + 0.06, dz), (0.012, 0.056), side=(0, 0, 1), c=0.1) for i, dz in enumerate((z - 0.1, z + 0.1))]
     return parts
 
 
@@ -2594,9 +2599,9 @@ def hero_back(metal, y):
 
 def _hero_back(metal, y):
     """A metal's Strength hero piece at its drawn size."""
-    if metal == "Copper":  # Gilded Path pilgrim: bedroll and road lantern, pilgrim badges on the roll
-        return roll("Bedroll", "Cloth#A8885C", y, 0.36, metal="Brass") + back_lantern("RoadLantern", (0.3, y + 0.3, 0.3), CU) + \
-            [p for i, x in enumerate((-0.12, 0.0, 0.12)) for p in token(f"Badge{i}", "Brass", "disc", (x, y + 0.27, 0.36), (0, 1, 0))]
+    if metal == "Copper":  # Gilded Path pilgrim: the bedroll is the hero, seven pilgrim badges on its strap, a tin road bell at its corner
+        return roll("Bedroll", "Cloth#A8885C", y, 0.36, metal="Brass") + back_bell("RoadBell", (0.44, y + 0.2, 0.42), "Iron#9A9890", "Brass", 0.75) + \
+            [p for i, x in enumerate((-0.33, -0.22, -0.11, 0.0, 0.11, 0.22, 0.33)) for p in token(f"Badge{i}", "Brass" if i % 2 else CU, "disc", (x, y + 0.27, 0.36), (0, 1, 0))]
     if metal == "Iron":  # Orchard levy: blanket roll and cooking pot
         pot = forge.place(forge.lathe("Pot", FE, [(0, -1), (0.8, -0.95), (1, -0.5), (1, 0.4), (1.1, 0.5), (0.9, 0.55), (0.88, 0.45), (0, 0.4)], 12), at=(-0.06, y + 0.16, 0.0), rot=(90, 0, 0), scale=(0.14, 0.15, 0.2))
         lid = forge.place(forge.lathe("PotLid", FE_RIVET, [(0, 0.3), (0.9, 0.2), (0.95, 0.12), (0, 0.15)], 12), at=(-0.06, y + 0.24, 0.0), rot=(90, 0, 0), scale=(0.14, 0.15, 0.2))
@@ -2642,16 +2647,24 @@ def _hero_back(metal, y):
             tip = (math.sin(a) * 0.4, y + 0.05 + 0.012 * abs(i - 2), 0.4 - math.cos(a) * (0.95 - 0.12 * abs(i - 2)))
             parts.append(leaf(f"CloakLeaf{i}", "Cloth#7A9A6A" if i % 2 else "Cloth#A8C0A0", base, tip, 0.17, side=(math.cos(a), 0, math.sin(a))))
         return parts + [kit.conduit("CloakStem", [(-0.2, y + 0.06, 0.42), (0.2, y + 0.06, 0.42)], radius=0.02, family=MI_WIRE)]
-    if metal == "Adamantine":  # Astorre mason: ancestor name plates and a miner's lamp
+    if metal == "Adamantine":  # Astorre mason: name plates and an upright ancestor tablet crowned by a brass guild medallion
         parts = [ground(f"NamePlate{i}", (x, y, 0.26 - 0.26 * i), (x, y + 0.07, 0.26 - 0.26 * i), (0.14, 0.11), 0.82, side=(1, 0, 0)) for i, x in enumerate((-0.12, 0.02, -0.08))]
         parts += [kit.block(f"NameCut{i}", ADK, (x - 0.08, y + 0.075, 0.26 - 0.26 * i), (x + 0.08, y + 0.075, 0.26 - 0.26 * i), (0.016, 0.006), side=(0, 0, 1), c=0.1) for i, x in enumerate((-0.12, 0.02, -0.08))]
-        return parts + back_lantern("MinerLamp", (0.3, y + 0.16, 0.24), ADK, 0.09, 0.15, 0.14)
-    if metal == "Silver":  # night watch: watch lantern and moon-phase dial
+        parts += [ground("AncestorTablet", (0.3, y, -0.02), (0.3, y + 0.08, -0.02), (0.13, 0.26), 0.82, side=(1, 0, 0), family=AD)]
+        parts += [kit.block(f"TabletName{i}", ADK, (0.22, y + 0.085, z), (0.38, y + 0.085, z), (0.014, 0.006), side=(0, 0, 1), c=0.1) for i, z in enumerate((0.12, 0.04, -0.04, -0.12))]
+        parts += [kit.block(f"TabletMark{i}", ADK, (0.3 + dx, y + 0.085, -0.17), (0.3 - dx, y + 0.085, -0.25), (0.012, 0.006), side=(1, 0, 0), c=0.1) for i, dx in enumerate((-0.05, 0.05))]  # the mason's mark, a cross
+        return parts + [_stretch(dome("GuildMedallion", "Brass", (0, 0, 0), 0.09, "back", 0.04, 12), at=(0.3, y + 0.06, 0.3), scale=(0.9, 1, 1))]
+    if metal == "Silver":  # night watch: moon-phase dial and three hour bells on an iron bracket at the shoulder
         return [_stretch(dome("MoonDial", NIELLO, (0, 0, 0), 0.28, "back", 0.04, 16), at=(-0.12, y + 0.02, 0.16), scale=(0.75, 1, 1)),
                 _stretch(dome("MoonDialRim", AG, (0, 0, 0), 0.3, "back", 0.02, 16), at=(-0.12, y + 0.012, 0.16), scale=(0.75, 1, 1)),
-                kit.crescent("MoonDialMoon", MOON, (-0.12, y + 0.07, 0.16), radius=0.16, width=0.07, depth=0.03, span=112)] + back_lantern("WatchLantern", (0.3, y + 0.2, 0.3), AG)
-    if metal == "Gold":  # Sunwarden: a pierced lantern with an ember of the First Flame, sun rays behind it
-        return back_lantern("Ember", (0, y + 0.22, 0.17), AU, 0.13, 0.2, 0.24) + sunburst("EmberRay", AU, (0, y + 0.02, 0.12), 0.2, 0.42, 12, "back") + \
+                kit.crescent("MoonDialMoon", MOON, (-0.12, y + 0.07, 0.16), radius=0.16, width=0.07, depth=0.03, span=112)] + [kit.block("HourBracket", "Iron#3A3634", (0.12, y + 0.06, 0.44), (0.46, y + 0.06, 0.44), (0.024, 0.024), side=(0, 0, 1), c=0.3)] + \
+            [p for i, x in enumerate((0.2, 0.31, 0.42)) for p in back_bell(f"HourBell{i}", (x, y + 0.02, 0.3 - 0.04 * i), AG, NIELLO, 0.55 + 0.08 * i)]
+    if metal == "Gold":  # Sunwarden: a pierced gold sun disc with a red-gold enamel heart, prayer strips below, rays behind (no glow)
+        return [_stretch(dome("SunDisc", AU, (0, 0, 0), 0.21, "back", 0.06, 16), at=(0, y + 0.04, 0.17), scale=(0.9, 1, 1)),
+                _stretch(dome("SunDiscEnamel", "CrimsonSteel#B0482A", (0, 0, 0), 0.09, "back", 0.04, 12), at=(0, y + 0.08, 0.17), scale=(0.9, 1, 1))] + \
+            [_stretch(dome(f"SunDiscPierce{i}", "Steel#14161C", (0, 0, 0), 0.025, "back", 0.01, 6), at=(math.sin(math.radians(a)) * 0.14, y + 0.085, 0.17 + math.cos(math.radians(a)) * 0.15), scale=(1, 1, 1))
+             for i, a in enumerate(range(0, 360, 45))] + \
+            [kit.block(f"SunPrayer{i}", AU_CLOTH, (x, y + 0.03, -0.04), (x, y + 0.035, -0.3), (0.035, 0.006), side=(1, 0, 0), c=0.1) for i, x in enumerate((-0.1, 0.0, 0.1))] + sunburst("EmberRay", AU, (0, y + 0.02, 0.12), 0.2, 0.42, 12, "back") + \
             [kit.block(f"EmberStrap{s}", AU_LEATHER, (s * 0.1, y + 0.01, 0.48), (s * 0.1, y + 0.01, -0.2), (0.03, 0.01), side=(1, 0, 0), c=0.1) for s in (-1, 1)]
     if metal == "Obsidian":  # glass desert caravan guard: two water skins
         parts = []
@@ -2678,12 +2691,12 @@ def _travel_back(metal, g, y):
     """A metal's Dexterity travel piece at its drawn size."""
     if metal == "Copper":  # courier's map case
         return tube("MapCase", g["leather"], "Brass", y, (-0.34, -0.36), (0.3, 0.12))
-    if metal == "Gold":  # herald's scroll case
-        return tube("ScrollCase", "Leather#3A2A1E", AU, y, (-0.34, -0.36), (0.3, 0.12))
+    if metal == "Gold":  # herald's scroll case, a hand bell at the hip
+        return tube("ScrollCase", "Leather#3A2A1E", AU, y, (-0.34, -0.36), (0.3, 0.12)) + back_bell("HeraldBell", (0.4, y - 0.02, -0.4), AU, "Leather#3A2A1E", 0.7)
     if metal == "Platinum":  # envoy's sealed dispatch box
         return box("Dispatch", PT_LEATHER, PT, y, (-0.06, -0.22), (0.17, 0.08, 0.13)) + kit.rivets("DispatchSeal", "CrimsonSteel#8A1A1E", [(-0.06, y + 0.17, -0.22)], 0.045, "back")
-    if metal == "Silver":  # shuttered lantern
-        return back_lantern("Shuttered", (-0.1, y + 0.16, -0.24), AG, 0.09, 0.14, 0.14) + [kit.block("Shutter", NIELLO, (-0.1, y + 0.305, -0.36), (-0.1, y + 0.305, -0.12), (0.06, 0.008), side=(1, 0, 0), c=0.1)]
+    if metal == "Silver":  # the iron-bound watch log on a short chain
+        return watch_log("WatchLog", (-0.1, y, -0.24), AG_LEATHER, "Iron#3A3634")
     if metal in TRAVEL:
         return TRAVEL[metal](g, y)
     if g["back"] == "rope":
