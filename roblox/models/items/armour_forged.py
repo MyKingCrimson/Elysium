@@ -143,6 +143,31 @@ import armour_kit as kit  # noqa: E402  (after the shared shapes above: armour_k
 FRONT, BACK = -(H + 0.03), H + 0.03
 
 
+F = R + 0.03  # how far a face plate stands off the head
+BROW = 0.24  # the brow band: just above the eye line, at most 35% of the helm above it
+FLAT = [(-0.5, F, F), (BROW, F, F)]
+
+
+def great_shell(family, trim, a=62, top=0.66, base=True):
+    """What every forged helm shares: the flat-topped crown, the back and sides down to a flush
+    lower edge at z -0.5 (no lip, no collar), a brow band, a base band round the back."""
+    parts = [kit.helm_shell("Skull", family, top, BROW - 0.06), wall("Back", family, a, 360 - a, -0.5, BROW - 0.04, R, 14),
+             kit.hband("Brow", trim, BROW, R + 0.036, 0.045)]
+    if base:
+        parts.append(wall("Base", trim, a, 360 - a, -0.5, -0.44, R + 0.014, 14))
+    return parts
+
+
+def comb(family, top=0.66):
+    """A low comb over the flat crown."""
+    return rib("Comb", family, [(0, -0.47, top - 0.06), (0, -0.2, top + 0.004), (0, 0.3, top + 0.004), (0, 0.47, top - 0.06)], out=(0, 0, 1))
+
+
+def breaths(a0, step, count, z0, z1, half=1.6, sides=(-1, 1)):
+    """Cuts for upright breath slots either side of the face."""
+    return [(z0, z1, s * (a0 + step * i) - half, s * (a0 + step * i) + half) for s in sides for i in range(count)]
+
+
 def sight(name, a, levels, p, z0, z1, half, family=BLACK, lift=0.006, at=0.0, hinged=True):
     """A slit, slot or strip lying on a visor's surface (see armour_kit.visor): dark for a sight or a breath."""
     return kit.visor(name, family + ("@Visor" if hinged else ""), a, levels, p, lift, zs=[z0, z1], span=(at - half, at + half), thick=0.02, n=8)
@@ -155,20 +180,18 @@ def sight(name, a, levels, p, z0, z1, half, family=BLACK, lift=0.006, at=0.0, hi
 CU = "Copper"
 
 
-CU_FACE = [(-0.5, R + 0.035, R + 0.02), (-0.1, R + 0.07, R + 0.025), (0.22, R + 0.04, R + 0.02)]
+CU_FACE = [(-0.5, F, F), (-0.1, F + 0.03, F), (BROW, F, F)]
 
 
 def copper_helm():
-    """A Corinthian helm: one bronze shell closed over the face, cut with almond eyes either side of a
-    nasal and a slot from the nose to the chin; a brass comb over the crown."""
-    parts = [helm_skull("Skull", CU), wall("Back", CU, 64, 296, -0.5, 0.0, R, 14), neck("Neck", LEATHER, R + 0.03),
-             kit.visor("Face", CU, 64, CU_FACE, 1.2), kit.hband("Brow", "Brass", 0.21, R + 0.028, 0.035)]
-    for s in (-1, 1):
-        parts.append(sight(f"Eye{s}", 64, CU_FACE, 1.2, 0.0, 0.085, 14, at=s * 22, hinged=False))
-    parts.append(sight("Mouth", 64, CU_FACE, 1.2, -0.5, -0.14, 5, hinged=False))
-    parts.append(sight("Nasal", 64, CU_FACE, 1.2, -0.14, 0.2, 4, family="Brass", lift=0.012, hinged=False))
-    parts.append(rib("Comb", "Brass", [(0, -(R * 0.9), 0.36), (0, -0.2, 0.77), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1)))
-    return parts + socket("Gem", "Brass", (0, -(R + 0.03), 0.3), 0.022)
+    """A Corinthian helm: one bronze shell closed over the face and cut with a deep T: an eye each
+    side of the nose guard, a slot from the nose to the chin between cheek pieces that reach the jaw."""
+    cuts = [(-0.01, 0.1, 6, 38), (-0.01, 0.1, -38, -6), (-0.5, -0.13, -7.5, 7.5)]
+    parts = great_shell(CU, "Brass") + kit.face("Face", CU, 62, CU_FACE, 1.2, cuts)
+    parts.append(kit.visor("Nasal", "Brass", 62, CU_FACE, 1.2, 0.012, zs=[-0.13, BROW - 0.02], span=(-4.5, 4.5), thick=0.03, n=2))
+    for s in (-1, 1):  # a brass edge down each cheek piece
+        parts.append(kit.visor(f"CheekEdge{s}", "Brass", 62, CU_FACE, 1.2, 0.008, zs=[-0.5, -0.3, -0.13], span=(min(s * 7.5, s * 11), max(s * 7.5, s * 11)), thick=0.03, n=2))
+    return parts + [comb("Brass")] + socket("Gem", "Brass", (0, -(R + 0.045), BROW), 0.022)
 
 
 def copper_torso():
@@ -221,12 +244,12 @@ FE = "Iron"
 
 
 def iron_helm():
-    parts = [helm_skull("Skull", FE, top=0.7), forge.lathe("Brim", FE, [(R - 0.02, 0.14), (R + 0.24, 0.02), (R + 0.26, 0.05), (R + 0.22, 0.07), (R - 0.02, 0.2)], 20),
-             kit.hband("BrimRoll", FE, 0.03, R + 0.25, 0.03), forge.lathe("Coif", "Mail", [(R + 0.01, 0.14), (R + 0.02, -0.1), (R + 0.04, -0.5), (R, -0.5)], 16),
-             wall("Face", "Mail@Visor", -40, 40, -0.5, -0.1, R + 0.03, 8)]
-    parts += kit.rivets("Rivet", FE, [(math.sin(math.radians(a)) * (R * 0.98), -math.cos(math.radians(a)) * (R * 0.98), 0.32) for a in range(0, 360, 30)], 0.022)
-    parts.append(rib("Ridge", FE, [(0, -(R * 0.9), 0.3), (0, 0, 0.7), (0, R * 0.9, 0.3)], out=(0, 0, 1)))
-    return parts + socket("Gem", FE, (0, -(R + 0.02), 0.26), 0.022)
+    """A kettle hat: a low crown, a brim sloping down all round, a mail coif tapering in to the neck."""
+    parts = [helm_skull("Skull", FE, top=0.64), forge.lathe("Brim", FE, [(R - 0.02, 0.16), (R + 0.25, -0.02), (R + 0.27, 0.0), (R + 0.23, 0.04), (R - 0.02, 0.22)], 20),
+             kit.hband("BrimRoll", FE, -0.012, R + 0.255, 0.03), forge.lathe("Coif", "Mail", [(R + 0.01, 0.16), (R + 0.012, -0.1), (R - 0.01, -0.5), (R - 0.04, -0.5)], 16),
+             wall("Face", "Mail@Visor", -40, 40, -0.5, -0.1, R + 0.018, 8)]
+    parts += kit.rivets("Rivet", FE, [(math.sin(math.radians(a)) * (R * 0.99), -math.cos(math.radians(a)) * (R * 0.99), 0.3) for a in range(0, 360, 45)], 0.03)
+    return parts + socket("Gem", FE, (0, -(R + 0.02), 0.3), 0.022)
 
 
 def iron_torso():
@@ -269,20 +292,16 @@ def iron_boot():
 ST, STG = "Steel", "Brass"
 
 
-ST_BEAK = [(-0.5, R + 0.06, R + 0.03), (-0.24, R + 0.27, R + 0.035), (-0.02, R + 0.12, R + 0.035), (0.18, R + 0.045, R + 0.03)]
+ST_BEAK = [(-0.5, F + 0.02, F), (-0.2, R + 0.3, F), (0.03, R + 0.13, F), (BROW, F, F)]
 
 
 def steel_helm():
-    """An armet: the visor drawn forward into a sparrow's beak, a sight above it, breaths down its
-    right side, a gilt brow, a low comb and a rondel guarding the strap at the nape."""
-    parts = [helm_skull("Skull", ST), wall("Back", ST, 62, 298, -0.5, -0.02, R, 14), neck("Gorget", ST, R + 0.04),
-             kit.visor("Visor", ST + "@Visor", 62, ST_BEAK, 2.0), sight("Sight", 62, ST_BEAK, 2.0, 0.05, 0.095, 40),
-             kit.hband("Brow", STG, 0.21, R + 0.035, 0.035),
-             rib("Comb", ST, [(0, -(R * 0.9), 0.36), (0, -0.2, 0.77), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1)),
-             dome("Rondel", ST, (0, R + 0.06, -0.3), 0.12, "back", 0.03, 12), dome("RondelBoss", STG, (0, R + 0.09, -0.3), 0.04, "back", 0.02, 8)]
-    for i in range(3):
-        parts.append(sight(f"Breath{i}", 62, ST_BEAK, 2.0, -0.12 - i * 0.08, -0.095 - i * 0.08, 9, at=26))
-    return parts + socket("Gem", STG, (0, -(R + 0.05), 0.3), 0.022)
+    """An armet: the visor drawn forward to a point a quarter of the head deep, a sight cut above
+    the beak, breaths on its right side, a gilt brow, a low comb, a rondel at the nape."""
+    cuts = [(0.075, 0.12, -44, 44)] + breaths(20, 6, 4, -0.15, -0.04, 1.4, sides=(1,))
+    parts = great_shell(ST, STG) + kit.face("Visor", ST + "@Visor", 62, ST_BEAK, 2.2, cuts)
+    parts += [comb(ST), dome("Rondel", ST, (0, R + 0.03, -0.24), 0.12, "back", 0.03, 12), dome("RondelBoss", STG, (0, R + 0.06, -0.24), 0.04, "back", 0.02, 8)]
+    return parts + socket("Gem", STG, (0, -(R + 0.05), BROW), 0.022)
 
 
 def steel_torso():
@@ -328,22 +347,15 @@ CI = "ColdIron"
 FROST = "Cloth#E4E8EC"
 
 
-CI_MASK = [(-0.5, R + 0.07, R + 0.02), (-0.15, R + 0.14, R + 0.025), (0.26, R + 0.035, R + 0.02)]
+CI_MASK = [(-0.5, R + 0.08, F), (-0.15, R + 0.16, F), (BROW, R + 0.05, F)]
 
 
 def coldiron_helm():
-    """A smooth keeled mask with no brow line, two sights cut in a V, silver along the keel and the
-    upper edge, and a low crest swept back over the crown."""
-    parts = [helm_skull("Skull", CI), wall("Back", CI, 66, 294, -0.5, -0.02, R, 14), neck("Neck", CI, R + 0.04),
-             kit.visor("Mask", CI + "@Visor", 66, CI_MASK, 1.1),
-             sight("Edge", 66, CI_MASK, 1.1, 0.215, 0.26, 66, family="Silver", lift=0.008),
-             sight("Keel", 66, CI_MASK, 1.1, -0.5, 0.21, 2.5, family="Silver", lift=0.01)]
-    for s in (-1, 1):  # the V: each sight climbs from beside the keel out to the temple
-        path = [kit.visor_point(66, CI_MASK, s * (7 + 30 * t), 0.0 + 0.11 * t, 1.1, 0.012) for t in (0.0, 0.34, 0.67, 1.0)]
-        parts.append(forge.sweep(f"Sight{s}", BLACK + "@Visor", kit.chamf(0.3), path, [(0.024, 0.012)] * 4, side=(0, 0, 1)))
-    crest = [(0, -0.36, 0.62), (0, -0.08, 0.8), (0, 0.3, 0.79), (0, 0.6, 0.6), (0, 0.74, 0.36)]
-    parts.append(forge.sweep("Crest", "Silver", kit.chamf(0.3), crest, [(0.014, 0.03), (0.016, 0.08), (0.016, 0.09), (0.014, 0.06), (0.004, 0.01)], side=(1, 0, 0)))
-    return parts + socket("Gem", "Silver", (0, -(R + 0.035), 0.36), 0.022)
+    """A keeled mask: two flat planes meeting in a silver ridge down the face, an eye slit cut in each."""
+    cuts = [(0.05, 0.1, 8, 44), (0.05, 0.1, -44, -8)]
+    parts = great_shell(CI, "Silver") + kit.face("Mask", CI + "@Visor", 62, CI_MASK, -1.0, cuts)
+    parts.append(kit.visor("Keel", "Silver@Visor", 62, CI_MASK, -1.0, 0.012, zs=[-0.5, -0.15, BROW - 0.02], span=(-3, 3), thick=0.03, n=2))
+    return parts + [comb("Silver")] + socket("Gem", "Silver", (0, -(R + 0.075), BROW), 0.022)
 
 
 def shard(name, at, height, lean=(0, 0)):
@@ -397,20 +409,21 @@ def thorns(prefix, family, points, length=0.06, facing=(0, -1, 0)):
     return [forge.sweep(f"{prefix}{i}", family, kit.chamf(0.4), [p, (p[0] + facing[0] * length, p[1] + facing[1] * length, p[2] + facing[2] * length + 0.02)], [(0.02, 0.02), (0.0, 0.0)], side=(1, 0, 0) if facing[0] == 0 else (0, 1, 0)) for i, p in enumerate(points)]
 
 
-CR_FACE = [(-0.5, R + 0.07, R + 0.03), (-0.2, R + 0.19, R + 0.035), (0.0, R + 0.1, R + 0.035), (0.2, R + 0.04, R + 0.03)]
+CR_FACE = [(-0.22, R + 0.14, F), (0.0, R + 0.09, F), (BROW, F, F)]
+CR_TEETH = [0.14, 0.24, 0.12, 0.27, 0.17, 0.27, 0.12, 0.24, 0.14]
 
 
 def crimsonsteel_helm():
-    """A fluted visor: dark flutes down the lower face like bared fangs under a narrow sight,
-    a dark brow, a low ridge of thorns over the crown."""
-    parts = [helm_skull("Skull", CR), wall("Back", CR, 60, 300, -0.5, -0.02, R, 14), neck("Gorget", CRD, R + 0.04),
-             kit.visor("Visor", CR + "@Visor", 60, CR_FACE, 1.6), sight("Sight", 60, CR_FACE, 1.6, 0.04, 0.09, 40),
-             kit.hband("Brow", CRD, 0.21, R + 0.03, 0.04)]
-    for i in range(7):
-        parts.append(kit.visor(f"Flute{i}", CRD + "@Visor", 60, CR_FACE, 1.6, 0.016, zs=[-0.47, -0.32, -0.2, -0.07], span=(-36 + 12 * i - 2.2, -36 + 12 * i + 2.2), thick=0.03, n=2))
-    for k in range(5):  # a ridge of thorns over the crown
-        parts += thorns(f"Thorn{k}", CRD, [(0, -0.3 + k * 0.16, 0.74 - abs(k - 2) * 0.045)], 0.05, (0, 0, 1))
-    return parts + socket("Gem", CRD, (0, -(R + 0.04), 0.31), 0.022)
+    """A hound's visor that stops at the mouth: teeth of uneven length hang from its lower edge
+    over a dark sunk plate; a narrow sight cut above."""
+    parts = great_shell(CR, CRD) + kit.face("Visor", CR + "@Visor", 62, CR_FACE, 1.6, [(0.06, 0.105, -42, 42)])
+    parts.append(kit.visor("Maw", CRD, 62, [(-0.5, F - 0.012, F - 0.02), (-0.2, F + 0.02, F - 0.02)], 1.6))
+    for i, length in enumerate(CR_TEETH):
+        ang = -44 + 11 * i
+        x, y, z = kit.visor_point(62, CR_FACE, ang, -0.22, 1.6, -0.012)
+        t = math.radians(ang)
+        parts.append(kit.block(f"Tooth{i}", CR + "@Visor", (x, y, z + 0.01), (x * 0.94, y * 0.94, z - length), (0.034, 0.02), (0.002, 0.004), side=(math.cos(t), math.sin(t), 0), c=0.3))
+    return parts + [comb(CRD)] + socket("Gem", CRD, (0, -(R + 0.045), BROW), 0.022)
 
 
 def crimsonsteel_torso():
@@ -466,18 +479,16 @@ def wing(name, family, base, tip, width=0.2):
 
 
 def mithral_helm():
-    """An open elven helm: the face shows between swept cheek guards and a leaf nasal; two broad
-    leaves sweep back from each temple like wings."""
-    parts = [helm_skull("Skull", MI), wall("Back", MI, 62, 298, -0.5, 0.02, R, 14), neck("Neck", MI, R + 0.03),
-             kit.hband("Brow", "Gold", 0.19, R + 0.02, 0.04),
-             wall("CheekL", MI, 24, 62, -0.47, 0.02, R + 0.012, 5, flare=[0.3, 0.62, 0.9, 1, 1, 1]),
-             wall("CheekR", MI, 298, 336, -0.47, 0.02, R + 0.012, 5, flare=[1, 1, 1, 0.9, 0.62, 0.3]),
-             wing("Nasal", MI, (0, -(R + 0.03), 0.2), (0, -(R + 0.055), -0.22), 0.1),
-             rib("Ridge", "Gold", [(0, -(R * 0.92), 0.3), (0, -0.2, 0.765), (0, 0.3, 0.72), (0, R * 0.95, 0.3)], out=(0, 0, 1))]
+    """An open elven helm: the face shows between swept cheek guards and a leaf nasal; a pair of
+    leaf wings lies flat along each side, swept back."""
+    parts = great_shell(MI, "Gold") + [
+        wall("CheekL", MI, 24, 62, -0.47, 0.02, R + 0.012, 5, flare=[0.3, 0.62, 0.9, 1, 1, 1]),
+        wall("CheekR", MI, 298, 336, -0.47, 0.02, R + 0.012, 5, flare=[1, 1, 1, 0.9, 0.62, 0.3]),
+        kit.block("Nasal", MI, (0, -(R + 0.04), BROW), (0, -(R + 0.05), -0.2), (0.05, 0.012), (0.008, 0.008), side=(1, 0, 0), c=0.3), comb("Gold")]
     for s in (-1, 1):
-        parts.append(wing(f"Wing{s}", MI, (s * (R + 0.0), -0.16, 0.24), (s * (R + 0.13), 0.5, 0.5), 0.24))
-        parts.append(wing(f"WingLow{s}", "Gold", (s * (R + 0.0), -0.06, 0.1), (s * (R + 0.1), 0.5, 0.24), 0.16))
-    return parts + socket("Gem", "Gold", (0, -(R + 0.035), 0.19), 0.022)
+        parts.append(kit.block(f"RigidWing{s}", MI, (s * (R + 0.035), -0.2, 0.2), (s * (R + 0.05), 0.66, 0.5), (0.012, 0.12), (0.004, 0.012), side=(1, 0, 0), c=0.3))
+        parts.append(kit.block(f"RigidWingLow{s}", "Gold", (s * (R + 0.045), -0.12, 0.12), (s * (R + 0.055), 0.6, 0.28), (0.01, 0.07), (0.004, 0.01), side=(1, 0, 0), c=0.3))
+    return parts + socket("Gem", "Gold", (0, -(R + 0.05), BROW), 0.022)
 
 
 def mithral_torso():
@@ -527,14 +538,15 @@ ADT = "Brass#8A7A50"
 
 
 def adamantine_helm():
-    skull = forge.lathe("Skull", AD, [(R + 0.04, -0.05), (R + 0.05, 0.3), (R * 0.98, 0.5), (R * 0.84, 0.62), (R * 0.45, 0.7), (0, 0.72)], 16, square=3)
-    parts = [skull, wall("Face", AD + "@Visor", -56, 56, -0.5, 0.1, R + 0.07, 10), wall("Back", AD, 56, 304, -0.5, -0.05, R + 0.03, 14), neck("Neck", AD, R + 0.06),
-             wall("Sight", BLACK + "@Visor", -34, 34, -0.02, 0.04, R + 0.1, 8), kit.hband("Brow", ADT, 0.14, R + 0.06, 0.05)]
-    for s in (-1, 1):  # short horns curling forward from the temples
-        horn = [(s * (R + 0.02), 0.0, 0.44), (s * (R + 0.18), -0.04, 0.52), (s * (R + 0.26), -0.16, 0.48), (s * (R + 0.24), -0.26, 0.36)]
-        parts.append(forge.sweep(f"Horn{s}", "Bone#B0A890", kit.chamf(0.4), horn, [(0.08, 0.08), (0.065, 0.065), (0.045, 0.045), (0.01, 0.01)], side=(0, 1, 0)))
-    parts += kit.rivets("Rivet", ADT, [(math.sin(math.radians(a)) * (R + 0.08), -math.cos(math.radians(a)) * (R + 0.08), -0.3) for a in (-40, -20, 0, 20, 40)], 0.025)
-    return parts + socket("Gem", ADT, (0, -(R + 0.09), 0.26), 0.022)
+    """A gate of a helm: a plain riveted face with one sight, and two dark horns that leave the
+    temples and curve low and forward."""
+    face = [(-0.5, F + 0.03, F + 0.03), (BROW, F + 0.03, F + 0.03)]
+    parts = great_shell(AD, ADT) + kit.face("Face", AD + "@Visor", 62, face, 1.5, [(0.04, 0.09, -38, 38)])
+    for s in (-1, 1):
+        horn = [(s * (R - 0.02), 0.06, 0.3), (s * (R + 0.2), 0.04, 0.36), (s * (R + 0.3), -0.2, 0.3), (s * (R + 0.24), -0.5, 0.2)]
+        parts.append(forge.sweep(f"RigidHorn{s}", "Bone#4A4038", kit.chamf(0.4), horn, [(0.11, 0.11), (0.095, 0.095), (0.065, 0.065), (0.008, 0.008)], side=(0, 1, 0)))
+    parts += kit.rivets("Rivet", ADT, [(math.sin(math.radians(a)) * (F + 0.035), -math.cos(math.radians(a)) * (F + 0.035), -0.3) for a in (-40, -20, 0, 20, 40)], 0.034)
+    return parts + socket("Gem", ADT, (0, -(R + 0.05), BROW), 0.022)
 
 
 def adamantine_torso():
@@ -578,19 +590,16 @@ AG = "Silver"
 NIGHT = "Cloth#1E2A44"
 
 
-AG_MASK = [(-0.5, R + 0.04, R + 0.025), (-0.1, R + 0.065, R + 0.03), (0.2, R + 0.04, R + 0.025)]
-
-
 def silver_helm():
-    """A plain close helm under a great gold crescent: the moon stands on the brow, horns raised."""
-    parts = [helm_skull("Skull", AG), wall("Back", AG, 60, 300, -0.5, -0.02, R, 14), neck("Neck", AG, R + 0.04),
-             kit.visor("Mask", AG + "@Visor", 60, AG_MASK, 1.5), sight("Sight", 60, AG_MASK, 1.5, 0.03, 0.075, 38),
-             sight("Chin", 60, AG_MASK, 1.5, -0.5, -0.455, 60, family="Gold", lift=0.008),
-             kit.crescent("Crescent", "Gold", (0, -(R + 0.06), 0.5), radius=0.25, width=0.085, depth=0.035, tilt=-0.07)]
-    for s in (-1, 1):
-        for i in range(3):  # breaths: three short slots each side
-            parts.append(sight(f"Breath{s}{i}", 60, AG_MASK, 1.5, -0.3, -0.14, 1.6, at=s * (14 + 8 * i)))
-    return parts + socket("Gem", "Gold", (0, -(R + 0.05), 0.3), 0.022)
+    """A fluted helm under the moon: upright flutes all round the shell, a gold crescent centred
+    on the brow, horns up."""
+    parts = great_shell(AG, "Gold") + kit.face("Mask", AG + "@Visor", 62, FLAT, 1.5, [(0.05, 0.095, -40, 40)] + breaths(14, 8, 3, -0.32, -0.14))
+    for ang in range(72, 289, 18):  # the fluting
+        t = math.radians(ang)
+        x, y = math.sin(t) * (R + 0.004), -math.cos(t) * (R + 0.004)
+        parts.append(kit.block(f"Flute{ang}", AG, (x, y, -0.43), (x, y, BROW - 0.05), (0.014, 0.012), side=(math.cos(t), math.sin(t), 0), c=0.4))
+    parts.append(kit.crescent("RigidCrescent", "Gold", (0, -(R + 0.07), 0.4), radius=0.2, width=0.075, depth=0.035))
+    return parts + socket("Gem", "Gold", (0, -(R + 0.05), 0.4), 0.03)
 
 
 def silver_torso():
@@ -647,22 +656,16 @@ def sunburst(prefix, family, at, r0, r1, count=12, facing="front"):
     return parts
 
 
-AU_FACE = [(-0.5, R + 0.045, R + 0.03), (-0.1, R + 0.06, R + 0.03), (0.22, R + 0.045, R + 0.03)]
-
-
 def gold_helm():
-    """A crowned helm: a broad crown of square merlons round the brow, a narrow sight, upright breaths."""
-    parts = [helm_skull("Skull", AU), wall("Back", AU, 60, 300, -0.5, -0.02, R, 14), neck("Gorget", AU, R + 0.05),
-             kit.visor("Face", AU + "@Visor", 60, AU_FACE, 1.5), sight("Sight", 60, AU_FACE, 1.5, 0.04, 0.085, 40),
-             kit.hband("Crown", AUD, 0.28, R + 0.035, 0.09)]
-    for i in range(8):  # the crown's merlons
-        a = math.radians(45 * i)
-        x, y = math.sin(a) * (R + 0.04), -math.cos(a) * (R + 0.04)
-        parts.append(kit.block(f"Merlon{i}", AUD, (x, y, 0.3), (x * 0.97, y * 0.97, 0.47), (0.085, 0.022), (0.075, 0.02), side=(math.cos(a), math.sin(a), 0), c=0.12))
-    for s in (-1, 1):
-        for i in range(3):
-            parts.append(sight(f"Breath{s}{i}", 60, AU_FACE, 1.5, -0.34, -0.12, 1.8, at=s * (12 + 9 * i)))
-    return parts + socket("Gem", AU, (0, -(R + 0.062), 0.28), 0.026)
+    """A king's helm: the brow band is a circlet, low points worked into it all round, tallest at the front."""
+    parts = great_shell(AU, AUD) + kit.face("Face", AU + "@Visor", 62, FLAT, 1.5, [(0.05, 0.095, -40, 40)] + breaths(12, 9, 3, -0.36, -0.14, 1.8))
+    for i in range(12):  # the circlet's points
+        ang = 30 * i
+        t = math.radians(ang)
+        x, y = math.sin(t) * (R + 0.04), -math.cos(t) * (R + 0.04)
+        tall = 0.15 if ang in (0, 180) else (0.11 if ang % 90 else 0.13)
+        parts.append(kit.block(f"Point{i}", AUD, (x, y, BROW + 0.01), (x * 0.985, y * 0.985, BROW + tall), (0.06, 0.016), (0.003, 0.008), side=(math.cos(t), math.sin(t), 0), c=0.2))
+    return parts + socket("Gem", AU, (0, -(R + 0.062), BROW), 0.026)
 
 
 def gold_torso():
@@ -700,17 +703,16 @@ OB = "Obsidian"
 OBL = "Leather#2A2626"
 
 
-OB_MASK = [(-0.5, R + 0.08, R + 0.02), (-0.1, R + 0.21, R + 0.03), (0.24, R + 0.05, R + 0.02)]
+OB_MASK = [(-0.5, R + 0.1, F - 0.01), (-0.05, R + 0.25, F), (BROW, R + 0.08, F - 0.01)]
 
 
 def obsidian_helm():
-    """A mask of black glass: a sharp prow down the face, one sunk slit of light, a low blade over the crown."""
-    parts = [forge.lathe("Skull", OB, [(R, -0.05), (R + 0.01, 0.28), (R * 0.88, 0.5), (R * 0.55, 0.68), (0, 0.76)], 8),
-             wall("Back", OBL, 70, 290, -0.5, 0.0, R, 14), neck("Wrap", OBL, R + 0.03),
-             kit.visor("Mask", OB + "@Visor", 70, OB_MASK, 1.0),
-             sight("SlitBed", 70, OB_MASK, 1.0, 0.02, 0.1, 46, lift=0.004), sight("Slit", 70, OB_MASK, 1.0, 0.045, 0.075, 42, family=GEM, lift=0.009)]
-    parts.append(forge.sweep("Blade", OB, kit.chamf(0.6), [(0, -0.3, 0.66), (0, 0.08, 0.8), (0, 0.52, 0.58)], [(0.014, 0.03), (0.014, 0.07), (0.004, 0.01)], side=(1, 0, 0)))
-    return parts + socket("Gem", OB, (0, -(R + 0.035), 0.32), 0.022)
+    """The only faceted helm: flat glassy planes and sharp edges, a prow down the face, one slit of light."""
+    parts = [forge.lathe("Skull", OB, [(R, BROW - 0.06), (R + 0.012, 0.34), (R * 0.84, 0.56), (R * 0.4, 0.68), (0, 0.7)], 8),
+             wall("Back", OB, 62, 298, -0.5, BROW - 0.04, R, 6)]
+    parts += kit.face("Mask", OB + "@Visor", 62, OB_MASK, -1.0, [(0.05, 0.095, -46, 46)], back=GEM, n=2)
+    parts.append(forge.sweep("RigidBlade", OB, kit.chamf(0.6), [(0, -0.3, 0.62), (0, 0.08, 0.74), (0, 0.5, 0.6)], [(0.012, 0.03), (0.012, 0.06), (0.004, 0.01)], side=(1, 0, 0)))
+    return parts
 
 
 def obsidian_torso():
@@ -764,15 +766,13 @@ PTB = "Brass"
 
 
 def platinum_helm():
-    skull = forge.lathe("Skull", PT, [(R, -0.05), (R, 0.32), (R * 0.97, 0.5), (R * 0.86, 0.64), (R * 0.6, 0.74), (R * 0.25, 0.8), (0, 0.81)], 16)
-    parts = [skull, wall("Face", PT + "@Visor", -58, 58, -0.48, 0.3, R + 0.025, 10), wall("Back", PT, 58, 302, -0.5, -0.02, R, 14), neck("Gorget", PT, R + 0.04),
-             kit.hband("Brow", PTB, 0.32, R + 0.02, 0.03)]
-    for i in range(9):  # the pierced filigree: rows of vertical slits over the face
-        a = math.radians(-40 + 10 * i)
-        top = 0.22 - 0.03 * abs(i - 4)
-        parts.append(kit.block(f"Pierce{i}", BLACK + "@Visor", (math.sin(a) * (R + 0.06), -math.cos(a) * (R + 0.06), -0.2 + 0.03 * abs(i - 4)), (math.sin(a) * (R + 0.06), -math.cos(a) * (R + 0.06), top), (0.008, 0.008), side=(math.cos(a), math.sin(a), 0)))
-    parts.append(rib("Comb", PTB, [(0, -(R * 0.9), 0.46), (0, -0.15, 0.79), (0, 0.3, 0.74), (0, R * 0.95, 0.38)], out=(0, 0, 1)))
-    return parts + socket("Gem", PTB, (0, -(R + 0.04), 0.4), 0.022)
+    """A pierced visor: three staggered rows of openwork cut right through the face, a low brass comb."""
+    cuts = []
+    for row, (z0, z1) in enumerate(((0.03, 0.14), (-0.15, -0.04), (-0.33, -0.22))):
+        centres = range(-36, 37, 12) if row % 2 == 0 else range(-30, 31, 12)
+        cuts += [(z0, z1, c - 3.6, c + 3.6) for c in centres]
+    parts = great_shell(PT, PTB) + kit.face("Face", PT + "@Visor", 62, FLAT, 1.5, cuts)
+    return parts + [comb(PTB)] + socket("Gem", PTB, (0, -(R + 0.05), BROW), 0.022)
 
 
 def platinum_torso():
@@ -832,8 +832,8 @@ for _style in SETS:
         if _builder:
             ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
-_VISORS = {"Iron": (-0.1, 24), "Steel": (0.2, -80), "ColdIron": (0.26, -72), "CrimsonSteel": (0.2, -78), "Adamantine": (0.1, -75),
-           "Silver": (0.2, -76), "Gold": (0.22, -78), "Obsidian": (0.24, -72), "Platinum": (0.3, -80)}
+_VISORS = {"Iron": (-0.1, 24)}
+_VISORS.update({_metal: (BROW, -78) for _metal in ("Steel", "ColdIron", "CrimsonSteel", "Adamantine", "Silver", "Gold", "Obsidian", "Platinum")})
 HINGES = {}
 for _style, (_pivot, _open) in _VISORS.items():
     for _helm in (_style + "Helm",):

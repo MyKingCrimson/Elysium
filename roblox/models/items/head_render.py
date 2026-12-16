@@ -8,6 +8,7 @@ Usage: python head_render.py <out-dir> <sheet.png> Helm[:#tint] ...
 from __future__ import annotations
 
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -22,8 +23,9 @@ import forge  # noqa: E402
 import mannequin  # noqa: E402
 
 SPACING = 3.2  # studs between heads
-TURN = 35  # degrees the heads are turned towards the camera's right
-LOOK_DOWN = 14  # degrees the camera looks down, so a crown reads as a dome
+TURN = float(os.environ.get("HEAD_TURN", 35))  # degrees the heads are turned towards the camera's right (0 = front, 90 = side)
+LOOK_DOWN = float(os.environ.get("HEAD_LOOK_DOWN", 14))  # degrees the camera looks down, so a crown's shape shows
+SAMPLES = int(os.environ.get("HEAD_SAMPLES", 48))  # low is enough for a silhouette sheet
 
 
 def main() -> None:
@@ -86,7 +88,7 @@ def main() -> None:
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.42, 0.39, 0.35, 1)
     scene.world = world
     scene.render.film_transparent = True
-    scene.cycles.samples = 48
+    scene.cycles.samples = SAMPLES
     scene.cycles.use_denoising = True
     scene.view_settings.view_transform = "Standard"
     scene.render.filepath = str(sheet)

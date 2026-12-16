@@ -136,7 +136,7 @@ def tassets(prefix, family, trim, z_top=-0.42, rows=2, front=True, back=False, s
 # The head is a rounded cube, so a round helm reads as a bucket on it. squared() pushes every
 # vertex of a built helm out along a superellipse round Z: the axes stay where they are, the
 # diagonals fill out to the head's corners. HELM_SQUARE is the exponent (2 = round, higher = boxier).
-HELM_SQUARE = 2.6
+HELM_SQUARE = 4.5
 
 
 def squared(builder, n=HELM_SQUARE):
@@ -147,6 +147,8 @@ def squared(builder, n=HELM_SQUARE):
         parts = builder()
         bpy.context.view_layer.update()
         for obj in parts:
+            if obj.name.startswith("Rigid"):  # flat add-ons (a peak, a crescent, a wing) must not bend
+                continue
             m, inv = obj.matrix_world, obj.matrix_world.inverted()
             for v in obj.data.vertices:
                 w = m @ v.co
@@ -180,7 +182,9 @@ def _level(levels, z):
 def visor_point(a, levels, angle, z, p=1.5, lift=0.0):
     """The point on a visor's surface at `angle` (degrees, 0 = straight ahead) and height z."""
     mid, edge = _level(levels, z)
-    r = edge + (mid - edge) * max(0.0, math.cos(math.pi / 2 * min(1.0, abs(angle) / a))) ** p + lift
+    t = min(1.0, abs(angle) / a)
+    swell = (1.0 - t) ** -p if p < 0 else max(0.0, math.cos(math.pi / 2 * t)) ** p  # p < 0: straight planes meeting in a sharp keel
+    r = edge + (mid - edge) * swell + lift
     return (math.sin(math.radians(angle)) * r, -math.cos(math.radians(angle)) * r, z)
 
 
@@ -222,3 +226,57 @@ def crescent(name, family, at, radius=0.24, width=0.07, depth=0.03, span=118, ti
         path.append((x + math.sin(math.radians(t)) * radius, y - tilt * (1 - math.cos(math.radians(t))), z - math.cos(math.radians(t)) * radius))
         scales.append((1.0, max(0.04, math.cos(math.radians(t) * 90 / span)) ** 0.8))
     return forge.sweep(name, family, [(-depth / 2, -width / 2), (depth / 2, -width / 2), (depth / 2, width / 2), (-depth / 2, width / 2)], path, scales, side=(0, 1, 0))
+
+
+def helm_shell(name, family, top=0.66, low=-0.05, segments=20):
+    """The shared helm crown (design thread's proportions): straight sides, a short bevel and a
+    nearly flat top close over the head. squared() turns it into the head's rounded square."""
+    return forge.lathe(name, family, [(R, low), (R, top - 0.17), (R * 0.97, top - 0.09), (R * 0.88, top - 0.035), (R * 0.7, top - 0.008), (0, top)], segments)
+
+
+def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.035, n=16, span=None):
+    """A face plate with openings cut INTO it. Like visor(), plus cuts = [(z0, z1, angle0, angle1)]:
+    each is a hole through the plate (a sight, a breath, a T opening, pierced work). `back` is the
+    family of the sunk plate seen through the holes (dark, or the Gem family for light); None = open.
+    Returns a list of objects."""
+    import bmesh
+
+    a0, a1 = span or (-a, a)
+    angles = {round(a0 + (a1 - a0) * i / n, 4) for i in range(n + 1)}
+    zs = {round(lv[0], 4) for lv in levels}
+    for z0, z1, c0, c1 in cuts:
+        zs |= {round(z0, 4), round(z1, 4)}
+        angles |= {round(max(a0, c0), 4), round(min(a1, c1), 4)}
+    zs, angles = sorted(zs), sorted(angles)
+    fine = [zs[0]]
+    for z in zs[1:]:  # no ring further than 0.09 from the next, so a swell stays smooth
+        steps = max(1, math.ceil((z - fine[-1]) / 0.09))
+        fine += [fine[-1] + (z - fine[-1]) * (i + 1) / steps for i in range(steps)]
+    zs = fine
+
+    def solid(i, j):
+        if not (0 <= i < len(angles) - 1 and 0 <= j < len(zs) - 1):
+            return False
+        ca, cz = (angles[i] + angles[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+        return not any(z0 < cz < z1 and c0 < ca < c1 for z0, z1, c0, c1 in cuts)
+
+    bm = bmesh.new()
+    outer = [[bm.verts.new(visor_point(a, levels, t, z, p)) for z in zs] for t in angles]
+    inner = [[bm.verts.new(visor_point(a, levels, t, z, p, -thick)) for z in zs] for t in angles]
+    for i in range(len(angles) - 1):
+        for j in range(len(zs) - 1):
+            if not solid(i, j):
+                continue
+            bm.faces.new((outer[i][j], outer[i + 1][j], outer[i + 1][j + 1], outer[i][j + 1]))
+            bm.faces.new((inner[i][j], inner[i][j + 1], inner[i + 1][j + 1], inner[i + 1][j]))
+            for (di, dj), (p0, p1) in (((-1, 0), ((i, j), (i, j + 1))), ((1, 0), ((i + 1, j), (i + 1, j + 1))),
+                                       ((0, -1), ((i, j), (i + 1, j))), ((0, 1), ((i, j + 1), (i + 1, j + 1)))):
+                if not solid(i + di, j + dj):
+                    bm.faces.new((outer[p0[0]][p0[1]], outer[p1[0]][p1[1]], inner[p1[0]][p1[1]], inner[p0[0]][p0[1]]))
+    parts = [forge._object(name, bm, family)]
+    if back and cuts:
+        z0, z1 = min(c[0] for c in cuts), max(c[1] for c in cuts)
+        c0, c1 = max(a0, min(c[2] for c in cuts)), min(a1, max(c[3] for c in cuts))
+        suffix = "@Visor" if family.endswith("@Visor") and not back.endswith("@Visor") else ""
+        parts.append(visor(name + "Back", back + suffix, a, levels, p, -thick, zs=[z for z in zs if z0 - 1e-6 <= z <= z1 + 1e-6], span=(c0, c1), thick=0.012, n=8))
+    return parts
