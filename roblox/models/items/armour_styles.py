@@ -378,16 +378,16 @@ OWN = [metal for metal in METALS if own_builder(metal, "Dex", "Torso")]
 # The cloth and the suggested drawn underarmour belong to the metal, not to the cut:
 # cut: (drapes, "shirt#tint+trousers#tint").
 OWN_WEAR = {
-    "Copper": {"": "QuiltedShirt#B08A60+PaddedHose#8A5A3A", "Dex": ([("Cape", "#8A4A2E")], "LeatherJack#A0603C+LeatherBreeches#7A4A32"), "Arcane": ([("CoatSkirt", "#8A4A2E")], "WoolTunic#8A4A2E+ClothTrousers#6A4030")},
+    "Copper": {"": "QuiltedShirt#B08A60+PaddedHose#8A5A3A", "Dex": ([("Cape", "#8A4A2E")], "LeatherJack#A0603C+LeatherBreeches#7A4A32"), "Arcane": ([], "WoolTunic#8A4A2E+ClothTrousers#6A4030")},
     "Iron": {"": "SplintedGambeson#6A6258+SplintedLeggings#5A5248", "Dex": ([], "Brigandine#6A5038+LeatherBreeches#4A3A2E"), "Arcane": ([("Tabard", "#5A5248"), ("BackTabard", "#5A5248")], "PilgrimWrap#5A5248+ClothTrousers#4A443C")},
     "Steel": {"": "MailHauberk#ffffff+MailChausses#ffffff", "Dex": ([("Cape", "#2A3A5A")], "ArmingDoublet#3A4A6E+PaddedHose#2A3450"), "Arcane": ([("CoatSkirt", "#2A3A5A")], "Wardweave#2A3A5A+ClothTrousers#28324A")},
     "ColdIron": {"": "FurTunic#C8D0D8+PaddedHose#3E4854", "Dex": ([("Cape", "#D8DCE0")], "LeatherJack#5E6E80+LeatherBreeches#4A5868"), "Arcane": ([("Cape", "#D8DCE0")], "NebbiarnoHabit#7888A0+ClothTrousers#5A6678")},
-    "CrimsonSteel": {"": "ArmingDoublet#4A0E14+PaddedHose#2A0A0E", "Dex": ([("Cape", "#3A0E12")], "LeatherJack#5A2026+LeatherBreeches#3A1418"), "Arcane": ([("CoatSkirt", "#4A0E14")], "Wardweave#4A0E14+ClothTrousers#2A0A0E")},
-    "Mithral": {"": "MailShirt#E0F0FF+MailChausses#E0F0FF", "Dex": ([("Cape", "#5A7A6A")], "LeatherJack#56685C+LeatherBreeches#4A5A50"), "Arcane": ([("CoatSkirt", "#5A7A6A"), ("Cape", "#C8D8D0")], "Tidecloth#5A7A6A+ClothTrousers#4A6658")},
-    "Adamantine": {"": "ArmingDoublet#2E3A34+PaddedHose#26302C", "Dex": ([], "LeatherJack#3A4640+LeatherBreeches#2E3834"), "Arcane": ([("Tabard", "#2E3A34"), ("BackTabard", "#2E3A34")], "PilgrimWrap#34423A+ClothTrousers#2A342E")},
-    "Silver": {"": "MailShirt#D8E0F0+PaddedHose#1E2436", "Dex": ([("Cape", "#1E2436")], "ArmingDoublet#2A3048+LeatherBreeches#1E2436"), "Arcane": ([("CoatSkirt", "#1E2436"), ("Cape", "#1E2436")], "Wardweave#1E2436+ClothTrousers#181C2C")},
-    "Gold": {"": "ArmingDoublet#F0E8D0+PaddedHose#D8CCA8", "Dex": ([("Cape", "#E8E0C8")], "LeatherJack#B8A47C+LeatherBreeches#9A8660"), "Arcane": ([("CoatSkirt", "#E8E0C8"), ("Cape", "#E8E0C8")], "Brocade#E8E0C8+ClothTrousers#C8BC98")},
-    "Platinum": {"": "Brocade#5A2A4A+PaddedHose#4A2440", "Dex": ([("Cape", "#5A2A4A")], "ArmingDoublet#9C9C98+LeatherBreeches#6A6468"), "Arcane": ([("CoatSkirt", "#D8D0C0"), ("Cape", "#5A2A4A")], "Brocade#D8D0C0+ClothTrousers#5A2A4A")},
+    "CrimsonSteel": {"": "ArmingDoublet#4A0E14+PaddedHose#2A0A0E", "Dex": ([("Cape", "#3A0E12")], "LeatherJack#5A2026+LeatherBreeches#3A1418"), "Arcane": ([("Cape", "#3A0E12")], "Wardweave#4A0E14+ClothTrousers#2A0A0E")},
+    "Mithral": {"": "MailHauberk#F0F8FF+MailChausses#F0F8FF", "Dex": ([("Cape", "#C8D8D0")], "LeatherJack#8A9C90+LeatherBreeches#70847A"), "Arcane": ([("Cape", "#C8D8D0")], "Tidecloth#A8C0B0+ClothTrousers#8AA296")},
+    "Adamantine": {"": "ArmingDoublet#2E3A34+PaddedHose#26302C", "Dex": ([], "LeatherJack#3A4640+LeatherBreeches#2E3834"), "Arcane": ([("BackTabard", "#2E3A34")], "PilgrimWrap#34423A+ClothTrousers#2A342E")},
+    "Silver": {"": "MailShirt#D8DCE0+PaddedHose#1A1A1E", "Dex": ([("Cape", "#C8CCD0")], "ArmingDoublet#2A2A2E+LeatherBreeches#1A1A1E"), "Arcane": ([("CoatSkirt", "#1A1A1E"), ("Cape", "#C8CCD0")], "Wardweave#1A1A1E+ClothTrousers#141416")},
+    "Gold": {"": "ArmingDoublet#F0E8D0+PaddedHose#D8CCA8", "Dex": ([("Cape", "#E8E0C8")], "LeatherJack#B8A47C+LeatherBreeches#9A8660"), "Arcane": ([("Tabard", "#E8E0C8"), ("Cape", "#A07820")], "Brocade#E8E0C8+ClothTrousers#C8BC98")},
+    "Platinum": {"": "Brocade#5A2A4A+PaddedHose#4A2440", "Dex": ([("Cape", "#5A2A4A")], "ArmingDoublet#5A2A4A+LeatherBreeches#4A2440"), "Arcane": ([("Cape", "#D8D0C0")], "Brocade#5A2A4A+ClothTrousers#4A2440")},
     "Obsidian": {"": "LamellarCorselet#34303C+FighterWraps#4A2A6A", "Dex": ([], "FighterWraps#3A363E+LeatherBreeches#2A2630"), "Arcane": ([("Tabard", "#34303C"), ("BackTabard", "#4A2A6A")], "Shroud#34303C+ClothTrousers#4A2A6A")},
 }
 
