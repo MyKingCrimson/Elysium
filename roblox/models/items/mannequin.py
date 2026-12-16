@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import mathutils
 
 sys.path.insert(0, str(Path(__file__).parent))
 import armour_body  # noqa: E402
@@ -38,6 +39,7 @@ SIDED = {"UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"}
 STEEL = (0.5, 0.53, 0.57)
 FIGURE_HEIGHT = 7.0  # studs shown top to bottom
 SPACING = float(os.environ.get("MANNEQUIN_SPACING", "4.6"))  # studs between figures: wide enough that cloaks and shoulders never cross into a neighbour's slice
+FIGURE_TURN = float(os.environ.get("FIGURE_TURN", 0))  # degrees each figure turns in place (env FIGURE_TURN, 90 = side views)
 VIEW_TURN = float(os.environ.get("VIEW_TURN", 18))  # degrees the camera stands off to the side (env VIEW_TURN, e.g. 160 to see backs)
 
 
@@ -225,6 +227,9 @@ def main() -> None:
         for obj in group:
             obj.location.y -= 300
             obj.location.x += i * SPACING
+            if FIGURE_TURN:  # each figure turns on its own spot, so side views stay side by side
+                pivot = mathutils.Matrix.Translation((i * SPACING, 0, 0))
+                obj.matrix_basis = pivot @ mathutils.Matrix.Rotation(math.radians(FIGURE_TURN), 4, "Z") @ pivot.inverted() @ obj.matrix_basis
     worn = {obj for group in groups for obj in group}
     for obj in bpy.context.scene.objects:  # bake helpers left at the origin must not show at the first figure's feet
         if obj.type == "MESH" and obj not in worn:
