@@ -2202,13 +2202,14 @@ def arcana(metal, piece):
     return parts
 
 
-# ---------- WAR GEAR: what the Strength and Dexterity cuts carry.
+# ---------- HONOURS AND KEEPSAKES: what the Strength and Dexterity cuts wear over their plates.
 # The owner's ask after the Arcane sets: "this amount of detail is amazing, I want the other sets
-# to have this detail too". So every Strength set hangs a side weapon made in its metal's craft,
-# with a soldier's kit round the belt, and every Dexterity set carries a skirmisher's kit: thrown
-# blades on a bandolier, a quiver, coiled rope, a boot knife. Nothing is smaller than a quarter stud.
+# to have this detail too", then "remove the smaller weapons ... more lore details like you did for
+# the magical sets". So no weapons here: a Strength set wears a veteran's honours (slung shield,
+# sash of rank with oath tokens, half cloak, shoulder emblem, oath seals, keepsakes) and a Dexterity
+# set a wanderer's kit (pocketed bandolier, scarf, short half cape, rope or satchel, keepsakes).
 WOOD, BONE = "Leather#6A4A30", "Cloth#D8CCB0"
-SIDE = FRONT - 0.16  # where a side weapon hangs, clear of the tassets
+SIDE = FRONT - 0.16  # where the horn hangs, clear of the tassets
 
 
 def _loop(name, x, y, z, family=STRAPS):
@@ -2222,28 +2223,6 @@ def belt_pouch(name, at, leather, metal, w=0.11, tall=0.28):
     return [kit.block(name, leather, (x, y, z), (x, y, z - tall), (w, 0.05), (w * 0.9, 0.045), side=(1, 0, 0), c=0.25),
             kit.block(name + "Flap", leather, (x, y - 0.012, z + 0.012), (x, y - 0.016, z - tall * 0.5), (w + 0.006, 0.05), (w * 0.8, 0.045), side=(1, 0, 0), c=0.25)] + \
         kit.rivets(name + "Stud", metal, [(x, y - 0.066, z - tall * 0.36)], 0.042)
-
-
-def dagger(name, at, leather, metal, length=0.4, lean=0.05, grip=DARK, guard=0.1):
-    """A sheathed blade at the belt: `length` 0.4 is a dagger, 0.62 an arming sword."""
-    x, y, z = at
-    length *= 1.2
-    top = (x - lean * 0.4, y, z + 0.2 + length * 0.1)
-    return [kit.block(name + "Sheath", leather, at, (x + lean, y, z - length), (0.06, 0.036), (0.028, 0.018), side=(1, 0, 0), c=0.2),
-            kit.block(name + "Chape", metal, (x + lean * 0.78, y, z - length * 0.78), (x + lean * 1.04, y, z - length * 1.04), (0.04, 0.028), (0.016, 0.012), side=(1, 0, 0), c=0.2),
-            kit.block(name + "Throat", metal, (x, y, z), (x + lean * 0.1, y, z - length * 0.1), (0.066, 0.042), side=(1, 0, 0), c=0.2),
-            kit.block(name + "Guard", metal, (x - guard, y, z + 0.016), (x + guard, y, z + 0.016), (0.028, 0.032), side=(0, 0, 1), c=0.2),
-            kit.block(name + "Grip", grip, (x, y, z + 0.03), top, (0.027, 0.026), side=(1, 0, 0), c=0.3),
-            kit.block(name + "Pommel", metal, top, (top[0], y, top[2] + 0.06), (0.042, 0.036), (0.024, 0.02), side=(1, 0, 0), c=0.3),
-            _loop(name + "Frog", x - 0.03, y, z - 0.04, leather)]
-
-
-def haft(name, at, metal, length=0.62, wood=WOOD):
-    """The haft of a belt weapon hung head up through a ring: at = where the head sits."""
-    x, y, z = at
-    return [kit.block(name + "Haft", wood, (x, y, z), (x, y, z - length), (0.027, 0.03), side=(1, 0, 0), c=0.3),
-            kit.block(name + "Butt", metal, (x, y, z - length), (x, y, z - length - 0.05), (0.036, 0.038), (0.02, 0.022), side=(1, 0, 0), c=0.3),
-            kit.block(name + "Ring", STRAPS, (x - 0.055, y + 0.01, z - 0.16), (x + 0.055, y + 0.01, z - 0.16), (0.03, 0.05), side=(0, 0, 1), c=0.2)]
 
 
 def canteen(name, at, leather, metal, r=0.2):
@@ -2287,49 +2266,6 @@ def favour(cloth, trim=None, low=-0.42):
     return parts
 
 
-def bandolier(prefix, leather, count, item, back=True):
-    """A strap across the chest with `count` thrown pieces sheathed on it: item(name, at) builds one."""
-    a, b = (-0.36, FRONT - 0.19, 0.4), (0.36, FRONT - 0.19, -0.34)
-    parts = [strap(prefix, leather, a, b, 0.09)]
-    if back:
-        parts.append(strap(prefix + "Back", leather, (-0.36, BACK + 0.02, 0.4), (0.36, BACK + 0.02, -0.34), 0.09))
-    for i in range(count):
-        t = (i + 0.7) / (count + 0.4)
-        parts += item(f"{prefix}{i}", (a[0] + (b[0] - a[0]) * t, FRONT - 0.215, a[2] + (b[2] - a[2]) * t + 0.03))
-    return parts
-
-
-def thrown(metal, grip=DARK, blade=(0.042, 0.27)):
-    """A throwing knife for a bandolier: grip up, blade down."""
-    def build(name, at):
-        x, y, z = at
-        return [kit.block(name + "Blade", metal, (x, y, z), (x + 0.01, y, z - blade[1]), (blade[0], 0.008), (0.003, 0.003), side=(1, 0, 0), c=0.15),
-                kit.block(name + "Grip", grip, (x, y, z), (x - 0.004, y, z + 0.13), (0.024, 0.018), side=(1, 0, 0), c=0.3)]
-    return build
-
-
-def quiver(name, at, leather, metal, shafts, lean=0.1, length=0.62):
-    """A hip quiver: shafts(name, at) builds the end of each arrow or bolt standing out of it."""
-    x, y, z = at
-    parts = [kit.block(name, leather, at, (x + lean, y, z - length), (0.1, 0.06), (0.08, 0.05), side=(1, 0, 0), c=0.3),
-             kit.block(name + "Rim", metal, (x - 0.002, y, z + 0.012), (x + lean * 0.06, y, z - 0.035), (0.108, 0.066), side=(1, 0, 0), c=0.3),
-             kit.block(name + "Foot", metal, (x + lean * 0.92, y, z - length * 0.92), (x + lean * 1.02, y, z - length * 1.02), (0.086, 0.055), side=(1, 0, 0), c=0.3),
-             _loop(name + "Loop", x - 0.04, y, z - 0.03, leather)]
-    for i, dx in enumerate((-0.06, -0.02, 0.025, 0.065)):
-        parts += shafts(f"{name}Shaft{i}", (x + dx, y - 0.012 + 0.02 * (i % 2), z + 0.01), 0.14 + 0.04 * ((i * 2) % 3))
-    return parts
-
-
-def boot_knife(metal, leather=DARK):
-    """A knife sheathed down the outside of the greave."""
-    x = H + 0.05
-    return [kit.block("KnifeSheath", leather, (x, 0.05, 0.28), (x, 0.06, -0.12), (0.075, 0.022), (0.035, 0.014), side=(0, 1, 0), c=0.2),
-            kit.block("KnifeGuard", metal, (x, -0.06, 0.29), (x, 0.16, 0.29), (0.03, 0.02), side=(0, 0, 1), c=0.2),
-            kit.block("KnifeGrip", leather, (x, 0.05, 0.3), (x, 0.045, 0.46), (0.038, 0.02), side=(0, 1, 0), c=0.3),
-            kit.block("KnifePommel", metal, (x, 0.045, 0.46), (x, 0.045, 0.52), (0.05, 0.026), (0.03, 0.016), side=(0, 1, 0), c=0.3),
-            band("KnifeStrapA", leather, 0.2, H + 0.022, 0.04), band("KnifeStrapB", leather, -0.04, H + 0.022, 0.04)]
-
-
 def wrist_wrap(cloth, metal, tails=True):
     """A cloth wrap at the wrist with a pin of the metal, its ends left loose."""
     parts = [band("Wrap", cloth, -0.26, H + 0.024, 0.1)] + kit.rivets("WrapPin", metal, [(H + 0.04, 0.0, -0.26)], 0.034, "out")
@@ -2338,7 +2274,6 @@ def wrist_wrap(cloth, metal, tails=True):
     return parts
 
 
-# --- Strength: one side weapon per metal (at least half a stud), made in the metal's craft ---
 def arm_copper():
     """A war horn of beaten copper, banded in brass."""
     x, y = 0.4, SIDE
@@ -2347,149 +2282,6 @@ def arm_copper():
     parts = [kit.block(f"Horn{i}", CU, pts[i], pts[i + 1], sizes[i], sizes[i + 1], side=(0, 1, 0), c=0.35) for i in range(3)]
     parts += [kit.block(f"HornBand{i}", "Brass", tuple(p + (q - p) * 0.9 for p, q in zip(pts[i], pts[i + 1])), pts[i + 1], tuple(s * 1.08 for s in sizes[i + 1]), side=(0, 1, 0), c=0.35) for i in range(3)]
     return parts + [kit.conduit("HornCord", [(x - 0.14, FRONT - 0.05, -0.42), (x - 0.2, y, -0.6)], radius=0.012, family=STRAPS), kit.conduit("HornCord2", [(x + 0.1, FRONT - 0.05, -0.42), (x + 0.1, y, -0.66)], radius=0.012, family=STRAPS)]
-
-
-def arm_iron():
-    """A footman's war hammer: a square head with a back spike, riveted to its haft."""
-    at = (0.4, SIDE, -0.44)
-    x, y, z = at
-    return haft("Hammer", at, FE) + [kit.block("HammerHead", FE, (x - 0.03, y, z + 0.07), (x + 0.17, y, z + 0.07), (0.1, 0.085), side=(0, 0, 1), c=0.2),
-                                     kit.block("HammerSpike", FE, (x - 0.03, y, z + 0.07), (x - 0.2, y, z + 0.04), (0.07, 0.06), (0.008, 0.008), side=(0, 0, 1), c=0.2),
-                                     kit.block("HammerLangets", FE, (x, y - 0.032, z - 0.04), (x, y - 0.032, z - 0.26), (0.03, 0.006), side=(1, 0, 0), c=0.1)] + square_rivets("HammerRivet", [(x, y - 0.042, z - 0.08), (x, y - 0.042, z - 0.2)], size=0.032)
-
-
-def arm_steel():
-    """A knight's arming sword in a brass-mounted scabbard."""
-    return dagger("Sword", (0.4, SIDE, -0.4), ST_LEATHER, STG, length=0.62, lean=0.1, guard=0.1) + [kit.block("SwordLocket", STG, (0.433, SIDE, -0.6), (0.445, SIDE, -0.67), (0.034, 0.026), side=(1, 0, 0), c=0.2)]
-
-
-def arm_coldiron():
-    """A cold-cut hatchet: one wedge of slab for a head."""
-    at = (0.4, SIDE, -0.44)
-    x, y, z = at
-    return haft("Axe", at, CI) + [kit.block("AxeEye", CI, (x, y, z - 0.02), (x, y, z + 0.14), (0.048, 0.05), side=(1, 0, 0), c=0.15),
-                                  kit.block("AxeHead", CI, (x + 0.03, y, z + 0.06), (x + 0.25, y, z + 0.03), (0.07, 0.036), (0.2, 0.008), side=(0, 0, 1), c=0.1)] + chevron("AxeCut", (x + 0.14, y - 0.028, z + 0.08), 0.05, 0.06)
-
-
-def arm_crimson():
-    """A flanged mace cast in one pour."""
-    at = (0.4, SIDE, -0.44)
-    x, y, z = at
-    parts = haft("Mace", at, CR, wood=CRD) + [kit.block("MaceCore", CR, (x, y, z - 0.02), (x, y, z + 0.25), (0.045, 0.06), (0.03, 0.04), side=(1, 0, 0), c=0.3)]
-    for i, (dx, dy) in enumerate(((-1, 0), (1, 0), (0, -1), (-0.7, -0.7), (0.7, -0.7))):
-        parts.append(kit.block(f"MaceFlange{i}", CR, (x + dx * 0.03, y + dy * 0.05, z + 0.1), (x + dx * 0.12, y + dy * 0.17, z + 0.1), (0.125, 0.016), (0.06, 0.008), side=(0, 0, 1), c=0.2))
-    return parts + [drip("MaceDrip", CR, (x, y, z - 0.66), 0.12, 0.04)]
-
-
-def arm_mithral():
-    """A leaf-bladed sword in a pale scabbard bound with gold wire."""
-    x, y = 0.4, SIDE
-    parts = dagger("Sword", (x, y, -0.4), MI_LEATHER, MI_WIRE, length=0.56, lean=0.09, grip="Leather#5A6A60", guard=0.07)
-    return parts + [leaf("SwordLeaf", MI, (x + 0.01, y - 0.034, -0.44), (x + 0.06, y - 0.03, -0.74), 0.045)] + \
-        [kit.conduit(f"SwordWire{i}", [(x + 0.09 * t - 0.04, y - 0.03, -0.4 - 0.56 * t), (x + 0.09 * t + 0.04, y - 0.03, -0.4 - 0.56 * t - 0.02)], radius=0.008, family=MI_WIRE) for i, t in enumerate((0.62, 0.74))]
-
-
-def arm_adamantine():
-    """A maul: two ground blocks keyed to a haft."""
-    at = (0.4, SIDE, -0.44)
-    x, y, z = at
-    return haft("Maul", at, AD, length=0.66) + [ground("MaulHeadA", (x, y, z + 0.08), (x + 0.19, y, z + 0.08), (0.11, 0.1), 0.8, side=(0, 0, 1)), ground("MaulHeadB", (x, y, z + 0.08), (x - 0.19, y, z + 0.08), (0.11, 0.1), 0.8, side=(0, 0, 1)),
-                                                key("MaulKey", (x, y - 0.102, z + 0.08), 0.075, 0.06)]
-
-
-def arm_silver():
-    """A fluted buckler hung at the hip, a crescent chased on its face."""
-    c = (0.38, SIDE - 0.02, -0.74)
-    parts = [_stretch(dome("Buckler", AG, (0, 0, 0), 0.3, "front", 0.07, 14), at=c, scale=(0.62, 1, 1)), _stretch(dome("BucklerRim", NIELLO, (0, 0, 0), 0.325, "front", 0.02, 14), at=(c[0], c[1] + 0.012, c[2]), scale=(0.62, 1, 1)),
-             kit.crescent("BucklerMoon", MOON, (c[0], c[1] - 0.075, c[2] - 0.04), radius=0.1, width=0.05, depth=0.02, span=112)]
-    return parts + [kit.conduit(f"BucklerStrap{s}", [(c[0] + s * 0.08, FRONT - 0.05, -0.42), (c[0] + s * 0.07, c[1] + 0.02, c[2] + 0.26)], radius=0.014, family=AG_LEATHER) for s in (-1, 1)]
-
-
-def arm_gold():
-    """A sun-headed sceptre mace, gilded over dark steel."""
-    at = (0.4, SIDE, -0.44)
-    x, y, z = at
-    c = (x, y - 0.04, z + 0.1)
-    return haft("Sceptre", at, AU, wood=AUD) + [_stretch(dome("SceptreSun", AU, (0, 0, 0), 0.16, "front", 0.04, 12), at=c, scale=(0.8, 1, 1))] + sunburst("SceptreRay", AU, (c[0], c[1] - 0.01, c[2]), 0.13, 0.27, 12, stretch=0.8) + \
-        kit.rivets("SceptreStone", GEM, [(c[0], c[1] - 0.044, c[2])], 0.055)
-
-
-def arm_obsidian():
-    """A war club edged with knapped glass, hung head down."""
-    x, y = 0.4, SIDE
-    parts = [kit.block("ClubPaddle", "Leather#3A2E28", (x, y, -0.52), (x + 0.03, y, -1.04), (0.08, 0.03), (0.095, 0.03), side=(1, 0, 0), c=0.2),
-             kit.block("ClubGrip", OB_CORD, (x, y, -0.3), (x, y, -0.52), (0.03, 0.03), side=(1, 0, 0), c=0.3), kit.block("ClubPommel", OB_FRAME, (x, y, -0.25), (x, y, -0.3), (0.042, 0.04), side=(1, 0, 0), c=0.3),
-             kit.block("ClubRing", OBL, (x - 0.04, y + 0.01, -0.42), (x + 0.04, y + 0.01, -0.42), (0.022, 0.04), side=(0, 0, 1), c=0.2)]
-    for i in range(4):
-        z = -0.6 - 0.11 * i
-        for s in (-1, 1):
-            cx = x + 0.03 * (i + 0.5) / 4.5
-            parts.append(kit.block(f"ClubTooth{i}{'L' if s < 0 else 'R'}", "Obsidian", (cx + s * 0.08, y, z), (cx + s * 0.155, y, z - 0.02), (0.05, 0.016), (0.034, 0.003), side=(0, 0, 1), c=0.15))
-    return parts
-
-
-def arm_platinum():
-    """An estoc with a lattice basket hilt and a pronged stone in the pommel."""
-    x, y = 0.4, SIDE
-    parts = dagger("Estoc", (x, y, -0.4), PT_LEATHER, PT, length=0.64, lean=0.08, grip=PT_LINING, guard=0.07)
-    for i, (a, b) in enumerate((((-0.06, -0.385), (0.0, -0.25)), ((0.06, -0.385), (0.0, -0.25)), ((-0.06, -0.385), (0.05, -0.3)), ((0.06, -0.385), (-0.05, -0.3)))):
-        parts.append(strip(f"EstocBasket{i}", PT, [(x + a[0], y - 0.04, a[1]), (x + b[0] - 0.02, y - 0.045, b[1])], (0, -1, 0), 0.018, 0.012))
-    return parts + kit.rivets("EstocStone", GEM, [(x - 0.03, y - 0.03, -0.14)], 0.034)
-
-
-# --- Dexterity: one skirmisher's piece per metal (at least half a stud) ---
-def _disc_item(metal):
-    def build(name, at):
-        return [_stretch(dome(name, metal, (0, 0, 0), 0.125, "front", 0.03, 8), at=(at[0], at[1], at[2] - 0.04), scale=(0.62, 1, 1))] + kit.rivets(name + "Boss", "Brass", [(at[0], at[1] - 0.03, at[2] - 0.04)], 0.035)
-    return build
-
-
-def _lozenge_item(metal, shaft):
-    def build(name, at):
-        x, y, z = at
-        return [lozenge(name, metal, (x, y, z - 0.13), 0.055, 0.13, (0, -1, 0), 0.016), kit.block(name + "Shaft", shaft, (x, y, z - 0.02), (x - 0.004, y, z + 0.12), (0.018, 0.014), side=(1, 0, 0), c=0.3)]
-    return build
-
-
-def _bolt(metal):
-    def build(name, at, tall):
-        x, y, z = at
-        return [kit.block(name, WOOD, at, (x, y, z + tall), (0.013, 0.013), side=(1, 0, 0), c=0.3),
-                kit.block(name + "Vane", metal, (x, y, z + tall * 0.3), (x, y, z + tall), (0.034, 0.005), (0.024, 0.005), side=(1, 0, 0), c=0.1)]
-    return build
-
-
-def _arrow(fletch):
-    def build(name, at, tall):
-        x, y, z = at
-        return [kit.block(name, WOOD, at, (x, y, z + tall + 0.04), (0.011, 0.011), side=(1, 0, 0), c=0.3), leaf(name + "Fletch", fletch, (x, y - 0.008, z + 0.03), (x, y - 0.008, z + tall + 0.06), 0.045)]
-    return build
-
-
-def kit_iron():
-    """A bolt case at the hip and a rope with an iron grapple."""
-    x, y, z = -0.36, HIP - 0.04, -0.78
-    hook = [kit.block("GrappleStem", FE, (x, y - 0.07, z + 0.04), (x, y - 0.07, z - 0.2), (0.022, 0.02), side=(1, 0, 0), c=0.2)]
-    for i, dx in enumerate((-1, 1)):
-        hook.append(kit.block(f"GrappleFluke{i}", FE, (x, y - 0.07, z - 0.2), (x + dx * 0.12, y - 0.07, z - 0.04), (0.022, 0.02), (0.005, 0.005), side=(0, 1, 0), c=0.2))
-    return quiver("BoltCase", (0.34, HIP - 0.02, -0.4), FE_LEATHER, FE, _bolt(FE_RIVET), lean=0.08, length=0.5) + rope_coil("Rope", (x, y, z + 0.06)) + hook
-
-
-def kit_coldiron():
-    """Two wedge daggers, one at each hip."""
-    return dagger("WedgeL", (0.38, HIP - 0.02, -0.4), CI_LEATHER, CI, 0.42, 0.07) + dagger("WedgeR", (-0.38, HIP - 0.02, -0.4), CI_LEATHER, CI, 0.42, -0.07) + \
-        chevron("WedgeCutL", (0.4, HIP - 0.05, -0.5), 0.03, 0.035) + chevron("WedgeCutR", (-0.4, HIP - 0.05, -0.5), 0.03, 0.035)
-
-
-def kit_crimson():
-    """A hooked chain coiled at the hip."""
-    x, y, z = 0.36, HIP - 0.03, -0.72
-    wall_ = [(-0.026, -0.026), (0.026, -0.026), (0.026, 0.026), (-0.026, 0.026)]
-    parts = [forge.place(forge.arc(f"Chain{i}", CR if i % 2 == 0 else CRD, 0.2 - 0.03 * i, 0, 360, wall_, 12), at=(x + 0.01 * i, y - 0.026 * i, z - 0.02 * i), rot=(90, 0, 0), scale=(0.62, 1, 1)) for i in range(3)]
-    parts += [kit.block("ChainHook", CR, (x - 0.05, y - 0.08, z - 0.22), (x - 0.08, y - 0.08, z - 0.5), (0.05, 0.016), (0.02, 0.01), side=(1, 0, 0), c=0.2),
-              kit.block("ChainBarb", CR, (x - 0.08, y - 0.08, z - 0.5), (x + 0.03, y - 0.08, z - 0.38), (0.026, 0.012), (0.004, 0.004), side=(0, 1, 0), c=0.2),
-              kit.block("ChainGrip", CR_LEATHER, (x + 0.07, y - 0.08, z + 0.04), (x + 0.085, y - 0.08, z - 0.2), (0.028, 0.026), side=(1, 0, 0), c=0.3), _loop("ChainLoop", x, y, z + 0.2, CR_LEATHER)]
-    return parts
 
 
 def kit_adamantine():
@@ -2501,81 +2293,300 @@ def kit_adamantine():
     return parts + [key("ToolKey", (x, y - 0.066, z), 0.08, 0.06), _loop("ToolLoopA", x - 0.26, y, z + 0.08), _loop("ToolLoopB", x + 0.26, y, z + 0.08)]
 
 
-def kit_silver():
-    """A moon ring: a thrown ring blade hung at the hip."""
-    c = (0.36, HIP - 0.03, -0.74)
-    flat = [(-0.01, -0.055), (0.01, -0.055), (0.004, 0.055), (-0.004, 0.055)]
-    return [forge.place(forge.arc("MoonRing", MOON, 0.3, 0, 360, flat, 20), at=c, rot=(90, 0, 0), scale=(0.62, 1, 1)),
-            forge.place(forge.arc("MoonRingGrip", AG_LEATHER, 0.3, 150, 210, [(-0.018, -0.065), (0.018, -0.065), (0.018, 0.065), (-0.018, 0.065)], 6), at=c, rot=(90, 0, 0), scale=(0.62, 1, 1)),
-            kit.crescent("MoonRingMark", NIELLO, (c[0], c[1] - 0.03, c[2] - 0.34), radius=0.05, width=0.03, depth=0.012, span=112), _loop("MoonRingLoop", c[0], c[1], c[2] + 0.3, AG_LEATHER)]
+def _extent(parts, axis, sign=1, where=None, default=0.0):
+    """The furthest a piece's parts reach along an axis (sign +1 or -1), over the vertices `where` accepts."""
+    best = None
+    for obj in parts:
+        basis = obj.matrix_basis
+        for v in obj.data.vertices:
+            p = basis @ v.co
+            if (where is None or where(p)) and (best is None or p[axis] * sign > best):
+                best = p[axis] * sign
+    return default if best is None else best * sign
 
 
-WARGEAR = {
-    "Copper": {"Str": {"Torso": lambda: arm_copper() + belt_pouch("Pouch", (-0.38, HIP, -0.46), LEATHER, CU) + trophies("Tooth", BONE, (-0.2, -0.1, 0.0, 0.1)) + canteen("Flask", (-0.14, HIP - 0.02, -0.78), DARK, "Brass", 0.17),
-                       "Helm": lambda: favour(CU_CLOTH, "Brass")},
-               "Dex": {"Torso": lambda: bandolier("Bandolier", STRAPS, 4, _disc_item(CU)) + dagger("Knife", (0.38, HIP, -0.42), DARK, "Brass", 0.36, 0.06) + rope_coil("Rope", (-0.1, HIP - 0.02, -0.74)),
-                       "Greave": lambda: boot_knife("Brass"), "Bracer": lambda: wrist_wrap(CU_CLOTH, "Brass")}},
-    "Iron": {"Str": {"Torso": lambda: arm_iron() + belt_pouch("Pouch", (-0.4, HIP, -0.46), FE_LEATHER, FE) + keyring((-0.16, HIP, -0.52), FE) + bedroll(FE_CLOTH, FE),
-                     "Helm": lambda: favour(FE_CLOTH, FE_RIVET)},
-             "Dex": {"Torso": lambda: kit_iron() + belt_pouch("Pouch", (0.02, HIP, -0.46), FE_LEATHER, FE), "Greave": lambda: boot_knife(FE, FE_LEATHER), "Bracer": lambda: wrist_wrap(FE_CLOTH, FE_RIVET, False)}},
-    "Steel": {"Str": {"Torso": lambda: arm_steel() + belt_pouch("Pouch", (-0.4, HIP, -0.46), ST_LEATHER, STG) + scroll((-0.14, HIP, -0.62), STG) + dagger("Misericorde", (-0.26, HIP, -0.72), ST_LEATHER, STG, 0.3, -0.03),
-                      "Helm": lambda: favour(ST_CLOTH, STG)},
-              "Dex": {"Torso": lambda: bandolier("Bandolier", ST_LEATHER, 5, thrown(ST)) + dagger("Parrying", (0.38, HIP, -0.42), ST_LEATHER, STG, 0.44, 0.07, guard=0.08) + belt_pouch("Pouch", (-0.36, HIP, -0.46), ST_LEATHER, STG),
-                      "Greave": lambda: boot_knife(STG, ST_LEATHER), "Bracer": lambda: wrist_wrap(ST_CLOTH, STG)}},
-    "ColdIron": {"Str": {"Torso": lambda: arm_coldiron() + belt_pouch("Pouch", (-0.4, HIP, -0.46), CI_LEATHER, CI) + trophies("Fang", BONE, (-0.22, -0.12, -0.02)) + canteen("Flask", (-0.18, HIP - 0.02, -0.8), CI_LEATHER, CI, 0.17),
-                         "Helm": lambda: favour("Cloth#D8DCE0", CI)},
-                 "Dex": {"Torso": lambda: kit_coldiron() + rope_coil("Rope", (0.0, HIP - 0.02, -0.72), "Cloth#C8CCD0") + belt_pouch("Pouch", (-0.16, HIP, -0.44), CI_LEATHER, CI, 0.09, 0.22),
-                         "Greave": lambda: boot_knife(CI, CI_LEATHER), "Bracer": lambda: wrist_wrap("Cloth#D8DCE0", CI)}},
-    "CrimsonSteel": {"Str": {"Torso": lambda: arm_crimson() + belt_pouch("Pouch", (-0.4, HIP, -0.46), CR_LEATHER, CR) + charms("Drop", CR, (-0.2, -0.08), "drop") + bottle("Vial", (-0.14, HIP, -0.76), 0.13, CR),
-                             "Helm": lambda: favour(MOURN_CR, CR)},
-                     "Dex": {"Torso": lambda: kit_crimson() + bandolier("Bandolier", CR_LEATHER, 4, thrown(CR, CR_LEATHER)) + bottle("Venom", (-0.36, HIP, -0.64), 0.13, CR),
-                             "Greave": lambda: boot_knife(CR, CR_LEATHER), "Bracer": lambda: wrist_wrap(CR_CLOTH, CR)}},
-    "Mithral": {"Str": {"Torso": lambda: arm_mithral() + belt_pouch("Pouch", (-0.4, HIP, -0.46), MI_LEATHER, MI_WIRE) + charms("Leaf", MI, (-0.2, -0.06), "leaf") + canteen("Flask", (-0.14, HIP - 0.02, -0.82), MI_LEATHER, MI_WIRE, 0.16),
-                        "Helm": lambda: favour(MI_CLOTH, MI_WIRE)},
-                "Dex": {"Torso": lambda: quiver("Quiver", (0.34, HIP - 0.02, -0.4), MI_LEATHER, MI_WIRE, _arrow("Cloth#E4E0D8")) + dagger("Leafknife", (-0.36, HIP, -0.42), MI_LEATHER, MI_WIRE, 0.36, -0.06) + rope_coil("Rope", (-0.04, HIP - 0.02, -0.74), "Cloth#C8D8D0"),
-                        "Greave": lambda: boot_knife(MI_WIRE, MI_LEATHER), "Bracer": lambda: wrist_wrap(MI_CLOTH, MI_WIRE)}},
-    "Adamantine": {"Str": {"Torso": lambda: arm_adamantine() + belt_pouch("Pouch", (-0.4, HIP, -0.46), AD_LEATHER, ADK) + keyring((-0.18, HIP, -0.52), ADK) + bedroll(AD_CLOTH, ADK),
-                           "Helm": lambda: favour(AD_CLOTH, ADK)},
-                   "Dex": {"Torso": lambda: kit_adamantine() + dagger("Knife", (0.42, HIP, -0.42), AD_LEATHER, ADK, 0.36, 0.05) + belt_pouch("Pouch", (-0.42, HIP, -0.44), AD_LEATHER, ADK, 0.09, 0.22),
-                           "Greave": lambda: boot_knife(ADK, AD_LEATHER), "Bracer": lambda: wrist_wrap(AD_CLOTH, ADK, False)}},
-    "Silver": {"Str": {"Torso": lambda: arm_silver() + belt_pouch("Pouch", (-0.4, HIP, -0.46), AG_LEATHER, AG) + charms("Moon", MOON, (-0.2, -0.06)) + dagger("Stiletto", (-0.26, HIP, -0.7), AG_LEATHER, AG, 0.3, -0.03),
-                       "Helm": lambda: favour("Cloth#C8CCD0", AG)},
-               "Dex": {"Torso": lambda: kit_silver() + bandolier("Bandolier", AG_LEATHER, 4, thrown(MOON, AG_LEATHER)) + belt_pouch("Pouch", (-0.36, HIP, -0.46), AG_LEATHER, AG),
-                       "Greave": lambda: boot_knife(AG, AG_LEATHER), "Bracer": lambda: wrist_wrap("Cloth#C8CCD0", AG)}},
-    "Gold": {"Str": {"Torso": lambda: arm_gold() + belt_pouch("Purse", (-0.4, HIP, -0.46), AU_LEATHER, AU) + scroll((-0.14, HIP, -0.62), AU) + bell("Bell", (-0.26, HIP, -0.78), AU),
-                     "Helm": lambda: favour(AU_CLOTH, AU)},
-             "Dex": {"Torso": lambda: bandolier("Bandolier", AU_LEATHER, 5, _lozenge_item(AU, AUD)) + dagger("Poniard", (0.38, HIP, -0.42), AU_LEATHER, AU, 0.42, 0.07, AUD) + belt_pouch("Purse", (-0.36, HIP, -0.46), AU_LEATHER, AU),
-                     "Greave": lambda: boot_knife(AU, "Leather#3A3430"), "Bracer": lambda: wrist_wrap(AU_CLOTH, AU)}},
-    "Obsidian": {"Str": {"Torso": lambda: arm_obsidian() + belt_pouch("Pouch", (-0.4, HIP, -0.46), OB_LEATHER, OB_FRAME) + trophies("Shard", "Obsidian", (-0.22, -0.12, -0.02, 0.08), cord=OB_CORD) + bottle("Vial", (-0.2, HIP, -0.8), 0.125, OB_FRAME),
-                         "Helm": lambda: favour(OB_LINING, OB_FRAME)},
-                 "Dex": {"Torso": lambda: bandolier("Bandolier", OBL, 5, thrown("Obsidian", OB_CORD, (0.03, 0.22))) + dagger("Glassknife", (0.38, HIP, -0.42), OBL, OB_FRAME, 0.4, 0.06, OB_CORD) + rope_coil("Cord", (-0.34, HIP - 0.02, -0.7), OB_CORD, 0.11),
-                         "Greave": lambda: boot_knife(OB_FRAME, OBL), "Bracer": lambda: wrist_wrap(OB_LINING, OB_FRAME)}},
-    "Platinum": {"Str": {"Torso": lambda: arm_platinum() + belt_pouch("Purse", (-0.4, HIP, -0.46), PT_LEATHER, PT) + charms("Lozenge", PT, (-0.2, -0.06), "lozenge") + bottle("Scent", (-0.14, HIP, -0.8), 0.125, PT),
-                         "Helm": lambda: favour(PT_PALE, PT)},
-                 "Dex": {"Torso": lambda: bandolier("Bandolier", PT_LEATHER, 5, _lozenge_item(PT, PT_LINING)) + dagger("Stiletto", (0.38, HIP, -0.42), PT_LEATHER, PT, 0.44, 0.06, PT_LINING) + bottle("Scent", (-0.36, HIP, -0.64), 0.125, PT),
-                         "Greave": lambda: boot_knife(PT, PT_LEATHER), "Bracer": lambda: wrist_wrap(PT_PALE, PT)}},
+def _chest_front(parts):
+    return min(_extent(parts, 1, -1, lambda p: abs(p.x) < 0.42 and -0.4 < p.z < 0.45, FRONT), FRONT) - 0.014
+
+
+def _back_face(parts):
+    return max(_extent(parts, 1, 1, lambda p: abs(p.x) < 0.4 and -0.45 < p.z < 0.45, BACK), BACK) + 0.014
+
+
+def token(name, family, shape, at, out=(0, -1, 0)):
+    """One motif piece a quarter stud across, lying on a face: an oath token, a thrown piece."""
+    x, y, z = at
+    if shape == "disc":
+        return [_stretch(dome(name, family, (0, 0, 0), 0.1, "front" if out[1] < 0 else "back", 0.03, 8), at=at, scale=(0.8, 1, 1))]
+    if shape == "square":
+        return [_stretch(dome(name, family, (0, 0, 0), 0.11, "front" if out[1] < 0 else "back", 0.03, 4), at=at, scale=(0.8, 1, 1))]
+    if shape == "leaf":
+        return [leaf(name, family, (x, y, z + 0.12), (x, y, z - 0.16), 0.1)]
+    if shape == "drop":
+        return [drip(name, family, (x, y, z + 0.1), 0.24, 0.08, out)]
+    if shape == "key":
+        return [key(name, (x, y, z), 0.085, 0.06, out, upright=True)]
+    if shape == "wedge":
+        return [kit.block(name, family, (x, y, z + 0.1), (x, y, z - 0.14), (0.07, 0.016), (0.012, 0.01), side=(1, 0, 0), c=0.2)]
+    return [lozenge(name, family, at, 0.065, 0.12, out, 0.018)]
+
+
+def baldric(leather, family, shape, y_front, y_back, tokens=(0.32, 0.52)):
+    """A broad strap from the right shoulder to the left hip, where the side weapon hangs, with oath tokens on it."""
+    a, b = (-0.4, y_front, 0.46), (0.42, y_front, -0.38)
+    parts = [strap("Baldric", leather, a, b, 0.11), strap("BaldricBack", leather, (-0.4, y_back, 0.46), (0.42, y_back, -0.38), 0.11),
+             kit.block("BaldricBuckle", family, (0.08, y_front - 0.014, -0.04), (0.14, y_front - 0.014, -0.1), (0.07, 0.012), side=(0.7, 0, 0.7), c=0.2)]
+    for i, t in enumerate(tokens):
+        parts += token(f"Oath{i}", family, shape, (a[0] + (b[0] - a[0]) * t - 0.02, y_front - 0.02, a[2] + (b[2] - a[2]) * t - 0.08))
+    return parts
+
+
+def half_cloak(parts, cloth, trim, low=-0.95, a0=15, a1=205, knots=None):
+    """A cloak worn over one shoulder: it clears whatever the shoulder already wears and hangs outside the arm."""
+    r = max(_extent(parts, 0, 1, lambda p: -0.2 < p.z < 0.5, H), math.hypot(H, H) - 0.04) + 0.03
+    top = max(_extent(parts, 2, 1, None, 0.6), 0.58) + 0.03
+    wall_ = [(top, -r * 0.55), (top - 0.05, -0.1), (top - 0.3, 0.0), (low, 0.08), (low, 0.06), (top - 0.3, -0.02), (top - 0.07, -0.12)]
+    made = [forge.arc("SoftCloak", cloth, r, a0, a1, wall_, 12),
+            forge.arc("SoftCloakHem", trim, r, a0, a1, [(low + 0.07, 0.088), (low + 0.02, 0.092), (low + 0.02, 0.07), (low + 0.07, 0.07)], 12),
+            forge.arc("SoftCloakRoll", cloth, r, a0, a1, [(top - 0.02, -0.14), (top + 0.04, -0.1), (top + 0.02, 0.0), (top - 0.1, 0.03), (top - 0.14, -0.04)], 12)]
+    a = math.radians(a0 + 14)
+    made.append(dome("CloakBrooch", trim, (math.sin(a) * (r + 0.02), -math.cos(a) * (r + 0.02), top - 0.2), 0.1, a0 + 14, 0.04, 8))
+    for i, (deg, z) in enumerate(knots or ()):  # things knotted into the cloak (Obsidian's shards)
+        k = math.radians(deg)
+        made.append(kit.block(f"CloakKnot{i}", "Obsidian", (math.sin(k) * (r + 0.07), -math.cos(k) * (r + 0.07), z), (math.sin(k) * (r + 0.1), -math.cos(k) * (r + 0.1), z - 0.24), (0.06, 0.014), (0.01, 0.006), side=(math.cos(k), math.sin(k), 0), c=0.2))
+    return made
+
+
+def badge(parts, family, shape, trim=None):
+    """The motif plate on the weapon-arm shoulder, facing out: about a third of a stud."""
+    x = _extent(parts, 0, 1, lambda p: 0.0 < p.z < 0.45 and abs(p.y) < 0.3, H) + 0.012
+    out = (1, 0, 0)
+    if shape == "disc":
+        return [dome("Badge", family, (x, 0, 0.22), 0.2, "out", 0.05, 10)] + kit.rivets("BadgeBoss", trim or family, [(x + 0.05, 0, 0.22)], 0.05, "out")
+    if shape == "square":
+        return [dome("Badge", family, (x, 0, 0.22), 0.22, "out", 0.04, 4)] + kit.rivets("BadgeBoss", trim or family, [(x + 0.04, 0, 0.22)], 0.05, "out")
+    if shape == "leaf":
+        return [leaf("Badge", family, (x + 0.01, 0, 0.5), (x + 0.02, 0, -0.08), 0.17, side=(0, 1, 0))]
+    if shape == "drop":
+        return [drip("Badge", family, (x, 0, 0.46), 0.42, 0.12, out)]
+    if shape == "key":
+        return [ground("BadgeBlock", (x - 0.02, 0, 0.22), (x + 0.05, 0, 0.22), (0.2, 0.18), 0.8, side=(0, 1, 0)), key("Badge", (x + 0.052, 0, 0.22), 0.13, 0.08, out, upright=True)]
+    if shape == "wedge":
+        return [kit.block("Badge", family, (x, 0, 0.44), (x + 0.02, 0, 0.0), (0.2, 0.03), (0.03, 0.012), side=(0, 1, 0), c=0.15)] + chevron("BadgeCut", (x + 0.036, 0, 0.36), 0.1, 0.1, out)
+    if shape == "sun":
+        return [dome("Badge", family, (x, 0, 0.26), 0.13, "out", 0.05, 10)] + sunburst("BadgeRay", family, (x + 0.01, 0, 0.26), 0.11, 0.34, 12, "out")
+    if shape == "moon":
+        return [dome("Badge", family, (x, 0, 0.22), 0.2, "out", 0.05, 12), dome("BadgeDark", NIELLO, (x + 0.03, 0.07, 0.26), 0.14, "out", 0.03, 10)]
+    return [lozenge("Badge", family, (x, 0, 0.22), 0.17, 0.25, out, 0.03)] + ([lozenge("BadgeInner", trim, (x + 0.02, 0, 0.22), 0.08, 0.12, out, 0.02)] if trim else [])
+
+
+# --- the slung shield, one per metal, in the metal's craft: at least a stud across ---
+def _round_shield(family, y, r=0.38, height=0.1, name="Shield"):
+    return _stretch(dome(name, family, (0, 0, 0), r, "back", height, 16), at=(0, y, 0.0), scale=(0.8, 1, 1))
+
+
+def _board(family, y, half_w=0.27, top=0.42, bottom=-0.44, thick=0.035, taper=1.0, name="Shield"):
+    return kit.block(name, family, (0, y + thick, top), (0, y + thick, bottom), (half_w, thick), (half_w * taper, thick), side=(1, 0, 0), c=0.12)
+
+
+def _heater(family, y, half_w=0.28, name="Shield"):
+    return [kit.block(name, family, (0, y + 0.035, 0.42), (0, y + 0.035, 0.0), (half_w, 0.035), side=(1, 0, 0), c=0.12),
+            kit.block(name + "Point", family, (0, y + 0.035, 0.0), (0, y + 0.035, -0.5), (half_w, 0.035), (0.03, 0.03), side=(1, 0, 0), c=0.12)]
+
+
+def shield(metal, y):
+    """The shield slung on the back of a metal's Strength set."""
+    f = y + 0.075  # its face
+    if metal == "Copper":
+        return [_round_shield(CU, y), _stretch(dome("ShieldRim", "Brass", (0, 0, 0), 0.41, "back", 0.03, 16), at=(0, y - 0.004, 0), scale=(0.8, 1, 1)), _stretch(dome("ShieldBoss", "Brass", (0, 0, 0), 0.12, "back", 0.08, 10), at=(0, y + 0.09, 0), scale=(0.8, 1, 1))] + \
+            kit.rivets("ShieldStud", "Brass", [(math.cos(i * math.pi / 4) * 0.24, y + 0.05, math.sin(i * math.pi / 4) * 0.3) for i in range(8)], 0.035, "back")
+    if metal == "Iron":
+        return [_board(WOOD, y)] + [kit.block(f"ShieldBand{i}", FE, (-0.28, f, z), (0.28, f, z), (0.05, 0.012), side=(0, 0, 1), c=0.1) for i, z in enumerate((0.3, 0.0, -0.32))] + \
+            square_rivets("ShieldRivet", [(x, f + 0.012, z) for z in (0.3, 0.0, -0.32) for x in (-0.2, 0.0, 0.2)], "back", 0.034) + [dome("ShieldBoss", FE, (0, f + 0.01, 0.0), 0.1, "back", 0.07, 8)]
+    if metal == "Steel":
+        return _heater(ST, y) + [kit.block("ShieldKeel", ST, (0, f + 0.01, 0.4), (0, f + 0.01, -0.46), (0.035, 0.03), (0.01, 0.01), side=(1, 0, 0), c=0.3),
+                                 kit.block("ShieldChief", STG, (-0.28, f, 0.36), (0.28, f, 0.36), (0.04, 0.01), side=(0, 0, 1), c=0.1)] + kit.rivets("ShieldStone", GEM, [(0, f + 0.04, 0.16)], 0.05, "back")
+    if metal == "ColdIron":
+        return [_board(CI, y, 0.26, 0.44, -0.48, 0.04, 0.8)] + chevron("ShieldCutA", (0, f + 0.012, 0.22), 0.16, 0.14, (0, 1, 0)) + chevron("ShieldCutB", (0, f + 0.012, -0.08), 0.13, 0.12, (0, 1, 0)) + \
+            staple("ShieldStaple", (0, f + 0.01, 0.38), 0.1, (0, 1, 0))
+    if metal == "CrimsonSteel":
+        return _heater(CRD, y, 0.25) + [kit.block(f"ShieldRib{i}", CR, (x, f, 0.4), (x * 0.2, f, -0.44 + abs(x) * 0.6), (0.026, 0.022), (0.012, 0.012), side=(1, 0, 0), c=0.3) for i, x in enumerate((-0.18, -0.06, 0.06, 0.18))] + \
+            [kit.block("ShieldBar", CR, (-0.25, f, 0.4), (0.25, f, 0.4), (0.03, 0.022), side=(0, 0, 1), c=0.3)]
+    if metal == "Mithral":
+        return [leaf("Shield", MI, (0, y + 0.03, 0.46), (0, y + 0.03, -0.56), 0.26), kit.conduit("ShieldRib", [(0, y + 0.085, 0.42), (0, y + 0.07, -0.5)], radius=0.016, family=MI_WIRE)] + \
+            [kit.conduit(f"ShieldVein{i}", [(0, y + 0.08, z), (s * 0.2, y + 0.06, z + 0.14)], radius=0.01, family=MI_WIRE) for i, (s, z) in enumerate(((-1, 0.1), (1, 0.1), (-1, -0.12), (1, -0.12)))]
+    if metal == "Adamantine":
+        return [_board(AD, y, 0.28, 0.42, -0.46, 0.045), ground("ShieldBlock", (0, f + 0.01, 0.0), (0, f + 0.09, 0.0), (0.12, 0.16), 0.75, side=(1, 0, 0)), key("ShieldKeyA", (0, f + 0.022, 0.3), 0.1, 0.07, (0, 1, 0)), key("ShieldKeyB", (0, f + 0.022, -0.3), 0.1, 0.07, (0, 1, 0))]
+    if metal == "Silver":
+        return [_round_shield(AG, y, 0.38, 0.09), _stretch(dome("ShieldRim", NIELLO, (0, 0, 0), 0.41, "back", 0.03, 16), at=(0, y - 0.004, 0), scale=(0.8, 1, 1)),
+                kit.crescent("ShieldMoon", MOON, (0, y + 0.1, -0.06), radius=0.17, width=0.08, depth=0.03, span=112)]
+    if metal == "Gold":
+        return [_round_shield(AUD, y, 0.38, 0.07), _stretch(dome("ShieldSun", AU, (0, 0, 0), 0.13, "back", 0.07, 12), at=(0, y + 0.07, 0), scale=(0.8, 1, 1))] + sunburst("ShieldRay", AU, (0, y + 0.07, 0), 0.12, 0.34, 16, stretch=0.8) + \
+            [_stretch(dome("ShieldRim", AU, (0, 0, 0), 0.41, "back", 0.03, 16), at=(0, y - 0.004, 0), scale=(0.8, 1, 1))]
+    if metal == "Obsidian":
+        return [_board(OB_FRAME, y, 0.28, 0.42, -0.44)] + [t for i, (z, n, shift) in enumerate(((0.38, 4, 0.0), (0.12, 4, 0.5), (-0.14, 4, 0.0))) for t in kit.tiles_flat(f"ShieldTile{i}_", "Obsidian", z, 0.3, n, 0.26, f, "x", 1, shift, 0.022)]
+    parts = [_round_shield(PT_LINING, y, 0.36, 0.06), _stretch(dome("ShieldRim", PT, (0, 0, 0), 0.39, "back", 0.03, 16), at=(0, y - 0.004, 0), scale=(0.8, 1, 1))]
+    for i, (a, b) in enumerate((((-0.26, 0.0), (0.0, 0.34)), ((0.0, 0.34), (0.26, 0.0)), ((0.26, 0.0), (0.0, -0.34)), ((0.0, -0.34), (-0.26, 0.0)), ((-0.13, 0.17), (0.13, -0.17)), ((0.13, 0.17), (-0.13, -0.17)))):
+        parts.append(strip(f"ShieldLattice{i}", PT, [(a[0], y + 0.06, a[1]), (b[0], y + 0.06, b[1])], (0, 1, 0), 0.03, 0.016))
+    return parts + kit.rivets("ShieldStone", GEM, [(0, y + 0.075, 0.0)], 0.05, "back")
+
+
+# --- the skirmisher's kit ---
+def scarf(cloth, trim=None):
+    """A scarf wound at the neck, one end left trailing down the chest."""
+    parts = [forge.place(forge.lathe("SoftScarf", cloth, [(0.2, 0.0), (0.37, 0.01), (0.42, 0.06), (0.36, 0.11), (0.22, 0.1)], 12), at=(0, 0, 0.45), scale=(0.74, 1.2, 1)),
+             kit.block("SoftScarfEnd", cloth, (0.2, FRONT - 0.04, 0.5), (0.27, FRONT - 0.07, -0.02), (0.075, 0.012), (0.06, 0.008), side=(1, 0, 0), c=0.1),
+             kit.block("SoftScarfEndB", cloth, (0.24, BACK + 0.04, 0.5), (0.3, BACK + 0.07, 0.12), (0.07, 0.012), (0.055, 0.008), side=(1, 0, 0), c=0.1)]
+    if trim:
+        parts.append(kit.block("ScarfHem", trim, (0.268, FRONT - 0.072, 0.02), (0.272, FRONT - 0.074, -0.03), (0.062, 0.012), side=(1, 0, 0), c=0.1))
+    return parts
+
+
+def satchel(y, leather, metal):
+    """A satchel worn low on the back."""
+    x, z = -0.1, -0.2
+    return [kit.block("Satchel", leather, (x, y + 0.07, z + 0.16), (x, y + 0.07, z - 0.16), (0.2, 0.07), (0.19, 0.065), side=(1, 0, 0), c=0.2),
+            kit.block("SatchelFlap", leather, (x, y + 0.1, z + 0.17), (x, y + 0.104, z - 0.04), (0.205, 0.05), (0.18, 0.046), side=(1, 0, 0), c=0.2),
+            kit.block("SatchelStrap", STRAPS, (x - 0.1, y + 0.15, z + 0.0), (x - 0.1, y + 0.152, z - 0.12), (0.025, 0.008), side=(1, 0, 0), c=0.1),
+            kit.block("SatchelStrapB", STRAPS, (x + 0.1, y + 0.15, z + 0.0), (x + 0.1, y + 0.152, z - 0.12), (0.025, 0.008), side=(1, 0, 0), c=0.1)] + \
+        kit.rivets("SatchelBuckle", metal, [(x - 0.1, y + 0.16, z - 0.1), (x + 0.1, y + 0.16, z - 0.1)], 0.04, "back")
+
+
+def back_rope(y, family="Cloth#B8A07C", hook=None):
+    """A coiled rope worn low on the back, with a grapple of the metal if `hook` is given."""
+    x, z, r = 0.0, -0.16, 0.24
+    wall_ = [(-0.035, -0.035), (0.035, -0.035), (0.035, 0.035), (-0.035, 0.035)]
+    parts = [forge.place(forge.arc(f"BackRope{i}", family, r - 0.045 * i, 0, 360, wall_, 14), at=(x, y + 0.04 + 0.04 * i, z), rot=(90, 0, 0), scale=(0.8, 1, 1)) for i in range(3)]
+    parts.append(kit.block("BackRopeTie", STRAPS, (x, y + 0.1, z + r * 1.0), (x, y + 0.1, z + r * 0.45), (0.035, 0.09), side=(1, 0, 0), c=0.2))
+    if hook:
+        parts.append(kit.block("GrappleStem", hook, (x, y + 0.13, z - 0.05), (x, y + 0.13, z - 0.42), (0.026, 0.024), side=(1, 0, 0), c=0.2))
+        for i, dx in enumerate((-1, 1)):
+            parts.append(kit.block(f"GrappleFluke{i}", hook, (x, y + 0.13, z - 0.42), (x + dx * 0.15, y + 0.13, z - 0.22), (0.026, 0.024), (0.006, 0.006), side=(0, 1, 0), c=0.2))
+    return parts
+
+
+# metal: its family, trim, leather, half-cloak cloth, motif (token and shoulder plate), and what the
+# Dexterity cut wears low on the back ("rope", "hook" = rope with a grapple, "satchel").
+GEAR = {
+    "Copper": dict(fam=CU, trim="Brass", leather=LEATHER, cloak="Cloth#A8885C", motif="disc", back="rope"),
+    "Iron": dict(fam=FE, trim=FE_RIVET, leather=FE_LEATHER, cloak=FE_CLOTH, motif="square", back="hook"),
+    "Steel": dict(fam=ST, trim=STG, leather=ST_LEATHER, cloak=ST_CLOTH, motif="lozenge", back="satchel"),
+    "ColdIron": dict(fam=CI, trim=CI, leather=CI_LEATHER, cloak="Cloth#D8DCE0", motif="wedge", back="hook"),
+    "CrimsonSteel": dict(fam=CR, trim=CR, leather=CR_LEATHER, cloak=CR_CLOTH, motif="drop", back="satchel"),
+    "Mithral": dict(fam=MI, trim=MI_WIRE, leather=MI_LEATHER, cloak="Cloth#C8D8D0", motif="leaf", back="rope"),
+    "Adamantine": dict(fam=AD, trim=ADK, leather=AD_LEATHER, cloak=AD_CLOTH, motif="key", back="hook"),
+    "Silver": dict(fam=AG, trim=MOON, leather=AG_LEATHER, cloak="Cloth#C8CCD0", motif="moon", back="satchel"),
+    "Gold": dict(fam=AU, trim=AU, leather=AU_LEATHER, cloak=AU_CLOTH, motif="sun", back="satchel"),
+    "Obsidian": dict(fam="Obsidian", trim=OB_FRAME, leather=OB_CORD, cloak="Cloth#6A5A4A", motif="lozenge", back="rope"),
+    "Platinum": dict(fam=PT, trim=PT, leather="Leather#D8D0C0", cloak=PT_LINING, motif="lozenge", back="satchel"),
 }
+_TOKEN = {"moon": "disc", "sun": "disc"}
 
 
-def wargear(metal, cut, piece):
-    """The side weapon and kit a metal's Strength ("Str") or Dexterity ("Dex") piece carries, or nothing."""
-    build = WARGEAR.get(metal, {}).get(cut, {}).get(piece)
-    return build() if build else []
+def _lore(metal, g, side):
+    """A metal's keepsakes at the belt, in its own motif: side -1 = the wearer's right hip, +1 = the left."""
+    x = lambda v: side * v  # noqa: E731
+    fam, trim = g["fam"], g["trim"]
+    if metal == "Copper":
+        return bell("Bell", (x(0.3), HIP, -0.68), CU) + hourglass((x(0.44), HIP, -0.7), "Brass") + trophies("Tooth", BONE, (x(0.1) - 0.05, x(0.1) + 0.05))
+    if metal == "Iron":
+        return keyring((x(0.4), HIP, -0.52), FE) + seals("Oath", FE, (x(0.2) - 0.07, x(0.2) + 0.07))
+    if metal == "Steel":
+        return scroll((x(0.36), HIP, -0.62), STG) + seals("Oath", STG, (x(0.14) - 0.07, x(0.14) + 0.07), length=0.44)
+    if metal == "ColdIron":
+        return canteen("Flask", (x(0.36), HIP - 0.02, -0.78), CI_LEATHER, CI, 0.17) + trophies("Fang", BONE, (x(0.12) - 0.1, x(0.12), x(0.12) + 0.1))
+    if metal == "CrimsonSteel":
+        return bottle("Vial", (x(0.4), HIP, -0.66), 0.15, CR) + charms("Drop", CR, (x(0.2) - 0.07, x(0.2) + 0.07), "drop")
+    if metal == "Mithral":
+        return charms("Leaf", MI, (x(0.4) - 0.07, x(0.4) + 0.07), "leaf") + canteen("Flask", (x(0.16), HIP - 0.02, -0.8), MI_LEATHER, MI_WIRE, 0.16)
+    if metal == "Adamantine":
+        return keyring((x(0.4), HIP, -0.52), ADK) + seals("Oath", ADK, (x(0.2) - 0.07, x(0.2) + 0.07), length=0.44)
+    if metal == "Silver":
+        return charms("Moon", MOON, (x(0.42) - 0.07, x(0.42) + 0.07)) + scroll((x(0.18), HIP, -0.62), AG)
+    if metal == "Gold":
+        return bell("Bell", (x(0.42), HIP, -0.7), AU) + seals("Oath", AU, (x(0.2) - 0.07, x(0.2) + 0.07), length=0.44)
+    if metal == "Obsidian":
+        return bottle("Vial", (x(0.42), HIP, -0.66), 0.14, OB_FRAME) + trophies("Fang", BONE, (x(0.16) - 0.1, x(0.16), x(0.16) + 0.1), cord=OB_CORD)
+    return bottle("Scent", (x(0.42), HIP, -0.68), 0.14, PT) + charms("Lozenge", PT, (x(0.2) - 0.07, x(0.2) + 0.07), "lozenge")
+
+
+def leg_wrap(cloth, family, shape):
+    """A cloth binding below the knee with a keepsake of the metal tied in."""
+    return [band("LegWrapA", cloth, 0.3, H + 0.024, 0.09), band("LegWrapB", cloth, 0.16, H + 0.022, 0.06)] + token("LegCharm", family, shape, (0.0, -(H + 0.05), 0.16))
+
+
+def bandolier_kit(leather, family, shape, y):
+    """A broad strap across the chest carrying three pouches and two tokens of the metal: no blades."""
+    a, b = (-0.38, y, 0.44), (0.4, y, -0.36)
+    at = lambda t, lift=0.0: (a[0] + (b[0] - a[0]) * t, y - 0.03, a[2] + (b[2] - a[2]) * t + lift)  # noqa: E731
+    parts = [strap("Bandolier", leather, a, b, 0.14), strap("BandolierBack", leather, (-0.38, BACK + 0.02, 0.44), (0.4, BACK + 0.02, -0.36), 0.14)]
+    for i, t in enumerate((0.22, 0.5, 0.78)):
+        px, py, pz = at(t, 0.06)
+        parts += [kit.block(f"Pocket{i}", leather, (px, py - 0.03, pz), (px + 0.02, py - 0.03, pz - 0.2), (0.075, 0.045), (0.07, 0.04), side=(1, 0, 0), c=0.25),
+                  kit.block(f"PocketFlap{i}", leather, (px, py - 0.045, pz + 0.012), (px + 0.01, py - 0.05, pz - 0.1), (0.08, 0.045), (0.065, 0.04), side=(1, 0, 0), c=0.25)] + \
+            kit.rivets(f"PocketStud{i}", family, [(px + 0.008, py - 0.096, pz - 0.07)], 0.036)
+    for i, t in enumerate((0.36, 0.64)):
+        parts += token(f"Keepsake{i}", family, shape, at(t, -0.06))
+    return parts
+
+
+def wargear(metal, cut, piece, parts):
+    """The lore a metal's Strength ("Str") or Dexterity ("Dex") piece wears over its plates: honours, keepsakes
+    and cloth, never weapons (the owner's ruling). `parts` are the plates, so the gear can clear them."""
+    g = GEAR.get(metal)
+    if not g:
+        return []
+    shape = _TOKEN.get(g["motif"], g["motif"])
+    if cut == "Str":
+        if piece == "Torso":
+            front, back = _chest_front(parts), _back_face(parts)
+            belt = belt_pouch("Pouch", (-0.4, HIP, -0.46), g["leather"], g["trim"]) + _lore(metal, g, 1) + (arm_copper() if metal == "Copper" else [])
+            clear = min(_extent(parts, 1, -1, lambda p: abs(p.x) < 0.48 and -0.7 < p.z < -0.36, FRONT) - (FRONT - 0.05), 0.0)
+            made = shield(metal, back + 0.03) + baldric(g["leather"], g["trim"], shape, front, back) + [moved(obj, (0, clear, 0)) for obj in belt]
+            if metal in ("Gold", "Platinum", "Silver", "Steel"):  # a chain of office
+                made += [moved(obj, (0, min(front - (FRONT - 0.2), 0.0), 0)) for obj in prayer_beads("Collar", g["trim"], shape if shape in ("disc", "lozenge", "leaf", "drop", "key", "wedge") else "disc")]
+            return made
+        if piece == "Pauldron":
+            return badge(parts, g["fam"], g["motif"], g["trim"] if g["trim"] != g["fam"] else None)
+        if piece == "PauldronL":
+            return half_cloak(parts, g["cloak"], g["trim"], knots=((60, 0.2), (110, -0.2), (160, 0.1)) if metal == "Obsidian" else None)
+        if piece == "Helm":
+            return favour(g["cloak"], g["trim"])
+        return []
+    if piece == "Torso":
+        front, back = _chest_front(parts), _back_face(parts)
+        made = bandolier_kit(g["leather"], g["trim"], shape, front) + scarf(g["cloak"], g["trim"]) + _lore(metal, g, 1)
+        if g["back"] == "rope":
+            made += back_rope(back)
+        elif g["back"] == "hook":
+            made += back_rope(back, hook=g["trim"])
+        else:
+            made += satchel(back, g["leather"], g["trim"])
+        if metal == "Adamantine":
+            made += kit_adamantine()
+        return made
+    if piece == "PauldronL":
+        return half_cloak(parts, g["cloak"], g["trim"], low=-0.3)
+    if piece == "Greave":
+        return leg_wrap(g["cloak"], g["trim"], shape)
+    if piece == "Bracer":
+        return wrist_wrap(g["cloak"], g["trim"])
+    return []
 
 
 # The real cloth each set's chest piece wears (ClothData kinds): (kind, colour).
 DRAPES = {
-    "Copper": [("Cape", "#A8885C")],
-    "Iron": [("BackTabard", "#5A5248")],
-    "Steel": [("Tabard", "#2A3A5A"), ("Cape", "#2A3A5A")],
-    "ColdIron": [("Cape", "#D8DCE0")],
-    "CrimsonSteel": [("Cape", "#3A0E12")],
-    "Mithral": [("Cape", "#C8D8D0")],
+    "Copper": [],
+    "Iron": [],
+    "Steel": [("Tabard", "#2A3A5A")],
+    "ColdIron": [],
+    "CrimsonSteel": [],
+    "Mithral": [],
     "Adamantine": [],
-    "Silver": [("Cape", "#C8CCD0")],
-    "Gold": [("Tabard", "#E8E0C8"), ("Cape", "#A07820")],
-    "Obsidian": [("Cape", "#1A1A20")],
-    "Platinum": [("Cape", "#5A2A4A")],
+    "Silver": [],
+    "Gold": [("Tabard", "#E8E0C8")],
+    "Obsidian": [],
+    "Platinum": [],
 }
 SETS = ["Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine", "Silver", "Gold", "Obsidian", "Platinum"]  # = smithing metal names
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Greave": "LowerLeg", "Boot": "Foot"}
@@ -2587,8 +2598,12 @@ for _style in SETS:
             _spec = SHELLS.get(_style, {})  # deferred call: armour_kit may still be loading
             _builder = (lambda b=_builder, sp=_spec: kit.squared(b, sp.get("square", 3.0), sp.get("taper", 1.0), sp.get("width", 1.0))())
         if _builder:
-            _builder = (lambda b=_builder, m=_style, pc=_piece: b() + wargear(m, "Str", pc))
+            _plain = _builder
+            _builder = (lambda b=_plain, m=_style, pc=_piece: (lambda made: made + wargear(m, "Str", pc, made))(b()))
             ITEMS[_style + _piece], UNIT_OF[_style + _piece] = _builder, _part
+            if _piece == "Pauldron" and _style in GEAR:  # the left shoulder wears the half cloak instead of the motif plate
+                ITEMS[_style + "PauldronL"] = (lambda b=_plain, m=_style: (lambda made: made + wargear(m, "Str", "PauldronL", made))(b()))
+                UNIT_OF[_style + "PauldronL"] = _part
 ITEMS = fitting.wrap(ITEMS, UNIT_OF)
 _VISORS = {"Iron": (-0.1, 24), "ColdIron": (0.3, -78)}
 _VISORS.update({_metal: (brow_of(_metal), -78) for _metal in ("Steel", "CrimsonSteel", "Adamantine", "Silver", "Gold", "Obsidian", "Platinum")})
@@ -2597,5 +2612,5 @@ for _style, (_pivot, _open) in _VISORS.items():
     for _helm in (_style + "Helm",):
         HINGES[_helm] = {"piece": "Visor", "pivot": (0, 0, _pivot), "axis": "X", "open": _open}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
-LEFT_ONLY: list[str] = []
-MIRRORED = [name for name in ITEMS if name.endswith(("Pauldron", "Bracer", "Glove", "Greave"))]
+LEFT_ONLY: list[str] = [name for name in ITEMS if name.endswith("PauldronL")]
+MIRRORED = [name for name in ITEMS if name.endswith(("Bracer", "Glove", "Greave")) or (name.endswith("Pauldron") and name + "L" not in ITEMS)]
