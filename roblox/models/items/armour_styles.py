@@ -113,7 +113,7 @@ def dex_helm(metal):
             parts.append(kit.block(f"Tail{i}", cloth(colour), (0.18 + dx, R + 0.035, -0.1), (0.2 + dx * 1.6, R + 0.05, -0.1 - drop), (0.04, 0.012), (0.03, 0.008), side=(1, 0, 0), c=0.2))
         return parts + motif("Badge", metal, (0, -(R + 0.02), 0.36), 0.7)
     if kind == "burgonet":
-        parts = [kit.helm_shell("Skull", plate, low=0.1), wall("Back", plate, 66, 294, -0.5, 0.12, R, 14), wall("Base", trim, 66, 294, -0.5, -0.44, R + 0.014, 14),
+        parts = [kit.helm_shell("Skull", plate, low=0.1), wall("Back", plate, 66, 294, -0.5, 0.12, R, 24), wall("Base", trim, 66, 294, -0.5, -0.44, R + 0.014, 14),
                  kit.block("RigidPeak", plate, (0, -(R - 0.06), 0.27), (0, -(R + 0.26), 0.21), (0.5, 0.016), (0.3, 0.012), side=(1, 0, 0), c=0.2),
                  kit.hband("Brow", trim, 0.3, R + 0.016, 0.04),
                  rib("Comb", plate, [(0, -0.47, 0.6), (0, -0.2, 0.664), (0, 0.3, 0.664), (0, 0.47, 0.6)], out=(0, 0, 1)),
@@ -121,11 +121,11 @@ def dex_helm(metal):
                  wall("CheekR", plate, 294, 330, -0.46, 0.12, R + 0.012, 5, flare=[1, 1, 1, 1, 0.75, 0.4])]
         return parts
     if kind == "coif":
-        parts = [kit.helm_shell("Coif", "Mail"), wall("Aventail", "Mail", 52, 308, -0.5, 0.0, R + 0.004, 14), wall("Chin", "Mail", -52, 52, -0.5, -0.24, R + 0.004, 10),
+        parts = [kit.helm_shell("Coif", "Mail"), wall("Aventail", "Mail", 52, 308, -0.5, 0.0, R + 0.004, 24), wall("Chin", "Mail", -52, 52, -0.5, -0.24, R + 0.004, 10),
                  kit.hband("Band", plate, 0.24, R + 0.02, 0.09), kit.hband("BandEdge", trim, 0.3, R + 0.026, 0.02), kit.hband("BandEdge2", trim, 0.18, R + 0.026, 0.02)]
         return parts + motif("Badge", metal, (0, -(R + 0.04), 0.24), 0.6)
     cuts = [(-0.38, -0.2, s * (12 + 8 * i) - 1.6, s * (12 + 8 * i) + 1.6) for s in (-1, 1) for i in range(3)]
-    parts = [kit.helm_shell("Coif", cloth(colour)), wall("Drape", cloth(colour), 62, 298, -0.5, 0.0, R + 0.004, 14),
+    parts = [kit.helm_shell("Coif", cloth(colour)), wall("Drape", cloth(colour), 62, 298, -0.5, 0.0, R + 0.004, 24),
              kit.hband("Circlet", trim, 0.26, R + 0.016, 0.035)] + kit.face("Mask", plate, 62, HALF_MASK, 1.3, cuts)
     return parts + motif("Badge", metal, (0, -(R + 0.02), 0.38), 0.6)
 
@@ -199,7 +199,7 @@ def arcane_helm(metal):
     rune-banded hat with a folded crown, an open circlet over a cloth cap, and a veiled circlet."""
     plate, trim, leather, colour, _ = METALS[metal]
     kind = ARCANE_HELM[metal]
-    cap = [kit.helm_shell("Cap", cloth(colour)), wall("Veil", cloth(colour), 66, 294, -0.5, 0.0, R + 0.004, 14)]
+    cap = [kit.helm_shell("Cap", cloth(colour)), wall("Veil", cloth(colour), 66, 294, -0.5, 0.0, R + 0.004, 24)]
     if kind == "mask":
         parts = cap + [kit.hband("Circlet", trim, 0.26, R + 0.036, 0.045)]
         parts += kit.face("Mask", plate + "@Visor", 62, SPELL_MASK, 1.4, [(-0.4, 0.17, -3.4, 3.4)], back=GEM, thick=0.05)

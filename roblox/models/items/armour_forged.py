@@ -151,10 +151,10 @@ FLAT = [(-0.5, F, F), (BROW, F, F)]
 def great_shell(family, trim, a=62, top=0.66, base=True):
     """What every forged helm shares: the flat-topped crown, the back and sides down to a flush
     lower edge at z -0.5 (no lip, no collar), a brow band, a base band round the back."""
-    parts = [kit.helm_shell("Skull", family, top, BROW - 0.06), wall("Back", family, a, 360 - a, -0.5, BROW - 0.04, R, 14),
+    parts = [kit.helm_shell("Skull", family, top, BROW - 0.06), wall("Back", family, a, 360 - a, -0.5, BROW - 0.04, R, 24),
              kit.hband("Brow", trim, BROW, R + 0.036, 0.045)]
     if base:
-        parts.append(wall("Base", trim, a, 360 - a, -0.5, -0.44, R + 0.014, 14))
+        parts.append(wall("Base", trim, a, 360 - a, -0.5, -0.44, R + 0.014, 24))
     return parts
 
 
@@ -598,8 +598,8 @@ def silver_helm():
         t = math.radians(ang)
         x, y = math.sin(t) * (R + 0.004), -math.cos(t) * (R + 0.004)
         parts.append(kit.block(f"Flute{ang}", AG, (x, y, -0.43), (x, y, BROW - 0.05), (0.014, 0.012), side=(math.cos(t), math.sin(t), 0), c=0.4))
-    parts.append(kit.crescent("RigidCrescent", "Gold", (0, -(R + 0.07), 0.4), radius=0.2, width=0.075, depth=0.035))
-    return parts + socket("Gem", "Gold", (0, -(R + 0.05), 0.4), 0.03)
+    parts.append(kit.crescent("RigidCrescent", "Gold", (0, -(R + 0.075), 0.46), radius=0.25, width=0.11, depth=0.04, span=112))
+    return parts + socket("Gem", "Gold", (0, -(R + 0.055), BROW), 0.024)
 
 
 def silver_torso():
@@ -663,8 +663,8 @@ def gold_helm():
         ang = 30 * i
         t = math.radians(ang)
         x, y = math.sin(t) * (R + 0.04), -math.cos(t) * (R + 0.04)
-        tall = 0.15 if ang in (0, 180) else (0.11 if ang % 90 else 0.13)
-        parts.append(kit.block(f"Point{i}", AUD, (x, y, BROW + 0.01), (x * 0.985, y * 0.985, BROW + tall), (0.06, 0.016), (0.003, 0.008), side=(math.cos(t), math.sin(t), 0), c=0.2))
+        tall = 0.24 if ang == 0 else (0.15 if ang % 90 else 0.19)
+        parts.append(kit.block(f"Point{i}", AUD, (x, y, BROW + 0.015), (x * 0.985, y * 0.985, BROW + tall), (0.085, 0.018), (0.004, 0.008), side=(math.cos(t), math.sin(t), 0), c=0.2))
     return parts + socket("Gem", AU, (0, -(R + 0.062), BROW), 0.026)
 
 

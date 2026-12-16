@@ -31,7 +31,7 @@ def block(name, family, a, b, size_a, size_b=None, side=(1, 0, 0), c=0.28):
     return forge.sweep(name, family, chamf(c), [a, b], [size_a, size_b or size_a], side=side)
 
 
-def hband(name, family, z, r, height=0.05, segments=20):
+def hband(name, family, z, r, height=0.05, segments=32):
     """A round band for a helm (band() is squared to fit the blocky torso)."""
     return forge.lathe(name, family, [(r - 0.02, z - height / 2 - 0.01), (r + 0.012, z - height / 2), (r + 0.012, z + height / 2), (r - 0.02, z + height / 2 + 0.01)], segments)
 
@@ -156,7 +156,7 @@ def squared(builder, n=HELM_SQUARE):
                 if r < 1e-6:
                     continue
                 c, s = abs(w.x) / r, abs(w.y) / r
-                k = math.hypot(c ** (2 / n), s ** (2 / n))  # 1 on the axes, most on the diagonals
+                k = (c ** n + s ** n) ** (-1 / n)  # a superellipse: 1 on the axes, most on the diagonals
                 w.x, w.y = w.x * k, w.y * k
                 v.co = inv @ w
         return parts
@@ -228,10 +228,10 @@ def crescent(name, family, at, radius=0.24, width=0.07, depth=0.03, span=118, ti
     return forge.sweep(name, family, [(-depth / 2, -width / 2), (depth / 2, -width / 2), (depth / 2, width / 2), (-depth / 2, width / 2)], path, scales, side=(0, 1, 0))
 
 
-def helm_shell(name, family, top=0.66, low=-0.05, segments=20):
+def helm_shell(name, family, top=0.66, low=-0.05, segments=32):
     """The shared helm crown (design thread's proportions): straight sides, a short bevel and a
     nearly flat top close over the head. squared() turns it into the head's rounded square."""
-    return forge.lathe(name, family, [(R, low), (R, top - 0.17), (R * 0.97, top - 0.09), (R * 0.88, top - 0.035), (R * 0.7, top - 0.008), (0, top)], segments)
+    return forge.lathe(name, family, [(R, low), (R, top - 0.2), (R * 0.985, top - 0.13), (R * 0.94, top - 0.07), (R * 0.85, top - 0.03), (R * 0.7, top - 0.01), (R * 0.4, top - 0.002), (0, top)], segments)
 
 
 def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.035, n=16, span=None):
