@@ -2614,7 +2614,8 @@ def _hero_back(metal, y):
                                      at=(0, y + 0.02, cz), rot=(-90, 0, 0), scale=(0.8, 1, 1.1)))
         parts += [kit.block("LaurelTie", ST_CLOTH, (-0.06, y + 0.05, cz - 0.3), (0.06, y + 0.05, cz - 0.3), (0.045, 0.02), side=(0, 0, 1), c=0.3)]
         parts += [kit.block(f"LaurelRibbon{s_}", ST_CLOTH, (s_ * 0.03, y + 0.05, cz - 0.32), (s_ * 0.12, y + 0.06, cz - 0.62), (0.05, 0.008), (0.04, 0.006), side=(1, 0, 0), c=0.1) for s_ in (-1, 1)]
-        return parts + [kit.conduit("LaurelHang", [(0.0, y + 0.04, cz + 0.27), (0.2, y + 0.02, cz + 0.4), (0.34, y + 0.0, 0.44)], radius=0.012, family=STG)]
+        parts.append(kit.conduit("LaurelHang", [(0.0, y + 0.04, cz + 0.27), (0.2, y + 0.02, cz + 0.4), (0.34, y + 0.0, 0.44)], radius=0.012, family=STG))
+        return _grown(parts, (0.0, y, cz), 1.15)  # the critic's sign-off asked for the wreath 15% larger
     if metal == "ColdIron":  # spirit warden: fur mantle hung with horseshoes, iron nails on cords
         parts = roll("FurMantle", FUR_GREY, y - 0.02, 0.44, 0.46, (0.12, 0.15))
         parts += [horseshoe(f"Horseshoe{i}", (x, y + 0.3, 0.2), CI) for i, x in enumerate((-0.26, 0.0, 0.26))]
@@ -2678,7 +2679,7 @@ def _travel_back(metal, g, y):
     if metal == "Copper":  # courier's map case
         return tube("MapCase", g["leather"], "Brass", y, (-0.34, -0.36), (0.3, 0.12))
     if metal == "Gold":  # herald's scroll case
-        return tube("ScrollCase", AU_LEATHER, AU, y, (-0.34, -0.36), (0.3, 0.12))
+        return tube("ScrollCase", "Leather#3A2A1E", AU, y, (-0.34, -0.36), (0.3, 0.12))
     if metal == "Platinum":  # envoy's sealed dispatch box
         return box("Dispatch", PT_LEATHER, PT, y, (-0.06, -0.22), (0.17, 0.08, 0.13)) + kit.rivets("DispatchSeal", "CrimsonSteel#8A1A1E", [(-0.06, y + 0.17, -0.22)], 0.045, "back")
     if metal == "Silver":  # shuttered lantern
@@ -2743,7 +2744,15 @@ def _shard_pouch(g, y):
     return parts + [kit.conduit("GoggleStrap", [(-0.3, y + 0.15, -0.12), (-0.1, y + 0.2, -0.14), (0.1, y + 0.15, -0.12)], radius=0.012, family=OB_CORD)]
 
 
-TRAVEL = {"Iron": _game_bag, "ColdIron": _counting_cord, "Mithral": _moss_mantle, "Adamantine": _sample_satchel, "Obsidian": _shard_pouch}  # the five metals that wore the same rope coil (design review v3)
+def _invitation_satchel(g, y):
+    """Crimson's house runner: the satchel with a sealed invitation tucked under its flap."""
+    x, z = -0.1, -0.2
+    return satchel(y, g["leather"], g["trim"]) + [
+        kit.block("Invitation", "Cloth#EDE2C8", (x + 0.06, y + 0.143, z + 0.02), (x + 0.07, y + 0.143, z + 0.3), (0.11, 0.006), side=(1, 0, 0), c=0.05),
+        _stretch(dome("InvitationSeal", "CrimsonSteel#8A1A1E", (0, 0, 0), 0.04, "back", 0.025, 8), at=(x + 0.07, y + 0.15, z + 0.24), scale=(1, 1, 1))]
+
+
+TRAVEL = {"CrimsonSteel": _invitation_satchel, "Iron": _game_bag, "ColdIron": _counting_cord, "Mithral": _moss_mantle, "Adamantine": _sample_satchel, "Obsidian": _shard_pouch}  # the five metals that wore the same rope coil (design review v3)
 
 
 STR_BACK = "hero"  # "hero" = the calling's piece (design review); "shield" = the slung shield of v2
