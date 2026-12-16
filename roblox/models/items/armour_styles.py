@@ -371,6 +371,8 @@ def own_builder(metal, cut, piece):
     if builder is None or "cut" not in inspect.signature(builder).parameters:
         return None
     arg = "DexOff" if piece == "PauldronL" else OWN_CUT[cut]
+    if cut == "Arcane":  # the Arcane cut also carries its metal's mystic kit (veils, charms, censers, vials, mantles)
+        return lambda: builder(cut=arg) + armour_forged.arcana(metal, piece)
     return lambda: builder(cut=arg)
 
 

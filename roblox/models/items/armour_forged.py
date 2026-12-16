@@ -1789,6 +1789,138 @@ def platinum_boot(cut="Str"):
     return boot(PT, DARK, point=0.12) if cut == "Str" else boot(PT_LEATHER, DARK, point=0.1)
 
 
+# ---------- ARCANA: what the Arcane cut carries besides its focus.
+# The owner's ask: "veils charms incense bottled ... mystic stuff, robes over the armor". Each
+# metal gets its own mix, the fittings made in that metal's craft. Bottles and censer coals are
+# the tinted mesh, so the socketed gem colours what is bottled and what burns.
+PAPER = "Cloth#E8DCC0"
+
+
+def _round(obj, at, r):
+    """Places a unit lathe as a round thing of radius r (in depth units) on the torso, whose width unit is twice its depth."""
+    return forge.place(obj, at=at, scale=(r * 0.5, r, r * 0.625))
+
+
+def bottle(name, at, size=0.11, collar=STRAPS):
+    """A stoppered vial hung at the belt: the liquid is the tinted mesh."""
+    x, y, z = at
+    return [_round(forge.lathe(name + "Gem", GEM, [(0, -1), (0.8, -0.9), (1, -0.3), (0.9, 0.3), (0.42, 0.7), (0.36, 1.0), (0, 1.0)], 8), at, size),
+            _round(forge.lathe(name + "Cork", collar, [(0.44, 0.9), (0.46, 1.35), (0, 1.38)], 6), at, size),
+            kit.conduit(name + "Cord", [(x, y + 0.02, z + size * 0.8), (x, y + 0.03, z + size * 0.8 + 0.1)], radius=0.008, family=collar)]
+
+
+def censer(name, at, family, drop=0.3, size=0.13):
+    """An incense burner on its chain: a lidded pot with a band of coals showing (the tinted mesh)."""
+    x, y, z = at
+    pot = (x, y - 0.02, z - drop)
+    return [kit.conduit(name + "Chain", [at, (x, y - 0.02, z - drop + size * 0.7)], radius=0.008, family=family),
+            _round(forge.lathe(name, family, [(0, -1), (0.85, -0.7), (1, -0.2), (1, 0.0), (0.92, 0.0), (0.92, 0.22), (1, 0.22), (0.7, 0.7), (0.22, 0.95), (0.22, 1.2), (0, 1.25)], 8), pot, size),
+            _round(forge.lathe(name + "Gem", GEM, [(0, 0.0), (0.96, 0.0), (0.96, 0.22), (0, 0.22)], 8), pot, size)]
+
+
+def charms(prefix, family, xs, shape="disc", z=-0.43, cord=STRAPS, sign=-1):
+    """Charms on cords from the belt, each in the metal's own motif."""
+    parts = []
+    for i, x in enumerate(xs):
+        length = 0.14 + 0.12 * (i % 2)
+        y = sign * (H + 0.06)
+        end = (x, y + sign * 0.01, z - length)
+        parts.append(kit.conduit(f"{prefix}Cord{i}", [(x, y, z), end], radius=0.007, family=cord))
+        name = f"{prefix}{i}"
+        if shape == "disc":
+            parts.append(forge.place(dome(name, family, (0, 0, 0), 0.08, "front" if sign < 0 else "back", 0.022, 8), at=(x, end[1], end[2] - 0.06), scale=(0.62, 1, 1)))
+        elif shape == "leaf":
+            parts.append(leaf(name, family, end, (x, end[1], end[2] - 0.24), 0.09))
+        elif shape == "drop":
+            parts.append(drip(name, family, end, 0.2, 0.06, (0, sign, 0)))
+        elif shape == "lozenge":
+            parts.append(lozenge(name, family, (x, end[1], end[2] - 0.09), 0.06, 0.1, (0, sign, 0), 0.014))
+        elif shape == "key":
+            parts.append(key(name, (x, end[1], end[2] - 0.06), 0.07, 0.05, (0, sign, 0), upright=True))
+        else:  # "wedge": a plain tapered tag
+            parts.append(kit.block(name, family, end, (x, end[1], end[2] - 0.17), (0.016, 0.012), (0.06, 0.014), side=(1, 0, 0), c=0.2))
+    return parts
+
+
+def seals(prefix, family, xs, z=-0.43, length=0.42):
+    """Paper prayer seals pinned at the belt with a stud of the metal."""
+    parts = []
+    for i, x in enumerate(xs):
+        l = length * (1.0 - 0.25 * (i % 2))
+        parts.append(kit.block(f"{prefix}{i}", PAPER, (x, FRONT - 0.045, z), (x + 0.01, FRONT - 0.06, z - l), (0.055, 0.006), side=(1, 0, 0), c=0.05))
+        parts += kit.rivets(f"{prefix}Pin{i}", family, [(x, FRONT - 0.055, z - 0.03)], 0.03)
+    return parts
+
+
+def book(at, cover, family):
+    """A small grimoire strapped at the hip, cornered in the metal."""
+    x, y, z = at
+    return [kit.block("Book", cover, (x, y, z + 0.09), (x, y, z - 0.09), (0.065, 0.035), side=(1, 0, 0), c=0.1),
+            kit.block("BookPages", PAPER, (x, y + 0.004, z + 0.08), (x, y + 0.004, z - 0.08), (0.068, 0.026), side=(1, 0, 0), c=0.05),
+            kit.block("BookClasp", family, (x - 0.07, y - 0.036, z), (x + 0.07, y - 0.036, z), (0.02, 0.006), side=(0, 0, 1), c=0.2),
+            kit.conduit("BookStrap", [(x, y + 0.01, z + 0.09), (x, y + 0.03, z + 0.2)], radius=0.01, family=STRAPS)]
+
+
+def mantle(cloth, trim, hem=0.3):
+    """A cloth mantle over the shoulders: the robe worn over the armour."""
+    return [forge.lathe("Mantle", cloth, [(0.3, 0.53), (0.5, 0.515), (H + 0.06, 0.47), (H + 0.085, hem), (H + 0.065, hem - 0.01)], 16, square=BOXY),
+            forge.lathe("MantleHem", trim, [(H + 0.08, hem + 0.045), (H + 0.096, hem + 0.035), (H + 0.096, hem), (H + 0.07, hem - 0.012)], 16, square=BOXY)]
+
+
+def mantle_arm(cloth, trim, hem=0.16):
+    """The mantle's fall over the upper arm."""
+    return [forge.lathe("Mantle", cloth, [(0.25, 0.64), (0.46, 0.62), (H + 0.05, 0.55), (H + 0.08, hem), (H + 0.06, hem - 0.01)], 16, square=BOXY),
+            forge.lathe("MantleHem", trim, [(H + 0.075, hem + 0.05), (H + 0.092, hem + 0.04), (H + 0.092, hem), (H + 0.065, hem - 0.012)], 16, square=BOXY)]
+
+
+def veil(cloth, kind="face", trim=None):
+    """A veil on the headpiece: "face" hangs below the eyes, "back" falls behind the head, "full" does both."""
+    parts = []
+    if kind in ("face", "full"):
+        parts += [wall("SoftVeilL", cloth, 0, 58, -0.5, -0.06, R + 0.02, 6), wall("SoftVeilR", cloth, 302, 360, -0.5, -0.06, R + 0.02, 6)]
+        if trim:
+            parts += [wall("SoftVeilRimL", trim, 0, 58, -0.085, -0.055, R + 0.028, 6), wall("SoftVeilRimR", trim, 302, 360, -0.085, -0.055, R + 0.028, 6)]
+    if kind in ("back", "full"):
+        parts.append(wall("SoftVeilBack", cloth, 64, 296, -0.5, 0.16, R + 0.035, 16))
+        if trim:
+            parts.append(wall("SoftVeilBackRim", trim, 64, 296, -0.5, -0.46, R + 0.043, 16))
+    return parts
+
+
+SHEER = "Cloth#E4E0D8"
+# metal: the extra parts each Arcane piece carries. Left side of the belt = +X.
+ARCANA = {
+    "Copper": {"Torso": lambda: mantle(CU_CLOTH, "Brass") + charms("Charm", CU, (-0.4, -0.28, -0.16)) + bottle("Vial", (0.26, FRONT - 0.07, -0.58)) + bottle("Vial2", (0.42, FRONT - 0.07, -0.58), 0.083),
+               "Pauldron": lambda: mantle_arm(CU_CLOTH, "Brass")},
+    "Iron": {"Torso": lambda: seals("Seal", FE, (-0.4, -0.27, 0.27, 0.4)) + censer("Censer", (-0.14, FRONT - 0.05, -0.43), FE, 0.3) + book((0.52, 0.0, -0.3), "Leather#3A3028", FE),
+             "Helm": lambda: veil(FE_CLOTH, "back")},
+    "Steel": {"Torso": lambda: mantle(ST_CLOTH, STG) + bottle("Vial", (-0.42, FRONT - 0.07, -0.58)) + bottle("Vial2", (-0.26, FRONT - 0.07, -0.58)) + bottle("Vial3", (-0.1, FRONT - 0.07, -0.58), 0.083) + charms("Charm", ST, (0.3, 0.42), "wedge"),
+              "Pauldron": lambda: mantle_arm(ST_CLOTH, STG)},
+    "ColdIron": {"Torso": lambda: censer("Censer", (0.36, FRONT - 0.05, -0.43), CI, 0.26) + charms("Charm", CI, (-0.42, -0.3), "wedge") + seals("Seal", CI, (-0.12, 0.08), length=0.32),
+                 "Helm": lambda: veil("Cloth#D8DCE0", "face")},
+    "CrimsonSteel": {"Torso": lambda: mantle(CR_CLOTH, CR) + bottle("Vial", (-0.42, FRONT - 0.07, -0.58), 0.12) + bottle("Vial2", (-0.24, FRONT - 0.07, -0.58), 0.09),
+                     "Pauldron": lambda: mantle_arm(CR_CLOTH, CR), "Helm": lambda: veil(CR_CLOTH, "back", CR)},
+    "Mithral": {"Torso": lambda: charms("Charm", MI, (0.2, 0.32, 0.44), "leaf") + bottle("Vial", (-0.4, FRONT - 0.09, -0.58), 0.09),
+                "Helm": lambda: veil(SHEER, "full", MI_WIRE)},
+    "Adamantine": {"Torso": lambda: seals("Seal", ADK, (-0.42, -0.3, 0.3, 0.42), length=0.5) + book((0.52, 0.0, -0.3), AD_LEATHER, ADK) + censer("Censer", (-0.52, 0.0, -0.4), AD, 0.24),
+                   "Helm": lambda: []},
+    "Silver": {"Torso": lambda: charms("Charm", MOON, (-0.42, -0.3, -0.18, 0.18, 0.3, 0.42)) + bottle("Vial", (0.0, FRONT - 0.07, -0.6), 0.09),
+               "Helm": lambda: veil(SHEER, "face", AG)},
+    "Gold": {"Torso": lambda: mantle(AU_CLOTH, AU) + censer("Censer", (0.36, FRONT - 0.05, -0.43), AU, 0.34, 0.15) + charms("Charm", AU, (-0.42, -0.3)) + seals("Seal", AU, (-0.14,), length=0.36),
+             "Pauldron": lambda: mantle_arm(AU_CLOTH, AU)},
+    "Obsidian": {"Torso": lambda: charms("Charm", "Obsidian", (-0.42, -0.3, 0.3), "wedge", cord=OB_CORD) + bottle("Vial", (0.42, FRONT - 0.07, -0.58), 0.112) + bottle("Vial2", (0.3, FRONT - 0.07, -0.62), 0.083),
+                 "Helm": lambda: veil(OB_CLOTH, "full", OB_FRAME)},
+    "Platinum": {"Torso": lambda: mantle(PT_CLOTH, PT) + censer("Censer", (-0.52, 0.0, -0.4), PT, 0.26) + charms("Charm", PT, (0.36, 0.46), "lozenge", z=-0.8),
+                 "Pauldron": lambda: mantle_arm(PT_CLOTH, PT), "Helm": lambda: veil(SHEER, "back", PT)},
+}
+
+
+def arcana(metal, piece):
+    """The mystic kit a metal's Arcane piece carries, or nothing."""
+    build = ARCANA.get(metal, {}).get(piece)
+    return build() if build else []
+
+
 # The real cloth each set's chest piece wears (ClothData kinds): (kind, colour).
 DRAPES = {
     "Copper": [("Cape", "#A8885C")],
