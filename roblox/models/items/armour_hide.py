@@ -161,9 +161,10 @@ def lock(name, fur, start, length, out, width, tip=None):
     return parts
 
 
-def clumps(prefix, fur, z, radius, count, length, a0=0, a1=360, seed=0, tip=None, out=0.35):
+def clumps(prefix, fur, z, radius, count, length, a0=0, a1=360, seed=0, tip=None, out=0.35, deep=1.0):
     """A ring of fur in soft clumps: two or three overlapping locks each, of mixed length, falling down
-    with a little outward lean. Never a row of equal spikes."""
+    with a little outward lean. Never a row of equal spikes. deep stretches the ring front to back: a ring
+    round the neck must clear the head, which is deeper than the torso (torso units are 2 x 1 studs)."""
     parts = []
     step = (a1 - a0) / count
     for i in range(count):
@@ -172,7 +173,7 @@ def clumps(prefix, fur, z, radius, count, length, a0=0, a1=360, seed=0, tip=None
             a = math.radians(a0 + step * (i + 0.5) + step * (k - 1) * 0.45)
             ox, oy = math.sin(a), -math.cos(a)
             ln = length * (0.6 + 0.6 * h)
-            start = (ox * radius, oy * radius, z + 0.08 * (_hash(i + 7 * k, seed + 1) - 0.5) - 0.03 * k)
+            start = (ox * radius, oy * radius * deep, z + 0.08 * (_hash(i + 7 * k, seed + 1) - 0.5) - 0.03 * k)
             parts += lock(f"{prefix}{i}_{k}", fur, start, ln, (ox * out, oy * out), 0.06 + 0.22 * length * (0.8 + 0.4 * h), tip)
     return parts
 
@@ -189,7 +190,8 @@ def fur_strip(prefix, fur, points, length, out, seed=0, tip=None):
 
 
 def fur_ruff(prefix, fur, count=18, length=0.26, z=0.52, tip=None):
-    return clumps(prefix, fur, z, 0.42, count, length, tip=tip)
+    """Fur round the neck, standing clear of the head (NECK: its footprint on the torso's top)."""
+    return clumps(prefix, fur, z, NECK[0] + 0.08, count, length, tip=tip, deep=(NECK[1] + 0.08) / (NECK[0] + 0.08))
 
 
 def fur_tier(prefix, fur, z, length, seed=0, a0=0, a1=360, count=16, tip=None):
@@ -270,7 +272,7 @@ def hunt_torso(pelt):
         parts += strap_row("Strap", c["trim"], c["fit"], (-0.3,))
     elif pelt == "Bear":  # shaggy fur cape to the waist at the back, a fur collar up to the jaw, fur lapels
         parts += capelet("Mantle", c["fur"], c["trim"], 0.06, 1)
-        parts += clumps("Collar", c["fur"], 0.86, 0.4, 18, 0.34, seed=1) + fur_ruff("Ruff", c["fur"], 22, 0.4, 0.62)
+        parts += clumps("Collar", c["fur"], 0.86, NECK[0] + 0.1, 18, 0.34, seed=1, deep=(NECK[1] + 0.1) / (NECK[0] + 0.1)) + fur_ruff("Ruff", c["fur"], 22, 0.4, 0.62)
         parts += fur_tier("MantleFur", c["fur"], 0.42, 0.4, count=22)
         parts += [p for i, z in enumerate((0.22, 0.0, -0.22)) for p in fur_tier(f"Cape{i}", c["fur"], z, 0.42, i + 2, 95, 265, 12)]  # the cape, to the waist at the back
         parts += fur_strip("Lapel", c["fur"], [(s_ * (0.3 - 0.06 * i), FRONT - 0.03, 0.42 - 0.12 * i) for s_ in (-1, 1) for i in range(4)], 0.24, (0, -1), 4)
