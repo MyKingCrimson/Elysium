@@ -42,6 +42,9 @@ P.Config = {
 	AirDash = {
 		Charges = 1, -- per time in the air; a wall kick gives it back
 		Speed = 38, Up = 16, PoseTime = 0.35,
+		-- the dash never cuts a rise short: it keeps whichever is higher, your upward speed or Up,
+		-- then holds you level (no falling) for Hold seconds, so it adds air time instead of ending it
+		Hold = 0.3,
 	},
 	Slide = {
 		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
@@ -98,5 +101,13 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 --   Local.hold(on)             true: parkour starts no move (while another system
 --       swings or reels the body); false gives it back
 P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
+
+-- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
+-- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
+function P.padSlides(root, humanoid)
+	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	local v = root.AssemblyLinearVelocity
+	return Vector3.new(v.X, 0, v.Z).Magnitude >= P.Config.MinSpeed
+end
 
 return P
