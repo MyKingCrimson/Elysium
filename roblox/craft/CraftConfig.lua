@@ -204,7 +204,7 @@ C.Sites = {
 		weights = { Obsidian = 6, Coal = 1 }, hazard = "Obsidian", note = "The Colum's volcanic eastern face" },
 	{ id = "ColumPeaks", name = "Colum peaks", kind = "peaks", region = { -3200, -11200, 3600, -5000 }, count = 6, live = true,
 		weights = { Adamante = 1 }, note = "Highest peaks of the Colum, found by sampling terrain height" },
-	{ id = "BelethWest", name = "Western Beleth", kind = "ridge", anchor = "Dalbry", offset = { -900, 0, 0 }, radius = 200, count = 4, live = true,
+	{ id = "BelethWest", name = "Western Beleth", kind = "ridge", anchor = "Dalbry", offset = { -250, 0, 0 }, radius = 200, count = 4, live = true,
 		weights = { GlacialObsidian = 1 }, proposed = true, note = "OPEN: exact westernmost point of Beleth" },
 	-- dedicated systems whose places the world database does not give yet (OPEN):
 	{ id = "AmethystCave", name = "Amethyst Cave", kind = "cave", cave = "Gem", gem = "Amethyst", studio = true },
