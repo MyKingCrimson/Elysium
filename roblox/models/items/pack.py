@@ -4,10 +4,12 @@ Purpose: Studio's 3D importer takes one file per dialog; a pack brings in many
 models at once, each mesh as a MeshPart with its SurfaceAppearance.
 Dependencies: forge.py and the model modules. Public API: command line only.
 Usage: python pack.py <out.fbx> <work-dir> module[:Name,Name] [module ...]
+Also writes <out>.manifest.json ({module: {model: meshes, triangles, unit, hinge}}) for write_model_data.py.
 """
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -50,6 +52,7 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     forge.reset()
     packed = []
+    manifest: dict = {}
     for spec in sys.argv[3:]:
         module_name, _, only = spec.partition(":")
         module = importlib.import_module(module_name)
@@ -58,6 +61,8 @@ def main() -> None:
             maps = forge.bake(item, work, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
             objects = forge.split_meshes(item)
             forge.baked_material(objects, maps, tint=None)
+            manifest.setdefault(module_name, {})[name] = {"meshes": [o.name for o in objects], "triangles": forge.triangles(objects),
+                                                          "unit": getattr(module, "UNIT_OF", {}).get(name), "hinge": getattr(module, "HINGES", {}).get(name)}
             for obj in objects:
                 obj.parent = None
                 obj.location = (0, 300 + 20 * len(packed), 0)  # away from the next bake; reset before export
@@ -74,6 +79,7 @@ def main() -> None:
     bpy.ops.export_scene.fbx(filepath=str(target), use_selection=True, mesh_smooth_type="FACE", bake_space_transform=True,
                              add_leaf_bones=False, path_mode="COPY", embed_textures=True,
                              global_scale=STUDIO_SCALE)
+    target.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1))
     print(f"{target.name}: {sum(len(o) for o in packed)} meshes from {len(packed)} models")
 
 

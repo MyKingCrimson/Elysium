@@ -420,4 +420,4 @@ ITEMS = fitting.wrap(ITEMS, UNIT_OF)
 HINGES = {_metal + "ArcaneHelm": {"piece": "Visor", "pivot": (0, 0, 0.22), "axis": "X", "open": -78} for _metal in METALS if ARCANE_HELM[_metal] == "mask" and _metal not in OWN}
 MAP_SIZE = {name: 256 for name in ITEMS if not name.endswith(("Torso", "Helm"))}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]
-MIRRORED = [name for name in ITEMS if name.endswith(("Pauldron", "Bracer", "Glove", "Greave"))]
+MIRRORED = [name for name in ITEMS if name.endswith(("Bracer", "Glove", "Greave")) or (name.endswith("Pauldron") and name + "L" not in ITEMS)]

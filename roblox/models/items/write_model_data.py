@@ -2,13 +2,15 @@
 
 Purpose: the game reads which meshes make up each model, the body part that
 sizes it and its hinge from data, never from hand-typed tables.
-Dependencies: the <module>.json files that build.py writes.
-Usage: python write_model_data.py <build-out-dir> <ItemModelData.lua>
+Dependencies: the <module>.json files that build.py writes, or the <pack>.manifest.json files of pack.py.
+Usage: python write_model_data.py <build-out-dir> <ItemModelData.lua> [--merge]
+--merge keeps the models already in the target file that the manifests do not name.
 """
 from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -43,19 +45,27 @@ def lua_entry(name: str, entry: dict) -> str:
 def left_entries(module_name: str, models: dict) -> dict:
     """Left-limb twins (<Name>L) that pack.py exports for a module's MIRRORED pieces."""
     names = getattr(importlib.import_module(module_name), "MIRRORED", ()) if (HERE / f"{module_name}.py").exists() else ()
-    return {name + "L": {**models[name], "meshes": [name + "L" + mesh[len(name):] for mesh in models[name]["meshes"]]} for name in names}
+    return {name + "L": {**models[name], "meshes": [name + "L" + mesh[len(name):] for mesh in models[name]["meshes"]]} for name in names if name in models}
 
 
 def main() -> None:
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
     entries = {}
     for manifest in sorted(source.glob("*.json")):
-        models = json.loads(manifest.read_text())
-        entries.update(models)
-        entries.update(left_entries(manifest.stem, models))
-    body = "".join(lua_entry(name, entries[name]) for name in sorted(entries))
+        loaded = json.loads(manifest.read_text())
+        by_module = loaded if manifest.name.endswith(".manifest.json") else {manifest.stem: loaded}
+        for module_name, models in by_module.items():
+            entries.update(models)
+            entries.update(left_entries(module_name, models))
+    lines = {name: lua_entry(name, entry) for name, entry in entries.items()}
+    if "--merge" in sys.argv and target.exists():
+        for line in target.read_text().splitlines(keepends=True):
+            kept = re.match(r"\t(\w+) = \{ meshes", line)
+            if kept and kept.group(1) not in lines:
+                lines[kept.group(1)] = line
+    body = "".join(lines[name] for name in sorted(lines))
     target.write_text(HEADER + body + "}\n\nreturn Data\n")
-    print(len(entries), "models,", sum(e["triangles"] for e in entries.values()), "triangles in all")
+    print(len(lines), "models,", len(entries), "from the manifests")
 
 
 if __name__ == "__main__":
