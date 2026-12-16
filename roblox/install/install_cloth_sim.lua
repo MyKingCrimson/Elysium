@@ -13,11 +13,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard" }) do
+for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -78,6 +78,13 @@ local ClothData = {
 		Cape = { Mesh = "Cape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
+		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
 		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
@@ -144,6 +151,9 @@ return {
 	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
 	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
 	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
+	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.046, Length = 1.553 },
+	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.046, Length = 2.276 },
+	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 1.046, Length = 2.730 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -158,11 +168,11 @@ return {
 	AdamantineArcane = { { kind = "BackTabard", color = hex("#3E5A46") } },
 	AdamantineDex = {  },
 	Aesir = { { kind = "Cape", color = hex("#34466A") }, { kind = "Tabard", color = hex("#4A3A2A") } },
-	AlphaWolf = { { kind = "Cape", color = hex("#4E4A46") } },
+	AlphaWolf = { { kind = "SplitSkirtLong", color = hex("#221E20") } },
 	Arrendell = { { kind = "Tabard", color = hex("#4A5E34") }, { kind = "BackTabard", color = hex("#3E4A2C") } },
 	Astorre = { { kind = "Tabard", color = hex("#5A4030") } },
-	Bear = { { kind = "Cape", color = hex("#5E4434") }, { kind = "Tabard", color = hex("#4A3428") } },
-	Boar = { { kind = "Tabard", color = hex("#5A4A3E") }, { kind = "BackTabard", color = hex("#5A4A3E") } },
+	Bear = { { kind = "SplitSkirt", color = hex("#3E2E22") } },
+	Boar = { { kind = "SplitSkirt", color = hex("#5E1F1F") } },
 	ColdIron = {  },
 	ColdIronArcane = { { kind = "Cape", color = hex("#D8DCE0") } },
 	ColdIronDex = {  },
@@ -172,13 +182,13 @@ return {
 	CrimsonSteel = {  },
 	CrimsonSteelArcane = { { kind = "Cape", color = hex("#3A0E12") } },
 	CrimsonSteelDex = {  },
-	Deer = { { kind = "Tabard", color = hex("#9A7050") } },
+	Deer = { { kind = "SplitSkirtKnee", color = hex("#A07850") } },
 	FellLegion = { { kind = "Cape", color = hex("#1E2622") }, { kind = "Tabard", color = hex("#1A1E1C") } },
 	Gladiator = { { kind = "Tabard", color = hex("#8A2A22") }, { kind = "Cape", color = hex("#7A221C") } },
 	Gold = { { kind = "Tabard", color = hex("#E8E0C8") } },
 	GoldArcane = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "Cape", color = hex("#A07820") } },
 	GoldDex = {  },
-	Hare = { { kind = "Cape", color = hex("#D8CCB4") } },
+	Hare = {  },
 	Inquisitor = { { kind = "CoatSkirt", color = hex("#2A2624") } },
 	Iron = {  },
 	IronArcane = { { kind = "Tabard", color = hex("#5A5248") }, { kind = "BackTabard", color = hex("#5A5248") } },
@@ -187,7 +197,7 @@ return {
 	Mithral = {  },
 	MithralArcane = { { kind = "Cape", color = hex("#E4E0D8") } },
 	MithralDex = {  },
-	Moonmarked = { { kind = "Cape", color = hex("#E4E8F0") }, { kind = "Tabard", color = hex("#9A9EAE") } },
+	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#5E6A7A") } },
 	Obsidian = {  },
 	ObsidianArcane = { { kind = "BackTabard", color = hex("#4A2A6A") } },
 	ObsidianDex = {  },
@@ -204,7 +214,7 @@ return {
 	Vessina = { { kind = "CoatSkirt", color = hex("#5A1A24") }, { kind = "Cape", color = hex("#1A1416") } },
 	Viatic = { { kind = "Tabard", color = hex("#B08A58") }, { kind = "BackTabard", color = hex("#8A6E4A") } },
 	WallPaladin = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "BackTabard", color = hex("#E8E0C8") } },
-	Wolf = { { kind = "Cape", color = hex("#8E8A84") } },
+	Wolf = { { kind = "SplitSkirt", color = hex("#5E5C5A") } },
 } :: { [string]: { { kind: string, color: Color3 } } }
 ]==])
 script("ModuleScript", RS, "ClothSolver", [==[--!strict
@@ -264,7 +274,9 @@ function ClothSolver.new(rest: { vector }, cols: number, rows: number, cfg: Conf
 		for col = 1, cols do
 			local i = at(cloth, col, row)
 			cloth.down[i] = row > 1 and vector.magnitude(rest[i] - rest[i - cols]) or 0
-			cloth.across[i] = col < cols and vector.magnitude(rest[i + 1] - rest[i]) or 0
+			-- a split (coat vent): two columns pinned at one point are never tied across, however far apart they hang
+			local split = col < cols and vector.magnitude(rest[col + 1] - rest[col]) < 1e-4
+			cloth.across[i] = (col < cols and not split) and vector.magnitude(rest[i + 1] - rest[i]) or 0
 			cloth.offset[i] = rest[i] - rest[col]
 		end
 	end
@@ -355,7 +367,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			for col = 1, cols do
 				local i = at(cloth, col, row)
 				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end
+				if col < cols and cloth.across[i] > 0 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- 0 = a split (coat vents)
 				if row > 2 and cfg.Bend > 0 then
 					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
 					local top = i - 2 * cols
