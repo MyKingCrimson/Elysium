@@ -10,4 +10,7 @@ return {
 	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
 	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
 	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
+	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.046, Length = 1.522 },
+	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.046, Length = 2.255 },
+	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 1.046, Length = 2.712 },
 }

@@ -175,7 +175,8 @@ def grey_material() -> bpy.types.Material:
     bsdf.inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
     bsdf.inputs["Roughness"].default_value = 0.6
     return mat
-CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso"}
+CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
+                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
@@ -191,7 +192,8 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
             _, (px, pz) = BODY[CLOTH_ANCHOR[kind]]
             rows, cols = len(grid), len(grid[0])
             verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for row in grid for p in row]
-            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1)]
+            split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # vents: no cloth across them
+            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1) if c not in split]
             mesh = bpy.data.meshes.new(kind)
             mesh.from_pydata(verts, [], faces)
             obj = bpy.data.objects.new(style + kind, mesh)

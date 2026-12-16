@@ -28,13 +28,13 @@ SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chest
 # set: name, style (soft/hard look: leather, mail, plate, cloth), rarity, total Armor, Poise, weight, extra stat per piece, glow, helm hides hair, lines
 SETS = {
     # hides (Leatherworking from hunting pelts)
-    "Hare": ("Harehide", "leather", "common", 10, 2, 4, ("Speed", 0.1), None, True, "Light as the pelt it came from. Quick feet, thin skin."),
-    "Deer": ("Stalker's Buckskin", "leather", "common", 14, 4, 6, ("Speed", 0.05), None, True, "Soft, quiet buckskin. The antlers are a warning to other hunters."),
-    "Boar": ("Bristleback", "leather", "uncommon", 20, 8, 9, ("Poise", 1), None, True, "Bristled hide over hardened leather. It shrugs off a glancing blow like its first owner."),
-    "Wolf": ("Wolfskin", "leather", "uncommon", 18, 6, 7, ("Resolve", 1), None, True, "The wolf's head worn as a hood. Packs give it a wide berth."),
-    "Bear": ("Bearhide", "leather", "rare", 26, 12, 13, ("Health", 4), None, True, "A whole bear's pelt, skull and claws. Berserkers swear it remembers."),
-    "AlphaWolf": ("Alpha Wolfskin", "leather", "rare", 22, 9, 8, ("Resolve", 2), None, True, "Darker and heavier in the mane. Taken from the one the pack followed."),
-    "Moonmarked": ("Moonmarked Pelt", "leather", "legendary", 24, 10, 8, ("Ward", 2), None, True, "Silver-white where Aranyi's mark ran through the fur. It is cold to the touch at night."),
+    "Hare": ("Harehide Rider", "leather", "common", 10, 2, 4, ("Speed", 0.1), None, True, "A fawn riding jacket and a cap with long ear flaps. Light enough to run in."),
+    "Deer": ("Stalker's Suede", "leather", "common", 14, 4, 6, ("Speed", 0.05), None, True, "Knee-length suede and a soft hat banded with stag tines. Quiet in the brush."),
+    "Boar": ("Bristleback", "leather", "uncommon", 20, 8, 9, ("Poise", 1), None, True, "Oxblood leather, double-breasted, crossed tusks at the throat. It takes a blow like its first owner."),
+    "Wolf": ("Greycoat", "leather", "uncommon", 18, 6, 7, ("Resolve", 1), None, False, "Smoke-grey, collar up, a wolf's muzzle over the mouth. Packs give it a wide berth."),
+    "Bear": ("Bearhide Greatcoat", "leather", "rare", 26, 12, 13, ("Health", 4), None, True, "Umber leather under a bear's mantle, claws at the throat. Berserkers swear it remembers."),
+    "AlphaWolf": ("Alpha's Greatcoat", "leather", "rare", 22, 9, 8, ("Resolve", 2), None, False, "Near black, lined in wine, a white ruff and one fang on a chain. Taken from the one the pack followed."),
+    "Moonmarked": ("Moonmarked Greatcoat", "leather", "legendary", 24, 10, 8, ("Ward", 2), None, True, "Ash-blue to the ankle, stitched with the moon's phases. The collar rises over the mouth at night."),
     # lore
     "WallPaladin": ("Wall Paladin", "plate", "legendary", 40, 20, 26, ("Ward", 2), "#FFE6A0", True, "Plate charged by small reservoirs and a cleric's prayer. On the Wall it glows like moving gold."),
     "Inquisitor": ("Inquisitor", "leather", "rare", 18, 6, 8, ("Ward", 2), "#C8223A", False, "Black coat, iron seal, red cord. It is meant to be seen arriving."),

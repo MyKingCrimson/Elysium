@@ -146,7 +146,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			for col = 1, cols do
 				local i = at(cloth, col, row)
 				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end
+				if col < cols and cloth.across[i] > 1e-4 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- a zero gap is a split (coat vents)
 				if row > 2 and cfg.Bend > 0 then
 					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
 					local top = i - 2 * cols
