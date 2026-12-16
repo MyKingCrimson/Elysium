@@ -33,7 +33,7 @@ SETS = {
     "Boar": ("Bristleback", "leather", "uncommon", 20, 8, 9, ("Poise", 1), None, True, "Oxblood leather, double-breasted, crossed tusks at the throat. It takes a blow like its first owner."),
     "Wolf": ("Greycoat", "leather", "uncommon", 18, 6, 7, ("Resolve", 1), None, False, "Smoke-grey, collar up, a wolf's muzzle over the mouth. Packs give it a wide berth."),
     "Bear": ("Bearhide Greatcoat", "leather", "rare", 26, 12, 13, ("Health", 4), None, True, "Umber leather under a bear's mantle, claws at the throat. Berserkers swear it remembers."),
-    "AlphaWolf": ("Alpha's Greatcoat", "leather", "rare", 22, 9, 8, ("Resolve", 2), None, False, "Near black, lined in wine, a white ruff and one fang on a chain. Taken from the one the pack followed."),
+    "AlphaWolf": ("Alpha's Greatcoat", "leather", "rare", 22, 9, 8, ("Resolve", 2), None, True, "Near black, lined in wine, a wide hood, white-tipped fur and one fang on a chain. Taken from the one the pack followed."),
     "Moonmarked": ("Moonmarked Greatcoat", "leather", "legendary", 24, 10, 8, ("Ward", 2), None, True, "Ash-blue to the ankle, stitched with the moon's phases. The collar rises over the mouth at night."),
     # lore
     "WallPaladin": ("Wall Paladin", "plate", "legendary", 40, 20, 26, ("Ward", 2), "#FFE6A0", True, "Plate charged by small reservoirs and a cleric's prayer. On the Wall it glows like moving gold."),
