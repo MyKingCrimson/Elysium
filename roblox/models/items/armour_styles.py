@@ -201,18 +201,22 @@ def arcane_helm(metal):
     cap = kit.cloth_cap(cloth(colour))
     if kind == "mask":
         parts = cap + [kit.hband("Circlet", trim, 0.24, R + 0.036, 0.045)]
-        parts += kit.face("Mask", plate + "@Visor", 62, SPELL_MASK, 1.4, [(-0.4, 0.17, -3.4, 3.4)], back=GEM, thick=0.05)
+        parts += kit.face("Mask", plate + "@Visor", 62, SPELL_MASK, 1.4, [(-0.42, 0.17, -5, 5)], back=GEM)
         return parts + socket("Gem", trim, (0, -(R + 0.05), 0.26), 0.026)
     if kind == "hat":
         felt = cloth(colour)
         parts = [kit.helm_dome("SoftCrown", felt, 0.3, 0.8, 2.4, low=0.18, segments=24, lean=0.08, radius=R - 0.005),  # a soft crown bent back
                  brim("SoftBrim", felt, 0.22, 0.34, droop=0.07), kit.hband("SoftBand", plate, 0.29, R + 0.008, 0.08),
-                 forge.arc("SoftFall", felt, R - 0.015, 100, 260, [(-0.5, -0.03), (0.2, -0.03), (0.2, 0.0), (-0.5, 0.0)], 10), kit.hband("SoftBandRune", GEM, 0.29, R + 0.014, 0.016)]
+                 forge.arc("SoftFall", felt, R - 0.015, 100, 260, [(-0.5, -0.03), (0.2, -0.03), (0.2, 0.0), (-0.5, 0.0)], 10), kit.hband("SoftBandEdge", trim, 0.335, R + 0.012, 0.014)]
+        for ang in range(30, 360, 30):  # rune marks round the band
+            t = math.radians(ang)
+            x, y = math.sin(t) * (R + 0.02), -math.cos(t) * (R + 0.02)
+            parts.append(kit.block(f"SoftRune{ang}", GEM, (x, y, 0.265), (x, y, 0.315), (0.012 + 0.012 * (ang // 30 % 2), 0.006), side=(math.cos(t), math.sin(t), 0), c=0.3))
         return parts + socket("Gem", trim, (0, -(R + 0.035), 0.29), 0.034)
-    parts = cap + [kit.hband("SoftCirclet", plate, 0.22, R + 0.016, 0.05), kit.hband("SoftCircletEdge", trim, 0.255, R + 0.02, 0.016)]
+    parts = cap + [kit.hband("SoftCirclet", plate, 0.22, R + 0.04, 0.07), kit.hband("SoftCircletEdge", trim, 0.265, R + 0.045, 0.018), kit.hband("SoftCircletEdge2", trim, 0.175, R + 0.045, 0.018)]
     if kind == "veil":  # the lower face behind a cloth veil hung from a fine chain
-        parts += [wall("SoftFaceVeil", cloth(colour), -66, 66, -0.5, -0.06, R + 0.006, 12), wall("SoftVeilChain", trim, -70, 70, -0.075, -0.045, R + 0.016, 12)]
-    return parts + socket("Gem", trim, (0, -(R + 0.045), 0.24), 0.04)
+        parts += [wall("SoftFaceVeil", cloth(colour), -64, 64, -0.5, 0.0, R + 0.03, 12)]
+    return parts + socket("Gem", trim, (0, -(R + 0.065), 0.22), 0.05)
 
 
 def arcane_torso(metal):

@@ -214,7 +214,7 @@ def copper_helm():
     b = brow_of("Copper")
     face = [(-0.5, F, F), (-0.1, F + 0.03, F), (b, F, F)]
     cuts = [(-0.02, 0.09, 6, 38), (-0.02, 0.09, -38, -6), (-0.5, -0.13, -7.5, 7.5)]
-    parts = great_shell("Copper", CU, "Brass", base=False) + kit.face("Face", CU, 62, face, 1.2, cuts)
+    parts = great_shell("Copper", CU, "Brass", base=False) + kit.face("Face", CU, 62, face, 1.2, cuts, notches=kit.cheek_line(30, rise=0.2))
     parts.append(kit.visor("Nasal", "Brass", 62, face, 1.2, 0.012, zs=[-0.13, b - 0.02], span=(-4.5, 4.5), thick=0.03, n=2))
     for s in (-1, 1):  # a brass edge down each cheek piece
         parts.append(kit.visor(f"CheekEdge{s}", "Brass", 62, face, 1.2, 0.008, zs=[-0.5, -0.3, -0.13], span=(min(s * 7.5, s * 11), max(s * 7.5, s * 11)), thick=0.03, n=2))
@@ -327,7 +327,7 @@ def steel_helm():
     b = brow_of("Steel")
     beak = [(-0.5, F + 0.02, F), (-0.12, R + 0.35, F), (0.05, R + 0.14, F), (b, F, F)]
     cuts = [(0.075, 0.12, -44, 44)] + breaths(18, 6, 4, -0.2, -0.09, 1.4, sides=(1,))
-    parts = great_shell("Steel", ST, STG) + kit.face("Visor", ST + "@Visor", 62, beak, -1.6, cuts)
+    parts = great_shell("Steel", ST, STG) + kit.face("Visor", ST + "@Visor", 62, beak, -1.6, cuts, notches=kit.cheek_line(16, rise=0.22))
     parts += [comb(ST, "Steel", 0.04), dome("Rondel", ST, (0, R + 0.03, -0.24), 0.12, "back", 0.03, 12), dome("RondelBoss", STG, (0, R + 0.06, -0.24), 0.04, "back", 0.02, 8)]
     return parts + socket("Gem", STG, (0, -(R + 0.05), b), 0.022)
 
@@ -381,7 +381,7 @@ def coldiron_helm():
     b = brow_of("ColdIron")
     mask = [(-0.5, R + 0.09, F), (-0.15, R + 0.17, F), (b, R + 0.07, F)]
     cuts = [(0.05, 0.1, 8, 44), (0.05, 0.1, -44, -8)]
-    parts = great_shell("ColdIron", CI, "Silver") + kit.face("Mask", CI + "@Visor", 62, mask, -1.0, cuts)
+    parts = great_shell("ColdIron", CI, "Silver") + kit.face("Mask", CI + "@Visor", 62, mask, -1.0, cuts, notches=kit.cheek_line(44, rise=0.12, steps=4))
     parts.append(kit.visor("Keel", "Silver@Visor", 62, mask, -1.0, 0.012, zs=[-0.5, -0.15, b - 0.02], span=(-3, 3), thick=0.03, n=2))
     return parts + [comb("Silver", "ColdIron", 0.06)] + socket("Gem", "Silver", (0, -(R + 0.09), b), 0.022)
 
@@ -510,8 +510,8 @@ def mithral_helm():
         wall("CheekR", MI, 298, 336, -0.47, 0.02, R + 0.012, 5, flare=[1, 1, 1, 0.9, 0.62, 0.3]),
         kit.block("Nasal", MI, (0, -(R + 0.04), b), (0, -(R + 0.05), -0.22), (0.05, 0.012), (0.008, 0.008), side=(1, 0, 0), c=0.3), comb("Gold", "Mithral", 0.06)]
     for s in (-1, 1):
-        parts.append(kit.block(f"RigidWing{s}", MI, (s * (R + 0.05), -0.22, 0.16), (s * (R + 0.09), R + 0.25, 0.5), (0.014, 0.15), (0.004, 0.012), side=(1, 0, 0), c=0.3))
-        parts.append(kit.block(f"RigidWingLow{s}", "Gold", (s * (R + 0.065), -0.14, 0.08), (s * (R + 0.09), R + 0.16, 0.24), (0.012, 0.085), (0.004, 0.01), side=(1, 0, 0), c=0.3))
+        parts.append(kit.block(f"RigidWing{s}", MI, (s * (R + 0.04), -0.08, 0.2), (s * (R + 0.045), R + 0.25, 0.36), (0.012, 0.13), (0.004, 0.012), side=(1, 0, 0), c=0.3))
+        parts.append(kit.block(f"RigidWingLow{s}", "Gold", (s * (R + 0.052), -0.02, 0.1), (s * (R + 0.055), R + 0.14, 0.18), (0.01, 0.075), (0.004, 0.01), side=(1, 0, 0), c=0.3))
     return parts + socket("Gem", "Gold", (0, -(R + 0.05), b), 0.022)
 
 
@@ -567,8 +567,8 @@ def adamantine_helm():
     b = brow_of("Adamantine")
     parts = great_shell("Adamantine", AD, ADT) + kit.face("Face", AD + "@Visor", 62, flat(b, F + 0.02), 1.5, [(0.04, 0.09, -38, 38)])
     for s in (-1, 1):
-        horn = [(s * (R - 0.02), 0.06, 0.2), (s * (R + 0.2), 0.04, 0.26), (s * (R + 0.3), -0.2, 0.22), (s * (R + 0.25), -0.5, 0.12)]
-        parts.append(forge.sweep(f"RigidHorn{s}", "Bone#4A4038", kit.chamf(0.4), horn, [(0.11, 0.11), (0.095, 0.095), (0.065, 0.065), (0.008, 0.008)], side=(0, 1, 0)))
+        horn = [(s * (R - 0.02), 0.08, 0.2), (s * (R + 0.24), 0.06, 0.28), (s * (R + 0.37), -0.22, 0.24), (s * (R + 0.3), -0.56, 0.12)]
+        parts.append(forge.sweep(f"RigidHorn{s}", "Bone#4A4038", kit.chamf(0.4), horn, [(0.14, 0.14), (0.12, 0.12), (0.08, 0.08), (0.008, 0.008)], side=(0, 1, 0)))
     parts += kit.rivets("Rivet", ADT, [(math.sin(math.radians(a)) * (F + 0.025), -math.cos(math.radians(a)) * (F + 0.025), -0.3) for a in (-40, -20, 0, 20, 40)], 0.034)
     return parts + socket("Gem", ADT, (0, -(R + 0.05), b), 0.022)
 
@@ -696,8 +696,8 @@ def gold_helm():
         ang = 30 * i
         t = math.radians(ang)
         x, y = math.sin(t) * (R + 0.04), -math.cos(t) * (R + 0.04)
-        tall = 0.24 if ang == 0 else (0.15 if ang % 90 else 0.19)
-        parts.append(kit.block(f"Point{i}", AUD, (x, y, b + 0.015), (x * 1.1, y * 1.1, b + tall), (0.085, 0.018), (0.004, 0.008), side=(math.cos(t), math.sin(t), 0), c=0.2))
+        tall = 0.11 if ang in (90, 270) else 0.17
+        parts.append(kit.block(f"Point{i}", AUD, (x, y, b + 0.015), (x * 1.05, y * 1.05, b + tall), (0.085, 0.018), (0.004, 0.008), side=(math.cos(t), math.sin(t), 0), c=0.2))
     return parts + socket("Gem", AU, (0, -(R + 0.062), b), 0.026)
 
 
@@ -798,14 +798,13 @@ PTB = "Brass"
 
 
 def platinum_helm():
-    """A pierced visor under a pointed arch: two rows of lozenge openwork cut right through the
-    face, a low brass comb."""
+    """A pierced visor under a pointed arch: nine lozenges of openwork cut right through the face,
+    a low brass comb."""
     b = brow_of("Platinum")
     cuts = []
-    for row, zc in enumerate((0.02, -0.24)):
-        for c in (range(-36, 37, 18) if row == 0 else range(-27, 28, 18)):
-            for dz, da in ((0.1, 1.2), (0.07, 2.6), (0.04, 4.0), (0.015, 5.2)):  # a lozenge from stacked slots
-                cuts.append((zc - dz, zc + dz, c - da, c + da))
+    for zc in (0.045, -0.15, -0.345):  # nine lozenges, three by three, each from stacked slots
+        for c in (-25, 0, 25):
+            cuts += [(zc - dz, zc + dz, c - da, c + da) for dz, da in ((0.085, 1.6), (0.06, 3.6), (0.035, 5.6), (0.012, 7.6))]
     parts = great_shell("Platinum", PT, PTB) + kit.face("Face", PT + "@Visor", 62, flat(b), 1.5, cuts)
     return parts + [comb(PTB, "Platinum", 0.07)] + socket("Gem", PTB, (0, -(R + 0.05), b), 0.022)
 

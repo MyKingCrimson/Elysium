@@ -256,17 +256,20 @@ def cloth_cap(family, top=0.7, low=0.0, a=66, name="SoftCap"):
             forge.arc(name + "Fall", family, R - 0.005, a, 360 - a, [(-0.5, -0.03), (low + 0.02, -0.03), (low + 0.02, 0.0), (-0.5, 0.0)], 20)]
 
 
-def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.035, n=16, span=None):
+def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.06, n=16, span=None, notches=()):
     """A face plate with openings cut INTO it. Like visor(), plus cuts = [(z0, z1, angle0, angle1)]:
     each is a hole through the plate (a sight, a breath, a T opening, pierced work). `back` is the
     family of the sunk plate seen through the holes (dark, or the Gem family for light); None = open.
+    notches = more holes of the same form with nothing behind them (a cheek line, a V chin).
+    The plate is thicker than the painter's edge-wear reach, or wear smears round every hole.
     Returns a list of objects."""
     import bmesh
 
     a0, a1 = span or (-a, a)
     angles = {round(a0 + (a1 - a0) * i / n, 4) for i in range(n + 1)}
     zs = {round(lv[0], 4) for lv in levels}
-    for z0, z1, c0, c1 in cuts:
+    holes = list(cuts) + list(notches)
+    for z0, z1, c0, c1 in holes:
         zs |= {round(z0, 4), round(z1, 4)}
         angles |= {round(max(a0, c0), 4), round(min(a1, c1), 4)}
     zs, angles = sorted(zs), sorted(angles)
@@ -280,7 +283,7 @@ def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.0
         if not (0 <= i < len(angles) - 1 and 0 <= j < len(zs) - 1):
             return False
         ca, cz = (angles[i] + angles[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
-        return not any(z0 < cz < z1 and c0 < ca < c1 for z0, z1, c0, c1 in cuts)
+        return not any(z0 < cz < z1 and c0 < ca < c1 for z0, z1, c0, c1 in holes)
 
     bm = bmesh.new()
     outer = [[bm.verts.new(visor_point(a, levels, t, z, p)) for z in zs] for t in angles]
@@ -302,3 +305,14 @@ def face(name, family, a, levels, p=1.5, cuts=(), back="Steel#101012", thick=0.0
         suffix = "@Visor" if family.endswith("@Visor") and not back.endswith("@Visor") else ""
         parts.append(visor(name + "Back", back + suffix, a, levels, p, -thick, zs=[z for z in zs if z0 - 1e-6 <= z <= z1 + 1e-6], span=(c0, c1), thick=0.012, n=8))
     return parts
+
+
+def cheek_line(a_in, a_out=62, rise=0.16, steps=6):
+    """Notches for face(): the plate's lower edge climbs from a_in out to the cheek on both sides,
+    so the chin reads as a shallow V and the cheek line runs in towards it."""
+    out = []
+    for i in range(steps):
+        a0, a1 = a_in + (a_out - a_in) * i / steps, a_in + (a_out - a_in) * (i + 1) / steps
+        top = -0.5 + rise * (i + 1) / steps
+        out += [(-0.51, top, a0, a1 + 0.01), (-0.51, top, -a1 - 0.01, -a0)]
+    return out
