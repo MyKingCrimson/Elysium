@@ -1106,42 +1106,69 @@ def scrape(seed, stage=0):
     return c
 
 
+def metal_petal(c, base, tip_dir, ln, wid, lit_side, flat=False):
+    """One tongue of torn metal: a tapered petal from the breach edge, curled so its top edge catches light and its
+    underside falls into shadow. tip_dir is a unit (x, y); lit_side = +1 lights the edge on the upper side."""
+    bx, by = base
+    dx, dy = tip_dir
+    px, py = -dy, dx
+    k = 0.55 if flat else 1.0
+    # a broad tongue with a blunt, torn tip (never a tooth)
+    pts = [(bx + px * wid, by + py * wid), (bx + dx * ln * 0.6 + px * wid * 0.85, by + dy * ln * 0.6 + py * wid * 0.85),
+           (bx + dx * ln + px * wid * 0.35, by + dy * ln + py * wid * 0.35), (bx + dx * ln * 0.9 - px * wid * 0.2, by + dy * ln * 0.9 - py * wid * 0.2),
+           (bx + dx * ln * 0.55 - px * wid * 0.75, by + dy * ln * 0.55 - py * wid * 0.75), (bx - px * wid, by - py * wid)]
+    m = poly_mask(pts, 0.5)
+    c.paint(m, MID, 0.95, height=0.8 * k)
+    top = np.clip(m - shift(m, -px * 2.2 * lit_side, -py * 2.2 * lit_side), 0, 1)
+    under = np.clip(m - shift(m, px * 2.6 * lit_side, py * 2.6 * lit_side), 0, 1)
+    c.paint(top, HI, 0.95)  # the curled edge catching the light
+    c.paint(blur(under, 1.0), (26, 24, 24), 0.75)  # the underside in shadow
+    c.paint(blur(shift(m, 2.5, 3.5), 2.5) * (1 - m), (20, 18, 18), 0.45 * k, height=-0.2)  # its shadow on the plate
+    return m
+
+
 def rent_wide(seed, stage=0):
-    """Plate cut open: a long breach, its edges torn and curled outward, the dark padding and wound showing inside."""
+    """Plate cut open: a long dark breach whose edges have torn into curled tongues of metal of uneven size, bent out,
+    lit on top and dark beneath; the padding shows dark inside."""
     rng = np.random.default_rng(seed)
     pts = spine(rng, 200, 0.06)
     c = Canvas()
-    curl = np.clip(poly_mask(lens(pts, 24, 0.6, seed + 2, 0.35), 0.6) - poly_mask(lens(pts, 15, 0.6, seed + 1, 0.4), 0.6), 0, 1)
-    c.paint(blur(poly_mask(lens(pts, 30, 0.6, seed + 3, 0.3), 4), 3), (30, 26, 26), 0.4)  # soot and shadow round it
-    c.paint(curl, mix(MID, HI, noise(seed + 4, 6, 2)), 0.95, height=0.7 + 0.3 * noise(seed + 5, 5, 2))
-    bevel(c, curl, 1.4, 0.0, 0.6)
-    lit = np.clip(curl - shift(curl, 0, 2.5), 0, 1)
-    c.paint(lit, HI, 0.8)
-    gap = poly_mask(lens(pts, 15, 0.6, seed + 1, 0.4), 0.5)
-    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.2), DARK_GAP, blur(gap, 3)), 1.0, height=-1.0 * blur(gap, 2))
-    pen_edge(c, poly_mask(lens(pts, 24, 0.6, seed + 2, 0.35), 0.6), seed + 6, 1.0, 0.7)
+    c.paint(blur(poly_mask(lens(pts, 26, 0.6, seed + 3, 0.15), 4), 3), (30, 26, 26), 0.4)  # soot and shadow round it
+    gap = poly_mask(lens(pts, 13, 0.6, seed + 1, 0.12), 0.5)
+    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.15), DARK_GAP, blur(gap, 3)), 1.0, height=-1.0 * blur(gap, 2))
+    for side in (-1, 1):
+        t = 0.12 + rng.random() * 0.06
+        while t < 0.9:
+            x, y, _ = pts[int(t * (len(pts) - 1))]
+            half = 13 * math.sin(math.pi * t) ** 0.6 * (0.6 + 0.4 * math.sin(math.pi * t))
+            long_ = rng.random() < 0.3
+            ln = (14 + rng.random() * 8) if long_ else (5 + rng.random() * 6)
+            ang = math.radians(side * 90 + (rng.random() - 0.5) * 50)
+            metal_petal(c, (x, y + side * half * 0.85), (math.cos(ang) * 0.25 * -side + math.sin(ang) * 0, side * 1.0), ln, 6 + rng.random() * 5,
+                        1 if side < 0 else -1, flat=rng.random() < 0.25)
+            t += 0.1 + rng.random() * 0.1
+    pen_edge(c, gap, seed + 6, 1.0, 0.6)
     return c
 
 
 def petals(c, seed, r_hole, n_pet, cx=0.0, cy=0.0):
-    """Metal punched inward round a hole: petals bent into it, a raised burr ring round the outside."""
+    """Metal punched inward round a hole: 4-6 petals of different lengths bent into it (one folded flatter than the
+    rest), a raised burr ring round the outside."""
     rng = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
-    x = xx / K - CELL / 2 - cx
-    y = yy / K - CELL / 2 - cy
-    r = np.sqrt(x * x + y * y)
-    th = np.arctan2(y, x)
-    ph = rng.random() * 6
-    tear_ = noise(seed + 7, 5, 2) - 0.5
-    ragged = r_hole * (1 + 0.3 * np.abs(np.sin(th * n_pet / 2 + ph)) * (0.5 + noise(seed + 8, 12, 2)) - 0.15 + 0.5 * tear_)
-    hole = np.clip((ragged - r) / 1.2, 0, 1)
-    ring = np.clip(1 - np.abs(r - r_hole * 1.9) / (r_hole * 0.8), 0, 1)
-    petal = np.clip((r_hole * 1.5 - r) / 2, 0, 1) * np.clip(np.abs(np.sin(th * n_pet / 2 + ph)) * 2 - 0.3, 0, 1) * (1 - hole)
-    c.paint(blur(ring, 2), MID, 0.5, height=0.5 * ring)
-    c.shade(blur(ring * np.clip(-(x + y) / (r_hole * 3), 0, 1), 1.5), INK_T, 0.35)
-    c.paint(petal, mix(MID, HI, np.clip(-(x + y) / (r_hole * 2) + 0.5, 0, 1)), 0.95, height=-0.6 * petal)
-    bevel(c, petal, 0.8, 0.0, 0.5, sunk=True)
-    c.paint(hole, DARK_GAP, 1.0, height=-1.0)
+    ring = np.clip(ellipse_mask(cx, cy, r_hole * 2.2, r_hole * 2.2, 3) - ellipse_mask(cx, cy, r_hole * 1.3, r_hole * 1.3, 3), 0, 1)
+    c.paint(blur(ring, 2), MID, 0.45, height=0.5 * ring)
+    c.shade(blur(ring * np.clip(1 - shift(ring, 3, 3), 0, 1), 1.5), INK_T, 0.3)
+    hole = ellipse_mask(cx, cy, r_hole, r_hole * 0.9, 1.0) * np.clip(0.75 + noise(seed + 7, 4, 2) * 0.5, 0, 1)
+    c.paint(np.clip(hole * 1.4, 0, 1), DARK_GAP, 1.0, height=-1.0)
+    n = max(4, min(6, n_pet))
+    flat_one = int(rng.integers(0, n))
+    a0 = rng.random() * math.tau
+    for i in range(n):
+        a = a0 + i / n * math.tau + (rng.random() - 0.5) * 0.5
+        ln = r_hole * (0.5 + rng.random() * 0.8)
+        bx, by = cx + math.cos(a) * r_hole * 1.25, cy + math.sin(a) * r_hole * 1.2
+        lit = 1 if math.sin(a) < 0 else -1
+        metal_petal(c, (bx, by), (-math.cos(a), -math.sin(a)), ln, r_hole * (0.28 + rng.random() * 0.15), lit, flat=(i == flat_one))
     return hole
 
 
@@ -1222,49 +1249,71 @@ def links(seed, stage=0):
 
 
 def hide_cut(seed, stage=0):
-    """Leather cut through: the lips curl apart showing the pale cut edge of the hide, the dark padding inside
-    (v2 wider, a flap hanging)."""
+    """Leather cuts clean: a smooth curved slit gaping slightly, the pale cut edge of the hide a thin line on each lip.
+    v2 (wide): the lips curl back and the layers of the hide show (grain face, pale core, dark flesh side)."""
     rng = np.random.default_rng(seed)
     wide = (seed - 13) // 7919 == 2
-    pts = spine(rng, 190, 0.05)
+    pts = spine(rng, 190, 0.07)
     c = Canvas()
-    w = 17 if wide else 11
-    outer = poly_mask(lens(pts, w + 7, 0.6, seed + 1, 0.2), 0.6)
-    gap = poly_mask(lens(pts, w, 0.6, seed + 2, 0.25), 0.5)
-    edge = np.clip(outer - gap, 0, 1)
-    c.paint(blur(outer, 3), (40, 36, 34), 0.4)
-    c.paint(edge, (232, 220, 200), 0.9, height=0.6)  # the cut edge of the hide is paler than its face
-    bevel(c, edge, 1.2, 0.0, 0.5)
-    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.25), DARK_GAP, blur(gap, 3)), 1.0, height=-1.0 * blur(gap, 2))
-    if wide:  # a strip of hide hangs from the lower lip, showing its pale cut edge
-        x, y, _ = pts[52]
-        strip = line_mask([(x - 4, y + w), (x - 2, y + w + 12), (x + 3, y + w + 22)], 7, 0.6)
-        c.paint(strip, (232, 220, 200), 0.9, height=0.8)
-        c.paint(blur(shift(strip, 2, 3), 2) * (1 - strip), (20, 18, 18), 0.5)
-        bevel(c, strip, 1.0, 0.0, 0.4)
-    pen_edge(c, outer, seed + 3, 1.0, 0.7)
+    w = 9 if wide else 5
+    gap = poly_mask(lens(pts, w, 0.75, seed + 2, 0.02), 0.5)
+    edge = np.clip(poly_mask(lens(pts, w + 2.2, 0.75, seed + 2, 0.02), 0.5) - gap, 0, 1)
+    c.paint(blur(poly_mask(lens(pts, w + 8, 0.7, seed + 1, 0.02), 3), 3), (40, 36, 34), 0.3)
+    if wide:
+        curl = np.clip(poly_mask(lens(pts, w + 9, 0.7, seed + 3, 0.04), 0.6) - poly_mask(lens(pts, w + 2.2, 0.75, seed + 2, 0.02), 0.5), 0, 1)
+        c.paint(curl, MID, 0.9, height=0.7)  # the lip rolled back: the hide's face
+        bevel(c, curl, 1.2, 0.25, 0.5)
+        inner = np.clip(poly_mask(lens(pts, w + 4.5, 0.75, seed + 2, 0.02), 0.5) - poly_mask(lens(pts, w + 2.2, 0.75, seed + 2, 0.02), 0.5), 0, 1)
+        c.paint(inner, (120, 104, 92), 0.9, height=0.4)  # the dark flesh side
+    c.paint(edge, (232, 220, 200), 0.9, height=0.3)  # the pale cut edge
+    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.2), DARK_GAP, blur(gap, 2)), 1.0, height=-1.0 * blur(gap, 1.5))
     return c
 
 
 def hide_hole(seed, stage=0):
-    """A point through leather: a split puncture, the hide pushed in round it."""
+    """A point through leather: a ragged hole with a pale torn ring, a short split running along the grain, the hide
+    pushed in round it."""
     c = Canvas()
-    ring = ellipse_mask(0, 0, 22, 18, 6)
+    ring = ellipse_mask(0, 0, 40, 34, 8)
     c.paint(ring, (60, 60, 60), 0.3, height=-0.5 * ring)
-    hole = poly_mask([(-14, 0), (0, -6), (14, 0), (0, 6)], 0.8)
-    c.paint(np.clip(poly_mask([(-18, 0), (0, -9), (18, 0), (0, 9)], 0.6) - hole, 0, 1), (232, 220, 200), 0.85, height=0.3)
-    c.paint(hole, DARK_GAP, 1.0, height=-1.0)
+    split_ = line_mask([(14, -2), (30, -5), (44, -6)], 3.2, 0.5)
+    hole = ellipse_mask(0, 0, 18, 15, 1.0) * np.clip(0.7 + noise(seed, 5, 2) * 0.6, 0, 1)
+    torn = np.clip(ellipse_mask(0, 0, 24, 21, 1.5) * np.clip(0.6 + noise(seed + 1, 4, 2) * 0.7, 0, 1) - hole, 0, 1)
+    c.paint(torn, (232, 220, 200), 0.85, height=0.3)
+    c.paint(np.maximum(np.clip(hole * 1.3, 0, 1), split_), DARK_GAP, 1.0, height=-1.0)
+    c.paint(np.clip(line_mask([(14, -5), (44, -9)], 1.4, 0.4) - split_, 0, 1), (232, 220, 200), 0.6)
     return c
 
 
 def scuff(seed, stage=0):
-    """A blunt blow on leather or cloth: the surface crushed and scuffed pale, nap rubbed one way, nothing broken."""
+    """A blunt blow on leather or cloth that held: one directional patch, lighter and rougher (the nap raised), short
+    strokes along the blow, a soft edge."""
+    rng = np.random.default_rng(seed)
     c = Canvas()
-    f = contusion_field(seed, 70, 50, 4)
-    patch = np.clip(f * 2 - 0.3, 0, 1)
-    rub = patch * np.clip((noise(seed + 1, 4, 2) - 0.35) * 2.5, 0, 1)
-    c.paint(blur(patch, 3), (50, 46, 44), 0.35, height=-0.4 * blur(patch, 4))
-    c.paint(rub, (236, 230, 220), 0.55)
+    patch = ellipse_mask(0, 0, 62, 26, 14) * np.clip(0.75 + noise(seed + 1, 30, 2) * 0.5, 0, 1)
+    strokes = np.zeros((N, N), np.float32)
+    for _ in range(36):
+        x0, y0 = (rng.random() - 0.5) * 100, (rng.random() - 0.5) * 34
+        ln = 6 + rng.random() * 14
+        strokes = np.maximum(strokes, line_mask([(x0, y0), (x0 + ln, y0 - ln * 0.18)], 0.9 + rng.random(), 0.4) * (0.4 + 0.6 * rng.random()))
+    strokes *= np.clip(patch * 1.5, 0, 1)
+    c.paint(blur(patch, 3), (236, 230, 220), 0.3, height=0.15 * blur(patch, 3))
+    c.paint(strokes, (240, 236, 228), 0.55, height=0.2)
+    return c
+
+
+def crush(seed, stage=0):
+    """A heavy blunt blow on leather: a darker compressed patch with 2-3 crease lines across it, no speckle."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    patch = ellipse_mask(0, 0, 54, 32, 12)
+    c.paint(patch, (60, 54, 50), 0.45, height=-0.6 * patch)
+    for k in range(2 + int(rng.random() * 2)):
+        y0 = -14 + k * 13 + (rng.random() - 0.5) * 4
+        pts = [(-40 + 80 * u, y0 + 6 * math.sin(u * 3 + k) - 4 * u) for u in np.linspace(0, 1, 9)]
+        cr = line_mask(pts, 1.8, 0.4) * np.clip(patch * 1.6, 0, 1)
+        c.paint(cr, (26, 22, 20), 0.7, height=-0.4)
+        c.paint(shift(cr, -1.0, -1.2) * (1 - cr), (240, 236, 228), 0.35)
     return c
 
 
@@ -1290,15 +1339,17 @@ def seep(seed, stage=0):
     hole = (seed - 13) // 7919 == 2
     c = Canvas()
     if hole:
-        well = ellipse_mask(0, 2, 12, 12, 2)
-        pts = [(0.0, 0.0, 0.5)] * 3
-        c.paint(well, mix(BLOOD, CLOT, blur(well, 3)), 0.95, height=0.4, wet=1.0)
+        well = np.clip(ellipse_mask(0, 7, 10, 5, 1.2) - ellipse_mask(0, 3, 9, 5, 1.2), 0, 1)  # wells over the lower lip only
+        c.paint(well, mix(CLOT, BLOOD, noise(seed + 4, 5, 2)), 0.95, height=0.4, wet=1.0)
+        c.paint(ellipse_mask(-3, 7.5, 3, 1, 0.4), SHEEN, 0.7)
         lip = [(-6 + 12 * t, 8, t) for t in np.linspace(0, 1, 40)]
     else:
         lip = [(x, y + 6, t) for x, y, t in spine(rng, 190, 0.05)]
-        inside = poly_mask(lens([(x, y - 6, t) for x, y, t in lip], 6, 0.6, seed + 2, 0.4), 1.0)  # the wound glinting wet in the breach
-        c.paint(inside * np.clip(0.4 + noise(seed + 3, 8, 2), 0, 1), mix(BLOOD, (150, 40, 40), noise(seed + 4, 5, 2)), 0.85, height=0.1, wet=1.0)
-    drips(c, rng, lip, 2 if hole else 3, 70 if hole else 60, 0.15, 3.4)
+        # in the dark of the breach only a sliver of wet wine shows, low on the lower lip, with a glint: red never fills it
+        sliver = line_mask([(x, y - 2.5) for x, y, t in lip[30:70]], 2.4, 0.6) * np.clip(0.3 + noise(seed + 3, 8, 2), 0, 1)
+        c.paint(sliver, mix(CLOT, BLOOD, noise(seed + 4, 5, 2)), 0.9, height=0.2, wet=1.0)
+        c.paint(line_mask([(x - 1, y - 3.5) for x, y, t in lip[44:56]], 0.9, 0.3), SHEEN, 0.7)
+    drips(c, rng, lip, 2 if hole else 3, 70 if hole else 60, 0.15, 5.2)  # bold enough to read at fighting distance
     return c
 
 
@@ -1318,7 +1369,7 @@ def soak(seed, stage=0):
 ARMOUR = {
     # tinted with the piece / garment colour in game
     "Scrape": (scrape, 1), "RentWide": (rent_wide, 1), "Pock": (pock, 1), "Punct": (punct, 2), "DentCrack": (dent_crack, 1),
-    "Links": (links, 2), "Hide": (hide_cut, 2), "HideHole": (hide_hole, 1), "Scuff": (scuff, 1), "TearHole": (tear_hole, 1),
+    "Links": (links, 2), "Hide": (hide_cut, 2), "HideHole": (hide_hole, 1), "Scuff": (scuff, 1), "Crush": (crush, 1), "TearHole": (tear_hole, 1),
     # never tinted: the blood that shows the wearer is hurt
     "Seep": (seep, 2), "Soak": (soak, 2),
 }
@@ -1371,7 +1422,7 @@ def main():
             c = fn(seed)
             name = kind + str(v)
             c.image().save(os.path.join(out, name + ".png"))
-            normal, rough = c.maps(dry=0.4 if kind in METAL else 0.72)
+            normal, rough = c.maps(dry=0.4 if kind in METAL else 0.72, glossy=0.04 if kind == "Seep" else 0.12)  # wet blood glints at night
             normal.save(os.path.join(out, name + "_n.png"))
             rough.save(os.path.join(out, name + "_r.png"))
             count += 1
