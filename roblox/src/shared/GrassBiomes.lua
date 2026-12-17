@@ -19,6 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local IS_SERVER = RunService:IsServer()
 
 local Biomes = {}
 
@@ -317,7 +318,8 @@ end
 local function indexStep()
 	local now = os.clock()
 	if sHead > #scan then
-		if now - scanDoneAt < CFG.Rescan then return end
+		-- the server holds the whole map (nothing streams there): one scan is enough
+		if now - scanDoneAt < (if IS_SERVER then math.huge else CFG.Rescan) then return end
 		beginScan()
 	end
 	local stopAt = now + (if now < startedAt + CFG.StartTime then CFG.StartBudget else CFG.IndexBudget) / 1000
