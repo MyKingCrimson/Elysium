@@ -55,34 +55,34 @@ const A = {
 // [drawing, width, dx, dy, turn, drip length (0 = none)]
 const R = {
   Head: {
-    cut:    [[['Nick1_Fresh', 0.32, 0, 0, -12, 0]], [['Lac2_Fresh', 0.5, 0, 0, -10, 0.3]], [['Skull1_Fresh', 0.62, 0, 0, -8, 0.3]]],
-    pierce: [[['Slit1_Fresh', 0.18, 0, 0, 30, 0]], [['Slit1_Fresh', 0.34, 0, 0, 30, 0.25]], [['Skull1_Fresh', 0.62, 0, 0, 30, 0.3]]],
-    blunt:  [[['Egg1_Fresh', 0.5, 0, 0, 0, 0]], [['Egg1_Fresh', 0.5, 0, 0, 0, 0], ['Split1_Fresh', 0.4, 0, 0, -6, 0.25]], [['Skull1_Fresh', 0.62, 0, 0, 0, 0.3]]],
+    cut:    [[['Nick1_Fresh', 0.55, 0, 0, -12, 0]], [['Lac2_Fresh', 0.5, 0, 0, -10, 0.3]], [['Skull1_Fresh', 0.62, 0, 0, -8, 0.3]]],
+    pierce: [[['Slit1_Fresh', 0.18, 0, 0, 30, 0]], [['Slit1_Fresh', 0.34, 0, 0, 30, 0.25]], [['Skull2_Fresh', 0.62, 0, 0, 30, 0.3]]],
+    blunt:  [[['Egg1_Fresh', 0.5, 0, 0, 0, 0]], [['Egg1_Fresh', 0.5, 0, 0, 0, 0], ['Split1_Fresh', 0.4, 0, 0, -6, 0.25]], [['Skull3_Fresh', 0.66, 0, 0, 0, 0.25]]],
   },
   Eyes: {
-    cut:    [[['Nick1_Fresh', 0.26, 0, 0.15, -8, 0]], [['BlackEye1_Fresh', 0.48, 0, 0, 0, 0], ['Lac2_Fresh', 0.3, 0, 0.15, -8, 0.2]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
+    cut:    [[['Nick1_Fresh', 0.5, 0, 0.15, -8, 0]], [['BlackEye1_Fresh', 0.48, 0, 0, 0, 0], ['Lac2_Fresh', 0.3, 0, 0.15, -8, 0.2]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
     pierce: [[['Slit1_Fresh', 0.14, 0.05, 0.16, 20, 0]], [['BlackEye1_Fresh', 0.48, 0, 0, 0, 0], ['Slit1_Fresh', 0.22, 0.05, 0.16, 20, 0.2]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
     blunt:  [[['BlackEye1_Fresh', 0.48, 0, 0, 0, 0]], [['BlackEye2_Fresh', 0.5, 0, 0, 0, 0], ['Split1_Fresh', 0.24, 0, 0.17, 0, 0.15]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
   },
   Torso: {
-    cut:    [[['Nick1_Fresh', 0.4, 0, 0, 24, 0]], [['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.45]], [['Ribs2_Fresh', 0.95, 0, -0.1, 8, 0], ['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.5]]],
+    cut:    [[['Nick1_Fresh', 0.6, 0, 0, 24, 0]], [['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.45]], [['Ribs2_Fresh', 0.95, 0, -0.1, 8, 0], ['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.5]]],
     pierce: [[['Slit1_Fresh', 0.22, 0, 0, 10, 0]], [['Slit1_Fresh', 0.42, 0, 0, 10, 0.4]], [['Ribs2_Fresh', 0.95, 0, -0.1, 8, 0], ['Slit1_Fresh', 0.42, 0, 0, 10, 0.45]]],
     blunt:  [[['Ribs1_Fresh', 0.9, 0, -0.05, 8, 0]], [['Ribs1_Fresh', 0.9, 0, -0.05, 8, 0], ['Graze1_Fresh', 0.6, 0.05, 0.05, 20, 0]], [['Ribs2_Fresh', 1.0, 0, -0.05, 8, 0]]],
   },
   Core: {
-    cut:    [[['Nick1_Fresh', 0.4, 0, 0, -16, 0]], [['Lac1_Fresh', 0.95, 0, 0, -16, 0.4]], [['Flank1_Fresh', 1.1, 0, -0.02, -6, 0], ['Lac1_Fresh', 0.95, 0, 0, -16, 0.45]]],
+    cut:    [[['Nick1_Fresh', 0.6, 0, 0, -16, 0]], [['Lac1_Fresh', 0.95, 0, 0, -16, 0.4]], [['Flank1_Fresh', 1.1, 0, -0.02, -6, 0], ['Lac1_Fresh', 0.95, 0, 0, -16, 0.45]]],
     pierce: [[['Slit1_Fresh', 0.22, 0, 0, 0, 0]], [['Slit1_Fresh', 0.42, 0, 0, 0, 0.35]], [['Flank1_Fresh', 1.1, 0, -0.02, -6, 0], ['Slit1_Fresh', 0.42, 0, 0, 0, 0.4]]],
     blunt:  [[['Bruise1_Fresh', 0.6, 0, 0, 0, 0]], [['Flank1_Fresh', 1.0, 0, 0, -6, 0]], [['Flank1_Fresh', 1.15, 0, 0, -6, 0], ['Bruise2_Fresh', 0.6, -0.15, 0.05, 0, 0]]],
   },
   Arms: {
-    cut:    [[['Nick1_Fresh', 0.38, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
-    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
-    blunt:  [[['Bruise1_Fresh', 0.55, 0, 0, 0, 0], ['Graze1_Fresh', 0.5, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
+    cut:    [[['Nick1_Fresh', 0.62, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
+    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open2', 0.9, 0, 0, 90, 0.4]]],
+    blunt:  [[['Bruise1_Fresh', 0.55, 0, 0, 0, 0], ['Graze1_Fresh', 0.6, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
   },
   Legs: {
-    cut:    [[['Nick1_Fresh', 0.38, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
-    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
-    blunt:  [[['Bruise2_Fresh', 0.55, 0, 0, 0, 0], ['Graze2_Fresh', 0.5, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
+    cut:    [[['Nick1_Fresh', 0.62, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
+    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open2', 0.9, 0, 0, 90, 0.4]]],
+    blunt:  [[['Bruise2_Fresh', 0.55, 0, 0, 0, 0], ['Graze2_Fresh', 0.6, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
   },
 };
 function dripCard(name, x, topY, width, length, z) {
@@ -93,7 +93,47 @@ function dripCard(name, x, topY, width, length, z) {
     normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const q = new THREE.Mesh(geo, m); q.position.set(x, topY, z + 0.09); q.scale.y = length * share; q.renderOrder = 5; g.add(q);
 }
+const CLIP = P.get('clip') === '1';
 const a = A[AREA];
+const dripsLive = [];
+if (CLIP) {
+  // hit lands, the cut opens, blood runs, Mend seals it (stitches), then it heals to a faint line
+  const at = [a.at[0] + 0.15, a.at[1]], w = 0.95, turn = 24;
+  const fresh = card('Lac1_Fresh', w, at, turn, 1, a.at[2]);
+  const closing = card('Lac1_Closing', w, at, turn, 2, a.at[2]);
+  const healed = card('Lac1_Healed', w, at, turn, 3, a.at[2]);
+  for (const q of [closing, healed]) q.material.opacity = 0;
+  const lip = at[1] - 0.04;
+  for (const [n, x, ww, len, st, gr] of [['Drip1', at[0] - 0.1, 0.4, 0.5, 0.45, 2.4], ['Drip3', at[0] + 0.13, 0.3, 0.32, 0.8, 2.0]]) {
+    const geo = new THREE.PlaneGeometry(ww, 1); geo.translate(0, -0.5, 0);
+    const mk = (f, srgb) => { const t = tex(f, srgb).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+    const m = new THREE.MeshStandardMaterial({ map: mk(`../pbr/${n}.png`, true), normalMap: mk(`../pbr/${n}_n.png`), roughnessMap: mk(`../pbr/${n}_r.png`), roughness: 1,
+      normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -4 });
+    const q = new THREE.Mesh(geo, m); q.position.set(x, lip + (x - at[0]) * Math.tan(turn * Math.PI / 180), a.at[2] + 0.11); q.renderOrder = 6; g.add(q);
+    dripsLive.push({ q, m, len, st, gr });
+  }
+  // Mend: a verdigris ring pulse on the skin before the stitches
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 48), new THREE.MeshBasicMaterial({ color: 0x7FB09A, transparent: true, opacity: 0, depthWrite: false }));
+  ring.position.set(at[0], at[1], a.at[2] + 0.13); ring.renderOrder = 9; g.add(ring);
+  const cl = (v) => Math.min(1, Math.max(0, v)), ease = (u) => 1 - (1 - u) ** 3;
+  window.renderAt = (t) => {
+    const open = ease(cl((t - 0.25) / 0.2));
+    fresh.scale.set(Math.max(open, 0.001), 0.6 + 0.4 * open, 1); fresh.material.opacity = open > 0 ? 1 - cl((t - 4.0) / 0.5) : 0;
+    closing.material.opacity = cl((t - 4.0) / 0.5) * (1 - cl((t - 6.2) / 0.8));
+    healed.material.opacity = cl((t - 6.2) / 0.8);
+    const pulse = cl((t - 3.7) / 0.15) * (1 - cl((t - 3.85) / 0.25));
+    ring.material.opacity = pulse * 0.9; ring.scale.setScalar(0.8 + 0.6 * cl((t - 3.7) / 0.4));
+    for (const d of dripsLive) {
+      const u = ease(cl((t - d.st) / d.gr)), h = Math.max(u * d.len, 0.001), share = h / d.len;
+      d.q.visible = u > 0.002; d.q.scale.y = h;
+      for (const tx of [d.m.map, d.m.normalMap, d.m.roughnessMap]) { tx.repeat.set(1, share); tx.offset.set(0, 1 - share); }
+      const dry = cl((t - d.st - 0.8) / 3);
+      d.m.color.copy(DARK).multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.55, 0.45, 0.45), dry));
+      d.m.opacity = 1 - cl((t - 4.0) / 0.6);  // Mend clears the running blood as it seals
+    }
+    r.render(scene, cam);
+  };
+} else {
 let n = 0;
 for (const [name, w, dx, dy, turn, drip] of R[AREA][CAUSE][LEVEL]) {
   card(name, w, [a.at[0] + dx, a.at[1] + dy], turn, n, a.at[2]);
@@ -105,8 +145,9 @@ for (const [name, w, dx, dy, turn, drip] of R[AREA][CAUSE][LEVEL]) {
   }
   n++;
 }
+}
 const cam = new THREE.PerspectiveCamera(a.fov, 1, 0.1, 100);
 cam.position.set(...a.cam); cam.lookAt(...a.look);
 key.position.set(-5, 9, 7); key.target.position.set(0, 3, 0);
-setTimeout(() => { r.render(scene, cam); document.title = 'ready'; }, 1200);
+setTimeout(() => { if (CLIP) window.renderAt(0); else r.render(scene, cam); document.title = 'ready'; }, 1200);
 </script></body></html>
