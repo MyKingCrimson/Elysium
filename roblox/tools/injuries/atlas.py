@@ -12,7 +12,7 @@ import sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "..", "assets", "injuries")
+SRC = os.environ.get("INJURY_SRC") or os.path.join(HERE, "..", "..", "assets", "injuries")
 DATA = os.path.join(HERE, "..", "..", "src", "shared", "SpellData.lua")
 GRID, CELL = 4, 256
 

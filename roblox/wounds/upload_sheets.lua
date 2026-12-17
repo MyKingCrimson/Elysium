@@ -1,18 +1,26 @@
 -- Elysium wounds: uploads the picked InjurySheet<N>.png colour sheets (only those; _n/_r are for the later
 -- SurfaceAppearance step) and writes their ids into ReplicatedStorage.SpellData's Fx.Mend.Sheets line.
 -- Run from the command bar in Edit mode, after install_wounds.lua. Ids are also kept in ServerStorage.WoundSheetIds.
+-- Upload ONE sheet per run and check for any moderation notice before the next (Dec 17: a realistic sheet got the
+-- owner's account a warning). Only the toned-down ink sheets (roblox/assets/injuries_safe) may be uploaded.
+-- Earlier runs' ids are read back from WoundSheetIds; SpellData is written once all 8 are in.
 local SS = game:GetService("StudioService")
 local AS = game:GetService("AssetService")
 local out = game:GetService("ServerStorage"):FindFirstChild("WoundSheetIds") or Instance.new("StringValue")
 out.Name = "WoundSheetIds"
 out.Parent = game:GetService("ServerStorage")
 local ids, lines = {}, {}
+for line in string.gmatch(out.Value, "[^\n]+") do
+	local n, id = string.match(line, "^InjurySheet(%d+)%.png = (%d+) Enum%.CreateAssetResult%.Success$")
+	if n then ids[tonumber(n)] = tonumber(id) end
+	table.insert(lines, line)
+end
 for _, f in ipairs(SS:PromptImportFiles({ "png" }) or {}) do
 	local n = tonumber(string.match(f.Name, "^InjurySheet(%d+)%.png$"))
 	if n then
 		local ok, result, id = pcall(function()
 			local img = AS:CreateEditableImageAsync(Content.fromUri(f:GetTemporaryId()))
-			return AS:CreateAssetAsync(img, Enum.AssetType.Image, { Name = "Elysium wounds sheet " .. n, Description = "Elysium wound and armour damage atlas" })
+			return AS:CreateAssetAsync(img, Enum.AssetType.Image, { Name = "Elysium marks " .. n, Description = "Elysium stylised ink marks atlas" })
 		end)
 		if ok and result == Enum.CreateAssetResult.Success then ids[n] = id end
 		table.insert(lines, f.Name .. " = " .. (if ok then tostring(id) .. " " .. tostring(result) else "ERR " .. tostring(result)))
