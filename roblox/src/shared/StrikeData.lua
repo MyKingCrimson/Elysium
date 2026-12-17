@@ -9,17 +9,17 @@ local StrikeData = {
 	-- nothing is drawn for a strike further than this from the camera
 	Range = 140,
 
-	-- Uploaded images (asset ids; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
+	-- Uploaded images (asset ids, uploaded Dec 17 2026; mesh textures: ink_stroke 104553597242422, thrust_wind 103412086044643; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
 	-- Painted by roblox/models/strikefx/strike_assets.py (out/ folder, file name in brackets).
 	Assets = {
-		InkTrail = 0, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, upload [ink_trail_v.png] here instead
-		Starburst = 0, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
-		Core = 0, -- [starburst_0.png] the one hard core frame
-		Spark = 0, -- [spark_leaf.png]
-		Splatter = 0, -- [blood_sheet.png] 2x2 flipbook
-		Dust = 0, -- [dust_puff.png]
-		Ring = 0, -- [fx_ring.png] the ring a thrust punches through the air
-		Cracks = { 0, 0, 0 }, -- [crack_1.png, crack_2.png, crack_3.png]
+		InkTrail = 85716468100753, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, use [ink_trail_v.png] = 97744985805991
+		Starburst = 131442840036595, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
+		Core = 79169740348869, -- [starburst_0.png] the one hard core frame
+		Spark = 107653231548236, -- [spark_leaf.png]
+		Splatter = 138570541373044, -- [blood_sheet.png] 2x2 flipbook
+		Dust = 102767354141270, -- [dust_puff.png]
+		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
+		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
 	},
 
 	-- The weapon's own swing trail (made by the combat client on every swing) is restyled into the ink stroke,
@@ -43,6 +43,7 @@ local StrikeData = {
 	Crescent = {
 		Folder = "StrikeAssets",
 		HeavyFrom = 0.5, -- strength from which the wide 165 degree crescent is used
+		MaxRadius = 9, -- studs: a fitted turning point further than this from the tip is ignored
 		Out = 1.06, -- radius share: the crescent sits just outside the tip's path (the air pushed, not the blade)
 		Scale = { 1, 1.12 }, -- light to heavy
 		Alpha = { 0.12, 0 }, -- starting transparency; the texture carries its own two values

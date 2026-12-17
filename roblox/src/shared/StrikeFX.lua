@@ -282,11 +282,42 @@ local function takeMesh(name: string): MeshPart?
 	return part
 end
 
+-- The point the blade turned about: closest to every sampled blade line (base -> tip), by least squares.
+-- The trail's base sits partway up the blade, so the bases alone would put the centre far too close to the tips.
+local function pivotOf(points: { Vector3 }, roots: { Vector3 }): Vector3?
+	local m11, m12, m13, m22, m23, m33 = 0, 0, 0, 0, 0, 0
+	local b = Vector3.zero
+	for i, a in roots do
+		local d = points[i] - a
+		if d.Magnitude > 1e-3 then
+			d = d.Unit
+			m11 += 1 - d.X * d.X
+			m12 -= d.X * d.Y
+			m13 -= d.X * d.Z
+			m22 += 1 - d.Y * d.Y
+			m23 -= d.Y * d.Z
+			m33 += 1 - d.Z * d.Z
+			b += a - d * d:Dot(a)
+		end
+	end
+	local det = m11 * (m22 * m33 - m23 * m23) - m12 * (m12 * m33 - m23 * m13) + m13 * (m12 * m23 - m22 * m13)
+	if math.abs(det) < 1e-4 then return nil end
+	local x = (b.X * (m22 * m33 - m23 * m23) - m12 * (b.Y * m33 - m23 * b.Z) + m13 * (b.Y * m23 - m22 * b.Z)) / det
+	local y = (m11 * (b.Y * m33 - m23 * b.Z) - b.X * (m12 * m33 - m23 * m13) + m13 * (m12 * b.Z - b.Y * m13)) / det
+	local z = (m11 * (m22 * b.Z - b.Y * m23) - m12 * (m12 * b.Z - b.Y * m13) + b.X * (m12 * m23 - m22 * m13)) / det
+	return Vector3.new(x, y, z)
+end
+
 -- The plane, centre, middle and radius of the arc the tip travelled (nil for a path with no turn in it).
 local function fitArc(points: { Vector3 }, roots: { Vector3 }): (Vector3?, Vector3, Vector3, number)
 	local centre = Vector3.zero
 	for _, p in roots do centre += p end
 	centre /= #roots
+	local pivot = pivotOf(points, roots)
+	-- trust the pivot only when it lies behind the bases, within a long blade's reach of the tips
+	if pivot and (points[1] - pivot).Magnitude <= CRES.MaxRadius and (pivot - centre):Dot(points[math.ceil(#points / 2)] - centre) < 0 then
+		centre = pivot
+	end
 	local normal = Vector3.zero
 	for i = 1, #points - 1 do normal += (points[i] - centre):Cross(points[i + 1] - centre) end
 	if normal.Magnitude < 1e-4 then return nil, UP, UP, 0 end
@@ -633,11 +664,11 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 end
 
 -- A painted crack: one decal that grows out from the centre over Draw, stays, then fades.
-local function decalCrack(image: string, position: Vector3, normal: Vector3, u: Vector3, v: Vector3, dark: Color3)
+local function decalCrack(image: string, position: Vector3, normal: Vector3, u: Vector3, v: Vector3, tint: Color3)
 	local part = crackPool:take() :: Part
 	local decal = part:FindFirstChildOfClass("Decal") :: Decal
 	decal.Texture = image
-	decal.Color3 = dark
+	decal.Color3 = tint
 	decal.Transparency = 0
 	local angle = math.random() * TAU
 	local frame = CFrame.fromMatrix(position + normal * CRACK.Lift, u * math.cos(angle) + v * math.sin(angle), normal)
@@ -689,7 +720,7 @@ function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?, mat
 		if image then table.insert(images, image) end
 	end
 	if #images > 0 then
-		decalCrack(images[math.random(#images)], position, normal, u, v, dark)
+		decalCrack(images[math.random(#images)], position, normal, u, v, base) -- the image carries its own dark; tinted by the surface
 		if level() > 0 then chips(position, normal, base, material or Enum.Material.Slate) end
 		return
 	end

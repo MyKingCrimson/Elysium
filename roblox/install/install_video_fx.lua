@@ -23,17 +23,17 @@ local StrikeData = {
 	-- nothing is drawn for a strike further than this from the camera
 	Range = 140,
 
-	-- Uploaded images (asset ids; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
+	-- Uploaded images (asset ids, uploaded Dec 17 2026; mesh textures: ink_stroke 104553597242422, thrust_wind 103412086044643; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
 	-- Painted by roblox/models/strikefx/strike_assets.py (out/ folder, file name in brackets).
 	Assets = {
-		InkTrail = 0, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, upload [ink_trail_v.png] here instead
-		Starburst = 0, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
-		Core = 0, -- [starburst_0.png] the one hard core frame
-		Spark = 0, -- [spark_leaf.png]
-		Splatter = 0, -- [blood_sheet.png] 2x2 flipbook
-		Dust = 0, -- [dust_puff.png]
-		Ring = 0, -- [fx_ring.png] the ring a thrust punches through the air
-		Cracks = { 0, 0, 0 }, -- [crack_1.png, crack_2.png, crack_3.png]
+		InkTrail = 85716468100753, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, use [ink_trail_v.png] = 97744985805991
+		Starburst = 131442840036595, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
+		Core = 79169740348869, -- [starburst_0.png] the one hard core frame
+		Spark = 107653231548236, -- [spark_leaf.png]
+		Splatter = 138570541373044, -- [blood_sheet.png] 2x2 flipbook
+		Dust = 102767354141270, -- [dust_puff.png]
+		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
+		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
 	},
 
 	-- The weapon's own swing trail (made by the combat client on every swing) is restyled into the ink stroke,
@@ -57,6 +57,7 @@ local StrikeData = {
 	Crescent = {
 		Folder = "StrikeAssets",
 		HeavyFrom = 0.5, -- strength from which the wide 165 degree crescent is used
+		MaxRadius = 9, -- studs: a fitted turning point further than this from the tip is ignored
 		Out = 1.06, -- radius share: the crescent sits just outside the tip's path (the air pushed, not the blade)
 		Scale = { 1, 1.12 }, -- light to heavy
 		Alpha = { 0.12, 0 }, -- starting transparency; the texture carries its own two values
@@ -462,11 +463,42 @@ local function takeMesh(name: string): MeshPart?
 	return part
 end
 
+-- The point the blade turned about: closest to every sampled blade line (base -> tip), by least squares.
+-- The trail's base sits partway up the blade, so the bases alone would put the centre far too close to the tips.
+local function pivotOf(points: { Vector3 }, roots: { Vector3 }): Vector3?
+	local m11, m12, m13, m22, m23, m33 = 0, 0, 0, 0, 0, 0
+	local b = Vector3.zero
+	for i, a in roots do
+		local d = points[i] - a
+		if d.Magnitude > 1e-3 then
+			d = d.Unit
+			m11 += 1 - d.X * d.X
+			m12 -= d.X * d.Y
+			m13 -= d.X * d.Z
+			m22 += 1 - d.Y * d.Y
+			m23 -= d.Y * d.Z
+			m33 += 1 - d.Z * d.Z
+			b += a - d * d:Dot(a)
+		end
+	end
+	local det = m11 * (m22 * m33 - m23 * m23) - m12 * (m12 * m33 - m23 * m13) + m13 * (m12 * m23 - m22 * m13)
+	if math.abs(det) < 1e-4 then return nil end
+	local x = (b.X * (m22 * m33 - m23 * m23) - m12 * (b.Y * m33 - m23 * b.Z) + m13 * (b.Y * m23 - m22 * b.Z)) / det
+	local y = (m11 * (b.Y * m33 - m23 * b.Z) - b.X * (m12 * m33 - m23 * m13) + m13 * (m12 * b.Z - b.Y * m13)) / det
+	local z = (m11 * (m22 * b.Z - b.Y * m23) - m12 * (m12 * b.Z - b.Y * m13) + b.X * (m12 * m23 - m22 * m13)) / det
+	return Vector3.new(x, y, z)
+end
+
 -- The plane, centre, middle and radius of the arc the tip travelled (nil for a path with no turn in it).
 local function fitArc(points: { Vector3 }, roots: { Vector3 }): (Vector3?, Vector3, Vector3, number)
 	local centre = Vector3.zero
 	for _, p in roots do centre += p end
 	centre /= #roots
+	local pivot = pivotOf(points, roots)
+	-- trust the pivot only when it lies behind the bases, within a long blade's reach of the tips
+	if pivot and (points[1] - pivot).Magnitude <= CRES.MaxRadius and (pivot - centre):Dot(points[math.ceil(#points / 2)] - centre) < 0 then
+		centre = pivot
+	end
 	local normal = Vector3.zero
 	for i = 1, #points - 1 do normal += (points[i] - centre):Cross(points[i + 1] - centre) end
 	if normal.Magnitude < 1e-4 then return nil, UP, UP, 0 end
@@ -813,11 +845,11 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 end
 
 -- A painted crack: one decal that grows out from the centre over Draw, stays, then fades.
-local function decalCrack(image: string, position: Vector3, normal: Vector3, u: Vector3, v: Vector3, dark: Color3)
+local function decalCrack(image: string, position: Vector3, normal: Vector3, u: Vector3, v: Vector3, tint: Color3)
 	local part = crackPool:take() :: Part
 	local decal = part:FindFirstChildOfClass("Decal") :: Decal
 	decal.Texture = image
-	decal.Color3 = dark
+	decal.Color3 = tint
 	decal.Transparency = 0
 	local angle = math.random() * TAU
 	local frame = CFrame.fromMatrix(position + normal * CRACK.Lift, u * math.cos(angle) + v * math.sin(angle), normal)
@@ -869,7 +901,7 @@ function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?, mat
 		if image then table.insert(images, image) end
 	end
 	if #images > 0 then
-		decalCrack(images[math.random(#images)], position, normal, u, v, dark)
+		decalCrack(images[math.random(#images)], position, normal, u, v, base) -- the image carries its own dark; tinted by the surface
 		if level() > 0 then chips(position, normal, base, material or Enum.Material.Slate) end
 		return
 	end
