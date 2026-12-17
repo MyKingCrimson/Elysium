@@ -49,12 +49,16 @@ if not workspace.Terrain:FindFirstChildOfClass("Clouds") then local c=Instance.n
 for _,a in ipairs({"WT_Epoch","WT_Scale","W_From","W_To","W_Start","W_Len","W_WindAngle","W_Wet","W_FogBoost"}) do RS:SetAttribute(a,nil) end
 '''
 
-write("install_world.lua", "install the day/night cycle, dawn fog and weather (and the grass)", "WORLD", [
+write("install_world.lua", "install the day/night cycle, fog and weather (and the grass)", "WORLD", [
     ("RS", "WorldTime", "ModuleScript", "shared/WorldTime.lua"),
     ("RS", "WeatherData", "ModuleScript", "shared/WeatherData.lua"),
     ("RS", "WindField", "ModuleScript", "shared/WindField.lua"),
     ("RS", "SkySystem", "ModuleScript", "shared/SkySystem.lua"),
-    ("RS", "DawnFog", "ModuleScript", "shared/DawnFog.lua"),
+    ("RS", "QualityConfig", "ModuleScript", "shared/QualityConfig.lua"),
+    ("RS", "QualityService", "ModuleScript", "shared/QualityService.lua"),
+    ("RS", "GroundMist", "ModuleScript", "shared/GroundMist.lua"),
+    ("RS", "FogZoneData", "ModuleScript", "shared/FogZoneData.lua"),
+    ("RS", "FogService", "ModuleScript", "shared/FogService.lua"),
     ("RS", "WeatherFX", "ModuleScript", "shared/WeatherFX.lua"),
     ("RS", "GrassSystem", "ModuleScript", "shared/GrassSystem.lua"),
     ("SSS", "WeatherService", "ModuleScript", "server/WeatherService.lua"),
@@ -121,7 +125,9 @@ def write_sky():
         ("RS", "WorldTime", "ModuleScript", "shared/WorldTime.lua"),
         ("RS", "ConstellationData", "ModuleScript", "shared/ConstellationData.lua"),
         ("RS", "SkySystem", "ModuleScript", "shared/SkySystem.lua"),
-        ("RS", "DawnFog", "ModuleScript", "shared/DawnFog.lua"),
+        ("RS", "GroundMist", "ModuleScript", "shared/GroundMist.lua"),
+        ("RS", "FogZoneData", "ModuleScript", "shared/FogZoneData.lua"),
+        ("RS", "FogService", "ModuleScript", "shared/FogService.lua"),
         ("RS", "WeatherFX", "ModuleScript", "shared/WeatherFX.lua"),
         ("RS", "CloudCards", "ModuleScript", "shared/CloudCards.lua"),
         ("SSS", "WorldServer", "Script", "server/WorldServer.server.lua"),

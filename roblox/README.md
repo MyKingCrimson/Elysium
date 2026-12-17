@@ -318,7 +318,9 @@ after editing `src` with `python3 roblox/install/make_installers.py`.
 | `src/shared/WorldTime.lua` | ReplicatedStorage.WorldTime (ModuleScript): the clock, moon phases, events |
 | `src/shared/WeatherData.lua` | ReplicatedStorage.WeatherData (ModuleScript): weather states and blending |
 | `src/shared/SkySystem.lua` | ReplicatedStorage.SkySystem (ModuleScript, client): suns, moon, lighting, clouds |
-| `src/shared/DawnFog.lua` | ReplicatedStorage.DawnFog (ModuleScript, client): low dawn fog |
+| `src/shared/FogService.lua` | ReplicatedStorage.FogService (ModuleScript, client): fog looks, fog zones, Atmosphere thickness |
+| `src/shared/FogZoneData.lua` | ReplicatedStorage.FogZoneData (ModuleScript): fog zones of the remade world (generated) |
+| `src/shared/GroundMist.lua` | ReplicatedStorage.GroundMist (ModuleScript, client): low ground mist round the player |
 | `src/shared/WeatherFX.lua` | ReplicatedStorage.WeatherFX (ModuleScript, client): wind, rain, lightning, puddles, tree sway |
 | `src/server/WeatherService.lua` | ServerScriptService.WeatherService (ModuleScript): weather state machine |
 | `src/server/WorldServer.server.lua` | ServerScriptService.WorldServer (Script): starts clock and weather, test hooks |
