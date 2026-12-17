@@ -31,6 +31,15 @@ local okB, Biomes = pcall(require, ReplicatedStorage:WaitForChild("GrassBiomes",
 if not okB then Biomes = nil end
 local okS, SKILLS = pcall(require, ServerScriptService:WaitForChild("SkillService", 10))
 if not okS then SKILLS = nil end
+-- faction standing (lore system); optional: without it Amaria-touched blooms cost nothing
+local REP = nil
+task.spawn(function()
+	local m = ServerScriptService:WaitForChild("ReputationService", 30)
+	if m then
+		local ok, r = pcall(require, m)
+		if ok then REP = r end
+	end
+end)
 
 local rng = Random.new()
 
@@ -90,11 +99,11 @@ local cells = {} -- [key] = { sites }
 local sites = {} -- [id] = site  { id, f, x, y, z, n, seed, admin }
 local adminSeq = 0
 
-local function chooseFlower(setName, roll)
+local function chooseFlower(setName, roll, rare)
 	local total = 0
 	for _, id in ipairs(F.Order) do
 		local f = F[id]
-		local w = f.sets[setName]
+		local w = (f.rare == true) == (rare == true) and f.sets[setName]
 		if w then total += w * f.weight end
 	end
 	if total <= 0 then return nil end
@@ -102,7 +111,7 @@ local function chooseFlower(setName, roll)
 	local r = roll * math.max(total, 1)
 	for _, id in ipairs(F.Order) do
 		local f = F[id]
-		local w = f.sets[setName]
+		local w = (f.rare == true) == (rare == true) and f.sets[setName]
 		if w then
 			r -= w * f.weight
 			if r < 0 then return id end
@@ -139,6 +148,35 @@ local function buildCell(cx, cz)
 						sites[site.id] = site
 					end
 				end
+			end
+		end
+	end
+	-- the rare lore bloom of this cell, if it has one (shown only to players at its level)
+	local R = CFG.Rare
+	if A.hash01(cx, cz, 31) < R.CellChance then
+		for t = 1, R.Tries do
+			local x = cx * C + (0.1 + 0.8 * A.hash01(cx, cz, 40 + t)) * C
+			local z = cz * C + (0.1 + 0.8 * A.hash01(cx, cz, 60 + t)) * C
+			local y, kind = groundAt(x, z)
+			if y then
+				local setName = "Meadow"
+				if Biomes then
+					local mix = Biomes.sample(x, y, z, kind)
+					local set = Biomes.pick(mix, A.hash01(cx, cz, 32))
+					setName = set and set.Name or setName
+				end
+				-- the roll is spread over max(total, 1), so a biome where rare blooms are thin often has none
+				local id = chooseFlower(setName, A.hash01(cx, cz, 33), true)
+				if id then
+					local f = F[id]
+					local n = (f.vfx == "Step") and R.Prints
+						or (R.Cluster.Min + math.floor(A.hash01(cx, cz, 34) * (R.Cluster.Max - R.Cluster.Min + 1)))
+					local site = { id = ("%d:%d:r"):format(cx, cz), f = id, x = x, y = y, z = z, n = n,
+						seed = math.floor(A.hash01(cx, cz, 35) * 1e6) }
+					table.insert(list, site)
+					sites[site.id] = site
+				end
+				break
 			end
 		end
 	end
@@ -227,11 +265,13 @@ local function notify(player, text)
 end
 
 -- compact site rows for the client: { id, flower, x, y, z, n, seed }
-local function rowsOf(list, player)
+local function rowsOf(list, player, lvl)
 	local mine = pickedOf(player)
 	local t = now()
 	local rows, gone = {}, {}
 	for _, s in ipairs(list) do
+		local f = F[s.f]
+		if f.rare and lvl < f.level then continue end -- a lore bloom does not exist for those below its level
 		table.insert(rows, { s.id, s.f, s.x, s.y, s.z, s.n, s.seed, s.admin and true or nil })
 		local untilT = mine[s.id]
 		if untilT and untilT > t then gone[s.id] = untilT end
@@ -242,6 +282,8 @@ end
 local function cellsFor(player, keys)
 	if type(keys) ~= "table" or #keys > 25 then return nil end
 	if not indexReady then return { wait = true } end
+	local lvl = levelOf(player)
+	player:SetAttribute(CFG.Skill .. "Level", lvl) -- clients reload their cells when this changes (rare blooms)
 	local out = {}
 	for _, key in ipairs(keys) do
 		if type(key) == "string" then
@@ -249,7 +291,7 @@ local function cellsFor(player, keys)
 			cx, cz = tonumber(cx), tonumber(cz)
 			if cx and cz and math.abs(cx) < 4000 and math.abs(cz) < 4000 then
 				local list = cell(cx, cz)
-				local rows, gone = rowsOf(list, player)
+				local rows, gone = rowsOf(list, player, lvl)
 				out[key] = { rows = rows, gone = gone }
 			end
 		end
@@ -275,6 +317,9 @@ local function pick(player, siteId)
 	end
 	local lvl = levelOf(player)
 	if lvl < f.level then return false, ("Needs Alchemy level %d."):format(f.level) end
+	if f.vfx == "Unstill" and not site.admin and (player:GetAttribute("AlchemyUnstillUntil") or 0) < now() then
+		return false, "It has already moved on. Lythania's rose shows itself only to those still growing."
+	end
 	local n, fine = A.yieldFor(f, lvl, rng)
 	local left = give(player, site.f, n)
 	local got = n - left
@@ -283,9 +328,15 @@ local function pick(player, siteId)
 	mine[site.id] = now() + f.regrow * CFG.Regrow.Mult
 	local xp = f.xp * (got / n)
 	if SKILLS and SKILLS.addXP then pcall(SKILLS.addXP, player, CFG.Skill, xp, "pick") end
+	player:SetAttribute("AlchemyUnstillUntil", now() + CFG.Rare.UnstillSeconds) -- still growing: the Unstill Rose shows
+	player:SetAttribute(CFG.Skill .. "Level", levelOf(player))
+	local watched = false
+	if f.inquisition and REP then
+		watched = pcall(REP.add, player, "inquisition", -CFG.Rare.InquisitionCost)
+	end
 	-- everyone around sees the picker kneel (AlchemyClient reads this)
 	char:SetAttribute("AlchemyPick", ("%s@%.2f"):format(site.f, now()))
-	return true, { flower = site.f, n = got, fine = fine, xp = xp, untilT = mine[site.id], full = left > 0 }
+	return true, { flower = site.f, n = got, fine = fine, xp = xp, untilT = mine[site.id], full = left > 0, watched = watched }
 end
 
 remote.OnServerInvoke = function(player, action, a)
@@ -317,14 +368,16 @@ adminHook.OnInvoke = function(op, player, arg)
 		local count = 0
 		for i, id in ipairs(F.Order) do
 			local ang = (i - 1) / #F.Order * math.pi * 2
-			local x, z = arg.X + math.cos(ang) * 14, arg.Z + math.sin(ang) * 14
+			local rad = F[id].rare and 24 or 14 -- the rare blooms in an outer ring
+			local x, z = arg.X + math.cos(ang) * rad, arg.Z + math.sin(ang) * rad
 			rayParams.FilterDescendantsInstances = characters()
 			local hit = workspace:Raycast(Vector3.new(x, arg.Y + 40, z), Vector3.new(0, -120, 0), rayParams)
 			if hit then
 				adminSeq += 1
 				local cx, cz = A.cellOf(x, z)
 				local list = cell(cx, cz)
-				local site = { id = ("a%d"):format(adminSeq), f = id, x = x, y = hit.Position.Y, z = z, n = 4, seed = adminSeq * 7919, admin = true }
+				local n = (F[id].vfx == "Step") and CFG.Rare.Prints or (F[id].rare and 2) or 4
+				local site = { id = ("a%d"):format(adminSeq), f = id, x = x, y = hit.Position.Y, z = z, n = n, seed = adminSeq * 7919, admin = true }
 				table.insert(list, site)
 				sites[site.id] = site
 				count += 1

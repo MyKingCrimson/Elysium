@@ -24,6 +24,7 @@ local F = A.Flowers
 local CFG = A.CFG
 local remote = folder:WaitForChild("AlchemyRemote")
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
+local VFX = require(folder:WaitForChild("AlchemyVFX"))
 
 local WorldTime
 pcall(function() WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime", 10)) end)
@@ -102,6 +103,9 @@ local function showSite(s)
 	if s.shown then return end
 	s.shown = true
 	s.parts = {}
+	s.roots = {}
+	s.byPart = { Stem = {}, Bloom = {}, Heart = {} }
+	s.top = 0
 	local exclude = { plantsFolder }
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl.Character then table.insert(exclude, pl.Character) end
@@ -112,19 +116,31 @@ local function showSite(s)
 		local y = groundAt(x, s.pos.Y, z)
 		if math.abs(y - s.pos.Y) > 2 then y = s.pos.Y end
 		local root = CFrame.new(x, y - 0.05, z) * CFrame.Angles(0, plant.yaw, 0)
+		table.insert(s.roots, { cf = root, scale = plant.scale })
 		for _, name in ipairs(A.PartOrder) do
 			local p = takePart(s.f, name, plant.scale)
 			if p then
 				p.CFrame = A.partCFrame(s.f, name, root, plant.scale)
 				p.Parent = plantsFolder
 				table.insert(s.parts, p)
+				table.insert(s.byPart[name], p)
+				local spec = F[s.f].parts[name]
+				s.top = math.max(s.top, (spec.offset.Y + spec.size.Y / 2) * plant.scale)
 			end
 		end
 	end
 end
 
+local function detachVFX(s)
+	if s.vfx then
+		s.vfx:destroy()
+		s.vfx = nil
+	end
+end
+
 local function hideSite(s)
 	if not s.shown then return end
+	detachVFX(s)
 	s.shown = false
 	for _, p in ipairs(s.parts) do giveBack(s.f, p) end
 	s.parts = nil
@@ -210,8 +226,16 @@ end)
 
 local function openNow(s, state)
 	if s.admin then return true end
-	return A.isOpen(F[s.f], state)
+	local f = F[s.f]
+	-- Unstill Rose: only while the player is still growing (Alchemy XP lately)
+	if f.vfx == "Unstill" and (player:GetAttribute("AlchemyUnstillUntil") or 0) < serverNow() then return false end
+	return A.isOpen(f, state)
 end
+
+-- A new Alchemy level can reveal lore blooms: ask the server for the cells again.
+player:GetAttributeChangedSignal(CFG.Skill .. "Level"):Connect(function()
+	for key in pairs(cells) do dropCell(key) end
+end)
 
 local function showPass()
 	local p = focus()
@@ -439,6 +463,7 @@ prompt.Triggered:Connect(function()
 		local title = ("+%d %s"):format(info.n, f.name)
 		local detail = ("+%d Alchemy XP%s"):format(math.floor(info.xp + 0.5), info.fine and "  ·  a fine bloom" or "")
 		if info.full then detail ..= "  ·  your pack is full" end
+		if info.watched then detail ..= "  ·  the Inquisition will hear of this" end
 		notice(title, detail, info.fine and "hope" or nil)
 		task.wait(CFG.PickSeconds)
 	else
@@ -476,6 +501,31 @@ task.spawn(function()
 end)
 
 RunService.RenderStepped:Connect(poseStep)
+
+-- Rare blooms' VFX: attached to shown rare sites within AlchemyVFX.CFG.Glow, updated every frame.
+local vfxClock = 0
+RunService.Heartbeat:Connect(function(dt)
+	local p = focus()
+	if not p then return end
+	local now = os.clock()
+	vfxClock += dt
+	local scan = vfxClock > 0.25
+	if scan then vfxClock = 0 end
+	local q = VFX.quality()
+	for _, s in pairs(sites) do
+		if s.shown and F[s.f].rare then
+			local dist = (s.pos - p).Magnitude
+			if scan then
+				if not s.vfx and dist < VFX.CFG.Glow then
+					s.vfx = VFX.attach(s, { centre = s.pos, roots = s.roots, parts = s.byPart, height = s.top, folder = plantsFolder })
+				elseif s.vfx and dist > VFX.CFG.Detach then
+					detachVFX(s)
+				end
+			end
+			if s.vfx then s.vfx:update(dt, now, dist, q) end
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(pl)
 	if pl.Character then

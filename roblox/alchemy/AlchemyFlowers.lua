@@ -6,7 +6,9 @@
 --   name, level (Alchemy needed to pick), xp (per pick), grade (word), rarity (ItemData word)
 --   sets      GrassBiomes set -> how much of a site's chance this flower takes there
 --   weight    spawn weight against the other flowers of the same set
---   when      nil | "night" (only open from dusk to dawn)
+--   when      nil | "night" (only open from dusk to dawn) | "fullmoon" (full-moon nights only)
+--   rare      true: a lore bloom, only sent to (and seen by) players whose Alchemy has reached its level;
+--             vfx names its effect in AlchemyVFX; inquisition = picking it costs Inquisition standing
 --   season    nil | WorldTime season name (only grows in that season)
 --   opens     nil | 0..1: open only for that first share of every season (WorldTime seasonProgress)
 --   regrow    seconds before a picked plant grows back (for the player who picked it)
@@ -30,7 +32,14 @@ F.Order = {
 	"Ashbloom",
 	"SerpentsSap",
 	"FellLantern",
+	"LedgerLily",
+	"UnstillRose",
 	"BloomdustLily",
+	"SaltlightAnemone",
+	"Moonwrit",
+	"AgnisWick",
+	"PactBloom",
+	"HorsemansStep",
 }
 
 F["WaysideMarigold"] = {
@@ -187,6 +196,30 @@ F["FellLantern"] = {
 		Heart = { size = Vector3.new(0.4416, 0.4875, 0.4035), offset = Vector3.new(0.0021, 0.9100, -0.0431), color = Color3.fromHex("#5fe08a"), glow = 0.24 },
 	},
 }
+F["LedgerLily"] = {
+	name = "Ledger Lily", level = 60, xp = 140, grade = "Relic", rarity = "unique",
+	biome = "Beleth West chapel graveyards", desc = "Thanatos' lily, grown by the Thanatic chapels of Beleth West. He is not the dark; he is the door in it.",
+	sets = { Heath = 0.60, Upland = 0.40, Meadow = 0.15 }, weight = 0.50,
+	when = "night", season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
+	rare = true, vfx = "Ledger", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(1.0509, 1.7500, 1.0509), offset = Vector3.new(-0.0000, 0.8750, -0.0000), color = Color3.fromHex("#1f1c1a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.4701, 0.3197, 0.4739), offset = Vector3.new(0.0746, 1.9098, 0.0135), color = Color3.fromHex("#e9e3d9"), glow = 0.07 },
+		Heart = { size = Vector3.new(0.1911, 0.3452, 0.1697), offset = Vector3.new(0.0400, 1.9526, 0.0200), color = Color3.fromHex("#14110f"), glow = 0.00 },
+	},
+}
+F["UnstillRose"] = {
+	name = "Unstill Rose", level = 65, xp = 150, grade = "Relic", rarity = "unique",
+	biome = "Wherever it is going next", desc = "Lythania's rose never holds a colour. Only those who are still growing can see it.",
+	sets = { Lush = 0.60, Meadow = 0.40, Forest = 0.30 }, weight = 0.45,
+	when = nil, season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
+	rare = true, vfx = "Unstill", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7044, 1.4500, 0.5779), offset = Vector3.new(0.0217, 0.7250, 0.0587), color = Color3.fromHex("#4f6b3a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9043, 0.8144, 0.6069), offset = Vector3.new(0.0604, 1.2772, 0.0527), color = Color3.fromHex("#c4605a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5624, 0.7680, 0.2761), offset = Vector3.new(0.0312, 1.2760, 0.0905), color = Color3.fromHex("#e8c070"), glow = 0.00 },
+	},
+}
 F["BloomdustLily"] = {
 	name = "Bloomdust Lily", level = 70, xp = 161, grade = "Mythic", rarity = "unique",
 	biome = "Arrendell, early each season", desc = "It opens briefly once in every season. Its spore is bloomdust: euphoria, and thoughts that are not your own.",
@@ -196,6 +229,66 @@ F["BloomdustLily"] = {
 		Stem = { size = Vector3.new(1.0854, 1.8500, 1.1413), offset = Vector3.new(0.0573, 0.9250, -0.0000), color = Color3.fromHex("#4a7a3a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7191, 0.3490, 0.6146), offset = Vector3.new(0.0573, 1.7245, -0.0058), color = Color3.fromHex("#f2c6e0"), glow = 0.00 },
 		Heart = { size = Vector3.new(0.3137, 0.0420, 0.3120), offset = Vector3.new(0.0500, 1.8500, 0.0000), color = Color3.fromHex("#f7e27a"), glow = 0.40 },
+	},
+}
+F["SaltlightAnemone"] = {
+	name = "Salt-light Anemone", level = 75, xp = 172, grade = "Relic", rarity = "unique",
+	biome = "Harbour mouths and tide rocks", desc = "It grows where sailors speak the Petition over a coin, a fish and a name. Resplendent Abyss, salt-light, blue-fire.",
+	sets = { Coast = 1.00 }, weight = 0.50,
+	when = nil, season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
+	rare = true, vfx = "Saltlight", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.4943, 0.3420, 0.5070), offset = Vector3.new(0.0129, 0.1490, 0.0000), color = Color3.fromHex("#3b5560"), glow = 0.00 },
+		Bloom = { size = Vector3.new(1.1036, 0.6404, 1.1087), offset = Vector3.new(-0.0147, 0.6402, 0.0083), color = Color3.fromHex("#a9c0d6"), glow = 0.00 },
+		Heart = { size = Vector3.new(1.0668, 0.6229, 1.0406), offset = Vector3.new(-0.0000, 0.6115, -0.0032), color = Color3.fromHex("#8fb0d6"), glow = 0.50 },
+	},
+}
+F["Moonwrit"] = {
+	name = "Moonwrit", level = 80, xp = 182, grade = "Relic", rarity = "unique",
+	biome = "Beleth woods, full moon", desc = "Silver under the full moon only. The moon once wrote Vargos' sin on him; on this flower it writes that the debt is paid.",
+	sets = { Forest = 1.00, Upland = 0.20 }, weight = 0.50,
+	when = "fullmoon", season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
+	rare = true, vfx = "Moonwrit", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(1.0000, 1.5050, 0.8660), offset = Vector3.new(0.0000, 0.7475, 0.0000), color = Color3.fromHex("#5d6f66"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9633, 0.3174, 0.9138), offset = Vector3.new(-0.0205, 1.5227, 0.0221), color = Color3.fromHex("#dfe6ee"), glow = 0.05 },
+		Heart = { size = Vector3.new(0.1212, 0.2800, 0.1400), offset = Vector3.new(-0.0500, 1.6400, 0.0400), color = Color3.fromHex("#f4f8ff"), glow = 0.16 },
+	},
+}
+F["AgnisWick"] = {
+	name = "Agni's Wick", level = 88, xp = 199, grade = "Relic", rarity = "unique",
+	biome = "The Wall's uplands", desc = "A spark of the First Flame, which does not behave like fire. It needs no fuel, never goes out, and never takes its cup.",
+	sets = { Upland = 0.70, Causse = 0.30, Alpine = 0.30 }, weight = 0.40,
+	when = nil, season = nil, opens = nil, regrow = 3600, yield = { 1, 1 },
+	rare = true, vfx = "Wick", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7937, 1.2010, 0.7830), offset = Vector3.new(0.0148, 0.5995, 0.0258), color = Color3.fromHex("#4a5a34"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.3276, 0.3081, 0.3087), offset = Vector3.new(0.0330, 1.3541, 0.0026), color = Color3.fromHex("#8c4a12"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.1399, 0.5180, 0.1384), offset = Vector3.new(0.0200, 1.5410, -0.0019), color = Color3.fromHex("#d9934a"), glow = 0.80 },
+	},
+}
+F["PactBloom"] = {
+	name = "Pact Bloom", level = 95, xp = 214, grade = "Relic", rarity = "unique",
+	biome = "Where the ash turns aside", desc = "The smog pact was never written down; this flower is its only record. Green out of the ash, blue as the open sea.",
+	sets = { Ash = 1.00 }, weight = 0.35,
+	when = nil, season = nil, opens = nil, regrow = 4200, yield = { 1, 1 },
+	rare = true, vfx = "Pact", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7372, 1.1750, 0.5880), offset = Vector3.new(0.0000, 0.5625, 0.0000), color = Color3.fromHex("#6fae4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.2950, 0.5918, 0.4090), offset = Vector3.new(-0.0337, 1.0959, 0.0103), color = Color3.fromHex("#4f8fb0"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.1625, 0.4590, 0.2949), offset = Vector3.new(-0.0379, 1.0505, 0.0026), color = Color3.fromHex("#f2efe6"), glow = 0.06 },
+	},
+}
+F["HorsemansStep"] = {
+	name = "Horseman's Step", level = 99, xp = 222, grade = "Relic", rarity = "unique",
+	biome = "In the Horseman of Life's trail", desc = "Where his flesh touched the ground, it grew. Rot made to heal by Amaria. The Inquisition burns these, and remembers who picks them.",
+	sets = { Meadow = 0.30, Lush = 0.30, Forest = 0.30, Heath = 0.30, Upland = 0.30, Marsh = 0.30 }, weight = 0.15,
+	when = nil, season = nil, opens = nil, regrow = 7200, yield = { 1, 1 },
+	rare = true, vfx = "Step", inquisition = true,
+	parts = {
+		Stem = { size = Vector3.new(0.8974, 0.6487, 1.1405), offset = Vector3.new(0.0108, 0.3243, -0.0145), color = Color3.fromHex("#6b5a4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.4922, 0.2142, 0.7638), offset = Vector3.new(-0.0215, 0.5880, 0.0266), color = Color3.fromHex("#e2cfc6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.3027, 0.2167, 0.6013), offset = Vector3.new(-0.0275, 0.5798, 0.0296), color = Color3.fromHex("#c2a059"), glow = 0.24 },
 	},
 }
 

@@ -151,7 +151,7 @@ def main():
     meta = json.load(open(os.path.join(FLOWERS, "flowers.json")))
     tmp = "/tmp/flowers"
     os.makedirs(tmp, exist_ok=True)
-    keys = [k for k in ROSTER if not ONLY or k in ONLY.split(",")]
+    keys = [k for k in ROSTER if (not ONLY or k in ONLY.split(",")) and not ROSTER[k].get("rare")]
     for key in keys:
         render_one(key, ROSTER[key], meta[key], os.path.join(tmp, key + ".png"))
     cols, cell = 5, 360
@@ -174,4 +174,5 @@ def main():
     print("wrote", OUT)
 
 
-main()
+if __name__ == "__main__":
+    main()

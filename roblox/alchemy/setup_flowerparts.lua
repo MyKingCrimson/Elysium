@@ -1,5 +1,5 @@
 -- Elysium: Alchemy — move the imported flower meshes into ReplicatedStorage.Alchemy.FlowerParts.
--- 1. Studio: Home > Import 3D > roblox/assets/flowers/flowers_all.obj (one Model, 45 MeshParts
+-- 1. Studio: Home > Import 3D > roblox/assets/flowers/flowers_all.obj (one Model, 66 MeshParts
 --    named <Id>_<Part>), insert it into the Workspace.  2. Run this from the command bar (Edit mode).
 local RS = game:GetService("ReplicatedStorage")
 local alchemy = RS:FindFirstChild("Alchemy") or Instance.new("Folder")
@@ -32,4 +32,4 @@ end
 for m in pairs(models) do
 	if #m:GetDescendants() == 0 then m:Destroy() end
 end
-print(("[Alchemy] FlowerParts: %d meshes (want 45)"):format(moved))
+print(("[Alchemy] FlowerParts: %d meshes (want 66)"):format(moved))

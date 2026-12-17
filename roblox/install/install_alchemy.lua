@@ -29,7 +29,9 @@ table.insert(NEW, { path = 'ReplicatedStorage.Alchemy.AlchemyFlowers', class = '
 --   name, level (Alchemy needed to pick), xp (per pick), grade (word), rarity (ItemData word)
 --   sets      GrassBiomes set -> how much of a site's chance this flower takes there
 --   weight    spawn weight against the other flowers of the same set
---   when      nil | "night" (only open from dusk to dawn)
+--   when      nil | "night" (only open from dusk to dawn) | "fullmoon" (full-moon nights only)
+--   rare      true: a lore bloom, only sent to (and seen by) players whose Alchemy has reached its level;
+--             vfx names its effect in AlchemyVFX; inquisition = picking it costs Inquisition standing
 --   season    nil | WorldTime season name (only grows in that season)
 --   opens     nil | 0..1: open only for that first share of every season (WorldTime seasonProgress)
 --   regrow    seconds before a picked plant grows back (for the player who picked it)
@@ -53,7 +55,14 @@ F.Order = {
 	"Ashbloom",
 	"SerpentsSap",
 	"FellLantern",
+	"LedgerLily",
+	"UnstillRose",
 	"BloomdustLily",
+	"SaltlightAnemone",
+	"Moonwrit",
+	"AgnisWick",
+	"PactBloom",
+	"HorsemansStep",
 }
 
 F["WaysideMarigold"] = {
@@ -210,6 +219,30 @@ F["FellLantern"] = {
 		Heart = { size = Vector3.new(0.4416, 0.4875, 0.4035), offset = Vector3.new(0.0021, 0.9100, -0.0431), color = Color3.fromHex("#5fe08a"), glow = 0.24 },
 	},
 }
+F["LedgerLily"] = {
+	name = "Ledger Lily", level = 60, xp = 140, grade = "Relic", rarity = "unique",
+	biome = "Beleth West chapel graveyards", desc = "Thanatos' lily, grown by the Thanatic chapels of Beleth West. He is not the dark; he is the door in it.",
+	sets = { Heath = 0.60, Upland = 0.40, Meadow = 0.15 }, weight = 0.50,
+	when = "night", season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
+	rare = true, vfx = "Ledger", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(1.0509, 1.7500, 1.0509), offset = Vector3.new(-0.0000, 0.8750, -0.0000), color = Color3.fromHex("#1f1c1a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.4701, 0.3197, 0.4739), offset = Vector3.new(0.0746, 1.9098, 0.0135), color = Color3.fromHex("#e9e3d9"), glow = 0.07 },
+		Heart = { size = Vector3.new(0.1911, 0.3452, 0.1697), offset = Vector3.new(0.0400, 1.9526, 0.0200), color = Color3.fromHex("#14110f"), glow = 0.00 },
+	},
+}
+F["UnstillRose"] = {
+	name = "Unstill Rose", level = 65, xp = 150, grade = "Relic", rarity = "unique",
+	biome = "Wherever it is going next", desc = "Lythania's rose never holds a colour. Only those who are still growing can see it.",
+	sets = { Lush = 0.60, Meadow = 0.40, Forest = 0.30 }, weight = 0.45,
+	when = nil, season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
+	rare = true, vfx = "Unstill", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7044, 1.4500, 0.5779), offset = Vector3.new(0.0217, 0.7250, 0.0587), color = Color3.fromHex("#4f6b3a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9043, 0.8144, 0.6069), offset = Vector3.new(0.0604, 1.2772, 0.0527), color = Color3.fromHex("#c4605a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5624, 0.7680, 0.2761), offset = Vector3.new(0.0312, 1.2760, 0.0905), color = Color3.fromHex("#e8c070"), glow = 0.00 },
+	},
+}
 F["BloomdustLily"] = {
 	name = "Bloomdust Lily", level = 70, xp = 161, grade = "Mythic", rarity = "unique",
 	biome = "Arrendell, early each season", desc = "It opens briefly once in every season. Its spore is bloomdust: euphoria, and thoughts that are not your own.",
@@ -219,6 +252,66 @@ F["BloomdustLily"] = {
 		Stem = { size = Vector3.new(1.0854, 1.8500, 1.1413), offset = Vector3.new(0.0573, 0.9250, -0.0000), color = Color3.fromHex("#4a7a3a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7191, 0.3490, 0.6146), offset = Vector3.new(0.0573, 1.7245, -0.0058), color = Color3.fromHex("#f2c6e0"), glow = 0.00 },
 		Heart = { size = Vector3.new(0.3137, 0.0420, 0.3120), offset = Vector3.new(0.0500, 1.8500, 0.0000), color = Color3.fromHex("#f7e27a"), glow = 0.40 },
+	},
+}
+F["SaltlightAnemone"] = {
+	name = "Salt-light Anemone", level = 75, xp = 172, grade = "Relic", rarity = "unique",
+	biome = "Harbour mouths and tide rocks", desc = "It grows where sailors speak the Petition over a coin, a fish and a name. Resplendent Abyss, salt-light, blue-fire.",
+	sets = { Coast = 1.00 }, weight = 0.50,
+	when = nil, season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
+	rare = true, vfx = "Saltlight", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.4943, 0.3420, 0.5070), offset = Vector3.new(0.0129, 0.1490, 0.0000), color = Color3.fromHex("#3b5560"), glow = 0.00 },
+		Bloom = { size = Vector3.new(1.1036, 0.6404, 1.1087), offset = Vector3.new(-0.0147, 0.6402, 0.0083), color = Color3.fromHex("#a9c0d6"), glow = 0.00 },
+		Heart = { size = Vector3.new(1.0668, 0.6229, 1.0406), offset = Vector3.new(-0.0000, 0.6115, -0.0032), color = Color3.fromHex("#8fb0d6"), glow = 0.50 },
+	},
+}
+F["Moonwrit"] = {
+	name = "Moonwrit", level = 80, xp = 182, grade = "Relic", rarity = "unique",
+	biome = "Beleth woods, full moon", desc = "Silver under the full moon only. The moon once wrote Vargos' sin on him; on this flower it writes that the debt is paid.",
+	sets = { Forest = 1.00, Upland = 0.20 }, weight = 0.50,
+	when = "fullmoon", season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
+	rare = true, vfx = "Moonwrit", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(1.0000, 1.5050, 0.8660), offset = Vector3.new(0.0000, 0.7475, 0.0000), color = Color3.fromHex("#5d6f66"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9633, 0.3174, 0.9138), offset = Vector3.new(-0.0205, 1.5227, 0.0221), color = Color3.fromHex("#dfe6ee"), glow = 0.05 },
+		Heart = { size = Vector3.new(0.1212, 0.2800, 0.1400), offset = Vector3.new(-0.0500, 1.6400, 0.0400), color = Color3.fromHex("#f4f8ff"), glow = 0.16 },
+	},
+}
+F["AgnisWick"] = {
+	name = "Agni's Wick", level = 88, xp = 199, grade = "Relic", rarity = "unique",
+	biome = "The Wall's uplands", desc = "A spark of the First Flame, which does not behave like fire. It needs no fuel, never goes out, and never takes its cup.",
+	sets = { Upland = 0.70, Causse = 0.30, Alpine = 0.30 }, weight = 0.40,
+	when = nil, season = nil, opens = nil, regrow = 3600, yield = { 1, 1 },
+	rare = true, vfx = "Wick", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7937, 1.2010, 0.7830), offset = Vector3.new(0.0148, 0.5995, 0.0258), color = Color3.fromHex("#4a5a34"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.3276, 0.3081, 0.3087), offset = Vector3.new(0.0330, 1.3541, 0.0026), color = Color3.fromHex("#8c4a12"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.1399, 0.5180, 0.1384), offset = Vector3.new(0.0200, 1.5410, -0.0019), color = Color3.fromHex("#d9934a"), glow = 0.80 },
+	},
+}
+F["PactBloom"] = {
+	name = "Pact Bloom", level = 95, xp = 214, grade = "Relic", rarity = "unique",
+	biome = "Where the ash turns aside", desc = "The smog pact was never written down; this flower is its only record. Green out of the ash, blue as the open sea.",
+	sets = { Ash = 1.00 }, weight = 0.35,
+	when = nil, season = nil, opens = nil, regrow = 4200, yield = { 1, 1 },
+	rare = true, vfx = "Pact", inquisition = nil,
+	parts = {
+		Stem = { size = Vector3.new(0.7372, 1.1750, 0.5880), offset = Vector3.new(0.0000, 0.5625, 0.0000), color = Color3.fromHex("#6fae4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.2950, 0.5918, 0.4090), offset = Vector3.new(-0.0337, 1.0959, 0.0103), color = Color3.fromHex("#4f8fb0"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.1625, 0.4590, 0.2949), offset = Vector3.new(-0.0379, 1.0505, 0.0026), color = Color3.fromHex("#f2efe6"), glow = 0.06 },
+	},
+}
+F["HorsemansStep"] = {
+	name = "Horseman's Step", level = 99, xp = 222, grade = "Relic", rarity = "unique",
+	biome = "In the Horseman of Life's trail", desc = "Where his flesh touched the ground, it grew. Rot made to heal by Amaria. The Inquisition burns these, and remembers who picks them.",
+	sets = { Meadow = 0.30, Lush = 0.30, Forest = 0.30, Heath = 0.30, Upland = 0.30, Marsh = 0.30 }, weight = 0.15,
+	when = nil, season = nil, opens = nil, regrow = 7200, yield = { 1, 1 },
+	rare = true, vfx = "Step", inquisition = true,
+	parts = {
+		Stem = { size = Vector3.new(0.8974, 0.6487, 1.1405), offset = Vector3.new(0.0108, 0.3243, -0.0145), color = Color3.fromHex("#6b5a4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.4922, 0.2142, 0.7638), offset = Vector3.new(-0.0215, 0.5880, 0.0266), color = Color3.fromHex("#e2cfc6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.3027, 0.2167, 0.6013), offset = Vector3.new(-0.0275, 0.5798, 0.0296), color = Color3.fromHex("#c2a059"), glow = 0.24 },
 	},
 }
 
@@ -266,6 +359,16 @@ A.CFG = {
 	CellReach = 1, -- cells around the player's cell kept loaded (1 = a 3 x 3 block)
 	Scale = { Min = 0.85, Max = 1.2 },
 	Night = { From = 0.0, To = 1.0 }, -- "night" flowers: open while WorldTime says it is not day
+	-- rare lore blooms (AlchemyFlowers rare = true): one roll per cell, only sent to players at their level
+	Rare = {
+		CellChance = 0.14, -- share of cells that hold a rare bloom (if one fits the biome there)
+		Tries = 6, -- spots tried in a cell to find ground for it
+		Cluster = { Min = 1, Max = 2 }, -- plants per rare site (Horseman's Step: Prints)
+		Prints = 5, -- Horseman's Step: footprints in the trail
+		PrintStep = 1.6, -- studs between prints
+		UnstillSeconds = 600, -- Unstill Rose: seen for this long after any Alchemy XP
+		InquisitionCost = 150, -- standing lost with the Inquisition for picking an Amaria-touched bloom
+	},
 }
 
 -- Item ids are the flower ids (WaysideMarigold, Duskrose ...).
@@ -295,6 +398,7 @@ end
 function A.isOpen(f, state)
 	if not state then return true end
 	if f.when == "night" and state.isDay then return false end
+	if f.when == "fullmoon" and (state.isDay or not state.fullMoon) then return false end
 	if f.season and state.seasonName ~= f.season then return false end
 	if f.opens and (state.seasonProgress or 0) > f.opens then return false end
 	return true
@@ -336,6 +440,23 @@ function A.plantsOf(site)
 	local CFG = A.CFG
 	local out = {}
 	local n = site.n
+	local f = A.Flowers[site.f]
+	if f and f.vfx == "Step" then
+		-- a walking trail: prints left and right of a line, each turned along it
+		local dir = A.hash01(site.seed, 0, 9) * math.pi * 2
+		local cx, cz = math.cos(dir), math.sin(dir)
+		for i = 1, n do
+			local along = (i - (n + 1) / 2) * CFG.Rare.PrintStep
+			local side = ((i % 2 == 0) and 0.45 or -0.45)
+			table.insert(out, {
+				dx = cx * along - cz * side,
+				dz = cz * along + cx * side,
+				yaw = -dir + math.pi / 2,
+				scale = 1,
+			})
+		end
+		return out
+	end
 	for i = 1, n do
 		local r1, r2, r3 = A.hash01(site.seed, i, 1), A.hash01(site.seed, i, 2), A.hash01(site.seed, i, 3)
 		local ang = r1 * math.pi * 2
@@ -382,7 +503,7 @@ function A.newPart(id, partName, scale)
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Color = spec.color
-	if spec.glow > 0 then
+	if spec.glow > 0 and not f.rare then -- rare blooms glow through their VFX, never Neon (VFX critic)
 		p.Material = Enum.Material.Neon
 	elseif not tpl then
 		p.Material = Enum.Material.SmoothPlastic
@@ -415,6 +536,459 @@ function A.buildFlower(id, scale)
 end
 
 return A
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Alchemy.AlchemyVFX', class = 'ModuleScript', source = [=[
+-- Elysium: Ringbearers — Alchemy: the set VFX of the rare lore blooms (client)
+-- Put this ModuleScript in ReplicatedStorage.Alchemy, named "AlchemyVFX". AlchemyClient drives it.
+--
+-- One effect per rare flower (AlchemyFlowers: rare = true, vfx = <kind>), built from parts, beams,
+-- ParticleEmitters (built-in rbxasset textures only: nothing is uploaded) and, for two of them, a light.
+-- Rules from the VFX master prompt and the critic's review of rare-blooms-v1 (Dec 17):
+--   * every colour is an ElysiumTheme token (Sunless values); Neon off; LightEmission <= 0.3
+--   * distance: full effect under CFG.Full studs, only the main glow to CFG.Glow, mesh alone past it
+--     (AlchemyClient detaches the effect past CFG.Glow)
+--   * quality (player attribute Quality 0..3): Q0 mesh + static glow, Q1 1 emitter (8 particles),
+--     Q2 2 emitters (20), Q3 3 emitters (40); lights only on the Wick and the Anemone at Q2+, range <= 8,
+--     never shadows
+--   * motion is slow and ambient: these are finds in the world, not combat
+--
+-- API:
+--   V.attach(site, ctx) -> handle     ctx = { centre = Vector3 (ground), roots = { {cf, scale} },
+--                                             parts = { Stem = {}, Bloom = {}, Heart = {} }, height = studs,
+--                                             folder = Instance }
+--   handle:update(dt, now, dist, quality)   every frame while attached
+--   handle:destroy()                        puts every part it changed back as it was
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local C = Theme.Color
+
+local V = {}
+
+V.CFG = {
+	Full = 40, -- studs: the whole effect
+	Glow = 60, -- studs: only the main glow (beam, light, colour); past it AlchemyClient detaches
+	Detach = 66, -- hysteresis for the detach
+	LightEmission = 0.3,
+	Budget = { [0] = 0, 8, 20, 40 }, -- particles alive at once by quality
+	Slots = { [0] = 0, 1, 2, 3 }, -- emitters allowed by quality
+	Tex = {
+		Mote = "rbxasset://textures/particles/sparkles_main.dds",
+		Smoke = "rbxasset://textures/particles/smoke_main.dds",
+		Fire = "rbxasset://textures/particles/fire_main.dds",
+	},
+	-- per kind (tuned for the critic's notes; seconds, studs)
+	Ledger = { DoorWithin = 25, DoorAlpha = 0.6, MoteEvery = 1.5, DoorW = 1.4, DoorH = 2.2 },
+	Unstill = { Loop = 24 },
+	Saltlight = { Pulse = 2.5, RingEvery = 3, RingFrom = 0.5, RingTo = 2.6, Segments = 16, LightRange = 7 },
+	Moonwrit = { BeamHeight = 12, BeamAlpha = 0.85, WedgeEvery = 0.7, WedgeLife = 3.2, Wedges = { [0] = 0, 5, 9, 14 } },
+	Wick = { Flicker = 0.08, LightRange = 7, LightBrightness = 0.9 },
+	Pact = { DomeAlpha = 0.93, Ring = 3.2 },
+	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8 },
+}
+
+local CFG = V.CFG
+local player = Players.LocalPlayer
+
+---------------------------------------------------------------------------
+-- small builders
+---------------------------------------------------------------------------
+local function part(props, parent)
+	local p = Instance.new(props.Class or "Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		if k ~= "Class" then p[k] = v end
+	end
+	p.Parent = parent
+	return p
+end
+
+local function seq(a, b) return NumberSequence.new(a, b) end
+
+-- A ParticleEmitter in an effect slot (1 = Q1+, 2 = Q2+, 3 = Q3). Rates are scaled so the alive count fits the budget.
+local function emitter(h, slot, holder, props)
+	local e = Instance.new("ParticleEmitter")
+	e.LightEmission = math.min(CFG.LightEmission, props.LightEmission or 0.2)
+	e.LightInfluence = props.LightInfluence or 1
+	e.Texture = props.Texture or CFG.Tex.Mote
+	for k, v in pairs(props) do
+		if k ~= "LightEmission" and k ~= "Texture" and k ~= "LightInfluence" and k ~= "Alive" then e[k] = v end
+	end
+	e.Enabled = false
+	e.Parent = holder
+	table.insert(h.emitters, { e = e, slot = slot, rate = props.Rate or 1, alive = props.Alive or ((props.Rate or 1) * ((props.Lifetime and props.Lifetime.Max) or 1)) })
+	return e
+end
+
+local function light(h, holder, color, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = math.min(8, range)
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Enabled = false
+	l.Parent = holder
+	h.lights = h.lights or {}
+	table.insert(h.lights, l)
+	return l
+end
+
+-- remember a part's look, to put it back when the effect ends (plants come from a pool)
+local function keep(h, p, prop)
+	h.restore = h.restore or {}
+	table.insert(h.restore, { p, prop, p[prop] })
+end
+
+-- ring of thin segments (no ring mesh is uploaded): placed with BulkMoveTo
+local function newRing(h, n, color, folder)
+	local segs = {}
+	for i = 1, n do
+		segs[i] = part({ Size = Vector3.new(0.05, 0.03, 0.3), Color = color, Transparency = 1 }, folder)
+	end
+	table.insert(h.owned, segs)
+	return segs
+end
+
+local function placeRing(segs, centre, radius, alpha)
+	local n = #segs
+	local cfs = table.create(n)
+	local len = 2 * math.pi * radius / n * 1.05
+	for i = 1, n do
+		local a = (i - 0.5) / n * math.pi * 2
+		cfs[i] = CFrame.new(centre + Vector3.new(math.cos(a) * radius, 0.03, math.sin(a) * radius)) * CFrame.Angles(0, -a, 0)
+		segs[i].Size = Vector3.new(0.05, 0.03, len)
+		segs[i].Transparency = alpha
+	end
+	workspace:BulkMoveTo(segs, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+local function lerpColor(list, x)
+	x = x % 1 * #list
+	local i = math.floor(x)
+	local a, b = list[i + 1], list[(i + 1) % #list + 1]
+	return a:Lerp(b, x - i)
+end
+
+---------------------------------------------------------------------------
+-- the seven blooms
+---------------------------------------------------------------------------
+local KINDS = {}
+
+-- Ledger Lily (Thanatos): an ink doorway behind it within 25 studs; one counted mote every 1.5 s
+KINDS.Ledger = function(h, ctx)
+	local K = CFG.Ledger
+	local back = (ctx.centre - (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or ctx.centre)) * Vector3.new(1, 0, 1)
+	back = back.Magnitude > 0.01 and back.Unit or Vector3.new(0, 0, 1)
+	local base = CFrame.lookAt(ctx.centre + back * 0.9, ctx.centre + back * 2)
+	local door = {}
+	local t = 0.05
+	local function seg(a, b)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		table.insert(door, part({ Size = Vector3.new(t, len, t), Color = C.Ink, Transparency = 1,
+			CFrame = CFrame.lookAt(mid, mid + base.LookVector, (b - a).Unit) }, ctx.folder)) -- its Y axis runs along the segment
+	end
+	local w, hh = K.DoorW / 2, K.DoorH
+	local function at(x, y) return (base * CFrame.new(x, y, 0)).Position end
+	seg(at(-w, 0), at(-w, hh))
+	seg(at(w, 0), at(w, hh))
+	local prev = at(-w, hh)
+	for i = 1, 6 do
+		local a = math.pi - i / 6 * math.pi
+		local p = at(math.cos(a) * w, hh + math.sin(a) * w)
+		seg(prev, p)
+		prev = p
+	end
+	table.insert(h.owned, door)
+	h.door = door
+	local top = part({ Size = Vector3.new(0.6, 0.1, 0.6), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height + 0.9, 0)) }, ctx.folder)
+	table.insert(h.owned, { top })
+	emitter(h, 1, top, {
+		Rate = 1 / K.MoteEvery, Lifetime = NumberRange.new(2.4, 2.8), Speed = NumberRange.new(0.55, 0.65),
+		EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(4, 4), Drag = 0,
+		Size = seq(0.07, 0.03), Color = ColorSequence.new(C.Ink), Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.2), NumberSequenceKeypoint.new(0.85, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		LightEmission = 0.3,
+	})
+	h.tick = function(_, _, dist)
+		local show = dist < K.DoorWithin
+		local alpha = show and K.DoorAlpha or 1
+		for _, p in ipairs(door) do p.Transparency = alpha end
+	end
+end
+
+-- Unstill Rose (Lythania): the petals' colour walks the Theme's hues, one loop every 24 s or more
+KINDS.Unstill = function(h, ctx)
+	local hues = { C.Wine, C.Gold, C.Verdigris, C.Tide }
+	for _, p in ipairs(ctx.parts.Bloom) do keep(h, p, "Color") end
+	local holder = part({ Size = Vector3.new(1.4, 0.2, 1.4), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height * 0.8, 0)) }, ctx.folder)
+	table.insert(h.owned, { holder })
+	local petals = emitter(h, 1, holder, {
+		Rate = 0.5, Lifetime = NumberRange.new(3.5, 4.5), Speed = NumberRange.new(0.2, 0.4), SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0, 0.08, 0), Drag = 0.6, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-40, 40),
+		Size = seq(0.1, 0.06), Transparency = seq(0.1, 1), Texture = CFG.Tex.Smoke, LightEmission = 0,
+	})
+	local lastColor = 0
+	h.tick = function(_, now, dist)
+		if dist > CFG.Glow then return end
+		for i, p in ipairs(ctx.parts.Bloom) do
+			p.Color = lerpColor(hues, now / CFG.Unstill.Loop + i * 0.07)
+		end
+		if now - lastColor > 0.5 then
+			lastColor = now
+			petals.Color = ColorSequence.new(lerpColor(hues, now / CFG.Unstill.Loop + 0.05))
+		end
+	end
+end
+
+-- Salt-light Anemone (Thalasys): tide tips pulse over 2.5 s, one thin ring every 3 s, small bubbles
+KINDS.Saltlight = function(h, ctx)
+	local K = CFG.Saltlight
+	local dark = C.Tide:Lerp(C.Fog, 0.55)
+	for _, p in ipairs(ctx.parts.Heart) do keep(h, p, "Color") end
+	local ringSegs = newRing(h, K.Segments, C.Tide, ctx.folder)
+	local holder = part({ Size = Vector3.new(0.8, 0.2, 0.8), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height * 0.7, 0)) }, ctx.folder)
+	table.insert(h.owned, { holder })
+	emitter(h, 2, holder, {
+		Rate = 1.2, Lifetime = NumberRange.new(1.8, 2.4), Speed = NumberRange.new(0.8, 1.1), SpreadAngle = Vector2.new(12, 12),
+		Size = seq(0.05, 0.03), Transparency = seq(0.45, 1), Color = ColorSequence.new(C.Ink), LightEmission = 0.15,
+	})
+	light(h, holder, C.Tide, K.LightRange, 0.6)
+	h.tick = function(_, now, dist)
+		local pulse = 0.5 + 0.5 * math.sin(now / K.Pulse * math.pi * 2)
+		local col = dark:Lerp(C.Tide, pulse)
+		for _, p in ipairs(ctx.parts.Heart) do p.Color = col end
+		if h.lights then for _, l in ipairs(h.lights) do l.Brightness = 0.35 + 0.35 * pulse end end
+		if dist < CFG.Full and h.quality >= 1 then
+			local a = (now % K.RingEvery) / K.RingEvery
+			placeRing(ringSegs, ctx.centre, K.RingFrom + (K.RingTo - K.RingFrom) * a, 0.5 + 0.5 * a)
+		elseif ringSegs[1].Transparency < 1 then
+			for _, s in ipairs(ringSegs) do s.Transparency = 1 end
+		end
+	end
+end
+
+-- Moonwrit (Aranyi; Vargos' debt paid): a 12-stud moonbeam fading upward; ink wedge-script lifts off and flakes
+KINDS.Moonwrit = function(h, ctx)
+	local K = CFG.Moonwrit
+	local anchor = part({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(ctx.centre) }, ctx.folder)
+	table.insert(h.owned, { anchor })
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, K.BeamHeight, 0)
+	a0.Parent = anchor
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0.05, 0)
+	a1.Parent = anchor
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Width0, beam.Width1 = 1.6, 1.1
+	beam.FaceCamera = true
+	beam.Color = ColorSequence.new(C.Ink)
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, K.BeamAlpha + 0.08), NumberSequenceKeypoint.new(1, K.BeamAlpha) })
+	beam.LightEmission = CFG.LightEmission
+	beam.LightInfluence = 0.6
+	beam.Segments = 2
+	beam.Parent = anchor
+	-- wedge-script marks: WedgeParts rising on a slow spiral; past halfway they shrink, tumble and fade (dry clay)
+	local live, pool = {}, {}
+	local nextAt = 0
+	local function take()
+		local w = table.remove(pool)
+		if not w then
+			w = part({ Class = "WedgePart", Size = Vector3.new(0.03, 0.16, 0.11), Color = C.Ink, Transparency = 1 }, ctx.folder)
+			table.insert(h.owned, { w })
+		end
+		return w
+	end
+	h.tick = function(_, now, dist)
+		local cap = (dist < CFG.Full) and (K.Wedges[h.quality] or 0) or 0
+		if cap > 0 and now >= nextAt and #live < cap then
+			nextAt = now + K.WedgeEvery
+			table.insert(live, { p = take(), t0 = now, a = math.random() * math.pi * 2, spin = (math.random() - 0.5) * 6 })
+		end
+		local parts, cfs = {}, {}
+		for i = #live, 1, -1 do
+			local w = live[i]
+			local u = (now - w.t0) / K.WedgeLife
+			if u >= 1 or cap == 0 then
+				w.p.Transparency = 1
+				table.insert(pool, w.p)
+				table.remove(live, i)
+			else
+				local flake = math.max(0, (u - 0.55) / 0.45)
+				local ang = w.a + u * 2.2
+				local r = 0.45 + u * 0.5
+				local pos = ctx.centre + Vector3.new(math.cos(ang) * r, ctx.height * 0.9 + u * 1.6, math.sin(ang) * r)
+				local s = 1 - 0.5 * flake
+				w.p.Size = Vector3.new(0.03, 0.16 * s, 0.11 * s)
+				w.p.Transparency = 0.1 + 0.9 * flake
+				table.insert(parts, w.p)
+				table.insert(cfs, CFrame.new(pos) * CFrame.Angles(flake * w.spin, -ang, flake * w.spin * 0.5))
+			end
+		end
+		if #parts > 0 then workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
+	end
+	emitter(h, 2, anchor, { -- moon dust, very faint
+		Rate = 1.5, Lifetime = NumberRange.new(3, 4), Speed = NumberRange.new(0.15, 0.3), SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0, 0.1, 0), Size = seq(0.05, 0.02), Transparency = seq(0.3, 1), Color = ColorSequence.new(C.Ink), LightEmission = 0.3,
+	})
+end
+
+-- Agni's Wick (the First Flame): the flame flickers in size, never in brightness; embers rise and go out
+KINDS.Wick = function(h, ctx)
+	local K = CFG.Wick
+	for _, p in ipairs(ctx.parts.Heart) do keep(h, p, "Size") end
+	local base = {}
+	for i, p in ipairs(ctx.parts.Heart) do base[i] = p.Size end
+	local holder = part({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height * 0.92, 0)) }, ctx.folder)
+	table.insert(h.owned, { holder })
+	emitter(h, 1, holder, { -- flame wisps off the tip
+		Rate = 10, Lifetime = NumberRange.new(0.35, 0.5), Speed = NumberRange.new(0.6, 0.9), SpreadAngle = Vector2.new(8, 8),
+		Size = seq(0.16, 0.02), Transparency = seq(0.35, 1), Color = ColorSequence.new(C.Alarm, C.Gold), Texture = CFG.Tex.Fire, LightEmission = 0.3,
+	})
+	emitter(h, 2, holder, { -- embers
+		Rate = 3, Lifetime = NumberRange.new(2, 3), Speed = NumberRange.new(0.8, 1.3), SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, 0.3, 0), Drag = 0.4, Size = seq(0.04, 0.01), Transparency = seq(0, 1), Color = ColorSequence.new(C.Alarm), LightEmission = 0.3,
+	})
+	light(h, holder, C.Alarm, K.LightRange, K.LightBrightness)
+	local seed = math.random() * 100
+	h.tick = function(_, now, dist)
+		if dist > CFG.Full then return end
+		local f = 1 + K.Flicker * math.noise(now * 3.1, seed)
+		local g = 1 + K.Flicker * 1.6 * math.noise(now * 4.3, seed + 7)
+		for i, p in ipairs(ctx.parts.Heart) do
+			p.Size = Vector3.new(base[i].X * f, base[i].Y * g, base[i].Z * f)
+		end
+	end
+end
+
+-- Pact Bloom (the smog pact): ash falls on a ring outside it, never inside; a near-invisible tide dome at Q2+
+KINDS.Pact = function(h, ctx)
+	local K = CFG.Pact
+	local r = K.Ring
+	-- the emitter's Cylinder shape stands on the part's Y axis: a flat holder, radius from X / Z
+	local ring = part({ Size = Vector3.new(r * 2, 0.2, r * 2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, 4, 0)) }, ctx.folder)
+	table.insert(h.owned, { ring })
+	for slot = 1, 3 do
+		emitter(h, slot, ring, {
+			Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+			ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
+			Rate = ({ 2, 2.5, 4 })[slot], Lifetime = NumberRange.new(3.5, 4), Speed = NumberRange.new(0.1, 0.3),
+			Acceleration = Vector3.new(0, -1.0, 0), Drag = 0.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60),
+			Size = seq(0.08, 0.06), Transparency = seq(0.2, 0.6), Color = ColorSequence.new(C.Fog:Lerp(C.InkSoft, 0.35)),
+			Texture = CFG.Tex.Smoke, LightEmission = 0, LightInfluence = 1,
+		})
+	end
+	local dome = part({ Shape = Enum.PartType.Ball, Size = Vector3.new(r * 1.8, r * 1.8, r * 1.8), Color = C.Tide, Transparency = 1,
+		CFrame = CFrame.new(ctx.centre) }, ctx.folder)
+	table.insert(h.owned, { dome })
+	h.tick = function()
+		dome.Transparency = (h.quality >= 2 and h.dist < CFG.Glow) and K.DomeAlpha or 1
+	end
+end
+
+-- Horseman's Step (Amaria's Horseman of Life): one gold ring at a time in walking order, gold motes, low wine-soft haze
+KINDS.Step = function(h, ctx)
+	local K = CFG.Step
+	local ringSegs = newRing(h, K.Segments, C.Gold, ctx.folder)
+	local holder = part({ Size = Vector3.new(0.8, 0.2, 0.8), Transparency = 1, CFrame = CFrame.new(ctx.centre) }, ctx.folder)
+	table.insert(h.owned, { holder })
+	local motes = emitter(h, 1, holder, {
+		Rate = 2, Lifetime = NumberRange.new(1.6, 2.2), Speed = NumberRange.new(0.4, 0.7), SpreadAngle = Vector2.new(20, 20),
+		Size = seq(0.06, 0.02), Transparency = seq(0.1, 1), Color = ColorSequence.new(C.Gold), LightEmission = 0.3,
+	})
+	local hazeHolder = part({ Size = Vector3.new(5, 0.1, 5), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, 0.1, 0)) }, ctx.folder)
+	table.insert(h.owned, { hazeHolder })
+	emitter(h, 2, hazeHolder, {
+		Shape = Enum.ParticleEmitterShape.Box, Rate = 0.6, Lifetime = NumberRange.new(4, 5), Speed = NumberRange.new(0.02, 0.06),
+		Size = seq(1.2, 1.6), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.9), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(C.WineSoft), Texture = CFG.Tex.Smoke, LightEmission = 0, LightInfluence = 1,
+		Acceleration = Vector3.new(0, 0, 0),
+	})
+	local prints = ctx.roots
+	h.tick = function(_, now, dist)
+		if #prints == 0 then return end
+		local stepT = now / K.RingEvery
+		local i = math.floor(stepT) % #prints + 1
+		local u = stepT % 1
+		local at = prints[i].cf.Position
+		holder.CFrame = CFrame.new(at + Vector3.new(0, 0.3, 0))
+		if dist < CFG.Full then
+			placeRing(ringSegs, at, 0.45, 0.45 + 0.55 * math.abs(u * 2 - 1))
+		elseif ringSegs[1].Transparency < 1 then
+			for _, s in ipairs(ringSegs) do s.Transparency = 1 end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- runtime
+---------------------------------------------------------------------------
+local Handle = {}
+Handle.__index = Handle
+
+function V.attach(site, ctx)
+	local f = site and require(script.Parent:WaitForChild("AlchemyFlowers"))[site.f]
+	local build = f and f.vfx and KINDS[f.vfx]
+	if not build then return nil end
+	local h = setmetatable({ emitters = {}, owned = {}, quality = 2, dist = 0 }, Handle)
+	build(h, ctx)
+	return h
+end
+
+function Handle:update(dt, now, dist, quality)
+	self.quality = quality
+	self.dist = dist
+	-- emitters: on only within Full, by quality slot, rates scaled to the particle budget
+	local slots = CFG.Slots[quality] or 0
+	local budget = CFG.Budget[quality] or 0
+	local want = 0
+	for _, e in ipairs(self.emitters) do
+		if e.slot <= slots then want += e.alive end
+	end
+	local scale = (want > budget and want > 0) and budget / want or 1
+	for _, e in ipairs(self.emitters) do
+		local on = dist < CFG.Full and e.slot <= slots
+		if on and e.e.Rate ~= e.rate * scale then e.e.Rate = e.rate * scale end
+		if e.e.Enabled ~= on then e.e.Enabled = on end
+	end
+	if self.lights then
+		local on = quality >= 2 and dist < CFG.Glow
+		for _, l in ipairs(self.lights) do
+			if l.Enabled ~= on then l.Enabled = on end
+		end
+	end
+	if self.tick then self.tick(dt, now, dist) end
+end
+
+function Handle:destroy()
+	for _, group in ipairs(self.owned) do
+		for _, p in ipairs(group) do p:Destroy() end
+	end
+	self.owned = {}
+	if self.restore then
+		for _, r in ipairs(self.restore) do
+			r[1][r[2]] = r[3]
+		end
+		self.restore = nil
+	end
+	self.tick = nil
+end
+
+function V.quality()
+	local q = player and player:GetAttribute("Quality")
+	return type(q) == "number" and math.clamp(math.floor(q), 0, 3) or 2
+end
+
+return V
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.AlchemyServer', class = 'Script', source = [=[
 -- Elysium: Ringbearers — Alchemy: flower sites and picking (server)
@@ -450,6 +1024,15 @@ local okB, Biomes = pcall(require, ReplicatedStorage:WaitForChild("GrassBiomes",
 if not okB then Biomes = nil end
 local okS, SKILLS = pcall(require, ServerScriptService:WaitForChild("SkillService", 10))
 if not okS then SKILLS = nil end
+-- faction standing (lore system); optional: without it Amaria-touched blooms cost nothing
+local REP = nil
+task.spawn(function()
+	local m = ServerScriptService:WaitForChild("ReputationService", 30)
+	if m then
+		local ok, r = pcall(require, m)
+		if ok then REP = r end
+	end
+end)
 
 local rng = Random.new()
 
@@ -509,11 +1092,11 @@ local cells = {} -- [key] = { sites }
 local sites = {} -- [id] = site  { id, f, x, y, z, n, seed, admin }
 local adminSeq = 0
 
-local function chooseFlower(setName, roll)
+local function chooseFlower(setName, roll, rare)
 	local total = 0
 	for _, id in ipairs(F.Order) do
 		local f = F[id]
-		local w = f.sets[setName]
+		local w = (f.rare == true) == (rare == true) and f.sets[setName]
 		if w then total += w * f.weight end
 	end
 	if total <= 0 then return nil end
@@ -521,7 +1104,7 @@ local function chooseFlower(setName, roll)
 	local r = roll * math.max(total, 1)
 	for _, id in ipairs(F.Order) do
 		local f = F[id]
-		local w = f.sets[setName]
+		local w = (f.rare == true) == (rare == true) and f.sets[setName]
 		if w then
 			r -= w * f.weight
 			if r < 0 then return id end
@@ -558,6 +1141,35 @@ local function buildCell(cx, cz)
 						sites[site.id] = site
 					end
 				end
+			end
+		end
+	end
+	-- the rare lore bloom of this cell, if it has one (shown only to players at its level)
+	local R = CFG.Rare
+	if A.hash01(cx, cz, 31) < R.CellChance then
+		for t = 1, R.Tries do
+			local x = cx * C + (0.1 + 0.8 * A.hash01(cx, cz, 40 + t)) * C
+			local z = cz * C + (0.1 + 0.8 * A.hash01(cx, cz, 60 + t)) * C
+			local y, kind = groundAt(x, z)
+			if y then
+				local setName = "Meadow"
+				if Biomes then
+					local mix = Biomes.sample(x, y, z, kind)
+					local set = Biomes.pick(mix, A.hash01(cx, cz, 32))
+					setName = set and set.Name or setName
+				end
+				-- the roll is spread over max(total, 1), so a biome where rare blooms are thin often has none
+				local id = chooseFlower(setName, A.hash01(cx, cz, 33), true)
+				if id then
+					local f = F[id]
+					local n = (f.vfx == "Step") and R.Prints
+						or (R.Cluster.Min + math.floor(A.hash01(cx, cz, 34) * (R.Cluster.Max - R.Cluster.Min + 1)))
+					local site = { id = ("%d:%d:r"):format(cx, cz), f = id, x = x, y = y, z = z, n = n,
+						seed = math.floor(A.hash01(cx, cz, 35) * 1e6) }
+					table.insert(list, site)
+					sites[site.id] = site
+				end
+				break
 			end
 		end
 	end
@@ -646,11 +1258,13 @@ local function notify(player, text)
 end
 
 -- compact site rows for the client: { id, flower, x, y, z, n, seed }
-local function rowsOf(list, player)
+local function rowsOf(list, player, lvl)
 	local mine = pickedOf(player)
 	local t = now()
 	local rows, gone = {}, {}
 	for _, s in ipairs(list) do
+		local f = F[s.f]
+		if f.rare and lvl < f.level then continue end -- a lore bloom does not exist for those below its level
 		table.insert(rows, { s.id, s.f, s.x, s.y, s.z, s.n, s.seed, s.admin and true or nil })
 		local untilT = mine[s.id]
 		if untilT and untilT > t then gone[s.id] = untilT end
@@ -661,6 +1275,8 @@ end
 local function cellsFor(player, keys)
 	if type(keys) ~= "table" or #keys > 25 then return nil end
 	if not indexReady then return { wait = true } end
+	local lvl = levelOf(player)
+	player:SetAttribute(CFG.Skill .. "Level", lvl) -- clients reload their cells when this changes (rare blooms)
 	local out = {}
 	for _, key in ipairs(keys) do
 		if type(key) == "string" then
@@ -668,7 +1284,7 @@ local function cellsFor(player, keys)
 			cx, cz = tonumber(cx), tonumber(cz)
 			if cx and cz and math.abs(cx) < 4000 and math.abs(cz) < 4000 then
 				local list = cell(cx, cz)
-				local rows, gone = rowsOf(list, player)
+				local rows, gone = rowsOf(list, player, lvl)
 				out[key] = { rows = rows, gone = gone }
 			end
 		end
@@ -694,6 +1310,9 @@ local function pick(player, siteId)
 	end
 	local lvl = levelOf(player)
 	if lvl < f.level then return false, ("Needs Alchemy level %d."):format(f.level) end
+	if f.vfx == "Unstill" and not site.admin and (player:GetAttribute("AlchemyUnstillUntil") or 0) < now() then
+		return false, "It has already moved on. Lythania's rose shows itself only to those still growing."
+	end
 	local n, fine = A.yieldFor(f, lvl, rng)
 	local left = give(player, site.f, n)
 	local got = n - left
@@ -702,9 +1321,15 @@ local function pick(player, siteId)
 	mine[site.id] = now() + f.regrow * CFG.Regrow.Mult
 	local xp = f.xp * (got / n)
 	if SKILLS and SKILLS.addXP then pcall(SKILLS.addXP, player, CFG.Skill, xp, "pick") end
+	player:SetAttribute("AlchemyUnstillUntil", now() + CFG.Rare.UnstillSeconds) -- still growing: the Unstill Rose shows
+	player:SetAttribute(CFG.Skill .. "Level", levelOf(player))
+	local watched = false
+	if f.inquisition and REP then
+		watched = pcall(REP.add, player, "inquisition", -CFG.Rare.InquisitionCost)
+	end
 	-- everyone around sees the picker kneel (AlchemyClient reads this)
 	char:SetAttribute("AlchemyPick", ("%s@%.2f"):format(site.f, now()))
-	return true, { flower = site.f, n = got, fine = fine, xp = xp, untilT = mine[site.id], full = left > 0 }
+	return true, { flower = site.f, n = got, fine = fine, xp = xp, untilT = mine[site.id], full = left > 0, watched = watched }
 end
 
 remote.OnServerInvoke = function(player, action, a)
@@ -736,14 +1361,16 @@ adminHook.OnInvoke = function(op, player, arg)
 		local count = 0
 		for i, id in ipairs(F.Order) do
 			local ang = (i - 1) / #F.Order * math.pi * 2
-			local x, z = arg.X + math.cos(ang) * 14, arg.Z + math.sin(ang) * 14
+			local rad = F[id].rare and 24 or 14 -- the rare blooms in an outer ring
+			local x, z = arg.X + math.cos(ang) * rad, arg.Z + math.sin(ang) * rad
 			rayParams.FilterDescendantsInstances = characters()
 			local hit = workspace:Raycast(Vector3.new(x, arg.Y + 40, z), Vector3.new(0, -120, 0), rayParams)
 			if hit then
 				adminSeq += 1
 				local cx, cz = A.cellOf(x, z)
 				local list = cell(cx, cz)
-				local site = { id = ("a%d"):format(adminSeq), f = id, x = x, y = hit.Position.Y, z = z, n = 4, seed = adminSeq * 7919, admin = true }
+				local n = (F[id].vfx == "Step") and CFG.Rare.Prints or (F[id].rare and 2) or 4
+				local site = { id = ("a%d"):format(adminSeq), f = id, x = x, y = hit.Position.Y, z = z, n = n, seed = adminSeq * 7919, admin = true }
 				table.insert(list, site)
 				sites[site.id] = site
 				count += 1
@@ -789,6 +1416,7 @@ local F = A.Flowers
 local CFG = A.CFG
 local remote = folder:WaitForChild("AlchemyRemote")
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
+local VFX = require(folder:WaitForChild("AlchemyVFX"))
 
 local WorldTime
 pcall(function() WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime", 10)) end)
@@ -867,6 +1495,9 @@ local function showSite(s)
 	if s.shown then return end
 	s.shown = true
 	s.parts = {}
+	s.roots = {}
+	s.byPart = { Stem = {}, Bloom = {}, Heart = {} }
+	s.top = 0
 	local exclude = { plantsFolder }
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl.Character then table.insert(exclude, pl.Character) end
@@ -877,19 +1508,31 @@ local function showSite(s)
 		local y = groundAt(x, s.pos.Y, z)
 		if math.abs(y - s.pos.Y) > 2 then y = s.pos.Y end
 		local root = CFrame.new(x, y - 0.05, z) * CFrame.Angles(0, plant.yaw, 0)
+		table.insert(s.roots, { cf = root, scale = plant.scale })
 		for _, name in ipairs(A.PartOrder) do
 			local p = takePart(s.f, name, plant.scale)
 			if p then
 				p.CFrame = A.partCFrame(s.f, name, root, plant.scale)
 				p.Parent = plantsFolder
 				table.insert(s.parts, p)
+				table.insert(s.byPart[name], p)
+				local spec = F[s.f].parts[name]
+				s.top = math.max(s.top, (spec.offset.Y + spec.size.Y / 2) * plant.scale)
 			end
 		end
 	end
 end
 
+local function detachVFX(s)
+	if s.vfx then
+		s.vfx:destroy()
+		s.vfx = nil
+	end
+end
+
 local function hideSite(s)
 	if not s.shown then return end
+	detachVFX(s)
 	s.shown = false
 	for _, p in ipairs(s.parts) do giveBack(s.f, p) end
 	s.parts = nil
@@ -975,8 +1618,16 @@ end)
 
 local function openNow(s, state)
 	if s.admin then return true end
-	return A.isOpen(F[s.f], state)
+	local f = F[s.f]
+	-- Unstill Rose: only while the player is still growing (Alchemy XP lately)
+	if f.vfx == "Unstill" and (player:GetAttribute("AlchemyUnstillUntil") or 0) < serverNow() then return false end
+	return A.isOpen(f, state)
 end
+
+-- A new Alchemy level can reveal lore blooms: ask the server for the cells again.
+player:GetAttributeChangedSignal(CFG.Skill .. "Level"):Connect(function()
+	for key in pairs(cells) do dropCell(key) end
+end)
 
 local function showPass()
 	local p = focus()
@@ -1204,6 +1855,7 @@ prompt.Triggered:Connect(function()
 		local title = ("+%d %s"):format(info.n, f.name)
 		local detail = ("+%d Alchemy XP%s"):format(math.floor(info.xp + 0.5), info.fine and "  ·  a fine bloom" or "")
 		if info.full then detail ..= "  ·  your pack is full" end
+		if info.watched then detail ..= "  ·  the Inquisition will hear of this" end
 		notice(title, detail, info.fine and "hope" or nil)
 		task.wait(CFG.PickSeconds)
 	else
@@ -1241,6 +1893,31 @@ task.spawn(function()
 end)
 
 RunService.RenderStepped:Connect(poseStep)
+
+-- Rare blooms' VFX: attached to shown rare sites within AlchemyVFX.CFG.Glow, updated every frame.
+local vfxClock = 0
+RunService.Heartbeat:Connect(function(dt)
+	local p = focus()
+	if not p then return end
+	local now = os.clock()
+	vfxClock += dt
+	local scan = vfxClock > 0.25
+	if scan then vfxClock = 0 end
+	local q = VFX.quality()
+	for _, s in pairs(sites) do
+		if s.shown and F[s.f].rare then
+			local dist = (s.pos - p).Magnitude
+			if scan then
+				if not s.vfx and dist < VFX.CFG.Glow then
+					s.vfx = VFX.attach(s, { centre = s.pos, roots = s.roots, parts = s.byPart, height = s.top, folder = plantsFolder })
+				elseif s.vfx and dist > VFX.CFG.Detach then
+					detachVFX(s)
+				end
+			end
+			if s.vfx then s.vfx:update(dt, now, dist, q) end
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(pl)
 	if pl.Character then
@@ -1357,7 +2034,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 ]=], [=[
 	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 	-- [ElysiumAlchemy] flowers to pick around you, and the level to pick them (flower items: Items tab, Alchemy)
-	row(tl, "Grow flowers", nil, "ONE PATCH OF EVERY ALCHEMY FLOWER AROUND YOU", { { text = "Grow", onClick = function() call("Alchemy", "grow") end } }, 34)
+	row(tl, "Grow flowers", nil, "EVERY ALCHEMY FLOWER AROUND YOU (RARE BLOOMS SHOW AT THEIR LEVEL)", { { text = "Grow", onClick = function() call("Alchemy", "grow") end } }, 34)
 	row(tl, "Alchemy level", nil, "SET YOUR ALCHEMY LEVEL", {
 		{ text = "1", width = 44, onClick = function() call("Alchemy", "level", 1) end },
 		{ text = "25", width = 44, onClick = function() call("Alchemy", "level", 25) end },

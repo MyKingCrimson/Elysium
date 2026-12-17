@@ -6,6 +6,7 @@ OUT = 'install_alchemy.lua'
 NEW = [
     ('ReplicatedStorage.Alchemy.AlchemyFlowers', 'ModuleScript', 'roblox/alchemy/AlchemyFlowers.lua'),
     ('ReplicatedStorage.Alchemy.AlchemyData', 'ModuleScript', 'roblox/alchemy/AlchemyData.lua'),
+    ('ReplicatedStorage.Alchemy.AlchemyVFX', 'ModuleScript', 'roblox/alchemy/AlchemyVFX.lua'),
     ('ServerScriptService.AlchemyServer', 'Script', 'roblox/alchemy/AlchemyServer.server.lua'),
     ('StarterPlayer.StarterPlayerScripts.AlchemyClient', 'LocalScript', 'roblox/alchemy/AlchemyClient.client.lua'),
 ]
@@ -130,7 +131,7 @@ ADMIN_CLIENT = [
 ''',
 '''	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 	-- [ElysiumAlchemy] flowers to pick around you, and the level to pick them (flower items: Items tab, Alchemy)
-	row(tl, "Grow flowers", nil, "ONE PATCH OF EVERY ALCHEMY FLOWER AROUND YOU", { { text = "Grow", onClick = function() call("Alchemy", "grow") end } }, 34)
+	row(tl, "Grow flowers", nil, "EVERY ALCHEMY FLOWER AROUND YOU (RARE BLOOMS SHOW AT THEIR LEVEL)", { { text = "Grow", onClick = function() call("Alchemy", "grow") end } }, 34)
 	row(tl, "Alchemy level", nil, "SET YOUR ALCHEMY LEVEL", {
 		{ text = "1", width = 44, onClick = function() call("Alchemy", "level", 1) end },
 		{ text = "25", width = 44, onClick = function() call("Alchemy", "level", 25) end },

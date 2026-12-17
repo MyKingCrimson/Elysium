@@ -15,7 +15,7 @@ ROOT = os.path.join(HERE, "..", "..")
 META = json.load(open(os.path.join(ROOT, "assets", "flowers", "flowers.json")))
 OUT = os.path.join(ROOT, "alchemy", "AlchemyFlowers.lua")
 
-RARITY = {"Common": "common", "Fine": "uncommon", "Superior": "rare", "Masterwork": "legendary", "Mythic": "unique"}
+RARITY = {"Common": "common", "Fine": "uncommon", "Superior": "rare", "Masterwork": "legendary", "Mythic": "unique", "Relic": "unique"}
 
 
 def lua_str(s):
@@ -36,7 +36,9 @@ def main():
         "--   name, level (Alchemy needed to pick), xp (per pick), grade (word), rarity (ItemData word)",
         "--   sets      GrassBiomes set -> how much of a site's chance this flower takes there",
         "--   weight    spawn weight against the other flowers of the same set",
-        "--   when      nil | \"night\" (only open from dusk to dawn)",
+        "--   when      nil | \"night\" (only open from dusk to dawn) | \"fullmoon\" (full-moon nights only)",
+        "--   rare      true: a lore bloom, only sent to (and seen by) players whose Alchemy has reached its level;",
+        "--             vfx names its effect in AlchemyVFX; inquisition = picking it costs Inquisition standing",
         "--   season    nil | WorldTime season name (only grows in that season)",
         "--   opens     nil | 0..1: open only for that first share of every season (WorldTime seasonProgress)",
         "--   regrow    seconds before a picked plant grows back (for the player who picked it)",
@@ -63,6 +65,8 @@ def main():
         lines.append("\twhen = %s, season = %s, opens = %s, regrow = %d, yield = { %d, %d }," % (
             lua_str(r["when"]) if r["when"] else "nil", lua_str(r["season"]) if r["season"] else "nil",
             ("%.2f" % r["opens"]) if r.get("opens") else "nil", r["regrow"], r["yield_"][0], r["yield_"][1]))
+        if r.get("rare"):
+            lines.append("\trare = true, vfx = %s, inquisition = %s," % (lua_str(r["vfx"]), "true" if r.get("inquisition") else "nil"))
         lines.append("\tparts = {")
         for part in ("Stem", "Bloom", "Heart"):
             p = META[k].get(part)

@@ -39,6 +39,16 @@ A.CFG = {
 	CellReach = 1, -- cells around the player's cell kept loaded (1 = a 3 x 3 block)
 	Scale = { Min = 0.85, Max = 1.2 },
 	Night = { From = 0.0, To = 1.0 }, -- "night" flowers: open while WorldTime says it is not day
+	-- rare lore blooms (AlchemyFlowers rare = true): one roll per cell, only sent to players at their level
+	Rare = {
+		CellChance = 0.14, -- share of cells that hold a rare bloom (if one fits the biome there)
+		Tries = 6, -- spots tried in a cell to find ground for it
+		Cluster = { Min = 1, Max = 2 }, -- plants per rare site (Horseman's Step: Prints)
+		Prints = 5, -- Horseman's Step: footprints in the trail
+		PrintStep = 1.6, -- studs between prints
+		UnstillSeconds = 600, -- Unstill Rose: seen for this long after any Alchemy XP
+		InquisitionCost = 150, -- standing lost with the Inquisition for picking an Amaria-touched bloom
+	},
 }
 
 -- Item ids are the flower ids (WaysideMarigold, Duskrose ...).
@@ -68,6 +78,7 @@ end
 function A.isOpen(f, state)
 	if not state then return true end
 	if f.when == "night" and state.isDay then return false end
+	if f.when == "fullmoon" and (state.isDay or not state.fullMoon) then return false end
 	if f.season and state.seasonName ~= f.season then return false end
 	if f.opens and (state.seasonProgress or 0) > f.opens then return false end
 	return true
@@ -109,6 +120,23 @@ function A.plantsOf(site)
 	local CFG = A.CFG
 	local out = {}
 	local n = site.n
+	local f = A.Flowers[site.f]
+	if f and f.vfx == "Step" then
+		-- a walking trail: prints left and right of a line, each turned along it
+		local dir = A.hash01(site.seed, 0, 9) * math.pi * 2
+		local cx, cz = math.cos(dir), math.sin(dir)
+		for i = 1, n do
+			local along = (i - (n + 1) / 2) * CFG.Rare.PrintStep
+			local side = ((i % 2 == 0) and 0.45 or -0.45)
+			table.insert(out, {
+				dx = cx * along - cz * side,
+				dz = cz * along + cx * side,
+				yaw = -dir + math.pi / 2,
+				scale = 1,
+			})
+		end
+		return out
+	end
 	for i = 1, n do
 		local r1, r2, r3 = A.hash01(site.seed, i, 1), A.hash01(site.seed, i, 2), A.hash01(site.seed, i, 3)
 		local ang = r1 * math.pi * 2
@@ -155,7 +183,7 @@ function A.newPart(id, partName, scale)
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Color = spec.color
-	if spec.glow > 0 then
+	if spec.glow > 0 and not f.rare then -- rare blooms glow through their VFX, never Neon (VFX critic)
 		p.Material = Enum.Material.Neon
 	elseif not tpl then
 		p.Material = Enum.Material.SmoothPlastic

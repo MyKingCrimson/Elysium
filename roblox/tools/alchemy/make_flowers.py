@@ -405,6 +405,140 @@ def felllantern(rng):  # Fell-lantern: green-glowing bulb of the Kairos marsh, l
     return stem, bloom, heart
 
 
+# ---------------------------------------------------------------- rare flowers (lore blooms, shown only at high Alchemy)
+def ledgerlily(rng):  # Ledger Lily (Thanatos): bone-white trumpet on an ink-black stem; "the door in the dark"
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    for k in range(4):
+        leaf(stem, (0, 0.02, 0), k / 4 * math.tau + 0.3, 0.55, 0.08, 0.9, 0.7)
+    top = stalk(stem, (0, 0, 0), (0.04, 1.75, 0.02), 0.035, 0.026, bend=(0.06, 0, 0), segs=4)
+    for k in range(3):  # narrow leaves up the stem, like ruled lines
+        leaf(stem, lerp3((0, 0, 0), top, 0.3 + k * 0.17), k * 2.1, 0.3, 0.06, 0.5, 0.35, segs=2)
+    # trumpet: six long petals, the inner ring tighter, tips curled back
+    rosette(bloom, top, 3, 0.46, 0.15, 0.95, cup=0.4, curl=-0.09, rng=rng)
+    rosette(bloom, add3(top, (0, 0.02, 0)), 3, 0.42, 0.13, 1.05, cup=0.45, curl=-0.08, phase=math.pi / 3, rng=rng)
+    for k in range(6):  # ink stamens: tally strokes standing in the mouth
+        a = k / 6 * math.tau
+        tip = add3(top, (math.cos(a) * 0.08, 0.34, math.sin(a) * 0.08))
+        stalk(heart, add3(top, (0, 0.03, 0)), tip, 0.009, 0.007, segs=1)
+        ball(heart, tip, 0.022, rings=2, sides=4, squash=1.6)
+    return stem, bloom, heart
+
+
+def unstillrose(rng):  # Unstill Rose (Lythania, She Who Will Not Sit Still): three heads, each a different stage; its colour never holds
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    heads = [((0.0, 0.0), 1.45, 1.0), ((0.28, 0.12), 1.1, 0.8), ((-0.22, 0.2), 0.85, 0.6)]
+    for (ox, oz), h, sc in heads:
+        top = stalk(stem, (ox * 0.2, 0, oz * 0.2), (ox, h, oz), 0.035, 0.026, bend=(ox * 0.4, 0, oz * 0.4), segs=3)
+        for k in range(3):
+            p0 = lerp3((ox * 0.2, 0, oz * 0.2), top, 0.25 + k * 0.2)
+            leaf(stem, p0, rng.random() * math.tau, 0.26 * sc + 0.08, 0.13, 0.25, 0.3)
+            # thorns
+            a = rng.random() * math.tau
+            stem.tri(add3(p0, (0, 0.02, 0)), add3(p0, (0, -0.02, 0)), add3(p0, (math.cos(a) * 0.06, 0.03, math.sin(a) * 0.06)))
+        for layer, (n, ln, w, tilt) in enumerate([(6, 0.3, 0.24, 0.3), (5, 0.24, 0.2, 0.75), (5, 0.17, 0.16, 1.05), (4, 0.11, 0.11, 1.3)]):
+            rosette(bloom, add3(top, (0, 0.02 + layer * 0.04 * sc, 0)), n, ln * sc, w * sc, tilt, cup=0.5, curl=-0.04, phase=layer * 0.7, rng=rng)
+        ball(heart, add3(top, (0, 0.14 * sc, 0)), 0.05 * sc, rings=2, sides=5, squash=1.4)
+        for k in range(5):
+            petal(stem, add3(top, (0, -0.02, 0)), k / 5 * math.tau + 0.3, 0.14 * sc, 0.05, -0.5)
+    return stem, bloom, heart
+
+
+def saltlight(rng):  # Salt-light Anemone (Thalasys): a tide-pool anemone that lives in the spray, salt-light at its tips
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    # the column: a squat barrel on the rock
+    stalk(stem, (0, 0, 0), (0, 0.32, 0), 0.2, 0.16, sides=7, segs=2, bend=(0, 0.02, 0))
+    for k in range(7):  # foot flaring over the rock
+        leaf(stem, (0, 0.03, 0), k / 7 * math.tau, 0.26, 0.16, -0.05, 0.15, segs=2)
+    # tentacles: two rings of long curling petals
+    for ring, (n, ln, tilt, curl, r) in enumerate([(14, 0.55, 0.75, 0.22, 0.13), (10, 0.42, 1.15, 0.18, 0.07)]):
+        for k in range(n):
+            a = k / n * math.tau + ring * 0.2 + (rng.random() - 0.5) * 0.15
+            c = (math.cos(a) * r, 0.32, math.sin(a) * r)
+            petal(bloom, c, a, ln * (0.85 + rng.random() * 0.3), 0.05, tilt, cup=0.2, tip_curl=curl)
+            # glowing tip bead
+            reach = ln * (0.85 + 0.15)
+            tip = (math.cos(a) * (r + reach * math.cos(tilt) * 0.95), 0.32 + reach * math.sin(tilt) + curl * 0.9, math.sin(a) * (r + reach * math.cos(tilt) * 0.95))
+            ball(heart, tip, 0.03, rings=2, sides=4)
+    ball(heart, (0, 0.34, 0), 0.08, rings=2, sides=7, squash=0.5)  # the mouth disc
+    return stem, bloom, heart
+
+
+def moonwrit(rng):  # Moonwrit (Aranyi, Vargos): silver night flower of the Beleth woods, open only under the full moon
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    for k in range(6):
+        leaf(stem, (0, 0.02, 0), k / 6 * math.tau, 0.5, 0.12, 0.45, 0.5)
+    top = stalk(stem, (0, 0, 0), (-0.05, 1.5, 0.04), 0.03, 0.022, bend=(-0.08, 0, 0.05), segs=4)
+    # five long pointed petals flung back like a star, edges cupped: claw-marks in the light
+    rosette(bloom, top, 5, 0.5, 0.1, 0.05, cup=0.35, curl=-0.16, rng=rng)
+    rosette(bloom, add3(top, (0, 0.03, 0)), 5, 0.26, 0.08, 0.6, cup=0.3, curl=0.0, phase=math.pi / 5, rng=rng)
+    ball(heart, add3(top, (0, 0.05, 0)), 0.07, rings=2, sides=6, squash=0.6)
+    for k in range(3):  # three silver threads (the moon's three strokes)
+        a = k / 3 * math.tau + 0.4
+        tip = add3(top, (math.cos(a) * 0.05, 0.28, math.sin(a) * 0.05))
+        stalk(heart, top, tip, 0.008, 0.005, segs=1)
+    return stem, bloom, heart
+
+
+def agniswick(rng):  # Agni's Wick: a cup of iron-red petals holding a flame that burns and never consumes it
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    for k in range(5):
+        leaf(stem, (0, 0.02, 0), k / 5 * math.tau + 0.2, 0.42, 0.15, 0.55, 0.6)
+    top = stalk(stem, (0, 0, 0), (0.03, 1.2, 0), 0.04, 0.032, bend=(0.05, 0, 0.03), segs=3)
+    # a deep tulip cup, petals almost upright, lips flared
+    rosette(bloom, top, 6, 0.4, 0.2, 1.15, cup=0.55, curl=-0.08, rng=rng)
+    # the flame: a teardrop of three twisted blades
+    base = add3(top, (0, 0.12, 0))
+    for k in range(3):
+        a = k / 3 * math.tau
+        p0 = add3(base, (math.cos(a) * 0.06, 0, math.sin(a) * 0.06))
+        p1 = add3(base, (math.cos(a + 2.1) * 0.06, 0, math.sin(a + 2.1) * 0.06))
+        mid = add3(base, (math.cos(a + 1.0) * 0.08, 0.2, math.sin(a + 1.0) * 0.08))
+        tip = add3(base, (math.cos(a + 1.8) * 0.02, 0.48 - k * 0.06, math.sin(a + 1.8) * 0.02))
+        heart.tri(p0, p1, mid)
+        heart.tri(p0, mid, tip)
+        heart.tri(mid, p1, tip)
+    ball(heart, add3(base, (0, 0.04, 0)), 0.065, rings=2, sides=6, squash=1.2)
+    return stem, bloom, heart
+
+
+def pactbloom(rng):  # Pact Bloom (Aranyi, Thalasys): green shoot at the edge of the Wastes, sea-blue cups, a pearl heart
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    for k in range(2):  # two broad first leaves, held up like hands
+        leaf(stem, (0, 0.1, 0), k * math.pi + 0.5, 0.42, 0.24, 1.1, 0.8)
+    for k in range(4):
+        leaf(stem, (0, 0.02, 0), k / 4 * math.tau + 0.2, 0.3, 0.1, 0.3, 0.45, segs=2)
+    tops = []
+    for k, (h, a) in enumerate([(1.15, 0.0), (0.95, 2.2), (0.8, 4.1)]):
+        top = stalk(stem, (0, 0, 0), (math.cos(a) * 0.14 * (k > 0), h, math.sin(a) * 0.14 * (k > 0)), 0.03, 0.022, bend=(math.cos(a) * 0.1, 0, math.sin(a) * 0.1), segs=3)
+        tops.append(top)
+    for k, top in enumerate(tops):
+        sc = 1 - k * 0.15
+        # a nodding cup: bell facing up and out, the shape of two hands holding the sky
+        rosette(bloom, top, 5, 0.22 * sc, 0.16 * sc, 1.0, cup=0.5, curl=0.05, rng=rng)
+        ball(heart, add3(top, (0, 0.08 * sc, 0)), 0.05 * sc, rings=3, sides=6)
+    return stem, bloom, heart
+
+
+def horsemansstep(rng):  # Horseman's Step (Amaria's Horseman of Life): a bloom sprung in a footprint; rot made to heal
+    stem, bloom, heart = Mesh(), Mesh(), Mesh()
+    # the print: a ring of short shoots around an oval
+    for k in range(11):
+        a = k / 11 * math.tau
+        root = (math.cos(a) * 0.32, 0.0, math.sin(a) * 0.45)
+        tip = add3(root, (math.cos(a) * 0.04, 0.12 + rng.random() * 0.12, math.sin(a) * 0.04))
+        stalk(stem, root, tip, 0.02, 0.01, segs=1)
+        leaf(stem, root, a + rng.random(), 0.14, 0.07, 0.6, 0.4, segs=2)
+    # healing flowers: small open stars rising inside the print
+    for k in range(5):
+        a = k / 5 * math.tau + 0.3
+        r = 0.05 + (k % 2) * 0.14
+        base = (math.cos(a) * r, 0, math.sin(a) * r * 1.3)
+        top = stalk(stem, base, add3(base, (math.cos(a) * 0.05, 0.42 + rng.random() * 0.25, math.sin(a) * 0.05)), 0.022, 0.016, segs=2, bend=(0.03, 0, 0.02))
+        rosette(bloom, top, 6, 0.13, 0.07, 0.2, cup=0.25, curl=0.02, rng=rng)
+        ball(heart, add3(top, (0, 0.015, 0)), 0.035, rings=2, sides=5, squash=0.7)
+    return stem, bloom, heart
+
+
 FLOWERS = {
     "WaysideMarigold": marigold,
     "Rainbell": rainbell,
@@ -421,6 +555,14 @@ FLOWERS = {
     "Ashbloom": ashbloom,
     "Frostcap": frostcap,
     "FellLantern": felllantern,
+    # rare lore blooms
+    "LedgerLily": ledgerlily,
+    "UnstillRose": unstillrose,
+    "SaltlightAnemone": saltlight,
+    "Moonwrit": moonwrit,
+    "AgnisWick": agniswick,
+    "PactBloom": pactbloom,
+    "HorsemansStep": horsemansstep,
 }
 
 
