@@ -432,7 +432,7 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 				local share = if run == 1 then 0.42 else 0.32
 				mark(marks, { face = face, at = { at[1] + size * (if run == 1 then -0.1 else 0.14), at[2] - size * 0.04 }, size = { math.max(size * share, 0.07) },
 					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
-					on = "open", square = true, min = 1 })
+					on = "bare", square = true, min = 1 }) -- fabric does not drip: runs show on bare skin only
 			end
 		end
 	end
@@ -551,7 +551,9 @@ local MEND = {
 	-- DarkSkin: bare skin below this luminance gets its marks multiplied by Tint (darker, desaturated) so wounds,
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
 	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
-		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) } },
+		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) },
+		-- every other skin mark is multiplied by this: keeps the ink marks grey-plum, never tan
+		SkinTint = Color3.fromRGB(214, 204, 214) },
 	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
 	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
