@@ -691,9 +691,11 @@ local function growMore(data, upTo, topY)
 			local n = data.n + 1
 			data.n = n
 			-- ground that is not grassy itself (bare earth, ash, sand) takes the biome's grass colour
+			-- and every facet is pulled towards the smooth biome colour field, so facet edges and biome
+			-- borders do not show as patches
 			local base = ground
-			if mixed and gkind and gkind ~= "Grass" and mixed.tint then
-				base = ground:Lerp(tonedTint(mixed.tint), if gkind == "Earth" then 0.55 + Biomes.CFG.EarthTint * 0.5 else 0.85)
+			if mixed and (gkind or mixed.basePull > 0) then
+				base = ground:Lerp(tonedTint(mixed.base), mixed.basePull)
 			end
 			-- blades a little lighter and yellower than the ground, varied
 			local c = base:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)

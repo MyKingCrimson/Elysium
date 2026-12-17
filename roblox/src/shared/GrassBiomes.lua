@@ -35,12 +35,15 @@ local CFG = {
 	-- Region borders: the map's own blend (distance / radius, 0.55 -> 1.05) plus this much extra noise,
 	-- so grass borders wander a little further than the ground colour does.
 	RegionNoise = { Scale = 1 / 900, Amount = 0.18, Fine = 1 / 260, FineAmount = 0.06 },
-	Upland = { From = 190, To = 270, Wobble = 40 }, -- studs above sea level
-	Alpine = { From = 560, To = 720, Wobble = 60 },
-	Forest = { Cell = 48, Full = 5, Reach = 1 }, -- trees per cell that count as deep forest; cells around a spot read
+	Upland = { From = 170, To = 330, Wobble = 60 }, -- studs above sea level (a wide band: the climb changes the grass slowly)
+	Alpine = { From = 520, To = 780, Wobble = 80 },
+	Forest = { Cell = 48, Full = 4, Reach = 2 }, -- trees per cell that count as deep forest; cells around a spot read (2 = a ~200 stud fade at a forest edge)
 	Bank = { Near = 6, Far = 34, Bucket = 256 }, -- reed band past the water's half width; segment bucket size
-	EarthDensity = 0.72, -- bare-earth facets grow this share of the grass (drier, see EarthTint)
-	EarthTint = 0.35, -- and lean this far towards the set's tint
+	EarthDensity = 0.85, -- bare-earth facets grow this share of the grass (close to 1, so facet edges do not show as gaps)
+	-- Seamless ground: a blade's base colour is pulled from its facet's own colour towards the smooth biome
+	-- colour field, so neighbouring facets (grass / earth / ash) do not show as hard-edged patches.
+	-- Pull by the facet's Ground kind; Grass is kept light so the approved meadow look stays.
+	BasePull = { Grass = 0.25, Earth = 0.86, Ash = 0.86, Sand = 0.9 },
 	TreeFolders = { "ForestPilot", "Forest", "Nature", "Trees", "Woods" }, -- under workspace.ElysiumMap
 	TreeTag = "WindTree",
 	IndexBudget = 0.25, -- ms per frame the tree index may spend
@@ -58,7 +61,8 @@ Biomes.CFG = CFG
 -- grow; Height = size factor; Kinds = share of each sprig kind (nil = the original meadow rules);
 -- Flowers = { chance, colours }; Straw = how far seed stalks and tufts ripen.
 local SETS = {
-	Meadow = { Tint = nil, TintK = 0, Density = 1, Height = 1, Kinds = nil, Flowers = nil },
+	-- Meadow: TintK 0 (its blades keep the original colours); Tint is only its share of the smooth base colour field
+	Meadow = { Tint = rgb(117, 133, 90), TintK = 0, Density = 1, Height = 1, Kinds = nil, Flowers = nil },
 	Lush = { -- Valley of Amaria
 		Tint = rgb(92, 150, 66), TintK = 0.22, Density = 1, Height = 1.18,
 		Kinds = { Grass = 0.5, Tall = 0.36, Clover = 0.14 },
@@ -334,7 +338,7 @@ end
 -- The mix at a spot is written into a reused table (no garbage per blade):
 --   mix.w[i]   weight of set ORDER[i] (sum 1)
 --   mix.density, mix.height, mix.tint (Color3 or nil), mix.tintK
-local mix = { w = table.create(NSETS, 0), density = 1, height = 1, tint = nil, tintK = 0, clump = 0, drift = 1 }
+local mix = { w = table.create(NSETS, 0), density = 1, height = 1, tint = nil, tintK = 0, base = nil, basePull = 0, clump = 0, drift = 1 }
 
 local function blendIn(w, i, layer)
 	if layer <= 0 then return end
@@ -386,6 +390,7 @@ function Biomes.sample(x, y, z, groundKind)
 	local TV = CFG.TintVary
 	local vary = clamp(noise(x * TV.Scale, z * TV.Scale, 61.9) * 1.2 + 0.5, 0, 1)
 	local density, height, tk, tr, tg, tb = 0, 0, 0, 0, 0, 0
+	local br, bg, bb = 0, 0, 0 -- the smooth base colour field (every set's tint, by weight)
 	for k = 1, NSETS do
 		local wk = w[k]
 		if wk > 0 then
@@ -395,6 +400,9 @@ function Biomes.sample(x, y, z, groundKind)
 			if s.Tint then
 				local kk = wk * s.TintK
 				local t = s.Tint:Lerp(s.Tint2, vary)
+				br += wk * t.R
+				bg += wk * t.G
+				bb += wk * t.B
 				tk += kk
 				tr += kk * t.R
 				tg += kk * t.G
@@ -405,11 +413,14 @@ function Biomes.sample(x, y, z, groundKind)
 	if groundKind == "Earth" then
 		density *= CFG.EarthDensity
 	end
+	-- (tk can be 0 in pure meadow: no extra tint there, only the base field)
 	mix.density, mix.height, mix.tintK = density, height, tk
 	local CL, DR = CFG.Clump, CFG.Drift
 	mix.clump = noise(x * CL.Scale, z * CL.Scale, 73.1) * CL.Shift * 2
 	mix.drift = DR.Low + (DR.High - DR.Low) * ss(DR.From, DR.To, noise(x * DR.Scale, z * DR.Scale, 88.7))
-	mix.tint = if tk > 0 then Color3.new(tr / tk, tg / tk, tb / tk) else nil
+	mix.tint = if tk > 0 and tk > 1e-4 then Color3.new(tr / tk, tg / tk, tb / tk) else nil
+	mix.base = Color3.new(br, bg, bb)
+	mix.basePull = CFG.BasePull[groundKind or "Grass"] or CFG.BasePull.Grass
 	return mix
 end
 

@@ -30,7 +30,7 @@ def rgb(r, g, b):
 
 # --- mirrors GrassBiomes.SETS ------------------------------------------------------------------
 SETS = {
-    "Meadow": dict(Tint=None, TintK=0, Density=1, Height=1, Kinds=None, Flowers=None),
+    "Meadow": dict(Tint=rgb(117, 133, 90), TintK=0, Density=1, Height=1, Kinds=None, Flowers=None),
     "Lush": dict(Tint=rgb(92, 150, 66), TintK=0.22, Density=1, Height=1.18, Kinds=[("Grass", .5), ("Tall", .36), ("Clover", .14)],
                  Flowers=(0.075, [rgb(246, 232, 120), rgb(250, 250, 244), rgb(236, 120, 150), rgb(130, 170, 240), rgb(250, 170, 90)])),
     "Causse": dict(Tint=rgb(168, 160, 96), TintK=0.34, Density=0.82, Height=0.86, Straw=0.5,
@@ -122,15 +122,20 @@ def mix_props(weights, gkind, x=0, z=0):
     density = sum(w * SETS[n]["Density"] for n, w in weights.items())
     height = sum(w * SETS[n]["Height"] for n, w in weights.items())
     vary = min(1, max(0, vnoise(x / 38, z / 38, 61.9) * 1.2 + 0.5))
-    tk, t = 0, np.zeros(3)
+    tk, t, base = 0, np.zeros(3), np.zeros(3)
     for n, w in weights.items():
         s = SETS[n]
         if s["Tint"] is not None:
+            tt = lerp(s["Tint"], tint2(s["Tint"]), vary)
+            base += w * tt
             tk += w * s["TintK"]
-            t += w * s["TintK"] * lerp(s["Tint"], tint2(s["Tint"]), vary)
+            t += w * s["TintK"] * tt
     if gkind == "Earth":
-        density *= 0.72
-    return density, height, (t / tk if tk > 0 else None), tk
+        density *= 0.85
+    return density, height, (t / tk if tk > 1e-4 else None), tk, base
+
+
+BASE_PULL = {"Grass": 0.25, "Earth": 0.86, "Ash": 0.86, "Sand": 0.9}
 
 
 def pick(weights, roll):
@@ -156,7 +161,7 @@ def blade(rng, x, z, weights, ground, gkind):
     h *= 1 + 0.3 * lush
     w *= 1 + 0.25 * lush
     kind_roll, size_roll, width_roll = rng.random(), rng.random(), rng.random()
-    density, hmul, tint, tk = mix_props(weights, gkind, x, z)
+    density, hmul, tint, tk, basefield = mix_props(weights, gkind, x, z)
     clump = vnoise(x / 9, z / 9, 73.1) * 0.64
     drift = 0.2 + 1.9 * ssf(-0.15, 0.4, vnoise(x / 22, z / 22, 88.7))
     if (yaw * 7.3891) % 1 >= density:
@@ -183,9 +188,7 @@ def blade(rng, x, z, weights, ground, gkind):
         w = ws[0] + (ws[1] - ws[0]) * width_roll
     h *= hmul
     w *= 0.85 + 0.15 * hmul
-    base = ground
-    if gkind != "Grass" and tint is not None:
-        base = lerp(ground, tint, 0.725 if gkind == "Earth" else 0.85)
+    base = lerp(ground, basefield, BASE_PULL.get(gkind, 0.22))
     c = lerp(base, rgb(190, 200, 110), 0.04 + warm * 0.14)
     if tint is not None:
         c = lerp(c, tint, min(0.85, tk))
