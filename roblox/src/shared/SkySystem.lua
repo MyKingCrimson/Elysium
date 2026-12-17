@@ -12,14 +12,19 @@
 --     Lighting.ClockTime is nudged so the real Roblox sun touches the horizon
 --     exactly at 06:00 and 18:00 game time, whatever the latitude does.
 --   * Red giant: the real Roblox sun (light and shadows). Its disc is drawn
---     large by a screen-space disc on the sun's direction: paper-warm when
---     high, wine red when low. Its light is warm and low in saturation.
---   * Blue dwarf: a visual-only sky disc, small and very bright blue-white.
+--     large in screen space on the sun's direction, as a living star painted
+--     by SkyPainter (swirling face, soft shafts, small flares, a ring of light):
+--     paper-warm when high; below ~8 degrees the lower limb runs into wine and
+--     a flat haze band lies along the horizon. Its light is warm and low in
+--     saturation. Without EditableImage, plain round discs are drawn instead.
+--   * Blue dwarf: a visual-only sky disc, a small white-blue sun with its own
+--     swirling face (not a star), its glow half the giant's.
 --     It rises CFG.BlueDwarf.Lead game minutes before the red giant and sets
 --     the same time after it, on a slightly tilted orbit. While it is up alone
 --     the world takes a cool blue tint ("blue hour").
 --   * Moon: larger than normal, four phases (crescent, half, gibbous, full),
---     drawn on an EditableImage. Night brightness rises with the phase. If
+--     painted by SkyPainter (soft seas, lit crater rims, faint rays, tide
+--     earthshine) on an EditableImage. Night brightness rises with the phase. If
 --     EditableImage is not allowed it falls back to the Sky moon, swapping
 --     Sky.MoonTextureId from CFG.Moon.Textures if you upload phase textures.
 --   * Weather: cloud cover, cloud colour, brightness, grey wash. How thick the
@@ -52,6 +57,7 @@ local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
 local FogService = require(ReplicatedStorage:WaitForChild("FogService"))
+local SkyPainter = require(ReplicatedStorage:WaitForChild("SkyPainter"))
 
 local Sky = {}
 
@@ -105,26 +111,83 @@ local CFG = {
 		Lift = 0.12,
 		MaxLift = 0.95, -- never asked brighter than this
 		Clip = 0.6, -- share of the drawn frame cut at the skyline: the disc and its two inner glows
+		-- the painted look: layers bottom to top, Size in disc diameters. Tint names a colour in
+		-- Theme.Sky.RedGiant.Painted ({dusk, day} pairs follow the sun's height); Weight "high"
+		-- shows with height, "low" below ~8 degrees; Squash flattens with the low sun; Lift keeps
+		-- the core brighter than the horizon (see Lift above). Layers no wider than Clip x Scale
+		-- are cut at the skyline, the rest fade with the open share.
+		Painted = {
+			Scale = 4.4, -- frame size in disc diameters
+			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
+			Layers = {
+				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.6, Weight = "low", SquashY = 0.13 },
+				{ Image = "SunBloom", Size = 4.4, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.6 },
+				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.16 },
+				{ Image = "SunFlares", Size = 1.4, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.4, Squash = true },
+				{ Image = "SunDusk", Size = 1, Alpha = 1, Squash = true },
+				{ Image = "SunDay", Size = 1, Alpha = 1, Weight = "high", Squash = true },
+				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.75, Weight = "low", Squash = true },
+				{ Image = "SunBloom", Size = 0.85, Tint = { "DuskHot", "DayHot" }, Alpha = 0.3, Lift = true, Squash = true },
+				{ Image = "SunRing", Size = 1.1, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.45, Squash = true },
+			},
+		},
 	},
 	BlueDwarf = {
-		AngularSize = 1.3,
+		AngularSize = 2.2, -- owner, Dec 17: a bit bigger, a small sun (was 1.3)
 		Lead = 20, -- game minutes it rises before / sets after the red giant
 		Tilt = 7, -- degrees its orbit is tilted from the red giant's
 		Brightness = 4,
 		Samples = 3,
 		Strips = 6,
 		Clip = 0.45,
+		-- glow capped at half the giant's (VFX critic, v4), disc 0.2 of the giant's
+		Painted = {
+			Scale = 6,
+			Clip = 0.2,
+			Layers = {
+				{ Image = "DwarfBloom", Size = 6, Tint = "Glow", Alpha = 0.3 },
+				{ Image = "DwarfRays", Size = 4.5, Tint = "Rays", Alpha = 0.11 },
+				{ Image = "DwarfRing", Size = 1.15, Tint = "Ring", Alpha = 0.7 },
+				{ Image = "DwarfFace", Size = 1, Alpha = 1 },
+				{ Image = "SunBloom", Size = 0.8, Tint = "Hot", Alpha = 0.3 },
+			},
+		},
 	},
 	Moon = {
 		AngularSize = 7, -- billboard moon, degrees
 		SkyAngularSize = 24, -- Sky.MoonAngularSize when the Sky moon is used (default 11)
 		Textures = {}, -- optional Sky.MoonTextureId per phase {crescent, half, gibbous, full}
 		LitFraction = { 0.22, 0.5, 0.78, 1 }, -- share of the disc lit per phase
-		Resolution = 128,
+		Resolution = 256, -- painted a few rows per frame (Paint.Budget)
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 		Samples = 8, -- the moon and its rim are cut at the skyline; the faint halo fades
 		Strips = 20,
+		-- painted look: a soft bloom halo, stronger with the phase (no hard outer ring)
+		Halo = { Image = "MoonHalo", Size = 2.2, Tint = "Halo", Alpha = 0.35 },
+		HaloPhase = { 0.1, 0.35 }, -- halo opacity at crescent .. full
+		Seed = 5,
+	},
+	-- Painted sky bodies (SkyPainter, sky-bodies v5): pictures painted on the client into
+	-- EditableImages, a few rows per frame; identical pictures are painted once and shared.
+	Paint = {
+		Budget = 0.002, -- seconds of painting per frame until every picture is done (~1.5 s at start)
+		LowSun = { 0.02, 0.14 }, -- red giant height (look.Y): the wine hour fades out between these (~1..8 degrees)
+		Squash = 0.86, -- the low giant's face, flattened by the thick air
+		Images = {
+			SunBloom = { Kind = "bloom", Size = 128, Power = 1.8 },
+			SunRays = { Kind = "rays", Size = 256, Count = 10, Seed = 5, Wide = 1.7 },
+			SunFlares = { Kind = "flares", Size = 256, Count = 4, Seed = 11 },
+			SunRing = { Kind = "ring", Size = 256, At = 0.9, Width = 0.09 },
+			SunDay = { Kind = "face", Size = 256, Seed = 7, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge },
+			SunDusk = { Kind = "face", Size = 256, Seed = 7, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge },
+			SunLimb = { Kind = "limb", Size = 128 },
+			DwarfBloom = { Kind = "bloom", Size = 128, Power = 2.2 },
+			DwarfRays = { Kind = "rays", Size = 256, Count = 8, Seed = 9, Wide = 1.7 },
+			DwarfRing = { Kind = "ring", Size = 128, At = 0.9, Width = 0.1 },
+			DwarfFace = { Kind = "face", Size = 128, Seed = 21, Centre = Theme.Sky.BlueDwarf.Painted.Centre, Edge = Theme.Sky.BlueDwarf.Painted.Edge },
+			MoonHalo = { Kind = "bloom", Size = 128, Power = 2.2 },
+		},
 	},
 	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
 	-- the sun's glare in the haze stays with the sky.
@@ -434,6 +497,7 @@ local function makeBody(name, deg, scale, brightness)
 		share = 1, -- measured share of the disc left open
 		shareShown = 1, -- eased, for the glow
 		cover = 0, -- cloud card cover in front, 0..1
+		pending = 0, -- pictures still being painted (hidden until 0)
 		measured = -math.huge, -- os.clock() of the last measure
 	}
 	bodies[name] = b
@@ -488,7 +552,7 @@ end
 -- A soft disc of the given share of the body's frame. Inside the clip box when
 -- it fits there (the skyline cuts it), otherwise a glow that fades.
 local function addLayer(b, frac, color, transparency)
-	local l = { frames = {}, base = transparency, glow = true }
+	local l = { frames = {}, base = transparency, glow = true, image = false, weight = 1 }
 	if b.clip and frac <= b.clip.frac + 1e-6 then
 		l.glow = false
 		for _, strip in ipairs(b.clip.strips) do
@@ -539,6 +603,160 @@ local function addClipImage(b, frac)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Painted pictures (SkyPainter -> EditableImage), shared by name
+---------------------------------------------------------------------------
+local paintOk = nil -- EditableImage allowed here? probed once
+local painted = {} -- [name] = { job, image, content, waiting = { {labels, body} } }
+local paintQueue = {} -- entries still painting, oldest first
+
+local function canPaint()
+	if paintOk == nil then
+		local ok, err = pcall(function()
+			local probe = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
+			assert(probe, "no EditableImage")
+			probe:Destroy()
+		end)
+		paintOk = ok
+		if not ok then
+			warn("[Sky] EditableImage unavailable, the suns use plain discs and the moon the Sky moon: " .. tostring(err))
+		end
+	end
+	return paintOk
+end
+
+-- Show picture `name` on these labels (now, or once painted). A body waiting on it stays hidden.
+local function useImage(name, labels, body, spec)
+	local entry = painted[name]
+	if not entry then
+		spec = spec or CFG.Paint.Images[name]
+		entry = { job = SkyPainter.job(spec.Kind, spec.Size, spec), waiting = {} }
+		painted[name] = entry
+		table.insert(paintQueue, entry)
+	end
+	if entry.content then
+		for _, label in ipairs(labels) do label.ImageContent = entry.content end
+		return
+	end
+	table.insert(entry.waiting, { labels = labels, body = body })
+	if body then body.pending += 1 end
+end
+
+local function finishImage(entry)
+	local job = entry.job
+	entry.job = nil
+	local ok, img = pcall(function()
+		local e = AssetService:CreateEditableImage({ Size = Vector2.new(job.size, job.size) })
+		assert(e, "no EditableImage")
+		e:WritePixelsBuffer(Vector2.zero, Vector2.new(job.size, job.size), job.buffer)
+		return e
+	end)
+	if ok then
+		entry.image = img
+		entry.content = Content.fromObject(img)
+	else
+		warn("[Sky] could not make a sky picture (" .. job.kind .. "): " .. tostring(img))
+	end
+	for _, w in ipairs(entry.waiting) do
+		if entry.content then
+			for _, label in ipairs(w.labels) do label.ImageContent = entry.content end
+		end
+		if w.body then
+			w.body.pending -= 1
+			w.body.lastFade = nil
+		end
+	end
+	table.clear(entry.waiting)
+end
+
+-- Paint for at most CFG.Paint.Budget seconds this frame.
+local function pumpPainter()
+	if #paintQueue == 0 then return end
+	local deadline = os.clock() + CFG.Paint.Budget
+	while paintQueue[1] do
+		if not SkyPainter.step(paintQueue[1].job, deadline) then return end
+		finishImage(table.remove(paintQueue, 1))
+		if os.clock() > deadline then return end
+	end
+end
+
+local function clearPainted()
+	for _, entry in pairs(painted) do
+		if entry.image then entry.image:Destroy() end
+	end
+	table.clear(painted)
+	table.clear(paintQueue)
+end
+
+local function imageLabel(size, parent, z)
+	local img = Instance.new("ImageLabel")
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.Size = UDim2.fromScale(size, size)
+	img.BackgroundTransparency = 1
+	img.ImageTransparency = 1
+	img.ZIndex = z
+	img.Parent = parent
+	return img
+end
+
+-- One painted layer (spec from CFG.*.Painted.Layers). Inside the clip box when it fits.
+local function addImageLayer(b, spec)
+	local frac = spec.Size / b.scale
+	local l = { frames = {}, base = 1 - spec.Alpha, glow = true, image = true, weight = 1, spec = spec, size = frac }
+	local z = #b.layers + 1
+	if b.clip and frac <= b.clip.frac + 1e-6 then
+		l.glow = false
+		l.size = frac / b.clip.frac
+		for _, strip in ipairs(b.clip.strips) do
+			table.insert(l.frames, imageLabel(l.size, strip.inner, z))
+		end
+	else
+		l.frames[1] = imageLabel(frac, b.gui, z)
+	end
+	if spec.SquashY then
+		for _, f in ipairs(l.frames) do f.Size = UDim2.fromScale(l.size, l.size * spec.SquashY) end
+	end
+	useImage(spec.Image, l.frames, b)
+	table.insert(b.layers, l)
+	return l
+end
+
+-- A painted body: its glows, then its clip box, then the layers cut at the skyline.
+local function buildPainted(b, look, count, samples)
+	local P = look.Painted
+	for _, spec in ipairs(P.Layers) do
+		if not b.clip and spec.Size / b.scale <= P.Clip + 1e-6 then
+			addClip(b, P.Clip, count, samples)
+			b.clip.box.ZIndex = #b.layers + 1
+		end
+		addImageLayer(b, spec)
+	end
+end
+
+-- Tints, weights and the low sun's squash of a painted body. high 0..1 (sun height),
+-- low 0..1 (the wine hour), skyLight = the horizon's luminance (for Lift).
+local function paintedLook(b, high, low, skyLight)
+	local pal = b.palette
+	local squash = lerp(1, CFG.Paint.Squash, low)
+	for _, l in ipairs(b.layers) do
+		local spec = l.spec
+		if spec then
+			l.weight = if spec.Weight == "high" then high elseif spec.Weight == "low" then low else 1
+			if spec.Tint then
+				local c = if type(spec.Tint) == "table" then pal[spec.Tint[1]]:Lerp(pal[spec.Tint[2]], high) else pal[spec.Tint]
+				if spec.Lift then c = atLeast(c, math.min(CFG.RedGiant.MaxLift, skyLight + CFG.RedGiant.Lift)) end
+				for _, f in ipairs(l.frames) do f.ImageColor3 = c end
+			end
+			if spec.Squash then
+				local size = UDim2.fromScale(l.size, l.size * squash)
+				for _, f in ipairs(l.frames) do f.Size = size end
+			end
+		end
+	end
+	b.lastFade = nil
+end
+
 -- Strips in whole pixels, so neighbouring strips meet without a seam.
 local function layoutClip(b)
 	local clip = b.clip
@@ -563,13 +781,14 @@ end
 local function setFade(b, visible)
 	-- visible 0..1; the cut part fades with it, the glow also with the open share
 	visible *= 1 - OCC.CloudHide * b.cover
+	if b.pending > 0 then visible = 0 end -- its pictures are still being painted
 	local glow = visible * b.shareShown ^ OCC.GlowPower
 	if b.lastFade and math.abs(b.lastFade - visible) < 0.004 and math.abs(b.lastGlow - glow) < 0.004 then return end
 	b.lastFade, b.lastGlow = visible, glow
 	for _, l in ipairs(b.layers) do
-		local t = 1 - (1 - l.base) * (if l.glow then glow else visible)
+		local t = 1 - (1 - l.base) * (if l.glow then glow else visible) * l.weight
 		for _, f in ipairs(l.frames) do
-			f.BackgroundTransparency = t
+			if l.image then f.ImageTransparency = t else f.BackgroundTransparency = t end
 		end
 	end
 	if b.images then
@@ -1117,66 +1336,6 @@ local function seasonLook(st)
 end
 
 ---------------------------------------------------------------------------
--- Moon images
----------------------------------------------------------------------------
-local moonImages = {} -- [phase] = EditableImage
-local moonOk = true
-
-local function moonPixels(phase)
-	local n = CFG.Moon.Resolution
-	local k = CFG.Moon.LitFraction[phase] or 1
-	local a = math.acos(math.clamp(1 - 2 * k, -1, 1))
-	local lx, lz = math.sin(a), -math.cos(a)
-	local buf = buffer.create(n * n * 4)
-	local tint = LOOK.Moon.Tint
-	for py = 0, n - 1 do
-		for px = 0, n - 1 do
-			local x = (px + 0.5) / n * 2 - 1
-			local y = (py + 0.5) / n * 2 - 1
-			local r2 = x * x + y * y
-			local o = (py * n + px) * 4
-			if r2 < 1 then
-				local z = math.sqrt(1 - r2)
-				local lit = smoothstep(-0.06, 0.08, x * lx + z * lz)
-				-- maria (dark seas) and craters
-				local mar = math.noise(x * 1.6 + 3.1, y * 1.6 - 1.7, 0.3)
-				local cr = math.noise(x * 7.5, y * 7.5, 2.2)
-				local alb = 0.86 - math.max(0, mar) * 0.42 - math.max(0, cr - 0.25) * 0.5
-				local limb = 0.78 + 0.22 * z -- slightly darker at the rim
-				local v = alb * limb
-				local edge = math.clamp((1 - math.sqrt(r2)) * n * 0.5, 0, 1)
-				local bright = lit * v + (1 - lit) * 0.05 -- faint earthshine
-				buffer.writeu8(buf, o, math.floor(math.clamp(tint.R * bright, 0, 1) * 255))
-				buffer.writeu8(buf, o + 1, math.floor(math.clamp(tint.G * bright, 0, 1) * 255))
-				buffer.writeu8(buf, o + 2, math.floor(math.clamp(tint.B * bright, 0, 1) * 255))
-				buffer.writeu8(buf, o + 3, math.floor(edge * (0.55 + 0.45 * lit) * 255))
-			else
-				buffer.writeu8(buf, o + 3, 0)
-			end
-		end
-	end
-	return buf
-end
-
-local function moonImage(phase)
-	if moonImages[phase] then return moonImages[phase] end
-	if not moonOk then return nil end
-	local ok, img = pcall(function()
-		local n = CFG.Moon.Resolution
-		local e = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
-		e:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), moonPixels(phase))
-		return e
-	end)
-	if not ok or not img then
-		moonOk = false
-		warn("[Sky] EditableImage unavailable, using the Sky moon instead: " .. tostring(img))
-		return nil
-	end
-	moonImages[phase] = img
-	return img
-end
-
----------------------------------------------------------------------------
 -- Map cloud parts
 ---------------------------------------------------------------------------
 local mapClouds = {}
@@ -1384,25 +1543,44 @@ local function buildBodies()
 	buildField()
 	buildMeteors()
 
-	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
-	addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
-	addClip(r, CFG.RedGiant.Clip, CFG.RedGiant.Strips, CFG.RedGiant.Samples)
-	addLayer(r, 0.6, LOOK.RedGiant.Glow, 0.8)
-	addLayer(r, 0.42, LOOK.RedGiant.Glow, 0.55)
-	r.core = addLayer(r, 1 / 3.2, LOOK.RedGiant.Core, 0)
+	local paint = canPaint()
+	local R, B = CFG.RedGiant, CFG.BlueDwarf
+	local r = makeBody("RedGiant", R.AngularSize, if paint then R.Painted.Scale else 3.2, R.Brightness)
+	if paint then
+		r.palette = LOOK.RedGiant.Painted
+		buildPainted(r, R, R.Strips, R.Samples)
+	else
+		addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
+		addClip(r, R.Clip, R.Strips, R.Samples)
+		addLayer(r, 0.6, LOOK.RedGiant.Glow, 0.8)
+		addLayer(r, 0.42, LOOK.RedGiant.Glow, 0.55)
+		r.core = addLayer(r, 1 / 3.2, LOOK.RedGiant.Core, 0)
+	end
 	r.gui.Parent = screen
 
-	local b = makeBody("BlueDwarf", CFG.BlueDwarf.AngularSize, 8, CFG.BlueDwarf.Brightness)
-	addLayer(b, 1, LOOK.BlueDwarf.Glow, 0.9)
-	addClip(b, CFG.BlueDwarf.Clip, CFG.BlueDwarf.Strips, CFG.BlueDwarf.Samples)
-	addLayer(b, 0.45, LOOK.BlueDwarf.Glow, 0.7)
-	addLayer(b, 0.24, LOOK.BlueDwarf.Glow, 0.35)
-	addLayer(b, 1 / 8, LOOK.BlueDwarf.Core, 0)
+	local b = makeBody("BlueDwarf", B.AngularSize, if paint then B.Painted.Scale else 8, B.Brightness)
+	if paint then
+		b.palette = LOOK.BlueDwarf.Painted
+		buildPainted(b, B, B.Strips, B.Samples)
+		paintedLook(b, 1, 0, 0)
+	else
+		addLayer(b, 1, LOOK.BlueDwarf.Glow, 0.9)
+		addClip(b, B.Clip, B.Strips, B.Samples)
+		addLayer(b, 0.45, LOOK.BlueDwarf.Glow, 0.7)
+		addLayer(b, 0.24, LOOK.BlueDwarf.Glow, 0.35)
+		addLayer(b, 1 / 8, LOOK.BlueDwarf.Core, 0)
+	end
 	b.gui.Parent = screen
 
 	local m = makeBody("Moon", CFG.Moon.AngularSize, 2.2, CFG.Moon.Brightness)
-	addLayer(m, 1, LOOK.Moon.Halo, 0.94)
-	m.halo = m.layers[1]
+	if paint then
+		m.palette = LOOK.Moon
+		m.halo = addImageLayer(m, CFG.Moon.Halo)
+		paintedLook(m, 1, 0, 0)
+	else
+		addLayer(m, 1, LOOK.Moon.Halo, 0.94)
+		m.halo = m.layers[1]
+	end
 	-- the full moon's gilt rim: a gold disc just wider than the moon, behind it
 	local rimFrac = (1 + CFG.Moon.RimWidth) / 2.2
 	addClip(m, rimFrac, CFG.Moon.Strips, CFG.Moon.Samples)
@@ -1414,12 +1592,18 @@ end
 
 local function applyMoonPhase(phase)
 	local m = bodies.Moon
-	local img = moonImage(phase)
-	if img then
-		local content = Content.fromObject(img)
-		for _, label in ipairs(m.images) do
-			label.ImageContent = content
-		end
+	if canPaint() then
+		local spec = {
+			Kind = "moon",
+			Size = CFG.Moon.Resolution,
+			Lit = CFG.Moon.LitFraction[phase] or 1,
+			Tint = LOOK.Moon.Tint,
+			Earth = LOOK.Moon.Earthshine,
+			Seed = CFG.Moon.Seed,
+		}
+		-- the first phase hides the moon until painted; later ones keep the old face meanwhile
+		useImage("Moon" .. phase, m.images, if m.faced then nil else m, spec)
+		m.faced = true
 		skyObj.MoonAngularSize = 0 -- the billboard replaces it
 	else
 		for _, label in ipairs(m.images) do
@@ -1430,7 +1614,8 @@ local function applyMoonPhase(phase)
 		if id and id ~= "" then skyObj.MoonTextureId = id end
 	end
 	-- the halo grows with the phase
-	m.halo.base = 1 - (0.02 + 0.06 * (phase / 4))
+	local haloAlpha = if m.halo.image then lerp(CFG.Moon.HaloPhase[1], CFG.Moon.HaloPhase[2], (phase - 1) / 3) else 0.02 + 0.06 * (phase / 4)
+	m.halo.base = 1 - haloAlpha
 	m.rim.base = phase == 4 and 0 or 1 -- gold touches the sky on the full moon only
 	m.lastFade = nil
 end
@@ -1477,7 +1662,13 @@ local function step(dt)
 	placeBody(r, cam, redDir, dt)
 	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
 	local skyLight = if hazeNow then math.floor(luminance(hazeNow) * 50 + 0.5) / 50 else 0
-	if high ~= r.high or skyLight ~= r.skyLight then
+	local low = math.floor((1 - smoothstep(CFG.Paint.LowSun[1], CFG.Paint.LowSun[2], redDir.Y)) * 50 + 0.5) / 50
+	if r.palette then
+		if high ~= r.high or skyLight ~= r.skyLight or low ~= r.low then
+			r.high, r.skyLight, r.low = high, skyLight, low
+			paintedLook(r, high, low, skyLight)
+		end
+	elseif high ~= r.high or skyLight ~= r.skyLight then
 		r.high, r.skyLight = high, skyLight
 		local core = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high)
 		setLayerColor(r.core, atLeast(core, math.min(CFG.RedGiant.MaxLift, skyLight + CFG.RedGiant.Lift)))
@@ -1489,6 +1680,7 @@ local function step(dt)
 	local m = bodies.Moon
 	placeBody(m, cam, moonDir, dt)
 	measureBodies(cam, os.clock())
+	pumpPainter()
 	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
 	setFade(b, visible * smoothstep(-0.05, 0.01, blueDir.Y))
 	local dayGlow = math.max(redUp, blueUp * 0.6)
@@ -1654,6 +1846,7 @@ function Sky.stop()
 	table.clear(figures)
 	table.clear(starList)
 	table.clear(meteors)
+	clearPainted()
 	starLayer = nil
 	lastPhase = 0
 	seasonNow = 0
