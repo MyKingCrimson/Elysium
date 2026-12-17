@@ -36,6 +36,7 @@ return {
 	SyncStep = 5, -- the client hears of wear every this many points, and at once when it breaks
 	-- The client's own "Wardrobe" prompt, made beside each station prompt (U and Y are free near stations)
 	Prompt = { ActionText = "Wardrobe", KeyboardKeyCode = Enum.KeyCode.U, GamepadKeyCode = Enum.KeyCode.ButtonY, UIOffset = Vector2.new(0, 76) },
+	PanelWidth = 470, -- the wardrobe window (pixels before UI scale)
 	Remote = "EquipmentRemote", -- actions WardrobeWear / WardrobeRepair ride the equipment remote
 }
 ]=] })
@@ -283,7 +284,7 @@ local player = Players.LocalPlayer
 
 local ROW_H = 60
 local LIST_MAX = 6
-local PANEL_W = UI.Size.PanelNarrow
+local PANEL_W = CFG.PanelWidth -- wider than PanelNarrow: a row holds a name, a wear bar and two buttons
 local OVERLAY = "Wardrobe"
 local FRIENDS = { CraftBook = true, CraftBookResult = true } -- the recipe book may stay open beside it
 

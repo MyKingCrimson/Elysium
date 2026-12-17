@@ -20,7 +20,7 @@ local player = Players.LocalPlayer
 
 local ROW_H = 60
 local LIST_MAX = 6
-local PANEL_W = UI.Size.PanelNarrow
+local PANEL_W = CFG.PanelWidth -- wider than PanelNarrow: a row holds a name, a wear bar and two buttons
 local OVERLAY = "Wardrobe"
 local FRIENDS = { CraftBook = true, CraftBookResult = true } -- the recipe book may stay open beside it
 

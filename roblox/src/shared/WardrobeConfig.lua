@@ -22,5 +22,6 @@ return {
 	SyncStep = 5, -- the client hears of wear every this many points, and at once when it breaks
 	-- The client's own "Wardrobe" prompt, made beside each station prompt (U and Y are free near stations)
 	Prompt = { ActionText = "Wardrobe", KeyboardKeyCode = Enum.KeyCode.U, GamepadKeyCode = Enum.KeyCode.ButtonY, UIOffset = Vector2.new(0, 76) },
+	PanelWidth = 470, -- the wardrobe window (pixels before UI scale)
 	Remote = "EquipmentRemote", -- actions WardrobeWear / WardrobeRepair ride the equipment remote
 }
