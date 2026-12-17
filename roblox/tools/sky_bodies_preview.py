@@ -65,13 +65,13 @@ def bloom(n, colour, power, alpha):
     return rgba
 
 
-def corona(n, colour, rays, alpha, seed, inner=0.3):
+def corona(n, colour, rays, alpha, seed, inner=0.3, reach=(0.55, 1.0)):
     """Thin soft streaks out from the disc; the game turns two copies slowly, opposite ways."""
     x, y, r = grid(n)
     ang = np.arctan2(y, x)
     k = np.arange(rays)
     rng = np.random.default_rng(seed)
-    at, width, reach, strength = rng.uniform(0, 2 * np.pi, rays), rng.uniform(0.006, 0.02, rays), rng.uniform(0.55, 1.0, rays), rng.uniform(0.4, 1, rays)
+    at, width, reach, strength = rng.uniform(0, 2 * np.pi, rays), rng.uniform(0.006, 0.02, rays), rng.uniform(reach[0], reach[1], rays), rng.uniform(0.4, 1, rays)
     a = np.zeros((n, n), np.float32)
     for i in k:
         d = np.abs((ang - at[i] + np.pi) % (2 * np.pi) - np.pi)
@@ -88,11 +88,11 @@ def giant_disc(n, centre, rim, seed):
     """The red giant: limb-darkened, slowly boiling surface, a few dark spots, soft edge."""
     x, y, r = grid(n)
     z = np.sqrt(np.clip(1 - r * r, 0, 1))
-    limb = 0.62 + 0.38 * z ** 0.6
-    gran = fbm(x * 7, y * 7, seed) * 0.09 + fbm(x * 18, y * 18, seed + 9, 2) * 0.04
-    spots = smooth(0.12, 0.32, fbm(x * 2.2 + 4, y * 2.2 - 2, seed + 3, 3)) * 0.09
-    v = np.clip(limb * 1.08 + gran - spots, 0, 1.2)
-    col = rim[None, None, :] + (centre - rim)[None, None, :] * np.clip(z ** 0.7, 0, 1)[..., None]
+    limb = 0.5 + 0.5 * z ** 0.55
+    gran = fbm(x * 7, y * 7, seed) * 0.16 + fbm(x * 18, y * 18, seed + 9, 2) * 0.06
+    spots = smooth(0.12, 0.32, fbm(x * 2.2 + 4, y * 2.2 - 2, seed + 3, 3)) * 0.08
+    v = np.clip(limb * 1.1 + gran - spots, 0, 1.2)
+    col = rim[None, None, :] + (centre - rim)[None, None, :] * np.clip(z ** 1.1, 0, 1)[..., None]
     rgba = np.zeros((n, n, 4), np.float32)
     rgba[..., :3] = np.clip(col * v[..., None], 0, 1)
     rgba[..., 3] = 1 - smooth(0.965, 1.0, r)
@@ -131,7 +131,7 @@ def star_core(n, centre, edge):
     return rgba
 
 
-def moon_disc(n, phase_lit, seed=5, mark=True):
+def moon_disc(n, phase_lit, seed=5, mark=False):
     """The new moon: ink-silver, painted seas, craters lit from the sun's side, rays from one
     young crater, earthshine on the dark side; three long parallel seas read as the claw mark
     the moon leaves on Vargos' line (lore: the moon that marks him)."""
@@ -165,12 +165,12 @@ def moon_disc(n, phase_lit, seed=5, mark=True):
     dx, dy = x - cx, y - cy
     d = np.sqrt(dx * dx + dy * dy)
     ray = np.zeros_like(r)
-    for k in range(11):
+    for k in range(6):
         t = k / 11 * 2 * np.pi + 0.3
         dd = np.abs(-np.sin(t) * dx + np.cos(t) * dy)
         along = np.cos(t) * dx + np.sin(t) * dy
         ray = np.maximum(ray, np.exp(-(dd / 0.012) ** 2) * (along > 0) * (1 - smooth(0.05, 0.75, d)))
-    albedo = np.clip(albedo + shade + ray * 0.16 + fbm(x * 14, y * 14, seed + 4, 3) * 0.08, 0, 1)
+    albedo = np.clip(albedo + shade + ray * 0.06 + fbm(x * 14, y * 14, seed + 4, 3) * 0.08, 0, 1)
     limb = 0.8 + 0.2 * z
     v = albedo * limb
     earth = TIDE * 0.16  # earthshine: the dark side faintly blue
@@ -251,13 +251,13 @@ def scene(bg, kind, new, fov=70):
         ridge = int(np.argmax(m[:, int(cx)] > 0))
         cy = ridge - size * 0.12
         if new:
-            over(sky, bloom(256, hexc("FFB090"), 2.0, 0.7), cx, cy, size * 4.2)
-            over(sky, corona(512, hexc("FFC8A8"), 90, 0.45, 3), cx, cy, size * 3.0, angle=8)
-            over(sky, corona(512, hexc("FFE0C8"), 60, 0.3, 4), cx, cy, size * 2.4, angle=-5)
-            # a low sun is flattened by the air and lies in a wide band of haze
-            over(sky, bloom(256, hexc("FFB898"), 1.4, 0.55), cx, cy, size * 7.5, squash=0.14)
-            over(sky, ring(256, hexc("FFE6D0"), 0.9, 0.05, 0.75), cx, cy, size * 1.08, squash=0.86)
-            over(sky, giant_disc(256, hexc("FFE2C4"), hexc("F08A74"), 7), cx, cy, size, squash=0.86)
+            over(sky, bloom(256, hexc("F88A68"), 1.8, 0.75), cx, cy, size * 4.4)
+            over(sky, corona(512, hexc("FF9A78"), 45, 0.32, 3, reach=(0.42, 0.62)), cx, cy, size * 3.0, angle=8)
+            over(sky, corona(512, hexc("FFB090"), 30, 0.22, 4, reach=(0.42, 0.6)), cx, cy, size * 2.4, angle=-5)
+            # the wine hour: a low sun is flattened by the air and lies in a wide band of red haze
+            over(sky, bloom(256, hexc("E8605A"), 1.3, 0.55), cx, cy, size * 8, squash=0.13)
+            over(sky, ring(256, hexc("FFC4A8"), 0.92, 0.05, 0.85), cx, cy, size * 1.07, squash=0.86)
+            over(sky, giant_disc(256, hexc("FFA07A"), hexc("C4483C"), 7), cx, cy, size, squash=0.86)
         else:
             over(sky, flat_disc(256, 1, RED_HGLOW, 0.93), cx, cy, size * 3.2)
             over(sky, flat_disc(256, 1, RED_HGLOW, 0.8), cx, cy, size * 3.2 * 0.6)
@@ -265,10 +265,10 @@ def scene(bg, kind, new, fov=70):
             over(sky, flat_disc(256, 1, hexc("E88078"), 0), cx, cy, size)
         bx, by, bs = cx - px(6), cy - px(5.5), px(1.3)
         if new:
-            over(sky, bloom(128, TIDE, 2.6, 0.55), bx, by, bs * 9)
-            over(sky, spikes(512, hexc("DCEBFF"), 6, 0.8), bx, by, bs * 11, angle=12)
-            over(sky, bloom(64, BLUE_CORE, 1.2, 0.9), bx, by, bs * 2.4)
-            over(sky, star_core(64, np.ones(3, np.float32), BLUE_CORE), bx, by, bs)
+            over(sky, bloom(128, TIDE, 2.6, 0.55), bx, by, bs * 8)
+            over(sky, spikes(512, hexc("C8DCF2"), 6, 0.75), bx, by, bs * 6, angle=12)
+            over(sky, bloom(64, hexc("D8E6F6"), 1.2, 0.8), bx, by, bs * 2.2)
+            over(sky, star_core(64, hexc("E4EEF8"), TIDE), bx, by, bs)
         else:
             for frac, t in ((1, 0.9), (0.45, 0.7), (0.24, 0.35)):
                 over(sky, flat_disc(128, 1, TIDE, t), bx, by, bs * 8 * frac)
@@ -278,11 +278,11 @@ def scene(bg, kind, new, fov=70):
         cx, cy = w * 0.55, h * 0.3
         size = px(11)
         if new:
-            over(sky, bloom(256, hexc("FFF0DC"), 2.0, 0.6), cx, cy, size * 4.4)
-            over(sky, corona(512, hexc("FFF4E6"), 110, 0.3, 5, inner=0.28), cx, cy, size * 3.2, angle=20)
-            over(sky, corona(512, RED_CORE, 70, 0.18, 6), cx, cy, size * 2.5, angle=-9)
-            over(sky, ring(256, hexc("FFF6EA"), 0.9, 0.05, 0.6), cx, cy, size * 1.08)
-            over(sky, giant_disc(256, hexc("FFF2DE"), RED_CORE * 1.02, 8), cx, cy, size)
+            over(sky, bloom(256, hexc("F6D2A8"), 1.8, 0.6), cx, cy, size * 4.8)
+            over(sky, corona(512, hexc("FBE2C0"), 55, 0.28, 5, inner=0.28, reach=(0.42, 0.62)), cx, cy, size * 3.2, angle=20)
+            over(sky, corona(512, RED_CORE, 35, 0.18, 6, reach=(0.42, 0.6)), cx, cy, size * 2.5, angle=-9)
+            over(sky, ring(256, hexc("FBE6C8"), 0.92, 0.04, 0.5), cx, cy, size * 1.06)
+            over(sky, giant_disc(256, hexc("F8DEB4"), hexc("D2703E"), 8), cx, cy, size)
         else:
             over(sky, flat_disc(256, 1, RED_GLOW, 0.93), cx, cy, size * 3.2)
             over(sky, flat_disc(256, 1, RED_GLOW, 0.8), cx, cy, size * 3.2 * 0.6)
@@ -290,9 +290,9 @@ def scene(bg, kind, new, fov=70):
             over(sky, flat_disc(256, 1, RED_CORE, 0), cx, cy, size)
         bx, by, bs = cx + px(9), cy + px(4), px(1.3)
         if new:
-            over(sky, bloom(128, TIDE, 2.6, 0.45), bx, by, bs * 9)
-            over(sky, spikes(512, hexc("F2F8FF"), 6, 0.7), bx, by, bs * 10, angle=12)
-            over(sky, star_core(64, np.ones(3, np.float32), BLUE_CORE), bx, by, bs)
+            over(sky, bloom(128, TIDE, 2.6, 0.45), bx, by, bs * 8)
+            over(sky, spikes(512, hexc("C8DCF2"), 6, 0.7), bx, by, bs * 6, angle=12)
+            over(sky, star_core(64, hexc("E4EEF8"), TIDE), bx, by, bs)
         else:
             for frac, t in ((1, 0.9), (0.45, 0.7), (0.24, 0.35)):
                 over(sky, flat_disc(128, 1, TIDE, t), bx, by, bs * 8 * frac)
@@ -303,7 +303,6 @@ def scene(bg, kind, new, fov=70):
         size = px(7)
         if new:
             over(sky, bloom(256, hexc("CFC8F0"), 2.4, 0.4), cx, cy, size * 4.5)
-            over(sky, ring(256, hexc("CFC8F0"), 0.92, 0.035, 0.12), cx, cy, size * 4.2)  # faint moon ring
             over(sky, ring(256, GOLD, 0.93, 0.04, 0.9), cx, cy, size * 1.12)  # gilt rim, full moon only
             over(sky, moon_disc(512, 1.0), cx, cy, size)
         else:
@@ -319,20 +318,22 @@ def scene(bg, kind, new, fov=70):
 
 def moon_row(new):
     tiles = []
-    for lit in (0.22, 0.5, 0.78, 1.0):
+    for lit in ((0.22, 0.5, 0.78, 1.0, "claw") if new else (0.22, 0.5, 0.78, 1.0)):
+        claw = lit == "claw"
+        lit = 1.0 if claw else lit
         t = Image.new("RGBA", (220, 220), (20, 16, 52, 255))
         if new:
             over(t, bloom(128, hexc("CFC8F0"), 2.4, 0.25 + 0.2 * lit), 110, 110, 200)
             if lit == 1.0:
                 over(t, ring(256, GOLD, 0.93, 0.04, 0.9), 110, 110, 130)
-            over(t, moon_disc(512, lit), 110, 110, 116)
+            over(t, moon_disc(512, lit, mark=claw), 110, 110, 116)
         else:
             over(t, flat_disc(128, 1, INK, 0.94), 110, 110, 200)
             if lit == 1.0:
                 over(t, flat_disc(128, 1, GOLD, 0), 110, 110, 123)
             over(t, old_moon(256, lit), 110, 110, 116)
         tiles.append(t.convert("RGB"))
-    row = Image.new("RGB", (880, 220))
+    row = Image.new("RGB", (220 * len(tiles), 220))
     for i, t in enumerate(tiles):
         row.paste(t, (i * 220, 0))
     return row
@@ -357,9 +358,9 @@ def main():
             sheet.paste(pair[c], (x, y + 32))
             d.text((x, y + 4), f"{label}: {what}", fill=(233, 227, 217), font=font)
     y = 10 + 3 * (H + 40)
-    d.text((10, y), "Moon phases, now (left) and proposed (right)", fill=(233, 227, 217), font=font)
+    d.text((10, y), "Moon phases, now (left) and proposed (right; last: optional claw-mark seas)", fill=(233, 227, 217), font=font)
     sheet.paste(moon_row(False), (10, y + 34))
-    sheet.paste(moon_row(True), (W + 20, y + 34))
+    sheet.paste(moon_row(True).resize((880, 176)), (W + 20, y + 34))
     sheet.save(out, quality=88)
 
 
