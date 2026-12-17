@@ -576,6 +576,16 @@ local function pieceLook(piece: BasePart): string
 	return rule.Default
 end
 
+-- What a worn piece is made of for the anatomical damage drawings: plate | mail | leather | cloth.
+local function materialOf(piece: BasePart): string
+	local rule = (CFG :: any).Mend.Armour
+	local own = piece:GetAttribute("InjuryMaterial")
+	if type(own) == "string" then return own end
+	local style = piece:GetAttribute("ArmorStyle")
+	if type(style) == "string" and rule.Materials[style] then return rule.Materials[style] end
+	return if pieceLook(piece) == "plate" then "plate" else "cloth"
+end
+
 -- Worn armour pieces of a character, by the name of the body part each is fixed to.
 local function armourOf(character: Model): { [string]: { BasePart } }
 	local byPart: { [string]: { BasePart } } = {}
@@ -946,6 +956,12 @@ local function drawCard(live: LiveMark, u: number)
 		out = outAt
 		spot = out * (radius + MEND.Drawn.Lift * (1 + (def.layer or 0))) + up * ((def.at[2] + live.dy) * faceH)
 	end
+	if def.hang then
+		-- a run of blood: its card hangs straight down from the spot, whatever the wound's turn (its image runs from the top edge)
+		spot -= up * (w / 2)
+		place(live, CFrame.fromMatrix(spot, across, up, out))
+		return
+	end
 	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn)))
 end
 
@@ -1095,9 +1111,14 @@ local function varyOf(regionId: string, seed: number?): Vector3
 	return Vector3.new(random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Turn, rule.Turn))
 end
 
-local function recipeFor(regionId: string, severity: number): any
-	local set = MEND[SEVERITY[severity] or ""]
+-- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
+local function recipeFor(regionId: string, severity: number | string): any
 	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
+	if type(severity) == "string" then
+		local group = MEND.Anatomy and MEND.Anatomy[key]
+		return group and group[severity]
+	end
+	local set = MEND[SEVERITY[severity] or ""]
 	return set and set[key]
 end
 
@@ -1120,6 +1141,11 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
+	-- anatomical marks: what covers the spot decides which drawings show (SpellData: anatomy)
+	local garment = if piece then nil else clothOver(character, host)
+	if def.wear and def.wear ~= (if piece then materialOf(piece) elseif garment then "cloth" else nil) then return nil end
+	if def.on == "bare" and (piece or garment) then return nil end
+	if def.on == "open" and piece then return nil end
 	if def.on == "plate" and not hard then return nil end
 	if (def.on == "skin" or def.on == "flesh") and hard then return nil end
 	if def.on == "cloth" and not cloth then return nil end
@@ -1135,6 +1161,12 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			tint = cloth
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == "worn" and (piece or garment) then
+			tint = ((piece and piece.Color) or garment :: Color3):Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == nil and not piece then
+			-- on dark skin a mark must darken it, never lighten it to pink: the drawing is multiplied down
+			local skin = host.Color
+			if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then tint = MEND.Drawn.DarkSkin.Tint end
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal
@@ -1181,11 +1213,12 @@ local function mendMotes(host: BasePart, quality: number)
 	end)
 end
 
--- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk).
+-- One region mends an injury that was not a lost limb. severity: 1 bruised, 2 wounded, 3 broken (head, eyes, trunk),
+-- or an anatomical key such as "cut2" (see recipeFor).
 -- from: the share of the recipe already past, for marks that were being held on the body (see Fx.hold).
 -- seed: the same number the marks were held with, so they close where they sat.
 -- Returns the seconds until it is over, or nil when nothing is played.
-function Fx.mend(character: Model, regionId: string, severity: number, delay: number?, from: number?, seed: number?): number?
+function Fx.mend(character: Model, regionId: string, severity: number | string, delay: number?, from: number?, seed: number?): number?
 	local root = rootOf(character)
 	local recipe = recipeFor(regionId, severity)
 	if not LimbData.Parts[regionId] or not root or not recipe or tooFar(root.Position) then return nil end
@@ -1238,7 +1271,7 @@ end
 -- Shows a region's injury on the body and leaves it there: the recipe's marks as they stand at MEND.HoldAt,
 -- welded to the body so they cost nothing per frame. Returns a function that takes them away again.
 -- To heal them in view: call the returned function, then Fx.mend(..., 0, MEND.HoldAt).
-function Fx.hold(character: Model, regionId: string, severity: number, seed: number?): (() -> ())?
+function Fx.hold(character: Model, regionId: string, severity: number | string, seed: number?): (() -> ())?
 	local recipe = recipeFor(regionId, severity)
 	if not LimbData.Parts[regionId] or not recipe then return nil end
 	local quality = level()
@@ -1318,7 +1351,7 @@ function Fx.armourReport(character: Model): { string }
 						elseif MEND.Armour.Styles[piece:GetAttribute("ArmorStyle") :: any] then "ArmorStyle"
 						elseif MEND.Armour.Slots[piece:GetAttribute("ArmorSlot") :: any] then "ArmorSlot"
 						else "default"
-					table.insert(lines, string.format("%s on %s: %s (from %s)", piece.Name, body, pieceLook(piece), from))
+					table.insert(lines, string.format("%s on %s: %s (from %s), damage drawn as %s", piece.Name, body, pieceLook(piece), from, materialOf(piece)))
 				end
 			end
 		end

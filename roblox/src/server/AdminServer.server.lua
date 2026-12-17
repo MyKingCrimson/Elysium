@@ -632,7 +632,10 @@ end
 local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
 local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
 local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
-handlers.Injure = function(player, kind)
+-- [ElysiumWounds] optional cause for every region at once, to see each wound on skin, cloth and every armour material
+local INJURY_CAUSES = { cut = true, pierce = true, blunt = true }
+handlers.Injure = function(player, kind, by)
+	if by ~= nil and not INJURY_CAUSES[by] then return { ok = false, msg = "Unknown cause." } end
 	local hook = ServerStorage:FindFirstChild("DamageLimb")
 	local heal = ServerStorage:FindFirstChild("HealLimbs")
 	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
@@ -640,10 +643,10 @@ handlers.Injure = function(player, kind)
 	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
 	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
 	for region, mixed in pairs(INJURY_MIX) do
-		player.Character:SetAttribute("LimbHurt_" .. region, INJURY_BY[region]) -- what made it, as a real hit would say
+		player.Character:SetAttribute("LimbHurt_" .. region, by or INJURY_BY[region]) -- what made it, as a real hit would say
 		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
 	end
-	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }
+	return { ok = true, msg = "Injured: " .. string.lower(kind) .. (if by then " by " .. by else "") .. "." }
 end
 
 -- [ElysiumTraverse] swing bars and hook rings in front of you, for testing pole swing and the grappling hook
