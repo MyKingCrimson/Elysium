@@ -37,6 +37,12 @@ def sunB(sky, cx, cy, size, dusk, face):
         over(sky, giant_disc(256, centre, rim, 7), cx, cy, size, squash=sq)
         over(sky, hot_core(256, hot, 0.5, 1.6), cx, cy, size * 0.9, squash=sq)
     over(sky, ring(256, glow, 0.9, 0.09, 0.45), cx, cy, size * 1.1, squash=sq)
+    # the blue dwarf (v2 look): a small hard tide-white star a few degrees off the giant
+    bx, by, bs = cx + size * (-0.9 if dusk else 0.95), cy - size * (0.55 if dusk else -0.35), size * 1.3 / 11
+    over(sky, bloom(128, TIDE, 2.6, 0.5), bx, by, bs * 8)
+    over(sky, spikes(512, hexc("C8DCF2"), 6, 0.75), bx, by, bs * 6, angle=12)
+    over(sky, bloom(64, hexc("D8E6F6"), 1.2, 0.8), bx, by, bs * 2.2)
+    over(sky, star_core(64, hexc("E4EEF8"), TIDE), bx, by, bs)
 
 def tileB(name, dusk, face, zoom):
     base = Image.open(f'/tmp/sunvfx/bg-{name}.png').convert('RGBA')
@@ -60,4 +66,4 @@ for r, (label, face) in enumerate(rows):
         x, y = 10 + c * 470, 10 + r * 360
         sheet.paste(t, (x, y + 32))
     dr.text((10, 10 + r * 360 + 4), label + "   (day, close-up, dusk, close-up)", fill=(233, 227, 217), font=font)
-sheet.save('/tmp/sunvfx/red-B-subtle.jpg', quality=88)
+sheet.save(sys.argv[1] if len(sys.argv) > 1 else 'red-sun-b-preview.jpg', quality=88)
