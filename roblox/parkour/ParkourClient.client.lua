@@ -331,12 +331,16 @@ local function tryWalls()
 				local tangent = n:Cross(UP)
 				if tangent:Dot(dir) < 0 then tangent = -tangent end
 				if tangent:Dot(dir) >= CFG.WallRun.Along and tangent:Dot(move) > 0.2 then
+					-- the body turns to run along the wall, so the side is taken from the run's
+					-- direction, not from where the body faced when the wall was found
+					-- (locked on or backing past a wall, the body's right can be the wall's left)
+					local wallSide = if (-n):Dot(tangent:Cross(UP)) > 0 then 1 else -1
 					leave(false)
 					state, t0 = "wallrun", clock()
-					wall = { normal = n, tangent = tangent, side = side, part = hit.Instance, speed = math.clamp(speed, CFG.WallRun.Speed, CFG.MaxSpeed) }
+					wall = { normal = n, tangent = tangent, side = wallSide, part = hit.Instance, speed = math.clamp(speed, CFG.WallRun.Speed, CFG.MaxSpeed) }
 					vy = math.max(CFG.WallRun.Lift, math.min(vel.Y, CFG.WallRun.Lift * 2))
 					holdRotation(true)
-					show(side > 0 and "wallrunR" or "wallrunL")
+					show(wallSide > 0 and "wallrunR" or "wallrunL")
 					return true
 				end
 			end

@@ -11,9 +11,14 @@
 --     their blades back to a pool, so the part count stays flat while you travel.
 --   * A chunk's blades are placed once by raycasting down onto the ground and
 --     remembered, so walking back is free. Grass grows on Grass / LeafyGrass
---     material and on green ground parts (the low-poly map paints grass green).
---     Steep slopes, roads, floors and anything tagged or attributed NoGrass are
---     skipped. Blades take the colour of the ground they stand on.
+--     terrain and on ground parts painted any grassy tone, fresh green to dry
+--     olive (CFG.Ground: by hue, so dirt, sand, rock and roads stay bare).
+--     Where the map has ground folders (ElysiumMap.Ground / .Terrain) only
+--     parts inside them grow grass, so roofs, walls and floors never do; a part
+--     elsewhere can opt in with the tag or attribute GrassGround. Steep slopes,
+--     building materials and anything tagged or attributed NoGrass are
+--     skipped. Blades take the colour of the ground they stand on, shifted
+--     towards a few grass tones in wide patches (CFG.Tones).
 --   * Each blade is one thin WedgePart (a triangle seen from the side). Blades
 --     are anchored, have no collision, no queries, no touch and no shadow, and
 --     all of them are moved with one workspace:BulkMoveTo call per frame.
@@ -102,6 +107,28 @@ local CFG = {
 	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
 	PlanLead = 0.35, -- seconds ahead along your travel that chunks are ranked from, so grass ahead of a rider is drawn first
 	PlanLeadMax = 120, -- studs/s above which movement counts as a teleport (no lead)
+	-- Fast travel (a galloping horse): grass ahead must be grown sooner than at a walk. From From studs/s to
+	-- Full studs/s the lead grows to LeadMul x PlanLead and the growing budget to BudgetMs; the wind sway of
+	-- the mid and far bands slows by AnimSlow there to pay for it (a blur at that speed anyway).
+	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2 },
+	-- Where grass grows on parts. Hue in degrees (0 red, 60 yellow, 120 green): olive and dry meadow
+	-- (~55-65) grow grass, dirt and sand (~20-45) do not. Folders: ground folders under workspace.ElysiumMap;
+	-- when any exists, only parts inside them (or tagged / attributed GrassGround) grow grass.
+	Ground = {
+		Hue = { 48, 170 }, MinSaturation = 0.1, MinValue = 0.16,
+		Folders = { "Ground", "Terrain" }, Tag = "GrassGround",
+		BareMaterials = { "Brick", "Cobblestone", "Concrete", "WoodPlanks", "Wood", "Slate", "Marble", "Granite",
+			"Pebble", "Metal", "CorrodedMetal", "DiamondPlate", "Glass", "Fabric", "Pavement", "Asphalt", "Basalt",
+			"Limestone", "Sandstone", "Sand", "Rock", "Salt", "Ice", "Glacier", "Snow", "ClayRoofTiles",
+			"RoofShingles", "CeramicTiles", "Plaster", "Carpet", "Leather", "Cardboard", "Rubber", "Foil", "Neon" },
+	},
+	-- Grass tones laid over the ground's colour in wide patches (noise, so they keep their place):
+	-- Scale = patch size (smaller = bigger), Strength = how far a blade moves towards the tone.
+	Tones = {
+		Scale = 0.0065, Strength = 0.34,
+		Fresh = Color3.fromRGB(104, 156, 66), Dry = Color3.fromRGB(182, 166, 96), Cool = Color3.fromRGB(72, 128, 98),
+		DryTall = 0.35, -- extra share of seed stalks in dry patches
+	},
 	BehindRate = 12, -- chunks outside the view animate every this many frames (was 4, then 8; Dec 15 perf pass: unseen, so only the springs need to keep going)
 	ViewMargin = 12, -- degrees added to the camera's half angle before a chunk counts as out of view
 	NearShare = 0.4, -- (was 0.5, Dec 15 perf) share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
@@ -190,6 +217,11 @@ local GREEN_MATERIALS = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
 }
+local BARE_MATERIALS = {}
+for _, name in CFG.Ground.BareMaterials do
+	local ok, material = pcall(function() return (Enum.Material :: any)[name] end)
+	if ok and material then BARE_MATERIALS[material] = true end
+end
 
 ---------------------------------------------------------------------------
 -- State
@@ -206,6 +238,9 @@ local pushers = {} -- HumanoidRootParts that bend grass
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
+-- leaves, crowns and other walk-through decoration do not hide the ground under them (map parts became
+-- queryable on Dec 17 so the sun can be hidden by them); roofs and floors still do
+rayParams.RespectCanCollide = true
 local started = false
 local frame = 0
 local stepTimes, stepCount = 0, 0
@@ -383,8 +418,56 @@ end
 -- Where grass grows
 ---------------------------------------------------------------------------
 local function isGreen(c)
-	-- the low-poly map paints grass in greens; roads, rock and wood are not
-	return c.G > c.R * 1.08 and c.G > c.B * 1.15 and c.G > 0.25
+	-- a grassy tone: fresh green through dry olive; dirt, sand, rock and wood are not
+	local h, s, v = c:ToHSV()
+	local G = CFG.Ground
+	h *= 360
+	return h >= G.Hue[1] and h <= G.Hue[2] and s >= G.MinSaturation and v >= G.MinValue
+end
+
+-- The map's ground folders (streamed in late, so looked for again now and then).
+local groundFolders = {}
+local groundLookAt = 0
+local function mapGround()
+	local now = os.clock()
+	if now >= groundLookAt then
+		groundLookAt = now + 5
+		table.clear(groundFolders)
+		local map = workspace:FindFirstChild("ElysiumMap")
+		if map then
+			for _, name in CFG.Ground.Folders do
+				local f = map:FindFirstChild(name)
+				if f then table.insert(groundFolders, f) end
+			end
+		end
+	end
+	return groundFolders
+end
+
+-- True when a part counts as ground: inside a ground folder, or opted in. Read once per part.
+local isGroundOf = setmetatable({}, { __mode = "k" })
+local function isGround(inst)
+	local v = isGroundOf[inst]
+	if v ~= nil then return v end
+	local folders = mapGround()
+	if #folders == 0 then
+		v = true -- a place without the map's folders: colour and material decide alone
+	else
+		v = false
+		for _, f in folders do
+			if inst:IsDescendantOf(f) then
+				v = true
+				break
+			end
+		end
+		local node = inst
+		while not v and node and node ~= workspace do
+			if node:GetAttribute(CFG.Ground.Tag) or CollectionService:HasTag(node, CFG.Ground.Tag) then v = true end
+			node = node.Parent
+		end
+	end
+	isGroundOf[inst] = v
+	return v
 end
 
 local noGrassOf = setmetatable({}, { __mode = "k" }) -- [part] = bool, read once: every blade of a chunk asked again
@@ -423,8 +506,9 @@ local function groundAt(x, z, topY)
 		end
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true end
+		if BARE_MATERIALS[hit.Material] then return nil, true end
 		if not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then return nil, true end
-		if noGrass(inst) then return nil, true end
+		if noGrass(inst) or not isGround(inst) then return nil, true end
 		color = inst.Color
 	else
 		return nil, true
@@ -436,10 +520,20 @@ end
 -- under it has loaded yet (streaming).
 -- Colours that pass through the world tone, worked out once (not per blade).
 local TONED_FLOWERS, TONED_STRAW = {}, nil
+local TONE_FRESH, TONE_DRY, TONE_COOL
 local function tonedColours()
 	if TONED_STRAW then return end
 	for i, c in ipairs(CFG.FlowerColors) do TONED_FLOWERS[i] = Theme.worldTone(c) end
 	TONED_STRAW = Theme.worldTone(Color3.fromRGB(196, 182, 112))
+	TONE_FRESH, TONE_DRY, TONE_COOL = Theme.worldTone(CFG.Tones.Fresh), Theme.worldTone(CFG.Tones.Dry), Theme.worldTone(CFG.Tones.Cool)
+end
+
+-- The grass tone of a spot: weights of the dry, fresh and cool patches there (each 0..1).
+local function toneAt(x, z)
+	local s = CFG.Tones.Scale
+	local a = math.noise(x * s, z * s, 3.7) * 1.6
+	local b = math.noise(x * s * 1.7, z * s * 1.7, 11.3) * 1.6
+	return math.clamp(a, 0, 1), math.clamp(-a, 0, 1), math.clamp(b - 0.2, 0, 1)
 end
 
 -- A chunk is grown only as far as its detail band needs: a chunk at the
@@ -493,11 +587,12 @@ local function growMore(data, upTo, topY)
 		h *= 1 + CFG.LushHeight * lush
 		w *= 1 + CFG.LushWidth * lush
 		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+		local dry, fresh, cool = toneAt(x, z)
 		local kind = "Grass"
 		if sprigs then
 			local T, C = CFG.Sprigs.Tall, CFG.Sprigs.Clover
 			local other = nil
-			if lush > T.Above and kindRoll < T.Share and #sprigKinds.Tall > 0 then
+			if (lush > T.Above and kindRoll < T.Share or kindRoll < dry * CFG.Tones.DryTall) and #sprigKinds.Tall > 0 then
 				kind, other = "Tall", T
 			elseif lush < C.Below and kindRoll < C.Share and #sprigKinds.Clover > 0 then
 				kind, other = "Clover", C
@@ -515,6 +610,10 @@ local function growMore(data, upTo, topY)
 			data.n = n
 			-- blades a little lighter and yellower than the ground, varied
 			local c = ground:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)
+			local toneK = CFG.Tones.Strength
+			if dry > 0 then c = c:Lerp(TONE_DRY, dry * toneK) end
+			if fresh > 0 then c = c:Lerp(TONE_FRESH, fresh * toneK) end
+			if cool > 0 then c = c:Lerp(TONE_COOL, cool * toneK * 0.8) end
 			c = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
 			if kind == "Tall" then
 				c = c:Lerp(TONED_STRAW, CFG.Sprigs.Tall.Straw) -- ripening seed heads
@@ -810,6 +909,7 @@ end
 --   ch.fixAt  next blade to re-detail
 local busy = {} -- keys of chunks with work left, nearest to the lead point first
 local leadX, leadZ = 0, 0 -- the point chunks are ranked from (where you will be in PlanLead seconds)
+local fastShare = 0 -- 0 at a walk, 1 at CFG.Fast.Full studs/s and over
 local workParts, workCFrames = {}, {}
 
 local function workChunk(k, ch, stopAt)
@@ -1192,7 +1292,8 @@ local function plan(here, now, ws, wx, wz, full, lead)
 	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
 	-- growing, showing and re-detailing chunks stops at the frame's budget;
 	-- what is left waits for the next frame (the plan stays pending)
-	local stopAt = os.clock() + CFG.PlanBudgetMs / 1000
+	local budget = CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare
+	local stopAt = os.clock() + budget / 1000
 	local pending = false
 	-- the wanted set is worked out when you cross a chunk edge or the interval
 	-- is up; frames in between only carry on down the same list
@@ -1368,7 +1469,9 @@ local function step(dt)
 		end
 	end
 	lastCentre = here
-	local lead = here + leadVel * CFG.PlanLead
+	local F = CFG.Fast
+	fastShare = math.clamp((leadVel.Magnitude - F.From) / (F.Full - F.From), 0, 1)
+	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
 	local size = CFG.ChunkSize
 	local ws, wx, wz = windVector()
 
@@ -1426,8 +1529,10 @@ local function step(dt)
 		viewCos = math.cos(math.min(halfH + CFG.ViewMargin * RAD, math.pi))
 	end
 	local nearRange = Q.Anim * CFG.NearShare
-	local farRate = CFG.FarRate
-	local midRate = CFG.MidRate
+	-- at a gallop the mid and far sway slows down: that time goes to growing the grass ahead
+	local slow = 1 + (CFG.Fast.AnimSlow - 1) * fastShare
+	local farRate = math.floor(CFG.FarRate * slow + 0.5)
+	local midRate = math.floor(CFG.MidRate * slow + 0.5)
 	local still = CFG.StillAngle
 	local n = 0
 	local blades = 0

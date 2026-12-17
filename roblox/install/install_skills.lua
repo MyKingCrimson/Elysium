@@ -108,6 +108,13 @@ K.Tags = {
 		Spear = { DEX = 100 },
 		Greataxe = { STR = 100 },
 		Fists = { STR = 60, DEX = 40 }, -- (proposed)
+		-- animation overhaul weapons (same split as WeaponData.<weapon>.Tag)
+		Karambit = { DEX = 100 }, Rapier = { DEX = 100 }, Katana = { DEX = 100 }, Sabre = { DEX = 100 },
+		Longsword = { STR = 50, DEX = 50 }, Gladius = { STR = 50, DEX = 50 }, Greatsword = { STR = 100 },
+		Qiang = { DEX = 100 }, Hoplite = { DEX = 100 }, Bo = { DEX = 100 },
+		Battleaxe = { STR = 100 }, VikingAxe = { STR = 100 }, Mace = { STR = 100 },
+		Kali = { DEX = 100 }, TwinBlades = { DEX = 100 },
+		Twinsun = { STR = 70, MAG = 30 }, Moonglaive = { DEX = 60, MAG = 40 }, -- iconic placeholders (proposed)
 	},
 	-- Weapon classes for gear that does not fight yet (ranged, foci, more melee)
 	Classes = {
@@ -147,8 +154,9 @@ K.CombatXP = {
 -- EQUIPMENT GATES (proposed)
 ---------------------------------------------------------------------------
 K.Gates = {
-	-- forged armour (Helm, Cuirass, Gauntlets, Greaves, Sabatons) by metal: Strength level
-	ForgedArmour = { Copper = 1, Iron = 10, Steel = 20, ColdIron = 30, CrimsonSteel = 45, Mithral = 55, Adamantine = 70 },
+	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
+	-- the Duelist cut, Magic for the Spellward cut)
+	ForgedArmour = { Copper = 1, Iron = 10, Silver = 15, Steel = 20, ColdIron = 30, Gold = 35, Obsidian = 40, CrimsonSteel = 45, Platinum = 50, Mithral = 55, Adamantine = 70 },
 	-- hand-made armour by look style
 	Style = {
 		plate = { skill = "Strength", lvl = 20 }, -- heavy
@@ -189,10 +197,13 @@ K.Spells = {
 		cost = 20, cooldown = 1.2, damage = 18, range = 60, cone = 0.85, poise = 8, -- (proposed)
 		desc = "A spitting coal thrown from the palm. Fire: an overkill can scorch a hide.",
 	},
+	-- Mend is ONE spell: ReplicatedStorage.SpellData.Spells.Mend, run by MagicService (cast time, the pulse,
+	-- closing wounds and setting broken limbs). Its key is SpellData.Input.Mend. Here: only its mana cost and
+	-- the Magic skill's share (heal x SkillSpellEffect, XP for healing hostile wounds, flat cast XP).
 	Mend = {
-		name = "Mend", key = "X", kind = "heal", tag = { MAG = 100 },
-		cost = 25, cooldown = 4, heal = 25, range = 30, -- heals the caster, or the ally you face within range (proposed)
-		desc = "Closes cuts and knits bruises. Heals you, or the ally in front of you.",
+		name = "Mend", key = "X", kind = "heal", via = "Magic", tag = { MAG = 100 },
+		cost = 25, range = 28, -- range: the ally you face within it is mended, else yourself (proposed)
+		desc = "Closes wounds and sets broken limbs, with a pulse of light. Mends you, or the ally in front of you.",
 	},
 	Aegis = {
 		name = "Aegis", key = "V", kind = "shield", tag = { MAG = 100 },
@@ -200,6 +211,16 @@ K.Spells = {
 		desc = "A pane of hard air that takes blows meant for you.",
 	},
 }
+-- spells run by MagicService take their cooldown (shown on the HUD and in the Skills window) from its data
+for id, sp in pairs(K.Spells) do
+	if type(sp) == "table" and sp.via == "Magic" then
+		local ok, data = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("SpellData", 5))
+		end)
+		local magic = ok and data and data.Spells and data.Spells[id]
+		sp.cooldown = magic and magic.Cooldown or 12
+	end
+end
 K.SpellXP = {
 	CastShare = 0.05, -- every successful cast: 5 % of the spell's base cost as flat XP (proposed)
 	CastCooldown = 10, -- s per spell: flat cast XP is given at most this often (proposed)
@@ -530,7 +551,12 @@ end
 ---------------------------------------------------------------------------
 -- Equipment gates: returns { [skill] = level } or nil
 ---------------------------------------------------------------------------
-local ARMOUR_TYPES = { Helm = true, Cuirass = true, Gauntlets = true, Greaves = true, Sabatons = true }
+-- forged armour type -> the skill that gates it: Strength cut, Dexterity cut, Arcane cut
+local ARMOUR_TYPES = {
+	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
+	ArcaneCrown = "Magic", ArcaneRobe = "Magic", ArcaneCuffs = "Magic", ArcaneLeggings = "Magic", ArcaneShoes = "Magic",
+}
 function D.gateFor(id, def)
 	if not def then return nil end
 	if K.Gates.Items[id] then return K.Gates.Items[id] end
@@ -538,7 +564,7 @@ function D.gateFor(id, def)
 	local craft = def.craft
 	if craft and craft.type and ARMOUR_TYPES[craft.type] then
 		local lvl = K.Gates.ForgedArmour[craft.mat]
-		if lvl and lvl > 1 then return { Strength = lvl } end
+		if lvl and lvl > 1 then return { [ARMOUR_TYPES[craft.type]] = lvl } end
 		return nil
 	end
 	local style = def.look and def.look.style
@@ -1299,7 +1325,7 @@ ground.FilterType = Enum.RaycastFilterType.Include
 do
 	local list = {}
 	if map then
-		for _, n in ipairs({ "Terrain", "Roads", "Landmarks", "Fields" }) do
+		for _, n in ipairs({ "Ground", "Terrain", "Roads", "Landmarks", "Fields" }) do
 			local f = map:FindFirstChild(n)
 			if f then table.insert(list, f) end
 		end
@@ -1890,6 +1916,8 @@ put(SSS, "ModuleScript", "SpellService", [==========[-- Elysium: Ringbearers —
 --   * heals give XP only for wounds hostile NPCs or creatures dealt (SkillService.heal)
 --   * shields give XP only for hostile damage they absorb (SkillService.absorb)
 -- The client sends only "cast <spellId> <aim direction>"; the server picks the target.
+-- Spells with via = "Magic" (Mend) are not run here: MagicService runs them (cast time, effect, limbs)
+-- and asks this module for the mana and the XP (magicCheck, magicLanded, allyAhead).
 
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
@@ -1971,10 +1999,64 @@ local function pickTarget(char, dir, range, cone, wantPlayer)
 	return best
 end
 
+local function magicService()
+	local module = game:GetService("ServerScriptService"):FindFirstChild("MagicService")
+	local ok, result = pcall(function() return module and require(module) end)
+	return ok and result or nil
+end
+
+-- MagicService: may this player start the spell? (mana; its own cooldown and rules are MagicService's)
+function SP.magicCheck(player, spellId)
+	local spell = K.Spells[spellId]
+	if not (spell and spell.via == "Magic") then return true end
+	local char = player.Character
+	if not char then return false end
+	local cost = spell.cost * (char:GetAttribute("SkillSpellCost") or 1)
+	if (char:GetAttribute("Mana") or 0) < cost then return false, "Not enough mana." end
+	return true
+end
+
+-- MagicService: the spell landed. Pays the mana, heals through the skill (bonus and XP), gives the cast XP.
+function SP.magicLanded(player, spellId, target, heal)
+	local spell = K.Spells[spellId]
+	local char = player.Character
+	if not (spell and char) then return 0 end
+	local cost = spell.cost * (char:GetAttribute("SkillSpellCost") or 1)
+	char:SetAttribute("Mana", math.max(0, (char:GetAttribute("Mana") or 0) - cost))
+	local healed = 0
+	if heal and heal > 0 and target then
+		healed = S.heal(player, target, heal * (char:GetAttribute("SkillSpellEffect") or 1))
+	end
+	local st = stOf(player)
+	local t = now()
+	st.lastCast = t
+	if t - (st.xpAt[spellId] or -math.huge) >= K.SpellXP.CastCooldown then
+		st.xpAt[spellId] = t
+		S.addXP(player, "Magic", spell.cost * K.SpellXP.CastShare, "cast")
+	end
+	return healed
+end
+
+-- MagicService: the ally player in front of the caster within the spell's range, or nil (the caster then).
+function SP.allyAhead(player, spellId, dir)
+	local spell = K.Spells[spellId]
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (spell and root) then return nil end
+	return pickTarget(char, dir or root.CFrame.LookVector, spell.range or 28, 0.8, true)
+end
+
 -- returns ok, reason
 function SP.cast(player, spellId, aim)
 	local spell = K.Spells[spellId]
 	if not spell then return false, "No such spell." end
+	if spell.via == "Magic" then
+		local magic = magicService()
+		local char = player.Character
+		if not (magic and char) then return false, "Not ready." end
+		local dir = typeof(aim) == "Vector3" and aim.Magnitude > 0.5 and aim.Magnitude < 2 and aim == aim and aim.Unit or nil
+		return magic.cast(char, spellId, SP.allyAhead(player, spellId, dir))
+	end
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -2553,8 +2635,9 @@ local Col = UI.Color
 local CFG = {
 	OpenKey = "J",
 	PanelSize = Vector2.new(980, 700),
-	ManaColor = Color3.fromHex("#6f7fd0"),
-	SkillColor = { Strength = Color3.fromHex("#c0584a"), Dexterity = Color3.fromHex("#7c9c84"), Magic = Color3.fromHex("#8e7cc6"), Hunting = Color3.fromHex("#c9a14a") },
+	ManaColor = Col.Mana,
+	-- a skill is told by its name, not a colour of its own: lines fill in ink-soft
+	SkillColor = { Strength = Col.InkSoft, Dexterity = Col.InkSoft, Magic = Col.InkSoft, Hunting = Col.InkSoft },
 	AnimRadius = 260,
 }
 
@@ -2572,10 +2655,10 @@ local hud = UI.new("Frame", {
 	Name = "Magic", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118),
 	Size = UDim2.fromOffset(300, 46), BackgroundTransparency = 1, Visible = false, Parent = hudRoot,
 })
-local manaBar = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Black, BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = hud })
+local manaBar = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = hud })
 UI.stroke(manaBar, Col.Line)
 local manaFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = CFG.ManaColor, BorderSizePixel = 0, Parent = manaBar })
-local shieldLabel = UI.text("Caption", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Color3.fromHex("#9fb4ff"), Parent = hud })
+local shieldLabel = UI.text("Caption", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Col.Tide, Parent = hud })
 local spellRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = hud })
 UI.list(spellRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 local spellTiles = {}
@@ -2585,7 +2668,20 @@ for i, id in ipairs(K.Spells.Order) do
 	UI.stroke(tile, Col.Line)
 	UI.text("Caption", sp.key .. "  " .. sp.name, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = tile })
 	local cd = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.Black, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = tile })
-	spellTiles[id] = { tile = tile, cd = cd, readyAt = 0, dur = sp.cooldown }
+	spellTiles[id] = { tile = tile, cd = cd, readyAt = 0, dur = sp.cooldown or 1 }
+	if sp.via == "Magic" then
+		-- run by MagicService (its key is bound by MagicClient): the tile follows the cooldown it publishes
+		local name = "CD_" .. id
+		local function follow()
+			local at = player:GetAttribute(name)
+			if typeof(at) ~= "number" then return end
+			local left = at - workspace:GetServerTimeNow()
+			spellTiles[id].readyAt = os.clock() + left
+			spellTiles[id].dur = math.max(left, 0.1)
+		end
+		player:GetAttributeChangedSignal(name):Connect(follow)
+		follow()
+	end
 end
 
 local skinBack = UI.new("Frame", {
@@ -2594,8 +2690,8 @@ local skinBack = UI.new("Frame", {
 })
 UI.stroke(skinBack, Col.Line)
 local skinText = UI.text("Caption", "Skinning", { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 16), Parent = skinBack })
-local skinTrack = UI.new("Frame", { Position = UDim2.fromOffset(10, 21), Size = UDim2.new(1, -20, 0, 5), BackgroundColor3 = Col.Black, BorderSizePixel = 0, Parent = skinBack })
-local skinFill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.Accent, BorderSizePixel = 0, Parent = skinTrack })
+local skinTrack = UI.new("Frame", { Position = UDim2.fromOffset(10, 21), Size = UDim2.new(1, -20, 0, 5), BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = skinBack })
+local skinFill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.InkSoft, BorderSizePixel = 0, Parent = skinTrack })
 local skinning = nil -- { t0, dur }
 
 local popY = 0
@@ -2603,9 +2699,10 @@ local function popup(text, color)
 	popY = (popY + 1) % 4
 	local t = UI.text("Number", text, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 500 + popY * 20), Size = UDim2.fromOffset(300, 20),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or Col.Accent, Parent = hudRoot,
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color or Col.Ink, Parent = hudRoot,
 	})
-	UI.tween(t, 1.8, { Position = UDim2.new(1, -24, 0, 460 + popY * 20), TextTransparency = 1 }, Enum.EasingStyle.Quad)
+	UI.halo(t)
+	UI.tween(t, 1.8, { TextTransparency = 1 })
 	Debris:AddItem(t, 1.9)
 end
 
@@ -2626,11 +2723,11 @@ end
 local root, gui = UI.screen("ElysiumSkills", 33)
 gui.Enabled = false
 local dim = UI.new("TextButton", {
-	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 0.35,
+	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 1,
 	BorderSizePixel = 0, Selectable = false, Size = UDim2.fromScale(1, 1), Parent = root,
 })
 local panel = UI.panel({
-	Name = "Skills", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Name = "Skills", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y), Parent = root,
 })
 local scale = UI.new("UIScale", { Parent = panel })
@@ -2654,21 +2751,21 @@ UI.list(body, 10, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, En
 local cards = {}
 local function card(order, title, color)
 	local c = UI.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Col.Panel2, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = body })
+		BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = body })
 	UI.stroke(c, Col.Line)
 	UI.padding(c, 12, 16)
-	local name = UI.text("Subheading", title, { Size = UDim2.new(0.6, 0, 0, 24), TextColor3 = color or Col.Ink, Parent = c })
+	local name = UI.text("Subheading", title, { Size = UDim2.new(0.6, 0, 0, 24), Parent = c })
 	local lvl = UI.text("Heading", "1", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 28),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Col.Accent, Parent = c })
-	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Black, BorderSizePixel = 0, Parent = c })
-	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = color or Col.Accent, BorderSizePixel = 0, Parent = track })
+		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Col.Ink, Parent = c })
+	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Col.Bg, BorderSizePixel = 0, Parent = c })
+	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.InkSoft, BorderSizePixel = 0, Parent = track })
 	local xp = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 16), Parent = c })
 	local lines = UI.text("Small", "", { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Col.Muted, Parent = c })
 	return { frame = c, lvl = lvl, fill = fill, xp = xp, lines = lines }
 end
 for i, skill in ipairs(K.Skills.Order) do cards[skill] = card(i, K.Skills.Names[skill], CFG.SkillColor[skill]) end
-for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill, Col.Accent2) end
+for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill) end
 local extra = card(30, "Hunting kit and spells", Col.Ink)
 extra.lvl.Text = ""
 extra.fill.Parent.Visible = false
@@ -2758,6 +2855,8 @@ local camera = workspace.CurrentCamera
 local function cast(id)
 	local tile = spellTiles[id]
 	if not tile or os.clock() < tile.readyAt then return end
+	-- a spell run by MagicService (Mend): MagicClient has its key, pad button and touch button
+	if K.Spells[id].via then return end
 	local look = (workspace.CurrentCamera or camera).CFrame.LookVector
 	task.spawn(function()
 		local ok, done = pcall(skillRemote.InvokeServer, skillRemote, "cast", id, look)
@@ -2840,11 +2939,12 @@ skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "XP" then
 		-- a = skill, b = amount (SkillService batches them)
 		local n = tonumber(b) or 0
-		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), CFG.SkillColor[a] or Col.Accent2)
+		popup(("+%s %s"):format(n >= 10 and tostring(math.floor(n)) or ("%.1f"):format(n), K.Skills.Names[a] or tostring(a)), Col.InkSoft)
 	elseif kind == "LevelUp" then
-		popup(("%s level %d"):format(K.Skills.Names[a] or a, b), Col.AccentHi)
+		-- a level gained is announced, not cheered: the one gold thing on the HUD
+		UI.toast("Level gained", ("%s %d"):format(K.Skills.Names[a] or a, b), nil, "hope")
 	elseif kind == "Kill" then
-		popup(("%s hunted"):format(a), CFG.SkillColor.Hunting)
+		popup(("%s hunted"):format(a), Col.Ink)
 	elseif kind == "SkinStart" then
 		skinning = { t0 = os.clock(), dur = a }
 		skinText.Text = "Skinning " .. tostring(b or "")
@@ -2853,7 +2953,7 @@ skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 		skinning = nil
 		skinBack.Visible = false
 		local why = ({ moved = "You moved: skinning stopped.", hit = "You were struck: skinning stopped.", taken = "Someone else took it first." })[a]
-		if why then popup(why, Col.Danger) end
+		if why then UI.toast("Skinning", why, nil, "warn") end
 	elseif kind == "SkinDone" then
 		skinning = nil
 		skinBack.Visible = false

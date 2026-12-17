@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every number and look for loot bags on the ground (dropped items, death pouches), read by server and client.
 -- Dependencies: ElysiumTheme (colours, through the world tone).
--- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Remote, Folder, Tag.
+-- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Marks, Remote, Folder, Tag.
 
 local Theme = require(script.Parent:WaitForChild("ElysiumTheme"))
 
@@ -40,6 +40,14 @@ local LootConfig = {
 		MaxActivationDistance = 9,
 		KeyboardKeyCode = Enum.KeyCode.E,
 		GamepadKeyCode = Enum.KeyCode.ButtonX,
+	},
+
+	-- what marks a sack for players near it (LootMarks, client): an outline on the nearest one in reach,
+	-- and how many items it holds over each of the nearest few. Seconds = how often the nearest are found.
+	Marks = {
+		OutlineRange = 24, CountRange = 40, MaxCounts = 6, Seconds = 0.2,
+		Outline = Theme.Color.Ink, DeathOutline = Theme.Color.Wine, OutlineFill = 0.88,
+		BadgeHeight = 2.6, -- studs over the sack's top
 	},
 
 	-- the bag model: a tied sack in four anchored parts, no collision, no shadow.

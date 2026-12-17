@@ -156,9 +156,12 @@ end
 
 local function refreshLabel(bag: Bag)
 	local prompt = bag.model.PrimaryPart and bag.model.PrimaryPart:FindFirstChild("LootPrompt")
+	local n = 0
+	for _, s in ipairs(bag.items) do n += s.count end
+	-- the count clients show over the sack from further away than the prompt (LootMarks)
+	bag.model:SetAttribute("Items", n)
+	bag.model:SetAttribute("Death", bag.kind == "Death")
 	if prompt and prompt:IsA("ProximityPrompt") then
-		local n = 0
-		for _, s in ipairs(bag.items) do n += s.count end
 		prompt.ObjectText = ("%s's %s (%d)"):format(bag.ownerName, bag.kind == "Death" and "pouch" or "bag", n)
 	end
 	bag.model:SetAttribute("Entries", #bag.items)

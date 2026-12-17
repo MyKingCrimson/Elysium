@@ -480,9 +480,9 @@ local MEND = {
 	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): the drawings are packed into
 	-- sheets of Grid x Grid cells (atlas.py); Sheets holds the uploaded sheets' asset ids and Images says where
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
-	-- Lift = studs a card floats off the surface, per layer. FlipU / FlipV turn the cell walk round if a face
+	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
-	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false },
+	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false },
 	Sheets = { 84925186001127, 140609032482441, 86056099052716 }, -- InjurySheet1..3, uploaded Dec 15 2026
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
@@ -514,7 +514,7 @@ local MEND = {
 		Styles = { cloth = "soft", leather = "soft", mail = "plate", plate = "plate" },
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
-		Gap = 0.01, -- studs a mark sits off a piece
+		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
@@ -595,7 +595,7 @@ return {
 	},
 
 	Input = {
-		Mend = { Key = Enum.KeyCode.G, Pad = Enum.KeyCode.ButtonR3 },
+		Mend = { Key = Enum.KeyCode.X, Pad = Enum.KeyCode.ButtonR3 }, -- one Mend (the skills HUD shows it as X too)
 	},
 
 	-- Effect looks. Colours are ElysiumTheme.Color keys. Counts are per quality level 0..3.
@@ -1498,7 +1498,35 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld? }
+
+-- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
+-- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
+local function place(live: LiveMark, rel: CFrame)
+	local weld = live.weld
+	if weld then
+		weld.C0 = rel
+	else
+		live.part.CFrame = live.host.CFrame * rel
+	end
+end
+
+local function attach(live: LiveMark)
+	local weld = Instance.new("Weld")
+	weld.Name = "Hold"
+	weld.Part0 = live.host
+	weld.Part1 = live.part
+	weld.C0 = live.host.CFrame:ToObjectSpace(live.part.CFrame)
+	weld.Parent = live.part
+	live.part.Anchored = false
+	live.weld = weld
+end
+
+local function detach(part: Part)
+	part.Anchored = true
+	local weld = part:FindFirstChild("Hold")
+	if weld then weld:Destroy() end
+end
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -1580,7 +1608,7 @@ local function drawCard(live: LiveMark, u: number)
 		out = outAt
 		spot = out * (radius + MEND.Drawn.Lift * (1 + (def.layer or 0))) + up * ((def.at[2] + live.dy) * faceH)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
+	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn)))
 end
 
 local function drawMark(live: LiveMark, u: number)
@@ -1649,7 +1677,7 @@ local function drawMark(live: LiveMark, u: number)
 		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
 		local d = math.min(w * sx, h * sy)
 		part.Size = Vector3.new(thick, d, d)
-		part.CFrame = host.CFrame * CFrame.fromMatrix(spot, out, up)
+		place(live, CFrame.fromMatrix(spot, out, up))
 		return
 	elseif def.ball then
 		local d = math.min(w * sx, h * sy)
@@ -1657,7 +1685,7 @@ local function drawMark(live: LiveMark, u: number)
 	else
 		part.Size = Vector3.new(w * sx, h * sy, thick)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean)
+	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean))
 end
 
 -- How far a box reaches from its centre along a direction, both given in the host's space.
@@ -1666,13 +1694,16 @@ local function reach(rel: CFrame, size: Vector3, axis: Vector3): number
 end
 
 -- What lies over a spot of a body part's face: the distance from the part's centre out to the top of the
--- armour there (nil when bare) and the piece itself. Pieces are judged by their boxes unless they carry InjuryLift.
-local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?): (number?, BasePart?)
+-- armour there (nil when bare) and the piece itself. Pieces carrying InjuryLift say it themselves. A plain part
+-- is its box. A mesh is curved: its box's top is only reached in the middle, so taking it everywhere stood marks
+-- off the stone near a piece's edges. A mesh is taken as round about the limb's length (a sleeve, a cuirass, a
+-- greave), its surface falling off across the face like a circle.
+local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?, vary: Vector3): (number?, BasePart?)
 	if not pieces then return nil, nil end
 	local out, across, up = axes[1], axes[2], axes[3]
 	local size = host.Size
 	local surface = math.abs(out:Dot(size)) / 2
-	local spot = across * (def.at[1] * math.abs(across:Dot(size))) + up * (def.at[2] * math.abs(up:Dot(size)))
+	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(size)))
 	local best: number? = nil
 	local over: BasePart? = nil
 	for _, piece in pieces do
@@ -1681,7 +1712,15 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 			local offset = rel.Position - spot
 			if math.abs(offset:Dot(across)) <= reach(rel, piece.Size, across) and math.abs(offset:Dot(up)) <= reach(rel, piece.Size, up) then
 				local lift = piece:GetAttribute("InjuryLift")
-				local top = if type(lift) == "number" then surface + lift else rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				local top
+				if type(lift) == "number" then
+					top = surface + lift
+				elseif piece:IsA("MeshPart") then
+					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * math.sqrt(math.max(0, 1 - side * side))
+				else
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				end
 				if top > surface and (not best or top > best) then
 					best = top
 					over = piece
@@ -1739,7 +1778,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
-	local cover, piece = coverAt(host, axes, def, armour[hostName])
+	local cover, piece = coverAt(host, axes, def, armour[hostName], vary)
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
@@ -1827,6 +1866,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 				local mark = makeMark(character, regionId, def, armour, vary)
 				if mark then
 					marksAlive += 1
+					attach(mark)
 					table.insert(live, mark)
 				end
 			end
@@ -1848,6 +1888,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 		end,
 		cleanup = function()
 			for _, mark in live do
+				detach(mark.part)
 				giveMark(mark.part)
 			end
 			marksAlive -= #live
@@ -1872,13 +1913,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 			local mark = makeMark(character, regionId, def, armour, vary)
 			if mark then
 				drawMark(mark, at)
-				local weld = Instance.new("Weld")
-				weld.Name = "Hold"
-				weld.Part0 = mark.host
-				weld.Part1 = mark.part
-				weld.C0 = mark.host.CFrame:ToObjectSpace(mark.part.CFrame)
-				weld.Parent = mark.part
-				mark.part.Anchored = false
+				attach(mark)
 				heldAlive += 1
 				table.insert(parts, mark.part)
 			end
@@ -1891,9 +1926,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 		gone = true
 		heldAlive -= #parts
 		for _, part in parts do
-			part.Anchored = true
-			local weld = part:FindFirstChild("Hold")
-			if weld then weld:Destroy() end
+			detach(part)
 			giveMark(part)
 		end
 	end
@@ -2297,9 +2330,14 @@ put('ReplicatedStorage', 'GrassSystem', 'ModuleScript', [=[
 --     their blades back to a pool, so the part count stays flat while you travel.
 --   * A chunk's blades are placed once by raycasting down onto the ground and
 --     remembered, so walking back is free. Grass grows on Grass / LeafyGrass
---     material and on green ground parts (the low-poly map paints grass green).
---     Steep slopes, roads, floors and anything tagged or attributed NoGrass are
---     skipped. Blades take the colour of the ground they stand on.
+--     terrain and on ground parts painted any grassy tone, fresh green to dry
+--     olive (CFG.Ground: by hue, so dirt, sand, rock and roads stay bare).
+--     Where the map has ground folders (ElysiumMap.Ground / .Terrain) only
+--     parts inside them grow grass, so roofs, walls and floors never do; a part
+--     elsewhere can opt in with the tag or attribute GrassGround. Steep slopes,
+--     building materials and anything tagged or attributed NoGrass are
+--     skipped. Blades take the colour of the ground they stand on, shifted
+--     towards a few grass tones in wide patches (CFG.Tones).
 --   * Each blade is one thin WedgePart (a triangle seen from the side). Blades
 --     are anchored, have no collision, no queries, no touch and no shadow, and
 --     all of them are moved with one workspace:BulkMoveTo call per frame.
@@ -2388,6 +2426,28 @@ local CFG = {
 	PlanInterval = 0.25, -- seconds between checks of which chunks should exist (sooner when you cross a chunk edge)
 	PlanLead = 0.35, -- seconds ahead along your travel that chunks are ranked from, so grass ahead of a rider is drawn first
 	PlanLeadMax = 120, -- studs/s above which movement counts as a teleport (no lead)
+	-- Fast travel (a galloping horse): grass ahead must be grown sooner than at a walk. From From studs/s to
+	-- Full studs/s the lead grows to LeadMul x PlanLead and the growing budget to BudgetMs; the wind sway of
+	-- the mid and far bands slows by AnimSlow there to pay for it (a blur at that speed anyway).
+	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2 },
+	-- Where grass grows on parts. Hue in degrees (0 red, 60 yellow, 120 green): olive and dry meadow
+	-- (~55-65) grow grass, dirt and sand (~20-45) do not. Folders: ground folders under workspace.ElysiumMap;
+	-- when any exists, only parts inside them (or tagged / attributed GrassGround) grow grass.
+	Ground = {
+		Hue = { 48, 170 }, MinSaturation = 0.1, MinValue = 0.16,
+		Folders = { "Ground", "Terrain" }, Tag = "GrassGround",
+		BareMaterials = { "Brick", "Cobblestone", "Concrete", "WoodPlanks", "Wood", "Slate", "Marble", "Granite",
+			"Pebble", "Metal", "CorrodedMetal", "DiamondPlate", "Glass", "Fabric", "Pavement", "Asphalt", "Basalt",
+			"Limestone", "Sandstone", "Sand", "Rock", "Salt", "Ice", "Glacier", "Snow", "ClayRoofTiles",
+			"RoofShingles", "CeramicTiles", "Plaster", "Carpet", "Leather", "Cardboard", "Rubber", "Foil", "Neon" },
+	},
+	-- Grass tones laid over the ground's colour in wide patches (noise, so they keep their place):
+	-- Scale = patch size (smaller = bigger), Strength = how far a blade moves towards the tone.
+	Tones = {
+		Scale = 0.0065, Strength = 0.34,
+		Fresh = Color3.fromRGB(104, 156, 66), Dry = Color3.fromRGB(182, 166, 96), Cool = Color3.fromRGB(72, 128, 98),
+		DryTall = 0.35, -- extra share of seed stalks in dry patches
+	},
 	BehindRate = 12, -- chunks outside the view animate every this many frames (was 4, then 8; Dec 15 perf pass: unseen, so only the springs need to keep going)
 	ViewMargin = 12, -- degrees added to the camera's half angle before a chunk counts as out of view
 	NearShare = 0.4, -- (was 0.5, Dec 15 perf) share of the full-rate range (Anim) that really moves every frame; the rest of it every 2nd
@@ -2476,6 +2536,11 @@ local GREEN_MATERIALS = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
 }
+local BARE_MATERIALS = {}
+for _, name in CFG.Ground.BareMaterials do
+	local ok, material = pcall(function() return (Enum.Material :: any)[name] end)
+	if ok and material then BARE_MATERIALS[material] = true end
+end
 
 ---------------------------------------------------------------------------
 -- State
@@ -2492,6 +2557,9 @@ local pushers = {} -- HumanoidRootParts that bend grass
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
+-- leaves, crowns and other walk-through decoration do not hide the ground under them (map parts became
+-- queryable on Dec 17 so the sun can be hidden by them); roofs and floors still do
+rayParams.RespectCanCollide = true
 local started = false
 local frame = 0
 local stepTimes, stepCount = 0, 0
@@ -2669,8 +2737,56 @@ end
 -- Where grass grows
 ---------------------------------------------------------------------------
 local function isGreen(c)
-	-- the low-poly map paints grass in greens; roads, rock and wood are not
-	return c.G > c.R * 1.08 and c.G > c.B * 1.15 and c.G > 0.25
+	-- a grassy tone: fresh green through dry olive; dirt, sand, rock and wood are not
+	local h, s, v = c:ToHSV()
+	local G = CFG.Ground
+	h *= 360
+	return h >= G.Hue[1] and h <= G.Hue[2] and s >= G.MinSaturation and v >= G.MinValue
+end
+
+-- The map's ground folders (streamed in late, so looked for again now and then).
+local groundFolders = {}
+local groundLookAt = 0
+local function mapGround()
+	local now = os.clock()
+	if now >= groundLookAt then
+		groundLookAt = now + 5
+		table.clear(groundFolders)
+		local map = workspace:FindFirstChild("ElysiumMap")
+		if map then
+			for _, name in CFG.Ground.Folders do
+				local f = map:FindFirstChild(name)
+				if f then table.insert(groundFolders, f) end
+			end
+		end
+	end
+	return groundFolders
+end
+
+-- True when a part counts as ground: inside a ground folder, or opted in. Read once per part.
+local isGroundOf = setmetatable({}, { __mode = "k" })
+local function isGround(inst)
+	local v = isGroundOf[inst]
+	if v ~= nil then return v end
+	local folders = mapGround()
+	if #folders == 0 then
+		v = true -- a place without the map's folders: colour and material decide alone
+	else
+		v = false
+		for _, f in folders do
+			if inst:IsDescendantOf(f) then
+				v = true
+				break
+			end
+		end
+		local node = inst
+		while not v and node and node ~= workspace do
+			if node:GetAttribute(CFG.Ground.Tag) or CollectionService:HasTag(node, CFG.Ground.Tag) then v = true end
+			node = node.Parent
+		end
+	end
+	isGroundOf[inst] = v
+	return v
 end
 
 local noGrassOf = setmetatable({}, { __mode = "k" }) -- [part] = bool, read once: every blade of a chunk asked again
@@ -2709,8 +2825,9 @@ local function groundAt(x, z, topY)
 		end
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true end
+		if BARE_MATERIALS[hit.Material] then return nil, true end
 		if not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then return nil, true end
-		if noGrass(inst) then return nil, true end
+		if noGrass(inst) or not isGround(inst) then return nil, true end
 		color = inst.Color
 	else
 		return nil, true
@@ -2722,10 +2839,20 @@ end
 -- under it has loaded yet (streaming).
 -- Colours that pass through the world tone, worked out once (not per blade).
 local TONED_FLOWERS, TONED_STRAW = {}, nil
+local TONE_FRESH, TONE_DRY, TONE_COOL
 local function tonedColours()
 	if TONED_STRAW then return end
 	for i, c in ipairs(CFG.FlowerColors) do TONED_FLOWERS[i] = Theme.worldTone(c) end
 	TONED_STRAW = Theme.worldTone(Color3.fromRGB(196, 182, 112))
+	TONE_FRESH, TONE_DRY, TONE_COOL = Theme.worldTone(CFG.Tones.Fresh), Theme.worldTone(CFG.Tones.Dry), Theme.worldTone(CFG.Tones.Cool)
+end
+
+-- The grass tone of a spot: weights of the dry, fresh and cool patches there (each 0..1).
+local function toneAt(x, z)
+	local s = CFG.Tones.Scale
+	local a = math.noise(x * s, z * s, 3.7) * 1.6
+	local b = math.noise(x * s * 1.7, z * s * 1.7, 11.3) * 1.6
+	return math.clamp(a, 0, 1), math.clamp(-a, 0, 1), math.clamp(b - 0.2, 0, 1)
 end
 
 -- A chunk is grown only as far as its detail band needs: a chunk at the
@@ -2779,11 +2906,12 @@ local function growMore(data, upTo, topY)
 		h *= 1 + CFG.LushHeight * lush
 		w *= 1 + CFG.LushWidth * lush
 		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+		local dry, fresh, cool = toneAt(x, z)
 		local kind = "Grass"
 		if sprigs then
 			local T, C = CFG.Sprigs.Tall, CFG.Sprigs.Clover
 			local other = nil
-			if lush > T.Above and kindRoll < T.Share and #sprigKinds.Tall > 0 then
+			if (lush > T.Above and kindRoll < T.Share or kindRoll < dry * CFG.Tones.DryTall) and #sprigKinds.Tall > 0 then
 				kind, other = "Tall", T
 			elseif lush < C.Below and kindRoll < C.Share and #sprigKinds.Clover > 0 then
 				kind, other = "Clover", C
@@ -2801,6 +2929,10 @@ local function growMore(data, upTo, topY)
 			data.n = n
 			-- blades a little lighter and yellower than the ground, varied
 			local c = ground:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)
+			local toneK = CFG.Tones.Strength
+			if dry > 0 then c = c:Lerp(TONE_DRY, dry * toneK) end
+			if fresh > 0 then c = c:Lerp(TONE_FRESH, fresh * toneK) end
+			if cool > 0 then c = c:Lerp(TONE_COOL, cool * toneK * 0.8) end
 			c = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
 			if kind == "Tall" then
 				c = c:Lerp(TONED_STRAW, CFG.Sprigs.Tall.Straw) -- ripening seed heads
@@ -3096,6 +3228,7 @@ end
 --   ch.fixAt  next blade to re-detail
 local busy = {} -- keys of chunks with work left, nearest to the lead point first
 local leadX, leadZ = 0, 0 -- the point chunks are ranked from (where you will be in PlanLead seconds)
+local fastShare = 0 -- 0 at a walk, 1 at CFG.Fast.Full studs/s and over
 local workParts, workCFrames = {}, {}
 
 local function workChunk(k, ch, stopAt)
@@ -3478,7 +3611,8 @@ local function plan(here, now, ws, wx, wz, full, lead)
 	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
 	-- growing, showing and re-detailing chunks stops at the frame's budget;
 	-- what is left waits for the next frame (the plan stays pending)
-	local stopAt = os.clock() + CFG.PlanBudgetMs / 1000
+	local budget = CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare
+	local stopAt = os.clock() + budget / 1000
 	local pending = false
 	-- the wanted set is worked out when you cross a chunk edge or the interval
 	-- is up; frames in between only carry on down the same list
@@ -3654,7 +3788,9 @@ local function step(dt)
 		end
 	end
 	lastCentre = here
-	local lead = here + leadVel * CFG.PlanLead
+	local F = CFG.Fast
+	fastShare = math.clamp((leadVel.Magnitude - F.From) / (F.Full - F.From), 0, 1)
+	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
 	local size = CFG.ChunkSize
 	local ws, wx, wz = windVector()
 
@@ -3712,8 +3848,10 @@ local function step(dt)
 		viewCos = math.cos(math.min(halfH + CFG.ViewMargin * RAD, math.pi))
 	end
 	local nearRange = Q.Anim * CFG.NearShare
-	local farRate = CFG.FarRate
-	local midRate = CFG.MidRate
+	-- at a gallop the mid and far sway slows down: that time goes to growing the grass ahead
+	local slow = 1 + (CFG.Fast.AnimSlow - 1) * fastShare
+	local farRate = math.floor(CFG.FarRate * slow + 0.5)
+	local midRate = math.floor(CFG.MidRate * slow + 0.5)
 	local still = CFG.StillAngle
 	local n = 0
 	local blades = 0
@@ -4275,7 +4413,9 @@ require(ReplicatedStorage:WaitForChild("GrassReactions")).start()
 put('ServerScriptService', 'MagicService', 'ModuleScript', [=[
 --!strict
 -- Purpose: server authority for spells: validates cast requests, runs cast time, cooldown and interruption, applies the result.
--- Dependencies: ReplicatedStorage.SpellData; ServerScriptService.LimbService (optional, for limb healing).
+-- Dependencies: ReplicatedStorage.SpellData; ServerScriptService.LimbService (optional, for limb healing);
+--   ServerScriptService.SpellService (optional, the skills system: mana cost, heal x SkillSpellEffect, Magic XP,
+--   the ally you face as target). Mend is this one spell whichever key or system starts it.
 -- Public: start(), cast(character, spellId, target?) -> (ok, reason), cancel(character), isCasting(character).
 --   Remotes (ReplicatedStorage.MagicRemotes): Cast (client -> server: spellId, target?), Fx (server -> nearby clients).
 --   Attributes: character "Casting" = spell id while casting, "CastMoveMul"; player "CD_<spell>" = server time it is ready.
@@ -4317,6 +4457,19 @@ local function limbs(): any
 		limbService = ok and result or false
 	end
 	return limbService
+end
+
+local skillSpells: any = nil
+-- The skills system's side of a spell (mana, Magic XP), or false where it is not installed.
+local function skills(): any
+	if skillSpells == nil then
+		local module = ServerScriptService:FindFirstChild("SpellService")
+		local ok, result = pcall(function()
+			return module and (require :: any)(module)
+		end)
+		skillSpells = ok and type(result) == "table" and result.magicCheck and result or false
+	end
+	return skillSpells
 end
 
 local function humanoidOf(character: Model?): Humanoid?
@@ -4415,7 +4568,14 @@ local function finish(character: Model, token: number)
 		sendFx("Cancel", character, spell)
 		return
 	end
-	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + spell.Heal)
+	local player = Players:GetPlayerFromCharacter(character)
+	local skill = skills()
+	if player and skill then
+		-- mana is paid as the spell lands, and the heal goes through the skills system for its XP and bonus
+		skill.magicLanded(player, spell.id, target, spell.Heal)
+	else
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + spell.Heal)
+	end
 	local mask = healLimbs(target, spell.LimbHeal)
 	setCooldown(character, spell, spell.Cooldown)
 	sendFx("Release", character, spell, target, mask)
@@ -4445,6 +4605,12 @@ function Magic.cast(character: Model, spellId: string, target: Model?): (boolean
 	if state ~= nil and state ~= "idle" then return false, "Busy." end
 	local list = readyAt[character]
 	if list and (list[spellId] or 0) > os.clock() then return false, "Not ready." end
+	local player = Players:GetPlayerFromCharacter(character)
+	local skill = skills()
+	if player and skill then
+		local ok, why = skill.magicCheck(player, spellId)
+		if not ok then return false, why end
+	end
 
 	local aim = target or character
 	if aim ~= character then
@@ -4491,6 +4657,8 @@ local function onCastRequest(player: Player, spellId: unknown, target: unknown)
 		if not target:IsDescendantOf(workspace) then return end
 		aim = target
 	end
+	local skill = skills()
+	if not aim and skill then aim = skill.allyAhead(player, spellId) end
 	Magic.cast(character, spellId, aim)
 end
 
@@ -4544,6 +4712,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 
 local player = Players.LocalPlayer :: Player
 local castRemote = ReplicatedStorage:WaitForChild(SpellData.Net.Folder):WaitForChild("Cast") :: RemoteEvent
@@ -4558,6 +4727,8 @@ local function ready(spellId: string): boolean
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or humanoid.Health <= 0 then return false end
 	if character:GetAttribute("Casting") ~= nil then return false end
+	-- a menu or a minigame has the keys (the rhythm game plays on Z / X)
+	if UI.anyOverlay() or player:GetAttribute("CharacterName") == nil then return false end
 	local readyAt = player:GetAttribute("CD_" .. spellId)
 	if typeof(readyAt) == "number" and readyAt > workspace:GetServerTimeNow() then return false end
 	return os.clock() - lastSent >= SpellData.Net.MinGap

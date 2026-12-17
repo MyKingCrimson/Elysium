@@ -32,6 +32,7 @@ local function lerp(a, b, t) return a + (b - a) * t end
 local function approach(cur, target, rate, dt) return cur + (target - cur) * (1 - math.exp(-rate * dt)) end
 local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 local TAU = math.pi * 2
+local function wrapDeg(a) return (a + 180) % 360 - 180 end
 
 ---------------------------------------------------------------------------
 -- CARRY POSES: the upper body while travelling with a weapon out of guard.
@@ -168,15 +169,40 @@ DASH.charge = function(pose, t, f, s, w)
 	add(pose, "LK", -50 - 20 * math.max(0, drive), 0, 0, w)
 	return 0.35 * w, false
 end
+-- DEX sideways: a low side-hop. The far leg drives, the near leg reaches out and
+-- takes the landing, the hips lead and the chest stays square to the target, so
+-- the head (stabilised below) keeps its aim. The upper body stays with the combat layer.
+local function sidestep(pose, t, s, rArm, lArm)
+	local sg = s > 0 and 1 or -1
+	local lead, trail = s > 0 and "R" or "L", s > 0 and "L" or "R"
+	local e = envelope(t, 0.12, 0.35)
+	local push = envelope(t / 0.45, 0.35, 0.55)
+	local reach = math.sin(math.clamp((t - 0.08) / 0.6, 0, 1) * math.pi)
+	local settle = envelope((t - 0.5) / 0.5, 0.3, 0.6)
+	add(pose, "R", -10, 0, 12 * sg, e)
+	add(pose, "W", -6, 0, -7 * sg, e)
+	add(pose, trail .. "H", 24, 0, 8 * sg, push)
+	add(pose, trail .. "K", -48, 0, 0, push)
+	add(pose, lead .. "H", 16, 0, 24 * sg, reach)
+	add(pose, lead .. "K", -26, 0, 0, reach)
+	add(pose, "RH", 22, 0, 0, settle)
+	add(pose, "LH", 22, 0, 0, settle)
+	add(pose, "RK", -40, 0, 0, settle)
+	add(pose, "LK", -40, 0, 0, settle)
+	-- the trailing arm swings out for balance (only as far as the weapon lets it)
+	add(pose, trail .. "S", 12, 0, -24 * sg, e * (s > 0 and lArm or rArm))
+	return 0.32 * e + 0.22 * settle
+end
+
 -- DEX: roll. A full turn over the shoulder in the direction of travel, tucked tight.
-DASH.roll = function(pose, t, f, s, w)
+-- Mostly sideways input gives the side-hop instead: a barrel roll reads wrong and spins the head.
+DASH.roll = function(pose, t, f, s, w, rArm, lArm)
+	if math.abs(s) > math.abs(f) then
+		return sidestep(pose, t, s, rArm or 1, lArm or 1), false
+	end
 	local turn = smooth((t - 0.06) / 0.78) * 360
 	local tuck = envelope(t, 0.18, 0.25)
-	if math.abs(s) > math.abs(f) then
-		add(pose, "R", 0, 0, (s > 0 and 1 or -1) * turn, 1)
-	else
-		add(pose, "R", (f >= 0 and -1 or 1) * turn, 0, 0, 1)
-	end
+	add(pose, "R", (f >= 0 and -1 or 1) * turn, 0, 0, 1)
 	add(pose, "W", -38, 0, 0, tuck)
 	add(pose, "N", 28, 0, 0, tuck)
 	add(pose, "RH", 104, 0, 6, tuck)
@@ -291,9 +317,10 @@ local function wallrun(pose, t, w, side)
 	local c = math.sin(t * 17)
 	local c2 = math.cos(t * 17)
 	local near, far = side > 0 and "R" or "L", side > 0 and "L" or "R"
-	add(pose, "R", -10, 0, -20 * side, w)
-	add(pose, "W", -6, 10 * side, 6 * side, w)
-	add(pose, "N", 8, -8 * side, 14 * side, w)
+	-- (+z on the root tips the head to the left: the lean away from a wall on the right is +z)
+	add(pose, "R", -10, 0, 18 * side, w)
+	add(pose, "W", -6, 10 * side, -6 * side, w)
+	add(pose, "N", 8, -8 * side, -4 * side, w)
 	add(pose, near .. "S", 24, 0, 62 * side, w)
 	add(pose, near .. "E", 22, 0, 0, w)
 	add(pose, far .. "S", -18 + 22 * c, 0, -38 * side, w)
@@ -770,9 +797,11 @@ function L.update(st, dt, root, grounded, opts)
 	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
 	local r, wst = pose.R or { 0, 0, 0 }, pose.W or { 0, 0, 0 }
+	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
+	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
 	local hs = LC.HeadStable * (1 - full)
-	local rx = full > 0 and 0 or r[1]
-	add(pose, "N", -(rx + wst[1]) * hs, -(r[2] + wst[2]) * (hs + 0.1) + headLook, -(r[3] + wst[3]) * hs * 0.85, 1)
+	local rx, ry, rz = wrapDeg(r[1]) * (1 - full), wrapDeg(r[2]), wrapDeg(r[3])
+	add(pose, "N", -(rx + wst[1]) * hs, -(ry + wst[2]) * (hs + 0.1) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
 	-- the body dips at each footfall when running, rises mid-step when walking
 	local bob = g.bob * bobMul * w

@@ -67,6 +67,9 @@ P.Config = {
 	AirDash = {
 		Charges = 1, -- per time in the air; a wall kick gives it back
 		Speed = 38, Up = 16, PoseTime = 0.35,
+		-- the dash never cuts a rise short: it keeps whichever is higher, your upward speed or Up,
+		-- then holds you level (no falling) for Hold seconds, so it adds air time instead of ending it
+		Hold = 0.3,
 	},
 	Slide = {
 		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
@@ -124,6 +127,14 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 --       swings or reels the body); false gives it back
 P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
 
+-- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
+-- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
+function P.padSlides(root, humanoid)
+	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	local v = root.AssemblyLinearVelocity
+	return Vector3.new(v.X, 0, v.Z).Magnitude >= P.Config.MinSpeed
+end
+
 return P
 ]==========])
 put(RS, "ModuleScript", "Locomotion", [==========[
@@ -161,6 +172,7 @@ local function lerp(a, b, t) return a + (b - a) * t end
 local function approach(cur, target, rate, dt) return cur + (target - cur) * (1 - math.exp(-rate * dt)) end
 local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 local TAU = math.pi * 2
+local function wrapDeg(a) return (a + 180) % 360 - 180 end
 
 ---------------------------------------------------------------------------
 -- CARRY POSES: the upper body while travelling with a weapon out of guard.
@@ -297,15 +309,40 @@ DASH.charge = function(pose, t, f, s, w)
 	add(pose, "LK", -50 - 20 * math.max(0, drive), 0, 0, w)
 	return 0.35 * w, false
 end
+-- DEX sideways: a low side-hop. The far leg drives, the near leg reaches out and
+-- takes the landing, the hips lead and the chest stays square to the target, so
+-- the head (stabilised below) keeps its aim. The upper body stays with the combat layer.
+local function sidestep(pose, t, s, rArm, lArm)
+	local sg = s > 0 and 1 or -1
+	local lead, trail = s > 0 and "R" or "L", s > 0 and "L" or "R"
+	local e = envelope(t, 0.12, 0.35)
+	local push = envelope(t / 0.45, 0.35, 0.55)
+	local reach = math.sin(math.clamp((t - 0.08) / 0.6, 0, 1) * math.pi)
+	local settle = envelope((t - 0.5) / 0.5, 0.3, 0.6)
+	add(pose, "R", -10, 0, 12 * sg, e)
+	add(pose, "W", -6, 0, -7 * sg, e)
+	add(pose, trail .. "H", 24, 0, 8 * sg, push)
+	add(pose, trail .. "K", -48, 0, 0, push)
+	add(pose, lead .. "H", 16, 0, 24 * sg, reach)
+	add(pose, lead .. "K", -26, 0, 0, reach)
+	add(pose, "RH", 22, 0, 0, settle)
+	add(pose, "LH", 22, 0, 0, settle)
+	add(pose, "RK", -40, 0, 0, settle)
+	add(pose, "LK", -40, 0, 0, settle)
+	-- the trailing arm swings out for balance (only as far as the weapon lets it)
+	add(pose, trail .. "S", 12, 0, -24 * sg, e * (s > 0 and lArm or rArm))
+	return 0.32 * e + 0.22 * settle
+end
+
 -- DEX: roll. A full turn over the shoulder in the direction of travel, tucked tight.
-DASH.roll = function(pose, t, f, s, w)
+-- Mostly sideways input gives the side-hop instead: a barrel roll reads wrong and spins the head.
+DASH.roll = function(pose, t, f, s, w, rArm, lArm)
+	if math.abs(s) > math.abs(f) then
+		return sidestep(pose, t, s, rArm or 1, lArm or 1), false
+	end
 	local turn = smooth((t - 0.06) / 0.78) * 360
 	local tuck = envelope(t, 0.18, 0.25)
-	if math.abs(s) > math.abs(f) then
-		add(pose, "R", 0, 0, (s > 0 and 1 or -1) * turn, 1)
-	else
-		add(pose, "R", (f >= 0 and -1 or 1) * turn, 0, 0, 1)
-	end
+	add(pose, "R", (f >= 0 and -1 or 1) * turn, 0, 0, 1)
 	add(pose, "W", -38, 0, 0, tuck)
 	add(pose, "N", 28, 0, 0, tuck)
 	add(pose, "RH", 104, 0, 6, tuck)
@@ -420,9 +457,10 @@ local function wallrun(pose, t, w, side)
 	local c = math.sin(t * 17)
 	local c2 = math.cos(t * 17)
 	local near, far = side > 0 and "R" or "L", side > 0 and "L" or "R"
-	add(pose, "R", -10, 0, -20 * side, w)
-	add(pose, "W", -6, 10 * side, 6 * side, w)
-	add(pose, "N", 8, -8 * side, 14 * side, w)
+	-- (+z on the root tips the head to the left: the lean away from a wall on the right is +z)
+	add(pose, "R", -10, 0, 18 * side, w)
+	add(pose, "W", -6, 10 * side, -6 * side, w)
+	add(pose, "N", 8, -8 * side, -4 * side, w)
 	add(pose, near .. "S", 24, 0, 62 * side, w)
 	add(pose, near .. "E", 22, 0, 0, w)
 	add(pose, far .. "S", -18 + 22 * c, 0, -38 * side, w)
@@ -899,9 +937,11 @@ function L.update(st, dt, root, grounded, opts)
 	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
 	local r, wst = pose.R or { 0, 0, 0 }, pose.W or { 0, 0, 0 }
+	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
+	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
 	local hs = LC.HeadStable * (1 - full)
-	local rx = full > 0 and 0 or r[1]
-	add(pose, "N", -(rx + wst[1]) * hs, -(r[2] + wst[2]) * (hs + 0.1) + headLook, -(r[3] + wst[3]) * hs * 0.85, 1)
+	local rx, ry, rz = wrapDeg(r[1]) * (1 - full), wrapDeg(r[2]), wrapDeg(r[3])
+	add(pose, "N", -(rx + wst[1]) * hs, -(ry + wst[2]) * (hs + 0.1) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
 	-- the body dips at each footfall when running, rises mid-step when walking
 	local bob = g.bob * bobMul * w
@@ -1049,6 +1089,7 @@ local carry = 0 -- flat speed above walking speed, kept while you keep moving
 local carryDir = Vector3.zero
 local airTime, wasGrounded, lastVy = 0, true, 0
 local airDashes = 0
+local dashHoldUntil = 0 -- clock time until which an air dash holds you level
 local climbed = false -- one climb per time off the ground, until a kick-off
 local lastWall, lastWallAt, lastNormal = nil, 0, Vector3.zero
 local wall = nil -- { normal, tangent, side, part }
@@ -1233,11 +1274,12 @@ LOCAL.launch = function(velocity, pose, seconds)
 	if not (root and hum) or typeof(velocity) ~= "Vector3" then return end
 	if pose ~= nil and not PARKOUR.States[pose] then pose = nil end
 	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
-	airDashes, climbed = 0, false
+	airDashes, climbed, dashHoldUntil = 0, false, 0
 end
 LOCAL.hold = function(on)
 	held = on == true
 	if held and root and hum then
+		dashHoldUntil = 0
 		leave(false)
 		clearShown()
 		carry = 0
@@ -1329,12 +1371,16 @@ local function tryWalls()
 				local tangent = n:Cross(UP)
 				if tangent:Dot(dir) < 0 then tangent = -tangent end
 				if tangent:Dot(dir) >= CFG.WallRun.Along and tangent:Dot(move) > 0.2 then
+					-- the body turns to run along the wall, so the side is taken from the run's
+					-- direction, not from where the body faced when the wall was found
+					-- (locked on or backing past a wall, the body's right can be the wall's left)
+					local wallSide = if (-n):Dot(tangent:Cross(UP)) > 0 then 1 else -1
 					leave(false)
 					state, t0 = "wallrun", clock()
-					wall = { normal = n, tangent = tangent, side = side, part = hit.Instance, speed = math.clamp(speed, CFG.WallRun.Speed, CFG.MaxSpeed) }
+					wall = { normal = n, tangent = tangent, side = wallSide, part = hit.Instance, speed = math.clamp(speed, CFG.WallRun.Speed, CFG.MaxSpeed) }
 					vy = math.max(CFG.WallRun.Lift, math.min(vel.Y, CFG.WallRun.Lift * 2))
 					holdRotation(true)
-					show(side > 0 and "wallrunR" or "wallrunL")
+					show(wallSide > 0 and "wallrunR" or "wallrunL")
 					return true
 				end
 			end
@@ -1384,7 +1430,9 @@ local function onJump()
 		if dir.Magnitude == 0 then dir = unit(flat(root.CFrame.LookVector)) end
 		local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, A.Speed)
 		ring(root.Position, -dir)
-		launch(dir * speed + UP * A.Up, "airdash", A.PoseTime)
+		local rise = math.max(root.AssemblyLinearVelocity.Y, A.Up)
+		launch(dir * speed + UP * rise, "airdash", A.PoseTime)
+		dashHoldUntil = clock() + A.Hold
 	end
 end
 
@@ -1398,6 +1446,7 @@ end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if input.KeyCode == CFG.Slide.Key or input.KeyCode == CFG.Slide.Pad then
+		if input.KeyCode ~= CFG.Slide.Key and not PARKOUR.padSlides(root, hum) then return end -- the pad button dodges instead
 		slideHeld = true
 		if not (root and hum) then return end
 		if not startSlide() and not grounded() then slideWanted = clock() end
@@ -1527,8 +1576,14 @@ local function stepFree(dt, now)
 			slideWanted = 0
 		end
 		airTime, airDashes, climbed = 0, 0, false
+		dashHoldUntil = 0
 	else
 		airTime += dt
+		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
+			-- air dash: hold height while it lasts
+			vel = Vector3.new(vel.X, 0, vel.Z)
+			root.AssemblyLinearVelocity = vel
+		end
 		lastVy = vel.Y
 	end
 	wasGrounded = isGrounded

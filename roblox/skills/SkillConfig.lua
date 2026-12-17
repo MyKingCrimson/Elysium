@@ -155,10 +155,13 @@ K.Spells = {
 		cost = 20, cooldown = 1.2, damage = 18, range = 60, cone = 0.85, poise = 8, -- (proposed)
 		desc = "A spitting coal thrown from the palm. Fire: an overkill can scorch a hide.",
 	},
+	-- Mend is ONE spell: ReplicatedStorage.SpellData.Spells.Mend, run by MagicService (cast time, the pulse,
+	-- closing wounds and setting broken limbs). Its key is SpellData.Input.Mend. Here: only its mana cost and
+	-- the Magic skill's share (heal x SkillSpellEffect, XP for healing hostile wounds, flat cast XP).
 	Mend = {
-		name = "Mend", key = "X", kind = "heal", tag = { MAG = 100 },
-		cost = 25, cooldown = 4, heal = 25, range = 30, -- heals the caster, or the ally you face within range (proposed)
-		desc = "Closes cuts and knits bruises. Heals you, or the ally in front of you.",
+		name = "Mend", key = "X", kind = "heal", via = "Magic", tag = { MAG = 100 },
+		cost = 25, range = 28, -- range: the ally you face within it is mended, else yourself (proposed)
+		desc = "Closes wounds and sets broken limbs, with a pulse of light. Mends you, or the ally in front of you.",
 	},
 	Aegis = {
 		name = "Aegis", key = "V", kind = "shield", tag = { MAG = 100 },
@@ -166,6 +169,16 @@ K.Spells = {
 		desc = "A pane of hard air that takes blows meant for you.",
 	},
 }
+-- spells run by MagicService take their cooldown (shown on the HUD and in the Skills window) from its data
+for id, sp in pairs(K.Spells) do
+	if type(sp) == "table" and sp.via == "Magic" then
+		local ok, data = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("SpellData", 5))
+		end)
+		local magic = ok and data and data.Spells and data.Spells[id]
+		sp.cooldown = magic and magic.Cooldown or 12
+	end
+end
 K.SpellXP = {
 	CastShare = 0.05, -- every successful cast: 5 % of the spell's base cost as flat XP (proposed)
 	CastCooldown = 10, -- s per spell: flat cast XP is given at most this often (proposed)
