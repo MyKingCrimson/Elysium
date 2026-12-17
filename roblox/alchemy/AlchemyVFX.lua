@@ -408,9 +408,9 @@ KINDS.Pact = function(h, ctx)
 		emitter(h, slot, ring, {
 			Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
 			ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
-			Rate = ({ 2, 2.5, 4 })[slot], Lifetime = NumberRange.new(2.2, 2.6), Speed = NumberRange.new(0.05, 0.15),
+			Rate = ({ 1.2, 1.5, 2.2 })[slot], Lifetime = NumberRange.new(2.2, 2.6), Speed = NumberRange.new(0.05, 0.15),
 			Acceleration = Vector3.new(0, -1.1, 0), Drag = 0.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60),
-			Size = seq(0.1, 0.07), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+			Size = seq(0.2, 0.14), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 1) }),
 			Color = ColorSequence.new(C.Fog:Lerp(C.Abyss, 0.3)), -- dark flakes read on light grass
 			Texture = CFG.Tex.Smoke, LightEmission = 0, LightInfluence = 1,
 		})
