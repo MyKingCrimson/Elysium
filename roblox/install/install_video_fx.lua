@@ -307,7 +307,7 @@ local function emitWind(s: Sampling)
 	local centre = Vector3.zero
 	for _, p in roots do centre += p end
 	centre /= #roots
-	local width = lerp(WIND.Width[1], WIND.Width[2], strength) * (if thrust then 0.5 else 1)
+	local width = lerp(WIND.Width[1], WIND.Width[2], strength)
 	local travel = lerp(WIND.Travel[1], WIND.Travel[2], strength)
 	local grow = lerp(WIND.Grow[1], WIND.Grow[2], strength)
 	local seconds = lerp(WIND.Seconds[1], WIND.Seconds[2], strength)
