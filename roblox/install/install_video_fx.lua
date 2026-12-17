@@ -83,7 +83,7 @@ local StrikeData = {
 		Linger = { 0.18, 0.3 }, -- seconds it stays after the blade stops, light to heavy
 		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
 		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
-		WidthAxis = "Z", -- the attachment axis a Beam's width runs along (FaceCamera off); "Y" if the band shows edge-on
+		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)
 		Textures = { Body = 0, Rim = 0 }, -- optional ink grain across the band (0 = flat colour)
 		Pool = 8, -- ribbons kept ready
 	},
