@@ -264,16 +264,20 @@ local function removeTagged(inst)
 	taggedAt[inst] = nil
 end
 
-local function isTreeModel(inst)
-	return CollectionService:HasTag(inst, CFG.TreeTag) or (inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")
+-- Where a tree model stands, or nil while none of its parts has streamed in. A streamed-out model is
+-- still in the tree with no parts, and its pivot then reads near the world origin (measured Dec 17:
+-- the index put a forest on the open field at 0, 0), so only parts the client holds are trusted.
+local function treeSpot(model)
+	local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	return part and part.Position
 end
 
 local function visit(inst)
 	if seen[inst] or not inst.Parent then return end
 	seen[inst] = true
-	if inst:IsA("Model") and isTreeModel(inst) then
-		local ok, pivot = pcall(inst.GetPivot, inst)
-		if ok then addTree(pivot.Position, 1) end
+	if inst:IsA("Model") and (CollectionService:HasTag(inst, CFG.TreeTag) or (inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")) then
+		local pos = treeSpot(inst)
+		if pos then addTree(pos, 1) end
 	elseif inst:IsA("BasePart") then
 		addTree(inst.Position, 0.35) -- a loose part of a tree (trunk, crown): a few make one tree
 	elseif inst:IsA("Folder") or inst:IsA("Model") then
