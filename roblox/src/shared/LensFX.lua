@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: faint lens flares for the two suns and a slow eye adaptation (too bright on leaving the dark, too dark on entering it). Client only.
--- Dependencies: ReplicatedStorage.SkySystem (directions, cloudLook), ElysiumTheme (sun colours).
+-- Dependencies: ReplicatedStorage.SkySystem (directions, cloudLook, visibility), ElysiumTheme (sun colours).
 -- Public: LensFX.start(), .stop(), .setQuality(level), .stats().
 
 local Lighting = game:GetService("Lighting")
@@ -23,7 +23,7 @@ local CFG = {
 	Cell = { glow = { 0, 0 }, ring = { 1, 0 }, hex = { 0, 1 }, streak = { 1, 1 } },
 	DisplayOrder = -5, -- under the HUD and every menu
 	Tick = 0.1, -- seconds between sight rays (one ray per tick)
-	SunRay = 3000, -- studs a sun's sight ray reaches
+	SunRay = 16000, -- studs a sun's sight ray reaches, when SkySystem cannot say (matches its Occlusion.Distance)
 	Horizon = { -0.04, 0.10 }, -- a sun's height (y of its direction) where its flare starts and is full
 	Facing = { 0.55, 0.9 }, -- how squarely the camera must look at a sun (dot product) for nothing and for all
 	CloudDim = 0.75, -- share of the flare a full cloud cover takes away
@@ -155,6 +155,13 @@ local function hide(sun: Sun)
 	end
 end
 
+-- How much of a sun the sky's own measure finds open (the same cut at the skyline the
+-- discs get), or nil when it has none (off screen, or an older SkySystem).
+local function sharedSight(key: string): number?
+	local visibility: any = Sky.visibility
+	return if visibility then visibility(key) else nil
+end
+
 -- One sight ray per tick: the suns in turn, then the looks at the sky for the eye.
 local function look(camera: Camera, directions: { [string]: Vector3 })
 	local character = player.Character
@@ -168,7 +175,8 @@ local function look(camera: Camera, directions: { [string]: Vector3 })
 	if turn <= flareTurns then
 		local sun = suns[turn]
 		local direction = directions[sun.key]
-		sun.seen = if direction and not workspace:Raycast(from, direction * CFG.SunRay, rayParams) then 1 else 0
+		sun.seen = sharedSight(sun.key)
+			or if direction and not workspace:Raycast(from, direction * CFG.SunRay, rayParams) then 1 else 0
 	else
 		local index = turn - flareTurns
 		openSky[index] = if workspace:Raycast(from, CFG.Eye.Looks[index] * CFG.Eye.SkyRay, rayParams) then 0 else 1
@@ -248,6 +256,7 @@ local function step(dt: number)
 	local dim = 1 - CFG.CloudDim * math.clamp(cover or 0, 0, 1)
 	local any = false
 	for _, sun in suns do
+		sun.seen = sharedSight(sun.key) or sun.seen
 		drawSun(sun, camera, directions[sun.key], dt, dim)
 		if sun.shown > 0.01 then any = true end
 	end

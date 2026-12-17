@@ -85,7 +85,8 @@ Status (Dec 14): installed and saved in the playtest place (4 meshes imported, c
 
 - Owner: `roblox/src/shared/SkySystem.lua`, in the place `ReplicatedStorage.SkySystem`. Client only, started by `WorldClient`.
 - Every colour comes from `Theme.Sky` (palette by hour, night, suns, moon, fog, rain, lightning, clouds, skybox ids, what each season changes). Change the look there, not in the module.
-- API: `Sky.start()`, `Sky.stop()`, `Sky.flash(strength)` (lightning), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps every star and drops the figure lines).
+- API: `Sky.start()`, `Sky.stop()`, `Sky.flash(strength)` (lightning), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps every star and drops the figure lines; it also sets the skyline rays), `Sky.visibility(key)` ("red", "blue", "moon": open share of that disc after the world and cloud cards in front, or nil off screen; LensFX uses it), `Sky.setCloudCover(test)` (CloudCards hands over its cover test).
+- What hides the sky (`CFG.Occlusion`): the discs are screen-space, so rays decide what is in front. Each disc's hard part (red giant core + inner glow, blue dwarf core, moon + gilt rim) sits in vertical strips (`Strips` per body) cut at the skyline found by rays: a quick 9-ray check, and rays down each strip plus halving steps only when the disc is partly hidden; one disc is measured per frame, when the camera moved, the disc moved or `MaxAge` passed. The wide glow fades with the open share. Rays reach `Distance` (16000 studs) and cross see-through parts (`SeeThrough`). Shooting stars start only where their whole path is open sky and fade out behind anything that comes in front; stars use the same check. Cloud cards in front dim discs, stars and shooting stars (`CloudHide`). Limit: what is not streamed in on the client (far land under StreamingEnabled) cannot hide the sky; the painted skybox's own clouds cannot either (the weather dims the discs instead).
 - Contract: a place with its own light set puts `Lighting:SetAttribute("SkyOverride", true)` on the client; the module then leaves Lighting alone.
 - Constellations: static data in `roblox/src/shared/ConstellationData.lua` (`ReplicatedStorage.ConstellationData`): name, the god it belongs to, season, stars, lines. Other systems (a star chart, a quest) read the same table.
 - Night motion: stars twinkle (off at quality 0), shooting stars come from a pool of 3 streaks (`CFG.Meteors`; a shower on the first night of each season). Looking up thins haze and density (`CFG.LookUp`), so fog stays on the land.
@@ -100,7 +101,7 @@ Status (Dec 14): installed and saved in the playtest place (4 meshes imported, c
 
 - Owner: `roblox/src/shared/CloudCards.lua`, in the place `ReplicatedStorage.CloudCards`. Client only, started by `WorldClient` after SkySystem.
 - Flat painted cards (SurfaceGui on an anchored part, no collision, no shadow) in two layers that stay round the camera, drift with `WindField` and wrap. Each cloud is a formation (`CFG.Formation`): one large card on its own grid square with 2 to 3 smaller, fainter cards beside, above and below it; level 0 shows the large cards alone. Count follows the weather's cover and `QualityService` (level 0 keeps 40%). Tint is the sky's `Cloud` colour.
-- API: `CloudCards.start(Sky)`, `CloudCards.stop()`, config in `CloudCards.CFG` (layers, drift, shares, fade).
+- API: `CloudCards.start(Sky)`, `CloudCards.stop()`, `CloudCards.cover(origin, direction)` (0..1, how much the cards cover the sky that way; each card's painted cloud taken as a soft oval, `CFG.Cover`; given to SkySystem on start), config in `CloudCards.CFG` (layers, drift, shares, fade, cover).
 - Images: `Theme.Sky.CloudCards.Images`, painted by `roblox/tools/paint_cloud_cards.py`, ids in `roblox/tools/cloud_card_ids.json`, written into the theme by `sky_theme_block.py`.
 
 ## Combat and animation
@@ -258,7 +259,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 | --- | --- | --- | --- | --- |
 | Lens effects | `src/shared/LensFX.lua` (client), started by `LensClient` | `start()`, `stop()`, `setQuality(level)`, `stats()` | none | `CFG` at the top: `Strength` (one number for how loud the flares are), `Sheet`, `Ghosts` by quality, `Eye` |
 
-- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
+- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, hidden by the same skyline measure as the discs (`SkySystem.visibility`, own ray as fallback), dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
 - Eye adaptation has its own `ColorCorrectionEffect` in Lighting (`EyeAdaptation`); `Lighting.ExposureCompensation` stays SkySystem's. Its light level is a guess from open sky above the camera and the suns' height, not from the picture.
 - Cost: one ray every `CFG.Tick` (0.1 s) in turn for sun sight and sky looks; label positions are written per frame only while a flare shows. Quality 0: no flares, no adaptation, no rays.
 - Shapes: `tools/lensflare/sheet.py` draws the 2 x 2 sheet; upload it and set `CFG.Sheet`. While it is 0, plain round frames stand in.

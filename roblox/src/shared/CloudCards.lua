@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
 -- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil).
--- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.CFG.
+-- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +50,14 @@ local CFG = {
 	ColourSpeed = 0.4, -- per second: how fast the cards take a new sky's cloud colour
 	VeilHide = 1, -- how far the sky-change veil hides the cards (they change colour under it)
 	MaxDistance = 6000, -- studs a card's gui is drawn from
+	-- How a card hides the suns, moon and stars behind it (SkySystem asks through CloudCards.cover):
+	-- the painted cloud is taken as an oval in the card, solid in the middle and soft at the rim.
+	Cover = {
+		Solid = 0.45, -- share of the oval, from its middle, where the painted cloud is at full strength
+		Edge = 0.95, -- share of the oval where it has thinned to nothing
+		Density = 0.8, -- how opaque the painted cloud is at its heart, at full card opacity
+		MinAlpha = 0.02, -- cards fainter than this are skipped
+	},
 }
 
 local CloudCards = { CFG = CFG }
@@ -209,6 +217,35 @@ local function step(dt: number)
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- How much of the sky in this direction the cards cover, 0..1 (several cards stack).
+function CloudCards.cover(origin: Vector3, direction: Vector3): number
+	local C = CFG.Cover
+	local clear = 1
+	for i, card in ipairs(cards) do
+		local alpha = 1 - card.image.ImageTransparency
+		local frame = frames[i]
+		if frame and alpha > C.MinAlpha then
+			local normal = frame.LookVector -- the card faces the camera
+			local into = direction:Dot(normal)
+			if into < -1e-4 then
+				local rel = frame.Position - origin
+				local along = rel:Dot(normal) / into
+				if along > 0 then
+					local hit = direction * along - rel
+					local size = card.part.Size
+					local u = hit:Dot(frame.RightVector) / (size.X / 2)
+					local v = hit:Dot(frame.UpVector) / (size.Y / 2)
+					local r = math.sqrt(u * u + v * v)
+					if r < C.Edge then
+						clear *= 1 - alpha * C.Density * (1 - smooth(C.Solid, C.Edge, r))
+					end
+				end
+			end
+		end
+	end
+	return 1 - clear
+end
+
 function CloudCards.start(skySystem: any)
 	if started then return end
 	started = true
@@ -218,6 +255,7 @@ function CloudCards.start(skySystem: any)
 		quality = level
 	end)
 	build()
+	if sky.setCloudCover then sky.setCloudCover(CloudCards.cover) end
 	RunService:BindToRenderStep(CFG.StepName, Enum.RenderPriority.Camera.Value + 3, step)
 end
 
@@ -225,6 +263,7 @@ function CloudCards.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep(CFG.StepName)
+	if sky and sky.setCloudCover then sky.setCloudCover(nil) end
 	if qualityConn then qualityConn:Disconnect() end
 	qualityConn = nil
 	if folder then folder:Destroy() end
