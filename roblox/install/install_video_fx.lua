@@ -26,7 +26,7 @@ local StrikeData = {
 	-- Uploaded images (asset ids, uploaded Dec 17 2026; mesh textures: ink_stroke 104553597242422, thrust_wind 103412086044643; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
 	-- Painted by roblox/models/strikefx/strike_assets.py (out/ folder, file name in brackets).
 	Assets = {
-		InkTrail = 85716468100753, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, use [ink_trail_v.png] = 97744985805991
+		InkTrail = 104553597242422, -- [ink_stroke.png] the ink stroke drawn along the blade by its own swing trail, head on the newest end (user Dec 17: ink_trail.png 85716468100753 ran backwards)
 		Starburst = 131442840036595, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
 		Core = 79169740348869, -- [starburst_0.png] the one hard core frame
 		Spark = 107653231548236, -- [spark_leaf.png]
@@ -61,7 +61,7 @@ local StrikeData = {
 		Out = 1.06, -- radius share: the crescent sits just outside the tip's path (the air pushed, not the blade)
 		Scale = { 1, 1.12 }, -- light to heavy
 		Alpha = { 0.12, 0 }, -- starting transparency; the texture carries its own two values
-		Flip = false, -- true if the stroke's head shows at the wrong end in Play
+		Flip = true, -- mirrors the mesh: the head (thick end) sits where the blade ended (user Dec 17: it showed at the start)
 		ThrustWidth = { 2, 3.4 }, -- thrust strands' width scale, light to heavy
 		ThrustLength = 1.3, -- thrust gust length as a share of the blade's straight travel
 		Pool = 12,
