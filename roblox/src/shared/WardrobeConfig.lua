@@ -20,5 +20,7 @@ return {
 	RepairShare = 0.5,
 	RepairFallback = { { "Comp_ClothWrap", 2 } }, -- for a piece with no recipe (old starter items)
 	SyncStep = 5, -- the client hears of wear every this many points, and at once when it breaks
+	-- The client's own "Wardrobe" prompt, made beside each station prompt (U and Y are free near stations)
+	Prompt = { ActionText = "Wardrobe", KeyboardKeyCode = Enum.KeyCode.U, GamepadKeyCode = Enum.KeyCode.ButtonY, UIOffset = Vector2.new(0, 76) },
 	Remote = "EquipmentRemote", -- actions WardrobeWear / WardrobeRepair ride the equipment remote
 }

@@ -87,11 +87,20 @@ function Wardrobe.unpack(c: Char, raw: any)
 	Wardrobe.migrate(c)
 end
 
--- What the client shows: the worn piece first (index 0), then the wardrobe.
-function Wardrobe.list(c: Char): { worn: Piece?, owned: { Piece }, max: number }
+-- What the client shows: the worn piece (index 0), then the wardrobe, each with what mending it costs.
+function Wardrobe.list(c: Char): { worn: any, owned: { any }, max: number }
 	local list = ensure(c)
 	local worn = c.equipment and c.equipment[CFG.Slot]
-	return { worn = worn and { id = worn.id, dur = worn.dur } or nil, owned = list, max = CFG.MaxDurability }
+	local owned = {}
+	for i, p in ipairs(list) do
+		owned[i] = { id = p.id, dur = p.dur, cost = Wardrobe.repairCost(c, i) }
+	end
+	return {
+		worn = worn and { id = worn.id, dur = worn.dur or CFG.MaxDurability, cost = Wardrobe.repairCost(c, 0) } or nil,
+		owned = owned,
+		max = CFG.MaxDurability,
+		size = CFG.WardrobeSize,
+	}
 end
 
 -- Damage taken wears the worn piece. Returns "broke", "thin", "step" (crossed a sync step) or nil.
