@@ -105,6 +105,16 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Grapple', hunks = { { [=[
 				consider(tree)
 			end
 ]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.GrassSystem', hunks = { { [=[
+rayParams.IgnoreWater = true
+local started = false
+]=], [=[
+rayParams.IgnoreWater = true
+-- leaves, crowns and other walk-through decoration do not hide the ground under them (map parts became
+-- queryable on Dec 17 so the sun can be hidden by them); roofs and floors still do
+rayParams.RespectCanCollide = true
+local started = false
+]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}

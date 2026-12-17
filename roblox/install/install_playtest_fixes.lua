@@ -711,6 +711,15 @@ end
 
 ---------------------------------------------------------------------------
 ]=] }, { [=[
+rayParams.IgnoreWater = true
+local started = false
+]=], [=[
+rayParams.IgnoreWater = true
+-- leaves, crowns and other walk-through decoration do not hide the ground under them (map parts became
+-- queryable on Dec 17 so the sun can be hidden by them); roofs and floors still do
+rayParams.RespectCanCollide = true
+local started = false
+]=] }, { [=[
 local function isGreen(c)
 	-- the low-poly map paints grass in greens; roads, rock and wood are not
 	return c.G > c.R * 1.08 and c.G > c.B * 1.15 and c.G > 0.25
