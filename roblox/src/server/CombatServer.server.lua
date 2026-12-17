@@ -333,6 +333,7 @@ local function register(char, player)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+	char:GetAttributeChangedSignal("CastMoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumMagic] slowed while casting
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then
 			fighters[char] = nil
@@ -375,6 +376,7 @@ function updateSpeed(f)
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
+		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast
 		f.hum.WalkSpeed = speed
 	end
 end

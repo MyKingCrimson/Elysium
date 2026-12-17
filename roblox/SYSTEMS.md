@@ -129,8 +129,10 @@ Poses live in `Locomotion` (`opts.parkour`, `L.ParkourPoses`). Traversal poses f
 Working with other systems: the map tags parts `NoParkour` (never run, climb or vault there) or `Climbable` (a climb that does not run out) with CollectionService. Client systems that move the body (pole swing, grapple) call `Parkour.Local.hold(true)` while they own it and `Parkour.Local.launch(velocity, pose, seconds)` to release with momentum; effects read `Parkour.Local.speed`, `.state`, `.busy`. Cloth and anything else that follows the body should read the limbs (Motor6D transforms are written every frame by CombatClient) and the character attribute `Parkour`, not the humanoid's stock animations, which are not used.
 Keys: jump on a wall kicks off, jump in the air dashes, C (pad B) slides. There is no stamina system; the moves are limited by timers and one air dash per jump.
 
-Combat is not yet on shared services. Scheduler, Network, ObjectPool and
-QualityService do not exist yet. `AnimConfig.Hue` is a copy of the design tokens
+Combat is not yet on shared services. Scheduler and Network do not exist yet.
+ObjectPool exists (see "Shared utilities"). QualityService lives on the fog
+rework branch (PR 25) and in the place; until it is merged, client effects read
+the player's `Quality` attribute (0 to 3), which it mirrors. `AnimConfig.Hue` is a copy of the design tokens
 and should now be read from Theme (above).
 
 ## Fog (atmosphere thickness, fog zones, ground mist)
@@ -152,6 +154,68 @@ and should now be read from Theme (above).
 - Wind: `roblox/src/shared/WindField.lua` (`ReplicatedStorage.WindField`), client only, the one source of wind. `WindField.at(x, z)` speed at a spot, `WindField.vector(x, z)`, `WindField.direction()`, `WindField.level()`, `WindField.mean()`. Fed only by WeatherFX (`WindField.update`), which also writes `workspace.GlobalWind` from it. Grass, tree sway, rain and wind sound read it; anything new that moves in the wind should too. Config: `WindField.CFG` (lull share, gust spacing, front speed, strength through the day).
 - Client effects: `FogService` (see Fog below), `SkySystem` (suns, moon, lighting, clouds; `flash`), `WeatherFX` (rain, snow, lightning, wet ground, puddles, `WindTree` sway), `CloudCards`, started in that order by `StarterPlayerScripts.WorldClient`.
 
+## Shared utilities
+
+- ObjectPool: `roblox/src/shared/ObjectPool.lua` (`ReplicatedStorage.ObjectPool`). `ObjectPool.new(make, cap?)`, `pool:take()`, `pool:give(inst)` (unparents; destroys beyond the cap), `pool:size()`, `pool:destroy()`. The one pool for effect parts, emitters and UI rows. GrassSystem still has its own blade pool from before this existed.
+
+## Grass
+
+- Owner: `roblox/src/shared/GrassSystem.lua` (`ReplicatedStorage.GrassSystem`), client only, started by `StarterPlayerScripts.GrassClient`. Reads wind only from WindField and time only from WorldTime.
+- Look: all 3D. Sprig meshes (nine short curved blades per part, coloured like the ground) once `ReplicatedStorage.GrassSprigs` holds the MeshParts imported from `roblox/assets/grass/sprig*.obj` (made by `roblox/tools/make_grass_sprigs.py`); without them, single blades (curved two-part blades in the nearest band at Medium and High). `Grass.reloadSprigs()` re-reads the folder at run time.
+- API: `Grass.start()`, `Grass.stop()`, `Grass.setQuality("Lowest" | "Low" | "Medium" | "High")`, `Grass.impulse(position, radius, strength, seconds)` (one ring of bent grass travelling outward: spell bursts, landings, heavy hits; capped at `CFG.MaxImpulses`), `Grass.stats()`, `Grass.config()`.
+- Plant kinds: the mesh's name in `ReplicatedStorage.GrassSprigs` picks the kind. `Grass*` is the common clump, `Tall*` seed stalks (lush patches), `Clover*` low leaf (thin patches); meshes `sprig1..3.obj`, `tall1..2.obj`, `clover1..2.obj`. Shares and sizes: `CFG.Sprigs.Tall`, `CFG.Sprigs.Clover`.
+- More API: `Grass.sweep(origin, direction, length, width, strength, seconds)` lays grass along a line (capped at `CFG.MaxSweeps`); `Grass.cut(position, radius)` crops it to stubble with clippings, it regrows by itself (`CFG.Cut`); `Grass.bloom(position, radius, seconds)` opens extra flowers (`CFG.Bloom`, none at level 0). Trample trails (`CFG.Trample`) and landing rings (`CFG.Land`) need no call.
+- Fights: `roblox/src/shared/GrassReactions.lua` (`ReplicatedStorage.GrassReactions`, started by GrassClient) listens to `CombatRemote` on the client: every swing sweeps the grass after its wind-up, a heavy swing of a bladed class cuts it, a dash parts it. Config at the top (`CFG.Swing`, `CFG.Reach`, `CFG.Cuts`, `CFG.Dash`, `CFG.Range`). Mend calls `Grass.bloom` through SpellFX (`SpellData.Fx.Heal.GrassBloom`).
+- Who bends grass: every model with a Humanoid, and any part tagged `GrassPusher`. Movers push a wider wake and lay blades along their path. Ground tagged or attributed `NoGrass` grows none.
+- Quality: follows the player's `Quality` attribute (0 to 3) when set, else Roblox's graphics level. Motes are off at level 0.
+- Cost: client only (the server and the network carry nothing). Which chunks exist is re-planned every `CFG.PlanInterval` seconds or on crossing a chunk edge, not per frame. Chunks behind the camera animate every `CFG.BehindRate` frames. Pushers are tracked by events with a slow safety re-scan. Curved two-part blades only in the nearest detail band at Medium and High (`QUALITY[...].Curve`).
+- Config: `CFG` (push, spring, wake, impulses, lush patches, `Motes`) and `QUALITY` at the top of the module. Live numbers: attributes `Blades`, `StepMs`, `Quality` on `workspace.ClientGrass`.
+
+## Pole swing, grappling hook, speed lines
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Traverse data | `src/shared/TraverseData.lua` | the table | none | `Net`, `Pole`, `Grapple`, `SpeedLines` |
+| Traverse service | `src/server/TraverseService.lua`, started by `TraverseServer` | `start()`, `clear(character)`; hook `ServerStorage.SpawnTraverseCourse:Invoke(cframe)` | `ReplicatedStorage.TraverseRemotes.State` (client to server: swing, hang, perch, reel or nil, the part, the point), `.Refuse` (to that client). Character attributes `Traverse`, `TraverseAt`; tag `Traversing`; player `CD_Grapple` | `TraverseData.Net`, `.Pole.Server`, `.Grapple.Server` |
+| Local hand-over | `src/shared/TraverseLocal.lua` (client) | `take(name)`, `release(velocity?)`, `owner`, `send`, `speed()`, `quality()`, `moveInput()` | none | none |
+| Pole swing | `src/shared/PoleSwing.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.Pole` |
+| Grappling hook | `src/shared/Grapple.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.Grapple` |
+| Speed lines | `src/shared/SpeedLines.lua` (client) | `start()`, `stop()`, `stats()` | none | `TraverseData.SpeedLines` |
+
+- The moves run on the player's own client, like the parkour moves; the server never moves anyone. It checks each state (rate, combat phase, distance to the bar; for the hook: the item `GrapplingHook` through `ServerStorage.CountItem`, cooldown, range, the point lies on the part, line of sight) and publishes it.
+- With the parkour movement installed, `TraverseLocal` takes the body with `Parkour.Local.hold(true)` and gives it back with `Parkour.Local.launch(velocity)`. Without it the same code sets the root's velocity.
+- For the map: tag flat bars, beams and branches `SwingPole` (any part whose longest side lies flat; it must collide if players should stand on it). Tag rings, hooks and beam ends `GrapplePoint` to make the aim snap to them; the hook also bites any anchored part or terrain in range except parts tagged `NoParkour` (never players, mounts, creatures or loose parts). Bars must be anchored.
+- Poses come from `Locomotion` (animation work): it reads the character attributes `Traverse` (swing, hang, perch, reel) and `TraverseLean`. The server publishes `Traverse`; the lean is never sent: PoleSwing writes it locally, for the own body from the swing and for other bodies within `Net.LeanRange` from where they hang under `TraverseAt`. The root stays upright on a bar; the pose leans the body.
+- Keys: a bar is caught by itself while falling past it; jump lets go with the swing, or climbs on top from a still hang; C (pad B, touch button) drops. Hook: hold Y (pad D-pad up, touch button) to swing and let go to be thrown on; a tap shorter than `Grapple.TapTime` zips to the point; jump also lets go. With nothing aimed at, `Grapple.Find` picks the highest hold ahead. The pull starts with the press (client-run), the server check follows and can refuse.
+- Ropes are pooled beams in `workspace.ClientRopes`, drawn only within `Grapple.Rope.Range`. Speed lines: one ScreenGui, 6 to 24 frames by quality, shuffled 20 times a second only above `SpeedLines.From`.
+- Installer: `install/install_traverse.lua`, built by `python3 roblox/install/build_install_traverse.py`. F2: the item is listed by itself; Tools has "Swing and hook course".
+
+## Magic
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Spells (data) | `src/shared/SpellData.lua` | The table: `Spells`, `Order`, `KnownByAll`, `Net`, `Input`, `Fx` | none | all of it |
+| Spell service | `src/server/MagicService.lua`, started by `MagicServer` | `start()`, `cast(character, spellId, target?) -> (ok, reason)`, `cancel(character)`, `isCasting(character)`; hook `ServerStorage.CastSpell:Invoke(character, spellId, target?)` | `ReplicatedStorage.MagicRemotes.Cast` (client to server: spellId, target?), `MagicRemotes.Fx` (unreliable, to players within `Net.FxRange`: phase Start, Release or Cancel, caster, spellId, target, mask of regrown regions). Attributes: character `Casting`, `CastMoveMul`; player `CD_<spell>` (server time it is ready) | `SpellData.Spells`, `SpellData.Net` |
+| Spell effects | `src/shared/SpellFX.lua`, started by `StarterPlayerScripts.MagicClient` | `start()`, `stop()`, `heal(target, look?)`, `regrow(character, regionId, delay?)`, `mend(character, regionId, severity, delay?)`, `stats()` | listens to `MagicRemotes.Fx` | `SpellData.Fx` (counts per quality level 0 to 3, `MaxDistance`, `MaxActive`, `Regrow.Gore`) |
+
+- The server validates every cast: known spell, living caster, not already casting, `CombatState` idle, cooldown, request gap, target alive and in range. A hit or any combat action breaks the cast. Healing goes through `Humanoid.Health` and `LimbService.treat`.
+- A new spell is a row in `SpellData.Spells` plus a look in `SpellData.Fx`; it then shows in the F2 menu (Tools tab) by itself. Until talents exist, `SpellData.KnownByAll` says who may cast.
+- Effects are pooled (ObjectPool), skipped beyond `Fx.MaxDistance` from the camera, capped at `Fx.MaxActive`, and scaled by the `Quality` attribute. Level 0 keeps the ring, the charge orb and the bone and muscle layers.
+- Mending by injury: the server sends one number with a Release, two bits per region of `LimbData.Regions` (1 a bruise went, 2 a wound closed, 3 a break mended; a region counts when its condition got better). The client plays `SpellData.Fx.Mend`: recipes of marks (small blocks on the faces of body parts) for Bruised (round blotches that turn yellow-green and fade), Wounded (thin cuts that zip shut behind a spark) and Broken head (cracks sealed with gold light, nothing laid bare), eyes, torso and core; broken arms and legs use `Fx.Regrow`. A new injury look is a new recipe there, no code. Capped by `Fx.Mend.MaxMarks`; each mark has a lowest quality level (`min`). F2 Tools row "Injure me" (Bruise, Wound, Break, Mix) sets up test injuries.
+- Injuries on the body: `roblox/src/shared/InjuryFX.lua` (`ReplicatedStorage.InjuryFX`, client, started by MagicClient). `start()`, `stop()`, `stats()`, `config`. It follows bodies tagged `LimbTracked` (LimbService adds the tag) and reads their `Limb_<Region>` / `LimbBroken_<Region>` attributes: a hurt region wears its marks (`SpellFX.hold`, welded to the body, no per-frame cost), and when the region gets better by any route (Mend, bandage, rest) the marks close in view (`SpellFX.mend` from `Fx.Mend.HoldAt`). Limits: `CFG.Range`, nearest `CFG.MaxCharacters` by quality, `Fx.Mend.MaxHeld` marks by quality. While it runs, spell releases leave mark closing to it and still play limb regrowth.
+- Injuries and armour (agreed with the item models thread). No armour is named anywhere: the injury system reads labels off each worn piece, so a new set works as soon as it is worn through ArmorVisuals / ItemModels. Rules for anyone adding armour:
+  - A piece counts when it is a BasePart inside a model listed in `SpellData.Fx.Mend.Armour.Models` (today `ElysiumArmor`) and carries the attribute `BodyPart` (name of the body part it is fixed to). ArmorVisuals and ItemModels set it.
+  - What it is made of is read in this order: attribute `InjuryLook` on the piece ("plate", "soft", "none"); attribute `ArmorStyle` through `Armour.Styles` (cloth and leather = soft, mail and plate = plate); attribute `ArmorSlot` through `Armour.Slots` (Underarmor = soft); else `Armour.Default`. A new style name is one row in `Styles`.
+  - Plate shows a rent or stab hole with a burr in the piece's own colour lightened, and a dent for a bruise; bone and muscle are not drawn over it. Soft armour tears like cloth in its own colour. Bare skin and drawn Shirt / Pants show the wound itself (tear tinted from the garment's `Color3`).
+  - Odd pieces: `InjuryLook = "none"` makes a piece invisible to injuries (straps, trim, spikes); `InjuryLift = studs` gives the surface's stand-off from the limb when the bounding box is too loose (curved plates, big pauldrons).
+  - Shells: a body part whose visible surface is another part (the races' drawn head, `ElysiumHeadShell`, over the hidden `Head`) is listed in `SpellData.Fx.Mend.Shells`; marks are laid on the shell when the character has one. Drawn garments are read by name first (`Clothing.Names`: `ElysiumShirt`, `ElysiumPants`).
+  - Drawn injuries (owner asked Dec 15): cuts, stabs, bruises, rents, tears and dents are images (`roblox/assets/injuries`, drawn by `roblox/tools/injuries/render.cjs`) on unseen cards laid on the body part (`SpellFX` cardPool, three Decals: Fresh, Closing, Healed). Ids go in `SpellData.Fx.Mend.Images`; while `Slash1_Fresh` is 0 the old block marks (`blocks = true`) stand in. Tear takes the garment colour, Rent and Dent the piece colour.
+  - Check a new set: `require(ReplicatedStorage.SpellFX).armourReport(character)` lists every worn piece with its look and where that was read from, and every part it cannot use with the reason.
+  - A regrowing limb hides its pieces and brings them back. InjuryFX redraws when a model in `Armour.Models` is rebuilt.
+- What made an injury: LimbService writes `LimbHurt_<Region>` ("cut", "pierce" or "blunt") on the hurt character at each hit, from the attacker's weapon class (`LimbData.CFG.WoundKinds`; a blocked hit is blunt). InjuryFX picks the look from it (`CFG.Looks`): slashes, stabs (`Fx.Mend.Pierced`) or battering (`Fx.Mend.Battered`). Each new injury gets a seed so it sits and turns a little differently (`Fx.Mend.Vary`), and flecks fly as it lands (`SpellFX.strike`, `Fx.Mend.Strike`). A new weapon class only needs a row in `WoundKinds` if it does not cut.
+- Own particle images: `roblox/assets/vfx` (glow, spark). Put their ids in `SpellData.Fx.Textures` and `GrassSystem` `CFG.Motes.Texture` once uploaded; until then Roblox's built-in sparkle is used.
+- Installer: `roblox/install/install_effects.lua`, built by `build_install_effects.py`.
+
 ## Admin menu (F2) — every new thing must be spawnable
 
 Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).
@@ -163,8 +227,21 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
   - Horses: `HorseData.Breeds`, `HorseData.Rarity`, `HorseData.Iconic` (boss mounts: `source`/`bossName`).
   - Currencies: Gold (CraftService), Silver Marks (`ServerStorage.StableAdmin`), Path Coins (`ItemData.Items.PathCoin`).
   - Pets: `ReplicatedStorage.PetData` + `ServerStorage.GrantPet` hook, when pets exist.
+  - Spells: every id in `SpellData.Order` gets a Cast row in the Tools tab (`CastSpell "<id>"`); `BreakLimbs` is there for testing healing.
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
+
+## Lens flares and eye adaptation
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Lens effects | `src/shared/LensFX.lua` (client), started by `LensClient` | `start()`, `stop()`, `setQuality(level)`, `stats()` | none | `CFG` at the top: `Strength` (one number for how loud the flares are), `Sheet`, `Ghosts` by quality, `Eye` |
+
+- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
+- Eye adaptation has its own `ColorCorrectionEffect` in Lighting (`EyeAdaptation`); `Lighting.ExposureCompensation` stays SkySystem's. Its light level is a guess from open sky above the camera and the suns' height, not from the picture.
+- Cost: one ray every `CFG.Tick` (0.1 s) in turn for sun sight and sky looks; label positions are written per frame only while a flare shows. Quality 0: no flares, no adaptation, no rays.
+- Shapes: `tools/lensflare/sheet.py` draws the 2 x 2 sheet; upload it and set `CFG.Sheet`. While it is 0, plain round frames stand in.
+- Installer: `install/install_lens.lua`, built by `install/build_install_lens.py`.
 
 ## Races (playable peoples, bodies, faces, race parts)
 
