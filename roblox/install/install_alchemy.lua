@@ -31,6 +31,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Alchemy.AlchemyFlowers', class = '
 --   weight    spawn weight against the other flowers of the same set
 --   when      nil | "night" (only open from dusk to dawn)
 --   season    nil | WorldTime season name (only grows in that season)
+--   opens     nil | 0..1: open only for that first share of every season (WorldTime seasonProgress)
 --   regrow    seconds before a picked plant grows back (for the player who picked it)
 --   yield     { min, max } flowers per pick before the level bonus
 --   parts     Stem / Bloom / Heart: size and centre offset in studs from the root (scale 1), colour,
@@ -59,7 +60,7 @@ F["WaysideMarigold"] = {
 	name = "Wayside Marigold", level = 1, xp = 16, grade = "Common", rarity = "common",
 	biome = "Meadow", desc = "A gold verge flower of the Orchard roads. Every Ringbearer's first ingredient.",
 	sets = { Meadow = 1.00 }, weight = 1.00,
-	when = nil, season = nil, regrow = 180, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 180, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(1.0860, 1.2978, 0.9443), offset = Vector3.new(0.0551, 0.6011, 0.0611), color = Color3.fromHex("#5f7a3e"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.8435, 0.5382, 0.7446), offset = Vector3.new(0.0362, 1.0691, -0.0384), color = Color3.fromHex("#e8a23a"), glow = 0.00 },
@@ -70,7 +71,7 @@ F["Rainbell"] = {
 	name = "Rainbell", level = 3, xp = 20, grade = "Common", rarity = "common",
 	biome = "Meadow", desc = "Blue bells that open after the steady Orchard rain.",
 	sets = { Meadow = 0.80, Lush = 0.60 }, weight = 0.80,
-	when = nil, season = nil, regrow = 200, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 200, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(1.0286, 1.3000, 0.9364), offset = Vector3.new(0.0464, 0.6500, -0.0206), color = Color3.fromHex("#5d7a44"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7567, 0.8176, 0.3875), offset = Vector3.new(0.0056, 0.9032, 0.1039), color = Color3.fromHex("#6f8fd6"), glow = 0.00 },
@@ -81,7 +82,7 @@ F["Stormthrift"] = {
 	name = "Stormthrift", level = 6, xp = 27, grade = "Common", rarity = "common",
 	biome = "Coast", desc = "Pink thrift that holds to StormWall's cliffs in a wind that never stops.",
 	sets = { Coast = 1.00 }, weight = 1.00,
-	when = nil, season = nil, regrow = 220, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 220, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(0.6795, 0.8341, 0.6973), offset = Vector3.new(-0.0037, 0.4171, 0.0010), color = Color3.fromHex("#5d7a5c"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.5305, 0.3012, 0.5169), offset = Vector3.new(-0.0113, 0.8286, 0.0026), color = Color3.fromHex("#e08aa6"), glow = 0.00 },
@@ -92,7 +93,7 @@ F["WineIris"] = {
 	name = "Wine Iris", level = 8, xp = 31, grade = "Common", rarity = "common",
 	biome = "Riverbank", desc = "A wine-dark iris of the riverbanks, gold-bearded.",
 	sets = { Bank = 1.00 }, weight = 1.00,
-	when = nil, season = nil, regrow = 240, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 240, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(1.4940, 1.4500, 1.6471), offset = Vector3.new(-0.1016, 0.7250, 0.0220), color = Color3.fromHex("#56784a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.4786, 0.6798, 0.4532), offset = Vector3.new(0.0120, 1.3368, 0.0411), color = Color3.fromHex("#7a2f5e"), glow = 0.00 },
@@ -103,7 +104,7 @@ F["VintnersThistle"] = {
 	name = "Vintner's Thistle", level = 10, xp = 35, grade = "Fine", rarity = "uncommon",
 	biome = "Causse", desc = "The purple thistle of the Vessina causse, between the vine terraces.",
 	sets = { Causse = 1.00 }, weight = 0.90,
-	when = nil, season = nil, regrow = 260, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 260, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(1.0410, 1.4350, 1.0802), offset = Vector3.new(-0.0062, 0.6825, 0.0033), color = Color3.fromHex("#7a8a5a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.5967, 0.6300, 0.5281), offset = Vector3.new(0.0350, 1.3850, 0.0500), color = Color3.fromHex("#9a5cc0"), glow = 0.00 },
@@ -112,9 +113,9 @@ F["VintnersThistle"] = {
 }
 F["AranyisLantern"] = {
 	name = "Aranyi's Lantern", level = 12, xp = 39, grade = "Fine", rarity = "uncommon",
-	biome = "Forest", desc = "Pale lanterns on the forest floor. Swampborn leave them at root-shrines.",
+	biome = "Forest", desc = "Pale lanterns on the forest floor. Aranyi's faithful leave them at root-shrines.",
 	sets = { Forest = 1.00 }, weight = 0.90,
-	when = nil, season = nil, regrow = 300, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 300, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(0.7094, 1.0730, 0.6950), offset = Vector3.new(0.0466, 0.4935, -0.0621), color = Color3.fromHex("#3f6a3c"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.5847, 0.4200, 0.6461), offset = Vector3.new(-0.0561, 0.7700, -0.0066), color = Color3.fromHex("#efe6c8"), glow = 0.00 },
@@ -123,9 +124,9 @@ F["AranyisLantern"] = {
 }
 F["Bonebell"] = {
 	name = "Bonebell", level = 15, xp = 46, grade = "Fine", rarity = "uncommon",
-	biome = "Heath", desc = "Bone-white bell heather of Siren's End, as pale as the city's piers.",
+	biome = "Heath", desc = "Bone-white bell heather of Siren's End, as pale as the bones Siren's End is built on.",
 	sets = { Heath = 1.00 }, weight = 1.00,
-	when = nil, season = nil, regrow = 300, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 300, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(0.7575, 1.0242, 0.7637), offset = Vector3.new(0.0075, 0.5121, -0.0059), color = Color3.fromHex("#4f6448"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7146, 0.6352, 0.7137), offset = Vector3.new(0.0137, 0.6339, -0.0078), color = Color3.fromHex("#eee8da"), glow = 0.00 },
@@ -136,7 +137,7 @@ F["Saltstar"] = {
 	name = "Saltstar", level = 18, xp = 52, grade = "Fine", rarity = "uncommon",
 	biome = "Dunes", desc = "White stars on grey leaves, living on salt and sand.",
 	sets = { Dune = 1.00, Coast = 0.25 }, weight = 0.90,
-	when = nil, season = nil, regrow = 320, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 320, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(0.6083, 0.5720, 0.6240), offset = Vector3.new(0.0158, 0.2740, 0.0000), color = Color3.fromHex("#8a9a86"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.6434, 0.1039, 0.6568), offset = Vector3.new(0.0095, 0.5277, 0.0038), color = Color3.fromHex("#f4f1e6"), glow = 0.00 },
@@ -147,7 +148,7 @@ F["Frostcap"] = {
 	name = "Frostcap", level = 22, xp = 60, grade = "Superior", rarity = "rare",
 	biome = "Highlands", desc = "A woolly white star of the high pastures and the snowline.",
 	sets = { Upland = 0.60, Alpine = 1.00 }, weight = 0.80,
-	when = nil, season = nil, regrow = 360, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 360, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(0.4400, 0.5500, 0.4400), offset = Vector3.new(0.0000, 0.2750, 0.0000), color = Color3.fromHex("#7f8f74"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.5475, 0.1871, 0.4093), offset = Vector3.new(0.0186, 0.4736, 0.0689), color = Color3.fromHex("#f1f0ea"), glow = 0.00 },
@@ -158,7 +159,7 @@ F["Duskrose"] = {
 	name = "Duskrose", level = 28, xp = 73, grade = "Superior", rarity = "rare",
 	biome = "Causse, after dusk", desc = "Vessina's rose. It opens after sunset and closes before the first sun.",
 	sets = { Causse = 0.60 }, weight = 0.35,
-	when = "night", season = nil, regrow = 420, yield = { 1, 1 },
+	when = "night", season = nil, opens = nil, regrow = 420, yield = { 1, 1 },
 	parts = {
 		Stem = { size = Vector3.new(0.5082, 1.3500, 0.4800), offset = Vector3.new(0.0419, 0.6750, -0.0142), color = Color3.fromHex("#3c4f30"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.4181, 0.1778, 0.4330), offset = Vector3.new(0.0960, 1.4589, 0.0561), color = Color3.fromHex("#7b1630"), glow = 0.00 },
@@ -167,9 +168,9 @@ F["Duskrose"] = {
 }
 F["Feymoss"] = {
 	name = "Feymoss", level = 32, xp = 81, grade = "Superior", rarity = "rare",
-	biome = "Old trees, shade", desc = "Moss of old trunks and stones long in shadow. The High Seers' visionary narcotic.",
+	biome = "Old trees, shade", desc = "Moss of old trunks and stones long in shadow. Visions of growing things; the High Seers' highest rites.",
 	sets = { Forest = 0.70, Marsh = 0.40 }, weight = 0.45,
-	when = nil, season = nil, regrow = 480, yield = { 1, 2 },
+	when = nil, season = nil, opens = nil, regrow = 480, yield = { 1, 2 },
 	parts = {
 		Stem = { size = Vector3.new(1.0580, 0.1822, 1.0011), offset = Vector3.new(-0.0554, 0.0300, -0.0742), color = Color3.fromHex("#4f7a3a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.8414, 0.2582, 0.6396), offset = Vector3.new(-0.0050, 0.1891, 0.0959), color = Color3.fromHex("#7c9a5c"), glow = 0.00 },
@@ -178,9 +179,9 @@ F["Feymoss"] = {
 }
 F["Ashbloom"] = {
 	name = "Ashbloom", level = 40, xp = 98, grade = "Masterwork", rarity = "legendary",
-	biome = "Ash wastes", desc = "A grey lily with an ember heart. It grows where the Aspect of Ash has wept.",
+	biome = "Ash wastes", desc = "A grey lily with an ember heart. It grows where ash fell from the Aspect's eyes.",
 	sets = { Ash = 1.00 }, weight = 0.50,
-	when = nil, season = nil, regrow = 540, yield = { 1, 1 },
+	when = nil, season = nil, opens = nil, regrow = 540, yield = { 1, 1 },
 	parts = {
 		Stem = { size = Vector3.new(0.9211, 1.1550, 0.9211), offset = Vector3.new(-0.0000, 0.4725, 0.0000), color = Color3.fromHex("#6a6660"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.5709, 0.0478, 0.5131), offset = Vector3.new(-0.0540, 1.0261, 0.0374), color = Color3.fromHex("#c9c4bc"), glow = 0.00 },
@@ -189,9 +190,9 @@ F["Ashbloom"] = {
 }
 F["SerpentsSap"] = {
 	name = "Serpent's Sap", level = 48, xp = 115, grade = "Masterwork", rarity = "legendary",
-	biome = "Deep swamp", desc = "A vine that flowers only in the deepest, warmest swamp. Numbs the body, sharpens the senses.",
+	biome = "Deep swamp", desc = "A vine that flowers only in the deepest, warmest swamp. Numbs the body, sharpens the senses. Green Guild surgeons measure it out.",
 	sets = { Marsh = 0.80 }, weight = 0.30,
-	when = nil, season = nil, regrow = 600, yield = { 1, 1 },
+	when = nil, season = nil, opens = nil, regrow = 600, yield = { 1, 1 },
 	parts = {
 		Stem = { size = Vector3.new(0.5946, 1.3000, 0.6211), offset = Vector3.new(-0.0587, 0.6500, -0.0276), color = Color3.fromHex("#3e5a36"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7786, 0.8703, 0.8062), offset = Vector3.new(-0.0063, 0.9575, 0.0120), color = Color3.fromHex("#d9a03a"), glow = 0.00 },
@@ -200,9 +201,9 @@ F["SerpentsSap"] = {
 }
 F["FellLantern"] = {
 	name = "Fell-lantern", level = 55, xp = 130, grade = "Masterwork", rarity = "legendary",
-	biome = "Kairos marsh, night", desc = "A bulb that glows the green of Kairos' fell-fire, and only by night.",
+	biome = "Kairos marsh", desc = "A bulb that glows the cold green of Kairos' fell-fire. Cold to the touch.",
 	sets = { Marsh = 0.60 }, weight = 0.30,
-	when = "night", season = nil, regrow = 660, yield = { 1, 1 },
+	when = nil, season = nil, opens = nil, regrow = 660, yield = { 1, 1 },
 	parts = {
 		Stem = { size = Vector3.new(0.8141, 1.2000, 0.8560), offset = Vector3.new(0.0430, 0.6000, -0.0000), color = Color3.fromHex("#3a4f3c"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.4211, 0.3954, 0.3831), offset = Vector3.new(0.0021, 0.9623, -0.0431), color = Color3.fromHex("#a8b49a"), glow = 0.00 },
@@ -211,9 +212,9 @@ F["FellLantern"] = {
 }
 F["BloomdustLily"] = {
 	name = "Bloomdust Lily", level = 70, xp = 161, grade = "Mythic", rarity = "unique",
-	biome = "Arrendell, once a season", desc = "It opens once a season. Its spore is bloomdust: euphoria, and thoughts that are not your own.",
+	biome = "Arrendell, early each season", desc = "It opens briefly once in every season. Its spore is bloomdust: euphoria, and thoughts that are not your own.",
 	sets = { Lush = 0.50 }, weight = 0.12,
-	when = nil, season = "Summer", regrow = 900, yield = { 1, 1 },
+	when = nil, season = nil, opens = 0.25, regrow = 900, yield = { 1, 1 },
 	parts = {
 		Stem = { size = Vector3.new(1.0854, 1.8500, 1.1413), offset = Vector3.new(0.0573, 0.9250, -0.0000), color = Color3.fromHex("#4a7a3a"), glow = 0.00 },
 		Bloom = { size = Vector3.new(0.7191, 0.3490, 0.6146), offset = Vector3.new(0.0573, 1.7245, -0.0058), color = Color3.fromHex("#f2c6e0"), glow = 0.00 },
@@ -295,6 +296,7 @@ function A.isOpen(f, state)
 	if not state then return true end
 	if f.when == "night" and state.isDay then return false end
 	if f.season and state.seasonName ~= f.season then return false end
+	if f.opens and (state.seasonProgress or 0) > f.opens then return false end
 	return true
 end
 
@@ -688,7 +690,7 @@ local function pick(player, siteId)
 	local mine = pickedOf(player)
 	if (mine[site.id] or 0) > now() then return false, "Already picked. It will grow back." end
 	if not site.admin and not A.isOpen(f, WorldTime.state()) then
-		return false, f.when == "night" and (f.name .. " is closed until dusk.") or (f.name .. " does not grow this season.")
+		return false, f.when == "night" and (f.name .. " is closed until dusk.") or f.opens and (f.name .. " has closed. It opens again early next season.") or (f.name .. " does not grow this season.")
 	end
 	local lvl = levelOf(player)
 	if lvl < f.level then return false, ("Needs Alchemy level %d."):format(f.level) end
@@ -1177,9 +1179,12 @@ prompt.PromptButtonHoldBegan:Connect(function()
 	if player.Character and target then startPose(player.Character, true) end
 end)
 prompt.PromptButtonHoldEnded:Connect(function()
-	local char = player.Character
-	local st = char and posing[char]
-	if st and st.holding then stopPose(char) end
+	-- also fires when the hold completes: let Triggered take over first
+	task.delay(0.1, function()
+		local char = player.Character
+		local st = char and posing[char]
+		if st and st.holding and not busy then stopPose(char) end
+	end)
 end)
 
 prompt.Triggered:Connect(function()

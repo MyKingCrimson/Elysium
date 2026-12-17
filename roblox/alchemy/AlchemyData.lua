@@ -69,6 +69,7 @@ function A.isOpen(f, state)
 	if not state then return true end
 	if f.when == "night" and state.isDay then return false end
 	if f.season and state.seasonName ~= f.season then return false end
+	if f.opens and (state.seasonProgress or 0) > f.opens then return false end
 	return true
 end
 

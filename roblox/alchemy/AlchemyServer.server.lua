@@ -271,7 +271,7 @@ local function pick(player, siteId)
 	local mine = pickedOf(player)
 	if (mine[site.id] or 0) > now() then return false, "Already picked. It will grow back." end
 	if not site.admin and not A.isOpen(f, WorldTime.state()) then
-		return false, f.when == "night" and (f.name .. " is closed until dusk.") or (f.name .. " does not grow this season.")
+		return false, f.when == "night" and (f.name .. " is closed until dusk.") or f.opens and (f.name .. " has closed. It opens again early next season.") or (f.name .. " does not grow this season.")
 	end
 	local lvl = levelOf(player)
 	if lvl < f.level then return false, ("Needs Alchemy level %d."):format(f.level) end

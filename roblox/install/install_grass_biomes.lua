@@ -1082,6 +1082,63 @@ local function groundKind(inst)
 	end
 	return v or nil
 end
+-- Cover: ground under a roof that you can walk through (CanCollide off, so the ground ray passes it,
+-- e.g. the overhead structure at Arrendell) grows no grass. One upward ray per 8-stud cell, cached.
+-- Trees (WindTree, the map's tree folders) are not cover: forest floors grow grass.
+local coverParams = RaycastParams.new()
+coverParams.FilterType = Enum.RaycastFilterType.Exclude
+coverParams.IgnoreWater = true
+coverParams.RespectCanCollide = false
+local coverCache, coverCount = {}, 0
+local TREE_FOLDERS = { "ForestPilot", "Forest", "Nature", "Trees", "Woods" }
+local treeOf = setmetatable({}, { __mode = "k" })
+local function isTree(inst)
+	local v = treeOf[inst]
+	if v ~= nil then return v end
+	v = false
+	local node = inst
+	for _ = 1, 6 do
+		if not node or node == workspace then break end
+		if CollectionService:HasTag(node, "WindTree") then v = true break end
+		node = node.Parent
+	end
+	if not v then
+		local map = workspace:FindFirstChild("ElysiumMap")
+		if map then
+			for _, n in TREE_FOLDERS do
+				local f = map:FindFirstChild(n)
+				if f and inst:IsDescendantOf(f) then v = true break end
+			end
+		end
+	end
+	treeOf[inst] = v
+	return v
+end
+local function covered(pos)
+	local cx, cz = pos.X // 8, pos.Z // 8
+	local key = cx * 100003 + cz
+	local v = coverCache[key]
+	if v ~= nil then return v end
+	coverParams.FilterDescendantsInstances = rayParams.FilterDescendantsInstances
+	v = false
+	local from = pos + Vector3.new(0, 0.5, 0)
+	for _ = 1, 3 do
+		local hit = workspace:Raycast(from, Vector3.new(0, 80, 0), coverParams)
+		if not hit then break end
+		local inst = hit.Instance
+		if inst:IsA("BasePart") and inst.Transparency < 0.5 and not isTree(inst)
+			and inst.Size.X >= 6 and inst.Size.Z >= 6 then
+			v = true
+			break
+		end
+		from = hit.Position + Vector3.new(0, 0.05, 0)
+	end
+	coverCount += 1
+	if coverCount > 20000 then coverCache, coverCount = {}, 0 end
+	coverCache[key] = v
+	return v
+end
+
 -- Returns position, solid, colour, and the facet's Ground kind (nil when it has none).
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
@@ -1107,6 +1164,7 @@ local function groundAt(x, z, topY)
 			return nil, true
 		end
 		if noGrass(inst) or not isGround(inst) then return nil, true end
+		if covered(hit.Position) then return nil, true end
 		return hit.Position, true, inst.Color, kind
 	else
 		return nil, true

@@ -38,6 +38,7 @@ def main():
         "--   weight    spawn weight against the other flowers of the same set",
         "--   when      nil | \"night\" (only open from dusk to dawn)",
         "--   season    nil | WorldTime season name (only grows in that season)",
+        "--   opens     nil | 0..1: open only for that first share of every season (WorldTime seasonProgress)",
         "--   regrow    seconds before a picked plant grows back (for the player who picked it)",
         "--   yield     { min, max } flowers per pick before the level bonus",
         "--   parts     Stem / Bloom / Heart: size and centre offset in studs from the root (scale 1), colour,",
@@ -59,8 +60,9 @@ def main():
         lines.append("\tbiome = %s, desc = %s," % (lua_str(r["biome"]), lua_str(r["desc"])))
         sets = ", ".join("%s = %.2f" % (s, w) for s, w in r["sets"].items())
         lines.append("\tsets = { %s }, weight = %.2f," % (sets, r["weight"]))
-        lines.append("\twhen = %s, season = %s, regrow = %d, yield = { %d, %d }," % (
-            lua_str(r["when"]) if r["when"] else "nil", lua_str(r["season"]) if r["season"] else "nil", r["regrow"], r["yield_"][0], r["yield_"][1]))
+        lines.append("\twhen = %s, season = %s, opens = %s, regrow = %d, yield = { %d, %d }," % (
+            lua_str(r["when"]) if r["when"] else "nil", lua_str(r["season"]) if r["season"] else "nil",
+            ("%.2f" % r["opens"]) if r.get("opens") else "nil", r["regrow"], r["yield_"][0], r["yield_"][1]))
         lines.append("\tparts = {")
         for part in ("Stem", "Bloom", "Heart"):
             p = META[k].get(part)
