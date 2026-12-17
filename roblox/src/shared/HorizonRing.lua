@@ -25,17 +25,19 @@ local CFG = {
 	Radius = 1600, -- studs from the camera to a panel's middle (beyond the streamed ground)
 	Start = 1000, -- studs: land nearer than this is left to the real ground
 	Reach = 42000, -- studs: farthest land painted (the whole continent)
-	Step = 20, -- studs: first march step, growing by Growth each step
+	Step = 20, -- studs: first march step, growing by Growth each step up to MaxStep
 	Growth = 1.015,
+	MaxStep = 200, -- studs: one height cell; longer steps jumped peaks into blocks (VFX critic, in-game v1)
 	-- degrees the panels cover: a fine band round the skyline and a coarse one below it
 	-- (looking down from a peak), stacked in one picture
 	Elevation = { High = 20, Split = -4, Low = -35 },
 	Repaint = 250, -- studs the camera moves (any way) before the picture is repainted
 	Budget = 0.002, -- seconds of painting per frame
-	HazeReach = 16000, -- studs: haze over the land is 1 - exp(-distance / HazeReach)
+	HazeReach = 9000, -- studs: haze over the land is 1 - exp(-distance / HazeReach): a gradient into the range, not a slab
 	SeaLevel = 0, -- heights at or below this are painted as sea
 	SnowLine = 1250, -- studs; lower on steep ground (SnowSteep)
 	SnowSteep = 600,
+	SnowBlend = 90, -- studs either side of the snow and basalt lines over which they fade in
 	BasaltEast = 4000, -- world X east of which the Colum's rock is black basalt (design system)
 	RockSlope = 0.18, -- 1 - normal.Y above which bare rock shows
 	ForestBand = { 120, 700 },
@@ -136,29 +138,36 @@ local function newPaint(origin: Vector3): Paint
 	}
 end
 
-local function landColour(x: number, z: number, h: number): (Color3, number)
+-- Light and steepness of the ground at (x, z).
+local function shading(x: number, z: number, h: number): (number, number)
 	local hx = heightAt(x + cell, z) - h
 	local hz = heightAt(x, z + cell) - h
 	local nx, ny, nz = -hx, cell, -hz
 	local len = math.sqrt(nx * nx + ny * ny + nz * nz)
 	nx, ny, nz = nx / len, ny / len, nz / len
-	local lit = CFG.Shade[1] + CFG.Shade[2] * math.max(0, nx * light.X + ny * light.Y + nz * light.Z)
-	local steep = 1 - ny
+	return CFG.Shade[1] + CFG.Shade[2] * math.max(0, nx * light.X + ny * light.Y + nz * light.Z), 1 - ny
+end
+
+-- Ground colour by height: a row of the picture takes the colour of the height it shows, so
+-- snow lines run level across a range instead of in per-column blocks (VFX critic, in-game v1).
+local function landColour(x: number, h: number, steep: number): (number, number, number)
 	local c: Color3
-	if h <= CFG.SeaLevel then
-		c = COL.Sea
-	elseif h > CFG.SnowLine - steep * CFG.SnowSteep then
-		c = COL.Snow
-	elseif x > CFG.BasaltEast and h > CFG.ForestBand[2] * 0.7 then
-		c = COL.Basalt
-	elseif steep > CFG.RockSlope then
+	if steep > CFG.RockSlope then
 		c = COL.Rock
 	elseif h > CFG.ForestBand[1] and h < CFG.ForestBand[2] then
 		c = COL.Forest
 	else
 		c = COL.Grass
 	end
-	return c, lit
+	local r, g, b = c.R, c.G, c.B
+	-- the eastern Colum's black basalt and the snow fade in over bands, not at hard lines
+	if x > CFG.BasaltEast then
+		local k = smooth(-CFG.SnowBlend, CFG.SnowBlend, h - CFG.ForestBand[2] * 0.7)
+		r, g, b = r + (COL.Basalt.R - r) * k, g + (COL.Basalt.G - g) * k, b + (COL.Basalt.B - b) * k
+	end
+	local snow = smooth(-CFG.SnowBlend, CFG.SnowBlend, h - (CFG.SnowLine - steep * CFG.SnowSteep))
+	local s = COL.Snow
+	return r + (s.R - r) * snow, g + (s.G - g) * snow, b + (s.B - b) * snow
 end
 
 -- One pixel column: march outwards, front to back, filling rows from the bottom up.
@@ -176,16 +185,34 @@ local function paintColumn(p: Paint, col: number)
 	local fineLeft, coarseLeft = fineRows, coarseRows
 	local d, step = CFG.Start, CFG.Step
 	local top = -math.huge
-	local function fill(first: number, last: number, r: number, g: number, b: number, hz: number)
+	-- the land between the last sample and this one: each row is coloured by the height it shows
+	-- at this distance (the face of the slope), lit by this sample's light
+	local scale = CFG.Radius / onPanel
+	local function fill(first: number, last: number, d: number, x: number, h: number, lit: number, steep: number, hz: number, fine: boolean)
 		for y = first, last do
+			local u
+			if fine then
+				u = tanHigh - (y + 0.5) / fineRows * (tanHigh - tanSplit)
+			else
+				u = tanSplit - (y - fineRows + 0.5) / coarseRows * (tanSplit - tanLow)
+			end
+			local hRow = o.Y + u * scale * d
+			-- sea stays sea
+			local r, g, b
+			if h <= CFG.SeaLevel then
+				r, g, b = COL.Sea.R, COL.Sea.G, COL.Sea.B
+			else
+				r, g, b = landColour(x, hRow, steep)
+			end
 			local i = (y * cols + col) * 4
-			buffer.writeu8(p.land, i, r)
-			buffer.writeu8(p.land, i + 1, g)
-			buffer.writeu8(p.land, i + 2, b)
+			buffer.writeu8(p.land, i, math.min(255, math.floor(r * lit * 255)))
+			buffer.writeu8(p.land, i + 1, math.min(255, math.floor(g * lit * 255)))
+			buffer.writeu8(p.land, i + 2, math.min(255, math.floor(b * lit * 255)))
 			buffer.writeu8(p.land, i + 3, 255)
 			buffer.writeu32(p.haze, i, 0x00FFFFFF + hz * 0x1000000)
 		end
 	end
+	local topExact = math.huge -- fine band: exact row of the skyline, for its soft edge
 	while d < CFG.Reach and fineLeft > 0 do
 		local x, z = o.X + dx * d, o.Z + dz * d
 		local h = shownHeight(x, z, heightAt(x, z), d)
@@ -196,22 +223,25 @@ local function paintColumn(p: Paint, col: number)
 		local coarseRow = math.max(0, math.floor((tanSplit - u) / (tanSplit - tanLow) * coarseRows))
 		if fineRow < fineLeft or coarseRow < coarseLeft then
 			if t > top then top = t end
-			local c, lit = landColour(x, z, h)
-			local r = math.min(255, math.floor(c.R * lit * 255))
-			local g = math.min(255, math.floor(c.G * lit * 255))
-			local b = math.min(255, math.floor(c.B * lit * 255))
+			local lit, steep = shading(x, z, h)
 			local hz = math.floor((1 - math.exp(-d / CFG.HazeReach)) * 255)
 			if coarseRow < coarseLeft then
-				fill(fineRows + coarseRow, fineRows + coarseLeft - 1, r, g, b, hz)
+				fill(fineRows + coarseRow, fineRows + coarseLeft - 1, d, x, h, lit, steep, hz, false)
 				coarseLeft = coarseRow
 			end
 			if fineRow < fineLeft then
-				fill(fineRow, fineLeft - 1, r, g, b, hz)
+				fill(fineRow, fineLeft - 1, d, x, h, lit, steep, hz, true)
 				fineLeft = fineRow
+				topExact = (tanHigh - u) / (tanHigh - tanSplit) * fineRows
 			end
 		end
 		d += step
-		step *= CFG.Growth
+		step = math.min(CFG.MaxStep, step * CFG.Growth)
+	end
+	-- the skyline's top pixel is only partly land: soften it by that share
+	if fineLeft < fineRows and topExact >= fineLeft then
+		local cover = 1 - math.clamp(topExact - fineLeft, 0, 1)
+		buffer.writeu8(p.land, (fineLeft * cols + col) * 4 + 3, math.floor(255 * cover))
 	end
 	p.profile[col + 1] = top
 end

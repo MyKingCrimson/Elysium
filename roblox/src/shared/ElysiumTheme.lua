@@ -293,7 +293,9 @@ UI.Sky = {
 		HorizonGlow = rgb(214, 120, 110),
 		-- the painted living star (sky-bodies v5, approved Dec 17): Day high in the sky, Dusk low
 		Painted = {
-			DayCentre = hex("#FCE8C4"), DayEdge = hex("#EFA46C"), DayGlow = hex("#F6D2A8"), DayHot = hex("#FFF4E2"), DayFlare = hex("#FFC08C"),
+			-- by day the disc leans to Alarm with a WineSoft rim, so a blue sky still shows a RED giant (VFX critic, in-game v1)
+			DayCentre = hex("#F2B67C"), DayEdge = hex("#C8603F"), DayGlow = hex("#EDA67A"), DayHot = hex("#FAD6AE"), DayFlare = hex("#E98A5C"),
+			DayLimb = UI.Color.WineSoft,
 			DuskCentre = hex("#FFB48E"), DuskEdge = UI.Color.Wine, DuskGlow = hex("#F88A68"), DuskHot = hex("#FFD8BE"), DuskFlare = hex("#FF9670"),
 			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
 			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
@@ -303,7 +305,7 @@ UI.Sky = {
 		Core = rgb(236, 246, 255),
 		Glow = UI.Color.Tide,
 		-- a small sun of its own, not a star: white-blue swirling face, soft short shafts
-		Painted = { Centre = hex("#D6E8FF"), Edge = hex("#5F8CCB"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF") },
+		Painted = { Centre = hex("#D6E8FF"), Edge = hex("#5F8CCB"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF"), Halo = UI.Color.Tide },
 	},
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
 	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
@@ -317,6 +319,7 @@ UI.Sky = {
 	Horizon = {
 		Grass = hex("#74805A"), Forest = hex("#4E5E44"), Rock = hex("#8E877C"),
 		Basalt = hex("#46403E"), -- the Colum's eastern volcanoes
+		NightFog = UI.Color.Fog:Lerp(UI.Color.Abyss, 0.3):Lerp(UI.Color.Tide, 0.12), -- night fog over the far land (never a black void)
 		Snow = UI.Color.Ink, Sea = hex("#3E5A78"),
 	},
 	-- Kairos: permanent green twilight; its fog ring is lit from inside by cold green fell-fire.

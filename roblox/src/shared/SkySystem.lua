@@ -123,12 +123,13 @@ local CFG = {
 			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
 			Layers = {
 				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.6, Weight = "low", SquashY = 0.13 },
-				{ Image = "SunBloom", Size = 4.4, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.6 },
+				{ Image = "SunBloom", Size = 2.8, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.6 }, -- narrow warm corona (VFX critic, in-game v1)
 				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.16 },
 				{ Image = "SunFlares", Size = 1.4, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.4, Squash = true },
 				{ Image = "SunDusk", Size = 1, Alpha = 1, Squash = true },
 				{ Image = "SunDay", Size = 1, Alpha = 1, Weight = "high", Squash = true },
 				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.75, Weight = "low", Squash = true },
+				{ Image = "SunLimb", Size = 1, Tint = "DayLimb", Alpha = 0.6, Weight = "high", Squash = true }, -- the rim darker and redder than the centre by day
 				{ Image = "SunBloom", Size = 0.85, Tint = { "DuskHot", "DayHot" }, Alpha = 0.3, Lift = true, Squash = true },
 				{ Image = "SunRing", Size = 1.1, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.45, Squash = true },
 			},
@@ -137,7 +138,7 @@ local CFG = {
 	BlueDwarf = {
 		AngularSize = 2.2, -- owner, Dec 17: a bit bigger, a small sun (was 1.3)
 		Lead = 20, -- game minutes it rises before / sets after the red giant
-		Tilt = 7, -- degrees its orbit is tilted from the red giant's
+		Tilt = 14, -- degrees its orbit is tilted from the red giant's: ~7 degrees clear of the giant's rim at noon (VFX critic)
 		Brightness = 4,
 		Samples = 3,
 		Strips = 6,
@@ -148,6 +149,7 @@ local CFG = {
 			Clip = 0.2,
 			Layers = {
 				{ Image = "DwarfBloom", Size = 6, Tint = "Glow", Alpha = 0.3 },
+				{ Image = "DwarfBloom", Size = 2.4, Tint = "Halo", Alpha = 0.5 }, -- its own small cool halo: two suns, not one with a spot
 				{ Image = "DwarfRays", Size = 4.5, Tint = "Rays", Alpha = 0.11 },
 				{ Image = "DwarfRing", Size = 1.15, Tint = "Ring", Alpha = 0.7 },
 				{ Image = "DwarfFace", Size = 1, Alpha = 1 },
@@ -193,7 +195,7 @@ local CFG = {
 	},
 	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
 	-- the sun's glare in the haze stays with the sky.
-	Atmosphere = { Glare = 0.25 },
+	Atmosphere = { Glare = 0.25, NightGlare = 0.3 }, -- NightGlare: share of Glare kept at night (the moon's glare was half the screen)
 	-- Looking up thins the air, so the fog lies on the land and not in the sky.
 	LookUp = { From = 0.02, To = 0.5, Haze = 0.25, Density = 0.7, Speed = 3 }, -- look.Y range; multipliers when looking fully up
 	-- Shooting stars: a streak now and then on a clear night, many on the first night of a season.
@@ -274,6 +276,9 @@ local CFG = {
 		DayLight = 0.85, -- how far the far land's tint goes from the outdoor ambient towards white by day
 		Haze = { 0.65, 1 }, -- haze opacity over the far land: clear .. thickest fog
 		Quantise = 64, -- tint steps per channel (the panels are only touched when the step changes)
+		NightLight = 0.3, -- by night the far land is lit like the moonlit ground in front, not black
+		NightFog = 0.7, -- by night the haze over it turns this far to Theme.Sky.Horizon.NightFog
+		NightHaze = 0.8, -- haze opacity by night at least this
 	},
 }
 Sky.CFG = CFG
@@ -1776,7 +1781,7 @@ local function step(dt)
 	if FogService.hasStartDistance() then
 		(atmo :: any).StartDistance = fog.StartDistance
 	end
-	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) * (1 - fog.Thick))
+	atmo.Glare = math.max(0, A.Glare * lerp(A.NightGlare, 1, day) * (1 - w.Grey) * (1 - fog.Thick))
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
 	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
 	local box = skyNow and LOOK.Skies and LOOK.Skies[skyNow]
@@ -1790,7 +1795,11 @@ local function step(dt)
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
 	if CFG.Horizon.Enabled then
 		local H = CFG.Horizon
-		HorizonRing.step(cam, quantise(out:Lerp(Color3.new(1, 1, 1), H.DayLight * day)), quantise(ac), lerp(H.Haze[1], H.Haze[2], fog.Thick))
+		local night = 1 - day
+		local landTint = out:Lerp(Color3.new(1, 1, 1), H.DayLight * day + H.NightLight * night)
+		local hazeTint = ac:Lerp(LOOK.Horizon.NightFog, H.NightFog * night)
+		local opacity = math.max(lerp(H.Haze[1], H.Haze[2], fog.Thick), H.NightHaze * night)
+		HorizonRing.step(cam, quantise(landTint), quantise(hazeTint), opacity)
 	end
 
 	-- clouds and stars
