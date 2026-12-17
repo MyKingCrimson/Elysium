@@ -1,6 +1,9 @@
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from red_sun_variants_preview import *
 
+BLUE_DEG = 2.2  # blue dwarf angular size (was 1.3; owner: a bit bigger)
+
+
 def disc_swirl(n, centre, edge, seed):
     """Nicer face: soft swirling plasma (warped noise, low contrast), gentle limb fade into a glowing edge."""
     x, y, r = grid(n)
@@ -38,7 +41,7 @@ def sunB(sky, cx, cy, size, dusk, face):
         over(sky, hot_core(256, hot, 0.5, 1.6), cx, cy, size * 0.9, squash=sq)
     over(sky, ring(256, glow, 0.9, 0.09, 0.45), cx, cy, size * 1.1, squash=sq)
     # the blue dwarf (v2 look): a small hard tide-white star a few degrees off the giant
-    bx, by, bs = cx + size * (-0.9 if dusk else 0.95), cy - size * (0.55 if dusk else -0.35), size * 1.3 / 11
+    bx, by, bs = cx + size * (-0.95 if dusk else 1.0), cy - size * (0.6 if dusk else -0.4), size * BLUE_DEG / 11
     over(sky, bloom(128, TIDE, 2.6, 0.5), bx, by, bs * 8)
     over(sky, spikes(512, hexc("C8DCF2"), 6, 0.75), bx, by, bs * 6, angle=12)
     over(sky, bloom(64, hexc("D8E6F6"), 1.2, 0.8), bx, by, bs * 2.2)
