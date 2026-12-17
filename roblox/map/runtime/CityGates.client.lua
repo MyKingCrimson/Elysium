@@ -3,7 +3,7 @@
 --
 -- Fades the screen on the way through a gate, shows the city's name while you wait in the
 -- gatehouse, swings the gatehouse doors open when the server says the city is ready, gives
--- each city its own light (StormWall's storm, Kairos's violet dusk...), and names each point of
+-- each city its own light (StormWall's storm, Kairos's green twilight...), and names each point of
 -- interest the first time you walk up to it.
 --
 -- The inner doors are this player's own copies: the map holds invisible templates (tag
@@ -37,8 +37,9 @@ local SUBTITLE = {
 local PRESETS = {
 	["StormWall"] = { Ambient = Color3.fromRGB(60, 66, 90), OutdoorAmbient = Color3.fromRGB(70, 78, 104), Brightness = 0.8, ClockTime = 18.2,
 		atmo = { Density = 0.48, Color = Color3.fromRGB(96, 104, 130), Decay = Color3.fromRGB(54, 60, 84), Haze = 3 }, tint = Color3.fromRGB(196, 206, 236) },
-	["The City of Kairos"] = { Ambient = Color3.fromRGB(70, 104, 90), OutdoorAmbient = Color3.fromRGB(96, 130, 116), Brightness = 2, ClockTime = 17.9,
-		atmo = { Density = 0.34, Color = Color3.fromRGB(70, 130, 108), Decay = Color3.fromRGB(46, 84, 70), Haze = 1.2 }, tint = Color3.fromRGB(214, 240, 226) },
+	-- Kairos: greyed green twilight all day (owner, Dec 17; colours in Theme.Sky.Kairos)
+	["The City of Kairos"] = { Ambient = Theme.Sky.Kairos.Ambient, OutdoorAmbient = Theme.Sky.Kairos.OutdoorAmbient, ClockTime = 18.6,
+		atmo = { Density = 0.4, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 2 }, tint = Theme.Sky.Kairos.Tint },
 	["Vessina Sangrata"] = { ClockTime = 17.6, atmo = { Density = 0.22, Color = Color3.fromRGB(196, 170, 160), Decay = Color3.fromRGB(120, 76, 76), Haze = 0.8 },
 		tint = Color3.fromRGB(255, 232, 228) },
 	["Siren's End"] = { Brightness = 1.6, atmo = { Density = 0.4, Color = Color3.fromRGB(170, 180, 190), Decay = Color3.fromRGB(90, 100, 110), Haze = 2.2 },

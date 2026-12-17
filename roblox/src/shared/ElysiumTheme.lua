@@ -42,6 +42,8 @@ UI.Color = {
 	FocusRing = hex("#C4605A"),
 	Verdigris = hex("#7FB09A"),
 	Tide = hex("#8FB0D6"),
+	-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide
+	KairosGreen = hex("#8EA99E"),
 	Health = hex("#C4605A"), -- wine
 	Stamina = hex("#7FB09A"), -- verdigris
 	Mana = hex("#8FB0D6"), -- tide
@@ -289,16 +291,42 @@ UI.Sky = {
 		HorizonCore = UI.Color.Wine, -- low: the wine hour
 		Glow = rgb(214, 132, 104),
 		HorizonGlow = rgb(214, 120, 110),
+		-- the painted living star (sky-bodies v5, approved Dec 17): Day high in the sky, Dusk low
+		Painted = {
+			DayCentre = hex("#FCE8C4"), DayEdge = hex("#EFA46C"), DayGlow = hex("#F6D2A8"), DayHot = hex("#FFF4E2"), DayFlare = hex("#FFC08C"),
+			DuskCentre = hex("#FFB48E"), DuskEdge = UI.Color.Wine, DuskGlow = hex("#F88A68"), DuskHot = hex("#FFD8BE"), DuskFlare = hex("#FF9670"),
+			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
+			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
+		},
 	},
-	BlueDwarf = { Core = rgb(236, 246, 255), Glow = UI.Color.Tide },
+	BlueDwarf = {
+		Core = rgb(236, 246, 255),
+		Glow = UI.Color.Tide,
+		-- a small sun of its own, not a star: white-blue swirling face, soft short shafts
+		Painted = { Centre = hex("#D6E8FF"), Edge = hex("#5F8CCB"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF") },
+	},
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
-	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold },
+	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.
 	-- Ash is the fog of the ash lands. Forest is teal (owner's choice, Dec 14, after the
 	-- stylised forest reference clip): verdigris softened towards the day fog.
-	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = UI.Color.Verdigris:Lerp(rgb(196, 190, 180), 0.3), Ash = UI.Color.Fog },
+	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = UI.Color.Verdigris:Lerp(rgb(196, 190, 180), 0.3), Ash = UI.Color.Fog, Kairos = UI.Color.KairosGreen },
+	-- the far land painted on the horizon ring (HorizonRing.lua), before light and haze tint it
+	Horizon = {
+		Grass = hex("#74805A"), Forest = hex("#4E5E44"), Rock = hex("#8E877C"),
+		Basalt = hex("#46403E"), -- the Colum's eastern volcanoes
+		Snow = UI.Color.Ink, Sea = hex("#3E5A78"),
+	},
+	-- Kairos: permanent green twilight; its fog ring is lit from inside by cold green fell-fire.
+	Kairos = {
+		Ambient = UI.Color.KairosGreen:Lerp(rgb(0, 0, 0), 0.6),
+		OutdoorAmbient = UI.Color.KairosGreen:Lerp(rgb(0, 0, 0), 0.5),
+		Atmosphere = UI.Color.KairosGreen:Lerp(rgb(0, 0, 0), 0.12),
+		Decay = UI.Color.Verdigris:Lerp(rgb(0, 0, 0), 0.55),
+		Tint = UI.Color.KairosGreen:Lerp(rgb(255, 255, 255), 0.72),
+	},
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
 	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
 	-- the atmosphere (thinner at night, so the stars show). Values were tuned in
