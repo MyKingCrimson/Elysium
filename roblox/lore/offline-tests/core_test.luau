@@ -131,6 +131,32 @@ local j = Core.journal(reg, st, RACE)
 print("journal quests", #j.quests, "standing rows", #j.standing)
 -- Tiefling gets the Inquisition at a lower start
 print("inquisition start tier, tiefling:", Core.tier(reg, Core.newState(), "inquisition", "Tiefling"), "human:", Core.tier(reg, Core.newState(), "inquisition", "Human"))
+-- The fog parts (Kairos): both branches of the courier choice reach the court and complete
+for _, branch in ipairs({ "Nothing", "Your face" }) do
+	st = Core.newState()
+	st.q.eleventh_day = { s = "after", d = true }
+	local ctx = Core.context(reg, st, RACE)
+	check(require(ROOT:WaitForChild("LoreConditions")).eval(reg.objects.kairos_berth.when, ctx), "berth shown after the long road")
+	object("kairos_berth", { "obol" })
+	check(stage("fog_parts") == "fog", "paid the ferryman")
+	scene("kairos_fog")
+	talk("hesper", { "Tell me", "keep them" })
+	check(stage("fog_parts") == "nightfall", "manners heard")
+	talk("corvin", { "Not tonight" })
+	check(st.f.second_life_postponed and stage("fog_parts") == "outsider", "contract postponed")
+	talk("ysolde", { "carry it" })
+	talk("nim", { branch })
+	check(stage("fog_parts") == "dead_file", "courier choice " .. branch)
+	if branch == "Nothing" then
+		talk("soulful", { "How do" })
+		talk("sorter", { "pages that go quiet" })
+	else
+		talk("sorter", { "Houndmaster's report" })
+	end
+	check(st.f.knows_dead_file and stage("fog_parts") == "court", "dead file found")
+	talk("luprecal", { "dead files" })
+	check(stage("fog_parts") == "after" and st.q.fog_parts.d, "fog parts complete (" .. branch .. ")")
+end
 -- feuds: faction PvP missions between sworn rivals
 local Feuds = require(ROOT:WaitForChild("LoreFeuds"))
 local a, b = Core.newState(), Core.newState()

@@ -46,6 +46,35 @@ local greetings = {
 	reeve = {
 		{ quest = "quiet_village", node = "reeve_after", when = { stageAtLeast = { quest = "quiet_village", stage = "after" } } },
 	},
+	corvin = {
+		fallback = false,
+		{ quest = "fog_parts", node = "corvin_offer", when = { stageIs = { quest = "fog_parts", stage = "nightfall" } } },
+	},
+	ysolde = {
+		fallback = false,
+		{ quest = "fog_parts", node = "ysolde_hello", when = { stageIs = { quest = "fog_parts", stage = "outsider" } } },
+		{ quest = "fog_parts", node = "ysolde_go", when = { stageIs = { quest = "fog_parts", stage = "courier" } } },
+	},
+	nim = {
+		fallback = false,
+		{ quest = "fog_parts", node = "nim_collect", when = { stageIs = { quest = "fog_parts", stage = "courier" } } },
+		{ quest = "fog_parts", node = "nim_warned", when = { flag = "warned_courier" } },
+	},
+	soulful = {
+		fallback = false,
+		{ quest = "fog_parts", node = "soulful_hello", when = { flag = "warned_courier" } },
+	},
+	sorter = {
+		{ quest = "fog_parts", node = "sorter_hello", when = { stageAtLeast = { quest = "fog_parts", stage = "dead_file" } } },
+	},
+	hesper = {
+		{ quest = "fog_parts", node = "hesper_contract", when = { stageAtLeast = { quest = "fog_parts", stage = "nightfall" } } },
+	},
+	luprecal = {
+		fallback = false,
+		{ quest = "fog_parts", node = "luprecal_hello", when = { stageIs = { quest = "fog_parts", stage = "court" } } },
+		{ quest = "fog_parts", node = "luprecal_public", when = {} },
+	},
 	ilaria = {
 		{ quest = "host_drinks_last", node = "ilaria_refused", when = { flag = "refused_first_glass" } },
 		{ quest = "host_drinks_last", node = "ilaria_drunk", when = { stageAtLeast = { quest = "host_drinks_last", stage = "seal" } } },
@@ -91,6 +120,8 @@ local greetings = {
 -- Scenes: a node plays once per character when the player comes within radius of the place while `when` holds
 -- (and the player is not already talking).
 local scenes = {
+	{ id = "kairos_fog", quest = "fog_parts", node = "fog_enter", place = "kairos.outer_ring", radius = 60,
+		when = { stageIs = { quest = "fog_parts", stage = "fog" } } },
 	{ id = "mansion_enter", quest = "sealed_keep", node = "mansion_enter", place = "hearthholm.mansion",
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, flag = "green_held" } },
 	{ id = "crypt_enter", quest = "sealed_keep", node = "crypt_enter", place = "hearthholm.crypt", radius = 14,
@@ -170,6 +201,7 @@ local rules = {
 	{ id = "qv_speak", when = { stageIs = { quest = "quiet_village", stage = "tunnels" }, flag = "scene_tunnels_enter" },
 		effects = { { setStage = { quest = "quiet_village", stage = "speak" } } } },
 	{ id = "hd_refused_glass", when = { flag = "refused_first_glass" }, effects = { { reward = "refused_first_glass" } } },
+	{ id = "fp_exiled", when = { flag = "kairos_exiled" }, effects = { { reward = "kairos_exiled" } } },
 	{ id = "ed_flame", when = { stageIs = { quest = "eleventh_day", stage = "paladin" }, flag = "talked_pell" },
 		effects = { { setStage = { quest = "eleventh_day", stage = "flame" } } } },
 	{ id = "ed_unmaking", when = { stageIs = { quest = "eleventh_day", stage = "convoy" }, flag = "scene_angel_through_door" },

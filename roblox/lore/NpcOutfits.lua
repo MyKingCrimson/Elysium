@@ -57,6 +57,12 @@ local outfits: { [string]: { [string]: string } } = {
 	corrupted = { Underarmor = "Shroud", Pants = "PaddedHose" },
 	mindflayer = { Underarmor = "Shroud", Pants = "AshLegBindings" },
 
+	-- the City of Kairos: the living dress plainly, the continued in the old court's cloth; the watch wears the Fell Legion
+	kairos_clerk = { Underarmor = "Brocade", Pants = "VessinaHose" },
+	kairos_notary = { Underarmor = "Shroud", Pants = "VessinaHose" },
+	kairos_lich = { Underarmor = "Brocade", Pants = "VessinaHose" },
+	houndmaster = { Underarmor = "MailShirt", Chest = "FellLegionChest", Gloves = "FellLegionGloves", Pants = "MailChausses", Boots = "FellLegionBoots" },
+	thinking_machine = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
 	-- foes on the road ---------------------------------------------------------------------------------------------
 	bandit = { Underarmor = "LeatherJack", Chest = "WolfChest", Gloves = "WolfGloves", Pants = "LeatherBreeches", Boots = "WolfBoots" },
 	raider = { Underarmor = "MailShirt", Helmet = "BoarHelm", Chest = "BoarChest", Pants = "LeatherBreeches", Boots = "BoarBoots" },
@@ -65,6 +71,8 @@ local outfits: { [string]: { [string]: string } } = {
 local notes: { [string]: string } = {
 	mindflayer = "Stand-in: the mindflayer has no creature model yet. It stands on a human body under a shroud until "
 		.. "the models thread builds one (it should not be a human shape).",
+	thinking_machine = "Stand-in: a Thinking Machine is grafted flesh built for one task. It stands on a grey human body "
+		.. "until the models thread builds a construct.",
 	lord_varrow = "Warden set: a lord handy with a sword, buried in his best, unburned (IX Hearthholm).",
 }
 

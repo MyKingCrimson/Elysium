@@ -39,6 +39,7 @@ local HH = { "Hearthholm" }
 local BREW = { "Brewham" }
 local VES = { "Vessina Sangrata" }
 local LUM = { "Lumengard" }
+local KAI = { "The City of Kairos" }
 
 local places: { [string]: Place } = {
 	["hearthholm.green"] = at(HH, 0, 10),
@@ -83,6 +84,14 @@ local places: { [string]: Place } = {
 	["lumengard.wall.third_reservoir"] = at({ "The Watch Corridor", "Lumengard" }, 0, -20),
 	["lumengard.first_flame"] = at({ "Temple Quarter", "Lumengard" }, 0, 8),
 	["lumengard.convoy"] = at({ "The Drill Yard", "Lumengard" }, 0, 12),
+	-- Kairos: the four rings around the spire (offsets are guesses until the map places NpcPosts)
+	["kairos.outer_ring"] = at(KAI, 0, 120),
+	["kairos.second_ring"] = at(KAI, 70, 60),
+	["kairos.third_ring"] = at(KAI, -60, 40),
+	["kairos.atelier"] = at(KAI, -80, 10),
+	["kairos.mortuary"] = at(KAI, -50, -20),
+	["kairos.archive"] = at(KAI, 30, -30),
+	["kairos.high_court"] = at(KAI, 0, -50),
 }
 
 local spawns: { Spawn } = {
@@ -136,6 +145,14 @@ local spawns: { Spawn } = {
 	{ id = "corwen", place = "lumengard.convoy", offset = { 5, 0, 0 }, outfit = "hired_blade",
 		onlyWhen = { notFlag = "met_thirteenth" } },
 	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean" },
+	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
+	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
+	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
+	{ id = "ysolde", outfit = "houndmaster", barks = "kairos", faction = "spire" },
+	{ id = "nim", outfit = "labourer", faction = "rebellion", onlyWhen = { stageAtLeast = { quest = "fog_parts", stage = "courier" } } },
+	{ id = "soulful", outfit = "kairos_notary", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
+	{ id = "sorter", outfit = "thinking_machine", look = { skin = 6 } },
+	{ id = "luprecal", outfit = "kairos_lich", faction = "spire", look = { skin = 6 } },
 }
 
 -- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
@@ -203,6 +220,9 @@ local objects: { Object } = {
 		offset = { -6, 0, 0 }, doc = "university_note", when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" } } },
 	{ id = "toll_slip", name = "Toll slip", prompt = "Read", quest = "host_drinks_last", place = "vessina.river_scales",
 		doc = "toll_slip", when = { stageAtLeast = { quest = "host_drinks_last", stage = "still" } } },
+	{ id = "kairos_berth", name = "An empty berth", prompt = "Look", quest = "fog_parts", place = "auramvale.river_wharves",
+		offset = { 10, 0, 6 }, node = "ferryman_berth", effects = { { startQuest = "fog_parts" } },
+		when = { questDone = "eleventh_day", stageBefore = { quest = "fog_parts", stage = "fog" } } },
 	{ id = "nebbiarno_door", name = "A black iron door", prompt = "Look", quest = "host_drinks_last", place = "vessina.nebbiarno_cellar",
 		node = "nebbiarno_door", when = { stageIs = { quest = "host_drinks_last", stage = "chamber" } } },
 }

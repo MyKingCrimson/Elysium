@@ -170,7 +170,19 @@ C.Rewards = {
 		xp = { { "Magic", 150 } },
 		completes = "eleventh_day",
 	},
+	fog_parts_complete = {
+		gold = 350,
+		rep = { { "spire", 400 } },
+		repIf = {
+			{ flag = "reported_courier", faction = "spire", amount = 300 },
+			{ flag = "warned_courier", faction = "rebellion", amount = 600 },
+			{ flag = "warned_courier", faction = "spire", amount = -200 },
+		},
+		completes = "fog_parts",
+	},
 	-- smaller steps (QuestFlow rules and foes)
+	kairos_ferry = { take = { { "PathCoin", 1 } } }, -- one obol, the common coin of the road
+	kairos_exiled = { rep = { { "spire", -600 } } },
 	refused_first_glass = { rep = { { "bloc:sangrata", -400 } } },
 	green_held = { rep = { { "hearthholm", 300 } } },
 	crypt_burned = { rep = { { "hearthholm", 200 }, { "inquisition", 100 } } },
