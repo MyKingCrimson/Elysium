@@ -2,7 +2,7 @@
 -- Purpose: the one source of fog on this client. Decides Atmosphere Density, Haze, Offset and
 --   StartDistance from a few named looks blended by weather, dawn dew and tagged fog zones; drives GroundMist.
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (fog tints), QualityService, GroundMist, FogZoneData.
--- Public: start(), stop(), atmosphere() -> FogState, state() -> debug table, Looks, CFG.
+-- Public: start(), stop(), atmosphere() -> FogState, state() -> debug table, setContribution(name, t), Looks, CFG.
 --
 -- Why looks instead of sums: the old fog added six inputs together (base, palette, season,
 -- weather, dawn fog, look-up) and the Fog weather reached Density 0.68 / Haze 4.3. Here a
@@ -100,6 +100,10 @@ local CFG = {
 	ThickSpan = 0.4, -- Density above ThickFrom at which they are dimmest
 	Tag = "FogZone",
 	CullMargin = 50, -- studs past a zone's reach before it is skipped
+	-- contributions: fog another system adds while it holds a place (a city's air), on top of
+	-- weather, dawn and zones. They ease in and out instead of jumping.
+	ContributionEase = 0.35, -- per second: a contribution reaches full strength in about 3 s
+	ContributionTint = 0.5, -- how far a contribution's own Color takes the fog tint (unless it gives Tint)
 }
 FogService.CFG = CFG
 
@@ -127,6 +131,21 @@ local zoneClock = 0
 local lastState: FogState? = nil
 local hasStartDistance = false
 local debugInfo = { weather = "", dawn = 0, dew = 0, zone = "", zoneWeight = 0, mist = 0 }
+
+-- Added fog from other systems, by name. Fields: Density, Haze, Offset (added), Color (fog tint),
+-- Tint (0..1, how far Color takes over), Weight (highest Weight's Color wins). Glare is accepted
+-- and ignored (the sun discs dim from Density). shown eases 0..1; a removed entry fades out first.
+export type Contribution = {
+	Density: number?,
+	Haze: number?,
+	Offset: number?,
+	Color: Color3?,
+	Tint: number?,
+	Weight: number?,
+	Glare: number?,
+}
+type Held = { spec: Contribution, shown: number, want: number }
+local contributions: { [string]: Held } = {}
 
 local function smoothstep(e0: number, e1: number, x: number): number
 	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
@@ -324,6 +343,34 @@ local function compute(dt: number): FogState
 		end
 	end
 
+	-- contributions (a city's air): added after zones, so a city keeps its own air inside any zone
+	local cEase = math.min(1, dt * CFG.ContributionEase)
+	local cColour, cWeight, cTint = nil :: Color3?, -math.huge, 0
+	for name, h in pairs(contributions) do
+		h.shown += (h.want - h.shown) * cEase
+		if h.want == 0 and h.shown < 0.005 then
+			contributions[name] = nil
+		elseif h.shown > 0.001 then
+			local c = h.spec
+			l = {
+				Density = l.Density + (c.Density or 0) * h.shown,
+				Haze = l.Haze + (c.Haze or 0) * h.shown,
+				Offset = l.Offset + (c.Offset or 0) * h.shown,
+				Start = l.Start,
+				Tint = l.Tint,
+				Mist = l.Mist,
+				Colour = l.Colour,
+			}
+			if c.Color and (c.Weight or 0) > cWeight then
+				cColour, cWeight, cTint = c.Color, c.Weight or 0, (c.Tint or CFG.ContributionTint) * h.shown
+			end
+		end
+	end
+	if cColour then
+		colour = colour:Lerp(cColour, cTint)
+		l.Tint = math.max(l.Tint, cTint)
+	end
+
 	debugInfo.weather = w.name
 	debugInfo.dawn = dawn
 	debugInfo.dew = dew
@@ -396,6 +443,21 @@ function FogService.state()
 	}
 end
 
+-- Add (or with nil remove) a named fog contribution, e.g. a city's air while the player is inside.
+-- It eases in and out over a few seconds; calling again with a new spec retargets it.
+function FogService.setContribution(name: string, spec: Contribution?)
+	local h = contributions[name]
+	if spec then
+		if h then
+			h.spec, h.want = spec, 1
+		else
+			contributions[name] = { spec = spec, shown = 0, want = 1 }
+		end
+	elseif h then
+		h.want = 0
+	end
+end
+
 function FogService.start()
 	if started then return end
 	started = true
@@ -417,6 +479,7 @@ function FogService.stop()
 		c:Disconnect()
 	end
 	table.clear(connections)
+	table.clear(contributions)
 	table.clear(dataZones)
 	table.clear(partZones)
 	table.clear(ordered)
