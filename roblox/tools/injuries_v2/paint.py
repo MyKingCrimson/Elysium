@@ -45,6 +45,7 @@ GOLD = VERDIGRIS                      # Mend's wedge stitches (kept name: the st
 GOLD_GLOW = _lerp(VERDIGRIS, INK_T, 0.4)
 SHEEN = INK_T
 PEN = _lerp(WINE_SOFT, BG, 0.88)      # the house-ink pen line round a mark
+LIVING_BLOOD = True  # runs of blood are separate Drip cards that grow and dry in the game, not painted in
 
 
 # ---------------------------------------------------------------- canvas and helpers
@@ -54,10 +55,19 @@ class Canvas:
     def __init__(self):
         self.rgb = np.zeros((N, N, 3), np.float32)
         self.a = np.zeros((N, N), np.float32)
+        self.h = np.zeros((N, N), np.float32)  # height: + swollen or raised, - sunk (for the normal map)
+        self.w = np.zeros((N, N), np.float32)  # wetness 0..1 (for the roughness map)
 
-    def paint(self, mask, colour, alpha=1.0):
-        """Lays colour over the canvas where mask (0..1) says, at the given opacity (scalar or array)."""
+    def paint(self, mask, colour, alpha=1.0, height=None, wet=None):
+        """Lays colour over the canvas where mask (0..1) says, at the given opacity (scalar or array).
+        height / wet (scalar or array), when given, are laid the same way into the depth and wetness layers."""
         m = np.clip(mask * alpha, 0, 1)
+        if height is not None:
+            hm = np.clip(mask, 0, 1)
+            self.h = self.h * (1 - hm) + np.asarray(height, np.float32) * hm
+        if wet is not None:
+            wm = np.clip(mask, 0, 1)
+            self.w = self.w * (1 - wm) + np.asarray(wet, np.float32) * wm
         col = np.asarray(colour, np.float32) / 255.0
         if col.ndim == 1:
             col = col[None, None, :]
@@ -69,6 +79,21 @@ class Canvas:
         m = np.clip(mask * amount, 0, 1)[..., None]
         col = np.asarray(colour, np.float32) / 255.0
         self.rgb = self.rgb * (1 - m) + col * m * self.a[..., None] + self.rgb * 0  # premultiplied
+
+    def maps(self, strength=14.0, dry=0.72, glossy=0.12):
+        """Normal map (OpenGL, +Y up, as Roblox SurfaceAppearance reads it) and roughness map, both CELL px."""
+        h = np.asarray(Image.fromarray(np.clip((self.h + 1) * 127.5, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(0.8 * K)), np.float32) / 127.5 - 1
+        dx = np.zeros_like(h)
+        dy = np.zeros_like(h)
+        dx[:, 1:-1] = (h[:, 2:] - h[:, :-2]) / 2
+        dy[1:-1, :] = (h[2:, :] - h[:-2, :]) / 2
+        nx, ny, nz = -dx * strength, dy * strength, np.ones_like(h)
+        length = np.sqrt(nx * nx + ny * ny + nz * nz)
+        normal = np.dstack([nx / length, ny / length, nz / length]) * 0.5 + 0.5
+        n_img = Image.fromarray((normal * 255 + 0.5).astype(np.uint8), "RGB").resize((CELL, CELL), Image.LANCZOS)
+        rough = dry + (glossy - dry) * np.clip(self.w, 0, 1)
+        r_img = Image.fromarray((rough * 255 + 0.5).astype(np.uint8), "L").resize((CELL, CELL), Image.LANCZOS)
+        return n_img, r_img
 
     def image(self):
         a = np.clip(self.a, 0, 1)
@@ -224,7 +249,7 @@ def drips(c, rng, pts, count, length, start=0.0, width=2.6):
             stroke = np.maximum(stroke, line_mask(path[i:i + 2], w))
         bead = ellipse_mask(path[-1][0], path[-1][1] + 1, width * 0.85, width)
         m = np.maximum(stroke, bead)
-        c.paint(blur(m, 0.4), BLOOD, 0.95)
+        c.paint(blur(m, 0.4), BLOOD, 0.95, height=0.5 * blur(m, 0.8), wet=0.95)
         c.shade(blur(m - shift(m, 0.8, 0), 0.4), (60, 4, 8), 0.5)
         hl = line_mask([(p[0] - width * 0.25, p[1]) for p in path[2:9]], 0.6, 0.3)
         c.paint(hl, SHEEN, 0.35)
@@ -252,22 +277,22 @@ def slash(seed, stage):
     if stage < 2:
         # inflamed skin round the cut
         halo = poly_mask(lens(pts, 26, 0.5, seed + 2, 0.3), 9)
-        c.paint(halo, INFLAME, 0.42 * (0.55 + 0.6 * swell) * (1.0 if stage == 0 else 0.6))
+        c.paint(halo, INFLAME, 0.42 * (0.55 + 0.6 * swell) * (1.0 if stage == 0 else 0.6), height=0.22 * halo * (0.6 + 0.6 * swell))
         # shadow cast into the skin just round the lips
         c.paint(poly_mask(lens(pts, 16, 0.7, seed + 3, 0.25, open_from), 2.2), (70, 14, 16), 0.45)
         # swollen lips: raw flesh, lighter at the rim
         lips = poly_mask(lens(pts, 13.5, 0.72, seed + 3, 0.25, open_from), 0.5)
         inner = blur(poly_mask(lens(pts, 6.5, 0.9, seed + 4, 0.2, open_from)), 3.5)
         tissue = noise(seed + 5, 10, 3)
-        c.paint(lips, mix(RAW_LIGHT, RAW, np.clip(inner * 1.6 + tissue * 0.3 - 0.1, 0, 1)), 1.0)
+        c.paint(lips, mix(RAW_LIGHT, RAW, np.clip(inner * 1.6 + tissue * 0.3 - 0.1, 0, 1)), 1.0, height=0.75 - inner * 0.5 + tissue * 0.15, wet=0.55)
         bevel(c, lips, 1.6, 0.4, 0.35)
         pen_edge(c, lips, seed + 12, 1.2)
         # the depth: dark, wet, mottled with clotting blood
         core = poly_mask(lens(pts, 6.8, 0.95, seed + 6, 0.3, open_from + 0.02, 0.98), 0.4)
-        c.paint(core, mix(BLOOD, DEEP, np.clip(blur(core, 1.5) * 1.4 + tissue * 0.4 - 0.3, 0, 1)), 1.0)
+        c.paint(core, mix(BLOOD, DEEP, np.clip(blur(core, 1.5) * 1.4 + tissue * 0.4 - 0.3, 0, 1)), 1.0, height=-0.9 * blur(core, 1.5) + tissue * 0.1, wet=1.0)
         bevel(c, core, 1.2, 0.0, 0.5, sunk=True)
         clot = np.clip((noise(seed + 7, 6, 3) - 0.55) * 4, 0, 1) * blur(lips, 1) * (1 - core)
-        c.paint(clot, CLOT, 0.7)
+        c.paint(clot, CLOT, 0.7, height=0.45, wet=0.35)
         # a wet sheen along the upper inside edge, broken up
         sheen_pts = [(x, y - 4.2 * math.sin(math.pi * t) - 0.6) for x, y, t in pts if max(open_from + 0.1, 0.18) < t < 0.8]
         if len(sheen_pts) > 2:
@@ -275,8 +300,11 @@ def slash(seed, stage):
             c.paint(line_mask(sheen_pts, 1.1, 0.35) * broken, SHEEN, 0.75)
         # blood welling over the lower lip
         lower_lip = np.clip(lips - shift(lips, 0, -5), 0, 1) * np.clip((noise(seed + 11, 16, 2) - 0.3) * 2.5, 0, 1)
-        c.paint(blur(lower_lip, 0.8), BLOOD, 0.75)
-        drips(c, rng, pts, 2 if stage == 0 else 1, 26 if stage == 0 else 12, open_from)
+        c.paint(blur(lower_lip, 0.8), BLOOD, 0.75, height=0.6, wet=0.95)
+        if LIVING_BLOOD:
+            drips(c, rng, pts, 1, 7, open_from)  # only a bead at the lip: the runs are their own growing cards (Drip cells)
+        else:
+            drips(c, rng, pts, 2 if stage == 0 else 1, 26 if stage == 0 else 12, open_from)
         if stage == 0:
             spatter(c, rng, 9, 6, 14, 40, 1.4)
     if stage > 0:
@@ -286,7 +314,7 @@ def slash(seed, stage):
             if stage == 2:
                 c.paint(poly_mask(lens(pts, 8, 0.6, seed + 9, 0.2), 4), SCAR_PINK, 0.28)
             seam = line_mask(seam_pts, 3.2 if stage == 1 else 1.8, 0.5)
-            c.paint(seam, mix(SCAR_PINK, SCAR, np.clip(noise(seed + 10, 20, 2) * 1.4 - 0.2, 0, 1)), 0.95 if stage == 1 else 0.55)
+            c.paint(seam, mix(SCAR_PINK, SCAR, np.clip(noise(seed + 10, 20, 2) * 1.4 - 0.2, 0, 1)), 0.95 if stage == 1 else 0.55, height=0.5 if stage == 1 else 0.35, wet=0.1)
             bevel(c, seam, 1.0, 0.45, 0.3)
             if stage == 2:
                 # cross-hatch where the skin knitted, very faint
@@ -300,11 +328,11 @@ def slash(seed, stage):
                 x, y, _ = pts[i]
                 stitch = np.maximum(stitch, line_mask([(x - 3.4, y - 9.5), (x + 3.4, y + 9.5)], 3.3, 0.3))
             c.paint(blur(stitch, 1.5), GOLD_GLOW, 0.25)
-            c.paint(stitch, GOLD, 1.0)
+            c.paint(stitch, GOLD, 1.0, height=0.8, wet=0.2)
             bevel(c, stitch, 0.8, 0.4, 0.3)
             sx, sy, _ = pts[int(96 * upto)]
             c.paint(ellipse_mask(sx, sy, 7, 7, 3), GOLD_GLOW, 0.5)
-    return c.image()
+    return c
 
 
 def stab(seed, stage):
@@ -326,21 +354,23 @@ def stab(seed, stage):
 
     if k > 0:
         swell = noise(seed + 1, 30)
-        c.paint(ellipse_mask(0, 2, 46 * k + 8, 38 * k + 8, 12), INFLAME, 0.45 * (0.5 + 0.6 * swell) * (1 if stage == 0 else 0.6))
+        swollen = ellipse_mask(0, 2, 46 * k + 8, 38 * k + 8, 12)
+        c.paint(swollen, INFLAME, 0.45 * (0.5 + 0.6 * swell) * (1 if stage == 0 else 0.6), height=0.35 * swollen)
         c.paint(ellipse_mask(0, 3, 38 * k + 4, 30 * k + 4, 8), (92, 40, 70), 0.22)  # bruising from the blow
         c.paint(poly_mask(blob(22 * k, 0.1, seed + 2), 2.4), (70, 14, 16), 0.5)
         lips = poly_mask(blob(18 * k, 0.12, seed + 2), 0.4)
         tissue = noise(seed + 3, 8, 3)
         inner = blur(poly_mask(blob(9 * k, 0.1, seed + 4)), 3)
-        c.paint(lips, mix(RAW_LIGHT, RAW, np.clip(inner * 1.7 + tissue * 0.3 - 0.1, 0, 1)), 1.0)
+        c.paint(lips, mix(RAW_LIGHT, RAW, np.clip(inner * 1.7 + tissue * 0.3 - 0.1, 0, 1)), 1.0, height=0.8 - inner * 0.5, wet=0.55)
         bevel(c, lips, 1.5, 0.45, 0.35)
         pen_edge(c, lips, seed + 12, 1.1)
         core = poly_mask(blob(9.5 * k, 0.14, seed + 4), 0.4)
-        c.paint(core, mix(BLOOD, DEEP, np.clip(blur(core, 2) * 1.6 - 0.2, 0, 1)), 1.0)
+        c.paint(core, mix(BLOOD, DEEP, np.clip(blur(core, 2) * 1.6 - 0.2, 0, 1)), 1.0, height=-1.0 * blur(core, 2), wet=1.0)
         bevel(c, core, 1.0, 0.0, 0.55, sunk=True)
         c.paint(ellipse_mask(-4 * k, -4 * k, 3.2 * k, 1.4 * k, 0.6), SHEEN, 0.7)
         pts = [(0, 0, 0.5)] * 3
-        drips(c, rng, [(0, 4 * k, t / 10) for t in range(11)], 1 if stage else 2, 34 * k, 0.0, 3.0)
+        if not LIVING_BLOOD:
+            drips(c, rng, [(0, 4 * k, t / 10) for t in range(11)], 1 if stage else 2, 34 * k, 0.0, 3.0)
         del pts
         if stage == 0:
             spatter(c, rng, 7, 4, 8, 34, 1.3)
@@ -355,7 +385,7 @@ def stab(seed, stage):
             c.paint(blur(star, 1.5), GOLD_GLOW, 0.25)
         c.paint(star, col, 1.0 if stage == 1 else 0.5)
         bevel(c, star, 0.9, 0.45, 0.25)
-    return c.image()
+    return c
 
 
 def bruise(seed, stage):
@@ -390,14 +420,14 @@ def bruise(seed, stage):
         strength = 0.3
     depth = np.clip(field * 1.6 - 0.45 + (n3 - 0.5) * 0.25, 0, 1)
     colour = np.where(depth[..., None] < 0.5, mix(outer, mid, depth * 2), mix(mid, core, depth * 2 - 1))
-    c.paint(blur(shape, 2), colour, strength * (0.85 + 0.2 * n3))
+    c.paint(blur(shape, 2), colour, strength * (0.85 + 0.2 * n3), height=0.3 * blur(shape, 6) * (1.0 if stage == 0 else 0.4))
     if stage == 0:
         # broken vessels: tiny dark red points where the blow landed
         pet = np.clip((noise(seed + 3, 3, 1) - 0.86) * 10, 0, 1) * np.clip(field * 3 - 2.0, 0, 1)
         c.paint(pet, (104, 18, 36), 0.6)
         # slight swelling catches the light
         c.shade(blur(np.clip(shape - shift(shape, 6, 6), 0, 1), 4), INK_T, 0.12)
-    return c.image()
+    return c
 
 
 def crack(seed, stage):
@@ -426,20 +456,20 @@ def crack(seed, stage):
         c.paint(ellipse_mask(0, 0, 70, 58, 16), (80, 36, 84), 0.4 * (0.6 + 0.5 * noise(seed + 1, 30)))
         c.paint(blur(lines, 5), INFLAME, 0.5)
         lips = blur(lines, 1.2)
-        c.paint(np.clip(lips * 1.8, 0, 1), RAW, 0.9)
-        c.paint(lines, mix(BLOOD, DEEP, np.clip(noise(seed + 2, 8, 2) * 1.3 - 0.1, 0, 1)), 1.0)
+        c.paint(np.clip(lips * 1.8, 0, 1), RAW, 0.9, height=0.45, wet=0.5)
+        c.paint(lines, mix(BLOOD, DEEP, np.clip(noise(seed + 2, 8, 2) * 1.3 - 0.1, 0, 1)), 1.0, height=-0.7, wet=1.0)
         bevel(c, np.clip(lips * 1.8, 0, 1), 1.0, 0.3, 0.3)
         spatter(c, rng, 5, 0, 4, 30, 1.2)
     elif stage == 1:
         c.paint(ellipse_mask(0, 0, 60, 50, 16), (120, 100, 90), 0.25)
         c.paint(blur(lines, 2), GOLD_GLOW, 0.3)
-        c.paint(lines, GOLD, 1.0)
+        c.paint(lines, GOLD, 1.0, height=0.5, wet=0.2)
         bevel(c, lines, 0.8, 0.5, 0.25)
     else:
         c.paint(blur(lines, 2), SCAR_PINK, 0.25)
-        c.paint(lines, SCAR, 0.45)
+        c.paint(lines, SCAR, 0.45, height=0.25)
         bevel(c, lines, 0.7, 0.35, 0.2)
-    return c.image()
+    return c
 
 
 def blackeye(seed, stage):
@@ -461,12 +491,12 @@ def blackeye(seed, stage):
     else:
         outer, core, strength = (176, 160, 92), (150, 134, 96), 0.3
     depth = np.clip(ring * 1.4 - 0.2 + (n2 - 0.5) * 0.3, 0, 1)
-    c.paint(blur(ring, 2.5), mix(outer, core, depth), strength * (0.8 + 0.3 * n2))
+    c.paint(blur(ring, 2.5), mix(outer, core, depth), strength * (0.8 + 0.3 * n2), height=0.35 * blur(ring, 5) * (1.0 if stage == 0 else 0.4))
     if stage == 0:
         # a faint crease under the swollen lower lid
         crease = np.clip(1 - np.abs(np.sqrt((x / 46) ** 2 + ((y - 20) / 18) ** 2) - 1) * 10, 0, 1) * (y > 24)
         c.paint(blur(crease, 1.5), (40, 14, 30), 0.2)
-    return c.image()
+    return c
 
 
 def graze(seed, stage):
@@ -485,20 +515,20 @@ def graze(seed, stage):
     if stage == 0:
         c.paint(blur(patch, 4), INFLAME, 0.45)
         c.paint(np.clip(patch * 1.3, 0, 1), mix(RAW_LIGHT, RAW, noise(seed + 2, 14, 2)), 0.6)
-        c.paint(scratches, mix(RAW, BLOOD, noise(seed + 3, 10, 2)), 0.95)
+        c.paint(scratches, mix(RAW, BLOOD, noise(seed + 3, 10, 2)), 0.95, height=-0.4, wet=0.8)
         bevel(c, scratches, 0.7, 0.0, 0.4, sunk=True)
         beads = np.clip((noise(seed + 4, 3, 1) - 0.7) * 10, 0, 1) * scratches
-        c.paint(blur(beads, 0.8), BLOOD, 1.0)
+        c.paint(blur(beads, 0.8), BLOOD, 1.0, height=0.5, wet=1.0)
         c.paint(shift(blur(beads, 0.4), -0.6, -0.6) * 0.6, SHEEN, 0.4)
     elif stage == 1:
         c.paint(blur(patch, 4), INFLAME, 0.22)
         scab = np.clip(scratches * 1.4 + blur(np.clip((noise(seed + 5, 10, 2) - 0.6) * 3, 0, 1) * patch, 1), 0, 1)
-        c.paint(scab, mix((112, 46, 34), (70, 24, 20), noise(seed + 6, 4, 2)), 0.9)
+        c.paint(scab, mix((112, 46, 34), (70, 24, 20), noise(seed + 6, 4, 2)), 0.9, height=0.4 + 0.2 * noise(seed + 7, 4, 2), wet=0.15)
         bevel(c, scab, 0.7, 0.35, 0.3)
     else:
         c.paint(patch, SCAR_PINK, 0.25)
         c.paint(scratches, SCAR, 0.45)
-    return c.image()
+    return c
 
 
 # ---------------------------------------------------------------- what the wound does to what is worn
@@ -518,8 +548,9 @@ def tear(seed):
             ln = w * (0.15 + rng.random() * 0.35) + 2
             threads = np.maximum(threads, line_mask([(x, y + sgn * (w + 2)), (x + (rng.random() - 0.5) * 6, y + sgn * (w - ln))], 0.9 + rng.random() * 0.7, 0.2))
     gap = poly_mask(gap_outline, 0.6)
-    c.paint(gap, mix((40, 24, 22), (16, 10, 10), blur(gap, 3)), 0.96)
-    c.paint(gap * np.clip((noise(seed + 2, 12, 2) - 0.45) * 3, 0, 1), (96, 16, 20), 0.55)  # blood in the gap
+    c.paint(gap, mix((40, 24, 22), (16, 10, 10), blur(gap, 3)), 0.96, height=-0.8 * blur(gap, 2))
+    soak = gap * np.clip((noise(seed + 2, 12, 2) - 0.45) * 3, 0, 1)
+    c.paint(soak, (96, 16, 20), 0.55, wet=0.9 * soak)  # blood in the gap
     # a lighter torn edge, then 5 longer frayed strands hanging off the lips
     rim = np.clip(poly_mask(lens(pts, 19.5, 0.6, seed + 1, 0.4), 0.5) - gap, 0, 1)
     c.paint(rim, (255, 255, 255), 0.6)
@@ -530,9 +561,9 @@ def tear(seed):
         ln = w * (0.55 + rng.random() * 0.3)
         bend = (rng.random() - 0.5) * 8
         threads = np.maximum(threads, line_mask([(x, y + sgn * (w + 1)), (x + bend * 0.5, y + sgn * (w - ln * 0.5)), (x + bend, y + sgn * (w - ln))], 1.8, 0.25))
-    c.paint(threads, (255, 255, 255), 0.95)
+    c.paint(threads, (255, 255, 255), 0.95, height=0.4)
     bevel(c, threads, 0.6, 0.0, 0.4)
-    return c.image()
+    return c
 
 
 def rent(seed):
@@ -548,11 +579,11 @@ def rent(seed):
     c.paint(blur(groove, 2.5), (20, 16, 16), 0.5)  # soot and shadow round the cut
     burr = np.clip(poly_mask(lens(pts, 10.5, 0.7, seed + 2, 0.15, skew=-0.25), 0.5) - groove, 0, 1)
     lower_half = np.clip(burr - shift(burr, 0, 2.5), 0, 1)
-    c.paint(burr, (150, 150, 150), 0.8)
+    c.paint(burr, (150, 150, 150), 0.8, height=0.5)
     c.paint(lower_half, (255, 255, 255), 0.7)  # thin bright torn edge (the ink burr once tinted)
-    c.paint(groove, mix(_lerp(BG, FOG, 0.4), BG, blur(groove, 2)), 1.0)
+    c.paint(groove, mix(_lerp(BG, FOG, 0.4), BG, blur(groove, 2)), 1.0, height=-1.0 * blur(groove, 1.5))
     bevel(c, groove, 1.2, 0.0, 0.6, sunk=True)
-    return c.image()
+    return c
 
 
 def dent(seed):
@@ -560,7 +591,7 @@ def dent(seed):
     rng = np.random.default_rng(seed)
     c = Canvas()
     bowl = ellipse_mask(0, 0, 54, 42, 6)
-    c.paint(bowl, (120, 120, 120), 0.35)
+    c.paint(bowl, (120, 120, 120), 0.35, height=-0.9 * bowl)
     upper = np.clip(bowl - shift(ellipse_mask(0, 0, 54, 42, 6), 7, 9), 0, 1)
     lower = np.clip(bowl - shift(ellipse_mask(0, 0, 54, 42, 6), -7, -9), 0, 1)
     c.paint(blur(upper, 4), (22, 20, 20), 0.75)
@@ -572,15 +603,46 @@ def dent(seed):
         r0 = 48 + rng.random() * 4
         arc = [(math.cos(a + k * 0.06) * (r0 + k * 3.2) * 1.15, math.sin(a + k * 0.06) * (r0 + k * 3.2) * 0.9) for k in range(6)]
         crease = line_mask(arc, 1.4, 0.3)
-        c.paint(crease, (30, 26, 26), 0.6)
+        c.paint(crease, (30, 26, 26), 0.6, height=-0.3)
         c.paint(shift(crease, 0.8, 0.8), (255, 255, 255), 0.4)
-    return c.image()
+    return c
+
+
+def drip(seed):
+    """A run of blood for the living-blood cards: starts wide at the top edge of the cell, runs down, ends in a bead.
+    The game shows it on a card whose height grows from 0 (the Texture tile stays put, so the run is revealed,
+    never stretched) and darkens it as it dries."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    top, bottom = -118, 70 + rng.random() * 40
+    path = []
+    x = (rng.random() - 0.5) * 6
+    for i in range(41):
+        t = i / 40
+        x += (rng.random() - 0.5) * 2.4 + math.sin(t * 9 + seed) * 0.5
+        path.append((x, top + (bottom - top) * t))
+    run = np.zeros((N, N), np.float32)
+    for i in range(40):
+        t = i / 40
+        w = 20 * (1 - t) ** 1.4 + 7 + 2 * math.sin(t * 23 + seed)
+        run = np.maximum(run, line_mask(path[i:i + 2], w))
+    bx, by = path[-1]
+    bead = ellipse_mask(bx, by + 3, 8.5, 10.5)
+    bead = np.maximum(bead, ellipse_mask(path[0][0], top + 4, 26, 9))  # where it spills over the lip
+    m = blur(np.maximum(run, bead), 0.4)
+    depth = blur(m, 1.2)
+    c.paint(m, mix(BLOOD, CLOT, np.clip(noise(seed + 1, 18, 2) * 0.8, 0, 1)), 0.96, height=0.7 * depth, wet=1.0)
+    hl = line_mask([(p[0] - 3.0, p[1]) for p in path[3:36]], 1.6, 0.4)
+    c.paint(hl * np.clip((noise(seed + 2, 10, 2) - 0.35) * 3, 0, 1), SHEEN, 0.45)
+    return c
 
 
 KINDS = {
     "Slash": (slash, 3, 3), "Stab": (stab, 2, 3), "Bruise": (bruise, 3, 3), "Crack": (crack, 2, 3),
     "BlackEye": (blackeye, 2, 3), "Graze": (graze, 2, 3), "Tear": (tear, 2, 1), "Rent": (rent, 2, 1), "Dent": (dent, 1, 1),
+    "Drip": (drip, 3, 1),
 }
+METAL = {"Rent", "Dent"}  # worn plate: smoother than skin where it is not cut
 STAGES = ("Fresh", "Closing", "Healed")
 
 
@@ -593,13 +655,16 @@ def main():
         if only and kind != only:
             continue
         for v in range(1, variants + 1):
-            seed = v * 7919 + 13 + hash(kind) % 1000 * 0
+            seed = v * 7919 + 13
             for s in range(stages):
-                img = fn(seed, s) if stages > 1 else fn(seed)
+                c = fn(seed, s) if stages > 1 else fn(seed)
                 name = kind + str(v) + ("_" + STAGES[s] if stages > 1 else "")
-                img.save(os.path.join(out, name + ".png"))
+                c.image().save(os.path.join(out, name + ".png"))
+                normal, rough = c.maps(dry=0.4 if kind in METAL else 0.72)
+                normal.save(os.path.join(out, name + "_n.png"))
+                rough.save(os.path.join(out, name + "_r.png"))
                 count += 1
-    print(count, "drawings ->", out)
+    print(count, "drawings (colour, normal, roughness) ->", out)
 
 
 if __name__ == "__main__":
