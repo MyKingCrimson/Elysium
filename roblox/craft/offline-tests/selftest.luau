@@ -189,7 +189,13 @@ check("a known scroll is not used up", list[3].count == 1)
 -- quest and NPC
 check("quest grant", RS.grantQuest(pl, "WayfarerKit") and RS.knows(pl, "Crafting:WayfarerJerkin"))
 local talk = RS.talk(pl, "HearthholmTailor")
-check("NPC teaches what the level and flag allow", RS.knows(pl, "Crafting:TravelCloak") and RS.knows(pl, "Crafting:Gambeson") and #talk.taught == 2)
+do -- the tailor also teaches the rarer underarmours ([Wardrobe]); count what level 50 allows
+  local allowed = 0
+  for _, t in ipairs(require({__mod="RecipeConfig"}).Teachers.HearthholmTailor.teaches) do
+    if t.level <= 50 and t.recipe ~= "Crafting:TravelCloak" and t.recipe ~= "Crafting:Gambeson" then allowed += 1 end
+  end
+  check("NPC teaches what the level and flag allow", RS.knows(pl, "Crafting:TravelCloak") and RS.knows(pl, "Crafting:Gambeson") and #talk.taught == 2 + allowed and not RS.knows(pl, "Crafting:PlateHarness"))
+end
 local crim = RS.talk(pl, "CrimsonForgemaster")
 check("Crimson Forgemaster teaches crimson steel at Smithing 50+", RS.knows(pl, "Smithing:Bar_CrimsonSteel"))
 -- bulk-only (owner, Dec 13): stackable outputs have no minigame; equipment keeps it

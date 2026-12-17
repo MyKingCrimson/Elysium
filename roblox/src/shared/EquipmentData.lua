@@ -399,6 +399,8 @@ function E.totals(equipment)
 	for _, st in ipairs(E.Stats) do t[st.id] = 0 end
 	for _, s in ipairs(E.Slots) do
 		local def = itemAt(equipment, s.id)
+		local worn = equipment and equipment[s.id]
+		if worn and worn.dur == 0 then def = nil end -- [Wardrobe] broken underarmour gives nothing until it is repaired
 		if def and def.stats then
 			for k, v in pairs(def.stats) do t[k] = (t[k] or 0) + v end
 		end
@@ -445,7 +447,7 @@ function E.pack(equipment)
 	local out = {}
 	for _, s in ipairs(E.Slots) do
 		local e = equipment and equipment[s.id]
-		out[s.id] = (e and s.id ~= "Ring1") and { id = e.id } or 0
+		out[s.id] = (e and s.id ~= "Ring1") and { id = e.id, dur = e.dur } or 0 -- [Wardrobe] dur: underarmour wear
 	end
 	return out
 end
@@ -455,7 +457,7 @@ function E.unpack(raw)
 	for _, s in ipairs(E.Slots) do
 		local e = raw[s.id]
 		local def = type(e) == "table" and E.Items[e.id]
-		eq[s.id] = (def and s.id ~= "Ring1" and E.fits(def, s.id)) and { id = e.id } or false
+		eq[s.id] = (def and s.id ~= "Ring1" and E.fits(def, s.id)) and { id = e.id, dur = type(e.dur) == "number" and e.dur or nil } or false -- [Wardrobe]
 	end
 	return eq
 end

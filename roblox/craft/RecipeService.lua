@@ -22,6 +22,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Craft = ReplicatedStorage:WaitForChild("Craft")
 local Recipes = require(Craft:WaitForChild("Recipes"))
+-- [Wardrobe] underarmour goes to the character's wardrobe; looked up on first use (absent in the offline tests)
+local ward
+local function wardrobe()
+	if ward == nil then
+		local ok, w = pcall(function()
+			return require(game:GetService("ServerScriptService"):FindFirstChild("Wardrobe", true))
+		end)
+		ward = ok and w or false
+	end
+	return ward or nil
+end
 local R = Recipes.R
 
 local RS = { Recipes = Recipes }
@@ -159,6 +170,8 @@ end
 ---------------------------------------------------------------------------
 -- adds to a character that may not be the one playing (a slot switched mid-craft)
 local function addInto(player, c, id, n)
+	local w = wardrobe()
+	if w and w.isUnder(id) then return w.claim(c, id, n) end -- [Wardrobe] underarmour never goes in the pack (the wardrobe, else the box)
 	if select(2, S.data(player)) == c then return S.add(player, id, n) end
 	local def = D.get(id)
 	if not def then return n end
