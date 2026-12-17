@@ -37,9 +37,9 @@ local SUBTITLE = {
 local PRESETS = {
 	["StormWall"] = { Ambient = Color3.fromRGB(60, 66, 90), OutdoorAmbient = Color3.fromRGB(70, 78, 104), Brightness = 0.8, ClockTime = 18.2,
 		atmo = { Density = 0.48, Color = Color3.fromRGB(96, 104, 130), Decay = Color3.fromRGB(54, 60, 84), Haze = 3 }, tint = Color3.fromRGB(196, 206, 236) },
-	-- Kairos: greyed green twilight all day (owner, Dec 17; colours in Theme.Sky.Kairos)
-	["The City of Kairos"] = { Ambient = Theme.Sky.Kairos.Ambient, OutdoorAmbient = Theme.Sky.Kairos.OutdoorAmbient, ClockTime = 18.6,
-		atmo = { Density = 0.4, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 2 }, tint = Theme.Sky.Kairos.Tint },
+	-- Kairos: greyed green twilight all day (owner, Dec 17; colours in Theme.Sky.Kairos, light numbers as tuned in the place)
+	["The City of Kairos"] = { Ambient = Theme.Sky.Kairos.Ambient, OutdoorAmbient = Theme.Sky.Kairos.OutdoorAmbient, Brightness = 2, ClockTime = 17.9,
+		atmo = { Density = 0.34, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 1.2 }, tint = Theme.Sky.Kairos.Tint },
 	["Vessina Sangrata"] = { ClockTime = 17.6, atmo = { Density = 0.34, Color = Color3.fromRGB(200, 150, 150), Decay = Color3.fromRGB(120, 60, 70), Haze = 1.6 },
 		tint = Color3.fromRGB(255, 232, 228) },
 	["Siren's End"] = { Brightness = 1.6, atmo = { Density = 0.4, Color = Color3.fromRGB(170, 180, 190), Decay = Color3.fromRGB(90, 100, 110), Haze = 2.2 },

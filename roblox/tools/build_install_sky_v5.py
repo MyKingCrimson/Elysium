@@ -6,8 +6,10 @@ What the installer does in the place (command bar, edit mode), all or nothing:
   * ReplicatedStorage.SkySystem: replaced whole, only if it still equals commit 5696974 (sun fix 4,
     length + byte sum), the version live in Elysium Remake since Dec 17 05:05.
   * ReplicatedStorage.SkyPainter, HorizonRing, HorizonData: new ModuleScripts (the far-land ring, point 17).
-  * ElysiumTheme, FogService, the CityGates LocalScript: patched by hunks (each old block must be
-    found exactly once), so other threads' changes to those scripts stay.
+  * ElysiumTheme, FogService: patched by hunks (each old block must be found exactly once), so
+    other threads' changes to those scripts stay.
+  * The CityGates LocalScript: its Kairos preset (two lines, whatever values the place has now;
+    the bugfix thread's sync of Dec 17 changed them) is replaced by the Theme.Sky.Kairos one.
   * Copies of every changed script go to ServerStorage.SkyV5Backup first.
 """
 import difflib
@@ -19,7 +21,6 @@ SKY = "roblox/src/shared/SkySystem.lua"
 PATCHED = {
     "ElysiumTheme": ("roblox/src/shared/ElysiumTheme.lua", 'RS:FindFirstChild("ElysiumTheme")'),
     "FogService": ("roblox/src/shared/FogService.lua", 'RS:FindFirstChild("FogService")'),
-    "CityGates": ("roblox/map/runtime/CityGates.client.lua", 'findLocal("CityGates")'),
 }
 
 
@@ -93,6 +94,25 @@ def main(out_path):
         lua.append("\t\ttable.insert(writes, { s, src })")
         lua.append("\tend")
         lua.append("end")
+    kairos = [l for l in show(head, "roblox/map/runtime/CityGates.client.lua").splitlines(keepends=True)]
+    at = next(i for i, l in enumerate(kairos) if l.startswith('\t["The City of Kairos"] = {'))
+    kairos_new = "".join(kairos[at - 1:at + 2])  # its comment line and the two preset lines
+    lua += [
+        "do -- CityGates: the Kairos preset",
+        '\tlocal s = findLocal("CityGates")',
+        '\tif not s then table.insert(problems, "CityGates missing") else',
+        '\t\tlocal src = s.Source',
+        r"""		local a, b = string.find(src, '\t%["The City of Kairos"%] = {[^\n]*\n[^\n]*\n')""",
+        r"""		if not a or string.find(src, '%["The City of Kairos"%] = {', b) then""",
+        r"""			table.insert(problems, "CityGates: the Kairos preset is not found exactly once")""",
+        "\t\telse",
+        f"\t\t\tsrc = string.sub(src, 1, a - 1) .. {long_string(kairos_new)} .. string.sub(src, b + 1)",
+        r"""			src = string.gsub(src, "Kairos's violet dusk", "Kairos's green twilight")""",
+        "\t\t\ttable.insert(writes, { s, src })",
+        "\t\tend",
+        "\tend",
+        "end",
+    ]
     lua += [
         "if #problems > 0 then",
         '\tprint("SKYV5 nothing changed:") for _, p in ipairs(problems) do print("SKYV5  ", p) end',
