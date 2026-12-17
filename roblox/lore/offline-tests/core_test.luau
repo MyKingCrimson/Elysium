@@ -1,0 +1,203 @@
+-- Offline playthrough of The sealed keep through LoreCore, the way the server drives it.
+local LoreRegistry = require(ROOT:WaitForChild("LoreRegistry"))
+local Core = require(ROOT:WaitForChild("LoreCore"))
+local reg = LoreRegistry.get()
+local RACE = "Dwarf"
+local st = Core.newState()
+local fails = 0
+local function check(ok, what)
+	if not ok then fails += 1; print("FAIL", what) end
+end
+local played, docs, gifts = {}, {}, {}
+local function drain(out)
+	for _, o in ipairs(out) do
+		if o.kind == "doc" then table.insert(docs, o.doc)
+		elseif o.kind == "give" then table.insert(gifts, o.item)
+		elseif o.kind == "play" then table.insert(played, o) end
+	end
+end
+-- runs a talk from (quest, node), picking replies whose text contains the next pick
+local function run(quest, node, picks)
+	local i = 1
+	while node do
+		local out = {}
+		local view = Core.enter(reg, st, RACE, quest, node, out)
+		check(view ~= nil, "node " .. tostring(node))
+		if not view then return end
+		local pick = 0
+		if #view.replies > 0 then
+			local want = picks[i]; i += 1
+			for k, r in ipairs(view.replies) do
+				if want and string.find(r.text, want, 1, true) then pick = k end
+			end
+			check(pick > 0, ("no reply %q at %s"):format(tostring(want), node))
+			if pick == 0 then return end
+		end
+		node = Core.choose(reg, st, RACE, quest, node, view, pick, out)
+		Core.runRules(reg, st, RACE, out)
+		drain(out)
+	end
+end
+local function talk(spawnId, picks)
+	local q, n = Core.greetingFor(reg, st, RACE, spawnId)
+	check(n ~= nil, "greeting for " .. spawnId)
+	if n then run(q, n, picks or {}) end
+end
+local function playQueued()
+	while #played > 0 do
+		local p = table.remove(played, 1)
+		run(p.quest, p.node, {})
+	end
+end
+local function stage(q) return st.q[q] and st.q[q].s end
+local function event(effects, quest)
+	local out = {}
+	Core.applyEffects(reg, st, effects, quest, RACE, out)
+	Core.runRules(reg, st, RACE, out)
+	drain(out)
+end
+local function object(id, picks)
+	local o = reg.objects[id]
+	if o.node then run(o.quest, o.node, picks or {}) end
+	if o.effects then event(o.effects, o.quest) end
+	if o.once then st.f["used_" .. id] = true end
+end
+local function scene(id)
+	for _, s in ipairs(reg.scenes) do
+		if s.id == id then
+			st.f["scene_" .. id] = true
+			run(s.quest, s.node, {})
+		end
+	end
+end
+local function foe(id)
+	local f = reg.foes[id]
+	local ctx = Core.context(reg, st, RACE)
+	check(require(ROOT:WaitForChild("LoreConditions")).eval(f.when, ctx), "foe " .. id .. " eligible")
+	event(f.onDefeat, f.quest)
+	if f.play then run(f.quest, f.play, {}) end
+end
+
+local out = {}
+Core.begin(reg, st, out); drain(out); played = {}
+run("sealed_keep", "carriage_wake", { "Take the ring" })
+check(stage("sealed_keep") == "notice", "after the Carriage: notice, got " .. tostring(stage("sealed_keep")))
+object("joes_notice")
+check(stage("sealed_keep") == "first_cup", "notice read")
+check(docs[1] == "joes_notice", "notice document opened")
+talk("joe", { "I read your notice", "I'll go in with you" })
+check(stage("sealed_keep") == "prepare", "prepare, got " .. tostring(stage("sealed_keep")))
+talk("smith", { "Can the keep doors be opened?" })
+talk("shrinekeeper", { "I'm ready" })
+print("after smith+shrine:", stage("sealed_keep"), st.f.saw_smith, st.f.saw_shrinekeeper)
+check(stage("sealed_keep") == "hold_green", "hold the green")
+foe("green_fallen")
+scene("mansion_enter")
+check(stage("sealed_keep") == "mansion", "mansion")
+object("lords_desk")
+object("cellar_stair", { "Unlock the grate" })
+print("cellar:", stage("sealed_keep"))
+check(stage("sealed_keep") == "crypt", "crypt, got " .. tostring(stage("sealed_keep")))
+check(table.find(gifts, "CryptGrateKey") ~= nil, "smith gave the grate key")
+scene("crypt_enter")
+foe("lord_guardian")
+check(stage("sealed_keep") == "household", "household, got " .. tostring(stage("sealed_keep")))
+object("survivor_1"); object("survivor_2"); object("survivor_3")
+check(stage("sealed_keep") == "throne_room", "throne room, got " .. tostring(stage("sealed_keep")))
+local hidden = Core.hidden(reg, st, RACE)
+check(table.find(hidden, "lady") == nil, "lady visible in the throne room")
+check(table.find(hidden, "survivor_1") ~= nil, "survivor gone after leading out")
+talk("lady", { "Draw your blade" })
+foe("lady_isolde")
+check(table.find(Core.hidden(reg, st, RACE), "lady") ~= nil, "lady hidden after the fight")
+local before = Core.points(reg, st, "hearthholm", RACE)
+talk("joe", { "carry word" })
+check(stage("sealed_keep") == "aftermath", "aftermath")
+check(st.q.sealed_keep.d == true, "sealed keep done")
+check(stage("road_remembers") == "offering", "long road south starts arc 2, got " .. tostring(stage("road_remembers")))
+print("hearthholm standing", before, "->", Core.points(reg, st, "hearthholm", RACE), "tier", Core.tier(reg, st, "hearthholm", RACE))
+check(Core.tier(reg, st, "hearthholm", RACE) >= 4, "hearthholm tier rises")
+-- swearing
+local ok, msg = Core.swear(reg, st, "hearthholm", RACE, 1000, {})
+print("swear:", ok, msg)
+check(ok, "swear to hearthholm")
+local ok2 = Core.swear(reg, st, "brewham", RACE, 2000, {})
+check(not ok2, "second oath in a bloc refused (tier or cooldown)")
+-- save round trip
+local packed = Core.pack(st)
+local st2 = Core.normalize(reg, packed)
+check(st2.q.sealed_keep.s == "aftermath" and st2.f.lady_defeated and st2.sw.orchard.f == "hearthholm", "save round trip")
+local j = Core.journal(reg, st, RACE)
+print("journal quests", #j.quests, "standing rows", #j.standing)
+-- Tiefling gets the Inquisition at a lower start
+print("inquisition start tier, tiefling:", Core.tier(reg, Core.newState(), "inquisition", "Tiefling"), "human:", Core.tier(reg, Core.newState(), "inquisition", "Human"))
+-- The seam not mined (Astorre): both endings
+for _, ending in ipairs({ "Leave it", "Dig" }) do
+	st = Core.newState()
+	talk("tolliver", { "look at it" })
+	check(stage("seam_not_mined") == "survey", "seam quest started")
+	object("astorre_seam")
+	check(stage("seam_not_mined") == "smith", "seam surveyed")
+	scene("astorre_deep_song")
+	talk("gunnhild", { "seam past", "doors" })
+	check(st.f.asked_about_doors and stage("seam_not_mined") == "library", "silence at the doors")
+	talk("orrin", { "agreement give" })
+	check(stage("seam_not_mined") == "choice", "terms heard")
+	talk("tolliver", { ending })
+	check(st.q.seam_not_mined.d and stage("seam_not_mined") == "after", "seam quest done (" .. ending .. ")")
+end
+-- The fog parts (Kairos): both branches of the courier choice reach the court and complete
+for _, branch in ipairs({ "Nothing", "Your face" }) do
+	st = Core.newState()
+	st.q.eleventh_day = { s = "after", d = true }
+	local ctx = Core.context(reg, st, RACE)
+	check(require(ROOT:WaitForChild("LoreConditions")).eval(reg.objects.kairos_berth.when, ctx), "berth shown after the long road")
+	object("kairos_berth", { "obol" })
+	check(stage("fog_parts") == "fog", "paid the ferryman")
+	scene("kairos_fog")
+	talk("hesper", { "Tell me", "keep them" })
+	check(stage("fog_parts") == "nightfall", "manners heard")
+	talk("corvin", { "Not tonight" })
+	check(st.f.second_life_postponed and stage("fog_parts") == "outsider", "contract postponed")
+	talk("ysolde", { "carry it" })
+	talk("nim", { branch })
+	check(stage("fog_parts") == "dead_file", "courier choice " .. branch)
+	if branch == "Nothing" then
+		talk("soulful", { "How do" })
+		talk("sorter", { "pages that go quiet" })
+	else
+		talk("sorter", { "Houndmaster's report" })
+	end
+	check(st.f.knows_dead_file and stage("fog_parts") == "court", "dead file found")
+	talk("luprecal", { "dead files" })
+	check(stage("fog_parts") == "after" and st.q.fog_parts.d, "fog parts complete (" .. branch .. ")")
+end
+-- feuds: faction PvP missions between sworn rivals
+local Feuds = require(ROOT:WaitForChild("LoreFeuds"))
+local a, b = Core.newState(), Core.newState()
+check(#Feuds.offered(reg, a) == 0, "no feuds offered unsworn")
+check(not Feuds.take(reg, a, "feud_broken_contracts", 100), "unsworn cannot take a feud")
+Core.addRep(reg, a, "guild", 5000, "Human", {})
+Core.addRep(reg, b, "mafia", 5000, "Human", {})
+check(Core.swear(reg, a, "guild", "Human", 100, {}), "a swears to the Guild")
+check(Feuds.take(reg, a, "feud_broken_contracts", 100), "a takes the Guild feud")
+check(not Feuds.counts(reg, a, {}), "an unsworn victim never counts")
+check(not Feuds.counts(reg, a, { guild = true }), "a fellow Guild sworn does not count")
+check(Feuds.counts(reg, a, { mafia = true }), "a Mafia sworn counts")
+local fo = {}
+local goldBefore = 0
+for i = 1, 3 do
+	local done = Feuds.mark(reg, a, 200 + i, "Human", fo)
+	check(done == (i == 3), "mark " .. i .. " done=" .. tostring(i == 3))
+end
+for _, o in ipairs(fo) do if o.kind == "gold" then goldBefore += o.amount end end
+check(goldBefore == reg.config.Feud.Rewards.feud_auramvale.gold, "feud reward gold")
+check(a.pm.id == nil and a.pm.c > 203, "cooldown after the feud")
+check(not Feuds.take(reg, a, "feud_broken_contracts", 210), "cooldown refuses a new feud")
+check(Feuds.take(reg, a, "feud_broken_contracts", 210 + reg.config.Feud.CooldownMinutes * 60), "feud again after cooldown")
+Feuds.mark(reg, a, 9999, "Human", {})
+local a2 = Core.normalize(reg, Core.pack(a))
+check(a2.pm.id == "feud_broken_contracts" and a2.pm.n == 1, "feud survives the save round trip")
+check(#Feuds.journal(reg, a2, 10000) >= 1, "journal lists the feud")
+check(Feuds.drop(reg, a2, 10000), "drop a feud")
+print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

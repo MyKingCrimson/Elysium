@@ -127,6 +127,7 @@ ControlsData.Groups = {
 		{ text = "Equipment and body", kb = { "=P" }, pad = { K.ButtonSelect } },
 		{ text = "Fighting styles", kb = { "=K" } },
 		{ text = "Skills", kb = { "=J" } },
+		{ text = "Journal: quests and standing", kb = { "=O" }, pad = { "Menu, then Journal" } }, -- [ElysiumLore]
 		{ text = "Menu", kb = { "=M" }, pad = { K.DPadDown }, hud = true },
 		{ text = "This list of controls", kb = { "=L", K.F1 }, hud = "Controls" },
 		{ text = "Show or hide these hints", kb = { K.H }, hud = "Hide hints" },

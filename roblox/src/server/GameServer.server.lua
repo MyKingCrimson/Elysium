@@ -137,6 +137,7 @@ local function serialize(profile)
 				name = c.name, race = c.race, created = c.created, cracks = c.cracks, shattered = c.shattered,
 				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
 				styles = c.styles, -- [ElysiumFight]
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
 				equipment = EQUIP.packEquipment(c), body = c.body or {}, look = EQUIP.packLook(c), -- [ElysiumEquip]
 				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
 			}
@@ -157,6 +158,7 @@ local function deserialize(raw)
 				created = c.created or os.time(), cracks = c.cracks or 0, shattered = c.shattered or false,
 				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Strength = 0, Vigor = 0 },
 				styles = type(c.styles) == "table" and c.styles or {}, -- [ElysiumFight]
+				lore = type(c.lore) == "table" and c.lore or nil, -- [ElysiumLore] quests, flags, standing (QuestService)
 				inv = {
 					bag = unpackList(c.inv and c.inv.bag, ITEMS.BagSize),
 					bar = unpackList(c.inv and c.inv.bar, ITEMS.BarSize),
@@ -838,6 +840,28 @@ local function bindable(name, fn)
 	b.Parent = ServerStorage
 end
 bindable("GiveItem", function(player, id, count) return addItem(player, id, count or 1) end)
+-- [ElysiumLore] quests, dialogue, standing and NPCs (roblox/lore). TakeItem removes up to count of an item
+-- (a coin pressed into the road) and returns how many it took.
+local function takeItem(player, id, count)
+	local inv = inventory(player)
+	if not (inv and type(count) == "number" and count > 0) then return 0 end
+	local left = count
+	for _, list in ipairs({ inv.bag, inv.bar }) do
+		for i, s in ipairs(list) do
+			if left > 0 and s and s.id == id then
+				local n = math.min(left, s.count)
+				s.count -= n
+				left -= n
+				if s.count <= 0 then list[i] = false end
+			end
+		end
+	end
+	sync(player)
+	return count - left
+end
+bindable("TakeItem", takeItem)
+require(game:GetService("ServerScriptService"):WaitForChild("LoreServer")).start({ current = current, notify = notify, give = addItem, take = takeItem })
+-- [ElysiumLore] end
 -- [ElysiumTraverse] how many of an item the player carries (pack and hotbar)
 bindable("CountItem", function(player, id)
 	local inv = inventory(player)

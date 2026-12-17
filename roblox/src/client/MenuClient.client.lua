@@ -742,7 +742,7 @@ local function setButtons()
 	end
 	local entries
 	if inGame then
-		entries = { { "Resume", "resume" }, { "Characters", "tomenu" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
+		entries = { { "Resume", "resume" }, { "Journal", "journal" }, { "Characters", "tomenu" }, { "Controls", "Controls" }, { "Settings", "Settings" } } -- [ElysiumLore] Journal
 	else
 		entries = { { "Wake", "Characters" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
 	end
@@ -753,6 +753,9 @@ local function setButtons()
 			if busy then return end
 			if e[2] == "resume" then
 				closeMenu()
+			elseif e[2] == "journal" then -- [ElysiumLore] the journal opens once the menu has closed
+				closeMenu()
+				if _G.LoreUI then task.delay(0.2, _G.LoreUI.journal, true) end
 			elseif e[2] == "tomenu" then
 				-- back to the character list (saves first); refused mid-fight
 				local ok, res = ask("ToMenu")
