@@ -82,6 +82,7 @@ local CFG = {
 		StarClouds = 0.9, -- the same for stars
 		MeteorTries = 6, -- start points tried before a shooting star is skipped (each must see open sky)
 		MeteorFade = 20, -- per second: how fast a shooting star goes out behind a roof
+		Ignore = { "ClientGrass", "ClientWeather", "ClientMist" }, -- workspace folders that never hide the sky
 	},
 	ShadowSoftness = 0.45, -- red giant: softer shadows than a normal sun
 	SpecularBase = 0.3, -- Lighting.EnvironmentSpecularScale when dry
@@ -1565,6 +1566,16 @@ end
 ---------------------------------------------------------------------------
 -- Public
 ---------------------------------------------------------------------------
+local filterConns = {}
+local function refreshSkyFilter()
+	local list = {}
+	for _, name in ipairs(CFG.Occlusion.Ignore) do
+		local f = workspace:FindFirstChild(name)
+		if f then table.insert(list, f) end
+	end
+	occParams.FilterDescendantsInstances = list
+end
+
 function Sky.start()
 	if started then return end
 	started = true
@@ -1582,21 +1593,14 @@ function Sky.start()
 			scanMapClouds()
 		end
 	end)
-	-- the sky discs are hidden by the world, not by people, grass, rain or fog
-	task.spawn(function()
-		while started do
-			local list = {}
-			for _, plr in ipairs(Players:GetPlayers()) do
-				if plr.Character then table.insert(list, plr.Character) end
-			end
-			for _, n in ipairs({ "ClientGrass", "ClientWeather", "ClientMist" }) do
-				local f = workspace:FindFirstChild(n)
-				if f then table.insert(list, f) end
-			end
-			occParams.FilterDescendantsInstances = list
-			task.wait(1)
-		end
-	end)
+	-- the sky is hidden by the world and by people (your own body too, seen from behind; in
+	-- first person it is see-through and skyBlocked crosses it), not by grass, rain or mist
+	refreshSkyFilter()
+	for _, signal in ipairs({ workspace.ChildAdded, workspace.ChildRemoved }) do
+		table.insert(filterConns, signal:Connect(function(child)
+			if table.find(CFG.Occlusion.Ignore, child.Name) then refreshSkyFilter() end
+		end))
+	end
 	RunService:BindToRenderStep("ElysiumSky", Enum.RenderPriority.Camera.Value + 2, step)
 end
 
@@ -1604,6 +1608,8 @@ function Sky.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep("ElysiumSky")
+	for _, c in ipairs(filterConns) do c:Disconnect() end
+	table.clear(filterConns)
 	if folder then folder:Destroy() end
 	table.clear(bodies)
 	table.clear(bodyOrder)

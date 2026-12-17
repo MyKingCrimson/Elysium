@@ -173,7 +173,10 @@ end
 -- One sight ray per tick: the suns in turn, then the looks at the sky for the eye.
 local function look(camera: Camera, directions: { [string]: Vector3 })
 	local character = player.Character
-	rayParams.FilterDescendantsInstances = if character then { character } else {}
+	-- your own body hides the suns when the camera is behind it; in first person (head faded out) the camera sits inside it
+	local head = if character then character:FindFirstChild("Head") else nil
+	local firstPerson = head ~= nil and head:IsA("BasePart") and head.LocalTransparencyModifier > 0.5
+	rayParams.FilterDescendantsInstances = if character and firstPerson then { character } else {}
 	local from = camera.CFrame.Position
 	local flareTurns = if quality > 0 and CFG.Strength > 0 then #suns else 0
 	local eyeTurns = if quality >= CFG.Eye.MinQuality then #CFG.Eye.Looks else 0
