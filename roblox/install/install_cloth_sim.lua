@@ -13,11 +13,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant" }) do
+for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -71,13 +71,25 @@ local ClothData = {
 	HumanTorsoHeight = 1.6, -- the meshes are built for this UpperTorso height; other races scale from it
 
 	-- A kind of cloth: its mesh, the body part it hangs from, and which parts push it away.
-	-- Outward: the side of the body the cloth must stay on. "Back" = behind the anchor part; "Ring" = each column outside its own hip point.
+	-- Outward: the side of the body the cloth must stay on. "Back" = behind the anchor part; "Front" = in front of it; "Ring" = each column outside its own hip point.
 	Kinds = {
 		-- Blocks: body parts the cloth may never be inside or in front of, taken as solid boxes with their armour.
 		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
 		Cape = { Mesh = "Cape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
+		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
+		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
@@ -135,9 +147,75 @@ script("ModuleScript", RS, "ClothShapeData", [==[--!strict
 return {
 	Cape = { PinMid = Vector3.new(0.0000, 0.7000, 0.6000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.680, Length = 3.372 },
 	CoatSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 9, Rows = 5, Width = 1.046, Length = 2.257 },
+	Tabard = { PinMid = Vector3.new(0.0000, 0.1200, -0.5600), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
+	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
 	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
 	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
+	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.046, Length = 1.553 },
+	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.046, Length = 2.276 },
+	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 1.046, Length = 2.730 },
 }
+]==])
+script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
+-- ClothSetDrapes: the real cloth (ClothData kinds) each armour set's chest piece wears, by look.set.
+-- Dependencies: none (data). Generated by roblox/tools/make_armour_items.py from DRAPES in the armour model files: do not edit by hand.
+-- Public API: the table { [set] = { { kind = string, color = Color3 } } }, read by ClothWear.drapesFor.
+
+local function hex(h: string): Color3 return Color3.fromHex(h) end
+
+return {
+	Adamantine = {  },
+	AdamantineArcane = { { kind = "BackTabard", color = hex("#3E5A46") } },
+	AdamantineDex = {  },
+	Aesir = { { kind = "Cape", color = hex("#34466A") }, { kind = "Tabard", color = hex("#4A3A2A") } },
+	AlphaWolf = { { kind = "SplitSkirtLong", color = hex("#221E20") } },
+	Arrendell = { { kind = "Tabard", color = hex("#4A5E34") }, { kind = "BackTabard", color = hex("#3E4A2C") } },
+	Astorre = { { kind = "Tabard", color = hex("#5A4030") } },
+	Bear = { { kind = "SplitSkirt", color = hex("#3E2E22") } },
+	Boar = { { kind = "SplitSkirt", color = hex("#5E1F1F") } },
+	ColdIron = {  },
+	ColdIronArcane = { { kind = "Cape", color = hex("#D8DCE0") } },
+	ColdIronDex = {  },
+	Copper = {  },
+	CopperArcane = {  },
+	CopperDex = {  },
+	CrimsonSteel = {  },
+	CrimsonSteelArcane = { { kind = "Cape", color = hex("#3A0E12") } },
+	CrimsonSteelDex = {  },
+	Deer = { { kind = "SplitSkirtKnee", color = hex("#A07850") } },
+	FellLegion = { { kind = "Cape", color = hex("#1E2622") }, { kind = "Tabard", color = hex("#1A1E1C") } },
+	Gladiator = { { kind = "Tabard", color = hex("#8A2A22") }, { kind = "Cape", color = hex("#7A221C") } },
+	Gold = { { kind = "Tabard", color = hex("#E8E0C8") } },
+	GoldArcane = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "Cape", color = hex("#A07820") } },
+	GoldDex = {  },
+	Hare = {  },
+	Inquisitor = { { kind = "CoatSkirt", color = hex("#2A2624") } },
+	Iron = {  },
+	IronArcane = { { kind = "Tabard", color = hex("#5A5248") }, { kind = "BackTabard", color = hex("#5A5248") } },
+	IronDex = {  },
+	Leviathan = { { kind = "Tabard", color = hex("#B8B09A") }, { kind = "BackTabard", color = hex("#5E6A64") } },
+	Mithral = {  },
+	MithralArcane = { { kind = "Cape", color = hex("#E4E0D8") } },
+	MithralDex = {  },
+	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#5E6A7A") } },
+	Obsidian = {  },
+	ObsidianArcane = { { kind = "BackTabard", color = hex("#4A2A6A") } },
+	ObsidianDex = {  },
+	Platinum = {  },
+	PlatinumArcane = { { kind = "Cape", color = hex("#D8D0C0") } },
+	PlatinumDex = {  },
+	Silver = {  },
+	SilverArcane = { { kind = "CoatSkirt", color = hex("#1A1A1E") }, { kind = "Cape", color = hex("#C8CCD0") } },
+	SilverDex = {  },
+	Steel = { { kind = "Tabard", color = hex("#2A3A5A") } },
+	SteelArcane = { { kind = "CoatSkirt", color = hex("#2A3A5A") } },
+	SteelDex = {  },
+	StormWall = { { kind = "Tabard", color = hex("#3E5A50") }, { kind = "BackTabard", color = hex("#3E5A50") } },
+	Vessina = { { kind = "CoatSkirt", color = hex("#5A1A24") }, { kind = "Cape", color = hex("#1A1416") } },
+	Viatic = { { kind = "Tabard", color = hex("#B08A58") }, { kind = "BackTabard", color = hex("#8A6E4A") } },
+	WallPaladin = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "BackTabard", color = hex("#E8E0C8") } },
+	Wolf = { { kind = "SplitSkirt", color = hex("#5E5C5A") } },
+} :: { [string]: { { kind: string, color: Color3 } } }
 ]==])
 script("ModuleScript", RS, "ClothSolver", [==[--!strict
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
@@ -196,7 +274,9 @@ function ClothSolver.new(rest: { vector }, cols: number, rows: number, cfg: Conf
 		for col = 1, cols do
 			local i = at(cloth, col, row)
 			cloth.down[i] = row > 1 and vector.magnitude(rest[i] - rest[i - cols]) or 0
-			cloth.across[i] = col < cols and vector.magnitude(rest[i + 1] - rest[i]) or 0
+			-- a split (coat vent): two columns pinned at one point are never tied across, however far apart they hang
+			local split = col < cols and vector.magnitude(rest[col + 1] - rest[col]) < 1e-4
+			cloth.across[i] = (col < cols and not split) and vector.magnitude(rest[i + 1] - rest[i]) or 0
 			cloth.offset[i] = rest[i] - rest[col]
 		end
 	end
@@ -287,7 +367,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			for col = 1, cols do
 				local i = at(cloth, col, row)
 				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end
+				if col < cols and cloth.across[i] > 0 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- 0 = a split (coat vents)
 				if row > 2 and cfg.Bend > 0 then
 					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
 					local top = i - 2 * cols
@@ -363,9 +443,9 @@ end
 return ClothSolver
 ]==])
 script("ModuleScript", RS, "ClothWear", [==[--!strict
--- ClothWear: puts a flowing cloth (cape, coat skirt) on a character. It only attaches; ClothSim moves it.
--- Dependencies: ClothData, EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
--- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
+-- ClothWear: puts a flowing cloth (cape, coat skirt, armour tabard) on a character. It only attaches; ClothSim moves it.
+-- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
+-- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def) -> { {kind, color} }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
 -- ClothWear.attachTo(parent, anchor, kind, place) for cloth on anything else (saddle drapes, pennants), ClothWear.size(kind)
 
 local CollectionService = game:GetService("CollectionService")
@@ -374,11 +454,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(script.Parent:WaitForChild("ClothData"))
 local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
+local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
 
 local ClothWear = {}
 
-type Look = { kind: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean? }
-type ItemDef = { look: Look? }
+-- drapes: armour cloth that really flows, e.g. { { kind = "Tabard", color = Color3 }, { kind = "Cape", color = Color3 } }
+type Drape = { kind: string, color: Color3? }
+type Look = { kind: string?, set: string?, color: Color3?, clothColor: Color3?, coat: boolean?, cape: boolean?, drapes: { Drape }? }
+type ItemDef = { slot: string?, look: Look? }
 
 local function template(kind: string): MeshPart?
 	local spec = Data.Kinds[kind]
@@ -400,6 +483,22 @@ function ClothWear.kindsFor(def: ItemDef?): { string }
 		if look.coat then table.insert(kinds, "CoatSkirt") end
 	end
 	return kinds
+end
+
+-- Every cloth an item brings with its colour: its cape or coat skirt, then its armour drapes (tabards, capes):
+-- the item's own look.drapes, else, on a chest piece, its armour set's cloth (forged chests come from smithing with only look.set).
+function ClothWear.drapesFor(def: ItemDef?): { Drape }
+	local look = def and def.look
+	local list: { Drape } = {}
+	if not look then return list end
+	for _, kind in ipairs(ClothWear.kindsFor(def)) do
+		table.insert(list, { kind = kind, color = look.clothColor or look.color })
+	end
+	local drapes = look.drapes or (def and def.slot == "Chest" and look.set and SetDrapes[look.set]) or {}
+	for _, drape in ipairs(drapes) do
+		if Data.Kinds[drape.kind] then table.insert(list, drape) end
+	end
+	return list
 end
 
 -- The frame of the mesh's pinned edge in the part's own space: origin at its middle, X along it, Y up from the cloth.
@@ -503,9 +602,9 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 	local worn: { [string]: boolean } = {}
 	for _, slot in ipairs(EQ.Slots) do
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
-		for _, kind in ipairs(ClothWear.kindsFor(def)) do
-			if not worn[kind] then -- one cape and one skirt at most
-				worn[kind] = ClothWear.attach(parent, char, kind, def and def.look and (def.look.clothColor or def.look.color), shadows) ~= nil
+		for _, drape in ipairs(ClothWear.drapesFor(def)) do
+			if not worn[drape.kind] then -- one of each kind at most (one cape, one skirt, one tabard front and back)
+				worn[drape.kind] = ClothWear.attach(parent, char, drape.kind, drape.color, shadows) ~= nil
 			end
 		end
 	end
@@ -762,6 +861,8 @@ local function outwardOf(entry: Entry): { vector }?
 	if spec.Outward == "Side" then
 		if not entry.side then return nil end
 		back = frame:VectorToWorldSpace(entry.side)
+	elseif spec.Outward == "Front" then
+		back = frame.LookVector
 	end
 	for col = 1, entry.cloth.cols do
 		local normal = back

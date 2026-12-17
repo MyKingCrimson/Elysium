@@ -247,6 +247,8 @@ local function outwardOf(entry: Entry): { vector }?
 	if spec.Outward == "Side" then
 		if not entry.side then return nil end
 		back = frame:VectorToWorldSpace(entry.side)
+	elseif spec.Outward == "Front" then
+		back = frame.LookVector
 	end
 	for col = 1, entry.cloth.cols do
 		local normal = back

@@ -170,7 +170,12 @@ end
 ---------------------------------------------------------------------------
 -- Equipment gates: returns { [skill] = level } or nil
 ---------------------------------------------------------------------------
-local ARMOUR_TYPES = { Helm = true, Cuirass = true, Gauntlets = true, Greaves = true, Sabatons = true }
+-- forged armour type -> the skill that gates it: Strength cut, Dexterity cut, Arcane cut
+local ARMOUR_TYPES = {
+	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
+	ArcaneCrown = "Magic", ArcaneRobe = "Magic", ArcaneCuffs = "Magic", ArcaneLeggings = "Magic", ArcaneShoes = "Magic",
+}
 function D.gateFor(id, def)
 	if not def then return nil end
 	if K.Gates.Items[id] then return K.Gates.Items[id] end
@@ -178,7 +183,7 @@ function D.gateFor(id, def)
 	local craft = def.craft
 	if craft and craft.type and ARMOUR_TYPES[craft.type] then
 		local lvl = K.Gates.ForgedArmour[craft.mat]
-		if lvl and lvl > 1 then return { Strength = lvl } end
+		if lvl and lvl > 1 then return { [ARMOUR_TYPES[craft.type]] = lvl } end
 		return nil
 	end
 	local style = def.look and def.look.style

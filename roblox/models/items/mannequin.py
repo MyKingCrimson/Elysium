@@ -9,14 +9,20 @@ Pieces = Torso+Pauldron+... (only these armour pieces are worn; default all).
 from __future__ import annotations
 
 import math
+import os
 import sys
 from pathlib import Path
 
 import bpy
+import mathutils
 
 sys.path.insert(0, str(Path(__file__).parent))
 import armour_body  # noqa: E402
 import armour_fantasy  # noqa: E402
+import armour_forged  # noqa: E402
+import armour_hide  # noqa: E402
+import armour_lore  # noqa: E402
+import armour_styles  # noqa: E402
 import armour_gothic  # noqa: E402
 import armour_head  # noqa: E402
 import armour_options  # noqa: E402
@@ -32,7 +38,9 @@ BODY = {
 SIDED = {"UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"}
 STEEL = (0.5, 0.53, 0.57)
 FIGURE_HEIGHT = 7.0  # studs shown top to bottom
-VIEW_TURN = 18  # degrees the camera stands off to the side
+SPACING = float(os.environ.get("MANNEQUIN_SPACING", "4.6"))  # studs between figures: wide enough that cloaks and shoulders never cross into a neighbour's slice
+FIGURE_TURN = float(os.environ.get("FIGURE_TURN", 0))  # degrees each figure turns in place (env FIGURE_TURN, 90 = side views)
+VIEW_TURN = float(os.environ.get("VIEW_TURN", 18))  # degrees the camera stands off to the side (env VIEW_TURN, e.g. 160 to see backs)
 
 
 def dummy_material() -> bpy.types.Material:
@@ -103,7 +111,7 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
     """One dressed dummy. A style study only replaces some pieces; the rest come
     from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
     x, scale, made = 0, 1.0, []
-    modules = (armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
+    modules = (armour_forged, armour_styles, armour_hide, armour_lore, armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
     wanted = []
     only = set(pieces.split("+")) if pieces else None
@@ -121,9 +129,14 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
     for name, part, sides in wanted:
         module = next(mod for mod in modules if name in mod.ITEMS)
         item = forge.finish(name, module.ITEMS[name]())
-        maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
-        meshes = forge.split_meshes(item)
-        forge.baked_material(meshes, maps, tint)
+        if GREY:  # the plain grey test: shapes only, no paint
+            item.data.materials.clear()
+            item.data.materials.append(grey_material())
+            meshes = [item]
+        else:
+            maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
+            meshes = forge.split_meshes(item)
+            forge.baked_material(meshes, maps, tint)
         size, (px, pz) = BODY[part]
         for n, side in enumerate(sides):
             for mesh in meshes:
@@ -133,6 +146,7 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
                 copy.scale = (size[0] * scale * side, size[1] * scale, size[2] * scale)
                 copy.location = (x + px * side * scale, 300, pz * scale)  # parked away from the next bake
                 made.append(copy)
+    made += drapes(style, x, scale)
     for part, (size, (px, pz)) in BODY.items():
         for side in ((-1, 1) if part in SIDED else (1,)):
             if part == "Head":  # the default R15 head is round
@@ -151,6 +165,47 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
 
 
 SKIN_MAT: list = []
+GREY = bool(os.environ.get("MANNEQUIN_GREY"))
+
+
+def grey_material() -> bpy.types.Material:
+    mat = bpy.data.materials.get("PlainGrey") or bpy.data.materials.new("PlainGrey")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
+    bsdf.inputs["Roughness"].default_value = 0.6
+    return mat
+CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
+                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso"}
+
+
+def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
+    """The set's flowing cloths (look.drapes in the game), shown hanging at rest from their real cloth meshes' grids."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
+    import cloth_meshes  # noqa: E402
+    made = []
+    for mod in (armour_forged, armour_styles, armour_hide, armour_lore):
+        for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
+            colour = "#B4B4B4" if GREY else colour  # the grey test shows the cloth's shape too (the critic's side view)
+            grid = cloth_meshes.KINDS[kind]()
+            _, (px, pz) = BODY[CLOTH_ANCHOR[kind]]
+            rows, cols = len(grid), len(grid[0])
+            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for row in grid for p in row]
+            split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # vents: no cloth across them
+            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1) if c not in split]
+            mesh = bpy.data.meshes.new(kind)
+            mesh.from_pydata(verts, [], faces)
+            obj = bpy.data.objects.new(style + kind, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            solid = obj.modifiers.new("Solid", "SOLIDIFY")
+            solid.thickness = 0.03
+            mat = bpy.data.materials.new(style + kind)
+            mat.use_nodes = True
+            mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4)) + (1,)
+            mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+            mesh.materials.append(mat)
+            made.append(obj)
+    return made
 
 
 def main() -> None:
@@ -172,16 +227,23 @@ def main() -> None:
     for i, group in enumerate(groups):  # stand them in a row, turned a little
         for obj in group:
             obj.location.y -= 300
-            obj.location.x += i * 4.6
+            obj.location.x += i * SPACING
+            if FIGURE_TURN:  # each figure turns on its own spot, so side views stay side by side
+                pivot = mathutils.Matrix.Translation((i * SPACING, 0, 0))
+                obj.matrix_basis = pivot @ mathutils.Matrix.Rotation(math.radians(FIGURE_TURN), 4, "Z") @ pivot.inverted() @ obj.matrix_basis
+    worn = {obj for group in groups for obj in group}
+    for obj in bpy.context.scene.objects:  # bake helpers left at the origin must not show at the first figure's feet
+        if obj.type == "MESH" and obj not in worn:
+            obj.hide_render = True
     scene = bpy.context.scene
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"
-    width = 4.6 * len(groups)
+    width = SPACING * len(groups)
     cam.data.ortho_scale = width
-    scene.render.resolution_x = 640 * len(groups)
+    scene.render.resolution_x = round(640 * SPACING / 4.6) * len(groups)
     scene.render.resolution_y = int(scene.render.resolution_x * FIGURE_HEIGHT / width)
     turn = math.radians(VIEW_TURN)
-    cam.location = (width / 2 - 2.3 + 40 * math.sin(turn), -40 * math.cos(turn), FIGURE_HEIGHT / 2 - 0.25)
+    cam.location = (width / 2 - SPACING / 2 + 40 * math.sin(turn), -40 * math.cos(turn), FIGURE_HEIGHT / 2 - 0.25)
     cam.rotation_euler = (math.radians(90), 0, turn)
     scene.collection.objects.link(cam)
     scene.camera = cam
