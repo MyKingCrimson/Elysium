@@ -547,12 +547,60 @@ local function build()
 			{ text = "Break", width = 80, onClick = function() call("Injure", "Break") end },
 			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
 		}, 31)
+		-- [ElysiumWounds] one cause on every region, to check each wound look on skin, cloth and armour
+		for i, cause in ipairs({ { "cut", "Cut" }, { "pierce", "Stab" }, { "blunt", "Blunt" } }) do
+			local by = cause[1]
+			row(tl, "Injure me: " .. string.lower(cause[2]), nil, "EVERY REGION, ONE CAUSE: " .. string.upper(cause[2]) .. " WOUNDS ON SKIN, CLOTH OR ARMOUR", {
+				{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise", by) end },
+				{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound", by) end },
+				{ text = "Break", width = 80, onClick = function() call("Injure", "Break", by) end },
+			}, 33 + i)
+		end
 	end -- [ElysiumMagic] end
 	-- [ElysiumTraverse] test course for pole swing and the grappling hook
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
 	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
 	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 
+	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
 	showTab("Items")
 	built = true
 	return true

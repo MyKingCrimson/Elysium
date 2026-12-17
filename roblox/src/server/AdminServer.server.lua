@@ -202,6 +202,23 @@ local function craftCatalog()
 		recipes = ServerStorage:FindFirstChild("CraftDebug") ~= nil and game:GetService("ServerScriptService"):FindFirstChild("RecipeService") ~= nil }
 end
 
+-- [ElysiumLore] lore NPCs, quest objects and townsfolk join the NPC list; the Lore tab reads loreCatalog
+local function loreCatalog()
+	local hook = ServerStorage:FindFirstChild("LoreAdmin")
+	if not hook then return nil end
+	local ok, res = pcall(function() return hook:Invoke("catalog") end)
+	return ok and res or nil
+end
+local function loreEntities()
+	local list = table.clone(ENTITIES)
+	local lore = loreCatalog()
+	for _, n in ipairs(lore and lore.npcs or {}) do
+		table.insert(list, { id = "lore:" .. n.id, name = n.name, desc = n.desc })
+	end
+	return list
+end
+-- [ElysiumLore] end
+
 local function currencyList()
 	local list = {}
 	if craftService() then table.insert(list, { id = "Gold", name = "Gold", attr = "Gold", desc = "Market and smithing money." }) end
@@ -264,7 +281,8 @@ local function catalog()
 		breeds = breeds,
 		iconics = iconics,
 		rarities = { "common", "uncommon", "rare", "legendary" },
-		entities = ENTITIES,
+		entities = loreEntities(), -- [ElysiumLore]
+		lore = loreCatalog(),
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
@@ -477,6 +495,12 @@ end
 
 handlers.SpawnEntity = function(player, opts)
 	opts = type(opts) == "table" and opts or {}
+	if type(opts.kind) == "string" and string.sub(opts.kind, 1, 5) == "lore:" then -- [ElysiumLore]
+		local hook = ServerStorage:FindFirstChild("LoreAdmin")
+		if not hook then return { ok = false, msg = "The lore system is not installed." } end
+		local ok, res = pcall(function() return hook:Invoke("spawn", player, { id = string.sub(opts.kind, 6) }) end)
+		return ok and res or { ok = false, msg = "Lore error: " .. tostring(res) }
+	end
 	local kind = opts.kind
 	local n = count(opts.count)
 	if kind == "horse" then
@@ -504,6 +528,16 @@ handlers.SpawnEntity = function(player, opts)
 	end
 	if made == 0 then return { ok = false, msg = "Nothing spawned (see the output)." } end
 	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "NPC" or "NPCs") }
+end
+
+-- [ElysiumLore] quest stages, standing, oaths and quest fights for testing (Lore tab)
+handlers.Lore = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("LoreAdmin")
+	if not hook then return { ok = false, msg = "The lore system is not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown lore tool." } end
+	local ok, res = pcall(function() return hook:Invoke(op, player, args) end)
+	if not ok then return { ok = false, msg = "Lore error: " .. tostring(res) } end
+	return res
 end
 
 handlers.Clear = function(player, mine)
@@ -632,7 +666,10 @@ end
 local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
 local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
 local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
-handlers.Injure = function(player, kind)
+-- [ElysiumWounds] optional cause for every region at once, to see each wound on skin, cloth and every armour material
+local INJURY_CAUSES = { cut = true, pierce = true, blunt = true }
+handlers.Injure = function(player, kind, by)
+	if by ~= nil and not INJURY_CAUSES[by] then return { ok = false, msg = "Unknown cause." } end
 	local hook = ServerStorage:FindFirstChild("DamageLimb")
 	local heal = ServerStorage:FindFirstChild("HealLimbs")
 	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
@@ -640,10 +677,10 @@ handlers.Injure = function(player, kind)
 	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
 	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
 	for region, mixed in pairs(INJURY_MIX) do
-		player.Character:SetAttribute("LimbHurt_" .. region, INJURY_BY[region]) -- what made it, as a real hit would say
+		player.Character:SetAttribute("LimbHurt_" .. region, by or INJURY_BY[region]) -- what made it, as a real hit would say
 		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
 	end
-	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }
+	return { ok = true, msg = "Injured: " .. string.lower(kind) .. (if by then " by " .. by else "") .. "." }
 end
 
 -- [ElysiumTraverse] swing bars and hook rings in front of you, for testing pole swing and the grappling hook

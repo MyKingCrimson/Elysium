@@ -3,7 +3,7 @@
 --
 -- Fades the screen on the way through a gate, shows the city's name while you wait in the
 -- gatehouse, swings the gatehouse doors open when the server says the city is ready, gives
--- each city its own light (StormWall's storm, Kairos's violet dusk...), and names each point of
+-- each city its own light (StormWall's storm, Kairos's green twilight...), and names each point of
 -- interest the first time you walk up to it.
 --
 -- The inner doors are this player's own copies: the map holds invisible templates (tag
@@ -37,9 +37,10 @@ local SUBTITLE = {
 local PRESETS = {
 	["StormWall"] = { Ambient = Color3.fromRGB(60, 66, 90), OutdoorAmbient = Color3.fromRGB(70, 78, 104), Brightness = 0.8, ClockTime = 18.2,
 		atmo = { Density = 0.48, Color = Color3.fromRGB(96, 104, 130), Decay = Color3.fromRGB(54, 60, 84), Haze = 3 }, tint = Color3.fromRGB(196, 206, 236) },
-	["The City of Kairos"] = { Ambient = Color3.fromRGB(70, 56, 90), OutdoorAmbient = Color3.fromRGB(90, 72, 116), ClockTime = 18.6,
-		atmo = { Density = 0.4, Color = Color3.fromRGB(140, 110, 170), Decay = Color3.fromRGB(70, 46, 96), Haze = 2 }, tint = Color3.fromRGB(226, 212, 246) },
-	["Vessina Sangrata"] = { ClockTime = 17.6, atmo = { Density = 0.34, Color = Color3.fromRGB(200, 150, 150), Decay = Color3.fromRGB(120, 60, 70), Haze = 1.6 },
+	-- Kairos: greyed green twilight all day (owner, Dec 17; colours in Theme.Sky.Kairos, light numbers as tuned in the place)
+	["The City of Kairos"] = { Ambient = Theme.Sky.Kairos.Ambient, OutdoorAmbient = Theme.Sky.Kairos.OutdoorAmbient, Brightness = 2, ClockTime = 17.9,
+		atmo = { Density = 0.34, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 1.2 }, tint = Theme.Sky.Kairos.Tint },
+	["Vessina Sangrata"] = { ClockTime = 17.6, atmo = { Density = 0.22, Color = Color3.fromRGB(196, 170, 160), Decay = Color3.fromRGB(120, 76, 76), Haze = 0.8 },
 		tint = Color3.fromRGB(255, 232, 228) },
 	["Siren's End"] = { Brightness = 1.6, atmo = { Density = 0.4, Color = Color3.fromRGB(170, 180, 190), Decay = Color3.fromRGB(90, 100, 110), Haze = 2.2 },
 		tint = Color3.fromRGB(226, 234, 240) },
@@ -165,15 +166,50 @@ end
 local function colorCorrection(): ColorCorrectionEffect?
 	return Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 end
+-- Cities follow the real world clock (the owner's choice, 2026-12-16): when the sky system is
+-- running, a city only adds its fog and tint on top of the time of day, through the sky's own
+-- contribution hook, and never freezes the clock or the sun. Without the sky system (old places)
+-- the full preset below is applied instead.
+local skySystem: any = nil
+local function sky(): any
+	if skySystem == nil then
+		local m = ReplicatedStorage:FindFirstChild("SkySystem")
+		local ok, mod = false, nil
+		if m and m:IsA("ModuleScript") then
+			ok, mod = pcall(require, m)
+		end
+		-- an older sky without the contribution hook still owns the clock: the city then only tints
+		skySystem = (ok and type(mod) == "table") and mod or false
+	end
+	return skySystem or nil
+end
+local cityTint: Color3? = nil
 local function applyPreset(city: string)
 	local p = PRESETS[city]
 	if not p then
 		return
 	end
+	local S = sky()
+	if S then
+		if p.atmo and S.setContribution then
+			S.setContribution("City", {
+				Density = (p.atmo.Density or 0) * 0.6, Haze = (p.atmo.Haze or 0) * 0.5, Offset = 0, Glare = 0,
+				Color = p.atmo.Color, Weight = 10,
+			})
+		end
+		local cc = colorCorrection()
+		if cc and p.tint then
+			cityTint = cityTint or cc.TintColor
+			tween(cc, 3, { TintColor = p.tint })
+		end
+		return
+	end
 	-- tell the weather / day-night sky to stop writing the light while the city's preset holds it
 	Lighting:SetAttribute("SkyOverride", true)
 	local atmo, cc = atmosphere(), colorCorrection()
-	saved = {
+	-- keep the first snapshot: taking a second one while a city's light is up would save the city's
+	-- light as the overworld's, and the overworld would never get its own light back
+	saved = saved or {
 		Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime,
 		atmo = atmo and { Density = atmo.Density, Color = atmo.Color, Decay = atmo.Decay, Haze = atmo.Haze } or nil,
 		tint = cc and cc.TintColor or nil,
@@ -193,21 +229,31 @@ local function applyPreset(city: string)
 	end
 end
 local function restoreLight()
+	local S = sky()
+	if S then
+		if S.setContribution then
+			S.setContribution("City", nil)
+		end
+		local cc = colorCorrection()
+		if cc and cityTint then
+			tween(cc, 3, { TintColor = cityTint })
+		end
+		cityTint = nil
+		return
+	end
 	local s = saved
 	if not s then
 		return
 	end
 	saved = nil
 	Lighting:SetAttribute("SkyOverride", nil)
-	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness, Lighting.ClockTime = s.Ambient, s.OutdoorAmbient, s.Brightness, s.ClockTime
+	tween(Lighting, 3, { Ambient = s.Ambient, OutdoorAmbient = s.OutdoorAmbient, Brightness = s.Brightness, ClockTime = s.ClockTime })
 	local atmo, cc = atmosphere(), colorCorrection()
 	if atmo and s.atmo then
-		for k, v in pairs(s.atmo) do
-			(atmo :: any)[k] = v
-		end
+		tween(atmo, 3, s.atmo)
 	end
 	if cc and s.tint then
-		cc.TintColor = s.tint
+		tween(cc, 3, { TintColor = s.tint })
 	end
 end
 
@@ -251,28 +297,97 @@ end)
 local current: string? = nil
 local dots: thread? = nil
 
-event.OnClientEvent:Connect(function(kind: string, city: string?, gate: string?, list: any)
+-- [ElysiumBugfix] seamless gate crossing: the server sends how the gate's two courtyards relate
+-- (delta); the character, or the horse with its rider, is moved by it in one step, keeping its
+-- speed, and the camera moves with it, so nothing on screen jumps. If the far side has not
+-- streamed in yet, wait for it (briefly) so nobody drops through an empty courtyard.
+local hopParams = RaycastParams.new()
+hopParams.FilterType = Enum.RaycastFilterType.Exclude
+local function hop(delta: CFrame)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (char and hum and hrp) then
+		return
+	end
+	local seat = hum.SeatPart
+	local mount = seat and seat:FindFirstAncestorWhichIsA("Model")
+	if mount == char then
+		mount = nil
+	end
+	local mover: PVInstance = mount or char
+	local root: BasePart = (mount and (mount.PrimaryPart or mount:FindFirstChild("HumanoidRootPart") :: BasePart?)) or hrp
+	hopParams.FilterDescendantsInstances = { char, mount :: any }
+	local waitUntil = os.clock() + 1.2
+	while os.clock() < waitUntil do
+		local p = delta * root.Position
+		if workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), hopParams) then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+	local vel, spin = root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
+	local cam = workspace.CurrentCamera
+	mover:PivotTo(delta * mover:GetPivot())
+	root.AssemblyLinearVelocity = delta.Rotation * vel
+	root.AssemblyAngularVelocity = delta.Rotation * spin
+	cam.CFrame = delta * cam.CFrame
+	cam.Focus = delta * cam.Focus
+end
+
+-- the city's name always leaves the screen: after the inner gate opens, and at the latest
+-- TITLE_MAX seconds after it was shown, whatever happens in between
+local TITLE_MAX = 9
+local titleToken = 0
+local function hideTitles(t: number)
+	titleToken += 1
+	hideText(title, t)
+	hideText(subtitle, t)
+end
+local function showTitles(city: string)
+	titleToken += 1
+	local token = titleToken
+	showText(title, string.upper(city), 1.2)
+	showText(subtitle, SUBTITLE[city] or "", 1.6)
+	task.delay(TITLE_MAX, function()
+		if titleToken == token then
+			hideTitles(1.5)
+		end
+	end)
+end
+
+event.OnClientEvent:Connect(function(kind: string, city: any, gate: string?, list: any)
+	if kind == "hop" then
+		if typeof(city) == "CFrame" then
+			hop(city)
+		end
+		return
+	end
 	if kind == "fadeOut" then
 		tween(fade, 0.4, { BackgroundTransparency = 0 })
 	elseif kind == "gatehouse" and city then
+		-- v2: no fade. The courtyard you arrive in is an exact copy of the one you rode into, so the
+		-- hop is invisible; the city's name rises over it, and only if the city is still loading
+		-- does a quiet line say the inner gate is opening.
+		local ready = list == true
 		setDoors(city, false, false)
-		title.Text = string.upper(city)
-		subtitle.Text = SUBTITLE[city] or ""
-		showText(title, title.Text, 1.2)
-		showText(subtitle, subtitle.Text, 1.6)
-		showText(status, "The gates are opening", 0.8)
-		tween(fade, 1.2, { BackgroundTransparency = 1 })
+		showTitles(city)
+		fade.BackgroundTransparency = 1
 		if dots then
 			task.cancel(dots)
+			dots = nil
 		end
-		dots = task.spawn(function()
-			local n = 0
-			while true do
-				task.wait(0.5)
-				n = (n + 1) % 4
-				status.Text = "The gates are opening" .. string.rep(".", n)
-			end
-		end)
+		if not ready then
+			showText(status, "The inner gate is opening", 0.8)
+			dots = task.spawn(function()
+				local n = 0
+				while true do
+					task.wait(0.5)
+					n = (n + 1) % 4
+					status.Text = "The inner gate is opening" .. string.rep(".", n)
+				end
+			end)
+		end
 	elseif kind == "open" and city then
 		if dots then
 			task.cancel(dots)
@@ -281,9 +396,11 @@ event.OnClientEvent:Connect(function(kind: string, city: string?, gate: string?,
 		current = city
 		setDoors(city, true, true)
 		hideText(status, 0.8)
+		local token = titleToken
 		task.delay(2.5, function()
-			hideText(title, 1.5)
-			hideText(subtitle, 1.5)
+			if titleToken == token then
+				hideTitles(1.5)
+			end
 		end)
 		applyPreset(city)
 		pois = {}
@@ -303,11 +420,14 @@ event.OnClientEvent:Connect(function(kind: string, city: string?, gate: string?,
 			setDoors(current, false, false)
 			current = nil
 		end
+		-- the city light eases back over three seconds instead of snapping, since no fade hides it now
 		restoreLight()
 		pois = {}
-		hideText(title, 0.3)
-		hideText(subtitle, 0.3)
+		hideTitles(0.3)
 		hideText(status, 0.3)
+		toastUntil = 0
+		hideText(toastTitle, 0.3)
+		hideText(toastText, 0.3)
 		tween(fade, 0.8, { BackgroundTransparency = 1 })
 	end
 end)

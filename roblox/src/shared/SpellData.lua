@@ -41,6 +41,9 @@ export type Spell = {
 --          "plate": only where hard armour does; nil: everywhere. Shade "Cloth" is the colour of the garment or soft
 --          armour piece there, darkened; shade "Burr" is the colour of the plate there, lightened.
 --          Marks over armour are lifted onto the covering piece by SpellFX.
+--          Anatomical marks also use "bare" (no piece, no garment) and "open" (no piece; a garment may cover it).
+--   wear   anatomical worn damage: only where a piece of this material covers the spot (plate | mail | leather |
+--          cloth; a drawn garment counts as cloth)
 --   part   which part of the region it lies on (1 = first of LimbData.Parts[region])
 --   min    lowest quality level that shows it
 ---------------------------------------------------------------------------
@@ -51,6 +54,8 @@ export type Mark = {
 	-- drawn marks: draw = image kind, variant = which drawing, single = one image without stages, tint = "cloth" | "piece",
 	-- layer = order above the surface; blocks = an old block mark that only stands in while the images are missing
 	draw: string?, variant: number?, single: boolean?, tint: string?, layer: number?, blocks: boolean?,
+	-- anatomical marks: wear = only over a piece (or garment) of this material; tint "worn" = that piece's colour
+	wear: string?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -378,6 +383,144 @@ local function brokenEyes(): Recipe
 	return { Time = 1.6, Marks = marks }
 end
 
+---------------------------------------------------------------------------
+-- Anatomical injuries (Dec 17, approved by the user and the VFX critic): every region group x what made it
+-- (cut, pierce, blunt) x tier (1 bruised, 2 wounded, 3 broken) has its own drawings (roblox/tools/injuries_v2,
+-- previews wounds-v4 / wounds-v5). One spot per region. What shows depends on what covers the spot:
+--   bare skin           the skin drawings (open and closed injuries)
+--   drawn garment only  the cloth damage in the garment's colour, the open wounds through it, blood
+--   a worn piece        that material's damage in the piece's colour (plate, mail, leather, cloth) and the
+--                       wearer's blood on top, never tinted, so a hurt fighter reads as hurt in any armour
+-- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip }   drip = blood runs from the lower lip
+-- worn entries:  { drawing, variant, share of a torso's width, across, up (shares), turn, tinted }   untinted = blood
+---------------------------------------------------------------------------
+local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs)
+	Head = { "Front", 0.08, 0.3, 1, 1.2 }, Eyes = { "Front", -0.19, 0.08, 1, 1.2 }, Torso = { "Front", -0.15, 0.05, 1, 2 },
+	Core = { "Front", 0.12, 0, 1, 2 }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
+}
+-- worn damage is drawn for a torso; on other parts it is scaled and turned to lie along the limb
+local WORN_FIT = { Head = { 1.3, 0 }, Eyes = { 1.1, 0 }, Torso = { 1, 0 }, Core = { 1, 0 }, Arm = { 1.5, 70 }, Leg = { 1.5, 70 } }
+-- closed injuries (under the skin) only show on bare skin; the rest also show through a torn garment
+local CLOSED = { Bruise = true, BlackEye = true, Ribs = true, Egg = true, Flank = true, Swollen = true, Closed = true, Graze = true }
+-- drawings with one image (no closing and healed stages)
+local SINGLE = { Closed = true, Open = true, Drip = true }
+local T_WOUND = { 0, 0.25, 0.55, 0.95 } -- fresh, closing (stitched with verdigris), healed line, gone
+local T_WORN = { 0, 0.25, 0.6, 0.9 } -- the damage to what is worn goes with the injury under it
+local T_BLOOD = { 0, 0.12, 0.3, 0.45 } -- blood is the first thing Mend clears
+
+local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }): Recipe
+	local spot = ANATOMY_SPOTS[group]
+	local face, x, y, part, studs = spot[1], spot[2], spot[3], spot[4], spot[5]
+	local fit = WORN_FIT[group]
+	local marks: { Mark } = {}
+	for material, list in worn do
+		for index, w in list do
+			local blood = not w[7]
+			mark(marks, { face = face, at = { x + w[4] * fit[1], y + w[5] * fit[1] }, size = { w[3] * fit[1] }, turn = (w[6] or 0) + fit[2], shade = "Skin",
+				draw = w[1], variant = w[2], single = true, tint = if blood then nil else "worn", layer = index - 1, t = if blood then T_BLOOD else T_WORN,
+				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0 })
+		end
+	end
+	for index, k in skin do
+		local size = k[3] / studs
+		local at = { x + k[4] / studs, y + k[5] / studs }
+		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true })
+		if k[7] then
+			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
+			for run = 1, 2 do
+				local share = if run == 1 then 0.42 else 0.32
+				mark(marks, { face = face, at = { at[1] + size * (if run == 1 then -0.1 else 0.14), at[2] - size * 0.04 }, size = { math.max(size * share, 0.07) },
+					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
+					on = "open", square = true, min = 1 })
+			end
+		end
+	end
+	return { Time = 1.6, Marks = marks }
+end
+
+local T, B = true, false -- worn entries: tinted with the piece, or blood
+-- worn damage by material, cause and tier (identical for every region; scaled by WORN_FIT)
+local WORN = {
+	cut = {
+		{ plate = { { "Scrape", 1, 0.4, 0, 0, 18, T } }, mail = { { "Scrape", 1, 0.35, 0, 0, 18, T } }, leather = { { "Scrape", 1, 0.35, 0, 0, 18, T } }, cloth = { { "Tear", 1, 0.25, 0, 0, 18, T } } },
+		{ plate = { { "Rent", 1, 0.48, 0, 0, 18, T }, { "Seep", 1, 0.48, 0, 0, 18, B } }, mail = { { "Links", 1, 0.48, 0, 0, 18, T }, { "Seep", 1, 0.48, 0, 0, 18, B } },
+			leather = { { "Hide", 1, 0.48, 0, 0, 18, T }, { "Seep", 1, 0.48, 0, 0, 18, B } },
+			cloth = { { "Soak", 1, 0.38, 0, -0.03, 0, B }, { "Tear", 1, 0.45, 0, 0, 18, T }, { "Seep", 1, 0.45, 0, 0, 18, B } } },
+		{ plate = { { "RentWide", 1, 0.52, 0, 0, 18, T }, { "Seep", 1, 0.52, 0, 0, 18, B }, { "Seep", 1, 0.4, 0.05, -0.025, 14, B } },
+			mail = { { "Soak", 1, 0.45, 0, -0.04, 0, B }, { "Links", 1, 0.58, 0, 0, 18, T }, { "Seep", 1, 0.55, 0, 0, 18, B } },
+			leather = { { "Soak", 1, 0.45, 0, -0.04, 0, B }, { "Hide", 2, 0.52, 0, 0, 18, T }, { "Seep", 1, 0.52, 0, 0, 18, B } },
+			cloth = { { "Soak", 2, 0.58, 0, -0.04, 0, B }, { "Tear", 2, 0.52, 0, 0, 18, T }, { "Seep", 1, 0.52, 0, 0, 18, B } } },
+	},
+	pierce = {
+		{ plate = { { "Pock", 1, 0.25, 0, 0, -20, T } }, mail = { { "Pock", 1, 0.22, 0, 0, -20, T } }, leather = { { "HideHole", 1, 0.22, 0, 0, 0, T } }, cloth = { { "TearHole", 1, 0.18, 0, 0, 0, T } } },
+		{ plate = { { "Punct", 1, 0.28, 0, 0, 0, T }, { "Seep", 2, 0.28, 0, -0.01, 0, B } }, mail = { { "Links", 2, 0.28, 0, 0, 0, T }, { "Seep", 2, 0.28, 0, -0.01, 0, B } },
+			leather = { { "HideHole", 1, 0.31, 0, 0, 0, T }, { "Seep", 2, 0.22, 0, -0.005, 0, B } },
+			cloth = { { "Soak", 1, 0.3, 0, -0.025, 0, B }, { "TearHole", 1, 0.22, 0, 0, 0, T }, { "Seep", 2, 0.22, 0, -0.005, 0, B } } },
+		{ plate = { { "Punct", 2, 0.35, 0, 0, 0, T }, { "Seep", 2, 0.35, 0, -0.01, 0, B } },
+			mail = { { "Soak", 1, 0.35, 0, -0.03, 0, B }, { "Links", 2, 0.38, 0, 0, 0, T }, { "Seep", 2, 0.38, 0, -0.01, 0, B } },
+			leather = { { "Soak", 1, 0.38, 0, -0.03, 0, B }, { "HideHole", 1, 0.38, 0, 0, 0, T }, { "Seep", 2, 0.28, 0, -0.005, 0, B } },
+			cloth = { { "Soak", 2, 0.48, 0, -0.035, 0, B }, { "TearHole", 1, 0.28, 0, 0, 0, T }, { "Seep", 2, 0.28, 0, -0.005, 0, B } } },
+	},
+	blunt = {
+		{ plate = { { "Dent", 1, 0.21, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.2, 0, 0, 0, T } }, leather = { { "Scuff", 1, 0.38, 0, 0, -10, T } }, cloth = { { "Scuff", 1, 0.38, 0, 0, -10, T } } },
+		{ plate = { { "Dent", 1, 0.31, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.3, 0, 0, 0, T } }, leather = { { "Crush", 1, 0.38, 0, 0, -10, T } },
+			cloth = { { "Crush", 1, 0.38, 0, 0, -10, T }, { "Soak", 1, 0.22, 0.025, 0, 0, B } } },
+		{ plate = { { "DentCrack", 1, 0.36, 0, 0, 0, T }, { "Seep", 2, 0.25, -0.025, -0.015, 10, B } },
+			mail = { { "Dent", 1, 0.35, 0, 0, 0, T }, { "Links", 2, 0.25, 0.025, 0.01, 0, T }, { "Seep", 2, 0.25, 0.025, 0, 0, B } },
+			leather = { { "Crush", 1, 0.43, 0, 0, -10, T }, { "Soak", 1, 0.3, 0, -0.02, 0, B }, { "Hide", 1, 0.25, 0, 0, 30, T }, { "Seep", 1, 0.25, 0, 0, 30, B } },
+			cloth = { { "Crush", 1, 0.43, 0, 0, -10, T }, { "Soak", 2, 0.45, 0, -0.025, 0, B } } },
+	},
+}
+
+-- the skin drawings by region group, cause and tier (wounds-v4 chart)
+local SKIN = {
+	Head = {
+		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
+		pierce = { { { "Slit", 1, 0.18, 0, 0, 30 } }, { { "Slit", 1, 0.34, 0, 0, 30, true } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
+		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
+	},
+	Eyes = {
+		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, 0.05, 0.16, 20 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, 0.05, 0.16, 20, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+	},
+	Torso = {
+		cut = { { { "Nick", 1, 0.6, 0, 0, 24 } }, { { "Lac", 1, 0.95, 0.15, 0, 24, true } }, { { "Ribs", 2, 0.95, 0, -0.1, 8 }, { "Lac", 1, 0.95, 0.15, 0, 24, true } } },
+		pierce = { { { "Slit", 1, 0.22, 0, 0, 10 } }, { { "Slit", 1, 0.42, 0, 0, 10, true } }, { { "Ribs", 2, 0.95, 0, -0.1, 8 }, { "Slit", 1, 0.42, 0, 0, 10, true } } },
+		blunt = { { { "Ribs", 1, 0.9, 0, -0.05, 8 } }, { { "Ribs", 1, 0.9, 0, -0.05, 8 }, { "Graze", 1, 0.6, 0.05, 0.05, 20 } }, { { "Ribs", 2, 1.0, 0, -0.05, 8 } } },
+	},
+	Core = {
+		cut = { { { "Nick", 1, 0.6, 0, 0, -16 } }, { { "Lac", 1, 0.95, 0, 0, -16, true } }, { { "Flank", 1, 1.1, 0, -0.02, -6 }, { "Lac", 1, 0.95, 0, 0, -16, true } } },
+		pierce = { { { "Slit", 1, 0.22, 0, 0, 0 } }, { { "Slit", 1, 0.42, 0, 0, 0, true } }, { { "Flank", 1, 1.1, 0, -0.02, -6 }, { "Slit", 1, 0.42, 0, 0, 0, true } } },
+		blunt = { { { "Bruise", 1, 0.6, 0, 0, 0 } }, { { "Flank", 1, 1.0, 0, 0, -6 } }, { { "Flank", 1, 1.15, 0, 0, -6 }, { "Bruise", 2, 0.6, -0.15, 0.05, 0 } } },
+	},
+	Arm = {
+		cut = { { { "Nick", 1, 0.62, 0, 0, 70 } }, { { "Lac", 1, 0.85, 0, 0, 78, true } }, { { "Open", 1, 0.85, 0, 0, 90, true } } },
+		pierce = { { { "Slit", 1, 0.2, 0, 0, 80 } }, { { "Slit", 2, 0.4, 0, 0, 80, true } }, { { "Open", 2, 0.9, 0, 0, 90, true } } },
+		blunt = { { { "Bruise", 1, 0.55, 0, 0, 0 }, { "Graze", 1, 0.6, 0, 0.05, 80 } }, { { "Split", 1, 0.5, 0, 0, 80, true } }, { { "Closed", 1, 0.95, 0, 0, 90 } } },
+	},
+}
+SKIN.Leg = {
+	cut = SKIN.Arm.cut,
+	pierce = SKIN.Arm.pierce,
+	blunt = { { { "Bruise", 2, 0.55, 0, 0, 0 }, { "Graze", 2, 0.6, 0, 0.05, 80 } }, SKIN.Arm.blunt[2], SKIN.Arm.blunt[3] },
+}
+
+local function anatomyAll(): { [string]: { [string]: Recipe } }
+	local all: { [string]: { [string]: Recipe } } = {}
+	for group, causes in SKIN do
+		local byKey: { [string]: Recipe } = {}
+		for cause, tiers in causes do
+			for tier, skin in tiers do
+				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier])
+			end
+		end
+		all[group] = byKey
+	end
+	return all
+end
+
 local MEND = {
 	-- shades: a key of ElysiumTheme.Color, a Color3, or "Skin" (the part's own colour)
 	Shades = {
@@ -403,23 +546,45 @@ local MEND = {
 	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): the drawings are packed into
 	-- sheets of Grid x Grid cells (atlas.py); Sheets holds the uploaded sheets' asset ids and Images says where
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
-	-- Lift = studs a card floats off the surface, per layer. FlipU / FlipV turn the cell walk round if a face
+	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
-	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false },
-	Sheets = { 84925186001127, 140609032482441, 86056099052716 }, -- InjurySheet1..3, uploaded Dec 15 2026
+	-- DarkSkin: bare skin below this luminance gets its marks multiplied by Tint (darker, desaturated) so wounds,
+	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
+	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
+		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) } },
+	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
+	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
 		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
 		Bruise1_Healed = { 1, 0, 2 }, Bruise2_Closing = { 1, 1, 2 }, Bruise2_Fresh = { 1, 2, 2 }, Bruise2_Healed = { 1, 3, 2 },
-		Bruise3_Closing = { 1, 0, 3 }, Bruise3_Fresh = { 1, 1, 3 }, Bruise3_Healed = { 1, 2, 3 }, Crack1_Closing = { 1, 3, 3 },
-		Crack1_Fresh = { 2, 0, 0 }, Crack1_Healed = { 2, 1, 0 }, Crack2_Closing = { 2, 2, 0 }, Crack2_Fresh = { 2, 3, 0 },
-		Crack2_Healed = { 2, 0, 1 }, Dent1 = { 2, 1, 1 }, Graze1_Closing = { 2, 2, 1 }, Graze1_Fresh = { 2, 3, 1 },
-		Graze1_Healed = { 2, 0, 2 }, Graze2_Closing = { 2, 1, 2 }, Graze2_Fresh = { 2, 2, 2 }, Graze2_Healed = { 2, 3, 2 },
-		Rent1 = { 2, 0, 3 }, Rent2 = { 2, 1, 3 }, Slash1_Closing = { 2, 2, 3 }, Slash1_Fresh = { 2, 3, 3 },
-		Slash1_Healed = { 3, 0, 0 }, Slash2_Closing = { 3, 1, 0 }, Slash2_Fresh = { 3, 2, 0 }, Slash2_Healed = { 3, 3, 0 },
-		Slash3_Closing = { 3, 0, 1 }, Slash3_Fresh = { 3, 1, 1 }, Slash3_Healed = { 3, 2, 1 }, Stab1_Closing = { 3, 3, 1 },
-		Stab1_Fresh = { 3, 0, 2 }, Stab1_Healed = { 3, 1, 2 }, Stab2_Closing = { 3, 2, 2 }, Stab2_Fresh = { 3, 3, 2 },
-		Stab2_Healed = { 3, 0, 3 }, Tear1 = { 3, 1, 3 }, Tear2 = { 3, 2, 3 },
+		Bruise3_Closing = { 1, 0, 3 }, Bruise3_Fresh = { 1, 1, 3 }, Bruise3_Healed = { 1, 2, 3 }, Closed1 = { 1, 3, 3 },
+		Crack1_Closing = { 2, 0, 0 }, Crack1_Fresh = { 2, 1, 0 }, Crack1_Healed = { 2, 2, 0 }, Crack2_Closing = { 2, 3, 0 },
+		Crack2_Fresh = { 2, 0, 1 }, Crack2_Healed = { 2, 1, 1 }, Crush1 = { 2, 2, 1 }, Dent1 = { 2, 3, 1 },
+		DentCrack1 = { 2, 0, 2 }, Drip1 = { 2, 1, 2 }, Drip2 = { 2, 2, 2 }, Drip3 = { 2, 3, 2 },
+		Egg1_Closing = { 2, 0, 3 }, Egg1_Fresh = { 2, 1, 3 }, Egg1_Healed = { 2, 2, 3 }, Flank1_Closing = { 2, 3, 3 },
+		Flank1_Fresh = { 3, 0, 0 }, Flank1_Healed = { 3, 1, 0 }, Graze1_Closing = { 3, 2, 0 }, Graze1_Fresh = { 3, 3, 0 },
+		Graze1_Healed = { 3, 0, 1 }, Graze2_Closing = { 3, 1, 1 }, Graze2_Fresh = { 3, 2, 1 }, Graze2_Healed = { 3, 3, 1 },
+		Hide1 = { 3, 0, 2 }, Hide2 = { 3, 1, 2 }, HideHole1 = { 3, 2, 2 }, Lac1_Closing = { 3, 3, 2 },
+		Lac1_Fresh = { 3, 0, 3 }, Lac1_Healed = { 3, 1, 3 }, Lac2_Closing = { 3, 2, 3 }, Lac2_Fresh = { 3, 3, 3 },
+		Lac2_Healed = { 4, 0, 0 }, Links1 = { 4, 1, 0 }, Links2 = { 4, 2, 0 }, Nick1_Closing = { 4, 3, 0 },
+		Nick1_Fresh = { 4, 0, 1 }, Nick1_Healed = { 4, 1, 1 }, Open1 = { 4, 2, 1 }, Open2 = { 4, 3, 1 },
+		Pock1 = { 4, 0, 2 }, Punct1 = { 4, 1, 2 }, Punct2 = { 4, 2, 2 }, Rent1 = { 4, 3, 2 },
+		Rent2 = { 4, 0, 3 }, RentWide1 = { 4, 1, 3 }, Ribs1_Closing = { 4, 2, 3 }, Ribs1_Fresh = { 4, 3, 3 },
+		Ribs1_Healed = { 5, 0, 0 }, Ribs2_Closing = { 5, 1, 0 }, Ribs2_Fresh = { 5, 2, 0 }, Ribs2_Healed = { 5, 3, 0 },
+		Scrape1 = { 5, 0, 1 }, Scuff1 = { 5, 1, 1 }, Seep1 = { 5, 2, 1 }, Seep2 = { 5, 3, 1 },
+		Skull1_Closing = { 5, 0, 2 }, Skull1_Fresh = { 5, 1, 2 }, Skull1_Healed = { 5, 2, 2 }, Skull2_Closing = { 5, 3, 2 },
+		Skull2_Fresh = { 5, 0, 3 }, Skull2_Healed = { 5, 1, 3 }, Skull3_Closing = { 5, 2, 3 }, Skull3_Fresh = { 5, 3, 3 },
+		Skull3_Healed = { 6, 0, 0 }, Slash1_Closing = { 6, 1, 0 }, Slash1_Fresh = { 6, 2, 0 }, Slash1_Healed = { 6, 3, 0 },
+		Slash2_Closing = { 6, 0, 1 }, Slash2_Fresh = { 6, 1, 1 }, Slash2_Healed = { 6, 2, 1 }, Slash3_Closing = { 6, 3, 1 },
+		Slash3_Fresh = { 6, 0, 2 }, Slash3_Healed = { 6, 1, 2 }, Slit1_Closing = { 6, 2, 2 }, Slit1_Fresh = { 6, 3, 2 },
+		Slit1_Healed = { 6, 0, 3 }, Slit2_Closing = { 6, 1, 3 }, Slit2_Fresh = { 6, 2, 3 }, Slit2_Healed = { 6, 3, 3 },
+		Soak1 = { 7, 0, 0 }, Soak2 = { 7, 1, 0 }, Split1_Closing = { 7, 2, 0 }, Split1_Fresh = { 7, 3, 0 },
+		Split1_Healed = { 7, 0, 1 }, Stab1_Closing = { 7, 1, 1 }, Stab1_Fresh = { 7, 2, 1 }, Stab1_Healed = { 7, 3, 1 },
+		Stab2_Closing = { 7, 0, 2 }, Stab2_Fresh = { 7, 1, 2 }, Stab2_Healed = { 7, 2, 2 }, Swollen1_Closing = { 7, 3, 2 },
+		Swollen1_Fresh = { 7, 0, 3 }, Swollen1_Healed = { 7, 1, 3 }, Tear1 = { 7, 2, 3 }, Tear2 = { 7, 3, 3 },
+		TearHole1 = { 8, 0, 0 },
 	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
@@ -435,9 +600,11 @@ local MEND = {
 	Armour = {
 		Models = { "ElysiumArmor" },
 		Styles = { cloth = "soft", leather = "soft", mail = "plate", plate = "plate" },
+		-- what a piece is made of for the anatomical damage drawings (attribute InjuryMaterial overrides): plate | mail | leather | cloth
+		Materials = { cloth = "cloth", leather = "leather", mail = "mail", plate = "plate" },
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
-		Gap = 0.01, -- studs a mark sits off a piece
+		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
@@ -488,6 +655,8 @@ local MEND = {
 		Torso = brokenTorso(),
 		Core = brokenCore(),
 	},
+	-- by region group (Head, Eyes, Torso, Core, Arm, Leg), then "<cause><tier>" (cut1 .. blunt3); InjuryFX wears these
+	Anatomy = anatomyAll(),
 }
 
 local Mend: Spell = {
@@ -518,7 +687,7 @@ return {
 	},
 
 	Input = {
-		Mend = { Key = Enum.KeyCode.G, Pad = Enum.KeyCode.ButtonR3 },
+		Mend = { Key = Enum.KeyCode.X, Pad = Enum.KeyCode.ButtonR3 }, -- one Mend (the skills HUD shows it as X too)
 	},
 
 	-- Effect looks. Colours are ElysiumTheme.Color keys. Counts are per quality level 0..3.

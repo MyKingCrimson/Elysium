@@ -71,6 +71,13 @@ Data.Grapple = {
 	MaxSpeed = 52, -- the same cap the parkour moves keep
 	Tighten = 8, -- inward speed per stud the rope is stretched past its length
 	Steer = 16, -- sideways acceleration from the move keys while on the rope
+	-- Trees (models tagged TreeTag, the tag the wind sway uses): their crowns are made for nothing to hit
+	-- (CanQuery and CanCollide off), so a ray looking up into a wood found only sky. A tree near the aim
+	-- is taken as a hold among its boughs: Height up its bounding box, at most AimCone (1 - cosine) off the
+	-- aim, a bigger cone when nothing else is found. Inset: studs the point is pulled into the part so the
+	-- server (which sees the tree at rest, not swaying) finds it inside.
+	-- Folders: forest folders under workspace.ElysiumMap whose children are trees (models or lone parts) even untagged.
+	Trees = { Tag = "WindTree", Folders = { "ForestPilot", "Forest", "Nature" }, Height = 0.72, AimCone = 0.06, WideCone = 0.22, MinHeight = 8, Inset = 0.6, MaxChecked = 400 },
 	-- Finding a hold when you are not looking at one: rays ahead and up, the highest hold ahead wins.
 	Find = { Range = 60, Pitch = { 60, 45, 30 }, Yaw = { 0, 22, -22 }, HeightWeight = 1, AheadWeight = 0.5 },
 	Swing = {

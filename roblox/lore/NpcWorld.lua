@@ -1,0 +1,244 @@
+--!strict
+-- Purpose: where the lore NPCs stand, what they wear, which barks they speak; townsfolk extras; quest objects.
+-- Dependencies: none (pure data). Read by NpcService (server) and LoreClient (barks, visibility).
+-- Public API: returns { places, spawns, extras, objects, peoples }.
+--
+-- Placement: each place names marker(s) under Workspace.ElysiumMap.Locations (tried in order, the first found
+-- wins) and an offset in studs from it. A Part tagged NpcPost with attribute NpcId = <spawn id> overrides the data
+-- (the map thread hand-places those). All offsets here are proposals until the posts exist.
+
+export type Place = { anchors: { string }, offset: { number } }
+export type Spawn = {
+	id: string,             -- unique in the world; also the NpcPost NpcId
+	npc: string?,           -- lore NPC id (defaults to id)
+	quest: string?,         -- questline whose NPC entry and greeting this spawn uses (defaults to the first that lists it)
+	place: string?,         -- key of places (defaults to the lore NPC's place)
+	offset: { number }?,    -- added to the place's offset
+	outfit: string,         -- NpcOutfits key
+	race: string?,          -- RaceData id, when the lore people is not a playable people
+	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair)
+	barks: string?,         -- Barks.places key
+	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
+	faction: string?,       -- Factions id, shown in the journal
+	face: number?,          -- yaw in degrees
+	post: boolean?,         -- false: never stood at an NpcPost (a quest room, not the map's marker)
+}
+
+-- RaceData ids for lore peoples
+local peoples: { [string]: string } = {
+	Human = "Human", Dwarf = "Dwarf", Vampire = "Vampire", Werewolf = "Werewolf", HighElf = "HighElf",
+	SwampbornElf = "WoodElf", Tiefling = "Tiefling", Orc = "Orc", Aesir = "Aesir", Vanir = "Vanir",
+	Mindflayer = "Human", Unknown = "Human", None = "Human",
+}
+
+local function at(anchors: { string }, x: number, z: number, y: number?): Place
+	return { anchors = anchors, offset = { x, y or 0, z } }
+end
+
+local HH = { "Hearthholm" }
+local BREW = { "Brewham" }
+local VES = { "Vessina Sangrata" }
+local LUM = { "Lumengard" }
+local KAI = { "The City of Kairos" }
+local AST = { "Astorre City" }
+
+local places: { [string]: Place } = {
+	["hearthholm.green"] = at(HH, 0, 10),
+	["hearthholm.tavern"] = at(HH, 16, 6),
+	["hearthholm.shrine_aranyi"] = at(HH, -22, 14),
+	["hearthholm.smithy"] = at(HH, 20, -18),
+	["hearthholm.mansion"] = at(HH, -8, -44),
+	["hearthholm.mansion.desk"] = at(HH, -12, -50),
+	["hearthholm.mansion.cellar"] = at(HH, -4, -54),
+	["hearthholm.crypt"] = at(HH, -6, -64),
+	["hearthholm.keep"] = at(HH, 6, -80),
+	["hearthholm.keep.throne"] = at(HH, 6, -92),
+	["gilded_path.carriage"] = at(HH, 44, 4),
+	["gilded_path.hearthholm_edge"] = at(HH, 40, -6),
+	["gilded_path.waystation_fallowmere"] = at({ "Fallowmere", "Brewham Road", "Brewham" }, -30, 20),
+	["gilded_path.worn_stretch"] = at({ "Brewham Road", "Brewham" }, 60, 0),
+	["orchard.wood_east_of_path"] = at({ "East Orchard Hamlet", "Brewham" }, 90, 30),
+	["brewham.barley_mow"] = at(BREW, 10, 8),
+	["brewham.behind_barley_mow"] = at(BREW, 14, 22),
+	["brewham.fenner_maltings"] = at(BREW, -24, -12),
+	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
+	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
+	["auramvale.copper_steps"] = at({ "Lower Town Market", "Auramvale" }, -10, 0),
+	["auramvale.river_wharves"] = at({ "Vintners' Quay", "Auramvale" }, 12, 0),
+	["auramvale.scriveners_hall"] = at({ "Sundial Court", "Auramvale" }, 0, -10),
+	["auramvale.arena"] = at({ "The Auramvale Arena", "Auramvale" }, 0, 14),
+	["auramvale.fey_market"] = at({ "The Fey Stair", "Auramvale" }, 0, 6),
+	["sedgecombe.green"] = at({ "Sedgecombe", "Riverside Hamlet" }, 0, 6),
+	["sedgecombe.well"] = at({ "Sedgecombe", "Riverside Hamlet" }, 8, -4),
+	["sedgecombe.tunnels.deep"] = at({ "Sedgecombe", "Riverside Hamlet" }, 10, -10, -14),
+	["vessina.wine_gate"] = at({ "The Gilded Gate", "Vessina Sangrata" }, 0, 10),
+	["vessina.aglionero_court"] = at(VES, -30, 10),
+	["vessina.outside_walls.still"] = at({ "Vessina South Road", "Vessina Sangrata" }, 40, 60),
+	["vessina.baroleris_salon"] = at({ "Palazzo Quarter", "Vessina Sangrata" }, 10, -6),
+	["vessina.river_inn"] = at({ "Vintners' Row", "Vessina Sangrata" }, 0, 8),
+	["vessina.river_scales"] = at({ "The Tariff House", "Vessina Sangrata" }, 0, 6),
+	["vessina.nebbiarno_cellar"] = at({ "House Nebbiarno", "Vessina Sangrata" }, 0, 8),
+	["vessina.sangiovessa_house"] = at({ "Palazzo Sanguinius", "Vessina Sangrata" }, 0, 10),
+	["vessina.long_road"] = at({ "Wine Road", "Vessina Sangrata" }, 0, 40),
+	["lumengard.gate"] = at(LUM, 0, 30),
+	["lumengard.inquisition_hall"] = at({ "The Inquisition Citadel", "Lumengard" }, 0, 10),
+	["lumengard.wall.third_reservoir"] = at({ "The Watch Corridor", "Lumengard" }, 0, -20),
+	["lumengard.first_flame"] = at({ "Temple Quarter", "Lumengard" }, 0, 8),
+	["lumengard.convoy"] = at({ "The Drill Yard", "Lumengard" }, 0, 12),
+	-- Astorre City: the human plain below, the dwarven terraces above (offsets are guesses until NpcPosts)
+	["astorre.lower_square"] = at(AST, 0, 30),
+	["astorre.terraces"] = at(AST, -20, -40),
+	["astorre.library"] = at(AST, 25, 10),
+	["astorre.seam"] = at(AST, -40, -90),
+	["astorre.deep_cellar"] = at(AST, 10, -20),
+	-- Kairos: the four rings around the spire (offsets are guesses until the map places NpcPosts)
+	["kairos.outer_ring"] = at(KAI, 0, 120),
+	["kairos.second_ring"] = at(KAI, 70, 60),
+	["kairos.third_ring"] = at(KAI, -60, 40),
+	["kairos.atelier"] = at(KAI, -80, 10),
+	["kairos.mortuary"] = at(KAI, -50, -20),
+	["kairos.archive"] = at(KAI, 30, -30),
+	["kairos.high_court"] = at(KAI, 0, -50),
+}
+
+local spawns: { Spawn } = {
+	-- Hearthholm (The sealed keep) -------------------------------------------------------------------------------
+	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
+	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
+	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm" },
+	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
+	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
+		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
+	-- Brother Ancel walks the road and turns up in Brewham later
+	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum" },
+	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
+		outfit = "viatic", faction = "viaticum" },
+	-- The road (The road remembers) --------------------------------------------------------------------------------
+	{ id = "aldith", outfit = "waystation", barks = "gilded_path", faction = "viaticum" },
+	{ id = "crew_lead", outfit = "road_crew", barks = "gilded_path", faction = "viaticum" },
+	{ id = "harl", outfit = "bandit", onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
+	{ id = "tobin", outfit = "viatic", faction = "viaticum",
+		onlyWhen = { stageAtLeast = { quest = "road_remembers", stage = "off_road" } } },
+	-- Brewham (The second pour) -------------------------------------------------------------------------------------
+	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham" },
+	{ id = "wat", outfit = "labourer", barks = "brewham", faction = "brewham" },
+	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor" },
+	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
+	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
+	{ id = "bettine", outfit = "villager_c", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
+	{ id = "lucan", outfit = "wharf", barks = "auramvale", faction = "mafia" },
+	{ id = "ottilie", outfit = "sister", barks = "auramvale", faction = "mafia" },
+	{ id = "champion", outfit = "gladiator", barks = "auramvale", faction = "mafia", race = "Orc" },
+	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
+	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
+	{ id = "nell", outfit = "child", look = { body = 1 } },
+	{ id = "reeve", outfit = "villager", look = { skin = 1 } },
+	{ id = "flayer", outfit = "mindflayer", race = "Human", look = { skin = 6, hideHair = true },
+		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
+	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
+	{ id = "ilaria", outfit = "vessina_servant", barks = "vessina", faction = "h_sangiovessa" },
+	{ id = "cassio", outfit = "aglionero", barks = "vessina", faction = "h_aglionero" },
+	{ id = "teo", outfit = "new_wave", faction = "new_wave" },
+	{ id = "livia", outfit = "baroleris", barks = "vessina", faction = "h_baroleris" },
+	{ id = "saule", outfit = "inquisition_agent", faction = "inquisition" },
+	{ id = "sanguinius", outfit = "sangiovessa", faction = "h_sangiovessa" },
+	-- Lumengard and the Wall (The eleventh day) ------------------------------------------------------------------------------
+	{ id = "holt", outfit = "inquisitor", barks = "lumengard", faction = "inquisition" },
+	{ id = "holt_hearthholm", npc = "holt", quest = "eleventh_day", place = "hearthholm.keep", offset = { 6, 0, 8 },
+		outfit = "inquisitor", faction = "inquisition",
+		onlyWhen = { stageAtLeast = { quest = "eleventh_day", stage = "convoy" } } },
+	{ id = "venn", outfit = "wall_paladin", barks = "lumengard", faction = "paladins" },
+	{ id = "pell", outfit = "flame_priest", barks = "lumengard", faction = "asthopholean" },
+	{ id = "corwen", place = "lumengard.convoy", offset = { 5, 0, 0 }, outfit = "hired_blade",
+		onlyWhen = { notFlag = "met_thirteenth" } },
+	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean" },
+	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
+	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre" },
+	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre" },
+	{ id = "orrin", outfit = "scholar", faction = "astorre" },
+	{ id = "haggler", outfit = "hired_blade", barks = "astorre" },
+	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
+	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
+	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
+	{ id = "ysolde", outfit = "houndmaster", barks = "kairos", faction = "spire" },
+	{ id = "nim", outfit = "labourer", faction = "rebellion", onlyWhen = { stageAtLeast = { quest = "fog_parts", stage = "courier" } } },
+	{ id = "soulful", outfit = "kairos_notary", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
+	{ id = "sorter", outfit = "thinking_machine", look = { skin = 6 } },
+	{ id = "luprecal", outfit = "kairos_lich", faction = "spire", look = { skin = 6 } },
+}
+
+-- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
+export type Extra = { id: string, name: string, role: string, place: string, offset: { number }, outfit: string,
+	race: string?, look: { [string]: any }?, barks: string, face: number? }
+local extras: { Extra } = {
+	{ id = "hh_villager_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm" },
+	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm", look = { skin = 4 } },
+	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm" },
+	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.hearthholm_edge", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
+	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path" },
+	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
+	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham" },
+	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale" },
+	{ id = "au_clerk", name = "Guild clerk", role = "Auramvale", place = "auramvale.guildhall", offset = { 6, 0, 2 }, outfit = "guild", race = "Tiefling", barks = "auramvale" },
+	{ id = "au_watch", name = "Guild watch", role = "Auramvale", place = "auramvale.guildhall", offset = { -6, 0, 5 }, outfit = "hired_blade", barks = "auramvale" },
+	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, outfit = "villager", barks = "sedgecombe" },
+	{ id = "ve_guard", name = "House guard", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { 6, 0, 0 }, outfit = "vessina_guard", race = "Vampire", barks = "vessina" },
+	{ id = "ve_servant", name = "Servant", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { -6, 0, 2 }, outfit = "vessina_servant", barks = "vessina" },
+	{ id = "lu_guard", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { 6, 0, 0 }, outfit = "wall_guard", barks = "lumengard" },
+	{ id = "lu_guard_2", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { -6, 0, 0 }, outfit = "wall_guard", race = "Aesir", barks = "lumengard" },
+	{ id = "lu_cleric", name = "Cleric", role = "Lumengard", place = "lumengard.first_flame", offset = { 6, 0, 3 }, outfit = "asthopholean", barks = "lumengard" },
+}
+
+-- Quest objects: an invisible anchor with a prompt (the map draws the thing itself), or a rig (people to lead out).
+--   node: a dialogue node in quest; doc: a document in quest, opened directly; effects: applied on use;
+--   toast: an interface line shown on use; when: Condition to show it to a player; once: hidden after use.
+export type Object = { id: string, name: string, prompt: string, quest: string, place: string, offset: { number }?,
+	node: string?, doc: string?, effects: { any }?, toast: string?, when: { [string]: any }?, once: boolean?,
+	rig: { outfit: string, race: string?, look: { [string]: any }? }? }
+local objects: { Object } = {
+	{ id = "joes_notice", name = "Notice", prompt = "Read", quest = "sealed_keep", place = "hearthholm.tavern",
+		offset = { -3, 2, 0 }, node = "notice_door" },
+	{ id = "lords_desk", name = "The lord's desk", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.desk",
+		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" } } },
+	{ id = "cellar_stair", name = "Wine racks", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.cellar",
+		node = "mansion_cellar", when = { stageIs = { quest = "sealed_keep", stage = "mansion" } } },
+	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -8, 0, 0 },
+		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
+		toast = "Marta knows her own name. You walk her to the door.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
+	{ id = "survivor_2", name = "A boy", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 0, 0, 6 },
+		rig = { outfit = "child", look = { body = 1 } }, effects = { { setFlag = "household_2" } }, once = true,
+		toast = "He asks for his mother. That is a good sign. You walk him to the door.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
+	{ id = "survivor_3", name = "A wounded guard", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 8, 0, -2 },
+		rig = { outfit = "hired_blade" }, effects = { { setFlag = "household_3" } }, once = true,
+		toast = "He is cold, and he complains about it. You help him to the door.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
+	{ id = "waystation_song", name = "Chalked song", prompt = "Read", quest = "road_remembers", place = "gilded_path.waystation_fallowmere",
+		offset = { 4, 2, -2 }, doc = "tavern_song" },
+	{ id = "waystation_lesson", name = "The first lesson", prompt = "Read", quest = "road_remembers", place = "gilded_path.waystation_fallowmere",
+		offset = { -4, 2, -2 }, doc = "first_lesson" },
+	{ id = "tobin_letter", name = "Brother Tobin's letter", prompt = "Read", quest = "road_remembers", place = "gilded_path.waystation_fallowmere",
+		offset = { 0, 2, -4 }, doc = "tobin_letter", when = { stageAtLeast = { quest = "road_remembers", stage = "letters" } } },
+	{ id = "barley_mow_tracks", name = "Cart tracks", prompt = "Look", quest = "second_pour", place = "brewham.behind_barley_mow",
+		node = "trail_barley", when = { stageIs = { quest = "second_pour", stage = "trail" } } },
+	{ id = "brewham_song", name = "The Brewham song", prompt = "Read", quest = "second_pour", place = "brewham.barley_mow",
+		offset = { -2, 2, -3 }, doc = "tavern_song", when = { flag = "brewham_friend" } },
+	{ id = "fund_ledger", name = "Road fund ledger", prompt = "Read", quest = "second_pour", place = "brewham.barley_mow",
+		offset = { 2, 1, -3 }, doc = "fund_ledger", when = { stageAtLeast = { quest = "second_pour", stage = "factor" } } },
+	{ id = "fey_chalk", name = "Chalk on a door", prompt = "Look", quest = "thirty_names", place = "auramvale.fey_market",
+		offset = { -6, 2, 0 }, node = "fey_signs", when = { stageAtLeast = { quest = "thirty_names", stage = "market" } } },
+	{ id = "survey_card", name = "Survey card", prompt = "Read", quest = "quiet_village", place = "sedgecombe.tunnels.deep",
+		offset = { -6, 0, 0 }, doc = "university_note", when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" } } },
+	{ id = "toll_slip", name = "Toll slip", prompt = "Read", quest = "host_drinks_last", place = "vessina.river_scales",
+		doc = "toll_slip", when = { stageAtLeast = { quest = "host_drinks_last", stage = "still" } } },
+	{ id = "astorre_seam", name = "The seam", prompt = "Look", quest = "seam_not_mined", place = "astorre.seam",
+		node = "seam_look", when = { stageIs = { quest = "seam_not_mined", stage = "survey" } } },
+	{ id = "kairos_berth", name = "An empty berth", prompt = "Look", quest = "fog_parts", place = "auramvale.river_wharves",
+		offset = { 10, 0, 6 }, node = "ferryman_berth", effects = { { startQuest = "fog_parts" } },
+		when = { questDone = "eleventh_day", stageBefore = { quest = "fog_parts", stage = "fog" } } },
+	{ id = "nebbiarno_door", name = "A black iron door", prompt = "Look", quest = "host_drinks_last", place = "vessina.nebbiarno_cellar",
+		node = "nebbiarno_door", when = { stageIs = { quest = "host_drinks_last", stage = "chamber" } } },
+}
+
+return { places = places, spawns = spawns, extras = extras, objects = objects, peoples = peoples }

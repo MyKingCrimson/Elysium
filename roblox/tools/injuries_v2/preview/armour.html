@@ -1,0 +1,111 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const P = new URLSearchParams(location.search);
+const SKIN = Number(P.get('skin') || 0xb07c5c), NIGHT = P.get('mode') === 'night', SHOT = P.get('shot') || 'close', FLAT = P.get('flat') === '1';
+const W = 640, H = 640;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = NIGHT ? 0.8 : 1.0;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = NIGHT ? 0.12 : 0.35;
+scene.background = new THREE.Color(NIGHT ? 0x161922 : 0x8f8a80);
+scene.fog = new THREE.Fog(scene.background, 14, 40);
+scene.add(new THREE.HemisphereLight(NIGHT ? 0x4a5a7a : 0xe8e0d0, NIGHT ? 0x101010 : 0x3a342c, NIGHT ? 0.5 : 0.9));
+const key = new THREE.DirectionalLight(NIGHT ? 0x9ab0d8 : 0xffe0c0, NIGHT ? 1.6 : 3.0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = key.shadow.camera.bottom = -6; key.shadow.camera.right = key.shadow.camera.top = 6; key.shadow.bias = -0.0005; scene.add(key); scene.add(key.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: NIGHT ? 0x23262c : 0x5e574c, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const L = new THREE.TextureLoader();
+const cache = {};
+const tex = (f, srgb) => { if (!cache[f]) { const t = L.load(f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache[f] = t; } return cache[f]; };
+const g = new THREE.Group(); scene.add(g);
+const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.72 });
+const cloth = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: 0.95 });
+const box = (s, p, m, round) => { const mesh = new THREE.Mesh(round ? new RoundedBoxGeometry(...s, 4, 0.28) : new RoundedBoxGeometry(...s, 2, 0.04), m); mesh.position.set(...p); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
+box([1.2, 1.2, 1.2], [0, 4.55, 0], skinMat, true);
+box([2, 1.4, 1], [0, 3.25, 0], skinMat); box([2, 0.6, 1], [0, 2.25, 0], cloth);
+box([1, 2, 1], [-1.5, 2.95, 0], skinMat); box([1, 2, 1], [1.5, 2.95, 0], skinMat);
+box([1, 1.95, 1], [-0.5, 0.98, 0], skinMat); box([1, 1.95, 1], [0.5, 0.98, 0], skinMat); box([2.04, 0.5, 1.04], [0, 1.75, 0], cloth);
+const fc = document.createElement('canvas'); fc.width = fc.height = 256; const c2 = fc.getContext('2d');
+c2.fillStyle = '#2a1c16'; for (const s of [-1, 1]) { c2.beginPath(); c2.ellipse(128 + s * 48, 108, 11, 9, 0, 0, 7); c2.fill(); c2.fillRect(128 + s * 48 - 22, 80, 44, 5); }
+const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshStandardMaterial({ map: ft, transparent: true, roughness: 0.7 })); face.position.set(0, 4.55, 0.603); face.renderOrder = -1; g.add(face);
+const lum = (0.299 * ((SKIN >> 16) & 255) + 0.587 * ((SKIN >> 8) & 255) + 0.114 * (SKIN & 255)) / 255;
+const DARK = lum < 0.5 ? new THREE.Color(0x96807c) : new THREE.Color(1, 1, 1);
+function card(name, w, pos, turn, layer = 0, faceZ = 0.5) {
+  const m = new THREE.MeshStandardMaterial({ map: tex(`../pbr/${name}.png`, true), normalMap: FLAT ? null : tex(`../pbr/${name}_n.png`), roughnessMap: FLAT ? null : tex(`../pbr/${name}_r.png`), roughness: FLAT ? 0.72 : 1,
+    normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -1 - layer, polygonOffsetUnits: -4 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m); q.position.set(pos[0], pos[1], faceZ + 0.022 * (1 + layer)); q.rotation.z = turn * Math.PI / 180; q.receiveShadow = true; q.renderOrder = 1 + layer; g.add(q); return q;
+}
+
+const MAT = P.get('mat') || 'plate', CAUSE = P.get('cause') || 'cut', LEVEL = Number(P.get('level') || 1), HERO = P.get('hero') === '1';
+// worn pieces over the skin: a rounded shell a little larger than the body part
+const MATS = {
+  plate:   { color: 0x8c9096, metal: 0.85, rough: 0.38 },
+  mail:    { color: 0x9a9da3, metal: 0.55, rough: 0.55, rings: true },
+  leather: { color: 0x6a4630, metal: 0.0, rough: 0.75 },
+  cloth:   { color: 0x5b4c44, metal: 0.0, rough: 0.95 },
+};
+function ringTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+  x.fillStyle = '#7a7a7a'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#c8c8c8'; x.lineWidth = 2.2;
+  for (let r = 0; r <= 20; r++) for (let c = 0; c <= 16; c++) { x.beginPath(); x.ellipse(c * 16 + (r % 2) * 8, r * 12.8, 5.6, 4.8, 0, 0, 7); x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function pieceMat(m) { const d = MATS[m]; return new THREE.MeshStandardMaterial({ color: d.color, metalness: d.metal, roughness: d.rough, map: d.rings ? ringTex() : null }); }
+const shell = (size, pos, m) => { const mesh = new THREE.Mesh(new RoundedBoxGeometry(...size, 4, 0.12), pieceMat(m)); mesh.position.set(...pos); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
+const lighten = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(1, 1, 1), k);
+// [drawing, width, dx, dy, turn, tinted]   tinted = takes the piece colour (lightened like BurrLighten), else blood
+const T = true, B = false;
+const R = {
+  plate: {
+    cut:    [[['Scrape1', 0.8, 0, 0, 18, T]], [['Rent1', 0.95, 0, 0, 18, T], ['Seep1', 0.95, 0, 0, 18, B]], [['RentWide1', 1.05, 0, 0, 18, T], ['Seep1', 1.05, 0, 0, 18, B], ['Seep1', 0.8, 0.1, -0.05, 14, B]]],
+    pierce: [[['Pock1', 0.5, 0, 0, -20, T]], [['Punct1', 0.55, 0, 0, 0, T], ['Seep2', 0.55, 0, -0.02, 0, B]], [['Punct2', 0.7, 0, 0, 0, T], ['Seep2', 0.7, 0, -0.02, 0, B]]],
+    blunt:  [[['Dent1', 0.42, 0, 0, 0, T]], [['Dent1', 0.62, 0, 0, 0, T]], [['DentCrack1', 0.72, 0, 0, 0, T], ['Seep2', 0.5, -0.05, -0.03, 10, B]]],
+  },
+  mail: {
+    cut:    [[['Scrape1', 0.7, 0, 0, 18, T]], [['Links1', 0.95, 0, 0, 18, T], ['Seep1', 0.95, 0, 0, 18, B]], [['Links1', 1.15, 0, 0, 18, T], ['Soak1', 0.9, 0, -0.08, 0, B], ['Seep1', 1.1, 0, 0, 18, B]]],
+    pierce: [[['Pock1', 0.45, 0, 0, -20, T]], [['Links2', 0.55, 0, 0, 0, T], ['Seep2', 0.55, 0, -0.02, 0, B]], [['Links2', 0.75, 0, 0, 0, T], ['Soak1', 0.7, 0, -0.06, 0, B], ['Seep2', 0.75, 0, -0.02, 0, B]]],
+    blunt:  [[['Dent1', 0.4, 0, 0, 0, T]], [['Dent1', 0.6, 0, 0, 0, T]], [['Dent1', 0.7, 0, 0, 0, T], ['Links2', 0.5, 0.05, 0.02, 0, T], ['Seep2', 0.5, 0.05, 0, 0, B]]],
+  },
+  leather: {
+    cut:    [[['Scrape1', 0.7, 0, 0, 18, T]], [['Hide1', 0.95, 0, 0, 18, T], ['Seep1', 0.95, 0, 0, 18, B]], [['Soak1', 0.9, 0, -0.08, 0, B], ['Hide2', 1.05, 0, 0, 18, T], ['Seep1', 1.05, 0, 0, 18, B]]],
+    pierce: [[['HideHole1', 0.45, 0, 0, 0, T]], [['HideHole1', 0.62, 0, 0, 0, T], ['Seep2', 0.45, 0, -0.01, 0, B]], [['Soak1', 0.75, 0, -0.06, 0, B], ['HideHole1', 0.75, 0, 0, 0, T], ['Seep2', 0.55, 0, -0.01, 0, B]]],
+    blunt:  [[['Scuff1', 0.75, 0, 0, -10, T]], [['Crush1', 0.75, 0, 0, -10, T]], [['Crush1', 0.85, 0, 0, -10, T], ['Soak1', 0.6, 0, -0.04, 0, B], ['Hide1', 0.5, 0, 0, 30, T], ['Seep1', 0.5, 0, 0, 30, B]]],
+  },
+  cloth: {
+    cut:    [[['Tear1', 0.5, 0, 0, 18, T]], [['Soak1', 0.75, 0, -0.06, 0, B], ['Tear1', 0.9, 0, 0, 18, T], ['Seep1', 0.9, 0, 0, 18, B]], [['Soak2', 1.15, 0, -0.08, 0, B], ['Tear2', 1.05, 0, 0, 18, T], ['Seep1', 1.05, 0, 0, 18, B]]],
+    pierce: [[['TearHole1', 0.35, 0, 0, 0, T]], [['Soak1', 0.6, 0, -0.05, 0, B], ['TearHole1', 0.45, 0, 0, 0, T], ['Seep2', 0.45, 0, -0.01, 0, B]]],
+    blunt:  [[['Scuff1', 0.75, 0, 0, -10, T]], [['Crush1', 0.75, 0, 0, -10, T], ['Soak1', 0.45, 0.05, 0, 0, B]], [['Crush1', 0.85, 0, 0, -10, T], ['Soak2', 0.9, 0, -0.05, 0, B]]],
+  },
+};
+R.cloth.pierce = [R.cloth.pierce[0], R.cloth.pierce[1], [['Soak2', 0.95, 0, -0.07, 0, B], ['TearHole1', 0.55, 0, 0, 0, T], ['Seep2', 0.55, 0, -0.01, 0, B]]];
+function mark(name, w, pos, turn, layer, z, tint, piece) {
+  const metal = tint && (piece === 'plate' || piece === 'mail');
+  const col = tint ? lighten(MATS[piece].color, 0.55) : DARK.clone().set(1, 1, 1);
+  const m = new THREE.MeshStandardMaterial({ map: tex(`../pbr/${name}.png`, true), normalMap: tex(`../pbr/${name}_n.png`), roughnessMap: tex(`../pbr/${name}_r.png`), roughness: 1,
+    metalness: metal ? 0.7 : 0, normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: col, polygonOffset: true, polygonOffsetFactor: -1 - layer, polygonOffsetUnits: -4 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m); q.position.set(pos[0], pos[1], z + 0.02 * (1 + layer)); q.rotation.z = turn * Math.PI / 180; q.renderOrder = 1 + layer; g.add(q);
+}
+function apply(piece, cause, level, at, z) { let n = 0; for (const [name, w, dx, dy, turn, tint] of R[piece][cause][level]) mark(name, w, [at[0] + dx, at[1] + dy], turn, n++, z, tint, piece); }
+let cam;
+if (!HERO) {
+  shell([2.12, 1.52, 1.12], [0, 3.25, 0], MAT);
+  apply(MAT, CAUSE, LEVEL, [-0.2, 3.3], 0.56);
+  cam = new THREE.PerspectiveCamera(19, 1, 0.1, 100); cam.position.set(1.4, 3.6, 6.2); cam.lookAt(-0.1, 3.25, 0);
+} else {
+  // one fighter after a hard fight: plate chest, mail on one arm, leather on the other, cloth on the legs
+  shell([2.12, 1.52, 1.12], [0, 3.25, 0], 'plate'); shell([1.1, 1.3, 1.1], [1.5, 3.3, 0], 'mail'); shell([1.1, 1.3, 1.1], [-1.5, 3.3, 0], 'leather');
+  shell([1.06, 1.3, 1.06], [-0.5, 1.2, 0], 'cloth'); shell([1.06, 1.3, 1.06], [0.5, 1.2, 0], 'cloth');
+  apply('plate', 'cut', 2, [0.15, 3.35], 0.56); apply('mail', 'pierce', 1, [1.5, 3.35], 0.55); apply('leather', 'cut', 1, [-1.5, 3.3], 0.55);
+  apply('cloth', 'blunt', 2, [0.5, 1.25], 0.53); apply('plate', 'blunt', 1, [-0.55, 2.85], 0.56);
+  cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100); cam.position.set(3.2, 4.0, 11); cam.lookAt(0, 2.6, 0);
+}
+key.position.set(-5, 9, 7); key.target.position.set(0, 3, 0);
+if (NIGHT) { const torch = new THREE.PointLight(0xffa860, 14, 9, 2); torch.position.set(2.6, 3.6, 3.2); scene.add(torch); }  // a torch nearby: wet blood glints
+setTimeout(() => { r.render(scene, cam); document.title = 'ready'; }, 1500);
+</script></body></html>

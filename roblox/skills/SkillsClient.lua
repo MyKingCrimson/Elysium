@@ -63,7 +63,20 @@ for i, id in ipairs(K.Spells.Order) do
 	UI.stroke(tile, Col.Line)
 	UI.text("Caption", sp.key .. "  " .. sp.name, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = tile })
 	local cd = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.Black, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = tile })
-	spellTiles[id] = { tile = tile, cd = cd, readyAt = 0, dur = sp.cooldown }
+	spellTiles[id] = { tile = tile, cd = cd, readyAt = 0, dur = sp.cooldown or 1 }
+	if sp.via == "Magic" then
+		-- run by MagicService (its key is bound by MagicClient): the tile follows the cooldown it publishes
+		local name = "CD_" .. id
+		local function follow()
+			local at = player:GetAttribute(name)
+			if typeof(at) ~= "number" then return end
+			local left = at - workspace:GetServerTimeNow()
+			spellTiles[id].readyAt = os.clock() + left
+			spellTiles[id].dur = math.max(left, 0.1)
+		end
+		player:GetAttributeChangedSignal(name):Connect(follow)
+		follow()
+	end
 end
 
 local skinBack = UI.new("Frame", {
@@ -237,6 +250,8 @@ local camera = workspace.CurrentCamera
 local function cast(id)
 	local tile = spellTiles[id]
 	if not tile or os.clock() < tile.readyAt then return end
+	-- a spell run by MagicService (Mend): MagicClient has its key, pad button and touch button
+	if K.Spells[id].via then return end
 	local look = (workspace.CurrentCamera or camera).CFrame.LookVector
 	task.spawn(function()
 		local ok, done = pcall(skillRemote.InvokeServer, skillRemote, "cast", id, look)

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: faint lens flares for the two suns and a slow eye adaptation (too bright on leaving the dark, too dark on entering it). Client only.
--- Dependencies: ReplicatedStorage.SkySystem (directions, cloudLook), ElysiumTheme (sun colours).
+-- Dependencies: ReplicatedStorage.SkySystem (directions, cloudLook, visibility), ElysiumTheme (sun colours).
 -- Public: LensFX.start(), .stop(), .setQuality(level), .stats().
 
 local Lighting = game:GetService("Lighting")
@@ -23,7 +23,7 @@ local CFG = {
 	Cell = { glow = { 0, 0 }, ring = { 1, 0 }, hex = { 0, 1 }, streak = { 1, 1 } },
 	DisplayOrder = -5, -- under the HUD and every menu
 	Tick = 0.1, -- seconds between sight rays (one ray per tick)
-	SunRay = 3000, -- studs a sun's sight ray reaches
+	SunRay = 16000, -- studs a sun's sight ray reaches, when SkySystem cannot say (matches its Occlusion.Distance)
 	Horizon = { -0.04, 0.10 }, -- a sun's height (y of its direction) where its flare starts and is full
 	Facing = { 0.55, 0.9 }, -- how squarely the camera must look at a sun (dot product) for nothing and for all
 	CloudDim = 0.75, -- share of the flare a full cloud cover takes away
@@ -46,6 +46,13 @@ local CFG = {
 		{ at = 1.55, size = 0.7, kind = "glow", alpha = 0.18 },
 		{ at = 1.9, size = 1.5, kind = "ring", alpha = 0.14 },
 	},
+	-- A ghost that lands on a wall or a hill fades out there: a column of ghosts over a wall
+	-- reads as light coming through it (seen in Play, Dec 17). One ray per ghost every few frames.
+	GhostSight = {
+		Every = 3, -- frames between two looks of one ghost (ghosts take turns, so about 4 rays a frame)
+		Reach = 3000, -- studs a ghost's ray looks for something in front of the sky
+		Fade = 0.15, -- seconds a ghost takes to go out or come back
+	},
 	Eye = {
 		MinQuality = 1,
 		Name = "EyeAdaptation",
@@ -61,7 +68,7 @@ local CFG = {
 	},
 }
 
-type Piece = { label: GuiObject, kind: string, at: number, size: number, alpha: number, wide: number }
+type Piece = { label: GuiObject, kind: string, at: number, size: number, alpha: number, wide: number, open: number, target: number }
 type Sun = { key: string, pieces: { Piece }, seen: number, shown: number, size: number, alpha: number }
 
 local LensFX = {}
@@ -81,6 +88,7 @@ local openSky: { number } = {}
 local used = 1 -- the light the eye is used to
 local written = 0
 local rays = 0
+local frame = 0 -- frames drawn, for the ghosts' turns
 
 local function ramp(range: { number }, value: number): number
 	return math.clamp((value - range[1]) / (range[2] - range[1]), 0, 1)
@@ -128,12 +136,12 @@ local function build(level: number): ScreenGui
 	for key, look in CFG.Suns :: { [string]: { size: number, alpha: number } } do
 		local pieces: { Piece } = {}
 		local glow, core = sunColour(key, "Glow"), sunColour(key, "Core")
-		table.insert(pieces, { label = makePiece(screen, "glow", glow), kind = "glow", at = 0, size = CFG.Glow.size, alpha = CFG.Glow.alpha, wide = 1 })
-		table.insert(pieces, { label = makePiece(screen, "glow", core), kind = "glow", at = 0, size = CFG.Core.size, alpha = CFG.Core.alpha, wide = 1 })
-		table.insert(pieces, { label = makePiece(screen, "streak", glow), kind = "streak", at = 0, size = CFG.Streak.size, alpha = CFG.Streak.alpha, wide = CFG.Streak.thick })
+		table.insert(pieces, { label = makePiece(screen, "glow", glow), kind = "glow", at = 0, size = CFG.Glow.size, alpha = CFG.Glow.alpha, wide = 1, open = 1, target = 1 })
+		table.insert(pieces, { label = makePiece(screen, "glow", core), kind = "glow", at = 0, size = CFG.Core.size, alpha = CFG.Core.alpha, wide = 1, open = 1, target = 1 })
+		table.insert(pieces, { label = makePiece(screen, "streak", glow), kind = "streak", at = 0, size = CFG.Streak.size, alpha = CFG.Streak.alpha, wide = CFG.Streak.thick, open = 1, target = 1 })
 		for index = 1, math.min(CFG.Ghosts[level + 1] or 0, #CFG.GhostList) do
 			local ghost = CFG.GhostList[index]
-			table.insert(pieces, { label = makePiece(screen, ghost.kind, if ghost.kind == "glow" then core else glow), kind = ghost.kind, at = ghost.at, size = ghost.size, alpha = ghost.alpha, wide = 1 })
+			table.insert(pieces, { label = makePiece(screen, ghost.kind, if ghost.kind == "glow" then core else glow), kind = ghost.kind, at = ghost.at, size = ghost.size, alpha = ghost.alpha, wide = 1, open = 1, target = 1 })
 		end
 		table.insert(suns, { key = key, pieces = pieces, seen = 0, shown = 0, size = look.size, alpha = look.alpha })
 	end
@@ -155,10 +163,20 @@ local function hide(sun: Sun)
 	end
 end
 
+-- How much of a sun the sky's own measure finds open (the same cut at the skyline the
+-- discs get), or nil when it has none (off screen, or an older SkySystem).
+local function sharedSight(key: string): number?
+	local visibility: any = Sky.visibility
+	return if visibility then visibility(key) else nil
+end
+
 -- One sight ray per tick: the suns in turn, then the looks at the sky for the eye.
 local function look(camera: Camera, directions: { [string]: Vector3 })
 	local character = player.Character
-	rayParams.FilterDescendantsInstances = if character then { character } else {}
+	-- your own body hides the suns when the camera is behind it; in first person (head faded out) the camera sits inside it
+	local head = if character then character:FindFirstChild("Head") else nil
+	local firstPerson = head ~= nil and head:IsA("BasePart") and head.LocalTransparencyModifier > 0.5
+	rayParams.FilterDescendantsInstances = if character and firstPerson then { character } else {}
 	local from = camera.CFrame.Position
 	local flareTurns = if quality > 0 and CFG.Strength > 0 then #suns else 0
 	local eyeTurns = if quality >= CFG.Eye.MinQuality then #CFG.Eye.Looks else 0
@@ -168,7 +186,8 @@ local function look(camera: Camera, directions: { [string]: Vector3 })
 	if turn <= flareTurns then
 		local sun = suns[turn]
 		local direction = directions[sun.key]
-		sun.seen = if direction and not workspace:Raycast(from, direction * CFG.SunRay, rayParams) then 1 else 0
+		sun.seen = sharedSight(sun.key)
+			or if direction and not workspace:Raycast(from, direction * CFG.SunRay, rayParams) then 1 else 0
 	else
 		local index = turn - flareTurns
 		openSky[index] = if workspace:Raycast(from, CFG.Eye.Looks[index] * CFG.Eye.SkyRay, rayParams) then 0 else 1
@@ -194,13 +213,24 @@ local function drawSun(sun: Sun, camera: Camera, direction: Vector3?, dt: number
 	local at = Vector2.new(on.X, on.Y)
 	local middle = view / 2
 	local base = short * sun.size
-	for _, piece in sun.pieces do
+	local G = CFG.GhostSight
+	local from = camera.CFrame.Position
+	for index, piece in sun.pieces do
 		local spot = at + (middle - at) * piece.at
+		if piece.at > 0 then
+			-- is there sky behind this ghost, or a wall?
+			if (frame + index) % G.Every == 0 then
+				rays += 1
+				local ray = camera:ViewportPointToRay(spot.X, spot.Y)
+				piece.target = if workspace:Raycast(from, ray.Direction * G.Reach, rayParams) then 0 else 1
+			end
+			piece.open += math.clamp(piece.target - piece.open, -dt / G.Fade, dt / G.Fade)
+		end
 		local size = base * piece.size
 		local label = piece.label
 		label.Position = UDim2.fromOffset(spot.X, spot.Y)
 		label.Size = UDim2.fromOffset(size, size * piece.wide)
-		setTransparency(label, 1 - math.clamp(piece.alpha * sun.alpha * sun.shown * CFG.Strength, 0, 1))
+		setTransparency(label, 1 - math.clamp(piece.alpha * sun.alpha * sun.shown * piece.open * CFG.Strength, 0, 1))
 		if not label.Visible then label.Visible = true end
 	end
 end
@@ -247,7 +277,9 @@ local function step(dt: number)
 	local cover = Sky.cloudLook()
 	local dim = 1 - CFG.CloudDim * math.clamp(cover or 0, 0, 1)
 	local any = false
+	frame += 1
 	for _, sun in suns do
+		sun.seen = sharedSight(sun.key) or sun.seen
 		drawSun(sun, camera, directions[sun.key], dt, dim)
 		if sun.shown > 0.01 then any = true end
 	end

@@ -12,6 +12,8 @@
 --   * heals give XP only for wounds hostile NPCs or creatures dealt (SkillService.heal)
 --   * shields give XP only for hostile damage they absorb (SkillService.absorb)
 -- The client sends only "cast <spellId> <aim direction>"; the server picks the target.
+-- Spells with via = "Magic" (Mend) are not run here: MagicService runs them (cast time, effect, limbs)
+-- and asks this module for the mana and the XP (magicCheck, magicLanded, allyAhead).
 
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
@@ -93,10 +95,64 @@ local function pickTarget(char, dir, range, cone, wantPlayer)
 	return best
 end
 
+local function magicService()
+	local module = game:GetService("ServerScriptService"):FindFirstChild("MagicService")
+	local ok, result = pcall(function() return module and require(module) end)
+	return ok and result or nil
+end
+
+-- MagicService: may this player start the spell? (mana; its own cooldown and rules are MagicService's)
+function SP.magicCheck(player, spellId)
+	local spell = K.Spells[spellId]
+	if not (spell and spell.via == "Magic") then return true end
+	local char = player.Character
+	if not char then return false end
+	local cost = spell.cost * (char:GetAttribute("SkillSpellCost") or 1)
+	if (char:GetAttribute("Mana") or 0) < cost then return false, "Not enough mana." end
+	return true
+end
+
+-- MagicService: the spell landed. Pays the mana, heals through the skill (bonus and XP), gives the cast XP.
+function SP.magicLanded(player, spellId, target, heal)
+	local spell = K.Spells[spellId]
+	local char = player.Character
+	if not (spell and char) then return 0 end
+	local cost = spell.cost * (char:GetAttribute("SkillSpellCost") or 1)
+	char:SetAttribute("Mana", math.max(0, (char:GetAttribute("Mana") or 0) - cost))
+	local healed = 0
+	if heal and heal > 0 and target then
+		healed = S.heal(player, target, heal * (char:GetAttribute("SkillSpellEffect") or 1))
+	end
+	local st = stOf(player)
+	local t = now()
+	st.lastCast = t
+	if t - (st.xpAt[spellId] or -math.huge) >= K.SpellXP.CastCooldown then
+		st.xpAt[spellId] = t
+		S.addXP(player, "Magic", spell.cost * K.SpellXP.CastShare, "cast")
+	end
+	return healed
+end
+
+-- MagicService: the ally player in front of the caster within the spell's range, or nil (the caster then).
+function SP.allyAhead(player, spellId, dir)
+	local spell = K.Spells[spellId]
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (spell and root) then return nil end
+	return pickTarget(char, dir or root.CFrame.LookVector, spell.range or 28, 0.8, true)
+end
+
 -- returns ok, reason
 function SP.cast(player, spellId, aim)
 	local spell = K.Spells[spellId]
 	if not spell then return false, "No such spell." end
+	if spell.via == "Magic" then
+		local magic = magicService()
+		local char = player.Character
+		if not (magic and char) then return false, "Not ready." end
+		local dir = typeof(aim) == "Vector3" and aim.Magnitude > 0.5 and aim.Magnitude < 2 and aim == aim and aim.Unit or nil
+		return magic.cast(char, spellId, SP.allyAhead(player, spellId, dir))
+	end
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")

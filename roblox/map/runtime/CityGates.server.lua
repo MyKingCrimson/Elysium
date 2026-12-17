@@ -1,17 +1,28 @@
 --!strict
--- Elysium: city gates (Script in ServerScriptService).
+-- Elysium: city gates v2 (Script in ServerScriptService).
 --
 -- The major cities are not in the overworld. The overworld holds a shell of each one (walls,
--- gatehouses, rooftops), and the detailed city waits in ServerStorage.CityInstances. When a
--- player steps into an overworld gate they are moved into that city's gatehouse, which always
--- stands in Workspace (far away, in its own space) with its inner doors shut. While they wait,
--- the server copies the city into Workspace (one district per frame) and streams it to them;
--- then the doors open. Walking back to the gatehouse's outer doors returns them to the
--- overworld. A city nobody is in is removed again after a few minutes.
+-- barbicans, rooftops), and the detailed city waits in ServerStorage.CityInstances. Each gate's
+-- barbican courtyard exists twice, identically: once in the overworld and once in the city's own
+-- space. Crossing the trigger in the dark outer gate arch moves you to the same spot, facing the
+-- same way, in the city's copy, so the hop cannot be seen: no fade, no loading screen.
 --
--- Map parts this script reads (made by tools/build_place.luau):
---   tag CityGateEntry  overworld trigger, attributes City, Gate
---   tag CityGateExit   gatehouse trigger, attributes City, Gate, ReturnPos, ReturnLook
+-- v2 (map remake, 2026-12):
+--   * Prefetch: a city starts loading when anyone comes within CONFIG.prefetch studs of one of its
+--     gates, so it is normally ready before they reach the arch. If it is not ready yet, the
+--     player still crosses; only the inner gate stays shut until it is.
+--   * Mounted: a rider goes through on their horse. The whole horse is moved, the rider stays in
+--     the saddle. A horse touching the trigger counts as its rider touching it.
+--   * Any number of players: each player crosses on their own the moment they reach the arch; the
+--     city copy is shared, so groups arrive together and nobody waits on anybody.
+--   * Same relative transfer on the way out, and a player must step clear of a trigger before it
+--     can fire for them again, so nobody bounces back and forth.
+--
+-- Map parts this script reads (the barbican pair must match: trigger and Arrive at the same
+-- place in their own copy of the courtyard, with the same orientation):
+--   tag CityGateEntry  overworld trigger across the courtyard (outer gate open), attributes City, Gate
+--   tag CityGateExit   trigger at the same spot of the city's copy, attributes City, Gate, Twin = true
+--                      (ReturnPos/ReturnLook kept as a fallback for old maps)
 --   Workspace.ElysiumMap.CityGatehouses.<City>.<Gate>.Arrive / .Inner  (invisible parts)
 --   ServerStorage.CityInstances.<City>  (a Model; its PointsOfInterest folder holds markers)
 
@@ -21,10 +32,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local CONFIG = {
-	minWait = 2.5, -- seconds in the gatehouse at least, so the doors opening reads as an event
-	unloadAfter = 180, -- seconds a city may stand empty before it is removed
-	cooldown = 3, -- seconds before the same player can use a gate again
-	fade = 0.45,
+	prefetch = 450, -- studs from a gate at which its city starts loading
+	keepNear = 700, -- a city is not unloaded while anyone is this close to one of its gates
+	unloadAfter = 180, -- seconds a city may stand empty (and nobody near) before it is removed
+	rearm = 18, -- studs a player must move away from a trigger before it can fire for them again
+	settle = 0.35, -- seconds the moved character/horse is held anchored so physics cannot fling it (fallback only)
+	prestream = 160, -- [ElysiumBugfix] studs from a trigger at which the far courtyard is streamed to that player
+	restream = 8, -- seconds before the same far courtyard is streamed again for the same player
+	hopWait = 1.5, -- seconds the server waits for the client to move itself before moving it the old way
+	partsPerStep = 600, -- parts copied per frame while loading a city
 }
 
 local remote = ReplicatedStorage:FindFirstChild("CityGateEvent") :: RemoteEvent?
@@ -43,46 +59,19 @@ local live = workspace:FindFirstChild("LiveCities") or Instance.new("Folder")
 live.Name = "LiveCities"
 live.Parent = workspace
 
-type CityState = { model: Model?, loading: boolean, inside: { [Player]: boolean }, emptySince: number? }
+type CityState = { model: Model?, loading: boolean, ready: boolean, inside: { [Player]: boolean }, emptySince: number?, waiters: { Player } }
 local cities: { [string]: CityState } = {}
 local busy: { [Player]: boolean } = {}
-local readyAt: { [Player]: number } = {}
+local disarmed: { [Player]: { [BasePart]: boolean } } = {}
 local where: { [Player]: string } = {}
 
 local function cityState(name: string): CityState
 	local s = cities[name]
 	if not s then
-		s = { model = nil, loading = false, inside = {}, emptySince = nil }
+		s = { model = nil, loading = false, ready = false, inside = {}, emptySince = nil, waiters = {} }
 		cities[name] = s
 	end
 	return s
-end
-
--- copy the city in one district at a time, so the server never stalls on 20k parts at once
-local function loadCity(name: string): Model?
-	local s = cityState(name)
-	while s.loading do
-		task.wait(0.1)
-	end
-	if s.model and s.model.Parent then
-		return s.model
-	end
-	local src = store:FindFirstChild(name)
-	if not src then
-		warn("[CityGates] no city instance named", name)
-		return nil
-	end
-	s.loading = true
-	local m = Instance.new("Model")
-	m.Name = name
-	m.Parent = live
-	for _, child in ipairs(src:GetChildren()) do
-		child:Clone().Parent = m
-		task.wait()
-	end
-	s.model = m
-	s.loading = false
-	return m
 end
 
 local function pointsOfInterest(name: string)
@@ -92,16 +81,72 @@ local function pointsOfInterest(name: string)
 	if f then
 		for _, p in ipairs(f:GetChildren()) do
 			if p:IsA("BasePart") then
-				table.insert(list, {
-					name = p.Name,
-					pos = p.Position,
-					radius = p:GetAttribute("Radius") or 60,
-					blurb = p:GetAttribute("Blurb") or "",
-				})
+				table.insert(list, { name = p.Name, pos = p.Position, radius = p:GetAttribute("Radius") or 60, blurb = p:GetAttribute("Blurb") or "" })
 			end
 		end
 	end
 	return list
+end
+
+local function openFor(player: Player, city: string, gate: string)
+	if player.Parent then
+		event:FireClient(player, "open", city, gate, pointsOfInterest(city))
+	end
+end
+
+-- copy the city in a few hundred parts per frame, so the server never stalls; anyone already
+-- waiting behind an inner gate gets it opened the moment the copy is complete
+local function loadCity(name: string)
+	local s = cityState(name)
+	if s.loading or (s.model and s.model.Parent) then
+		return
+	end
+	local src = store:FindFirstChild(name)
+	if not src then
+		warn("[CityGates] no city instance named", name)
+		return
+	end
+	s.loading, s.ready = true, false
+	task.spawn(function()
+		local m = Instance.new("Model")
+		m.Name = name
+		m.Parent = live
+		local budget = CONFIG.partsPerStep
+		local function copy(child: Instance)
+			local c = child:Clone()
+			c.Parent = m
+			budget -= 1 + #child:GetDescendants()
+			if budget <= 0 then
+				budget = CONFIG.partsPerStep
+				task.wait()
+			end
+		end
+		for _, child in ipairs(src:GetChildren()) do
+			-- a district too big for one step goes in by its own children
+			if #child:GetDescendants() > CONFIG.partsPerStep * 2 and (child:IsA("Model") or child:IsA("Folder")) then
+				local holder = child:Clone()
+				holder:ClearAllChildren()
+				holder.Parent = m
+				for _, g in ipairs(child:GetChildren()) do
+					local c = g:Clone()
+					c.Parent = holder
+					budget -= 1 + #g:GetDescendants()
+					if budget <= 0 then
+						budget = CONFIG.partsPerStep
+						task.wait()
+					end
+				end
+			else
+				copy(child)
+			end
+		end
+		s.model, s.loading, s.ready = m, false, true
+		local waiting = s.waiters
+		s.waiters = {}
+		for _, p in ipairs(waiting) do
+			openFor(p, name, (p:GetAttribute("CityGate") :: string?) or "")
+		end
+	end)
 end
 
 local function gatePart(city: string, gate: string, child: string): BasePart?
@@ -114,108 +159,194 @@ local function gatePart(city: string, gate: string, child: string): BasePart?
 	return nil
 end
 
-local function rootOf(player: Player): BasePart?
+local function alive(player: Player): (Model?, BasePart?, Humanoid?)
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 then
-		return hrp
+	if char and hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 then
+		return char, hrp, hum
+	end
+	return nil, nil, nil
+end
+
+-- the horse (or any mount) a player is riding: the model that holds the seat they sit in
+local function mountOf(hum: Humanoid): Model?
+	local seat = hum.SeatPart
+	if not seat then
+		return nil
+	end
+	local m = seat:FindFirstAncestorWhichIsA("Model")
+	if m and m ~= hum.Parent and m:IsDescendantOf(workspace) then
+		return m
 	end
 	return nil
 end
 
--- stream the destination to the player first, then move them, held still for a moment
-local function moveTo(player: Player, cf: CFrame): boolean
-	pcall(function()
-		player:RequestStreamAroundAsync(cf.Position, 8)
-	end)
-	local hrp = rootOf(player)
-	if not hrp then
+-- who touched this: a character part, or any part of a horse somebody is riding
+local function playerFromHit(hit: BasePart): Player?
+	local model = hit:FindFirstAncestorWhichIsA("Model")
+	while model do
+		local p = Players:GetPlayerFromCharacter(model)
+		if p then
+			return p
+		end
+		local seat = model:FindFirstChild("Saddle Seat") or model:FindFirstChildWhichIsA("VehicleSeat") or model:FindFirstChildWhichIsA("Seat")
+		if seat and seat:IsA("Seat") or seat and seat:IsA("VehicleSeat") then
+			local occ = (seat :: any).Occupant :: Humanoid?
+			if occ then
+				return Players:GetPlayerFromCharacter(occ.Parent)
+			end
+		end
+		model = model:FindFirstAncestorWhichIsA("Model")
+	end
+	return nil
+end
+
+-- the old move, done by the server: anchors for CONFIG.settle, so it shows as a short stop.
+-- Only used when the client did not move itself in time.
+local function serverMove(player: Player, from: CFrame, to: CFrame): boolean
+	local char, hrp, hum = alive(player)
+	if not (char and hrp and hum) then
 		return false
 	end
-	local char = player.Character :: Model
-	hrp.Anchored = true
-	char:PivotTo(cf + Vector3.new(0, 3, 0))
-	task.delay(0.6, function()
-		if hrp.Parent then
-			hrp.Anchored = false
+	local mount = mountOf(hum)
+	local mover: PVInstance = mount or char
+	local root = (mount and (mount.PrimaryPart or mount:FindFirstChildWhichIsA("BasePart"))) or hrp
+	local vel = root.AssemblyLinearVelocity
+	local wasAnchored = (root :: BasePart).Anchored
+	root.Anchored = true
+	mover:PivotTo(to * from:ToObjectSpace(mover:GetPivot()))
+	task.delay(CONFIG.settle, function()
+		if root.Parent then
+			root.Anchored = wasAnchored
+			root.AssemblyLinearVelocity = (to.Rotation * from.Rotation:Inverse()) * vel
+			if mount and root:CanSetNetworkOwnership() then
+				root:SetNetworkOwner(player)
+			end
 		end
 	end)
 	return true
 end
 
-local function canUse(player: Player): boolean
-	return not busy[player] and os.clock() >= (readyAt[player] or 0) and rootOf(player) ~= nil
+-- [ElysiumBugfix] seamless crossing: the player's client owns its character and horse, so it moves
+-- them itself in one frame, keeps their speed and turns the camera with them: no stop, no drop,
+-- no visible hop. The far courtyard is normally streamed already (see prestream below). The
+-- server only checks that the move happened and falls back to moving them itself.
+local function transfer(player: Player, from: CFrame, to: CFrame): boolean
+	local char, hrp, hum = alive(player)
+	if not (char and hrp and hum) then
+		return false
+	end
+	local delta = to * from:Inverse()
+	pcall(function()
+		player:RequestStreamAroundAsync(delta * hrp.Position, 1)
+	end)
+	char, hrp, hum = alive(player)
+	if not (char and hrp and hum) then
+		return false
+	end
+	event:FireClient(player, "hop", delta)
+	local deadline = os.clock() + CONFIG.hopWait
+	while os.clock() < deadline do
+		task.wait(0.1)
+		local _, root = alive(player)
+		if not root then
+			return false
+		end
+		if (root.Position - to.Position).Magnitude < (root.Position - from.Position).Magnitude then
+			return true
+		end
+	end
+	return serverMove(player, from, to)
+end
+
+local function disarm(player: Player, trigger: BasePart)
+	local d = disarmed[player]
+	if not d then
+		d = {}
+		disarmed[player] = d
+	end
+	d[trigger] = true
+end
+
+local function counterpart(tag: string, city: string, gate: string): BasePart?
+	for _, t in ipairs(CollectionService:GetTagged(tag)) do
+		if t:IsA("BasePart") and t:IsDescendantOf(workspace) and t:GetAttribute("City") == city and t:GetAttribute("Gate") == gate then
+			return t
+		end
+	end
+	return nil
 end
 
 local function enter(player: Player, trigger: BasePart)
-	if not canUse(player) then
-		return
-	end
 	local city = trigger:GetAttribute("City") :: string?
 	local gate = trigger:GetAttribute("Gate") :: string?
 	if not city or not gate then
 		return
 	end
 	local arrive = gatePart(city, gate, "Arrive")
-	local inner = gatePart(city, gate, "Inner")
-	if not arrive or not inner then
+	if not arrive then
 		warn("[CityGates] gatehouse missing for", city, gate)
 		return
 	end
 	busy[player] = true
-	local t0 = os.clock()
-	event:FireClient(player, "fadeOut", city)
-	task.wait(CONFIG.fade)
-	if not moveTo(player, arrive.CFrame) then
-		busy[player] = nil
-		event:FireClient(player, "abort", city)
-		return
-	end
-	event:FireClient(player, "gatehouse", city, gate)
-	-- count the player as inside from now on: a city that has stood empty for almost
-	-- CONFIG.unloadAfter could otherwise be unloaded while they wait for the doors
+	loadCity(city) -- normally already loaded by the prefetch
 	local s = cityState(city)
+	-- count the player as inside from now on, so the city cannot unload under them
 	s.inside[player] = true
 	s.emptySince = nil
 	where[player] = city
-	loadCity(city)
-	pcall(function()
-		player:RequestStreamAroundAsync(inner.Position, 10)
-	end)
-	local left = CONFIG.minWait - (os.clock() - t0)
-	if left > 0 then
-		task.wait(left)
-	end
-	if player.Parent then
-		event:FireClient(player, "open", city, gate, pointsOfInterest(city))
+	player:SetAttribute("CityGate", gate)
+	event:FireClient(player, "gatehouse", city, gate, s.ready)
+	local exitTrigger = counterpart("CityGateExit", city, gate)
+	-- v2 maps put the entry and exit triggers at the same spot of the twin courtyards, so the pair is
+	-- the reference; older maps only have the Arrive marker, which still works (with a visible hop)
+	if transfer(player, trigger.CFrame, exitTrigger and exitTrigger:GetAttribute("Twin") and exitTrigger.CFrame or arrive.CFrame) then
+		if exitTrigger then
+			disarm(player, exitTrigger) -- they arrive standing in the exit arch
+		end
+		if s.ready then
+			openFor(player, city, gate)
+		else
+			table.insert(s.waiters, player)
+		end
+	else
+		s.inside[player] = nil
+		where[player] = nil
+		event:FireClient(player, "abort", city)
 	end
 	busy[player] = nil
-	readyAt[player] = os.clock() + CONFIG.cooldown
 end
 
 local function leave(player: Player, trigger: BasePart)
-	if not canUse(player) then
+	local city = trigger:GetAttribute("City") :: string?
+	local gate = trigger:GetAttribute("Gate") :: string?
+	if not city then
 		return
 	end
-	local city = trigger:GetAttribute("City") :: string?
-	local pos = trigger:GetAttribute("ReturnPos") :: Vector3?
-	local look = trigger:GetAttribute("ReturnLook") :: Vector3?
-	if not city or not pos then
-		return
+	local entry = gate and counterpart("CityGateEntry", city, gate)
+	local to: CFrame
+	if entry then
+		to = entry.CFrame
+	else
+		local pos = trigger:GetAttribute("ReturnPos") :: Vector3?
+		if not pos then
+			return
+		end
+		local look = (trigger:GetAttribute("ReturnLook") :: Vector3?) or Vector3.new(0, 0, 1)
+		to = CFrame.lookAt(pos, pos + look)
 	end
 	busy[player] = true
-	event:FireClient(player, "fadeOut", city)
-	task.wait(CONFIG.fade)
-	local ok = moveTo(player, CFrame.lookAt(pos, pos + (look or Vector3.new(0, 0, 1))))
-	event:FireClient(player, ok and "left" or "abort", city)
-	if ok then
-		local s = cityState(city)
-		s.inside[player] = nil
+	if transfer(player, trigger.CFrame, to) then
+		if entry then
+			disarm(player, entry)
+		end
+		cityState(city).inside[player] = nil
 		where[player] = nil
+		player:SetAttribute("CityGate", nil)
+		event:FireClient(player, "left", city)
 	end
 	busy[player] = nil
-	readyAt[player] = os.clock() + CONFIG.cooldown
 end
 
 local function hook(tag: string, fn: (Player, BasePart) -> ())
@@ -223,11 +354,15 @@ local function hook(tag: string, fn: (Player, BasePart) -> ())
 		if not inst:IsA("BasePart") then
 			return
 		end
+		inst.CanTouch = true
 		inst.Touched:Connect(function(hit)
-			local char = hit.Parent
-			local player = char and Players:GetPlayerFromCharacter(char)
-			if player and not busy[player] then
-				task.spawn(fn, player, inst)
+			local player = playerFromHit(hit)
+			if player and not busy[player] and not (disarmed[player] and disarmed[player][inst]) then
+				busy[player] = true
+				task.spawn(function()
+					busy[player] = nil
+					fn(player, inst)
+				end)
 			end
 		end)
 	end
@@ -246,43 +381,145 @@ local function forget(player: Player)
 		cityState(city).inside[player] = nil
 		where[player] = nil
 	end
+	player:SetAttribute("CityGate", nil)
 end
 local function watch(player: Player)
 	player.CharacterAdded:Connect(function()
 		if not busy[player] then
 			forget(player)
+			disarmed[player] = nil
 			event:FireClient(player, "reset")
 		end
 	end)
 end
 Players.PlayerAdded:Connect(watch)
-for _, player in ipairs(Players:GetPlayers()) do -- anyone who joined before this script ran
+for _, player in ipairs(Players:GetPlayers()) do
 	watch(player)
 end
 Players.PlayerRemoving:Connect(function(player)
 	forget(player)
 	busy[player] = nil
-	readyAt[player] = nil
+	disarmed[player] = nil
 end)
 
-task.spawn(function()
-	while true do
-		task.wait(15)
-		for name, s in pairs(cities) do
-			for p in pairs(s.inside) do
-				if not p.Parent or where[p] ~= name then
-					s.inside[p] = nil
+-- once a second: prefetch cities people are riding toward, re-arm triggers people have stepped
+-- away from; every 15 s unload cities nobody is in or near
+local entries: { [string]: { BasePart } } = {}
+local function indexEntries()
+	entries = {}
+	for _, t in ipairs(CollectionService:GetTagged("CityGateEntry")) do
+		local c = t:IsA("BasePart") and t:IsDescendantOf(workspace) and t:GetAttribute("City") :: string?
+		if c then
+			entries[c] = entries[c] or {}
+			table.insert(entries[c], t :: BasePart)
+		end
+	end
+end
+indexEntries()
+CollectionService:GetInstanceAddedSignal("CityGateEntry"):Connect(indexEntries)
+
+local nearCity: { [string]: number } = {}
+
+-- [ElysiumBugfix] stream the far courtyard to anyone walking up to a gate, so the crossing never
+-- waits for it (entries lead into a loaded city, exits lead back to the overworld)
+local streamed: { [Player]: { [BasePart]: number } } = {}
+Players.PlayerRemoving:Connect(function(p)
+	streamed[p] = nil
+end)
+local function prestreamAll(positions: { [Player]: Vector3 })
+	local now = os.clock()
+	for _, tag in ipairs({ "CityGateEntry", "CityGateExit" }) do
+		for _, t in ipairs(CollectionService:GetTagged(tag)) do
+			if t:IsA("BasePart") and t:IsDescendantOf(workspace) then
+				for p, pos in pairs(positions) do
+					if (pos - t.Position).Magnitude < CONFIG.prestream then
+						local city, gate = t:GetAttribute("City") :: string?, t:GetAttribute("Gate") :: string?
+						local other = city and gate and counterpart(tag == "CityGateEntry" and "CityGateExit" or "CityGateEntry", city, gate)
+						local mine = streamed[p] or {}
+						streamed[p] = mine
+						if other and now - (mine[t] or -math.huge) > CONFIG.restream then
+							mine[t] = now
+							local target = other.Position
+							task.spawn(function()
+								pcall(function()
+									p:RequestStreamAroundAsync(target, 5)
+								end)
+							end)
+						end
+					end
 				end
 			end
-			if s.model and not s.loading and next(s.inside) == nil then
-				s.emptySince = s.emptySince or os.clock()
-				if os.clock() - (s.emptySince :: number) > CONFIG.unloadAfter then
-					s.model:Destroy()
-					s.model = nil
+		end
+	end
+end
+task.spawn(function()
+	local tick = 0
+	while true do
+		task.wait(1)
+		tick += 1
+		local positions = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			local _, hrp = alive(p)
+			if hrp then
+				positions[p] = hrp.Position
+			end
+		end
+		for city, list in pairs(entries) do
+			local best = math.huge
+			for _, t in ipairs(list) do
+				for _, pos in pairs(positions) do
+					local d = (pos - t.Position).Magnitude
+					if d < best then
+						best = d
+					end
+				end
+			end
+			if best < CONFIG.keepNear then
+				nearCity[city] = os.clock()
+			end
+			if best < CONFIG.prefetch then
+				loadCity(city)
+			end
+		end
+		prestreamAll(positions)
+		for p, d in pairs(disarmed) do
+			local pos = positions[p]
+			for t in pairs(d) do
+				if not t.Parent or not pos or (pos - t.Position).Magnitude > CONFIG.rearm + t.Size.Magnitude / 2 then
+					d[t] = nil
+				end
+			end
+		end
+		if tick % 15 == 0 then
+			for name, s in pairs(cities) do
+				for p in pairs(s.inside) do
+					local gone = not p.Parent or where[p] ~= name
+					-- somebody moved out of the city some other way (an admin teleport, a respawn elsewhere):
+					-- they no longer hold the city loaded, and their client gets the overworld light back
+					if not gone and not busy[p] and s.model and positions[p] then
+						local gate = p:GetAttribute("CityGate") :: string?
+						local arrive = gate and gatePart(name, gate, "Arrive")
+						if arrive and (positions[p] - arrive.Position).Magnitude > 4000 then
+							gone = true
+							where[p] = nil
+							p:SetAttribute("CityGate", nil)
+							event:FireClient(p, "reset")
+						end
+					end
+					if gone then
+						s.inside[p] = nil
+					end
+				end
+				local near = nearCity[name] and os.clock() - nearCity[name] < 15
+				if s.model and not s.loading and next(s.inside) == nil and not near then
+					s.emptySince = s.emptySince or os.clock()
+					if os.clock() - (s.emptySince :: number) > CONFIG.unloadAfter then
+						s.model:Destroy()
+						s.model, s.ready, s.emptySince = nil, false, nil
+					end
+				else
 					s.emptySince = nil
 				end
-			else
-				s.emptySince = nil
 			end
 		end
 	end
