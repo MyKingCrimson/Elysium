@@ -2316,7 +2316,9 @@ V.CFG = {
 	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8, RingWidth = 0.09, Blush = 0.45, HeartScale = 1.5 },
 	-- the far tier: one small glint in the bloom's token colour every 2.5-3.5 s, seen from Glint.From to
 	-- Glow studs, at every quality (it is how a bloom is found, not decoration). A glint, never a beacon.
-	Glint = { Every = { 2.5, 2.5 }, From = 16, Size = { 1.4, 2 }, Life = 1.3, FadeIn = 0.4, FadeOut = 0.6, Peak = 0.3, Lighten = 0.4, ZOffset = 2 },
+	Glint = { Every = { 2.5, 2.5 }, From = 16, Size = { 1.4, 2 }, Life = 1.3, FadeIn = 0.4, FadeOut = 0.6, Peak = 0.3, Lighten = 0.4, ZOffset = 2,
+		-- per-kind end size: Tide on green grass has the least contrast (critic, Dec 17)
+		SizeBy = { Saltlight = 2.5 } },
 }
 
 local CFG = V.CFG
@@ -2779,7 +2781,7 @@ local function addGlint(h, ctx, kind)
 	e.Rotation = NumberRange.new(0, 90)
 	e.RotSpeed = NumberRange.new(-30, 30)
 	-- slow, so it is on screen about half the time: fades in, grows Size[1] -> Size[2], fades out
-	e.Size = NumberSequence.new(G.Size[1], G.Size[2])
+	e.Size = NumberSequence.new(G.Size[1], (G.SizeBy and G.SizeBy[kind]) or G.Size[2])
 	local inT, outT = G.FadeIn / G.Life, 1 - G.FadeOut / G.Life
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(inT, G.Peak),
 		NumberSequenceKeypoint.new(math.max(inT, outT), G.Peak), NumberSequenceKeypoint.new(1, 1) })
