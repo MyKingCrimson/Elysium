@@ -40,6 +40,7 @@ STEEL = (0.5, 0.53, 0.57)
 FIGURE_HEIGHT = 7.0  # studs shown top to bottom
 SPACING = float(os.environ.get("MANNEQUIN_SPACING", "4.6"))  # studs between figures: wide enough that cloaks and shoulders never cross into a neighbour's slice
 FIGURE_TURN = float(os.environ.get("FIGURE_TURN", 0))  # degrees each figure turns in place (env FIGURE_TURN, 90 = side views)
+VIEW_DOWN = float(os.environ.get("VIEW_DOWN", 0))  # degrees the camera looks down on the figures (env VIEW_DOWN, e.g. 55 to judge shoulders from above)
 VIEW_TURN = float(os.environ.get("VIEW_TURN", 18))  # degrees the camera stands off to the side (env VIEW_TURN, e.g. 160 to see backs)
 
 
@@ -243,8 +244,10 @@ def main() -> None:
     scene.render.resolution_x = round(640 * SPACING / 4.6) * len(groups)
     scene.render.resolution_y = int(scene.render.resolution_x * FIGURE_HEIGHT / width)
     turn = math.radians(VIEW_TURN)
-    cam.location = (width / 2 - SPACING / 2 + 40 * math.sin(turn), -40 * math.cos(turn), FIGURE_HEIGHT / 2 - 0.25)
-    cam.rotation_euler = (math.radians(90), 0, turn)
+    down = math.radians(VIEW_DOWN)
+    aim_z = FIGURE_HEIGHT / 2 - 0.25 + (1.2 if VIEW_DOWN else 0)  # looking down, frame the shoulders rather than the feet
+    cam.location = (width / 2 - SPACING / 2 + 40 * math.cos(down) * math.sin(turn), -40 * math.cos(down) * math.cos(turn), aim_z + 40 * math.sin(down))
+    cam.rotation_euler = (math.radians(90 - VIEW_DOWN), 0, turn)
     scene.collection.objects.link(cam)
     scene.camera = cam
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))

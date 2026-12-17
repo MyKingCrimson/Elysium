@@ -96,7 +96,9 @@ def collar(name, family, top, a0=34, a1=326, flare=0.05):
 
 def coat_body(c, front_close="single"):
     """The coat over the chest: body, lining facings, belt and the peplum below the belt."""
-    parts = [shell("Coat", c["coat"], [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (0.49, 0.44), (0.34, 0.5)]),
+    # the top stays above the torso's top face all the way in (it used to dip to 0.44 at the edge and the
+    # body's shoulder corners showed through: playtest Dec 17)
+    parts = [shell("Coat", c["coat"], [(0.5, -0.5), (H, -0.3), (H + 0.006, 0.3), (H, 0.46), (0.5, 0.52), (0.34, 0.53)]),
              shell("Peplum", c["coat"], [(H + 0.004, -0.46), (H + 0.02, -0.62), (H + 0.06, -0.74), (H + 0.03, -0.75), (H - 0.01, -0.62)])]
     parts += kit.buckle_belt("Belt", c["trim"], c["fit"], z=-0.44, height=0.1)
     for s in (-1, 1):  # the lapels turned back over the chest, showing the lining
@@ -296,9 +298,32 @@ def sleeve(c, cuff=False):
     return [shell("Sleeve", c["coat"], [(H - 0.02, -0.5), (H + 0.005, -0.3), (H + 0.01, 0.3), (H - 0.04, 0.5)]), band("Seam", c["trim"], 0.38, H + 0.012, 0.02)]
 
 
+def shoulder_top(c, fur=None, tip=None, seed=0):
+    """The sleeve's closed top (playtest Dec 17: the arm's top showed bare, and nothing sat on the shoulder):
+    a leather yoke with a seam across it, and for fur pelts a filled pad of fur laid over it, short clumps
+    from the middle out so the top reads as fur from above, not as a box with a few strands."""
+    parts = [shell("Yoke", c["coat"], [(0.02, 0.53), (0.3, 0.53), (H - 0.01, 0.5), (H - 0.02, 0.46)]),
+             block("YokeSeam", c["trim"], (0.0, -0.42, 0.535), (0.0, 0.42, 0.535), (0.016, 0.008), side=(1, 0, 0), c=0.1)]
+    if not fur:
+        return parts
+    parts.append(forge.lathe("FurPad", fur, [(0.02, 0.62), (0.26, 0.61), (0.44, 0.57), (H + 0.05, 0.47), (H + 0.04, 0.4), (H - 0.01, 0.4)], 16, square=3.0))
+    # scattered clumps over the whole top, each falling away from the middle with its own lean and
+    # length: from above it reads as a pelt, never as rings or rows (critic: no spike rows)
+    for i in range(26):
+        u, v = _hash(i, seed + 11) * 2 - 1, _hash(i, seed + 23) * 2 - 1
+        x, y = u * 0.44, v * 0.44
+        dist = max(math.hypot(x, y), 0.05)
+        a = math.atan2(y, x) + (_hash(i, seed + 31) - 0.5) * 0.9
+        ln = 0.14 + 0.16 * _hash(i, seed + 37) + 0.12 * dist
+        parts += lock(f"PadFur{i}", fur, (x, y, 0.63 - 0.06 * dist), ln, (math.cos(a) * 0.9, math.sin(a) * 0.9), 0.1 + 0.05 * _hash(i, seed + 41), tip)
+    return parts
+
+
 def hunt_pauldron(pelt, left=False):
     c = COAT[pelt]
     parts = sleeve(c)
+    fur, tip = fur_of(pelt)
+    parts += shoulder_top(c, fur if pelt in ("Wolf", "Bear", "AlphaWolf") else None, tip)
     if pelt == "Deer":  # the dappled one-shoulder capelet, cut uneven (long at the back), on the left only
         if not left:
             return parts
