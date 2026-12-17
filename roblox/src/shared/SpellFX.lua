@@ -836,7 +836,35 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld? }
+
+-- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
+-- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
+local function place(live: LiveMark, rel: CFrame)
+	local weld = live.weld
+	if weld then
+		weld.C0 = rel
+	else
+		live.part.CFrame = live.host.CFrame * rel
+	end
+end
+
+local function attach(live: LiveMark)
+	local weld = Instance.new("Weld")
+	weld.Name = "Hold"
+	weld.Part0 = live.host
+	weld.Part1 = live.part
+	weld.C0 = live.host.CFrame:ToObjectSpace(live.part.CFrame)
+	weld.Parent = live.part
+	live.part.Anchored = false
+	live.weld = weld
+end
+
+local function detach(part: Part)
+	part.Anchored = true
+	local weld = part:FindFirstChild("Hold")
+	if weld then weld:Destroy() end
+end
 
 local function shadeOf(key: string, host: BasePart): Color3
 	if key == "Skin" then return host.Color end
@@ -918,7 +946,7 @@ local function drawCard(live: LiveMark, u: number)
 		out = outAt
 		spot = out * (radius + MEND.Drawn.Lift * (1 + (def.layer or 0))) + up * ((def.at[2] + live.dy) * faceH)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn))
+	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn)))
 end
 
 local function drawMark(live: LiveMark, u: number)
@@ -987,7 +1015,7 @@ local function drawMark(live: LiveMark, u: number)
 		-- a cylinder's round faces look along its X axis, which is turned to point out of the surface
 		local d = math.min(w * sx, h * sy)
 		part.Size = Vector3.new(thick, d, d)
-		part.CFrame = host.CFrame * CFrame.fromMatrix(spot, out, up)
+		place(live, CFrame.fromMatrix(spot, out, up))
 		return
 	elseif def.ball then
 		local d = math.min(w * sx, h * sy)
@@ -995,7 +1023,7 @@ local function drawMark(live: LiveMark, u: number)
 	else
 		part.Size = Vector3.new(w * sx, h * sy, thick)
 	end
-	part.CFrame = host.CFrame * CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean)
+	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean))
 end
 
 -- How far a box reaches from its centre along a direction, both given in the host's space.
@@ -1004,13 +1032,16 @@ local function reach(rel: CFrame, size: Vector3, axis: Vector3): number
 end
 
 -- What lies over a spot of a body part's face: the distance from the part's centre out to the top of the
--- armour there (nil when bare) and the piece itself. Pieces are judged by their boxes unless they carry InjuryLift.
-local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?): (number?, BasePart?)
+-- armour there (nil when bare) and the piece itself. Pieces carrying InjuryLift say it themselves. A plain part
+-- is its box. A mesh is curved: its box's top is only reached in the middle, so taking it everywhere stood marks
+-- off the stone near a piece's edges. A mesh is taken as round about the limb's length (a sleeve, a cuirass, a
+-- greave), its surface falling off across the face like a circle.
+local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?, vary: Vector3): (number?, BasePart?)
 	if not pieces then return nil, nil end
 	local out, across, up = axes[1], axes[2], axes[3]
 	local size = host.Size
 	local surface = math.abs(out:Dot(size)) / 2
-	local spot = across * (def.at[1] * math.abs(across:Dot(size))) + up * (def.at[2] * math.abs(up:Dot(size)))
+	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(size)))
 	local best: number? = nil
 	local over: BasePart? = nil
 	for _, piece in pieces do
@@ -1019,7 +1050,15 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 			local offset = rel.Position - spot
 			if math.abs(offset:Dot(across)) <= reach(rel, piece.Size, across) and math.abs(offset:Dot(up)) <= reach(rel, piece.Size, up) then
 				local lift = piece:GetAttribute("InjuryLift")
-				local top = if type(lift) == "number" then surface + lift else rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				local top
+				if type(lift) == "number" then
+					top = surface + lift
+				elseif piece:IsA("MeshPart") then
+					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * math.sqrt(math.max(0, 1 - side * side))
+				else
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
+				end
 				if top > surface and (not best or top > best) then
 					best = top
 					over = piece
@@ -1077,7 +1116,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
-	local cover, piece = coverAt(host, axes, def, armour[hostName])
+	local cover, piece = coverAt(host, axes, def, armour[hostName], vary)
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
@@ -1096,10 +1135,6 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			tint = cloth
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
-		elseif def.tint == nil then
-			-- on dark skin a mark must darken it, never lighten it to pink: the drawing is multiplied down
-			local skin = host.Color
-			if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then tint = MEND.Drawn.DarkSkin.Tint end
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal
@@ -1169,6 +1204,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 				local mark = makeMark(character, regionId, def, armour, vary)
 				if mark then
 					marksAlive += 1
+					attach(mark)
 					table.insert(live, mark)
 				end
 			end
@@ -1190,6 +1226,7 @@ function Fx.mend(character: Model, regionId: string, severity: number, delay: nu
 		end,
 		cleanup = function()
 			for _, mark in live do
+				detach(mark.part)
 				giveMark(mark.part)
 			end
 			marksAlive -= #live
@@ -1214,13 +1251,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 			local mark = makeMark(character, regionId, def, armour, vary)
 			if mark then
 				drawMark(mark, at)
-				local weld = Instance.new("Weld")
-				weld.Name = "Hold"
-				weld.Part0 = mark.host
-				weld.Part1 = mark.part
-				weld.C0 = mark.host.CFrame:ToObjectSpace(mark.part.CFrame)
-				weld.Parent = mark.part
-				mark.part.Anchored = false
+				attach(mark)
 				heldAlive += 1
 				table.insert(parts, mark.part)
 			end
@@ -1233,9 +1264,7 @@ function Fx.hold(character: Model, regionId: string, severity: number, seed: num
 		gone = true
 		heldAlive -= #parts
 		for _, part in parts do
-			part.Anchored = true
-			local weld = part:FindFirstChild("Hold")
-			if weld then weld:Destroy() end
+			detach(part)
 			giveMark(part)
 		end
 	end

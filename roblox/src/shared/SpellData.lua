@@ -403,12 +403,9 @@ local MEND = {
 	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): the drawings are packed into
 	-- sheets of Grid x Grid cells (atlas.py); Sheets holds the uploaded sheets' asset ids and Images says where
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
-	-- Lift = studs a card floats off the surface, per layer. FlipU / FlipV turn the cell walk round if a face
+	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
-	-- DarkSkin: skin below this luminance gets its marks multiplied by Tint (darker, desaturated) so wounds, bruises
-	-- and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
-	Drawn = { Lift = 0.012, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
-		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) } },
+	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false },
 	Sheets = { 84925186001127, 140609032482441, 86056099052716 }, -- InjurySheet1..3, uploaded Dec 15 2026
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
@@ -440,7 +437,7 @@ local MEND = {
 		Styles = { cloth = "soft", leather = "soft", mail = "plate", plate = "plate" },
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
-		Gap = 0.01, -- studs a mark sits off a piece
+		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
@@ -521,7 +518,7 @@ return {
 	},
 
 	Input = {
-		Mend = { Key = Enum.KeyCode.G, Pad = Enum.KeyCode.ButtonR3 },
+		Mend = { Key = Enum.KeyCode.X, Pad = Enum.KeyCode.ButtonR3 }, -- one Mend (the skills HUD shows it as X too)
 	},
 
 	-- Effect looks. Colours are ElysiumTheme.Color keys. Counts are per quality level 0..3.
