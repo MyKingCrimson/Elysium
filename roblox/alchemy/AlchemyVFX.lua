@@ -48,7 +48,7 @@ V.CFG = {
 	Unstill = { Loop = 24 },
 	Saltlight = { Pulse = 2.5, RingEvery = 3, RingFrom = 0.5, RingTo = 2.6, Segments = 16, LightRange = 7, RingWidth = 0.1 },
 	-- night only: the beam is three soft layers (core, mid, outer), not one flat pane
-	Moonwrit = { BeamHeight = 12, Layers = { { 0.22, 0.8 }, { 0.5, 0.9 }, { 0.95, 0.96 } }, WedgeEvery = 0.7, WedgeLife = 3.2, Wedges = { [0] = 0, 5, 9, 14 } },
+	Moonwrit = { BeamHeight = 12, Layers = { { 0.22, 0.78 }, { 0.5, 0.86 }, { 0.95, 0.93 } }, WedgeEvery = 0.7, WedgeLife = 3.2, Wedges = { [0] = 0, 5, 9, 14 } },
 	Wick = { Flicker = 0.08, LightRange = 7, LightBrightness = 0.9, FlameScale = 1.35 },
 	Pact = { DomeAlpha = 0.93, Ring = 3.2 },
 	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8, RingWidth = 0.09, Blush = 0.45, HeartScale = 1.5 },
@@ -284,7 +284,7 @@ KINDS.Moonwrit = function(h, ctx)
 		beam.FaceCamera = true
 		beam.Color = ColorSequence.new(C.Ink)
 		beam.LightEmission = CFG.LightEmission
-		beam.LightInfluence = 0.2 -- moonlight is its own light
+		beam.LightInfluence = 0 -- moonlight is its own light: it must read in the dark
 		beam.Segments = 2
 		beam.Enabled = false
 		beam.Parent = anchor
@@ -340,9 +340,27 @@ KINDS.Moonwrit = function(h, ctx)
 		end
 		if #parts > 0 then workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
 	end
+	-- a faint self-lit halo on the flower head at night (no Neon): slow soft puffs that hold still
+	local halo = part({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height * 0.85, 0)) }, ctx.folder)
+	table.insert(h.owned, { halo })
+	local haloE = emitter(h, 1, halo, {
+		Rate = 1.2, Lifetime = NumberRange.new(1.6, 2), Speed = NumberRange.new(0), Size = seq(0.9, 1.1),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.82), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(C.Tide:Lerp(C.Ink, 0.6)), Texture = CFG.Tex.Smoke, LightEmission = 0.3, LightInfluence = 0,
+	})
+	local tickBeams, haloNight = h.tick, -1
+	h.tick = function(dt, now, dist)
+		local night = V.night()
+		if math.abs(night - haloNight) > 0.02 then
+			haloNight = night
+			haloE.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 1 - 0.18 * night), NumberSequenceKeypoint.new(1, 1) })
+		end
+		tickBeams(dt, now, dist)
+	end
 	emitter(h, 2, anchor, { -- moon dust, very faint
 		Rate = 1.5, Lifetime = NumberRange.new(3, 4), Speed = NumberRange.new(0.15, 0.3), SpreadAngle = Vector2.new(180, 180),
-		Acceleration = Vector3.new(0, 0.1, 0), Size = seq(0.05, 0.02), Transparency = seq(0.3, 1), Color = ColorSequence.new(C.Ink), LightEmission = 0.3,
+		Acceleration = Vector3.new(0, 0.1, 0), Size = seq(0.05, 0.02), Transparency = seq(0.3, 1), Color = ColorSequence.new(C.Tide:Lerp(C.Ink, 0.5)), LightEmission = 0.3,
+		LightInfluence = 0,
 	})
 end
 
@@ -383,15 +401,17 @@ KINDS.Pact = function(h, ctx)
 	local K = CFG.Pact
 	local r = K.Ring
 	-- the emitter's Cylinder shape stands on the part's Y axis: a flat holder, radius from X / Z
-	local ring = part({ Size = Vector3.new(r * 2, 0.2, r * 2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, 4, 0)) }, ctx.folder)
+	-- ash falls from 3 studs, inside a 6-stud radius, and is gone before it lands: falling ash, not smoke
+	local ring = part({ Size = Vector3.new(r * 2, 0.2, r * 2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, 3, 0)) }, ctx.folder)
 	table.insert(h.owned, { ring })
 	for slot = 1, 3 do
 		emitter(h, slot, ring, {
 			Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
 			ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
-			Rate = ({ 2, 2.5, 4 })[slot], Lifetime = NumberRange.new(3.5, 4), Speed = NumberRange.new(0.1, 0.3),
-			Acceleration = Vector3.new(0, -1.0, 0), Drag = 0.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60),
-			Size = seq(0.16, 0.11), Transparency = seq(0.05, 0.5), Color = ColorSequence.new(C.Fog:Lerp(C.Abyss, 0.3)), -- dark flakes read on light grass
+			Rate = ({ 2, 2.5, 4 })[slot], Lifetime = NumberRange.new(2.2, 2.6), Speed = NumberRange.new(0.05, 0.15),
+			Acceleration = Vector3.new(0, -1.1, 0), Drag = 0.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60),
+			Size = seq(0.1, 0.07), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+			Color = ColorSequence.new(C.Fog:Lerp(C.Abyss, 0.3)), -- dark flakes read on light grass
 			Texture = CFG.Tex.Smoke, LightEmission = 0, LightInfluence = 1,
 		})
 	end
