@@ -229,13 +229,16 @@ end
 ---------------------------------------------------------------------------
 -- Active (minigame) veins
 ---------------------------------------------------------------------------
--- a point on the rock's surface, in the rock's local space
-local function surfacePoint(rock, rng, near)
+-- a point on the rock's surface, in the rock's local space, on the side facing
+-- `toward` (a local direction to the player) and no lower than mid-height, so the
+-- spot is always where a strike can reach it
+local function surfacePoint(rock, rng, near, toward)
 	local h = rock.Size / 2
-	for _ = 1, 12 do
+	local A = C.Mining.Active
+	for _ = 1, 24 do
 		local dir
 		if near then
-			dir = (near + Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() - 0.5, rng:NextNumber() - 0.5) * C.Mining.Active.SpotDrift).Unit
+			dir = (near + Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() - 0.5, rng:NextNumber() - 0.5) * A.SpotDrift).Unit
 		else
 			dir = Vector3.new(rng:NextNumber() - 0.5, rng:NextNumber() * 0.9 - 0.1, rng:NextNumber() - 0.5).Unit
 		end
@@ -245,7 +248,18 @@ local function surfacePoint(rock, rng, near)
 		local tz = dir.Z ~= 0 and h.Z / math.abs(dir.Z) or math.huge
 		local t = math.min(tx, ty, tz)
 		local p = dir * t
-		if p.Y > -h.Y * 0.6 then return p end
+		local facing = not toward or p.Unit:Dot(toward) >= A.SpotFacing
+		if p.Y > -h.Y * A.SpotMinHeight and facing then return p end
+	end
+	-- fallback: the middle of the face toward the player
+	if toward then
+		local f = Vector3.new(toward.X, 0, toward.Z)
+		if f.Magnitude > 0.01 then
+			f = f.Unit
+			local tx = f.X ~= 0 and h.X / math.abs(f.X) or math.huge
+			local tz = f.Z ~= 0 and h.Z / math.abs(f.Z) or math.huge
+			return f * math.min(tx, tz) + Vector3.new(0, h.Y * 0.3, 0)
+		end
 	end
 	return Vector3.new(0, h.Y, 0)
 end
@@ -253,8 +267,15 @@ end
 local function newSpot(s)
 	local rock = s.vein.PrimaryPart
 	local oreId = s.vein:GetAttribute("Ore")
-	local a = surfacePoint(rock, s.rng)
-	local b = surfacePoint(rock, s.rng, a.Unit)
+	-- which way the player is, in the rock's space
+	local toward
+	local root = rootOf(s.player)
+	if root then
+		local d = rock.CFrame:VectorToObjectSpace(root.Position - rock.Position)
+		if d.Magnitude > 0.1 then toward = d.Unit end
+	end
+	local a = surfacePoint(rock, s.rng, nil, toward)
+	local b = surfacePoint(rock, s.rng, a.Unit, toward)
 	s.spot = { a = a, b = b, t0 = now(), dur = D.spotMoveSeconds(s.combo, oreId), r = D.spotRadius(s.combo, oreId) }
 	s.prevSpot = nil
 	S.fire(s.player, "Spot", s.vein, s.spot, s.combo, s.v.hp, s.v.maxHp)
@@ -334,7 +355,7 @@ function M.hit(player, vein, point)
 	if not root or distToVein(root, vein) > C.Mining.Range + 1.5 then stop(player, "Too far from the vein.") return end
 	local rock = vein.PrimaryPart
 	local lp = rock.CFrame:PointToObjectSpace(point)
-	local h = rock.Size / 2 + Vector3.new(0.8, 0.8, 0.8)
+	local h = rock.Size / 2 + Vector3.new(2.5, 2.5, 2.5) -- strikes aimed along the click ray land just off the surface
 	if math.abs(lp.X) > h.X or math.abs(lp.Y) > h.Y or math.abs(lp.Z) > h.Z then return end -- not on this rock
 	local oreId = vein:GetAttribute("Ore")
 	local best = S.findPickaxe(player, oreId)
@@ -488,5 +509,9 @@ function M.leaveCave(player, siteId)
 	end
 	player:SetAttribute("CaveMoving", nil)
 end
+
+-- test hooks (CraftDebug only)
+function M._session(player) return sessions[player] end
+function M._newSpot(player) local s = sessions[player] if s and s.mode == "active" then newSpot(s) return s.spot end end
 
 return M
