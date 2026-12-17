@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const p = await b.newPage({ viewport: { width: 640, height: 640 } });
   p.on('pageerror', e => console.log('err', e.message));
   for (const [q, name] of jobs) {
-    await p.goto(`file:///tmp/inj/mock/chart.html?${q}`);
+    await p.goto(`file:///tmp/inj/mock/${process.env.PAGE || "chart.html"}?${q}`);
     await p.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });
     const url = await p.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.92));
     fs.writeFileSync(`${out}/${name}.jpg`, Buffer.from(url.split(',')[1], 'base64'));

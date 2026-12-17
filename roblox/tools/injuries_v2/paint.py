@@ -1079,12 +1079,256 @@ def anat_canvas(kind, v, seed, stage):
     return fn(seed, stage)
 
 
+
+# ---------------------------------------------------------------- armour damage (v5): what the blow did to what was worn
+# Light greys, tinted in game with the piece's colour (plate, mail, leather) or the garment's (cloth), exactly as Tear,
+# Rent and Dent are. The blood that shows the wearer is hurt is never tinted: it is a separate drawing (Seep, Soak)
+# laid on top, so a breach reads as "hurt" on any colour of armour.
+DARK_GAP = (18, 14, 13)   # the dark inside a breach (the padding and the wound in shadow)
+HI = (255, 255, 255)      # tinted to the piece colour, lightened: bright torn edge
+MID = (170, 170, 170)
+
+
+def scrape(seed, stage=0):
+    """A blade glanced off plate: a bundle of bright scratches through the finish, a little burr, no breach."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    m = np.zeros((N, N), np.float32)
+    for i in range(9):
+        y0 = (rng.random() - 0.5) * 22
+        x0 = -90 + rng.random() * 30
+        ln = 90 + rng.random() * 80
+        pts = [(x0 + ln * j / 6, y0 - 0.16 * ln * j / 6 + (rng.random() - 0.5) * 1.5) for j in range(7)]
+        m = np.maximum(m, line_mask(pts, 0.7 + rng.random() * 1.4, 0.3) * (0.5 + 0.5 * rng.random()) * np.clip((noise(seed + i, 10, 2) - 0.25) * 3, 0, 1))
+    c.paint(blur(m, 2), (40, 40, 40), 0.25)
+    c.paint(m, HI, 0.95, height=-0.3)
+    bevel(c, m, 0.8, 0.0, 0.5, sunk=True)
+    return c
+
+
+def rent_wide(seed, stage=0):
+    """Plate cut open: a long breach, its edges torn and curled outward, the dark padding and wound showing inside."""
+    rng = np.random.default_rng(seed)
+    pts = spine(rng, 200, 0.06)
+    c = Canvas()
+    curl = np.clip(poly_mask(lens(pts, 24, 0.6, seed + 2, 0.35), 0.6) - poly_mask(lens(pts, 15, 0.6, seed + 1, 0.4), 0.6), 0, 1)
+    c.paint(blur(poly_mask(lens(pts, 30, 0.6, seed + 3, 0.3), 4), 3), (30, 26, 26), 0.4)  # soot and shadow round it
+    c.paint(curl, mix(MID, HI, noise(seed + 4, 6, 2)), 0.95, height=0.7 + 0.3 * noise(seed + 5, 5, 2))
+    bevel(c, curl, 1.4, 0.0, 0.6)
+    lit = np.clip(curl - shift(curl, 0, 2.5), 0, 1)
+    c.paint(lit, HI, 0.8)
+    gap = poly_mask(lens(pts, 15, 0.6, seed + 1, 0.4), 0.5)
+    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.2), DARK_GAP, blur(gap, 3)), 1.0, height=-1.0 * blur(gap, 2))
+    pen_edge(c, poly_mask(lens(pts, 24, 0.6, seed + 2, 0.35), 0.6), seed + 6, 1.0, 0.7)
+    return c
+
+
+def petals(c, seed, r_hole, n_pet, cx=0.0, cy=0.0):
+    """Metal punched inward round a hole: petals bent into it, a raised burr ring round the outside."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = xx / K - CELL / 2 - cx
+    y = yy / K - CELL / 2 - cy
+    r = np.sqrt(x * x + y * y)
+    th = np.arctan2(y, x)
+    ph = rng.random() * 6
+    tear_ = noise(seed + 7, 5, 2) - 0.5
+    ragged = r_hole * (1 + 0.3 * np.abs(np.sin(th * n_pet / 2 + ph)) * (0.5 + noise(seed + 8, 12, 2)) - 0.15 + 0.5 * tear_)
+    hole = np.clip((ragged - r) / 1.2, 0, 1)
+    ring = np.clip(1 - np.abs(r - r_hole * 1.9) / (r_hole * 0.8), 0, 1)
+    petal = np.clip((r_hole * 1.5 - r) / 2, 0, 1) * np.clip(np.abs(np.sin(th * n_pet / 2 + ph)) * 2 - 0.3, 0, 1) * (1 - hole)
+    c.paint(blur(ring, 2), MID, 0.5, height=0.5 * ring)
+    c.shade(blur(ring * np.clip(-(x + y) / (r_hole * 3), 0, 1), 1.5), INK_T, 0.35)
+    c.paint(petal, mix(MID, HI, np.clip(-(x + y) / (r_hole * 2) + 0.5, 0, 1)), 0.95, height=-0.6 * petal)
+    bevel(c, petal, 0.8, 0.0, 0.5, sunk=True)
+    c.paint(hole, DARK_GAP, 1.0, height=-1.0)
+    return hole
+
+
+def pock(seed, stage=0):
+    """A point that did not get through plate: a small dimple with a scratch where it skidded."""
+    c = Canvas()
+    d = ellipse_mask(0, 0, 20, 17, 5)
+    c.paint(d, MID, 0.4, height=-0.8 * d)
+    c.paint(blur(np.clip(d - shift(d, 3, 3), 0, 1), 1.5), (24, 22, 22), 0.7)
+    c.paint(blur(np.clip(d - shift(d, -3, -3), 0, 1), 1.2), HI, 0.8)
+    sk = line_mask([(10, -3), (40, -10), (62, -13)], 1.4, 0.4)
+    c.paint(sk, HI, 0.85, height=-0.2)
+    return c
+
+
+def punct(seed, stage=0):
+    """A point driven through plate: a ragged hole with its metal bent in as petals (v2 a spear: wider, more petals)."""
+    big = (seed - 13) // 7919 == 2
+    c = Canvas()
+    petals(c, seed, 22 if big else 13, 7 if big else 5)
+    return c
+
+
+def dent_crack(seed, stage=0):
+    """Plate struck hard enough to split: a deep bowl, the steel cracked across it, the crack gaping dark."""
+    rng = np.random.default_rng(seed)
+    c = dent(seed)
+    bowl = ellipse_mask(0, 0, 54, 42, 6)
+    c.paint(bowl, (60, 60, 60), 0.25, height=-0.6 * bowl)
+    pts = spine(rng, 120, 0.1)
+    gap = poly_mask(lens(pts, 4.5, 0.6, seed + 3, 0.5), 0.4)
+    branch = line_mask([(10, 0), (24, 16), (30, 30)], 2.0, 0.3)
+    lips = np.clip(poly_mask(lens(pts, 7.5, 0.6, seed + 3, 0.4), 0.5) - gap, 0, 1)
+    c.paint(lips, HI, 0.8, height=0.4)
+    c.paint(np.maximum(gap, branch), DARK_GAP, 1.0, height=-1.0)
+    return c
+
+
+def ring_field(cx, cy, pitch=14.0):
+    """Mail drawn as rings on a staggered grid (only used inside the breach's border, the piece's own mail shows outside)."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = xx / K - CELL / 2 - cx
+    y = yy / K - CELL / 2 - cy
+    row = np.floor(y / (pitch * 0.8))
+    xs = x + (row % 2) * pitch / 2
+    gx = (xs / pitch - np.round(xs / pitch)) * pitch
+    gy = (y / (pitch * 0.8) - np.round(y / (pitch * 0.8))) * pitch * 0.8
+    r = np.sqrt(gx * gx + (gy * 1.15) ** 2)
+    return np.clip(1 - np.abs(r - pitch * 0.36) / 1.8, 0, 1)
+
+
+def links(seed, stage=0):
+    """Mail cut (v1) or burst by a point (v2): rings snapped open round a gap, a few hanging loose, padding dark behind."""
+    rng = np.random.default_rng(seed)
+    hole_kind = (seed - 13) // 7919 == 2
+    c = Canvas()
+    if hole_kind:
+        gap = ellipse_mask(0, 0, 18, 16, 1.5) * np.clip(0.7 + noise(seed + 1, 6, 2), 0, 1)
+        border = np.clip(ellipse_mask(0, 0, 32, 28, 2) - gap, 0, 1)
+    else:
+        pts = spine(rng, 190, 0.05)
+        gap = poly_mask(lens(pts, 13, 0.6, seed + 1, 0.45), 1.0)
+        border = np.clip(poly_mask(lens(pts, 26, 0.6, seed + 2, 0.4), 2) - gap, 0, 1)
+    rings = ring_field(0, 0)
+    broken = rings * border * np.clip((noise(seed + 3, 4, 2) - 0.25) * 3, 0, 1)
+    c.paint(gap, DARK_GAP, 1.0, height=-1.0)
+    c.paint(broken, mix(MID, HI, noise(seed + 4, 3, 2)), 0.95, height=0.5)
+    bevel(c, broken, 0.6, 0.0, 0.4)
+    loose = np.zeros((N, N), np.float32)
+    for i in range(6):  # snapped rings hanging into the gap
+        a = rng.random() * math.tau
+        x0, y0 = math.cos(a) * 30 * (0.4 if hole_kind else 1.8), math.sin(a) * 6 * (2 if hole_kind else 1)
+        r_ = 5.0
+        arc = [(x0 + math.cos(t) * r_, y0 + 6 + math.sin(t) * r_ * 1.2) for t in np.linspace(0.6, 5.6, 9)]
+        loose = np.maximum(loose, line_mask(arc, 2.2, 0.2))
+    c.paint(loose, HI, 0.9, height=0.6)
+    return c
+
+
+def hide_cut(seed, stage=0):
+    """Leather cut through: the lips curl apart showing the pale cut edge of the hide, the dark padding inside
+    (v2 wider, a flap hanging)."""
+    rng = np.random.default_rng(seed)
+    wide = (seed - 13) // 7919 == 2
+    pts = spine(rng, 190, 0.05)
+    c = Canvas()
+    w = 17 if wide else 11
+    outer = poly_mask(lens(pts, w + 7, 0.6, seed + 1, 0.2), 0.6)
+    gap = poly_mask(lens(pts, w, 0.6, seed + 2, 0.25), 0.5)
+    edge = np.clip(outer - gap, 0, 1)
+    c.paint(blur(outer, 3), (40, 36, 34), 0.4)
+    c.paint(edge, (232, 220, 200), 0.9, height=0.6)  # the cut edge of the hide is paler than its face
+    bevel(c, edge, 1.2, 0.0, 0.5)
+    c.paint(gap, mix(_lerp(DARK_GAP, FOG, 0.25), DARK_GAP, blur(gap, 3)), 1.0, height=-1.0 * blur(gap, 2))
+    if wide:  # a strip of hide hangs from the lower lip, showing its pale cut edge
+        x, y, _ = pts[52]
+        strip = line_mask([(x - 4, y + w), (x - 2, y + w + 12), (x + 3, y + w + 22)], 7, 0.6)
+        c.paint(strip, (232, 220, 200), 0.9, height=0.8)
+        c.paint(blur(shift(strip, 2, 3), 2) * (1 - strip), (20, 18, 18), 0.5)
+        bevel(c, strip, 1.0, 0.0, 0.4)
+    pen_edge(c, outer, seed + 3, 1.0, 0.7)
+    return c
+
+
+def hide_hole(seed, stage=0):
+    """A point through leather: a split puncture, the hide pushed in round it."""
+    c = Canvas()
+    ring = ellipse_mask(0, 0, 22, 18, 6)
+    c.paint(ring, (60, 60, 60), 0.3, height=-0.5 * ring)
+    hole = poly_mask([(-14, 0), (0, -6), (14, 0), (0, 6)], 0.8)
+    c.paint(np.clip(poly_mask([(-18, 0), (0, -9), (18, 0), (0, 9)], 0.6) - hole, 0, 1), (232, 220, 200), 0.85, height=0.3)
+    c.paint(hole, DARK_GAP, 1.0, height=-1.0)
+    return c
+
+
+def scuff(seed, stage=0):
+    """A blunt blow on leather or cloth: the surface crushed and scuffed pale, nap rubbed one way, nothing broken."""
+    c = Canvas()
+    f = contusion_field(seed, 70, 50, 4)
+    patch = np.clip(f * 2 - 0.3, 0, 1)
+    rub = patch * np.clip((noise(seed + 1, 4, 2) - 0.35) * 2.5, 0, 1)
+    c.paint(blur(patch, 3), (50, 46, 44), 0.35, height=-0.4 * blur(patch, 4))
+    c.paint(rub, (236, 230, 220), 0.55)
+    return c
+
+
+def tear_hole(seed, stage=0):
+    """A point through cloth: a small ragged hole, threads pulled in round it."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    hole = ellipse_mask(0, 0, 9, 11, 1) * np.clip(0.6 + noise(seed, 4, 2), 0, 1)
+    th = np.zeros((N, N), np.float32)
+    for i in range(10):
+        a = i / 10 * math.tau + rng.random() * 0.4
+        th = np.maximum(th, line_mask([(math.cos(a) * 16, math.sin(a) * 18), (math.cos(a) * 6, math.sin(a) * 7)], 1.0, 0.2))
+    c.paint(ellipse_mask(0, 0, 22, 24, 6), (60, 50, 46), 0.3)
+    c.paint(hole, DARK_GAP, 1.0, height=-0.8)
+    c.paint(th, HI, 0.9, height=0.3)
+    return c
+
+
+def seep(seed, stage=0):
+    """The wearer's blood, never tinted: welling out of a breach and running down the armour. v1 follows a long cut
+    (laid over Rent / Links / Hide), v2 wells from a hole (over Punct / Links2 / HideHole / TearHole)."""
+    rng = np.random.default_rng(seed)
+    hole = (seed - 13) // 7919 == 2
+    c = Canvas()
+    if hole:
+        well = ellipse_mask(0, 2, 12, 12, 2)
+        pts = [(0.0, 0.0, 0.5)] * 3
+        c.paint(well, mix(BLOOD, CLOT, blur(well, 3)), 0.95, height=0.4, wet=1.0)
+        lip = [(-6 + 12 * t, 8, t) for t in np.linspace(0, 1, 40)]
+    else:
+        lip = [(x, y + 6, t) for x, y, t in spine(rng, 190, 0.05)]
+        inside = poly_mask(lens([(x, y - 6, t) for x, y, t in lip], 6, 0.6, seed + 2, 0.4), 1.0)  # the wound glinting wet in the breach
+        c.paint(inside * np.clip(0.4 + noise(seed + 3, 8, 2), 0, 1), mix(BLOOD, (150, 40, 40), noise(seed + 4, 5, 2)), 0.85, height=0.1, wet=1.0)
+    drips(c, rng, lip, 2 if hole else 3, 70 if hole else 60, 0.15, 3.4)
+    return c
+
+
+def soak(seed, stage=0):
+    """Blood soaked into cloth or padding round a wound: an irregular wet stain, darkest at its heart, wicked out
+    along the weave (v2 larger)."""
+    big = (seed - 13) // 7919 == 2
+    c = Canvas()
+    f = contusion_field(seed, 100 if big else 64, 84 if big else 54, 5)
+    weave = 0.75 + 0.25 * np.clip(noise(seed + 2, 2.5, 1), 0, 1)
+    stain = np.clip(f * 2.2 - 0.25, 0, 1) * weave
+    c.paint(blur(stain, 1.2), mix(_lerp(BLOOD, (120, 60, 56), 0.3), CLOT, np.clip(f * 1.6 - 0.3, 0, 1)), 0.85, wet=0.6 * stain)
+    c.paint(blur(np.clip(stain - shift(stain, 0, 1.5), 0, 1), 0.6), CLOT, 0.35)  # the tide line where it dried at the edge
+    return c
+
+
+ARMOUR = {
+    # tinted with the piece / garment colour in game
+    "Scrape": (scrape, 1), "RentWide": (rent_wide, 1), "Pock": (pock, 1), "Punct": (punct, 2), "DentCrack": (dent_crack, 1),
+    "Links": (links, 2), "Hide": (hide_cut, 2), "HideHole": (hide_hole, 1), "Scuff": (scuff, 1), "TearHole": (tear_hole, 1),
+    # never tinted: the blood that shows the wearer is hurt
+    "Seep": (seep, 2), "Soak": (soak, 2),
+}
+
 KINDS = {
     "Slash": (slash, 3, 3), "Stab": (stab, 2, 3), "Bruise": (bruise, 3, 3), "Crack": (crack, 2, 3),
     "BlackEye": (blackeye, 2, 3), "Graze": (graze, 2, 3), "Tear": (tear, 2, 1), "Rent": (rent, 2, 1), "Dent": (dent, 1, 1),
     "Drip": (drip, 3, 1),
 }
-METAL = {"Rent", "Dent"}  # worn plate: smoother than skin where it is not cut
+METAL = {"Rent", "Dent", "Scrape", "RentWide", "Pock", "Punct", "DentCrack", "Links"}  # worn plate: smoother than skin where it is not cut
 STAGES = ("Fresh", "Closing", "Healed")
 
 
@@ -1119,6 +1363,18 @@ def main():
                 normal.save(os.path.join(out, name + "_n.png"))
                 rough.save(os.path.join(out, name + "_r.png"))
                 count += 1
+    for kind, (fn, variants) in ARMOUR.items():
+        if only and kind != only:
+            continue
+        for v in range(1, variants + 1):
+            seed = v * 7919 + 13
+            c = fn(seed)
+            name = kind + str(v)
+            c.image().save(os.path.join(out, name + ".png"))
+            normal, rough = c.maps(dry=0.4 if kind in METAL else 0.72)
+            normal.save(os.path.join(out, name + "_n.png"))
+            rough.save(os.path.join(out, name + "_r.png"))
+            count += 1
     print(count, "drawings (colour, normal, roughness) ->", out)
 
 
