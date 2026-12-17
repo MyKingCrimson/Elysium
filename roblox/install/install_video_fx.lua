@@ -75,12 +75,12 @@ local StrikeData = {
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
 		Inner = 0, -- where the band starts along the blade (0 = trail base, 1 = tip): the whole blade cuts (critic Dec 17)
 		Outer = 1.12, -- where it ends: just past the tip (the air pushed)
-		Taper = { 0.02, 1 }, -- band width share at the tail and at the head (the head is where the blade is)
+		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
 		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
 		Alpha = { 0.15, 0 }, -- starting transparency, light to heavy
-		Linger = { 0.22, 0.4 }, -- seconds it stays after the blade stops, light to heavy
+		Linger = { 0.18, 0.3 }, -- seconds it stays after the blade stops, light to heavy
 		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
 		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Z", -- the attachment axis a Beam's width runs along (FaceCamera off); "Y" if the band shows edge-on
@@ -136,7 +136,7 @@ local StrikeData = {
 		Material = Enum.Material.ForceField,
 		Thrust = 0.55, -- a path whose chord is this share of its length or more is a thrust: a straight gust instead
 		Grass = { 0.5, 1 }, -- strength of the grass laid flat along the wind's path
-		Max = { [0] = 1, 3, 6, 10 }, -- live crescents by quality level
+		Max = { [0] = 2, 3, 6, 10 }, -- live crescents/ribbons by quality level (level 0 still draws every swing's ribbon: the gameplay read)
 		-- level 0 (gameplay-critical hit marker only): one flat card, for heavies and finishers alone
 		Level0MinStrength = 0.6,
 		-- a thin fog strand along the trailing edge: gone on dark ground, the silhouette on snow, sand and gold
@@ -154,7 +154,7 @@ local StrikeData = {
 		Layers = {
 			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
 			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
-			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
+			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, -- flat short slivers that stay within a body width: a flash, not debris (critic) Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
 			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
@@ -271,6 +271,7 @@ local holder: Part? = nil
 local ribbonHolder: Part? = nil
 local freeRibbons: { Ribbon } = {}
 local ribbonsAlive = 0
+local hideTrail: (trail: Trail) -> ()
 local flashes: { Highlight } = {}
 
 ---------------------------------------------------------------------------
@@ -1056,6 +1057,14 @@ local function dropSampling(trail: Trail)
 	sampling[trail] = nil
 end
 
+-- The ribbon draws the stroke: the weapon's own trail (straight segments between frames) and its rim twin stay hidden.
+local HIDDEN = NumberSequence.new(1)
+hideTrail = function(trail: Trail)
+	if trail.Transparency ~= HIDDEN then trail.Transparency = HIDDEN end
+	local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
+	if twin and twin:IsA("Trail") and twin.Enabled then twin.Enabled = false end
+end
+
 local function beginSwing(trail: Trail)
 	if not trail.Enabled or sampling[trail] or not trail.Parent then return end
 	local life = trail.Lifetime -- the combat client's, before restyle lengthens it: it says how strong the move is
@@ -1064,14 +1073,8 @@ local function beginSwing(trail: Trail)
 	restyle(trail, colours)
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
-	local low = level() == 0 and strengthOf(life) < WIND.Level0MinStrength
-	local ribbon = if RIB.Enabled and not low then takeRibbon() else nil
-	if ribbon then
-		-- the ribbon draws the stroke: the weapon's own trail (straight segments between frames) is hidden
-		trail.Transparency = NumberSequence.new(1)
-		local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
-		if twin and twin:IsA("Trail") then twin.Enabled = false end
-	end
+	local ribbon = if RIB.Enabled then takeRibbon() else nil
+	if ribbon then hideTrail(trail) end
 	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon }
 end
 
@@ -1599,6 +1602,7 @@ local function step(dt: number)
 			table.insert(s.tips, s.a1.WorldPosition)
 			table.insert(s.bases, s.a0.WorldPosition)
 			local ribbon = s.ribbon
+			if ribbon then hideTrail(trail) end
 			if ribbon and #s.tips >= 2 then
 				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, 0, nil, Vector3.zero)
 			end

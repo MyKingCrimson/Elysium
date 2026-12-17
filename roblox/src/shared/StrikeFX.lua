@@ -47,6 +47,7 @@ local holder: Part? = nil
 local ribbonHolder: Part? = nil
 local freeRibbons: { Ribbon } = {}
 local ribbonsAlive = 0
+local hideTrail: (trail: Trail) -> ()
 local flashes: { Highlight } = {}
 
 ---------------------------------------------------------------------------
@@ -832,6 +833,14 @@ local function dropSampling(trail: Trail)
 	sampling[trail] = nil
 end
 
+-- The ribbon draws the stroke: the weapon's own trail (straight segments between frames) and its rim twin stay hidden.
+local HIDDEN = NumberSequence.new(1)
+hideTrail = function(trail: Trail)
+	if trail.Transparency ~= HIDDEN then trail.Transparency = HIDDEN end
+	local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
+	if twin and twin:IsA("Trail") and twin.Enabled then twin.Enabled = false end
+end
+
 local function beginSwing(trail: Trail)
 	if not trail.Enabled or sampling[trail] or not trail.Parent then return end
 	local life = trail.Lifetime -- the combat client's, before restyle lengthens it: it says how strong the move is
@@ -840,14 +849,8 @@ local function beginSwing(trail: Trail)
 	restyle(trail, colours)
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
-	local low = level() == 0 and strengthOf(life) < WIND.Level0MinStrength
-	local ribbon = if RIB.Enabled and not low then takeRibbon() else nil
-	if ribbon then
-		-- the ribbon draws the stroke: the weapon's own trail (straight segments between frames) is hidden
-		trail.Transparency = NumberSequence.new(1)
-		local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
-		if twin and twin:IsA("Trail") then twin.Enabled = false end
-	end
+	local ribbon = if RIB.Enabled then takeRibbon() else nil
+	if ribbon then hideTrail(trail) end
 	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon }
 end
 
@@ -1375,6 +1378,7 @@ local function step(dt: number)
 			table.insert(s.tips, s.a1.WorldPosition)
 			table.insert(s.bases, s.a0.WorldPosition)
 			local ribbon = s.ribbon
+			if ribbon then hideTrail(trail) end
 			if ribbon and #s.tips >= 2 then
 				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, 0, nil, Vector3.zero)
 			end
