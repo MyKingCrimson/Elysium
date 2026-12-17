@@ -75,7 +75,7 @@ local StrikeData = {
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
 		Inner = 0.25, -- where the band starts along the blade (0 = trail base, 1 = tip)
 		Outer = 1.12, -- where it ends: just past the tip (the air pushed)
-		Taper = { 0.12, 1 }, -- band width share at the tail and at the head (the head is where the blade is)
+		Taper = { 0.02, 1 }, -- band width share at the tail and at the head (the head is where the blade is)
 		TaperCurve = 0.7,
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
 		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
@@ -155,7 +155,7 @@ local StrikeData = {
 			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
 			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
 			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
-			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.22, 0.28 }, Speed = { 2, 4 }, Spread = 25, Size = { 1.2, 1.8 }, Heavy = 1.4, Alpha = { 0, 0.15 }, Count = { [0] = 0, 1, 1, 2 }, Color = Theme.Color.Blood, ZOffset = 1, Spin = true },
+			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
 			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			-- a finisher's dust column, rising from the ground under the one who fell
@@ -169,17 +169,18 @@ local StrikeData = {
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.
 	Blood = {
-		Drops = { light = 4, heavy = 8, skill = 8, finisher = 12, sprint = 6, air = 7, spell = 0, bump = 0 },
+		-- toned down Dec 17 (an upload elsewhere got the account flagged for excessive blood): few drops, dark ink-wine, short-lived
+		Drops = { light = 2, heavy = 4, skill = 4, finisher = 6, sprint = 3, air = 3, spell = 0, bump = 0 },
 		Share = { [0] = 0, 0.4, 0.7, 1 }, -- of those, by quality level
 		Speed = { 9, 18 }, -- studs/s along the blow
 		Rise = { 3, 9 },
 		Spread = 5, -- studs/s sideways scatter
 		Gravity = 0.55, -- share of workspace.Gravity (drops are a little floaty, so they read)
 		Size = { 0.1, 0.22 },
-		Color = Theme.Color.Blood,
-		Splat = { Size = { 0.45, 1.2 }, Thick = 0.03, Darken = 0.75, Stay = 16, Fade = 4 },
-		MaxDrops = 60,
-		MaxSplats = { [0] = 6, 16, 28, 40 },
+		Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35),
+		Splat = { Size = { 0.35, 0.8 }, Thick = 0.03, Darken = 0.75, Stay = 6, Fade = 2 },
+		MaxDrops = 30,
+		MaxSplats = { [0] = 3, 6, 10, 14 },
 		Level0Splat = true, -- level 0: no drops, one splat under the hit
 		DropLife = 1.6, -- a drop that never lands is gone after this
 	},
@@ -919,9 +920,12 @@ end
 
 -- Lays the ribbon on the swept path. u: 0 while live, then 0..1 while it dissolves; centre/shift spread and drift it.
 local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, strength: number, colours: Colours, u: number, centre: Vector3?, shift: Vector3)
-	local keys = RIB.Keys
 	if #tips < 2 then return end
-	local tipsK, basesK = resamplePairs(tips, bases, keys)
+	-- few samples (a fast swing, a slow frame rate): use them as they are, so the curves bend through the blade's
+	-- real positions instead of along straight chords between them
+	local keys = math.min(#tips, RIB.Keys)
+	local tipsK, basesK = tips, bases
+	if #tips > RIB.Keys then tipsK, basesK = resamplePairs(tips, bases, keys) end
 	local grow = 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
@@ -958,6 +962,10 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			ribbon.inner[k].WorldCFrame = frame
 			ribbon.edge[k].WorldCFrame = frame + out * sign * (w / 2 - w * rimShare / 2)
 		end
+	end
+	for k = keys, RIB.Keys - 1 do
+		ribbon.body[k].Enabled = false
+		ribbon.rim[k].Enabled = false
 	end
 	for k = 1, keys - 1 do
 		local body, rim = ribbon.body[k], ribbon.rim[k]

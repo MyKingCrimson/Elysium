@@ -696,9 +696,12 @@ end
 
 -- Lays the ribbon on the swept path. u: 0 while live, then 0..1 while it dissolves; centre/shift spread and drift it.
 local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, strength: number, colours: Colours, u: number, centre: Vector3?, shift: Vector3)
-	local keys = RIB.Keys
 	if #tips < 2 then return end
-	local tipsK, basesK = resamplePairs(tips, bases, keys)
+	-- few samples (a fast swing, a slow frame rate): use them as they are, so the curves bend through the blade's
+	-- real positions instead of along straight chords between them
+	local keys = math.min(#tips, RIB.Keys)
+	local tipsK, basesK = tips, bases
+	if #tips > RIB.Keys then tipsK, basesK = resamplePairs(tips, bases, keys) end
 	local grow = 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
@@ -735,6 +738,10 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			ribbon.inner[k].WorldCFrame = frame
 			ribbon.edge[k].WorldCFrame = frame + out * sign * (w / 2 - w * rimShare / 2)
 		end
+	end
+	for k = keys, RIB.Keys - 1 do
+		ribbon.body[k].Enabled = false
+		ribbon.rim[k].Enabled = false
 	end
 	for k = 1, keys - 1 do
 		local body, rim = ribbon.body[k], ribbon.rim[k]
