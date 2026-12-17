@@ -90,7 +90,7 @@ end
 function RS.state(player)
 	local b = book(player)
 	if not b then return nil end
-	return { known = b.known, new = b.new, flags = b.flags }
+	return { known = b.known, new = b.new, flags = b.flags, best = type(b.best) == "table" and b.best or {} }
 end
 
 ---------------------------------------------------------------------------

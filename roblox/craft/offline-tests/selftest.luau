@@ -81,6 +81,45 @@ local okLen = true
 for d = 1, 10 do local m = RM.build(d, Rec.rhythmParams(d)) if m.length < 10 or m.length > 30 then okLen = false end for _, n in ipairs(m.notes) do if (n.t2 or n.t) > m.length then okLen = false end end end
 check("every run lasts 10-30 s and every note fits", okLen)
 
+-- fairness: notes on screen together never overlap, on 200 maps per difficulty
+local worst, jumpBad, offGrid = math.huge, 0, 0
+for d = 1, 10 do
+  local pp = Rec.rhythmParams(d)
+  for sd = 1, 200 do
+    local m = RM.build(sd * 13 + d, pp)
+    for i, n in ipairs(m.notes) do
+      if n.kind ~= "spinner" then
+        for j = i - 1, 1, -1 do
+          local o = m.notes[j]
+          if (o.t2 or o.t) < n.t - pp.approach - 0.15 then break end
+          if o.kind ~= "spinner" then
+            local dd = math.sqrt((n.x - o.x) ^ 2 + (n.y - o.y) ^ 2) / m.radius
+            if dd < worst then worst = dd end
+          end
+        end
+      end
+      -- every note on the beat (or the half beat once those unlock)
+      local b = (n.t - m.lead) / m.beat
+      local step = pp.halfBeats and 0.5 or 1
+      if math.abs(b / step - math.floor(b / step + 0.5)) > 1e-6 then offGrid += 1 end
+      if i > 1 and n.kind ~= "spinner" and m.notes[i-1].kind ~= "spinner" then
+        local o = m.notes[i-1]
+        local ox, oy = o.x, o.y
+        if o.path then ox, oy = o.path[#o.path][1], o.path[#o.path][2] end
+        if math.sqrt((n.x - ox) ^ 2 + (n.y - oy) ^ 2) > 0.46 then jumpBad += 1 end
+      end
+    end
+  end
+end
+print(("closest notes on screen together: %.2f radii"):format(worst))
+check(("notes on screen together never overlap (closest %.2f radii)"):format(worst), worst >= 2.0)
+check("every note sits on the beat grid (" .. offGrid .. " off)", offGrid == 0)
+check("no jump longer than the max (" .. jumpBad .. ")", jumpBad == 0)
+-- the learning curve: difficulty rises with the crafting level
+local rc = Rec.get("Crafting:WayfarerHood") or Rec.get("Crafting:Satchel")
+local d1, d40, d90 = Rec.difficulty(rc, 1), Rec.difficulty(rc, 40), Rec.difficulty(rc, 90)
+check(("difficulty grows with skill (%d, %d, %d at 1/40/90)"):format(d1, d40, d90), d1 <= 2 and d40 > d1 and d90 > d40 and d90 >= 8)
+
 -- grades
 check("Mythic needs score >= 92", D.gradeFor(91, 99, 1, 1) ~= "Mythic")
 local rec = Rec.get("Smithing:Sword_Steel")
@@ -144,6 +183,7 @@ cdata.inv.bag[3] = { id = "Scroll_SatchelPattern", count = 2 }
 local list = cdata.inv.bag
 RS.useScroll(pl, list, 3)
 check("reading a scroll teaches its recipe and uses one up", RS.knows(pl, "Crafting:Satchel") and list[3].count == 1)
+check("book state carries personal bests", type(RS.state(pl)) == "table" and type(RS.state(pl).best) == "table")
 RS.useScroll(pl, list, 3)
 check("a known scroll is not used up", list[3].count == 1)
 -- quest and NPC

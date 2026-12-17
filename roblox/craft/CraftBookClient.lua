@@ -91,7 +91,7 @@ end
 ---------------------------------------------------------------------------
 -- State from the server
 ---------------------------------------------------------------------------
-local book = { known = {}, new = {}, flags = {} }
+local book = { known = {}, new = {}, flags = {}, best = {} }
 local boxes = {}
 local queue = nil
 local station = { part = nil, kind = nil }
@@ -99,6 +99,7 @@ local function fetch()
 	local ok, st = craftRemote:InvokeServer("BookState")
 	if ok and type(st) == "table" then
 		book = st.book or book
+		book.best = book.best or {}
 		boxes = st.boxes or {}
 		queue = st.queue
 	end
@@ -425,6 +426,9 @@ showRecipe = function(rec)
 		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
 			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
 			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+		if rec.minigame == "rhythm" and book.best[rec.id] then
+			info.Text ..= ("\nYour best: %d"):format(book.best[rec.id])
+		end
 	end
 	-- gem sockets (rings and amulets)
 	if rec.gems then
@@ -580,6 +584,16 @@ local function reveal(res, rec)
 		if res.counts then
 			table.insert(lines, ("Perfect %d · Great %d · Good %d · Miss %d"):format(res.counts.Perfect or 0, res.counts.Great or 0, res.counts.Good or 0, res.counts.Miss or 0))
 		end
+		-- a timing tip from the hits' average error
+		if res.timing and (res.hits or 0) >= 3 then
+			local ms = math.floor(math.abs(res.timing) * 1000 + 0.5)
+			table.insert(lines, ms < 15 and "Timing: well centred on the beat"
+				or ("Timing: about %d ms %s on average, so press a touch %s"):format(ms, res.timing < 0 and "early" or "late", res.timing < 0 and "later" or "sooner"))
+		end
+		if res.best then
+			table.insert(lines, (res.score or 0) > (res.prevBest or 0) and (res.prevBest or 0) > 0 and ("New personal best (was %d)"):format(res.prevBest)
+				or ("Your best  %d"):format(res.best))
+		end
 	elseif res.parts then
 		local p = res.parts
 		local t = {}
@@ -641,13 +655,21 @@ local function singleCraft()
 	end
 	win.Visible = false
 	UI.setOverlay("CraftBook", false)
-	local inputs
+	local inputs, stats
 	if info.minigame == "rhythm" then
 		local map = RM.build(info.seed, Recipes.rhythmParams(info.difficulty))
-		inputs = RhythmGame.play({
+		-- a minigame error must not leave the book stuck busy: the craft is cancelled and refunded
+		local okP, i2, s2 = pcall(RhythmGame.play, {
 			parent = root, map = map, itemId = Recipes.previewId(rec, gem), title = "Crafting · " .. Recipes.itemName(Recipes.previewId(rec, gem)),
 			steps = R.AssemblySteps[rec.category] or R.AssemblySteps.default, reduceFlashing = UI.Settings.ReduceFlashing,
 		})
+		if okP then
+			inputs, stats = i2, s2
+		else
+			warn("CraftBook: the minigame failed: " .. tostring(i2))
+			local left = root:FindFirstChild("Rhythm")
+			if left then left:Destroy() end
+		end
 	else
 		local fc = player:WaitForChild("PlayerScripts"):FindFirstChild("ForgeClient")
 		local fr = fc and fc:FindFirstChild("ForgeRun")
@@ -661,6 +683,8 @@ local function singleCraft()
 	end
 	local okF, res = craftRemote:InvokeServer("CraftFinish", inputs)
 	if okF and type(res) == "table" then
+		if stats then res.timing, res.hits = stats.meanErr, stats.hits end
+		if res.best then book.best[rec.id] = res.best end
 		reveal(res, rec)
 	else
 		toast(res or "The work was spoiled.", nil, UI.Color.Danger, 5)
