@@ -1,13 +1,64 @@
 --!strict
 -- Purpose: every number and colour of the strike effects (sword wind, blood, cracks in walls and floors), read by StrikeFX.
 -- Dependencies: ElysiumTheme (colours, through the world tone).
--- Public: the config table: Range, Wind, Blood, Crack, Debris.
+-- Public: the config table: Range, Assets, Trail, Crescent, Wind, Contact, Blood, Crack, Debris.
 
 local Theme = require((script.Parent :: Instance):WaitForChild("ElysiumTheme")) :: any
 
 local StrikeData = {
 	-- nothing is drawn for a strike further than this from the camera
 	Range = 140,
+
+	-- Uploaded images (asset ids; 0 = not uploaded yet: that layer falls back to the plain part look or is skipped).
+	-- Painted by roblox/models/strikefx/strike_assets.py (out/ folder, file name in brackets).
+	Assets = {
+		InkTrail = 0, -- [ink_trail.png] the ink stroke drawn along the blade by its own swing trail; if it runs backwards in Play, upload [ink_trail_v.png] here instead
+		Starburst = 0, -- [starburst_sheet.png] 2x2 flipbook, 8 straight spikes
+		Core = 0, -- [starburst_0.png] the one hard core frame
+		Spark = 0, -- [spark_leaf.png]
+		Splatter = 0, -- [blood_sheet.png] 2x2 flipbook
+		Dust = 0, -- [dust_puff.png]
+		Ring = 0, -- [fx_ring.png] the ring a thrust punches through the air
+		Cracks = { 0, 0, 0 }, -- [crack_1.png, crack_2.png, crack_3.png]
+	},
+
+	-- The weapon's own swing trail (made by the combat client on every swing) is restyled into the ink stroke,
+	-- so the stroke is drawn exactly where each blade travels. Only when Assets.InkTrail is set.
+	Trail = {
+		LifeScale = 1.6, -- the stroke lingers this much longer than the combat client's trail
+		KeepTint = 0.35, -- share of the combat client's colour kept (a heavy's alarm tint stays readable); FxColor wins
+		LightEmission = 0, -- two-value ink: no glow
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.65, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.45) }),
+	},
+
+	-- The crescent that flies off the swing: a mesh fitted to the arc the blade really travelled (its tilt, its
+	-- radius, its middle), then carried on along the swing's facing. Templates are MeshParts in
+	-- ReplicatedStorage[Folder] (imported FBX from the same tool, ink_stroke.png as TextureID, DoubleSided on).
+	-- Without them the part-built crescent in Wind is drawn instead.
+	Crescent = {
+		Folder = "StrikeAssets",
+		HeavyFrom = 0.5, -- strength from which the wide 165 degree crescent is used
+		Out = 1.06, -- radius share: the crescent sits just outside the tip's path (the air pushed, not the blade)
+		Scale = { 1, 1.12 }, -- light to heavy
+		Alpha = { 0.12, 0 }, -- starting transparency; the texture carries its own two values
+		Flip = false, -- true if the stroke's head shows at the wrong end in Play
+		ThrustWidth = { 2, 3.4 }, -- thrust strands' width scale, light to heavy
+		ThrustLength = 1.3, -- thrust gust length as a share of the blade's straight travel
+		Pool = 12,
+		Material = Enum.Material.SmoothPlastic,
+		-- each mesh at unit radius (unit length for the thrust), in Roblox axes: size and the box centre's
+		-- offset from the arc's centre; from out/mesh_bounds.json
+		Shapes = {
+			SlashLight = { Size = Vector3.new(1.7321, 0.0104, 0.501), Centre = Vector3.new(0, 0.0052, -0.7495) },
+			SlashHeavy = { Size = Vector3.new(1.9829, 0.0208, 0.8697), Centre = Vector3.new(0, 0.0104, -0.5651) },
+			SlashThrust = { Size = Vector3.new(0.3304, 0.3263, 1), Centre = Vector3.new(-0.012, -0.0092, -0.5) },
+		},
+	},
 
 	-- Sword wind: the blade's swing leaves a pale crescent of moving air that flies on and thins out.
 	-- Taken from the swing trail the combat client already shows during a strike's active frames (its tip
@@ -34,6 +85,29 @@ local StrikeData = {
 		-- a thin fog strand along the trailing edge: gone on dark ground, the silhouette on snow, sand and gold
 		Rim = { Color = Theme.Color.Fog, Alpha = 0.55, Behind = 0.06, Width = 0.08 },
 		Level0Material = Enum.Material.SmoothPlastic,
+	},
+
+	-- Where a hit lands: a small stack of short layers (the Archived recipe), at the blade's tip, thrown along
+	-- the blade's travel. Layers without an uploaded image are skipped. Count tables are by quality level.
+	Contact = {
+		Kinds = { light = 0.3, sprint = 0.55, air = 0.55, heavy = 0.8, skill = 0.8, finisher = 1 }, -- strength; other kinds draw no contact
+		Slots = 6, -- hits drawn at once (round robin)
+		Reach = 1.1, -- studs from the hit limb's centre toward the blade tip
+		Remember = 0.35, -- seconds a finished swing still counts as the one that landed
+		Layers = {
+			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
+			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
+			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.22, 0.28 }, Speed = { 2, 4 }, Spread = 25, Size = { 1.2, 1.8 }, Heavy = 1.4, Alpha = { 0, 0.15 }, Count = { [0] = 0, 1, 1, 2 }, Color = Theme.Color.Blood, ZOffset = 1, Spin = true },
+			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
+			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			-- a finisher's dust column, rising from the ground under the one who fell
+			Column = { Asset = "Dust", Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
+		},
+		-- the body that was hit flashes wine for an instant (Highlight; the engine allows 31 at once)
+		Flash = { Color = Theme.Color.WineSoft, Alpha = 0.6, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
+		-- heavies and finishers: ink speed lines shoot along the ground under the striker
+		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Color = Theme.Color.Ink },
 	},
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.
@@ -73,6 +147,8 @@ local StrikeData = {
 		Fallback = Theme.Color.Fog, -- surface colour when the hit part gives none
 		Draw = 0.08, -- seconds the crack takes to run out from the centre (no pop-in)
 		NeverTag = "NoCrack",
+		DecalSize = { 3.2, 4.6 }, -- studs across, with crack images (Assets.Cracks); else the part-drawn crack above
+		DecalFrom = 0.35, -- a decal crack grows from this share of its size over Draw
 	},
 
 	-- Chips knocked out of a cracked surface, and a puff of its dust.

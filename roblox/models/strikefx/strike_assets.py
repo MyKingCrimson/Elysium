@@ -20,6 +20,13 @@ rng = np.random.default_rng(17)
 def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
+def roblox_bounds(ob):
+    """The mesh's box in Roblox axes at unit scale (Blender x, z, -y): Studio sizes a MeshPart by this box and
+    puts its pivot at the box centre, so StrikeFX needs both to place the arc centre where the swing was."""
+    xs = [v.co.x for v in ob.data.vertices]; ys = [v.co.z for v in ob.data.vertices]; zs = [-v.co.y for v in ob.data.vertices]
+    lo = (min(xs), min(ys), min(zs)); hi = (max(xs), max(ys), max(zs))
+    return {'size': [round(h - l, 4) for l, h in zip(lo, hi)], 'centre': [round((h + l) / 2, 4) for l, h in zip(lo, hi)]}
+
 def export(name, objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
@@ -398,11 +405,13 @@ def dust_texture(size=128):
 
 def main():
     clear()
-    export('SlashLight', [crescent('SlashLight', 130, 0.16, 4, 0.10)])
+    bounds = {}
+    o = crescent('SlashLight', 120, 0.13, 4, 0.08, head=0.8, tail_thin=0.2); bounds['SlashLight'] = roblox_bounds(o); export('SlashLight', [o])
     clear()
-    export('SlashHeavy', [crescent('SlashHeavy', 170, 0.30, 6, 0.16, head=0.78, tail_thin=0.18)])
+    o = crescent('SlashHeavy', 165, 0.26, 4, 0.08, head=0.8, tail_thin=0.2); bounds['SlashHeavy'] = roblox_bounds(o); export('SlashHeavy', [o])
     clear()
-    export('SlashThrust', [thrust_strands('SlashThrust')])
+    o = thrust_strands('SlashThrust'); bounds['SlashThrust'] = roblox_bounds(o); export('SlashThrust', [o])
+    import json; json.dump(bounds, open(os.path.join(OUT, 'mesh_bounds.json'), 'w'), indent=1)
     clear()
     export('RockChips', chips('RockChip'))
     clear()
@@ -414,7 +423,9 @@ def main():
     save_png('fx_line', line_texture())
     save_png('fx_ring', ring_texture())
     save_png('wisp_wind', wisp_texture())
-    save_png('ink_stroke', ink_stroke_texture())
+    ink = ink_stroke_texture(); save_png('ink_stroke', ink)
+    # the swing trail stretches its texture newest-first: the head goes on the left; _v also swaps base and tip
+    save_png('ink_trail', ink[:, ::-1]); save_png('ink_trail_v', ink[::-1, ::-1])
     for i, t in enumerate((0.1, 0.45, 0.75, 0.95)):
         save_png(f'starburst_{i}', starburst_frame(t)); save_png(f'blood_{i}', blood_burst(t))
     save_png('starburst_sheet', flipbook([starburst_frame(t) for t in (0.1, 0.45, 0.75, 0.95)]))
