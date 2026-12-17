@@ -236,22 +236,36 @@ def pen_edge(c, mask, seed, width=1.0, alpha=0.85):
 
 
 def drips(c, rng, pts, count, length, start=0.0, width=2.6):
-    """Blood running from the lower lip: tapered, with a bead at the end and a thin highlight."""
-    for _ in range(count):
+    """Blood running from the lower lip, never ruler-straight: each run starts thin, wobbles, swells to a bead;
+    one run may stop short and one may split round a skin crease."""
+    short = int(rng.integers(0, count)) if count > 1 else -1
+    split = int(rng.integers(0, count)) if count > 2 else -1
+    for k in range(count):
         t = start + (1 - start) * (0.2 + rng.random() * 0.6)
         x, y, _ = pts[int(t * (len(pts) - 1))]
         lip = 6 * math.sin(math.pi * t) + 2
-        ln = length * (0.3 + rng.random() * 0.9)
-        path = [(x + math.sin(i * 0.7) * 0.8, y + lip + ln * i / 10) for i in range(11)]
+        ln = length * (0.3 + rng.random() * 0.9) * (0.35 if k == short else 1.0)
+        ph, amp, lean = rng.random() * 6, 0.8 + rng.random() * 1.6, (rng.random() - 0.5) * 0.25
+        path = [(x + math.sin(i * 0.55 + ph) * amp * (i / 12) + lean * ln * i / 12, y + lip + ln * i / 12) for i in range(13)]
         stroke = np.zeros((N, N), np.float32)
-        for i in range(10):
-            w = width * (1 - 0.45 * i / 10)
+        for i in range(12):
+            u = i / 12
+            w = width * (0.45 + 0.35 * u + 0.25 * math.sin(u * 7 + ph) ** 2)  # thin at the lip, swelling as it runs
             stroke = np.maximum(stroke, line_mask(path[i:i + 2], w))
-        bead = ellipse_mask(path[-1][0], path[-1][1] + 1, width * 0.85, width)
-        m = np.maximum(stroke, bead)
+        ends = [path[-1]]
+        if k == split:
+            fork = 7 + int(rng.integers(0, 3))
+            side = 1 if rng.random() < 0.5 else -1
+            branch = [(path[fork][0] + side * j * 1.3, path[fork][1] + j * 2.6) for j in range(6)]
+            for j in range(5):
+                stroke = np.maximum(stroke, line_mask(branch[j:j + 2], width * (0.55 - 0.05 * j)))
+            ends.append(branch[-1])
+        m = stroke
+        for ex, ey in ends:
+            m = np.maximum(m, ellipse_mask(ex, ey + 1, width * (0.9 + 0.3 * rng.random()), width * 1.15))
         c.paint(blur(m, 0.4), BLOOD, 0.95, height=0.5 * blur(m, 0.8), wet=0.95)
         c.shade(blur(m - shift(m, 0.8, 0), 0.4), (60, 4, 8), 0.5)
-        hl = line_mask([(p[0] - width * 0.25, p[1]) for p in path[2:9]], 0.6, 0.3)
+        hl = line_mask([(p[0] - width * 0.25, p[1]) for p in path[3:10]], 0.6, 0.3)
         c.paint(hl, SHEEN, 0.35)
 
 
@@ -613,28 +627,393 @@ def drip(seed):
     The game shows it on a card whose height grows from 0 (the Texture tile stays put, so the run is revealed,
     never stretched) and darkens it as it dries."""
     rng = np.random.default_rng(seed)
+    variant = (seed - 13) // 7919  # 1 splits round a crease, 2 stops short, 3 runs long with a swelling bulge
     c = Canvas()
-    top, bottom = -118, 70 + rng.random() * 40
+    top = -118
+    bottom = (8 + rng.random() * 20) if variant == 2 else 70 + rng.random() * 40
+    ph = rng.random() * 6
     path = []
-    x = (rng.random() - 0.5) * 6
-    for i in range(41):
-        t = i / 40
-        x += (rng.random() - 0.5) * 2.4 + math.sin(t * 9 + seed) * 0.5
+    for i in range(49):
+        t = i / 48
+        # a slow wander across the skin plus a small tremor: no ruler-straight runs
+        x = 9 * math.sin(t * 3.1 + ph) * t + 4 * math.sin(t * 8.3 + ph * 2) * t + (rng.random() - 0.5) * 0.8
         path.append((x, top + (bottom - top) * t))
     run = np.zeros((N, N), np.float32)
-    for i in range(40):
-        t = i / 40
-        w = 20 * (1 - t) ** 1.4 + 7 + 2 * math.sin(t * 23 + seed)
+    for i in range(48):
+        t = i / 48
+        # thin just under the spill, then swelling and pinching as blood gathers, fattest before the bead
+        w = 5 + 9 * t ** 1.3 + 4 * math.sin(t * 11 + ph) ** 2 + (7 * math.exp(-((t - 0.55) / 0.08) ** 2) if variant == 3 else 0)
         run = np.maximum(run, line_mask(path[i:i + 2], w))
-    bx, by = path[-1]
-    bead = ellipse_mask(bx, by + 3, 8.5, 10.5)
-    bead = np.maximum(bead, ellipse_mask(path[0][0], top + 4, 26, 9))  # where it spills over the lip
-    m = blur(np.maximum(run, bead), 0.4)
+    ends = [path[-1]]
+    if variant == 1:
+        f = 28
+        side = 1 if rng.random() < 0.5 else -1
+        fx, fy = path[f]
+        branch = [(fx + side * (j * 3.2 + j * j * 0.25), fy + j * 7.5) for j in range(9)]
+        for j in range(8):
+            run = np.maximum(run, line_mask(branch[j:j + 2], 6.5 - 0.3 * j))
+        ends.append(branch[-1])
+    bead_r = 6.5 if variant == 2 else 9.0
+    m = np.maximum(run, ellipse_mask(path[0][0], top + 3, 11, 5))  # where it spills over the lip
+    for ex, ey in ends:
+        m = np.maximum(m, ellipse_mask(ex, ey + 3, bead_r, bead_r * 1.2))
+    m = blur(m, 0.4)
     depth = blur(m, 1.2)
     c.paint(m, mix(BLOOD, CLOT, np.clip(noise(seed + 1, 18, 2) * 0.8, 0, 1)), 0.96, height=0.7 * depth, wet=1.0)
-    hl = line_mask([(p[0] - 3.0, p[1]) for p in path[3:36]], 1.6, 0.4)
+    hl = line_mask([(p[0] - 3.0, p[1]) for p in path[5:40]], 1.6, 0.4)
     c.paint(hl * np.clip((noise(seed + 2, 10, 2) - 0.35) * 3, 0, 1), SHEEN, 0.45)
     return c
+
+
+# ---------------------------------------------------------------- anatomical set (v4): the wound shows what made it
+FAT = _lerp(INK_T, _hex("#C2A059"), 0.45)    # subcutaneous fat seen in a gaping cut (pale yellow)
+DERMIS = _lerp(RAW_LIGHT, INK_T, 0.35)       # the cut edge of the skin itself
+MUSCLE = _lerp(WINE_SOFT, BG, 0.25)          # raw muscle under the fat
+BONE = _lerp(INK_T, (226, 216, 196), 0.5)    # bone, never pure white
+PLUM = _lerp((92, 52, 92), FOG, 0.3)         # a bruise's deep colour
+PLUM_EDGE = _lerp(_lerp(WINE_SOFT, (110, 70, 110), 0.5), FOG, 0.35)
+YELLOWED = (150, 140, 70)                    # a bruise on its way out
+
+
+def layered_gape(c, outline, seed, fibre_turn=0.5, bleed=1.0):
+    """Fills a gaping wound in anatomical layers: skin edge, yellow fat, red muscle with fibres, a dark wet depth.
+    outline(scale) returns the wound's outline at a share of its full width, so the layers nest."""
+    tissue = noise(seed + 50, 8, 3)
+    skin = poly_mask(outline(1.0), 0.5)
+    fat = poly_mask(outline(0.8), 0.6)
+    muscle = poly_mask(outline(0.55), 0.6)
+    deep = poly_mask(outline(0.28), 0.8)
+    c.paint(poly_mask(outline(1.35), 2.4), (70, 14, 16), 0.45)  # shadow into the skin round the gape
+    c.paint(skin, DERMIS, 1.0, height=0.7, wet=0.4)
+    lobules = np.clip(0.55 + (noise(seed + 51, 3.5, 2) - 0.5) * 1.6, 0, 1)
+    c.paint(fat, mix(FAT, _lerp(FAT, RAW, 0.35), 1 - lobules), 1.0, height=0.45 + 0.2 * lobules, wet=0.6)
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32) / K
+    fibres = 0.5 + 0.5 * np.sin((xx * math.cos(fibre_turn) + yy * math.sin(fibre_turn)) * 1.9 + tissue * 4)
+    c.paint(muscle, mix(MUSCLE, _lerp(MUSCLE, BG, 0.35), fibres * 0.8), 1.0, height=0.1 + 0.1 * fibres, wet=0.85)
+    c.paint(deep, mix(BLOOD, DEEP, np.clip(blur(deep, 1.5) * 1.5, 0, 1)), 1.0, height=-0.9 * blur(deep, 1.2), wet=1.0)
+    pool = np.clip(muscle - shift(muscle, 0, -4), 0, 1) * np.clip((noise(seed + 52, 14, 2) - 0.3) * 2.5, 0, 1)
+    c.paint(blur(pool, 0.7), BLOOD, 0.85 * bleed, height=0.2, wet=1.0)  # blood pooling in the lower half
+    bevel(c, skin, 1.4, 0.35, 0.3)
+    pen_edge(c, skin, seed + 53, 1.1, 0.8)
+    return skin
+
+
+def stitched_seam(c, pts, upto, seed, healed):
+    seam_pts = [(x, y) for x, y, t in pts if 0.03 < t < upto]
+    if len(seam_pts) < 3:
+        return
+    if healed:
+        c.paint(poly_mask(lens(pts, 9, 0.6, seed + 9, 0.2), 4), SCAR_PINK, 0.22, height=0.15)
+    seam = line_mask(seam_pts, 1.8 if healed else 3.2, 0.5)
+    c.paint(seam, mix(SCAR_PINK, SCAR, np.clip(noise(seed + 10, 20, 2) * 1.4 - 0.2, 0, 1)), 0.55 if healed else 0.95, height=0.35 if healed else 0.5, wet=0.1)
+    bevel(c, seam, 1.0, 0.4, 0.3)
+    if not healed:
+        stitch = np.zeros((N, N), np.float32)
+        for i in range(4, int(96 * upto) - 2, 8):
+            x, y, _ = pts[i]
+            stitch = np.maximum(stitch, line_mask([(x - 3.4, y - 9.5), (x + 3.4, y + 9.5)], 3.3, 0.3))
+        c.paint(blur(stitch, 1.5), GOLD_GLOW, 0.25)
+        c.paint(stitch, GOLD, 1.0, height=0.8, wet=0.2)
+        bevel(c, stitch, 0.8, 0.4, 0.3)
+
+
+def laceration(seed, stage, length=180, width=17, bleed=1.0):
+    """A cut that gapes: skin edge, fat and muscle show; it bleeds from the lower lip. Closing = stitched from the left."""
+    rng = np.random.default_rng(seed)
+    pts = spine(rng, length, 0.04 + rng.random() * 0.04)
+    c = Canvas()
+    open_from = (0.0, 0.5, 1.01)[stage]
+    if stage < 2:
+        halo = poly_mask(lens(pts, width * 2.2, 0.5, seed + 2, 0.3), 9)
+        c.paint(halo, INFLAME, 0.4 * (1.0 if stage == 0 else 0.6), height=0.25 * halo)
+        k = 1.0 if stage == 0 else 0.7
+        outline = lambda f: lens(pts, width * k * f, 0.72, seed + 3, 0.22, open_from)
+        layered_gape(c, outline, seed, 0.4, bleed)
+        if stage == 0:
+            spatter(c, rng, int(6 * bleed), 4, 16, 36, 1.3)
+    if stage > 0:
+        stitched_seam(c, pts, open_from if stage == 1 else 1.0, seed, stage == 2)
+    return c
+
+
+def nick(seed, stage):
+    """A shallow incised cut: a fine straight line that barely parts, beaded with blood."""
+    rng = np.random.default_rng(seed)
+    pts = spine(rng, 120, 0.02)
+    c = Canvas()
+    if stage == 0:
+        c.paint(poly_mask(lens(pts, 12, 0.5, seed + 1, 0.2), 5), INFLAME, 0.3, height=0.1)
+        gap = poly_mask(lens(pts, 3.2, 0.8, seed + 2, 0.15), 0.4)
+        c.paint(gap, mix(BLOOD, DEEP, blur(gap, 1)), 1.0, height=-0.6, wet=1.0)
+        beads = np.zeros((N, N), np.float32)
+        for i in range(5):
+            x, y, _ = pts[12 + i * 17]
+            beads = np.maximum(beads, ellipse_mask(x + rng.random() * 4, y + 3.5, 2.6, 3.2))
+        c.paint(blur(beads, 0.4), BLOOD, 1.0, height=0.5, wet=1.0)
+        pen_edge(c, gap, seed + 3, 0.8, 0.6)
+    elif stage == 1:
+        c.paint(line_mask([(x, y) for x, y, _ in pts[4:-4]], 2.0, 0.5), (112, 46, 34), 0.85, height=0.3, wet=0.1)  # a thin scab
+    else:
+        c.paint(line_mask([(x, y) for x, y, _ in pts[4:-4]], 1.2, 0.5), SCAR, 0.4, height=0.15)
+    return c
+
+
+def slit(seed, stage, length=92, width=15, spear=False):
+    """A blade's stab: an almond slit with one sharp end and one squared end (single edge); a spear leaves a wider
+    diamond ringed by a scraped collar. Bruised round the edge; it wells blood."""
+    c = Canvas()
+    k = (1.0, 0.55, 0.0)[stage]
+
+    def outline(f):
+        pts = []
+        steps = 40
+        for i in range(steps + 1):
+            t = i / steps
+            x = (t - 0.5) * length * (0.8 + 0.2 * f)
+            if spear:
+                w = width * k * f * (1 - abs(2 * t - 1)) ** 0.9 * 1.3 + 0.1
+            else:
+                w = width * k * f * (math.sin(math.pi * (0.22 + 0.78 * t)) ** 0.7)  # square-ish at the left (the spine of the blade)
+            pts.append((x, -w))
+        back = [(x, -y) for x, y in pts[::-1]]
+        return pts + back
+
+    if k > 0:
+        c.paint(ellipse_mask(0, 2, length * 0.62, width * 3.2, 10), PLUM_EDGE, 0.35 * k + 0.1, height=0.3)
+        c.paint(ellipse_mask(0, 2, length * 0.55, width * 2.6, 8), INFLAME, 0.3 * k)
+        if spear:
+            collar = poly_mask(outline(1.6), 1.5)
+            c.paint(collar, mix(RAW, _lerp(RAW, BG, 0.3), noise(seed + 4, 4, 2)), 0.6, height=-0.1, wet=0.3)  # the abrasion collar
+        layered_gape(c, outline, seed, 1.2, 1.0)
+        c.paint(ellipse_mask(-length * 0.12, -width * 0.35 * k, length * 0.12, 1.3, 0.5), SHEEN, 0.6)
+    if stage > 0:
+        line = [(x, 0.0) for x in np.linspace(-length * 0.4, length * 0.4, 12)]
+        col = GOLD if stage == 1 else SCAR
+        c.paint(line_mask(line, 2.6 if stage == 1 else 1.6, 0.4), col, 0.95 if stage == 1 else 0.45, height=0.4)
+        if stage == 1:
+            for x in np.linspace(-length * 0.3, length * 0.3, 4):
+                st = line_mask([(x - 3, -8), (x + 3, 8)], 3.0, 0.3)
+                c.paint(st, GOLD, 1.0, height=0.8)
+    return c
+
+
+def split(seed, stage):
+    """A blunt blow splits the skin: a ragged, star-shaped tear with bruised, scraped margins and strands of tissue
+    bridging the gap (a blade never leaves those)."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    k = (1.0, 0.55, 0.0)[stage]
+    arms = []
+    for i in range(4):
+        a = i / 4 * math.tau + rng.random() * 0.8 + (0.0 if i % 2 == 0 else 0.3)
+        ln = (52 if i % 2 == 0 else 26) + rng.random() * 16
+        arms.append((a, ln))
+
+    def outline(f):
+        pts = []
+        for j in range(120):
+            th = j / 120 * math.tau
+            r = 4 * f
+            for a, ln in arms:
+                d = abs(math.atan2(math.sin(th - a), math.cos(th - a)))
+                r = max(r, ln * k * f * max(0, 1 - d / 0.32) ** 1.4)
+            r *= 1 + 0.18 * math.sin(th * 13 + seed)
+            pts.append((math.cos(th) * r, math.sin(th) * r * 0.75))
+        return pts
+
+    if k > 0:
+        c.paint(ellipse_mask(0, 0, 78, 60, 14), PLUM, 0.5 * (0.6 + 0.5 * noise(seed + 1, 30)), height=0.4)
+        margin = poly_mask(outline(1.5), 3)
+        c.paint(margin, mix(RAW, _lerp(RAW, BG, 0.4), noise(seed + 2, 3, 2)), 0.55, height=0.2, wet=0.3)  # abraded edge
+        layered_gape(c, lambda f: outline(f * 0.9), seed, 0.9, 0.9)
+        bridges = np.zeros((N, N), np.float32)
+        for i in range(5):
+            a = rng.random() * math.tau
+            x0, y0 = math.cos(a) * 8, math.sin(a) * 6
+            bridges = np.maximum(bridges, line_mask([(x0 - math.sin(a) * 7, y0 + math.cos(a) * 6), (x0 + math.sin(a) * 7, y0 - math.cos(a) * 6)], 1.6, 0.3))
+        c.paint(bridges, DERMIS, 0.9 * k, height=0.6, wet=0.4)
+    if stage == 1:
+        c.paint(ellipse_mask(0, 0, 60, 46, 12), YELLOWED, 0.3)
+        for a, ln in arms:
+            c.paint(line_mask([(0, 0), (math.cos(a) * ln * 0.8, math.sin(a) * ln * 0.6)], 2.6, 0.4), GOLD, 1.0, height=0.6)
+    if stage == 2:
+        for a, ln in arms:
+            c.paint(line_mask([(0, 0), (math.cos(a) * ln * 0.8, math.sin(a) * ln * 0.6)], 1.6, 0.5), SCAR, 0.45, height=0.2)
+    return c
+
+
+def contusion_field(seed, sx, sy, lobes=4):
+    """An irregular bruise field 0..1 (never a disc): several lobes of different sizes, broken by noise."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = (xx / K - CELL / 2) / sx
+    y = (yy / K - CELL / 2) / sy
+    field = np.zeros((N, N), np.float32)
+    for i in range(lobes):
+        a = i / lobes * math.tau + rng.random() * 1.4
+        d = 0.0 if i == 0 else 0.2 + rng.random() * 0.35
+        rad = 0.6 if i == 0 else 0.25 + rng.random() * 0.3
+        field = np.maximum(field, 1 - np.sqrt((x - math.cos(a) * d) ** 2 + (y - math.sin(a) * d) ** 2) / rad)
+    field = np.clip(field * 1.1 + (noise(seed + 1, 60, 3) - 0.5) * 0.6 + (noise(seed + 2, 18, 2) - 0.5) * 0.3, 0, 1)
+    return field * np.clip((1.05 - np.sqrt(x * x + y * y)) * 4, 0, 1)
+
+
+def paint_bruise_field(c, field, seed, stage, strength=0.72, swell=0.3):
+    if stage == 0:
+        outer, mid, core = PLUM_EDGE, PLUM, _lerp((46, 32, 66), FOG, 0.2)
+    elif stage == 1:
+        outer, mid, core = YELLOWED, (110, 92, 86), (86, 62, 92)
+        strength *= 0.72
+    else:
+        outer, mid, core = (176, 160, 92), (164, 150, 90), (150, 132, 96)
+        strength *= 0.42
+    depth = np.clip(field * 1.6 - 0.4 + (noise(seed + 3, 16, 2) - 0.5) * 0.3, 0, 1)
+    colour = np.where(depth[..., None] < 0.5, mix(outer, mid, depth * 2), mix(mid, core, depth * 2 - 1))
+    shape = np.clip(field * 2.2, 0, 1) ** 1.2
+    c.paint(blur(shape, 2), colour, strength, height=swell * blur(shape, 6) * (1.0 if stage == 0 else 0.4))
+
+
+def rib_bruise(seed, stage, heavy=False):
+    """Blunt force over the ribs bruises in bands that follow the ribs; broken ribs add a sunken step and swelling."""
+    c = Canvas()
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = (xx / K - CELL / 2)
+    y = (yy / K - CELL / 2)
+    bands = np.zeros((N, N), np.float32)
+    for i in range(4 if heavy else 3):
+        wob = (noise(seed + 10 + i, 50, 2) - 0.5) * 10
+        yc = -45 + i * 30 + 0.0016 * x * x + x * 0.12 + wob  # ribs curve down towards the front
+        width = (8 + 4 * rng.random()) * (0.6 + 0.8 * noise(seed + 20 + i, 40, 2))
+        bands = np.maximum(bands, np.clip(1 - np.abs(y - yc) / width, 0, 1) ** 0.7)
+    region = contusion_field(seed, 110, 85, 4)
+    bands = blur(bands, 4) * (0.55 + 0.6 * noise(seed + 30, 24, 3))  # blood pools between ribs unevenly
+    field = np.clip(bands * region * 1.1 + region * 0.45, 0, 1)
+    paint_bruise_field(c, field, seed, stage, 0.8 if heavy else 0.65, 0.25)
+    if heavy and stage == 0:
+        step = np.clip(1 - np.abs(x - 10 - y * 0.25) / 6, 0, 1) * np.clip(region * 2, 0, 1)
+        c.paint(blur(step, 1.5), _lerp(PLUM, BG, 0.3), 0.5, height=-0.7 * blur(step, 1.5))  # the broken rib sinks
+        c.paint(blur(shift(step, 3, 0), 1.5) * 0.6, PLUM_EDGE, 0.3, height=0.4)
+    return c
+
+
+def goose_egg(seed, stage):
+    """A blow to the head raises a hard dome of swelling with a scraped crown."""
+    c = Canvas()
+    field = contusion_field(seed, 70, 60, 3)
+    paint_bruise_field(c, field, seed, stage, 0.6, 0.0)
+    dome = ellipse_mask(0, 0, 52, 44, 14)
+    c.paint(dome, _lerp(INFLAME, PLUM, 0.3), 0.22 if stage == 0 else 0.1, height=1.0 * dome * (1.0 if stage == 0 else 0.45 if stage == 1 else 0.1))
+    if stage == 0:
+        scrape = ellipse_mask(-4, -6, 18, 12, 3) * np.clip((noise(seed + 4, 3, 2) - 0.35) * 3, 0, 1)
+        c.paint(scrape, RAW, 0.75, height=0.8, wet=0.6)
+    return c
+
+
+def flank(seed, stage):
+    """A deep blow to the side or hip: a wide, long, mottled bruise."""
+    c = Canvas()
+    paint_bruise_field(c, contusion_field(seed, 118, 70, 5), seed, stage, 0.78, 0.25)
+    return c
+
+
+def depressed(seed, stage):
+    """A broken skull: the bone gives under the scalp, a sunken bowl ringed by swelling, the scalp split across it."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    paint_bruise_field(c, contusion_field(seed, 90, 80, 4), seed, stage, 0.6, 0.0)
+    if stage == 0:
+        ring = ellipse_mask(0, 0, 58, 50, 8) - ellipse_mask(0, 0, 36, 30, 8)
+        bowl = ellipse_mask(0, 0, 38, 32, 6)
+        c.paint(np.clip(ring, 0, 1), INFLAME, 0.25, height=0.6 * np.clip(ring, 0, 1))
+        c.paint(bowl, _lerp(PLUM, BG, 0.35), 0.35, height=-0.9 * bowl)
+        pts = spine(rng, 96, 0.08)
+        layered_gape(c, lambda f: lens(pts, 9 * f, 0.7, seed + 6, 0.3), seed, 0.2, 1.2)
+    elif stage == 1:
+        pts = spine(rng, 96, 0.08)
+        stitched_seam(c, pts, 1.0, seed, False)
+    else:
+        pts = spine(rng, 96, 0.08)
+        stitched_seam(c, pts, 1.0, seed, True)
+    return c
+
+
+def swollen_eye(seed, stage):
+    """A broken eye socket: the lids swell shut into a tight, shiny plum cushion, a cut at the brow."""
+    c = Canvas()
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = (xx / K - CELL / 2)
+    y = (yy / K - CELL / 2)
+    r = np.sqrt((x / 62) ** 2 + ((y - 6) / 46) ** 2)
+    pillow = np.clip((1 - r) * 3, 0, 1) * (0.8 + 0.4 * noise(seed, 30, 2))
+    strength = (0.85, 0.55, 0.28)[stage]
+    col = (PLUM, (104, 86, 90), (164, 150, 90))[stage]
+    c.paint(blur(pillow, 3), mix(_lerp(col, PLUM_EDGE, 0.6), col, np.clip(pillow, 0, 1)), strength, height=(1.0, 0.5, 0.1)[stage] * blur(pillow, 6))
+    if stage < 2:
+        shut = line_mask([(-30, 8), (-10, 12), (10, 12), (30, 7)], 2.2 if stage == 0 else 1.6, 0.5)
+        c.paint(shut, _lerp(BG, PLUM, 0.3), 0.85, height=-0.6)  # the eye pressed shut
+        c.shade(blur(np.clip(ellipse_mask(-12, -6, 24, 9, 3), 0, 1), 2), INK_T, 0.18 if stage == 0 else 0.08)  # tight, shiny skin
+    if stage == 0:
+        pts = spine(np.random.default_rng(seed + 9), 40, 0.05)
+        moved = [(px_ + 4, py + -40, t) for px_, py, t in pts]
+        layered_gape(c, lambda f: lens(moved, 5 * f, 0.7, seed + 7, 0.25), seed, 0.3, 0.8)
+    return c
+
+
+def closed_fracture(seed, stage=0):
+    """A broken limb under the skin: a long swelling, bruising, and the step where the bone has shifted (runs along x
+    = along the limb; the recipe turns it)."""
+    c = Canvas()
+    paint_bruise_field(c, contusion_field(seed, 120, 62, 4), seed, 0, 0.7, 0.0)
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    x = (xx / K - CELL / 2)
+    y = (yy / K - CELL / 2)
+    swelling = np.clip(1 - np.sqrt((x / 100) ** 2 + (y / 50) ** 2), 0, 1)
+    step = np.clip((x - 4 + y * 0.35) / 8, -1, 1) * swelling  # one side of the break sits higher: angulation
+    c.paint(blur(swelling, 6), INFLAME, 0.18, height=0.7 * swelling + 0.45 * step)
+    ridge = np.clip(1 - np.abs(x - 4 + y * 0.35) / 5, 0, 1) * np.clip(swelling * 2.5, 0, 1)
+    c.paint(blur(ridge, 1.5), _lerp(PLUM, BG, 0.35), 0.45)  # the dark crease where the bone has shifted
+    tent = ellipse_mask(16, -2, 16, 9, 5)
+    c.shade(tent, INK_T, 0.3)  # skin stretched pale over the bone end
+    c.paint(tent, INFLAME, 0.12, height=0.5 * tent)
+    return c
+
+
+def open_fracture(seed, stage=0):
+    """A limb broken by a blade or point: the bone end has come through the wound."""
+    rng = np.random.default_rng(seed)
+    c = Canvas()
+    pts = spine(rng, 120, 0.03)
+    c.paint(poly_mask(lens(pts, 40, 0.5, seed + 2, 0.3), 10), INFLAME, 0.45, height=0.3)
+    c.paint(blur(contusion_field(seed, 100, 55, 3), 2), PLUM, 0.35)
+    layered_gape(c, lambda f: lens(pts, 18 * f, 0.6, seed + 3, 0.3), seed, 0.2, 1.4)
+    shard = poly_mask([(-30, -2), (-8, -9), (14, -6), (22, -14), (26, -4), (18, 3), (-6, 6), (-30, 4)], 0.5)
+    c.paint(shard, mix(BONE, _lerp(BONE, FOG, 0.4), noise(seed + 4, 6, 2)), 1.0, height=1.0, wet=0.5)
+    c.paint(ellipse_mask(-28, 1, 4, 5, 1), _lerp(BLOOD, BG, 0.3), 0.9, height=0.4, wet=1.0)  # marrow at the broken end
+    c.paint(shard * np.clip((noise(seed + 5, 10, 2) - 0.45) * 3, 0, 1), BLOOD, 0.55, wet=0.9)  # bloodied
+    bevel(c, shard, 1.2, 0.45, 0.4)
+    pen_edge(c, shard, seed + 6, 0.9, 0.7)
+    spatter(c, rng, 9, 6, 18, 44, 1.5)
+    return c
+
+
+ANAT = {
+    # name: (function, variants, stages, args per variant)
+    "Nick": (nick, 1, 3), "Lac": (laceration, 2, 3), "Slit": (slit, 2, 3), "Split": (split, 1, 3),
+    "Ribs": (rib_bruise, 2, 3), "Egg": (goose_egg, 1, 3), "Flank": (flank, 1, 3), "Skull": (depressed, 1, 3),
+    "Swollen": (swollen_eye, 1, 3), "Closed": (closed_fracture, 1, 1), "Open": (open_fracture, 1, 1),
+}
+
+
+def anat_canvas(kind, v, seed, stage):
+    fn = ANAT[kind][0]
+    if kind == "Lac":
+        return laceration(seed, stage, 180, 17, 1.0) if v == 1 else laceration(seed, stage, 120, 13, 1.8)  # 2 = scalp: shorter, bleeds hard
+    if kind == "Slit":
+        return slit(seed, stage) if v == 1 else slit(seed, stage, 104, 17, spear=True)
+    if kind == "Ribs":
+        return rib_bruise(seed, stage, heavy=(v == 2))
+    return fn(seed, stage)
 
 
 KINDS = {
@@ -661,6 +1040,19 @@ def main():
                 name = kind + str(v) + ("_" + STAGES[s] if stages > 1 else "")
                 c.image().save(os.path.join(out, name + ".png"))
                 normal, rough = c.maps(dry=0.4 if kind in METAL else 0.72)
+                normal.save(os.path.join(out, name + "_n.png"))
+                rough.save(os.path.join(out, name + "_r.png"))
+                count += 1
+    for kind, (fn, variants, stages) in ANAT.items():
+        if only and kind != only:
+            continue
+        for v in range(1, variants + 1):
+            seed = v * 6007 + 29 + len(kind) * 101
+            for s in range(stages):
+                c = anat_canvas(kind, v, seed, s)
+                name = kind + str(v) + ("_" + STAGES[s] if stages > 1 else "")
+                c.image().save(os.path.join(out, name + ".png"))
+                normal, rough = c.maps()
                 normal.save(os.path.join(out, name + "_n.png"))
                 rough.save(os.path.join(out, name + "_r.png"))
                 count += 1
