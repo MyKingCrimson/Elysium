@@ -57,14 +57,17 @@ local galloping = false
 local wantDash = false
 local wantJump = false
 
--- Space jumps and X gets off while mounted (bound only while riding)
+-- Space jumps, X gets off and F / R3 charge while mounted (bound only while riding, above
+-- block on F and the regrow spell on R3, so riding never also blocks or casts)
 local mounted = false
 local function onRideKey(name, state)
 	if state ~= Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
 	if name == "HorseJump" then wantJump = true
+	elseif name == "HorseCharge" then wantDash = true
 	elseif name == "HorseDismount" then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if hum then hum.Sit = false hum.Jump = true end
+		if hum then hum.Sit = false hum.Jump = true end -- the landing is set up by the Seated handler at the end
+
 	end
 	return Enum.ContextActionResult.Sink
 end
@@ -74,9 +77,11 @@ local function setMounted(on)
 	if on then
 		ContextActionService:BindActionAtPriority("HorseJump", onRideKey, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 		ContextActionService:BindActionAtPriority("HorseDismount", onRideKey, false, 3000, Enum.KeyCode.X, Enum.KeyCode.ButtonB)
+		ContextActionService:BindActionAtPriority("HorseCharge", onRideKey, false, 3000, Enum.KeyCode.F, Enum.KeyCode.ButtonR3)
 	else
 		ContextActionService:UnbindAction("HorseJump")
 		ContextActionService:UnbindAction("HorseDismount")
+		ContextActionService:UnbindAction("HorseCharge")
 	end
 end
 
@@ -116,12 +121,10 @@ local fovSet, fovBase = nil, nil
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
-	if input.KeyCode == Enum.KeyCode.G then
+	if input.KeyCode == Enum.KeyCode.N then -- [ElysiumControls] G is the Mend spell
 		remote:FireServer("Summon")
 	elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.ButtonL3 then
 		galloping = not galloping
-	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR3 then
-		wantDash = true
 	end
 end)
 
@@ -426,3 +429,82 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
+
+---------------------------------------------------------------------------
+-- [ElysiumBugfix] getting off: the rider used to keep the horse's full speed and the jump,
+-- inside the horse's own body, and was flung about at a gallop. Now they land on the clear side
+-- of the horse with a share of its speed, the horse does not collide with them for a moment,
+-- and the riderless horse slows down.
+---------------------------------------------------------------------------
+local DISMOUNT = {
+	carry = 0.3, -- share of the horse's speed the rider keeps
+	maxCarry = 16, -- studs per second at most (a running step)
+	hop = 9, -- small upward step off the saddle, studs per second
+	side = 3.4, -- studs from the horse's centre line to where the rider lands
+	ghost = 0.6, -- seconds the horse does not collide with its rider
+	horseKeep = 0.35, -- share of its speed the riderless horse keeps
+}
+local dismountParams = RaycastParams.new()
+dismountParams.FilterType = Enum.RaycastFilterType.Exclude
+local function landBeside(char, hum, horse)
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local hroot = horse:FindFirstChild("HumanoidRootPart")
+	if not (root and hroot) then return end
+	dismountParams.FilterDescendantsInstances = { char, horse }
+	local hv = hroot.AssemblyLinearVelocity
+	local flatV = Vector3.new(hv.X, 0, hv.Z)
+	local ghosted = {}
+	for _, p in ipairs(horse:GetDescendants()) do
+		if p:IsA("BasePart") and p.CanCollide then
+			p.CanCollide = false
+			table.insert(ghosted, p)
+		end
+	end
+	task.delay(DISMOUNT.ghost, function()
+		for _, p in ipairs(ghosted) do
+			if p.Parent then p.CanCollide = true end
+		end
+	end)
+	-- the side with room to stand: left first (the near side, as riders do), else right
+	local right = hroot.CFrame.RightVector * Vector3.new(1, 0, 1)
+	right = right.Magnitude > 0.01 and right.Unit or Vector3.xAxis
+	local spot
+	for _, dir in ipairs({ -right, right }) do
+		if not workspace:Raycast(hroot.Position, dir * (DISMOUNT.side + 1), dismountParams) then
+			spot = hroot.Position + dir * DISMOUNT.side
+			break
+		end
+	end
+	spot = spot or (hroot.Position + Vector3.new(0, 3, 0))
+	local floor = workspace:Raycast(spot + Vector3.new(0, 6, 0), Vector3.new(0, -20, 0), dismountParams)
+	local hip = hum.HipHeight + root.Size.Y / 2
+	if floor then spot = Vector3.new(spot.X, floor.Position.Y + hip + 0.2, spot.Z) end
+	local face = flatV.Magnitude > 1 and flatV.Unit or flat(hroot.CFrame.LookVector)
+	root.CFrame = CFrame.lookAt(spot, spot + face)
+	local carry = flatV.Magnitude > 0.1 and flatV.Unit * math.min(flatV.Magnitude * DISMOUNT.carry, DISMOUNT.maxCarry) or Vector3.zero
+	root.AssemblyLinearVelocity = carry + Vector3.new(0, DISMOUNT.hop, 0)
+	root.AssemblyAngularVelocity = Vector3.zero
+	-- the horse coasts to a stop instead of running on at a gallop
+	hroot.AssemblyLinearVelocity = Vector3.new(hv.X * DISMOUNT.horseKeep, hv.Y, hv.Z * DISMOUNT.horseKeep)
+	local hh = horse:FindFirstChildOfClass("Humanoid")
+	if hh then hh:Move(Vector3.zero) end
+end
+local function watchSeat(char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if not hum then return end
+	local horse = nil
+	hum.Seated:Connect(function(active, seat)
+		if active then
+			horse = seat and seat:GetAttribute("MountSeat") and seat.Parent or nil
+			return
+		end
+		local was = horse
+		horse = nil
+		if not (was and was.Parent) or hum.Health <= 0 then return end
+		-- after the jump that broke the seat weld has been applied, so it cannot add to the landing
+		RunService.Heartbeat:Wait()
+		pcall(landBeside, char, hum, was)
+	end)
+end
+player.CharacterAdded:Connect(watchSeat)
+if player.Character then task.spawn(watchSeat, player.Character) end

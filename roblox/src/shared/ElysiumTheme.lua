@@ -360,6 +360,12 @@ function UI.worldLabel(label: TextLabel, kind: string?): TextLabel
 		halo.Thickness = 1
 		halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 		halo.Parent = label
+		-- [ElysiumBugfix] a stroke does not fade with its text: without this the outline of a
+		-- faded label stays on screen (the city titles that never went away)
+		halo.Transparency = label.TextTransparency
+		label:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+			halo.Transparency = label.TextTransparency
+		end)
 	end
 	return label
 end

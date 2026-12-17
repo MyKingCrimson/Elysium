@@ -199,12 +199,18 @@ end
 
 -- The 1px halo round text drawn straight on the world (no plate behind it).
 function UI.halo(label)
-	return UI.new("UIStroke", {
+	local stroke = UI.new("UIStroke", {
 		Color = UI.Color.WorldHalo,
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		Transparency = label.TextTransparency,
 		Parent = label,
 	})
+	-- [ElysiumBugfix] the outline fades with its text (a stroke ignores TextTransparency)
+	label:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		stroke.Transparency = label.TextTransparency
+	end)
+	return stroke
 end
 
 -- A wash: the accent at a tenth, as the ground of a hover or selected row.
@@ -1210,6 +1216,14 @@ function UI.itemModel(def)
 end
 function buildItemModel(def)
 	local RS = game:GetService("ReplicatedStorage")
+	-- [ItemModels] the sculpted mesh first; the drawn shapes below remain the fallback
+	local meshModule = RS:FindFirstChild("ItemModels")
+	local okMesh, mesh = pcall(function() return meshModule and require(meshModule).build(def) end)
+	if okMesh and mesh then
+		local held = def.kind == "weapon" or def.model
+		mesh:PivotTo(held and (ANG(0, 0, rad(-45)) * ANG(0, rad(def.iconYaw or 70), 0)) or ANG(rad(12), rad(28), 0))
+		return mesh
+	end
 	local weapons = RS:FindFirstChild("Weapons")
 	local source = def.model and weapons and weapons:FindFirstChild(def.model)
 	if source then
