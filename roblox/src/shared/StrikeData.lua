@@ -21,8 +21,8 @@ local StrikeData = {
 		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
 		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
 		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
-		InkBody = 0, -- [ink_body.png]
-		InkRim = 0, -- [ink_rim.png]
+		InkBody = 108771891169122, -- [ink_body.png]
+		InkRim = 137577353729268, -- [ink_rim.png]
 	},
 
 	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the

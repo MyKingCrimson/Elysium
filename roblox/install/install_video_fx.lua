@@ -34,13 +34,28 @@ local StrikeData = {
 		Dust = 102767354141270, -- [dust_puff.png]
 		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
 		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
+		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
+		InkBody = 108771891169122, -- [ink_body.png]
+		InkRim = 137577353729268, -- [ink_rim.png]
+	},
+
+	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the
+	-- attributes named in Attributes (a Color3 on the character model: a skill, a curse, a faction can set them).
+	-- Order: character attribute, then FxColor (rim only), then the weapon's entry, then the defaults.
+	Colors = {
+		Body = Theme.Color.Bg, -- the dark body of the stroke and crescent
+		Rim = Theme.Color.Ink, -- the light edge, and the starburst, core frame, sparks, thrust ring and speed lines
+		Weapons = {
+			-- example: Katana = { Body = Theme.Color.Bg, Rim = Theme.Color.Gold },
+		},
+		Attributes = { Body = "StrikeBody", Rim = "StrikeRim" },
 	},
 
 	-- The weapon's own swing trail (made by the combat client on every swing) is restyled into the ink stroke,
 	-- so the stroke is drawn exactly where each blade travels. Only when Assets.InkTrail is set.
 	Trail = {
 		LifeScale = 1.6, -- the stroke lingers this much longer than the combat client's trail
-		KeepTint = 0.35, -- share of the combat client's colour kept (a heavy's alarm tint stays readable); FxColor wins
+		KeepTint = 0.35, -- share of the combat client's colour mixed into the rim (a heavy's alarm tint stays readable), unless a colour is set
 		LightEmission = 0, -- two-value ink: no glow
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
@@ -66,6 +81,10 @@ local StrikeData = {
 		ThrustLength = 1.3, -- thrust gust length as a share of the blade's straight travel
 		Pool = 12,
 		Material = Enum.Material.SmoothPlastic,
+		-- colourable crescents: SurfaceAppearance templates in the same folder (ColorMap = the masks, AlphaMode Transparency),
+		-- cloned onto a body copy and a rim copy of the mesh and tinted by Colors; without them the mesh's own TextureID is used
+		Looks = { Body = "InkBodyLook", Rim = "InkRimLook", Thrust = "ThrustLook" },
+		RimLift = 0.03, -- studs the rim copy sits toward the camera, so it always draws over the body
 		-- each mesh at unit radius (unit length for the thrust), in Roblox axes: size and the box centre's
 		-- offset from the arc's centre; from out/mesh_bounds.json
 		Shapes = {
@@ -110,19 +129,19 @@ local StrikeData = {
 		Reach = 1.1, -- studs from the hit limb's centre toward the blade tip
 		Remember = 0.35, -- seconds a finished swing still counts as the one that landed
 		Layers = {
-			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
-			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
-			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
+			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
+			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.22, 0.28 }, Speed = { 2, 4 }, Spread = 25, Size = { 1.2, 1.8 }, Heavy = 1.4, Alpha = { 0, 0.15 }, Count = { [0] = 0, 1, 1, 2 }, Color = Theme.Color.Blood, ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
-			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
 		-- the body that was hit flashes wine for an instant (Highlight; the engine allows 31 at once)
 		Flash = { Color = Theme.Color.WineSoft, Alpha = 0.6, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
 		-- heavies and finishers: ink speed lines shoot along the ground under the striker
-		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Color = Theme.Color.Ink },
+		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Tint = "Rim", Color = Theme.Color.Ink },
 	},
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.
@@ -195,15 +214,16 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
-local ASSETS, TRAIL, CRES, CONTACT = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact
+local ASSETS, TRAIL, CRES, CONTACT, COLORS = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors
 local UP = Vector3.yAxis
 local TAU = math.pi * 2
 
 local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours }
 type Swing = { tip: Vector3, dir: Vector3?, thrust: boolean, at: number }
+type Colours = { body: Color3, rim: Color3 }
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
 
 local player = Players.LocalPlayer
@@ -307,6 +327,26 @@ end, 12)
 local function assetId(id: any): string?
 	if type(id) == "number" and id > 0 then return "rbxassetid://" .. tostring(id) end
 	return nil
+end
+
+local function colourAttr(body: Model?, name: string): Color3?
+	local value = body and body:GetAttribute(name)
+	return if typeof(value) == "Color3" then value else nil
+end
+
+-- The strike colours of a body: its own attributes, then FxColor (rim), then its weapon's entry, then the defaults.
+-- combatTint is the combat client's swing colour (a heavy's alarm), mixed into a default rim only.
+local function coloursOf(body: Model?, combatTint: Color3?): Colours
+	local weapon = body and body:GetAttribute("Weapon")
+	local own = if type(weapon) == "string" then COLORS.Weapons[weapon] else nil
+	local rim = colourAttr(body, COLORS.Attributes.Rim) or colourAttr(body, "FxColor") or (own and own.Rim)
+	if not rim then
+		rim = if combatTint then COLORS.Rim:Lerp(combatTint, TRAIL.KeepTint) else COLORS.Rim
+	end
+	return {
+		body = colourAttr(body, COLORS.Attributes.Body) or (own and own.Body) or COLORS.Body,
+		rim = rim :: Color3,
+	}
 end
 
 local function take(pool: any, colour: Color3, material: Enum.Material, transparency: number): Part
@@ -429,38 +469,96 @@ end
 
 -- The weapon's own trail becomes the ink stroke: it is drawn wherever the blade goes, on every weapon and move.
 -- Called after the combat client has set the swing's colour, lifetime and transparency.
-local function restyle(trail: Trail, body: Model?)
-	local texture = assetId(ASSETS.InkTrail)
-	if not texture then return end
-	local fx = body and body:GetAttribute("FxColor")
-	local tint = trail.Color.Keypoints[1].Value
+-- The rim layer of a split stroke: a second trail on the same attachments, made once per weapon part.
+local function rimTrailOf(trail: Trail): Trail
+	local parent = trail.Parent :: Instance
+	local rim = parent:FindFirstChild("SwingTrailRim")
+	if rim and rim:IsA("Trail") then return rim end
+	local made = Instance.new("Trail")
+	made.Name = "SwingTrailRim"
+	made.Attachment0, made.Attachment1 = trail.Attachment0, trail.Attachment1
+	made.MinLength = 0
+	made.LightInfluence = 0
+	made.FaceCamera = false
+	made.Enabled = false
+	made.Parent = parent
+	return made
+end
+
+local function inkLayer(trail: Trail, texture: string, colour: Color3, life: number)
 	trail.Texture = texture
 	trail.TextureMode = Enum.TextureMode.Stretch
 	trail.TextureLength = 1
 	trail.LightEmission = TRAIL.LightEmission
-	trail.Color = ColorSequence.new(if typeof(fx) == "Color3" then fx else Color3.new(1, 1, 1):Lerp(tint, TRAIL.KeepTint))
-	trail.Lifetime *= TRAIL.LifeScale
+	trail.Color = ColorSequence.new(colour)
+	trail.Lifetime = life
 	trail.Transparency = TRAIL.Transparency
 	trail.WidthScale = TRAIL.WidthScale
 end
 
-local function takeMesh(name: string): MeshPart?
+-- The weapon's own trail becomes the ink stroke. Split masks: the trail draws the body and a twin draws the rim,
+-- each in its own colour; else the baked two-value stroke, tinted by the rim colour.
+local function restyle(trail: Trail, colours: Colours)
+	local life = trail.Lifetime * TRAIL.LifeScale
+	local body, rim = assetId(ASSETS.InkBody), assetId(ASSETS.InkRim)
+	if body and rim then
+		inkLayer(trail, body, colours.body, life)
+		local twin = rimTrailOf(trail)
+		inkLayer(twin, rim, colours.rim, life)
+		twin.Enabled = true
+		return
+	end
+	local baked = assetId(ASSETS.InkTrail)
+	if baked then inkLayer(trail, baked, Color3.new(1, 1, 1):Lerp(colours.rim, TRAIL.KeepTint), life) end
+end
+
+-- A SurfaceAppearance template that can be tinted (its Color property), or nil.
+local tintable: boolean? = nil
+local function lookOf(name: string?): SurfaceAppearance?
+	local templates = ReplicatedStorage:FindFirstChild(CRES.Folder)
+	local look = name and templates and templates:FindFirstChild(name)
+	if not (look and look:IsA("SurfaceAppearance")) then return nil end
+	if tintable == nil then
+		tintable = pcall(function() return (look :: any).Color end)
+	end
+	return if tintable then look else nil
+end
+
+-- A pooled copy of a crescent mesh, wearing the named look (or its own TextureID without one).
+local function takeMesh(name: string, lookName: string?): MeshPart?
 	local templates = ReplicatedStorage:FindFirstChild(CRES.Folder)
 	local template = templates and templates:FindFirstChild(name)
 	if not (template and template:IsA("MeshPart")) then return nil end
-	local pool = meshPools[name]
+	local look = lookOf(lookName)
+	local key = name .. ":" .. (if look then look.Name else "")
+	local pool = meshPools[key]
 	if not pool then
 		pool = ObjectPool.new(function(): Instance
 			local part = (template :: MeshPart):Clone()
 			plain(part)
 			part.Material = CRES.Material
+			if look then
+				part.TextureID = ""
+				look:Clone().Parent = part
+			end
 			return part
 		end, CRES.Pool)
-		meshPools[name] = pool
+		meshPools[key] = pool
 	end
 	local part = pool:take() :: MeshPart
+	part:SetAttribute("StrikePool", key)
 	part.Parent = fxFolder()
 	return part
+end
+
+local function tint(part: MeshPart, colour: Color3)
+	local look = part:FindFirstChildOfClass("SurfaceAppearance")
+	if look then (look :: any).Color = colour end
+end
+
+local function giveMesh(part: MeshPart)
+	local pool = meshPools[part:GetAttribute("StrikePool") :: string]
+	if pool then pool:give(part) else part:Destroy() end
 end
 
 -- The point the blade turned about: closest to every sampled blade line (base -> tip), by least squares.
@@ -516,7 +614,7 @@ local function fitArc(points: { Vector3 }, roots: { Vector3 }): (Vector3?, Vecto
 end
 
 -- The crescent mesh laid on the real arc (head where the blade ended), then flown on. False when no template.
-local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: number, thrust: boolean, heading: Vector3): boolean
+local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: number, thrust: boolean, heading: Vector3, colours: Colours): boolean
 	local name = if thrust then "SlashThrust" elseif strength >= CRES.HeavyFrom then "SlashHeavy" else "SlashLight"
 	local shape = CRES.Shapes[name]
 	local frameAt: (spread: number, shift: Vector3) -> (CFrame, Vector3)
@@ -540,17 +638,36 @@ local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: n
 			return CFrame.new(centre + shift) * turn * CFrame.new(shape.Centre * R), shape.Size * R
 		end
 	end
-	local part = takeMesh(name)
-	if not part then return false end
+	-- split looks: a body copy and a rim copy drawn over it, each in its own colour; else one baked copy
+	local parts: { MeshPart } = {}
+	local first = takeMesh(name, if thrust then CRES.Looks.Thrust else CRES.Looks.Body)
+	if not first then return false end
+	table.insert(parts, first)
+	if first:FindFirstChildOfClass("SurfaceAppearance") then
+		tint(first, if thrust then colours.rim else colours.body)
+		if not thrust then
+			local rim = takeMesh(name, CRES.Looks.Rim)
+			if rim and rim:FindFirstChildOfClass("SurfaceAppearance") then
+				tint(rim, colours.rim)
+				table.insert(parts, rim)
+			elseif rim then
+				giveMesh(rim)
+			end
+		end
+	end
 	local travel = lerp(WIND.Travel[1], WIND.Travel[2], strength)
 	local grow = lerp(WIND.Grow[1], WIND.Grow[2], strength)
 	local seconds = lerp(WIND.Seconds[1], WIND.Seconds[2], strength)
 	local alpha = lerp(CRES.Alpha[1], CRES.Alpha[2], strength)
 	local function place(u: number)
 		local frame, size = frameAt(1 + (grow - 1) * u, heading * travel * (1 - (1 - u) * (1 - u)))
-		part.Size = size
-		part.CFrame = frame
-		part.Transparency = alpha + (1 - alpha) * u ^ 1.2
+		local camera = workspace.CurrentCamera
+		local toward = if camera then (camera.CFrame.Position - frame.Position).Unit * CRES.RimLift else Vector3.zero
+		for i, part in parts do
+			part.Size = size
+			part.CFrame = if i == 1 then frame else frame + toward
+			part.Transparency = alpha + (1 - alpha) * u ^ 1.2
+		end
 	end
 	place(0)
 	windAlive += 1
@@ -563,7 +680,7 @@ local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: n
 			return true
 		end,
 		done = function()
-			meshPools[name]:give(part)
+			for _, part in parts do giveMesh(part) end
 			windAlive -= 1
 		end,
 	})
@@ -586,7 +703,7 @@ local function emitWind(s: Sampling)
 	local heading = if root then root.CFrame.LookVector else (points[#points] - points[1]).Unit
 	if thrust then heading = (points[#points] - points[1]).Unit end
 	local field = grassSystem()
-	if emitCrescent(points, roots, strength, thrust, heading) then
+	if emitCrescent(points, roots, strength, thrust, heading, s.colours) then
 		if field and field.sweep then
 			local width = lerp(WIND.Width[1], WIND.Width[2], strength)
 			local seconds = lerp(WIND.Seconds[1], WIND.Seconds[2], strength)
@@ -676,10 +793,11 @@ local function beginSwing(trail: Trail)
 	if not trail.Enabled or sampling[trail] or not trail.Parent then return end
 	local life = trail.Lifetime -- the combat client's, before restyle lengthens it: it says how strong the move is
 	local body = bodyOf(trail)
-	restyle(trail, body)
+	local colours = coloursOf(body, trail.Color.Keypoints[1].Value)
+	restyle(trail, colours)
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
-	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life }
+	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours }
 end
 
 local function onTrailEnabled(trail: Trail)
@@ -687,6 +805,8 @@ local function onTrailEnabled(trail: Trail)
 		-- deferred: a new trail is born enabled, and its colour and lifetime are set just after
 		task.defer(beginSwing, trail)
 	else
+		local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
+		if twin and twin:IsA("Trail") then twin.Enabled = false end
 		local s = sampling[trail]
 		if not s then return end
 		if s.body then
@@ -1062,7 +1182,7 @@ local function flash(target: Model)
 end
 
 -- Heavies: ink speed lines shoot along the ground under the striker.
-local function speedLines(attacker: Model, strength: number)
+local function speedLines(attacker: Model, strength: number, colour: Color3)
 	local L = CONTACT.Lines
 	local count = L.Count[level()] or 0
 	local root = attacker:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -1073,7 +1193,7 @@ local function speedLines(attacker: Model, strength: number)
 	flat = flat.Unit
 	local side = flat:Cross(UP)
 	for _ = 1, count do
-		local part = take(blockPool, L.Color, Enum.Material.SmoothPlastic, 0)
+		local part = take(blockPool, if L.Tint == "Rim" then colour else L.Color, Enum.Material.SmoothPlastic, 0)
 		part.Size = Vector3.new(pick(L.Width), L.Thick, pick(L.Length))
 		local base = ground.Position + UP * L.Lift + side * ((math.random() * 2 - 1) * L.Side) + flat * pick(L.Start)
 		local t0 = os.clock()
@@ -1099,6 +1219,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 	if not host then return end
 	local q = level()
 	local swing = swingOf(attacker)
+	local colours = coloursOf(attacker)
 	local from = attacker and attacker:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local line = if from then (host.Position - from.Position) else host.CFrame.LookVector
 	local blow = if swing and swing.dir then swing.dir elseif line.Magnitude > 1e-3 then line.Unit else UP
@@ -1127,6 +1248,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			and (not spec.Thrust or thrust)
 			and (not spec.Finisher or finisher)
 		local e = if wanted then emitterFor(slot, layer, spec) else nil
+		if e and spec.Tint == "Rim" then e.Color = ColorSequence.new(colours.rim) end
 		if e then
 			local k = lerp(1, spec.Heavy, strength)
 			e.Size = NumberSequence.new(spec.Size[1] * k, spec.Size[2] * k)
@@ -1134,7 +1256,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 		end
 	end
 	flash(target)
-	if attacker then speedLines(attacker, strength) end
+	if attacker then speedLines(attacker, strength, colours.rim) end
 end
 
 -- A body thrown by a hit: the first wall it meets cracks; a knockdown also cracks the floor it lands on.
