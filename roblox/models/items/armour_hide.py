@@ -471,7 +471,24 @@ def hunt_helm(pelt):
     ts = [-130 + 260 * k / 16 for k in range(17)]  # a crescent badge standing on the crown above the band, horns up and tilted, thick in the middle and pointed at the horns, so it reads from the front (critic v3; flat on the brim it vanished in Studio)
     parts.append(forge.sweep("SoftBrimMoon", c["fur"], chamf(0.3), [(0.08 + 0.12 * math.sin(math.radians(t + 25)), -(R + 0.05), 0.46 - 0.12 * math.cos(math.radians(t + 25))) for t in ts],
                              [(0.01, max(0.005, 0.036 * math.cos(math.radians(t * 90 / 130)))) for t in ts], side=(0, 1, 0)))
-    return parts + [dome(f"BandPhase{i}", "Cloth#C8D0DC", (math.sin(math.radians(a)) * (R + 0.04), -math.cos(math.radians(a)) * (R + 0.04), 0.24), 0.035, a, 0.01, 8) for i, a in enumerate((-40, -20, 0, 20, 40))]
+    for v in parts[1].data.vertices:  # the brim dips at the front and back, like a felt hat (critic touch)
+        reach = max(0.0, math.hypot(v.co.x, v.co.y) - R) / 0.5
+        v.co.z -= 0.07 * reach * (v.co.y / max(math.hypot(v.co.x, v.co.y), 1e-6)) ** 2
+    return parts + band_phases()
+
+
+def band_phases():
+    """Five studs round the hat band running new moon to full moon (critic touch): a dark disc each, with a pale
+    disc growing on it from its edge, nothing on the new moon, the whole face on the full moon."""
+    out = []
+    for k, a in enumerate((-40, -20, 0, 20, 40)):
+        s, cos = math.sin(math.radians(a)), math.cos(math.radians(a))
+        at = lambda r, d=0.0: (s * r + cos * d, -cos * r + s * d, 0.24)  # noqa: E731  (d slides along the band)
+        out.append(dome(f"BandPhase{k}", "Cloth#2A3040", at(R + 0.04), 0.036, a, 0.01, 10))
+        lit = (0, 0.014, 0.022, 0.03, 0.036)[k]
+        if lit:
+            out.append(dome(f"BandLit{k}", "Cloth#C8D0DC", at(R + 0.046, 0.036 - lit), lit, a, 0.008, 10))
+    return out
 
 
 # the coat's skirt is real cloth, split at the back and sides (ClothData SplitSkirt*), tinted like the coat; a literal so make_armour_items.py reads it as data
