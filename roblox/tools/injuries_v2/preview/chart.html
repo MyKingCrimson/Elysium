@@ -1,0 +1,153 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const P = new URLSearchParams(location.search);
+const SKIN = Number(P.get('skin') || 0xb07c5c), NIGHT = P.get('mode') === 'night', SHOT = P.get('shot') || 'close', FLAT = P.get('flat') === '1';
+const W = 640, H = 640;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = NIGHT ? 0.8 : 1.0;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = NIGHT ? 0.12 : 0.35;
+scene.background = new THREE.Color(NIGHT ? 0x161922 : 0x8f8a80);
+scene.fog = new THREE.Fog(scene.background, 14, 40);
+scene.add(new THREE.HemisphereLight(NIGHT ? 0x4a5a7a : 0xe8e0d0, NIGHT ? 0x101010 : 0x3a342c, NIGHT ? 0.5 : 0.9));
+const key = new THREE.DirectionalLight(NIGHT ? 0x9ab0d8 : 0xffe0c0, NIGHT ? 1.6 : 3.0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = key.shadow.camera.bottom = -6; key.shadow.camera.right = key.shadow.camera.top = 6; key.shadow.bias = -0.0005; scene.add(key); scene.add(key.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: NIGHT ? 0x23262c : 0x5e574c, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const L = new THREE.TextureLoader();
+const cache = {};
+const tex = (f, srgb) => { if (!cache[f]) { const t = L.load(f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache[f] = t; } return cache[f]; };
+const g = new THREE.Group(); scene.add(g);
+const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.72 });
+const cloth = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: 0.95 });
+const box = (s, p, m, round) => { const mesh = new THREE.Mesh(round ? new RoundedBoxGeometry(...s, 4, 0.28) : new RoundedBoxGeometry(...s, 2, 0.04), m); mesh.position.set(...p); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
+box([1.2, 1.2, 1.2], [0, 4.55, 0], skinMat, true);
+box([2, 1.4, 1], [0, 3.25, 0], skinMat); box([2, 0.6, 1], [0, 2.25, 0], cloth);
+box([1, 2, 1], [-1.5, 2.95, 0], skinMat); box([1, 2, 1], [1.5, 2.95, 0], skinMat);
+box([1, 1.95, 1], [-0.5, 0.98, 0], skinMat); box([1, 1.95, 1], [0.5, 0.98, 0], skinMat); box([2.04, 0.5, 1.04], [0, 1.75, 0], cloth);
+const fc = document.createElement('canvas'); fc.width = fc.height = 256; const c2 = fc.getContext('2d');
+c2.fillStyle = '#2a1c16'; for (const s of [-1, 1]) { c2.beginPath(); c2.ellipse(128 + s * 48, 108, 11, 9, 0, 0, 7); c2.fill(); c2.fillRect(128 + s * 48 - 22, 80, 44, 5); }
+const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshStandardMaterial({ map: ft, transparent: true, roughness: 0.7 })); face.position.set(0, 4.55, 0.603); face.renderOrder = -1; g.add(face);
+const lum = (0.299 * ((SKIN >> 16) & 255) + 0.587 * ((SKIN >> 8) & 255) + 0.114 * (SKIN & 255)) / 255;
+const DARK = lum < 0.5 ? new THREE.Color(0x96807c) : new THREE.Color(1, 1, 1);
+function card(name, w, pos, turn, layer = 0, faceZ = 0.5) {
+  const m = new THREE.MeshStandardMaterial({ map: tex(`../pbr/${name}.png`, true), normalMap: FLAT ? null : tex(`../pbr/${name}_n.png`), roughnessMap: FLAT ? null : tex(`../pbr/${name}_r.png`), roughness: FLAT ? 0.72 : 1,
+    normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -1 - layer, polygonOffsetUnits: -4 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m); q.position.set(pos[0], pos[1], faceZ + 0.022 * (1 + layer)); q.rotation.z = turn * Math.PI / 180; q.receiveShadow = true; q.renderOrder = 1 + layer; g.add(q); return q;
+}
+
+const AREA = P.get('area'), CAUSE = P.get('cause'), LEVEL = Number(P.get('level'));
+// anchor = where the hit lands on each area (front face), camera framing per area
+const A = {
+  Head:  { at: [0.12, 4.93, 0.6], look: [0.0, 4.7, 0], cam: [1.1, 5.0, 4.6], fov: 17 },
+  Eyes:  { at: [-0.225, 4.64, 0.6], look: [-0.12, 4.66, 0], cam: [0.9, 4.9, 4.6], fov: 15 },
+  Torso: { at: [-0.35, 3.3, 0.5], look: [-0.15, 3.25, 0], cam: [1.4, 3.6, 6.2], fov: 19 },
+  Core:  { at: [0.3, 2.78, 0.5], look: [0.15, 2.8, 0], cam: [1.6, 3.2, 6.2], fov: 19 },
+  Arms:  { at: [1.5, 3.05, 0.5], look: [1.5, 3.0, 0], cam: [2.8, 3.5, 5.8], fov: 20 },
+  Legs:  { at: [0.5, 1.0, 0.5], look: [0.5, 1.0, 0], cam: [1.8, 1.6, 5.8], fov: 20 },
+};
+// [drawing, width, dx, dy, turn, drip length (0 = none)]
+const R = {
+  Head: {
+    cut:    [[['Nick1_Fresh', 0.55, 0, 0, -12, 0]], [['Lac2_Fresh', 0.5, 0, 0, -10, 0.3]], [['Skull1_Fresh', 0.62, 0, 0, -8, 0.3]]],
+    pierce: [[['Slit1_Fresh', 0.18, 0, 0, 30, 0]], [['Slit1_Fresh', 0.34, 0, 0, 30, 0.25]], [['Skull2_Fresh', 0.62, 0, 0, 30, 0.3]]],
+    blunt:  [[['Egg1_Fresh', 0.5, 0, 0, 0, 0]], [['Egg1_Fresh', 0.5, 0, 0, 0, 0], ['Split1_Fresh', 0.4, 0, 0, -6, 0.25]], [['Skull3_Fresh', 0.66, 0, 0, 0, 0.25]]],
+  },
+  Eyes: {
+    cut:    [[['Nick1_Fresh', 0.5, 0, 0.15, -8, 0]], [['BlackEye1_Fresh', 0.48, 0, 0, 0, 0], ['Lac2_Fresh', 0.3, 0, 0.15, -8, 0.2]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
+    pierce: [[['Slit1_Fresh', 0.14, 0.05, 0.16, 20, 0]], [['BlackEye1_Fresh', 0.48, 0, 0, 0, 0], ['Slit1_Fresh', 0.22, 0.05, 0.16, 20, 0.2]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
+    blunt:  [[['BlackEye1_Fresh', 0.48, 0, 0, 0, 0]], [['BlackEye2_Fresh', 0.5, 0, 0, 0, 0], ['Split1_Fresh', 0.24, 0, 0.17, 0, 0.15]], [['Swollen1_Fresh', 0.55, 0, 0.02, 0, 0]]],
+  },
+  Torso: {
+    cut:    [[['Nick1_Fresh', 0.6, 0, 0, 24, 0]], [['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.45]], [['Ribs2_Fresh', 0.95, 0, -0.1, 8, 0], ['Lac1_Fresh', 0.95, 0.15, 0, 24, 0.5]]],
+    pierce: [[['Slit1_Fresh', 0.22, 0, 0, 10, 0]], [['Slit1_Fresh', 0.42, 0, 0, 10, 0.4]], [['Ribs2_Fresh', 0.95, 0, -0.1, 8, 0], ['Slit1_Fresh', 0.42, 0, 0, 10, 0.45]]],
+    blunt:  [[['Ribs1_Fresh', 0.9, 0, -0.05, 8, 0]], [['Ribs1_Fresh', 0.9, 0, -0.05, 8, 0], ['Graze1_Fresh', 0.6, 0.05, 0.05, 20, 0]], [['Ribs2_Fresh', 1.0, 0, -0.05, 8, 0]]],
+  },
+  Core: {
+    cut:    [[['Nick1_Fresh', 0.6, 0, 0, -16, 0]], [['Lac1_Fresh', 0.95, 0, 0, -16, 0.4]], [['Flank1_Fresh', 1.1, 0, -0.02, -6, 0], ['Lac1_Fresh', 0.95, 0, 0, -16, 0.45]]],
+    pierce: [[['Slit1_Fresh', 0.22, 0, 0, 0, 0]], [['Slit1_Fresh', 0.42, 0, 0, 0, 0.35]], [['Flank1_Fresh', 1.1, 0, -0.02, -6, 0], ['Slit1_Fresh', 0.42, 0, 0, 0, 0.4]]],
+    blunt:  [[['Bruise1_Fresh', 0.6, 0, 0, 0, 0]], [['Flank1_Fresh', 1.0, 0, 0, -6, 0]], [['Flank1_Fresh', 1.15, 0, 0, -6, 0], ['Bruise2_Fresh', 0.6, -0.15, 0.05, 0, 0]]],
+  },
+  Arms: {
+    cut:    [[['Nick1_Fresh', 0.62, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
+    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open2', 0.9, 0, 0, 90, 0.4]]],
+    blunt:  [[['Bruise1_Fresh', 0.55, 0, 0, 0, 0], ['Graze1_Fresh', 0.6, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
+  },
+  Legs: {
+    cut:    [[['Nick1_Fresh', 0.62, 0, 0, 70, 0]], [['Lac1_Fresh', 0.85, 0, 0, 78, 0.35]], [['Open1', 0.85, 0, 0, 90, 0.4]]],
+    pierce: [[['Slit1_Fresh', 0.2, 0, 0, 80, 0]], [['Slit2_Fresh', 0.4, 0, 0, 80, 0.3]], [['Open2', 0.9, 0, 0, 90, 0.4]]],
+    blunt:  [[['Bruise2_Fresh', 0.55, 0, 0, 0, 0], ['Graze2_Fresh', 0.6, 0, 0.05, 80, 0]], [['Split1_Fresh', 0.5, 0, 0, 80, 0.3]], [['Closed1', 0.95, 0, 0, 90, 0]]],
+  },
+};
+function dripCard(name, x, topY, width, length, z) {
+  const geo = new THREE.PlaneGeometry(width, 1); geo.translate(0, -0.5, 0);
+  const share = 0.75;
+  const mk = (f, srgb) => { const t = tex(f, srgb).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, share); t.offset.set(0, 1 - share); return t; };
+  const m = new THREE.MeshStandardMaterial({ map: mk(`../pbr/${name}.png`, true), normalMap: mk(`../pbr/${name}_n.png`), roughnessMap: mk(`../pbr/${name}_r.png`), roughness: 1,
+    normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const q = new THREE.Mesh(geo, m); q.position.set(x, topY, z + 0.09); q.scale.y = length * share; q.renderOrder = 5; g.add(q);
+}
+const CLIP = P.get('clip') === '1';
+const a = A[AREA];
+const dripsLive = [];
+if (CLIP) {
+  // hit lands, the cut opens, blood runs, Mend seals it (stitches), then it heals to a faint line
+  const at = [a.at[0] + 0.15, a.at[1]], w = 0.95, turn = 24;
+  const fresh = card('Lac1_Fresh', w, at, turn, 1, a.at[2]);
+  const closing = card('Lac1_Closing', w, at, turn, 2, a.at[2]);
+  const healed = card('Lac1_Healed', w, at, turn, 3, a.at[2]);
+  for (const q of [closing, healed]) q.material.opacity = 0;
+  const lip = at[1] - 0.04;
+  for (const [n, x, ww, len, st, gr] of [['Drip1', at[0] - 0.1, 0.4, 0.5, 0.45, 2.4], ['Drip3', at[0] + 0.13, 0.3, 0.32, 0.8, 2.0]]) {
+    const geo = new THREE.PlaneGeometry(ww, 1); geo.translate(0, -0.5, 0);
+    const mk = (f, srgb) => { const t = tex(f, srgb).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+    const m = new THREE.MeshStandardMaterial({ map: mk(`../pbr/${n}.png`, true), normalMap: mk(`../pbr/${n}_n.png`), roughnessMap: mk(`../pbr/${n}_r.png`), roughness: 1,
+      normalScale: new THREE.Vector2(1.6, 1.6), transparent: true, depthWrite: false, color: DARK.clone(), polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -4 });
+    const q = new THREE.Mesh(geo, m); q.position.set(x, lip + (x - at[0]) * Math.tan(turn * Math.PI / 180), a.at[2] + 0.11); q.renderOrder = 6; g.add(q);
+    dripsLive.push({ q, m, len, st, gr });
+  }
+  // Mend: a verdigris ring pulse on the skin before the stitches
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 48), new THREE.MeshBasicMaterial({ color: 0x7FB09A, transparent: true, opacity: 0, depthWrite: false }));
+  ring.position.set(at[0], at[1], a.at[2] + 0.13); ring.renderOrder = 9; g.add(ring);
+  const cl = (v) => Math.min(1, Math.max(0, v)), ease = (u) => 1 - (1 - u) ** 3;
+  window.renderAt = (t) => {
+    const open = ease(cl((t - 0.25) / 0.2));
+    fresh.scale.set(Math.max(open, 0.001), 0.6 + 0.4 * open, 1); fresh.material.opacity = open > 0 ? 1 - cl((t - 4.0) / 0.5) : 0;
+    closing.material.opacity = cl((t - 4.0) / 0.5) * (1 - cl((t - 6.2) / 0.8));
+    healed.material.opacity = cl((t - 6.2) / 0.8);
+    const pulse = cl((t - 3.7) / 0.15) * (1 - cl((t - 3.85) / 0.25));
+    ring.material.opacity = pulse * 0.9; ring.scale.setScalar(0.8 + 0.6 * cl((t - 3.7) / 0.4));
+    for (const d of dripsLive) {
+      const u = ease(cl((t - d.st) / d.gr)), h = Math.max(u * d.len, 0.001), share = h / d.len;
+      d.q.visible = u > 0.002; d.q.scale.y = h;
+      for (const tx of [d.m.map, d.m.normalMap, d.m.roughnessMap]) { tx.repeat.set(1, share); tx.offset.set(0, 1 - share); }
+      const dry = cl((t - d.st - 0.8) / 3);
+      d.m.color.copy(DARK).multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.55, 0.45, 0.45), dry));
+      d.m.opacity = 1 - cl((t - 4.0) / 0.6);  // Mend clears the running blood as it seals
+    }
+    r.render(scene, cam);
+  };
+} else {
+let n = 0;
+for (const [name, w, dx, dy, turn, drip] of R[AREA][CAUSE][LEVEL]) {
+  card(name, w, [a.at[0] + dx, a.at[1] + dy], turn, n, a.at[2]);
+  if (drip) {
+    // runs leave from the lower lip: two runs of different length
+    const lip = a.at[1] + dy - w * 0.04;
+    dripCard('Drip' + (1 + (n % 3)), a.at[0] + dx - w * 0.1, lip, Math.max(w * 0.42, 0.14), drip, a.at[2]);
+    dripCard('Drip' + (2 + (n % 2)), a.at[0] + dx + w * 0.14, lip + 0.01, Math.max(w * 0.34, 0.11), drip * 0.6, a.at[2]);
+  }
+  n++;
+}
+}
+const cam = new THREE.PerspectiveCamera(a.fov, 1, 0.1, 100);
+cam.position.set(...a.cam); cam.lookAt(...a.look);
+key.position.set(-5, 9, 7); key.target.position.set(0, 3, 0);
+setTimeout(() => { if (CLIP) window.renderAt(0); else r.render(scene, cam); document.title = 'ready'; }, 1200);
+</script></body></html>

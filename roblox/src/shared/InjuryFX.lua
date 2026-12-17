@@ -22,6 +22,9 @@ local CFG = {
 		pierce = { { 1 }, { 4 }, { 4, 1 } },
 		blunt = { { 1 }, { 5 }, { 5 } },
 	},
+	-- Anatomical looks (Dec 17): a region wears SpellData.Fx.Mend.Anatomy[group]["<cause><tier>"], one look that
+	-- covers bare skin, drawn garments and every armour material. false = the numbered Looks above.
+	Anatomy = true,
 	-- regions whose broken state has a look of its own, worn with nothing else
 	OwnBroken = { Head = true, Eyes = true },
 	-- regions that regrow whole when a break heals: their marks just go (SpellFX.regrow covers them)
@@ -37,7 +40,7 @@ type Body = {
 	near: boolean,
 	tiers: { [string]: number },
 	held: { [string]: { () -> () } },
-	looks: { [string]: { number } }, -- what each region wears now, so it closes as what it was
+	looks: { [string]: { number | string } }, -- what each region wears now, so it closes as what it was
 	seed: { [string]: number }, -- sets one injury apart from the next (SpellFX Vary)
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
 	changed: RBXScriptConnection,
@@ -66,9 +69,13 @@ local function tierOf(character: Model, regionId: string): number
 	return TIER[LimbData.condition(hp, broken).id] or 0
 end
 
-local function looksOf(character: Model, regionId: string, tier: number): { number }
-	if tier == 3 and CFG.OwnBroken[regionId] then return { 3 } end
+local function looksOf(character: Model, regionId: string, tier: number): { number | string }
 	local kind = character:GetAttribute("LimbHurt_" .. regionId)
+	if CFG.Anatomy and tier > 0 then
+		local cause = if type(kind) == "string" and (CFG.Looks :: any)[kind] then kind else "cut"
+		return { cause .. tostring(tier) }
+	end
+	if tier == 3 and CFG.OwnBroken[regionId] then return { 3 } end
 	local looks = CFG.Looks :: { [string]: { { number } } }
 	local byKind = looks[if type(kind) == "string" then kind else "cut"] or looks.cut
 	return byKind[tier] or {}

@@ -547,6 +547,15 @@ local function build()
 			{ text = "Break", width = 80, onClick = function() call("Injure", "Break") end },
 			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
 		}, 31)
+		-- [ElysiumWounds] one cause on every region, to check each wound look on skin, cloth and armour
+		for i, cause in ipairs({ { "cut", "Cut" }, { "pierce", "Stab" }, { "blunt", "Blunt" } }) do
+			local by = cause[1]
+			row(tl, "Injure me: " .. string.lower(cause[2]), nil, "EVERY REGION, ONE CAUSE: " .. string.upper(cause[2]) .. " WOUNDS ON SKIN, CLOTH OR ARMOUR", {
+				{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise", by) end },
+				{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound", by) end },
+				{ text = "Break", width = 80, onClick = function() call("Injure", "Break", by) end },
+			}, 33 + i)
+		end
 	end -- [ElysiumMagic] end
 	-- [ElysiumTraverse] test course for pole swing and the grappling hook
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
