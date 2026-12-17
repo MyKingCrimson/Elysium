@@ -197,6 +197,135 @@ def rim_texture(w=1024, h=128):
     a = np.exp(-((v - 0.5) / 0.18) ** 2) * along
     return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
 
+def hard_slash_texture(w=1024, h=256):
+    """Graphic, posterised heavy slash (the Archived-style bar): a razor bright edge, a hard mid band, a pale
+    tail band, with sharp steps between them instead of soft gradients, and dry-brush gaps cut through the tail."""
+    u = np.linspace(0, 1, w)[None, :]; v = np.linspace(0, 1, h)[:, None]
+    head = np.clip((1 - u) / 0.04, 0, 1)
+    edge_w = 0.10 + 0.08 * u          # the bright edge widens towards the head
+    band = np.where(v > 1 - edge_w, 1.0, np.where(v > 0.55 - 0.25 * (1 - u), 0.55, np.where(v > 0.25, 0.22, 0.0)))
+    # the body only exists where the stroke has 'ink': taper from tail to head
+    body = (v > (1 - u) * 0.85)
+    gaps = np.ones((h, w))
+    for y0, th in ((0.35, 0.03), (0.6, 0.02), (0.8, 0.015)):
+        cut = np.abs(v - y0 - (smooth_noise((1, w), 70, int(y0 * 99))[0][None, :] - 0.5) * 0.05) < th
+        gaps = np.where(cut & (u < 0.55), 0.0, gaps)
+    a = band * body * gaps * head * np.clip(u / 0.08, 0, 1)
+    return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
+
+def line_texture(w=1024, h=32):
+    """A razor line with tapered ends (cut lines, echoes, spark streaks)."""
+    u = np.linspace(0, 1, w)[None, :]; v = np.linspace(-1, 1, h)[:, None]
+    a = (np.abs(v) < 0.35) * np.sin(np.pi * u) ** 0.5 + (np.abs(v) < 0.9) * 0.25 * np.sin(np.pi * u)
+    return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
+
+def ring_texture(size=512):
+    """A broken shock ring: a hard thin circle with gaps, for heavy contact."""
+    yy, xx = np.mgrid[0:size, 0:size] / size - 0.5
+    rad = np.hypot(xx, yy) * 2; ang = np.arctan2(yy, xx)
+    ring = (np.abs(rad - 0.85) < 0.04).astype(float) + 0.35 * (np.abs(rad - 0.85) < 0.09)
+    gaps = (np.sin(ang * 5 + 0.7) > -0.55) * (np.sin(ang * 11) > -0.8)
+    return np.dstack([np.ones((size, size, 3)), np.clip(ring * gaps, 0, 1)])
+
+def ink_stroke_texture(w=1024, h=256, seed=31):
+    """The Elysium crescent (VFX master prompt, quality bar Archived): a bold two-value pen stroke on old paper:
+    a Bg-dark body with a thin bright Ink rim on the cutting edge, widest at the leading edge (head, U=1), its
+    inner boundary torn like a brush, breaking into dry-brush strands only at the tail. Colours are baked
+    (Bg #14110F body, Ink #E9E3D9 rim): this is the one texture that keeps its own values."""
+    u = np.linspace(0, 1, w)[None, :] * np.ones((h, 1)); v = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
+    ragged = (fbm((h, w), 40, seed) - 0.5) * 0.18
+    inner = 0.95 - 0.7 * np.clip(u / 0.9, 0, 1) ** 1.3 + ragged * (1 - 0.5 * u)   # body fills more of the width toward the head
+    body = v > inner
+    rim_w = 0.05 + 0.05 * u
+    rim = v > 1 - rim_w
+    # dry-brush: in the tail third, the body is only strands
+    strands = np.zeros((h, w), bool)
+    for y0, th in ((0.9, 0.035), (0.78, 0.03), (0.66, 0.025), (0.55, 0.02)):
+        wob = (fbm((1, w), 90, int(y0 * 77))[0] - 0.5) * 0.04
+        strands |= np.abs(v - y0 - wob[None, :]) < th
+    tail = u < 0.3 + ragged * 0.8
+    body = np.where(tail, body & (strands | rim), body)
+    close = np.clip((1 - u) / 0.035, 0, 1); start = np.clip(u / 0.05, 0, 1)
+    a = body.astype(float) * close * start
+    ink = np.array([233, 227, 217]) / 255; bg = np.array([20, 17, 15]) / 255
+    rgb = np.where(rim[..., None], ink, bg) * np.ones((h, w, 3))
+    return np.dstack([rgb, a])
+
+def fbm(shape, scale, seed, octaves=4):
+    out = np.zeros(shape); amp = 1.0; tot = 0
+    for o in range(octaves):
+        out += smooth_noise(shape, max(2, scale / 2 ** o), seed + o * 13) * amp; tot += amp; amp *= 0.5
+    return out / tot
+
+def wisp_texture(w=1024, h=256):
+    """Smoky wind for heavies and crits: several curling strands with turbulent, torn edges (domain-warped noise),
+    bright and tight at the head, frayed into smoke towards the tail."""
+    u = np.linspace(0, 1, w)[None, :] * np.ones((h, 1)); v = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
+    warp = (fbm((h, w), 60, 21) - 0.5) * (0.06 + 0.22 * (1 - u))
+    vv = v + warp
+    a = np.zeros((h, w))
+    for k, (y0, th, amp) in enumerate(((0.9, 0.05, 1.0), (0.74, 0.04, 0.8), (0.56, 0.05, 0.6), (0.38, 0.06, 0.45), (0.2, 0.07, 0.3))):
+        wob = (fbm((1, w), 120, 40 + k)[0] - 0.5) * 0.06
+        a = np.maximum(a, np.exp(-((vv - y0 - wob[None, :]) / (th * (1 + 1.5 * (1 - u)))) ** 2) * amp)
+    smoke = fbm((h, w), 24, 77)
+    tear = np.clip((smoke - 0.35 * (1 - u) - 0.15) * 3, 0, 1)
+    along = np.clip(u / 0.9, 0, 1) ** 1.1 * np.clip((1 - u) / 0.05, 0, 1)
+    a = np.clip(a * (0.35 + 0.65 * tear) * along * 1.25, 0, 1)
+    return np.dstack([np.ones((h, w, 3)), a])
+
+def starburst_frame(t, size=512, seed=5):
+    """A comic impact star for 2-3 frames at contact: long uneven spikes round a hot core, hatched rays inside.
+    t = 0..1 through its short life: spikes shoot out, then the core empties and it breaks up."""
+    r = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:size, 0:size] / size - 0.5
+    rad = np.hypot(xx, yy) * 2; ang = np.arctan2(yy, xx)
+    n = 8
+    lens = r.uniform(0.55, 1.0, n); offs = r.uniform(0, 2 * np.pi)
+    a_k = (ang - offs) / (2 * np.pi) * n
+    k = np.floor(a_k).astype(int) % n; f = a_k - np.floor(a_k)
+    spike = 1 - np.abs(f - 0.5) * 2           # 1 at a spike's middle
+    reach = (0.35 + 0.65 * t ** 0.5) * lens[k]
+    star = rad < (0.12 + (reach - 0.12) * spike ** 6)
+    hole = rad < 0.5 * max(0, t - 0.45) / 0.55  # the centre empties as it ends
+    hatch = (np.sin(ang * 46) > 0.55) & (rad > 0.3) & (rad < 0.8 * reach.max())
+    a = star.astype(float) * (1 - hole) * (1 - 0.35 * hatch) * (1 - max(0, t - 0.7) / 0.3)
+    core = np.clip(1 - rad / 0.3, 0, 1)        # brighter middle: tinted alarm at the rim, ink in the core
+    rgb = np.dstack([0.75 + 0.25 * core] * 3)
+    return np.dstack([rgb, np.clip(a, 0, 1)])
+
+def spark_leaf(w=96, h=384):
+    """A flame-shaped spark: a long leaf, sharp tip forward, bright spine."""
+    v = np.linspace(0, 1, h)[:, None]; u = np.linspace(-1, 1, w)[None, :]
+    width = np.sin(np.pi * v ** 0.65) * (1 - v) ** 0.3
+    a = np.clip(1 - np.abs(u) / np.maximum(width, 1e-3), 0, 1) ** 0.6
+    spine = np.exp(-(u / 0.15) ** 2) * 0.3
+    return np.dstack([np.ones((h, w, 3)) * 0.85 + spine[..., None] * 0.5, np.clip(a, 0, 1)])
+
+def blood_burst(t, size=512, seed=9):
+    """An ink blood splatter thrown along the blow (+x): a torn blob, streaks and droplets flung outward."""
+    from PIL import Image, ImageDraw, ImageFilter
+    r = np.random.default_rng(seed); S = size * 2; C = S * 0.35
+    img = Image.new('L', (S, S), 0); d = ImageDraw.Draw(img)
+    blob = [(C + math.cos(a) * S * 0.09 * r.uniform(0.6, 1.4) * (1 + 0.6 * max(0, math.cos(a))), S / 2 + math.sin(a) * S * 0.09 * r.uniform(0.6, 1.4)) for a in np.linspace(0, 2 * np.pi, 18)[:-1]]
+    if t < 0.6: d.polygon(blob, fill=int(255 * (1 - t / 0.6 * 0.6)))
+    for i in range(26):
+        a = r.normal(0, 0.6); L = S * r.uniform(0.12, 0.6) * (0.4 + 0.6 * t ** 0.5)
+        x, y = C + math.cos(a) * L, S / 2 + math.sin(a) * L
+        rr = S * r.uniform(0.006, 0.022) * (1 - 0.4 * t)
+        tl = rr * r.uniform(3, 7)
+        bx, by = x - math.cos(a) * tl, y - math.sin(a) * tl
+        nx, ny = -math.sin(a) * rr, math.cos(a) * rr
+        d.polygon([(bx, by), (x + nx, y + ny), (x - nx, y - ny)], fill=255)  # a tear: point behind, round ahead
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=255)
+    img = img.filter(ImageFilter.GaussianBlur(1.2)).point(lambda p: 255 if p > 110 else 0).resize((size, size), Image.LANCZOS)
+    a = np.asarray(img, float) / 255
+    return np.dstack([np.ones((size, size, 3)), a])
+
+def flipbook(frames):
+    """2x2 sheet (Roblox FlipbookLayout Grid2x2), left to right, top to bottom."""
+    top = np.concatenate(frames[:2], axis=1); bot = np.concatenate(frames[2:4], axis=1)
+    return np.concatenate([top, bot], axis=0)
+
 def thrust_texture(w=512, h=256):
     u = np.linspace(0, 1, w)[None, :]; v = np.linspace(0, 1, h)[:, None]
     a = np.exp(-((v - 0.5) / 0.3) ** 2) * np.clip(u / 0.15, 0, 1) * (1 - u) ** 0.6
@@ -281,6 +410,16 @@ def main():
     save_png('thrust_wind', thrust_texture())
     save_png('slash_light', light_texture())
     save_png('slash_rim', rim_texture())
+    save_png('slash_hard', hard_slash_texture())
+    save_png('fx_line', line_texture())
+    save_png('fx_ring', ring_texture())
+    save_png('wisp_wind', wisp_texture())
+    save_png('ink_stroke', ink_stroke_texture())
+    for i, t in enumerate((0.1, 0.45, 0.75, 0.95)):
+        save_png(f'starburst_{i}', starburst_frame(t)); save_png(f'blood_{i}', blood_burst(t))
+    save_png('starburst_sheet', flipbook([starburst_frame(t) for t in (0.1, 0.45, 0.75, 0.95)]))
+    save_png('blood_sheet', flipbook([blood_burst(t) for t in (0.1, 0.45, 0.75, 0.95)]))
+    save_png('spark_leaf', spark_leaf())
     for i in range(3):
         save_png(f'crack_{i + 1}', crack_texture(101 + i))
     save_png('dust_puff', dust_texture())
