@@ -47,12 +47,14 @@ def sunB(sky, cx, cy, size, dusk, face):
         over(sky, giant_disc(256, centre, rim, 7), cx, cy, size, squash=sq)
         over(sky, hot_core(256, hot, 0.5, 1.6), cx, cy, size * 0.9, squash=sq)
     over(sky, ring(256, glow, 0.9, 0.09, 0.45), cx, cy, size * 1.1, squash=sq)
-    # the blue dwarf (v2 look): a small hard tide-white star a few degrees off the giant
-    bx, by, bs = cx + size * (-0.95 if dusk else 1.0), cy - size * (0.6 if dusk else -0.4), size * BLUE_DEG / 11
-    over(sky, bloom(128, TIDE, 2.6, 0.5), bx, by, bs * 8)
-    over(sky, soften(spikes(512, hexc("C8DCF2"), 6, 0.8, width=0.03), 5), bx, by, bs * 6, angle=12)
-    over(sky, bloom(64, hexc("D8E6F6"), 1.2, 0.8), bx, by, bs * 2.2)
-    over(sky, star_core(64, hexc("E4EEF8"), TIDE), bx, by, bs)
+    # the blue dwarf: a small sun of its own (owner: it read as a star), a white-blue face with
+    # the same swirling surface and glowing edge, a cool bloom and soft short shafts, no star points
+    bx, by, bs = cx + size * (-1.05 if dusk else 1.1), cy - size * (0.7 if dusk else -0.45), size * BLUE_DEG / 11
+    over(sky, bloom(128, TIDE, 2.2, 0.55), bx, by, bs * 7)
+    over(sky, soften(godrays(512, hexc("DCEAFA"), 0.22, 9, count=8, wide=1.7), 5), bx, by, bs * 4.5, angle=-15)
+    over(sky, ring(256, hexc("8FB0D6"), 0.9, 0.1, 0.7), bx, by, bs * 1.15)
+    over(sky, disc_swirl(256, hexc("D6E8FF"), hexc("5F8CCB"), 21), bx, by, bs)
+    over(sky, hot_core(128, hexc("EEF6FF"), 0.3, 1.8), bx, by, bs * 0.8)
 
 def tileB(name, dusk, face, zoom):
     base = Image.open(f'/tmp/sunvfx/bg-{name}.png').convert('RGBA')
