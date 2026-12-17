@@ -1096,6 +1096,10 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			tint = cloth
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == nil then
+			-- on dark skin a mark must darken it, never lighten it to pink: the drawing is multiplied down
+			local skin = host.Color
+			if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then tint = MEND.Drawn.DarkSkin.Tint end
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal

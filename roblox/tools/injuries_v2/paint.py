@@ -285,8 +285,8 @@ def slash(seed, stage):
         if len(seam_pts) > 2:
             if stage == 2:
                 c.paint(poly_mask(lens(pts, 8, 0.6, seed + 9, 0.2), 4), SCAR_PINK, 0.28)
-            seam = line_mask(seam_pts, 3.2 if stage == 1 else 2.6, 0.5)
-            c.paint(seam, mix(SCAR_PINK, SCAR, np.clip(noise(seed + 10, 20, 2) * 1.4 - 0.2, 0, 1)), 0.95 if stage == 1 else 0.85)
+            seam = line_mask(seam_pts, 3.2 if stage == 1 else 1.8, 0.5)
+            c.paint(seam, mix(SCAR_PINK, SCAR, np.clip(noise(seed + 10, 20, 2) * 1.4 - 0.2, 0, 1)), 0.95 if stage == 1 else 0.55)
             bevel(c, seam, 1.0, 0.45, 0.3)
             if stage == 2:
                 # cross-hatch where the skin knitted, very faint
@@ -298,7 +298,7 @@ def slash(seed, stage):
             stitch = np.zeros((N, N), np.float32)
             for i in range(4, int(96 * upto) - 2, 8):
                 x, y, _ = pts[i]
-                stitch = np.maximum(stitch, line_mask([(x - 2.6, y - 7), (x + 2.6, y + 7)], 2.2, 0.3))
+                stitch = np.maximum(stitch, line_mask([(x - 3.4, y - 9.5), (x + 3.4, y + 9.5)], 3.3, 0.3))
             c.paint(blur(stitch, 1.5), GOLD_GLOW, 0.25)
             c.paint(stitch, GOLD, 1.0)
             bevel(c, stitch, 0.8, 0.4, 0.3)
@@ -353,7 +353,7 @@ def stab(seed, stage):
             c.paint(ellipse_mask(0, 0, 14, 10, 4), SCAR_PINK, 0.3)
         else:
             c.paint(blur(star, 1.5), GOLD_GLOW, 0.25)
-        c.paint(star, col, 1.0 if stage == 1 else 0.8)
+        c.paint(star, col, 1.0 if stage == 1 else 0.5)
         bevel(c, star, 0.9, 0.45, 0.25)
     return c.image()
 
@@ -366,15 +366,22 @@ def bruise(seed, stage):
     x = (xx / K - CELL / 2) / 92
     y = (yy / K - CELL / 2) / 70
     rng = np.random.default_rng(seed)
-    ox, oy = rng.random() * 0.2 - 0.1, rng.random() * 0.2 - 0.1
-    r = np.sqrt((x - ox) ** 2 + (y - oy) ** 2)
-    field = np.clip(1.15 - r * 1.05 + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.35, 0, 1)
-    shape = np.clip(field * 1.8, 0, 1) ** 1.3
-    edge_fade = np.clip((1 - r) * 3, 0, 1)
-    shape *= edge_fade
+    # one patch of 3-4 lobes of different sizes, its outline broken by noise (never a disc)
+    lobes = 3 + int(rng.random() * 2)
+    field = np.zeros((N, N), np.float32)
+    for i in range(lobes):
+        a = i / lobes * math.tau + rng.random() * 1.2
+        d = 0.18 + rng.random() * 0.3 if i else 0.0
+        rad = (0.62 if i == 0 else 0.3 + rng.random() * 0.25)
+        lx, ly = math.cos(a) * d, math.sin(a) * d
+        field = np.maximum(field, 1 - np.sqrt((x - lx) ** 2 + (y - ly) ** 2) / rad)
+    field = np.clip(field * 1.1 + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.3, 0, 1)
+    r = np.sqrt(x ** 2 + y ** 2)
+    shape = np.clip(field * 2.2, 0, 1) ** 1.2
+    shape *= np.clip((1.05 - r) * 4, 0, 1)
     if stage == 0:
-        outer, mid, core = _lerp(WINE_SOFT, (110, 70, 110), 0.5), (92, 52, 92), (46, 32, 66)
-        strength = 0.7
+        outer, mid, core = _lerp(_lerp(WINE_SOFT, (110, 70, 110), 0.5), FOG, 0.35), _lerp((92, 52, 92), FOG, 0.35), _lerp((46, 32, 66), FOG, 0.2)
+        strength = 0.72
     elif stage == 1:
         outer, mid, core = (150, 140, 70), (110, 92, 86), (86, 62, 92)
         strength = 0.52
@@ -430,7 +437,7 @@ def crack(seed, stage):
         bevel(c, lines, 0.8, 0.5, 0.25)
     else:
         c.paint(blur(lines, 2), SCAR_PINK, 0.25)
-        c.paint(lines, SCAR, 0.6)
+        c.paint(lines, SCAR, 0.45)
         bevel(c, lines, 0.7, 0.35, 0.2)
     return c.image()
 
@@ -513,6 +520,16 @@ def tear(seed):
     gap = poly_mask(gap_outline, 0.6)
     c.paint(gap, mix((40, 24, 22), (16, 10, 10), blur(gap, 3)), 0.96)
     c.paint(gap * np.clip((noise(seed + 2, 12, 2) - 0.45) * 3, 0, 1), (96, 16, 20), 0.55)  # blood in the gap
+    # a lighter torn edge, then 5 longer frayed strands hanging off the lips
+    rim = np.clip(poly_mask(lens(pts, 19.5, 0.6, seed + 1, 0.4), 0.5) - gap, 0, 1)
+    c.paint(rim, (255, 255, 255), 0.6)
+    for i in range(5):
+        x, y, t = pts[12 + i * 17]
+        w = 17 * math.sin(math.pi * t) ** 0.6
+        sgn = -1 if i % 2 else 1
+        ln = w * (0.55 + rng.random() * 0.3)
+        bend = (rng.random() - 0.5) * 8
+        threads = np.maximum(threads, line_mask([(x, y + sgn * (w + 1)), (x + bend * 0.5, y + sgn * (w - ln * 0.5)), (x + bend, y + sgn * (w - ln))], 1.8, 0.25))
     c.paint(threads, (255, 255, 255), 0.95)
     bevel(c, threads, 0.6, 0.0, 0.4)
     return c.image()
@@ -539,7 +556,7 @@ def rent(seed):
 
 
 def dent(seed):
-    """A blunt blow on plate: a bowl with its upper side in shadow and its lower lip lit, creases out from it."""
+    """A blunt blow on plate: a bowl with its upper side in shadow and its lower lip lit, a few creases where it struck."""
     rng = np.random.default_rng(seed)
     c = Canvas()
     bowl = ellipse_mask(0, 0, 54, 42, 6)
@@ -550,11 +567,12 @@ def dent(seed):
     c.paint(blur(lower, 3), (255, 255, 255), 0.85)
     rim = np.clip(ellipse_mask(0, 0, 58, 46, 1.5) - ellipse_mask(0, 0, 53, 41, 1.5), 0, 1)
     c.paint(rim * np.clip(np.linspace(-1, 1, N)[None, :] * 0 + 1, 0, 1), (255, 255, 255), 0.35)
-    for i in range(7):
-        a = i / 7 * math.tau + rng.random() * 0.4
-        r0, r1 = 40 + rng.random() * 6, 62 + rng.random() * 16
-        crease = line_mask([(math.cos(a) * r0 * 1.2, math.sin(a) * r0 * 0.9), (math.cos(a) * r1 * 1.2, math.sin(a) * r1 * 0.9)], 1.2, 0.3)
-        c.paint(crease, (30, 26, 26), 0.55)
+    for i in range(3):
+        a = math.radians(200 + i * 28 + rng.random() * 10)  # the upper-left side the blow came from
+        r0 = 48 + rng.random() * 4
+        arc = [(math.cos(a + k * 0.06) * (r0 + k * 3.2) * 1.15, math.sin(a + k * 0.06) * (r0 + k * 3.2) * 0.9) for k in range(6)]
+        crease = line_mask(arc, 1.4, 0.3)
+        c.paint(crease, (30, 26, 26), 0.6)
         c.paint(shift(crease, 0.8, 0.8), (255, 255, 255), 0.4)
     return c.image()
 
