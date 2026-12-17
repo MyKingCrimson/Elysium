@@ -170,6 +170,15 @@ C.Rewards = {
 		xp = { { "Magic", 150 } },
 		completes = "eleventh_day",
 	},
+	seam_not_mined_complete = {
+		gold = 200,
+		rep = { { "astorre", 300 } },
+		repIf = {
+			{ flag = "seam_left", faction = "astorre", amount = 500 },
+			{ flag = "seam_dug", faction = "astorre", amount = -700 },
+		},
+		completes = "seam_not_mined",
+	},
 	fog_parts_complete = {
 		gold = 350,
 		rep = { { "spire", 400 } },

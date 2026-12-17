@@ -46,6 +46,15 @@ local greetings = {
 	reeve = {
 		{ quest = "quiet_village", node = "reeve_after", when = { stageAtLeast = { quest = "quiet_village", stage = "after" } } },
 	},
+	tolliver = {
+		{ quest = "seam_not_mined", node = "tolliver_after", when = { stageAtLeast = { quest = "seam_not_mined", stage = "after" } } },
+		{ quest = "seam_not_mined", node = "tolliver_report", when = { stageIs = { quest = "seam_not_mined", stage = "choice" } } },
+		{ quest = "seam_not_mined", node = "tolliver_go", when = { stageAtLeast = { quest = "seam_not_mined", stage = "survey" } } },
+	},
+	orrin = {
+		fallback = false,
+		{ quest = "seam_not_mined", node = "orrin_hello", when = { stageAtLeast = { quest = "seam_not_mined", stage = "library" } } },
+	},
 	corvin = {
 		fallback = false,
 		{ quest = "fog_parts", node = "corvin_offer", when = { stageIs = { quest = "fog_parts", stage = "nightfall" } } },
@@ -120,6 +129,8 @@ local greetings = {
 -- Scenes: a node plays once per character when the player comes within radius of the place while `when` holds
 -- (and the player is not already talking).
 local scenes = {
+	{ id = "astorre_deep_song", quest = "seam_not_mined", node = "deep_song", place = "astorre.deep_cellar", radius = 12,
+		when = { stageAtLeast = { quest = "seam_not_mined", stage = "smith" } } },
 	{ id = "kairos_fog", quest = "fog_parts", node = "fog_enter", place = "kairos.outer_ring", radius = 60,
 		when = { stageIs = { quest = "fog_parts", stage = "fog" } } },
 	{ id = "mansion_enter", quest = "sealed_keep", node = "mansion_enter", place = "hearthholm.mansion",

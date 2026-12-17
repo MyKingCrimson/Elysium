@@ -40,6 +40,7 @@ local BREW = { "Brewham" }
 local VES = { "Vessina Sangrata" }
 local LUM = { "Lumengard" }
 local KAI = { "The City of Kairos" }
+local AST = { "Astorre City" }
 
 local places: { [string]: Place } = {
 	["hearthholm.green"] = at(HH, 0, 10),
@@ -84,6 +85,12 @@ local places: { [string]: Place } = {
 	["lumengard.wall.third_reservoir"] = at({ "The Watch Corridor", "Lumengard" }, 0, -20),
 	["lumengard.first_flame"] = at({ "Temple Quarter", "Lumengard" }, 0, 8),
 	["lumengard.convoy"] = at({ "The Drill Yard", "Lumengard" }, 0, 12),
+	-- Astorre City: the human plain below, the dwarven terraces above (offsets are guesses until NpcPosts)
+	["astorre.lower_square"] = at(AST, 0, 30),
+	["astorre.terraces"] = at(AST, -20, -40),
+	["astorre.library"] = at(AST, 25, 10),
+	["astorre.seam"] = at(AST, -40, -90),
+	["astorre.deep_cellar"] = at(AST, 10, -20),
 	-- Kairos: the four rings around the spire (offsets are guesses until the map places NpcPosts)
 	["kairos.outer_ring"] = at(KAI, 0, 120),
 	["kairos.second_ring"] = at(KAI, 70, 60),
@@ -145,6 +152,11 @@ local spawns: { Spawn } = {
 	{ id = "corwen", place = "lumengard.convoy", offset = { 5, 0, 0 }, outfit = "hired_blade",
 		onlyWhen = { notFlag = "met_thirteenth" } },
 	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean" },
+	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
+	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre" },
+	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre" },
+	{ id = "orrin", outfit = "scholar", faction = "astorre" },
+	{ id = "haggler", outfit = "hired_blade", barks = "astorre" },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
 	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
 	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
@@ -220,6 +232,8 @@ local objects: { Object } = {
 		offset = { -6, 0, 0 }, doc = "university_note", when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" } } },
 	{ id = "toll_slip", name = "Toll slip", prompt = "Read", quest = "host_drinks_last", place = "vessina.river_scales",
 		doc = "toll_slip", when = { stageAtLeast = { quest = "host_drinks_last", stage = "still" } } },
+	{ id = "astorre_seam", name = "The seam", prompt = "Look", quest = "seam_not_mined", place = "astorre.seam",
+		node = "seam_look", when = { stageIs = { quest = "seam_not_mined", stage = "survey" } } },
 	{ id = "kairos_berth", name = "An empty berth", prompt = "Look", quest = "fog_parts", place = "auramvale.river_wharves",
 		offset = { 10, 0, 6 }, node = "ferryman_berth", effects = { { startQuest = "fog_parts" } },
 		when = { questDone = "eleventh_day", stageBefore = { quest = "fog_parts", stage = "fog" } } },

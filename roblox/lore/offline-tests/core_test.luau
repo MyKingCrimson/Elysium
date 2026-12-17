@@ -131,6 +131,21 @@ local j = Core.journal(reg, st, RACE)
 print("journal quests", #j.quests, "standing rows", #j.standing)
 -- Tiefling gets the Inquisition at a lower start
 print("inquisition start tier, tiefling:", Core.tier(reg, Core.newState(), "inquisition", "Tiefling"), "human:", Core.tier(reg, Core.newState(), "inquisition", "Human"))
+-- The seam not mined (Astorre): both endings
+for _, ending in ipairs({ "Leave it", "Dig" }) do
+	st = Core.newState()
+	talk("tolliver", { "look at it" })
+	check(stage("seam_not_mined") == "survey", "seam quest started")
+	object("astorre_seam")
+	check(stage("seam_not_mined") == "smith", "seam surveyed")
+	scene("astorre_deep_song")
+	talk("gunnhild", { "seam past", "doors" })
+	check(st.f.asked_about_doors and stage("seam_not_mined") == "library", "silence at the doors")
+	talk("orrin", { "agreement give" })
+	check(stage("seam_not_mined") == "choice", "terms heard")
+	talk("tolliver", { ending })
+	check(st.q.seam_not_mined.d and stage("seam_not_mined") == "after", "seam quest done (" .. ending .. ")")
+end
 -- The fog parts (Kairos): both branches of the courier choice reach the court and complete
 for _, branch in ipairs({ "Nothing", "Your face" }) do
 	st = Core.newState()
