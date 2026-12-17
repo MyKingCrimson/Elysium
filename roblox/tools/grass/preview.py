@@ -125,9 +125,12 @@ def mix_props(weights, gkind, x=0, z=0):
     tk, t, base = 0, np.zeros(3), np.zeros(3)
     for n, w in weights.items():
         s = SETS[n]
+        if FIELD_FN is not None and n not in LAYERS:
+            base += w * FIELD_FN(x, z)
+        else:
+            base += w * SET_GROUND[n]
         if s["Tint"] is not None:
             tt = lerp(s["Tint"], tint2(s["Tint"]), vary)
-            base += w * tt
             tk += w * s["TintK"]
             t += w * s["TintK"] * tt
     if gkind == "Earth":
@@ -135,6 +138,9 @@ def mix_props(weights, gkind, x=0, z=0):
     return density, height, (t / tk if tk > 1e-4 else None), tk, base
 
 
+SET_GROUND = {"Meadow": rgb(117, 133, 90), "Lush": rgb(111, 143, 88), "Causse": rgb(141, 143, 92), "Coast": rgb(110, 132, 104), "Heath": rgb(127, 138, 102), "Ash": rgb(154, 148, 132), "Marsh": rgb(95, 117, 96), "Upland": rgb(138, 140, 92), "Alpine": rgb(124, 138, 96), "Forest": rgb(92, 112, 76), "Bank": rgb(111, 127, 86), "Dune": rgb(181, 169, 142)}
+FIELD_FN = None  # crossing.py sets this to the map's grass colour field (x, z -> colour)
+LAYERS = {"Alpine", "Forest", "Bank", "Dune"}
 BASE_PULL = {"Grass": 0.25, "Earth": 0.86, "Ash": 0.86, "Sand": 0.9}
 
 

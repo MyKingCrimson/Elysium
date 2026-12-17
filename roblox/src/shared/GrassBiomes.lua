@@ -57,63 +57,64 @@ local CFG = {
 }
 Biomes.CFG = CFG
 
--- Grass sets. Tint = colour the blades lean towards (TintK = how far); Density = share of attempts that
+-- Grass sets. Ground = the grass colour of the map's own ground there (the smooth base field that bare and
+-- off-colour facets are pulled to, so facet edges do not show); Tint = colour the blades lean towards (TintK = how far); Density = share of attempts that
 -- grow; Height = size factor; Kinds = share of each sprig kind (nil = the original meadow rules);
 -- Flowers = { chance, colours }; Straw = how far seed stalks and tufts ripen.
 local SETS = {
-	-- Meadow: TintK 0 (its blades keep the original colours); Tint is only its share of the smooth base colour field
-	Meadow = { Tint = rgb(117, 133, 90), TintK = 0, Density = 1, Height = 1, Kinds = nil, Flowers = nil },
-	Lush = { -- Valley of Amaria
+	-- Meadow: TintK 0, its blades keep the original colours
+	Meadow = { Ground = rgb(117, 133, 90), Tint = rgb(117, 133, 90), TintK = 0, Density = 1, Height = 1, Kinds = nil, Flowers = nil },
+	Lush = { Ground = rgb(111, 143, 88), -- Valley of Amaria
 		Tint = rgb(92, 150, 66), TintK = 0.22, Density = 1, Height = 1.18,
 		Kinds = { Grass = 0.5, Tall = 0.36, Clover = 0.14 },
 		Flowers = { 0.075, { rgb(246, 232, 120), rgb(250, 250, 244), rgb(236, 120, 150), rgb(130, 170, 240), rgb(250, 170, 90) } },
 	},
-	Causse = { -- Vessina's dry limestone country
+	Causse = { Ground = rgb(141, 143, 92), -- Vessina's dry limestone country
 		Tint = rgb(168, 160, 96), TintK = 0.34, Density = 0.82, Height = 0.86, Straw = 0.5,
 		Kinds = { Grass = 0.45, Tuft = 0.34, Tall = 0.16, Clover = 0.05 },
 		Flowers = { 0.05, { rgb(176, 128, 196), rgb(240, 212, 92), rgb(248, 246, 236) } }, -- thyme, rockrose, chamomile
 	},
-	Coast = { -- Beleth west coast, StormWall, Bound Isle: short, cool, wind-combed turf
+	Coast = { Ground = rgb(110, 132, 104), -- Beleth west coast, StormWall, Bound Isle: short, cool, wind-combed turf
 		Tint = rgb(92, 132, 108), TintK = 0.3, Density = 0.92, Height = 0.76,
 		Kinds = { Grass = 0.7, Tuft = 0.14, Clover = 0.16 },
 		Flowers = { 0.045, { rgb(236, 160, 190), rgb(248, 248, 242) } }, -- sea pink, sea campion
 	},
-	Heath = { -- Siren's End
+	Heath = { Ground = rgb(127, 138, 102), -- Siren's End
 		Tint = rgb(120, 124, 88), TintK = 0.3, Density = 0.86, Height = 0.8,
 		Kinds = { Cushion = 0.38, Tuft = 0.3, Grass = 0.32 },
 		Flowers = { 0.13, { rgb(176, 110, 172), rgb(150, 94, 160), rgb(198, 140, 196) } }, -- heather
 	},
-	Ash = { -- Sunless Wastes: sparse silvered tufts
+	Ash = { Ground = rgb(154, 148, 132), -- Sunless Wastes: sparse silvered tufts
 		Tint = rgb(148, 144, 126), TintK = 0.55, Density = 0.3, Height = 0.72, Straw = 0.2,
 		Kinds = { Tuft = 0.72, Grass = 0.28 },
 		Flowers = { 0.008, { rgb(226, 224, 214) } },
 	},
-	Marsh = { -- Kairos
+	Marsh = { Ground = rgb(95, 117, 96), -- Kairos
 		Tint = rgb(76, 110, 82), TintK = 0.34, Density = 1, Height = 1.12,
 		Kinds = { Reed = 0.32, Grass = 0.48, Tall = 0.2 },
 		Flowers = { 0.03, { rgb(238, 206, 70), rgb(246, 246, 236) } }, -- yellow flag iris, meadowsweet
 	},
-	Upland = {
+	Upland = { Ground = rgb(138, 140, 92),
 		Tint = rgb(148, 148, 92), TintK = 0.28, Density = 0.86, Height = 0.86, Straw = 0.35,
 		Kinds = { Grass = 0.46, Tuft = 0.34, Cushion = 0.2 },
 		Flowers = { 0.04, { rgb(246, 232, 120), rgb(250, 250, 244), rgb(196, 140, 230) } },
 	},
-	Alpine = {
+	Alpine = { Ground = rgb(124, 138, 96),
 		Tint = rgb(108, 130, 90), TintK = 0.3, Density = 0.5, Height = 0.56,
 		Kinds = { Cushion = 0.6, Tuft = 0.25, Grass = 0.15 },
 		Flowers = { 0.09, { rgb(246, 246, 240), rgb(86, 116, 222), rgb(244, 220, 96) } }, -- edelweiss, gentian, globeflower
 	},
-	Forest = { -- forest floor: ferns and shade grass, thinner under the crowns
+	Forest = { Ground = rgb(92, 112, 76), -- forest floor: ferns and shade grass, thinner under the crowns
 		Tint = rgb(66, 110, 66), TintK = 0.4, Density = 0.66, Height = 1,
 		Kinds = { Fern = 0.4, Grass = 0.42, Clover = 0.18 },
 		Flowers = { 0.03, { rgb(118, 128, 222), rgb(246, 246, 240) } }, -- bluebell, wood anemone
 	},
-	Bank = { -- along rivers
+	Bank = { Ground = rgb(111, 127, 86), -- along rivers
 		Tint = rgb(82, 124, 78), TintK = 0.3, Density = 1, Height = 1.18,
 		Kinds = { Reed = 0.4, Tall = 0.15, Grass = 0.45 },
 		Flowers = { 0.04, { rgb(238, 206, 70), rgb(204, 160, 222) } }, -- iris, purple loosestrife
 	},
-	Dune = { -- sparse marram on coastal sand
+	Dune = { Ground = rgb(181, 169, 142), -- sparse marram on coastal sand
 		Tint = rgb(172, 168, 118), TintK = 0.55, Density = 0.15, Height = 1, Straw = 0.3,
 		Kinds = { Tuft = 1 },
 		Flowers = nil,
@@ -121,18 +122,22 @@ local SETS = {
 }
 Biomes.Sets = SETS
 
--- The map's regions (Elysium Remake ground builder, lowpoly-build BIOMES; world studs) and their set.
+-- The map's regions (Elysium Remake ground builder, lowpoly-build BIOMES; world studs), their set, and the
+-- map's own two grass colours there (g, g2), so the grass can rebuild the exact colour the map paints.
+local hx = Color3.fromHex
 local REGIONS = {
-	{ x = -6213, z = 1651, r = 2720, set = "Causse" }, -- Vessina causse
-	{ x = -12480, z = -6400, r = 3680, set = "Coast" }, -- Beleth west coast
-	{ x = -17223, z = -4866, r = 2080, set = "Coast" }, -- StormWall isle
-	{ x = -14746, z = 6724, r = 2080, set = "Coast" }, -- Bound Isle
-	{ x = -11993, z = 10174, r = 4160, set = "Lush" }, -- Valley of Amaria
-	{ x = 1534, z = 6458, r = 2080, set = "Lush" }, -- Arrendell valley
-	{ x = 4090, z = -3450, r = 2080, set = "Heath" }, -- Siren's End heath
-	{ x = 6560, z = 9760, r = 3680, set = "Ash" }, -- Sunless Wastes
-	{ x = 11954, z = 8022, r = 2400, set = "Marsh" }, -- Kairos marsh
+	{ x = -6213, z = 1651, r = 2720, set = "Causse", g = hx("8D8F5C"), g2 = hx("82855A") }, -- Vessina causse
+	{ x = -12480, z = -6400, r = 3680, set = "Coast", g = hx("6E8468"), g2 = hx("617A60") }, -- Beleth west coast
+	{ x = -17223, z = -4866, r = 2080, set = "Coast", g = hx("6A7D6A"), g2 = hx("5E7262") }, -- StormWall isle
+	{ x = -14746, z = 6724, r = 2080, set = "Coast", g = hx("708660"), g2 = hx("647A56") }, -- Bound Isle
+	{ x = -11993, z = 10174, r = 4160, set = "Lush", g = hx("6F8F58"), g2 = hx("62824F") }, -- Valley of Amaria
+	{ x = 1534, z = 6458, r = 2080, set = "Lush", g = hx("7E9060"), g2 = hx("718457") }, -- Arrendell valley
+	{ x = 4090, z = -3450, r = 2080, set = "Heath", g = hx("7F8A66"), g2 = hx("737E5E") }, -- Siren's End heath
+	{ x = 6560, z = 9760, r = 3680, set = "Ash", g = hx("9A9484"), g2 = hx("8C8678") }, -- Sunless Wastes
+	{ x = 11954, z = 8022, r = 2400, set = "Marsh", g = hx("5F7560"), g2 = hx("546B5A") }, -- Kairos marsh
 }
+-- the map builder's default grass and upland colours (lowpoly-build CFG.colors)
+local MAP_GRASS, MAP_GRASS2, MAP_UPLAND = hx("75855A"), hx("67774F"), hx("8A8C5C")
 Biomes.Regions = REGIONS
 
 -- Set index order (weights are kept in a flat array in this order).
@@ -154,6 +159,7 @@ for i, name in ORDER do
 	end
 end
 local NSETS = #ORDER
+for _, name in { "Alpine", "Forest", "Bank", "Dune" } do SETS[name].Layer = true end
 -- each set's second tint (lighter, a little drier), for the colour wander inside a biome
 for _, set in SETS do
 	if set.Tint then
@@ -355,15 +361,28 @@ function Biomes.sample(x, y, z, groundKind)
 	local RN = CFG.RegionNoise
 	local wander = noise(x * RN.Scale, z * RN.Scale, 31.7) * RN.Amount + noise(x * RN.Fine, z * RN.Fine, 47.3) * RN.FineAmount
 	local claimed = 0
+	-- the map's grass colour here, rebuilt with the map builder's own formula (same noise, same blend), so
+	-- bare and off-colour facets are pulled to exactly what the grass facets around them are painted
+	local mapWander = noise(x / 900, z / 900, 31.7) * 0.18
+	local g, g2 = MAP_GRASS, MAP_GRASS2
 	for _, r in REGIONS do
 		local dx, dz = x - r.x, z - r.z
-		local d = sqrt(dx * dx + dz * dz) / r.r + wander
+		local dist = sqrt(dx * dx + dz * dz) / r.r
+		local d = dist + wander
 		if d < 1.05 then
 			local rw = 1 - ss(0.55, 1.05, d)
 			w[r.i] += rw
 			claimed += rw
 		end
+		local dm = dist + mapWander
+		if dm < 1.05 then
+			local mw = 1 - ss(0.55, 1.05, dm)
+			g, g2 = g:Lerp(r.g, mw), g2:Lerp(r.g2, mw)
+		end
 	end
+	local field = g:Lerp(g2, ss(-0.3, 0.3, noise(x / 150, z / 150, 13.1) * 2))
+	field = field:Lerp(MAP_UPLAND, ss(190, 250, y) * 0.5)
+	field = field:Lerp(g:Lerp(g2, 0.5), 0.45)
 	if claimed > 1 then
 		for k = 1, NSETS do w[k] /= claimed end
 	else
@@ -390,19 +409,26 @@ function Biomes.sample(x, y, z, groundKind)
 	local TV = CFG.TintVary
 	local vary = clamp(noise(x * TV.Scale, z * TV.Scale, 61.9) * 1.2 + 0.5, 0, 1)
 	local density, height, tk, tr, tg, tb = 0, 0, 0, 0, 0, 0
-	local br, bg, bb = 0, 0, 0 -- the smooth base colour field (every set's tint, by weight)
+	local br, bg, bb = 0, 0, 0 -- the smooth base colour field (every set's ground colour, by weight)
 	for k = 1, NSETS do
 		local wk = w[k]
 		if wk > 0 then
 			local s = SETS[ORDER[k]]
 			density += wk * s.Density
 			height += wk * s.Height
+			if s.Layer then -- forest floor, riverbank, alpine, dune: their own ground colour; the rest: the map's
+				local gc = s.Ground
+				br += wk * gc.R
+				bg += wk * gc.G
+				bb += wk * gc.B
+			else
+				br += wk * field.R
+				bg += wk * field.G
+				bb += wk * field.B
+			end
 			if s.Tint then
 				local kk = wk * s.TintK
 				local t = s.Tint:Lerp(s.Tint2, vary)
-				br += wk * t.R
-				bg += wk * t.G
-				bb += wk * t.B
 				tk += kk
 				tr += kk * t.R
 				tg += kk * t.G

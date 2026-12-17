@@ -92,6 +92,13 @@ class World:
                 g, g2, e = P.lerp(g, P.hexc(a), w), P.lerp(g2, P.hexc(b), w), P.lerp(e, P.hexc(c), w)
         return g, g2, e
 
+    def field(self, x, z):
+        """GrassBiomes' base field: the colour the map paints its grass facets at this spot."""
+        g, g2, e = self.palette(x, z)
+        f = P.lerp(g, g2, ss(-0.3, 0.3, N(x / 150, z / 150, 13.1) * 4))
+        f = P.lerp(f, C["upland"], ss(190, 250, self.height(x, z)) * 0.5)
+        return P.lerp(f, P.lerp(g, g2, 0.5), 0.45)
+
     def facet(self, x, z):
         """The ground facet a point stands on: (colour, Ground kind). Facets are 90-stud triangles."""
         G = 90
@@ -178,6 +185,7 @@ def world_map(world, out, routes, step=48):
                 img[j, i] = col if col is not None else P.rgb(52, 98, 128)
                 continue
             wts = world.sample(x, z, kind)
+            P.FIELD_FN = lambda a, b: world.field(a, b)
             density, hmul, tint, tk, base = P.mix_props(wts, kind, x, z)
             c = P.lerp(col, base, P.BASE_PULL.get(kind, 0.22))
             c = P.lerp(c, P.rgb(190, 200, 110), 0.11)
@@ -214,6 +222,7 @@ def walk(world, name, a, b, frames, out, forest_at=None):
             forest = forest_at(cx + x, cz + z) if forest_at else 0
             return world.sample(cx + x, cz + z, world.facet(cx + x, cz + z)[1], forest)
 
+        P.FIELD_FN = lambda x, z: world.field(cx + x, cz + z)
         P.ground_tiles(sc, -14, 14, -6, 22, lambda x, z: ground_at(x, z)[0], step=2)
 
         def ground_kind(x, z):
