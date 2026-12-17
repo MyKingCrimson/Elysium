@@ -140,6 +140,30 @@ def cap(sheet, rect, fill):
     sheet.paste(Image.new("RGBA", (fw, fh), fill + (255,)), (fx, fy))
 
 
+def shoulder(sheet, rect, cloth, trim, seam=True):
+    """The top of a sleeve or of the torso (playtest Dec 17: it was a flat fill and read as untextured).
+    cloth = the garment's own patterned cloth, cropped to the face; a trim edge where it meets the sides,
+    a stitched seam along the top of the arm, then the same painted finish as the rest of the sheet."""
+    fx, fy, fw, fh = rect
+    image = cloth.convert("RGBA").resize((fw, fh), Image.NEAREST) if cloth.size != (fw, fh) else cloth.copy()
+    d = ImageDraw.Draw(image)
+    d.rectangle([0, 0, fw - 1, fh - 1], outline=trim, width=5)
+    d.rectangle([4, 4, fw - 5, fh - 5], outline=LINE, width=1)
+    if seam:
+        d.line([fw // 2, 6, fw // 2, fh - 7], fill=LINE, width=2)
+        for y in range(9, fh - 9, 7):
+            d.line([fw // 2 - 3, y, fw // 2 + 3, y + 3], fill=trim, width=1)
+    sheet.paste(realise(image, [fw], KIND[0]), (fx, fy))
+
+
+def cloth_patch(w, h, fill, pattern=None):
+    """A piece of the garment's cloth for a top face: its fill and its pattern, nothing at the edges."""
+    image, d = strip(w, h, fill=fill)
+    if pattern:
+        pattern(d, w, 0, h)
+    return image
+
+
 def linen_sleeve():
     image, d = strip(256)
     face_shading(d, [64] * 4)
@@ -177,12 +201,12 @@ def linen_shirt():
     band(d, 384, 104, 127, SHADE)                    # deep hem
     zigzag(d, 384, 113, step=8, height=5)
     put(sheet, TORSO, TORSO_WRAP, image)
-    cap(sheet, TORSO["up"], SHADE)
+    shoulder(sheet, TORSO["up"], image.crop((192, 34, 320, 98)), SHADE, seam=False)
     cap(sheet, TORSO["down"], DEEP)
     sleeve = linen_sleeve()
     for rects in (LIMB_R, LIMB_L):
         put(sheet, rects, LIMB_WRAP, sleeve)
-        cap(sheet, rects["up"], SHADE)
+        shoulder(sheet, rects["up"], sleeve.crop((0, 14, 64, 78)), SHADE)
     return sheet
 
 
@@ -224,12 +248,12 @@ def quilted_shirt():
         d.line([x, 100, x, 127], fill=LINE, width=2)
         d.rectangle([x + 3, 103, x + 5, 127], fill=LIGHT)
     put(sheet, TORSO, TORSO_WRAP, image)
-    cap(sheet, TORSO["up"], LEATHER)
+    shoulder(sheet, TORSO["up"], image.crop((192, 20, 320, 84)), LEATHER, seam=False)
     cap(sheet, TORSO["down"], DEEP)
     sleeve = quilted_sleeve()
     for rects in (LIMB_R, LIMB_L):
         put(sheet, rects, LIMB_WRAP, sleeve)
-        cap(sheet, rects["up"], LEATHER)
+        shoulder(sheet, rects["up"], sleeve.crop((0, 14, 64, 78)), LEATHER)
     return sheet
 
 
@@ -666,7 +690,7 @@ def paint_garment(spec):
         d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
         d.line([0, top, 384, top], fill=LINE, width=2)
     put(sheet, TORSO, TORSO_WRAP, image)
-    if not top: cap(sheet, TORSO["up"], trim)
+    if not top: shoulder(sheet, TORSO["up"], cloth_patch(128, 64, fill, pattern), trim, seam=False)
     cap(sheet, TORSO["down"], DEEP)
 
     sleeve = spec.get("sleeve", "long")
@@ -710,7 +734,7 @@ def paint_garment(spec):
             d.rectangle([0, end + 1, 256, 128], fill=CLEAR)
         for rects in (LIMB_R, LIMB_L):
             put(sheet, rects, LIMB_WRAP, image)
-            if sleeve != "wraps": cap(sheet, rects["up"], trim)
+            if sleeve != "wraps": shoulder(sheet, rects["up"], cloth_patch(64, 64, fill, pattern), trim)
     return sheet
 
 

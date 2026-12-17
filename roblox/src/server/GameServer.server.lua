@@ -279,6 +279,11 @@ local function addItem(player, id, count)
 	local inv = inventory(player)
 	local def = DEF[id]
 	if not (inv and def) then return count end
+	local under = EQUIP.claimUnder(current(player), id, count) -- [Wardrobe] underarmour goes to the wardrobe, never the pack
+	if under then
+		if under < count then notify(player, ("%s went to your wardrobe."):format(def.name or id)) EQUIP.sync(player) end
+		return under
+	end
 	for _, list in ipairs({ inv.bar, inv.bag }) do
 		for _, s in ipairs(list) do
 			if count == 0 then break end

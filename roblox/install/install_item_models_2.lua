@@ -57,6 +57,10 @@ ItemModels.CFG = {
 		Pants = { { "Greave", "LowerLeg", true } },
 		Boots = { { "Boot", "Foot", true } },
 	},
+	-- Worn armour stands this many studs off its body part on every side, so the body and its drawn underarmour
+	-- never show through and the layers never z-fight. Outer layers stand further off than the ones they overlap:
+	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
@@ -242,7 +246,10 @@ function ItemModels.wear(name: string, bodyPart: BasePart, tint: Color3?): Model
 	if not (data and data.unit) then return nil end
 	local model = cloneMeshes(name, tint)
 	if not model then return nil end
-	local size = bodyPart.Size
+	-- The unit model is fitted to the part's box grown by the clearance, so it stands that far off the body.
+	local partName = string.gsub((string.gsub(bodyPart.Name, "^Left", "")), "^Right", "")
+	local pad = CFG.Clearance[partName] or CFG.Clearance.Default
+	local size = bodyPart.Size + Vector3.one * (2 * pad)
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("MeshPart") then
 			d.Size = scaled(d.Size, size)

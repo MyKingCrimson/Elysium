@@ -31,6 +31,8 @@ local FACEROLLS = require(script.Parent:WaitForChild("FaceRolls")) -- [ElysiumRa
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local DEF = ITEMS.Items
+local WARD = require(script.Parent:WaitForChild("Wardrobe")) -- [Wardrobe] underarmour: owned, worn, worn out, mended
+local WCFG = require(ReplicatedStorage:WaitForChild("WardrobeConfig")) -- [Wardrobe]
 
 local S = {}
 
@@ -74,6 +76,7 @@ function S.newCharacter(c, look, player)
 	c.look.face = FACEROLLS.take(player)
 	c.equipment = EQ.newEquipment()
 	c.body = BODY.newBody()
+	c.wardrobe = {} -- [Wardrobe]
 	if CFG.DevKit and c.inv then
 		local items = table.clone(CFG.DevKitItems)
 		for i, s in ipairs(c.inv.bag) do
@@ -88,7 +91,9 @@ end
 
 -- For GameServer's serialize / deserialize
 function S.packEquipment(c)
-	return EQ.pack(c.equipment)
+	local out = EQ.pack(c.equipment)
+	out.Wardrobe = WARD.pack(c) -- [Wardrobe] rides in the equipment table, so the save format keeps its shape
+	return out
 end
 function S.packLook(c)
 	return RACEBODY.cleanLook(c.race, c.look, true) -- [ElysiumRaces] every look field (ids and numbers)
@@ -97,6 +102,13 @@ function S.unpackInto(c, raw)
 	c.look = RACEBODY.cleanLook(c.race, raw and raw.look, true) -- [ElysiumRaces] stored by the server
 	c.equipment = raw and raw.equipment and EQ.unpack(raw.equipment) or EQ.newEquipment()
 	c.body = BODY.unpack(raw and raw.body)
+	WARD.unpack(c, raw and type(raw.equipment) == "table" and raw.equipment.Wardrobe) -- [Wardrobe] also moves old pack underarmour in
+end
+
+-- [Wardrobe] an underarmour coming to this character goes to its wardrobe. Returns how many did not fit, or nil when id is not underarmour.
+function S.claimUnder(c, id, n)
+	if not (c and WARD.isUnder(id)) then return nil end
+	return WARD.claim(c, id, n)
 end
 
 local function ensure(c)
@@ -138,6 +150,7 @@ local function payload(c)
 	return {
 		equipment = c.equipment, look = c.look, race = c.race, body = c.body,
 		totals = totals(c), name = c.name, cracks = c.cracks or 0,
+		wardrobe = WARD.list(c), -- [Wardrobe]
 	}
 end
 
@@ -173,6 +186,12 @@ local function equipFrom(player, c, list, i, slotId)
 	local s = list[i]
 	local def = s and DEF[s.id]
 	if not EQ.isEquipment(def) then return false end
+	if WARD.isUnder(s.id) then -- [Wardrobe] underarmour is put on at a station, from the wardrobe
+		local left = WARD.claim(c, s.id, s.count)
+		if left > 0 then s.count = left else list[i] = false end
+		api.notify(player, "Underarmour goes to your wardrobe. Change into it at a workbench or tailor.")
+		return true
+	end
 	local target
 	if slotId ~= nil then
 		if not EQ.fits(def, slotId) then
@@ -201,6 +220,10 @@ local function unequip(player, c, slotId)
 	end
 	local e = c.equipment[slotId]
 	if not e then return false end
+	if slotId == WCFG.Slot then -- [Wardrobe] it stays on: it can only be changed for another at a station
+		api.notify(player, "Your underarmour stays on. Change it at a workbench or tailor.")
+		return false
+	end
 	for _, list in ipairs({ c.inv.bag, c.inv.bar }) do
 		for i, s in ipairs(list) do
 			if not s then
@@ -251,6 +274,23 @@ remote.OnServerEvent:Connect(function(player, action, a, b, cc)
 		S.sync(player)
 	elseif action == "Request" then
 		S.sync(player)
+	elseif action == "WardrobeWear" or action == "WardrobeRepair" then
+		-- [Wardrobe] a = the station part the player stands at; b = wardrobe index (0 = the worn piece, repair only)
+		if not WARD.atStation(player, a) then
+			api.notify(player, "Go to a workbench or tailor to change or mend underarmour.")
+			S.sync(player)
+			return
+		end
+		local char = player.Character
+		local state = char and char:GetAttribute("CombatState")
+		if state and state ~= "idle" then
+			api.notify(player, "You can't do that now.")
+			return
+		end
+		local ok, msg
+		if action == "WardrobeWear" then ok, msg = WARD.swap(c, b) else ok, msg = WARD.repair(c, b) end
+		if msg then api.notify(player, msg) end
+		if ok then changed(player) else S.sync(player) end
 	end
 end)
 
@@ -319,6 +359,27 @@ function S.onCharacter(player, char)
 			end)
 		end
 	end)
+	-- [Wardrobe] damage taken wears the underarmour; it stops counting when it breaks
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		local last = hum.Health
+		hum.HealthChanged:Connect(function(h)
+			local lost = last - h
+			last = h
+			local cur = api.current(player)
+			if lost <= 0 or not cur or player.Character ~= char then return end
+			local event = WARD.wear(cur, lost)
+			if event == "broke" then
+				api.notify(player, "Your underarmour has torn through. Mend it at a workbench or tailor.")
+				changed(player)
+			elseif event == "thin" then
+				api.notify(player, "Your underarmour is wearing thin.")
+				S.sync(player)
+			elseif event == "step" then
+				S.sync(player)
+			end
+		end)
+	end
 	task.wait(0.1)
 	dress()
 	-- once the appearance has finished loading the body may have rescaled
