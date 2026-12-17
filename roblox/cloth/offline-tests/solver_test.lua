@@ -120,6 +120,19 @@ do
 	check("never inside a swinging leg", inside == 0, string.format("%d point-frames inside, deepest %.3f", inside, deepest))
 end
 
+-- 8. a split (a column given twice at one place, as in the hunters' coat vents) opens when its two panels pull apart
+do
+	local xs = { -1, 0, 0, 1 }
+	local r, n = {}, 4
+	for row = 1, 4 do for col = 1, n do r[(row - 1) * n + col] = o + vector.create(xs[col], -(row - 1) * 0.5, 0) end end
+	local c = Solver.new(r, n, 4, cfg)
+	local spread = {}
+	for col = 1, n do spread[col] = o + vector.create(xs[col] + (col <= 2 and -0.4 or 0.4), 0, 0) end
+	for _ = 1, 240 do Solver.step(c, spread, 1 / 60, calm) end
+	local gap = vector.magnitude(c.pos[3 * n + 3] - c.pos[3 * n + 2])
+	check("a split opens", gap > 0.6, string.format("hem gap %.2f studs", gap))
+end
+
 local t0 = os.clock()
 for _ = 1, 6000 do Solver.step(cloth, pinsAt(o), 1 / 60, body) end
 print(string.format("cost: %.1f microseconds per cloth per frame (5x7, 3 passes, 1 capsule)", (os.clock() - t0) / 6000 * 1e6))

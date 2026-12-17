@@ -57,7 +57,7 @@ local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Include
 local groundList = {}
 if map then
-	for _, n in ipairs({ "Terrain", "Roads", "Towns", "Landmarks" }) do
+	for _, n in ipairs({ "Ground", "Terrain", "Roads", "Towns", "Landmarks" }) do
 		local f = map:FindFirstChild(n)
 		if f then table.insert(groundList, f) end
 	end
@@ -89,7 +89,7 @@ overlap.FilterType = Enum.RaycastFilterType.Exclude
 local function clearSpot(center, footprint, height, maxR)
 	local excl = { root }
 	if map then
-		for _, n in ipairs({ "Terrain", "Roads", "Water", "SafeZones", "Sky" }) do
+		for _, n in ipairs({ "Ground", "Terrain", "Roads", "Water", "SafeZones", "Sky" }) do
 			local f = map:FindFirstChild(n)
 			if f then table.insert(excl, f) end
 		end
@@ -1158,7 +1158,7 @@ function W.build()
 					local a = anchorPos(site.anchor)
 					if a then
 						local off = site.offset and Vector3.new(site.offset[1], 0, site.offset[3]) or Vector3.zero
-						pos = clearSpot(a + off, Vector3.new(20, 0, 10), 16, 200)
+						pos = clearSpot(a + off, Vector3.new(20, 0, 10), 16, 200) or clearSpot(a + off, Vector3.new(20, 0, 10), 16, 700)
 					end
 				elseif site.studio and galleryCF then
 					doorN += 1

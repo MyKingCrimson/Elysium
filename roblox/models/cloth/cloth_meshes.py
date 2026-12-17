@@ -51,6 +51,32 @@ def skirt_points():
     return grid
 
 
+# Hunters' coat skirts (hide sets, Dec 16): split at the back and both sides so they clear a saddle. A split is a column
+# given twice at the same place: the solver ties no point across a zero-width gap and the mesh leaves that cell open.
+SPLIT_ANGLES = (-78, -40, 0, 0, 45, 90, 90, 135, 180, 180, 220, 258)  # degrees round the hips; 0 = right side, 90 = back
+VENT = 7  # degrees each side of a split stands apart at the hem, at rest
+
+
+def split_skirt_points(rows, step):
+    """A coat skirt in four panels (right front, right back, left back, left front), pinned round the hips."""
+    def points():
+        top = 0.05
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            half_w, half_d = 1.06 * (1 + 0.36 * t), 0.60 * (1 + 0.6 * t)  # an A-line: it flares from the belt
+            ring = []
+            for k, deg in enumerate(SPLIT_ANGLES):
+                twin = SPLIT_ANGLES[k - 1] == deg if k else False  # the second column of a split
+                first = k + 1 < len(SPLIT_ANGLES) and SPLIT_ANGLES[k + 1] == deg
+                deg += VENT * t * (1 if twin else -1 if first else 0)  # the vent hangs open, wider toward the hem
+                c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                ring.append((half_w * math.copysign(abs(c) ** 0.45, c), half_d * math.copysign(abs(s) ** 0.45, s), top - step * row))
+            grid.append(ring)
+        return grid
+    return points
+
+
 def panel_points(cols, rows, width, length, flare=0.0):
     """A flat hanging panel with its pinned edge at the origin: for cloths hung on anything (saddles, banners)."""
     def points():
@@ -63,9 +89,28 @@ def panel_points(cols, rows, width, length, flare=0.0):
     return points
 
 
-# name -> grid builder. The first two are worn by people; the panels are placed by the caller (ClothWear.attachTo).
-KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points,
-         "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2)}
+def tabard_points(side):
+    """An armour tabard or loin panel pinned along the belt of the LowerTorso (front: side -1, back: side 1),
+    three columns across, five rows down to the knee, flaring a little and falling clear of the legs."""
+    def points():
+        cols, rows, top, step = 3, 5, 0.12, 0.42
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            half = 0.42 * (1 + 0.12 * t)
+            cols_x = [half * (2 * col / (cols - 1) - 1) for col in range(cols)]
+            if side > 0:
+                cols_x.reverse()  # the first column is on the cloth's left as seen from outside
+            grid.append([(x, side * (0.56 + 0.08 * t), top - step * row) for x in cols_x])
+        return grid
+    return points
+
+
+# name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
+KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
+         "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
+         "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54)}
+COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
 def paint_map(path: Path, hem: bool = True, coat: bool = False) -> None:
@@ -124,6 +169,11 @@ def build(kind: str, out: Path) -> dict:
     grid = KINDS[kind]()
     rows, cols = len(grid), len(grid[0])
     fine_rows, fine_cols = (rows - 1) * FINE + 1, (cols - 1) * FINE + 1
+    gaps = [math.dist(grid[-1][c], grid[-1][c + 1]) for c in range(cols - 1)]
+    split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # a split: no cloth in this cell
+    reach = [0.0]
+    for c in range(cols - 1):
+        reach.append(reach[-1] + gaps[c])
     verts, uvs, weights = [], [], []
     for fr in range(fine_rows):
         r0, tr = min(fr // FINE, rows - 2), None
@@ -133,10 +183,11 @@ def build(kind: str, out: Path) -> dict:
             tc = (fc - c0 * FINE) / FINE
             top, bottom = lerp(grid[r0][c0], grid[r0][c0 + 1], tc), lerp(grid[r0 + 1][c0], grid[r0 + 1][c0 + 1], tc)
             verts.append(lerp(top, bottom, tr))
-            uvs.append((fc / (fine_cols - 1), 1 - fr / (fine_rows - 1)))
+            u = (reach[c0] + gaps[c0] * tc) / reach[-1] if split else fc / (fine_cols - 1)  # split skirts: u by the hem's length
+            uvs.append((u, 1 - fr / (fine_rows - 1)))
             weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
     faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
-             for fr in range(fine_rows - 1) for fc in range(fine_cols - 1)]
+             for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // FINE, cols - 2) not in split]
     mesh = bpy.data.meshes.new(kind)
     mesh.from_pydata(verts, [], faces)
     layer = mesh.uv_layers.new()
@@ -148,7 +199,7 @@ def build(kind: str, out: Path) -> dict:
     bpy.context.scene.collection.objects.link(obj)
 
     map_path = out / f"{kind}_Color.png"
-    paint_map(map_path, coat=(kind == "CoatSkirt"))
+    paint_map(map_path, coat=kind in COATS)
     mat = bpy.data.materials.new(kind)
     mat.use_nodes = True
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")

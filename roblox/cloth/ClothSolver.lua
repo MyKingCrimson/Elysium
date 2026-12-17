@@ -55,7 +55,9 @@ function ClothSolver.new(rest: { vector }, cols: number, rows: number, cfg: Conf
 		for col = 1, cols do
 			local i = at(cloth, col, row)
 			cloth.down[i] = row > 1 and vector.magnitude(rest[i] - rest[i - cols]) or 0
-			cloth.across[i] = col < cols and vector.magnitude(rest[i + 1] - rest[i]) or 0
+			-- a split (coat vent): two columns pinned at one point are never tied across, however far apart they hang
+			local split = col < cols and vector.magnitude(rest[col + 1] - rest[col]) < 1e-4
+			cloth.across[i] = (col < cols and not split) and vector.magnitude(rest[i + 1] - rest[i]) or 0
 			cloth.offset[i] = rest[i] - rest[col]
 		end
 	end
@@ -146,7 +148,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			for col = 1, cols do
 				local i = at(cloth, col, row)
 				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end
+				if col < cols and cloth.across[i] > 0 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- 0 = a split (coat vents)
 				if row > 2 and cfg.Bend > 0 then
 					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
 					local top = i - 2 * cols

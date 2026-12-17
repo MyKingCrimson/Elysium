@@ -62,6 +62,7 @@ L.CFG = {
 	MinMove = 0.5, -- floors, so a battered body can still limp away
 	MinJump = 0.35,
 	MinSense = 0.15,
+	WoundKinds = { dagger = "pierce", spear = "pierce", mace = "blunt", staff = "blunt", fists = "blunt" }, -- [ElysiumMagic] by weapon class; anything else cuts
 }
 
 ---------------------------------------------------------------------------

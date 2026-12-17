@@ -5,7 +5,7 @@ Run in Studio (edit mode) after importing Cape.fbx and CoatSkirt.fbx with the 3D
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ["ClothData", "ClothShapeData", "ClothSolver", "ClothWear", "ClothSim"]
+MODULES = ["ClothData", "ClothShapeData", "ClothSetDrapes", "ClothSolver", "ClothWear", "ClothSim"]
 
 HEAD = r"""-- Elysium: flowing cloth (capes, coat skirts). Run once in Studio, edit mode. Safe to run again.
 local RS = game:GetService("ReplicatedStorage")
@@ -22,11 +22,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant" }) do
+for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end

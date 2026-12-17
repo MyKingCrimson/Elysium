@@ -1,6 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
--- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData.
--- API: Sky.start(), Sky.stop(), Sky.setContribution(name, t), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook().
+-- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData, FogService.
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
+--   Sky.setContribution(name, t) (adds fog through FogService; city gates use it).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -20,7 +21,9 @@
 --     drawn on an EditableImage. Night brightness rises with the phase. If
 --     EditableImage is not allowed it falls back to the Sky moon, swapping
 --     Sky.MoonTextureId from CFG.Moon.Textures if you upload phase textures.
---   * Weather: cloud cover, cloud colour, brightness, grey wash, atmosphere.
+--   * Weather: cloud cover, cloud colour, brightness, grey wash. How thick the
+--     fog is comes from FogService (weather, dawn dew, fog zones); this module
+--     adds its night and season shading, the look-up thinning and the colours.
 --   * Seasons (WorldTime.state().season): each has its skybox and its own
 --     light, haze and saturation (Theme.Sky.Seasons), blended in over the
 --     first part of the season.
@@ -30,8 +33,7 @@
 --     twinkle; shooting stars cross now and then, many on the first night
 --     of a season.
 --   * Looking up thins the haze (CFG.LookUp), so fog lies on the land, not in the sky.
---   * Other systems add to the atmosphere with SkySystem.setContribution
---     (DawnFog does) and flash the sky with SkySystem.flash (lightning).
+--   * Lightning flashes the sky through SkySystem.flash.
 --
 -- Cities and other places with their own light set
 --   Lighting:SetAttribute("SkyOverride", true) on the client; this module then
@@ -48,6 +50,7 @@ local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
+local FogService = require(ReplicatedStorage:WaitForChild("FogService"))
 
 local Sky = {}
 
@@ -78,11 +81,9 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
 	},
-	-- Thinner than the map thread's 0.34 / 0.3 / 1.6 at the owner's wish (Dec 13), so the skybox shows;
-	-- the far map (simplified at range by the engine) is a little less hidden.
-	-- A clear day is clear: this is the fair-weather floor. Heavy fog comes only
-	-- from the weather (WeatherData Atmo/Haze per state) and the dawn fog.
-	Atmosphere = { Density = 0.16, Offset = 0.18, Haze = 0.15, Glare = 0.25 },
+	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
+	-- the sun's glare in the haze stays with the sky.
+	Atmosphere = { Glare = 0.25 },
 	-- Looking up thins the air, so the fog lies on the land and not in the sky.
 	LookUp = { From = 0.02, To = 0.5, Haze = 0.25, Density = 0.7, Speed = 3 }, -- look.Y range; multipliers when looking fully up
 	-- Shooting stars: a streak now and then on a clear night, many on the first night of a season.
@@ -126,7 +127,6 @@ local CFG = {
 		Painted = {
 			CloudCover = 0.34, -- most the moving engine clouds may cover
 			CloudTint = 0.6, -- how far those clouds take the painted sky's haze colour
-			WeatherHaze = 0.25, -- share of a weather's haze that still applies
 			WeatherGrey = 0.35, -- share of a weather's desaturation that still applies
 			EngineClouds = false, -- the engine's cloud layer; off, because CloudCards draws the moving clouds
 		},
@@ -845,7 +845,6 @@ end
 ---------------------------------------------------------------------------
 -- State
 ---------------------------------------------------------------------------
-local contributions = {} -- [name] = { Density, Haze, Offset, Color, Glare }
 local flashLevel = 0
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
 local skyDrift = 0 -- degrees the skybox is turned
@@ -859,13 +858,15 @@ local skyObj, atmo, clouds, grade
 local lastPhase = 0
 local folder
 
-function Sky.setContribution(name, t)
-	contributions[name] = t
-end
-
 -- Lightning: brief flash, 0..1 (several flashes stack, capped).
 function Sky.flash(strength)
 	flashLevel = math.min(1.5, flashLevel + strength)
+end
+
+-- Other systems add fog (a city's air) through FogService; kept here because callers such as
+-- the city gates look for it on the sky.
+function Sky.setContribution(name, t)
+	FogService.setContribution(name, t)
 end
 
 -- For CloudCards: cloud cover 0..1, the current painted sky's cloud colour
@@ -1091,21 +1092,11 @@ local function step(dt)
 		applyMoonPhase(st.phase)
 	end
 
-	-- atmosphere contributions (dawn fog etc.)
-	local addDensity, addHaze, addOffset, addGlare = 0, 0, 0, 0
-	local fogColor, fogWeight = nil, 0
-	for _, c in pairs(contributions) do
-		addDensity += c.Density or 0
-		addHaze += c.Haze or 0
-		addOffset += c.Offset or 0
-		addGlare += c.Glare or 0
-		if c.Color and (c.Weight or 0) > fogWeight then
-			fogColor, fogWeight = c.Color, c.Weight
-		end
-	end
+	-- fog: how thick, from FogService (weather, dawn dew, fog zones)
+	local fog = FogService.atmosphere()
 
 	-- bodies
-	local visible = w.Sun * (1 - math.clamp(addDensity * 1.4, 0, 0.85))
+	local visible = w.Sun * (1 - 0.85 * fog.Thick)
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
 	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
@@ -1182,13 +1173,16 @@ local function step(dt)
 	-- the veil must also close the sky overhead, so it undoes the look-up thinning
 	local V = CFG.SkySet.Veil
 	local up = lookUp * (1 - veil)
-	atmo.Density = math.clamp((A.Density + p.Dens + season.Density + w.Atmo + addDensity) * lerp(1, U.Density, lookUp), 0, 1)
+	-- the palette (thinner at night, so the stars show) and the season shade the fog's look
+	atmo.Density = math.clamp((fog.Density + p.Dens + season.Density) * lerp(1, U.Density, lookUp), 0, 1)
 	local painted = paintedSkies() and CFG.SkySet.Painted or nil
-	local weatherHaze = w.Haze * (painted and painted.WeatherHaze or 1)
-	local haze = math.clamp((A.Haze + p.Haze + season.Haze + weatherHaze + addHaze) * lerp(1, U.Haze, up), 0, 10)
+	local haze = math.clamp((fog.Haze + p.Haze + season.Haze) * lerp(1, U.Haze, up), 0, 10)
 	atmo.Haze = lerp(haze, V.Haze, veil)
-	atmo.Offset = math.clamp(A.Offset + addOffset, 0, 1)
-	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) + addGlare)
+	atmo.Offset = fog.Offset
+	if FogService.hasStartDistance() then
+		(atmo :: any).StartDistance = fog.StartDistance
+	end
+	atmo.Glare = math.max(0, A.Glare * (1 - w.Grey) * (1 - fog.Thick))
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
 	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
 	local box = skyNow and LOOK.Skies and LOOK.Skies[skyNow]
@@ -1197,7 +1191,7 @@ local function step(dt)
 		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * CFG.SkySet.HazeSpeed))
 		ac = ac:Lerp(hazeNow, CFG.SkySet.HazeTint)
 	end
-	if fogColor then ac = ac:Lerp(fogColor, math.clamp(fogWeight, 0, 1)) end
+	ac = ac:Lerp(fog.Color, fog.Tint)
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
 
@@ -1255,7 +1249,7 @@ function Sky.start()
 			for _, plr in ipairs(Players:GetPlayers()) do
 				if plr.Character then table.insert(list, plr.Character) end
 			end
-			for _, n in ipairs({ "ClientGrass", "ClientWeather", "ClientDawnFog" }) do
+			for _, n in ipairs({ "ClientGrass", "ClientWeather", "ClientMist" }) do
 				local f = workspace:FindFirstChild(n)
 				if f then table.insert(list, f) end
 			end

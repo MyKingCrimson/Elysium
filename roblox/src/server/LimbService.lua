@@ -65,6 +65,7 @@ function S.track(char)
 	local st = { limbs = LIMB.newLimbs(), lastHit = -math.huge, hum = hum }
 	if hum then st.baseJump = CFG.BaseJumpHeight or (hum.UseJumpPower and hum.JumpPower or hum.JumpHeight) end
 	tracked[char] = st
+	char:AddTag("LimbTracked") -- [ElysiumMagic] clients find bodies with limb health by this tag (InjuryFX)
 	publish(char, st)
 	char:GetAttributeChangedSignal("Weapon"):Connect(function()
 		if tracked[char] then publish(char, st) end
@@ -132,6 +133,10 @@ function S.hit(targetChar, attackerChar, atk, kind, chain, blocked)
 		region = LIMB.pickRegion(zoneOf(swingName(atk, chain)), side)
 	end
 	local broke = S.damage(targetChar, region, LIMB.hitDamage(atk, kind, blocked))
+	-- [ElysiumMagic] what made the injury (cut, pierce, blunt), so clients can draw the right one (InjuryFX)
+	local held = attackerChar and WEAPONS[attackerChar:GetAttribute("Weapon") or ""]
+	local hurtBy = blocked and "blunt" or (LIMB.CFG.WoundKinds and LIMB.CFG.WoundKinds[held and held.Class or "fists"]) or "cut"
+	targetChar:SetAttribute("LimbHurt_" .. region, hurtBy)
 	if not blocked then st.lastHit = os.clock() end
 	return region, broke
 end

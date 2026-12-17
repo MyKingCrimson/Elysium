@@ -317,6 +317,35 @@ debugHook.OnInvoke = function(cmd, ...)
 		return nil
 	elseif cmd == "enter" then MINE.enterCave(args[1], args[2]) return args[1].Character and args[1].Character:GetPivot().Position
 	elseif cmd == "leave" then MINE.leaveCave(args[1], args[2]) return args[1].Character and args[1].Character:GetPivot().Position
+	elseif cmd == "spots" then
+		-- start an active session on the nearest active vein, roll n spots, report how many face the player
+		local p, n = args[1], args[2] or 40
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if not root then return "no character" end
+		local best, bd
+		for _, v in pairs(W.veins) do
+			if v:GetAttribute("Mode") == "active" and v.PrimaryPart then
+				local d = (v.PrimaryPart.Position - root.Position).Magnitude
+				if not bd or d < bd then best, bd = v, d end
+			end
+		end
+		if not best then return "no active vein" end
+		root.CFrame = CFrame.new(best.PrimaryPart.Position + Vector3.new(0, 0, 6), best.PrimaryPart.Position)
+		task.wait(0.3)
+		MINE.start(p, best)
+		task.wait(0.2)
+		if not MINE._session(p) then return "session did not start (pickaxe/level?) at " .. best:GetFullName() end
+		local rock = best.PrimaryPart
+		local toward = rock.CFrame:VectorToObjectSpace(root.Position - rock.Position).Unit
+		local facing, low, minDot = 0, 0, 1
+		for _ = 1, n do
+			local s = MINE._newSpot(p)
+			local d = s.a.Unit:Dot(toward)
+			minDot = math.min(minDot, d)
+			if d >= C.Mining.Active.SpotFacing - 0.01 then facing += 1 end
+			if s.a.Y < -rock.Size.Y / 2 * C.Mining.Active.SpotMinHeight - 0.01 then low += 1 end
+		end
+		return ("%s: %d/%d spots face the player (min dot %.2f), %d too low"):format(best:GetAttribute("Ore"), facing, n, minDot, low)
 	elseif cmd == "cave" then
 		local cave = W.caves[args[1]]
 		if not cave then return "no cave" end

@@ -53,6 +53,10 @@ C.Ores = {
 C.OreOrder = { "Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian",
 	"Emerald", "Ruby", "Platinum", "Diamond", "Mithral", "Adamante", "GlacialObsidian" }
 
+-- Every metal that can be forged into armour: each has its own smithing look in three cuts
+-- (Strength plate, Dexterity, Arcane; models in roblox/models/items/armour_forged.py and armour_styles.py).
+local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
+
 -- Metals, alloys and gems as working materials (bars, cut gems, knapped glass).
 -- smith = smithing level of the material's recipes (proposed)
 C.Materials = {
@@ -136,6 +140,9 @@ C.Mining = {
 		SpotRadius = 1.15, SpotShrinkPerCombo = 0.06, SpotShrinkPerTier = 0.06, SpotMinRadius = 0.45,
 		SpotMoveSeconds = 2.6, SpotMoveFaster = 0.12, SpotMoveMin = 0.9, -- seconds a spot takes to drift
 		SpotDrift = 1.4, -- studs a spot drifts while it waits
+		SpotFacing = 0.35, -- spots only on the rock's side facing you (dot with the direction to you)
+		SpotMinHeight = 0.35, -- and no lower than this share of half the rock's height below its middle
+		SpotPickSlack = 1.6, -- client: a click whose ray passes within this many spot radii of the spot aims at it
 		Tolerance = 0.35, -- studs of slack on the spot hit test (lag)
 		LagWindow = 0.35, -- s: a hit counts if it matches the spot anywhere in the last LagWindow
 		Yield = { 3, 5 }, BonusRolls = 3, BonusChance = 0.3, -- extra rolls on break
@@ -204,7 +211,7 @@ C.Sites = {
 		weights = { Obsidian = 6, Coal = 1 }, hazard = "Obsidian", note = "The Colum's volcanic eastern face" },
 	{ id = "ColumPeaks", name = "Colum peaks", kind = "peaks", region = { -3200, -11200, 3600, -5000 }, count = 6, live = true,
 		weights = { Adamante = 1 }, note = "Highest peaks of the Colum, found by sampling terrain height" },
-	{ id = "BelethWest", name = "Western Beleth", kind = "ridge", anchor = "Dalbry", offset = { -900, 0, 0 }, radius = 200, count = 4, live = true,
+	{ id = "BelethWest", name = "Western Beleth", kind = "ridge", anchor = "Dalbry", offset = { -250, 0, 0 }, radius = 200, count = 4, live = true,
 		weights = { GlacialObsidian = 1 }, proposed = true, note = "OPEN: exact westernmost point of Beleth" },
 	-- dedicated systems whose places the world database does not give yet (OPEN):
 	{ id = "AmethystCave", name = "Amethyst Cave", kind = "cave", cave = "Gem", gem = "Amethyst", studio = true },
@@ -321,15 +328,37 @@ C.Smithing = {
 			metals = { "Copper", "Lead", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "Mithral", "Adamantine" }, base = { Damage = 3, Weight = 0.05 },
 			note = "Archery is not built yet" },
 		Helm = { name = "Helm", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 3, hits = 6, kind = "armor", slot = "Helmet",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 6, Poise = 3, Weight = 3 } },
+			metals = ARMOUR_METALS, base = { Armor = 6, Poise = 3, Weight = 3 } },
 		Cuirass = { name = "Cuirass", station = "Anvil", bars = 5, comps = { LeatherStrap = 2 }, lvl = 8, hits = 10, kind = "armor", slot = "Chest",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 16, Poise = 9, Weight = 12, Slow = 1 } },
+			metals = ARMOUR_METALS, base = { Armor = 16, Poise = 9, Weight = 12, Slow = 1 } },
 		Gauntlets = { name = "Gauntlets", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Gloves",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 4, Poise = 2, Weight = 2 } },
+			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2 } },
 		Greaves = { name = "Greaves", station = "Anvil", bars = 3, comps = { LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "armor", slot = "Pants",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 8, Poise = 5, Weight = 7, Slow = 0.5 } },
+			metals = ARMOUR_METALS, base = { Armor = 8, Poise = 5, Weight = 7, Slow = 0.5 } },
 		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
+			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
+		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
+		DexHelm = { name = "Duelist's Helm", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 5, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Dex",
+			metals = ARMOUR_METALS, base = { Armor = 3.6, Poise = 1.5, Weight = 1.5 } },
+		DexCuirass = { name = "Duelist's Cuirass", station = "Anvil", bars = 3, comps = { LeatherStrap = 3 }, lvl = 10, hits = 8, kind = "armor", slot = "Chest", armorCut = "Dex",
+			metals = ARMOUR_METALS, base = { Armor = 9.6, Poise = 4.5, Weight = 6 } },
+		DexBracers = { name = "Duelist's Bracers", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 4, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Dex",
+			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1, Weight = 1 } },
+		DexGreaves = { name = "Duelist's Greaves", station = "Anvil", bars = 2, comps = { LeatherStrap = 2 }, lvl = 7, hits = 6, kind = "armor", slot = "Pants", armorCut = "Dex",
+			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.5, Weight = 3.5 } },
+		DexBoots = { name = "Duelist's Boots", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 4, hits = 4, kind = "armor", slot = "Boots", armorCut = "Dex",
+			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1, Weight = 1.2 } },
+		-- The Arcane cut (armorCut = "Arcane"): the metal as fittings round a focus on cloth. Little armour, Ward instead. (proposed)
+		ArcaneCrown = { name = "Spellward Crown", station = "Anvil", bars = 1, comps = { ClothWrap = 2 }, lvl = 6, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Arcane",
+			metals = ARMOUR_METALS, base = { Armor = 1.8, Poise = 0.8, Ward = 2, Weight = 0.9 } },
+		ArcaneRobe = { name = "Spellward Robe", station = "Anvil", bars = 2, comps = { ClothWrap = 4 }, lvl = 11, hits = 8, kind = "armor", slot = "Chest", armorCut = "Arcane",
+			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.2, Ward = 4, Resolve = 1, Weight = 3.6 } },
+		ArcaneCuffs = { name = "Spellward Cuffs", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 5, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Arcane",
+			metals = ARMOUR_METALS, base = { Armor = 1.2, Poise = 0.5, Ward = 1, Weight = 0.6 } },
+		ArcaneLeggings = { name = "Spellward Leggings", station = "Anvil", bars = 1, comps = { ClothWrap = 2 }, lvl = 8, hits = 6, kind = "armor", slot = "Pants", armorCut = "Arcane",
+			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1.2, Ward = 2, Weight = 2.1 } },
+		ArcaneShoes = { name = "Spellward Shoes", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 5, hits = 4, kind = "armor", slot = "Boots", armorCut = "Arcane",
+			metals = ARMOUR_METALS, base = { Armor = 1.2, Poise = 0.5, Ward = 1, Weight = 0.7 } },
 		Ring = { name = "Ring", station = "Jeweller", bars = 1, comps = {}, lvl = 0, hits = 4, kind = "ring", slot = "Ring", gems = true,
 			metals = { "Copper", "Silver", "Gold", "Electrum", "Platinum", "Mithral", "Adamantine" }, base = { Ward = 1, Weight = 0.05 } },
 		Amulet = { name = "Amulet", station = "Jeweller", bars = 1, comps = { LeatherStrap = 1 }, lvl = 3, hits = 5, kind = "accessory", slot = "Accessory", gems = true,

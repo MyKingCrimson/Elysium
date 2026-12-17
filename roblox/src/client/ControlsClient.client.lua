@@ -3,18 +3,24 @@
 --
 -- Phones: on-screen combat buttons around Roblox's jump button (Strike,
 -- Heavy, Feint, Block, Dash, Run) and Bag / Menu buttons at the top right.
--- Gamepads: RB light, RT heavy, LT feint, LB block/parry, B dash, L3 sprint,
--- DPad left/right switch weapon, DPad up holster, X use the first item on
--- the hotbar, Y inventory (InventoryClient), DPad down menu (MenuClient).
+-- Buttons other scripts make with ContextActionService (Hook, Drop, spells)
+-- are moved to their own row above those, so nothing overlaps.
+-- Gamepads: RB light, RT heavy, LT feint, LB block/parry, B dash (B slides
+-- instead while running: Parkour.padSlides), L3 sprint, DPad left/right switch
+-- weapon (past the last one puts it away), X use the first item on the hotbar
+-- (only when no prompt is showing: X is also the prompt button), Y inventory
+-- (InventoryClient), DPad down menu (MenuClient), DPad up the hook (Grapple).
 -- Combat actions go through CombatClient's CombatAction hook, so they behave
 -- exactly like the mouse and keyboard ones.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
+local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour"))
 local C = UI.Color
 local player = Players.LocalPlayer
 local scripts = player:WaitForChild("PlayerScripts")
@@ -104,12 +110,68 @@ local function cornerButton(text, x, onTap)
 	}, "ghost")
 	return b
 end
+-- Buttons that other scripts make with ContextActionService (the hook, letting go of a
+-- bar, spells) appear in Roblox's own frame by the jump button, on top of the ones
+-- above. They get their own row above the combat buttons instead, in the same units.
+local ACTION_ROW = { y = -450, size = 80, x = { Hook = -90, Drop = -215 }, free = { -340, -465, -590, -715 } }
+local placing = false
+local function placeActionButtons()
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("ContextButtonFrame", true)
+	local scaleObj = root:FindFirstChildOfClass("UIScale")
+	if not (frame and scaleObj) or placing then return end
+	placing = true
+	local s = scaleObj.Scale
+	local corner = root.AbsolutePosition + root.AbsoluteSize
+	local nextFree = 1
+	for _, b in ipairs(frame:GetChildren()) do
+		if b:IsA("GuiButton") then
+			local title = b:FindFirstChild("ActionTitle", true)
+			local name = title and title:IsA("TextLabel") and title.Text or ""
+			local x = ACTION_ROW.x[name]
+			if not x then
+				x = ACTION_ROW.free[math.min(nextFree, #ACTION_ROW.free)]
+				nextFree += 1
+			end
+			local size = ACTION_ROW.size * s
+			local centre = corner + Vector2.new(x, ACTION_ROW.y) * s
+			b.AnchorPoint = Vector2.zero
+			b.Size = UDim2.fromOffset(size, size)
+			b.Position = UDim2.fromOffset(centre.X - frame.AbsolutePosition.X - size / 2, centre.Y - frame.AbsolutePosition.Y - size / 2)
+		end
+	end
+	placing = false
+end
+local watched = {}
+local function watchActionFrame()
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("ContextButtonFrame", true)
+	if not frame or watched[frame] then return end
+	watched[frame] = true
+	-- Roblox lays a button out when it is made; ours runs after that
+	local function follow(b)
+		if b:IsA("GuiButton") then
+			b:GetPropertyChangedSignal("Position"):Connect(function() if not placing then task.defer(placeActionButtons) end end)
+		end
+	end
+	for _, b in ipairs(frame:GetChildren()) do follow(b) end
+	frame.ChildAdded:Connect(function(b)
+		follow(b)
+		task.defer(placeActionButtons)
+	end)
+	frame.Destroying:Connect(function() watched[frame] = nil end)
+	placeActionButtons()
+end
+player.PlayerGui.ChildAdded:Connect(function(c) if c.Name == "TouchGui" then task.delay(0.5, watchActionFrame) end end)
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(placeActionButtons) end)
+
 cornerButton("Menu", -24, function() if menuHook then menuHook:Fire() end end)
 cornerButton("Bag", -146, function() if inventoryHook then inventoryHook:Fire() end end)
 
 local function refreshTouch()
 	gui.Enabled = UI.isTouch() and player.Character ~= nil and not UI.Overlay.Menu
 	root.Visible = not (UI.Overlay.Inventory or UI.Overlay.Equipment)
+	if gui.Enabled then watchActionFrame() placeActionButtons() end
 end
 UI.InputModeChanged:Connect(refreshTouch)
 UI.OverlayChanged:Connect(refreshTouch)
@@ -133,6 +195,32 @@ local function useFirstItem()
 	end
 end
 
+-- DPad up is the hook, so weapons are put away by cycling past the last one (or before the first)
+local function cycle(step)
+	if not inv then return end
+	local last, first
+	for i, s in ipairs(inv.bar) do
+		local def = s and ITEMS.Items[s.id]
+		if def and def.kind == "weapon" then
+			first = first or i
+			last = i
+		end
+	end
+	local active = inv.active or 0
+	if active ~= 0 and ((step == 1 and active == last) or (step == -1 and active == first)) then
+		invRemote:FireServer("Holster")
+	else
+		invRemote:FireServer("Cycle", step)
+	end
+end
+
+-- X is also the prompt button: with a prompt showing, X is for the prompt alone
+local promptsShown = 0
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	promptsShown += 1
+	prompt.PromptHidden:Once(function() promptsShown = math.max(0, promptsShown - 1) end)
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if input.UserInputType.Name:sub(1, 7) ~= "Gamepad" then return end
 	if UI.Overlay.Menu or UI.Overlay.Inventory or UI.Overlay.Equipment then return end
@@ -147,17 +235,16 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif k == K.ButtonL1 then
 		act("BlockStart")
 	elseif k == K.ButtonB then
-		act("Dodge")
+		local c = player.Character
+		if not PARKOUR.padSlides(c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid")) then act("Dodge") end
 	elseif k == K.ButtonL3 then
 		act("Sprint")
 	elseif k == K.DPadRight then
-		invRemote:FireServer("Cycle", 1)
+		cycle(1)
 	elseif k == K.DPadLeft then
-		invRemote:FireServer("Cycle", -1)
-	elseif k == K.DPadUp then
-		invRemote:FireServer("Holster")
+		cycle(-1)
 	elseif k == K.ButtonX then
-		useFirstItem()
+		if promptsShown == 0 then useFirstItem() end
 	end
 end)
 

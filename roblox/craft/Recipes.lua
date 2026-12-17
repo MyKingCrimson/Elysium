@@ -170,6 +170,8 @@ local FORGE_CAT = {
 	Pickaxe = "Tools", Hammer = "Tools", Hatchet = "Tools",
 	Dagger = "Weapons", Sword = "Weapons", Mace = "Weapons", Spear = "Weapons", Battleaxe = "Weapons",
 	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
+	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
+	ArcaneCrown = "Armor", ArcaneRobe = "Armor", ArcaneCuffs = "Armor", ArcaneLeggings = "Armor", ArcaneShoes = "Armor",
 	Arrowheads = "Ammo", Ring = "Rings", Amulet = "Amulets", Gem = "Cut gems",
 }
 
@@ -211,7 +213,7 @@ end
 
 local function finish(rec)
 	rec.materialTier = materialTier(rec.materials)
-	rec.difficulty = Recipes.difficulty(rec, rec.levelReq)
+	rec.difficulty = Recipes.recipeDifficulty(rec, rec.levelReq)
 	if not rec.baseCraftTime then
 		if rec.minigame == "rhythm" then
 			rec.baseCraftTime = Recipes.rhythmParams(rec.difficulty).seconds
@@ -359,10 +361,23 @@ function Recipes.previewId(rec, gemId) return Recipes.outputId(rec, "Common", ge
 ---------------------------------------------------------------------------
 -- Difficulty and minigame parameters
 ---------------------------------------------------------------------------
-function Recipes.difficulty(rec, skillLevel, gemId)
+-- the recipe's own rating (rarity + material tier); sets its base craft time
+function Recipes.recipeDifficulty(rec, skillLevel, gemId)
 	local Df = R.Difficulty
 	local req = Recipes.levelReq(rec, gemId)
 	local d = (Df.Rarity[rec.rarity] or 1) + (rec.materialTier or 0) - ((skillLevel or req) - req) / Df.LevelStep
+	return math.clamp(math.floor(d + 0.5), Df.Min, Df.Max)
+end
+
+-- the minigame's difficulty for this player: rises with their skill level
+-- (the learning curve), plus a little for rarer recipes and materials
+function Recipes.difficulty(rec, skillLevel, gemId)
+	local Df = R.Difficulty
+	local lvl = skillLevel or Recipes.levelReq(rec, gemId)
+	local s = math.clamp((lvl - 1) / math.max(1, Df.SkillCap - 1), 0, 1)
+	local d = 1 + Df.SkillSpan * s ^ Df.SkillCurve
+		+ ((Df.Rarity[rec.rarity] or 1) - 1) * Df.RarityWeight
+		+ (rec.materialTier or 0) * Df.TierWeight
 	return math.clamp(math.floor(d + 0.5), Df.Min, Df.Max)
 end
 
@@ -381,6 +396,8 @@ function Recipes.rhythmParams(difficulty)
 		perfect = L(Rh.Perfect), great = L(Rh.Great), good = L(Rh.Good),
 		radius = L(Rh.Radius),
 		spacing = L(Rh.Spacing),
+		halfBeats = difficulty >= Rh.HalfBeatsFrom,
+		countIn = Rh.CountIn,
 		sliders = difficulty >= Rh.SliderFrom,
 		spinners = difficulty >= Rh.SpinnerFrom,
 	}

@@ -170,6 +170,13 @@ function F.finish(player, inputs)
 	S.addXP(player, rec.skill, Recipes.xp(rec, run.gem))
 	RS.discover(player)
 	local out = { id = outId, count = rec.outputQty, boxed = boxed, grade = grade, score = math.floor(score + 0.5), recipe = rec.id }
+	-- personal best per recipe (kept in the book, so it saves with it)
+	if run.map and k.book then
+		k.book.best = type(k.book.best) == "table" and k.book.best or {}
+		local prev = tonumber(k.book.best[rec.id]) or 0
+		if out.score > prev then k.book.best[rec.id] = out.score end
+		out.best, out.prevBest = math.max(prev, out.score), prev
+	end
 	for kk, v in pairs(extra) do out[kk] = v end
 	return true, out
 end

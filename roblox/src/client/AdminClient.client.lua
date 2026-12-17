@@ -533,6 +533,25 @@ local function build()
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
+	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
+	if okSpells and type(spellData) == "table" then
+		for i, id in ipairs(spellData.Order) do
+			local spell = spellData.Spells[id]
+			row(tl, "Spell: " .. spell.name, nil, spell.caption, { { text = "Cast", variant = "primary", onClick = function() call("CastSpell", id) end } }, 10 + i)
+		end
+		row(tl, "Break my limbs", nil, "FOR TESTING HEALING AND LIMB REGROWTH", { { text = "Break", onClick = function() call("BreakLimbs") end } }, 30)
+		row(tl, "Injure me", nil, "EVERY BODY REGION: BRUISES, WOUNDS, BREAKS OR A MIX", {
+			{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise") end },
+			{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound") end },
+			{ text = "Break", width = 80, onClick = function() call("Injure", "Break") end },
+			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
+		}, 31)
+	end -- [ElysiumMagic] end
+	-- [ElysiumTraverse] test course for pole swing and the grappling hook
+	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
+	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
+	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 
 	showTab("Items")
 	built = true

@@ -45,7 +45,7 @@ ground.FilterType = Enum.RaycastFilterType.Include
 do
 	local list = {}
 	if map then
-		for _, n in ipairs({ "Terrain", "Roads", "Landmarks", "Fields" }) do
+		for _, n in ipairs({ "Ground", "Terrain", "Roads", "Landmarks", "Fields" }) do
 			local f = map:FindFirstChild(n)
 			if f then table.insert(list, f) end
 		end

@@ -607,6 +607,67 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
+handlers.CastSpell = function(player, spellId)
+	local hook = ServerStorage:FindFirstChild("CastSpell")
+	if not hook then return { ok = false, msg = "Magic is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	local ok, reason = hook:Invoke(player.Character, tostring(spellId))
+	if not ok then return { ok = false, msg = tostring(reason or "Refused.") } end
+	return { ok = true, msg = "Casting " .. tostring(spellId) .. "." }
+end
+
+-- [ElysiumMagic] for testing healing: breaks every limb region of your character
+handlers.BreakLimbs = function(player)
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	for _, region in ipairs({ "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Torso" }) do
+		hook:Invoke(player.Character, region, 1000)
+	end
+	return { ok = true, msg = "Limbs broken." }
+end
+
+-- [ElysiumMagic] for testing healing: one injury of every kind (a = "Bruise" | "Wound" | "Break" | "Mix")
+local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
+local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
+local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
+handlers.Injure = function(player, kind)
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	local heal = ServerStorage:FindFirstChild("HealLimbs")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
+	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
+	for region, mixed in pairs(INJURY_MIX) do
+		player.Character:SetAttribute("LimbHurt_" .. region, INJURY_BY[region]) -- what made it, as a real hit would say
+		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
+	end
+	return { ok = true, msg = "Injured: " .. string.lower(kind) .. "." }
+end
+
+-- [ElysiumTraverse] swing bars and hook rings in front of you, for testing pole swing and the grappling hook
+handlers.TraverseCourse = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnTraverseCourse")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hook then return { ok = false, msg = "Pole swing and grapple are not installed." } end
+	if not root then return { ok = false, msg = "You have no character." } end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local origin = CFrame.lookAlong(root.Position - Vector3.new(0, 3, 0), if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis)
+	hook:Invoke(origin)
+	return { ok = true, msg = "Swing bars and hook rings are ahead of you." }
+end
+
+-- [ElysiumLoot] a bag of a few random items on the ground ahead, for testing drops and looting
+handlers.LootBag = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnLootBag")
+	if not hook then return { ok = false, msg = "Loot bags are not installed." } end
+	local pos = spotFor(player, 1, 1, 6)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local id = hook:Invoke(pos)
+	return { ok = id ~= nil, msg = id and "A loot bag lies ahead of you." or "Could not make a bag." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end
