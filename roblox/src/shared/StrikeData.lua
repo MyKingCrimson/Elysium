@@ -59,7 +59,7 @@ local StrikeData = {
 		Enabled = true, -- false = the fitted crescent mesh and the weapon's own trail, as before
 		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
-		Inner = 0.25, -- where the band starts along the blade (0 = trail base, 1 = tip)
+		Inner = 0, -- where the band starts along the blade (0 = trail base, 1 = tip): the whole blade cuts (critic Dec 17)
 		Outer = 1.12, -- where it ends: just past the tip (the air pushed)
 		Taper = { 0.02, 1 }, -- band width share at the tail and at the head (the head is where the blade is)
 		TaperCurve = 0.7,
