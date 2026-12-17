@@ -1,6 +1,8 @@
 --!strict
 -- Purpose: server authority for spells: validates cast requests, runs cast time, cooldown and interruption, applies the result.
--- Dependencies: ReplicatedStorage.SpellData; ServerScriptService.LimbService (optional, for limb healing).
+-- Dependencies: ReplicatedStorage.SpellData; ServerScriptService.LimbService (optional, for limb healing);
+--   ServerScriptService.SpellService (optional, the skills system: mana cost, heal x SkillSpellEffect, Magic XP,
+--   the ally you face as target). Mend is this one spell whichever key or system starts it.
 -- Public: start(), cast(character, spellId, target?) -> (ok, reason), cancel(character), isCasting(character).
 --   Remotes (ReplicatedStorage.MagicRemotes): Cast (client -> server: spellId, target?), Fx (server -> nearby clients).
 --   Attributes: character "Casting" = spell id while casting, "CastMoveMul"; player "CD_<spell>" = server time it is ready.
@@ -42,6 +44,19 @@ local function limbs(): any
 		limbService = ok and result or false
 	end
 	return limbService
+end
+
+local skillSpells: any = nil
+-- The skills system's side of a spell (mana, Magic XP), or false where it is not installed.
+local function skills(): any
+	if skillSpells == nil then
+		local module = ServerScriptService:FindFirstChild("SpellService")
+		local ok, result = pcall(function()
+			return module and (require :: any)(module)
+		end)
+		skillSpells = ok and type(result) == "table" and result.magicCheck and result or false
+	end
+	return skillSpells
 end
 
 local function humanoidOf(character: Model?): Humanoid?
@@ -140,7 +155,14 @@ local function finish(character: Model, token: number)
 		sendFx("Cancel", character, spell)
 		return
 	end
-	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + spell.Heal)
+	local player = Players:GetPlayerFromCharacter(character)
+	local skill = skills()
+	if player and skill then
+		-- mana is paid as the spell lands, and the heal goes through the skills system for its XP and bonus
+		skill.magicLanded(player, spell.id, target, spell.Heal)
+	else
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + spell.Heal)
+	end
 	local mask = healLimbs(target, spell.LimbHeal)
 	setCooldown(character, spell, spell.Cooldown)
 	sendFx("Release", character, spell, target, mask)
@@ -170,6 +192,12 @@ function Magic.cast(character: Model, spellId: string, target: Model?): (boolean
 	if state ~= nil and state ~= "idle" then return false, "Busy." end
 	local list = readyAt[character]
 	if list and (list[spellId] or 0) > os.clock() then return false, "Not ready." end
+	local player = Players:GetPlayerFromCharacter(character)
+	local skill = skills()
+	if player and skill then
+		local ok, why = skill.magicCheck(player, spellId)
+		if not ok then return false, why end
+	end
 
 	local aim = target or character
 	if aim ~= character then
@@ -216,6 +244,8 @@ local function onCastRequest(player: Player, spellId: unknown, target: unknown)
 		if not target:IsDescendantOf(workspace) then return end
 		aim = target
 	end
+	local skill = skills()
+	if not aim and skill then aim = skill.allyAhead(player, spellId) end
 	Magic.cast(character, spellId, aim)
 end
 

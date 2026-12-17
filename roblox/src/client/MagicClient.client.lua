@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 
 local player = Players.LocalPlayer :: Player
 local castRemote = ReplicatedStorage:WaitForChild(SpellData.Net.Folder):WaitForChild("Cast") :: RemoteEvent
@@ -23,6 +24,8 @@ local function ready(spellId: string): boolean
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or humanoid.Health <= 0 then return false end
 	if character:GetAttribute("Casting") ~= nil then return false end
+	-- a menu or a minigame has the keys (the rhythm game plays on Z / X)
+	if UI.anyOverlay() or player:GetAttribute("CharacterName") == nil then return false end
 	local readyAt = player:GetAttribute("CD_" .. spellId)
 	if typeof(readyAt) == "number" and readyAt > workspace:GetServerTimeNow() then return false end
 	return os.clock() - lastSent >= SpellData.Net.MinGap

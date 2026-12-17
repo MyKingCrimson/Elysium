@@ -35,7 +35,7 @@ local SLIDE = cfg(function() return PARKOUR.Config.Slide.Key end, K.C)
 local HOOK = cfg(function() return TRAVERSE.Grapple.Key end, K.Y)
 local HOOK_PAD = cfg(function() return TRAVERSE.Grapple.Pad end, K.DPadUp)
 local DROP = cfg(function() return TRAVERSE.Pole.DropKey end, K.C)
-local REGROW = cfg(function() return SPELLS.Input.Mend.Key end, K.G)
+local REGROW = cfg(function() return SPELLS.Input.Mend.Key end, K.X)
 local REGROW_PAD = cfg(function() return SPELLS.Input.Mend.Pad end, K.ButtonR3)
 
 -- a SkillConfig spell's key: keyCode (by position) wins over key (printed letter)
@@ -97,9 +97,8 @@ ControlsData.Groups = {
 	{
 		name = "Magic",
 		{ text = "Ember Bolt", kb = { spellKey("EmberBolt") or K.Z } },
-		{ text = "Mend (heal you or the ally you face)", kb = { spellKey("Mend") or "=X" } },
+		{ text = "Mend: close wounds and set broken limbs (you or the ally you face)", kb = { REGROW }, pad = { REGROW_PAD } },
 		{ text = "Aegis (shield)", kb = { spellKey("Aegis") or "=V" } },
-		{ text = "Mend, regrow hurt limbs", kb = { REGROW }, pad = { REGROW_PAD } },
 	},
 	{
 		name = "Swing and hook",

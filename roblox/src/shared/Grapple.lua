@@ -15,7 +15,7 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 local GRAPPLE, NET = Data.Grapple, Data.Net
-local ROPE, SWING, ZIP, FIND = GRAPPLE.Rope, GRAPPLE.Swing, GRAPPLE.Zip, GRAPPLE.Find
+local ROPE, SWING, ZIP, FIND, TREES = GRAPPLE.Rope, GRAPPLE.Swing, GRAPPLE.Zip, GRAPPLE.Find, GRAPPLE.Trees
 local UP = Vector3.yAxis
 local ACTION = "Grapple"
 local PRESS_GAP = 0.15 -- seconds between throws the client even asks for
@@ -341,7 +341,60 @@ local function findHold(root: BasePart, look: Vector3): (BasePart?, Vector3?)
 	return bestPart, bestPoint
 end
 
--- Where the hook bites: a marked point near the aim, else the surface you look up at, else a hold found ahead and above.
+-- The point of a box nearest to a world point, pulled `inset` studs back towards the box's middle.
+local function intoBox(part: BasePart, point: Vector3, inset: number): Vector3
+	local half = part.Size / 2
+	local p = part.CFrame:Inverse() * point
+	local function clampAxis(v: number, h: number): number
+		local room = math.max(0, h - inset)
+		return math.clamp(v, -room, room)
+	end
+	return part.CFrame * Vector3.new(clampAxis(p.X, half.X), clampAxis(p.Y, half.Y), clampAxis(p.Z, half.Z))
+end
+
+-- A tree near the aim: the part of it nearest to a spot up among its boughs, and that spot.
+-- Runs on a press, never per frame; only trees streamed in near you are looked at.
+local function treeHold(root: BasePart, origin: Vector3, look: Vector3, cone: number): (BasePart?, Vector3?)
+	local best: BasePart? = nil
+	local bestPoint: Vector3? = nil
+	local bestOff = cone
+	local checked = 0
+	for _, tree in CollectionService:GetTagged(TREES.Tag) do
+		if tree:IsA("Model") and tree:IsDescendantOf(workspace) then
+			local base = tree:GetPivot().Position
+			local flatGap = (base - root.Position) * Vector3.new(1, 0, 1)
+			if flatGap.Magnitude <= GRAPPLE.Range then
+				checked += 1
+				if checked > TREES.MaxChecked then break end
+				local box, size = tree:GetBoundingBox()
+				local spot = box.Position + UP * (size.Y * (TREES.Height - 0.5))
+				local off = 1 - (spot - origin).Unit:Dot(look)
+				if off < bestOff and spot.Y - root.Position.Y >= TREES.MinHeight then
+					-- the anchored part of the tree nearest to that spot holds the hook
+					local holder: BasePart? = nil
+					local holderGap = math.huge
+					for _, part in tree:GetDescendants() do
+						if part:IsA("BasePart") and part.Anchored and not CollectionService:HasTag(part, GRAPPLE.NeverTag) then
+							local gap = (intoBox(part, spot, 0) - spot).Magnitude
+							if gap < holderGap then holder, holderGap = part, gap end
+						end
+					end
+					if holder then
+						local point = intoBox(holder, spot, TREES.Inset)
+						local distance = (point - root.Position).Magnitude
+						if distance <= GRAPPLE.Range and distance >= GRAPPLE.MinRange then
+							best, bestPoint, bestOff = holder, point, off
+						end
+					end
+				end
+			end
+		end
+	end
+	return best, bestPoint
+end
+
+-- Where the hook bites: a marked point near the aim, else the surface you look up at, else a tree near the aim,
+-- else a hold found ahead and above.
 local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	local camera = workspace.CurrentCamera
 	if not camera then return nil, nil end
@@ -368,8 +421,12 @@ local function aim(character: Model, root: BasePart): (BasePart?, Vector3?)
 	local looked = worldRay(origin, look * reach, aimParams)
 	local lookedOk = validHold(root, looked)
 	if looked and lookedOk and looked.Position.Y - root.Position.Y >= GRAPPLE.AimAbove then return looked.Instance :: BasePart, looked.Position end
+	local treePart, treePoint = treeHold(root, origin, look, TREES.AimCone)
+	if treePart then return treePart, treePoint end
 	local part, point = findHold(root, look)
 	if part then return part, point end
+	treePart, treePoint = treeHold(root, origin, look, TREES.WideCone)
+	if treePart then return treePart, treePoint end
 	if looked and lookedOk then return looked.Instance :: BasePart, looked.Position end
 	return nil, nil
 end
