@@ -264,3 +264,10 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Remote: `"Get"` returns `faceId, rerollsLeft` (first roll free), `"Reroll"` spends one of `RaceBodies.CFG.FaceRerolls` (rate limit `FaceRolls.CFG.Cooldown`). Server rolls; the client only shows.
 - API: `FaceRolls.take(player)` gives the face for the character being made and clears the roll (next character rolls again). `EquipmentService.newCharacter(c, look, player)` uses it.
 - Known gap: deleting and remaking a character gives fresh rerolls (same as today's creation flow). Rerolls after creation (item or shop) are not built.
+
+## Map hooks the game systems need (remade map, Dec 16)
+
+- HearthholmSpawn: a SpawnLocation anywhere under Workspace.ElysiumMap. GameServer (menu camera), CombatServer (training dummy), CraftWorld (mining gallery) and HuntingService look for it. In the remake it stands on the Hearthholm village green.
+- Workspace.HearthholmStables: the Stablemaster's building (tag StablePrompt on Maren Holt's prompt). MountServer only reacts to the tag, so the building can stand anywhere.
+- Workspace.ElysiumMap.Locations: one marker per place name; craft sites, markets, smithies and hunting zones anchor on them.
+- Ground for raycasts and clear-spot checks: ElysiumMap.Ground (low-poly facets) plus the old folders Terrain, Roads, Towns, Landmarks. CraftWorld's clearSpot ignores Ground the same way it ignores Terrain, or caves fail on sloped facets.

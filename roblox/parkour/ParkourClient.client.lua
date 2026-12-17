@@ -49,6 +49,7 @@ local carry = 0 -- flat speed above walking speed, kept while you keep moving
 local carryDir = Vector3.zero
 local airTime, wasGrounded, lastVy = 0, true, 0
 local airDashes = 0
+local dashHoldUntil = 0 -- clock time until which an air dash holds you level
 local climbed = false -- one climb per time off the ground, until a kick-off
 local lastWall, lastWallAt, lastNormal = nil, 0, Vector3.zero
 local wall = nil -- { normal, tangent, side, part }
@@ -233,11 +234,12 @@ LOCAL.launch = function(velocity, pose, seconds)
 	if not (root and hum) or typeof(velocity) ~= "Vector3" then return end
 	if pose ~= nil and not PARKOUR.States[pose] then pose = nil end
 	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
-	airDashes, climbed = 0, false
+	airDashes, climbed, dashHoldUntil = 0, false, 0
 end
 LOCAL.hold = function(on)
 	held = on == true
 	if held and root and hum then
+		dashHoldUntil = 0
 		leave(false)
 		clearShown()
 		carry = 0
@@ -384,7 +386,9 @@ local function onJump()
 		if dir.Magnitude == 0 then dir = unit(flat(root.CFrame.LookVector)) end
 		local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, A.Speed)
 		ring(root.Position, -dir)
-		launch(dir * speed + UP * A.Up, "airdash", A.PoseTime)
+		local rise = math.max(root.AssemblyLinearVelocity.Y, A.Up)
+		launch(dir * speed + UP * rise, "airdash", A.PoseTime)
+		dashHoldUntil = clock() + A.Hold
 	end
 end
 
@@ -398,6 +402,7 @@ end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if input.KeyCode == CFG.Slide.Key or input.KeyCode == CFG.Slide.Pad then
+		if input.KeyCode ~= CFG.Slide.Key and not PARKOUR.padSlides(root, hum) then return end -- the pad button dodges instead
 		slideHeld = true
 		if not (root and hum) then return end
 		if not startSlide() and not grounded() then slideWanted = clock() end
@@ -527,8 +532,14 @@ local function stepFree(dt, now)
 			slideWanted = 0
 		end
 		airTime, airDashes, climbed = 0, 0, false
+		dashHoldUntil = 0
 	else
 		airTime += dt
+		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
+			-- air dash: hold height while it lasts
+			vel = Vector3.new(vel.X, 0, vel.Z)
+			root.AssemblyLinearVelocity = vel
+		end
 		lastVy = vel.Y
 	end
 	wasGrounded = isGrounded
