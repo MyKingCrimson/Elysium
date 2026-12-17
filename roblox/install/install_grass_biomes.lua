@@ -81,6 +81,11 @@ local CFG = {
 	IndexBudget = 0.25, -- ms per frame the tree index may spend
 	StartBudget = 1.5, -- ms per frame for the first StartTime seconds (index the forests before grass grows)
 	StartTime = 8,
+	-- Within a biome: plants of one kind gather in clumps (patch noise shifts the kind roll), flowers grow
+	-- in drifts, and the blades wander between the set's tint and a second, lighter and drier one.
+	Clump = { Scale = 1 / 9, Shift = 0.32 }, -- studs-scale of a clump; how far it shifts the kind roll
+	Drift = { Scale = 1 / 22, From = -0.15, To = 0.4, Low = 0.2, High = 2.1 }, -- flower drift noise -> chance factor
+	TintVary = { Scale = 1 / 38, Hue = 0.03, Sat = 0.85, Val = 1.12 }, -- second tint: hue shift, saturation and value factors
 }
 Biomes.CFG = CFG
 
@@ -180,6 +185,14 @@ for i, name in ORDER do
 	end
 end
 local NSETS = #ORDER
+-- each set's second tint (lighter, a little drier), for the colour wander inside a biome
+for _, set in SETS do
+	if set.Tint then
+		local h, sat, v = set.Tint:ToHSV()
+		local TV = CFG.TintVary
+		set.Tint2 = Color3.fromHSV((h - TV.Hue) % 1, math.clamp(sat * TV.Sat, 0, 1), math.clamp(v * TV.Val, 0, 1))
+	end
+end
 for _, r in REGIONS do r.i = INDEX[r.set] end
 local I_MEADOW, I_UPLAND, I_ALPINE, I_FOREST, I_BANK, I_DUNE, I_ASH =
 	INDEX.Meadow, INDEX.Upland, INDEX.Alpine, INDEX.Forest, INDEX.Bank, INDEX.Dune, INDEX.Ash
@@ -356,7 +369,7 @@ end
 -- The mix at a spot is written into a reused table (no garbage per blade):
 --   mix.w[i]   weight of set ORDER[i] (sum 1)
 --   mix.density, mix.height, mix.tint (Color3 or nil), mix.tintK
-local mix = { w = table.create(NSETS, 0), density = 1, height = 1, tint = nil, tintK = 0 }
+local mix = { w = table.create(NSETS, 0), density = 1, height = 1, tint = nil, tintK = 0, clump = 0, drift = 1 }
 
 local function blendIn(w, i, layer)
 	if layer <= 0 then return end
@@ -405,6 +418,8 @@ function Biomes.sample(x, y, z, groundKind)
 		blendIn(w, I_ASH, 0.85)
 	end
 	-- continuous properties
+	local TV = CFG.TintVary
+	local vary = clamp(noise(x * TV.Scale, z * TV.Scale, 61.9) * 1.2 + 0.5, 0, 1)
 	local density, height, tk, tr, tg, tb = 0, 0, 0, 0, 0, 0
 	for k = 1, NSETS do
 		local wk = w[k]
@@ -414,10 +429,11 @@ function Biomes.sample(x, y, z, groundKind)
 			height += wk * s.Height
 			if s.Tint then
 				local kk = wk * s.TintK
+				local t = s.Tint:Lerp(s.Tint2, vary)
 				tk += kk
-				tr += kk * s.Tint.R
-				tg += kk * s.Tint.G
-				tb += kk * s.Tint.B
+				tr += kk * t.R
+				tg += kk * t.G
+				tb += kk * t.B
 			end
 		end
 	end
@@ -425,6 +441,9 @@ function Biomes.sample(x, y, z, groundKind)
 		density *= CFG.EarthDensity
 	end
 	mix.density, mix.height, mix.tintK = density, height, tk
+	local CL, DR = CFG.Clump, CFG.Drift
+	mix.clump = noise(x * CL.Scale, z * CL.Scale, 73.1) * CL.Shift * 2
+	mix.drift = DR.Low + (DR.High - DR.Low) * ss(DR.From, DR.To, noise(x * DR.Scale, z * DR.Scale, 88.7))
 	mix.tint = if tk > 0 then Color3.new(tr / tk, tg / tk, tb / tk) else nil
 	return mix
 end
@@ -1132,7 +1151,8 @@ local function growMore(data, upTo, topY)
 		if pos and sprigs then
 			local S = CFG.Sprigs
 			local other = nil
-			local asked = set and Biomes.kindOf(set, kindRoll)
+			-- clumps: the patch noise shifts the roll, so neighbours tend to draw the same kind
+			local asked = set and Biomes.kindOf(set, math.clamp(kindRoll + mixed.clump, 0, 0.999))
 			if asked then
 				if asked ~= "Grass" then
 					if #sprigKinds[asked] == 0 then asked = BIOME_FALLBACK[asked] or "Grass" end
@@ -1189,7 +1209,7 @@ local function growMore(data, upTo, topY)
 			local flower = nil
 			if set and set.Flowers ~= nil then
 				local f = set.Flowers
-				if flowerRoll < f[1] then
+				if flowerRoll < f[1] * mixed.drift then
 					local list = f[2]
 					flower = tonedTint(list[1 + math.floor(warm * 997) % #list])
 				end

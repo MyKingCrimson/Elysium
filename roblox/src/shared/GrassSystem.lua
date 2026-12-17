@@ -661,7 +661,8 @@ local function growMore(data, upTo, topY)
 		if pos and sprigs then
 			local S = CFG.Sprigs
 			local other = nil
-			local asked = set and Biomes.kindOf(set, kindRoll)
+			-- clumps: the patch noise shifts the roll, so neighbours tend to draw the same kind
+			local asked = set and Biomes.kindOf(set, math.clamp(kindRoll + mixed.clump, 0, 0.999))
 			if asked then
 				if asked ~= "Grass" then
 					if #sprigKinds[asked] == 0 then asked = BIOME_FALLBACK[asked] or "Grass" end
@@ -718,7 +719,7 @@ local function growMore(data, upTo, topY)
 			local flower = nil
 			if set and set.Flowers ~= nil then
 				local f = set.Flowers
-				if flowerRoll < f[1] then
+				if flowerRoll < f[1] * mixed.drift then
 					local list = f[2]
 					flower = tonedTint(list[1 + math.floor(warm * 997) % #list])
 				end

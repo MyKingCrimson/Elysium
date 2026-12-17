@@ -89,19 +89,45 @@ for kind, names in {"Grass": ["sprig1", "sprig2", "sprig3"], "Tall": ["tall1", "
     MESH[kind] = [load_obj(os.path.join(MESHES, n + ".obj")) for n in names]
 
 
+import colorsys
+
+
+def vnoise(x, z, seed):
+    """Smooth value noise in about -0.5..0.5 (a stand-in for Roblox's math.noise)."""
+    def h(i, j):
+        n = math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453
+        return n - math.floor(n) - 0.5
+    i, j = math.floor(x), math.floor(z)
+    fx, fz = x - i, z - j
+    ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a, b, c, d = h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uz
+
+
+def tint2(t):
+    hh, ss_, vv = colorsys.rgb_to_hsv(*t)
+    return np.array(colorsys.hsv_to_rgb((hh - 0.03) % 1, min(1, ss_ * 0.85), min(1, vv * 1.12)))
+
+
+def ssf(a, b, v):
+    q = min(1, max(0, (v - a) / (b - a)))
+    return q * q * (3 - 2 * q)
+
+
 def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def mix_props(weights, gkind):
+def mix_props(weights, gkind, x=0, z=0):
     density = sum(w * SETS[n]["Density"] for n, w in weights.items())
     height = sum(w * SETS[n]["Height"] for n, w in weights.items())
+    vary = min(1, max(0, vnoise(x / 38, z / 38, 61.9) * 1.2 + 0.5))
     tk, t = 0, np.zeros(3)
     for n, w in weights.items():
         s = SETS[n]
         if s["Tint"] is not None:
             tk += w * s["TintK"]
-            t += w * s["TintK"] * s["Tint"]
+            t += w * s["TintK"] * lerp(s["Tint"], tint2(s["Tint"]), vary)
     if gkind == "Earth":
         density *= 0.72
     return density, height, (t / tk if tk > 0 else None), tk
@@ -130,7 +156,9 @@ def blade(rng, x, z, weights, ground, gkind):
     h *= 1 + 0.3 * lush
     w *= 1 + 0.25 * lush
     kind_roll, size_roll, width_roll = rng.random(), rng.random(), rng.random()
-    density, hmul, tint, tk = mix_props(weights, gkind)
+    density, hmul, tint, tk = mix_props(weights, gkind, x, z)
+    clump = vnoise(x / 9, z / 9, 73.1) * 0.64
+    drift = 0.2 + 1.9 * ssf(-0.15, 0.4, vnoise(x / 22, z / 22, 88.7))
     if (yaw * 7.3891) % 1 >= density:
         return None
     set_name = pick(weights, (phase * 5.1371) % 1)
@@ -138,9 +166,10 @@ def blade(rng, x, z, weights, ground, gkind):
     kind = "Grass"
     if s["Kinds"]:
         acc = 0
+        roll = min(0.999, max(0, kind_roll + clump))
         for k, share in s["Kinds"]:
             acc += share
-            if kind_roll < acc:
+            if roll < acc:
                 kind = k
                 break
     else:
@@ -173,7 +202,7 @@ def blade(rng, x, z, weights, ground, gkind):
         c = lerp(c, c * np.array([0.8, 0.95, 0.75]), 0.4)
     flower = None
     if s["Flowers"]:
-        if flower_roll < s["Flowers"][0]:
+        if flower_roll < s["Flowers"][0] * drift:
             lst = s["Flowers"][1]
             flower = lst[int(warm * 997) % len(lst)]
     elif set_name == "Meadow" and flower_roll < 0.045:
