@@ -5104,7 +5104,8 @@ script(lore, "ModuleScript", "NpcHair", [=[
 -- A spawn picks with look.hair = "<style>" or look.hair = false (bald); otherwise a style is drawn from its
 -- people's pool by a hash of the spawn id, so the same NPC always wears the same hair. look.hideHair (a helm or
 -- a hood) still hides it through ArmorVisuals. The ids are public Roblox catalogue hair, checked in Studio at the
--- install turn; a dead id only costs that one style.
+-- install turn; a dead id only costs that one style. Dec 17 Studio check: "Messy Amber Bun" (25308317) rendered
+-- as a smooth cap over the whole skull and was dropped.
 
 export type Style = { id: number, name: string }
 
@@ -5121,19 +5122,18 @@ local styles: { [string]: Style } = {
 	flattop_blonde = { id = 23636507, name = "Blonde Flattop" },
 	bun_black = { id = 80922251, name = "Messy Bun Black" },
 	bun_blonde = { id = 77800073, name = "Messy Bun Blonde" },
-	bun_amber = { id = 25308317, name = "Messy Amber Bun" },
 }
 
 -- Pools per people. Dwarves and orcs keep it short or tied back (forge and war); elves wear it long and tied.
 local pools: { [string]: { string } } = {
 	default = {
 		"short_brown", "swept_brown", "shaggy_brown", "tail_black", "tail_black_low", "tail_honey",
-		"bob_blonde", "bob_black", "bun_black", "bun_blonde", "bun_amber", "tail_brunette",
+		"bob_blonde", "bob_black", "bun_black", "bun_blonde", "tail_brunette",
 	},
-	Dwarf = { "short_brown", "flattop_blonde", "bun_amber", "tail_black_low" },
+	Dwarf = { "short_brown", "flattop_blonde", "shaggy_brown", "tail_black_low" },
 	Orc = { "tail_black", "tail_black_low", "shaggy_brown", "bun_black" },
 	HighElf = { "tail_honey", "tail_brunette", "bun_blonde", "bob_blonde" },
-	WoodElf = { "tail_brunette", "bun_amber", "shaggy_brown", "tail_honey" },
+	WoodElf = { "tail_brunette", "bob_black", "shaggy_brown", "tail_honey" },
 	Aesir = { "tail_honey", "flattop_blonde", "bun_blonde", "swept_brown" },
 	Vanir = { "tail_honey", "bun_blonde", "swept_brown" },
 }
