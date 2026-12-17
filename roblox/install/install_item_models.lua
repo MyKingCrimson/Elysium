@@ -120,9 +120,9 @@ local Data: { [string]: ModelData } = {
 	AlphaWolfGreave = { meshes = { "AlphaWolfGreave" }, triangles = 2392, unit = "LowerLeg" },
 	AlphaWolfGreaveL = { meshes = { "AlphaWolfGreaveL" }, triangles = 2392, unit = "LowerLeg" },
 	AlphaWolfHelm = { meshes = { "AlphaWolfHelm" }, triangles = 5356, unit = "Head" },
-	AlphaWolfPauldron = { meshes = { "AlphaWolfPauldron" }, triangles = 4344, unit = "UpperArm" },
-	AlphaWolfPauldronL = { meshes = { "AlphaWolfPauldronL" }, triangles = 4344, unit = "UpperArm" },
-	AlphaWolfTorso = { meshes = { "AlphaWolfTorso" }, triangles = 9212, unit = "UpperTorso" },
+	AlphaWolfPauldron = { meshes = { "AlphaWolfPauldron" }, triangles = 6556, unit = "UpperArm" },
+	AlphaWolfPauldronL = { meshes = { "AlphaWolfPauldronL" }, triangles = 6556, unit = "UpperArm" },
+	AlphaWolfTorso = { meshes = { "AlphaWolfTorso" }, triangles = 9244, unit = "UpperTorso" },
 	ArrendellBoot = { meshes = { "ArrendellBoot" }, triangles = 126, unit = "Foot" },
 	ArrendellBracer = { meshes = { "ArrendellBracer" }, triangles = 416, unit = "LowerArm" },
 	ArrendellBracerL = { meshes = { "ArrendellBracerL" }, triangles = 416, unit = "LowerArm" },
@@ -172,9 +172,9 @@ local Data: { [string]: ModelData } = {
 	BearGreave = { meshes = { "BearGreave" }, triangles = 1692, unit = "LowerLeg" },
 	BearGreaveL = { meshes = { "BearGreaveL" }, triangles = 1692, unit = "LowerLeg" },
 	BearHelm = { meshes = { "BearHelm" }, triangles = 3014, unit = "Head" },
-	BearPauldron = { meshes = { "BearPauldron" }, triangles = 4364, unit = "UpperArm" },
-	BearPauldronL = { meshes = { "BearPauldronL" }, triangles = 4364, unit = "UpperArm" },
-	BearTorso = { meshes = { "BearTorso" }, triangles = 13408, unit = "UpperTorso" },
+	BearPauldron = { meshes = { "BearPauldron" }, triangles = 5848, unit = "UpperArm" },
+	BearPauldronL = { meshes = { "BearPauldronL" }, triangles = 5848, unit = "UpperArm" },
+	BearTorso = { meshes = { "BearTorso" }, triangles = 13440, unit = "UpperTorso" },
 	BeardedAxe = { meshes = { "BeardedAxe", "BeardedAxe_Tint" }, triangles = 188 },
 	Belt = { meshes = { "Belt" }, triangles = 188, unit = "LowerTorso" },
 	Bo = { meshes = { "Bo" }, triangles = 168 },
@@ -186,9 +186,9 @@ local Data: { [string]: ModelData } = {
 	BoarGreave = { meshes = { "BoarGreave" }, triangles = 592, unit = "LowerLeg" },
 	BoarGreaveL = { meshes = { "BoarGreaveL" }, triangles = 592, unit = "LowerLeg" },
 	BoarHelm = { meshes = { "BoarHelm" }, triangles = 518, unit = "Head" },
-	BoarPauldron = { meshes = { "BoarPauldron" }, triangles = 1284, unit = "UpperArm" },
-	BoarPauldronL = { meshes = { "BoarPauldronL" }, triangles = 248, unit = "UpperArm" },
-	BoarTorso = { meshes = { "BoarTorso" }, triangles = 1760, unit = "UpperTorso" },
+	BoarPauldron = { meshes = { "BoarPauldron" }, triangles = 1436, unit = "UpperArm" },
+	BoarPauldronL = { meshes = { "BoarPauldronL" }, triangles = 400, unit = "UpperArm" },
+	BoarTorso = { meshes = { "BoarTorso" }, triangles = 1792, unit = "UpperTorso" },
 	Charm = { meshes = { "Charm" }, triangles = 204 },
 	Cloak = { meshes = { "Cloak" }, triangles = 232, unit = "UpperTorso" },
 	ClothBoot = { meshes = { "ClothBoot" }, triangles = 172, unit = "Foot" },
@@ -310,9 +310,9 @@ local Data: { [string]: ModelData } = {
 	DeerGreave = { meshes = { "DeerGreave" }, triangles = 592, unit = "LowerLeg" },
 	DeerGreaveL = { meshes = { "DeerGreaveL" }, triangles = 592, unit = "LowerLeg" },
 	DeerHelm = { meshes = { "DeerHelm" }, triangles = 662, unit = "Head" },
-	DeerPauldron = { meshes = { "DeerPauldron" }, triangles = 248, unit = "UpperArm" },
-	DeerPauldronL = { meshes = { "DeerPauldronL" }, triangles = 996, unit = "UpperArm" },
-	DeerTorso = { meshes = { "DeerTorso" }, triangles = 1636, unit = "UpperTorso" },
+	DeerPauldron = { meshes = { "DeerPauldron" }, triangles = 400, unit = "UpperArm" },
+	DeerPauldronL = { meshes = { "DeerPauldronL" }, triangles = 1148, unit = "UpperArm" },
+	DeerTorso = { meshes = { "DeerTorso" }, triangles = 1668, unit = "UpperTorso" },
 	Dory = { meshes = { "Dory", "Dory_Tint" }, triangles = 252 },
 	FellLegionBoot = { meshes = { "FellLegionBoot" }, triangles = 78, unit = "Foot" },
 	FellLegionBracer = { meshes = { "FellLegionBracer", "FellLegionBracer_Tint" }, triangles = 260, unit = "LowerArm" },
@@ -383,9 +383,9 @@ local Data: { [string]: ModelData } = {
 	HareGreave = { meshes = { "HareGreave" }, triangles = 592, unit = "LowerLeg" },
 	HareGreaveL = { meshes = { "HareGreaveL" }, triangles = 592, unit = "LowerLeg" },
 	HareHelm = { meshes = { "HareHelm" }, triangles = 306, unit = "Head" },
-	HarePauldron = { meshes = { "HarePauldron" }, triangles = 768, unit = "UpperArm" },
-	HarePauldronL = { meshes = { "HarePauldronL" }, triangles = 768, unit = "UpperArm" },
-	HareTorso = { meshes = { "HareTorso" }, triangles = 3724, unit = "UpperTorso" },
+	HarePauldron = { meshes = { "HarePauldron" }, triangles = 920, unit = "UpperArm" },
+	HarePauldronL = { meshes = { "HarePauldronL" }, triangles = 920, unit = "UpperArm" },
+	HareTorso = { meshes = { "HareTorso" }, triangles = 3756, unit = "UpperTorso" },
 	Hatchet = { meshes = { "Hatchet", "Hatchet_Tint" }, triangles = 404 },
 	InquisitorBoot = { meshes = { "InquisitorBoot" }, triangles = 202, unit = "Foot" },
 	InquisitorBracer = { meshes = { "InquisitorBracer" }, triangles = 496, unit = "LowerArm" },
@@ -506,10 +506,10 @@ local Data: { [string]: ModelData } = {
 	MoonmarkedGloveL = { meshes = { "MoonmarkedGloveL" }, triangles = 528, unit = "Hand" },
 	MoonmarkedGreave = { meshes = { "MoonmarkedGreave" }, triangles = 592, unit = "LowerLeg" },
 	MoonmarkedGreaveL = { meshes = { "MoonmarkedGreaveL" }, triangles = 592, unit = "LowerLeg" },
-	MoonmarkedHelm = { meshes = { "MoonmarkedHelm" }, triangles = 906, unit = "Head" },
-	MoonmarkedPauldron = { meshes = { "MoonmarkedPauldron" }, triangles = 808, unit = "UpperArm" },
-	MoonmarkedPauldronL = { meshes = { "MoonmarkedPauldronL" }, triangles = 808, unit = "UpperArm" },
-	MoonmarkedTorso = { meshes = { "MoonmarkedTorso" }, triangles = 3004, unit = "UpperTorso" },
+	MoonmarkedHelm = { meshes = { "MoonmarkedHelm" }, triangles = 1474, unit = "Head" },
+	MoonmarkedPauldron = { meshes = { "MoonmarkedPauldron" }, triangles = 960, unit = "UpperArm" },
+	MoonmarkedPauldronL = { meshes = { "MoonmarkedPauldronL" }, triangles = 960, unit = "UpperArm" },
+	MoonmarkedTorso = { meshes = { "MoonmarkedTorso" }, triangles = 3036, unit = "UpperTorso" },
 	NasalHelm = { meshes = { "NasalHelm", "NasalHelm_Tint" }, triangles = 790, unit = "Head" },
 	ObsidianArcaneBoot = { meshes = { "ObsidianArcaneBoot" }, triangles = 78, unit = "Foot" },
 	ObsidianArcaneBracer = { meshes = { "ObsidianArcaneBracer" }, triangles = 792, unit = "LowerArm" },
@@ -765,9 +765,9 @@ local Data: { [string]: ModelData } = {
 	WolfGreave = { meshes = { "WolfGreave" }, triangles = 592, unit = "LowerLeg" },
 	WolfGreaveL = { meshes = { "WolfGreaveL" }, triangles = 592, unit = "LowerLeg" },
 	WolfHelm = { meshes = { "WolfHelm" }, triangles = 1100, unit = "Head" },
-	WolfPauldron = { meshes = { "WolfPauldron" }, triangles = 6152, unit = "UpperArm" },
-	WolfPauldronL = { meshes = { "WolfPauldronL" }, triangles = 6152, unit = "UpperArm" },
-	WolfTorso = { meshes = { "WolfTorso" }, triangles = 14364, unit = "UpperTorso" },
+	WolfPauldron = { meshes = { "WolfPauldron" }, triangles = 8364, unit = "UpperArm" },
+	WolfPauldronL = { meshes = { "WolfPauldronL" }, triangles = 8364, unit = "UpperArm" },
+	WolfTorso = { meshes = { "WolfTorso" }, triangles = 14396, unit = "UpperTorso" },
 }
 
 return Data
@@ -815,6 +815,10 @@ ItemModels.CFG = {
 		Pants = { { "Greave", "LowerLeg", true } },
 		Boots = { { "Boot", "Foot", true } },
 	},
+	-- Worn armour stands this many studs off its body part on every side, so the body and its drawn underarmour
+	-- never show through and the layers never z-fight. Outer layers stand further off than the ones they overlap:
+	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
@@ -1000,7 +1004,10 @@ function ItemModels.wear(name: string, bodyPart: BasePart, tint: Color3?): Model
 	if not (data and data.unit) then return nil end
 	local model = cloneMeshes(name, tint)
 	if not model then return nil end
-	local size = bodyPart.Size
+	-- The unit model is fitted to the part's box grown by the clearance, so it stands that far off the body.
+	local partName = string.gsub((string.gsub(bodyPart.Name, "^Left", "")), "^Right", "")
+	local pad = CFG.Clearance[partName] or CFG.Clearance.Default
+	local size = bodyPart.Size + Vector3.one * (2 * pad)
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("MeshPart") then
 			d.Size = scaled(d.Size, size)
