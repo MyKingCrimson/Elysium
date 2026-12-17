@@ -1,0 +1,434 @@
+--!native
+--!optimize 2
+-- Elysium: Ringbearers — which grass grows where (biome grass sets and how they blend)
+-- ModuleScript in ReplicatedStorage, named "GrassBiomes". Used by GrassSystem (client only).
+--
+-- Every spot of the world gets a MIX of grass sets, worked out from smooth fields:
+--   * regions: the remade map's ground palettes (same centres, radii and noise as the map builder's
+--     BIOMES table, so the grass changes where the ground colour changes);
+--   * height: upland grass from ~200 studs up, alpine cushions from ~600 up;
+--   * forests: how many trees stand around (an index of the map's trees, built on the client);
+--   * rivers: distance to the nearest river bank (GrassField, generated from the height plan);
+--   * the ground facet's kind (its "Ground" attribute): Ash grows ash grass, Sand only sparse dune tufts.
+-- Colour, height and density follow the mix continuously; each blade then draws ONE set from the mix by
+-- a random roll (its kind of sprig and its flowers). Near a border the two sets' plants stand mixed,
+-- thinning out over a wide band, so biomes melt into each other instead of meeting at a line.
+-- Meadow is the original grass (GrassSystem's own lush / dry / clover rules) and fills wherever no
+-- other set claims the ground.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+
+local Biomes = {}
+
+local noise, sqrt, clamp, floor, max, min = math.noise, math.sqrt, math.clamp, math.floor, math.max, math.min
+local function ss(a, b, v)
+	local q = clamp((v - a) / (b - a), 0, 1)
+	return q * q * (3 - 2 * q)
+end
+local rgb = Color3.fromRGB
+
+local CFG = {
+	-- Kinds a set may ask for, and the sprig kind drawn instead while that kind's meshes are not installed.
+	Fallback = { Reed = "Tall", Tuft = "Grass", Fern = "Clover", Cushion = "Clover" },
+	-- Region borders: the map's own blend (distance / radius, 0.55 -> 1.05) plus this much extra noise,
+	-- so grass borders wander a little further than the ground colour does.
+	RegionNoise = { Scale = 1 / 900, Amount = 0.18, Fine = 1 / 260, FineAmount = 0.06 },
+	Upland = { From = 190, To = 270, Wobble = 40 }, -- studs above sea level
+	Alpine = { From = 560, To = 720, Wobble = 60 },
+	Forest = { Cell = 48, Full = 5, Reach = 1 }, -- trees per cell that count as deep forest; cells around a spot read
+	Bank = { Near = 6, Far = 34, Bucket = 256 }, -- reed band past the water's half width; segment bucket size
+	EarthDensity = 0.72, -- bare-earth facets grow this share of the grass (drier, see EarthTint)
+	EarthTint = 0.35, -- and lean this far towards the set's tint
+	TreeFolders = { "ForestPilot", "Forest", "Nature", "Trees", "Woods" }, -- under workspace.ElysiumMap
+	TreeTag = "WindTree",
+	IndexBudget = 0.25, -- ms per frame the tree index may spend
+	StartBudget = 1.5, -- ms per frame for the first StartTime seconds (index the forests before grass grows)
+	StartTime = 8,
+}
+Biomes.CFG = CFG
+
+-- Grass sets. Tint = colour the blades lean towards (TintK = how far); Density = share of attempts that
+-- grow; Height = size factor; Kinds = share of each sprig kind (nil = the original meadow rules);
+-- Flowers = { chance, colours }; Straw = how far seed stalks and tufts ripen.
+local SETS = {
+	Meadow = { Tint = nil, TintK = 0, Density = 1, Height = 1, Kinds = nil, Flowers = nil },
+	Lush = { -- Valley of Amaria
+		Tint = rgb(92, 150, 66), TintK = 0.22, Density = 1, Height = 1.18,
+		Kinds = { Grass = 0.5, Tall = 0.36, Clover = 0.14 },
+		Flowers = { 0.075, { rgb(246, 232, 120), rgb(250, 250, 244), rgb(236, 120, 150), rgb(130, 170, 240), rgb(250, 170, 90) } },
+	},
+	Causse = { -- Vessina's dry limestone country
+		Tint = rgb(168, 160, 96), TintK = 0.34, Density = 0.82, Height = 0.86, Straw = 0.5,
+		Kinds = { Grass = 0.45, Tuft = 0.34, Tall = 0.16, Clover = 0.05 },
+		Flowers = { 0.05, { rgb(176, 128, 196), rgb(240, 212, 92), rgb(248, 246, 236) } }, -- thyme, rockrose, chamomile
+	},
+	Coast = { -- Beleth west coast, StormWall, Bound Isle: short, cool, wind-combed turf
+		Tint = rgb(92, 132, 108), TintK = 0.3, Density = 0.92, Height = 0.76,
+		Kinds = { Grass = 0.7, Tuft = 0.14, Clover = 0.16 },
+		Flowers = { 0.045, { rgb(236, 160, 190), rgb(248, 248, 242) } }, -- sea pink, sea campion
+	},
+	Heath = { -- Siren's End
+		Tint = rgb(120, 124, 88), TintK = 0.3, Density = 0.86, Height = 0.8,
+		Kinds = { Cushion = 0.38, Tuft = 0.3, Grass = 0.32 },
+		Flowers = { 0.13, { rgb(176, 110, 172), rgb(150, 94, 160), rgb(198, 140, 196) } }, -- heather
+	},
+	Ash = { -- Sunless Wastes: sparse silvered tufts
+		Tint = rgb(148, 144, 126), TintK = 0.55, Density = 0.3, Height = 0.72, Straw = 0.2,
+		Kinds = { Tuft = 0.72, Grass = 0.28 },
+		Flowers = { 0.008, { rgb(226, 224, 214) } },
+	},
+	Marsh = { -- Kairos
+		Tint = rgb(76, 110, 82), TintK = 0.34, Density = 1, Height = 1.12,
+		Kinds = { Reed = 0.32, Grass = 0.48, Tall = 0.2 },
+		Flowers = { 0.03, { rgb(238, 206, 70), rgb(246, 246, 236) } }, -- yellow flag iris, meadowsweet
+	},
+	Upland = {
+		Tint = rgb(148, 148, 92), TintK = 0.28, Density = 0.86, Height = 0.86, Straw = 0.35,
+		Kinds = { Grass = 0.46, Tuft = 0.34, Cushion = 0.2 },
+		Flowers = { 0.04, { rgb(246, 232, 120), rgb(250, 250, 244), rgb(196, 140, 230) } },
+	},
+	Alpine = {
+		Tint = rgb(108, 130, 90), TintK = 0.3, Density = 0.5, Height = 0.56,
+		Kinds = { Cushion = 0.6, Tuft = 0.25, Grass = 0.15 },
+		Flowers = { 0.09, { rgb(246, 246, 240), rgb(86, 116, 222), rgb(244, 220, 96) } }, -- edelweiss, gentian, globeflower
+	},
+	Forest = { -- forest floor: ferns and shade grass, thinner under the crowns
+		Tint = rgb(66, 110, 66), TintK = 0.4, Density = 0.66, Height = 1,
+		Kinds = { Fern = 0.4, Grass = 0.42, Clover = 0.18 },
+		Flowers = { 0.03, { rgb(118, 128, 222), rgb(246, 246, 240) } }, -- bluebell, wood anemone
+	},
+	Bank = { -- along rivers
+		Tint = rgb(82, 124, 78), TintK = 0.3, Density = 1, Height = 1.18,
+		Kinds = { Reed = 0.4, Tall = 0.15, Grass = 0.45 },
+		Flowers = { 0.04, { rgb(238, 206, 70), rgb(204, 160, 222) } }, -- iris, purple loosestrife
+	},
+	Dune = { -- sparse marram on coastal sand
+		Tint = rgb(172, 168, 118), TintK = 0.55, Density = 0.15, Height = 1, Straw = 0.3,
+		Kinds = { Tuft = 1 },
+		Flowers = nil,
+	},
+}
+Biomes.Sets = SETS
+
+-- The map's regions (Elysium Remake ground builder, lowpoly-build BIOMES; world studs) and their set.
+local REGIONS = {
+	{ x = -6213, z = 1651, r = 2720, set = "Causse" }, -- Vessina causse
+	{ x = -12480, z = -6400, r = 3680, set = "Coast" }, -- Beleth west coast
+	{ x = -17223, z = -4866, r = 2080, set = "Coast" }, -- StormWall isle
+	{ x = -14746, z = 6724, r = 2080, set = "Coast" }, -- Bound Isle
+	{ x = -11993, z = 10174, r = 4160, set = "Lush" }, -- Valley of Amaria
+	{ x = 1534, z = 6458, r = 2080, set = "Lush" }, -- Arrendell valley
+	{ x = 4090, z = -3450, r = 2080, set = "Heath" }, -- Siren's End heath
+	{ x = 6560, z = 9760, r = 3680, set = "Ash" }, -- Sunless Wastes
+	{ x = 11954, z = 8022, r = 2400, set = "Marsh" }, -- Kairos marsh
+}
+Biomes.Regions = REGIONS
+
+-- Set index order (weights are kept in a flat array in this order).
+local ORDER = { "Meadow", "Lush", "Causse", "Coast", "Heath", "Ash", "Marsh", "Upland", "Alpine", "Forest", "Bank", "Dune" }
+local INDEX = {}
+local KIND_ORDER = { "Grass", "Tall", "Clover", "Reed", "Tuft", "Fern", "Cushion" }
+for i, name in ORDER do
+	INDEX[name] = i
+	local set = SETS[name]
+	set.Name = name
+	-- kind shares as a fixed-order list, so every client draws the same kinds
+	if set.Kinds then
+		local list = {}
+		for _, kind in KIND_ORDER do
+			local share = set.Kinds[kind]
+			if share then table.insert(list, { kind, share }) end
+		end
+		set.KindList = list
+	end
+end
+local NSETS = #ORDER
+for _, r in REGIONS do r.i = INDEX[r.set] end
+local I_MEADOW, I_UPLAND, I_ALPINE, I_FOREST, I_BANK, I_DUNE, I_ASH =
+	INDEX.Meadow, INDEX.Upland, INDEX.Alpine, INDEX.Forest, INDEX.Bank, INDEX.Dune, INDEX.Ash
+
+---------------------------------------------------------------------------
+-- Rivers (GrassField), bucketed so a spot only looks at the segments near it
+---------------------------------------------------------------------------
+local buckets = {} -- [key] = { segment, ... }; segment = { x1, z1, x2, z2, hw }
+local function bkey(bx, bz) return bx * 65536 + bz end
+do
+	local ok, field = pcall(function()
+		local m = script.Parent:FindFirstChild("GrassField") or ReplicatedStorage:FindFirstChild("GrassField")
+		return m and require(m)
+	end)
+	if ok and field then
+		local B, reach = CFG.Bank.Bucket, CFG.Bank.Far
+		for _, river in field.Rivers do
+			local p, hw = river.pts, river.hw
+			for i = 1, #p - 3, 2 do
+				local s = { p[i], p[i + 1], p[i + 2], p[i + 3], hw }
+				local pad = hw + reach
+				for bx = floor((min(s[1], s[3]) - pad) / B), floor((max(s[1], s[3]) + pad) / B) do
+					for bz = floor((min(s[2], s[4]) - pad) / B), floor((max(s[2], s[4]) + pad) / B) do
+						local k = bkey(bx, bz)
+						local list = buckets[k]
+						if not list then
+							list = {}
+							buckets[k] = list
+						end
+						table.insert(list, s)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- 0..1: how much of a riverbank this spot is (1 right at the water's edge).
+local function bankAt(x, z)
+	local list = buckets[bkey(floor(x / CFG.Bank.Bucket), floor(z / CFG.Bank.Bucket))]
+	if not list then return 0 end
+	local best = 0
+	for _, s in list do
+		local dx, dz = s[3] - s[1], s[4] - s[2]
+		local t = clamp(((x - s[1]) * dx + (z - s[2]) * dz) / (dx * dx + dz * dz + 1e-6), 0, 1)
+		local ex, ez = x - s[1] - dx * t, z - s[2] - dz * t
+		local beyond = sqrt(ex * ex + ez * ez) - s[5]
+		local w = 1 - ss(CFG.Bank.Near, CFG.Bank.Far, beyond)
+		if w > best then best = w end
+	end
+	return best
+end
+
+---------------------------------------------------------------------------
+-- Forest index: tree counts per cell, built from the map's tree folders and WindTree tags
+---------------------------------------------------------------------------
+local treeCells = {} -- [key] = weight
+local counted = setmetatable({}, { __mode = "k" })
+local queue, qHead = {}, 1
+local conns = {}
+local indexConn
+local startedAt = 0
+
+local function cellKey(cx, cz) return cx * 131072 + cz end
+
+local function addTree(pos, w)
+	local C = CFG.Forest.Cell
+	local k = cellKey(floor(pos.X / C), floor(pos.Z / C))
+	treeCells[k] = (treeCells[k] or 0) + w
+end
+
+local function isTreeModel(inst)
+	return CollectionService:HasTag(inst, CFG.TreeTag) or (inst:IsA("Model") and inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")
+end
+
+local function visit(inst)
+	if counted[inst] then return end
+	if inst:IsA("Model") and isTreeModel(inst) then
+		counted[inst] = true
+		local ok, pivot = pcall(inst.GetPivot, inst)
+		if ok then addTree(pivot.Position, 1) end
+	elseif inst:IsA("BasePart") then
+		counted[inst] = true
+		addTree(inst.Position, 0.35) -- a loose part of a tree (trunk, crown): a few make one tree
+	elseif inst:IsA("Folder") or inst:IsA("Model") then
+		counted[inst] = true
+		table.insert(conns, inst.ChildAdded:Connect(function(child) table.insert(queue, child) end))
+		for _, child in inst:GetChildren() do table.insert(queue, child) end
+	end
+end
+
+local function indexStep()
+	if qHead > #queue then
+		if qHead > 1 then
+			table.clear(queue)
+			qHead = 1
+		end
+		return
+	end
+	local now = os.clock()
+	local stopAt = now + (if now < startedAt + CFG.StartTime then CFG.StartBudget else CFG.IndexBudget) / 1000
+	while qHead <= #queue and os.clock() < stopAt do
+		local inst = queue[qHead]
+		queue[qHead] = nil
+		qHead += 1
+		if inst.Parent then visit(inst) end
+	end
+end
+
+local function watchMap(map)
+	for _, name in CFG.TreeFolders do
+		local f = map:FindFirstChild(name)
+		if f then table.insert(queue, f) end
+	end
+	table.insert(conns, map.ChildAdded:Connect(function(child)
+		if table.find(CFG.TreeFolders, child.Name) then table.insert(queue, child) end
+	end))
+end
+
+function Biomes.start()
+	if indexConn then return end
+	startedAt = os.clock()
+	for _, t in CollectionService:GetTagged(CFG.TreeTag) do table.insert(queue, t) end
+	table.insert(conns, CollectionService:GetInstanceAddedSignal(CFG.TreeTag):Connect(function(t) table.insert(queue, t) end))
+	local map = workspace:FindFirstChild("ElysiumMap")
+	if map then
+		watchMap(map)
+	else
+		local c
+		c = workspace.ChildAdded:Connect(function(child)
+			if child.Name == "ElysiumMap" then
+				c:Disconnect()
+				watchMap(child)
+			end
+		end)
+		table.insert(conns, c)
+	end
+	indexConn = RunService.Heartbeat:Connect(indexStep)
+end
+
+function Biomes.stop()
+	if indexConn then indexConn:Disconnect() end
+	indexConn = nil
+	for _, c in conns do c:Disconnect() end
+	table.clear(conns)
+	table.clear(queue)
+	qHead = 1
+	table.clear(treeCells)
+	table.clear(counted)
+end
+
+-- 0..1 forest depth at a spot: trees in the cells around it, eased so a lone tree does little.
+local function forestAt(x, z)
+	local C, R = CFG.Forest.Cell, CFG.Forest.Reach
+	local fx, fz = x / C - 0.5, z / C - 0.5
+	local cx, cz = floor(fx), floor(fz)
+	local tx, tz = fx - cx, fz - cz
+	local sum, wsum = 0, 0
+	for i = -R, R + 1 do
+		local wx = if i < 0 then 1 - tx elseif i > R then tx else 1
+		for j = -R, R + 1 do
+			local wz = if j < 0 then 1 - tz elseif j > R then tz else 1
+			local w = wx * wz
+			sum += (treeCells[cellKey(cx + i, cz + j)] or 0) * w
+			wsum += w
+		end
+	end
+	return ss(0.15, 1, sum / wsum / CFG.Forest.Full)
+end
+
+---------------------------------------------------------------------------
+-- Sampling
+---------------------------------------------------------------------------
+-- The mix at a spot is written into a reused table (no garbage per blade):
+--   mix.w[i]   weight of set ORDER[i] (sum 1)
+--   mix.density, mix.height, mix.tint (Color3 or nil), mix.tintK
+local mix = { w = table.create(NSETS, 0), density = 1, height = 1, tint = nil, tintK = 0 }
+
+local function blendIn(w, i, layer)
+	if layer <= 0 then return end
+	local keep = 1 - layer
+	for k = 1, NSETS do w[k] *= keep end
+	w[i] += layer
+end
+
+-- groundKind: the facet's Ground attribute ("Grass", "Earth", "Ash", "Sand", ...) or nil.
+function Biomes.sample(x, y, z, groundKind)
+	local w = mix.w
+	for k = 1, NSETS do w[k] = 0 end
+	-- regions (the map's own distance blend, with a little extra wander)
+	local RN = CFG.RegionNoise
+	local wander = noise(x * RN.Scale, z * RN.Scale, 31.7) * RN.Amount + noise(x * RN.Fine, z * RN.Fine, 47.3) * RN.FineAmount
+	local claimed = 0
+	for _, r in REGIONS do
+		local dx, dz = x - r.x, z - r.z
+		local d = sqrt(dx * dx + dz * dz) / r.r + wander
+		if d < 1.05 then
+			local rw = 1 - ss(0.55, 1.05, d)
+			w[r.i] += rw
+			claimed += rw
+		end
+	end
+	if claimed > 1 then
+		for k = 1, NSETS do w[k] /= claimed end
+	else
+		w[I_MEADOW] += 1 - claimed
+	end
+	-- height
+	local U, A = CFG.Upland, CFG.Alpine
+	local hw = noise(x / 700, z / 700, 5.3)
+	local alpine = ss(A.From, A.To, y + hw * A.Wobble)
+	local upland = ss(U.From, U.To, y + hw * U.Wobble) * (1 - alpine)
+	blendIn(w, I_UPLAND, upland * 0.85)
+	blendIn(w, I_ALPINE, alpine)
+	-- forest and riverbank
+	blendIn(w, I_FOREST, forestAt(x, z) * (1 - alpine * 0.6))
+	blendIn(w, I_BANK, bankAt(x, z) * (1 - alpine))
+	-- the ground itself
+	if groundKind == "Sand" then
+		for k = 1, NSETS do w[k] = 0 end
+		w[I_DUNE] = 1
+	elseif groundKind == "Ash" then
+		blendIn(w, I_ASH, 0.85)
+	end
+	-- continuous properties
+	local density, height, tk, tr, tg, tb = 0, 0, 0, 0, 0, 0
+	for k = 1, NSETS do
+		local wk = w[k]
+		if wk > 0 then
+			local s = SETS[ORDER[k]]
+			density += wk * s.Density
+			height += wk * s.Height
+			if s.Tint then
+				local kk = wk * s.TintK
+				tk += kk
+				tr += kk * s.Tint.R
+				tg += kk * s.Tint.G
+				tb += kk * s.Tint.B
+			end
+		end
+	end
+	if groundKind == "Earth" then
+		density *= CFG.EarthDensity
+	end
+	mix.density, mix.height, mix.tintK = density, height, tk
+	mix.tint = if tk > 0 then Color3.new(tr / tk, tg / tk, tb / tk) else nil
+	return mix
+end
+
+-- One set drawn from the mix by a roll in 0..1 (blades near a border draw either side's set).
+function Biomes.pick(m, roll)
+	local w = m.w
+	local acc = 0
+	for k = 1, NSETS do
+		acc += w[k]
+		if roll < acc then return SETS[ORDER[k]] end
+	end
+	return SETS.Meadow
+end
+
+-- A sprig kind drawn from a set's kind shares by a roll in 0..1 (nil for the meadow rules).
+function Biomes.kindOf(set, roll)
+	local list = set.KindList
+	if not list then return nil end
+	local acc = 0
+	for _, entry in list do
+		acc += entry[2]
+		if roll < acc then return entry[1] end
+	end
+	return "Grass"
+end
+
+-- How much of a forest a spot is (for debugging and other systems).
+Biomes.forestAt = forestAt
+Biomes.bankAt = bankAt
+Biomes.ORDER = ORDER
+
+function Biomes.indexStats()
+	local cells, trees = 0, 0
+	for _, v in treeCells do
+		cells += 1
+		trees += v
+	end
+	return { cells = cells, trees = trees, queued = #queue - qHead + 1 }
+end
+
+return Biomes

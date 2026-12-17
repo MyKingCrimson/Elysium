@@ -72,6 +72,15 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+-- biome grass sets (which grass grows where); optional: without it every spot is the original meadow
+local Biomes = nil
+do
+	local m = script.Parent:FindFirstChild("GrassBiomes") or ReplicatedStorage:FindFirstChild("GrassBiomes")
+	if m then
+		local ok, mod = pcall(require, m)
+		if ok then Biomes = mod else warn("[GrassSystem] GrassBiomes failed to load:", mod) end
+	end
+end
 
 local Grass = {}
 
@@ -117,6 +126,10 @@ local CFG = {
 	Ground = {
 		Hue = { 48, 170 }, MinSaturation = 0.1, MinValue = 0.16,
 		Folders = { "Ground", "Terrain" }, Tag = "GrassGround",
+		-- The remade map marks each ground facet with a Ground attribute. Facets that carry one grow
+		-- grass by kind instead of by hue (so bare-earth and forest floors grow too, in their biome's
+		-- colours); kinds not listed stay bare (Rock, Snow, Bed = river and sea beds).
+		Kinds = { Grass = true, Earth = true, Ash = true, Sand = true },
 		BareMaterials = { "Brick", "Cobblestone", "Concrete", "WoodPlanks", "Wood", "Slate", "Marble", "Granite",
 			"Pebble", "Metal", "CorrodedMetal", "DiamondPlate", "Glass", "Fabric", "Pavement", "Asphalt", "Basalt",
 			"Limestone", "Sandstone", "Sand", "Rock", "Salt", "Ice", "Glacier", "Snow", "ClayRoofTiles",
@@ -170,6 +183,11 @@ local CFG = {
 	Sprigs = {
 		Tall = { Share = 0.4, Above = 0.7, Height = { 1.5, 2.3 }, Width = { 0.7, 1.1 }, Straw = 0.3 }, -- seed stalks where lushness is above this
 		Clover = { Share = 0.45, Below = 0.32, Height = { 0.3, 0.5 }, Width = { 1.2, 1.9 }, Deepen = 0.12 }, -- low leaf where it is below this
+		-- biome kinds (GrassBiomes sets ask for them; meshes Reed*, Tuft*, Fern*, Cushion*)
+		Reed = { Height = { 1.7, 2.6 }, Width = { 0.9, 1.3 } }, -- riverbanks and marsh
+		Tuft = { Height = { 0.7, 1.2 }, Width = { 1.2, 1.8 }, Straw = 0.35 }, -- dry curled clump: causse, heath, upland, ash, dunes
+		Fern = { Height = { 1.1, 1.7 }, Width = { 1.6, 2.4 }, Deepen = 0.08 }, -- forest floor
+		Cushion = { Height = { 0.5, 0.8 }, Width = { 1.4, 2.0 } }, -- low dense mound: heath and alpine
 		Folder = "GrassSprigs", -- in ReplicatedStorage: one MeshPart per sprig shape (roblox/assets/grass/sprig*.obj)
 		Height = { 0.9, 1.6 }, -- sprig height: grass reaches the shin to the knee of a 5.5 stud character
 		Width = { 1.4, 2.2 }, -- sprig footprint; neighbours overlap, so the ground is covered
@@ -316,7 +334,8 @@ end
 -- cannot be set by script, so the meshes are imported once in Studio)
 local sprigTemplates = {}
 local sprigPools = {}
-local sprigKinds = { Grass = {}, Tall = {}, Clover = {} } -- kind -> template indices
+local sprigKinds = { Grass = {}, Tall = {}, Clover = {}, Reed = {}, Tuft = {}, Fern = {}, Cushion = {} } -- kind -> template indices
+local KIND_PREFIXES = { "Tall", "Clover", "Reed", "Tuft", "Fern", "Cushion" }
 
 local function loadSprigs()
 	for _, list in pairs(sprigPools) do
@@ -342,7 +361,13 @@ local function loadSprigs()
 			table.insert(sprigTemplates, t)
 			sprigPools[#sprigTemplates] = {}
 			-- the kind is the start of the mesh's name; anything else counts as common grass
-			local kind = (string.find(child.Name, "^Tall") and "Tall") or (string.find(child.Name, "^Clover") and "Clover") or "Grass"
+			local kind = "Grass"
+			for _, prefix in KIND_PREFIXES do
+				if string.sub(child.Name, 1, #prefix) == prefix then
+					kind = prefix
+					break
+				end
+			end
 			table.insert(sprigKinds[kind], #sprigTemplates)
 		end
 	end
@@ -490,6 +515,17 @@ local function noGrass(inst)
 end
 
 local terrainGrass = {} -- [material] = colour, read once
+local groundKindOf = setmetatable({}, { __mode = "k" }) -- [part] = Ground attribute or false, read once
+local function groundKind(inst)
+	local v = groundKindOf[inst]
+	if v == nil then
+		local a = inst:GetAttribute("Ground")
+		v = if typeof(a) == "string" then a else false
+		groundKindOf[inst] = v
+	end
+	return v or nil
+end
+-- Returns position, solid, colour, and the facet's Ground kind (nil when it has none).
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
 	if not hit then return nil, false end
@@ -507,9 +543,14 @@ local function groundAt(x, z, topY)
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true end
 		if BARE_MATERIALS[hit.Material] then return nil, true end
-		if not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then return nil, true end
+		local kind = Biomes and groundKind(inst)
+		if kind then
+			if not CFG.Ground.Kinds[kind] then return nil, true end
+		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then
+			return nil, true
+		end
 		if noGrass(inst) or not isGround(inst) then return nil, true end
-		color = inst.Color
+		return hit.Position, true, inst.Color, kind
 	else
 		return nil, true
 	end
@@ -559,6 +600,20 @@ local function newChunkData(cx, cz)
 	}
 end
 
+-- Biome kinds drawn while their own meshes are not installed yet.
+local BIOME_FALLBACK = Biomes and Biomes.CFG.Fallback or {}
+-- Biome colours passed through the world tone once each (blend results are rounded so the cache stays small).
+local tintCache = {}
+local function tonedTint(c)
+	local k = math.floor(c.R * 63 + 0.5) * 4096 + math.floor(c.G * 63 + 0.5) * 64 + math.floor(c.B * 63 + 0.5)
+	local v = tintCache[k]
+	if not v then
+		v = Theme.worldTone(c)
+		tintCache[k] = v
+	end
+	return v
+end
+
 -- Places the blades of attempts data.tried + 1 .. upTo.
 local function growMore(data, upTo, topY)
 	tonedColours()
@@ -588,37 +643,87 @@ local function growMore(data, upTo, topY)
 		w *= 1 + CFG.LushWidth * lush
 		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local dry, fresh, cool = toneAt(x, z)
+		local flowerColor = TONED_FLOWERS[rng:NextInteger(1, #CFG.FlowerColors)]
+		local pos, solid, ground, gkind = groundAt(x, z, topY)
+		data.anyGround = data.anyGround or solid
+		-- the biome mix here (nil = original meadow everywhere). Extra rolls are taken from the blade's own
+		-- numbers, so the meadow keeps exactly the blades it always had.
+		local mixed, set = nil, nil
+		if pos and Biomes then
+			mixed = Biomes.sample(x, pos.Y, z, gkind)
+			if (yaw * 7.3891) % 1 >= mixed.density then
+				pos = nil -- this biome grows thinner here
+			else
+				set = Biomes.pick(mixed, (phase * 5.1371) % 1)
+			end
+		end
 		local kind = "Grass"
-		if sprigs then
-			local T, C = CFG.Sprigs.Tall, CFG.Sprigs.Clover
+		if pos and sprigs then
+			local S = CFG.Sprigs
 			local other = nil
-			if (lush > T.Above and kindRoll < T.Share or kindRoll < dry * CFG.Tones.DryTall) and #sprigKinds.Tall > 0 then
-				kind, other = "Tall", T
-			elseif lush < C.Below and kindRoll < C.Share and #sprigKinds.Clover > 0 then
-				kind, other = "Clover", C
+			local asked = set and Biomes.kindOf(set, kindRoll)
+			if asked then
+				if asked ~= "Grass" then
+					if #sprigKinds[asked] == 0 then asked = BIOME_FALLBACK[asked] or "Grass" end
+					if asked ~= "Grass" and #sprigKinds[asked] > 0 then
+						kind, other = asked, S[asked]
+					end
+				end
+			else
+				local T, C = S.Tall, S.Clover
+				if (lush > T.Above and kindRoll < T.Share or kindRoll < dry * CFG.Tones.DryTall) and #sprigKinds.Tall > 0 then
+					kind, other = "Tall", T
+				elseif lush < C.Below and kindRoll < C.Share and #sprigKinds.Clover > 0 then
+					kind, other = "Clover", C
+				end
 			end
 			if other then
 				h = other.Height[1] + (other.Height[2] - other.Height[1]) * sizeRoll
 				w = other.Width[1] + (other.Width[2] - other.Width[1]) * widthRoll
 			end
 		end
-		local flowerColor = TONED_FLOWERS[rng:NextInteger(1, #CFG.FlowerColors)]
-		local pos, solid, ground = groundAt(x, z, topY)
-		data.anyGround = data.anyGround or solid
+		if mixed then
+			h *= mixed.height
+			w *= 0.85 + 0.15 * mixed.height
+		end
 		if pos then
 			local n = data.n + 1
 			data.n = n
+			-- ground that is not grassy itself (bare earth, ash, sand) takes the biome's grass colour
+			local base = ground
+			if mixed and gkind and gkind ~= "Grass" and mixed.tint then
+				base = ground:Lerp(tonedTint(mixed.tint), if gkind == "Earth" then 0.55 + Biomes.CFG.EarthTint * 0.5 else 0.85)
+			end
 			-- blades a little lighter and yellower than the ground, varied
-			local c = ground:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)
+			local c = base:Lerp(Color3.fromRGB(190, 200, 110), 0.04 + warm * 0.14)
 			local toneK = CFG.Tones.Strength
 			if dry > 0 then c = c:Lerp(TONE_DRY, dry * toneK) end
 			if fresh > 0 then c = c:Lerp(TONE_FRESH, fresh * toneK) end
 			if cool > 0 then c = c:Lerp(TONE_COOL, cool * toneK * 0.8) end
+			if mixed and mixed.tint then
+				c = c:Lerp(tonedTint(mixed.tint), math.min(0.85, mixed.tintK))
+			end
 			c = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
+			local straw = set and set.Straw
 			if kind == "Tall" then
-				c = c:Lerp(TONED_STRAW, CFG.Sprigs.Tall.Straw) -- ripening seed heads
-			elseif kind == "Clover" then
-				c = c:Lerp(Color3.new(c.R * 0.6, c.G * 0.85, c.B * 0.6), CFG.Sprigs.Clover.Deepen * 4)
+				c = c:Lerp(TONED_STRAW, straw or CFG.Sprigs.Tall.Straw) -- ripening seed heads
+			elseif kind == "Clover" or kind == "Fern" then
+				c = c:Lerp(Color3.new(c.R * 0.6, c.G * 0.85, c.B * 0.6), CFG.Sprigs[kind].Deepen * 4)
+			elseif kind == "Tuft" then
+				c = c:Lerp(TONED_STRAW, straw or CFG.Sprigs.Tuft.Straw)
+			elseif kind == "Reed" then
+				c = c:Lerp(Color3.new(c.R * 0.8, c.G * 0.95, c.B * 0.75), 0.4)
+			end
+			-- flowers: the blade's set decides how many and which
+			local flower = nil
+			if set and set.Flowers ~= nil then
+				local f = set.Flowers
+				if flowerRoll < f[1] then
+					local list = f[2]
+					flower = tonedTint(list[1 + math.floor(warm * 997) % #list])
+				end
+			elseif set == nil or set.Name == "Meadow" then
+				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil
 			end
 			local list = sprigs and sprigKinds[kind]
 			data[n] = {
@@ -630,7 +735,7 @@ local function growMore(data, upTo, topY)
 				color = c,
 				ground = ground, -- far blades fade into this so the edge melts away
 				phase = phase,
-				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil,
+				flower = flower,
 				variant = list and list[1 + math.floor(phase * 997) % #list] or nil,
 				flat = 0,
 				push = 0,
@@ -1911,6 +2016,7 @@ function Grass.start()
 	loadSprigs()
 	Grass.setQuality(autoQuality())
 	folder:SetAttribute("Quality", autoQuality())
+	if Biomes then Biomes.start() end
 
 	-- characters never count as ground
 	local function refreshFilter()
@@ -1975,6 +2081,7 @@ function Grass.stop()
 	table.clear(clippings)
 	if moteEmitter then moteEmitter.Rate = 0 end
 	clearAll()
+	if Biomes then Biomes.stop() end
 end
 
 return Grass
