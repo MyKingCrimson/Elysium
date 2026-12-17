@@ -71,6 +71,30 @@ def crescent(name, arc_deg, width, rows, cup, head=0.82, tail_thin=0.25, segs=56
             faces.append((p, p + n, p + n + 1, p + 1))
     return mesh_obj(name, verts, faces, uvs)
 
+def thrust_strands(name, length=1.0, width=0.4, strands=5, segs=12):
+    """A stab's gust: a narrow cone (length 2.5x its width) of straight flat streaks that meet at the tip.
+    U runs back (0) -> tip (1); V across each streak."""
+    verts, uvs, faces = [], [], []
+    r = rng
+    for k in range(strands):
+        t = 2 * math.pi * k / strands + r.uniform(-0.2, 0.2)
+        bx, bz = math.cos(t) * width / 2 * r.uniform(0.7, 1.0), math.sin(t) * width / 2 * r.uniform(0.7, 1.0)
+        w0 = width * r.uniform(0.07, 0.11)
+        start = len(verts)
+        for i in range(segs + 1):
+            u = i / segs
+            cx, cz = bx * (1 - u), bz * (1 - u)
+            ww = w0 * (1 - u) + 0.002
+            # flat streak facing out of the cone
+            px, pz = -math.sin(t) * ww, math.cos(t) * ww
+            y = r.uniform(0, 0.15) * length * 0 + u * length
+            verts += [(cx - px, y, cz - pz), (cx + px, y, cz + pz)]
+            uvs += [(u, 0), (u, 1)]
+        for i in range(segs):
+            p = start + i * 2
+            faces.append((p, p + 2, p + 3, p + 1))
+    return mesh_obj(name, verts, faces, uvs)
+
 def thrust(name, length=1.0, radius=0.11, segs=32, around=12):
     """A gust along a stab: a long open cone shell, wide at the blade end (V=0 at the back), closing to a point ahead."""
     verts, uvs, faces = [], [], []
@@ -155,8 +179,28 @@ def slash_texture(w=1024, h=256):
     rgb = np.ones((h, w, 3)) * (0.92 + 0.08 * edge[..., None])
     return np.dstack([rgb, a])
 
+def light_texture(w=1024, h=256):
+    """A light swing: just two thin strands with a bright outer one, no body of air: plainly lesser than a heavy."""
+    u = np.linspace(0, 1, w)[None, :]; v = np.linspace(0, 1, h)[:, None]
+    along = np.clip(u / 0.8, 0, 1) ** 1.4 * np.clip((1 - u) / 0.06, 0, 1)
+    a = np.zeros((h, w))
+    for y0, th, k in ((0.9, 0.05, 1.0), (0.62, 0.035, 0.6)):
+        wob = (smooth_noise((1, w), 90, int(y0 * 100))[0] - 0.5) * 0.04
+        a = np.maximum(a, np.exp(-((v - y0 - wob[None, :]) / th) ** 2) * k)
+    a *= along * (0.8 + 0.2 * smooth_noise((h, w), 40, 9))
+    return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
+
+def rim_texture(w=1024, h=128):
+    """The fog strand on the crescent's trailing edge: it disappears on dark ground and gives the shape on snow, sand and gold."""
+    u = np.linspace(0, 1, w)[None, :]; v = np.linspace(0, 1, h)[:, None]
+    along = np.clip(u / 0.7, 0, 1) ** 1.2 * np.clip((1 - u) / 0.08, 0, 1)
+    a = np.exp(-((v - 0.5) / 0.18) ** 2) * along
+    return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
+
 def thrust_texture(w=512, h=256):
     u = np.linspace(0, 1, w)[None, :]; v = np.linspace(0, 1, h)[:, None]
+    a = np.exp(-((v - 0.5) / 0.3) ** 2) * np.clip(u / 0.15, 0, 1) * (1 - u) ** 0.6
+    return np.dstack([np.ones((h, w, 3)), np.clip(a, 0, 1)])
     lines = np.zeros((h, w))
     for k in range(18):
         y0 = rng.uniform(0, 1); th = rng.uniform(0.01, 0.03)
@@ -168,70 +212,52 @@ def thrust_texture(w=512, h=256):
     return np.dstack([np.ones((h, w, 3)), a])
 
 def crack_texture(seed, size=512, ss=4):
-    """An impact in stone: a crushed centre broken into plates, straight jagged cracks running out and branching
-    (stone breaks in straight runs with sharp turns), each crack drawn as a dark gap with a pale lit lip on one side
-    so it reads as depth. Grey: the decal's Color3 brings the wall colour."""
+    """An impact in stone: a soft round dent, tapered wedge cracks running out (root wide, tip 0, at most one branch,
+    fading over the last 30%), and a broken ring of plate edges at ~0.4 of the radius. Grey: Decal.Color3 brings the
+    wall's colour. No dust halo here: dust is its own particle in the surface's colour."""
     from PIL import Image, ImageDraw, ImageFilter
     r = np.random.default_rng(seed)
-    S = size * ss; C = S / 2
-    alpha = Image.new('L', (S, S), 0); shade = Image.new('L', (S, S), 190)
-    da, ds = ImageDraw.Draw(alpha), ImageDraw.Draw(shade)
-    lines = []  # (points, width)
-    def run(x, y, ang, length, width, depth):
-        pts = [(x, y)]
-        steps = int(r.integers(3, 6))
+    S = size * ss; C = S / 2; R = S * 0.46
+    alpha = Image.new('L', (S, S), 0); shade = Image.new('L', (S, S), 40)
+    def wedge(x, y, ang, length, w0):
+        """A crack as a chain of tapered quads; returns its points."""
+        steps = int(r.integers(3, 5)); pts = [(x, y)]
         for k in range(steps):
-            ang += r.uniform(-0.32, 0.32)
-            seg = length / steps * r.uniform(0.7, 1.3)
-            x, y = x + math.cos(ang) * seg, y + math.sin(ang) * seg
+            ang += r.uniform(-0.3, 0.3)
+            x, y = x + math.cos(ang) * length / steps, y + math.sin(ang) * length / steps
             pts.append((x, y))
-            if depth < 1 and r.random() < 0.2:
-                run(x, y, ang + r.choice([-1, 1]) * r.uniform(0.5, 1.0), length * r.uniform(0.3, 0.5), width * 0.55, depth + 1)
-        lines.append((pts, width))
-    crater = S * r.uniform(0.10, 0.13)
+        n = len(pts) - 1
+        for i in range(n):
+            (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+            wa, wb = w0 * (1 - i / n), w0 * (1 - (i + 1) / n)
+            dx, dy = x1 - x0, y1 - y0; L = math.hypot(dx, dy) or 1; nx, ny = -dy / L, dx / L
+            quad = [(x0 + nx * wa / 2, y0 + ny * wa / 2), (x1 + nx * wb / 2, y1 + ny * wb / 2),
+                    (x1 - nx * wb / 2, y1 - ny * wb / 2), (x0 - nx * wa / 2, y0 - ny * wa / 2)]
+            fade = 1 - max(0, (i + 1) / n - 0.7) / 0.3
+            seg = Image.new('L', (S, S), 0); ImageDraw.Draw(seg).polygon(quad, fill=int(255 * fade))
+            alpha.paste(255, mask=seg) if fade >= 1 else alpha.paste(Image.fromarray(np.maximum(np.asarray(alpha), np.asarray(seg))))
+        return pts, ang
     rays = int(r.integers(6, 9))
     for k in range(rays):
         a = (k + r.uniform(-0.3, 0.3)) / rays * 2 * math.pi
-        x, y = C + math.cos(a) * crater * 0.8, C + math.sin(a) * crater * 0.8
-        run(x, y, a, S * r.uniform(0.18, 0.36), S * r.uniform(0.008, 0.013), 0)
-    # rings: the plates round the centre break off between the rays
-    for k in range(int(r.integers(4, 7))):
-        a0 = r.uniform(0, 2 * math.pi); a1 = a0 + r.uniform(0.6, 1.3); rr = crater * r.uniform(1.6, 2.8)
-        pts = [(C + math.cos(t) * rr * r.uniform(0.92, 1.08), C + math.sin(t) * rr * r.uniform(0.92, 1.08)) for t in np.linspace(a0, a1, 5)]
-        lines.append((pts, S * 0.005))
-    # crushed centre: plates of slightly different shade with dark gaps
-    plates = int(r.integers(6, 9))
-    for k in range(plates):
-        t0, t1 = k / plates * 2 * math.pi, (k + 1) / plates * 2 * math.pi
-        mid = r.uniform(0.25, 0.5)
-        poly = [(C + math.cos((t0 + t1) / 2) * crater * mid * 0.4, C + math.sin((t0 + t1) / 2) * crater * mid * 0.4)] + [(C + math.cos(t) * crater * r.uniform(0.75, 1.2), C + math.sin(t) * crater * r.uniform(0.75, 1.2)) for t in np.linspace(t0, t1, 3)]
-        da.polygon(poly, fill=235)
-        ds.polygon(poly, fill=int(r.uniform(60, 150)))
-    for k in range(plates):
-        t = k / plates * 2 * math.pi
-        da.line([(C, C), (C + math.cos(t) * crater * 1.1, C + math.sin(t) * crater * 1.1)], fill=255, width=int(S * 0.006))
-        ds.line([(C, C), (C + math.cos(t) * crater * 1.1, C + math.sin(t) * crater * 1.1)], fill=18, width=int(S * 0.006))
-    hole = [(C + math.cos(t) * crater * r.uniform(0.25, 0.42), C + math.sin(t) * crater * r.uniform(0.25, 0.42)) for t in np.linspace(0, 2 * math.pi, 9)[:-1]]
-    ds.polygon(hole, fill=22)
-    # each crack: lit lip (offset towards the top-left light), then the dark gap over it
-    for pts, w in lines:
-        off = max(2, w * 0.7)
-        lip = [(x - off, y - off) for x, y in pts]
-        da.line(lip, fill=120, width=int(w * 1.1), joint='curve'); ds.line(lip, fill=225, width=int(w * 1.1), joint='curve')
-    for pts, w in lines:
-        # thinner towards the end
-        for i in range(len(pts) - 1):
-            ww = max(2, int(w * (1 - 0.6 * i / max(1, len(pts) - 1))))
-            da.line([pts[i], pts[i + 1]], fill=255, width=ww); ds.line([pts[i], pts[i + 1]], fill=14, width=ww)
-    # soft dust and scuff round the impact
-    dust = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(dust).ellipse([C - crater * 3, C - crater * 3, C + crater * 3, C + crater * 3], fill=60)
-    dust = dust.filter(ImageFilter.GaussianBlur(S * 0.03))
-    a = np.maximum(np.asarray(alpha, float), np.asarray(dust, float)) / 255
-    g = np.asarray(shade, float) / 255
-    g = np.where(np.asarray(alpha) > 0, g, 0.55)
+        length = R * r.uniform(0.55, 1.0); w0 = S * r.uniform(0.010, 0.014) * 1.6
+        pts, end = wedge(C + math.cos(a) * R * 0.12, C + math.sin(a) * R * 0.12, a, length, w0)
+        if r.random() < 0.5:
+            i = int(r.integers(1, len(pts) - 1)); bx, by = pts[i]
+            wedge(bx, by, a + r.choice([-1, 1]) * r.uniform(0.5, 0.9), length * r.uniform(0.25, 0.4), w0 * 0.5)
+    # broken ring of plate edges
+    for k in range(int(r.integers(2, 4))):
+        a0 = r.uniform(0, 2 * math.pi); span = r.uniform(0.4, 0.8)
+        pts = [(C + math.cos(t) * R * 0.4 * r.uniform(0.95, 1.05), C + math.sin(t) * R * 0.4 * r.uniform(0.95, 1.05)) for t in np.linspace(a0, a0 + span, 4)]
+        ImageDraw.Draw(alpha).line(pts, fill=230, width=int(S * 0.007))
+    # soft round dent, darkened 0.55
+    yy, xx = np.mgrid[0:S, 0:S]; rad = np.hypot(xx - C, yy - C) / (R * 0.2)
+    dent = np.clip(1 - rad, 0, 1) ** 0.8 * 0.55
+    crack = np.asarray(alpha, float) / 255
+    a = np.maximum(crack, dent)
+    g = np.where(crack > dent, 0.16, 0.45 * (1 - dent))
     rgba = np.dstack([g, g, g, a])
-    img = Image.fromarray((rgba * 255).astype(np.uint8), 'RGBA').resize((size, size), Image.LANCZOS)
+    img = Image.fromarray((np.clip(rgba, 0, 1) * 255).astype(np.uint8), 'RGBA').resize((size, size), Image.LANCZOS)
     return np.asarray(img, float) / 255
 
 def dust_texture(size=128):
@@ -247,12 +273,14 @@ def main():
     clear()
     export('SlashHeavy', [crescent('SlashHeavy', 170, 0.30, 6, 0.16, head=0.78, tail_thin=0.18)])
     clear()
-    export('SlashThrust', [thrust('SlashThrust')])
+    export('SlashThrust', [thrust_strands('SlashThrust')])
     clear()
     export('RockChips', chips('RockChip'))
     clear()
     save_png('slash_wind', slash_texture())
     save_png('thrust_wind', thrust_texture())
+    save_png('slash_light', light_texture())
+    save_png('slash_rim', rim_texture())
     for i in range(3):
         save_png(f'crack_{i + 1}', crack_texture(101 + i))
     save_png('dust_puff', dust_texture())

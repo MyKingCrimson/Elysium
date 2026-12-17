@@ -31,6 +31,8 @@ local StrikeData = {
 		Max = { [0] = 1, 3, 6, 10 }, -- live crescents by quality level
 		-- level 0 (gameplay-critical hit marker only): one flat card, for heavies and finishers alone
 		Level0MinStrength = 0.6,
+		-- a thin fog strand along the trailing edge: gone on dark ground, the silhouette on snow, sand and gold
+		Rim = { Color = Theme.Color.Fog, Alpha = 0.55, Behind = 0.06, Width = 0.08 },
 		Level0Material = Enum.Material.SmoothPlastic,
 	},
 
@@ -79,7 +81,7 @@ local StrikeData = {
 		Size = { 0.15, 0.4 },
 		Speed = { 8, 16 },
 		Life = 1.1,
-		Dust = { Count = 3, Size = { 1.2, 2.6 }, Life = 0.6, Alpha = 0.55, Color = Theme.Color.Fog },
+		Dust = { Count = 3, Size = { 1.2, 2.6 }, Life = 0.6, Alpha = 0.45, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
 	},
 }
 

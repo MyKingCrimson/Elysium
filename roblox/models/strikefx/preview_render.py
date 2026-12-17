@@ -95,10 +95,16 @@ def render(name):
 def slash_obj(kind, radius, at, tilt, yaw, opacity, grow=1.0):
     if kind == 'light': o = sa.crescent('SlashLight', 130, 0.16, 4, 0.10)
     elif kind == 'heavy': o = sa.crescent('SlashHeavy', 170, 0.30, 6, 0.16, head=0.78, tail_thin=0.18)
-    else: o = sa.thrust('SlashThrust')
-    png = 'thrust_wind.png' if kind == 'thrust' else 'slash_wind.png'
+    else: o = sa.thrust_strands('SlashThrust')
+    png = {'thrust': 'thrust_wind.png', 'light': 'slash_light.png'}.get(kind, 'slash_wind.png')
     o.data.materials.append(alpha_mat('wind', png, (233, 227, 217), emit=1.6, opacity=opacity))
     o.scale = (radius * grow,) * 3; o.location = at; o.rotation_euler = (0, tilt, yaw)
+    if kind != 'thrust':
+        # fog strand on the trailing (inner) edge, 0.06 studs behind the ink core: the shape on snow, sand, gold
+        rim = sa.crescent('Rim', 130 if kind == 'light' else 170, 0.05, 1, 0.0)
+        rim.data.materials.append(alpha_mat('rim', 'slash_rim.png', (77, 70, 63), opacity=opacity * 0.45))
+        k = radius * grow * (1 - (0.16 if kind == 'light' else 0.30) * 0.75)
+        rim.scale = (k,) * 3; rim.location = (at[0], at[1] - 0.06, at[2]); rim.rotation_euler = (0, tilt, yaw)
     return o
 
 def sword():
@@ -109,8 +115,8 @@ def sword():
 def wind_shot(kind, name):
     scene_base(); ground(); figure(0, 0); sword()
     if kind == 'thrust':
-        for k, (u, op) in enumerate([(0.0, 0.85), (0.5, 0.55), (1.0, 0.25)]):
-            slash_obj('thrust', 7 + 2 * u, (1.0, 2.5 + 3 * u, 3.4), 0, 0, op)
+        for k, (u, op) in enumerate([(0.0, 0.65), (0.5, 0.3), (1.0, 0.08)]):
+            slash_obj('thrust', 2.6 + 0.4 * u, (1.0, 3.0 + 4 * u, 3.4), 0, 0, op)
     else:
         rad = 4.2 if kind == 'light' else 5.0
         steps = [(0.0, 0.9), (0.45, 0.55), (0.85, 0.22)]
@@ -126,9 +132,11 @@ def crack_decal(at, rot, size, tint, png='crack_1.png'):
     d.data.materials.append(alpha_mat('crack', png, tint, rgb_mul=1.25))
     return d
 
-def dust(at, size, cam_dir_rot, opacity=0.5):
+def dust(at, size, cam_dir_rot, opacity=0.45, surface=(150, 138, 120)):
+    # dust = the surface colour lightened toward fog (Lerp 0.3), never darker than the wall
+    tint = tuple(max(c, c + (f - c) * 0.3) for c, f in zip(surface, (77, 70, 63)))
     bpy.ops.mesh.primitive_plane_add(size=size, location=at, rotation=cam_dir_rot); d = bpy.context.object
-    d.data.materials.append(alpha_mat('dust', 'dust_puff.png', (150, 140, 128), opacity=opacity))
+    d.data.materials.append(alpha_mat('dust', 'dust_puff.png', tint, opacity=opacity))
 
 def chip_objs(stone, center, normal_y, n=8, seed=3):
     import random; r = random.Random(seed)

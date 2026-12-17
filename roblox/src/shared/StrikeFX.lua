@@ -225,8 +225,10 @@ local function emitWind(s: Sampling)
 		edge[i] = p + (if out.Magnitude > 1e-3 then out.Unit * width * 0.6 else Vector3.zero)
 	end
 	local parts: { Part } = {}
+	local rims: { Part } = {}
 	for _ = 1, #edge - 1 do
 		table.insert(parts, take(blockPool, WIND.Color, if low then WIND.Level0Material else WIND.Material, alpha))
+		if not low then table.insert(rims, take(blockPool, WIND.Rim.Color, Enum.Material.SmoothPlastic, 1 - (1 - WIND.Rim.Alpha) * (1 - alpha))) end
 	end
 	windAlive += 1
 	local t0 = os.clock()
@@ -248,9 +250,18 @@ local function emitWind(s: Sampling)
 				radial -= along.Unit * radial:Dot(along.Unit)
 				if radial.Magnitude < 1e-3 then radial = along:Cross(UP) end
 				local taper = math.sin(math.pi * (i - 0.5) / #parts)
-				part.Size = Vector3.new(math.max(0.02, width * taper * spread), WIND.Thick, length + 0.05)
+				local w = math.max(0.02, width * taper * spread)
+				part.Size = Vector3.new(w, WIND.Thick, length + 0.05)
+				local frame = CFrame.lookAt(mid, b, radial.Unit:Cross(along.Unit))
 				table.insert(moved, part)
-				table.insert(frames, CFrame.lookAt(mid, b, radial.Unit:Cross(along.Unit)))
+				table.insert(frames, frame)
+				local rim = rims[i]
+				if rim then
+					-- on the inner (trailing) edge, a little behind the core
+					rim.Size = Vector3.new(WIND.Rim.Width, WIND.Thick, length + 0.05)
+					table.insert(moved, rim)
+					table.insert(frames, frame * CFrame.new(-(w / 2), 0, 0) - heading * WIND.Rim.Behind)
+				end
 			end
 		end
 		workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -267,10 +278,12 @@ local function emitWind(s: Sampling)
 			place(u)
 			local fade = alpha + (1 - alpha) * u ^ 1.2
 			for _, part in parts do part.Transparency = fade end
+			for _, rim in rims do rim.Transparency = 1 - (1 - WIND.Rim.Alpha) * (1 - fade) end
 			return true
 		end,
 		done = function()
 			for _, part in parts do give(part) end
+			for _, rim in rims do give(rim) end
 			windAlive -= 1
 		end,
 	})
@@ -405,7 +418,10 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 	local D = DEBRIS.Dust
 	if q < 2 then return end
 	for _ = 1, D.Count do
-		local puff = take(ballPool, D.Color, Enum.Material.SmoothPlastic, D.Alpha)
+		-- toward fog, but never darker than the surface (a dark halo reads as soot)
+		local toward = colour:Lerp(D.Color, D.TowardFog)
+		local tint = Color3.new(math.max(colour.R, toward.R), math.max(colour.G, toward.G), math.max(colour.B, toward.B))
+		local puff = take(ballPool, tint, Enum.Material.SmoothPlastic, D.Alpha)
 		local size = pick(D.Size)
 		local drift = (normal + Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)).Unit * 2.2
 		local t0 = os.clock()
