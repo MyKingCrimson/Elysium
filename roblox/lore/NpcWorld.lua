@@ -36,7 +36,6 @@ end
 
 local HH = { "Hearthholm" }
 local BREW = { "Brewham" }
-local AUR = { "Auramvale" }
 local VES = { "Vessina Sangrata" }
 local LUM = { "Lumengard" }
 

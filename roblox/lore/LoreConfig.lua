@@ -178,8 +178,8 @@ C.Barks = {
 
 -- Journal (client) ------------------------------------------------------------------------------------------------
 C.Journal = {
-	Key = Enum.KeyCode.J,
-	GamepadKey = Enum.KeyCode.ButtonSelect,
+	Letter = "O", -- by its printed letter (UI.keyIs; the owner types on AZERTY). J, K, L, M, P, B, I are taken
+	GamepadKey = nil, -- every pad button is taken (ControlsData); the owner picks one. Until then: the on-screen Journal button
 	Width = 560,
 	Height = 600,
 }

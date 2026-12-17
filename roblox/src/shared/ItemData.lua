@@ -96,6 +96,18 @@ do
 	end
 end
 
+-- [ElysiumLore] quest items (ReplicatedStorage.Lore.LoreItems)
+do
+	local lore = script.Parent:WaitForChild("Lore", 5)
+	local m = lore and lore:FindFirstChild("LoreItems")
+	if m then
+		local ok, L = pcall(require, m)
+		if ok and type(L) == "table" then
+			for id, def in pairs(L) do Items[id] = def end
+		end
+	end
+end
+
 -- What a new Ringbearer starts with. bar = hotbar slots (keys 1-9), bag = backpack.
 local Starter = {
 	bar = { { "Dagger", 1 }, { "Sword", 1 }, { "Spear", 1 }, { "Greataxe", 1 }, { "Bandage", 5 } },
@@ -109,7 +121,7 @@ return {
 	BagSize = 24,
 	BarSize = 9,
 	-- display order when sorting the backpack
-	KindOrder = { weapon = 1, armor = 2, ring = 3, accessory = 4, consumable = 5, bag = 6, material = 7, currency = 8 },
+	KindOrder = { weapon = 1, armor = 2, ring = 3, accessory = 4, consumable = 5, bag = 6, material = 7, currency = 8, quest = 9 }, -- [ElysiumLore] quest
 	-- carry limit; over it you slow down, well over it you crawl
 	Carry = { Base = 40, PerStrength = 3, PerVigor = 1, Slow = 4, HeavyAt = 1.5, HeavySlow = 8 },
 	-- dying (without shattering the ring) drops some of the pack in a pouch;

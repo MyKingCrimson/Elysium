@@ -56,9 +56,9 @@ local function event(effects, quest)
 	Core.runRules(reg, st, RACE, out)
 	drain(out)
 end
-local function object(id)
+local function object(id, picks)
 	local o = reg.objects[id]
-	if o.node then run(o.quest, o.node, {}) end
+	if o.node then run(o.quest, o.node, picks or {}) end
 	if o.effects then event(o.effects, o.quest) end
 	if o.once then st.f["used_" .. id] = true end
 end
@@ -79,7 +79,7 @@ local function foe(id)
 end
 
 local out = {}
-Core.begin(reg, st, out); drain(out); playQueued()
+Core.begin(reg, st, out); drain(out); played = {}
 run("sealed_keep", "carriage_wake", { "Take the ring" })
 check(stage("sealed_keep") == "notice", "after the Carriage: notice, got " .. tostring(stage("sealed_keep")))
 object("joes_notice")
@@ -88,12 +88,47 @@ check(docs[1] == "joes_notice", "notice document opened")
 talk("joe", { "I read your notice", "I'll go in with you" })
 check(stage("sealed_keep") == "prepare", "prepare, got " .. tostring(stage("sealed_keep")))
 talk("smith", { "Can the keep doors be opened?" })
-talk("shrinekeeper", { "Then I'll go" })
+talk("shrinekeeper", { "I'm ready" })
 print("after smith+shrine:", stage("sealed_keep"), st.f.saw_smith, st.f.saw_shrinekeeper)
 check(stage("sealed_keep") == "hold_green", "hold the green")
 foe("green_fallen")
 scene("mansion_enter")
 check(stage("sealed_keep") == "mansion", "mansion")
 object("lords_desk")
-object("cellar_stair")
+object("cellar_stair", { "Unlock the grate" })
 print("cellar:", stage("sealed_keep"))
+check(stage("sealed_keep") == "crypt", "crypt, got " .. tostring(stage("sealed_keep")))
+check(table.find(gifts, "CryptGrateKey") ~= nil, "smith gave the grate key")
+scene("crypt_enter")
+foe("lord_guardian")
+check(stage("sealed_keep") == "household", "household, got " .. tostring(stage("sealed_keep")))
+object("survivor_1"); object("survivor_2"); object("survivor_3")
+check(stage("sealed_keep") == "throne_room", "throne room, got " .. tostring(stage("sealed_keep")))
+local hidden = Core.hidden(reg, st, RACE)
+check(table.find(hidden, "lady") == nil, "lady visible in the throne room")
+check(table.find(hidden, "survivor_1") ~= nil, "survivor gone after leading out")
+talk("lady", { "Draw your blade" })
+foe("lady_isolde")
+check(table.find(Core.hidden(reg, st, RACE), "lady") ~= nil, "lady hidden after the fight")
+local before = Core.points(reg, st, "hearthholm", RACE)
+talk("joe", { "carry word" })
+check(stage("sealed_keep") == "aftermath", "aftermath")
+check(st.q.sealed_keep.d == true, "sealed keep done")
+check(stage("road_remembers") == "offering", "long road south starts arc 2, got " .. tostring(stage("road_remembers")))
+print("hearthholm standing", before, "->", Core.points(reg, st, "hearthholm", RACE), "tier", Core.tier(reg, st, "hearthholm", RACE))
+check(Core.tier(reg, st, "hearthholm", RACE) >= 4, "hearthholm tier rises")
+-- swearing
+local ok, msg = Core.swear(reg, st, "hearthholm", RACE, 1000, {})
+print("swear:", ok, msg)
+check(ok, "swear to hearthholm")
+local ok2 = Core.swear(reg, st, "brewham", RACE, 2000, {})
+check(not ok2, "second oath in a bloc refused (tier or cooldown)")
+-- save round trip
+local packed = Core.pack(st)
+local st2 = Core.normalize(reg, packed)
+check(st2.q.sealed_keep.s == "aftermath" and st2.f.lady_defeated and st2.sw.orchard.f == "hearthholm", "save round trip")
+local j = Core.journal(reg, st, RACE)
+print("journal quests", #j.quests, "standing rows", #j.standing)
+-- Tiefling gets the Inquisition at a lower start
+print("inquisition start tier, tiefling:", Core.tier(reg, Core.newState(), "inquisition", "Tiefling"), "human:", Core.tier(reg, Core.newState(), "inquisition", "Human"))
+print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

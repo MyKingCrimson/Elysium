@@ -21,7 +21,7 @@ export type State = {
 }
 
 -- Side effects for the server (I/O): give/take items, gold, xp, documents, nodes to play, notices.
-export type Out = { { kind: string, [string]: any } }
+export type Out = { any }
 
 M.VERSION = 1
 
