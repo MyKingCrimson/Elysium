@@ -1,6 +1,13 @@
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from red_sun_variants_preview import *
 
+def soften(layer, radius):
+    """Blur a layer (owner: the shining streaks softer). The game paints these images blurred too."""
+    from PIL import ImageFilter
+    img = Image.fromarray((np.clip(layer, 0, 1) * 255).astype(np.uint8), "RGBA").filter(ImageFilter.GaussianBlur(radius))
+    return np.asarray(img).astype(np.float32) / 255
+
+
 BLUE_DEG = 2.2  # blue dwarf angular size (was 1.3; owner: a bit bigger)
 
 
@@ -31,7 +38,7 @@ def sunB(sky, cx, cy, size, dusk, face):
     else:
         centre, rim, glow, haze, hot, flare = hexc("FCE8C4"), hexc("EFA46C"), hexc("F6D2A8"), None, hexc("FFF4E2"), hexc("FFC08C")
     over(sky, bloom(256, glow, 1.8, 0.6), cx, cy, size * 4.4)
-    over(sky, godrays(512, hot, 0.16, 5, count=10), cx, cy, size * 3.4, angle=10)  # subtler, shorter shafts
+    over(sky, soften(godrays(512, hot, 0.16, 5, count=10, wide=1.7), 6), cx, cy, size * 3.4, angle=10)  # subtler, shorter shafts
     over(sky, prominences(512, flare, 0.4, 11, count=4), cx, cy, size * 1.4, squash=sq)  # fainter, fewer flares
     if face == "swirl":
         over(sky, disc_swirl(512, centre, rim, 7), cx, cy, size, squash=sq)
@@ -43,7 +50,7 @@ def sunB(sky, cx, cy, size, dusk, face):
     # the blue dwarf (v2 look): a small hard tide-white star a few degrees off the giant
     bx, by, bs = cx + size * (-0.95 if dusk else 1.0), cy - size * (0.6 if dusk else -0.4), size * BLUE_DEG / 11
     over(sky, bloom(128, TIDE, 2.6, 0.5), bx, by, bs * 8)
-    over(sky, spikes(512, hexc("C8DCF2"), 6, 0.75), bx, by, bs * 6, angle=12)
+    over(sky, soften(spikes(512, hexc("C8DCF2"), 6, 0.8, width=0.03), 5), bx, by, bs * 6, angle=12)
     over(sky, bloom(64, hexc("D8E6F6"), 1.2, 0.8), bx, by, bs * 2.2)
     over(sky, star_core(64, hexc("E4EEF8"), TIDE), bx, by, bs)
 

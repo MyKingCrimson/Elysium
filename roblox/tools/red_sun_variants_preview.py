@@ -30,7 +30,7 @@ def halos(n, colour, rings, alpha):
     rgba = np.zeros((n, n, 4), np.float32); rgba[..., :3] = colour; rgba[..., 3] = a
     return rgba
 
-def godrays(n, colour, alpha, seed, count=14):
+def godrays(n, colour, alpha, seed, count=14, wide=1.0):
     # few, broad, soft shafts (not lens spikes)
     x, y, r = grid(n)
     ang = np.arctan2(y, x)
@@ -38,7 +38,7 @@ def godrays(n, colour, alpha, seed, count=14):
     a = np.zeros((n, n), np.float32)
     for i in range(count):
         t = i/count*2*np.pi + rng.uniform(-0.15, 0.15)
-        w = rng.uniform(0.05, 0.11)
+        w = rng.uniform(0.05, 0.11) * wide
         d = np.abs((ang - t + np.pi) % (2*np.pi) - np.pi)
         a = np.maximum(a, np.exp(-(d/w)**2) * rng.uniform(0.5, 1) * smooth(0.25, 0.35, r) * (1 - smooth(0.35, 1.0, r)))
     rgba = np.zeros((n, n, 4), np.float32); rgba[..., :3] = colour; rgba[..., 3] = a * alpha
