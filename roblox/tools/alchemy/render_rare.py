@@ -249,7 +249,7 @@ def scene_for(key, info, meta, path, grey=False):
             ob.location = (math.cos(a) * r, math.sin(a) * r, s / 2)
             ob.rotation_euler = (0, 0, rng.random() * math.tau)
             ob.data.materials.append(gm if key != "PactBloom" else RF.mat("shoot", "#6f9a4a"))
-        figure(-3.4, 4.2, -0.5)
+        pass  # no figure: it crowded the 6-stud frame
     bloom_mat = hue_ramp_material("unstill") if key == "UnstillRose" else None
     spots = [((0.0, 0.0, 0.0), 0.3, 1.0), ((0.8, 0.5, 0.0), 2.1, 0.75)]
     if key == "HorsemansStep":
