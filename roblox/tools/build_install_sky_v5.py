@@ -5,7 +5,7 @@ Usage: python3 roblox/tools/build_install_sky_v5.py <out.lua>
 What the installer does in the place (command bar, edit mode), all or nothing:
   * ReplicatedStorage.SkySystem: replaced whole, only if it still equals commit 5696974 (sun fix 4,
     length + byte sum), the version live in Elysium Remake since Dec 17 05:05.
-  * ReplicatedStorage.SkyPainter: new ModuleScript.
+  * ReplicatedStorage.SkyPainter, HorizonRing, HorizonData: new ModuleScripts (the far-land ring, point 17).
   * ElysiumTheme, FogService, the CityGates LocalScript: patched by hunks (each old block must be
     found exactly once), so other threads' changes to those scripts stay.
   * Copies of every changed script go to ServerStorage.SkyV5Backup first.
@@ -54,6 +54,8 @@ def main(out_path):
     head = "HEAD"
     sky_old, sky_new = show(BASE, SKY), show(head, SKY)
     painter = show(head, "roblox/src/shared/SkyPainter.lua")
+    ring = show(head, "roblox/src/shared/HorizonRing.lua")
+    ring_data = show(head, "roblox/src/shared/HorizonData.lua")
     lua = [
         "-- Sky-bodies v5 installer (built by roblox/tools/build_install_sky_v5.py). Edit mode, command bar.",
         "-- All or nothing: checks everything first, backs up to ServerStorage.SkyV5Backup, then writes.",
@@ -73,6 +75,8 @@ def main(out_path):
         f"\ttable.insert(problems, \"SkySystem is not {BASE}: \" .. #sky.Source .. \" \" .. sum(sky.Source))",
         "else table.insert(writes, { sky, skyNew }) end",
         f"local painterSource = {long_string(painter)}",
+        f"local ringSource = {long_string(ring)}",
+        f"local ringDataSource = {long_string(ring_data)}",
     ]
     for name, (path, finder) in PATCHED.items():
         pairs = hunks(show(BASE, path), show(head, path))
@@ -105,7 +109,13 @@ def main(out_path):
         'p.Name = "SkyPainter"',
         "p.Source = painterSource",
         "p.Parent = RS",
-        'print("SKYV5 installed:", #writes, "scripts patched, SkyPainter", #painterSource, "; backups in ServerStorage.SkyV5Backup")',
+        "for name, source in pairs({ HorizonRing = ringSource, HorizonData = ringDataSource }) do",
+        '\tlocal m = RS:FindFirstChild(name) or Instance.new("ModuleScript")',
+        "\tm.Name = name",
+        "\tm.Source = source",
+        "\tm.Parent = RS",
+        "end",
+        'print("SKYV5 installed:", #writes, "scripts patched, SkyPainter + HorizonRing + HorizonData added", "; backups in ServerStorage.SkyV5Backup")',
     ]
     with open(out_path, "w") as f:
         f.write("\n".join(lua) + "\n")

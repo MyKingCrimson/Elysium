@@ -310,6 +310,12 @@ UI.Sky = {
 	-- Ash is the fog of the ash lands. Forest is teal (owner's choice, Dec 14, after the
 	-- stylised forest reference clip): verdigris softened towards the day fog.
 	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = UI.Color.Verdigris:Lerp(rgb(196, 190, 180), 0.3), Ash = UI.Color.Fog, Kairos = UI.Color.KairosGreen },
+	-- the far land painted on the horizon ring (HorizonRing.lua), before light and haze tint it
+	Horizon = {
+		Grass = hex("#74805A"), Forest = hex("#4E5E44"), Rock = hex("#8E877C"),
+		Basalt = hex("#46403E"), -- the Colum's eastern volcanoes
+		Snow = UI.Color.Ink, Sea = hex("#3E5A78"),
+	},
 	-- Kairos: permanent green twilight; its fog ring is lit from inside by cold green fell-fire.
 	Kairos = {
 		Ambient = UI.Color.KairosGreen:Lerp(rgb(0, 0, 0), 0.6),

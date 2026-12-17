@@ -1,5 +1,6 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData, FogService.
+-- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
 -- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (open share of a sky disc, for LensFX), Sky.setCloudCover(test) (CloudCards' cover test).
@@ -58,6 +59,7 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
 local FogService = require(ReplicatedStorage:WaitForChild("FogService"))
 local SkyPainter = require(ReplicatedStorage:WaitForChild("SkyPainter"))
+local HorizonRing = require(ReplicatedStorage:WaitForChild("HorizonRing"))
 
 local Sky = {}
 
@@ -266,6 +268,13 @@ local CFG = {
 	-- map's cloud parts (workspace.ElysiumMap.Sky.Clouds) follow the weather
 	-- the map's own blocky cloud parts: hidden on this client (not removed) while CloudCards draws the clouds
 	MapClouds = { Path = { "ElysiumMap", "Sky", "Clouds" }, Hidden = true },
+	-- The far land beyond streaming (HorizonRing): tinted here each frame by the hour's light and the fog.
+	Horizon = {
+		Enabled = true,
+		DayLight = 0.85, -- how far the far land's tint goes from the outdoor ambient towards white by day
+		Haze = { 0.65, 1 }, -- haze opacity over the far land: clear .. thickest fog
+		Quantise = 64, -- tint steps per channel (the panels are only touched when the step changes)
+	},
 }
 Sky.CFG = CFG
 
@@ -277,6 +286,11 @@ local KEYS = LOOK.Keys
 -- Helpers
 ---------------------------------------------------------------------------
 local function lerp(a, b, t) return a + (b - a) * t end
+-- colour rounded to CFG.Horizon.Quantise steps, so slow drifts touch instances rarely
+local function quantise(c)
+	local q = CFG.Horizon.Quantise
+	return Color3.new(math.floor(c.R * q + 0.5) / q, math.floor(c.G * q + 0.5) / q, math.floor(c.B * q + 0.5) / q)
+end
 local function smoothstep(e0, e1, x)
 	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
 	return t * t * (3 - 2 * t)
@@ -461,6 +475,8 @@ local cosTurned = math.cos(math.rad(OCC.Turned))
 -- Is the sky in this direction behind the world? See-through parts (glass,
 -- the hidden map clouds, invisible zone boxes) are crossed, not counted.
 local function skyBlocked(origin, dir)
+	-- the painted far land is no ray target; it answers from its own skyline
+	if CFG.Horizon.Enabled and HorizonRing.blocked(dir) then return true end
 	local reach = OCC.Distance
 	for _ = 1, OCC.PassThrough do
 		local hit = workspace:Raycast(origin, dir * reach, occParams)
@@ -1315,6 +1331,7 @@ function Sky.setQuality(level)
 	local q = math.clamp(math.floor(level), 0, 3)
 	starQuality = CFG.Stars.Quality[q]
 	occQuality = OCC.Quality[q]
+	HorizonRing.setQuality(q)
 end
 
 ---------------------------------------------------------------------------
@@ -1705,7 +1722,13 @@ local function step(dt)
 	stepMeteors(cam, dt, visible * nightLevel, st.seasonProgress < 1 / WorldTime.CFG.SeasonCycles)
 
 	flashLevel = math.max(0, flashLevel - dt * 6)
-	if override then return end
+	if override then
+		-- a city sets its own light: tint the far land from what it set
+		if CFG.Horizon.Enabled then
+			HorizonRing.step(cam, quantise(Lighting.OutdoorAmbient:Lerp(Color3.new(1, 1, 1), CFG.Horizon.DayLight * 0.5)), quantise(atmo.Color), CFG.Horizon.Haze[1])
+		end
+		return
+	end
 
 	-- lighting palette
 	local p = paletteAt(st.clock, st.moonLight)
@@ -1765,6 +1788,10 @@ local function step(dt)
 	ac = ac:Lerp(fog.Color, fog.Tint)
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
+	if CFG.Horizon.Enabled then
+		local H = CFG.Horizon
+		HorizonRing.step(cam, quantise(out:Lerp(Color3.new(1, 1, 1), H.DayLight * day)), quantise(ac), lerp(H.Haze[1], H.Haze[2], fog.Thick))
+	end
 
 	-- clouds and stars
 	clouds.Enabled = not painted or painted.EngineClouds
@@ -1816,6 +1843,7 @@ function Sky.start()
 	skyObj.SunAngularSize = CFG.RedGiant.SkySunAngularSize
 	skyObj.CelestialBodiesShown = true
 	buildBodies()
+	if CFG.Horizon.Enabled then HorizonRing.start() end
 	scanMapClouds()
 	task.spawn(function()
 		while started do
@@ -1838,6 +1866,7 @@ function Sky.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep("ElysiumSky")
+	HorizonRing.stop()
 	for _, c in ipairs(filterConns) do c:Disconnect() end
 	table.clear(filterConns)
 	if folder then folder:Destroy() end
