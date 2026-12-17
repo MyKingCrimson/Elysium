@@ -72,7 +72,7 @@ local CFG = {
 	RegionNoise = { Scale = 1 / 900, Amount = 0.18, Fine = 1 / 260, FineAmount = 0.06 },
 	Upland = { From = 170, To = 330, Wobble = 60 }, -- studs above sea level (a wide band: the climb changes the grass slowly)
 	Alpine = { From = 520, To = 780, Wobble = 80 },
-	Forest = { Cell = 48, Full = 4, Reach = 2 }, -- trees per cell that count as deep forest; cells around a spot read (2 = a ~200 stud fade at a forest edge)
+	Forest = { Cell = 48, Full = 1.2, Reach = 2 }, -- trees per cell (averaged over the cells around a spot) that count as deep forest; Reach 2 = a ~200 stud fade at a forest edge. The map's groves hold about one tree per cell (measured Dec 17), so 4 never read as forest.
 	Bank = { Near = 6, Far = 34, Bucket = 256 }, -- reed band past the water's half width; segment bucket size
 	EarthDensity = 0.85, -- bare-earth facets grow this share of the grass (close to 1, so facet edges do not show as gaps)
 	-- Seamless ground: a blade's base colour is pulled from its facet's own colour towards the smooth biome
@@ -84,6 +84,7 @@ local CFG = {
 	IndexBudget = 0.25, -- ms per frame the tree index may spend
 	StartBudget = 1.5, -- ms per frame for the first StartTime seconds (index the forests before grass grows)
 	StartTime = 8,
+	Rescan = 3, -- seconds between tree index rebuilds (trees stream in and out around the player)
 	-- Within a biome: plants of one kind gather in clumps (patch noise shifts the kind roll), flowers grow
 	-- in drifts, and the blades wander between the set's tint and a second, lighter and drier one.
 	Clump = { Scale = 1 / 9, Shift = 0.32 }, -- studs-scale of a clump; how far it shifts the kind roll
@@ -257,89 +258,115 @@ local function bankAt(x, z)
 end
 
 ---------------------------------------------------------------------------
--- Forest index: tree counts per cell, built from the map's tree folders and WindTree tags
+-- Forest index: tree counts per cell, rebuilt every few seconds from the trees the client holds now.
+-- The world streams: trees near the player stream in and far ones stream out, and a tree model can
+-- arrive before its parts. An index kept up by add events alone drifts away from the trees around the
+-- player (measured Dec 17: 157 trees around the player, the old index read 0 forest there), so the
+-- whole index is rebuilt from scratch in the background, inside a small per-frame budget, and swapped
+-- in when the scan is done.
 ---------------------------------------------------------------------------
-local treeCells = {} -- [key] = weight
-local counted = setmetatable({}, { __mode = "k" })
-local queue, qHead = {}, 1
+local treeCells = {} -- [key] = weight (the finished index that forestAt reads)
+local building = {} -- the index being scanned
+local seen = {} -- instances already counted in this scan
+local scan, sHead = {}, 1
+local tagged, taggedAt = {}, {} -- WindTree instances the client holds (array + index), kept by tag signals
 local conns = {}
 local indexConn
-local startedAt = 0
+local startedAt, scanDoneAt = 0, -math.huge
+local stats = { cells = 0, trees = 0, scans = 0 }
 
 local function cellKey(cx, cz) return cx * 131072 + cz end
 
 local function addTree(pos, w)
 	local C = CFG.Forest.Cell
 	local k = cellKey(floor(pos.X / C), floor(pos.Z / C))
-	treeCells[k] = (treeCells[k] or 0) + w
+	building[k] = (building[k] or 0) + w
+end
+
+local function addTagged(inst)
+	if taggedAt[inst] then return end
+	table.insert(tagged, inst)
+	taggedAt[inst] = #tagged
+end
+
+local function removeTagged(inst)
+	local i = taggedAt[inst]
+	if not i then return end
+	local last = tagged[#tagged]
+	tagged[i] = last
+	taggedAt[last] = i
+	tagged[#tagged] = nil
+	taggedAt[inst] = nil
 end
 
 local function isTreeModel(inst)
-	return CollectionService:HasTag(inst, CFG.TreeTag) or (inst:IsA("Model") and inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")
+	return CollectionService:HasTag(inst, CFG.TreeTag) or (inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")
 end
 
 local function visit(inst)
-	if counted[inst] then return end
+	if seen[inst] or not inst.Parent then return end
+	seen[inst] = true
 	if inst:IsA("Model") and isTreeModel(inst) then
-		counted[inst] = true
 		local ok, pivot = pcall(inst.GetPivot, inst)
 		if ok then addTree(pivot.Position, 1) end
 	elseif inst:IsA("BasePart") then
-		counted[inst] = true
 		addTree(inst.Position, 0.35) -- a loose part of a tree (trunk, crown): a few make one tree
 	elseif inst:IsA("Folder") or inst:IsA("Model") then
-		counted[inst] = true
-		table.insert(conns, inst.ChildAdded:Connect(function(child) table.insert(queue, child) end))
-		for _, child in inst:GetChildren() do table.insert(queue, child) end
+		for _, child in inst:GetChildren() do table.insert(scan, child) end
 	end
+end
+
+local function beginScan()
+	table.clear(scan)
+	sHead = 1
+	table.clear(seen)
+	building = {}
+	local map = workspace:FindFirstChild("ElysiumMap")
+	if map then
+		for _, name in CFG.TreeFolders do
+			local f = map:FindFirstChild(name)
+			if f then table.insert(scan, f) end
+		end
+	end
+	table.move(tagged, 1, #tagged, #scan + 1, scan)
+end
+
+local function finishScan()
+	treeCells = building
+	local cells, trees = 0, 0
+	for _, v in treeCells do
+		cells += 1
+		trees += v
+	end
+	stats.cells, stats.trees, stats.scans = cells, trees, stats.scans + 1
+	table.clear(scan)
+	sHead = 1
+	table.clear(seen)
+	scanDoneAt = os.clock()
 end
 
 local function indexStep()
-	if qHead > #queue then
-		if qHead > 1 then
-			table.clear(queue)
-			qHead = 1
-		end
-		return
-	end
 	local now = os.clock()
+	if sHead > #scan then
+		if now - scanDoneAt < CFG.Rescan then return end
+		beginScan()
+	end
 	local stopAt = now + (if now < startedAt + CFG.StartTime then CFG.StartBudget else CFG.IndexBudget) / 1000
-	while qHead <= #queue and os.clock() < stopAt do
-		local inst = queue[qHead]
-		queue[qHead] = nil
-		qHead += 1
-		if inst.Parent then visit(inst) end
+	while sHead <= #scan and os.clock() < stopAt do
+		local inst = scan[sHead]
+		scan[sHead] = nil
+		sHead += 1
+		visit(inst)
 	end
-end
-
-local function watchMap(map)
-	for _, name in CFG.TreeFolders do
-		local f = map:FindFirstChild(name)
-		if f then table.insert(queue, f) end
-	end
-	table.insert(conns, map.ChildAdded:Connect(function(child)
-		if table.find(CFG.TreeFolders, child.Name) then table.insert(queue, child) end
-	end))
+	if sHead > #scan then finishScan() end
 end
 
 function Biomes.start()
 	if indexConn then return end
-	startedAt = os.clock()
-	for _, t in CollectionService:GetTagged(CFG.TreeTag) do table.insert(queue, t) end
-	table.insert(conns, CollectionService:GetInstanceAddedSignal(CFG.TreeTag):Connect(function(t) table.insert(queue, t) end))
-	local map = workspace:FindFirstChild("ElysiumMap")
-	if map then
-		watchMap(map)
-	else
-		local c
-		c = workspace.ChildAdded:Connect(function(child)
-			if child.Name == "ElysiumMap" then
-				c:Disconnect()
-				watchMap(child)
-			end
-		end)
-		table.insert(conns, c)
-	end
+	startedAt, scanDoneAt = os.clock(), -math.huge
+	for _, t in CollectionService:GetTagged(CFG.TreeTag) do addTagged(t) end
+	table.insert(conns, CollectionService:GetInstanceAddedSignal(CFG.TreeTag):Connect(addTagged))
+	table.insert(conns, CollectionService:GetInstanceRemovedSignal(CFG.TreeTag):Connect(removeTagged))
 	indexConn = RunService.Heartbeat:Connect(indexStep)
 end
 
@@ -348,10 +375,12 @@ function Biomes.stop()
 	indexConn = nil
 	for _, c in conns do c:Disconnect() end
 	table.clear(conns)
-	table.clear(queue)
-	qHead = 1
-	table.clear(treeCells)
-	table.clear(counted)
+	table.clear(scan)
+	sHead = 1
+	table.clear(seen)
+	table.clear(tagged)
+	table.clear(taggedAt)
+	treeCells, building = {}, {}
 end
 
 -- 0..1 forest depth at a spot: trees in the cells around it, eased so a lone tree does little.
@@ -514,12 +543,7 @@ Biomes.bankAt = bankAt
 Biomes.ORDER = ORDER
 
 function Biomes.indexStats()
-	local cells, trees = 0, 0
-	for _, v in treeCells do
-		cells += 1
-		trees += v
-	end
-	return { cells = cells, trees = trees, queued = #queue - qHead + 1 }
+	return { cells = stats.cells, trees = stats.trees, scans = stats.scans, tagged = #tagged, scanning = #scan - sHead + 1 }
 end
 
 return Biomes
