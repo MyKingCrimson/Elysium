@@ -2306,7 +2306,7 @@ V.CFG = {
 		Fire = "rbxasset://textures/particles/fire_main.dds",
 	},
 	-- per kind (tuned for the critic's notes; seconds, studs)
-	Ledger = { DoorWithin = 25, DoorAlpha = 0.6, MoteEvery = 1.5, DoorW = 1.4, DoorH = 2.2 },
+	Ledger = { DoorWithin = 25, DoorAlpha = 0.45, DoorLine = 0.07, MoteEvery = 1.5, DoorW = 1.4, DoorH = 2.2 },
 	Unstill = { Loop = 24 },
 	Saltlight = { Pulse = 2.5, RingEvery = 3, RingFrom = 0.5, RingTo = 2.6, Segments = 16, LightRange = 7, RingWidth = 0.1 },
 	-- night only: the beam is three soft layers (core, mid, outer), not one flat pane
@@ -2316,7 +2316,7 @@ V.CFG = {
 	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8, RingWidth = 0.09, Blush = 0.45, HeartScale = 1.5 },
 	-- the far tier: one small glint in the bloom's token colour every 2.5-3.5 s, seen from Glint.From to
 	-- Glow studs, at every quality (it is how a bloom is found, not decoration). A glint, never a beacon.
-	Glint = { Every = { 2.5, 3.5 }, From = 16, Size = 0.85, Life = 0.6, ZOffset = 1.5 },
+	Glint = { Every = { 2.5, 3.5 }, From = 16, Size = 1.4, Life = 0.7, ZOffset = 2 },
 }
 
 local CFG = V.CFG
@@ -2420,12 +2420,25 @@ KINDS.Ledger = function(h, ctx)
 	local back = (ctx.centre - (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or ctx.centre)) * Vector3.new(1, 0, 1)
 	back = back.Magnitude > 0.01 and back.Unit or Vector3.new(0, 0, 1)
 	local base = CFrame.lookAt(ctx.centre + back * 0.9, ctx.centre + back * 2)
+	-- the door's lines are Beams (not parts) so they keep their own light at night: LightInfluence 0
 	local door = {}
-	local t = 0.05
+	local doorAnchor = part({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(ctx.centre) }, ctx.folder)
+	table.insert(h.owned, { doorAnchor })
 	local function seg(a, b)
-		local mid, len = (a + b) / 2, (b - a).Magnitude
-		table.insert(door, part({ Size = Vector3.new(t, len, t), Color = C.Ink, Transparency = 1,
-			CFrame = CFrame.lookAt(mid, mid + base.LookVector, (b - a).Unit) }, ctx.folder)) -- its Y axis runs along the segment
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent, a1.Parent = doorAnchor, doorAnchor
+		a0.WorldPosition, a1.WorldPosition = a, b
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Width0, beam.Width1 = K.DoorLine, K.DoorLine
+		beam.FaceCamera = true
+		beam.Color = ColorSequence.new(C.Ink)
+		beam.LightEmission = CFG.LightEmission
+		beam.LightInfluence = 0
+		beam.Segments = 1
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = doorAnchor
+		table.insert(door, beam)
 	end
 	local w, hh = K.DoorW / 2, K.DoorH
 	local function at(x, y) return (base * CFrame.new(x, y, 0)).Position end
@@ -2438,7 +2451,6 @@ KINDS.Ledger = function(h, ctx)
 		seg(prev, p)
 		prev = p
 	end
-	table.insert(h.owned, door)
 	h.door = door
 	local top = part({ Size = Vector3.new(0.6, 0.1, 0.6), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height + 0.9, 0)) }, ctx.folder)
 	table.insert(h.owned, { top })
@@ -2456,7 +2468,7 @@ KINDS.Ledger = function(h, ctx)
 		local alpha = (dist < K.DoorWithin and night > 0) and 1 - (1 - K.DoorAlpha) * night or 1
 		if math.abs(alpha - lastAlpha) > 0.01 then
 			lastAlpha = alpha
-			for _, p in ipairs(door) do p.Transparency = alpha end
+			for _, b in ipairs(door) do b.Transparency = NumberSequence.new(alpha) end
 		end
 	end
 end
@@ -2534,7 +2546,7 @@ KINDS.Moonwrit = function(h, ctx)
 		beam.FaceCamera = true
 		beam.Color = ColorSequence.new(C.Ink)
 		beam.LightEmission = CFG.LightEmission
-		beam.LightInfluence = 0.6
+		beam.LightInfluence = 0.2 -- moonlight is its own light
 		beam.Segments = 2
 		beam.Enabled = false
 		beam.Parent = anchor
@@ -2750,7 +2762,7 @@ local function addGlint(h, ctx, kind)
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(C[GLINT[kind] or "Ink"] or C.Ink)
 	e.LightEmission = CFG.LightEmission
-	e.LightInfluence = 0.5
+	e.LightInfluence = 0 -- its own colour by day and by night
 	e.ZOffset = G.ZOffset -- drawn in front of the grass blades around it
 	e.LockedToPart = true
 	e.Parent = holder
