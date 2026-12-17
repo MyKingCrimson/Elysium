@@ -144,7 +144,14 @@ def slash_texture(w=1024, h=256):
         span = np.clip((u - start) / 0.12, 0, 1) * np.clip((stop - u) / 0.08, 0, 1)
         streak += line * span * rng.uniform(0.25, 0.7)
     breakup = 0.75 + 0.25 * smooth_noise((h, w), 48, 3)
-    a = np.clip((across * breakup + streak * (0.4 + 0.6 * v)) * along, 0, 1)
+    # dry-brush tail: towards the tail the body splits into three strands with bare gaps between (a brush running dry)
+    strands = np.zeros((h, w))
+    for y0, th in ((0.93, 0.05), (0.72, 0.045), (0.5, 0.035)):
+        wob = (smooth_noise((1, w), 90, int(y0 * 100))[0] - 0.5) * 0.05
+        strands = np.maximum(strands, np.exp(-((v - y0 - wob[None, :]) / th) ** 2))
+    dry = np.clip((u - 0.12) / 0.38, 0, 1)  # 0 at the tail -> 1 where the stroke is full
+    body_a = across * breakup * (dry + (1 - dry) * strands)
+    a = np.clip((body_a + streak * (0.4 + 0.6 * v) * (0.3 + 0.7 * dry)) * along, 0, 1)
     rgb = np.ones((h, w, 3)) * (0.92 + 0.08 * edge[..., None])
     return np.dstack([rgb, a])
 

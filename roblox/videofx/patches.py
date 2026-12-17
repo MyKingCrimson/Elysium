@@ -3,6 +3,10 @@ NAME = "VideoFX"
 OUT = 'install_video_fx.lua'
 NEW = [('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'), ('ReplicatedStorage.StrikeFX', 'ModuleScript', 'roblox/src/shared/StrikeFX.lua'), ('StarterPlayer.StarterPlayerScripts.StrikeClient', 'LocalScript', 'roblox/src/client/StrikeClient.client.lua'), ('StarterPlayer.StarterPlayerScripts.LootMarks', 'LocalScript', 'roblox/src/client/LootMarks.client.lua')]
 PATCHES = [
+	('ReplicatedStorage.ElysiumTheme', [
+		('UI.Color.Poise = UI.Color.Stamina\nUI.Color.Resolve = UI.Color.Mana\n',
+		 "UI.Color.Poise = UI.Color.Stamina\n-- Blood (effects): wine-soft darkened halfway toward bg. In Elysium blood is the colour of Vessina's\n-- wine, dark and close, never bright red (VFX master prompt, Blood family).\nUI.Color.Blood = UI.Color.WineSoft:Lerp(UI.Color.Bg, 0.45)\nUI.Color.Resolve = UI.Color.Mana\n"),
+	]),
 	('ReplicatedStorage.LootConfig', [
 		('-- Dependencies: ElysiumTheme (colours, through the world tone).\n-- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Remote, Folder, Tag.\n\n',
 		 '-- Dependencies: ElysiumTheme (colours, through the world tone).\n-- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Marks, Remote, Folder, Tag.\n\n'),

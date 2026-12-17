@@ -28,7 +28,10 @@ local StrikeData = {
 		Material = Enum.Material.ForceField,
 		Thrust = 0.55, -- a path whose chord is this share of its length or more is a thrust: a straight gust instead
 		Grass = { 0.5, 1 }, -- strength of the grass laid flat along the wind's path
-		Max = { [0] = 0, 3, 6, 10 }, -- live crescents by quality level
+		Max = { [0] = 1, 3, 6, 10 }, -- live crescents by quality level
+		-- level 0 (gameplay-critical hit marker only): one flat card, for heavies and finishers alone
+		Level0MinStrength = 0.6,
+		Level0Material = Enum.Material.SmoothPlastic,
 	},
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.
@@ -40,10 +43,11 @@ local StrikeData = {
 		Spread = 5, -- studs/s sideways scatter
 		Gravity = 0.55, -- share of workspace.Gravity (drops are a little floaty, so they read)
 		Size = { 0.1, 0.22 },
-		Color = Color3.fromRGB(122, 18, 24),
+		Color = Theme.Color.Blood,
 		Splat = { Size = { 0.45, 1.2 }, Thick = 0.03, Darken = 0.75, Stay = 16, Fade = 4 },
 		MaxDrops = 60,
-		MaxSplats = { [0] = 0, 16, 28, 40 },
+		MaxSplats = { [0] = 6, 16, 28, 40 },
+		Level0Splat = true, -- level 0: no drops, one splat under the hit
 		DropLife = 1.6, -- a drop that never lands is gone after this
 	},
 
@@ -63,7 +67,9 @@ local StrikeData = {
 		Dent = 0.9, -- diameter of the dark centre (studs)
 		Stay = 14,
 		Fade = 3,
-		Max = { [0] = 0, 3, 6, 10 },
+		Max = { [0] = 2, 3, 6, 10 }, -- level 0 keeps the crack itself (it marks a knockdown); no chips or dust there
+		Fallback = Theme.Color.Fog, -- surface colour when the hit part gives none
+		Draw = 0.08, -- seconds the crack takes to run out from the centre (no pop-in)
 		NeverTag = "NoCrack",
 	},
 

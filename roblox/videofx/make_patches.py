@@ -16,6 +16,7 @@ NEW = [
     ('StarterPlayer.StarterPlayerScripts.LootMarks', 'LocalScript', 'roblox/src/client/LootMarks.client.lua'),
 ]
 FILES = [
+    ('ReplicatedStorage.ElysiumTheme', 'roblox/src/shared/ElysiumTheme.lua'),
     ('ReplicatedStorage.LootConfig', 'roblox/src/shared/LootConfig.lua'),
     ('ServerScriptService.LootService', 'roblox/src/server/LootService.lua'),
 ]

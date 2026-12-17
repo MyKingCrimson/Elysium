@@ -71,6 +71,9 @@ UI.Vellum = {
 -- The game's own resources keep their names and take the system's fills:
 -- Health is health (wine), Poise is stamina (verdigris), Resolve is mana (tide).
 UI.Color.Poise = UI.Color.Stamina
+-- Blood (effects): wine-soft darkened halfway toward bg. In Elysium blood is the colour of Vessina's
+-- wine, dark and close, never bright red (VFX master prompt, Blood family).
+UI.Color.Blood = UI.Color.WineSoft:Lerp(UI.Color.Bg, 0.45)
 UI.Color.Resolve = UI.Color.Mana
 
 -- Names from the first interface (before the design system), kept so older

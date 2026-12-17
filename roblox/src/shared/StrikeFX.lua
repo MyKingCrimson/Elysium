@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the look of strikes landing (client): sword wind that leaves the blade, blood thrown by a hit, cracks where a body is driven into a wall or the floor.
 -- Dependencies: StrikeData, ObjectPool, LimbData, GrassSystem (optional, wind lays the grass); the combat client's swing trails (SwingTrail) and CombatRemote "Hit".
--- Public: StrikeFX.start(), .stop(), .stats(), .crack(position, normal, colour?), .blood(target, attacker, region?, kind).
+-- Public: StrikeFX.start(), .stop(), .stats(), .crack(position, normal, colour?, material?), .blood(target, attacker, region?, kind).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -202,6 +202,8 @@ local function emitWind(s: Sampling)
 	local roots = resample(bases, WIND.Points)
 	local life = s.trail.Lifetime -- read now: a new trail is born enabled before its lifetime is set
 	local strength = math.clamp((life - WIND.Life[1]) / (WIND.Life[2] - WIND.Life[1]), 0, 1)
+	local low = level() == 0
+	if low and strength < WIND.Level0MinStrength then return end
 	local chord = (points[#points] - points[1]).Magnitude
 	local thrust = chord / arc >= WIND.Thrust
 	-- the way it flies: where the body faces, else along the cut
@@ -224,7 +226,7 @@ local function emitWind(s: Sampling)
 	end
 	local parts: { Part } = {}
 	for _ = 1, #edge - 1 do
-		table.insert(parts, take(blockPool, WIND.Color, WIND.Material, alpha))
+		table.insert(parts, take(blockPool, WIND.Color, if low then WIND.Level0Material else WIND.Material, alpha))
 	end
 	windAlive += 1
 	local t0 = os.clock()
@@ -277,7 +279,7 @@ end
 local function onTrailEnabled(trail: Trail)
 	if trail.Enabled then
 		local a0, a1 = trail.Attachment0, trail.Attachment1
-		if not (a0 and a1) or tooFar(a1.WorldPosition) or level() == 0 then return end
+		if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 		sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = bodyOf(trail) }
 	else
 		local s = sampling[trail]
@@ -321,8 +323,10 @@ local function splat(hit: RaycastResult, size: number)
 end
 
 function StrikeFX.blood(target: Model, attacker: Model?, region: string?, kind: string)
-	local count = math.floor((BLOOD.Drops[kind] or BLOOD.Drops.light) * (BLOOD.Share[level()] or 0) + 0.5)
-	if count <= 0 then return end
+	local drops = BLOOD.Drops[kind] or BLOOD.Drops.light
+	local count = math.floor(drops * (BLOOD.Share[level()] or 0) + 0.5)
+	local underOnly = count <= 0 and drops > 0 and level() == 0 and BLOOD.Level0Splat
+	if count <= 0 and not underOnly then return end
 	local names = region and LimbData.Parts and LimbData.Parts[region]
 	local host = (names and target:FindFirstChild(names[1])) or target:FindFirstChild("UpperTorso") or target:FindFirstChild("HumanoidRootPart")
 	if not host or not host:IsA("BasePart") or tooFar(host.Position) then return end
@@ -332,6 +336,11 @@ function StrikeFX.blood(target: Model, attacker: Model?, region: string?, kind: 
 	local gravity = workspace.Gravity * BLOOD.Gravity
 	local ignore: { Instance } = { target, fxFolder() }
 	if attacker then table.insert(ignore, attacker) end
+	if underOnly then
+		local below = worldRay(host.Position + dir, -UP * 8, table.clone(ignore))
+		if below then splat(below, BLOOD.Size[2]) end
+		return
+	end
 	for _ = 1, count do
 		if dropsAlive >= BLOOD.MaxDrops then break end
 		local size = pick(BLOOD.Size)
@@ -368,13 +377,13 @@ end
 ---------------------------------------------------------------------------
 -- Cracks, chips and dust
 ---------------------------------------------------------------------------
-local function chips(position: Vector3, normal: Vector3, colour: Color3)
+local function chips(position: Vector3, normal: Vector3, colour: Color3, material: Enum.Material)
 	local q = level()
 	local count = DEBRIS.Count[q] or 0
 	local gravity = workspace.Gravity * 0.8
 	for _ = 1, count do
 		local size = pick(DEBRIS.Size)
-		local chip = take(blockPool, colour, Enum.Material.SmoothPlastic, 0)
+		local chip = take(blockPool, colour, material, 0)
 		chip.Size = Vector3.new(size, size * 0.7, size * 0.9)
 		local spread = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.2
 		local v = (normal + spread).Unit * pick(DEBRIS.Speed)
@@ -416,21 +425,23 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3)
 end
 
 -- Breaks a surface at a point: jagged dark lines running out from a dark dent, with chips and dust.
-function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?)
+function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?, material: Enum.Material?)
 	local cap = CRACK.Max[level()] or 0
 	if cap <= 0 or tooFar(position) then return end
 	for i = 1, #cracks - cap + 1 do
 		local old = cracks[i]
 		if old then old.retire = true end
 	end
-	local base = colour or Color3.fromRGB(90, 84, 78)
+	local base = colour or CRACK.Fallback
 	local dark = base:Lerp(Color3.new(0, 0, 0), 1 - CRACK.Darken)
 	local u, v = across(normal)
 	local parts: { Part } = {}
+	local reach: { number } = {} -- each piece's share of the way out, for drawing the crack outward
 	local dent = take(discPool, dark, Enum.Material.SmoothPlastic, 0)
 	dent.Size = Vector3.new(CRACK.Thick, CRACK.Dent, CRACK.Dent)
 	dent.CFrame = CFrame.fromMatrix(position + normal * CRACK.Lift, normal, u)
 	table.insert(parts, dent)
+	table.insert(reach, 0)
 	local rays = math.random(CRACK.Rays[1], CRACK.Rays[2])
 	for r = 1, rays do
 		local angle = (r - 1 + math.random() * 0.6) / rays * TAU
@@ -448,16 +459,22 @@ function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?)
 			part.Size = Vector3.new(w, CRACK.Thick, seg + w * 0.5)
 			part.CFrame = CFrame.lookAt((at + nextAt) / 2 + normal * CRACK.Lift, nextAt + normal * CRACK.Lift, normal)
 			table.insert(parts, part)
+			table.insert(reach, b / CRACK.Bends)
+			part.Transparency = 1
 			at = nextAt
 		end
 	end
 	local entry = { parts = parts, born = os.clock(), retire = false }
 	table.insert(cracks, entry)
-	chips(position, normal, base)
+	if level() > 0 then chips(position, normal, base, material or Enum.Material.Slate) end
 	run({
 		step = function(now: number): boolean
 			local age = now - entry.born
 			if entry.retire and age < CRACK.Stay then entry.born = now - CRACK.Stay end
+			if age <= CRACK.Draw + 0.05 then
+				local out = age / CRACK.Draw
+				for i, part in parts do part.Transparency = if reach[i] <= out then 0 else 1 end
+			end
 			if age < CRACK.Stay then return true end
 			local u2 = (age - CRACK.Stay) / CRACK.Fade
 			if u2 >= 1 then return false end
@@ -495,14 +512,14 @@ local function watchThrow(target: Model, attacker: Model?, reaction: string?)
 				local hit = worldRay(root.Position, dir * CRACK.Reach, ignore)
 				if hit and hitsWorld(hit) and math.abs(hit.Normal.Y) < 0.55 then
 					walled = true
-					StrikeFX.crack(hit.Position, hit.Normal, surfaceColour(hit))
+					StrikeFX.crack(hit.Position, hit.Normal, surfaceColour(hit), hit.Material)
 				end
 			end
 			if not floored and t >= CRACK.FloorAfter then
 				floored = true
 				local hit = worldRay(root.Position, -UP * 6, { target, fxFolder() })
 				if hit and hitsWorld(hit) and hit.Normal.Y >= 0.55 then
-					StrikeFX.crack(hit.Position, hit.Normal, surfaceColour(hit))
+					StrikeFX.crack(hit.Position, hit.Normal, surfaceColour(hit), hit.Material)
 				end
 			end
 			return (not walled and t <= CRACK.Watch) or not floored

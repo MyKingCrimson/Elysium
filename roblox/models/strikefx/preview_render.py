@@ -27,7 +27,9 @@ def scene_base(sky_top=(150, 170, 182), sky_bot=(214, 206, 186)):
     nt.links.new(coord.outputs['Generated'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], grad.inputs['Vector'])
     nt.links.new(grad.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
     bg.inputs['Strength'].default_value = 1.0
-    sun = bpy.data.lights.new('Sun', 'SUN'); sun.energy = 3.2; sun.angle = math.radians(8)
+    night = os.environ.get('NIGHT') == '1'
+    if night: bg.inputs['Strength'].default_value = 0.12
+    sun = bpy.data.lights.new('Sun', 'SUN'); sun.energy = 0.35 if night else 3.2; sun.angle = math.radians(8)
     so = bpy.data.objects.new('Sun', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(50), 0, math.radians(35))
     return sc
 
@@ -83,9 +85,11 @@ def camera(loc, look, lens=32):
     bpy.context.scene.camera = co
 
 def ground(col=(96, 112, 58)):
+    if os.environ.get('GROUND'): col = tuple(int(x) for x in os.environ['GROUND'].split('/'))
     bpy.ops.mesh.primitive_plane_add(size=200); g = bpy.context.object; g.data.materials.append(mat('ground', col, 0.95, 0.25, 0.6))
 
 def render(name):
+    name += os.environ.get('SUFFIX', '')
     bpy.context.scene.render.filepath = os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True)
 
 def slash_obj(kind, radius, at, tilt, yaw, opacity, grow=1.0):
