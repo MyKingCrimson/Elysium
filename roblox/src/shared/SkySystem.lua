@@ -1,6 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData, FogService.
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook().
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
+--   Sky.setContribution(name, t) (adds fog through FogService; city gates use it).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -860,6 +861,12 @@ local folder
 -- Lightning: brief flash, 0..1 (several flashes stack, capped).
 function Sky.flash(strength)
 	flashLevel = math.min(1.5, flashLevel + strength)
+end
+
+-- Other systems add fog (a city's air) through FogService; kept here because callers such as
+-- the city gates look for it on the sky.
+function Sky.setContribution(name, t)
+	FogService.setContribution(name, t)
 end
 
 -- For CloudCards: cloud cover 0..1, the current painted sky's cloud colour

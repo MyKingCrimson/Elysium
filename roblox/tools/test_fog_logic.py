@@ -90,6 +90,18 @@ useData = false
 workspace.CurrentCamera.CFrame.Position = Vector3.new(0, 0, 0)
 scen("Inside FogWall (Kairos ring)", "Clear", 12, 0, { zone("FogWall", 2000, "Ball", 0) })
 scen("Inside Clear city in FogWall", "Clear", 12, 0, { zone("FogWall", 2000, "Ball", 0), zone("Clear", 600, "Ball", 1) })
+-- a city gate's contribution (Kairos preset as CityGatesClient sends it): eases in, then out after nil
+Fog.stop() Fog.start()
+clock = 12
+attrs = { W_From = "Clear", W_To = "Clear", W_Start = 0, W_Len = 1, W_FogBoost = 0, W_Wet = 0 }
+zonesTagged = {}
+Fog.setContribution("City", { Density = 0.34 * 0.6, Haze = 1.2 * 0.5, Offset = 0, Glare = 0, Color = Color3.new(70/255, 130/255, 108/255), Weight = 10 })
+local s
+for i = 1, 460 do s = Fog.atmosphere() end
+print(string.format("%-34s D %.2f H %.2f Off %.2f Start %3d Tint %.2f", "City contribution in (Kairos)", s.Density, s.Haze, s.Offset, s.StartDistance, s.Tint))
+Fog.setContribution("City", nil)
+for i = 1, 460 do s = Fog.atmosphere() end
+print(string.format("%-34s D %.2f H %.2f Off %.2f Start %3d Tint %.2f", "City contribution out", s.Density, s.Haze, s.Offset, s.StartDistance, s.Tint))
 '''
 
 code = HARNESS.replace("@@WEATHERDATA@@", (SHARED / "WeatherData.lua").read_text())
