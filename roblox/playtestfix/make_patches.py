@@ -88,4 +88,5 @@ def main():
     open(os.path.join(REPO, 'roblox', SET, 'patches.py'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     print('wrote patches.py:', total, 'hunks')
 
-main()
+if __name__ == "__main__":
+    main()

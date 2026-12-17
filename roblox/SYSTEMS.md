@@ -118,6 +118,14 @@ Status (Dec 14): installed and saved in the playtest place (4 meshes imported, c
 | Combat client | `src/client/CombatClient.client.lua` | `CombatAction` (BindableEvent: Light, Heavy, Skill, Feint, Block, Dodge...), `Peek` (BindableFunction) | `ReplicatedStorage.CombatIntent` to server: Light, Heavy, HeavyRelease, Skill, Feint, JumpCancel, BlockStart, BlockEnd, Dodge, Sprint, Equip | `Feel`, `Trail`, `Glint`, `Sounds`, `Sparks`, `Hue` |
 | Tools | `combat/WeaponDebug.lua`, `combat/OrientationAudit.lua`, `combat/CombatTests.lua` | `WeaponDebug.step/clear`, `OrientationAudit.run()`, `CombatTests.analyse()`, `CombatTests.live(opts)` | none | `Audit` |
 
+### Strike effects (sword wind, blood, cracks)
+
+- Owner: `roblox/src/shared/StrikeFX.lua` (`ReplicatedStorage.StrikeFX`, client only), bootstrap `roblox/src/client/StrikeClient.client.lua`, config `roblox/src/shared/StrikeData.lua` (`ReplicatedStorage.StrikeData`: every number; colours from `ElysiumTheme`).
+- API: `StrikeFX.start()`, `.stop()`, `.stats()` (live effects, wind, drops, splats, cracks), `.crack(position, normal, colour?)`, `.blood(target, attacker, region?, kind)`.
+- Inputs it listens to, nothing new on the server: every `SwingTrail` the combat client enables (sampled while on; on switch-off the blade path becomes a crescent of air that flies where the body faces, a thrust flies straight; strength from `Trail.Lifetime`, so heavies throw bigger wind; lays grass through `GrassSystem.sweep`), and `CombatRemote` `Hit` (blood from the hit region by `info.kind`; a `knockdown`/`stagger` reaction or a finisher watches the body for `Crack.Watch` s and cracks the first anchored wall it is driven into, a knockdown also the floor it lands on; never on `NoCrack` parts, bodies or loose parts).
+- Budgets: one Heartbeat loop that only has work while something is alive; pooled parts (`ObjectPool`); caps by `Quality` (`Wind.Max`, `Blood.Share`/`MaxSplats`, `Crack.Max`, `Debris.Count`; level 0 = none, as these are cosmetic); nothing beyond `Range` from the camera.
+- Installer: `roblox/install/install_video_fx.lua` (also the sack marks), built by `python3 roblox/videofx/make_patches.py` then `python3 roblox/loot/build_install.py --set videofx`.
+
 ### Parkour movement
 
 | Service | Owner | Public API | Events | Config |
@@ -231,6 +239,7 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - Rules: a drop within `MergeRadius` of your own drop bag joins it (up to `MaxEntries`); bags expire after `Seconds[kind]` (death pouch: `ItemData.DeathLoss.PouchSeconds`); a player may have `MaxOwnBags` drop bags out at once (further drops are refused, so nobody can push other bags out); at most `MaxBags` in a server, oldest goes first; one housekeeping loop for all bags. Worn tools keep their wear (`dur`).
 - Input: inventory Drop button (mouse, touch, gamepad selection), drag an item out of the inventory panel to drop it; hold E / pad X on a sack to search; B or Escape closes the window, as does walking out of the prompt's range.
 - F2: Tools > "Loot bag" (`handlers.LootBag`).
+- Marks (Dec 17, client `roblox/src/client/LootMarks.client.lua`, config `LootConfig.Marks`): the nearest sack within `OutlineRange` wears one Highlight outline (Wine for death pouches), and the nearest `MaxCounts` sacks within `CountRange` show their item count; LootService writes the attributes `Items` (total count) and `Death` on each bag model. No stealing from players (user's pick).
 - Installer: `roblox/install/install_loot.lua`, built by `roblox/loot/build_install.py` (patches in `roblox/loot/patches.py`, marker `[ElysiumLoot]`; each hunk is skipped when its text is already in place, so a newer installer adds only what is missing; `--dry <scripts folder>` checks the anchors against a place's scripts).
 
 ## Controls (key list, F1 sheet)
