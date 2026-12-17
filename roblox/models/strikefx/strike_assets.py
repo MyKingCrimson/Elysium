@@ -148,6 +148,17 @@ def save_png(name, rgba):
     img.filepath_raw = os.path.join(OUT, name + '.png'); img.file_format = 'PNG'
     img.save()
 
+def split_ink(rgba):
+    """Two white masks from the two-value ink stroke: the dark body and the light rim, each keeping its alpha."""
+    lum = rgba[..., :3].mean(-1)
+    rim_share = np.clip((lum - 0.25) / 0.5, 0, 1)
+    out = []
+    for share in (1 - rim_share, rim_share):
+        m = np.ones_like(rgba)
+        m[..., 3] = rgba[..., 3] * share
+        out.append(m)
+    return out
+
 def smooth_noise(shape, scale, seed):
     r = np.random.default_rng(seed)
     gh, gw = max(2, int(shape[0] / scale) + 2), max(2, int(shape[1] / scale) + 2)
@@ -426,6 +437,8 @@ def main():
     ink = ink_stroke_texture(); save_png('ink_stroke', ink)
     # the swing trail stretches its texture newest-first: the head goes on the left; _v also swaps base and tip
     save_png('ink_trail', ink[:, ::-1]); save_png('ink_trail_v', ink[::-1, ::-1])
+    # colourable split: white masks of the dark body and of the light rim, tinted in game (SurfaceAppearance.Color, Trail.Color)
+    body, rim = split_ink(ink); save_png('ink_body', body); save_png('ink_rim', rim)
     for i, t in enumerate((0.1, 0.45, 0.75, 0.95)):
         save_png(f'starburst_{i}', starburst_frame(t)); save_png(f'blood_{i}', blood_burst(t))
     save_png('starburst_sheet', flipbook([starburst_frame(t) for t in (0.1, 0.45, 0.75, 0.95)]))

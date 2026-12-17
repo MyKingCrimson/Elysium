@@ -20,13 +20,28 @@ local StrikeData = {
 		Dust = 102767354141270, -- [dust_puff.png]
 		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
 		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
+		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
+		InkBody = 0, -- [ink_body.png]
+		InkRim = 0, -- [ink_rim.png]
+	},
+
+	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the
+	-- attributes named in Attributes (a Color3 on the character model: a skill, a curse, a faction can set them).
+	-- Order: character attribute, then FxColor (rim only), then the weapon's entry, then the defaults.
+	Colors = {
+		Body = Theme.Color.Bg, -- the dark body of the stroke and crescent
+		Rim = Theme.Color.Ink, -- the light edge, and the starburst, core frame, sparks, thrust ring and speed lines
+		Weapons = {
+			-- example: Katana = { Body = Theme.Color.Bg, Rim = Theme.Color.Gold },
+		},
+		Attributes = { Body = "StrikeBody", Rim = "StrikeRim" },
 	},
 
 	-- The weapon's own swing trail (made by the combat client on every swing) is restyled into the ink stroke,
 	-- so the stroke is drawn exactly where each blade travels. Only when Assets.InkTrail is set.
 	Trail = {
 		LifeScale = 1.6, -- the stroke lingers this much longer than the combat client's trail
-		KeepTint = 0.35, -- share of the combat client's colour kept (a heavy's alarm tint stays readable); FxColor wins
+		KeepTint = 0.35, -- share of the combat client's colour mixed into the rim (a heavy's alarm tint stays readable), unless a colour is set
 		LightEmission = 0, -- two-value ink: no glow
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
@@ -52,6 +67,10 @@ local StrikeData = {
 		ThrustLength = 1.3, -- thrust gust length as a share of the blade's straight travel
 		Pool = 12,
 		Material = Enum.Material.SmoothPlastic,
+		-- colourable crescents: SurfaceAppearance templates in the same folder (ColorMap = the masks, AlphaMode Transparency),
+		-- cloned onto a body copy and a rim copy of the mesh and tinted by Colors; without them the mesh's own TextureID is used
+		Looks = { Body = "InkBodyLook", Rim = "InkRimLook", Thrust = "ThrustLook" },
+		RimLift = 0.03, -- studs the rim copy sits toward the camera, so it always draws over the body
 		-- each mesh at unit radius (unit length for the thrust), in Roblox axes: size and the box centre's
 		-- offset from the arc's centre; from out/mesh_bounds.json
 		Shapes = {
@@ -96,19 +115,19 @@ local StrikeData = {
 		Reach = 1.1, -- studs from the hit limb's centre toward the blade tip
 		Remember = 0.35, -- seconds a finished swing still counts as the one that landed
 		Layers = {
-			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
-			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
-			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
+			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
+			Sparks = { Asset = "Spark", Life = { 0.18, 0.32 }, Speed = { 18, 30 }, Spread = 35, Drag = 5, Acceleration = Vector3.new(0, -40, 0), Velocity = true, Size = { 0.3, 0 }, Heavy = 1.3, Alpha = { 0, 0.3 }, Count = { [0] = 0, 4, 8, 12 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.22, 0.28 }, Speed = { 2, 4 }, Spread = 25, Size = { 1.2, 1.8 }, Heavy = 1.4, Alpha = { 0, 0.15 }, Count = { [0] = 0, 1, 1, 2 }, Color = Theme.Color.Blood, ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
-			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Ink, ZOffset = 1 },
+			Ring = { Asset = "Ring", Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
 		-- the body that was hit flashes wine for an instant (Highlight; the engine allows 31 at once)
 		Flash = { Color = Theme.Color.WineSoft, Alpha = 0.6, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
 		-- heavies and finishers: ink speed lines shoot along the ground under the striker
-		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Color = Theme.Color.Ink },
+		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Tint = "Rim", Color = Theme.Color.Ink },
 	},
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.
