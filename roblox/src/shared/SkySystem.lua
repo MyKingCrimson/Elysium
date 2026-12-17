@@ -65,7 +65,12 @@ local CFG = {
 		SeeThrough = 0.6, -- a part at least this transparent (glass, haze boxes, hidden map clouds) does not hide the sky
 		PassThrough = 3, -- see-through parts a ray may cross before it gives up
 		Step = 0.05, -- studs a ray restarts beyond a see-through part
-		Grid = 0.7, -- the quick check: 9 rays over the disc, the outer ones at this share of its radius
+		Grid = 0.7,
+		-- the skyline is measured at a few columns and drawn in many thinner strips whose cut is
+		-- blended between the measured ones, so a sloped hill or crown reads as a slope, not stairs
+		-- (seen at noon under a crown, Dec 17); where two neighbours differ by more than Jump
+		-- (a wall's corner) the cut stays sharp
+		Jump = 0.35, -- the quick check: 9 rays over the disc, the outer ones at this share of its radius
 		GlowPower = 1.5, -- the open share is raised to this before it dims the glow: a half-hidden sun's glare drops fast
 		PerFrame = 1, -- discs re-measured each frame (the one measured longest ago first)
 		MaxAge = 0.5, -- seconds after which a still disc is measured again (the world streams in and out)
@@ -73,10 +78,10 @@ local CFG = {
 		Turned = 0.05, -- degrees a disc moves across the sky before it is due again
 		-- per quality level 0..3: rays down each strip, then halving steps on each edge of the open stretch
 		Quality = {
-			[0] = { Rows = 3, Steps = 1 },
-			{ Rows = 3, Steps = 2 },
-			{ Rows = 4, Steps = 2 },
-			{ Rows = 5, Steps = 3 },
+			[0] = { Rows = 3, Steps = 2 },
+			{ Rows = 3, Steps = 3 },
+			{ Rows = 4, Steps = 3 },
+			{ Rows = 5, Steps = 4 },
 		},
 		CloudHide = 0.85, -- how much of a disc, star or shooting star a cloud card in front of it hides at full opacity
 		StarClouds = 0.9, -- the same for stars
@@ -93,19 +98,21 @@ local CFG = {
 		AngularSize = 11, -- degrees across the disc
 		SkySunAngularSize = 26, -- Sky.SunAngularSize (the Roblox sun under the billboard)
 		Brightness = 1.6,
-		Strips = 8, -- skyline strips across the disc
+		Samples = 8, -- columns the skyline is measured at
+		Strips = 24, -- strips the disc is drawn in
 		-- screen discs cannot add light, so a wine-red disc on a bright pink dusk read as a dark hole
 		-- (seen in Play, Dec 17): the core is kept at least this much brighter (luminance 0..1) than the sky's horizon
 		Lift = 0.12,
 		MaxLift = 0.95, -- never asked brighter than this
-		Clip = 0.42, -- share of the drawn frame cut at the skyline: the disc and its inner glow
+		Clip = 0.6, -- share of the drawn frame cut at the skyline: the disc and its two inner glows
 	},
 	BlueDwarf = {
 		AngularSize = 1.3,
 		Lead = 20, -- game minutes it rises before / sets after the red giant
 		Tilt = 7, -- degrees its orbit is tilted from the red giant's
 		Brightness = 4,
-		Strips = 3,
+		Samples = 3,
+		Strips = 6,
 		Clip = 0.45,
 	},
 	Moon = {
@@ -116,7 +123,8 @@ local CFG = {
 		Resolution = 128,
 		Brightness = 1.4,
 		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
-		Strips = 8, -- the moon and its rim are cut at the skyline; the faint halo fades
+		Samples = 8, -- the moon and its rim are cut at the skyline; the faint halo fades
+		Strips = 20,
 	},
 	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
 	-- the sun's glare in the haze stays with the sky.
@@ -451,7 +459,7 @@ end
 -- The part of a disc cut at the skyline: a box of `frac` of the frame, in
 -- `count` vertical strips. Each strip clips its own copy of the box's content,
 -- slid so the copies line up into one picture.
-local function addClip(b, frac, count)
+local function addClip(b, frac, count, sampleCount)
 	local box = Instance.new("Frame")
 	box.Name = "Skyline"
 	box.BackgroundTransparency = 1
@@ -470,7 +478,11 @@ local function addClip(b, frac, count)
 		inner.Parent = strip
 		strips[i] = { frame = strip, inner = inner, top = 0, bottom = 1 }
 	end
-	b.clip = { frac = frac, box = box, strips = strips, size = 0, offset = 0 }
+	local samples = table.create(sampleCount)
+	for k = 1, sampleCount do
+		samples[k] = { top = 0, bottom = 1 }
+	end
+	b.clip = { frac = frac, box = box, strips = strips, samples = samples, size = 0, offset = 0 }
 end
 
 -- A soft disc of the given share of the body's frame. Inside the clip box when
@@ -613,9 +625,34 @@ local function measureStrip(cam, origin, left, top, size, x, rows, steps)
 	return from, to, math.max(0, math.min(to, t1) - math.max(from, t0)), chord
 end
 
-local function setAllStrips(b, top, bottom)
-	for _, strip in ipairs(b.clip.strips) do
-		strip.top, strip.bottom = top, bottom
+local function setAllSamples(b, top, bottom)
+	for _, sample in ipairs(b.clip.samples) do
+		sample.top, sample.bottom = top, bottom
+	end
+end
+
+local function blendEdge(a, c, f)
+	if math.abs(a - c) > OCC.Jump then return if f < 0.5 then a else c end
+	return a + (c - a) * f
+end
+
+-- Each drawn strip takes its cut from the two measured columns beside it.
+local function spreadSamples(b)
+	local clip = b.clip
+	local samples, m, n = clip.samples, #clip.samples, #clip.strips
+	for i, strip in ipairs(clip.strips) do
+		local pos = math.clamp((i - 0.5) / n * m + 0.5, 1, m) -- measured column k sits at k
+		local k0 = math.floor(pos)
+		local k1 = math.min(k0 + 1, m)
+		local f = pos - k0
+		local a, c = samples[k0], samples[k1]
+		local aOpen, cOpen = a.bottom > a.top, c.bottom > c.top
+		if aOpen and cOpen then
+			strip.top, strip.bottom = blendEdge(a.top, c.top, f), blendEdge(a.bottom, c.bottom, f)
+		else
+			local near = if f < 0.5 then a else c
+			strip.top, strip.bottom = near.top, near.bottom
+		end
 	end
 end
 
@@ -633,23 +670,24 @@ local function measureBody(b, cam, now)
 		end
 	end
 	if open == 9 then
-		setAllStrips(b, 0, 1)
+		setAllSamples(b, 0, 1)
 		b.share = 1
 	elseif open == 0 then
-		setAllStrips(b, 0, 0)
+		setAllSamples(b, 0, 0)
 		b.share = 0
 	else
-		local strips = b.clip.strips
+		local samples = b.clip.samples
 		local openSum, discSum = 0, 0
-		for i, strip in ipairs(strips) do
-			local x = (i - 0.5) / #strips
+		for i, sample in ipairs(samples) do
+			local x = (i - 0.5) / #samples
 			local from, to, o, chord = measureStrip(cam, origin, b.boxLeft, b.boxTop, size, x, occQuality.Rows, occQuality.Steps)
-			strip.top, strip.bottom = from, to
+			sample.top, sample.bottom = from, to
 			openSum += o
 			discSum += chord
 		end
 		b.share = if discSum > 0 then openSum / discSum else 0
 	end
+	spreadSamples(b)
 	layoutClip(b)
 	b.measured, b.camAt, b.dirAt = now, origin, b.dir
 end
@@ -1348,15 +1386,15 @@ local function buildBodies()
 
 	local r = makeBody("RedGiant", CFG.RedGiant.AngularSize, 3.2, CFG.RedGiant.Brightness)
 	addLayer(r, 1, LOOK.RedGiant.Glow, 0.93) -- wide halo
+	addClip(r, CFG.RedGiant.Clip, CFG.RedGiant.Strips, CFG.RedGiant.Samples)
 	addLayer(r, 0.6, LOOK.RedGiant.Glow, 0.8)
-	addClip(r, CFG.RedGiant.Clip, CFG.RedGiant.Strips)
 	addLayer(r, 0.42, LOOK.RedGiant.Glow, 0.55)
 	r.core = addLayer(r, 1 / 3.2, LOOK.RedGiant.Core, 0)
 	r.gui.Parent = screen
 
 	local b = makeBody("BlueDwarf", CFG.BlueDwarf.AngularSize, 8, CFG.BlueDwarf.Brightness)
 	addLayer(b, 1, LOOK.BlueDwarf.Glow, 0.9)
-	addClip(b, CFG.BlueDwarf.Clip, CFG.BlueDwarf.Strips)
+	addClip(b, CFG.BlueDwarf.Clip, CFG.BlueDwarf.Strips, CFG.BlueDwarf.Samples)
 	addLayer(b, 0.45, LOOK.BlueDwarf.Glow, 0.7)
 	addLayer(b, 0.24, LOOK.BlueDwarf.Glow, 0.35)
 	addLayer(b, 1 / 8, LOOK.BlueDwarf.Core, 0)
@@ -1367,7 +1405,7 @@ local function buildBodies()
 	m.halo = m.layers[1]
 	-- the full moon's gilt rim: a gold disc just wider than the moon, behind it
 	local rimFrac = (1 + CFG.Moon.RimWidth) / 2.2
-	addClip(m, rimFrac, CFG.Moon.Strips)
+	addClip(m, rimFrac, CFG.Moon.Strips, CFG.Moon.Samples)
 	addLayer(m, rimFrac, LOOK.Moon.GiltRim, 1)
 	m.rim = m.layers[2]
 	addClipImage(m, 1 / 2.2)
