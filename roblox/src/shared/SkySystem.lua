@@ -93,6 +93,10 @@ local CFG = {
 		SkySunAngularSize = 26, -- Sky.SunAngularSize (the Roblox sun under the billboard)
 		Brightness = 1.6,
 		Strips = 8, -- skyline strips across the disc
+		-- screen discs cannot add light, so a wine-red disc on a bright pink dusk read as a dark hole
+		-- (seen in Play, Dec 17): the core is kept at least this much brighter (luminance 0..1) than the sky's horizon
+		Lift = 0.12,
+		MaxLift = 0.95, -- never asked brighter than this
 		Clip = 0.42, -- share of the drawn frame cut at the skyline: the disc and its inner glow
 	},
 	BlueDwarf = {
@@ -482,6 +486,24 @@ local function addLayer(b, frac, color, transparency)
 	end
 	table.insert(b.layers, l)
 	return l
+end
+
+local function luminance(c)
+	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+end
+
+-- The same colour, brightened until its luminance reaches `want`; when a channel tops
+-- out, the rest of the light comes from a step towards white.
+local function atLeast(c, want)
+	local l = luminance(c)
+	if l >= want then return c end
+	local f = want / math.max(l, 0.01)
+	local out = Color3.new(math.min(1, c.R * f), math.min(1, c.G * f), math.min(1, c.B * f))
+	local short = want - luminance(out)
+	if short > 0 then
+		out = out:Lerp(Color3.new(1, 1, 1), math.clamp(short / (1 - luminance(out)), 0, 1))
+	end
+	return out
 end
 
 local function setLayerColor(l, color)
@@ -1415,9 +1437,11 @@ local function step(dt)
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
 	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
-	if high ~= r.high then
-		r.high = high
-		setLayerColor(r.core, LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high))
+	local skyLight = if hazeNow then math.floor(luminance(hazeNow) * 50 + 0.5) / 50 else 0
+	if high ~= r.high or skyLight ~= r.skyLight then
+		r.high, r.skyLight = high, skyLight
+		local core = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high)
+		setLayerColor(r.core, atLeast(core, math.min(CFG.RedGiant.MaxLift, skyLight + CFG.RedGiant.Lift)))
 		local glow = LOOK.RedGiant.HorizonGlow:Lerp(LOOK.RedGiant.Glow, high)
 		for i = 1, 3 do setLayerColor(r.layers[i], glow) end
 	end
