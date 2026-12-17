@@ -1161,12 +1161,15 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			tint = cloth
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
-		elseif def.tint == "worn" and (piece or garment) then
-			tint = ((piece and piece.Color) or garment :: Color3):Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == "worn" and piece then
+			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == "worn" and garment then
+			-- a tear in cloth shows the dark layer under it: the garment's own colour darkened, never lightened
+			tint = garment:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)
 		elseif def.tint == nil and not piece then
-			-- on dark skin a mark must darken it, never lighten it to pink: the drawing is multiplied down
+			-- skin marks are multiplied toward the house grey-plum; on dark skin further down, never lightened to pink
 			local skin = host.Color
-			if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then tint = MEND.Drawn.DarkSkin.Tint end
+			tint = if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then MEND.Drawn.DarkSkin.Tint else MEND.Drawn.SkinTint
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal
