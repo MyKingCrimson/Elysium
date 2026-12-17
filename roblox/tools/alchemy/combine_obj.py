@@ -13,7 +13,7 @@ for path in sorted(glob.glob(os.path.join(D, '*_*.obj'))):
         if line.startswith('v '): vs.append(line.strip())
         elif line.startswith('f '):
             fs.append('f ' + ' '.join(str(int(t.split('/')[0]) + base) for t in line.split()[1:]))
-    out.append('o ' + name); out += vs; out += fs
+    out.append('o ' + name); out.append('g ' + name); out += vs; out += fs
     base += len(vs)
 open(os.path.join(D, 'flowers_all.obj'), 'w').write('\n'.join(out) + '\n')
 print('objects', sum(1 for l in out if l.startswith('o ')), 'verts', base)

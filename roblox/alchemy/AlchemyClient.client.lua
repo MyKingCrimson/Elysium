@@ -30,6 +30,9 @@ local WorldTime
 pcall(function() WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime", 10)) end)
 local UI
 pcall(function() UI = require(ReplicatedStorage:WaitForChild("ElysiumUI", 10)) end)
+-- the grass keeps short and sparse around a shown site (GrassSystem.clear), so flowers are not drowned
+local Grass
+pcall(function() Grass = require(ReplicatedStorage:WaitForChild("GrassSystem", 10)) end)
 
 local C = {
 	Refresh = 1.0, -- seconds between cell checks
@@ -38,6 +41,7 @@ local C = {
 	PromptReach = 9, -- studs: the prompt follows the nearest site within this
 	WaitRetry = 2, -- the server's site index is not ready yet
 	Petals = 9,
+	Clear = { Common = 4, Rare = 3, Print = 1.6 }, -- studs of short grass around a site / a Horseman's print
 	-- the kneel-and-pick pose (WeaponAnims angles, degrees, parent space); tuned in Play
 	Pose = {
 		kneel = {
@@ -117,6 +121,10 @@ local function showSite(s)
 		if math.abs(y - s.pos.Y) > 2 then y = s.pos.Y end
 		local root = CFrame.new(x, y - 0.05, z) * CFrame.Angles(0, plant.yaw, 0)
 		table.insert(s.roots, { cf = root, scale = plant.scale })
+		if Grass and Grass.clear and F[s.f].vfx == "Step" then
+			s.clears = s.clears or {}
+			table.insert(s.clears, Grass.clear(root.Position, C.Clear.Print))
+		end
 		for _, name in ipairs(A.PartOrder) do
 			local p = takePart(s.f, name, plant.scale)
 			if p then
@@ -128,6 +136,9 @@ local function showSite(s)
 				s.top = math.max(s.top, (spec.offset.Y + spec.size.Y / 2) * plant.scale)
 			end
 		end
+	end
+	if Grass and Grass.clear and F[s.f].vfx ~= "Step" then
+		s.clears = { Grass.clear(s.pos, F[s.f].rare and C.Clear.Rare or C.Clear.Common) }
 	end
 end
 
@@ -141,6 +152,10 @@ end
 local function hideSite(s)
 	if not s.shown then return end
 	detachVFX(s)
+	if s.clears and Grass then
+		for _, id in ipairs(s.clears) do Grass.unclear(id) end
+	end
+	s.clears = nil
 	s.shown = false
 	for _, p in ipairs(s.parts) do giveBack(s.f, p) end
 	s.parts = nil
@@ -375,6 +390,23 @@ local function stopPose(char)
 	end
 end
 
+-- the held weapon is put away while kneeling (it fades out instead of pointing at the sky)
+local function setHeld(char, st, w)
+	local hide = math.clamp((w - 0.2) / 0.35, 0, 1)
+	if st.hide == hide then return end
+	st.hide = hide
+	local m = char:FindFirstChild("EquippedWeapon")
+	if not m then return end
+	if not st.held or st.heldModel ~= m then
+		st.heldModel = m
+		st.held = {}
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then table.insert(st.held, d) end
+		end
+	end
+	for _, d in ipairs(st.held) do d.LocalTransparencyModifier = hide end
+end
+
 local function poseStep()
 	-- other players' picks (and our own, the first time the stamp is seen)
 	for _, pl in ipairs(Players:GetPlayers()) do
@@ -419,6 +451,7 @@ local function poseStep()
 				if rise >= P.Out then w = 0 end
 			end
 			st.w = w
+			setHeld(char, st, w)
 			s.pick = pose
 			s.pickW = w
 			s.pickDrop = P.Drop * w
