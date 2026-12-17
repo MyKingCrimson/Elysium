@@ -170,6 +170,7 @@ and should now be read from Theme (above).
 - Who bends grass: every model with a Humanoid, and any part tagged `GrassPusher`. Movers push a wider wake and lay blades along their path. Ground tagged or attributed `NoGrass` grows none.
 - Quality: follows the player's `Quality` attribute (0 to 3) when set, else Roblox's graphics level. Motes are off at level 0.
 - Cost: client only (the server and the network carry nothing). Which chunks exist is re-planned every `CFG.PlanInterval` seconds or on crossing a chunk edge, not per frame. Chunks behind the camera animate every `CFG.BehindRate` frames. Pushers are tracked by events with a slow safety re-scan. Curved two-part blades only in the nearest detail band at Medium and High (`QUALITY[...].Curve`).
+- Grass (perf, Dec 15): `roblox/src/shared/GrassSystem.lua` (`ReplicatedStorage.GrassSystem`, owner: effects thread, PR 27). Chunk work while moving is capped by `CFG.PlanBudgetMs` a frame; chunks are grown only as far as their detail band needs (lazy raycasts, coroutine); spare parts are parked below the map (never unparented); a band change re-details a chunk in place (`redetailChunk`). Timing attributes on `workspace.ClientGrass`: StepMs, PlanMs, MoveMs, MovedPerFrame, ShowMs, ShowsPerFrame, HideMs, GrowMs, Blades. Chunks are ranked from a point `CFG.PlanLead` seconds ahead of you (nearest first for showing and growing). Studio only: number attributes `TuneX` / `TuneQ_X` on `workspace.ClientGrass` override `CFG.X` / the current quality's X live. Config: `CFG.PlanBudgetMs`, `CFG.PlanLead`, `CFG.CacheChunks`, `CFG.MidRate`, `CFG.FarRate`, `CFG.BehindRate`, `CFG.StillAngle`.
 - Config: `CFG` (push, spring, wake, impulses, lush patches, `Motes`) and `QUALITY` at the top of the module. Live numbers: attributes `Blades`, `StepMs`, `Quality` on `workspace.ClientGrass`.
 
 ## Pole swing, grappling hook, speed lines
@@ -216,6 +217,25 @@ and should now be read from Theme (above).
 - What made an injury: LimbService writes `LimbHurt_<Region>` ("cut", "pierce" or "blunt") on the hurt character at each hit, from the attacker's weapon class (`LimbData.CFG.WoundKinds`; a blocked hit is blunt). InjuryFX picks the look from it (`CFG.Looks`): slashes, stabs (`Fx.Mend.Pierced`) or battering (`Fx.Mend.Battered`). Each new injury gets a seed so it sits and turns a little differently (`Fx.Mend.Vary`), and flecks fly as it lands (`SpellFX.strike`, `Fx.Mend.Strike`). A new weapon class only needs a row in `WoundKinds` if it does not cut.
 - Own particle images: `roblox/assets/vfx` (glow, spark). Put their ids in `SpellData.Fx.Textures` and `GrassSystem` `CFG.Motes.Texture` once uploaded; until then Roblox's built-in sparkle is used.
 - Installer: `roblox/install/install_effects.lua`, built by `build_install_effects.py`.
+
+## Loot bags (dropped items, death pouches)
+
+- Owner: `roblox/src/server/LootService.lua` (`ServerScriptService.LootService`, server), window `roblox/src/client/LootClient.client.lua`, config `roblox/src/shared/LootConfig.lua` (`ReplicatedStorage.LootConfig`; every number, the prompt, the sack's colours through `Theme.worldTone`).
+- Server decides everything. Bags live in `workspace.LootBags` (models tagged `LootBag`, attribute `LootBagId`, Atomic streaming); their contents stay on the server. The client sends only a bag id, an entry index and the item id it saw there; a take moves items into the pack in one step with no yield, so two players cannot take one stack and a repeated or stale request takes nothing. Reach, rate limit (token bucket) and a live character are checked on every request.
+- API: `LootService.init({ current, inventory, sync, notify })` (GameServer calls it), `LootService.drop(player, list, index, count?)` (removes from the pack, then bags it; puts it back if the bag cannot be made), `LootService.spawn(position, items, ownerName, kind, ownerId?)` (kind `Drop`, `Death`, `Admin`), `LootService.contents(id)`, `LootService.count()`. Hook: `ServerStorage.SpawnLootBag:Invoke(position, items?)` (random items when nil).
+- Remote `ReplicatedStorage.LootRemote`: client to server `Take` (bagId, index, itemId), `TakeAll` (bagId), `Close` (bagId), `Open` (bagId); server to client `Open` / `Update` (payload `{ id, title, kind, items }`), `Close` (bagId). Drops go through `InventoryRemote` action `Drop` (container, index, count?).
+- Rules: a drop within `MergeRadius` of your own drop bag joins it (up to `MaxEntries`); bags expire after `Seconds[kind]` (death pouch: `ItemData.DeathLoss.PouchSeconds`); a player may have `MaxOwnBags` drop bags out at once (further drops are refused, so nobody can push other bags out); at most `MaxBags` in a server, oldest goes first; one housekeeping loop for all bags. Worn tools keep their wear (`dur`).
+- Input: inventory Drop button (mouse, touch, gamepad selection), drag an item out of the inventory panel to drop it; hold E / pad X on a sack to search; B or Escape closes the window, as does walking out of the prompt's range.
+- F2: Tools > "Loot bag" (`handlers.LootBag`).
+- Installer: `roblox/install/install_loot.lua`, built by `roblox/loot/build_install.py` (patches in `roblox/loot/patches.py`, marker `[ElysiumLoot]`; each hunk is skipped when its text is already in place, so a newer installer adds only what is missing; `--dry <scripts folder>` checks the anchors against a place's scripts).
+
+## Controls (key list, F1 sheet)
+
+- Owner: `roblox/src/shared/ControlsData.lua` (`ReplicatedStorage.ControlsData`, client): the one list of every control, by group, for the F1 sheet (`roblox/src/client/ControlsSheet.client.lua`), the HUD hints and the pause menu. Systems that keep a key in config (Parkour, TraverseData, SpellData, SkillConfig) are read from there; keys hard-coded in a script must be changed here too.
+- A bind is an `Enum.KeyCode` (by position, shown as printed on the player's layout through `GetStringForKeyCode`: AZERTY shows Q as A, W as Z), `"=X"` (a printed letter, for scripts that use `UI.keyIs`) or a fixed label.
+- API: `ControlsData.label(bind)`, `.keys(entry, mode)`, `.hud()`, `.rows(mode)`, `.Groups`, `.SheetKey` (F1). Hook: `ControlsSheet.ToggleControls` (BindableEvent).
+- Rule for new keys: check this list first. Letters by position for actions held with the left hand (they stay put on AZERTY); never bind a printed W, A, S, D, Z or Q (movement on QWERTY or AZERTY).
+- Dec 15 clash fixes (installer `roblox/install/install_controls.lua`, set `roblox/controls/patches.py`): Equipment C -> P (C is slide), horse call G -> N (G is Mend), Ember Bolt by position KeyCode.Z (printed Z is forward on AZERTY). Open on gamepad: B is both dash and slide, D-pad up both holster and hook.
 
 ## Admin menu (F2) — every new thing must be spawnable
 

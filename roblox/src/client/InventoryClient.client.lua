@@ -388,7 +388,10 @@ local actions = UI.new("Frame", {
 UI.list(actions, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 local pickedLabel = UI.text("Label", "", { LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), TextColor3 = C.Ink, Parent = actions })
 local useButton, useLabel = UI.button("Use", nil, { LayoutOrder = 2, Size = UDim2.fromOffset(96, 32), Parent = actions }, "primary")
-local cancelButton = UI.button("Cancel", nil, { LayoutOrder = 3, Size = UDim2.fromOffset(96, 32), Parent = actions }, "ghost")
+-- [ElysiumLoot] drop the picked stack into a bag on the ground
+local dropButton = UI.button("Drop", nil, { LayoutOrder = 3, Size = UDim2.fromOffset(96, 32), Parent = actions }, "ghost")
+UI.selectable(dropButton)
+local cancelButton = UI.button("Cancel", nil, { LayoutOrder = 4, Size = UDim2.fromOffset(96, 32), Parent = actions }, "ghost")
 
 -- footer hints
 local foot = UI.new("Frame", {
@@ -411,7 +414,7 @@ local function footHints()
 	elseif UI.isTouch() then
 		list = { { "Tap", "Pick, then tap a slot to place" } }
 	else
-		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "B", "Close" } }
+		list = { { "LMB", "Drag or pick" }, { "RMB", "Use or hold" }, { "Drag out", "Drop" }, { "B", "Close" } } -- [ElysiumLoot]
 	end
 	for _, h in ipairs(list) do
 		order += 1
@@ -574,6 +577,11 @@ useButton.Activated:Connect(function()
 	useEntry(e)
 end)
 cancelButton.Activated:Connect(function() setPicked(nil) end)
+dropButton.Activated:Connect(function() -- [ElysiumLoot]
+	local e = picked
+	setPicked(nil)
+	if e and slotData(e) then remote:FireServer("Drop", e.container, e.index) end
+end)
 
 local function setOpen(open)
 	if open == invOpen then return end
@@ -604,7 +612,14 @@ local function setOpen(open)
 	end
 end
 
-dim.Activated:Connect(function() setOpen(false) end)
+local droppedAt = 0 -- [ElysiumLoot] when an item was last dragged out and dropped
+dim.Activated:Connect(function()
+	-- deferred: the drag's own mouse-up runs first and marks a drop
+	task.defer(function()
+		if os.clock() - droppedAt < 0.5 then return end
+		setOpen(false)
+	end)
+end)
 
 ---------------------------------------------------------------------------
 -- Slot input: hover, click, right-click, drag and drop
@@ -725,9 +740,18 @@ UserInputService.InputEnded:Connect(function(input)
 	dragging = nil
 	d.ghost:Destroy()
 	d.from.holder.Visible = true
-	local target = slotAt(UserInputService:GetMouseLocation())
+	local m = UserInputService:GetMouseLocation()
+	local target = slotAt(m)
 	if target and target ~= d.from then
 		remote:FireServer("Move", d.from.container, d.from.index, target.container, target.index)
+	elseif not target then
+		-- [ElysiumLoot] let go outside the inventory panel: drop it on the ground
+		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
+		local inside = m.X >= p.X and m.X <= p.X + s.X and m.Y >= p.Y and m.Y <= p.Y + s.Y
+		if not inside then
+			droppedAt = os.clock()
+			remote:FireServer("Drop", d.from.container, d.from.index)
+		end
 	end
 end)
 

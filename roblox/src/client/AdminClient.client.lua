@@ -550,6 +550,8 @@ local function build()
 	end -- [ElysiumMagic] end
 	-- [ElysiumTraverse] test course for pole swing and the grappling hook
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
+	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
+	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 
 	showTab("Items")
 	built = true

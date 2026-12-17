@@ -403,42 +403,12 @@ end
 ---------------------------------------------------------------------------
 -- Death: drop some of the pack in a pouch anyone can loot
 ---------------------------------------------------------------------------
+-- [ElysiumLoot] the pouch is a loot bag (LootService): anyone near can open it and take what fits
+local LOOT = require(game:GetService("ServerScriptService"):WaitForChild("LootService"))
+LOOT.init({ current = current, inventory = inventory, sync = sync, notify = notify })
 local function dropPouch(position, items, ownerName)
 	if #items == 0 then return end
-	local pouch = Instance.new("Part")
-	pouch.Name = "LootPouch"
-	pouch.Size = Vector3.new(1.4, 1, 1.4)
-	pouch.Shape = Enum.PartType.Ball
-	pouch.Color = Color3.fromHex("#8a6a44")
-	pouch.Material = Enum.Material.Fabric
-	pouch.Anchored = false
-	pouch.CanCollide = true
-	pouch.CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0))
-	pouch.Parent = workspace
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Take"
-	prompt.ObjectText = ownerName .. "'s pouch"
-	prompt.HoldDuration = 0.6
-	prompt.MaxActivationDistance = 8
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = pouch
-	prompt.Triggered:Connect(function(player)
-		if not current(player) then return end
-		local left = {}
-		for _, it in ipairs(items) do
-			local rest = addItem(player, it.id, it.count)
-			if rest > 0 then table.insert(left, { id = it.id, count = rest }) end
-		end
-		items = left
-		if #items == 0 then
-			pouch:Destroy()
-		else
-			notify(player, "Your pack is full.")
-		end
-	end)
-	task.delay(ITEMS.DeathLoss.PouchSeconds, function()
-		if pouch.Parent then pouch:Destroy() end
-	end)
+	LOOT.spawn(position, items, ownerName, "Death")
 end
 
 local function loseItems(player, position)
@@ -609,6 +579,27 @@ invRemote.OnServerEvent:Connect(function(player, action, a, b, cc, d)
 		else
 			useItem(player, list, b)
 		end
+	elseif action == "Drop" then
+		-- [ElysiumLoot] a, b = container, index; cc = how many (nil drops the stack). It lands in a bag on the ground.
+		local list = container(inv, a)
+		if not (list and validIndex(list, b) and list[b]) then return end
+		local char = player.Character
+		local state = char and char:GetAttribute("CombatState")
+		if state and state ~= "idle" then
+			notify(player, "You can't do that now.")
+			return
+		end
+		local def = DEF[list[b].id]
+		local held = list == inv.bar and b == inv.active and def and def.kind == "weapon"
+		if held and not c.proficiencies.Fist then
+			notify(player, "Hold another weapon first. You have not learned to fight barehanded.")
+			sync(player)
+			return
+		end
+		local ok, msg = LOOT.drop(player, list, b, cc)
+		if msg then notify(player, msg) end
+		if ok and held and not list[b] then holster(player, c) end
+		sync(player)
 	elseif action == "Sort" then
 		sortBag(inv)
 		sync(player)
