@@ -82,6 +82,24 @@ C.Rep = {
 	ShowHiddenAt = 1, -- a hidden faction is listed once its points differ from the start by at least this
 }
 
+-- Feuds: faction PvP missions between sworn rivals (Data/factions/Feuds.lua; rules LoreFeuds, credit FeudService).
+-- A mark is a player sworn to an `against` faction, downed by the feud's holder off the Gilded Path.
+C.Feud = {
+	SameVictimMinutes = 30, -- one victim counts once in this window for the same holder (no farming a friend)
+	MarksPerHour = 6, -- most marks one holder can take in an hour (per server; not saved)
+	CooldownMinutes = 45, -- after a feud is finished or dropped, before the next one can be taken
+	MarkStanding = 40, -- each mark also adds this much standing with the feud's faction
+	BriefMax = 300, -- characters: three lines of the Dialogue panel
+	Rewards = { -- on the last mark: gold, and standing with the faction that gave the feud (ripples apply)
+		feud_house = { gold = 220, standing = 450 },
+		feud_common = { gold = 160, standing = 400 },
+		feud_inquisition = { gold = 200, standing = 450 },
+		feud_cult = { gold = 140, standing = 500 },
+		feud_spire = { gold = 240, standing = 420 },
+		feud_auramvale = { gold = 200, standing = 420 },
+	},
+}
+
 -- Rewards. Effects name a key; the sizes live here (never in the quest data).
 --   gold        CraftService purse
 --   items       { { id, count } } through ServerStorage.GiveItem
@@ -164,6 +182,13 @@ C.Rewards = {
 }
 
 -- Walk-past barks (client) ----------------------------------------------------------------------------------------
+C.Idle = {
+	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
+	Range = 70, -- studs from the camera: no NPC is posed beyond this
+	Max = 12, -- at most this many NPCs posed at once (the nearest)
+	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
+}
+
 C.Barks = {
 	Range = 11, -- studs: the nearest NPC this close to the local player may speak
 	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
@@ -179,7 +204,7 @@ C.Barks = {
 -- Journal (client) ------------------------------------------------------------------------------------------------
 C.Journal = {
 	Letter = "O", -- by its printed letter (UI.keyIs; the owner types on AZERTY). J, K, L, M, P, B, I are taken
-	GamepadKey = nil, -- every pad button is taken (ControlsData); the owner picks one. Until then: the on-screen Journal button
+	GamepadKey = nil, -- every pad button is taken (ControlsData): pads open it from the pause menu (Menu, then Journal)
 	Width = 560,
 	Height = 600,
 }

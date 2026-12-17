@@ -5,9 +5,9 @@ Run from anywhere:  python3 roblox/tools/build_install_lore.py
 
 The installer (Studio, EDIT mode, command bar or StudioService import):
   1. writes ReplicatedStorage.Lore (all of roblox/lore except server/, client/, offline-tests/);
-  2. writes ServerScriptService.QuestService, ReputationService, DialogueService, NpcService, LoreServer;
+  2. writes ServerScriptService.QuestService, ReputationService, DialogueService, NpcService, FeudService, LoreServer;
   3. writes StarterPlayer.StarterPlayerScripts.LoreClient;
-  4. patches GameServer, ItemData, ControlsData, AdminServer and AdminClient in place (marker [ElysiumLore]),
+  4. patches GameServer, CombatServer, ItemData, ControlsData, MenuClient, AdminServer and AdminClient in place (marker [ElysiumLore]),
      so other threads' edits to those scripts survive. Each patch is skipped if already in.
 Report: ServerStorage.LoreInstallReport.
 """
@@ -28,12 +28,92 @@ def long_string(text: str) -> str:
     return f"[{eq}[\n{text}]{eq}]"
 
 
-# (service path in the place, repo file, anchor, mode, text). mode: "after" | "before" | "replace".
+ADMIN_LORE_TAB_V1 = """	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
+"""
+
+ADMIN_LORE_TAB = """	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
+"""
+
+
+# (service path in the place, repo file, anchor, mode, text). mode: "after" | "before" | "replace" | "swap"
+# (swap = replace if the anchor is there, else nothing: upgrades a row an earlier install wrote).
 # The marker inside text makes every patch idempotent.
 PATCHES = [
+    # optional swap: places installed before the feuds save the lore state without its feud (pm)
+    ("ServerScriptService.GameServer", "server/GameServer.server.lua",
+     "\t\t\t\tlore = (type(c.lore) == \"table\" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw } or c.lore, -- [ElysiumLore]\n", "swap",
+     "\t\t\t\tlore = (type(c.lore) == \"table\" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]\n"),
     ("ServerScriptService.GameServer", "server/GameServer.server.lua",
      "\t\t\t\tstyles = c.styles, -- [ElysiumFight]\n", "after",
-     "\t\t\t\tlore = (type(c.lore) == \"table\" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw } or c.lore, -- [ElysiumLore]\n"),
+     "\t\t\t\tlore = (type(c.lore) == \"table\" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]\n"),
     ("ServerScriptService.GameServer", "server/GameServer.server.lua",
      "\t\t\t\tstyles = type(c.styles) == \"table\" and c.styles or {}, -- [ElysiumFight]\n", "after",
      "\t\t\t\tlore = type(c.lore) == \"table\" and c.lore or nil, -- [ElysiumLore] quests, flags, standing (QuestService)\n"),
@@ -80,9 +160,20 @@ end
     ("ReplicatedStorage.ItemData", "shared/ItemData.lua",
      "material = 7, currency = 8 },", "replace",
      "material = 7, currency = 8, quest = 9 }, -- [ElysiumLore] quest"),
+    # optional swap: places installed before Dec 17 05:00 have the Journal row without its gamepad bind
+    ("ReplicatedStorage.ControlsData", "shared/ControlsData.lua",
+     "\t\t{ text = \"Journal: quests and standing\", kb = { \"=O\" } }, -- [ElysiumLore]\n", "swap",
+     "\t\t{ text = \"Journal: quests and standing\", kb = { \"=O\" }, pad = { \"Menu, then Journal\" } }, -- [ElysiumLore]\n"),
     ("ReplicatedStorage.ControlsData", "shared/ControlsData.lua",
      "\t\t{ text = \"Skills\", kb = { \"=J\" } },\n", "after",
-     "\t\t{ text = \"Journal: quests and standing\", kb = { \"=O\" } }, -- [ElysiumLore]\n"),
+     "\t\t{ text = \"Journal: quests and standing\", kb = { \"=O\" }, pad = { \"Menu, then Journal\" } }, -- [ElysiumLore]\n"),
+    # gamepad and touch reach the journal through the pause menu (every pad button is bound already)
+    ("StarterPlayer.StarterPlayerScripts.MenuClient", "client/MenuClient.client.lua",
+     "\t\tentries = { { \"Resume\", \"resume\" }, { \"Characters\", \"tomenu\" }, { \"Controls\", \"Controls\" }, { \"Settings\", \"Settings\" } }\n", "replace",
+     "\t\tentries = { { \"Resume\", \"resume\" }, { \"Journal\", \"journal\" }, { \"Characters\", \"tomenu\" }, { \"Controls\", \"Controls\" }, { \"Settings\", \"Settings\" } } -- [ElysiumLore] Journal\n"),
+    ("StarterPlayer.StarterPlayerScripts.MenuClient", "client/MenuClient.client.lua",
+     "\t\t\telseif e[2] == \"tomenu\" then\n", "before",
+     "\t\t\telseif e[2] == \"journal\" then -- [ElysiumLore] the journal opens once the menu has closed\n\t\t\t\tcloseMenu()\n\t\t\t\tif _G.LoreUI then task.delay(0.2, _G.LoreUI.journal, true) end\n"),
     ("ServerScriptService.AdminServer", "server/AdminServer.server.lua",
      "local function currencyList()\n", "before",
      """-- [ElysiumLore] lore NPCs, quest objects and townsfolk join the NPC list; the Lore tab reads loreCatalog
@@ -128,40 +219,15 @@ handlers.Lore = function(player, op, args)
 end
 
 """),
+    # optional swap: the Lore tab of an install before the feuds gets the feud rows
     ("StarterPlayer.StarterPlayerScripts.AdminClient", "client/AdminClient.client.lua",
-     "\tshowTab(\"Items\")\n\tbuilt = true\n", "before",
-     """	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
-	if cat.lore then
-		local lt = addTab("Lore", 9)
-		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
-		local o = 0
-		local function nextO() o += 1 return o end
-		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
-			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
-		}, nextO())
-		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
-		for _, q in ipairs(cat.lore.quests) do
-			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
-				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
-				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
-				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
-				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
-			}, nextO())
-		end
-		for _, f in ipairs(cat.lore.foes) do
-			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
-				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
-			}, nextO())
-		end
-		for _, f in ipairs(cat.lore.factions) do
-			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
-				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
-				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
-				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
-			}, nextO())
-		end
-	end -- [ElysiumLore] end
-"""),
+     ADMIN_LORE_TAB_V1, "swap", ADMIN_LORE_TAB),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", "client/AdminClient.client.lua",
+     "\tshowTab(\"Items\")\n\tbuilt = true\n", "before", ADMIN_LORE_TAB),
+    # who downed whom, for faction feuds (FeudService listens; nothing happens when the lore system is absent)
+    ("ServerScriptService.CombatServer", "server/CombatServer.server.lua",
+     "\t\t\telseif target.state ~= \"downed\" then\n\t\t\t\tdown(target)\n", "after",
+     "\t\t\t\tlocal defeat = attacker and ServerStorage:FindFirstChild(\"CombatDefeat\") -- [ElysiumLore] feuds\n\t\t\t\tif defeat then defeat:Fire(target.char, attacker.char) end\n"),
 ]
 
 
@@ -170,6 +236,8 @@ def apply_repo():
         path = SRC / rel
         src = path.read_text()
         if text.strip() in src:
+            continue
+        if mode == "swap" and anchor not in src:
             continue
         if src.count(anchor) != 1:
             raise SystemExit(f"anchor not unique/found in {rel}: {anchor!r}")
@@ -257,7 +325,9 @@ for i, p in ipairs(PATCHES) do
 		note(("%s patch %d already in"):format(p.where, i))
 	else
 		local a, b = string.find(sc.Source, anchor, 1, true)
-		if not a then
+		if not a and p.mode == "swap" then
+			note(("%s patch %d not needed"):format(p.where, i))
+		elseif not a then
 			note(("ANCHOR NOT FOUND in %s, patch %d skipped: fix by hand (see build_install_lore.py)"):format(p.where, i))
 		else
 			local src = sc.Source

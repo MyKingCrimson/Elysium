@@ -131,4 +131,32 @@ local j = Core.journal(reg, st, RACE)
 print("journal quests", #j.quests, "standing rows", #j.standing)
 -- Tiefling gets the Inquisition at a lower start
 print("inquisition start tier, tiefling:", Core.tier(reg, Core.newState(), "inquisition", "Tiefling"), "human:", Core.tier(reg, Core.newState(), "inquisition", "Human"))
+-- feuds: faction PvP missions between sworn rivals
+local Feuds = require(ROOT:WaitForChild("LoreFeuds"))
+local a, b = Core.newState(), Core.newState()
+check(#Feuds.offered(reg, a) == 0, "no feuds offered unsworn")
+check(not Feuds.take(reg, a, "feud_broken_contracts", 100), "unsworn cannot take a feud")
+Core.addRep(reg, a, "guild", 5000, "Human", {})
+Core.addRep(reg, b, "mafia", 5000, "Human", {})
+check(Core.swear(reg, a, "guild", "Human", 100, {}), "a swears to the Guild")
+check(Feuds.take(reg, a, "feud_broken_contracts", 100), "a takes the Guild feud")
+check(not Feuds.counts(reg, a, {}), "an unsworn victim never counts")
+check(not Feuds.counts(reg, a, { guild = true }), "a fellow Guild sworn does not count")
+check(Feuds.counts(reg, a, { mafia = true }), "a Mafia sworn counts")
+local fo = {}
+local goldBefore = 0
+for i = 1, 3 do
+	local done = Feuds.mark(reg, a, 200 + i, "Human", fo)
+	check(done == (i == 3), "mark " .. i .. " done=" .. tostring(i == 3))
+end
+for _, o in ipairs(fo) do if o.kind == "gold" then goldBefore += o.amount end end
+check(goldBefore == reg.config.Feud.Rewards.feud_auramvale.gold, "feud reward gold")
+check(a.pm.id == nil and a.pm.c > 203, "cooldown after the feud")
+check(not Feuds.take(reg, a, "feud_broken_contracts", 210), "cooldown refuses a new feud")
+check(Feuds.take(reg, a, "feud_broken_contracts", 210 + reg.config.Feud.CooldownMinutes * 60), "feud again after cooldown")
+Feuds.mark(reg, a, 9999, "Human", {})
+local a2 = Core.normalize(reg, Core.pack(a))
+check(a2.pm.id == "feud_broken_contracts" and a2.pm.n == 1, "feud survives the save round trip")
+check(#Feuds.journal(reg, a2, 10000) >= 1, "journal lists the feud")
+check(Feuds.drop(reg, a2, 10000), "drop a feud")
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

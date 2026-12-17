@@ -137,7 +137,7 @@ local function serialize(profile)
 				name = c.name, race = c.race, created = c.created, cracks = c.cracks, shattered = c.shattered,
 				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
 				styles = c.styles, -- [ElysiumFight]
-				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw } or c.lore, -- [ElysiumLore]
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
 				equipment = EQUIP.packEquipment(c), body = c.body or {}, look = EQUIP.packLook(c), -- [ElysiumEquip]
 				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
 			}

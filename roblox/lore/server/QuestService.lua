@@ -17,6 +17,7 @@ local Lore = ReplicatedStorage:WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Registry = require(Lore:WaitForChild("LoreRegistry")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Feuds = require(Lore:WaitForChild("LoreFeuds")) :: any
 
 local Q = {}
 Q.CFG = Config.Quest
@@ -86,8 +87,10 @@ function Q.payload(player: Player): any
 			table.insert(hidden, id)
 		end
 	end
+	local journal = Core.journal(reg, st, race)
+	journal.feuds = Feuds.journal(reg, st, os.time())
 	return {
-		journal = Core.journal(reg, st, race),
+		journal = journal,
 		hidden = hidden,
 		q = st.q, -- stages and flags: the client checks bark conditions with them
 		f = st.f,

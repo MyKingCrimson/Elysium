@@ -576,6 +576,14 @@ local function build()
 				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
 			}, nextO())
 		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
 		for _, f in ipairs(cat.lore.factions) do
 			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
 				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },

@@ -9,7 +9,7 @@ for id, outfit in pairs(reg.outfits) do
 end
 local n = 0
 for _ in pairs(reg.quests) do n += 1 end
-print(("quests %d, spawns %d, extras %d, objects %d, scenes %d, foes %d, rules %d, factions %d"):format(
-	n, #reg.spawnOrder, #reg.extras, #reg.objectOrder, #reg.scenes, #reg.foeOrder, #reg.rules, #reg.factionOrder))
+print(("quests %d, spawns %d, extras %d, objects %d, scenes %d, foes %d, rules %d, factions %d, feuds %d"):format(
+	n, #reg.spawnOrder, #reg.extras, #reg.objectOrder, #reg.scenes, #reg.foeOrder, #reg.rules, #reg.factionOrder, #reg.feudOrder))
 for _, p in ipairs(problems) do print("PROBLEM", p) end
 print(#problems == 0 and "DATA OK" or ("DATA PROBLEMS: " .. #problems))

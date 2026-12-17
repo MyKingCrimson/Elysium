@@ -17,6 +17,7 @@ export type State = {
 	f: { [string]: boolean },
 	r: { [string]: number },
 	sw: { [string]: { f: string, t: number } },
+	pm: { id: string?, n: number, t: number, c: number }, -- the feud (faction PvP mission) held: id, marks, taken, cooldown until
 	nf: number, -- flag count (kept so the cap check is O(1))
 }
 
@@ -37,7 +38,7 @@ end
 -- State
 ---------------------------------------------------------------------------------------------------------------------
 function M.newState(): State
-	return { v = M.VERSION, q = {}, f = {}, r = {}, sw = {}, nf = 0 }
+	return { v = M.VERSION, q = {}, f = {}, r = {}, sw = {}, pm = { n = 0, t = 0, c = 0 }, nf = 0 }
 end
 
 -- A saved table (or nil) made safe: unknown quests and stages dropped, numbers clamped, types fixed.
@@ -74,13 +75,23 @@ function M.normalize(reg: any, raw: any): State
 			end
 		end
 	end
+	if type(raw.pm) == "table" then
+		local pm = raw.pm
+		local feud = type(pm.id) == "string" and reg.feuds and reg.feuds[pm.id]
+		st.pm = {
+			id = feud and pm.id or nil,
+			n = feud and math.clamp(math.floor(tonumber(pm.n) or 0), 0, feud.marks - 1) or 0,
+			t = tonumber(pm.t) or 0,
+			c = tonumber(pm.c) or 0,
+		}
+	end
 	st.nf = flagCount(st.f)
 	return st
 end
 
 -- What is saved: the state without the derived count.
 function M.pack(st: State): any
-	return { v = st.v, q = st.q, f = st.f, r = st.r, sw = st.sw }
+	return { v = st.v, q = st.q, f = st.f, r = st.r, sw = st.sw, pm = st.pm }
 end
 
 function M.context(reg: any, st: State, raceId: string?): Conditions.Context

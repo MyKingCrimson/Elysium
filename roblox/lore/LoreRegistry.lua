@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: loads every lore data module once and indexes it (questlines, stage order, NPCs, world spawns, objects,
---   scenes, foes, rules, factions, barks) and checks the data for broken references.
+--   scenes, foes, rules, factions, feuds, barks) and checks the data for broken references.
 -- Dependencies: the data modules in ReplicatedStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig, LoreItems).
 -- Public API: LoreRegistry.get() -> registry (loads on first call); LoreRegistry.build(data) -> registry (pure, for
 --   tests); registry fields below; LoreRegistry.validate(reg, itemExists?) -> { string } problems.
@@ -31,6 +31,8 @@ export type Registry = {
 	blocOrder: { string },
 	tiers: { [string]: { string } },
 	relations: { any },
+	feuds: { [string]: any },
+	feudOrder: { string },
 	barks: { [string]: { any } },
 	items: { [string]: any },
 	peoples: { [string]: string },
@@ -51,6 +53,7 @@ function M.build(data: any): Registry
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
+		feuds = {}, feudOrder = {},
 		barks = (data.barks and data.barks.places) or {},
 		items = data.items or {},
 		peoples = data.world.peoples or {},
@@ -90,7 +93,7 @@ function M.build(data: any): Registry
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
 			outfit = s.outfit, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
-			faction = s.faction, face = s.face, greeting = def and def.greeting,
+			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
 		reg.spawns[s.id] = resolved
@@ -114,7 +117,24 @@ function M.build(data: any): Registry
 		reg.factions[f.id] = f
 		table.insert(reg.factionOrder, f.id)
 	end
+	for _, f in ipairs((data.feuds and data.feuds.feuds) or {}) do
+		reg.feuds[f.id] = f
+		table.insert(reg.feudOrder, f.id)
+	end
 	return reg
+end
+
+-- True when two plain faction ids stand as rivals or enemies in the relations (either order, blocs expanded).
+function M.hostilePair(reg: Registry, a: string, b: string): boolean
+	for _, rel in ipairs(reg.relations) do
+		if rel.kind == "rival" or rel.kind == "enemy" then
+			local xs, ys = M.factionsOf(reg, rel.a), M.factionsOf(reg, rel.b)
+			if (table.find(xs, a) and table.find(ys, b)) or (table.find(xs, b) and table.find(ys, a)) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- The node a dialogue id names in a quest, or nil.
@@ -383,6 +403,31 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			end
 		end
 	end
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		if not reg.factions[f.faction] then
+			bad("feud %s: faction %s unknown", id, tostring(f.faction))
+		end
+		if type(f.against) ~= "table" or #f.against == 0 then
+			bad("feud %s: no against list", id)
+		end
+		for _, a in ipairs(f.against or {}) do
+			if not reg.factions[a] then
+				bad("feud %s: against faction %s unknown", id, tostring(a))
+			elseif reg.factions[f.faction] and not M.hostilePair(reg, f.faction, a) then
+				bad("feud %s: %s and %s are not rivals or enemies", id, f.faction, a)
+			end
+		end
+		if not (cfg.Feud and cfg.Feud.Rewards[f.reward]) then
+			bad("feud %s: reward %s not in LoreConfig.Feud.Rewards", id, tostring(f.reward))
+		end
+		if type(f.marks) ~= "number" or f.marks < 1 then
+			bad("feud %s: marks must be a whole number of at least 1", id)
+		end
+		if #f.brief > cfg.Feud.BriefMax then
+			bad("feud %s: brief is %d characters (Dialogue panel: at most %d)", id, #f.brief, cfg.Feud.BriefMax)
+		end
+	end
 	for _, s in ipairs(cfg.Quest.Start) do
 		if not (reg.order[s.quest] and reg.order[s.quest][s.stage]) then
 			bad("Quest.Start: %s/%s unknown", s.quest, s.stage)
@@ -430,6 +475,7 @@ function M.get(): Registry
 		items = req(root:WaitForChild("LoreItems")),
 		flow = req(dataFolder:WaitForChild("flow"):WaitForChild("QuestFlow")),
 		factions = req(dataFolder:WaitForChild("factions"):WaitForChild("Factions")),
+		feuds = req(dataFolder:WaitForChild("factions"):WaitForChild("Feuds")),
 		barks = req(dataFolder:WaitForChild("ambient"):WaitForChild("Barks")),
 	})
 	cached = reg

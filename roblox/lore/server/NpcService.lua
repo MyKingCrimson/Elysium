@@ -23,6 +23,7 @@ local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: 
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
+local Hair = require(Lore:WaitForChild("NpcHair")) :: any
 
 local N = {}
 local CFG = Config.Npc
@@ -89,10 +90,43 @@ function N.placePosition(placeId: string): Vector3?
 	return nil
 end
 
+-- A post stands an NPC on the bottom face of its part, facing the part's front. NpcId may be the spawn id ("smith")
+-- or one word of the NPC's name ("brannock"), any case: the map names people, the data names roles.
+local function addPost(part: Instance)
+	local id = part:GetAttribute("NpcId")
+	if type(id) == "string" and part:IsA("BasePart") then
+		posts[string.lower(id)] = part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)
+	end
+end
+
+local function readPosts()
+	for _, part in ipairs(CollectionService:GetTagged(CFG.PostTag)) do
+		addPost(part)
+	end
+end
+
+local function postFor(id: string): CFrame?
+	local s = reg and reg.spawns[id]
+	if s and s.post == false then
+		return nil
+	end
+	local direct = posts[string.lower(id)]
+	if direct then
+		return direct
+	end
+	for word in string.gmatch(string.lower(s and s.name or ""), "%a+") do
+		if posts[word] then
+			return posts[word]
+		end
+	end
+	return nil
+end
+
 -- The CFrame an entry stands at: its NpcPost if the map has one, else place + offset on the ground.
 local function standAt(id: string, placeId: string, offset: { number }, yaw: number?): CFrame?
-	if posts[id] then
-		return posts[id]
+	local post = postFor(id)
+	if post then
+		return post
 	end
 	local base = N.placePosition(placeId)
 	if not base then
@@ -102,14 +136,6 @@ local function standAt(id: string, placeId: string, offset: { number }, yaw: num
 	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
 
-local function readPosts()
-	for _, part in ipairs(CollectionService:GetTagged(CFG.PostTag)) do
-		local id = part:GetAttribute("NpcId")
-		if type(id) == "string" and part:IsA("BasePart") then
-			posts[id] = part.CFrame
-		end
-	end
-end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Building a dressed rig
@@ -150,13 +176,44 @@ local function quiet(hum: Humanoid)
 	end)
 end
 
--- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
-	if not (look and look.face) then
-		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
+-- Hair styles whose asset failed to load this server: never tried again.
+local deadHair: { [string]: boolean } = {}
+
+-- The hair style an NPC wears (NpcHair): its own look.hair, else one from its people's pool by its id; nil = bald.
+local function hairStyleFor(id: string, race: string, look: any): string?
+	local named = look and look.hair
+	if named == false then
+		return nil
 	end
-	local desc = RaceBodies.describe(race, clean, {})
+	if type(named) == "string" then
+		return (Hair.styles[named] and not deadHair[named]) and named or nil
+	end
+	if Hair.none[race] then
+		return nil
+	end
+	local pool = Hair.pools[race] or Hair.pools.default
+	local live = {}
+	for _, style in ipairs(pool) do
+		if Hair.styles[style] and not deadHair[style] then
+			table.insert(live, style)
+		end
+	end
+	if #live == 0 then
+		return nil
+	end
+	return live[hashOf(id .. ":hair") % #live + 1]
+end
+
+local function hasHair(rig: Model): boolean
+	for _, c in ipairs(rig:GetChildren()) do
+		if c:IsA("Accessory") and c.AccessoryType == Enum.AccessoryType.Hair then
+			return true
+		end
+	end
+	return false
+end
+
+local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 	end)
@@ -165,9 +222,35 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		end)
 	end
-	if not ok or not rig then
+	return ok and rig ~= nil, rig
+end
+
+-- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
+local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
+	local clean = RaceBodies.cleanLook(race, look or {}, true)
+	if not (look and look.face) then
+		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
+	end
+	local style = hairStyleFor(id, race, look)
+	local hair = style and { { AssetId = Hair.styles[style].id, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false } } or {}
+	local ok, rig = rigFrom(RaceBodies.describe(race, clean, hair))
+	if not ok and style then
+		-- a hair asset that will not load must not cost the NPC: build bald and drop the style
+		deadHair[style] = true
+		warn(("NpcService: hair %s (%d) failed on %s; built without hair"):format(style, Hair.styles[style].id, id))
+		ok, rig = rigFrom(RaceBodies.describe(race, clean, {}))
+	end
+	if not ok then
 		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
 		return nil
+	end
+	if style and not hasHair(rig) then
+		-- the description loaded but the hair did not (a removed asset): skip the style from now on
+		deadHair[style] = true
+		warn(("NpcService: hair %s (%d) did not load on %s"):format(style, Hair.styles[style].id, id))
+	end
+	if style then
+		rig:SetAttribute("NpcHair", style)
 	end
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then
@@ -644,7 +727,12 @@ local function catalog(): any
 		local o = reg.objects[id]
 		table.insert(npcs, { id = id, name = o.name, desc = "Quest object · " .. o.prompt .. " · " .. o.quest })
 	end
-	return { quests = quests, factions = factions, foes = foes, npcs = npcs }
+	local feuds = {}
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		table.insert(feuds, { id = id, title = f.title, faction = reg.factions[f.faction].name, marks = f.marks })
+	end
+	return { quests = quests, factions = factions, foes = foes, npcs = npcs, feuds = feuds }
 end
 
 local function admin(op: string, player: Player, args: any): any
@@ -687,9 +775,12 @@ local function admin(op: string, player: Player, args: any): any
 			ok, msg = Core.swear(reg, st, tostring(args.faction), race, os.time() + 10 ^ 7, out) -- admin: no cooldown
 		end)
 		return { ok = ok, msg = msg }
+	elseif op == "feud" then
+		local Feuds = require(ServerScriptService:WaitForChild("FeudService")) :: any
+		return Feuds.admin(player, args)
 	elseif op == "resetAll" then
 		Quests.mutate(player, function(st)
-			st.q, st.f, st.r, st.sw, st.nf = {}, {}, {}, {}, 0
+			st.q, st.f, st.r, st.sw, st.pm, st.nf = {}, {}, {}, {}, { n = 0, t = 0, c = 0 }, 0
 		end)
 		Quests.push(player)
 		return { ok = true, msg = "Your character's quests, flags and standing are cleared. Respawn to meet the Carriage again." }
@@ -709,12 +800,7 @@ function N.start()
 		folder.Parent = workspace
 	end
 	readPosts()
-	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(function(part)
-		local id = part:GetAttribute("NpcId")
-		if type(id) == "string" and part:IsA("BasePart") then
-			posts[id] = part.CFrame
-		end
-	end)
+	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(addPost)
 	Quests.extraHidden(hiddenByFights)
 
 	local hook = ServerStorage:FindFirstChild("LoreAdmin") :: BindableFunction?

@@ -21,6 +21,7 @@ export type Spawn = {
 	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
 	faction: string?,       -- Factions id, shown in the journal
 	face: number?,          -- yaw in degrees
+	post: boolean?,         -- false: never stood at an NpcPost (a quest room, not the map's marker)
 }
 
 -- RaceData ids for lore peoples
@@ -89,7 +90,8 @@ local spawns: { Spawn } = {
 	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
 	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
 	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm" },
-	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm",
+	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
+	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
 	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum" },

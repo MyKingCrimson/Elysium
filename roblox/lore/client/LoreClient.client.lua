@@ -2,7 +2,7 @@
 --   (quests and standing), notices, talk prompts, NPC nameplates, walk-past barks, and hiding NPCs and objects that
 --   are not part of this player's story yet. It only shows; the server decides everything (LoreRemote).
 -- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore (LoreConfig, LoreConditions, Barks
---   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather).
+--   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
 -- Public API: none (StarterPlayerScripts LocalScript). Test hook: _G.LoreUI = { journal = fn(open) }.
 
 local Players = game:GetService("Players")
@@ -229,7 +229,7 @@ local function page(name)
 	pages[name] = p
 	return p
 end
-local questsPage, standingPage = page("Quests"), page("Standing")
+local questsPage, standingPage, feudsPage = page("Quests"), page("Standing"), page("Feuds")
 local tabButtons = {}
 local function showPage(name)
 	for n, p in pairs(pages) do p.Visible = n == name end
@@ -238,7 +238,7 @@ local function showPage(name)
 		b.Label.TextColor3 = n == name and C.OnWine or C.InkSoft
 	end
 end
-for i, name in ipairs({ "Quests", "Standing" }) do
+for i, name in ipairs({ "Quests", "Standing", "Feuds" }) do
 	local b = UI.button(name, function() showPage(name) end, { LayoutOrder = i, Size = UDim2.fromOffset(120, 28), Parent = tabRow })
 	tabButtons[name] = b
 end
@@ -307,6 +307,35 @@ local function fillStanding(j)
 	end
 end
 
+-- Feuds: faction PvP missions of the factions this character is sworn to (the server checks every mark)
+local function fillFeuds(j)
+	clear(feudsPage)
+	local list = j.feuds or {}
+	if #list == 0 then
+		UI.text("Lede", "No feuds. Swear an oath to a faction (Standing) and its quarrels become yours.", { TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+		return
+	end
+	UI.text("Small", "A mark is a player sworn to a rival faction, brought down by you. Never on the Gilded Path, never an unsworn traveller.",
+		{ LayoutOrder = 0, TextColor3 = C.InkFaint, TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+	for i, f in ipairs(list) do
+		local card = UI.panel({ LayoutOrder = i, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage }, { raised = true })
+		UI.padding(card, 12, 14)
+		UI.list(card, 2)
+		UI.text("Eyebrow", f.giver .. "  ·  against " .. f.against, { LayoutOrder = 1, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), TextColor3 = f.active and C.Gold or C.InkSoft, Parent = card })
+		UI.text("CardTitle", f.title, { LayoutOrder = 2, Parent = card })
+		UI.text("Small", f.brief, { LayoutOrder = 3, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), Parent = card })
+		local status = f.active and string.format("Marks %d of %d", f.n, f.marks)
+			or (f.waitMinutes > 0 and string.format("%d marks  ·  no work for %d minutes", f.marks, f.waitMinutes) or string.format("%d marks", f.marks))
+		local foot = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 32), Parent = card })
+		UI.text("HudValue", status, { Size = UDim2.new(1, -110, 1, 0), Parent = foot })
+		if f.active then
+			UI.button("Drop", function() remote:FireServer("DropFeud") end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		elseif f.canTake then
+			UI.button("Take", function() remote:FireServer("Feud", f.id) end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		end
+	end
+end
+
 local journalOpen = false
 local function setJournal(on)
 	journalOpen = on
@@ -323,7 +352,8 @@ local function setJournal(on)
 	if on and state then
 		fillQuests(state.journal)
 		fillStanding(state.journal)
-		if not (pages.Quests.Visible or pages.Standing.Visible) then showPage("Quests") end
+		fillFeuds(state.journal)
+		if not (pages.Quests.Visible or pages.Standing.Visible or pages.Feuds.Visible) then showPage("Quests") end
 		if UI.isGamepad() then UI.select(tabButtons.Quests) end
 	end
 end
@@ -542,6 +572,91 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Idles: the nearest NPCs breathe, shift their weight and look about (the same movement layer that players stand in;
+-- CombatClient only poses fighters and players, so lore NPCs were statues). Pose is local to this client.
+---------------------------------------------------------------------------------------------------------------------
+local IC = Config.Idle
+local okLoco, LOCO = pcall(function() return require(ReplicatedStorage:WaitForChild("Locomotion", 10)) end)
+local okAnim, ANIM = pcall(function() return require(ReplicatedStorage:WaitForChild("WeaponAnims", 10)) end)
+local idleOn = okLoco and okAnim and LOCO ~= nil and ANIM ~= nil
+local idleRigs = {} -- [model] = { joints, loco, root, opts } for the posed set only
+local idleRefresh = 0
+
+local function stopIdle(m)
+	local r = idleRigs[m]
+	if not r then return end
+	idleRigs[m] = nil
+	for _, joint in pairs(r.joints) do
+		if joint.Parent then joint.Transform = CFrame.identity end
+	end
+end
+
+local function startIdle(m, root)
+	local r = { joints = {}, loco = LOCO.new(), root = root, opts = { armed = "none" } }
+	for key, j in pairs(ANIM.Joints) do
+		local part = m:FindFirstChild(j[1])
+		local joint = part and part:FindFirstChild(j[2])
+		if joint and joint:IsA("Motor6D") then r.joints[key] = joint end
+	end
+	-- each NPC starts at its own point of the breathing and look cycles, so a crowd never moves in step
+	r.loco.time = (#(m:GetAttribute("SpawnId") or m.Name) * 7.31 + root.Position.X * 0.37) % 60
+	idleRigs[m] = r
+end
+
+local function refreshIdle()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye = cam.CFrame.Position
+	local near = {}
+	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
+		local root = m:FindFirstChild("HumanoidRootPart")
+		-- fighters (a Weapon attribute) belong to CombatClient
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and m:GetAttribute("Weapon") == nil then
+			local d = (root.Position - eye).Magnitude
+			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
+		end
+	end
+	table.sort(near, function(a, b) return a.d < b.d end)
+	local keep = {}
+	for i = 1, math.min(#near, IC.Max) do
+		local e = near[i]
+		keep[e.m] = true
+		if not idleRigs[e.m] then startIdle(e.m, e.root) end
+	end
+	for m in pairs(idleRigs) do
+		if not keep[m] then stopIdle(m) end
+	end
+end
+
+if idleOn then
+	CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) idleRigs[m] = nil end)
+	RunService.Heartbeat:Connect(function(dt)
+		idleRefresh += dt
+		if idleRefresh >= IC.RefreshSeconds then
+			idleRefresh = 0
+			refreshIdle()
+		end
+	end)
+	RunService.PreSimulation:Connect(function(dt)
+		for m, r in pairs(idleRigs) do
+			if not r.root.Parent then
+				idleRigs[m] = nil
+				continue
+			end
+			local pose, drop = LOCO.update(r.loco, dt, r.root, true, r.opts)
+			for key, joint in pairs(r.joints) do
+				local a = pose[key]
+				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity
+				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
+				joint.Transform = cf
+			end
+		end
+	end)
+else
+	warn("LoreClient: Locomotion or WeaponAnims missing; NPCs stand without idles")
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Input
 ---------------------------------------------------------------------------------------------------------------------
 local NUMBER_KEYS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
@@ -575,6 +690,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setJournal(not journalOpen)
 		return
 	end
+	-- B closes the journal on a pad (it is opened from the pause menu: Menu, then Journal)
+	if journalOpen and input.KeyCode == Enum.KeyCode.ButtonB then
+		setJournal(false)
+		return
+	end
 	if processed then return end
 	if journalOpen and input.KeyCode == Enum.KeyCode.Escape then
 		setJournal(false)
@@ -601,6 +721,7 @@ remote.OnClientEvent:Connect(function(kind, data)
 		if journalOpen then
 			fillQuests(data.journal)
 			fillStanding(data.journal)
+			fillFeuds(data.journal)
 		end
 	end
 end)

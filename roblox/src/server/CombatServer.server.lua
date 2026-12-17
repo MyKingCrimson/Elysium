@@ -515,6 +515,8 @@ local function applyDamage(target, amount, attacker, atk)
 				target.hum.Health = 0
 			elseif target.state ~= "downed" then
 				down(target)
+				local defeat = attacker and ServerStorage:FindFirstChild("CombatDefeat") -- [ElysiumLore] feuds
+				if defeat then defeat:Fire(target.char, attacker.char) end
 			end
 		else
 			target.hum:TakeDamage(amount)

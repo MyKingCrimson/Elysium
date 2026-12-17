@@ -487,6 +487,111 @@ local relations: { Relation } = {
 
 return { blocs = blocs, factions = factions, tiers = tiers, relations = relations }
 ]=])
+script(folder(folder(lore, "Data"), "factions"), "ModuleScript", "Feuds", [=[
+--!strict
+-- Purpose: faction PvP missions ("feuds"): a faction a character is sworn to asks for marks taken from players sworn
+--   to one of its rivals or enemies. Owner's rules (Dec 15): only between sworn rivals, never against an unsworn
+--   player, never on the Gilded Path (CombatServer's NoPvP parts already stop player hits there).
+-- Dependencies: none (pure data). Read by LoreRegistry (checks every faction and that each pair is rival or enemy in
+--   Factions.relations), LoreFeuds (rules) and FeudService (credit). Rewards are keys in LoreConfig.Rewards.
+-- Public API: returns { feuds = { Feud } }.
+--
+-- A mark is a player of an `against` faction downed by the feud's holder (CombatServer's CombatDefeat event).
+-- Briefs follow the design-system Dialogue panel: one paragraph, at most three lines. canon: derived = from the
+-- book's values and scorns of the two factions; the quarrels themselves are in the book.
+
+export type Feud = {
+	id: string,
+	faction: string, -- the faction that gives it; the holder must be sworn to it
+	against: { string }, -- factions whose sworn players count; each is a rival or enemy of `faction`
+	title: string,
+	brief: string,
+	marks: number,
+	reward: string,
+	canon: string,
+	src: string,
+}
+
+local V = "IX Vessina Sangrata (the ten houses, three customs)"
+
+local feuds: { Feud } = {
+	-- Vessina Sangrata ---------------------------------------------------------------------------------------------
+	{ id = "feud_first_glass", faction = "h_sangiovessa", against = { "h_aglionero", "new_wave" },
+		title = "The first glass refused",
+		brief = "Aglionero pours for itself and the stills outside the walls pour for anyone. The house keeps its word over years; remind them what a broken welcome costs. Three of theirs, brought low where the road allows it.",
+		marks = 3, reward = "feud_house", canon = "derived", src = V },
+	{ id = "feud_open_hand", faction = "h_aglionero", against = { "h_sangiovessa" },
+		title = "Strength shown openly",
+		brief = "Sangiovessa calls its patience a virtue. Aglionero calls it hiding. Show the city whose hand is stronger: three of the patient house, put on the ground in the open.",
+		marks = 3, reward = "feud_house", canon = "derived", src = V },
+	{ id = "feud_still_runners", faction = "new_wave", against = { "h_sangiovessa", "h_brunelcia" },
+		title = "Break the monopoly",
+		brief = "The old houses send their sworn to watch our stills. Every one of them we send home bruised is a night the copper runs. Three marks, and the next barrel has your name chalked on it.",
+		marks = 3, reward = "feud_common", canon = "derived", src = V },
+	{ id = "feud_barred_pages", faction = "h_nebbiarno", against = { "inquisition" },
+		title = "What blood remembers",
+		brief = "The Inquisition wants the barred research and sends its sworn to sniff at our doors. Blood remembers who came knocking. Turn two of them back, and make sure they remember it too.",
+		marks = 2, reward = "feud_house", canon = "derived", src = V .. "; X The Inquisition" },
+
+	-- Lumengard and the cults -----------------------------------------------------------------------------------------
+	{ id = "feud_hidden_corruption", faction = "inquisition", against = { "amaria_cults", "thirteenth", "h_nebbiarno" },
+		title = "Corruption found early",
+		brief = "Some who swear to cults walk the roads wearing ordinary faces. Find those sworn to Amaria's love, to the Thirteenth or to Nebbiarno's barred work, and bring three of them down. The burn is confirmed later.",
+		marks = 3, reward = "feud_inquisition", canon = "derived", src = "X The Inquisition; VI The Cults of Amaria" },
+	{ id = "feud_informers", faction = "thirteenth", against = { "inquisition", "amaria_cults" },
+		title = "By our own means",
+		brief = "The Wall stands because someone fights what crawls toward it, and the Inquisition burns us for the trouble. Its informers and Amaria's carriers both walk the roads. Three of either, put down.",
+		marks = 3, reward = "feud_cult", canon = "derived", src = "VI The Cults of Amaria; DM notes" },
+	{ id = "feud_carry_her_love", faction = "amaria_cults", against = { "inquisition", "thirteenth" },
+		title = "Those who burn the loved",
+		brief = "They burn what she touched and call it mercy. Her love goes outward through us, and those sworn to the pyre stand in its way. Lay three of them in the dirt.",
+		marks = 3, reward = "feud_cult", canon = "derived", src = "VI The Cults of Amaria" },
+	{ id = "feud_the_hunt", faction = "echos_wail", against = { "shuddering" },
+		title = "The frightened run",
+		brief = "The Shuddering Order walks into its trial unarmed and calls that courage. Teach them what the Wail hunts. Two of the Order, caught and brought down.",
+		marks = 2, reward = "feud_cult", canon = "derived", src = "X The Three Cults of Deimos" },
+	{ id = "feud_the_trial", faction = "shuddering", against = { "echos_wail" },
+		title = "Fear, faced",
+		brief = "The Wail feeds on those who run. Do not run. Find two who are sworn to it and stand your ground until they are the ones on the floor.",
+		marks = 2, reward = "feud_cult", canon = "derived", src = "X The Three Cults of Deimos" },
+
+	-- Kairos -------------------------------------------------------------------------------------------------------------
+	{ id = "feud_torn_contracts", faction = "rebellion", against = { "spire" },
+		title = "Contracts torn",
+		brief = "Those sworn to the Court keep the manners and report what they see. Every one we lay down is a night the watch looks the other way. Three of the Court's sworn.",
+		marks = 3, reward = "feud_cult", canon = "derived", src = "IX The City of Kairos (the rebellion)" },
+	{ id = "feud_bad_debts", faction = "spire", against = { "rebellion" },
+		title = "A debt of manners",
+		brief = "His Lordship speaks warmly of everyone, even those who help the Heartless Commander. The Court does not need to. Three of the brothers' sworn, brought down, and nothing said of it at dinner.",
+		marks = 3, reward = "feud_spire", canon = "derived", src = "IX The City of Kairos (the manners)" },
+
+	-- Auramvale ----------------------------------------------------------------------------------------------------------
+	{ id = "feud_broken_contracts", faction = "guild", against = { "mafia" },
+		title = "Contracts kept",
+		brief = "The Guild settles its quarrels in the Arena, as agreed. The Mafia's sworn settle theirs in alleys. Meet three of them anywhere off the Gilded Path and settle it the Guild's way: openly.",
+		marks = 3, reward = "feud_auramvale", canon = "derived", src = "IX Auramvale" },
+	{ id = "feud_dues", faction = "mafia", against = { "guild" },
+		title = "Favours repaid",
+		brief = "The Guild's sworn talk too much and pay too little. Three of them, quietly put on the ground. Nobody saw anything. Nobody ever does.",
+		marks = 3, reward = "feud_auramvale", canon = "derived", src = "IX Auramvale" },
+	{ id = "feud_lost_records", faction = "university", against = { "inquisition" },
+		title = "Records unburned",
+		brief = "The Naturalist Society's complaints went unanswered and its specimens went to the pyre. Two of the Inquisition's sworn, stopped before they reach the archive. Bring back nothing burned.",
+		marks = 2, reward = "feud_common", canon = "derived", src = "IX Auramvale" },
+
+	-- Arrendell ----------------------------------------------------------------------------------------------------------
+	{ id = "feud_the_haze", faction = "high_seers", against = { "swampborn" },
+		title = "The haze undisturbed",
+		brief = "Unrest spreads through the fields and the harvest comes in late. Those sworn to the Swampborn stir it. Three of them, put down before the haze is broken.",
+		marks = 3, reward = "feud_common", canon = "derived", src = "IX Arrendell" },
+	{ id = "feud_shelter", faction = "swampborn", against = { "high_seers" },
+		title = "Shelter from the masters",
+		brief = "The Seers send their sworn to count our backs in the fields. Three of them, laid low, and the overseers will think twice before the next count.",
+		marks = 3, reward = "feud_common", canon = "derived", src = "IX Arrendell; VIII The Elves" },
+}
+
+return { feuds = feuds }
+]=])
 script(folder(folder(lore, "Data"), "flow"), "ModuleScript", "QuestFlow", [=[
 --!strict
 -- Purpose: how the written questlines run in the world: which greeting an NPC uses at each point, scenes that play
@@ -2961,6 +3066,24 @@ C.Rep = {
 	ShowHiddenAt = 1, -- a hidden faction is listed once its points differ from the start by at least this
 }
 
+-- Feuds: faction PvP missions between sworn rivals (Data/factions/Feuds.lua; rules LoreFeuds, credit FeudService).
+-- A mark is a player sworn to an `against` faction, downed by the feud's holder off the Gilded Path.
+C.Feud = {
+	SameVictimMinutes = 30, -- one victim counts once in this window for the same holder (no farming a friend)
+	MarksPerHour = 6, -- most marks one holder can take in an hour (per server; not saved)
+	CooldownMinutes = 45, -- after a feud is finished or dropped, before the next one can be taken
+	MarkStanding = 40, -- each mark also adds this much standing with the feud's faction
+	BriefMax = 300, -- characters: three lines of the Dialogue panel
+	Rewards = { -- on the last mark: gold, and standing with the faction that gave the feud (ripples apply)
+		feud_house = { gold = 220, standing = 450 },
+		feud_common = { gold = 160, standing = 400 },
+		feud_inquisition = { gold = 200, standing = 450 },
+		feud_cult = { gold = 140, standing = 500 },
+		feud_spire = { gold = 240, standing = 420 },
+		feud_auramvale = { gold = 200, standing = 420 },
+	},
+}
+
 -- Rewards. Effects name a key; the sizes live here (never in the quest data).
 --   gold        CraftService purse
 --   items       { { id, count } } through ServerStorage.GiveItem
@@ -3043,6 +3166,13 @@ C.Rewards = {
 }
 
 -- Walk-past barks (client) ----------------------------------------------------------------------------------------
+C.Idle = {
+	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
+	Range = 70, -- studs from the camera: no NPC is posed beyond this
+	Max = 12, -- at most this many NPCs posed at once (the nearest)
+	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
+}
+
 C.Barks = {
 	Range = 11, -- studs: the nearest NPC this close to the local player may speak
 	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
@@ -3058,7 +3188,7 @@ C.Barks = {
 -- Journal (client) ------------------------------------------------------------------------------------------------
 C.Journal = {
 	Letter = "O", -- by its printed letter (UI.keyIs; the owner types on AZERTY). J, K, L, M, P, B, I are taken
-	GamepadKey = nil, -- every pad button is taken (ControlsData); the owner picks one. Until then: the on-screen Journal button
+	GamepadKey = nil, -- every pad button is taken (ControlsData): pads open it from the pause menu (Menu, then Journal)
 	Width = 560,
 	Height = 600,
 }
@@ -3085,6 +3215,7 @@ export type State = {
 	f: { [string]: boolean },
 	r: { [string]: number },
 	sw: { [string]: { f: string, t: number } },
+	pm: { id: string?, n: number, t: number, c: number }, -- the feud (faction PvP mission) held: id, marks, taken, cooldown until
 	nf: number, -- flag count (kept so the cap check is O(1))
 }
 
@@ -3105,7 +3236,7 @@ end
 -- State
 ---------------------------------------------------------------------------------------------------------------------
 function M.newState(): State
-	return { v = M.VERSION, q = {}, f = {}, r = {}, sw = {}, nf = 0 }
+	return { v = M.VERSION, q = {}, f = {}, r = {}, sw = {}, pm = { n = 0, t = 0, c = 0 }, nf = 0 }
 end
 
 -- A saved table (or nil) made safe: unknown quests and stages dropped, numbers clamped, types fixed.
@@ -3142,13 +3273,23 @@ function M.normalize(reg: any, raw: any): State
 			end
 		end
 	end
+	if type(raw.pm) == "table" then
+		local pm = raw.pm
+		local feud = type(pm.id) == "string" and reg.feuds and reg.feuds[pm.id]
+		st.pm = {
+			id = feud and pm.id or nil,
+			n = feud and math.clamp(math.floor(tonumber(pm.n) or 0), 0, feud.marks - 1) or 0,
+			t = tonumber(pm.t) or 0,
+			c = tonumber(pm.c) or 0,
+		}
+	end
 	st.nf = flagCount(st.f)
 	return st
 end
 
 -- What is saved: the state without the derived count.
 function M.pack(st: State): any
-	return { v = st.v, q = st.q, f = st.f, r = st.r, sw = st.sw }
+	return { v = st.v, q = st.q, f = st.f, r = st.r, sw = st.sw, pm = st.pm }
 end
 
 function M.context(reg: any, st: State, raceId: string?): Conditions.Context
@@ -3621,6 +3762,138 @@ end
 
 return M
 ]=])
+script(lore, "ModuleScript", "LoreFeuds", [=[
+--!strict
+-- Purpose: the rules of feuds (faction PvP missions between sworn rivals) as pure functions over one character's lore
+--   state: which feuds a character may take, taking and dropping one, counting a mark, the reward, the journal rows.
+-- Dependencies: LoreCore (standing, tiers), LoreRegistry (hostile pairs). No Roblox services: FeudService wraps it
+--   (who downed whom, positions, per-server caps) and the offline tests run it under plain Luau.
+-- Public API: offered(reg, st) -> { feudId }, take(reg, st, feudId, now) -> (ok, msg), drop(reg, st, now) -> (ok, msg),
+--   counts(reg, st, victimSworn) -> boolean, mark(reg, st, now, raceId, out) -> (done, feud), journal(reg, st, now).
+
+local Core = require(script.Parent:WaitForChild("LoreCore")) :: any
+
+local M = {}
+
+-- The faction a character is sworn to in the feud's bloc is the feud's own faction.
+local function swornTo(reg: any, st: any, faction: string): boolean
+	local f = reg.factions[faction]
+	local s = f and st.sw[f.bloc]
+	return s ~= nil and s.f == faction
+end
+
+-- Feuds this character may hold: those of factions it is sworn to.
+function M.offered(reg: any, st: any): { string }
+	local out = {}
+	for _, id in ipairs(reg.feudOrder) do
+		if swornTo(reg, st, reg.feuds[id].faction) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+function M.take(reg: any, st: any, feudId: string, now: number): (boolean, string)
+	local feud = reg.feuds[feudId]
+	if not feud then
+		return false, "There is no such feud."
+	end
+	local fname = reg.factions[feud.faction].name
+	if not swornTo(reg, st, feud.faction) then
+		return false, "Only those sworn to " .. fname .. " are given its feuds."
+	end
+	if st.pm.id == feudId then
+		return false, "You already carry this feud."
+	end
+	if st.pm.id then
+		return false, "Finish or drop the feud you carry first."
+	end
+	if now < st.pm.c then
+		return false, string.format("%s has no work for you for another %d minutes.", fname, math.ceil((st.pm.c - now) / 60))
+	end
+	st.pm = { id = feudId, n = 0, t = now, c = 0 }
+	return true, "Feud taken: " .. feud.title .. "."
+end
+
+function M.drop(reg: any, st: any, now: number): (boolean, string)
+	local feud = st.pm.id and reg.feuds[st.pm.id]
+	if not feud then
+		return false, "You carry no feud."
+	end
+	st.pm = { n = 0, t = 0, c = now + reg.config.Feud.CooldownMinutes * 60 }
+	return true, "Feud dropped: " .. feud.title .. "."
+end
+
+-- Does a player sworn to these factions ({ [factionId] = true }) count as a mark for this holder's feud?
+-- Never an unsworn player: an empty set never counts.
+function M.counts(reg: any, st: any, victimSworn: { [string]: boolean }): boolean
+	local feud = st.pm.id and reg.feuds[st.pm.id]
+	if not feud or not swornTo(reg, st, feud.faction) then
+		return false
+	end
+	for _, a in ipairs(feud.against) do
+		if victimSworn[a] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Counts one mark (FeudService has checked counts, place and caps). On the last mark: reward, cooldown.
+-- Returns (done, feud). Side effects for the server go into out (gold, rep, toast).
+function M.mark(reg: any, st: any, now: number, raceId: string?, out: { any }): (boolean, any)
+	local feud = st.pm.id and reg.feuds[st.pm.id]
+	if not feud then
+		return false, nil
+	end
+	local cfg = reg.config.Feud
+	st.pm.n += 1
+	Core.addRep(reg, st, feud.faction, cfg.MarkStanding, raceId, out)
+	if st.pm.n < feud.marks then
+		table.insert(out, { kind = "toast", text = string.format("%s: mark %d of %d.", feud.title, st.pm.n, feud.marks) })
+		return false, feud
+	end
+	local r = cfg.Rewards[feud.reward]
+	st.pm = { n = 0, t = 0, c = now + cfg.CooldownMinutes * 60 }
+	if r.gold and r.gold > 0 then
+		table.insert(out, { kind = "gold", amount = r.gold })
+	end
+	if r.standing and r.standing ~= 0 then
+		Core.addRep(reg, st, feud.faction, r.standing, raceId, out)
+	end
+	table.insert(out, { kind = "toast", text = "Feud settled: " .. feud.title .. "." })
+	return true, feud
+end
+
+-- Journal rows: the feud carried (with progress) and the ones on offer, with names already resolved.
+function M.journal(reg: any, st: any, now: number): any
+	local rows = {}
+	local function names(list: { string }): string
+		local out = {}
+		for _, id in ipairs(list) do
+			table.insert(out, reg.factions[id].name)
+		end
+		return table.concat(out, ", ")
+	end
+	local wait = math.max(0, st.pm.c - now)
+	local list = M.offered(reg, st)
+	-- a feud carried from an oath since broken stays listed, so it can be dropped
+	if st.pm.id and not table.find(list, st.pm.id) then
+		table.insert(list, 1, st.pm.id)
+	end
+	for _, id in ipairs(list) do
+		local f = reg.feuds[id]
+		table.insert(rows, {
+			id = id, title = f.title, brief = f.brief, giver = reg.factions[f.faction].name, against = names(f.against),
+			marks = f.marks, n = st.pm.id == id and st.pm.n or 0, active = st.pm.id == id,
+			canTake = st.pm.id == nil and wait == 0, waitMinutes = math.ceil(wait / 60),
+		})
+	end
+	return rows
+end
+
+return M
+]=])
 script(lore, "ModuleScript", "LoreItems", [=[
 --!strict
 -- Purpose: quest items the questlines hand out (keys, chits, the road fund chest), in ItemData's item shape.
@@ -3662,7 +3935,7 @@ return {
 script(lore, "ModuleScript", "LoreRegistry", [=[
 --!strict
 -- Purpose: loads every lore data module once and indexes it (questlines, stage order, NPCs, world spawns, objects,
---   scenes, foes, rules, factions, barks) and checks the data for broken references.
+--   scenes, foes, rules, factions, feuds, barks) and checks the data for broken references.
 -- Dependencies: the data modules in ReplicatedStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig, LoreItems).
 -- Public API: LoreRegistry.get() -> registry (loads on first call); LoreRegistry.build(data) -> registry (pure, for
 --   tests); registry fields below; LoreRegistry.validate(reg, itemExists?) -> { string } problems.
@@ -3693,6 +3966,8 @@ export type Registry = {
 	blocOrder: { string },
 	tiers: { [string]: { string } },
 	relations: { any },
+	feuds: { [string]: any },
+	feudOrder: { string },
 	barks: { [string]: { any } },
 	items: { [string]: any },
 	peoples: { [string]: string },
@@ -3713,6 +3988,7 @@ function M.build(data: any): Registry
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
+		feuds = {}, feudOrder = {},
 		barks = (data.barks and data.barks.places) or {},
 		items = data.items or {},
 		peoples = data.world.peoples or {},
@@ -3752,7 +4028,7 @@ function M.build(data: any): Registry
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
 			outfit = s.outfit, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
-			faction = s.faction, face = s.face, greeting = def and def.greeting,
+			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
 		reg.spawns[s.id] = resolved
@@ -3776,7 +4052,24 @@ function M.build(data: any): Registry
 		reg.factions[f.id] = f
 		table.insert(reg.factionOrder, f.id)
 	end
+	for _, f in ipairs((data.feuds and data.feuds.feuds) or {}) do
+		reg.feuds[f.id] = f
+		table.insert(reg.feudOrder, f.id)
+	end
 	return reg
+end
+
+-- True when two plain faction ids stand as rivals or enemies in the relations (either order, blocs expanded).
+function M.hostilePair(reg: Registry, a: string, b: string): boolean
+	for _, rel in ipairs(reg.relations) do
+		if rel.kind == "rival" or rel.kind == "enemy" then
+			local xs, ys = M.factionsOf(reg, rel.a), M.factionsOf(reg, rel.b)
+			if (table.find(xs, a) and table.find(ys, b)) or (table.find(xs, b) and table.find(ys, a)) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- The node a dialogue id names in a quest, or nil.
@@ -4045,6 +4338,31 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			end
 		end
 	end
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		if not reg.factions[f.faction] then
+			bad("feud %s: faction %s unknown", id, tostring(f.faction))
+		end
+		if type(f.against) ~= "table" or #f.against == 0 then
+			bad("feud %s: no against list", id)
+		end
+		for _, a in ipairs(f.against or {}) do
+			if not reg.factions[a] then
+				bad("feud %s: against faction %s unknown", id, tostring(a))
+			elseif reg.factions[f.faction] and not M.hostilePair(reg, f.faction, a) then
+				bad("feud %s: %s and %s are not rivals or enemies", id, f.faction, a)
+			end
+		end
+		if not (cfg.Feud and cfg.Feud.Rewards[f.reward]) then
+			bad("feud %s: reward %s not in LoreConfig.Feud.Rewards", id, tostring(f.reward))
+		end
+		if type(f.marks) ~= "number" or f.marks < 1 then
+			bad("feud %s: marks must be a whole number of at least 1", id)
+		end
+		if #f.brief > cfg.Feud.BriefMax then
+			bad("feud %s: brief is %d characters (Dialogue panel: at most %d)", id, #f.brief, cfg.Feud.BriefMax)
+		end
+	end
 	for _, s in ipairs(cfg.Quest.Start) do
 		if not (reg.order[s.quest] and reg.order[s.quest][s.stage]) then
 			bad("Quest.Start: %s/%s unknown", s.quest, s.stage)
@@ -4092,6 +4410,7 @@ function M.get(): Registry
 		items = req(root:WaitForChild("LoreItems")),
 		flow = req(dataFolder:WaitForChild("flow"):WaitForChild("QuestFlow")),
 		factions = req(dataFolder:WaitForChild("factions"):WaitForChild("Factions")),
+		feuds = req(dataFolder:WaitForChild("factions"):WaitForChild("Feuds")),
 		barks = req(dataFolder:WaitForChild("ambient"):WaitForChild("Barks")),
 	})
 	cached = reg
@@ -4099,6 +4418,56 @@ function M.get(): Registry
 end
 
 return M
+]=])
+script(lore, "ModuleScript", "NpcHair", [=[
+--!strict
+-- Purpose: hair for lore NPCs and townsfolk: rigid catalogue hair accessories by style, and the pools a spawn
+--   draws from when it names no style. Players keep their own avatar's hair; NPCs had none before Dec 17.
+-- Dependencies: none (pure data). NpcService.buildRig passes the chosen entry to RaceBodies.describe and builds
+--   again without hair when an asset will not load (the style is then skipped for the rest of the server).
+-- Public API: returns { styles = { [style] = { id, name } }, pools = { [race | "default"] = { style } }, none = { [race] = true } }.
+--
+-- A spawn picks with look.hair = "<style>" or look.hair = false (bald); otherwise a style is drawn from its
+-- people's pool by a hash of the spawn id, so the same NPC always wears the same hair. look.hideHair (a helm or
+-- a hood) still hides it through ArmorVisuals. The ids are public Roblox catalogue hair, checked in Studio at the
+-- install turn; a dead id only costs that one style.
+
+export type Style = { id: number, name: string }
+
+local styles: { [string]: Style } = {
+	short_brown = { id = 62234425, name = "Brown Hair" },
+	swept_brown = { id = 62743701, name = "Stylish Brown Hair" },
+	shaggy_brown = { id = 188003563, name = "Brown Hair Dude" },
+	tail_black = { id = 376527350, name = "Black Ponytail" },
+	tail_black_low = { id = 80274239, name = "Ponytail Black" },
+	tail_honey = { id = 62745990, name = "Honey Blonde Ponytail" },
+	tail_brunette = { id = 2042026822, name = "Brunette Action Ponytail" },
+	bob_blonde = { id = 46302558, name = "Blonde Bob" },
+	bob_black = { id = 83013245, name = "Bob Black" },
+	flattop_blonde = { id = 23636507, name = "Blonde Flattop" },
+	bun_black = { id = 80922251, name = "Messy Bun Black" },
+	bun_blonde = { id = 77800073, name = "Messy Bun Blonde" },
+	bun_amber = { id = 25308317, name = "Messy Amber Bun" },
+}
+
+-- Pools per people. Dwarves and orcs keep it short or tied back (forge and war); elves wear it long and tied.
+local pools: { [string]: { string } } = {
+	default = {
+		"short_brown", "swept_brown", "shaggy_brown", "tail_black", "tail_black_low", "tail_honey",
+		"bob_blonde", "bob_black", "bun_black", "bun_blonde", "bun_amber", "tail_brunette",
+	},
+	Dwarf = { "short_brown", "flattop_blonde", "bun_amber", "tail_black_low" },
+	Orc = { "tail_black", "tail_black_low", "shaggy_brown", "bun_black" },
+	HighElf = { "tail_honey", "tail_brunette", "bun_blonde", "bob_blonde" },
+	WoodElf = { "tail_brunette", "bun_amber", "shaggy_brown", "tail_honey" },
+	Aesir = { "tail_honey", "flattop_blonde", "bun_blonde", "swept_brown" },
+	Vanir = { "tail_honey", "bun_blonde", "swept_brown" },
+}
+
+-- Peoples drawn without hair unless a spawn names a style.
+local none: { [string]: boolean } = {}
+
+return { styles = styles, pools = pools, none = none }
 ]=])
 script(lore, "ModuleScript", "NpcOutfits", [=[
 --!strict
@@ -4197,6 +4566,7 @@ export type Spawn = {
 	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
 	faction: string?,       -- Factions id, shown in the journal
 	face: number?,          -- yaw in degrees
+	post: boolean?,         -- false: never stood at an NpcPost (a quest room, not the map's marker)
 }
 
 -- RaceData ids for lore peoples
@@ -4265,7 +4635,8 @@ local spawns: { Spawn } = {
 	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
 	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
 	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm" },
-	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm",
+	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
+	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
 	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum" },
@@ -4383,7 +4754,7 @@ local objects: { Object } = {
 
 return { places = places, spawns = spawns, extras = extras, objects = objects, peoples = peoples }
 ]=])
-note("wrote ReplicatedStorage.Lore (19 modules)")
+note("wrote ReplicatedStorage.Lore (22 modules)")
 script(SSS, "ModuleScript", "DialogueService", [=[
 --!strict
 -- Purpose: conversations on the server: which node a player sees, which replies they may pick, what each pick does.
@@ -4644,10 +5015,213 @@ end
 return D
 ]=])
 note("wrote ServerScriptService.DialogueService")
+script(SSS, "ModuleScript", "FeudService", [=[
+--!strict
+-- Purpose: feuds (faction PvP missions between sworn rivals) on the server: takes and drops feuds for the journal,
+--   and counts a mark when a feud's holder downs a player sworn to one of its rival factions, off the Gilded Path.
+-- Dependencies: QuestService (state, mutate, push, remote), LoreFeuds (rules), LoreConfig.Feud; CombatServer fires
+--   ServerStorage.CombatDefeat (victimChar, attackerChar) when a fighter is downed (installer patch [ElysiumLore]).
+-- Public API: start(), take(player, feudId) -> (ok, msg), drop(player) -> (ok, msg), credit(holder, victim) -> (ok, msg),
+--   admin(player, args) (F2 Lore tab). LoreRemote client -> server: "Feud" feudId | "DropFeud".
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local CollectionService = game:GetService("CollectionService")
+
+local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Feuds = require(Lore:WaitForChild("LoreFeuds")) :: any
+local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
+
+local F = {}
+local CFG = Config.Feud
+local TCFG = Config.Talk
+
+local seenVictim: { [Player]: { [number]: number } } = {} -- holder -> victim UserId -> os.clock() of the last mark
+local markTimes: { [Player]: { number } } = {} -- holder -> os.clock() of marks in the last hour (capped by MarksPerHour)
+local lastRequest: { [Player]: number } = {}
+
+-- Same test as CombatServer's inNoPvP: inside any part tagged NoPvP (the Gilded Path).
+local function inNoPvP(pos: Vector3): boolean
+	for _, part in ipairs(CollectionService:GetTagged("NoPvP")) do
+		if part:IsA("BasePart") then
+			local p = part.CFrame:PointToObjectSpace(pos)
+			local h = part.Size / 2
+			if math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function swornSet(player: Player): { [string]: boolean }
+	local out = {}
+	local st = Quests.state(player)
+	for _, s in pairs(st and st.sw or {}) do
+		out[s.f] = true
+	end
+	return out
+end
+
+local function tell(player: Player, text: string, ok: boolean?)
+	Quests.remote():FireClient(player, "Notice", { kind = "text", text = text, ok = ok })
+end
+
+function F.take(player: Player, feudId: string): (boolean, string)
+	local ok, msg = false, "Play a character first."
+	Quests.mutate(player, function(st)
+		ok, msg = Feuds.take(Quests.registry(), st, feudId, os.time())
+	end)
+	Quests.push(player)
+	return ok, msg
+end
+
+function F.drop(player: Player): (boolean, string)
+	local ok, msg = false, "Play a character first."
+	Quests.mutate(player, function(st)
+		ok, msg = Feuds.drop(Quests.registry(), st, os.time())
+	end)
+	Quests.push(player)
+	return ok, msg
+end
+
+-- Counts a mark for holder after every server check. Returns (counted, why).
+function F.credit(holder: Player, victim: Player): (boolean, string)
+	if holder == victim then
+		return false, "self"
+	end
+	local reg = Quests.registry()
+	local st = Quests.state(holder)
+	if not (st and Quests.state(victim)) then
+		return false, "no character"
+	end
+	if not Feuds.counts(reg, st, swornSet(victim)) then
+		return false, "not a sworn rival of the feud"
+	end
+	local a, b = rootOf(holder), rootOf(victim)
+	if not (a and b) or inNoPvP(a.Position) or inNoPvP(b.Position) then
+		return false, "on the Gilded Path"
+	end
+	local now = os.clock()
+	local seen = seenVictim[holder] or {}
+	seenVictim[holder] = seen
+	if now - (seen[victim.UserId] or -1e9) < CFG.SameVictimMinutes * 60 then
+		return false, "same victim too soon"
+	end
+	local times = markTimes[holder] or {}
+	markTimes[holder] = times
+	while times[1] and now - times[1] > 3600 do
+		table.remove(times, 1)
+	end
+	if #times >= CFG.MarksPerHour then
+		return false, "hourly cap"
+	end
+	seen[victim.UserId] = now
+	table.insert(times, now)
+	local feud
+	Quests.mutate(holder, function(s, out, race)
+		local _, f = Feuds.mark(reg, s, os.time(), race, out)
+		feud = f
+	end)
+	if feud then
+		tell(victim, string.format("%s marked you for %s.", holder.DisplayName, reg.factions[feud.faction].name))
+	end
+	return true, "counted"
+end
+
+-- F2 Lore tab: take, drop, or add a mark without a victim (testing the reward path).
+function F.admin(player: Player, args: any): any
+	local how = tostring(args.how)
+	if how == "take" then
+		local ok, msg = F.take(player, tostring(args.id))
+		return { ok = ok, msg = msg }
+	elseif how == "drop" then
+		local ok, msg = F.drop(player)
+		return { ok = ok, msg = msg }
+	elseif how == "mark" then
+		local st = Quests.state(player)
+		if not (st and st.pm.id) then
+			return { ok = false, msg = "Take a feud first (Swear to its faction, then Take)." }
+		end
+		local reg = Quests.registry()
+		Quests.mutate(player, function(s, out, race)
+			Feuds.mark(reg, s, os.time(), race, out)
+		end)
+		return { ok = true, msg = "Mark added." }
+	elseif how == "cooldown" then
+		Quests.mutate(player, function(s)
+			s.pm.c = 0
+		end)
+		Quests.push(player)
+		return { ok = true, msg = "Feud cooldown cleared." }
+	end
+	return { ok = false, msg = "Unknown feud tool." }
+end
+
+local function onDefeat(victimChar: any, attackerChar: any)
+	if typeof(victimChar) ~= "Instance" or typeof(attackerChar) ~= "Instance" then
+		return
+	end
+	local victim = Players:GetPlayerFromCharacter(victimChar)
+	local holder = Players:GetPlayerFromCharacter(attackerChar)
+	-- creatures, dummies and NPC fighters never count: both sides must be players
+	if victim and holder then
+		F.credit(holder, victim)
+	end
+end
+
+local function onRemote(player: Player, action: any, a: any)
+	if action ~= "Feud" and action ~= "DropFeud" then
+		return
+	end
+	local now = os.clock()
+	if now - (lastRequest[player] or 0) < TCFG.RequestGap then
+		return
+	end
+	lastRequest[player] = now
+	local ok, msg
+	if action == "Feud" and type(a) == "string" and #a <= 64 then
+		ok, msg = F.take(player, a)
+	elseif action == "DropFeud" then
+		ok, msg = F.drop(player)
+	else
+		return
+	end
+	tell(player, msg, ok)
+end
+
+function F.start()
+	local ev = ServerStorage:FindFirstChild("CombatDefeat") :: BindableEvent?
+	if not ev then
+		local made = Instance.new("BindableEvent")
+		made.Name = "CombatDefeat"
+		made.Parent = ServerStorage
+		ev = made
+	end
+	(ev :: BindableEvent).Event:Connect(onDefeat)
+	Quests.remote().OnServerEvent:Connect(onRemote)
+	Players.PlayerRemoving:Connect(function(p)
+		seenVictim[p] = nil
+		markTimes[p] = nil
+		lastRequest[p] = nil
+	end)
+end
+
+return F
+]=])
+note("wrote ServerScriptService.FeudService")
 script(SSS, "ModuleScript", "LoreServer", [=[
 --!strict
 -- Purpose: starts the lore services in a fixed order once GameServer has handed QuestService its profile functions.
--- Dependencies: QuestService, ReputationService, DialogueService, NpcService (all ServerScriptService ModuleScripts).
+-- Dependencies: QuestService, ReputationService, DialogueService, NpcService, FeudService (ServerScriptService ModuleScripts).
 -- Public API: start(api): api = { current, notify, give, take } from GameServer (patch marker [ElysiumLore]).
 
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -4665,9 +5239,11 @@ function M.start(api: any)
 	require(ServerScriptService:WaitForChild("ReputationService"))
 	local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
 	local Npcs = require(ServerScriptService:WaitForChild("NpcService")) :: any
+	local Feuds = require(ServerScriptService:WaitForChild("FeudService")) :: any
 	Quests.start()
 	Dialogue.start()
 	Npcs.start()
+	Feuds.start()
 end
 
 return M
@@ -4699,6 +5275,7 @@ local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: 
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
+local Hair = require(Lore:WaitForChild("NpcHair")) :: any
 
 local N = {}
 local CFG = Config.Npc
@@ -4765,10 +5342,43 @@ function N.placePosition(placeId: string): Vector3?
 	return nil
 end
 
+-- A post stands an NPC on the bottom face of its part, facing the part's front. NpcId may be the spawn id ("smith")
+-- or one word of the NPC's name ("brannock"), any case: the map names people, the data names roles.
+local function addPost(part: Instance)
+	local id = part:GetAttribute("NpcId")
+	if type(id) == "string" and part:IsA("BasePart") then
+		posts[string.lower(id)] = part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)
+	end
+end
+
+local function readPosts()
+	for _, part in ipairs(CollectionService:GetTagged(CFG.PostTag)) do
+		addPost(part)
+	end
+end
+
+local function postFor(id: string): CFrame?
+	local s = reg and reg.spawns[id]
+	if s and s.post == false then
+		return nil
+	end
+	local direct = posts[string.lower(id)]
+	if direct then
+		return direct
+	end
+	for word in string.gmatch(string.lower(s and s.name or ""), "%a+") do
+		if posts[word] then
+			return posts[word]
+		end
+	end
+	return nil
+end
+
 -- The CFrame an entry stands at: its NpcPost if the map has one, else place + offset on the ground.
 local function standAt(id: string, placeId: string, offset: { number }, yaw: number?): CFrame?
-	if posts[id] then
-		return posts[id]
+	local post = postFor(id)
+	if post then
+		return post
 	end
 	local base = N.placePosition(placeId)
 	if not base then
@@ -4778,14 +5388,6 @@ local function standAt(id: string, placeId: string, offset: { number }, yaw: num
 	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
 
-local function readPosts()
-	for _, part in ipairs(CollectionService:GetTagged(CFG.PostTag)) do
-		local id = part:GetAttribute("NpcId")
-		if type(id) == "string" and part:IsA("BasePart") then
-			posts[id] = part.CFrame
-		end
-	end
-end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Building a dressed rig
@@ -4826,13 +5428,44 @@ local function quiet(hum: Humanoid)
 	end)
 end
 
--- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
-	if not (look and look.face) then
-		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
+-- Hair styles whose asset failed to load this server: never tried again.
+local deadHair: { [string]: boolean } = {}
+
+-- The hair style an NPC wears (NpcHair): its own look.hair, else one from its people's pool by its id; nil = bald.
+local function hairStyleFor(id: string, race: string, look: any): string?
+	local named = look and look.hair
+	if named == false then
+		return nil
 	end
-	local desc = RaceBodies.describe(race, clean, {})
+	if type(named) == "string" then
+		return (Hair.styles[named] and not deadHair[named]) and named or nil
+	end
+	if Hair.none[race] then
+		return nil
+	end
+	local pool = Hair.pools[race] or Hair.pools.default
+	local live = {}
+	for _, style in ipairs(pool) do
+		if Hair.styles[style] and not deadHair[style] then
+			table.insert(live, style)
+		end
+	end
+	if #live == 0 then
+		return nil
+	end
+	return live[hashOf(id .. ":hair") % #live + 1]
+end
+
+local function hasHair(rig: Model): boolean
+	for _, c in ipairs(rig:GetChildren()) do
+		if c:IsA("Accessory") and c.AccessoryType == Enum.AccessoryType.Hair then
+			return true
+		end
+	end
+	return false
+end
+
+local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 	end)
@@ -4841,9 +5474,35 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		end)
 	end
-	if not ok or not rig then
+	return ok and rig ~= nil, rig
+end
+
+-- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
+local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
+	local clean = RaceBodies.cleanLook(race, look or {}, true)
+	if not (look and look.face) then
+		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
+	end
+	local style = hairStyleFor(id, race, look)
+	local hair = style and { { AssetId = Hair.styles[style].id, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false } } or {}
+	local ok, rig = rigFrom(RaceBodies.describe(race, clean, hair))
+	if not ok and style then
+		-- a hair asset that will not load must not cost the NPC: build bald and drop the style
+		deadHair[style] = true
+		warn(("NpcService: hair %s (%d) failed on %s; built without hair"):format(style, Hair.styles[style].id, id))
+		ok, rig = rigFrom(RaceBodies.describe(race, clean, {}))
+	end
+	if not ok then
 		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
 		return nil
+	end
+	if style and not hasHair(rig) then
+		-- the description loaded but the hair did not (a removed asset): skip the style from now on
+		deadHair[style] = true
+		warn(("NpcService: hair %s (%d) did not load on %s"):format(style, Hair.styles[style].id, id))
+	end
+	if style then
+		rig:SetAttribute("NpcHair", style)
 	end
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then
@@ -5320,7 +5979,12 @@ local function catalog(): any
 		local o = reg.objects[id]
 		table.insert(npcs, { id = id, name = o.name, desc = "Quest object · " .. o.prompt .. " · " .. o.quest })
 	end
-	return { quests = quests, factions = factions, foes = foes, npcs = npcs }
+	local feuds = {}
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		table.insert(feuds, { id = id, title = f.title, faction = reg.factions[f.faction].name, marks = f.marks })
+	end
+	return { quests = quests, factions = factions, foes = foes, npcs = npcs, feuds = feuds }
 end
 
 local function admin(op: string, player: Player, args: any): any
@@ -5363,9 +6027,12 @@ local function admin(op: string, player: Player, args: any): any
 			ok, msg = Core.swear(reg, st, tostring(args.faction), race, os.time() + 10 ^ 7, out) -- admin: no cooldown
 		end)
 		return { ok = ok, msg = msg }
+	elseif op == "feud" then
+		local Feuds = require(ServerScriptService:WaitForChild("FeudService")) :: any
+		return Feuds.admin(player, args)
 	elseif op == "resetAll" then
 		Quests.mutate(player, function(st)
-			st.q, st.f, st.r, st.sw, st.nf = {}, {}, {}, {}, 0
+			st.q, st.f, st.r, st.sw, st.pm, st.nf = {}, {}, {}, {}, { n = 0, t = 0, c = 0 }, 0
 		end)
 		Quests.push(player)
 		return { ok = true, msg = "Your character's quests, flags and standing are cleared. Respawn to meet the Carriage again." }
@@ -5385,12 +6052,7 @@ function N.start()
 		folder.Parent = workspace
 	end
 	readPosts()
-	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(function(part)
-		local id = part:GetAttribute("NpcId")
-		if type(id) == "string" and part:IsA("BasePart") then
-			posts[id] = part.CFrame
-		end
-	end)
+	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(addPost)
 	Quests.extraHidden(hiddenByFights)
 
 	local hook = ServerStorage:FindFirstChild("LoreAdmin") :: BindableFunction?
@@ -5436,6 +6098,7 @@ local Lore = ReplicatedStorage:WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Registry = require(Lore:WaitForChild("LoreRegistry")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Feuds = require(Lore:WaitForChild("LoreFeuds")) :: any
 
 local Q = {}
 Q.CFG = Config.Quest
@@ -5505,8 +6168,10 @@ function Q.payload(player: Player): any
 			table.insert(hidden, id)
 		end
 	end
+	local journal = Core.journal(reg, st, race)
+	journal.feuds = Feuds.journal(reg, st, os.time())
 	return {
-		journal = Core.journal(reg, st, race),
+		journal = journal,
 		hidden = hidden,
 		q = st.q, -- stages and flags: the client checks bark conditions with them
 		f = st.f,
@@ -5810,7 +6475,7 @@ script(game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts"), "L
 --   (quests and standing), notices, talk prompts, NPC nameplates, walk-past barks, and hiding NPCs and objects that
 --   are not part of this player's story yet. It only shows; the server decides everything (LoreRemote).
 -- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore (LoreConfig, LoreConditions, Barks
---   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather).
+--   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
 -- Public API: none (StarterPlayerScripts LocalScript). Test hook: _G.LoreUI = { journal = fn(open) }.
 
 local Players = game:GetService("Players")
@@ -6037,7 +6702,7 @@ local function page(name)
 	pages[name] = p
 	return p
 end
-local questsPage, standingPage = page("Quests"), page("Standing")
+local questsPage, standingPage, feudsPage = page("Quests"), page("Standing"), page("Feuds")
 local tabButtons = {}
 local function showPage(name)
 	for n, p in pairs(pages) do p.Visible = n == name end
@@ -6046,7 +6711,7 @@ local function showPage(name)
 		b.Label.TextColor3 = n == name and C.OnWine or C.InkSoft
 	end
 end
-for i, name in ipairs({ "Quests", "Standing" }) do
+for i, name in ipairs({ "Quests", "Standing", "Feuds" }) do
 	local b = UI.button(name, function() showPage(name) end, { LayoutOrder = i, Size = UDim2.fromOffset(120, 28), Parent = tabRow })
 	tabButtons[name] = b
 end
@@ -6115,6 +6780,35 @@ local function fillStanding(j)
 	end
 end
 
+-- Feuds: faction PvP missions of the factions this character is sworn to (the server checks every mark)
+local function fillFeuds(j)
+	clear(feudsPage)
+	local list = j.feuds or {}
+	if #list == 0 then
+		UI.text("Lede", "No feuds. Swear an oath to a faction (Standing) and its quarrels become yours.", { TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+		return
+	end
+	UI.text("Small", "A mark is a player sworn to a rival faction, brought down by you. Never on the Gilded Path, never an unsworn traveller.",
+		{ LayoutOrder = 0, TextColor3 = C.InkFaint, TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+	for i, f in ipairs(list) do
+		local card = UI.panel({ LayoutOrder = i, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage }, { raised = true })
+		UI.padding(card, 12, 14)
+		UI.list(card, 2)
+		UI.text("Eyebrow", f.giver .. "  ·  against " .. f.against, { LayoutOrder = 1, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), TextColor3 = f.active and C.Gold or C.InkSoft, Parent = card })
+		UI.text("CardTitle", f.title, { LayoutOrder = 2, Parent = card })
+		UI.text("Small", f.brief, { LayoutOrder = 3, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), Parent = card })
+		local status = f.active and string.format("Marks %d of %d", f.n, f.marks)
+			or (f.waitMinutes > 0 and string.format("%d marks  ·  no work for %d minutes", f.marks, f.waitMinutes) or string.format("%d marks", f.marks))
+		local foot = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 32), Parent = card })
+		UI.text("HudValue", status, { Size = UDim2.new(1, -110, 1, 0), Parent = foot })
+		if f.active then
+			UI.button("Drop", function() remote:FireServer("DropFeud") end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		elseif f.canTake then
+			UI.button("Take", function() remote:FireServer("Feud", f.id) end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		end
+	end
+end
+
 local journalOpen = false
 local function setJournal(on)
 	journalOpen = on
@@ -6131,7 +6825,8 @@ local function setJournal(on)
 	if on and state then
 		fillQuests(state.journal)
 		fillStanding(state.journal)
-		if not (pages.Quests.Visible or pages.Standing.Visible) then showPage("Quests") end
+		fillFeuds(state.journal)
+		if not (pages.Quests.Visible or pages.Standing.Visible or pages.Feuds.Visible) then showPage("Quests") end
 		if UI.isGamepad() then UI.select(tabButtons.Quests) end
 	end
 end
@@ -6350,6 +7045,91 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Idles: the nearest NPCs breathe, shift their weight and look about (the same movement layer that players stand in;
+-- CombatClient only poses fighters and players, so lore NPCs were statues). Pose is local to this client.
+---------------------------------------------------------------------------------------------------------------------
+local IC = Config.Idle
+local okLoco, LOCO = pcall(function() return require(ReplicatedStorage:WaitForChild("Locomotion", 10)) end)
+local okAnim, ANIM = pcall(function() return require(ReplicatedStorage:WaitForChild("WeaponAnims", 10)) end)
+local idleOn = okLoco and okAnim and LOCO ~= nil and ANIM ~= nil
+local idleRigs = {} -- [model] = { joints, loco, root, opts } for the posed set only
+local idleRefresh = 0
+
+local function stopIdle(m)
+	local r = idleRigs[m]
+	if not r then return end
+	idleRigs[m] = nil
+	for _, joint in pairs(r.joints) do
+		if joint.Parent then joint.Transform = CFrame.identity end
+	end
+end
+
+local function startIdle(m, root)
+	local r = { joints = {}, loco = LOCO.new(), root = root, opts = { armed = "none" } }
+	for key, j in pairs(ANIM.Joints) do
+		local part = m:FindFirstChild(j[1])
+		local joint = part and part:FindFirstChild(j[2])
+		if joint and joint:IsA("Motor6D") then r.joints[key] = joint end
+	end
+	-- each NPC starts at its own point of the breathing and look cycles, so a crowd never moves in step
+	r.loco.time = (#(m:GetAttribute("SpawnId") or m.Name) * 7.31 + root.Position.X * 0.37) % 60
+	idleRigs[m] = r
+end
+
+local function refreshIdle()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye = cam.CFrame.Position
+	local near = {}
+	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
+		local root = m:FindFirstChild("HumanoidRootPart")
+		-- fighters (a Weapon attribute) belong to CombatClient
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and m:GetAttribute("Weapon") == nil then
+			local d = (root.Position - eye).Magnitude
+			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
+		end
+	end
+	table.sort(near, function(a, b) return a.d < b.d end)
+	local keep = {}
+	for i = 1, math.min(#near, IC.Max) do
+		local e = near[i]
+		keep[e.m] = true
+		if not idleRigs[e.m] then startIdle(e.m, e.root) end
+	end
+	for m in pairs(idleRigs) do
+		if not keep[m] then stopIdle(m) end
+	end
+end
+
+if idleOn then
+	CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) idleRigs[m] = nil end)
+	RunService.Heartbeat:Connect(function(dt)
+		idleRefresh += dt
+		if idleRefresh >= IC.RefreshSeconds then
+			idleRefresh = 0
+			refreshIdle()
+		end
+	end)
+	RunService.PreSimulation:Connect(function(dt)
+		for m, r in pairs(idleRigs) do
+			if not r.root.Parent then
+				idleRigs[m] = nil
+				continue
+			end
+			local pose, drop = LOCO.update(r.loco, dt, r.root, true, r.opts)
+			for key, joint in pairs(r.joints) do
+				local a = pose[key]
+				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity
+				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
+				joint.Transform = cf
+			end
+		end
+	end)
+else
+	warn("LoreClient: Locomotion or WeaponAnims missing; NPCs stand without idles")
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Input
 ---------------------------------------------------------------------------------------------------------------------
 local NUMBER_KEYS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
@@ -6383,6 +7163,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setJournal(not journalOpen)
 		return
 	end
+	-- B closes the journal on a pad (it is opened from the pause menu: Menu, then Journal)
+	if journalOpen and input.KeyCode == Enum.KeyCode.ButtonB then
+		setJournal(false)
+		return
+	end
 	if processed then return end
 	if journalOpen and input.KeyCode == Enum.KeyCode.Escape then
 		setJournal(false)
@@ -6409,6 +7194,7 @@ remote.OnClientEvent:Connect(function(kind, data)
 		if journalOpen then
 			fillQuests(data.journal)
 			fillStanding(data.journal)
+			fillFeuds(data.journal)
 		end
 	end
 end)
@@ -6418,9 +7204,15 @@ note("wrote StarterPlayerScripts.LoreClient")
 local PATCHES = {
 	{ where = [=[
 ServerScriptService.GameServer]=], anchor = [=[
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw } or c.lore, -- [ElysiumLore]
+]=], mode = "swap", text = [=[
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+]=] },
+	{ where = [=[
+ServerScriptService.GameServer]=], anchor = [=[
 				styles = c.styles, -- [ElysiumFight]
 ]=], mode = "after", text = [=[
-				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw } or c.lore, -- [ElysiumLore]
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
 ]=] },
 	{ where = [=[
 ServerScriptService.GameServer]=], anchor = [=[
@@ -6477,9 +7269,29 @@ material = 7, currency = 8 },]=], mode = "replace", text = [=[
 material = 7, currency = 8, quest = 9 }, -- [ElysiumLore] quest]=] },
 	{ where = [=[
 ReplicatedStorage.ControlsData]=], anchor = [=[
+		{ text = "Journal: quests and standing", kb = { "=O" } }, -- [ElysiumLore]
+]=], mode = "swap", text = [=[
+		{ text = "Journal: quests and standing", kb = { "=O" }, pad = { "Menu, then Journal" } }, -- [ElysiumLore]
+]=] },
+	{ where = [=[
+ReplicatedStorage.ControlsData]=], anchor = [=[
 		{ text = "Skills", kb = { "=J" } },
 ]=], mode = "after", text = [=[
-		{ text = "Journal: quests and standing", kb = { "=O" } }, -- [ElysiumLore]
+		{ text = "Journal: quests and standing", kb = { "=O" }, pad = { "Menu, then Journal" } }, -- [ElysiumLore]
+]=] },
+	{ where = [=[
+StarterPlayer.StarterPlayerScripts.MenuClient]=], anchor = [=[
+		entries = { { "Resume", "resume" }, { "Characters", "tomenu" }, { "Controls", "Controls" }, { "Settings", "Settings" } }
+]=], mode = "replace", text = [=[
+		entries = { { "Resume", "resume" }, { "Journal", "journal" }, { "Characters", "tomenu" }, { "Controls", "Controls" }, { "Settings", "Settings" } } -- [ElysiumLore] Journal
+]=] },
+	{ where = [=[
+StarterPlayer.StarterPlayerScripts.MenuClient]=], anchor = [=[
+			elseif e[2] == "tomenu" then
+]=], mode = "before", text = [=[
+			elseif e[2] == "journal" then -- [ElysiumLore] the journal opens once the menu has closed
+				closeMenu()
+				if _G.LoreUI then task.delay(0.2, _G.LoreUI.journal, true) end
 ]=] },
 	{ where = [=[
 ServerScriptService.AdminServer]=], anchor = [=[
@@ -6539,9 +7351,6 @@ end
 ]=] },
 	{ where = [=[
 StarterPlayer.StarterPlayerScripts.AdminClient]=], anchor = [=[
-	showTab("Items")
-	built = true
-]=], mode = "before", text = [=[
 	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
 	if cat.lore then
 		local lt = addTab("Lore", 9)
@@ -6573,6 +7382,99 @@ StarterPlayer.StarterPlayerScripts.AdminClient]=], anchor = [=[
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+]=], mode = "swap", text = [=[
+	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
+]=] },
+	{ where = [=[
+StarterPlayer.StarterPlayerScripts.AdminClient]=], anchor = [=[
+	showTab("Items")
+	built = true
+]=], mode = "before", text = [=[
+	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
+]=] },
+	{ where = [=[
+ServerScriptService.CombatServer]=], anchor = [=[
+			elseif target.state ~= "downed" then
+				down(target)
+]=], mode = "after", text = [=[
+				local defeat = attacker and ServerStorage:FindFirstChild("CombatDefeat") -- [ElysiumLore] feuds
+				if defeat then defeat:Fire(target.char, attacker.char) end
 ]=] },
 }
 
@@ -6594,7 +7496,9 @@ for i, p in ipairs(PATCHES) do
 		note(("%s patch %d already in"):format(p.where, i))
 	else
 		local a, b = string.find(sc.Source, anchor, 1, true)
-		if not a then
+		if not a and p.mode == "swap" then
+			note(("%s patch %d not needed"):format(p.where, i))
+		elseif not a then
 			note(("ANCHOR NOT FOUND in %s, patch %d skipped: fix by hand (see build_install_lore.py)"):format(p.where, i))
 		else
 			local src = sc.Source
