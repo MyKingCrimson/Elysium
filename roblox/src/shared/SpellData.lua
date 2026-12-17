@@ -554,7 +554,7 @@ local MEND = {
 		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) } },
 	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
 	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
-	Sheets = { 0, 0, 0, 0, 0, 0, 0, 0 },
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
 		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
