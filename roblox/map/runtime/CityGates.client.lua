@@ -40,7 +40,7 @@ local PRESETS = {
 	-- Kairos: greyed green twilight all day (owner, Dec 17; colours in Theme.Sky.Kairos, light numbers as tuned in the place)
 	["The City of Kairos"] = { Ambient = Theme.Sky.Kairos.Ambient, OutdoorAmbient = Theme.Sky.Kairos.OutdoorAmbient, Brightness = 2, ClockTime = 17.9,
 		atmo = { Density = 0.34, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 1.2 }, tint = Theme.Sky.Kairos.Tint },
-		atmo = { Density = 0.4, Color = Theme.Sky.Kairos.Atmosphere, Decay = Theme.Sky.Kairos.Decay, Haze = 2 }, tint = Theme.Sky.Kairos.Tint },
+	["Vessina Sangrata"] = { ClockTime = 17.6, atmo = { Density = 0.22, Color = Color3.fromRGB(196, 170, 160), Decay = Color3.fromRGB(120, 76, 76), Haze = 0.8 },
 		tint = Color3.fromRGB(255, 232, 228) },
 	["Siren's End"] = { Brightness = 1.6, atmo = { Density = 0.4, Color = Color3.fromRGB(170, 180, 190), Decay = Color3.fromRGB(90, 100, 110), Haze = 2.2 },
 		tint = Color3.fromRGB(226, 234, 240) },
