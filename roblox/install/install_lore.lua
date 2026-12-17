@@ -2902,7 +2902,7 @@ C.Npc = {
 	Folder = "LoreNpcs", -- Workspace folder of spawned NPCs (ModelStreamingMode Atomic per model)
 	SpawnPerTick = 2, -- NPC rigs built per tick at start-up (each costs a description load)
 	TickSeconds = 0.4,
-	GroundRayUp = 12, -- studs above the planned spot the ground ray starts
+	GroundRayUp = 12, -- studs above the planned spot the ground ray starts (low: the Hearthholm marker sits under the Rise's overhang)
 	GroundRayDown = 120,
 	NameplateRange = 28, -- studs: name and role shown above the head within this distance
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
@@ -6154,8 +6154,11 @@ local function setShown(inst, shown)
 			d.LocalTransparencyModifier = shown and 0 or 1
 		elseif d:IsA("ProximityPrompt") then
 			d.Enabled = shown
-		elseif d:IsA("BillboardGui") or d:IsA("Decal") then
+		elseif d:IsA("BillboardGui") then
 			d.Enabled = shown
+		elseif d:IsA("Decal") then
+			-- decals have no Enabled; the face shell's decals follow the local modifier
+			d.LocalTransparencyModifier = shown and 0 or 1
 		end
 	end
 	if inst:IsA("BasePart") then
@@ -6374,10 +6377,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 	end
-	if processed or UserInputService:GetFocusedTextBox() then return end
+	if UserInputService:GetFocusedTextBox() then return end
+	-- the journal key is checked before `processed`: the default camera claims O (zoom out), which marks it processed
 	if UI.keyIs(input, Config.Journal.Letter) or (Config.Journal.GamepadKey and input.KeyCode == Config.Journal.GamepadKey) then
 		setJournal(not journalOpen)
-	elseif journalOpen and input.KeyCode == Enum.KeyCode.Escape then
+		return
+	end
+	if processed then return end
+	if journalOpen and input.KeyCode == Enum.KeyCode.Escape then
 		setJournal(false)
 	end
 end)

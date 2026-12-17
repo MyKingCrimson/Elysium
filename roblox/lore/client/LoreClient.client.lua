@@ -346,8 +346,11 @@ local function setShown(inst, shown)
 			d.LocalTransparencyModifier = shown and 0 or 1
 		elseif d:IsA("ProximityPrompt") then
 			d.Enabled = shown
-		elseif d:IsA("BillboardGui") or d:IsA("Decal") then
+		elseif d:IsA("BillboardGui") then
 			d.Enabled = shown
+		elseif d:IsA("Decal") then
+			-- decals have no Enabled; the face shell's decals follow the local modifier
+			d.LocalTransparencyModifier = shown and 0 or 1
 		end
 	end
 	if inst:IsA("BasePart") then
@@ -566,10 +569,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 	end
-	if processed or UserInputService:GetFocusedTextBox() then return end
+	if UserInputService:GetFocusedTextBox() then return end
+	-- the journal key is checked before `processed`: the default camera claims O (zoom out), which marks it processed
 	if UI.keyIs(input, Config.Journal.Letter) or (Config.Journal.GamepadKey and input.KeyCode == Config.Journal.GamepadKey) then
 		setJournal(not journalOpen)
-	elseif journalOpen and input.KeyCode == Enum.KeyCode.Escape then
+		return
+	end
+	if processed then return end
+	if journalOpen and input.KeyCode == Enum.KeyCode.Escape then
 		setJournal(false)
 	end
 end)
