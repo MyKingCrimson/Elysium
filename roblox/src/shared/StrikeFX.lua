@@ -14,14 +14,15 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
-local ASSETS, TRAIL, CRES, CONTACT, COLORS = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors
+local ASSETS, TRAIL, CRES, CONTACT, COLORS, RIB = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors, CFG.Ribbon
 local UP = Vector3.yAxis
 local TAU = math.pi * 2
 
 local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon? }
+type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment } }
 type Swing = { tip: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3 }
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
@@ -43,6 +44,9 @@ local meshPools: { [string]: any } = {}
 local slots: { Slot } = {}
 local nextSlot = 0
 local holder: Part? = nil
+local ribbonHolder: Part? = nil
+local freeRibbons: { Ribbon } = {}
+local ribbonsAlive = 0
 local flashes: { Highlight } = {}
 
 ---------------------------------------------------------------------------
@@ -487,7 +491,7 @@ local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: n
 	return true
 end
 
-local function emitWind(s: Sampling)
+local function emitShape(s: Sampling)
 	local tips, bases = s.tips, s.bases
 	if #tips < 3 or windAlive >= (WIND.Max[level()] or 0) then return end
 	local points, arc = resample(tips, WIND.Points)
@@ -589,6 +593,238 @@ local function emitWind(s: Sampling)
 	})
 end
 
+---------------------------------------------------------------------------
+-- Slash ribbon: a band of Beams on the exact path the blade swept
+---------------------------------------------------------------------------
+local function ribbonParent(): Part
+	if ribbonHolder and ribbonHolder.Parent then return ribbonHolder end
+	local part = Instance.new("Part")
+	part.Name = "StrikeRibbons"
+	plain(part)
+	part.Transparency = 1
+	part.Size = Vector3.new(0.1, 0.1, 0.1)
+	part.CFrame = CFrame.identity
+	part.Parent = fxFolder()
+	ribbonHolder = part
+	table.clear(freeRibbons) -- their attachments went with the old holder
+	return part
+end
+
+local function newBeam(a0: Attachment, a1: Attachment, texture: number, parent: Instance): Beam
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.FaceCamera = false
+	beam.LightInfluence = 0
+	beam.LightEmission = 0
+	beam.Segments = RIB.Segments
+	local id = assetId(texture)
+	if id then
+		beam.Texture = id
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+	end
+	beam.Enabled = false
+	beam.Parent = parent
+	return beam
+end
+
+local function takeRibbon(): Ribbon?
+	if ribbonsAlive >= (WIND.Max[level()] or 0) then return nil end
+	local parent = ribbonParent()
+	local ribbon = table.remove(freeRibbons)
+	if not ribbon then
+		local made: Ribbon = { body = {}, rim = {}, inner = {}, outer = {}, edge = {} }
+		for k = 1, RIB.Keys do
+			for _, list in { made.inner, made.outer, made.edge } do
+				local a = Instance.new("Attachment")
+				a.Parent = parent
+				list[k] = a
+			end
+		end
+		for k = 1, RIB.Keys - 1 do
+			made.body[k] = newBeam(made.inner[k], made.inner[k + 1], RIB.Textures.Body, parent)
+			made.rim[k] = newBeam(made.edge[k], made.edge[k + 1], RIB.Textures.Rim, parent)
+			made.rim[k].ZOffset = RIB.RimZ
+		end
+		ribbon = made
+	end
+	ribbonsAlive += 1
+	return ribbon
+end
+
+local function giveRibbon(ribbon: Ribbon)
+	for _, beam in ribbon.body do beam.Enabled = false end
+	for _, beam in ribbon.rim do beam.Enabled = false end
+	ribbonsAlive -= 1
+	if #freeRibbons < RIB.Pool and ribbon.inner[1].Parent == ribbonHolder then
+		table.insert(freeRibbons, ribbon)
+	else
+		for _, list in { ribbon.body, ribbon.rim, ribbon.inner, ribbon.outer, ribbon.edge } do
+			for _, inst in list :: { Instance } do inst:Destroy() end
+		end
+	end
+end
+
+-- Base and tip pairs evenly spaced along the tip's path (by distance), so both stay matched.
+local function resamplePairs(tips: { Vector3 }, bases: { Vector3 }, count: number): ({ Vector3 }, { Vector3 })
+	local lengths = { 0 }
+	for i = 2, #tips do lengths[i] = lengths[i - 1] + (tips[i] - tips[i - 1]).Magnitude end
+	local total = lengths[#tips]
+	local outTips: { Vector3 }, outBases: { Vector3 } = {}, {}
+	local j = 1
+	for k = 1, count do
+		local want = total * (k - 1) / (count - 1)
+		while j < #tips - 1 and lengths[j + 1] < want do j += 1 end
+		local span = lengths[j + 1] - lengths[j]
+		local t = math.clamp(if span > 1e-6 then (want - lengths[j]) / span else 0, 0, 1)
+		outTips[k] = tips[j]:Lerp(tips[j + 1], t)
+		outBases[k] = bases[j]:Lerp(bases[j + 1], t)
+	end
+	return outTips, outBases
+end
+
+-- A frame whose X runs along the path (Beam curves bend along X) and whose width axis runs along the blade.
+local function keyFrame(at: Vector3, along: Vector3, blade: Vector3): CFrame?
+	if along.Magnitude < 1e-4 then return nil end
+	local x = along.Unit
+	local w = blade - x * blade:Dot(x)
+	if w.Magnitude < 1e-4 then return nil end
+	w = w.Unit
+	if RIB.WidthAxis == "Y" then return CFrame.fromMatrix(at, x, w, x:Cross(w)) end
+	return CFrame.fromMatrix(at, x, w:Cross(x), w)
+end
+
+-- Lays the ribbon on the swept path. u: 0 while live, then 0..1 while it dissolves; centre/shift spread and drift it.
+local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, strength: number, colours: Colours, u: number, centre: Vector3?, shift: Vector3)
+	local keys = RIB.Keys
+	if #tips < 2 then return end
+	local tipsK, basesK = resamplePairs(tips, bases, keys)
+	local grow = 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
+	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
+	for k = 1, keys do
+		local base, tip = basesK[k], tipsK[k]
+		if centre then
+			base = centre + (base - centre) * grow
+			tip = centre + (tip - centre) * grow
+		end
+		local blade = tip - base
+		local a = base + blade * RIB.Inner + shift
+		local b = base + blade * RIB.Outer + shift
+		local s = (k - 1) / (keys - 1)
+		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve)
+		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
+		blades[k] = blade
+		widths[k] = (b - a).Magnitude * taper
+	end
+	local alpha = lerp(RIB.Alpha[1], RIB.Alpha[2], strength)
+	local rimShare = RIB.Rim
+	local frames: { CFrame? } = {}
+	local tangents: { Vector3 } = {}
+	for k = 1, keys do
+		local prev, nxt = mids[math.max(1, k - 1)], mids[math.min(keys, k + 1)]
+		tangents[k] = (nxt - prev) / (if k == 1 or k == keys then 1 else 2)
+		frames[k] = keyFrame(mids[k], tangents[k], blades[k])
+	end
+	for k = 1, keys do
+		local frame = frames[k] or frames[k - 1] or frames[k + 1]
+		if frame then
+			local w = widths[k]
+			local out = if RIB.WidthAxis == "Y" then frame.UpVector else frame.LookVector
+			-- the band's outer edge points along the blade; flip so it does
+			local sign = if out:Dot(blades[k]) >= 0 then 1 else -1
+			ribbon.inner[k].WorldCFrame = frame
+			ribbon.edge[k].WorldCFrame = frame + out * sign * (w / 2 - w * rimShare / 2)
+		end
+	end
+	for k = 1, keys - 1 do
+		local body, rim = ribbon.body[k], ribbon.rim[k]
+		local s0, s1 = (k - 1) / (keys - 1), k / (keys - 1)
+		local curve = (mids[k + 1] - mids[k]).Magnitude / 3
+		local c0 = (tangents[k].Magnitude > 0 and curve) or 0
+		local c1 = (tangents[k + 1].Magnitude > 0 and curve) or 0
+		-- dissolve: the tail goes first
+		local f0 = math.clamp(u * 1.6 - s0 * 0.6, 0, 1) ^ 1.2
+		local f1 = math.clamp(u * 1.6 - s1 * 0.6, 0, 1) ^ 1.2
+		local t = NumberSequence.new(alpha + (1 - alpha) * f0, alpha + (1 - alpha) * f1)
+		for _, beam in { body, rim } do
+			beam.CurveSize0, beam.CurveSize1 = c0, c1
+			beam.Transparency = t
+		end
+		body.Width0, body.Width1 = widths[k], widths[k + 1]
+		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
+		body.Color = ColorSequence.new(colours.body)
+		rim.Color = ColorSequence.new(colours.rim)
+		body.Enabled = true
+		rim.Enabled = level() > 0
+	end
+end
+
+-- The blade has stopped: the ribbon stays where it was cut, spreads a little and dissolves tail first.
+local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, heading: Vector3)
+	local tips, bases = table.clone(s.tips), table.clone(s.bases)
+	local centre = nil
+	if #tips >= 3 then
+		local p, r = resample(tips, WIND.Points), resample(bases, WIND.Points)
+		centre = pivotOf(p, r)
+		if centre and (tips[#tips] - centre).Magnitude > CRES.MaxRadius then centre = nil end
+	end
+	local seconds = lerp(RIB.Linger[1], RIB.Linger[2], strength)
+	local drift = lerp(RIB.Drift[1], RIB.Drift[2], strength)
+	local t0 = os.clock()
+	windAlive += 1
+	run({
+		step = function(now: number): boolean
+			local u = (now - t0) / seconds
+			if u >= 1 then return false end
+			layRibbon(ribbon, tips, bases, strength, s.colours, u, centre, heading * drift * (1 - (1 - u) * (1 - u)))
+			return true
+		end,
+		done = function()
+			giveRibbon(ribbon)
+			windAlive -= 1
+		end,
+	})
+end
+
+local function strengthOf(life: number): number
+	return math.clamp((life - WIND.Life[1]) / (WIND.Life[2] - WIND.Life[1]), 0, 1)
+end
+
+-- The blade stopped: a swing keeps its ribbon where it was cut; a thrust (or a ribbon-less swing) gets the shaped crescent.
+local function emitWind(s: Sampling)
+	local ribbon = s.ribbon
+	s.ribbon = nil
+	if not ribbon then
+		emitShape(s)
+		return
+	end
+	local tips = s.tips
+	local arc = 0
+	for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
+	local thrust = #tips >= 2 and arc > 1e-3 and (tips[#tips] - tips[1]).Magnitude / arc >= WIND.Thrust
+	if #tips < 3 or arc < WIND.MinArc or thrust then
+		giveRibbon(ribbon)
+		emitShape(s)
+		return
+	end
+	local strength = strengthOf(s.life)
+	local root = s.body and s.body:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local heading = if root then root.CFrame.LookVector else (tips[#tips] - tips[1]).Unit
+	lingerRibbon(s, ribbon, strength, heading)
+	local field = grassSystem()
+	if field and field.sweep then
+		local width = lerp(WIND.Width[1], WIND.Width[2], strength)
+		local seconds = lerp(RIB.Linger[1], RIB.Linger[2], strength)
+		field.sweep(tips[1], heading, (tips[#tips] - tips[1]).Magnitude + lerp(RIB.Drift[1], RIB.Drift[2], strength), width * 4, lerp(WIND.Grass[1], WIND.Grass[2], strength), seconds * 2)
+	end
+end
+
+local function dropSampling(trail: Trail)
+	local s = sampling[trail]
+	if s and s.ribbon then giveRibbon(s.ribbon) end
+	sampling[trail] = nil
+end
+
 local function beginSwing(trail: Trail)
 	if not trail.Enabled or sampling[trail] or not trail.Parent then return end
 	local life = trail.Lifetime -- the combat client's, before restyle lengthens it: it says how strong the move is
@@ -597,7 +833,15 @@ local function beginSwing(trail: Trail)
 	restyle(trail, colours)
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
-	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours }
+	local low = level() == 0 and strengthOf(life) < WIND.Level0MinStrength
+	local ribbon = if RIB.Enabled and not low then takeRibbon() else nil
+	if ribbon then
+		-- the ribbon draws the stroke: the weapon's own trail (straight segments between frames) is hidden
+		trail.Transparency = NumberSequence.new(1)
+		local twin = trail.Parent and trail.Parent:FindFirstChild("SwingTrailRim")
+		if twin and twin:IsA("Trail") then twin.Enabled = false end
+	end
+	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon }
 end
 
 local function onTrailEnabled(trail: Trail)
@@ -628,7 +872,7 @@ local function hookTrail(inst: Instance)
 		local c = hooked[trail]
 		if c then c:Disconnect() end
 		hooked[trail] = nil
-		sampling[trail] = nil
+		dropSampling(trail)
 	end)
 	if trail.Enabled then onTrailEnabled(trail) end
 end
@@ -1119,10 +1363,14 @@ local function step(dt: number)
 	local now = os.clock()
 	for trail, s in sampling do
 		if not trail.Parent then
-			sampling[trail] = nil
+			dropSampling(trail)
 		elseif #s.tips < 60 then
 			table.insert(s.tips, s.a1.WorldPosition)
 			table.insert(s.bases, s.a0.WorldPosition)
+			local ribbon = s.ribbon
+			if ribbon and #s.tips >= 2 then
+				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, 0, nil, Vector3.zero)
+			end
 		end
 	end
 	local i = 1
@@ -1179,7 +1427,7 @@ function StrikeFX.stop()
 		c:Disconnect()
 		hooked[trail] = nil
 	end
-	table.clear(sampling)
+	for trail in sampling do dropSampling(trail) end
 	if stepConnection then stepConnection:Disconnect() end
 	stepConnection = nil
 	for _, effect in effects do effect.done() end
@@ -1190,6 +1438,10 @@ function StrikeFX.stop()
 	table.clear(flashes)
 	if holder then holder:Destroy() end
 	holder = nil
+	if ribbonHolder then ribbonHolder:Destroy() end
+	ribbonHolder = nil
+	table.clear(freeRibbons)
+	ribbonsAlive = 0
 	table.clear(slots)
 	table.clear(lastSwing)
 end

@@ -51,6 +51,29 @@ local StrikeData = {
 		WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.45) }),
 	},
 
+	-- The slash ribbon (Dec 17, user: the crescent "doesnt follow the swords motion"): a band of Beams laid on the
+	-- exact path the blade swept, from the blade's root to just past its tip, smoothed between frames (Catmull-Rom
+	-- tangents as Bezier curves). Drawn live while the blade moves (the weapon's own trail is hidden then), then it
+	-- stays where it was cut and dissolves tail first. Thrusts still use the thrust mesh below.
+	Ribbon = {
+		Enabled = true, -- false = the fitted crescent mesh and the weapon's own trail, as before
+		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)
+		Segments = 6, -- Beam.Segments per beam (curve smoothness)
+		Inner = 0.25, -- where the band starts along the blade (0 = trail base, 1 = tip)
+		Outer = 1.12, -- where it ends: just past the tip (the air pushed)
+		Taper = { 0.12, 1 }, -- band width share at the tail and at the head (the head is where the blade is)
+		TaperCurve = 0.7,
+		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
+		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
+		Alpha = { 0.15, 0 }, -- starting transparency, light to heavy
+		Linger = { 0.22, 0.4 }, -- seconds it stays after the blade stops, light to heavy
+		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
+		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
+		WidthAxis = "Z", -- the attachment axis a Beam's width runs along (FaceCamera off); "Y" if the band shows edge-on
+		Textures = { Body = 0, Rim = 0 }, -- optional ink grain across the band (0 = flat colour)
+		Pool = 8, -- ribbons kept ready
+	},
+
 	-- The crescent that flies off the swing: a mesh fitted to the arc the blade really travelled (its tilt, its
 	-- radius, its middle), then carried on along the swing's facing. Templates are MeshParts in
 	-- ReplicatedStorage[Folder] (imported FBX from the same tool, ink_stroke.png as TextureID, DoubleSided on).
