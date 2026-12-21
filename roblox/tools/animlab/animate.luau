@@ -43,7 +43,7 @@ local OFF = {
 }
 local HEADPITCH, HEADTURN = 0.62, 0.8 -- share of the body's tilt and turn the neck takes back
 local SHIFT = 0.35 -- share of the waist's twist that belongs to the hips
-local SAYA = CFrame.new(-0.95, 0.1, 0.15) * CFrame.Angles(math.rad(115), 0, 0) -- as CombatServer hangs it (SHEATH_C0)
+local SAYA = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- as CombatServer hangs it (SHEATH_C0)
 local REACH = KIN.Leg.Thigh + KIN.Leg.Shin - 0.05
 
 -- monotone cubic through (t, v): never overshoots a key, no corner in the speed
@@ -79,9 +79,12 @@ local function comp(pose, key, c) local v = pose[key] return v and v[c] or 0 end
 local function ankleOf(pose, key) return KIN.part(RIG, pose, key) * V3(0, 0.1, 0) end
 
 -- take: { shift = frames the blow is held back, lead = how far the hips run ahead, arc = solve the cut as one plane }
-local function animate(name, wdef, set, move, take)
-	local old = CLIPS.bake(move, set.Guard, wdef)
+local function animate(name, wdef, set, move, take, final)
 	local guard = set.Guard or {}
+	-- the fight's own path is baked from the guard as it was authored
+	local before = set.Authored and table.clone(guard) or guard
+	if set.Authored then for _, k in ipairs({ "RS", "RE", "RW", "LS", "LE", "LW" }) do before[k] = set.Authored[k] end end
+	local old = CLIPS.bake(move, before, wdef)
 	local su, ac, re = move.f[1], move.f[2], move.f[3]
 	local len = su + ac + re
 	local hitAt = su + math.max(1, round(ac * K.HitAt))
@@ -165,9 +168,11 @@ local function animate(name, wdef, set, move, take)
 			if tech then
 				pts = { { 0, g } }
 				local now, ahead = g, (key == "R" or key == "W") and -0.8 or role[key] == "F" and 0.9 or role[key] == "H" and 0.5 or 0
-				local weapon = key == arm .. "S" or key == arm .. "E" or key == arm .. "W"
+				local weapon = key == arm .. "S" or key == arm .. "E" or key == arm .. "W" or ((tech.both or strike) and #key == 2 and role[key])
+				local POSE = { guard = guard, wind = pW, hit = pH, follow = pF }
 				for n, k in ipairs(tech.keys) do
 					if k[2][key] then now = k[2][key][c] or 0
+					elseif weapon and k[3] then now = comp(POSE[k[3]], key, c)
 					elseif weapon and k[1] == 1 then now = h -- unless told otherwise the weapon arm strikes and follows through
 					elseif weapon and tech.keys[n - 1] and tech.keys[n - 1][1] == 1 then now = fo end
 					table.insert(pts, { math.max(0.3, clock(k[1]) + ahead), now })
@@ -338,6 +343,8 @@ local function animate(name, wdef, set, move, take)
 					for _, j in ipairs({ "H", "K", "A" }) do local tr = legTr[s .. j] pose[s .. j] = { tr[1](f), tr[2](f), tr[3](f) } end
 				else
 					local l = pel:PointToObjectSpace(target)
+					local side = s == "R" and 1 or -1
+					if l.X * side < 0.44 then l = V3(0.44 * side, l.Y, l.Z) end -- the legs do not go through each other
 					local hx, hz, k, ax, az = KIN.legIK(s == "R" and 1 or -1, l.X, l.Y, l.Z, pel, toe)
 					pose[s .. "H"], pose[s .. "K"], pose[s .. "A"] = { hx, 0, hz }, { k, 0, 0 }, { ax, 0, az }
 				end
@@ -566,62 +573,6 @@ local function animate(name, wdef, set, move, take)
 		end
 		end
 	end
-	-- the edge leads the cut
-	local rollAt = function() return 0 end
-	if armed and old.type ~= "thrust" and w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and move.src ~= "Butt" then
-		local double = w.EdgeMode == "double"
-		local per = double and 180 or 360
-		local a, b = round((su - 1.5) / step), round((su + ac + 3) / step)
-		local raw, spd, peak = {}, {}, 0
-		for i = a, b do
-			local b0, b1, bm = blade(i - 1), blade(i + 1), blade(i)
-			local vel = (b1.tip + world(i + 1)) - (b0.tip + world(i - 1))
-			local across = vel - bm.axis * vel:Dot(bm.axis)
-			spd[i] = across.Magnitude
-			peak = math.max(peak, spd[i])
-			raw[i] = KIN.edgeRoll(bm.axis, bm.edge, vel, double)
-		end
-		-- start where the blade is fastest and walk out, never flipping sides
-		local fast = a
-		for i = a, b do if spd[i] > spd[fast] then fast = i end end
-		if double then raw[fast] = (raw[fast] + 90) % 180 - 90 end
-		local ang = { [fast] = raw[fast] }
-		for dir = -1, 1, 2 do
-			local last = raw[fast]
-			local i = fast + dir
-			while i >= a and i <= b do
-				local v = raw[i]
-				if spd[i] < peak * 0.12 then v = last else
-					v = last + (v - last + per / 2) % per - per / 2
-				end
-				ang[i] = v
-				last = v
-				i += dir
-			end
-		end
-		local pts = { { 0, 0 }, { math.max(1, windAt - 3), 0 } }
-		for i = a, b do table.insert(pts, { i * step, ang[i] }) end
-		local flat = {} -- in the scabbard the blade lies the way the scabbard is bent
-		for i = 0, N do
-			if home_[i] then
-				local b, s = blade(i), saya(i)
-				local e, z = -b.grip.LookVector, -s.LookVector
-				flat[i] = math.deg(math.atan2(b.axis:Dot(e:Cross(z)), e:Dot(z)))
-			end
-		end
-		for i = 0, N, 2 do
-			local v = flat[i]
-			if v and (i * step < su - 2 or i * step > su + ac + 4) then
-				local near = i * step < su and ang[a] or ang[b]
-				table.insert(pts, { i * step, near + (v - near + 180) % 360 - 180 })
-			end
-		end
-		if not (tech and tech.saya and #tech.saya > 1) then table.insert(pts, { su + ac + re * 0.35, ang[b] }) end
-		table.insert(pts, { len - re * 0.12, 0 })
-		table.insert(pts, { len, 0 })
-		rollAt = curve(pts)
-	end
-
 	-- the free hand: on the hilt, at the mouth of the scabbard or flat on the ground
 	if tech and tech.left then
 		local LV = { { "LS", 1 }, { "LS", 2 }, { "LS", 3 }, { "LE", 1 } }
@@ -680,6 +631,78 @@ local function animate(name, wdef, set, move, take)
 		end
 	end
 
+	-- the arms and the weapon stay out of the body
+	if final then
+		for i = 0, N do F[i].drop = drop[i] end
+		local grabs = {}
+		for _, q in ipairs(tech and tech.left or {}) do for i = round(clock(q[1]) / step), round(clock(q[2]) / step) do grabs[i] = true end end
+		Unclip(KIN, F, N, { wdef = wdef, src = move.src, air = air, pin = true,
+			hold = not (move.lhFree or (tech and tech.left)),
+			grab = function(i) return grabs[i] end,
+			sheathed = function(i) return home_[i] end,
+			keep = function(i)
+				local f = i * step
+				return math.max(0.12, smooth(math.min((f - su + 4) / 4, (su + ac + 5 - f) / 4)))
+			end })
+		for i = 0, N do F[i].drop = nil end
+	end
+
+	-- the edge leads the cut
+	local rollAt = function() return 0 end
+	if armed and old.type ~= "thrust" and w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and move.src ~= "Butt" then
+		local double = w.EdgeMode == "double"
+		local per = double and 180 or 360
+		local a, b = round((su - 1.5) / step), round((su + ac + 3) / step)
+		local raw, spd, peak = {}, {}, 0
+		for i = a, b do
+			local b0, b1, bm = blade(i - 1), blade(i + 1), blade(i)
+			local vel = (b1.tip + world(i + 1)) - (b0.tip + world(i - 1))
+			local across = vel - bm.axis * vel:Dot(bm.axis)
+			spd[i] = across.Magnitude
+			peak = math.max(peak, spd[i])
+			raw[i] = KIN.edgeRoll(bm.axis, bm.edge, vel, double)
+		end
+		-- start where the blade is fastest and walk out, never flipping sides
+		local fast = a
+		for i = a, b do if spd[i] > spd[fast] then fast = i end end
+		if double then raw[fast] = (raw[fast] + 90) % 180 - 90 end
+		local ang = { [fast] = raw[fast] }
+		for dir = -1, 1, 2 do
+			local last = raw[fast]
+			local i = fast + dir
+			while i >= a and i <= b do
+				local v = raw[i]
+				if spd[i] < peak * 0.12 then v = last else
+					v = last + (v - last + per / 2) % per - per / 2
+				end
+				ang[i] = v
+				last = v
+				i += dir
+			end
+		end
+		local pts = { { 0, 0 }, { math.max(1, windAt - 3), 0 } }
+		for i = a, b do table.insert(pts, { i * step, ang[i] }) end
+		local flat = {} -- in the scabbard the blade lies the way the scabbard is bent
+		for i = 0, N do
+			if home_[i] then
+				local b, s = blade(i), saya(i)
+				local e, z = -b.grip.LookVector, -s.LookVector
+				flat[i] = math.deg(math.atan2(b.axis:Dot(e:Cross(z)), e:Dot(z)))
+			end
+		end
+		for i = 0, N, 2 do
+			local v = flat[i]
+			if v and (i * step < su - 2 or i * step > su + ac + 4) then
+				local near = i * step < su and ang[a] or ang[b]
+				table.insert(pts, { i * step, near + (v - near + 180) % 360 - 180 })
+			end
+		end
+		if not (tech and tech.saya and #tech.saya > 1) then table.insert(pts, { su + ac + re * 0.35, ang[b] }) end
+		table.insert(pts, { len - re * 0.12, 0 })
+		table.insert(pts, { len, 0 })
+		rollAt = curve(pts)
+	end
+
 	-- knots: every half frame through the blow, sparser where the body moves slowly
 	local knots = {}
 	local f = 0
@@ -725,8 +748,8 @@ local function channel(list, tol)
 end
 
 -- one move as the text of its bank entry
-local function entryText(nm, wdef, set, move, take)
-	local a = animate(nm, wdef, set, move, take)
+local function entryText(nm, wdef, set, move, take, final)
+	local a = animate(nm, wdef, set, move, take, final)
 	local line = {}
 	for _, key in ipairs(JOINTS) do
 		local chans, any = {}, false
@@ -810,14 +833,15 @@ for _, id in ipairs(MOVESETS.Order) do
 		for _, move in ipairs(MOVESETS.moves(set)) do
 			if ARGS[2] == "adept" and (move.kind == "light" or move.kind == "air") then continue end
 			local ref = scoreMove(KIN, CLIPS, nm, wdef, move, CLIPS.bake(move, set.Guard, wdef))
+			local chosen
 			local best, text
 			for _, take in ipairs(TAKES) do
 				local t, tech = entryText(nm, wdef, set, move, take)
 				local c = cost(scoreMove(KIN, CLIPS, nm, wdef, move, CLIPS.fromBank(loadstring("return {" .. t .. "}")()[move.id], move)), ref, take)
-				if not best or c < best then best, text = c, t end
+				if not best or c < best then best, text, chosen = c, t, take end
 				if best < 1.2 or tech then break end -- as good as it gets: the other takes are only for the difficult moves
 			end
-			table.insert(out, text)
+			table.insert(out, (entryText(nm, wdef, set, move, chosen, true)))
 		end
 		print("@@" .. id .. "\n" .. table.concat(out))
 	end

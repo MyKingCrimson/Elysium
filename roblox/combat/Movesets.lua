@@ -121,6 +121,31 @@ if CFG.Sheets and CFG.Sheets.Enabled then
 	end
 end
 
+-- The arms of the stances, moved clear of the body and with both hands on a two-handed
+-- weapon (StancePoses, made by tools/animlab/stances.py from the poses above).
+-- set.Authored keeps the old arms of the guard: the server's hit paths are baked from it.
+do
+	local module = ReplicatedStorage:FindFirstChild("StancePoses")
+	local ok, res = pcall(function() return module and require(module) end)
+	if not ok then warn("[Movesets] StancePoses: " .. tostring(res)) end
+	for id, poses in pairs(ok and res or {}) do
+		local set = M.Sets[id]
+		if set then
+			set.Authored = set.Guard
+			local function over(pose, arms)
+				if not (pose and arms) then return pose end
+				pose = copyPose(pose)
+				for key, v in pairs(arms) do pose[key] = v end
+				return pose
+			end
+			for _, name in ipairs({ "Guard", "Idle", "Block" }) do set[name] = over(set[name], poses[name]) end
+			if set.Parry then
+				set.Parry = { deflect = over(set.Parry.deflect, poses.Deflect), settle = over(set.Parry.settle, poses.Settle) }
+			end
+		end
+	end
+end
+
 function M.get(id)
 	return M.Sets[id]
 end

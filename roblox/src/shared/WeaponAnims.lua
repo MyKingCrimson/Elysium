@@ -285,16 +285,42 @@ function A.leftArmIK(char, gripRange)
 	local dir = toT.Unit
 	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.02)
 	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
-	local pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+	-- the elbow goes to the side where the pose has it: clips keep it clear of the body
+	local pole = (tcf * sc0 * ls.Transform * sc1:Inverse() * ec0).Position - s
 	local n = pole - dir * pole:Dot(dir)
-	if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+	if n.Magnitude < 0.08 then
+		pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+		n = pole - dir * pole:Dot(dir)
+		if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+	end
 	n = n.Unit
 	local elbow = s + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
 	local handPos = s + dir * d
-	local ref = tcf.RightVector
-	local uaRot = limbRotation(s, elbow, ref)
+	-- the shoulder joint sits beside the arm, not on top of it: the hinge of the elbow (x) is the
+	-- axis square to the forearm that puts the upper arm's own elbow end on that spot
+	local bone = ec0.Position - sc1.Position
+	local u, f = (elbow - s).Unit, (handPos - elbow).Unit
+	local side = u - f * u:Dot(f)
+	local x = tcf.RightVector
+	if side.Magnitude > 1e-3 then
+		local want = math.clamp(bone.X / l1 / side.Magnitude, -1, 1)
+		side = side.Unit
+		local up = f:Cross(side)
+		local rest2 = math.sqrt(1 - want * want)
+		if up:Dot(tcf.RightVector) < 0 then rest2 = -rest2 end
+		x = side * want + up * rest2
+	end
+	-- upper arm: x known, y from the bone
+	local flat = Vector3.new(0, bone.Y, bone.Z)
+	local across = u * l1 - x * bone.X
+	local uaRot
+	if across.Magnitude > 1e-3 and flat.Magnitude > 1e-3 then
+		uaRot = CFrame.fromMatrix(Vector3.zero, x, -(across - x * across:Dot(x)).Unit)
+	else
+		uaRot = limbRotation(s, elbow, x)
+	end
 	local uaCF = CFrame.new(s - uaRot:VectorToWorldSpace(sc1.Position)) * uaRot
-	local laRot = limbRotation(elbow, handPos, ref)
+	local laRot = limbRotation(elbow, handPos, x)
 	local laCF = CFrame.new(elbow - laRot:VectorToWorldSpace(ec1.Position)) * laRot
 	local shoulderT = sc0:Inverse() * tcf:Inverse() * uaCF * sc1
 	local elbowT = ec0:Inverse() * uaCF:Inverse() * laCF * ec1

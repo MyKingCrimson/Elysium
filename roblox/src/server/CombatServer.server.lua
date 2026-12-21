@@ -169,7 +169,7 @@ local function flash(f, kind) setTell(f, kind, 0.15) end
 ---------------------------------------------------------------------------
 local GRIP_OFFSET = KIN.GRIP
 local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) -- on the left forearm, face forward in the shield guard
-local SHEATH_C0 = CFrame.new(-0.95, 0.1, 0.15) * CFrame.Angles(math.rad(115), 0, 0) -- at the left hip, pointing back and down
+local SHEATH_C0 = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- through the belt at the left, mouth forward where the right hand can draw
 
 local function attach(char, model, name, part0, c0)
 	model.Name = name
