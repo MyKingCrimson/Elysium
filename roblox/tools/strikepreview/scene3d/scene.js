@@ -61,22 +61,22 @@ const cutGeo=new T.BufferGeometry();const cut=new T.Mesh(cutGeo,cutMat);cut.frus
 // ---- flame particles (flipbook-like eroding puffs), embers, smoke
 const PMAX=400;
 function quadGeo(){const g=new T.BufferGeometry();const n=PMAX*4;g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('corner',new T.BufferAttribute(new Float32Array(n*2),2));g.setAttribute('pd',new T.BufferAttribute(new Float32Array(n*4),4));g.setAttribute('vel',new T.BufferAttribute(new Float32Array(n*3),3));const id=[];for(let i=0;i<PMAX;i++){const a=i*4;id.push(a,a+1,a+2,a,a+2,a+3)}g.setIndex(id);return g}
-const PV=`attribute vec2 corner;attribute vec4 pd;attribute vec3 vel;varying vec2 vu;varying vec4 d;void main(){d=pd;vu=corner*.5+.5;
+const PV=`uniform float widen;attribute vec2 corner;attribute vec4 pd;attribute vec3 vel;varying vec2 vu;varying vec4 d;void main(){d=pd;vu=corner*.5+.5;
  vec3 vd=normalize(cameraPosition-position);vec3 ax=length(vel)>.01?normalize(vel):vec3(0,1,0);ax=normalize(ax-vd*dot(ax,vd)+vec3(0,.001,0));vec3 sd=normalize(cross(ax,vd));
- float sz=pd.z;vec3 w=position+sd*corner.x*sz+ax*(corner.y+.6)*sz*pd.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
-const FLAMEF=NOISE+`uniform float t;uniform float pass;varying vec2 vu;varying vec4 d;void main(){float L=d.x,sd=d.y;vec2 q=vu;
+ float sz=pd.z;vec3 w=position+sd*corner.x*sz*widen+ax*(corner.y+.6)*sz*pd.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+const FLAMEF=NOISE+`uniform float t;uniform float pass;varying vec2 vu;varying vec4 d;void main(){float L=d.x,sd=d.y;vec2 q=vu;q.x=mix(q.x,1.-q.x,step(.5,fract(sd*7.31)));
   q.x+=(fbm(vec2(q.x*2.+sd*9.,q.y*2.-t*3.))-.5)*.55*q.y;
   float n=fbm(vec2(q.x*4.5+sd*17.,q.y*3.2-t*5.5-sd*4.));float n2=fbm(vec2(q.x*9.+sd*3.,q.y*6.-t*8.));
   float shape=clamp(1.-abs(q.x-.5)*2.3,0.,1.);shape=pow(shape,.7)*smoothstep(0.,.15,q.y);
-  float f=shape*(1.25-q.y)*1.5-(n*.95+n2*.35)*(.35+q.y*.9);
-  float I=f-L*.75-(1.-q.y)*L*.75;if(I<=0.)discard;float m=smoothstep(0.,.22,I);
-  if(pass<.5){vec3 c=mix(vec3(.38,.05,.02),vec3(.92,.3,.06),smoothstep(.0,.35,I));c=mix(c,vec3(1.,.55,.12),smoothstep(.35,.7,I));float al=m*.9;gl_FragColor=vec4(c*al,al);}
-  else{float core=smoothstep(.45,.95,I);vec3 c=mix(vec3(1.,.6,.2),vec3(1.,.92,.75),1.-smoothstep(0.,.15,L));gl_FragColor=vec4(c*core*.8,0.);}}`;
-const flameMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0},pass:{value:0}},vertexShader:PV,fragmentShader:FLAMEF});
-const flameHot=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0},pass:{value:1}},vertexShader:PV,fragmentShader:FLAMEF});
-const emberMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0}},vertexShader:PV,
+  float f=shape*(1.25-q.y)*1.5-(n*.95+n2*.35)*(.35+q.y*.9);float foot=smoothstep(.0,.4,vu.y);
+  float I=f-L*.75-(1.-q.y)*L*.75;if(I<=0.)discard;float m=smoothstep(0.,.3,I)*foot;
+  if(pass<.5){vec3 c=mix(vec3(.5,.08,.02),vec3(.95,.32,.06),smoothstep(.0,.4,I));float al=m*.55;gl_FragColor=vec4(c*al,al);}
+  else{float core=smoothstep(.1,.75,I)*foot;vec3 c=mix(vec3(.9,.34,.06),vec3(1.,.68,.25),smoothstep(.35,.9,I));c=mix(c,vec3(1.,.92,.75),(1.-smoothstep(0.,.15,L))*smoothstep(.5,.9,I));gl_FragColor=vec4(c*core*.8,1.);}}`;
+const flameMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0},pass:{value:0},widen:{value:1.5}},vertexShader:PV,fragmentShader:FLAMEF});
+const flameHot=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0},pass:{value:1},widen:{value:1}},vertexShader:PV,fragmentShader:FLAMEF});
+const emberMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0},widen:{value:1}},vertexShader:PV,
  fragmentShader:`varying vec2 vu;varying vec4 d;void main(){float r=length(vu-.5)*2.;float a=smoothstep(1.,.0,r);float fl=.6+.4*sin(d.y*40.+d.x*30.);gl_FragColor=vec4(vec3(1.,.62,.25)*a*a*fl*(1.-d.x),1.);}`});
-const smokeMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0}},vertexShader:PV,
+const smokeMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},widen:{value:1}},vertexShader:PV,
  fragmentShader:NOISE+`uniform float t;varying vec2 vu;varying vec4 d;void main(){float r=length(vu-vec2(.5,.45))*2.;float n=fbm(vu*3.+vec2(d.y*9.,-t*1.5));float a=smoothstep(1.,.2,r+n*.5-.2)*sin(3.1416*d.x)*.08;if(a<=0.)discard;gl_FragColor=vec4(vec3(.16,.14,.14),a);}`});
 const sets={flame:{mat:flameMat,list:[]},ember:{mat:emberMat,list:[]},smoke:{mat:smokeMat,list:[]}};
 for(const k in sets){const s=sets[k];s.geo=quadGeo();s.mesh=new T.Mesh(s.geo,s.mat);s.mesh.frustumCulled=false;sc.add(s.mesh)}
@@ -85,17 +85,17 @@ const glow=new T.PointLight('#ff7a30',0,14,1.4);sc.add(glow);
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
-let prevTip=null,prevHand=null,prevTipE=null,nFl=0,nSm=0;
+let arcD=0,prevTip=null,prevHand=null,prevTipE=null,nFl=0,nSm=0;
 function step(t){
  ARM.quaternion.copy(armQ(t));hero.updateMatrixWorld(true);
  const hand=W(HAND),tip=W(TIPL);hist.push({t,hand,tip});while(hist.length&&t-hist[0].t>.3)hist.shift();
  const vel=prevTip?tip.clone().sub(prevTip).divideScalar(DT):new T.Vector3();prevTip=tip.clone();
  if(MODE=='fire'&&t>=TW&&t<=TS+.015&&prevHand){
-  const ign=cl((t-TW)/.04);const dist=tip.distanceTo(prevTipE);acc+=dist*3.6;accE+=dist*1.0;
+  const ign=cl((t-TW)/.04);const dist=tip.distanceTo(prevTipE);arcD+=dist;acc+=dist*3.6;accE+=dist*1.0;
   while(acc>=1){acc-=1;const f=R();const h=prevHand.clone().lerp(hand,f),tp=prevTipE.clone().lerp(tip,f);
    const s=1-Math.pow(R(),1.6)*(.4+.12*R());if(s>.12+.88*ign+.05)continue;const p=h.clone().lerp(tp,Math.min(1.02,s));
    const bv=vel.clone().multiplyScalar((.12+.13*R())*s);bv.y+=2.0+R()*.8;bv.x+=(R()-.5)*.5;bv.z+=(R()-.5)*.5;
-   const c=R();const sz=c<.25?1.45+R()*.25:c<.6?1.05+R()*.2:.8+R()*.15;nFl++;emit('flame',p,bv,.36+R()*.1,sz,1.35)}
+   const c=R();const fin=Math.min(1,.35+arcD/2.2);const sz=(c<.25?1.45+R()*.25:c<.6?1.05+R()*.2:.8+R()*.15)*fin;const gq=.5+.5*Math.sin(arcD*.9+1.3)*Math.sin(arcD*.47+2.1);nFl++;emit('flame',p,bv,.22+.3*gq+R()*.04,sz,1.35)}
   while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
  prevHand=hand.clone();prevTipE=tip.clone();
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
