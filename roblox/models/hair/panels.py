@@ -71,10 +71,10 @@ def ends(az, z, full, back, tuck=.015, lean=0.0):
             return [at(az + lean * .5, (z + .12) / 2, f * .9), at(az + lean, z, tuck)]
         return [at(az + lean * .5, -.14, f), at(az + lean * .8, (z - .14) / 2 - .02, f * .85), at(az * (.93 if near else 1) + lean, z, tuck)]
     if back:
-        x, y = s * float(np.interp(a, [90, 132, 180], [.90, .52, 0])), float(np.interp(a, [90, 132, 180], [.60, .69, .72]))
+        x, y = s * float(np.interp(a, [90, 132, 180], [.90, .52, 0])), float(np.interp(a, [90, 132, 180], [.66, .73, .75]))
         return [at(az, -.20, full * 1.35), v(x * .97, y - .02, -.56), v(x, y + .02, -.84), v(x, y + .03, (z - .84) / 2), v(x * (1 - .26 * min(1, max(0, -z - .9))), y, z)]
     x = s * float(np.interp(a, [56, 78, 96], [.45, .70, .92]))
-    return [at(az, -.20, f if near else full * 1.35), v(x, -.60 if a < 90 else -.55, -.70), v(x * .93, -.655, (z - .7) / 2), v(x * .86, -.655, z)]
+    return [at(az, -.20, f if near else full * 1.35), v(x, -.64 if a < 90 else -.61, -.70), v(x * .93, -.68, (z - .7) / 2), v(x * .86, -.67, z)]
 
 
 def crown(x, y, z):

@@ -77,7 +77,7 @@ def to_object(hair: kit.Hair, channel: str):
     s = np.array(hair.c[channel])
     col.data.foreach_set("color", np.stack([s ** 2.2] * 3 + [np.ones_like(s)], 1).astype(np.float32).ravel())
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=math.radians(64))
+    me.set_sharp_from_angle(angle=math.radians(76))
     ob = bpy.data.objects.new(me.name, me)
     bpy.context.collection.objects.link(ob)
     return ob

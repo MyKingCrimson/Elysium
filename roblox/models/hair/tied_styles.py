@@ -255,7 +255,7 @@ def _(h):
 @look("Shieldmaiden")
 def _(h):
     slick(h, lambda a: [at(a, .10, .115)] + ends((a + 180) % 360 - 180, -1.55, .115, True), "soft", 9, rings=17, gather=.25, groups=3)
-    k = dict(turns=4.5, taper=.75, end=.12, sides=4)
+    k = dict(turns=4.5, taper=.75, end=.12, sides=5)
     for s in (1, -1):  # a plait over each ear and one down the middle, laid back over the hair
         braid(h, [on(s * 40, h.line_pol(40) - 1, .03), on(s * 64, 54, .10), on(s * 100, 56, .125), on(s * 136, 68, .15), at(s * 152, -.10, .185), v(s * .44, .80, -.55)], .22, **k)
     braid(h, [on(0, h.line_pol(0) - 1, .03), top(0, -.34, .11), top(0, .0, .125), top(0, .34, .12), on(180, 60, .15), at(180, -.05, .185), v(0, .82, -.70)], .25, **k)
@@ -266,5 +266,5 @@ def _(h):
     drape(h, -1.30, -1.85, full=.105, open_front=False, first=47, taper=.74, gather=.25)
     T = gathered(h, 180, 52, HALF, lift=.17, high=.13, cap=False, low=3, peak=0, clumps=9)
     for s in (1, -1):
-        braid(h, [on(s * 12, 47, .02), on(s * 46, 48, .10), on(s * 92, 50, .14), on(s * 138, 54, .16), T + v(s * .02, .02, 0)], .17, turns=6, taper=.85, end=0, tie=False, sides=4)
+        braid(h, [on(s * 12, 47, .02), on(s * 46, 48, .10), on(s * 92, 50, .14), on(s * 138, 54, .16), T + v(s * .02, .02, 0)], .17, turns=4.5, taper=.85, end=0, tie=False, sides=5)
     braid(h, [T, T + v(0, .08, -.15), v(0, .86, -.35), v(0, .90, -.95)], .22, turns=3.5, face=v(0, 1, 0), sides=5)

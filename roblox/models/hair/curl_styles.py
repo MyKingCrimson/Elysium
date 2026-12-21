@@ -85,24 +85,26 @@ def _(h):
         pebbles(h, [c + q * .29 for q in d], .108, d, height=.42, sides=5)
 
 
+def curly_front(h, out, z):
+    """Curls tumbling over the forehead, in two loose rows."""
+    P = [at(a + o, y + .03 * math.sin(a), k) for y, k, o in ((z + .14, out + .02, 0), (z + .03, out, 7)) for a in range(-49, 50, 14)]
+    pebbles(h, P, .125, height=.55)
+
+
 @look("CurlyTop")
 def _(h):
     clipped(h)
     H = lambda x, y, z=0: .06 + .14 * max(0, 1 - (x * x + y * y) / .40)
     h.cap("top", H, segs=30, rings=7, shade=(.52, .6))
     pebbles(h, scalp(h, 150, lambda p: H(p[0], p[1]) - .005, "top", 2), .115, height=.5)
-    for a, z in ((-44, .24), (-26, .17), (-6, .23), (15, .15), (36, .22)):  # curls falling on the forehead
-        tubes(h, [[on(a - 5, 34, .13), on(a - 3, 48, .16), at(a, z + .12, .11), at(a + 4, z, .05)], [on(a + 5, 34, .13), on(a + 5, 48, .16), at(a + 6, z + .12, .11), at(a + 6, z, .05)]], 1, .075,
-              rings=12, coil=1.6, shrink=.35, sheen=2, root=.6)
+    curly_front(h, .11, .29)
 
 
 @look("CurlyCrop")
 def _(h):
     shell(h, .085)
     pebbles(h, scalp(h, 135, .085), .122, height=.52)
-    for a, z in ((-50, .20), (-30, .24), (-10, .17), (12, .24), (32, .18), (52, .22)):
-        tubes(h, [[on(a - 5, 36, .09), on(a - 3, 48, .13), at(a, z + .12, .10), at(a + 4, z, .04)], [on(a + 5, 36, .09), on(a + 5, 48, .13), at(a + 6, z + .12, .10), at(a + 6, z, .04)]], 1, .075,
-              rings=11, coil=1.4, shrink=.35, sheen=2, root=.6)
+    curly_front(h, .10, .26)
 
 
 @look("FroHawk")
@@ -121,8 +123,8 @@ def _(h):
     for a, p in ((0, 34), (-52, 40), (52, 40), (-100, 44), (100, 44), (180, 12), (-146, 46), (146, 46), (180, 62), (-118, 84), (118, 84), (-158, 98), (158, 98)):
         q = on(a, p, .02)
         n = normal(on(a, p, 0))
-        bun(h, q + n * .075, n, .135, clumps=3, flat=.95, twist=250, rings=8, widths=(1,), sheen=.6)
-        h.ring(q + n * .012, n, .165, .03, channel="Hair", sides=10)
+        line = [q - n * .03, q + n * .06, q + n * .15, q + n * .235]
+        tubes(h, [line, [p_ + v(.001, 0, 0) for p_ in line]], 1, .165, rings=12, sides=10, coil=2.6, coil_from=.0, groove=True, shrink=.55, thin=1, lengths=(1,), sheen=2, root=.66)
 
 
 # ---- ringlets ------------------------------------------------------------------------------------
@@ -149,9 +151,14 @@ def ringlets(h, z, count, R, turns, full=.12, start=.30, front=3, wide=(.40, .90
 
 @look("Ringlets")
 def _(h):
-    drape(h, -.05, -.20, full=.13, clumps=(3, 5), taper=.8, tip=.5, tuck=.06)
-    h.cap(CURTAIN, .03, segs=36, rings=8, shade=(.45, .45))
-    ringlets(h, -1.45, 8, .125, 4.2, full=.10, start=.36)
+    h.cap(CURTAIN, .03, segs=30, rings=6, shade=(.45, .45))
+    drape(h, -.02, -.12, full=.15, clumps=(2, 5), taper=.7, tip=.2, tuck=.09, rings=13, inner=False)
+    k = dict(rings=24, sides=6, coil=4.4, coil_from=.05, groove=True, shrink=.45, thin=.9, root=.62, sheen=2, lengths=(1, .93, .97))
+    fall = lambda a, z: [at(a, .12, .06)] + ends(a, z, .10, True)
+    tubes(h, [fall(100, -1.15), fall(135, -1.35), fall(180, -1.45), fall(-135, -1.35), fall(-100, -1.15)], 6, .165, **k)
+    for s in (1, -1):
+        g = [at(s * 68, .10, .05), at(s * 68, -.20, .08), v(s * .56, -.70, -.70), v(s * .54, -.74, -1.25)]
+        tubes(h, [g, [p + v(.001, 0, 0) for p in g]], 1, .165, **k)
 
 
 @look("LongCurls")
@@ -164,14 +171,14 @@ def _(h):
 
 @look("DrillCurls")
 def _(h):
-    h.cap("soft", .022, segs=40, rings=9, shade=(.56, .56), inset=3)
+    h.cap("soft", .022, segs=32, rings=6, shade=(.56, .56), inset=3)
     for s in (1, -1):
-        T = half_gather(h, s, 112, 62, lift=.09, clumps=9)
+        T = half_gather(h, s, 112, 62, lift=.09, clumps=7)
         n = v(s, .08, .25)
         h.ring(T + n * .05, n, .13, .09, sides=12)
-        for x, y, z, R in ((.78, -.72, -1.15, .19), (.98, .30, -.52, .15), (.98, -.18, -.50, .14)):
-            line = [T + n * .06, T + v(s * .20, y * .4, .05), v(s * (.92 if z < -1 else x), y * .55, .04), v(s * (x + .04), y, z * .5), v(s * x, y, z)]
-            tubes(h, [line, [p + v(0, .001, 0) for p in line]], 1, R, rings=24, coil=4.2 if z < -1 else 2.8, coil_from=.12, shrink=.66, open_=.34, lengths=(1,), sheen=.35, root=.55, sides=8)
+        for line, R, t in (([T + n * .05, T + v(s * .17, -.04, .03), v(s * .92, -.42, -.10), v(s * .82, -.76, -.56), v(s * .78, -.76, -1.30)], .23, 5),
+                           ([T + n * .05, T + v(s * .16, .08, .03), v(s * .98, .34, -.02), v(s * 1.0, .38, -.50)], .18, 3)):
+            tubes(h, [line, [p + v(0, .001, 0) for p in line]], 1, R, rings=t * 6, sides=8, coil=t, coil_from=.06, groove=True, shrink=.66, thin=.5, lengths=(1,), sheen=2, root=.62)
     fringe(h, .20, 44, 4, taper=.6, tip=0)
 
 
@@ -235,7 +242,7 @@ def _(h):
 def _(h):
     clipped(h)
     h.cap("top", .04, segs=32, rings=6, shade=(.45, .45))
-    cropped_strands(h, ((24, .12, .12, .16, 17), (4, .19, .24, .26, 12)), .092)
+    cropped_strands(h, ((24, .08, .12, .16, 17), (4, .15, .20, .22, 13)), .092)
 
 
 @look("DreadHawk")
@@ -276,11 +283,11 @@ def rows(h, xs, end=(58, -.38), r=.066, **kw):
     for x in xs:
         a0 = x * 74
         d0, d1 = direction(a0, h.line_pol(a0) + 2), direction(180 - x * end[0], math.degrees(math.atan2(kit.rho_at(end[1] + .06 * abs(x)), end[1] + .06 * abs(x))))
-        line = [bend(d0, d1, q, .0 if q in (0, 1) and "tail" not in kw else .012) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
+        line = [bend(d0, d1, q, .0 if q in (0, 1) and "tail" not in kw else .034) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
         extra = kw.get("tail")
         if extra:
             line += [v(x * .46, .70, -.62), v(x * .44, .72, extra)]
-        p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, r, knobs=17 if extra else 12, thin=.35, sides=5, root=.62, lengths=(1,), shrink=.15, sheen=.25)[0]
+        p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, r, knobs=17 if extra else 12, thin=.35, flat=.6, sides=5, root=.62, lengths=(1,), shrink=.15, sheen=.25)[0]
         if extra:
             h.ring(p[-3], p[-2] - p[-4], r * 1.05, .08, sides=8)
 
@@ -288,13 +295,13 @@ def rows(h, xs, end=(58, -.38), r=.066, **kw):
 @look("Cornrows")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 11))
+    rows(h, np.linspace(-1, 1, 10), r=.074)
 
 
 @look("CornrowTails")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 9), r=.074, tail=-1.15)
+    rows(h, np.linspace(-1, 1, 7), r=.092, tail=-1.15)
 
 
 @look("RowsLoose")
@@ -308,10 +315,10 @@ def swept(h, p, z=-1.25, **kw):
     """Long hair from a parting far to one side (x = p), all of it falling over the other shoulder and side."""
     h.cap([(0, .5), (180, .5)], .0, segs=8, rings=2, shade=(.4, .4))
     g = [[top(p, -.47, .0), on(-14, 44, .09), on(-40, 52, .10), at(-56, .16, .10), at(-62, -.16, .10), v(-.46, -.60, -.70), v(-.42, -.65, z + .25)],
-         [top(p, -.32, .03), top(-.06, -.34, .14), on(-62, 46, .14), at(-78, .12, .14), at(-84, -.2, .16), v(-.72, -.61, -.70), v(-.66, -.66, z + .1)],
-         [top(p, -.12, .03), top(-.06, -.12, .13), on(-92, 46, .14), at(-100, .10, .14), at(-98, -.22, .17), v(-.94, -.50, -.68), v(-.86, -.63, z + .3)]]
-    b = [[top(p, -.06, .02), top(-.06, -.06, .13), on(-94, 46, .13), at(-104, .10, .14), at(-108, -.22, .17), v(-.90, .60, -.72), v(-.74, .68, z + .05)],
-         [top(p, .16, .02), top(-.06, .18, .12), on(-134, 48, .13), at(-136, .10, .14), at(-138, -.24, .17), v(-.58, .72, -.72), v(-.50, .74, z - .1)],
+         [top(p, -.32, .03), top(.02, -.34, .10), on(-62, 46, .14), at(-78, .12, .14), at(-84, -.2, .16), v(-.72, -.61, -.70), v(-.66, -.66, z + .1)],
+         [top(p, .04, .03), top(.02, .02, .10), on(-92, 46, .14), at(-100, .10, .14), at(-98, -.22, .17), v(-.94, -.50, -.68), v(-.86, -.63, z + .3)]]
+    b = [[top(p, -.10, .02), top(.02, -.10, .09), on(-94, 46, .13), at(-104, .10, .14), at(-108, -.22, .17), v(-.90, .60, -.72), v(-.74, .68, z + .05)],
+         [top(p, .16, .02), top(.02, .18, .10), on(-134, 48, .13), at(-136, .10, .14), at(-138, -.24, .17), v(-.58, .72, -.72), v(-.50, .74, z - .1)],
          [top(p, .40, .0), top(-.02, .42, .08), on(-172, 52, .11), at(-170, .10, .13), at(-168, -.24, .15), v(-.18, .74, -.74), v(-.24, .74, z)]]
     k = dict(depth=.065, rings=17, taper=.66, gather=.35, groups=2, curl=.15, sheen=.24, fade=.12)
     k.update(kw)
@@ -336,13 +343,13 @@ def _(h):
                 return top(s * (.25 + .06 * math.sin(math.pi * k / .7)), y, lift)
             return at(s * (150 + 6 * (k - .7)), .22 - 1.5 * (k - .7), lift)
         inner = [[top(s * .005, -.47 + .92 * q, .02), top(s * .10, -.47 + .92 * q + .02, .06), top(s * .20, -.45 + .93 * q + .04, .07), out(.02 + .68 * q, .05)] for q in (0, .25, .5, .75, 1)]
-        inner += [[at(s * 179, z, .02), at(s * 172, z + .02, .07), at(s * 163, z + .04, .075), out(k, .05)] for z, k in ((.10, .85), (-.16, .97), (-.40, 1.0))]
-        outer = [[direction_at(h, s * a), on(s * (a + 2), h.line_pol(a) - (h.line_pol(a) - p) * .35, .06), on(s * (a + 4), h.line_pol(a) - (h.line_pol(a) - p) * .7, .075), out(k, .05)]
-                 for a, p, k in ((24, 46, .02), (44, 44, .16), (62, 42, .30), (82, 42, .44), (104, 46, .58), (124, 58, .74), (146, 84, .95))]
+        inner += [[at(s * 179, z, .03), at(s * 174, z - .10, .07), at(s * 165, z - .18, .075), out(k, .05)] for z, k in ((.36, .85), (.10, .97), (-.18, 1.0))]
+        outer = [[direction_at(h, s * a), on(s * (a + 2), h.line_pol(a) - (h.line_pol(a) - p) * .35, .08), on(s * (a + 4), h.line_pol(a) - (h.line_pol(a) - p) * .7, .10), out(k, .0)]
+                 for a, p, k in ((5, 46, .0), (24, 46, .06), (44, 44, .16), (62, 42, .30), (82, 42, .44), (104, 46, .58), (124, 58, .74), (146, 84, .95))]
         k = dict(depth=.03, rings=7, taper=.95, tip=.8, curl=0, fade=.35, root=.62, sheen=.5, lengths=(1,))
         flow(h, inner if s > 0 else inner[::-1], 7, widths=(1.1, .8), **k)
         flow(h, outer if s > 0 else outer[::-1], 7, widths=(1.1, .8), **k)
-        braid(h, [out(.0, .02), out(.15, .07), out(.4, .08), out(.68, .08), out(.85, .09), out(1.0, .13), v(s * .26, .76, -.66), v(s * .25, .73, -1.25)], .24, turns=6.5, taper=.65, sides=4)
+        braid(h, [out(.0, .02), out(.15, .07), out(.4, .08), out(.68, .08), out(.85, .09), out(1.0, .13), v(s * .26, .76, -.66), v(s * .25, .73, -1.25)], .24, turns=6, taper=.65, sides=5)
 
 
 def direction_at(h, a):
@@ -398,11 +405,11 @@ def _(h):
     h.cap("soft", .022, segs=40, rings=9, shade=(.56, .56), inset=3)
     T, g = gather_guides(h, 180, 60, "soft", lift=.09, high=.07)
     flow(h, g[::-1], 11, depth=.03, rings=9, taper=.75, tip=.5, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(11))
-    for x, a, w in ((0, 0, .25), (1, 40, .22), (-1, -40, .22), (2, 78, .20), (-2, -78, .20)):
+    for x, a, w in ((0, 0, .32), (1.3, 46, .30), (-1.3, -46, .30)):
         s, m = (1 if x > 0 else -1), abs(x)
         p = [on(a, h.line_pol(a) - 1, .02), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .075), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .085), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .11), at(s * (168 - m * 9) if x else 180, -.24, .15),
              v(x * .19, .80, -.66), v(x * .20, .76, -1.25 + .1 * m)]
-        braid(h, p, w, turns=5, taper=.6, sides=4, end=.12)
+        braid(h, p, w, turns=4.5, taper=.6, sides=5, end=.12)
 
 
 @look("BeadedElder")
