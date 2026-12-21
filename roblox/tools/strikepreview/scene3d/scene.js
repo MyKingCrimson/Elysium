@@ -85,30 +85,44 @@ const glow=new T.PointLight('#ff7a30',0,14,1.4);sc.add(glow);
 // ---- storm: bolts that are there in one frame, gone, back in a new shape (pooled Beams in Roblox)
 const boltMat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,uniforms:{k:{value:1}},
  vertexShader:`attribute float a;attribute float w;varying float va;varying float vw;void main(){va=a;vw=w;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform float k;varying float va;varying float vw;void main(){float x=abs(va);float core=1.-smoothstep(0.,.1/max(vw,.05),x);float glow=exp(-x*x*9.)*.55+exp(-x*x*40.)*.35;
-  vec3 c=vec3(.62,.55,1.)*glow+vec3(1.,.98,1.)*core*1.6;gl_FragColor=vec4(c*k,1.);}`});
+ fragmentShader:`uniform float k;varying float va;varying float vw;void main(){float x=abs(va);float core=1.-smoothstep(.05,.14,x);float glow=exp(-x*x*3.5)*.5+exp(-x*x*14.)*.35;
+  vec3 c=vec3(.6,.52,1.)*glow*k+vec3(1.,.98,1.)*core*1.5*k*k*k;gl_FragColor=vec4(c,1.);}`});
 const boltGeo=new T.BufferGeometry();const boltM=new T.Mesh(boltGeo,boltMat);boltM.frustumCulled=false;boltM.renderOrder=5;if(STORM)sc.add(boltM);
 const flash=new T.PointLight('#c8c0ff',0,16,1.2);if(STORM)sc.add(flash);
 const arcPts=[];let boltSeed=1;
-function frac(pts,rough,lv){let p=pts.map(v=>v.clone());for(let l=0;l<lv;l++){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],L=a.distanceTo(b);const m=a.clone().lerp(b,.3+R()*.4);m.add(new T.Vector3(R()-.5,R()-.5,R()-.5).multiplyScalar(L*rough*(R()<.2?2.2:1)));q.push(m,b)}p=q;rough*=.62}return p}
-function strip(list){const pos=[],aa=[],ww=[],id=[];let base=0;const cp=cam.position;
- for(const {pts,w} of list){let pn=null;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[Math.min(i+1,pts.length-1)],o=pts[Math.max(i-1,0)];const tg=q.clone().sub(o).normalize();const vd=cp.clone().sub(p).normalize();const n=tg.clone().cross(vd).normalize();if(pn&&n.dot(pn)<0)n.negate();pn=n.clone();n.multiplyScalar(w);
-   const taper=Math.min(1,Math.min(i,pts.length-1-i)/3+.35);pos.push(p.x+n.x*taper,p.y+n.y*taper,p.z+n.z*taper,p.x-n.x*taper,p.y-n.y*taper,p.z-n.z*taper);aa.push(1,-1);ww.push(w*taper,w*taper);
-   if(i<pts.length-1){const k=base+i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}base+=pts.length*2}
+function frac(pts,rs){let p=pts.map(v=>v.clone());for(const rough of rs){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],L=a.distanceTo(b);const m=a.clone().lerp(b,.35+R()*.3);m.add(new T.Vector3(R()-.5,R()-.5,R()-.5).multiplyScalar(L*rough*2));q.push(m,b)}p=q}return p}
+// continuous camera-facing strip; side vector from the averaged tangent so kinks stay sharp without twisting
+function strip(list){const pos=[],aa=[],ww=[],id=[];const cp=cam.position;
+ for(const {pts,w0,w1} of list){const n=pts.length-1,k0=pos.length/3;let pn=null;for(let i=0;i<=n;i++){const p=pts[i];const tg=pts[Math.min(i+1,n)].clone().sub(pts[Math.max(i-1,0)]).normalize();
+   const nv=tg.clone().cross(cp.clone().sub(p).normalize()).normalize();if(pn&&nv.dot(pn)<0)nv.negate();pn=nv.clone();const wd=w0+(w1-w0)*i/n;
+   pos.push(p.x+nv.x*wd,p.y+nv.y*wd,p.z+nv.z*wd,p.x-nv.x*wd,p.y-nv.y*wd,p.z-nv.z*wd);aa.push(1,-1);ww.push(wd,wd);
+   if(i<n){const k=k0+i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}}
  boltGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));boltGeo.setAttribute('a',new T.Float32BufferAttribute(aa,1));boltGeo.setAttribute('w',new T.Float32BufferAttribute(ww,1));boltGeo.setIndex(id)}
-const FL0=TW+.075, FLASH=[[0,.034,1],[.067,.1,.85],[.134,.167,.6],[.2,.215,.25]];
-let lastShape=-1,curList=[];
-function storm(t){if(!STORM)return;const rt=t-FL0;let on=null,idx=-1;FLASH.forEach((f,i)=>{if(rt>=f[0]&&rt<f[1]){on=f;idx=i}});
- if(!on||arcPts.length<4){boltGeo.setDrawRange(0,0);flash.intensity=0;hemi.intensity=NIGHT?.5:1.3;return}
- if(idx!==lastShape){lastShape=idx;seed=1000+idx*77;const i0=Math.floor(arcPts.length*.3);const step=Math.max(1,Math.floor((arcPts.length-i0)/6));const base=[];for(let i=i0;i<arcPts.length;i+=step)base.push(arcPts[i].clone());base.push(arcPts[arcPts.length-1].clone());
-  const main=frac(base,.42,5);curList=[{pts:main,w:.4}];
-  const nb=2+(idx%2);for(let b=0;b<nb;b++){const kind=(b+idx)%3;const lo=main.filter(p=>p.y<4.5);const pool=lo.length>4?lo:main;const st=pool[Math.floor(R()*pool.length*.9)];let end;
-   if(kind==0)end=new T.Vector3(st.x+(R()-.5)*1.2,0,st.z+(R()-.5)*1.2);else if(kind==1)end=new T.Vector3(foe.position.x-.55,Math.max(1,Math.min(4.8,st.y+(R()-.5)*1.5)),foe.position.z+(R()-.5)*.8);else end=W(TIPL).lerp(W(HAND),.25+R()*.35);
+// safety: ONE hard light flash at contact, then a smooth fade; the bolt never goes dark between shapes (no strobing)
+const FL0=TW+.075, SHAPES=[0,.067,.134,.2], BOLTLIFE=.24;
+let lastShape=-1,curList=[],contactP=null;const sparks=[];
+function storm(t){if(!STORM)return;const rt=t-FL0;
+ if(rt<0||rt>.5||arcPts.length<4){boltGeo.setDrawRange(0,0);flash.intensity=0;hemi.intensity=NIGHT?.5:1.3;return}
+ let idx=0;SHAPES.forEach((f,i)=>{if(rt>=f)idx=i});const k=Math.max(0,1-rt/BOLTLIFE);
+ if(idx!==lastShape&&rt<BOLTLIFE){lastShape=idx;seed=1000+idx*77;const i0=Math.floor(arcPts.length*.3);const base=[];const nb0=4;for(let j=0;j<=nb0;j++)base.push(arcPts[Math.round(i0+(arcPts.length-1-i0)*j/nb0)].clone());
+  const main=frac(base,[.32,.22,.05,.03]);main.reverse(); // index 0 = blade end (thick), tail thin
+  curList=[{pts:main,w0:.9,w1:.12}];
+  // contact point: main-bolt point nearest the foe's front
+  let best=null,bd=1e9;for(const p of main){const d=Math.abs(p.x-(foe.position.x-.55))+Math.max(0,Math.abs(p.y-3)-2);if(d<bd){bd=d;best=p}}
+  const nb=2+(idx%2);for(let b=0;b<nb;b++){const kind=(b+idx)%3;const lo=main.filter(p=>p.y<4.5);const pool=lo.length>4?lo:main;let st=pool[Math.floor(R()*pool.length*.9)];let end;
+   if(kind==2){st=W(TIPL).lerp(W(HAND),.25+R()*.35);end=pool[Math.floor(R()*pool.length)].clone()}
+   else if(kind==0)end=new T.Vector3(st.x+(R()-.5)*1.2,0,st.z+(R()-.5)*1.2);else end=new T.Vector3(foe.position.x-.55,Math.max(1,Math.min(4.8,st.y+(R()-.5)*1.5)),foe.position.z+(R()-.5)*.8);
    if(st.distanceTo(end)>3.5)end=st.clone().lerp(end,3.5/st.distanceTo(end));
-   curList.push({pts:frac([st,st.clone().lerp(end,.5),end],.5,4),w:.18})}
+   curList.push({pts:frac([st,end],[.3,.2,.06]),w0:.36,w1:0});
+   if(kind==0&&idx==0)for(let j=0;j<4;j++)sparks.push({p:end.clone().setY(.05),v:new T.Vector3((R()-.5)*5,3+R()*3,(R()-.5)*5),b:rt})}
+  if(idx==0&&best&&bd<1.2){contactP=best.clone();contactP.x=foe.position.x-.55}
   strip(curList)}
- boltGeo.setDrawRange(0,Infinity);boltMat.uniforms.k.value=on[2];
- const c=new T.Vector3();curList[0].pts.forEach(p=>c.add(p));c.divideScalar(curList[0].pts.length);flash.position.copy(c);flash.intensity=on[2]*(idx==0?26:16);hemi.intensity=(NIGHT?.5:1.3)*(idx==0?1.3:1.1)}
+ // extra pieces drawn this frame: contact star (first 0.12 s) and falling ground sparks (0.35 s)
+ const extra=[];if(contactP&&rt<.12){seed=500+idx;for(let j=0;j<5;j++){const d=new T.Vector3(-.3,(R()-.5)*2,(R()-.5)*2).normalize().multiplyScalar(.35+R()*.3);extra.push({pts:frac([contactP,contactP.clone().add(d)],[.25]),w0:.22,w1:0})}}
+ for(const sp of sparks){const a=rt-sp.b;if(a<0||a>.35)continue;const p=sp.p.clone().addScaledVector(sp.v,a);p.y-=9*a*a;if(p.y<0)continue;const v=sp.v.clone();v.y-=18*a;extra.push({pts:[p,p.clone().addScaledVector(v,-.025)],w0:.07,w1:.02})}
+ strip(rt<BOLTLIFE?curList.concat(extra):extra);boltGeo.setDrawRange(0,Infinity);boltMat.uniforms.k.value=rt<BOLTLIFE?k:.6;
+ // light: one hard flash on the contact frame, then a smooth fade over 0.2 s
+ const L=rt<.034?1:Math.max(0,1-(rt-.034)/.2)*.55;const c=new T.Vector3();curList[0].pts.forEach(p=>c.add(p));c.divideScalar(curList[0].pts.length);flash.position.copy(c);flash.intensity=26*L;hemi.intensity=(NIGHT?.5:1.3)*(1+.3*L*(rt<.034?1:.3))}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
