@@ -166,6 +166,7 @@ function Clips.fromBank(entry, move)
 	local knots = entry.knots
 	local clip = Clips.frameData(move)
 	clip.knots, clip.tracks = knots, {}
+	clip.free = entry.free -- the left hand is animated with the rest: the clients must not put it on the hilt
 	for key, ch in pairs(entry.pose) do
 		clip.tracks[key] = { unpackChannel(ch[1], 0.1) or 0, unpackChannel(ch[2], 0.1) or 0, unpackChannel(ch[3], 0.1) or 0 }
 	end

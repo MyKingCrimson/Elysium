@@ -151,7 +151,7 @@ do
 		self.weights = weights
 		end
 		local weights = self.weights
-		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.full)) and (weights.full or 0) < 0.5
+		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.free or self.clip.full)) and (weights.full or 0) < 0.5
 		self.ikW += ((wantIK and 1 or 0) - self.ikW) * (1 - math.exp(-14 * dt))
 		self:solve()
 		if self.ikW > 0.02 and w and w.LeftHand then
@@ -236,6 +236,7 @@ do
 			put(self.parts.LW.CFrame * KIN.GRIP * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
 		elseif off and off.Kind == "shield" then
 			put(self.parts.LE.CFrame * CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0))
+		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * CFrame.new(-0.95, 0.1, 0.15) * CFrame.Angles(math.rad(115), 0, 0))
 		else put(CFrame.identity) end
 		return "[" .. table.concat(out, ",") .. "]"
 	end

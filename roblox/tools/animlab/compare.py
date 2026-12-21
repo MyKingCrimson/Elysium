@@ -5,6 +5,8 @@ C = "weapon move kind type cover edge thrust reach pop popat through dip skate f
 def load(p): return {(r[0], r[1]): dict(zip(C, r)) for r in (l.rstrip("\n").split("\t") for l in open(p)) if len(r) >= 14}
 a, b = load(sys.argv[1]), load(sys.argv[2])
 H = lambda r, c="look": {int(x.split(":")[0]): float(x.split(":")[1]) for x in r.get(c, "").split(",") if x}
+new = sorted(k[1] for k in b if k not in a); b = {k: v for k, v in b.items() if k in a} # moves that did not exist before
+if new: print("NEW MOVES:", *new)
 same = [k for k in b if H(a[k], "hits").keys() == H(b[k], "hits").keys()]; late = max(abs(H(a[k], "hits")[i] - v) for k in b for i, v in H(b[k], "hits").items() if i in H(a[k], "hits"))
 diff = sum(len(H(a[k], "hits").keys() ^ H(b[k], "hits").keys()) for k in b); print(f"SERVER HITS: {len(same)} of {len(b)} moves hit exactly the same spots; {diff} of {sum(len(H(a[k],chr(104)+chr(105)+chr(116)+chr(115))) for k in b)} spots differ; largest timing change {late:.3f} frames")
 tot = {}

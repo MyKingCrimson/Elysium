@@ -264,7 +264,7 @@ Frame data per move (startup / active / recovery, lunge in studs):
 | Rapier Fencing | Light 1 | Destreza1 | thrust | 10 | 3 | 13 | 26 | 2.2 |  |
 | Rapier Fencing | Light 2 | Destreza2 | slash | 10 | 3 | 12 | 25 | 1.4000000000000001 |  |
 | Rapier Fencing | Light 3 | Destreza3 | slash | 11 | 4 | 14 | 29 | 1.4000000000000001 |  |
-| Rapier Fencing | Finisher 4 | DestrezaShove | strike | 15 | 4 | 32 | 51 | 3 |  |
+| Rapier Fencing | Finisher 4 | DestrezaStoccata | thrust | 18 | 4 | 36 | 58 | 3 |  |
 | Rapier Fencing | Heavy | DestrezaHeavy | thrust | 24 | 5 | 30 | 59 | 4.800000000000001 | 30f |
 | Rapier Fencing | Sprint | RapierSprint | thrust | 12 | 5 | 22 | 39 | 7 |  |
 | Rapier Fencing | Air | RapierAir | thrust | 11 | 6 | 19 | 36 |  |  |

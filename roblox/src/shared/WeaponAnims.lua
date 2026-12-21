@@ -389,11 +389,6 @@ A.Swings.Destreza3 = { lunge = 7, zone = "mid",
 	wind = { RS = { 70, 0, -45 }, RE = { 15, 0, 0 }, RW = { -110, 0, 0 }, LS = { -10, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, 35, 0 }, R = { 0, -10, 0 }, LK = { -15, 0, 0 } },
 	hit = { RS = { 100, 0, 35 }, RE = { 0, 0, 0 }, RW = { -70, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, -10, 0 }, R = { 0, -40, 0 } },
 	follow = { RS = { 110, 0, 45 }, RE = { 5, 0, 0 }, RW = { -65, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 2, -16, 0 }, R = { 0, -42, 0 } } }
--- 4 FINISHER: the sword draws back and the off hand shoves the chest
-A.Swings.DestrezaShove = { lunge = 15, finisher = true, zone = "mid",
-	wind = { RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -70, 0, 0 }, LS = { 40, 0, 10 }, LE = { 110, 0, 0 }, W = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
-	hit = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 90, 0, 0 }, LE = { 5, 0, 0 }, W = { -12, -30, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } },
-	follow = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 94, 0, 0 }, LE = { 0, 0, 0 }, W = { -14, -34, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } } }
 -- HEAVY: estocada de puño, the deep lunge with the back leg straight
 A.Swings.DestrezaHeavy = { lunge = 24, zone = "mid",
 	wind = { RS = { 70, 0, 15 }, RE = { 70, 0, 0 }, RW = { -130, 0, 0 }, LS = { 20, 0, -30 }, LE = { 60, 0, 0 }, W = { 10, 25, 0 }, R = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
