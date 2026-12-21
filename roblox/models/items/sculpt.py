@@ -418,6 +418,7 @@ def _unwrap(obj) -> None:
 
 def finish(name: str, parts: list):
     """Joins the light parts into the item and the fine parts into its hidden source."""
+    before = forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF
     forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF = EDGE_WEAR, ROUNDING, GRIME, RELIEF
     parts = _flat(parts)
     for obj in parts:
@@ -429,6 +430,9 @@ def finish(name: str, parts: list):
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         _unwrap(obj)
     item, source = _join(lo, name, SMOOTH_LO), _join(hi, name + "Source", SMOOTH_HI)
+    forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF = before  # a pack may hold plain forge items too
+    for family in {f for obj in (item, source) for f in (m.name for m in obj.data.materials)}:
+        bpy.data.materials[family].name = family + "+fine"  # so forge.py never reuses these finer shaders
     _select([item])
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
