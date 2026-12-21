@@ -24,13 +24,13 @@ def s_fire(ov,B,Wd,cf,g,age,rnd,pal):
     deep,body,hot=pal; cu=0.3+age*0.8; bf=bumpf(cu); inner=lambda u:1-cf*Wd*1.2*bf(u)
     ov=tight_glow(ov,B,(214,90,40),inner,cu+0.08,0.97); d=ImageDraw.Draw(ov)
     strokeD(d,B,col=deep,W=Wd,cf=0.0,age=age,seed=7,torn=1,ecol=deep,tailcol=deep)
-    centres=[rnd.uniform(0.4,0.55),rnd.uniform(0.66,0.76),rnd.uniform(0.86,0.95)][:rnd.choice([2,3,3])]
+    centres=[rnd.uniform(0.36,0.46),rnd.uniform(0.55,0.64),rnd.uniform(0.72,0.8),rnd.uniform(0.88,0.95)]
     for cc in centres:
-        for i in range(rnd.randint(3,5)):
+        for i in range(rnd.randint(3,6)):
             u=cc+rnd.uniform(-0.05,0.05); life=1-age*2.6*(1.25-u)
             if life<=0 or u>g+0.02: continue
             r0=np.array(B.pt(u,0.985)); bk=np.array(B.pt(u-0.08,0.985))-r0; bk/=np.linalg.norm(bk)+1e-6
-            Hh=rnd.choice([40,60,80,120])*rnd.uniform(0.85,1.15)*S*(0.5+u*0.6)*life; rise=age*40*S; base=rnd.uniform(10,20)*S*(0.6+0.4*life); ph=rnd.uniform(0,6)
+            Hh=rnd.choice([40,60,80,120,170])*rnd.uniform(0.85,1.15)*S*(0.5+u*0.6)*life; rise=age*40*S; base=rnd.uniform(10,20)*S*(0.6+0.4*life); ph=rnd.uniform(0,6)
             c=[r0+np.array([0,-Hh*s*0.75-rise*s])+bk*Hh*0.8*s**1.3+np.array([math.sin(s*8+ph)*5*S*s,0]) for s in np.linspace(0,1,20)]
             lw=[];rw=[]
             for k in range(len(c)):
@@ -39,7 +39,7 @@ def s_fire(ov,B,Wd,cf,g,age,rnd,pal):
             for col_,f,cut in ((deep,1.0,1.0),(body,0.62,0.85),(hot,0.25,0.5)):
                 n_=max(2,int(len(c)*cut)); L_=[tuple(c[k]+(lw[k]-c[k])*f) for k in range(n_)]; R_=[tuple(c[k]+(rw[k]-c[k])*f) for k in range(n_)]
                 d.polygon(L_+R_[::-1],fill=col_+(int(240*min(1,life*1.3)),))
-    layered2(d,B,cu,1,inner,pal,rnd,gaps=4,tear=1.0)
+    layered2(d,B,cu,1,inner,pal,rnd,gaps=4 if Wd<0.6 else 6,tear=1.0 if Wd<0.6 else 1.5)
     for i in range(14):
         u=rnd.uniform(0.15,0.95)
         if u<cu-0.15: continue
@@ -59,13 +59,16 @@ def s_sea(ov,B,Wd,cf,g,age,rnd,pal):
         col=[hot,body,body,deep,deep,deep][min(5,i)]
         d.polygon(poly(B,a,1,lambda u,cen=cen,wid=wid:cen(u)-wid(u)/2,lambda u,cen=cen,wid=wid:cen(u)+wid(u)/2,n=100),fill=col+(int(rnd.uniform(215,255)),))
     d.line([B.pt(u,0.995) for u in np.linspace(min(0.9,cu+0.2),0.995,30)],fill=WHITE+(255,),width=S)
-    if cu<0.6:  # one crest, at the tail, curling over
-        u0=cu+0.03; hgt=0.16*big*(1-age*0.7)
-        lip=[B.pt(u0+0.16*s,0.97+hgt*math.sin(math.pi*min(1,s*1.1))**0.8-0.08*s**3) for s in np.linspace(0,1,30)][::-1]
-        taper_line(d,lip,26*big,body,255); taper_line(d,lip,9*big,hot,255)
-        x,y=lip[0]
-        for k in range(16):  # foam torn off the crest, thrown back
-            r=rnd.uniform(1.5,4)*S; xx=x+rnd.uniform(-30,6)*S; yy=y+rnd.uniform(-14,18)*S; d.ellipse([xx-r,yy-r,xx+r,yy+r],fill=rnd.choice([WHITE,hot])+(int(rnd.uniform(170,255)),))
+    if cu<0.6:  # the crest grows out of the top ribbon at full width and curls over towards the tail
+        us_=cu+0.22; hgt=0.15*big*(1-age*0.7)
+        lip=[B.pt(us_-0.2*s,0.975+hgt*math.sin(math.pi*min(1,s*1.15))**0.8-0.1*s**3) for s in np.linspace(0,1,34)]
+        for k in range(len(lip)-1):
+            s=k/(len(lip)-1); w=max(1,int(S*(30*big*(1-s)**0.6+1)))
+            d.line([lip[k],lip[k+1]],fill=body+(255,),width=w)
+            d.line([lip[k],lip[k+1]],fill=hot+(255,),width=max(1,int(w*0.35)))
+        x,y=lip[-1]
+        for k in range(16):  # foam on the lip
+            r=rnd.uniform(1.5,4)*S; xx=x+rnd.uniform(-18,8)*S; yy=y+rnd.uniform(-10,14)*S; d.ellipse([xx-r,yy-r,xx+r,yy+r],fill=rnd.choice([WHITE,hot])+(int(rnd.uniform(170,255)),))
     return ov
 def s_storm(ov,B,Wd,cf,g,age,rnd,pal):
     deep,body,hot=pal; cu=0.12+age*0.85
@@ -91,9 +94,9 @@ def s_blood(ov,B,Wd,cf,g,age,rnd,pal):
     main=[(u,0.96) for u in np.linspace(0.995,cu,60)]
     hook=[(cu-0.07*math.sin(a),0.96-0.16*big*(1-math.cos(a))) for a in np.linspace(0,math.pi*0.95,30)]
     path=[B.pt(u,t) for u,t in main+hook][::-1]
-    taper_line(d,path,5*big,deep,255); taper_line(d,path,2.2*big,body,255)
-    tw=[(u+0.0,t+0.035*math.sin(u*55)) for u,t in main]
-    taper_line(d,[B.pt(u,t) for u,t in tw][::-1],1.4,hot,230)
+    taper_line(d,path,12*big,deep,255); taper_line(d,path,5*big,body,255)
+    tw=[(u,t+0.05*math.sin((u-cu)*14.7)) for u,t in main]
+    taper_line(d,[B.pt(u,t) for u,t in tw][::-1],2.2,hot,235)
     for i in range(5):
         u=rnd.uniform(max(cu,0.25),0.55); x,y=B.pt(u,rnd.uniform(0.85,0.97)); y+=rnd.uniform(8,30)*S+age*40*S; r=rnd.uniform(2,3)*S
         d.ellipse([x-r,y-r,x+r,y+r*1.15],fill=deep+(240,))
@@ -107,7 +110,7 @@ def s_holy(ov,B,Wd,cf,g,age,rnd,pal):
     d.line([B.pt(u,1.0) for u in np.linspace(cu+0.1,0.995,40)],fill=WHITE+(255,),width=S)
     if age==0 and g>=0.5:
         hx,hy=B.pt(1.0,1.0); bx,by=B.pt(0.97,1.0); a=math.atan2(hy-by,hx-bx)
-        for i in range(rnd.randint(3,5)):
+        for i in range(rnd.randint(3,6)):
             aa=a+rnd.uniform(-0.5,0.5); L=rnd.uniform(18,48)*S
             taper_line(d,[(hx+math.cos(aa)*L*s,hy+math.sin(aa)*L*s) for s in np.linspace(0,1,10)],2.5,hot,235)
         glint(d,B.pt(0.7,1.0),14*S,220)
