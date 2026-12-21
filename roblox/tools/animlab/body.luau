@@ -151,7 +151,7 @@ do
 		self.weights = weights
 		end
 		local weights = self.weights
-		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.full)) and (weights.full or 0) < 0.5
+		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.full or CLIPS.leftFree and CLIPS.leftFree(self.clip, (self.t - self.t0) * FPS * self.rate))) and (weights.full or 0) < 0.5
 		self.ikW += ((wantIK and 1 or 0) - self.ikW) * (1 - math.exp(-14 * dt))
 		self:solve()
 		if self.ikW > 0.02 and w and w.LeftHand then

@@ -13,6 +13,8 @@
 --     back foot pushes off its toes and is drawn up in the recovery (two-bone leg IK)
 --   * the pelvis sinks into the step and rises out of it, the head stays on the enemy
 --   * thrusts run down the weapon's own line, cuts lead with the edge, points stay off the floor
+--   * flair.luau adds what the fighter does for show: twirls, salutes, bigger coils and
+--     follow-throughs. It only touches frames the hit does not use
 --!nocheck
 local R_ = function(n) return require({ __mod = n }) end
 local KIN, CLIPS, MOVESETS, WEAPONS, ACFG = R_("Kinematics"), R_("Clips"), R_("Movesets"), R_("WeaponData"), R_("AnimConfig")
@@ -102,7 +104,15 @@ local function animate(name, wdef, set, move, take)
 	for _, p in ipairs(move.pre or {}) do table.insert(keyed, { f = math.max(1, round(windAt * p.at)), pose = p.pose }) end
 	local posts = {}
 	local lastPost = su + ac + K.FollowFrames
-	for _, p in ipairs(move.post or {}) do
+	local flair = Flair[move.id] or {}
+	local shown = {}
+	for _, p in ipairs(flair.post or {}) do -- a flourish names only what it moves: the rest stands on guard
+		local pose = {}
+		for k, v in pairs(guard) do pose[k] = v end
+		for k, v in pairs(p.pose) do pose[k] = v end
+		table.insert(shown, { at = p.at, pose = pose })
+	end
+	for _, p in ipairs(#shown > 0 and shown or move.post or {}) do
 		local f = su + ac + math.max(K.FollowFrames + 1, round(re * p.at))
 		if f > lastPost and f < len - 2 then table.insert(posts, { f = f, pose = p.pose }) lastPost = f end
 	end
@@ -113,6 +123,12 @@ local function animate(name, wdef, set, move, take)
 		local tr = {}
 		for c = 1, 3 do
 			local g, w, h, fo = comp(guard, key, c), comp(pW, key, c), comp(pH, key, c), comp(pF, key, c)
+			-- the body and the free arm coil further and are thrown further than the weapon needs
+			if key == "R" or key == "W" or role[key] == "F" then
+				local far = role[key] == "F" and 24 or 12
+				w += clampn((w - g) * take.push, -far, far)
+				fo += clampn((fo - g) * take.push + (fo - h) * take.push, -far, far)
+			end
 			local pts = { { 0, g } }
 			for _, p in ipairs(keyed) do table.insert(pts, { p.f, comp(p.pose, key, c) }) end
 			local tw = clampn(windAt + 1 + heavy * 3 + o.wind * lead, 2, su - 3)
@@ -181,6 +197,19 @@ local function animate(name, wdef, set, move, take)
 		end
 		F[i] = p
 	end
+
+	-- whole turns of the weapon in the hand; the turn stays on the joint until the end of the clip,
+	-- where it means the same pose
+	local free
+	for _, t in ipairs(flair.twirl or {}) do
+		local a, b = t.from * windAt, t.to * (windAt + 1)
+		if t.phase == "back" then a, b = su + ac + re * t.from, su + ac + re * t.to end
+		for i = 0, N do
+			F[i][t.joint][t.axis] += 360 * t.turns * smooth((i * step - a) / (b - a))
+		end
+		if t.joint == "RW" and wdef.LeftHand then free = free or {} table.insert(free, { a - 3, b - 1 }) end
+	end
+	if flair.free and wdef.LeftHand then free = { { su + ac + 3, su + ac + re * 0.74 } } end
 
 	-- legs --------------------------------------------------------------------
 	local air = move.kind == "air"
@@ -457,13 +486,16 @@ local function animate(name, wdef, set, move, take)
 	-- keep the point out of the floor
 	if armed and not air and move.src ~= "Butt" then
 		local floorY = -K.FloorDepth + K.FloorClear + 0.05
-		local a, b
+		-- each dip on its own, so a low sweep and a later flourish do not pull on each other
+		local dips = {}
 		for i = 0, N do
-			local y = (blade(i).tip + world(i)).Y
-			if y < floorY then a = a or i b = i end
+			if (blade(i).tip + world(i)).Y < floorY then
+				local last = dips[#dips]
+				if last and i - last[2] <= 14 then last[2] = i else table.insert(dips, { i, i }) end
+			end
 		end
-		if a then
-			fix(a, b, function(i)
+		for _, d in ipairs(dips) do
+			fix(d[1], d[2], function(i)
 				local y = (blade(i).tip + world(i)).Y
 				return { math.log(1 + math.exp(math.min(12 * (floorY + 0.06 - y), 60))) / 6 }
 			end, 6)
@@ -550,7 +582,7 @@ local function animate(name, wdef, set, move, take)
 		for key, v in pairs(p) do c[key] = { v[1], v[2], v[3] } end
 		table.insert(hit.pose, c)
 	end
-	return { hit = hit, F = F, step = step, knots = knots, drop = drop, rollAt = rollAt, yawAt = yawAt, old = old, len = len, move = move, su = su, ac = ac, re = re }
+	return { hit = hit, free = free, F = F, step = step, knots = knots, drop = drop, rollAt = rollAt, yawAt = yawAt, old = old, len = len, move = move, su = su, ac = ac, re = re }
 end
 
 -- writing -------------------------------------------------------------------------
@@ -610,16 +642,22 @@ local function entryText(nm, wdef, set, move, take)
 	local hr, hy = {}, {}
 	for q in ipairs(a.hit.knots) do hr[q], hy[q] = a.hit.roll[q] * 10, a.hit.yaw[q] * 5 end
 	table.insert(line, string.format("} }, hit = { roll = %s, yaw = %s, pose = { %s", channel(hr, 0.4), channel(hy, 0.4), table.concat(hl, ", ")))
-	return string.format("\t%s = { sig = %q, knots = {%s}, roll = %s, yaw = %s, drop = %s,\n\t\tpose = { %s } } },\n",
-		move.id, CLIPS.signature(move, set.Guard, wdef), table.concat(kn, ","), channel(ro), channel(ya), channel(dr), (string.gsub(table.concat(line, ", "), ", } }, hit", " }, hit")))
+	local free = ""
+	if a.free then
+		local l = {}
+		for _, w in ipairs(a.free) do table.insert(l, string.format("{%d,%d}", round(w[1]), round(w[2]))) end
+		free = " free = {" .. table.concat(l, ",") .. "},"
+	end
+	return string.format("\t%s = { sig = %q,%s knots = {%s}, roll = %s, yaw = %s, drop = %s,\n\t\tpose = { %s } } },\n",
+		move.id, CLIPS.signature(move, set.Guard, wdef), free, table.concat(kn, ","), channel(ro), channel(ya), channel(dr), (string.gsub(table.concat(line, ", "), ", } }, hit", " }, hit")))
 end
 
 local TAKES = {}
-for _, arc in ipairs({ true, false }) do
+for _, push in ipairs({ 0.35, 0.15 }) do for _, arc in ipairs({ true, false }) do
 	for _, shift in ipairs({ 0, 0.6, 1.2, 2 }) do
-		for _, lead in ipairs({ 1, 0.5 }) do table.insert(TAKES, { arc = arc, shift = shift, lead = lead }) end
+		for _, lead in ipairs({ 1, 0.5 }) do if push > 0.2 or shift % 1.2 == 0 then table.insert(TAKES, { arc = arc, shift = shift, lead = lead, push = push }) end end
 	end
-end
+end end
 local function spots(list) local t = {} for _, s in ipairs(list) do local i, f = string.match(s, "(%d+):(.+)") t[i] = tonumber(f) end return t end
 -- lower is better: the picture must agree with the hit first, then be clean, then be full
 local function cost(r, ref, take)
@@ -631,7 +669,7 @@ local function cost(r, ref, take)
 	return math.max(0, math.abs(dt) - 0.3) * 6 + (n > 0 and (1 - both / n) * 12 + math.max(0, both1 / n - 1.1) * 8 or 0)
 		+ math.max(0, r.edge - 8) * 0.25 + math.max(0, r.thrust - 6) * 0.3 + math.max(0, r.through - ref.through * 0.5) * 0.9
 		+ math.max(0, r.dip - 0.08) * 7 + math.max(0, r.pop - 35) * 0.1 + r.skate * 0.15
-		+ (take.lead < 1 and 0.8 or 0) + (take.arc and 0 or 0.4)
+		+ (take.lead < 1 and 0.8 or 0) + (take.arc and 0 or 0.4) + (0.35 - take.push) * 3
 end
 
 local byName = {}

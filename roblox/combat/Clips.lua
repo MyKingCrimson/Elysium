@@ -174,6 +174,7 @@ function Clips.fromBank(entry, move)
 	clip.drop = listTrack(knots, clip.dropK)
 	clip.yaw = listTrack(knots, clip.yawK)
 	clip.roll = listTrack(knots, clip.rollK)
+	clip.free = entry.free -- frames in which the left hand lets go of a two-handed weapon
 	clip.first = firstKnots(knots, clip.len)
 	-- the path the server sweeps for hits: eighths of a frame through the active window
 	if entry.hit then
@@ -979,6 +980,12 @@ end
 ---------------------------------------------------------------------------
 local NOTHING = { 0, 0, 0 }
 local function wrap180(a) return (a + 180) % 360 - 180 end
+-- true while a flourish has the left hand off the weapon
+function Clips.leftFree(clip, f)
+	if not clip.free then return false end
+	for _, w in ipairs(clip.free) do if f >= w[1] and f <= w[2] then return true end end
+	return false
+end
 function Clips.blendStart(r, frames, t)
 	local b = r.blend
 	if not b then return end -- nothing has been shown yet
@@ -1000,7 +1007,7 @@ function Clips.blendApply(r, src, roll, yaw, drop, t)
 			local off, vel = b.off[key], b.vel[key]
 			if not off then off, vel = { 0, 0, 0 }, { 0, 0, 0 } b.off[key], b.vel[key] = off, vel end
 			for c = 1, 3 do
-				off[c] = o[c] - n[c]
+				off[c] = wrap180(o[c] - n[c]) -- a twirl leaves whole turns on the wrist
 				vel[c] = math.clamp((o[c] - l[c]) * span, -100, 100)
 			end
 		end
