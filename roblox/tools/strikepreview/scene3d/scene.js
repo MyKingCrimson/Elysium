@@ -50,26 +50,34 @@ const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t,plain;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
-  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(vec3(1.,.93,.82),vec3(1.),plain);gl_FragColor=vec4(c*al,1.);}`});
+  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);gl_FragColor=vec4(c*al,1.);}`});
+const bodyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,uniforms:{t:{value:0}},
+ vertexShader:`attribute vec2 q;attribute float s;varying vec2 v;varying float sx;void main(){v=q;sx=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:NOISE+`uniform float t;varying vec2 v;varying float sx;void main(){float L=v.x,a=v.y;if(L>=1.)discard;
+  float n=fbm(vec2(sx*2.2,a*2.5-t*5.));float sh=smoothstep(0.,.35,a)*smoothstep(1.,.7,a);float n2=fbm(vec2(sx*5.,a*4.-t*7.));float k=sh*(.2+n*.9+n2*.35);float cut=.42+L*.7;float m=smoothstep(cut,cut+.2,k);if(m<=0.)discard;
+  float heat=clamp(k-L*.7,0.,1.);vec3 c=mix(vec3(.5,.07,.02),vec3(1.,.38,.07),smoothstep(.05,.4,heat));c=mix(c,vec3(1.,.8,.5),(1.-smoothstep(0.,.12,L))*smoothstep(.4,.8,heat));
+  float al=m*(.7-.4*L);gl_FragColor=vec4(c*al*1.1,al*.7);}`});
+const bodyGeo=new T.BufferGeometry();const bodyM=new T.Mesh(bodyGeo,bodyMat);bodyM.frustumCulled=false;bodyM.renderOrder=1.5;if(MODE=='fire')sc.add(bodyM);
 const cutGeo=new T.BufferGeometry();const cut=new T.Mesh(cutGeo,cutMat);cut.frustumCulled=false;sc.add(cut);
 // ---- flame particles (flipbook-like eroding puffs), embers, smoke
 const PMAX=400;
-function quadGeo(){const g=new T.BufferGeometry();const n=PMAX*4;g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('corner',new T.BufferAttribute(new Float32Array(n*2),2));g.setAttribute('pd',new T.BufferAttribute(new Float32Array(n*4),4));const id=[];for(let i=0;i<PMAX;i++){const a=i*4;id.push(a,a+1,a+2,a,a+2,a+3)}g.setIndex(id);return g}
-const PV=`attribute vec2 corner;attribute vec4 pd;varying vec2 vu;varying vec4 d;void main(){d=pd;vu=corner*.5+.5;vec3 rgt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
- float sz=pd.z;vec3 w=position+rgt*corner.x*sz+up*(corner.y+.6)*sz*pd.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
-const flameMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0}},vertexShader:PV,
+function quadGeo(){const g=new T.BufferGeometry();const n=PMAX*4;g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('corner',new T.BufferAttribute(new Float32Array(n*2),2));g.setAttribute('pd',new T.BufferAttribute(new Float32Array(n*4),4));g.setAttribute('vel',new T.BufferAttribute(new Float32Array(n*3),3));const id=[];for(let i=0;i<PMAX;i++){const a=i*4;id.push(a,a+1,a+2,a,a+2,a+3)}g.setIndex(id);return g}
+const PV=`attribute vec2 corner;attribute vec4 pd;attribute vec3 vel;varying vec2 vu;varying vec4 d;void main(){d=pd;vu=corner*.5+.5;
+ vec3 vd=normalize(cameraPosition-position);vec3 ax=length(vel)>.01?normalize(vel):vec3(0,1,0);ax=normalize(ax-vd*dot(ax,vd)+vec3(0,.001,0));vec3 sd=normalize(cross(ax,vd));
+ float sz=pd.z;vec3 w=position+sd*corner.x*sz+ax*(corner.y+.6)*sz*pd.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+const flameMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0}},vertexShader:PV,
  fragmentShader:NOISE+`uniform float t;varying vec2 vu;varying vec4 d;void main(){float L=d.x,sd=d.y;
   vec2 p=vu;float wob=fbm(vec2(p.y*2.2-t*2.5+sd*7.,sd*3.+p.x*.7));p.x+=(wob-.5)*.55*p.y;
   float w=1.-p.y*.8;float dx=(p.x-.5)/(.5*w+.001);float dy=(p.y-.28)/.72;float body=1.-clamp(dx*dx+(dy>0.?dy*dy:dy*dy*5.),0.,1.);
   float n=fbm(vec2(p.x*3.2+sd*13.,p.y*2.1-t*4.2-sd*5.));
   float k=body*(.35+n*1.25);float cut=.12+L*.95;float m=smoothstep(cut,cut+.18,k);
   if(m<=0.)discard;float heat=clamp(k-L*.85,0.,1.)*(1.-p.y*.5);
-  vec3 c=mix(vec3(.5,.08,.03),vec3(1.,.45,.1),smoothstep(.05,.3,heat));c=mix(c,vec3(1.,.88,.66),smoothstep(.42,.8,heat));
-  gl_FragColor=vec4(c*m*(.9-L*.45),1.);}`});
+  vec3 c=mix(vec3(.42,.06,.02),vec3(1.,.4,.08),smoothstep(.05,.32,heat));c=mix(c,vec3(1.,.66,.3),smoothstep(.5,.85,heat));c=mix(c,vec3(1.,.92,.75),(1.-smoothstep(.0,.18,L))*smoothstep(.4,.8,heat));
+  float al=m*(.85-L*.5);gl_FragColor=vec4(c*al*1.15,al*.75);}`});
 const emberMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0}},vertexShader:PV,
  fragmentShader:`varying vec2 vu;varying vec4 d;void main(){float r=length(vu-.5)*2.;float a=smoothstep(1.,.0,r);float fl=.6+.4*sin(d.y*40.+d.x*30.);gl_FragColor=vec4(vec3(1.,.62,.25)*a*a*fl*(1.-d.x),1.);}`});
 const smokeMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0}},vertexShader:PV,
- fragmentShader:NOISE+`uniform float t;varying vec2 vu;varying vec4 d;void main(){float r=length(vu-vec2(.5,.45))*2.;float n=fbm(vu*3.+vec2(d.y*9.,-t*1.5));float a=smoothstep(1.,.2,r+n*.5-.2)*sin(3.1416*d.x)*.16;if(a<=0.)discard;gl_FragColor=vec4(vec3(.16,.14,.14),a);}`});
+ fragmentShader:NOISE+`uniform float t;varying vec2 vu;varying vec4 d;void main(){float r=length(vu-vec2(.5,.45))*2.;float n=fbm(vu*3.+vec2(d.y*9.,-t*1.5));float a=smoothstep(1.,.2,r+n*.5-.2)*sin(3.1416*d.x)*.08;if(a<=0.)discard;gl_FragColor=vec4(vec3(.16,.14,.14),a);}`});
 const sets={flame:{mat:flameMat,list:[]},ember:{mat:emberMat,list:[]},smoke:{mat:smokeMat,list:[]}};
 for(const k in sets){const s=sets[k];s.geo=quadGeo();s.mesh=new T.Mesh(s.geo,s.mat);s.mesh.frustumCulled=false;sc.add(s.mesh)}
 sets.smoke.mesh.renderOrder=1;sets.flame.mesh.renderOrder=2;sets.ember.mesh.renderOrder=3;
@@ -77,18 +85,21 @@ const glow=new T.PointLight('#ff7a30',0,14,1.4);sc.add(glow);
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
-let prevTip=null;
+let prevTip=null,prevHand=null,prevTipE=null,nFl=0,nSm=0;
 function step(t){
  ARM.quaternion.copy(armQ(t));hero.updateMatrixWorld(true);
  const hand=W(HAND),tip=W(TIPL);hist.push({t,hand,tip});while(hist.length&&t-hist[0].t>.3)hist.shift();
  const vel=prevTip?tip.clone().sub(prevTip).divideScalar(DT):new T.Vector3();prevTip=tip.clone();
- if(MODE=='fire'&&t>=TW&&t<=TS+.015){
-  const ign=cl((t-TW)/.1); acc+=DT*400; accE+=DT*45;
-  while(acc>=1){acc-=1;const s=.12+R()*.88*ign;const p=hand.clone().lerp(tip,s);p.y+=(R()-.5)*.1;
-   const bv=vel.clone().multiplyScalar(.12*s);bv.y+=1.2+R()*1.2;bv.x+=(R()-.5)*.6;bv.z+=(R()-.5)*.6;emit('flame',p,bv,.34+R()*.1,.36+R()*.22+s*.12,1.45+R()*.5)}
-  while(accE>=1){accE-=1;const s=.2+R()*.8*ign;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
+ if(MODE=='fire'&&t>=TW&&t<=TS+.015&&prevHand){
+  const ign=cl((t-TW)/.04);const dist=tip.distanceTo(prevTipE);acc+=dist*9.5;accE+=dist*1.0;
+  while(acc>=1){acc-=1;const f=R();const h=prevHand.clone().lerp(hand,f),tp=prevTipE.clone().lerp(tip,f);
+   const s=1-Math.pow(R(),1.6)*(.4+.12*R());if(s>.12+.88*ign+.05)continue;const p=h.clone().lerp(tp,Math.min(1.02,s));
+   const bv=vel.clone().multiplyScalar((.12+.13*R())*s);bv.y+=.4+R()*.6;bv.x+=(R()-.5)*.5;bv.z+=(R()-.5)*.5;
+   const c=R();const sz=c<.15?.5+R()*.15:c<.5?.32+R()*.1:.18+R()*.08;nFl++;emit('flame',p,bv,.34+R()*.1,sz,1.5+R()*.6)}
+  while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
+ prevHand=hand.clone();prevTipE=tip.clone();
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
-  if(k=='flame'){o.v.y+=6.5*DT;o.v.multiplyScalar(1-3.5*DT);if(f>.72&&!o.sm&&R()<.07){o.sm=1;emit('smoke',o.p.clone().add(new T.Vector3(0,o.size*.9,0)),new T.Vector3(0,1.1,0),.55,o.size*1.1,1)}}
+  if(k=='flame'){o.v.y+=(2.5+14*f)*DT;o.v.multiplyScalar(1-3.5*DT);if(f>.72&&!o.sm&&nSm<3&&o.size>.45&&R()<.3){o.sm=1;nSm++;emit('smoke',o.p.clone().add(new T.Vector3(0,o.size*.9,0)),new T.Vector3(0,1.4,0),.6,o.size*.9,2.2)}}
   if(k=='ember'){o.v.y+=1.0*DT;o.v.x+=(R()-.5)*6*DT;o.v.z+=(R()-.5)*6*DT;o.v.multiplyScalar(1-1.8*DT)}
   if(k=='smoke'){o.v.multiplyScalar(1-1.2*DT);o.size*=1+.8*DT}
   o.p.addScaledVector(o.v,DT)}sets[k].list=L.filter(o=>o.age<o.life)}
@@ -98,18 +109,22 @@ function build(t){
  const live=hist.filter(h=>t-h.t<CUTLIFE&&h.t>=TW-.01&&h.t<=TS+.03);const pos=[],q=[],id=[];
  live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;const a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:.72);pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
  cutGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cutGeo.setAttribute('q',new T.Float32BufferAttribute(q,2));cutGeo.setIndex(id);
+{const BL=.42;const live=hist.filter(h=>t-h.t<BL&&h.t>=TW-.005&&h.t<=TS+.015);const pos=[],q=[],sx=[],id=[];let acc2=0,prv=null;
+  live.forEach((h,i)=>{const age=(t-h.t)/BL;const rise=Math.pow(t-h.t,1.6)*3.2;const a=h.hand.clone().lerp(h.tip,.58),b=h.hand.clone().lerp(h.tip,1.04);a.y+=rise*.6;b.y+=rise;
+   if(prv)acc2+=h.tip.distanceTo(prv);prv=h.tip;pos.push(a.x,a.y,a.z,b.x,b.y,b.z);q.push(age,0,age,1);sx.push(acc2,acc2);if(i){const k=(i-1)*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}});
+  bodyGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));bodyGeo.setAttribute('q',new T.Float32BufferAttribute(q,2));bodyGeo.setAttribute('s',new T.Float32BufferAttribute(sx,1));bodyGeo.setIndex(id)}
  let energy=0;
  for(const k in sets){const s=sets[k],P=s.geo.attributes.position.array,C=s.geo.attributes.corner.array,D=s.geo.attributes.pd.array;let n=0;
   const L=s.list.slice().sort((a,b)=>b.p.distanceTo(cam.position)-a.p.distanceTo(cam.position));
   for(const o of L){if(n>=PMAX)break;const f=o.age/o.life;let sz=o.size;if(k=='flame'){sz=o.size*(.7+.9*Math.sin(Math.min(1,f*1.25)*Math.PI*.5))*(1-.35*f);energy+=(1-f)}
-   for(let c=0;c<4;c++){const j=n*4+c;P.set([o.p.x,o.p.y,o.p.z],j*3);C.set([[-1,-1],[1,-1],[1,1],[-1,1]][c],j*2);D.set([f,o.sd,sz,o.stretch],j*4)}n++}
-  s.geo.setDrawRange(0,n*6);for(const a of['position','corner','pd'])s.geo.attributes[a].needsUpdate=true}
+   const V3=s.geo.attributes.vel.array;for(let c=0;c<4;c++){const j=n*4+c;P.set([o.p.x,o.p.y,o.p.z],j*3);V3.set(k=='smoke'?[0,1,0]:[o.v.x,o.v.y,o.v.z],j*3);C.set([[-1,-1],[1,-1],[1,1],[-1,1]][c],j*2);D.set([f,o.sd,sz,o.stretch],j*4)}n++}
+  s.geo.setDrawRange(0,n*6);for(const a of['position','corner','pd','vel'])s.geo.attributes[a].needsUpdate=true}
  // light at the flames' centre
  const fl=sets.flame.list;if(fl.length){const c=new T.Vector3();fl.forEach(o=>c.add(o.p));c.divideScalar(fl.length);glow.position.copy(c)}
  glow.intensity=Math.min(1,energy/40)*(14+4*Math.sin(t*61)+3*Math.sin(t*37))*(MODE=='fire'?1:0);
- for(const m of[cutMat,flameMat,emberMat,smokeMat])m.uniforms.t.value=t;
+ for(const m of[cutMat,flameMat,emberMat,smokeMat,bodyMat])m.uniforms.t.value=t;
 }
 cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);
 window.END=1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);r.render(sc,cam)};
-window.ready=true;
+window.ready=true;window.stats=()=>({nFl,nSm});
