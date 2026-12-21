@@ -1166,6 +1166,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		elseif def.tint == "worn" and garment then
 			-- a tear in cloth shows the dark layer under it: the garment's own colour darkened, never lightened
 			tint = garment:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)
+			-- pale cloth stays tan after that: pull it further until the inside reads as shadow
+			local light = 0.299 * tint.R + 0.587 * tint.G + 0.114 * tint.B
+			if light > MEND.Clothing.TearMax then tint = tint:Lerp(MEND.Clothing.Shadow, 1 - MEND.Clothing.TearMax / light) end
 		elseif def.tint == nil and not piece then
 			-- skin marks are multiplied toward the house grey-plum; on dark skin further down, never lightened to pink
 			local skin = host.Color
