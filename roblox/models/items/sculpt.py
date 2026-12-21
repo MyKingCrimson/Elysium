@@ -448,8 +448,9 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
     out.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
     source = bpy.data.objects[item["source"]]
-    scene.cycles.samples = SAMPLES
     settings = scene.render.bake
+    before = scene.cycles.samples, settings.margin
+    scene.cycles.samples = SAMPLES
     settings.use_selected_to_active, settings.use_cage = True, True
     settings.cage_extrusion, settings.max_ray_distance = CAGE, REACH
     settings.margin = 8
@@ -480,6 +481,8 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
         image.save()
         paths[channel] = path
     settings.use_selected_to_active, settings.use_cage = False, False
+    settings.cage_extrusion, settings.max_ray_distance = 0, 0
+    scene.cycles.samples, settings.margin = before
     data = source.data
     bpy.data.objects.remove(source)
     bpy.data.meshes.remove(data)
