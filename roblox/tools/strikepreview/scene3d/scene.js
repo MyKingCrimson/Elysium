@@ -45,12 +45,12 @@ const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`;
 // ---- the cut: a Beam-like ribbon over the last samples, near-white, gone in ~0.1 s (plain keeps it longer and wider)
-const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';
-const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0}},
+const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';const SEA=MODE=='sea';
+const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0},sea:{value:MODE=='sea'?1:0}},
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:NOISE+`uniform float t,plain,storm;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
+ fragmentShader:NOISE+`uniform float t,plain,storm,sea;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
-  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);gl_FragColor=vec4(c*al*mix(1.,.45,storm),1.);}`});
+  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);c=mix(c,mix(vec3(.55,.85,.9),vec3(.95,1.,1.),smoothstep(.4,.95,a)),sea);gl_FragColor=vec4(c*al*mix(1.,.45,storm)*mix(1.,.22,sea),1.);}`});
 const bodyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,uniforms:{t:{value:0}},
  vertexShader:`attribute vec2 q;attribute float s;varying vec2 v;varying float sx;void main(){v=q;sx=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t;varying vec2 v;varying float sx;void main(){float L=v.x,a=v.y;if(L>=1.)discard;
@@ -123,6 +123,68 @@ function storm(t){if(!STORM)return;const rt=t-FL0;
  strip(rt<BOLTLIFE?curList.concat(extra):extra);boltGeo.setDrawRange(0,Infinity);boltMat.uniforms.k.value=rt<BOLTLIFE?k:.6;
  // light: one hard flash on the contact frame, then a smooth fade over 0.2 s
  const L=rt<.034?1:Math.max(0,1-(rt-.034)/.2)*.55;const c=new T.Vector3();curList[0].pts.forEach(p=>c.add(p));c.divideScalar(curList[0].pts.length);flash.position.copy(c);flash.intensity=26*L;hemi.intensity=(NIGHT?.5:1.3)*(1+.3*L*(rt<.034?1:.3))}
+// ---- sea: a see-through sheet thrown off the cut keeps the swing's speed, tears into strings, then drops that fall and splash
+// over-blended (premultiplied), no glow, no light: water is see-through with a bright thin rim and small sharp highlights
+const seaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{night:{value:NIGHT?1:0}},
+ vertexShader:`attribute vec2 uv0;attribute vec4 pr;varying vec2 vu;varying vec4 vp;void main(){vu=uv0;vp=pr;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float night;varying vec2 vu;varying vec4 vp;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  void main(){float kind=vp.x,sd=vp.y,tear=vp.z,fade=vp.w;vec3 deep=mix(vec3(.30,.55,.62),vec3(.20,.36,.48),night),rimc=mix(vec3(.93,1.,1.),vec3(.80,.90,1.),night);
+   if(kind>1.5){ // splash ring on the ground
+    float d=length(vu-.5)*2.;float e=d+(n(vu*5.+sd)-.5)*.05;float ring=smoothstep(.8,.9,e)*(1.-smoothstep(.93,1.,e));float al=ring*.55*fade;gl_FragColor=vec4(rimc*al,al);return;}
+   vec2 q=(vu-.5)*2.;float d=length(q);float ns=n(vec2(vu.x*3.+sd*7.,vu.y*5.+sd*3.));float e=d+(ns-.5)*.12;
+   float inside=1.-smoothstep(.78,.98,e);
+   float br=smoothstep(tear-.12,tear+.12,n(vec2(vu.x*2.2+sd*5.,vu.y*7.+sd)));inside*=mix(1.,br,step(.01,tear)); // tearing: holes open along the sheet
+   float rim=smoothstep(.72,.9,e)*inside;
+   float spec=smoothstep(.22,.08,length(vu-vec2(.36+.2*h(vec2(sd)),.66)))*inside;
+   float al=clamp(.6*inside+rim*.3+spec,0.,1.)*fade;vec3 c=deep*(.6*inside)+rimc*(rim*.3)+vec3(1.)*spec;gl_FragColor=vec4(c*fade,al);}`});
+const seaGeo=new T.BufferGeometry();const seaM=new T.Mesh(seaGeo,seaMat);seaM.frustumCulled=false;seaM.renderOrder=3;if(SEA)sc.add(seaM);
+const water=[];const cols=[];let seaAcc=0,seaArc=0,seaCaught=0;const G=24,SHEETLIFE=.34;
+// the sheet is a strip of columns thrown off the blade; each column = inner + outer point with their own speed
+const sheetMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{night:{value:NIGHT?1:0}},
+ vertexShader:`attribute vec3 sh;varying vec3 vs;void main(){vs=sh;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float night;varying vec3 vs;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  void main(){float u=vs.x,v=vs.y,g=vs.z; // u along the arc (studs), v across 0 inner..1 outer, g = age/life
+   vec3 deep=mix(vec3(.32,.56,.62),vec3(.20,.34,.46),night),rimc=mix(vec3(.94,1.,1.),vec3(.78,.88,1.),night);
+   float edgeN=(n(vec2(u*2.3,3.))-.5)*.25;float vv=v+edgeN*(1.-v)*0.+edgeN*v; // ragged outer edge
+   float body=smoothstep(0.,.3,v)*(1.-smoothstep(.86,1.,vv));float sep=smoothstep(.05,.3,g);
+   float tear=smoothstep(.15,.9,g);float str=n(vec2(u*1.1,v*9.));float keep=smoothstep(tear-.08,tear+.08,str+.15*(1.-tear));body*=mix(1.,keep,step(.001,tear));
+   float rim=smoothstep(.62,.88,vv)*(1.-smoothstep(.95,1.,vv))*body+ (1.-smoothstep(.0,.12,abs(str-tear)))*tear*body*.0;
+   float edgeT=(1.-smoothstep(.0,.06,abs(keep-.5)))*tear*.9*smoothstep(0.,.2,v); // bright where it tears
+   float spec=step(.93,n(vec2(u*4.,v*3.)+7.))*body*.9;
+   float fade=1.-smoothstep(.75,1.,g);
+   float al=clamp(body*.24*sep+rim*.75+edgeT*.6+spec,0.,1.)*fade;vec3 c=deep*body*.24*sep+rimc*(rim*.75+edgeT*.6)+vec3(1.)*spec;gl_FragColor=vec4(c*fade,al);}`});
+const sheetGeo=new T.BufferGeometry();const sheetM=new T.Mesh(sheetGeo,sheetMat);sheetM.frustumCulled=false;sheetM.renderOrder=2.5;if(SEA)sc.add(sheetM);
+function seaEmit(t,hand,tip,ph,pt,vel){if(!SEA||!ph||t<TW||t>TS+.01)return;const dist=tip.distanceTo(pt);seaArc+=dist;
+ if(seaArc>1.5){const i0=hand.clone().lerp(tip,.8),o0=tip.clone().add(tip.clone().sub(hand).normalize().multiplyScalar(.15));
+  const out=tip.clone().sub(hero.position).setY(0).normalize();const vi=vel.clone().multiplyScalar(.07).addScaledVector(out,2.5);vi.y+=3.5;const vo=vel.clone().multiplyScalar(.12).addScaledVector(out,5.5);vo.y+=5.5; /* keeps some swing speed, thrown outward and up, falls in an arc */cols.push({t0:t,u:seaArc,pi:i0,po:o0,vi,vo,dropped:0,sd:R()})}
+ if(!seaCaught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){seaCaught=1;
+   for(let j=0;j<7;j++){const q=new T.Vector3(foe.position.x-.6,p.y+(R()-.5)*.8,p.z+(R()-.5)*.8);water.push({k:'drop',p:q,v:new T.Vector3(-3-R()*4,1+R()*3.5,(R()-.5)*6),age:0,w:.14+R()*.1,sd:R()})}break}}}}
+function seaStep(){const add=[];const t=simT;
+ for(const c of cols){const age=t-c.t0;if(age>SHEETLIFE+.05)continue;for(const [p,v,dr] of [[c.pi,c.vi,2.8],[c.po,c.vo,1.6]]){v.y-=G*.6*DT;v.x*=1-dr*DT;v.z*=1-dr*DT;p.addScaledVector(v,DT)}
+  if(!c.dropped&&age>SHEETLIFE*(.55+.35*c.sd)){c.dropped=1;const nd=R()<.35?2:1;for(let j=0;j<nd;j++){const f=.4+R()*.6;const p=c.pi.clone().lerp(c.po,f);const v=c.vi.clone().lerp(c.vo,f);v.x+=(R()-.5)*1.5;v.y+=(R()-.5)*1.5;v.z+=(R()-.5)*1.5;add.push({k:'drop',p,v,age:0,w:.13+R()*.13,sd:R()})}}}
+ for(const o of water){o.age+=DT;if(o.k=='ring')continue;o.v.y-=G*DT;o.v.x*=1-.4*DT;o.v.z*=1-.4*DT;o.p.addScaledVector(o.v,DT);
+  if(o.p.y<.04&&o.v.y<0){o.dead=1;if(o.k=='drop'){add.push({k:'ring',p:new T.Vector3(o.p.x,.03,o.p.z),v:new T.Vector3(),age:0,life:.3,w:.3+o.w*2.5,sd:R()});
+    if(o.w>.17)for(let j=0;j<2;j++)add.push({k:'spl',p:new T.Vector3(o.p.x,.05,o.p.z),v:new T.Vector3((R()-.5)*2.4,2+R()*1.5,(R()-.5)*2.4),age:0,w:.07+R()*.04,sd:R()})}}}
+ for(let i=water.length-1;i>=0;i--){const o=water[i];if(o.dead||o.age>(o.k=='ring'?o.life:2.5))water.splice(i,1)}water.push(...add);
+ // budget (Roblox: ~40 particles at High): rings and splash bits go first, drops in flight are kept
+ for(const [k,cap] of [['ring',8],['spl',8]]){let n=0;for(let i=water.length-1;i>=0;i--)if(water[i].k==k&&++n>cap)water.splice(i,1)}
+ while(water.length>44){const i=water.findIndex(o=>o.k!='drop');water.splice(i<0?0:i,1)}}
+function seaBuild(){if(!SEA)return;const t=simT;
+ // sheet strip
+ {const live=cols.filter(c=>t-c.t0<SHEETLIFE);const pos=[],sh=[],id=[];live.forEach((c,i)=>{const g=(t-c.t0)/SHEETLIFE;pos.push(c.pi.x,c.pi.y,c.pi.z,c.po.x,c.po.y,c.po.z);sh.push(c.u,0,g,c.u,1,g);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
+  sheetGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));sheetGeo.setAttribute('sh',new T.Float32BufferAttribute(sh,3));sheetGeo.setIndex(id)}
+ const pos=[],uv=[],pr=[],id=[];const cp=cam.position;
+ for(const o of water){const k0=pos.length/3;let A,B;
+  if(o.k=='ring'){const r=o.w*(.25+.75*Math.sqrt(o.age/o.life));A=new T.Vector3(r,0,0);B=new T.Vector3(0,0,r*.95);}
+  else{const sp=o.v.length();const ax=sp>.01?o.v.clone().divideScalar(sp):new T.Vector3(0,1,0);const side=ax.clone().cross(cp.clone().sub(o.p).normalize()).normalize();
+   const L=o.w*(1+Math.min(2.2,sp*.07)),Wd=o.w;A=ax.multiplyScalar(L*.5);B=side.multiplyScalar(Wd*.5)}
+  for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const p=o.p.clone().addScaledVector(A,sy).addScaledVector(B,sx);pos.push(p.x,p.y,p.z);uv.push((sx+1)/2,(sy+1)/2)}
+  const kind=o.k=='ring'?2:0;const fade=o.k=='ring'?1-o.age/o.life:1;for(let j=0;j<4;j++)pr.push(kind,o.sd,0,fade);id.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ seaGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));seaGeo.setAttribute('uv0',new T.Float32BufferAttribute(uv,2));seaGeo.setAttribute('pr',new T.Float32BufferAttribute(pr,4));seaGeo.setIndex(id)}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
@@ -140,8 +202,10 @@ function step(t){
   if(!caught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){caught=1;
      for(let j=0;j<7;j++){const q=new T.Vector3(foe.position.x-.55,p.y+(R()-.5)*1.4,p.z+(R()-.5)*1.2);emit('flame',q,new T.Vector3(-.3,1.6+R(),(R()-.5)*.4),.35+R()*.15,1.0+R()*.4,1.35)}break}}}
   while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
+ if(SEA)seaEmit(t,hand,tip,prevHand,prevTipE,vel);
  if(STORM&&t>=TW&&t<=TS+.01&&Math.floor(t*240)%3==0)arcPts.push(hand.clone().lerp(tip,.92));
  prevHand=hand.clone();prevTipE=tip.clone();
+ if(SEA)seaStep();
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
   if(k=='flame'){o.v.y+=(6+10*f)*DT;o.v.x*=1-4*DT;o.v.z*=1-4*DT;o.v.y*=1-.6*DT;if(f>.72&&!o.sm&&nSm<3&&o.size>.45&&R()<.3){o.sm=1;nSm++;emit('smoke',o.p.clone().add(new T.Vector3(0,o.size*.9,0)),new T.Vector3(0,1.4,0),.6,o.size*.9,2.2)}}
   if(k=='ember'){o.v.y+=1.0*DT;o.v.x+=(R()-.5)*6*DT;o.v.z+=(R()-.5)*6*DT;o.v.multiplyScalar(1-1.8*DT)}
@@ -151,7 +215,7 @@ function step(t){
 function build(t){
  // cut ribbon
  const live=hist.filter(h=>t-h.t<CUTLIFE&&h.t>=TW-.01&&h.t<=TS+.03);const pos=[],q=[],id=[];
- live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;let a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:STORM?.86:.72);if(STORM)a=h.tip.clone().lerp(a,Math.min(1,i/5)); /* storm: thin, tapered start; the bolt is the cut */pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
+ live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;let a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:(STORM||SEA)?.86:.72);if(STORM||SEA)a=h.tip.clone().lerp(a,Math.min(1,i/5)); /* storm: thin, tapered start; the bolt is the cut */pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
  cutGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cutGeo.setAttribute('q',new T.Float32BufferAttribute(q,2));cutGeo.setIndex(id);
 {const BL=.12;const live=hist.filter(h=>t-h.t<BL&&h.t>=TW-.005&&h.t<=TS+.015);const pos=[],q=[],sx=[],id=[];let acc2=0,prv=null;
   live.forEach((h,i)=>{const age=(t-h.t)/BL;const rise=0;const a=h.hand.clone().lerp(h.tip,.58),b=h.hand.clone().lerp(h.tip,1.04);a.y+=rise*.6;b.y+=rise;
@@ -170,5 +234,5 @@ function build(t){
 }
 cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);
 window.END=1.6;
-window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);r.render(sc,cam)};
-window.ready=true;window.stats=()=>({nFl,nSm});
+window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();r.render(sc,cam)};
+window.ready=true;window.stats=()=>({nFl,nSm,nW:water.length});
