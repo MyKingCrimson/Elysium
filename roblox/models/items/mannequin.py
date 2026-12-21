@@ -185,7 +185,9 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
     import cloth_meshes  # noqa: E402
     made = []
-    for mod in (armour_forged, armour_styles, armour_hide, armour_lore):
+    for mod in (sys.modules.get("armour_smith"), armour_forged, armour_styles, armour_hide, armour_lore):
+        if made or mod is None:
+            continue
         for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
             colour = "#B4B4B4" if GREY else colour  # the grey test shows the cloth's shape too (the critic's side view)
             grid = cloth_meshes.KINDS[kind]()
