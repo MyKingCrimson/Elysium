@@ -149,8 +149,9 @@ SECTIONS = {
 
 
 class Hair:
-    def __init__(self, name: str):
+    def __init__(self, name: str, detail: float = 1.0):
         self.name = name
+        self.detail = detail  # share of the rings along each lock, loc and coil that is kept (styles.build lowers it)
         self.rng = np.random.default_rng(zlib.crc32(name.encode()))
         self.v = {c: [] for c in CHANNELS}
         self.f = {c: [] for c in CHANNELS}
@@ -168,11 +169,14 @@ class Hair:
         chans = [channel] if channel else CHANNELS
         return sum(len(f) - 2 for c in chans for f in self.f[c])
 
+    def rings(self, n: int, least: int = 4) -> int:
+        return min(n, max(least, round(n * self.detail)))
+
     def r(self, a: float, b: float) -> float:
         return float(self.rng.uniform(a, b))
 
     # ---- scalp ------------------------------------------------------------------------------
-    def cap(self, line="soft", h=0.035, channel="Hair", segs=36, rings=6, shade=(.62, .8), hole=None, inset=0.0):
+    def cap(self, line="soft", h=0.035, channel="Hair", segs=36, rings=6, shade=(.84, .8), hole=None, inset=0.0):
         """A shell over the scalp down to the hairline. hole = polar angle of a bare crown."""
         keys = LINE[line] if isinstance(line, str) else line
         az_k, z_k = [k[0] for k in keys], [k[1] for k in keys]
@@ -209,6 +213,7 @@ class Hair:
     def lock(self, points, width, thick=None, n=7, section="clump", root=.55, belly=.35, tip=0.0, h=0.015,
              shade=(.62, 1.0, .9), channel="Hair", roll=0.0, face=None, push=True):
         """A tapered clump swept along points (studs). root/tip = share of the width at the ends, belly = where it is widest."""
+        n = self.rings(n)
         P = spline(points, n)
         if push:
             P = np.array([clear(p, h) for p in P])
@@ -356,7 +361,7 @@ class Hair:
             aa = a + swing / r
             x, y = math.sin(aa) * r, -math.cos(aa) * r
             t = float(smooth(-.2, SHOULDER_Z + .02, z)) if z1 < SHOULDER_Z - .04 else 0.0
-            want = TORSO[1] + gap + h
+            want = TORSO[1] + (.08 + h * .5 if front else gap + h)
             y = y + ((-max(want, -y) if front else max(want, y)) - y) * t
             pts.append(np.array([x, y, z]))
         return pts
@@ -386,7 +391,7 @@ class Hair:
         for az in azs:
             fold = min(az % 360, 360 - az % 360)
             z = float(np.interp(fold, [k[0] for k in keys], [k[1] for k in keys]))
-            starts.append((at(az, z - .015, -.03), width))
+            starts.append((at(az, z - .02, -.012), width))
         starts += [(on(a, p, -.01), width * 1.1) for a, p in roots]
         for p0, w in starts:
             d0 = p0 / np.linalg.norm(p0)
@@ -438,6 +443,7 @@ class Hair:
 
     def lump(self, a, b, c, w, t, out, channel, shade=.9, sides=6):
         """One plump link: a pointed ellipsoid through three points."""
+        sides = self.rings(sides)
         pts = spline([a, b, c], 4)
         verts, shades, faces = [pts[0]], [shade * .62], []
         d = (c - a) / (np.linalg.norm(c - a) + 1e-9)
@@ -460,6 +466,7 @@ class Hair:
     # ---- locs, coils, afro -------------------------------------------------------------------
     def rope(self, points, r0, r1, n=8, sides=5, knobs=.12, channel="Hair", shade=(.62, .95, .85), push=True, twist=0.0):
         """A loc, twist or thin braid: a knotted tube with a blunt end."""
+        n, sides = self.rings(n), self.rings(sides)
         P = spline(points, n)
         if push:
             P = np.array([clear(p, r0 * .7) for p in P])
@@ -490,6 +497,7 @@ class Hair:
 
     def coil(self, points, radius, r0, turns=3.0, n=20, sides=4, channel="Hair", shrink=.35, shade=(.65, 1, .9), hand=None):
         """A ringlet: a flat ribbon wound around a path."""
+        n = self.rings(n, round(turns * 5))
         P = spline(points, n)
         T = np.gradient(P, axis=0)
         T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
@@ -577,7 +585,7 @@ class Hair:
                 an, lat = a0 + t * 2.5, lat0 + (lat1 - lat0) * t
                 rr = r * math.cos(min(1.5, abs(lat)))
                 pts.append(c + (u * math.cos(an) + w * math.sin(an)) * rr + ax * r * flat * math.sin(max(-1.4, min(1.4, lat))))
-            P = spline(pts, 6)
+            P = spline(pts, self.rings(6))
             self._wrap(P, c, width, r * .3, channel)
 
     def _wrap(self, P, c, width, thick, channel):

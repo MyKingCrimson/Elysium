@@ -1,6 +1,6 @@
 """Labelled preview sheets, one per style group plus one overview, from the images render.py made.
 
-Usage: python sheets.py <render-dir> <out-dir>
+Usage: python sheets.py <render-dir> <out-dir> [changed style ...]   (also reads <render-dir>/peoples/<people>/ and /armour/)
 Dependencies: pillow, styles.py. Colours follow the Elysium Game design system (dark panel, ink, bronze rule).
 """
 from __future__ import annotations
@@ -37,7 +37,11 @@ def page(title: str, note: str, cells: list, cols: int, out: Path):
     im.save(out, quality=90)
 
 
-def main(src: Path, out: Path):
+def tiles(src: Path, names) -> list:
+    return [(Image.open(src / f"{n}.png"), styles.STYLES[n]["label"]) for n in names]
+
+
+def main(src: Path, out: Path, changed=()):
     out.mkdir(parents=True, exist_ok=True)
     everything = []
     for k, group in enumerate(styles.GROUPS):
@@ -52,8 +56,12 @@ def main(src: Path, out: Path):
     fits = [(Image.open(p), f"{p.parent.name.replace('Elf', ' elf')}: {styles.STYLES[p.stem]['label']}") for p in sorted((src / "peoples").glob("*/*.png")) if p.stem in styles.STYLES]
     if fits:
         page("On other peoples", "ears and horns stay clear", fits, 2, out / "hair-11-peoples.jpg")
+    if changed:
+        page("Changed styles", "front, side and back", tiles(src, changed), 3, out / "hair-12-changed.jpg")
+    if (src / "armour").exists():
+        page("Over plate armour", "", tiles(src / "armour", sorted(p.stem for p in (src / "armour").glob("*.png"))), 1, out / "hair-13-armour.jpg")
     page("Hairstyles", f"{len(everything)} styles", everything, 12, out / "hair-00-overview.jpg")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:])

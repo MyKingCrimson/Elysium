@@ -1,6 +1,7 @@
 """Preview renders of hairstyles on the game's head, one image per style (three views).
 
-Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE
+Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
+    HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
 from __future__ import annotations
@@ -153,6 +154,24 @@ def race_part(name: str, color: str, size, offset):
     return ob
 
 
+def armour(style: str) -> list:
+    """A forged set's chest, shoulders and arms in plain grey, on the game's body boxes, at the head's height here."""
+    os.environ["MANNEQUIN_GREY"] = "1"
+    sys.path.insert(0, str(HERE.parent / "items"))
+    import mannequin
+    out = []
+    for ob in mannequin.figure(style, None, Path("/tmp"), None, "Gothic", material("Dummy", lin("#4a4038"), .8)):
+        if ob.name.startswith("Cylinder"):  # its stand-in head
+            bpy.data.objects.remove(ob)
+            continue
+        ob.location.y -= 300
+        ob.location.z -= mannequin.BODY["Head"][1][1]
+        out.append(ob)
+    keep = set(out)
+    bpy.context.view_layer.update()
+    return list(keep)
+
+
 def box(size, at, mat):
     bpy.ops.mesh.primitive_cube_add(size=1, location=at)
     ob = bpy.context.object
@@ -200,6 +219,8 @@ def render(name: str, out: Path):
     face = ["Steady", "Keen", "Hooded", "Bright", "Stern", "Sly", "Weary", "Proud", "Grim", "Gentle"][i % 10]
     long = min([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [0])
     parts = [head_object(skin, face, dye)]
+    if os.environ.get("HAIR_ARMOUR"):
+        parts += armour(os.environ["HAIR_ARMOUR"])
     parts += [race_part(*p) for p in people[2]] if people else []
     shirt = material("Shirt", lin("#4a4038"), .8)
     sk = material("Skin2", lin(skin), .5)
