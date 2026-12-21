@@ -179,6 +179,86 @@ def holy(seed):
     return pressed(m.astype(np.float32), seed)
 
 
+def wedge(x, y, degrees, length, head, tail=3.0):
+    """One stylus press: a broad head at (x, y), hollowed along its top edge, drawn out to a tail toward `degrees`."""
+    a = math.radians(degrees)
+    c, s = math.cos(a), math.sin(a)
+    half, neck = head / 2, head * 0.95
+    edge = [(-4, -half), (head * 0.13, -half * 0.45), (head * 0.17, 0), (head * 0.13, half * 0.45), (-4, half)]
+    side = [(neck * 0.35, half * 0.5), (neck, tail), (length, tail * 0.55)]
+    pts = edge + side + [(px, -py) for px, py in reversed(side)]
+    return poly([(x + u * c - v * s, y + u * s + v * c) for u, v in pts], 0.25)
+
+
+def over(m, piece, gap=4):
+    """Lays a piece on top with a clear cut round it, so crossing wedges stay readable."""
+    img = Image.fromarray((piece * 255).astype(np.uint8)).resize((CELL * 2, CELL * 2), Image.BOX)
+    cut = np.asarray(img.filter(ImageFilter.MaxFilter(gap * 4 + 1)).resize((N, N), Image.BICUBIC), np.float32) / 255
+    return np.maximum(np.minimum(m, 1 - cut), piece)
+
+
+# Middle marks offered to the owner on Dec 21 after the raised hands were turned down. All are built from wedges or real signs.
+def mark_wholeness(font):
+    """The diamond of the sign SILIM (whole, well) made even on every side, with the god-star held inside."""
+    m = np.zeros((N, N), np.float32)
+    corners = [(0, -112), (112, 0), (0, 112), (-112, 0)]
+    for i, (x, y) in enumerate(corners):
+        to = corners[(i + 1) % 4]
+        angle = math.degrees(math.atan2(to[1] - y, to[0] - x))
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        m = over(m, wedge(x + c * 12, y + s * 12, angle, 138, 46, 6), 3)
+    return pressed(np.maximum(m, star(0, 0, 44, 14)), 61)
+
+
+def mark_holy_sign(font):
+    return sign(font, 0x121AC, 62)
+
+
+def mark_wedge_star(font):
+    m = np.zeros((N, N), np.float32)
+    for i in range(8):
+        a = math.radians(i * 45 - 90)
+        m = np.maximum(m, wedge(math.cos(a) * 106, math.sin(a) * 106, i * 45 + 90, 94, 56 if i % 2 == 0 else 46, 5))
+    return pressed(np.maximum(m, circle(7, 14)), 63)
+
+
+def mark_wedge_sun(font):
+    m = np.maximum(circle(42, 8), circle(9, 18))
+    for i in range(8):
+        a = i * 45 - 90
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        m = np.maximum(m, wedge(c * 58, s * 58, a, 56 if i % 2 == 0 else 42, 42 if i % 2 == 0 else 32, 4))
+    return pressed(m, 64)
+
+
+def mark_life_star(font):
+    life = sign(font, 0x122FE, 65)
+    img = Image.fromarray((np.clip(life, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(4 * K + 1))
+    m = shifted(np.asarray(img, np.float32) / 255, 0, 36, 1.04)
+    return np.maximum(m, pressed(star(0, -66, 46, 15), 66))
+
+
+def mark_wedge_altar(font):
+    m = np.zeros((N, N), np.float32)
+    for x, top, length, head in ((0, -70, 118, 54), (-46, -30, 78, 44), (46, -30, 78, 44)):
+        m = np.maximum(m, wedge(x, top, 90, length, head, 7))
+    for y, reach in ((68, 84),):
+        m = over(m, np.maximum(wedge(-reach, y, 0, reach, 40, 7), wedge(reach, y, 180, reach, 40, 7)), 2)
+    return pressed(np.maximum(m, star(0, -96, 24, 8)), 67)
+
+
+def shifted(mask, dx, dy, scale):
+    img = Image.fromarray((np.clip(mask, 0, 1) * 255).astype(np.uint8))
+    side = int(N * scale)
+    out = Image.new("L", (N, N), 0)
+    out.paste(img.resize((side, side), Image.LANCZOS), ((N - side) // 2 + int(dx * K), (N - side) // 2 + int(dy * K)))
+    return np.asarray(out, np.float32) / 255
+
+
+MARKS = {"Whole": mark_wholeness, "Pure": mark_holy_sign, "WedgeStar": mark_wedge_star,
+         "WedgeSun": mark_wedge_sun, "Life": mark_life_star, "Altar": mark_wedge_altar}
+
+
 def crack(seed):
     """Dry clay splitting: one straight wedge at each of the four places the rim comes apart (the cell's axes), widest at
     the rim and dying out at the inner ring. The centre never cracks: nothing dark may cross the domain's mark."""

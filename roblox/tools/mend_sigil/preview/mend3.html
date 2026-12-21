@@ -58,7 +58,7 @@ function stroke(name, x, y, rot, size, order) {
 const EDGE = 2.2; // the ring cell's width in radii: its rim sits at 1
 stroke('Ring', 0, 0, 0, EDGE, 0);
 ['KU3', 'ZI', 'TI', 'LA', 'DI', 'A', 'ZU', 'SHU'].forEach((n, i) => { const a = 90 - i * 45, d = 80.5 / 128 * EDGE / 2; stroke('Sign' + n, Math.cos(a * Math.PI / 180) * d, Math.sin(a * Math.PI / 180) * d, a - 90, n === 'KU3' ? 0.36 : 0.42, 1 + i); });
-stroke('Holy', 0, 0, 0, 1.03, 9); // the domain's mark: stays upright while the seal turns
+stroke('Holy', 0, 0, 0, 1.03, 9); if (P.get('mark')) strokes.at(-1).m.map = tex(`../marks/${P.get('mark')}.png`); // the domain's mark: stays upright while the seal turns
 const haloM = new THREE.MeshBasicMaterial({ map: S('Halo'), transparent: true, depthWrite: false, color: PALE, opacity: 0 });
 const haloQ = new THREE.Mesh(new THREE.PlaneGeometry(2.9 * R, 2.9 * R), haloM); haloQ.position.z = -0.02; sigil.add(haloQ);
 // gold motes drift up out of the band while the sigil is held
