@@ -27,6 +27,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
 local Clips = require(ReplicatedStorage:WaitForChild("Clips"))
+local Kinematics = require(ReplicatedStorage:WaitForChild("Kinematics"))
 
 local M = {}
 M.Sets = {}
@@ -124,6 +125,40 @@ function M.get(id)
 	return M.Sets[id]
 end
 
+-- Stances stand on the ground: the hips sink as far as the bent knees ask and both
+-- feet rest flat where the pose put them. set.Sink.<Stance> is that depth in studs,
+-- set.Feet.<Stance> where the ankles stand (x, z in root space).
+do
+	local rig = Kinematics.stockRig(1)
+	local floorY = -CFG.Keying.FloorDepth + Kinematics.Leg.Ankle
+	local top = Vector3.new(0, 0.1, 0)
+	local function ground(pose)
+		local low = math.huge
+		local spots = {}
+		for _, s in ipairs({ "R", "L" }) do
+			local p = Kinematics.part(rig, pose, s .. "A") * top
+			spots[s] = p
+			low = math.min(low, p.Y)
+		end
+		local sink = math.max(0, low - floorY)
+		local out = copyPose(pose)
+		local pelvis = Kinematics.part(rig, { R = pose.R, drop = sink }, "R")
+		for s, p in pairs(spots) do
+			local l = pelvis:PointToObjectSpace(Vector3.new(p.X, floorY, p.Z))
+			local hx, hz, k, ax, az = Kinematics.legIK(s == "R" and 1 or -1, l.X, l.Y, l.Z, pelvis)
+			out[s .. "H"], out[s .. "K"], out[s .. "A"] = { hx, 0, hz }, { k, 0, 0 }, { ax, 0, az }
+		end
+		return out, sink, { R = { spots.R.X, spots.R.Z }, L = { spots.L.X, spots.L.Z } }
+	end
+	for _, id in ipairs(M.Order) do
+		local set = M.Sets[id]
+		set.Sink, set.Feet = {}, {}
+		for _, name in ipairs({ "Guard", "Idle", "Block" }) do
+			if set[name] then set[name], set.Sink[name], set.Feet[name] = ground(set[name]) end
+		end
+	end
+end
+
 -- Every move of a set, in order: lights, heavy, sprint, air, skill.
 function M.moves(set)
 	local out = {}
@@ -143,13 +178,35 @@ function M.move(set, slot, index)
 	return set[slot] or (slot == "Sprint" and set.Light[1]) or (slot == "Air" and set.Heavy) or nil
 end
 
+-- The finished motion of a move (ReplicatedStorage.ClipBank.<Moveset>), or nil when
+-- there is none or the move has changed since it was made (M.Stale lists those).
+M.Stale = {}
+local banks = {}
+function M.banked(wdef, set, move)
+	local bank = banks[set.id]
+	if bank == nil then
+		local folder = ReplicatedStorage:FindFirstChild("ClipBank")
+		local module = CFG.Bank.Enabled and folder and folder:FindFirstChild(set.id)
+		local ok, res = pcall(function() return module and require(module) end)
+		bank = ok and res or false
+		banks[set.id] = bank
+	end
+	local entry = bank and bank[move.id]
+	if not entry then return nil end
+	if entry.sig ~= Clips.signature(move, set.Guard, wdef) then
+		M.Stale[set.id .. "." .. move.id] = true
+		return nil
+	end
+	return Clips.fromBank(entry, move)
+end
+
 local clipCache = {}
 -- The baked clip of a move for a weapon (cached). wdef: WeaponData entry.
 function M.clip(weaponName, wdef, set, move)
 	local key = weaponName .. "/" .. move.id
 	local clip = clipCache[key]
 	if not clip then
-		clip = Clips.bake(move, set.Guard, wdef)
+		clip = M.banked(wdef, set, move) or Clips.bake(move, set.Guard, wdef)
 		clip.zone = move.zone
 		clipCache[key] = clip
 	end

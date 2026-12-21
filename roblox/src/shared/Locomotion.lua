@@ -5,10 +5,12 @@
 -- velocity and builds a pose for the legs, hips, torso, head and free arms.
 -- All numbers live in AnimConfig.Loco and AnimConfig.Dash.
 --
---   idle       breathing, slow weight shifts, the head looking around
---   walk / jog / run / sprint   four gaits blended by speed: opposite arm and
---              leg, forward lean that grows with speed, a steadied head, the
---              stride driven by distance travelled so the feet never skate
+--   feet       on the ground the legs are solved from where the feet are: a standing
+--              foot stays on its spot in the world while the hips travel over it
+--   idle       breathing, slow weight shifts over planted feet, small gestures
+--   walk / jog / run / sprint   four gaits blended by speed: heel strike, push-off
+--              from the toes, the hips bob, sway and roll over the standing leg,
+--              opposite arm and leg with the arms trailing, a steadied head
 --   start, stop, sharp 180 turn   one-shot transitions laid over the stride
 --   strafe     8 directions: the legs step along the way you move while the
 --              body keeps facing where you look (lock-on, shift-lock)
@@ -24,7 +26,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
+local KIN = require(ReplicatedStorage:WaitForChild("Kinematics"))
 local LC = CFG.Loco
+local LEG = KIN.Leg
 
 local L = {}
 
@@ -40,9 +44,9 @@ local function wrapDeg(a) return (a + 180) % 360 - 180 end
 -- arm swing each arm keeps. twoHand: the left hand stays on the weapon.
 ---------------------------------------------------------------------------
 L.Carry = {
-	-- point down beside the leg; trails behind at a run
-	sword = { pose = { RS = { -12, 0, 10 }, RE = { 18, 0, 0 }, RW = { -96, 0, 0 } },
-		run = { RS = { -30, 0, 16 }, RE = { 40, 0, 0 }, RW = { -100, 0, 0 } }, swing = { 0.3, 1 } },
+	-- the point trails low behind, clear of the ground (past 180: it gets there over the shoulder)
+	sword = { pose = { RS = { -12, 0, 10 }, RE = { 18, 0, 0 }, RW = { 206, 0, 0 } },
+		run = { RS = { -26, 0, 16 }, RE = { 40, 0, 0 }, RW = { 184, 0, 0 } }, swing = { 0.22, 1 } },
 	-- flat of the blade resting on the right shoulder
 	greatsword = { pose = { RS = { 40, 0, 18 }, RE = { 128, 0, 0 }, RW = { -25, 0, 0 } },
 		run = { RS = { 46, 0, 20 }, RE = { 124, 0, 0 }, RW = { -22, 0, 0 } }, swing = { 0.08, 0.8 } },
@@ -53,8 +57,8 @@ L.Carry = {
 	dagger = { pose = { RS = { -10, 0, 10 }, RE = { 55, 0, 0 }, RW = { -60, 0, 0 } },
 		run = { RS = { -20, 0, 12 }, RE = { 60, 0, 0 }, RW = { -70, 0, 0 } }, swing = { 0.5, 1 } },
 	-- both blades low, points trailing
-	dual = { pose = { RS = { -18, 0, 12 }, RE = { 30, 0, 0 }, RW = { -80, 0, 0 }, LS = { -18, 0, -12 }, LE = { 30, 0, 0 }, LW = { -80, 0, 0 } },
-		run = { RS = { -34, 0, 18 }, RE = { 40, 0, 0 }, RW = { -88, 0, 0 }, LS = { -34, 0, -18 }, LE = { 40, 0, 0 }, LW = { -88, 0, 0 } }, swing = { 0.35, 0.35 } },
+	dual = { pose = { RS = { -18, 0, 12 }, RE = { 30, 0, 0 }, RW = { 222, 0, 0 }, LS = { -18, 0, -12 }, LE = { 30, 0, 0 }, LW = { 222, 0, 0 } },
+		run = { RS = { -34, 0, 18 }, RE = { 40, 0, 0 }, RW = { 200, 0, 0 }, LS = { -34, 0, -18 }, LE = { 40, 0, 0 }, LW = { 200, 0, 0 } }, swing = { 0.35, 0.35 } },
 	-- bow in the left hand at the side, the right arm free
 	bow = { pose = { LS = { 6, 0, -10 }, LE = { 40, 0, 0 }, LW = { -20, 0, 0 } },
 		run = { LS = { -6, 0, -12 }, LE = { 62, 0, 0 }, LW = { -20, 0, 0 } }, swing = { 1, 0.25 } },
@@ -62,8 +66,8 @@ L.Carry = {
 	staff = { pose = { RS = { 30, 0, 14 }, RE = { 60, 0, 0 }, RW = { 0, 0, 0 } },
 		run = { RS = { 4, 0, 14 }, RE = { 84, 0, 0 }, RW = { -78, 0, 0 } }, swing = { 0.15, 0.9 } },
 	-- weapon low on the right, the shield arm tucked against the body
-	shield = { pose = { RS = { -12, 0, 10 }, RE = { 18, 0, 0 }, RW = { -96, 0, 0 }, LS = { 20, 0, -6 }, LE = { 85, 0, 0 } },
-		run = { RS = { -28, 0, 14 }, RE = { 40, 0, 0 }, RW = { -100, 0, 0 }, LS = { 26, 0, -4 }, LE = { 92, 0, 0 } }, swing = { 0.3, 0.12 } },
+	shield = { pose = { RS = { -12, 0, 10 }, RE = { 18, 0, 0 }, RW = { 204, 0, 0 }, LS = { 20, 0, -6 }, LE = { 85, 0, 0 } },
+		run = { RS = { -28, 0, 14 }, RE = { 40, 0, 0 }, RW = { 182, 0, 0 }, LS = { 26, 0, -4 }, LE = { 92, 0, 0 } }, swing = { 0.2, 0.12 } },
 }
 L.CarryJoints = { RS = true, RE = true, RW = true, LS = true, LE = true, LW = true }
 
@@ -75,6 +79,7 @@ function L.new()
 		landSoft = 0, landHard = 0, slowDir = Vector3.zero, slowSpeed = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
 		pkState = nil, pkT = 0, pkW = 0,
+		curve = 0, seed = math.random() * 40,
 	}
 end
 
@@ -104,7 +109,7 @@ end
 
 -- gait numbers at a speed (piecewise between walk, jog, run and sprint)
 local ORDER = { "walk", "jog", "run", "sprint" }
-local FIELDS = { "cadence", "hip", "knee", "lift", "lean", "arm", "elbow", "bob", "twist" }
+local FIELDS = { "cadence", "duty", "lift", "toe", "strike", "sink", "bob", "sway", "roll", "twist", "lean", "arm", "elbow" }
 local gaitOut = {}
 local function gaitAt(speed)
 	local G = LC.Gaits
@@ -130,13 +135,14 @@ end
 ---------------------------------------------------------------------------
 -- One-shot poses (added on top, weight = an envelope that rises and falls)
 ---------------------------------------------------------------------------
-local START = { R = { -14, 0, 0 }, W = { -8, 0, 0 }, RH = { 30, 0, 0 }, RK = { -40, 0, 0 }, LH = { -24, 0, 0 }, LK = { -8, 0, 0 }, RS = { -30, 0, 6 }, LS = { 34, 0, -6 }, RE = { 60, 0, 0 }, LE = { 70, 0, 0 } }
-local STOP = { R = { 12, 0, 0 }, W = { 8, 0, 0 }, RH = { 42, 0, 0 }, RK = { -14, 0, 0 }, LH = { -8, 0, 0 }, LK = { -42, 0, 0 }, RS = { 22, 0, 26 }, LS = { 22, 0, -26 }, RE = { 30, 0, 0 }, LE = { 30, 0, 0 } }
+-- (on the ground the legs follow from the hips and the planted feet)
+local START = { R = { -12, 0, 0 }, W = { -8, 0, 0 }, RS = { -30, 0, 6 }, LS = { 34, 0, -6 }, RE = { 60, 0, 0 }, LE = { 70, 0, 0 } }
+local STOP = { R = { 11, 0, 0 }, W = { -4, 0, 0 }, RS = { 22, 0, 26 }, LS = { 22, 0, -26 }, RE = { 30, 0, 0 }, LE = { 30, 0, 0 } }
 -- sharp 180: the outside foot plants and skids, the body drops and winds round it (authored turning left)
-local TURN = { R = { 4, 28, -14 }, W = { -10, 30, 8 }, RH = { 34, 0, 24 }, RK = { -20, 0, 0 }, LH = { 20, 0, -8 }, LK = { -62, 0, 0 }, RS = { 10, 0, 40 }, LS = { -20, 0, -20 }, RE = { 35, 0, 0 }, LE = { 60, 0, 0 } }
+local TURN = { R = { 4, 28, -14 }, W = { -10, 30, 8 }, RS = { 10, 0, 40 }, LS = { -20, 0, -20 }, RE = { 35, 0, 0 }, LE = { 60, 0, 0 } }
 local JUMP = { R = { -6, 0, 0 }, W = { 6, 0, 0 }, RH = { -14, 0, 0 }, LH = { -22, 0, 0 }, RK = { -6, 0, 0 }, LK = { -10, 0, 0 }, RA = { 30, 0, 0 }, LA = { 34, 0, 0 }, RS = { 70, 0, 16 }, LS = { 70, 0, -16 }, RE = { 30, 0, 0 }, LE = { 30, 0, 0 } }
-local LAND_SOFT = { RH = { 22, 0, 0 }, LH = { 22, 0, 0 }, RK = { -38, 0, 0 }, LK = { -38, 0, 0 }, R = { -8, 0, 0 }, W = { -6, 0, 0 }, RS = { 10, 0, 14 }, LS = { 10, 0, -14 } }
-local LAND_HARD = { RH = { 62, 0, 6 }, LH = { 40, 0, -6 }, RK = { -104, 0, 0 }, LK = { -112, 0, 0 }, R = { -26, 0, 0 }, W = { -22, 0, 0 }, N = { 20, 0, 0 },
+local LAND_SOFT = { R = { -8, 0, 0 }, W = { -6, 0, 0 }, RS = { 10, 0, 14 }, LS = { 10, 0, -14 } }
+local LAND_HARD = { R = { -26, 0, 0 }, W = { -22, 0, 0 }, N = { 20, 0, 0 },
 	RS = { 20, 0, 26 }, RE = { 30, 0, 0 }, LS = { 58, 0, -10 }, LE = { 16, 0, 0 } }
 
 -- rise fast, hold, fall: u is 0..1 through the one-shot
@@ -536,6 +542,102 @@ PK.reel = function(pose, t, u, w)
 end
 L.ParkourPoses = PK
 
+---------------------------------------------------------------------------
+-- Feet. Everything here is in the body's own units (studs of a stock R15 body).
+---------------------------------------------------------------------------
+-- A foot that rolls over its toes (toe > 0) or its heel (toe < 0) turns about that edge, and
+-- the edge stays put: how far the ankle goes forward and up for it.
+local BALL, SOLE = 0.5, 0.25
+local function rolled(toe)
+	local r = math.rad(math.abs(toe))
+	local sn, cs = math.sin(r), math.cos(r)
+	return (BALL * (1 - cs) + SOLE * sn) * (toe < 0 and -1 or 1), BALL * sn + SOLE * (cs - 1)
+end
+-- One foot of the stride at phase u (0 = it lands): how far ahead of the hips it is,
+-- how far its roll shifts the ankle along the foot, how high the ankle is above standing, the heel's lift in degrees.
+-- tip: share of the toe and heel roll (less when stepping sideways, the other way round going back)
+local function stride(u, duty, contact, g, tip)
+	local front = contact * LC.FootFront
+	local back = front - contact
+	local a, toe, up = 0, 0, 0
+	if u < duty then
+		-- standing: it goes back exactly as fast as the body goes forward
+		local v = u / duty
+		toe = g.toe * smooth((v - 0.5) / 0.5) - g.strike * (1 - smooth(v / 0.25))
+		a = front - contact * v
+	else
+		-- swinging through: leaves and lands close to the speed of the ground
+		local v = (u - duty) / (1 - duty)
+		local m = -contact / duty * (1 - duty)
+		local v2, v3 = v * v, v * v * v
+		a = (2 * v3 - 3 * v2 + 1) * back + (v3 - 2 * v2 + v) * m * 0.3 + (3 * v2 - 2 * v3) * front + (v3 - v2) * m * 0.3
+		toe = g.toe * (1 - smooth(v / 0.75)) - g.strike * smooth((v - 0.55) / 0.45)
+		up = g.lift * math.sin(math.pi * v ^ 0.82)
+	end
+	toe *= tip
+	local da, du = rolled(toe)
+	return a, da, up + du, toe
+end
+
+-- Puts an ankle at (x, z) of root space, `up` above standing. pel: the hips' rotation;
+-- px, py, pz: the hips' pivot. Writes the leg angles into out (weight w over what is there).
+local REACH = LEG.Thigh + LEG.Shin - 0.015
+local STAND = LEG.Thigh + LEG.Shin -- hip above a standing ankle
+local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w)
+	local sg = side == "R" and 1 or -1
+	local hip = pel * Vector3.new(LEG.HipX * sg, 0, 0)
+	local dx, dy, dz = x - px - hip.X, -STAND + up - py - hip.Y, z - pz - hip.Z
+	dy = math.min(dy, -0.62) -- in a deep crouch the foot has less room to swing under the hip
+	local flat = math.sqrt(dx * dx + dz * dz)
+	local most = math.sqrt(math.max(0.01, REACH * REACH - dy * dy))
+	if flat > most then
+		-- too far: up on the toes first, then the foot comes along
+		local rise = math.min((flat - most) * 0.8, 0.34)
+		dy += rise
+		toe = math.max(toe, 0) + math.deg(math.asin(rise / 0.5)) * (1 - math.clamp(toe, 0, 50) / 80)
+		most = math.sqrt(math.max(0.01, REACH * REACH - dy * dy))
+		if flat > most then dx, dz = dx * most / flat, dz * most / flat end
+	end
+	local l = pel:VectorToObjectSpace(Vector3.new(dx + hip.X, dy + hip.Y, dz + hip.Z))
+	local hx, hz, k, ax, az = KIN.legIK(sg, l.X, l.Y + LEG.HipY, l.Z, pel, toe)
+	local v = 1 - w
+	for i = 1, 3 do
+		local key = side .. (i == 1 and "H" or i == 2 and "K" or "A")
+		local p = pose[key]
+		if not p then p = { 0, 0, 0 } pose[key] = p end
+		p[1] = p[1] * v + (i == 1 and hx or i == 2 and k or ax) * w
+		p[2] *= v
+		p[3] = p[3] * v + (i == 1 and hz or i == 3 and az or 0) * w
+	end
+end
+
+-- Small things a body does when nothing happens, one at a time, seconds apart. Each adds
+-- its share to the pose; g is the envelope. Returns sway, step (R foot), step (L foot).
+local GESTURES = {
+	function(pose, u, e, arms) -- a look over the shoulder, the chest follows the eyes
+		add(pose, "N", 2, 46 * e, 0, 1)
+		add(pose, "W", 0, 13 * e * smooth(u * 2), 0, 1)
+		return 0.4
+	end,
+	function(pose, u, e, arms) -- rolls the shoulders and lets the breath go
+		local c = math.sin(u * TAU)
+		add(pose, "W", 5 * c * e, 0, 0, 1)
+		add(pose, "RS", -10 * c * e, 0, 9 * e, arms)
+		add(pose, "LS", -10 * c * e, 0, -9 * e, arms)
+		add(pose, "N", 5 * e, 0, 9 * math.sin(u * TAU * 0.5) * e, 1)
+		return 0
+	end,
+	function(pose, u, e, arms) -- shifts to the other foot and resettles it
+		add(pose, "N", -7 * e, -16 * e, 0, 1)
+		return -1
+	end,
+	function(pose, u, e, arms) -- looks the other way, chin up
+		add(pose, "N", 6 * e, -40 * e, 3 * e, 1)
+		add(pose, "W", 0, -10 * e, 0, 1)
+		return -0.5
+	end,
+}
+
 local NONE = { 1, 1 }
 local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
@@ -543,9 +645,15 @@ local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0,
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
 --   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
 --     parkour = a Parkour state name, or swing / hang / perch / reel, or nil;
---     lean = radians, for swing }
+--     lean = radians, for swing;
+--     baseR = the LowerTorso angles, baseYaw = the turn (degrees), sink = the drop (studs) the
+--       combat layer adds under this pose: the feet are solved for the sum;
+--     feet = { R = { x, z }, L = { x, z } } where the stance's ankles stand;
+--     quiet = 0..1, how far a clip owns the hips and legs; upper = share of this pose the torso keeps;
+--     guard = bool (ready stance: a light bounce, no gestures), scale = leg length over a stock body's }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
---   { move, run, air, full (a dash pose owns the whole body), phase, land }.
+--   { move, run, air, full (a dash pose owns the whole body), phase, land,
+--     swayX, swayZ (studs to shift the root sideways and back), legs (1 = the leg angles are final) }.
 function L.update(st, dt, root, grounded, opts)
 	local armed, carry, build
 	if type(opts) == "table" then
@@ -553,6 +661,7 @@ function L.update(st, dt, root, grounded, opts)
 	else
 		armed = opts or "none"
 	end
+	local full_ = type(opts) == "table" and opts or NONE
 	local fl = LC.Flavour[build or ""]
 	st.time += dt
 	local vel = root.AssemblyLinearVelocity
@@ -580,6 +689,7 @@ function L.update(st, dt, root, grounded, opts)
 		end
 		if st.stop <= 0 and st.slowSpeed > 15 and speed < 6 then
 			st.stop = 1
+			st.stopLead = math.sin(st.phase + 0.6) >= 0 and 1 or -1 -- the foot that is coming down
 			st.start = 0
 		end
 		if speed > 2 then
@@ -594,6 +704,15 @@ function L.update(st, dt, root, grounded, opts)
 		end
 	end
 	st.slowSpeed = approach(st.slowSpeed, speed, 5, dt)
+	-- how hard the path bends (sideways g): the body leans into it
+	local look = root.CFrame.LookVector
+	if st.look and speed > 3 and grounded and st.turn <= 0 then
+		local rate = math.clamp((st.look.Z * look.X - st.look.X * look.Z) / math.max(dt, 1e-3), -8, 8)
+		st.curve = approach(st.curve, rate * st.speed * math.max(0, st.fwdS), 7, dt)
+	else
+		st.curve = approach(st.curve, 0, 9, dt)
+	end
+	st.look = look
 	st.start = math.max(0, st.start - dt * FPS / LC.StartFrames)
 	st.stop = math.max(0, st.stop - dt * FPS / LC.StopFrames)
 	st.turn = math.max(0, st.turn - dt * FPS / LC.TurnFrames)
@@ -623,96 +742,121 @@ function L.update(st, dt, root, grounded, opts)
 	local g = gaitAt(st.speed)
 	local cadMul, bobMul, leanMul, armMul = 1, 1, 1, 1
 	if fl then cadMul, bobMul, leanMul, armMul = fl.cadence, fl.bob, fl.lean, fl.arm end
-	local move = math.clamp((st.speed - 0.6) / 5, 0, 1) * (1 - st.air) * (1 - 0.9 * dw)
+	local move = math.clamp((st.speed - 0.6) / 3.4, 0, 1) * (1 - st.air) * (1 - 0.9 * dw)
 	local run = math.clamp((st.speed - LC.Gaits.jog.speed) / (LC.Gaits.run.speed - LC.Gaits.jog.speed), 0, 1)
-	local sprint = math.clamp((st.speed - LC.Gaits.run.speed) / (LC.Gaits.sprint.speed - LC.Gaits.run.speed), 0, 1)
-	-- a quicker cadence means a shorter stride at the same speed, and the other way round
-	local stride = g.stride / cadMul
-	st.phase = (st.phase + dt * math.min(st.speed, 32) / stride * TAU * (1 - dw)) % TAU
-	local p = st.phase
-	local sR, sL = math.sin(p), -math.sin(p)
-	local cR, cL = math.cos(p), -math.cos(p)
 	local f, s = st.fwdS, st.sideS
-	local fa = math.abs(f)
+	local fa, sa = math.abs(f), math.abs(s)
 	local back = math.clamp(-f, 0, 1) -- 1 = straight backwards
 	local BP, SF = LC.Backpedal, LC.Strafe
+	local scale = full_.scale or 1
+	-- a quicker cadence means a shorter stride at the same speed, and the other way round;
+	-- small steps when creeping, sideways and backwards
+	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
+	local len = g.stride / cadMul * short
+	st.phase = (st.phase + dt * st.speed / scale / len * TAU * (1 - dw)) % TAU
+	local p = st.phase
+	-- the right foot lands at phase 90 degrees, so its leg is furthest forward at sin = 1
+	local uR = (p / TAU - 0.25) % 1
+	local uL = (uR + 0.5) % 1
+	local contact = math.min(len * g.duty, LC.MaxContact * lerp(1, 0.62, sa * sa))
+	local duty = contact / len
+	local sR = math.sin(p)
+	local mid = math.cos((uR - duty / 2) * TAU) -- 1 while the right leg carries, -1 while the left does
+	local twice = math.cos((uR - duty / 2) * 2 * TAU) -- 1 over each standing leg
 
 	local pose = {}
 	local w = move
-
-	-- legs: step along the direction of travel -----------------------------
-	local hipAmp = g.hip * w * lerp(1, BP.hip, back)
-	local lift = g.lift * w * lerp(1, BP.lift, back)
-	local sideAmp = hipAmp * SF.hip
-	add(pose, "RH", hipAmp * sR * f, 0, sideAmp * sR * s, 1)
-	add(pose, "LH", hipAmp * sL * f, 0, sideAmp * sL * s, 1)
-	-- strafing: the trailing leg crosses in front or behind in turn, hips roll into it
-	add(pose, "RH", 0, 0, -SF.cross * 0.4 * math.abs(s) * w * math.max(0, cR), 1)
-	add(pose, "LH", 0, 0, SF.cross * 0.4 * math.abs(s) * w * math.max(0, cL), 1)
-	-- the knee folds while the leg swings through (its cosine is positive)
-	local dirShare = 0.35 + 0.65 * math.max(fa, math.abs(s) * 0.6)
-	add(pose, "RK", -(g.knee * w + lift * math.max(0, cR) ^ 1.5 * dirShare), 0, 0, 1)
-	add(pose, "LK", -(g.knee * w + lift * math.max(0, cL) ^ 1.5 * dirShare), 0, 0, 1)
-	-- sprint: the heel kicks up behind
-	add(pose, "RK", -26 * sprint * w * math.max(0, -sR) * math.max(0, f), 0, 0, 1)
-	add(pose, "LK", -26 * sprint * w * math.max(0, -sL) * math.max(0, f), 0, 0, 1)
+	local alongX, alongZ = s, -f
+	do local m = math.sqrt(s * s + f * f) local k = math.max(m, 0.5) alongX, alongZ = s / k, -f / k end -- (a reversal passes through small steps, never a jump)
 
 	-- hips and torso ---------------------------------------------------------
+	local swayX, swayZ = g.sway * mid * w * (1 - 0.6 * sa), 0
+	local sink = (g.sink - g.bob * bobMul * twice) * w
 	local twist = g.twist * w
 	add(pose, "R", 0, sR * twist * f, 0, 1) -- the pelvis turns with the forward leg
-	add(pose, "W", 0, -sR * twist * 1.7 * f, 0, 1) -- the shoulders counter-turn
-	-- diagonals: the hips open toward the way you travel, the chest stays on target
-	add(pose, "R", 0, -s * 22 * fa * w * (f >= 0 and 1 or -1), 0, 1)
-	add(pose, "W", 0, s * 16 * fa * w * (f >= 0 and 1 or -1), 0, 1)
+	add(pose, "W", 0, -sR * twist * 1.9 * f, 0, 1) -- the shoulders counter-turn
+	-- the hip of the swinging leg drops, the shoulders stay level
+	add(pose, "R", 0, 0, g.roll * mid * w, 1)
+	add(pose, "W", 0, 0, -g.roll * 1.35 * mid * w, 1)
+	-- the hips open toward the way you travel, the chest stays on target
+	local open = SF.open * s * (1 - 0.25 * fa) * w * (f > -0.25 and -1 or 1)
+	st.open = approach(st.open or 0, open, 12, dt)
+	add(pose, "R", 0, st.open, 0, 1)
+	add(pose, "W", 0, -st.open * 0.8, 0, 1)
 	local lean = (g.lean * leanMul * math.max(0, f) + BP.lean * back) * w
-	add(pose, "R", -lean - math.clamp(st.accel * 0.45, -8, 10) * (1 - dw), 0, s * 7 * w, 1)
-	add(pose, "W", -3 * run * w - 3 * sprint * w, 0, -s * 3 * w, 1)
+	local curve = math.clamp(st.curve * 0.24, -LC.TurnLean, LC.TurnLean) * w
+	add(pose, "R", -lean * 0.62 - math.clamp(st.accel * 0.4, -8, 10) * (1 - dw), 0, curve - s * 5 * w, 1)
+	add(pose, "W", -lean * 0.38 + 1.6 * twice * run * w, curve * 0.5, -s * 2 * w - curve * 0.35, 1)
 
-	-- arms: opposite arm and leg; elbows fold as the pace rises -------------
+	-- arms: opposite arm and leg, a beat behind them; elbows fold as the pace rises -------
 	local sw = carry and carry.swing or NONE
 	local rArm = (armed == "none" and 1 or (carry and sw[1] or 0.25))
 	local lArm = (armed == "two" and 0.2 or (carry and sw[2] or 1))
-	local armAmp = g.arm * w * armMul * lerp(1, BP.arm, back)
-	local elbow = g.elbow * w
-	add(pose, "RS", -armAmp * sR * fa - 6 * run * w, 0, 6 * w, rArm)
-	add(pose, "LS", -armAmp * sL * fa - 6 * run * w, 0, -6 * w, lArm)
-	add(pose, "RE", elbow + 14 * math.max(0, -sR) * run, 0, 0, rArm)
-	add(pose, "LE", elbow + 14 * math.max(0, -sL) * run, 0, 0, lArm)
+	local aR, eR = math.sin(p - LC.ArmLag), math.sin(p - LC.ArmLag * 2)
+	local armAmp = g.arm * w * armMul * lerp(1, BP.arm, back) * lerp(1, 0.55, sa)
+	local elbow = g.elbow * w * lerp(1, 0.75, sa)
+	-- (the arm swings further back than forward at the elbow's height: the hand travels a curve)
+	add(pose, "RS", -armAmp * aR - 5 * run * w, 0, (6 - 5 * math.max(0, -aR) * run) * w, rArm)
+	add(pose, "LS", armAmp * aR - 5 * run * w, 0, -(6 - 5 * math.max(0, aR) * run) * w, lArm)
+	add(pose, "RE", elbow - (10 + 12 * run) * eR * w, 0, 0, rArm)
+	add(pose, "LE", elbow + (10 + 12 * run) * eR * w, 0, 0, lArm)
+	add(pose, "RW", 8 * eR * w, 0, 0, armed == "none" and 1 or 0)
+	add(pose, "LW", -8 * eR * w, 0, 0, lArm)
 
-	-- idle: breathing and a relaxed stance ------------------------------------
-	local idle = (1 - move) * (1 - st.air) * (1 - dw)
-	local tm = st.time
+	-- idle: the weight rests on one leg, then the other; breathing --------------------------
+	local idle = (1 - move) * (1 - st.air) * (1 - dw) * (1 - (full_.quiet or 0)) -- an attack brings its own hips
+	local calm = full_.guard and 0.25 or 1
+	local tm = st.time + st.seed
 	local breath = math.sin(tm * 1.7)
-	add(pose, "W", 1.5 * breath, 0, 0, idle)
-	add(pose, "N", -1.2 * breath, 0, 0, idle)
-	add(pose, "RS", 0, 0, 3 + 1.5 * breath, idle * (armed == "none" and 1 or 0))
-	add(pose, "LS", 0, 0, -3 - 1.5 * breath, idle * (armed == "two" and 0 or 1))
-	add(pose, "RH", 4, 0, 2, idle)
-	add(pose, "LH", -3, 0, -2, idle)
-	add(pose, "RK", -6, 0, 0, idle)
-	add(pose, "LK", -2, 0, 0, idle)
-	-- slow weight shifts, a lazy torso sway and the head looking around, on
-	-- cycles that never line up so the idle never loops visibly
-	local shift = math.sin(tm * 0.85) * 0.7 + math.sin(tm * 0.31 + 1.7) * 0.3
-	add(pose, "R", 0, 2 * math.sin(tm * 0.43), 3 * shift, idle)
-	add(pose, "RH", 0, 0, -3 * shift, idle)
-	add(pose, "LH", 0, 0, -3 * shift, idle)
-	add(pose, "RK", -3 * math.max(0, -shift), 0, 0, idle)
-	add(pose, "LK", -3 * math.max(0, shift), 0, 0, idle)
-	add(pose, "W", 0, 3 * math.sin(tm * 0.57 + 0.8), -1.5 * shift, idle)
-	local look = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
-	local headLook = 12 * look * idle
+	add(pose, "W", 1.8 * breath, 0, 0, idle)
+	add(pose, "N", -1.4 * breath, 0, 0, idle)
+	add(pose, "RS", -0.8 * breath, 0, 3 + 1.8 * breath, idle * (armed == "none" and 1 or 0))
+	add(pose, "LS", -0.8 * breath, 0, -3 - 1.8 * breath, idle * (armed == "two" and 0 or 1))
+	-- cycles that never line up, so the idle never loops visibly; the shift rests at its ends
+	local shift = math.sin(tm * 0.62) * 0.75 + math.sin(tm * 0.27 + 1.7) * 0.35
+	shift = shift * (1.5 - 0.5 * shift * shift) * calm
+	local ID = LC.Idle
+	swayX += ID.sway * shift * idle
+	sink += (ID.sink + 0.018 * breath) * idle
+	add(pose, "R", 0, 2 * math.sin(tm * 0.43) * calm, 3.4 * shift, idle)
+	add(pose, "W", 0, 3 * math.sin(tm * 0.57 + 0.8) * calm, -4.2 * shift, idle)
+	add(pose, "N", 0, 0, 1.4 * shift, idle)
+	local glance = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
+	local headLook = 9 * glance * idle * calm
+	if full_.guard then
+		-- on the balls of the feet: a light bounce that drifts forward and back
+		local b = tm * LC.Ready.rate * TAU
+		sink += LC.Ready.bounce * (0.5 + 0.5 * math.sin(b)) * idle
+		swayZ += 0.05 * math.sin(b * 0.5) * idle
+		add(pose, "W", 1.2 * math.sin(b - 0.7), 0, 0, idle)
+	end
+	-- a small gesture now and then, never twice the same
+	local stepR, stepL = 0, 0
+	if idle > 0.95 and not full_.guard and st.start <= 0 and st.stop <= 0 then
+		if not st.nextGesture then st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
+		if not st.gesture and st.time >= st.nextGesture then
+			local n = math.random(1, #GESTURES - 1)
+			if n >= (st.lastGesture or 99) then n += 1 end
+			st.gesture, st.lastGesture, st.gestureT = GESTURES[n], n, 0
+		end
+	elseif st.gesture and st.gestureT < 1.7 then
+		st.gestureT = math.max(st.gestureT, 1.7) -- interrupted: straight to the way out
+	end
+	if st.gesture then
+		st.gestureT += dt
+		local u = st.gestureT / 2.4
+		local e = smooth(u / 0.3) * (1 - smooth((u - 0.7) / 0.3))
+		local k = st.gesture(pose, u, e * idle, armed == "none" and 1 or 0)
+		swayX += 0.12 * k * e * idle
+		if k == -1 then stepR = math.sin(math.pi * math.clamp((u - 0.32) / 0.22, 0, 1)) * 0.17 * idle end
+		if u >= 1 then st.gesture = nil st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
+	end
 
 	-- build flavour: stance width and chest carriage, at rest and on the move
 	if fl then
 		local on = (1 - st.air) * (1 - dw)
-		add(pose, "RH", 0, 0, fl.stance, on)
-		add(pose, "LH", 0, 0, -fl.stance, on)
 		add(pose, "W", fl.chest, 0, 0, on)
-		if fl.stance > 0 then
-			add(pose, "RK", -fl.stance, 0, 0, on)
-			add(pose, "LK", -fl.stance, 0, 0, on)
-		end
+		sink += math.max(0, fl.stance) * 0.012 * on
 	end
 
 	-- one-shots ---------------------------------------------------------------
@@ -789,31 +933,65 @@ function L.update(st, dt, root, grounded, opts)
 		full = math.max(full, pw)
 	end
 
-	-- feet roughly flat ---------------------------------------------------------
+	-- feet off the ground: roughly in line with the shin ----------------------------
 	for _, side in ipairs({ "R", "L" }) do
 		local h, k = pose[side .. "H"], pose[side .. "K"]
 		local hx, kx = h and h[1] or 0, k and k[1] or 0
 		add(pose, side .. "A", -(hx + kx) * 0.55, 0, 0, (1 - a * 0.6) * (1 - full))
 	end
+	local stopE = st.stop > 0 and envelope(1 - st.stop, 0.2, 0.55) or 0
+	sink += 0.34 * ls + 1.0 * lh + turnDrop + 0.24 * stopE
+	if st.start > 0 then sink += 0.1 * envelope(1 - st.start, 0.25, 0.5) end
+	local drop = sink * (1 - a) * scale + dashDrop
+	-- feet on the ground: solved from where they stand -------------------------------
+	local own = (1 - full) * (1 - (st.dashKind and dw or 0)) * (1 - smooth(a * 1.3))
+	if own > 0.01 then
+		local r, br = pose.R, full_.baseR
+		local up_ = full_.upper or 1
+		local pel = CFrame.Angles(math.rad(r[1] * up_), math.rad(r[2] * up_), math.rad(r[3] * up_))
+		if full_.baseYaw and full_.baseYaw ~= 0 then pel *= CFrame.Angles(0, math.rad(full_.baseYaw), 0) end
+		if br then pel *= CFrame.Angles(math.rad(br[1]), math.rad(br[2]), math.rad(br[3])) end
+		local py = -(drop + (full_.sink or 0)) / scale
+		local feet = full_.feet or ID.feet
+		local wide = fl and fl.stance * 0.02 or 0
+		local yaw = math.rad(st.open)
+		local cy, sy = math.cos(yaw), math.sin(yaw)
+		local tip = f >= 0 and lerp(0.35, 1, fa) or lerp(0.35, -0.5, fa)
+		for _, side in ipairs({ "R", "L" }) do
+			local sg = side == "R" and 1 or -1
+			local ahead, along, up, toe = stride(side == "R" and uR or uL, duty, contact, g, tip)
+			-- the stride turns with the opened hips; a run comes in under the middle
+			local half = lerp(0.48, 0.4, run) * sg
+			local gx, gz = half * cy + alongX * ahead - sy * along, -half * sy + alongZ * ahead - cy * along
+			local home = feet[side]
+			local ix, iz = home[1] + wide * sg, home[2]
+			local iu = side == "R" and stepR or stepL
+			-- a hard stop digs the front foot in ahead of the body, a sharp turn the outer one beside it
+			if stopE > 0 then
+				local lead = (st.stopLead or 1) * sg
+				ix, iz = ix + alongX * (lead > 0 and 0.62 or -0.3) * stopE, iz + alongZ * (lead > 0 and 0.62 or -0.3) * stopE
+			end
+			if lh > 0 then iz += (sg > 0 and -0.5 or 0.42) * lh end
+			if st.turn > 0 then gx += (sg == st.turnSide and 0.5 or 0.12) * sg * turnDrop / 0.35 end
+			local x, z = lerp(ix, gx, w), lerp(iz, gz, w)
+			plant(pose, side, x, z, lerp(iu, up, w), toe * w, pel, swayX, py, swayZ, own)
+		end
+	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
-	local r, wst = pose.R or { 0, 0, 0 }, pose.W or { 0, 0, 0 }
+	local r, wst = pose.R, pose.W
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
 	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
 	local hs = LC.HeadStable * (1 - full)
 	local rx, ry, rz = wrapDeg(r[1]) * (1 - full), wrapDeg(r[2]), wrapDeg(r[3])
 	add(pose, "N", -(rx + wst[1]) * hs, -(ry + wst[2]) * (hs + 0.1) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
-	-- the body dips at each footfall when running, rises mid-step when walking
-	local bob = g.bob * bobMul * w
-	local drop = bob * (math.abs(cR) - 0.5) * (1 - 2 * run)
-		+ 0.3 * ls + 1.05 * lh + turnDrop + 0.2 * (st.stop > 0 and envelope(1 - st.stop, 0.2, 0.55) or 0)
-		+ dashDrop
-
 	weightsOut.move = math.max(move, dw)
 	weightsOut.run = run
 	weightsOut.air = st.air
 	weightsOut.full = full
 	weightsOut.phase = p
+	weightsOut.swayX, weightsOut.swayZ = swayX * scale * (1 - a) * (1 - full), swayZ * scale * (1 - a) * (1 - full)
+	weightsOut.legs = own
 	weightsOut.land = math.max(ls, lh)
 	return pose, drop, weightsOut
 end

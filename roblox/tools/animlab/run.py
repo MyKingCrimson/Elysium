@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Runs the game's own animation modules offline and writes what each frame looks like.
+
+  python3 run.py LUAU SRC_ROOT SCRIPT.luau [args...]   > out
+
+SRC_ROOT is a `roblox` folder (a git worktree of an older commit gives the "before").
+"""
+import pathlib, subprocess, sys, tempfile
+here = pathlib.Path(__file__).resolve().parent
+luau, root, script = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), sys.argv[3]
+sys.dont_write_bytecode = True
+mods = {n: f"combat/{n}.lua" for n in ("AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "WeaponModels", "OrientationAudit")}
+mods |= {n: f"src/shared/{n}.lua" for n in ("WeaponAnims", "WeaponData", "Locomotion", "HitReactions", "CharacterLayers", "FightingStyles")}
+if (root / "combat/Motion.lua").exists(): mods["Motion"] = "combat/Motion.lua"
+if (root / "stable/RidingAnim.lua").exists(): mods |= {n: f"stable/{n}.lua" for n in ("RidingAnim", "RideStyles", "HorseGait", "HorseData")}
+bank = root / "combat/clipbank"
+if bank.exists():
+    mods["ClipBank"] = None
+    mods |= {f"ClipBank.{p.stem}": f"combat/clipbank/{p.name}" for p in bank.glob("*.lua")}
+kids = sorted(p.stem for p in (root / "combat/movesets").glob("*.lua"))
+mods |= {n: f"combat/movesets/{n}.lua" for n in kids}
+s = (here / "shim.luau").read_text()
+for n, p in mods.items():
+    if p is None: s += f'\nMODS["{n}"] = function() return true end\n'; continue
+    s += f'\nMODS["{n}"] = function(script)\n{(root / p).read_text(encoding="utf-8-sig")}\nend\n'
+s += "\nCHILDREN.Movesets = {" + ",".join(f'"{k}"' for k in kids) + "}\n"
+s += "\nARGS = {" + ",".join(repr(a) for a in sys.argv[4:]) + "}\n"
+p = pathlib.Path(script)
+if p.name in ("audit.luau", "animate.luau"): s += (here / "score.luau").read_text()
+s += (here / "body.luau").read_text() if (here / "body.luau").exists() else ""
+s += "\n" + (p if p.exists() else here / script).read_text()
+with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f: f.write(s)
+sys.exit(subprocess.call([luau, "-O2", f.name]))

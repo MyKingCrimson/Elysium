@@ -757,6 +757,7 @@ end
 
 local function sweep(f, a, f0, f1, t)
 	local clip, move = a.clip, a.move
+	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
 	local rootCF = f.root.CFrame
 	local reach = (a.wdef.Reach or 3) + 9
@@ -779,7 +780,7 @@ local function sweep(f, a, f0, f1, t)
 	local prevTip
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
-		local pose, roll, yaw = CLIPS.sample(clip, fr, scratch)
+		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
 		pose.yaw = yaw
 		local base, tip, blade = KIN.striker(rig, pose, a.wdef, move.src, roll)
 		pose.yaw = nil

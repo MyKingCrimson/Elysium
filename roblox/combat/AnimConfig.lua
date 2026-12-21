@@ -28,6 +28,10 @@ C.Frames = {
 -- follow poses of matching weapon moves. false: the moves as they were keyed before.
 C.Sheets = { Enabled = true }
 
+-- Finished motion made offline (combat/clipbank, tools/animlab). false: every move is
+-- baked from its key poses when it is first used, as before.
+C.Bank = { Enabled = true }
+
 C.Keying = {
 	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,
@@ -234,16 +238,25 @@ C.Dash = {
 ---------------------------------------------------------------------------
 C.Loco = {
 	-- gait bands by flat speed (studs/s): each is a full set of stride numbers,
-	-- blended by speed. cadence = steps per second per leg pair.
+	-- blended by speed. cadence = full cycles (right + left step) per second.
+	-- The feet: duty = share of the cycle a foot stands, lift = height of the ankle in
+	-- the swing, toe = heel raised at push-off, strike = toes raised at landing (degrees).
+	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
+	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
-		--          speed  cadence stride hip  knee lift lean arm  elbow bob   twist
-		walk = { speed = 8, cadence = 1.55, hip = 24, knee = 8, lift = 34, lean = 3, arm = 20, elbow = 14, bob = 0.07, twist = 5 },
-		jog = { speed = 14, cadence = 2.25, hip = 32, knee = 12, lift = 55, lean = 7, arm = 34, elbow = 55, bob = 0.13, twist = 7 },
-		run = { speed = 19, cadence = 2.6, hip = 40, knee = 15, lift = 72, lean = 11, arm = 48, elbow = 78, bob = 0.18, twist = 8 },
-		sprint = { speed = 26, cadence = 3.0, hip = 50, knee = 18, lift = 92, lean = 18, arm = 64, elbow = 92, bob = 0.22, twist = 10 },
+		walk = { speed = 8, cadence = 2.25, duty = 0.55, lift = 0.26, toe = 34, strike = 14, sink = 0.17, bob = 0.06, sway = 0.13, roll = 4.5, twist = 7, lean = 3, arm = 24, elbow = 16 },
+		jog = { speed = 14, cadence = 2.7, duty = 0.42, lift = 0.55, toe = 44, strike = 6, sink = 0.24, bob = -0.08, sway = 0.08, roll = 4, twist = 9, lean = 8, arm = 36, elbow = 62 },
+		run = { speed = 19, cadence = 2.95, duty = 0.34, lift = 0.78, toe = 52, strike = 2, sink = 0.26, bob = -0.13, sway = 0.05, roll = 4, twist = 11, lean = 12, arm = 50, elbow = 82 },
+		sprint = { speed = 26, cadence = 3.3, duty = 0.28, lift = 0.92, toe = 58, strike = -6, sink = 0.28, bob = -0.15, sway = 0.03, roll = 4, twist = 13, lean = 19, arm = 66, elbow = 94 },
 	},
-	Backpedal = { hip = 0.6, lift = 0.5, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
-	Strafe = { hip = 0.6, cross = 12 }, -- sideways steps: share of the hip swing that goes sideways, hip roll
+	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
+	FootFront = 0.45, -- share of that in front of the hips at landing
+	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
+	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
+	TurnLean = 13, -- most degrees the body leans into a curve
+	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
+	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures
+	Ready = { bounce = 0.05, rate = 1.05 }, -- in guard: a light bounce on the knees
 	StartFrames = 12, StopFrames = 14, TurnFrames = 16, -- one-shot transitions
 	StartAccel = 55, StopDecel = 60, -- studs/s^2 that trigger them
 	TurnDot = -0.5, TurnMinSpeed = 9, -- a move direction flipped past this at this speed is the 180 turn
