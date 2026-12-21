@@ -55,7 +55,7 @@ def sword():
               [(0.07, 0.1), (0.055, 0.05), (0.055, 0.055), (0.085, 0.09), (0.055, 0.055), (0.055, 0.05), (0.07, 0.1)]),
         K.grip("Grip", -0.7, 0.25, curve((-0.7, 0.07), (-0.2, 0.1), (0.25, 0.078)), "strap", pitch=0.12, rings=(-0.42, 0.02), ring_family="Leather#5C463A"),
         K.knob("Pommel", -0.85, 0.185, "wheel"),
-        [S.detail(S.forge.place(S.forge.lathe("Inset", "Brass", [(0, 0.03), (0.055, 0.02), (0.062, -0.02), (0, -0.02)], 20), at=(0, y * 0.062, -0.85), rot=(90, 0, 0 if y < 0 else 180))) for y in (-1, 1)]]
+        [S.detail(S.forge.place(S.forge.lathe("Inset", "Brass", [(0, 0.03), (0.068, 0.018), (0.076, -0.03), (0, -0.03)], 20), at=(0, y * 0.068, -0.85), rot=(90, 0, 0 if y < 0 else 180))) for y in (-1, 1)]]
 
 
 def rapier():
@@ -167,7 +167,7 @@ def scutum():
 
     field = "Vellum#8A3530~r0.9~h0.4"
     board = S.slab("Board", "Timber", lambda s, t: ((t - 0.5) * 2 * W, (s - 0.5) * 2 * H), lambda s, t: 0.045 + 0 * s, (0, 1), (0, 0.17, 0.33, 0.5, 0.67, 0.83, 1),
-                   lambda s, t: 0.045 - 0.004 * (paint(s, t) == 1), [field, "Timber#A08058~g", "Vellum#CFC4AC~h0.4", "Vellum#B98F45~h0.4"], paint, fine=(760, 480), back=0.65)
+                   lambda s, t: 0.045 + 0 * s, [field, "Timber#A08058~g", "Vellum#CFC4AC~h0.4", "Vellum#B98F45~h0.4"], paint, fine=(760, 480), back=0.65)
     # the back is bare board: the fine mesh's back faces are repainted
     hi = board[1]
     normals = np.empty(len(hi.data.polygons) * 3)
@@ -180,7 +180,7 @@ def scutum():
     for i, z in enumerate((-H, H)):
         parts.append(S.bar(f"Rim{i}", "Brass", [(x, 0, z) for x in np.linspace(-W, W, 7)], [(0.056, 0.05)] * 7, side=(0, 1, 0)))
     for i, x in enumerate((-W, W)):
-        parts.append(S.detail(S.forge.sweep(f"Edge{i}", "Brass", [(-0.05, -0.062), (0.05, -0.062), (0.05, 0.062), (-0.05, 0.062)], [(x, 0, -H), (x, 0, H)], side=(1, 0, 0))))
+        parts.append(S.detail(S.forge.sweep(f"Edge{i}", "Brass", [(-0.028, -0.062), (0.022, -0.062), (0.022, 0.062), (-0.028, 0.062)], [(x, 0, -H), (x, 0, H)], side=(1, 0, 0))))
     for z in (-1.05, 1.05):
         parts.append(S.detail(S.forge.sweep("Batten", "Timber#8A6A48", [(-0.02, -0.07), (0.02, -0.07), (0.02, 0.07), (-0.02, 0.07)], [(x, 0.044, z) for x in np.linspace(-W * 0.92, W * 0.92, 40)], side=(0, 1, 0))))
     plate = S.slab("BossPlate", "Brass", lambda s, t: ((t - 0.5) * 0.74, (s - 0.5) * 0.9), lambda s, t: 0.02 + 0 * s, (0, 1), (0, 0.5, 1),
@@ -374,7 +374,7 @@ def bearded_axe():
         m.wedge(0.22, v, 0.2, 0.08, 90, 3)
     m.line([(0.62, 0.3), (0.62, 0.9)], 0.02, 3)
     return [K.haft("Haft", -0.55, 1.98, curve((-0.55, 0.105), (-0.35, 0.08), (0.6, 0.084), (1.98, 0.075)), squash=0.8, stations=(-0.55, -0.35, 0.6, 1.98), wraps=((-0.32, 0.35),)),
-            _eye(1.52, 1.93, 0.13, 0.1), _bit(1.72, 0.4, 0.6, -0.82, 0.3, 0.09, 0.07, 0.03, 0.1, (0, 0.15, 0.35, 0.6, 0.82, 1), (0, 0.3, 0.55, 0.78, 0.92, 1), m, beard=1.6)]
+            _eye(1.52, 1.93, 0.13, 0.1), _bit(1.72, 0.4, 0.74, -0.8, 0.32, 0.12, 0.07, 0.03, 0.1, (0, 0.15, 0.35, 0.6, 0.82, 1), (0, 0.3, 0.55, 0.78, 0.92, 1), m, beard=1.6)]
 
 
 def round_shield():

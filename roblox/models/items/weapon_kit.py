@@ -23,7 +23,7 @@ TEMPER = "Metal#EEEEEE~r0.55~w0~h0"  # the clouded band of a hardened edge
 STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER]
 LEATHER, STRAP, CORD = "Leather#B49A86", "Leather#7A5F50", "Cloth#6B5B48"
 WIRE, BRASS, GILT = "Brass#C9B48A~r0.7~h0.2", "Brass~r0.8~h0.3", "Gold~r0.8~h0.3"
-OAK, ASH = "Timber#C9A27C~g~s1.5", "Timber#E8D0AE~g~s1.5"
+OAK, ASH = "Timber#B8A088~g~s1.5", "Timber#E8D0AE~g~s1.5"
 
 
 def curve(*points):

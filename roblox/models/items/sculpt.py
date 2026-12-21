@@ -58,6 +58,8 @@ def _weld(obj) -> None:
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0:  # a bent tube can come out inside out, and the bake rays would miss it
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(obj.data)
     bm.free()
 
