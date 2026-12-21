@@ -1,10 +1,12 @@
 """Paints the weather x time-of-day sky set (rich, layered, purple-keyed skies).
 
 Every sky is built from the same depth layers, back to front: sky gradient with
-a violet haze, high wisps, a far sea of cloud on the horizon, mid cumulus and
-near towers. No sun, moon, glare, ground or water is painted: the suns, the
-moon and the stars are drawn in game by SkySystem. Light comes from above and
-all round (tops lit, bases in violet shadow) so it never fights a moving sun.
+a violet haze, high wisps and volumetric clouds (skylab/clouds.c: real 3D cloud
+marched ray by ray, so near towers, far banks and the gaps between them follow
+from one cloud field). No sun, moon, glare, ground or water is painted: the
+suns, the moon and the stars are drawn in game by SkySystem. Light comes from
+above and all round (tops lit, bases in violet shadow) so it never fights a
+moving sun. The clouds of a weather are marched once and coloured per hour.
 
   python paint_skies.py --sheet out.jpg [names...]     contact sheet of views
   python paint_skies.py --faces outdir [names...]      cube faces per sky
@@ -15,7 +17,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "skylab")]
+from clouds import ceiling, layer, march  # noqa: E402
 from make_sky_textures import face_dirs, lattice, noise, smooth, view_dirs  # noqa: E402
 
 HORIZON = 0.0  # elevation of the horizon line, the same for every sky
@@ -38,53 +41,24 @@ def fbm(p, freq, grid, octaves=5, billow=False):
     return (total / norm).astype(np.float32)
 
 
-def cells(az, el, n, seed):
-    """Round bumps (1 at a centre, 0 between) from n cells round the horizon."""
-    u, v = az / (2 * np.pi) * n, el / (2 * np.pi) * n
-    iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
-    rng = np.random.default_rng(seed)
-    jit = rng.random((n, 64, 2)).astype(np.float32)
-    best = np.full(u.shape, 9.0, np.float32)
-    for du in (-1, 0, 1):
-        for dv in (-1, 0, 1):
-            j = jit[(iu + du) % n, (iv + dv) % 64]
-            best = np.minimum(best, (iu + du + j[..., 0] - u) ** 2 + (iv + dv + j[..., 1] - v) ** 2)
-    return np.clip(1 - np.sqrt(best), 0, 1)
-
-
-def billows(az, el, n, seed):
-    """Cauliflower surface: big round heaps carrying smaller ones."""
-    total, amp, norm = 0, 1.0, 0.0
-    for k in range(4):
-        total = total + cells(az, el, n * 2 ** k, seed * 13 + k) * amp
-        norm += amp
-        amp *= 0.5
-    return total / norm
-
-
 def mix(a, b, t):
     return a + (b - a) * t[..., None]
 
 
-# A cloud layer: Base/Height in radians of elevation, Cover 0..1 share of the
-# horizon it fills, Width = how many towers fit round the horizon, Anvil
-# flattens and spreads the tops, Far 0..1 fades it into the haze.
-def L(base, height, cover, width, far, anvil=0.0, bump=0.35, alpha=1.0, seed=0):
-    return dict(Base=base, Height=height, Cover=cover, Width=width, Far=far, Anvil=anvil, Bump=bump, Alpha=alpha, Seed=seed)
-
-
-SEA = L(-0.06, 0.13, 0.97, 9, 0.6, bump=0.45, seed=1)
-# Cloud structure per weather. The same shapes serve every time of day, so a
-# change of hour is a pure change of colour and never moves a cloud.
+# Cloud structure per weather, far layers first; see Layer in skylab/clouds.c (km). The same
+# shapes serve every time of day, so a change of hour is a pure change of colour and never
+# moves a cloud. Haze: km over which a cloud fades into the horizon's haze.
 WEATHER = {
-    "Clear": dict(Seed=1, Layers=[SEA, L(0.0, 0.28, 0.42, 6, 0.4, seed=4), L(-0.03, 0.6, 0.32, 3, 0.08, seed=5)], Wisp=0.5),
-    "Cloudy": dict(Seed=2, Layers=[SEA, L(0.0, 0.32, 0.7, 5, 0.4, seed=9), L(-0.03, 0.75, 0.5, 2.0, 0.06, seed=10)], Wisp=0.5),
-    "Overcast": dict(Seed=3, Layers=[SEA, L(0.0, 0.25, 0.9, 6, 0.45, seed=13)], Sheet=0.95),
-    "Rain": dict(Seed=4, Layers=[SEA, L(0.0, 0.3, 0.95, 5, 0.4, seed=14)], Sheet=1.0, Veils=0.8),
-    "Storm": dict(Seed=5, Layers=[SEA, L(0.0, 0.4, 0.9, 4, 0.3, anvil=0.5, seed=15), L(-0.03, 0.9, 0.6, 1.8, 0.05, anvil=0.9, seed=16)],
-                  Sheet=1.0, Veils=0.5),
-    "Fog": dict(Seed=6, Layers=[L(-0.05, 0.3, 0.8, 4, 0.72, seed=17), L(-0.05, 0.55, 0.5, 2.5, 0.6, seed=18)], Wisp=0.35, Murk=0.5),
+    "Clear": dict(Seed=1, Clouds=[layer(1.3, 2.3, 0.5, 3.0, 1.1, seed=2, clear=9), layer(1.0, 5.6, 0.5, 8.0, 2.2, seed=5, clear=9)], Haze=30, Wisp=0.5),
+    "Cloudy": dict(Seed=2, Clouds=[layer(1.0, 8.0, 0.72, 11, 2.8, seed=2, clear=8), layer(1.3, 2.3, 0.5, 3.4, 1.2, seed=12, clear=6)], Haze=32, Wisp=0.45),
+    "Overcast": dict(Seed=3, Clouds=[layer(0.7, 2.6, 0.6, 3.0, 1.4, seed=13, clear=16)], Haze=30, Sheet=dict(seed=0.31, size=1.5, roll=0.55)),
+    "Rain": dict(Seed=4, Clouds=[layer(0.6, 2.0, 0.7, 3.0, 1.3, seed=6, clear=13)], Haze=24, Sheet=dict(seed=0.57, size=1.25, roll=0.75), Veils=0.8),
+    "Storm": dict(Seed=5, Clouds=[layer(0.9, 10, 0.7, 12, 3.2, seed=16, clear=15, anvil=0.8)], Haze=45,
+                  Sheet=dict(seed=0.83, size=2.1, roll=1.0), Veils=0.5),
+    "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.0, 0.7, 3.2, 1.8, seed=17, clear=4)], Haze=7, Wisp=0.35, Murk=0.5),
 }
+SAMPLES = 2  # rays per pixel along each side
+FINE = 2.5  # march steps against the C code's plain step
 # Colours per weather and time: sky zenith, mid, horizon; cloud shadow, body,
 # lit; haze; then an optional glow band on the horizon under a closed sky.
 # The game's grade shows a painted level of about 40 (0x28) or less as pure
@@ -129,7 +103,7 @@ def build_skies():
     for name, cols in COLOURS.items():
         c = cols.split()
         weather = EVENT_WEATHER.get(name) or next(w for w in WEATHER if name.startswith(w))
-        look = dict(WEATHER[weather], Sky=c[0:3], Cloud=c[3:6], Haze=c[6])
+        look = dict(WEATHER[weather], Weather=weather, Haze_km=WEATHER[weather]["Haze"], Sky=c[0:3], Cloud=c[3:6], Haze=c[6])
         if len(c) > 7:
             look["Band"] = c[7]
         if name in ("ClearNight", "FullMoon", "FogNight"):
@@ -162,38 +136,36 @@ def wisps(d, grid):
     return smooth(0.5, 0.78, n) * smooth(0.02, 0.3, d[..., 1])
 
 
-def sheet(d, grid):
-    """Textured ceiling seen from below: 0 dark hollow .. 1 pale swell."""
-    y = np.maximum(d[..., 1], 0) + 0.1
-    p = np.stack((d[..., 0] / y, np.zeros_like(y), d[..., 2] / y), -1)
-    p = p + (fbm(p, 0.5, grid, 3)[..., None] - 0.5) * 1.2
-    return fbm(p, 0.9, grid, 6, billow=True)
+_marched = {}
 
 
-def cumulus(d, az, el, layer, grids):
-    """Returns (alpha, light 0..1, edge 0..1) of one cumulus layer."""
-    g1, g2 = grids[layer["Seed"] % len(grids)], grids[(layer["Seed"] + 3) % len(grids)]
-    ring = np.stack((np.cos(az), np.zeros_like(az), np.sin(az)), -1) + layer["Seed"] * 3.1
-    prof = fbm(ring, layer["Width"] / 2.2, g1, 4)
-    prof = smooth(1 - layer["Cover"] - 0.12, 1 - layer["Cover"] + 0.45, 0.5 + (prof - 0.5) * 2.2)
-    top = layer["Base"] + layer["Height"] * (0.12 + 0.88 * prof ** 1.6)
-    rel = np.clip((el - layer["Base"]) / np.maximum(top - layer["Base"], 1e-3), 0, 1.5)
-    f = 14.0 / max(layer["Height"], 0.08) * 0.09 + 3.0
+def cloud_maps(d, weather):
+    """The weather's layers as (alpha, light, height, km) maps for these directions; kept for the other hours."""
+    key = (weather, d.shape, float(d[0, 0, 0]), float(d[0, 0, 1]), float(d[-1, -1, 2]))
+    if key not in _marched:
+        h, w = d.shape[:2]
+        k = SAMPLES
+        dx, dy = np.gradient(d, axis=1), np.gradient(d, axis=0)
+        maps = []
+        for spec in WEATHER[weather]["Clouds"]:
+            total = np.zeros((h, w, 4), np.float32)
+            for i in range(k):
+                for j in range(k):
+                    m = march(d + dx * ((i + 0.5) / k - 0.5) + dy * ((j + 0.5) / k - 0.5), spec, quality=FINE)
+                    total[..., 0] += m[..., 0]
+                    total[..., 1:] += m[..., 1:] * m[..., :1]
+            a = total[..., :1]
+            maps.append(np.concatenate((a / k ** 2, total[..., 1:] / np.maximum(a, 1e-4)), -1))
+        _marched[key] = maps
+    return _marched[key]
 
-    def puff(e):
-        return billows(az, e, max(8, round(6.283 / (max(layer["Height"], 0.1) * 0.42))), layer["Seed"])
 
-    b = puff(el)
-    b_up = puff(el + 0.03 * max(layer["Height"], 0.12) / 0.3)
-    swell = 1 + layer["Anvil"] * smooth(0.55, 1.0, rel) * 1.5  # anvils spread at the top
-    field = (top - el) / (layer["Height"] * 0.5) * swell + (b - 0.42) * layer["Bump"] * 5.0
-    alpha = smooth(-0.03, 0.06, field)
-    alpha = alpha * prof ** 0.3 * smooth(-0.02, 0.02, prof - 0.02 + (b - 0.5) * 0.2)
-    emboss = np.clip((b - b_up) * 4.5 + 0.45, 0, 1)  # surfaces that face up catch light
-    light = (0.08 + 0.27 * smooth(0.0, 0.9, rel) + 0.65 * emboss) * (0.55 + 0.45 * smooth(0.18, 0.5, b))
-    light = light * (1 - layer["Anvil"] * 0.35 * smooth(0.0, 0.6, 1 - rel))
-    edge = smooth(0.0, 0.35, 1 - np.abs(field - 0.1) * 3) * smooth(0.2, 0.9, rel)
-    return alpha * layer["Alpha"], np.clip(light, 0, 1), edge
+def cloud_colour(m, shadow, body, lit, air, reach):
+    """Light on the cloud as three painted tones, violet below and warm on top, fading into the haze with distance."""
+    light = m[..., 1] * (0.55 + 0.45 * smooth(0.0, 0.5, m[..., 2]))
+    col = mix(shadow, body, smooth(0.10, 0.58, light))
+    col = mix(col, lit, smooth(0.52, 0.90, light))
+    return mix(col, air, 1 - np.exp(-(m[..., 3] / reach) ** 1.3))
 
 
 def paint(d, look):
@@ -206,15 +178,17 @@ def paint(d, look):
     img = sky_gradient(el, d, look, grids[0])
 
     if look.get("Nebula"):
-        band = np.exp(-((d[..., 0] * 0.5 + d[..., 1] * 0.8 - d[..., 2] * 0.33) ** 2) / 0.03)
-        neb = fbm(d, 3.0, grids[1], 6) * band * look["Nebula"]
-        img = img + neb[..., None] * rgb("#6A4AB0") * 0.9 + (neb ** 3)[..., None] * rgb("#C080C0") * 1.5
+        across = d[..., 0] * 0.5 + d[..., 1] * 0.8 - d[..., 2] * 0.33 + (fbm(d, 1.6, grids[1], 4) - 0.5) * 0.22
+        band = np.exp(-(across ** 2) / 0.022)
+        cloudy = fbm(d, 3.4, grids[1], 6)
+        lane = smooth(0.44, 0.62, fbm(d + 3.7, 4.2, grids[2], 6)) * np.exp(-(across ** 2) / 0.006)  # dark dust down the middle
+        neb = smooth(0.25, 0.8, cloudy) * band * (1 - 0.75 * lane) * look["Nebula"]
+        img = img + neb[..., None] * rgb("#5A48A8") * 0.62 + (neb ** 2)[..., None] * rgb("#B088C8") * 0.75
 
     if look.get("Sheet"):
-        s = sheet(d, grids[2])
-        ceil = mix(mix(shadow, body, smooth(0.25, 0.6, s)), lit, smooth(0.62, 0.9, s) * 0.7)
-        up = smooth(-0.02, 0.2, el)
-        img = mix(img, mix(haze, ceil, smooth(0.0, 0.5, el)), up * look["Sheet"])
+        c = ceiling(d, **look["Sheet"])
+        ceil = mix(mix(shadow, body, smooth(0.12, 0.55, c[..., 0])), lit, smooth(0.5, 0.95, c[..., 0]) * 0.8)
+        img = mix(ceil, haze, 1 - np.exp(-(c[..., 1] / 13) ** 1.4))
 
     if look.get("Band"):
         img = mix(img, rgb(look["Band"]), np.exp(-np.maximum(el, 0) / 0.05) * 0.9)
@@ -226,18 +200,15 @@ def paint(d, look):
     # violet haze on the horizon, behind the clouds
     img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") else 0.75))
 
-    for layer in look["Layers"]:
-        a, light, edge = cumulus(d, az, el, layer, grids)
-        col = mix(shadow, body, smooth(0.1, 0.6, light))
-        col = mix(col, lit, smooth(0.55, 1.0, light))
-        col = mix(col, lit, edge * 0.5)
-        col = mix(col, haze, np.full_like(a, layer["Far"]))
-        img = mix(img, col, a)
+    air = (img + haze) / 2  # what distance fades to: half haze, half the sky just there, so the far bank melts away
+    for m in cloud_maps(d, look["Weather"]):
+        img = mix(img, cloud_colour(m, shadow, body, lit, air, look["Haze_km"]), m[..., 0])
 
     if look.get("Veils"):
-        ring = np.stack((np.cos(az) * 1.0, el * 0.25 + 0 * az, np.sin(az) * 1.0), -1)
-        v = smooth(0.5, 0.8, fbm(ring + az[..., None] * 0, 5.0, grids[4], 4)) * smooth(0.45, 0.02, el)
-        img = mix(img, shadow * 0.9 + haze * 0.1, v * look["Veils"] * 0.7)
+        lean = az + el * 0.5  # rain hangs in slanted curtains under the ceiling
+        ring = np.stack((np.cos(lean), np.zeros_like(el), np.sin(lean)), -1)
+        v = smooth(0.42, 0.8, fbm(ring, 2.2, grids[4], 5)) * smooth(0.0, 0.03, el) * smooth(0.26, 0.05, el)
+        img = mix(img, shadow * 0.6 + haze * 0.4, v * look["Veils"] * 0.6)
 
     if look.get("Murk"):
         m = look["Murk"] * (0.55 + 0.45 * smooth(0.6, 0.0, el))
@@ -249,7 +220,8 @@ def paint(d, look):
 
 
 def to_image(a):
-    return Image.fromarray((a + 0.5).astype(np.uint8))
+    grain = np.random.default_rng(1).random(a.shape[:2], np.float32)[..., None]  # dithered, or the long gradients show bands
+    return Image.fromarray(np.clip(a + grain, 0, 255).astype(np.uint8))
 
 
 def main():
@@ -261,7 +233,7 @@ def main():
         rows = (len(names) + cols - 1) // cols
         sheet_img = Image.new("RGB", (cols * w, rows * h))
         for i, name in enumerate(names):
-            tile = to_image(paint(view_dirs(w, h, 20, 22, fov=80), SKIES[name]))
+            tile = to_image(paint(view_dirs(w, h, 20, 20, fov=80), SKIES[name]))
             ImageDraw.Draw(tile).text((8, 6), name, fill=(255, 255, 255))
             sheet_img.paste(tile, ((i % cols) * w, (i // cols) * h))
         sheet_img.save(target, quality=90)
