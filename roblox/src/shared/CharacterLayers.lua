@@ -9,6 +9,7 @@
 --             an absolute pose, e.g. a broken arm hanging limp
 --   additive  rotation added on top, in the parent's space: flinches, sway
 --   drop      studs the whole body sinks (buckling knees)
+--   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight
 -- Angles use the WeaponAnims convention (degrees, parent space).
 -- Modules are shared by every LocalScript on a client, so writers and
 -- CombatClient see the same table.
@@ -48,6 +49,12 @@ function L.clear(char)
 	states[char] = nil
 end
 
+-- True while a spell holds the character's arm up: two-handed weapons then let the left hand go.
+function L.casting(char)
+	local s = states[char]
+	return s ~= nil and (s.castW or 0) > 0.1
+end
+
 local function clampA(v)
 	local m = L.CFG.MaxAngle
 	return { math.clamp(v[1], -m, m), math.clamp(v[2], -m, m), math.clamp(v[3], -m, m) }
@@ -66,6 +73,11 @@ function L.apply(char, key, joint, cf)
 	local a = s.add[key]
 	if a and (a[1] ~= 0 or a[2] ~= 0 or a[3] ~= 0) then
 		cf = ANIM.toJoint(joint, clampA(a)) * cf
+	end
+	-- [ElysiumMendSigil] the arm that casts, held out through its sigil
+	local held = s.cast and s.cast[key]
+	if held and s.castW and s.castW > 0.001 then
+		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1))
 	end
 	if key == "R" and s.drop ~= 0 then
 		cf = ANIM.offset(joint, Vector3.new(0, -s.drop, 0)) * cf

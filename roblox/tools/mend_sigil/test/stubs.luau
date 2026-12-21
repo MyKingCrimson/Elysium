@@ -11,6 +11,7 @@ V3.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V3.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 V3.__mul = function(a, b) if type(a) == "number" then a, b = b, a end return vec(a.X * b, a.Y * b, a.Z * b) end
 V3.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
+V3.Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 V3.Lerp = function(a, b, t) return a + (b - a) * t end
 local Vector3 = { new = function(x, y, z) return vec(x or 0, y or 0, z or 0) end }
 V2.__mul = function(a, b) return setmetatable({ X = a.X * b, Y = a.Y * b }, V2) end

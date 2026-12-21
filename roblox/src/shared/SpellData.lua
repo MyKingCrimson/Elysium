@@ -707,11 +707,25 @@ return {
 			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
-				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignDI = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
-				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Flash = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
+				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignME = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
+				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Star = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
-			Radius = 1.2, -- studs
-			Offset = Vector3.new(2.2, 1, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
+			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
+			Radius = { Least = 1.2, Most = 1.7, Hole = 0.53 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
+			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
+			SealBack = 0.32, -- studs behind the fingertips
+			Ahead = 0.75, -- the mark, studs past the fingertips
+			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
+			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
+			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
+			-- The arm that holds it, WeaponAnims angles; the left, since the right may hold a weapon, unless the left is broken. Seconds: Stay counts from
+			-- the release, Drop from a broken cast.
+			Arm = {
+				Left = { LS = { 118, 28, 0 }, LE = { 5, 0, 0 }, LW = { 0, 0, 0 } },
+				Right = { RS = { 118, -28, 0 }, RE = { 5, 0, 0 }, RW = { 0, 0, 0 } },
+				Kick = 7, KickTime = 0.3, Raise = 0.14, Stay = 0.75, Lower = 0.35, Drop = 0.2,
+			},
+			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
 			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
@@ -737,7 +751,8 @@ return {
 				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
 				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
 				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
-				Mark = { Rise = 0.15, Swell = 0.3, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- Still = fade seconds at level 0 and for a broken cast
+				Mark = { Rise = 0.15, Swell = 0.6, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- what stands inside the frame rises alone; Still = fade seconds at level 0 and for a broken cast
+				Frame = { Open = 0.9, Turn = 46, Time = 0.35, Fade = 0.15, Gone = 0.4 }, -- its frame opens outward and is gone
 				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
 				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
 				Dust = { [0] = 0, 0, 8, 22 },
@@ -750,17 +765,17 @@ return {
 			Flakes = { Count = { [0] = 0, 0, 10, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
 			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
 			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
-			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Holy = a diamond of four
-			-- wedges round the god-star (from the sign SILIM: whole, well). edge = share of the radius where the strands leave its sides.
+			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Frame Holy = a diamond of four
+			-- wedges (from the sign SILIM: whole, well), cell Star = the god-star inside it. edge = share of the radius where the strands leave its sides.
 			-- Strokes (the ring first, it is what breaks into quarters): at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
 			Layouts = {
-				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { cell = "Holy", size = 1.03, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), whole, healer (two signs), hand
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { frame = "Holy", cell = "Star", size = 1.05, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), divine power, healer (two signs), hand
 					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
 					{ cell = "SignKU3", at = { 0.000, 0.692 }, turn = 0, size = 0.36, sheen = "run", place = 0 },
 					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },
 					{ cell = "SignTI", at = { 0.692, 0.000 }, turn = -90, size = 0.42, sheen = "run", place = 0.25, min = 1 },
 					{ cell = "SignLA", at = { 0.489, -0.489 }, turn = -135, size = 0.42, sheen = "run", place = 0.375 },
-					{ cell = "SignDI", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
+					{ cell = "SignME", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
 					{ cell = "SignA", at = { -0.489, -0.489 }, turn = -225, size = 0.42, sheen = "run", place = 0.625 },
 					{ cell = "SignZU", at = { -0.692, 0.000 }, turn = -270, size = 0.42, sheen = "run", place = 0.75, min = 1 },
 					{ cell = "SignSHU", at = { -0.489, 0.489 }, turn = -315, size = 0.42, sheen = "run", place = 0.875, min = 1 },

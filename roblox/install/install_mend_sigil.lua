@@ -13,9 +13,9 @@ local NEW = {}
 local PATCHES = {}
 table.insert(NEW, { path = 'ReplicatedStorage.SigilFX', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: draws a spell's wedge-script sigil on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
+-- Purpose: draws a spell's wedge-script sigil round the casting arm on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
 -- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
--- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), cleanup() }, landTime(), woundTint(layout, since), pooled().
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,21 +25,26 @@ local SpellData = (require :: any)(ReplicatedStorage:WaitForChild("SpellData"))
 
 local CFG = SpellData.Fx.Sigil
 local TIME = CFG.Time
+local SHEET_PIXELS = 1200 -- canvas of the flat guis; the images set the sharpness, this only sets the rounding
 
 type End = () -> Vector3? -- where a strand lands, asked every frame because bodies move
 export type Options = {
 	seconds: number, -- how long the cast holds the sigil
 	quality: number,
-	at: () -> CFrame?, -- where the sigil hangs; nil ends it
+	at: () -> CFrame?, -- the fingertips, looking the way the arm points; nil ends it
+	reach: number, -- studs from the shoulder to the fingertips
+	wide: number, -- how thick the arm is, corner to corner
 	parent: Instance,
 }
 export type Sigil = {
 	update: (now: number) -> boolean,
 	release: (now: number, ends: { End }) -> (),
 	crumble: (now: number) -> (),
+	ended: () -> (number?, number?), -- when it was released, when it began to break
 	cleanup: () -> (),
 }
 type Strand = { part: Part, trail: Trail, goal: End, side: number, hand: number, from: Vector3?, last: Vector3? }
+type Hoop = { part: Part, gui: SurfaceGui, label: ImageLabel, def: any, order: number }
 type Pulse = { part: Part, label: ImageLabel, goal: End }
 
 local Sigils = {}
@@ -91,6 +96,20 @@ local function billboard(parent: Instance): BillboardGui
 	return gui
 end
 
+-- A flat sheet square to the arm. One gui is enough: it moves to whichever face the viewer looks at.
+local function sheet(parent: Instance): SurfaceGui
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Gui"
+	gui.LightInfluence = 0
+	gui.Brightness = 1
+	gui.ClipsDescendants = true
+	gui.ResetOnSpawn = false
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(SHEET_PIXELS, SHEET_PIXELS)
+	gui.Parent = parent
+	return gui
+end
+
 local function imageLabel(parent: Instance, name: string, order: number): ImageLabel
 	local label = Instance.new("ImageLabel")
 	label.Name = name
@@ -102,31 +121,44 @@ local function imageLabel(parent: Instance, name: string, order: number): ImageL
 	return label
 end
 
--- One billboard holds the whole sigil: every stroke is one cell of the same sheet, so it is one texture and one part.
+-- One sheet holds the seal and one billboard the mark: every stroke is one cell of the same image.
 local MOST_STROKES = 0
 for _, layout in CFG.Layouts do
 	MOST_STROKES = math.max(MOST_STROKES, #layout.Strokes)
 end
 local sigilPool = ObjectPool.new(function(): Instance
 	local part = hiddenPart("FxSigil")
+	local still = Instance.new("Frame")
+	still.Name = "Still"
+	still.BackgroundTransparency = 1
+	still.AnchorPoint = Vector2.new(0.5, 0.5)
+	still.Position = UDim2.fromScale(0.5, 0.5)
+	still.Size = UDim2.fromScale(1 / CFG.Canvas, 1 / CFG.Canvas)
+	still.Parent = sheet(part)
 	local turn = Instance.new("Frame")
 	turn.Name = "Turn"
 	turn.BackgroundTransparency = 1
 	turn.Size = UDim2.fromScale(1, 1)
-	turn.Parent = billboard(part)
+	turn.Parent = still
 	imageLabel(turn, "Halo", 0)
 	for index = 1, MOST_STROKES do
 		imageLabel(turn, "Stroke" .. index, 1)
 	end
 	imageLabel(turn, "Crack", 2)
-	imageLabel(turn, "Burst", 3)
 	imageLabel(turn, "Flash", 4)
 	for quarter = 1, 4 do
 		imageLabel(turn, "Quarter" .. quarter, 2)
 	end
-	-- outside the turning frame: the domain's mark stands upright
-	local gui = turn.Parent :: BillboardGui
-	imageLabel(gui, "Wave", 1)
+	imageLabel(still, "Wave", 1)
+	return part
+end, 6)
+
+-- The mark of the spell's domain, past the fingertips: it always stands upright to the viewer.
+local markPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigilMark")
+	local gui = billboard(part)
+	imageLabel(gui, "Burst", 3)
+	imageLabel(gui, "Frame", 5)
 	imageLabel(gui, "Mark", 5)
 	imageLabel(gui, "Glint", 6)
 	-- gold motes that drift up while the sigil is held
@@ -146,6 +178,12 @@ local sigilPool = ObjectPool.new(function(): Instance
 	motes.Parent = part
 	return part
 end, 6)
+
+local hoopPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigilHoop")
+	imageLabel(sheet(part), "Ring", 1)
+	return part
+end, 8)
 
 local pulsePool = ObjectPool.new(function(): Instance
 	local part = hiddenPart("FxSigilPulse")
@@ -233,12 +271,12 @@ function Sigils.woundTint(layoutName: string, since: number): (Color3, boolean)
 end
 
 function Sigils.pooled(): number
-	return sigilPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
+	return sigilPool:size() + markPool:size() + hoopPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
 end
 
 function Sigils.new(layoutName: string, options: Options): Sigil
 	local quality = options.quality
-	local radius = CFG.Radius
+	local radius = math.clamp(options.wide / 2 / CFG.Radius.Hole, CFG.Radius.Least, CFG.Radius.Most) -- the arm goes through the ring
 	local design = CFG.Layouts[layoutName]
 	local LIT: Color3 = Theme.Color[design.Color]
 	local PEAK = peakOf(LIT)
@@ -246,22 +284,29 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local t0 = os.clock()
 	local releasedAt: number? = nil
 	local brokenAt: number? = nil -- the moment the clay starts to split (on the release, or when the cast is broken)
-	local centre = CFrame.new()
+	local tip = CFrame.new() -- the fingertips
+	local centre = CFrame.new() -- the seal
+	local ahead = Vector3.new() -- the mark
 
 	local part = sigilPool:take() :: Part
-	local gui = part:FindFirstChild("Gui") :: BillboardGui
-	local turn = gui:FindFirstChild("Turn") :: Frame
+	local gui = part:FindFirstChild("Gui") :: SurfaceGui
+	local still = gui:FindFirstChild("Still") :: Frame
+	local turn = still:FindFirstChild("Turn") :: Frame
+	local markPart = markPool:take() :: Part
+	local markGui = markPart:FindFirstChild("Gui") :: BillboardGui
 	local crack = turn:FindFirstChild("Crack") :: ImageLabel
-	local burst = turn:FindFirstChild("Burst") :: ImageLabel
+	local burst = markGui:FindFirstChild("Burst") :: ImageLabel
 	local flash = turn:FindFirstChild("Flash") :: ImageLabel
 	local halo = turn:FindFirstChild("Halo") :: ImageLabel
-	local motes = part:FindFirstChild("Motes") :: ParticleEmitter
-	part.Size = Vector3.new(radius * 1.6, radius * 1.6, radius * 1.6) -- what the motes rise from; the part itself is unseen
-	gui.Size = UDim2.fromScale(radius * 2, radius * 2) -- scale on a billboard is studs
+	local motes = markPart:FindFirstChild("Motes") :: ParticleEmitter
+	part.Size = Vector3.new(radius * 2 * CFG.Canvas, radius * 2 * CFG.Canvas, 0.05)
 	gui.MaxDistance = SpellData.Fx.MaxDistance
+	markPart.Size = Vector3.new(radius * 1.6, radius * 1.6, radius * 1.6) -- what the motes rise from; the part itself is unseen
+	markGui.Size = UDim2.fromScale(radius * 2, radius * 2) -- scale on a billboard is studs
+	markGui.MaxDistance = SpellData.Fx.MaxDistance
 	showCell(crack, "Crack", CRACK)
 	showCell(burst, "Burst", PEAK)
-	showCell(flash, "Flash", PEAK)
+	showCell(flash, "Pulse", PEAK)
 	showCell(halo, "Halo", LIT)
 	halo.Size = UDim2.fromScale(CFG.Halo.Size, CFG.Halo.Size)
 	motes.Color = ColorSequence.new(PEAK, LIT)
@@ -308,17 +353,74 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		label.Visible = false
 		quarters[index] = label
 	end
-	local mark = gui:FindFirstChild("Mark") :: ImageLabel
-	local wave = gui:FindFirstChild("Wave") :: ImageLabel
-	local glint = gui:FindFirstChild("Glint") :: ImageLabel
+	local mark = markGui:FindFirstChild("Mark") :: ImageLabel
+	local frame = markGui:FindFirstChild("Frame") :: ImageLabel
+	local wave = still:FindFirstChild("Wave") :: ImageLabel
+	local glint = markGui:FindFirstChild("Glint") :: ImageLabel
 	showCell(mark, design.Centre.cell, LIT)
+	if design.Centre.frame then showCell(frame, design.Centre.frame, LIT) end
 	showCell(wave, "Pulse", PEAK)
 	showCell(glint, "Burst", PEAK)
-	for _, label in { mark, wave, glint } do
+	for _, label in { mark, frame, wave, glint } do
 		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Rotation = 0
 		label.Visible = false
 	end
 	part.Parent = options.parent
+	markPart.Parent = options.parent
+	local hoops: { Hoop } = {}
+	if quality >= 1 then
+		for order, def in CFG.Hoops do
+			local hoopPart = hoopPool:take() :: Part
+			local hoopGui = hoopPart:FindFirstChild("Gui") :: SurfaceGui
+			local label = hoopGui:FindFirstChild("Ring") :: ImageLabel
+			hoopGui.MaxDistance = SpellData.Fx.MaxDistance
+			showCell(label, layout[1].cell, LIT)
+			label.Position = UDim2.fromScale(0.5, 0.5)
+			label.Size = UDim2.fromScale(1, 1)
+			label.Visible = false
+			hoopPart.Parent = options.parent
+			table.insert(hoops, { part = hoopPart, gui = hoopGui, label = label, def = def, order = order })
+		end
+	end
+
+	local function faceViewer(flat: Part, sheetGui: SurfaceGui)
+		local camera = workspace.CurrentCamera
+		local front = camera == nil or (camera.CFrame.Position - flat.Position):Dot(flat.CFrame.LookVector) >= 0
+		sheetGui.Face = if front then Enum.NormalId.Front else Enum.NormalId.Back
+	end
+
+	-- Everything hangs on the arm: the seal round the wrist, the mark past the fingertips.
+	local function hang(at: CFrame)
+		tip = at
+		centre = at * CFrame.new(0, 0, CFG.SealBack)
+		ahead = at * Vector3.new(0, 0, -CFG.Ahead)
+		part.CFrame = centre
+		markPart.Position = ahead
+	end
+
+	-- The hoops close round the arm one after another; the release sends them down it and into the mark.
+	local function drawHoops(t: number, sinceBreak: number)
+		local rule = CFG.HoopTime
+		for _, hoop in hoops do
+			local def = hoop.def
+			local from = (hoop.order - 1) * rule.Gap
+			local late = (#hoops - hoop.order) * rule.Late -- the nearest to the hand goes first
+			local go = if releasedAt then span(sinceBreak, late, late + rule.Run) else 0
+			hoop.label.Visible = t >= from and go < 1 and sinceBreak < TIME.Shatter
+			if not hoop.label.Visible then continue end
+			local back = options.reach * (1 - def.At)
+			local along = back + (-CFG.Ahead - back) * go * go
+			local size = radius * 2 * def.Size * (1 + 0.35 * (1 - easeOut(span(t, from, from + rule.Close)))) * (1 - rule.Shrink * go)
+			local lean = math.rad(def.Lean) * (1 - go)
+			-- the ring cell overlaps its rim by a tenth, so the part is that much larger than the hoop
+			hoop.part.Size = Vector3.new(size * layout[1].size / 2, size * layout[1].size / 2, 0.05)
+			hoop.part.CFrame = tip * CFrame.new(0, 0, along) * CFrame.Angles(lean * 0.8, lean, 0)
+			hoop.label.Rotation = def.Turn * t
+			hoop.label.ImageColor3 = if releasedAt then LIT:Lerp(PEAK, go) else LIT:Lerp(CLAY, span(sinceBreak, 0, TIME.Shatter))
+			faceViewer(hoop.part, hoop.gui)
+		end
+	end
 
 	local grade = quality -- how much of the ending is shown; lowered when many seals break at once
 	local counted = false
@@ -343,8 +445,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 
 	local function spawnFlakes()
 		flakesOut = true
-		local camera = workspace.CurrentCamera
-		local facing = if camera then camera.CFrame.Rotation else CFrame.new()
+		local facing = centre.Rotation
 		if releasedAt then motes:Emit(CFG.Ending.Dust[grade] or 0) end
 		for index = 1, CFG.Flakes.Count[grade] or 0 do
 			local angle = index * 2.39996 -- golden angle: evenly scattered, never in rows
@@ -437,6 +538,8 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		local size = design.Centre.size / 2 * (1 + CFG.Press * (1 - span(t, TIME.Draw, TIME.Draw + TIME.Press)))
 		local breath = if quality == 0 then 0 else 0.35 + 0.3 * math.sin(t * CFG.Shimmer.Breath)
 		local tint = LIT:Lerp(PEAK, if releasedAt then math.max(breath, span(sinceBreak, 0.06, TIME.Shatter)) else breath)
+		local open = if releasedAt and grade > 0 then easeOut(span(k, 0.05, 0.05 + CFG.Ending.Frame.Time)) else 0
+		local frameSize = size * (1 + CFG.Ending.Frame.Open * open)
 		local up, gone = 0, 0
 		if not releasedAt then
 			tint = tint:Lerp(CLAY, span(sinceBreak, 0, TIME.Shatter))
@@ -449,6 +552,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			up = rule.Rise * rise + rule.Drift * gone
 			size *= 1 + rule.Swell * rise
 		end
+		local frameGone = if releasedAt and grade > 0 then span(k, CFG.Ending.Frame.Fade, CFG.Ending.Frame.Gone) else gone
+		frame.Visible = design.Centre.frame ~= nil and t >= TIME.Draw and frameGone < 1
+		frame.Size = UDim2.fromScale(frameSize, frameSize)
+		frame.Rotation = CFG.Ending.Frame.Turn * open
+		frame.ImageColor3 = tint
+		frame.ImageTransparency = frameGone
 		mark.Visible = t >= TIME.Draw and gone < 1
 		mark.Position = UDim2.fromScale(0.5, 0.5 - up)
 		mark.Size = UDim2.fromScale(size, size)
@@ -483,8 +592,8 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			if not from then
 				-- strands leave the two sides of the mark, as the viewer sees them
 				local camera = workspace.CurrentCamera
-				local right = if camera then camera.CFrame.RightVector else centre.RightVector
-				from = centre.Position + (right * strand.hand * design.Centre.edge + Vector3.new(0, strand.side * 0.08, 0)) * radius
+				local right = if camera then camera.CFrame.RightVector else tip.RightVector
+				from = ahead + (right * strand.hand * design.Centre.edge + Vector3.new(0, strand.side * 0.08, 0)) * radius
 				strand.from = from
 			end
 			if u <= 0 or u >= 1 then
@@ -499,7 +608,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local goal = strand.goal() or strand.last or from
 			strand.last = goal
 			local lift = math.clamp((goal - from).Magnitude * rule.Lift, 0.3, rule.MostLift)
-			local middle = (from + goal) / 2 + Vector3.new(0, lift * (1 + strand.side * 0.4), 0) + centre.LookVector * lift
+			local middle = (from + goal) / 2 + Vector3.new(0, lift * (1 + strand.side * 0.4), 0) + tip.LookVector * lift
 			local point = from:Lerp(middle, u):Lerp(middle:Lerp(goal, u), u)
 			head.Position = point
 			if head.Transparency == 1 then
@@ -545,16 +654,16 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local sigil = {} :: Sigil
 
 	function sigil.update(now: number): boolean
-		-- it follows the caster until it breaks; the clay then falls from where it hung
-		if not brokenAt then
-			local at = options.at()
-			if not at then return false end
-			centre = at
-			part.CFrame = at
-			if now - t0 > options.seconds + TIME.Lost then breakUp(now) end -- the release never came (lost packet)
-		end
+		-- it follows the arm until it comes apart; the pieces then fly from where it hung while the arm goes down
+		if not brokenAt and now - t0 > options.seconds + TIME.Lost then breakUp(now) end -- the release never came (lost packet)
 		local broke = brokenAt
 		local sinceBreak = if broke then now - broke else -1
+		if sinceBreak < TIME.Shatter then
+			local at = options.at()
+			if at then hang(at) elseif not broke then return false end
+		end
+		faceViewer(part, gui)
+		drawHoops(now - t0, sinceBreak)
 		if sinceBreak < TIME.Shatter then turn.Rotation = CFG.Spin * (now - t0) end
 		drawStrokes(now - t0, sinceBreak)
 		drawQuarters(sinceBreak - TIME.Shatter)
@@ -581,15 +690,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		breakUp(now)
 		t0 = math.min(t0, now - TIME.Draw - TIME.Press) -- a Start that never arrived: the sigil is whole at once
 		local at = options.at()
-		if at then
-			centre = at
-			part.CFrame = at
-		end
+		if at then hang(at) end
 		local count = CFG.Strands.Count[quality] or 0
 		for index = 1, count do
 			local head = strandPool:take() :: Part
 			head.Transparency = 1
-			head.CFrame = centre
+			head.Position = ahead
 			head.Color = LIT:Lerp(PEAK, 0.5)
 			local tail = head:FindFirstChild("Tail") :: Trail
 			tail.Color = ColorSequence.new(LIT)
@@ -622,12 +728,20 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		breakUp(now)
 	end
 
+	function sigil.ended(): (number?, number?)
+		return releasedAt, brokenAt
+	end
+
 	function sigil.cleanup()
 		if counted then ending -= 1 end
 		counted = false
 		motes.Rate = 0
 		motes:Clear()
 		sigilPool:give(part)
+		markPool:give(markPart)
+		for _, hoop in hoops do
+			hoopPool:give(hoop.part)
+		end
 		for _, strand in strands do
 			strand.trail.Enabled = false
 			strand.trail:Clear()
@@ -673,11 +787,25 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
-				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignDI = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
-				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Flash = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
+				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignME = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
+				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Star = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
-			Radius = 1.2, -- studs
-			Offset = Vector3.new(2.2, 1, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
+			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
+			Radius = { Least = 1.2, Most = 1.7, Hole = 0.53 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
+			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
+			SealBack = 0.32, -- studs behind the fingertips
+			Ahead = 0.75, -- the mark, studs past the fingertips
+			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
+			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
+			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
+			-- The arm that holds it, WeaponAnims angles; the left, since the right may hold a weapon, unless the left is broken. Seconds: Stay counts from
+			-- the release, Drop from a broken cast.
+			Arm = {
+				Left = { LS = { 118, 28, 0 }, LE = { 5, 0, 0 }, LW = { 0, 0, 0 } },
+				Right = { RS = { 118, -28, 0 }, RE = { 5, 0, 0 }, RW = { 0, 0, 0 } },
+				Kick = 7, KickTime = 0.3, Raise = 0.14, Stay = 0.75, Lower = 0.35, Drop = 0.2,
+			},
+			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
 			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
@@ -703,7 +831,8 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
 				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
 				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
-				Mark = { Rise = 0.15, Swell = 0.3, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- Still = fade seconds at level 0 and for a broken cast
+				Mark = { Rise = 0.15, Swell = 0.6, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- what stands inside the frame rises alone; Still = fade seconds at level 0 and for a broken cast
+				Frame = { Open = 0.9, Turn = 46, Time = 0.35, Fade = 0.15, Gone = 0.4 }, -- its frame opens outward and is gone
 				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
 				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
 				Dust = { [0] = 0, 0, 8, 22 },
@@ -716,17 +845,17 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 			Flakes = { Count = { [0] = 0, 0, 10, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
 			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
 			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
-			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Holy = a diamond of four
-			-- wedges round the god-star (from the sign SILIM: whole, well). edge = share of the radius where the strands leave its sides.
+			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Frame Holy = a diamond of four
+			-- wedges (from the sign SILIM: whole, well), cell Star = the god-star inside it. edge = share of the radius where the strands leave its sides.
 			-- Strokes (the ring first, it is what breaks into quarters): at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
 			Layouts = {
-				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { cell = "Holy", size = 1.03, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), whole, healer (two signs), hand
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { frame = "Holy", cell = "Star", size = 1.05, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), divine power, healer (two signs), hand
 					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
 					{ cell = "SignKU3", at = { 0.000, 0.692 }, turn = 0, size = 0.36, sheen = "run", place = 0 },
 					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },
 					{ cell = "SignTI", at = { 0.692, 0.000 }, turn = -90, size = 0.42, sheen = "run", place = 0.25, min = 1 },
 					{ cell = "SignLA", at = { 0.489, -0.489 }, turn = -135, size = 0.42, sheen = "run", place = 0.375 },
-					{ cell = "SignDI", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
+					{ cell = "SignME", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
 					{ cell = "SignA", at = { -0.489, -0.489 }, turn = -225, size = 0.42, sheen = "run", place = 0.625 },
 					{ cell = "SignZU", at = { -0.692, 0.000 }, turn = -270, size = 0.42, sheen = "run", place = 0.75, min = 1 },
 					{ cell = "SignSHU", at = { -0.489, 0.489 }, turn = -315, size = 0.42, sheen = "run", place = 0.875, min = 1 },
@@ -743,7 +872,7 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellFX', hunks = { { [=[
 -- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), armourReport(character) -> lines, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 ]=], [=[
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
--- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, SigilFX (wedge-script sigils), LimbData (region parts); GrassSystem (optional).
+-- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, SigilFX (wedge-script sigils), CharacterLayers (the casting arm), LimbData (region parts); GrassSystem (optional).
 -- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), armourReport(character) -> lines, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 ]=] }, { [=[
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
@@ -751,6 +880,7 @@ local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 ]=], [=[
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
+local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 ]=] }, { [=[
 local charges: { [Model]: Effect } = {}
@@ -771,24 +901,88 @@ end
 ---------------------------------------------------------------------------
 -- Healing: the wedge-script sigil (SigilFX), in place of the orb, ring and burst
 ---------------------------------------------------------------------------
+-- The arm a caster holds the sigil on: its side, its upper arm and hand. Nil for a body without them.
+local function castingArm(caster: Model): (string?, BasePart?, BasePart?)
+	for _, side in if caster:GetAttribute("LimbBroken_LeftArm") == true then { "Right", "Left" } else { "Left", "Right" } do
+		local upper, hand = caster:FindFirstChild(side .. "UpperArm"), caster:FindFirstChild(side .. "Hand")
+		if upper and hand and upper:IsA("BasePart") and hand:IsA("BasePart") then return side, upper, hand end
+	end
+	return nil, nil, nil
+end
+
+-- The shoulder and the fingertips.
+local function armEnds(upper: BasePart, hand: BasePart): (Vector3, Vector3)
+	return upper.CFrame * Vector3.new(0, upper.Size.Y / 2, 0), hand.CFrame * Vector3.new(0, -hand.Size.Y / 2, 0)
+end
+
 local function openSigil(caster: Model, seconds: number, layout: string): SigilFX.Sigil?
 	local root = rootOf(caster)
 	if not root or tooFar(root.Position) then return nil end
 	local old = charges[caster]
 	if old then finishEffect(old) end
+	local rule = (CFG :: any).Sigil
+	local arm = rule.Arm
+	local side, upper, hand = castingArm(caster)
+	local reach, wide = 2, 0
+	if upper and hand then
+		local shoulder, tip = armEnds(upper, hand)
+		reach = (tip - shoulder).Magnitude
+		wide = Vector2.new(hand.Size.X, hand.Size.Z).Magnitude
+	end
 	local sigil = SigilFX.new(layout, {
 		seconds = seconds,
 		quality = level(),
 		parent = fxFolder(),
+		reach = reach,
+		wide = wide,
 		at = function(): CFrame?
 			local liveRoot = rootOf(caster)
-			return if liveRoot and caster.Parent then liveRoot.CFrame * CFrame.new((CFG :: any).Sigil.Offset) else nil
+			if not liveRoot or not caster.Parent then return nil end
+			if not upper or not hand or not upper.Parent or not hand.Parent then return liveRoot.CFrame * CFrame.new(rule.Offset) end
+			local shoulder, tip = armEnds(upper, hand)
+			local back = shoulder - tip
+			if back.Magnitude < 0.05 then return liveRoot.CFrame * CFrame.new(rule.Offset) end
+			back = back.Unit
+			-- upright as the body stands; an arm straight out to the side takes the hand's own turn instead
+			local right = liveRoot.CFrame.RightVector
+			if math.abs(right:Dot(back)) > 0.95 then right = hand.CFrame.LookVector end
+			right = (right - back * right:Dot(back)).Unit
+			return CFrame.fromMatrix(tip, right, back:Cross(right), back)
 		end,
 	})
+	local layer = Layers.get(caster)
+	local t0 = os.clock()
+	local from = layer.castW or 0 -- a second cast right after the first: the arm is still up
+	local pose = if side then table.clone(arm[side]) else nil
+	local shoulderKey = if side == "Left" then "LS" else "RS"
 	local effect: Effect
+	-- The arm comes up as the hoops close, jolts on the release and goes down once the seal is gone. CombatClient applies it.
+	local function moveArm(now: number)
+		layer = Layers.get(caster) -- ConditionClient may have cleared it
+		if not pose or (layer.castBy ~= nil and layer.castBy ~= effect) then return end
+		layer.castBy = effect
+		layer.cast = pose
+		local up = math.max(from, 1 - (1 - math.clamp((now - t0) / arm.Raise, 0, 1)) ^ 3)
+		local released, broken = sigil.ended()
+		if released then
+			local since = now - released
+			local rest = arm[side :: string][shoulderKey]
+			pose[shoulderKey] = { rest[1] + arm.Kick * (1 - math.clamp(since / arm.KickTime, 0, 1)), rest[2], rest[3] }
+			up *= 1 - math.clamp((since - arm.Stay) / arm.Lower, 0, 1)
+		elseif broken then
+			up *= 1 - math.clamp((now - broken) / arm.Drop, 0, 1)
+		end
+		layer.castW = up
+	end
 	effect = {
-		update = sigil.update,
+		update = function(now: number): boolean
+			moveArm(now)
+			return sigil.update(now)
+		end,
 		cleanup = function()
+			if layer.castBy == effect then
+				layer.castBy, layer.cast, layer.castW = nil, nil, 0
+			end
 			if charges[caster] == effect then
 				charges[caster] = nil
 				sigils[caster] = nil
@@ -796,6 +990,7 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 			sigil.cleanup()
 		end,
 	}
+	layer.castBy = effect -- the newest cast has the arm
 	charges[caster] = effect
 	sigils[caster] = sigil
 	run(effect)
@@ -947,6 +1142,46 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
 	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.CharacterLayers', hunks = { { [=[
+--   drop      studs the whole body sinks (buckling knees)
+-- Angles use the WeaponAnims convention (degrees, parent space).
+]=], [=[
+--   drop      studs the whole body sinks (buckling knees)
+--   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight
+-- Angles use the WeaponAnims convention (degrees, parent space).
+]=] }, { [=[
+
+local function clampA(v)
+]=], [=[
+
+-- True while a spell holds the character's arm up: two-handed weapons then let the left hand go.
+function L.casting(char)
+	local s = states[char]
+	return s ~= nil and (s.castW or 0) > 0.1
+end
+
+local function clampA(v)
+]=] }, { [=[
+	end
+	if key == "R" and s.drop ~= 0 then
+]=], [=[
+	end
+	-- [ElysiumMendSigil] the arm that casts, held out through its sigil
+	local held = s.cast and s.cast[key]
+	if held and s.castW and s.castW > 0.001 then
+		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1))
+	end
+	if key == "R" and s.drop ~= 0 then
+]=] } } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
+		local p = r.play
+		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed
+			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
+]=], [=[
+		local p = r.play
+		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
+			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
--- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, SigilFX (wedge-script sigils), LimbData (region parts); GrassSystem (optional).
+-- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, SigilFX (wedge-script sigils), CharacterLayers (the casting arm), LimbData (region parts); GrassSystem (optional).
 -- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), armourReport(character) -> lines, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
@@ -12,6 +12,7 @@ local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
+local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 
 local CFG = SpellData.Fx
@@ -435,24 +436,88 @@ end
 ---------------------------------------------------------------------------
 -- Healing: the wedge-script sigil (SigilFX), in place of the orb, ring and burst
 ---------------------------------------------------------------------------
+-- The arm a caster holds the sigil on: its side, its upper arm and hand. Nil for a body without them.
+local function castingArm(caster: Model): (string?, BasePart?, BasePart?)
+	for _, side in if caster:GetAttribute("LimbBroken_LeftArm") == true then { "Right", "Left" } else { "Left", "Right" } do
+		local upper, hand = caster:FindFirstChild(side .. "UpperArm"), caster:FindFirstChild(side .. "Hand")
+		if upper and hand and upper:IsA("BasePart") and hand:IsA("BasePart") then return side, upper, hand end
+	end
+	return nil, nil, nil
+end
+
+-- The shoulder and the fingertips.
+local function armEnds(upper: BasePart, hand: BasePart): (Vector3, Vector3)
+	return upper.CFrame * Vector3.new(0, upper.Size.Y / 2, 0), hand.CFrame * Vector3.new(0, -hand.Size.Y / 2, 0)
+end
+
 local function openSigil(caster: Model, seconds: number, layout: string): SigilFX.Sigil?
 	local root = rootOf(caster)
 	if not root or tooFar(root.Position) then return nil end
 	local old = charges[caster]
 	if old then finishEffect(old) end
+	local rule = (CFG :: any).Sigil
+	local arm = rule.Arm
+	local side, upper, hand = castingArm(caster)
+	local reach, wide = 2, 0
+	if upper and hand then
+		local shoulder, tip = armEnds(upper, hand)
+		reach = (tip - shoulder).Magnitude
+		wide = Vector2.new(hand.Size.X, hand.Size.Z).Magnitude
+	end
 	local sigil = SigilFX.new(layout, {
 		seconds = seconds,
 		quality = level(),
 		parent = fxFolder(),
+		reach = reach,
+		wide = wide,
 		at = function(): CFrame?
 			local liveRoot = rootOf(caster)
-			return if liveRoot and caster.Parent then liveRoot.CFrame * CFrame.new((CFG :: any).Sigil.Offset) else nil
+			if not liveRoot or not caster.Parent then return nil end
+			if not upper or not hand or not upper.Parent or not hand.Parent then return liveRoot.CFrame * CFrame.new(rule.Offset) end
+			local shoulder, tip = armEnds(upper, hand)
+			local back = shoulder - tip
+			if back.Magnitude < 0.05 then return liveRoot.CFrame * CFrame.new(rule.Offset) end
+			back = back.Unit
+			-- upright as the body stands; an arm straight out to the side takes the hand's own turn instead
+			local right = liveRoot.CFrame.RightVector
+			if math.abs(right:Dot(back)) > 0.95 then right = hand.CFrame.LookVector end
+			right = (right - back * right:Dot(back)).Unit
+			return CFrame.fromMatrix(tip, right, back:Cross(right), back)
 		end,
 	})
+	local layer = Layers.get(caster)
+	local t0 = os.clock()
+	local from = layer.castW or 0 -- a second cast right after the first: the arm is still up
+	local pose = if side then table.clone(arm[side]) else nil
+	local shoulderKey = if side == "Left" then "LS" else "RS"
 	local effect: Effect
+	-- The arm comes up as the hoops close, jolts on the release and goes down once the seal is gone. CombatClient applies it.
+	local function moveArm(now: number)
+		layer = Layers.get(caster) -- ConditionClient may have cleared it
+		if not pose or (layer.castBy ~= nil and layer.castBy ~= effect) then return end
+		layer.castBy = effect
+		layer.cast = pose
+		local up = math.max(from, 1 - (1 - math.clamp((now - t0) / arm.Raise, 0, 1)) ^ 3)
+		local released, broken = sigil.ended()
+		if released then
+			local since = now - released
+			local rest = arm[side :: string][shoulderKey]
+			pose[shoulderKey] = { rest[1] + arm.Kick * (1 - math.clamp(since / arm.KickTime, 0, 1)), rest[2], rest[3] }
+			up *= 1 - math.clamp((since - arm.Stay) / arm.Lower, 0, 1)
+		elseif broken then
+			up *= 1 - math.clamp((now - broken) / arm.Drop, 0, 1)
+		end
+		layer.castW = up
+	end
 	effect = {
-		update = sigil.update,
+		update = function(now: number): boolean
+			moveArm(now)
+			return sigil.update(now)
+		end,
 		cleanup = function()
+			if layer.castBy == effect then
+				layer.castBy, layer.cast, layer.castW = nil, nil, 0
+			end
 			if charges[caster] == effect then
 				charges[caster] = nil
 				sigils[caster] = nil
@@ -460,6 +525,7 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 			sigil.cleanup()
 		end,
 	}
+	layer.castBy = effect -- the newest cast has the arm
 	charges[caster] = effect
 	sigils[caster] = sigil
 	run(effect)

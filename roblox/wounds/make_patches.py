@@ -22,6 +22,8 @@ FILES = [
     ('ReplicatedStorage.SpellFX', 'roblox/src/shared/SpellFX.lua'),
     ('ReplicatedStorage.ElysiumTheme', 'roblox/src/shared/ElysiumTheme.lua'),
     ('ReplicatedStorage.InjuryFX', 'roblox/src/shared/InjuryFX.lua'),
+    ('ReplicatedStorage.CharacterLayers', 'roblox/src/shared/CharacterLayers.lua'),
+    ('StarterPlayer.StarterPlayerScripts.CombatClient', 'roblox/src/client/CombatClient.client.lua'),
     ('ServerScriptService.AdminServer', 'roblox/src/server/AdminServer.server.lua'),
     ('StarterPlayer.StarterPlayerScripts.AdminClient', 'roblox/src/client/AdminClient.client.lua'),
 ]
