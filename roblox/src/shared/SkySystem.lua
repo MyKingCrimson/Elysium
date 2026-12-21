@@ -49,6 +49,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
+local GuiService = game:GetService("GuiService")
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -244,6 +245,8 @@ local CFG = {
 			EngineClouds = false, -- the engine's cloud layer; off, because CloudCards draws the moving clouds
 		},
 	},
+	-- lightning's light: safe for people sensitive to flashing (never more than PerSecond brightenings in any second)
+	Flash = { PerSecond = 3, Fade = 0.3, Most = 1.5, Reduced = 0.33 }, -- Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
 	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
@@ -1386,6 +1389,7 @@ end
 -- State
 ---------------------------------------------------------------------------
 local flashLevel = 0
+local flashTimes: { number } = {} -- when the last few flashes came (at most PerSecond)
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
 local skyDrift = 0 -- degrees the skybox is turned
 local skyNow: string? = nil -- name of the painted sky on show
@@ -1398,9 +1402,16 @@ local skyObj, atmo, clouds, grade
 local lastPhase = 0
 local folder
 
--- Lightning: brief flash, 0..1 (several flashes stack, capped).
+-- Lightning: brief flash, 0..1 (several flashes stack, capped; one too many within a second is dropped).
 function Sky.flash(strength)
-	flashLevel = math.min(1.5, flashLevel + strength)
+	local F, t = CFG.Flash, os.clock()
+	if #flashTimes >= F.PerSecond then
+		if t - flashTimes[1] < 1 then return end
+		table.remove(flashTimes, 1)
+	end
+	table.insert(flashTimes, t)
+	if GuiService.ReducedMotionEnabled then strength *= F.Reduced end
+	flashLevel = math.min(F.Most, flashLevel + strength)
 end
 
 -- Other systems add fog (a city's air) through FogService; kept here because callers such as
@@ -1735,7 +1746,7 @@ local function step(dt)
 	stepStars(cam, dt, starLevel, st.yearFraction)
 	stepMeteors(cam, dt, visible * nightLevel, st.seasonProgress < 1 / WorldTime.CFG.SeasonCycles)
 
-	flashLevel = math.max(0, flashLevel - dt * 6)
+	flashLevel = math.max(0, flashLevel - dt / CFG.Flash.Fade)
 	if override then
 		-- a city sets its own light: tint the far land from what it set
 		if CFG.Horizon.Enabled then
