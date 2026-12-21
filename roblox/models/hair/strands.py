@@ -1,7 +1,8 @@
 """Flowing strands: hair modelled as wide ribbons that share one surface instead of many loose locks.
 
 Purpose: the shapes behind every flowing hairstyle. Dependencies: kit.py, numpy.
-API: flow(hair, guides, clumps, ...), tubes(hair, guides, count, radius, ...), mirror(guides).
+API: flow(hair, guides, clumps, ...), tubes(hair, guides, count, radius, ...), braid(hair, points, width, ...),
+mirror(guides).
 
 A style draws a few guide curves from root to tip. The surface through them carries every ribbon, so neighbours
 follow one flow, lie over each other like roof tiles and never cross. Grooves are faint at the crown and deepen towards the
@@ -16,8 +17,8 @@ import numpy as np
 import kit
 
 ACROSS = (-1.0, -.45, .15, .66, 1.0)  # stations over a ribbon, from the edge under its neighbour to the edge on top
-TILE = (-.30, .28, .78, 1.0, .42)  # height of a ribbon that lies over its neighbour like a roof tile
-CREST = (.25, .85, 1.0, .85, .25)  # height of the middle ribbon, which lies on both neighbours
+TILE = (-.35, .25, .78, 1.0, -.05)  # height of a ribbon that lies over its neighbour like a roof tile, edge closed down on it
+CREST = (-.05, .85, 1.0, .85, -.05)  # height of the middle ribbon, which lies on both neighbours
 
 
 def mirror(guides):
@@ -61,13 +62,14 @@ def _paint(s: float, groove: float, sheen: float, root: float) -> float:
 
 def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.0, .45, 1.15, .7), lengths=None, curl=.3, lift=0.0,
          sheen=.3, root=.56, root_width=1.0, tip=0.0, channel="Hair", wave=(0.0, 1.0, 0.0), axis=None, over=None, gather=0.0, groups=3,
-         fade=.18):
+         fade=.18, tuck=(0.0, 0.0)):
     """Lay `clumps` ribbons over the surface through the guides (each a list of points, root first).
     widths repeat over the ribbons; narrow ribbons end a little earlier and lie a little lower unless lengths is given.
     taper = share of the length where a ribbon starts to narrow, curl = sideways bend of its point (in half widths),
     wave = (studs, turns, phase) of a sway shared by the whole panel, axis = curve the hair wraps round (a tail),
     over = where the topmost ribbon lies (0..1 across): the others are tiled away from it; None tiles all one way,
-    gather = how far the ends draw together into `groups` points, fade = depth of the grooves at the root."""
+    gather = how far the ends draw together into `groups` points, fade = depth of the grooves at the root,
+    tuck = studs the first and the last edge of the panel sink in, to close it onto the hair beside it."""
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
     core = None if axis is None else kit.spline(axis, N)
@@ -87,15 +89,17 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
         group = (math.floor(min(mid, .999) * groups) + .5) / groups
         verts, shades, faces = [], [], []
         curves = {}
+        sink = {}
         for t in ACROSS:
-            pts = []
+            pts, sunk = [], []
             for si in s:
                 q = max(0.0, (si - taper) / (1 - taper))
                 spread = 1.0 + .34 * float(kit.smooth(.05, .5, si))  # ribbons overlap more and more below the crown
                 narrow = (1 - (1 - tip) * q ** 1.9) * (root_width + (1 - root_width) * min(1, si / .3)) * spread
                 u = mid + half * (t * way * narrow + curl * q ** 1.5) + (group - mid) * gather * float(kit.smooth(.45, 1, si))
                 pts.append(_along(_across(P, u), np.array([si * L]))[0])
-            curves[t] = np.array(pts)
+                sunk.append(tuck[0] * float(1 - kit.smooth(0, .3, u)) + tuck[1] * float(kit.smooth(.7, 1, u)))
+            curves[t], sink[t] = np.array(pts), sunk
         crest = curves[ACROSS[2]]
         for i in range(n):
             j = min(i, n - 2) if tip <= 0 else i
@@ -116,12 +120,12 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
             d = min(depth, wide * .30) * g
             shine = sheen + .018 * math.sin(mid * 21)
             if i == n - 1 and tip <= 0:
-                verts.append(crest[i] + shift + nrm * low)
+                verts.append(crest[i] + shift + nrm * (low - sink[ACROSS[2]][i]))
                 shades.append(_paint(1, .1, shine, root))
                 break
             for t, r in zip(ACROSS, prof):
-                verts.append(curves[t][i] + shift + nrm * (low + d * r))
-                shades.append(_paint(s[i], (1 - min(1, max(0, r + .3))) * g, shine, root))
+                verts.append(curves[t][i] + shift + nrm * (low + d * r - sink[t][i]))
+                shades.append(_paint(s[i], (1 - min(1, max(0, r + .35))) * g, shine, root))
         m = len(ACROSS)  # the underside is one flat strip, never seen
         full = n - 1 if tip <= 0 else n
         for i in range(full - 1):
@@ -184,3 +188,62 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
         h.add(verts, faces, shades, channel)
         lines.append(C)
     return lines
+
+
+def braid(h, points, width, turns=4.0, taper=.7, channel="Hair", face=None, rings=None, sheen=2, flat=.62, end=.16, tie=True, sides=6):
+    """A three-strand plait along points. width in studs at its start, taper = share of it left at the end, turns = full crossings,
+    face = direction its broad side looks (away from the head by default), end = length of the loose tuft under the tie."""
+    n = rings or max(8, round(turns * 7 * h.detail))
+    C = kit.spline(points, n)
+    T = np.gradient(C, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
+    side, out = [], []
+    for i in range(n):
+        w = np.asarray(face, float) if face is not None else C[i] - np.array([0, 0, min(C[i][2], .15)])
+        w = w - T[i] * np.dot(w, T[i])
+        w /= np.linalg.norm(w) + 1e-9
+        out.append(w)
+        side.append(np.cross(T[i], w))
+    for k in range(3):
+        path, size = [], []
+        for i in range(n):
+            q = i / (n - 1)
+            w = width * (1 - (1 - taper) * q)
+            a = 2 * math.pi * (turns * q + k / 3)
+            path.append(C[i] + side[i] * math.sin(a) * w * .27 + out[i] * math.sin(2 * a) * w * .15)
+            size.append(w * .27)
+        path = np.array(path)
+        D = np.gradient(path, axis=0)
+        D /= np.linalg.norm(D, axis=1)[:, None] + 1e-9
+        verts, shades, faces = [], [], []
+        for i in range(n):
+            e = np.cross(D[i], out[i])
+            e /= np.linalg.norm(e) + 1e-9
+            u = np.cross(e, D[i])
+            q = i / (n - 1)
+            a = 2 * math.pi * (turns * q + k / 3)
+            for j in range(sides):
+                b = 2 * math.pi * j / sides
+                verts.append(path[i] + e * math.cos(b) * size[i] * 1.12 + u * math.sin(b) * size[i] * flat * 1.25)
+                rise = .5 + .5 * math.sin(2 * a)
+                shades.append(.50 + .22 * rise + .22 * max(0, math.sin(b)) + .06 * q)
+        for i in range(n - 1):
+            for j in range(sides):
+                a, b = i * sides + j, i * sides + (j + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+        faces += [tuple(reversed(range(sides))), tuple(range((n - 1) * sides, n * sides))]
+        v0, v1, v2 = np.array(verts[0]), np.array(verts[1]), np.array(verts[sides])
+        if np.dot(np.cross(v1 - v0, v2 - v0), v0 - path[0]) < 0:
+            faces = [tuple(reversed(f)) for f in faces]
+        h.add(verts, faces, shades, channel)
+    w = width * taper
+    if end:
+        p, d = C[-1], T[-1]
+        g = []
+        for k in range(7):
+            a = 2 * math.pi * k / 6
+            ring = side[-1] * math.cos(a) + out[-1] * math.sin(a) * .7
+            g.append([p + ring * w * .28, p + d * end * .4 + ring * w * .42, p + d * end + ring * .01])
+        flow(h, g, 4, depth=w * .2, rings=5, taper=.6, axis=[p, p + d * end], channel=channel, curl=0, sheen=2, root=.6)
+    if tie:
+        h.ring(C[-1], T[-1], w * .40, w * .34, sides=8)
