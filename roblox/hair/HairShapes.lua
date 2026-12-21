@@ -8,7 +8,7 @@ return {
 	Styles = {
 		{ id = "Buzz", name = "Buzz cut", group = "Cropped", tris = 1008, meshes = { { channel = "Stubble", size = { 1.2401, 1.0924, 1.1971 }, offset = { 0, 0.0798, 0.0231 } } } },
 		{ id = "BuzzPeak", name = "Widow's crop", group = "Cropped", tris = 3462, meshes = { { channel = "Hair", size = { 1.3534, 1.1765, 1.2997 }, offset = { 0.0007, 0.076, 0.0308 } } } },
-		{ id = "Crew", name = "Crew cut", group = "Cropped", tris = 3788, meshes = { { channel = "Hair", size = { 1.2991, 1.2469, 1.2712 }, offset = { -0.0016, 0.139, -0.0004 } } } },
+		{ id = "Crew", name = "Crew cut", group = "Cropped", tris = 3920, meshes = { { channel = "Hair", size = { 1.2831, 1.2468, 1.2631 }, offset = { 0.007, 0.139, 0.0037 } } } },
 		{ id = "Caesar", name = "Caesar", group = "Cropped", tris = 2814, meshes = { { channel = "Hair", size = { 1.3413, 1.2247, 1.3514 }, offset = { 0.0005, 0.1001, 0.0028 } } } },
 		{ id = "FrenchCrop", name = "Textured crop", group = "Cropped", tris = 2982, meshes = { { channel = "Hair", size = { 1.3225, 0.7187, 1.2509 }, offset = { 0.0086, 0.4825, -0.0527 } }, { channel = "Stubble", size = { 1.2308, 1.0849, 1.188 }, offset = { 0, 0.0775, 0.0227 } } } },
 		{ id = "Tonsure", name = "Monk's tonsure", group = "Cropped", tris = 2484, meshes = { { channel = "Hair", size = { 1.3747, 1.0967, 1.3379 }, offset = { -0.0009, 0.0424, 0.0236 } } } },
@@ -78,7 +78,7 @@ return {
 		{ id = "CurlyBob", name = "Curly bob", group = "Curls", tris = 3986, meshes = { { channel = "Hair", size = { 1.7743, 1.3908, 1.6162 }, offset = { -0.0109, 0.0985, 0.0728 } } } },
 		{ id = "Ringlets", name = "Ringlets", group = "Curls", tris = 3780, meshes = { { channel = "Hair", size = { 1.6504, 2.04, 1.5827 }, offset = { 0.0021, -0.3065, 0.0383 } } } },
 		{ id = "LongCurls", name = "Long curls", group = "Curls", tris = 3712, meshes = { { channel = "Hair", size = { 1.8105, 2.1396, 1.6777 }, offset = { -0.0076, -0.3428, 0.069 } } } },
-		{ id = "BantuKnots", name = "Bantu knots", group = "Curls", tris = 3970, meshes = { { channel = "Hair", size = { 1.6386, 1.3131, 1.4282 }, offset = { 0.0141, 0.1879, 0.1324 } } } },
+		{ id = "BantuKnots", name = "Bantu knots", group = "Curls", tris = 3648, meshes = { { channel = "Hair", size = { 1.5559, 1.3078, 1.4283 }, offset = { -0.0063, 0.1853, 0.1325 } } } },
 		{ id = "ShortLocs", name = "Short locs", group = "Locs", tris = 3888, meshes = { { channel = "Hair", size = { 2.044, 1.4785, 1.7924 }, offset = { -0.0155, 0.1068, 0.0876 } } } },
 		{ id = "LongLocs", name = "Long locs", group = "Locs", tris = 3720, meshes = { { channel = "Hair", size = { 1.6035, 2.3389, 1.5195 }, offset = { -0.0012, -0.4323, 0.0483 } }, { channel = "Tie", size = { 1.6566, 0.9325, 1.0841 }, offset = { 0.0008, -0.8966, 0.2871 } } } },
 		{ id = "LocTail", name = "Tied locs", group = "Locs", tris = 2568, pivot = { -0, 0.5772, 0.5535 }, meshes = { { channel = "Hair", size = { 1.4491, 1.2294, 1.4038 }, offset = { -0.0035, 0.146, 0.0519 } }, { channel = "Tie", size = { 0.4004, 0.3478, 0.3026 }, offset = { -0, 0.6082, 0.591 } }, { channel = "Swing", size = { 0.487, 2.1168, 0.4911 }, offset = { 0.0044, -0.1672, 0.8112 } } } },

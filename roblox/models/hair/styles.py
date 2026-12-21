@@ -232,10 +232,10 @@ def _(h):
 @style("Crew", "Crew cut", "Cropped", dye="brown")
 def _(h):
     H = lambda x, y: .075 - .09 * (x * x + y * y) / .36
-    h.cap("soft", .022, shade=(.62, .72))  # clipped close all round, longer only on top
+    h.cap("soft", .026, rings=9, segs=48, shade=(.62, .72))  # clipped close all round, longer only on top
     for sd in BOTH:
-        h.tier([sd * x for x in ring(7, 70, 174)], 92, 138, .24, (.016, .012), over=2, thick=.02, tip=.3)
-        h.tier([sd * x for x in ring(8, 66, 176)], 58, 100, .23, (.02, .016), over=2, thick=.02, tip=.3)
+        h.tier([sd * x for x in ring(6, 72, 174)], 92, 138, .28, (.016, .012), over=2, thick=.02, tip=.3)
+        h.tier([sd * x for x in ring(6, 70, 174)], 58, 100, .29, (.02, .016), over=2, thick=.02, tip=.3)
     mound(h, H)
     nubs(h, H, 5, width=.21, length=.28, stand=.035)
     bangs(h, .33, n=8, spread=46, width=.19, height=.035, tip=.4)
@@ -1038,7 +1038,7 @@ def _(h):
 @style("BantuKnots", "Bantu knots", "Curls", dye="black", skin="#4e321f")
 def _(h):
     h.cap("soft", .035)
-    for az, pol in h.scalp(17, "soft", inset=12):
+    for az, pol in h.scalp(15, "soft", inset=12):
         p = on(az, pol, .02)
         n = normal(p)
         u = np.cross(n, [.3, .2, 1])
@@ -1049,11 +1049,11 @@ def _(h):
             q = k / 14
             a, rr = q * 2 * math.pi * 2.4, .115 * (1 - .8 * q)
             path.append(p + (u * math.cos(a) + w * math.sin(a)) * rr + n * (.02 + .17 * q))
-        h.rope(path, .055, .04, n=15, sides=4, knobs=.06, push=False, shade=(.7, .95, 1))
-        for k in range(5):
-            a = math.radians(k * 72 + 20)
+        h.rope(path, .055, .04, n=14, sides=4, knobs=.06, push=False, shade=(.7, .95, 1))
+        for k in range(4):
+            a = math.radians(k * 90 + 20)
             q = p + (u * math.cos(a) + w * math.sin(a)) * .2
-            h.lock([surface(q / np.linalg.norm(q), .02), p + n * .05], .19, .05, n=3, section="blade", root=.8, tip=.4, h=-.02)
+            h.lock([surface(q / np.linalg.norm(q), .02), p + n * .05], .23, .05, n=3, section="blade", root=.8, tip=.4, h=-.02)
 
 
 # ==== Locs ====================================================================================
