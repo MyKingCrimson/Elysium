@@ -132,9 +132,9 @@ export const SHAPES = {
     earPair(slot, 0.24, 0.12, 0, 0.3);
     for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const ring = M(new THREE.TorusGeometry(0.04, 0.009, 6, 16), 'gold'); ring.position.set(sd * (R * 0.98 + 0.07 + i * 0.06), -0.04 + i * 0.03, -0.06); ring.rotation.y = Math.PI / 2; slot.add(ring); }
   },
-  Tusks_Curved(slot) {
-    const { R, H } = HEAD;
-    for (const sd of [-1, 1]) slot.add(M(tube([[sd * 0.2, -H * 0.3, R * 0.85], [sd * 0.23, -H * 0.2, R * 1.0], [sd * 0.27, -H * 0.06, R * 1.0]], (t) => lerp(0.055, 0.015, t), 20), 'part'));
+  // rooted at the corners of the mouth, pointing up
+  Tusks_Lip(slot) {
+    for (const sd of [-1, 1]) slot.add(M(tube([[sd * 0.165, -0.36, 0.545], [sd * 0.182, -0.34, 0.6], [sd * 0.208, -0.27, 0.632], [sd * 0.212, -0.175, 0.625]], (t) => lerp(0.041, 0.006, Math.pow(t, 1.4)), 24), 'part'));
   },
   // --- Aesir
   Graft_Antler(slot) {
@@ -167,7 +167,7 @@ export const RACE_PARTS = {
   WoodElf: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Droop'] }],
   Werewolf: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Wolf'] }, { slot: 'Tail', anchor: 'Waist', shapes: ['Tail_Wolf'] }],
   Tiefling: [{ slot: 'Horns', anchor: 'Head', shapes: ['Horns_Ram', 'Horns_Swept'] }, { slot: 'Tail', anchor: 'Waist', shapes: ['Tail_Spade'] }],
-  Orc: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Orc'] }, { slot: 'Tusks', anchor: 'Head', shapes: ['Tusks_Curved'] }],
+  Orc: [{ slot: 'Ears', anchor: 'Head', shapes: ['Ears_Orc'] }, { slot: 'Tusks', anchor: 'Head', shapes: ['Tusks_Lip'] }],
   Aesir: [{ slot: 'Graft', anchor: 'Head', shapes: ['Graft_Antler'] }],
   Vanir: [{ slot: 'Growth', anchor: 'Head', shapes: ['Growth_Leaves'] }],
 };

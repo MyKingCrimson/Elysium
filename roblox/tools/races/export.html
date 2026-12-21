@@ -3,54 +3,42 @@
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { FW, FH, layersFor, drawFaceLayer, TINTED, STYLE_LAYERS, FACE_STYLES, layerName, styleImageId, GRADE_WEIGHTS, FACE_EXTRAS, EXTRA_COLORS, drawExtra } from './faces.js';
+import { S, PEOPLE, FACE_STYLES, GRADE_WEIGHTS, EXTRAS, EXTRA_NAMES, EXTRA_COLORS, drawLayer, drawExtra, hasMarks, irisName, browName, faceName } from './faces-v2/faces2.js';
 import { RACE_PARTS, buildShape } from './parts.js';
-import { RACES, painterRace } from './races.js';
+import { RACES } from './races.js';
 
-// The face image is a square cut from the head wrap, centred on the face.
-// CROP is the width of that square in wrap pixels (533 px per stud): check it in
-// Studio against the standard head and re-export if the face sits too wide or narrow.
-const CROP = Number(new URLSearchParams(location.search).get('crop') || 720), OUT = 1024;
+// Images are drawn on the square the head's Front decal shows. export.cjs asks for them one face
+// at a time (a full set is too large to hand over at once).
+const canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
+const png = (draw) => { const c = canvas.getContext('2d'); c.clearRect(0, 0, S, S); draw(c); return canvas.toDataURL('image/png'); };
+const layerPng = (L, face, people, tone) => png((c) => drawLayer(c, L, face, people, tone));
 
-const crop = (wrap) => {
-  const c = document.createElement('canvas'); c.width = c.height = OUT;
-  const k = OUT / CROP;
-  c.getContext('2d').drawImage(wrap, FW / 2 - CROP / 2, 0, CROP, FH, 0, (CROP - FH) / 2 * k, OUT, FH * k);
-  return c.toDataURL('image/png');
-};
-const drawn = (pr, L) => { const w = document.createElement('canvas'); w.width = FW; w.height = FH; drawFaceLayer(w.getContext('2d'), pr, L); return crop(w); };
-
-// A people's layer list. People layers are images of their own (<Race>_<Layer>); face style
-// layers name a shared image, Face_<Style>_<name>, chosen in game by the look's face style.
-function faceLayers(r) {
-  const pr = painterRace(r, { forExport: true });
-  const out = [];
-  const layers = layersFor(pr);
-  // peoples without eye whites still need the slot for faces with special eyes
-  const L0 = layers.includes('Whites') ? layers : [...layers.slice(0, layers.indexOf('Iris')), 'Whites', ...layers.slice(layers.indexOf('Iris'))];
-  for (const L of L0) {
-    let tint = TINTED[L] || null;
-    if (tint === 'mark' && r.markTint === 'hair') tint = 'brow';
-    const style = !!STYLE_LAYERS[L];
-    out.push({ name: layerName(pr, L), layer: L, tint, style, eyesOnly: !layers.includes(L) || undefined, png: style ? null : drawn(pr, L) });
+const styleOf = Object.fromEntries(FACE_STYLES.map((s) => [s.id, s]));
+// Which peoples have a skin dark enough for the deep-toned pictures: { people: true }
+window.drawFace = (faceId, deepPeoples) => {
+  const st = styleOf[faceId], out = [];
+  for (const people of Object.keys(PEOPLE)) {
+    const add = (name, L, tone) => out.push({ name: `Face2_${faceId}_${name}`, people, png: layerPng(L, faceId, people, tone) });
+    add(browName(people), 'Brows');
+    if (!st.noIris) add(irisName(people, st.ownEyes), 'Iris');
+    add(faceName(people, st.ownEyes), 'Face', 'fair');
+    if (deepPeoples[people]) add(faceName(people, st.ownEyes) + '_deep', 'Face', 'deep');
+    if (hasMarks(people)) out.push({ name: `Race2_${people}_Marks`, people, png: layerPng('Marks', faceId, people) });
   }
   return out;
-}
+};
+window.drawExtras = () => Object.keys(EXTRAS).map((id) => ({ name: `Extra2_${id}`, png: png((c) => drawExtra(c, id)) }));
 
-// The shared face style images: every style layer any people uses, once per style
-const styleImages = [];
-{
-  const seen = new Set();
-  for (const r of RACES) for (const st of FACE_STYLES) {
-    const pr = painterRace(r, { forExport: true, face: st.id });
-    for (const L of layersFor(pr)) {
-      if (!STYLE_LAYERS[L]) continue;
-      const name = `Face_${styleImageId(st, L)}_${layerName(pr, L)}`;
-      if (seen.has(name)) continue;
-      seen.add(name);
-      styleImages.push({ name, png: drawn(pr, L) });
-    }
-  }
+// A people's layers. name: the picture; own: the picture with faces that bring their own eyes.
+function faceLayers(r) {
+  const out = [];
+  if (hasMarks(r.id)) out.push({ layer: 'Marks', name: `Race2_${r.id}_Marks`, tint: r.markTint === 'hair' ? 'brow' : 'mark' });
+  out.push({ layer: 'Brows', name: browName(r.id), tint: 'brow', style: true });
+  out.push({ layer: 'Iris', name: irisName(r.id, false), own: irisName(r.id, true), tint: 'eye', style: true });
+  const face = { layer: 'Face', name: faceName(r.id, false), own: faceName(r.id, true), style: true, toned: true };
+  if (face.own === face.name) delete face.own;
+  out.push(face);
+  return out;
 }
 
 // three.js (+Z front) to Roblox (-Z front): turn half a circle about Y
@@ -90,10 +78,7 @@ function shapeMeshes(race, shape) {
   return out;
 }
 
-// face extras: one image each, Extra_<id>, dyed in game
-for (const e of FACE_EXTRAS) { const w = document.createElement('canvas'); w.width = FW; w.height = FH; drawExtra(w.getContext('2d'), e.id); styleImages.push({ name: `Extra_${e.id}`, png: crop(w) }); }
-
-const result = { crop: CROP, extras: FACE_EXTRAS.map((e) => ({ id: e.id, name: e.name })), extraColors: EXTRA_COLORS, races: [], styleImages, styles: FACE_STYLES.map((s) => ({ id: s.id, name: s.name, grade: s.grade, eyes: s.eyes, share: s.share })), gradeWeights: GRADE_WEIGHTS };
+const result = { styles: FACE_STYLES, gradeWeights: GRADE_WEIGHTS, extras: Object.keys(EXTRAS).map((id) => ({ id, name: EXTRA_NAMES[id] })), extraColors: EXTRA_COLORS, races: [] };
 for (const r of RACES) {
   const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
   result.races.push({ id: r.id, faces: faceLayers(r), slots });

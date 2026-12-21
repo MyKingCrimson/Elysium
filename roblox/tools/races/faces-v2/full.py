@@ -40,6 +40,10 @@ if g.startswith('faces'):
         png=f'/tmp/f2/new/{k}.png'
         if first: sc,cam,co,hd,_=setup('Human',M[k]['skin'],HAIR['Human'],png); first=False; tex=[n for n in hd.data.materials[0].node_tree.nodes if n.type=='TEX_IMAGE' and n.image and n.image.filepath.endswith('.png')][-1]
         tex.image=bpy.data.images.load(png); near(sc,cam,co,f'{OUT}/{k}.png'); far(sc,cam,co,f'{OUT}/{k}_far.png')
+elif g.startswith('changed'):
+    from changed import L
+    for k in L[i::4]:
+        p=M[k]['people']; a=setup(p,M[k]['skin'],HAIR[p],f'/tmp/f2/new/{k}.png'); near(a[0],a[1],a[2],f'{OUT}/{k}.png' if k[0]!='p' else f'{OUT}/{k}_c.png',1.6,420,.02); far(a[0],a[1],a[2],f'{OUT}/{k}_far.png')
 else:
     pre,n=('p_',4) if g.startswith('peoples') else ('x_',4)
     for k in group(pre,i,n):

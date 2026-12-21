@@ -135,20 +135,20 @@ const SPECIAL = {
   scar: (c, x, y, R, s) => s > 0 && iris(c, x, y, R, 'round', s),
   dull: (c, x, y, R) => { disc(c, x, y, R, '#4a4a4a'); disc(c, x, y, R - 6, '#a6a6a6'); disc(c, x, y, R * 0.42, '#141010'); },
   pinpoint: (c, x, y, R) => { disc(c, x, y, R, '#3a3a3a'); disc(c, x, y, R - 5, '#d8d8d8'); disc(c, x, y, R * 0.36, '#141010'); },
-  cross: (c, x, y, R, s) => { iris(c, x, y, R, 'none', s); c.fillStyle = '#141010'; for (const t of [0, Math.PI / 2]) { c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(-R * 0.17, -R * 0.74); c.lineTo(R * 0.17, -R * 0.74); c.lineTo(R * 0.09, 0); c.lineTo(R * 0.17, R * 0.74); c.lineTo(-R * 0.17, R * 0.74); c.lineTo(-R * 0.09, 0); c.closePath(); c.fill(); c.restore(); } },
-  spiral: (c, x, y, R) => { disc(c, x, y, R, '#343434'); disc(c, x, y, R - 6, '#f0f0f0'); ink(c, (u) => { const a = u * Math.PI * 4.6, q = R * (0.06 + 0.76 * u); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }, prof([[0, 7], [0.8, 9], [1, 2]]), '#2a2424', 0, 140); },
-  eclipse: (c, x, y, R) => { disc(c, x, y, R, '#1c1618'); spokes(c, x, y, 12, R * 0.97, R * 0.72); c.fillStyle = '#ffffff'; c.fill(); disc(c, x, y, R * 0.8, '#ffffff'); disc(c, x, y, R * 0.66, '#0d0a0c'); },
-  lotus: (c, x, y, R) => { disc(c, x, y, R, '#2c2c2c'); disc(c, x, y, R - 5, '#666666'); for (let k = 0; k < 6; k++) { c.save(); c.translate(x, y); c.rotate(k / 6 * Math.PI * 2); c.beginPath(); c.moveTo(0, -R * 0.12); c.quadraticCurveTo(R * 0.44, -R * 0.5, 0, -R * 0.9); c.quadraticCurveTo(-R * 0.44, -R * 0.5, 0, -R * 0.12); c.fillStyle = k % 2 ? '#dedede' : '#ffffff'; c.fill(); c.restore(); } disc(c, x, y, R * 0.2, '#141010'); },
+  cross: (c, x, y, R) => { disc(c, x, y, R, '#2c2c2c'); disc(c, x, y, R - 5, '#f2f2f2'); c.fillStyle = '#141010'; for (const t of [0, Math.PI / 2]) { c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(-R * 0.28, -R); c.lineTo(R * 0.28, -R); c.lineTo(R * 0.15, 0); c.lineTo(R * 0.28, R); c.lineTo(-R * 0.28, R); c.lineTo(-R * 0.15, 0); c.closePath(); c.save(); c.clip(); disc(c, 0, 0, R - 1, '#141010'); c.restore(); c.restore(); } },
+  spiral: (c, x, y, R) => { disc(c, x, y, R, '#343434'); disc(c, x, y, R - 5, '#ffffff'); ink(c, (u) => { const a = -0.4 + u * Math.PI * 3, q = R * (0.1 + 0.68 * u); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }, prof([[0, 9], [0.4, 14], [0.8, 14], [1, 2]]), '#1c1618', 0, 140); },
+  eclipse: (c, x, y, R) => { disc(c, x, y, R, '#1c1618'); disc(c, x, y, R - 4, '#ffffff'); disc(c, x, y, R - 21, '#0d0a0c'); },
+  lotus: (c, x, y, R) => { disc(c, x, y, R, '#1e1a1c'); disc(c, x, y, R - 5, '#4a4a4a'); for (let k = 0; k < 5; k++) { c.save(); c.translate(x, y); c.rotate(k / 5 * Math.PI * 2); c.beginPath(); c.moveTo(0, -R * 0.08); c.quadraticCurveTo(R * 0.56, -R * 0.56, 0, -R * 0.96); c.quadraticCurveTo(-R * 0.56, -R * 0.56, 0, -R * 0.08); c.fillStyle = '#ffffff'; c.fill(); c.restore(); } disc(c, x, y, R * 0.17, '#1e1a1c'); },
+  fierce: (c, x, y, R, s) => { iris(c, x, y, R, 'none', s); c.beginPath(); c.arc(x, y, R - 7, 0, 7); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(); c.beginPath(); c.moveTo(x, y - R * 0.95); c.quadraticCurveTo(x + R * 0.27, y, x, y + R * 0.95); c.quadraticCurveTo(x - R * 0.27, y, x, y - R * 0.95); c.fillStyle = '#141010'; c.fill(); },
 };
 // The first two are cut out of a black eye; the crown is painted in its own gold; a shut eye has none.
 const NO_IRIS = { crown: true, shut: true };
 const BLACK_EYE = { hollow: true, voidstar: true };
-function crownIris(c, x, y, R) { // gold sun, its own colour
-  disc(c, x, y, R, '#5a3208'); disc(c, x, y, R - 6, '#c98a1c');
-  c.save(); c.beginPath(); c.arc(x, y, R - 6, 0, 7); c.clip();
-  c.beginPath(); c.ellipse(x, y + R, R, R * 0.8, 0, 0, 7); c.fillStyle = '#ffd45e'; c.fill();
-  spokes(c, x, y, 8, R * 0.8, R * 0.5); c.fillStyle = '#ffe28a'; c.fill();
-  c.fillStyle = 'rgba(70,34,6,.45)'; c.fillRect(x - R, y - R, 2 * R, R * 0.8); c.restore(); disc(c, x, y, R * 0.36, '#2a1606');
+function crownIris(c, x, y, R) { // a crown of points around the pupil, in its own gold
+  disc(c, x, y, R, '#3d2106'); disc(c, x, y, R - 5, '#7d4508');
+  spokes(c, x, y, 8, R * 0.95, R * 0.47); c.fillStyle = '#ffd552'; c.fill();
+  spokes(c, x, y, 8, R * 0.72, R * 0.42); c.fillStyle = '#fff0b0'; c.fill();
+  disc(c, x, y, R * 0.36, '#3d2106'); disc(c, x, y, R * 0.27, '#160b04');
 }
 // one eye that keeps its own colour while the other takes the dye
 function ownIris(c, x, y, R, col, pupil, side) {
@@ -172,8 +172,8 @@ function drawIris(c, f, pupil) {
     c.save(); opening(c, g); c.clip();
     if (f.special) SPECIAL[f.special](c, x, y, e.R, s);
     else if (solidEyes(f, pupil)) { // no pupil: light from within (glow), or one flat stone colour (none)
-      const glow = pupil === 'glow'; c.fillStyle = glow ? '#c4c4c4' : '#8c8c8c'; c.fillRect(-200, -200, 400, 400);
-      c.beginPath(); c.ellipse(x, y + 12, e.w * (glow ? 0.4 : 0.36), glow ? 40 : 30, 0, 0, 7); c.fillStyle = glow ? '#ffffff' : '#cccccc'; c.fill();
+      const glow = pupil === 'glow'; c.fillStyle = glow ? '#c4c4c4' : '#bcbcbc'; c.fillRect(-200, -200, 400, 400);
+      c.beginPath(); c.ellipse(x, y + 12, e.w * (glow ? 0.4 : 0.36), glow ? 40 : 30, 0, 0, 7); c.fillStyle = glow ? '#ffffff' : '#ededed'; c.fill();
       if (!glow) { c.beginPath(); c.ellipse(x, y + 26, e.w * 0.25, 20, 0, 0, 7); c.fillStyle = '#ffffff'; c.fill(); }
     } else if (pupil === 'rune') { if (s > 0) iris(c, x, y, e.R, 'round', s); }
     else iris(c, x, y, e.R, pupil, s);
@@ -238,7 +238,7 @@ function drawFace(c, f, pupil, tone) {
     });
     // the light sits on the same side in both eyes
     const e2 = irisAt(e, s, f), hx = s * EYE.x + s * e2[0], hy = EYE.y + e2[1], R = e.R;
-    const LIGHT = '#fffaf2', dark = black || solid || own && sp !== 'mismatch' || sp === 'ghost' || sp === 'dull';
+    const LIGHT = '#fffaf2', dark = black || solid || own && sp !== 'mismatch' || sp === 'ghost' || sp === 'dull' || sp === 'spiral' || sp === 'lotus' || sp === 'cross';
     if (!dark) {
       c.save(); c.translate(s * EYE.x, EYE.y); c.scale(s, 1); opening(c, eyeCurves(e)); c.scale(s, 1); c.translate(-s * EYE.x, -EYE.y); c.clip();
       if (sp === 'star') { spokes(c, hx - R * 0.24, hy - R * 0.2, 4, R * 0.66, R * 0.17); c.fillStyle = LIGHT; c.fill(); spokes(c, hx + R * 0.44, hy + R * 0.4, 4, R * 0.32, R * 0.09); c.fill(); }
@@ -337,7 +337,7 @@ const MARKS = {
   Vampire(c) { // two fangs below the lip, and a bruise-violet shade under the eyes
     for (const s of [-1, 1]) {
       ink(c, bez([s * 96, 66], [s * 146, 98], [s * 210, 96], [s * 262, 52]), prof([[0, 0.5], [0.5, 24], [1, 0.5]]), 'rgba(104,70,110,.34)');
-      c.beginPath(); c.moveTo(s * 36, 240); c.lineTo(s * 62, 240); c.quadraticCurveTo(s * 58, 264, s * 48, 278); c.quadraticCurveTo(s * 38, 262, s * 36, 240); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = 'rgba(70,26,32,.8)'; c.stroke();
+      c.beginPath(); c.moveTo(s * 30, 239); c.lineTo(s * 68, 239); c.quadraticCurveTo(s * 63, 274, s * 48, 297); c.quadraticCurveTo(s * 34, 272, s * 30, 239); c.fillStyle = '#ffffff'; c.fill(); c.beginPath(); c.moveTo(s * 67, 246); c.quadraticCurveTo(s * 62, 275, s * 48, 297); c.quadraticCurveTo(s * 35, 272, s * 31, 246); c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(48,16,22,.95)'; c.stroke();
     }
   },
   WoodElf(c) { // living lights: one arc of them on each cheek and three on the brow, joined by a fine stem
@@ -369,7 +369,7 @@ const MARKS = {
     }
   },
   Orc(c) { // a painted band across the eyes, brushed out to points
-    ink(c, thru([[-330, 6], [-180, 16], [0, 26], [180, 14], [330, 0]]), prof([[0, 2], [0.12, 50], [0.32, 92], [0.5, 54], [0.68, 92], [0.88, 54], [1, 2]]), 'rgba(132,50,40,.92)', 0, 90);
+    ink(c, thru([[-330, 6], [-180, 16], [0, 26], [180, 14], [330, 0]]), prof([[0, 2], [0.12, 50], [0.32, 92], [0.5, 54], [0.68, 92], [0.88, 54], [1, 2]]), 'rgba(255,255,255,.92)', 0, 90); // white: the mark palette dyes it
     // the heavy underlip the tusks grow from
     ink(c, bez([-120, 262], [-60, 300], [60, 300], [120, 262]), prof([[0, 1], [0.5, 13], [1, 1]]), 'rgba(40,40,20,.3)');
   },
@@ -443,7 +443,7 @@ export const FACES = {
   // Common
   Steady: { eye: 'almond', brow: 'straight', mouth: 'straight', nose: 'tip', eyeFix: { up: [[0.2, -35], [0.52, -49], [0.82, -33]] } },
   Keen: { eye: 'sharp', brow: 'angled', mouth: 'smirk', nose: 'side', browY: 14, lashType: 'wing', wing: 1.35, lash: 1.1 },
-  Hooded: { eye: 'hooded', brow: 'arched', mouth: 'crooked', nose: 'side', lashType: 'wing', wing: 1.4 },
+  Hooded: { eye: 'hooded', brow: 'arched', mouth: 'crooked', nose: 'side', browY: 5, lashType: 'wing', wing: 1.4, lash: 1.15, eyeFix: { up: [[0.18, -18], [0.5, -21], [0.84, -15]] } },
   Bright: { eye: 'round', brow: 'arched', mouth: 'grin', nose: 'tip', browY: -20, browW: 1.05, lashType: 'soft', lash: 1.1 },
   Stern: { eye: 'narrow', brow: 'heavy', mouth: 'scowl', nose: 'broad', browY: 8, frown: 1 },
   Sly: { eye: 'narrow', brow: 'arched', mouth: 'smirk', nose: 'tip', browY: 4, browLift: 26, lashType: 'soft', lash: 1.2, glance: 10 },
@@ -462,16 +462,16 @@ export const FACES = {
   // Superior
   Starstruck: { eye: 'round', brow: 'soft', mouth: 'open', nose: 'tip', browY: -24, special: 'star', lashType: 'soft', lash: 1.1, eyeFix: { ...BIG, R: 57 } },
   Pinpoint: { eye: 'round', brow: 'angled', mouth: 'wide', nose: 'side', browY: -2, special: 'pinpoint', eyeFix: { R: 21 } },
-  Spiral: { eye: 'droop', brow: 'arched', mouth: 'crooked', nose: 'tip', browY: -12, special: 'spiral', eyeFix: { R: 50 } },
+  Spiral: { eye: 'droop', brow: 'arched', mouth: 'crooked', nose: 'tip', browY: -12, special: 'spiral', eyeFix: { R: 56 } },
   Hollow: { eye: 'almond', brow: 'heavy', mouth: 'firm', nose: 'side', browY: 1, special: 'hollow', bags: 1, lash: 0.9 },
   Cross: { eye: 'sharp', brow: 'straight', mouth: 'smirk', nose: 'side', browY: 4, special: 'cross', lashType: 'wing', wing: 1.3, eyeFix: { R: 46, up: [[0.2, -36], [0.5, -54], [0.8, -44]] } },
   Ghost: { eye: 'hooded', brow: 'soft', mouth: 'calm', nose: 'side', browY: 4, special: 'ghost', lashType: 'soft' },
   // Masterwork
-  Fierce: { eye: 'sharp', brow: 'heavy', mouth: 'bared', nose: 'broad', browY: 3, frown: 1.3, lashType: 'wing', wing: 1.5, lash: 1.25 },
+  Fierce: { eye: 'sharp', brow: 'heavy', mouth: 'bared', nose: 'broad', browY: 3, frown: 1.3, special: 'fierce', lashType: 'wing', wing: 1.5, lash: 1.25 },
   Eclipse: { eye: 'almond', brow: 'heavy', mouth: 'proud', nose: 'side', browY: 4, special: 'eclipse', lashType: 'wing', wing: 1.3, eyeFix: { R: 50 } },
   Lotus: { eye: 'round', brow: 'arched', mouth: 'calm', nose: 'tip', browY: -20, special: 'lotus', lashType: 'wing', wing: 1.1, eyeFix: { R: 56 } },
   // Mythic
-  Crowned: { eye: 'hooded', brow: 'arched', mouth: 'wide', nose: 'side', browY: 2, browLift: 6, special: 'crown', lashType: 'wing', wing: 1.3, lash: 1.1, eyeFix: { R: 47, up: [[0.18, -34], [0.5, -46], [0.84, -34]] } },
+  Crowned: { eye: 'hooded', brow: 'arched', mouth: 'wide', nose: 'side', browY: 2, browLift: 6, special: 'crown', lashType: 'wing', wing: 1.3, lash: 1.1, eyeFix: { R: 50, up: [[0.18, -34], [0.5, -46], [0.84, -34]] } },
   Voidstar: { eye: 'sharp', brow: 'angled', mouth: 'straight', nose: 'side', browY: 6, special: 'voidstar', lashType: 'wing', wing: 1.5, lash: 1.1, eyeFix: { up: [[0.2, -36], [0.5, -54], [0.8, -44]] } },
 };
 export const GRADES = { Common: ['Steady', 'Keen', 'Hooded', 'Bright', 'Stern', 'Sly', 'Weary', 'Proud', 'Wary', 'Grim', 'Gentle'], Fine: ['Glare', 'Sleepless', 'Mismatched', 'Scarred', 'Squint', 'Teary'], Superior: ['Starstruck', 'Pinpoint', 'Spiral', 'Hollow', 'Cross', 'Ghost'], Masterwork: ['Fierce', 'Eclipse', 'Lotus'], Mythic: ['Crowned', 'Voidstar'] };
@@ -485,14 +485,24 @@ export const EXTRAS = {
   CheekScar(c) { healed(c, [[196, 84], [240, 130], [262, 190], [244, 262]], 11); },
   LipScar(c) { healed(c, [[-66, 186], [-52, 220], [-50, 256], [-64, 296]], 10); },
   NoseScar(c) { healed(c, [[-108, 74], [-40, 88], [40, 100], [116, 118]], 11); },
-  Bandage(c) { // a plaster across the nose
-    c.save(); c.translate(4, 104); c.rotate(-0.14); c.beginPath(); c.roundRect(-92, -25, 184, 50, 22); c.fillStyle = '#efe4cf'; c.fill(); c.lineWidth = 5; c.strokeStyle = 'rgba(96,70,50,.62)'; c.stroke(); c.beginPath(); c.roundRect(-34, -22, 68, 44, 6); c.fillStyle = '#d9c8aa'; c.fill();
-    for (const x of [-68, -52, 52, 68]) for (const y of [-9, 9]) disc(c, x, y, 3.4, 'rgba(96,70,50,.5)'); c.restore();
+  Bandage(c) { // a strip of linen wound over the nose, its loose end hanging at one cheek
+    const E = 'rgba(92,68,48,.7)', top = bez([-226, 78], [-110, 96], [110, 92], [236, 60]), low = bez([-222, 124], [-110, 144], [110, 140], [232, 108]);
+    const tail = () => { c.beginPath(); c.moveTo(176, 118); c.quadraticCurveTo(196, 150, 186, 196); c.lineTo(200, 186); c.lineTo(218, 200); c.quadraticCurveTo(232, 150, 214, 110); c.closePath(); };
+    tail(); c.fillStyle = '#dccbae'; c.fill(); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = E; c.stroke();
+    c.beginPath(); poly(c, top); for (let i = 60; i >= 0; i--) c.lineTo(...low(i / 60)); c.closePath(); c.fillStyle = '#efe4cf'; c.fill(); c.stroke();
+    ink(c, bez([-206, 108], [-90, 112], [30, 128], [150, 96]), prof([[0, 0.5], [0.5, 5], [1, 0.5]]), 'rgba(92,68,48,.5)'); ink(c, bez([-120, 96], [-20, 108], [110, 106], [214, 74]), prof([[0, 0.5], [0.5, 4], [1, 0.5]]), 'rgba(92,68,48,.4)');
   },
   EyeStripes(c) { for (const s of [-1, 1]) for (const x of [150, 200]) ink(c, bez([s * x, 74], [s * (x + 2), 110], [s * (x - 2), 150], [s * (x - 8), 196]), prof([[0, 9], [0.3, 15], [1, 0.5]]), PAINT); },
-  WarPaint(c) { for (const s of [-1, 1]) for (const [y, l] of [[104, 300], [150, 276]]) ink(c, bez([s * 118, y + 14], [s * 180, y - 4], [s * 240, y - 6], [s * l, y - 26]), prof([[0, 8], [0.35, 24], [1, 1]]), PAINT); ink(c, bez([0, -268], [4, -220], [-4, -170], [0, -116]), prof([[0, 20], [0.4, 26], [1, 1]]), PAINT); },
+  WarPaint(c) { // broad, blunt strokes of a flat brush: two on each cheek and one on the brow
+    const brush = (P, w) => ink(c, bez(...P), prof([[0, w * 0.82], [0.06, w], [0.9, w * 0.94], [1, w * 0.7]]), PAINT, 0, 40);
+    for (const s of [-1, 1]) { brush([[s * 128, 112], [s * 180, 106], [s * 230, 98], [s * 282, 84]], 34); brush([[s * 146, 166], [s * 190, 160], [s * 230, 152], [s * 268, 140]], 34); }
+    brush([[0, -250], [0, -210], [0, -180], [0, -142]], 42);
+  },
   Tear(c) { const x = -164, y = 86; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 24, y + 38, x, y + 54); c.quadraticCurveTo(x - 24, y + 38, x, y); c.fillStyle = PAINT; c.fill(); },
-  Runes(c) { const k = (...P) => ink(c, bez(...P), prof([[0, 5], [0.5, 11], [1, 4]]), PAINT), st = (x0, y0, x1, y1) => k([x0, y0], [lerp(x0, x1, 0.33), lerp(y0, y1, 0.33)], [lerp(x0, x1, 0.66), lerp(y0, y1, 0.66)], [x1, y1]); st(206, 96, 206, 196); st(206, 118, 238, 92); st(206, 150, 238, 124); st(270, 96, 270, 196); st(270, 146, 304, 112); st(270, 146, 304, 184); },
+  Runes(c) { // three cuneiform signs: a wedge head drawn out into a stroke
+    const wedge = (x, y, a, l) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(-6, -17); c.quadraticCurveTo(6, 0, -6, 17); c.quadraticCurveTo(14, 7, l, 0); c.quadraticCurveTo(14, -7, -6, -17); c.closePath(); c.fillStyle = PAINT; c.fill(); c.restore(); }, D = Math.PI / 2;
+    wedge(226, 112, D, 62); wedge(260, 112, D, 62); wedge(216, 192, 0, 66); wedge(306, 112, D, 104); wedge(326, 142, 0.5, 40);
+  },
   NoseRing(c) { ring(c, 0, 176, 17, -0.5, Math.PI + 0.5, 7); },
   BrowRings(c) { for (const [x, y] of [[236, -94], [262, -84]]) ring(c, x, y, 13, -1.9, 1.9, 6); },
   Mole(c) { disc(c, -118, 196, 9, 'rgba(88,56,46,.95)'); },
@@ -521,3 +531,29 @@ export function drawAll(c, faceId, peopleId, dye, tone, extras = []) {
   for (const L of LAYERS) dyed(c, dye[L], (x) => drawLayer(x, L, faceId, peopleId, tone));
   for (const [id, col] of extras) dyed(c, col, (x) => drawExtra(x, id));
 }
+
+// --- For the game ------------------------------------------------------------------------------
+// Roll weight of each grade, split evenly between its faces.
+export const GRADE_WEIGHTS = { Common: 58, Fine: 25, Superior: 11, Masterwork: 5, Mythic: 1 };
+export const EXTRA_NAMES = { Freckles: 'Freckles', CheekScar: 'Cheek scar', LipScar: 'Lip scar', NoseScar: 'Nose scar', Bandage: 'Bandage', EyeStripes: 'Eye stripes', WarPaint: 'War paint', Tear: 'Tear tattoo', Runes: 'Cheek runes', NoseRing: 'Nose ring', BrowRings: 'Brow rings', Mole: 'Beauty mark' };
+export const EXTRA_COLORS = [
+  { name: 'Natural', color: '#ffffff' }, { name: 'Ink', color: '#3a3438' }, { name: 'Ochre', color: '#b0563a' },
+  { name: 'Woad', color: '#4a6a9a' }, { name: 'Ash', color: '#d8d4cc' }, { name: 'Gold', color: '#d0a850' },
+];
+// Faces whose eyes glow: the eye colour is lifted to full strength, so dark eyes do not hide the drawing.
+const LIT = ['fierce', 'starstruck', 'spiral', 'hollow', 'cross', 'eclipse', 'lotus', 'voidstar'];
+export const FACE_STYLES = Object.entries(GRADES).flatMap(([grade, ids]) => ids.map((id) => ({
+  id, name: id, grade, ownEyes: FACES[id].special ? true : undefined, noIris: NO_IRIS[FACES[id].special] || undefined, lit: LIT.includes(id.toLowerCase()) || undefined,
+})));
+export const hasMarks = (people) => !!MARKS[people];
+// Which picture of a face a people uses. Faces with eyes of their own replace the people's eyes.
+export const irisName = (people, ownEyes) => (ownEyes ? 'Iris_own' : `Iris_${PEOPLE[people].pupil || 'round'}`);
+export const browName = (people) => (PEOPLE[people].heavy ? 'BrowsHeavy' : 'Brows');
+export const faceName = (people, ownEyes) => {
+  const P = PEOPLE[people];
+  if (OWN[people]) return `Face_${people}`;
+  if (P.noWing) return 'Face_plain';
+  if (!ownEyes && (P.pupil === 'glow' || P.pupil === 'none')) return 'Face_solid';
+  if (!ownEyes && P.pupil === 'rune') return 'Face_rune';
+  return 'Face';
+};

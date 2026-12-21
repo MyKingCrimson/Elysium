@@ -7,8 +7,8 @@
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
--- A people is told apart by its scales, skin range, a stack of face decals (shade, markings, brows,
--- eyes, mouth), each dyed from the look, and small mesh race parts (ears, horns, tusks, tails...).
+-- A people is told apart by its scales, skin range, a stack of face decals (markings, brows, iris and
+-- the undyed face over them), and small mesh race parts (ears, horns, tusks, tails...).
 -- Missing face images or meshes never break a body: it falls back to the old drawn eyes and simply
 -- leaves out a part whose mesh is not in the place yet.
 --
@@ -34,7 +34,7 @@ RaceBodies.CFG = {
 	FacePrefix = "ElysiumFace_", -- face decals on the head are named this plus the layer
 	HeadRefHeight = 1.2, -- head height the part meshes were made for
 	-- order of the face decals, bottom to top (ZIndex)
-	FaceOrder = { "Shade", "MarksUnder", "Brows", "Whites", "Iris", "Shine", "Mouth", "MarksOver", "Extra1", "Extra2" },
+	FaceOrder = { "Marks", "Brows", "Iris", "Face", "Extra1", "Extra2" },
 	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
 	-- shared with gear (ArmorVisuals, cloth): race-part slots a full helm hides (attribute
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
@@ -66,13 +66,13 @@ RaceBodies.CFG = {
 	},
 	-- Invisible eye targets over the drawn eyes, so the body X-ray menu can still pick and light
 	-- the Eyes region (it reads parts with BodyRegion = "Eyes" in the ElysiumFace model).
-	-- Fractions of the visible head size, measured from the face images (eye centres at 31% and
-	-- 69% across, 45% down; eye 14% x 6.4%).
+	-- Fractions of the visible head size, measured from the face images (eye centres at 32% and
+	-- 68% across, just under the middle; eye about 18% x 10%).
 	EyeTargets = {
-		Across = 0.1875,
-		Up = 0.053,
+		Across = 0.181,
+		Up = -0.015,
 		Depth = 0.46,
-		Size = Vector3.new(0.14, 0.07, 0.04),
+		Size = Vector3.new(0.18, 0.1, 0.04),
 	},
 	-- body types on top of each people's own scale
 	BodyTypes = {
@@ -87,7 +87,14 @@ RaceBodies.CFG = {
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
 	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
-	FaceImagePrefix = "Face_", -- shared face style images are named Face_<style id>_<layer name>
+	FaceImagePrefix = "Face2_", -- pictures of a rolled face: Face2_<face id>_<layer name>
+	ExtraImagePrefix = "Extra2_",
+	DeepSuffix = "_deep", -- the darker-lined face picture, for skins with deep = true
+	-- brows (and fur, beard) are darkened in steps until they stand out from the skin
+	BrowContrast = 1.45,
+	BrowStep = 0.05,
+	BrowDarkest = 0.3,
+	LitEye = 235 / 255, -- faces with lit = true lift the eye colour until its strongest channel is this
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
 		EyeSize = Vector3.new(0.16, 0.2, 0.06), -- fraction of the head's size
@@ -101,7 +108,7 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 -- Races: the generated data, plus the old fields callers read (scale, skins, build, eyes)
 ---------------------------------------------------------------------------
-RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, eyes?, share? }
+RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, ownEyes?, noIris?, lit? }
 RaceBodies.GradeWeights = DATA.GradeWeights :: { [string]: number } -- roll weight per grade
 RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name }, picked freely
 RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
@@ -351,68 +358,95 @@ local function eyeTargets(char: Model, surface: BasePart, r: any, l: any)
 	end
 end
 
+local function luminance(c: Color3): number
+	local function linear(v: number): number
+		return if v <= 0.04045 then v / 12.92 else ((v + 0.055) / 1.055) ^ 2.4
+	end
+	return 0.2126 * linear(c.R) + 0.7152 * linear(c.G) + 0.0722 * linear(c.B)
+end
+
+-- A brow close to the skin colour vanishes on the face, so it is darkened until it shows.
+local function browColor(r: any, l: any): Color3
+	local brow = pick(r.brows, l.brow) :: Color3
+	local skin = luminance(pick(r.skins, l.skin) :: Color3)
+	local k = 1
+	local out = brow
+	while k > CFG.BrowDarkest do
+		out = Color3.new(brow.R * k, brow.G * k, brow.B * k)
+		local b = luminance(out)
+		if (math.max(b, skin) + 0.05) / (math.min(b, skin) + 0.05) >= CFG.BrowContrast then break end
+		k -= CFG.BrowStep
+	end
+	return out
+end
+
+local function eyeColor(r: any, l: any): Color3
+	local eye = pick(r.eyes, l.eye) :: Color3
+	if not RaceBodies.FaceById[l.face].lit then return eye end
+	local k = math.max(1, CFG.LitEye / math.max(eye.R, eye.G, eye.B, 0.01))
+	return Color3.new(math.min(1, eye.R * k), math.min(1, eye.G * k), math.min(1, eye.B * k))
+end
+
 -- the tint of a face layer from the look
 local function layerColor(r: any, l: any, tint: string?): Color3
-	if tint == "eye" then return pick(r.eyes, l.eye) :: Color3 end
-	if tint == "brow" then return pick(r.brows, l.brow) :: Color3 end
+	if tint == "eye" then return eyeColor(r, l) end
+	if tint == "brow" then return browColor(r, l) end
 	if tint == "mark" then return pick(r.marks, l.mark) :: Color3 end
-	if tint == "lip" then return r.lip or Color3.new(1, 1, 1) end
 	return Color3.new(1, 1, 1)
 end
 
--- the image name of a layer: a face style layer names the shared image of the chosen style.
--- Special eyes replace the people's pupil; brows and mouth may be the base style's (share).
-local function imageName(f: any, l: any): string
+-- The image name of a layer. A style layer names a picture of the rolled face; faces with eyes of
+-- their own use f.own, and dark skins the deep-toned picture.
+local function imageName(r: any, l: any, f: any): string
 	if not f.style then return f.name end
 	local st = RaceBodies.FaceById[l.face]
-	local name = f.name
-	if st.eyes and f.layer == "Iris" then name = "Iris_" .. st.eyes end
-	if st.eyes and f.layer == "Whites" then name = "Whites" end
-	local id = (st.share and (f.layer == "Brows" or f.layer == "Mouth")) and st.share or st.id
-	return CFG.FaceImagePrefix .. id .. "_" .. name
+	local name = CFG.FaceImagePrefix .. st.id .. "_" .. ((st.ownEyes and f.own) or f.name)
+	local skin = r.skins[l.skin] or r.skins[1]
+	return if f.toned and skin.deep then name .. CFG.DeepSuffix else name
 end
 
--- the layers a look shows: eye whites of a people without them only come with special eyes
+-- the asset id of a picture (0 = not uploaded); some names share one picture
+local function imageId(name: string): number
+	return IDS.Faces[DATA.ImageAlias[name] or name] or 0
+end
+
+-- the layers a look shows
 local function shown(f: any, l: any): boolean
-	if f.eyesOnly and not RaceBodies.FaceById[l.face].eyes then return false end
-	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
-	return not (isMark and l.marks == false)
+	if f.layer == "Iris" and RaceBodies.FaceById[l.face].noIris then return false end
+	return not (f.layer == "Marks" and l.marks == false)
 end
 
 local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
-		if shown(f, l) and (IDS.Faces[imageName(f, l)] or 0) == 0 then return false end
+		if shown(f, l) and imageId(imageName(r, l, f)) == 0 then return false end
 	end
 	for _, e in ipairs(l.extras or {}) do
-		if (IDS.Faces["Extra_" .. e.id] or 0) == 0 then return false end
+		if imageId(CFG.ExtraImagePrefix .. e.id) == 0 then return false end
 	end
 	return r.faces ~= nil and #r.faces > 0
 end
 
+local function faceDecal(head: BasePart, layer: string, image: string, color: Color3)
+	local d = Instance.new("Decal")
+	d.Name = CFG.FacePrefix .. layer
+	d.Face = Enum.NormalId.Front
+	d.Texture = "rbxassetid://" .. tostring(imageId(image))
+	d.Color3 = color
+	d.ZIndex = table.find(CFG.FaceOrder, layer) or #CFG.FaceOrder
+	d.Parent = head
+end
+
 local function faceDecals(head: BasePart, r: any, l: any)
 	for _, f in ipairs(r.faces) do
-		if shown(f, l) then
-			local d = Instance.new("Decal")
-			d.Name = CFG.FacePrefix .. f.layer
-			d.Face = Enum.NormalId.Front
-			d.Texture = "rbxassetid://" .. tostring(IDS.Faces[imageName(f, l)])
-			d.Color3 = layerColor(r, l, f.tint)
-			d.ZIndex = table.find(CFG.FaceOrder, f.layer) or 1
-			d.Parent = head
-		end
+		if shown(f, l) then faceDecal(head, f.layer, imageName(r, l, f), layerColor(r, l, f.tint)) end
 	end
 end
 
 -- the picked extras: one Decal each, above the face, dyed from ExtraColors
 local function extraDecals(head: BasePart, l: any)
 	for i, e in ipairs(l.extras or {}) do
-		local d = Instance.new("Decal")
-		d.Name = CFG.FacePrefix .. "Extra" .. i
-		d.Face = Enum.NormalId.Front
-		d.Texture = "rbxassetid://" .. tostring(IDS.Faces["Extra_" .. e.id])
-		d.Color3 = (RaceBodies.ExtraColors[e.color] or RaceBodies.ExtraColors[1]).color
-		d.ZIndex = table.find(CFG.FaceOrder, "Extra" .. i) or #CFG.FaceOrder
-		d.Parent = head
+		local color = (RaceBodies.ExtraColors[e.color] or RaceBodies.ExtraColors[1]).color
+		faceDecal(head, "Extra" .. i, CFG.ExtraImagePrefix .. e.id, color)
 	end
 end
 
