@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--allow-file-access-from-files', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   p.on('pageerror', e => console.log('err', e.message));
-  await p.goto(`file:///tmp/inj/mock/mend2.html?level=${level}&mode=${mode}`);
+  await p.goto(`file:///tmp/inj/mock/mend3.html?level=${level}&mode=${mode}${process.env.X||""}`);
   await p.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 });
   const n = Math.round(Number(dur) * Number(fps));
   for (let i = 0; i < n; i++) {

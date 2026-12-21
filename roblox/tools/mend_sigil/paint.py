@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-"""Paints Mend's wedge-script sheet: white on transparent, dry-brush edges, one stroke per 256 px cell in a 4 x 4
-sheet (1024 px), tinted in Roblox from the Theme (Verdigris while it lives, clay toward Fog as it dies).
-Cells (left to right, top to bottom): Wedge1-6, Hook1-2, Ring1, Crack1, Burst1, Flake1-4, Flash1.
-v2 (critic): bolder strokes, a release starburst (Burst1, in Crack2's old cell; Crack1 is laid once).
-Strokes of the script carry a baked dark under-stroke (UNDER): the tint multiplies it, so one card shows two values
-on a light sky and no second card is drawn.
-Every stroke points right (+x) from the cell centre so code can turn it; layouts live in SpellData.Fx.Sigil.
+"""Paints Mend's sigil sheet: white on transparent, one piece per 256 px cell in a 4 x 4 sheet (1024 px), tinted in
+Roblox from the Theme (gold while it lives, clay toward Fog as it dies).
 
-    python3 roblox/tools/mend_sigil/paint.py [outdir]   (default roblox/assets/vfx)
+v3 (owner, Dec 21: "more mesopotamian inspired with cuneiform included", "ethereal gold hue"): a double ruled ring with
+a band of eight cuneiform signs and an eight-pointed star at the centre. The signs are real ones, chosen for meaning, not
+copied from a text: AN star, ZI breath, TI and LA life, SILIM (DI) whole, A and ZU healer, SHU hand.
+They are drawn from Noto Sans Cuneiform (OFL 1.1; only the painted picture ships, not the font):
+    npm pack @fontsource/noto-sans-cuneiform   ->  package/files/noto-sans-cuneiform-cuneiform-400-normal.woff
+
+Cells: SignAN SignZI SignTI SignLA / SignDI SignA SignZU SignSHU / Ring Star Crack Burst / Flash Halo Pulse Mote.
+Solid pieces carry a baked dark under-stroke (UNDER): the tint multiplies it, so one card shows two values on a light sky.
+
+    python3 roblox/tools/mend_sigil/paint.py <cuneiform font> [outdir]   (default roblox/assets/vfx)
 """
 import math
 import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 CELL, GRID, K = 256, 4, 4
 N = CELL * K
-UNDER = 0.3  # value of the under-stroke; Verdigris times this sits beside Fog
-UNDER_WIDTH = 4.5  # px of dark that shows round a stroke
-NAMES = ["Wedge1", "Wedge2", "Wedge3", "Wedge4", "Wedge5", "Wedge6", "Hook1", "Hook2",
-         "Ring1", "Crack1", "Burst1", "Flake1", "Flake2", "Flake3", "Flake4", "Flash1"]
+UNDER = 0.3  # value of the under-stroke: gold times this is a dark bronze near Fog
+UNDER_WIDTH = {"Ring": 2.0, "Pulse": 2.0, "Star": 3.0}  # px of dark that shows round a stroke; signs take 4
+UNDER_ALPHA = 0.8  # the light behind shows through a little, so it stays airy
+SIGNS = {"SignAN": 0x1202D, "SignZI": 0x12363, "SignTI": 0x122FE, "SignLA": 0x121B7,
+         "SignDI": 0x12072, "SignA": 0x12000, "SignZU": 0x1236A, "SignSHU": 0x122D7}
+NAMES = list(SIGNS) + ["Ring", "Star", "Crack", "Burst", "Flash", "Halo", "Pulse", "Mote"]
 
 
 def px(x, y):
@@ -72,15 +78,15 @@ def dry_brush(mask, seed, grain=0.35, streak_dir=0.0):
     return np.clip(body, 0, 1).astype(np.float32)
 
 
-def save(mask, under=None):
+def save(mask, under=None, width=4.0):
     """One cell. With under (the clean shape), a dark rim is laid beneath the stroke and shows
     through its notch and dry streaks."""
     a = np.clip(mask, 0, 1)
     value = np.ones_like(a)
     if under is not None:
         solid = Image.fromarray(((under > 0.2) * 255).astype(np.uint8)).resize((CELL * 2, CELL * 2), Image.BOX)
-        grown = solid.filter(ImageFilter.MaxFilter(int(UNDER_WIDTH * 2) * 2 + 1)).filter(ImageFilter.GaussianBlur(1.2))
-        rim = np.asarray(grown.resize((N, N), Image.BICUBIC), np.float32) / 255
+        grown = solid.filter(ImageFilter.MaxFilter(int(width * 2) * 2 + 1)).filter(ImageFilter.GaussianBlur(1.2))
+        rim = np.asarray(grown.resize((N, N), Image.BICUBIC), np.float32) / 255 * UNDER_ALPHA
         value = UNDER + (1 - UNDER) * a
         a = np.maximum(a, rim)
     # averaged with the alpha counted in, so a clear pixel never bleeds its value into an edge
@@ -94,40 +100,57 @@ def save(mask, under=None):
     return Image.fromarray(out, "RGBA")
 
 
-def wedge(seed, length, head, tail):
-    """A stylus wedge: a triangular head pressed into the clay at the left, its tail drawn out to the right."""
-    rng = np.random.default_rng(seed)
-    x0 = -length / 2
-    neck = head * 0.5
-    pts = [(x0, -head), (x0 + head * 1.1, -neck), (x0 + length * 0.6, -tail * 0.7 + rng.random() * 1.5), (x0 + length, -1),
-           (x0 + length + 2, 0), (x0 + length, 1), (x0 + length * 0.6, tail * 0.7), (x0 + head * 1.1, neck), (x0, head)]
-    m = poly(pts, 0.8)
-    m = dry_brush(m, seed, 0.4, 0.0)
-    # the deep notch where the stylus corner bit in
-    notch = poly([(x0 + 2, -head * 0.55), (x0 + head * 1.05, 0), (x0 + 2, head * 0.55)], 0.6)
-    return np.clip(m - notch * 0.55, 0, 1)
+def circle(radius, width):
+    pts = [(math.cos(math.radians(d)) * radius, math.sin(math.radians(d)) * radius) for d in range(0, 362, 2)]
+    return line(pts, width, 0.3)
 
 
-def hook(seed, size):
-    """The corner wedge: a chevron opening to the right."""
-    a = wedge(seed, size, size * 0.36, size * 0.14)
-    b = wedge(seed + 1, size, size * 0.36, size * 0.14)
-    img_a = Image.fromarray((a * 255).astype(np.uint8)).rotate(-28, resample=Image.BICUBIC, center=px(-size / 2, 0))
-    img_b = Image.fromarray((b * 255).astype(np.uint8)).rotate(28, resample=Image.BICUBIC, center=px(-size / 2, 0))
-    return np.maximum(np.asarray(img_a, np.float32), np.asarray(img_b, np.float32)) / 255
+def pressed(mask, seed):
+    """Clay takes a stroke unevenly: a slightly worn edge and faint streaks, never enough to blur a sign."""
+    worn = np.clip(mask + (noise(seed, 5, 2) - 0.5) * 0.35, 0, 1) > 0.5
+    return worn * (0.86 + 0.14 * noise(seed + 1, 18, 2))
 
 
-def circle():
-    pts = [(math.cos(t / 180 * math.pi) * 104, math.sin(t / 180 * math.pi) * 104) for t in range(0, 362, 2)]
-    return line(pts, 8.5, 0.4)
+def sign(font_path, code, seed):
+    """One cuneiform sign, filling its cell."""
+    font = ImageFont.truetype(font_path, 200 * K)
+    x0, y0, x1, y1 = font.getbbox(chr(code))
+    glyph = Image.new("L", (x1 - x0, y1 - y0), 0)
+    ImageDraw.Draw(glyph).text((-x0, -y0), chr(code), font=font, fill=255)
+    fit = 206 * K / max(glyph.size)
+    glyph = glyph.resize((max(1, int(glyph.width * fit)), max(1, int(glyph.height * fit))), Image.LANCZOS)
+    # wedges a little fatter than the type, so a sign still reads when it is a third of a stud tall
+    cell = Image.new("L", (N, N), 0)
+    cell.paste(glyph, ((N - glyph.width) // 2, (N - glyph.height) // 2))
+    cell = cell.filter(ImageFilter.MaxFilter(2 * K + 1))
+    return pressed(np.asarray(cell, np.float32) / 255, seed)
 
 
 def ring(seed):
-    m = circle()
-    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
-    ang = np.arctan2(yy - N / 2, xx - N / 2)
-    m *= 0.55 + 0.45 * np.clip(np.sin(ang * 3 + 1) * 1.4, 0, 1)  # pressure varies round the circle
-    return dry_brush(m, seed, 0.45, 0.0) * m
+    """A cylinder seal's border bent into a ring: a beaded rim between two rulings, then the band the signs stand in.
+    No teeth and no spokes, or it reads as a cog."""
+    m = np.maximum.reduce([circle(116, 3.4), circle(101, 2), circle(60, 2), circle(54, 3.4)])
+    for i in range(44):
+        a = i / 44 * math.tau
+        x, y = math.cos(a) * 108.5, math.sin(a) * 108.5
+        m = np.maximum(m, poly([(x + math.cos(b) * 3.1, y + math.sin(b) * 3.1) for b in np.linspace(0, math.tau, 12)], 0.2))
+    return pressed(m, seed)
+
+
+def star(seed):
+    """The eight-pointed star in its disc: four broad points, four slim ones, a ringed boss at the heart."""
+    m = np.zeros((N, N), np.float32)
+    for i in range(8):
+        a = i / 8 * math.tau
+        c, s = math.cos(a), math.sin(a)
+        half, reach = (20, 112) if i % 2 == 0 else (11, 88)
+        ray = [(24, -half), (reach, 0), (24, half)]
+        m = np.maximum(m, poly([(x * c - y * s, x * s + y * c) for x, y in ray], 0.3))
+        # each ray is split down its spine, the way the carved ones are
+        m = np.minimum(m, 1 - line([(c * 34, s * 34), (c * reach * 0.72, s * reach * 0.72)], 2, 0.3) * 0.75)
+    m = np.minimum(m, 1 - circle(27, 4))
+    m = np.maximum(m, circle(21, 5))
+    return pressed(np.maximum(m, circle(4, 9)), seed)
 
 
 def crack(seed):
@@ -156,19 +179,17 @@ def burst():
     return dry_brush(poly(pts, 0.5), 31, 0.25, 0.0)
 
 
-def flake(seed):
-    """A chip of dried clay: an irregular plate with a lighter rim where it broke."""
-    rng = np.random.default_rng(seed)
-    n = 6 + int(rng.random() * 3)
-    pts = []
-    for i in range(n):
-        a = i / n * math.tau + rng.random() * 0.4
-        r = 38 + rng.random() * 30
-        pts.append((math.cos(a) * r * 1.2, math.sin(a) * r * 0.8))
-    m = poly(pts, 0.6)
-    body = dry_brush(m, seed, 0.3, rng.random() * 3) * (0.7 + 0.3 * noise(seed + 2, 20, 2))
-    rim = np.clip(m - np.clip((np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3 * K)), np.float32) / 255 - 0.5) * 6, 0, 1), 0, 1)
-    return np.clip(body * 0.8 + rim * 0.5, 0, 1)
+def soft(radius, power):
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    d = np.hypot(xx - N / 2, yy - N / 2) / K / radius
+    return np.clip(1 - d, 0, 1) ** power
+
+
+def halo():
+    """The airy light round the ring: strongest on the sign band, nothing at the cell's edge."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    d = np.hypot(xx - N / 2, yy - N / 2) / K
+    return np.exp(-((d - 72) / 24) ** 2) * 0.55 * np.clip((124 - d) / 14, 0, 1) + soft(60, 1.6) * 0.35
 
 
 def flash():
@@ -181,17 +202,18 @@ def flash():
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "vfx")
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    font = sys.argv[1]
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "..", "..", "assets", "vfx")
     os.makedirs(out, exist_ok=True)
-    cells = [
-        wedge(11, 140, 42, 17), wedge(12, 100, 39, 15), wedge(13, 180, 36, 14), wedge(14, 70, 42, 17),
-        wedge(15, 130, 50, 20), wedge(16, 56, 31, 12), hook(17, 110), hook(18, 76),
-        ring(19), crack(20), burst(), flake(22), flake(23), flake(24), flake(25), flash(),
-    ]
+    cells = [sign(font, code, 40 + i * 3) for i, code in enumerate(SIGNS.values())]
+    cells += [ring(19), star(23), crack(20), burst(), flash(), halo(), pressed(circle(100, 9), 27), soft(120, 2.2)]
+    rimmed = tuple(SIGNS) + ("Ring", "Star", "Pulse")
     sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
     for i, (name, mask) in enumerate(zip(NAMES, cells)):
-        under = circle() if name == "Ring1" else mask if name.startswith(("Wedge", "Hook")) else None
-        img = save(mask, under)
+        img = save(mask, mask if name in rimmed else None, UNDER_WIDTH.get(name, 4.0))
         img.save(os.path.join(out, "Sigil_" + name + ".png"))
         sheet.paste(img, ((i % GRID) * CELL, (i // GRID) * CELL))
     sheet.save(os.path.join(out, "MendSigilSheet.png"))
