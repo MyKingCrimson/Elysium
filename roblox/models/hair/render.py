@@ -1,0 +1,231 @@
+"""Preview renders of hairstyles on the game's head, one image per style (three views).
+
+Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180")
+Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import kit  # noqa: E402
+import styles  # noqa: E402
+
+FACES = HERE.parents[1] / "assets" / "races" / "faces"
+SAMPLES = int(os.environ.get("HAIR_SAMPLES", 24))
+SIZE = int(os.environ.get("HAIR_SIZE", 330))
+VIEWS = [float(v) for v in os.environ.get("HAIR_VIEWS", "30,115,180").split(",")]
+SKINS = ["#e2b48f", "#7c5233", "#f1d3b8", "#a87650", "#4e321f", "#c79a6e"]
+DYES = {"black": "#241d1c", "brown": "#4f3220", "auburn": "#7a3a20", "blond": "#b8995a", "silver": "#c8c4bc", "red": "#9a4a24",
+        "ash": "#7d766c", "white": "#dedad0", "crimson": "#6a1c22", "moss": "#4a5a3a", "raven": "#2f2a3a", "chestnut": "#66412a"}
+TIES = {"Tie": "#8c6a32"}
+BROWS = "Face_{0}_Brows.png"
+
+
+def lin(h: str) -> tuple:
+    return tuple(((int(h[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5))
+
+
+def material(name, color, rough=.62, vcol=False, metal=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Base Color"].default_value = (*color, 1)
+    if vcol:
+        a = nt.nodes.new("ShaderNodeVertexColor")
+        a.layer_name = "Col"
+        mix = nt.nodes.new("ShaderNodeVectorMath")
+        mix.operation = "MULTIPLY"
+        mix.inputs[1].default_value = color
+        nt.links.new(a.outputs["Color"], mix.inputs[0])
+        nt.links.new(mix.outputs[0], b.inputs["Base Color"])
+    return m
+
+
+def to_object(hair: kit.Hair, channel: str):
+    me = bpy.data.meshes.new(f"Hair_{hair.name}_{channel}")
+    me.from_pydata(hair.v[channel], [], hair.f[channel])
+    me.validate()
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    s = np.array(hair.c[channel])
+    col.data.foreach_set("color", np.stack([s ** 2.2] * 3 + [np.ones_like(s)], 1).astype(np.float32).ravel())
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(48))
+    ob = bpy.data.objects.new(me.name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def head_object(skin: str, face: str, brow: str):
+    segs, rows = 64, 40
+    verts, faces, uv = [], [], []
+    for r in range(rows + 1):
+        pol = 180 * r / rows
+        for s in range(segs + 1):
+            az = -180 + 360 * s / segs
+            p = kit.on(az, pol)
+            verts.append(p)
+            uv.append((.5 + math.radians(az) * .6 / 1.2, .5 + p[2] / 1.2))
+    for r in range(rows):
+        for s in range(segs):
+            a = r * (segs + 1) + s
+            faces.append((a, a + segs + 1, a + segs + 2, a + 1))
+    me = bpy.data.meshes.new("Head")
+    me.from_pydata(verts, [], faces)
+    lay = me.uv_layers.new()
+    for lp in me.loops:
+        lay.data[lp.index].uv = uv[lp.vertex_index]
+    me.shade_smooth()
+    m = material("Skin", lin(skin), .5)
+    nt = m.node_tree
+    prev = None
+    for name, tint in ((f"Face_{face}_Brows", brow), (f"Face_{face}_Whites", None), (f"Face_{face}_Iris_round", "#5b3b22"), (f"Face_{face}_Shine", None), (f"Face_{face}_Mouth", "#5a2a26")):
+        path = FACES / f"{name}.png"
+        if not path.exists():
+            continue
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(str(path), check_existing=True)
+        t.extension = "CLIP"
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = lin(tint) if tint else (1, 1, 1)
+        nt.links.new(t.outputs["Color"], mul.inputs[0])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        nt.links.new(t.outputs["Alpha"], mix.inputs["Factor"])
+        if prev is None:
+            mix.inputs["A"].default_value = (*lin(skin), 1)
+            mix.inputs[6].default_value = (*lin(skin), 1)
+        else:
+            nt.links.new(prev, mix.inputs[6])
+        nt.links.new(mul.outputs[0], mix.inputs[7])
+        prev = mix.outputs[2]
+    if prev is not None:
+        nt.links.new(prev, nt.nodes["Principled BSDF"].inputs["Base Color"])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("Head", me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def box(size, at, mat):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+    ob = bpy.context.object
+    ob.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    b = ob.modifiers.new("b", "BEVEL")
+    b.width, b.segments = .05, 2
+    ob.data.materials.append(mat)
+    return ob
+
+
+def scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = SAMPLES
+    sc.render.threads_mode, sc.render.threads = "FIXED", int(os.environ.get("HAIR_THREADS", 1))
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 3
+    sc.view_settings.view_transform = "Standard"
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs[0].default_value = (.20, .19, .185, 1)
+    w.node_tree.nodes["Background"].inputs[1].default_value = 1.5
+    sc.world = w
+    for rot, e, c in (((52, 0, 28), 3.0, (1, .95, .88)), ((60, 0, -70), 1.0, (.8, .88, 1)), ((65, 0, 170), 1.3, (1, .9, .8))):
+        l = bpy.data.lights.new("s", "SUN")
+        l.energy, l.color, l.angle = e, c, .15
+        o = bpy.data.objects.new("s", l)
+        o.rotation_euler = [math.radians(a) for a in rot]
+        sc.collection.objects.link(o)
+    return sc
+
+
+def render(name: str, out: Path):
+    st = styles.STYLES[name]
+    sc = scene()
+    hair = styles.build(name)
+    i = list(styles.STYLES).index(name)
+    skin = st.get("skin") or SKINS[i % len(SKINS)]
+    dye = DYES[st.get("dye", "brown")]
+    face = ["Steady", "Keen", "Hooded", "Bright", "Stern", "Sly", "Weary", "Proud", "Grim", "Gentle"][i % 10]
+    long = min([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [0])
+    parts = [head_object(skin, face, dye)]
+    shirt = material("Shirt", lin("#4a4038"), .8)
+    sk = material("Skin2", lin(skin), .5)
+    parts.append(box((2, 1, 1.6), (0, 0, -1.4), shirt))
+    for s in (-1, 1):
+        parts.append(box((1, 1, 1.2), (s * 1.5, 0, -1.2), shirt))
+    if long < -1.9:
+        parts.append(box((2, 1, .4), (0, 0, -2.4), shirt))
+    for c in kit.CHANNELS:
+        if not hair.v[c]:
+            continue
+        ob = to_object(hair, c)
+        col = lin(dye)
+        if c == "Stubble":
+            col = tuple(a * .5 + b * .5 for a, b in zip(lin(dye), lin(skin)))
+        ob.data.materials.append(material(c, lin(TIES["Tie"]) if c == "Tie" else col, .45 if c == "Tie" else .68, True, .6 if c == "Tie" else 0))
+        parts.append(ob)
+    # one set per view, side by side
+    top = max([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [.6])
+    span = max(2.1, max(top, .75) + .12 - min(max(long - .1, -2.3), -.95))
+    mid = max(top, .75) + .12 - span / 2
+    root0 = bpy.data.objects.new("r0", None)
+    sc.collection.objects.link(root0)
+    for p in parts:
+        p.parent = root0
+    for k, v in enumerate(VIEWS):
+        if k == 0:
+            r = root0
+        else:
+            r = bpy.data.objects.new(f"r{k}", None)
+            sc.collection.objects.link(r)
+            for p in parts:
+                q = p.copy()
+                q.parent = r
+                sc.collection.objects.link(q)
+        r.location = (k * 60, 0, 0)
+        r.rotation_euler = (0, 0, math.radians(v))
+    cam = bpy.data.cameras.new("c")
+    cam.type = "ORTHO"
+    cam.ortho_scale = span
+    co = bpy.data.objects.new("c", cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    sc.render.resolution_x = sc.render.resolution_y = SIZE
+    sc.render.image_settings.file_format = "PNG"
+    down = math.radians(9)
+    from PIL import Image
+    tiles = []
+    for k in range(len(VIEWS)):
+        co.location = (k * 60, -12 * math.cos(down), mid + 12 * math.sin(down))
+        co.rotation_euler = (math.pi / 2 - down, 0, 0)
+        sc.render.filepath = str(out / f"_{name}_{k}.png")
+        bpy.ops.render.render(write_still=True)
+        tiles.append(Image.open(sc.render.filepath).convert("RGB"))
+    im = Image.new("RGB", (SIZE * len(tiles), SIZE))
+    for k, t in enumerate(tiles):
+        im.paste(t, (k * SIZE, 0))
+    im.save(out / f"{name}.png")
+    for k in range(len(tiles)):
+        (out / f"_{name}_{k}.png").unlink()
+    print("RENDERED", name, hair.tris(), "tris")
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    for name in sys.argv[2:] or list(styles.STYLES):
+        render(name, out)
