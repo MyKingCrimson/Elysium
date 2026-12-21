@@ -17,6 +17,7 @@ bank = root / "combat/clipbank"
 if bank.exists():
     mods["ClipBank"] = None
     mods |= {f"ClipBank.{p.stem}": f"combat/clipbank/{p.name}" for p in bank.glob("*.lua")}
+    mods |= {f"ClipBank.{p.stem}{g.title()}": f"combat/clipbank/{g}/{p.name}" for g in ("adept", "master") for p in bank.glob(g + "/*.lua")}
 kids = sorted(p.stem for p in (root / "combat/movesets").glob("*.lua"))
 mods |= {n: f"combat/movesets/{n}.lua" for n in kids}
 s = (here / "shim.luau").read_text()
@@ -28,7 +29,7 @@ s += "\nARGS = {" + ",".join(repr(a) for a in sys.argv[4:]) + "}\n"
 p = pathlib.Path(script)
 if p.name in ("audit.luau", "animate.luau"): s += (here / "score.luau").read_text()
 s += (here / "body.luau").read_text() if (here / "body.luau").exists() else ""
-if p.name == "animate.luau": s += "\n" + (here / "flair.luau").read_text()
+if p.name == "animate.luau": s += "\n" + (here / "master.luau").read_text()
 s += "\n" + (p if p.exists() else here / script).read_text()
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f: f.write(s)
 sys.exit(subprocess.call([luau, "-O2", f.name]))

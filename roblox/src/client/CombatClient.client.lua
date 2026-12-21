@@ -465,7 +465,9 @@ end
 
 local function startAttack(r, move, rate, predicted)
 	if not (r.set and r.wdef) then return nil end
-	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move)
+	-- the higher this weapon's level, the more the body does; frames and hits stay the same
+	local grade = MOVESETS.grade(r.char:GetAttribute("WeaponLevel"))
+	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
 	r.guardMode = "off"
@@ -698,7 +700,7 @@ RunService.PreSimulation:Connect(function(dt)
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
 		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed
-			and not (p and ((p.move and p.move.lhFree) or p.clip.full or CLIPS.leftFree(p.clip, frameOf(p, t)))) and (weights.full or 0) < 0.5
+			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
 		r.ikW += ((wantIK and 1 or 0) - r.ikW) * (1 - math.exp(-14 * dt))
 		if r.ikW > 0.02 and w and w.LeftHand and r.joints.LS and r.joints.LE then
 			local shoulderT, elbowT = ANIM.leftArmIK(char, w.LeftHand)

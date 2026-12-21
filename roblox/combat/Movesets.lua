@@ -182,29 +182,45 @@ end
 -- there is none or the move has changed since it was made (M.Stale lists those).
 M.Stale = {}
 local banks = {}
-function M.banked(wdef, set, move)
-	local bank = banks[set.id]
+function M.banked(wdef, set, move, suffix)
+	local name = set.id .. (suffix or "")
+	local bank = banks[name]
 	if bank == nil then
 		local folder = ReplicatedStorage:FindFirstChild("ClipBank")
-		local module = CFG.Bank.Enabled and folder and folder:FindFirstChild(set.id)
+		local module = CFG.Bank.Enabled and folder and folder:FindFirstChild(name)
 		local ok, res = pcall(function() return module and require(module) end)
 		bank = ok and res or false
-		banks[set.id] = bank
+		banks[name] = bank
 	end
 	local entry = bank and bank[move.id]
 	if not entry then return nil end
 	if entry.sig ~= Clips.signature(move, set.Guard, wdef) then
-		M.Stale[set.id .. "." .. move.id] = true
+		M.Stale[name .. "." .. move.id] = true
 		return nil
 	end
 	return Clips.fromBank(entry, move)
 end
 
 local clipCache = {}
--- The baked clip of a move for a weapon (cached). wdef: WeaponData entry.
-function M.clip(weaponName, wdef, set, move)
-	local key = weaponName .. "/" .. move.id
+-- How a fighter of this weapon level moves: 1 beginner, 2 adept, 3 master.
+function M.grade(level)
+	local g = 1
+	for i, from in ipairs(CFG.Mastery.From) do if (level or 1) >= from then g = i end end
+	return g
+end
+
+-- The baked clip of a move for a weapon (cached). wdef: WeaponData entry. grade (1 to 3)
+-- changes only what is seen: frames, lunge and the server's hit path are the same for all.
+function M.clip(weaponName, wdef, set, move, grade)
+	local key = weaponName .. "/" .. move.id .. ((grade or 1) > 1 and "/" .. grade or "")
 	local clip = clipCache[key]
+	if not clip and (grade or 1) > 1 then
+		local plain = M.clip(weaponName, wdef, set, move)
+		-- an adept's bank holds only the moves that differ from a beginner's
+		clip = plain.tracks and M.banked(wdef, set, move, CFG.Mastery.Bank[grade]) or plain
+		clip.zone, clip.hit = move.zone, plain.hit
+		clipCache[key] = clip
+	end
 	if not clip then
 		clip = M.banked(wdef, set, move) or Clips.bake(move, set.Guard, wdef)
 		clip.zone = move.zone

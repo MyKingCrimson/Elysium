@@ -15,6 +15,8 @@ const FILES = [
 	["RS", "ModuleScript", "ClipBank", "combat/ClipBank.lua"],
 	...fs.readdirSync(path.join(root, "combat/clipbank")).filter((f) => f.endsWith(".lua")).sort()
 		.map((f) => ["RS", "ModuleScript", f.replace(/\.lua$/, ""), "combat/clipbank/" + f, "ClipBank"]),
+	...["adept", "master"].flatMap((g) => fs.readdirSync(path.join(root, "combat/clipbank", g)).filter((f) => f.endsWith(".lua")).sort()
+		.map((f) => ["RS", "ModuleScript", f.replace(/\.lua$/, "") + g[0].toUpperCase() + g.slice(1), `combat/clipbank/${g}/${f}`, "ClipBank"])),
 	["RS", "ModuleScript", "Movesets", "combat/Movesets.lua"],
 	...fs.readdirSync(path.join(root, "combat/movesets")).filter((f) => f.endsWith(".lua")).sort()
 		.map((f) => ["RS", "ModuleScript", f.replace(/\.lua$/, ""), "combat/movesets/" + f, "Movesets"]),

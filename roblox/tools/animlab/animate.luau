@@ -13,8 +13,8 @@
 --     back foot pushes off its toes and is drawn up in the recovery (two-bone leg IK)
 --   * the pelvis sinks into the step and rises out of it, the head stays on the enemy
 --   * thrusts run down the weapon's own line, cuts lead with the edge, points stay off the floor
---   * flair.luau adds what the fighter does for show: twirls, salutes, bigger coils and
---     follow-throughs. It only touches frames the hit does not use
+-- With ARGS[2] = "master" or "adept" it makes those versions (combat/clipbank/<grade>): the same
+-- blows, with the leaps, deep lunges and bends that master.luau asks for.
 --!nocheck
 local R_ = function(n) return require({ __mod = n }) end
 local KIN, CLIPS, MOVESETS, WEAPONS, ACFG = R_("Kinematics"), R_("Clips"), R_("Movesets"), R_("WeaponData"), R_("AnimConfig")
@@ -23,6 +23,7 @@ local RIG = KIN.stockRig(1)
 local V3 = Vector3.new
 local GROUND = -K.FloorDepth + KIN.Leg.Ankle -- height of a standing ankle
 local ONLY = ARGS[1]
+local MASTER = ARGS[2] == "master" or ARGS[2] == "adept"
 
 local JOINTS = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
 local function clampn(x, a, b) return math.clamp(x, a, b) end
@@ -73,7 +74,6 @@ end
 
 local function comp(pose, key, c) local v = pose[key] return v and v[c] or 0 end
 local function ankleOf(pose, key) return KIN.part(RIG, pose, key) * V3(0, 0.1, 0) end
-local LEGSTRIKE = { RFoot = "R", RKnee = "R", LFoot = "L", LKnee = "L" }
 
 -- take: { shift = frames the blow is held back, lead = how far the hips run ahead, arc = solve the cut as one plane }
 local function animate(name, wdef, set, move, take)
@@ -93,6 +93,10 @@ local function animate(name, wdef, set, move, take)
 	local strike = move.type == "strike"
 	local heavy = clampn((su - 10) / 20, 0, 1) -- 0 for a quick light, 1 for a long heavy
 	local lead = (1 + heavy * 0.7) * take.lead
+	local air = move.kind == "air"
+	local kick = ({ RFoot = "R", RKnee = "R", LFoot = "L", LKnee = "L" })[move.src or ""]
+	local spun = move.spin and move.spin ~= 0
+	local ma = MASTER and Master(set, move, ARGS[2]) or nil
 	local role = { R = "R", W = "W", N = "W" }
 	for _, s in ipairs({ "R", "L" }) do
 		local main = (s == "L") == left
@@ -104,9 +108,8 @@ local function animate(name, wdef, set, move, take)
 	for _, p in ipairs(move.pre or {}) do table.insert(keyed, { f = math.max(1, round(windAt * p.at)), pose = p.pose }) end
 	local posts = {}
 	local lastPost = su + ac + K.FollowFrames
-	local flair = Flair[move.id] or {}
 	local shown = {}
-	for _, p in ipairs(flair.post or {}) do -- a flourish names only what it moves: the rest stands on guard
+	for _, p in ipairs(ma and ma.post or {}) do -- names only what it moves: the rest stands on guard
 		local pose = {}
 		for k, v in pairs(guard) do pose[k] = v end
 		for k, v in pairs(p.pose) do pose[k] = v end
@@ -123,11 +126,12 @@ local function animate(name, wdef, set, move, take)
 		local tr = {}
 		for c = 1, 3 do
 			local g, w, h, fo = comp(guard, key, c), comp(pW, key, c), comp(pH, key, c), comp(pF, key, c)
-			-- the body and the free arm coil further and are thrown further than the weapon needs
-			if key == "R" or key == "W" or role[key] == "F" then
-				local far = role[key] == "F" and 24 or 12
-				w += clampn((w - g) * take.push, -far, far)
-				fo += clampn((fo - g) * take.push + (fo - h) * take.push, -far, far)
+			-- a master's body and free arm coil further and are thrown further than the weapon needs
+			if ma and (key == "R" or key == "W" or role[key] == "F") then
+				local far = role[key] == "F" and 46 or key == "W" and 24 or 14
+				w += clampn((w - g) * ma.push * take.push, -far, far)
+				fo += clampn(((fo - g) * 0.6 + (fo - h)) * ma.push * take.push, -far, far)
+				if key == "W" and c == 1 then w += ma.arch * take.push fo -= ma.arch * 0.6 * take.push end
 			end
 			local pts = { { 0, g } }
 			for _, p in ipairs(keyed) do table.insert(pts, { p.f, comp(p.pose, key, c) }) end
@@ -177,7 +181,6 @@ local function animate(name, wdef, set, move, take)
 		local aim = old.fix.aim or 0
 		yawAt = curve({ { 0, 0 }, { su * 0.35, -aim * 0.12 }, { su + 0.5, aim }, { su + ac + 3, aim }, { len - re * 0.12, 0 }, { len, 0 } })
 	end
-	local spun = move.spin and move.spin ~= 0
 
 	-- the lunge, exactly the studs and frames the fight uses
 	local function moved(f) return CLIPS.track(old.move, f) end
@@ -198,22 +201,7 @@ local function animate(name, wdef, set, move, take)
 		F[i] = p
 	end
 
-	-- whole turns of the weapon in the hand; the turn stays on the joint until the end of the clip,
-	-- where it means the same pose
-	local free
-	for _, t in ipairs(flair.twirl or {}) do
-		local a, b = t.from * windAt, t.to * (windAt + 1)
-		if t.phase == "back" then a, b = su + ac + re * t.from, su + ac + re * t.to end
-		for i = 0, N do
-			F[i][t.joint][t.axis] += 360 * t.turns * smooth((i * step - a) / (b - a))
-		end
-		if t.joint == "RW" and wdef.LeftHand then free = free or {} table.insert(free, { a - 3, b - 1 }) end
-	end
-	if flair.free and wdef.LeftHand then free = { { su + ac + 3, su + ac + re * 0.74 } } end
-
 	-- legs --------------------------------------------------------------------
-	local air = move.kind == "air"
-	local kick = LEGSTRIKE[move.src or ""]
 	local legTr = {}
 	local function authored(key)
 		local tr = {}
@@ -229,6 +217,23 @@ local function animate(name, wdef, set, move, take)
 		return tr
 	end
 	for _, s in ipairs({ "R", "L" }) do for _, j in ipairs({ "H", "K", "A" }) do legTr[s .. j] = authored(s .. j) end end
+	-- the leap: up in the wind-up, down with the blow. A turn or a kick is taken in the air
+	local jump, aloft = {}, {}
+	local off_, on_ = math.max(2, su * 0.32), su + 0.4
+	if spun then off_, on_ = math.max(2, su - 7), su + ac + 2 elseif kick then off_, on_ = su * 0.35, su + ac + 3 end
+	local leap = ma and not air and ma.leap or 0
+	if leap > 0 then
+		if spun then leap = clampn(leap, 0.5, 0.9) elseif kick then leap = math.min(leap, 1.3) end
+		leap = math.min(leap, 196 * ((on_ - off_) / 60) ^ 2 / 8 * 1.5) -- hardly higher than gravity would bring back in time
+	end
+	local hopA, hopB = su + ac + re * 0.42, su + ac + re * 0.86
+	for i = 0, N do
+		local f = i * step
+		local u, v = clampn((f - off_) / (on_ - off_), 0, 1), clampn((f - hopA) / (hopB - hopA), 0, 1)
+		aloft[i] = math.max(leap > 0.1 and smooth(u / 0.3) * smooth((1 - u) / 0.45) or 0, smooth(v / 0.3) * smooth((1 - v) / 0.3) * (ma and ma.hop > 0 and 0.8 or 0))
+		jump[i] = leap * (1 - math.abs(2 * u - 1) ^ 2.4) + -- he hangs a moment longer than he should
+			(ma and not air and ma.hop or 0) * 4 * v * (1 - v)
+	end
 	local drop = {}
 	local function oldLift(pose) -- how far a pose must sink for its lower foot to stand
 		local low = math.huge
@@ -249,6 +254,7 @@ local function animate(name, wdef, set, move, take)
 		local top = math.max(moved(su + ac), lunge)
 		local dW, dH = oldLift(pW), oldLift(pH)
 		local sinkHit = clampn(math.max(dH, g0 + 0.12 + 0.05 * math.min(top, 5) + 0.12 * heavy), 0, 0.95)
+		if ma then sinkHit = clampn(sinkHit + ma.deep, 0, 1.12) end
 		local sinkWind = clampn(math.max(dW * 0.8, g0 + 0.07 + 0.14 * heavy), 0, 0.8)
 		local dropAt = curve({ { 0, g0 }, { windAt, sinkWind }, { su - 1.5, sinkWind + 0.03 }, { hitAt + 0.5, sinkHit }, { su + ac + 4, sinkHit * 0.94 },
 			{ su + ac + re * 0.3, sinkHit * 0.86 }, { su + ac + re * 0.82, math.max(0, g0 - 0.04) }, { len, g0 } })
@@ -258,9 +264,17 @@ local function animate(name, wdef, set, move, take)
 			local gp, hp = ankleOf(guard, s .. "A"), ankleOf(pH, s .. "A")
 			plan[s] = { g = V3(gp.X, 0, gp.Z), h = V3(hp.X, 0, hp.Z) }
 		end
+		if ma then
+			local mid = (plan.R.h.Z + plan.L.h.Z) / 2
+			for _, p in pairs(plan) do p.h = V3(p.h.X * (1 + (ma.wide - 1) * 0.4), 0, mid + (p.h.Z - mid) * ma.wide) end
+		end
 		local front = plan.R.h.Z <= plan.L.h.Z and "R" or "L"
 		if kick then front = kick end
-		for i = 0, N do drop[i] = dropAt(i * step) end
+		if leap > 0.1 then -- crouch, spring, and the landing swallows the fall
+			dropAt = curve({ { 0, g0 }, { off_ - 0.5, clampn(g0 + 0.2 + leap * 0.12, 0, 0.8) }, { off_ + (on_ - off_) * 0.4, g0 }, { on_ - 1, sinkHit * 0.55 }, { on_ + 2.5, sinkHit },
+				{ su + ac + re * 0.24, sinkHit * 0.94 }, { su + ac + re * 0.82, math.max(0, g0 - 0.04) }, { len, g0 } })
+		end
+		for i = 0, N do drop[i] = dropAt(i * step) - jump[i] end
 		for s, p in pairs(plan) do
 			local isFront = s == front
 			local steps
@@ -268,12 +282,13 @@ local function animate(name, wdef, set, move, take)
 			local home = p.g - V3(0, 0, lunge)
 			if isFront then
 				local d = (land - p.g).Magnitude
-				local off = math.max(windAt - 2, su * 0.45)
-				steps = { { off, hitAt - 0.6, land, d > 0.12 and clampn(0.16 + d * 0.12, 0, 0.6) or 0 },
+				local off = leap > 0.1 and off_ or math.max(windAt - 2, su * 0.45)
+				steps = { { off, leap > 0.1 and on_ or hitAt - 0.6, land, d > 0.12 and clampn(0.16 + d * 0.12, 0, 0.6) or 0 },
 					{ su + ac + re * 0.5, su + ac + re * 0.84, home, (home - land).Magnitude > 0.12 and 0.2 or 0 } }
 			else
 				-- the back foot stays, is pulled when the body has gone too far, and is drawn up after
 				steps = { { su + ac + re * 0.2, su + ac + re * 0.56, home, clampn(0.1 + (home - p.g).Magnitude * 0.12, 0, 0.42) } }
+				if leap > 0.1 then table.insert(steps, 1, { off_, on_, land, 0.1 }) end
 			end
 			for i = 0, N do
 				local f = i * step
@@ -314,6 +329,14 @@ local function animate(name, wdef, set, move, take)
 				end
 				if up > 0 and toe == 0 then toe = up * 38 * (isFront and (f < hitAt and 0.4 or 1) or 1) end
 				local target = V3(hip.X + flat.X, GROUND + up, hip.Z + flat.Z)
+				if aloft[i] > 0 then -- off the ground the legs take their own shape
+					local w = aloft[i]
+					local a = AIRLEGS[leap > 0.1 and f < on_ and ma.legs or "tuck"][isFront and 1 or 2]
+					local mul = f < on_ and 1 or 0.4
+					local p = ankleOf({ R = pose.R, yaw = pose.yaw, drop = drop[i], [s .. "H"] = { a[1] * mul, 0, 0 }, [s .. "K"] = { a[2] * mul, 0, 0 } }, s .. "A")
+					target = target:Lerp(V3(p.X, math.max(p.Y, GROUND), p.Z), w)
+					toe += (26 - toe) * w
+				end
 				if kick == s then
 					for _, j in ipairs({ "H", "K", "A" }) do local tr = legTr[s .. j] pose[s .. j] = { tr[1](f), tr[2](f), tr[3](f) } end
 				else
@@ -486,12 +509,13 @@ local function animate(name, wdef, set, move, take)
 	-- keep the point out of the floor
 	if armed and not air and move.src ~= "Butt" then
 		local floorY = -K.FloorDepth + K.FloorClear + 0.05
-		-- each dip on its own, so a low sweep and a later flourish do not pull on each other
+		-- a low blow and a later low pose are eased apart, so they do not pull on each other
+		for pass = 1, 2 do
 		local dips = {}
 		for i = 0, N do
 			if (blade(i).tip + world(i)).Y < floorY then
 				local last = dips[#dips]
-				if last and i - last[2] <= 14 then last[2] = i else table.insert(dips, { i, i }) end
+				if last and (pass == 2 or i - last[2] <= 14) then last[2] = i else table.insert(dips, { i, i }) end
 			end
 		end
 		for _, d in ipairs(dips) do
@@ -499,6 +523,7 @@ local function animate(name, wdef, set, move, take)
 				local y = (blade(i).tip + world(i)).Y
 				return { math.log(1 + math.exp(math.min(12 * (floorY + 0.06 - y), 60))) / 6 }
 			end, 6)
+		end
 		end
 	end
 	-- the edge leads the cut
@@ -582,7 +607,7 @@ local function animate(name, wdef, set, move, take)
 		for key, v in pairs(p) do c[key] = { v[1], v[2], v[3] } end
 		table.insert(hit.pose, c)
 	end
-	return { hit = hit, free = free, F = F, step = step, knots = knots, drop = drop, rollAt = rollAt, yawAt = yawAt, old = old, len = len, move = move, su = su, ac = ac, re = re }
+	return { hit = hit, F = F, step = step, knots = knots, drop = drop, rollAt = rollAt, yawAt = yawAt, old = old, len = len, move = move, su = su, ac = ac, re = re }
 end
 
 -- writing -------------------------------------------------------------------------
@@ -641,23 +666,28 @@ local function entryText(nm, wdef, set, move, take)
 	end
 	local hr, hy = {}, {}
 	for q in ipairs(a.hit.knots) do hr[q], hy[q] = a.hit.roll[q] * 10, a.hit.yaw[q] * 5 end
-	table.insert(line, string.format("} }, hit = { roll = %s, yaw = %s, pose = { %s", channel(hr, 0.4), channel(hy, 0.4), table.concat(hl, ", ")))
-	local free = ""
-	if a.free then
-		local l = {}
-		for _, w in ipairs(a.free) do table.insert(l, string.format("{%d,%d}", round(w[1]), round(w[2]))) end
-		free = " free = {" .. table.concat(l, ",") .. "},"
+	if MASTER then hl = nil end -- the hit path is the beginner's
+	if hl then table.insert(line, string.format("} }, hit = { roll = %s, yaw = %s, pose = { %s", channel(hr, 0.4), channel(hy, 0.4), table.concat(hl, ", "))) end
+	if MASTER then
+		return string.format("\t%s = { sig = %q, knots = {%s}, roll = %s, yaw = %s, drop = %s,\n\t\tpose = { %s } },\n",
+			move.id, CLIPS.signature(move, set.Guard, wdef), table.concat(kn, ","), channel(ro), channel(ya), channel(dr), table.concat(line, ", "))
 	end
-	return string.format("\t%s = { sig = %q,%s knots = {%s}, roll = %s, yaw = %s, drop = %s,\n\t\tpose = { %s } } },\n",
-		move.id, CLIPS.signature(move, set.Guard, wdef), free, table.concat(kn, ","), channel(ro), channel(ya), channel(dr), (string.gsub(table.concat(line, ", "), ", } }, hit", " }, hit")))
+	return string.format("\t%s = { sig = %q, knots = {%s}, roll = %s, yaw = %s, drop = %s,\n\t\tpose = { %s } } },\n",
+		move.id, CLIPS.signature(move, set.Guard, wdef), table.concat(kn, ","), channel(ro), channel(ya), channel(dr), (string.gsub(table.concat(line, ", "), ", } }, hit", " }, hit")))
 end
 
 local TAKES = {}
-for _, push in ipairs({ 0.35, 0.15 }) do for _, arc in ipairs({ true, false }) do
+for _, arc in ipairs({ true, false }) do
 	for _, shift in ipairs({ 0, 0.6, 1.2, 2 }) do
-		for _, lead in ipairs({ 1, 0.5 }) do if push > 0.2 or shift % 1.2 == 0 then table.insert(TAKES, { arc = arc, shift = shift, lead = lead, push = push }) end end
+		for _, lead in ipairs({ 1, 0.5 }) do table.insert(TAKES, { arc = arc, shift = shift, lead = lead }) end
 	end
-end end
+end
+if MASTER then
+	TAKES = {}
+	for _, push in ipairs({ 1, 0.6 }) do for _, arc in ipairs({ true, false }) do for _, shift in ipairs({ 0, 1.2 }) do for _, lead in ipairs({ 1, 0.5 }) do
+		table.insert(TAKES, { arc = arc, shift = shift, lead = lead, push = push })
+	end end end end
+end
 local function spots(list) local t = {} for _, s in ipairs(list) do local i, f = string.match(s, "(%d+):(.+)") t[i] = tonumber(f) end return t end
 -- lower is better: the picture must agree with the hit first, then be clean, then be full
 local function cost(r, ref, take)
@@ -669,7 +699,7 @@ local function cost(r, ref, take)
 	return math.max(0, math.abs(dt) - 0.3) * 6 + (n > 0 and (1 - both / n) * 12 + math.max(0, both1 / n - 1.1) * 8 or 0)
 		+ math.max(0, r.edge - 8) * 0.25 + math.max(0, r.thrust - 6) * 0.3 + math.max(0, r.through - ref.through * 0.5) * 0.9
 		+ math.max(0, r.dip - 0.08) * 7 + math.max(0, r.pop - 35) * 0.1 + r.skate * 0.15
-		+ (take.lead < 1 and 0.8 or 0) + (take.arc and 0 or 0.4) + (0.35 - take.push) * 3
+		+ (take.lead < 1 and 0.8 or 0) + (take.arc and 0 or 0.4) + (MASTER and (1 - take.push) * 2.5 or 0)
 end
 
 local byName = {}
@@ -683,6 +713,7 @@ for _, id in ipairs(MOVESETS.Order) do
 		local wdef, set = WEAPONS[nm], MOVESETS.Sets[id]
 		local out = {}
 		for _, move in ipairs(MOVESETS.moves(set)) do
+			if ARGS[2] == "adept" and (move.kind == "light" or move.kind == "air") then continue end
 			local ref = scoreMove(KIN, CLIPS, nm, wdef, move, CLIPS.bake(move, set.Guard, wdef))
 			local best, text
 			for _, take in ipairs(TAKES) do

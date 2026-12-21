@@ -8,7 +8,7 @@ for _, n in ipairs(WEAPONS.All) do table.insert(names, n) end
 local function each(nm, set)
 	local wdef = WEAPONS[nm]
 	for _, move in ipairs(MOVESETS.moves(set)) do
-		local r = scoreMove(KIN, CLIPS, nm, wdef, move, MOVESETS.clip(nm, wdef, set, move))
+		local r = scoreMove(KIN, CLIPS, nm, wdef, move, MOVESETS.clip(nm, wdef, set, move, tonumber(ARGS[2] or "1")))
 		print(table.concat({ nm, r.move, r.kind, r.type, r.cover, string.format("%.1f\t%.1f\t%.2f\t%.0f\t%s\t%d\t%.2f\t%.2f\t%.2f",
 			r.edge, r.thrust, r.reach, r.pop, r.popAt, r.through, r.dip, r.skate, r.float), table.concat(r.hits, ","), table.concat(r.look, ",") }, "\t"))
 	end

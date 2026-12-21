@@ -32,6 +32,10 @@ C.Sheets = { Enabled = true }
 -- baked from its key poses when it is first used, as before.
 C.Bank = { Enabled = true }
 
+-- How a weapon's level changes the look of its attacks (never frames or hits).
+-- From: the level at which beginner, adept and master start. Bank: ending of their ClipBank modules.
+C.Mastery = { From = { 1, 30, 65 }, Bank = { "", "Adept", "Master" } } -- (proposed)
+
 C.Keying = {
 	AimMax = 30, -- degrees the body may turn in behind a blow to bring it onto the centre line (proposed)
 	AimMin = 3,

@@ -55,7 +55,7 @@ do
 	function Body:play(clip, move, blend) self:fade(blend or K.BlendIn) self.clip, self.move, self.t0, self.lastMove = clip, move, self.t, 0 end
 	function Body:attack(slot, i)
 		local m = MOVESETS.move(self.set, slot, i)
-		self:play(MOVESETS.clip(self.wname, self.wdef, self.set, m), m)
+		self:play(MOVESETS.clip(self.wname, self.wdef, self.set, m, self.grade), m)
 	end
 	function Body:react(name, sec) self:play(REACT.clip(name, sec, (self.set and self.set.Guard) or {}), nil, 4) end
 	function Body:stancePose()
@@ -151,7 +151,7 @@ do
 		self.weights = weights
 		end
 		local weights = self.weights
-		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.full or CLIPS.leftFree and CLIPS.leftFree(self.clip, (self.t - self.t0) * FPS * self.rate))) and (weights.full or 0) < 0.5
+		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.full)) and (weights.full or 0) < 0.5
 		self.ikW += ((wantIK and 1 or 0) - self.ikW) * (1 - math.exp(-14 * dt))
 		self:solve()
 		if self.ikW > 0.02 and w and w.LeftHand then
