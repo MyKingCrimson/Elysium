@@ -1,5 +1,5 @@
 <body><script type="module">
 import {drawAll,S} from './faces2.js';
-window.make=(jobs)=>jobs.map(([id,f,p,dye,pupil])=>{const k=document.createElement('canvas');k.width=k.height=S;drawAll(k.getContext('2d'),f,p,dye,pupil);return [id,k.toDataURL('image/png')]});
+window.make=(jobs)=>jobs.map(([id,f,p,dye,pupil,tone])=>{const k=document.createElement('canvas');k.width=k.height=S;drawAll(k.getContext('2d'),f,p,dye,pupil,tone);return [id,k.toDataURL('image/png')]});
 document.body.dataset.done=1;
 </script></body>
