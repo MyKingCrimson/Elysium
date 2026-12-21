@@ -139,7 +139,7 @@ const SEAF=`uniform float night,pass;varying vec2 vu;varying vec4 vp;
   return d+(n(q*2.2+sd*9.)-.5)*.22+(n(q*5.+sd*3.)-.5)*.03;}
  void main(){float kind=vp.x,sd=vp.y,fade=vp.z,nfg=vp.w;vec2 q=vu*2.-1.;
   vec3 tide=mix(vec3(.24,.54,.68),vec3(.13,.30,.42),night),deep=mix(vec3(.10,.28,.42),vec3(.05,.13,.22),night),foamc=mix(vec3(.94,.97,.96),vec3(.70,.76,.82),night);
-  float lace=smoothstep(.36,.58,n(vu*4.+sd*5.)*.65+n(vu*10.+sd)*.35);
+  float lace=smoothstep(.25,.65,n(vu*3.+sd*5.)*.7+n(vu*7.+sd)*.3);
   if(kind<.5||kind>.5&&kind<1.5){ // 0 card, 1 crown (fingers up from the ground)
    float d=kind<.5?wave(q,sd,nfg,-.1,.85):wave(vec2(q.x,q.y),sd,7.,-.75,.75);float inside=smoothstep(.02,-.02,d);if(inside<.01)discard;
    if(pass<.5){vec3 c=mix(deep,tide,smoothstep(-.8,.4,q.y));float al=.62*inside*fade;gl_FragColor=vec4(c*al,al);}
@@ -161,18 +161,18 @@ function seaDrop(p,v,big){if(nK('drop')>=15)return;const sz=[.12,.22,.35][big==n
 // In Roblox: 3 modelled wave-crescent MeshParts (rising, curling, falling) swapped and scaled along the arc.
 const cols=[];const NS=6;const toFoe=foe.position.clone().sub(hero.position).setY(0).normalize();
 function seaEmit(t,hand,tip,ph,pt,vel){if(!SEA||!ph||t<TW||t>TS+.01)return;const dist=tip.distanceTo(pt);seaArc+=dist;
- if(seaArc>2.2&&(Math.floor(t*240)%2==0||t>TS-.04)){const base=hand.clone().lerp(tip,.92);const out=tip.clone().sub(hero.position).setY(0);const F=toFoe.clone(); /* curl toward the target, the same for every viewer */
+ if(seaArc>2.2){const base=hand.clone().lerp(tip,.92);const out=tip.clone().sub(hero.position).setY(0);const F=toFoe.clone(); /* curl toward the target, the same for every viewer */
   const rad=tip.clone().sub(hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize(); /* rise partly out of the swing plane (fixed side) so it has a face from behind too */cols.push({t0:t,b:base,F,U,s:seaArc,landed:0,sd:R(),pts:[]})}
  if(!seaCaught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){seaCaught=1;
    for(let j=0;j<4;j++)seaDrop(new T.Vector3(foe.position.x-.6,2.1+R()*1.4,foe.position.z+(R()-.5)*1.2),new T.Vector3(-3-R()*4,1+R()*3,(R()-.5)*6));break}}}}
 // section of one column at age a: base thrown slightly forward, sheet grows, lip curls over (curl runs along the cut because columns are born in order)
-function section(c,a){const L=3.2*Math.min(1,a/.09)*(.9+.12*c.sd)+ (.55*Math.sin(c.s*.78+1.3)+.25*Math.sin(c.s*1.9+.4))*Math.min(1,a/.09),cu=3.3*smooth(.03,.15,a),fall=a>.14?.5*G*2.5*(a-.14)*(a-.14):0;
+function section(c,a){const L=3.2*Math.min(1,a/.09)*(.9+.12*c.sd)+ (.55*Math.sin(c.s*.78+1.3)+.25*Math.sin(c.s*1.9+.4))*Math.min(1,a/.09),cu=3.3*smooth(.03,.15,a),fall=a>.14?.5*G*6*(a-.14)*(a-.14):0;
  const b=c.b.clone().addScaledVector(c.F,1.8*a+1.2*Math.max(0,a-.1));b.y+=Math.min(a,.14)*1.0-fall;const up=c.U;const P=[];let p=b.clone();P.push(p.clone());
  for(let j=1;j<NS;j++){const u=(j-.5)/(NS-1);const th=cu*Math.pow(Math.max(0,(u-.25)/.75),1.3);const d=up.clone().multiplyScalar(Math.cos(th)).addScaledVector(c.F,Math.sin(th)*1.1);p.addScaledVector(d,L/(NS-1));P.push(p.clone())}
  return P}
 function smooth(e0,e1,x){const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)}
 function seaStep(){const add=[];const t=simT;
- for(const c of cols){const a=t-c.t0;if(a>.5)continue;c.pts=section(c,a);
+ for(const c of cols){const a=t-c.t0;if(a>.55)continue;c.pts=section(c,a);
   if(!c.fl&&a>.14&&R()<.35){c.fl=1;const lip=c.pts[NS-1];seaDrop(lip,c.F.clone().multiplyScalar(3+R()*2).add(new T.Vector3((R()-.5)*2,1+R()*1.5,(R()-.5)*2)))}
   if(!c.landed&&a>.1&&c.pts.some(q=>q.y<=.05)){c.landed=1;const g=c.pts[NS-1].clone().setY(0);
    if(nK('crown')<4&&!water.concat(add).some(o=>o.k=='crown'&&o.p.distanceTo(g)<1.3)){add.push({k:'crown',p:g,v:new T.Vector3(),age:0,life:.34,w:2.4,sd:R()});seaDrop(g.clone().setY(.4),new T.Vector3((R()-.5)*4,3+R()*2.5,(R()-.5)*4))}
@@ -203,14 +203,15 @@ const waveMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.Dou
    // foam: wide uneven lip band + 5-7 long torn tongues spilling down the front along the flow
    float lace=smoothstep(.32,.6,n(vec2(s*1.8,u*4.))*.6+n(vec2(s*4.5,u*9.))*.4);
    float wid=.12+.22*n(vec2(s*.35,7.));float band=smoothstep(.93-wid-.25*br,.93-wid*.5-.2*br,u);
-   float tx=abs(fract(s*.38+.4*n(vec2(s*.3,u*1.5)))-.5);float tongue=(1.-smoothstep(.04,.09+.05*u,tx))*smoothstep(.25,.6,u)*(1.-band);
+   float tq=s*.38-(1.-u)*(.9+.5*(1.-u))+.5*n(vec2(s*.3,u*1.2));float tid=floor(tq);float tx=abs(fract(tq)-.5);float tlen=.15+.45*h(vec2(tid,9.));float spl=smoothstep(.45,.6,n(vec2(s*3.,u*6.)))*(1.-smoothstep(tlen,tlen+.25,u));
+   float tongue=(1.-smoothstep(.03,.07+.06*u,tx))*smoothstep(.85-tlen*1.4,.85-tlen*1.2,u)*(1.-band)*(1.-spl*.8)*step(.25,h(vec2(tid,4.)));
    float ftip=fing*br*smoothstep(tipU-.12,tipU,u);
    float foam=clamp(band*lace*1.2+tongue*lace*.9+ftip,0.,1.);
-   float fade=1.-smoothstep(.26,.4,a);
+   float fade=1.-smoothstep(.42,.5,a);
    float bodyA=mix(.5,.85,hol);float al=clamp(bodyA*body+foam*.4,0.,1.)*fade;vec3 col=mix(c,foamc,foam);gl_FragColor=vec4(col*al,al);}`});
 const waveGeo=new T.BufferGeometry();const waveM=new T.Mesh(waveGeo,waveMat);waveM.frustumCulled=false;waveM.renderOrder=2.4;if(SEA)sc.add(waveM);
 function seaBuild(){if(!SEA)return;
- {const t=simT;const live=cols.filter(c=>t-c.t0<.45&&c.pts.length);const pos=[],ws=[],id=[];const s0=live.length?live[0].s:0,s1=cols.length?cols[cols.length-1].s:0;const fin=simT>TS+.01;
+ {const t=simT;const live=cols.filter(c=>t-c.t0<.5&&c.pts.length);const pos=[],ws=[],id=[];const s0=live.length?live[0].s:0,s1=cols.length?cols[cols.length-1].s:0;const fin=simT>TS+.01;
   live.forEach((c,i)=>{const a=t-c.t0;const e=Math.min(c.s-cols[0].s,fin?s1-c.s:9);c.pts.forEach((p,j)=>{pos.push(p.x,p.y,p.z);ws.push(c.s,j/(NS-1),a,e)});if(i){const b0=(i-1)*NS,b1=i*NS;for(let j=0;j<NS-1;j++)id.push(b0+j,b1+j,b0+j+1,b0+j+1,b1+j,b1+j+1)}});
   waveGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));waveGeo.setAttribute('ws',new T.Float32BufferAttribute(ws,4));waveGeo.setIndex(id)}const pos=[],uv=[],pr=[],id=[];const cp=cam.position;
  for(const o of water){const k0=pos.length/3;let A,B,c=o.p.clone();const g=o.age/o.life;let kind=0,fade=1;
