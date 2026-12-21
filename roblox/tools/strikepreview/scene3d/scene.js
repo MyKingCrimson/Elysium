@@ -265,31 +265,48 @@ function holyBuild(t){if(!HOLY)return;const rt=t-HC;
 // keep moving along the sweep after the sword stops (overshoot), are joined by soft springs (stretch thin / bunch thick), fall under gravity
 // from +0.12 s (thin parts fall faster), pour along the ground; a swell runs tail->head; the tail empties first.
 // Roblox: Beams between ~8 moving attachments with scrolling textures, springs on the client for nearby strikes only.
-const fnodes=[];const FC=TW+.075;let fArc=0;
+const FC=TW+.075;let fArc=0;
+// three strips (body 60% + two thin ones) born 0.02-0.04 s apart with different drag, so they separate, cross and rejoin
+const STRIPS=[{share:.6,delay:0,drag:6,off:0,nodes:[]},{share:.25,delay:.02,drag:8,off:.35,nodes:[]},{share:.2,delay:.04,drag:11,off:-.3,nodes:[]}];
+const fnodes=STRIPS[0].nodes;
 const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
  vertexShader:`attribute vec2 fv;varying vec2 vf;void main(){vf=fv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 vf;void main(){float u=vf.x;vec3 c=mix(vec3(.62),vec3(.30),smoothstep(.3,.85,u));c=gl_FrontFacing?c:c*.85;float al=.85*smoothstep(0.,.12,u)*(1.-smoothstep(.9,1.,u));gl_FragColor=vec4(c*al,al);}`});
+ fragmentShader:`varying vec2 vf;void main(){float u=vf.x,e=vf.y;vec3 c=mix(vec3(.66),vec3(.34),smoothstep(.3,.85,u));c=gl_FrontFacing?c:c*.85;
+  float al=.85*smoothstep(0.,.14,u)*(1.-smoothstep(.86,1.,u))*e;gl_FragColor=vec4(c*al,al);}`});
 const flowGeo=new T.BufferGeometry();const flowM=new T.Mesh(flowGeo,flowMat);flowM.frustumCulled=false;flowM.renderOrder=2.4;if(FLOW)sc.add(flowM);
 function tipAt(t){let best=hist[0];for(const h of hist)if(Math.abs(h.t-t)<Math.abs(best.t-t))best=h;return best}
-function flowEmit(t,hand,tip,pt){if(!FLOW||!pt||t<TW||t>TS+.05)return;fArc+=tip.distanceTo(pt);if(fArc<1.5||t-.05<TW+.01)return;
- const h0=tipAt(t-.05),h1=tipAt(t-.05-DT*4);const p=h0.hand.clone().lerp(h0.tip,.92);const p1=h1.hand.clone().lerp(h1.tip,.92);const dt=Math.max(1e-4,h0.t-h1.t);const v=p.clone().sub(p1).divideScalar(dt).multiplyScalar(.38+.07*R());
- const rad=h0.tip.clone().sub(h0.hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize();
- const last=fnodes[fnodes.length-1];fnodes.push({p,v,U,bt:t,s:fArc,rest:last?Math.max(.05,last.p.distanceTo(p)):.2})}
-function flowStep(t){if(!FLOW)return;const N=fnodes.length;if(!N)return;const k=60,c=4;const f=fnodes.map(()=>new T.Vector3());
- for(let i=0;i<N-1;i++){const a=fnodes[i],b=fnodes[i+1];const d=b.p.clone().sub(a.p);const L=d.length()||1e-4;d.divideScalar(L);const rv=b.v.clone().sub(a.v).dot(d);if(L>b.rest*1.15)b.rest=L/1.15; /* water stretches and stays stretched: no elastic recoil */const F=d.multiplyScalar(k*(L-b.rest)+c*rv);f[i].add(F);f[i+1].sub(F)}
- for(let i=0;i<N;i++){const o=fnodes[i];if(o.dead)continue;const L0=i>0?fnodes[i].p.distanceTo(fnodes[i-1].p)/fnodes[i].rest:1;const thin=Math.min(3,Math.max(1,L0));
-  const g=t>FC+.12?35*(.7+.3*thin):0;o.v.addScaledVector(f[i],DT);o.v.y-=g*DT;o.v.x*=1-8*DT;o.v.z*=1-8*DT;o.v.y*=1-(o.v.y>0?8:1.5)*DT;o.p.addScaledVector(o.v,DT);
-  if(o.p.y<.08){o.p.y=.08;if(o.v.y<0)o.v.y*=-.05;o.v.x*=1-2.5*DT;o.v.z*=1-2.5*DT;o.ground=1}}}
+const fwd=new T.Vector3(1,0,.18).normalize(); // forward past the target's feet, slightly outward
+function flowEmit(t,hand,tip,pt){if(!FLOW||!pt||t<TW)return;fArc+=tip.distanceTo(pt);if(fArc<1.5)return;
+ for(const S of STRIPS){const tb=t-.05-S.delay;if(tb<TW+.01||tb>TS)continue;const h0=tipAt(tb),h1=tipAt(tb-DT*4);const p=h0.hand.clone().lerp(h0.tip,.92);const p1=h1.hand.clone().lerp(h1.tip,.92);
+  const v=p.clone().sub(p1).divideScalar(Math.max(1e-4,h0.t-h1.t)).multiplyScalar(.38+.07*R());const rad=h0.tip.clone().sub(h0.hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize();
+  const frac=(tb-TW)/(TS-TW);const high=p.y>5;if(high)v.addScaledVector(fwd,9);
+  const last=S.nodes[S.nodes.length-1];S.nodes.push({p,v,U,bt:t,s:fArc,frac,high,low:frac>.62,rest:last?Math.max(.05,last.p.distanceTo(p)):.2})}}
+function flowStep(t){if(!FLOW)return;for(const S of STRIPS){const nodes=S.nodes;const N=nodes.length;if(!N)continue;const k=60,c=4;const f=nodes.map(()=>new T.Vector3());
+ for(let i=0;i<N-1;i++){const a=nodes[i],b=nodes[i+1];const d=b.p.clone().sub(a.p);const L=d.length()||1e-4;d.divideScalar(L);if(L>b.rest*1.15)b.rest=L/1.15;const rv=b.v.clone().sub(a.v).dot(d);const F=d.multiplyScalar(k*(L-b.rest)+c*rv);f[i].add(F);f[i+1].sub(F)}
+ for(let i=0;i<N;i++){const o=nodes[i];const age=t-o.bt;const L0=i>0?o.p.distanceTo(nodes[i-1].p)/o.rest:1;const thin=Math.min(3,Math.max(1,L0));
+  // the lowest third of the cut turns forward over 0.1 s, keeping at most 20% of the backward follow-through
+  if((o.low||o.p.y<2.5)&&age<.14){const sp=o.v.length();const want=fwd.clone().multiplyScalar(sp*.95).addScaledVector(o.v,.2);want.y=Math.min(want.y,o.v.y);o.v.lerp(want,Math.min(1,DT/.1*1.8))}
+  const g=(o.high||t>FC+.12)?35*(.7+.3*thin):0;o.v.addScaledVector(f[i],DT);o.v.y-=g*DT;
+  const dr=o.ground?S.drag*.6:S.drag;o.v.x*=1-dr*DT;o.v.z*=1-dr*DT;o.v.y*=1-(o.v.y>0?8:1.2)*DT;
+  // falling water turns into a run-out in one curve (radius >= 1.5 studs) instead of folding where it lands
+  if(o.p.y<1.6&&o.v.y<0){const sp=o.v.length();const hz=o.v.clone().setY(0);let hd=hz.length()>.3?hz.normalize():fwd.clone();hd.lerp(fwd,.8).normalize();const vy=-sp*Math.min(1,Math.max(0,o.p.y/1.6));const hs=Math.sqrt(Math.max(0,sp*sp-vy*vy));const tv=hd.multiplyScalar(hs);tv.y=vy;o.v.lerp(tv,Math.min(1,DT*14))}
+  o.p.addScaledVector(o.v,DT);if(o.p.y<.1){o.p.y=.1;if(o.v.y<0)o.v.y=0;o.ground=1}}}}
 function cr(a,b,c,d,t){const t2=t*t,t3=t2*t;return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(t)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d).multiplyScalar(t2)).add(d.clone().sub(a).add(b.clone().multiplyScalar(3)).sub(c.clone().multiplyScalar(3)).multiplyScalar(t3)).multiplyScalar(.5)}
-function flowBuild(t){if(!FLOW)return;const N=fnodes.length;const pos=[],fv=[],id=[];
- if(N>3){const s0=fnodes[0].s,s1=fnodes[N-1].s;const wpos=s0+13*(t-TW),wpos2=wpos-3.2;
-  const W=fnodes.map((o,i)=>{const L=((i>0?o.p.distanceTo(fnodes[i-1].p):0)+(i<N-1?fnodes[i+1].p.distanceTo(o.p):0))/((i>0?o.rest:0)+(i<N-1?fnodes[i+1].rest:0)||1);
-   const bunch=Math.min(1.8,Math.max(.3,1/Math.max(.2,L)));const sw=1+.45*Math.exp(-Math.pow((o.s-wpos)/.9,2))+.3*Math.exp(-Math.pow((o.s-wpos2)/.9,2));
-   const D=FC+.14+.45*Math.pow(i/(N-1),.8);const tail=1-smooth(D-.1,D,t);const grow=Math.min(1,(t-o.bt)/.06);return 2.1*Math.max(.45,bunch)*sw*tail*grow});
-  const S=3;let row=0;
-  for(let i=0;i<N-1;i++)for(let j=0;j<S;j++){if(i==N-2&&j>0&&false)break;const u=j/S;const P=[fnodes[Math.max(0,i-1)],fnodes[i],fnodes[i+1],fnodes[Math.min(N-1,i+2)]];
-   const p=cr(P[0].p,P[1].p,P[2].p,P[3].p,u);const w=W[i]*(1-u)+W[i+1]*u;const Uv=P[1].U.clone().lerp(P[2].U,u).normalize();if(P[1].ground)Uv.lerp(new T.Vector3(0,1,0),.4).normalize();
-   const a=p.clone().addScaledVector(Uv,-w*.2),b=p.clone().addScaledVector(Uv,w*.8);a.y=Math.max(.03,a.y);pos.push(a.x,a.y,a.z,b.x,b.y,b.z);fv.push(0,0,1,0);if(row){const k0=(row-1)*2;id.push(k0,k0+1,k0+2,k0+1,k0+3,k0+2)}row++}}
+function flowBuild(t){if(!FLOW)return;const pos=[],fv=[],id=[];let base=0;
+ for(const S of STRIPS){const nodes=S.nodes;const N=nodes.length;if(N<4)continue;const wpos=nodes[0].s+13*(t-TW),wpos2=wpos-3.4;
+  const info=nodes.map((o,i)=>{const L=((i>0?o.p.distanceTo(nodes[i-1].p):0)+(i<N-1?nodes[i+1].p.distanceTo(o.p):0))/((i>0?o.rest:0)+(i<N-1?nodes[i+1].rest:0)||1);
+   const bunch=Math.min(1.8,Math.max(.4,1/Math.max(.2,L)));const sw=Math.exp(-Math.pow((o.s-wpos)/1.1,2))+.7*Math.exp(-Math.pow((o.s-wpos2)/1.1,2));
+   const D=FC+.14+.66*Math.pow(i/(N-1),.7);const tail=1-smooth(D-.12,D,t);const grow=Math.min(1,(t-o.bt)/.06);
+   const gr=1-smooth(.25,1.4,o.p.y);const head=i/(N-1);const tongue=1+gr*(1.2+1.4*smooth(.6,1,head))*Math.sin(Math.min(1,(1-head)*8)*Math.PI/2+.0001); // ground: widen 2-3x, widest at the rounded head
+   return {w:2.3*S.share/.6*bunch*(1+.6*sw)*tail*grow*tongue*(head>.97?.6:1),sw,gr}});
+  const SUB=3;let row=0;
+  for(let i=0;i<N-1;i++)for(let j=0;j<SUB;j++){const u=j/SUB;const P=[nodes[Math.max(0,i-1)],nodes[i],nodes[i+1],nodes[Math.min(N-1,i+2)]];
+   const p=cr(P[0].p,P[1].p,P[2].p,P[3].p,u);const w=info[i].w*(1-u)+info[i+1].w*u;const sw=info[i].sw*(1-u)+info[i+1].sw*u;const gr=info[i].gr*(1-u)+info[i+1].gr*u;
+   const tg=P[2].p.clone().sub(P[1].p).normalize();let Uv=P[1].U.clone().lerp(P[2].U,u).normalize();const flat=tg.clone().cross(new T.Vector3(0,1,0)).normalize();if(flat.dot(Uv)<0)flat.negate();Uv.lerp(flat,gr).normalize();
+   const ctr=p.clone().addScaledVector(Uv,S.off*1.2+sw*.5);const lo=-(.2+.3*gr),hi=.8-.3*gr; // on the ground it is centred and flat (under 0.4 stud high)
+   const a=ctr.clone().addScaledVector(Uv,w*lo),b=ctr.clone().addScaledVector(Uv,w*hi);a.y=Math.max(.04,a.y);b.y=Math.max(.04,b.y);if(gr>.5){a.y=Math.min(a.y,.4);b.y=Math.min(b.y,.4)}
+   const e=Math.min(1,(i+u)/2);pos.push(a.x,a.y,a.z,b.x,b.y,b.z);fv.push(0,e,1,e);if(row){const k0=base+(row-1)*2;id.push(k0,k0+1,k0+2,k0+1,k0+3,k0+2)}row++}
+  base+=row*2}
  flowGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));flowGeo.setAttribute('fv',new T.Float32BufferAttribute(fv,2));flowGeo.setIndex(id)}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
@@ -342,4 +359,4 @@ function build(t){
 if(Q.get('view')=='behind'){cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0)}
 window.END=1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);r.render(sc,cam)};
-window.ready=true;window.stats=()=>({nFl,nSm,nodes:fnodes.length});
+window.ready=true;window.stats=()=>({nFl,nSm,nodes:STRIPS.map(S=>S.nodes.length)});
