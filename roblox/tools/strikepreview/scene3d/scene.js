@@ -85,7 +85,7 @@ const glow=new T.PointLight('#ff7a30',0,14,1.4);sc.add(glow);
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
-let arcD=0,prevTip=null,prevHand=null,prevTipE=null,nFl=0,nSm=0;
+let arcD=0,caught=0,prevTip=null,prevHand=null,prevTipE=null,nFl=0,nSm=0;
 function step(t){
  ARM.quaternion.copy(armQ(t));hero.updateMatrixWorld(true);
  const hand=W(HAND),tip=W(TIPL);hist.push({t,hand,tip});while(hist.length&&t-hist[0].t>.3)hist.shift();
@@ -93,9 +93,11 @@ function step(t){
  if(MODE=='fire'&&t>=TW&&t<=TS+.015&&prevHand){
   const ign=cl((t-TW)/.04);const dist=tip.distanceTo(prevTipE);arcD+=dist;acc+=dist*3.6;accE+=dist*1.0;
   while(acc>=1){acc-=1;const f=R();const h=prevHand.clone().lerp(hand,f),tp=prevTipE.clone().lerp(tip,f);
-   const s=1-Math.pow(R(),1.6)*(.4+.12*R());if(s>.12+.88*ign+.05)continue;const p=h.clone().lerp(tp,Math.min(1.02,s));
+   if(arcD<2)continue;const s=1-Math.pow(R(),1.6)*(.4+.12*R());if(s>.12+.88*ign+.05)continue;const p=h.clone().lerp(tp,Math.min(1.02,s));
    const bv=vel.clone().multiplyScalar((.12+.13*R())*s);bv.y+=2.0+R()*.8;bv.x+=(R()-.5)*.5;bv.z+=(R()-.5)*.5;
    const c=R();const fin=Math.min(1,.35+arcD/2.2);const sz=(c<.25?1.45+R()*.25:c<.6?1.05+R()*.2:.8+R()*.15)*fin;const gq=.5+.5*Math.sin(arcD*.9+1.3)*Math.sin(arcD*.47+2.1);nFl++;emit('flame',p,bv,.22+.3*gq+R()*.04,sz,1.35)}
+  if(!caught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){caught=1;
+     for(let j=0;j<7;j++){const q=new T.Vector3(foe.position.x-.55,p.y+(R()-.5)*1.4,p.z+(R()-.5)*1.2);emit('flame',q,new T.Vector3(-.3,1.6+R(),(R()-.5)*.4),.35+R()*.15,1.0+R()*.4,1.35)}break}}}
   while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
  prevHand=hand.clone();prevTipE=tip.clone();
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
