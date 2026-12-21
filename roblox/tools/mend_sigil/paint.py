@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Paints Mend's wedge-script sheet: white on transparent, dry-brush edges, one stroke per 256 px cell in a 4 x 4
 sheet (1024 px), tinted in Roblox from the Theme (Verdigris while it lives, clay toward Fog as it dies).
-Cells (left to right, top to bottom): Wedge1-6, Hook1-2, Ring1, Crack1-2, Flake1-4, Flash1.
+Cells (left to right, top to bottom): Wedge1-6, Hook1-2, Ring1, Crack1, Burst1, Flake1-4, Flash1.
+v2 (critic): bolder strokes, a release starburst (Burst1, in Crack2's old cell; Crack1 is laid twice, turned).
 Every stroke points right (+x) from the cell centre so code can turn it; layouts live in SpellData.Fx.Sigil.
 
     python3 roblox/tools/mend_sigil/paint.py [outdir]   (default roblox/assets/vfx)
@@ -16,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter
 CELL, GRID, K = 256, 4, 4
 N = CELL * K
 NAMES = ["Wedge1", "Wedge2", "Wedge3", "Wedge4", "Wedge5", "Wedge6", "Hook1", "Hook2",
-         "Ring1", "Crack1", "Crack2", "Flake1", "Flake2", "Flake3", "Flake4", "Flash1"]
+         "Ring1", "Crack1", "Burst1", "Flake1", "Flake2", "Flake3", "Flake4", "Flash1"]
 
 
 def px(x, y):
@@ -93,8 +94,8 @@ def wedge(seed, length, head, tail):
 
 def hook(seed, size):
     """The corner wedge: a chevron opening to the right."""
-    a = wedge(seed, size, size * 0.26, size * 0.1)
-    b = wedge(seed + 1, size, size * 0.26, size * 0.1)
+    a = wedge(seed, size, size * 0.36, size * 0.14)
+    b = wedge(seed + 1, size, size * 0.36, size * 0.14)
     img_a = Image.fromarray((a * 255).astype(np.uint8)).rotate(-28, resample=Image.BICUBIC, center=px(-size / 2, 0))
     img_b = Image.fromarray((b * 255).astype(np.uint8)).rotate(28, resample=Image.BICUBIC, center=px(-size / 2, 0))
     return np.maximum(np.asarray(img_a, np.float32), np.asarray(img_b, np.float32)) / 255
@@ -102,7 +103,7 @@ def hook(seed, size):
 
 def ring(seed):
     pts = [(math.cos(t / 180 * math.pi) * 104, math.sin(t / 180 * math.pi) * 104) for t in range(0, 362, 2)]
-    m = line(pts, 5.5, 0.4)
+    m = line(pts, 8.5, 0.4)
     yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
     ang = np.arctan2(yy - N / 2, xx - N / 2)
     m *= 0.55 + 0.45 * np.clip(np.sin(ang * 3 + 1) * 1.4, 0, 1)  # pressure varies round the circle
@@ -120,8 +121,18 @@ def crack(seed):
             x += math.cos(a) * 15
             y += math.sin(a) * 15
             pts.append((x, y))
-        m = np.maximum(m, line(pts, 3.0, 0.3))
+        m = np.maximum(m, line(pts, 4.5, 0.3))
     return m
+
+
+def burst():
+    """The release: an 8-spike ink starburst, long and short spikes alternating, one hard core (no glow)."""
+    pts = []
+    for i in range(16):
+        a = i / 16 * math.tau
+        r = (112 if i % 4 == 0 else 82) if i % 2 == 0 else 22
+        pts.append((math.cos(a) * r, math.sin(a) * r))
+    return dry_brush(poly(pts, 0.5), 31, 0.25, 0.0)
 
 
 def flake(seed):
@@ -152,9 +163,9 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "vfx")
     os.makedirs(out, exist_ok=True)
     cells = [
-        wedge(11, 140, 30, 12), wedge(12, 100, 28, 11), wedge(13, 180, 26, 10), wedge(14, 70, 30, 12),
-        wedge(15, 130, 38, 15), wedge(16, 56, 22, 9), hook(17, 110), hook(18, 76),
-        ring(19), crack(20), crack(21), flake(22), flake(23), flake(24), flake(25), flash(),
+        wedge(11, 140, 42, 17), wedge(12, 100, 39, 15), wedge(13, 180, 36, 14), wedge(14, 70, 42, 17),
+        wedge(15, 130, 50, 20), wedge(16, 56, 31, 12), hook(17, 110), hook(18, 76),
+        ring(19), crack(20), burst(), flake(22), flake(23), flake(24), flake(25), flash(),
     ]
     sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
     for i, (name, mask) in enumerate(zip(NAMES, cells)):

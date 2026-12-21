@@ -1,0 +1,133 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const P = new URLSearchParams(location.search);
+const LEVEL = Number(P.get('level') || 3), NIGHT = P.get('mode') === 'night';
+const W = 1280, H = 720;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(NIGHT ? 0x1a1d26 : 0x9a958c);
+scene.add(new THREE.HemisphereLight(NIGHT ? 0x5a6a8a : 0xf3ece0, NIGHT ? 0x141210 : 0x4a443c, NIGHT ? 0.9 : 1.6));
+const sun = new THREE.DirectionalLight(NIGHT ? 0x8aa0c8 : 0xffe2c4, NIGHT ? 1.0 : 2.4); sun.position.set(-4, 7, 6); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: NIGHT ? 0x22252b : 0x6b6357 }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const VERD = new THREE.Color('#7FB09A'), FOG = new THREE.Color('#4D463F'), INK = new THREE.Color('#E9E3D9');
+const CLAY = VERD.clone().lerp(FOG, 0.6);
+const L = new THREE.TextureLoader();
+const tex = (f) => { const t = L.load(f); t.colorSpace = THREE.SRGBColorSpace; return t; };
+// body
+const skin = 0xb07c5c, cloth = 0x5a4434;
+const g = new THREE.Group(); scene.add(g); g.rotation.y = 0.0;
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const box = (s, p, c, round) => { const m = new THREE.Mesh(round ? new RoundedBoxGeometry(...s, 4, 0.28) : new THREE.BoxGeometry(...s), lam(c)); m.position.set(...p); g.add(m); return m; };
+box([1.2, 1.2, 1.2], [0, 4.55, 0], skin, true);
+const torso = box([2, 1.4, 1], [0, 3.25, 0], skin);
+box([2, 0.6, 1], [0, 2.25, 0], cloth);
+box([1, 2, 1], [-1.5, 2.95, 0], skin);
+const armPivot = new THREE.Group(); armPivot.position.set(1.5, 3.95, 0); g.add(armPivot);
+const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), lam(skin)); arm.position.set(0, -1, 0); armPivot.add(arm);
+armPivot.rotation.z = 1.3; // raised out to the side, palm out
+box([1, 1.95, 1], [-0.5, 0.98, 0], cloth); box([1, 1.95, 1], [0.5, 0.98, 0], cloth);
+// face
+const fc = document.createElement('canvas'); fc.width = fc.height = 256; const c2 = fc.getContext('2d');
+c2.fillStyle = '#2a1c16'; for (const s of [-1, 1]) { c2.beginPath(); c2.ellipse(128 + s * 48, 108, 11, 9, 0, 0, 7); c2.fill(); c2.fillRect(128 + s * 48 - 22, 80, 44, 5); }
+const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshLambertMaterial({ map: ft, transparent: true })); face.position.set(0, 4.55, 0.601); g.add(face);
+// the wound on the chest: three stage cards crossfading (as SpellFX drawCard does)
+const stages = ['Fresh', 'Closing', 'Healed'].map((s) => {
+  const m = new THREE.MeshLambertMaterial({ map: tex(`../safe/Slash1_${s}.png`), transparent: true, depthWrite: false, color: 0x96807c, opacity: 0 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), m); q.position.set(0.1, 3.35, 0.522); q.rotation.z = 0.45; g.add(q); return m;
+});
+// sigil: Theme-tinted cards from the wedge sheet, laid out as in SpellData.Fx.Sigil.Mend
+const S = (n) => tex(`../sig2/Sigil_${n}.png`);
+const sigil = new THREE.Group(); g.add(sigil);
+const R = 0.95; // sigil radius, studs
+const strokes = [];
+function stroke(name, x, y, rot, size, order) {
+  const m = new THREE.MeshBasicMaterial({ map: S(name), transparent: true, depthWrite: false, color: VERD.clone(), opacity: 0 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(size * R, size * R), m); q.position.set(x * R, y * R, 0); q.rotation.z = rot * Math.PI / 180;
+  sigil.add(q); strokes.push({ q, m, order, x, y, rot, size, name });
+}
+stroke('Ring1', 0, 0, 0, 2.3, 0);
+const outer = ['Wedge2', 'Wedge4', 'Wedge2', 'Wedge4', 'Wedge2', 'Wedge4'];
+outer.forEach((n, i) => { const a = 90 - i * 60; stroke(n, Math.cos(a * Math.PI / 180) * 0.68, Math.sin(a * Math.PI / 180) * 0.66, a + 180, 0.78, 1 + i); });
+stroke('Wedge1', 0.02, 0.08, -90, 1.15, 7);
+stroke('Hook1', -0.3, -0.05, 0, 0.8, 8);
+stroke('Wedge6', 0.3, 0.22, 180, 0.6, 9);
+const cracks = ['Crack1', 'Crack1'].map((n, i) => { const m = new THREE.MeshBasicMaterial({ map: S(n), transparent: true, depthWrite: false, color: FOG.clone().lerp(new THREE.Color(0), 0.4), opacity: 0 }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2.0 * R, 2.0 * R), m); q.rotation.z = 0.4 + i * 2.2; q.position.z = 0.01; sigil.add(q); return m; });
+const flashM = new THREE.MeshBasicMaterial({ map: S('Flash1'), transparent: true, depthWrite: false, color: INK, opacity: 0 });
+const flash = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * R, 2.2 * R), flashM); flash.position.z = 0.02; sigil.add(flash);
+// release starburst: 8 ink spikes, one hard frame, then gone (v2)
+const burstM = new THREE.MeshBasicMaterial({ map: S('Burst1'), transparent: true, depthWrite: false, color: INK, opacity: 0 });
+const burst = new THREE.Mesh(new THREE.PlaneGeometry(1.9 * R, 1.9 * R), burstM); burst.position.z = 0.03; sigil.add(burst);
+// arrival pulse on the wound when the strands land (v2)
+const pulseM = new THREE.MeshBasicMaterial({ map: S('Flash1'), transparent: true, depthWrite: false, color: VERD, opacity: 0 });
+const pulse = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), pulseM); pulse.position.set(0.1, 3.35, 0.56); g.add(pulse);
+// strands: verdigris lines growing from the sigil to the wound
+const strands = [];
+for (let i = 0; i < 5; i++) {
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3((i - 1) * 0.3, 0, 0), new THREE.Vector3(-0.3 + i * 0.2, -0.6, -0.3 - i * 0.2), new THREE.Vector3(0.1 + (i - 1) * 0.15, 3.35, 0.56)]);
+  const geo = new THREE.TubeGeometry(curve, 48, 0.035, 5, false);
+  const m = new THREE.MeshBasicMaterial({ color: VERD, transparent: true, opacity: 0 }); const mesh = new THREE.Mesh(geo, m); strands.push({ mesh, m, geo, curve }); g.add(mesh);
+}
+// flakes (clay chips) spawned at strokes when the sigil dies
+const flakeTex = ['Flake1', 'Flake2', 'Flake3', 'Flake4'].map(S);
+const flakes = [];
+for (let i = 0; i < (LEVEL === 0 ? 0 : [0, 8, 14, 20][LEVEL]); i++) {
+  const m = new THREE.MeshBasicMaterial({ map: flakeTex[i % 4], transparent: true, depthWrite: false, color: CLAY, opacity: 0, side: THREE.DoubleSide });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(0.28 + (i % 3) * 0.08, 0.28 + (i % 3) * 0.08), m); g.add(q);
+  const a = i * 2.39996, d = 0.25 + (i % 5) * 0.15;
+  flakes.push({ q, m, p0: new THREE.Vector3(Math.cos(a) * d * R, Math.sin(a) * d * R, 0), v: new THREE.Vector3(Math.cos(a) * 0.8, 0.6 + (i % 4) * 0.3, 0.4 + (i % 3) * 0.2), spin: (i % 2 ? 1 : -1) * (3 + i % 4) });
+}
+const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 100); cam.position.set(2.0, 4.0, 11.5); cam.lookAt(1.9, 3.3, 0);
+const hand = new THREE.Vector3();
+const clamp = (v) => Math.min(1, Math.max(0, v)), span = (t, a, b) => clamp((t - a) / (b - a)), easeOut = (u) => 1 - (1 - u) ** 3;
+const DRAW = 0.3, CAST = 0.9;
+window.renderAt = (t) => {
+  // the sigil hangs a little in front of the raised palm, facing out
+  sigil.position.set(4.25, 3.5, 0.35); // just past the raised palm (arm tip near 3.43, 3.42, 0)
+  sigil.rotation.z = -t * 8 * Math.PI / 180; // slow turn while held, never a pulse
+  for (const s of strokes) {
+    const at = s.order / 10 * DRAW, u = easeOut(span(t, at, at + 0.06));
+    const draw = LEVEL === 0 ? (s.name === 'Ring1' || s.order % 2 === 1 ? 1 : 0) : 1; // level 0: ring + three wedges
+    s.m.opacity = u * draw * (1 - span(t, CAST + 0.26, CAST + 0.32));
+    s.q.scale.setScalar(0.6 + 0.4 * u);
+    s.m.color.copy(VERD).lerp(CLAY, span(t, CAST, CAST + 0.1));
+  }
+  cracks.forEach((m, i) => m.opacity = LEVEL === 0 ? 0 : span(t, CAST + 0.06 + 0.04 * i, CAST + 0.1 + 0.04 * i) * (1 - span(t, CAST + 0.26, CAST + 0.32)));
+  burstM.opacity = t >= CAST && t < CAST + 0.06 ? 1 : (1 - span(t, CAST + 0.06, CAST + 0.16)) * (t >= CAST ? 1 : 0); burst.scale.setScalar(0.8 + 0.5 * span(t, CAST, CAST + 0.16)); burst.rotation.z = 0.2;
+  { const a = span(t, CAST + 0.3, CAST + 0.34), b = span(t, CAST + 0.34, CAST + 0.6); pulseM.opacity = a * (1 - b); pulse.scale.setScalar(0.7 + 0.9 * b); }
+  flashM.opacity = (1 - span(t, CAST, CAST + 0.2)) * (t >= CAST ? 1 : 0); flash.scale.setScalar(1 + 0.5 * span(t, CAST, CAST + 0.2));
+  for (const f of flakes) {
+    const ft = t - (CAST + 0.28);
+    if (ft < 0) { f.m.opacity = 0; continue; }
+    const p = f.p0.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), sigil.rotation.z).add(sigil.position);
+    f.q.position.set(p.x + f.v.x * ft, p.y + f.v.y * ft - 6 * ft * ft, p.z + f.v.z * ft);
+    f.q.rotation.set(ft * f.spin, ft * f.spin * 0.7, ft * 2);
+    f.m.opacity = 1 - span(ft, 0.5, 0.9);
+  }
+  for (const s of strands) {
+    const u = LEVEL === 0 ? 0 : easeOut(span(t, CAST, CAST + 0.3));
+    // curve ends at the wound in body space: shift the last point relative to the sigil
+    s.geo.setDrawRange(0, Math.floor(s.geo.index.count * u));
+    s.m.opacity = u > 0 ? 0.9 * (1 - span(t, CAST + 0.5, CAST + 0.9)) : 0;
+  }
+  // the wound: fresh until the strands arrive, then closes and leaves a faint mark (Lythania keeps the change)
+  const toC = span(t, CAST + 0.25, CAST + 0.35), toH = span(t, CAST + 1.1, CAST + 1.2);
+  stages[0].opacity = 1 - toC; stages[1].opacity = toC * (1 - toH); stages[2].opacity = toH;
+  r.render(scene, cam);
+};
+// strands are built in sigil-relative space once the sigil sits at the hand
+window.renderAt(0);
+for (const s of strands) {
+  const i = strands.indexOf(s) / 2, a = sigil.position.clone().add(new THREE.Vector3((i - 1) * 0.3, (i - 1) * 0.25, 0));
+  const end = new THREE.Vector3(0.1 + (i - 1) * 0.15, 3.35 + (i - 1) * 0.08, 0.56);
+  const mid = a.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.55 + (i - 1) * 0.3, 1.1));
+  const curve = new THREE.CatmullRomCurve3([a, mid, end]);
+  s.geo.dispose(); s.geo = new THREE.TubeGeometry(curve, 48, 0.022, 5, false); s.mesh.geometry = s.geo;
+}
+setTimeout(() => { document.title = 'ready'; }, 800);
+</script></body></html>
