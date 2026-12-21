@@ -14,7 +14,7 @@
 --     exactly at 06:00 and 18:00 game time, whatever the latitude does.
 --   * Red giant: the real Roblox sun (light and shadows). Its disc is drawn
 --     large in screen space on the sun's direction, as a living star painted
---     by SkyPainter (swirling face, soft shafts, small flares, a ring of light):
+--     by SkyPainter (boiling face, a crown of fire, soft shafts):
 --     paper-warm when high; below ~8 degrees the lower limb runs into wine and
 --     a flat haze band lies along the horizon. Its light is warm and low in
 --     saturation. Without EditableImage, plain round discs are drawn instead.
@@ -24,7 +24,7 @@
 --     the same time after it, on a slightly tilted orbit. While it is up alone
 --     the world takes a cool blue tint ("blue hour").
 --   * Moon: larger than normal, four phases (crescent, half, gibbous, full),
---     painted by SkyPainter (soft seas, lit crater rims, faint rays, tide
+--     painted by SkyPainter (seas, craters in relief, a splash of rays, tide
 --     earthshine) on an EditableImage. Night brightness rises with the phase. If
 --     EditableImage is not allowed it falls back to the Sky moon, swapping
 --     Sky.MoonTextureId from CFG.Moon.Textures if you upload phase textures.
@@ -104,7 +104,7 @@ local CFG = {
 	StarCount = 3000, -- Sky.StarCount on a clear moonless night
 	RedGiant = {
 		AngularSize = 11, -- degrees across the disc
-		SkySunAngularSize = 26, -- Sky.SunAngularSize (the Roblox sun under the billboard)
+		SkySunAngularSize = 12, -- Sky.SunAngularSize: the Roblox sun stays hidden under the drawn disc (26 stood out as a white halo)
 		Brightness = 1.6,
 		Samples = 8, -- columns the skyline is measured at
 		Strips = 24, -- strips the disc is drawn in
@@ -123,22 +123,20 @@ local CFG = {
 			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
 			Layers = {
 				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.6, Weight = "low", SquashY = 0.13 },
-				{ Image = "SunBloom", Size = 2.8, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.6 }, -- narrow warm corona (VFX critic, in-game v1)
-				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.16 },
-				{ Image = "SunFlares", Size = 1.4, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.4, Squash = true },
+				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.75 }, -- narrow warm corona
+				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.12 },
+				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.8, Squash = true },
 				{ Image = "SunDusk", Size = 1, Alpha = 1, Squash = true },
 				{ Image = "SunDay", Size = 1, Alpha = 1, Weight = "high", Squash = true },
-				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.75, Weight = "low", Squash = true },
-				{ Image = "SunLimb", Size = 1, Tint = "DayLimb", Alpha = 0.6, Weight = "high", Squash = true }, -- the rim darker and redder than the centre by day
-				{ Image = "SunBloom", Size = 0.85, Tint = { "DuskHot", "DayHot" }, Alpha = 0.3, Lift = true, Squash = true },
-				{ Image = "SunRing", Size = 1.1, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.45, Squash = true },
+				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.55, Weight = "low", Squash = true },
+				{ Image = "SunBloom", Size = 1.1, Tint = { "DuskHot", "DayHot" }, Alpha = 0.5, Lift = true, Squash = true },
 			},
 		},
 	},
 	BlueDwarf = {
 		AngularSize = 2.2, -- owner, Dec 17: a bit bigger, a small sun (was 1.3)
-		Lead = 20, -- game minutes it rises before / sets after the red giant
-		Tilt = 14, -- degrees its orbit is tilted from the red giant's: ~7 degrees clear of the giant's rim at noon (VFX critic)
+		Lead = 36, -- game minutes it rises before / sets after the red giant: ~8.5 degrees apart at the horizon, so the two stay a close pair all day
+		Tilt = 8.5, -- degrees its orbit is tilted from the red giant's: close beside it, just clear of the rim (owner, Dec 17: "bring the blue sun closer")
 		Brightness = 4,
 		Samples = 3,
 		Strips = 6,
@@ -146,14 +144,14 @@ local CFG = {
 		-- glow capped at half the giant's (VFX critic, v4), disc 0.2 of the giant's
 		Painted = {
 			Scale = 6,
-			Clip = 0.2,
+			Clip = 0.34, -- the crown and the face are cut at the skyline
 			Layers = {
-				{ Image = "DwarfBloom", Size = 6, Tint = "Glow", Alpha = 0.3 },
-				{ Image = "DwarfBloom", Size = 2.4, Tint = "Halo", Alpha = 0.5 }, -- its own small cool halo: two suns, not one with a spot
+				{ Image = "DwarfBloom", Size = 6, Tint = "Glow", Alpha = 0.35 },
+				{ Image = "DwarfBloom", Size = 2.6, Tint = "Halo", Alpha = 0.6 }, -- its own small cool halo: two suns, not one with a spot
 				{ Image = "DwarfRays", Size = 4.5, Tint = "Rays", Alpha = 0.11 },
-				{ Image = "DwarfRing", Size = 1.15, Tint = "Ring", Alpha = 0.7 },
+				{ Image = "DwarfCrown", Size = 2, Tint = "Ring", Alpha = 0.8 },
 				{ Image = "DwarfFace", Size = 1, Alpha = 1 },
-				{ Image = "SunBloom", Size = 0.8, Tint = "Hot", Alpha = 0.3 },
+				{ Image = "SunBloom", Size = 1, Tint = "Hot", Alpha = 0.55 },
 			},
 		},
 	},
@@ -164,13 +162,15 @@ local CFG = {
 		LitFraction = { 0.22, 0.5, 0.78, 1 }, -- share of the disc lit per phase
 		Resolution = 256, -- painted a few rows per frame (Paint.Budget)
 		Brightness = 1.4,
-		RimWidth = 0.06, -- gilt rim on the full moon, as a share of the disc
+		RimWidth = 0.06, -- plain gilt rim on the full moon without EditableImage, as a share of the disc
+		Gilt = { Image = "MoonGilt", Size = 1.39, Tint = "GiltRim", Alpha = 0.6 }, -- the full moon's soft gilt glow (Size x its Disc = the moon)
 		Samples = 8, -- the moon and its rim are cut at the skyline; the faint halo fades
 		Strips = 20,
 		-- painted look: a soft bloom halo, stronger with the phase (no hard outer ring)
-		Halo = { Image = "MoonHalo", Size = 2.2, Tint = "Halo", Alpha = 0.35 },
-		HaloPhase = { 0.1, 0.35 }, -- halo opacity at crescent .. full
+		Halo = { Image = "MoonHalo", Size = 2.2, Tint = "Halo", Alpha = 0.22 },
+		HaloPhase = { 0.08, 0.22 }, -- halo opacity at crescent .. full
 		Seed = 5,
+		Craters = 90,
 	},
 	-- Painted sky bodies (SkyPainter, sky-bodies v5): pictures painted on the client into
 	-- EditableImages, a few rows per frame; identical pictures are painted once and shared.
@@ -181,21 +181,21 @@ local CFG = {
 		Images = {
 			SunBloom = { Kind = "bloom", Size = 128, Power = 1.8 },
 			SunRays = { Kind = "rays", Size = 256, Count = 10, Seed = 5, Wide = 1.7 },
-			SunFlares = { Kind = "flares", Size = 256, Count = 4, Seed = 11 },
-			SunRing = { Kind = "ring", Size = 256, At = 0.9, Width = 0.09 },
-			SunDay = { Kind = "face", Size = 256, Seed = 7, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge },
-			SunDusk = { Kind = "face", Size = 256, Seed = 7, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge },
+			SunCrown = { Kind = "crown", Size = 320, Disc = 0.5, Arches = 3, Seed = 11 },
+			SunDay = { Kind = "face", Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge, Rim = Theme.Sky.RedGiant.Painted.DayRim },
+			SunDusk = { Kind = "face", Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge, Rim = Theme.Sky.RedGiant.Painted.DuskRim },
 			SunLimb = { Kind = "limb", Size = 128 },
 			DwarfBloom = { Kind = "bloom", Size = 128, Power = 2.2 },
 			DwarfRays = { Kind = "rays", Size = 256, Count = 8, Seed = 9, Wide = 1.7 },
-			DwarfRing = { Kind = "ring", Size = 128, At = 0.9, Width = 0.1 },
-			DwarfFace = { Kind = "face", Size = 128, Seed = 21, Centre = Theme.Sky.BlueDwarf.Painted.Centre, Edge = Theme.Sky.BlueDwarf.Painted.Edge },
+			DwarfCrown = { Kind = "crown", Size = 128, Disc = 0.5, Arches = 0, Seed = 4 },
+			DwarfFace = { Kind = "face", Size = 128, Seed = 21, Cells = 0.7, Scale = 3, Centre = Theme.Sky.BlueDwarf.Painted.Centre, Edge = Theme.Sky.BlueDwarf.Painted.Edge, Rim = Theme.Sky.BlueDwarf.Painted.Rim },
 			MoonHalo = { Kind = "bloom", Size = 128, Power = 2.2 },
+			MoonGilt = { Kind = "crown", Size = 128, Disc = 0.72, Arches = 0, Wild = 0, Seed = 3 },
 		},
 	},
 	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
 	-- the sun's glare in the haze stays with the sky.
-	Atmosphere = { Glare = 0.25, NightGlare = 0.3 }, -- NightGlare: share of Glare kept at night (the moon's glare was half the screen)
+	Atmosphere = { Glare = 0.14, NightGlare = 0.3 }, -- Glare: low, or a white halo buries the red giant (in-game photos, Dec 17); NightGlare: share of Glare kept at night (the moon's glare was half the screen)
 	-- Looking up thins the air, so the fog lies on the land and not in the sky.
 	LookUp = { From = 0.02, To = 0.5, Haze = 0.25, Density = 0.7, Speed = 3 }, -- look.Y range; multipliers when looking fully up
 	-- Shooting stars: a streak now and then on a clear night, many on the first night of a season.
@@ -274,7 +274,7 @@ local CFG = {
 	Horizon = {
 		Enabled = true,
 		DayLight = 0.85, -- how far the far land's tint goes from the outdoor ambient towards white by day
-		Haze = { 0.65, 1 }, -- haze opacity over the far land: clear .. thickest fog
+		Haze = { 0.85, 1 }, -- haze opacity over the far land: clear .. thickest fog
 		Quantise = 64, -- tint steps per channel (the panels are only touched when the step changes)
 		NightLight = 0.3, -- by night the far land is lit like the moonlit ground in front, not black
 		NightFog = 0.7, -- by night the haze over it turns this far to Theme.Sky.Horizon.NightFog
@@ -619,6 +619,7 @@ local function addClipImage(b, frac)
 		img.Position = UDim2.fromScale(0.5, 0.5)
 		img.Size = UDim2.fromScale(frac / b.clip.frac, frac / b.clip.frac)
 		img.BackgroundTransparency = 1
+		img.ZIndex = #b.layers + 1 -- over the gilt behind it
 		img.Parent = strip.inner
 		table.insert(b.images, img)
 	end
@@ -1598,17 +1599,21 @@ local function buildBodies()
 	if paint then
 		m.palette = LOOK.Moon
 		m.halo = addImageLayer(m, CFG.Moon.Halo)
-		paintedLook(m, 1, 0, 0)
 	else
 		addLayer(m, 1, LOOK.Moon.Halo, 0.94)
 		m.halo = m.layers[1]
 	end
-	-- the full moon's gilt rim: a gold disc just wider than the moon, behind it
-	local rimFrac = (1 + CFG.Moon.RimWidth) / 2.2
+	-- the full moon's gilt: a soft gold glow standing off the edge, behind the moon
+	local rimFrac = if paint then CFG.Moon.Gilt.Size / m.scale else (1 + CFG.Moon.RimWidth) / m.scale
 	addClip(m, rimFrac, CFG.Moon.Strips, CFG.Moon.Samples)
-	addLayer(m, rimFrac, LOOK.Moon.GiltRim, 1)
-	m.rim = m.layers[2]
-	addClipImage(m, 1 / 2.2)
+	if paint then
+		m.rim = addImageLayer(m, CFG.Moon.Gilt)
+		paintedLook(m, 1, 0, 0)
+	else
+		addLayer(m, rimFrac, LOOK.Moon.GiltRim, 1)
+		m.rim = m.layers[2]
+	end
+	addClipImage(m, 1 / m.scale)
 	m.gui.Parent = screen
 end
 
@@ -1620,6 +1625,8 @@ local function applyMoonPhase(phase)
 			Size = CFG.Moon.Resolution,
 			Lit = CFG.Moon.LitFraction[phase] or 1,
 			Tint = LOOK.Moon.Tint,
+			Sea = LOOK.Moon.Sea,
+			Craters = CFG.Moon.Craters,
 			Earth = LOOK.Moon.Earthshine,
 			Seed = CFG.Moon.Seed,
 		}
@@ -1638,7 +1645,7 @@ local function applyMoonPhase(phase)
 	-- the halo grows with the phase
 	local haloAlpha = if m.halo.image then lerp(CFG.Moon.HaloPhase[1], CFG.Moon.HaloPhase[2], (phase - 1) / 3) else 0.02 + 0.06 * (phase / 4)
 	m.halo.base = 1 - haloAlpha
-	m.rim.base = phase == 4 and 0 or 1 -- gold touches the sky on the full moon only
+	m.rim.base = if phase ~= 4 then 1 elseif m.rim.image then 1 - CFG.Moon.Gilt.Alpha else 0 -- gold touches the sky on the full moon only
 	m.lastFade = nil
 end
 
@@ -1665,6 +1672,7 @@ local function step(dt)
 	local redDir = sunDirAt(trueClk)
 	local blueDir = blueDirAt(st.clock)
 	local moonDir = sunDirAt(trueClk + 12) -- the moon rides the sun's arc, half a day behind
+	local landLight = if redDir.Y > CFG.SkyLit.FlipAt then redDir else moonDir -- what the far land is lit by
 	local redUp = smoothstep(-0.03, 0.05, redDir.Y)
 	local blueUp = smoothstep(-0.02, 0.05, blueDir.Y)
 	local blueAlone = blueUp * (1 - redUp)
@@ -1730,7 +1738,7 @@ local function step(dt)
 	if override then
 		-- a city sets its own light: tint the far land from what it set
 		if CFG.Horizon.Enabled then
-			HorizonRing.step(cam, quantise(Lighting.OutdoorAmbient:Lerp(Color3.new(1, 1, 1), CFG.Horizon.DayLight * 0.5)), quantise(atmo.Color), CFG.Horizon.Haze[1])
+			HorizonRing.step(cam, quantise(Lighting.OutdoorAmbient:Lerp(Color3.new(1, 1, 1), CFG.Horizon.DayLight * 0.5)), quantise(atmo.Color), CFG.Horizon.Haze[1], landLight)
 		end
 		return
 	end
@@ -1799,7 +1807,7 @@ local function step(dt)
 		local landTint = out:Lerp(Color3.new(1, 1, 1), H.DayLight * day + H.NightLight * night)
 		local hazeTint = ac:Lerp(LOOK.Horizon.NightFog, H.NightFog * night)
 		local opacity = math.max(lerp(H.Haze[1], H.Haze[2], fog.Thick), H.NightHaze * night)
-		HorizonRing.step(cam, quantise(landTint), quantise(hazeTint), opacity)
+		HorizonRing.step(cam, quantise(landTint), quantise(hazeTint), opacity, landLight)
 	end
 
 	-- clouds and stars

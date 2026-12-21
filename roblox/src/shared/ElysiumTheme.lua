@@ -293,10 +293,9 @@ UI.Sky = {
 		HorizonGlow = rgb(214, 120, 110),
 		-- the painted living star (sky-bodies v5, approved Dec 17): Day high in the sky, Dusk low
 		Painted = {
-			-- by day the disc leans to Alarm with a WineSoft rim, so a blue sky still shows a RED giant (VFX critic, in-game v1)
-			DayCentre = hex("#F2B67C"), DayEdge = hex("#C8603F"), DayGlow = hex("#EDA67A"), DayHot = hex("#FAD6AE"), DayFlare = hex("#E98A5C"),
-			DayLimb = UI.Color.WineSoft,
-			DuskCentre = hex("#FFB48E"), DuskEdge = UI.Color.Wine, DuskGlow = hex("#F88A68"), DuskHot = hex("#FFD8BE"), DuskFlare = hex("#FF9670"),
+			-- by day the disc burns from a pale heart through Alarm red to a wine rim, so a blue sky still shows a RED giant (VFX critic)
+			DayCentre = hex("#FFC590"), DayEdge = hex("#D9502F"), DayRim = hex("#7E2420"), DayGlow = hex("#F0835A"), DayHot = hex("#FFCFA0"), DayFlare = hex("#F27A4A"),
+			DuskCentre = hex("#FFC48E"), DuskEdge = hex("#E03A2C"), DuskRim = hex("#74202A"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FFE0B8"), DuskFlare = hex("#FF7A54"),
 			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
 			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
 		},
@@ -305,10 +304,10 @@ UI.Sky = {
 		Core = rgb(236, 246, 255),
 		Glow = UI.Color.Tide,
 		-- a small sun of its own, not a star: white-blue swirling face, soft short shafts
-		Painted = { Centre = hex("#D6E8FF"), Edge = hex("#5F8CCB"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF"), Halo = UI.Color.Tide },
+		Painted = { Centre = hex("#FFFFFF"), Edge = hex("#9CC8FF"), Rim = hex("#4A80D0"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF"), Halo = UI.Color.Tide },
 	},
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
-	Moon = { Tint = UI.Color.Ink, Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
+	Moon = { Tint = UI.Color.Ink, Sea = hex("#9A9DA9"), Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.
@@ -317,10 +316,24 @@ UI.Sky = {
 	Fog = { Dawn = hex("#A39B90"), Day = rgb(196, 190, 180), Night = UI.Color.Fog, Forest = UI.Color.Verdigris:Lerp(rgb(196, 190, 180), 0.3), Ash = UI.Color.Fog, Kairos = UI.Color.KairosGreen },
 	-- the far land painted on the horizon ring (HorizonRing.lua), before light and haze tint it
 	Horizon = {
-		Grass = hex("#74805A"), Forest = hex("#4E5E44"), Rock = hex("#8E877C"),
-		Basalt = hex("#46403E"), -- the Colum's eastern volcanoes
+		Forest = hex("#4F6248"), Rock = hex("#8C8074"),
+		Basalt = hex("#4B4442"), -- the Colum's eastern volcanoes
+		Snow = hex("#F1ECE2"), Sea = hex("#4A6A84"),
+		Shade = rgb(196, 206, 236), -- the shaded side is multiplied by this cool light
 		NightFog = UI.Color.Fog:Lerp(UI.Color.Abyss, 0.3):Lerp(UI.Color.Tide, 0.12), -- night fog over the far land (never a black void)
-		Snow = UI.Color.Ink, Sea = hex("#3E5A78"),
+		-- the countries' ground, as the map builds it (biomes.json; HorizonData.Lands holds the index)
+		Lands = {
+			{ Grass = hex("#74855A"), Earth = hex("#8E6650") }, -- the open country
+			{ Grass = hex("#8D8F5C"), Earth = hex("#9B8B62") }, -- Vessina causse
+			{ Grass = hex("#6E8468"), Earth = hex("#6A6252") }, -- Beleth west coast
+			{ Grass = hex("#6A7D6A"), Earth = hex("#5F5A50") }, -- StormWall isle
+			{ Grass = hex("#708660"), Earth = hex("#6B604C") }, -- Bound Isle
+			{ Grass = hex("#6F8F58"), Earth = hex("#70603F") }, -- Valley of Amaria
+			{ Grass = hex("#7E9060"), Earth = hex("#786548") }, -- Arrendell valley
+			{ Grass = hex("#7F8A66"), Earth = hex("#7A6A52") }, -- Siren's End heath
+			{ Grass = hex("#9A9484"), Earth = hex("#7A7468") }, -- Sunless Wastes
+			{ Grass = hex("#5F7560"), Earth = hex("#4F5244") }, -- Kairos marsh
+		},
 	},
 	-- Kairos: permanent green twilight; its fog ring is lit from inside by cold green fell-fire.
 	Kairos = {
