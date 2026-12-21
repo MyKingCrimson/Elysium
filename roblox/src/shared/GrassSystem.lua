@@ -584,15 +584,16 @@ local function covered(pos)
 	return v
 end
 
--- Returns position, solid, colour, and the facet's Ground kind (nil when it has none).
+-- Returns position, solid, colour, and the facet's Ground kind (nil when it has none). A bare spot
+-- also returns, fifth, why it is bare and the part hit (read by Grass.probe; growing ignores them).
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
-	if not hit then return nil, false end
-	if hit.Normal.Y < CFG.MaxSlope then return nil, true end
+	if not hit then return nil, false, nil, nil, "nohit" end
 	local inst = hit.Instance
+	if hit.Normal.Y < CFG.MaxSlope then return nil, true, nil, nil, "steep", inst end
 	local color
 	if inst:IsA("Terrain") then
-		if not GREEN_MATERIALS[hit.Material] then return nil, true end
+		if not GREEN_MATERIALS[hit.Material] then return nil, true, nil, nil, "terrainmat", inst end
 		-- each green terrain material has its own colour (meadow Grass, dry upland LeafyGrass)
 		color = terrainGrass[hit.Material]
 		if not color then
@@ -600,19 +601,20 @@ local function groundAt(x, z, topY)
 			terrainGrass[hit.Material] = color
 		end
 	elseif inst:IsA("BasePart") then
-		if inst.Transparency > 0.5 then return nil, true end
-		if BARE_MATERIALS[hit.Material] then return nil, true end
+		if inst.Transparency > 0.5 then return nil, true, nil, nil, "clear", inst end
+		if BARE_MATERIALS[hit.Material] then return nil, true, nil, nil, "material", inst end
 		local kind = Biomes and groundKind(inst)
 		if kind then
-			if not CFG.Ground.Kinds[kind] then return nil, true end
+			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
 		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then
-			return nil, true
+			return nil, true, nil, nil, "colour", inst
 		end
-		if noGrass(inst) or not isGround(inst) then return nil, true end
-		if covered(hit.Position) then return nil, true end
+		if noGrass(inst) then return nil, true, nil, nil, "nograss", inst end
+		if not isGround(inst) then return nil, true, nil, nil, "notground", inst end
+		if covered(hit.Position) then return nil, true, nil, nil, "covered", inst end
 		return hit.Position, true, inst.Color, kind
 	else
-		return nil, true
+		return nil, true, nil, nil, "other", inst
 	end
 	return hit.Position, true, color
 end
@@ -2147,6 +2149,24 @@ function Grass.unclear(id)
 			ch.settled = false
 		end)
 	end
+end
+
+-- Debug: would grass grow at (x, z)? topY is where the downward ray starts (in play: the player's
+-- height + 120); by default just above the highest solid surface there, so a roof is judged as a
+-- roof. Returns grows, reason ("grow" or why it is bare), the part hit and the ground position.
+-- Works in Edit mode too (nothing streams out there), for whole-map audits.
+function Grass.probe(x, z, topY)
+	if not topY then
+		local top = workspace:Raycast(Vector3.new(x, 3000, z), Vector3.new(0, -6000, 0), rayParams)
+		if not top then return false, "nohit", nil, nil end
+		topY = top.Position.Y + 5
+	end
+	local pos, _, _, _, why, inst = groundAt(x, z, topY)
+	if pos then
+		local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
+		return true, "grow", hit and hit.Instance, pos
+	end
+	return false, why, inst, nil
 end
 
 function Grass.stats()
