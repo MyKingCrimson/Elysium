@@ -739,7 +739,7 @@ return {
 				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
 				Mark = { Rise = 0.15, Swell = 0.3, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- Still = fade seconds at level 0 and for a broken cast
 				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
-				Glint = { Size = 0.55, Time = 0.18, Above = 0.4 },
+				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
 				Dust = { [0] = 0, 0, 8, 22 },
 			},
 			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
@@ -750,10 +750,11 @@ return {
 			Flakes = { Count = { [0] = 0, 0, 10, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
 			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
 			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
-			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Holy = raised hands under the god-star.
+			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Holy = a diamond of four
+			-- wedges round the god-star (from the sign SILIM: whole, well). edge = share of the radius where the strands leave its sides.
 			-- Strokes (the ring first, it is what breaks into quarters): at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
 			Layouts = {
-				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { cell = "Holy", size = 1.03 }, Strokes = { -- holy, breath, life (two signs), whole, healer (two signs), hand
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { cell = "Holy", size = 1.03, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), whole, healer (two signs), hand
 					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
 					{ cell = "SignKU3", at = { 0.000, 0.692 }, turn = 0, size = 0.36, sheen = "run", place = 0 },
 					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },

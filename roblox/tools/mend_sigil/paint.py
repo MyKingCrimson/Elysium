@@ -3,8 +3,8 @@
 Roblox from the Theme (gold while it lives, clay toward Fog as it dies).
 
 v3 (owner, Dec 21: "more mesopotamian inspired with cuneiform included", "ethereal gold hue"): a double ruled ring with
-a band of eight cuneiform signs and, in the middle, the mark of the spell's domain (owner, Dec 21): Holy, two raised hands under the god-star. The signs are real ones, chosen for meaning, not
-copied from a text: KU3 holy, ZI breath, TI and LA life, SILIM (DI) whole, A and ZU healer, SHU hand.
+a band of eight cuneiform signs and, in the middle, the mark of the spell's domain (owner, Dec 21): Holy, a diamond of four wedges round the
+god-star. The signs are real ones, chosen for meaning, not copied from a text: KU3 holy, ZI breath, TI and LA life, SILIM (DI) whole, A and ZU healer, SHU hand.
 They are drawn from Noto Sans Cuneiform (OFL 1.1; only the painted picture ships, not the font):
     npm pack @fontsource/noto-sans-cuneiform   ->  package/files/noto-sans-cuneiform-cuneiform-400-normal.woff
 
@@ -147,38 +147,6 @@ def star(x, y, reach, waist, count=8):
     return poly(pts, 0.3)
 
 
-def hand():
-    """An open hand held up in prayer, as outlines round its own middle: four fingers, thumb, palm, cuff."""
-    def capsule(x0, y0, x1, y1, half):
-        a = math.atan2(y1 - y0, x1 - x0)
-        end = [(x1 + math.cos(a + b) * half, y1 + math.sin(a + b) * half) for b in np.linspace(-math.pi / 2, math.pi / 2, 9)]
-        start = [(x0 + math.cos(a + b) * half, y0 + math.sin(a + b) * half) for b in np.linspace(math.pi / 2, math.pi * 1.5, 9)]
-        return end + start
-
-    parts = []
-    for x, y, length, lean in ((-13, 0, 29, -8), (-4.4, -3, 35, -2), (4.6, -2, 32, 4), (13.4, 2, 24, 12)):
-        a = math.radians(lean)
-        parts.append(capsule(x, y + 8, x + math.sin(a) * length, y - math.cos(a) * length, 3.9))
-    parts.append(capsule(-10, 24, -28, 3, 4.3))  # the thumb
-    parts.append([(-17.2, 2), (17.4, 2), (17, 14), (14.5, 24), (10, 34), (-10, 34), (-15, 25), (-17.5, 13)])
-    return parts, [(-12, 38.5), (12, 38.5), (15, 49), (-15, 49)]
-
-
-def holy(seed):
-    """Holy magic's own mark, for the middle of the seal: two raised hands under the god-star (Mesopotamian prayers were
-    called hand-lifting). Shape by the VFX critic, project files vfx-sigils/domain-symbols-v1.jpg."""
-    scale, lift = 1.38, -2
-    m = star(0, -36 * scale + lift, 31 * scale, 10 * scale)
-    fingers, cuff = hand()
-    turn = math.radians(17)
-    c, s = math.cos(turn), math.sin(turn)
-    for side in (-1, 1):
-        for shape in fingers + [cuff]:
-            placed = [(side * (45 + x * c - y * s) * scale, (24 + x * s + y * c) * scale + lift) for x, y in shape]
-            m = np.maximum(m, poly(placed, 0.25))
-    return pressed(m.astype(np.float32), seed)
-
-
 def wedge(x, y, degrees, length, head, tail=3.0):
     """One stylus press: a broad head at (x, y), hollowed along its top edge, drawn out to a tail toward `degrees`."""
     a = math.radians(degrees)
@@ -197,9 +165,9 @@ def over(m, piece, gap=4):
     return np.maximum(np.minimum(m, 1 - cut), piece)
 
 
-# Middle marks offered to the owner on Dec 21 after the raised hands were turned down. All are built from wedges or real signs.
-def mark_wholeness(font):
-    """The diamond of the sign SILIM (whole, well) made even on every side, with the god-star held inside."""
+def holy(seed):
+    """Holy magic's own mark, for the middle of the seal (owner's pick of six, Dec 21): the diamond of the sign SILIM
+    (whole, well) made of four even wedges, with the god-star held inside."""
     m = np.zeros((N, N), np.float32)
     corners = [(0, -112), (112, 0), (0, 112), (-112, 0)]
     for i, (x, y) in enumerate(corners):
@@ -207,56 +175,7 @@ def mark_wholeness(font):
         angle = math.degrees(math.atan2(to[1] - y, to[0] - x))
         c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
         m = over(m, wedge(x + c * 12, y + s * 12, angle, 138, 46, 6), 3)
-    return pressed(np.maximum(m, star(0, 0, 44, 14)), 61)
-
-
-def mark_holy_sign(font):
-    return sign(font, 0x121AC, 62)
-
-
-def mark_wedge_star(font):
-    m = np.zeros((N, N), np.float32)
-    for i in range(8):
-        a = math.radians(i * 45 - 90)
-        m = np.maximum(m, wedge(math.cos(a) * 106, math.sin(a) * 106, i * 45 + 90, 94, 56 if i % 2 == 0 else 46, 5))
-    return pressed(np.maximum(m, circle(7, 14)), 63)
-
-
-def mark_wedge_sun(font):
-    m = np.maximum(circle(42, 8), circle(9, 18))
-    for i in range(8):
-        a = i * 45 - 90
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        m = np.maximum(m, wedge(c * 58, s * 58, a, 56 if i % 2 == 0 else 42, 42 if i % 2 == 0 else 32, 4))
-    return pressed(m, 64)
-
-
-def mark_life_star(font):
-    life = sign(font, 0x122FE, 65)
-    img = Image.fromarray((np.clip(life, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(4 * K + 1))
-    m = shifted(np.asarray(img, np.float32) / 255, 0, 36, 1.04)
-    return np.maximum(m, pressed(star(0, -66, 46, 15), 66))
-
-
-def mark_wedge_altar(font):
-    m = np.zeros((N, N), np.float32)
-    for x, top, length, head in ((0, -70, 118, 54), (-46, -30, 78, 44), (46, -30, 78, 44)):
-        m = np.maximum(m, wedge(x, top, 90, length, head, 7))
-    for y, reach in ((68, 84),):
-        m = over(m, np.maximum(wedge(-reach, y, 0, reach, 40, 7), wedge(reach, y, 180, reach, 40, 7)), 2)
-    return pressed(np.maximum(m, star(0, -96, 24, 8)), 67)
-
-
-def shifted(mask, dx, dy, scale):
-    img = Image.fromarray((np.clip(mask, 0, 1) * 255).astype(np.uint8))
-    side = int(N * scale)
-    out = Image.new("L", (N, N), 0)
-    out.paste(img.resize((side, side), Image.LANCZOS), ((N - side) // 2 + int(dx * K), (N - side) // 2 + int(dy * K)))
-    return np.asarray(out, np.float32) / 255
-
-
-MARKS = {"Whole": mark_wholeness, "Pure": mark_holy_sign, "WedgeStar": mark_wedge_star,
-         "WedgeSun": mark_wedge_sun, "Life": mark_life_star, "Altar": mark_wedge_altar}
+    return pressed(np.maximum(m, star(0, 0, 44, 14)), seed)
 
 
 def crack(seed):
@@ -313,7 +232,7 @@ def main():
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "..", "..", "assets", "vfx")
     os.makedirs(out, exist_ok=True)
     cells = [sign(font, code, 40 + i * 3) for i, code in enumerate(SIGNS.values())]
-    cells += [ring(19), holy(23), crack(20), burst(), flash(), halo(), pressed(circle(100, 9), 27), soft(120, 2.2)]
+    cells += [ring(19), holy(61), crack(20), burst(), flash(), halo(), pressed(circle(100, 9), 27), soft(120, 2.2)]
     rimmed = tuple(SIGNS) + ("Ring", "Holy", "Pulse")
     sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
     for i, (name, mask) in enumerate(zip(NAMES, cells)):

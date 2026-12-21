@@ -467,10 +467,10 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local u = span(r, late, TIME.Land) ^ 1.3
 			local from = strand.from
 			if not from then
-				-- strands leave the sides of the mark (Holy: its two hands), as the viewer sees them
+				-- strands leave the two sides of the mark, as the viewer sees them
 				local camera = workspace.CurrentCamera
 				local right = if camera then camera.CFrame.RightVector else centre.RightVector
-				from = centre.Position + (right * strand.hand * 0.26 + Vector3.new(0, strand.side * 0.08, 0)) * radius
+				from = centre.Position + (right * strand.hand * design.Centre.edge + Vector3.new(0, strand.side * 0.08, 0)) * radius
 				strand.from = from
 			end
 			if u <= 0 or u >= 1 then
