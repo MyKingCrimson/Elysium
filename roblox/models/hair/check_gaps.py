@@ -1,6 +1,6 @@
 """Finds dark openings between locks: looks at a style from eight sides and from above and measures narrow, deep slits.
 
-Usage: python check_gaps.py [--save <dir>] [Style ...]   exits 1 when a style is over LIMIT.
+Usage: python check_gaps.py [--save <dir>] [Style ...]   exits 1 when a style is over its limit.
 A pixel is an opening when it lies more than DEEP studs behind the hair on both sides of it within WIDE studs.
 The notches between the points of a hem and the space beside the cheeks open onto the face or the air and do not count.
 --save writes the depth pictures with the openings in red. A loose tail (Swing) may stand off the head and is left out. Dependencies: bpy (mathutils), kit.py, styles.py.
@@ -24,7 +24,9 @@ import styles  # noqa: E402
 
 STEP = .0125  # studs per pixel
 WIDE, DEEP = .11, .075  # studs
-LIMIT = .02  # square studs of openings allowed in any one view
+LIMIT = .09  # square studs of openings allowed in any one view: the notches of a layered cut stay under it
+LOOSE = {"Braids", "Curls", "Locs"}  # groups of separate strands: dark hair shows between them, so they get more room
+LOOSE_LIMIT = .27
 FAR = 9.0
 VIEWS = [(a, 8) for a in range(0, 360, 45)] + [(0, 80)]
 
@@ -115,7 +117,7 @@ if __name__ == "__main__":
     failed = 0
     for n in args or list(styles.STYLES):
         a = check(n, out)
-        ok = max(a) <= LIMIT
+        ok = max(a) <= (LOOSE_LIMIT if styles.STYLES[n]["group"] in LOOSE else LIMIT)
         failed += not ok
         print(f"{'ok  ' if ok else 'GAPS'} {n:16} worst {max(a):.3f}  " + " ".join(f"{x:.3f}" for x in a), flush=True)
     sys.exit(1 if failed else 0)

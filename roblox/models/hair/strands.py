@@ -99,7 +99,7 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
                 u = mid + half * (t * way * narrow + curl * q ** 1.5) + (group - mid) * gather * float(kit.smooth(.45, 1, si))
                 p = _along(_across(P, u), np.array([si * L]))[0]
                 if core is None:  # never under the scalp where guides part around a curve; roots and tips may close on it
-                    p = kit.clear(p, .03 * float(kit.smooth(.06, .2, si) * (1 - kit.smooth(.7, .9, si))))
+                    p = kit.clear(p, .038 * float(kit.smooth(.06, .2, si) * (1 - kit.smooth(.7, .9, si))))
                 pts.append(p)
                 sunk.append(tuck[0] * float(1 - kit.smooth(0, .3, u)) + tuck[1] * float(kit.smooth(.7, 1, u)))
             curves[t], sink[t] = np.array(pts), sunk

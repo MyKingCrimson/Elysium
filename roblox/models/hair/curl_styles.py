@@ -171,7 +171,7 @@ def _(h):
 
 @look("DrillCurls")
 def _(h):
-    h.cap("soft", .022, segs=32, rings=6, shade=(.56, .56), inset=3)
+    h.cap("soft", .03, segs=32, rings=7, shade=(.56, .56), inset=3)
     for s in (1, -1):
         T = half_gather(h, s, 112, 62, lift=.09, clumps=7)
         n = v(s, .08, .25)
@@ -281,7 +281,7 @@ def _(h):
 @look("DreadHawk")
 def _(h):
     clipped(h)
-    h.cap("band", .04, segs=44, rings=8, shade=(.45, .45))
+    h.cap("band", lambda x, y, z: .02 + .15 * max(0, 1 - (x / .30) ** 2) * float(kit.smooth(-.1, .3, z) * kit.smooth(-.50, -.15, y)), segs=44, rings=9, shade=(.45, .45))
     for j, (y0, dz, n, w) in enumerate(((.10, .0, 6, .30), (-.20, .11, 5, .24), (-.46, .21, 4, .18))):  # three rows laid over one another
         g = [[top(x * w, y0, .0), top(x * w * 1.05, y0 + .16, .09 + dz), top(x * w * 1.1, .34, .08 + dz), on(180 - x * 30, 50, .08 + dz), v(x * .30, .76 + dz * .7, -.05), v(x * .34, .74 + dz * .6, -.60), v(x * .32, .70 + dz * .6, -1.25 + dz)] for x in (-1, 0, 1)]
         tubes(h, g, n, .082, rings=14, root=.52, lengths=(1, .84, .94, .78), wave=(.012, 1.4))
@@ -409,6 +409,7 @@ def _(h):
 @look("WarHawk")
 def _(h):
     clipped(h)
+    h.cap("band", lambda x, y, z: .02 + .15 * max(0, 1 - (x / .30) ** 2) * float(kit.smooth(-.1, .3, z) * kit.smooth(-.50, -.15, y)), segs=44, rings=9, shade=(.45, .45))  # the body under the arch
     H = (.02, .20, .26, .24, .18, .13)
     g = []
     for x in (-1, -.5, 0, .5, 1):
@@ -447,10 +448,9 @@ def _(h):
 @look("BeadedElder")
 def _(h):
     drape(h, -1.05, -1.45, full=.115, clumps=(2, 7), taper=.72, gather=.25)
-    for s in (1, -1):
-        for a, x, z in ((50, .44, -1.35), (66, .62, -1.20)):
-            line = [top(-s * .02, -.40, .03), on(s * a * .8, 46, .11), at(s * a, .12, .13), at(s * a, -.24, .13), v(s * x, -.70, -.72), v(s * x * .95, -.74, z)]
-            p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, .080, knobs=13, sides=5, lengths=(1,), root=.6, shrink=.2)[0]
-            for i in (.36, .62, .88):
-                i = int(i * len(p))
-                h.ring(p[i], p[i + 1] - p[i - 1], .092, .075, sides=8)
+    for s in (1, -1):  # one long plait of the elders on each side, hung with bronze
+        line = [top(-s * .02, -.42, .03), on(s * 42, 46, .11), at(s * 54, .12, .13), at(s * 56, -.24, .13), v(s * .50, -.74, -.72), v(s * .47, -.78, -1.45)]
+        braid(h, line, .24, turns=6, taper=.75, end=.14, sides=5)
+        p = kit.spline(line, 40)
+        for i in (17, 25, 32):
+            h.ring(p[i], p[i + 1] - p[i - 1], .10, .075, sides=10)

@@ -5,9 +5,9 @@ import math
 
 import numpy as np
 
-from kit import at, bend, direction, normal, on, top
+from kit import LINE, at, bend, direction, normal, on, top
 from panels import _mix, drape, fringe, slick, v
-from strands import braid, flow
+from strands import braid, flow, pebbles
 
 LOOKS: dict = {}
 
@@ -185,7 +185,7 @@ def ringed(h, line, start, full, clumps, over=3, spread=None, **kw):
 @look("Balding")
 def _(h):
     line = [(0, .5), (60, .34), (68, .26), (76, .12), (86, .03), (100, -.02), (118, -.28), (150, -.42), (180, -.44)]
-    ringed(h, line, 52, .075, 11, spread=66)
+    ringed(h, line, 50, .075, 11, spread=72, over=4)
 
 
 @look("RatTail")
@@ -274,7 +274,7 @@ def _(h):
     back(h, .07, 7, y=.1, depth=.04, taper=.55, tip=0, rings=10)
     rows = [(0, 44, v(.02, -.16, .30), .21), (-28, 48, v(-.10, -.16, .24), .19), (30, 48, v(.12, -.14, .26), .19), (-62, 46, v(-.20, -.04, .20), .19), (62, 46, v(.20, -.04, .22), .19),
             (-14, 18, v(-.06, -.10, .40), .22), (70, 20, v(.12, -.04, .38), .22), (-86, 22, v(-.14, -.02, .36), .21), (-104, 46, v(-.24, .08, .16), .19), (104, 46, v(.24, .08, .18), .19),
-            (178, 18, v(.02, .06, .38), .22), (150, 42, v(.10, .20, .24), .21), (-150, 42, v(-.10, .20, .22), .21), (180, 56, v(.0, .24, .10), .20)]
+            (178, 18, v(.02, .06, .38), .22), (150, 42, v(.10, .20, .24), .21), (-150, 42, v(-.10, .20, .22), .21), (180, 40, v(.0, .22, .26), .21)]
     spikes(h, rows, 1.35)
 
 
@@ -291,7 +291,7 @@ def _(h):
     back(h, .13, 6, y=.06, depth=.07, taper=.48, tip=0, curl=-.5, lengths=(1, .82, .95), rings=11, lean=-18)
     forward(h, .28, high=.13, clumps=5, sweep=-14, depth=.08, taper=.5, tip=0, curl=-.5, lengths=(.96, .82, 1), rings=12)
     spikes(h, [(-70, 40, v(-.28, .06, .12), .20), (78, 44, v(.26, .10, .10), .19), (14, 20, v(.20, -.06, .28), .20), (150, 28, v(.16, .16, .24), .20),
-               (215, 34, v(-.20, .22, .14), .21), (185, 56, v(.10, .26, .02), .19), (-30, 26, v(-.20, -.08, .22), .18)], 1.3)
+               (215, 34, v(-.20, .22, .14), .21), (-30, 26, v(-.20, -.08, .22), .18)], 1.3)
 
 
 @look("BowlCut")
@@ -313,18 +313,33 @@ def _(h):
 @look("FlatTop")
 def _(h):
     clipped(h)
-    n, ring = 36, []
+    n, V, S = 32, [], []
     plan = [on(360 * i / n, 46, .0) * (1, 1, 0) for i in range(n)]
-    for z, out, shade in ((.31, -.015, .56), (.35, .03, .58), (.46, .05, .64), (.58, .06, .70), (.72, .07, .78), (.775, .055, .88), (.79, .0, .92)):
-        for i, p in enumerate(plan):  # one clean block, a little wider at the top
+    level = .80
+    for q, out, shade in ((0, -.015, .56), (.16, .015, .58), (.55, .03, .62), (.92, .035, .66), (1, .015, .74)):  # grown straight up from the fade, cut level
+        for i, p in enumerate(plan):
+            low = at(360 * i / n, float(np.interp(h.fold(360 * i / n), *zip(*LINE["top"]))) - .10, 0)
             u = p / np.linalg.norm(p)
-            q = at(360 * i / n, z, 0) if z < .5 else p
-            ring.append((u * (np.linalg.norm(q[:2]) + out) + v(0, 0, z), shade))
-    ring.append((v(0, 0, .80), .95))
-    V = [r[0] for r in ring]
-    F = [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in range(6) for i in range(n)]
-    F += [(6 * n + i, 6 * n + (i + 1) % n, 7 * n) for i in range(n)]
-    h.add(V, F, [r[1] for r in ring], "Hair")
+            r = np.linalg.norm(low[:2]) + (np.linalg.norm(p) + .03 - np.linalg.norm(low[:2])) * min(1, q * 2)
+            V.append(u * (r + out) + v(0, 0, low[2] + (level - low[2]) * q))
+            S.append(shade)
+    V.append(v(0, 0, level + .01))
+    S.append(.78)
+    F = [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in range(4) for i in range(n)]
+    F += [(4 * n + i, 4 * n + (i + 1) % n, 5 * n) for i in range(n)]
+    h.add(V, F, S, "Hair")
+    P, N = [], []
+    for k, z in enumerate((.35, .46, .57, .68, .765)):
+        for i in range(30):
+            p = on(360 * (i + .5 * (k % 2)) / 30, 46, .0) * (1, 1, 0)
+            u = p / np.linalg.norm(p)
+            P.append(p + u * (.045 if z > .4 else .02) + v(0, 0, z))
+            N.append(u + v(0, 0, .5 if k == 4 else 0))
+    for i in range(34):
+        a, r = i * 2.39996, .50 * math.sqrt((i + .5) / 34)
+        P.append(v(math.cos(a) * r, math.sin(a) * r, level))
+        N.append(v(0, 0, 1))
+    pebbles(h, P, .085, N, height=.34, sides=5)
 
 
 @look("Pixie")
@@ -353,5 +368,5 @@ def _(h):
 def _(h):
     drape(h, -.90, -1.35, full=.14, clumps=(2, 7), open_front=False, first=50, taper=.42, curl=.3, lengths=(1, .8, .92), depth=.09, rings=12)
     spikes(h, [(0, 10, v(.04, .0, .46), .23), (-50, 34, v(-.26, -.10, .30), .22), (50, 34, v(.26, -.10, .32), .22), (-95, 42, v(-.46, .06, .16), .23), (95, 42, v(.46, .06, .18), .23),
-               (-132, 40, v(-.38, .30, .20), .25), (132, 40, v(.38, .30, .18), .25), (180, 34, v(.02, .40, .34), .26), (180, 62, v(.0, .46, .02), .25)], 1.25)
+               (-132, 40, v(-.38, .30, .20), .25), (132, 40, v(.38, .30, .18), .25), (180, 34, v(.02, .40, .34), .26)], 1.25)
     fringe(h, .16, 50, 4, sides=.08, taper=.4, tip=0, curl=.2, lengths=(1, .82, .94), high=.09, depth=.07, rings=9)
