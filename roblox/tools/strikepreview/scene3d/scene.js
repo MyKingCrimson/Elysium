@@ -230,37 +230,53 @@ const HG='vec3(1.,.824,.459)';
 const holyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{k:{value:0}},
  vertexShader:`attribute vec2 hv;varying vec2 vh;void main(){vh=hv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float k;varying vec2 vh;void main(){float x=vh.x,e=vh.y; // x across -1..1, e = end taper 0..1
-  vec3 g=${HG};float core=exp(-x*x*70.),mid=exp(-x*x*10.),wide=exp(-x*x*2.6);
-  vec3 c=vec3(1.)*core*.75+mix(g,vec3(1.),.45)*mid*.6+g*wide*.42;gl_FragColor=vec4(c*k*e,1.);}`});
+  vec3 g=${HG};float core=exp(-x*x*158.),mid=exp(-x*x*10.),wide=exp(-x*x*2.6)*(1.-smoothstep(.55,1.,abs(x))); // narrow core so gold shows round it; the wide layer reaches 0 at the border
+  vec3 c=vec3(1.)*core*.56+mix(g,vec3(1.),.3)*mid*.6+g*wide*.45;gl_FragColor=vec4(c*k*e,1.);}`});
 const holyGeo=new T.BufferGeometry();const holyM=new T.Mesh(holyGeo,holyMat);holyM.frustumCulled=false;holyM.renderOrder=4;if(HOLY)sc.add(holyM);
-const shaftMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+// shafts: 5 straight, parallel, evenly spaced on the ground across the view and centred on the target, all leaning the same 8 degrees.
+// They swell while the cut dims (one 0.2 s handover), hold, then let go together with the dark rising from the ground as one soft edge.
+const shaftMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{sw:{value:0},fr:{value:-9},day:{value:NIGHT?0:1}},
  vertexShader:`attribute vec4 sv;varying vec4 vs;void main(){vs=sv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec4 vs;void main(){float x=vs.x,y=vs.y,g=vs.z,a=vs.w; // x across -1..1, y 0 bottom..1 top, g age 0..1, a strength
-  vec3 gc=${HG};float prof=(exp(-x*x*4.5)*.75+exp(-x*x*16.)*.35)*(1.-smoothstep(.65,1.,abs(x)));
-  float front=g*1.05-.25;float vert=smoothstep(front-.2,front+.3,y)*(1.-smoothstep(.5,.98,y))*smoothstep(0.,.12,y); // the bottom lets go first: the light leaves upward
-  float life=smoothstep(0.,.18,g)*(1.-smoothstep(.6,1.,g));vec3 c=mix(gc,vec3(1.),exp(-x*x*14.)*.5);gl_FragColor=vec4(c*prof*vert*life*a*1.3,1.);}`});
+ fragmentShader:`uniform float sw,fr,day;varying vec4 vs;void main(){float x=vs.x,y=vs.y,H=vs.z,a=vs.w; // x across -1..1, y in studs from the foot
+  vec3 gc=mix(${HG},vec3(1.,.72,.3),day*.6);float prof=exp(-x*x*3.)*(1.-smoothstep(.5,1.,abs(x)));
+  float vert=smoothstep(0.,1.5,y)*(1.-smoothstep(H-4.,H,y))*smoothstep(fr,fr+2.5,y);
+  gl_FragColor=vec4(gc*prof*vert*sw*a,1.);}`});
 const shaftGeo=new T.BufferGeometry();const shaftM=new T.Mesh(shaftGeo,shaftMat);shaftM.frustumCulled=false;shaftM.renderOrder=4.5;if(HOLY)sc.add(shaftM);
+const moteMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+ vertexShader:`attribute vec3 mv;varying vec3 vm;void main(){vm=mv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 vm;void main(){float r=length(vm.xy);float d=exp(-r*r*5.)*(1.-smoothstep(.7,1.,r));gl_FragColor=vec4(${HG}*d*vm.z*.5,1.);}`});
+const moteGeo=new T.BufferGeometry();const moteM=new T.Mesh(moteGeo,moteMat);moteM.frustumCulled=false;moteM.renderOrder=4.6;if(HOLY)sc.add(moteM);
 const holyLight=new T.PointLight('#ffd275',0,14,1.3);if(HOLY)sc.add(holyLight);
-const holyPts=[];const HC=TW+.075,HOLD=.15,OPEN=.4;let shafts=null;const motes=[];
+const holyPts=[];const HC=TW+.075,HOLD=.15,HHAND=.2,REL=.35,RELT=.45;let shafts=null;const motes=[];
 function holyRec(t,hand,tip){if(HOLY&&t>=TW&&t<=TS+.005&&Math.floor(t*240)%2==0)holyPts.push({p:hand.clone().lerp(tip,.88),t})}
 function holyBuild(t){if(!HOLY)return;const rt=t-HC;
- // band brightness: drawn at .7, slow rise to 1 over the hold, then lets go as the shafts open
- const k=rt<0?.7:rt<HOLD?.7+.3*smooth(0,HOLD,rt):Math.max(0,1-(rt-HOLD)/.16);holyMat.uniforms.k.value=k;
+ // band: drawn at .7, slow rise to 1 over the hold, then dims as ONE line over the 0.2 s handover
+ const k=rt<0?.7:rt<HOLD?.7+.3*smooth(0,HOLD,rt):Math.max(0,1-smooth(HOLD,HOLD+HHAND,rt));holyMat.uniforms.k.value=k;
  const pts=holyPts.filter(h=>h.t<=t).map(h=>h.p);const n=pts.length;const pos=[],hv=[],id=[];const cp=cam.position;const W=1.25;
  if(n>2&&k>0){let pn=null;for(let i=0;i<n;i++){const p=pts[i],tg=pts[Math.min(i+1,n-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();const nv=tg.clone().cross(cp.clone().sub(p).normalize()).normalize();if(pn&&nv.dot(pn)<0)nv.negate();pn=nv.clone();
    const e=Math.min(1,i/4)*Math.min(1,(n-1-i)/6);for(const sg of[1,-1]){pos.push(p.x+nv.x*W*sg,p.y+nv.y*W*sg,p.z+nv.z*W*sg);hv.push(sg,e)}if(i<n-1){const b=i*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}}}
  holyGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));holyGeo.setAttribute('hv',new T.Float32BufferAttribute(hv,2));holyGeo.setIndex(id);
- // shafts
- if(!shafts&&rt>=HOLD&&n>6){seed=4242;shafts=[];const m=6;for(let j=0;j<m;j++){const p=pts[Math.floor((.25+.75*(j+.5)/m)*(n-1))];shafts.push({p:p.clone(),w:.5+R()*.9,hgt:3.2+R()*2.2,a:.7+R()*.3,d:R()*.05})}
-  for(let j=0;j<8;j++){const p=pts[Math.floor(R()*(n-1))].clone();motes.push({p,v:new T.Vector3((R()-.5)*.3,.6+R()*.5,(R()-.5)*.3),t0:HC+HOLD+R()*.1,s:.06+R()*.05})}}
+ // the spacing line is set once at the hit, for this viewer
+ if(!shafts&&rt>=.12){seed=4242;shafts=[];const d=foe.position.clone().sub(cp).setY(0).normalize();const side=new T.Vector3(0,1,0).cross(d).normalize();
+  const tilt=8*Math.PI/180;const axis=new T.Vector3(0,1,0).multiplyScalar(Math.cos(tilt)).addScaledVector(side,Math.sin(tilt));const wdir=side.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(new T.Vector3(0,1,0),-Math.sin(tilt));
+  // uneven gaps (1.2, 1.6, 1.4, 2.1); the middle one stands on the target and leads; the group sits 1 stud away from the attacker
+  const away=side.dot(foe.position.clone().sub(hero.position))>0?1:-1;const offs=[-2.8,-1.6,0,1.4,3.5],str=[.14,.24,.35,.24,.14];
+  for(let j=0;j<5;j++){const foot=foe.position.clone().addScaledVector(side,offs[j]+away).addScaledVector(d,.4+(R()-.5)*.6).setY(-.2);
+   shafts.push({foot,axis,wdir,w:j==2?1.1:(.5+R()*1.1)/2,H:j==2?11:8+R()*2,a:str[j]})}
+  for(let j=0;j<6;j++){const p=foe.position.clone().addScaledVector(side,(R()-.5)*5).setY(1+R()*3);motes.push({p,v:new T.Vector3(0,.5+R()*.4,0).addScaledVector(side,(R()-.5)*.2),t0:HC+HOLD+R()*.15,s:.07+R()*.04})}}
+ const sw=smooth(.12,.3,rt);shaftMat.uniforms.sw.value=sw;
+ // release: all together, the dark rises from the ground up as one soft edge
+ const fr=-2.5+smooth(REL,REL+RELT,rt)*13.5;shaftMat.uniforms.fr.value=fr;
  const sp=[],sv=[],sid=[];
- if(shafts)for(const sh of shafts){const g=(rt-HOLD-sh.d)/OPEN;if(g<0||g>1)continue;const side=new T.Vector3(0,1,0).cross(cp.clone().sub(sh.p).setY(0).normalize()).normalize();const H=sh.hgt*(.6+.4*smooth(0,.6,g));const k0=sp.length/3;
-  for(const [sx,sy] of [[-1,0],[1,0],[1,1],[-1,1]]){const q=sh.p.clone().addScaledVector(side,sx*sh.w).add(new T.Vector3(0,sy*H-.3,0));sp.push(q.x,q.y,q.z);sv.push(sx,sy,g,sh.a)}sid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
- for(const m of motes){const a=t-m.t0;if(a<0||a>.55)continue;const q=m.p.clone().addScaledVector(m.v,a);const side=new T.Vector3(0,1,0).cross(cp.clone().sub(q).setY(0).normalize()).normalize();const k0=sp.length/3;const s=m.s;
-  for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const r=q.clone().addScaledVector(side,sx*s).add(new T.Vector3(0,sy*s,0));sp.push(r.x,r.y,r.z);sv.push(sx*1.6,.5,Math.min(.55,a/.55*.6+.2),1.2)}sid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ if(shafts&&sw>0&&fr<12)for(const sh of shafts){const k0=sp.length/3;
+  for(const [sx,sy] of [[-1,0],[1,0],[1,1],[-1,1]]){const q=sh.foot.clone().addScaledVector(sh.wdir,sx*sh.w).addScaledVector(sh.axis,sy*sh.H);sp.push(q.x,q.y,q.z);sv.push(sx,sy*sh.H,sh.H,sh.a)}sid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
  shaftGeo.setAttribute('position',new T.Float32BufferAttribute(sp,3));shaftGeo.setAttribute('sv',new T.Float32BufferAttribute(sv,4));shaftGeo.setIndex(sid);
- // warm light on faces: slow rise through the hold, gentle fade as the shafts rise (never a flash)
- const L=rt<0?.3:rt<HOLD?.3+.7*smooth(0,HOLD,rt):Math.max(0,1-(rt-HOLD)/OPEN);if(n>2){const c=new T.Vector3();pts.forEach(p=>c.add(p));c.divideScalar(n);holyLight.position.copy(c)}holyLight.intensity=12*L}
+ const mp=[],mv=[],mid=[];
+ for(const m of motes){const a=t-m.t0;if(a<0||a>.7)continue;const q=m.p.clone().addScaledVector(m.v,a);const right=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0),up=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1);const k0=mp.length/3;
+  const al=smooth(0,.12,a)*(1-smooth(.4,.7,a));for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const r=q.clone().addScaledVector(right,sx*m.s).addScaledVector(up,sy*m.s);mp.push(r.x,r.y,r.z);mv.push(sx,sy,al)}mid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ moteGeo.setAttribute('position',new T.Float32BufferAttribute(mp,3));moteGeo.setAttribute('mv',new T.Float32BufferAttribute(mv,3));moteGeo.setIndex(mid);
+ // warm light on faces: slow rise through the hold, eases down with the handover, goes out with the release (never a flash)
+ const L=rt<0?.3:rt<HOLD?.3+.7*smooth(0,HOLD,rt):(1-.55*sw)*(1-smooth(REL,REL+RELT+.15,rt));if(n>2){const c=new T.Vector3();pts.forEach(p=>c.add(p));c.divideScalar(n);holyLight.position.copy(c)}holyLight.intensity=12*L}
 // ---- flow test (sea, movement only): a heavy water ribbon on a leash. Nodes are born at the tip 0.05 s behind it with ~40% of tip speed,
 // keep moving along the sweep after the sword stops (overshoot), are joined by soft springs (stretch thin / bunch thick), fall under gravity
 // from +0.12 s (thin parts fall faster), pour along the ground; a swell runs tail->head; the tail empties first.
