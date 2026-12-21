@@ -175,7 +175,7 @@ def steel_torso():
                       relief=plackart_relief, high=crest, thick=0.05, layers=gilded("t", 0.045),
                       bulge=lambda th, z: 0.085 * np.clip(1 - near(th, 0) / 38, 0, 1) * smooth(-0.75, 0.0, z)))
 
-    parts.append(limb("Belt", [(-0.685, 1.0, 0.665), (-0.61, 1.0, 0.70), (-0.535, 1.0, 0.69)], FULL, 5, us=13, vs=3, tone=HIDE, rims="",
+    parts.append(limb("Belt", [(-0.685, 1.0, 0.665), (-0.61, 1.0, 0.70), (-0.535, 1.0, 0.69)], FULL, 5, us=13, vs=3, tone=HIDE, rims="", bulge=lambda th, z: -0.11 * window(th, 180, 40, 20),
                       relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.045, 0.008, 0.006) + rivets(((c.x + 0.09) % 0.18) - 0.09, c.y, [(0, c.height / 2)], 0.022, 0.016),
                       layers=lambda c, h: [(smooth(0.024, 0.02, np.hypot(((c.x + 0.09) % 0.18) - 0.09, c.y - c.height / 2)), GILT)]))
     # the fauld: three lames sliding on rivets, drawn to a point in front
@@ -189,7 +189,7 @@ def steel_torso():
             return border(c, 0.036, 0.02, 0.012, "b")[0] + studs + ridge(near(heading(c), 0) / 57 * 0.65, 0.03, 0.014)
         parts.append(limb(f"Fauld{i}", [(z - 0.215, 1.0, b + 0.07), (z - 0.06, 1.0, b + 0.035), (z, 0.99, b)], FULL, 5, us=[-180, -150, -120, -90, -60, -34, -14, 0, 14, 34, 60, 90, 120, 150, 180], vs=3,
                           tone=ST if i % 2 == 0 else ST_DEEP, relief=lame, rims="b", thick=0.035, layers=gilded("b", 0.036) if last else None,
-                          bulge=lambda th, z: -0.10 * window(th, 180, 45, 20) * smooth(-0.6, -0.9, z),
+                          bulge=lambda th, z: -(0.04 + 0.18 * smooth(-0.62, -1.1, z)) * window(th, 180, 45, 20),
                           low=lambda th: -0.075 * np.clip(1 - near(th, 0) / 34, 0, 1) - 0.03 * np.clip(1 - near(th, 180) / 34, 0, 1)))
     # tassets: two keeled shields hung on straps over the thighs
     for s in (-1, 1):
@@ -325,7 +325,7 @@ def steel_boot():
     def lames(c):
         y = c.P[..., 1]
         step = np.where(y < 0.12, 0.018 * (((-y + 0.12) % 0.16) / 0.16), 0) * smooth(-0.86, -0.78, y)
-        return step + ridge(c.P[..., 0], 0.035, 0.018) * smooth(0.1, 0.0, y) + groove(c.P[..., 2] + 0.075, 0.016, 0.012) + rivets(np.abs(c.P[..., 0]) - 0.36, (y + 0.42) % 0.32 - 0.16, [(0, 0)], 0.022, 0.012) * (y < 0.1)
+        return step + ridge(c.P[..., 0], 0.035, 0.018) * smooth(0.1, 0.0, y) * smooth(-0.90, -0.80, y) + groove(c.P[..., 2] + 0.075, 0.016, 0.012) * smooth(-0.92, -0.84, y) + rivets(np.abs(c.P[..., 0]) - 0.36, (y + 0.42) % 0.32 - 0.16, [(0, 0)], 0.022, 0.012) * (y < 0.1)
     return [shoe("Sabaton", ST, STEEL_SHOE, lames, lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=[0, 0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1])]
 
 
@@ -691,8 +691,8 @@ def obsidian_greave():
 
 def obsidian_boot():
     parts = [shoe("Boot", PITCH, BOOT, lambda c: groove(c.P[..., 2] + 0.075, 0.016, 0.012) + groove(np.abs((c.P[..., 1] + 0.1) % 0.24 - 0.12), 0.012, 0.008), lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH)]
-    parts += [flake("Toe", (0, -0.28, 0.30), (0, -1.00, 0.02), 0.44, 521, out=(0, -0.35, 1), thick=0.08, tone=OB_PALE),
-              flake("ToeL", (-0.30, -0.16, 0.27), (-0.40, -0.80, 0.02), 0.34, 522, out=(-0.5, -0.2, 1), thick=0.06), flake("ToeR", (0.30, -0.16, 0.27), (0.40, -0.80, 0.02), 0.34, 523, out=(0.5, -0.2, 1), thick=0.06)]
+    parts += [flake("Toe", (0, -0.24, 0.36), (0, -1.06, 0.06), 0.46, 521, out=(0, -0.35, 1), thick=0.08, tone=OB_PALE),
+              flake("ToeL", (-0.32, -0.12, 0.33), (-0.44, -0.88, 0.02), 0.36, 522, out=(-0.5, -0.2, 1), thick=0.06), flake("ToeR", (0.32, -0.12, 0.33), (0.44, -0.88, 0.02), 0.36, 523, out=(0.5, -0.2, 1), thick=0.06)]
     return parts
 
 
