@@ -56,6 +56,7 @@ export const BROWS = {
   straight: { p: [[0, -1], [0.35, -5], [0.7, -7], [1, 9]], w: 29 },
   angled: { p: [[0, 19], [0.32, 3], [0.68, -17], [1, -1]], w: 31 },
   arched: { p: [[0, 4], [0.34, -13], [0.66, -24], [1, 9]], w: 26 },
+  worried: { p: [[0, -19], [0.3, -15], [0.66, -3], [1, 15]], w: 27 },
   heavy: { p: [[0, 20], [0.3, 13], [0.68, 0], [1, 14]], w: 42 },
 };
 const EYE = { x: 178, y: 14 };
@@ -93,6 +94,14 @@ function winged(c, g, k) {
   c.quadraticCurveTo(o[0] + (t[0] - o[0]) * 0.45, o[1] + 5, o[0] - 2, o[1] + 4);
   for (let i = 60; i >= 0; i--) c.lineTo(...g.up(i / 60)); c.closePath(); c.fillStyle = INK; c.fill();
 }
+// shut in a smile: one arched stroke, with two short lashes
+function shutEye(c, e, k) {
+  const L = bez([-e.w * 0.47, 22], [-e.w * 0.26, -34], [e.w * 0.24, -38], [e.w * 0.52, 14]);
+  if (T === TONES.deep) ink(c, (u) => { const p = L(u); return [p[0], p[1] + 11]; }, prof([[0, 0.5], [0.5, 14], [1, 0.5]]), T.pale, 1); // lifts the lid off dark skin
+  ink(c, L, prof([[0, 1], [0.3, 15 * k], [0.7, 19 * k], [1, 1]]), INK, 0, 90);
+  for (const [u, l] of [[0.8, 20], [0.92, 22]]) { const [x, y] = L(u); ink(c, bez([x - 4, y - 2], [x + l * 0.4, y - 3], [x + l * 0.9, y - 5], [x + l * 1.4, y - 14]), (q) => 9 * (1 - q), INK); }
+  ink(c, bez([-e.w * 0.2, 44], [-e.w * 0.05, 34], [e.w * 0.12, 34], [e.w * 0.26, 42]), prof([[0, 0.5], [0.5, 5], [1, 0.5]]), rgba(INK, 0.3));
+}
 function opening(c, g) { c.beginPath(); c.moveTo(...g.inn); poly(c, g.up); for (let i = 60; i >= 0; i--) c.lineTo(...g.low(i / 60)); c.closePath(); }
 const place = (c, side, fn, dx = 0, dy = 0) => { c.save(); c.translate(side * (EYE.x + dx), EYE.y + dy); c.scale(side, 1); fn(); c.restore(); };
 // where the iris sits in the eye's own frame: a touch towards the nose, tucked under the upper lid
@@ -106,28 +115,68 @@ function iris(c, x, y, R, pupil, side) {
   c.beginPath(); c.ellipse(x, y + R * 0.92, R * 0.8, R * 0.56, 0, 0, 7); c.fillStyle = '#ffffff'; c.fill();
   c.restore();
   c.beginPath(); c.arc(x, y, R - 3, 0, 7); c.lineWidth = 7; c.strokeStyle = '#343434'; c.stroke();
-  c.fillStyle = '#141010';
-  if (pupil === 'round') disc(c, x, y, R * 0.42, '#141010');
+  const P = '#141010';
+  c.fillStyle = P;
+  if (pupil === 'round') disc(c, x, y, R * 0.42, P);
   if (pupil === 'slit') { c.beginPath(); c.moveTo(x, y - R * 0.86); c.quadraticCurveTo(x + R * 0.34, y, x, y + R * 0.86); c.quadraticCurveTo(x - R * 0.34, y, x, y - R * 0.86); c.fill(); }
+  if (pupil === 'goat') { c.beginPath(); c.roundRect(x - R * 0.66, y - R * 0.19, R * 1.32, R * 0.4, R * 0.19); c.fill(); }
 }
-function special(c, x, y, R, kind) {
-  if (kind === 'hollow') disc(c, x, y, R * 1.4, '#ffffff'); // seen through the ring cut out of the black
-}
+const spokes = (c, x, y, n, r1, r2, turn = 0) => { c.beginPath(); for (let k = 0; k < n * 2; k++) { const a = k / n * Math.PI - Math.PI / 2 + turn, r = k % 2 ? r2 : r1; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); };
+
+// The eyes of the rarer faces: what the eye colour dyes. side: -1 / 1.
+const SPECIAL = {
+  hollow: (c, x, y, R) => disc(c, x, y, R * 1.4, '#ffffff'), // seen through the ring cut out of the black
+  voidstar: (c, x, y, R) => disc(c, x, y, R * 1.4, '#ffffff'), // seen through the star cut out of the black
+  ghost: (c, x, y, R) => disc(c, x, y, R, '#ffffff'),
+  glare: (c, x, y, R, s) => iris(c, x, y, R, 'round', s),
+  teary: (c, x, y, R, s) => iris(c, x, y, R, 'round', s),
+  star: (c, x, y, R, s) => iris(c, x, y, R, 'round', s),
+  mismatch: (c, x, y, R, s) => s < 0 && iris(c, x, y, R, 'round', s),
+  scar: (c, x, y, R, s) => s > 0 && iris(c, x, y, R, 'round', s),
+  dull: (c, x, y, R) => { disc(c, x, y, R, '#4a4a4a'); disc(c, x, y, R - 6, '#a6a6a6'); disc(c, x, y, R * 0.42, '#141010'); },
+  pinpoint: (c, x, y, R) => { disc(c, x, y, R, '#3a3a3a'); disc(c, x, y, R - 5, '#d8d8d8'); disc(c, x, y, R * 0.36, '#141010'); },
+  cross: (c, x, y, R, s) => { iris(c, x, y, R, 'none', s); c.fillStyle = '#141010'; for (const t of [0, Math.PI / 2]) { c.save(); c.translate(x, y); c.rotate(t); c.beginPath(); c.moveTo(-R * 0.17, -R * 0.74); c.lineTo(R * 0.17, -R * 0.74); c.lineTo(R * 0.09, 0); c.lineTo(R * 0.17, R * 0.74); c.lineTo(-R * 0.17, R * 0.74); c.lineTo(-R * 0.09, 0); c.closePath(); c.fill(); c.restore(); } },
+  spiral: (c, x, y, R) => { disc(c, x, y, R, '#343434'); disc(c, x, y, R - 6, '#f0f0f0'); ink(c, (u) => { const a = u * Math.PI * 4.6, q = R * (0.06 + 0.76 * u); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }, prof([[0, 7], [0.8, 9], [1, 2]]), '#2a2424', 0, 140); },
+  eclipse: (c, x, y, R) => { disc(c, x, y, R, '#1c1618'); spokes(c, x, y, 12, R * 0.97, R * 0.72); c.fillStyle = '#ffffff'; c.fill(); disc(c, x, y, R * 0.8, '#ffffff'); disc(c, x, y, R * 0.66, '#0d0a0c'); },
+  lotus: (c, x, y, R) => { disc(c, x, y, R, '#2c2c2c'); disc(c, x, y, R - 5, '#666666'); for (let k = 0; k < 6; k++) { c.save(); c.translate(x, y); c.rotate(k / 6 * Math.PI * 2); c.beginPath(); c.moveTo(0, -R * 0.12); c.quadraticCurveTo(R * 0.44, -R * 0.5, 0, -R * 0.9); c.quadraticCurveTo(-R * 0.44, -R * 0.5, 0, -R * 0.12); c.fillStyle = k % 2 ? '#dedede' : '#ffffff'; c.fill(); c.restore(); } disc(c, x, y, R * 0.2, '#141010'); },
+};
+// The first two are cut out of a black eye; the crown is painted in its own gold; a shut eye has none.
+const NO_IRIS = { crown: true, shut: true };
+const BLACK_EYE = { hollow: true, voidstar: true };
 function crownIris(c, x, y, R) { // gold sun, its own colour
   disc(c, x, y, R, '#5a3208'); disc(c, x, y, R - 6, '#c98a1c');
   c.save(); c.beginPath(); c.arc(x, y, R - 6, 0, 7); c.clip();
   c.beginPath(); c.ellipse(x, y + R, R, R * 0.8, 0, 0, 7); c.fillStyle = '#ffd45e'; c.fill();
-  c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 - Math.PI / 2, r = R * (k % 2 ? 0.5 : 0.8); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fillStyle = '#ffe28a'; c.fill();
+  spokes(c, x, y, 8, R * 0.8, R * 0.5); c.fillStyle = '#ffe28a'; c.fill();
   c.fillStyle = 'rgba(70,34,6,.45)'; c.fillRect(x - R, y - R, 2 * R, R * 0.8); c.restore(); disc(c, x, y, R * 0.36, '#2a1606');
 }
+// one eye that keeps its own colour while the other takes the dye
+function ownIris(c, x, y, R, col, pupil, side) {
+  const m = new OffscreenCanvas(240, 240), k = m.getContext('2d'); iris(k, 120, 120, R, pupil, side);
+  const t = new OffscreenCanvas(240, 240), q = t.getContext('2d'); q.drawImage(m, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = col; q.fillRect(0, 0, 240, 240); q.globalCompositeOperation = 'destination-in'; q.drawImage(m, 0, 0);
+  c.drawImage(t, x - 120, y - 120);
+}
+// the Aesir's gilded eye with its mark
+function runeEye(c, x, y, R) {
+  c.fillStyle = '#e2b553'; c.fillRect(-200, -200, 400, 400); c.beginPath(); c.ellipse(0, 46, 120, 44, 0, 0, 7); c.fillStyle = '#f7dc92'; c.fill();
+  const P = '#5a3a10'; ink(c, (u) => [x, y - R * 0.86 + u * R * 1.7], prof([[0, 3], [0.5, 9], [1, 3]]), P); for (const k of [-0.42, 0.06]) for (const q of [-1, 1]) ink(c, bez([x, y + R * (k + 0.3)], [x + q * R * 0.2, y + R * (k + 0.16)], [x + q * R * 0.3, y + R * k], [x + q * R * 0.5, y + R * (k - 0.1)]), prof([[0, 7], [1, 2]]), P);
+}
+const eyeOf = (f) => ({ ...EYES[f.eye], ...f.eyeFix });
+const solidEyes = (f, pupil) => !f.special && (pupil === 'glow' || pupil === 'none');
 
 function drawIris(c, f, pupil) {
-  const e = { ...EYES[f.eye], ...f.eyeFix };
-  if (f.special === 'crown') return;
+  const e = eyeOf(f);
+  if (NO_IRIS[f.special]) return;
   for (const s of [-1, 1]) place(c, s, () => {
     const g = eyeCurves(e), [x, y] = irisAt(e, s, f);
     c.save(); opening(c, g); c.clip();
-    if (f.special) special(c, x, y, e.R, f.special); else iris(c, x, y, e.R, pupil, s);
+    if (f.special) SPECIAL[f.special](c, x, y, e.R, s);
+    else if (solidEyes(f, pupil)) { // no pupil: light from within (glow), or one flat stone colour (none)
+      const glow = pupil === 'glow'; c.fillStyle = glow ? '#c4c4c4' : '#8c8c8c'; c.fillRect(-200, -200, 400, 400);
+      c.beginPath(); c.ellipse(x, y + 12, e.w * (glow ? 0.4 : 0.36), glow ? 40 : 30, 0, 0, 7); c.fillStyle = glow ? '#ffffff' : '#cccccc'; c.fill();
+      if (!glow) { c.beginPath(); c.ellipse(x, y + 26, e.w * 0.25, 20, 0, 0, 7); c.fillStyle = '#ffffff'; c.fill(); }
+    } else if (pupil === 'rune') { if (s > 0) iris(c, x, y, e.R, 'round', s); }
+    else iris(c, x, y, e.R, pupil, s);
     c.restore();
   });
 }
@@ -137,49 +186,73 @@ function drawIris(c, f, pupil) {
 // lighter stroke under the lip and beside the nose.
 function drawFace(c, f, pupil, tone) {
   T = TONES[tone] || TONES.fair;
-  const e = { ...EYES[f.eye], ...f.eyeFix }, k = f.lash ?? 1;
+  const e = eyeOf(f), k = f.lash ?? 1, sp = f.special, solid = solidEyes(f, pupil), black = BLACK_EYE[sp];
   for (const s of [-1, 1]) {
+    const own = (sp === 'mismatch' && s > 0) || (sp === 'scar' && s < 0) || (!sp && pupil === 'rune' && s < 0); // this eye keeps its own colour
+    if (sp === 'shut') { place(c, s, () => shutEye(c, e, k)); continue; }
     place(c, s, () => {
       const g = eyeCurves(e, f.wing), [x, y] = irisAt(e, s, f), R = e.R;
       // the lid: one pale flat plane over the lashes, which keeps the eye readable on dark skin
       const cr = (e.crease ?? 1), crease = thru([[g.inn[0] + 14, -16 - 12 * cr], ...e.up.map(([q, yy]) => [g.inn[0] + q * e.w, yy - 15 - 9 * cr - e.tilt * q]), [g.out[0] + 6, -e.tilt - 24 - 6 * cr]]);
       c.beginPath(); c.moveTo(...g.inn); poly(c, crease); for (let i = 60; i >= 0; i--) c.lineTo(...g.up(i / 60)); c.closePath(); c.fillStyle = T.lid; c.fill();
-      // whites, with a hole for the dyed iris below
       c.save(); opening(c, g); c.clip();
-      const holed = !f.special;
-      c.beginPath(); c.rect(-200, -200, 400, 400); if (holed) { c.moveTo(x + R - 2, y); c.arc(x, y, R - 2, 0, Math.PI * 2, true); }
-      c.fillStyle = f.special === 'hollow' ? '#100b0d' : '#f4ece0';
-      c.fill();
-      if (f.special === 'hollow') { // the dye shines through the black: one thin broken ring, its light fading outwards
+      // whites, with a hole for the dyed iris below
+      const holed = !black && !own && !NO_IRIS[sp];
+      if (!solid) {
+        c.beginPath(); c.rect(-200, -200, 400, 400); if (holed) { c.moveTo(x + R - 2, y); c.arc(x, y, R - 2, 0, Math.PI * 2, true); }
+        c.fillStyle = black ? '#100b0d' : sp === 'ghost' ? '#dfe6e8' : '#f4ece0'; c.fill();
+      }
+      if (sp === 'ghost') { disc(c, x, y, R, 'rgba(236,242,243,.62)'); disc(c, x, y, R * 0.62, 'rgba(240,245,246,.6)'); } // the colour is only a breath of it
+      if (black) { // the dye shines through the black
         c.globalCompositeOperation = 'destination-out';
         const G = c.createRadialGradient(x, y, R * 0.6, x, y, R * 1.25); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(0.08, 'rgba(0,0,0,.26)'); G.addColorStop(0.35, 'rgba(0,0,0,.17)'); G.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = G; c.fillRect(x - 100, y - 100, 200, 200);
-        for (const [a0, a1, w] of [[0.1, 2.2, 7], [3.05, 5.35, 6]]) ink(c, (u) => { const a = lerp(a0, a1, u); return [x + Math.cos(a) * R * 0.64, y + Math.sin(a) * R * 0.64]; }, prof([[0, 0.5], [0.22, w], [0.8, w], [1, 0.5]]), '#000', 0, 40);
+        if (sp === 'hollow') { // one thin broken ring, its light fading outwards
+          c.fillStyle = G; c.fillRect(x - 100, y - 100, 200, 200);
+          for (const [a0, a1, w] of [[0.1, 2.2, 7], [3.05, 5.35, 6]]) ink(c, (u) => { const a = lerp(a0, a1, u); return [x + Math.cos(a) * R * 0.64, y + Math.sin(a) * R * 0.64]; }, prof([[0, 0.5], [0.22, w], [0.8, w], [1, 0.5]]), '#000', 0, 40);
+        } else { // a four-pointed star
+          disc(c, x, y, R * 0.5, 'rgba(0,0,0,.2)'); spokes(c, x, y, 4, R * 0.96, R * 0.2); c.fillStyle = '#000'; c.fill();
+        }
         c.globalCompositeOperation = 'source-over';
+        if (sp === 'voidstar') for (const [dx, dy, q] of [[-48, 10, 3.5], [50, -8, 4], [34, 14, 2.6], [-30, -20, 2.6]]) disc(c, x + dx, y + dy, q, '#cfc6e6');
       }
-      if (f.special === 'crown') crownIris(c, x, y, R);
+      if (sp === 'crown') crownIris(c, x, y, R);
+      if (sp === 'mismatch' && own) ownIris(c, x, y, R, '#9fd0ea', 'round', s);
+      if (sp === 'scar' && own) { disc(c, x, y, R, '#9aa6ab'); disc(c, x, y, R - 6, '#cfd8da'); disc(c, x, y + 4, R * 0.5, '#dfe6e7'); }
+      if (!sp && own) runeEye(c, x, y, R);
       // the lid's flat shadow over the top of the eye
-      if (f.special !== 'hollow') ink(c, g.up, prof([[0, 6], [0.5, 19], [1, 12]]), 'rgba(58,32,40,.34)', 1);
+      if (!black) ink(c, g.up, prof([[0, 6], [0.5, 19], [1, 12]]), 'rgba(58,32,40,.34)', 1);
+      if (sp === 'glare') { c.fillStyle = 'rgba(24,14,14,.8)'; c.fillRect(-200, -200, 400, 200 + y + 3); } // shadowed to the middle of the eye
+      if (sp === 'teary') ink(c, (u) => g.low(0.04 + 0.92 * u), prof([[0, 3], [0.5, 15], [1, 3]]), 'rgba(196,228,240,.85)', -1);
       c.restore();
-      // upper lash: one thick curve, heaviest at the outer corner, drawn out into a point
       lash(c, g, k, f.lashType || 'plain');
-      ink(c, (u) => { const p = g.low(0.04 + u * 0.94); return p; }, prof([[0, 2], [0.5, 4], [1, 4]]), rgba(INK, 0.34));
+      ink(c, (u) => g.low(0.04 + u * 0.94), prof([[0, 2], [0.5, 4], [1, 4]]), rgba(INK, 0.34));
       // crease: one short light stroke
       ink(c, (u) => crease(0.24 + 0.62 * u), prof([[0, 0.5], [0.5, 5.5], [1, 0.5]]), rgba(INK, 0.4));
       // lower line: short and light, under the outer half
       ink(c, (u) => { const p = g.low(0.5 + 0.48 * u); return [p[0], p[1] + 2]; }, prof([[0, 0.5], [0.6, 6], [1, 4]]), rgba(INK, 0.62), 1);
       // on dark skin the black eye needs a thin lighter edge, or it melts into the face
-      if (f.special === 'hollow' && T === TONES.deep) { ink(c, g.low, prof([[0, 1], [0.5, 6], [1, 2]]), 'rgba(206,140,112,.62)', -1); ink(c, g.up, prof([[0, 1], [0.5, 4.5], [1, 1.5]]), 'rgba(206,140,112,.5)', 1); }
-      if (f.bags) ink(c, (u) => { const p = g.low(0.16 + 0.5 * u); return [p[0], p[1] + 20]; }, prof([[0, 0.5], [0.5, 5], [1, 0.5]]), rgba(INK, 0.32));
+      if (black && T === TONES.deep) { ink(c, g.low, prof([[0, 1], [0.5, 6], [1, 2]]), 'rgba(206,140,112,.62)', -1); ink(c, g.up, prof([[0, 1], [0.5, 4.5], [1, 1.5]]), 'rgba(206,140,112,.5)', 1); }
+      if (f.bags > 2) ink(c, (u) => g.low(0.08 + 0.8 * u), prof([[0, 0.5], [0.5, 30], [1, 0.5]]), 'rgba(84,48,74,.3)', 1); // nights without sleep
+      if (f.bags) ink(c, (u) => { const p = g.low(0.16 + 0.5 * u); return [p[0], p[1] + 20]; }, prof([[0, 0.5], [0.5, 5 * f.bags], [1, 0.5]]), rgba(INK, 0.32));
+      if (sp === 'teary') { const [tx, ty] = g.low(0.72); c.beginPath(); c.moveTo(tx, ty + 4); c.quadraticCurveTo(tx + 13, ty + 24, tx, ty + 32); c.quadraticCurveTo(tx - 13, ty + 24, tx, ty + 4); c.fillStyle = '#d3ebf4'; c.fill(); }
     });
     // the light sits on the same side in both eyes
     const e2 = irisAt(e, s, f), hx = s * EYE.x + s * e2[0], hy = EYE.y + e2[1], R = e.R;
-    if (f.special !== 'hollow') {
+    const LIGHT = '#fffaf2', dark = black || solid || own && sp !== 'mismatch' || sp === 'ghost' || sp === 'dull';
+    if (!dark) {
       c.save(); c.translate(s * EYE.x, EYE.y); c.scale(s, 1); opening(c, eyeCurves(e)); c.scale(s, 1); c.translate(-s * EYE.x, -EYE.y); c.clip();
-      c.beginPath(); c.ellipse(hx - R * 0.36, hy - R * 0.2, R * 0.25, R * 0.2, -0.6, 0, 7); c.fillStyle = '#fffaf2'; c.fill();
-      disc(c, hx + R * 0.4, hy + R * 0.44, R * 0.09, 'rgba(255,250,242,.85)');
+      if (sp === 'star') { spokes(c, hx - R * 0.24, hy - R * 0.2, 4, R * 0.66, R * 0.17); c.fillStyle = LIGHT; c.fill(); spokes(c, hx + R * 0.44, hy + R * 0.4, 4, R * 0.32, R * 0.09); c.fill(); }
+      else if (sp === 'glare') disc(c, hx - R * 0.3, hy + R * 0.34, R * 0.12, LIGHT);
+      else {
+        c.beginPath(); c.ellipse(hx - R * 0.36, hy - R * 0.2, R * (sp === 'teary' ? 0.33 : 0.25), R * (sp === 'teary' ? 0.27 : 0.2), -0.6, 0, 7); c.fillStyle = LIGHT; c.fill();
+        disc(c, hx + R * 0.4, hy + R * 0.44, R * (sp === 'teary' ? 0.17 : 0.09), 'rgba(255,250,242,.9)');
+      }
       c.restore();
     }
+  }
+  if (sp === 'scar') { // an old healed line, a shade paler than the skin
+    const L = bez([-150, -128], [-166, -60], [-184, 60], [-196, 128]);
+    ink(c, L, prof([[0, 0.5], [0.5, 19], [1, 0.5]]), soft(0.34)); ink(c, L, prof([[0, 0.5], [0.5, 11], [1, 0.5]]), T === TONES.deep ? 'rgba(206,150,126,.9)' : 'rgba(255,236,222,.8)');
   }
   if (f.own) f.own(c, f);
   else { // nose and mouth, a little larger than sketched
@@ -210,18 +283,25 @@ const MOUTHS = {
   wide: (c) => lips(c, [[-128, 226], [-72, 242], [-4, 245], [66, 240], [132, 218]], 1.05, [2, 2, 1.15]),
   crooked: (c) => lips(c, [[-104, 249], [-58, 241], [-8, 243], [46, 236], [98, 219]], 1.1, [-4, 0, 0.95]),
   open: (c) => { // lips just apart, a dark gap and the edge of the upper teeth
-    const up = thru([[-86, 236], [-44, 231], [0, 235], [44, 230], [90, 232]]), lo = thru([[-86, 236], [-46, 253], [0, 260], [48, 252], [90, 232]]);
+    const up = thru([[-86, 236], [-44, 231], [0, 235], [44, 230], [90, 232]]), lo = thru([[-86, 236], [-46, 249], [0, 254], [48, 248], [90, 232]]);
     c.save(); c.beginPath(); poly(c, up); for (let i = 60; i >= 0; i--) c.lineTo(...lo(i / 60)); c.closePath(); c.fillStyle = '#4a1d1a'; c.fill(); c.clip();
     ink(c, (u) => { const p = up(0.14 + 0.72 * u); return [p[0], p[1] + 3]; }, prof([[0, 1], [0.5, 10], [1, 1]]), '#eadfce', 1); c.restore();
-    ink(c, up, prof([[0, 1], [0.1, 10], [0.5, 8], [0.9, 10], [1, 1]]), rgba(T.lip, 0.95)); ink(c, lo, prof([[0, 1], [0.5, 5], [1, 1]]), rgba(T.lip, 0.75));
+    ink(c, up, prof([[0, 1], [0.1, 8], [0.5, 6], [0.9, 8], [1, 1]]), rgba(T.lip, 0.9)); ink(c, lo, prof([[0, 1], [0.5, 3.5], [1, 1]]), rgba(T.lip, 0.6));
     ink(c, bez([-34, 274], [-14, 282], [18, 282], [36, 273]), prof([[0, 0.5], [0.5, 11 * T.under], [1, 0.5]]), T.pale); ink(c, bez([-38, 287], [-16, 294], [18, 294], [40, 286]), prof([[0, 0.5], [0.5, 8], [1, 0.5]]), soft(0.3));
   },
   scowl: (c) => lips(c, [[-130, 262], [-74, 243], [0, 236], [72, 242], [128, 257]], 1.35, [0, 4, 1.2]),
+  sad: (c) => lips(c, [[-80, 253], [-44, 242], [-2, 238], [40, 242], [78, 251]], 1, [0, -2, 0.85]),
+  grin: (c) => { // an open smile: the upper teeth, a dark mouth, the tongue
+    const up = thru([[-112, 214], [-56, 230], [0, 234], [58, 229], [116, 210]]), lo = thru([[-112, 214], [-66, 262], [0, 284], [68, 260], [116, 210]]);
+    c.save(); c.beginPath(); poly(c, up); for (let i = 60; i >= 0; i--) c.lineTo(...lo(i / 60)); c.closePath(); c.fillStyle = '#4a1d1a'; c.fill(); c.clip();
+    c.beginPath(); c.ellipse(2, 290, 52, 26, 0, 0, 7); c.fillStyle = '#b4645a'; c.fill(); ink(c, (u) => up(0.04 + 0.92 * u), prof([[0, 4], [0.5, 19], [1, 4]]), '#f1e7d6', 1); c.restore();
+    ink(c, up, prof([[0, 2], [0.1, 10], [0.5, 8], [0.9, 10], [1, 2]]), rgba(T.lip, 0.95)); ink(c, lo, prof([[0, 1], [0.5, 7], [1, 1]]), rgba(T.lip, 0.85));
+  },
   proud: (c) => lips(c, [[-78, 234], [-32, 242], [0, 237], [34, 241], [92, 222]], 1.05, [2, 0, 0.9]),
   bared: (c) => {
-    const up = thru([[-92, 232], [-46, 226], [0, 230], [48, 224], [96, 226]]), lo = thru([[-92, 232], [-48, 256], [0, 260], [50, 254], [96, 226]]);
+    const up = thru([[-100, 250], [-52, 227], [0, 224], [56, 223], [104, 242]]), lo = thru([[-100, 250], [-54, 264], [0, 262], [56, 262], [104, 242]]);
     c.beginPath(); poly(c, up); for (let i = 60; i >= 0; i--) c.lineTo(...lo(i / 60)); c.closePath(); c.fillStyle = '#f1e7d6'; c.fill();
-    ink(c, thru([[-78, 239], [0, 244], [82, 236]]), () => 4, rgba(T.lip, 0.55)); ink(c, up, prof([[0, 2], [0.1, 11], [0.5, 9], [0.9, 11], [1, 2]]), rgba(T.lip, 0.95)); ink(c, lo, prof([[0, 2], [0.5, 7], [1, 2]]), rgba(T.lip, 0.9));
+    ink(c, thru([[-86, 250], [-44, 246], [0, 243], [46, 243], [90, 243]]), () => 4, rgba(T.lip, 0.55)); ink(c, up, prof([[0, 2], [0.1, 11], [0.5, 9], [0.9, 11], [1, 2]]), rgba(T.lip, 0.95)); ink(c, lo, prof([[0, 2], [0.5, 7], [1, 2]]), rgba(T.lip, 0.9));
   },
 };
 
@@ -244,6 +324,50 @@ function drawBrows(c, f, people) {
 
 // --- Peoples ----------------------------------------------------------------------------------
 const MARKS = {
+  Dwarf(c) { // the beard, dyed like the brows: locks from the ears to the chin, and a moustache over the lip
+    const F = '#ffffff', D = 'rgba(0,0,0,.30)', lock = (P, w, d = true) => { const fn = bez(...P); ink(c, fn, prof([[0, w * 0.5], [0.35, w], [1, 0.5]]), F, 0, 60); if (d) ink(c, (u) => { const p = fn(0.12 + 0.8 * u); return [p[0], p[1] + w * 0.16]; }, prof([[0, 0.5], [0.4, w * 0.16], [1, 0.5]]), D); };
+    for (const s of [-1, 1]) {
+      c.beginPath(); c.moveTo(s * 470, 20); c.bezierCurveTo(s * 400, 60, s * 380, 150, s * 296, 206); c.bezierCurveTo(s * 240, 246, s * 190, 262, s * 150, 286); c.bezierCurveTo(s * 110, 316, s * 50, 318, 0, 306); c.lineTo(0, 470); c.lineTo(s * 260, 470); c.bezierCurveTo(s * 400, 400, s * 460, 260, s * 474, 110); c.closePath(); c.fillStyle = F; c.fill();
+      for (const [x0, y0, x1, y1, x2, y2, w] of [[418, 90, 400, 230, 300, 350, 10], [352, 180, 330, 290, 236, 400, 11], [270, 246, 250, 340, 170, 440, 11], [186, 290, 176, 370, 104, 462, 11], [96, 326, 92, 390, 44, 468, 10]]) ink(c, bez([s * x0, y0], [s * x1, y1 - 40], [s * x1, y1], [s * x2, y2]), prof([[0, 0.5], [0.45, w], [1, 0.5]]), D);
+      lock([[s * 4, 186], [s * 60, 176], [s * 128, 204], [s * 206, 288]], 46);
+      lock([[s * 2, 196], [s * 40, 192], [s * 92, 206], [s * 150, 250]], 30, false);
+    }
+    ink(c, bez([0, 322], [6, 370], [-6, 420], [0, 468]), prof([[0, 0.5], [0.5, 9], [1, 0.5]]), D);
+  },
+  Vampire(c) { // two fangs below the lip, and a bruise-violet shade under the eyes
+    for (const s of [-1, 1]) {
+      ink(c, bez([s * 96, 66], [s * 146, 98], [s * 210, 96], [s * 262, 52]), prof([[0, 0.5], [0.5, 24], [1, 0.5]]), 'rgba(104,70,110,.34)');
+      c.beginPath(); c.moveTo(s * 36, 240); c.lineTo(s * 62, 240); c.quadraticCurveTo(s * 58, 264, s * 48, 278); c.quadraticCurveTo(s * 38, 262, s * 36, 240); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = 'rgba(70,26,32,.8)'; c.stroke();
+    }
+  },
+  WoodElf(c) { // living lights: one arc of them on each cheek and three on the brow, joined by a fine stem
+    const P = '#dcf4e8', light = (x, y, r) => { disc(c, x, y, r * 2.1, 'rgba(220,244,232,.16)'); disc(c, x, y, r, P); };
+    for (const s of [-1, 1]) {
+      const L = bez([s * 116, 128], [s * 196, 156], [s * 290, 120], [s * 322, 10]); ink(c, L, prof([[0, 1], [0.5, 5], [1, 1]]), 'rgba(220,244,232,.42)');
+      for (const [u, r] of [[0.02, 6], [0.24, 9], [0.46, 13], [0.7, 10], [0.96, 7]]) light(...L(u), r);
+    }
+    for (const [x, y, r] of [[0, -222, 12], [-52, -206, 8], [52, -206, 8]]) light(x, y, r);
+  },
+  Tiefling(c) { // a brand: one long point under each eye, and one on the brow
+    const M = 'rgba(38,14,16,.86)';
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 150, 70); c.quadraticCurveTo(s * 178, 84, s * 206, 70); c.quadraticCurveTo(s * 184, 110, s * 180, 196); c.quadraticCurveTo(s * 172, 112, s * 150, 70); c.closePath(); c.fillStyle = M; c.fill(); }
+    c.beginPath(); c.moveTo(0, -250); c.quadraticCurveTo(10, -190, 24, -176); c.quadraticCurveTo(8, -164, 0, -118); c.quadraticCurveTo(-8, -164, -24, -176); c.quadraticCurveTo(-10, -190, 0, -250); c.closePath(); c.fillStyle = M; c.fill();
+  },
+  Aesir(c) { // a made people: one seam mended with gold through the gilded eye, and a rune on the other cheek
+    const G = '#d3a548', seam = (P, w = 9) => ink(c, thru(P), prof([[0, 1], [0.3, w], [0.7, w * 0.8], [1, 1]]), G, 0, 80);
+    seam([[-232, -330], [-206, -240], [-224, -160], [-204, -96]], 11); seam([[-214, 74], [-238, 130], [-214, 200], [-236, 280], [-196, 370]], 11);
+    seam([[-214, 200], [-168, 222], [-150, 262]], 6); seam([[-218, -196], [-268, -214], [-300, -260]], 6); seam([[-230, 262], [-280, 280], [-306, 330]], 6);
+    const B = 'rgba(74,110,164,.95)', k = (P) => ink(c, bez(...P), prof([[0, 4], [0.5, 10], [1, 3]]), B);
+    k([[232, 84], [230, 120], [232, 160], [230, 196]]); k([[232, 122], [250, 112], [262, 98], [276, 84]]); k([[232, 160], [250, 150], [262, 136], [276, 122]]);
+  },
+  Vanir(c) { // leaf veins growing in from the temples
+    const G = 'rgba(122,142,58,.95)', v = (P, w) => ink(c, bez(...P), prof([[0, w], [0.6, w * 0.6], [1, 0.5]]), G);
+    for (const s of [-1, 1]) {
+      const q = (P) => P.map(([x, y]) => [s * x, y]);
+      v(q([[420, 60], [370, 70], [320, 100], [236, 172]]), 13); v(q([[366, 78], [340, 60], [318, 50], [292, 48]]), 8); v(q([[316, 112], [310, 140], [300, 168], [276, 200]]), 8); v(q([[282, 136], [262, 126], [244, 120], [222, 122]]), 6);
+      for (const [x, y, a] of [[292, 48, 3.0], [276, 200, 2.1], [222, 122, 3.0], [236, 172, 2.5]]) { c.save(); c.translate(s * x, y); c.scale(s, 1); c.rotate(a); c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(12, -13, 32, 0); c.quadraticCurveTo(12, 13, -4, 0); c.fillStyle = G; c.fill(); c.restore(); }
+    }
+  },
   Orc(c) { // a painted band across the eyes, brushed out to points
     ink(c, thru([[-330, 6], [-180, 16], [0, 26], [180, 14], [330, 0]]), prof([[0, 2], [0.12, 50], [0.32, 92], [0.5, 54], [0.68, 92], [0.88, 54], [1, 2]]), 'rgba(132,50,40,.92)', 0, 90);
     // the heavy underlip the tusks grow from
@@ -282,6 +406,7 @@ const MARKS = {
     for (const s of [-1, 1]) ink(c, bez([s * 34, -66], [s * 48, -10], [s * 52, 40], [s * 88, 92]), prof([[0, 0.5], [0.6, 13], [1, 0.5]]), D);
   },
 };
+const GROWL = { firm: true, bared: true, straight: true, smirk: true, scowl: true }, GRIN = { smile: true, grin: true, wide: true };
 // peoples whose face replaces the shared nose and mouth
 const OWN = {
   Werewolf(c, f) {
@@ -292,49 +417,107 @@ const OWN = {
     for (const s of [-1, 1]) ink(c, bez([s * 70, 128], [s * 56, 142], [s * 40, 138], [s * 34, 124]), prof([[0, 0.5], [0.5, 8], [1, 0.5]]), 'rgba(255,240,226,.20)');
     ink(c, bez([0, 176], [0, 196], [1, 210], [0, 228]), () => 10, N);
     // the lip line, longer and higher on one side, with the teeth behind it
-    const jaw = (s) => bez([0, 224], [s * 40, 258], [s * 118, 226], [s * 172, s > 0 ? 252 : 268]);
+    // three tempers: a growl, a calm line and a grin, taken from the rolled face's own mouth
+    const mood = GRIN[f.mouth] ? 'grin' : GROWL[f.mouth] ? 'growl' : 'calm';
+    const jaw = (s) => mood === 'growl' ? bez([0, 224], [s * 40, 258], [s * 118, 226], [s * 172, s > 0 ? 252 : 268]) : mood === 'grin' ? bez([0, 226], [s * 40, 268], [s * 112, 262], [s * 170, s > 0 ? 188 : 204]) : bez([0, 226], [s * 40, 256], [s * 104, 250], [s * 158, s > 0 ? 232 : 236]);
     const fang = (s, u, w, l, lean) => { const [x, y] = jaw(s)(u); c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.7 + lean * 0.3, y + l * 0.6, x + lean, y + l); c.quadraticCurveTo(x + w * 0.9, y + l * 0.45, x + w, y); c.closePath(); c.fillStyle = W; c.fill(); c.lineWidth = 3; c.strokeStyle = rgba(N, 0.55); c.stroke(); };
-    fang(1, 0.6, 16, 56, 4); fang(1, 0.78, 9, 24, 2); fang(-1, 0.57, 14, 42, -3);
+    if (mood !== 'calm') { fang(1, 0.6, 16, 56, 4); fang(1, 0.78, 9, 24, 2); }
+    fang(-1, 0.57, 14, 42, -3);
     for (const s of [-1, 1]) ink(c, jaw(s), prof([[0, 9], [0.5, 11], [0.9, 14], [1, 1]]), N);
     // whisker spots and the shadow under the jaw
     for (const s of [-1, 1]) for (const [x, y] of [[104, 166], [134, 182], [112, 202]]) disc(c, s * x, y, 5.5, rgba(N, 0.5));
     ink(c, bez([-60, 326], [-24, 340], [24, 340], [58, 324]), prof([[0, 0.5], [0.5, 12], [1, 0.5]]), rgba(N, 0.42));
   },
 };
-// fix: what a people changes on any rolled face. Beast and orc eyes never wear a wing.
+// pupil: the eyes of the people; heavy: thicker, lower brows; noWing: beast and orc eyes wear plain lashes only.
 export const PEOPLE = {
-  Human: {}, HighElf: {},
-  Orc: { browW: 1.42, browY: 13, fix: { lashType: 'plain', mouth: 'scowl' } },
-  Werewolf: { browW: 1.75, browY: 5, fix: { lashType: 'plain', lash: 1.15 } },
+  Human: {}, Dwarf: { heavy: true }, Vampire: { pupil: 'slit' }, HighElf: {}, WoodElf: { pupil: 'glow' }, Tiefling: { pupil: 'none' },
+  Orc: { heavy: true, noWing: true }, Werewolf: { heavy: true, noWing: true }, Aesir: { pupil: 'rune' }, Vanir: { pupil: 'goat' },
 };
+const HEAVY = { browW: 1.5, browY: 9 };
 
-// --- Rolled faces of the pilot ----------------------------------------------------------------
+// --- Rolled faces -----------------------------------------------------------------------------
+// No two faces of a grade share both eye shape and mouth; about a third wear the winged lash.
+const BIG = { w: 184, tilt: 5, up: [[0.18, -48], [0.5, -69], [0.82, -48]], low: [[0.26, 30], [0.6, 42], [0.86, 24]] };
 export const FACES = {
-  Steady: { eye: 'almond', brow: 'straight', mouth: 'straight', nose: 'tip', lashType: 'plain', eyeFix: { up: [[0.2, -35], [0.52, -49], [0.82, -33]] } },
+  // Common
+  Steady: { eye: 'almond', brow: 'straight', mouth: 'straight', nose: 'tip', eyeFix: { up: [[0.2, -35], [0.52, -49], [0.82, -33]] } },
   Keen: { eye: 'sharp', brow: 'angled', mouth: 'smirk', nose: 'side', browY: 14, lashType: 'wing', wing: 1.35, lash: 1.1 },
-  Gentle: { eye: 'round', brow: 'soft', mouth: 'smile', nose: 'tip', browY: -1, browW: 1.12, lashType: 'soft', lash: 1.1 },
-  Hollow: { eye: 'almond', brow: 'heavy', mouth: 'firm', nose: 'side', browY: 1, special: 'hollow', bags: true, lashType: 'plain', lash: 0.9 },
-  Crowned: { eye: 'hooded', brow: 'arched', mouth: 'wide', nose: 'side', special: 'crown', browY: 2, lashType: 'wing', wing: 1.3, lash: 1.1, browLift: 6, eyeFix: { R: 47, up: [[0.18, -34], [0.5, -46], [0.84, -34]] } },
-  Stern: { eye: 'narrow', brow: 'heavy', mouth: 'firm', nose: 'broad', browY: 8, frown: 1, lashType: 'plain' },
   Hooded: { eye: 'hooded', brow: 'arched', mouth: 'crooked', nose: 'side', lashType: 'wing', wing: 1.4 },
+  Bright: { eye: 'round', brow: 'arched', mouth: 'grin', nose: 'tip', browY: -20, browW: 1.05, lashType: 'soft', lash: 1.1 },
+  Stern: { eye: 'narrow', brow: 'heavy', mouth: 'scowl', nose: 'broad', browY: 8, frown: 1 },
+  Sly: { eye: 'narrow', brow: 'arched', mouth: 'smirk', nose: 'tip', browY: 4, browLift: 26, lashType: 'soft', lash: 1.2, glance: 10 },
+  Weary: { eye: 'droop', brow: 'worried', mouth: 'sad', nose: 'broad', browY: 4, bags: 1.4, eyeFix: { up: [[0.2, -34], [0.46, -42], [0.8, -24]] } },
+  Proud: { eye: 'sharp', brow: 'arched', mouth: 'wide', nose: 'side', browY: -24, lashType: 'wing', wing: 1.2, eyeFix: { tilt: 14, up: [[0.2, -28], [0.5, -40], [0.82, -31]] } },
+  Wary: { eye: 'almond', brow: 'worried', mouth: 'open', nose: 'tip', browY: -8, glance: 17, lashType: 'soft', lash: 1.15 },
+  Grim: { eye: 'hooded', brow: 'heavy', mouth: 'straight', nose: 'side', browY: 14, bags: 2, frown: 0.8 },
+  Gentle: { eye: 'round', brow: 'soft', mouth: 'smile', nose: 'tip', browY: -1, browW: 1.12, lashType: 'soft', lash: 1.1 },
+  // Fine
+  Glare: { eye: 'sharp', brow: 'heavy', mouth: 'firm', nose: 'side', browY: 13, special: 'glare', frown: 1, eyeFix: { R: 38 } },
+  Sleepless: { eye: 'droop', brow: 'straight', mouth: 'straight', nose: 'broad', browY: 2, special: 'dull', bags: 3, eyeFix: { up: [[0.2, -28], [0.46, -34], [0.8, -20]] } },
+  Mismatched: { eye: 'almond', brow: 'soft', mouth: 'crooked', nose: 'side', special: 'mismatch', lashType: 'soft', lash: 1.15 },
+  Scarred: { eye: 'narrow', brow: 'angled', mouth: 'crooked', nose: 'broad', browY: 10, special: 'scar', eyeFix: { up: [[0.2, -30], [0.52, -40], [0.82, -31]] } },
+  Squint: { eye: 'round', brow: 'soft', mouth: 'smile', nose: 'tip', browY: -14, special: 'shut' },
+  Teary: { eye: 'round', brow: 'worried', mouth: 'open', nose: 'tip', browY: -10, special: 'teary', lashType: 'soft', lash: 1.1 },
+  // Superior
+  Starstruck: { eye: 'round', brow: 'soft', mouth: 'open', nose: 'tip', browY: -24, special: 'star', lashType: 'soft', lash: 1.1, eyeFix: { ...BIG, R: 57 } },
+  Pinpoint: { eye: 'round', brow: 'angled', mouth: 'wide', nose: 'side', browY: -2, special: 'pinpoint', eyeFix: { R: 21 } },
+  Spiral: { eye: 'droop', brow: 'arched', mouth: 'crooked', nose: 'tip', browY: -12, special: 'spiral', eyeFix: { R: 50 } },
+  Hollow: { eye: 'almond', brow: 'heavy', mouth: 'firm', nose: 'side', browY: 1, special: 'hollow', bags: 1, lash: 0.9 },
+  Cross: { eye: 'sharp', brow: 'straight', mouth: 'smirk', nose: 'side', browY: 4, special: 'cross', lashType: 'wing', wing: 1.3, eyeFix: { R: 46, up: [[0.2, -36], [0.5, -54], [0.8, -44]] } },
+  Ghost: { eye: 'hooded', brow: 'soft', mouth: 'calm', nose: 'side', browY: 4, special: 'ghost', lashType: 'soft' },
+  // Masterwork
+  Fierce: { eye: 'sharp', brow: 'heavy', mouth: 'bared', nose: 'broad', browY: 3, frown: 1.3, lashType: 'wing', wing: 1.5, lash: 1.25 },
+  Eclipse: { eye: 'almond', brow: 'heavy', mouth: 'proud', nose: 'side', browY: 4, special: 'eclipse', lashType: 'wing', wing: 1.3, eyeFix: { R: 50 } },
+  Lotus: { eye: 'round', brow: 'arched', mouth: 'calm', nose: 'tip', browY: -20, special: 'lotus', lashType: 'wing', wing: 1.1, eyeFix: { R: 56 } },
+  // Mythic
+  Crowned: { eye: 'hooded', brow: 'arched', mouth: 'wide', nose: 'side', browY: 2, browLift: 6, special: 'crown', lashType: 'wing', wing: 1.3, lash: 1.1, eyeFix: { R: 47, up: [[0.18, -34], [0.5, -46], [0.84, -34]] } },
+  Voidstar: { eye: 'sharp', brow: 'angled', mouth: 'straight', nose: 'side', browY: 6, special: 'voidstar', lashType: 'wing', wing: 1.5, lash: 1.1, eyeFix: { up: [[0.2, -36], [0.5, -54], [0.8, -44]] } },
 };
+export const GRADES = { Common: ['Steady', 'Keen', 'Hooded', 'Bright', 'Stern', 'Sly', 'Weary', 'Proud', 'Wary', 'Grim', 'Gentle'], Fine: ['Glare', 'Sleepless', 'Mismatched', 'Scarred', 'Squint', 'Teary'], Superior: ['Starstruck', 'Pinpoint', 'Spiral', 'Hollow', 'Cross', 'Ghost'], Masterwork: ['Fierce', 'Eclipse', 'Lotus'], Mythic: ['Crowned', 'Voidstar'] };
+
+// --- Extras: picked freely, up to two, dyed (drawn light) ---------------------------------------
+const PAINT = '#f2f2f2';
+const healed = (c, P, w) => { const L = bez(...P); ink(c, L, prof([[0, 0.5], [0.5, w * 1.9], [1, 0.5]]), 'rgba(120,78,66,.6)'); ink(c, L, prof([[0, 0.5], [0.5, w], [1, 0.5]]), 'rgba(255,232,216,.95)'); }; // an old scar: pale and closed
+const ring = (c, x, y, r, a0, a1, w) => { ink(c, (u) => { const a = lerp(a0, a1, u); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; }, () => w + 5, 'rgba(30,20,18,.75)', 0, 40); ink(c, (u) => { const a = lerp(a0 + 0.08, a1 - 0.08, u); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; }, () => w, '#f4f4f4', 0, 40); };
+export const EXTRAS = {
+  Freckles(c) { for (const s of [-1, 1]) for (const [x, y, r] of [[92, 104, 5.5], [126, 88, 6.5], [160, 106, 7], [196, 90, 6], [230, 104, 5], [112, 130, 5], [148, 138, 5.5], [184, 130, 5]]) disc(c, s * x + (s > 0 ? 6 : 0), y + (s > 0 ? 4 : 0), r, 'rgba(176,122,92,.72)'); disc(c, -26, 92, 5, 'rgba(176,122,92,.72)'); disc(c, 34, 98, 5, 'rgba(176,122,92,.72)'); },
+  CheekScar(c) { healed(c, [[196, 84], [240, 130], [262, 190], [244, 262]], 11); },
+  LipScar(c) { healed(c, [[-66, 186], [-52, 220], [-50, 256], [-64, 296]], 10); },
+  NoseScar(c) { healed(c, [[-108, 74], [-40, 88], [40, 100], [116, 118]], 11); },
+  Bandage(c) { // a plaster across the nose
+    c.save(); c.translate(4, 104); c.rotate(-0.14); c.beginPath(); c.roundRect(-92, -25, 184, 50, 22); c.fillStyle = '#efe4cf'; c.fill(); c.lineWidth = 5; c.strokeStyle = 'rgba(96,70,50,.62)'; c.stroke(); c.beginPath(); c.roundRect(-34, -22, 68, 44, 6); c.fillStyle = '#d9c8aa'; c.fill();
+    for (const x of [-68, -52, 52, 68]) for (const y of [-9, 9]) disc(c, x, y, 3.4, 'rgba(96,70,50,.5)'); c.restore();
+  },
+  EyeStripes(c) { for (const s of [-1, 1]) for (const x of [150, 200]) ink(c, bez([s * x, 74], [s * (x + 2), 110], [s * (x - 2), 150], [s * (x - 8), 196]), prof([[0, 9], [0.3, 15], [1, 0.5]]), PAINT); },
+  WarPaint(c) { for (const s of [-1, 1]) for (const [y, l] of [[104, 300], [150, 276]]) ink(c, bez([s * 118, y + 14], [s * 180, y - 4], [s * 240, y - 6], [s * l, y - 26]), prof([[0, 8], [0.35, 24], [1, 1]]), PAINT); ink(c, bez([0, -268], [4, -220], [-4, -170], [0, -116]), prof([[0, 20], [0.4, 26], [1, 1]]), PAINT); },
+  Tear(c) { const x = -164, y = 86; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 24, y + 38, x, y + 54); c.quadraticCurveTo(x - 24, y + 38, x, y); c.fillStyle = PAINT; c.fill(); },
+  Runes(c) { const k = (...P) => ink(c, bez(...P), prof([[0, 5], [0.5, 11], [1, 4]]), PAINT), st = (x0, y0, x1, y1) => k([x0, y0], [lerp(x0, x1, 0.33), lerp(y0, y1, 0.33)], [lerp(x0, x1, 0.66), lerp(y0, y1, 0.66)], [x1, y1]); st(206, 96, 206, 196); st(206, 118, 238, 92); st(206, 150, 238, 124); st(270, 96, 270, 196); st(270, 146, 304, 112); st(270, 146, 304, 184); },
+  NoseRing(c) { ring(c, 0, 176, 17, -0.5, Math.PI + 0.5, 7); },
+  BrowRings(c) { for (const [x, y] of [[236, -94], [262, -84]]) ring(c, x, y, 13, -1.9, 1.9, 6); },
+  Mole(c) { disc(c, -118, 196, 9, 'rgba(88,56,46,.95)'); },
+};
+export function drawExtra(c, id) { T = TONES.fair; c.save(); c.translate(S / 2, S / 2); c.scale(FACE_SCALE, FACE_SCALE); EXTRAS[id](c); c.restore(); }
 
 const FACE_SCALE = 1.07;
 export const LAYERS = ['Marks', 'Brows', 'Iris', 'Face'];
-export function drawLayer(c, L, faceId, peopleId, pupil = 'round', tone = 'fair') {
-  const f = { ...FACES[faceId] }, pp = PEOPLE[peopleId] || {};
-  if (pp.fix) Object.assign(f, pp.fix);
+export function drawLayer(c, L, faceId, peopleId, tone = 'fair') {
+  const pp = PEOPLE[peopleId], f = { ...FACES[faceId], own: OWN[peopleId] }, pupil = pp.pupil || 'round';
+  if (pp.noWing) Object.assign(f, { lashType: 'plain', lash: 1.1 });
   c.save(); c.translate(S / 2, S / 2); c.scale(FACE_SCALE, FACE_SCALE);
   if (L === 'Marks' && MARKS[peopleId]) MARKS[peopleId](c, f);
-  if (L === 'Brows') drawBrows(c, f, pp);
+  if (L === 'Brows') drawBrows(c, f, pp.heavy ? HEAVY : {});
   if (L === 'Iris') drawIris(c, f, pupil);
-  if (L === 'Face') drawFace(c, { ...f, own: OWN[peopleId] }, pupil, tone);
+  if (L === 'Face') drawFace(c, f, pupil, tone);
   c.restore();
 }
-// all layers with their dyes, as the game stacks them
-export function drawAll(c, faceId, peopleId, dye, pupil, tone) {
-  for (const L of LAYERS) {
-    const m = new OffscreenCanvas(S, S), x = m.getContext('2d'); drawLayer(x, L, faceId, peopleId, pupil, tone);
-    if (dye[L]) { const t = new OffscreenCanvas(S, S), y = t.getContext('2d'); y.drawImage(m, 0, 0); y.globalCompositeOperation = 'multiply'; y.fillStyle = dye[L]; y.fillRect(0, 0, S, S); y.globalCompositeOperation = 'destination-in'; y.drawImage(m, 0, 0); c.drawImage(t, 0, 0); } else c.drawImage(m, 0, 0);
-  }
+function dyed(c, col, draw) {
+  const m = new OffscreenCanvas(S, S); draw(m.getContext('2d'));
+  if (!col) return c.drawImage(m, 0, 0);
+  const t = new OffscreenCanvas(S, S), y = t.getContext('2d'); y.drawImage(m, 0, 0); y.globalCompositeOperation = 'multiply'; y.fillStyle = col; y.fillRect(0, 0, S, S); y.globalCompositeOperation = 'destination-in'; y.drawImage(m, 0, 0); c.drawImage(t, 0, 0);
+}
+// all layers with their dyes, as the game stacks them; extras: [[id, colour]]
+export function drawAll(c, faceId, peopleId, dye, tone, extras = []) {
+  for (const L of LAYERS) dyed(c, dye[L], (x) => drawLayer(x, L, faceId, peopleId, tone));
+  for (const [id, col] of extras) dyed(c, col, (x) => drawExtra(x, id));
 }
