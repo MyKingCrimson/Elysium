@@ -158,26 +158,31 @@ def bob(h, z1, curl_in=.0, flare=.0, width=.32, a=62, height=.045, n=9, back_z=N
             h.drape(sd * az, max(z1, -.5) + .12, width * .8, root=v(0, -.2 + .4 * (az - a) / 110, .63), h=height + .03 + flare * .2, n=7)
 
 
-def hairline(h, x=0.0, height=.05, end=(.10, -.04), sides=BOTH):
-    """Locks combed from the parting along the hairline to the temples, so the scalp shell never shows as a headband.
-    x = azimuth of the parting."""
-    for sd in sides:
-        for k in range(4):
-            pts = [on(x - sd * 5, h.line_pol(x) + 2 - k * 8, height * .45)]
-            for az in (18, 36, 52):
-                az = x + sd * (az + k)
-                pts.append(on(az, h.line_pol(az) + 1 - k * 7, height + .008 * k))
-            pts.append(at(x + sd * (64 + 3 * k), end[0] + (end[1] - end[0]) * k / 3, height))
-            h.lock(pts, .2, .06, n=7, root=.8, tip=.2, belly=.5, h=.0)
+def parting(h, cap=.05, x=0.0, height=.05, count=5, end=-.02, tuck=0):
+    """The front of parted hair: the scalp shell opens in an upside-down V at azimuth x, and locks fall from the
+    parting down and outwards along its edges, each next one starting further back.
+    tuck carries the ends that many degrees further round, under the hair combed over the ears."""
+    h.part = x
+    h.cap("parted", cap)
+    for sd in BOTH:
+        for k in range(count):
+            pts = [on(x + sd * 1.5, h.line_pol(x, "parted") + 3 - k * 9, height * .3 + .004 * k)]
+            for a, lift in ((16, .7), (34, 1.0), (50, 1.0)):
+                az = x * (1 - a / 70) + sd * (a + 4 * k)
+                pts.append(on(az, h.line_pol(x * (1 - a / 70) + sd * a, "parted") + 2 - k * 4, height * lift + .006 * k))
+            pts.append(at(sd * (64 + tuck + 5 * k), end - .05 * k, height * (.4 if tuck else 1)))
+            h.lock(pts, .23, .065, n=8, root=.55, tip=.1, belly=.55, h=.0)
 
 
-def crown_rows(h, r, count=8, knobs=.2, sides=4, twist=0.0):
-    """Braids or locs growing from a middle parting out over the crown, covering the bare dome."""
+def crown_rows(h, r, count=8, knobs=.2, sides=4, twist=0.0, reach=False):
+    """Braids or locs growing from a middle parting out over the crown, covering the bare dome.
+    reach runs the ends of those behind the ears down into the longer ones below."""
     for sd in BOTH:
         for i in range(count):
             y = -.40 + .80 * i / (count - 1)
             az = 18 + 150 * i / (count - 1)
-            h.rope([top(sd * .03, y, .02), top(sd * .16, y * 1.02, .09), on(sd * az, 46, .11), on(sd * az, 66, .09)], r, r * .9, n=6, sides=sides, knobs=knobs, twist=twist)
+            end = [at(sd * az, -.12, .05)] if reach and az > 75 else []
+            h.rope([top(sd * .03, y, .02), top(sd * .16, y * 1.02, .09), on(sd * az, 46, .11), on(sd * az, 66, .09)] + end, r, r * .9, n=6, sides=sides, knobs=knobs, twist=twist)
 
 
 def bangs(h, z=.17, n=7, spread=46, width=.24, sweep=0, height=.05, pol=20, uneven=.02, tip=.35, **kw):
@@ -482,8 +487,7 @@ def _(h):
 
 @style("ChinBob", "Chin-length bob", "Medium", dye="black")
 def _(h):
-    h.cap("soft", .04)
-    hairline(h)
+    parting(h, .04)
     bob(h, -.44, curl_in=.03)
 
 
@@ -496,20 +500,16 @@ def _(h):
 
 @style("AsymBob", "Slanted bob", "Medium", dye="silver")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h, x=16)
+    parting(h, x=16)
     for i, az in enumerate(ring(18, 62, 298)):
         z = -.16 - .42 * i / 17
         r = v(.16, -.36 + .62 * math.sin(math.pi * i / 17), .605)
         h.lock([r, on(az, 52, .06), at(az, .18, .06), at(az, z * .5, .055), at(az, z, .03)], .32, n=7, tip=.2, belly=.5)
-    for i in range(5):
-        h.lock([v(.18, -.42 + i * .05, .58), on(-8 - i * 9, 42, .13), at(-30 - i * 9, .28, .13), at(-46 - i * 7, -.08 - i * .09, .08)], .28, .09, n=7)
 
 
 @style("Lob", "Shoulder-length", "Medium", dye="brown")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     long_back(h, -.8, width=.36, stagger=.02, tip=.15)
     side_fall(h, (-.6, -.58), width=.34, flare=.05)
     for sd in BOTH:
@@ -518,8 +518,7 @@ def _(h):
 
 @style("Waves", "Shoulder waves", "Medium", dye="auburn")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h, height=.07)
+    parting(h, height=.07)
     long_back(h, -.95, wave=(.09, 1.3, 0), width=.38, height=.09)
     side_fall(h, (-.6, -.58), wave=(.06, 1.1, 0), width=.36, flare=.06, height=.09)
     chest_locks(h, -.85, azs=(62,), wave=(.08, 1.3, 0), width=.32, height=.09)
@@ -547,8 +546,7 @@ def _(h):
 # ==== Long ====================================================================================
 @style("LongStraight", "Long and straight", "Long", dye="black")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     long_back(h, -1.75)
     side_fall(h)
     chest_locks(h)
@@ -576,8 +574,7 @@ def _(h):
 
 @style("LongWaves", "Long waves", "Long", dye="chestnut")
 def _(h):
-    h.cap("soft", .07)
-    hairline(h, height=.08)
+    parting(h, .06, height=.08)
     long_back(h, -1.6, wave=(.1, 1.8, 0), width=.38, height=.09)
     side_fall(h, (-.6, -.58), wave=(.05, 1, 0), width=.36, height=.1)
     chest_locks(h, -1.25, wave=(.09, 1.8, 0), width=.3, height=.1)
@@ -585,24 +582,24 @@ def _(h):
 
 @style("SideSwept", "Swept over one shoulder", "Long", dye="crimson")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h, x=-20)
-    for j in range(2):  # every lock from the parting round the back to the shoulder, two layers
-        for i, az in enumerate(ring(10, 84, 262)):
-            y = -.12 + .42 * math.sin(math.pi * i / 9)
-            q = max(0, i - 3) / 6
-            low = at(az * .62 + 34, -.02 - .22 * q, .09 + .03 * j)
-            h.lock([top(-.2, y, .02), on(az * .92, 40 + 6 * j, .08 + .03 * j), low, at(92 + i * 1.5, -.36, .12 + .02 * j), v(.74 - .02 * i, -.52, -.60), v(.60 - .03 * i, -.66, -1.0 - .09 * ((i * 3 + j) % 5))], .33, n=10, root=.3, tip=0)
+    parting(h, x=-20)
+    for j in range(2):  # every lock from the parting round the back to the ear, two layers
+        for i, az in enumerate(ring(9, 84, 262)):
+            y = -.12 + .42 * math.sin(math.pi * i / 8)
+            q = max(0, i - 3) / 5
+            h.lock([top(-.2, y, .02), on(az * .92, 40 + 6 * j, .08 + .03 * j), at(az * .62 + 34, -.02 - .22 * q, .09 + .03 * j), at(80 + i * 3, -.34, .06)], .33, n=7, root=.3, tip=.3)
+    for j in range(2):  # the tail: one curve from behind the ear over the shoulder and down the chest
+        for i in range(6 - j):
+            x = .70 - .075 * (i + .5 * j)
+            h.lock([at(104 - i * 7, .16, .04 + .03 * j), at(94 - i * 7, -.16, .12 + .03 * j), v(x + .10, -.36 - .03 * j, -.46), v(x + .06, -.60 - .04 * j, -.68), v(x, -.66 - .04 * j, -.95), v(x - .05, -.63, -1.22 - .07 * ((i * 2 + j) % 4))],
+                   .25, .09, n=9, root=.3, tip=0, belly=.5, face=v(.35, -1, .25), h=.03, shade=(.85, 1.0, .9))
     for i in range(5):  # the short side, combed under the back
         h.lock([top(-.2, -.40 + i * .15, .02), on(-(58 + i * 20), 58, .06), at(-(82 + i * 20), .02, .07), at(-(118 + i * 14), -.24, .07), at(-(165 + i * 6), -.36, .07), at(130, -.40, .08)], .32, .08, n=9, root=.3, tip=0)
-    for i in range(4):
-        h.lock([top(-.22, -.42 + i * .07, .02), on(4 + i * 10, 42, .12), at(28 + i * 11, .28, .13), at(48 + i * 9, -.05 - i * .1, .1)], .3, .1, n=7, root=.35)
 
 
 @style("Layered", "Long layers", "Long", dye="ash")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     long_back(h, -1.55, inner=False, outer=5, a=112)
     for sd in BOTH:
         for az, z, hh in ((172, -.95, .11), (150, -.9, .11), (128, -.85, .11), (165, -.45, .15), (140, -.4, .15), (112, -.3, .14)):
@@ -613,8 +610,7 @@ def _(h):
 
 @style("WaistLength", "Waist-length", "Long", dye="silver")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     long_back(h, -2.3, stagger=.08, width=.38, wave=(.04, 1.2, 0))
     side_fall(h, azs=(100, 84))
     chest_locks(h, -1.7, width=.26, wave=(.04, 1.2, 0))
@@ -1010,8 +1006,7 @@ def _(h):
 
 @style("Ringlets", "Ringlets", "Curls", dye="auburn", skin="#f1d3b8")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     for sd in BOTH:
         for i, az in enumerate((174, 154, 134, 114, 95, 77, 61)):
             z0 = (.16, .30, .08, .24, .12, .28, .10)[i]  # where the straight hair turns to curl: never one line
@@ -1072,7 +1067,7 @@ def _(h):
 @style("LongLocs", "Long locs", "Locs", dye="brown", skin="#4e321f")
 def _(h):
     h.cap("soft", .06)
-    crown_rows(h, .07, 7, knobs=.12, sides=5)
+    crown_rows(h, .07, 7, knobs=.12, sides=5, reach=True)
     locs(h, 40, -1.45)
 
 
@@ -1327,11 +1322,11 @@ def _(h):
 
 @style("SideBun", "Side bun", "Buns", dye="chestnut", skin="#4e321f")
 def _(h):
-    h.cap("soft", .04)
+    parting(h, x=-24, end=.0, tuck=34)
     t = at(132, -.12, .06)
     h.gather(t, [-152, -130, -108, -86, -66, 158, 180, 200, 100, 80, 62], width=.3, h=.05, roots=[(-60, 24), (-100, 28), (-140, 34), (180, 40)])
     for i in range(5):
-        h.lock([top(-.22, -.42 + i * .1, .02), on(8 + i * 14, 42, .10), at(42 + i * 12, .24, .11), at(92 + i * 6, .04, .10), t], .28, .09, n=8, tip=.4, root=.35)
+        h.lock([top(-.22, -.42 + i * .1, .02), on(24 + i * 14, 42, .09), at(56 + i * 11, .24, .10), at(92 + i * 6, .04, .10), t], .28, .09, n=8, tip=.4, root=.35)
     ax = v(math.sin(math.radians(132)), -math.cos(math.radians(132)), -.1)
     h.bun(t + ax * .15, ax, .24, wraps=8, flat=.8)
 
@@ -1433,8 +1428,7 @@ def _(h):
 
 @style("Halo", "Seer's drape", "Long", dye="silver", skin="#4e321f")
 def _(h):
-    h.cap("soft", .06)
-    hairline(h)
+    parting(h)
     long_back(h, -2.1, width=.36, wave=(.03, 1, 0))
     side_fall(h)
     loop = [on(a, 58 - 4 * math.cos(math.radians(a)), .125 + .055 * (1 - math.cos(math.radians(a))) / 2) for a in ring(24)]

@@ -25,6 +25,7 @@ CHANNELS = ("Hair", "Stubble", "Tie", "Swing")
 # Hairline: height on the head at each azimuth. The ears of the elder peoples root at 90 degrees, z -0.2 to 0.2.
 LINE = {
     "soft": [(0, .40), (25, .39), (46, .34), (60, .16), (72, .0), (84, .0), (100, -.06), (120, -.3), (150, -.44), (180, -.46)],
+    "parted": [(0, .535), (10, .49), (22, .43), (36, .35), (48, .26), (60, .13), (72, .0), (84, .0), (100, -.06), (120, -.3), (150, -.44), (180, -.46)],
     "peak": [(0, .30), (14, .40), (32, .45), (50, .36), (62, .12), (74, -.06), (86, .02), (100, .0), (118, -.28), (150, -.44), (180, -.46)],
     "high": [(0, .49), (25, .50), (45, .47), (60, .28), (74, .02), (86, .06), (100, .04), (118, -.24), (150, -.42), (180, -.44)],
     "top": [(0, .41), (25, .41), (45, .43), (60, .45), (90, .46), (120, .44), (150, .40), (180, .36)],
@@ -156,6 +157,7 @@ class Hair:
         self.v = {c: [] for c in CHANNELS}
         self.f = {c: [] for c in CHANNELS}
         self.c = {c: [] for c in CHANNELS}
+        self.part = 0.0  # azimuth of the parting: shifts the middle of the hairline, not the temples
         self.pivot = None  # where the Swing mesh hangs from
 
     # ---- raw meshes -------------------------------------------------------------------------
@@ -168,6 +170,11 @@ class Hair:
     def tris(self, channel=None) -> int:
         chans = [channel] if channel else CHANNELS
         return sum(len(f) - 2 for c in chans for f in self.f[c])
+
+    def fold(self, az: float) -> float:
+        """Degrees from the middle of the hairline, 0 to 180."""
+        a = (az + 180) % 360 - 180
+        return abs(a - self.part * max(0.0, 1 - abs(a) / 70))
 
     def rings(self, n: int, least: int = 4) -> int:
         return min(n, max(least, round(n * self.detail)))
@@ -188,7 +195,7 @@ class Hair:
         for r in range(rings + 1):
             for s in range(segs):
                 az = 360 * s / segs
-                fold = min(az, 360 - az)
+                fold = self.fold(az)
                 z = float(np.interp(fold, az_k, z_k))
                 pol = math.degrees(math.atan2(rho_at(z), z)) - inset
                 last = r == rings
@@ -307,7 +314,7 @@ class Hair:
 
     def line_pol(self, az, line="soft"):
         keys = LINE[line] if isinstance(line, str) else line
-        fold = min(az % 360, 360 - az % 360)
+        fold = self.fold(az)
         z = float(np.interp(fold, [k[0] for k in keys], [k[1] for k in keys]))
         return math.degrees(math.atan2(rho_at(z), z))
 
