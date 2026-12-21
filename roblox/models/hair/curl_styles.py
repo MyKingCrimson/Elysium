@@ -7,7 +7,7 @@ import numpy as np
 
 import kit
 from kit import at, bend, direction, normal, on, top
-from panels import CURTAIN, _mix, around, drape, ends, fringe, gather_guides, gathered, tail, upper, v
+from panels import CURTAIN, _mix, around, crown, drape, ends, fringe, gather_guides, gathered, slick, tail, upper, v
 from short_styles import clipped, crest, spikes
 from curls import curl_shell, plait, ringlet, sphere
 from strands import between, braid, flow, mirror, tubes
@@ -40,7 +40,7 @@ def curly(h, n, height, line="soft", bump=.05, **kw):
 
 @look("Afro")
 def _(h):
-    h.cap("soft", .05, segs=36, rings=7, shade=(.5, .5))
+    h.cap("soft", .05, segs=26, rings=4, shade=(.5, .5))
     size, c = v(.95, .92, .86), v(0, .08, .30)
     window = lambda p: (abs(p[0]) / .60) ** 4 + (abs(p[2] + .22) / .60) ** 4 if p[1] < -.2 else 9  # the face, under 1 inside
 
@@ -58,7 +58,7 @@ def _(h):
         return p + d / size * up * min(1, .3 + (window(p) - 1) * .8)
 
     ring = [edge(math.radians(a), k) for k in (.97, 1.03) for a in range(-130, 131, 10)]
-    curl_shell(h, [d for d in sphere(160) if window(c + d * size) > 1.5], place, .085, flat=ring)
+    curl_shell(h, [d for d in sphere(182) if window(c + d * size) > 1.5], place, .062, flat=ring)
 
 
 @look("ShortAfro")
@@ -113,13 +113,9 @@ def _(h):
 # ---- ringlets ------------------------------------------------------------------------------------
 @look("CurlyBob")
 def _(h):
-    drape(h, .10, .06, full=.12, clumps=(2, 7), taper=.75, tip=.2, curl=0, tuck=.05, rings=10, depth=.05, lengths=(1, .93), first=62)
-    for i, a in enumerate(range(-168, 181, 24)):  # two loose rows of round curls
-        if abs(a) > 60:
-            z = -.40 - .10 * (i % 2)
-            ringlet(h, [on(a, 46, .04), at(a, .24, .13), at(a, (z + .2) / 2, .18), at(a, z, .13)], (.05, .14, .16, .15, .08), 2.7, segs=9, hand=1 if a > 0 else -1, body=.68)
-    for a, z in ((-52, .02), (-28, .16), (-4, .20), (20, .17), (46, .06)):
-        ringlet(h, [on(a * .6, 34, .06), on(a * .85, 52, .10), at(a, z, .07)], (.05, .125, .13, .11, .06), 2.4, segs=8, hand=1 if a > 0 else -1, body=.68)
+    h.cap(CURTAIN, lambda x, y, z: .022 + .06 * float(kit.smooth(-.25, .1, y) * (1 - kit.smooth(.30, .55, z))), segs=36, rings=8, shade=(.46, .56))
+    drape(h, -.50, -.57, full=.145, clumps=(3, 7), taper=.76, gather=.3, groups=6, wave=(.058, 2.7, .1), drift=.27, rings=21, depth=.07, curl=.2,
+          lengths=(1, .93, .97, .90), fade=.2, tuck=.07)
 
 
 @look("LongCurls")
@@ -130,11 +126,14 @@ def _(h):
 
 @look("Ringlets")
 def _(h):
-    drape(h, -.30, -.34, full=.13, clumps=(2, 7), taper=.80, tip=.2, tuck=.05, rings=13, curl=0, depth=.05, lengths=(1, .93))
-    fall = lambda s, a, z: [at(s * a, .12, .02), at(s * a, -.08, .09)] + ends(s * a, z, .11, a > 90)
-    for s in (1, -1):
-        for a, z in ((62, -1.05), (84, -1.25), (108, -1.10), (134, -1.35), (160, -1.45)):
-            ringlet(h, fall(s, a, z), (.05, .11, .12, .115, .11, .07), 6.5, segs=7, hand=s, body=.66)
+    h.cap(CURTAIN, crown, segs=34, rings=7, shade=(.45, .56))
+    fall = lambda a, z, back: upper(a, .12) + ends(a, z, .12, back)
+    panels = [([fall(s * a, -1.45, True) for s, a in ((1, 100), (1, 140), (1, 180), (-1, 140), (-1, 100))], 6, 1)]
+    panels += [([fall(s * a, -1.15, False) for a in (56, 78, 100)], 2, s) for s in (1, -1)]
+    for g, n, hand in panels:  # every lock runs from the parting into its own curl
+        flow(h, g, n, widths=(1,), lengths=(.56, .52), taper=.45, tip=.0, curl=0, depth=.055, rings=10, sheen=.42, fade=.12)
+        for i, line in enumerate(between(g, n, lengths=(1, .93, .97))):
+            ringlet(h, line[5:], (.05, .125, .13, .125, .115, .07), 6, segs=7, hand=hand if i % 2 else -hand, body=.68)
 
 
 @look("DrillCurls")
@@ -156,13 +155,10 @@ def _(h):
     h.pivot = T
     n = v(0, .75, .62)
     h.ring(T + n * .05, n, .14, .10, sides=12)
-    for i in range(7):  # round curls spilling from the band, the inner ones longer
-        a, r = i * 2.4, .06 + .10 * math.sqrt(i)
-        o = v(math.cos(a) * r, 0, math.sin(a) * r)
-        end = v(0, .96, -.86 + .20 * (i % 3)) + o * v(1.5, .9, .3)
-        end[1] = max(end[1], .80)
-        ringlet(h, [T + n * .07 + o * .3, v(0, .86, .66) + o * v(1, .7, .9), v(0, 1.0, .22) + o * v(1.4, 1, .9), end], (.03, .14, .16, .14, .06), 4.2, segs=8,
-                hand=1 if i % 2 else -1, body=.68, channel="Swing")
+    line = [T + n * .05, v(0, .86, .68), v(0, 1.0, .30), v(0, 1.02, -.20), v(0, .93, -.80)]
+    tail(h, line[:-1] + [v(0, .96, -.55)], (.07, .13, .18, .18, .08), clumps=3, tie=0, rings=9, taper=.8, root=.45)  # the body under the curls
+    tail(h, line, (.09, .20, .27, .28, .17), clumps=9, tie=0, rings=20, depth=.085, taper=.76, gather=.25, groups=5, wave=(.06, 2.8, .1), drift=.27, curl=.2,
+         lengths=(1, .88, .95, .84, .98, .90))
 
 
 # ---- locs ----------------------------------------------------------------------------------------
@@ -275,7 +271,7 @@ def plaits(h, z, back_count, front_count, bead=False):
     for s in (1, -1):
         lines += between([upper(s * a, .11) + ends(s * a, z + (.1 if long else 0), .11, False) for a in (57, 78, 98)], front_count, lengths=(1, .94, .98, .91))
     for i, line in enumerate(lines):
-        c = plait(h, line, .21 if long else .205, 16 if long else 10, root=.56)
+        c = plait(h, line, .22 if long else .215, 13 if long else 7, flat=.32, root=.56, lead=.20 if long else .34)
         if bead and i % 2 == 0:
             h.ring(c[76], c[80] - c[72], .075, .07, sides=8)
 
@@ -290,10 +286,10 @@ def rows(h, xs, width, links, end=(58, -.38), tail=None):
     for x in xs:
         a0 = x * 74
         d0, d1 = direction(a0, h.line_pol(a0) + 2), direction(180 - x * end[0], math.degrees(math.atan2(kit.rho_at(end[1] + .06 * abs(x)), end[1] + .06 * abs(x))))
-        line = [bend(d0, d1, q, .022) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
+        line = [bend(d0, d1, q, .030) for q in np.linspace(0, 1, 22)]  # close points, so the row follows the corners of the head
         if tail:
             line += [v(x * .46, .70, -.62), v(x * .44, .72, tail)]
-        c = plait(h, line, width, links, flat=.27, taper=.85, root=.62, tuft=.04)
+        c = plait(h, line, width, links, flat=.22, taper=.85, root=.62, tuft=.04)
         if tail:
             h.ring(c[80], c[83] - c[77], width * .42, .08, sides=8)
 
@@ -301,13 +297,13 @@ def rows(h, xs, width, links, end=(58, -.38), tail=None):
 @look("Cornrows")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 11), .20, 25)
+    rows(h, np.linspace(-1, 1, 11), .225, 21)
 
 
 @look("CornrowTails")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 9), .235, 30, tail=-1.15)
+    rows(h, np.linspace(-1, 1, 9), .26, 25, tail=-1.15)
 
 
 @look("RowsLoose")
@@ -408,14 +404,12 @@ def _(h):
 
 @look("WarBraids")
 def _(h):
-    h.cap("soft", .022, segs=40, rings=9, shade=(.56, .56), inset=3)
-    T, g = gather_guides(h, 180, 60, "soft", lift=.09, high=.07)
-    flow(h, g[::-1], 11, depth=.03, rings=9, taper=.75, tip=.5, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(11))
-    for x, a, w in ((0, 0, .32), (1.3, 46, .30), (-1.3, -46, .30)):
-        s, m = (1 if x > 0 else -1), abs(x)
-        p = [on(a, h.line_pol(a) - 3, -.02), on(a * 1.1, h.line_pol(a) - 12, .035), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .05), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .06), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .11), at(s * (168 - m * 9) if x else 180, -.24, .15),
-             v(x * .19, .80, -.66), v(x * .20, .76, -1.25 + .1 * m)]
-        c = plait(h, p, w * 1.35, 21, flat=.27, taper=.62, root=.66, tuft=.07)
+    slick(h, lambda b: [at(b, .10, .05), at(b, -.18, .05), at(b, -.46 if 120 < b < 240 else -.16, .02)], "soft", 9, high=.055, spread=104, rings=13, depth=.03, taper=.85, tip=.5, sheen=.30)
+    for x, w in ((0, .30), (1, .28), (-1, .28)):
+        d0, d1 = direction(x * 32, h.line_pol(x * 32) + 1), direction(180 - x * 30, 100)
+        p = [bend(d0, d1, q, .02 + .06 * min(1, q * 5)) for q in np.linspace(0, 1, 18)]  # close points follow the corners of the head
+        p += [at(180 - x * 27, -.36, .14), v(x * .24, .80, -.66), v(x * .24, .76, -1.25 + .1 * abs(x))]
+        c = plait(h, p, w * 1.3, 18, flat=.24, taper=.62, root=.66, tuft=.07, lead=.20)
         h.ring(c[82], c[85] - c[79], w * .33, .08, sides=10)
 
 

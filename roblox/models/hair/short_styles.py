@@ -46,15 +46,13 @@ def back(h, full=.10, clumps=7, y=.02, line="soft", over=1.5, lean=10, first=66,
     flow(h, side + [one(180)] + [one(-a) for a in (150, 118, 88, first)], clumps, **k)
 
 
-def forward(h, z=.30, y=.16, high=.08, spread=58, clumps=6, sweep=0.0, sides=.0, x=.42, low_back=False, **kw):
-    """Hair of the top combed to the front, from the line y on the crown to the height z on the forehead.
-    low_back = the roots lie flat at the back of the head and fade into clipped hair."""
+def forward(h, z=.30, y=.16, high=.08, spread=58, clumps=6, sweep=0.0, sides=.0, x=.42, **kw):
+    """Hair of the top combed to the front, from the line y on the crown to the height z on the forehead."""
     g = []
     for t in (-1, -.6, 0, .6, 1):
         low = z - sides * abs(t) ** 2
         az, H = t * spread, high * (1 - .55 * t * t)  # the outer edges close down on the sides
-        roots = [on(180 - t * 62, 56, -.015), on(180 - t * 62, 44, H * .30), top(t * x * 1.02, y - .24, H * .8)] if low_back else [top(t * x, y, .0), top(t * x * 1.05, y - .24, H)]
-        g.append(roots + [top(t * x * 1.05, y - .40, H)] * low_back + [on(az * .95 + sweep * .4, 45, H), at(az + sweep * .8, (low + .42) / 2, H * .8), at(az + sweep, low, .015)])
+        g.append([top(t * x, y, .0), top(t * x * 1.05, y - .24, H), on(az * .95 + sweep * .4, 45, H), at(az + sweep * .8, (low + .42) / 2, H * .8), at(az + sweep, low, .015)])
     k = dict(depth=.045, rings=13, taper=.68, tip=.3, curl=.1, fade=.15, sheen=.42, over=.5, widths=_mix(clumps), lengths=(1, .94, .98, .91), tuck=(.03, .03))
     k.update(kw)
     flow(h, g, clumps, **k)
@@ -161,7 +159,12 @@ def _(h):
 @look("FrenchCrop")
 def _(h):
     clipped(h)
-    forward(h, .25, y=.44, high=.14, clumps=7, spread=56, low_back=True, depth=.06, taper=.6, tip=.1, curl=.3, lengths=(1, .88, .96, .84), rings=16)
+    g = []
+    for t in (-1, -.5, 0, .5, 1):
+        H = .13 * (1 - .5 * t * t)
+        b = 180 - t * 74
+        g.append([on(b, 55, -.014), on(b, 46, .03), top(t * .44, .26, H * .75), top(t * .46, -.05, H), top(t * .46, -.28, H), on(t * 56, 46, H), at(t * 58, .34, H * .7), at(t * 59, .27, .02)])
+    flow(h, g, 6, depth=.05, rings=18, taper=.78, tip=.3, curl=.12, root_width=1.34, fade=.12, sheen=.55, over=.5, widths=(.9, 1.3, .9, 1.4, 1.0, .9), lengths=(1, .96, .99, .95), tuck=(.03, .03))
 
 
 @look("Tonsure")
@@ -302,7 +305,7 @@ def _(h):
     clipped(h)
     h.cap(line, .022, segs=40, rings=8, shade=(.5, .5), inset=4)
     drape(h, .06, -.04, full=.11, clumps=(2, 7), open_front=False, first=50, inner=False, taper=.84, tip=.78, curl=.03, tuck=.05, depth=.04, lengths=(1, .97))
-    fringe(h, .205, 48, 4, tip=.78, taper=.84, curl=.03, high=.09, sides=.08, depth=.04, lengths=(1, .97))
+    fringe(h, .205, 56, 5, tip=.78, taper=.84, curl=.03, high=.09, sides=.08, depth=.04, lengths=(1, .97))
 
 
 @look("Fauxhawk")

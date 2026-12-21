@@ -121,14 +121,14 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
                 shift = (ax * math.sin(a) + nrm * .45 * (1 + math.cos(a))) * wave[0] * float(kit.smooth(.12, .4, s[i] * L))
             wide = float(np.linalg.norm(across))
             g = fade + (1 - fade) * float(kit.smooth(.08, .6, s[i]))
-            d = min(depth, wide * .30) * g * (1 - close * float(kit.smooth(.55, 1, s[i])))
+            d = min(depth, wide * .30) * g * (1 - close * float(kit.smooth(.30, .92, s[i])))
             shine = sheen + .018 * math.sin(mid * 21)
             if i == n - 1 and tip <= 0:
                 verts.append(crest[i] + shift + nrm * (low - sink[ACROSS[2]][i]))
                 shades.append(_paint(1, .1, shine, root))
                 break
             for t, r in zip(ACROSS, prof):
-                verts.append(curves[t][i] + shift + nrm * (low * (1 - close * float(kit.smooth(.55, 1, s[i]))) + d * r - sink[t][i]))
+                verts.append(curves[t][i] + shift + nrm * (low * (1 - close * float(kit.smooth(.30, .92, s[i]))) + d * r - sink[t][i]))
                 shades.append(_paint(s[i], (1 - min(1, max(0, r + .35))) * g, shine, root))
         m = len(ACROSS)  # the underside is one flat strip, never seen
         full = n - 1 if tip <= 0 else n

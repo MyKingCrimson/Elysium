@@ -167,9 +167,10 @@ def ringlet(h, points, radius, turns, starts=1, segs=7, body=.72, open_=.62, pha
     return C
 
 
-def plait(h, points, width, links, flat=.34, taper=.75, face=None, channel="Hair", root=.62, tuft=.10, both=False):
+def plait(h, points, width, links, flat=.34, taper=.75, face=None, channel="Hair", root=.62, tuft=.10, lead=0.0):
     """A thin three-strand plait: slanted links that lie over one another left and right, on a dark core.
-    links = crossings along its length, flat = height over width, both = links on the hidden side too (a plait that swings free)."""
+    links = crossings along its length, flat = height over width, lead = share of its
+    length that is still smooth hair, drawn flat from the parting, before the plaiting begins."""
     n = max(5, round(links * h.detail ** .7))
     N = 90
     C = kit.spline(points, N)
@@ -188,31 +189,42 @@ def plait(h, points, width, links, flat=.34, taper=.75, face=None, channel="Hair
         q = min(1, max(0, q))
         return [np.array([np.interp(q, along, M[:, k]) for k in range(3)]) for M in (C, S, O)]
 
-    size = lambda q: width * (1 - (1 - taper) * q) * min(1, .55 + 3 * q)
-    step = end / (n + .6)
+    size = lambda q: width * (1 - (1 - taper) * q) * min(1, .55 + 3 * q + 9 * lead)
+    step = (end - lead) / (n + .6)
     verts, shades, faces = [], [], []
-    for side_ in ((1, -1) if both else (1,)):
-        for i in range(n):
-            w = 1 if i % 2 else -1
-            base = len(verts)
-            # outline from the outer top, round the outside, to the point in the middle of the plait and back
-            for x, y, z, tone in ((.30, -.55, .30, .60), (.98, -.10, .10, .62), (.92, .62, .05, .60), (.10, 1.50, .55, .66), (-.22, 1.05, .55, .56), (.02, .12, .50, .52), (.62, .22, 1.0, .98), (.18, .92, 1.15, .92)):
-                q = (i + y) * step + step * .5
-                c, s, o = frame(q)
-                R = size(q) / 2
-                verts.append(c + s * w * x * R + o * side_ * (z * width * flat))
-                shades.append(tone * (root + (1 - root) * min(1, .45 + q)))
-            f = [(0, 1, 6), (1, 2, 6), (2, 7, 6), (2, 3, 7), (3, 4, 7), (4, 5, 7), (5, 6, 7), (5, 0, 6)]
-            if w * side_ < 0:
-                f = [t[::-1] for t in f]
-            faces += [tuple(base + k for k in t) for t in f]
+    outline = ((.50, -.50, .10), (.88, .0, .0), (.90, .55, .0), (.52, 1.12, .20), (-.08, 1.42, .45), (-.20, .90, .55), (.04, .10, .45))
+    for i in range(n):
+        w = 1 if i % 2 else -1
+        base = len(verts)
+        # a rounded pad: its outline from the outer top round the outside to the middle of the plait and back, then its crest
+        for k, (x, y, z) in enumerate(outline + ((.56, .20, .95), (.24, .86, 1.0))):
+            q = lead + (i + y + .5) * step
+            c, s, o = frame(q)
+            R = size(q) / 2
+            verts.append(c + s * w * x * R + o * (z * width * flat))
+            shades.append((.96 if k > 6 else .60) * (root + (1 - root) * min(1, .45 + q)))
+        m = len(outline)
+        f = [(0, 1, m), (1, 2, m), (2, m + 1, m), (2, 3, m + 1), (3, 4, m + 1), (4, 5, m + 1), (5, m, m + 1), (5, 6, m), (6, 0, m)]
+        faces += [tuple(base + k for k in (t if w > 0 else t[::-1])) for t in f]
     a, b, c = (np.array(verts[k]) for k in faces[0])
-    if np.dot(np.cross(b - a, c - a), frame(step * .5)[2]) < 0:
+    if np.dot(np.cross(b - a, c - a), frame(lead + step * .5)[2]) < 0:
         faces = [f[::-1] for f in faces]
     h.add(verts, faces, shades, channel)
-    rings = max(4, round(n * .6))
+    if lead:  # smooth hair gathered from the parting into the plait
+        V, S_, K = [], [], 5
+        for i in range(K):
+            q = (lead + step * .8) * i / (K - 1)
+            c, s, o = frame(q)
+            R = width / 2 * (.40 + .60 * min(1, 1.6 * i / (K - 1)))
+            for x, z in ((-1, -.25), (-.55, .55), (0, .80), (.55, .55), (1, -.25)):
+                V.append(c + s * x * R + o * z * width * flat * min(1, .25 + i * .35))
+                S_.append((.70 if abs(x) == 1 else .92) * (root + (1 - root) * .4 * i / (K - 1)))
+        F = [(i * 5 + k, i * 5 + k + 1, i * 5 + k + 6, i * 5 + k + 5) for i in range(K - 1) for k in range(4)]
+        a, b, c = V[7], V[8], V[12]
+        h.add(V, F if np.dot(np.cross(b - a, c - a), frame(lead * .4)[2]) > 0 else [f[::-1] for f in F], S_, channel)
+    rings = max(4, round(n * .4))
     core = width * min(.30, flat * .85)  # stays under the links of a flat plait
-    h.rope([frame(q)[0] for q in np.linspace(0, end, 12)], core, core * .87 * taper, n=rings, sides=4, knobs=0, channel=channel, shade=(.50, .54, .54), push=False)
+    h.rope([frame(q)[0] for q in np.linspace(lead, end, 12)], core, core * .87 * taper, n=rings, sides=4, knobs=0, channel=channel, shade=(.50, .54, .54), push=False)
     if tuft:
         c0, s, o = frame(end)
         h.rope([frame(q)[0] for q in np.linspace(end - .01, 1, 4)], width * .34 * taper, width * .20 * taper, n=4, sides=5, knobs=0, channel=channel, shade=(.6, .8, .9), push=False)
