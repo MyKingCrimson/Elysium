@@ -143,11 +143,8 @@ def slick(h, path, line="soft", clumps=9, high=.10, spread=112, middle=180, inne
     flow(h, g[::-1], clumps, **k)
 
 
-def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, peak=4.5, cap=True, low=1, **kw):
-    """All hair combed from the hairline up to one point of the head; returns that point.
-    peak = how far (degrees) the hairline dips in the middle of the forehead, low = degrees the ribbons start behind the hairline."""
-    if cap:
-        h.cap(line, .022, segs=40, rings=9, shade=(.56, .56), inset=3)
+def gather_guides(h, az, pol, line="soft", lift=.13, high=.095, peak=4.5, low=1):
+    """The tie point and the guides from the whole hairline up to it."""
     T, d = on(az, pol, lift), direction(az, pol)
     g = []
     for k in range(26):  # one step past the full turn, so the seam overlaps
@@ -155,6 +152,15 @@ def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, pea
         f = (a + 180) % 360 - 180
         start = h.line_pol(f, line) + low + peak * math.cos(math.radians(f * 5.5)) * math.exp(-(f / 55) ** 2)
         g.append([bend(direction(f, start), d, q, t) for q, t in ((0, .02), (.1, .05), (.28, .72 * high), (.55, high), (.78, (high + lift) / 2 + .01), (.97, lift - .015))])
+    return T, g
+
+
+def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, peak=4.5, cap=True, low=1, **kw):
+    """All hair combed from the hairline up to one point of the head; returns that point.
+    peak = how far (degrees) the hairline dips in the middle of the forehead, low = degrees the ribbons start behind the hairline."""
+    if cap:
+        h.cap(line, .022, segs=40, rings=9, shade=(.56, .56), inset=3)
+    T, g = gather_guides(h, az, pol, line, lift, high, peak, low)
     k = dict(depth=.035, rings=12, taper=.7, tip=.45, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(clumps))
     k.update(kw)
     flow(h, g[::-1], clumps, **k)

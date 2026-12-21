@@ -1,7 +1,7 @@
 """Flowing strands: hair modelled as wide ribbons that share one surface instead of many loose locks.
 
 Purpose: the shapes behind every flowing hairstyle. Dependencies: kit.py, numpy.
-API: flow(hair, guides, clumps, ...), tubes(hair, guides, count, radius, ...), braid(hair, points, width, ...),
+API: flow(hair, guides, clumps, ...), tubes(hair, guides, count, radius, ...), pebbles(hair, points, size, ...), braid(hair, points, width, ...),
 mirror(guides).
 
 A style draws a few guide curves from root to tip. The surface through them carries every ribbon, so neighbours
@@ -149,13 +149,14 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
 
 
 def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92), gather=0.0, groups=3, inset=.5, lift=0.0,
-          sheen=.3, root=.62, channel="Hair", wave=(0.0, 1.0)):
+          sheen=.3, root=.62, channel="Hair", wave=(0.0, 1.0), knobs=0.0, coil=0.0, coil_from=.0, shrink=.2):
     """Even, rounded strands (locs) side by side on the surface through the guides; gather pulls their ends into groups.
-    Returns the middle line of every strand."""
+    knobs = plaited links along a strand, coil = turns of a corkscrew that begins at the share coil_from, shrink = how much
+    thinner a strand gets towards its end. Returns the middle line of every strand."""
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
     n = h.rings(rings)
-    s = _stations(P, n - 1)
+    s = np.linspace(0, 1, n - 1) if knobs or coil else _stations(P, n - 1)
     s = np.concatenate([s[:-1], [.975, 1.0]])  # the last ring close behind the tip rounds it off
     lines = []
     for k in range(count):
@@ -174,11 +175,23 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
             a = 2 * math.pi * (wave[1] * s[i] + k * .37)
             c = C[i] + nrm * lift + (side * math.sin(a) + nrm * .4 * math.cos(a)) * wave[0] * float(kit.smooth(.2, .5, s[i]))
             C[i] = c
-            r = radius * (.8 + .2 * min(1, s[i] / .15)) * (1 - .2 * s[i]) * (.45 if i == n - 1 else 1)
+            r = radius * (.8 + .2 * min(1, s[i] / .15)) * (1 - shrink * s[i]) * (.45 if i == n - 1 else 1)
+            dim = 0.0
+            if coil:
+                on_ = float(kit.smooth(coil_from, coil_from + .12, s[i]))
+                b = 2 * math.pi * coil * max(0, s[i] - coil_from) / (1 - coil_from)
+                c = c + (side * math.cos(b) + nrm * math.sin(b)) * r * .62 * on_
+                r *= 1 - .26 * on_
+                dim = -.14 * math.sin(b) * on_ + .06 * on_
+            if knobs:
+                b = math.pi * knobs * s[i]
+                c = c + side * (r * .22 * (1 if int(b / math.pi) % 2 else -1) * abs(math.sin(b)))
+                r *= .80 + .34 * abs(math.sin(b))
+                dim = .26 * (1 - abs(math.sin(b))) - .06
             for j in range(sides):
                 b = 2 * math.pi * (j + .5) / sides
                 verts.append(c + (side * math.cos(b) + nrm * math.sin(b)) * r)
-                shades.append(_paint(s[i], .5 - .5 * math.sin(b), sheen, root))
+                shades.append(_paint(s[i], .5 - .5 * math.sin(b), sheen, root) - dim)
         for i in range(n - 1):
             for j in range(sides):
                 a, b = i * sides + j, i * sides + (j + 1) % sides
@@ -250,3 +263,27 @@ def braid(h, points, width, turns=4.0, taper=.7, channel="Hair", face=None, ring
         flow(h, g, 4, depth=w * .2, rings=5, taper=.6, axis=[p, p + d * end], channel=channel, curl=0, sheen=2, root=.6)
     if tie:
         h.ring(C[-1], T[-1], w * .40, w * .34, sides=8)
+
+
+def pebbles(h, points, size, normals=None, height=.42, channel="Hair", shade=(.50, .92), sides=6):
+    """Tight curls: low round cushions that touch, half sunk into the smooth shape under them. points lie on that shape."""
+    for i, p in enumerate(points):
+        p = np.asarray(p, float)
+        nr = np.asarray(normals[i], float) if normals is not None else kit.normal(p)
+        nr = nr / np.linalg.norm(nr)
+        r = size * h.r(.9, 1.12)
+        u = np.cross(nr, (.31, .17, .94) if abs(nr[2]) < .9 else (1, .1, 0))
+        u /= np.linalg.norm(u)
+        w = np.cross(nr, u)
+        turn = h.r(0, 6.28)
+        verts, shades = [p + nr * r * height], [shade[1] + h.r(-.04, .04)]
+        for rad, up, q in ((.62, .76, .72), (1.12, -.22, 0)):
+            for k in range(sides):
+                a = turn + 2 * math.pi * (k + (.5 if q == 0 else 0)) / sides
+                verts.append(p + (u * math.cos(a) + w * math.sin(a)) * r * rad + nr * r * height * up)
+                shades.append(shade[0] + (shade[1] - shade[0]) * q)
+        faces = []
+        for k in range(sides):
+            m = (k + 1) % sides
+            faces += [(0, 1 + k, 1 + m), (1 + k, 1 + sides + k, 1 + m), (1 + m, 1 + sides + k, 1 + sides + m)]
+        h.add(verts, faces, shades, channel)

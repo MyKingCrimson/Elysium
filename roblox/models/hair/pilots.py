@@ -174,10 +174,11 @@ def _(h):
         h.ring((a + b) / 2, b - a, .096, .10, sides=10)
 
 
+import curl_styles  # noqa: E402
 import long_styles  # noqa: E402
 import short_styles  # noqa: E402
 import tied_styles  # noqa: E402
 
-for _m in (long_styles, tied_styles, short_styles):
+for _m in (long_styles, tied_styles, short_styles, curl_styles):
     for _name, _fn in _m.LOOKS.items():
         STYLES[_name]["fn"] = _fn
