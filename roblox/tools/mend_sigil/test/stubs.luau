@@ -46,6 +46,7 @@ Inst.__newindex = function(self, k, v)
 end
 function Inst:FindFirstChild(name) for _, kid in self._kids do if kid.Name == name then return kid end end return nil end
 function Inst:Clear() end
+function Inst:Emit(n) assert(n >= 0) end
 function Inst:Destroy() self.Parent = nil end
 local Instance = { new = function(class) made += 1 return setmetatable({ _kids = {}, ClassName = class, Name = class }, Inst) end }
 local os = { clock = function() return clock end }

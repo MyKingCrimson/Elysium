@@ -180,17 +180,15 @@ def holy(seed):
 
 
 def crack(seed):
-    """Dry clay splitting: four straight wedge spokes from the centre, wide there and sharp at the end. No bends
-    and no branches, or it reads as roots."""
+    """Dry clay splitting: one straight wedge at each of the four places the rim comes apart (the cell's axes), widest at
+    the rim and dying out at the inner ring. The centre never cracks: nothing dark may cross the domain's mark."""
     rng = np.random.default_rng(seed)
     m = np.zeros((N, N), np.float32)
-    # uneven angles and lengths on purpose: evenly spaced spokes read as a star or a compass
-    for degrees, length in ((20, 112), (141, 82), (247, 102), (292, 50)):
-        a = math.radians(degrees + (rng.random() - 0.5) * 8)
+    for i in range(4):
+        a = i / 4 * math.tau
         c, s = math.cos(a), math.sin(a)
-        half = 7.5 if length > 60 else 5
-        spoke = [(-4, -half * 0.6), (10, -half), (length * 0.55, -half * 0.38), (length, 0),
-                 (length * 0.5, half * 0.3), (12, half * 0.8), (-4, half * 0.6)]
+        bend = (rng.random() - 0.5) * 5
+        spoke = [(120, -6), (104, -4 + bend), (86, -3), (66, 0), (86, 2), (104, 3.5 + bend), (120, 5)]
         m = np.maximum(m, poly([(x * c - y * s, x * s + y * c) for x, y in spoke], 0.3))
     return m
 

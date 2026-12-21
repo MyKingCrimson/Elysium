@@ -25,10 +25,11 @@ export type Sigil = {
 	crumble: (now: number) -> (),
 	cleanup: () -> (),
 }
-type Strand = { part: Part, trail: Trail, goal: End, side: number, from: Vector3?, last: Vector3? }
+type Strand = { part: Part, trail: Trail, goal: End, side: number, hand: number, from: Vector3?, last: Vector3? }
 type Pulse = { part: Part, label: ImageLabel, goal: End }
 
 local Sigils = {}
+local ending = 0 -- seals coming apart in full right now
 
 ---------------------------------------------------------------------------
 -- Colours, all from the Theme
@@ -106,6 +107,14 @@ local sigilPool = ObjectPool.new(function(): Instance
 	imageLabel(turn, "Crack", 2)
 	imageLabel(turn, "Burst", 3)
 	imageLabel(turn, "Flash", 4)
+	for quarter = 1, 4 do
+		imageLabel(turn, "Quarter" .. quarter, 2)
+	end
+	-- outside the turning frame: the domain's mark stands upright
+	local gui = turn.Parent :: BillboardGui
+	imageLabel(gui, "Wave", 1)
+	imageLabel(gui, "Mark", 5)
+	imageLabel(gui, "Glint", 6)
 	-- gold motes that drift up while the sigil is held
 	local motes = Instance.new("ParticleEmitter")
 	motes.Name = "Motes"
@@ -251,7 +260,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	end
 
 	-- the strokes this quality level draws, stamped one after another
-	local strokes: { { label: ImageLabel, size: number, at: number, sheen: string?, place: number } } = {}
+	local strokes: { { label: ImageLabel, size: number, at: number, sheen: string?, place: number, x: number, y: number, turn: number } } = {}
 	local layout = design.Strokes
 	for index = 1, MOST_STROKES do
 		local label = turn:FindFirstChild("Stroke" .. index) :: ImageLabel
@@ -261,11 +270,44 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			showCell(label, def.cell, LIT)
 			label.Position = UDim2.fromScale(0.5 + def.at[1] / 2, 0.5 - def.at[2] / 2)
 			label.Rotation = -(def.turn or 0)
-			table.insert(strokes, { label = label, size = def.size / 2, at = (index - 1) / #layout * TIME.Draw, sheen = def.sheen, place = def.place or 0 })
+			table.insert(strokes, {
+				label = label,
+				size = def.size / 2,
+				at = (index - 1) / #layout * TIME.Draw,
+				sheen = def.sheen,
+				place = def.place or 0,
+				x = def.at[1] / 2,
+				y = -def.at[2] / 2,
+				turn = -(def.turn or 0),
+			})
 		end
+	end
+	local ring = turn:FindFirstChild("Stroke1") :: ImageLabel
+	local quarters: { ImageLabel } = {}
+	for index = 1, 4 do
+		local label = turn:FindFirstChild("Quarter" .. index) :: ImageLabel
+		local cell = CFG.Cells[layout[1].cell]
+		showCell(label, layout[1].cell, LIT)
+		label.ImageRectSize = Vector2.new(CFG.CellSize / 2, CFG.CellSize / 2)
+		label.ImageRectOffset = Vector2.new(cell[1] + (index - 1) % 2 / 2, cell[2] + (index - 1) // 2 / 2) * CFG.CellSize
+		label.Size = UDim2.fromScale(layout[1].size / 4, layout[1].size / 4)
+		label.Visible = false
+		quarters[index] = label
+	end
+	local mark = gui:FindFirstChild("Mark") :: ImageLabel
+	local wave = gui:FindFirstChild("Wave") :: ImageLabel
+	local glint = gui:FindFirstChild("Glint") :: ImageLabel
+	showCell(mark, design.Centre.cell, LIT)
+	showCell(wave, "Pulse", PEAK)
+	showCell(glint, "Burst", PEAK)
+	for _, label in { mark, wave, glint } do
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Visible = false
 	end
 	part.Parent = options.parent
 
+	local grade = quality -- how much of the ending is shown; lowered when many seals break at once
+	local counted = false
 	local strands: { Strand } = {}
 	local pulses: { Pulse } = {}
 	local flakes: { BasePart } = {}
@@ -278,15 +320,21 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		if brokenAt then return end
 		brokenAt = now
 		motes.Rate = 0
+		if ending >= CFG.Ending.Full then grade = math.min(grade, 1) end
+		if grade >= 2 then
+			ending += 1
+			counted = true
+		end
 	end
 
 	local function spawnFlakes()
 		flakesOut = true
 		local camera = workspace.CurrentCamera
 		local facing = if camera then camera.CFrame.Rotation else CFrame.new()
-		for index = 1, CFG.Flakes.Count[quality] or 0 do
+		if releasedAt then motes:Emit(CFG.Ending.Dust[grade] or 0) end
+		for index = 1, CFG.Flakes.Count[grade] or 0 do
 			local angle = index * 2.39996 -- golden angle: evenly scattered, never in rows
-			local out = (0.25 + (index % 5) * 0.15) * radius
+			local out = (0.72 + (index % 5) * 0.08) * radius -- off the rim, never over the mark
 			local wide = CFG.Flakes.Size * (1 + (index % 3) * 0.3)
 			local flake = flakePool:take() :: BasePart
 			flake.Size = Vector3.new(0.05, wide, wide * 0.7)
@@ -301,17 +349,19 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		end
 	end
 
-	-- A slow shimmer runs round the band, sign after sign, and the star breathes with it.
+	-- A slow shimmer runs round the band, sign after sign, and the mark in the middle breathes with it.
 	local function sheenOf(stroke: any, t: number): number
 		if quality == 0 or not stroke.sheen then return 0 end
-		if stroke.sheen == "breathe" then return 0.35 + 0.3 * math.sin(t * CFG.Shimmer.Breath) end
 		return math.max(0, math.cos((t / CFG.Shimmer.Turn - stroke.place) * math.pi * 2)) ^ 4
 	end
 
 	local function drawStrokes(t: number, sinceBreak: number)
-		local clay = span(sinceBreak, 0, TIME.Dry)
-		local gone = span(sinceBreak, TIME.Fall, TIME.Fall + 0.06)
-		for _, stroke in strokes do
+		local k = sinceBreak - TIME.Shatter -- seconds since it came apart
+		-- a released seal glows hotter until it breaks; a broken cast dries to clay instead
+		local heat = if releasedAt then span(sinceBreak, 0.06, TIME.Shatter) else 0
+		local clay = if releasedAt then 0 else span(sinceBreak, 0, TIME.Shatter)
+		local rule = CFG.Ending.Signs
+		for index, stroke in strokes do
 			local label = stroke.label
 			if t < stroke.at then
 				label.Visible = false
@@ -319,16 +369,85 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			end
 			-- stamped like a stylus into clay: full strength in one frame, then pressed home
 			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
+			label.ImageColor3 = LIT:Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
+			if k >= 0 then
+				-- the rim's quarters take over from the ring; the signs burn out one after another
+				if label == ring or grade < 2 then
+					label.Visible = false
+					continue
+				end
+				local out = span(k, rule.First + index * rule.Gap, rule.First + index * rule.Gap + rule.Fade)
+				size *= 1 - 0.5 * out
+				label.ImageTransparency = out
+				if grade >= 3 then
+					local away = easeOut(k / 0.55)
+					label.Position = UDim2.fromScale(0.5 + stroke.x * (1 + away * rule.Away), 0.5 + stroke.y * (1 + away * rule.Away) + rule.Fall * k * k)
+					label.Rotation = stroke.turn + (if index % 2 == 0 then 1 else -1) * away * rule.Turn
+				end
+			end
 			label.Size = UDim2.fromScale(size, size)
-			label.ImageColor3 = LIT:Lerp(PEAK, sheenOf(stroke, t)):Lerp(CLAY, clay)
-			label.ImageTransparency = gone
-			label.Visible = gone < 1
+			label.Visible = label.ImageTransparency < 1
 		end
-		crack.Visible = quality >= 1 and sinceBreak >= TIME.Crack and gone < 1
-		crack.ImageTransparency = gone
-		local glow = (if quality >= 1 then CFG.Halo.Strength else 0) * span(t, 0, TIME.Draw) * (1 - span(sinceBreak, 0, TIME.Dry * 2))
+		crack.Visible = quality >= 1 and sinceBreak >= TIME.Crack and k < 0
+		local glow = (if quality >= 1 then CFG.Halo.Strength else 0) * span(t, 0, TIME.Draw) * (1 - span(k, 0, 0.1))
 		halo.Visible = glow > 0
 		halo.ImageTransparency = 1 - glow
+	end
+
+	-- The rim flies apart in its four quarters, behind a ring of light.
+	local function drawQuarters(k: number)
+		local rule = CFG.Ending.Quarters
+		local gone = span(k, rule.From, rule.To)
+		local away = easeOut(k / rule.To)
+		for index, label in quarters do
+			label.Visible = grade >= 1 and k >= 0 and gone < 1
+			if not label.Visible then continue end
+			local reach = layout[1].size / 8 + away * rule.Away
+			local side, down = if index % 2 == 0 then 1 else -1, if index > 2 then 1 else -1
+			label.Position = UDim2.fromScale(0.5 + side * reach, 0.5 + down * reach + rule.Fall * k * k)
+			label.Rotation = side * down * away * rule.Turn
+			label.ImageColor3 = (if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY):Lerp(CLAY, span(k, 0.15, 0.45))
+			label.ImageTransparency = gone
+		end
+		local ringOut = span(k, 0, CFG.Ending.Wave.Time)
+		wave.Visible = releasedAt ~= nil and grade >= 2 and k >= 0 and ringOut < 1
+		local size = CFG.Ending.Wave.From + (CFG.Ending.Wave.To - CFG.Ending.Wave.From) * easeOut(ringOut)
+		wave.Size = UDim2.fromScale(size, size)
+		wave.ImageTransparency = 0.1 + 0.9 * ringOut
+	end
+
+	-- The domain's mark: stamped last, left alone when the seal breaks, and the last thing to go.
+	local function drawMark(t: number, sinceBreak: number)
+		local k = sinceBreak - TIME.Shatter
+		local rule = CFG.Ending.Mark
+		local size = design.Centre.size / 2 * (1 + CFG.Press * (1 - span(t, TIME.Draw, TIME.Draw + TIME.Press)))
+		local breath = if quality == 0 then 0 else 0.35 + 0.3 * math.sin(t * CFG.Shimmer.Breath)
+		local tint = LIT:Lerp(PEAK, if releasedAt then math.max(breath, span(sinceBreak, 0.06, TIME.Shatter)) else breath)
+		local up, gone = 0, 0
+		if not releasedAt then
+			tint = tint:Lerp(CLAY, span(sinceBreak, 0, TIME.Shatter))
+			gone = span(k, 0, rule.Still)
+		elseif grade == 0 then
+			gone = span(k, 0, rule.Still)
+		elseif k > 0 then
+			local rise = easeOut(span(k, 0.05, rule.Leave))
+			gone = span(k, rule.Leave, rule.Gone)
+			up = rule.Rise * rise + rule.Drift * gone
+			size *= 1 + rule.Swell * rise
+		end
+		mark.Visible = t >= TIME.Draw and gone < 1
+		mark.Position = UDim2.fromScale(0.5, 0.5 - up)
+		mark.Size = UDim2.fromScale(size, size)
+		mark.ImageColor3 = tint
+		mark.ImageTransparency = gone
+		local spark = CFG.Ending.Glint
+		local g = (k - rule.Gone + spark.Time / 3) / spark.Time
+		glint.Visible = releasedAt ~= nil and grade >= 2 and g > 0 and g < 1
+		if glint.Visible then
+			local wide = spark.Size * math.sin(g * math.pi)
+			glint.Size = UDim2.fromScale(wide, wide)
+			glint.Position = UDim2.fromScale(0.5, 0.5 - spark.Above)
+		end
 	end
 
 	local function drawRelease(r: number)
@@ -348,7 +467,10 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local u = span(r, late, TIME.Land) ^ 1.3
 			local from = strand.from
 			if not from then
-				from = centre.Position + (centre.RightVector * strand.side + centre.UpVector * strand.side * 0.8) * radius * 0.3
+				-- strands leave the sides of the mark (Holy: its two hands), as the viewer sees them
+				local camera = workspace.CurrentCamera
+				local right = if camera then camera.CFrame.RightVector else centre.RightVector
+				from = centre.Position + (right * strand.hand * 0.26 + Vector3.new(0, strand.side * 0.08, 0)) * radius
 				strand.from = from
 			end
 			if u <= 0 or u >= 1 then
@@ -419,8 +541,10 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		end
 		local broke = brokenAt
 		local sinceBreak = if broke then now - broke else -1
-		turn.Rotation = CFG.Spin * (now - t0)
+		if sinceBreak < TIME.Shatter then turn.Rotation = CFG.Spin * (now - t0) end
 		drawStrokes(now - t0, sinceBreak)
+		drawQuarters(sinceBreak - TIME.Shatter)
+		drawMark(now - t0, sinceBreak)
 		local released = releasedAt
 		local r = if released then now - released else -1
 		drawRelease(r)
@@ -428,10 +552,10 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			moveStrands(r)
 			drawPulses(r)
 		end
-		if broke and sinceBreak >= TIME.Fall then
+		if broke and sinceBreak >= TIME.Shatter then
 			if not flakesOut then spawnFlakes() end
-			moveFlakes(sinceBreak - TIME.Fall)
-			return sinceBreak < TIME.Fall + CFG.Flakes.Gone
+			moveFlakes(sinceBreak - TIME.Shatter)
+			return sinceBreak < TIME.Shatter + CFG.Flakes.Gone
 		end
 		return true
 	end
@@ -460,6 +584,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 				part = head,
 				trail = tail,
 				goal = ends[(index - 1) % #ends + 1],
+				hand = if index % 2 == 0 then 1 else -1,
 				side = if count > 1 then (index - 1) / (count - 1) * 2 - 1 else 0,
 			})
 		end
@@ -484,6 +609,8 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	end
 
 	function sigil.cleanup()
+		if counted then ending -= 1 end
+		counted = false
 		motes.Rate = 0
 		motes:Clear()
 		sigilPool:give(part)

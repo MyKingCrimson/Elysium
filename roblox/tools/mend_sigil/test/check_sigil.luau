@@ -5,7 +5,7 @@ local CFG = SpellData.Fx.Sigil
 check(not Sigils.ready("Mend"), "no sheet id: falls back")
 CFG.Sheet = 1
 check(Sigils.ready("Mend") and not Sigils.ready("Nope") and not Sigils.ready(nil), "ready")
-for name, layout in CFG.Layouts do for _, key in { layout.Color, layout.Clay, layout.Settle } do check(ElysiumTheme.Color[key] ~= nil, name .. " colour " .. key) end for _, def in layout.Strokes do check(CFG.Cells[def.cell] ~= nil, name .. " cell " .. def.cell) end end
+for name, layout in CFG.Layouts do for _, key in { layout.Color, layout.Clay, layout.Settle } do check(ElysiumTheme.Color[key] ~= nil, name .. " colour " .. key) end check(CFG.Cells[layout.Centre.cell] ~= nil, name .. " centre") for _, def in layout.Strokes do check(CFG.Cells[def.cell] ~= nil, name .. " cell " .. def.cell) end end
 
 local function visible(root, out)
 	out = out or {}
@@ -26,7 +26,7 @@ for quality = 0, 3 do
 		local sigil = Sigils.new("Mend", { seconds = 0.9, quality = quality, parent = world, at = function() return if here then CFrame.new(2, 1, -1) else nil end })
 		local ends = {}
 		for i = 1, 8 do ends[i] = function() if story == "body gone" and clock > began + 1 then return nil end return Vector3.new(i * 0.2, 0, 0) end end
-		local alive, frames, sawBurst, sawPulse, most = true, 0, false, false, 0
+		local alive, frames, sawBurst, sawPulse, sawQuarter, sawGlint, most = true, 0, false, false, false, false, 0
 		local done = false
 		while alive and frames < 600 do
 			local t = clock - began
@@ -41,9 +41,12 @@ for quality = 0, 3 do
 			if t > 0.5 and t < 0.85 and story == "self" then
 				local strokes = 0
 				for name in seen do if string.sub(name, 1, 6) == "Stroke" then strokes += 1 end end
-				check(strokes == (if quality == 0 then 5 else 10), "strokes at level " .. quality .. " = " .. strokes)
+				check(strokes == (if quality == 0 then 4 else 9), "strokes at level " .. quality .. " = " .. strokes)
+				check(seen.Mark ~= nil, "mark at level " .. quality)
 				check((seen.Halo ~= nil) == (quality >= 1), "halo at level " .. quality)
 			end
+			if seen.Quarter1 then sawQuarter = true check(seen.Stroke1 == nil, "ring and quarters never together") end
+			if seen.Glint then sawGlint = true end
 			if seen.Burst then sawBurst = true end
 			if seen.Ring then sawPulse = true end
 			most = math.max(most, #world._kids)
@@ -54,6 +57,8 @@ for quality = 0, 3 do
 		local released = story == "self" or story == "no start" or story == "body gone"
 		check(sawBurst == released, story .. " burst " .. tostring(sawBurst))
 		check(sawPulse == released, story .. " pulse " .. tostring(sawPulse))
+		check(sawQuarter == (quality >= 1 and story ~= "caster gone"), story .. " quarters at " .. quality)
+		check(sawGlint == (quality >= 2 and released), story .. " glint at " .. quality)
 		sigil.cleanup()
 		check(#world._kids == 0, story .. " leaves nothing behind")
 		if story == "self" then print(("level %d: %d parts at most, %.2f s"):format(quality, most, frames / 60)) end
@@ -71,4 +76,13 @@ for _ = 1, 20 do
 	sigil.cleanup()
 end
 check(made - before == 20, "20 casts reuse the pools (made " .. (made - before - 20) .. " extra)")
+-- many at once: only the first few end in full
+local world, crowd = Instance.new("Folder"), {}
+for i = 1, 8 do crowd[i] = Sigils.new("Mend", { seconds = 0.9, quality = 3, parent = world, at = function() return CFrame.new() end }) crowd[i].release(clock, { function() return Vector3.new() end }) end
+clock += 0.4
+for _, sigil in crowd do sigil.update(clock) end
+local waves = 0
+for _, kid in world._kids do if visible(kid).Wave then waves += 1 end end
+check(waves == CFG.Ending.Full, "full endings at once = " .. waves)
+for _, sigil in crowd do sigil.cleanup() end
 print(if fails == 0 then "sigil check: 0 failures" else fails .. " failures")

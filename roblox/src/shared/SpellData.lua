@@ -707,8 +707,8 @@ return {
 			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
-				SignAN = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignDI = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
-				Ring = { 0, 2 }, Star = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Flash = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
+				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignDI = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
+				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Flash = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
 			Radius = 1.2, -- studs
 			Offset = Vector3.new(2.2, 1, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
@@ -717,7 +717,7 @@ return {
 			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
-			CrackSize = 1, -- shares of the sigil's width
+			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
 			BurstSize = 0.75,
 			FlashSize = 1.1,
 			Time = { -- seconds; Draw from the start of the cast, Lost past its end, the others from the release or the break
@@ -726,25 +726,36 @@ return {
 				Lost = 0.5,
 				Burst = 0.06,
 				Flash = 0.12,
-				Dry = 0.1,
 				Crack = 0.08,
-				Fall = 0.28,
+				Shatter = 0.3, -- the seal comes apart
 				Land = 0.3, -- strands reach the wound; SpellFX closes the marks on this beat
 			},
 			Strands = { Count = { [0] = 0, 3, 5, 5 }, Width = 0.09, Tail = 0.15, Stagger = 0.02, Lift = 0.18, MostLift = 2.5 },
+			-- How it goes (owner, Dec 21: "in a more distinct way"), counted from the shatter. The rim flies apart in its four quarters,
+			-- the signs burn out one by one, and the domain's mark rises alone and leaves a glint. Decoration only: the heal has landed.
+			Ending = {
+				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
+				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
+				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
+				Mark = { Rise = 0.15, Swell = 0.3, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- Still = fade seconds at level 0 and for a broken cast
+				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
+				Glint = { Size = 0.55, Time = 0.18, Above = 0.4 },
+				Dust = { [0] = 0, 0, 8, 22 },
+			},
 			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
 			Halo = { Size = 1.45, Strength = 0.85 },
 			Shimmer = { Turn = 0.75, Breath = 7 }, -- seconds for the light to run round the signs; the star's own pace
 			Motes = { Rate = { [0] = 0, 6, 11, 17 }, Size = 0.14 },
 			Wound = { Gain = 2.5, Hot = 0.1, Cool = 0.4 }, -- stitches: tint strength (ink is dark), and the seconds after landing between which they cool to Settle
-			Flakes = { Count = { [0] = 0, 8, 14, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
+			Flakes = { Count = { [0] = 0, 0, 10, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
 			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
 			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
-			-- Strokes: at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
+			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Holy = raised hands under the god-star.
+			-- Strokes (the ring first, it is what breaks into quarters): at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
 			Layouts = {
-				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Strokes = { -- star, breath, life (two signs), whole, healer (two signs), hand; then the eight-pointed star
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { cell = "Holy", size = 1.03 }, Strokes = { -- holy, breath, life (two signs), whole, healer (two signs), hand
 					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
-					{ cell = "SignAN", at = { 0.000, 0.692 }, turn = 0, size = 0.42, sheen = "run", place = 0 },
+					{ cell = "SignKU3", at = { 0.000, 0.692 }, turn = 0, size = 0.36, sheen = "run", place = 0 },
 					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },
 					{ cell = "SignTI", at = { 0.692, 0.000 }, turn = -90, size = 0.42, sheen = "run", place = 0.25, min = 1 },
 					{ cell = "SignLA", at = { 0.489, -0.489 }, turn = -135, size = 0.42, sheen = "run", place = 0.375 },
@@ -752,7 +763,6 @@ return {
 					{ cell = "SignA", at = { -0.489, -0.489 }, turn = -225, size = 0.42, sheen = "run", place = 0.625 },
 					{ cell = "SignZU", at = { -0.692, 0.000 }, turn = -270, size = 0.42, sheen = "run", place = 0.75, min = 1 },
 					{ cell = "SignSHU", at = { -0.489, 0.489 }, turn = -315, size = 0.42, sheen = "run", place = 0.875, min = 1 },
-					{ cell = "Star", at = { 0, 0 }, size = 0.92, sheen = "breathe" },
 				} },
 			},
 		},
