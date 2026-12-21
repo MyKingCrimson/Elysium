@@ -1,7 +1,7 @@
 """Whole pieces of a hairstyle, built from ribbons: draped hair, fringes, short layers.
 
 Purpose: what the styles share, so every style has the same crown, outline and hems. Dependencies: kit.py, strands.py, numpy.
-API: v, both, around, CURTAIN, SPLIT, upper, ends, drape, fringe, slick, strip, gathered, tail, bun.
+API: v, both, around, CURTAIN, SPLIT, HALF, upper, ends, drape, fringe, slick, strip, gathered, tail, bun.
 Azimuths are signed: positive is +x, the viewer's right.
 """
 from __future__ import annotations
@@ -17,6 +17,8 @@ from strands import flow, mirror
 CURTAIN = [(0, .49), (10, .47), (22, .42), (36, .34), (46, .24), (53, .04), (57, -.20), (62, -.40), (80, -.45), (180, -.48)]
 # Forehead of parted hair above bare cheeks.
 SPLIT = [(0, .49), (10, .47), (22, .42), (36, .35), (48, .26), (60, .13), (72, .0), (84, .0), (100, -.06), (120, -.3), (150, -.44), (180, -.46)]
+# Hair above the ears drawn back to a tie while the rest hangs loose.
+HALF = [(0, .49), (10, .47), (22, .42), (36, .36), (50, .38), (62, .43), (90, .46), (120, .44), (150, .40), (180, .36)]
 # Broad and narrow ribbons in turn; never three alike in a row.
 MIX = (1.35, .7, 1.2, .85, 1.45, .65, 1.1)
 
@@ -106,7 +108,7 @@ def fringe(h, z=.2, spread=50, clumps=6, sweep=0.0, high=.05, root=-.16, sides=.
         az = t * spread
         low = z - sides * abs(t) ** 2
         g.append([top(part + t * .16, root - .04 * (1 - abs(t)), .02), on(part * 40 + az * .8, 36, high + .04), on(az + sweep * .4, 53, high + .025), at(az + sweep, (low + .36) / 2, high + .01), at(az + sweep * 1.2, low, high * .6)])
-    k = dict(depth=.05, rings=11, taper=.62, tip=.18, curl=.15, over=.5, fade=.12, sheen=.5, widths=_mix(clumps))
+    k = dict(depth=.05, rings=11, taper=.62, tip=.18, curl=.15, over=.5, fade=.12, sheen=.5, tuck=(.035, .035), widths=_mix(clumps))
     k.update(kw)
     flow(h, g, clumps, **k)
 
@@ -141,9 +143,9 @@ def slick(h, path, line="soft", clumps=9, high=.10, spread=112, middle=180, inne
     flow(h, g[::-1], clumps, **k)
 
 
-def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, peak=4.5, cap=True, keep=None, **kw):
+def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, peak=4.5, cap=True, low=1, **kw):
     """All hair combed from the hairline up to one point of the head; returns that point.
-    peak = how far (degrees) the hairline dips in the middle of the forehead, keep(az) = False leaves a part of the hairline out."""
+    peak = how far (degrees) the hairline dips in the middle of the forehead, low = degrees the ribbons start behind the hairline."""
     if cap:
         h.cap(line, .022, segs=40, rings=9, shade=(.56, .56), inset=3)
     T, d = on(az, pol, lift), direction(az, pol)
@@ -151,10 +153,8 @@ def gathered(h, az=180, pol=24, line="soft", clumps=13, lift=.13, high=.095, pea
     for k in range(26):  # one step past the full turn, so the seam overlaps
         a = az + 180 + k * 15  # the seam lies opposite the tie
         f = (a + 180) % 360 - 180
-        if keep and not keep(f):
-            continue
-        low = h.line_pol(f, line) + 1 + peak * math.cos(math.radians(f * 5.5)) * math.exp(-(f / 55) ** 2)
-        g.append([bend(direction(f, low), d, q, t) for q, t in ((0, .02), (.1, .05), (.28, .72 * high), (.55, high), (.78, (high + lift) / 2 + .01), (.97, lift - .015))])
+        start = h.line_pol(f, line) + low + peak * math.cos(math.radians(f * 5.5)) * math.exp(-(f / 55) ** 2)
+        g.append([bend(direction(f, start), d, q, t) for q, t in ((0, .02), (.1, .05), (.28, .72 * high), (.55, high), (.78, (high + lift) / 2 + .01), (.97, lift - .015))])
     k = dict(depth=.035, rings=12, taper=.7, tip=.45, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(clumps))
     k.update(kw)
     flow(h, g[::-1], clumps, **k)

@@ -97,7 +97,10 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
                 spread = 1.0 + .34 * float(kit.smooth(.05, .5, si))  # ribbons overlap more and more below the crown
                 narrow = (1 - (1 - tip) * q ** 1.9) * (root_width + (1 - root_width) * min(1, si / .3)) * spread
                 u = mid + half * (t * way * narrow + curl * q ** 1.5) + (group - mid) * gather * float(kit.smooth(.45, 1, si))
-                pts.append(_along(_across(P, u), np.array([si * L]))[0])
+                p = _along(_across(P, u), np.array([si * L]))[0]
+                if core is None:  # never under the scalp where guides part around a curve; roots and tips may close on it
+                    p = kit.clear(p, .03 * float(kit.smooth(.06, .2, si) * (1 - kit.smooth(.7, .9, si))))
+                pts.append(p)
                 sunk.append(tuck[0] * float(1 - kit.smooth(0, .3, u)) + tuck[1] * float(kit.smooth(.7, 1, u)))
             curves[t], sink[t] = np.array(pts), sunk
         crest = curves[ACROSS[2]]
@@ -193,7 +196,7 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
 def braid(h, points, width, turns=4.0, taper=.7, channel="Hair", face=None, rings=None, sheen=2, flat=.62, end=.16, tie=True, sides=6):
     """A three-strand plait along points. width in studs at its start, taper = share of it left at the end, turns = full crossings,
     face = direction its broad side looks (away from the head by default), end = length of the loose tuft under the tie."""
-    n = rings or max(8, round(turns * 7 * h.detail))
+    n = rings or max(8, round(turns * (7 if sides > 5 else 5.4) * h.detail))
     C = kit.spline(points, n)
     T = np.gradient(C, axis=0)
     T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9

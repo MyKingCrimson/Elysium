@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from kit import at, bend, direction, normal, on, top
-from panels import CURTAIN, SPLIT, both, bun, drape, ends, fringe, gathered, slick, strip, tail, upper, v
+from panels import HALF, SPLIT, both, bun, drape, ends, fringe, gathered, slick, strip, tail, upper, v
 from strands import braid, flow, mirror
 
 LOOKS: dict = {}
@@ -50,10 +50,10 @@ def _(h):
 
 @look("SideTail")
 def _(h):
-    T = gathered(h, 112, 62, lift=.11, clumps=12)
+    T = gathered(h, 112, 62, lift=.11, high=.13, clumps=12)
     fringe(h, .20, 44, 4, sweep=10, taper=.6, tip=0)
     h.pivot = T
-    tail(h, [T, T + v(.14, .02, .05), v(1.02, .22, .22), v(1.15, .16, -.25), v(1.06, -.12, -.72), v(.94, -.70, -.90), v(.86, -.72, -1.35)],
+    tail(h, [T, T + v(.14, .02, .05), v(1.00, .10, .22), v(1.12, -.16, -.20), v(1.02, -.62, -.58), v(.92, -.80, -1.0), v(.84, -.76, -1.45)],
          (.10, .125, .23, .26, .20, .14, .015))
     knot(h, T, .11)
 
@@ -107,11 +107,10 @@ def _(h):
 
 @look("HalfUp")
 def _(h):
-    drape(h, -.60, -1.55, full=.105, clumps=(2, 7), open_front=False, first=58, taper=.72, gather=.25)
-    T = gathered(h, 180, 44, "top", lift=.21, high=.17, cap=False, peak=1.5, clumps=11)
+    drape(h, -.60, -1.55, full=.105, clumps=(2, 7), open_front=False, first=47, taper=.72, gather=.25)
+    T = gathered(h, 180, 44, HALF, lift=.21, high=.17, cap=False, low=3, peak=1, clumps=11)
     h.pivot = T
     tail(h, [T, T + v(0, .13, .02), v(0, .86, .12), v(0, .94, -.35), v(0, .86, -.90)], (.09, .11, .17, .17, .015), clumps=6, rings=12, tie=.11)
-    cheek_locks(h, -.42, 1)
 
 
 @look("LowTied")
@@ -156,8 +155,8 @@ def _(h):
 
 @look("HalfKnot")
 def _(h):
-    drape(h, -.60, -.98, full=.105, clumps=(2, 7), open_front=False, first=58, taper=.7)
-    T = gathered(h, 180, 16, "top", lift=.20, high=.17, cap=False, peak=1.5, clumps=11)
+    drape(h, -.60, -.98, full=.105, clumps=(2, 7), open_front=False, first=47, taper=.7)
+    T = gathered(h, 180, 16, HALF, lift=.20, high=.17, cap=False, low=3, peak=1, clumps=11)
     bun(h, T + v(0, .02, .14), v(0, .2, 1), .19, tie=.125)
 
 
@@ -203,7 +202,7 @@ def _(h):
 
 @look("SideBun")
 def _(h):
-    T = gathered(h, 128, 88, SPLIT, lift=.09, high=.10, peak=0)
+    T = gathered(h, 128, 88, SPLIT, lift=.09, high=.13, peak=0)
     n = v(math.sin(math.radians(128)), -math.cos(math.radians(128)), 0)
     bun(h, T + n * .12, n, .23, clumps=6)
     fringe(h, .27, 40, 3, sweep=16, taper=.7, tip=.1, part=-.12)
@@ -234,7 +233,7 @@ def _(h):
 
 @look("SideBraid")
 def _(h):
-    T = gathered(h, 112, 98, SPLIT, lift=.09, high=.09, peak=0)
+    T = gathered(h, 112, 98, SPLIT, lift=.09, high=.13, peak=0)
     fringe(h, .26, 42, 3, sweep=14, taper=.7, tip=.1, part=-.14)
     braid(h, [T, T + v(.06, -.02, -.16), v(.80, -.40, -.52), v(.66, -.70, -.82), v(.56, -.70, -1.55)], .34, turns=5, face=v(.3, -1, .25), taper=.6)
 
@@ -255,16 +254,17 @@ def _(h):
 
 @look("Shieldmaiden")
 def _(h):
-    slick(h, lambda a: [at(a, .10, .115)] + ends((a + 180) % 360 - 180, -1.45, .115, True), "soft", 7, spread=104, rings=17, gather=.25)
-    for s in (1, -1):
-        for p, lift in ((62, .07), (44, .11)):
-            braid(h, [on(s * (52 if p > 50 else 30), p - 6, .03), on(s * 78, p - 6, lift), on(s * 110, p - 2, lift + .02), on(s * 142, p + 14, lift + .05), at(s * 158, -.12, .17)], .17, turns=4.5, taper=.8, end=.12, sides=5)
+    slick(h, lambda a: [at(a, .10, .115)] + ends((a + 180) % 360 - 180, -1.55, .115, True), "soft", 9, rings=17, gather=.25, groups=3)
+    k = dict(turns=4.5, taper=.75, end=.12, sides=4)
+    for s in (1, -1):  # a plait over each ear and one down the middle, laid back over the hair
+        braid(h, [on(s * 40, h.line_pol(40) - 1, .03), on(s * 64, 54, .10), on(s * 100, 56, .125), on(s * 136, 68, .15), at(s * 152, -.10, .185), v(s * .44, .80, -.55)], .22, **k)
+    braid(h, [on(0, h.line_pol(0) - 1, .03), top(0, -.34, .11), top(0, .0, .125), top(0, .34, .12), on(180, 60, .15), at(180, -.05, .185), v(0, .82, -.70)], .25, **k)
 
 
 @look("ElvenHalf")
 def _(h):
-    drape(h, -1.30, -1.85, full=.105, open_front=False, first=56, taper=.74, gather=.25)
-    T = gathered(h, 180, 52, "top", lift=.17, high=.13, cap=False, peak=0, clumps=9)
+    drape(h, -1.30, -1.85, full=.105, open_front=False, first=47, taper=.74, gather=.25)
+    T = gathered(h, 180, 52, HALF, lift=.17, high=.13, cap=False, low=3, peak=0, clumps=9)
     for s in (1, -1):
-        braid(h, [on(s * 18, 42, .06), on(s * 50, 46, .14), on(s * 96, 50, .17), on(s * 140, 54, .18), T + v(s * .02, .02, 0)], .17, turns=5, taper=.85, end=0, tie=False, sides=5)
-    braid(h, [T, T + v(0, .08, -.15), v(0, .86, -.35), v(0, .90, -.95)], .22, turns=3.5, face=v(0, 1, 0))
+        braid(h, [on(s * 12, 47, .02), on(s * 46, 48, .10), on(s * 92, 50, .14), on(s * 138, 54, .16), T + v(s * .02, .02, 0)], .17, turns=6, taper=.85, end=0, tie=False, sides=4)
+    braid(h, [T, T + v(0, .08, -.15), v(0, .86, -.35), v(0, .90, -.95)], .22, turns=3.5, face=v(0, 1, 0), sides=5)
