@@ -152,9 +152,9 @@ function drawFace(c, f, pupil, tone) {
       c.fill();
       if (f.special === 'hollow') { // the dye shines through the black: one thin broken ring, its light fading outwards
         c.globalCompositeOperation = 'destination-out';
-        const G = c.createRadialGradient(x, y, R * 0.6, x, y, R * 1.25); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(0.04, 'rgba(0,0,0,.6)'); G.addColorStop(0.3, 'rgba(0,0,0,.22)'); G.addColorStop(1, 'rgba(0,0,0,0)');
+        const G = c.createRadialGradient(x, y, R * 0.6, x, y, R * 1.25); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(0.08, 'rgba(0,0,0,.26)'); G.addColorStop(0.35, 'rgba(0,0,0,.17)'); G.addColorStop(1, 'rgba(0,0,0,0)');
         c.fillStyle = G; c.fillRect(x - 100, y - 100, 200, 200);
-        for (const [a0, a1, w] of [[-0.3, 2.3, 6.5], [2.55, 4.1, 5.5], [4.45, 5.75, 6]]) ink(c, (u) => { const a = lerp(a0, a1, u); return [x + Math.cos(a) * R * 0.64, y + Math.sin(a) * R * 0.64]; }, prof([[0, 0.5], [0.3, w], [0.75, w], [1, 0.5]]), '#000', 0, 40);
+        for (const [a0, a1, w] of [[0.1, 2.2, 7], [3.05, 5.35, 6]]) ink(c, (u) => { const a = lerp(a0, a1, u); return [x + Math.cos(a) * R * 0.64, y + Math.sin(a) * R * 0.64]; }, prof([[0, 0.5], [0.22, w], [0.8, w], [1, 0.5]]), '#000', 0, 40);
         c.globalCompositeOperation = 'source-over';
       }
       if (f.special === 'crown') crownIris(c, x, y, R);
@@ -168,6 +168,8 @@ function drawFace(c, f, pupil, tone) {
       ink(c, (u) => crease(0.24 + 0.62 * u), prof([[0, 0.5], [0.5, 5.5], [1, 0.5]]), rgba(INK, 0.4));
       // lower line: short and light, under the outer half
       ink(c, (u) => { const p = g.low(0.5 + 0.48 * u); return [p[0], p[1] + 2]; }, prof([[0, 0.5], [0.6, 6], [1, 4]]), rgba(INK, 0.62), 1);
+      // on dark skin the black eye needs a thin lighter edge, or it melts into the face
+      if (f.special === 'hollow' && T === TONES.deep) { ink(c, g.low, prof([[0, 1], [0.5, 6], [1, 2]]), 'rgba(206,140,112,.62)', -1); ink(c, g.up, prof([[0, 1], [0.5, 4.5], [1, 1.5]]), 'rgba(206,140,112,.5)', 1); }
       if (f.bags) ink(c, (u) => { const p = g.low(0.16 + 0.5 * u); return [p[0], p[1] + 20]; }, prof([[0, 0.5], [0.5, 5], [1, 0.5]]), rgba(INK, 0.32));
     });
     // the light sits on the same side in both eyes
