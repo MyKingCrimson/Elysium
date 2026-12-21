@@ -1,6 +1,7 @@
 """Preview renders of hairstyles on the game's head, one image per style (three views).
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
+    HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_V1=1 (first versions of the remade styles),
     HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
@@ -18,6 +19,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import kit  # noqa: E402
 import styles  # noqa: E402
+
+if not os.environ.get("HAIR_V1"):
+    import pilots  # noqa: E402,F401
 
 FACES = HERE.parents[1] / "assets" / "races" / "faces"
 SAMPLES = int(os.environ.get("HAIR_SAMPLES", 24))
@@ -73,7 +77,7 @@ def to_object(hair: kit.Hair, channel: str):
     s = np.array(hair.c[channel])
     col.data.foreach_set("color", np.stack([s ** 2.2] * 3 + [np.ones_like(s)], 1).astype(np.float32).ravel())
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=math.radians(48))
+    me.set_sharp_from_angle(angle=math.radians(64))
     ob = bpy.data.objects.new(me.name, me)
     bpy.context.collection.objects.link(ob)
     return ob
@@ -213,6 +217,7 @@ def render(name: str, out: Path):
     i = list(styles.STYLES).index(name)
     skin = st.get("skin") or SKINS[i % len(SKINS)]
     dye = DYES[st.get("dye", "brown")]
+    dye = DYES.get(os.environ.get("HAIR_DYE", ""), dye)
     people = PEOPLES.get(os.environ.get("HAIR_PEOPLE", ""))
     if people:
         skin, dye = people[0], DYES[people[1]]
@@ -246,6 +251,12 @@ def render(name: str, out: Path):
     wide = max([abs(v[0]) for c in kit.CHANNELS for v in hair.v[c]] or [0])
     span = max(span, 2 * wide + .15 if wide > .95 else 0)
     mid = max(top, .75) + .12 - span / 2
+    if os.environ.get("HAIR_OUTLINE"):  # the shape alone, black on pale grey
+        for p in parts:
+            p.data.materials.clear()
+            p.data.materials.append(material("Black", (0, 0, 0), 1))
+            p.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
+        sc.world.node_tree.nodes["Background"].inputs[0].default_value = (.5, .49, .47, 1)
     root0 = bpy.data.objects.new("r0", None)
     sc.collection.objects.link(root0)
     for p in parts:
