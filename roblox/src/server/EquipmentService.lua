@@ -27,6 +27,7 @@ local RunService = game:GetService("RunService")
 local EQ = require(ReplicatedStorage:WaitForChild("EquipmentData"))
 local BODY = require(ReplicatedStorage:WaitForChild("BodyData"))
 local RACEBODY = require(ReplicatedStorage:WaitForChild("RaceBodies"))
+local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) -- [ElysiumHair]
 local FACEROLLS = require(script.Parent:WaitForChild("FaceRolls")) -- [ElysiumRaces] makes FaceRollRemote
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
@@ -442,6 +443,22 @@ function S.init(a)
 		b.OnInvoke = fn
 		b.Parent = ServerStorage
 	end
+	-- [ElysiumHair] F2 menu (and later a barber): styleId from HairData, "Bald", or "Own" for the avatar's hair
+	bindable("SetHair", function(player, styleId, dye)
+		local c = api.current(player)
+		if not c then return false, "Play a character first." end
+		ensure(c)
+		if styleId ~= "Own" and not HAIR.isStyle(styleId) then return false, "Unknown hairstyle." end
+		c.look.hair = styleId ~= "Own" and styleId or nil
+		c.look.hairDye = dye
+		c.look = RACEBODY.cleanLook(c.race, c.look, true)
+		if player.Character then
+			RACEBODY.decorate(player.Character, c.race, c.look)
+			applyToCharacter(player)
+		end
+		S.sync(player)
+		return true, styleId == "Own" and "Your own hair is back the next time you spawn." or "Hair changed."
+	end)
 	-- install an upgrade in a body slot: returns ok, reason
 	bindable("InstallBodyUpgrade", function(player, regionId, slotId, upgradeId, rank)
 		local c = api.current(player)

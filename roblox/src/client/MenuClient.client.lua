@@ -159,6 +159,8 @@ local function clearSide()
 	if racePreviewObj then racePreviewObj:destroy() racePreviewObj = nil end
 	local rp = menu:FindFirstChild("RacePreview")
 	if rp then rp:Destroy() end
+	local hp = menu:FindFirstChild("HairPicker") -- [ElysiumHair]
+	if hp then hp:Destroy() end
 	for _, c in ipairs(side:GetChildren()) do
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
@@ -467,7 +469,7 @@ function showCreate(slot)
 		card.Activated:Connect(function()
 			if chosen == id then return end
 			chosen = id
-			look = clean(nil)
+			look = clean({ hair = look.hair, hairDye = look.hairDye }) -- [ElysiumHair] another people keeps the hair
 			paint()
 			refreshLook()
 		end)
@@ -505,6 +507,58 @@ function showCreate(slot)
 		look = clean(look)
 		refreshLook()
 	end
+	-- [ElysiumHair] hair: the kind of cut, the cut, its dye. Its own panel under the body, so the side panel stays short.
+	local HAIR = require(ReplicatedStorage:WaitForChild("HairData"))
+	local hairBox = UI.panel({ Name = "HairPicker", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -700, 0.5, 318), Size = UDim2.fromOffset(380, 176), Parent = menu })
+	UI.padding(hairBox, 12, 16)
+	local OWN = "Your avatar's"
+	local function hairKinds()
+		local kinds = { OWN, HAIR.BALD }
+		for _, group in ipairs(HAIR.Groups) do table.insert(kinds, group) end
+		return kinds
+	end
+	local function hairRows()
+		for _, ch in ipairs(hairBox:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+		local style = look.hair and HAIR.ById[look.hair]
+		local kinds = hairKinds()
+		local kind = table.find(kinds, if style then style.group elseif look.hair == HAIR.BALD then HAIR.BALD else OWN) or 1
+		-- one row: label, back arrow, the current value, forward arrow
+		local function stepper(y, label, text, step)
+			UI.text("Label", label, { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(70, 30), Parent = hairBox })
+			UI.text("Body", text, { Position = UDim2.fromOffset(108, y), Size = UDim2.fromOffset(202, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = hairBox })
+			for x, arrow in pairs({ [76] = { "\u{2039}", -1 }, [316] = { "\u{203A}", 1 } }) do
+				local b = UI.new("TextButton", { Position = UDim2.fromOffset(x, y + 1), Size = UDim2.fromOffset(28, 28), AutoButtonColor = false, Text = arrow[1], TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundTransparency = 1, Parent = hairBox })
+				UI.stroke(b, C.Rule, 1)
+				UI.selectable(b)
+				b.Activated:Connect(function() step(arrow[2]) end)
+			end
+		end
+		stepper(0, "Hair", kinds[kind], function(by)
+			local to = kinds[(kind - 1 + by) % #kinds + 1]
+			local list = HAIR.InGroup[to]
+			set("hair", if list then list[1].id elseif to == HAIR.BALD then HAIR.BALD else nil)
+		end)
+		if not style then
+			UI.text("Small", look.hair == HAIR.BALD and "No hair at all." or "The hair your Roblox avatar wears. It shows once you wake.", {
+				Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 36), TextWrapped = true, TextColor3 = C.Muted, Parent = hairBox })
+			return
+		end
+		local list = HAIR.InGroup[style.group]
+		local at = table.find(list, style) or 1
+		stepper(36, "Style", ("%s  %d/%d"):format(style.name, at, #list), function(by) set("hair", list[(at - 1 + by) % #list + 1].id) end)
+		local brow = RB.get(chosen).brows[look.brow].color
+		local dyes = UI.new("Frame", { Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 66), BackgroundTransparency = 1, Parent = hairBox })
+		UI.new("UIGridLayout", { CellSize = UDim2.fromOffset(28, 28), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = dyes })
+		for i, dye in ipairs(HAIR.Dyes) do
+			local sw = UI.new("TextButton", { LayoutOrder = i, AutoButtonColor = false, Text = i == HAIR.MATCH_BROWS and "=" or "", TextColor3 = C.Ink, FontFace = UI.Font.Body, TextSize = 14, BackgroundColor3 = dye.color or brow, BorderSizePixel = 0, Parent = dyes })
+			UI.corner(sw, 2)
+			UI.stroke(sw, i == look.hairDye and C.Wine or C.Rule, i == look.hairDye and 2 or 1)
+			UI.selectable(sw)
+			sw.Activated:Connect(function() set("hairDye", i) end)
+		end
+	end -- [ElysiumHair] end
 	-- face style: the rolled face, its grade, and a reroll button while rerolls are left
 	local rolling = false
 	local function faceRow()
@@ -575,6 +629,7 @@ function showCreate(slot)
 		end
 		local r = RB.get(chosen)
 		faceRow()
+		hairRows() -- [ElysiumHair]
 		for i = 1, math.min(#look.extras + 1, RB.CFG.MaxExtras) do extraRow(i) end
 		swatchRow(1, "Skin", r.skins, look.skin, function(i) set("skin", i) end)
 		swatchRow(2, "Eyes", r.eyes, look.eye, function(i) set("eye", i) end)

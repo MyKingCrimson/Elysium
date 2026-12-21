@@ -273,6 +273,8 @@ local function isHair(acc)
 end
 
 function ArmorVisuals.setHairHidden(char, hidden)
+	local hairVisuals = game:GetService("ReplicatedStorage"):FindFirstChild("HairVisuals") -- [ElysiumHair]
+	if hairVisuals then require(hairVisuals).setHidden(char, hidden) end
 	for _, acc in ipairs(char:GetChildren()) do
 		if acc:IsA("Accessory") and isHair(acc) then
 			for _, p in ipairs(acc:GetDescendants()) do

@@ -20,6 +20,8 @@ local CollectionService = game:GetService("CollectionService")
 
 local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
+local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) :: any -- [ElysiumHair]
+local HAIRVIS = require(ReplicatedStorage:WaitForChild("HairVisuals")) :: any -- [ElysiumHair]
 
 local RaceBodies = {}
 
@@ -176,6 +178,9 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
+	-- [ElysiumHair] hair: a HairData style id, "Bald", or nil for the avatar's own hair; hairDye: HairData.Dyes index
+	if HAIR.isStyle(raw.hair) then out.hair = raw.hair end
+	out.hairDye = index(raw.hairDye, #HAIR.Dyes, HAIR.MATCH_BROWS)
 	out.extras = {}
 	if type(raw.extras) == "table" then
 		for i = 1, CFG.MaxExtras do
@@ -232,7 +237,7 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 	d.BodyTypeScale = r.scale.BodyType
 	d.ProportionScale = r.scale.Proportion
 	pcall(function() (d :: any).UseAvatarSettings = false end)
-	if hair and #hair > 0 then
+	if hair and #hair > 0 and not l.hair then -- [ElysiumHair] a modelled style replaces the avatar's hair
 		local ok = pcall(function() d:SetAccessories(hair, true) end)
 		if not ok then
 			-- older API: rigid hair only
@@ -460,6 +465,7 @@ end
 
 -- does the body wear Roblox hair (the avatar's hair accessories)?
 local function wearsHair(char: Model): boolean
+	if HAIRVIS.isWorn(char) then return true end -- [ElysiumHair]
 	for _, acc in ipairs(char:GetChildren()) do
 		if acc:IsA("Accessory") then
 			local ok, t = pcall(function() return (acc :: any).AccessoryType end)
@@ -534,6 +540,11 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		eyeTargets(char, surface, r, l)
 	else
 		fallbackFace(char, head, r, l)
+	end
+	HAIRVIS.clear(char) -- [ElysiumHair] before raceParts, which asks whether hair is worn
+	if l.hair then
+		HAIRVIS.dropAvatarHair(char)
+		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)
 	end
 	raceParts(char, r, l, skin)
 end

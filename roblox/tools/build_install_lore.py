@@ -284,6 +284,7 @@ local function script(parent, class, name, source)
 	return s
 end
 
+if not RS:FindFirstChild("HairData") then error("[ElysiumLore] run install_hair.lua first: NPC hair needs ReplicatedStorage.HairData") end
 local lore = folder(RS, "Lore")
 """]
     count = 0

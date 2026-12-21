@@ -24,6 +24,7 @@ local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
 local Hair = require(Lore:WaitForChild("NpcHair")) :: any
+local HairData = require(ReplicatedStorage:WaitForChild("HairData")) :: any
 
 local N = {}
 local CFG = Config.Npc
@@ -176,41 +177,17 @@ local function quiet(hum: Humanoid)
 	end)
 end
 
--- Hair styles whose asset failed to load this server: never tried again.
-local deadHair: { [string]: boolean } = {}
-
--- The hair style an NPC wears (NpcHair): its own look.hair, else one from its people's pool by its id; nil = bald.
-local function hairStyleFor(id: string, race: string, look: any): string?
+-- The hair of an NPC: its own look.hair (a HairData style, false = bald), else one from its people's pool by its id.
+local function hairStyleFor(id: string, race: string, look: any): string
 	local named = look and look.hair
-	if named == false then
-		return nil
-	end
-	if type(named) == "string" then
-		return (Hair.styles[named] and not deadHair[named]) and named or nil
-	end
-	if Hair.none[race] then
-		return nil
+	if type(named) == "string" and HairData.isStyle(named) then
+		return named
 	end
 	local pool = Hair.pools[race] or Hair.pools.default
-	local live = {}
-	for _, style in ipairs(pool) do
-		if Hair.styles[style] and not deadHair[style] then
-			table.insert(live, style)
-		end
+	if named == false or #pool == 0 then
+		return HairData.BALD
 	end
-	if #live == 0 then
-		return nil
-	end
-	return live[hashOf(id .. ":hair") % #live + 1]
-end
-
-local function hasHair(rig: Model): boolean
-	for _, c in ipairs(rig:GetChildren()) do
-		if c:IsA("Accessory") and c.AccessoryType == Enum.AccessoryType.Hair then
-			return true
-		end
-	end
-	return false
+	return pool[hashOf(id .. ":hair") % #pool + 1]
 end
 
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
@@ -231,27 +208,17 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
-	local style = hairStyleFor(id, race, look)
-	local hair = style and { { AssetId = Hair.styles[style].id, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false } } or {}
-	local ok, rig = rigFrom(RaceBodies.describe(race, clean, hair))
-	if not ok and style then
-		-- a hair asset that will not load must not cost the NPC: build bald and drop the style
-		deadHair[style] = true
-		warn(("NpcService: hair %s (%d) failed on %s; built without hair"):format(style, Hair.styles[style].id, id))
-		ok, rig = rigFrom(RaceBodies.describe(race, clean, {}))
+	clean.hair = hairStyleFor(id, race, look)
+	if not (look and look.brow) then
+		-- hair follows the brows (HairData.MATCH_BROWS), so a varied brow colour varies the hair with it
+		clean.brow = hashOf(id .. ":brow") % #RaceBodies.get(race).brows + 1
 	end
+	local ok, rig = rigFrom(RaceBodies.describe(race, clean, nil))
 	if not ok then
 		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
 		return nil
 	end
-	if style and not hasHair(rig) then
-		-- the description loaded but the hair did not (a removed asset): skip the style from now on
-		deadHair[style] = true
-		warn(("NpcService: hair %s (%d) did not load on %s"):format(style, Hair.styles[style].id, id))
-	end
-	if style then
-		rig:SetAttribute("NpcHair", style)
-	end
+	rig:SetAttribute("NpcHair", clean.hair)
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then
 			d:Destroy()

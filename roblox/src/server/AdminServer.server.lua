@@ -634,6 +634,14 @@ handlers.GrantPet = function(player, id)
 	return { ok = true, msg = "Pet granted." }
 end
 
+-- [ElysiumHair] wear any modelled hairstyle on your own character (saved with it)
+handlers.Hair = function(player, styleId, dye)
+	local hook = ServerStorage:FindFirstChild("SetHair")
+	if not hook then return { ok = false, msg = "The hairstyles are not installed." } end
+	local ok, msg = hook:Invoke(player, styleId, dye)
+	return { ok = ok == true, msg = tostring(msg) }
+end
+
 handlers.Heal = function(player)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then return { ok = false, msg = "You have no living character." } end

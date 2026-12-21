@@ -601,6 +601,22 @@ local function build()
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+	-- [ElysiumHair] Hair: every style in HairData is listed here by itself
+	local okHair, hairData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("HairData")) end)
+	if okHair and type(hairData) == "table" then
+		local ht = addTab("Hair", 10)
+		local hl = scroller(ht, { Size = UDim2.fromScale(1, 1) })
+		local dyeOpts = {}
+		for i, dye in ipairs(hairData.Dyes) do table.insert(dyeOpts, { id = i, name = dye.name }) end
+		local getDye = chipRow(hl, "Dye", dyeOpts, hairData.MATCH_BROWS, 1)
+		row(hl, "Your avatar's own hair", nil, "SHOWS THE NEXT TIME YOU SPAWN", { { text = "Wear", onClick = function() call("Hair", "Own") end } }, 2)
+		row(hl, "Bald", nil, "NO HAIR", { { text = "Wear", onClick = function() call("Hair", hairData.BALD) end } }, 3)
+		for i, style in ipairs(hairData.Styles) do
+			row(hl, style.name, nil, string.upper(style.group) .. "  ·  " .. style.id, {
+				{ text = "Wear", variant = "primary", onClick = function() call("Hair", style.id, getDye()) end },
+			}, 3 + i)
+		end
+	end -- [ElysiumHair] end
 	showTab("Items")
 	built = true
 	return true

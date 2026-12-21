@@ -20,6 +20,7 @@ local function script(parent, class, name, source)
 	return s
 end
 
+if not RS:FindFirstChild("HairData") then error("[ElysiumLore] run install_hair.lua first: NPC hair needs ReplicatedStorage.HairData") end
 local lore = folder(RS, "Lore")
 script(folder(lore, "Data"), "ModuleScript", "LoreTypes", [=[
 --!strict
@@ -5095,53 +5096,33 @@ return M
 ]=])
 script(lore, "ModuleScript", "NpcHair", [=[
 --!strict
--- Purpose: hair for lore NPCs and townsfolk: rigid catalogue hair accessories by style, and the pools a spawn
---   draws from when it names no style. Players keep their own avatar's hair; NPCs had none before Dec 17.
--- Dependencies: none (pure data). NpcService.buildRig passes the chosen entry to RaceBodies.describe and builds
---   again without hair when an asset will not load (the style is then skipped for the rest of the server).
--- Public API: returns { styles = { [style] = { id, name } }, pools = { [race | "default"] = { style } }, none = { [race] = true } }.
+-- Purpose: which modelled hairstyles lore NPCs and townsfolk of each people draw from when their look names none.
+-- Dependencies: none (pure data). The style ids are HairData's; NpcService.buildRig picks one by a hash of the spawn id,
+--   so the same NPC always wears the same hair, dyed like its brows.
+-- Public API: returns { pools = { [race | "default"] = { style id } } }. An empty pool means bald.
 --
--- A spawn picks with look.hair = "<style>" or look.hair = false (bald); otherwise a style is drawn from its
--- people's pool by a hash of the spawn id, so the same NPC always wears the same hair. look.hideHair (a helm or
--- a hood) still hides it through ArmorVisuals. The ids are public Roblox catalogue hair, checked in Studio at the
--- install turn; a dead id only costs that one style. Dec 17 Studio check: "Messy Amber Bun" (25308317) rendered
--- as a smooth cap over the whole skull and was dropped.
+-- A spawn can name its own: look.hair = "<style id>", or look.hair = false for bald; look.hairDye = a HairData.Dyes index.
 
-export type Style = { id: number, name: string }
-
-local styles: { [string]: Style } = {
-	short_brown = { id = 62234425, name = "Brown Hair" },
-	swept_brown = { id = 62743701, name = "Stylish Brown Hair" },
-	shaggy_brown = { id = 188003563, name = "Brown Hair Dude" },
-	tail_black = { id = 376527350, name = "Black Ponytail" },
-	tail_black_low = { id = 80274239, name = "Ponytail Black" },
-	tail_honey = { id = 62745990, name = "Honey Blonde Ponytail" },
-	tail_brunette = { id = 2042026822, name = "Brunette Action Ponytail" },
-	bob_blonde = { id = 46302558, name = "Blonde Bob" },
-	bob_black = { id = 83013245, name = "Bob Black" },
-	flattop_blonde = { id = 23636507, name = "Blonde Flattop" },
-	bun_black = { id = 80922251, name = "Messy Bun Black" },
-	bun_blonde = { id = 77800073, name = "Messy Bun Blonde" },
-}
-
--- Pools per people. Dwarves and orcs keep it short or tied back (forge and war); elves wear it long and tied.
+-- Everyday cuts for townsfolk; the showy ones (mohawks, spikes, loose war hair) are left to fighters and players.
 local pools: { [string]: { string } } = {
 	default = {
-		"short_brown", "swept_brown", "shaggy_brown", "tail_black", "tail_black_low", "tail_honey",
-		"bob_blonde", "bob_black", "bun_black", "bun_blonde", "tail_brunette",
+		"Buzz", "Crew", "Caesar", "Tonsure", "Balding", "SidePart", "SlickBack", "Tousled", "BowlCut", "Curtains", "Shag",
+		"Lob", "ChinBob", "Waves", "Tucked", "LongStraight", "LongWaves", "LowTail", "NapeTail", "HalfUp", "LowBun", "MessyBun",
+		"Chignon", "SingleBraid", "TwinBraids", "SideBraid", "CrownBraid", "ShortAfro", "Afro", "Cornrows", "BoxBraids",
+		"CurlyCrop", "CurlyBob", "LongLocs",
 	},
-	Dwarf = { "short_brown", "flattop_blonde", "shaggy_brown", "tail_black_low" },
-	Orc = { "tail_black", "tail_black_low", "shaggy_brown", "bun_black" },
-	HighElf = { "tail_honey", "tail_brunette", "bun_blonde", "bob_blonde" },
-	WoodElf = { "tail_brunette", "bob_black", "shaggy_brown", "tail_honey" },
-	Aesir = { "tail_honey", "flattop_blonde", "bun_blonde", "swept_brown" },
-	Vanir = { "tail_honey", "bun_blonde", "swept_brown" },
+	Dwarf = { "Balding", "Crew", "SlickBack", "NapeTail", "WarBraids", "Raider", "SingleBraid", "TwinBraids", "BeadedElder", "DutchBraids" },
+	Orc = { "Mohawk", "WarHawk", "Topknot", "Raider", "WarBraids", "LocTail", "DreadHawk", "HighTail", "Buzz" },
+	HighElf = { "ElvenHalf", "SlickLong", "LongStraight", "WaistLength", "HalfUp", "Hime", "CrownBraid", "LowTied" },
+	WoodElf = { "DruidMane", "Shieldmaiden", "LooseMane", "LongLocs", "SideBraid", "ElvenHalf", "LowTail" },
+	Vampire = { "SlickBack", "SlickLong", "LongStraight", "LowTied", "Chignon", "Pompadour", "Ringlets" },
+	Tiefling = { "Layered", "SweptUndercut", "LongWaves", "HalfShaved", "WolfCut", "HighTail" },
+	Aesir = { "Raider", "Shieldmaiden", "WarBraids", "SlickLong", "SingleBraid", "BunUndercut", "HighBraid" },
+	Vanir = { "CrownBraid", "ElvenHalf", "LongWaves", "SideBraid", "LooseMane", "TwinBraids" },
+	Werewolf = { "WolfCut", "Shaggy", "LooseMane", "Mullet", "Bedhead" },
 }
 
--- Peoples drawn without hair unless a spawn names a style.
-local none: { [string]: boolean } = {}
-
-return { styles = styles, pools = pools, none = none }
+return { pools = pools }
 ]=])
 script(lore, "ModuleScript", "NpcOutfits", [=[
 --!strict
@@ -5992,6 +5973,7 @@ local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
 local Hair = require(Lore:WaitForChild("NpcHair")) :: any
+local HairData = require(ReplicatedStorage:WaitForChild("HairData")) :: any
 
 local N = {}
 local CFG = Config.Npc
@@ -6144,41 +6126,17 @@ local function quiet(hum: Humanoid)
 	end)
 end
 
--- Hair styles whose asset failed to load this server: never tried again.
-local deadHair: { [string]: boolean } = {}
-
--- The hair style an NPC wears (NpcHair): its own look.hair, else one from its people's pool by its id; nil = bald.
-local function hairStyleFor(id: string, race: string, look: any): string?
+-- The hair of an NPC: its own look.hair (a HairData style, false = bald), else one from its people's pool by its id.
+local function hairStyleFor(id: string, race: string, look: any): string
 	local named = look and look.hair
-	if named == false then
-		return nil
-	end
-	if type(named) == "string" then
-		return (Hair.styles[named] and not deadHair[named]) and named or nil
-	end
-	if Hair.none[race] then
-		return nil
+	if type(named) == "string" and HairData.isStyle(named) then
+		return named
 	end
 	local pool = Hair.pools[race] or Hair.pools.default
-	local live = {}
-	for _, style in ipairs(pool) do
-		if Hair.styles[style] and not deadHair[style] then
-			table.insert(live, style)
-		end
+	if named == false or #pool == 0 then
+		return HairData.BALD
 	end
-	if #live == 0 then
-		return nil
-	end
-	return live[hashOf(id .. ":hair") % #live + 1]
-end
-
-local function hasHair(rig: Model): boolean
-	for _, c in ipairs(rig:GetChildren()) do
-		if c:IsA("Accessory") and c.AccessoryType == Enum.AccessoryType.Hair then
-			return true
-		end
-	end
-	return false
+	return pool[hashOf(id .. ":hair") % #pool + 1]
 end
 
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
@@ -6199,27 +6157,17 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
-	local style = hairStyleFor(id, race, look)
-	local hair = style and { { AssetId = Hair.styles[style].id, AccessoryType = Enum.AccessoryType.Hair, IsLayered = false } } or {}
-	local ok, rig = rigFrom(RaceBodies.describe(race, clean, hair))
-	if not ok and style then
-		-- a hair asset that will not load must not cost the NPC: build bald and drop the style
-		deadHair[style] = true
-		warn(("NpcService: hair %s (%d) failed on %s; built without hair"):format(style, Hair.styles[style].id, id))
-		ok, rig = rigFrom(RaceBodies.describe(race, clean, {}))
+	clean.hair = hairStyleFor(id, race, look)
+	if not (look and look.brow) then
+		-- hair follows the brows (HairData.MATCH_BROWS), so a varied brow colour varies the hair with it
+		clean.brow = hashOf(id .. ":brow") % #RaceBodies.get(race).brows + 1
 	end
+	local ok, rig = rigFrom(RaceBodies.describe(race, clean, nil))
 	if not ok then
 		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
 		return nil
 	end
-	if style and not hasHair(rig) then
-		-- the description loaded but the hair did not (a removed asset): skip the style from now on
-		deadHair[style] = true
-		warn(("NpcService: hair %s (%d) did not load on %s"):format(style, Hair.styles[style].id, id))
-	end
-	if style then
-		rig:SetAttribute("NpcHair", style)
-	end
+	rig:SetAttribute("NpcHair", clean.hair)
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then
 			d:Destroy()
