@@ -50,6 +50,9 @@
 --   * Variety: sprig meshes come in kinds, told apart by the mesh's name.
 --     Grass* is the common clump, Tall* is seed stalks that stand in the lush
 --     patches, Clover* is low leaf that fills the thin patches.
+--   * Carpet (GrassCarpet, once its meshes are in GrassSprigs): patches of thick low grass that never
+--     move cover the ground under the sprigs and carry the field on far past them, so the moving sprigs
+--     only reach QUALITY's Carpet.Near and the grass still looks fuller and goes further.
 --   * Trample: heavy or fast movers leave the grass lying for a while
 --     (CFG.Trample), so a horse or a sprint leaves a trail that slowly stands up.
 --   * Landings: anything that bends grass and lands hard sends out a ring.
@@ -84,12 +87,26 @@ do
 	end
 end
 
+-- the carpet of low, thick grass (optional: without it, or without its meshes, the sprigs do everything)
+local Carpet = nil
+do
+	local m = script.Parent:FindFirstChild("GrassCarpet") or ReplicatedStorage:FindFirstChild("GrassCarpet")
+	if m then
+		local ok, mod = pcall(require, m)
+		if ok then Carpet = mod else warn("[GrassSystem] GrassCarpet failed to load:", mod) end
+	end
+end
+-- one table, because this file is close to Luau's limit of 200 local variables:
+--   on = its meshes are installed; ms = time spent since the last stats; look, LOD, radius(), refresh() below
+local Cover = { on = false, ms = 0 }
+
 local Grass = {}
 
 local CFG = {
 	ChunkSize = 16, -- studs per chunk side
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
 	PlanBudgetMs = 0.6, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
+	CarpetBudgetMs = 0.3, -- most milliseconds a frame spends placing the carpet (times Fast.CarpetMul at a gallop)
 	CacheChunks = 900, -- most chunks whose placed blades are remembered; past this the furthest are forgotten (regrown if you come back)
 	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
 	Width = { 0.24, 0.45 }, -- blade width range (wedge fallback)
@@ -121,7 +138,7 @@ local CFG = {
 	-- Fast travel (a galloping horse): grass ahead must be grown sooner than at a walk. From From studs/s to
 	-- Full studs/s the lead grows to LeadMul x PlanLead and the growing budget to BudgetMs; the wind sway of
 	-- the mid and far bands slows by AnimSlow there to pay for it (a blur at that speed anyway).
-	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2 },
+	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2, CarpetMul = 1.5 },
 	-- Where grass grows on parts. Hue in degrees (0 red, 60 yellow, 120 green): olive and dry meadow
 	-- (~55-65) grow grass, dirt and sand (~20-45) do not. Folders: ground folders under workspace.ElysiumMap;
 	-- when any exists, only parts inside them (or tagged / attributed GrassGround) grow grass.
@@ -226,11 +243,13 @@ local CFG = {
 -- Measured in Studio Dec 15 (town, desktop, warm session, Studio in focus, 60 fps cap): these counts hold
 -- 60 fps at every level with a 0.2 / 0.4 / 0.9 / 1.3 ms step (High: about 11,000 sprigs). Before the step was
 -- made cheaper the same counts ran at 59 / 48 / 34 fps at Low / Medium / High. Measure again after any change here.
+-- Carpet = with the carpet meshes installed: sprigs reach Near instead of Radius, the carpet reaches Far
+-- (High: about 8,000 parts instead of 14,000 on open meadow, counted offline; NOT yet measured in Studio).
 local QUALITY = {
-	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true },
+	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false, Carpet = { Near = 40, Far = 88 } },
+	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false, Carpet = { Near = 54, Far = 120 } },
+	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true, Carpet = { Near = 70, Far = 160 } },
+	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true, Carpet = { Near = 88, Far = 200 } },
 }
 
 local GREEN_MATERIALS = {
@@ -346,10 +365,11 @@ local function loadSprigs()
 	table.clear(sprigPools)
 	table.clear(sprigTemplates)
 	for _, list in pairs(sprigKinds) do table.clear(list) end
+	Cover.on = false
 	local source = ReplicatedStorage:FindFirstChild(CFG.Sprigs.Folder)
 	if not source then return end
 	for _, child in ipairs(source:GetChildren()) do
-		if child:IsA("MeshPart") then
+		if child:IsA("MeshPart") and string.sub(child.Name, 1, 6) ~= "Carpet" then
 			local t = child:Clone()
 			t.Name = "Sprig"
 			t.Anchored = true
@@ -377,6 +397,7 @@ local function loadSprigs()
 		-- without a common clump there is nothing to cover the ground with
 		table.clear(sprigTemplates)
 	end
+	Cover.on = Carpet ~= nil and #sprigTemplates > 0 and Carpet.load(source)
 end
 
 local function usingSprigs()
@@ -814,6 +835,33 @@ local function growMore(data, upTo, topY)
 	end
 end
 
+-- How a carpet patch looks at a spot: whether one stands there, its height factor and its colour. The same
+-- steps as an average blade in growMore, without the blade-to-blade variation, so sprigs and carpet match.
+function Cover.look(x, y, z, ground, gkind, roll, density)
+	tonedColours()
+	local lush = math.clamp(math.noise(x * CFG.LushScale, z * CFG.LushScale, 9.1) * 1.4 + 0.5, 0, 1)
+	local tall = 1 + CFG.LushHeight * lush
+	local mixed = Biomes and Biomes.sample(x, y, z, gkind)
+	local c = ground
+	if mixed then
+		-- thin biomes: whole drifts are left out, by noise, so the small and the large patches agree
+		if mixed.density * density < 1 and math.clamp(math.noise(x * 0.09, z * 0.09, 57.3) * 1.1 + 0.5, 0, 1) >= mixed.density * density then
+			return false
+		end
+		tall *= mixed.height
+		if gkind or mixed.basePull > 0 then c = c:Lerp(tonedTint(mixed.base), mixed.basePull) end
+	end
+	c = c:Lerp(Color3.fromRGB(190, 200, 110), 0.11)
+	local dry, fresh, cool = toneAt(x, z)
+	local toneK = CFG.Tones.Strength
+	if dry > 0 then c = c:Lerp(TONE_DRY, dry * toneK) end
+	if fresh > 0 then c = c:Lerp(TONE_FRESH, fresh * toneK) end
+	if cool > 0 then c = c:Lerp(TONE_COOL, cool * toneK * 0.8) end
+	if mixed and mixed.tint then c = c:Lerp(tonedTint(mixed.tint), math.min(0.85, mixed.tintK)) end
+	local shade = 0.95 + 0.06 * roll
+	return true, tall, Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
+end
+
 ---------------------------------------------------------------------------
 -- Motion
 ---------------------------------------------------------------------------
@@ -935,6 +983,24 @@ local LOD = {
 	{ upTo = 0.82, keep = 0.22, height = 0.66, tint = 0.5, noFlowers = true },
 	{ upTo = 9, keep = 0.1, height = 0.52, tint = 0.72, noFlowers = true },
 }
+-- With the carpet the sprigs only have to feather out into it: it hides the ground, so they can thin
+-- sooner, and they keep more of their height and colour because it carries on in both.
+Cover.LOD = {
+	{ upTo = 0.42, keep = 1, height = 1, tint = 0 },
+	{ upTo = 0.62, keep = 0.55, height = 0.94, tint = 0.08 },
+	{ upTo = 0.8, keep = 0.28, height = 0.86, tint = 0.18 },
+	{ upTo = 9, keep = 0.1, height = 0.76, tint = 0.3, noFlowers = true },
+}
+Cover.ALONE = LOD
+-- How far the sprigs reach now.
+function Cover.radius()
+	return Cover.on and Q.Carpet.Near or Q.Radius
+end
+-- After the meshes or the quality changed: the bands and ranges that go with them (call clearAll first).
+function Cover.refresh()
+	LOD = Cover.on and Cover.LOD or Cover.ALONE
+	if Cover.on then Carpet.setRange(Q.Carpet.Near, Q.Carpet.Far) end
+end
 -- The edge is not a perfect circle: each chunk's distance is stretched or
 -- shrunk a little by smooth noise, so the outline wanders like a real meadow.
 local EDGE_WOBBLE = 0.22
@@ -942,7 +1008,7 @@ local function edgeDistance(d, cx, cz)
 	return d * (1 - EDGE_WOBBLE * math.clamp(math.noise(cx * 0.21, cz * 0.21, 3.7) * 1.6, -1, 1))
 end
 local function lodFor(d)
-	local f = d / Q.Radius
+	local f = d / Cover.radius()
 	for i, l in ipairs(LOD) do
 		if f <= l.upTo then return i end
 	end
@@ -1268,6 +1334,7 @@ local function clearAll()
 	table.clear(busy)
 	cacheCount = 0
 	growJob = nil
+	if Carpet then Carpet.clearAll() end
 end
 
 ---------------------------------------------------------------------------
@@ -1493,7 +1560,8 @@ end
 local function plan(here, now, ws, wx, wz, full, lead)
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
-	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
+	local radius = Cover.radius()
+	local reach = math.ceil(radius * (1 + EDGE_WOBBLE) / size)
 	-- growing, showing and re-detailing chunks stops at the frame's budget;
 	-- what is left waits for the next frame (the plan stays pending)
 	local budget = CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare
@@ -1510,7 +1578,7 @@ local function plan(here, now, ws, wx, wz, full, lead)
 				local cx, cz = ccx + dx, ccz + dz
 				local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
 				local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
-				if d <= Q.Radius then
+				if d <= radius then
 					local k = key(cx, cz)
 					want[k] = true
 					local ch = chunks[k]
@@ -1687,6 +1755,11 @@ local function step(dt)
 		if crossed then planCx, planCz, planAt = ccx, ccz, now + CFG.PlanInterval end
 		planPending = plan(here, now, ws, wx, wz, crossed, lead)
 		planTimes += os.clock() - t0
+	end
+	if Cover.on then
+		local tCarpet = os.clock()
+		Carpet.step(here, lead, now, CFG.CarpetBudgetMs * (1 + (F.CarpetMul - 1) * fastShare))
+		Cover.ms += os.clock() - tCarpet
 	end
 	if rescanAt and now >= rescanAt then
 		rescanAt = now + CFG.RescanInterval
@@ -1939,6 +2012,14 @@ local function step(dt)
 		folder:SetAttribute("HideMs", math.floor(hideTimes / stepCount * 1e5) / 100)
 		folder:SetAttribute("GrowMs", math.floor(growTimes / stepCount * 1e5) / 100)
 		folder:SetAttribute("ShowsPerFrame", math.floor(showCount / stepCount * 100) / 100)
+		if Cover.on then
+			local patches, waiting = Carpet.stats()
+			lastStats.patches = patches
+			folder:SetAttribute("CarpetMs", math.floor(Cover.ms / stepCount * 1e5) / 100)
+			folder:SetAttribute("CarpetPatches", patches)
+			folder:SetAttribute("CarpetWaiting", waiting)
+		end
+		Cover.ms = 0
 		planTimes, moveTimes, movedCount = 0, 0, 0
 		showTimes, showCount, hideTimes, growTimes = 0, 0, 0, 0
 		-- live tuning while measuring: a number attribute TuneX on the folder sets
@@ -1984,6 +2065,7 @@ function Grass.setQuality(name)
 	Q = q
 	level = LEVEL_OF[name] or level
 	if started then clearAll() end
+	Cover.refresh()
 	planAt = 0
 	if folder then folder:SetAttribute("Quality", name) end
 end
@@ -2007,6 +2089,7 @@ end
 function Grass.reloadSprigs()
 	if started then clearAll() end
 	loadSprigs()
+	Cover.refresh()
 	planAt = 0
 end
 
@@ -2050,6 +2133,7 @@ function Grass.cut(position, radius)
 	local now = os.clock()
 	local C = CFG.Cut
 	local bits = C.Clippings[level] or 0
+	if Cover.on then Carpet.dip(position.X, position.Z, radius, C.Delay + C.Regrow * 0.4) end
 	eachBladeNear(position, radius, function(b, ch)
 		if b.cutAt and now - b.cutAt < C.Delay then return end -- already stubble
 		local fresh = b.cutAt == nil
@@ -2119,6 +2203,7 @@ function Grass.clear(position, radius)
 	end
 	clearById[c.id] = c
 	clearVersion += 1
+	if Carpet then Carpet.clear(c.id, c.x, c.z, radius) end
 	if started then
 		local now = os.clock()
 		eachBladeNear(position, radius + 0.5, function(b, ch)
@@ -2142,6 +2227,7 @@ function Grass.unclear(id)
 		end
 	end
 	clearVersion += 1
+	if Carpet then Carpet.unclear(id) end
 	if started then
 		local now = os.clock()
 		eachBladeNear(Vector3.new(c.x, c.y, c.z), c.r + 0.5, function(b, ch)
@@ -2184,8 +2270,10 @@ function Grass.start()
 	folder.Name = "ClientGrass"
 	folder.Parent = workspace
 	rayParams.FilterDescendantsInstances = { folder }
+	if Carpet then Carpet.setup({ groundAt = groundAt, lookAt = Cover.look, edgeDistance = edgeDistance, folder = folder }) end
 	loadSprigs()
 	Grass.setQuality(autoQuality())
+	Cover.refresh() -- setQuality does nothing when the level is already right
 	folder:SetAttribute("Quality", autoQuality())
 	if Biomes then Biomes.start() end
 
