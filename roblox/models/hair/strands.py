@@ -149,13 +149,15 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
 
 
 def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92), gather=0.0, groups=3, inset=.5, lift=0.0,
-          sheen=.3, root=.62, channel="Hair", wave=(0.0, 1.0), knobs=0.0, coil=0.0, coil_from=.0, shrink=.2):
+          sheen=.3, root=.62, channel="Hair", wave=(0.0, 1.0), knobs=0.0, coil=0.0, coil_from=.0, shrink=.2, open_=.55, thin=.8):
     """Even, rounded strands (locs) side by side on the surface through the guides; gather pulls their ends into groups.
     knobs = plaited links along a strand, coil = turns of a corkscrew that begins at the share coil_from, shrink = how much
-    thinner a strand gets towards its end. Returns the middle line of every strand."""
+    thinner a strand gets towards its end, open_ = how far a corkscrew swings out, thin = share of the radius at the root. Returns the middle line of every strand."""
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
     n = h.rings(rings)
+    if knobs:  # two rings a link: one at its waist, one at its belly
+        n = 2 * knobs + 2
     s = np.linspace(0, 1, n - 1) if knobs or coil else _stations(P, n - 1)
     s = np.concatenate([s[:-1], [.975, 1.0]])  # the last ring close behind the tip rounds it off
     lines = []
@@ -175,18 +177,18 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
             a = 2 * math.pi * (wave[1] * s[i] + k * .37)
             c = C[i] + nrm * lift + (side * math.sin(a) + nrm * .4 * math.cos(a)) * wave[0] * float(kit.smooth(.2, .5, s[i]))
             C[i] = c
-            r = radius * (.8 + .2 * min(1, s[i] / .15)) * (1 - shrink * s[i]) * (.45 if i == n - 1 else 1)
+            r = radius * (thin + (1 - thin) * min(1, s[i] / .15)) * (1 - shrink * s[i]) * (.45 if i == n - 1 else 1)
             dim = 0.0
             if coil:
                 on_ = float(kit.smooth(coil_from, coil_from + .12, s[i]))
                 b = 2 * math.pi * coil * max(0, s[i] - coil_from) / (1 - coil_from)
-                c = c + (side * math.cos(b) + nrm * math.sin(b)) * r * .62 * on_
-                r *= 1 - .26 * on_
+                c = c + (side * math.cos(b) + nrm * math.sin(b)) * r * open_ * on_
+                r *= 1 - .4 * open_ * on_
                 dim = -.14 * math.sin(b) * on_ + .06 * on_
             if knobs:
                 b = math.pi * knobs * s[i]
-                c = c + side * (r * .22 * (1 if int(b / math.pi) % 2 else -1) * abs(math.sin(b)))
-                r *= .80 + .34 * abs(math.sin(b))
+                c = c + side * (r * .05 * (1 if int(b / math.pi) % 2 else -1) * abs(math.sin(b)))
+                r *= .74 + .40 * abs(math.sin(b))
                 dim = .26 * (1 - abs(math.sin(b))) - .06
             for j in range(sides):
                 b = 2 * math.pi * (j + .5) / sides

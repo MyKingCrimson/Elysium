@@ -108,10 +108,10 @@ def _(h):
 @look("FroHawk")
 def _(h):
     clipped(h)
-    H = lambda x, y, z=0: .25 * math.sqrt(max(0, 1 - (x / .34) ** 2)) if abs(x) < .34 else -.02
+    H = lambda x, y, z=.6: .25 * math.sqrt(max(0, 1 - (x / .34) ** 2)) * float(kit.smooth(-.30, .20, z)) + .02 if abs(x) < .34 else -.02
     line = [(0, .41), (12, .43), (24, .505), (45, .56), (90, .575), (135, .55), (155, .4), (168, .0), (180, -.10)]
     h.cap(line, H, segs=60, rings=9, shade=(.5, .58))
-    P = [p for p in scalp(h, 260, lambda p: H(p[0], p[1]) - .01, line, 0) if abs(p[0]) < .36]
+    P = [p for p in scalp(h, 260, lambda p: H(*p) - .01, line, 0) if abs(p[0]) < .36]
     pebbles(h, P, .115, height=.5)
 
 
@@ -151,7 +151,7 @@ def ringlets(h, z, count, R, turns, full=.12, start=.30, front=3, wide=(.40, .90
 def _(h):
     drape(h, -.05, -.20, full=.13, clumps=(3, 5), taper=.8, tip=.5, tuck=.06)
     h.cap(CURTAIN, .03, segs=36, rings=8, shade=(.45, .45))
-    ringlets(h, -1.45, 8, .105, 4.2, full=.10, start=.38)
+    ringlets(h, -1.45, 8, .125, 4.2, full=.10, start=.36)
 
 
 @look("LongCurls")
@@ -169,10 +169,10 @@ def _(h):
         T = half_gather(h, s, 112, 62, lift=.09, clumps=9)
         n = v(s, .08, .25)
         h.ring(T + n * .05, n, .13, .09, sides=12)
-        for x, y, z, R in ((.94, .02, -1.15, .20), (.84, .38, -.70, .14), (.86, -.34, -.62, .13)):
-            line = [T + n * .06, T + v(s * .20, y * .4, .05), v(s * x, y, .02), v(s * x, y - (.12 if y < .1 else 0), z * .55), v(s * (x - .05), y - (.2 if y < .1 else 0), z)]
-            tubes(h, [line, [p + v(0, .001, 0) for p in line]], 1, R, rings=24, coil=4.0 if R > .15 else 3.2, coil_from=.12, shrink=.72, lengths=(1,), sheen=.35, root=.55, sides=7)
-    fringe(h, .20, 44, 5, taper=.6, tip=0)
+        for x, y, z, R in ((.78, -.72, -1.15, .19), (.98, .30, -.52, .15), (.98, -.18, -.50, .14)):
+            line = [T + n * .06, T + v(s * .20, y * .4, .05), v(s * (.92 if z < -1 else x), y * .55, .04), v(s * (x + .04), y, z * .5), v(s * x, y, z)]
+            tubes(h, [line, [p + v(0, .001, 0) for p in line]], 1, R, rings=24, coil=4.2 if z < -1 else 2.8, coil_from=.12, shrink=.66, open_=.34, lengths=(1,), sheen=.35, root=.55, sides=8)
+    fringe(h, .20, 44, 4, taper=.6, tip=0)
 
 
 @look("CurlyTail")
@@ -220,7 +220,7 @@ def _(h):
 def _(h):
     h.cap("soft", .03, segs=40, rings=8, shade=(.45, .45), inset=2)
     T, g = gather_guides(h, 180, 42, "soft", lift=.13, high=.09, peak=0)
-    tubes(h, g[:-1], 22, .078, rings=9, root=.52, lengths=(1,), sheen=.4, shrink=.25, inset=.0, sides=5)
+    tubes(h, g[:-1], 22, .078, rings=9, root=.52, lengths=(1,), sheen=.4, shrink=.25, inset=.0, sides=5, thin=.25)
     n = v(0, .75, .62)
     h.ring(T + n * .05, n, .17, .11, sides=12)
     h.pivot = T
@@ -235,7 +235,7 @@ def _(h):
 def _(h):
     clipped(h)
     h.cap("top", .04, segs=32, rings=6, shade=(.45, .45))
-    cropped_strands(h, ((24, .12, .12, .16, 17), (4, .22, .24, .26, 12)), .092)
+    cropped_strands(h, ((24, .12, .12, .16, 17), (4, .19, .24, .26, 12)), .092)
 
 
 @look("DreadHawk")
@@ -250,17 +250,17 @@ def _(h):
 # ---- plaits in rows --------------------------------------------------------------------------------
 @look("BoxBraids")
 def _(h):
-    plaits(h, -1.35, 13, 4)
+    plaits(h, -1.35, 9, 3)
 
 
 def plaits(h, z, back_count, front_count, bead=False):
-    h.cap(CURTAIN, .05, segs=36, rings=8, shade=(.42, .42))
+    h.cap(CURTAIN, .05, segs=30, rings=6, shade=(.42, .42))
     long = z < -.62
     side = [upper(a, .11) + ends(a, z + (.1 if a < 100 else 0), .11, True) for a in (93, 134)]
-    k = dict(rings=30 if long else 19, knobs=13 if long else 9, root=.52, sides=4, shrink=.25, sheen=.2 if long else .35, lengths=(1, .94, .98, .91))
-    lines = tubes(h, around(side, upper(180, .11) + ends(180, z, .11, True)), back_count, .078, **k)
+    k = dict(knobs=13 if long else 8, root=.52, sides=4, shrink=.25, sheen=.2 if long else .35, lengths=(1, .94, .98, .91))
+    lines = tubes(h, around(side, upper(180, .11) + ends(180, z, .11, True)), back_count, .098 if long else .088, **k)
     for s in (1, -1):
-        lines += tubes(h, [upper(s * a, .11) + ends(s * a, z + (.1 if long else 0), .11, False) for a in (57, 78, 98)], front_count, .078, **k)
+        lines += tubes(h, [upper(s * a, .11) + ends(s * a, z + (.1 if long else 0), .11, False) for a in (57, 78, 98)], front_count, .092 if long else .088, **k)
     if bead:
         for line in lines[::2]:
             h.ring(line[-3], line[-2] - line[-4], .075, .07, sides=8)
@@ -268,19 +268,19 @@ def plaits(h, z, back_count, front_count, bead=False):
 
 @look("BraidBob")
 def _(h):
-    plaits(h, -.52, 13, 4, bead=True)
+    plaits(h, -.52, 11, 4, bead=True)
 
 
 def rows(h, xs, end=(58, -.38), r=.066, **kw):
     """Plaits lying flat on the head from the forehead to the nape; xs = -1 (left ear) .. 1 (right ear)."""
     for x in xs:
         a0 = x * 74
-        d0, d1 = direction(a0, h.line_pol(a0) - 1), direction(180 - x * end[0], math.degrees(math.atan2(kit.rho_at(end[1] + .06 * abs(x)), end[1] + .06 * abs(x))))
-        line = [bend(d0, d1, q, .0 if q in (0, 1) and "tail" not in kw else .03) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
+        d0, d1 = direction(a0, h.line_pol(a0) + 2), direction(180 - x * end[0], math.degrees(math.atan2(kit.rho_at(end[1] + .06 * abs(x)), end[1] + .06 * abs(x))))
+        line = [bend(d0, d1, q, .0 if q in (0, 1) and "tail" not in kw else .012) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
         extra = kw.get("tail")
         if extra:
             line += [v(x * .46, .70, -.62), v(x * .44, .72, extra)]
-        p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, r, rings=32 if extra else 26, knobs=15 if extra else 11, sides=5, root=.62, lengths=(1,), shrink=.15, sheen=.25)[0]
+        p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, r, knobs=17 if extra else 12, thin=.35, sides=5, root=.62, lengths=(1,), shrink=.15, sheen=.25)[0]
         if extra:
             h.ring(p[-3], p[-2] - p[-4], r * 1.05, .08, sides=8)
 
@@ -342,7 +342,7 @@ def _(h):
         k = dict(depth=.03, rings=7, taper=.95, tip=.8, curl=0, fade=.35, root=.62, sheen=.5, lengths=(1,))
         flow(h, inner if s > 0 else inner[::-1], 7, widths=(1.1, .8), **k)
         flow(h, outer if s > 0 else outer[::-1], 7, widths=(1.1, .8), **k)
-        braid(h, [out(.0, .02), out(.15, .10), out(.4, .11), out(.68, .11), out(.85, .12), out(1.0, .14), v(s * .26, .76, -.66), v(s * .25, .73, -1.25)], .24, turns=6.5, taper=.65, sides=4)
+        braid(h, [out(.0, .02), out(.15, .07), out(.4, .08), out(.68, .08), out(.85, .09), out(1.0, .13), v(s * .26, .76, -.66), v(s * .25, .73, -1.25)], .24, turns=6.5, taper=.65, sides=4)
 
 
 def direction_at(h, a):
@@ -353,7 +353,7 @@ def direction_at(h, a):
 @look("Mohawk")
 def _(h):
     clipped(h)
-    crest(h, (.26, .46, .58, .62, .56, .42, .24), width=.13, meet=-.3, start=50, end=-96, clumps=10, lean=.16, rings=10)
+    crest(h, (.26, .46, .58, .62, .56, .42, .24), width=.15, start=48, end=-100, locks=9, n=46, lean=.16)
 
 
 @look("LibertySpikes")
@@ -400,7 +400,7 @@ def _(h):
     flow(h, g[::-1], 11, depth=.03, rings=9, taper=.75, tip=.5, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(11))
     for x, a, w in ((0, 0, .25), (1, 40, .22), (-1, -40, .22), (2, 78, .20), (-2, -78, .20)):
         s, m = (1 if x > 0 else -1), abs(x)
-        p = [on(a, h.line_pol(a) - 1, .02), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .11), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .13), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .13), at(s * (168 - m * 9) if x else 180, -.24, .15),
+        p = [on(a, h.line_pol(a) - 1, .02), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .075), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .085), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .11), at(s * (168 - m * 9) if x else 180, -.24, .15),
              v(x * .19, .80, -.66), v(x * .20, .76, -1.25 + .1 * m)]
         braid(h, p, w, turns=5, taper=.6, sides=4, end=.12)
 
@@ -411,7 +411,7 @@ def _(h):
     for s in (1, -1):
         for a, x, z in ((50, .44, -1.35), (66, .62, -1.20)):
             line = [top(-s * .02, -.40, .03), on(s * a * .8, 46, .11), at(s * a, .12, .13), at(s * a, -.24, .13), v(s * x, -.70, -.72), v(s * x * .95, -.74, z)]
-            p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, .080, rings=26, knobs=11, sides=5, lengths=(1,), root=.6, shrink=.2)[0]
+            p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, .080, knobs=13, sides=5, lengths=(1,), root=.6, shrink=.2)[0]
             for i in (.36, .62, .88):
                 i = int(i * len(p))
                 h.ring(p[i], p[i + 1] - p[i - 1], .092, .075, sides=8)

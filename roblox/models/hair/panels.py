@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from kit import at, bend, direction, on, top
+from kit import at, bend, direction, on, smooth, top
 from strands import flow, mirror
 
 # Inner shell of hair that hangs past the jaw: closes every gap down to the nape, behind the face.
@@ -77,12 +77,17 @@ def ends(az, z, full, back, tuck=.015, lean=0.0):
     return [at(az, -.20, f if near else full * 1.35), v(x, -.60 if a < 90 else -.55, -.70), v(x * .93, -.655, (z - .7) / 2), v(x * .86, -.655, z)]
 
 
+def crown(x, y, z):
+    """Height of the shell under parted hair: it swells under the parting, so no dark hole opens where the sides meet the back."""
+    return .022 + .040 * math.exp(-(x / .15) ** 2) * float(smooth(-.52, -.34, y) * (1 - smooth(.10, .34, y)) * smooth(.45, .58, z))
+
+
 def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=True, first=56, tuck=.015, inner=True, lean=0.0, **kw):
     """Hair hanging from a parting all round the head. front, back = heights of the hem (front of the ears, middle of the back).
     Above the shoulders it is one panel; longer hair divides over the shoulders into two chest panels and one back panel."""
     back = front if back is None else back
     if inner:
-        h.cap(CURTAIN if front < -.35 else SPLIT, .022, segs=40, rings=9, shade=(.5, .5))
+        h.cap(CURTAIN if front < -.35 else SPLIT, (lambda x, y, z: crown(x - part * (1 - .6 * float(smooth(-.45, .04, y))), y, z)), segs=40, rings=10, shade=(.5, .60))
     k = dict(depth=.06, rings=15, taper=.7, curl=0.0, fade=.10, sheen=.33)
     k.update(kw)
     hem = lambda a: front + (back - front) * float(np.interp(a, [60, 130], [0, 1]))
@@ -101,14 +106,14 @@ def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=Tru
         flow(h, g, clumps[0], over=.0, widths=(1.4, .8, 1.25, .7), **{**k, "groups": 1, "gather": k.get("gather", 0) * .8})
 
 
-def fringe(h, z=.2, spread=50, clumps=6, sweep=0.0, high=.05, root=-.16, sides=.0, part=0.0, **kw):
+def fringe(h, z=.2, spread=50, clumps=4, sweep=7.0, high=.05, root=-.16, sides=.0, part=0.0, **kw):
     """Hair combed forward over the forehead. sides = how much lower it hangs at the temples, sweep = degrees it leans."""
     g = []
     for t in (-1, -.5, 0, .5, 1):
         az = t * spread
         low = z - sides * abs(t) ** 2
         g.append([top(part + t * .16, root - .04 * (1 - abs(t)), .02), on(part * 40 + az * .8, 36, high + .04), on(az + sweep * .4, 53, high + .025), at(az + sweep, (low + .36) / 2, high + .01), at(az + sweep * 1.2, low, high * .6)])
-    k = dict(depth=.05, rings=11, taper=.62, tip=.18, curl=.15, over=.5, fade=.12, sheen=.5, tuck=(.035, .035), widths=_mix(clumps))
+    k = dict(depth=.05, rings=11, taper=.62, tip=.18, curl=.15, over=.36, fade=.12, sheen=.5, tuck=(.035, .035), widths=(1.0, 1.55, .8, 1.35, .7))
     k.update(kw)
     flow(h, g, clumps, **k)
 

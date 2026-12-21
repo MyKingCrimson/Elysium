@@ -66,7 +66,7 @@ def _(h):
         tail(h, [T, T + v(s * .13, .03, .07), v(s * .98, .38, .44), v(s * 1.10, .66, .02), v(s * 1.04, .80, -.60), v(s * .92, .76, -1.25)],
              (.09, .115, .20, .24, .18, .015), clumps=6, tie=.112, rings=12, channel="Hair")
         knot(h, T, .10)
-    fringe(h, .19, 44, 5, taper=.6, tip=0)
+    fringe(h, .19, 44, 4, taper=.6, tip=0)
 
 
 def half_gather(h, s, az, pol, lift=.10, high=.085, clumps=11, line="soft"):
@@ -184,7 +184,7 @@ def _(h):
         T = half_gather(h, s, 108, 42, lift=.10)
         n = normal(on(s * 108, 34))
         bun(h, T + n * .15, n + v(0, 0, .4), .21, tie=.13)
-    fringe(h, .20, 44, 5, taper=.6, tip=0)
+    fringe(h, .20, 44, 4, taper=.6, tip=0)
 
 
 @look("Chignon")

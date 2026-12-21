@@ -102,22 +102,31 @@ def spikes(h, rows, grow=1.0, rings=7, sides=8):
         h.add(verts, faces, shades, "Hair")
 
 
-def crest(h, heights, width=.13, start=50, end=-62, lean=.10, clumps=8, meet=.0, channel="Hair", **kw):
-    """A ridge of hair down the middle of the head, two walls of ribbons leaning together; heights from the forehead to the nape."""
-    n = len(heights)
-    for s in (1, -1):
-        g = []
-        for i, H in enumerate(heights):
-            pol = start + (end - start) * i / (n - 1)
-            p = on(0 if pol >= 0 else 180, abs(pol), .0)
-            m = normal(p)
-            back_ = np.cross(v(1, 0, 0), m) * -1
-            back_ = back_ if back_[1] > 0 or (abs(back_[1]) < .2 and back_[2] < 0) else -back_
-            side = v(s * width, 0, 0)
-            g.append([p + side * 1.05 - m * .03, p + side + m * H * .35 + back_ * lean * .15, p + side * .75 + m * H * .72 + back_ * lean * .5, p + side * meet + m * H + back_ * lean])  # meet < 0: the walls close over each other
-        k = dict(depth=.07, rings=8, taper=.45, tip=0, curl=.15, fade=.5, sheen=2, root=.52, widths=_mix(clumps), lengths=(1, .9, .97, .86), axis=None)
-        k.update(kw)
-        flow(h, g, clumps, channel=channel, **k)
+def crest(h, heights, width=.15, start=50, end=-62, lean=.10, locks=7, n=36):
+    """A solid fin of hair down the middle of the head, combed into broad locks; heights from the forehead to the nape."""
+    V, S, F = [], [], []
+    m = 9
+    for i in range(n):
+        q = i / (n - 1)
+        pol = start + (end - start) * q
+        a, up = (0 if pol >= 0 else 180), normal(on(0 if pol >= 0 else 180, abs(pol), 0))
+        way = v(0, up[2], -up[1])  # towards the nape
+        f = (q * locks) % 1  # each lock swells, then drops to a crease before the next
+        swell = math.sin(math.pi * min(1, f * 1.12)) ** .6 if f < .89 else 0
+        H = float(np.interp(q, np.linspace(0, 1, len(heights)), heights)) * (.80 + .20 * swell) * min(1, .15 + q * 9, .15 + (1 - q) * 9)
+        W = width * (.80 + .20 * swell) * min(1, .5 + q * 6, .5 + (1 - q) * 6)
+        for j in range(m):
+            t = j / (m - 1) * 2 - 1
+            k = 1 - abs(t) ** 1.5  # share of the height
+            V.append(on(a, abs(pol), -.03) + v(math.copysign(1, t) * W * (1 - k ** 2.2) if t else 0, 0, 0) + up * (H + .03) * k + way * lean * k ** 1.6)
+            S.append((.54 + .40 * k) * (.78 + .22 * swell))
+    for i in range(n - 1):
+        F += [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for j in range(m - 1)]
+    F += [tuple(range(m)), tuple(reversed(range((n - 1) * m, n * m)))]
+    a, b, c = V[m * 4], V[m * 4 + 1], V[m * 5]
+    if np.dot(np.cross(b - a, c - a), v(-1, 0, 0)) < 0:
+        F = [f_[::-1] for f_ in F]
+    h.add(V, F, S, "Hair")
 
 
 # ---- cropped -------------------------------------------------------------------------------------
@@ -291,14 +300,14 @@ def _(h):
     clipped(h)
     h.cap(line, .022, segs=40, rings=8, shade=(.5, .5), inset=4)
     drape(h, .06, -.04, full=.11, clumps=(2, 7), open_front=False, first=50, inner=False, taper=.94, tip=.9, curl=0, tuck=.07, depth=.045)
-    fringe(h, .205, 48, 6, tip=.9, taper=.94, curl=0, high=.09, sides=.08)
+    fringe(h, .205, 48, 4, tip=.9, taper=.94, curl=0, high=.09, sides=.08)
 
 
 @look("Fauxhawk")
 def _(h):
     h.cap("soft", .022, segs=40, rings=9, shade=(.6, .55), inset=2)
     back(h, .045, 8, y=.0, first=60, depth=.025, tip=.5, taper=.8, lean=0)
-    crest(h, (.16, .26, .30, .28, .22, .14, .06), width=.17, meet=-.25, start=52, end=-50, clumps=8)
+    crest(h, (.16, .26, .30, .28, .22, .14, .06), width=.20, start=50, end=-60, lean=.08)
 
 
 @look("FlatTop")
@@ -345,4 +354,4 @@ def _(h):
     drape(h, -.90, -1.35, full=.14, clumps=(2, 7), open_front=False, first=50, taper=.42, curl=.3, lengths=(1, .8, .92), depth=.09, rings=12)
     spikes(h, [(0, 10, v(.04, .0, .46), .23), (-50, 34, v(-.26, -.10, .30), .22), (50, 34, v(.26, -.10, .32), .22), (-95, 42, v(-.46, .06, .16), .23), (95, 42, v(.46, .06, .18), .23),
                (-132, 40, v(-.38, .30, .20), .25), (132, 40, v(.38, .30, .18), .25), (180, 34, v(.02, .40, .34), .26), (180, 62, v(.0, .46, .02), .25)], 1.25)
-    fringe(h, .16, 50, 5, sides=.08, taper=.4, tip=0, curl=.2, lengths=(1, .82, .94), high=.09, depth=.07, rings=9)
+    fringe(h, .16, 50, 4, sides=.08, taper=.4, tip=0, curl=.2, lengths=(1, .82, .94), high=.09, depth=.07, rings=9)
