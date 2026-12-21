@@ -25,7 +25,7 @@ import styles  # noqa: E402
 STEP = .0125  # studs per pixel
 WIDE, DEEP = .11, .075  # studs
 LIMIT = .09  # square studs of openings allowed in any one view: the notches of a layered cut stay under it
-LOOSE = {"Braids", "Curls", "Locs"}  # groups of separate strands: dark hair shows between them, so they get more room
+LOOSE = {"Braids", "Curls", "Locs", "WarBraids"}  # groups and styles of separate strands: dark hair shows between them, so they get more room
 LOOSE_LIMIT = .27
 FAR = 9.0
 VIEWS = [(a, 8) for a in range(0, 360, 45)] + [(0, 80)]
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     failed = 0
     for n in args or list(styles.STYLES):
         a = check(n, out)
-        ok = max(a) <= (LOOSE_LIMIT if styles.STYLES[n]["group"] in LOOSE else LIMIT)
+        ok = max(a) <= (LOOSE_LIMIT if LOOSE & {n, styles.STYLES[n]["group"]} else LIMIT)
         failed += not ok
         print(f"{'ok  ' if ok else 'GAPS'} {n:16} worst {max(a):.3f}  " + " ".join(f"{x:.3f}" for x in a), flush=True)
     sys.exit(1 if failed else 0)

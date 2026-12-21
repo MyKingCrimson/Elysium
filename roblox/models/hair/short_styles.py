@@ -1,13 +1,14 @@
-"""Cropped and short hairstyles. Dependencies: panels.py, strands.py, kit.py. Imported by styles.py."""
+"""Cropped and short hairstyles. Dependencies: curls.py, panels.py, strands.py, kit.py. Imported by styles.py."""
 from __future__ import annotations
 
 import math
 
 import numpy as np
 
-from kit import LINE, at, bend, direction, normal, on, top
+from kit import LINE, at, bend, direction, normal, on, smooth, top
 from panels import _mix, drape, fringe, slick, v
-from strands import braid, flow, pebbles
+from curls import curl_shell, sphere
+from strands import braid, flow
 
 LOOKS: dict = {}
 
@@ -25,8 +26,8 @@ def hem(h, az, line="soft", over=1.5):
 
 
 def clipped(h, line="soft", height=.022):
-    """Clipped hair: a thin shell in the hair colour mixed with skin."""
-    h.cap(line, height, channel="Stubble", segs=44, rings=9, shade=(.8, .95))
+    """Clipped hair: a thin shell in the hair colour mixed with skin, darker towards the crown so longer hair fades into it."""
+    h.cap(line, height, channel="Stubble", segs=44, rings=9, shade=(1.0, .42))
 
 
 def back(h, full=.10, clumps=7, y=.02, line="soft", over=1.5, lean=10, first=66, **kw):
@@ -45,25 +46,27 @@ def back(h, full=.10, clumps=7, y=.02, line="soft", over=1.5, lean=10, first=66,
     flow(h, side + [one(180)] + [one(-a) for a in (150, 118, 88, first)], clumps, **k)
 
 
-def forward(h, z=.30, y=.16, high=.08, spread=58, clumps=6, sweep=0.0, sides=.0, x=.42, **kw):
-    """Hair of the top combed to the front, from the line y on the crown to the height z on the forehead."""
+def forward(h, z=.30, y=.16, high=.08, spread=58, clumps=6, sweep=0.0, sides=.0, x=.42, low_back=False, **kw):
+    """Hair of the top combed to the front, from the line y on the crown to the height z on the forehead.
+    low_back = the roots lie flat at the back of the head and fade into clipped hair."""
     g = []
     for t in (-1, -.6, 0, .6, 1):
         low = z - sides * abs(t) ** 2
         az, H = t * spread, high * (1 - .55 * t * t)  # the outer edges close down on the sides
-        g.append([top(t * x, y, .0), top(t * x * 1.05, y - .24, H), on(az * .95 + sweep * .4, 45, H), at(az + sweep * .8, (low + .42) / 2, H * .8), at(az + sweep, low, .015)])
+        roots = [on(180 - t * 62, 56, -.015), on(180 - t * 62, 44, H * .30), top(t * x * 1.02, y - .24, H * .8)] if low_back else [top(t * x, y, .0), top(t * x * 1.05, y - .24, H)]
+        g.append(roots + [top(t * x * 1.05, y - .40, H)] * low_back + [on(az * .95 + sweep * .4, 45, H), at(az + sweep * .8, (low + .42) / 2, H * .8), at(az + sweep, low, .015)])
     k = dict(depth=.045, rings=13, taper=.68, tip=.3, curl=.1, fade=.15, sheen=.42, over=.5, widths=_mix(clumps), lengths=(1, .94, .98, .91), tuck=(.03, .03))
     k.update(kw)
     flow(h, g, clumps, **k)
 
 
-def combed_back(h, heights, spread=54, clumps=7, end=62, x=1.0, line="soft", **kw):
+def combed_back(h, heights, spread=54, clumps=7, end=62, side=.35, line="soft", **kw):
     """The top hair combed up from the forehead and back; heights = six heights above the head from the hairline to the crown."""
     g = []
     for t in (-1, -.62, 0, .62, 1):
         a = t * spread
         b = 180 - t * 78
-        k = 1 - .35 * abs(t) ** 2
+        k = 1 - side * abs(t) ** 2
         d0, d1 = direction(a, h.line_pol(a, line) + 1), direction(b, end)
         g.append([bend(d0, d1, q, H * k if i else H) for i, (q, H) in enumerate(zip((0, .10, .26, .5, .75, 1), heights))])
     k = dict(depth=.055, rings=16, taper=.74, tip=.35, curl=0, fade=.35, sheen=.26, root=.58, over=.5, widths=_mix(clumps), lengths=(1, .95, .98, .92))
@@ -145,7 +148,7 @@ def _(h):
 @look("Crew")
 def _(h):
     clipped(h, height=.026)
-    combed_back(h, (.02, .09, .12, .10, .07, .02), spread=50, clumps=7, end=44, depth=.03)
+    combed_back(h, (.02, .09, .12, .10, .06, -.012), spread=50, clumps=7, end=54, depth=.035, tip=1, taper=.9, lengths=(1,), close=1)
 
 
 @look("Caesar")
@@ -158,12 +161,12 @@ def _(h):
 @look("FrenchCrop")
 def _(h):
     clipped(h)
-    forward(h, .25, y=.47, high=.14, clumps=7, spread=56, x=.46, depth=.06, taper=.6, tip=.1, curl=.3, lengths=(1, .88, .96, .84), rings=16)
+    forward(h, .25, y=.44, high=.14, clumps=7, spread=56, low_back=True, depth=.06, taper=.6, tip=.1, curl=.3, lengths=(1, .88, .96, .84), rings=16)
 
 
 @look("Tonsure")
 def _(h):
-    ringed(h, "tonsure", 38, .075, 13)
+    ringed(h, "tonsure", 38, .075, 13, taper=.72, tip=.6, curl=0, lengths=(1, .97), depth=.03)
 
 
 def ringed(h, line, start, full, clumps, over=3, spread=None, **kw):
@@ -245,7 +248,7 @@ def _(h):
 @look("Quiff")
 def _(h):
     clipped(h)
-    combed_back(h, (.02, .22, .27, .16, .11, .03), spread=48, clumps=6, end=50, depth=.07, taper=.66, tip=.15, curl=.1)
+    combed_back(h, (.02, .22, .27, .16, .09, -.012), spread=48, clumps=6, end=54, side=.7, depth=.07, taper=.9, tip=1, lengths=(1,), close=1)
 
 
 @look("Pompadour")
@@ -272,9 +275,9 @@ def _(h):
 def _(h):
     h.cap("soft", .03, segs=36, rings=7, shade=(.55, .5), inset=2)
     back(h, .07, 7, y=.1, depth=.04, taper=.55, tip=0, rings=10)
-    rows = [(0, 44, v(.02, -.16, .30), .21), (-28, 48, v(-.10, -.16, .24), .19), (30, 48, v(.12, -.14, .26), .19), (-62, 46, v(-.20, -.04, .20), .19), (62, 46, v(.20, -.04, .22), .19),
-            (-14, 18, v(-.06, -.10, .40), .22), (70, 20, v(.12, -.04, .38), .22), (-86, 22, v(-.14, -.02, .36), .21), (-104, 46, v(-.24, .08, .16), .19), (104, 46, v(.24, .08, .18), .19),
-            (178, 18, v(.02, .06, .38), .22), (150, 42, v(.10, .20, .24), .21), (-150, 42, v(-.10, .20, .22), .21), (180, 40, v(.0, .22, .26), .21)]
+    rows = [(-34, 46, v(.10, -.20, .15), .20), (8, 47, v(.18, -.24, .24), .25), (50, 47, v(.24, -.14, .14), .19),  # large, small and medium, all swept to one side
+            (-62, 28, v(.10, -.10, .40), .27), (40, 20, v(.22, -.10, .34), .24), (-96, 46, v(.02, .0, .22), .19),
+            (88, 42, v(.28, -.02, .16), .22), (180, 16, v(.16, .02, .36), .26), (150, 44, v(.20, .14, .16), .22), (-146, 42, v(.08, .14, .24), .24)]
     spikes(h, rows, 1.35)
 
 
@@ -289,9 +292,8 @@ def _(h):
 def _(h):
     h.cap("soft", .022, segs=36, rings=7, shade=(.55, .5), inset=2)
     back(h, .13, 6, y=.06, depth=.07, taper=.48, tip=0, curl=-.5, lengths=(1, .82, .95), rings=11, lean=-18)
-    forward(h, .28, high=.13, clumps=5, sweep=-14, depth=.08, taper=.5, tip=0, curl=-.5, lengths=(.96, .82, 1), rings=12)
-    spikes(h, [(-70, 40, v(-.28, .06, .12), .20), (78, 44, v(.26, .10, .10), .19), (14, 20, v(.20, -.06, .28), .20), (150, 28, v(.16, .16, .24), .20),
-               (215, 34, v(-.20, .22, .14), .21), (-30, 26, v(-.20, -.08, .22), .18)], 1.3)
+    forward(h, .28, high=.13, clumps=5, sweep=-14, depth=.06, taper=.5, tip=0, curl=-.5, lengths=(.96, .82, 1), rings=12)
+    spikes(h, [(-66, 36, v(-.24, .04, .12), .24), (16, 24, v(.20, -.06, .24), .26), (160, 26, v(.14, .18, .18), .25)], 1.2)
 
 
 @look("BowlCut")
@@ -299,8 +301,8 @@ def _(h):
     line = [(0, .40), (46, .34), (60, .16), (70, .06), (180, .02)]
     clipped(h)
     h.cap(line, .022, segs=40, rings=8, shade=(.5, .5), inset=4)
-    drape(h, .06, -.04, full=.11, clumps=(2, 7), open_front=False, first=50, inner=False, taper=.94, tip=.9, curl=0, tuck=.07, depth=.045)
-    fringe(h, .205, 48, 4, tip=.9, taper=.94, curl=0, high=.09, sides=.08)
+    drape(h, .06, -.04, full=.11, clumps=(2, 7), open_front=False, first=50, inner=False, taper=.84, tip=.78, curl=.03, tuck=.05, depth=.04, lengths=(1, .97))
+    fringe(h, .205, 48, 4, tip=.78, taper=.84, curl=.03, high=.09, sides=.08, depth=.04, lengths=(1, .97))
 
 
 @look("Fauxhawk")
@@ -313,33 +315,22 @@ def _(h):
 @look("FlatTop")
 def _(h):
     clipped(h)
-    n, V, S = 32, [], []
-    plan = [on(360 * i / n, 46, .0) * (1, 1, 0) for i in range(n)]
-    level = .80
-    for q, out, shade in ((0, -.015, .56), (.16, .015, .58), (.55, .03, .62), (.92, .035, .66), (1, .015, .74)):  # grown straight up from the fade, cut level
-        for i, p in enumerate(plan):
-            low = at(360 * i / n, float(np.interp(h.fold(360 * i / n), *zip(*LINE["top"]))) - .10, 0)
-            u = p / np.linalg.norm(p)
-            r = np.linalg.norm(low[:2]) + (np.linalg.norm(p) + .03 - np.linalg.norm(low[:2])) * min(1, q * 2)
-            V.append(u * (r + out) + v(0, 0, low[2] + (level - low[2]) * q))
-            S.append(shade)
-    V.append(v(0, 0, level + .01))
-    S.append(.78)
-    F = [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in range(4) for i in range(n)]
-    F += [(4 * n + i, 4 * n + (i + 1) % n, 5 * n) for i in range(n)]
-    h.add(V, F, S, "Hair")
-    P, N = [], []
-    for k, z in enumerate((.35, .46, .57, .68, .765)):
-        for i in range(30):
-            p = on(360 * (i + .5 * (k % 2)) / 30, 46, .0) * (1, 1, 0)
-            u = p / np.linalg.norm(p)
-            P.append(p + u * (.045 if z > .4 else .02) + v(0, 0, z))
-            N.append(u + v(0, 0, .5 if k == 4 else 0))
-    for i in range(34):
-        a, r = i * 2.39996, .50 * math.sqrt((i + .5) / 34)
-        P.append(v(math.cos(a) * r, math.sin(a) * r, level))
-        N.append(v(0, 0, 1))
-    pebbles(h, P, .085, N, height=.34, sides=5)
+    level, edge = .80, 48  # the cut stands level; its edge lies at this polar angle of the pattern
+
+    def place(d, up):
+        az, pol = math.degrees(math.atan2(d[0], -d[1])), math.degrees(math.acos(min(1, d[2])))
+        rim = on(az, 46) * (1, 1, 0) * 1.09
+        if pol <= edge:
+            return rim * pol / edge + v(0, 0, level + .02 * (1 - (pol / edge) ** 2) + up * .45)
+        q = min(1, (pol - edge) / (88 - edge))  # share of the way down the side
+        low = at(az, float(np.interp(h.fold(az), *zip(*LINE["top"]))) - .08, -.01)
+        out = rim / np.linalg.norm(rim)
+        r = np.linalg.norm(rim) + (np.linalg.norm(low[:2]) - np.linalg.norm(rim)) * float(smooth(.35, 1, q))
+        return out * (r + up * (1 - q ** 4)) + v(0, 0, level + (low[2] - level) * q)
+
+    pol = lambda d: math.degrees(math.acos(min(1, d[2])))
+    curl_shell(h, [d for d in sphere(150, 0) if abs(pol(d) - edge) > 6 and pol(d) < 83], place, .05, keep=lambda d: pol(d) < 88.5,
+               flat=[direction(a, p) for p in (edge, 88) for a in range(0, 360, 12)])
 
 
 @look("Pixie")

@@ -73,8 +73,8 @@ def ends(az, z, full, back, tuck=.015, lean=0.0):
     if back:
         x, y = s * float(np.interp(a, [90, 132, 180], [.90, .52, 0])), float(np.interp(a, [90, 132, 180], [.66, .73, .75]))
         return [at(az, -.20, full * 1.35), v(x * .97, y - .02, -.56), v(x, y + .02, -.84), v(x, y + .03, (z - .84) / 2), v(x * (1 - .26 * min(1, max(0, -z - .9))), y, z)]
-    x = s * float(np.interp(a, [56, 78, 96], [.45, .70, .92]))
-    return [at(az, -.20, f if near else full * 1.35), v(x, -.64 if a < 90 else -.61, -.70), v(x * .93, -.68, (z - .7) / 2), v(x * .86, -.67, z)]
+    x = s * float(np.interp(a, [56, 78, 96], [.45, .70, .92]))  # far enough out to lie on a breastplate and its straps
+    return [at(az, -.20, f if near else full * 1.35), v(x, -.77 if a < 90 else -.72, -.70), v(x * .93, -.78, (z - .7) / 2), v(x * .86, -.76, z)]
 
 
 def crown(x, y, z):
@@ -82,9 +82,10 @@ def crown(x, y, z):
     return .022 + .040 * math.exp(-(x / .15) ** 2) * float(smooth(-.52, -.34, y) * (1 - smooth(.10, .34, y)) * smooth(.45, .58, z))
 
 
-def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=True, first=56, tuck=.015, inner=True, lean=0.0, **kw):
+def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=True, first=56, tuck=.015, inner=True, lean=0.0, widths=None, **kw):
     """Hair hanging from a parting all round the head. front, back = heights of the hem (front of the ears, middle of the back).
-    Above the shoulders it is one panel; longer hair divides over the shoulders into two chest panels and one back panel."""
+    Above the shoulders it is one panel; longer hair divides over the shoulders into two chest panels and one back panel.
+    widths = ribbon widths all round, for hair above the shoulders."""
     back = front if back is None else back
     if inner:
         h.cap(CURTAIN if front < -.35 else SPLIT, (lambda x, y, z: crown(x - part * (1 - .6 * float(smooth(-.45, .04, y))), y, z)), segs=40, rings=10, shade=(.5, .60))
@@ -95,7 +96,7 @@ def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=Tru
         side = lambda s: [upper(s * a, full, part, open_front) + ends(s * a, hem(a), full, False, tuck, s * lean) for a in (first, 78, 98, 122, 150)]
         mid = upper(180, full, part) + ends(180, back, full, True, tuck, lean)
         n = 2 * clumps[0] + clumps[1]
-        flow(h, side(1) + [mid] + side(-1)[::-1], n, over=.5, widths=_mix(n), **k)
+        flow(h, side(1) + [mid] + side(-1)[::-1], n, over=.5, widths=widths or _mix(n), **k)
         return
     lens = k.pop("back", {})
     side = lambda s: [upper(s * a, full, part) + ends(s * a, back + (.22 if a < 100 else .06), full, True) for a in (93, 132)]

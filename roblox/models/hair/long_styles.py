@@ -17,6 +17,10 @@ def look(name):
     return wrap
 
 
+# Ribbons round the head from one cheek to the other: broad and narrow falls at the back, no even fluting.
+UNEVEN = (1.1, .8, 1.2, .55, 1.9, .6, 1.35, 2.0, .7, 1.1)
+
+
 # ---- parted -------------------------------------------------------------------------------------
 @look("ChinBob")
 def _(h):
@@ -35,12 +39,12 @@ def _(h):
 
 @look("Lob")
 def _(h):
-    drape(h, -.60, -.61, full=.12, clumps=(3, 5), taper=.72, tip=.2, curl=.1, tuck=.10, lean=12)
+    drape(h, -.60, -.61, full=.12, clumps=(3, 4), taper=.72, tip=.2, curl=.1, tuck=.10, lean=12, depth=.05, widths=UNEVEN)
 
 
 @look("Waves")
 def _(h):
-    drape(h, -.60, -.61, full=.105, clumps=(3, 5), taper=.6, tip=0, wave=(.07, 2.1, .05), tuck=.17, rings=19, curl=.3, lengths=(1, .93, .98), lean=8)
+    drape(h, -.60, -.61, full=.105, clumps=(3, 4), widths=UNEVEN, taper=.6, tip=0, wave=(.07, 2.1, .05), tuck=.17, rings=19, curl=.3, lengths=(1, .93, .98), lean=8)
 
 
 @look("LongStraight")
@@ -100,8 +104,8 @@ def _(h):
             [top(-.02, -.36, 0), on(58, 44, .08), at(80, .24, .07), at(98, .10, .06), at(110, -.02, .09), at(122, -.24, .12), at(122, -.60, .08)],
             upper(118, .12) + [at(128, -.1, .125), at(134, -.3, .12), at(134, -.61, .08)],
             upper(150, .12) + ends(154, -.61, .12, True, .08)]
-    flow(h, side + [upper(180, .12) + ends(180, -.61, .12, True, .08)] + mirror(side)[::-1], 11, over=.5, depth=.06, rings=16, taper=.74, tip=.2, sheen=.3, fade=.12,
-         widths=(1.1, .8, 1.2, .7, 1.1, 1.5, 1.1, .7, 1.2, .8, 1.1))
+    flow(h, side + [upper(180, .12) + ends(180, -.61, .12, True, .08)] + mirror(side)[::-1], 10, over=.5, depth=.05, rings=16, taper=.74, tip=.2, sheen=.3, fade=.12,
+         widths=UNEVEN)
 
 
 @look("Curtains")

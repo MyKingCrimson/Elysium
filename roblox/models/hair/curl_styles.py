@@ -1,4 +1,4 @@
-"""Curls, afros, locs, rows and warrior crests. Dependencies: panels.py, strands.py, short_styles.py, tied_styles.py, kit.py."""
+"""Curls, afros, locs, rows and warrior crests. Dependencies: curls.py, panels.py, strands.py, short_styles.py, tied_styles.py, kit.py."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,8 @@ import kit
 from kit import at, bend, direction, normal, on, top
 from panels import CURTAIN, _mix, around, drape, ends, fringe, gather_guides, gathered, tail, upper, v
 from short_styles import clipped, crest, spikes
-from strands import braid, flow, mirror, pebbles, tubes
+from curls import curl_shell, plait, ringlet, sphere
+from strands import between, braid, flow, mirror, tubes
 from tied_styles import half_gather
 
 LOOKS: dict = {}
@@ -23,52 +24,46 @@ def look(name):
 
 
 # ---- tight curls ---------------------------------------------------------------------------------
-def ball(n, low=-1.0):
-    """n even directions over a sphere, from the top down to the height low."""
-    out = []
-    for i in range(n):
-        z = 1 - (i + .5) / n * (1 - low)
-        r, a = math.sqrt(max(0, 1 - z * z)), i * 2.39996
-        out.append(v(math.cos(a) * r, math.sin(a) * r, z))
-    return out
+def curly(h, n, height, line="soft", bump=.05, **kw):
+    """Tight curls all over the scalp down to the hairline. height = number or f(point) of the body under them."""
+    room = lambda d: h.line_pol(math.degrees(math.atan2(d[0], -d[1])), line) - math.degrees(math.acos(min(1, d[2])))
 
+    def place(d, up):
+        p = kit.surface(d)
+        k = float(kit.smooth(-1, 13, room(d)))
+        n = normal(p)
+        return kit.raised(p + n * (up * (.35 + .65 * k) - .014 * (1 - k)), (height(p) if callable(height) else height) * k)
 
-def scalp(h, n, height, line="soft", inset=5):
-    """Even points over the scalp inside the hairline, raised by height(p) or a number."""
-    out = []
-    for d in ball(n, -.75):
-        az, pol = math.degrees(math.atan2(d[0], -d[1])), math.degrees(math.acos(d[2]))
-        if pol < h.line_pol(az, line) - inset:
-            p = on(az, pol, 0)
-            out.append(p + normal(p) * (height(p) if callable(height) else height))
-    return out
-
-
-def shell(h, height, line="soft", shade=(.55, .62)):
-    """A smooth raised cap: the body under tight curls. height(x, y, z) above the head."""
-    h.cap(line, height, segs=30, rings=8, shade=shade)
+    curl_shell(h, [d for d in sphere(n, -.8) if room(d) > 5], place, bump, keep=lambda d: room(d) > -1.5,
+               flat=[direction(a, h.line_pol(a, line)) for a in range(0, 360, 9)], **kw)
 
 
 @look("Afro")
 def _(h):
     h.cap("soft", .05, segs=36, rings=7, shade=(.5, .5))
-    size, c = v(.93, .90, .84), v(0, .08, .30)
-    face = lambda p: p[1] < -.30 and p[2] < .40 and abs(p[0]) < .60
-    cut = lambda p: v(p[0], max(p[1], -.30), p[2]) if face(p) else p
-    h.blob(c, size * .985, 0, 12, 22, 3, cut=cut, shade=(.5, .62))
-    P, N = [], []
-    for d in ball(190, -.86):
+    size, c = v(.95, .92, .86), v(0, .08, .30)
+    window = lambda p: (abs(p[0]) / .60) ** 4 + (abs(p[2] + .22) / .60) ** 4 if p[1] < -.2 else 9  # the face, under 1 inside
+
+    def edge(a, k):  # direction of a point on the edge of the face
+        x, z = math.sin(a), math.cos(a)
+        f = k * (abs(x) ** 4 + abs(z) ** 4) ** -.25
+        d = v(x * f * .60, 0, z * f * .60 - .22 - c[2]) / size
+        d[1] = -math.sqrt(max(.02, 1 - d[0] ** 2 - d[2] ** 2))
+        return d
+
+    def place(d, up):
         p = c + d * size
-        if not face(p + d * .02):
-            P.append(p - d * .01)
-            N.append(d / size)
-    pebbles(h, P, .125, N, height=.40, sides=5)
+        if window(p) < .97:
+            return v(p[0], -.30, p[2])
+        return p + d / size * up * min(1, .3 + (window(p) - 1) * .8)
+
+    ring = [edge(math.radians(a), k) for k in (.97, 1.03) for a in range(-130, 131, 10)]
+    curl_shell(h, [d for d in sphere(160) if window(c + d * size) > 1.5], place, .085, flat=ring)
 
 
 @look("ShortAfro")
 def _(h):
-    shell(h, .075)
-    pebbles(h, scalp(h, 205, .07), .098, height=.42, sides=5)
+    curly(h, 230, .06, bump=.055)
 
 
 @look("AfroPuffs")
@@ -80,93 +75,66 @@ def _(h):
         n /= np.linalg.norm(n)
         h.ring(T + n * .03, n, .15, .08, sides=12)
         c = T + n * .33
-        h.blob(c, .295, 0, 8, 14, 3, shade=(.5, .6))
-        d = ball(46)
-        pebbles(h, [c + q * .29 for q in d], .108, d, height=.42, sides=5)
+        curl_shell(h, sphere(62), lambda d, up: c + d * (.29 + up), .055)
 
 
-def curly_front(h, out, z):
-    """Curls tumbling over the forehead, in two loose rows."""
-    P = [at(a + o, y + .03 * math.sin(a), k) for y, k, o in ((z + .14, out + .02, 0), (z + .03, out, 7)) for a in range(-49, 50, 14)]
-    pebbles(h, P, .125, height=.55)
+# Hairline of curls that tumble over the forehead.
+TUMBLE = [(0, .27), (14, .22), (27, .29), (40, .23), (52, .25), (62, .14), (72, .0), (84, .0), (100, -.06), (120, -.3), (150, -.44), (180, -.46)]
 
 
 @look("CurlyTop")
 def _(h):
     clipped(h)
-    H = lambda x, y, z=0: .06 + .14 * max(0, 1 - (x * x + y * y) / .40)
-    h.cap("top", H, segs=30, rings=7, shade=(.52, .6))
-    pebbles(h, scalp(h, 150, lambda p: H(p[0], p[1]) - .005, "top", 2), .115, height=.5)
-    curly_front(h, .11, .29)
+    line = [(0, .29), (14, .24), (27, .31), (40, .27), (52, .37), (62, .43)] + kit.LINE["top"][4:]
+    curly(h, 230, lambda p: .05 + .17 * max(0, 1 - (p[0] ** 2 + p[1] ** 2) / .40), line, .085)
 
 
 @look("CurlyCrop")
 def _(h):
-    shell(h, .085)
-    pebbles(h, scalp(h, 135, .085), .122, height=.52)
-    curly_front(h, .10, .26)
+    curly(h, 170, .085, TUMBLE, .075)
 
 
 @look("FroHawk")
 def _(h):
     clipped(h)
-    H = lambda x, y, z=.6: .25 * math.sqrt(max(0, 1 - (x / .34) ** 2)) * float(kit.smooth(-.30, .20, z)) + .02 if abs(x) < .34 else -.02
     line = [(0, .41), (12, .43), (24, .505), (45, .56), (90, .575), (135, .55), (155, .4), (168, .0), (180, -.10)]
-    h.cap(line, H, segs=60, rings=9, shade=(.5, .58))
-    P = [p for p in scalp(h, 260, lambda p: H(*p) - .01, line, 0) if abs(p[0]) < .36]
-    pebbles(h, P, .115, height=.5)
+    H = lambda p: .25 * max(0, 1 - (p[0] / .38) ** 2) * float(kit.smooth(-.30, .20, p[2])) + .02
+    curly(h, 400, H, line, .06)
 
 
 @look("BantuKnots")
 def _(h):
     h.cap("soft", .03, segs=44, rings=9, shade=(.60, .58))
     for a, p in ((0, 34), (-52, 40), (52, 40), (-100, 44), (100, 44), (180, 12), (-146, 46), (146, 46), (180, 62), (-118, 84), (118, 84), (-158, 98), (158, 98)):
-        q = on(a, p, .02)
-        n = normal(on(a, p, 0))
-        line = [q - n * .03, q + n * .06, q + n * .15, q + n * .235]
-        tubes(h, [line, [p_ + v(.001, 0, 0) for p_ in line]], 1, .165, rings=12, sides=10, coil=2.6, coil_from=.0, groove=True, shrink=.55, thin=1, lengths=(1,), sheen=2, root=.66)
+        q, n = on(a, p, .02), normal(on(a, p, 0))
+        ringlet(h, [q - n * .04, q + n * .07, q + n * .16, q + n * .25], (.17, .16, .115, .06), 3, segs=9, body=.80, root=.66)
 
 
 # ---- ringlets ------------------------------------------------------------------------------------
 @look("CurlyBob")
 def _(h):
-    h.cap(CURTAIN, .05, segs=36, rings=8, shade=(.45, .45))
-    g = lambda full, z, first, root: around([[*upper(a, full, 0, False)[:3], at(a, .16, full), at(a, (z + .16) / 2, full * 1.15), at(a, z, full * .8)] for a in (first, 80, 104, 134)],
-                                            [*upper(180, full)[:3], at(180, .16, full), at(180, (z + .16) / 2, full * 1.15), at(180, z, full * .8)])
-    tubes(h, g(.12, -.50, 58, 0), 13, .115, rings=17, coil=2.6, coil_from=.35, shrink=.25, root=.5, lengths=(1, .95, .98))
-    tubes(h, g(.21, -.14, 66, 0), 10, .115, rings=14, coil=2.0, coil_from=.30, shrink=.25, root=.55, lengths=(1, .90, .96))
-    f = [[top(t * .14, -.16, .05), on(t * 40, 36, .10), on(t * 48, 50, .12), at(t * 52, .20 - .05 * abs(t), .05)] for t in (-1, -.5, 0, .5, 1)]
-    tubes(h, f, 6, .085, rings=11, coil=1.4, coil_from=.3, shrink=.3, root=.55, lengths=(1, .9, .96))
-
-
-def ringlets(h, z, count, R, turns, full=.12, start=.30, front=3, wide=(.40, .90), part=0.0, **kw):
-    """Long hair hanging in corkscrews: over the back and in front of each shoulder."""
-    side = lambda s: [upper(s * a, full, part) + ends(s * a, z + (.2 if a < 100 else .04), full, True) for a in (93, 132)]
-    k = dict(rings=round(turns * 5.2) + 5, coil=turns, coil_from=start, shrink=.35, root=.5, lengths=(1, .90, .97, .86), sheen=.18)
-    k.update(kw)
-    tubes(h, side(1) + [upper(180, full, part) + ends(180, z, full, True)] + side(-1)[::-1], count, R, **k)
-    for s in (1, -1):
-        tubes(h, [upper(s * a, full, part, True) + ends(s * a, z + .30, full, False) for a in (58, 78, 98)], front, R * .95, **k)
-
-
-@look("Ringlets")
-def _(h):
-    h.cap(CURTAIN, .03, segs=30, rings=6, shade=(.45, .45))
-    drape(h, -.02, -.12, full=.15, clumps=(2, 5), taper=.7, tip=.2, tuck=.09, rings=13, inner=False)
-    k = dict(rings=24, sides=6, coil=4.4, coil_from=.05, groove=True, shrink=.45, thin=.9, root=.62, sheen=2, lengths=(1, .93, .97))
-    fall = lambda a, z: [at(a, .12, .06)] + ends(a, z, .10, True)
-    tubes(h, [fall(100, -1.15), fall(135, -1.35), fall(180, -1.45), fall(-135, -1.35), fall(-100, -1.15)], 6, .165, **k)
-    for s in (1, -1):
-        g = [at(s * 68, .10, .05), at(s * 68, -.20, .08), v(s * .56, -.70, -.70), v(s * .54, -.74, -1.25)]
-        tubes(h, [g, [p + v(.001, 0, 0) for p in g]], 1, .165, **k)
+    drape(h, .10, .06, full=.12, clumps=(2, 7), taper=.75, tip=.2, curl=0, tuck=.05, rings=10, depth=.05, lengths=(1, .93), first=62)
+    for i, a in enumerate(range(-168, 181, 24)):  # two loose rows of round curls
+        if abs(a) > 60:
+            z = -.40 - .10 * (i % 2)
+            ringlet(h, [on(a, 46, .04), at(a, .24, .13), at(a, (z + .2) / 2, .18), at(a, z, .13)], (.05, .14, .16, .15, .08), 2.7, segs=9, hand=1 if a > 0 else -1, body=.68)
+    for a, z in ((-52, .02), (-28, .16), (-4, .20), (20, .17), (46, .06)):
+        ringlet(h, [on(a * .6, 34, .06), on(a * .85, 52, .10), at(a, z, .07)], (.05, .125, .13, .11, .06), 2.4, segs=8, hand=1 if a > 0 else -1, body=.68)
 
 
 @look("LongCurls")
 def _(h):
-    h.cap(CURTAIN, .05, segs=36, rings=8, shade=(.42, .42))
-    ringlets(h, -1.40, 9, .135, 3.4, full=.13, start=.22)
-    f = [[top(t * .14, -.20, .06), on(t * 40, 34, .12), on(t * 50, 48, .14), at(t * 58, .18, .09), at(t * 62, .02, .05)] for t in (-1, -.6, .6, 1)]
-    tubes(h, f, 4, .10, rings=12, coil=1.6, coil_from=.3, shrink=.3, root=.5)
+    drape(h, -1.20, -1.55, full=.15, clumps=(3, 7), taper=.74, gather=.55, groups=4, wave=(.075, 3.4, .1), drift=.27, rings=25, depth=.075, curl=.2,
+          lengths=(1, .90, .97, .86), fade=.2)
+
+
+@look("Ringlets")
+def _(h):
+    drape(h, -.30, -.34, full=.13, clumps=(2, 7), taper=.80, tip=.2, tuck=.05, rings=13, curl=0, depth=.05, lengths=(1, .93))
+    fall = lambda s, a, z: [at(s * a, .12, .02), at(s * a, -.08, .09)] + ends(s * a, z, .11, a > 90)
+    for s in (1, -1):
+        for a, z in ((62, -1.05), (84, -1.25), (108, -1.10), (134, -1.35), (160, -1.45)):
+            ringlet(h, fall(s, a, z), (.05, .11, .12, .115, .11, .07), 6.5, segs=7, hand=s, body=.66)
 
 
 @look("DrillCurls")
@@ -176,9 +144,9 @@ def _(h):
         T = half_gather(h, s, 112, 62, lift=.09, clumps=7)
         n = v(s, .08, .25)
         h.ring(T + n * .05, n, .13, .09, sides=12)
-        for line, R, t in (([T + n * .05, T + v(s * .17, -.04, .03), v(s * .92, -.42, -.10), v(s * .82, -.76, -.56), v(s * .78, -.76, -1.30)], .23, 5),
-                           ([T + n * .05, T + v(s * .16, .08, .03), v(s * .98, .34, -.02), v(s * 1.0, .38, -.50)], .18, 3)):
-            tubes(h, [line, [p + v(0, .001, 0) for p in line]], 1, R, rings=t * 6, sides=8, coil=t, coil_from=.06, groove=True, shrink=.66, thin=.5, lengths=(1,), sheen=2, root=.62)
+        for line, R, t in (([T + n * .05, T + v(s * .17, -.04, .03), v(s * .90, -.42, -.10), v(s * .80, -.74, -.56), v(s * .74, -.74, -1.30)], (.03, .16, .165, .15, .12, .06), 7),
+                           ([T + n * .05, T + v(s * .16, .08, .03), v(s * .96, .32, -.02), v(s * .98, .36, -.50)], (.03, .14, .13, .11, .06), 4.5)):
+            ringlet(h, line, R, t, segs=9, hand=s, body=.66)
     fringe(h, .20, 44, 4, taper=.6, tip=0)
 
 
@@ -188,17 +156,19 @@ def _(h):
     h.pivot = T
     n = v(0, .75, .62)
     h.ring(T + n * .05, n, .14, .10, sides=12)
-    for i in range(11):
-        a, r = i * 2.4, .05 + .085 * math.sqrt(i)
+    for i in range(7):  # round curls spilling from the band, the inner ones longer
+        a, r = i * 2.4, .06 + .10 * math.sqrt(i)
         o = v(math.cos(a) * r, 0, math.sin(a) * r)
-        line = [T + n * .06 + o * .2, v(0, .84, .66) + o * v(1, .6, .8), v(0, 1.0, .25) + o * v(1.3, 1, .9), v(0, .94, -.40 - .10 * (i % 4)) + o * v(1.3, 1, .3)]
-        line[-1][1] = max(line[-1][1], .80)
-        tubes(h, [line, [p + v(.001, 0, 0) for p in line]], 1, .125, rings=15, coil=2.6, coil_from=.18, shrink=.3, lengths=(1,), channel="Swing", root=.52, sides=5)
+        end = v(0, .96, -.86 + .20 * (i % 3)) + o * v(1.5, .9, .3)
+        end[1] = max(end[1], .80)
+        ringlet(h, [T + n * .07 + o * .3, v(0, .86, .66) + o * v(1, .7, .9), v(0, 1.0, .22) + o * v(1.4, 1, .9), end], (.03, .14, .16, .14, .06), 4.2, segs=8,
+                hand=1 if i % 2 else -1, body=.68, channel="Swing")
 
 
 # ---- locs ----------------------------------------------------------------------------------------
-def cropped_strands(h, tiers, r, **kw):
-    """Even strands hanging all round from the crown. tiers: (polar angle of the roots, height, end at the back, at the temple, count)."""
+def cropped_strands(h, tiers, r, twist=0, **kw):
+    """Even strands hanging all round from the crown. tiers: (polar angle of the roots, height, end at the back, at the temple, count).
+    twist = turns of two strands wound round each other."""
     for pol, full, zb, zs, n in tiers:
         side = []
         for a in (0, 34, 64, 90, 116, 148):
@@ -206,6 +176,10 @@ def cropped_strands(h, tiers, r, **kw):
             side.append([on(a, pol, .02), on(a, (pol + 46) / 2, full * .9), on(a, 50, full), at(a, max(z + .10, (z + .36) / 2), full), at(a, z, full * .55)])
         g = side + [[on(180, pol, .02), on(180, (pol + 46) / 2, full * .9), on(180, 50, full), at(180, (zb + .36) / 2, full), at(180, zb, full * .55)]] + mirror(side[1:])[::-1]
         g.append(g[0])
+        if twist:
+            for i, line in enumerate(between(g, n + 1, .0, (1, .88, .96, .84))[:-1]):
+                ringlet(h, line, (r * .7, r, r, r * .85), twist, starts=2, segs=6, body=.66, open_=.5, phase=i, root=.56)
+            continue
         k = dict(rings=9, root=.52, lengths=(1, .88, .96, .84), inset=.0, sides=5)
         k.update(kw)
         tubes(h, g, n + 1, r, **k)
@@ -223,9 +197,9 @@ def crown_side(x, az, drop, up=.13):
 def _(h):
     h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.48, .48))
     front = [
-        [top(-.02, -.47, .01), on(24, 49, .075), at(47, .16, .085), at(57, -.18, .08), v(.40, -.60, -.72), v(.28, -.62, -1.42)],
-        [top(-.02, -.30, .05), on(62, 46, .09), at(80, .12, .11), at(84, -.22, .15), v(.70, -.60, -.72), v(.62, -.62, -1.42)],
-        [top(-.02, -.10, .08), on(100, 45, .10), at(108, .10, .13), at(104, -.24, .18), v(.98, -.53, -.72), v(.95, -.62, -1.42)],
+        [top(-.02, -.47, .01), on(24, 49, .075), at(47, .16, .085), at(57, -.18, .08), v(.40, -.75, -.72), v(.28, -.78, -1.42)],
+        [top(-.02, -.30, .05), on(62, 46, .09), at(80, .12, .11), at(84, -.22, .15), v(.70, -.78, -.72), v(.62, -.78, -1.42)],
+        [top(-.02, -.10, .08), on(100, 45, .10), at(108, .10, .13), at(104, -.24, .18), v(.98, -.70, -.72), v(.95, -.76, -1.42)],
     ]
     side = [
         crown_side(.44, 92, [at(98, .10, .10), at(106, -.26, .15), v(.86, .60, -.78), v(.80, .60, -1.60)], .07),
@@ -253,7 +227,7 @@ def _(h):
 @look("Twists")
 def _(h):
     h.cap("soft", .05, segs=36, rings=7, shade=(.45, .45))
-    cropped_strands(h, ((22, .10, -.36, -.06, 19), (4, .19, .0, .08, 13)), .092, coil=2.2, rings=13, shrink=.3)
+    cropped_strands(h, ((22, .10, -.36, -.06, 17), (4, .19, .0, .08, 12)), .09, twist=2.4)
 
 
 @look("LocTail")
@@ -294,16 +268,16 @@ def _(h):
 
 
 def plaits(h, z, back_count, front_count, bead=False):
-    h.cap(CURTAIN, .05, segs=30, rings=6, shade=(.42, .42))
+    h.cap(CURTAIN, lambda x, y, z: .085 - .045 * float(kit.smooth(.35, .55, z)), segs=30, rings=6, shade=(.42, .42))
     long = z < -.62
     side = [upper(a, .11) + ends(a, z + (.1 if a < 100 else 0), .11, True) for a in (93, 134)]
-    k = dict(knobs=13 if long else 8, root=.52, sides=4, shrink=.25, sheen=.2 if long else .35, lengths=(1, .94, .98, .91))
-    lines = tubes(h, around(side, upper(180, .11) + ends(180, z, .11, True)), back_count, .098 if long else .088, **k)
+    lines = between(around(side, upper(180, .11) + ends(180, z, .11, True)), back_count, lengths=(1, .94, .98, .91))
     for s in (1, -1):
-        lines += tubes(h, [upper(s * a, .11) + ends(s * a, z + (.1 if long else 0), .11, False) for a in (57, 78, 98)], front_count, .092 if long else .088, **k)
-    if bead:
-        for line in lines[::2]:
-            h.ring(line[-3], line[-2] - line[-4], .075, .07, sides=8)
+        lines += between([upper(s * a, .11) + ends(s * a, z + (.1 if long else 0), .11, False) for a in (57, 78, 98)], front_count, lengths=(1, .94, .98, .91))
+    for i, line in enumerate(lines):
+        c = plait(h, line, .21 if long else .205, 16 if long else 10, root=.56)
+        if bead and i % 2 == 0:
+            h.ring(c[76], c[80] - c[72], .075, .07, sides=8)
 
 
 @look("BraidBob")
@@ -311,36 +285,35 @@ def _(h):
     plaits(h, -.52, 11, 4, bead=True)
 
 
-def rows(h, xs, end=(58, -.38), r=.066, **kw):
+def rows(h, xs, width, links, end=(58, -.38), tail=None):
     """Plaits lying flat on the head from the forehead to the nape; xs = -1 (left ear) .. 1 (right ear)."""
     for x in xs:
         a0 = x * 74
         d0, d1 = direction(a0, h.line_pol(a0) + 2), direction(180 - x * end[0], math.degrees(math.atan2(kit.rho_at(end[1] + .06 * abs(x)), end[1] + .06 * abs(x))))
-        line = [bend(d0, d1, q, .0 if q in (0, 1) and "tail" not in kw else .034) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
-        extra = kw.get("tail")
-        if extra:
-            line += [v(x * .46, .70, -.62), v(x * .44, .72, extra)]
-        p = tubes(h, [line, [q + v(.001, 0, 0) for q in line]], 1, r, knobs=17 if extra else 12, thin=.35, flat=.6, sides=5, root=.62, lengths=(1,), shrink=.15, sheen=.25)[0]
-        if extra:
-            h.ring(p[-3], p[-2] - p[-4], r * 1.05, .08, sides=8)
+        line = [bend(d0, d1, q, .022) for q in (0, .06, .2, .35, .5, .65, .8, 1)]
+        if tail:
+            line += [v(x * .46, .70, -.62), v(x * .44, .72, tail)]
+        c = plait(h, line, width, links, flat=.27, taper=.85, root=.62, tuft=.04)
+        if tail:
+            h.ring(c[80], c[83] - c[77], width * .42, .08, sides=8)
 
 
 @look("Cornrows")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 10), r=.074)
+    rows(h, np.linspace(-1, 1, 11), .20, 25)
 
 
 @look("CornrowTails")
 def _(h):
     clipped(h)
-    rows(h, np.linspace(-1, 1, 7), r=.092, tail=-1.15)
+    rows(h, np.linspace(-1, 1, 9), .235, 30, tail=-1.15)
 
 
 @look("RowsLoose")
 def _(h):
     clipped(h)
-    rows(h, (.62, .80, .98), end=(40, -.10), r=.066)
+    rows(h, (.58, .77, .96), .19, 18, end=(40, -.10))
     swept(h, .24, wave=(.05, 1.8, .1))
 
 
@@ -430,7 +403,7 @@ def _(h):
         g.append([bend(d0, d, q, t) for q, t in ((0, .012), (.12, .045), (.35, .07), (.65, .085), (.97, .085))])
     flow(h, g[::-1], 12, depth=.035, rings=10, taper=.75, tip=.5, curl=0, root=.6, sheen=.45, lengths=(1,), fade=.35, over=.5, widths=_mix(12))
     h.ring(T + v(0, .0, .03), v(0, .5, 1), .10, .10, sides=12)
-    tail(h, [T, T + v(0, .03, .13), T + v(0, -.10, .23), T + v(0, -.38, .19), T + v(0, -.62, .17)], (.07, .085, .10, .105, .075), clumps=5, tie=0, rings=10, tip=.6, taper=.9, lengths=(1,), channel="Hair")
+    tail(h, [T, T + v(0, .03, .13), T + v(0, -.10, .23), T + v(0, -.38, .19), T + v(0, -.62, .17)], (.07, .085, .10, .105, .075), clumps=5, tie=0, rings=10, tip=.15, taper=.6, lengths=(1, .94), channel="Hair")
 
 
 @look("WarBraids")
@@ -440,9 +413,10 @@ def _(h):
     flow(h, g[::-1], 11, depth=.03, rings=9, taper=.75, tip=.5, curl=0, root=.6, sheen=.4, lengths=(1,), fade=.35, over=.5, widths=_mix(11))
     for x, a, w in ((0, 0, .32), (1.3, 46, .30), (-1.3, -46, .30)):
         s, m = (1 if x > 0 else -1), abs(x)
-        p = [on(a, h.line_pol(a) - 1, .02), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .075), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .085), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .11), at(s * (168 - m * 9) if x else 180, -.24, .15),
+        p = [on(a, h.line_pol(a) - 3, -.02), on(a * 1.1, h.line_pol(a) - 12, .035), on(s * (abs(a) + 26) if x else 0, 40 + m * 5 if x else 20, .05), on(s * (118 + m * 6) if x else 180, 44 + m * 9 if x else 18, .06), at(s * (164 - m * 8) if x else 180, .14 - m * .06, .11), at(s * (168 - m * 9) if x else 180, -.24, .15),
              v(x * .19, .80, -.66), v(x * .20, .76, -1.25 + .1 * m)]
-        braid(h, p, w, turns=4.5, taper=.6, sides=5, end=.12)
+        c = plait(h, p, w * 1.35, 21, flat=.27, taper=.62, root=.66, tuft=.07)
+        h.ring(c[82], c[85] - c[79], w * .33, .08, sides=10)
 
 
 @look("BeadedElder")
