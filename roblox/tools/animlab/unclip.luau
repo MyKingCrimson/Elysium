@@ -7,7 +7,7 @@
 --!nocheck
 local HALF = { R = { 1, 0.2, 0.5 }, W = { 1, 0.8, 0.5 }, N = { 0.6, 0.6, 0.6 }, S = { 0.5, 0.58, 0.5 }, E = { 0.5, 0.52, 0.5 }, W_ = { 0.5, 0.15, 0.5 },
 	H = { 0.5, 0.61, 0.5 }, K = { 0.5, 0.59, 0.5 }, A = { 0.5, 0.15, 0.5 } }
-local SHIELD_AT = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) -- CombatServer SHIELD_C0
+local SHIELD_AT = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5) -- CombatServer SHIELD_C0
 local LIMB, BLADE = 0.36, 0.07 -- radius of a forearm's core and of a blade
 local FLOOR = -2.95
 
@@ -478,9 +478,8 @@ function Unclip(KIN, frames, n, o)
 		local HANDS = { { 80, -13, -60, 33, -65, -37, 55 }, { 120, 0, -40, 50, -40, -20, 40 }, { 165, 0, -30, 40, -20, -20, -20 } }
 		local list, tried = {}, {}
 		for i = from, n - from, 2 do table.insert(list, i) end
-		for a, i in ipairs(list) do
-			local got = {}
-			local function add(d, c)
+		local function adder(got)
+			return function(d, c)
 				for _, g in ipairs(got) do
 					local far = 0
 					for v = 1, 7 do far = math.max(far, math.abs(g.d[v] - d[v])) end
@@ -488,6 +487,10 @@ function Unclip(KIN, frames, n, o)
 				end
 				table.insert(got, { d = d, c = c })
 			end
+		end
+		for a, i in ipairs(list) do
+			local got = {}
+			local add = adder(got)
 			add(try(i, table.create(7, 0), 5, true))
 			if a > 1 then for _, g in ipairs(tried[a - 1]) do add(try(i, g.d, 4, true)) end end
 			if got[1].c > 0.4 or a % 4 == 0 then
@@ -503,12 +506,19 @@ function Unclip(KIN, frames, n, o)
 			for k = #got, 7, -1 do got[k] = nil end
 			tried[a] = got
 		end
+		for a = #list - 1, 1, -1 do -- and back again: a way out found late may have been open all along
+			local got = tried[a]
+			local add = adder(got)
+			for _, g in ipairs(table.clone(tried[a + 1])) do if g.c < 8 then add(try(list[a], g.d, 3, true)) end end
+			table.sort(got, function(x, y) return x.c < y.c end)
+			for k = #got, 9, -1 do got[k] = nil end
+		end
 		local function jump(i, x, k, y, stride)
 			local s = 0
 			for v = 1, 7 do
 				local a, b = old(i, v), old(k, v)
 				local d = math.max(0, math.abs(b + y[v] - a - x[v]) - math.abs(b - a) - 5 * stride)
-				s += (d * (v == 7 and 0.012 or 0.022)) ^ 2
+				s += (d * (v == 7 and 0.03 or 0.05)) ^ 2
 			end
 			return s
 		end
