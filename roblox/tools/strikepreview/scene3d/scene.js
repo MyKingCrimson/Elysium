@@ -45,12 +45,12 @@ const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`;
 // ---- the cut: a Beam-like ribbon over the last samples, near-white, gone in ~0.1 s (plain keeps it longer and wider)
-const CUTLIFE=MODE=='plain'?.24:.10;
-const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0}},
+const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';
+const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0}},
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:NOISE+`uniform float t,plain;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
+ fragmentShader:NOISE+`uniform float t,plain,storm;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
-  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);gl_FragColor=vec4(c*al,1.);}`});
+  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);gl_FragColor=vec4(c*al,1.);}`});
 const bodyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,uniforms:{t:{value:0}},
  vertexShader:`attribute vec2 q;attribute float s;varying vec2 v;varying float sx;void main(){v=q;sx=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t;varying vec2 v;varying float sx;void main(){float L=v.x,a=v.y;if(L>=1.)discard;
@@ -82,6 +82,33 @@ const sets={flame:{mat:flameMat,list:[]},ember:{mat:emberMat,list:[]},smoke:{mat
 for(const k in sets){const s=sets[k];s.geo=quadGeo();s.mesh=new T.Mesh(s.geo,s.mat);s.mesh.frustumCulled=false;sc.add(s.mesh)}
 sets.smoke.mesh.renderOrder=1;sets.flame.mesh.renderOrder=2;sets.ember.mesh.renderOrder=4;{const hm=new T.Mesh(sets.flame.geo,flameHot);hm.frustumCulled=false;hm.renderOrder=3;sc.add(hm)}
 const glow=new T.PointLight('#ff7a30',0,14,1.4);sc.add(glow);
+// ---- storm: bolts that are there in one frame, gone, back in a new shape (pooled Beams in Roblox)
+const boltMat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,uniforms:{k:{value:1}},
+ vertexShader:`attribute float a;attribute float w;varying float va;varying float vw;void main(){va=a;vw=w;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float k;varying float va;varying float vw;void main(){float x=abs(va);float core=1.-smoothstep(0.,.1/max(vw,.05),x);float glow=exp(-x*x*9.)*.55+exp(-x*x*40.)*.35;
+  vec3 c=vec3(.62,.55,1.)*glow+vec3(1.,.98,1.)*core*1.6;gl_FragColor=vec4(c*k,1.);}`});
+const boltGeo=new T.BufferGeometry();const boltM=new T.Mesh(boltGeo,boltMat);boltM.frustumCulled=false;boltM.renderOrder=5;if(STORM)sc.add(boltM);
+const flash=new T.PointLight('#c8c0ff',0,16,1.2);if(STORM)sc.add(flash);
+const arcPts=[];let boltSeed=1;
+function frac(pts,rough,lv){let p=pts.map(v=>v.clone());for(let l=0;l<lv;l++){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],L=a.distanceTo(b);const m=a.clone().lerp(b,.3+R()*.4);m.add(new T.Vector3(R()-.5,R()-.5,R()-.5).multiplyScalar(L*rough*(R()<.2?2.2:1)));q.push(m,b)}p=q;rough*=.62}return p}
+function strip(list){const pos=[],aa=[],ww=[],id=[];let base=0;const cp=cam.position;
+ for(const {pts,w} of list){let pn=null;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[Math.min(i+1,pts.length-1)],o=pts[Math.max(i-1,0)];const tg=q.clone().sub(o).normalize();const vd=cp.clone().sub(p).normalize();const n=tg.clone().cross(vd).normalize();if(pn&&n.dot(pn)<0)n.negate();pn=n.clone();n.multiplyScalar(w);
+   const taper=Math.min(1,Math.min(i,pts.length-1-i)/3+.35);pos.push(p.x+n.x*taper,p.y+n.y*taper,p.z+n.z*taper,p.x-n.x*taper,p.y-n.y*taper,p.z-n.z*taper);aa.push(1,-1);ww.push(w*taper,w*taper);
+   if(i<pts.length-1){const k=base+i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}base+=pts.length*2}
+ boltGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));boltGeo.setAttribute('a',new T.Float32BufferAttribute(aa,1));boltGeo.setAttribute('w',new T.Float32BufferAttribute(ww,1));boltGeo.setIndex(id)}
+const FL0=TW+.075, FLASH=[[0,.034,1],[.067,.1,.85],[.134,.167,.6],[.2,.215,.25]];
+let lastShape=-1,curList=[];
+function storm(t){if(!STORM)return;const rt=t-FL0;let on=null,idx=-1;FLASH.forEach((f,i)=>{if(rt>=f[0]&&rt<f[1]){on=f;idx=i}});
+ if(!on||arcPts.length<4){boltGeo.setDrawRange(0,0);flash.intensity=0;hemi.intensity=NIGHT?.5:1.3;return}
+ if(idx!==lastShape){lastShape=idx;seed=1000+idx*77;const i0=Math.floor(arcPts.length*.3);const step=Math.max(1,Math.floor((arcPts.length-i0)/6));const base=[];for(let i=i0;i<arcPts.length;i+=step)base.push(arcPts[i].clone());base.push(arcPts[arcPts.length-1].clone());
+  const main=frac(base,.42,5);curList=[{pts:main,w:.4}];
+  const nb=2+(idx%2);for(let b=0;b<nb;b++){const kind=(b+idx)%3;const lo=main.filter(p=>p.y<4.5);const pool=lo.length>4?lo:main;const st=pool[Math.floor(R()*pool.length*.9)];let end;
+   if(kind==0)end=new T.Vector3(st.x+(R()-.5)*1.2,0,st.z+(R()-.5)*1.2);else if(kind==1)end=new T.Vector3(foe.position.x-.55,Math.max(1,Math.min(4.8,st.y+(R()-.5)*1.5)),foe.position.z+(R()-.5)*.8);else end=W(TIPL).lerp(W(HAND),.25+R()*.35);
+   if(st.distanceTo(end)>3.5)end=st.clone().lerp(end,3.5/st.distanceTo(end));
+   curList.push({pts:frac([st,st.clone().lerp(end,.5),end],.5,4),w:.18})}
+  strip(curList)}
+ boltGeo.setDrawRange(0,Infinity);boltMat.uniforms.k.value=on[2];
+ const c=new T.Vector3();curList[0].pts.forEach(p=>c.add(p));c.divideScalar(curList[0].pts.length);flash.position.copy(c);flash.intensity=on[2]*(idx==0?26:16);hemi.intensity=(NIGHT?.5:1.3)*(idx==0?1.3:1.1)}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
@@ -99,6 +126,7 @@ function step(t){
   if(!caught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){caught=1;
      for(let j=0;j<7;j++){const q=new T.Vector3(foe.position.x-.55,p.y+(R()-.5)*1.4,p.z+(R()-.5)*1.2);emit('flame',q,new T.Vector3(-.3,1.6+R(),(R()-.5)*.4),.35+R()*.15,1.0+R()*.4,1.35)}break}}}
   while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
+ if(STORM&&t>=TW&&t<=TS+.01&&Math.floor(t*240)%3==0)arcPts.push(hand.clone().lerp(tip,.92));
  prevHand=hand.clone();prevTipE=tip.clone();
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
   if(k=='flame'){o.v.y+=(6+10*f)*DT;o.v.x*=1-4*DT;o.v.z*=1-4*DT;o.v.y*=1-.6*DT;if(f>.72&&!o.sm&&nSm<3&&o.size>.45&&R()<.3){o.sm=1;nSm++;emit('smoke',o.p.clone().add(new T.Vector3(0,o.size*.9,0)),new T.Vector3(0,1.4,0),.6,o.size*.9,2.2)}}
@@ -128,5 +156,5 @@ function build(t){
 }
 cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);
 window.END=1.6;
-window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);r.render(sc,cam)};
+window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm});
