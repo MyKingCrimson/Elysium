@@ -108,7 +108,7 @@ KINDS.crown = function(opts)
 	end
 	local reach = 1 - disc
 	return function(x, y, r)
-		if r >= 1 or r < disc * 0.93 then return 1, 1, 1, 0 end
+		if r >= 1 or r < disc * 0.86 then return 1, 1, 1, 0 end
 		local ux, uy = x / r, y / r
 		local out = math.max(0, r - disc) / disc -- height over the rim, in disc radii
 		-- streamers: noise on the circle, drawn out along the radius and bent a little
@@ -132,7 +132,7 @@ KINDS.crown = function(opts)
 				a = math.max(a, (arch + veil) * (1 - 0.35 * math.clamp(up / h.tall, 0, 1)))
 			end
 		end
-		a *= smooth(disc * 0.93, disc * 0.985, r) * (1 - smooth(1 - reach * 0.45, 1, r))
+		a *= smooth(disc * 0.86, disc * 0.96, r) * (1 - smooth(1 - reach * 0.45, 1, r))
 		return 1, 1, 1, math.clamp(a, 0, 1)
 	end
 end
@@ -155,7 +155,7 @@ KINDS.face = function(opts)
 		local grain = math.noise(px * 7, py * 7, pz * 7)
 		local fine = math.noise(px * 15, py * 15, pz * 15)
 		local boil = smooth(0, 0.34, big) * 0.62 + smooth(0, 0.4, small) * 0.38 -- 0 in the lanes
-		local heat = 0.31 + 0.73 * z ^ 1.1
+		local heat = 0.38 + 0.66 * z ^ 1.1
 		heat += (boil - 0.68) * 0.42 * cells + grain * 0.10 * cells + fine * 0.05 * cells
 		if spots > 0 then
 			local dark = smooth(0.28, 0.62, math.noise(x * 3.4 - seed, y * 3.4 + 3, z * 3.4) + grain * 0.12)
@@ -171,7 +171,7 @@ KINDS.face = function(opts)
 			local t = heat * 2 - 1
 			cr, cg, cb = edge.R + (centre.R - edge.R) * t, edge.G + (centre.G - edge.G) * t, edge.B + (centre.B - edge.B) * t
 		end
-		return cr, cg, cb, 1 - smooth(0.95, 1, r)
+		return cr, cg, cb, 1 - smooth(0.91, 1, r) -- a soft edge: the crown starts inside it
 	end
 end
 

@@ -123,6 +123,7 @@ local CFG = {
 			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
 			Layers = {
 				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.6, Weight = "low", SquashY = 0.13 },
+				{ Image = "SunBloom", Size = 9, Tint = { "DuskGlow", "DayHot" }, Alpha = 0.2 }, -- a wide weak warmth in the sky around it
 				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.75 }, -- narrow warm corona
 				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.12 },
 				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.8, Squash = true },
@@ -135,8 +136,8 @@ local CFG = {
 	},
 	BlueDwarf = {
 		AngularSize = 2.2, -- owner, Dec 17: a bit bigger, a small sun (was 1.3)
-		Lead = 36, -- game minutes it rises before / sets after the red giant: ~8.5 degrees apart at the horizon, so the two stay a close pair all day
-		Tilt = 8.5, -- degrees its orbit is tilted from the red giant's: close beside it, just clear of the rim (owner, Dec 17: "bring the blue sun closer")
+		Lead = 42, -- game minutes it rises before / sets after the red giant: with Tilt, a close pair all day, never touching
+		Tilt = 9.5, -- degrees its orbit is tilted from the red giant's: close beside it, just clear of the rim (owner, Dec 17: "bring the blue sun closer")
 		Brightness = 4,
 		Samples = 3,
 		Strips = 6,
