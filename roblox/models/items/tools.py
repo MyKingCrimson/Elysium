@@ -26,7 +26,7 @@ def pickaxe():
     eye = S.bar("Eye", "Metal", [(-0.17, 0, 1.13), (-0.13, 0, 1.13), (0.13, 0, 1.13), (0.17, 0, 1.13)], [(0.11, 0.15), (0.145, 0.2), (0.145, 0.2), (0.11, 0.15)], fine_family=K.SUNK, square=6)
     wedges = [S.stud((0, y * 0.142, z), 0.03, "Metal#6A6664", 0 if y < 0 else 180) for y in (-1, 1) for z in (1.04, 1.22)]
     return [K.haft("Haft", -1.7, 1.42, curve((-1.7, 0.125), (-1.45, 0.1), (0.3, 0.092), (1.42, 0.1)), squash=0.8, stations=(-1.7, -1.45, 0.3, 1.42), wraps=((-1.5, -0.8),)),
-            K.langets(0.55, 0.95, 0.08, rivets=2), spike, chisel, eye, wedges]
+            K.langets(0.55, 0.95, 0.072, rivets=2), spike, chisel, eye, wedges]
 
 
 def hammer():

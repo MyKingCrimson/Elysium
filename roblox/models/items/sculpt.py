@@ -17,19 +17,22 @@ from typing import Callable
 
 import bpy
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 import forge
 
 CAGE = 0.03  # studs the bake rays start outside the light mesh
 REACH = 0.09  # studs they travel inward
-SAMPLES = 10
+SAMPLES = 4
+SUPER = 2  # maps are baked this much larger and shrunk, which smooths engraved and painted edges
+CREASES = 0.42  # softer than forge's: deep recesses (mace flanges) must stay metal, not holes
 RELIEF = 0.4  # hammer dents and grain stay in the background
 EDGE_WEAR, ROUNDING, GRIME = 0.014, 0.008, 0.16  # finer than forge's: here small forms are real geometry
 SMOOTH_LO, SMOOTH_HI = 50, 32  # degrees between faces that still shade as one surface
 BACK = 0.65  # texel density of a shield's back against its painted face
 LONGEST = 2.0  # studs: longer strips are cut so the map packs tightly
 MARGIN = 0.008
+FITTING = "Steel#9A958E~r0.95~h0.15"  # dark clean iron for guards, caps and rivets: the Iron swatch carries rust
 
 Region = Callable[[np.ndarray, np.ndarray], np.ndarray]
 
@@ -251,12 +254,33 @@ def _tag(obj, layer: str, weight: float = 1.0):
     return obj
 
 
+def lathe(name: str, family: str, profile, segments: int = 16, squash: float = 1.0):
+    """forge.lathe for profiles that turn back on themselves (rolled rims): every
+    ring keeps one frame, where a sweep would mirror it and fold the surface."""
+    import bmesh
+    from mathutils import Vector
+    bm = bmesh.new()
+    turns = [2 * math.pi * (i + 0.5) / segments for i in range(segments)]
+    rings = [[bm.verts.new(Vector((0, 0, z)))] if r == 0 else [bm.verts.new(Vector((r * math.cos(a), r * math.sin(a) * squash, z))) for a in turns] for r, z in profile]
+    for a, b in zip(rings, rings[1:]):
+        for i in range(segments):
+            j = (i + 1) % segments
+            face = [a[i % len(a)], a[j % len(a)], b[j % len(b)], b[i % len(b)]]
+            face = [v for k, v in enumerate(face) if v not in face[:k]]
+            if len(face) > 2:
+                bm.faces.new(face)
+    for ring in (rings[0], rings[-1]):
+        if len(ring) > 2:
+            bm.faces.new(ring)
+    return forge._object(name, bm, family)
+
+
 def turned(name: str, family: str, profile, segs: int = 10, squash: float = 1.0, at=(0, 0, 0), rot=(0, 0, 0),
            fine_family: str | None = None, fine_profile=None, weight: float = 1.0) -> list:
     """A lathe-turned part (pommel, collar, boss), round in the fine mesh."""
     grow = 1 / math.cos(math.pi / segs) ** 0.5  # the polygon straddles the true circle
-    lo = forge.lathe(name, family, [(r * grow, z) for r, z in profile], segs, squash)
-    hi = forge.lathe(name + "Hi", fine_family or family, fine_profile or profile, 48, squash)
+    lo = lathe(name, family, [(r * grow, z) for r, z in profile], segs, squash)
+    hi = lathe(name + "Hi", fine_family or family, fine_profile or profile, 48, squash)
     return [forge.place(_tag(o, layer, weight), at, rot) for o, layer in ((lo, "lo"), (hi, "hi"))]
 
 
@@ -271,11 +295,15 @@ def _spline(points: np.ndarray, per: int) -> np.ndarray:
 
 
 def bar(name: str, family: str, path, sizes, side=(0, 1, 0), segs: int = 4, square: float = 4.0, twist: float = 0.0,
-        fine_family: str | None = None, weight: float = 1.0) -> list:
+        fine_family: str | None = None, weight: float = 1.0, smooth: int = 1) -> list:
     """A forged bar along a path (guard, knuckle bow, hook); sizes[i] = half
     width across `side` and half width the other way at point i. twist = turns
-    of rope twist, shown on the fine mesh only."""
+    of rope twist, shown on the fine mesh only. smooth = light steps per path
+    point, for bends that show in the outline."""
     pts, sz = np.array(path, float), np.array(sizes, float)
+    if smooth > 1:
+        rounded = _spline(np.hstack([pts, sz]), smooth)
+        pts, sz = rounded[:, :3], np.maximum(rounded[:, 3:], 1e-3)
     if segs == 4:
         ring = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
     else:
@@ -318,10 +346,10 @@ def solid(obj, weight: float = 1.0) -> list:
     return [_tag(obj, "lo", weight), _tag(copy, "hi")]
 
 
-def stud(at, radius: float, family: str = "Iron", facing: float = 0.0):
+def stud(at, radius: float, family: str = FITTING, facing: float = 0.0):
     """A domed rivet on a +-Y face (facing 0 = -Y, 180 = +Y, 90 = +X, -90 = -X)."""
     profile = [(0, 0.55 * radius), (radius * 0.5, 0.45 * radius), (radius * 0.85, 0.22 * radius), (radius, 0), (radius, -0.3 * radius), (0, -0.3 * radius)]
-    return detail(forge.place(forge.lathe("Stud", family, profile, 14), at=at, rot=(90, 0, facing)))
+    return detail(forge.place(lathe("Stud", family, profile, 14), at=at, rot=(90, 0, facing)))
 
 
 class Mask:
@@ -360,6 +388,18 @@ class Mask:
         i = np.clip(((1 - v) * self.h).astype(int), 0, self.h - 1)
         j = np.clip((u * self.w).astype(int), 0, self.w - 1)
         return self._grid[i, j].astype(int)
+
+    def soft(self, u, v, blur: float = 1.5):
+        """0..1 depth of the drawing, its sides sloped over `blur` pixels, so cuts have smooth walls."""
+        if not hasattr(self, "_soft"):
+            field = self.image.point(lambda p: 255 if p else 0).filter(ImageFilter.GaussianBlur(blur))
+            self._soft = np.asarray(field, np.float32) / 255
+        x = np.clip(np.asarray(u) * self.w - 0.5, 0, self.w - 1.001)
+        y = np.clip((1 - np.asarray(v)) * self.h - 0.5, 0, self.h - 1.001)
+        i, j = y.astype(int), x.astype(int)
+        fy, fx = y - i, x - j
+        g = self._soft
+        return (g[i, j] * (1 - fx) + g[i, j + 1] * fx) * (1 - fy) + (g[i + 1, j] * (1 - fx) + g[i + 1, j + 1] * fx) * fy
 
 
 # --------------------------------------------------------------------------
@@ -418,8 +458,8 @@ def _unwrap(obj) -> None:
 
 def finish(name: str, parts: list):
     """Joins the light parts into the item and the fine parts into its hidden source."""
-    before = forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF
-    forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF = EDGE_WEAR, ROUNDING, GRIME, RELIEF
+    before = forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF, forge.CREASE_DARKEN
+    forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF, forge.CREASE_DARKEN = EDGE_WEAR, ROUNDING, GRIME, RELIEF, CREASES
     parts = _flat(parts)
     for obj in parts:
         if "layer" not in obj:
@@ -430,7 +470,7 @@ def finish(name: str, parts: list):
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         _unwrap(obj)
     item, source = _join(lo, name, SMOOTH_LO), _join(hi, name + "Source", SMOOTH_HI)
-    forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF = before  # a pack may hold plain forge items too
+    forge.EDGE_WEAR_RADIUS, forge.BEVEL_RADIUS, forge.GRIME, forge.RELIEF, forge.CREASE_DARKEN = before  # a pack may hold plain forge items too
     for family in {f for obj in (item, source) for f in (m.name for m in obj.data.materials)}:
         bpy.data.materials[family].name = family + "+fine"  # so forge.py never reuses these finer shaders
     _select([item])
@@ -453,14 +493,14 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
     scene.cycles.samples = SAMPLES
     settings.use_selected_to_active, settings.use_cage = True, True
     settings.cage_extrusion, settings.max_ray_distance = CAGE, REACH
-    settings.margin = 8
+    settings.margin = 8 * SUPER
     bpy.ops.object.select_all(action="DESELECT")
     source.select_set(True)
     item.select_set(True)
     bpy.context.view_layer.objects.active = item
     paths = {}
     for channel in ("Color", "Roughness", "Metalness", "Normal"):
-        image = bpy.data.images.new(f"{item.name}_{channel}", size, size, alpha=False)
+        image = bpy.data.images.new(f"{item.name}_{channel}", size * SUPER, size * SUPER, alpha=False)
         image.colorspace_settings.name = "sRGB" if channel == "Color" else "Non-Color"
         for slot in item.material_slots:
             nt = slot.material.node_tree
@@ -479,6 +519,9 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
         path = out / f"{item.name}_{channel}.png"
         image.filepath_raw, image.file_format = str(path), "PNG"
         image.save()
+        with Image.open(path) as large:
+            small = large.convert("RGB").resize((size, size), Image.BOX)
+        small.save(path)
         paths[channel] = path
     settings.use_selected_to_active, settings.use_cage = False, False
     settings.cage_extrusion, settings.max_ray_distance = 0, 0

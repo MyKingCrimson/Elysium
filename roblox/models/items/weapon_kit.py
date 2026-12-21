@@ -12,15 +12,17 @@ import math
 
 import numpy as np
 
+import metalwork as M
 import sculpt as S
 
 SLACK = 0.012  # studs the light outline may cut inside the true curve
 
 # Blade steel is pale and tinted in game by its metal, so its values are set here once.
-BODY, EDGE = "Metal#E8E8E8~r0.75~h0.15", "Metal#FFFFFF~r0.35~w0~h0"
-SUNK, INK = "Metal#8A8785~h0.1", "Metal#34302C~r1.3~w0~h0"
-TEMPER = "Metal#EEEEEE~r0.55~w0~h0"  # the clouded band of a hardened edge
-STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER]
+BODY, EDGE = "Metal#A6A6A6~r0.8~h0.12", "Metal#FFFFFF~r0.6~w0~h0"
+SUNK, INK = "Metal#94918E~r0.95~h0.1", "Metal#5A5550~r1.2~w0~h0"
+TEMPER = "Metal#C6C6C6~r0.55~w0~h0"  # the clouded band of a hardened edge
+STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER, M.RIPPLE]
+IRON = S.FITTING
 LEATHER, STRAP, CORD = "Leather#B49A86", "Leather#7A5F50", "Cloth#6B5B48"
 WIRE, BRASS, GILT = "Brass#C9B48A~r0.7~h0.2", "Brass~r0.8~h0.3", "Gold~r0.8~h0.3"
 OAK, ASH = "Timber#B8A088~g~s1.5", "Timber#E8D0AE~g~s1.5"
@@ -47,7 +49,7 @@ def line(*points):
     return lambda x: np.interp(x, at, values)
 
 
-def _follow(stations, *outlines) -> list[float]:
+def _follow(stations, length, *outlines) -> list[float]:
     """Adds stations until the light mesh keeps within SLACK of every outline."""
     out = sorted(stations)
     i = 0
@@ -55,7 +57,7 @@ def _follow(stations, *outlines) -> list[float]:
         a, b = out[i], out[i + 1]
         us = np.linspace(a, b, 9)
         off = max(np.max(np.abs(f(us) - np.interp(us, (a, b), (f(np.array(a)), f(np.array(b)))))) for f in outlines)
-        if off > SLACK and b - a > 0.03:
+        if off > SLACK and (b - a) * length > 0.05:
             out.insert(i + 1, (a + b) / 2)
         else:
             i += 1
@@ -64,16 +66,17 @@ def _follow(stations, *outlines) -> list[float]:
 
 def blade(name: str, z0: float, length: float, right, left=None, centre=None, thick: float = 0.045, kind: str = "hollow",
           fuller: tuple | None = None, stations=(0, 0.3, 0.6, 0.8, 0.92, 1), mask: S.Mask | None = None, temper: float = 0.0,
-          family: str = "Metal", families=None, edge: float = 0.028, both_edges: bool = True, taper: float = 0.4,
-          weight: float = 1.25, extra=None, across: int = 56) -> list:
+          family: str = "Metal", families=None, edge: float = 0.042, both_edges: bool = True, taper: float = 0.4,
+          weight: float = 1.25, extra=None, across: int = 72, ridge: float = 0.0) -> list:
     """right(u), left(u): half widths from guard (0) to point (1). kind "hollow"
     = a ridge down the middle, "flat" = a flat body with ground edges, "single"
-    = a thick back on -X. fuller = (from u, to u, half width, x offset[, count, gap]).
+    = a thick back on -X, "cleaver" = the same with a wide flat. fuller = (from u, to u, half width, x offset[, count, gap]).
+    ridge > 0 raises a crisp line that wide down the middle.
     temper > 0 draws a cloudy hardened band that far in from the edge."""
     left = left or right
     centre = centre or (lambda u: 0 * u)
-    stations = _follow(stations, lambda u: centre(u) + right(u), lambda u: centre(u) - left(u))
-    ts = {"hollow": (0, 0.5, 1), "flat": (0, 0.27, 0.73, 1), "single": (0, 0.42, 1)}[kind]
+    stations = _follow(stations, length, lambda u: centre(u) + right(u), lambda u: centre(u) - left(u))
+    ts = {"hollow": (0, 0.5, 1), "flat": (0, 0.27, 0.73, 1), "single": (0, 0.42, 1), "cleaver": (0, 0.42, 1)}[kind]
 
     def point(u, t):
         return centre(u) - left(u) + (left(u) + right(u)) * t, z0 + length * u
@@ -84,11 +87,11 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
             return full * np.interp(t, (0, 0.5, 1), (0, 1, 0))
         if kind == "flat":
             return full * np.interp(t, ts, (0, 1, 1, 0))
-        return full * np.interp(t, ts, (0.75, 1, 0))
+        return full * np.interp(t, ts, (1 if kind == "cleaver" else 0.75, 1, 0))
 
     def measures(u, t):
         wide = left(u) + right(u)
-        near = np.minimum(t, 1 - t) * wide if both_edges and kind != "single" else (1 - t) * wide
+        near = np.minimum(t, 1 - t) * wide if both_edges and kind not in ("single", "cleaver") else (1 - t) * wide
         return wide, near, (t - 0.5) * wide - (0 if kind != "single" else 0)
 
     def groove(u, x):
@@ -96,18 +99,25 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
             return 0 * u
         u0, u1, half, off, *more = fuller
         count, gap = more if more else (1, 0)
-        run = np.clip(np.minimum((u - u0) / 0.02 + 0.001, (u1 - u) / 0.05), 0, 1)
-        reach = sum(np.clip(1 - ((x - off - gap * (k - (count - 1) / 2)) / (half * (0.35 + 0.65 * run))) ** 2, 0, 1) for k in range(count))
-        return reach ** 0.5 * (run > 0)
+        run = np.clip(np.minimum((u - u0) / 0.02 + 0.001, (u1 - u) / (0.4 * (u1 - max(u0, 0)))), 0, 1)  # runs out in a long point
+        reach = sum(np.clip(1 - ((x - off - gap * (k - (count - 1) / 2)) / (half * (0.12 + 0.88 * run))) ** 2, 0, 1) for k in range(count))
+        return reach ** 0.5 * run ** 0.5
 
     def fine(u, t):
         wide, near, x = measures(u, t)
         full = body(u, t)
+        if kind == "cleaver":  # flat to the back: the ground face keeps its width past any notch
+            full = body(u, 0 * t) * np.clip((1 - t) * wide / 0.3, 0, 1)
         hollow = 0.16 * thick * np.sin(np.clip(near / np.maximum(wide / 2, 1e-4), 0, 1) * math.pi) if kind == "hollow" else 0
         ground = np.where(near < edge, full * (0.75 + 0.25 * near / edge), full)
-        cut = 0.45 * thick * groove(u, x)
+        cut = 0.3 * thick * groove(u, x)
         if mask is not None:
-            cut = cut + 0.012 * (mask.at(t, u) > 0)
+            cut = cut + 0.01 * mask.soft(t, u)
+        if ridge:
+            cut = cut - 0.22 * thick * np.clip(1.4 - np.abs(x) / ridge, 0, 1) * (u < 0.96)
+        if M.current():
+            half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
+            cut = cut - M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, full, thick)[0]
         return np.maximum(ground - hollow - cut, 0) + (extra(u, t) if extra else 0)
 
     def region(u, t):
@@ -117,13 +127,21 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
             wave = 0.018 * np.sin(u * length * 9) + 0.014 * np.sin(u * length * 23 + 1) + 0.02 * (S.noise(u * length, 0 * u, 14) - 0.5)
             out[near < temper + wave] = 4
         out[near < edge] = 1
+        if ridge:
+            out[np.abs(x) < ridge * 0.8] = 1
         out[groove(u, x) > 0.35] = 2
         if mask is not None:
             drawn = mask.at(t, u)
             out = np.where(drawn > 0, drawn, out)
+        if M.current():
+            half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
+            extra_region = M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, body(u, t), thick)[1]
+            out = np.where(extra_region > 0, extra_region, out)
         return out
 
-    return S.slab(name, family, point, body, stations, ts, fine, families or STEEL_FAMILIES, region, fine=(max(200, int(length * 130)), across), weight=weight)
+    parts = S.slab(name, family, point, body, stations, ts, fine, families or STEEL_FAMILIES, region, fine=(max(200, int(length * 130)), across), weight=weight)
+    parts[1]["worked"] = True
+    return parts
 
 
 # --------------------------------------------------------------------------
@@ -232,7 +250,7 @@ def collar(name: str, z0: float, z1: float, r0: float, r1: float, family: str = 
     return S.turned(name, family, plain, segs, squash, fine_family=fine_family or (BODY if family == "Metal" else None), fine_profile=rich)
 
 
-def knob(name: str, z: float, size: float, shape: str, family: str = "Iron", segs: int = 10, squash: float = 1.0) -> list:
+def knob(name: str, z: float, size: float, shape: str, family: str = IRON, segs: int = 10, squash: float = 1.0) -> list:
     """A pommel or finial. shape: wheel, scent (scent-stopper), pear, ball, fish (fish tail), acorn."""
     r = size
     if shape == "wheel":
@@ -250,12 +268,12 @@ def knob(name: str, z: float, size: float, shape: str, family: str = "Iron", seg
     return S.turned(name, family, coarse, segs, squash)
 
 
-def langets(z0: float, z1: float, y: float, family: str = "Iron", rivets: int = 3) -> list:
+def langets(z0: float, z1: float, y: float, family: str = IRON, rivets: int = 3) -> list:
     """Two iron straps down the shaft from the head, riveted through."""
     out = []
     for way in (-1, 1):
         out.append(S.detail(S.forge.sweep("Langet", family, [(-0.035, -0.012), (0.035, -0.012), (0.035, 0.012), (-0.035, 0.012)],
                                           [(0, way * y, z0), (0, way * y, z1)], side=(1, 0, 0))))
         for i in range(rivets):
-            out.append(S.stud((0, way * (y + 0.01), z0 + (z1 - z0) * (i + 0.5) / rivets), 0.02, "Iron", 0 if way < 0 else 180))
+            out.append(S.stud((0, way * (y + 0.01), z0 + (z1 - z0) * (i + 0.5) / rivets), 0.02, IRON, 0 if way < 0 else 180))
     return out
