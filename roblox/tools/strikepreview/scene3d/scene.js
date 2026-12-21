@@ -50,7 +50,7 @@ const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t,plain,storm;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
-  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);gl_FragColor=vec4(c*al,1.);}`});
+  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);gl_FragColor=vec4(c*al*mix(1.,.45,storm),1.);}`});
 const bodyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,uniforms:{t:{value:0}},
  vertexShader:`attribute vec2 q;attribute float s;varying vec2 v;varying float sx;void main(){v=q;sx=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t;varying vec2 v;varying float sx;void main(){float L=v.x,a=v.y;if(L>=1.)discard;
@@ -151,7 +151,7 @@ function step(t){
 function build(t){
  // cut ribbon
  const live=hist.filter(h=>t-h.t<CUTLIFE&&h.t>=TW-.01&&h.t<=TS+.03);const pos=[],q=[],id=[];
- live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;const a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:.72);pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
+ live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;let a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:STORM?.86:.72);if(STORM)a=h.tip.clone().lerp(a,Math.min(1,i/5)); /* storm: thin, tapered start; the bolt is the cut */pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
  cutGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cutGeo.setAttribute('q',new T.Float32BufferAttribute(q,2));cutGeo.setIndex(id);
 {const BL=.12;const live=hist.filter(h=>t-h.t<BL&&h.t>=TW-.005&&h.t<=TS+.015);const pos=[],q=[],sx=[],id=[];let acc2=0,prv=null;
   live.forEach((h,i)=>{const age=(t-h.t)/BL;const rise=0;const a=h.hand.clone().lerp(h.tip,.58),b=h.hand.clone().lerp(h.tip,1.04);a.y+=rise*.6;b.y+=rise;
