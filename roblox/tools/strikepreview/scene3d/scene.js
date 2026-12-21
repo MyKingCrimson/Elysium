@@ -45,12 +45,12 @@ const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`;
 // ---- the cut: a Beam-like ribbon over the last samples, near-white, gone in ~0.1 s (plain keeps it longer and wider)
-const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';const SEA=MODE=='sea';
-const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0},sea:{value:MODE=='sea'?1:0}},
+const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';const SEA=MODE=='sea';const HOLY=MODE=='holy';const FLOW=MODE=='flow';
+const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0},sea:{value:MODE=='sea'?1:0},holy:{value:MODE=='holy'?1:0}},
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:NOISE+`uniform float t,plain,storm,sea;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
+ fragmentShader:NOISE+`uniform float t,plain,storm,sea,holy;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
-  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);c=mix(c,mix(vec3(.55,.85,.9),vec3(.95,1.,1.),smoothstep(.4,.95,a)),sea);gl_FragColor=vec4(c*al*mix(1.,.45,storm)*mix(1.,.22,sea),1.);}`});
+  float al=edge*pow(life,mix(1.6,1.1,plain))*streak*mix(1.,1.15,plain);vec3 c=mix(mix(vec3(1.,.55,.2),vec3(1.,.95,.85),smoothstep(.4,.95,a)),vec3(1.),plain);c=mix(c,mix(vec3(.72,.66,1.),vec3(.97,.96,1.),smoothstep(.4,.95,a)),storm);c=mix(c,mix(vec3(.55,.85,.9),vec3(.95,1.,1.),smoothstep(.4,.95,a)),sea);gl_FragColor=vec4(c*al*mix(1.,.45,storm)*mix(1.,.22,sea)*(1.-holy),1.);}`});
 const bodyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,uniforms:{t:{value:0}},
  vertexShader:`attribute vec2 q;attribute float s;varying vec2 v;varying float sx;void main(){v=q;sx=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t;varying vec2 v;varying float sx;void main(){float L=v.x,a=v.y;if(L>=1.)discard;
@@ -224,6 +224,73 @@ function seaBuild(){if(!SEA)return;
   for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const p=c.clone().addScaledVector(A,sy).addScaledVector(B,sx);pos.push(p.x,p.y,p.z);uv.push((sx+1)/2,(sy+1)/2)}
   for(let j=0;j<4;j++)pr.push(kind,o.sd,fade,o.nf==null?0:o.nf);id.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
  seaGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));seaGeo.setAttribute('uv0',new T.Float32BufferAttribute(uv,2));seaGeo.setAttribute('pr',new T.Float32BufferAttribute(pr,4));seaGeo.setIndex(id)}
+// ---- holy: the cut is drawn, then HANGS dead still and slowly brightens (no flash), then opens into 5-7 broad soft shafts
+// that fade upward with a few slow gold motes. Three nested soft layers: white core, pale gold, wide faint gold (Mend cast gold #FFD275).
+const HG='vec3(1.,.824,.459)';
+const holyMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{k:{value:0}},
+ vertexShader:`attribute vec2 hv;varying vec2 vh;void main(){vh=hv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float k;varying vec2 vh;void main(){float x=vh.x,e=vh.y; // x across -1..1, e = end taper 0..1
+  vec3 g=${HG};float core=exp(-x*x*70.),mid=exp(-x*x*10.),wide=exp(-x*x*2.6);
+  vec3 c=vec3(1.)*core*.75+mix(g,vec3(1.),.45)*mid*.6+g*wide*.42;gl_FragColor=vec4(c*k*e,1.);}`});
+const holyGeo=new T.BufferGeometry();const holyM=new T.Mesh(holyGeo,holyMat);holyM.frustumCulled=false;holyM.renderOrder=4;if(HOLY)sc.add(holyM);
+const shaftMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+ vertexShader:`attribute vec4 sv;varying vec4 vs;void main(){vs=sv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec4 vs;void main(){float x=vs.x,y=vs.y,g=vs.z,a=vs.w; // x across -1..1, y 0 bottom..1 top, g age 0..1, a strength
+  vec3 gc=${HG};float prof=(exp(-x*x*4.5)*.75+exp(-x*x*16.)*.35)*(1.-smoothstep(.65,1.,abs(x)));
+  float front=g*1.05-.25;float vert=smoothstep(front-.2,front+.3,y)*(1.-smoothstep(.5,.98,y))*smoothstep(0.,.12,y); // the bottom lets go first: the light leaves upward
+  float life=smoothstep(0.,.18,g)*(1.-smoothstep(.6,1.,g));vec3 c=mix(gc,vec3(1.),exp(-x*x*14.)*.5);gl_FragColor=vec4(c*prof*vert*life*a*1.3,1.);}`});
+const shaftGeo=new T.BufferGeometry();const shaftM=new T.Mesh(shaftGeo,shaftMat);shaftM.frustumCulled=false;shaftM.renderOrder=4.5;if(HOLY)sc.add(shaftM);
+const holyLight=new T.PointLight('#ffd275',0,14,1.3);if(HOLY)sc.add(holyLight);
+const holyPts=[];const HC=TW+.075,HOLD=.15,OPEN=.4;let shafts=null;const motes=[];
+function holyRec(t,hand,tip){if(HOLY&&t>=TW&&t<=TS+.005&&Math.floor(t*240)%2==0)holyPts.push({p:hand.clone().lerp(tip,.88),t})}
+function holyBuild(t){if(!HOLY)return;const rt=t-HC;
+ // band brightness: drawn at .7, slow rise to 1 over the hold, then lets go as the shafts open
+ const k=rt<0?.7:rt<HOLD?.7+.3*smooth(0,HOLD,rt):Math.max(0,1-(rt-HOLD)/.16);holyMat.uniforms.k.value=k;
+ const pts=holyPts.filter(h=>h.t<=t).map(h=>h.p);const n=pts.length;const pos=[],hv=[],id=[];const cp=cam.position;const W=1.25;
+ if(n>2&&k>0){let pn=null;for(let i=0;i<n;i++){const p=pts[i],tg=pts[Math.min(i+1,n-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();const nv=tg.clone().cross(cp.clone().sub(p).normalize()).normalize();if(pn&&nv.dot(pn)<0)nv.negate();pn=nv.clone();
+   const e=Math.min(1,i/4)*Math.min(1,(n-1-i)/6);for(const sg of[1,-1]){pos.push(p.x+nv.x*W*sg,p.y+nv.y*W*sg,p.z+nv.z*W*sg);hv.push(sg,e)}if(i<n-1){const b=i*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}}}
+ holyGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));holyGeo.setAttribute('hv',new T.Float32BufferAttribute(hv,2));holyGeo.setIndex(id);
+ // shafts
+ if(!shafts&&rt>=HOLD&&n>6){seed=4242;shafts=[];const m=6;for(let j=0;j<m;j++){const p=pts[Math.floor((.25+.75*(j+.5)/m)*(n-1))];shafts.push({p:p.clone(),w:.5+R()*.9,hgt:3.2+R()*2.2,a:.7+R()*.3,d:R()*.05})}
+  for(let j=0;j<8;j++){const p=pts[Math.floor(R()*(n-1))].clone();motes.push({p,v:new T.Vector3((R()-.5)*.3,.6+R()*.5,(R()-.5)*.3),t0:HC+HOLD+R()*.1,s:.06+R()*.05})}}
+ const sp=[],sv=[],sid=[];
+ if(shafts)for(const sh of shafts){const g=(rt-HOLD-sh.d)/OPEN;if(g<0||g>1)continue;const side=new T.Vector3(0,1,0).cross(cp.clone().sub(sh.p).setY(0).normalize()).normalize();const H=sh.hgt*(.6+.4*smooth(0,.6,g));const k0=sp.length/3;
+  for(const [sx,sy] of [[-1,0],[1,0],[1,1],[-1,1]]){const q=sh.p.clone().addScaledVector(side,sx*sh.w).add(new T.Vector3(0,sy*H-.3,0));sp.push(q.x,q.y,q.z);sv.push(sx,sy,g,sh.a)}sid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ for(const m of motes){const a=t-m.t0;if(a<0||a>.55)continue;const q=m.p.clone().addScaledVector(m.v,a);const side=new T.Vector3(0,1,0).cross(cp.clone().sub(q).setY(0).normalize()).normalize();const k0=sp.length/3;const s=m.s;
+  for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const r=q.clone().addScaledVector(side,sx*s).add(new T.Vector3(0,sy*s,0));sp.push(r.x,r.y,r.z);sv.push(sx*1.6,.5,Math.min(.55,a/.55*.6+.2),1.2)}sid.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ shaftGeo.setAttribute('position',new T.Float32BufferAttribute(sp,3));shaftGeo.setAttribute('sv',new T.Float32BufferAttribute(sv,4));shaftGeo.setIndex(sid);
+ // warm light on faces: slow rise through the hold, gentle fade as the shafts rise (never a flash)
+ const L=rt<0?.3:rt<HOLD?.3+.7*smooth(0,HOLD,rt):Math.max(0,1-(rt-HOLD)/OPEN);if(n>2){const c=new T.Vector3();pts.forEach(p=>c.add(p));c.divideScalar(n);holyLight.position.copy(c)}holyLight.intensity=12*L}
+// ---- flow test (sea, movement only): a heavy water ribbon on a leash. Nodes are born at the tip 0.05 s behind it with ~40% of tip speed,
+// keep moving along the sweep after the sword stops (overshoot), are joined by soft springs (stretch thin / bunch thick), fall under gravity
+// from +0.12 s (thin parts fall faster), pour along the ground; a swell runs tail->head; the tail empties first.
+// Roblox: Beams between ~8 moving attachments with scrolling textures, springs on the client for nearby strikes only.
+const fnodes=[];const FC=TW+.075;let fArc=0;
+const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+ vertexShader:`attribute vec2 fv;varying vec2 vf;void main(){vf=fv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 vf;void main(){float u=vf.x;vec3 c=mix(vec3(.62),vec3(.30),smoothstep(.3,.85,u));c=gl_FrontFacing?c:c*.85;float al=.85*smoothstep(0.,.12,u)*(1.-smoothstep(.9,1.,u));gl_FragColor=vec4(c*al,al);}`});
+const flowGeo=new T.BufferGeometry();const flowM=new T.Mesh(flowGeo,flowMat);flowM.frustumCulled=false;flowM.renderOrder=2.4;if(FLOW)sc.add(flowM);
+function tipAt(t){let best=hist[0];for(const h of hist)if(Math.abs(h.t-t)<Math.abs(best.t-t))best=h;return best}
+function flowEmit(t,hand,tip,pt){if(!FLOW||!pt||t<TW||t>TS+.05)return;fArc+=tip.distanceTo(pt);if(fArc<1.5||t-.05<TW+.01)return;
+ const h0=tipAt(t-.05),h1=tipAt(t-.05-DT*4);const p=h0.hand.clone().lerp(h0.tip,.92);const p1=h1.hand.clone().lerp(h1.tip,.92);const dt=Math.max(1e-4,h0.t-h1.t);const v=p.clone().sub(p1).divideScalar(dt).multiplyScalar(.38+.07*R());
+ const rad=h0.tip.clone().sub(h0.hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize();
+ const last=fnodes[fnodes.length-1];fnodes.push({p,v,U,bt:t,s:fArc,rest:last?Math.max(.05,last.p.distanceTo(p)):.2})}
+function flowStep(t){if(!FLOW)return;const N=fnodes.length;if(!N)return;const k=60,c=4;const f=fnodes.map(()=>new T.Vector3());
+ for(let i=0;i<N-1;i++){const a=fnodes[i],b=fnodes[i+1];const d=b.p.clone().sub(a.p);const L=d.length()||1e-4;d.divideScalar(L);const rv=b.v.clone().sub(a.v).dot(d);if(L>b.rest*1.15)b.rest=L/1.15; /* water stretches and stays stretched: no elastic recoil */const F=d.multiplyScalar(k*(L-b.rest)+c*rv);f[i].add(F);f[i+1].sub(F)}
+ for(let i=0;i<N;i++){const o=fnodes[i];if(o.dead)continue;const L0=i>0?fnodes[i].p.distanceTo(fnodes[i-1].p)/fnodes[i].rest:1;const thin=Math.min(3,Math.max(1,L0));
+  const g=t>FC+.12?35*(.7+.3*thin):0;o.v.addScaledVector(f[i],DT);o.v.y-=g*DT;o.v.x*=1-8*DT;o.v.z*=1-8*DT;o.v.y*=1-(o.v.y>0?8:1.5)*DT;o.p.addScaledVector(o.v,DT);
+  if(o.p.y<.08){o.p.y=.08;if(o.v.y<0)o.v.y*=-.05;o.v.x*=1-2.5*DT;o.v.z*=1-2.5*DT;o.ground=1}}}
+function cr(a,b,c,d,t){const t2=t*t,t3=t2*t;return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(t)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d).multiplyScalar(t2)).add(d.clone().sub(a).add(b.clone().multiplyScalar(3)).sub(c.clone().multiplyScalar(3)).multiplyScalar(t3)).multiplyScalar(.5)}
+function flowBuild(t){if(!FLOW)return;const N=fnodes.length;const pos=[],fv=[],id=[];
+ if(N>3){const s0=fnodes[0].s,s1=fnodes[N-1].s;const wpos=s0+13*(t-TW),wpos2=wpos-3.2;
+  const W=fnodes.map((o,i)=>{const L=((i>0?o.p.distanceTo(fnodes[i-1].p):0)+(i<N-1?fnodes[i+1].p.distanceTo(o.p):0))/((i>0?o.rest:0)+(i<N-1?fnodes[i+1].rest:0)||1);
+   const bunch=Math.min(1.8,Math.max(.3,1/Math.max(.2,L)));const sw=1+.45*Math.exp(-Math.pow((o.s-wpos)/.9,2))+.3*Math.exp(-Math.pow((o.s-wpos2)/.9,2));
+   const D=FC+.14+.45*Math.pow(i/(N-1),.8);const tail=1-smooth(D-.1,D,t);const grow=Math.min(1,(t-o.bt)/.06);return 2.1*Math.max(.45,bunch)*sw*tail*grow});
+  const S=3;let row=0;
+  for(let i=0;i<N-1;i++)for(let j=0;j<S;j++){if(i==N-2&&j>0&&false)break;const u=j/S;const P=[fnodes[Math.max(0,i-1)],fnodes[i],fnodes[i+1],fnodes[Math.min(N-1,i+2)]];
+   const p=cr(P[0].p,P[1].p,P[2].p,P[3].p,u);const w=W[i]*(1-u)+W[i+1]*u;const Uv=P[1].U.clone().lerp(P[2].U,u).normalize();if(P[1].ground)Uv.lerp(new T.Vector3(0,1,0),.4).normalize();
+   const a=p.clone().addScaledVector(Uv,-w*.2),b=p.clone().addScaledVector(Uv,w*.8);a.y=Math.max(.03,a.y);pos.push(a.x,a.y,a.z,b.x,b.y,b.z);fv.push(0,0,1,0);if(row){const k0=(row-1)*2;id.push(k0,k0+1,k0+2,k0+1,k0+3,k0+2)}row++}}
+ flowGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));flowGeo.setAttribute('fv',new T.Float32BufferAttribute(fv,2));flowGeo.setIndex(id)}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
@@ -241,10 +308,11 @@ function step(t){
   if(!caught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){caught=1;
      for(let j=0;j<7;j++){const q=new T.Vector3(foe.position.x-.55,p.y+(R()-.5)*1.4,p.z+(R()-.5)*1.2);emit('flame',q,new T.Vector3(-.3,1.6+R(),(R()-.5)*.4),.35+R()*.15,1.0+R()*.4,1.35)}break}}}
   while(accE>=1){accE-=1;const s=.55+R()*.45;const p=hand.clone().lerp(tip,s);const bv=vel.clone().multiplyScalar(.2);bv.y+=1.5+R()*2;emit('ember',p,bv,.55+R()*.2,.06+R()*.04,1)}}
+ holyRec(t,hand,tip);flowEmit(t,hand,tip,prevTipE);
  if(SEA)seaEmit(t,hand,tip,prevHand,prevTipE,vel);
  if(STORM&&t>=TW&&t<=TS+.01&&Math.floor(t*240)%3==0)arcPts.push(hand.clone().lerp(tip,.92));
  prevHand=hand.clone();prevTipE=tip.clone();
- if(SEA)seaStep();
+ if(SEA)seaStep();flowStep(t);
  for(const k in sets){const L=sets[k].list;for(const o of L){o.age+=DT;const f=o.age/o.life;
   if(k=='flame'){o.v.y+=(6+10*f)*DT;o.v.x*=1-4*DT;o.v.z*=1-4*DT;o.v.y*=1-.6*DT;if(f>.72&&!o.sm&&nSm<3&&o.size>.45&&R()<.3){o.sm=1;nSm++;emit('smoke',o.p.clone().add(new T.Vector3(0,o.size*.9,0)),new T.Vector3(0,1.4,0),.6,o.size*.9,2.2)}}
   if(k=='ember'){o.v.y+=1.0*DT;o.v.x+=(R()-.5)*6*DT;o.v.z+=(R()-.5)*6*DT;o.v.multiplyScalar(1-1.8*DT)}
@@ -273,5 +341,5 @@ function build(t){
 }
 if(Q.get('view')=='behind'){cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0)}
 window.END=1.6;
-window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();r.render(sc,cam)};
-window.ready=true;window.stats=()=>({nFl,nSm,nW:water.length,kinds:['card','crown','patch','drop'].map(nK)});
+window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);r.render(sc,cam)};
+window.ready=true;window.stats=()=>({nFl,nSm,nodes:fnodes.length});
