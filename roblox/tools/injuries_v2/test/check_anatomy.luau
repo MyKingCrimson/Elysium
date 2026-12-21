@@ -4,6 +4,7 @@
 --   python3 roblox/tools/injuries_v2/test/run_check.py   (splices SpellData in where --@DATA stands; the CLI has no file reading)
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end, new = function(r, g, b) return { r, g, b } end }
 Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
+Vector3 = { new = function(x, y, z) return { x, y, z } end }
 local data = (function()
 --@DATA
 end)()

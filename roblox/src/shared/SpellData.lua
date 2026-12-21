@@ -707,18 +707,18 @@ return {
 			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
-				Wedge1 = { 0, 0 }, Wedge2 = { 1, 0 }, Wedge3 = { 2, 0 }, Wedge4 = { 3, 0 }, Wedge5 = { 0, 1 }, Wedge6 = { 1, 1 },
-				Hook1 = { 2, 1 }, Hook2 = { 3, 1 }, Ring1 = { 0, 2 }, Crack1 = { 1, 2 }, Burst1 = { 2, 2 }, Flash1 = { 3, 3 },
+				SignAN = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignDI = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
+				Ring = { 0, 2 }, Star = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Flash = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
-			Radius = 0.95, -- studs
-			Offset = Vector3.new(1.9, 0.9, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
+			Radius = 1.2, -- studs
+			Offset = Vector3.new(2.2, 1, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
-			ReleaseInk = 0.4, -- shares toward another Theme colour: release and arrival toward Ink, dry clay toward Fog, cracks toward Bg
-			ClayFog = 0.6,
+			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
+			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
 			CrackSize = 1, -- shares of the sigil's width
-			BurstSize = 0.95,
+			BurstSize = 0.75,
 			FlashSize = 1.1,
 			Time = { -- seconds; Draw from the start of the cast, Lost past its end, the others from the release or the break
 				Draw = 0.27,
@@ -731,22 +731,29 @@ return {
 				Fall = 0.28,
 				Land = 0.3, -- strands reach the wound; SpellFX closes the marks on this beat
 			},
-			Strands = { Count = { [0] = 0, 3, 5, 5 }, Width = 0.09, Tail = 0.15, Stagger = 0.02, Lift = 0.18, MostLift = 2.5, HeadInk = 0.22 },
-			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5, Tint = 0.15 }, -- ring card studs; Tint = seconds the wound mark is verdigris
-			Flakes = { Count = { [0] = 0, 8, 14, 20 }, Size = 0.17, Gravity = 6, Hold = 0.5, Gone = 0.9 },
-			Layouts = { -- at = share of the radius from the centre, turn = degrees, size = share of the radius, min = lowest quality level; stamped in this order
-				Mend = {
-					{ cell = "Ring1", at = { 0, 0 }, size = 2.3 },
-					{ cell = "Wedge2", at = { 0.00, 0.66 }, turn = 270, size = 0.78 },
-					{ cell = "Wedge4", at = { 0.59, 0.33 }, turn = 210, size = 0.78, min = 1 },
-					{ cell = "Wedge2", at = { 0.59, -0.33 }, turn = 150, size = 0.78 },
-					{ cell = "Wedge4", at = { 0.00, -0.66 }, turn = 90, size = 0.78, min = 1 },
-					{ cell = "Wedge2", at = { -0.59, -0.33 }, turn = 30, size = 0.78 },
-					{ cell = "Wedge4", at = { -0.59, 0.33 }, turn = -30, size = 0.78, min = 1 },
-					{ cell = "Wedge1", at = { 0.02, 0.08 }, turn = -90, size = 1.15 },
-					{ cell = "Hook1", at = { -0.3, -0.05 }, size = 0.8, min = 1 },
-					{ cell = "Wedge6", at = { 0.3, 0.22 }, turn = 180, size = 0.6, min = 1 },
-				},
+			Strands = { Count = { [0] = 0, 3, 5, 5 }, Width = 0.09, Tail = 0.15, Stagger = 0.02, Lift = 0.18, MostLift = 2.5 },
+			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
+			Halo = { Size = 1.45, Strength = 0.85 },
+			Shimmer = { Turn = 0.75, Breath = 7 }, -- seconds for the light to run round the signs; the star's own pace
+			Motes = { Rate = { [0] = 0, 6, 11, 17 }, Size = 0.14 },
+			Wound = { Gain = 2.5, Hot = 0.1, Cool = 0.4 }, -- stitches: tint strength (ink is dark), and the seconds after landing between which they cool to Settle
+			Flakes = { Count = { [0] = 0, 8, 14, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
+			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
+			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
+			-- Strokes: at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
+			Layouts = {
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Strokes = { -- star, breath, life (two signs), whole, healer (two signs), hand; then the eight-pointed star
+					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
+					{ cell = "SignAN", at = { 0.000, 0.692 }, turn = 0, size = 0.42, sheen = "run", place = 0 },
+					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },
+					{ cell = "SignTI", at = { 0.692, 0.000 }, turn = -90, size = 0.42, sheen = "run", place = 0.25, min = 1 },
+					{ cell = "SignLA", at = { 0.489, -0.489 }, turn = -135, size = 0.42, sheen = "run", place = 0.375 },
+					{ cell = "SignDI", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
+					{ cell = "SignA", at = { -0.489, -0.489 }, turn = -225, size = 0.42, sheen = "run", place = 0.625 },
+					{ cell = "SignZU", at = { -0.692, 0.000 }, turn = -270, size = 0.42, sheen = "run", place = 0.75, min = 1 },
+					{ cell = "SignSHU", at = { -0.489, 0.489 }, turn = -315, size = 0.42, sheen = "run", place = 0.875, min = 1 },
+					{ cell = "Star", at = { 0, 0 }, size = 0.92, sheen = "breathe" },
+				} },
 			},
 		},
 		Heal = {

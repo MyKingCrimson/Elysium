@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws a spell's wedge-script sigil on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
 -- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
--- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), cleanup() }, landTime(), pooled().
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), cleanup() }, landTime(), woundTint(layout, since), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,12 +33,12 @@ local Sigils = {}
 ---------------------------------------------------------------------------
 -- Colours, all from the Theme
 ---------------------------------------------------------------------------
-local VERDIGRIS: Color3 = Theme.Color.Verdigris
 local FOG: Color3 = Theme.Color.Fog
-local RELEASE = VERDIGRIS:Lerp(Theme.Color.Ink, CFG.ReleaseInk) -- never the white of a sword hit
-local HEAD = VERDIGRIS:Lerp(Theme.Color.Ink, CFG.Strands.HeadInk)
-local CLAY = VERDIGRIS:Lerp(FOG, CFG.ClayFog)
 local CRACK = FOG:Lerp(Theme.Color.Bg, CFG.CrackBg)
+
+local function peakOf(lit: Color3): Color3
+	return lit:Lerp(Color3.new(1, 1, 1), CFG.PeakWhite) -- the shimmer, the release, the strand heads
+end
 
 local function span(u: number, from: number, to: number): number
 	return math.clamp((u - from) / (to - from), 0, 1)
@@ -90,7 +90,7 @@ end
 -- One billboard holds the whole sigil: every stroke is one cell of the same sheet, so it is one texture and one part.
 local MOST_STROKES = 0
 for _, layout in CFG.Layouts do
-	MOST_STROKES = math.max(MOST_STROKES, #layout)
+	MOST_STROKES = math.max(MOST_STROKES, #layout.Strokes)
 end
 local sigilPool = ObjectPool.new(function(): Instance
 	local part = hiddenPart("FxSigil")
@@ -99,12 +99,28 @@ local sigilPool = ObjectPool.new(function(): Instance
 	turn.BackgroundTransparency = 1
 	turn.Size = UDim2.fromScale(1, 1)
 	turn.Parent = billboard(part)
+	imageLabel(turn, "Halo", 0)
 	for index = 1, MOST_STROKES do
 		imageLabel(turn, "Stroke" .. index, 1)
 	end
 	imageLabel(turn, "Crack", 2)
 	imageLabel(turn, "Burst", 3)
 	imageLabel(turn, "Flash", 4)
+	-- gold motes that drift up while the sigil is held
+	local motes = Instance.new("ParticleEmitter")
+	motes.Name = "Motes"
+	motes.Shape = Enum.ParticleEmitterShape.Sphere
+	motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	motes.EmissionDirection = Enum.NormalId.Top
+	motes.SpreadAngle = Vector2.new(12, 12)
+	motes.Speed = NumberRange.new(0.6, 1)
+	motes.Lifetime = NumberRange.new(0.6, 0.9)
+	motes.Size = NumberSequence.new(CFG.Motes.Size, 0)
+	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	motes.LightEmission = 1
+	motes.LightInfluence = 0
+	motes.Rate = 0
+	motes.Parent = part
 	return part
 end, 6)
 
@@ -121,7 +137,6 @@ local strandPool = ObjectPool.new(function(): Instance
 	part.Shape = Enum.PartType.Ball
 	part.Material = Enum.Material.Neon
 	part.Size = Vector3.new(width, width, width)
-	part.Color = HEAD
 	local top = Instance.new("Attachment")
 	top.Name = "Top"
 	top.Position = Vector3.new(0, width / 2, 0)
@@ -139,7 +154,6 @@ local strandPool = ObjectPool.new(function(): Instance
 	trail.LightEmission = 0
 	trail.MinLength = 0.02
 	trail.Lifetime = CFG.Strands.Tail
-	trail.Color = ColorSequence.new(VERDIGRIS)
 	trail.Transparency = NumberSequence.new(0)
 	trail.WidthScale = NumberSequence.new(1, 0.12)
 	trail.Enabled = false
@@ -158,7 +172,6 @@ local flakePool = ObjectPool.new(function(): Instance
 	part.CastShadow = false
 	part.Locked = true
 	part.Material = Enum.Material.SmoothPlastic
-	part.Color = CLAY
 	return part
 end, 40)
 
@@ -184,6 +197,18 @@ function Sigils.landTime(): number
 	return TIME.Land
 end
 
+-- The colour a closing wound's drawing takes, `since` seconds after the strands land: the spell's own light, cooling to
+-- the layout's Settle. Second result: true once it has settled. Above 1 on purpose: the drawing is dark ink and the tint
+-- multiplies it.
+function Sigils.woundTint(layoutName: string, since: number): (Color3, boolean)
+	local rule = CFG.Wound
+	local design = CFG.Layouts[layoutName]
+	local cooled = span(since, rule.Hot, rule.Cool)
+	local base = (Theme.Color[design.Color] :: Color3):Lerp(Theme.Color[design.Settle], cooled)
+	local gain = rule.Gain
+	return Color3.new(base.R * gain, base.G * gain, base.B * gain), cooled >= 1
+end
+
 function Sigils.pooled(): number
 	return sigilPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
 end
@@ -191,6 +216,10 @@ end
 function Sigils.new(layoutName: string, options: Options): Sigil
 	local quality = options.quality
 	local radius = CFG.Radius
+	local design = CFG.Layouts[layoutName]
+	local LIT: Color3 = Theme.Color[design.Color]
+	local PEAK = peakOf(LIT)
+	local CLAY = (Theme.Color[design.Clay] :: Color3):Lerp(FOG, CFG.ClayFog)
 	local t0 = os.clock()
 	local releasedAt: number? = nil
 	local brokenAt: number? = nil -- the moment the clay starts to split (on the release, or when the cast is broken)
@@ -202,30 +231,37 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local crack = turn:FindFirstChild("Crack") :: ImageLabel
 	local burst = turn:FindFirstChild("Burst") :: ImageLabel
 	local flash = turn:FindFirstChild("Flash") :: ImageLabel
+	local halo = turn:FindFirstChild("Halo") :: ImageLabel
+	local motes = part:FindFirstChild("Motes") :: ParticleEmitter
+	part.Size = Vector3.new(radius * 1.6, radius * 1.6, radius * 1.6) -- what the motes rise from; the part itself is unseen
 	gui.Size = UDim2.fromScale(radius * 2, radius * 2) -- scale on a billboard is studs
 	gui.MaxDistance = SpellData.Fx.MaxDistance
-	showCell(crack, "Crack1", CRACK)
-	showCell(burst, "Burst1", RELEASE)
-	showCell(flash, "Flash1", RELEASE)
+	showCell(crack, "Crack", CRACK)
+	showCell(burst, "Burst", PEAK)
+	showCell(flash, "Flash", PEAK)
+	showCell(halo, "Halo", LIT)
+	halo.Size = UDim2.fromScale(CFG.Halo.Size, CFG.Halo.Size)
+	motes.Color = ColorSequence.new(PEAK, LIT)
+	motes.Rate = CFG.Motes.Rate[quality] or 0
 	crack.Size = UDim2.fromScale(CFG.CrackSize, CFG.CrackSize)
 	burst.Size = UDim2.fromScale(CFG.BurstSize, CFG.BurstSize)
-	for _, label in { crack, burst, flash } do
+	for _, label in { halo, crack, burst, flash } do
 		label.Position = UDim2.fromScale(0.5, 0.5)
 		label.Visible = false
 	end
 
 	-- the strokes this quality level draws, stamped one after another
-	local strokes: { { label: ImageLabel, size: number, at: number } } = {}
-	local layout = CFG.Layouts[layoutName]
+	local strokes: { { label: ImageLabel, size: number, at: number, sheen: string?, place: number } } = {}
+	local layout = design.Strokes
 	for index = 1, MOST_STROKES do
 		local label = turn:FindFirstChild("Stroke" .. index) :: ImageLabel
 		local def = layout[index]
 		label.Visible = false
 		if def and (def.min or 0) <= quality then
-			showCell(label, def.cell, VERDIGRIS)
+			showCell(label, def.cell, LIT)
 			label.Position = UDim2.fromScale(0.5 + def.at[1] / 2, 0.5 - def.at[2] / 2)
 			label.Rotation = -(def.turn or 0)
-			table.insert(strokes, { label = label, size = def.size / 2, at = (index - 1) / #layout * TIME.Draw })
+			table.insert(strokes, { label = label, size = def.size / 2, at = (index - 1) / #layout * TIME.Draw, sheen = def.sheen, place = def.place or 0 })
 		end
 	end
 	part.Parent = options.parent
@@ -241,6 +277,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local function breakUp(now: number)
 		if brokenAt then return end
 		brokenAt = now
+		motes.Rate = 0
 	end
 
 	local function spawnFlakes()
@@ -253,6 +290,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local wide = CFG.Flakes.Size * (1 + (index % 3) * 0.3)
 			local flake = flakePool:take() :: BasePart
 			flake.Size = Vector3.new(0.05, wide, wide * 0.7)
+			flake.Color = CLAY
 			flake.Transparency = 0
 			flakeFrom[index] = centre.Position + facing * Vector3.new(math.cos(angle) * out, math.sin(angle) * out, 0)
 			flakeSpeed[index] = facing * Vector3.new(math.cos(angle) * 0.8, 0.6 + (index % 4) * 0.3, 0.4 + (index % 3) * 0.2)
@@ -261,6 +299,13 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			flake.Parent = options.parent
 			flakes[index] = flake
 		end
+	end
+
+	-- A slow shimmer runs round the band, sign after sign, and the star breathes with it.
+	local function sheenOf(stroke: any, t: number): number
+		if quality == 0 or not stroke.sheen then return 0 end
+		if stroke.sheen == "breathe" then return 0.35 + 0.3 * math.sin(t * CFG.Shimmer.Breath) end
+		return math.max(0, math.cos((t / CFG.Shimmer.Turn - stroke.place) * math.pi * 2)) ^ 4
 	end
 
 	local function drawStrokes(t: number, sinceBreak: number)
@@ -275,12 +320,15 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			-- stamped like a stylus into clay: full strength in one frame, then pressed home
 			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
 			label.Size = UDim2.fromScale(size, size)
-			label.ImageColor3 = VERDIGRIS:Lerp(CLAY, clay)
+			label.ImageColor3 = LIT:Lerp(PEAK, sheenOf(stroke, t)):Lerp(CLAY, clay)
 			label.ImageTransparency = gone
 			label.Visible = gone < 1
 		end
 		crack.Visible = quality >= 1 and sinceBreak >= TIME.Crack and gone < 1
 		crack.ImageTransparency = gone
+		local glow = (if quality >= 1 then CFG.Halo.Strength else 0) * span(t, 0, TIME.Draw) * (1 - span(sinceBreak, 0, TIME.Dry * 2))
+		halo.Visible = glow > 0
+		halo.ImageTransparency = 1 - glow
 	end
 
 	local function drawRelease(r: number)
@@ -404,10 +452,13 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local head = strandPool:take() :: Part
 			head.Transparency = 1
 			head.CFrame = centre
+			head.Color = LIT:Lerp(PEAK, 0.5)
+			local tail = head:FindFirstChild("Tail") :: Trail
+			tail.Color = ColorSequence.new(LIT)
 			head.Parent = options.parent
 			table.insert(strands, {
 				part = head,
-				trail = head:FindFirstChild("Tail") :: Trail,
+				trail = tail,
 				goal = ends[(index - 1) % #ends + 1],
 				side = if count > 1 then (index - 1) / (count - 1) * 2 - 1 else 0,
 			})
@@ -420,7 +471,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			ringGui.MaxDistance = SpellData.Fx.MaxDistance
 			label.Position = UDim2.fromScale(0.5, 0.5)
 			label.Rotation = index * 77
-			showCell(label, "Ring1", RELEASE)
+			showCell(label, "Pulse", LIT)
 			label.Visible = false
 			ring.Parent = options.parent
 			table.insert(pulses, { part = ring, label = label, goal = ends[index] })
@@ -433,6 +484,8 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	end
 
 	function sigil.cleanup()
+		motes.Rate = 0
+		motes:Clear()
 		sigilPool:give(part)
 		for _, strand in strands do
 			strand.trail.Enabled = false

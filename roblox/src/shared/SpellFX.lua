@@ -34,7 +34,8 @@ local folder: Folder? = nil
 local active: { Effect } = {}
 local charges: { [Model]: Effect } = {}
 local sigils: { [Model]: SigilFX.Sigil } = {} -- the sigil each caster is holding
-local landing: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a Mend's strands reach a body (os.clock)
+local landing: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a sigil's strands reach a body (os.clock)
+local landed: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any -- and which layout sent them
 local hidden: { [BasePart]: number } = {} -- limb parts hidden by a regrow, with the transparency to give back
 local stepConn: RBXScriptConnection? = nil
 local remoteConn: RBXScriptConnection? = nil
@@ -493,6 +494,7 @@ local function releaseSigil(caster: Model, target: Model, layout: string, mask: 
 	local now = os.clock()
 	sigil.release(now, ends)
 	landing[target] = now + SigilFX.landTime()
+	landed[target] = layout
 	-- it now plays out by itself; a new cast may start its own
 	charges[caster] = nil
 	sigils[caster] = nil
@@ -1313,18 +1315,15 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 		t0 = land - MEND.CloseAt * recipe.Time
 	end
 
-	-- The wound takes the spell's colour for a moment as the strands arrive.
+	-- Stitches laid by a sigil wear the spell's colour as the strands arrive, then cool to the one its layout names.
+	local settled = false
 	local function tintMarks(now: number)
 		local land = landing[character]
-		local seconds = (CFG :: any).Sigil.Pulse.Tint
-		if not from or not land or now < land or now > land + seconds + 0.1 then return end
-		local share = 1 - span(now, land + seconds / 3, land + seconds)
+		if settled or not from or not land or now < land or now > land + recipe.Time then return end
+		local tint, done = SigilFX.woundTint(landed[character], now - land)
+		settled = done
 		for _, mark in live do
-			if mark.def.draw and not mark.def.wear then
-				for _, stage in CARD_STAGES do
-					(mark.part:FindFirstChild(stage) :: Texture).Color3 = mark.shade:Lerp(Theme.Color.Verdigris, share)
-				end
-			end
+			if mark.def.draw and not mark.def.single then (mark.part:FindFirstChild("Closing") :: Texture).Color3 = tint end
 		end
 	end
 
@@ -1498,11 +1497,12 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 		if type(mask) == "number" and mask > 0 then
 			-- two bits per region: 1 a bruise went, 2 a wound closed, 3 a break mended
 			local order = 0
+			local lands = if layout then SigilFX.landTime() else 0 -- limbs start to knit as the strands arrive
 			for index, regionId in LimbData.Regions do
 				local severity = bit32.extract(mask, (index - 1) * 2, 2)
 				if severity > 0 then
-					if severity == 3 then Fx.regrow(aim, regionId, order * REGROW.Stagger) end
-					if not injuriesShown and (severity < 3 or not LIMB_REGIONS[regionId]) then Fx.mend(aim, regionId, severity, order * MEND.Stagger) end
+					if severity == 3 then Fx.regrow(aim, regionId, lands + order * REGROW.Stagger) end
+					if not injuriesShown and (severity < 3 or not LIMB_REGIONS[regionId]) then Fx.mend(aim, regionId, severity, lands + order * MEND.Stagger) end
 					order += 1
 				end
 			end
