@@ -6,8 +6,8 @@
 Writes roblox/assets/grass/sprig1..3.obj, tall1..2.obj, clover1..2.obj and the biome kinds
 reed1..2, tuft1..2, fern1..2, cushion1..2 (GrassBiomes).
 GrassSystem tells the kinds apart by the MeshPart's name (Grass*, Tall*, Clover*, Reed*, Tuft*, Fern*, Cushion*).
-A tall sprig is five thin stalks, each with a seed head; a clover sprig is a
-low mat of three-leaf heads on short stems. A grass sprig is nine short blades standing
+A tall sprig is five nodding stalks, each with a feathered plume; a clover sprig is a
+low mat of folded three-leaf heads on short stems. A grass sprig is nine short blades standing
 close together in a clump. Each blade is a tapered strip of three segments that curves
 outward, with both sides modelled (Roblox does not draw back faces). The mesh
 fills a 1 x 1 x 1 box with the roots on the bottom face, so GrassSystem can
@@ -18,7 +18,7 @@ import os
 import random
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "assets", "grass")
+OUT = os.environ.get("GRASS_OUT") or os.path.join(HERE, "..", "assets", "grass")
 BLADES = 9
 SEGMENTS = 3
 
@@ -83,71 +83,67 @@ def both(faces, tri):
 
 
 def tall(seed):
-    """Five thin stalks that lean a little, each ending in a diamond seed head."""
+    """Five meadow stalks that lean and nod, each with a feathered plume, over a few short base blades."""
     rng = random.Random(seed)
     vertices, faces = [], []
     for index in range(5):
         yaw = (index + rng.random() * 0.8) / 5 * math.tau
         out = (math.cos(yaw), math.sin(yaw))
         side = (-out[1], out[0])
-        spread = 0.2 * math.sqrt(rng.random())
-        height = 0.7 + 0.3 * rng.random()
-        reach = 0.1 + 0.16 * rng.random()
-        width = 0.035
-        base = len(vertices)
-        for step in range(3):  # the stalk: two segments
-            t = step / 2 * 0.8
-            cx, cz = out[0] * (spread + reach * t * t), out[1] * (spread + reach * t * t)
-            vertices.extend([(cx - side[0] * width, height * t, cz - side[1] * width), (cx + side[0] * width, height * t, cz + side[1] * width)])
-        for step in range(2):
-            a = base + step * 2
-            both(faces, (a, a + 1, a + 2))
-            both(faces, (a + 1, a + 3, a + 2))
-        # the seed head: a diamond across the stalk's top, and a second one turned a quarter
-        hx, hz = out[0] * (spread + reach * 0.75), out[1] * (spread + reach * 0.75)
-        for axis in (side, out):
+        spread = 0.16 * math.sqrt(rng.random())
+        height = 0.68 + 0.32 * rng.random()
+        reach = 0.16 + 0.2 * rng.random()
+
+        def at(t, across=0.0, drop=0.0):  # a point on the stalk's line; the top nods over
+            r = spread + reach * t ** 2.4
+            return (out[0] * r + side[0] * across, height * math.sin(t * 1.85) / math.sin(1.571) - drop, out[1] * r + side[1] * across)
+        strip(vertices, faces, [(at(0, -0.016), at(0, 0.016)), (at(0.5, -0.011), at(0.5, 0.011)), (at(0.98), at(0.98))])
+        for k in range(4):  # the plume: spikelets left and right, smaller to the tip
+            t = 0.6 + k * 0.115
+            s = 1 if k % 2 else -1
             b = len(vertices)
-            fat = 0.07
-            vertices.extend([
-                (hx, height * 0.76, hz),
-                (hx - axis[0] * fat, height * 0.86, hz - axis[1] * fat),
-                (hx + axis[0] * fat, height * 0.86, hz + axis[1] * fat),
-                (hx + out[0] * reach * 0.2, height, hz + out[1] * reach * 0.2),
-            ])
-            both(faces, (b, b + 2, b + 1))
-            both(faces, (b + 1, b + 2, b + 3))
+            vertices.extend([at(t - 0.05), at(t + 0.085), at(t + 0.075, s * (0.085 - k * 0.014), 0.035)])
+            both(faces, (b, b + 1, b + 2))
+        a2 = yaw + 0.6  # base blade
+        o2 = (math.cos(a2), math.sin(a2))
+        b = len(vertices)
+        vertices.extend([(o2[0] * 0.05 - o2[1] * 0.03, 0, o2[1] * 0.05 + o2[0] * 0.03), (o2[0] * 0.05 + o2[1] * 0.03, 0, o2[1] * 0.05 - o2[0] * 0.03),
+                         (o2[0] * 0.24, 0.26 + 0.14 * rng.random(), o2[1] * 0.24)])
+        both(faces, (b, b + 1, b + 2))
     return fit(vertices), faces
 
 
 def clover(seed):
-    """Seven short stems, each carrying three round leaves that lie almost flat."""
+    """Seven short stems, each carrying three round leaves folded a little along the middle."""
     rng = random.Random(seed)
     vertices, faces = [], []
     for index in range(7):
         yaw = (index + rng.random()) / 7 * math.tau
         spread = 0.42 * math.sqrt(rng.random())
         cx, cz = math.cos(yaw) * spread, math.sin(yaw) * spread
-        height = 0.55 + 0.45 * rng.random()
+        height = 0.5 + 0.45 * rng.random()
         turn = rng.random() * math.tau
+        tilt = rng.random() * math.tau  # the whole head leans to one side
         # the stem: one thin upright triangle
         b = len(vertices)
-        vertices.extend([(cx - 0.02, 0, cz), (cx + 0.02, 0, cz), (cx, height, cz)])
+        vertices.extend([(cx - 0.014, 0, cz), (cx + 0.014, 0, cz), (cx, height, cz)])
         both(faces, (b, b + 1, b + 2))
         for leaf in range(3):
             a = turn + leaf / 3 * math.tau
             out = (math.cos(a), math.sin(a))
             side = (-out[1], out[0])
-            size = 0.13 + 0.04 * rng.random()
+            size = 0.17 + 0.04 * rng.random()
+            lean = 0.05 * math.cos(a - tilt)
             b = len(vertices)
-            # a kite: stem end, two cheeks, a tip that dips a little
+            # stem end, cheek, tip, cheek: split down the middle, so each half catches its own light
             vertices.extend([
                 (cx, height, cz),
-                (cx + out[0] * size * 0.6 - side[0] * size * 0.55, height + 0.03, cz + out[1] * size * 0.6 - side[1] * size * 0.55),
-                (cx + out[0] * size * 0.6 + side[0] * size * 0.55, height + 0.03, cz + out[1] * size * 0.6 + side[1] * size * 0.55),
-                (cx + out[0] * size, height - 0.02, cz + out[1] * size),
+                (cx + out[0] * size * 0.68 - side[0] * size * 0.56, height + 0.09 + lean, cz + out[1] * size * 0.68 - side[1] * size * 0.56),
+                (cx + out[0] * size, height - 0.0 + lean * 1.4, cz + out[1] * size),
+                (cx + out[0] * size * 0.68 + side[0] * size * 0.56, height + 0.09 + lean, cz + out[1] * size * 0.68 + side[1] * size * 0.56),
             ])
             both(faces, (b, b + 2, b + 1))
-            both(faces, (b + 1, b + 2, b + 3))
+            both(faces, (b, b + 3, b + 2))
     return fit(vertices), faces
 
 
@@ -178,41 +174,38 @@ def arched_blade(root, out, height, reach, width, droop, segments=4):
 
 
 def reed(seed):
-    """Riverbank reeds: six long narrow leaves standing nearly straight, and two stems with a cattail head."""
+    """Riverbank reeds: five long narrow leaves, one of them snapped over, and two cattails."""
     rng = random.Random(seed)
     vertices, faces = [], []
-    for index in range(6):
-        yaw = (index + rng.random() * 0.8) / 6 * math.tau
+    for index in range(5):
+        yaw = (index + rng.random() * 0.8) / 5 * math.tau
         out = (math.cos(yaw), math.sin(yaw))
-        spread = 0.16 * math.sqrt(rng.random())
+        spread = 0.13 * math.sqrt(rng.random())
         root = (out[0] * spread, out[1] * spread)
-        strip(vertices, faces, arched_blade(root, out, 0.72 + 0.26 * rng.random(), 0.14 + 0.16 * rng.random(), 0.075, 0.12 * rng.random(), 3))
+        bent = index == 4
+        strip(vertices, faces, arched_blade(root, out, (0.7 if bent else 0.76) + 0.22 * rng.random(), 0.42 if bent else 0.14 + 0.14 * rng.random(), 0.07, 0.62 if bent else 0.1 * rng.random(), 3))
     for index in range(2):
         yaw = rng.random() * math.tau
         out = (math.cos(yaw), math.sin(yaw))
-        side = (-out[1], out[0])
-        root = (out[0] * 0.05, out[1] * 0.05)
-        top = 0.86 + 0.14 * rng.random()
-        lean = 0.05 + 0.05 * rng.random()
-        w = 0.022
-        tx, tz = root[0] + out[0] * lean, root[1] + out[1] * lean
-        strip(vertices, faces, [
-            ((root[0] - side[0] * w, 0, root[1] - side[1] * w), (root[0] + side[0] * w, 0, root[1] + side[1] * w)),
-            ((tx - side[0] * w, top, tz - side[1] * w), (tx + side[0] * w, top, tz + side[1] * w)),
-        ])
-        # the head: a slim spindle around the upper stem, drawn as two crossed diamonds
-        for axis in (side, out):
-            b = len(vertices)
-            fat = 0.05
-            hx, hz = root[0] + out[0] * lean * 0.85, root[1] + out[1] * lean * 0.85
-            vertices.extend([
-                (hx, top * 0.72, hz),
-                (hx - axis[0] * fat, top * 0.8, hz - axis[1] * fat),
-                (hx + axis[0] * fat, top * 0.8, hz + axis[1] * fat),
-                (tx, top * 0.92, tz),
-            ])
-            both(faces, (b, b + 2, b + 1))
-            both(faces, (b + 1, b + 2, b + 3))
+        top = 1.0 if index == 0 else 0.84
+        lean = 0.06 + 0.07 * rng.random()
+
+        def at(t):
+            return (out[0] * (0.03 + lean * t * t), top * t, out[1] * (0.03 + lean * t * t))
+        foot, end = at(0), at(1)
+        b = len(vertices)  # stem and the bare spike above the head: one long thin triangle
+        vertices.extend([(foot[0] - out[1] * 0.016, 0, foot[2] + out[0] * 0.016), (foot[0] + out[1] * 0.016, 0, foot[2] - out[0] * 0.016), end])
+        both(faces, (b, b + 1, b + 2))
+        # the head: a closed three-sided sausage, drawn from outside only
+        rows = []
+        for t, r in ((0.68, 0.042), (0.88, 0.047)):
+            c = at(t)
+            rows.append([(c[0] + math.cos(q / 3 * math.tau) * r, c[1], c[2] + math.sin(q / 3 * math.tau) * r) for q in range(3)])
+        b = len(vertices)
+        vertices.extend(rows[0] + rows[1] + [at(0.92), at(0.64)])
+        for q in range(3):
+            n = (q + 1) % 3
+            faces.extend([(b + n, b + q, b + 3 + q), (b + n, b + 3 + q, b + 3 + n), (b + 3 + n, b + 3 + q, b + 6), (b + q, b + n, b + 7)])
     return fit(vertices), faces
 
 
@@ -230,48 +223,59 @@ def tuft(seed):
 
 
 def fern(seed):
-    """A fern: five fronds, each a rib that arches out with leaflet pairs shrinking to the tip."""
+    """A fern: five fronds arching from the crown, each a rib with eight pairs of pinnae that
+    overlap at the base and shrink to the tip."""
     rng = random.Random(seed)
     vertices, faces = [], []
     for index in range(5):
-        yaw = (index + rng.random() * 0.6) / 5 * math.tau
+        yaw = (index + rng.random() * 0.5) / 5 * math.tau
         out = (math.cos(yaw), math.sin(yaw))
         side = (-out[1], out[0])
-        height = 0.75 + 0.25 * rng.random()
-        reach = 0.42 + 0.08 * rng.random()
-        rows = arched_blade((0, 0), out, height, reach, 0.04, 0.45, 4)
-        strip(vertices, faces, rows)
-        for k in range(1, 5):  # leaflets at four places along the rib
-            t = k / 5
-            r = reach * t ** 1.4
-            y = height * (math.sin(t * math.pi * 0.5) - 0.45 * t ** 3)
-            cx, cz = out[0] * r, out[1] * r
-            size = 0.15 * (1 - t * 0.6)
+        height = 0.72 + 0.28 * rng.random()
+        reach = 0.46 + 0.08 * rng.random()
+
+        def at(t):
+            r = reach * t ** 1.25
+            return (out[0] * r, height * (math.sin(t * math.pi * 0.62) - 0.42 * t ** 3), out[1] * r)
+        w = 0.013
+        strip(vertices, faces, [tuple((at(t)[0] + side[0] * q * w * (1 - t), at(t)[1], at(t)[2] + side[1] * q * w * (1 - t)) for q in (-1, 1))
+                                for t in (0, 0.35, 0.7, 1)])
+        for k in range(8):
+            t = 0.24 + k * 0.094
+            a, c = at(t - 0.03), at(t + 0.075)
+            size = 0.2 * math.sin(math.pi * (0.32 + 0.66 * (k + 0.5) / 8)) ** 0.9
             for sgn in (-1, 1):
                 b = len(vertices)
-                ex, ez = cx + side[0] * sgn * size, cz + side[1] * sgn * size
-                vertices.extend([
-                    (cx, y, cz),
-                    (cx + side[0] * sgn * size * 0.5 + out[0] * size * 0.35, y + 0.02, cz + side[1] * sgn * size * 0.5 + out[1] * size * 0.35),
-                    (cx + side[0] * sgn * size * 0.5 - out[0] * size * 0.2, y - 0.01, cz + side[1] * sgn * size * 0.5 - out[1] * size * 0.2),
-                    (ex + out[0] * size * 0.2, y - 0.05 * size * 4, ez + out[1] * size * 0.2),
-                ])
+                m = at(min(1, t + 0.1))
+                # pinnae sweep forward and their tips hang a little below the rib
+                vertices.extend([a, c, (m[0] + side[0] * sgn * size, m[1] - size * 0.3, m[2] + side[1] * sgn * size)])
                 both(faces, (b, b + 1, b + 2))
-                both(faces, (b + 1, b + 3, b + 2))
     return fit(vertices), faces
 
 
 def cushion(seed):
-    """A low cushion: sixteen short blades in a dome, tallest in the middle (heath and alpine)."""
+    """A low cushion: twenty-four fine pointed blades fanning out of a dome (heath and alpine)."""
     rng = random.Random(seed)
     vertices, faces = [], []
-    for index in range(16):
-        yaw = (index * 2.39996 + rng.random() * 0.3)  # golden-angle spread
+    for index in range(24):
+        yaw = index * 2.39996 + rng.random() * 0.4  # golden-angle spread
         out = (math.cos(yaw), math.sin(yaw))
-        spread = 0.42 * math.sqrt((index + 0.5) / 16)
-        root = (out[0] * spread, out[1] * spread)
-        height = (1 - spread * 1.1) * (0.8 + 0.2 * rng.random())
-        strip(vertices, faces, arched_blade(root, out, height, 0.08 + 0.1 * spread, 0.09, 0.1, 2))
+        side = (-out[1], out[0])
+        u = math.sqrt((index + 0.5) / 24)
+        r0, r1 = 0.2 * u, 0.2 * u + 0.3 * u
+        height = (1 - 0.55 * u * u) * (0.78 + 0.22 * rng.random())
+        w = 0.034
+        rm = r0 + (r1 - r0) * 0.35
+        b = len(vertices)
+        # a kite blade: root, two shoulders at a third of the way, tip
+        vertices.extend([
+            (out[0] * r0, 0, out[1] * r0),
+            (out[0] * rm - side[0] * w, height * 0.42, out[1] * rm - side[1] * w),
+            (out[0] * rm + side[0] * w, height * 0.42, out[1] * rm + side[1] * w),
+            (out[0] * r1, height, out[1] * r1),
+        ])
+        both(faces, (b, b + 1, b + 2))
+        both(faces, (b + 1, b + 3, b + 2))
     return fit(vertices), faces
 
 

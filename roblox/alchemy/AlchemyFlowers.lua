@@ -48,9 +48,9 @@ F["WaysideMarigold"] = {
 	sets = { Meadow = 1.00 }, weight = 1.00,
 	when = nil, season = nil, opens = nil, regrow = 180, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(1.0860, 1.2978, 0.9443), offset = Vector3.new(0.0551, 0.6011, 0.0611), color = Color3.fromHex("#5f7a3e"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.8435, 0.5382, 0.7446), offset = Vector3.new(0.0362, 1.0691, -0.0384), color = Color3.fromHex("#e8a23a"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.5512, 0.5340, 0.4412), offset = Vector3.new(0.0350, 1.0550, -0.0400), color = Color3.fromHex("#8a4b1c"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.9873, 1.2608, 0.8585), offset = Vector3.new(0.0501, 0.6296, 0.0555), color = Color3.fromHex("#5f7a3e"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8989, 0.7168, 0.7381), offset = Vector3.new(0.0415, 1.0276, -0.0038), color = Color3.fromHex("#e8a23a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.6859, 0.5881, 0.4795), offset = Vector3.new(0.0358, 1.0497, -0.0254), color = Color3.fromHex("#8a4b1c"), glow = 0.00 },
 	},
 }
 F["Rainbell"] = {
@@ -59,9 +59,9 @@ F["Rainbell"] = {
 	sets = { Meadow = 0.80, Lush = 0.60 }, weight = 0.80,
 	when = nil, season = nil, opens = nil, regrow = 200, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(1.0286, 1.3000, 0.9364), offset = Vector3.new(0.0464, 0.6500, -0.0206), color = Color3.fromHex("#5d7a44"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.7567, 0.8176, 0.3875), offset = Vector3.new(0.0056, 0.9032, 0.1039), color = Color3.fromHex("#6f8fd6"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.6140, 0.6570, 0.2360), offset = Vector3.new(0.0146, 0.8235, 0.1039), color = Color3.fromHex("#e8e0b0"), glow = 0.00 },
+		Stem = { size = Vector3.new(1.2424, 1.3079, 1.1690), offset = Vector3.new(0.0741, 0.6530, 0.0357), color = Color3.fromHex("#5d7a44"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8214, 0.8942, 0.4877), offset = Vector3.new(0.0155, 0.8032, 0.0985), color = Color3.fromHex("#6f8fd6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.6973, 0.8163, 0.2948), offset = Vector3.new(0.0321, 0.7339, 0.0790), color = Color3.fromHex("#e8e0b0"), glow = 0.00 },
 	},
 }
 F["Stormthrift"] = {
@@ -70,9 +70,9 @@ F["Stormthrift"] = {
 	sets = { Coast = 1.00 }, weight = 1.00,
 	when = nil, season = nil, opens = nil, regrow = 220, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(0.6795, 0.8341, 0.6973), offset = Vector3.new(-0.0037, 0.4171, 0.0010), color = Color3.fromHex("#5d7a5c"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.5305, 0.3012, 0.5169), offset = Vector3.new(-0.0113, 0.8286, 0.0026), color = Color3.fromHex("#e08aa6"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.4164, 0.1612, 0.4029), offset = Vector3.new(-0.0113, 0.7686, 0.0090), color = Color3.fromHex("#6a5a3a"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.8230, 0.9296, 0.8894), offset = Vector3.new(0.0098, 0.4614, 0.0113), color = Color3.fromHex("#5d7a5c"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.6670, 0.4475, 0.6425), offset = Vector3.new(0.0884, 0.8493, 0.0166), color = Color3.fromHex("#e08aa6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5726, 0.3175, 0.5252), offset = Vector3.new(0.0738, 0.7791, 0.0162), color = Color3.fromHex("#6a5a3a"), glow = 0.00 },
 	},
 }
 F["WineIris"] = {
@@ -81,9 +81,9 @@ F["WineIris"] = {
 	sets = { Bank = 1.00 }, weight = 1.00,
 	when = nil, season = nil, opens = nil, regrow = 240, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(1.4940, 1.4500, 1.6471), offset = Vector3.new(-0.1016, 0.7250, 0.0220), color = Color3.fromHex("#56784a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.4786, 0.6798, 0.4532), offset = Vector3.new(0.0120, 1.3368, 0.0411), color = Color3.fromHex("#7a2f5e"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.2991, 0.2911, 0.2752), offset = Vector3.new(-0.0068, 1.3144, 0.0400), color = Color3.fromHex("#e0b23e"), glow = 0.00 },
+		Stem = { size = Vector3.new(1.5360, 1.4023, 0.4042), offset = Vector3.new(-0.0289, 0.7001, -0.0432), color = Color3.fromHex("#56784a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9650, 0.8567, 0.7566), offset = Vector3.new(-0.0327, 1.3203, 0.0841), color = Color3.fromHex("#7a2f5e"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5651, 0.4082, 0.3851), offset = Vector3.new(-0.0631, 1.2791, 0.0779), color = Color3.fromHex("#e0b23e"), glow = 0.00 },
 	},
 }
 F["VintnersThistle"] = {
@@ -92,9 +92,9 @@ F["VintnersThistle"] = {
 	sets = { Causse = 1.00 }, weight = 0.90,
 	when = nil, season = nil, opens = nil, regrow = 260, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(1.0410, 1.4350, 1.0802), offset = Vector3.new(-0.0062, 0.6825, 0.0033), color = Color3.fromHex("#7a8a5a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.5967, 0.6300, 0.5281), offset = Vector3.new(0.0350, 1.3850, 0.0500), color = Color3.fromHex("#9a5cc0"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.5807, 0.6300, 0.5054), offset = Vector3.new(0.0350, 1.2350, 0.0387), color = Color3.fromHex("#6f8a4a"), glow = 0.00 },
+		Stem = { size = Vector3.new(1.0476, 1.3771, 1.0802), offset = Vector3.new(-0.0029, 0.6714, 0.0033), color = Color3.fromHex("#7a8a5a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8439, 0.8715, 0.7087), offset = Vector3.new(0.0601, 1.3462, 0.0643), color = Color3.fromHex("#9a5cc0"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.7579, 0.8214, 0.6368), offset = Vector3.new(0.0450, 1.1885, 0.0575), color = Color3.fromHex("#6f8a4a"), glow = 0.00 },
 	},
 }
 F["AranyisLantern"] = {
@@ -103,9 +103,9 @@ F["AranyisLantern"] = {
 	sets = { Forest = 1.00 }, weight = 0.90,
 	when = nil, season = nil, opens = nil, regrow = 300, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(0.7094, 1.0730, 0.6950), offset = Vector3.new(0.0466, 0.4935, -0.0621), color = Color3.fromHex("#3f6a3c"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.5847, 0.4200, 0.6461), offset = Vector3.new(-0.0561, 0.7700, -0.0066), color = Color3.fromHex("#efe6c8"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.5124, 0.3300, 0.5700), offset = Vector3.new(-0.0685, 0.7600, -0.0066), color = Color3.fromHex("#ffd98a"), glow = 0.50 },
+		Stem = { size = Vector3.new(0.8789, 1.1841, 0.8789), offset = Vector3.new(-0.0000, 0.5899, -0.0000), color = Color3.fromHex("#3f6a3c"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.6662, 0.6217, 0.7369), offset = Vector3.new(-0.0637, 0.7091, 0.0035), color = Color3.fromHex("#efe6c8"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5474, 0.5165, 0.5892), offset = Vector3.new(-0.0664, 0.6335, -0.0036), color = Color3.fromHex("#ffd98a"), glow = 0.50 },
 	},
 }
 F["Bonebell"] = {
@@ -114,9 +114,9 @@ F["Bonebell"] = {
 	sets = { Heath = 1.00 }, weight = 1.00,
 	when = nil, season = nil, opens = nil, regrow = 300, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(0.7575, 1.0242, 0.7637), offset = Vector3.new(0.0075, 0.5121, -0.0059), color = Color3.fromHex("#4f6448"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.7146, 0.6352, 0.7137), offset = Vector3.new(0.0137, 0.6339, -0.0078), color = Color3.fromHex("#eee8da"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.6991, 0.2666, 0.6979), offset = Vector3.new(0.0145, 0.9109, -0.0082), color = Color3.fromHex("#9a8a74"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.7704, 1.0443, 0.6780), offset = Vector3.new(-0.0010, 0.5180, -0.0154), color = Color3.fromHex("#4f6448"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.7916, 0.8707, 0.7006), offset = Vector3.new(-0.0026, 0.6340, -0.0135), color = Color3.fromHex("#eee8da"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.7197, 0.8023, 0.6475), offset = Vector3.new(-0.0107, 0.5845, -0.0099), color = Color3.fromHex("#9a8a74"), glow = 0.00 },
 	},
 }
 F["Saltstar"] = {
@@ -125,9 +125,9 @@ F["Saltstar"] = {
 	sets = { Dune = 1.00, Coast = 0.25 }, weight = 0.90,
 	when = nil, season = nil, opens = nil, regrow = 320, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(0.6083, 0.5720, 0.6240), offset = Vector3.new(0.0158, 0.2740, 0.0000), color = Color3.fromHex("#8a9a86"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.6434, 0.1039, 0.6568), offset = Vector3.new(0.0095, 0.5277, 0.0038), color = Color3.fromHex("#f4f1e6"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.4559, 0.1179, 0.4585), offset = Vector3.new(-0.0027, 0.5329, 0.0000), color = Color3.fromHex("#d9b25a"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.6463, 0.5972, 0.6630), offset = Vector3.new(0.0168, 0.2926, 0.0000), color = Color3.fromHex("#8a9a86"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.7274, 0.2462, 0.8345), offset = Vector3.new(0.0013, 0.5335, 0.0019), color = Color3.fromHex("#f4f1e6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5620, 0.2061, 0.6752), offset = Vector3.new(-0.0035, 0.5625, 0.0000), color = Color3.fromHex("#d9b25a"), glow = 0.00 },
 	},
 }
 F["Frostcap"] = {
@@ -136,9 +136,9 @@ F["Frostcap"] = {
 	sets = { Upland = 0.60, Alpine = 1.00 }, weight = 0.80,
 	when = nil, season = nil, opens = nil, regrow = 360, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(0.4400, 0.5500, 0.4400), offset = Vector3.new(0.0000, 0.2750, 0.0000), color = Color3.fromHex("#7f8f74"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.5475, 0.1871, 0.4093), offset = Vector3.new(0.0186, 0.4736, 0.0689), color = Color3.fromHex("#f1f0ea"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.3557, 0.2140, 0.2183), offset = Vector3.new(0.0177, 0.4850, 0.0649), color = Color3.fromHex("#e3cf72"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.4849, 0.5916, 0.4924), offset = Vector3.new(0.0075, 0.2842, -0.0000), color = Color3.fromHex("#7f8f74"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.6826, 0.3289, 0.5425), offset = Vector3.new(0.0116, 0.4774, 0.0535), color = Color3.fromHex("#f1f0ea"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.4915, 0.2967, 0.2942), offset = Vector3.new(0.0280, 0.5104, 0.0867), color = Color3.fromHex("#e3cf72"), glow = 0.00 },
 	},
 }
 F["Duskrose"] = {
@@ -147,9 +147,9 @@ F["Duskrose"] = {
 	sets = { Causse = 0.60 }, weight = 0.35,
 	when = "night", season = nil, opens = nil, regrow = 420, yield = { 1, 1 },
 	parts = {
-		Stem = { size = Vector3.new(0.5082, 1.3500, 0.4800), offset = Vector3.new(0.0419, 0.6750, -0.0142), color = Color3.fromHex("#3c4f30"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.4181, 0.1778, 0.4330), offset = Vector3.new(0.0960, 1.4589, 0.0561), color = Color3.fromHex("#7b1630"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.0905, 0.1300, 0.0951), offset = Vector3.new(0.0752, 1.4500, 0.0500), color = Color3.fromHex("#c9a23a"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.5473, 1.3330, 0.5616), offset = Vector3.new(0.1149, 0.6577, -0.0532), color = Color3.fromHex("#3c4f30"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.5035, 0.3052, 0.5369), offset = Vector3.new(0.0954, 1.3906, 0.0578), color = Color3.fromHex("#7b1630"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.0894, 0.1184, 0.0748), offset = Vector3.new(0.1228, 1.4422, 0.0622), color = Color3.fromHex("#c9a23a"), glow = 0.00 },
 	},
 }
 F["Feymoss"] = {
@@ -158,9 +158,9 @@ F["Feymoss"] = {
 	sets = { Forest = 0.70, Marsh = 0.40 }, weight = 0.45,
 	when = nil, season = nil, opens = nil, regrow = 480, yield = { 1, 2 },
 	parts = {
-		Stem = { size = Vector3.new(1.0580, 0.1822, 1.0011), offset = Vector3.new(-0.0554, 0.0300, -0.0742), color = Color3.fromHex("#4f7a3a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.8414, 0.2582, 0.6396), offset = Vector3.new(-0.0050, 0.1891, 0.0959), color = Color3.fromHex("#7c9a5c"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.8635, 0.1618, 0.6604), offset = Vector3.new(-0.0065, 0.2593, 0.0959), color = Color3.fromHex("#d8f0b8"), glow = 0.30 },
+		Stem = { size = Vector3.new(0.9571, 0.3342, 0.9992), offset = Vector3.new(0.0214, 0.1571, -0.0026), color = Color3.fromHex("#4f7a3a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8726, 0.4646, 0.8278), offset = Vector3.new(0.0754, 0.2843, -0.0478), color = Color3.fromHex("#7c9a5c"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.9138, 0.3406, 0.8709), offset = Vector3.new(0.0784, 0.3318, -0.0487), color = Color3.fromHex("#d8f0b8"), glow = 0.30 },
 	},
 }
 F["Ashbloom"] = {
@@ -169,9 +169,9 @@ F["Ashbloom"] = {
 	sets = { Ash = 1.00 }, weight = 0.50,
 	when = nil, season = nil, opens = nil, regrow = 540, yield = { 1, 1 },
 	parts = {
-		Stem = { size = Vector3.new(0.9211, 1.1550, 0.9211), offset = Vector3.new(-0.0000, 0.4725, 0.0000), color = Color3.fromHex("#6a6660"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.5709, 0.0478, 0.5131), offset = Vector3.new(-0.0540, 1.0261, 0.0374), color = Color3.fromHex("#c9c4bc"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.1039, 0.1200, 0.1200), offset = Vector3.new(-0.0600, 1.0100, 0.0300), color = Color3.fromHex("#ff7a2a"), glow = 0.80 },
+		Stem = { size = Vector3.new(0.8718, 1.1726, 0.8523), offset = Vector3.new(-0.0122, 0.5603, 0.0322), color = Color3.fromHex("#6a6660"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9807, 1.0077, 0.9767), offset = Vector3.new(0.0125, 0.5339, -0.0729), color = Color3.fromHex("#c9c4bc"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.5859, 0.4863, 0.8517), offset = Vector3.new(0.0938, 0.7386, -0.0479), color = Color3.fromHex("#ff7a2a"), glow = 0.80 },
 	},
 }
 F["SerpentsSap"] = {
@@ -180,9 +180,9 @@ F["SerpentsSap"] = {
 	sets = { Marsh = 0.80 }, weight = 0.30,
 	when = nil, season = nil, opens = nil, regrow = 600, yield = { 1, 1 },
 	parts = {
-		Stem = { size = Vector3.new(0.5946, 1.3000, 0.6211), offset = Vector3.new(-0.0587, 0.6500, -0.0276), color = Color3.fromHex("#3e5a36"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.7786, 0.8703, 0.8062), offset = Vector3.new(-0.0063, 0.9575, 0.0120), color = Color3.fromHex("#d9a03a"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.5323, 0.6550, 0.5853), offset = Vector3.new(-0.0035, 0.9575, 0.0393), color = Color3.fromHex("#7a2a1a"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.8280, 1.4636, 0.7405), offset = Vector3.new(-0.0265, 0.6937, 0.0790), color = Color3.fromHex("#3e5a36"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8749, 0.9877, 0.8016), offset = Vector3.new(0.0302, 0.8922, -0.0688), color = Color3.fromHex("#d9a03a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.7473, 0.7511, 0.6347), offset = Vector3.new(0.0719, 0.8861, -0.0833), color = Color3.fromHex("#7a2a1a"), glow = 0.00 },
 	},
 }
 F["FellLantern"] = {
@@ -191,9 +191,9 @@ F["FellLantern"] = {
 	sets = { Marsh = 0.60 }, weight = 0.30,
 	when = nil, season = nil, opens = nil, regrow = 660, yield = { 1, 1 },
 	parts = {
-		Stem = { size = Vector3.new(0.8141, 1.2000, 0.8560), offset = Vector3.new(0.0430, 0.6000, -0.0000), color = Color3.fromHex("#3a4f3c"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.4211, 0.3954, 0.3831), offset = Vector3.new(0.0021, 0.9623, -0.0431), color = Color3.fromHex("#a8b49a"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.4416, 0.4875, 0.4035), offset = Vector3.new(0.0021, 0.9100, -0.0431), color = Color3.fromHex("#5fe08a"), glow = 0.24 },
+		Stem = { size = Vector3.new(0.7925, 1.2888, 0.8432), offset = Vector3.new(-0.0362, 0.6420, -0.0463), color = Color3.fromHex("#3a4f3c"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8164, 0.7500, 0.7469), offset = Vector3.new(0.0166, 0.7700, -0.0530), color = Color3.fromHex("#a8b49a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.6873, 0.7060, 0.5860), offset = Vector3.new(0.0080, 0.7510, -0.0679), color = Color3.fromHex("#5fe08a"), glow = 0.24 },
 	},
 }
 F["LedgerLily"] = {
@@ -203,9 +203,9 @@ F["LedgerLily"] = {
 	when = "night", season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
 	rare = true, vfx = "Ledger", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(1.0509, 1.7500, 1.0509), offset = Vector3.new(-0.0000, 0.8750, -0.0000), color = Color3.fromHex("#1f1c1a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.4701, 0.3197, 0.4739), offset = Vector3.new(0.0746, 1.9098, 0.0135), color = Color3.fromHex("#e9e3d9"), glow = 0.07 },
-		Heart = { size = Vector3.new(0.1911, 0.3452, 0.1697), offset = Vector3.new(0.0400, 1.9526, 0.0200), color = Color3.fromHex("#14110f"), glow = 0.00 },
+		Stem = { size = Vector3.new(1.0509, 1.7564, 1.0509), offset = Vector3.new(-0.0000, 0.8739, -0.0000), color = Color3.fromHex("#1f1c1a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.6189, 0.3688, 0.5947), offset = Vector3.new(0.0715, 1.9344, 0.0134), color = Color3.fromHex("#e9e3d9"), glow = 0.07 },
+		Heart = { size = Vector3.new(0.1911, 0.3474, 0.1697), offset = Vector3.new(0.0400, 1.9515, 0.0200), color = Color3.fromHex("#14110f"), glow = 0.00 },
 	},
 }
 F["UnstillRose"] = {
@@ -215,9 +215,9 @@ F["UnstillRose"] = {
 	when = nil, season = nil, opens = nil, regrow = 2400, yield = { 1, 1 },
 	rare = true, vfx = "Unstill", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(0.7044, 1.4500, 0.5779), offset = Vector3.new(0.0217, 0.7250, 0.0587), color = Color3.fromHex("#4f6b3a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.9043, 0.8144, 0.6069), offset = Vector3.new(0.0604, 1.2772, 0.0527), color = Color3.fromHex("#c4605a"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.5624, 0.7680, 0.2761), offset = Vector3.new(0.0312, 1.2760, 0.0905), color = Color3.fromHex("#e8c070"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.7380, 1.4687, 0.5446), offset = Vector3.new(0.0385, 0.7157, 0.1337), color = Color3.fromHex("#4f6b3a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8854, 0.8649, 0.6470), offset = Vector3.new(0.0446, 1.2363, 0.0465), color = Color3.fromHex("#c4605a"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.6255, 0.7618, 0.2842), offset = Vector3.new(0.0539, 1.2707, 0.1058), color = Color3.fromHex("#e8c070"), glow = 0.00 },
 	},
 }
 F["BloomdustLily"] = {
@@ -226,9 +226,9 @@ F["BloomdustLily"] = {
 	sets = { Lush = 0.50 }, weight = 0.12,
 	when = nil, season = nil, opens = 0.25, regrow = 900, yield = { 1, 1 },
 	parts = {
-		Stem = { size = Vector3.new(1.0854, 1.8500, 1.1413), offset = Vector3.new(0.0573, 0.9250, -0.0000), color = Color3.fromHex("#4a7a3a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.7191, 0.3490, 0.6146), offset = Vector3.new(0.0573, 1.7245, -0.0058), color = Color3.fromHex("#f2c6e0"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.3137, 0.0420, 0.3120), offset = Vector3.new(0.0500, 1.8500, 0.0000), color = Color3.fromHex("#f7e27a"), glow = 0.40 },
+		Stem = { size = Vector3.new(1.2400, 1.5138, 1.0739), offset = Vector3.new(0.0000, 0.7479, 0.0000), color = Color3.fromHex("#4a7a3a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.7272, 0.3985, 0.7817), offset = Vector3.new(0.1786, 1.6992, -0.0426), color = Color3.fromHex("#f2c6e0"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.3368, 0.3878, 0.3500), offset = Vector3.new(0.1586, 1.7360, -0.0477), color = Color3.fromHex("#f7e27a"), glow = 0.40 },
 	},
 }
 F["SaltlightAnemone"] = {
@@ -238,9 +238,9 @@ F["SaltlightAnemone"] = {
 	when = nil, season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
 	rare = true, vfx = "Saltlight", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(0.4943, 0.3420, 0.5070), offset = Vector3.new(0.0129, 0.1490, 0.0000), color = Color3.fromHex("#3b5560"), glow = 0.00 },
-		Bloom = { size = Vector3.new(1.1036, 0.6404, 1.1087), offset = Vector3.new(-0.0147, 0.6402, 0.0083), color = Color3.fromHex("#a9c0d6"), glow = 0.00 },
-		Heart = { size = Vector3.new(1.0668, 0.6229, 1.0406), offset = Vector3.new(-0.0000, 0.6115, -0.0032), color = Color3.fromHex("#8fb0d6"), glow = 0.50 },
+		Stem = { size = Vector3.new(0.5323, 0.3500, 0.5460), offset = Vector3.new(0.0139, 0.1550, 0.0000), color = Color3.fromHex("#3b5560"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.8038, 0.5813, 0.8165), offset = Vector3.new(-0.0147, 0.6107, 0.0092), color = Color3.fromHex("#a9c0d6"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.8462, 0.6313, 0.8589), offset = Vector3.new(-0.0147, 0.6157, 0.0092), color = Color3.fromHex("#8fb0d6"), glow = 0.50 },
 	},
 }
 F["Moonwrit"] = {
@@ -250,9 +250,9 @@ F["Moonwrit"] = {
 	when = "fullmoon", season = nil, opens = nil, regrow = 3000, yield = { 1, 1 },
 	rare = true, vfx = "Moonwrit", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(1.0000, 1.5050, 0.8660), offset = Vector3.new(0.0000, 0.7475, 0.0000), color = Color3.fromHex("#5d6f66"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.9633, 0.3174, 0.9138), offset = Vector3.new(-0.0205, 1.5227, 0.0221), color = Color3.fromHex("#dfe6ee"), glow = 0.05 },
-		Heart = { size = Vector3.new(0.1212, 0.2800, 0.1400), offset = Vector3.new(-0.0500, 1.6400, 0.0400), color = Color3.fromHex("#f4f8ff"), glow = 0.16 },
+		Stem = { size = Vector3.new(1.0000, 1.5089, 0.8660), offset = Vector3.new(0.0000, 0.7484, 0.0000), color = Color3.fromHex("#5d6f66"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.9843, 0.3369, 0.9285), offset = Vector3.new(-0.0206, 1.5181, 0.0182), color = Color3.fromHex("#dfe6ee"), glow = 0.05 },
+		Heart = { size = Vector3.new(0.1212, 0.2820, 0.1400), offset = Vector3.new(-0.0500, 1.6397, 0.0400), color = Color3.fromHex("#f4f8ff"), glow = 0.16 },
 	},
 }
 F["AgnisWick"] = {
@@ -262,8 +262,8 @@ F["AgnisWick"] = {
 	when = nil, season = nil, opens = nil, regrow = 3600, yield = { 1, 1 },
 	rare = true, vfx = "Wick", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(0.7937, 1.2010, 0.7830), offset = Vector3.new(0.0148, 0.5995, 0.0258), color = Color3.fromHex("#4a5a34"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.3276, 0.3081, 0.3087), offset = Vector3.new(0.0330, 1.3541, 0.0026), color = Color3.fromHex("#8c4a12"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.7937, 1.2081, 0.7830), offset = Vector3.new(0.0148, 0.5987, 0.0258), color = Color3.fromHex("#4a5a34"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.4715, 0.3548, 0.4337), offset = Vector3.new(0.0283, 1.3774, -0.0025), color = Color3.fromHex("#8c4a12"), glow = 0.00 },
 		Heart = { size = Vector3.new(0.1399, 0.5180, 0.1384), offset = Vector3.new(0.0200, 1.5410, -0.0019), color = Color3.fromHex("#d9934a"), glow = 0.80 },
 	},
 }
@@ -274,9 +274,9 @@ F["PactBloom"] = {
 	when = nil, season = nil, opens = nil, regrow = 4200, yield = { 1, 1 },
 	rare = true, vfx = "Pact", inquisition = nil,
 	parts = {
-		Stem = { size = Vector3.new(0.7372, 1.1750, 0.5880), offset = Vector3.new(0.0000, 0.5625, 0.0000), color = Color3.fromHex("#6fae4a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.2950, 0.5918, 0.4090), offset = Vector3.new(-0.0337, 1.0959, 0.0103), color = Color3.fromHex("#4f8fb0"), glow = 0.00 },
-		Heart = { size = Vector3.new(0.1625, 0.4590, 0.2949), offset = Vector3.new(-0.0379, 1.0505, 0.0026), color = Color3.fromHex("#f2efe6"), glow = 0.06 },
+		Stem = { size = Vector3.new(0.7372, 1.2229, 0.5880), offset = Vector3.new(0.0000, 0.5865, 0.0000), color = Color3.fromHex("#6fae4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.2871, 0.5802, 0.3953), offset = Vector3.new(-0.0268, 1.0901, 0.0126), color = Color3.fromHex("#4f8fb0"), glow = 0.00 },
+		Heart = { size = Vector3.new(0.1897, 0.4936, 0.3056), offset = Vector3.new(-0.0368, 1.1112, 0.0031), color = Color3.fromHex("#f2efe6"), glow = 0.06 },
 	},
 }
 F["HorsemansStep"] = {
@@ -286,8 +286,8 @@ F["HorsemansStep"] = {
 	when = nil, season = nil, opens = nil, regrow = 7200, yield = { 1, 1 },
 	rare = true, vfx = "Step", inquisition = true,
 	parts = {
-		Stem = { size = Vector3.new(0.8974, 0.6487, 1.1405), offset = Vector3.new(0.0108, 0.3243, -0.0145), color = Color3.fromHex("#6b5a4a"), glow = 0.00 },
-		Bloom = { size = Vector3.new(0.4922, 0.2142, 0.7638), offset = Vector3.new(-0.0215, 0.5880, 0.0266), color = Color3.fromHex("#e2cfc6"), glow = 0.00 },
+		Stem = { size = Vector3.new(0.8974, 0.6551, 1.1405), offset = Vector3.new(0.0108, 0.3226, -0.0145), color = Color3.fromHex("#6b5a4a"), glow = 0.00 },
+		Bloom = { size = Vector3.new(0.5357, 0.2037, 0.8032), offset = Vector3.new(-0.0216, 0.5828, 0.0269), color = Color3.fromHex("#e2cfc6"), glow = 0.00 },
 		Heart = { size = Vector3.new(0.3027, 0.2167, 0.6013), offset = Vector3.new(-0.0275, 0.5798, 0.0296), color = Color3.fromHex("#c2a059"), glow = 0.24 },
 	},
 }

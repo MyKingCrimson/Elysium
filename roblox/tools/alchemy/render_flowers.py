@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "assets")
-FLOWERS = os.path.join(ASSETS, "flowers")
+FLOWERS = os.environ.get("FLOWERS_IN") or os.path.join(ASSETS, "flowers")
 GRASS = os.path.join(ASSETS, "grass")
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/flowers/sheet.jpg"
 ONLY = os.environ.get("ONLY")
@@ -138,9 +138,9 @@ def render_one(key, info, meta, path):
             ob.data.materials.append(mat(part + str(n), info[part.lower()], emit=emit))
     # camera: three-quarter view framing the plant
     tz = h * 0.5
-    d = max(2.6, h * 2.1)
+    d = max(2.6, h * 2.1) * float(os.environ.get("CLOSE", 1))
     cam.location = (d * 0.6, -d * 0.75, tz + d * 0.62)
-    look = (0.25, 0.1, tz * 0.85)
+    look = (0.25, 0.1, tz * float(os.environ.get("AIM", 0.85)))
     dx, dy, dz = look[0] - cam.location[0], look[1] - cam.location[1], look[2] - cam.location[2]
     cam.rotation_euler = (math.atan2(math.hypot(dx, dy), -dz), 0, math.atan2(dy, dx) - math.pi / 2)
     sc.render.filepath = path
@@ -149,9 +149,9 @@ def render_one(key, info, meta, path):
 
 def main():
     meta = json.load(open(os.path.join(FLOWERS, "flowers.json")))
-    tmp = "/tmp/flowers"
+    tmp = os.environ.get("TMP_OUT", "/tmp/flowers")
     os.makedirs(tmp, exist_ok=True)
-    keys = [k for k in ROSTER if (not ONLY or k in ONLY.split(",")) and not ROSTER[k].get("rare")]
+    keys = [k for k in ROSTER if (not ONLY or k in ONLY.split(",")) and (ONLY or not ROSTER[k].get("rare"))]
     for key in keys:
         render_one(key, ROSTER[key], meta[key], os.path.join(tmp, key + ".png"))
     cols, cell = 5, 360

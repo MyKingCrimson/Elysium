@@ -1,4 +1,4 @@
-"""Join the 45 flower part OBJs into one OBJ (one object per part, named <Id>_<Part>) for a single
+"""Join the 66 flower part OBJs into one OBJ (one object per part, named <Id>_<Part>) for a single
 Studio 3D import. Each part keeps its unit box; AlchemyData sizes it from AlchemyFlowers.
 Usage: python3 roblox/tools/alchemy/combine_obj.py -> roblox/assets/flowers/flowers_all.obj"""
 import os, glob
