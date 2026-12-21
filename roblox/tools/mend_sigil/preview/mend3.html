@@ -11,7 +11,7 @@ r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; document.body.append
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(NIGHT ? 0x1a1d26 : 0x9a958c);
 scene.add(new THREE.HemisphereLight(NIGHT ? 0x5a6a8a : 0xf3ece0, NIGHT ? 0x141210 : 0x4a443c, NIGHT ? 0.9 : 1.6));
-const sun = new THREE.DirectionalLight(NIGHT ? 0x8aa0c8 : 0xffe2c4, NIGHT ? 1.0 : 2.4); sun.position.set(-4, 7, 6); scene.add(sun);
+const sun = new THREE.DirectionalLight(NIGHT ? 0x8aa0c8 : 0xffe2c4, NIGHT ? 1.0 : 2.4); sun.position.set(5, 8, 6); scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: NIGHT ? 0x22252b : 0x6b6357 }));
 ground.rotation.x = -Math.PI / 2; scene.add(ground);
 const VERD = new THREE.Color('#7FB09A'), FOG = new THREE.Color('#4D463F'), INK = new THREE.Color('#E9E3D9');
@@ -31,9 +31,9 @@ box([1.2, 1.2, 1.2], [0, 4.55, 0], skin, true);
 const torso = box([2, 1.4, 1], [0, 3.25, 0], skin);
 box([2, 0.6, 1], [0, 2.25, 0], cloth);
 box([1, 2, 1], [-1.5, 2.95, 0], skin);
-const armPivot = new THREE.Group(); armPivot.position.set(1.1, 3.75, 0); g.add(armPivot);
+const armPivot = new THREE.Group(); armPivot.position.set(1.5, 3.45, 0); armPivot.rotation.order = 'YXZ'; g.add(armPivot);
 const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), lam(skin)); arm.position.set(0, -1, 0); armPivot.add(arm);
-armPivot.rotation.z = 1.3; // raised out to the side, palm out
+// the left arm: the right one may hold a weapon. renderAt raises it
 box([1, 1.95, 1], [-0.5, 0.98, 0], cloth); box([1, 1.95, 1], [0.5, 0.98, 0], cloth);
 // face
 const fc = document.createElement('canvas'); fc.width = fc.height = 256; const c2 = fc.getContext('2d');
@@ -47,48 +47,54 @@ const stages = ['Fresh', 'Closing', 'Healed'].map((s) => {
 });
 // sigil: Theme-tinted cards from the wedge sheet, laid out as in SpellData.Fx.Sigil.Mend
 const S = (n) => tex(`../sig3/Sigil_${n}.png`);
-const sigil = new THREE.Group(); g.add(sigil);
-const R = 1.2; // sigil radius, studs
+const sigil = new THREE.Group(); g.add(sigil); // the seal: a hoop round the wrist, square to the arm
+const tip = new THREE.Group(); g.add(tip); // past the fingertips, always facing the viewer: the domain's mark
+const R = 1.35; // sigil radius, studs
 const strokes = [];
 function stroke(name, x, y, rot, size, order) {
-  const m = new THREE.MeshBasicMaterial({ map: S(name), transparent: true, depthWrite: false, color: PALE.clone(), opacity: 0 });
+  const m = new THREE.MeshBasicMaterial({ map: S(name), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: PALE.clone(), opacity: 0 });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(size * R, size * R), m); q.position.set(x * R, y * R, 0); q.rotation.z = rot * Math.PI / 180;
-  sigil.add(q); strokes.push({ q, m, order, x, y, rot, size, name });
+  (order === 9 ? tip : sigil).add(q); strokes.push({ q, m, order, x, y, rot, size, name });
 }
-const EDGE = 2.2; // the ring cell's width in radii: its rim sits at 1
+const MARK = 1.05, EDGE = 2.2; // the ring cell's width in radii: its rim sits at 1
 stroke('Ring', 0, 0, 0, EDGE, 0);
-['KU3', 'ZI', 'TI', 'LA', 'DI', 'A', 'ZU', 'SHU'].forEach((n, i) => { const a = 90 - i * 45, d = 80.5 / 128 * EDGE / 2; stroke('Sign' + n, Math.cos(a * Math.PI / 180) * d, Math.sin(a * Math.PI / 180) * d, a - 90, n === 'KU3' ? 0.36 : 0.42, 1 + i); });
-stroke('Holy', 0, 0, 0, 1.03, 9); // the domain's mark: stays upright while the seal turns
-const haloM = new THREE.MeshBasicMaterial({ map: S('Halo'), transparent: true, depthWrite: false, color: PALE, opacity: 0 });
+['KU3', 'ZI', 'TI', 'LA', 'ME', 'A', 'ZU', 'SHU'].forEach((n, i) => { const a = 90 - i * 45, d = 80.5 / 128 * EDGE / 2; stroke('Sign' + n, Math.cos(a * Math.PI / 180) * d, Math.sin(a * Math.PI / 180) * d, a - 90, n === 'KU3' ? 0.36 : 0.42, 1 + i); });
+stroke('Holy', 0, 0, 0, MARK, 9); stroke('Star', 0, 0, 0, MARK, 9); // the domain's mark
+const haloM = new THREE.MeshBasicMaterial({ map: S('Halo'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: PALE, opacity: 0 });
 const haloQ = new THREE.Mesh(new THREE.PlaneGeometry(2.9 * R, 2.9 * R), haloM); haloQ.position.z = -0.02; sigil.add(haloQ);
 // gold motes drift up out of the band while the sigil is held
 const motes = [];
 for (let i = 0; i < (LEVEL === 0 ? 0 : [0, 5, 9, 14][LEVEL]); i++) {
-  const m = new THREE.MeshBasicMaterial({ map: S('Mote'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
+  const m = new THREE.MeshBasicMaterial({ map: S('Mote'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0 });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), m); g.add(q); motes.push({ q, m, i });
 }
 const arcs = [0, 1, 2, 3].map((k) => {
-  const m = new THREE.MeshBasicMaterial({ map: S('Ring'), transparent: true, depthWrite: false, color: PALE.clone(), opacity: 0 });
+  const m = new THREE.MeshBasicMaterial({ map: S('Ring'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: PALE.clone(), opacity: 0 });
   const geo = new THREE.PlaneGeometry(EDGE * R / 2, EDGE * R / 2), uv = geo.attributes.uv, cx = k % 2, cy = k >> 1;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + cx) / 2, (uv.getY(i) + cy) / 2);
   const q = new THREE.Mesh(geo, m); q.position.z = 0.04; sigil.add(q); return { q, m, dx: cx * 2 - 1, dy: cy * 2 - 1 };
 });
-const wave = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: S('Pulse'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 })); sigil.add(wave);
-const wink = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: S('Burst'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 })); wink.position.z = 0.05; sigil.add(wink);
+const wave = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: S('Pulse'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0, side: THREE.DoubleSide })); sigil.add(wave);
+const wink = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: S('Burst'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0 })); wink.position.z = 0.05; tip.add(wink);
 const SHATTER = 0.3, RISE = 0.45, END = 0.95; // seconds after the release: it breaks, the mark is left alone, the last glint
 const dust = [];
 for (let i = 0; i < (LEVEL === 0 ? 0 : [0, 10, 18, 26][LEVEL]); i++) {
-  const m = new THREE.MeshBasicMaterial({ map: S('Mote'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
+  const m = new THREE.MeshBasicMaterial({ map: S('Mote'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0 });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), m); g.add(q); dust.push({ q, m, i });
 }
-const cracks = ['Crack'].map((n, i) => { const m = new THREE.MeshBasicMaterial({ map: S(n), transparent: true, depthWrite: false, color: FOG.clone().lerp(new THREE.Color(0), 0.4), opacity: 0 }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * R, 2.2 * R), m); q.position.z = 0.01; sigil.add(q); return m; });
-const flashM = new THREE.MeshBasicMaterial({ map: S('Flash'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
+const cracks = ['Crack'].map((n, i) => { const m = new THREE.MeshBasicMaterial({ map: S(n), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: FOG.clone().lerp(new THREE.Color(0), 0.4), opacity: 0 }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * R, 2.2 * R), m); q.position.z = 0.01; sigil.add(q); return m; });
+const flashM = new THREE.MeshBasicMaterial({ map: S('Pulse'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0 });
 const flash = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * R, 2.2 * R), flashM); flash.position.z = 0.02; sigil.add(flash);
 // release starburst: 8 ink spikes, one hard frame, then gone (v2)
-const burstM = new THREE.MeshBasicMaterial({ map: S('Burst'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
-const burst = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * R, 1.5 * R), burstM); burst.position.z = 0.03; sigil.add(burst);
+const burstM = new THREE.MeshBasicMaterial({ map: S('Burst'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: HEAL, opacity: 0 });
+const burst = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * R, 1.5 * R), burstM); burst.position.z = 0.03; tip.add(burst);
+// smaller hoops up the arm; the release sends them down it, through the seal and into the mark
+const hoops = [[0.72, 0.8, 0.16], [1.2, 0.92, -0.14]].map(([s, wide, lean], i) => {
+  const m = new THREE.MeshBasicMaterial({ map: S('Ring'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: PALE.clone(), opacity: 0 });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(EDGE, EDGE), m); q.rotation.order = 'ZYX'; g.add(q); return { q, m, s, wide, lean, i };
+});
 // arrival pulse on the wound when the strands land (v2)
-const pulseM = new THREE.MeshBasicMaterial({ map: S('Pulse'), transparent: true, depthWrite: false, color: LIT, opacity: 0 });
+const pulseM = new THREE.MeshBasicMaterial({ map: S('Pulse'), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: LIT, opacity: 0 });
 const pulse = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pulseM); pulse.position.set(0.1, 3.35, 0.56); g.add(pulse);
 // strands: verdigris lines growing from the sigil to the wound
 const strands = [];
@@ -106,24 +112,46 @@ for (let i = 0; i < (LEVEL === 0 ? 0 : [0, 8, 14, 20][LEVEL]); i++) {
   const a = i * 2.39996, d = 0.72 + (i % 5) * 0.08;
   flakes.push({ q, m, p0: new THREE.Vector3(Math.cos(a) * d * R, Math.sin(a) * d * R, 0), v: new THREE.Vector3(Math.cos(a) * 0.8, 0.6 + (i % 4) * 0.3, 0.4 + (i % 3) * 0.2), spin: (i % 2 ? 1 : -1) * (3 + i % 4) });
 }
-const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 100); if (P.get('close')) { cam.position.set(4.2, 3.5, 7); cam.lookAt(4.2, 3.4, 0); } else { cam.position.set(2.2, 3.9, 10.2); cam.lookAt(2.1, 3.3, 0); }
+const VIEWS = { front: [30, [-3.6, 5, 10.2], [1.3, 3.5, 1]], side: [30, [8.2, 5, 8], [1.6, 3.6, 1.2]], back: [40, [-1.4, 7.6, -8], [1.2, 3.8, 1]], close: [26, [6.4, 4.8, 7.2], [1.7, 3.5, 1.6]] };
+const [fov, eye, look] = VIEWS[P.get('view') || 'front'];
+const cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 100); cam.position.set(...eye); cam.lookAt(...look);
 const hand = new THREE.Vector3();
 const clamp = (v) => Math.min(1, Math.max(0, v)), span = (t, a, b) => clamp((t - a) / (b - a)), easeOut = (u) => 1 - (1 - u) ** 3;
 const DRAW = 0.24, CAST = 0.9, ARRIVE = CAST + 0.3, TAIL = 0.15;
+const FRAME = new THREE.Quaternion(), aim = new THREE.Vector3();
+const along = (s) => armPivot.localToWorld(new THREE.Vector3(0, -s, 0)); // a point down the middle of the arm, studs from the shoulder
+const inPlane = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(FRAME).add(sigil.position);
+const pose = (t) => { // once it breaks the seal is let go: it stays where it was while the arm comes down
+  if (t > CAST + SHATTER) { pose(CAST + SHATTER); raise(t); } else { raise(t); hang(t); }
+};
+const raise = (t) => {
+  const up = easeOut(span(t, -0.02, 0.14)) * (1 - easeOut(span(t, CAST + 0.75, CAST + 1.1))), kick = span(t, CAST, CAST + 0.05) * (1 - span(t, CAST + 0.05, CAST + 0.3));
+  armPivot.rotation.set(-(2.1 + 0.12 * kick) * up, 0.5 * up, 0); armPivot.updateMatrixWorld(true);
+};
+const hang = (t) => {
+  aim.copy(along(1)).sub(along(0)).normalize(); FRAME.setFromUnitVectors(new THREE.Vector3(0, 0, 1), aim);
+  sigil.position.copy(along(1.68)); sigil.quaternion.copy(FRAME); sigil.rotateZ(-t * 8 * Math.PI / 180); // slow turn while held, never a pulse
+  tip.position.copy(along(2.75)); tip.quaternion.copy(cam.quaternion);
+};
 window.renderAt = (t) => {
   // the sigil hangs a little in front of the raised palm, facing out
-  sigil.position.set(4.2, 3.4, 0.35); // just past the raised palm (arm tip near 3.43, 3.42, 0)
-  sigil.rotation.z = -t * 8 * Math.PI / 180; // slow turn while held, never a pulse
+  pose(t);
+  hoops.forEach((h) => { // each closes round the arm in turn, shoulder to hand
+    const at = h.i * 0.07, go = span(t, CAST + (1 - h.i) * 0.04, CAST + 0.16 + (1 - h.i) * 0.04), on = t >= at && LEVEL > 0 ? 1 : 0;
+    h.q.position.copy(along(h.s + (2.35 - h.s) * go * go)); h.q.quaternion.copy(FRAME);
+    h.q.rotateY(h.lean * (1 - go)); h.q.rotateX(h.lean * 0.8 * (1 - go)); h.q.rotateZ((h.i ? -1 : 1) * t * 0.5);
+    h.q.scale.setScalar(h.wide * (1.35 - 0.35 * easeOut(span(t, at, at + 0.12))) * (1 - 0.45 * go)); h.m.opacity = on * (go < 1 ? 1 : 0);
+    h.m.color.copy(PALE).lerp(HEAL, Math.max(go, Math.max(0, Math.cos((t / 0.75 - h.i * 0.2) * 2 * Math.PI)) ** 4));
+  });
   for (const s of strokes) {
     const at = s.order / 9 * DRAW, u = t >= at ? 1 : 0, press = span(t, at, at + 0.06); // stamped, not faded
-    const draw = LEVEL === 0 ? (s.name === 'Ring' || s.name === 'Holy' || [1, 4, 6].includes(s.order) ? 1 : 0) : 1; // level 0: ring, star and three signs
+    const draw = LEVEL === 0 ? (s.name === 'Ring' || s.order === 9 || [1, 4, 6].includes(s.order) ? 1 : 0) : 1; // level 0: ring, star and three signs
     const k = t - CAST - SHATTER, away = easeOut(k / 0.55), sign = s.name.startsWith('Sign');
     s.m.opacity = u * draw;
     s.q.position.set(s.x * R, s.y * R, 0); s.q.rotation.z = s.rot * Math.PI / 180;
-    if (s.name === 'Holy') s.q.rotation.z = -sigil.rotation.z;
     s.q.scale.setScalar(1.15 - 0.15 * press);
     // a slow shimmer runs round the band, sign after sign
-    const run = Math.max(0, Math.cos((t / 0.75 - s.order / 8) * 2 * Math.PI)) ** 4, sheen = s.name === 'Ring' ? 0 : s.name === 'Holy' ? 0.35 + 0.3 * Math.sin(t * 7) : run;
+    const run = Math.max(0, Math.cos((t / 0.75 - s.order / 8) * 2 * Math.PI)) ** 4, sheen = s.name === 'Ring' ? 0 : s.order === 9 ? 0.35 + 0.3 * Math.sin(t * 7) : run;
     const heat = span(t, CAST + 0.06, CAST + SHATTER); // it glows hotter until it breaks
     s.m.color.copy(PALE).lerp(HEAL, Math.max(LEVEL === 0 ? 0 : sheen, heat));
     if (k >= 0) {
@@ -133,10 +161,12 @@ window.renderAt = (t) => {
         s.q.rotation.z += (s.order % 2 ? 1 : -1) * away * 1.2;
         const out = 0.18 + s.order * 0.035; s.m.opacity *= 1 - span(k, out, out + 0.16); s.q.scale.multiplyScalar(1 - 0.5 * span(k, out, out + 0.16));
       }
-      if (s.name === 'Holy') { // the god's mark is left alone: it lifts, swells and goes out last
+      if (s.name === 'Holy') { // the frame opens outward and is gone
+        const open = easeOut(span(k, 0.05, 0.4)); s.q.scale.multiplyScalar(1 + 0.9 * open); s.q.rotation.z = -0.8 * open; s.m.opacity *= 1 - span(k, 0.15, 0.4);
+      }
+      if (s.name === 'Star') { // the god-star is left alone: it lifts, swells and goes out last
         const up = span(k, 0.05, RISE), go = span(k, RISE - 0.05, END - SHATTER);
-        s.q.position.y += 0.35 * easeOut(up) + 0.25 * go; s.q.scale.multiplyScalar(1 + 0.3 * easeOut(up)); s.m.opacity *= 1 - go;
-        const c = Math.cos(-sigil.rotation.z), n = Math.sin(-sigil.rotation.z), y = s.q.position.y; s.q.position.x = -y * n; s.q.position.y = y * c;
+        s.q.position.y += 0.35 * easeOut(up) + 0.25 * go; s.q.scale.multiplyScalar(1 + 0.6 * easeOut(up)); s.m.opacity *= 1 - go;
       }
     }
   }
@@ -148,17 +178,17 @@ window.renderAt = (t) => {
     });
     const w = span(k, 0, 0.28); wave.material.opacity = k >= 0 && LEVEL > 0 ? 0.9 * (1 - w) : 0; wave.scale.setScalar(R * (2.2 + 1.7 * easeOut(w)));
     const f = t - CAST - END + 0.06, z = f >= 0 && f < 0.18 ? Math.sin(f / 0.18 * Math.PI) : 0; wink.material.opacity = z; wink.scale.setScalar(Math.max(0.01, 1.3 * z));
-    const wy = 0.6; wink.position.x = wy * Math.sin(sigil.rotation.z); wink.position.y = wy * Math.cos(sigil.rotation.z); wink.rotation.z = -sigil.rotation.z;
+    wink.position.y = 0.6;
     for (const o of dust) {
       const a = o.i * 2.39996, d = R * (0.45 + (o.i % 5) * 0.13), late = o.i % 3 === 0 ? RISE - 0.05 : 0, q = k - late, v = late ? 0.15 : 1.5;
       o.m.opacity = q < 0 ? 0 : 1 - span(q, 0.25, 0.65); const e = easeOut(q / 0.7) * v, r0 = late ? d * 0.6 : d;
-      o.q.position.set(sigil.position.x + Math.cos(a) * (r0 + e * 0.6), sigil.position.y + Math.sin(a) * (r0 + e * 0.6) + (late ? 0.35 + q * 0.8 : 0), sigil.position.z + 0.15);
+      if (late) o.q.position.set(Math.cos(a) * (r0 + e * 0.6), Math.sin(a) * (r0 + e * 0.6) + 0.35 + q * 0.8, 0.1).applyQuaternion(cam.quaternion).add(tip.position); else o.q.position.copy(inPlane(Math.cos(a) * (r0 + e * 0.6), Math.sin(a) * (r0 + e * 0.6), 0)); o.q.quaternion.copy(cam.quaternion);
     } }
   haloM.opacity = (LEVEL === 0 ? 0 : 1) * (0.85 + 0.12 * Math.sin(t * 5)) * span(t, 0, 0.25) * (1 - span(t, CAST + SHATTER, CAST + SHATTER + 0.1));
   for (const o of motes) {
     const life = 0.8, start = 0.1 + (o.i * 0.618 % 1) * 0.6, u = (t - start) / life, a = o.i * 2.39996, d = R * (0.6 + (o.i % 4) * 0.14);
     o.m.opacity = u < 0 || u > 1 ? 0 : Math.sin(u * Math.PI) * 0.95;
-    o.q.position.set(sigil.position.x + Math.cos(a) * d + Math.sin(u * 4 + o.i) * 0.06, sigil.position.y + Math.sin(a) * d + u * 0.7, sigil.position.z + 0.12);
+    o.q.position.copy(inPlane(Math.cos(a) * d + Math.sin(u * 4 + o.i) * 0.06, Math.sin(a) * d, 0)); o.q.position.y += u * 0.7; o.q.quaternion.copy(cam.quaternion);
   }
   cracks.forEach((m, i) => m.opacity = LEVEL === 0 ? 0 : span(t, CAST + 0.06 + 0.04 * i, CAST + 0.1 + 0.04 * i) * (t < CAST + SHATTER ? 1 : 0));
   burstM.opacity = t >= CAST && t < CAST + 0.06 ? 1 : 0; // one hard frame, no fade burst.rotation.z = 0.2;
@@ -167,8 +197,8 @@ window.renderAt = (t) => {
   for (const f of flakes) {
     const ft = t - (CAST + SHATTER);
     if (ft < 0) { f.m.opacity = 0; continue; }
-    const p = f.p0.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), sigil.rotation.z).add(sigil.position);
-    f.q.position.set(p.x + f.v.x * ft, p.y + f.v.y * ft - 6 * ft * ft, p.z + f.v.z * ft);
+    const p = inPlane(f.p0.x, f.p0.y, 0);
+    f.q.position.copy(p).add(f.v.clone().applyQuaternion(FRAME).multiplyScalar(ft)); f.q.position.y -= 6 * ft * ft;
     f.q.rotation.set(ft * f.spin, ft * f.spin * 0.7, ft * 2);
     f.m.opacity = 1 - span(ft, 0.5, 0.9);
   }
@@ -195,12 +225,11 @@ window.renderAt = (t) => {
   stages[1].emissive.copy(rest).lerp(PALE, hot).multiplyScalar(t >= ARRIVE ? 0.45 + 0.4 * hot : 0);
   r.render(scene, cam);
 };
-// strands are built in sigil-relative space once the sigil sits at the hand
-sigil.position.set(4.2, 3.4, 0.35);
+pose(1.2);
 for (const s of strands) {
-  const n = strands.indexOf(s), i = n / 2, a = sigil.position.clone().add(new THREE.Vector3((n % 2 ? 1 : -1) * 0.53, -0.05 + (i - 1) * 0.08, 0)); // from the side corners of the mark
+  const n = strands.indexOf(s), i = n / 2, a = tip.position.clone().add(new THREE.Vector3((n % 2 ? 1 : -1) * 0.53, -0.05 + (i - 1) * 0.08, 0).applyQuaternion(cam.quaternion)); // from the side corners of the mark
   const end = new THREE.Vector3(0.1 + (i - 1) * 0.15, 3.35 + (i - 1) * 0.08, 0.56);
-  const mid = a.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.55 + (i - 1) * 0.3, 1.1));
+  const mid = a.clone().lerp(end, 0.5).add(new THREE.Vector3(-0.9 - (i - 1) * 0.25, 0.5 + (i - 1) * 0.3, 0.9)); // round the seal, not through it
   const curve = new THREE.CatmullRomCurve3([a, mid, end]);
   s.curve = curve;
   s.tip = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 8), new THREE.MeshBasicMaterial({ color: LIT.clone().lerp(HEAL, 0.5) })); s.tip.geometry.scale(1, 3, 1); s.tip.visible = false; g.add(s.tip);

@@ -3,12 +3,12 @@
 Roblox from the Theme (gold while it lives, clay toward Fog as it dies).
 
 v3 (owner, Dec 21: "more mesopotamian inspired with cuneiform included", "ethereal gold hue"): a double ruled ring with
-a band of eight cuneiform signs and, in the middle, the mark of the spell's domain (owner, Dec 21): Holy, a diamond of four wedges round the
-god-star. The signs are real ones, chosen for meaning, not copied from a text: KU3 holy, ZI breath, TI and LA life, SILIM (DI) whole, A and ZU healer, SHU hand.
+a band of eight cuneiform signs and, in the middle, the mark of the spell's domain (owner, Dec 21): Holy, a diamond of four wedges, round the
+god-star, which is its own cell because it rises alone at the end. The signs are real ones, chosen for meaning, not copied from a text: KU3 holy, ZI breath, TI and LA life, ME divine power, A and ZU healer, SHU hand.
 They are drawn from Noto Sans Cuneiform (OFL 1.1; only the painted picture ships, not the font):
     npm pack @fontsource/noto-sans-cuneiform   ->  package/files/noto-sans-cuneiform-cuneiform-400-normal.woff
 
-Cells: SignKU3 SignZI SignTI SignLA / SignDI SignA SignZU SignSHU / Ring Holy Crack Burst / Flash Halo Pulse Mote.
+Cells: SignKU3 SignZI SignTI SignLA / SignME SignA SignZU SignSHU / Ring Holy Crack Burst / Star Halo Pulse Mote.
 Solid pieces carry a baked dark under-stroke (UNDER): the tint multiplies it, so one card shows two values on a light sky.
 
     python3 roblox/tools/mend_sigil/paint.py <cuneiform font> [outdir]   (default roblox/assets/vfx)
@@ -23,11 +23,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 CELL, GRID, K = 256, 4, 4
 N = CELL * K
 UNDER = 0.3  # value of the under-stroke: gold times this is a dark bronze near Fog
-UNDER_WIDTH = {"Ring": 2.0, "Pulse": 2.0, "Holy": 3.5}  # px of dark that shows round a stroke; signs take 4
+UNDER_WIDTH = {"Ring": 2.0, "Pulse": 2.0, "Holy": 3.5, "Star": 3.5}  # px of dark that shows round a stroke; signs take 4
 UNDER_ALPHA = 0.8  # the light behind shows through a little, so it stays airy
 SIGNS = {"SignKU3": 0x121AC, "SignZI": 0x12363, "SignTI": 0x122FE, "SignLA": 0x121B7,
-         "SignDI": 0x12072, "SignA": 0x12000, "SignZU": 0x1236A, "SignSHU": 0x122D7}
-NAMES = list(SIGNS) + ["Ring", "Holy", "Crack", "Burst", "Flash", "Halo", "Pulse", "Mote"]
+         "SignME": 0x12228, "SignA": 0x12000, "SignZU": 0x1236A, "SignSHU": 0x122D7}
+NAMES = list(SIGNS) + ["Ring", "Holy", "Crack", "Burst", "Star", "Halo", "Pulse", "Mote"]
 
 
 def px(x, y):
@@ -167,15 +167,15 @@ def over(m, piece, gap=4):
 
 def holy(seed):
     """Holy magic's own mark, for the middle of the seal (owner's pick of six, Dec 21): the diamond of the sign SILIM
-    (whole, well) made of four even wedges, with the god-star held inside."""
+    (whole, well) made of four even wedges. The god-star stands inside it."""
     m = np.zeros((N, N), np.float32)
     corners = [(0, -112), (112, 0), (0, 112), (-112, 0)]
     for i, (x, y) in enumerate(corners):
         to = corners[(i + 1) % 4]
         angle = math.degrees(math.atan2(to[1] - y, to[0] - x))
         c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-        m = over(m, wedge(x + c * 12, y + s * 12, angle, 138, 46, 6), 3)
-    return pressed(np.maximum(m, star(0, 0, 44, 14)), seed)
+        m = over(m, wedge(x + c * 12, y + s * 12, angle, 138, 48, 8.5), 3)
+    return pressed(m, seed)
 
 
 def crack(seed):
@@ -215,15 +215,6 @@ def halo():
     return np.exp(-((d - 72) / 24) ** 2) * 0.55 * np.clip((124 - d) / 14, 0, 1) + soft(60, 1.6) * 0.35
 
 
-def flash():
-    """The final flash at level 0 and up: one thin broken ink ring, no glow."""
-    pts = [(math.cos(t / 180 * math.pi) * 96, math.sin(t / 180 * math.pi) * 96) for t in range(0, 362, 2)]
-    m = line(pts, 3.5, 0.5)
-    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
-    gaps = np.sin(np.arctan2(yy - N / 2, xx - N / 2) * 7) > -0.7
-    return m * gaps
-
-
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -232,8 +223,8 @@ def main():
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "..", "..", "assets", "vfx")
     os.makedirs(out, exist_ok=True)
     cells = [sign(font, code, 40 + i * 3) for i, code in enumerate(SIGNS.values())]
-    cells += [ring(19), holy(61), crack(20), burst(), flash(), halo(), pressed(circle(100, 9), 27), soft(120, 2.2)]
-    rimmed = tuple(SIGNS) + ("Ring", "Holy", "Pulse")
+    cells += [ring(19), holy(61), crack(20), burst(), pressed(star(0, 0, 53, 17), 63), halo(), pressed(circle(100, 9), 27), soft(120, 2.2)]
+    rimmed = tuple(SIGNS) + ("Ring", "Holy", "Star", "Pulse")
     sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
     for i, (name, mask) in enumerate(zip(NAMES, cells)):
         img = save(mask, mask if name in rimmed else None, UNDER_WIDTH.get(name, 4.0))
