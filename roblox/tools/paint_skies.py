@@ -51,11 +51,15 @@ def mix(a, b, t):
 WEATHER = {
     "Clear": dict(Seed=1, Clouds=[layer(1.3, 2.3, 0.5, 3.0, 1.1, seed=2, clear=9), layer(1.0, 5.6, 0.5, 8.0, 2.2, seed=5, clear=9)], Haze=30, Wisp=0.5),
     "Cloudy": dict(Seed=2, Clouds=[layer(1.0, 8.0, 0.72, 11, 2.8, seed=2, clear=8), layer(1.3, 2.3, 0.5, 3.4, 1.2, seed=12, clear=6)], Haze=32, Wisp=0.45),
-    "Overcast": dict(Seed=3, Clouds=[layer(0.7, 2.6, 0.6, 3.0, 1.4, seed=13, clear=16)], Haze=30, Sheet=dict(seed=0.31, size=1.5, roll=0.55)),
-    "Rain": dict(Seed=4, Clouds=[layer(0.6, 2.0, 0.7, 3.0, 1.3, seed=6, clear=13)], Haze=24, Sheet=dict(seed=0.57, size=1.25, roll=0.75), Veils=0.8),
-    "Storm": dict(Seed=5, Clouds=[layer(0.9, 10, 0.7, 12, 3.2, seed=16, clear=15, anvil=0.8)], Haze=45,
-                  Sheet=dict(seed=0.83, size=2.1, roll=1.0), Veils=0.5),
-    "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.0, 0.7, 3.2, 1.8, seed=17, clear=4)], Haze=7, Wisp=0.35, Murk=0.5),
+    "Overcast": dict(Seed=3, Clouds=[layer(0.7, 2.6, 0.7, 4.0, 1.4, seed=13, clear=16, slope=1)], Haze=30, Sheet=dict(seed=0.31, size=0.62, relief=0.62)),
+    "Rain": dict(Seed=4, Clouds=[layer(0.6, 1.8, 0.75, 4.0, 1.3, seed=6, clear=13, slope=1)], Haze=20,
+                 Sheet=dict(seed=0.57, size=0.42, relief=0.75, rag=0.8, mass=0.25), Veils=1.0),
+    # the storm's one thunderhead stands to the south-east, the rest of its bank stays low
+    "Storm": dict(Seed=5, Clouds=[layer(0.9, 5.5, 0.75, 9, 2.6, seed=16, clear=17, slope=1),
+                                  layer(0.9, 14, 1, 1, 5, detail=0.4, density=5, seed=4, anvil=1, heaps=[
+                                      (19, 20, 6.5, 1.25), (14, 24, 5, 0.85), (24, 15, 5, 0.72), (9, 27, 5.5, 0.5), (28, 9, 6, 0.45), (1, 30, 7, 0.36)])],
+                  Haze=45, Sheet=dict(seed=0.83, size=0.5, relief=1.0, rag=0.3, mass=1.0), Glow=0.45, Veils=0.5),
+    "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.6, 0.92, 3.2, 1.8, seed=17, clear=4, slope=1)], Haze=7, Wisp=0.35, Murk=0.5),
 }
 SAMPLES = 2  # rays per pixel along each side
 FINE = 2.5  # march steps against the C code's plain step
@@ -81,7 +85,7 @@ COLOURS = {
     "RainDay": "4A4470 5E5884 7A7498 2E2A50 5A5482 8E88B0 6E6890",
     "RainDusk": "2C1E44 4A2C58 7A3840 22183A 4C3060 8A3C48 5A3050 8A3C40",
     "RainNight": "28284A 30305E 3E3C74 262644 383868 54528C 34346A",
-    "StormDawn": "16122A 2A2244 A8A848 0E0C1E 2C2648 5E5880 3A3848 B0B048",
+    "StormDawn": "16122A 2A2244 A08648 0E0C1E 2C2648 5E5880 3A3848 A88C48",
     "StormDay": "141026 241C40 3A3058 0C0A1C 2A2248 5A5080 2E2648",
     "StormDusk": "120A1E 2A1230 D0481C 0A0614 2A1430 7A3028 4A2030 D8501C",
     "StormNight": "2A2836 302C42 3A3454 28262E 342E48 4C4470 2E2A40",
@@ -187,7 +191,7 @@ def paint(d, look):
 
     if look.get("Sheet"):
         c = ceiling(d, **look["Sheet"])
-        ceil = mix(mix(shadow, body, smooth(0.12, 0.55, c[..., 0])), lit, smooth(0.5, 0.95, c[..., 0]) * 0.8)
+        ceil = mix(mix(shadow, body, smooth(0.12, 0.55, c[..., 0])), lit, smooth(0.5, 0.95, c[..., 0]) * look.get("Glow", 0.8))
         img = mix(ceil, haze, 1 - np.exp(-(c[..., 1] / 13) ** 1.4))
 
     if look.get("Band"):
@@ -207,8 +211,8 @@ def paint(d, look):
     if look.get("Veils"):
         lean = az + el * 0.5  # rain hangs in slanted curtains under the ceiling
         ring = np.stack((np.cos(lean), np.zeros_like(el), np.sin(lean)), -1)
-        v = smooth(0.42, 0.8, fbm(ring, 2.2, grids[4], 5)) * smooth(0.0, 0.03, el) * smooth(0.26, 0.05, el)
-        img = mix(img, shadow * 0.6 + haze * 0.4, v * look["Veils"] * 0.6)
+        v = smooth(0.40, 0.92, fbm(ring, 5.0, grids[4], 3)) * smooth(0.0, 0.03, el) * smooth(0.34, 0.06, el)
+        img = mix(img, shadow * 0.7 + haze * 0.3, v * look["Veils"] * 0.75)
 
     if look.get("Murk"):
         m = look["Murk"] * (0.55 + 0.45 * smooth(0.6, 0.0, el))

@@ -91,8 +91,9 @@ typedef struct {
 	float anvil;          /* 0..1: tops spread */
 	float reach;          /* km the layer runs */
 	float seed;
+	float slope;          /* 0..1: how gently a cloud falls off at its ends (0 stands like a wall) */
 	float heaps;
-	float heap[8][4];     /* x, z, radius, height share */
+	float heap[8][4];     /* x, z, radius, height share (over 1: a tower with a full core) */
 } Layer;
 
 #define CURVE 2600.0f /* radius of the world in km: far cloud sinks to the horizon */
@@ -103,7 +104,7 @@ static float column(const Layer *l, float x, float z) { /* 0..1: how strongly a 
 		for (int i = 0; i < (int)l->heaps; i++) {
 			float dx = (x - l->heap[i][0]) / l->heap[i][2], dz = (z - l->heap[i][1]) / l->heap[i][2];
 			float d = 1 - dx * dx - dz * dz;
-			if (d > 0) { d = sqrtf(d) * l->heap[i][3]; c = c + d - c * d * (c > d ? d / c : c / d) * .5f - (c < d ? c : d) * .5f; }
+			if (d > 0) { d = fminf(sqrtf(d) * l->heap[i][3], 1); c = c + d - c * d * (c > d ? d / c : c / d) * .5f - (c < d ? c : d) * .5f; }
 		}
 		return c > 1 ? 1 : c;
 	}
@@ -114,12 +115,14 @@ static float column(const Layer *l, float x, float z) { /* 0..1: how strongly a 
 	n = .5f + (n - .5f) * 1.35f;
 	float big = tex2(x / (l->size * 31) + l->seed * .13f, z / (l->size * 31) - l->seed * .29f); /* whole regions with more or less cloud */
 	n += (big - .5f) * .55f;
-	float c = sm(.72f - l->cover * .52f, .92f - l->cover * .40f, n);
+	float c = sm(.72f - l->cover * .52f, .92f - l->cover * .40f + l->slope * .22f, n);
 	if (l->clear > 0) c *= sm(l->clear * .7f, l->clear * 1.5f, sqrtf(x * x + z * z));
 	return c;
 }
 static float density(const Layer *l, float x, float y, float z, float col, int fine, float *hh) {
-	float tall = l->base + (l->top - l->base) * (l->heaps > 0 ? .12f + .88f * col : .12f + .88f * col * col);
+	float up = l->heaps > 0 ? col : col * col;
+	if (l->slope > 0) up += (clampf(col * 2 - 1, 0, 1) - up) * l->slope; /* cloud starts at col about .5: rise from nothing there */
+	float tall = l->base + (l->top - l->base) * (.12f + .88f * up);
 	float s = 1 / (l->billow * 4);
 	float wave = tex3(fine_tex, x * s * .8f, l->seed, z * s * .8f);
 	float curl = l->heaps > 0 ? (1 - col) * (1 - col) * .55f : 0; /* a lone heap rounds up underneath towards its ends */
@@ -194,29 +197,52 @@ void render(const float *from, const float *dirs, int n, const Layer *l, int cur
 	}
 }
 
-/* A closed ceiling seen from below: rolls and hanging lumps on a plane 1 km up. Out per ray: light 0..1
- * (thin places glow, lumps are dark, their flanks towards the horizon catch light), distance in km. */
-static float lumps(float x, float z, float seed, float size, float roll, float blur) {
-	float s = 1 / (size * 4);
-	float wx = x + (tex2(x * s * .5f + seed, z * s * .5f) - .5f) * size * .8f, wz = z + (tex2(z * s * .5f, x * s * .5f + seed) - .5f) * size * .8f;
-	float u = wx * s, v = wz * s * roll; /* roll < 1 stretches the lumps into long waves */
-	float a = tex3(base_tex, u, seed, v), b = tex3(fine_tex, u * 2.3f, seed + .3f, v * 2.3f), c = tex3(fine_tex, u * 6.1f, seed + .6f, v * 6.1f);
-	float m = tex2(x * s * .33f + seed * 1.7f, z * s * .33f);
-	return a * .55f + m * .6f + (b - .45f) * .30f * sm(1.6f, .3f, blur) + (c - .45f) * .12f * sm(.6f, .1f, blur) - .25f;
+/* A closed ceiling seen from below: round bellies hanging from a heavy roof. A flat plane would smear them
+ * into streaks that run to one point, so they lie on a dome instead: round overhead, smaller and flatter
+ * towards the horizon, the same in every direction. Out per ray: light 0..1, distance in km. */
+typedef struct {
+	float seed, size;     /* size: one belly, as a share of the sky's height */
+	float relief;         /* 0..1: how deep the bellies hang */
+	float rag;            /* 0..1: torn, small-scale edges */
+	float mass;           /* 0..1: how dark the few great masses get */
+} Roof;
+
+static float bellies(float x, float z, unsigned s) { /* smooth union of domes: rounded bellies, soft creases */
+	int ix = floorf(x), iz = floorf(z);
+	float sum = 0;
+	for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+		int cx = ix + i, cz = iz + j;
+		float dx = cx + .12f + .76f * rnd(cx, cz, 1, s) - x, dz = cz + .12f + .76f * rnd(cx, cz, 2, s) - z;
+		float w = 1.5f + 1.5f * rnd(cx, cz, 3, s);
+		sum += expf(7 * (.55f * rnd(cx, cz, 4, s) - w * (dx * dx + dz * dz)));
+	}
+	return logf(sum + 1e-9f) / 7;
 }
-void ceiling_(const float *dirs, int n, float seed, float size, float roll, float *out) {
+static float roof(const Roof *r, float x, float z) {
+	float s = 1 / r->size;
+	float wx = tex2(x * .07f * s + r->seed, z * .07f * s) - .5f, wz = tex2(z * .07f * s, x * .07f * s + r->seed + .4f) - .5f;
+	float u = x * s + wx * .9f + r->seed * 40, v = z * s + wz * .9f;
+	float h = bellies(u, v, 71) * .60f + bellies(u * 2.3f + wx, v * 2.3f, 72) * .24f;
+	float torn = tex2(u * .16f, v * .16f + r->seed) - .5f, fine = tex2(u * .47f + .3f, v * .47f) - .5f;
+	return h + bellies(u * 5.3f, v * 5.3f + wz, 73) * (.05f + .05f * r->rag) + torn * (.25f + .7f * r->rag) + fine * (.06f + .22f * r->rag);
+}
+void ceiling_(const float *dirs, int n, const Roof *r, float *out) {
 	init();
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(dynamic, 512)
 	for (int i = 0; i < n; i++) {
 		const float *d = dirs + i * 3;
-		float f = d[0] * d[0] + d[2] * d[2], y = d[1] > -.01f ? d[1] : -.01f;
-		float t = 2 / (y + sqrtf(y * y + 2 * f / 900)); /* the plane bends down to the horizon */
-		float x = d[0] * t, z = d[2] * t, e = .05f + t * .012f, blur = t * .05f / size;
-		float h = lumps(x, z, seed, size, roll, blur);
-		float inv = 1 / sqrtf(f + 1e-6f), ax = d[0] * inv * e, az = d[2] * inv * e;
-		float g = (lumps(x + ax, z + az, seed, size, roll, blur) - h) / e * size; /* flank that looks to the horizon behind it */
-		float over = lumps(x + .7f * e, z - .7f * e, seed, size, roll, blur) - h; /* overhead, one steady side light */
-		out[i * 2] = clampf(.95f - h * 1.05f - g * .22f + over / e * size * .10f, 0, 1);
-		out[i * 2 + 1] = t;
+		float f = sqrtf(d[0] * d[0] + d[2] * d[2]) + 1e-6f, y = d[1] > 0 ? d[1] : 0;
+		float rad = 2 * f / (1 + y) * expf(.55f * (2 / 3.0f - y + y * y * y / 3)); /* round overhead, flatter and smaller low down */
+		float ax = d[0] / f, az = d[2] / f, x = ax * rad, z = az * rad, e = r->size * .05f;
+		float h = roof(r, x, z);
+		float out_ = (roof(r, x + ax * e, z + az * e) - h) / e * r->size, side = (roof(r, x - az * e, z + ax * e) - h) / e * r->size;
+		float m = tex2(x * .055f + r->seed * 1.9f, z * .055f - r->seed) * .75f + tex2(x * .15f, z * .15f + r->seed) * .25f;
+		float dark = sm(.44f, .60f, m + h * .05f) * r->mass;
+		/* belly bottoms lie in shade, creases let light through, flanks towards the horizon catch it */
+		float slope = (-out_ * .8f + side * .35f) * .30f;
+		float l = .50f - r->relief * (h * .55f - .02f) + r->relief * slope / sqrtf(1 + slope * slope * 3);
+		if (l > .52f) l = .52f + .30f * (1 - expf((.52f - l) / .30f)); /* no flat white holes */
+		out[i * 2] = clampf(l * (1 - .62f * dark) + .04f * (1 - dark), 0, 1);
+		out[i * 2 + 1] = 2 / (y + sqrtf(y * y + 2 * f * f / 900)); /* km along a bent plane, for the haze */
 	}
 }

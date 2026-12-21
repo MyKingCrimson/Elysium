@@ -11,15 +11,19 @@ SRC = Path(__file__).with_name("clouds.c")
 
 class Layer(ctypes.Structure):
     _fields_ = [(n, ctypes.c_float) for n in (
-        "base", "top", "cover", "size", "billow", "detail", "density", "clear", "anvil", "reach", "seed", "heaps")] + [
+        "base", "top", "cover", "size", "billow", "detail", "density", "clear", "anvil", "reach", "seed", "slope", "heaps")] + [
         ("heap", (ctypes.c_float * 4) * 8)]
 
 
-def layer(base, top, cover, size, billow, detail=0.45, density=14, clear=6, anvil=0, reach=70, seed=0, heaps=()):
-    out = Layer(base, top, cover, size, billow, detail, density, clear, anvil, reach, seed, len(heaps))
+def layer(base, top, cover, size, billow, detail=0.45, density=14, clear=6, anvil=0, reach=70, seed=0, slope=0, heaps=()):
+    out = Layer(base, top, cover, size, billow, detail, density, clear, anvil, reach, seed, slope, len(heaps))
     for i, h in enumerate(heaps):
         out.heap[i] = (ctypes.c_float * 4)(*h)
     return out
+
+
+class Roof(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_float) for n in ("seed", "size", "relief", "rag", "mass")]
 
 
 _lib = None
@@ -51,10 +55,9 @@ def march(dirs, spec, origin=None, quality=1.0):
     return out.reshape(*shape, 4)
 
 
-def ceiling(dirs, seed, size, roll):
+def ceiling(dirs, seed, size, relief, rag=0, mass=0):
     """A closed ceiling from below: dirs (..., 3) -> (..., 2): light 0..1, km"""
     d = np.ascontiguousarray(dirs, np.float32).reshape(-1, 3)
     out = np.zeros((len(d), 2), np.float32)
-    f = ctypes.c_float
-    lib().ceiling_(_ptr(d), len(d), f(seed), f(size), f(roll), _ptr(out))
+    lib().ceiling_(_ptr(d), len(d), ctypes.byref(Roof(seed, size, relief, rag, mass)), _ptr(out))
     return out.reshape(*dirs.shape[:-1], 2)
