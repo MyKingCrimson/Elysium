@@ -161,15 +161,15 @@ function seaDrop(p,v,big){if(nK('drop')>=15)return;const sz=[.12,.22,.35][big==n
 // In Roblox: 3 modelled wave-crescent MeshParts (rising, curling, falling) swapped and scaled along the arc.
 const cols=[];const NS=6;const toFoe=foe.position.clone().sub(hero.position).setY(0).normalize();
 function seaEmit(t,hand,tip,ph,pt,vel){if(!SEA||!ph||t<TW||t>TS+.01)return;const dist=tip.distanceTo(pt);seaArc+=dist;
- if(seaArc>2.2&&Math.floor(t*240)%2==0){const base=hand.clone().lerp(tip,.92);const out=tip.clone().sub(hero.position).setY(0);const pn=AX.clone().normalize();if(pn.dot(cam.position.clone().sub(base))<0)pn.negate();const F=pn.multiplyScalar(.7).addScaledVector(toFoe,.25).normalize(); /* curl out of the swing plane so its hollow is seen */
-  const rad=tip.clone().sub(hand).normalize();const U=rad.multiplyScalar(.8).add(new T.Vector3(0,.2,0)).normalize();cols.push({t0:t,b:base,F,U,s:seaArc,landed:0,sd:R(),pts:[]})}
+ if(seaArc>2.2&&(Math.floor(t*240)%2==0||t>TS-.04)){const base=hand.clone().lerp(tip,.92);const out=tip.clone().sub(hero.position).setY(0);const F=toFoe.clone(); /* curl toward the target, the same for every viewer */
+  const rad=tip.clone().sub(hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize(); /* rise partly out of the swing plane (fixed side) so it has a face from behind too */cols.push({t0:t,b:base,F,U,s:seaArc,landed:0,sd:R(),pts:[]})}
  if(!seaCaught){for(let k=0;k<=10;k++){const p=hand.clone().lerp(tip,.5+k*.05);if(p.x>foe.position.x-1.1&&p.y>.5&&p.y<5.2&&Math.abs(p.z-foe.position.z)<.9){seaCaught=1;
    for(let j=0;j<4;j++)seaDrop(new T.Vector3(foe.position.x-.6,2.1+R()*1.4,foe.position.z+(R()-.5)*1.2),new T.Vector3(-3-R()*4,1+R()*3,(R()-.5)*6));break}}}}
 // section of one column at age a: base thrown slightly forward, sheet grows, lip curls over (curl runs along the cut because columns are born in order)
-function section(c,a){const L=3.2*Math.min(1,a/.09)*(.85+.3*c.sd),cu=3.3*smooth(.03,.15,a),fall=a>.14?.5*G*2.5*(a-.14)*(a-.14):0;
+function section(c,a){const L=3.2*Math.min(1,a/.09)*(.9+.12*c.sd)+ (.55*Math.sin(c.s*.78+1.3)+.25*Math.sin(c.s*1.9+.4))*Math.min(1,a/.09),cu=3.3*smooth(.03,.15,a),fall=a>.14?.5*G*2.5*(a-.14)*(a-.14):0;
  const b=c.b.clone().addScaledVector(c.F,1.8*a+1.2*Math.max(0,a-.1));b.y+=Math.min(a,.14)*1.0-fall;const up=c.U;const P=[];let p=b.clone();P.push(p.clone());
  for(let j=1;j<NS;j++){const u=(j-.5)/(NS-1);const th=cu*Math.pow(Math.max(0,(u-.25)/.75),1.3);const d=up.clone().multiplyScalar(Math.cos(th)).addScaledVector(c.F,Math.sin(th)*1.1);p.addScaledVector(d,L/(NS-1));P.push(p.clone())}
- for(const q of P)q.y=Math.max(.03,q.y);return P}
+ return P}
 function smooth(e0,e1,x){const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)}
 function seaStep(){const add=[];const t=simT;
  for(const c of cols){const a=t-c.t0;if(a>.5)continue;c.pts=section(c,a);
@@ -182,27 +182,37 @@ function seaStep(){const add=[];const t=simT;
   else if(o.k=='drop'){o.v.y-=G*DT;o.p.addScaledVector(o.v,DT);if(o.p.y<.05&&o.v.y<0)o.dead=1}}
  for(let i=water.length-1;i>=0;i--){const o=water[i];if(o.dead||o.age>o.life)water.splice(i,1)}water.push(...add)}
 const waveMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{night:{value:NIGHT?1:0}},
- vertexShader:`attribute vec3 ws;varying vec3 vw;void main(){vw=ws;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform float night;varying vec3 vw;
+ vertexShader:`attribute vec4 ws;varying vec4 vw;void main(){vw=ws;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float night;varying vec4 vw;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){float s=vw.x,u=vw.y,a=vw.z; // s studs along the cut, u 0 base..1 lip, a column age
-   vec3 tide=mix(vec3(.24,.54,.68),vec3(.13,.30,.42),night),deep=mix(vec3(.08,.24,.38),vec3(.04,.11,.20),night),foamc=mix(vec3(.94,.97,.96),vec3(.70,.76,.82),night);
-   bool front=gl_FrontFacing;vec3 c=front?mix(tide,deep,smoothstep(.2,.8,u)):tide*1.05;
-   float streak=smoothstep(.72,.9,n(vec2(s*.35,u*7.)));c=mix(c,c*1.25+.05,streak*.5);
-   // lip breaks into round-ended fingers after ~0.12 s
-   float br=smoothstep(.10,.16,a);float sw=s*.9+1.2*n(vec2(s*.5,3.));float cell=floor(sw);float fx=fract(sw)-.5;float rw=.16+.14*h(vec2(cell,2.));float tipU=.8+.17*h(vec2(cell,1.));float cutU=.74+.06*n(vec2(s*3.,1.));
-   float fing=1.-smoothstep(rw-.04,rw,length(vec2(fx,max(0.,u-tipU+rw*.5)*2.)));fing*=step(.4,h(vec2(cell,5.)));float lipCut=mix(1.,max(step(u,cutU),fing*step(u,tipU+.1)),br);
-   float edge=1.-smoothstep(.9,1.,u)*(1.-br);float body=lipCut*smoothstep(0.,.08,u)*edge;
-   float lace=smoothstep(.38,.6,n(vec2(s*2.2,u*5.))*.65+n(vec2(s*5.,u*11.))*.35);
-   float lace2=smoothstep(.3,.55,n(vec2(s*1.6,u*4.))*.6+n(vec2(s*4.,u*9.))*.4);float foam=(lace2*smoothstep(.55,.75,u)+lace*(front?smoothstep(.35,.7,u)*.5:0.))*body;
+  void main(){float s=vw.x,u=vw.y,a=vw.z,e=vw.w; // s studs along the cut, u 0 base..1 lip, a column age, e studs to the nearer end of the sweep
+   vec3 tide=mix(vec3(.30,.60,.74),vec3(.15,.33,.46),night),deep=mix(vec3(.04,.17,.30),vec3(.02,.08,.15),night),foamc=mix(vec3(.95,.98,.97),vec3(.72,.78,.84),night);
+   // value: dark hollow just under the lip, lightening toward the base
+   float hol=smoothstep(.3,.62,u)*(1.-smoothstep(.8,.92,u));vec3 c=mix(tide,deep,hol);c=mix(c,tide*1.15,(1.-smoothstep(0.,.35,u))*.5);
+   // 8-10 curved flow streaks, light and dark, sliding along the sweep
+   float st1=smoothstep(.74,.9,n(vec2(s*.45-a*6.,u*6.+s*.25)));float st2=smoothstep(.76,.92,n(vec2(s*.4-a*5.+9.,u*7.-s*.2)));c=mix(c,c*1.35+.06,st1*.55);c=mix(c,c*.55,st2*.5);
+   // ragged base thinning to nothing; ends of the sweep taper to a point
+   float base=smoothstep(.02,.22,u+(n(vec2(s*2.5,1.))-.5)*.18);float tip=1.-smoothstep(e*.55-.05,e*.55+.05,u-.02);
+   // lip: before the break a ragged edge; after it, longer round-ended fingers, blue with a white tip
+   float br=smoothstep(.10,.16,a);float sw=s*.9+1.2*n(vec2(s*.5,3.));float cell=floor(sw);float fx=fract(sw)-.5;float rw=.12+.1*h(vec2(cell,2.));
+   float cutU=.72+.05*n(vec2(s*3.,1.));float tipU=.86+.13*h(vec2(cell,1.));
+   float fing=(1.-smoothstep(rw-.04,rw,length(vec2(fx,max(0.,u-tipU+rw*.4)*1.5))))*step(.35,h(vec2(cell,5.)));
+   float edgeU=.93+.06*n(vec2(s*1.7,4.));float lipCut=mix(step(u,edgeU),max(step(u,cutU),fing*step(u,tipU+.08)),br);
+   float body=lipCut*base*tip;if(body<.01)discard;
+   // foam: wide uneven lip band + 5-7 long torn tongues spilling down the front along the flow
+   float lace=smoothstep(.32,.6,n(vec2(s*1.8,u*4.))*.6+n(vec2(s*4.5,u*9.))*.4);
+   float wid=.12+.22*n(vec2(s*.35,7.));float band=smoothstep(.93-wid-.25*br,.93-wid*.5-.2*br,u);
+   float tx=abs(fract(s*.38+.4*n(vec2(s*.3,u*1.5)))-.5);float tongue=(1.-smoothstep(.04,.09+.05*u,tx))*smoothstep(.25,.6,u)*(1.-band);
+   float ftip=fing*br*smoothstep(tipU-.12,tipU,u);
+   float foam=clamp(band*lace*1.2+tongue*lace*.9+ftip,0.,1.);
    float fade=1.-smoothstep(.26,.4,a);
-   float al=clamp(.66*body+foam*.5,0.,1.)*fade;vec3 col=mix(c,foamc,clamp(foam*1.4,0.,1.));gl_FragColor=vec4(col*al,al);}`});
+   float bodyA=mix(.5,.85,hol);float al=clamp(bodyA*body+foam*.4,0.,1.)*fade;vec3 col=mix(c,foamc,foam);gl_FragColor=vec4(col*al,al);}`});
 const waveGeo=new T.BufferGeometry();const waveM=new T.Mesh(waveGeo,waveMat);waveM.frustumCulled=false;waveM.renderOrder=2.4;if(SEA)sc.add(waveM);
 function seaBuild(){if(!SEA)return;
- {const t=simT;const live=cols.filter(c=>t-c.t0<.45&&c.pts.length);const pos=[],ws=[],id=[];
-  live.forEach((c,i)=>{const a=t-c.t0;c.pts.forEach((p,j)=>{pos.push(p.x,p.y,p.z);ws.push(c.s,j/(NS-1),a)});if(i){const b0=(i-1)*NS,b1=i*NS;for(let j=0;j<NS-1;j++)id.push(b0+j,b1+j,b0+j+1,b0+j+1,b1+j,b1+j+1)}});
-  waveGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));waveGeo.setAttribute('ws',new T.Float32BufferAttribute(ws,3));waveGeo.setIndex(id)}const pos=[],uv=[],pr=[],id=[];const cp=cam.position;
+ {const t=simT;const live=cols.filter(c=>t-c.t0<.45&&c.pts.length);const pos=[],ws=[],id=[];const s0=live.length?live[0].s:0,s1=cols.length?cols[cols.length-1].s:0;const fin=simT>TS+.01;
+  live.forEach((c,i)=>{const a=t-c.t0;const e=Math.min(c.s-cols[0].s,fin?s1-c.s:9);c.pts.forEach((p,j)=>{pos.push(p.x,p.y,p.z);ws.push(c.s,j/(NS-1),a,e)});if(i){const b0=(i-1)*NS,b1=i*NS;for(let j=0;j<NS-1;j++)id.push(b0+j,b1+j,b0+j+1,b0+j+1,b1+j,b1+j+1)}});
+  waveGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));waveGeo.setAttribute('ws',new T.Float32BufferAttribute(ws,4));waveGeo.setIndex(id)}const pos=[],uv=[],pr=[],id=[];const cp=cam.position;
  for(const o of water){const k0=pos.length/3;let A,B,c=o.p.clone();const g=o.age/o.life;let kind=0,fade=1;
   if(o.k=='card'){const sp=o.v.length();const ax=sp>.01?o.v.clone().divideScalar(sp):new T.Vector3(0,1,0);const side=ax.clone().cross(cp.clone().sub(o.p).normalize()).normalize();
    const sz=o.w*(.55+.45*Math.min(1,o.age/.08));A=ax.multiplyScalar(sz*.6);B=side.multiplyScalar(sz*.62);fade=1-Math.max(0,(g-.75)/.25)}
@@ -260,7 +270,7 @@ function build(t){
  glow.intensity=Math.min(1,energy/40)*(14+4*Math.sin(t*61)+3*Math.sin(t*37))*(MODE=='fire'?1:0);
  for(const m of[cutMat,flameMat,flameHot,emberMat,smokeMat,bodyMat])m.uniforms.t.value=t;
 }
-cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);
+if(Q.get('view')=='behind'){cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0)}
 window.END=1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm,nW:water.length,kinds:['card','crown','patch','drop'].map(nK)});
