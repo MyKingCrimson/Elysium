@@ -35,83 +35,96 @@ def round_back(side, middle):
     return side + [middle] + mirror(side)[::-1]
 
 
+def crown_side(x, az, drop, up=.13):
+    """A guide of the back hair: it rises out of the hair beside the parting and rolls straight back over the crown,
+    so the parting fades out under it instead of ending in a point. The outer guides slip under the side hair."""
+    if abs((az + 180) % 360 - 180) < 115:
+        return [top(x, -.20, .0), top(x * 1.12, -.08, up * .55), on(az, 54, up * .7)] + drop
+    return [top(x, -.24, -.01), top(x * 1.1, -.02, up * .92), top(x * 1.35, .24, up), on(az, 54, up * .75)] + drop
+
+
 @remake("SidePart")
 def _(h):
     h.part = -20
-    h.cap("soft", .03, segs=40, rings=8, shade=(.62, .56), inset=5)
+    h.cap("soft", .03, segs=40, rings=8, shade=(.6, .54), inset=5)
     p = -.25
     # sides and nape: short, lying close to the head
     low = [[on(a, 40, .05), on(a, 64, .085), at(a, .06, .075), at(a, z, .045)] for a, z in ((66, .0), (90, -.04), (114, -.26), (148, -.44))]
-    flow(h, round_back(low, [on(180, 40, .05), on(180, 64, .085), at(180, .06, .075), at(180, -.46, .045)]), 9, depth=.035, rings=7,
-         taper=.7, tip=.5, over=.5, curl=0, sheen=.12, widths=(1.1, .7, 1.2, .6, 1.4), root=.6)
-    # the crown, combed down over the back
+    flow(h, round_back(low, [on(180, 40, .05), on(180, 64, .085), at(180, .06, .075), at(180, -.46, .045)]), 7, depth=.035, rings=7,
+         taper=.7, tip=.5, over=.5, curl=0, sheen=2, widths=(1.3, .7, 1.2, .8, 1.4), root=.6)
+    # three broad locks roll back over the crown
     flow(h, [
-        [top(p, -.06, .075), on(-98, 42, .10), at(-110, .24, .095), at(-114, .04, .05)],
-        [top(p + .02, .02, .09), on(-140, 40, .11), at(-146, .20, .10), at(-148, -.10, .045)],
-        [top(p + .06, .03, .10), on(178, 38, .12), at(178, .20, .105), at(178, -.16, .045)],
-        [top(p + .06, -.06, .095), on(136, 38, .125), at(138, .20, .105), at(138, -.10, .045)],
-        [top(p + .06, -.14, .10), on(100, 38, .135), at(108, .22, .10), at(112, .02, .05)],
-    ], 7, depth=.05, rings=11, taper=.62, tip=.2, over=.5, curl=0, sheen=.36, gather=.15, groups=3)
-    # the short side of the parting
+        [top(-.50, -.16, .02), on(-96, 50, .09), at(-108, .22, .095), at(-116, .02, .055)],
+        [top(-.32, -.18, .03), top(-.40, .10, .10), on(-138, 54, .10), at(-144, .16, .095), at(-148, -.12, .05)],
+        [top(-.10, -.20, .03), top(-.10, .10, .125), on(-176, 50, .11), at(180, .16, .10), at(178, -.18, .05)],
+        [top(.14, -.20, .03), top(.20, .08, .13), on(142, 52, .10), at(140, .16, .095), at(138, -.12, .05)],
+        [top(.36, -.22, .03), top(.44, -.02, .10), on(106, 54, .095), at(110, .16, .09), at(112, .0, .055)],
+    ], 5, depth=.055, rings=13, taper=.66, tip=.15, over=.5, curl=.1, sheen=.36, widths=(1.1, .6, 1.5, .7, 1.2), gather=.1, groups=2)
+    # the short side of the parting: one lock over the temple, a thin one behind it
     flow(h, [
-        [top(p, -.47, .03), on(-40, 53, .075), at(-58, .26, .07), at(-75, .08, .045)],
-        [top(p, -.32, .06), on(-68, 46, .10), at(-86, .22, .085), at(-98, .0, .05)],
-        [top(p, -.08, .075), on(-102, 42, .105), at(-112, .20, .09), at(-120, -.02, .05)],
-    ], 3, depth=.05, rings=10, taper=.6, tip=.15, curl=.2, sheen=.4, widths=(1, .55, 1.2))
-    # one broad fringe from the parting across the forehead, the rest following it
+        [top(p, -.47, .03), on(-42, 52, .06), at(-58, .28, .055), at(-74, .08, .04)],
+        [top(p, -.32, .075), on(-68, 46, .085), at(-86, .22, .08), at(-92, .0, .045)],
+        [top(p, -.12, .10), on(-98, 45, .095), at(-110, .20, .085), at(-112, -.04, .045)],
+    ], 2, depth=.05, rings=12, taper=.5, curl=.25, sheen=.4, widths=(1.7, .7), lengths=(1, .97))
+    # one broad fringe from the parting, lying on the forehead, the rest following it
     flow(h, [
-        [top(p, -.47, .03), on(-16, 46, .085), on(12, 58, .085), at(38, .28, .08), at(62, .12, .065), at(80, -.02, .04)],
-        [top(p, -.38, .06), on(2, 34, .14), on(34, 50, .13), at(62, .24, .105), at(82, .08, .07), at(96, -.06, .04)],
-        [top(p, -.22, .08), top(.02, -.26, .15), on(66, 44, .14), at(86, .22, .11), at(100, .08, .075), at(108, -.08, .04)],
-        [top(p, .02, .055), top(.04, .0, .09), on(104, 41, .11), at(110, .22, .10), at(116, .06, .07), at(120, -.08, .045)],
-    ], 6, depth=.06, rings=13, taper=.62, curl=.2, sheen=.42, widths=(1.7, .6, 1.2, .5, 1.1, .8), over=.0, gather=.2, groups=2)
+        [top(p, -.47, .03), on(-16, 46, .04), on(12, 59, .035), at(38, .27, .035), at(62, .11, .035), at(80, -.03, .035)],
+        [top(p, -.38, .07), on(0, 34, .105), on(34, 50, .085), at(62, .25, .075), at(82, .08, .06), at(96, -.06, .04)],
+        [top(p, -.24, .10), top(.02, -.28, .14), on(66, 45, .10), at(86, .22, .09), at(100, .08, .07), at(108, -.08, .04)],
+        [top(p, -.06, .06), top(.06, -.04, .085), on(100, 45, .08), at(108, .22, .09), at(114, .06, .065), at(118, -.08, .045)],
+    ], 5, depth=.045, rings=15, taper=.64, curl=.15, sheen=.42, widths=(1.7, .6, 1.3, .55, 1.2), over=.0, gather=.2, groups=2)
 
 
 @remake("ChinBob")
 def _(h):
-    h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.55, .56))
+    h.cap(CURTAIN, .04, segs=40, rings=9, shade=(.5, .5))
     side = [
-        [top(0, -.49, .03), on(24, 50, .085), at(46, .17, .085), at(56, -.12, .10), at(57, -.36, .085), at(50, -.49, .035)],
-        [top(0, -.36, .06), on(56, 45, .12), at(76, .12, .125), at(82, -.14, .14), at(82, -.38, .11), at(76, -.52, .04)],
-        [top(0, -.14, .08), on(98, 43, .13), at(110, .10, .135), at(112, -.14, .145), at(112, -.38, .115), at(108, -.53, .04)],
+        [top(0, -.49, .03), on(17, 46, .05), at(37, .27, .055), at(51, .0, .08), at(57, -.30, .085), at(50, -.49, .02)],
+        [top(0, -.36, .075), on(56, 46, .09), at(76, .14, .11), at(82, -.12, .135), at(82, -.38, .12), at(76, -.54, .015)],
+        [top(0, -.16, .11), on(98, 46, .095), at(110, .12, .115), at(112, -.12, .14), at(112, -.38, .125), at(108, -.55, .015)],
     ]
-    back = round_back([
-        [top(0, -.16, .07), on(86, 43, .115), at(98, .10, .125), at(100, -.14, .135), at(100, -.38, .105), at(96, -.53, .03)],
-        [top(.01, -.06, .085), on(132, 42, .125), at(138, .10, .135), at(140, -.14, .145), at(140, -.38, .115), at(138, -.54, .04)],
-    ], [top(0, -.03, .09), on(180, 41, .125), at(180, .10, .14), at(180, -.14, .15), at(180, -.38, .12), at(180, -.54, .04)])
-    k = dict(depth=.06, rings=13, taper=.8, tip=.55, sheen=.33, lengths=(1,), fade=.16)
-    flow(h, back, 9, over=.5, curl=0, widths=(1.2, .6, 1.1, .5, 1.6, .7, 1.0, .55, 1.25), **k)
-    both(h, side, 4, over=.0, curl=0, widths=(1.3, .55, 1.15, .8), **k)
+    def fall(az, turn, h0=0.0):  # every lock of the back drifts to the same side on its way down
+        return [at(az + turn * .3, .12, .115 + h0), at(az + turn * .6, -.12, .14 + h0), at(az + turn, -.38, .125 + h0), at(az + turn * 1.1, -.56, .01)]
+    back = [
+        crown_side(-.42, -86, fall(-90, 14, -.02)),
+        crown_side(-.24, -138, fall(-140, 22)),
+        crown_side(.0, -180, fall(-180, 26)),
+        crown_side(.24, -222, fall(-220, 22)),
+        crown_side(.42, -274, fall(-270, 6, -.02)),
+    ]
+    k = dict(depth=.07, rings=15, sheen=.33, fade=.14)
+    flow(h, back, 6, curl=.25, taper=.74, tip=.5, widths=(1.5, .5, 1.8, .6, 1.6, .7), lengths=(1, .97, 1, .97, 1, .98), **k)
+    both(h, side, 3, over=.0, curl=0, taper=.8, tip=.55, widths=(1.5, .6, 1.3), lengths=(1,), **k)
 
 
 @remake("LongWaves")
 def _(h):
-    h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.55, .56))
+    h.cap(CURTAIN, .035, segs=40, rings=9, shade=(.55, .56))
     front = [
-        [top(0, -.49, .03), on(24, 50, .085), at(46, .17, .085), at(57, -.16, .10), v(.46, -.60, -.70), v(.36, -.64, -1.05), v(.42, -.64, -1.46)],
-        [top(0, -.36, .06), on(58, 45, .12), at(78, .12, .14), at(82, -.22, .16), v(.70, -.62, -.70), v(.62, -.68, -1.05), v(.60, -.67, -1.58)],
-        [top(0, -.14, .08), on(98, 42, .13), at(108, .10, .16), at(102, -.24, .19), v(.94, -.54, -.70), v(.90, -.66, -1.05), v(.80, -.66, -1.50)],
+        [top(0, -.49, .03), on(20, 48, .06), at(42, .22, .065), at(57, -.16, .10), v(.46, -.60, -.70), v(.36, -.64, -1.05), v(.42, -.64, -1.46)],
+        [top(0, -.36, .075), on(58, 46, .09), at(78, .12, .14), at(82, -.22, .16), v(.70, -.62, -.70), v(.62, -.68, -1.05), v(.60, -.67, -1.58)],
+        [top(0, -.16, .11), on(98, 46, .10), at(108, .10, .16), at(102, -.24, .19), v(.94, -.54, -.70), v(.90, -.66, -1.05), v(.80, -.66, -1.50)],
     ]
     side = [
-        [top(0, -.16, .07), on(86, 42, .12), at(98, .10, .15), at(106, -.26, .18), v(.90, .60, -.80), v(.88, .66, -1.2), v(.66, .66, -1.66)],
-        [top(.01, -.06, .085), on(132, 41, .13), at(138, .10, .17), at(140, -.26, .20), v(.52, .70, -.82), v(.54, .73, -1.3), v(.38, .71, -1.80)],
+        crown_side(.44, 84, [at(90, .10, .125), at(99, -.26, .17), v(.90, .60, -.80), v(.88, .66, -1.2), v(.66, .66, -1.66)]),
+        crown_side(.24, 136, [at(138, .10, .155), at(140, -.26, .20), v(.52, .70, -.82), v(.54, .73, -1.3), v(.38, .71, -1.80)]),
     ]
-    middle = [top(0, -.03, .09), on(180, 40, .13), at(180, .10, .17), at(180, -.26, .20), v(0, .73, -.82), v(0, .76, -1.3), v(0, .73, -1.86)]
-    flow(h, round_back(side, middle), 9, over=.5, depth=.075, rings=17, taper=.66, curl=.2, wave=(.085, 2.4, .05), sheen=.155,
-         widths=(1.2, .6, 1.1, .5, 1.6, .7, 1.0, .55, 1.25), gather=.45, groups=3, fade=.1)
-    both(h, front, 4, over=.0, depth=.075, rings=17, taper=.7, curl=.2, wave=(.075, 2.4, .05), sheen=.18, widths=(1.35, .6, 1.2, .8), gather=.35, groups=1, fade=.1)
+    middle = crown_side(.0, 180, [at(180, .10, .155), at(180, -.26, .20), v(0, .73, -.82), v(0, .76, -1.3), v(0, .73, -1.86)])
+    flow(h, round_back(side, middle), 7, over=.5, depth=.08, rings=20, taper=.66, curl=.2, wave=(.085, 2.4, .05), sheen=.21,
+         widths=(1.2, .6, 1.2, 1.9, 1.0, .6, 1.3), gather=.45, groups=3, fade=.1)
+    both(h, front, 3, over=.0, depth=.06, rings=19, taper=.7, curl=.2, wave=(.075, 2.4, .05), sheen=.18, widths=(1.4, .6, 1.3), gather=.35, groups=1, fade=.1)
 
 
 @remake("HighTail")
 def _(h):
-    h.cap("soft", .015, segs=40, rings=8, shade=(.56, .56), inset=3)
+    h.cap("soft", .015, segs=40, rings=8, shade=(.56, .56), inset=7)
     T = on(180, 24, .13)
     d = direction(180, 24)
     guides = []
-    for az in range(-180, 181, 20):  # swept up from an uneven hairline
-        d0 = direction(az, h.line_pol(az) + 1.5 + 1.6 * math.sin(math.radians(az * 3 + 40)))
-        guides.append([bend(d0, d, s, k) for s, k in ((0, .006), (.1, .035), (.28, .065), (.55, .085), (.78, .10), (.97, .11))])
-    flow(h, guides, 14, depth=.035, rings=9, taper=.7, tip=.45, curl=0, root=.60, sheen=.40, lengths=(1,), fade=.35,
+    for az in range(-180, 181, 15):  # swept up from an uneven hairline
+        d0 = direction(az, h.line_pol(az) + 1 + 4.5 * math.cos(math.radians(az * 5.5)) * math.exp(-(az / 55) ** 2))
+        guides.append([bend(d0, d, s, k) for s, k in ((0, .006), (.1, .035), (.28, .06), (.55, .095), (.78, .12), (.97, .115))])
+    flow(h, guides, 13, depth=.035, rings=12, taper=.7, tip=.45, curl=0, root=.60, sheen=.40, lengths=(1,), fade=.35,
          widths=(1.3, .6, 1.1, .5, 1.2, .7, 1.0), over=.5)
     # a lock in front of each ear, lying along the cheek
     both(h, [[at(50, .30, .0), at(55, .14, .03), at(60, -.08, .035), at(61, -.28, .035), at(53, -.47, .04)],
@@ -138,25 +151,24 @@ def _(h):
 
 @remake("LongLocs")
 def _(h):
-    h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.5, .5))
+    h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.48, .48))
     front = [
-        [top(0, -.48, .03), on(26, 49, .085), at(48, .16, .09), at(58, -.18, .10), v(.48, -.60, -.72), v(.46, -.63, -1.30)],
-        [top(0, -.32, .055), on(62, 45, .11), at(80, .12, .12), at(84, -.22, .15), v(.74, -.60, -.72), v(.66, -.64, -1.36)],
-        [top(0, -.12, .07), on(100, 43, .12), at(108, .10, .14), at(104, -.24, .18), v(.96, -.53, -.72), v(.84, -.63, -1.28)],
+        [top(0, -.47, .03), on(24, 49, .075), at(47, .16, .085), at(57, -.18, .10), v(.40, -.60, -.72), v(.28, -.62, -1.42)],
+        [top(0, -.30, .07), on(62, 46, .09), at(80, .12, .11), at(84, -.22, .15), v(.70, -.60, -.72), v(.62, -.62, -1.42)],
+        [top(0, -.10, .10), on(100, 45, .10), at(108, .10, .13), at(104, -.24, .18), v(.98, -.53, -.72), v(.95, -.62, -1.42)],
     ]
     side = [
-        [top(0, -.14, .07), on(92, 43, .115), at(100, .10, .13), at(108, -.26, .16), v(.86, .60, -.78), v(.74, .60, -1.48)],
-        [top(.01, -.05, .08), on(134, 42, .12), at(140, .10, .145), at(142, -.26, .17), v(.46, .64, -.80), v(.44, .62, -1.60)],
+        crown_side(.44, 92, [at(98, .10, .10), at(106, -.26, .15), v(.86, .60, -.78), v(.80, .60, -1.60)], .07),
+        crown_side(.24, 138, [at(141, .10, .13), at(143, -.26, .17), v(.46, .64, -.80), v(.44, .62, -1.66)], .07),
     ]
-    middle = [top(0, -.02, .085), on(180, 41, .12), at(180, .10, .145), at(180, -.26, .17), v(0, .66, -.80), v(0, .62, -1.64)]
-    back = round_back(side, middle)
+    back = round_back(side, crown_side(.0, 180, [at(180, .10, .13), at(180, -.26, .17), v(0, .66, -.80), v(0, .62, -1.70)], .07))
     under = [[np.array(p) * (.92, .92, 1) for p in g] for g in back]
-    flow(h, under, 4, depth=.03, rings=6, taper=.9, tip=.6, root=.40, curl=0, lengths=(.8,), sheen=2)
-    lines = tubes(h, back, 15, .078, rings=11, gather=.35, groups=4, wave=(.012, 1.5), root=.5, lengths=(1, .84, .95, .78, .9))
-    beads = [lines[1], lines[6], lines[12]]
-    for m in (list, mirror):
-        lines = tubes(h, m(front), 6, .074, rings=11, gather=.3, groups=1, wave=(.012, 1.5), root=.5, lengths=(.92, 1, .88, .97, .9, .94))
-        beads.append(lines[1])
+    flow(h, under, 3, depth=.02, rings=6, taper=.9, tip=.6, root=.40, curl=0, lengths=(.72,), sheen=2)
+    lines = tubes(h, back, 13, .088, rings=13, gather=.2, groups=4, wave=(.015, 1.5), root=.5, lengths=(1, .82, .93, .74, .88))
+    beads = [lines[1], lines[5], lines[11]]
+    for m in (list, mirror):  # four thick locs hang apart over each shoulder
+        lines = tubes(h, m(front), 4, .098, rings=13, wave=(.015, 1.5), root=.5, lengths=(1, .76, .90, .68))
+        beads.append(lines[0])
     for line in beads:
         a, b = line[-4], line[-3]
-        h.ring((a + b) / 2 + (0, math.copysign(.012, a[1]), 0), b - a, .084, .10, sides=10)
+        h.ring((a + b) / 2, b - a, .096, .10, sides=10)

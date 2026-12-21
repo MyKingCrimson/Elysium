@@ -47,15 +47,15 @@ def _stations(P: np.ndarray, n: int) -> np.ndarray:
     T /= np.linalg.norm(T, axis=2)[:, :, None] + 1e-9
     turn = np.linalg.norm(np.diff(T, axis=1), axis=2).mean(0)
     turn = np.convolve(np.concatenate([[turn[0]], turn, [turn[-1]] * 2]), np.ones(7) / 7, "same")
-    w = turn / (turn.mean() + 1e-9) + .8
+    w = turn / (turn.mean() + 1e-9) + .5
     c = np.concatenate([[0], np.cumsum((w[1:] + w[:-1]) / 2)])
     return np.interp(np.linspace(0, 1, n), c / c[-1], np.linspace(0, 1, len(c)))
 
 
 def _paint(s: float, groove: float, sheen: float, root: float) -> float:
     """Dark roots, lighter ends and one soft band of shine; groove (0..1) darkens the edge tucked under a neighbour."""
-    base = root + (.68 - root) * float(kit.smooth(0, .2, s)) + .15 * float(kit.smooth(.45, 1, s))
-    base += .32 * math.exp(-((s - sheen) / .07) ** 2)
+    base = root + (.66 - root) * float(kit.smooth(0, .2, s)) + .15 * float(kit.smooth(.45, 1, s))
+    base += .36 * math.exp(-((s - sheen) / .07) ** 2)
     return base * (1 - .30 * groove)
 
 
@@ -122,9 +122,7 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
             for t, r in zip(ACROSS, prof):
                 verts.append(curves[t][i] + shift + nrm * (low + d * r))
                 shades.append(_paint(s[i], (1 - min(1, max(0, r + .3))) * g, shine, root))
-            verts.append((curves[-1.0][i] + curves[1.0][i]) / 2 + shift + nrm * (low - d * .45 - .012))
-            shades.append(.45)
-        m = len(ACROSS) + 1
+        m = len(ACROSS)  # the underside is one flat strip, never seen
         full = n - 1 if tip <= 0 else n
         for i in range(full - 1):
             for j in range(m):
@@ -138,7 +136,7 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
         faces.append(tuple(reversed(range(m))))
         q = m * (full // 2)  # turn the skin outwards
         a, b, c = np.array(verts[q + 1]), np.array(verts[q + 2]), np.array(verts[q + 1 + m if full // 2 < full - 1 else q + 1 - m])
-        if np.dot(np.cross(b - a, c - a) * (1 if full // 2 < full - 1 else -1), a - np.array(verts[q + 5])) < 0:
+        if np.dot(np.cross(b - a, c - a) * (1 if full // 2 < full - 1 else -1), a - (np.array(verts[q]) + verts[q + 4]) / 2) < 0:
             faces = [tuple(reversed(f)) for f in faces]
         h.add(verts, faces, shades, channel)
 

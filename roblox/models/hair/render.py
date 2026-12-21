@@ -1,7 +1,7 @@
 """Preview renders of hairstyles on the game's head, one image per style (three views).
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
-    HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_V1=1 (first versions of the remade styles),
+    HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6), HAIR_V1=1 (first versions of the remade styles),
     HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
@@ -241,7 +241,7 @@ def render(name: str, out: Path):
         col = lin(dye)
         if c == "Stubble":
             col = tuple(a * .5 + b * .5 for a, b in zip(lin(dye), lin(skin)))
-        ob.data.materials.append(material(c, lin(TIES["Tie"]) if c == "Tie" else col, .45 if c == "Tie" else .5, True, .6 if c == "Tie" else 0))
+        ob.data.materials.append(material(c, lin(TIES["Tie"]) if c == "Tie" else col, .45 if c == "Tie" else float(os.environ.get("HAIR_ROUGH", .6)), True, .6 if c == "Tie" else 0))
         parts.append(ob)
     # one set per view, side by side
     top = max([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [.6])
