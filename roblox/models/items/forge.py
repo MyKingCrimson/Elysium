@@ -158,17 +158,17 @@ def _image(path: Path, data: bool) -> bpy.types.Image:
     return img
 
 
-def _options(text: str) -> tuple[bool, float, float, float, float]:
+def _options(text: str) -> tuple[bool, float, float, float, float, float]:
     """Shader options after "~" in a family: g = grain along +Z, r0.5 = roughness
     times 0.5, s2 = swatch twice as fine, w0.5 = half the edge wear,
-    h0.2 = a fifth of the swatch's own relief."""
-    grain, values = False, {"r": 1.0, "s": 1.0, "w": 1.0, "h": 1.0}
+    h0.2 = a fifth of the swatch's own relief, a0.5 = half the crease dirt."""
+    grain, values = False, {"r": 1.0, "s": 1.0, "w": 1.0, "h": 1.0, "a": 1.0}
     for option in filter(None, text.split("~")):
         if option == "g":
             grain = True
         else:
             values[option[0]] = float(option[1:])
-    return grain, values["r"], values["s"], values["w"], values["h"]
+    return grain, values["r"], values["s"], values["w"], values["h"], values["a"]
 
 
 def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
@@ -179,7 +179,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
         return bpy.data.materials[key]
     family = family.partition("@")[0]  # "@Visor" only names the mesh the faces end up in
     family, _, options = family.partition("~")  # "Timber#8A6A4A~g~r0.8": shader options, see _options()
-    grain, polish, tile, wear, relief = _options(options)
+    grain, polish, tile, wear, relief, crease = _options(options)
     family, _, dye = family.partition("#")  # "Cloth#8A3A3A": a pale family dyed with a plant or mineral colour
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
@@ -280,7 +280,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     ao = new("ShaderNodeAmbientOcclusion")
     ao.samples = 8
     ao.inputs["Distance"].default_value = 0.25
-    shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], CREASE_DARKEN), 1 - CREASE_DARKEN)
+    shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], CREASE_DARKEN * crease), 1 - CREASE_DARKEN * crease)
     color = mix((0.06, 0.05, 0.045, 1), color, shade)
 
     # grime: large soft blotches, stronger toward the bottom of the piece

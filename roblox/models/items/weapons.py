@@ -218,7 +218,7 @@ def greatsword():
     guard = S.bar("Guard", K.IRON, [(-0.72, 0, 0.42), (-0.84, 0, 0.5), (-0.9, 0, 0.38), (-0.78, 0, 0.31), (-0.42, 0, 0.35), (0, 0, 0.36), (0.42, 0, 0.35), (0.78, 0, 0.31), (0.9, 0, 0.38), (0.84, 0, 0.5), (0.72, 0, 0.42)],
                   [(0.045, 0.03), (0.05, 0.034), (0.052, 0.038), (0.055, 0.046), (0.06, 0.055), (0.095, 0.085), (0.06, 0.055), (0.055, 0.046), (0.052, 0.038), (0.05, 0.034), (0.045, 0.03)])
     ring = [S.bar(f"Ring{i}", K.IRON, [(-0.2, w * 0.07, 0.36), (-0.14, w * 0.24, 0.35), (0, w * 0.3, 0.345), (0.14, w * 0.24, 0.35), (0.2, w * 0.07, 0.36)], [(0.035, 0.035)] * 5, side=(0, 0, 1)) for i, w in enumerate((-1, 1))]
-    return [K.blade("Blade", z0, length, shape, thick=0.062, kind="flat", fuller=(0.2, 0.66, 0.08, 0), stations=(0, 0.14, 0.2, 0.6, 0.87, 0.95, 1), edge=0.045), hooks, wrap, guard, ring,
+    return [K.blade("Blade", z0, length, shape, thick=0.062, kind="flat", fuller=(0.21, 0.6, 0.105, 0), scooped=True, stations=(0, 0.14, 0.2, 0.6, 0.87, 0.95, 1), edge=0.045), hooks, wrap, guard, ring,
             K.grip("Grip", -1.27, 0.31, curve((-1.27, 0.066), (-0.75, 0.092), (-0.45, 0.106), (-0.1, 0.092), (0.31, 0.08)), "strap", [BLACK, "Leather#2E2826"], pitch=0.13, stations=5, rings=(-0.45, -0.4), ring_family=K.WIRE),
             K.knob("Pommel", -1.35, 0.165, "pear")]
 
@@ -418,7 +418,8 @@ def round_shield():
         swirl = ((a + 0.75 * r) / (2 * math.pi) * 6) % 2 < 1
         out = np.where(swirl, 1, 2)
         out = np.where(np.abs(((a + 0.75 * r) / (2 * math.pi) * 6) % 1 - 0.0) < 0.02 / np.maximum(r, 0.2), 4, out)
-        out = np.where((r > 0.42) & (r < 0.46), 4, out)
+        if M.current() in (None, "Copper"):
+            out = np.where((r > 0.42) & (r < 0.46), 4, out)
         near = np.maximum(np.clip((r - 1.02) / 0.18, 0, 1), np.clip(1 - (r - 0.4) / 0.16, 0, 1))  # rim and centre only
         worn = S.noise(x, z, 6, 11) * 0.6 + S.noise(x * 3, z, 9, 12) * 0.4 > 1.05 - 0.4 * near
         out = np.where(worn, 0, out)
@@ -457,7 +458,7 @@ def mace():
 
         def paint(s, t):
             return np.where(t > 0.82, 1, 0)
-        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, K.STEEL_FAMILIES, paint, fine=(90, 60), weight=0.8)
+        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, ["Metal#F0F0F0~r1.7~h0.1~a0.15", "Metal#FFFFFF~r1~w0~h0"], paint, fine=(90, 60), weight=0.8)
         for obj in fin:
             S.forge.place(obj, rot=(0, 0, 360 / 7 * i))
         fins.append(fin)
@@ -526,7 +527,7 @@ def twinsun():
     def relief(u, t):
         d = paint(u, t)
         return 0.014 * np.isin(d, (4, 5)) - 0.012 * np.isin(d, (3, 6))
-    families = ["Steel#F2C566~r0.62~h0.1", "Steel#FFE9B0~r0.3~w0~h0", "Steel#C49A48~h0.1", "Steel#8A6428~r1.1~w0~h0", "Steel#FFDC80~r0.35~h0", "Steel#D8855A~r0.6~h0.1", "Steel#8A6428~r1~w0~h0"]
+    families = ["Steel#F2C566~r0.95~h0", "Steel#FFE9B0~r0.3~w0~h0", "Steel#C49A48~h0.1", "Steel#8A6428~r1.1~w0~h0", "Steel#FFDC80~r0.35~h0", "Steel#D8855A~r0.6~h0.1", "Steel#8A6428~r1~w0~h0"]
     blade = K.blade("Blade", 0.4, L, right, left, thick=0.075, kind="cleaver", family="Gold", families=families, both_edges=False, edge=0.05,
                     stations=(0, 0.09, 0.3, 0.55, 0.78, 0.8, 0.83, 0.87, 0.9, 0.92, 0.97, 1), taper=0.3, extra=relief, across=220)
     # repaint the fine blade with the suns

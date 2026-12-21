@@ -28,7 +28,7 @@ CRAFTS = {
     "Steel": dict(body="Steel#AAB2BC~r0.6~h0", edge="Steel#FFFFFF~r0.5~w0~h0", sunk="Steel#B4BAC4~r0.7~h0", ink="Steel#4A4E58~r1~w0~h0",
                   temper="Steel#C4CCD8~r0.75~w0~h0", fitting="Steel#C8CED8~r0.6~h0", light="Steel", bind="Leather#4A4240"),
     # glass, never forged: flakes struck off both edges, held by cord in dark iron
-    "Obsidian": dict(body="Obsidian#C8C0E0~r0.7~h0~s0.2", edge="Obsidian#FFFFFF~r1.6~h0~s0.2", sunk="Obsidian#C8C0E0~r0.7~h0~s0.2", ink="Leather#8A7860~r1",
+    "Obsidian": dict(body="Obsidian#D8D0F0~r0.45~h0~s0.2", edge="Obsidian#FFFFFF~r1.6~h0~s0.2", sunk="Obsidian#C8C0E0~r0.7~h0~s0.2", ink="Leather#8A7860~r1",
                      temper="Obsidian#C8C0E0~r0.7~h0~s0.2", fitting="Steel#76706A~r1.1~h0.2", light="Obsidian", bind="Cloth#8A7658"),
 }
 RIPPLE = "Vellum#3A3744~r0.45~w0~h0"  # the pale edge of a struck flake
@@ -94,27 +94,40 @@ def _dent(obj, size: float = 0.1, depth: float = 0.008) -> None:
     mesh.update()
 
 
-def surface(x, z, along, near, half, full, thick: float):
+def _blows(x, z):
+    """0..1 depth of overlapping hammer blows of two sizes, in no rows."""
+    x, z = np.asarray(x), np.asarray(z)
+    wx, wz = x + 0.09 * (S.noise(x, z, 5, 21) - 0.5), z + 0.13 * (S.noise(x, z, 4, 22) - 0.5)
+    turn = 0.87 * wx + 0.5 * wz, 0.87 * wz - 0.5 * wx
+    large, small = 1 - _cells(*turn, 0.19, 5) ** 2, 1 - _cells(wx + 0.4 * wz, wz - 0.4 * wx, 0.085, 6) ** 2
+    here = S.noise(x, z, 6, 23)
+    return np.maximum(large * np.clip(0.4 + here, 0, 1), 0.55 * small * (here < 0.5))
+
+
+def surface(x, z, along, near, half, full, thick: float, pitch: float = 0.21):
     """(height change, extra region) of a blade's face. x, z in studs; along =
     distance up the edge, near = distance in from it, half = the reach of a
-    flake; full = the plain half thickness there. Region: 0 none, 5 = ripple."""
+    flake; full = the plain half thickness there; pitch = length of one obsidian chip. Region: 0 none, 5 = ripple."""
     none = np.zeros(np.shape(x), int)
     if _metal == "Copper":
-        return -np.minimum(0.009, 0.3 * full) * (1 - _cells(x, z, 0.12) ** 2) * np.clip(near / 0.05 - 0.6, 0, 1), none
+        return -np.minimum(0.0045, 0.2 * full) * _blows(x, z) * np.clip(near / 0.05 - 0.6, 0, 1), none
     if _metal == "Steel":
         return 0.0012 * (S.noise(np.asarray(x) * 14, np.asarray(z) * 0.5, 5, 9) - 0.5), none
     if _metal == "Obsidian":
-        pitch = 0.21
-        k = (along - 0.7 * near) / pitch + 0.25 * np.sin(along * 5.1) + 0.12 * np.sin(along * 13.7)
+        large = pitch > 0.35  # a sword is struck in a few big calm chips, an axe bit in many
+        k = (along - (1.3 if large else 0.7) * near) / pitch + (0.16 * np.sin(along * 2.3 + 1) if large else 0.25 * np.sin(along * 5.1) + 0.12 * np.sin(along * 13.7))
         cell = np.floor(k)
         off = (k - cell - 0.5) * 2  # -1..1 across one flake
         reach = half * (0.8 + 0.35 * np.modf(np.abs(np.sin(cell * 12.9898) * 43758.5))[0])
         deep = np.clip(near / np.maximum(reach, 1e-4), 0, 1)
-        scoop = (1 - off ** 2) * np.sin(math.pi * np.clip(deep, 0, 1) ** 0.6)
+        if large:  # deepest near the edge where the blow fell, a crisp ridge between chips
+            scoop = 1.5 * (1 - np.abs(off) ** 2.6) * np.sin(math.pi * (0.22 + 0.78 * deep))
+        else:
+            scoop = (1 - off ** 2) * np.sin(math.pi * deep ** 0.6)
         ring = np.hypot(off * pitch / 2, near)  # rings spread from where the blow fell
         wave = np.sin(ring * 95 + cell * 2)
-        height = -0.42 * full * scoop + 0.0016 * wave * (deep < 0.95)
-        pale = (wave > 0.9) & (deep < 0.75) & (off ** 2 < 0.7)
+        height = -0.42 * full * scoop + 0.0016 * wave * (deep < 0.95) * (0.0 if large else 1.0)
+        pale = (wave > 0.9) & (deep < 0.75) & (off ** 2 < 0.7) & (not large)
         return height, np.where(pale, 5, 0)
     return 0.0, none
 
@@ -202,7 +215,7 @@ def boss(plain):
         return _facet("Boss", body, [(0, 0.42), (0.03, 0.38), (0.1, 0.27), (0.26, 0.1), (0.27, 0.025), (0.38, 0.02), (0.38, 0.0)], 8, **turn)
     if _metal == "Obsidian":  # a single great flake in an iron hoop
         glass = _facet("Boss", "Obsidian", [(0, 0.23), (0.09, 0.215), (0.2, 0.13), (0.27, 0.02), (0.27, 0.0)], 7, at=(0, -0.09, 0), rot=(90, 14, 0))
-        hoop = S.turned("Hoop", "Iron", [(0.25, 0.0), (0.25, 0.06), (0.36, 0.045), (0.38, 0.0)], 12, fine_family=iron, **turn)
+        hoop = S.turned("Hoop", "Iron", [(0.2, 0.0), (0.245, 0.055), (0.35, 0.045), (0.38, 0.0)], 12, fine_family=iron, **turn)
         return [glass, hoop]
     return plain
 
@@ -222,8 +235,7 @@ def trim(radius: float) -> list:
             clamp = S.forge.sweep("Clamp", body, [(-0.075, -0.02), (0, -0.026), (0.075, -0.02), (0.075, 0.02), (-0.075, 0.02)], [(x * k, y(radius * 0.93) - 0.004, z * k) for k in (0.84, 1.06)], side=(math.cos(a), 0, -math.sin(a)))
             out += [S.detail(clamp), S.stud((x * 0.9, y(radius * 0.86) - 0.022, z * 0.9), 0.024, iron)]
     if _metal == "Obsidian":  # a collar of laced tiles about the boss
-        for i, (x, z, a) in enumerate(ring(11, 0.53)):
+        for i, (x, z, a) in enumerate(ring(13, 0.455)):
             tile = S.lathe("Tile", body, [(0, 0.02), (0.06, 0.016), (0.125, 0.004), (0.125, -0.02), (0, -0.02)], 5, squash=0.8)
-            out.append(S.detail(S.forge.place(tile, at=(x, y(0.53) - 0.002, z), rot=(90, math.degrees(a) + 9 * (-1) ** i, 0))))
-            out.append(S.stud((x * 0.8, y(0.43) - 0.018, z * 0.8), 0.02, CRAFTS["Obsidian"]["bind"]))
+            out.append(S.detail(S.forge.place(tile, at=(x, y(0.455) - 0.002, z), rot=(90, math.degrees(a), 0))))
     return out

@@ -67,10 +67,11 @@ def _follow(stations, length, *outlines) -> list[float]:
 def blade(name: str, z0: float, length: float, right, left=None, centre=None, thick: float = 0.045, kind: str = "hollow",
           fuller: tuple | None = None, stations=(0, 0.3, 0.6, 0.8, 0.92, 1), mask: S.Mask | None = None, temper: float = 0.0,
           family: str = "Metal", families=None, edge: float = 0.042, both_edges: bool = True, taper: float = 0.4,
-          weight: float = 1.25, extra=None, across: int = 72, ridge: float = 0.0) -> list:
+          weight: float = 1.25, extra=None, across: int = 72, ridge: float = 0.0, scooped: bool = False) -> list:
     """right(u), left(u): half widths from guard (0) to point (1). kind "hollow"
     = a ridge down the middle, "flat" = a flat body with ground edges, "single"
     = a thick back on -X, "cleaver" = the same with a wide flat. fuller = (from u, to u, half width, x offset[, count, gap]).
+    scooped = the fuller is wide and shallow and ends round instead of running out.
     ridge > 0 raises a crisp line that wide down the middle.
     temper > 0 draws a cloudy hardened band that far in from the edge."""
     left = left or right
@@ -78,8 +79,14 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
     stations = _follow(stations, length, lambda u: centre(u) + right(u), lambda u: centre(u) - left(u))
     ts = {"hollow": (0, 0.5, 1), "flat": (0, 0.27, 0.73, 1), "single": (0, 0.42, 1), "cleaver": (0, 0.42, 1)}[kind]
 
+    def place(u, t):  # share of the width at grid line t; a cleaver keeps its ground face 0.3 studs wide past any notch
+        if kind != "cleaver":
+            return t
+        flat = np.maximum(1 - 0.3 / np.maximum(left(u) + right(u), 1e-3), 0.3)  # the point is narrower than that
+        return np.where(t < 0.42, flat * t / 0.42, flat + (1 - flat) * (t - 0.42) / 0.58)
+
     def point(u, t):
-        return centre(u) - left(u) + (left(u) + right(u)) * t, z0 + length * u
+        return centre(u) - left(u) + (left(u) + right(u)) * place(u, t), z0 + length * u
 
     def body(u, t):
         full = thick * (1 - taper * u) * np.clip((1 - u) / 0.07, 0, 1) ** 0.5
@@ -99,28 +106,34 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
             return 0 * u
         u0, u1, half, off, *more = fuller
         count, gap = more if more else (1, 0)
+        if scooped:
+            end = half / length
+            run = np.sqrt(np.clip(1 - np.clip(np.maximum((u0 + end - u) / end, (u - u1 + end) / end), 0, 1) ** 2, 0, 1))
+            return np.clip(1 - ((x - off) / (half * np.maximum(run, 1e-3))) ** 2, 0, 1) * run
         run = np.clip(np.minimum((u - u0) / 0.02 + 0.001, (u1 - u) / (0.4 * (u1 - max(u0, 0)))), 0, 1)  # runs out in a long point
         reach = sum(np.clip(1 - ((x - off - gap * (k - (count - 1) / 2)) / (half * (0.12 + 0.88 * run))) ** 2, 0, 1) for k in range(count))
         return reach ** 0.5 * run ** 0.5
 
-    def fine(u, t):
+    def fine(u, grid):
+        t = place(u, grid)
         wide, near, x = measures(u, t)
-        full = body(u, t)
-        if kind == "cleaver":  # flat to the back: the ground face keeps its width past any notch
-            full = body(u, 0 * t) * np.clip((1 - t) * wide / 0.3, 0, 1)
+        full = body(u, grid)
         hollow = 0.16 * thick * np.sin(np.clip(near / np.maximum(wide / 2, 1e-4), 0, 1) * math.pi) if kind == "hollow" else 0
         ground = np.where(near < edge, full * (0.75 + 0.25 * near / edge), full)
-        cut = 0.3 * thick * groove(u, x)
+        cut = (0.24 if scooped else 0.3) * thick * groove(u, x)
         if mask is not None:
             cut = cut + 0.01 * mask.soft(t, u)
         if ridge:
             cut = cut - 0.22 * thick * np.clip(1.4 - np.abs(x) / ridge, 0, 1) * (u < 0.96)
+        bare = np.maximum(ground - hollow - cut, 0)
         if M.current():
             half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
-            cut = cut - M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, full, thick)[0]
-        return np.maximum(ground - hollow - cut, 0) + (extra(u, t) if extra else 0)
+            worked = bare + M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, bare, thick, length / 6.3)[0]
+            bare = np.maximum(worked, 0.3 * bare)  # never through the blade: a hole would bake black
+        return bare + (extra(u, t) if extra else 0)
 
-    def region(u, t):
+    def region(u, grid):
+        t = place(u, grid)
         wide, near, x = measures(u, t)
         out = np.zeros(u.shape, int)
         if temper:
@@ -129,13 +142,13 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
         out[near < edge] = 1
         if ridge:
             out[np.abs(x) < ridge * 0.8] = 1
-        out[groove(u, x) > 0.35] = 2
+        out[groove(u, x) > (0.08 if scooped else 0.35)] = 2
         if mask is not None:
             drawn = mask.at(t, u)
             out = np.where(drawn > 0, drawn, out)
         if M.current():
             half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
-            extra_region = M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, body(u, t), thick)[1]
+            extra_region = M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, body(u, grid), thick, length / 6.3)[1]
             out = np.where(extra_region > 0, extra_region, out)
         return out
 
