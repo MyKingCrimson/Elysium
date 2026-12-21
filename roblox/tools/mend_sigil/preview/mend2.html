@@ -15,6 +15,7 @@ const sun = new THREE.DirectionalLight(NIGHT ? 0x8aa0c8 : 0xffe2c4, NIGHT ? 1.0 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: NIGHT ? 0x22252b : 0x6b6357 }));
 ground.rotation.x = -Math.PI / 2; scene.add(ground);
 const VERD = new THREE.Color('#7FB09A'), FOG = new THREE.Color('#4D463F'), INK = new THREE.Color('#E9E3D9');
+const HEAL = VERD.clone().lerp(INK, 0.4); // release and strand heads: verdigris lightened toward Ink, never the sword's white
 const CLAY = VERD.clone().lerp(FOG, 0.6);
 const L = new THREE.TextureLoader();
 const tex = (f) => { const t = L.load(f); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -27,7 +28,7 @@ box([1.2, 1.2, 1.2], [0, 4.55, 0], skin, true);
 const torso = box([2, 1.4, 1], [0, 3.25, 0], skin);
 box([2, 0.6, 1], [0, 2.25, 0], cloth);
 box([1, 2, 1], [-1.5, 2.95, 0], skin);
-const armPivot = new THREE.Group(); armPivot.position.set(1.5, 3.95, 0); g.add(armPivot);
+const armPivot = new THREE.Group(); armPivot.position.set(1.1, 3.75, 0); g.add(armPivot);
 const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), lam(skin)); arm.position.set(0, -1, 0); armPivot.add(arm);
 armPivot.rotation.z = 1.3; // raised out to the side, palm out
 box([1, 1.95, 1], [-0.5, 0.98, 0], cloth); box([1, 1.95, 1], [0.5, 0.98, 0], cloth);
@@ -57,15 +58,15 @@ outer.forEach((n, i) => { const a = 90 - i * 60; stroke(n, Math.cos(a * Math.PI 
 stroke('Wedge1', 0.02, 0.08, -90, 1.15, 7);
 stroke('Hook1', -0.3, -0.05, 0, 0.8, 8);
 stroke('Wedge6', 0.3, 0.22, 180, 0.6, 9);
-const cracks = ['Crack1', 'Crack1'].map((n, i) => { const m = new THREE.MeshBasicMaterial({ map: S(n), transparent: true, depthWrite: false, color: FOG.clone().lerp(new THREE.Color(0), 0.4), opacity: 0 }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2.0 * R, 2.0 * R), m); q.rotation.z = 0.4 + i * 2.2; q.position.z = 0.01; sigil.add(q); return m; });
-const flashM = new THREE.MeshBasicMaterial({ map: S('Flash1'), transparent: true, depthWrite: false, color: INK, opacity: 0 });
+const cracks = ['Crack1'].map((n, i) => { const m = new THREE.MeshBasicMaterial({ map: S(n), transparent: true, depthWrite: false, color: FOG.clone().lerp(new THREE.Color(0), 0.4), opacity: 0 }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2.0 * R, 2.0 * R), m); q.rotation.z = 0.4 + i * 2.2; q.position.z = 0.01; sigil.add(q); return m; });
+const flashM = new THREE.MeshBasicMaterial({ map: S('Flash1'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
 const flash = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * R, 2.2 * R), flashM); flash.position.z = 0.02; sigil.add(flash);
 // release starburst: 8 ink spikes, one hard frame, then gone (v2)
-const burstM = new THREE.MeshBasicMaterial({ map: S('Burst1'), transparent: true, depthWrite: false, color: INK, opacity: 0 });
+const burstM = new THREE.MeshBasicMaterial({ map: S('Burst1'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
 const burst = new THREE.Mesh(new THREE.PlaneGeometry(1.9 * R, 1.9 * R), burstM); burst.position.z = 0.03; sigil.add(burst);
 // arrival pulse on the wound when the strands land (v2)
-const pulseM = new THREE.MeshBasicMaterial({ map: S('Flash1'), transparent: true, depthWrite: false, color: VERD, opacity: 0 });
-const pulse = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), pulseM); pulse.position.set(0.1, 3.35, 0.56); g.add(pulse);
+const pulseM = new THREE.MeshBasicMaterial({ map: S('Ring1'), transparent: true, depthWrite: false, color: HEAL, opacity: 0 });
+const pulse = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pulseM); pulse.position.set(0.1, 3.35, 0.56); g.add(pulse);
 // strands: verdigris lines growing from the sigil to the wound
 const strands = [];
 for (let i = 0; i < 5; i++) {
@@ -85,22 +86,22 @@ for (let i = 0; i < (LEVEL === 0 ? 0 : [0, 8, 14, 20][LEVEL]); i++) {
 const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 100); cam.position.set(2.0, 4.0, 11.5); cam.lookAt(1.9, 3.3, 0);
 const hand = new THREE.Vector3();
 const clamp = (v) => Math.min(1, Math.max(0, v)), span = (t, a, b) => clamp((t - a) / (b - a)), easeOut = (u) => 1 - (1 - u) ** 3;
-const DRAW = 0.3, CAST = 0.9;
+const DRAW = 0.24, CAST = 0.9, ARRIVE = CAST + 0.3, TAIL = 0.15;
 window.renderAt = (t) => {
   // the sigil hangs a little in front of the raised palm, facing out
-  sigil.position.set(4.25, 3.5, 0.35); // just past the raised palm (arm tip near 3.43, 3.42, 0)
+  sigil.position.set(3.95, 3.35, 0.35); // just past the raised palm (arm tip near 3.43, 3.42, 0)
   sigil.rotation.z = -t * 8 * Math.PI / 180; // slow turn while held, never a pulse
   for (const s of strokes) {
-    const at = s.order / 10 * DRAW, u = easeOut(span(t, at, at + 0.06));
+    const at = s.order / 10 * DRAW, u = t >= at ? 1 : 0, press = span(t, at, at + 0.06); // stamped, not faded
     const draw = LEVEL === 0 ? (s.name === 'Ring1' || s.order % 2 === 1 ? 1 : 0) : 1; // level 0: ring + three wedges
     s.m.opacity = u * draw * (1 - span(t, CAST + 0.26, CAST + 0.32));
-    s.q.scale.setScalar(0.6 + 0.4 * u);
+    s.q.scale.setScalar(1.15 - 0.15 * press);
     s.m.color.copy(VERD).lerp(CLAY, span(t, CAST, CAST + 0.1));
   }
   cracks.forEach((m, i) => m.opacity = LEVEL === 0 ? 0 : span(t, CAST + 0.06 + 0.04 * i, CAST + 0.1 + 0.04 * i) * (1 - span(t, CAST + 0.26, CAST + 0.32)));
-  burstM.opacity = t >= CAST && t < CAST + 0.06 ? 1 : (1 - span(t, CAST + 0.06, CAST + 0.16)) * (t >= CAST ? 1 : 0); burst.scale.setScalar(0.8 + 0.5 * span(t, CAST, CAST + 0.16)); burst.rotation.z = 0.2;
-  { const a = span(t, CAST + 0.3, CAST + 0.34), b = span(t, CAST + 0.34, CAST + 0.6); pulseM.opacity = a * (1 - b); pulse.scale.setScalar(0.7 + 0.9 * b); }
-  flashM.opacity = (1 - span(t, CAST, CAST + 0.2)) * (t >= CAST ? 1 : 0); flash.scale.setScalar(1 + 0.5 * span(t, CAST, CAST + 0.2));
+  burstM.opacity = t >= CAST && t < CAST + 0.06 ? 1 : 0; // one hard frame, no fade burst.rotation.z = 0.2;
+  { const a = t >= ARRIVE ? 1 : 0, b = span(t, ARRIVE, ARRIVE + 0.3); pulseM.opacity = a * (1 - b * b); pulse.scale.setScalar(0.7 + 1.15 * easeOut(b)); }
+  flashM.opacity = (1 - span(t, CAST, CAST + 0.12)) * (t >= CAST ? 1 : 0); flash.scale.setScalar(1 + 0.5 * span(t, CAST, CAST + 0.2));
   for (const f of flakes) {
     const ft = t - (CAST + 0.28);
     if (ft < 0) { f.m.opacity = 0; continue; }
@@ -109,25 +110,37 @@ window.renderAt = (t) => {
     f.q.rotation.set(ft * f.spin, ft * f.spin * 0.7, ft * 2);
     f.m.opacity = 1 - span(ft, 0.5, 0.9);
   }
-  for (const s of strands) {
-    const u = LEVEL === 0 ? 0 : easeOut(span(t, CAST, CAST + 0.3));
-    // curve ends at the wound in body space: shift the last point relative to the sigil
-    s.geo.setDrawRange(0, Math.floor(s.geo.index.count * u));
-    s.m.opacity = u > 0 ? 0.9 * (1 - span(t, CAST + 0.5, CAST + 0.9)) : 0;
-  }
+  strands.forEach((s, i) => {
+    // a bright head runs to the wound and its tail follows (a Trail on a moving attachment in game)
+    const late = Math.abs(i - 2) * 0.02, go = (x) => span(x, CAST + late, ARRIVE) ** 1.3;
+    const head = go(t), tail = go(t - TAIL), on = LEVEL > 0 && head > 0 && tail < 1;
+    s.mesh.visible = s.tip.visible = on;
+    if (!on) return;
+    const n = 20, at = (k) => s.curve.getPoint(tail + (head - tail) * k / n), pts = [];
+    for (let k = 0; k <= n; k++) pts.push(at(k));
+    s.mesh.geometry.dispose();
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, 0.04, 5, false), P3 = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let k = 0; k <= n; k++) { geo.parameters.path.getPointAt(k / n, c); for (let j = 0; j < 6; j++) { v.fromBufferAttribute(P3, k * 6 + j).lerp(c, 1 - (0.12 + 0.88 * k / n)); P3.setXYZ(k * 6 + j, v.x, v.y, v.z); } }
+    s.mesh.geometry = geo; s.m.opacity = 1;
+    s.tip.position.copy(at(n)); s.tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.curve.getTangent(Math.min(head, 0.999)));
+    s.tip.visible = head < 1;
+  });
   // the wound: fresh until the strands arrive, then closes and leaves a faint mark (Lythania keeps the change)
-  const toC = span(t, CAST + 0.25, CAST + 0.35), toH = span(t, CAST + 1.1, CAST + 1.2);
+  const toC = t >= ARRIVE ? 1 : 0, toH = span(t, CAST + 1.1, CAST + 1.2);
   stages[0].opacity = 1 - toC; stages[1].opacity = toC * (1 - toH); stages[2].opacity = toH;
+  stages[1].color.set(0x96807c).lerp(HEAL, t >= ARRIVE ? 1 - span(t, ARRIVE + 0.05, ARRIVE + 0.15) : 0);
+  stages[1].emissive.copy(VERD).multiplyScalar(t >= ARRIVE ? 0.8 * (1 - span(t, ARRIVE + 0.05, ARRIVE + 0.15)) : 0);
   r.render(scene, cam);
 };
 // strands are built in sigil-relative space once the sigil sits at the hand
-window.renderAt(0);
+sigil.position.set(3.95, 3.35, 0.35);
 for (const s of strands) {
   const i = strands.indexOf(s) / 2, a = sigil.position.clone().add(new THREE.Vector3((i - 1) * 0.3, (i - 1) * 0.25, 0));
   const end = new THREE.Vector3(0.1 + (i - 1) * 0.15, 3.35 + (i - 1) * 0.08, 0.56);
   const mid = a.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.55 + (i - 1) * 0.3, 1.1));
   const curve = new THREE.CatmullRomCurve3([a, mid, end]);
-  s.geo.dispose(); s.geo = new THREE.TubeGeometry(curve, 48, 0.022, 5, false); s.mesh.geometry = s.geo;
+  s.curve = curve;
+  s.tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), new THREE.MeshBasicMaterial({ color: HEAL })); s.tip.geometry.scale(1, 2.6, 1); s.tip.visible = false; g.add(s.tip);
 }
 setTimeout(() => { document.title = 'ready'; }, 800);
 </script></body></html>

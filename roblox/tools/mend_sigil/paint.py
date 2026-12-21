@@ -2,7 +2,9 @@
 """Paints Mend's wedge-script sheet: white on transparent, dry-brush edges, one stroke per 256 px cell in a 4 x 4
 sheet (1024 px), tinted in Roblox from the Theme (Verdigris while it lives, clay toward Fog as it dies).
 Cells (left to right, top to bottom): Wedge1-6, Hook1-2, Ring1, Crack1, Burst1, Flake1-4, Flash1.
-v2 (critic): bolder strokes, a release starburst (Burst1, in Crack2's old cell; Crack1 is laid twice, turned).
+v2 (critic): bolder strokes, a release starburst (Burst1, in Crack2's old cell; Crack1 is laid once).
+Strokes of the script carry a baked dark under-stroke (UNDER): the tint multiplies it, so one card shows two values
+on a light sky and no second card is drawn.
 Every stroke points right (+x) from the cell centre so code can turn it; layouts live in SpellData.Fx.Sigil.
 
     python3 roblox/tools/mend_sigil/paint.py [outdir]   (default roblox/assets/vfx)
@@ -16,6 +18,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 CELL, GRID, K = 256, 4, 4
 N = CELL * K
+UNDER = 0.3  # value of the under-stroke; Verdigris times this sits beside Fog
+UNDER_WIDTH = 4.5  # px of dark that shows round a stroke
 NAMES = ["Wedge1", "Wedge2", "Wedge3", "Wedge4", "Wedge5", "Wedge6", "Hook1", "Hook2",
          "Ring1", "Crack1", "Burst1", "Flake1", "Flake2", "Flake3", "Flake4", "Flash1"]
 
@@ -68,11 +72,23 @@ def dry_brush(mask, seed, grain=0.35, streak_dir=0.0):
     return np.clip(body, 0, 1).astype(np.float32)
 
 
-def save(mask):
+def save(mask, under=None):
+    """One cell. With under (the clean shape), a dark rim is laid beneath the stroke and shows
+    through its notch and dry streaks."""
     a = np.clip(mask, 0, 1)
-    arr = np.dstack([np.full((N, N, 3), 255, np.uint8), (a * 255).astype(np.uint8)])
-    img = Image.fromarray(arr, "RGBA").resize((CELL, CELL), Image.LANCZOS)
-    out = np.array(img)
+    value = np.ones_like(a)
+    if under is not None:
+        solid = Image.fromarray(((under > 0.2) * 255).astype(np.uint8)).resize((CELL * 2, CELL * 2), Image.BOX)
+        grown = solid.filter(ImageFilter.MaxFilter(int(UNDER_WIDTH * 2) * 2 + 1)).filter(ImageFilter.GaussianBlur(1.2))
+        rim = np.asarray(grown.resize((N, N), Image.BICUBIC), np.float32) / 255
+        value = UNDER + (1 - UNDER) * a
+        a = np.maximum(a, rim)
+    # averaged with the alpha counted in, so a clear pixel never bleeds its value into an edge
+    a2 = a.reshape(CELL, K, CELL, K).mean((1, 3))
+    v2 = (a * value).reshape(CELL, K, CELL, K).mean((1, 3)) / np.maximum(a2, 1e-4)
+    v2 = np.where(a2 > 0.004, v2, 1.0 if under is None else UNDER)
+    out = np.dstack([v2, v2, v2, a2])
+    out = (np.clip(out, 0, 1) * 255).round().astype(np.uint8)
     out[:6, :, 3] = out[-6:, :, 3] = 0
     out[:, :6, 3] = out[:, -6:, 3] = 0
     return Image.fromarray(out, "RGBA")
@@ -101,9 +117,13 @@ def hook(seed, size):
     return np.maximum(np.asarray(img_a, np.float32), np.asarray(img_b, np.float32)) / 255
 
 
-def ring(seed):
+def circle():
     pts = [(math.cos(t / 180 * math.pi) * 104, math.sin(t / 180 * math.pi) * 104) for t in range(0, 362, 2)]
-    m = line(pts, 8.5, 0.4)
+    return line(pts, 8.5, 0.4)
+
+
+def ring(seed):
+    m = circle()
     yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
     ang = np.arctan2(yy - N / 2, xx - N / 2)
     m *= 0.55 + 0.45 * np.clip(np.sin(ang * 3 + 1) * 1.4, 0, 1)  # pressure varies round the circle
@@ -111,17 +131,18 @@ def ring(seed):
 
 
 def crack(seed):
-    """Dry-clay fracture lines across the whole sigil (laid over it as it dies)."""
+    """Dry clay splitting: four straight wedge spokes from the centre, wide there and sharp at the end. No bends
+    and no branches, or it reads as roots."""
     rng = np.random.default_rng(seed)
     m = np.zeros((N, N), np.float32)
-    for a0 in np.linspace(0, math.tau, 5, endpoint=False) + rng.random():
-        pts, x, y, a = [(0.0, 0.0)], 0.0, 0.0, a0
-        for _ in range(8):
-            a += (rng.random() - 0.5) * 0.9
-            x += math.cos(a) * 15
-            y += math.sin(a) * 15
-            pts.append((x, y))
-        m = np.maximum(m, line(pts, 4.5, 0.3))
+    # uneven angles and lengths on purpose: evenly spaced spokes read as a star or a compass
+    for degrees, length in ((20, 112), (141, 82), (247, 102), (292, 50)):
+        a = math.radians(degrees + (rng.random() - 0.5) * 8)
+        c, s = math.cos(a), math.sin(a)
+        half = 7.5 if length > 60 else 5
+        spoke = [(-4, -half * 0.6), (10, -half), (length * 0.55, -half * 0.38), (length, 0),
+                 (length * 0.5, half * 0.3), (12, half * 0.8), (-4, half * 0.6)]
+        m = np.maximum(m, poly([(x * c - y * s, x * s + y * c) for x, y in spoke], 0.3))
     return m
 
 
@@ -169,7 +190,8 @@ def main():
     ]
     sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
     for i, (name, mask) in enumerate(zip(NAMES, cells)):
-        img = save(mask)
+        under = circle() if name == "Ring1" else mask if name.startswith(("Wedge", "Hook")) else None
+        img = save(mask, under)
         img.save(os.path.join(out, "Sigil_" + name + ".png"))
         sheet.paste(img, ((i % GRID) * CELL, (i // GRID) * CELL))
     sheet.save(os.path.join(out, "MendSigilSheet.png"))
