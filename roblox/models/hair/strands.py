@@ -1,11 +1,11 @@
-"""Flowing strands: hair modelled as wide, smooth clumps that share one surface instead of many loose locks.
+"""Flowing strands: hair modelled as wide ribbons that share one surface instead of many loose locks.
 
 Purpose: the shapes behind every flowing hairstyle. Dependencies: kit.py, numpy.
 API: flow(hair, guides, clumps, ...), tubes(hair, guides, count, radius, ...), mirror(guides).
 
-A style draws a few guide curves from root to tip. The surface through them carries every clump, so neighbours run
-side by side, meet in a clean valley and never cross. Each clump is a rounded ridge that narrows to a curved point.
-Vertex colours are painted for hair: dark roots and valleys, a soft band of light over the curve of the head.
+A style draws a few guide curves from root to tip. The surface through them carries every ribbon, so neighbours
+follow one flow, lie over each other like roof tiles and never cross. Grooves are faint at the crown and deepen towards the
+ends. Vertex colours are painted for hair: dark roots, lighter ends, one soft band of shine over the curve of the head.
 """
 from __future__ import annotations
 
@@ -15,8 +15,9 @@ import numpy as np
 
 import kit
 
-ACROSS = (-1.0, -.62, -.08, .5, 1.0)  # stations over a clump; the crest sits a little off centre, like combed hair
-RISE = (0.0, .70, 1.0, .74, 0.0)
+ACROSS = (-1.0, -.45, .15, .66, 1.0)  # stations over a ribbon, from the edge under its neighbour to the edge on top
+TILE = (-.30, .28, .78, 1.0, .42)  # height of a ribbon that lies over its neighbour like a roof tile
+CREST = (.25, .85, 1.0, .85, .25)  # height of the middle ribbon, which lies on both neighbours
 
 
 def mirror(guides):
@@ -51,17 +52,22 @@ def _stations(P: np.ndarray, n: int) -> np.ndarray:
     return np.interp(np.linspace(0, 1, n), c / c[-1], np.linspace(0, 1, len(c)))
 
 
-def _paint(s: float, edge: float, sheen: float, tone: float, root: float) -> float:
-    base = root + (.80 - root) * float(kit.smooth(0, .22, s))
-    base += .20 * math.exp(-((s - sheen) / .13) ** 2) + .12 * float(kit.smooth(.6, 1, s))
-    return (base + tone) * (1 - .22 * edge)
+def _paint(s: float, groove: float, sheen: float, root: float) -> float:
+    """Dark roots, lighter ends and one soft band of shine; groove (0..1) darkens the edge tucked under a neighbour."""
+    base = root + (.68 - root) * float(kit.smooth(0, .2, s)) + .15 * float(kit.smooth(.45, 1, s))
+    base += .32 * math.exp(-((s - sheen) / .07) ** 2)
+    return base * (1 - .30 * groove)
 
 
-def flow(h, guides, clumps, depth=.075, rings=9, taper=.55, lengths=(1, .93, .98, .9), widths=(1, .78, 1.15, .88),
-         curl=.5, lift=0.0, sheen=.3, root=.62, root_width=1.0, tip=0.0, channel="Hair", wave=(0.0, 1.0, 0.0), axis=None):
-    """Lay `clumps` clumps over the surface through the guides (each a list of points, root first).
-    taper = share of the length where a clump starts to narrow, curl = how far the points bend sideways (in half widths),
-    wave = (studs, turns, phase) of a sideways wave shared by the whole panel, axis = curve the hair wraps round (a tail)."""
+def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.0, .45, 1.15, .7), lengths=None, curl=.3, lift=0.0,
+         sheen=.3, root=.56, root_width=1.0, tip=0.0, channel="Hair", wave=(0.0, 1.0, 0.0), axis=None, over=None, gather=0.0, groups=3,
+         fade=.18):
+    """Lay `clumps` ribbons over the surface through the guides (each a list of points, root first).
+    widths repeat over the ribbons; narrow ribbons end a little earlier and lie a little lower unless lengths is given.
+    taper = share of the length where a ribbon starts to narrow, curl = sideways bend of its point (in half widths),
+    wave = (studs, turns, phase) of a sway shared by the whole panel, axis = curve the hair wraps round (a tail),
+    over = where the topmost ribbon lies (0..1 across): the others are tiled away from it; None tiles all one way,
+    gather = how far the ends draw together into `groups` points, fade = depth of the grooves at the root."""
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
     core = None if axis is None else kit.spline(axis, N)
@@ -69,26 +75,31 @@ def flow(h, guides, clumps, depth=.075, rings=9, taper=.55, lengths=(1, .93, .98
     edges = np.concatenate([[0], np.cumsum(w)]) / w.sum()
     n = h.rings(rings)
     s = _stations(P, n)
+    big = w.max()
     for k in range(clumps):
         mid, half = (edges[k] + edges[k + 1]) / 2, (edges[k + 1] - edges[k]) / 2
-        L = lengths[k % len(lengths)]
-        side = 1 if curl >= 0 else -1
-        tone = (-.015, .01, 0, .015, -.01)[k % 5]
+        small = 1 - w[k] / big
+        L = lengths[k % len(lengths)] if lengths else 1 - .13 * small
+        low = lift - depth * .25 * small
+        top = over is not None and abs(mid - over) <= half
+        way = -1 if over is not None and mid < over else 1  # which edge lies on top
+        prof = CREST if top else TILE
+        group = (math.floor(min(mid, .999) * groups) + .5) / groups
         verts, shades, faces = [], [], []
         curves = {}
         for t in ACROSS:
             pts = []
-            for i, si in enumerate(s):
+            for si in s:
                 q = max(0.0, (si - taper) / (1 - taper))
-                narrow = (1 - (1 - tip) * q ** 1.7) * (root_width + (1.08 - root_width) * min(1, si / .3))
-                u = mid + half * (t * narrow + side * abs(curl) * q ** 1.5 * .8)
+                spread = 1.0 + .34 * float(kit.smooth(.05, .5, si))  # ribbons overlap more and more below the crown
+                narrow = (1 - (1 - tip) * q ** 1.9) * (root_width + (1 - root_width) * min(1, si / .3)) * spread
+                u = mid + half * (t * way * narrow + curl * q ** 1.5) + (group - mid) * gather * float(kit.smooth(.45, 1, si))
                 pts.append(_along(_across(P, u), np.array([si * L]))[0])
             curves[t] = np.array(pts)
         crest = curves[ACROSS[2]]
         for i in range(n):
-            across = curves[1.0][i] - curves[-1.0][i]
-            if i == n - 1 and tip <= 0:
-                across = curves[1.0][i - 1] - curves[-1.0][i - 1]
+            j = min(i, n - 2) if tip <= 0 else i
+            across = (curves[1.0][j] - curves[-1.0][j]) * way
             along = crest[min(i + 1, n - 1)] - crest[max(i - 1, 0)]
             nrm = np.cross(across, along)
             nrm /= np.linalg.norm(nrm) + 1e-9
@@ -98,36 +109,37 @@ def flow(h, guides, clumps, depth=.075, rings=9, taper=.55, lengths=(1, .93, .98
             shift = np.zeros(3)
             if wave[0]:
                 ax = across / (np.linalg.norm(across) + 1e-9)
-                a = 2 * math.pi * (wave[1] * s[i] + wave[2])
-                fade = float(kit.smooth(.15, .45, s[i]))
-                shift = (nrm * math.sin(a) + ax * .5 * math.cos(a)) * wave[0] * fade
+                a = 2 * math.pi * (wave[1] * s[i] * L + wave[2])
+                shift = (ax * math.sin(a) + nrm * .45 * (1 + math.cos(a))) * wave[0] * float(kit.smooth(.12, .4, s[i] * L))
             wide = float(np.linalg.norm(across))
-            d = min(depth, wide * .42) * (.55 + .45 * min(1, s[i] / .2))
+            g = fade + (1 - fade) * float(kit.smooth(.08, .6, s[i]))
+            d = min(depth, wide * .30) * g
+            shine = sheen + .018 * math.sin(mid * 21)
             if i == n - 1 and tip <= 0:
-                verts.append(crest[i] + shift + nrm * lift)
-                shades.append(_paint(1, .2, sheen, tone, root))
+                verts.append(crest[i] + shift + nrm * low)
+                shades.append(_paint(1, .1, shine, root))
                 break
-            for t, r in zip(ACROSS, RISE):
-                verts.append(curves[t][i] + shift + nrm * (lift + d * r))
-                shades.append(_paint(s[i], 1 - r, sheen, tone, root))
-            verts.append((curves[-1.0][i] + curves[1.0][i]) / 2 + shift + nrm * (lift - d * .35))
-            shades.append(.5)
+            for t, r in zip(ACROSS, prof):
+                verts.append(curves[t][i] + shift + nrm * (low + d * r))
+                shades.append(_paint(s[i], (1 - min(1, max(0, r + .3))) * g, shine, root))
+            verts.append((curves[-1.0][i] + curves[1.0][i]) / 2 + shift + nrm * (low - d * .45 - .012))
+            shades.append(.45)
         m = len(ACROSS) + 1
         full = n - 1 if tip <= 0 else n
-        c0 = np.mean(verts[:m], 0)
-        flip = np.dot(np.cross(np.array(verts[1]) - verts[0], np.array(verts[m]) - verts[0]), np.array(verts[2]) - verts[5]) > 0
         for i in range(full - 1):
             for j in range(m):
                 a, b = i * m + j, i * m + (j + 1) % m
-                faces.append((a, b, b + m, a + m) if flip else (a, a + m, b + m, b))
+                faces.append((a, b, b + m, a + m))
         end = (full - 1) * m
         if tip <= 0:
-            for j in range(m):
-                a, b = end + j, end + (j + 1) % m
-                faces.append((a, b, len(verts) - 1) if flip else (a, len(verts) - 1, b))
+            faces += [(end + j, end + (j + 1) % m, len(verts) - 1) for j in range(m)]
         else:
-            faces.append(tuple(range(end, end + m)) if flip else tuple(reversed(range(end, end + m))))
-        faces.append(tuple(reversed(range(m))) if flip else tuple(range(m)))
+            faces.append(tuple(range(end, end + m)))
+        faces.append(tuple(reversed(range(m))))
+        q = m * (full // 2)  # turn the skin outwards
+        a, b, c = np.array(verts[q + 1]), np.array(verts[q + 2]), np.array(verts[q + 1 + m if full // 2 < full - 1 else q + 1 - m])
+        if np.dot(np.cross(b - a, c - a) * (1 if full // 2 < full - 1 else -1), a - np.array(verts[q + 5])) < 0:
+            faces = [tuple(reversed(f)) for f in faces]
         h.add(verts, faces, shades, channel)
 
 
@@ -138,7 +150,8 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
     n = h.rings(rings)
-    s = _stations(P, n)
+    s = _stations(P, n - 1)
+    s = np.concatenate([s[:-1], [.975, 1.0]])  # the last ring close behind the tip rounds it off
     lines = []
     for k in range(count):
         u0 = (k + inset) / (count - 1 + 2 * inset)
@@ -156,11 +169,11 @@ def tubes(h, guides, count, radius, rings=9, sides=6, lengths=(1, .95, .98, .92)
             a = 2 * math.pi * (wave[1] * s[i] + k * .37)
             c = C[i] + nrm * lift + (side * math.sin(a) + nrm * .4 * math.cos(a)) * wave[0] * float(kit.smooth(.2, .5, s[i]))
             C[i] = c
-            r = radius * (.6 + .4 * min(1, s[i] / .15)) * (1 - .22 * s[i]) * (.62 if i == n - 1 else 1)
+            r = radius * (.8 + .2 * min(1, s[i] / .15)) * (1 - .2 * s[i]) * (.45 if i == n - 1 else 1)
             for j in range(sides):
                 b = 2 * math.pi * (j + .5) / sides
                 verts.append(c + (side * math.cos(b) + nrm * math.sin(b)) * r)
-                shades.append(_paint(s[i], .5 - .5 * math.sin(b), sheen, 0, root))
+                shades.append(_paint(s[i], .5 - .5 * math.sin(b), sheen, root))
         for i in range(n - 1):
             for j in range(sides):
                 a, b = i * sides + j, i * sides + (j + 1) % sides
