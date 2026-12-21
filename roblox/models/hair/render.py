@@ -1,6 +1,6 @@
 """Preview renders of hairstyles on the game's head, one image per style (three views).
 
-Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180")
+Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
 from __future__ import annotations
@@ -25,6 +25,18 @@ VIEWS = [float(v) for v in os.environ.get("HAIR_VIEWS", "30,115,180").split(",")
 SKINS = ["#e2b48f", "#7c5233", "#f1d3b8", "#a87650", "#4e321f", "#c79a6e"]
 DYES = {"black": "#241d1c", "brown": "#4f3220", "auburn": "#7a3a20", "blond": "#b8995a", "silver": "#c8c4bc", "red": "#9a4a24",
         "ash": "#7d766c", "white": "#dedad0", "crimson": "#6a1c22", "moss": "#4a5a3a", "raven": "#2f2a3a", "chestnut": "#66412a"}
+# HAIR_PEOPLE=<people> adds that people's race parts, to check hair against ears and horns:
+# skin, hair dye, ((mesh, colour, size, offset), ...) with the sizes and offsets of RaceLookData.
+PARTS = FACES.parent / "parts"
+PEOPLES = {
+    "HighElf": ("#e6c7a6", "blond", (("HighElf_Ears_Long_Skin", "#e6c7a6", (2.3508, .4626, .3365), (0, .0788, -.0718)),
+                                     ("HighElf_Ears_Long_SkinDark", "#a98a72", (2.0315, .3511, .2125), (0, .0314, -.0756)))),
+    "WoodElf": ("#a87650", "moss", (("WoodElf_Ears_Droop_Skin", "#a87650", (2.2129, .3566, .2455), (0, -.0558, -.027)),
+                                    ("WoodElf_Ears_Droop_SkinDark", "#7a5238", (1.9425, .3043, .1475), (0, -.0371, -.0419)))),
+    "Orc": ("#6f7d57", "black", (("Orc_Ears_Orc_Skin", "#6f7d57", (1.6912, .3071, .1376), (0, .001, .0265)),)),
+    "Tiefling": ("#8c4a44", "raven", (("Tiefling_Horns_Ram_Part", "#2b2422", (1.6424 * 1.35, .6537 * 1.35, .7986 * 1.35), (0, .6359 * 1.35, .1983 * 1.35)),)),
+}
+EAR_ROOT = .06  # RaceBodies.CFG.EarMirror.RootZ
 TIES = {"Tie": "#8c6a32"}
 BROWS = "Face_{0}_Brows.png"
 
@@ -118,6 +130,29 @@ def head_object(skin: str, face: str, brow: str):
     return ob
 
 
+def race_part(name: str, color: str, size, offset):
+    pts, faces = [], []
+    for line in (PARTS / f"{name}.obj").read_text().splitlines():
+        w = line.split()
+        if w and w[0] == "v":
+            pts.append([float(a) for a in w[1:4]])
+        elif w and w[0] == "f":
+            faces.append([int(a.split("/")[0]) - 1 for a in w[1:]])
+    a = np.array(pts)
+    lo, hi = a.min(0), a.max(0)
+    a = (a - (lo + hi) / 2) / np.maximum(hi - lo, 1e-6) * np.array(size) + np.array(offset)
+    if "_Ears_" in name:
+        a[:, 2] = 2 * EAR_ROOT - a[:, 2]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(a[:, [0, 2, 1]].tolist(), [], faces)
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(40))
+    me.materials.append(material(name, lin(color), .55))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
 def box(size, at, mat):
     bpy.ops.mesh.primitive_cube_add(size=1, location=at)
     ob = bpy.context.object
@@ -159,9 +194,13 @@ def render(name: str, out: Path):
     i = list(styles.STYLES).index(name)
     skin = st.get("skin") or SKINS[i % len(SKINS)]
     dye = DYES[st.get("dye", "brown")]
+    people = PEOPLES.get(os.environ.get("HAIR_PEOPLE", ""))
+    if people:
+        skin, dye = people[0], DYES[people[1]]
     face = ["Steady", "Keen", "Hooded", "Bright", "Stern", "Sly", "Weary", "Proud", "Grim", "Gentle"][i % 10]
     long = min([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [0])
     parts = [head_object(skin, face, dye)]
+    parts += [race_part(*p) for p in people[2]] if people else []
     shirt = material("Shirt", lin("#4a4038"), .8)
     sk = material("Skin2", lin(skin), .5)
     parts.append(box((2, 1, 1.6), (0, 0, -1.4), shirt))
@@ -180,7 +219,11 @@ def render(name: str, out: Path):
         parts.append(ob)
     # one set per view, side by side
     top = max([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [.6])
-    span = max(2.1, max(top, .75) + .12 - min(max(long - .1, -2.3), -.95))
+    if people and "Horns" in people[2][0][0]:
+        top = max(top, 1.35)
+    span = max(2.6 if people else 2.1, max(top, .75) + .12 - min(max(long - .1, -2.3), -.95))
+    wide = max([abs(v[0]) for c in kit.CHANNELS for v in hair.v[c]] or [0])
+    span = max(span, 2 * wide + .15 if wide > .95 else 0)
     mid = max(top, .75) + .12 - span / 2
     root0 = bpy.data.objects.new("r0", None)
     sc.collection.objects.link(root0)

@@ -206,6 +206,7 @@ def _(h):
     mound(h, H)
     short_sides(h)
     nubs(h, H, 5)
+    bangs(h, .27, n=9, spread=50, width=.2, height=.04, tip=.4)
 
 
 @style("Caesar", "Caesar", "Cropped", dye="chestnut")
@@ -250,6 +251,8 @@ def _(h):
     h.cap("soft", .03)
     mound(h, H)
     short_sides(h)
+    for k in range(3):  # the front, combed along the hairline away from the part
+        h.lock([on(40 - k * 6, 34 - k * 4, .08), on(8, 47 - k * 5, .10 + k * .02), on(-26, 52 - k * 5, .09 + k * .02), on(-64, 60 - k * 4, .05)], .24, .08, n=8, root=.5, tip=.2)
     for i in range(7):
         y = -.46 + i * .15
         w = math.sqrt(max(.03, .57 ** 2 - y * y))
@@ -455,7 +458,7 @@ def _(h):
 def _(h):
     h.cap("soft", .06)
     bob(h, -.44, curl_in=.03)
-    bangs(h, .13, n=9, spread=52, width=.22, height=.07, tip=.6)
+    bangs(h, .19, n=9, spread=52, width=.22, height=.07, tip=.6)
 
 
 @style("AsymBob", "Slanted bob", "Medium", dye="silver")
@@ -493,7 +496,7 @@ def _(h):
     for sd in BOTH:
         for az in (92, 76, 62):
             h.lock([v(-sd * .02, -.1 - (92 - az) * .007, .61), on(sd * az, 52, .08), at(sd * az, .15, .09), at(sd * az, -.2, .08), at(sd * az, -.36, .06)], .27, .07, n=7, tip=.8, belly=.6)
-    bangs(h, .14, n=9, spread=52, width=.22, height=.07, tip=.75)
+    bangs(h, .20, n=9, spread=52, width=.22, height=.07, tip=.75)
 
 
 @style("Tucked", "Tucked behind the ears", "Medium", dye="red")
@@ -520,7 +523,7 @@ def _(h):
     long_back(h, -1.7)
     side_fall(h)
     chest_locks(h, -1.0, azs=(62,))
-    bangs(h, .13, n=8, spread=48, width=.24, height=.07, tip=.45)
+    bangs(h, .18, n=8, spread=48, width=.24, height=.07, tip=.45)
 
 
 @style("Hime", "Princess cut", "Long", dye="raven", skin="#f1d3b8")
@@ -531,7 +534,7 @@ def _(h):
         h.drape(sd * 100, -.62, .32, root=v(-sd * .02, 0, .61), h=.05)
         for az in (84, 70, 58):
             h.lock([v(-sd * .02, -.1 - (92 - az) * .008, .61), on(sd * az, 52, .09), at(sd * az, .15, .11), at(sd * az, -.2, .10), at(sd * az, -.42, .08)], .27, .07, n=7, tip=.8, belly=.6)
-    bangs(h, .13, n=9, spread=52, width=.22, height=.08, tip=.75)
+    bangs(h, .20, n=9, spread=52, width=.22, height=.08, tip=.75)
 
 
 @style("LongWaves", "Long waves", "Long", dye="chestnut")

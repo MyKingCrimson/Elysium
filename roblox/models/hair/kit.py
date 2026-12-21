@@ -111,6 +111,16 @@ def clear(p: np.ndarray, h: float) -> np.ndarray:
     return p if d >= h else s + normal(s) * h
 
 
+def off_body(p: np.ndarray) -> np.ndarray:
+    """Hair that would sink into the torso or arms lies on the nearest face of them (top, front or back)."""
+    x, y, z = p
+    if abs(x) > 1.98 or abs(y) > .52 or z > -.59:
+        return p
+    if -.59 - z < .52 - abs(y):
+        return np.array([x, y, -.59])
+    return np.array([x, math.copysign(.52, y or 1), z])
+
+
 def spline(points, n: int) -> np.ndarray:
     """Catmull-Rom through the control points, n samples spaced evenly by length."""
     P = np.array(points, float)
@@ -150,7 +160,7 @@ class Hair:
     # ---- raw meshes -------------------------------------------------------------------------
     def add(self, verts, faces, shades, channel="Hair"):
         base = len(self.v[channel])
-        self.v[channel].extend(np.asarray(verts, float).tolist())
+        self.v[channel].extend(off_body(np.asarray(v, float)).tolist() for v in verts)
         self.f[channel].extend([tuple(i + base for i in f) for f in faces])
         self.c[channel].extend([float(np.clip(s, 0, 1)) for s in shades])
 
