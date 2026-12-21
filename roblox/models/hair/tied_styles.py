@@ -6,8 +6,8 @@ import math
 import numpy as np
 
 from kit import at, bend, direction, normal, on, top
-from panels import HALF, SPLIT, both, bun, drape, ends, fringe, gathered, slick, strip, tail, upper, v
-from strands import braid, flow, mirror
+from panels import HALF, SPLIT, both, bun, drape, ends, fringe, gathered, slick, strip, tail, v
+from strands import braid, flow
 
 LOOKS: dict = {}
 

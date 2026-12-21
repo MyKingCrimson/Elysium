@@ -7,8 +7,8 @@ import numpy as np
 
 import kit
 from kit import at, bend, direction, normal, on, top
-from panels import CURTAIN, HALF, SPLIT, _mix, around, both, bun, drape, ends, fringe, gather_guides, gathered, tail, upper, v
-from short_styles import back, clipped, combed_back, crest, spikes
+from panels import CURTAIN, _mix, around, drape, ends, fringe, gather_guides, gathered, tail, upper, v
+from short_styles import clipped, crest, spikes
 from strands import braid, flow, mirror, pebbles, tubes
 from tied_styles import half_gather
 
@@ -211,6 +211,39 @@ def cropped_strands(h, tiers, r, **kw):
         tubes(h, g, n + 1, r, **k)
 
 
+def crown_side(x, az, drop, up=.13):
+    """A guide of the back hair: it rises out of the hair beside the parting and rolls straight back over the crown,
+    so the parting fades out under it instead of ending in a point. The outer guides slip under the side hair."""
+    if abs((az + 180) % 360 - 180) < 115:
+        return [top(x, -.20, .0), top(x * 1.12, -.08, up * .55), on(az, 54, up * .7)] + drop
+    return [top(x, -.24, -.01), top(x * 1.1, -.02, up * .92), top(x * 1.35, .24, up), on(az, 54, up * .75)] + drop
+
+
+@look("LongLocs")
+def _(h):
+    h.cap(CURTAIN, .05, segs=40, rings=9, shade=(.48, .48))
+    front = [
+        [top(-.02, -.47, .01), on(24, 49, .075), at(47, .16, .085), at(57, -.18, .08), v(.40, -.60, -.72), v(.28, -.62, -1.42)],
+        [top(-.02, -.30, .05), on(62, 46, .09), at(80, .12, .11), at(84, -.22, .15), v(.70, -.60, -.72), v(.62, -.62, -1.42)],
+        [top(-.02, -.10, .08), on(100, 45, .10), at(108, .10, .13), at(104, -.24, .18), v(.98, -.53, -.72), v(.95, -.62, -1.42)],
+    ]
+    side = [
+        crown_side(.44, 92, [at(98, .10, .10), at(106, -.26, .15), v(.86, .60, -.78), v(.80, .60, -1.60)], .07),
+        crown_side(.24, 138, [at(141, .10, .13), at(143, -.26, .17), v(.46, .64, -.80), v(.44, .62, -1.66)], .07),
+    ]
+    back = around(side, crown_side(.0, 180, [at(180, .10, .13), at(180, -.26, .17), v(0, .66, -.80), v(0, .62, -1.70)], .07))
+    under = [[np.array(p) * (.95, .95, 1) for p in g] for g in back]
+    flow(h, under, 3, depth=.03, rings=6, taper=.9, tip=.6, root=.40, curl=0, lengths=(.72,), sheen=2)
+    lines = tubes(h, back, 13, .088, rings=13, gather=.2, groups=4, wave=(.015, 1.5), root=.5, lengths=(1, .82, .93, .74, .88))
+    beads = [lines[1], lines[5], lines[11]]
+    for m in (list, mirror):  # four thick locs hang apart over each shoulder
+        lines = tubes(h, m(front), 4, .098, rings=13, wave=(.015, 1.5), root=.5, lengths=(1, .76, .90, .68))
+        beads.append(lines[0])
+    for line in beads:
+        a, b = line[-4], line[-3]
+        h.ring((a + b) / 2, b - a, .096, .10, sides=10)
+
+
 @look("ShortLocs")
 def _(h):
     h.cap("soft", .05, segs=36, rings=7, shade=(.45, .45))
@@ -335,7 +368,6 @@ def _(h):
 @look("DutchBraids")
 def _(h):
     h.cap("soft", .022, segs=40, rings=9, shade=(.56, .56), inset=3)
-    ridge = lambda t: float(np.interp(t, [0, 1], [-.40, .46]))
     for s in (1, -1):
         def out(k, lift):  # a point under the plait, front to nape
             if k < .7:

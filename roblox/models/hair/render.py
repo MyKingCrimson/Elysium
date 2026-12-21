@@ -1,7 +1,7 @@
 """Preview renders of hairstyles on the game's head, one image per style (three views).
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
-    HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6), HAIR_V1=1 (first versions of the remade styles),
+    HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6),
     HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
@@ -20,8 +20,6 @@ sys.path.insert(0, str(HERE))
 import kit  # noqa: E402
 import styles  # noqa: E402
 
-if not os.environ.get("HAIR_V1"):
-    import pilots  # noqa: E402,F401
 
 FACES = HERE.parents[1] / "assets" / "races" / "faces"
 SAMPLES = int(os.environ.get("HAIR_SAMPLES", 24))
@@ -77,7 +75,7 @@ def to_object(hair: kit.Hair, channel: str):
     s = np.array(hair.c[channel])
     col.data.foreach_set("color", np.stack([s ** 2.2] * 3 + [np.ones_like(s)], 1).astype(np.float32).ravel())
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=math.radians(76))
+    me.set_sharp_from_angle(angle=math.radians(kit.SHARP))
     ob = bpy.data.objects.new(me.name, me)
     bpy.context.collection.objects.link(ob)
     return ob

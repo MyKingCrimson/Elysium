@@ -3,7 +3,7 @@
 Usage: python check_gaps.py [--save <dir>] [Style ...]   exits 1 when a style is over LIMIT.
 A pixel is an opening when it lies more than DEEP studs behind the hair on both sides of it within WIDE studs.
 The notches between the points of a hem and the space beside the cheeks open onto the face or the air and do not count.
---save writes the depth pictures with the openings in red. A loose tail (Swing) may stand off the head and is left out. Dependencies: bpy (mathutils), kit.py, styles.py, pilots.py.
+--save writes the depth pictures with the openings in red. A loose tail (Swing) may stand off the head and is left out. Dependencies: bpy (mathutils), kit.py, styles.py.
 """
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import kit  # noqa: E402
 import styles  # noqa: E402
-import pilots  # noqa: E402,F401
 
 STEP = .0125  # studs per pixel
 WIDE, DEEP = .11, .075  # studs

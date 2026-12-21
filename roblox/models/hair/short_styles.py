@@ -1,4 +1,4 @@
-"""Cropped and short hairstyles. Dependencies: panels.py, strands.py, kit.py. Imported by pilots.py."""
+"""Cropped and short hairstyles. Dependencies: panels.py, strands.py, kit.py. Imported by styles.py."""
 from __future__ import annotations
 
 import math

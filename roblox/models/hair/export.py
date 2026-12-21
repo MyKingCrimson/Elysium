@@ -37,7 +37,7 @@ def mesh_object(name: str, hair: kit.Hair, channel: str):
     s = shade[corner]
     col.data.foreach_set("color_srgb", np.stack([s, s, s, np.ones_like(s)], 1).ravel())
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=np.radians(48))
+    me.set_sharp_from_angle(angle=np.radians(kit.SHARP))
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob

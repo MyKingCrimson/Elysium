@@ -1,12 +1,10 @@
-"""Draped hairstyles: parted, with bangs, long, waved. Dependencies: panels.py, strands.py, kit.py. Imported by pilots.py."""
+"""Draped hairstyles: parted, with bangs, long, waved. Dependencies: panels.py, strands.py, kit.py. Imported by styles.py."""
 from __future__ import annotations
 
 import math
 
-import numpy as np
-
 from kit import at, on, top
-from panels import CURTAIN, SPLIT, both, crown, drape, ends, fringe, slick, strip, upper, v
+from panels import CURTAIN, SPLIT, crown, drape, ends, fringe, slick, upper, v
 from strands import flow, mirror
 
 LOOKS: dict = {}
