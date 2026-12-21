@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: every spell's rules and the look of its effect, as data (no logic). First spell: Mend (healing).
--- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX).
+-- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX and SigilFX).
 -- Public: the table below. Server rules are read by MagicService, Fx tables by SpellFX, Input by MagicClient.
 
 export type Spell = {
@@ -615,6 +615,7 @@ local MEND = {
 	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
 	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
 	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
+	CloseAt = 0.25, -- share of a recipe at which stitches appear (T_WOUND); a Mend sigil lands its strands on it
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
@@ -700,7 +701,56 @@ return {
 			Glow = "",
 			Spark = "",
 		},
+		-- Wedge-script sigils (SigilFX): a spell's look names a layout here and draws that instead of its charge orb and
+		-- burst. All strokes are cells of one white sheet (roblox/tools/mend_sigil/paint.py), tinted from the Theme.
+		Sigil = {
+			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
+			CellSize = 256,
+			Cells = { -- column, row
+				Wedge1 = { 0, 0 }, Wedge2 = { 1, 0 }, Wedge3 = { 2, 0 }, Wedge4 = { 3, 0 }, Wedge5 = { 0, 1 }, Wedge6 = { 1, 1 },
+				Hook1 = { 2, 1 }, Hook2 = { 3, 1 }, Ring1 = { 0, 2 }, Crack1 = { 1, 2 }, Burst1 = { 2, 2 }, Flash1 = { 3, 3 },
+			},
+			Radius = 0.95, -- studs
+			Offset = Vector3.new(1.9, 0.9, -1.6), -- from the caster's root: past the right shoulder, clear of their own camera
+			Spin = 8, -- degrees per second
+			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
+			ReleaseInk = 0.4, -- shares toward another Theme colour: release and arrival toward Ink, dry clay toward Fog, cracks toward Bg
+			ClayFog = 0.6,
+			CrackBg = 0.4,
+			CrackSize = 1, -- shares of the sigil's width
+			BurstSize = 0.95,
+			FlashSize = 1.1,
+			Time = { -- seconds; Draw from the start of the cast, Lost past its end, the others from the release or the break
+				Draw = 0.27,
+				Press = 0.06,
+				Lost = 0.5,
+				Burst = 0.06,
+				Flash = 0.12,
+				Dry = 0.1,
+				Crack = 0.08,
+				Fall = 0.28,
+				Land = 0.3, -- strands reach the wound; SpellFX closes the marks on this beat
+			},
+			Strands = { Count = { [0] = 0, 3, 5, 5 }, Width = 0.09, Tail = 0.15, Stagger = 0.02, Lift = 0.18, MostLift = 2.5, HeadInk = 0.22 },
+			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5, Tint = 0.15 }, -- ring card studs; Tint = seconds the wound mark is verdigris
+			Flakes = { Count = { [0] = 0, 8, 14, 20 }, Size = 0.17, Gravity = 6, Hold = 0.5, Gone = 0.9 },
+			Layouts = { -- at = share of the radius from the centre, turn = degrees, size = share of the radius, min = lowest quality level; stamped in this order
+				Mend = {
+					{ cell = "Ring1", at = { 0, 0 }, size = 2.3 },
+					{ cell = "Wedge2", at = { 0.00, 0.66 }, turn = 270, size = 0.78 },
+					{ cell = "Wedge4", at = { 0.59, 0.33 }, turn = 210, size = 0.78, min = 1 },
+					{ cell = "Wedge2", at = { 0.59, -0.33 }, turn = 150, size = 0.78 },
+					{ cell = "Wedge4", at = { 0.00, -0.66 }, turn = 90, size = 0.78, min = 1 },
+					{ cell = "Wedge2", at = { -0.59, -0.33 }, turn = 30, size = 0.78 },
+					{ cell = "Wedge4", at = { -0.59, 0.33 }, turn = -30, size = 0.78, min = 1 },
+					{ cell = "Wedge1", at = { 0.02, 0.08 }, turn = -90, size = 1.15 },
+					{ cell = "Hook1", at = { -0.3, -0.05 }, size = 0.8, min = 1 },
+					{ cell = "Wedge6", at = { 0.3, 0.22 }, turn = 180, size = 0.6, min = 1 },
+				},
+			},
+		},
 		Heal = {
+			Sigil = "Mend", -- layout in Sigil.Layouts; everything below down to GrassImpulse is the look without it
 			Color = "Verdigris",
 			Accent = "Gold",
 			Radius = 7, -- ground ring, studs

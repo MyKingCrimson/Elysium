@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: draws spell effects on this client (healing charge and release, limbs knitting back). Cosmetic only.
--- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, LimbData (region parts); GrassSystem (optional).
+-- Dependencies: SpellData (looks), ElysiumTheme (colours), ObjectPool, SigilFX (wedge-script sigils), LimbData (region parts); GrassSystem (optional).
 -- Public: start(), stop(), heal(target, look?), regrow(character, regionId, delay?), mend(character, regionId, severity, delay?, from?) -> seconds?, hold(character, regionId, look, seed?) -> drop?, strike(character, regionId, kind), armourReport(character) -> lines, setInjuriesShown(on), holdShare(), stats() -> { active, pooled }.
 --   Listens to ReplicatedStorage.MagicRemotes.Fx: (phase "Start" | "Release" | "Cancel", caster, spellId, target?, mask?).
 
@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 
 local CFG = SpellData.Fx
@@ -32,6 +33,8 @@ local Fx = {}
 local folder: Folder? = nil
 local active: { Effect } = {}
 local charges: { [Model]: Effect } = {}
+local sigils: { [Model]: SigilFX.Sigil } = {} -- the sigil each caster is holding
+local landing: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a Mend's strands reach a body (os.clock)
 local hidden: { [BasePart]: number } = {} -- limb parts hidden by a regrow, with the transparency to give back
 local stepConn: RBXScriptConnection? = nil
 local remoteConn: RBXScriptConnection? = nil
@@ -426,6 +429,73 @@ end
 local function endCharge(caster: Model)
 	local effect = charges[caster]
 	if effect then finishEffect(effect) end
+end
+
+---------------------------------------------------------------------------
+-- Healing: the wedge-script sigil (SigilFX), in place of the orb, ring and burst
+---------------------------------------------------------------------------
+local function openSigil(caster: Model, seconds: number, layout: string): SigilFX.Sigil?
+	local root = rootOf(caster)
+	if not root or tooFar(root.Position) then return nil end
+	local old = charges[caster]
+	if old then finishEffect(old) end
+	local sigil = SigilFX.new(layout, {
+		seconds = seconds,
+		quality = level(),
+		parent = fxFolder(),
+		at = function(): CFrame?
+			local liveRoot = rootOf(caster)
+			return if liveRoot and caster.Parent then liveRoot.CFrame * CFrame.new((CFG :: any).Sigil.Offset) else nil
+		end,
+	})
+	local effect: Effect
+	effect = {
+		update = sigil.update,
+		cleanup = function()
+			if charges[caster] == effect then
+				charges[caster] = nil
+				sigils[caster] = nil
+			end
+			sigil.cleanup()
+		end,
+	}
+	charges[caster] = effect
+	sigils[caster] = sigil
+	run(effect)
+	return sigil
+end
+
+-- The front of the body part a region sits on, as it moves; nil once the part is gone.
+local function regionSpot(character: Model, regionId: string): (() -> Vector3?)?
+	local names = LimbData.Parts[regionId]
+	local host = names and character:FindFirstChild(names[1])
+	if not host or not host:IsA("BasePart") then return nil end
+	return function(): Vector3?
+		return if host.Parent then host.Position + host.CFrame.LookVector * (host.Size.Z / 2) else nil
+	end
+end
+
+-- The spell lands: strands run to every region that got better, or to the chest when only health came back.
+local function releaseSigil(caster: Model, target: Model, layout: string, mask: unknown)
+	local sigil = sigils[caster] or openSigil(caster, 0, layout) -- no Start seen: it appears whole
+	if not sigil then return end
+	local ends: { () -> Vector3? } = {}
+	if type(mask) == "number" then
+		for index, regionId in LimbData.Regions do
+			local spot = if bit32.extract(mask, (index - 1) * 2, 2) > 0 then regionSpot(target, regionId) else nil
+			if spot then table.insert(ends, spot) end
+		end
+	end
+	if #ends == 0 then
+		local chest = regionSpot(target, "Torso")
+		if chest then table.insert(ends, chest) end
+	end
+	local now = os.clock()
+	sigil.release(now, ends)
+	landing[target] = now + SigilFX.landTime()
+	-- it now plays out by itself; a new cast may start its own
+	charges[caster] = nil
+	sigils[caster] = nil
 end
 
 ---------------------------------------------------------------------------
@@ -1233,6 +1303,30 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 	local t0 = os.clock() + wait
 	local live: { LiveMark } = {}
 	local shown = false
+	local held = from or 0
+
+	-- Marks that were worn wait for the strands of a Mend, so the stitches appear as the strands arrive. The release and
+	-- the healed limbs reach this client in either order, so this is asked every frame.
+	local function awaitStrands(now: number)
+		local land = landing[character]
+		if not from or not land or now > land then return end
+		t0 = land - MEND.CloseAt * recipe.Time
+	end
+
+	-- The wound takes the spell's colour for a moment as the strands arrive.
+	local function tintMarks(now: number)
+		local land = landing[character]
+		local seconds = (CFG :: any).Sigil.Pulse.Tint
+		if not from or not land or now < land or now > land + seconds + 0.1 then return end
+		local share = 1 - span(now, land + seconds / 3, land + seconds)
+		for _, mark in live do
+			if mark.def.draw and not mark.def.wear then
+				for _, stage in CARD_STAGES do
+					(mark.part:FindFirstChild(stage) :: Texture).Color3 = mark.shade:Lerp(Theme.Color.Verdigris, share)
+				end
+			end
+		end
+	end
 
 	local function show()
 		shown = true
@@ -1254,13 +1348,15 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 	run({
 		update = function(now: number): boolean
 			if not character.Parent then return false end
-			local u = (now - t0) / recipe.Time
-			if u < 0 then return true end
+			awaitStrands(now)
+			local u = math.max((now - t0) / recipe.Time, held)
+			if now < t0 and held == 0 then return true end
 			if u >= 1 then return false end
 			if not shown then show() end
 			for _, mark in live do
 				drawMark(mark, u)
 			end
+			tintMarks(now)
 			return true
 		end,
 		cleanup = function()
@@ -1383,14 +1479,22 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 	local spell = SpellData.Spells[spellId]
 	local look = spell and (CFG :: any)[spell.Fx]
 	if not spell or type(look) ~= "table" then return end
+	local layout: string? = if SigilFX.ready(look.Sigil) then look.Sigil else nil
 	if phase == "Start" then
-		startCharge(caster, spell.Cast, look)
+		if layout then openSigil(caster, spell.Cast, layout) else startCharge(caster, spell.Cast, look) end
 	elseif phase == "Cancel" then
-		endCharge(caster)
+		local sigil = sigils[caster]
+		if sigil then sigil.crumble(os.clock()) else endCharge(caster) end
 	elseif phase == "Release" then
-		endCharge(caster)
 		local aim = if typeof(target) == "Instance" and target:IsA("Model") then target else caster
-		Fx.heal(aim, look)
+		if layout then
+			releaseSigil(caster, aim, layout, mask)
+			local aimRoot = rootOf(aim)
+			if aimRoot and not tooFar(aimRoot.Position) then grassImpulse(groundUnder(aim, aimRoot), look) end
+		else
+			endCharge(caster)
+			Fx.heal(aim, look)
+		end
 		if type(mask) == "number" and mask > 0 then
 			-- two bits per region: 1 a bruise went, 2 a wound closed, 3 a break mended
 			local order = 0
@@ -1407,7 +1511,7 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 end
 
 function Fx.stats(): { active: number, pooled: number }
-	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size()
+	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size() + SigilFX.pooled()
 	return { active = #active, pooled = pooled }
 end
 

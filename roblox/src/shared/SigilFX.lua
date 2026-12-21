@@ -1,0 +1,453 @@
+--!strict
+-- Purpose: draws a spell's wedge-script sigil on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
+-- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), cleanup() }, landTime(), pooled().
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local SpellData = (require :: any)(ReplicatedStorage:WaitForChild("SpellData"))
+
+local CFG = SpellData.Fx.Sigil
+local TIME = CFG.Time
+
+type End = () -> Vector3? -- where a strand lands, asked every frame because bodies move
+export type Options = {
+	seconds: number, -- how long the cast holds the sigil
+	quality: number,
+	at: () -> CFrame?, -- where the sigil hangs; nil ends it
+	parent: Instance,
+}
+export type Sigil = {
+	update: (now: number) -> boolean,
+	release: (now: number, ends: { End }) -> (),
+	crumble: (now: number) -> (),
+	cleanup: () -> (),
+}
+type Strand = { part: Part, trail: Trail, goal: End, side: number, from: Vector3?, last: Vector3? }
+type Pulse = { part: Part, label: ImageLabel, goal: End }
+
+local Sigils = {}
+
+---------------------------------------------------------------------------
+-- Colours, all from the Theme
+---------------------------------------------------------------------------
+local VERDIGRIS: Color3 = Theme.Color.Verdigris
+local FOG: Color3 = Theme.Color.Fog
+local RELEASE = VERDIGRIS:Lerp(Theme.Color.Ink, CFG.ReleaseInk) -- never the white of a sword hit
+local HEAD = VERDIGRIS:Lerp(Theme.Color.Ink, CFG.Strands.HeadInk)
+local CLAY = VERDIGRIS:Lerp(FOG, CFG.ClayFog)
+local CRACK = FOG:Lerp(Theme.Color.Bg, CFG.CrackBg)
+
+local function span(u: number, from: number, to: number): number
+	return math.clamp((u - from) / (to - from), 0, 1)
+end
+
+local function easeOut(u: number): number
+	local v = 1 - math.clamp(u, 0, 1)
+	return 1 - v * v * v
+end
+
+---------------------------------------------------------------------------
+-- Pools
+---------------------------------------------------------------------------
+local function hiddenPart(name: string): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Locked = true
+	part.Transparency = 1
+	part.Size = Vector3.new(0.05, 0.05, 0.05)
+	return part
+end
+
+local function billboard(parent: Instance): BillboardGui
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Gui"
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = false
+	gui.ResetOnSpawn = false
+	gui.Parent = parent
+	return gui
+end
+
+local function imageLabel(parent: Instance, name: string, order: number): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.Name = name
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.BackgroundTransparency = 1
+	label.ZIndex = order
+	label.Visible = false
+	label.Parent = parent
+	return label
+end
+
+-- One billboard holds the whole sigil: every stroke is one cell of the same sheet, so it is one texture and one part.
+local MOST_STROKES = 0
+for _, layout in CFG.Layouts do
+	MOST_STROKES = math.max(MOST_STROKES, #layout)
+end
+local sigilPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigil")
+	local turn = Instance.new("Frame")
+	turn.Name = "Turn"
+	turn.BackgroundTransparency = 1
+	turn.Size = UDim2.fromScale(1, 1)
+	turn.Parent = billboard(part)
+	for index = 1, MOST_STROKES do
+		imageLabel(turn, "Stroke" .. index, 1)
+	end
+	imageLabel(turn, "Crack", 2)
+	imageLabel(turn, "Burst", 3)
+	imageLabel(turn, "Flash", 4)
+	return part
+end, 6)
+
+local pulsePool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigilPulse")
+	imageLabel(billboard(part), "Ring", 1)
+	return part
+end, 10)
+
+-- A strand is a small round head that a short trail follows.
+local strandPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxStrand")
+	local width = CFG.Strands.Width
+	part.Shape = Enum.PartType.Ball
+	part.Material = Enum.Material.Neon
+	part.Size = Vector3.new(width, width, width)
+	part.Color = HEAD
+	local top = Instance.new("Attachment")
+	top.Name = "Top"
+	top.Position = Vector3.new(0, width / 2, 0)
+	top.Parent = part
+	local low = Instance.new("Attachment")
+	low.Name = "Low"
+	low.Position = Vector3.new(0, -width / 2, 0)
+	low.Parent = part
+	local trail = Instance.new("Trail")
+	trail.Name = "Tail"
+	trail.Attachment0 = top
+	trail.Attachment1 = low
+	trail.FaceCamera = true
+	trail.LightInfluence = 0
+	trail.LightEmission = 0
+	trail.MinLength = 0.02
+	trail.Lifetime = CFG.Strands.Tail
+	trail.Color = ColorSequence.new(VERDIGRIS)
+	trail.Transparency = NumberSequence.new(0)
+	trail.WidthScale = NumberSequence.new(1, 0.12)
+	trail.Enabled = false
+	trail.Parent = part
+	return part
+end, 20)
+
+-- Chips of dried clay.
+local flakePool = ObjectPool.new(function(): Instance
+	local part = Instance.new("WedgePart")
+	part.Name = "FxClay"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Locked = true
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = CLAY
+	return part
+end, 40)
+
+---------------------------------------------------------------------------
+-- Drawing
+---------------------------------------------------------------------------
+local function showCell(label: ImageLabel, name: string, tint: Color3)
+	local cell = CFG.Cells[name]
+	label.Image = "rbxassetid://" .. tostring(CFG.Sheet)
+	label.ImageRectSize = Vector2.new(CFG.CellSize, CFG.CellSize)
+	label.ImageRectOffset = Vector2.new(cell[1], cell[2]) * CFG.CellSize
+	label.ImageColor3 = tint
+	label.ImageTransparency = 0
+end
+
+-- True once the sheet is uploaded and the layout exists; until then SpellFX plays the old look.
+function Sigils.ready(layout: string?): boolean
+	return layout ~= nil and CFG.Sheet ~= 0 and CFG.Layouts[layout] ~= nil
+end
+
+-- Seconds from the release to the strands reaching the wound: marks on the body close on that beat.
+function Sigils.landTime(): number
+	return TIME.Land
+end
+
+function Sigils.pooled(): number
+	return sigilPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
+end
+
+function Sigils.new(layoutName: string, options: Options): Sigil
+	local quality = options.quality
+	local radius = CFG.Radius
+	local t0 = os.clock()
+	local releasedAt: number? = nil
+	local brokenAt: number? = nil -- the moment the clay starts to split (on the release, or when the cast is broken)
+	local centre = CFrame.new()
+
+	local part = sigilPool:take() :: Part
+	local gui = part:FindFirstChild("Gui") :: BillboardGui
+	local turn = gui:FindFirstChild("Turn") :: Frame
+	local crack = turn:FindFirstChild("Crack") :: ImageLabel
+	local burst = turn:FindFirstChild("Burst") :: ImageLabel
+	local flash = turn:FindFirstChild("Flash") :: ImageLabel
+	gui.Size = UDim2.fromScale(radius * 2, radius * 2) -- scale on a billboard is studs
+	gui.MaxDistance = SpellData.Fx.MaxDistance
+	showCell(crack, "Crack1", CRACK)
+	showCell(burst, "Burst1", RELEASE)
+	showCell(flash, "Flash1", RELEASE)
+	crack.Size = UDim2.fromScale(CFG.CrackSize, CFG.CrackSize)
+	burst.Size = UDim2.fromScale(CFG.BurstSize, CFG.BurstSize)
+	for _, label in { crack, burst, flash } do
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Visible = false
+	end
+
+	-- the strokes this quality level draws, stamped one after another
+	local strokes: { { label: ImageLabel, size: number, at: number } } = {}
+	local layout = CFG.Layouts[layoutName]
+	for index = 1, MOST_STROKES do
+		local label = turn:FindFirstChild("Stroke" .. index) :: ImageLabel
+		local def = layout[index]
+		label.Visible = false
+		if def and (def.min or 0) <= quality then
+			showCell(label, def.cell, VERDIGRIS)
+			label.Position = UDim2.fromScale(0.5 + def.at[1] / 2, 0.5 - def.at[2] / 2)
+			label.Rotation = -(def.turn or 0)
+			table.insert(strokes, { label = label, size = def.size / 2, at = (index - 1) / #layout * TIME.Draw })
+		end
+	end
+	part.Parent = options.parent
+
+	local strands: { Strand } = {}
+	local pulses: { Pulse } = {}
+	local flakes: { BasePart } = {}
+	local flakeFrames: { CFrame } = {}
+	local flakeFrom: { Vector3 } = {}
+	local flakeSpeed: { Vector3 } = {}
+	local flakesOut = false
+
+	local function breakUp(now: number)
+		if brokenAt then return end
+		brokenAt = now
+	end
+
+	local function spawnFlakes()
+		flakesOut = true
+		local camera = workspace.CurrentCamera
+		local facing = if camera then camera.CFrame.Rotation else CFrame.new()
+		for index = 1, CFG.Flakes.Count[quality] or 0 do
+			local angle = index * 2.39996 -- golden angle: evenly scattered, never in rows
+			local out = (0.25 + (index % 5) * 0.15) * radius
+			local wide = CFG.Flakes.Size * (1 + (index % 3) * 0.3)
+			local flake = flakePool:take() :: BasePart
+			flake.Size = Vector3.new(0.05, wide, wide * 0.7)
+			flake.Transparency = 0
+			flakeFrom[index] = centre.Position + facing * Vector3.new(math.cos(angle) * out, math.sin(angle) * out, 0)
+			flakeSpeed[index] = facing * Vector3.new(math.cos(angle) * 0.8, 0.6 + (index % 4) * 0.3, 0.4 + (index % 3) * 0.2)
+			flakeFrames[index] = CFrame.new(flakeFrom[index])
+			flake.CFrame = flakeFrames[index]
+			flake.Parent = options.parent
+			flakes[index] = flake
+		end
+	end
+
+	local function drawStrokes(t: number, sinceBreak: number)
+		local clay = span(sinceBreak, 0, TIME.Dry)
+		local gone = span(sinceBreak, TIME.Fall, TIME.Fall + 0.06)
+		for _, stroke in strokes do
+			local label = stroke.label
+			if t < stroke.at then
+				label.Visible = false
+				continue
+			end
+			-- stamped like a stylus into clay: full strength in one frame, then pressed home
+			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
+			label.Size = UDim2.fromScale(size, size)
+			label.ImageColor3 = VERDIGRIS:Lerp(CLAY, clay)
+			label.ImageTransparency = gone
+			label.Visible = gone < 1
+		end
+		crack.Visible = quality >= 1 and sinceBreak >= TIME.Crack and gone < 1
+		crack.ImageTransparency = gone
+	end
+
+	local function drawRelease(r: number)
+		burst.Visible = r >= 0 and r < TIME.Burst -- one hard beat, no fade
+		local u = span(r, 0, TIME.Flash)
+		flash.Visible = r >= 0 and u < 1
+		flash.ImageTransparency = u
+		local size = CFG.FlashSize * (1 + 0.3 * u)
+		flash.Size = UDim2.fromScale(size, size)
+	end
+
+	local function moveStrands(r: number)
+		local rule = CFG.Strands
+		for _, strand in strands do
+			local head = strand.part
+			local late = math.abs(strand.side) * rule.Stagger
+			local u = span(r, late, TIME.Land) ^ 1.3
+			local from = strand.from
+			if not from then
+				from = centre.Position + (centre.RightVector * strand.side + centre.UpVector * strand.side * 0.8) * radius * 0.3
+				strand.from = from
+			end
+			if u <= 0 or u >= 1 then
+				-- landed: the head goes and the tail runs in after it
+				head.Transparency = 1
+				if u >= 1 then
+					head.Position = strand.goal() or strand.last or from
+					if r > TIME.Land + 0.03 then strand.trail.Enabled = false end
+				end
+				continue
+			end
+			local goal = strand.goal() or strand.last or from
+			strand.last = goal
+			local lift = math.clamp((goal - from).Magnitude * rule.Lift, 0.3, rule.MostLift)
+			local middle = (from + goal) / 2 + Vector3.new(0, lift * (1 + strand.side * 0.4), 0) + centre.LookVector * lift
+			local point = from:Lerp(middle, u):Lerp(middle:Lerp(goal, u), u)
+			head.Position = point
+			if head.Transparency == 1 then
+				-- first frame out: the trail starts here, not where the pool last left it
+				strand.trail:Clear()
+				strand.trail.Enabled = true
+				head.Transparency = 0
+			end
+		end
+	end
+
+	local function drawPulses(r: number)
+		local rule = CFG.Pulse
+		local u = span(r, TIME.Land, TIME.Land + rule.Time)
+		local camera = workspace.CurrentCamera
+		for _, pulse in pulses do
+			local on = r >= TIME.Land and u < 1
+			pulse.label.Visible = on
+			if not on then continue end
+			local spot = pulse.goal()
+			if spot and camera then
+				-- a little toward the viewer, so the ring lies over the body and not half inside it
+				local toEye = camera.CFrame.Position - spot
+				pulse.part.Position = spot + toEye.Unit * math.min(rule.Forward, toEye.Magnitude * 0.5)
+			end
+			local size = rule.From + (rule.To - rule.From) * easeOut(u)
+			pulse.label.Size = UDim2.fromScale(size, size)
+			pulse.label.ImageTransparency = u * u
+		end
+	end
+
+	local function moveFlakes(f: number)
+		local fade = span(f, CFG.Flakes.Hold, CFG.Flakes.Gone)
+		for index, flake in flakes do
+			local at = flakeFrom[index] + flakeSpeed[index] * f + Vector3.new(0, -CFG.Flakes.Gravity * f * f, 0)
+			local spin = (if index % 2 == 0 then 1 else -1) * (3 + index % 4) * f
+			flakeFrames[index] = CFrame.new(at) * CFrame.Angles(spin, spin * 0.7, index)
+			flake.Transparency = fade
+		end
+		if #flakes > 0 then workspace:BulkMoveTo(flakes, flakeFrames, Enum.BulkMoveMode.FireCFrameChanged) end
+	end
+
+	local sigil = {} :: Sigil
+
+	function sigil.update(now: number): boolean
+		-- it follows the caster until it breaks; the clay then falls from where it hung
+		if not brokenAt then
+			local at = options.at()
+			if not at then return false end
+			centre = at
+			part.CFrame = at
+			if now - t0 > options.seconds + TIME.Lost then breakUp(now) end -- the release never came (lost packet)
+		end
+		local broke = brokenAt
+		local sinceBreak = if broke then now - broke else -1
+		turn.Rotation = CFG.Spin * (now - t0)
+		drawStrokes(now - t0, sinceBreak)
+		local released = releasedAt
+		local r = if released then now - released else -1
+		drawRelease(r)
+		if released then
+			moveStrands(r)
+			drawPulses(r)
+		end
+		if broke and sinceBreak >= TIME.Fall then
+			if not flakesOut then spawnFlakes() end
+			moveFlakes(sinceBreak - TIME.Fall)
+			return sinceBreak < TIME.Fall + CFG.Flakes.Gone
+		end
+		return true
+	end
+
+	-- The spell lands: a starburst, strands to each end, a ring where they arrive.
+	function sigil.release(now: number, ends: { End })
+		if brokenAt or #ends == 0 then return end
+		releasedAt = now
+		breakUp(now)
+		t0 = math.min(t0, now - TIME.Draw - TIME.Press) -- a Start that never arrived: the sigil is whole at once
+		local at = options.at()
+		if at then
+			centre = at
+			part.CFrame = at
+		end
+		local count = CFG.Strands.Count[quality] or 0
+		for index = 1, count do
+			local head = strandPool:take() :: Part
+			head.Transparency = 1
+			head.CFrame = centre
+			head.Parent = options.parent
+			table.insert(strands, {
+				part = head,
+				trail = head:FindFirstChild("Tail") :: Trail,
+				goal = ends[(index - 1) % #ends + 1],
+				side = if count > 1 then (index - 1) / (count - 1) * 2 - 1 else 0,
+			})
+		end
+		for index = 1, math.min(#ends, CFG.Pulse.Most) do
+			local ring = pulsePool:take() :: Part
+			local ringGui = ring:FindFirstChild("Gui") :: BillboardGui
+			local label = ringGui:FindFirstChild("Ring") :: ImageLabel
+			ringGui.Size = UDim2.fromScale(1, 1)
+			ringGui.MaxDistance = SpellData.Fx.MaxDistance
+			label.Position = UDim2.fromScale(0.5, 0.5)
+			label.Rotation = index * 77
+			showCell(label, "Ring1", RELEASE)
+			label.Visible = false
+			ring.Parent = options.parent
+			table.insert(pulses, { part = ring, label = label, goal = ends[index] })
+		end
+	end
+
+	-- The cast was broken: the clay just splits and falls.
+	function sigil.crumble(now: number)
+		breakUp(now)
+	end
+
+	function sigil.cleanup()
+		sigilPool:give(part)
+		for _, strand in strands do
+			strand.trail.Enabled = false
+			strand.trail:Clear()
+			strandPool:give(strand.part)
+		end
+		for _, pulse in pulses do
+			pulsePool:give(pulse.part)
+		end
+		for _, flake in flakes do
+			flakePool:give(flake)
+		end
+	end
+
+	return sigil
+end
+
+return Sigils
