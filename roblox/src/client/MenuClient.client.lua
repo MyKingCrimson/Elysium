@@ -599,7 +599,7 @@ function showCreate(slot)
 			end
 		end
 		local bodies = {}
-		for k, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, k }) end
+		for _, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, bt.id }) end
 		local bodyRow = UI.choice("Body", bodies, look.body, function(v) set("body", v) end)
 		bodyRow.LayoutOrder = 30
 		bodyRow.Parent = rows
@@ -608,8 +608,9 @@ function showCreate(slot)
 		local rigs = ReplicatedStorage:FindFirstChild("RaceBodyRigs")
 		local rig = rigs and rigs:FindFirstChild(chosen)
 		if rig then
-			if rigShown ~= chosen then
-				rigShown = chosen
+			local wanted = chosen .. look.body -- a body of its own: the female torso cannot be taken off again
+			if rigShown ~= wanted then
+				rigShown = wanted
 				racePreviewObj:setModel(rig:Clone())
 			end
 			if racePreviewObj.model then RB.decorate(racePreviewObj.model, chosen, look) end

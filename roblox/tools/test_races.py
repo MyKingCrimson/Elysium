@@ -4,7 +4,8 @@
 
 Every people, skin and face (with and without extras) is decorated; each must give the right decals
 in the right order, with a picture that exists in assets/races/faces. Every shape of every race part is worn
-once: right meshes, right body part and place, hidden under helmets and bracers.
+once: right meshes, right body part and place, hidden under helmets and bracers. Both bodies are built for every
+people: same size, the female torso meshes, and looks saved with the old builds (1, 2, 3) get the standard body.
 """
 import json
 import pathlib
@@ -49,6 +50,7 @@ function methods.GetChildren(self) return table.clone(self.kids) end
 function methods.IsA(self, class) return self.ClassName == class or (class == "BasePart" and (self.ClassName == "Part" or self.ClassName == "MeshPart")) end
 function methods.SetAttribute(self, k, v) self.attrs[k] = v end
 function methods.GetAttribute(self, k) return self.attrs[k] end
+function methods.ApplyMesh(self, m) self.MeshId, self.Size = m.MeshId, m.Size end
 function methods.Destroy(self) self.Parent = nil end
 function methods.Clone(self)
 	local c = I.new(self.ClassName)
@@ -210,6 +212,41 @@ for id, r in RB.Races do
 end
 for _, name in MESHES do assert(used[name], name .. " is in no slot") end
 print(("ok: %d race part shapes, %d meshes"):format(shapes, #MESHES))
+
+-- male and female
+for _, cut in { "Female", "FemaleStout" } do
+	for _, part in RB.CFG.TorsoParts do
+		local m = Instance.new("MeshPart")
+		m.Name = "Body_" .. cut .. "_" .. part
+		m.MeshId = m.Name
+		m.Size = Vector3.new(7, 7, 7) -- never the size of the character's part
+		m.Parent = store
+	end
+end
+for id, r in RB.Races do
+	local function torso(look)
+		local char = body()
+		for _, part in RB.CFG.TorsoParts do
+			local p = Instance.new("MeshPart")
+			p.Name, p.MeshId, p.Size = part, "standard", Vector3.new(2, 1.6, 1)
+			p.CFrame = CFrame.new()
+			p.Parent = char
+		end
+		RB.decorate(char, id, look)
+		RB.decorate(char, id, look)
+		for _, part in RB.CFG.TorsoParts do assert(char:FindFirstChild(part).Size.X == 2, id .. " torso size") end
+		return char:FindFirstChild("UpperTorso").MeshId
+	end
+	assert(torso({ body = "Female" }) == (if id == "Dwarf" then "Body_FemaleStout_UpperTorso" else "Body_Female_UpperTorso"), id .. " female")
+	for _, old in { 1, 2, 3, "Male", "Lean", false } do assert(torso({ body = old }) == "standard", id .. " standard body") end
+	assert(torso({}) == "standard", id .. " no body saved")
+	assert(RB.cleanLook(id, RB.cleanLook(id, { body = "Female" })).body == "Female", id .. " female is kept")
+	local male, female = RB.describe(id, { body = "Male" }), RB.describe(id, { body = "Female" })
+	for _, k in { "HeightScale", "WidthScale", "DepthScale", "HeadScale", "BodyTypeScale", "ProportionScale" } do
+		assert(male[k] == female[k] and male[k] ~= nil, id .. " " .. k)
+	end
+end
+print("ok: male and female on every people, old saves keep the standard body")
 """
 
 

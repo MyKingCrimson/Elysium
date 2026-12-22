@@ -2,7 +2,7 @@
 
 Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
 Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>,
-PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts), PREVIEW_SKIN=#hex.
+PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts), PREVIEW_SKIN=#hex, PREVIEW_BODY=female, PREVIEW_CLOTHES=<shirt>#hex+<trousers>#hex.
 Needs the hair branch (HAIR_REPO, models/hair), the armour branch (ARMOUR_REPO, models/items) and face pictures in FACE_DIR/p_<People>_1.png,
 which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
 """
@@ -28,6 +28,7 @@ import armour_smith  # noqa: E402
 import forge  # noqa: E402
 import mannequin  # noqa: E402
 import race_parts  # noqa: E402
+import body_shape  # noqa: E402
 
 FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a", "wood": "#5a4632", "bloom": "#d08aa0"}
 METAL = {"gold", "iron"}
@@ -50,6 +51,34 @@ CLEAR = {"Horns": 1.35, "Graft": 1.2, "Growth": 1.2}  # RaceBodies.CFG.HairClear
 
 if os.environ.get("PREVIEW_SKIN"):  # another skin colour (#hex) for the people drawn
     LOOKS = {k: (v[0], os.environ["PREVIEW_SKIN"], *v[2:]) for k, v in LOOKS.items()}
+
+
+if os.environ.get("PREVIEW_CLOTHES"):  # other drawn clothes, <shirt>#hex+<trousers>#hex; their sheets lie in CLOTH_DIR
+    LOOKS = {k: (*v[:5], os.environ["PREVIEW_CLOTHES"], *v[6:]) for k, v in LOOKS.items()}
+if os.environ.get("PREVIEW_HAIR"):  # another hairstyle, <style>:<dye>
+    LOOKS = {k: (*v[:4], tuple(os.environ["PREVIEW_HAIR"].split(":")), *v[5:]) for k, v in LOOKS.items()}
+if os.environ.get("CLOTH_DIR"):
+    mannequin.CLOTH_DIR = Path(os.environ["CLOTH_DIR"])
+
+
+def female_torso(material, people):
+    """The two torso parts of the female body, wearing the drawn clothes."""
+    out = []
+    for part in body_shape.PARTS:
+        m = body_shape.torso(part, "FemaleStout" if people == "Dwarf" else "Female")
+        me = bpy.data.meshes.new(part)
+        me.from_pydata(m.verts.tolist(), [], m.faces)
+        lay = me.uv_layers.new()
+        for poly, corners in zip(me.polygons, m.uv):
+            for loop, uv in zip(poly.loop_indices, body_shape.clothing_uv(corners)):
+                lay.data[loop].uv = uv
+        me.shade_smooth()
+        me.set_sharp_from_angle(angle=math.radians(50))
+        me.materials.append(material)
+        ob = bpy.data.objects.new(part, me)
+        bpy.context.scene.collection.objects.link(ob)
+        out.append(ob)
+    return out
 
 
 def darker(h, k):
@@ -168,7 +197,7 @@ def build(people, which, picks):
 
     B = mannequin.BODY
     neck = 4.7 * h
-    out = Path("/tmp/rp/body") / (people + skin.lstrip("#"))
+    out = Path("/tmp/rp/body") / f"{people}{skin[1:]}_{os.getpid()}"  # its own folder: several renders run at once
     out.mkdir(parents=True, exist_ok=True)
     armour = os.environ.get("PREVIEW_ARMOUR")
     covered = set()
@@ -192,9 +221,11 @@ def build(people, which, picks):
     else:
         mannequin.SKIN = tuple(int(skin[i:i + 2], 16) for i in (1, 3, 5))
         cloth = mannequin.body_material(clothes, out)
-        boxes = []
+        female = os.environ.get("PREVIEW_BODY") == "female"
+        no_arms = os.environ.get("PREVIEW_NO_ARMS")  # so a picture from the side shows the body
+        boxes = female_torso(cloth, people) if female else []
         for part, (size, (px, pz)) in B.items():
-            if part == "Head":
+            if part == "Head" or no_arms and part.endswith(("Arm", "Hand")) or female and part in body_shape.PARTS:
                 continue
             for side in ((-1, 1) if part in mannequin.SIDED else (1,)):
                 bpy.ops.mesh.primitive_cube_add(size=1, location=(px * side, 0, pz))
@@ -226,6 +257,8 @@ def build(people, which, picks):
                 pivot((0, 0, neck + .6 * hd), (hd * k,) * 3, [ob])
         return sc, root
     for slot, anchor, shapes in race_parts.PEOPLES.get(people, []):
+        if picks.get(slot) == "none":
+            continue
         part = race_parts.SHAPES[picks.get(slot, race_parts.DEFAULTS.get(people, {}).get(slot, shapes[0]))]()
         if anchor == "Head":
             pivot((0, 0, neck + .6 * hd), (hd,) * 3, part_objects(people, part))

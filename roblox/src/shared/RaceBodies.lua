@@ -1,7 +1,7 @@
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
---   (MeshParts for race parts, imported from roblox/assets/races/parts/race_parts.fbx). RaceData holds names and blurbs.
+--   (MeshParts for race parts and the female torso, imported from roblox/assets/races/parts and bodies). RaceData holds names and blurbs.
 -- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
@@ -70,13 +70,14 @@ RaceBodies.CFG = {
 		Depth = 0.46,
 		Size = Vector3.new(0.18, 0.1, 0.04),
 	},
-	-- body types on top of each people's own scale
+	-- Male and Female have the same size, joints and hits (owner's rule, Dec 22); torso = the meshes in PartsFolder
+	-- that give the female body its shape (Body_Female_UpperTorso and so on; a short, broad people has a wider waist). Saved by id.
 	BodyTypes = {
-		{ name = "Lean", width = -0.08, depth = -0.06 },
-		{ name = "Regular", width = 0, depth = 0 },
-		{ name = "Large", width = 0.1, depth = 0.08 },
+		{ id = "Male", name = "Male" },
+		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_" } },
 	},
-	DefaultBodyType = 2,
+	DefaultBodyType = "Male",
+	TorsoParts = { "UpperTorso", "LowerTorso" },
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
 	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
@@ -107,6 +108,8 @@ RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name, dyed? }, picke
 RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
 RaceBodies.FaceById = {} :: { [string]: any }
 for _, st in ipairs(RaceBodies.FaceStyles) do RaceBodies.FaceById[st.id] = st end
+local bodyById: { [string]: any } = {}
+for _, bt in ipairs(CFG.BodyTypes) do bodyById[bt.id] = bt end
 local extraIds: { [string]: boolean } = {}
 for _, e in ipairs(RaceBodies.FaceExtras) do extraIds[e.id] = true end
 RaceBodies.Races = {} :: { [string]: any }
@@ -140,7 +143,8 @@ end
 --   skin, eye, brow, mark, part: palette indices (1 = default)
 --   face: face style id (saved by id, so new styles never shift old saves); only the server
 --     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
---   marks: false hides the markings; body: body type index
+--   marks: false hides the markings; body: body type id. Numbers are the builds of before Dec 22 (Lean, Regular,
+--     Large), which are gone: those characters keep the standard body
 --   parts: shape index per race-part slot (0 = off, only for optional slots; missing = the slot's default)
 --   hideHair: helmet rule override (EquipmentService)
 ---------------------------------------------------------------------------
@@ -167,7 +171,7 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		brow = index(raw.brow, #r.brows, 1),
 		mark = index(raw.mark, #r.marks, 1),
 		part = index(raw.part, r.partDyes and #r.partDyes or 1, 1),
-		body = index(raw.body, #CFG.BodyTypes, CFG.DefaultBodyType),
+		body = if type(raw.body) == "string" and bodyById[raw.body] then raw.body else CFG.DefaultBodyType,
 		parts = {},
 	}
 	if raw.marks == false then out.marks = false end
@@ -217,7 +221,6 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
 	local skin = RaceBodies.skinColor(raceId, l.skin)
-	local bt = CFG.BodyTypes[l.body]
 	local d = Instance.new("HumanoidDescription")
 	for _, prop in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Face", "Shirt", "Pants", "GraphicTShirt" }) do
 		(d :: any)[prop] = 0
@@ -226,8 +229,8 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 		(d :: any)[prop] = skin
 	end
 	d.HeightScale = r.scale.Height
-	d.WidthScale = r.scale.Width + bt.width
-	d.DepthScale = r.scale.Depth + bt.depth
+	d.WidthScale = r.scale.Width
+	d.DepthScale = r.scale.Depth
 	d.HeadScale = r.scale.Head
 	d.BodyTypeScale = r.scale.BodyType
 	d.ProportionScale = r.scale.Proportion
@@ -577,6 +580,23 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	end
 end
 
+-- Give the torso the shape of the body type. The parts keep their size, joints and attachments, so armour, wounds
+-- and hits find the same body, and drawn clothes fit: the meshes carry the classic clothing layout. A mesh that is
+-- not in the place leaves the standard torso. There is no way back on the same body: build a new one for Male.
+local function shapeTorso(char: Model, raceId: string?, l: any)
+	local bt = bodyById[l.body]
+	local prefix = (bt.torsoFor and bt.torsoFor[raceId or ""]) or bt.torso
+	if not prefix then return end
+	for _, name in ipairs(CFG.TorsoParts) do
+		local p, source = char:FindFirstChild(name), template(prefix .. name)
+		if not (p and p:IsA("MeshPart") and source and source:IsA("MeshPart")) or p.MeshId == source.MeshId then continue end
+		local size = p.Size
+		local ok, why = pcall(p.ApplyMesh, p, source)
+		if not ok then warn("[RaceBodies] " .. name .. " keeps the standard shape: " .. tostring(why)) end
+		p.Size = size
+	end
+end
+
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
@@ -585,6 +605,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		local p = char:FindFirstChild(name)
 		if p and p:IsA("BasePart") then p.Color = skin end
 	end
+	shapeTorso(char, raceId, l)
 	local head = char:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)

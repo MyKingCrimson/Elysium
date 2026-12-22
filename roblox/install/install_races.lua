@@ -6,8 +6,8 @@
 --    place fill the ones still 0 here).
 -- 2. Writes ServerScriptService.FaceRolls; patches MenuClient (character creation), EquipmentService
 --    (look saving, rolled face) and GameServer (passes the player) in place, marker [ElysiumRaces].
--- 3. Import first: roblox/assets/races/parts/race_parts.fbx (3D Importer, no single mesh). The installer
---    moves its meshes (RacePart_<Shape>_<Channel>) into ReplicatedStorage.RaceParts, stops while one is missing,
+-- 3. Import first: roblox/assets/races/parts/race_parts.fbx and roblox/assets/races/bodies/female_torso.fbx (3D
+--    Importer, no single mesh). The installer moves their meshes (RacePart_<Shape>_<Channel>, Body_<Cut>_<Part>) into ReplicatedStorage.RaceParts, stops while one is missing,
 --    and removes the older meshes there.
 -- Report: ServerStorage.RaceInstallReport.
 local RS = game:GetService("ReplicatedStorage")
@@ -42,7 +42,7 @@ end
 local folder = RS:FindFirstChild("RaceParts") or Instance.new("Folder")
 folder.Name = "RaceParts"
 folder.Parent = RS
-local MESHES = { RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
+local MESHES = { Body_FemaleStout_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleStout_UpperTorso = Vector3.new(2, 1.6, 1), Body_Female_LowerTorso = Vector3.new(2, 0.4, 1), Body_Female_UpperTorso = Vector3.new(2, 1.6, 1), RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
 local leftovers = {}
 for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("MeshPart") and MESHES[d.Name] then
@@ -53,6 +53,7 @@ for _, d in ipairs(workspace:GetDescendants()) do
 		d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, false
 		d.CollisionFidelity = Enum.CollisionFidelity.Box
 		d.RenderFidelity = Enum.RenderFidelity.Automatic
+		d.TextureID = "" -- the female torso shows the drawn clothes
 		d.Parent = folder
 	end
 end
@@ -65,7 +66,7 @@ for name, size in pairs(MESHES) do
 	if not p then table.insert(noMesh, name)
 	elseif (p.Size.Unit - size.Unit).Magnitude > 0.03 then table.insert(turned, name) end -- its sides are swapped
 end
-if #noMesh > 0 then error("[ElysiumRaces] stopped, no script changed: import race_parts.fbx first. Missing: " .. table.concat(noMesh, ", "), 0) end
+if #noMesh > 0 then error("[ElysiumRaces] stopped, no script changed: import race_parts.fbx and female_torso.fbx first. Missing: " .. table.concat(noMesh, ", "), 0) end
 if #turned > 0 then error("[ElysiumRaces] stopped, no script changed: wrong proportions (import axes?): " .. table.concat(turned, ", "), 0) end
 
 local ASSET_IDS, missing = withKnownIds([=[
@@ -548,7 +549,7 @@ module("RaceBodies", [=[
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
---   (MeshParts for race parts, imported from roblox/assets/races/parts/race_parts.fbx). RaceData holds names and blurbs.
+--   (MeshParts for race parts and the female torso, imported from roblox/assets/races/parts and bodies). RaceData holds names and blurbs.
 -- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
@@ -617,13 +618,14 @@ RaceBodies.CFG = {
 		Depth = 0.46,
 		Size = Vector3.new(0.18, 0.1, 0.04),
 	},
-	-- body types on top of each people's own scale
+	-- Male and Female have the same size, joints and hits (owner's rule, Dec 22); torso = the meshes in PartsFolder
+	-- that give the female body its shape (Body_Female_UpperTorso and so on; a short, broad people has a wider waist). Saved by id.
 	BodyTypes = {
-		{ name = "Lean", width = -0.08, depth = -0.06 },
-		{ name = "Regular", width = 0, depth = 0 },
-		{ name = "Large", width = 0.1, depth = 0.08 },
+		{ id = "Male", name = "Male" },
+		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_" } },
 	},
-	DefaultBodyType = 2,
+	DefaultBodyType = "Male",
+	TorsoParts = { "UpperTorso", "LowerTorso" },
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
 	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
@@ -654,6 +656,8 @@ RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name, dyed? }, picke
 RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
 RaceBodies.FaceById = {} :: { [string]: any }
 for _, st in ipairs(RaceBodies.FaceStyles) do RaceBodies.FaceById[st.id] = st end
+local bodyById: { [string]: any } = {}
+for _, bt in ipairs(CFG.BodyTypes) do bodyById[bt.id] = bt end
 local extraIds: { [string]: boolean } = {}
 for _, e in ipairs(RaceBodies.FaceExtras) do extraIds[e.id] = true end
 RaceBodies.Races = {} :: { [string]: any }
@@ -687,7 +691,8 @@ end
 --   skin, eye, brow, mark, part: palette indices (1 = default)
 --   face: face style id (saved by id, so new styles never shift old saves); only the server
 --     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
---   marks: false hides the markings; body: body type index
+--   marks: false hides the markings; body: body type id. Numbers are the builds of before Dec 22 (Lean, Regular,
+--     Large), which are gone: those characters keep the standard body
 --   parts: shape index per race-part slot (0 = off, only for optional slots; missing = the slot's default)
 --   hideHair: helmet rule override (EquipmentService)
 ---------------------------------------------------------------------------
@@ -714,7 +719,7 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		brow = index(raw.brow, #r.brows, 1),
 		mark = index(raw.mark, #r.marks, 1),
 		part = index(raw.part, r.partDyes and #r.partDyes or 1, 1),
-		body = index(raw.body, #CFG.BodyTypes, CFG.DefaultBodyType),
+		body = if type(raw.body) == "string" and bodyById[raw.body] then raw.body else CFG.DefaultBodyType,
 		parts = {},
 	}
 	if raw.marks == false then out.marks = false end
@@ -764,7 +769,6 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
 	local skin = RaceBodies.skinColor(raceId, l.skin)
-	local bt = CFG.BodyTypes[l.body]
 	local d = Instance.new("HumanoidDescription")
 	for _, prop in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Face", "Shirt", "Pants", "GraphicTShirt" }) do
 		(d :: any)[prop] = 0
@@ -773,8 +777,8 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 		(d :: any)[prop] = skin
 	end
 	d.HeightScale = r.scale.Height
-	d.WidthScale = r.scale.Width + bt.width
-	d.DepthScale = r.scale.Depth + bt.depth
+	d.WidthScale = r.scale.Width
+	d.DepthScale = r.scale.Depth
 	d.HeadScale = r.scale.Head
 	d.BodyTypeScale = r.scale.BodyType
 	d.ProportionScale = r.scale.Proportion
@@ -1124,6 +1128,23 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	end
 end
 
+-- Give the torso the shape of the body type. The parts keep their size, joints and attachments, so armour, wounds
+-- and hits find the same body, and drawn clothes fit: the meshes carry the classic clothing layout. A mesh that is
+-- not in the place leaves the standard torso. There is no way back on the same body: build a new one for Male.
+local function shapeTorso(char: Model, raceId: string?, l: any)
+	local bt = bodyById[l.body]
+	local prefix = (bt.torsoFor and bt.torsoFor[raceId or ""]) or bt.torso
+	if not prefix then return end
+	for _, name in ipairs(CFG.TorsoParts) do
+		local p, source = char:FindFirstChild(name), template(prefix .. name)
+		if not (p and p:IsA("MeshPart") and source and source:IsA("MeshPart")) or p.MeshId == source.MeshId then continue end
+		local size = p.Size
+		local ok, why = pcall(p.ApplyMesh, p, source)
+		if not ok then warn("[RaceBodies] " .. name .. " keeps the standard shape: " .. tostring(why)) end
+		p.Size = size
+	end
+end
+
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
@@ -1132,6 +1153,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		local p = char:FindFirstChild(name)
 		if p and p:IsA("BasePart") then p.Color = skin end
 	end
+	shapeTorso(char, raceId, l)
 	local head = char:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)
@@ -2158,7 +2180,7 @@ function showCreate(slot)
 			end
 		end
 		local bodies = {}
-		for k, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, k }) end
+		for _, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, bt.id }) end
 		local bodyRow = UI.choice("Body", bodies, look.body, function(v) set("body", v) end)
 		bodyRow.LayoutOrder = 30
 		bodyRow.Parent = rows
@@ -2167,8 +2189,9 @@ function showCreate(slot)
 		local rigs = ReplicatedStorage:FindFirstChild("RaceBodyRigs")
 		local rig = rigs and rigs:FindFirstChild(chosen)
 		if rig then
-			if rigShown ~= chosen then
-				rigShown = chosen
+			local wanted = chosen .. look.body -- a body of its own: the female torso cannot be taken off again
+			if rigShown ~= wanted then
+				rigShown = wanted
 				racePreviewObj:setModel(rig:Clone())
 			end
 			if racePreviewObj.model then RB.decorate(racePreviewObj.model, chosen, look) end
