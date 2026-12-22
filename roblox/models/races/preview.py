@@ -1,0 +1,236 @@
+"""Review renders of a people: body, drawn clothes, face, hair and race parts, as the game will put them together.
+
+Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
+Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>.
+Needs the hair branch (HAIR_REPO, its models/hair and models/items) and face pictures in FACE_DIR/p_<People>_1.png,
+which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+HAIR_REPO = Path(os.environ.get("HAIR_REPO", "/tmp/hairwt")) / "roblox"
+FACE_DIR = Path(os.environ.get("FACE_DIR", "/tmp/f2/new"))
+sys.path[:0] = [str(HERE), str(HAIR_REPO / "models" / "hair"), str(HAIR_REPO / "models" / "items")]
+import render as R  # noqa: E402  the hair branch's renderer: scene, materials, head
+import kit  # noqa: E402
+import styles  # noqa: E402
+import mannequin  # noqa: E402
+import race_parts  # noqa: E402
+
+FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a"}
+METAL = {"gold", "iron"}
+R.DYES["wolf"] = "#6b5a48"
+# height, width, depth, head; skin, part dye, fur; hair style and dye; clothes; old meshes (name, channel, size, offset)
+LOOKS = {
+    "Tiefling": ((1.0, .98, .98, 1.0), "#a8514c", "#6e5e52", "#2a1c1c", ("SidePart", "black"), "LinenShirt#4a4346+ClothTrousers#4a3c3c"),
+    "Werewolf": ((1.14, 1.12, 1.1, 1.0), "#b07a52", "#6b5a48", "#6b5a48", ("SidePart", "wolf"), "LeatherJack#9a8a6a+LeatherBreeches#5e5042"),
+    "Aesir": ((1.06, 1.05, 1.0, 1.0), "#cdb9a6", "#e6dcc6", "#8a8478", ("LongLocs", "ash"), "AesirWeave#aab2b6+AesirGreaveweave#7a7e82"),
+}
+CLEAR = {"Horns": 1.35, "Graft": 1.2, "Growth": 1.2}  # RaceBodies.CFG.HairClearance (old meshes only)
+
+
+def darker(h, k):
+    return "#" + "".join("%02x" % round(int(h[i:i + 2], 16) * k) for i in (1, 3, 5))
+
+
+def lighter(h):
+    return "#" + "".join("%02x" % round(int(h[i:i + 2], 16) * .4 + 255 * .6) for i in (1, 3, 5))
+
+
+def dye(people, channel):
+    _, skin, part, fur, _, _ = LOOKS[people]
+    return {"skin": skin, "skinDark": darker(skin, .78), "hair": fur, "hairTip": lighter(fur), "part": part, "partDark": darker(part, .78)}.get(channel) or FIXED[channel]
+
+
+def part_objects(people, part):
+    out = []
+    for ch in part.v:
+        me = bpy.data.meshes.new(ch)
+        me.from_pydata(part.v[ch], [], part.f[ch])
+        me.validate()
+        col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        c = np.array(part.c[ch])
+        col.data.foreach_set("color", np.concatenate([c ** 2.2, np.ones((len(c), 1))], 1).astype(np.float32).ravel())
+        me.shade_smooth()
+        me.set_sharp_from_angle(angle=math.radians(50))
+        metal = ch in METAL
+        me.materials.append(R.material(ch, R.lin(dye(people, ch)), .38 if metal else .6, True, .7 if metal else 0))
+        ob = bpy.data.objects.new(ch, me)
+        bpy.context.collection.objects.link(ob)
+        out.append(ob)
+    return out
+
+
+def head(skin, png):
+    ob = R.head_object(skin, "NoSuchFace", "#000000")
+    nt = ob.data.materials[0].node_tree
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image, t.extension = bpy.data.images.load(str(png)), "CLIP"
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(t.outputs["Alpha"], mix.inputs["Factor"])
+    mix.inputs[6].default_value = (*R.lin(skin), 1)
+    nt.links.new(t.outputs["Color"], mix.inputs[7])
+    nt.links.new(mix.outputs[2], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    return ob
+
+
+def old_parts():
+    import re
+    lua = (HAIR_REPO / "src/shared/RaceLookData.lua").read_text()
+
+    def of(people):
+        body = lua[lua.index("Races = {"):]
+        seg = body[re.search(r"\n\t\t%s = \{" % people, body).end():]
+        seg = seg[:seg.index("\n\t\t},")]
+        out = []
+        for sl in re.split(r"slot = ", seg)[1:]:
+            slot, waist = re.match(r'"(\w+)"', sl)[1], 'anchor = "Waist"' in sl
+            for n, ch, sz, off in re.findall(r'name = "(\w+)", channel = "(\w+)", size = \{([^}]*)\}, offset = \{([^}]*)\}', re.split(r"shape = ", sl)[1]):
+                out.append((slot, waist, n, ch, eval("[" + sz + "]"), eval("[" + off + "]")))
+        return out
+    return of
+
+
+def build(people, which, picks):
+    (h, w, d, hd), skin, _, _, hair, clothes = LOOKS[people]
+    sc = R.scene()
+    sc.render.threads = int(os.environ.get("PREVIEW_THREADS", 1))
+    root = bpy.data.objects.new("root", None)
+    sc.collection.objects.link(root)
+
+    def pivot(at, scale, objs, parent=root):
+        e = bpy.data.objects.new("p", None)
+        sc.collection.objects.link(e)
+        e.parent, e.location, e.scale = parent, at, scale
+        for o in objs:
+            o.parent = e
+        return e
+
+    B = mannequin.BODY
+    neck = 4.7 * h
+    out = Path("/tmp/rp/body") / people
+    out.mkdir(parents=True, exist_ok=True)
+    armour = os.environ.get("PREVIEW_ARMOUR")
+    covered = set()
+    if armour:
+        mannequin.SKIN = tuple(int(skin[i:i + 2], 16) for i in (1, 3, 5))
+        flesh = R.material("Flesh", R.lin(skin), .5)
+        mannequin.SKIN_MAT[:] = [flesh]
+        tint = R.lin(os.environ.get("PREVIEW_METAL", "#80878F"))
+        objs = []
+        for ob in mannequin.figure(armour, None, out, tint, "Gothic", flesh, clothes):
+            if ob.name.startswith("Cylinder"):
+                bpy.data.objects.remove(ob)
+                continue
+            ob.location.y -= 300
+            objs.append(ob)
+        for ob in [o for o in sc.objects if o.type == "MESH" and o not in objs]:
+            ob.hide_render = True
+        pivot((0, 0, 0), (w, d, h), objs)
+        covered = {"UpperTorso", "LeftLowerArm", "RightLowerArm"}
+    else:
+        mannequin.SKIN = tuple(int(skin[i:i + 2], 16) for i in (1, 3, 5))
+        cloth = mannequin.body_material(clothes, out)
+        boxes = []
+        for part, (size, (px, pz)) in B.items():
+            if part == "Head":
+                continue
+            for side in ((-1, 1) if part in mannequin.SIDED else (1,)):
+                bpy.ops.mesh.primitive_cube_add(size=1, location=(px * side, 0, pz))
+                o = bpy.context.object
+                o.scale = [s * .995 for s in size]
+                mannequin.map_box(o, part, side)
+                b = o.modifiers.new("b", "BEVEL")
+                b.width, b.segments = .02, 2
+                o.data.materials.append(cloth)
+                boxes.append(o)
+        pivot((0, 0, 0), (w, d, h), boxes)
+    objs = [head(skin, FACE_DIR / f"p_{people}_1.png")]
+    hs = styles.build(hair[0])
+    for c in kit.CHANNELS:
+        if hs.v[c]:
+            ob = R.to_object(hs, c)
+            ob.data.materials.append(R.material(c, R.lin(R.TIES["Tie"] if c == "Tie" else R.DYES[hair[1]]), .45 if c == "Tie" else .6, True, .6 if c == "Tie" else 0))
+            objs.append(ob)
+    pivot((0, 0, neck + .6 * hd), (hd,) * 3, objs)
+    if which == "old":
+        for slot, waist, name, ch, size, off in old_parts()(people):
+            k = 1 if waist else CLEAR.get(slot, 1)
+            ob = R.race_part(name, dye(people, ch), size, off)
+            if "Ears_Wolf" in name:  # race_part turns every ear front to back; the game leaves the wolf's as drawn
+                ob.scale.y, ob.location.y = -1, 2 * R.EAR_ROOT
+            if waist:
+                pivot((0, .5 * d, B["LowerTorso"][1][1] * h - .2 * h), (h,) * 3, [ob])
+            else:
+                pivot((0, 0, neck + .6 * hd), (hd * k,) * 3, [ob])
+        return sc, root
+    for slot, anchor, shapes in race_parts.PEOPLES.get(people, []):
+        part = race_parts.SHAPES[picks.get(slot, shapes[0])]()
+        if anchor == "Head":
+            pivot((0, 0, neck + .6 * hd), (hd,) * 3, part_objects(people, part))
+        elif anchor == "Waist":
+            pivot((0, .5 * d, 2.7 * h), (h,) * 3, part_objects(people, part))
+        elif anchor == "Neck" and not covered & {"UpperTorso"}:
+            pivot((0, 0, neck + .6), (w, d, h), part_objects(people, part))
+        elif "LowerArm" in anchor and not covered & {"LeftLowerArm"}:
+            x, z = B["LowerArm"][1]
+            pivot((x * w, 0, z * h), (w, d, h), part_objects(people, part))
+            if anchor == "LowerArms":
+                pivot((-x * w, 0, z * h), (w, d, h), part_objects(people, part.mirrored()))
+    return sc, root
+
+
+def main():
+    out, people = Path(sys.argv[1]), sys.argv[2]
+    rest = sys.argv[3:]
+    which = "old" if "old" in rest else "new"
+    opts = dict(a.split("=") for a in rest if "=" in a)
+    views = [float(v) for v in opts.pop("views", "20,150").split(",")]
+    tag = opts.pop("tag", which)
+    out.mkdir(parents=True, exist_ok=True)
+    sc, root = build(people, which, opts)
+    h = LOOKS[people][0][0]
+    if os.environ.get("PREVIEW_OUTLINE"):
+        black = R.material("Black", (0, 0, 0), 1)
+        black.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
+        for o in sc.objects:
+            if o.type == "MESH":
+                o.data.materials.clear()
+                o.data.materials.append(black)
+        sc.world.node_tree.nodes["Background"].inputs[0].default_value = (.5, .49, .47, 1)
+    cam = bpy.data.cameras.new("c")
+    co = bpy.data.objects.new("c", cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    cam.type = "ORTHO"
+    size = int(os.environ.get("PREVIEW_SIZE", 520))
+    close = os.environ.get("PREVIEW_CLOSE")
+    if os.environ.get("PREVIEW_ARM"):  # the left forearm, from its own side
+        cam.ortho_scale, mid, asp = 2.6, 3.1 * h, 1
+    elif close:
+        cam.ortho_scale, mid, asp = 3.7, 4.7 * h + (.85 if people == "Aesir" else .5), 1
+    else:
+        cam.ortho_scale, mid, asp = 8.4, 3.75, 1.5
+    sc.render.resolution_x, sc.render.resolution_y = size, round(size * asp)
+    sc.cycles.samples = int(os.environ.get("PREVIEW_SAMPLES", 14))
+    down = math.radians(8)
+    for v in views:
+        root.rotation_euler = (0, 0, math.radians(v))
+        co.location = (0, -20 * math.cos(down), mid + 20 * math.sin(down))
+        co.rotation_euler = (math.pi / 2 - down, 0, 0)
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.filepath = str(out / f"{people}_{tag}_{int(v)}.png")
+        bpy.ops.render.render(write_still=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+# Race parts, second version
+
+Horns, ears, tails, fur and grafts for the playable peoples, built in code. **State: pilot of three (Tiefling,
+Werewolf, Aesir), pictures only. Nothing here is in the game yet**; the game still uses `ReplicatedStorage.RaceParts`
+from `roblox/assets/races`.
+
+- `race_shape.py`: the shapes underneath (horn, ear, tuft, plate, band, stud) with painted vertex colours.
+- `race_parts.py`: `SHAPES` (one function per part) and `PEOPLES` (slot, anchor, shapes; new entries go at the end).
+- `preview.py <out> <People> [new|old] views=25,205 tag=name Slot=Shape`: a picture of a people with face, hair and
+  clothes. It needs `bpy` and the hair branch checked out at `/tmp/hairwt`. `PREVIEW_ARMOUR=Steel` puts a set on.
+
+Rules shared with the armour: body sizes do not change, and a race part is hidden when a worn piece covers its R15
+part. Tails leave the body 2.7 studs above the ground and stay under 2.85, below the bedroll of the Copper set (3.02).
