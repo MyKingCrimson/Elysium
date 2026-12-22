@@ -2,7 +2,7 @@
 
 python3 build_road_life.py, then build_life_map.py gilded_path=<out>. Paths below."""
 import json,math
-d=json.load(open('/mnt/project-files/golden-road-line.json')); R={r['id']:r['points'] for r in d['roads']}
+d=json.load(open('/mnt/project-files/golden-road-heights-20261222T194147-73b3.json')); R={r['id']:r['points'] for r in d['roads']}
 def cut(P,step=4):
     out=[P[0]]
     for i in range(1,len(P)-1):  # keep a point where the road bends or its slope changes, and at least every 60 studs
@@ -12,7 +12,7 @@ def cut(P,step=4):
         if g>=60 or (g>=10 and (h>.05 or s>.03)): out.append(b)
     return out+[P[-1]]
 A=R['golden_astorre_aurumvale']; L=R['golden_aurumvale_lumengard']; V=R['golden_crossroads_vessina']
-x=min(range(len(L)),key=lambda i:math.hypot(L[i][0]-V[0][0],L[i][2]-V[0][2])); south=L[:x+1]; assert all(p[1] is not None for p in south),x
+x=min(range(len(L)),key=lambda i:math.hypot(L[i][0]-V[0][0],L[i][2]-V[0][2])); assert all(p[1] is not None for p in A+L+V)
 def at(P,s,off):
     t=0
     for a,b in zip(P,P[1:]):
@@ -26,8 +26,9 @@ def at(P,s,off):
 spots=[]
 def spot(i,P,s,off):
     q,f=at(P,s,off); spots.append(dict(id=i,x=round(q[0],1),y=round(q[1],1),z=round(q[2],1),facing=round(f)))
-spot('astorre_gate',A,2,.1); spot('auramvale_north',A,4490,.1)
+spot('astorre_gate',A,2,.1); length=lambda P:sum(math.hypot(b[0]-a[0],b[2]-a[2]) for a,b in zip(P,P[1:]))
+spot('auramvale_north',A,length(A)-6,.1)
 for i,(s,o) in enumerate(((700,7),(1650,-6.5),(2700,7.5),(3650,-7)),1): spot(f'astorre_{i}',A,s,o)
-spot('auramvale_south',south,2,.1); spot('vessina_1',V,520,6); spot('vessina_gate',V,1868,.1)
-json.dump(dict(spots=spots,lanes=[cut(A),cut(south),cut(V)]),open('/tmp/scr/gilded_path-life.json','w'))
-print(len(cut(A)),len(cut(south)),len(cut(V)))
+spot('auramvale_south',L,2,.1); spot('wall_1',L,2100,7); spot('wall_2',L,3300,-7); spot('wall_3',L,4300,7.5); spot('lumengard_gate',L,length(L)-6,.1); spot('vessina_1',V,520,6); spot('vessina_gate',V,length(V)-4,.1)
+json.dump(dict(spots=spots,lanes=[cut(A),cut(L),cut(V)]),open('/tmp/scr/gilded_path-life.json','w'))
+print(len(cut(A)),len(cut(L)),len(cut(V)))

@@ -62,6 +62,16 @@ local towns: { [string]: Town } = {
 			tr_singer = { speed = WALK, side = 7, days = {
 				{ { 6.5, "vessina_1", "press" }, { 8.5, "auramvale_south", "home" }, { 15, "vessina_1", "stand" }, { 17.5, "vessina_gate", "home" } },
 			} },
+			-- to the Wall and home again: eleven days on, twenty-eight off, and nobody hurries
+			tr_paladin_out = { speed = 5.6, side = 6, days = {
+				{ { 7, "wall_2", "pray" }, { 11, "lumengard_gate", "home" } }, { { 7.5, "auramvale_south", "home" } },
+			} },
+			tr_paladin_home = { speed = 4, side = 6, days = {
+				{ { 6.5, "wall_3", "sit_ground" }, { 9, "wall_1", "sit_ground" }, { 14, "auramvale_south", "home" } }, { { 8, "lumengard_gate", "home" } },
+			} },
+			tr_cleric = { speed = 5.6, side = 7.5, days = {
+				{ { 7, "wall_1", "press" }, { 10, "lumengard_gate", "home" } }, { { 9, "auramvale_south", "home" } },
+			} },
 			tr_elf = { speed = 5.2, side = 6, days = {
 				{ { 9, "vessina_gate", "home" } }, { { 8, "vessina_1", "press" }, { 10, "auramvale_south", "home" } },
 			} },

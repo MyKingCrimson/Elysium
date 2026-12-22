@@ -22,11 +22,11 @@ local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 local M = {}
 
 type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
-	sideWant: number, fresh: boolean, near: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
-local acting: { [Model]: { act: string, w: number, look: number, wave: number } } = setmetatable({}, { __mode = "k" }) :: any
+local acting: { [Model]: { act: string, w: number, look: number, wave: number, hushed: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
 local rayParams = RaycastParams.new()
@@ -65,7 +65,7 @@ local function add(inst: Instance)
 	local hum = inst:FindFirstChildOfClass("Humanoid")
 	local cf = inst:GetPivot()
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
-		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, inside = false, rayAt = 0,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
 end
 
@@ -135,7 +135,7 @@ local function step(dt: number)
 		if not (model.Parent and mover) then
 			continue
 		end
-		if not (b.near or doFar) then
+		if not (b.near and not b.rest or doFar) then -- somebody who stands still is looked at a few times a second only
 			continue
 		end
 		local from, to = model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo")
@@ -157,7 +157,7 @@ local function step(dt: number)
 			b.proxy.CFrame = b.cf
 			continue
 		end
-		local step = b.near and dt or CFG.FarSeconds
+		local step = b.near and not b.rest and dt or CFG.FarSeconds
 		if b.near and w.moving then
 			stepAside(b)
 			ground(b, now)
@@ -174,7 +174,12 @@ local function step(dt: number)
 		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
 		b.fresh = false
 		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
-		model:PivotTo(b.cf)
+		local is = model:GetPivot()
+		local settled = (is.Position - b.cf.Position).Magnitude < 0.01 and is.LookVector:Dot(b.cf.LookVector) > 0.99999
+		b.rest = settled and not w.moving
+		if not settled then
+			model:PivotTo(b.cf)
+		end
 	end
 end
 
@@ -212,13 +217,22 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local b = bodies[model]
 	local a = acting[model]
 	if not a then
-		a = { act = "stand", w = 0, look = 0, wave = -10 }
+		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false }
 		acting[model] = a
 	end
 	local now = os.clock()
 	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
 	local w = b and movers[b.id] and b.where
-	local want = w and not w.moving and not talking and Acts[w.act] and w.act or "stand"
+	local doing = if w then not w.moving and w.act else model:GetAttribute("Act")
+	local want = doing and not talking and Acts[doing] and doing or "stand"
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
+	if want == "talk" and model:GetAttribute("Hush") and root then
+		-- they stop talking when somebody comes near, and carry on once they have passed
+		local range = if a.hushed then CFG.HushEnd else CFG.HushRange
+		a.hushed = (root.Position - cf.Position).Magnitude < range
+		want = a.hushed and "stand" or want
+	end
 	-- one act fades out before the next comes in
 	local goal = if a.act == want then 1 else 0
 	a.w += math.clamp(goal - a.w, -dt * CFG.ActFade, dt * CFG.ActFade)
@@ -229,17 +243,15 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local ease = a.w * a.w * (3 - 2 * a.w)
 	if ease > 0 then
 		lay(pose, act, ease, now + #model.Name * 1.7, 1)
-		if act.sit or act.kneel then
+		if act.sit or act.kneel or act.ground then
 			local hum = model:FindFirstChildOfClass("Humanoid")
 			local hip = hum and hum.HipHeight or 2
 			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
-			local down = if act.kneel then hip * 0.5 else hip - seat - CFG.ThighHalf
+			local down = if act.kneel then hip * 0.5 elseif act.ground then hip - CFG.ThighHalf else hip - seat - CFG.ThighHalf
 			drop = (drop or 0) * (1 - ease) + down * ease
 		end
 	end
 	-- the eyes follow whoever comes close, and one hand goes up when they greet
-	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
 	local look = 0
 	if root then
 		local to = cf:PointToObjectSpace(root.Position)

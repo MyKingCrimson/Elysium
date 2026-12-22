@@ -357,6 +357,8 @@ local function makeExtra(e: any, cf: CFrame): Model?
 		return nil
 	end
 	tagNpc(rig, e.id, e.name, e.role, e.barks, false)
+	rig:SetAttribute("Act", e.act) -- what they do where they stand; a day plan (LifeData) wins
+	rig:SetAttribute("Hush", e.hush)
 	placeRig(rig, cf)
 	rig.Parent = folder
 	return rig

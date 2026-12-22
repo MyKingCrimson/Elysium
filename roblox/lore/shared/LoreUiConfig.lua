@@ -33,6 +33,7 @@ C.Life = {
 	SeatHeight = 1.4, -- studs, for a spot that names no seat of its own
 	ThighHalf = 0.5,
 	LookRange = 12, LookDegrees = 50, -- they look at a player this close, turning the head this far
+	HushRange = 18, HushEnd = 26, -- people marked Hush stop talking inside the first, and start again outside the second
 	GreetSeconds = 2.4,
 	StepAside = 2.6, StepAsideSpeed = 18, StepAsideRange = 26, StepAsideWidth = 5, -- faster than a running player: riders
 }
