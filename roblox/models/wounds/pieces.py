@@ -139,11 +139,12 @@ def pieces():
     cloth = Tear(6, .042, .2, (-.34, .1, .5), .8, .04)
     hide = Tear(21, .036, .125, (-.42, -.08, .3), .42, .035)
     plate = Tear(8, .05, .085, (-.05, .24, .36), .34, .02)
-    stitch = [(.018 * math.sin(math.pi * (i / 12 - .5)), -.5 + i / 12, .02 + .11 * math.sin(math.pi * i / 12) ** .7) for i in range(13)]
+    # a loop of thread seen from above: hooked at both ends, so a row of them reads as sewing and not as bars
+    stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
     return [lips('TornClothEdge', cloth, .042, .05, .5), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
         lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13), puncture('PuncturedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
-        tube(Piece('GoldStitch'), stitch, .06), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
+        tube(Piece('GoldStitch'), stitch, .035), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 
 def normals(p):
@@ -175,6 +176,39 @@ def lua(ps, tears):
         out.append('\t},')
     return '\n'.join(out + ['}', ''])
 
+# The importer turns Blender's (x, y, z) into (-x, z, y), and reads a Blender metre as 100 studs without this scale.
+STUDIO_SCALE = 0.01
+SOLO = ('TornClothEdge', 'TornClothHole', 'TornLeatherEdge', 'TornLeatherHole', 'SplitPlateEdge') # each has its own bones, so its own file
+
+def fbx(data):
+    """One file per piece with bones, one for the rest. Vertex colours carry the grey shading, so there is no image to upload."""
+    import bpy
+    out = os.path.join(OUT, 'fbx'); os.makedirs(out, exist_ok=True)
+    turn = lambda q: (-q[0], q[2], q[1])
+    for name, names in [(n, [n]) for n in SOLO] + [('SmallPieces', [n for n in data if n not in SOLO])]:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        for i, n in enumerate(names):
+            d = data[n]; me = bpy.data.meshes.new(n); me.from_pydata([turn(v) for v in d['v']], [], d['f'])
+            for poly in me.polygons: poly.use_smooth = True
+            me.normals_split_custom_set_from_vertices([turn(v) for v in d['n']])
+            shade = me.color_attributes.new('Shade', 'BYTE_COLOR', 'POINT')
+            for k, c in enumerate(d['c']): shade.data[k].color_srgb = (c, c, c, 1)
+            uv = me.uv_layers.new(name='UVMap')
+            for loop in me.loops: uv.data[loop.index].uv = (d['v'][loop.vertex_index][0] + .5, d['v'][loop.vertex_index][1] + .5)
+            ob = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(ob)
+            if not d['w']: ob.location.x = i * 1.5; continue
+            rig = bpy.data.objects.new(n + 'Bones', bpy.data.armatures.new(n + 'Bones')); bpy.context.collection.objects.link(rig)
+            bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+            for bone, q, _ in d['b']:
+                e = rig.data.edit_bones.new(bone); e.head = turn(q); e.tail = turn((q[0], q[1] + .05, q[2]))
+            bpy.ops.object.mode_set(mode='OBJECT')
+            for bone, _, _ in d['b']: ob.vertex_groups.new(name=bone)
+            for k, w in enumerate(d['w']):
+                for bone, share in w: ob.vertex_groups[bone].add([k], share, 'REPLACE')
+            ob.parent = rig; ob.modifiers.new('Bones', 'ARMATURE').object = rig
+        bpy.ops.object.select_all(action='SELECT')
+        bpy.ops.export_scene.fbx(filepath=os.path.join(out, name + '.fbx'), use_selection=True, add_leaf_bones=False, bake_anim=False, global_scale=STUDIO_SCALE, mesh_smooth_type='FACE', colors_type='SRGB')
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); ps, tears = pieces(); data = {}
     for p in ps:
@@ -183,3 +217,4 @@ if __name__ == '__main__':
         print('%-16s %5d vertices %5d triangles %2d bones' % (p.name, len(p.v), len(p.f), len(p.bones)), 'size', np.round(centred(p)[1], 3))
     json.dump(data, open(os.path.join(OUT, 'pieces.json'), 'w'), separators=(',', ':'))
     open(os.path.join(HERE, '..', '..', 'src', 'shared', 'WoundPieceData.lua'), 'w').write(lua(ps, tears))
+    if '--fbx' in sys.argv: fbx(data)

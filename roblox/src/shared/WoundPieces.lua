@@ -34,7 +34,7 @@ export type Wound = {
 	cleanup: () -> (),
 	parts: number,
 }
-type Rest = { bone: Bone, x: number, y: number, shut: number }
+type Rest = { bone: Bone, x: number, y: number, shut: number, back: CFrame } -- back: from the piece's axes into the bone's own
 type Piece = { part: MeshPart, weld: Weld, name: string, middle: Vector3, rests: { Rest } }
 
 local Wounds = {}
@@ -92,6 +92,7 @@ local function poolOf(name: string): any
 end
 
 -- A piece at `scale`. Bones do not follow a part's size by themselves, so their resting places are scaled with it.
+-- They keep the rotation they were imported with: the mesh is bound to it.
 local function take(name: string, scale: Vector3, options: Options, tint: Color3, material: Enum.Material): Piece
 	local data = Data[name]
 	local part = poolOf(name):take() :: MeshPart
@@ -100,12 +101,15 @@ local function take(name: string, scale: Vector3, options: Options, tint: Color3
 	part.Material = material
 	part.Transparency = 0
 	local rests: { Rest } = {}
+	local template = (folder :: Instance):FindFirstChild(name) :: MeshPart
 	for _, entry in data.Bones or {} do
 		local bone = part:FindFirstChild(entry[1]) :: Bone?
-		if bone then
-			bone.CFrame = CFrame.new((Vector3.new(entry[2], entry[3], 0) - data.Middle) * scale)
+		local still = template:FindFirstChild(entry[1]) :: Bone?
+		if bone and still then
+			local turned = still.CFrame.Rotation
+			bone.CFrame = CFrame.new((Vector3.new(entry[2], entry[3], 0) - data.Middle) * scale) * turned
 			bone.Transform = CFrame.identity
-			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y })
+			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, back = turned:Inverse() })
 		end
 	end
 	local weld = part:FindFirstChild("Hold") :: Weld
@@ -207,6 +211,7 @@ function Wounds.new(options: Options): Wound
 	local stitches: { Piece } = {}
 	local count = if options.healing and kind.Stitches then CFG.Stitches[quality] or 0 else 0
 	if kind.Stitches then count = math.min(count, math.max(2, math.ceil(length / CFG.StitchGap))) end
+	local thin = math.clamp(length / 0.8, 0.55, 1.25) -- a small cut is sewn with a finer thread
 	for _ = 1, count do
 		local stitch = take("GoldStitch", even, options, color, Enum.Material.SmoothPlastic)
 		stitch.part.Transparency = 1
@@ -223,7 +228,7 @@ function Wounds.new(options: Options): Wound
 		for _, piece in bent do
 			for _, rest in piece.rests do
 				local moved = rest.shut * shut(rest.x)
-				rest.bone.Transform = CFrame.new(0, moved, fall(rest.x * length, rest.y * length + moved))
+				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved)))
 			end
 			if #piece.rests == 0 then
 				-- a mesh that came in without bones still closes, all at once
@@ -327,10 +332,12 @@ function Wounds.new(options: Options): Wound
 				local size = Data.GoldStitch.Size
 				-- it grows over the gap behind the needle, stands loose, then lies tight on the closed seam
 				local proud = (0.35 + 0.65 * (1 - k)) * (1 - 0.7 * sunk)
-				part.Size = Vector3.new(size.X * CFG.StitchThick, size.Y * tall * laid, size.Z * tall * proud)
+				-- never flatter than the raised edge it lies over, or the edge hides it
+				local high = math.max(size.Z * tall * proud, (kind.Lip or 0) * length * (1 - sunk), CFG.StitchThick)
+				part.Size = Vector3.new(CFG.StitchWide * thin, size.Y * tall * laid, high)
 				part.Color = shade
 				part.Material = if glows and cooled < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + size.Z * tall * proud / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean))
+				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean))
 			end
 		end
 

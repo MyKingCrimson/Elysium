@@ -9,7 +9,7 @@ local function install()
 		local part = Instance.new("MeshPart")
 		part.Name = name
 		part.Size = data.Size
-		for _, b in data.Bones or {} do local bone = Instance.new("Bone") bone.Name = b[1] bone.Parent = part end
+		for _, b in data.Bones or {} do local bone = Instance.new("Bone") bone.Name = b[1] bone.CFrame = CFrame.Angles(0.4, 0.7, -1.1) bone.Parent = part end -- imported bones can come turned
 		part.Parent = templates
 	end
 	templates.Parent = ReplicatedStorage
@@ -95,7 +95,7 @@ else
 				local weld = part:FindFirstChild("Hold")
 				local at = weld.Part0.CFrame * weld.C0
 				local bones = {}
-				for _, b in part._kids do if b.ClassName == "Bone" then local t = b.Transform.Position table.insert(bones, string.format('"%s":[%.4f,%.4f]', b.Name, t.Y, t.Z)) end end
+				for _, b in part._kids do if b.ClassName == "Bone" then local t = b.CFrame.Rotation * b.Transform.Position table.insert(bones, string.format('"%s":[%.4f,%.4f]', b.Name, t.Y, t.Z)) end end
 				local light = part:FindFirstChild("Light")
 				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
 					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0))

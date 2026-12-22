@@ -209,7 +209,7 @@ return {
 		Size = Vector3.new(0.8953, 0.6076, 0.004), Middle = Vector3.new(0.0595, -0.0242, 0.002),
 	},
 	GoldStitch = {
-		Size = Vector3.new(0.1202, 1.0246, 0.194), Middle = Vector3.new(0, 0, 0.093),
+		Size = Vector3.new(0.1612, 1.0165, 0.1585), Middle = Vector3.new(0.036, -0.0001, 0.0857),
 	},
 	GoldRing = {
 		Size = Vector3.new(1.04, 1.04, 0.0346), Middle = Vector3.new(0, 0, 0),

@@ -15,7 +15,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.SigilFX', class = 'ModuleScript', 
 --!strict
 -- Purpose: draws a spell's wedge-script sigil round the casting arm on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
 -- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
--- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), pooled().
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), threadColours(layout), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -268,6 +268,13 @@ function Sigils.woundTint(layoutName: string, since: number): (Color3, boolean)
 	local base = (Theme.Color[design.Color] :: Color3):Lerp(Theme.Color[design.Settle], cooled)
 	local gain = rule.Gain
 	return Color3.new(base.R * gain, base.G * gain, base.B * gain), cooled >= 1
+end
+
+-- The light of a spell's thread and what it cools to (WoundPieces sews with it).
+function Sigils.threadColours(layoutName: string): (Color3?, Color3?)
+	local design = CFG.Layouts[layoutName]
+	if not design then return nil, nil end
+	return Theme.Color[design.Color], Theme.Color[design.Settle]
 end
 
 function Sigils.pooled(): number
@@ -760,6 +767,722 @@ end
 
 return Sigils
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.WoundPieceData', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: shapes of the damage pieces (made by roblox/models/wounds/pieces.py, do not edit): size, middle, bones, where stitches cross.
+-- Dependencies: none.
+-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.
+-- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there.
+
+return {
+	TornClothEdge = {
+		Size = Vector3.new(1, 0.4675, 0.053), Middle = Vector3.new(0, 0.1266, 0.0265),
+		Bones = {
+			{ "Rest", 0, 0, 0 },
+			{ "U1", -0.41, 0.0407, -0.0206 },
+			{ "U2", -0.29, 0.064, -0.0371 },
+			{ "U3", -0.17, 0.088, -0.0551 },
+			{ "U4", -0.06, 0.1936, -0.1612 },
+			{ "U5", 0.05, 0.2807, -0.2476 },
+			{ "U6", 0.15, 0.2054, -0.1675 },
+			{ "U7", 0.25, 0.0676, -0.0324 },
+			{ "U8", 0.4, 0.0457, -0.022 },
+			{ "L1", -0.41, -0.0049, 0.025 },
+			{ "L2", -0.29, -0.0003, 0.0273 },
+			{ "L3", -0.17, -0.0173, 0.0503 },
+			{ "L4", -0.06, -0.0112, 0.0437 },
+			{ "L5", 0.05, -0.015, 0.0481 },
+			{ "L6", 0.15, -0.0163, 0.0543 },
+			{ "L7", 0.25, -0.0002, 0.0354 },
+			{ "L8", 0.4, 0.0014, 0.0223 },
+		},
+		Seam = {
+			{ -0.44, 0.0168, 0.0131, 0.0197 },
+			{ -0.4, 0.021, 0.018, 0.0224 },
+			{ -0.36, 0.0237, 0.0255, 0.0234 },
+			{ -0.32, 0.0256, 0.0308, 0.037 },
+			{ -0.28, 0.0274, 0.0395, 0.0354 },
+			{ -0.24, 0.0295, 0.0461, 0.0358 },
+			{ -0.2, 0.032, 0.0344, 0.0297 },
+			{ -0.16, 0.0331, 0.0662, 0.0553 },
+			{ -0.12, 0.0332, 0.0741, 0.037 },
+			{ -0.08, 0.0328, 0.1479, 0.0548 },
+			{ -0.04, 0.0322, 0.1449, 0.0493 },
+			{ 0, 0.0319, 0.247, 0.0535 },
+			{ 0.04, 0.0327, 0.2916, 0.0476 },
+			{ 0.08, 0.0346, 0.1641, 0.0452 },
+			{ 0.12, 0.0367, 0.2019, 0.0518 },
+			{ 0.16, 0.0382, 0.1428, 0.0618 },
+			{ 0.2, 0.0382, 0.084, 0.0245 },
+			{ 0.24, 0.0359, 0.055, 0.038 },
+			{ 0.28, 0.0332, 0.0323, 0.0415 },
+			{ 0.32, 0.0305, 0.0306, 0.0234 },
+			{ 0.36, 0.0274, 0.023, 0.0241 },
+			{ 0.4, 0.0236, 0.022, 0.0223 },
+			{ 0.44, 0.0189, 0.015, 0.014 },
+		},
+		Flap = { 0.05, -0.015, 0.0481 },
+	},
+	TornClothHole = {
+		Size = Vector3.new(1, 0.3094, 0.006), Middle = Vector3.new(0, 0.126, 0.007),
+		Bones = {
+			{ "Rest", 0, 0, 0 },
+			{ "U1", -0.41, 0.0407, -0.0206 },
+			{ "U2", -0.29, 0.064, -0.0371 },
+			{ "U3", -0.17, 0.088, -0.0551 },
+			{ "U4", -0.06, 0.1936, -0.1612 },
+			{ "U5", 0.05, 0.2807, -0.2476 },
+			{ "U6", 0.15, 0.2054, -0.1675 },
+			{ "U7", 0.25, 0.0676, -0.0324 },
+			{ "U8", 0.4, 0.0457, -0.022 },
+			{ "L1", -0.41, -0.0049, 0.025 },
+			{ "L2", -0.29, -0.0003, 0.0273 },
+			{ "L3", -0.17, -0.0173, 0.0503 },
+			{ "L4", -0.06, -0.0112, 0.0437 },
+			{ "L5", 0.05, -0.015, 0.0481 },
+			{ "L6", 0.15, -0.0163, 0.0543 },
+			{ "L7", 0.25, -0.0002, 0.0354 },
+			{ "L8", 0.4, 0.0014, 0.0223 },
+		},
+	},
+	TornClothFlap = {
+		Size = Vector3.new(0.45, 0.2053, 0.0991), Middle = Vector3.new(0.005, -0.0652, 0.0574),
+	},
+	TornLeatherEdge = {
+		Size = Vector3.new(1, 0.3306, 0.0437), Middle = Vector3.new(0, 0.0913, 0.0218),
+		Bones = {
+			{ "Rest", 0, 0, 0 },
+			{ "U1", -0.41, 0.0281, -0.0191 },
+			{ "U2", -0.29, 0.0554, -0.0266 },
+			{ "U3", -0.21, 0.0713, -0.035 },
+			{ "U4", -0.125, 0.1369, -0.1014 },
+			{ "U5", -0.04, 0.1917, -0.1601 },
+			{ "U6", 0.055, 0.1503, -0.1187 },
+			{ "U7", 0.15, 0.0706, -0.0371 },
+			{ "U8", 0.4, 0.0248, -0.0188 },
+			{ "L1", -0.41, -0.0044, 0.0135 },
+			{ "L2", -0.29, 0.0016, 0.0272 },
+			{ "L3", -0.21, 0.0092, 0.0271 },
+			{ "L4", -0.125, 0.0006, 0.0348 },
+			{ "L5", -0.04, -0.0068, 0.0385 },
+			{ "L6", 0.055, -0.0041, 0.0357 },
+			{ "L7", 0.15, -0.0034, 0.037 },
+			{ "L8", 0.4, -0.0095, 0.0155 },
+		},
+		Seam = {
+			{ -0.44, 0.0045, 0.0128, 0.0108 },
+			{ -0.4, 0.0107, 0.0194, 0.0152 },
+			{ -0.36, 0.0175, 0.0222, 0.0186 },
+			{ -0.32, 0.0243, 0.0299, 0.0206 },
+			{ -0.28, 0.0302, 0.0279, 0.0274 },
+			{ -0.24, 0.0345, 0.0311, 0.0333 },
+			{ -0.2, 0.0366, 0.0524, 0.032 },
+			{ -0.16, 0.0366, 0.0777, 0.0364 },
+			{ -0.12, 0.0353, 0.1096, 0.0347 },
+			{ -0.08, 0.0333, 0.1555, 0.0424 },
+			{ -0.04, 0.0316, 0.1601, 0.0385 },
+			{ 0, 0.0309, 0.1349, 0.0298 },
+			{ 0.04, 0.0313, 0.1297, 0.0405 },
+			{ 0.08, 0.0323, 0.1021, 0.0355 },
+			{ 0.12, 0.0332, 0.0622, 0.0378 },
+			{ 0.16, 0.0336, 0.0416, 0.038 },
+			{ 0.2, 0.0329, 0.0321, 0.0368 },
+			{ 0.24, 0.0307, 0.0335, 0.027 },
+			{ 0.28, 0.0262, 0.033, 0.0289 },
+			{ 0.32, 0.0201, 0.0331, 0.0233 },
+			{ 0.36, 0.0131, 0.0234, 0.0232 },
+			{ 0.4, 0.006, 0.0188, 0.0155 },
+			{ 0.44, -0.0003, 0.0124, 0.0107 },
+		},
+		Flap = { -0.04, -0.0068, 0.0385 },
+	},
+	TornLeatherHole = {
+		Size = Vector3.new(1, 0.2049, 0.006), Middle = Vector3.new(0, 0.0893, 0.007),
+		Bones = {
+			{ "Rest", 0, 0, 0 },
+			{ "U1", -0.41, 0.0281, -0.0191 },
+			{ "U2", -0.29, 0.0554, -0.0266 },
+			{ "U3", -0.21, 0.0713, -0.035 },
+			{ "U4", -0.125, 0.1369, -0.1014 },
+			{ "U5", -0.04, 0.1917, -0.1601 },
+			{ "U6", 0.055, 0.1503, -0.1187 },
+			{ "U7", 0.15, 0.0706, -0.0371 },
+			{ "U8", 0.4, 0.0248, -0.0188 },
+			{ "L1", -0.41, -0.0044, 0.0135 },
+			{ "L2", -0.29, 0.0016, 0.0272 },
+			{ "L3", -0.21, 0.0092, 0.0271 },
+			{ "L4", -0.125, 0.0006, 0.0348 },
+			{ "L5", -0.04, -0.0068, 0.0385 },
+			{ "L6", 0.055, -0.0041, 0.0357 },
+			{ "L7", 0.15, -0.0034, 0.037 },
+			{ "L8", 0.4, -0.0095, 0.0155 },
+		},
+	},
+	TornLeatherFlap = {
+		Size = Vector3.new(0.39, 0.1047, 0.052), Middle = Vector3.new(0.025, -0.0333, 0.0322),
+	},
+	SplitPlateEdge = {
+		Size = Vector3.new(1, 0.3439, 0.1697), Middle = Vector3.new(0, 0.0702, 0.0848),
+		Bones = {
+			{ "Rest", 0, 0, 0 },
+			{ "U1", -0.41, 0.0355, -0.0228 },
+			{ "U2", -0.29, 0.0557, -0.0399 },
+			{ "U3", -0.025, 0.0791, -0.0562 },
+			{ "U4", 0.0475, 0.1241, -0.1011 },
+			{ "U5", 0.12, 0.1321, -0.1089 },
+			{ "U6", 0.15, 0.1025, -0.0794 },
+			{ "U7", 0.18, 0.0685, -0.0458 },
+			{ "U8", 0.4, 0.0347, -0.0237 },
+			{ "L1", -0.41, -0.009, 0.0217 },
+			{ "L2", -0.29, -0.0163, 0.0321 },
+			{ "L3", -0.025, -0.0293, 0.0522 },
+			{ "L4", 0.0475, -0.028, 0.0511 },
+			{ "L5", 0.12, -0.0217, 0.0449 },
+			{ "L6", 0.15, -0.0221, 0.0452 },
+			{ "L7", 0.18, -0.0145, 0.0372 },
+			{ "L8", 0.4, -0.0113, 0.0223 },
+		},
+		Seam = {
+			{ -0.44, 0.0111, 0.0166, 0.0175 },
+			{ -0.4, 0.0131, 0.0257, 0.0219 },
+			{ -0.36, 0.0144, 0.0309, 0.0315 },
+			{ -0.32, 0.0153, 0.0387, 0.0361 },
+			{ -0.28, 0.016, 0.0421, 0.0337 },
+			{ -0.24, 0.017, 0.051, 0.0393 },
+			{ -0.2, 0.0185, 0.0498, 0.0384 },
+			{ -0.16, 0.0198, 0.0535, 0.0466 },
+			{ -0.12, 0.0211, 0.0513, 0.0426 },
+			{ -0.08, 0.0221, 0.0569, 0.0587 },
+			{ -0.04, 0.0227, 0.0563, 0.0507 },
+			{ 0, 0.0229, 0.0771, 0.0392 },
+			{ 0.04, 0.023, 0.1037, 0.0443 },
+			{ 0.08, 0.0232, 0.1115, 0.0523 },
+			{ 0.12, 0.0232, 0.1089, 0.0449 },
+			{ 0.16, 0.023, 0.0769, 0.0411 },
+			{ 0.2, 0.0223, 0.0427, 0.0374 },
+			{ 0.24, 0.0209, 0.0499, 0.0446 },
+			{ 0.28, 0.019, 0.0446, 0.0363 },
+			{ 0.32, 0.0166, 0.0381, 0.0335 },
+			{ 0.36, 0.0139, 0.032, 0.0275 },
+			{ 0.4, 0.011, 0.0237, 0.0223 },
+			{ 0.44, 0.008, 0.0163, 0.0158 },
+		},
+		Flap = { 0.12, -0.0217, 0.0449 },
+	},
+	PuncturedPlate = {
+		Size = Vector3.new(0.7966, 0.8316, 0.1609), Middle = Vector3.new(0.014, -0.0185, 0.0815),
+	},
+	InjuryInkLine = {
+		Size = Vector3.new(1, 0.0575, 0.004), Middle = Vector3.new(0, 0.0385, 0.002),
+	},
+	InjuryInkDot = {
+		Size = Vector3.new(0.8953, 0.6076, 0.004), Middle = Vector3.new(0.0595, -0.0242, 0.002),
+	},
+	GoldStitch = {
+		Size = Vector3.new(0.1612, 1.0165, 0.1585), Middle = Vector3.new(0.036, -0.0001, 0.0857),
+	},
+	GoldRing = {
+		Size = Vector3.new(1.04, 1.04, 0.0346), Middle = Vector3.new(0, 0, 0),
+	},
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.WoundPieces', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
+-- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieces (made by the installer).
+-- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), cleanup(), parts }, pooled().
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local SpellData = (require :: any)(ReplicatedStorage:WaitForChild("SpellData"))
+local Data = (require :: any)(ReplicatedStorage:WaitForChild("WoundPieceData"))
+
+local CFG = SpellData.Fx.Mend.Pieces
+local TIME = CFG.Time
+
+-- Curve: how the surface under the piece falls away to the sides, for round armour. (offset across, offset up) -> studs further in.
+type Curve = (number, number) -> number
+export type Options = {
+	kind: string, -- a key of CFG.Kinds
+	length: number, -- studs along the damage
+	host: BasePart, -- what it is welded to
+	parent: Instance,
+	tint: Color3, -- the worn material's colour
+	skin: Color3, -- what shows through the hole
+	quality: number,
+	turn: number, -- degrees, as placed: only read to follow a Curve
+	healing: boolean, -- false = it is only shown open: no thread is taken from the pool
+	curve: Curve?,
+}
+export type Wound = {
+	place: (rel: CFrame) -> (),
+	draw: (since: number?) -> (), -- seconds since the thread reached it; nil = open
+	light: (color: Color3, settle: Color3) -> (), -- a spell heals it: the thread glows in the spell's colour, then cools. Without it the thread is plain
+	cleanup: () -> (),
+	parts: number,
+}
+type Rest = { bone: Bone, x: number, y: number, shut: number, back: CFrame } -- back: from the piece's axes into the bone's own
+type Piece = { part: MeshPart, weld: Weld, name: string, middle: Vector3, rests: { Rest } }
+
+local Wounds = {}
+local pools: { [string]: any } = {}
+local lampPool: any = nil
+local lampsLit = 0
+local folder: Instance? = nil
+
+local function ease(u: number): number
+	return u * u * (3 - 2 * u)
+end
+
+local function span(t: number, from: number, to: number): number
+	return math.clamp((t - from) / (to - from), 0, 1)
+end
+
+local function lit(key: string | Color3): Color3
+	return if type(key) == "string" then Theme.Color[key] else key
+end
+
+---------------------------------------------------------------------------
+-- Pieces
+---------------------------------------------------------------------------
+-- True once every mesh is in the place; until then the drawn sheets of SpellData stand in.
+function Wounds.ready(): boolean
+	if folder and folder.Parent then return true end
+	local found = ReplicatedStorage:FindFirstChild(CFG.Folder)
+	if not found then return false end
+	for name in Data do
+		if not found:FindFirstChild(name) then return false end
+	end
+	folder = found
+	return true
+end
+
+local function poolOf(name: string): any
+	local pool = pools[name]
+	if not pool then
+		pool = ObjectPool.new(function(): Instance
+			local part = ((folder :: Instance):FindFirstChild(name) :: MeshPart):Clone()
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			part.CastShadow = false
+			local weld = Instance.new("Weld")
+			weld.Name = "Hold"
+			weld.Parent = part
+			return part
+		end, CFG.Spare)
+		pools[name] = pool
+	end
+	return pool
+end
+
+-- A piece at `scale`. Bones do not follow a part's size by themselves, so their resting places are scaled with it.
+-- They keep the rotation they were imported with: the mesh is bound to it.
+local function take(name: string, scale: Vector3, options: Options, tint: Color3, material: Enum.Material): Piece
+	local data = Data[name]
+	local part = poolOf(name):take() :: MeshPart
+	part.Size = data.Size * scale
+	part.Color = tint
+	part.Material = material
+	part.Transparency = 0
+	local rests: { Rest } = {}
+	local template = (folder :: Instance):FindFirstChild(name) :: MeshPart
+	for _, entry in data.Bones or {} do
+		local bone = part:FindFirstChild(entry[1]) :: Bone?
+		local still = template:FindFirstChild(entry[1]) :: Bone?
+		if bone and still then
+			local turned = still.CFrame.Rotation
+			bone.CFrame = CFrame.new((Vector3.new(entry[2], entry[3], 0) - data.Middle) * scale) * turned
+			bone.Transform = CFrame.identity
+			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, back = turned:Inverse() })
+		end
+	end
+	local weld = part:FindFirstChild("Hold") :: Weld
+	weld.Part0 = options.host
+	weld.Part1 = part
+	part.Parent = options.parent
+	return { part = part, weld = weld, name = name, middle = data.Middle * scale, rests = rests }
+end
+
+local function give(piece: Piece)
+	piece.weld.Part0 = nil
+	poolOf(piece.name):give(piece.part)
+end
+
+---------------------------------------------------------------------------
+-- The light at the needle
+---------------------------------------------------------------------------
+local function takeLamp(options: Options): (Part?, Weld?)
+	if options.quality < CFG.LampFrom or lampsLit >= CFG.Lamps then return nil, nil end
+	lampPool = lampPool or ObjectPool.new(function(): Instance
+		local part = Instance.new("Part")
+		part.Name = "Needle"
+		part.Shape = Enum.PartType.Ball
+		part.Material = Enum.Material.Neon
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = false
+		part.Size = Vector3.one * CFG.Needle
+		local light = Instance.new("PointLight")
+		light.Name = "Light"
+		light.Shadows = false
+		light.Range = CFG.LampRange
+		light.Parent = part
+		local weld = Instance.new("Weld")
+		weld.Name = "Hold"
+		weld.Parent = part
+		return part
+	end, CFG.Lamps)
+	lampsLit += 1
+	local part = lampPool:take() :: Part
+	local weld = part:FindFirstChild("Hold") :: Weld
+	weld.Part0 = options.host
+	weld.Part1 = part
+	part.Transparency = 1
+	part.Parent = options.parent
+	return part, weld
+end
+
+---------------------------------------------------------------------------
+-- One wound
+---------------------------------------------------------------------------
+-- The seam's place and its open height above and below, at x (shares of the length) along it.
+local function seamAt(seam: { { number } }, x: number): (number, number, number)
+	for index = 2, #seam do
+		local a, b = seam[index - 1], seam[index]
+		if x <= b[1] or index == #seam then
+			local k = math.clamp((x - a[1]) / (b[1] - a[1]), 0, 1)
+			return a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k
+		end
+	end
+	return 0, 0, 0
+end
+
+function Wounds.new(options: Options): Wound
+	local kind = CFG.Kinds[options.kind]
+	local length, quality = options.length, options.quality
+	local even = Vector3.one * length
+	local turn = math.rad(options.turn)
+	local curve: Curve = options.curve or function(): number
+		return 0
+	end
+	-- how far the surface has fallen away under a point of the damage's own plane
+	local function fall(x: number, y: number): number
+		return -curve(x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn))
+	end
+	local settle: Color3 = lit(CFG.Settle)
+	local color, hot, glows = settle, settle, false -- gold light belongs to Mend: a wound that heals by itself gets the plain thread
+	local material: Enum.Material = kind.Material or Enum.Material.SmoothPlastic
+
+	local bent: { Piece } = {} -- pieces with bones: edge and hole
+	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
+	if edge then table.insert(bent, edge) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin, Enum.Material.SmoothPlastic)) end
+	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
+	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
+	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil
+
+	-- the flat ink on skin, bare or seen through the hole
+	local ink: Piece? = nil
+	local inkRel = CFrame.identity
+	if kind.Ink and quality >= (if kind.Edge then CFG.FlapFrom else 0) then
+		local share: number = kind.InkShare or 1
+		ink = take(kind.Ink, Vector3.new(length * share, length * share * (kind.InkTall or 1), 1), options, options.skin:Lerp(lit(CFG.Ink), CFG.InkDark), Enum.Material.SmoothPlastic)
+		if kind.Edge and flapAt then inkRel = CFrame.new(flapAt[1] * length, (flapAt[2] + kind.InkUp) * length, CFG.InkLift) * CFrame.Angles(0, 0, math.rad(8)) end
+	end
+
+	local stitches: { Piece } = {}
+	local count = if options.healing and kind.Stitches then CFG.Stitches[quality] or 0 else 0
+	if kind.Stitches then count = math.min(count, math.max(2, math.ceil(length / CFG.StitchGap))) end
+	local thin = math.clamp(length / 0.8, 0.55, 1.25) -- a small cut is sewn with a finer thread
+	for _ = 1, count do
+		local stitch = take("GoldStitch", even, options, color, Enum.Material.SmoothPlastic)
+		stitch.part.Transparency = 1
+		table.insert(stitches, stitch)
+	end
+	local ring = if options.healing and kind.Ring then take("GoldRing", even, options, color, Enum.Material.SmoothPlastic) else nil
+	if ring then ring.part.Transparency = 1 end
+	local lamp: Part?, lampWeld: Weld? = nil, nil
+
+	local base = CFrame.identity
+	local wound = { parts = #bent + #stitches + (if flap then 1 else 0) + (if ink then 1 else 0) + (if ring then 1 else 0) } :: any
+
+	local function bend(shut: (x: number) -> number)
+		for _, piece in bent do
+			for _, rest in piece.rests do
+				local moved = rest.shut * shut(rest.x)
+				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved)))
+			end
+			if #piece.rests == 0 then
+				-- a mesh that came in without bones still closes, all at once
+				local data = Data[piece.name]
+				piece.part.Size = data.Size * Vector3.new(length, length * math.max(0.04, 1 - shut(0)), length)
+			end
+		end
+	end
+
+	local function fold(shut: number)
+		if not flap or not flapAt then return end
+		local x, y = flapAt[1] * length, (flapAt[2] + flapAt[3] * shut) * length
+		local hinge = CFrame.new(x, y, fall(x, y) + CFG.FlapLift * length * shut) * CFrame.Angles(-CFG.FlapTurn * shut, 0, 0)
+		flap.weld.C0 = base * hinge * CFrame.new(flap.middle)
+	end
+
+	local function open()
+		bend(function(): number
+			return 0
+		end)
+		fold(0)
+		for _, piece in bent do
+			piece.part.Transparency = 0
+		end
+		if flap then flap.part.Transparency = 0 end
+		if ink then ink.part.Transparency = 0 end
+		for _, stitch in stitches do
+			stitch.part.Transparency = 1
+		end
+		if ring then ring.part.Transparency = 1 end
+		if lamp then
+			lamp.Transparency = 1;
+			(lamp:FindFirstChild("Light") :: PointLight).Brightness = 0
+		end
+	end
+
+	function wound.place(rel: CFrame)
+		base = rel
+		for _, piece in bent do
+			piece.weld.C0 = base * CFrame.new(piece.middle)
+		end
+		if ink then ink.weld.C0 = base * inkRel * CFrame.new(ink.middle) end
+		if ring then ring.weld.C0 = base * CFrame.new(0, 0, CFG.InkLift) end
+		fold(0)
+	end
+
+	function wound.light(shine: Color3, cooled: Color3)
+		if not options.healing or glows then return end
+		color, settle, glows = shine, cooled, true
+		hot = color:Lerp(Color3.new(1, 1, 1), CFG.HotWhite)
+		lamp, lampWeld = takeLamp(options)
+		if ring then ring.part.Material = Enum.Material.Neon end
+	end
+
+	function wound.draw(since: number?)
+		if not since or since < 0 then
+			open()
+			return
+		end
+		local front = -0.65 + 1.3 * ease(span(since, TIME.Shut[1], TIME.Shut[2])) -- runs along the seam from one end to the other
+		local function shut(x: number): number
+			return ease(span(front - x, -0.025, 0.21))
+		end
+		bend(shut)
+		if flapAt then fold(shut(flapAt[1])) end
+		local gone = span(since, TIME.Gone[1], TIME.Gone[2])
+		for _, piece in bent do
+			piece.part.Transparency = gone
+		end
+		if flap then flap.part.Transparency = span(since, TIME.FlapGone[1], TIME.FlapGone[2]) end
+		if ink then
+			local closed = span(since, TIME.Shut[1], TIME.Shut[2])
+			if kind.Edge then
+				ink.part.Transparency = span(since, 0, TIME.Shut[2] / 2)
+			else
+				-- bare skin: the line pales into a faint scar, then nothing
+				ink.part.Color = options.skin:Lerp(lit(CFG.Ink), CFG.InkDark * (1 - closed)):Lerp(Color3.new(1, 1, 1), CFG.Scar * closed)
+				ink.part.Transparency = 0.45 * closed + 0.55 * span(since, TIME.Sink[1], TIME.Sink[2])
+			end
+		end
+
+		local cooled, sunk = span(since, TIME.Cool[1], TIME.Cool[2]), ease(span(since, TIME.Sink[1], TIME.Sink[2]))
+		local flash = math.max(0, 1 - math.abs(since - TIME.Flash) / TIME.FlashWide)
+		local shade = color:Lerp(hot, math.max(flash, 0.3 * (1 - span(since, 0.5, TIME.Flash)))):Lerp(settle, cooled)
+		local head = 1 - (1 - span(since, 0, TIME.Run)) ^ 3
+		local tipX, tipY = 0, 0
+		for index, stitch in stitches do
+			local at = (index - 0.5) / count
+			local x = (at - 0.5) * CFG.StitchSpread
+			local y, up, down = 0, kind.Reach or 0.05, kind.Reach or 0.05
+			if seam then y, up, down = seamAt(seam, x) end
+			local k = shut(x)
+			local top, bottom = up * (1 - k) + CFG.StitchOver, down * (1 - k) + CFG.StitchOver
+			local tall = (top + bottom) * length
+			local middle = (y + (top - bottom) / 2) * length
+			if head * count >= index - 1 then tipX, tipY = x * length, middle + tall * (0.5 - (head * count - index + 1)) * (if index % 2 == 0 then -1 else 1) end
+			local laid = span(head * count, index - 1, index)
+			local part = stitch.part
+			part.Transparency = if laid <= 0 then 1 else sunk
+			if laid > 0 and sunk < 1 then
+				local size = Data.GoldStitch.Size
+				-- it grows over the gap behind the needle, stands loose, then lies tight on the closed seam
+				local proud = (0.35 + 0.65 * (1 - k)) * (1 - 0.7 * sunk)
+				-- never flatter than the raised edge it lies over, or the edge hides it
+				local high = math.max(size.Z * tall * proud, (kind.Lip or 0) * length * (1 - sunk), CFG.StitchThick)
+				part.Size = Vector3.new(CFG.StitchWide * thin, size.Y * tall * laid, high)
+				part.Color = shade
+				part.Material = if glows and cooled < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean))
+			end
+		end
+
+		if ring then
+			-- drawn together over a bruise: the dark goes with it
+			local pull = ease(span(since, TIME.Ring[1], TIME.Ring[2]))
+			local wide = length * math.max(0.06, 1.1 * (1 - pull))
+			local size = Data.GoldRing.Size
+			ring.part.Size = Vector3.new(size.X * wide, size.Y * wide, size.Z * length * 0.5)
+			ring.part.Color = shade
+			ring.part.Transparency = 1 - span(since, 0, 0.12) * (1 - span(since, TIME.Ring[2] - 0.1, TIME.Ring[2] + 0.05))
+		end
+
+		if lamp and lampWeld then
+			local sewing = since < TIME.Run and #stitches > 0
+			lamp.Color = hot
+			lamp.Transparency = if sewing then 0 else 1
+			lampWeld.C0 = base * CFrame.new(tipX, tipY, fall(tipX, tipY) + CFG.NeedleUp)
+			local light = lamp:FindFirstChild("Light") :: PointLight
+			light.Color = color
+			-- one soft swell as it closes, no flicker
+			light.Brightness = CFG.LampLight * (span(since, 0, 0.1) * (1 - span(since, TIME.Flash - 0.05, TIME.Flash + 0.3)) * 0.5 + flash * 0.5)
+		end
+	end
+
+	function wound.cleanup()
+		for _, piece in bent do
+			give(piece)
+		end
+		for _, stitch in stitches do
+			give(stitch)
+		end
+		if flap then give(flap) end
+		if ink then give(ink) end
+		if ring then give(ring) end
+		if lamp and lampWeld then
+			lampWeld.Part0 = nil
+			lampPool:give(lamp)
+			lampsLit -= 1
+			lamp = nil
+		end
+		table.clear(bent)
+		table.clear(stitches)
+		flap, ink, ring = nil, nil, nil
+	end
+
+	return wound
+end
+
+function Wounds.pooled(): number
+	local total = if lampPool then lampPool:size() else 0
+	for _, pool in pools do
+		total += pool:size()
+	end
+	return total
+end
+
+return Wounds
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.MendBody', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the bodies move in a healing cast: the caster behind the seal, the healed player as the wounds close. Keys made by roblox/tools/animlab/mend.luau.
+-- Dependencies: none. Angles are WeaponAnims degrees; seconds from the start of the cast (release 0.9, thread lands 1.2).
+-- Public: MendBody.caster(t, right) -> (cast pose, weight, added pose, drop), MendBody.healed(t) -> (added pose, drop), MendBody.Release, .Hold, .Over.
+
+type Pose = { [string]: { number } }
+type Key = { [string]: any }
+
+local KEYS: { [string]: { Key } } = {
+	Caster = { -- t, joints added to the stance; LS/LE/LW are absolute, weight Hold; Drop in studs
+		{ t = 0.00, R = { 0, 0, 0 }, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LS = { 117.0, 0, -0.0 }, Hold = 0, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 0.14, R = { -2, -4, 0 }, W = { -5, -12, 0 }, N = { 2, 13, 0 }, RS = { -14, 0, 14 }, RE = { 14, 0, 0 }, LS = { 124.0, 0, -15.7 }, Hold = 1, Drop = 0.14 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 0.55, R = { 0, -3, 0 }, W = { 4, -9, 0 }, N = { 6, 10, 0 }, RS = { -24, 0, 20 }, RE = { 26, 0, 0 }, LS = { 113.0, 0, -11.8 }, Hold = 1, Drop = 0.03 }, -- arm 27.0 deg up, 0.0 aside
+		{ t = 0.84, R = { 1, -4, 0 }, W = { 6, -11, 0 }, N = { 5, 12, 0 }, RS = { -28, 0, 22 }, RE = { 30, 0, 0 }, LS = { 110.0, 0, -14.8 }, Hold = 1, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 0.94, R = { -4, -7, 0 }, W = { -9, -17, 0 }, N = { 6, 20, 0 }, RS = { -36, 0, 26 }, RE = { 18, 0, 0 }, LS = { 130.1, 0, -23.2 }, Hold = 1, Drop = 0.20 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 1.20, R = { -3, -6, 0 }, W = { -6, -14, 0 }, N = { 5, 17, 0 }, RS = { -30, 0, 22 }, RE = { 20, 0, 0 }, LS = { 126.1, 0, -19.5 }, Hold = 1, Drop = 0.16 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 1.65, R = { -2, -4, 0 }, W = { -4, -8, 0 }, N = { 2, 10, 0 }, RS = { -18, 0, 16 }, RE = { 16, 0, 0 }, LS = { 123.0, 0, -11.8 }, Hold = 1, Drop = 0.12 }, -- arm 27.0 deg up, 0.0 aside
+		{ t = 2.00, R = { -2, 0, 0 }, W = { -8, 2, 0 }, N = { -10, -2, 0 }, RS = { -6, 0, 8 }, RE = { 8, 0, 0 }, LS = { 127.0, 0, 1.9 }, Hold = 0, Drop = 0.10 }, -- arm 27.0 deg up, -0.0 aside
+		{ t = 2.35, R = { 0, 0, 0 }, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LS = { 117.0, 0, -0.0 }, Hold = 0, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
+	},
+	Healed = { -- t, everything added to the stance; Drop in studs
+		{ t = 1.10, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, LS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LE = { 0, 0, 0 }, Drop = 0 },
+		{ t = 1.20, W = { -5, 0, 0 }, N = { -8, 0, 0 }, RS = { 8, 0, -4 }, LS = { 8, 0, 4 }, RE = { 14, 0, 0 }, LE = { 14, 0, 0 }, Drop = 0.10 }, -- the strands land
+		{ t = 1.42, W = { 8, 0, 0 }, N = { 12, 0, 0 }, RS = { -14, 0, 12 }, LS = { -14, 0, -12 }, RE = { 8, 0, 0 }, LE = { 8, 0, 0 }, Drop = 0 }, -- a breath, chest open
+		{ t = 1.75, W = { 4, 0, 0 }, N = { 3, 0, 0 }, RS = { -8, 0, 8 }, LS = { -8, 0, -8 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 }, Drop = 0.05 }, -- held while the stitches run
+		{ t = 2.08, W = { -4, 0, 0 }, N = { -5, 0, 0 }, RS = { 2, 0, 3 }, LS = { 2, 0, -3 }, RE = { 8, 0, 0 }, LE = { 8, 0, 0 }, Drop = 0.11 }, -- breath let go
+		{ t = 2.32, W = { 5, 0, 0 }, N = { 6, 0, 0 }, RS = { -9, 0, 7 }, LS = { -9, 0, -7 }, RE = { 0, 0, 0 }, LE = { 0, 0, 0 }, Drop = 0 }, -- the last wound shuts: up to full height
+		{ t = 2.75, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, LS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LE = { 0, 0, 0 }, Drop = 0 },
+	},
+}
+
+local Body = {
+	Release = 0.9,
+	Hold = 0.86, -- a longer cast waits here
+	Over = 2.35, -- the caster is back at rest
+	HealedFrom = 1.1,
+	HealedOver = 2.75,
+}
+
+local CAST = { "R", "W", "N", "LS" } -- replace what the body did
+local ADDED = { "RS", "RE" } -- on top of it
+local HEALED = { "W", "N", "RS", "LS", "RE", "LE" }
+local STILL = { 0, 0, 0 }
+local OTHER = { RS = "LS", RE = "LE", RW = "LW", LS = "RS", LE = "RE", LW = "RW" }
+
+local function between(list: { Key }, t: number): (Key, Key, number)
+	if t <= list[1].t then return list[1], list[1], 0 end
+	for index = 2, #list do
+		if t <= list[index].t then
+			local a, b = list[index - 1], list[index]
+			local q = (t - a.t) / (b.t - a.t)
+			return a, b, q * q * (3 - 2 * q)
+		end
+	end
+	return list[#list], list[#list], 0
+end
+
+local function blend(a: { number }, b: { number }, q: number): { number }
+	return { a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q }
+end
+
+-- The same movement with the arms swapped.
+local function mirrored(pose: Pose): Pose
+	local out: Pose = {}
+	for key, v in pose do
+		out[OTHER[key] or key] = { v[1], -v[2], -v[3] }
+	end
+	return out
+end
+
+-- right = the right arm casts (the left is broken).
+function Body.caster(t: number, right: boolean): (Pose, number, Pose, number)
+	local a, b, q = between(KEYS.Caster, t)
+	local cast: Pose = { LE = STILL, LW = STILL }
+	local added: Pose = {}
+	for _, key in CAST do
+		cast[key] = blend(a[key], b[key], q)
+	end
+	for _, key in ADDED do
+		added[key] = blend(a[key], b[key], q)
+	end
+	if right then cast, added = mirrored(cast), mirrored(added) end
+	return cast, a.Hold + (b.Hold - a.Hold) * q, added, a.Drop + (b.Drop - a.Drop) * q
+end
+
+function Body.healed(t: number): (Pose, number)
+	local a, b, q = between(KEYS.Healed, t)
+	local added: Pose = {}
+	for _, key in HEALED do
+		added[key] = blend(a[key], b[key], q)
+	end
+	return added, a.Drop + (b.Drop - a.Drop) * q
+end
+
+return Body
+]=] })
 table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 -- Purpose: every spell's rules and the look of its effect, as data (no logic). First spell: Mend (healing).
 -- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX).
@@ -768,6 +1491,131 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 -- Purpose: every spell's rules and the look of its effect, as data (no logic). First spell: Mend (healing).
 -- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX and SigilFX).
 -- Public: the table below. Server rules are read by MagicService, Fx tables by SpellFX, Input by MagicClient.
+]=] }, { [=[
+	wear: string?,
+}
+]=], [=[
+	wear: string?,
+	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
+	piece: string?, long: number?, healing: boolean?, flat: boolean?,
+}
+]=] }, { [=[
+
+local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }): Recipe
+	local spot = ANATOMY_SPOTS[group]
+]=], [=[
+
+-- Damage with real depth (WoundPieces, approved by the owner Dec 22): these take the place of the flat drawings below once
+-- their meshes are in the place. Until then the drawings show as before.
+-- worn: material -> cause -> what is built for tiers 1..3 { kind, studs long on a torso }; what is missing keeps its drawing
+local PIECE_WORN = {
+	cloth = { cut = { { "Cloth", 0.6 }, { "Cloth", 1.05 }, { "Cloth", 1.3 } }, pierce = { { "Cloth", 0.32 }, { "Cloth", 0.42 }, { "Cloth", 0.55 } } },
+	leather = { cut = { { "Leather", 0.6 }, { "Leather", 1.05 }, { "Leather", 1.3 } }, pierce = { { "Leather", 0.32 }, { "Leather", 0.42 }, { "Leather", 0.55 } } },
+	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
+}
+-- how damage lies on each region: share of its torso length, degrees
+local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.95, -14 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
+-- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
+local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.45 }, Open = { "Line", 0.8 } }
+-- skin drawings a ring of light draws together as they heal
+local PIECE_RING = { Bruise = true, BlackEye = true, Egg = true, Ribs = true, Flank = true, Swollen = true, Closed = true }
+
+local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }, cause: string, tier: number): Recipe
+	local spot = ANATOMY_SPOTS[group]
+]=] }, { [=[
+	for material, list in worn do
+		for index, w in list do
+]=], [=[
+	for material, list in worn do
+		local built = PIECE_WORN[material] and PIECE_WORN[material][cause] and PIECE_WORN[material][cause][tier]
+		if built then
+			local lie = PIECE_FIT[group]
+			mark(marks, { face = face, at = { x, y }, size = { 1 }, turn = lie[2], shade = "Skin", piece = built[1], long = built[2] * lie[1], t = T_WORN, part = part,
+				wear = material, square = true })
+		end
+		for index, w in list do
+]=] }, { [=[
+				draw = w[1], variant = w[2], single = true, tint = if blood then nil else "worn", layer = index - 1, t = if blood then T_BLOOD else T_WORN,
+				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0 })
+		end
+]=], [=[
+				draw = w[1], variant = w[2], single = true, tint = if blood then nil else "worn", layer = index - 1, t = if blood then T_BLOOD else T_WORN,
+				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0, flat = blood or built ~= nil })
+		end
+]=] }, { [=[
+		local at = { x + k[4] / studs, y + k[5] / studs }
+		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true })
+		if k[7] then
+]=], [=[
+		local at = { x + k[4] / studs, y + k[5] / studs }
+		local built = PIECE_SKIN[k[1]]
+		if built then
+			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
+				on = "bare", square = true })
+		elseif PIECE_RING[k[1]] then
+			mark(marks, { face = face, at = at, size = { 1 }, shade = "Skin", piece = "Ring", long = math.min(k[3], studs) * 0.8, t = T_WOUND, part = part, on = "bare", square = true,
+				min = 1, healing = true })
+		end
+		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil })
+		if k[7] then
+]=] }, { [=[
+					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
+					on = "bare", square = true, min = 1 }) -- fabric does not drip: runs show on bare skin only
+			end
+		end
+	end
+	return { Time = 1.6, Marks = marks }
+end
+]=], [=[
+					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
+					on = "bare", square = true, min = 1, flat = true }) -- fabric does not drip: runs show on bare skin only
+			end
+		end
+	end
+	return { Time = 2.4, Marks = marks } -- the thread needs 1.7 s after it lands (CloseAt)
+end
+]=] }, { [=[
+			for tier, skin in tiers do
+				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier])
+			end
+]=], [=[
+			for tier, skin in tiers do
+				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier], cause, tier)
+			end
+]=] }, { [=[
+	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
+]=], [=[
+	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
+	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
+	Pieces = {
+		Folder = "WoundPieces", -- in ReplicatedStorage: one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
+		-- Edge = the raised border, Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		Kinds = {
+			Cloth = { Edge = "TornClothEdge", Lip = 0.06, Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Lip = 0.05, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			Plate = { Edge = "SplitPlateEdge", Lip = 0.07, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
+			PlateHole = { Edge = "PuncturedPlate", Lip = 0.08, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
+			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
+			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
+			Ring = { Ring = true },
+		} :: { [string]: any },
+		Time = { -- seconds after the thread lands
+			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 1.25 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
+		},
+		Settle = "Verdigris", HotWhite = 0.6,
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22,
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.024, StitchWide = 0.065, StitchLean = 10, -- Gap, Thick and Wide in studs: short damage gets fewer
+		SinkDeep = 0.03, -- studs
+		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
+		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.9, Needle = 0.05, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
+		Lift = 0.004, -- studs off the surface
+		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
+		Spare = 24, -- unused copies kept of each piece
+	},
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 ]=] }, { [=[
 	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
@@ -798,13 +1646,9 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
 			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
 			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
-			-- The arm that holds it, WeaponAnims angles; the left, since the right may hold a weapon, unless the left is broken. Seconds: Stay counts from
-			-- the release, Drop from a broken cast.
-			Arm = {
-				Left = { LS = { 118, 28, 0 }, LE = { 5, 0, 0 }, LW = { 0, 0, 0 } },
-				Right = { RS = { 118, -28, 0 }, RE = { 5, 0, 0 }, RW = { 0, 0, 0 } },
-				Kick = 7, KickTime = 0.3, Raise = 0.14, Stay = 0.75, Lower = 0.35, Drop = 0.2,
-			},
+			-- The body behind it moves by MendBody: the left arm holds the seal, since the right may hold a weapon, unless the left is broken.
+			-- Seconds: Raise for a cast seen late, Drop from a broken cast. StillBelow = studs per second at which only the arm still takes the pose.
+			Arm = { Raise = 0.14, Drop = 0.2, StillBelow = 8 },
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
@@ -880,6 +1724,8 @@ local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 ]=], [=[
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
+local MendBody = require(ReplicatedStorage:WaitForChild("MendBody"))
+local WoundPieces = require(ReplicatedStorage:WaitForChild("WoundPieces"))
 local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 ]=] }, { [=[
@@ -891,6 +1737,14 @@ local sigils: { [Model]: SigilFX.Sigil } = {} -- the sigil each caster is holdin
 local landing: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a sigil's strands reach a body (os.clock)
 local landed: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any -- and which layout sent them
 local hidden: { [BasePart]: number } = {} -- limb parts hidden by a regrow, with the transparency to give back
+]=] }, { [=[
+
+local function giveMark(part: Part)
+	if part.Name == "FxCard" then
+]=], [=[
+
+local function giveMark(part: BasePart)
+	if part.Name == "FxCard" then
 ]=] }, { [=[
 	if effect then finishEffect(effect) end
 end
@@ -913,6 +1767,39 @@ end
 -- The shoulder and the fingertips.
 local function armEnds(upper: BasePart, hand: BasePart): (Vector3, Vector3)
 	return upper.CFrame * Vector3.new(0, upper.Size.Y / 2, 0), hand.CFrame * Vector3.new(0, -hand.Size.Y / 2, 0)
+end
+
+-- How far a body is standing still and free to take a pose: 1 at rest, 0 at a run, in the saddle or in the middle of a swing.
+local function stillness(character: Model): number
+	local root = rootOf(character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Sit or humanoid.SeatPart or character:GetAttribute("Traverse") then return 0 end
+	local state = character:GetAttribute("CombatState")
+	if state == "windup" or state == "recovery" or state == "downed" then return 0 end
+	local v = root.AssemblyLinearVelocity
+	return 1 - math.clamp(Vector2.new(v.X, v.Z).Magnitude / (CFG :: any).Sigil.Arm.StillBelow, 0, 1)
+end
+
+-- The healed player feels the thread land: a flinch, a breath while the wounds are sewn, then full height (MendBody).
+local function moveHealed(target: Model, released: number)
+	local effect: Effect
+	effect = {
+		update = function(now: number): boolean
+			local t = MendBody.Release + now - released
+			if t >= MendBody.HealedOver or not target.Parent then return false end
+			local added, drop = MendBody.healed(t)
+			local still = stillness(target)
+			for _, angles in added do
+				for axis = 1, 3 do angles[axis] *= still end
+			end
+			Layers.move(target, effect, added, drop * still)
+			return true
+		end,
+		cleanup = function()
+			Layers.move(target, effect, nil)
+		end,
+	}
+	run(effect)
 end
 
 local function openSigil(caster: Model, seconds: number, layout: string): SigilFX.Sigil?
@@ -953,26 +1840,30 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 	local layer = Layers.get(caster)
 	local t0 = os.clock()
 	local from = layer.castW or 0 -- a second cast right after the first: the arm is still up
-	local pose = if side then table.clone(arm[side]) else nil
-	local shoulderKey = if side == "Left" then "LS" else "RS"
+	local rightArm = side == "Right"
 	local effect: Effect
-	-- The arm comes up as the hoops close, jolts on the release and goes down once the seal is gone. CombatClient applies it.
+	-- The whole body stands behind the cast (MendBody): the arm comes up as the hoops close, the body gives on the release and settles once
+	-- the seal is gone. The arm is held whatever the legs do; hips, chest and head only take the pose while the body stands. CombatClient applies it.
 	local function moveArm(now: number)
 		layer = Layers.get(caster) -- ConditionClient may have cleared it
-		if not pose or (layer.castBy ~= nil and layer.castBy ~= effect) then return end
+		if not side or (layer.castBy ~= nil and layer.castBy ~= effect) then return end
 		layer.castBy = effect
-		layer.cast = pose
-		local up = math.max(from, 1 - (1 - math.clamp((now - t0) / arm.Raise, 0, 1)) ^ 3)
 		local released, broken = sigil.ended()
-		if released then
-			local since = now - released
-			local rest = arm[side :: string][shoulderKey]
-			pose[shoulderKey] = { rest[1] + arm.Kick * (1 - math.clamp(since / arm.KickTime, 0, 1)), rest[2], rest[3] }
-			up *= 1 - math.clamp((since - arm.Stay) / arm.Lower, 0, 1)
-		elseif broken then
-			up *= 1 - math.clamp((now - broken) / arm.Drop, 0, 1)
+		local t = if released then MendBody.Release + now - released else math.min((now - t0) * MendBody.Release / math.max(seconds, 0.1), MendBody.Hold)
+		local pose, weight, added, drop = MendBody.caster(t, rightArm)
+		-- a cast seen only from its release still raises the arm instead of snapping it up; a second cast finds it already up
+		if seconds <= 0 then weight *= math.max(from, 1 - (1 - math.clamp((now - t0) / arm.Raise, 0, 1)) ^ 3) end
+		if not released then weight = math.max(weight, from) end
+		local share = 1
+		if broken and not released then share = 1 - math.clamp((now - broken) / arm.Drop, 0, 1) end
+		local still = stillness(caster) * share
+		for _, angles in added do
+			for axis = 1, 3 do angles[axis] *= still end
 		end
-		layer.castW = up
+		layer.cast = pose
+		layer.castW = weight * share
+		layer.castK = { R = still, W = still, N = still }
+		Layers.move(caster, effect, added, drop * still)
 	end
 	effect = {
 		update = function(now: number): boolean
@@ -981,8 +1872,9 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 		end,
 		cleanup = function()
 			if layer.castBy == effect then
-				layer.castBy, layer.cast, layer.castW = nil, nil, 0
+				layer.castBy, layer.cast, layer.castW, layer.castK = nil, nil, 0, nil
 			end
+			Layers.move(caster, effect, nil)
 			if charges[caster] == effect then
 				charges[caster] = nil
 				sigils[caster] = nil
@@ -1026,10 +1918,144 @@ local function releaseSigil(caster: Model, target: Model, layout: string, mask: 
 	sigil.release(now, ends)
 	landing[target] = now + SigilFX.landTime()
 	landed[target] = layout
+	if target ~= caster then moveHealed(target, now) end
 	-- it now plays out by itself; a new cast may start its own
 	charges[caster] = nil
 	sigils[caster] = nil
 end
+]=] }, { [=[
+
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld? }
+
+]=], [=[
+
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound? }
+
+]=] }, { [=[
+	if weld then weld:Destroy() end
+end
+]=], [=[
+	if weld then weld:Destroy() end
+end
+
+local function dropMark(live: LiveMark)
+	if live.wound then
+		live.wound.cleanup()
+		return
+	end
+	detach(live.part)
+	giveMark(live.part)
+end
+]=] }, { [=[
+
+-- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
+]=], [=[
+
+-- Where a mark of the anatomical recipes lies on its body part, `lift` studs off the surface: flat on a face, carried round the curve of a round head.
+local function seat(live: LiveMark, lift: number): (Vector3, Vector3, Vector3, Vector3)
+	local def, host = live.def, live.host
+	local across, up, out = live.axes[2], live.axes[3], live.axes[1]
+	local size = (live.measure or host).Size
+	local faceW, faceH = math.abs(across:Dot(size)), math.abs(up:Dot(size))
+	local x, y = (def.at[1] + live.dx) * faceW, (def.at[2] + live.dy) * faceH
+	local round = MEND.Round[host.Name]
+	if round and not live.cover and math.abs(out.Y) < 0.5 then
+		-- a round head: the mark is laid flat against the curve there, not held on a plane in front of the face
+		local radius = math.abs(out:Dot(size)) / 2 * round
+		local angle = math.asin(math.clamp(x / radius, -MEND.RoundLimit, MEND.RoundLimit))
+		local outAt = out * math.cos(angle) + across * math.sin(angle)
+		across = across * math.cos(angle) - out * math.sin(angle)
+		return outAt * (radius + lift) + up * y, across, up, outAt
+	end
+	return out * ((live.cover or math.abs(out:Dot(size)) / 2) + lift) + across * x + up * y, across, up, out
+end
+
+-- Damage with real depth: seated once, then it moves by itself (WoundPieces).
+local function drawWound(live: LiveMark, u: number, time: number)
+	local since = (u - MEND.CloseAt) * time;
+	(live.wound :: WoundPieces.Wound).draw(if since >= 0 then since else nil)
+end
+
+-- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
+]=] }, { [=[
+	end
+	local across, up, out = live.axes[2], live.axes[3], live.axes[1]
+	local size = (live.measure or host).Size
+	local faceW, faceH = math.abs(across:Dot(size)), math.abs(up:Dot(size))
+	local depth = live.cover or math.abs(out:Dot(size)) / 2
+	local w = def.size[1] * faceW
+	local fade = MEND.Drawn.Fade
+]=], [=[
+	end
+	local w = def.size[1] * math.abs(live.axes[2]:Dot((live.measure or host).Size))
+	local fade = MEND.Drawn.Fade
+]=] }, { [=[
+	end
+	local lift = depth + MEND.Drawn.Lift * (1 + (def.layer or 0))
+	local spot = out * lift + across * ((def.at[1] + live.dx) * faceW) + up * ((def.at[2] + live.dy) * faceH)
+	if live.cardW ~= w then
+]=], [=[
+	end
+	if live.cardW ~= w then
+]=] }, { [=[
+	end
+	local round = MEND.Round[host.Name]
+	if round and not live.cover and math.abs(out.Y) < 0.5 then
+		-- a round head: the card is carried round the curve and laid flat against it there, not held on a plane in front of the face
+		local radius = math.abs(out:Dot(size)) / 2 * round
+		local angle = math.asin(math.clamp((def.at[1] + live.dx) * faceW / radius, -MEND.RoundLimit, MEND.RoundLimit))
+		local outAt = out * math.cos(angle) + across * math.sin(angle)
+		across = across * math.cos(angle) - out * math.sin(angle)
+		out = outAt
+		spot = out * (radius + MEND.Drawn.Lift * (1 + (def.layer or 0))) + up * ((def.at[2] + live.dy) * faceH)
+	end
+	if def.hang then
+]=], [=[
+	end
+	local spot, across, up, out = seat(live, MEND.Drawn.Lift * (1 + (def.layer or 0)))
+	if def.hang then
+]=] }, { [=[
+-- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
+local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
+	local names = LimbData.Parts[regionId]
+]=], [=[
+-- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
+-- healing: the piece will be sewn shut now, so it takes its thread with it (WoundPieces).
+local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3, healing: boolean): LiveMark?
+	-- the flat drawings that pieces with real depth replace, and the pieces themselves while their meshes are not in the place
+	local built = WoundPieces.ready()
+	if (def.flat and built) or (def.piece and not built) or (def.healing and not healing) then return nil end
+	local names = LimbData.Parts[regionId]
+]=] }, { [=[
+	if def.blocks and ready then return nil end
+	if def.draw then
+]=], [=[
+	if def.blocks and ready then return nil end
+	if def.piece then
+		local live: LiveMark = { part = nil :: any, host = host, axes = axes, def = def, alpha = 0, shade = host.Color, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
+		local turn = (def.turn or 0) + live.dturn
+		local curve
+		if cover and piece and piece:IsA("MeshPart") then
+			-- a curved piece falls away to the sides (the same circle coverAt reads): the damage follows it down
+			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+			local wide, deep = math.max(reach(rel, piece.Size, axes[2]), 1e-3), reach(rel, piece.Size, axes[1])
+			local x0 = (def.at[1] + live.dx) * math.abs(axes[2]:Dot((measure or host).Size)) - rel.Position:Dot(axes[2])
+			local function top(x: number): number
+				return deep * math.sqrt(1 - math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost) ^ 2)
+			end
+			curve = function(x: number): number
+				return top(x0) - top(x0 + x)
+			end
+		end
+		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(), tint = cloth or (if piece then piece.Color else host.Color), skin = host.Color,
+			quality = level(), turn = turn, healing = healing, curve = curve })
+		local spot, right, top, out = seat(live, MEND.Pieces.Lift)
+		wound.place(CFrame.fromMatrix(spot, right, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
+		wound.draw(nil)
+		live.wound = wound
+		return live
+	end
+	if def.draw then
 ]=] }, { [=[
 	local shown = false
 
@@ -1057,28 +2083,114 @@ end
 		end
 	end
 
+	-- The thread of a wound a spell closes glows in the spell's light.
+	local lightened = false
+	local function lightThread(now: number)
+		local land = landing[character]
+		if lightened or not land or now > land + recipe.Time then return end
+		local shine, cool = SigilFX.threadColours(landed[character])
+		if not shine or not cool then return end
+		lightened = true
+		for _, mark in live do
+			if mark.wound then mark.wound.light(shine, cool) end
+		end
+	end
+
+]=] }, { [=[
+			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
+				local mark = makeMark(character, regionId, def, armour, vary)
+				if mark then
+					marksAlive += 1
+					attach(mark)
+					table.insert(live, mark)
+]=], [=[
+			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
+				local mark = makeMark(character, regionId, def, armour, vary, true)
+				if mark then
+					marksAlive += 1
+					if not mark.wound then attach(mark) end
+					table.insert(live, mark)
 ]=] }, { [=[
 			if not character.Parent then return false end
 			local u = (now - t0) / recipe.Time
 			if u < 0 then return true end
 			if u >= 1 then return false end
+			if not shown then show() end
+			for _, mark in live do
+				drawMark(mark, u)
+			end
+			return true
 ]=], [=[
 			if not character.Parent then return false end
 			awaitStrands(now)
 			local u = math.max((now - t0) / recipe.Time, held)
 			if now < t0 and held == 0 then return true end
 			if u >= 1 then return false end
-]=] }, { [=[
-				drawMark(mark, u)
-			end
-			return true
-		end,
-]=], [=[
-				drawMark(mark, u)
+			if not shown then show() end
+			lightThread(now)
+			for _, mark in live do
+				if mark.wound then drawWound(mark, u, recipe.Time) else drawMark(mark, u) end
 			end
 			tintMarks(now)
 			return true
-		end,
+]=] }, { [=[
+			for _, mark in live do
+				detach(mark.part)
+				giveMark(mark.part)
+			end
+]=], [=[
+			for _, mark in live do
+				dropMark(mark)
+			end
+]=] }, { [=[
+	local at = MEND.HoldAt
+	local parts: { Part } = {}
+	local armour = armourOf(character)
+]=], [=[
+	local at = MEND.HoldAt
+	local marks: { LiveMark } = {}
+	local armour = armourOf(character)
+]=] }, { [=[
+		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
+			local mark = makeMark(character, regionId, def, armour, vary)
+			if mark then
+				drawMark(mark, at)
+				attach(mark)
+				heldAlive += 1
+				table.insert(parts, mark.part)
+			end
+]=], [=[
+		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
+			local mark = makeMark(character, regionId, def, armour, vary, false)
+			if mark then
+				if not mark.wound then
+					drawMark(mark, at)
+					attach(mark)
+				end
+				heldAlive += 1
+				table.insert(marks, mark)
+			end
+]=] }, { [=[
+	end
+	if #parts == 0 then return nil end
+	local gone = false
+]=], [=[
+	end
+	if #marks == 0 then return nil end
+	local gone = false
+]=] }, { [=[
+		gone = true
+		heldAlive -= #parts
+		for _, part in parts do
+			detach(part)
+			giveMark(part)
+		end
+]=], [=[
+		gone = true
+		heldAlive -= #marks
+		for _, mark in marks do
+			dropMark(mark)
+		end
 ]=] }, { [=[
 	if not spell or type(look) ~= "table" then return end
 	if phase == "Start" then
@@ -1132,7 +2244,7 @@ function Fx.stats(): { active: number, pooled: number }
 	return { active = #active, pooled = pooled }
 ]=], [=[
 function Fx.stats(): { active: number, pooled: number }
-	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size() + SigilFX.pooled()
+	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size() + SigilFX.pooled() + WoundPieces.pooled()
 	return { active = #active, pooled = pooled }
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
@@ -1148,12 +2260,23 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.CharacterLayers', hunks = { { 
 -- Angles use the WeaponAnims convention (degrees, parent space).
 ]=], [=[
 --   drop      studs the whole body sinks (buckling knees)
---   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight
+--   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight,
+--             s.castK[key] = share of that weight for one joint (default 1)
+--   moves     whole-body movements other effects add, each under its own owner: L.move(char, owner, add, drop); nil add ends it.
+--             Kept apart from add and drop, which ConditionClient rebuilds every frame
 -- Angles use the WeaponAnims convention (degrees, parent space).
 ]=] }, { [=[
 
 local function clampA(v)
 ]=], [=[
+
+-- A movement laid on top of everything else, by one owner (any table or string). add = { [key] = {x, y, z} } or nil to end it.
+function L.move(char, owner, add, drop)
+	local s = L.get(char)
+	s.moves = s.moves or {}
+	s.moves[owner] = add and { add = add, drop = drop or 0 } or nil
+	if next(s.moves) == nil then s.moves = nil end
+end
 
 -- True while a spell holds the character's arm up: two-handed weapons then let the left hand go.
 function L.casting(char)
@@ -1165,14 +2288,28 @@ local function clampA(v)
 ]=] }, { [=[
 	end
 	if key == "R" and s.drop ~= 0 then
+		cf = ANIM.offset(joint, Vector3.new(0, -s.drop, 0)) * cf
+	end
 ]=], [=[
 	end
 	-- [ElysiumMendSigil] the arm that casts, held out through its sigil
 	local held = s.cast and s.cast[key]
 	if held and s.castW and s.castW > 0.001 then
-		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1))
+		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1) * (s.castK and s.castK[key] or 1))
 	end
-	if key == "R" and s.drop ~= 0 then
+	local drop = s.drop
+	if s.moves then
+		for _, move in pairs(s.moves) do
+			local more = move.add[key]
+			if more and (more[1] ~= 0 or more[2] ~= 0 or more[3] ~= 0) then
+				cf = ANIM.toJoint(joint, clampA(more)) * cf
+			end
+			drop += move.drop
+		end
+	end
+	if key == "R" and drop ~= 0 then
+		cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf
+	end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
 		local p = r.play
