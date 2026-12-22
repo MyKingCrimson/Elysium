@@ -20,6 +20,7 @@ local Conditions = require(Lore:WaitForChild("LoreConditions")) :: any
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local RaceBodies = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
 local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
+local ItemModels = require(ReplicatedStorage:WaitForChild("ItemModels")) :: any
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
@@ -225,6 +226,22 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	return ok and rig ~= nil, rig
 end
 
+-- Hangs a named person's own pieces (NpcOutfits.gear) on their body, over what they wear.
+local function hangGear(rig: Model, id: string)
+	for _, piece in ipairs(reg.gear[id] or {}) do
+		local part = rig:FindFirstChild(piece.part)
+		local ok, model = pcall(function()
+			return part and ItemModels.available(piece.model) and ItemModels.wear(piece.model, part) or nil
+		end)
+		if ok and model then
+			model.Name = "NpcGear"
+			model.Parent = rig
+		elseif not ok then
+			warn("NpcService: gear " .. piece.model .. " failed on " .. id .. ": " .. tostring(model))
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
 	local clean = RaceBodies.cleanLook(race, look or {}, true)
@@ -266,6 +283,7 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	if not okDress then
 		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
 	end
+	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig
 end
@@ -508,6 +526,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 			local look = RaceBodies.cleanLook(def.race or "Human", def.look or {}, true)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			hangGear(m, id)
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
 			CollectionService:AddTag(m, "LoreFoe")

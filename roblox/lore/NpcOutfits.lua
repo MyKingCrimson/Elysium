@@ -2,7 +2,8 @@
 -- Purpose: what every kind of NPC wears, as equipment tables of real EquipmentData item ids (slot -> item id).
 -- Dependencies: none (pure data). NpcService dresses rigs with ArmorVisuals.apply, exactly like players, so the
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
--- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string } }.
+-- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
+--   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part } } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -76,4 +77,14 @@ local notes: { [string]: string } = {
 	lord_varrow = "Warden set: a lord handy with a sword, buried in his best, unburned (IX Hearthholm).",
 }
 
-return { outfits = outfits, notes = notes }
+-- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
+-- part (roblox/models/items/npc_gear.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+local gear: { [string]: { { model: string, part: string } } } = {
+	joe = { { model = "NpcJoe", part = "LowerTorso" } }, -- apron, tankard
+	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" } }, -- shawl, prayer tablets
+	smith = { { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, -- apron, tongs, arm guard
+	lady = { { model = "NpcIsolde", part = "UpperTorso" } }, -- fan collar, keys
+	lady_isolde = { { model = "NpcIsolde", part = "UpperTorso" } }, -- the same person as a foe
+}
+
+return { outfits = outfits, notes = notes, gear = gear }
