@@ -17,8 +17,8 @@ local Options = {}
 Options.TABS = { "Body", "Face", "Hair" }
 Options.OWN = "Your own" -- the avatar's own Roblox hair
 
--- which picture shows a part best: the head, or the whole figure from the front or from behind
-Options.VIEWS = { Head = "part", Neck = "part", Waist = "back", LowerArms = "figure", LeftLowerArm = "figure" } :: { [string]: string }
+-- which picture shows a part best: the head, the whole figure from behind, or the left forearm
+Options.VIEWS = { Head = "part", Neck = "part", Waist = "back", LowerArms = "arm", LeftLowerArm = "arm" } :: { [string]: string }
 
 Options.CFG = {
 	HairColumns = 3,

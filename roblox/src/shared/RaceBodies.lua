@@ -465,7 +465,6 @@ end
 
 -- does the body wear Roblox hair (the avatar's hair accessories)?
 local function wearsHair(char: Model): boolean
-	if HAIRVIS.isWorn(char) then return true end -- [ElysiumHair]
 	for _, acc in ipairs(char:GetChildren()) do
 		if acc:IsA("Accessory") then
 			local ok, t = pcall(function() return (acc :: any).AccessoryType end)
@@ -541,7 +540,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	else
 		fallbackFace(char, head, r, l)
 	end
-	HAIRVIS.clear(char) -- [ElysiumHair] before raceParts, which asks whether hair is worn
+	HAIRVIS.clear(char) -- [ElysiumHair]
 	if l.hair then
 		HAIRVIS.dropAvatarHair(char)
 		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)

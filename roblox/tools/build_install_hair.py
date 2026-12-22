@@ -134,10 +134,8 @@ PATCHES = [
      "\tout.hairDye = index(raw.hairDye, #HAIR.Dyes, HAIR.MATCH_BROWS)\n"),
     (RACE, "\tif hair and #hair > 0 then\n", "replace",
      "\tif hair and #hair > 0 and not l.hair then -- [ElysiumHair] a modelled style replaces the avatar's hair\n"),
-    (RACE, "local function wearsHair(char: Model): boolean\n", "after",
-     "\tif HAIRVIS.isWorn(char) then return true end -- [ElysiumHair]\n"),
     (RACE, "\traceParts(char, r, l, skin)\nend\n", "replace",
-     "\tHAIRVIS.clear(char) -- [ElysiumHair] before raceParts, which asks whether hair is worn\n"
+     "\tHAIRVIS.clear(char) -- [ElysiumHair]\n"
      "\tif l.hair then\n"
      "\t\tHAIRVIS.dropAvatarHair(char)\n"
      "\t\tHAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)\n"

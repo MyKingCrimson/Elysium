@@ -731,8 +731,8 @@ local Options = {}
 Options.TABS = { "Body", "Face", "Hair" }
 Options.OWN = "Your own" -- the avatar's own Roblox hair
 
--- which picture shows a part best: the head, or the whole figure from the front or from behind
-Options.VIEWS = { Head = "part", Neck = "part", Waist = "back", LowerArms = "figure", LeftLowerArm = "figure" } :: { [string]: string }
+-- which picture shows a part best: the head, the whole figure from behind, or the left forearm
+Options.VIEWS = { Head = "part", Neck = "part", Waist = "back", LowerArms = "arm", LeftLowerArm = "arm" } :: { [string]: string }
 
 Options.CFG = {
 	HairColumns = 3,
@@ -1201,6 +1201,7 @@ Creator.CFG = {
 		people = { yaw = 14, span = 2.4, up = 0.1 },
 		figure = { yaw = 24, whole = true },
 		back = { yaw = 205, whole = true },
+		arm = { yaw = 48, limb = "LeftLowerArm", span = 2.9 }, -- in lengths of that limb
 	} :: { [string]: any },
 	TileFov = 14,
 	TileLimbs = { "LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
@@ -1275,7 +1276,10 @@ function Tiles._draw(self: any, vp: ViewportFrame, raceId: string, look: any, vi
 	end
 	local head = rig:FindFirstChild("Head") :: BasePart
 	local target, span
-	if spec.whole then
+	local limbPart = spec.limb and rig:FindFirstChild(spec.limb) :: BasePart?
+	if limbPart then
+		target, span = limbPart.Position, spec.span * limbPart.Size.Y
+	elseif spec.whole or spec.limb then
 		local box, size = rig:GetBoundingBox()
 		target, span = box.Position, size.Y * 1.06
 	else

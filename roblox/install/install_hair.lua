@@ -486,15 +486,10 @@ local HAIRVIS = require(ReplicatedStorage:WaitForChild("HairVisuals")) :: any --
 	if hair and #hair > 0 and not l.hair then -- [ElysiumHair] a modelled style replaces the avatar's hair
 ]=] },
 	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
-local function wearsHair(char: Model): boolean
-]=], mode = "after", text = [=[
-	if HAIRVIS.isWorn(char) then return true end -- [ElysiumHair]
-]=] },
-	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
 	raceParts(char, r, l, skin)
 end
 ]=], mode = "replace", text = [=[
-	HAIRVIS.clear(char) -- [ElysiumHair] before raceParts, which asks whether hair is worn
+	HAIRVIS.clear(char) -- [ElysiumHair]
 	if l.hair then
 		HAIRVIS.dropAvatarHair(char)
 		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)
