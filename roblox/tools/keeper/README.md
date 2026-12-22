@@ -6,4 +6,4 @@
 - `node film.cjs OUT.mp4|OUT.jpg scene.json GEO.json '{...}'` films it (needs THREE_DIR, and MODEL_DIR = the folder with the model's FBX files and maps).
 - `node geo.cjs MODEL_DIR GEO.json RIG.json` reads the real model: GEO.json for `film.cjs` and `clip.py`, RIG.json (pieces and skin bones) for `run.py` and `rig.py`.
 
-Pieces that only this motion needs (each may be missing): the skin bones `Swell7`..`Swell2` + `Right` / `Left` / `Under` in Crown, Neck and Trunk (the swallow; the same bones on both sides of a seam), and `LidUpper` / `LidLower` (parent Head, pivot at the middle of the eye, half open at rest; +X turn opens the upper one).
+Pieces that only this motion needs (each may be missing): the skin bones `Swell7`..`Swell2` + `Right` / `Left` / `Under` in Crown, Neck and Trunk (the swallow; the same bones on both sides of a seam), and `LidUpper` / `LidLower` (parent Head, pivot at the middle of the eye, mostly open at rest; +X turn opens the upper one).

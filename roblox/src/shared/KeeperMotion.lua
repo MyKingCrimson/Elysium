@@ -28,10 +28,10 @@ local CFG = {
 	Meal = 12, -- seconds from one swallow to the next; between them one small thing moves
 	SwallowAt = 4, -- it starts this far into the round
 	SwallowStep = 0.5, -- seconds from one row of plates to the next, head to tail
-	SwallowLift = 0.32, -- studs a row of plates is pushed out as the mouthful passes; it hardly turns, so it is not taken for a warning
+	SwallowLift = 0.22, -- studs a row of plates is pushed out as the mouthful passes; it hardly turns, so it is not taken for a warning
 	SwallowTurn = 1.5, -- degrees it turns
-	SwallowSwell = 0.55, -- studs the bare skin at the throat swells...
-	SwallowSide = 0.26, -- ...and at the flanks, under the plates: always less than they lift
+	SwallowSwell = 0.4, -- studs the bare skin at the throat swells...
+	SwallowSide = 0.18, -- ...and at the flanks, under the plates: always less than they lift
 	Flinch = 0.45, -- seconds a blow shakes it: plates clap shut, it ducks; the sleeper does not feel it
 	Cut = 0.22, -- seconds from the pose of an attack that ends or is cut short into what comes next
 	EyeReach = 34, -- degrees the open eye can turn
@@ -506,9 +506,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	local wide = math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else 0, headUp)
 	local closing = between(go, 8.45, 8.75)
 	local blink = swell(stir, 3.3, 3.42, 3.5, 3.75) * quiet
-	local lid = (22 * wide - 40 * blink) * (1 - closing) - 40 * closing
+	local lid = (9 * wide - 47 * blink) * (1 - closing) - 47 * closing -- mostly open at rest; -47 is shut
 	turn(state, "LidUpper", lid, 0, 0)
-	turn(state, "LidLower", -0.45 * lid, 0, 0)
+	turn(state, "LidLower", -0.6 * lid, 0, 0)
 
 	-- the mouthful: the skin swells and sinks back, row after row, and less toward the tail
 	local swallow: number? = nil
