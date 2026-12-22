@@ -1,13 +1,14 @@
 --!strict
 -- BodyCloth: draws underarmour and cloth trousers straight onto a character's body (classic Shirt / Pants), no extra parts.
--- Dependencies: EquipmentData (slot ids, item looks). Called by ArmorVisuals.apply on the server and on preview clones.
+-- Dependencies: EquipmentData (slot ids, item looks), OutfitSheets (uploaded sheets of the drawn outfits; optional). Called by ArmorVisuals.apply on the server and on preview clones.
 -- Public API: BodyCloth.sheetFor(slotType, def) -> string?, BodyCloth.apply(char, equipment) -> { [slotType]: true }
 
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 
 local BodyCloth = {}
 
-type Look = { style: string?, color: Color3?, quilted: boolean?, sheet: string?, coat: boolean? }
+-- legs: an outfit brings its own legs (a Pants sheet); asPainted: its sheets carry their own colours, look.color is only the item picture's
+type Look = { style: string?, color: Color3?, quilted: boolean?, sheet: string?, coat: boolean?, legs: string?, asPainted: boolean?, set: string? }
 type ItemDef = { look: Look? }
 type Layer = { class: string, name: string, property: string }
 
@@ -109,14 +110,36 @@ BodyCloth.CFG = {
 }
 local CFG = BodyCloth.CFG
 
+-- The drawn outfits' sheet ids are written by the upload step into their own module, so this file never changes for them.
+local outfitModule = script.Parent:FindFirstChild("OutfitSheets")
+if outfitModule and outfitModule:IsA("ModuleScript") then
+	for name, id in pairs(require(outfitModule) :: any) do CFG.Sheets[name] = id end
+end
+
+local function uploaded(sheet: string?): boolean
+	return sheet ~= nil and (CFG.Sheets[sheet] or 0) ~= 0
+end
+
 -- The sheet an item is drawn with, or nil when it is not drawn clothing (or its sheet is not uploaded yet).
 function BodyCloth.sheetFor(slotType: string, def: ItemDef?): string?
 	local look = def and def.look
 	if not (look and CFG.Layers[slotType]) then return nil end
 	local styles = CFG.ByStyle[slotType]
 	local sheet = look.sheet or (look.quilted and CFG.Quilted[slotType]) or (styles and look.style and styles[look.style])
-	if sheet and (CFG.Sheets[sheet] or 0) ~= 0 then return sheet end
-	return nil
+	return if uploaded(sheet) then sheet else nil
+end
+
+-- An outfit's legs show wherever no other cloth trousers are worn: on their own, and under legwear that is strapped on
+-- (a sculpted set, mail or plate), so armour always lies over one whole outfit (owner's rule: underarmour is the base plate).
+local function outfitLegs(equipment: any, pants: ItemDef?): string?
+	local under = EQ.itemAt(equipment, "Underarmor") :: ItemDef?
+	local legs = under and under.look and under.look.legs
+	if not uploaded(legs) then return nil end
+	local look = pants and pants.look
+	if not look then return legs end
+	local overlay = CFG.Overlay.Pants
+	local strapped = not look.sheet and (look.set ~= nil or (look.style ~= nil and overlay[look.style] == true))
+	return if strapped then legs else nil
 end
 
 local function setLayer(char: Model, layer: Layer, sheet: string?, tint: Color3?)
@@ -139,12 +162,13 @@ function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 	for slotType, layer in pairs(CFG.Layers) do
 		local def = EQ.itemAt(equipment, slotType) :: ItemDef?
 		local sheet = BodyCloth.sheetFor(slotType, def)
-		local tint = def and def.look and def.look.color
+		local tint: Color3? = def and def.look and not def.look.asPainted and def.look.color or nil
 		local base = CFG.Base[slotType]
 		if not def and base and (CFG.Sheets[base.sheet] or 0) ~= 0 then
 			sheet, tint = base.sheet, base.color
 		end
-		setLayer(char, layer, sheet, tint)
+		local legs = if slotType == "Pants" then outfitLegs(equipment, def) else nil
+		setLayer(char, layer, legs or sheet, if legs then nil else tint)
 		local look = def and def.look
 		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
 		if def and sheet and not overlay then drawn[slotType] = true end

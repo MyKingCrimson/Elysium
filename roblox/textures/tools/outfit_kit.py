@@ -1663,6 +1663,7 @@ class Outfit(Design):
         m, inside = smooth(0, -1.5, sd), smooth(-0.6, -3.0, sd)[..., None]
         c.H += m * cloth.H
         c.C = c.C * (1 - inside) + cloth.C * inside
+        self.cover = np.maximum(self.cover, inside)
         return c
 
     def hanging(self):
@@ -1805,6 +1806,7 @@ class Outfit(Design):
         if not any(p.split(":")[0] in NO_SHOE for p in rest):
             self.shoe(c)
         run(LEG, rest, c, self)
+        self.cover = np.zeros(c.C.shape[:2] + (1,))
         long = max([float((p.split(":") + ["0"])[1] or 40) for p in tails if p.split(":")[0] in ("skirt", "pleats")] + [96.0 for p in tails if p.startswith("flameskirt")] or [0])
         c.part(1.0 if long < 60 else 0.2)                                          # under a long skirt the legs are one shape
         run(LEG, tails, c, self)
@@ -1814,9 +1816,9 @@ class Outfit(Design):
             return c
         whole = c.C.copy()
         c.part(0.55 if long < 60 else 0.35)
-        if self.hanging() is not None:                                             # at the waist the skirt is still one piece
-            down = smooth(2, 30, c.Y)[..., None]
-            c.C = whole * (1 - down) + c.C * down
+        c.C = whole * self.cover + c.C * (1 - self.cover)                          # one cloth over both legs: the shadow between them starts below its hem
+        u = np.where(c.X < 64, c.X / 32 - 1, np.where((c.X > 128) & (c.X < 192), 5 - c.X / 32, 0))  # and the cloth does not turn away at the middle,
+        c.C *= 1 + self.cover * (1.07 / (1.07 - 0.30 * np.clip(u, 0, 1) ** 2.4) - 1)[..., None]     # so undo the limb's rounding there (Cloth.light)
         return c
 
     def shoe(self, c):

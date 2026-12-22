@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: underarmour as a permanent part of the character: owned pieces wait in a wardrobe (never in the pack, never dropped or lost), the worn one wears out from damage taken and is repaired at a station.
 -- Dependencies: WardrobeConfig, ItemData, ReplicatedStorage.Craft.Recipes (repair costs; optional). EquipmentService calls it with the character table.
--- Public API: isUnder(id), claim(c, id, n) -> left, migrate(c), pack(c), unpack(c, raw), list(c), wear(c, damage) -> event?, atStation(player, part), swap(c, index) -> ok, msg, repairCost(c, which), repair(c, which) -> ok, msg
+-- Public API: isUnder(id), claim(c, id, n) -> left, migrate(c), pack(c), unpack(c, raw), list(c, wornOnly?), wear(c, damage) -> event?, atStation(player, part), swap(c, index) -> ok, msg, repairCost(c, which), repair(c, which) -> ok, msg
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -88,12 +88,13 @@ function Wardrobe.unpack(c: Char, raw: any)
 end
 
 -- What the client shows: the worn piece (index 0), then the wardrobe, each with what mending it costs.
-function Wardrobe.list(c: Char): { worn: any, owned: { any }, max: number }
+-- wornOnly leaves the wardrobe out: wear in a fight is sent often, and the owned pieces do not change by it.
+function Wardrobe.list(c: Char, wornOnly: boolean?): { worn: any, owned: { any }?, max: number, size: number }
 	local list = ensure(c)
 	local worn = c.equipment and c.equipment[CFG.Slot]
-	local owned = {}
-	for i, p in ipairs(list) do
-		owned[i] = { id = p.id, dur = p.dur, cost = Wardrobe.repairCost(c, i) }
+	local owned: { any }? = if wornOnly then nil else {}
+	for i, p in ipairs(if owned then list else {}) do
+		(owned :: { any })[i] = { id = p.id, dur = p.dur, cost = Wardrobe.repairCost(c, i) }
 	end
 	return {
 		worn = worn and { id = worn.id, dur = worn.dur or CFG.MaxDurability, cost = Wardrobe.repairCost(c, 0) } or nil,

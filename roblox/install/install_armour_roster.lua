@@ -1,4 +1,4 @@
--- Elysium: armour roster data (hunting and lore items, forged armour in four cuts, optional thigh guards, race parts under armour). Edit mode. Safe to run again.
+-- Elysium: armour roster data (hunting and lore items, forged armour in four cuts, Steelmaw's two-skill recipes, optional thigh guards, race parts under armour). Edit mode. Safe to run again.
 local SS = game:GetService("ServerStorage")
 local lines = {}
 local function note(text) table.insert(lines, text) end
@@ -25,7 +25,7 @@ local function hunk(name, index, old, new)
 	note(name .. " hunk " .. index .. ": applied")
 end
 
--- Hide and lore armour items, before the belts in EquipmentData.
+-- Hide and lore armour items, in EquipmentData. The outfits' block sits before the armour sets', and both before the belts.
 do
 	local m = find("EquipmentData")
 	local block = [==[	-- [ArmourSets] hide and lore armour (roblox/tools/make_armour_items.py). Stats are first proposals.
@@ -273,6 +273,41 @@ do
 		desc = "Ash-blue to the ankle, stitched with the moon's phases. The collar rises over the mouth at night.",
 		stats = { Armor = 2, Poise = 1, Ward = 2 },
 		look = { set = "Moonmarked", style = "leather", color = hex("#ffffff") },
+	},
+	SteelmawHelm = {
+		name = "Steelmaw Helm", kind = "armor", slot = "Helmet", set = "Steelmaw", rarity = "rare", stack = 1, weight = 2.2, hidesHair = true,
+		caption = "Helmet · plate",
+		desc = "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both.",
+		stats = { Armor = 6, Poise = 3, Resolve = 1 },
+		look = { set = "Steelmaw", style = "plate", color = hex("#ffffff"), helm = "SteelmawHelm" },
+	},
+	SteelmawChest = {
+		name = "Steelmaw Harness", kind = "armor", slot = "Chest", set = "Steelmaw", rarity = "rare", stack = 1, weight = 6.8,
+		caption = "Chestpiece · plate",
+		desc = "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both.",
+		stats = { Armor = 13, Poise = 5, Resolve = 1, Speed = -0.4 },
+		look = { set = "Steelmaw", style = "plate", color = hex("#ffffff") },
+	},
+	SteelmawGloves = {
+		name = "Steelmaw Gloves", kind = "armor", slot = "Gloves", set = "Steelmaw", rarity = "rare", stack = 1, weight = 1.5,
+		caption = "Gloves · plate",
+		desc = "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both.",
+		stats = { Armor = 3, Poise = 1, Resolve = 1 },
+		look = { set = "Steelmaw", style = "plate", color = hex("#ffffff") },
+	},
+	SteelmawGreaves = {
+		name = "Steelmaw Greaves", kind = "armor", slot = "Pants", set = "Steelmaw", rarity = "rare", stack = 1, weight = 2.7,
+		caption = "Pants · plate",
+		desc = "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both.",
+		stats = { Armor = 5, Poise = 2, Resolve = 1 },
+		look = { set = "Steelmaw", style = "plate", color = hex("#ffffff") },
+	},
+	SteelmawBoots = {
+		name = "Steelmaw Boots", kind = "armor", slot = "Boots", set = "Steelmaw", rarity = "rare", stack = 1, weight = 1.8,
+		caption = "Boots · plate",
+		desc = "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both.",
+		stats = { Armor = 3, Poise = 1, Resolve = 1 },
+		look = { set = "Steelmaw", style = "plate", color = hex("#ffffff") },
 	},
 	WallPaladinHelm = {
 		name = "Wall Paladin Helm", kind = "armor", slot = "Helmet", set = "WallPaladin", rarity = "legendary", stack = 1, weight = 3.9, hidesHair = true,
@@ -1117,20 +1152,14 @@ do
 ]==]
 	if not m then
 		note("EquipmentData: NOT FOUND")
-	elseif string.find(m.Source, "[ArmourSets]", 1, true) then
-		local a = string.find(m.Source, "\t-- [ArmourSets]", 1, true)
-		local b = string.find(m.Source, "\t-- Belts", 1, true)
-		if a and b and a < b then
-			m.Source = string.sub(m.Source, 1, a - 1) .. block .. string.sub(m.Source, b)
-			note("EquipmentData: armour sets replaced")
-		else
-			note("EquipmentData: NOT APPLIED (markers out of order)")
-		end
 	else
-		local b = string.find(m.Source, "\t-- Belts", 1, true)
-		if b then
-			m.Source = string.sub(m.Source, 1, b - 1) .. block .. string.sub(m.Source, b)
-			note("EquipmentData: armour sets added")
+		local from = string.find(m.Source, "\t-- [ArmourSets]", 1, true)
+		local to = string.find(m.Source, "\t-- Belts", from or 1, true)
+		local nextBlock = string.find(m.Source, "\t-- [ArmourSets]", (from or 0) + 1, true)
+		if nextBlock and to and nextBlock < to then to = nextBlock end
+		if to then
+			m.Source = string.sub(m.Source, 1, (from or to) - 1) .. block .. string.sub(m.Source, to)
+			note("EquipmentData: Hide and lore armour items " .. (if from then "replaced" else "added"))
 		else
 			note("EquipmentData: NOT APPLIED (no Belts anchor)")
 		end
@@ -1170,11 +1199,48 @@ hunk("CraftData", 1, [==[		def.stats = { Armor = stats.Armor, Poise = stats.Pois
 		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>MedHelm, <Metal>DexHelm,
 		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
 ]==])
-hunk("Recipes", 1, [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
+hunk("Recipes", 1, [==[--   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
+--   minigame (rhythm | forge | jewel | smelt), hits, gems
+--
+]==], [==[--   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
+--   minigame (rhythm | forge | jewel | smelt), hits, gems,
+--   also { skill, level, xp }: a second craft the work asks for and teaches (metal and hide in one piece)
+--
+]==])
+hunk("Recipes", 2, [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
 	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
 ]==], [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
 	MedHelm = "Armor", MedCuirass = "Armor", MedGauntlets = "Armor", MedGreaves = "Armor", MedBoots = "Armor",
 	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
+]==])
+hunk("Recipes", 3, [==[			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
+			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time,
+		})
+]==], [==[			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
+			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time, also = e.also,
+		})
+]==])
+hunk("Recipes", 4, [==[	return rec.xp
+end
+]==], [==[	return rec.xp
+end
+
+-- the first skill that is still too low for the recipe, and the level it needs; levelOf(skill) -> number
+function Recipes.lacking(rec, gemId, levelOf)
+	local req = Recipes.levelReq(rec, gemId)
+	if levelOf(rec.skill) < req then return rec.skill, req end
+	if rec.also and levelOf(rec.also.skill) < rec.also.level then return rec.also.skill, rec.also.level end
+	return nil
+end
+
+-- gives one made item's xp to every skill it teaches; share = a bulk item's part; returns the total
+function Recipes.award(rec, gemId, share, give)
+	local xp = Recipes.xp(rec, gemId) * share
+	give(rec.skill, xp)
+	if not rec.also then return xp end
+	give(rec.also.skill, rec.also.xp * share)
+	return xp + rec.also.xp * share
+end
 ]==])
 hunk("SkillConfig", 1, [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
@@ -1273,7 +1339,7 @@ local function tellRace(char, equipment)
 		tail = tail or OVER_TAIL[drape.kind] == true
 	end
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
-	Races.setCovered(char, { LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
+	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helm.look.helm] == true), Tail = tail })
 end
 
@@ -1285,6 +1351,86 @@ hunk("ArmorVisuals", 2, [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairH
 ]==], [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
 	tellRace(char, equipment)
 	return model
+]==])
+hunk("RecipeConfig", 1, [==[		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
+	-- [Wardrobe] underarmour recipes: generated by tools/make_underarmour_recipes.py, do not edit by hand
+]==], [==[		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
+	-- [Steelmaw] steel plates laced to wolf hide: worked at the bench, but only by hands that also know the forge (owner, Dec 22)
+	{ output = "SteelmawHelm", level = 32, xp = 60, category = "Armour", also = { skill = "Smithing", level = 30, xp = 60 },
+		materials = { { "Bar_Steel", 3 }, { "WolfPelt", 1 }, { "WolfFang", 6 }, { "Bone", 2 }, { "Comp_LeatherStrap", 2 } }, unlock = { { type = "component", item = "WolfPelt" } } },
+	{ output = "SteelmawChest", level = 38, xp = 80, category = "Armour", also = { skill = "Smithing", level = 36, xp = 80 },
+		materials = { { "Bar_Steel", 6 }, { "WolfPelt", 3 }, { "Comp_LeatherStrap", 4 }, { "Comp_ClothWrap", 4 } }, unlock = { { type = "component", item = "WolfPelt" } } },
+	{ output = "SteelmawGloves", level = 28, xp = 50, category = "Armour", also = { skill = "Smithing", level = 26, xp = 50 },
+		materials = { { "Bar_Steel", 2 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 2 } }, unlock = { { type = "component", item = "WolfPelt" } } },
+	{ output = "SteelmawPants", level = 34, xp = 65, category = "Armour", also = { skill = "Smithing", level = 32, xp = 65 },
+		materials = { { "Bar_Steel", 4 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 3 } }, unlock = { { type = "component", item = "WolfPelt" } } },
+	{ output = "SteelmawBoots", level = 30, xp = 55, category = "Armour", also = { skill = "Smithing", level = 28, xp = 55 },
+		materials = { { "Bar_Steel", 2 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 3 } }, unlock = { { type = "component", item = "WolfPelt" } } },
+	-- [/Steelmaw]
+	-- [Wardrobe] underarmour recipes: generated by tools/make_underarmour_recipes.py, do not edit by hand
+]==])
+hunk("RecipeConfig", 3, [==[}
+R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
+R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
+]==], [==[}
+R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Armour", "Clothing", "Leather", "Bags", "Charms" }
+R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
+]==])
+hunk("CraftFramework", 1, [==[	local lvl = S.level(player, rec.skill)
+	local req = Recipes.levelReq(rec, gemId)
+	if lvl < req then return nil, ("You need %s %d."):format(rec.skill, req) end
+	return rec, Recipes.inputs(rec, gemId), lvl
+]==], [==[	local lvl = S.level(player, rec.skill)
+	local skill, req = Recipes.lacking(rec, gemId, function(s) return S.level(player, s) end)
+	if skill then return nil, ("You need %s %d."):format(skill, req) end
+	return rec, Recipes.inputs(rec, gemId), lvl
+]==])
+hunk("CraftFramework", 2, [==[	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
+	S.addXP(player, rec.skill, Recipes.xp(rec, run.gem))
+	RS.discover(player)
+]==], [==[	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
+	Recipes.award(rec, run.gem, 1, function(skill, xp) S.addXP(player, skill, xp) end)
+	RS.discover(player)
+]==])
+hunk("BulkService", 1, [==[		local lvl = S.level(player, rec.skill)
+		if lvl < Recipes.levelReq(rec, q.gem) then Q.stop(player, "level") return end
+		-- materials are consumed per item as it starts (journal in the save)
+]==], [==[		local lvl = S.level(player, rec.skill)
+		if Recipes.lacking(rec, q.gem, function(s) return S.level(player, s) end) then Q.stop(player, "level") return end
+		-- materials are consumed per item as it starts (journal in the save)
+]==])
+hunk("BulkService", 2, [==[		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
+		local xp = Recipes.xp(rec, q.gem) * Recipes.bulkXPShare(rec)
+		q.xp += xp
+		S.addXP(player, rec.skill, xp)
+		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
+]==], [==[		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
+		q.xp += Recipes.award(rec, q.gem, Recipes.bulkXPShare(rec), function(skill, xp) S.addXP(player, skill, xp) end)
+		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
+]==])
+hunk("CraftBookClient", 1, [==[				local can = known and maxCraftable(rec) > 0
+				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and lvl >= rec.levelReq) or (sel.filter == "missing" and known and not can))
+				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
+]==], [==[				local can = known and maxCraftable(rec) > 0
+				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and not Recipes.lacking(rec, nil, level)) or (sel.filter == "missing" and known and not can))
+				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
+]==])
+hunk("CraftBookClient", 2, [==[					if e.known then
+						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
+						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
+]==], [==[					if e.known then
+						local color = Recipes.lacking(e.rec, nil, level) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
+						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
+]==])
+hunk("CraftBookClient", 3, [==[			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+		if rec.minigame == "rhythm" and book.best[rec.id] then
+]==], [==[			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+		if rec.also then
+			local have = level(rec.also.skill)
+			info.Text = ("<font color='#%s'>Also %s %d</font> (you: %d) · XP %d\n"):format(
+				(have >= rec.also.level and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.also.skill, rec.also.level, have, rec.also.xp) .. info.Text
+		end
+		if rec.minigame == "rhythm" and book.best[rec.id] then
 ]==])
 
 local report = SS:FindFirstChild("ArmourRosterReport") or Instance.new("StringValue")

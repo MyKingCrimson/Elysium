@@ -11,7 +11,7 @@ return {
 	MaxDurability = 100,
 	WearPerDamage = 0.25, -- durability lost per point of health lost (a full piece lasts about 400 damage taken)
 	WarnAt = 20, -- durability at which the wearer is told it is wearing thin
-	WardrobeSize = 24, -- pieces kept besides the one worn; a craft beyond this goes to the station's collection box
+	WardrobeSize = 200, -- pieces kept besides the one worn; a craft beyond this goes to the station's collection box
 	-- Where the wardrobe opens: a station prompt's Station attribute, or a teacher prompt's Teacher attribute.
 	Stations = { Workbench = true },
 	Teachers = { HearthholmTailor = true },

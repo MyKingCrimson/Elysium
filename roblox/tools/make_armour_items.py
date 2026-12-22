@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "install" / "armour_items.lua.txt"
 DRAPES_OUT = ROOT / "cloth" / "ClothSetDrapes.lua"
 sys.path.insert(0, str(ROOT / "models" / "items"))
-MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "cuts", "hunt", "legend", "realms")]
+MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "cuts", "hunt", "steelmaw", "lady", "legend", "realms")]
 
 # slot: (id suffix, caption word, share of the set's armour, of its poise, of its weight)
 SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chestpiece", 0.42, 0.42, 0.45),
@@ -37,6 +37,7 @@ SETS = {
     "Bear": ("Bearhide Greatcoat", "leather", "rare", 26, 12, 13, ("Health", 4), None, True, "Umber leather under a bear's mantle, claws at the throat. Berserkers swear it remembers."),
     "AlphaWolf": ("Alpha's Greatcoat", "leather", "rare", 22, 9, 8, ("Resolve", 2), None, True, "Near black, lined in wine, a wide hood, white-tipped fur and one fang on a chain. Taken from the one the pack followed."),
     "Moonmarked": ("Moonmarked Greatcoat", "leather", "legendary", 24, 10, 8, ("Ward", 2), None, True, "Ash-blue to the ankle, stitched with the moon's phases. The collar rises over the mouth at night."),
+    "Steelmaw": ("Steelmaw", "plate", "rare", 30, 13, 15, ("Resolve", 1), None, True, "Forged steel laced to wolf hide, closed below by the wolf's own jaw. It took a smith and a hunter, or one stubborn enough to be both."),
     # lore
     "WallPaladin": ("Wall Paladin", "plate", "legendary", 40, 20, 26, ("Ward", 2), "#FFE6A0", True, "Plate charged by small reservoirs and a cleric's prayer. On the Wall it glows like moving gold."),
     "Inquisitor": ("Inquisitor", "leather", "rare", 18, 6, 8, ("Ward", 2), "#C8223A", False, "Black coat, iron seal, red cord. It is meant to be seen arriving."),

@@ -305,8 +305,8 @@ WARDROBE = {
         torso=["capelet:#5E6E54:88:plain:#4A563F", "toggles:2:#D8CCA0", "+hood:#5E6E54"], sleeve=["cap:#5E6E54:64:plain:#4A563F", "cuff:#8E8468:8"], legs=["turnup:92:#7A7058", "clogs:#C0965C"], hem=None),
     # ---------------------------------------------------------------- trades
     "Baker": dict(name="Baker's Whites", group="Work", text="Up before the birds, asleep before the news.",
-        cloth="#D9CBAE", second="#8A9AA8", trim="#C89A5A", thread="#B08850", leather="#8A6A48", metal="#D8B070", fabric="linen", fabric2="linen", neck="round:18:15", collar="#EDE2CA", collar_h=8, folds=1.0,
-        torso=["laces:14:34:#A8804C:4", "dust:#FFFDF6:0.8", "sash:#C89A5A:98:8:1"], sleeve=["dust:#FFFDF6:0.6", "rolled:60:#E6DAC0"], legs=["clogs:#A87E50", "skirt:44:plain", "dust:#FFFDF6:0.5"], hem=None),
+        cloth="#D9CBAE", second="#878E92", trim="#C89A5A", thread="#B08850", leather="#8A6A48", metal="#D8B070", fabric="linen", fabric2="linen", neck="round:18:15", collar="#EDE2CA", collar_h=8, folds=1.0,
+        torso=["laces:14:34:#A8804C:4", "dust:#FFFDF6:0.8", "sash:#C89A5A:98:8:1"], sleeve=["dust:#FFFDF6:0.6", "rolled:60:#E6DAC0"], legs=["clogs:#A87E50", "dust:#FFFDF6:0.12", "skirt:44:plain"], hem=None),
     "Smithbib": dict(name="Smith's Leather Bib", group="Work", text="Burned in the same three places as every other one. That is where the sparks go.",
         cloth="#4E4A48", second="#33302E", trim="#6E3E26", thread="#C8A878", leather="#6E4226", metal="#B8B0A8", fabric="wool", fabric2="canvas", neck="round:22:16", folds=0.8,
         torso=["apron:#6E4226:36:20", "burns"], sleeve=["torn:26", "bracer:#6E4226:64:108"], legs=["boots:#33241C:78:buckled", "apron:#6E4226:50:70"], hem=None),
