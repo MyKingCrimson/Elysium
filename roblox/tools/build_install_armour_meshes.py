@@ -117,6 +117,9 @@ for _, line in ipairs(string.split(module.Source, "\n")) do
 	end
 end
 local source = table.concat(kept, "\n")
+if not string.find(source, "shift: Vector3?", 1, true) then -- the wolf's muzzle also slides when it is pushed up
+	source = string.gsub(source, "(export type Hinge = {[^\n]-) }", "%1, shift: Vector3? }", 1)
+end
 local count = 0
 for _ in pairs(ready) do count += 1 end
 if count > 0 then module.Source = source end
@@ -135,7 +138,7 @@ print(report.Value)
 def main() -> None:
     entries: dict = {}
     twins: list[str] = []
-    for manifest in sorted(Path(sys.argv[1]).glob("*.manifest.json")):
+    for manifest in sorted(Path(sys.argv[1]).glob("pack_armour_*.manifest.json")):
         for module_name, models in json.loads(manifest.read_text()).items():
             entries.update(models)
             entries.update(left_entries(module_name, models))

@@ -1230,6 +1230,23 @@ hunk("ItemModels", 5, [==[					d:SetAttribute("ArmorStyle", look.style) -- Injur
 					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
 					d:SetAttribute("BodyPart", entry.part.Name)
 ]==])
+hunk("ItemModels", 6, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+	for _, d in ipairs(model:GetChildren()) do
+]==], [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+	local slide = CFrame.identity
+	local shift = (hinge :: any).shift :: Vector3?
+	if shift then -- a mask that is lifted off and laid on top of the helm: out in front of the brow, then up
+		slide = CFrame.new(scaled(shift * fraction + Vector3.new(0, 0, -0.4 * math.sin(math.pi * fraction)), size))
+	end
+	for _, d in ipairs(model:GetChildren()) do
+]==])
+hunk("ItemModels", 7, [==[			if joint then joint.Enabled = false end
+			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
+			if joint then joint.Enabled = true end
+]==], [==[			if joint then joint.Enabled = false end
+			d.CFrame = pivot * slide * turn * pivot:ToObjectSpace(closed)
+			if joint then joint.Enabled = true end
+]==])
 hunk("ArmorVisuals", 1, [==[---------------------------------------------------------------------------
 -- Draw everything worn. equipment = { [slotId] = { id = } | false }.
 ]==], [==[---------------------------------------------------------------------------
