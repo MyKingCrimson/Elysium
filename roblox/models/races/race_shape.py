@@ -167,8 +167,9 @@ def ear(part: Part, points, widths, ref, cup=.045, thick=.05, rings=11, channel=
     part.loops(channel, R, np.array(C), tip=line[-1], tip_colour=rim)
 
 
-def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(.45, .8, 1.0), taper=.35, tone=0.0, root=.6):
-    """One lock of fur: a curved leaf with a raised middle that ends in a point. out = its upper side."""
+def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(.45, .8, 1.0), taper=.35, tone=0.0, root=.6, point=1.7):
+    """One lock of fur: a curved leaf with a raised middle that ends in a point. out = its upper side, point = how long the
+    lock stays broad before it narrows (1 = a straight-sided wedge)."""
     line = spline(points, 48)
     s = np.linspace(0, 1, rings + 1)[:-1]
     P, T = at(line, s), at(unit(np.gradient(line, axis=0)), s)
@@ -178,7 +179,7 @@ def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(
     R, C = [], []
     for i, si in enumerate(s):
         grow = root + (1 - root) * float(smooth(0, taper, si))
-        w = width * grow * (1 - .96 * max(0.0, (si - taper) / (1 - taper)) ** 1.7)
+        w = width * grow * (1 - .96 * max(0.0, (si - taper) / (1 - taper)) ** point)
         h = thick * (.55 + .45 * grow) * (1 - .7 * si)
         R.append([P[i] - W[i] * w, P[i] - W[i] * w * .35 + N[i] * h * .8, P[i] + W[i] * w * .25 + N[i] * h, P[i] + W[i] * w, P[i] - N[i] * h * .5])
         b = shade[0] + (shade[1] - shade[0]) * float(smooth(0, .45, si)) + (shade[2] - shade[1]) * float(smooth(.45, 1, si)) + tone

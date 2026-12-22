@@ -18,13 +18,13 @@ from race_shape import Part
 
 # --- Tiefling ------------------------------------------------------------------------------------
 def horns_ram():
-    """Grief: heavy horns that rise from the temples, curl back outside the hair and down around the ears."""
+    """Grief: heavy horns that rise from the temples, curl back outside the hair and hang beside the ears."""
     p, pts = Part(), [(.31, -.33, .36)]
-    for k in range(12):  # a flat spiral beside the head: over the top, down the back, forward under the ear
-        a = math.radians(48 + k * 27)
-        r = .52 - k * .019
-        pts.append((.50 + .36 * S.smooth(0, 6, k) + .16 * S.smooth(6, 11, k), .13 - math.cos(a) * r, .23 + math.sin(a) * r))
-    S.horn(p, pts, .190, .014, ridges=19, depth=.17, sides=9, ref=(1, 0, 0), flat=.86, keel=.12, fade=.9, taper=1.15)
+    for k in range(10):  # an open spiral beside the head: over the top, down the back, forward and out at the tip
+        a = math.radians(50 + k * 23)
+        r = .55 - k * .008
+        pts.append((.50 + .42 * S.smooth(0, 6, k) + .30 * S.smooth(5, 9, k), .13 - math.cos(a) * r, .33 + math.sin(a) * r))
+    S.horn(p, pts, .190, .014, ridges=18, depth=.17, sides=9, ref=(1, 0, 0), flat=.86, keel=.12, fade=.9, taper=1.0)
     return p.both()
 
 
@@ -46,8 +46,8 @@ def horns_crown():
     """Pride: tall horns with a row of small ones behind them, worn like a crown."""
     p = Part()
     S.horn(p, [(.21, -.42, .42), (.26, -.48, .74), (.34, -.42, 1.06), (.33, -.26, 1.36)], .118, .010, ridges=11, depth=.13, keel=.2, fade=.68)
-    for (x, y, z), (dx, dy), h, r in (((.42, -.32, .44), (.20, -.02), .56, .088), ((.55, -.14, .42), (.24, .04), .44, .072), ((.60, .08, .38), (.26, .10), .34, .058)):
-        S.horn(p, [(x, y, z), (x + dx * .55, y + dy * .3, z + h * .45), (x + dx * .8, y + dy, z + h)], r, .008, ridges=5, depth=.12, sides=7, fade=.6)
+    for (x, y, z), (dx, dy), h, r in (((.44, -.28, .42), (.24, -.02), .66, .118), ((.58, .02, .38), (.30, .08), .46, .100)):
+        S.horn(p, [(x, y, z), (x + dx * .55, y + dy * .3, z + h * .45), (x + dx * .8, y + dy, z + h)], r, .010, ridges=5, depth=.13, sides=8, fade=.6, taper=.9)
     return p.both()
 
 
@@ -78,38 +78,20 @@ def tail_spade():
 
 
 # --- Werewolf ------------------------------------------------------------------------------------
-def fur_ring(p, rows, seed):
-    """Rows of fur around the neck. A row = (count, root, middle, end, width, thickness, offset): each a function of the
-    angle (0 the front, 90 the side) that gives (distance out, height)."""
-    rng = np.random.default_rng(seed)
-    for count, root, mid, end, width, thick, off in rows:
-        for k in range(count):
-            a = 360 * (k + off) / count + rng.uniform(-4, 4)
-            rad = math.radians(a)
-            fold = abs((a + 180) % 360 - 180)
-            d = np.array([math.sin(rad), -math.cos(rad), 0])
-            turn = np.array([math.cos(rad), math.sin(rad), 0]) * rng.uniform(-.07, .07)
-            size = rng.uniform(.92, 1.08)
-            pts = []
-            for q, fn in enumerate((root, mid, end)):
-                r, z = fn(fold)
-                z0 = root(fold)[1]
-                pts.append(d * r + turn * q + [0, 0, z0 + (z - z0) * (size if q else 1)])
-            S.tuft(p, pts, width * rng.uniform(.85, 1.2), thick, [d + [0, 0, .9], d + [0, 0, .7], d + [0, 0, .15]], tone=rng.uniform(-.06, .05), taper=.58, root=.85)
-
-
-def ruff_mane():
-    """The mane: three layers of fur from the neck over the shoulders, longest on the chest and between the shoulders."""
+def mane():
+    """Fur that grows out of the cheeks, the jaw and the nape: broad soft locks close to the neck, dark below, light on top."""
     p = Part()
-    key = lambda a, front, side, back: float(np.interp(a, [0, 40, 90, 140, 180], [front, (front + side) / 2, side, (side + back) / 2, back]))
-    box = lambda a: min(1.0 / max(abs(math.sin(math.radians(a))), 1e-3), .5 / max(abs(math.cos(math.radians(a))), 1e-3))  # torso edge
-    rows = [
-        (20, lambda a: (.42, -.52), lambda a: (min(box(a), 1.02) * .86 + .10, key(a, -.66, -.53, -.62)), lambda a: (min(box(a), 1.10) + .10, key(a, -1.52, -.86, -1.62)), .15, .07, 0),
-        (19, lambda a: (.42, -.47), lambda a: (min(box(a), .86) * .84 + .17, key(a, -.56, -.40, -.46)), lambda a: (min(box(a), 1.0) + .20, key(a, -1.18, -.62, -1.24)), .135, .07, .5),
-        (17, lambda a: (.44, -.40), lambda a: (key(a, .62, .80, .68), key(a, -.44, -.30, -.30)), lambda a: (key(a, .74, 1.12, .84), key(a, -.86, -.46, -.80)), .12, .06, .2),
-    ]
-    fur_ring(p, rows, 7)
-    return p
+    place = lambda a, r, z: np.array([math.sin(math.radians(a)) * r, -math.cos(math.radians(a)) * r, z])
+    # (angle, distance out, height) at the root, the middle and the tip; 0 is the front, 90 the side
+    under = [((44, .50, -.34), (46, .70, -.58), (40, .80, -.90)), ((80, .52, -.24), (84, .74, -.44), (84, .98, -.62)),
+             ((122, .52, -.24), (126, .76, -.46), (128, .98, -.70)), ((164, .51, -.24), (166, .74, -.54), (170, .82, -1.00))]
+    over = [((68, .57, .12), (70, .76, -.12), (62, 1.00, -.34)), ((58, .55, -.16), (60, .76, -.38), (52, .94, -.66)),
+            ((100, .56, .0), (102, .78, -.22), (102, 1.08, -.44)), ((143, .56, -.02), (145, .80, -.30), (148, .98, -.70))]
+    for locks, width, thick, shade in ((under, .24, .11, (.40, .56, .70)), (over, .22, .12, (.66, .92, 1.0))):
+        for k, lock in enumerate(locks):
+            pts = [place(*q) for q in lock]
+            S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=7, taper=.16, root=.9, shade=shade, point=1.15)
+    return p.both()
 
 
 def ears_wolf():
@@ -124,46 +106,40 @@ def ears_wolf():
 
 
 def tail_wolf():
-    """A full brush: long fur laid over a curved spine in overlapping rows, pale at the end."""
+    """A full brush: broad soft locks laid over a curved spine, darker underneath, pale at the end."""
     p = Part()
     rng = np.random.default_rng(3)
     spine = S.spline([(0, -.05, .0), (.06, .32, -.12), (.22, .62, -.55), (.42, .68, -1.10), (.52, .52, -1.62), (.50, .38, -1.95)], 80)
     T, A, B = S.frames(spine, np.array([1.0, 0, 0]))
     fat = lambda s: float(np.interp(s, [0, .12, .42, .7, .9, 1], [.12, .20, .31, .27, .11, .02]))
     core = [0, .12, .3, .5, .7, .86]
-    rings = [[S.at(spine, s) + (S.at(A, s) * math.cos(t) + S.at(B, s) * math.sin(t)) * fat(s) * .8 for t in np.arange(7) * 2 * math.pi / 7] for s in core]
-    p.loops("hair", rings, [[.5] * 7] * len(core), tip=S.at(spine, .97))
-    starts = [(.0, 8, .34), (.17, 9, .36), (.35, 10, .36), (.53, 10, .36), (.70, 7, .36), (.84, 4, .30)]
-    for r, (s0, count, length) in enumerate(starts):
+    rings = [[S.at(spine, s) + (S.at(A, s) * math.cos(t) + S.at(B, s) * math.sin(t)) * fat(s) * .85 for t in np.arange(9) * 2 * math.pi / 9] for s in core]
+    p.loops("hair", rings, [[.55] * 9] * len(core), tip=S.at(spine, .97))
+    for r, (s0, count, length, width) in enumerate(((.0, 5, .44, .16), (.20, 6, .48, .23), (.42, 6, .48, .23), (.64, 4, .46, .19))):
         for k in range(count):
-            t = 2 * math.pi * (k + .5 * (r % 2)) / count + rng.uniform(-.12, .12)
-            L = length * rng.uniform(.85, 1.15)
+            t = 2 * math.pi * (k + .5 * (r % 2)) / count + rng.uniform(-.1, .1)
+            L = length * rng.uniform(.9, 1.12)
             pts, outs = [], []
-            for q, lift in ((0, .72), (.5, 1.05), (1, 1.22 if s0 < .6 else .75)):
+            for q, lift in ((0, .70), (.5, 1.02), (1, 1.12 if s0 < .6 else .6)):
                 s = min(1.0, s0 + L * q)
                 d = S.at(A, s) * math.cos(t) + S.at(B, s) * math.sin(t)
-                extra = max(0.0, s0 + L * q - 1)
-                pts.append(S.at(spine, s) + d * (fat(s) * lift + .015) + T[-1] * extra)
+                pts.append(S.at(spine, s) + d * (fat(s) * lift + .015) + T[-1] * max(0.0, s0 + L * q - 1))
                 outs.append(d)
-            tip = .25 * float(S.smooth(.4, .7, s0))
-            S.tuft(p, pts, .135 if s0 else .10, .055, outs, rings=4, taper=.55, root=.85, shade=(.5 + tip * .6, .8 + tip * .5, 1.0), tone=rng.uniform(-.07, .05))
+            low = .26 if (k + r) % 3 == 0 else 0  # every third lock keeps the dark undercoat's tone
+            S.tuft(p, pts, width, .08, outs, rings=6, taper=.25, root=.85, point=1.2, shade=((.60, .90, 1.0) if r < 3 else (.8, 1.0, 1.0)), tone=-low)
     return p
 
 
 def cuff_fur():
-    """Fur down the back of the forearm, sweeping out to a point behind the elbow (around the centre of the left lower arm)."""
+    """A low crest of fur along the back edge of the forearm, from the elbow to the wrist (centre of the left lower arm)."""
     p = Part()
-    rng = np.random.default_rng(11)
-    for r, (z, n, L, w, lift) in enumerate(((-.12, 8, .36, .105, .05), (.10, 9, .44, .11, .09), (.36, 9, .56, .115, .17))):
-        for k in range(n):
-            q = (k + .5 * (r % 2)) / (n - .5)  # 0 = the outer side, .5 = the back corner, 1 = the inner side
-            x = .5 if q < .3 else .5 - (q - .3) / .7 * .92
-            y = -.02 + q / .3 * .5 if q < .3 else .5
-            d = S.unit(np.array([.35 if q > .3 else 1.0, 1.0 if q > .3 else .35, 0]))
-            size = rng.uniform(.78, 1.12)
-            lean = np.array([-d[1], d[0], 0]) * rng.uniform(-.07, .07)
-            root = np.array([x, y, z + .10]) - d * .03
-            S.tuft(p, [root, root + d * (lift * .55 + .05) + [0, 0, -L * .5 * size], root + lean + d * (lift + .04) + [0, 0, -L * size]], w, .05, d + [0, 0, .25], rings=5, taper=.3, root=.85, tone=rng.uniform(-.05, .04), shade=(.5, .8, 1))
+    c, d = np.array([.49, .49, 0]), S.unit(np.array([.8, 1.0, 0]))
+    side = np.array([-d[1], d[0], 0])
+    for z, L, w, lift, lean in ((-.12, .36, .13, .07, 0), (.08, .42, .16, .11, -.02), (.28, .46, .18, .15, .02), (.46, .50, .19, .20, 0)):
+        for s, t, shade in ((-1, .85, (.42, .60, .74)), (1, .85, (.42, .60, .74)), (0, 1.0, (.62, .92, 1.0))):
+            root = c + side * s * .13 - d * (.06 + .05 * abs(s)) + [0, 0, z + .04 * s]
+            tip = side * (s * .05 + lean) + d * (lift * t + .05) + [0, 0, -L * t]
+            S.tuft(p, [root, root + d * (lift * .7 * t + .05) + [0, 0, -L * .42 * t], root + tip], w * (.8 if s else 1), .07, d + side * s * .5 + [0, 0, .3], rings=5, taper=.2, root=.85, shade=shade, point=1.2)
     return p
 
 
@@ -172,7 +148,7 @@ def graft_antler():
     """The antler of a worthy foe, set in a bolted iron socket with a gold collar."""
     p = Part()
     beam = [(.46, -.24, .52), (.60, -.24, .74), (.86, -.16, .98), (1.05, -.12, 1.30), (1.04, -.20, 1.64), (.90, -.32, 1.92)]
-    kw = dict(ridges=6, depth=.035, sides=8, keel=.06, flat=.95, shade=(.55, .84, 1.0))
+    kw = dict(ridges=6, depth=.035, sides=8, keel=.06, flat=.95, shade=(.74, .97, 1.0))
     S.horn(p, beam, .135, .012, fade=.8, taper=.8, **kw)
     for pts, r in (([(.68, -.24, .80), (.62, -.50, .94), (.64, -.62, 1.22)], .080),
                    ([(.96, -.14, 1.10), (1.24, -.16, 1.20), (1.38, -.26, 1.48)], .080),
@@ -201,24 +177,25 @@ def graft_antler():
 
 
 def arm_graft():
-    """A forearm rebuilt from a beaten foe: bone lames over an iron frame, a spur at the elbow and Odin's seal."""
+    """A forearm rebuilt from a beaten foe: three plates of bone over an iron frame, and Odin's seal."""
     p = Part()
     S.band(p, (.5, .5), -.50, -.30, .055, "iron", bead=.35, corner=.06)
     S.band(p, (.5, .5), .22, .40, .055, "iron", bead=.35, corner=.06)
-    # lames of bone around the outside, each over the next like roof tiles; they dip to a point on the outer side
-    path, out = S.ring_path((.51, .51), .05, 5)
-    pick = list(range(3, 13))  # from the front corner round the outside to the back
-    for z0, z1 in ((-.31, .0), (-.12, .18), (.07, .34)):
+    # three broad plates of bone over the back edge, each lying over the one below and running to a blunt point
+    path, out = S.ring_path((.51, .51), .05, 7)
+    pick = list(range(15, 4, -1))  # from the inner side round the back edge to the front of the outer side
+    share = (0, .10, .35, .7, 1)
+    for z0, z1, high in ((-.27, .02, .075), (-.05, .24, .10), (.17, .46, .125)):
         rows, cols = [], []
-        for t in (0, .22, .6, 1):
+        for t in share:
             row = []
             for q, k in enumerate(pick):
-                dip = .08 * max(0.0, 1 - abs(q - 4.5) / 4.5)
-                row.append(path[k] + out[k] * (.085 - .07 * t) + [0, 0, z0 - dip * (1 - t) + (z1 - z0) * t])
+                x = abs(q - 5) / 5
+                point = .15 * (1 - x) ** 1.3
+                row.append(path[k] + out[k] * (high * (1 - .75 * t) * (1 - .35 * x ** 2)) + [0, 0, z0 - point * (1 - t) + (z1 - z0) * t])
             rows.append(row)
-            cols.append([(1.0, .92, .78, .5)[(0, .22, .6, 1).index(t)] * (.94 + .06 * (q % 2)) for q in range(len(pick))])
-        S.plate(p, rows, .05, "part", cols)
-    S.horn(p, [(.36, .44, .32), (.50, .70, .40), (.60, .86, .66), (.60, .84, .98)], .150, .012, ridges=7, depth=.12, keel=.15, fade=.65, ref=(1, 0, 0))
+            cols.append([(1.0, .94, .70, .46, .30)[share.index(t)] * (1 - .10 * abs(q - 5) / 5) for q in range(len(pick))])
+        S.plate(p, rows, .06, "part", cols)
     # the seal: a gold disc on the front, a wedge-cut star in its middle
     c, o = np.array([.0, -.555, .31]), np.array([0, -1.0, 0])
     ang = 2 * math.pi * np.arange(14) / 14
@@ -229,7 +206,7 @@ def arm_graft():
         q = c + o * .02
         p.loops("gold", [[q + d * .015 + s * .008, q + d * .10 + s * .030, q + d * .10 - s * .030, q + d * .015 - s * .008], [q + d * .02 + o * .035, q + d * .092 + s * .014 + o * .035, q + d * .092 - s * .014 + o * .035, q + d * .02 + o * .036]], [[.8] * 4, [1.0] * 4], base_cap=False)
     for z in (-.40, .31):
-        for a in (0, 90, 180):
+        for a in (180,) if z > 0 else (0, 90, 180):
             d = np.array([math.cos(math.radians(a)), math.sin(math.radians(a)), 0])
             for w in (-.28, .28):
                 S.stud(p, d * .545 + np.array([-d[1], d[0], 0]) * w + [0, 0, z], d, .036, "gold")
@@ -239,13 +216,15 @@ def arm_graft():
 SHAPES = {
     "Horns_Ram": horns_ram, "Horns_Swept": horns_swept, "Horns_Bull": horns_bull, "Horns_Crown": horns_crown,
     "Ears_Point": ears_point, "Tail_Spade": tail_spade,
-    "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": ruff_mane, "Cuffs_Fur": cuff_fur,
+    "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": mane, "Cuffs_Fur": cuff_fur,
     "Graft_Antler": graft_antler, "Arm_Graft": arm_graft,
 }
 # Slot order and the first shapes stay as they are in saved looks; new slots and shapes come behind them.
-# anchor: Head, Waist (back of the hips), Neck (head space, held by the UpperTorso), LowerArms (both), LeftLowerArm
+# anchor: Head, Waist (back of the hips), LowerArms (both), LeftLowerArm
 PEOPLES = {
     "Tiefling": [("Horns", "Head", ["Horns_Ram", "Horns_Swept", "Horns_Bull", "Horns_Crown"]), ("Tail", "Waist", ["Tail_Spade"]), ("Ears", "Head", ["Ears_Point"])],
-    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Neck", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"])],
+    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"])],
     "Aesir": [("Graft", "Head", ["Graft_Antler"]), ("Arm", "LeftLowerArm", ["Arm_Graft"])],
 }
+# What a new character wears where that is not the first shape in the list (the order itself is fixed by saved looks).
+DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}}

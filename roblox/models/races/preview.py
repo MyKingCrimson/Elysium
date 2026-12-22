@@ -2,7 +2,7 @@
 
 Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
 Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>.
-Needs the hair branch (HAIR_REPO, its models/hair and models/items) and face pictures in FACE_DIR/p_<People>_1.png,
+Needs the hair branch (HAIR_REPO, models/hair), the armour branch (ARMOUR_REPO, models/items) and face pictures in FACE_DIR/p_<People>_1.png,
 which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
 """
 from __future__ import annotations
@@ -18,10 +18,13 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 HAIR_REPO = Path(os.environ.get("HAIR_REPO", "/tmp/hairwt")) / "roblox"
 FACE_DIR = Path(os.environ.get("FACE_DIR", "/tmp/f2/new"))
-sys.path[:0] = [str(HERE), str(HAIR_REPO / "models" / "hair"), str(HAIR_REPO / "models" / "items")]
+ARMOUR_REPO = Path(os.environ.get("ARMOUR_REPO", "/tmp/armwt")) / "roblox"
+sys.path[:0] = [str(HERE), str(HAIR_REPO / "models" / "hair"), str(ARMOUR_REPO / "models" / "items")]
 import render as R  # noqa: E402  the hair branch's renderer: scene, materials, head
 import kit  # noqa: E402
 import styles  # noqa: E402
+import armour_smith  # noqa: E402
+import forge  # noqa: E402
 import mannequin  # noqa: E402
 import race_parts  # noqa: E402
 
@@ -100,6 +103,41 @@ def old_parts():
     return of
 
 
+def forged(style, out, tint, flesh, clothes):
+    """A dressed dummy in one of the rebuilt sets (armour_smith.py): the same as mannequin.figure for the older ones."""
+    pads = {"UpperTorso": .04, "UpperArm": .075, "LowerArm": .035, "Hand": .025, "LowerLeg": .035, "Foot": .025}
+    shop, made = armour_smith.WORKSHOP, []
+    cloth = mannequin.body_material(clothes, out)
+    for piece, part in (("Torso", "UpperTorso"), ("Pauldron", "UpperArm"), ("Bracer", "LowerArm"), ("Glove", "Hand"), ("Cuisse", "UpperLeg"), ("Greave", "LowerLeg"), ("Boot", "Foot")):
+        name = style + piece
+        if name not in armour_smith.ITEMS:
+            continue
+        both = (-1, 1) if part in mannequin.SIDED else (1,)
+        for nm, sides in ([(name, (1,)), (name + "L", (-1,))] if name + "L" in armour_smith.ITEMS else [(name, both)]):
+            item = shop.finish(nm, armour_smith.ITEMS[nm]())
+            maps = shop.bake(item, out, armour_smith.MAP_SIZE.get(nm, 512))
+            meshes = forge.split_meshes(item)
+            forge.baked_material(meshes, maps, tint)
+            size, (x, z) = mannequin.BODY[part]
+            pad = 2 * pads.get(part, .03)
+            for n, side in enumerate(sides):
+                for m in meshes:
+                    o = m if n == 0 else m.copy()
+                    if n:
+                        bpy.context.scene.collection.objects.link(o)
+                    o.scale, o.location = ((size[0] + pad) * side, size[1] + pad, size[2] + pad), (x * side, 300, z)
+                    made.append(o)
+    for part, (size, (x, z)) in mannequin.BODY.items():
+        for side in (() if part == "Head" else (-1, 1) if part in mannequin.SIDED else (1,)):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(x * side, 300, z))
+            o = bpy.context.active_object
+            o.scale = [k * .98 for k in size]
+            mannequin.map_box(o, part, side)
+            o.data.materials.append(cloth)
+            made.append(o)
+    return made + mannequin.drapes(style, 0, 1)
+
+
 def build(people, which, picks):
     (h, w, d, hd), skin, _, _, hair, clothes = LOOKS[people]
     sc = R.scene()
@@ -127,7 +165,8 @@ def build(people, which, picks):
         mannequin.SKIN_MAT[:] = [flesh]
         tint = R.lin(os.environ.get("PREVIEW_METAL", "#80878F"))
         objs = []
-        for ob in mannequin.figure(armour, None, out, tint, "Gothic", flesh, clothes):
+        new = armour + "Torso" in armour_smith.ITEMS
+        for ob in forged(armour, out, tint, flesh, clothes) if new else mannequin.figure(armour, None, out, tint, "Gothic", flesh, clothes):
             if ob.name.startswith("Cylinder"):
                 bpy.data.objects.remove(ob)
                 continue
@@ -174,13 +213,11 @@ def build(people, which, picks):
                 pivot((0, 0, neck + .6 * hd), (hd * k,) * 3, [ob])
         return sc, root
     for slot, anchor, shapes in race_parts.PEOPLES.get(people, []):
-        part = race_parts.SHAPES[picks.get(slot, shapes[0])]()
+        part = race_parts.SHAPES[picks.get(slot, race_parts.DEFAULTS.get(people, {}).get(slot, shapes[0]))]()
         if anchor == "Head":
             pivot((0, 0, neck + .6 * hd), (hd,) * 3, part_objects(people, part))
         elif anchor == "Waist":
             pivot((0, .5 * d, 2.7 * h), (h,) * 3, part_objects(people, part))
-        elif anchor == "Neck" and not covered & {"UpperTorso"}:
-            pivot((0, 0, neck + .6), (w, d, h), part_objects(people, part))
         elif "LowerArm" in anchor and not covered & {"LeftLowerArm"}:
             x, z = B["LowerArm"][1]
             pivot((x * w, 0, z * h), (w, d, h), part_objects(people, part))
@@ -215,7 +252,7 @@ def main():
     size = int(os.environ.get("PREVIEW_SIZE", 520))
     close = os.environ.get("PREVIEW_CLOSE")
     if os.environ.get("PREVIEW_ARM"):  # the left forearm, from its own side
-        cam.ortho_scale, mid, asp = 2.6, 3.1 * h, 1
+        cam.ortho_scale, mid, asp = 3.2, 3.1 * h, 1
     elif close:
         cam.ortho_scale, mid, asp = 3.7, 4.7 * h + (.85 if people == "Aesir" else .5), 1
     else:
@@ -225,7 +262,8 @@ def main():
     down = math.radians(8)
     for v in views:
         root.rotation_euler = (0, 0, math.radians(v))
-        co.location = (0, -20 * math.cos(down), mid + 20 * math.sin(down))
+        co.location.x = 1.5 * math.cos(math.radians(v)) if os.environ.get("PREVIEW_ARM") else 0
+        co.location = (co.location.x, -20 * math.cos(down), mid + 20 * math.sin(down))
         co.rotation_euler = (math.pi / 2 - down, 0, 0)
         sc.render.image_settings.file_format = "PNG"
         sc.render.filepath = str(out / f"{people}_{tag}_{int(v)}.png")
