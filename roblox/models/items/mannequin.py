@@ -184,7 +184,7 @@ CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "
                 "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
                 "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso",
                 "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm", "ArmCloakGilt": "UpperArm",
-                "TornCape": "UpperTorso", "ArmingSkirtCoins": "LowerTorso", "GownSkirt": "LowerTorso", "SweptSkirt": "LowerTorso", "FinTrain": "LowerTorso", "CoatTails": "LowerTorso", "LadyGown": "LowerTorso", "LadyOver": "LowerTorso"}
+                "TornCape": "UpperTorso", "ArmingSkirtCoins": "LowerTorso", "ArmingSkirtVine": "LowerTorso", "GownSkirt": "LowerTorso", "SweptSkirt": "LowerTorso", "FinTrain": "LowerTorso", "CoatTails": "LowerTorso", "LadyGown": "LowerTorso"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
