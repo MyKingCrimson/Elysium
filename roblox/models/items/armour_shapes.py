@@ -2,7 +2,7 @@
 
 Purpose: outlines cut into a plate that follows the body (drops, leaves, rays, arches, shells), chamfered blocks, plain coat parts.
 Dependencies: plate.py, armour_smith.py, armour_irons.py (cut, coat, quilted_thigh).
-Public API: lobe, OUTLINE, blockish, small, coat_arm, coat_leg, sole, tables.
+Public API: lobe, poleyn, OUTLINE, blockish, small, coat_arm, coat_leg, sole, tables.
 """
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ OUTLINE = {
     "ray": ([0, 1], [1.0, 0.72]),
     "beam": ([0, 0.55, 1], [1.0, 0.62, 0.16]),
     "arch": ([0, 0.16, 0.34, 0.52, 1], [0.04, 0.55, 0.88, 1.0, 1.0]),
+    "kite": ([0, 0.28, 0.56, 0.78, 1], [0.04, 0.52, 1.0, 0.56, 0.05]),
+    "lancet": ([0, 0.20, 0.42, 0.72, 1], [0.04, 0.54, 1.0, 0.90, 0.78]),
     "shell": ([0, 0.10, 0.5, 1], [0.94, 1.0, 0.66, 0.26]),
 }
 
@@ -35,6 +37,14 @@ def lobe(name, rows, centre, half, shape, tone, n=5.0, us=5, belly=0.0, **kw):
     if belly:
         kw["bulge"] = lambda th, z: belly * np.clip(1 - (near(th, centre) / half) ** 2, 0, 1)
     return K.limb(name, rows, (centre - half, centre + half), n, us=list(stations), vs=list(at), tone=tone, sides=lambda v: half * (1 - np.interp(v, at, share)), **kw)
+
+
+def poleyn(name, rows, shape, tone, half=29, keel=0.11, edge=lambda c: 0.0, **kw):
+    """A knee plate of its own: narrow, so a gap stays between the legs, and folded to one sharp ridge down the middle.
+    Two round plates side by side read as a bottom."""
+    fold = lambda th, z: keel * np.clip(1 - near(th, 0) / half, 0, 1)
+    ridge = lambda c: 0.055 * np.clip(1 - near(I.heading(c), 0) / half, 0, 1) + edge(c)
+    return lobe(name, rows, 0, half, shape, tone, us=[-half, -half * 0.5, 0, half * 0.5, half], bulge=fold, relief=ridge, **kw)
 
 
 CHAMFER = [-180, -146, -124, -56, -34, 34, 56, 124, 146, 180]

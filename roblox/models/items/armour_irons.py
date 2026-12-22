@@ -321,7 +321,7 @@ def coldiron_torso():
     """A keeled breastplate cut with chevrons, pointed lames below it, fleece at the neck."""
     parts = coat(BONE, collar=False)
     # a thick roll of fleece round the neck, thin under the chin where a long beard hangs
-    parts.append(fleece("Fleece", [(0.64, 0.90, 0.60), (0.72, 1.03, 0.74), (0.84, 1.04, 0.76), (0.94, 0.90, 0.64), (0.92, 0.55, 0.42)], n=3.6, us=21, bulge=lambda th, z: -0.17 * np.clip(1 - near(th, 0) / 40, 0, 1)))
+    parts.append(fleece("Fleece", [(0.64, 0.90, 0.60), (0.72, 1.03, 0.74), (0.84, 1.04, 0.76), (0.94, 0.90, 0.64), (0.92, 0.55, 0.42)], n=3.6, us=21, bulge=lambda th, z: -0.17 * np.clip(1.7 - near(th, 0) / 40, 0, 1)))
 
     def breast(c):
         a = np.abs(c.x)
@@ -343,8 +343,8 @@ def coldiron_torso():
         parts.append(staple(f"SideStaple{s}", (s * 0.93, -0.50, 0.20), (s * 0.8, -0.6, 0), wide=0.12))
         path = [(s * 0.62, -0.585, 0.64), (s * 0.63, -0.50, 0.83), (s * 0.63, 0.0, 0.885), (s * 0.62, 0.50, 0.845), (s * 0.60, 0.59, 0.56)]
         parts.append(ribbon(f"Strap{s}", path, 0.20, CI_DEEP, across=(1, 0, 0), us=7, vs=2, thick=0.035, rims="bt", flip=True, relief=lambda c: filed(c, 17, 90) + bevel(c, 0.03, 0.010, "bt")))
-    parts.append(disc("GemRim", (0, -0.765, 0.36), (0, -1, 0.12), 0.135, [(1, -0.04), (0.98, 0.035), (0.70, 0.05), (0, 0.02)], CI_DEEP, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
-    parts.append(disc("Gem", (0, -0.775, 0.36), (0, -1, 0.12), 0.092, [(1, 0.03), (0, 0.075)], GEM, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
+    parts.append(disc("GemRim", (0, -0.743, 0.36), (0, -1, 0.12), 0.135, [(1, -0.04), (0.98, 0.035), (0.70, 0.05), (0, 0.02)], CI_DEEP, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
+    parts.append(disc("Gem", (0, -0.753, 0.36), (0, -1, 0.12), 0.092, [(1, 0.03), (0, 0.075)], GEM, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
     # three ward nails on a cord at the hip: cold iron keeps the unquiet off the road
     parts.append(roll("NailCord", [(-0.62, -0.68, -0.50), (-0.80, -0.84, -0.60), (-0.98, -0.70, -0.50)], 0.022, A.CORD, sides=5))
     for k in range(3):

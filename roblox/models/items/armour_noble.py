@@ -142,22 +142,22 @@ def silver_glove():
             moon("Back", -0.20, 0.60, 0.60, 90, 38, 0.17, 0.14, SI_DEEP, n=6, us=5, thick=0.035)]
 
 
+def side_rings(c, z, radii, step, centre=90):
+    """Moon rings round the outer side of a leg: they open outward, so the two legs never make one round shape."""
+    return rings(c, near(heading(c), centre) / 57 * 0.6, c.P[..., 2] - z, radii, step)
+
+
 def silver_cuisse():
     return [coat_leg(NIGHT), limb("Thigh", [(-0.42, 0.59, 0.605), (0.0, 0.59, 0.61), (0.30, 0.575, 0.585)], (-52, 76), 5.5, us=[-52, -45, -31, 0, 31, 45, 60, 76], vs=3, tone=SI, rims="btlr", thick=0.045,
-                                  relief=lambda c: rings(c, c.x, c.y - 0.80, (0.34, 0.50), 0.012) + border(c)[0], layers=INK)]
+                                  relief=lambda c: side_rings(c, 0.10, (0.50, 0.70), 0.012) + border(c)[0], layers=INK)]
 
 
 def silver_greave():
     def shin(c):
-        side = near(heading(c), 0)
-        front = side < 90
-        x = np.where(front, side, near(heading(c), 180)) / 57 * 0.6
-        h = rings(c, x, c.y - 1.0, (0.50, 0.68), 0.010)
-        return h * smooth(0, 4, np.abs(side - 90)) + border(c, 0.034, 0.02, 0.014, "b")[0]
+        return side_rings(c, -0.62, (0.56, 0.78), 0.010, 116) + border(c, 0.034, 0.02, 0.014, "b")[0]
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.60, 0.62), (0.42, 0.58, 0.60)], FULL, 5.5, us=BOX, vs=4, tone=SI, relief=shin, rims="", layers=INK)]
-    parts.append(limb("Knee", [(0.34, 0.60, 0.65), (0.60, 0.62, 0.70), (0.86, 0.595, 0.64)], (-60, 60), 4.5, us=[-60, -45, -28, 0, 28, 45, 60], vs=4, tone=SI, rims="btlr", thick=0.05, high=lambda th: -0.10 * (near(th, 0) / 60) ** 2, relief=lambda c: rings(c, c.x, c.y - 0.30, (0.17,), 0.02) + border(c)[0], layers=INK))
-    parts.append(moon("KneeMoon", 0.20, 0.645, 0.735, 0, 68, 0.30, 0.34, SI, n=4.5, us=9))
-    parts.append(moon("CalfMoon", -0.50, 0.62, 0.635, 180, 72, 0.32, 0.36, SI_DEEP, n=5.5, us=9))
+    parts.append(S.poleyn("Knee", [(0.10, 0.60, 0.635), (0.50, 0.605, 0.655), (0.98, 0.59, 0.62)], "lancet", SI, n=4.5, edge=lambda c: border(c, 0.030, 0.018, 0.012)[0]))
+    parts.append(moon("CalfMoon", -0.44, 0.625, 0.64, 116, 48, 0.36, 0.42, SI_DEEP, n=5.5, us=9))
     return parts + [A.joint(NIGHT, KNEE)]
 
 
@@ -446,7 +446,7 @@ def platinum_greave():
         c.x = near(heading(c), 0) / 57 * 0.6 * np.sign(c.P[..., 0])
         return lattice(c, 0.19, 0.08, "b") + 0.016 * smooth(0.02, 0.0, np.abs(near(heading(c), 180) / 57 * 0.6))
     parts = [limb("Greave", [(-0.60, 0.58, 0.585), (-0.15, 0.595, 0.615), (0.42, 0.575, 0.595)], FULL, 5.5, us=BOX, vs=4, tone=PL, relief=shin, rims="", layers=lambda c, h: [(c.ink, PL_LINE)])]
-    parts.append(lobe("Knee", [(0.90, 0.595, 0.64), (0.50, 0.615, 0.69), (0.10, 0.60, 0.65)], 0, 52, "arch", PL_RIM, n=5, us=7, belly=0.05, flip=True, relief=lambda c: border(c, 0.034, 0.02, 0.014)[0] + spine(c)))
+    parts.append(S.poleyn("Knee", [(1.0, 0.59, 0.62), (0.50, 0.605, 0.655), (0.10, 0.60, 0.635)], "lancet", PL_RIM, n=5, flip=True, edge=lambda c: border(c, 0.030, 0.018, 0.012)[0]))
     return parts + [A.joint(PLUM, KNEE)]
 
 

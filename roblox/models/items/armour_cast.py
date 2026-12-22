@@ -145,7 +145,7 @@ def crimson_greave():
     def shin(c):
         return runs(c, 7, 1.2, 0.045) * smooth(0.03, 0.12, c.eb) + lip(c, "b", 0.018)
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.605, 0.625), (0.42, 0.58, 0.60)], FULL, 5, us=BOX, vs=4, tone=CR, relief=shin, rims="")]
-    parts.append(lobe("Knee", [(0.16, 0.60, 0.65), (0.52, 0.625, 0.72), (0.86, 0.59, 0.63)], 0, 56, "drop", CR, n=4.5, us=7, belly=0.05, relief=lambda c: runs(c, 2.5, 0.6, 0.040) * smooth(0.04, 0.16, c.e) + lip(c, "btlr", 0.018)))
+    parts.append(S.poleyn("Knee", [(-0.06, 0.60, 0.635), (0.50, 0.61, 0.665), (0.98, 0.585, 0.61)], "kite", CR, n=4.5, thick=0.055, edge=lambda c: lip(c, "btlr", 0.016)))
     return parts + [A.joint(CR_COAT, KNEE)]
 
 
@@ -174,7 +174,7 @@ def bound(name, z, a, b, turns=4, span=FULL, us=None, n=5.0):
 
 
 def mithral_helm():
-    """Leaves folded round an open face: one down the nose, one on each cheek, the rest swept back."""
+    """Leaves folded round an open face: one on the brow, one on each cheek, the rest swept back."""
     rows = [(0.10, 0.665, 0.68), (0.36, 0.67, 0.69), (0.62, 0.56, 0.58), (0.78, 0.30, 0.32), (0.83, 0.004, 0.004)]
     parts = [limb("Skull", rows, FULL, 2.6, us=13, vs=5, tone=MI_DEEP, rims="b", thick=0.04, relief=lambda c: -0.010 * smooth(0.014, 0.0, np.abs(c.u * 12 % 1 - 0.5) * c.width / 12))]
     for k, (centre, tilt) in enumerate(((180, 0), (128, 0), (-128, 0))):
@@ -184,9 +184,10 @@ def mithral_helm():
         # crown leaves lie back over the skull, their tips past the nape
         parts.append(crown_leaf(f"Crown{s}", (14, 158), s * 38, 46, 0.03))
     parts.append(crown_leaf("CrownMid", (16, 166), 0, 50, 0.06))
-    parts.append(leaf("Nose", [(-0.30, 0.70, 0.80), (0.02, 0.71, 0.775), (0.30, 0.70, 0.735)], 0, 15, n=2.6, us=3, belly=0.05))
+    # a short leaf on the brow only: the drawn eyes sit close together, just under it
+    parts.append(leaf("Brow", [(0.10, 0.655, 0.665), (0.26, 0.685, 0.715), (0.46, 0.64, 0.665)], 0, 17, n=2.6, us=3, belly=0.03))
     parts.append(bound("Band", 0.20, 0.705, 0.725, 3, n=2.6, us=17))
-    parts.append(disc("Gem", (0, -0.80, 0.21), (0, -1, 0.05), 0.066, [(1, -0.02), (0.7, 0.03), (0, 0.045)], GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a))) ** 6))
+    parts.append(disc("Gem", (0, -0.755, 0.27), (0, -1, 0.05), 0.060, [(1, -0.02), (0.7, 0.03), (0, 0.045)], GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a))) ** 6))
     return parts
 
 
