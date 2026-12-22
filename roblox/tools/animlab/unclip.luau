@@ -36,11 +36,13 @@ local function unclip(KIN, frames, n, o)
 		local ax, ay, az = math.max(px, 0), math.max(py, 0), math.max(pz, 0)
 		return math.max(0, r - math.sqrt(ax * ax + ay * ay + az * az))
 	end
+	local FAR = math.sqrt(0.5 ^ 2 + (0.72 + 1.01) ^ 2) - 0.01 -- a straight arm
+	local ANIM = require({ __mod = "WeaponAnims" })
 	local function hilt(p, b) -- where the runtime puts the left hand (WeaponAnims.leftArmIK)
 		local t = KIN.part(RIG, p, "W")
 		local s = t * V3(-1, 0.56, 0)
 		local rest = s + t.LookVector * 1.6 - t.UpVector * 0.6 + t.RightVector * 0.4
-		return b.grip.Position + b.axis * math.clamp((rest - b.grip.Position):Dot(b.axis), two[1], two[2]), s
+		return b.grip.Position + b.axis * ANIM.leftHold(b.grip.Position, b.axis, s, rest, FAR * 0.94, two), s
 	end
 	-- one arm at one frame: returns the wanted change of its six angles
 	local function solve(arm, i, p, was, first)
@@ -183,7 +185,6 @@ local function unclip(KIN, frames, n, o)
 	-- The left arm that holds the hilt of a two-handed weapon has one freedom left: how far the elbow swings
 	-- round the line from shoulder to hand (phi, 0 = down and out). The rest follows WeaponAnims.leftArmIK.
 	local L1, L2 = V3(-0.5, -0.72, 0).Magnitude, 1.01
-	local FAR = math.sqrt(0.5 ^ 2 + (0.72 + L2) ^ 2) - 0.01 -- a straight arm
 	local function ring(t, s, at) -- the circle the elbow can stand on
 		local to = at - s
 		local far = to.Magnitude

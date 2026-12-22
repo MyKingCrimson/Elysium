@@ -250,6 +250,15 @@ local function limbRotation(a, b, ref)
 	return CFrame.fromMatrix(Vector3.zero, x.Unit, up)
 end
 
+-- Where along the shaft the left hand holds: the comfortable spot, or as near to it as a bent arm can reach.
+function A.leftHold(grip, axis, shoulder, rest, reach, gripRange)
+	local t = (rest - grip):Dot(axis)
+	local mid = (shoulder - grip):Dot(axis)
+	local off = (shoulder - grip - axis * mid).Magnitude
+	local free = math.sqrt(math.max(0, reach * reach - off * off))
+	return math.clamp(math.clamp(t, mid - free, mid + free), gripRange[1], gripRange[2])
+end
+
 -- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
 -- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
 -- the shaft from the right hand the left hand may hold (+ towards the head).
@@ -276,13 +285,7 @@ function A.leftArmIK(char, gripRange)
 	local s = (tcf * sc0).Position
 	local gcf = grip.CFrame
 	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
-	local t = math.clamp((rest - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
-	local target = gcf.Position + gcf.UpVector * t
-	if (target - s).Magnitude > reach then
-		-- out of reach: grab the spot on the shaft nearest the shoulder instead
-		t = math.clamp((s - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
-		target = gcf.Position + gcf.UpVector * t
-	end
+	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
 	local toT = target - s
 	if toT.Magnitude < 1e-3 then return end
 	local dir = toT.Unit

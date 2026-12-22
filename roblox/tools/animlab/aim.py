@@ -22,7 +22,7 @@ for f in [a for a in sys.argv[1:] if a != "-v"]:
         elif d["edge"] in ("single", "double"):
             ac = vel - X * (vel * X).sum(1)[:, None]; sp = np.linalg.norm(ac, axis=1); e = ang(S, ac)
             e = np.minimum(e, 180 - e) if d["edge"] == "double" else e
-            live = sp > 0.35 * sp.max(); e = float((e * sp)[live].sum() / sp[live].sum()); E.append(e)
+            live = sp > 0.35 * sp.max(); live[[0, -1]] = False; e = float((e * sp)[live].sum() / sp[live].sum()); E.append(e)
             if e > 15: bad.append(f"{d['weapon']} {m}: edge {e:.0f} off the cut")
 print(f"{len(T)} thrusts, point off its way by {np.mean(T or [0]):.1f} degrees on average, worst {max(T or [0]):.0f}; {len(E)} cuts, edge off by {np.mean(E or [0]):.1f}, worst {max(E or [0]):.0f}")
 for b in bad: print(" ", b)
