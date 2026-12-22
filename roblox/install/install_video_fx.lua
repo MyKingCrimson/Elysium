@@ -277,7 +277,7 @@ local StrikeData = {
 					{ Side = 3.5, Strength = 0.14, Width = 1.4, Height = 9 },
 				},
 				Count = { [0] = 1, 3, 5, 5 },
-				Shaft = Theme.Strike.Holy:Lerp(Theme.Color.Gold, 0.35), Glow = { Day = 0.1, Night = 1 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint
+				Shaft = Theme.Strike.Holy:Lerp(Theme.Color.Gold, 0.35), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 2.4, Night = 1.3 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
 				MoteSide = 1.8, -- the motes rise from the ground this far to each side, never past the face
 				Lean = 8, -- degrees, all the same way: parallel is what tells light from fire
 				Start = 0.12, Swell = 0.18, Release = 0.35, ReleaseTime = 0.45, Edge = 2.5, -- the dark rises from the ground as one soft edge, Edge studs deep
@@ -291,8 +291,8 @@ local StrikeData = {
 				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
 				Cut = { Body = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.7), Rim = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.35), Linger = { 0.05, 0.06 }, Width = 0.5, Emission = 0 },
 				Shapes = { "BloodStrikeSplashA", "BloodStrikeSplashB" }, -- skinned meshes in ReplicatedStorage.StrikeAssets, each with a "...Glow" shell; without them the plain drops are drawn
-				Body = Theme.Strike.Blood, Material = Enum.Material.SmoothPlastic, Shine = 0.12, -- near-black and wet
-				Edge = Theme.Strike.BloodEdge, Glow = { Day = 0.25, Night = 0.1 }, GlowFrom = 1, -- the rim round it: transparency by day and night, lowest level that draws it
+				Body = Theme.Strike.Blood:Lerp(Theme.Strike.BloodEdge, 0.35), Material = Enum.Material.SmoothPlastic, Shine = 0.12, -- near-black and wet
+				Edge = Theme.Strike.BloodGlow, Glow = { Day = 0.25, Night = 0.1 }, GlowFrom = 1, -- the rim round it: transparency by day and night, lowest level that draws it
 				Life = 1.5, -- seconds after the last hit before a broken combo's blood fades
 				Fade = 0.35, Longest = 8, -- seconds a splash can hang at most, however long the combo
 				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
@@ -1118,7 +1118,7 @@ elements.Holy = {
 		local look = (foot - camera.CFrame.Position) * Vector3.new(1, 0, 1)
 		look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
 		local side = look:Cross(UP)
-		local lean = math.rad(row.Lean)
+		local lean, power = math.rad(row.Lean), if isNight() then row.Power.Night else row.Power.Day
 		local axis = UP * math.cos(lean) + side * math.sin(lean)
 		local texture = image("HolyStrikeShaft")
 		local shafts: { any } = {}
@@ -1150,7 +1150,7 @@ elements.Holy = {
 					for k = 0, 8 do
 						local y = H * k / 8
 						local light = smooth(0, 1.5, y + 0.4) * (1 - smooth(H - 4, H, y)) * smooth(edge, edge + row.Edge, y)
-						keys[k + 1] = NumberSequenceKeypoint.new(k / 8, 1 - light * swell * shaft.spec.Strength)
+						keys[k + 1] = NumberSequenceKeypoint.new(k / 8, 1 - math.min(light * swell * shaft.spec.Strength * power, 1))
 					end
 					shaft.link.beam.Transparency = NumberSequence.new(keys)
 					shaft.link.beam.Enabled = true
@@ -1265,8 +1265,17 @@ local function homeOf(attacker: Model?): Vector3?
 	return if root then root.Position + UP * 1.5 else nil
 end
 
+-- The point above and behind the victim's head where the liquid gathers before it goes home.
+local function gatherAt(row: any, target: Model, attacker: Model?, fallback: Vector3): Vector3
+	local root, from = rootOf(target), rootOf(attacker)
+	local at = if root then root.Position else fallback
+	local away = if from then (at - from.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	return at + UP * row.Return.Over + (if away.Magnitude > 1e-3 then away.Unit else Vector3.zero) * row.Return.Behind
+end
+
 -- The thin stream from the point above the victim's head to the blade: strands wound round each other.
-local function stream(row: any, attacker: Model?, from: Vector3, startsAt: number, waves: number)
+-- It follows the victim: a finisher knocks them back while their liquid gathers.
+local function stream(row: any, target: Model, attacker: Model?, hitAt: Vector3, startsAt: number, waves: number)
 	local cfg = row.Return.Stream
 	local strands: { { Link } } = {}
 	for k = 1, cfg.Strands[host.level()] do
@@ -1280,6 +1289,7 @@ local function stream(row: any, attacker: Model?, from: Vector3, startsAt: numbe
 		end
 	end
 	local tailAt = cfg.Tail + row.Return.Next * waves
+	local from = gatherAt(row, target, attacker, hitAt)
 	host.run({
 		step = function(now: number): boolean
 			local t = now - startsAt
@@ -1289,6 +1299,7 @@ local function stream(row: any, attacker: Model?, from: Vector3, startsAt: numbe
 			local front = (t - cfg.From) / cfg.Run * (1 + cfg.Soft)
 			local tail = (t - tailAt) / cfg.TailRun * (1 + cfg.Soft)
 			-- level with the gathering point until it is above the blade, then down to it
+			if rootOf(target) then from = gatherAt(row, target, attacker, hitAt) end
 			local hand = rootOf(attacker)
 			local bend = Vector3.new(home.X, math.max(from.Y, home.Y) + cfg.Lift, home.Z) + (if hand then hand.CFrame.LookVector:Cross(UP) * cfg.Bow else Vector3.zero)
 			local run = home - from
@@ -1317,14 +1328,6 @@ local function stream(row: any, attacker: Model?, from: Vector3, startsAt: numbe
 	})
 end
 
--- The point above and behind the victim's head where the liquid gathers before it goes home.
-local function gatherAt(row: any, target: Model, attacker: Model?, fallback: Vector3): Vector3
-	local root, from = rootOf(target), rootOf(attacker)
-	local at = if root then root.Position else fallback
-	local away = if from then (at - from.Position) * Vector3.new(1, 0, 1) else Vector3.zero
-	return at + UP * row.Return.Over + (if away.Magnitude > 1e-3 then away.Unit else Vector3.zero) * row.Return.Behind
-end
-
 local function combo(target: Model, attacker: Model?): { any }
 	local list = {}
 	for _, sp in splashes do
@@ -1348,7 +1351,7 @@ elements.Blood = {
 		end
 		if info.finisher then
 			for i, sp in older do sp.backAt = now + row.Return.After + row.Return.Next * i end
-			stream(row, info.attacker, gatherAt(row, info.target, info.attacker, info.position), now + row.Return.After, #older)
+			stream(row, info.target, info.attacker, info.position, now + row.Return.After, #older)
 		end
 		turnOf += 1
 		local shape = shapeOf(row.Shapes[turnOf % #row.Shapes + 1])
@@ -1391,7 +1394,7 @@ elements.Blood = {
 				if not splash.backAt then
 					fade = math.max(smooth(row.Life, row.Life + row.Fade, t - splash.last), smooth(row.Longest, row.Longest + row.Fade, age))
 				end
-				if back > 0 and not over then over = gatherAt(row, splash.target, splash.attacker, info.position) end
+				if back > 0 and (not over or rootOf(splash.target)) then over = gatherAt(row, splash.target, splash.attacker, info.position) end
 				if back > 0 and not homeOf(splash.attacker) then fade = smooth(0, row.Fade, back) end
 				if fade >= 1 then return false end
 				local thrown = 1 - math.exp(-row.Throw * age)
@@ -1461,6 +1464,16 @@ function StrikeSchools.init(lent: Host)
 		local texture = image(name)
 		if texture then table.insert(warm, takeLink(texture, Color3.new(1, 1, 1), 0, 0, 1)) end
 	end
+	-- the same for the blood splash: its first one showed the thin shell without the liquid
+	local skins: { { template: MeshPart, skin: Skin } } = {}
+	for _, name in ROWS.blood.Shapes do
+		local shape = shapeOf(name)
+		if shape then
+			for _, template in { shape.body, shape.glow } do
+				table.insert(skins, { template = template, skin = takeSkin(template, Color3.new(), Enum.Material.SmoothPlastic, 0) })
+			end
+		end
+	end
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
@@ -1473,10 +1486,17 @@ function StrikeSchools.init(lent: Host)
 					link.beam.Transparency = NumberSequence.new(0.98)
 					link.beam.Enabled = true
 				end
+				for _, entry in skins do
+					entry.skin.part.CFrame = camera.CFrame * CFrame.new(0, 0, -40)
+					entry.skin.part.Transparency = 0.98
+				end
 			end
 			return now - t0 < 8
 		end,
-		done = function() giveAll(warm) end,
+		done = function()
+			giveAll(warm)
+			for _, entry in skins do giveSkin(entry.template, entry.skin) end
+		end,
 	})
 end
 
@@ -3204,7 +3224,7 @@ UI.Strike = {
 	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"),
 	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
 	Holy = UI.Color.CastGold,
-	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), -- near-black with a faint glow (owner's pick, Dec 22); never red
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 ]=] }, { [=[
 UI.Color.Poise = UI.Color.Stamina

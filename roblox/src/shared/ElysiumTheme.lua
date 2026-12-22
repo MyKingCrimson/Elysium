@@ -62,7 +62,7 @@ UI.Strike = {
 	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"),
 	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
 	Holy = UI.Color.CastGold,
-	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), -- near-black with a faint glow (owner's pick, Dec 22); never red
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 -- BackgroundTransparency for the tokens that carry an alpha.
 UI.Alpha = { Wash = 0.9, HudPlate = 0.1, Scrim = 0.53 }

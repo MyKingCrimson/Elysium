@@ -263,7 +263,7 @@ local StrikeData = {
 					{ Side = 3.5, Strength = 0.14, Width = 1.4, Height = 9 },
 				},
 				Count = { [0] = 1, 3, 5, 5 },
-				Shaft = Theme.Strike.Holy:Lerp(Theme.Color.Gold, 0.35), Glow = { Day = 0.1, Night = 1 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint
+				Shaft = Theme.Strike.Holy:Lerp(Theme.Color.Gold, 0.35), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 2.4, Night = 1.3 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
 				MoteSide = 1.8, -- the motes rise from the ground this far to each side, never past the face
 				Lean = 8, -- degrees, all the same way: parallel is what tells light from fire
 				Start = 0.12, Swell = 0.18, Release = 0.35, ReleaseTime = 0.45, Edge = 2.5, -- the dark rises from the ground as one soft edge, Edge studs deep
@@ -277,8 +277,8 @@ local StrikeData = {
 				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
 				Cut = { Body = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.7), Rim = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.35), Linger = { 0.05, 0.06 }, Width = 0.5, Emission = 0 },
 				Shapes = { "BloodStrikeSplashA", "BloodStrikeSplashB" }, -- skinned meshes in ReplicatedStorage.StrikeAssets, each with a "...Glow" shell; without them the plain drops are drawn
-				Body = Theme.Strike.Blood, Material = Enum.Material.SmoothPlastic, Shine = 0.12, -- near-black and wet
-				Edge = Theme.Strike.BloodEdge, Glow = { Day = 0.25, Night = 0.1 }, GlowFrom = 1, -- the rim round it: transparency by day and night, lowest level that draws it
+				Body = Theme.Strike.Blood:Lerp(Theme.Strike.BloodEdge, 0.35), Material = Enum.Material.SmoothPlastic, Shine = 0.12, -- near-black and wet
+				Edge = Theme.Strike.BloodGlow, Glow = { Day = 0.25, Night = 0.1 }, GlowFrom = 1, -- the rim round it: transparency by day and night, lowest level that draws it
 				Life = 1.5, -- seconds after the last hit before a broken combo's blood fades
 				Fade = 0.35, Longest = 8, -- seconds a splash can hang at most, however long the combo
 				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
