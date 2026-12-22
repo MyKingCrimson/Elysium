@@ -376,9 +376,9 @@ const BLOOD=MODE=='blood';const cord=[];const drops=[];let cordBroken=false,snap
 const cordMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0},night:{value:NIGHT?1:0},grey:{value:GREY?1:0}},
  vertexShader:`attribute vec3 bv;varying vec3 vb;void main(){vb=bv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float t,night,grey;varying vec3 vb;void main(){float x=vb.x,s=vb.y,e=vb.z; // x across -1..1 (+1 = upper edge), s 0 head..1 tail, e alpha
-  vec3 body=mix(vec3(.13,.02,.05),vec3(.38),grey);float al=(1.-smoothstep(.7,1.,abs(x)))*e;
-  float ph=fract(s*1.3-t*4.);float hl=exp(-pow((x-.35)/.13,2.))*smoothstep(0.,.08,ph)*(1.-smoothstep(.1,.35,ph));vec3 c=body+mix(vec3(.55,.42,.46),vec3(.75),grey)*hl*.8;
-  c=mix(c,mix(vec3(.42,.2,.27),vec3(.7),grey),smoothstep(.8,.9,x)*night*.7);gl_FragColor=vec4(c*al,al);}`});
+  vec3 body=mix(mix(vec3(.13,.02,.05),vec3(.06,.015,.03),night),vec3(.38),grey);float al=(1.-smoothstep(.7,1.,abs(x)))*e;
+  float ph=fract(s*1.3-t*4.);float hl=exp(-pow((x-.35)/.13,2.))*smoothstep(0.,.08,ph)*(1.-smoothstep(.1,.35,ph));vec3 c=body+mix(vec3(.55,.42,.46),vec3(.75),grey)*hl*mix(.8,.35,night);
+  c=mix(c,mix(vec3(.42,.2,.27),vec3(.7),grey),smoothstep(.86,.93,x)*night*.7);gl_FragColor=vec4(c*al,al);}`});
 const cordGeo=new T.BufferGeometry();const cordM=new T.Mesh(cordGeo,cordMat);cordM.frustumCulled=false;cordM.renderOrder=3;if(BLOOD)sc.add(cordM);
 const dropMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{grey:{value:GREY?1:0},night:{value:NIGHT?1:0}},
  vertexShader:`attribute vec4 dv;varying vec4 vd;void main(){vd=dv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -396,40 +396,42 @@ const BULGE=[.15,.38,.6,.82]; // swollen places along the cord (head 0 .. tail 1
 const bulgeAt=(s,t)=>{let m=0;const sl=Math.min(Math.max(0,t-TW),TS-TW)*.9;for(const c of BULGE){m=Math.max(m,Math.exp(-Math.pow((s-c-sl)/.07,2)))}return m};
 // the snap is keyed by hand: 5 curve poses (tail -> head), blended per node with Catmull-Rom in time. Fast into d, held dead still, no ease out.
 const V=(x,y,z)=>new T.Vector3(x,y,z);
-// all poses stay on the sword side (z >= 3, the target's body is within ~1 stud of z 0.4) and at least 1 stud above the ground
-const POSE_B=[V(5.0,5.4,1.6),V(5.6,4.4,2.0),V(6.2,3.2,2.5),V(6.6,2.2,3.0),V(5.6,1.6,3.4),V(4.2,1.8,3.6),V(3.0,2.4,3.7)]; // lower half shot past the target, upper half hangs back: an S
-const POSE_C=[V(6.6,4.6,2.8),V(7.3,5.1,2.8),V(7.9,4.7,2.9),V(7.6,3.9,3.0),V(6.3,3.4,3.2),V(4.8,3.2,3.4),V(3.3,3.2,3.6)]; // bend in the upper third, the tail folds back in a tight hook
-const POSE_D=[V(10.,4.3,3.0),V(8.9,4.2,3.1),V(7.8,4.05,3.2),V(6.7,3.9,3.3),V(5.6,3.75,3.4),V(4.5,3.6,3.5),V(3.4,3.5,3.6)]; // cracked round at chest height: nearly straight, stretched, the end well past the target
+// v5 rule: the cord stays the sword's from start to end and cracks UP beside the target, above the heads. Poses are written for the
+// blade point H0 at the snap and follow the blade (weight 1 at the head, 0 at the tail). Sword side = +z.
+const POSE_B=[V(4.6,5.6,1.6),V(4.0,4.6,2.2),V(3.2,3.6,2.9),V(2.2,3.2,3.8),V(1.6,2.4,4.4),V(1.3,1.7,3.6),V(1.09,1.2,2.88)]; // lower part swings out to the sword side, upper half hangs back: the S
+const POSE_C=[V(3.4,6.2,2.4),V(2.4,6.8,3.0),V(1.8,6.0,3.6),V(2.0,4.8,3.8),V(1.8,3.6,3.6),V(1.4,2.4,3.2),V(1.09,1.2,2.88)]; // rising from the blade on the sword side, the bend travelling up
+const POSE_D=[V(3.3,8.6,3.2),V(3.0,7.4,3.25),V(2.65,6.2,3.25),V(2.3,5.0,3.2),V(1.95,3.75,3.1),V(1.55,2.5,3.0),V(1.09,1.2,2.88)]; // the crack: steep (~70 deg), end ~3 studs above the target's head, tilted a little forward
 const KEYS=[0,.03,.05,.065,.105];const TEAR0=.105,TEARD=.06;
 function resample(ctrl,n){const P=[];const M=(ctrl.length-1)*8;for(let k=0;k<=M;k++)P.push(cr4(ctrl,k/8));const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+P[i].distanceTo(P[i-1]));const out=[];
  for(let j=0;j<n;j++){const d=L[L.length-1]*j/(n-1);let i=1;while(i<L.length-1&&L[i]<d)i++;const f=(d-L[i-1])/Math.max(1e-5,L[i]-L[i-1]);out.push(P[i-1].clone().lerp(P[i],f))}return out}
-let poses=null;
-function bloodStep(t,hand,tip,pt){if(!BLOOD)return;bladeH=hand.clone();bladeT=tip.clone();const anchor=tip.clone();if(anchor.y<1.1){anchor.y=1.1}
+let poses=null,H0=null;
+function bloodStep(t,hand,tip,pt){if(!BLOOD)return;bladeH=hand.clone();bladeT=tip.clone();const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));const anchor=hand.clone().lerp(tip,fy);
  if(t>=TW+.02&&t<=TS&&pt){const tv=tip.clone().sub(pt).divideScalar(DT);lastTV.copy(tv);
   if(!cord.length||cord[cord.length-1].p.distanceTo(anchor)>.3){cord.push({p:anchor.clone(),v:tv.clone().multiplyScalar(.5),rest:.3});if(cord.length>13)cord.shift()}}
  const N=cord.length;if(!N)return;
  if(t<=TS){const f=cord.map(()=>new T.Vector3());
   for(let i=0;i<N-1;i++){const a=cord[i],b=cord[i+1];const d=b.p.clone().sub(a.p);const L=d.length()||1e-4;d.divideScalar(L);const rv=b.v.clone().sub(a.v).dot(d);const F=d.multiplyScalar(420*(L-a.rest)+7*rv);f[i].add(F);f[i+1].sub(F)}
   for(let i=0;i<N;i++){const o=cord[i];if(i==N-1){o.p.copy(anchor);o.v.set(0,0,0);continue}o.v.addScaledVector(f[i],DT);o.v.y-=4*DT;o.v.multiplyScalar(1-1.8*DT);o.p.addScaledVector(o.v,DT);if(o.p.y<1){o.p.y=1;if(o.v.y<0)o.v.y=0}}return}
- if(!snapT){snapT=t;const A=cord.map(o=>o.p.clone());A.forEach(p=>p.y=Math.max(p.y,1));poses=[A,resample(POSE_B,N),resample(POSE_C,N),resample(POSE_D,N)];poses.push(poses[3])}
+ if(!snapT){snapT=t;const A=cord.map(o=>o.p.clone());A.forEach(p=>p.y=Math.max(p.y,1));H0=anchor.clone();poses=[A,resample(POSE_B,N),resample(POSE_C,N),resample(POSE_D,N)];poses.push(poses[3])}
  const r=t-snapT;if(r<=KEYS[4]){let k=0;while(k<3&&r>KEYS[k+1])k++;const u=Math.min(1,(r-KEYS[k])/(KEYS[k+1]-KEYS[k]));
-  for(let i=0;i<N;i++){const g=j=>poses[Math.max(0,Math.min(4,j))][i];cord[i].p.copy(k>=3?poses[3][i]:cr(g(k-1),g(k),g(k+1),g(k+2),u))}}
+  const sh=anchor.clone().sub(H0);for(let i=0;i<N;i++){const g=j=>poses[Math.max(0,Math.min(4,j))][i];cord[i].p.copy(k>=3?poses[3][i]:cr(g(k-1),g(k),g(k+1),g(k+2),u)).addScaledVector(sh,i/(N-1))}}
+ else{const sh=anchor.clone().sub(H0);for(let i=0;i<N;i++)cord[i].p.copy(poses[3][i]).addScaledVector(sh,i/(N-1))}
  // tearing from the tail inward over 0.06 s: each swelling becomes a clump of long drops in the cord's shape; tail pieces fastest
  for(let b=BULGE.length-1;b>=0;b--){const sb=BULGE[b]+(TS-TW)*.9;const tt=TEAR0+TEARD*(1-Math.min(1,sb));if(r>=tt&&!cord['torn'+b]){cord['torn'+b]=1;const n=[2,3,1,2][b];seed=700+b*31;
    const fi=(1-Math.min(.97,sb))*(N-1);const i0=Math.floor(fi);const p=cord[i0].p.clone().lerp(cord[Math.min(N-1,i0+1)].p,fi-i0);const tg=cord[Math.max(0,i0-1)].p.clone().sub(cord[Math.min(N-1,i0+1)].p).normalize();
-   const base=poses[3][0].clone().sub(poses[3][N-1]).normalize();
+   const base=V(.35,1,.05).normalize();
    for(let j=0;j<n;j++){const ang=((b+j*.37)/BULGE.length-.5)*40*Math.PI/180+(R()-.5)*.12;const axis=new T.Vector3(0,1,0);const dir=base.clone().applyAxisAngle(axis,ang).add(new T.Vector3(0,(R()-.4)*.25,0)).normalize();
-    const sp=(8+14*Math.min(1,sb))*(.85+R()*.3);const side=tg.clone().cross(dir).normalize();drops.push({p:p.clone().addScaledVector(tg,(j-(n-1)/2)*.5).addScaledVector(side,(j%2?1:-1)*.2*j),v:dir.multiplyScalar(sp*(.8+.2*j)),ax0:tg.clone(),t0:t,r:[.17,.25,.19,.08][b]*(.85+R()*.3),life:.22+R()*.1})}}}
- for(const d of drops){d.v.y-=6*DT;d.v.multiplyScalar(1-1.2*DT);d.p.addScaledVector(d.v,DT)}
+    const sp=(4.5+4*Math.min(1,sb))*(.85+R()*.3);const side=tg.clone().cross(dir).normalize();drops.push({p:p.clone().addScaledVector(tg,(j-(n-1)/2)*.5).addScaledVector(side,(j%2?1:-1)*.2*j),v:dir.multiplyScalar(sp*(.8+.2*j)),ax0:tg.clone(),t0:t,r:[.17,.25,.19,.08][b]*(.85+R()*.3),life:Math.max(.16,dir.y*sp/22+.04)})}}}
+ for(const d of drops){d.v.y-=22*DT;d.v.multiplyScalar(1-1.2*DT);d.p.addScaledVector(d.v,DT)}
  if(r>TEAR0+TEARD+.01)cordBroken=true}
 function stripBuild(pts,wf,pos,bv,id,alpha){const cp=cam.position;const n=pts.length;const base=pos.length/3;let pn=null;
  for(let i=0;i<n;i++){const p=pts[i],tg=pts[Math.min(i+1,n-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();let nv=tg.clone().cross(cp.clone().sub(p).normalize()).normalize();if(!pn&&nv.y<0)nv.negate();if(pn&&nv.dot(pn)<0)nv.negate();pn=nv.clone();
-  const s=i/(n-1);const w=wf(s);for(const sg of[1,-1]){pos.push(p.x+nv.x*w*sg,p.y+nv.y*w*sg,p.z+nv.z*w*sg);bv.push(sg,s,alpha)}if(i<n-1){const b=base+i*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}}}
+  const s=i/(n-1);const w=wf(s)*(1-.75*smooth(.55,.9,Math.abs(tg.dot(cp.clone().sub(p).normalize()))));for(const sg of[1,-1]){pos.push(p.x+nv.x*w*sg,p.y+nv.y*w*sg,p.z+nv.z*w*sg);bv.push(sg,s,alpha)}if(i<n-1){const b=base+i*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}}}
 function cr4(P,u){const i=Math.floor(u),f=u-i;const g=k=>P[Math.max(0,Math.min(P.length-1,k))];return cr(g(i-1),g(i),g(i+1),g(i+2),f)}
 function bloodBuild(t){if(!BLOOD)return;cordMat.uniforms.t.value=t;const pos=[],bv=[],id=[];const N=cord.length;const r=snapT?t-snapT:-1;
  if(!cordBroken&&N>1&&bladeH){
   // head first: while the cord rides the blade its head clings along the outer 40%; in pose b it slides off the tip
-  const off=Math.max(r<0?0:Math.min(1,r/.03),1-smooth(1.1,1.8,bladeT.y));const raw=[];if(off<1){const tp=cord[N-1].p;for(const f of[.6,.75,.88])raw.push(bladeH.clone().lerp(bladeT,f+(1-f)*off).lerp(tp,off))}
+  const off=Math.max(r<0?0:1,1-smooth(1.1,1.8,bladeT.y));const raw=[];if(off<1){const tp=cord[N-1].p;for(const f of[.6,.75,.88])raw.push(bladeH.clone().lerp(bladeT,f+(1-f)*off).lerp(tp,off))}
   for(let i=N-1;i>=0;i--)raw.push(cord[i].p.clone());
   const pts=[];const M=(raw.length-1)*3;for(let k=0;k<=M;k++)pts.push(cr4(raw,k/3));
   const thin=r<0?0:smooth(KEYS[3]+.02,TEAR0+.02,r);const hard=r<0?0:Math.exp(-Math.pow((r-KEYS[3])/.03,2));const a0=Math.min(1,(t-TW-.02)/.03);
