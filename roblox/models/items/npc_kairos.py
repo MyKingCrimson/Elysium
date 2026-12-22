@@ -322,7 +322,7 @@ def luprecal():
     def ruff(u, v):  # set close under the jaw all the way round
         a = 2 * np.pi * v
         r = 0.6 + 0.4 * np.clip(u, 0, 1)
-        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.96 + 0.05 * u - 0.27 * np.clip(np.cos(a), 0, 1) * u + 0.07 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.3 * np.clip(-np.cos(a), 0, 1) * u
+        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.96 + 0.05 * u - np.clip(np.cos(a), 0, 1) * (0.11 + 0.12 * u) + 0.07 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.3 * np.clip(-np.cos(a), 0, 1) * u
     neck = S.skin("Ruff", "Cloth", ruff, (0, 0.5, 1), np.linspace(0, 1, 2 * folds + 1), 0.04, None, [PALE, LICH_GOLD], lambda u, v: (u > 0.93).astype(int), fine=(80, 640))
     chain = S.bar("Office", "Brass", [(0.62 * np.sin(t), -0.66 - 0.05 * np.cos(t), 0.7 - 0.56 * np.cos(t) ** 2) for t in np.linspace(-1.3, 1.3, 9)], [(0.045, 0.02)] * 9, segs=4, square=3, fine_family=BRASS)
     # the obsidian spire over its two lesser towers

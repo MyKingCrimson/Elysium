@@ -1,6 +1,6 @@
 """The people of the Gilded Path, dressed the same way as Hearthholm (npc_gear.py): full clothes, a role piece, a story detail.
 
-Purpose: Brother Ancel (road priest), Aldith Crane (waystation keeper), Mags Oakley (road crew), Harl (bandit).
+Purpose: Brother Ancel (road priest), Brother Tobin (road priest, off the road), Aldith Crane (waystation keeper), Mags Oakley (road crew), Harl (bandit).
 Gold appears only as road-coins. Dependencies: sculpt.py, forge.py, weapon_kit.py, npc_gear.py (body frame, belts, skirt).
 Public API: ITEMS, UNIT_OF, MAP_SIZE, WORKSHOP.
 """
@@ -128,6 +128,53 @@ def ancel_belt():
     strap = S.bar("Loop", "Leather", [(-0.76, -0.6, 0.02), (-0.7, -0.78, 0.0), (-0.54, -0.78, 0.0), (-0.48, -0.6, 0.02)], [(0.05, 0.014)] * 4, side=(0, 0, 1), fine_family=hide)
     buckle = S.loop("Buckle", "Brass", lambda u: (0.2 + 0.11 * _round(np.sin(2 * np.pi * u), 0.45), -0.615 + 0 * u, 0.06 + 0.13 * _round(np.cos(2 * np.pi * u), 0.45)), (0.022, 0.02), 10, 4, families=[K.BRASS])
     return _on("LowerTorso", [_belt("Belt", 0.06, hide, rim), buckle, purse, string, coins, handle, head, hoops, strap])
+
+
+# --------------------------------------------------------------------------
+# Brother Tobin Reeve: a road priest who has slept off the road for days, and carries for two
+# --------------------------------------------------------------------------
+RAIN, RAIN_DARK, WOOL, RUST_WOOL, TIN = "Cloth#6C7E8C~s1.4", "Cloth#46545F~s1.4", "Cloth#CDBE9C~s1.6", "Cloth#A4573C~s1.5", "Bone#A9ADAB~r0.6~h0.2"
+
+
+def tobin_cape():
+    """A short rain cape with the hood down, leaves and mud along the hem, and a pack of two bedrolls with two tin cups."""
+    def surf(u, v):  # u from the neck down, v from his right front edge over the back to the left one
+        a = 2 * np.pi * (0.1 + 0.8 * v)
+        out = np.interp(u, (0, 0.16, 0.36, 1), (0.5, 0.92, 1.13, 1.24))
+        low = -0.12 - 0.3 * np.clip(-np.cos(a), 0, 1)
+        z = np.where(u < 0.36, np.interp(u, (0, 0.16, 0.36), (0.97, 0.93, 0.7)), 0.7 + (low - 0.7) * (u - 0.36) / 0.64)
+        deep = np.interp(u, (0, 0.16, 0.36, 1), (0.9, 0.68, 0.58, 0.68))
+        fold = 1 + 0.03 * np.clip((u - 0.3) / 0.7, 0, 1) * np.cos(v * 10 * np.pi)
+        return -out * fold * _round(np.sin(a), 0.5), -out * deep * fold * _round(np.cos(a), 0.5), z
+    edge = lambda u, v: np.minimum((1 - u) * 1.6, np.minimum(v, 1 - v) * 5) < 0.05
+    muddy = lambda u, v: u > 0.86 + 0.07 * np.sin(v * 23) * np.sin(v * 9 + 1)
+    cape = S.skin("Cape", "Cloth", surf, (0, 0.16, 0.36, 1), np.linspace(0, 1, 20), 0.04, lambda u, v: 0.008 * edge(u, v), [RAIN, RAIN_DARK, "Cloth#7E6E54~s1.8"],
+                  lambda u, v: np.where(muddy(u, v), 2, edge(u, v).astype(int)), fine=(180, 620))
+    neck = lambda u: (0.74 * np.sin(2 * np.pi * u), 0.1 - 0.64 * np.cos(2 * np.pi * u), 0.9 - 0.2 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2 + 0.03 * np.clip(-np.cos(2 * np.pi * u), 0, 1))
+    hood = S.loop("Hood", "Cloth", neck, (0.13, 0.13), 14, 6, side=(0, 0, 1), square=2.4, relief=lambda u, v: 0.014 * np.sin(2 * np.pi * (2 * v + 4 * u)), families=[RAIN_DARK])
+    rolls = [S.turned(f"Bedroll{i}", "Cloth", [(0, 0.86), (r, 0.84), (r * 1.06, 0), (r, -0.84), (0, -0.86)], 9, at=(0, y, z), rot=(0, 90, 0), fine_family=wool)
+             for i, (r, y, z, wool) in enumerate(((0.23, 1.04, -0.12, WOOL), (0.2, 1.02, 0.3, RUST_WOOL)))]
+    straps = [S.loop(f"RollStrap{x}", "Leather", lambda u, x=x: (x + 0 * u, 1.03 + 0.27 * _round(np.sin(2 * np.pi * u), 0.7), 0.08 + 0.45 * _round(np.cos(2 * np.pi * u), 0.7)), (0.04, 0.018), 12, 4, side=(1, 0, 0), square=5, families=[HIDE_DARK]) for x in (-0.5, 0.5)]
+    cups = []
+    for i, (x, z) in enumerate(((-0.72, -0.5), (0.7, -0.54))):  # his own, and one for whoever he walks with
+        cups += [S.bar(f"CupCord{i}", "Cloth", [(x * 0.8, 1.1, -0.28), (x, 1.12, z + 0.14)], [(0.014, 0.014)] * 2, segs=4, square=2, fine_family=CORD),
+                 S.turned(f"Cup{i}", "Iron", [(0, 0.12), (0.125, 0.12), (0.105, -0.12), (0, -0.12)], 9, at=(x, 1.12, z), rot=(0, 14 * (-1) ** i, 0), fine_family=TIN,
+                          fine_profile=[(0, -0.07), (0.1, -0.07), (0.11, 0.11), (0.125, 0.12), (0.12, 0.09), (0.105, -0.12), (0, -0.12)])]
+    return _on("UpperTorso", [cape, hood, rolls, straps, cups, _badge("Mark", (0, -0.535, 0.12), 0.25, RAIN_DARK)])
+
+
+def tobin_belt():
+    """The cord of road-coins he marked his way with is bare but for the last one; a flask, and bread in a cloth."""
+    hide, rim = "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5"
+    line = [(-0.5, -0.61, 0.02), (-0.42, -0.68, -0.34), (-0.18, -0.69, -0.46), (0.06, -0.66, -0.32), (0.12, -0.61, 0.02)]
+    cord = S.bar("CoinCord", "Cloth", line, [(0.018, 0.016)] * 5, side=(0, 0, 1), fine_family=CORD, follow=True)
+    knots = [S.stud((x, y - 0.02, z), 0.026, CORD, 0) for x, y, z in ((-0.46, -0.65, -0.16), (-0.33, -0.69, -0.39), (-0.03, -0.68, -0.39), (0.09, -0.65, -0.16))]
+    last = _coin("LastCoin", (-0.18, -0.71, -0.56), 0.1)
+    flask = S.turned("Flask", "Leather", [(0, 0.3), (0.06, 0.28), (0.07, 0.16), (0.19, 0.02), (0.2, -0.16), (0.12, -0.27), (0, -0.28)], 9, at=(0.64, -0.79, -0.24), rot=(0, 7, 0), fine_family="Leather#8A5A3A~s3~h0.5")
+    sling = S.bar("FlaskSling", "Leather", [(0.6, -0.6, 0.1), (0.63, -0.74, 0.12), (0.67, -0.8, -0.0)], [(0.035, 0.014)] * 3, side=(1, 0, 0), fine_family=rim)
+    bread = _pouch("Bread", (-0.72, -0.74, -0.24), 0.2, 0.24, "Cloth#D9CDB2~s1.6")
+    buckle = S.loop("Buckle", "Brass", lambda u: (0.28 + 0.1 * _round(np.sin(2 * np.pi * u), 0.45), -0.615 + 0 * u, 0.06 + 0.12 * _round(np.cos(2 * np.pi * u), 0.45)), (0.022, 0.02), 10, 4, families=[K.BRASS])
+    return _on("LowerTorso", [_belt("Belt", 0.06, hide, rim), buckle, cord, knots, last, flask, sling, bread])
 
 
 # --------------------------------------------------------------------------
@@ -328,10 +375,12 @@ def harl_belt():
 
 
 ITEMS = {"NpcAncelHat": ancel_hat, "NpcAncelCloak": ancel_cloak, "NpcAncelBelt": ancel_belt,
+         "NpcTobin": tobin_cape, "NpcTobinBelt": tobin_belt,
          "NpcAldithScarf": aldith_scarf, "NpcAldithCord": aldith_cord, "NpcAldithSkirt": aldith_skirt,
          "NpcMagsHod": mags_hod, "NpcMagsBelt": mags_belt, "NpcMagsKnee": mags_knee,
          "NpcHarlHood": harl_hood, "NpcHarlMantle": harl_mantle, "NpcHarlBelt": harl_belt}
 UNIT_OF = {"NpcAncelHat": "Head", "NpcAncelCloak": "UpperTorso", "NpcAncelBelt": "LowerTorso",
+           "NpcTobin": "UpperTorso", "NpcTobinBelt": "LowerTorso",
            "NpcAldithScarf": "Head", "NpcAldithCord": "UpperTorso", "NpcAldithSkirt": "LowerTorso",
            "NpcMagsHod": "UpperTorso", "NpcMagsBelt": "LowerTorso", "NpcMagsKnee": "LowerLeg",
            "NpcHarlHood": "Head", "NpcHarlMantle": "UpperTorso", "NpcHarlBelt": "LowerTorso"}

@@ -125,6 +125,8 @@ local gear: { [string]: { Piece } } = {
 	smith = worn({ { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, both("NpcHaldorGlove", "Hand"), both("NpcShoe", "Foot")),
 	ancel = ancel,
 	ancel_brewham = ancel,
+	-- short rain cape, two bedrolls and two cups, a coin cord with one coin left
+	tobin = worn({ { model = "NpcTobin", part = "UpperTorso" }, { model = "NpcTobinBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- kerchief, a cord with a token for every guest, long skirt with apron and ladle
 	aldith = { { model = "NpcAldithScarf", part = "Head" }, { model = "NpcAldithCord", part = "UpperTorso" }, { model = "NpcAldithSkirt", part = "LowerTorso", skirt = true } },
 	-- basket of paving stones, trowel and coin bag, knee pads
@@ -175,7 +177,7 @@ local gear: { [string]: { Piece } } = {
 	-- a stole made for somebody taller, pinned up; firewood; a skirt that has caught fire more than once
 	pell = { { model = "NpcPell", part = "UpperTorso" }, { model = "NpcPellSkirt", part = "LowerTorso", skirt = true } },
 	-- road cloak, rolled blanket, waterskin and map case, an archer's glove
-	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenHand", part = "LeftHand" } }, both("NpcShoe", "Foot")),
+	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenHand", part = "LeftHand" }, { model = "NpcCorwenForearm", part = "RightLowerArm" } }, both("NpcCorwenSleeve", "UpperArm"), both("NpcShoe", "Foot")),
 	-- tall cap, white cope with the noon sun, prayer book, a candle with nine rings
 	cleric = { { model = "NpcAnselmHat", part = "Head" }, { model = "NpcAnselm", part = "UpperTorso" }, { model = "NpcAnselmRobe", part = "LowerTorso", skirt = true } },
 	-- the last survey but one: a broad hat, drawing tube, plumb line and measuring chain
@@ -213,6 +215,7 @@ local people: { [string]: Person } = {
 	smith = { face = "Stern" },
 	ancel = { face = "Gentle" },
 	ancel_brewham = { face = "Gentle" },
+	tobin = { face = "Weary" },
 	aldith = { face = "Bright" },
 	crew_lead = { face = "Keen" },
 	harl = { face = "Grim" },

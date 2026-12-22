@@ -117,7 +117,7 @@ local spawns: { Spawn } = {
 	{ id = "aldith", outfit = "innkeeper", barks = "gilded_path", faction = "viaticum", look = { skin = 5 } },
 	{ id = "crew_lead", outfit = "paver", barks = "gilded_path", faction = "viaticum" },
 	{ id = "harl", outfit = "highwayman", onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
-	{ id = "tobin", outfit = "viatic", faction = "viaticum",
+	{ id = "tobin", outfit = "waystation", faction = "viaticum",
 		onlyWhen = { stageAtLeast = { quest = "road_remembers", stage = "off_road" } } },
 	-- Brewham (The second pour) -------------------------------------------------------------------------------------
 	{ id = "rosamund", outfit = "innkeeper", barks = "brewham", faction = "brewham" },

@@ -178,11 +178,31 @@ def _square(v):
     """Round a square with cut corners at an even pace: v 0 = behind, 0.25 = the character's left, 0.5 = in front."""
     side = lambda t: np.clip(4 / np.pi * np.arcsin(np.clip(t, -1, 1)), -1, 1)
     x, y = side(np.sin(2 * np.pi * v)), side(np.cos(2 * np.pi * v))
-    cut = 1 - np.clip(np.abs(x) + np.abs(y) - 1.9, 0, 1) / 2
+    cut = 1 - np.clip(np.abs(x) + np.abs(y) - 1.97, 0, 1) / 2
     return x * cut, y * cut
 
 
-SQUARE = np.sort([(k + d) / 4 + 0.125 for k in range(4) for d in (-0.05, 0.05)] + [0.0, 1.0])
+SQUARE = np.sort([(k + d) / 4 + 0.125 for k in range(4) for d in (-0.015, 0.015)] + [0.0, 1.0])
+
+
+LINEN = ["Cloth#8C8676~s1.4", "Cloth#6A6558~s1.4"]
+
+
+def _shirt_arm(name, half, high, low, cuff):
+    """The linen shirt under the mail, close round the arm from z = high to low (studs; half = half the arm's width)."""
+    crease = lambda u, v: 0.005 * np.sin(u * 15 + 2.5 * np.sin(v * 6 * np.pi))
+    return S.skin(name, "Cloth", lambda u, v: (half * _square(v)[0], half * _square(v)[1], high + (low - high) * u), (0, 0.5, 1), SQUARE, 0.0,
+                  lambda u, v: crease(u, v) + 0.008 * (u > cuff), LINEN, lambda u, v: (u > cuff).astype(int), fine=(120, 300))
+
+
+def corwen_sleeve():
+    """The shirt between the mail and the elbow. The same mesh serves both arms; the game sets upper arms further off the body, so it is narrower here."""
+    return _on("UpperArm", [_shirt_arm("Sleeve", 0.446, -0.2, -0.54, 2)])
+
+
+def corwen_forearm():
+    """The shirt down to the wrist. Right arm."""
+    return _on("LowerArm", [_shirt_arm("Forearm", 0.481, 0.505, -0.48, 0.88)])
 
 
 def corwen_glove():
@@ -193,10 +213,10 @@ def corwen_glove():
     slit = lambda u, v: (np.abs(across(v)) < 0.013) & (u > 0.12)
     cuff = lambda u: u < 0.07
     crease = lambda u, v: 0.004 * np.sin(u * 17 + 2 * np.sin(v * 4 * np.pi))
-    wide = lambda u: np.interp(u, (0, 0.5, 1), (0.52, 0.512, 0.508))
+    wide = lambda u: np.interp(u, (0, 0.5, 1), (0.489, 0.484, 0.481))
     glove = S.skin("Forearm", "Cloth", lambda u, v: (wide(u) * _square(v)[0], wide(u) * _square(v)[1], 0.36 - 0.92 * u + 0.05 * np.cos(4 * np.pi * v) * np.clip(1 - 4 * u, 0, 1)), (0, 0.5, 1), SQUARE, 0.0,
                    lambda u, v: crease(u, v) + 0.01 * lace(u, v) - 0.008 * slit(u, v) + 0.008 * cuff(u), [TAN, TAN_DARK, "Cloth#D2B78C~s1.6"], lambda u, v: np.where(lace(u, v), 2, np.where(slit(u, v) | cuff(u), 1, 0)), fine=(170, 420))
-    return _on("LowerArm", [glove])
+    return _on("LowerArm", [glove, _shirt_arm("Sleeve", 0.476, 0.505, 0.26, 2)])  # the shirt goes into the glove
 
 
 def corwen_hand():
@@ -204,7 +224,7 @@ def corwen_hand():
     rows = (0, 0.1, 0.22, 1)
 
     def surf(u, v):  # u from under the fist up to the wrist
-        out = np.interp(u, rows, (0.02, 0.48, 0.518, 0.508))
+        out = np.interp(u, rows, (0.02, 0.46, 0.495, 0.487))
         return out * _square(v)[0], out * _square(v)[1], np.interp(u, rows, (-0.178, -0.178, -0.14, 0.17))
     ends = lambda v: np.minimum(np.abs(v - 0.5), np.minimum(v, 1 - v)) < 0.125  # the front and the back of the hand
     finger = lambda u, v: ends(v) & (u < 0.86) & (np.abs((v * 16 + 0.5) % 1 - 0.5) < 0.05)
@@ -265,10 +285,10 @@ def anselm_robe():
 
 
 ITEMS = {"NpcHolt": holt, "NpcHoltSkirt": holt_skirt, "NpcVennCape": venn_cape, "NpcVennCord": venn_cord, "NpcPell": pell, "NpcPellSkirt": pell_skirt,
-         "NpcCorwen": corwen, "NpcCorwenBelt": corwen_belt, "NpcCorwenGlove": corwen_glove, "NpcCorwenHand": corwen_hand,
+         "NpcCorwen": corwen, "NpcCorwenBelt": corwen_belt, "NpcCorwenGlove": corwen_glove, "NpcCorwenHand": corwen_hand, "NpcCorwenSleeve": corwen_sleeve, "NpcCorwenForearm": corwen_forearm,
          "NpcAnselmHat": anselm_hat, "NpcAnselm": anselm, "NpcAnselmRobe": anselm_robe}
 UNIT_OF = {"NpcHolt": "UpperTorso", "NpcHoltSkirt": "LowerTorso", "NpcVennCape": "UpperTorso", "NpcVennCord": "LowerTorso", "NpcPell": "UpperTorso", "NpcPellSkirt": "LowerTorso",
-           "NpcCorwen": "UpperTorso", "NpcCorwenBelt": "LowerTorso", "NpcCorwenGlove": "LowerArm", "NpcCorwenHand": "Hand",
+           "NpcCorwen": "UpperTorso", "NpcCorwenBelt": "LowerTorso", "NpcCorwenGlove": "LowerArm", "NpcCorwenHand": "Hand", "NpcCorwenSleeve": "UpperArm", "NpcCorwenForearm": "LowerArm",
            "NpcAnselmHat": "Head", "NpcAnselm": "UpperTorso", "NpcAnselmRobe": "LowerTorso"}
 MAP_SIZE = {name: 256 if UNIT_OF[name] in ("Head", "LowerArm", "Hand") or name == "NpcVennCord" else 512 for name in ITEMS}
 S.CAGE_OF.update({name: {"LowerTorso": 0.12}.get(part, 0.05) for name, part in UNIT_OF.items()})  # in shares of the body part
