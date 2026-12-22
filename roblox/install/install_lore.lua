@@ -164,7 +164,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, canon = "new" },
 		{ text = "You look like you haven't slept. None of us have, since the Inquisition came.", when = { flag = "restless_month" }, canon = "book", src = "VI Angels of Amaria (everyone present sleeps badly for a month)" },
 		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", canon = "book", src = "IX Hearthholm (the broken pass)" },
-		{ text = "One road out now. North, to Vessina. Don't let them pour you a second glass.", canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
+		{ text = "One road out now. North, to Vessina. Mind the second glass.", canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
 		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", canon = "book", src = "IX Hearthholm (the tavern)" },
 		{ text = "Off the Carriage? Thought so. You've got that look.", canon = "derived", src = "X Ringbearers (most understand within the hour)" },
 		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
@@ -176,6 +176,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "Look at it glow. Hour before dawn, every day. Never gets old.", when = { time = "dawn" }, canon = "book", src = "VII (in the hour before dawn it glows very faintly)" },
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
 		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "Astorre to Auramvale to the Wall. No road shines like it.", canon = "derived", src = "Owner, Dec 22 (the trade road that supplies the Wall)" },
 		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
 		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
 		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", canon = "book", src = "X The Viatics (the waystations)" },
@@ -1458,8 +1459,8 @@ local quest: LoreTypes.QuestLine = {
 	title = "The host drinks last",
 	region = "orchard.vessina_sangrata",
 	levels = { 8, 14 },
-	summary = "Since the pass at Hearthholm fell, the coast's only road to the Wall goes through Vessina Sangrata, where the "
-		.. "Wall's convoys load and the houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
+	summary = "Since the pass at Hearthholm fell, the coast's only road to the Wall goes through Vessina Sangrata, and the "
+		.. "houses weigh every crate that leaves it. The player needs a house's seal to send word of the Hearthholm Angel south on the "
 		.. "next Inquisition convoy. House Aglionero offers it for burning a new wave still; the new wave offers a "
 		.. "faster way for protecting it; an Inquisition agent wants House Nebbiarno's barred research on the side. "
 		.. "Whatever the player chooses, the seal is finally pressed by Sanguinius himself, who is handed a letter "
@@ -2008,8 +2009,15 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "To the road. They stay where you press them, with the prayer in them. We only keep the surface smooth "
 				.. "so the next traveller can feel them underfoot.",
-			next = "ancel_hello",
+			next = "ancel_feet",
 			canon = "derived", src = "X The Viatics (the road-coin); VII (its upkeep)",
+		},
+		ancel_feet = {
+			speaker = "ancel",
+			text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the road that feeds the Wall, "
+				.. "and it's bright as a hearth. Down toward your coast you'll find a coin here and there.",
+			next = "ancel_hello",
+			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many; the trade road that supplies the Wall)",
 		},
 		ancel_pressed = {
 			speaker = "ancel",

@@ -89,8 +89,15 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "To the road. They stay where you press them, with the prayer in them. We only keep the surface smooth "
 				.. "so the next traveller can feel them underfoot.",
-			next = "ancel_hello",
+			next = "ancel_feet",
 			canon = "derived", src = "X The Viatics (the road-coin); VII (its upkeep)",
+		},
+		ancel_feet = {
+			speaker = "ancel",
+			text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the road that feeds the Wall, "
+				.. "and it's bright as a hearth. Down toward your coast you'll find a coin here and there.",
+			next = "ancel_hello",
+			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many; the trade road that supplies the Wall)",
 		},
 		ancel_pressed = {
 			speaker = "ancel",
