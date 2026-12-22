@@ -39,15 +39,15 @@ local StrikeData = {
 		InkRim = 137577353729268, -- [ink_rim.png]
 		-- School strikes, painted by roblox/models/strikefx/school_textures.py (out/schools). White masks, tinted by Theme.Strike.
 		-- 0 = not uploaded yet: the element is drawn with the plain stand-in named in Schools.StandIn, or as a flat band.
-		StrikeCut = 0, -- [strike_cut.png] bright at the blade's edge, gone at its root
-		FireStrikeFlame = 0, -- [fire_strike_flame.png] 4x4 flipbook, one flame eroding
-		StrikeGlow = 0, -- [strike_glow.png] soft round dot: embers, motes
-		StormStrikeBolt = 0, -- [storm_strike_bolt.png] hard core in a soft glow
-		SeaStrikeWater = 0, -- [sea_strike_water.png] torn water strip
-		SeaStrikeFoam = 0, -- [sea_strike_foam.png] foam lace on the ground
-		SeaStrikeDrop = 0, -- [sea_strike_drop.png] torn drop of a splash
-		HolyStrikeShaft = 0, -- [holy_strike_shaft.png] soft shaft of light
-		BloodStrikeSplash = 0, -- [blood_strike_splash.png] one strand of a blood strike's splash
+		StrikeCut = 139551764940051, -- [strike_cut.png] bright at the blade's edge, gone at its root
+		FireStrikeFlame = 87288140821084, -- [fire_strike_flame.png] 4x4 flipbook, one flame eroding
+		StrikeGlow = 104738138342907, -- [strike_glow.png] soft round dot: embers, motes
+		StormStrikeBolt = 114324494242274, -- [storm_strike_bolt.png] hard core in a soft glow
+		SeaStrikeWater = 135183444431691, -- [sea_strike_water.png] torn water strip
+		SeaStrikeFoam = 134722898771108, -- [sea_strike_foam.png] foam lace on the ground
+		SeaStrikeDrop = 95708489313014, -- [sea_strike_drop.png] torn drop of a splash
+		HolyStrikeShaft = 103715762922881, -- [holy_strike_shaft.png] soft shaft of light
+		BloodStrikeSplash = 116334860657256, -- [blood_strike_splash.png] one strand of a blood strike's splash
 	},
 
 	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the

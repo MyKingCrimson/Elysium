@@ -32,6 +32,12 @@ for path, f in FILES:
         assert check.count(a) == 1
         check = check.replace(a, r)
     assert check == new, f
+    if path.endswith('AdminClient'):
+        # the live menu has moved on (alchemy and mastery rows, Tools already scrolls): only the strike rows, after the magic rows
+        end = '\tend -- [ElysiumMagic] end\n'
+        block = new[new.index('\t-- [ElysiumStrikes]'):new.index('\t-- [ElysiumTraverse] test course')]
+        assert old.count(end) == 1 and block.count('row(tl') == 1
+        hs = [(end, end + block)]
     lines.append('\t(%r, [' % path)
     for a, r in hs:
         lines.append('\t\t(%r,\n\t\t %r),' % (a, r))
