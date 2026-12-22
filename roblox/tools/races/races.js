@@ -23,7 +23,8 @@ export const RACES = [
   },
   {
     id: 'Dwarf', build: 'Short and broad, a head under a Human', h: 0.8, w: 1.25, d: 1.2, head: 1.1, proportion: 0.0, bodyType: 0.0,
-    skins: p([['Ruddy', '#e0a98a'], ['Weathered', '#c58f6c'], ['Copper', '#a86a45'], ['Umber', '#7a4c30'], ['Stone', '#9a8f86']]),
+    skins: p([['Ruddy', '#e0a98a'], ['Weathered', '#c58f6c'], ['Copper', '#a86a45'], ['Umber', '#7a4c30'], ['Stone', '#9a8f86'],
+      ['Pale', '#ecc9b2'], ['Bronze', '#8f5c3a'], ['Walnut', '#4f3426'], ['Jet', '#38281f']]),
     eyePalette: p([['Coal', '#2b1d12'], ['Iron', '#4a5054'], ['Amber', '#8a5a1a'], ['Moss', '#4a5a30']]),
     browPalette: p([['Copper', '#7a3518'], ['Black', '#1c1714'], ['Ash', '#6a6460'], ['Gold', '#a8803a'], ['White', '#d8d2c8']]),
     markPalette: p([['Beard', '#ffffff']]), markTint: 'hair',
@@ -31,7 +32,8 @@ export const RACES = [
   },
   {
     id: 'Vampire', build: 'Tall and slender', h: 1.05, w: 0.88, d: 0.9, head: 0.97, proportion: 0.6, bodyType: 0.25,
-    skins: p([['Bone', '#efe6dc'], ['Ashen', '#d8d2cf'], ['Grave', '#c3c0c6'], ['Dusk', '#a49a9c'], ['Nightborn', '#6e6264']]),
+    skins: p([['Bone', '#efe6dc'], ['Ashen', '#d8d2cf'], ['Grave', '#c3c0c6'], ['Dusk', '#a49a9c'], ['Nightborn', '#6e6264'],
+      ['Sallow', '#d3bfa0'], ['Faded gold', '#b3957a'], ['Cold bronze', '#8a6a58'], ['Dried rose', '#a07a78'], ['Cold umber', '#5a4340'], ['Eclipse', '#3a2d2f']]),
     eyePalette: p([['Blood', '#b3221e'], ['Wine', '#7a1a2a'], ['Ember', '#c2501e'], ['Violet', '#6a2a6a']]),
     browPalette: p([['Black', '#1f1a1c'], ['Raven', '#2a2430'], ['Silver', '#b8b4b0'], ['Crimson', '#5a1a1e']]),
     markPalette: p([['Natural', '#ffffff'], ['Faint', '#d8d0d8']]),
@@ -39,7 +41,8 @@ export const RACES = [
   },
   {
     id: 'Werewolf', build: 'The tallest people, heavy-shouldered', h: 1.14, w: 1.12, d: 1.1, head: 1.0, proportion: 0.15, bodyType: 0.5,
-    skins: p([['Weathered', '#d7a983'], ['Tanned', '#b07a52'], ['Bark', '#8a5a3a'], ['Peat', '#5e3e29'], ['Frost', '#d9cbbd']]),
+    skins: p([['Weathered', '#d7a983'], ['Tanned', '#b07a52'], ['Bark', '#8a5a3a'], ['Peat', '#5e3e29'], ['Frost', '#d9cbbd'],
+      ['Fair', '#efcdb2'], ['Olive', '#c0986a'], ['Loam', '#4a3022'], ['Night', '#35251d'], ['Ash', '#9c9288']]),
     eyePalette: p([['Amber', '#d8a028'], ['Gold', '#c2a040'], ['Moon', '#c8d0c0'], ['Ember', '#c2601e']]),
     browPalette: p([['Grey wolf', '#6b5a48'], ['Black', '#2a2420'], ['Red', '#8a4a24'], ['White', '#d8d0c0'], ['Brown', '#5a3e28']]),
     markPalette: p([['Fur', '#ffffff']]), markTint: 'hair',
@@ -67,7 +70,8 @@ export const RACES = [
   },
   {
     id: 'Tiefling', build: 'Medium height', h: 1.0, w: 0.98, d: 0.98, head: 1.0, proportion: 0.2, bodyType: 0.1,
-    skins: p([['Infernal', '#a8514c'], ['Plum', '#8a4a6a'], ['Dusk', '#6e5a72'], ['Mortal', '#c4a29a'], ['Cinder', '#5a3a3a']]),
+    skins: p([['Infernal', '#a8514c'], ['Plum', '#8a4a6a'], ['Dusk', '#6e5a72'], ['Mortal', '#c4a29a'], ['Cinder', '#5a3a3a'],
+      ['Fair', '#ecc8b4'], ['Bronze', '#a06a48'], ['Umber', '#5e3d2c'], ['Ebony', '#38262a'], ['Azure', '#5c7c9e'], ['Verdigris', '#5f8c80'], ['Bone', '#d9d0c4']]),
     eyePalette: p([['Gold', '#f2c85c'], ['Ember', '#f08a3c'], ['White', '#f4eee2'], ['Black', '#2a2224']]),
     browPalette: p([['Black', '#2a1c1c'], ['Plum', '#4a2438'], ['Ash', '#6a6064']]),
     markPalette: p([['Brand', '#ffffff'], ['Gold', '#e0c070']]),
@@ -76,7 +80,8 @@ export const RACES = [
   },
   {
     id: 'Orc', build: 'Tall and broad', h: 1.08, w: 1.2, d: 1.15, head: 1.05, proportion: 0.0, bodyType: 0.3,
-    skins: p([['Sage', '#93a072'], ['Moss', '#7f8c62'], ['Fen', '#66724f'], ['Stone', '#8a8478'], ['Slate', '#5e5a4c']]),
+    skins: p([['Sage', '#93a072'], ['Moss', '#7f8c62'], ['Fen', '#66724f'], ['Stone', '#8a8478'], ['Slate', '#5e5a4c'],
+      ['Clay', '#a8764e'], ['Rust', '#8a4e38'], ['Umber', '#5c4030'], ['Peat', '#3a332c'], ['Ash', '#b4aea0'], ['River', '#6a8488']]),
     eyePalette: p([['Rust', '#6b2a1a'], ['Amber', '#a8701e'], ['Black', '#1e1a16'], ['Yellow', '#b8a030']]),
     browPalette: p([['Black', '#2a2a1c'], ['Brown', '#4a3a24'], ['Grey', '#6a6a60']]),
     markPalette: p([['Ochre red', '#843228'], ['Ash', '#cfc8ba'], ['Blue', '#3f5f96']]),
@@ -85,7 +90,8 @@ export const RACES = [
   },
   {
     id: 'Aesir', build: 'Tall, built heavy', h: 1.06, w: 1.05, d: 1.0, head: 1.0, proportion: 0.1, bodyType: 0.2,
-    skins: p([['Pale make', '#ddd0c2'], ['Clay', '#cdb9a6'], ['Ochre', '#a99482'], ['Iron', '#7d6c60']]),
+    skins: p([['Pale make', '#ddd0c2'], ['Clay', '#cdb9a6'], ['Ochre', '#a99482'], ['Iron', '#7d6c60'],
+      ['Marble', '#efe8e0'], ['Rose clay', '#e0b49a'], ['Bronze', '#9c6c48'], ['Copper', '#7c5038'], ['Umber', '#583a2a'], ['Obsidian', '#37292a'], ['Steel', '#93a0aa']]),
     eyePalette: p([['Storm', '#5a7aa0'], ['Ice', '#9ab8c8'], ['Grey', '#7a8288'], ['Green', '#5a7a5a']]),
     browPalette: p([['Ash', '#8a8478'], ['Black', '#2a2420'], ['Red', '#8a4a24'], ['Blond', '#b8995a']]),
     markPalette: p([['Rune blue', '#ffffff'], ['Ember', '#f0b080'], ['Pale', '#e0e0e0']]),
@@ -94,7 +100,8 @@ export const RACES = [
   },
   {
     id: 'Vanir', build: 'Medium height, lithe', h: 1.0, w: 0.96, d: 0.96, head: 1.0, proportion: 0.3, bodyType: 0.15,
-    skins: p([['Lichen', '#b9c4a6'], ['Sage', '#a8b49a'], ['Sand', '#c6ab8e'], ['Tide', '#8e9aa6']]),
+    skins: p([['Lichen', '#b9c4a6'], ['Sage', '#a8b49a'], ['Sand', '#c6ab8e'], ['Tide', '#8e9aa6'],
+      ['Birch', '#ecd9c0'], ['Honey', '#d2a272'], ['Hazel', '#94663f'], ['Oak', '#664430'], ['Dark earth', '#3e2a20'], ['Blossom', '#d8aaaa'], ['Dusk', '#7c7096']]),
     eyePalette: p([['Chartreuse', '#b7c25a'], ['Amber', '#c8902a'], ['Sea', '#5a9a9a'], ['Bark', '#6a4a2a']]),
     browPalette: p([['Moss', '#4a5a3a'], ['Bark', '#4a3424'], ['Sea', '#3a5a5a']]),
     markPalette: p([['Gold-green', '#ffffff'], ['Autumn', '#e8b070'], ['Frost', '#d0e0e8']]),
