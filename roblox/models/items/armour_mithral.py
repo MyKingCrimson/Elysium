@@ -369,6 +369,15 @@ def his_torso():
     return parts + clasp(0.70, -0.665, 0.62)
 
 
+def rosette(c):
+    """One leaf of the ring: a broad rib in the middle and a gap at both sides, in shares of its width, so they narrow toward the button."""
+    q = np.abs(c.u - 0.5)
+    c.leaf_y = c.y
+    c.gap = smooth(0.40, 0.49, q)
+    c.bright = np.maximum(smooth(0.036, 0.014, c.eb), 0.7 * smooth(0.11, 0.03, q))
+    return 0.022 * smooth(0.16, 0.0, q) - 0.022 * c.gap + ridge(c.eb - 0.013, 0.016, 0.014)
+
+
 def his_pauldron():
     parts = worked(C.mithral_pauldron(), 0.05)
     cap = named(parts, "Cap")[0]  # almost hidden now, so a coarse one will do
@@ -378,7 +387,12 @@ def his_pauldron():
     for i, centre in enumerate((-27, 207)):  # and one more on each corner toward the chest and the back
         parts += worked([C.leaf(f"Corner{i}", [(0.0, 0.665, 0.700), (0.26, 0.650, 0.675), (0.52, 0.60, 0.60)], centre, 25, DEEP, n=3.6, us=3, belly=0.045)], 0.04)
     # a rosette of small leaves runs up to the button, seen when the arm swings
-    parts.append(leaf_ring("Rosette", [(0.60, 0.700, 0.700), (0.725, 0.51, 0.51), (0.815, 0.10, 0.10)], 9, 0.09, MI, phase=0.5, n=3.6, vs=3, curl=0.02, steps=2, veins=False, tall=0.5))
+    rows = [(0.60, 0.700, 0.700), (0.725, 0.51, 0.51), (0.815, 0.10, 0.10)]
+    cuts = angles_of(rows, 3.6, np.arange(10) / 9)[0]
+    for i, span in enumerate(zip(cuts, cuts[1:])):  # leaf by leaf: as one flat cone the ribs unrolled to slivers and came out saw-toothed
+        leaf = leaf_ring(f"Rosette{i}", rows, 1, 0.09, MI, phase=0, n=3.6, vs=3, curl=0.02, steps=2, veins=False, tall=0.5, span=span)
+        leaf.relief, leaf.layers = rosette, lambda c, h: [(0.90 * smooth(0.18, 0.5, c.y), ROOT), (c.bright, PALE), (0.7 * c.gap, SHADE)]
+        parts.append(leaf)
     lean(named(parts, "CoatSleeve")[0])
     knot = named(parts, "Knot")[0]
     parts[parts.index(knot)] = disc("Knot", (0, 0, 0.800), (0, 0.02, 1), 0.17, [(1, -0.03), (0.8, 0.04), (0, 0.05)], WIRE, 8, relief=lambda c: 0.010 * np.sqrt(np.abs(np.sin(c.v * math.pi * 4))))
