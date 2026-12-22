@@ -821,12 +821,14 @@ end
 
 local function bodyTab(raceId: string, look: any): { Section }
 	local r = RB.get(raceId)
-	local out: { Section } = { field("skin", "Skin", r.skins, look, "skin") }
-	local builds: { Item } = {}
-	for i, bt in ipairs(RB.CFG.BodyTypes) do
-		table.insert(builds, { name = bt.name, on = i == look.body, look = with(look, "body", i) })
+	local bodies: { Item } = {}
+	for _, bt in ipairs(RB.CFG.BodyTypes) do
+		table.insert(bodies, { name = bt.name, on = bt.id == look.body, look = with(look, "body", bt.id) })
 	end
-	table.insert(out, { id = "body", label = "Build", value = "", kind = "chips", items = builds })
+	local out: { Section } = {
+		{ id = "body", label = "Body", value = "", kind = "chips", items = bodies },
+		field("skin", "Skin", r.skins, look, "skin"),
+	}
 	for i, slot in ipairs(r.slots or {}) do
 		if #slot.shapes > 1 or slot.optional then
 			local items: { Item } = {}
@@ -980,7 +982,7 @@ function Options.surprise(raceId: string, look: any, rng: Random): any
 	local out = copy(look)
 	local function any(list: { any }): number return rng:NextInteger(1, #list) end
 	out.skin, out.eye, out.brow, out.mark = any(r.skins), any(r.eyes), any(r.brows), any(r.marks)
-	out.body = any(RB.CFG.BodyTypes)
+	out.body = RB.CFG.BodyTypes[any(RB.CFG.BodyTypes)].id
 	out.part = if r.partDyes then any(r.partDyes) else 1
 	out.marks = nil
 	for i, slot in ipairs(r.slots or {}) do
@@ -988,7 +990,8 @@ function Options.surprise(raceId: string, look: any, rng: Random): any
 	end
 	out.hair = HAIR.Styles[any(HAIR.Styles)].id
 	out.hairDye = if rng:NextNumber() < cfg.SurpriseOwnDye then HAIR.MATCH_BROWS else any(HAIR.Dyes)
-	out.beard = if rng:NextNumber() < cfg.SurpriseBeard then FACE.Beards[any(FACE.Beards)].id else nil
+	-- a surprise gives women no beard; anyone can still pick one
+	out.beard = if out.body ~= "Female" and rng:NextNumber() < cfg.SurpriseBeard then FACE.Beards[any(FACE.Beards)].id else nil
 	out.beardDye = FACE.CFG.MatchBrows
 	out.wears = {}
 	if rng:NextNumber() < cfg.SurpriseWear then
@@ -1010,7 +1013,8 @@ function Options.key(raceId: string, look: any, view: string): string
 	local extras = {}
 	for _, e in ipairs(look.extras or {}) do table.insert(extras, e.id .. e.color) end
 	local dye = if look.hair then look.hairDye else 0
-	return table.concat({ view, raceId, look.face, look.skin, look.eye, look.brow, look.mark, look.part, tostring(look.marks), tostring(look.hair), dye,
+	local body = if view == "figure" or view == "back" then look.body else "" -- a head picture does not show it
+	return table.concat({ view, raceId, body, look.face, look.skin, look.eye, look.brow, look.mark, look.part, tostring(look.marks), tostring(look.hair), dye,
 		tostring(look.beard), if look.beard then look.beardDye else 0,
 		table.concat(look.parts or {}, "."), table.concat(extras, "."), table.concat(look.wears or {}, ".") }, "|")
 end
@@ -1262,24 +1266,7 @@ local BASE_Z = 60 -- over the title menu
 ---------------------------------------------------------------------------
 -- Bodies
 ---------------------------------------------------------------------------
--- The server builds each people with the regular build; lean and large are the same widths the server uses.
-local function setBuild(rig: Model, raceId: string, body: number)
-	local scale, bt = RB.get(raceId).scale, RB.CFG.BodyTypes[body]
-	local by = Vector3.new((scale.Width + bt.width) / scale.Width, 1, (scale.Depth + bt.depth) / scale.Depth)
-	if by == Vector3.one then return end
-	local function moved(cf: CFrame): CFrame return CFrame.new(cf.Position * by) * cf.Rotation end
-	for _, d in ipairs(rig:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "Head" and d.Parent == rig then
-			d.Size *= by
-		elseif d:IsA("Motor6D") then
-			d.C0 = moved(d.C0)
-			if d.Name ~= "Neck" then d.C1 = moved(d.C1) end -- the head keeps its size
-		elseif d:IsA("Attachment") and d.Parent and d.Parent.Name ~= "Head" and d.Parent.Parent == rig then
-			d.CFrame = moved(d.CFrame)
-		end
-	end
-end
-
+-- The server builds each people once with the standard torso; RaceBodies.decorate gives it the shape of the chosen body.
 local function rigOf(raceId: string): Model?
 	local folder = ReplicatedStorage:FindFirstChild(CFG.RigFolder)
 	return folder and folder:FindFirstChild(raceId) :: Model?
@@ -1309,7 +1296,6 @@ function Tiles._draw(self: any, vp: ViewportFrame, raceId: string, look: any, vi
 	local world = Instance.new("WorldModel")
 	world.Parent = vp
 	local rig = source:Clone()
-	if view == "figure" or view == "back" then setBuild(rig, raceId, look.body) end
 	rig.Parent = world
 	dress(rig, raceId, look)
 	local hum = rig:FindFirstChildOfClass("Humanoid")
@@ -2012,8 +1998,7 @@ function Creator._showFigure(self: any)
 			end
 			return
 		end
-		local model = rig:Clone()
-		setBuild(model, self.race, self.look.body)
+		local model = rig:Clone() -- fresh: a body that took the female shape cannot turn back
 		if preview.model then preview.model:Destroy() end
 		preview:setModel(model)
 		self.shown = wanted

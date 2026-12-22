@@ -53,9 +53,11 @@ for id in pairs(RB.Races) do
 		assert(s.face == base.face, "a surprise never changes the face")
 		same(s, RB.cleanLook(id, s, true), id .. " surprise")
 	end
-	-- body width does not redraw a head picture, another skin does
-	local wide = table.clone(base) wide.body = 3
-	assert(O.key(id, base, "hair") == O.key(id, wide, "hair"))
+	-- another body does not redraw a head picture, another skin does
+	assert(base.body == "Male" and RB.cleanLook(id, { body = 3 }).body == "Male", "an old save keeps a body")
+	local other = table.clone(base) other.body = "Female"
+	assert(O.key(id, base, "figure") ~= O.key(id, other, "figure"), "the figure picture follows the body")
+	assert(O.key(id, base, "hair") == O.key(id, other, "hair"))
 	local pale = table.clone(base) pale.skin = 2
 	assert(O.key(id, base, "hair") ~= O.key(id, pale, "hair"))
 end

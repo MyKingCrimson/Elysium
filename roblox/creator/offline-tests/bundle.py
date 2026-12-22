@@ -18,11 +18,11 @@ pathlib.Path(OUT).write_text("\n".join(parts))
 
 ROOT = HERE.parents[1]
 FILES = {n: f"src/shared/{n}.lua" for n in ("ElysiumTheme", "ElysiumUI", "QualityConfig", "QualityService", "BodyData", "EquipmentData", "ArmorVisuals", "RaceData", "CharacterPreview")}
-FILES |= {n: hair.FILES[n] for n in ("HairShapes", "HairData", "HairVisuals", "HairSway", "FaceItemShapes", "FaceItems", "FaceItemVisuals", "RaceLookData", "RaceAssetIds", "RaceBodies")}
+FILES |= {n: hair.FILES[n] for n in hair.FILES if n in ("RaceTorsoData", "HairShapes", "HairData", "HairVisuals", "HairSway", "FaceItemShapes", "FaceItems", "FaceItemVisuals", "RaceLookData", "RaceAssetIds", "RaceBodies")}
 FILES |= {n: f"creator/{n}.lua" for n in ("CreatorOptions", "CreatorStage", "CharacterCreator")}
 screen = [(HERE / "roblox_stub.luau").read_text()]
 for name, rel in FILES.items():
-    text = "\n".join(line[len("export "):] if line.startswith("export type ") else line for line in (ROOT / rel).read_text().splitlines())
+    text = "\n".join(line[len("export "):] if line.startswith("export type ") else line for line in hair.source(rel).read_text().splitlines())
     screen.append(f'MODS["{name}"] = function()\n{text}\nend')
 screen.append((HERE / "screen_test.luau").read_text())
 pathlib.Path(OUT + ".screen.luau").write_text("\n".join(screen))

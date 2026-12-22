@@ -71,24 +71,7 @@ local BASE_Z = 60 -- over the title menu
 ---------------------------------------------------------------------------
 -- Bodies
 ---------------------------------------------------------------------------
--- The server builds each people with the regular build; lean and large are the same widths the server uses.
-local function setBuild(rig: Model, raceId: string, body: number)
-	local scale, bt = RB.get(raceId).scale, RB.CFG.BodyTypes[body]
-	local by = Vector3.new((scale.Width + bt.width) / scale.Width, 1, (scale.Depth + bt.depth) / scale.Depth)
-	if by == Vector3.one then return end
-	local function moved(cf: CFrame): CFrame return CFrame.new(cf.Position * by) * cf.Rotation end
-	for _, d in ipairs(rig:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "Head" and d.Parent == rig then
-			d.Size *= by
-		elseif d:IsA("Motor6D") then
-			d.C0 = moved(d.C0)
-			if d.Name ~= "Neck" then d.C1 = moved(d.C1) end -- the head keeps its size
-		elseif d:IsA("Attachment") and d.Parent and d.Parent.Name ~= "Head" and d.Parent.Parent == rig then
-			d.CFrame = moved(d.CFrame)
-		end
-	end
-end
-
+-- The server builds each people once with the standard torso; RaceBodies.decorate gives it the shape of the chosen body.
 local function rigOf(raceId: string): Model?
 	local folder = ReplicatedStorage:FindFirstChild(CFG.RigFolder)
 	return folder and folder:FindFirstChild(raceId) :: Model?
@@ -118,7 +101,6 @@ function Tiles._draw(self: any, vp: ViewportFrame, raceId: string, look: any, vi
 	local world = Instance.new("WorldModel")
 	world.Parent = vp
 	local rig = source:Clone()
-	if view == "figure" or view == "back" then setBuild(rig, raceId, look.body) end
 	rig.Parent = world
 	dress(rig, raceId, look)
 	local hum = rig:FindFirstChildOfClass("Humanoid")
@@ -821,8 +803,7 @@ function Creator._showFigure(self: any)
 			end
 			return
 		end
-		local model = rig:Clone()
-		setBuild(model, self.race, self.look.body)
+		local model = rig:Clone() -- fresh: a body that took the female shape cannot turn back
 		if preview.model then preview.model:Destroy() end
 		preview:setModel(model)
 		self.shown = wanted

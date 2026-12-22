@@ -107,12 +107,14 @@ end
 
 local function bodyTab(raceId: string, look: any): { Section }
 	local r = RB.get(raceId)
-	local out: { Section } = { field("skin", "Skin", r.skins, look, "skin") }
-	local builds: { Item } = {}
-	for i, bt in ipairs(RB.CFG.BodyTypes) do
-		table.insert(builds, { name = bt.name, on = i == look.body, look = with(look, "body", i) })
+	local bodies: { Item } = {}
+	for _, bt in ipairs(RB.CFG.BodyTypes) do
+		table.insert(bodies, { name = bt.name, on = bt.id == look.body, look = with(look, "body", bt.id) })
 	end
-	table.insert(out, { id = "body", label = "Build", value = "", kind = "chips", items = builds })
+	local out: { Section } = {
+		{ id = "body", label = "Body", value = "", kind = "chips", items = bodies },
+		field("skin", "Skin", r.skins, look, "skin"),
+	}
 	for i, slot in ipairs(r.slots or {}) do
 		if #slot.shapes > 1 or slot.optional then
 			local items: { Item } = {}
@@ -266,7 +268,7 @@ function Options.surprise(raceId: string, look: any, rng: Random): any
 	local out = copy(look)
 	local function any(list: { any }): number return rng:NextInteger(1, #list) end
 	out.skin, out.eye, out.brow, out.mark = any(r.skins), any(r.eyes), any(r.brows), any(r.marks)
-	out.body = any(RB.CFG.BodyTypes)
+	out.body = RB.CFG.BodyTypes[any(RB.CFG.BodyTypes)].id
 	out.part = if r.partDyes then any(r.partDyes) else 1
 	out.marks = nil
 	for i, slot in ipairs(r.slots or {}) do
@@ -274,7 +276,8 @@ function Options.surprise(raceId: string, look: any, rng: Random): any
 	end
 	out.hair = HAIR.Styles[any(HAIR.Styles)].id
 	out.hairDye = if rng:NextNumber() < cfg.SurpriseOwnDye then HAIR.MATCH_BROWS else any(HAIR.Dyes)
-	out.beard = if rng:NextNumber() < cfg.SurpriseBeard then FACE.Beards[any(FACE.Beards)].id else nil
+	-- a surprise gives women no beard; anyone can still pick one
+	out.beard = if out.body ~= "Female" and rng:NextNumber() < cfg.SurpriseBeard then FACE.Beards[any(FACE.Beards)].id else nil
 	out.beardDye = FACE.CFG.MatchBrows
 	out.wears = {}
 	if rng:NextNumber() < cfg.SurpriseWear then
@@ -296,7 +299,8 @@ function Options.key(raceId: string, look: any, view: string): string
 	local extras = {}
 	for _, e in ipairs(look.extras or {}) do table.insert(extras, e.id .. e.color) end
 	local dye = if look.hair then look.hairDye else 0
-	return table.concat({ view, raceId, look.face, look.skin, look.eye, look.brow, look.mark, look.part, tostring(look.marks), tostring(look.hair), dye,
+	local body = if view == "figure" or view == "back" then look.body else "" -- a head picture does not show it
+	return table.concat({ view, raceId, body, look.face, look.skin, look.eye, look.brow, look.mark, look.part, tostring(look.marks), tostring(look.hair), dye,
 		tostring(look.beard), if look.beard then look.beardDye else 0,
 		table.concat(look.parts or {}, "."), table.concat(extras, "."), table.concat(look.wears or {}, ".") }, "|")
 end
