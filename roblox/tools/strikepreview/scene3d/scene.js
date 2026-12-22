@@ -46,7 +46,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`;
 // ---- the cut: a Beam-like ribbon over the last samples, near-white, gone in ~0.1 s (plain keeps it longer and wider)
 const CUTLIFE=MODE=='plain'?.24:.10;const STORM=MODE=='storm';const SEA=MODE=='sea';const HOLY=MODE=='holy';const FLOW=MODE=='flow';
-const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0},sea:{value:MODE=='sea'?1:0},holy:{value:MODE=='holy'?1:0}},
+const cutMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{t:{value:0},plain:{value:MODE=='plain'?1:0},storm:{value:MODE=='storm'?1:0},sea:{value:(MODE=='sea'||MODE=='flow')?1:0},holy:{value:MODE=='holy'?1:0}},
  vertexShader:`attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:NOISE+`uniform float t,plain,storm,sea,holy;varying vec2 v;void main(){float age=v.x,a=v.y;float life=1.-age;
   if(life<=0.)discard;float edge=pow(a,mix(2.2,1.4,plain));float streak=mix(.75,1.,fbm(vec2(a*mix(9.,14.,plain),age*2.)));
@@ -285,13 +285,45 @@ const FC=TW+.075;let fArc=0;
 // three strips (body 60% + two thin ones) born 0.02-0.04 s apart with different drag, so they separate, cross and rejoin
 const STRIPS=[{share:.6,delay:0,drag:6,off:0,nodes:[]},{share:.25,delay:.02,drag:8,off:.35,nodes:[]},{share:.2,delay:.04,drag:11,off:-.3,nodes:[]}];
 const fnodes=STRIPS[0].nodes;
-const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
- vertexShader:`attribute vec2 fv;varying vec2 vf;void main(){vf=fv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 vf;void main(){float u=vf.x,e=vf.y;vec3 c=mix(vec3(.66),vec3(.34),smoothstep(.3,.85,u));c=gl_FrontFacing?c:c*.85;
-  float al=.85*smoothstep(0.,.14,u)*(1.-smoothstep(.86,1.,u))*e;gl_FragColor=vec4(c*al,al);}`});
+const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0},night:{value:NIGHT?1:0}},
+ vertexShader:`attribute vec4 fv;varying vec4 vf;void main(){vf=fv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:NOISE+`uniform float t,night;varying vec4 vf;void main(){float u=vf.x,e=vf.y,s=vf.z,thin=vf.w; // u across 0..1 (1 = leading lip), e foot/end fade, s studs along, thin strand flag
+  vec3 deep=mix(vec3(.10,.28,.42),vec3(.05,.13,.22),night),tide=mix(vec3(.24,.54,.68),vec3(.13,.30,.42),night),pale=mix(vec3(.62,.84,.9),vec3(.36,.5,.6),night),foam=mix(vec3(.94,.97,.96),vec3(.70,.76,.82),night);
+  float ac=abs(u*2.-1.);vec3 c=mix(deep,tide,.12+.5*thin);c=mix(c,pale,smoothstep(.55,1.,ac)*(.55+.3*thin));
+  float st=vn(vec2(u*7.,s*1.3+t*16.));c+=(pale-c)*smoothstep(.62,.85,st)*.55;c*=1.-.35*smoothstep(.6,.85,vn(vec2(u*5.+9.,s*.9+t*12.)));
+  float lip=smoothstep(.78,.97,u)*smoothstep(.35,.7,fbm(vec2(u*9.,s*2.+t*6.)));float ft=(1.-smoothstep(.0,.9,e))*smoothstep(.3,.6,fbm(vec2(u*6.,s*3.+t*8.)));
+  c=mix(c,foam,max(lip,ft)*.9);c=gl_FrontFacing?c:c*.88;
+  float rag=fbm(vec2(u*4.,s*1.7+t*5.));float al=.9*smoothstep(0.,.1+.12*rag,u)*(1.-smoothstep(.9-.15*rag,1.,u))*smoothstep(0.,.35,e);gl_FragColor=vec4(c*al,al);}`});
 const flowGeo=new T.BufferGeometry();const flowM=new T.Mesh(flowGeo,flowMat);flowM.frustumCulled=false;flowM.renderOrder=2.4;if(FLOW)sc.add(flowM);
 function tipAt(t){let best=hist[0];for(const h of hist)if(Math.abs(h.t-t)<Math.abs(best.t-t))best=h;return best}
-const fwd=new T.Vector3(1,0,.18).normalize(); // forward past the target's feet, slightly outward
+const fwd=new T.Vector3(1,0,.18).normalize();
+const lands=[],cards=[],puffs=[];const foeAlong=()=>foe.position.dot(fwd);
+function flowLand(S,o,t){o.landed=1;o.v.set(0,0,0);if(S.cardN==null)S.cardN=0;
+ // the ground water: a foam-lace card at the landing point (first landing of each strip, plus a second for the body), never behind the target
+ const last=S.lastCard;if(cards.length<4&&(S.cardN==0||(S===STRIPS[0]&&S.cardN<2&&t-last>.1))){S.cardN++;S.lastCard=t;const p=o.p.clone().setY(.07);const al=p.dot(fwd),fa=foeAlong()-.2;if(al<fa)p.addScaledVector(fwd,fa-al);seed=(seed+cards.length*977)%2147483647||7;cards.push({p,t0:t,sd:R()*40})}
+ // low spray where the strand lands, thrown forward and up, hides the joint
+ if(!S.sprayT||t-S.sprayT>.06){S.sprayT=t;const n=S.sprayN==null?7:2;S.sprayN=(S.sprayN||0)+n;if(S.sprayN<=11)for(let j=0;j<n;j++){const side=new T.Vector3(-fwd.z,0,fwd.x);puffs.push({p:o.p.clone().setY(.15),v:fwd.clone().multiplyScalar(2.5+R()*3.5).addScaledVector(side,(R()-.5)*3).setY(2.5+R()*2),t0:t,life:.28+R()*.18,s:.16+R()*.14})}}}
+const cardMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{night:{value:NIGHT?1:0}},
+ vertexShader:`attribute vec4 cv;varying vec4 vc;void main(){vc=cv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:NOISE+`uniform float night;varying vec4 vc;void main(){vec2 q=vc.xy;float th=vc.z,sd=vc.w; // q -1..1 on the card, th lace threshold rising with age
+  float r=length(q*vec2(1.,1.15))+(fbm(q*2.6+sd)-.5)*.55;float m=1.-smoothstep(.72,1.02,r);
+  float lace=fbm(q*6.+sd*1.7)*.8+fbm(q*2.+sd)*.35+.15*(1.-r);float f=m*smoothstep(th,th+.14,lace);
+  vec3 foam=mix(vec3(.94,.97,.96),vec3(.48,.54,.6),night),tide=mix(vec3(.4,.64,.74),vec3(.14,.26,.34),night);vec3 c=mix(tide,foam,smoothstep(th+.05,th+.3,lace));float al=f*.72;gl_FragColor=vec4(c*al,al);}`});
+const cardGeo=new T.BufferGeometry();const cardM=new T.Mesh(cardGeo,cardMat);cardM.frustumCulled=false;cardM.renderOrder=2.3;if(FLOW)sc.add(cardM);
+const puffMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{night:{value:NIGHT?1:0}},
+ vertexShader:`attribute vec3 pv;varying vec3 vp;void main(){vp=pv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:NOISE+`uniform float night;varying vec3 vp;void main(){float r=length(vp.xy)+(vn(vp.xy*3.+vp.z*7.)-.5)*.35;float d=(1.-smoothstep(.1,1.,r))*smoothstep(.25,.6,vn(vp.xy*2.2+vp.z*3.));
+  vec3 c=mix(vec3(.9,.95,.96),vec3(.62,.7,.78),night);float al=d*.4*(1.-smoothstep(.4,1.,fract(vp.z)));gl_FragColor=vec4(c*al,al);}`});
+const puffGeo=new T.BufferGeometry();const puffM=new T.Mesh(puffGeo,puffMat);puffM.frustumCulled=false;puffM.renderOrder=2.6;if(FLOW)sc.add(puffM);
+function groundBuild(t){const cp=[],cv=[],ci=[];const side=new T.Vector3(-fwd.z,0,fwd.x);
+ for(const c of cards){const a=t-c.t0;if(a<0)continue;const d=3*a+11*(1-Math.exp(-6*a))/6;const sz=1.5+2.5*smooth(0,.5,a);const end=1-smooth(FC+.62,FC+.8,t);if(end<=0)continue;
+  const ctr=c.p.clone().addScaledVector(fwd,d+sz*.4);const th=.32+.4*smooth(.08,.6,a)+.4*(1-end);const k0=cp.length/3;
+  for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const q=ctr.clone().addScaledVector(fwd,x*sz*.62).addScaledVector(side,y*sz*.5);cp.push(q.x,q.y,q.z);cv.push(x,y,th,c.sd)}ci.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ cardGeo.setAttribute('position',new T.Float32BufferAttribute(cp,3));cardGeo.setAttribute('cv',new T.Float32BufferAttribute(cv,4));cardGeo.setIndex(ci);
+ const pp=[],pv=[],pi=[];const right=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0),up=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
+ for(const f of puffs){const a=t-f.t0;if(a<0||a>f.life)continue;const q=f.p.clone().addScaledVector(f.v,a);q.y+=-.5*22*a*a;q.y=Math.max(.1,Math.min(1.5,q.y));const s=f.s*(1+1.2*a/f.life);const k0=pp.length/3;
+  for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const r=q.clone().addScaledVector(right,x*s).addScaledVector(up,y*s);pp.push(r.x,r.y,r.z);pv.push(x,y,Math.floor(f.s*97)+Math.min(.999,a/f.life))}pi.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+ puffGeo.setAttribute('position',new T.Float32BufferAttribute(pp,3));puffGeo.setAttribute('pv',new T.Float32BufferAttribute(pv,3));puffGeo.setIndex(pi)} // forward past the target's feet, slightly outward
 function flowEmit(t,hand,tip,pt){if(!FLOW||!pt||t<TW)return;fArc+=tip.distanceTo(pt);if(fArc<1.5)return;
  for(const S of STRIPS){const tb=t-.05-S.delay;if(tb<TW+.01||tb>TS)continue;const h0=tipAt(tb),h1=tipAt(tb-DT*4);const p=h0.hand.clone().lerp(h0.tip,.92);const p1=h1.hand.clone().lerp(h1.tip,.92);
   const v=p.clone().sub(p1).divideScalar(Math.max(1e-4,h0.t-h1.t)).multiplyScalar(.38+.07*R());const rad=h0.tip.clone().sub(h0.hand).normalize();const U=rad.multiplyScalar(.6).add(new T.Vector3(0,.15,.55)).normalize();
@@ -299,31 +331,34 @@ function flowEmit(t,hand,tip,pt){if(!FLOW||!pt||t<TW)return;fArc+=tip.distanceTo
   const last=S.nodes[S.nodes.length-1];S.nodes.push({p,v,U,bt:t,s:fArc,frac,high,low:frac>.62,rest:last?Math.max(.05,last.p.distanceTo(p)):.2})}}
 function flowStep(t){if(!FLOW)return;for(const S of STRIPS){const nodes=S.nodes;const N=nodes.length;if(!N)continue;const k=60,c=4;const f=nodes.map(()=>new T.Vector3());
  for(let i=0;i<N-1;i++){const a=nodes[i],b=nodes[i+1];const d=b.p.clone().sub(a.p);const L=d.length()||1e-4;d.divideScalar(L);if(L>b.rest*1.15)b.rest=L/1.15;const rv=b.v.clone().sub(a.v).dot(d);const F=d.multiplyScalar(k*(L-b.rest)+c*rv);f[i].add(F);f[i+1].sub(F)}
- for(let i=0;i<N;i++){const o=nodes[i];const age=t-o.bt;const L0=i>0?o.p.distanceTo(nodes[i-1].p)/o.rest:1;const thin=Math.min(3,Math.max(1,L0));
+ const M=STRIPS[0].nodes,rj=S===STRIPS[0]?0:smooth(FC+.15,FC+.3,t)*14;
+ for(let i=0;i<N;i++){const o=nodes[i];if(o.landed)continue;if(rj&&M.length>1){const m=M[Math.round(i/(N-1||1)*(M.length-1))];o.v.addScaledVector(m.p.clone().sub(o.p).setY(0),rj*DT)} // thin strands drift back toward the body so all three land close together
+  const age=t-o.bt;const L0=i>0?o.p.distanceTo(nodes[i-1].p)/o.rest:1;const thin=Math.min(3,Math.max(1,L0));
   // the lowest third of the cut turns forward over 0.1 s, keeping at most 20% of the backward follow-through
   if((o.low||o.p.y<2.5)&&age<.14){const sp=o.v.length();const want=fwd.clone().multiplyScalar(sp*.95).addScaledVector(o.v,.2);want.y=Math.min(want.y,o.v.y);o.v.lerp(want,Math.min(1,DT/.1*1.8))}
   const g=(o.high||t>FC+.12)?35*(.7+.3*thin):0;o.v.addScaledVector(f[i],DT);o.v.y-=g*DT;
   const dr=o.ground?S.drag*.6:S.drag;o.v.x*=1-dr*DT;o.v.z*=1-dr*DT;o.v.y*=1-(o.v.y>0?8:1.2)*DT;
   // falling water turns into a run-out in one curve (radius >= 1.5 studs) instead of folding where it lands
-  if(o.p.y<1.6&&o.v.y<0){const sp=o.v.length();const hz=o.v.clone().setY(0);let hd=hz.length()>.3?hz.normalize():fwd.clone();hd.lerp(fwd,.8).normalize();const vy=-sp*Math.min(1,Math.max(0,o.p.y/1.6));const hs=Math.sqrt(Math.max(0,sp*sp-vy*vy));const tv=hd.multiplyScalar(hs);tv.y=vy;o.v.lerp(tv,Math.min(1,DT*14))}
-  o.p.addScaledVector(o.v,DT);if(o.p.y<.1){o.p.y=.1;if(o.v.y<0)o.v.y=0;o.ground=1}}}}
+  if(o.p.y<1.6&&o.v.y<0){const sp=o.v.length();const hz=o.v.clone().setY(0);let hd=hz.length()>.3?hz.normalize():fwd.clone();hd.lerp(fwd,.8).normalize();const vy=-sp*Math.min(1,Math.max(.45,o.p.y/1.6));const hs=Math.sqrt(Math.max(0,sp*sp-vy*vy));const tv=hd.multiplyScalar(hs);tv.y=vy;o.v.lerp(tv,Math.min(1,DT*14))}
+  o.p.addScaledVector(o.v,DT);if(o.p.y<.12){o.p.y=.12;flowLand(S,o,t)}}}}
 function cr(a,b,c,d,t){const t2=t*t,t3=t2*t;return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(t)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d).multiplyScalar(t2)).add(d.clone().sub(a).add(b.clone().multiplyScalar(3)).sub(c.clone().multiplyScalar(3)).multiplyScalar(t3)).multiplyScalar(.5)}
-function flowBuild(t){if(!FLOW)return;const pos=[],fv=[],id=[];let base=0;
- for(const S of STRIPS){const nodes=S.nodes;const N=nodes.length;if(N<4)continue;const wpos=nodes[0].s+13*(t-TW),wpos2=wpos-3.4;
+function flowBuild(t){if(!FLOW)return;flowMat.uniforms.t.value=t;groundBuild(t);const pos=[],fv=[],id=[];let base=0;const rj=1-smooth(FC+.15,FC+.3,t);
+ for(const S of STRIPS){const nodes=S.nodes;const N=nodes.length;if(N<4)continue;const runs=[];for(let i=0;i<N;){if(nodes[i].landed){i++;continue}let j=i;while(j+1<N&&!nodes[j+1].landed)j++;runs.push([Math.max(0,i-1),Math.min(N-1,j+1)]);i=j+1} // only the airborne runs are drawn; a landed neighbour is the soft foot
+  const wpos=nodes[0].s+13*(t-TW),wpos2=wpos-3.4;const W0=2.3*S.share/.6;const thin=S===STRIPS[0]?0:1;
   const info=nodes.map((o,i)=>{const L=((i>0?o.p.distanceTo(nodes[i-1].p):0)+(i<N-1?nodes[i+1].p.distanceTo(o.p):0))/((i>0?o.rest:0)+(i<N-1?nodes[i+1].rest:0)||1);
    const bunch=Math.min(1.8,Math.max(.4,1/Math.max(.2,L)));const sw=Math.exp(-Math.pow((o.s-wpos)/1.1,2))+.7*Math.exp(-Math.pow((o.s-wpos2)/1.1,2));
    const D=FC+.14+.66*Math.pow(i/(N-1),.7);const tail=1-smooth(D-.12,D,t);const grow=Math.min(1,(t-o.bt)/.06);
-   const gr=1-smooth(.25,1.4,o.p.y);const head=i/(N-1);const tongue=1+gr*(1.2+1.4*smooth(.6,1,head))*Math.sin(Math.min(1,(1-head)*8)*Math.PI/2+.0001); // ground: widen 2-3x, widest at the rounded head
-   return {w:2.3*S.share/.6*bunch*(1+.6*sw)*tail*grow*tongue*(head>.97?.6:1),sw,gr}});
-  const SUB=3;let row=0;
-  for(let i=0;i<N-1;i++)for(let j=0;j<SUB;j++){const u=j/SUB;const P=[nodes[Math.max(0,i-1)],nodes[i],nodes[i+1],nodes[Math.min(N-1,i+2)]];
-   const p=cr(P[0].p,P[1].p,P[2].p,P[3].p,u);const w=info[i].w*(1-u)+info[i+1].w*u;const sw=info[i].sw*(1-u)+info[i+1].sw*u;const gr=info[i].gr*(1-u)+info[i+1].gr*u;
-   const tg=P[2].p.clone().sub(P[1].p).normalize();let Uv=P[1].U.clone().lerp(P[2].U,u).normalize();const flat=tg.clone().cross(new T.Vector3(0,1,0)).normalize();if(flat.dot(Uv)<0)flat.negate();Uv.lerp(flat,gr).normalize();
-   const ctr=p.clone().addScaledVector(Uv,S.off*1.2+sw*.5);const lo=-(.2+.3*gr),hi=.8-.3*gr; // on the ground it is centred and flat (under 0.4 stud high)
-   const a=ctr.clone().addScaledVector(Uv,w*lo),b=ctr.clone().addScaledVector(Uv,w*hi);a.y=Math.max(.04,a.y);b.y=Math.max(.04,b.y);if(gr>.5){a.y=Math.min(a.y,.4);b.y=Math.min(b.y,.4)}
-   const e=Math.min(1,(i+u)/2);pos.push(a.x,a.y,a.z,b.x,b.y,b.z);fv.push(0,e,1,e);if(row){const k0=base+(row-1)*2;id.push(k0,k0+1,k0+2,k0+1,k0+3,k0+2)}row++}
-  base+=row*2}
- flowGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));flowGeo.setAttribute('fv',new T.Float32BufferAttribute(fv,2));flowGeo.setIndex(id)}
+   const taper=Math.pow(Math.min(1,(N-1-i)/(N*.35)),.8)*Math.pow(Math.min(1,(i+.5)/(N*.3)),.7); // long tail taper, the same on the body as on the thin strands
+   return {w:W0*Math.min(1.3,bunch*(1+.6*sw))*tail*grow*taper*(i==0?.6:1),sw}});
+  const SUB=3;for(const [st,en] of runs){if(en-st<1)continue;let row=0;const f0=nodes[st].landed,f1=nodes[en].landed;
+  for(let i=st;i<en;i++)for(let j=0;j<SUB;j++){const u=j/SUB;const P=[nodes[Math.max(0,i-1)],nodes[i],nodes[i+1],nodes[Math.min(N-1,i+2)]];
+   const p=cr(P[0].p,P[1].p,P[2].p,P[3].p,u);const w=info[i].w*(1-u)+info[i+1].w*u;const sw=info[i].sw*(1-u)+info[i+1].sw*u;
+   const Uv=P[1].U.clone().lerp(P[2].U,u).normalize();
+   const ctr=p.clone().addScaledVector(Uv,S.off*1.2*rj+sw*.5);const foot=Math.min(f0?Math.min(1,(i-st+u)/2.5):1,f1?Math.min(1,(en-i-u)/2.5):1);const wf=w*(.55+.45*foot); // soft foot: narrows and fades into the landing point
+   const a=ctr.clone().addScaledVector(Uv,-.2*wf),b=ctr.clone().addScaledVector(Uv,.8*wf);a.y=Math.max(.1,a.y);b.y=Math.max(.1,b.y);
+   const e=(f0||f1)?foot*(st==0&&!f0?Math.min(1,(i+u)/2):1):Math.min(1,(i+u)/2);const sv=nodes[i].s*(1-u)+nodes[i+1].s*u;pos.push(a.x,a.y,a.z,b.x,b.y,b.z);fv.push(0,e,sv,thin,1,e,sv,thin);if(row){const k0=base+(row-1)*2;id.push(k0,k0+1,k0+2,k0+1,k0+3,k0+2)}row++}
+  base+=row*2}}
+ flowGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));flowGeo.setAttribute('fv',new T.Float32BufferAttribute(fv,4));flowGeo.setIndex(id)}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
@@ -355,7 +390,7 @@ function step(t){
 function build(t){
  // cut ribbon
  const live=hist.filter(h=>t-h.t<CUTLIFE&&h.t>=TW-.01&&h.t<=TS+.03);const pos=[],q=[],id=[];
- live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;let a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:(STORM||SEA)?.86:.72);if(STORM||SEA)a=h.tip.clone().lerp(a,Math.min(1,i/5)); /* storm: thin, tapered start; the bolt is the cut */pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
+ live.forEach((h,i)=>{const age=(t-h.t)/CUTLIFE;let a=h.hand.clone().lerp(h.tip,MODE=='plain'?.3:(STORM||SEA||FLOW)?.86:.72);if(STORM||SEA||FLOW)a=h.tip.clone().lerp(a,Math.min(1,i/5)); /* storm: thin, tapered start; the bolt is the cut */pos.push(a.x,a.y,a.z,h.tip.x,h.tip.y,h.tip.z);q.push(age,0,age,1);if(i){const b=(i-1)*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}});
  cutGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cutGeo.setAttribute('q',new T.Float32BufferAttribute(q,2));cutGeo.setIndex(id);
 {const BL=.12;const live=hist.filter(h=>t-h.t<BL&&h.t>=TW-.005&&h.t<=TS+.015);const pos=[],q=[],sx=[],id=[];let acc2=0,prv=null;
   live.forEach((h,i)=>{const age=(t-h.t)/BL;const rise=0;const a=h.hand.clone().lerp(h.tip,.58),b=h.hand.clone().lerp(h.tip,1.04);a.y+=rise*.6;b.y+=rise;
