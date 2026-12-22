@@ -442,7 +442,7 @@ local function runQueue(list: { Job })
 			job.tries += 1
 			if job.tries <= CFG.RetryAnchorTimes then
 				table.insert(waiting, job)
-			else
+			elseif #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
 				warn(string.format("NpcService: no map marker for %s (place %s); placed by F2 only", job.id, job.place))
 			end
 		end

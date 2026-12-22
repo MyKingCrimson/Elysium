@@ -57,6 +57,15 @@ local places: { [string]: { Bark } } = {
 		{ text = "This stretch is worn smooth. Can't feel the coins. Walk faster.", when = { flag = "worn_stretch_open" }, canon = "book", src = "VII (its upkeep)" },
 	},
 
+	-- Where a Viatic crew works on the Path -------------------------------------------------------------
+	road_works = {
+		{ text = "Mortar, stone, coin. Mortar, stone, coin.", canon = "book", src = "VII (its upkeep: mortar, stone and embedded coin)" },
+		{ text = "Not there. That one's still setting.", canon = "new" },
+		{ text = "Five months in, and not one complaint. My knees don't count.", canon = "derived", src = "X The Viatics (joining)" },
+		{ text = "Somebody's last copper, this one. Set it where it shows.", canon = "derived", src = "X The Viatics (the road-coin)" },
+		{ text = "Feel that underfoot? That's how it should be.", canon = "derived", src = "VII (its upkeep)" },
+	},
+
 	-- Brewham ---------------------------------------------------------------------------------------------
 	brewham = {
 		{ text = "Don't know you.", canon = "book", src = "IX Brewham (strangers mistrusted on principle)" },
