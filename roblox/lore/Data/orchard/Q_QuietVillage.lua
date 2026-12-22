@@ -6,6 +6,8 @@
 -- ("a village in the southern Orchard has grown quiet, dependent and strangely incurious over two generations";
 -- "a mindflayer brought to speak tells the truth, and nothing you did not ask for"; a sting tells what Athazagora
 -- wants half remembered). Open canon kept: why mindflayers avoid the Valley is never answered.
+-- STORY SECRET (owner's canon, Dec 22; server only, never in text a player reads until the owner approves a line):
+-- mindflayers were parasites attached to whatever form Amaria had in the void. She transformed, so they need new hosts.
 
 local LoreTypes = require(script.Parent.Parent.LoreTypes)
 
