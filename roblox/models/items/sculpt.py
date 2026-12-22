@@ -23,6 +23,7 @@ import forge
 
 CAGE = 0.03  # studs the bake rays start outside the light mesh
 REACH = 0.09  # studs they travel inward
+CAGE_OF: dict[str, float] = {}  # item name -> its own CAGE, for soft goods whose folds and straps stand further out
 SAMPLES = 4
 SUPER = 2  # maps are baked this much larger and shrunk, which smooths engraved and painted edges
 CREASES = 0.42  # softer than forge's: deep recesses (mace flanges) must stay metal, not holes
@@ -563,7 +564,8 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
     before = scene.cycles.samples, settings.margin
     scene.cycles.samples = SAMPLES
     settings.use_selected_to_active, settings.use_cage = True, True
-    settings.cage_extrusion, settings.max_ray_distance = CAGE, REACH
+    cage = CAGE_OF.get(item.name, CAGE)
+    settings.cage_extrusion, settings.max_ray_distance = cage, cage + REACH - CAGE
     settings.margin = 8 * SUPER
     bpy.ops.object.select_all(action="DESELECT")
     source.select_set(True)

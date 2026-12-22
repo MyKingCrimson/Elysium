@@ -92,6 +92,11 @@ def ration():
     wedge = [S._tag(forge.place(forge.sweep(n, f, outline, [(0, 0, -0.2), (0, 0, 0.0)], side=(1, 0, 0)), at=(0.18, -0.38, 0), rot=(0, 0, 14)), layer) for n, f, layer in (("Cheese", "Food", "lo"), ("CheeseHi", "Food#F0CE78~r0.8", "hi"))]
     rind = S.detail(forge.place(forge.sweep("Rind", "Food#B8763A", [(0.335, -0.104), (0.366, 0.0), (0.335, 0.104), (0.33, 0.1), (0.355, 0.0), (0.33, -0.1)], [(0, 0, -0.203), (0, 0, 0.004)], side=(1, 0, 0)), at=(0.18, -0.38, 0), rot=(0, 0, 14)))
     holes = [S.detail(forge.place(S.lathe(f"Hole{i}", "Food#B8923E", [(0, 0.004), (r, 0.003), (r, -0.01), (0, -0.01)], 14), at=(0.18 + x, -0.38 + y, 0.0))) for i, (x, y, r) in enumerate(((0.2, 0.06, 0.022), (0.27, 0.02, 0.016), (0.14, 0.03, 0.013)))]
+    turn = math.radians(14)
+    for i, (t, z, r) in enumerate(((0.3, -0.06, 0.024), (0.55, -0.13, 0.03), (0.8, -0.05, 0.018), (0.78, -0.16, 0.014))):  # and in its cut side
+        x, y = 0.34 * t, -0.1 * t
+        spot = (0.18 + x * math.cos(turn) - y * math.sin(turn), -0.38 + x * math.sin(turn) + y * math.cos(turn), z)
+        holes.append(S.detail(forge.place(S.lathe(f"SideHole{i}", "Food#B8923E", [(0, 0.004), (r, 0.003), (r, -0.01), (0, -0.01)], 14), at=spot, rot=(90, 0, -2.4))))
     return [bread, apple, stem, wedge, rind, holes]
 
 
@@ -132,7 +137,7 @@ def satchel():
     corner = lambda a: np.abs(np.sin(2 * a)) ** 6  # the four upright seams
     body = S.tube("Sack", "Leather", lambda a, z: shape(z), (-0.42, -0.32, -0.08, 0.18, 0.35), 12, 0.52,
                   lambda a, z: shape(z) - 0.006 + 0.012 * corner(a) - 0.01 * np.clip(np.sin(z * 26 + 3 * np.sin(2 * a)), 0, 1) * np.clip((-0.05 - z) / 0.2, 0, 1) + 0.012 * (np.abs(z + 0.33) < 0.012),
-                  [HIDE, HIDE_DARK, THREAD], lambda a, z: np.where(np.abs(z + 0.33) < 0.012, 1, np.where(_stitch(a * 0.4, z + 0.3), 2, 0)), square=4, fine=(220, 160))
+                  [HIDE, HIDE_DARK, THREAD], lambda a, z: np.where(np.abs(z + 0.33) < 0.012, 1, np.where(_stitch(a * 0.4, z + 0.295, 0.007, 0.06), 2, 0)), square=4, fine=(220, 160))
 
     def flap(u, v):
         y, z = _flap_line(u)
@@ -141,7 +146,7 @@ def satchel():
         return x, y, z + 0.09 * low * np.abs(2 * v - 1) ** 3
     edge = lambda u, v: np.minimum((1 - u) * 1.25, (0.5 - np.abs(v - 0.5)) * 0.93)
     cover = S.skin("Flap", "Leather", flap, (0, 0.17, 0.33, 0.55, 0.7, 0.85, 1), (0, 0.16, 0.5, 0.84, 1), 0.022, lambda u, v: 0.009 * (edge(u, v) < 0.03),
-                   [HIDE, HIDE_DARK, THREAD], lambda u, v: np.where(edge(u, v) < 0.03, 1, np.where(_stitch(np.where(edge(u, v) > (1 - u) * 1.24, v * 0.93, u * 1.25), edge(u, v) - 0.052), 2, 0)), fine=(300, 200))
+                   [HIDE, HIDE_DARK, THREAD], lambda u, v: np.where(edge(u, v) < 0.03, 1, np.where(_stitch(np.where(edge(u, v) > (1 - u) * 1.24, v * 0.93, u * 1.25), edge(u, v) - 0.055, 0.007, 0.06), 2, 0)), fine=(300, 200))
     fittings = []
     for x in (-0.24, 0.24):
         run = [(x, y - 0.012, z) for y, z in zip(*_flap_line(np.linspace(0.62, 1, 14)))] + [(x, -0.27, -0.17), (x, -0.268, -0.26)]
@@ -175,18 +180,18 @@ def bag_of_holding():
     for i in range(8):
         a = i * 45
         long = 0.1 if i % 2 == 0 else 0.066
-        m.wedge(0.75 + long * math.sin(math.radians(a)), 0.4 + long * math.cos(math.radians(a)) * aspect * 1.55, long * 0.86, 0.022, -a, 1, aspect * 1.55)
-    m.disc((0.75, 0.4), 0.012, 1, aspect * 1.55)
+        m.wedge(0.75 + long * math.sin(math.radians(a)), 0.33 + long * math.cos(math.radians(a)) * aspect * 1.55, long * 0.86, 0.034, -a, 1, aspect * 1.55)
+    m.disc((0.75, 0.33), 0.012, 1, aspect * 1.55)
     rng = np.random.default_rng(4)
-    for u, v in rng.random((26, 2)):  # loose stars, away from the great one
+    for u, v in rng.random((14, 2)):  # loose stars, away from the great one
         if abs(u - 0.75) > 0.13 and 0.12 < v < 0.66:
-            m.disc((u, v), 0.0032, 1, aspect * 1.55)
+            m.disc((u, v), 0.005, 1, aspect * 1.55)
     sewn = lambda a, z: m.at((a / (2 * math.pi)) % 1, np.clip((z + 0.42) / 0.86, 0, 1))
     violet, dusk, silver = "Cloth#6A5486~s2", "Cloth#463660~s2", "Silver#E8E4F4~h0.2"
     hem = lambda z: z > 0.405
     sack = S.tube("Sack", "Cloth", lambda a, z: outline(z), (-0.42, -0.34, -0.12, 0.1, 0.25, 0.33, 0.44), 13, 0.88,
                   lambda a, z: outline(z) * (1 - 0.1 * gather(z) * (1 - pleat(a, z))) - 0.004 + 0.006 * sewn(a, z) + 0.008 * hem(z),
-                  [violet, silver, dusk], lambda a, z: np.where(hem(z) | (sewn(a, z) > 0), 1, np.where((pleat(a, z) < 0.2) & (gather(z) > 0.25), 2, 0)), fine=(330, 360))
+                  [violet, silver, dusk], lambda a, z: np.where(hem(z) | (sewn(a, z) > 0), 1, np.where((pleat(a, z) < 0.2) & (gather(z) > 0.25), 2, 0)), fine=(620, 520))
     night = S.detail(S.lathe("Night", "Obsidian#4A3E78~r1.2~s0.2", [(0, 0.446), (0.3, 0.446), (0.3, 0.42), (0, 0.42)], 40, squash=0.88))
     stars = [S.detail(forge.place(S.lathe("Star", "Vellum#F4F0FF~w0", [(0, 0.004), (r, 0.0), (0, -0.003)], 8), at=(x, y, 0.448))) for x, y, r in ((0.05, -0.1, 0.017), (-0.13, 0.05, 0.012), (0.17, 0.08, 0.014), (-0.05, 0.16, 0.01), (-0.17, -0.1, 0.01), (0.0, 0.03, 0.009), (0.1, 0.2, 0.01))]
     cord = S.loop("Cord", "Silver", lambda u: (0.215 * np.cos(2 * np.pi * u), 0.19 * np.sin(2 * np.pi * u), 0.25 + 0 * u), (0.026, 0.02), 12, 4, side=(0, 0, 1), relief=lambda u, v: 0.007 * np.abs(np.sin(np.pi * (u * 34 + v))) - 0.003, families=["Silver~h0.2", "Steel#5A5668"],
@@ -201,6 +206,7 @@ def bag_of_holding():
 
 # Jewellery ---------------------------------------------------------------------
 STONE = "Gem#FFFFFF~s0.15~h0~a0.4"
+JEWEL = "Metal#FFFFFF~r1.5~w0.4~h0"  # satin: a mirror this small only shows the dark ground
 
 
 def _brilliant(name: str, r: float, tall: float, at, rot=(0, 0, 0), segs: int = 8) -> list:
@@ -223,8 +229,8 @@ def ring():
     cut = lambda u, v: (k(u) < 0.62 - 3.4 * face(v)) & (np.abs(u - 0.5) < 0.36)
     rim = lambda v: np.abs(face(v) - 0.21) < 0.018
     band = S.skin("Band", "Metal", surf, np.linspace(0, 1, 17), np.linspace(0, 1, 6), 0.0, lambda u, v: -0.007 * cut(u, v) + 0.005 * rim(v),
-                  [K.BODY, K.INK], lambda u, v: cut(u, v).astype(int), fine=(420, 60))
-    seat = S.turned("Seat", "Metal", [(0.03, 0.225), (0.075, 0.25), (0.088, 0.285), (0, 0.285)], 8, fine_family=K.BODY)
+                  [JEWEL, K.INK], lambda u, v: cut(u, v).astype(int), fine=(420, 60))
+    seat = S.turned("Seat", "Metal", [(0.03, 0.225), (0.075, 0.25), (0.088, 0.285), (0, 0.285)], 8, fine_family=JEWEL)
     claws = [_flat_bar("Claw", K.EDGE, [(0.09 * math.cos(a), 0.09 * math.sin(a), 0.265), (0.086 * math.cos(a), 0.086 * math.sin(a), 0.305), (0.062 * math.cos(a), 0.062 * math.sin(a), 0.326)], 0.011, 0.009, side=(-math.sin(a), math.cos(a), 0)) for a in np.linspace(0, 2 * math.pi, 4, endpoint=False) + math.pi / 4]
     return [band, seat, _brilliant("Stone", 0.08, 0.06, (0, 0, 0.292)), claws]
 
@@ -242,12 +248,12 @@ def pendant():
     r = lambda x, z: np.hypot(x, z)
     front = lambda x, z: -0.026 + 0 * x
     fine = lambda x, z: -0.024 + 0.01 * depth(x, z) - 0.008 * (r(x, z) > 0.9 * R)
-    disc = S.dish("Disc", "Metal", R, front, lambda x, z: 0.026 + 0 * x, (0, 1), 14, fine, lambda x, z: 0.024 - 0.01 * depth(x, z) + 0.008 * (r(x, z) > 0.9 * R), [K.BODY, K.INK],
+    disc = S.dish("Disc", "Metal", R, front, lambda x, z: 0.026 + 0 * x, (0, 1), 14, fine, lambda x, z: 0.024 - 0.01 * depth(x, z) + 0.008 * (r(x, z) > 0.9 * R), [JEWEL, K.INK],
                   lambda x, z, s: (drawn(x, z) > 0).astype(int), fine=(110, 260))
     disc = [forge.place(o, at=(0, 0, at)) for o in disc]
     beads = [S.stud((R * 0.95 * math.sin(a), -0.03, at + R * 0.95 * math.cos(a)), 0.011, K.EDGE) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
     collet = S.turned("Collet", "Metal", [(0.078, 0.02), (0.082, 0.036), (0.05, 0.036)], 8, at=(0, 0, at), rot=(90, 0, 0), fine_family=K.EDGE)
-    bail = S.turned("Bail", "Metal", [(0.02, -0.03), (0.034, -0.03), (0.034, 0.03), (0.02, 0.03)], 7, at=(0, 0, 0.115), rot=(0, 90, 0), fine_family=K.BODY)
+    bail = S.turned("Bail", "Metal", [(0.02, -0.03), (0.034, -0.03), (0.034, 0.03), (0.02, 0.03)], 7, at=(0, 0, 0.115), rot=(0, 90, 0), fine_family=JEWEL)
     return [_thong("Cord", drop), disc, beads, collet, _brilliant("Stone", 0.062, 0.05, (0, -0.036, at), (90, 0, 0)), bail]
 
 
@@ -288,7 +294,7 @@ def cloak():
                   [wool, trim, THREAD], lambda u, v: np.where(hem(u, v) < 0.09, 1, np.where(_stitch(np.where(hem(u, v) > (1 - u) * 3.34, v * 2.3, u * 3.35), hem(u, v) - 0.12, 0.009, 0.09), 2, 0)), fine=(260, 280))
 
     def mantle(u, v):  # u from the neck out and down, v round from the front opening over the back
-        a = 2 * np.pi * (0.035 + 0.93 * v)
+        a = 2 * np.pi * (0.014 + 0.972 * v)
         c, s = np.sin(a), -np.cos(a)  # starts at the front (-Y), turns to +X
         sq = lambda k: np.sign(k) * np.abs(k) ** 0.5
         out, down = np.interp(u, (0, 0.35, 0.72, 1), (0.42, 0.92, 1.16, 1.2)), np.interp(u, (0, 0.35, 0.72, 1), (0.98, 0.93, 0.74, 0.42))
@@ -296,25 +302,32 @@ def cloak():
     cape = S.skin("Mantle", "Cloth", mantle, (0, 0.35, 0.72, 1), np.linspace(0, 1, 15), 0.045, lambda u, v: 0.008 * (u > 0.9) + 0.014 * u * np.sin(v * 44), [wool, trim], lambda u, v: (u > 0.9).astype(int), fine=(90, 300))
     hood = lambda u, v: (0.58 * np.sin(np.pi * (u - 0.5) * 1.35) , 0.3 + 0.2 * np.cos(np.pi * (u - 0.5) * 1.35) + (0.05 + 0.1 * np.sin(np.pi * u)) * np.cos(2 * np.pi * v), 1.0 + (0.05 + 0.11 * np.sin(np.pi * u)) * np.sin(2 * np.pi * v))
     roll = S.skin("Hood", "Cloth", hood, np.linspace(0, 1, 8), np.linspace(0, 1, 7), 0.0, lambda u, v: 0.02 * np.sin(2 * np.pi * v * 3 + u * 9), [wool, inside], lambda u, v: (np.sin(2 * np.pi * v * 3 + u * 9) < -0.7).astype(int), fine=(120, 70))
-    brooch = S.turned("Brooch", "Brass", [(0, 0.05), (0.11, 0.04), (0.14, 0.0)], 10, at=(0.2, -0.735, 0.66), rot=(90, 0, 0), fine_family=K.BRASS,
+    brooch = S.turned("Brooch", "Brass", [(0, 0.05), (0.11, 0.04), (0.14, 0.0)], 10, at=(0.27, -0.765, 0.68), rot=(90, 0, 0), fine_family=K.BRASS,
                       fine_profile=[(0, 0.06), (0.04, 0.05), (0.055, 0.03), (0.09, 0.028), (0.1, 0.045), (0.125, 0.042), (0.14, 0.0)])
-    strap = S.bar("Clasp", "Leather", [(-0.2, -0.725, 0.68), (0, -0.745, 0.65), (0.2, -0.725, 0.67)], [(0.045, 0.014)] * 3, side=(0, 0, 1), fine_family=HIDE_DARK)
+    strap = S.bar("Clasp", "Leather", [(-0.42, -0.74, 0.7), (0, -0.775, 0.655), (0.27, -0.755, 0.68)], [(0.045, 0.014)] * 3, side=(0, 0, 1), fine_family=HIDE_DARK)
     return _to_unit([back, cape, roll, brooch, strap], (2.0, 1.0, 1.6))
 
 
 def belt():
     """A hip belt: a stitched strap, a square brass buckle, the loose end tucked through a keeper."""
     H = 0.105
-    wrap = S.tube("Strap", "Leather", lambda a, z: 1.0 + 0 * z, (-H, H), 16, 0.55, lambda a, z: 1.0 - 0.004 + 0.008 * (np.abs(z) > H - 0.018), [HIDE, HIDE_DARK, THREAD],
-                  lambda a, z: np.where(np.abs(z) > H - 0.018, 1, np.where(_stitch(a * 0.95, np.abs(z) - H + 0.034, 0.005, 0.055), 2, 0)), square=5, fine=(60, 700))
-    wrap = [S.warp([o], lambda co: co * np.array((1.09, 1.03, 1.0)))[0] for o in wrap]
+    corner = (0, 0.46, 0.5, 0.96, 1)  # round the strap: down its face, under, up its back, over
+
+    def strap(u, v):
+        s, c = np.sin(2 * np.pi * u), np.cos(2 * np.pi * u)
+        out = np.interp(v, corner, (0.02, 0.02, -0.02, -0.02, 0.02))
+        square = lambda k: np.sign(k) * np.abs(k) ** 0.42
+        return (1.07 + out) * square(s), (0.55 + out) * square(c), np.interp(v, corner, (H, -H, -H, H, H))
+    from_rim = lambda v: H - np.abs(np.interp(v, corner, (H, -H, -H, H, H)))
+    wrap = S.skin("Strap", "Leather", strap, np.linspace(0, 1, 21), corner, 0.0, lambda u, v: 0.004 * (from_rim(v) < 0.018), [HIDE, HIDE_DARK, THREAD],
+                  lambda u, v: np.where(from_rim(v) < 0.018, 1, np.where((np.abs(from_rim(v) - 0.034) < 0.005) & (v < 0.46), 2, 0)), fine=(240, 90))
     y = -0.585
     frame = lambda u: (0.17 * np.sign(np.sin(2 * np.pi * u)) * np.abs(np.sin(2 * np.pi * u)) ** 0.4, y + 0 * u, 0.15 * np.sign(np.cos(2 * np.pi * u)) * np.abs(np.cos(2 * np.pi * u)) ** 0.4)
     buckle = S.loop("Buckle", "Brass", frame, (0.03, 0.028), 12, 4, families=[K.BRASS], square=3)
     tongue = S.bar("Tongue", "Brass", [(-0.16, y - 0.012, 0), (0.0, y - 0.032, 0), (0.17, y - 0.018, 0)], [(0.018, 0.013), (0.018, 0.013), (0.013, 0.01)], side=(0, 0, 1), fine_family=K.BRASS)
     end = S.bar("End", "Leather", [(0.0, y + 0.006, 0), (0.3, y + 0.003, 0), (0.6, y + 0.006, -0.012), (0.7, y + 0.008, -0.016)], [(H * 0.86, 0.014), (H * 0.86, 0.014), (H * 0.84, 0.014), (0.012, 0.012)], side=(0, 0, 1), fine_family=HIDE)
     holes = [S.detail(forge.place(S.lathe("Hole", "Leather#2E2420", [(0, 0.004), (0.014, 0.003), (0.014, -0.006), (0, -0.006)], 12), at=(x, y - 0.012, 0), rot=(90, 0, 0))) for x in (0.27, 0.36, 0.45)]
-    keeper = _flat_bar("Keeper", HIDE_DARK, [(0.52, y - 0.016, -0.125), (0.52, y - 0.016, 0.115)], 0.035, 0.012)
+    keeper = _flat_bar("Keeper", HIDE_DARK, [(0.52, y - 0.012, -0.1), (0.52, y - 0.012, 0.1)], 0.035, 0.012)
     return _to_unit([wrap, buckle, tongue, end, holes, keeper], (2.0, 1.0, 0.4))
 
 
@@ -336,4 +349,5 @@ def saddle():
 ITEMS = {"Bandage": bandage, "Ration": ration, "Flask": flask, "Satchel": satchel, "BagOfHolding": bag_of_holding,
          "Ring": ring, "Pendant": pendant, "Charm": charm, "Cloak": cloak, "Belt": belt, "Saddle": saddle}
 UNIT_OF = {"Cloak": "UpperTorso", "Belt": "LowerTorso"}
-MAP_SIZE = {name: 256 for name in ITEMS if name not in ("Cloak", "Saddle")}  # small props
+MAP_SIZE = {name: 256 for name in ITEMS if name not in ("Cloak", "Saddle", "Satchel", "BagOfHolding", "Belt")}  # small props
+S.CAGE_OF.update({"Satchel": 0.075, "BagOfHolding": 0.075, "Cloak": 0.07, "Flask": 0.045, "Ration": 0.045, "Belt": 0.045})
