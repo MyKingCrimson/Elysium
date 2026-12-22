@@ -181,6 +181,9 @@ local places: { [string]: { Bark } } = {
 		{ text = "Look at it glow. Hour before dawn, every day. Never gets old.", when = { time = "dawn" }, canon = "book", src = "VII (in the hour before dawn it glows very faintly)" },
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
 		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "One for the road. It was my mother's, and she'd have wanted it here.", canon = "derived", src = "II The Warden of the Way (the offering)" },
+		{ text = "Step you light upon the gilded road, step you light, the toll is owed...", canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "Horse coming. Mind your side.", canon = "new" },
 		{ text = "Astorre to Auramvale to the Wall. No road shines like it.", canon = "derived", src = "Owner, Dec 22 (the trade road that supplies the Wall)" },
 		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", when = { marked = "gilded_path.vessina_road" }, canon = "book", src = "II The Warden of the Way (the offering)" },
 		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
@@ -5757,6 +5760,19 @@ local extras: { Extra } = {
 		look = { face = "Weary", skin = 1, brow = 2, hair = "SweptUndercut", hairDye = 3, beard = "Stubble", beardDye = 3 } },
 	{ id = "rw_coinlayer", name = "Coin layer", role = "Viatic road crew", place = "gilded_path.works_wall_road", offset = { 5, 0, 4 }, outfit = "road_crew", barks = "road_works",
 		look = { face = "Steady", skin = 6, brow = 2, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+	-- travellers: LifeData walks them along the road; they exist only once the map marks the new crossroads
+	{ id = "tr_priest", name = "Road priest", role = "Walking the road", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "viatic", race = "Aesir", barks = "gilded_path",
+		look = { face = "Steady", skin = 1, brow = 2, hair = "LowBun", hairDye = 9, wears = { "RoadCoin" } } },
+	{ id = "tr_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "villager_c", race = "Dwarf", barks = "gilded_path",
+		look = { face = "Bright", skin = 3, brow = 1, hair = "Tousled", hairDye = 6 } },
+	{ id = "tr_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "gilded_path",
+		look = { face = "Weary", skin = 2, brow = 2, hair = "SweptUndercut", hairDye = 2, beard = "Circle", beardDye = 2 } },
+	{ id = "tr_trader", name = "Trader", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "gilded_path",
+		look = { face = "Sly", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+	{ id = "tr_singer", name = "Traveller", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "villager", race = "Tiefling", barks = "gilded_path",
+		look = { face = "Bright", skin = 2, brow = 1, hair = "Pixie", hairDye = 5 } },
+	{ id = "tr_elf", name = "Traveller", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "scholar", race = "WoodElf", barks = "gilded_path",
+		look = { face = "Gentle", skin = 1, brow = 1, hair = "LowTied", hairDye = 3 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
@@ -5868,9 +5884,9 @@ script(shared, "ModuleScript", "LifeActs", [=[
 -- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
 --   layer (Locomotion) that already breathes, walks and looks about.
 -- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward.
--- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true? }.
+-- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean? }
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean? }
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
 
@@ -5907,6 +5923,9 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } } },
 	sweep = { pose = { RS = { 44, -12, 0 }, RE = { 48, 0, 0 }, LS = { 36, 14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
 		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 6, 8, 0, 0.5, 0 }, LS = { 6, 8, 0, 0.5, 0 } } },
+	-- on one knee, a coin pushed into the road with the thumb, and a moment more
+	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
+		RS = { 48, -12, 0 }, RE = { 30, 0, 0 }, LS = { 26, 6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true },
 	pray = { pose = { RS = { 44, -30, 0 }, RE = { 68, 0, 0 }, LS = { 44, 30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
 	sit = { pose = sitting({ RS = { 28, -6, 0 }, RE = { 26, 0, 0 }, LS = { 28, 6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
@@ -5930,10 +5949,11 @@ script(shared, "ModuleScript", "LifeData", [=[
 -- indoors and out of sight. days = { plan, plan } alternates between days (a traveller goes up one day, back the next).
 -- Animals and wagons use the same rows: with = the one they follow, behind = studs, or a plan of their own. The model
 -- they move carries the tag LifeMover and the attribute LifeId.
+-- side = studs to the right of the lane's middle, so people who meet pass each other.
 -- cover = the door they run to when it rains; without one they stay out in it.
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
-export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, cover: string? }
+export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, cover: string? }
 export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
 
 local WALK = 5 -- studs per second: a stroll (a player runs at 16)
@@ -5947,19 +5967,45 @@ local towns: { [string]: Town } = {
 			} },
 			shrinekeeper = { speed = WALK, day = { { 5.5, "shrine", "pray" }, { 8, "shrine", "stand" }, { 14, "shrine", "talk" }, { 18, "shrine", "pray" } } },
 			smith = { speed = WALK, day = { { 7, "forge", "hammer" }, { 12, "forge", "stand" }, { 13.5, "forge", "hammer" }, { 19, "forge", "talk" }, { 22, "forge", "stand" } } },
-			hh_villager_1 = { speed = WALK, cover = "door_1", day = {
+			hh_villager_1 = { speed = WALK, side = 1, cover = "door_1", day = {
 				{ 5.5, "dairy", "milk" }, { 8.5, "stall", "trade" }, { 11, "hearth_1", "sit" }, { 12.5, "well", "draw" },
 				{ 14, "dairy", "milk" }, { 17, { "bench_1", "hearth_2" }, "sit" }, { 19.5, "door_1", "home" },
 			} },
-			hh_villager_2 = { speed = WALK, cover = "door_2", day = {
+			hh_villager_2 = { speed = WALK, side = 1, cover = "door_2", day = {
 				{ 7, "well", "draw" }, { 9, "bench_2", "sit" }, { 11.5, "hearth_3", "sit" }, { 13.5, "stall", "trade" },
 				{ 16, "well", "draw" }, { 17.5, { "table_1", "hearth_1" }, "drink" }, { 21.5, "door_2", "home" },
 			} },
-			hh_farmhand = { speed = WALK, cover = "door_3", day = {
+			hh_farmhand = { speed = WALK, side = 1, cover = "door_3", day = {
 				{ 6, "field_1", "rake" }, { 12, "table_2", "drink" }, { 13.5, { "field_2", "field_1" }, "rake" }, { 18, "table_2", "drink" }, { 22, "door_3", "home" },
 			} },
-			hh_fisher = { speed = WALK, cover = "door_4", day = {
+			hh_fisher = { speed = WALK, side = 1, cover = "door_4", day = {
 				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" }, { 23, "door_4", "home" },
+			} },
+		},
+	},
+	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
+	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
+	gilded_path = {
+		needs = "gilded_path.vessina_road",
+		people = {
+			tr_priest = { speed = WALK, side = 6, days = {
+				{ { 6.5, "astorre_1", "press" }, { 8, "astorre_2", "press" }, { 9.5, "astorre_3", "press" }, { 11, "astorre_4", "press" }, { 13, "auramvale_north", "home" } },
+				{ { 7, "astorre_4", "press" }, { 9, "astorre_3", "press" }, { 10.5, "astorre_2", "pray" }, { 12, "astorre_1", "press" }, { 13.5, "astorre_gate", "home" } },
+			} },
+			tr_pilgrim = { speed = 4.6, side = 7, days = {
+				{ { 8.5, "astorre_3", "press" }, { 11.5, "auramvale_north", "home" } }, { { 11.5, "astorre_3", "press" }, { 14, "astorre_gate", "home" } },
+			} },
+			tr_carter = { speed = 7, side = 5, days = {
+				{ { 8, "auramvale_north", "home" } }, { { 8.5, "astorre_gate", "home" } },
+			} },
+			tr_trader = { speed = 5.4, side = 6, days = {
+				{ { 11.5, "astorre_gate", "home" } }, { { 11, "astorre_2", "stand" }, { 13.5, "auramvale_north", "home" } },
+			} },
+			tr_singer = { speed = WALK, side = 7, days = {
+				{ { 6.5, "vessina_1", "press" }, { 8.5, "auramvale_south", "home" }, { 15, "vessina_1", "stand" }, { 17.5, "vessina_gate", "home" } },
+			} },
+			tr_elf = { speed = 5.2, side = 6, days = {
+				{ { 9, "vessina_gate", "home" } }, { { 8, "vessina_1", "press" }, { 10, "auramvale_south", "home" } },
 			} },
 		},
 	},
@@ -5973,6 +6019,24 @@ script(shared, "ModuleScript", "LifeMaps", [=[
 --   <town>-life.json: never edit by hand.
 -- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes } }.
 return {
+	gilded_path = {
+		spots = {
+			{ id = "astorre_gate", x = -5230.1, y = 388, z = -6253, yaw = -89 },
+			{ id = "auramvale_north", x = -3959.3, y = 179, z = -2092.1, yaw = -86 },
+			{ id = "astorre_1", x = -4786, y = 122.4, z = -5760.6, yaw = -47 },
+			{ id = "astorre_2", x = -4423.5, y = 137.5, z = -4893.1, yaw = 105 },
+			{ id = "astorre_3", x = -4229.3, y = 143.8, z = -3861.1, yaw = -79 },
+			{ id = "astorre_4", x = -4064.5, y = 130.7, z = -2925.4, yaw = 98 },
+			{ id = "auramvale_south", x = -3943.1, y = 179, z = -509, yaw = -90 },
+			{ id = "vessina_1", x = -4344.8, y = 158.8, z = 698.4, yaw = -162 },
+			{ id = "vessina_gate", x = -5561.4, y = 93, z = 1273.3, yaw = -150 },
+		},
+		lanes = {
+			{ { -5230, 388, -6255 }, { -5228.6, 387.6, -6225 }, { -5224.6, 386.9, -6195.3 }, { -5218.2, 386.2, -6166 }, { -5214.9, 383.2, -6154.4 }, { -5205.1, 372.3, -6126.1 }, { -5192.9, 361.3, -6098.6 }, { -5184.6, 354.7, -6082.7 }, { -5172.2, 344, -6062.2 }, { -5151, 327.8, -6033 }, { -5131.1, 314.3, -6010.5 }, { -5109.5, 300.8, -5989.8 }, { -5076.6, 281.9, -5963.7 }, { -5036.3, 260.3, -5937.5 }, { -4978.5, 230.6, -5905.7 }, { -4920.3, 200.8, -5874.4 }, { -4869.4, 173.8, -5842.6 }, { -4831.2, 152.3, -5813.6 }, { -4800.1, 133.7, -5785.3 }, { -4779.3, 121.5, -5763.7 }, { -4771.3, 117.6, -5754.7 }, { -4755.9, 111.4, -5736.3 }, { -4720.4, 109.2, -5688 }, { -4710.5, 109.5, -5672.9 }, { -4679.7, 112.3, -5621.4 }, { -4651.9, 116.3, -5568.2 }, { -4624, 121, -5508.4 }, { -4600.7, 124, -5453 }, { -4577, 126.7, -5391.4 }, { -4556.8, 128.7, -5334.9 }, { -4537.7, 130.3, -5278 }, { -4517.8, 131.7, -5215 }, { -4512.6, 132, -5197.8 }, { -4495.6, 131.4, -5140.2 }, { -4479.4, 131.5, -5082.4 }, { -4462.2, 132.5, -5018.7 }, { -4447.1, 134.2, -4960.6 }, { -4432.5, 137, -4902.4 }, { -4418.4, 139.5, -4844 }, { -4404.6, 141.7, -4785.6 }, { -4391.2, 143.5, -4727.1 }, { -4378.1, 144.9, -4668.5 }, { -4365.4, 145.9, -4609.8 }, { -4352.9, 146.4, -4551.1 }, { -4339.4, 146, -4486.5 }, { -4327.4, 145.9, -4427.7 }, { -4315.7, 146.4, -4368.8 }, { -4304.1, 147.4, -4309.9 }, { -4291.6, 148.6, -4245.1 }, { -4280.5, 149.7, -4186.1 }, { -4269.4, 149.8, -4127.1 }, { -4258.6, 149.5, -4068 }, { -4246.8, 148.1, -4003.1 }, { -4236.3, 146.6, -3944 }, { -4225.9, 144.7, -3884.8 }, { -4214.6, 142.7, -3819.8 }, { -4204.4, 141.6, -3760.6 }, { -4193.4, 140.6, -3695.5 }, { -4183.4, 139.7, -3636.3 }, { -4173.6, 139.1, -3577.1 }, { -4162.9, 139.1, -3512 }, { -4153.3, 139.8, -3452.7 }, { -4151.4, 140, -3440.8 }, { -4141, 139.2, -3375.7 }, { -4131.6, 137.7, -3316.4 }, { -4122.2, 135.4, -3257.1 }, { -4113, 132.3, -3197.8 }, { -4103.8, 130.2, -3138.4 }, { -4101.1, 129.5, -3120.6 }, { -4091.2, 129.3, -3055.4 }, { -4082.2, 130.1, -2996 }, { -4075.1, 130.9, -2948.5 }, { -4066.3, 130.5, -2889.1 }, { -4064.5, 130.2, -2877.3 }, { -4055.8, 125.7, -2817.9 }, { -4053.2, 124.3, -2800.1 }, { -4044.5, 121.8, -2740.6 }, { -4042, 121.1, -2722.8 }, { -4033.5, 123.5, -2663.4 }, { -4030.1, 124.7, -2639.6 }, { -4020.8, 133, -2574.3 }, { -4018.3, 135.4, -2556.4 }, { -4009.2, 147, -2491 }, { -4001.1, 158.1, -2431.5 }, { -3996.3, 164.7, -2395.9 }, { -3988.3, 173.6, -2336.4 }, { -3986, 176.1, -2318.5 }, { -3978.2, 178.3, -2259 }, { -3976, 179, -2241.1 }, { -3968.6, 179, -2181.5 }, { -3961.2, 179, -2115.9 }, { -3959.2, 179, -2092 }, { -3959, 179, -2086 } },
+			{ { -3943, 179, -511 }, { -3942.7, 179, -451 }, { -3941.6, 179, -385.1 }, { -3940, 179, -325.1 }, { -3937.5, 176.6, -259.2 }, { -3936.4, 175.4, -235.2 }, { -3932.9, 169.7, -169.4 }, { -3929, 163.8, -109.5 }, { -3924, 157.3, -43.7 }, { -3918.3, 151.1, 22 }, { -3912.4, 145.9, 81.7 }, { -3905.2, 143.3, 147.2 }, { -3903.9, 142.8, 159.2 }, { -3895.8, 142.7, 224.6 }, { -3887.9, 142.9, 284.1 }, { -3878.4, 143.2, 349.4 }, { -3868.3, 143.8, 414.6 }, { -3857.4, 146, 479.6 }, { -3846.9, 149.7, 538.7 }, { -3842.5, 151.2, 562.2 }, { -3841.4, 151.8, 568.1 } },
+			{ { -3841.4, 151.8, 568.1 }, { -3906.1, 153.1, 581.1 }, { -3970.4, 155.5, 595.8 }, { -4034.4, 158.4, 611.8 }, { -4092.4, 160.8, 627.3 }, { -4155.9, 162.4, 645.4 }, { -4219.1, 162.4, 664.4 }, { -4282, 160.8, 684.2 }, { -4344.7, 158.8, 704.7 }, { -4407.2, 157.1, 726 }, { -4469.4, 156.6, 748 }, { -4525.8, 155.5, 768.5 }, { -4559.5, 154.8, 781.1 }, { -4621.1, 151.9, 804.6 }, { -4682.5, 150, 828.8 }, { -4738.1, 149.6, 851.4 }, { -4793.5, 149.8, 874.5 }, { -4854.1, 151.7, 900.5 }, { -4914.5, 154.5, 927.2 }, { -4963.6, 157.4, 949.6 }, { -5023.4, 157.9, 977.6 }, { -5039.6, 157.7, 985.3 }, { -5077.3, 156.2, 1003.7 }, { -5104.2, 156.2, 1017.1 }, { -5120.3, 156.7, 1025.2 }, { -5147, 153.9, 1038.8 }, { -5157.7, 152.1, 1044.3 }, { -5200.2, 143, 1066.6 }, { -5258.1, 129.3, 1098.2 }, { -5294.6, 120.9, 1118.9 }, { -5351.7, 109.8, 1152 }, { -5408.8, 100.6, 1185.1 }, { -5440, 95.9, 1203.1 }, { -5497.1, 93.5, 1236.2 }, { -5554.2, 93, 1269.3 }, { -5564.6, 93, 1275.3 } },
+		},
+	},
 }
 ]=])
 script(shared, "ModuleScript", "LifePath", [=[
@@ -5994,10 +6058,11 @@ export type Map = { spots: { Spot }, lanes: { { Point } } }
 export type Path = { points: { Point }, at: { number }, length: number }
 export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [number]: number } }, spotNode: { [string]: number }, paths: { [string]: Path | false } }
 export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string }
-export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string? }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number }
 export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number }
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
+local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
 local JITTER = 45 -- seconds: how much later than the plan somebody may set off, different every day
 local TURN = 1.6 -- studs before and after a bend over which the walk turns
 local RUN = 13 -- studs per second to get out of the rain
@@ -6204,13 +6269,13 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover, side = p.side or 0 }
 		end
 	end
 	for id, p in pairs(people) do
 		local lead = p.with and out[p.with]
 		if lead then
-			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil }
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = lead.side }
 		end
 	end
 	return out
@@ -6272,18 +6337,18 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		d = math.max(d, 0)
 	end
 	local x, y, z = along(path, d)
-	local ax, _, az = along(path, d - TURN)
-	local bx, _, bz = along(path, d + TURN)
+	local turn = TURN + m.side * 1.5 -- further out they take a bend wider
+	local ax, _, az = along(path, d - turn)
+	local bx, _, bz = along(path, d + turn)
 	local dx, dz = bx - ax, bz - az
 	local len = math.sqrt(dx * dx + dz * dz)
 	if len < 1e-3 then
 		dx, dz, len = 0, -1, 1
 	end
-	local moving = walked < path.length + m.behind
-	if m.leader then
-		local lead = M.path(m.graph, from, to) :: Path
-		moving = walked < lead.length
-	end
+	local moving = walked < (M.path(m.graph, from, to) :: Path).length
+	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
+	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
+	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
 	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0 }
 end
@@ -6654,10 +6719,12 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local ease = a.w * a.w * (3 - 2 * a.w)
 	if ease > 0 then
 		lay(pose, act, ease, now + #model.Name * 1.7, 1)
-		if act.sit then
+		if act.sit or act.kneel then
 			local hum = model:FindFirstChildOfClass("Humanoid")
+			local hip = hum and hum.HipHeight or 2
 			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
-			drop = (drop or 0) * (1 - ease) + ((hum and hum.HipHeight or 2) - seat - CFG.ThighHalf) * ease
+			local down = if act.kneel then hip * 0.5 else hip - seat - CFG.ThighHalf
+			drop = (drop or 0) * (1 - ease) + down * ease
 		end
 	end
 	-- the eyes follow whoever comes close, and one hand goes up when they greet
@@ -7927,7 +7994,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start-up queue: a few rigs per tick, retried while the map's markers stream in
 ---------------------------------------------------------------------------------------------------------------------
-type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number? }
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string? }
 
 local function jobs(): { Job }
 	local list: { Job } = {}
@@ -7938,7 +8005,7 @@ local function jobs(): { Job }
 		end })
 	end
 	for _, e in ipairs(reg.extras) do
-		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, run = function(cf)
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, run = function(cf)
 			return makeExtra(e, cf)
 		end })
 	end
@@ -7955,7 +8022,8 @@ local function runQueue(list: { Job })
 	local waiting: { Job } = {}
 	local made = 0
 	for _, job in ipairs(list) do
-		local cf = standAt(job.id, job.place, job.offset, job.yaw)
+		local ready = job.needs == nil or reg.marked[job.needs]
+		local cf = ready and standAt(job.id, job.place, job.offset, job.yaw) or nil
 		if cf then
 			local inst = job.run(cf)
 			if inst then
@@ -7969,7 +8037,7 @@ local function runQueue(list: { Job })
 			job.tries += 1
 			if job.tries <= CFG.RetryAnchorTimes then
 				table.insert(waiting, job)
-			elseif #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
+			elseif ready and #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
 				warn(string.format("NpcService: no map marker for %s (place %s); placed by F2 only", job.id, job.place))
 			end
 		end
@@ -9377,7 +9445,25 @@ local function onNpc(model)
 	local id = idOf(model)
 	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
 end
-Life.start(function(model, visible) setShown(model, visible and not hiddenSet[idOf(model) or ""]) end)
+-- somebody going indoors or coming out fades over a moment
+Life.start(function(model, visible)
+	if hiddenSet[idOf(model) or ""] then return end
+	local shown = Instance.new("NumberValue")
+	setShown(model, true)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then table.insert(parts, d) end
+	end
+	shown.Value = visible and 0 or 1
+	local function paint(v) for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end end
+	paint(shown.Value)
+	shown.Changed:Connect(paint)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = visible and 1 or 0 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.1, function()
+		shown:Destroy()
+		if model.Parent then setShown(model, not Life.inside(model) and not hiddenSet[idOf(model) or ""]) end
+	end)
+end)
 CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
 for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
 CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)

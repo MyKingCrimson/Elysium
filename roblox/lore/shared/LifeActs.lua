@@ -2,9 +2,9 @@
 -- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
 --   layer (Locomotion) that already breathes, walks and looks about.
 -- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward.
--- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true? }.
+-- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean? }
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean? }
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
 
@@ -41,6 +41,9 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } } },
 	sweep = { pose = { RS = { 44, -12, 0 }, RE = { 48, 0, 0 }, LS = { 36, 14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
 		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 6, 8, 0, 0.5, 0 }, LS = { 6, 8, 0, 0.5, 0 } } },
+	-- on one knee, a coin pushed into the road with the thumb, and a moment more
+	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
+		RS = { 48, -12, 0 }, RE = { 30, 0, 0 }, LS = { 26, 6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true },
 	pray = { pose = { RS = { 44, -30, 0 }, RE = { 68, 0, 0 }, LS = { 44, 30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
 	sit = { pose = sitting({ RS = { 28, -6, 0 }, RE = { 26, 0, 0 }, LS = { 28, 6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },

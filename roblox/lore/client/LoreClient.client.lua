@@ -516,7 +516,25 @@ local function onNpc(model)
 	local id = idOf(model)
 	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
 end
-Life.start(function(model, visible) setShown(model, visible and not hiddenSet[idOf(model) or ""]) end)
+-- somebody going indoors or coming out fades over a moment
+Life.start(function(model, visible)
+	if hiddenSet[idOf(model) or ""] then return end
+	local shown = Instance.new("NumberValue")
+	setShown(model, true)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then table.insert(parts, d) end
+	end
+	shown.Value = visible and 0 or 1
+	local function paint(v) for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end end
+	paint(shown.Value)
+	shown.Changed:Connect(paint)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = visible and 1 or 0 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.1, function()
+		shown:Destroy()
+		if model.Parent then setShown(model, not Life.inside(model) and not hiddenSet[idOf(model) or ""]) end
+	end)
+end)
 CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
 for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
 CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)

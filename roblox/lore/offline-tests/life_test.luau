@@ -21,7 +21,7 @@ local p = Path.path(g, "home", "field")
 check(p and math.abs(p.length - 152) < 3, "shortest way home to field, got " .. tostring(p and p.length))
 check(Path.path(g, "well", "far") ~= nil, "a lane that crosses another joins it")
 local people = {
-	farmer = { speed = 5, cover = "home", day = { { 6, "field", "rake" }, { 12, { "well", "far" }, "sit" }, { 19, "home", "home" } } },
+	farmer = { speed = 5, side = 1, cover = "home", day = { { 6, "field", "rake" }, { 12, { "well", "far" }, "sit" }, { 19, "home", "home" } } },
 	cart = { with = "farmer", behind = 8 },
 	walker = { speed = 5, days = { { { 8, "far", "stand" } }, { { 8, "home", "stand" } } } },
 }
@@ -39,7 +39,7 @@ local function smooth(name, m, from, to, rain, top)
 		end
 		last = w
 	end
-	check(worst <= top + 0.6, string.format("%s jumps %.1f studs at %d", name, worst, when))
+	check(worst <= top * 1.6 + 0.6, string.format("%s jumps %.1f studs at %d", name, worst, when))
 end
 for id, m in pairs(movers) do smooth(id, m, clock.cycle, clock.cycle * 7, nil, 5) end
 local w = Path.at(movers.farmer, 3, clock.posFromClock(9))

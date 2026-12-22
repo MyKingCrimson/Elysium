@@ -229,10 +229,12 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local ease = a.w * a.w * (3 - 2 * a.w)
 	if ease > 0 then
 		lay(pose, act, ease, now + #model.Name * 1.7, 1)
-		if act.sit then
+		if act.sit or act.kneel then
 			local hum = model:FindFirstChildOfClass("Humanoid")
+			local hip = hum and hum.HipHeight or 2
 			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
-			drop = (drop or 0) * (1 - ease) + ((hum and hum.HipHeight or 2) - seat - CFG.ThighHalf) * ease
+			local down = if act.kneel then hip * 0.5 else hip - seat - CFG.ThighHalf
+			drop = (drop or 0) * (1 - ease) + down * ease
 		end
 	end
 	-- the eyes follow whoever comes close, and one hand goes up when they greet

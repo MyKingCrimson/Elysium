@@ -16,10 +16,11 @@ export type Map = { spots: { Spot }, lanes: { { Point } } }
 export type Path = { points: { Point }, at: { number }, length: number }
 export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [number]: number } }, spotNode: { [string]: number }, paths: { [string]: Path | false } }
 export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string }
-export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string? }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number }
 export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number }
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
+local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
 local JITTER = 45 -- seconds: how much later than the plan somebody may set off, different every day
 local TURN = 1.6 -- studs before and after a bend over which the walk turns
 local RUN = 13 -- studs per second to get out of the rain
@@ -226,13 +227,13 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover, side = p.side or 0 }
 		end
 	end
 	for id, p in pairs(people) do
 		local lead = p.with and out[p.with]
 		if lead then
-			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil }
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = lead.side }
 		end
 	end
 	return out
@@ -294,18 +295,18 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		d = math.max(d, 0)
 	end
 	local x, y, z = along(path, d)
-	local ax, _, az = along(path, d - TURN)
-	local bx, _, bz = along(path, d + TURN)
+	local turn = TURN + m.side * 1.5 -- further out they take a bend wider
+	local ax, _, az = along(path, d - turn)
+	local bx, _, bz = along(path, d + turn)
 	local dx, dz = bx - ax, bz - az
 	local len = math.sqrt(dx * dx + dz * dz)
 	if len < 1e-3 then
 		dx, dz, len = 0, -1, 1
 	end
-	local moving = walked < path.length + m.behind
-	if m.leader then
-		local lead = M.path(m.graph, from, to) :: Path
-		moving = walked < lead.length
-	end
+	local moving = walked < (M.path(m.graph, from, to) :: Path).length
+	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
+	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
+	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
 	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0 }
 end

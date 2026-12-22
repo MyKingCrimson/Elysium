@@ -401,7 +401,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start-up queue: a few rigs per tick, retried while the map's markers stream in
 ---------------------------------------------------------------------------------------------------------------------
-type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number? }
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string? }
 
 local function jobs(): { Job }
 	local list: { Job } = {}
@@ -412,7 +412,7 @@ local function jobs(): { Job }
 		end })
 	end
 	for _, e in ipairs(reg.extras) do
-		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, run = function(cf)
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, run = function(cf)
 			return makeExtra(e, cf)
 		end })
 	end
@@ -429,7 +429,8 @@ local function runQueue(list: { Job })
 	local waiting: { Job } = {}
 	local made = 0
 	for _, job in ipairs(list) do
-		local cf = standAt(job.id, job.place, job.offset, job.yaw)
+		local ready = job.needs == nil or reg.marked[job.needs]
+		local cf = ready and standAt(job.id, job.place, job.offset, job.yaw) or nil
 		if cf then
 			local inst = job.run(cf)
 			if inst then
@@ -443,7 +444,7 @@ local function runQueue(list: { Job })
 			job.tries += 1
 			if job.tries <= CFG.RetryAnchorTimes then
 				table.insert(waiting, job)
-			elseif #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
+			elseif ready and #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
 				warn(string.format("NpcService: no map marker for %s (place %s); placed by F2 only", job.id, job.place))
 			end
 		end
