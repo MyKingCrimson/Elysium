@@ -208,7 +208,7 @@ local StrikeData = {
 			storm = {
 				Name = "Storm", Element = "Storm", OwnHit = true, NoSparks = true,
 				Cut = { Body = Theme.Strike.StormGlow, Rim = Theme.Strike.Storm, Linger = { 0.06, 0.06 }, Width = 0.5, Emission = 0.15, Yields = true }, -- Yields = fades from the moment the bolt falls, so the two never compete
-				Light = { Color = Theme.Strike.StormLight, Brightness = 3.5, Range = 11, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
+				Light = { Color = Theme.Strike.StormLight, Brightness = 2.4, Range = 11, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
 				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
 				-- one bolt out of the sky, down past the far side of the one who is hit and into the ground at their feet; it takes a new shape at each of Shapes, never dark in between, thinning to the end
 				Shapes = { 0, 0.067, 0.134, 0.2 }, Follow = 0.015, -- seconds after the hit it strikes
@@ -256,7 +256,7 @@ local StrikeData = {
 				Cut = { Body = Theme.Strike.Holy, Rim = Theme.Strike.HolyCore, Linger = { 0.35, 0.35 }, Still = true, Emission = 0.35, Soft = "HolyStrikeShaft", Core = 0.4 }, -- Soft = one soft band with this image, its hot core down the middle, Core of the width
 				Light = { Color = Theme.Strike.HolyLight, Brightness = 1.6, Range = 14, Fade = 0.95, Rise = 0.15 },
 				Life = 0.8, Cap = { [0] = 1, 2, 3, 4 },
-				Top = 0.3, -- share of its height from which a shaft fades away into the sky
+				Top = 0.35, -- share of its height from which a shaft fades away into the sky
 				Shafts = { -- Side = studs across the view from the middle one, Strength = 1 - transparency; the first ones are kept at low levels
 					{ Side = 0, Strength = 0.35, Width = 2.2, Height = 11 },
 					{ Side = -1.9, Strength = 0.28, Width = 1.2, Height = 9.4 },
@@ -265,7 +265,7 @@ local StrikeData = {
 					{ Side = 4, Strength = 0.22, Width = 1.4, Height = 9 },
 				},
 				Count = { [0] = 1, 3, 5, 5 },
-				Shaft = Theme.Strike.Holy:Lerp(Theme.Strike.HolyLight, 0.3), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 2.4, Night = 1.3 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
+				Shaft = Theme.Strike.Holy:Lerp(Theme.Strike.HolyLight, 0.3), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 3.6, Night = 2 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
 				MoteSide = 1.8, -- the motes rise from the ground this far to each side, never past the face
 				Lean = 8, -- degrees, all the same way: parallel is what tells light from fire
 				Start = 0.12, Swell = 0.18, Release = 0.35, ReleaseTime = 0.45, Edge = 2.5, -- the dark rises from the ground as one soft edge, Edge studs deep

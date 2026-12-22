@@ -56,7 +56,9 @@ local function frame(dt)
 		if d.d.ClassName == "Beam" and d.Enabled then beams += 1 end
 		if d.d.ClassName == "PointLight" then
 			lights += 1
-			if d.Brightness >= DATA.Schools.Rows.storm.Light.Brightness - 0.01 and not d.d.seen then
+			-- the hard flash is the storm light's, told apart by its colour: a fire's glow may be as bright but swells softly
+			local bolt = DATA.Schools.Rows.storm.Light
+			if d.Color == bolt.Color and d.Brightness >= bolt.Brightness - 0.01 and not d.d.seen then
 				d.d.seen = true
 				table.insert(flashes, now)
 			end

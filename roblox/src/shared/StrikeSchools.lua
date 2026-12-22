@@ -791,7 +791,7 @@ elements.Holy = {
 					local keys: { NumberSequenceKeypoint } = {}
 					for k = 0, 8 do
 						local y = H * k / 8
-						local light = smooth(0, 1.5, y + 0.4) * (1 - smooth(H * row.Top, H * 0.95, y)) ^ 2 * smooth(edge, edge + row.Edge, y)
+						local light = smooth(0, 1.5, y + 0.4) * (1 - smooth(H * row.Top, H, y)) * smooth(edge, edge + row.Edge, y)
 						keys[k + 1] = NumberSequenceKeypoint.new(k / 8, 1 - math.min(light * swell * shaft.spec.Strength * power, 1))
 					end
 					shaft.link.beam.Transparency = NumberSequence.new(keys)
