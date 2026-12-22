@@ -4,9 +4,10 @@ Purpose: one weapon shape, many smiths. The outline, reach and grip never
 change; a metal brings its own surface (beaten, plated, knapped) and swaps the
 pommel, guard centre, pole collar and shield boss. Baked in, so a metal version
 needs no tint mesh and no extra parts. The crafts follow the owner's document
-"Forged armour: smithing identity per metal".
-Dependencies: sculpt.py, weapon_kit.py, numpy.
-Public API: CRAFTS, work(builder, metal), current(), surface(), pommel(), guard_centre(), collar(), boss(), trim().
+"Forged armour: smithing identity per metal". Copper, Steel and Obsidian are
+here; the other eight are in metal_faces.py and metal_fittings.py.
+Dependencies: sculpt.py, weapon_kit.py, metal_faces.py, metal_fittings.py, numpy.
+Public API: CRAFTS, work(builder, metal), current(), surface(), pommel(), guard_centre(), collar(), boss(), trim(), engraved(), ridged().
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import math
 
 import numpy as np
 
+import metal_faces
 import sculpt as S
 
 _metal: str | None = None
@@ -25,24 +27,59 @@ CRAFTS = {
     "Copper": dict(body="Steel#E09468~r0.85~h0.1", edge="Steel#FFC8A2~r0.55~w0~h0", sunk="Steel#6E9C88~r1.5~h0.1", ink="Steel#5C8C7A~r1.6~w0~h0",
                    temper="Steel#E8A47C~r0.7~w0~h0", fitting="Steel#C07E56~r0.9~h0.1", light="Copper", bind="Leather#7A5F50"),
     # plated, tempered, polished: a crisp keel, straight scratches, bright and clean
-    "Steel": dict(body="Steel#AAB2BC~r0.6~h0", edge="Steel#FFFFFF~r0.5~w0~h0", sunk="Steel#B4BAC4~r0.7~h0", ink="Steel#4A4E58~r1~w0~h0",
-                  temper="Steel#C4CCD8~r0.75~w0~h0", fitting="Steel#C8CED8~r0.6~h0", light="Steel", bind="Leather#4A4240"),
+    "Steel": dict(body="Steel#DCE4EE~r0.6~h0", edge="Steel#FFFFFF~r0.5~w0~h0", sunk="Steel#CAD0DA~r0.7~h0", ink="Steel#4A4E58~r1~w0~h0",
+                  temper="Steel#D6DEEA~r0.75~w0~h0", fitting="Steel#C8CED8~r0.6~h0", light="Steel", bind="Leather#4A4240"),
     # glass, never forged: flakes struck off both edges, held by cord in dark iron
     "Obsidian": dict(body="Obsidian#D8D0F0~r0.45~h0~s0.2", edge="Obsidian#FFFFFF~r1.6~h0~s0.2", sunk="Obsidian#C8C0E0~r0.7~h0~s0.2", ink="Leather#8A7860~r1",
                      temper="Obsidian#C8C0E0~r0.7~h0~s0.2", fitting="Steel#76706A~r1.1~h0.2", light="Obsidian", bind="Cloth#8A7658"),
+    # drawn out of the bar: dark forge skin, bright where it is worn
+    "Iron": dict(body="Steel#747170~r1.3~h0.25", edge="Steel#F2EEE8~r0.7~w0~h0", sunk="Steel#5A5654~r1.4", ink="Steel#3A3634~r1.4~w0",
+                 temper="Steel#A09C98~r1~w0~h0", fitting="Steel#5E5A58~r1.4~h0.3~w1.6", light="Steel", bind="Leather#7A5F50", mark="Steel#A8A4A0~r1~h0"),
+    # cut and filed without fire: matte frost grey
+    "ColdIron": dict(body="Steel#D8E4EC~r1.6~h0", edge="Silver#E4F0FA~r0.9~w0~h0", sunk="Steel#8A98A4~r1.7~h0", ink="Steel#56626C~r1.7~w0~h0",
+                     temper="Steel#D8E4EC~r1.6~h0", fitting="Steel#A0AEB8~r1.7~h0", light="Steel", bind="Leather#4A4240", mark="Silver#E8F2FA~r1.4~w0~h0"),
+    # cast in one piece: a lacquer-like red metal, near black in the hollows
+    "CrimsonSteel": dict(body="Steel#B4424C~r0.6~h0", edge="Steel#F0A09A~r0.45~w0~h0", sunk="Steel#5C1E28~r0.6~w0~h0", ink="Steel#2A0E14~r0.6~w0~h0",
+                         temper="Steel#B8404A~r0.5~h0", fitting="Steel#7E2832~r0.55~h0", light="Steel", bind="Leather#3A2A2C"),
+    # leaf on leaf: the palest and slimmest
+    "Mithral": dict(body="Platinum#D6E6F2~r0.7~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#A8BCCC~r0.8~h0", ink="Platinum#7C90A2~r0.9~w0~h0",
+                    temper="Platinum#D6E6F2~r0.7~h0", fitting="Platinum#C2D4E2~r0.7~h0", light="Silver", bind="Leather#5A5660", mark="Platinum#B4CADA~r0.65~w0~h0"),
+    # ground from a block: matte green-black, only the bevels shine
+    "Adamantine": dict(body="Steel#42604F~r1.7~h0.1", edge="Steel#C4E0D0~r0.5~w0~h0", sunk="Steel#38504A~r1.6~h0", ink="Steel#22302C~r1.5~w0~h0",
+                       temper="Steel#42604F~r1.7~h0.1", fitting="Steel#3C5648~r1.5~h0.1", light="Steel", bind="Leather#3A3A34", mark="Steel#7AAE92~r0.4~w0~h0"),
+    # chased and inlaid with black
+    "Silver": dict(body="Platinum#E4E8F0~r0.55~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#B0B2BA~r0.8~h0", ink="Steel#24222A~r1~w0~h0",
+                   temper="Platinum#E4E8F0~r0.55~h0", fitting="Platinum#C8CAD2~r0.7~h0", light="Silver", bind="Leather#33303A"),
+    # laid over dark steel, which stays bare at the edge and the joints
+    "Gold": dict(body="Gold#FFF0C8~r0.75~h0.1~w0.3", edge="Steel#A4A6AE~r0.6~w0~h0", sunk="Steel#5A5A62~r0.9~h0", ink="Steel#3A3A42~r0.9~w0~h0",
+                 temper="Steel#5E5E66~r0.8~w0~h0", fitting="Steel#62626A~r0.9~h0", light="Gold", bind="Leather#4A3A30", mark="Steel#5A5A62~r0.85~w0~h0"),
+    # white satin over dark cloth
+    "Platinum": dict(body="Platinum#F6FBFF~r1.4~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#C8C6C0~r1.3~h0", ink="Cloth#2A2838~w0",
+                     temper="Platinum#F6FBFF~r1.4~h0", fitting="Platinum#E8E4DC~r1.2~h0", light="Silver", bind="Leather#2E2C38"),
 }
 RIPPLE = "Vellum#3A3744~r0.45~w0~h0"  # the pale edge of a struck flake
+LIP = "Vellum#625E70~r0.3~w0~h0"  # the bright rim of a large one
 
 
 def current() -> str | None:
     return _metal
 
 
+def engraved() -> bool:
+    """Whether a weapon's own graving still shows: the other metals carry their own pattern there."""
+    return _metal in (None, "Steel", "Copper", "Obsidian")
+
+
+def ridged() -> bool:
+    """Whether a blade keeps the crisp middle ridge of the plain model."""
+    return _metal in (None, "Steel", "Copper", "Iron")
+
+
 def _swap(text: str, craft: dict) -> str:
     import weapon_kit as K
-    exact = {K.BODY: "body", K.EDGE: "edge", K.SUNK: "sunk", K.INK: "ink", K.TEMPER: "temper", K.IRON: "fitting"}
+    exact = {K.BODY: "body", K.EDGE: "edge", K.SUNK: "sunk", K.INK: "ink", K.TEMPER: "temper", K.IRON: "fitting", RIPPLE: "mark"}
     if text in exact:
-        return craft[exact[text]]
+        return craft.get(exact[text], text)
     return craft["body"] if text.startswith("Metal") else text
 
 
@@ -104,31 +141,43 @@ def _blows(x, z):
     return np.maximum(large * np.clip(0.4 + here, 0, 1), 0.55 * small * (here < 0.5))
 
 
-def surface(x, z, along, near, half, full, thick: float, pitch: float = 0.21):
+def _big_chips(along, near, half, full, pitch: float):
+    """A few shells struck from the edge: each ends in one bright curved lip and leaves the spine whole."""
+    k = along / pitch + 0.16 * np.sin(along * 2.3 + 1)
+    cell = np.floor(k)
+    off = (k - cell - 0.5) * 2
+    reach = half * (0.7 + 0.18 * np.modf(np.abs(np.sin(cell * 12.9898) * 43758.5))[0])
+    bow = reach * np.sqrt(np.clip(1 - off ** 2, 0, 1))  # the shell's outline, a half ellipse on the edge
+    inside = near < bow
+    deep = np.clip(near / np.maximum(bow, 1e-4), 0, 1)
+    lip = inside & (bow - near < 0.01 * (1 - off ** 2) + 0.001) & (near > 0.03)
+    return np.where(inside, -0.55 * full * np.sin(math.pi * np.clip(deep, 0, 1) ** 1.6) ** 0.8 * (1 - off ** 2) ** 0.4, 0), np.where(lip, 6, 0)
+
+
+def surface(x, z, along, near, half, full, thick: float, pitch: float = 0.21, spot=None):
     """(height change, extra region) of a blade's face. x, z in studs; along =
     distance up the edge, near = distance in from it, half = the reach of a
-    flake; full = the plain half thickness there; pitch = length of one obsidian chip. Region: 0 none, 5 = ripple."""
+    flake; full = the plain half thickness there; pitch = length of one obsidian chip. Region: 0 none, 5 = ripple or second tone, 6 = lip.
+    spot = the same point in metal_faces.py's frame."""
     none = np.zeros(np.shape(x), int)
+    if _metal in metal_faces.FACES:
+        return metal_faces.FACES[_metal](spot)
     if _metal == "Copper":
         return -np.minimum(0.0045, 0.2 * full) * _blows(x, z) * np.clip(near / 0.05 - 0.6, 0, 1), none
     if _metal == "Steel":
         return 0.0012 * (S.noise(np.asarray(x) * 14, np.asarray(z) * 0.5, 5, 9) - 0.5), none
     if _metal == "Obsidian":
-        large = pitch > 0.35  # a sword is struck in a few big calm chips, an axe bit in many
-        k = (along - (1.3 if large else 0.7) * near) / pitch + (0.16 * np.sin(along * 2.3 + 1) if large else 0.25 * np.sin(along * 5.1) + 0.12 * np.sin(along * 13.7))
+        if pitch > 0.35:  # a sword is struck in a few big calm chips, an axe bit in many
+            return _big_chips(along, near, half, full, pitch)
+        k = (along - 0.7 * near) / pitch + 0.25 * np.sin(along * 5.1) + 0.12 * np.sin(along * 13.7)
         cell = np.floor(k)
         off = (k - cell - 0.5) * 2  # -1..1 across one flake
         reach = half * (0.8 + 0.35 * np.modf(np.abs(np.sin(cell * 12.9898) * 43758.5))[0])
         deep = np.clip(near / np.maximum(reach, 1e-4), 0, 1)
-        if large:  # deepest near the edge where the blow fell, a crisp ridge between chips
-            scoop = 1.5 * (1 - np.abs(off) ** 2.6) * np.sin(math.pi * (0.22 + 0.78 * deep))
-        else:
-            scoop = (1 - off ** 2) * np.sin(math.pi * deep ** 0.6)
         ring = np.hypot(off * pitch / 2, near)  # rings spread from where the blow fell
         wave = np.sin(ring * 95 + cell * 2)
-        height = -0.42 * full * scoop + 0.0016 * wave * (deep < 0.95) * (0.0 if large else 1.0)
-        pale = (wave > 0.9) & (deep < 0.75) & (off ** 2 < 0.7) & (not large)
-        return height, np.where(pale, 5, 0)
+        height = -0.42 * full * (1 - off ** 2) * np.sin(math.pi * deep ** 0.6) + 0.0016 * wave * (deep < 0.95)
+        return height, np.where((wave > 0.9) & (deep < 0.75) & (off ** 2 < 0.7), 5, 0)
     return 0.0, none
 
 
@@ -153,6 +202,12 @@ def _wrap(name: str, z0: float, z1: float, radius: float, squash: float = 1.0, t
                   lambda a, z: (np.abs(np.sin(math.pi * (z / turns + a / 6.283))) < 0.3).astype(int), fine=(80, 48))
 
 
+def _own(piece: str):
+    """The fitting another metal brings, or None."""
+    import metal_fittings as F
+    return F.FITTINGS.get(_metal, {}).get(piece)
+
+
 def pommel(top: float, size: float, plain):
     """Hangs from z = top. Copper: a beaten disc; Steel: an eight-sided plummet; Obsidian: a caged shard."""
     iron, body = _iron()
@@ -167,7 +222,7 @@ def pommel(top: float, size: float, plain):
     if _metal == "Obsidian":
         shard = _facet("Pommel", "Obsidian", [(0, top - 2.5 * size), (0.62 * size, top - 1.75 * size), (0.98 * size, top - 1.0 * size), (0.6 * size, top - 0.2 * size), (0, top)], 6, 0.8)
         return [shard, _wrap("Lashing", top - 0.62 * size, top + 0.12 * size, 0.82 * size, 0.85)]
-    return plain
+    return _own("pommel")(top, size) if _own("pommel") else plain
 
 
 def guard_centre(z: float, size: float) -> list:
@@ -185,7 +240,7 @@ def guard_centre(z: float, size: float) -> list:
         lace = [S.detail(S.forge.sweep(f"Lace{i}", CRAFTS["Obsidian"]["bind"], [(math.cos(a) * 0.016, math.sin(a) * 0.016) for a in np.linspace(0, 6.28, 8, endpoint=False)],
                                        [(-w * size, y * 0.085, z - size), (0, y * 0.145, z), (w * size, y * 0.085, z + size)], side=(0, 1, 0))) for i, (w, y) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1)))]
         return [tile, lace]
-    return []
+    return _own("centre")(z, size) if _own("centre") else []
 
 
 def collar(z0: float, z1: float, radius: float, squash: float = 1.0) -> list:
@@ -201,7 +256,7 @@ def collar(z0: float, z1: float, radius: float, squash: float = 1.0) -> list:
         return _facet("Collar", body, cut, 8, squash)
     if _metal == "Obsidian":
         return _wrap("Collar", z0 - 0.08, z1, r * 1.2, squash)
-    return []
+    return _own("collar")(z0, z1, radius, squash) if _own("collar") else []
 
 
 def boss(plain):
@@ -217,7 +272,7 @@ def boss(plain):
         glass = _facet("Boss", "Obsidian", [(0, 0.23), (0.09, 0.215), (0.2, 0.13), (0.27, 0.02), (0.27, 0.0)], 7, at=(0, -0.09, 0), rot=(90, 14, 0))
         hoop = S.turned("Hoop", "Iron", [(0.2, 0.0), (0.245, 0.055), (0.35, 0.045), (0.38, 0.0)], 12, fine_family=iron, **turn)
         return [glass, hoop]
-    return plain
+    return _own("boss")() if _own("boss") else plain
 
 
 def trim(radius: float) -> list:
@@ -238,4 +293,4 @@ def trim(radius: float) -> list:
         for i, (x, z, a) in enumerate(ring(13, 0.455)):
             tile = S.lathe("Tile", body, [(0, 0.02), (0.06, 0.016), (0.125, 0.004), (0.125, -0.02), (0, -0.02)], 5, squash=0.8)
             out.append(S.detail(S.forge.place(tile, at=(x, y(0.455) - 0.002, z), rot=(90, math.degrees(a), 0))))
-    return out
+    return _own("trim")(radius) if _own("trim") else out

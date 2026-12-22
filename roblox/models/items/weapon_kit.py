@@ -14,6 +14,7 @@ import numpy as np
 
 import metalwork as M
 import sculpt as S
+from metal_faces import FACES as PATTERNED, Spot
 
 SLACK = 0.012  # studs the light outline may cut inside the true curve
 
@@ -21,7 +22,7 @@ SLACK = 0.012  # studs the light outline may cut inside the true curve
 BODY, EDGE = "Metal#A6A6A6~r0.8~h0.12", "Metal#FFFFFF~r0.6~w0~h0"
 SUNK, INK = "Metal#94918E~r0.95~h0.1", "Metal#5A5550~r1.2~w0~h0"
 TEMPER = "Metal#C6C6C6~r0.55~w0~h0"  # the clouded band of a hardened edge
-STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER, M.RIPPLE]
+STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER, M.RIPPLE, M.LIP]
 IRON = S.FITTING
 LEATHER, STRAP, CORD = "Leather#B49A86", "Leather#7A5F50", "Cloth#6B5B48"
 WIRE, BRASS, GILT = "Brass#C9B48A~r0.7~h0.2", "Brass~r0.8~h0.3", "Gold~r0.8~h0.3"
@@ -101,8 +102,12 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
         near = np.minimum(t, 1 - t) * wide if both_edges and kind not in ("single", "cleaver") else (1 - t) * wide
         return wide, near, (t - 0.5) * wide - (0 if kind != "single" else 0)
 
+    def spot(u, t):
+        wide, near, x = measures(u, t)
+        return Spot(u * length, u, x, wide / 2, near, body(u, t), thick)
+
     def groove(u, x):
-        if not fuller:
+        if not fuller or M.current() in PATTERNED:
             return 0 * u
         u0, u1, half, off, *more = fuller
         count, gap = more if more else (1, 0)
@@ -121,14 +126,14 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
         hollow = 0.16 * thick * np.sin(np.clip(near / np.maximum(wide / 2, 1e-4), 0, 1) * math.pi) if kind == "hollow" else 0
         ground = np.where(near < edge, full * (0.75 + 0.25 * near / edge), full)
         cut = (0.24 if scooped else 0.3) * thick * groove(u, x)
-        if mask is not None:
+        if mask is not None and M.engraved():
             cut = cut + 0.01 * mask.soft(t, u)
-        if ridge:
+        if ridge and M.ridged():
             cut = cut - 0.22 * thick * np.clip(1.4 - np.abs(x) / ridge, 0, 1) * (u < 0.96)
         bare = np.maximum(ground - hollow - cut, 0)
         if M.current():
             half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
-            worked = bare + M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, bare, thick, length / 6.3)[0]
+            worked = bare + M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, bare, thick, length / 6.3, spot(u, t))[0]
             bare = np.maximum(worked, 0.3 * bare)  # never through the blade: a hole would bake black
         return bare + (extra(u, t) if extra else 0)
 
@@ -140,19 +145,19 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
             wave = 0.018 * np.sin(u * length * 9) + 0.014 * np.sin(u * length * 23 + 1) + 0.02 * (S.noise(u * length, 0 * u, 14) - 0.5)
             out[near < temper + wave] = 4
         out[near < edge] = 1
-        if ridge:
+        if ridge and M.ridged():
             out[np.abs(x) < ridge * 0.8] = 1
         out[groove(u, x) > (0.08 if scooped else 0.35)] = 2
-        if mask is not None:
+        if mask is not None and M.engraved():
             drawn = mask.at(t, u)
             out = np.where(drawn > 0, drawn, out)
         if M.current():
             half = (0.5 if both_edges and kind not in ("single", "cleaver") else 0.7) * wide
-            extra_region = M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, body(u, grid), thick, length / 6.3)[1]
+            extra_region = M.surface(x, u * length, u * length + 3 * (t > 0.5), near, half, body(u, grid), thick, length / 6.3, spot(u, t))[1]
             out = np.where(extra_region > 0, extra_region, out)
         return out
 
-    parts = S.slab(name, family, point, body, stations, ts, fine, families or STEEL_FAMILIES, region, fine=(max(200, int(length * 130)), across), weight=weight)
+    parts = S.slab(name, family, point, body, stations, ts, fine, families or STEEL_FAMILIES, region, fine=(max(200, int(length * 130)), across if M.current() not in PATTERNED else 2 * across), weight=weight)
     parts[1]["worked"] = True
     return parts
 

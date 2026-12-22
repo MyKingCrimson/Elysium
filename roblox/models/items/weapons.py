@@ -15,6 +15,7 @@ import numpy as np
 import metalwork as M
 import sculpt as S
 import weapon_kit as K
+from metal_faces import Spot
 from weapon_kit import curve, line
 
 WORKSHOP = S  # build.py and pack.py bake these through sculpt.py
@@ -341,6 +342,10 @@ def _bit(z: float, back_height: float, reach: float, low: float, high: float, bu
     point = S.coons(lower, upper, root, edge)
     body = lambda s, t: thick * np.interp(t, (0, 0.55, 0.86, 1), (1, 0.62, 0.4, 0))
 
+    def spot(s, t):
+        top, foot = upper(t)[1], lower(t)[1]
+        return Spot(reach * t, t, point(s, t)[1] - (top + foot) / 2, (top - foot) / 2, (1 - t) * reach, body(s, t), thick)
+
     def wave(s):
         return temper / reach * (1 + 0.35 * np.sin(s * 34) + 0.3 * np.sin(s * 13 + 1))
 
@@ -348,14 +353,14 @@ def _bit(z: float, back_height: float, reach: float, low: float, high: float, bu
         h = np.where(t > 0.9, thick * 0.4 * np.interp(t, (0.9, 0.955, 1), (1, 0.62, 0)), body(s, t))
         if M.current():
             x, up = point(s, t)
-            h = np.maximum(h + M.surface(x, up, s * (high - low), (1 - t) * reach, reach * 0.8, h, thick)[0], 0)
-        cut = 0.007 * mask.soft(t, s) if mask is not None else 0
+            h = np.maximum(h + M.surface(x, up, s * (high - low), (1 - t) * reach, reach * 0.8, h, thick, spot=spot(s, t))[0], 0)
+        cut = 0.007 * mask.soft(t, s) if mask is not None and M.engraved() else 0
         return h + (cut if M.current() == "Copper" else 0 if M.current() == "Obsidian" else -cut)  # copper is raised from behind; glass takes no graver
 
     def region(s, t):
         out = np.where(1 - t < wave(s) + 0.05, 4, 0)
         out = np.where(1 - t < 0.045, 1, out)
-        if mask is not None:
+        if mask is not None and M.engraved():
             d = mask.at(t, s)
             if M.current() == "Copper":
                 out = np.where(d > 0, 1, out)
@@ -363,7 +368,7 @@ def _bit(z: float, back_height: float, reach: float, low: float, high: float, bu
                 out = np.where(d > 0, d, out)
         if M.current():
             x, up = point(s, t)
-            flake = M.surface(x, up, s * (high - low), (1 - t) * reach, reach * 0.8, body(s, t), thick)[1]
+            flake = M.surface(x, up, s * (high - low), (1 - t) * reach, reach * 0.8, body(s, t), thick, spot=spot(s, t))[1]
             out = np.where(flake > 0, flake, out)
         return out
     parts = S.slab(name, "Metal", point, body, ss, ts, fine, K.STEEL_FAMILIES, region, fine=(420, 280), weight=weight)
