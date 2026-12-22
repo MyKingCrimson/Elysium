@@ -127,6 +127,46 @@ def coat_skirt_points(rows, step, flare=0.32):
     return points
 
 
+# The second cuts (Dec 22): skirts whose hem runs from short in front to long behind, open in front, a riding vent up the back.
+GOWN_ANGLES = (-86, -56, -18, 18, 54, 90, 90, 126, 162, 198, 236, 266)
+
+
+def gown_points(rows, front, back, flare=0.40, power=1.3):
+    """front, back = length of the hem at the front opening and at the vent; power bends the hem between them."""
+    def points():
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            half_w, half_d = 1.03 * (1 + flare * t), 0.575 * (1 + flare * 1.9 * t)
+            ring = []
+            for k, deg in enumerate(GOWN_ANGLES):
+                long = front + (back - front) * ((math.sin(math.radians(deg)) + 1) / 2) ** power
+                c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                x = half_w * math.copysign(abs(c) ** SKIRT_POWER, c) if deg != 90 else (0.10 if k == 6 else -0.10) * -t
+                ring.append((x, half_d * math.copysign(abs(s) ** SKIRT_POWER, s) + (0.04 if k == 6 else 0.0), 0.02 - long * t))
+            grid.append(ring)
+        return grid
+    return points
+
+
+def coat_tail_points():
+    """Two long tails behind, from hip to hip, closing over the seat and parting toward the ends."""
+    grid = []
+    for row in range(5):
+        t = row / 4
+        ring = []
+        for k, deg in enumerate((8, 34, 62, 90, 90, 118, 146, 172)):
+            side = 1 if k < 4 else -1
+            c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+            x, y = 1.03 * (1 + 0.10 * t) * math.copysign(abs(c) ** SKIRT_POWER, c), 0.58 * (1 + 0.55 * t) * s ** SKIRT_POWER
+            if deg == 90:
+                x, y = side * 0.20 * max(0.0, t - 0.25), y + (0.04 if side > 0 else 0.0)
+            long = 1.05 + 1.05 * s ** 1.5
+            ring.append((x, y, 0.02 - long * t))
+        grid.append(ring)
+    return grid
+
+
 def arm_cloak_points():
     """The cloth over the left arm: pinned under the shoulder cap from the chest round to the back, cut short in front
     so the forearm can swing. Around the middle of the upper arm; its outer side is +X (the wearer's left)."""
@@ -184,14 +224,14 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
          "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
-         "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
+         "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "CoatTails": coat_tail_points, "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
-         "TornCape": (5, 0.035, 0.20), "ArmingSkirtCoins": (10, 0.02, 0.16)}
+         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "ArmingSkirtCoins": (10, 0.02, 0.16)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "CoatTails": 5, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
@@ -316,7 +356,7 @@ def sheet(kind: str) -> dict:
                     point = (point[0], point[1], point[2] + torn * (fr - fine_rows + 4) / 3)
                 if kind.startswith("ArmCloak"):  # folds stand off the arm
                     out = (point[0] / math.hypot(point[0], point[1]), point[1] / math.hypot(point[0], point[1]))
-                if kind.startswith("ArmingSkirt"):  # folds stand off the squared ring round the hips
+                if kind.startswith("ArmingSkirt") or kind in ("GownSkirt", "SweptSkirt", "CoatTails"):  # folds stand off the squared ring round the hips
                     n = 2 / SKIRT_POWER
                     gx, gy = math.copysign(abs(point[0]) ** (n - 1), point[0]), math.copysign(abs(point[1] / 0.6) ** (n - 1) / 0.6, point[1])
                     out = (gx / math.hypot(gx, gy), gy / math.hypot(gx, gy))

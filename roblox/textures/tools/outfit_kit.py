@@ -1535,6 +1535,20 @@ class Outfit(Design):
         run(PATTERNS, self.pattern2 if leg else self.pattern, c, self)
         return c
 
+    def tail(self, c, sd, colour=None, thick=2.0):
+        """A skirt piece cut from the shirt's own cloth, pattern and all, casting its shade below."""
+        colour = colour or self.cloth
+        c.C *= (1 - 0.45 * smooth(9, 0, sd) * (sd > 0))[..., None]
+        c.patch(sd, colour, thick, 2.6, print_=0.0)
+        cloth = self.new(256, colour=colour, k=6)
+        FABRICS[self.fabric](cloth)
+        if colour.lower() == self.cloth.lower():
+            run(PATTERNS, self.pattern, cloth, self)
+        m, inside = smooth(0, -1.5, sd), smooth(-0.6, -3.0, sd)[..., None]
+        c.H += m * cloth.H
+        c.C = c.C * (1 - inside) + cloth.C * inside
+        return c
+
     def body(self, c):
         return self.stuff(c).folds(self.folds) if self.folds else self.stuff(c)
 
