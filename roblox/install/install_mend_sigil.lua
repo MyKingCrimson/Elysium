@@ -522,8 +522,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 
 	local function drawStrokes(t: number, sinceBreak: number)
 		local k = sinceBreak - TIME.Shatter -- seconds since it came apart
-		-- a released seal glows hotter until it breaks; a broken cast dries to clay instead
-		local heat = if releasedAt then span(sinceBreak, 0.06, TIME.Shatter) else 0
+		-- a released seal keeps its gold to the end and only fades (going paler, it looked like paper); a broken cast dries to clay
 		local clay = if releasedAt then 0 else span(sinceBreak, 0, TIME.Shatter)
 		local rule = CFG.Ending.Signs
 		for index, stroke in strokes do
@@ -534,7 +533,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			end
 			-- stamped like a stylus into clay: full strength in one frame, then pressed home
 			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
-			label.ImageColor3 = (if label == ring then LIT else SIGN):Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
+			label.ImageColor3 = (if label == ring then LIT else SIGN):Lerp(PEAK, sheenOf(stroke, t)):Lerp(CLAY, clay)
 			if k >= 0 then
 				-- the rim's quarters take over from the ring; the signs burn out one after another
 				if label == ring or grade < 2 then
@@ -571,7 +570,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local rest = layout[1].size / 8 -- a quarter's own centre in the whole ring
 			label.Position = UDim2.fromScale(0.5 + side * (rest + away * rule.Away * keptOff(side)), 0.5 + down * (rest + away * rule.Away) + rule.Fall * k * k)
 			label.Rotation = side * down * away * rule.Turn
-			label.ImageColor3 = if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY
+			label.ImageColor3 = if releasedAt then LIT else CLAY
 			label.ImageTransparency = gone
 		end
 		local ringOut = span(k, 0, CFG.Ending.Wave.Time)
@@ -587,7 +586,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		local rule = CFG.Ending.Mark
 		local size = design.Centre.size / 2 * (1 + CFG.Press * (1 - span(t, TIME.Draw, TIME.Draw + TIME.Press)))
 		local breath = if quality == 0 then 0 else 0.35 + 0.3 * math.sin(t * CFG.Shimmer.Breath)
-		local tint = LIT:Lerp(PEAK, if releasedAt then math.max(breath, span(sinceBreak, 0.06, TIME.Shatter)) else breath)
+		local tint = LIT:Lerp(PEAK, breath)
 		local open = if releasedAt and grade > 0 then easeOut(span(k, 0.05, 0.05 + CFG.Ending.Frame.Time)) else 0
 		local frameSize = size * (1 + CFG.Ending.Frame.Open * open)
 		local up, gone = 0, 0
