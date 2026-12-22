@@ -47,7 +47,8 @@ def helm():
     at = (0.0, 0.075)  # the head is round and the hair lies behind and beside it: snug on the brow, room for the hair at the back
     shell = [(0.24, 0.785, 0.690), (0.42, 0.765, 0.678), (0.57, 0.685, 0.620), (0.69, 0.515, 0.490), (0.765, 0.290, 0.295), (0.79, 0.004, 0.004)]
     front = lambda th: 0.30 * np.exp(-(near(th, 0) / 17) ** 2) + 0.07 * np.exp(-((near(th, 0) - 38) / 13) ** 2)
-    band = limb("Diadem", [(z, a + 0.026, b + 0.004) for z, a, b in [(0.20, 0.785, 0.690)] + shell[:4]], (-112, 112), 2.15, us=[-112, -80, -54, -38, -24, -11, 0, 11, 24, 38, 54, 80, 112], vs=6, at=at, tone=SILVER, rims="btlr", back=True, thick=0.040,
+    band = limb("Diadem", [(z, a + 0.026, b + 0.004) for z, a, b in [(0.20, 0.785, 0.690)] + shell[:4]], (-71, 71), 2.15, us=[-71, -62, -51, -38, -24, -11, 0, 11, 24, 38, 51, 62, 71], vs=6, at=at, tone=SILVER, rims="btlr", back=True, thick=0.040, bulge=lambda th, z: 0.014 * smooth(28, 45, near(th, 0)),  # its ends lie under the wing bosses
+                
                  high=lambda th: front(th) - 0.32, low=lambda th: -0.075 * np.exp(-(near(th, 0) / 15) ** 2), relief=lambda c: border(c, 0.026, 0.016, 0.012)[0] + 0.012 * np.abs(np.sin(c.x * 26)) * smooth(0.03, 0.06, c.e), layers=lambda c, h: [(rim_of(c, 0.026), A.GILT)])  # it leans back with the brow
     comb = lambda c: 0.055 * np.exp(-(c.P[..., 0] / 0.055) ** 2) * smooth(0.02, 0.10, c.eb)  # one keel over the crown, two pairs of flutes swept back beside it
     swept = lambda c: sum(0.020 * np.exp(-((np.abs(c.P[..., 0]) - x) / 0.030) ** 2) for x in (0.25, 0.47)) * smooth(0.04, 0.14, c.eb)

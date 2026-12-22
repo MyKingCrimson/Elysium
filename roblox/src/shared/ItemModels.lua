@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -67,6 +67,9 @@ ItemModels.CFG = {
 	-- Sets with their own models (look.set = "Copper", "Wolf", "WallPaladin"...): their "_Tint" faces are
 	-- gem sockets or glowing details, coloured by look.gem, else this when the socket is empty, else look.color.
 	EmptySocket = Color3.fromRGB(38, 32, 30),
+	-- A female body wears the set's own female cut ("SteelLady..."), when there is one. Same item, same stats, looks only.
+	FemaleSuffix = "Lady",
+	FemaleAttr = "ElysiumTorso", -- set by RaceBodies on a body with the female torso
 	-- Items whose model is not the default of their icon.
 	ById = { BagOfHolding = "BagOfHolding", Ore_Coal = "Coal", Ore_Obsidian = "ObsidianShard", Ore_GlacialObsidian = "GlacialShard" },
 }
@@ -81,6 +84,12 @@ export type ItemDef = { [string]: any }
 local function setOf(look: { [string]: any }?): string?
 	local set = look and look.set
 	return (set and Data[set .. "Torso"]) and set or nil
+end
+
+-- The cut of a set this character wears: the set itself, or its female cut on a female body.
+function ItemModels.cutOf(char: Instance?, set: string): string
+	local lady = set .. CFG.FemaleSuffix
+	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
 end
 
 local function armourName(def: ItemDef): string?
@@ -263,9 +272,13 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 	local pieces, style = CFG.Worn[slotType], styleOf(def)
 	local look = def.look
 	if not (pieces and style and look) then return false end
+	local cut = ItemModels.cutOf(char, style)
 	local wanted = {}
 	for _, piece in ipairs(pieces) do
-		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
+		local base = cut .. piece[1]
+		if slotType == "Helmet" and not (cut ~= style and Data[base]) then -- a female cut has its own helm; any other set names it
+			base = (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
+		end
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base
 			local bodyPart = char:FindFirstChild(side .. piece[2])

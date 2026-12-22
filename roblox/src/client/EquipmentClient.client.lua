@@ -227,7 +227,7 @@ hairButton, hairLabel = toolButton("Hair: auto", 3, function()
 	if look.hideHair == nil then look.hideHair = false elseif look.hideHair == false then look.hideHair = true else look.hideHair = nil end
 	predictedLook = look
 	remote:FireServer("HideHair", look.hideHair)
-	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look)) end
+	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look, pv.model)) end
 	refreshHairButton()
 end)
 function refreshHairButton()
