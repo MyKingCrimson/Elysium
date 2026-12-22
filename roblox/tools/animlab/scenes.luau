@@ -94,7 +94,14 @@ S.cloak = function() -- what a cloak is judged by; the last part is meant for wi
 	dash("charge", 1, 0, "Dash") mark("") run(40) dash("roll", 1, 0, "Roll") mark("") run(40)
 	b.stance = nil
 	for i = 1, 3 do mark("Attack") b:attack("Light", i) run(b.clip.len - 1) end
-	mark("") run(40) b.stance = "Idle" mark("Standing in the wind") run(240)
+	mark("") run(40) b.stance = "Idle"
+	local function round(turn, n, speed, on, sprint) -- turns on the way, as fast as a player throws the camera about
+		local from = b.head
+		run(n, function(u) b.head = from + turn * u vel = CFrame.Angles(0, b.head, 0).LookVector * speed end)
+		go(speed, CFrame.Angles(0, b.head, 0).LookVector, on, sprint)
+	end
+	go(25, nil, 40, true) mark("Sharp turn") round(math.pi / 2, 8, 25, 40, true) mark("Back the other way") round(-math.pi, 12, 16, 45) mark("Turning on the spot") go(0, nil, 20) round(math.pi, 10, 0, 40) round(-math.pi / 2, 4, 0, 40)
+	mark("Standing in the wind") run(240)
 end
 -- a course: three vaults, a wall run, the kick-off, an air dash, a landing roll, a slide, a run up a wall
 local function air(vx, vy, vz, n, pk, g, stop)
