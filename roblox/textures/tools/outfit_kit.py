@@ -1260,15 +1260,22 @@ SLEEVE = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}
 
 
 # ================================================================ leg pieces (a right leg; middle of the body = x 64, knee = 57, foot = 112)
+SLIT = 20.0                                                                        # a long robe opens on the front of each leg, a little outward
+
+
 def l_skirt(c, o, y=40, style="plain", colour=None, edge=None, fabric=None):
-    """The foot of the tunic, or a skirt, over the thighs."""
+    """The foot of the tunic, or a skirt, over the thighs. Past the knee each leg has its own trimmed slit, so the drawing still holds in a run."""
     y = float(y)
     t = (c.X / 25.6) % 1
     foot = y + {"plain": 0 * t, "scallop": 6 * np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1)), "points": 13 * (1 - np.abs(2 * t - 1)), "torn": 6 * c.noise(6, 40), "petals": 12 * np.sqrt(np.clip(1 - np.abs(2 * ((c.X / 51.2) % 1) - 1) ** 1.6, 0, 1)),
                 "slant": 16 * np.cos(TAU * (c.X - 40) / 256), "round": 7 * np.cos(TAU * (c.X - 96) / 256)}[style]
     colour = colour or o.cloth
-    o.tail(c, c.Y - foot, colour)
-    m = solid(c.Y - foot)
+    sd = c.Y - foot
+    if y > KNEE + 5:
+        slit = ARM_OUT if any(p.split(":")[0] in ("apron", "panel") for p in o.leg_pieces) else SLIT  # an apron keeps the front whole
+        sd = np.maximum(sd, (c.Y - 26) * np.where(c.Y > 26, 0.17, 1.0) - np.abs(c.dx(slit)))
+    o.tail(c, sd, colour)
+    m = solid(sd)
     keep = c.H.copy()
     n = 9 if y < 60 else 7
     for _ in range(n):
@@ -1277,7 +1284,7 @@ def l_skirt(c, o, y=40, style="plain", colour=None, edge=None, fabric=None):
         c.H += 1.4 * np.exp(-(d / c.rng.uniform(2.0, 3.6)) ** 2) * smooth(4, y, c.Y)
     c.H = keep * (1 - m) + c.H * m
     if edge:
-        c.patch(np.abs(c.Y - foot + 4.6) - 2.0, edge, 0.9, 1.2)
+        c.patch(np.abs(sd + 4.6) - 2.0, edge, 0.9, 1.2)
 
 
 def l_pleats(c, o, y=48, colour=None, pitch=12.8, edge=None):
@@ -1303,15 +1310,16 @@ def l_tabs(c, o, y=30, colour=None, n=5, edge=None):
 
 
 def l_apron(c, o, colour=None, half=40, y=66):
-    sd = c.box(64 - float(half), -9, 80, float(y), 4)
+    """One half of an apron on each leg, each with its own hem and edge: nothing spans the gap."""
+    sd = c.box(64 - float(half), -9, 61.5, float(y), 4)
     c.patch(sd, colour or o.leather, 1.9, 2.4)
-    c.stitch([(64 - float(half) + 3, 0), (64 - float(half) + 3, float(y) - 3), (76, float(y) - 3)], o.thread)
+    c.stitch([(64 - float(half) + 3, 0), (64 - float(half) + 3, float(y) - 3), (58.5, float(y) - 3), (58.5, 0)], o.thread)
 
 
 def l_panel(c, o, colour=None, half=30, y=80, border=None):
     """The hanging end of a tabard, front and back."""
     y, half = float(y), float(half)
-    for a, b in ((64 - half, 70), (122, 128 + half)):
+    for a, b in ((64 - half, 61.5), (130.5, 128 + half)):
         sd = c.box(a, -9, b, y, 2)
         o.tail(c, sd, colour or o.trim)
         if border:

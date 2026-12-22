@@ -104,11 +104,11 @@ def crimson_helm():
     pour = lambda c: C.runs(c, 5, 0.9, 0.030) * smooth(0.0, 0.10, c.eb)
     rows = [(0.16, 0.70, 0.72), (0.42, 0.705, 0.735), (0.64, 0.60, 0.65), (0.80, 0.33, 0.40), (0.86, 0.004, 0.004)]
     parts = [limb("Skull", rows, FULL, 2.5, us=17, vs=6, tone=C.CR, rims="b", back=True, thick=0.05, relief=pour, low=lambda th: -0.13 * np.clip(1 - near(th, 0) / 24, 0, 1) + 0.07 * np.exp(-((near(th, 0) - 38) / 15) ** 2))]
-    parts.append(limb("Nape", [(-0.56, 0.80, 0.90), (-0.24, 0.735, 0.785), (0.22, 0.70, 0.725)], (62, 298), 2.6, us=15, vs=4, tone=C.CR, rims="blr", back=True, thick=0.045, relief=pour, low=lambda th: 0.22 * np.clip((near(th, 180) - 60) / 58, 0, 1)))
+    parts.append(limb("Nape", [(-0.26, 0.76, 0.80), (-0.05, 0.735, 0.77), (0.22, 0.70, 0.725)], (62, 298), 2.6, us=15, vs=4, tone=C.CR, rims="blr", back=True, thick=0.045, relief=pour, low=lambda th: 0.10 * np.clip((near(th, 180) - 60) / 58, 0, 1)))
     for s in (-1, 1):
         parts.append(shard(f"Cheek{s}", (s * 0.735, -0.18, 0.24), (s * 0.40, -0.72, -0.50), 0.34, C.CR, (s, -0.55, 0), thick=0.06, belly=0.45, curl=0.05, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="btlr", back=True, relief=lambda c: C.runs(c, 1.5, 0.6, 0.02)))
         for i in range(2):  # drops thrown back from the temples
-            parts.append(shard(f"Wing{s}{i}", (s * 0.70, -0.24 + 0.06 * i, 0.36 - 0.15 * i), (s * (0.80 + 0.04 * i), 0.86 - 0.10 * i, 0.72 - 0.30 * i), 0.22, C.CR, (s, 0, 0.2), thick=0.05, belly=0.25, curl=0.05, us=3, rims="btlr", back=True))
+            parts.append(shard(f"Wing{s}{i}", (s * 0.70, -0.24 + 0.06 * i, 0.36 - 0.15 * i), (s * (0.74 + 0.05 * i), 0.98 - 0.12 * i, 0.60 - 0.34 * i), 0.27, C.CR, (s, 0, 0.2), thick=0.05, belly=0.25, curl=0.05, us=3, rims="btlr", back=True))
     return parts + [shard("Crest", (0, -0.62, 0.52), (0, 1.02, 1.00), 0.30, C.CR, (1, 0, 0), thick=0.06, belly=0.60, us=5, vs=(0, 0.2, 0.4, 0.6, 0.8, 1), rims="btlr", back=True, relief=lambda c: C.runs(c, 1.5, 0.6, 0.02))] + stone(CRIMSON, (0, -0.80, 0.24), (0, -1, 0.1), 0.075)
 
 
@@ -116,7 +116,7 @@ def crimson_torso():
     """A short fitted coat closing on one side under a single poured breast, a high collar and a knotted sash."""
     coat = lambda c: Q.seams(c)
     parts = G.robe(CRIMSON, coat, collar=False)
-    parts.append(G.shell(C.CR, lambda c: C.runs(c, 4, 0.9, 0.034) * smooth(0.03, 0.12, np.minimum(c.eb, c.et)) + 0.034 * smooth(0.012, -0.012, c.P[..., 0] - 0.34 + 0.42 * (0.70 - c.P[..., 2])) * (near(heading(c), 0) < 80) + border(c, 0.045, 0.026, 0.015, "bt")[0], None, keel=0.07, low=lambda th: -0.16 * np.clip(1 - near(th, 0) / 50, 0, 1) + 0.10 * window(th, 90, 20, 40) + 0.10 * window(th, -90, 20, 40)))
+    parts.append(G.shell(C.CR, lambda c: C.runs(c, 4, 0.9, 0.034) * smooth(0.03, 0.12, np.minimum(c.eb, c.et)) + 0.034 * smooth(0.012, -0.012, c.P[..., 0] - 0.34 + 0.42 * (0.70 - c.P[..., 2])) * (near(heading(c), 0) < 80) + border(c, 0.045, 0.026, 0.015, "bt")[0], None, keel=0.07, low=lambda th: -0.16 * np.clip(1 - near(th, 0) / 50, 0, 1) + 0.10 * window(th, 90, 20, 40) + 0.10 * window(th, -90, 20, 40), high=lambda th: -0.22 * smooth(110, 140, near(th, 0))))
     for i, (x, z) in enumerate(((0.10, 0.34), (-0.04, 0.10), (-0.17, -0.14))):
         parts.append(disc(f"Clasp{i}", (x, -0.775 + 0.02 * i, z), (0, -1, 0), 0.050, [(1, -0.02), (0.8, 0.03), (0, 0.04)], CRIMSON.leather, 8))
     parts.append(limb("HighCollar", [(0.62, 1.00, 0.62), (0.80, 0.88, 0.70), (0.98, 0.83, 0.79), (1.20, 0.90, 0.92)], (30, 330), 2.9, us=17, vs=5, tone=CRIMSON.cloth, rims="tlr", back=True, thick=0.05, high=lambda th: -0.20 * np.clip((near(th, 180) - 90) / 60, 0, 1), relief=lambda c: 0.02 * (noise(c.x, c.y, 1.5, 3) - 0.5) + border(c, 0.04, 0.024, 0.014, "tlr")[0], layers=lambda c, h: [(rim_of(c, 0.04, "tlr"), C.CR)]))
@@ -148,6 +148,13 @@ def tall_boot(tone, rim):
             limb("Turn", [(0.18, 0.64, 0.665), (0.38, 0.655, 0.68), (0.56, 0.615, 0.635)], FULL, 5.5, us=A.BOX, vs=3, tone=rim, rims="b", back=True, thick=0.04, low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=lambda c: groove(c.eb - 0.035, 0.012, 0.009)), A.joint(tone, G.KNEE)]
 
 
+def duel_boot():
+    """The riding boot under one long poured shin drop, its cuff edged in the metal."""
+    pour = lambda c: C.runs(c, 2, 0.8, 0.026) + border(c, 0.034, 0.02, 0.012)[0]
+    shin = limb("Shin", [(-0.52, 0.60, 0.63), (-0.10, 0.62, 0.66), (0.34, 0.68, 0.73), (0.66, 0.66, 0.72)], (-46, 46), 5, us=7, vs=6, tone=C.CR, rims="btlr", back=True, thick=0.05, sides=lambda v: 46 * (0.10 + 0.42 * (1 - min(v / 0.55, 1)) + 0.88 * max(0, (v - 0.50) / 0.50)), relief=pour)
+    return tall_boot(CRIMSON.leather, CRIMSON.cloth) + [shin]
+
+
 # ===================================================================================== Mithral: a glade-warden
 def leaf_tier(prefix, turns, half, top, foot, out, tone=C.MI, wide=1.0):
     return [limb(f"{prefix}{t}", [(foot, 1.03 + out + 0.15, 0.62 + out + 0.17), ((top + foot) / 2, 1.02 + out + 0.07, 0.61 + out + 0.08), (top, 1.0 + out, 0.60 + out)], (t - half, t + half), 5, us=5, vs=5, tone=tone, rims="blr", back=True, thick=0.045,
@@ -159,8 +166,8 @@ def mithral_helm():
     rows = [(0.20, 0.69, 0.71), (0.44, 0.69, 0.715), (0.65, 0.58, 0.61), (0.80, 0.33, 0.36), (0.85, 0.004, 0.004)]
     parts = [limb("Skull", rows, FULL, 2.5, us=15, vs=6, tone=C.MI_DEEP, rims="b", thick=0.045, relief=lambda c: C.vein(c))]
     for s in (-1, 1):
-        for i, (t, z, tip, w) in enumerate(((22, 0.34, (0.42, 0.70, 0.98), 0.34), (48, 0.26, (0.74, 0.86, 0.66), 0.36), (66, 0.10, (0.88, 0.88, 0.22), 0.36), (74, -0.12, (0.82, 0.78, -0.30), 0.34))):
-            root = np.array(at(s * t, 0.715, z))
+        for i, (t, z, tip, w) in enumerate(((22, 0.23, (0.42, 0.70, 0.98), 0.34), (48, 0.21, (0.74, 0.86, 0.66), 0.36), (66, 0.10, (0.88, 0.88, 0.22), 0.36), (74, -0.12, (0.82, 0.78, -0.30), 0.34))):
+            root = np.array(at(s * t, 0.70, z))
             parts.append(shard(f"Leaf{s}{i}", tuple(root), (s * tip[0], tip[1], tip[2]), w, C.MI, (s, -0.05, 0.35), thick=0.055, belly=0.42, curl=0.02, us=5, vs=(0, 0.2, 0.4, 0.6, 0.8, 1), rims="btlr", back=True, relief=lambda c: C.vein(c)))
         parts.append(shard(f"Cheek{s}", (s * 0.70, -0.24, 0.20), (s * 0.56, -0.62, -0.42), 0.26, C.MI, (s, -0.4, 0), thick=0.05, belly=0.5, us=5, vs=(0, 0.3, 0.6, 1), rims="btlr", back=True, relief=lambda c: C.vein(c)))
     parts.append(shard("BrowLeaf", (0, -0.775, 0.08), (0, -0.52, 0.92), 0.36, C.MI, (0, -1, 0.3), thick=0.06, belly=0.40, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="btlr", back=True, relief=lambda c: C.vein(c)))
@@ -315,14 +322,14 @@ def shared(metal, *pieces):
 LIMBS = ("Bracer", "BracerL", "Glove", "GloveL", "Cuisse", "Greave", "Boot")
 BUILDERS = {
     "SteelSister": {**shared(Q.SMITHS["Steel"].heavy, *LIMBS), "Helm": steel_helm, "Torso": steel_torso, "Pauldron": steel_pauldron},
-    "CrimsonSister": {**shared(Q.BUILDERS["CrimsonSteelMed"], *LIMBS), "Helm": crimson_helm, "Torso": crimson_torso, "Pauldron": crimson_pauldron, "PauldronL": crimson_off_shoulder, "Cuisse": lambda: G.thigh(CRIMSON.cloth, Q.seams), "Greave": lambda: tall_boot(CRIMSON.leather, CRIMSON.cloth)},
+    "CrimsonSister": {**shared(Q.BUILDERS["CrimsonSteelMed"], *LIMBS), "Helm": crimson_helm, "Torso": crimson_torso, "Pauldron": crimson_pauldron, "PauldronL": crimson_off_shoulder, "Cuisse": lambda: G.thigh(CRIMSON.cloth, Q.seams), "Greave": duel_boot},
     "MithralSister": {**shared(Q.SMITHS["Mithral"].heavy, *LIMBS), "Helm": mithral_helm, "Torso": mithral_torso, "Pauldron": mithral_pauldron},
     "GoldSister": {**shared(Q.SMITHS["Gold"].heavy, *LIMBS), "Helm": gold_helm, "Torso": gold_torso, "Pauldron": gold_pauldron},
     "DeerSister": {**shared(H.BUILDERS["Deer"], *LIMBS), "Helm": deer_helm, "Torso": deer_torso, "Pauldron": deer_shoulder, "PauldronL": lambda: deer_shoulder(True)},
     "TideSister": {**shared(L.BUILDERS["Tide"], *LIMBS), "Helm": L.sea_helm, "Torso": sea_torso, "Pauldron": sea_pauldron},
 }
-DRAPES = {"SteelSister": [("GownSkirt", "#3C528A")], "CrimsonSister": [("CoatTails", "#4A2A30")], "MithralSister": [("SweptSkirt", "#A8BCA0")],
-          "GoldSister": [("ArmingSkirtLong", "#E4D8BA"), ("FoldedTabard", "#F0E6CC")], "DeerSister": [("SplitSkirtKnee", "#A07850")], "TideSister": [("SweptSkirt", "#1F5F66")]}
+DRAPES = {"SteelSister": [("GownSkirt", "#3C528A")], "CrimsonSister": [("CoatTails", "#6E2630")], "MithralSister": [("SweptSkirt", "#A8BCA0")],
+          "GoldSister": [("GownSkirt", "#EADFC4"), ("FoldedTabard", "#D2A24A")], "DeerSister": [("SplitSkirtLong", "#9A6A40")], "TideSister": [("FinTrain", "#2A7C82")]}
 HINGES = {"SteelSisterHelm": A.hinge(0.14), "GoldSisterHelm": A.hinge(0.14), "TideSisterHelm": A.hinge(0.14)}
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
