@@ -317,7 +317,7 @@ local function tellRace(char, equipment)
 		tail = tail or OVER_TAIL[drape.kind] == true
 	end
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
-	Races.setCovered(char, { LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
+	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helm.look.helm] == true), Tail = tail })
 end
 

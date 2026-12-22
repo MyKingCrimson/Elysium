@@ -99,7 +99,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False, bare=0.0):
         q = np.stack([x * half, y, foot(v) + (top(v) - foot(v)) * high], -1)
         a, h = np.abs(q[..., 0]), q[..., 2]
         side = np.sign(q[..., 0])
-        brow = 0.085 * np.exp(-((a - 0.34) / 0.20) ** 2) * np.exp(-((y + 0.63) / 0.11) ** 2) * smooth(0.80, 0.96, h)  # a hard ridge over each eye
+        brow = (0.085 + 0.045 * bare) * np.exp(-((a - 0.34) / (0.20 + 0.06 * bare)) ** 2) * np.exp(-((y + 0.63) / 0.11) ** 2) * smooth(0.80, 0.96, h)  # a hard ridge over each eye
         socket = (0.10 + 0.12 * bare) * np.exp(-((a - 0.33) / 0.12) ** 2 - ((y + 0.76) / 0.10) ** 2) * smooth(0.60, 0.70, h)
         cheek = 0.060 * np.exp(-((y + 0.36) / 0.20) ** 2 - ((h - 0.58) / 0.16) ** 2) * (a > 0.3)
         furrow = 0.050 * np.exp(-(a / 0.10) ** 2) * np.exp(-((y + 0.42) / 0.22) ** 2) * (h > 0.7)  # the line between the brows
@@ -165,10 +165,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False, bare=0.0):
                 parts.append(thong(f"EyeStitch{s}{i}", [(s * (x - 0.025), y + 0.005, z + 0.080), (s * x, y - 0.035, z), (s * (x + 0.030), y - 0.010, z - 0.085)], 0.015))
             for i, (y, x) in enumerate(((-1.42, 0.325), (-1.22, 0.350), (-1.02, 0.388), (-0.82, 0.480), (-0.64, 0.620))):  # the hide laced to the jaw
                 parts.append(thong(f"JawLace{s}{i}", [(s * (x - 0.015), y - 0.03, 0.555), (s * (x + 0.018), y, 0.475), (s * (x + 0.004), y + 0.03, 0.400)], 0.017))
-        if bare:
-            brow = [spot(s * 0.17, -0.86, 0.845), spot(s * 0.30, -0.815, 0.915), spot(s * 0.46, -0.710, 0.970), spot(s * 0.62, -0.52, 0.960)]
-            parts.append(roll(f"Brow{s}", brow, lambda u: grow * 0.082 * np.sin(np.pi * np.clip(0.05 + 0.90 * u, 0, 1)) ** 0.8, old, us=9, sides=6, thick=0, relief=lambda c: 0.012 * (noise(c.x, c.y, 2.2, 3) - 0.5)))
-        else:
+        if not bare:  # on the bare skull the ridge over the eye is part of the bone
             brow = [spot(s * 0.11, -0.925, 0.850), spot(s * 0.27, -0.860, 0.915), spot(s * 0.44, -0.735, 0.990), spot(s * 0.60, -0.55, 1.01)]
             parts.append(roll(f"Brow{s}", brow, lambda u: grow * 0.080 * np.sin(np.pi * np.clip(0.18 + 0.74 * u, 0, 1)) ** 0.6, dark, us=9, sides=6, thick=0, **fur(p.tip, None, 0.10, 0.016, 6)))
         teeth = ((0.055, -1.60, 0.10, 0.026), (0.120, -1.575, 0.12, 0.030), (0.262, -1.440, 0.25, 0.062), (0.292, -1.27, 0.12, 0.036), (0.318, -1.12, 0.14, 0.040), (0.350, -0.96, 0.16, 0.044), (0.410, -0.80, 0.13, 0.042))
@@ -222,8 +219,10 @@ def trophy(p, pelt, grow=1.0, frost=0.0, scars=False, bare=0.0):
         parts.append(tuft(f"Loose{i}", size(math.sin(a) * r, -math.cos(a) * r, z), size(math.sin(b) * (r + 0.15), -math.cos(b) * (r + 0.15), z - long), 0.24, p, (math.sin(a), -math.cos(a), 0.25), 0.045, 0.02, 0.22 + 0.5 * frost))
     cord = replace(p.trim, base="#6E5034", light="#9A764E", dark="#38261A")
     if bare:
-        for i in range(6):  # the backbone laid down the mane, bound on with cord
-            z, y = 0.86 - 0.27 * i, 0.84 + 0.17 * math.sin(min(i, 3) / 3 * 1.4)
+        down = lambda i: (0.86 - 0.27 * i, 0.84 + 0.17 * math.sin(max(min(i, 3), 0) / 3 * 1.4))  # height and depth along the mane
+        parts.append(roll("SpineCord", [size(0, down(i)[1] + 0.13, down(i)[0]) for i in np.linspace(-0.7, 5.9, 12)], grow * 0.034, cord, us=23, sides=5, thick=0, relief=lambda c: 0.008 * np.sin(c.y * 90 + c.u * 6.3)))
+        for i in range(6):  # the backbone strung on one cord down the mane
+            z, y = down(i)
             w = 0.135 - 0.010 * i
             parts.append(roll(f"Vertebra{i}", [size(-w, y + 0.10, z), size(-w * 0.45, y + 0.17, z + 0.015), size(w * 0.45, y + 0.17, z + 0.015), size(w, y + 0.10, z)], lambda u: grow * (0.050 + 0.030 * np.abs(2 * u - 1) ** 2), BONE, us=7, sides=6, thick=0))
             parts.append(K.shard(f"Spine{i}", size(0, y + 0.16, z + 0.05), size(0, y + 0.40, z - 0.13), 0.12 * grow, BONE, (1, 0, 0), thick=0.045, belly=0.3, us=3, vs=(0, 0.4, 1), rims="lr", back=True, blunt=0.3))
