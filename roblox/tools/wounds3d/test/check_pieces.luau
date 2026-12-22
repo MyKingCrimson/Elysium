@@ -130,6 +130,36 @@ if not DUMP then
 	check(tear() and (tear() - moved).Magnitude < 1e-3, "and is healed where it was")
 	for _ = 1, 120 do tick(1 / 30) end
 	check(fxParts() == 0, "nothing left of it")
+	-- a body with a waist: every point of a tear lies as far in as the skin does there; armour hides the waist
+	local function points()
+		local out = {}
+		for _, f in workspace._kids do
+			if f.ClassName ~= "Folder" then continue end
+			for _, p in f:GetDescendants() do
+				if p.ClassName ~= "MeshPart" or not p.Parent then continue end
+				for _, b in p._kids do if b.ClassName == "Bone" then out[p.Name .. b.Name] = p:FindFirstChild("Hold").C0 * (b.CFrame * b.Transform).Position end end
+			end
+		end
+		return out
+	end
+	for _, cover in { "garment", "plate" } do
+		local char2 = body(cover)
+		WAIST = false
+		local let = SpellFX.hold(char2, "Core", "cut2", 5)
+		local flat = points()
+		let()
+		WAIST = true
+		let = SpellFX.hold(char2, "Core", "cut2", 5)
+		local shaped, seen, worst = points(), 0, 0
+		for name, at in shaped do
+			seen += 1
+			local want = if cover == "plate" then 0 else RaceBodies.sunk({ Name = "UpperTorso" }, "Front", at.X / 2, at.Y / 1.6)
+			worst = math.max(worst, math.abs(at.Z - flat[name].Z - want))
+		end
+		let()
+		check(seen > 10 and worst < 0.01, cover .. ": the tear follows the waist, off by " .. worst .. " at most over " .. seen)
+		char2.Parent = nil
+	end
 	print(string.format("pieces check: %d failures", fails))
 else
 	install()

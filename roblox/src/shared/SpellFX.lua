@@ -16,6 +16,7 @@ local MendBody = require(ReplicatedStorage:WaitForChild("MendBody"))
 local WoundPieces = require(ReplicatedStorage:WaitForChild("WoundPieces"))
 local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
+local RaceBodies = (require :: any)(ReplicatedStorage:WaitForChild("RaceBodies"))
 
 local CFG = SpellData.Fx
 local HEAL = CFG.Heal
@@ -573,6 +574,13 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 	return sigil
 end
 
+-- How far a body's skin lies inside its part's box at `spot` (from the part's middle) on the side `out` points to: some bodies have a waist (RaceBodies).
+local function sunkAt(host: BasePart, out: Vector3, spot: Vector3): number
+	if not RaceBodies.sunk or math.abs(out.Y) > 0.5 then return 0 end -- a place saved before the shaped bodies went in has no such function
+	if math.abs(out.Z) > 0.5 then return RaceBodies.sunk(host, if out.Z < 0 then "Front" else "Back", spot.X / host.Size.X, spot.Y / host.Size.Y) end
+	return RaceBodies.sunk(host, if out.X < 0 then "Left" else "Right", spot.Z / host.Size.Z, spot.Y / host.Size.Y)
+end
+
 -- A region's own name for what all arms and all legs share (SpellData: Anatomy, Spots, Clear).
 local function groupOf(regionId: string): string
 	return if string.find(regionId, "Arm") then "Arm" elseif string.find(regionId, "Leg") then "Leg" else regionId
@@ -586,7 +594,10 @@ local function regionSpot(character: Model, regionId: string): (() -> Vector3?)?
 	if not host or not host:IsA("BasePart") then return nil end
 	local x, y = if spot then spot[2] else 0, if spot then spot[3] else 0
 	return function(): Vector3?
-		return if host.Parent then host.CFrame * Vector3.new(x * host.Size.X, y * host.Size.Y, -host.Size.Z / 2) else nil
+		if not host.Parent then return nil end
+		local size = host.Size
+		local at = Vector3.new(x * size.X, y * size.Y, -size.Z / 2)
+		return host.CFrame * (at + Vector3.new(0, 0, sunkAt(host, Vector3.new(0, 0, -1), at)))
 	end
 end
 
@@ -1037,7 +1048,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, sunk: number?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection? }
 
 -- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
 -- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
@@ -1146,7 +1157,20 @@ local function seat(live: LiveMark, lift: number): (Vector3, Vector3, Vector3, V
 		across = across * math.cos(angle) - out * math.sin(angle)
 		return outAt * (radius + lift) + up * y, across, up, outAt
 	end
-	return out * ((live.cover or math.abs(out:Dot(size)) / 2) + lift) + across * x + up * y, across, up, out
+	local spot = across * x + up * y
+	local sunk = live.sunk
+	if not sunk then
+		sunk = if live.cover then 0 else sunkAt(host, out, spot)
+		if sunk > 0 and not def.piece then
+			-- a drawing is a flat card: it goes no deeper than the shallowest point under it, or a corner would be buried
+			local half = def.size[1] * faceW / 2
+			for _, side in { across * half, across * -half, up * half, up * -half } do
+				sunk = math.min(sunk, sunkAt(host, out, spot + side))
+			end
+		end
+		live.sunk = sunk
+	end
+	return out * ((live.cover or math.abs(out:Dot(size)) / 2) - sunk + lift) + spot, across, up, out
 end
 
 -- Damage with real depth: seated once, then it moves by itself (WoundPieces).
@@ -1493,6 +1517,14 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			end
 			curve = function(x: number): number
 				return top(x0) - top(x0 - x)
+			end
+		elseif not cover and not MEND.Round[host.Name] then
+			-- the bare body itself may fall away under a long tear
+			local size = (measure or host).Size
+			local middle = axes[2] * ((def.at[1] + live.dx) * math.abs(axes[2]:Dot(size))) + axes[3] * ((def.at[2] + live.dy) * math.abs(axes[3]:Dot(size)))
+			local deep = sunkAt(host, axes[1], middle)
+			curve = function(x: number, y: number): number
+				return sunkAt(host, axes[1], middle - axes[2] * x + axes[3] * y) - deep
 			end
 		end
 		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),

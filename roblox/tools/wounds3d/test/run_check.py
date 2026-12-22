@@ -16,9 +16,11 @@ fx = fx.replace('RaycastParams.new()', '{}').replace('SigilFX.Sigil', 'any').rep
 fx = fx.replace('\nreturn Fx\n', '\nstrandsLand = function(char, after) landing[char] = os.clock() + after landed[char] = "Mend" end\nreturn Fx\n')
 assert 'strandsLand = ' in fx
 sigil = 'local SigilFX = { ready = function() return true end, landTime = function() return 0.3 end, pooled = function() return 0 end, woundTint = function() return Color3.new(1, 1, 1), true end,\n\tthreadColours = function() return ElysiumTheme.Color.CastGold, ElysiumTheme.Color.Verdigris end }\n'
+# a body with a waist: its surface dips inside the torso's box, deepest in the middle of the part (what RaceBodies.sunk reports)
+waist = 'local WAIST = false\nlocal RaceBodies = { sunk = function(part, face, x, y) return if WAIST and part.Name == "UpperTorso" then 0.15 * (1 - math.min(1, math.abs(y) * 2)) else 0 end }\n'
 dump = sys.argv[2] if '--dump' in sys.argv else None
 limb = 'local LimbData = { Regions = {}, Side = { LeftArm = -1, RightArm = 1, LeftLeg = -1, RightLeg = 1 }, Parts = {' + re.search(r'^L\.Parts = \{(.*?)^\}', read(os.path.join(SHARED, 'LimbData.lua')), flags=re.S | re.M).group(1) + '} }\n'
-code = read(os.path.join(HERE, 'stubs.luau')) + 'local quality = 3\nlocal strandsLand\nlocal DUMP = %s\n' % ('true' if dump else 'false') + theme + limb + 'local CharacterLayers = { move = function() end, get = function() return {} end }\n' + sigil \
+code = read(os.path.join(HERE, 'stubs.luau')) + 'local quality = 3\nlocal strandsLand\nlocal DUMP = %s\n' % ('true' if dump else 'false') + theme + limb + 'local CharacterLayers = { move = function() end, get = function() return {} end }\n' + sigil + waist \
     + ''.join(module(n) for n in ('ObjectPool', 'SpellData', 'WoundPieceData', 'WoundPieces', 'MendBody')) + module('SpellFX', fx) + read(os.path.join(HERE, 'check_pieces.luau'))
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(code)
 out = subprocess.run([os.environ.get('LUAU', 'luau'), f.name], capture_output=True, text=True)
