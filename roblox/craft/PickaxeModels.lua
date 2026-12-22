@@ -214,25 +214,35 @@ local function drawn(m, L, length)
 	end
 end
 
--- The sculpted pickaxe of its metal, turned and sized to the grip space above, or false when its mesh is not in
--- the place. Sculpted, the haft runs along +Y with the points along X, the butt HAFT_BACK behind the hand.
-local HAFT, HAFT_BACK, BUTT = 2.83, 1.7, 0.5 -- butt to head; butt to hand; how far the butt sticks out behind the hand here
-local function sculpted(def, model, length)
+-- How each sculpted tool sits in the grip space above. Sculpted, the haft runs along +Y with the working ends along X;
+-- hold = the height on that haft where the hand closes; side = the X direction that strikes.
+local FITS = {
+	Pickaxe = { side = -1 }, -- its hold follows from the length, see P.build
+	Hammer = { hold = -0.5, side = 1 }, -- the flat face
+	Hatchet = { hold = -0.55, side = -1 }, -- the bit
+}
+
+-- Puts the sculpted tool of an item into `model`, or returns false when its mesh is not in the place.
+function P.sculpted(def, model, scale, hold)
 	local module = game:GetService("ReplicatedStorage"):FindFirstChild("ItemModels")
+	local fit
 	local ok, mesh = pcall(function()
 		local ItemModels = require(module)
 		local name = ItemModels.nameFor(def)
-		return name and string.find(name, "^Pickaxe") and ItemModels.build(def) or nil
+		for kind, f in pairs(FITS) do
+			if name and string.sub(name, 1, #kind) == kind then fit = f end
+		end
+		return fit and ItemModels.build(def) or nil
 	end)
 	if not (ok and mesh) then return false end
-	local scale = (length + BUTT) / HAFT
-	local turn = CFrame.fromMatrix(Vector3.new(0, 0, BUTT - HAFT_BACK * scale), Vector3.yAxis, -Vector3.zAxis)
+	local at = hold or fit.hold or 0
+	local turn = CFrame.fromMatrix(Vector3.new(0, 0, at * scale), Vector3.yAxis * -fit.side, -Vector3.zAxis)
 	for _, d in ipairs(mesh:GetChildren()) do
 		if d:IsA("MeshPart") then
 			d.CFrame = turn * (d.CFrame.Rotation + d.CFrame.Position * scale)
 			d.Size *= scale
 			d.Anchored, d.CastShadow = false, true
-			d.Name = "Eye" -- what the light and the sparkle below hang on
+			d.Name = "Eye" -- what a tier's light and sparkle hang on
 			d.Parent = model
 		end
 	end
@@ -240,6 +250,7 @@ local function sculpted(def, model, length)
 	return true
 end
 
+local HAFT, HAFT_BACK, BUTT = 2.83, 1.7, 0.5 -- pickaxe: butt to head; butt to its origin; how far the butt sticks out behind the hand
 function P.build(itemId)
 	local def = D.get(itemId)
 	local pick = def and D.pickaxeOf(def)
@@ -253,7 +264,8 @@ function P.build(itemId)
 	local length = L.length
 	local hThick = L.handle[1]
 	local head, eye = CFrame.new(0, 0, -length), L.head[1]
-	if not sculpted(def, m, length) then drawn(m, L, length) end
+	local scale = (length + BUTT) / HAFT
+	if not P.sculpted(def, m, scale, BUTT / scale - HAFT_BACK) then drawn(m, L, length) end
 	if L.runes then
 		for i, y in ipairs({ -0.16, 0, 0.16 }) do
 			local r = part(m, Vector3.new(eye.X + 0.02, 0.05, i == 2 and 0.3 or 0.18), head * CFrame.new(0, y, 0), L.glow[1], Enum.Material.Neon, "Rune")
