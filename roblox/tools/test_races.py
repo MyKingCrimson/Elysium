@@ -214,7 +214,7 @@ for _, name in MESHES do assert(used[name], name .. " is in no slot") end
 print(("ok: %d race part shapes, %d meshes"):format(shapes, #MESHES))
 
 -- male and female
-for _, cut in { "Female", "FemaleStout" } do
+for _, cut in { "Female", "FemaleBroad", "FemaleStout" } do
 	for _, part in RB.CFG.TorsoParts do
 		local m = Instance.new("MeshPart")
 		m.Name = "Body_" .. cut .. "_" .. part
@@ -237,7 +237,7 @@ for id, r in RB.Races do
 		for _, part in RB.CFG.TorsoParts do assert(char:FindFirstChild(part).Size.X == 2, id .. " torso size") end
 		return char:FindFirstChild("UpperTorso").MeshId
 	end
-	assert(torso({ body = "Female" }) == (if id == "Dwarf" then "Body_FemaleStout_UpperTorso" else "Body_Female_UpperTorso"), id .. " female")
+	assert(torso({ body = "Female" }) == (({ Dwarf = "Body_FemaleStout_UpperTorso", Werewolf = "Body_FemaleBroad_UpperTorso" })[id] or "Body_Female_UpperTorso"), id .. " female")
 	for _, old in { 1, 2, 3, "Male", "Lean", false } do assert(torso({ body = old }) == "standard", id .. " standard body") end
 	assert(torso({}) == "standard", id .. " no body saved")
 	assert(RB.cleanLook(id, RB.cleanLook(id, { body = "Female" })).body == "Female", id .. " female is kept")
@@ -246,6 +246,12 @@ for id, r in RB.Races do
 	p.Name, p.MeshId, p.Size, p.CFrame, p.Parent = "UpperTorso", "standard", Vector3.new(2, 1.6, 1), CFrame.new(), char
 	RB.decorate(char, id, { body = "Female" })
 	local own = p.MeshId
+	assert(math.abs(RB.sunk(p, "Left", 0, -0.28) - (({ Dwarf = 0.105, Werewolf = 0.14 })[id] or 0.21)) < 0.012, id .. " waist")
+	assert(RB.sunk(p, "Front", 0, 0.095) < 0.012 and RB.sunk(p, "Front", 0, -0.28) > 0.1, id .. " bust and waist")
+	assert(RB.sunk(p, "Right", 0.3, 0.4) == 0 and RB.sunk(p, "Back", -9, 9) < 0.06, id .. " shoulders, out of range")
+	p.MeshId = "standard"
+	assert(RB.sunk(p, "Front", 0, -0.28) == 0, id .. " a plain box")
+	p.MeshId = own
 	RB.setCovered(char, { Torso = true })
 	RB.decorate(char, id, { body = "Female" })
 	assert(p.MeshId == "Body_Female_UpperTorso" and p.Size.X == 2, id .. " under a chest piece")
@@ -270,5 +276,5 @@ names = sorted(p.stem for p in (ROOT / "assets" / "races" / "faces").glob("*.png
 ids = "local MESHES = {" + ", ".join(f'"{n}"' for n in meshes) + "}\nlocal NAMES = {" + ", ".join(f'"{n}"' for n in names) + "}\nmodules.RaceAssetIds = { Faces = {} }\nfor i, n in NAMES do modules.RaceAssetIds.Faces[n] = i end\n"
 with tempfile.TemporaryDirectory() as tmp:
     script = pathlib.Path(tmp) / "test.luau"
-    script.write_text(STUBS + ids + module("RaceLookData") + module("RaceBodies") + TEST)
+    script.write_text(STUBS + ids + module("RaceLookData") + module("RaceTorsoData") + module("RaceBodies") + TEST)
     sys.exit(subprocess.run([sys.argv[1], str(script)]).returncode)

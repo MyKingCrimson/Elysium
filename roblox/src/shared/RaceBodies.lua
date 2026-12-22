@@ -1,8 +1,8 @@
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
--- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
+-- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), RaceTorsoData, ReplicatedStorage.RaceParts
 --   (MeshParts for race parts and the female torso, imported from roblox/assets/races/parts and bodies). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, sunk, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
+local SUNK = require(ReplicatedStorage:WaitForChild("RaceTorsoData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
 
 local RaceBodies = {}
@@ -75,7 +76,7 @@ RaceBodies.CFG = {
 	-- that give the female body its shape (Body_Female_UpperTorso and so on; a short, broad people has a wider waist). Saved by id.
 	BodyTypes = {
 		{ id = "Male", name = "Male" },
-		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_" } },
+		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_", Werewolf = "Body_FemaleBroad_" } },
 	},
 	DefaultBodyType = "Male",
 	TorsoAttr = "ElysiumTorso", -- character attribute: name start of the torso meshes this body wears
@@ -551,6 +552,8 @@ for _, bt in ipairs(CFG.BodyTypes) do
 	for _, own in bt.torsoFor or {} do FITTED[own] = bt.torso end
 end
 
+local torsoMesh: { [string]: string } = {} -- MeshId -> name of the torso mesh, filled as they are met
+
 local function shapeTorso(char: Model)
 	local prefix = char:GetAttribute(CFG.TorsoAttr)
 	if type(prefix) ~= "string" then return end
@@ -563,6 +566,38 @@ local function shapeTorso(char: Model)
 		if not ok then warn("[RaceBodies] " .. name .. " keeps its shape: " .. tostring(why)) end
 		p.Size = size
 	end
+end
+
+-- How far the surface you see lies inside the box of a body part, in studs; 0 for every part that is a plain box.
+-- face: "Front", "Back", "Left" or "Right". x, y: shares of that face from its middle, -0.5 to 0.5; y goes up, x along
+-- the part's X, on the Left and Right along its Z (so the back is positive). Read from the part's own mesh, so it also
+-- works for NPCs, dummies and copies.
+function RaceBodies.sunk(part: BasePart, face: string, x: number, y: number): number
+	if not (part:IsA("MeshPart") and table.find(CFG.TorsoParts, part.Name)) then return 0 end
+	local mesh = part.MeshId
+	local name = torsoMesh[mesh]
+	if not name then
+		for known in SUNK do
+			local t = template(known)
+			if t and t:IsA("MeshPart") and t.MeshId == mesh then
+				name = known
+				torsoMesh[mesh] = known
+				break
+			end
+		end
+		if not name then return 0 end
+	end
+	local side = face == "Left" or face == "Right"
+	local rows = SUNK[name][if side then "Side" else face]
+	local function at(row: { number }): number
+		local c = math.clamp(x + 0.5, 0, 1) * (#row - 1) + 1
+		local i = math.min(math.floor(c), #row - 1)
+		return row[i] + (row[i + 1] - row[i]) * (c - i)
+	end
+	local r = math.clamp(y + 0.5, 0, 1) * (#rows - 1) + 1
+	local i = math.min(math.floor(r), #rows - 1)
+	local low = at(rows[i])
+	return (low + (at(rows[i + 1]) - low) * (r - i)) * (if side then part.Size.X else part.Size.Z)
 end
 
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is

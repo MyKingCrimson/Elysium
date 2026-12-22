@@ -31,7 +31,7 @@ RINGS = {
     2.70: (1.00, .50, .50, .50, 40),
 }
 # How much of the shape a body gets, (width, depth): a short, broad people would look pinched by the full waist
-CUTS = {"Female": (1, 1), "FemaleStout": (.5, .8)}
+CUTS = {"Female": (1, 1), "FemaleBroad": (.67, .85), "FemaleStout": (.5, .8)}  # Dwarf: stout, Werewolf: broad
 ROWS = {"UpperTorso": 14, "LowerTorso": 5}
 ACROSS, DEEP = 10, 4  # faces across the front or back, and along a side
 TEXTURE = (388, 272)
@@ -47,18 +47,43 @@ class Mesh:
     uv: list[list[tuple[float, float]]]  # per face corner, 0..1, v up
 
 
-def ring(z: float, cut: str) -> np.ndarray:
-    """The outline at one height, from the front right corner (-x, -y) round by the left side and the back."""
+def profile(z: float, cut: str) -> tuple[float, ...]:
+    """Half width, front depth in the middle and at the edges, back depth and squareness at one height."""
     half, front, edge, back, square = _AT(z)
     wide, deep = CUTS[cut]
-    half = 1 - (1 - half) * wide
-    front, edge, back = (.5 - (.5 - d) * deep for d in (front, edge, back))
+    return 1 - (1 - half) * wide, *(.5 - (.5 - d) * deep for d in (front, edge, back)), square
+
+
+def swelling(across):
+    """1 in the middle of the front, 0 at its edges; across = share of the half width."""
+    s = np.clip((.92 - np.abs(across)) / .62, 0, 1)
+    return s * s * (3 - 2 * s)
+
+
+def sunk(part: str, cut: str, rows: int, columns: int) -> dict[str, np.ndarray]:
+    """How far the surface lies inside the part's box, in shares of its depth (Front, Back) or width (Side; columns
+    run from front to back). Rows run from the bottom up, columns over the whole face."""
+    low, high = PARTS[part]
+    out = {k: np.zeros((rows, columns)) for k in ("Front", "Back", "Side")}
+    at = np.linspace(-1, 1, columns)
+    for r, z in enumerate(np.linspace(low, high, rows)):
+        half, front, edge, back, square = profile(z, cut)
+        across = np.clip(at / half, -.97, .97)
+        round_off = (1 - np.abs(across) ** square) ** (1 / square)
+        out["Front"][r] = .5 - (edge + (front - edge) * swelling(across)) * round_off
+        out["Back"][r] = .5 - back * round_off
+        deep = np.clip(at * .5 / np.where(at < 0, edge, back), -.97, .97)
+        out["Side"][r] = (1 - half * (1 - np.abs(deep) ** square) ** (1 / square)) / 2
+    return {k: np.where(v < 4e-3, 0, v) for k, v in out.items()}
+
+
+def ring(z: float, cut: str) -> np.ndarray:
+    """The outline at one height, from the front right corner (-x, -y) round by the left side and the back."""
+    half, front, edge, back, square = profile(z, cut)
     a, b = np.linspace(-1, 1, ACROSS + 1)[:-1], np.linspace(-1, 1, DEEP + 1)[:-1]
     box = np.concatenate([np.stack([a, -np.ones_like(a)], 1), np.stack([np.ones_like(b), b], 1), np.stack([-a, np.ones_like(a)], 1), np.stack([-np.ones_like(b), -b], 1)])
     p = box / (np.abs(box) ** square).sum(1, keepdims=True) ** (1 / square)
-    swell = np.clip((.92 - np.abs(p[:, 0])) / .62, 0, 1)
-    swell = swell * swell * (3 - 2 * swell)
-    depth = np.where(p[:, 1] < 0, edge + (front - edge) * swell, back)
+    depth = np.where(p[:, 1] < 0, edge + (front - edge) * swelling(p[:, 0]), back)
     return np.stack([p[:, 0] * half, p[:, 1] * depth, np.full(len(p), z)], 1)
 
 

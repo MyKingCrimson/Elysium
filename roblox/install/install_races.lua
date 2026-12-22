@@ -2,7 +2,7 @@
 -- Run in Studio's command bar in EDIT mode (not Play). Idempotent: run again after re-exporting.
 -- 0. Stops before changing anything while a face picture has no asset id (faces would fall back to
 --    the old part-built eyes), or when the place has the modelled hair and this file does not.
--- 1. Writes ReplicatedStorage.RaceData, RaceBodies, RaceLookData, RaceAssetIds (ids already in the
+-- 1. Writes ReplicatedStorage.RaceData, RaceTorsoData, RaceBodies, RaceLookData, RaceAssetIds (ids already in the
 --    place fill the ones still 0 here).
 -- 2. Writes ServerScriptService.FaceRolls; patches MenuClient (character creation), EquipmentService
 --    (look saving, rolled face) and GameServer (passes the player) in place, marker [ElysiumRaces].
@@ -42,7 +42,7 @@ end
 local folder = RS:FindFirstChild("RaceParts") or Instance.new("Folder")
 folder.Name = "RaceParts"
 folder.Parent = RS
-local MESHES = { Body_FemaleStout_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleStout_UpperTorso = Vector3.new(2, 1.6, 1), Body_Female_LowerTorso = Vector3.new(2, 0.4, 1), Body_Female_UpperTorso = Vector3.new(2, 1.6, 1), RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
+local MESHES = { Body_FemaleBroad_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleBroad_UpperTorso = Vector3.new(2, 1.6, 1), Body_FemaleStout_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleStout_UpperTorso = Vector3.new(2, 1.6, 1), Body_Female_LowerTorso = Vector3.new(2, 0.4, 1), Body_Female_UpperTorso = Vector3.new(2, 1.6, 1), RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
 local leftovers = {}
 for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("MeshPart") and MESHES[d.Name] then
@@ -545,12 +545,51 @@ local RaceData = {
 
 return RaceData
 ]=])
+module("RaceTorsoData", [=[
+--!strict
+-- Elysium: how far the female torso lies inside the box of the standard torso part. Written by
+-- models/races/export_body.py, never edited by hand. Depends on: nothing. Read by RaceBodies.sunk.
+-- [mesh] = { Front, Back, Side }: rows from the bottom up, columns across the face (Side: front to back);
+-- shares of the part's depth, for Side of its width.
+return {
+	Body_Female_UpperTorso = {
+		Front = { { 0.2, 0.143, 0.109, 0.1, 0.1, 0.1, 0.109, 0.143, 0.2 }, { 0.241, 0.199, 0.143, 0.129, 0.129, 0.129, 0.143, 0.199, 0.241 }, { 0.261, 0.239, 0.161, 0.145, 0.145, 0.145, 0.161, 0.239, 0.261 }, { 0.253, 0.215, 0.15, 0.131, 0.131, 0.131, 0.15, 0.215, 0.253 }, { 0.227, 0.169, 0.115, 0.09, 0.09, 0.09, 0.115, 0.169, 0.227 }, { 0.176, 0.128, 0.07, 0.04, 0.04, 0.04, 0.07, 0.128, 0.176 }, { 0.133, 0.1, 0.031, 0, 0, 0, 0.031, 0.1, 0.133 }, { 0.113, 0.093, 0.042, 0.02, 0.02, 0.02, 0.042, 0.093, 0.113 }, { 0.099, 0.088, 0.063, 0.052, 0.052, 0.052, 0.063, 0.088, 0.099 }, { 0.089, 0.083, 0.076, 0.073, 0.073, 0.073, 0.076, 0.083, 0.089 }, { 0.084, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.084 } },
+		Back = { { 0.152, 0.087, 0.061, 0.06, 0.06, 0.06, 0.061, 0.087, 0.152 }, { 0.202, 0.154, 0.1, 0.096, 0.096, 0.096, 0.1, 0.154, 0.202 }, { 0.229, 0.203, 0.125, 0.119, 0.119, 0.119, 0.125, 0.203, 0.229 }, { 0.219, 0.176, 0.117, 0.112, 0.112, 0.112, 0.117, 0.176, 0.219 }, { 0.184, 0.119, 0.091, 0.09, 0.09, 0.09, 0.091, 0.119, 0.184 }, { 0.109, 0.061, 0.056, 0.056, 0.056, 0.056, 0.056, 0.061, 0.109 }, { 0.036, 0.019, 0.019, 0.019, 0.019, 0.019, 0.019, 0.019, 0.036 }, { 0.007, 0, 0, 0, 0, 0, 0, 0, 0.007 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.011, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.011 }, { 0.044, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.044 } },
+		Side = { { 0.156, 0.156, 0.068, 0.065, 0.065, 0.065, 0.066, 0.089, 0.156 }, { 0.198, 0.198, 0.101, 0.091, 0.091, 0.091, 0.095, 0.157, 0.198 }, { 0.218, 0.218, 0.12, 0.105, 0.105, 0.105, 0.112, 0.218, 0.218 }, { 0.206, 0.206, 0.108, 0.095, 0.094, 0.095, 0.1, 0.202, 0.206 }, { 0.166, 0.166, 0.073, 0.066, 0.066, 0.066, 0.068, 0.116, 0.166 }, { 0.089, 0.089, 0.035, 0.034, 0.034, 0.034, 0.034, 0.042, 0.089 }, { 0.025, 0.025, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.025 }, { 0.006, 0, 0, 0, 0, 0, 0, 0, 0.006 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 } },
+	},
+	Body_Female_LowerTorso = {
+		Front = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.016, 0.011, 0.007, 0.006, 0.006, 0.006, 0.007, 0.011, 0.016 }, { 0.051, 0.039, 0.031, 0.028, 0.028, 0.028, 0.031, 0.039, 0.051 }, { 0.116, 0.084, 0.072, 0.066, 0.066, 0.066, 0.072, 0.084, 0.116 }, { 0.2, 0.143, 0.109, 0.1, 0.1, 0.1, 0.109, 0.143, 0.2 } },
+		Back = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.016, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.016 }, { 0.066, 0.032, 0.031, 0.031, 0.031, 0.031, 0.031, 0.032, 0.066 }, { 0.152, 0.087, 0.061, 0.06, 0.06, 0.06, 0.061, 0.087, 0.152 } },
+		Side = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.015, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.015 }, { 0.066, 0.041, 0.031, 0.031, 0.031, 0.031, 0.031, 0.033, 0.066 }, { 0.156, 0.156, 0.068, 0.065, 0.065, 0.065, 0.066, 0.089, 0.156 } },
+	},
+	Body_FemaleBroad_UpperTorso = {
+		Front = { { 0.186, 0.117, 0.092, 0.085, 0.085, 0.085, 0.092, 0.117, 0.186 }, { 0.225, 0.157, 0.119, 0.11, 0.11, 0.11, 0.119, 0.157, 0.225 }, { 0.243, 0.179, 0.134, 0.123, 0.123, 0.123, 0.134, 0.179, 0.243 }, { 0.236, 0.168, 0.124, 0.111, 0.111, 0.111, 0.124, 0.168, 0.236 }, { 0.21, 0.139, 0.094, 0.077, 0.077, 0.077, 0.094, 0.139, 0.21 }, { 0.158, 0.106, 0.057, 0.034, 0.034, 0.034, 0.057, 0.106, 0.158 }, { 0.116, 0.084, 0.026, 0, 0, 0, 0.026, 0.084, 0.116 }, { 0.097, 0.079, 0.035, 0.017, 0.017, 0.017, 0.035, 0.079, 0.097 }, { 0.085, 0.075, 0.054, 0.045, 0.045, 0.045, 0.054, 0.075, 0.085 }, { 0.076, 0.071, 0.065, 0.062, 0.062, 0.062, 0.065, 0.071, 0.076 }, { 0.072, 0.068, 0.068, 0.068, 0.068, 0.068, 0.068, 0.068, 0.072 } },
+		Back = { { 0.145, 0.069, 0.052, 0.051, 0.051, 0.051, 0.052, 0.069, 0.145 }, { 0.192, 0.116, 0.085, 0.082, 0.082, 0.082, 0.085, 0.116, 0.192 }, { 0.216, 0.145, 0.105, 0.101, 0.101, 0.101, 0.105, 0.145, 0.216 }, { 0.207, 0.132, 0.098, 0.096, 0.095, 0.096, 0.098, 0.132, 0.207 }, { 0.174, 0.097, 0.077, 0.076, 0.076, 0.076, 0.077, 0.097, 0.174 }, { 0.102, 0.052, 0.048, 0.048, 0.048, 0.048, 0.048, 0.052, 0.102 }, { 0.033, 0.016, 0.016, 0.016, 0.016, 0.016, 0.016, 0.016, 0.033 }, { 0.007, 0, 0, 0, 0, 0, 0, 0, 0.007 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.01, 0.006, 0.006, 0.006, 0.006, 0.006, 0.006, 0.006, 0.01 }, { 0.038, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.034, 0.038 } },
+		Side = { { 0.139, 0.109, 0.046, 0.044, 0.044, 0.044, 0.045, 0.065, 0.139 }, { 0.176, 0.176, 0.068, 0.061, 0.061, 0.061, 0.064, 0.113, 0.176 }, { 0.194, 0.194, 0.081, 0.07, 0.07, 0.07, 0.076, 0.157, 0.194 }, { 0.183, 0.183, 0.073, 0.063, 0.063, 0.063, 0.068, 0.136, 0.183 }, { 0.149, 0.149, 0.049, 0.044, 0.044, 0.044, 0.046, 0.084, 0.149 }, { 0.08, 0.076, 0.023, 0.023, 0.023, 0.023, 0.023, 0.03, 0.08 }, { 0.023, 0.013, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.023 }, { 0.006, 0, 0, 0, 0, 0, 0, 0, 0.006 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 } },
+	},
+	Body_FemaleBroad_LowerTorso = {
+		Front = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.014, 0.009, 0.006, 0.005, 0.005, 0.005, 0.006, 0.009, 0.014 }, { 0.045, 0.033, 0.027, 0.024, 0.024, 0.024, 0.027, 0.033, 0.045 }, { 0.104, 0.071, 0.061, 0.056, 0.056, 0.056, 0.061, 0.071, 0.104 }, { 0.186, 0.117, 0.092, 0.085, 0.085, 0.085, 0.092, 0.117, 0.186 } },
+		Back = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.015, 0.006, 0.006, 0.006, 0.006, 0.006, 0.006, 0.006, 0.015 }, { 0.061, 0.027, 0.026, 0.026, 0.026, 0.026, 0.026, 0.027, 0.061 }, { 0.145, 0.069, 0.052, 0.051, 0.051, 0.051, 0.052, 0.069, 0.145 } },
+		Side = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.013, 0, 0, 0, 0, 0, 0, 0, 0.013 }, { 0.057, 0.027, 0.021, 0.021, 0.021, 0.021, 0.021, 0.022, 0.057 }, { 0.139, 0.109, 0.046, 0.044, 0.044, 0.044, 0.045, 0.065, 0.139 } },
+	},
+	Body_FemaleStout_UpperTorso = {
+		Front = { { 0.181, 0.108, 0.086, 0.08, 0.08, 0.08, 0.086, 0.108, 0.181 }, { 0.219, 0.142, 0.111, 0.103, 0.103, 0.103, 0.111, 0.142, 0.219 }, { 0.238, 0.161, 0.124, 0.116, 0.116, 0.116, 0.124, 0.161, 0.238 }, { 0.23, 0.152, 0.115, 0.104, 0.104, 0.104, 0.115, 0.152, 0.23 }, { 0.204, 0.128, 0.088, 0.072, 0.072, 0.072, 0.088, 0.128, 0.204 }, { 0.153, 0.098, 0.053, 0.032, 0.032, 0.032, 0.053, 0.098, 0.153 }, { 0.11, 0.079, 0.024, 0, 0, 0, 0.024, 0.079, 0.11 }, { 0.092, 0.074, 0.033, 0.016, 0.016, 0.016, 0.033, 0.074, 0.092 }, { 0.08, 0.07, 0.05, 0.042, 0.042, 0.042, 0.05, 0.07, 0.08 }, { 0.072, 0.066, 0.061, 0.058, 0.058, 0.058, 0.061, 0.066, 0.072 }, { 0.068, 0.064, 0.064, 0.064, 0.064, 0.064, 0.064, 0.064, 0.068 } },
+		Back = { { 0.143, 0.063, 0.049, 0.048, 0.048, 0.048, 0.049, 0.063, 0.143 }, { 0.188, 0.104, 0.079, 0.077, 0.077, 0.077, 0.079, 0.104, 0.188 }, { 0.212, 0.129, 0.098, 0.095, 0.095, 0.095, 0.098, 0.129, 0.212 }, { 0.202, 0.119, 0.092, 0.09, 0.09, 0.09, 0.092, 0.119, 0.202 }, { 0.17, 0.089, 0.073, 0.072, 0.072, 0.072, 0.073, 0.089, 0.17 }, { 0.099, 0.048, 0.045, 0.045, 0.045, 0.045, 0.045, 0.048, 0.099 }, { 0.032, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.032 }, { 0.007, 0, 0, 0, 0, 0, 0, 0, 0.007 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.01, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.01 }, { 0.036, 0.032, 0.032, 0.032, 0.032, 0.032, 0.032, 0.032, 0.036 } },
+		Side = { { 0.131, 0.089, 0.035, 0.033, 0.032, 0.033, 0.034, 0.053, 0.131 }, { 0.165, 0.165, 0.052, 0.046, 0.045, 0.045, 0.049, 0.094, 0.165 }, { 0.181, 0.181, 0.062, 0.053, 0.052, 0.052, 0.058, 0.132, 0.181 }, { 0.172, 0.172, 0.056, 0.047, 0.047, 0.047, 0.052, 0.114, 0.172 }, { 0.14, 0.14, 0.037, 0.033, 0.033, 0.033, 0.035, 0.07, 0.14 }, { 0.075, 0.057, 0.017, 0.017, 0.017, 0.017, 0.017, 0.024, 0.075 }, { 0.021, 0.009, 0, 0, 0, 0, 0, 0, 0.021 }, { 0.005, 0, 0, 0, 0, 0, 0, 0, 0.005 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 } },
+	},
+	Body_FemaleStout_LowerTorso = {
+		Front = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.014, 0.008, 0.006, 0.004, 0.004, 0.004, 0.006, 0.008, 0.014 }, { 0.043, 0.031, 0.025, 0.022, 0.022, 0.022, 0.025, 0.031, 0.043 }, { 0.1, 0.067, 0.057, 0.053, 0.053, 0.053, 0.057, 0.067, 0.1 }, { 0.181, 0.108, 0.086, 0.08, 0.08, 0.08, 0.086, 0.108, 0.181 } },
+		Back = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.015, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.015 }, { 0.06, 0.026, 0.024, 0.024, 0.024, 0.024, 0.024, 0.026, 0.06 }, { 0.143, 0.063, 0.049, 0.048, 0.048, 0.048, 0.049, 0.063, 0.143 } },
+		Side = { { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.004, 0, 0, 0, 0, 0, 0, 0, 0.004 }, { 0.012, 0, 0, 0, 0, 0, 0, 0, 0.012 }, { 0.052, 0.021, 0.016, 0.016, 0.016, 0.016, 0.016, 0.017, 0.052 }, { 0.131, 0.089, 0.035, 0.033, 0.032, 0.033, 0.034, 0.053, 0.131 } },
+	},
+} :: { [string]: { [string]: { { number } } } }
+]=])
 module("RaceBodies", [=[
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
--- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
+-- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), RaceTorsoData, ReplicatedStorage.RaceParts
 --   (MeshParts for race parts and the female torso, imported from roblox/assets/races/parts and bodies). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, sunk, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
@@ -567,6 +606,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
+local SUNK = require(ReplicatedStorage:WaitForChild("RaceTorsoData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
 
 local RaceBodies = {}
@@ -623,7 +663,7 @@ RaceBodies.CFG = {
 	-- that give the female body its shape (Body_Female_UpperTorso and so on; a short, broad people has a wider waist). Saved by id.
 	BodyTypes = {
 		{ id = "Male", name = "Male" },
-		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_" } },
+		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_", Werewolf = "Body_FemaleBroad_" } },
 	},
 	DefaultBodyType = "Male",
 	TorsoAttr = "ElysiumTorso", -- character attribute: name start of the torso meshes this body wears
@@ -1099,6 +1139,8 @@ for _, bt in ipairs(CFG.BodyTypes) do
 	for _, own in bt.torsoFor or {} do FITTED[own] = bt.torso end
 end
 
+local torsoMesh: { [string]: string } = {} -- MeshId -> name of the torso mesh, filled as they are met
+
 local function shapeTorso(char: Model)
 	local prefix = char:GetAttribute(CFG.TorsoAttr)
 	if type(prefix) ~= "string" then return end
@@ -1111,6 +1153,38 @@ local function shapeTorso(char: Model)
 		if not ok then warn("[RaceBodies] " .. name .. " keeps its shape: " .. tostring(why)) end
 		p.Size = size
 	end
+end
+
+-- How far the surface you see lies inside the box of a body part, in studs; 0 for every part that is a plain box.
+-- face: "Front", "Back", "Left" or "Right". x, y: shares of that face from its middle, -0.5 to 0.5; y goes up, x along
+-- the part's X, on the Left and Right along its Z (so the back is positive). Read from the part's own mesh, so it also
+-- works for NPCs, dummies and copies.
+function RaceBodies.sunk(part: BasePart, face: string, x: number, y: number): number
+	if not (part:IsA("MeshPart") and table.find(CFG.TorsoParts, part.Name)) then return 0 end
+	local mesh = part.MeshId
+	local name = torsoMesh[mesh]
+	if not name then
+		for known in SUNK do
+			local t = template(known)
+			if t and t:IsA("MeshPart") and t.MeshId == mesh then
+				name = known
+				torsoMesh[mesh] = known
+				break
+			end
+		end
+		if not name then return 0 end
+	end
+	local side = face == "Left" or face == "Right"
+	local rows = SUNK[name][if side then "Side" else face]
+	local function at(row: { number }): number
+		local c = math.clamp(x + 0.5, 0, 1) * (#row - 1) + 1
+		local i = math.min(math.floor(c), #row - 1)
+		return row[i] + (row[i + 1] - row[i]) * (c - i)
+	end
+	local r = math.clamp(y + 0.5, 0, 1) * (#rows - 1) + 1
+	local i = math.min(math.floor(r), #rows - 1)
+	local low = at(rows[i])
+	return (low + (at(rows[i + 1]) - low) * (r - i)) * (if side then part.Size.X else part.Size.Z)
 end
 
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is

@@ -65,7 +65,7 @@ def female_torso(material, people):
     """The two torso parts of the female body, wearing the drawn clothes."""
     out = []
     for part in body_shape.PARTS:
-        m = body_shape.torso(part, "FemaleStout" if people == "Dwarf" else "Female")
+        m = body_shape.torso(part, {"Dwarf": "FemaleStout", "Werewolf": "FemaleBroad"}.get(people, "Female"))
         me = bpy.data.meshes.new(part)
         me.from_pydata(m.verts.tolist(), [], m.faces)
         lay = me.uv_layers.new()
