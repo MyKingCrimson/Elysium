@@ -228,7 +228,9 @@ local CFG = {
 	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
 	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
-	FlowerSize = 0.3,
+	FlowerSize = 0.3, -- of the plain cubes, used only without the flower meshes
+	FlowerTilt = 24, -- degrees a drawn head nods off the vertical, so it shows its face
+	FlowerRise = 0.1, -- studs a drawn head stands above its blade's tip
 	FlowerColors = {
 		Color3.fromRGB(246, 232, 120), -- buttercup
 		Color3.fromRGB(250, 250, 244), -- daisy
@@ -371,7 +373,7 @@ local function loadSprigs()
 	local source = ReplicatedStorage:FindFirstChild(CFG.Sprigs.Folder)
 	if not source then return end
 	for _, child in ipairs(source:GetChildren()) do
-		if child:IsA("MeshPart") and string.sub(child.Name, 1, 6) ~= "Carpet" then
+		if child:IsA("MeshPart") and string.sub(child.Name, 1, 6) ~= "Carpet" and string.sub(child.Name, 1, 6) ~= "Flower" then
 			local t = child:Clone()
 			t.Name = "Sprig"
 			t.Anchored = true
@@ -399,6 +401,7 @@ local function loadSprigs()
 		-- without a common clump there is nothing to cover the ground with
 		table.clear(sprigTemplates)
 	end
+	Cover.loadHeads(source)
 	Cover.on = Carpet ~= nil and #sprigTemplates > 0 and Carpet.load(source)
 end
 
@@ -451,17 +454,71 @@ flowerTemplate.CastShadow = false
 flowerTemplate.Massless = true
 flowerTemplate.Material = Enum.Material.SmoothPlastic
 flowerTemplate.Locked = true
--- a flower head sits on the blade tip, turned onto a corner like the map's flowers
+-- without the flower meshes a head is a cube on the blade tip, turned onto a corner
 local FLOWER_TIP = CFrame.Angles(math.rad(45), 0, math.rad(45))
 
-local function takeFlower()
+-- Drawn heads (meshes Flower<Kind> in GrassSprigs, made by roblox/tools/grass/make_flower_heads.py): their colours
+-- are in the mesh, so Part.Color only shifts the shade towards the biome's flower colour. Size, Head (the head's
+-- centre above the middle of the part) and Petal come from that tool.
+Cover.HEADS = {
+	Daisy = { Size = Vector3.new(0.842, 1.071, 0.855), Head = 0.444, Petal = Color3.new(0.95, 0.94, 0.89) },
+	Cup = { Size = Vector3.new(0.710, 1.235, 0.746), Head = 0.433, Petal = Color3.new(0.91, 0.79, 0.42) },
+	Pink = { Size = Vector3.new(0.791, 1.232, 0.831), Head = 0.476, Petal = Color3.new(0.88, 0.58, 0.66) },
+	Corn = { Size = Vector3.new(0.747, 1.330, 0.766), Head = 0.455, Petal = Color3.new(0.53, 0.64, 0.87) },
+	Spike = { Size = Vector3.new(0.433, 1.148, 0.427), Head = 0.434, Petal = Color3.new(0.72, 0.56, 0.8) },
+}
+Cover.heads = {} -- [kind] = { template, pool, size, petal, seat }
+Cover.headOf = setmetatable({}, { __mode = "k" }) -- [part] = its entry in Cover.heads
+function Cover.loadHeads(source)
+	for _, head in Cover.heads do
+		for _, p in head.pool do p:Destroy() end
+	end
+	table.clear(Cover.heads)
+	for kind, look in Cover.HEADS do
+		local mesh = source:FindFirstChild("Flower" .. kind)
+		if not (mesh and mesh:IsA("MeshPart")) then
+			table.clear(Cover.heads) -- all of them or none
+			return
+		end
+		local t = mesh:Clone()
+		t.Name = "Flower"
+		t.Anchored, t.Massless, t.Locked = true, true, true
+		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
+		t.Material = Enum.Material.SmoothPlastic
+		Cover.heads[kind] = {
+			template = t, pool = {}, size = look.Size, petal = look.Petal,
+			seat = CFrame.new(0, CFG.FlowerRise, 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head, 0),
+		}
+	end
+end
+-- One colour is always the same flower.
+function Cover.headFor(c)
+	local h, s = c:ToHSV()
+	h *= 360
+	return s < 0.07 and "Daisy" or h < 75 and "Cup" or h < 250 and "Corn" or h < 320 and "Spike" or "Pink"
+end
+
+-- A flower head in colour c. Returns the part, its size and how it sits on the blade's tip.
+local function takeFlower(c)
 	if #parkParts > 0 then flushPark() end
-	return table.remove(flowerPool) or flowerTemplate:Clone()
+	local head = Cover.heads[Cover.headFor(c)]
+	if not head then
+		local p = table.remove(flowerPool) or flowerTemplate:Clone()
+		return p, Vector3.one * CFG.FlowerSize, FLOWER_TIP, c
+	end
+	local p = table.remove(head.pool)
+	if not p then
+		p = head.template:Clone()
+		Cover.headOf[p] = head
+	end
+	local function shift(a, b) return 1 + (math.clamp(a / b, 0.7, 1) - 1) * 0.6 end
+	return p, head.size, head.seat, Color3.new(shift(c.R, head.petal.R), shift(c.G, head.petal.G), shift(c.B, head.petal.B))
 end
 
 local function giveFlower(p)
 	park(p)
-	table.insert(flowerPool, p)
+	local head = Cover.headOf[p]
+	table.insert(head and head.pool or flowerPool, p)
 end
 
 ---------------------------------------------------------------------------
@@ -962,7 +1019,7 @@ local function pose(b, ax, az, whip, parts, cfs, n)
 	if b.fpart then
 		n += 1
 		parts[n] = b.fpart
-		cfs[n] = cf * b.tip
+		cfs[n] = cf * b.tip * b.seat
 	end
 	return n
 end
@@ -1095,7 +1152,6 @@ local function setColor(p, c)
 		colouredAs[p] = c
 	end
 end
-local FLOWER_VEC = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 
 -- Sets a shown blade's height (parts, hinge offsets, flower seat).
 -- A detail band shortens a blade (b.lodH) by sinking it into the ground, not
@@ -1107,7 +1163,7 @@ local function applyHeight(b, h)
 		setSize(b.top, size)
 		b.half = h / 2
 		b.lift = CFrame.new(0, h / 4, 0)
-		b.tip = b.lift * FLOWER_TIP
+		b.tip = b.lift
 	else
 		local full = h / (b.lodH or 1)
 		if b.sprig then
@@ -1117,7 +1173,7 @@ local function applyHeight(b, h)
 		end
 		-- top at h, the rest of the part below the ground
 		b.lift = CFrame.new(0, h - full / 2, 0)
-		b.tip = CFrame.new(0, full / 2, 0) * FLOWER_TIP
+		b.tip = CFrame.new(0, full / 2, 0)
 	end
 	b.ax = nil -- its hinge moved: pose it again even if the lean is the same
 end
@@ -1145,10 +1201,10 @@ local function dressBlade(b, color, curved)
 end
 
 local function dressFlower(b)
-	local f = takeFlower()
-	setSize(f, FLOWER_VEC)
-	setColor(f, b.flower)
-	b.fpart = f
+	local f, size, seat, color = takeFlower(b.flower)
+	setSize(f, size)
+	setColor(f, color)
+	b.fpart, b.seat, b.fsize = f, seat, size
 end
 
 -- Returns a blade's parts to the pools (parked: call flushPark after).
@@ -1747,8 +1803,7 @@ local function housekeeping(now, n)
 		elseif b.fpart then
 			-- opens in the first half second, closes in the last
 			local open = math.min(1, (now - entry.t0) / 0.5, (entry.untilT - now) / 0.5)
-			local size = CFG.FlowerSize * math.max(0.05, open)
-			setSize(b.fpart, Vector3.new(size, size, size))
+			setSize(b.fpart, b.fsize * math.max(0.05, open))
 		end
 	end
 	for i = #clippings, 1, -1 do
@@ -2215,12 +2270,12 @@ function Grass.bloom(position, radius, seconds)
 		-- every third blade, so the flowers spread over the ring instead of filling one side
 		if left <= 0 or b.fpart or not b.part or (b.phase * 977) % 3 > 1 then return end
 		left -= 1
-		local f = takeFlower()
-		setSize(f, Vector3.new(0.02, 0.02, 0.02))
-		setColor(f, Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]))
+		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]))
+		setSize(f, size * 0.05)
+		setColor(f, color)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
 		f.Parent = folder
-		b.fpart, b.bloom = f, true
+		b.fpart, b.bloom, b.seat, b.fsize = f, true, seat, size
 		b.ax = nil -- pose the new flower head on the next step
 		table.insert(bloomList, { b = b, t0 = now, untilT = untilT })
 	end)
