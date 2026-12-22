@@ -101,7 +101,10 @@ def map_box(box: bpy.types.Object, part: str, side: int) -> None:
         for loop in poly.loop_indices:
             co = mesh.vertices[mesh.loops[loop].vertex_index].co
             if face is None:
-                uv.data[loop].uv = (0.01, 0.99)
+                # the ends inside a joint carry on the cloth of the strip they close
+                fx, fy, fw, fh = rects["front"]
+                end = top + (0.04 if n.z > 0 else 0.96) * (bottom - top)
+                uv.data[loop].uv = ((fx + (co.x + 0.5) * fw) / SHEET_W, 1 - (fy + end * fh) / SHEET_H)
                 continue
             fx, fy, fw, fh = rects[face]
             across = {"front": co.x + 0.5, "back": 0.5 - co.x, "right": 0.5 - co.y, "left": co.y + 0.5}[face]
