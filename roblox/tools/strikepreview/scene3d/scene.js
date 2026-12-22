@@ -1,6 +1,7 @@
 // Strike preview in a real 3D scene: blocky fighters, swinging sword, fire built the way Roblox builds it
 // (Beam ribbon for the cut, ParticleEmitter-style flipbook flames, embers, smoke, one PointLight).
 import * as T from './node_modules/three/build/three.module.js';
+import {MarchingCubes} from './mc.js'; // copy of three/examples/jsm/objects/MarchingCubes.js with its 'three' import pointed at ./node_modules/three/build/three.module.js
 const Q=new URLSearchParams(location.search), MODE=Q.get('m')||'fire', GREY=Q.get('grey')=='1';
 let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
@@ -32,7 +33,9 @@ const AX=new T.Vector3(-1,.25,.35).normalize(), BASE=new T.Quaternion().setFromE
 const IDLE=new T.Quaternion().setFromEuler(new T.Euler(-.35,0,.1));
 const T0=.30,TW=.50,TS=.62,TF=.80,TR=1.25; // windup start, strike start, strike end, follow end, recovered
 const A0=1.55,A1=-1.3,A2=-1.6;
-const CP=.8,CN=3,PULLF=.24;function armQ(t){if(BC){const k=Math.min((Q.get("brk")=="1"?2:CN)-1,Math.floor(t/CP));const tl=t-k*CP;if(k>0&&tl<TW){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);return armQ1(CP-.001).slerp(sw(A0),ss(0,TW-.03,tl))}const te=(CN-1)*CP+TS+.505;if(Q.get('brk')!='1'&&t>te){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);const at=armQ1(te-(CN-1)*CP);const up=sw(A0+(A1-A0)*PULLF);const u=ss(te,te+.32,t);const side=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.5*Math.sin(Math.PI*u));return side.multiply(at.slerp(up,u)).slerp(IDLE,ss(te+.85,te+1.25,t))}return armQ1(tl)}return armQ1(t)}
+const CP=.8,CN=3,PULLF=.24,FEND=2*.8+.62+.6;const TILT=[.55,-.6,.1];function armQ(t){if(MODE=='bloodf'){const RX=k=>new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),TILT[k]);const n=(Q.get('brk')=='1'?2:CN);const k=Math.min(n-1,Math.floor(t/CP)),tl=t-k*CP;const sw=(a,k)=>RX(k).multiply(new T.Quaternion().setFromAxisAngle(AX,a)).multiply(BASE);const tq=(tl,k)=>{const u=ss(TF,TR,tl);if(tl<T0)return IDLE.clone();if(tl<TW)return IDLE.clone().slerp(sw(A0,k),ss(T0,TW,tl));if(tl<TS){const x=(tl-TW)/(TS-TW);const e=x<.5?2*x*x:1-2*(1-x)*(1-x);return sw(A0+(A1-A0)*e,k)}if(tl<TF)return sw(A1+(A2-A1)*ss(TS,TF,tl),k);return sw(A2,k).slerp(IDLE,u)};
+ if(k>0&&tl<TW)return tq(CP-.001,k-1).slerp(sw(A0,k),ss(0,TW-.03,tl));const te=FEND;if(Q.get('brk')!='1'&&t>te){const at=tq(te-k*CP,k),up=sw(A0+(A1-A0)*PULLF,2);const u=ss(te,te+.32,t);const side=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.5*Math.sin(Math.PI*u));return side.multiply(at.slerp(up,u)).slerp(IDLE,ss(te+1.35,te+1.75,t))}return tq(tl,k)}
+ if(BC){const k=Math.min((Q.get("brk")=="1"?2:CN)-1,Math.floor(t/CP));const tl=t-k*CP;if(k>0&&tl<TW){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);return armQ1(CP-.001).slerp(sw(A0),ss(0,TW-.03,tl))}const te=(CN-1)*CP+TS+.505;if(Q.get('brk')!='1'&&t>te){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);const at=armQ1(te-(CN-1)*CP);const up=sw(A0+(A1-A0)*PULLF);const u=ss(te,te+.32,t);const side=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.5*Math.sin(Math.PI*u));return side.multiply(at.slerp(up,u)).slerp(IDLE,ss(te+.85,te+1.25,t))}return armQ1(tl)}return armQ1(t)}
 function armQ1(t){const q=new T.Quaternion();
  if(t<T0)return IDLE.clone();
  const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);
@@ -373,7 +376,7 @@ function flowBuild(t){if(!FLOW)return;flowMat.uniforms.t.value=t;groundBuild(t);
 // ---- blood v2: ONE heavy dark cord that belongs to the blade (never to a body). Its head clings along the outer third of the blade,
 // the free part trails the tip; when the sword stops a bend runs from the tip to the end in 0.06 s (an S, then the end cracks round and
 // overshoots), it stretches, stops dead for 0.03 s, thins to threads between its swellings, holds, then tears into long drops in clumps.
-const BC=MODE=='bloodc';const BLOOD=MODE=='blood'||BC;const cord=[];const drops=[];let cordBroken=false,snapT=0,stopT=0,tearT=0;const lastTV=new T.Vector3();let bladeH=null,bladeT=null;
+const BF=MODE=='bloodf';const BC=MODE=='bloodc'||BF;const BLOOD=MODE=='blood'||BC;const cord=[];const drops=[];let cordBroken=false,snapT=0,stopT=0,tearT=0;const lastTV=new T.Vector3();let bladeH=null,bladeT=null;
 const cordMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{t:{value:0},night:{value:NIGHT?1:0},grey:{value:GREY?1:0},rb:{value:0}},
  vertexShader:`attribute vec3 bv;varying vec3 vb;void main(){vb=bv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float t,night,grey,rb;varying vec3 vb;void main(){float x=vb.x,s=vb.y,e=vb.z; // x across -1..1 (+1 = upper edge), s 0 head..1 tail, e alpha
@@ -461,7 +464,7 @@ const BCN=13,lashes=[];let bcEnd=0;const RINGC=V(7.4,7.0,-1.0),RN=V(.35,.2,1).no
 const bladePt=(hand,tip)=>{const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));return hand.clone().lerp(tip,fy)};
 function ringPos(k,s,t){// a slow figure-eight coil, off to one side behind the target: no closed circle (a ring over a head reads as a halo)
  const ang=Math.PI*2*s*.85+k*1.3+t*1.6;const R=1.5+.22*k;return RINGC.clone().addScaledVector(RE1,Math.sin(ang)*R*1.3).addScaledVector(RE2,Math.sin(2*ang+.6*k)*R*(.45+.2*Math.sin(t*1.7+k))).add(V(.25*Math.sin(s*7+t*3),.3*Math.sin(s*Math.PI*3+t*4+k),0))}
-function bcStep(t,hand,tip){bladeH=hand.clone();bladeT=tip.clone();const k=Math.min(CN-1,Math.floor(t/CP));const tl=t-k*CP;
+function bcStep(t,hand,tip){if(BF){bladeH=hand.clone();bladeT=tip.clone();return}bladeH=hand.clone();bladeT=tip.clone();const k=Math.min(CN-1,Math.floor(t/CP));const tl=t-k*CP;
  if(!lashes[k]&&tl>=TW+.02&&!(BRK&&k>1))lashes[k]={k,trail:[],snap:k*CP+TS};const L=lashes[k];
  if(L&&t<=L.snap){const p=bladePt(hand,tip);if(!L.trail.length||L.trail[L.trail.length-1].distanceTo(p)>.25){const q=hand.clone().lerp(tip,.97);if(q.y>1.7||!L.trail.length)L.trail.push(q)}}
  if(L&&t>L.snap&&!L.A){const tr=L.trail.slice(-BCN);while(tr.length<BCN)tr.unshift(tr[0].clone());L.A=tr;L.H0=bladePt(hand,tip);L.poses=[L.A,resample(POSE_B,BCN),resample(POSE_C,BCN),resample(POSE_D,BCN)]}
@@ -483,7 +486,7 @@ function bcLash(L,t,hand,tip){const r=t-L.snap;const N=BCN;const Hb=bladePt(hand
   out.push(p)}
  for(const p of out)p.y=Math.max(p.y,1.05);return out}
 const HOLDT=.12,RIPT=.4,STAG=.06;
-function bcBuild(t){cordMat.uniforms.t.value=t;cordMat.uniforms.rb.value=0;const pos=[],bv=[],id=[];if(!bladeH){return}const hand=bladeH,tip=bladeT;const Hb=bladePt(hand,tip);
+function bcBuild(t){if(BF){bfBuild(t);return}cordMat.uniforms.t.value=t;cordMat.uniforms.rb.value=0;const pos=[],bv=[],id=[];if(!bladeH){return}const hand=bladeH,tip=bladeT;const Hb=bladePt(hand,tip);
  const er=bcEnd?t-bcEnd:-1;foe.position.x=FOE0.x;
  
  for(const L of lashes){if(!L)continue;let nodes=bcLash(L,t,hand,tip);let wmul=1,amul=1;
@@ -515,6 +518,53 @@ function bcBuild(t){cordMat.uniforms.t.value=t;cordMat.uniforms.rb.value=0;const
  const GL=HOLDT+2*STAG+RIPT;if(!BRK&&er>GL&&er<GL+.16){const g=(er-GL)/.16;const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));const fc=fy*(1-g)+.05*g;const gp=[];for(let q=0;q<=6;q++){gp.push(hand.clone().lerp(tip,Math.min(fy,Math.max(.05,fc+(q/6-.5)*.35))))}stripBuild(gp,s2=>.2*Math.sin(Math.PI*s2),pos,bv,id,.95*Math.sin(Math.PI*Math.min(1,g*1.1)))}
  cordGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cordGeo.setAttribute('bv',new T.Float32BufferAttribute(bv,3));cordGeo.setIndex(id);
  dropGeo.setIndex([]);dimMat.uniforms.k.value=0}
+// ---- blood FLUID (user, Dec 22: "like you cut the blood out of them and it splashes behind them and lingers until its drawn back and its still
+// fluid in the air"). Each cut throws a sheet of liquid out behind the victim along the cut line; drag stops it in the air, surface tension opens it into
+// webs, strands and beads that keep flowing; at the combo's end it streams over the victim into the raised sword. Dark wine, no wound on the body, nothing falls.
+const BFN=150,BFH=6.6,BFC=V(6.1,5.4,.4);let bfm=null;const BFB=[];
+const bfMat=new T.ShaderMaterial({uniforms:{night:{value:NIGHT?1:0},cam:{value:cam.position}},vertexShader:`varying vec3 n,p;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+fragmentShader:`varying vec3 n,p;uniform float night;uniform vec3 cam;void main(){vec3 N=normalize(n),E=normalize(cam-p);vec3 R=reflect(-E,N);float f=pow(1.-max(dot(N,E),0.),3.);
+ vec3 L=normalize(vec3(-17,11,7));float d=max(dot(N,L),0.);vec3 deep=vec3(.014,.002,.005),body=vec3(.058,.005,.014);vec3 c=mix(deep,body,.25+.75*d);
+ float sky=smoothstep(-.1,.7,R.y);c+=vec3(.32,.17,.22)*sky*(.02+.36*f);float s=pow(max(dot(R,L),0.),60.);float s2=pow(max(dot(R,normalize(vec3(.3,1.,.5))),0.),24.);c+=vec3(.95,.80,.78)*s*.85+vec3(.5,.34,.4)*s2*.22;
+ c=mix(c,c*vec3(.34,.36,.5)+vec3(.030,.005,.013)*(f+.15),night);gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+}`});
+const ns=(x,y=0,z=0)=>Math.sin(x*1.7+y*2.3+z)*.5+Math.sin(x*3.1-y*1.9+z*1.7+1.3)*.3+Math.sin(x*5.3+y*4.1-z*1.1+2.7)*.2;
+function bfInit(){for(let k=0;k<3;k++){const th=TILT[k]*1.15;const c=V(0,-Math.cos(th),-Math.sin(th));const NU=92,NW=56;
+  for(let i=0;i<NU;i++)for(let j=0;j<NW;j++){const u=Math.min(1,Math.max(0,(i+.5*(j%2)+(R()-.5)*.8)/(NU-1))),w=Math.min(1,Math.max(0,(j+(R()-.5)*.9)/(NW-1)));const fing=Math.pow(.5+.5*Math.sin(u*37+k*2.1+1.5*Math.sin(u*8+k*2)),1.4)*(.68+.32*Math.sin(u*19+k*3+1));const env=Math.pow(Math.sin(Math.PI*Math.min(1,.08+u*.88)),.6);
+   const len=(1.6+3.0*Math.max(0,fing))*env*(k==2?1.15:1);BFB.push({k,u,w,p0:V(FOE0.x+.55,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.42+.25*k*.5,0).addScaledVector(c,(u-.5)*3.6).addScaledVector(V(0,-c.z,c.y),.5*Math.sin(u*11+k*2)).normalize(),c,len,fing,tip:w*fing,bead:0})}
+  for(let b=0;b<14;b++){const u=.1+.8*R(),l=3.6+R()*1.5;BFB.push({k,u,w:1,p0:V(FOE0.x+.55,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.5+.3*R(),0).addScaledVector(c,(u-.5)*2.1).normalize(),c,len:l,fing:1,tip:1,bead:.07+R()*.13})}}}
+function bfPos(o,t){const r=t-(o.k*CP+TW+.062)-.035*o.u;if(r<=0)return null;const s=1-Math.exp(-7.5*r);const lin=1+.10*Math.min(1.6,r);
+ const p=o.p0.clone().addScaledVector(o.dir,(.75*Math.min(1,s*1.25)+o.w*o.len*s)*lin);p.y+=.9*o.w*o.w*s+.8*s;p.x+=.25*s+1.0*ss(.05,.35,r);
+ // surface flow: slow, shared by neighbours, so it stays one liquid
+ const g=ss(.05,.5,r);const q=p.clone();p.x+=g*(.34*ns(q.y*.55,q.z*.5,t*2.0+o.k));p.y+=g*(.38*ns(q.z*.6,q.x*.5,t*1.7+o.k*2));p.z+=g*(.42*ns(q.x*.55,q.y*.5,t*1.9+4+o.k));
+ // slow roll of the whole body of liquid
+ const ct=V(FOE0.x+2.7,5.1,FOE0.z),a=.32*g*Math.sin(t*1.1+o.k*1.9);const dy=p.y-ct.y,dz=p.z-ct.z;p.y=ct.y+dy*Math.cos(a)-dz*Math.sin(a);p.z=ct.z+dy*Math.sin(a)+dz*Math.cos(a);
+ // a new cut knocks the older liquid: a ripple outwards
+ for(let k=o.k+1;k<3;k++){const h=t-(k*CP+TW+.07);if(h>0&&!(BRK&&k>1)){const e=Math.exp(-4.5*h)*Math.sin(h*13)*.5;p.addScaledVector(p.clone().sub(ct).normalize(),e)}}
+ p.x=Math.max(p.x,FOE0.x+.5+.75*ss(.05,.4,r));p.y=Math.max(p.y,1.1);
+ // thickness: a full sheet at first, then surface tension gathers it into webs, strands and beads
+ let R0;if(o.bead)R0=o.bead*ss(.03,.12,r)+.05;else{const fg=Math.max(0,o.fing);const sheet=.13+.05*fg*o.w;
+  // strands run along the throw, a few cross-webs tie them together; both creep, so holes open and close
+  const str=ns(o.u*17+o.k*3+.5*Math.sin(o.w*4+t*.8),o.w*.9,t*.55),crs=ns(o.w*7-t*.7+o.k,o.u*2.2,t*.4);
+  const th=Math.max(ss(.12,.62,str+.35*fg),.8*ss(.30,.72,crs));const g2=ss(.08,.5,r+.12*o.w);const bulb=.04*Math.pow(o.w,4)*fg+.05*Math.max(0,ns(o.w*6-t*1.1,o.u*6));
+  R0=sheet*(1-g2)+(th>.06?(.06+.13*th+bulb*th)*g2:0);R0*=1-.45*Math.pow(o.w,1.5)*(1-.5*fg*Math.max(0,ns(o.w*8-t*.9,o.u*9)));if(o.w<.1)R0*=1-g2*.7*(1-o.w*10)}
+ return{p,R:R0*ss(0,.035,r),r}}
+function bfBuild(t){if(!bfm){bfInit();bfm=new MarchingCubes(BFN,bfMat,false,false,260000);bfm.isolation=.42;bfm.scale.setScalar(BFH);bfm.position.copy(BFC);bfm.castShadow=true;bfm.frustumCulled=false;sc.add(bfm);cordGeo.setIndex([]);dropGeo.setIndex([]);dimMat.uniforms.k.value=0}
+ bfm.reset();foe.position.x=FOE0.x;if(!bladeH)return;const F=bfm.field,N=BFN,h=2*BFH/N;const put=(p,R)=>{R*=1.42;const x=(p.x-BFC.x+BFH)/h,y=(p.y-BFC.y+BFH)/h,z=(p.z-BFC.z+BFH)/h,q=R/h;const a=v=>Math.max(1,Math.ceil(v-q)),b=v=>Math.min(N-2,Math.floor(v+q));for(let k=a(z);k<=b(z);k++)for(let j=a(y);j<=b(y);j++){const d2=(k-z)*(k-z)+(j-y)*(j-y);if(d2>q*q)continue;for(let i=a(x);i<=b(x);i++){const f=1-(d2+(i-x)*(i-x))/(q*q);if(f>0)F[i+N*(j+N*k)]+=f*f}}};
+ const er=BRK?t-(CP+TS+1.5):t-FEND;const bp=bladeH.clone().lerp(bladeT,.74);let live=0,inn=0;
+ for(const o of BFB){if(BRK&&o.k>1)continue;const b=bfPos(o,t);if(!b||b.R<.045)continue;let p=b.p,R=b.R;
+  if(er>0&&BRK){R*=1-ss(0,.35,er);p.y-=.5*er*er*4;if(R<.06)continue}
+  else if(er>0){const ct=V(FOE0.x+2.7,5.4,FOE0.z);const tt=ss(0,.18,er);p.lerp(ct,.14*tt);
+   // what lies nearest the way over the victim's head goes first and pulls the rest after it
+   const f0=bfPos(o,FEND).p;const ord=Math.min(1,Math.max(0,((f0.x-FOE0.x-1)/4.6)*.55+(8-f0.y)/7*.45));const u0=(er-.16-.42*ord)/.5;if(u0>=1){inn++;continue}live++;
+   if(u0>0){const u=Math.pow(u0,1.7);const m=V(FOE0.x+.4,8.0+.5*ns(o.u*5,o.w*3),FOE0.z+(p.z-FOE0.z)*.28);const a=p.clone().lerp(m,u),c=m.clone().lerp(bp,u);p=a.lerp(c,u);const tw=.16*Math.sin(Math.PI*u);const an=er*16+o.u*6.28;p.y+=tw*Math.cos(an);p.z+=tw*Math.sin(an);R=R*(1-ss(0,.5,u)*.35)*(1-.55*ss(.75,1,u))}}
+  put(p,Math.min(R,.4))}
+ // the blade drinks it: a wet film that runs down the steel toward the guard and is gone
+ if(er>.45&&!BRK){const fl=ss(.45,.75,er)*(1-ss(1.05,1.35,er));if(fl>.02)for(let i=0;i<=26;i++){const s=.2+.78*i/26;const on=1-ss(1.0,1.35,er+.35*(s-.2));const R=.17*fl*on*(1+.3*Math.sin(s*30-er*22));if(R>.05)put(bladeH.clone().lerp(bladeT,s),R)}
+  const j=ss(.62,.8,er)*(1-ss(.85,1.2,er));foe.position.x=FOE0.x-.45*j}
+ for(const S of[1,N,N*N]){let a=0;const M=F.length-S;if(S==1){for(let i=1;i<M;i++){const c=F[i];if(a||c||F[i+1])F[i]=(a+2*c+F[i+1])*.25;a=c}}else{for(let o=0;o<S;o++){a=0;for(let i=o+S;i<M;i+=S){const c=F[i];if(a||c||F[i+S])F[i]=(a+2*c+F[i+S])*.25;a=c}}}}
+ bfm.update()}
 // ---- simulation
 const hist=[];let acc=0,accE=0,simT=0;const DT=1/240;const vtmp=new T.Vector3();
 function emit(kind,p,v,life,size,stretch){const s=sets[kind];if(s.list.length>=PMAX)return;s.list.push({p:p.clone(),v:v.clone(),age:0,life,size,stretch,sd:R()})}
@@ -563,7 +613,7 @@ function build(t){
  glow.intensity=Math.min(1,energy/40)*(14+4*Math.sin(t*61)+3*Math.sin(t*37))*(MODE=='fire'?1:0);
  for(const m of[cutMat,flameMat,flameHot,emberMat,smokeMat,bodyMat])m.uniforms.t.value=t;
 }
-if(Q.get('view')=='behind'){if(BC){cam.position.set(-11,7.2,4.6);cam.lookAt(4,4.2,0)}else{cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);if(BC){cam.position.set(-3.2,7.4,18.5);cam.lookAt(2.7,4.9,0)}}
-window.END=BC?3.9:1.6;
+if(Q.get('view')=='behind'){if(BC){cam.position.set(-11,7.2,4.6);cam.lookAt(4,4.2,0)}else{cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);if(BC){cam.position.set(BF?-2.2:-3.2,7.4,18.5);cam.lookAt(BF?4:2.7,4.9,0)}}
+window.END=BF?(BRK?3.6:4.6):BC?3.9:1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);bloodBuild(t);r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm,nodes:STRIPS.map(S=>S.nodes.length)});
