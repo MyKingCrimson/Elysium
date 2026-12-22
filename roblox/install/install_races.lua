@@ -1095,6 +1095,7 @@ end
 
 -- Is this race part under a helmet or under armour?
 local function isCovered(char: Model, p: Instance): boolean
+	if p:GetAttribute("UnderFaceItem") == true then return true end -- a face item is worn over it
 	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then
 		local open = CFG.ShowUnderOpenCap[p:GetAttribute("RaceSlot")] and char:GetAttribute(CFG.CoveredAttr .. "OpenCap") == true
 		if not open then return true end

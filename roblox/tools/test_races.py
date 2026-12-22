@@ -263,6 +263,7 @@ for id, r in RB.Races do
 		assert(male[k] == female[k] and male[k] ~= nil, id .. " " .. k)
 	end
 end
+local circlets = 0
 -- ears: in sight bare-headed and under an open cap, hidden under a closed helmet; horns hide under both
 for id, r in RB.Races do
 	local char = body()
@@ -280,7 +281,24 @@ for id, r in RB.Races do
 	end
 	RB.decorate(char, id, {})
 	check(false, false, "bare") check(true, false, "closed helmet") check(true, true, "open cap") check(false, false, "bare again")
+	local model = char:FindFirstChild(RB.CFG.PartsModel)
+	for _, p in model and model:GetChildren() or {} do
+		if p:GetAttribute("RaceSlot") == "Circlet" then
+			circlets += 1
+			p:SetAttribute("UnderFaceItem", true)
+			for _, helmet in { false, true } do
+				char:SetAttribute(RB.CFG.HeadCoveredAttr, helmet)
+				RB.setCovered(char, { OpenCap = helmet })
+				assert(p.Transparency == 1, id .. " circlet under a face item")
+			end
+			p:SetAttribute("UnderFaceItem", nil)
+			char:SetAttribute(RB.CFG.HeadCoveredAttr, false)
+			RB.setCovered(char, {})
+			assert(p.Transparency == 0, id .. " circlet after the face item")
+		end
+	end
 end
+assert(circlets > 0, "no circlet tested")
 print("ok: ears under open caps and closed helmets")
 print("ok: male and female on every people, old saves keep the standard body")
 """

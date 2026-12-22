@@ -1,10 +1,17 @@
--- Elysium: ears stay in sight under open caps. Run once in Edit mode in Elysium Remake.rbxl.
+-- Elysium: ears stay in sight under open caps, race parts stay hidden under face items. Run once in Edit mode in Elysium Remake.rbxl.
 -- Changes ReplicatedStorage.RaceBodies only (races of Dec 22 must be in the place): no uploads, no imports, no other
 -- script. Works before or after the hair and creator installs. A second run changes nothing. Nothing looks different
--- until ArmorVisuals passes OpenCap to RaceBodies.setCovered. It prints what it did.
+-- until ArmorVisuals passes OpenCap to setCovered or a face item sets UnderFaceItem. It prints what it did.
 local m = game:GetService("ReplicatedStorage"):FindFirstChild("RaceBodies")
 if not m then error("[ElysiumRaces] stopped, nothing changed: RaceBodies is not in this place", 0) end
 local EDITS = {
+	{ [==[
+local function isCovered(char: Model, p: Instance): boolean
+]==],
+[==[
+local function isCovered(char: Model, p: Instance): boolean
+	if p:GetAttribute("UnderFaceItem") == true then return true end -- a face item is worn over it
+]==] },
 	{ [==[
 	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso" },
 ]==],
@@ -37,14 +44,14 @@ local EDITS = {
 ]==] },
 }
 local src = string.gsub(m.Source, "\r", "")
-if string.find(src, "ShowUnderOpenCap", 1, true) then
-	print("[ElysiumRaces] open caps: already in, nothing changed")
-	return
-end
+local changed = 0
 for i, e in ipairs(EDITS) do
-	local a, b = string.find(src, e[1], 1, true)
-	if not (a and b) then error(("[ElysiumRaces] stopped, nothing changed: place %d in RaceBodies looks different"):format(i), 0) end
-	src = string.sub(src, 1, a - 1) .. e[2] .. string.sub(src, b + 1)
+	if not string.find(src, e[2], 1, true) then
+		local a, b = string.find(src, e[1], 1, true)
+		if not (a and b) then error(("[ElysiumRaces] stopped, nothing changed: place %d in RaceBodies looks different"):format(i), 0) end
+		src = string.sub(src, 1, a - 1) .. e[2] .. string.sub(src, b + 1)
+		changed += 1
+	end
 end
-m.Source = src
-print("[ElysiumRaces] open caps: RaceBodies patched")
+if changed > 0 then m.Source = src end
+print(("[ElysiumRaces] open caps and face items: %d of %d places changed in RaceBodies"):format(changed, #EDITS))
