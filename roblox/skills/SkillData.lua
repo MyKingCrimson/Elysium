@@ -173,6 +173,7 @@ end
 -- forged armour type -> the skill that gates it: Strength cut, Dexterity cut, Arcane cut
 local ARMOUR_TYPES = {
 	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 	ArcaneCrown = "Magic", ArcaneRobe = "Magic", ArcaneCuffs = "Magic", ArcaneLeggings = "Magic", ArcaneShoes = "Magic",
 }

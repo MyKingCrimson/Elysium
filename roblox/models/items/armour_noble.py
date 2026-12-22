@@ -465,6 +465,7 @@ def platinum_boot():
 
 
 # =====================================================================================
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 BUILDERS = {
     "Silver": dict(Helm=silver_helm, Torso=silver_torso, Pauldron=silver_pauldron, PauldronL=lambda: silver_pauldron(True), Bracer=silver_bracer, Glove=silver_glove, Cuisse=silver_cuisse, Greave=silver_greave, Boot=silver_boot),
     "Gold": dict(Helm=gold_helm, Torso=gold_torso, Pauldron=gold_pauldron, Bracer=gold_bracer, Glove=gold_glove, Cuisse=gold_cuisse, Greave=gold_greave, Boot=gold_boot),

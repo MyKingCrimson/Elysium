@@ -161,6 +161,20 @@ def mantle(tone, rim, foot=0.34, point=0.22, count=15, relief=None, layers=None,
                 low=lambda th: -point * np.clip(1 - near(th, 0) / 40, 0, 1), bulge=lambda th, z: -0.05 * A.window(th, 180, 42, 18), relief=relief or made["relief"], layers=layers or made["layers"])
 
 
+def cape_seat(tint):
+    """The rolled band a cape is gathered into, across the back between the shoulders."""
+    tone = shade(H.cloth(tint), 0.62)
+    return [roll("CapeSeat", [(-0.80, 0.40, 0.78), (-0.60, 0.575, 0.66), (0, 0.605, 0.62), (0.60, 0.575, 0.66), (0.80, 0.40, 0.78)], 0.078, tone, us=11, sides=8, relief=lambda c: 0.014 * np.abs(np.sin(c.y * 22)))]
+
+
+def seated(builders, drapes, but=()):
+    """Gives every set that wears a folded cape the band that holds it."""
+    for name, cloths in drapes.items():
+        tint = dict(cloths).get("FoldedCape")
+        if tint and name not in but:
+            builders[name]["Torso"] = lambda torso=builders[name]["Torso"], tint=tint: torso() + cape_seat(tint)
+
+
 def fringe(name, tone, rows, span=FULL, n=5, us=33, deep=0.10, at=(0, 0)):
     """A hanging fringe of threads."""
     a0, a1 = span
@@ -215,7 +229,7 @@ def vambrace(tone, relief=None, layers=None, span=FULL, rows=((-0.46, 0.60, 0.60
 def gauntlet(m, glove=None, relief=None):
     """A leather glove with a flared cuff and a plate on the back of the hand."""
     return [S.glove(glove or m.leather), limb("Cuff", [(0.02, 0.60, 0.60), (0.16, 0.625, 0.625), (0.28, 0.67, 0.67)], FULL, 5, us=BOX, vs=3, tone=m.deep, rims="tb", back=True, thick=0.04, relief=relief or (lambda c: border(c, 0.032, 0.018, 0.012, "t")[0])),
-            plate(m, "Back", [(-0.17, 0.59, 0.59), (0.0, 0.60, 0.60), (0.14, 0.60, 0.60)], 90, 34, belly=0.02, thick=0.04, us=5)]
+            plate(m, "Back", [(-0.17, 0.59, 0.59), (0.0, 0.60, 0.60), (0.14, 0.60, 0.60)], 90, 34, tone=m.deep, belly=0.02, thick=0.04, us=5)]
 
 
 def soft_glove(tone, cuff=None):

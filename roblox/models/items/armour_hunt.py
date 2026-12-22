@@ -20,6 +20,7 @@ from armour_smith import BOX, ELBOW, FULL, KNEE, heading, near
 from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, roll, shard, smooth
 
 WORKSHOP = A.WORKSHOP
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 
 
 def dyed(base, like):

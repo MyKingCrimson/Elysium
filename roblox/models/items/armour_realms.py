@@ -27,6 +27,7 @@ from armour_smith import FULL, GEM, GEM_DIM, border, heading, near
 from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, shard, smooth, whorl
 
 WORKSHOP = A.WORKSHOP
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 GOLDEN = metal("#C09A4A", N.GO)
 
 
@@ -274,10 +275,10 @@ STORMWALL = look(SW_STONE, SW_COPPER, SW_RED, cloth("#2F4844"), leather("#3A3430
 
 def stormwall_helm():
     """A guard's helm roofed in green copper; a short rod stands on it, as on every roof."""
-    parts = [limb("Skull", [(0.06, 0.70, 0.72), (0.34, 0.71, 0.73), (0.44, 0.68, 0.70)], FULL, 2.6, us=15, vs=3, tone=SW_STONE, rims="b", thick=0.045, relief=granite),
-             limb("Roof", [(0.24, 0.84, 0.87), (0.36, 0.72, 0.75), (0.60, 0.46, 0.48), (0.86, 0.17, 0.18), (0.90, 0.004, 0.004)], FULL, 2.2, us=17, vs=5, tone=SW_COPPER, rims="b", back=True, thick=0.05, relief=tiled, layers=lambda c, h: [(smooth(0.040, 0.030, c.eb), SW_RED)]),
+    parts = [limb("Skull", [(0.06, 0.70, 0.72), (0.20, 0.71, 0.73), (0.32, 0.70, 0.72)], FULL, 2.6, us=15, vs=3, tone=SW_STONE, rims="b", thick=0.045, relief=granite),
+             limb("Roof", [(0.22, 0.90, 0.93), (0.40, 0.82, 0.845), (0.62, 0.68, 0.70), (0.88, 0.30, 0.31), (0.97, 0.12, 0.12), (0.98, 0.004, 0.004)], FULL, 2.2, us=17, vs=5, tone=SW_COPPER, rims="b", back=True, thick=0.05, relief=tiled, layers=lambda c, h: [(smooth(0.040, 0.030, c.eb), SW_RED)]),
              limb("Nape", [(-0.60, 0.84, 0.88), (-0.30, 0.74, 0.77), (0.10, 0.70, 0.72)], (60, 300), 2.6, us=13, vs=4, tone=SW_STONE, rims="blr", back=True, thick=0.045, relief=lambda c: granite(c) + 0.03 * ((c.y / 0.17) % 1))]
-    parts += [roll("Rod", [(0, 0, 0.84), (0, 0, 1.16)], 0.026, SW_RED, us=2, sides=6), disc("RodBall", (0, 0, 1.17), (0, 0, 1), 0.055, [(1, -0.05), (0.9, 0.0), (0, 0.05)], SW_RED, 8, up=(0, 1, 0)), limb("RodCup", [(0.88, 0.10, 0.10), (0.94, 0.06, 0.06), (0.98, 0.004, 0.004)], FULL, 2, us=9, vs=3, tone=SW_RED, rims="")]
+    parts += [roll("Rod", [(0, 0, 0.92), (0, 0, 1.20)], 0.026, SW_RED, us=2, sides=6), disc("RodBall", (0, 0, 1.21), (0, 0, 1), 0.055, [(1, -0.05), (0.9, 0.0), (0, 0.05)], SW_RED, 8, up=(0, 1, 0)), limb("RodCup", [(0.95, 0.14, 0.14), (1.01, 0.07, 0.07), (1.05, 0.004, 0.004)], FULL, 2, us=9, vs=3, tone=SW_RED, rims="")]
     bolt = lambda a, z: smooth(0.016, 0.006, np.min([Q.stroke(a, z, 0.30, -0.13, 0.20, -0.27), Q.stroke(a, z, 0.20, -0.27, 0.36, -0.30), Q.stroke(a, z, 0.36, -0.30, 0.26, -0.48)], axis=0))
     return parts + G.face(SW_STONE, ((0.06, -0.040, 0.018), (0.28, -0.045, 0.026), (0.50, -0.030, 0.016)), None, bolt, SW_RED, rim=SW_RED) + stone(STORMWALL, (0, -0.86, 0.32), (0, -1, 0.4), 0.065)
 
@@ -396,7 +397,6 @@ def fell_torso():
             pts = [(s * x, -float(np.interp(x, [0, 0.3, 0.62], [0.735, 0.712, 0.668])) + (0.03 if z > 0.55 else 0) + 0.10 * max(z - 0.45, 0) + 0.10 * max(-z - 0.05, 0), z - 0.26 * x) for x in (0.13, 0.32, 0.56)]
             parts.append(ribbon(f"Fire{s}{k}", pts[::s], 0.050, GEM_DIM, across=(0, 0, 1), us=3, vs=2, rims=""))
     parts += [disc("Heart", (0, -0.78, 0.36), (0, -1, 0), 0.19, [(1, -0.04), (0.96, 0.05), (0.72, 0.055), (0.62, 0.0), (0, 0.0)], FE_BLACK, 8)] + stone(FELL, (0, -0.79, 0.36), (0, -1, 0), 0.105, 1.2)
-    parts += [horn(f"Spine{i}", [(0, 0.66, z), (0, 0.80, z + 0.04), (0, 0.90, z + 0.14)], 0.060, FE_EDGE, 5, 6) for i, z in enumerate((0.44, 0.20, -0.04, -0.28))]
     parts += [plate(FELL, f"Fauld{t}", [(-1.18, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 20, n=5, belly=0.04, layers=trim(FE_EDGE)) for t in (-90, -44, 44, 90)]
     return parts + G.belt(FELL.leather, FE_BONE, segs=6)
 
@@ -580,7 +580,7 @@ def aesir_helm():
     guard = limb("Spectacles", [(-0.30, 0.71, 0.77), (-0.05, 0.725, 0.79), (0.14, 0.72, 0.765)], (-52, 52), 2.5, us=[-52, -40, -26, -12, 0, 12, 26, 40, 52], vs=5, tone=AE_BRONZE, rims="btlr", thick=0.045, low=lambda th: 0.10 * np.clip(1 - near(th, 0) / 12, 0, 1) - 0.20 * np.clip(1 - near(th, 0) / 7, 0, 1), relief=goggle, layers=lambda c, h: [(c.hole, A.BLACK)])
     eyes = [ribbon(f"Eye{s}", [(s * x, y, -0.045 + 0.02 * k) for k, (x, y) in enumerate(((0.17, -0.795), (0.27, -0.76), (0.37, -0.705)))][::s], 0.060, GEM_DIM, us=3, vs=2, rims="") for s in (-1, 1)]
     parts += A.visor(guard, *eyes)
-    parts += [limb("Mail", [(-0.60, 0.80, 0.84), (-0.28, 0.735, 0.77), (0.14, 0.70, 0.72)], (48, 312), 2.6, us=15, vs=4, tone=AE_STEEL, rims="blr", back=True, thick=0.035, relief=lambda c: 0.024 * shingle(c, 0.085, 0.045))]
+    parts += [limb("Mail", [(-0.50, 0.78, 0.82), (-0.28, 0.735, 0.77), (0.14, 0.70, 0.72)], (48, 312), 2.6, us=15, vs=4, tone=AE_STEEL, rims="blr", back=True, thick=0.035, relief=lambda c: 0.024 * shingle(c, 0.085, 0.045))]
     return parts + [q for s in (-1, 1) for q in feather_wing("Wing", s, (s * 0.74, -0.28, 0.26))] + stone(AESIR, (0, -0.80, 0.195), (0, -1, 0), 0.065)
 
 
@@ -705,5 +705,6 @@ DRAPES = {
     "Gladiator": [("ArmingSkirt", "#A83A2E"), ("FoldedCape", "#A8382C")],
 }
 HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name not in ("Viatic", "Leviathan")}
+G.seated(BUILDERS, DRAPES, ("Aesir",))  # its fur already covers the cape's top
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

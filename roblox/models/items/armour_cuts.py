@@ -25,6 +25,7 @@ from armour_smith import BOX, ELBOW, FULL, GEM, GEM_DIM, HIPS, KNEE, border, hea
 from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, smooth
 
 WORKSHOP = A.WORKSHOP
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 S.OUTLINE.update({
     "round": ([0, 0.12, 0.32, 0.55, 0.80, 1], [0.34, 0.74, 0.97, 1.0, 0.84, 0.40]),
     "block": ([0, 0.14, 0.86, 1], [0.80, 1.0, 1.0, 0.80]),

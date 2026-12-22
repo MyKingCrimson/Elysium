@@ -26,6 +26,7 @@ from armour_smith import FULL, GEM, GEM_DIM, border, heading, near
 from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, shard, smooth, whorl
 
 WORKSHOP = A.WORKSHOP
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 metal = lambda h, like=A.ST, **kw: replace(dyed(h, like), **kw)
 rad = math.radians
 
@@ -52,7 +53,7 @@ def uruk_helm():
                   relief=lambda c: 0.045 * np.clip(1 - np.hypot(((c.x / 0.15 + 0.5 * np.floor(c.y / 0.13)) % 1 - 0.5) * 2, ((c.y / 0.13) % 1 - 0.5) * 2) ** 2, 0, 1), layers=lambda c, h: [(0.7 * smooth(0.030, 0.045, h), UR_GOLD)])]
     for i, (z, r) in enumerate(((0.30, 0.72), (0.52, 0.71), (0.73, 0.65))):
         for s in (-1, 1):
-            parts.append(horn(f"Horn{i}{s}", [round_head(s * 150, r + 0.02, z - 0.05), round_head(s * 100, r + 0.055, z - 0.05), round_head(s * 52, r + 0.06, z - 0.02), round_head(s * 20, r + 0.05, z + 0.05), round_head(s * 8, r + 0.02, z + 0.17)], 0.062, UR_GOLD, 9))
+            parts.append(horn(f"Horn{i}{s}", [round_head(s * 181, r + 0.03, z - 0.05), round_head(s * 140, r + 0.04, z - 0.05), round_head(s * 100, r + 0.055, z - 0.05), round_head(s * 52, r + 0.06, z - 0.02), round_head(s * 20, r + 0.05, z + 0.05), round_head(s * 8, r + 0.02, z + 0.17)], 0.062, UR_GOLD, 11))
     parts += [G.ring("Band", UR_LAPIS, 0.175, 0.07), rosette("Star", (0, -0.80, 0.20), (0, -1, 0.05), 0.15, 8)] + [rosette(f"Small{t}", round_head(t, 0.755, 0.18), (math.sin(rad(t)), -math.cos(rad(t)), 0), 0.085, 8) for t in (-44, 44, -88, 88)]
     wave = lambda a, z: smooth(0.014, 0.006, np.abs(((z + 0.60 - 0.035 * np.cos(a * 34)) % 0.085) - 0.042)) * (z < -0.33 - 0.10 * smooth(0.16, 0.0, a) + 0.42 * smooth(0.36, 0.58, a)) * (np.abs(z + 0.455) > 0.05 - a * 0.4)
     return parts + G.face(UR_GOLD, ink=lambda a, z: wave(a, z) + smooth(0.012, 0.005, np.maximum(np.abs(z + 0.43), a - 0.09)), rim=UR_GOLD)
@@ -891,5 +892,6 @@ BUILDERS = {
 }
 DRAPES = {name: row[2] for name, row in SOURCES.items()}
 HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS}
+G.seated(BUILDERS, DRAPES, ("FirstFlame",))  # its mantle already covers the cape's top
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

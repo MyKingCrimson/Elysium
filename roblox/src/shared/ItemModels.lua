@@ -32,19 +32,20 @@ ItemModels.CFG = {
 	},
 	RelAttribute = "Rel", -- each stored mesh: its CFrame relative to the model's origin (grip, or centre of the unit body part)
 	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
-	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
+	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided, optional }.
+	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
 	Worn = {
 		Helmet = { { "Helm", "Head" } },
 		-- Armour is strapped on over the drawn underarmour (BodyCloth), so it leaves the waist and thighs to it.
 		Chest = { { "Torso", "UpperTorso" }, { "Pauldron", "UpperArm", true }, { "Bracer", "LowerArm", true } },
 		Gloves = { { "Glove", "Hand", true } },
-		Pants = { { "Greave", "LowerLeg", true } },
+		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
 		Boots = { { "Boot", "Foot", true } },
 	},
 	-- Worn armour stands this many studs off its body part on every side, so the body and its drawn underarmour
 	-- never show through and the layers never z-fight. Outer layers stand further off than the ones they overlap:
 	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
-	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
@@ -268,8 +269,12 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base
 			local bodyPart = char:FindFirstChild(side .. piece[2])
-			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
-			table.insert(wanted, { name = name, part = bodyPart })
+			local ready = bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)
+			if ready then
+				table.insert(wanted, { name = name, part = bodyPart })
+			elseif not piece[4] then
+				return false
+			end
 		end
 	end
 	for _, entry in ipairs(wanted) do

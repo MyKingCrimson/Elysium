@@ -383,6 +383,7 @@ def adamantine_boot():
 
 
 # =====================================================================================
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 BUILDERS = {
     "CrimsonSteel": dict(Helm=crimson_helm, Torso=crimson_torso, Pauldron=crimson_pauldron, Bracer=crimson_bracer, Glove=crimson_glove, Cuisse=crimson_cuisse, Greave=crimson_greave, Boot=crimson_boot),
     "Mithral": dict(Helm=mithral_helm, Torso=mithral_torso, Pauldron=mithral_pauldron, Bracer=mithral_bracer, Glove=mithral_glove, Cuisse=mithral_cuisse, Greave=mithral_greave, Boot=mithral_boot),

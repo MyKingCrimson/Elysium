@@ -878,3 +878,4 @@ def _finish(name, parts):
 
 
 WORKSHOP = SimpleNamespace(finish=_finish, bake=K.bake)
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py

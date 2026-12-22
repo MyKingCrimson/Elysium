@@ -68,10 +68,16 @@ def main() -> None:
                 obj.parent = None
                 obj.location = (0, 300 + 20 * len(packed), 0)  # away from the next bake; reset before export
             packed.append(objects)
+            # Blender +X is the wearer's left. The game puts "<piece>" on the right and "<piece>L" on the left.
+            outer_left = getattr(module, "OUTER_LEFT", False)  # limbs modelled as left limbs (the plate.py sets)
             if name in getattr(module, "LEFT_ONLY", ()):
-                mirror(objects)
+                if not outer_left:
+                    mirror(objects)
             elif name in getattr(module, "MIRRORED", ()):
                 packed.append(left_copy(objects, name))
+                if outer_left:  # the pair changes sides: the copy keeps the left limb, the base becomes the right one
+                    mirror(objects)
+                    mirror(packed[-1])
     bpy.ops.object.select_all(action="DESELECT")
     for objects in packed:
         for obj in objects:

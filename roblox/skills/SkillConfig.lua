@@ -112,7 +112,7 @@ K.CombatXP = {
 -- EQUIPMENT GATES (proposed)
 ---------------------------------------------------------------------------
 K.Gates = {
-	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
+	-- forged armour by metal: the level needed in the cut's skill (Strength for plate and medium, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
 	ForgedArmour = { Copper = 1, Iron = 10, Silver = 15, Steel = 20, ColdIron = 30, Gold = 35, Obsidian = 40, CrimsonSteel = 45, Platinum = 50, Mithral = 55, Adamantine = 70 },
 	-- hand-made armour by look style

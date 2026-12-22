@@ -294,6 +294,32 @@ function ArmorVisuals.hairHidden(equipment, look)
 end
 
 ---------------------------------------------------------------------------
+-- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
+---------------------------------------------------------------------------
+local OVER_TAIL = { FoldedCape = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+
+local function optional(name)
+	local m = script.Parent:FindFirstChild(name)
+	return m and m:IsA("ModuleScript") and require(m) or nil
+end
+
+local function tellRace(char, equipment)
+	local Races = optional("RaceBodies")
+	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
+	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
+	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
+	local helmModel = helm and helm.look and models[helm.look.helm]
+	local tail = false
+	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest) or {}) do
+		tail = tail or OVER_TAIL[drape.kind] == true
+	end
+	-- every key in one call: a key left out counts as open. Only closed helms carry a visor hinge.
+	Races.setCovered(char, { LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
+		Tusks = helmModel ~= nil and helmModel.hinge ~= nil, Tail = tail })
+end
+
+---------------------------------------------------------------------------
 -- Draw everything worn. equipment = { [slotId] = { id = } | false }.
 -- opts.shadows: cast shadows (off in the preview's viewport)
 ---------------------------------------------------------------------------
@@ -324,6 +350,7 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 	end
 	model.Parent = char
 	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	tellRace(char, equipment)
 	return model
 end
 

@@ -421,6 +421,7 @@ def coldiron_boot():
 
 
 # =====================================================================================
+OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
 BUILDERS = {
     "Iron": dict(Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Cuisse=iron_cuisse, Greave=iron_greave, Boot=iron_boot),
     "ColdIron": dict(Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Glove=coldiron_glove, Cuisse=coldiron_cuisse, Greave=coldiron_greave, Boot=coldiron_boot),
