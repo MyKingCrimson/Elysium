@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: moves every FieldKeeper this player can see: the creature's pieces and the sleeper under it. Looks only.
--- Dependencies: KeeperMotion (the motion), KeeperRig (the pieces), CharacterLayers (holds the sleeper), QualityService, AnimConfig (sounds),
+-- Dependencies: KeeperMotion (the motion), KeeperRig (the pieces), CharacterLayers (holds the sleeper), QualityService, ElysiumTheme, AnimConfig (sounds),
 --   the tag KeeperBody on the creature's model inside the sleeper's rig, the rig's attribute KeeperState, CombatRemote "Swing", "SwingCancel", "Hit", "React".
 -- Public: none.
 local CollectionService = game:GetService("CollectionService")
@@ -12,6 +12,7 @@ local RIG = require(ReplicatedStorage:WaitForChild("KeeperRig")) :: any
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local THEME = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local SOUNDS = (require(ReplicatedStorage:WaitForChild("AnimConfig")) :: any).Sounds
 
 local CFG = {
@@ -24,6 +25,8 @@ local CFG = {
 	Behind = 25, -- studs: a body out of view still moves when it is this close
 	LookFrom = 80, -- its eye follows the nearest player within this range
 	Walk = 3, -- studs a second from which the sleeper's legs are its own
+	-- while it backs away into the dark: a light behind it that catches the edge of the shell (not on Lowest)
+	Rim = { At = Vector3.new(0.6, 6.6, 5), Color = THEME.Color.Tide, Brightness = 6, Range = 9.5, From = 0.05 },
 	Unseen = 0.25, -- seconds without CombatClient posing the sleeper before this script does it
 }
 
@@ -33,7 +36,7 @@ type Body = {
 	model: Model, rig: Model, root: BasePart, chest: BasePart, rest: CFrame, state: any,
 	motors: { [string]: Motor6D }, bones: { [string]: { any } }, joints: { [string]: Motor6D },
 	puppet: any, legs: number, waited: number, swing: Swing?, hurt: boolean, shown: { number },
-	pieces: { BasePart }, eyes: { BasePart }, tints: { Look }, sound: Sound?, links: { RBXScriptConnection },
+	pieces: { BasePart }, eyes: { BasePart }, tints: { Look }, sound: Sound?, rim: PointLight?, links: { RBXScriptConnection },
 }
 
 local bodies: { [Model]: Body } = {}
@@ -92,6 +95,7 @@ local function drop(model: Model)
 	local layer = LAYERS.peek(body.rig)
 	if layer and layer.puppet == body.puppet then layer.puppet = nil end
 	if body.sound then body.sound:Destroy() end
+	if body.rim and body.rim.Parent then body.rim.Parent:Destroy() end
 end
 
 local function add(model: Instance)
@@ -110,7 +114,7 @@ local function add(model: Instance)
 		rest = (rootJoint.C0 * rootJoint.C1:Inverse() * waist.C0 * waist.C1:Inverse()):Inverse(),
 		state = MOTION.new(RIG.Parts), motors = {}, bones = {}, joints = {},
 		puppet = { angles = {}, drop = 0, legs = 1, seen = 0 }, legs = 1, waited = 0, swing = nil, hurt = false, shown = { 0, 0, 0 },
-		pieces = {}, eyes = {}, tints = {}, sound = nil, links = {},
+		pieces = {}, eyes = {}, tints = {}, sound = nil, rim = nil, links = {},
 	}
 	for key, j in ANIM.Joints do
 		local part = rig:FindFirstChild(j[1])
@@ -155,6 +159,32 @@ local function whoosh(body: Body)
 	sound:Play()
 end
 
+-- The light sits behind the trunk and leaves with it. It exists only while the creature is dark.
+local function rim(body: Body, power: number)
+	local light = body.rim
+	if power < CFG.Rim.From or QualityService.GetLevel() == 0 then
+		if light and light.Parent then light.Parent:Destroy() end
+		body.rim = nil
+		return
+	end
+	local joint = body.motors.Trunk
+	local trunk = joint and joint.Part1
+	if not trunk then return end
+	if not light or not light:IsDescendantOf(trunk) then
+		if light and light.Parent then light.Parent:Destroy() end
+		local at = Instance.new("Attachment")
+		at.Name = "KeeperRim"
+		-- its place is given in the sleeper's axes at rest; the trunk's own axes may lie differently
+		at.CFrame = joint.C1 * CFrame.new(CFG.Rim.At - RIG.Parts.Trunk.pivot)
+		at.Parent = trunk
+		light = Instance.new("PointLight")
+		light.Color, light.Range, light.Shadows = CFG.Rim.Color, CFG.Rim.Range, false
+		light.Parent = at
+		body.rim = light
+	end
+	(light :: PointLight).Brightness = CFG.Rim.Brightness * power
+end
+
 -- Only while it lets go: the pieces turn dark, then go; the eye goes last.
 local function show(body: Body, dark: number, fade: number, eyeFade: number)
 	local was = body.shown
@@ -167,6 +197,7 @@ local function show(body: Body, dark: number, fade: number, eyeFade: number)
 	if was[3] ~= eyeFade then
 		for _, part in body.eyes do part.Transparency = eyeFade end
 	end
+	if was[1] ~= dark or was[2] ~= fade then rim(body, dark * (1 - fade)) end
 	was[1], was[2], was[3] = dark, fade, eyeFade
 end
 

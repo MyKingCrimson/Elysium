@@ -5,7 +5,7 @@
 --
 -- parts: name -> { parent, pivot, centre, along? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
--- the creature: dark (0 to 1, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
+-- the creature: dark (0 to Dark, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
 -- A piece that is missing is skipped, so a lighter model still moves.
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3? }
@@ -28,10 +28,11 @@ local CFG = {
 	Meal = 12, -- seconds from one swallow to the next; between them one small thing moves
 	SwallowAt = 4, -- it starts this far into the round
 	SwallowStep = 0.5, -- seconds from one row of plates to the next, head to tail
-	SwallowLift = 0.22, -- studs a row of plates is pushed out as the mouthful passes; it hardly turns, so it is not taken for a warning
+	SwallowLift = 0.16, -- studs a row of plates is pushed out as the mouthful passes; it hardly turns, so it is not taken for a warning
 	SwallowTurn = 1.5, -- degrees it turns
+	Dark = 0.86, -- how far its colours go toward black as it leaves: never flat black, the shell keeps its shape
 	SwallowSwell = 0.4, -- studs the bare skin at the throat swells...
-	SwallowSide = 0.18, -- ...and at the flanks, under the plates: always less than they lift
+	SwallowSide = 0.34, -- ...and beside and behind, where it fills the gaps between the plates; far less down the trunk, where it would come through them
 	Flinch = 0.45, -- seconds a blow shakes it: plates clap shut, it ducks; the sleeper does not feel it
 	Cut = 0.22, -- seconds from the pose of an attack that ends or is cut short into what comes next
 	EyeReach = 34, -- degrees the open eye can turn
@@ -513,7 +514,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	-- the mouthful: the skin swells and sinks back, row after row, and less toward the tail
 	local swallow: number? = nil
 	for _, b in state.swells do
-		local size = (if string.match(b.name, "Under$") then CFG.SwallowSwell else CFG.SwallowSide) * math.clamp((b.row - 1) / 3, 0.15, 1) * passing(b.row)
+		local under = string.match(b.name, "Under$") ~= nil
+		local size = if under then CFG.SwallowSwell * math.clamp((b.row - 1) / 3, 0.15, 1) else CFG.SwallowSide * math.clamp((b.row - 2) / 3, 0.1, 1)
+		size *= passing(b.row)
 		state.pose[b.name] = CFrame.new(b.out * size)
 	end
 	if fed > 0.5 and down > -0.6 and down < passes then swallow = math.clamp(down / passes, 0, 1) end
@@ -574,7 +577,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	s.RK, s.LK = { -knee, 0, 0 }, { -knee, 0, 0 }
 	s.RA, s.LA = { -45 * lower, 0, 0 }, { -45 * lower, 0, 0 }
 	-- it goes dark as it backs away, not see-through; the eye is the last of it
-	s.dark = between(go, 5.7, 7.7)
+	s.dark = CFG.Dark * between(go, 5.7, 7.7)
 	s.fade = between(go, 7.9, 8.35)
 	s.eyeFade = between(go, 8.75, KeeperMotion.ReleaseSeconds)
 	s.swallow = swallow

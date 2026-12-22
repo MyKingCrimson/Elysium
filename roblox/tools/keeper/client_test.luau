@@ -23,13 +23,13 @@ local function new(class, name, parent, props)
 		if k == "Position" then return t.CFrame.Position end
 		if k == "WorldCFrame" then return t.Parent.CFrame * t.rest end
 		return I[k]
-	end })
+	end, __newindex = function(t, k, v) if k == "Parent" and v then I.put(t, v) else rawset(t, k, v) end end })
 	for k, v in props or {} do o[k] = v end
 	if parent then I.put(o, parent) end
 	return o
 end
 function I.put(o, parent)
-	o.Parent = parent
+	rawset(o, "Parent", parent)
 	table.insert(parent.kids, o)
 	local a = parent
 	while a do a.DescendantAdded:Fire(o) a = rawget(a, "Parent") end
@@ -66,6 +66,7 @@ local services = {
 game = { GetService = function(_, n) return services[n] end }
 task = { spawn = function(f, ...) f(...) end }
 MODS.QualityService = function() return { GetLevel = function() return level end } end
+CACHE.ElysiumTheme = { Color = { Tide = Color3.fromRGB(143, 176, 214) } }
 MODS.AnimConfig = nil CACHE.AnimConfig = { Sounds = { SwingHeavy = { id = "x", volume = 1, speed = 1 } } }
 
 local solve = {}
@@ -83,7 +84,7 @@ local function keeper(x, z)
 	local m = new("Model", "FieldKeeper", rig)
 	for name, p in require({ __mod = "KeeperRig" }).Parts do
 		local part = new("MeshPart", name, m, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = root.CFrame * CFrame.new(p.pivot) })
-		new("Motor6D", name, part, { Transform = CFrame.identity })
+		new("Motor6D", name, part, { Transform = CFrame.identity, C1 = CFrame.identity, Part1 = part })
 		if name == "Trunk" then
 			for row = 2, 7 do for _, side in { "Right", "Left", "Under" } do
 				new("Bone", "Swell" .. row .. side, part, { rest = CFrame.Angles(math.rad(90), 0, 0), Transform = CFrame.identity })
@@ -191,8 +192,13 @@ assert(slow / 2 <= 31 and a / 2 <= 21 and a / 2 >= 15 and b == 0 and c == 0)
 -- a piece streams out and comes back
 local arm = fm:FindFirstChild("ArmRight3") arm:take() run(0.5) I.put(arm, fm) run(0.5) assert(motor(fm, "ArmRight3").Transform ~= CFrame.identity)
 -- letting go: dark, then gone, the eye last
-rig.attrs.KeeperState = "letting_go" run(KM.ReleaseSeconds)
-assert(m:FindFirstChild("Trunk").Color.r == 0 and m:FindFirstChild("Trunk").Transparency == 1 and m:FindFirstChild("Eye").Transparency == 1, "gone")
+rig.attrs.KeeperState = "letting_go" run(7.7)
+local trunk = m:FindFirstChild("Trunk")
+local rim = trunk:FindFirstChild("KeeperRim")
+assert(trunk.Color.r > 5 and trunk.Color.r < 40 and rim and rim:FindFirstChild("PointLight").Brightness > 4, "dark with a rim of light")
+run(1) assert(trunk.Transparency == 1 and trunk:FindFirstChild("KeeperRim") == nil and rim.dead and m:FindFirstChild("Eye").Transparency < 1, "the light goes with the shell, the eye stays")
+run(KM.ReleaseSeconds - 8.7)
+assert( m:FindFirstChild("Trunk").Transparency == 1 and m:FindFirstChild("Eye").Transparency == 1, "gone")
 assert(m:FindFirstChild("Eye").Color.r == 200, "the eye keeps its colour")
 -- everything is given back
 for _, pair in { { rig, m }, { far, fm }, { gone, gm }, { behind, bm } } do removed:Fire(pair[2]) assert(LAYERS.peek(pair[1]).puppet == nil) end
