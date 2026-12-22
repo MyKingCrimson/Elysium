@@ -255,7 +255,7 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 		local limb = char:FindFirstChild(name)
 		if limb and limb:IsA("BasePart") then
 			local bare = spec.Bare and spec.Bare[name]
-			local frame, grow = limb.CFrame, bare or Data.BlockMargin
+			local frame, grow = limb.CFrame, bare or (spec.Grow and spec.Grow[name]) or Data.BlockMargin
 			local reach = (not bare and entry.armor[name]) or NO_ARMOR
 			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {

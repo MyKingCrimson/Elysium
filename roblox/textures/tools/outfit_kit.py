@@ -722,7 +722,9 @@ def t_mailneck(c, o, y=26, colour="#8E949C"):
 
 def t_half(c, o, colour):
     """Left half in another dye, as heralds and storms wear it."""
-    c.dye(solid(-c.dx(FRONT)) * (np.abs(c.dx(FRONT)) < 96) + solid(c.dx(BACK)) * (np.abs(c.dx(BACK)) < 96), colour)
+    waist = o.waistline() if o.hanging() else None                                 # below the belt the skirt's own dye goes on
+    above = 1.0 if waist is None else smooth(waist + 1, waist - 1, c.Y)
+    c.dye((solid(-c.dx(FRONT)) * (np.abs(c.dx(FRONT)) < 96) + solid(c.dx(BACK)) * (np.abs(c.dx(BACK)) < 96)) * above, colour)
 
 
 def t_gold(c, o, colour="#E0B24C", seed=3):
