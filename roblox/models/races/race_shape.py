@@ -136,7 +136,7 @@ def horn(part: Part, points, r0, r1=.012, ridges=9, depth=.13, sides=9, ref=(0, 
         crest = 1.0 if (i > 0 and si < fade and k % 2 == 0) else 0.0
         amp = depth * (1 - float(smooth(fade * .55, fade, si)))
         rr = r * (1 + amp * (crest - .5))
-        q = np.cos(ang) ** 8 * (np.cos(ang) > 0) * keel
+        q = np.cos(ang) ** 8 * (np.cos(ang) > 0) * (keel + .24)  # one carved edge along the horn
         rings.append([P[i] + (A[i] * math.sin(a) + B[i] * math.cos(a) * flat) * rr * (1 + q[j]) for j, a in enumerate(ang)])
         base = shade[0] + (shade[1] - shade[0]) * float(smooth(0, .3, si)) + (shade[2] - shade[1]) * float(smooth(.4, .95, si))
         base *= 1 - dark_tip * float(smooth(.6, 1, si))
@@ -144,7 +144,7 @@ def horn(part: Part, points, r0, r1=.012, ridges=9, depth=.13, sides=9, ref=(0, 
     part.loops(channel, rings, cols, tip=line[-1], tip_colour=(shade[2]) * (1 - dark_tip))
 
 
-def ear(part: Part, points, widths, ref, cup=.045, thick=.05, rings=11, channel="skin", inner=(.74, .5, .47), rim=1.0, notch=()):
+def ear(part: Part, points, widths, ref, cup=.045, thick=.05, rings=11, channel="skin", inner=(.74, .61, .57), rim=1.0, notch=()):
     """A hollow ear along a line. widths = (share, half width) keys, ref = the way the opening faces.
     The rim is rolled forward, the hollow is deepest near the head, the back is rounded."""
     line = spline(points, 80)
@@ -153,8 +153,8 @@ def ear(part: Part, points, widths, ref, cup=.045, thick=.05, rings=11, channel=
     T = at(unit(np.gradient(line, axis=0)), s)
     N = unit(np.array([np.array(ref, float) - np.dot(ref, t) * t for t in T]))
     W = np.cross(T, N)
-    # section: (across, forward, inside 0..1); the forward rim rolls over, then the bowl, then the back
-    sec = [(-1, 0, 0), (-.93, .9, 0), (-.70, .75, .25), (-.42, -.25, 1), (.1, -.55, 1), (.52, -.15, 1), (.78, .8, .25), (.95, .85, 0), (1, 0, 0), (.55, -1.25, 0), (-.5, -1.3, 0)]
+    # a firm edge runs along the middle of the back. section: (across, forward, inside 0..1); the forward rim rolls over, then the bowl, then the back
+    sec = [(-1, 0, 0), (-.93, .9, 0), (-.70, .75, .25), (-.42, -.25, 1), (.1, -.55, 1), (.52, -.15, 1), (.78, .8, .25), (.95, .85, 0), (1, 0, 0), (.55, -.85, 0), (.05, -1.9, 0), (-.5, -.9, 0)]
     R, C = [], []
     for i, si in enumerate(s):
         w = float(np.interp(si, [k[0] for k in widths], [k[1] for k in widths]))
@@ -168,7 +168,7 @@ def ear(part: Part, points, widths, ref, cup=.045, thick=.05, rings=11, channel=
 
 
 def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(.45, .8, 1.0), taper=.35, tone=0.0, root=.6, point=1.7):
-    """One lock of fur: a curved leaf with a raised middle that ends in a point. out = its upper side, point = how long the
+    """One lock of fur: a flat-topped blade with firm edges that ends in a point. out = its upper side, point = how long the
     lock stays broad before it narrows (1 = a straight-sided wedge)."""
     line = spline(points, 48)
     s = np.linspace(0, 1, rings + 1)[:-1]
@@ -181,7 +181,7 @@ def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(
         grow = root + (1 - root) * float(smooth(0, taper, si))
         w = width * grow * (1 - .96 * max(0.0, (si - taper) / (1 - taper)) ** point)
         h = thick * (.55 + .45 * grow) * (1 - .7 * si)
-        R.append([P[i] - W[i] * w, P[i] - W[i] * w * .35 + N[i] * h * .8, P[i] + W[i] * w * .25 + N[i] * h, P[i] + W[i] * w, P[i] - N[i] * h * .5])
+        R.append([P[i] - W[i] * w, P[i] - W[i] * w * .58 + N[i] * h * .92, P[i] + W[i] * w * .52 + N[i] * h, P[i] + W[i] * w, P[i] - N[i] * h * .5])
         b = shade[0] + (shade[1] - shade[0]) * float(smooth(0, .45, si)) + (shade[2] - shade[1]) * float(smooth(.45, 1, si)) + tone
         C.append([b * .78, b, b * 1.03, b * .82, b * .6])
     part.loops(channel, R, C, tip=line[-1], tip_colour=shade[2] + tone)
