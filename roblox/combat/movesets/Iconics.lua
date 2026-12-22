@@ -28,7 +28,7 @@ do
 		id = "Twinsun", name = "Twinsun Cleaver", origin = "Original: a blade forged under both suns", iconic = true,
 		desc = "The chain is a day: dawn rises, noon falls, dusk drags low, and the second sun comes up behind the first. The heavy is the eclipse, one sun crossing the other.",
 		-- held low and behind, the edge turned up to the sky
-		Guard = { RS = { 0, 0, 30 }, RE = { 30, 0, 0 }, RW = { -100, 0, 0 }, W = { -6, -26, 0 }, R = { 0, 16, 0 },
+		Guard = { RS = { -24, 0, 26 }, RE = { 30, 0, 0 }, RW = { -120, 0, 0 }, W = { -6, -26, 0 }, R = { 0, 16, 0 },
 			RH = { 14, 0, 10 }, LH = { 6, 0, -10 }, RK = { -24, 0, 0 }, LK = { -20, 0, 0 } },
 		Idle = { RS = { 150, 0, 24 }, RE = { 100, 0, 0 }, RW = { -80, 0, 0 }, LS = { 0, 0, -8 }, LE = { 16, 0, 0 }, W = { 2, -6, 0 } },
 		-- the broad flat raised like a rising sun
