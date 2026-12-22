@@ -225,10 +225,10 @@ local StrikeData = {
 				NightBody = 0.6, NightEdge = 0.95, -- brightness at night: water dark, foam edge kept readable; the sea gives no light
 				Life = 0.8, Cap = { [0] = 1, 2, 2, 3 },
 				-- heavy strips of water on a leash: thrown off the blade, joined by soft springs, they overshoot, fall and pour out
-				Strands = { -- Share = width, Delay = seconds behind the blade, Drag, Side = studs off the path
-					{ Share = 1, Delay = 0, Drag = 6, Side = 0 },
-					{ Share = 0.42, Delay = 0.02, Drag = 8, Side = 0.35 },
-					{ Share = 0.34, Delay = 0.04, Drag = 11, Side = -0.3 },
+				Strands = { -- Share = width, Delay = seconds behind the blade, Drag, Side = studs off the path, Scroll and From = speed and start of its texture (never two alike)
+					{ Share = 1, Delay = 0, Drag = 6, Side = 0, Scroll = 2, From = 0 },
+					{ Share = 0.42, Delay = 0.02, Drag = 8, Side = 0.35, Scroll = 2.7, From = 0.37 },
+					{ Share = 0.34, Delay = 0.04, Drag = 11, Side = -0.3, Scroll = 1.5, From = 0.71 },
 				},
 				Count = { [0] = 1, 1, 2, 3 }, -- strands drawn
 				Points = { [0] = 5, 6, 8, 9 }, -- points per strand

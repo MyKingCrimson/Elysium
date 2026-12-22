@@ -177,6 +177,8 @@ local function takeLink(texture: string?, colour: Color3, emission: number, z: n
 	beam.Segments = segments
 	beam.CurveSize0, beam.CurveSize1 = 0, 0
 	beam.TextureSpeed = 0
+	beam.TextureLength = 1
+	beam:SetTextureOffset(0)
 	beam.Enabled = false
 	link.a0.Parent = parent
 	link.a1.Parent = parent
@@ -531,11 +533,13 @@ elements.Sea = {
 			local strand = { spec = spec, drops = {} :: { Drop }, water = {} :: { Link }, foam = {} :: { Link }, poured = false }
 			for _ = 1, row.Points[q] - 1 do
 				local link = takeLink(texture, body, 0, 0.1, 6)
-				link.beam.TextureSpeed = 2
+				link.beam.TextureSpeed = spec.Scroll
+				link.beam:SetTextureOffset(spec.From)
 				table.insert(strand.water, link)
 				if q >= row.FoamFrom then
 					local lip = takeLink(texture, foam, 0.2, 0.25, 6)
-					lip.beam.TextureSpeed = 3
+					lip.beam.TextureSpeed = spec.Scroll * 1.4
+					lip.beam:SetTextureOffset((spec.From + 0.5) % 1)
 					table.insert(strand.foam, lip)
 				end
 			end
@@ -746,6 +750,13 @@ elements.Blood = {
 				table.insert(strand.body, takeLink(texture, row.Body, 0, 0.1, 8))
 				if q >= row.EdgeFrom then table.insert(strand.edge, takeLink(texture, edgeColour, 0.5, 0, 8)) end
 			end
+			-- the image runs once along the whole strand, each piece showing its own share
+			for _, links in { strand.body, strand.edge } do
+				for k, link in links do
+					link.beam.TextureLength = 1 / #links
+					link.beam:SetTextureOffset((k - 1) / #links)
+				end
+			end
 			table.insert(strands, strand)
 		end
 		local loose = own -- drops come off once, not on the victim's own screen
@@ -808,8 +819,13 @@ elements.Blood = {
 					local full = smooth(0, 0.05, age) * (1 - 0.55 * drawn) * size
 					local alpha = 1 - (1 - fade) * (1 - clear) * (1 - smooth(0.85, 1, drawn))
 					local function wide(p: number): number return lerp(row.Width[1], row.Width[2], p ^ 0.8) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
-					lay(strand.body, points, true, wide, function(): number return alpha end)
-					lay(strand.edge, points, true, function(p: number): number return wide(p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * 0.45 end)
+					-- every second strand is laid from its far end, so its image runs the other way
+					local flip = i % 2 == 0
+					if flip then
+						for k = 1, n // 2 do points[k], points[n + 1 - k] = points[n + 1 - k], points[k] end
+					end
+					lay(strand.body, points, true, function(p: number): number return wide(if flip then 1 - p else p) end, function(): number return alpha end)
+					lay(strand.edge, points, true, function(p: number): number return wide(if flip then 1 - p else p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * 0.45 end)
 				end
 				return left
 			end,

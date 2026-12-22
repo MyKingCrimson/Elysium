@@ -106,9 +106,12 @@ add('sea_strike_drop', (1 - sm(wd - .09, wd + .001, np.abs(lean))) * (wd > .002)
 # 4x4 flipbook of one flame: it leans, splits in two or three tips and tears off from below. The lower 40% fades to nothing, so
 # neighbours along the cut melt together and none stands on a foot.
 S, sheet, val = 256, np.zeros((1024, 1024)), np.ones((1024, 1024))
-x, y = grid(S, S); q = 1 - y
+x0, y0 = grid(S, S)
+area = []
 for f in range(16):
-    L = f / 15
+    # the last frames are frame 12 shrinking and thinning: a flame must not flare up again as it dies
+    L, small = min(f, 11) / 15, 1 - .17 * max(0, f - 11)
+    x, q = .5 + (x0 - .5) / small, .36 + (1 - y0 - .36) / small
     split = sm(.15, .5, L) # one tongue becomes two that lean apart
     wob = (fbm(x * 2.5 + 9, q * 3 - L * 4 + 8, 71) - .5) * (.1 + .5 * q)
     n = fbm(x * 5 + 3, q * 4 - L * 5 + 12, 73); n2 = fbm(x * 11, q * 8 - L * 8 + 20, 79)
@@ -123,10 +126,12 @@ for f in range(16):
         I = np.maximum(I, (reach - np.abs(x - centre)) / .13)
     I = I - np.maximum(0, n - .42) * (.6 + 2.6 * L) * (.5 + q) - np.maximum(0, n2 - .5) * (.5 + 1.2 * L)
     foot = sm(.04 + .22 * L, .42 + .18 * L, q + .16 * (n - .5))
-    a = sm(0, .55, I) * foot * (1 - sm(.44, .5, np.abs(x - .5))) * (1 - sm(.92, 1, q))
+    a = sm(0, .55, I - .9 * (1 - small)) * foot * (1 - sm(.44, .5, np.abs(x - .5))) * (1 - sm(.92, 1, q)) * (q > 0)
+    area.append(float(a.sum()))
     j, i = divmod(f, 4)
     sheet[j * S:(j + 1) * S, i * S:(i + 1) * S] = a
     val[j * S:(j + 1) * S, i * S:(i + 1) * S] = .7 + .3 * sm(.1, .7, I)
+assert all(b < a for a, b in zip(area[11:], area[12:])), 'the flame grows again at its end: %s' % area[11:]
 add('fire_strike_flame', sheet, val)
 
 # review sheet: every mask over dark grey, at the same height

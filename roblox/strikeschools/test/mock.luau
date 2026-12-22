@@ -127,6 +127,7 @@ function calls:SetAttribute(k, v) self.attrs[k] = v end
 function calls:GetPropertyChangedSignal(k) self.changed[k] = self.changed[k] or signal() return self.changed[k] end
 function calls:GetPivot() return self:FindFirstChild("HumanoidRootPart").CFrame end
 function calls:Destroy() for _, k in self:GetChildren() do k:Destroy() end self.Parent = nil self.d.dead = true end
+function calls:SetTextureOffset(o) assert(self.d.ClassName == "Beam" and o >= 0 and o <= 1, "texture offset outside 0..1") end
 function calls:Emit(n) assert(n == math.floor(n) and n > 0, "Emit wants a whole number") self.d.emitted = (self.d.emitted or 0) + n end
 I.__index = function(self, k)
 	if calls[k] then return calls[k] end
