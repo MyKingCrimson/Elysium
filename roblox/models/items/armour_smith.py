@@ -718,8 +718,9 @@ def obsidian_helm():
     rows = [(0.02, 0.665, 0.69), (0.30, 0.68, 0.70), (0.50, 0.655, 0.675), (0.67, 0.55, 0.57), (0.78, 0.32, 0.34), (0.83, 0.02, 0.03)]
     parts = [limb("Cap", rows, FULL, 2.7, us=13, vs=6, tone=PITCH, rims="", relief=lambda c: groove(np.abs(c.x % 0.36 - 0.18), 0.012, 0.009))]
     # three broad slabs swept back like scales from brow to nape: each tip stands clear of the root of the next
-    for r, (span, wide) in enumerate((((112, 190), 104), ((62, 142), 112), ((14, 94), 108))):
-        parts.append(crown_slab(f"Crown{r}", span, 0, wide, 200 + r * 9, lift=0.02 + 0.02 * r, thick=0.09, rise=0.21))
+    # from the front the wider slabs behind show past the edges of the first
+    for r, (span, wide, rise) in enumerate((((100, 188), 150, 0.26), ((44, 134), 142, 0.30), ((14, 84), 84, 0.13))):
+        parts.append(crown_slab(f"Crown{r}", span, 0, wide, 200 + r * 9, lift=0.02 + 0.025 * r, thick=0.09, rise=rise))
 
     face = [(-0.62, 0.68, 0.68), (-0.36, 0.71, 0.74), (-0.08, 0.72, 0.755), (0.10, 0.715, 0.74), (0.26, 0.70, 0.715)]
     slit = [(0.05, -0.025), (0.50, 0.085), (0.535, 0.125), (0.05, 0.040)]
@@ -765,8 +766,8 @@ def obsidian_torso():
     parts += slabs("HemSide", [(-0.60, 0.98, 0.63), (-0.95, 0.985, 0.685), (-1.34, 0.99, 0.76)], (92, -92), 0.70, 350, n=5, thick=0.035, lift=0.005)
     parts += slabs("HemMid", [(-0.60, 1.0, 0.68), (-1.0, 1.0, 0.745), (-1.46, 1.0, 0.81)], (0, 180), 0.72, 361, n=5, thick=0.085)
     parts.append(lashed("Belt", [(-0.77, 1.0, 0.79), (-0.68, 1.0, 0.815), (-0.59, 1.0, 0.785)], FULL, 5, us=HIPS))
-    parts.append(disc("GemRim", (0, -0.80, 0.58), (0, -1, 0.1), 0.125, [(1, -0.05), (1, 0.04), (0.74, 0.055), (0, 0.02)], SOOT, 8, relief=lambda c: groove(c.y - 0.085, 0.012, 0.008)))
-    parts.append(disc("Gem", (0, -0.81, 0.58), (0, -1, 0.1), 0.09, [(1, 0.03), (0.62, 0.085), (0, 0.095)], GEM, 6))
+    parts.append(disc("GemRim", (0, -0.765, 0.28), (0, -1, 0.0), 0.125, [(1, -0.05), (1, 0.04), (0.74, 0.055), (0, 0.02)], SOOT, 8, relief=lambda c: groove(c.y - 0.085, 0.012, 0.008)))
+    parts.append(disc("Gem", (0, -0.775, 0.28), (0, -1, 0.0), 0.09, [(1, 0.03), (0.62, 0.085), (0, 0.095)], GEM, 6))
     # the traveller's gourd, corded to the belt over the left hip
     gx, gy = -0.60, -0.97
     parts.append(limb("Gourd", [(-1.42, 0.02, 0.02), (-1.40, 0.10, 0.10), (-1.27, 0.165, 0.165), (-1.13, 0.12, 0.12), (-1.06, 0.065, 0.065), (-0.98, 0.09, 0.09), (-0.91, 0.05, 0.05), (-0.85, 0.035, 0.035), (-0.845, 0.004, 0.004)], FULL, 2, at=(gx, gy), us=9, vs=9, tone=GOURD, rims=""))
@@ -814,7 +815,8 @@ def obsidian_glove():
 
 def obsidian_cuisse():
     """One great slab on the front of the thigh, corded round the leg."""
-    parts = [slab("Thigh", [(0.36, 0.55, 0.56), (0.0, 0.555, 0.575), (-0.46, 0.55, 0.565)], 6, 0.86, 531, n=6, thick=0.09)]
+    parts = [limb("CoatThigh", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.50, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=CHAR, rims="", relief=lambda c: 0.004 * noise(c.x, c.y, 9, 5))]
+    parts.append(slab("Thigh", [(0.36, 0.565, 0.58), (0.0, 0.57, 0.595), (-0.46, 0.565, 0.585)], 6, 0.86, 531, n=6, thick=0.09))
     parts.append(lashed("Bind", [(0.10, 0.56, 0.57), (0.155, 0.575, 0.585), (0.21, 0.565, 0.575)], FULL, 6, us=BOX, bulge=lambda th, z: 0.115 * window(th, 6, 38, 16)))
     return parts
 
@@ -848,7 +850,7 @@ BUILDERS = {
 }
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "BracerL": "LowerArm", "Glove": "Hand", "Cuisse": "UpperLeg", "Greave": "LowerLeg", "Boot": "Foot"}
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
-          "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirt", "#3C528A"), ("FoldedTabard", "#2A3C66"), ("ArmCloak", "#7A95E2")]}
+          "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirt", "#3C528A"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}

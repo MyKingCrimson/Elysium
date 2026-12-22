@@ -123,7 +123,7 @@ def arm_cloak_points():
         ring = []
         for deg in np.linspace(-36, 220, 7):
             a = math.radians(float(deg))
-            half = (0.585, 0.665, 0.785, 0.84)[row]  # close under the cap, clear of the elbow plate below it
+            half = (0.585, 0.69, 0.82, 0.87)[row]  # close under the cap, clear of the elbow plate below it
             k = half * (abs(math.sin(a)) ** 3.4 + abs(math.cos(a)) ** 3.4) ** (-1 / 3.4)
             fall = 1.46 - 0.44 * max(0.0, min(1.0, (62 - deg) / 90)) - 0.10 * max(0.0, (deg - 150) / 70)
             ring.append((k * math.sin(a), -k * math.cos(a), 0.34 - fall * t))
@@ -170,13 +170,13 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
          "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
-         "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points}
+         "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07),
-         "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21)}
+         "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6}  # quads per bone cell across, where folds need them
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
@@ -201,8 +201,14 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         for y in (h - 78, h - 20):
             d.line([0, y, w, y], fill=(48, 45, 42), width=5)
         d.line([(x, h - 62 + (26 if (x // 16) % 2 else 0)) for x in range(0, w + 16, 16)], fill=(92, 90, 88), width=7)
-    d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
-    d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
+    if kind == "ArmCloakGilt":  # two colours one tint cannot give: midnight blue with a gold hem (worn untinted)
+        d.rectangle([0, 0, w, h], fill=(52, 72, 122))
+        d.rectangle([0, h - 62, w, h - 20], fill=(226, 174, 82))
+        for y in (h - 62, h - 41, h - 20):
+            d.line([0, y, w, y], fill=(96, 62, 24), width=4)
+    else:
+        d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
+        d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
     if coat:
         # u runs from the right front edge, round the back, to the left front edge
         seam, facing, button = (84, 78, 72), (196, 191, 182), (120, 104, 78)

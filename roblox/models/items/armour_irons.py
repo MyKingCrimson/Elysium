@@ -20,8 +20,8 @@ IR = Tone("#66615E", "#EDE8E0", "#1C1917", rough=0.46, streak=0.0, mottle=0.14, 
 IR_BAND = Tone("#393533", "#BDB7AE", "#0E0C0B", rough=0.46, streak=0.0, mottle=0.12, edge=0.9)
 MADDER = Tone("#7C3A2C", "#B87A66", "#2C120D", rough=0.92, metal=0.0, streak=0.08, mottle=0.12, shine=0, edge=0.4)
 BOARD = Tone("#6E5236", "#C9A878", "#3A2614", rough=0.8, metal=0.0, streak=0.14, mottle=0.14, shine=0.04, edge=0.6)
-CI = Tone("#B2BBC2", "#F2F8FC", "#4C5862", rough=0.72, streak=0.02, mottle=0.05, shine=0.10)
-CI_DEEP = Tone("#8D98A3", "#DDE9F4", "#38424C", rough=0.74, streak=0.03, mottle=0.06, shine=0.10)
+CI = Tone("#B2BBC2", "#F2F8FC", "#4C5862", rough=0.72, streak=0.0, mottle=0.05, shine=0.10)
+CI_DEEP = Tone("#8D98A3", "#DDE9F4", "#38424C", rough=0.74, streak=0.0, mottle=0.06, shine=0.10)
 BONE = Tone("#A9A08C", "#DAD2C0", "#4A4436", rough=0.94, metal=0.0, streak=0.08, mottle=0.10, shine=0, edge=0.4)
 FLEECE = Tone("#CFC6B2", "#F2ECDE", "#6E6654", rough=0.97, metal=0.0, streak=0.0, mottle=0.12, shine=0, edge=0.5)
 STRAP = A.HIDE
@@ -55,13 +55,13 @@ def quilted_thigh(tone):
     return limb("Quilt", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.50, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=tone, relief=quilt, layers=stitches(tone), rims="")
 
 
-# ===================================================================================== Iron
 def drawn(c, seed=3, size=0.15, lay=0.0):
-    """Long flat strokes of the hammer, side by side along the plate, meeting in worn bright edges; lay = degrees they lean."""
+    """Long flat strokes of the hammer, all one way: level bands that rise and fall softly into each other, many
+    times longer than wide, with no lines between them; lay = degrees they lean from upright."""
     q = math.radians(lay)
     x, y = c.x * math.cos(q) + c.y * math.sin(q), c.y * math.cos(q) - c.x * math.sin(q)
-    d, own = K.cells(x, y * 0.42, size, seed)
-    return 0.030 * np.clip(d - 0.30, 0, 0.5) ** 1.5 + 0.004 * own
+    n = noise(x / size, y / size / 7, 1.15, seed)
+    return 0.013 * smooth(0.22, 0.78, n) + 0.004 * noise(x / size, y / size / 7, 2.6, seed + 1)
 
 
 def iron_helm():
@@ -245,10 +245,14 @@ def cut(surf):
 
 
 def filed(c, seed=1, lay=20):
-    """Straight file marks, fine and even, all one way."""
+    """Short straight touches of the file, faint, all one way."""
     q = math.radians(lay)
-    t = c.y * math.cos(q) + c.x * math.sin(q)
-    return 0.0011 * (noise(t, 0 * t, 60, seed) - 0.5) + 0.0004 * np.sin(t * 2 * math.pi / 0.026)
+    t, along = c.y * math.cos(q) + c.x * math.sin(q), c.x * math.cos(q) - c.y * math.sin(q)
+    touch = np.random.default_rng(seed).random((64, 64))
+    row = np.floor(t / 0.030).astype(int)
+    a = along / 0.15 + touch[row % 64, 0]
+    cut_here = touch[row % 64, np.floor(a).astype(int) % 64] > 0.80
+    return -0.0005 * cut_here * smooth(0.0, 0.10, np.minimum(a % 1, 1 - a % 1)) * smooth(0.5, 0.25, np.abs(t / 0.030 % 1 - 0.5))
 
 
 def chevrons(x, y, pitch=0.22, rise=0.55, width=0.013, depth=0.016):
@@ -316,13 +320,14 @@ def coldiron_helm():
 def coldiron_torso():
     """A keeled breastplate cut with chevrons, pointed lames below it, fleece at the neck."""
     parts = coat(BONE, collar=False)
-    parts.append(fleece("Fleece", [(0.72, 0.72, 0.60), (0.81, 0.80, 0.67), (0.90, 0.72, 0.60), (0.89, 0.52, 0.42)]))
+    # a thick roll of fleece round the neck, thin under the chin where a long beard hangs
+    parts.append(fleece("Fleece", [(0.64, 0.90, 0.60), (0.72, 1.03, 0.74), (0.84, 1.04, 0.76), (0.94, 0.90, 0.64), (0.92, 0.55, 0.42)], n=3.6, us=21, bulge=lambda th, z: -0.17 * np.clip(1 - near(th, 0) / 40, 0, 1)))
 
     def breast(c):
         a = np.abs(c.x)
         field = smooth(0.50, 0.47, a) * smooth(0.10, 0.14, c.eb) * smooth(0.09, 0.12, c.et)
         return filed(c, 9, 15) + chevrons(c.x, c.y, 0.235, 0.62) * field + groove(a - 0.52, 0.014, 0.014) + bevel(c, 0.055, 0.016)
-    keel = lambda th, z: 0.15 * np.clip(1 - near(th, 0) / 34, 0, 1) * smooth(0.80, 0.45, z)
+    keel = lambda th, z: 0.10 * np.clip(1 - near(th, 0) / 34, 0, 1) * smooth(0.80, 0.45, z)
     parts.append(cut(limb("Breast", [(-0.40, 0.98, 0.60), (-0.05, 1.0, 0.655), (0.34, 0.995, 0.665), (0.74, 0.93, 0.565)], (-66, 66), 4.6, us=[-66, -50, -34, 0, 34, 50, 66], vs=4, tone=CI, relief=breast, thick=0.055, rims="btlr", bulge=keel,
                           low=lambda th: -0.16 * np.clip(1 - near(th, 0) / 40, 0, 1), high=lambda th: -0.10 * np.clip(1 - near(th, 0) / 34, 0, 1))))
     parts.append(cut(limb("Back", [(-0.40, 0.99, 0.575), (0.1, 1.0, 0.60), (0.62, 0.985, 0.575)], (114, 246), 6, us=[114, 135, 152, 180, 208, 225, 246], vs=3, tone=CI, thick=0.035,
@@ -330,20 +335,21 @@ def coldiron_torso():
     for i, (z, d) in enumerate(((-0.92, 0.70), (-0.70, 0.665))):  # the lower lame first
         parts.append(cut(limb(f"Fauld{i}", [(z - 0.24, 1.0, d + 0.045), (z, 1.0, d + 0.01), (z + 0.10, 0.99, d - 0.05)], FULL, 5, us=HIPS, vs=3, tone=CI if i else CI_DEEP, rims="b", thick=0.04,
                               relief=lambda c: filed(c, 13, 0) + bevel(c, 0.045, 0.014, "b"), low=lambda th: -0.20 * np.clip(1 - near(th, 0) / 40, 0, 1) - 0.12 * np.clip(1 - near(th, 180) / 30, 0, 1))))
-    for s in (-1, 1):  # wedge-shaped hip plates, stapled to the lames
-        hip = panel(f"Tasset{s}", (s * 0.52, -0.815, -1.20), [(-0.30, 0.10, -0.02), (-0.05, 0.27, -0.01), (0.20, 0.27, 0.03)], CI, us=3, bow=0.0, keel=0.07, relief=lambda c: filed(c, 15, 15) + chevrons(c.x, c.y, 0.17, 0.7) * smooth(0.05, 0.08, c.e) + bevel(c, 0.035, 0.012), thick=0.05, rims="btlr")
-        parts.append(hip)
-        parts.append(staple(f"HipStaple{s}", (s * 0.52, -0.845, -0.985), (0, -1, 0), wide=0.10))
+    # one great wedge from hip to hip, its point between the knees
+    parts.append(panel("Wedge", (0, -0.82, -1.70), [(0.0, 0.06, -0.06), (0.46, 0.52, -0.04), (0.74, 0.80, 0.0), (0.92, 0.84, 0.05)], CI, us=[0, 0.25, 0.5, 0.75, 1], bow=0.0, keel=0.12, thick=0.055, rims="btlr",
+                       relief=lambda c: filed(c, 15, 15) + chevrons(c.x, c.y, 0.20, 0.62) * smooth(0.07, 0.10, c.e) + bevel(c, 0.045, 0.014)))
+    for s in (-1, 1):
+        parts.append(staple(f"HipStaple{s}", (s * 0.50, -0.845, -0.86), (0, -1, 0), wide=0.11))
         parts.append(staple(f"SideStaple{s}", (s * 0.93, -0.50, 0.20), (s * 0.8, -0.6, 0), wide=0.12))
         path = [(s * 0.62, -0.585, 0.64), (s * 0.63, -0.50, 0.83), (s * 0.63, 0.0, 0.885), (s * 0.62, 0.50, 0.845), (s * 0.60, 0.59, 0.56)]
         parts.append(ribbon(f"Strap{s}", path, 0.20, CI_DEEP, across=(1, 0, 0), us=7, vs=2, thick=0.035, rims="bt", flip=True, relief=lambda c: filed(c, 17, 90) + bevel(c, 0.03, 0.010, "bt")))
-    parts.append(disc("GemRim", (0, -0.815, 0.36), (0, -1, 0.12), 0.135, [(1, -0.04), (0.98, 0.035), (0.70, 0.05), (0, 0.02)], CI_DEEP, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
-    parts.append(disc("Gem", (0, -0.825, 0.36), (0, -1, 0.12), 0.092, [(1, 0.03), (0, 0.075)], GEM, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
+    parts.append(disc("GemRim", (0, -0.765, 0.36), (0, -1, 0.12), 0.135, [(1, -0.04), (0.98, 0.035), (0.70, 0.05), (0, 0.02)], CI_DEEP, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
+    parts.append(disc("Gem", (0, -0.775, 0.36), (0, -1, 0.12), 0.092, [(1, 0.03), (0, 0.075)], GEM, 4, edge=lambda a: 1 + 0.4 * (np.abs(np.cos(np.radians(a))) > 0.9)))
     # three ward nails on a cord at the hip: cold iron keeps the unquiet off the road
-    parts.append(roll("NailCord", [(-0.70, -0.66, -0.52), (-0.78, -0.775, -0.60), (-0.86, -0.72, -0.52)], 0.016, A.CORD, sides=4))
+    parts.append(roll("NailCord", [(-0.62, -0.68, -0.50), (-0.80, -0.84, -0.60), (-0.98, -0.70, -0.50)], 0.022, A.CORD, sides=5))
     for k in range(3):
-        x = -0.72 - 0.058 * k
-        parts.append(shard(f"Nail{k}", (x, -0.80, -0.585), (x - 0.012 * (k - 1), -0.825, -0.90 + 0.03 * abs(k - 1)), 0.046, CI, thick=0.035, belly=0.15, vs=(0, 0.12, 0.6, 1), blunt=0.12))
+        x = -0.68 - 0.115 * k
+        parts.append(shard(f"Nail{k}", (x, -0.87, -0.565), (x - 0.03 * (k - 1), -0.93, -1.20 + 0.07 * abs(k - 1)), 0.092, CI, thick=0.07, belly=0.15, vs=(0, 0.12, 0.6, 1), blunt=0.12))
     return parts
 
 
@@ -419,7 +425,7 @@ BUILDERS = {
     "Iron": dict(Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Cuisse=iron_cuisse, Greave=iron_greave, Boot=iron_boot),
     "ColdIron": dict(Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Glove=coldiron_glove, Cuisse=coldiron_cuisse, Greave=coldiron_greave, Boot=coldiron_boot),
 }
-DRAPES = {"Iron": [("ArmingSkirt", "#96483A")], "ColdIron": [("ArmingSkirt", "#C4BAA6"), ("FoldedTabard", "#5F7488")]}
+DRAPES = {"Iron": [("ArmingSkirt", "#96483A")], "ColdIron": [("ArmingSkirt", "#C4BAA6")]}
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: A.PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}

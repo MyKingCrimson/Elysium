@@ -183,7 +183,7 @@ def grey_material() -> bpy.types.Material:
 CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
                 "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
                 "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso",
-                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm"}
+                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm", "ArmCloakGilt": "UpperArm"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
@@ -191,7 +191,7 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
     import cloth_meshes  # noqa: E402
     made = []
-    for mod in (sys.modules.get("armour_smith"), sys.modules.get("armour_irons"), armour_forged, armour_styles, armour_hide, armour_lore):
+    for mod in (*(sys.modules.get(f"armour_{m}") for m in ("smith", "irons", "cast", "noble")), armour_forged, armour_styles, armour_hide, armour_lore):
         if made or mod is None:
             continue
         for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
