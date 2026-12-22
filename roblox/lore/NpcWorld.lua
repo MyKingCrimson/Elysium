@@ -16,6 +16,7 @@ export type Spawn = {
 	offset: { number }?,    -- added to the place's offset
 	outfit: string,         -- NpcOutfits key
 	creature: string?,      -- a creature body (CreatureVisuals) worn instead of the outfit, once the place has it
+	creatureGreeting: string?, -- the greeting node when it wears its creature body (a scene the stand-in would not show)
 	race: string?,          -- RaceData id, when the lore people is not a playable people
 	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids)
 	barks: string?,         -- Barks.places key
@@ -137,7 +138,7 @@ local spawns: { Spawn } = {
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
 	{ id = "reeve", outfit = "villager", look = { skin = 1, beard = "Full", beardDye = 11, hairDye = 11 } },
-	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", race = "Human", look = { skin = 6, hideHair = true },
+	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", creatureGreeting = "flayer_meet", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
 	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
 	{ id = "ilaria", outfit = "vessina_servant", barks = "vessina", faction = "h_sangiovessa" },

@@ -120,6 +120,15 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "XI Mindflayers (they feed on thought itself; farm thinking peoples)",
 		},
 
+		flayer_meet = {
+			-- Only with the creature's own body in the place: its head closes over its victim's, it has no mouth, and it
+			-- speaks through the sleeper (owner, Dec 22).
+			speaker = "self",
+			text = "Someone from the village stands asleep in the dark. A pale head has closed over theirs, as gently as a "
+				.. "hood. It has no mouth. When the voice comes, it is the sleeper's.",
+			next = "flayer_cornered",
+			canon = "new", src = "Owner, Dec 22 (how it holds its victims)",
+		},
 		flayer_cornered = {
 			speaker = "flayer",
 			text = "You may ask.",

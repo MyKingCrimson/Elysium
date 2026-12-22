@@ -164,6 +164,10 @@ function D.talk(player: Player, spawnId: string, model: Model?)
 		remote:FireClient(player, "Notice", { kind = "text", text = string.format(CFG.NothingToSay, spawn and spawn.name or "They") })
 		return
 	end
+	local spawn = reg.spawns[spawnId]
+	if spawn.creatureGreeting and model and model:GetAttribute("KeeperState") then
+		quest, nodeId = spawn.quest, spawn.creatureGreeting
+	end
 	faceTo(model, player)
 	open(player, quest, nodeId, spawnId, model and model.PrimaryPart or nil)
 end

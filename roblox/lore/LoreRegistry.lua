@@ -93,7 +93,7 @@ function M.build(data: any): Registry
 			people = def and def.people or "Human",
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
-			outfit = s.outfit, creature = s.creature, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			outfit = s.outfit, creature = s.creature, creatureGreeting = s.creatureGreeting, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
 			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
@@ -330,6 +330,12 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 				bad("greetings.%s[%d]: node %s/%s missing", spawnId, i, tostring(g.quest), tostring(g.node))
 			end
 			checkCond("greetings." .. spawnId, g.when)
+		end
+	end
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		if s.creatureGreeting and not M.node(reg, s.quest, s.creatureGreeting) then
+			bad("spawn %s: creatureGreeting %s missing", id, s.creatureGreeting)
 		end
 	end
 	for _, sc in ipairs(reg.scenes) do

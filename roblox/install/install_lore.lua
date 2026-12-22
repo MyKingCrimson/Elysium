@@ -1803,6 +1803,15 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "XI Mindflayers (they feed on thought itself; farm thinking peoples)",
 		},
 
+		flayer_meet = {
+			-- Only with the creature's own body in the place: its head closes over its victim's, it has no mouth, and it
+			-- speaks through the sleeper (owner, Dec 22).
+			speaker = "self",
+			text = "Someone from the village stands asleep in the dark. A pale head has closed over theirs, as gently as a "
+				.. "hood. It has no mouth. When the voice comes, it is the sleeper's.",
+			next = "flayer_cornered",
+			canon = "new", src = "Owner, Dec 22 (how it holds its victims)",
+		},
 		flayer_cornered = {
 			speaker = "flayer",
 			text = "You may ask.",
@@ -4728,7 +4737,7 @@ function M.build(data: any): Registry
 			people = def and def.people or "Human",
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
-			outfit = s.outfit, creature = s.creature, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			outfit = s.outfit, creature = s.creature, creatureGreeting = s.creatureGreeting, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
 			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
@@ -4965,6 +4974,12 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 				bad("greetings.%s[%d]: node %s/%s missing", spawnId, i, tostring(g.quest), tostring(g.node))
 			end
 			checkCond("greetings." .. spawnId, g.when)
+		end
+	end
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		if s.creatureGreeting and not M.node(reg, s.quest, s.creatureGreeting) then
+			bad("spawn %s: creatureGreeting %s missing", id, s.creatureGreeting)
 		end
 	end
 	for _, sc in ipairs(reg.scenes) do
@@ -5255,6 +5270,7 @@ export type Spawn = {
 	offset: { number }?,    -- added to the place's offset
 	outfit: string,         -- NpcOutfits key
 	creature: string?,      -- a creature body (CreatureVisuals) worn instead of the outfit, once the place has it
+	creatureGreeting: string?, -- the greeting node when it wears its creature body (a scene the stand-in would not show)
 	race: string?,          -- RaceData id, when the lore people is not a playable people
 	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids)
 	barks: string?,         -- Barks.places key
@@ -5376,7 +5392,7 @@ local spawns: { Spawn } = {
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
 	{ id = "reeve", outfit = "villager", look = { skin = 1, beard = "Full", beardDye = 11, hairDye = 11 } },
-	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", race = "Human", look = { skin = 6, hideHair = true },
+	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", creatureGreeting = "flayer_meet", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
 	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
 	{ id = "ilaria", outfit = "vessina_servant", barks = "vessina", faction = "h_sangiovessa" },
@@ -5752,6 +5768,10 @@ function D.talk(player: Player, spawnId: string, model: Model?)
 		local spawn = reg.spawns[spawnId]
 		remote:FireClient(player, "Notice", { kind = "text", text = string.format(CFG.NothingToSay, spawn and spawn.name or "They") })
 		return
+	end
+	local spawn = reg.spawns[spawnId]
+	if spawn.creatureGreeting and model and model:GetAttribute("KeeperState") then
+		quest, nodeId = spawn.quest, spawn.creatureGreeting
 	end
 	faceTo(model, player)
 	open(player, quest, nodeId, spawnId, model and model.PrimaryPart or nil)
