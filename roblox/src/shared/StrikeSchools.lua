@@ -469,6 +469,8 @@ local function bolt(s: Swing, target: Vector3?, bright: boolean)
 			for i, at in row.Shapes do if t >= at then want = math.max(want, i) end end
 			if want ~= shape then
 				shape = want
+				local further = boltPath(s) -- the blade may have gone on since the last shape
+				if #further == #spine then spine = further end
 				main = broken(spine, row.Rough, splits)
 				for i in branches do
 					-- they leave the bolt low down, where the blow is, each at another place
@@ -522,7 +524,7 @@ elements.Storm = {
 		bolt(s, if struck then struck.position else nil, if struck then struck.bright else StrikeSchools.allowFlash(s.body))
 	end,
 	hit = function(s: Swing?, row: any, info: HitInfo)
-		-- the server's hit comes while the blade is still on its way on this screen: the bolt waits until it has passed through
+		-- the server's hit comes while the blade is still on its way on this screen: the bolt starts from the cut so far
 		if s and s.done then bolt(s, info.position, info.bright) elseif s then s.struck, s.struckAt = info, os.clock() end
 		burst(row, { "Star" }, info.position, info.blow, Vector3.zero, 1, lerp(1, 1.4, info.strength))
 		local ground = host.ray(info.position, -UP * 7, { info.target, host.folder() })
@@ -585,17 +587,27 @@ elements.Sea = {
 		local strands: { any } = {}
 		for i = 1, row.Count[q] do
 			local spec = row.Strands[i]
-			local strand = { spec = spec, drops = {} :: { Drop }, water = {} :: { Link }, foam = {} :: { Link }, poured = 0 }
+			local strand = { spec = spec, drops = {} :: { Drop }, water = {} :: { Link }, foam = {} :: { Link }, streaks = {} :: { { Link } }, poured = 0 }
 			for _ = 1, row.Points[q] - 1 do
 				local link = takeLink(texture, body, 0, 0.1, 6)
 				link.beam.TextureSpeed = spec.Scroll
 				link.beam:SetTextureOffset(spec.From)
 				table.insert(strand.water, link)
-				if q >= row.FoamFrom then
+				if q >= row.FoamFrom and i == 1 then -- one white lip for the whole body of water: a line round each strip reads as claws
 					local lip = takeLink(texture, foam, 0.2, 0.25, 6)
 					lip.beam.TextureSpeed = spec.Scroll * 1.4
 					lip.beam:SetTextureOffset((spec.From + 0.5) % 1)
 					table.insert(strand.foam, lip)
+				end
+			end
+			if i == 1 and q >= row.Streaks.From then
+				for k in row.Streaks.Lines do
+					local links: { Link } = {}
+					for _ = 1, row.Points[q] - 1 do
+						local link = takeLink(image("StrikeGlow"), if night then dim(row.Streaks.Color, row.NightBody) else row.Streaks.Color, 0.1, 0.2, 6)
+						table.insert(links, link)
+					end
+					strand.streaks[k] = links
 				end
 			end
 			table.insert(strands, strand)
@@ -609,6 +621,7 @@ elements.Sea = {
 				if not s.done and t > 2 then return false end -- a swing whose end never came
 				local h = math.min(dt, MAX_DT)
 				local fade = if s.done then smooth(row.Life * 0.55, row.Life, now - s.ended) else 0
+				local lead: { Vector3 }? = nil
 				for _, strand in strands do
 					local drops: { Drop } = strand.drops
 					local positions: { Vector3 } = {}
@@ -640,6 +653,16 @@ elements.Sea = {
 						end
 						positions[i] = d.p + UP * strand.spec.Side
 					end
+					if not lead then
+						lead = positions
+					elseif #lead >= 2 and #positions >= 2 then
+						for i, p in positions do
+							local share = (i - 1) / (#positions - 1)
+							local on = share * (#lead - 1) + 1
+							local k = math.min(math.floor(on), #lead - 1)
+							positions[i] = lead[k]:Lerp(lead[k + 1], on - k):Lerp(p, smooth(0, row.Part, share))
+						end
+					end
 					if #positions >= 2 then
 						local width = row.Width * strand.spec.Share * lerp(0.8, 1.25, s.strength)
 						-- thin at the tail, full in the middle, and the tail lets go first
@@ -652,20 +675,27 @@ elements.Sea = {
 						end
 						lay(strand.water, positions, true, shape, gone)
 						-- the foam runs along the water's outer edge, away from the one who struck: down the middle it reads as a painted line
-						local lip: { Vector3 } = {}
 						local camera = workspace.CurrentCamera
 						local middle = s.body:GetPivot().Position
-						for i, p in positions do
-							local run = (positions[i + 1] or p) - (positions[i - 1] or p)
-							local across = if camera then run:Cross(camera.CFrame.Position - p) else Vector3.zero
-							if across.Magnitude > 1e-3 then
-								across = across.Unit
-								if across:Dot(p - middle) < 0 then across = -across end
-								p += across * (shape((i - 1) / (#positions - 1)) * row.EdgeOut)
+						local function beside(out: number): { Vector3 }
+							local line: { Vector3 } = {}
+							for i, p in positions do
+								local run = (positions[i + 1] or p) - (positions[i - 1] or p)
+								local across = if camera then run:Cross(camera.CFrame.Position - p) else Vector3.zero
+								if across.Magnitude > 1e-3 then
+									across = across.Unit
+									if across:Dot(p - middle) < 0 then across = -across end
+									p += across * (shape((i - 1) / (#positions - 1)) * out)
+								end
+								line[i] = p
 							end
-							lip[i] = p
+							return line
 						end
-						lay(strand.foam, lip, true, function(p: number): number return shape(p) * row.EdgeShare end, function(p: number): number return 1 - (1 - gone(p)) * row.EdgeAlpha end)
+						for k, links in strand.streaks do
+							local line = row.Streaks.Lines[k]
+							lay(links, beside(line.Out), true, function(p: number): number return shape(p) * line.Share end, function(p: number): number return 1 - (1 - gone(p)) * (1 - row.Streaks.Alpha) end)
+						end
+						if #strand.foam > 0 then lay(strand.foam, beside(row.EdgeOut), true, function(p: number): number return shape(p) * row.EdgeShare end, function(p: number): number return 1 - (1 - gone(p)) * row.EdgeAlpha end) end
 					end
 				end
 				return true
@@ -674,6 +704,7 @@ elements.Sea = {
 				for _, strand in strands do
 					giveAll(strand.water)
 					giveAll(strand.foam)
+					for _, links in strand.streaks do giveAll(links) end
 				end
 				s.water = nil
 				release(row)
@@ -720,7 +751,7 @@ elements.Holy = {
 		local shafts: { any } = {}
 		for i = 1, row.Count[host.level()] do
 			local spec = row.Shafts[i]
-			local link = takeLink(texture, row.Cut.Body, 1, 0, 12)
+			local link = takeLink(texture, if isNight() then row.Cut.Body else row.Shaft, if isNight() then row.Glow.Night else row.Glow.Day, 0, 12)
 			local base = foot + side * spec.Side + look * 0.5
 			link.a0.WorldPosition, link.a1.WorldPosition = base, base + axis * spec.Height
 			link.beam.Width0, link.beam.Width1 = spec.Width, spec.Width
@@ -736,7 +767,7 @@ elements.Holy = {
 				if t < row.Start then return true end
 				if not moted then
 					moted = true
-					burst(row, { "Mote" }, info.position, UP, Vector3.zero, 1, 1)
+					for _, way in { -1, 1 } do burst(row, { "Mote" }, foot + side * (way * row.MoteSide), UP, Vector3.zero, 0.5, 1) end
 				end
 				local swell = smooth(row.Start, row.Start + row.Swell, t)
 				for _, shaft in shafts do
@@ -876,7 +907,7 @@ elements.Blood = {
 			sp.knock = now
 		end
 		if info.finisher then
-			for _, sp in older do sp.backAt = now + row.Return.After end
+			for i, sp in older do sp.backAt = now + row.Return.After + row.Return.Next * i end
 		end
 		turnOf += 1
 		local shape = shapeOf(row.Shapes[turnOf % #row.Shapes + 1])
@@ -947,11 +978,14 @@ elements.Blood = {
 					if out.Magnitude > 1e-3 then p += out.Unit * ripple end
 					if tip and over then
 						-- what is nearest the way over goes first and pulls the fingers after it, one a little later than the next
-						local wait = row.Return.Stagger * (0.65 * w + (if joint.finger > 0 then 0.35 * (joint.finger - 1) / math.max(1, fingers - 1) else 0))
+						local wait = row.Return.Stagger * (0.92 * w + (if joint.finger > 0 then 0.08 * (joint.finger - 1) / math.max(1, fingers - 1) else 0))
 						local u = math.clamp((back - wait) / row.Return.Time, 0, 1)
 						drawn = math.min(drawn, u)
 						u = u ^ 1.7
-						p = p:Lerp(over, u):Lerp(over:Lerp(tip, u), u)
+						-- an arch steered by one point behind the head and one before it: all strands run together there, thin
+						local rise, fall = over + away * row.Return.Crest, over - away * row.Return.Crest
+						local a, b, c = p:Lerp(rise, u), rise:Lerp(fall, u), fall:Lerp(tip, u)
+						p = a:Lerp(b, u):Lerp(b:Lerp(c, u), u)
 					else
 						drawn = 0
 					end
@@ -971,7 +1005,7 @@ elements.Blood = {
 					for _, skin in skins do skin.bones[k].WorldCFrame = turned * skin.turn[k] end
 				end
 				body.part.Transparency = alpha
-				if glow then glow.part.Transparency = 1 - (1 - alpha) * (1 - glowAlpha) end
+				if glow then glow.part.Transparency = 1 - (1 - alpha) * (1 - lerp(glowAlpha, math.max(glowAlpha, row.Return.Rim), smooth(0, row.Return.Time, back))) end
 				return drawn < 1
 			end,
 			done = function()
@@ -1065,17 +1099,18 @@ function StrikeSchools.finish(s: Swing)
 	if element.stop then element.stop(s) end
 end
 
--- A strike landed. True when the school draws its own blood, so StrikeFX leaves the plain drops out.
-function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean): boolean
+-- A strike landed. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
+-- its meshes are missing). Second: true when the school has its own mark for the hit, so no star is drawn.
+function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean): (boolean, boolean)
 	local row = StrikeSchools.rowOf(attacker)
-	if not row or not near(position) then return false end
+	if not row or not near(position) then return false, false end
 	local s = attacker and swings[attacker]
 	if s and (s.row ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
 	local element = elements[row.Element]
 	if element.hit then
 		element.hit(s, row, { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright })
 	end
-	return row.Element == "Blood" and shapeOf(row.Shapes[1]) ~= nil
+	return row.Element ~= "Blood" or shapeOf(row.Shapes[1]) ~= nil, row.OwnHit == true
 end
 
 function StrikeSchools.stats(): { elements: { [string]: number }, lights: number, splashes: number }

@@ -6,13 +6,14 @@ it leaves the cut. Bones: "Root" and "F<finger>_<1..3>" along each finger, none 
 import json, os, sys
 import bpy, bmesh
 import numpy as np
+from mathutils.bvhtree import BVHTree
 from skimage.measure import marching_cubes
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'blood'); os.makedirs(OUT, exist_ok=True)
 STUDIO_SCALE = 0.01
-TRIS = 760          # per mesh; body and shell together stay near 1,500
+TRIS = 600          # the liquid of each mesh; with its drops, body and shell together stay near 1,500
 STEP = 0.075        # studs per cell of the field the shape is cut from
-SHELL = 0.045       # studs the glowing shell stands off the liquid
+SHELL = 0.06        # studs the glowing shell stands off the liquid where it is thin; it sinks into the thick parts, so the rim comes and goes
 # each finger: side at the root, side at the tip, reach, how far it lifts (Y), radius of its neck and of its head
 KINDS = {
     'A': [(-.55, -2.5, 3.0, .9, .10, .22), (-.28, -1.15, 4.7, -.4, .13, .20), (.02, .25, 3.7, 1.3, .11, .28), (.3, 1.3, 5.2, .3, .12, .19), (.55, 2.7, 3.3, -.6, .09, .24)],
@@ -20,10 +21,10 @@ KINDS = {
 }
 
 def finger(f, s):
-    """Point of finger f at s (0 root, 1 head): it leaves straight and bends off to its side."""
+    """Point of finger f at s (0 root, 1 head): all leave from one point, then each bends off to its side."""
     z0, z1, reach, lift, _, _ = f
     s = np.asarray(s, float)
-    return np.stack([reach * s, lift * s ** 1.6 + .18 * np.sin(s * 5 + z1 * 3), z0 + (z1 - z0) * s ** 1.25 + .16 * np.sin(s * 6 + reach * 2)], -1)
+    return np.stack([reach * s, lift * s ** 1.6 + .18 * np.sin(s * 5 + z1 * 3), z0 * (1 - np.exp(-s * 9)) + (z1 - z0) * s ** 1.25 + .16 * np.sin(s * 6 + reach * 2)], -1)
 
 def smin(a, b, k):
     h = np.clip(.5 + .5 * (b - a) / k, 0, 1)
@@ -42,7 +43,7 @@ def build(kind):
         neck, head = f[4], f[5]; n = 18; S = np.linspace(0, 1, n + 1); Q = finger(f, S)
         # pointed where it left the cut, full in the sheet, then thin with a bead or two; heads differ: some heavy, some run out to a point
         heavy = i % 2 == (kind == 'A')
-        R = neck * (.45 + 1.0 * np.exp(-((S - .3) / .16) ** 2) + .55 * np.exp(-((S - .62 - .06 * i % .2) / .05) ** 2)) * np.clip(.35 + S * 4, 0, 1)
+        R = neck * (.45 + 1.0 * np.exp(-((S - .3) / .16) ** 2) + .55 * np.exp(-((S - .62 - .06 * i % .2) / .05) ** 2)) * np.clip(.2 + S * 5, 0, 1)
         R *= np.where(S > .8, 1 - (S - .8) * (1 if heavy else 3.2), 1)
         if heavy: R = np.maximum(R, head * np.exp(-((S - .97) / .055) ** 2))
         for k in range(n): d = smin(d, capsule(P, Q[k], Q[k + 1], R[k], R[k + 1]), .11)
@@ -68,18 +69,23 @@ def tidy(name, v, f, count, out):
     m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = count / len(me.polygons); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
     if out:   # the shell: a little larger and turned inside out, so only its far side shows, as a rim round the liquid
         bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
-        for x in bm.verts: x.co += x.normal * out
+        tree = BVHTree.FromBMesh(bm); push = []
+        for x in bm.verts:
+            hit = tree.ray_cast(x.co - x.normal * .004, -x.normal)[3]; thick = hit if hit else .1
+            wave = .5 + .5 * np.sin(x.co.x * 2.3 + x.co.y * 3.1 + x.co.z * 2.7)
+            push.append(np.clip((.5 - thick) / .35, 0, 1) * (.25 + .75 * wave) * 1.35 - .35)
+        for x, k in zip(bm.verts, push): x.co += x.normal * out * k
         bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     me.update(); return ob
 
 def drops(ob, kind, out):
-    """Loose drops off the fingers' ends, long in the direction they fly: small balls of 20 triangles each."""
+    """Loose drops off the fingers' ends, long in the direction they fly: three round balls (their rim shell coarser)."""
     rng = np.random.default_rng(3 if kind == 'A' else 8); bm = bmesh.new(); bm.from_mesh(ob.data)
-    for i, f in enumerate(KINDS[kind]):
+    for i, f in list(enumerate(KINDS[kind]))[::2]:
         run = finger(f, 1.) - finger(f, .9); run /= np.linalg.norm(run)
         c = finger(f, 1.) + run * (.38 + .12 * i % .3) + rng.normal(0, .1, 3); r = f[5] * (.55 + .2 * (i % 2))
-        made = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)['verts']
+        made = bmesh.ops.create_icosphere(bm, subdivisions=1 if out else 2, radius=1)['verts']
         for x in made:
             p = np.array([-x.co.x, x.co.z, x.co.y]); along = p @ run
             q = c + (p + run * along * .7) * r + (p * out if out else 0); x.co = (-q[0], q[2], q[1])
@@ -123,7 +129,7 @@ for kind, F in KINDS.items():
     for shell in (0, SHELL):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         name = 'BloodStrikeSplash' + kind + ('Glow' if shell else '')
-        ob = tidy(name, v, f, TRIS - 100, shell); drops(ob, kind, shell); V = studio(ob); names, W = weights(V, F); arm = rig(ob, names, W, joints)
+        ob = tidy(name, v, f, TRIS, shell); drops(ob, kind, shell); V = studio(ob); names, W = weights(V, F); arm = rig(ob, names, W, joints)
         assert (W > 0).sum(1).max() <= 4
         me = ob.data; N = np.array([(-n.vector.x, n.vector.z, n.vector.y) for n in me.vertex_normals])
         bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); arm.select_set(True)
