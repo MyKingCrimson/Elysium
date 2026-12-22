@@ -277,7 +277,9 @@ local StrikeData = {
 				SplitAt = 0.16, SplitFrom = 0.65, -- seconds after the hit, and where on the strands, their drops come loose
 				Out = 1.15, Length = { 2.6, 5 }, Fan = 0.75, Lift = 0.42, Throw = 7.5, -- studs behind the body it starts, reach, spread along the cut, upward lean, how fast it is thrown
 				Sway = 0.38, SwayRate = 1.9, Ripple = 0.5, -- studs it flows; a later hit knocks the older liquid this far
-				Return = { After = 0.55, Time = 0.5, Stagger = 0.4, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
+				-- a finisher's recovery lasts 0.50 to 0.73 s (Movesets), so the last blood arrives as the fighter settles back into guard;
+				-- it follows the blade's tip wherever that is. Not faster: the owner found the first lashback too fast
+				Return = { After = 0.15, Time = 0.35, Stagger = 0.25, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
 					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
