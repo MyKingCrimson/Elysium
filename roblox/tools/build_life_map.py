@@ -22,7 +22,9 @@ for arg in sys.argv[1:]:
 ANIMALS = json.loads((KEEP / "animals" / "life-movers.json").read_text())["movers"]
 
 
-TOWNS = ("hearthholm", "brewham", "vessina", "sirens_end", "sedgecombe", "astorre")
+TOWNS = ("hearthholm", "brewham", "vessina", "vessina_city", "sirens_end", "sedgecombe", "astorre")
+
+HEARTH_HOURS = (5, 9, 16, 22)  # a chimney the map gives no hours for: morning and evening fires
 
 
 def town_of(mover):  # an animal is named after its town; everything else stands along the road
@@ -68,8 +70,8 @@ for path in sorted(KEEP.glob("*.json")):
                        f'hours = {{ {num(m["hours"][0])}, {num(m["hours"][1])} }}, places = {{ {places} }} }},')
     out.append("\t\t},\n\t\tsmoke = {")
     for c in data.get("smoke", []):
-        out.append(f'\t\t\t{{ x = {num(c["x"])}, y = {num(c["y"])}, z = {num(c["z"])}, size = {num(c["size"])}, '
-                   f'freed = {str(c["when"] == "keep_freed").lower()}, hours = {{ {", ".join(num(h) for h in c["hours"])} }} }},')
+        out.append(f'\t\t\t{{ x = {num(c["x"])}, y = {num(c["y"])}, z = {num(c["z"])}, size = {num(c.get("size", 1))}, '
+                   f'freed = {str(c.get("when") == "keep_freed").lower()}, hours = {{ {", ".join(num(h) for h in c.get("hours", HEARTH_HOURS))} }} }},')
     out.append("\t\t},")
     if data.get("fire"):
         c = data["fire"]

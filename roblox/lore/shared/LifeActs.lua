@@ -63,9 +63,9 @@ local acts: { [string]: Act } = {
 	-- grapes under the feet: one knee up, then the other, arms out for balance
 	tread = { pose = { LH = { 20, 0, 0 }, LK = { -34, 0, 0 }, RH = { 20, 0, 0 }, RK = { -34, 0, 0 }, RS = { 20, 0, 30 }, RE = { 30, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, N = { -14, 0, 0 } },
 		swing = { LH = { 20, 0, 0, 0.7, 0 }, LK = { 34, 0, 0, 0.7, 0.5 }, RH = { 20, 0, 0, 0.7, 0.5 }, RK = { 34, 0, 0, 0.7, 0 }, W = { 0, 6, 0, 0.7, 0.25 } } },
-	-- a hammer on wood or bone at the height of the chest: barrel hoops, ribs of a hull
+	-- a wooden mallet on wood or bone at the height of the chest: barrel hoops, ribs of a hull
 	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
-		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "hammer" },
+		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "mallet" },
 	-- both hands round the mouth, out over the water
 	shout = { pose = { RS = { 46, 24, 0 }, RE = { 104, 0, 0 }, LS = { 46, -24, 0 }, LE = { 104, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
 		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },

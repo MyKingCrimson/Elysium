@@ -124,7 +124,7 @@ for town, def in pairs(Data.towns) do
 	end
 	if map then
 		local tm = Path.compile(Path.graph(map), def.people, clock, map.graze)
-		if town == "vessina" and #Path.problems(tm) == 0 then -- their day runs past midnight
+		if town == "vessina_city" and #Path.problems(tm) == 0 then -- their day runs past midnight
 			local out = {}
 			for _, h in ipairs({ 12, 19, 23, 1, 4 }) do table.insert(out, Path.at(tm.ve_dusk_1, 3, clock.posFromClock(h)).inside and "in" or "out") end
 			check(table.concat(out, " ") == "in out out out in", "vampires by night: " .. table.concat(out, " "))

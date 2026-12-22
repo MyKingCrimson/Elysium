@@ -9,6 +9,8 @@
 | Day plans of Hearthholm: walking, errands, evening at the hearth, stall, forge sparks, sheep, dogs, smoke | | marker `hearthholm.graveyard` |
 | First quest through the rooms | | marker `hearthholm.crypt_door` |
 | Travellers, drovers and ox wagons on the golden road | | marker `gilded_path.vessina_road` |
+| Press yard before Vessina: vine workers, cooper, guard, chimney smoke | the redrawn yard | marker `vessina.vineyard` |
+| Vessina's street: seller, servant, the couple at dusk | the redrawn street in `CityInstances/Vessina Sangrata` | marker `vessina.street` in `ElysiumMap.Locations` |
 | Keepers and crews of the other waystations and works | | their markers (`lore/road-waystations-note.md`) |
 | Fisher and wharf | | marker `hearthholm.wharf_path` |
 | Brewham, Vessina, Siren's End: hop and grape harvest, market, quay (plans written) | | their `<town>-life.json` and markers: `spots-next-towns.md` |

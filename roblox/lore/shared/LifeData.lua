@@ -114,7 +114,7 @@ local towns: { [string]: Town } = {
 			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
 		},
 	},
-	-- By day the humans work the vines and the press. The vampires come out for the dusk, as the travellers do, and stay late.
+	-- By day the humans work the vines and the press in front of the wine gate.
 	vessina = {
 		needs = "vessina.vineyard",
 		people = {
@@ -130,11 +130,18 @@ local towns: { [string]: Town } = {
 				{ 7, "casks", "knock" }, { 12.1, "yard", "talk" }, { 13.5, "casks", "knock" }, { 17.6, "yard", "fold" }, { 19, "door_1", "home" },
 			} },
 			ve_yard_guard = { speed = 4.4, side = 1, day = {
-				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
+				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 15, "gate_steps", "stand" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
 			} },
+		},
+	},
+	-- The street behind the gate is a place of its own: players are moved there, so nobody can walk from the yard into it.
+	-- The vampires come out for the dusk, as the travellers do, and stay late.
+	vessina_city = {
+		needs = "vessina.street",
+		people = {
 			ve_servant = { speed = WALK, side = 1, cover = "gate_door", day = {
-				{ 6.2, "gate_steps", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
-				{ 15.6, "gate_steps", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
+				{ 6.2, "palace_door", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
+				{ 15.2, "palace_door", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
 			} },
 			ve_seller = { speed = WALK, side = 1, cover = "door_3", day = {
 				{ 7.5, "street_keeper", "trade" }, { 12, "street_keeper", "stand" }, { 14.5, "street_keeper", "trade" }, { 21, "door_3", "home" },
