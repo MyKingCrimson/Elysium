@@ -1,7 +1,9 @@
 """Writes roblox/strikeschools/patches.py: the plain white strike and its school variants (fire, storm, sea, holy, blood) as whole
 modules plus anchored hunks (Theme colours, F2 rows, the Flashes setting) against BASE, the default branch the live place was built from.
     python3 roblox/strikeschools/make_patches.py [BASE]
-    python3 roblox/loot/build_install.py --set strikeschools"""
+    python3 roblox/loot/build_install.py --set strikeschools
+For a place that already has an older version of the strikes, pass the commit of that version as BASE: the full installer would add
+the Theme.Strike table a second time."""
 import importlib.util, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
