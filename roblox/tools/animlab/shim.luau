@@ -64,6 +64,11 @@ function CM.VectorToObjectSpace(m, v) return v3(m.a * v.X + m.d * v.Y + m.g * v.
 function CM.PointToWorldSpace(m, v) return CM.VectorToWorldSpace(m, v) + m.Position end
 function CM.PointToObjectSpace(m, v) return CM.VectorToObjectSpace(m, v - m.Position) end
 function CM.ToEulerAnglesXYZ(m) return math.atan2(-m.f, m.i), math.asin(math.clamp(m.c, -1, 1)), math.atan2(-m.b, m.a) end
+function CM.ToAxisAngle(m) -- the axis only away from half turns
+	local t = math.acos(math.clamp((m.a + m.e + m.i - 1) / 2, -1, 1))
+	local v = v3(m.h - m.f, m.c - m.g, m.d - m.b)
+	return v.Magnitude > 1e-6 and v.Unit or v3(1, 0, 0), t
+end
 local function quat(m)
 	local t = m.a + m.e + m.i
 	if t > 0 then local s = sqrt(t + 1) * 2 return 0.25 * s, (m.h - m.f) / s, (m.c - m.g) / s, (m.d - m.b) / s end

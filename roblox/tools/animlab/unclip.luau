@@ -325,7 +325,7 @@ local function unclip(KIN, frames, n, o)
 			if near then -- in step with the frames around it: no sharper a turn than the authored one
 				for v = 1, 7 do
 					local d, w = y[v] - near[v], near[v + 7]
-					R.r[m + v] = (d - math.clamp(d, math.min(0, w), math.max(0, w))) * (v == 7 and 0.01 or 0.016)
+					R.r[m + v] = (d - math.clamp(d, math.min(0, w), math.max(0, w))) * (v == 7 and 0.02 or 0.032)
 				end
 				m += 7
 			end
@@ -377,15 +377,23 @@ local function unclip(KIN, frames, n, o)
 		for v = 1, 7 do d[v] = x[v] - x0[v] end
 		return d, e
 	end
-	-- the elbow's best way through the whole move: every frame tries 24 places, the path may not jump
+	-- the elbow's best way through the whole move: every frame tries 24 places. What a jump costs is measured on
+	-- the upper arm itself, as the eye sees it: how far it turns against the chest from one frame to the next
 	local function elbowPath(frames, was, n, stride, first, last)
 		local K = 24
 		local cost, from, at = {}, {}, {}
+		local before
 		for i = 0, n, stride do table.insert(at, i) end
 		for a, i in ipairs(at) do
 			local B = both(i, frames[i], was[i])
 			local R = B.right()
 			cost[a], from[a] = {}, {}
+			local t = KIN.part(RIG, frames[i], "W")
+			local arms = {}
+			for k = 1, K do
+				local ua = t:Inverse() * (leftArm(t, R.ring, (k - 1) * 360 / K))
+				arms[k] = { ua.RightVector, ua.UpVector, ua.LookVector }
+			end
 			for k = 1, K do
 				local r = {}
 				local phi = (k - 1) * 360 / K
@@ -397,13 +405,16 @@ local function unclip(KIN, frames, n, o)
 					local best
 					for q = 1, K do
 						local d = math.abs((q + K / 2 - 1) % K - (k + K / 2 - 1) % K) -- never round the back
-						local v = cost[a - 1][q] + d * d * 0.06
+						local u, w = before[q], arms[k]
+						local turn = math.acos(math.clamp((u[1]:Dot(w[1]) + u[2]:Dot(w[2]) + u[3]:Dot(w[3]) - 1) / 2, -1, 1)) -- radians
+						local v = cost[a - 1][q] + d * d * 0.03 + turn * turn * 2 / stride
 						if not best or v < best then best = v from[a][k] = q end
 					end
 					c += best
 				end
 				cost[a][k] = c
 			end
+			before = arms
 		end
 		local k, out = 1, {}
 		for q = 2, K do if cost[#at][q] < cost[#at][k] then k = q end end
@@ -523,7 +534,7 @@ local function unclip(KIN, frames, n, o)
 			for v = 1, 7 do
 				local a, b = old(i, v), old(k, v)
 				local d = math.max(0, math.abs(b + y[v] - a - x[v]) - math.abs(b - a) - 5 * stride)
-				s += (d * (v == 7 and 0.03 or 0.05)) ^ 2
+				s += (d * (v == 7 and 0.05 or 0.09)) ^ 2
 			end
 			return s
 		end
@@ -587,7 +598,14 @@ local function unclip(KIN, frames, n, o)
 				if q > 0 then local d = try(i, D[i], 4, true) for v = 1, 7 do D[i][v] += (d[v] - D[i][v]) * q end end
 			end
 		end
-		for i = 0, n do phi[i] = at(i, D[i]) end
+		-- the right arm is settled: once more the elbow's best way, now round the weapon where it really is
+		for i = 0, n do at(i, D[i]) end
+		phi = elbowPath(frames, frames, n, 1, o.pin and ends[1], o.pin and ends[2])
+		for _ = 1, 3 do
+			local e = { [0] = phi[0], [n] = phi[n] }
+			for i = 1, n - 1 do e[i] = (phi[i - 1] + 2 * phi[i] + phi[i + 1]) / 4 end
+			phi = e
+		end
 		write(phi)
 		if UNCLIP_DEBUG then
 			for i = 0, n, 2 do

@@ -157,10 +157,14 @@ do
 		if self.ikW > 0.02 and w and w.LeftHand then
 			local a, b = ANIM.leftArmIK(self.char, w.LeftHand)
 			if a then
+				a, b = ANIM.turnToward(self.ikS, a, dt), ANIM.turnToward(self.ikE, b, dt)
+				self.ikS, self.ikE = a, b
 				self.joints.LS.Transform = self.joints.LS.Transform:Lerp(a, self.ikW)
 				self.joints.LE.Transform = self.joints.LE.Transform:Lerp(b, self.ikW)
 			end
 			self:solve()
+		else
+			self.ikS, self.ikE = nil, nil
 		end
 	end
 	-- the same steps as CombatClient's frame

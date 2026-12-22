@@ -24,7 +24,7 @@ local K = ACFG.Keying
 local RIG = KIN.stockRig(1)
 local V3 = Vector3.new
 local GROUND = -K.FloorDepth + KIN.Leg.Ankle -- height of a standing ankle
-local ONLY = ARGS[1]
+local ONLY, MOVE = ARGS[1], ARGS[3] -- one moveset, and one move of it
 local MASTER = ARGS[2] == "master" or ARGS[2] == "adept"
 
 local JOINTS = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
@@ -821,10 +821,62 @@ local function cost(r, ref, take)
 		+ (take.lead < 1 and 0.8 or 0) + (take.arc and 0 or 0.4) + (MASTER and (1 - take.push) * 2.5 or 0)
 end
 
+-- what the eye sees of a finished clip: how far the blade is from the path it hits along (degrees), and the
+-- sharpest change of speed of the blade and of any arm or body joint (degrees a frame, frame to frame)
+local function seen(nm, wdef, move, clip)
+	local arm = move.src == "L" and "L" or "R"
+	local w = arm == "L" and wdef.OffHand and wdef.OffHand.Weapon or wdef
+	local function axis(c, f)
+		local p, _, ya = CLIPS.sample(c, f, {})
+		p.yaw = ya
+		return KIN.blade(RIG, p, w, arm, 0).axis, p
+	end
+	local su, e = clip.marks.HitStart, clip.marks.HitEnd
+	local off, n = 0, 0
+	if move.type ~= "strike" and not wdef.NoModel and clip.hit then
+		for f = su, e, 0.5 do
+			local a, best = axis(clip, f), 180
+			for g = math.max(su, f - 1.5), math.min(e, f + 1.5), 0.25 do best = math.min(best, KIN.angle(a, (axis(clip.hit, g)))) end
+			off += best * best n += 1
+		end
+	end
+	local jerk = 0
+	local last, turn = {}, {}
+	for f = 0, clip.len do
+		local a, p = axis(clip, f)
+		if not wdef.NoModel and move.type ~= "strike" then
+			if last.a then
+				local v = last.a:Cross(a)
+				v = v.Magnitude > 1e-4 and v.Unit * KIN.angle(last.a, a) or V3(0, 0, 0)
+				if turn.a then jerk = math.max(jerk, (v - turn.a).Magnitude) end
+				turn.a = v
+			end
+			last.a = a
+		end
+		for _, k in ipairs({ "RS", "LS", "RE", "LE", "W" }) do
+			local d = KIN.part(RIG, p, k).UpVector
+			if last[k] then
+				local v = last[k]:Cross(d)
+				v = v.Magnitude > 1e-4 and v.Unit * KIN.angle(last[k], d) or V3(0, 0, 0)
+				if turn[k] then jerk = math.max(jerk, (v - turn[k]).Magnitude) end
+				turn[k] = v
+			end
+			last[k] = d
+		end
+	end
+	return n > 0 and math.sqrt(off / n) or 0, jerk
+end
+
 local byName = {}
 for _, nm in ipairs(WEAPONS.All) do byName[WEAPONS[nm].Moveset] = byName[WEAPONS[nm].Moveset] or nm end
 for _, id in ipairs(MOVESETS.Order) do
 	if not byName[id] and MOVESETS.Sets[id].fists then byName[id] = "Fists" end
+end
+if MOVE == "list" then -- the names bank.py shares out over the processors
+	for _, move in ipairs(MOVESETS.moves(MOVESETS.Sets[ONLY])) do
+		if not (ARGS[2] == "adept" and (move.kind == "light" or move.kind == "air")) then print("@" .. move.id) end
+	end
+	MOVESETS.Order = {}
 end
 for _, id in ipairs(MOVESETS.Order) do
 	local nm = byName[id]
@@ -832,17 +884,31 @@ for _, id in ipairs(MOVESETS.Order) do
 		local wdef, set = WEAPONS[nm], MOVESETS.Sets[id]
 		local out = {}
 		for _, move in ipairs(MOVESETS.moves(set)) do
-			if ARGS[2] == "adept" and (move.kind == "light" or move.kind == "air") then continue end
+			if MOVE and move.id ~= MOVE or ARGS[2] == "adept" and (move.kind == "light" or move.kind == "air") then continue end
 			local ref = scoreMove(KIN, CLIPS, nm, wdef, move, CLIPS.bake(move, set.Guard, wdef))
-			local chosen
-			local best, text
+			local tries = {}
+			local function judge(t, take)
+				local clip = CLIPS.fromBank(loadstring("return {" .. t .. "}")()[move.id], move)
+				if MASTER then clip.hit = CLIPS.fromBank(R_("ClipBank." .. id)[move.id], move).hit end
+				local off, jerk = seen(nm, wdef, move, clip)
+				return cost(scoreMove(KIN, CLIPS, nm, wdef, move, clip), ref, take) + math.max(0, off - 9) * 0.18 + math.max(0, jerk - 50) * 0.06
+			end
 			for _, take in ipairs(TAKES) do
 				local t, tech = entryText(nm, wdef, set, move, take)
-				local c = cost(scoreMove(KIN, CLIPS, nm, wdef, move, CLIPS.fromBank(loadstring("return {" .. t .. "}")()[move.id], move)), ref, take)
-				if not best or c < best then best, text, chosen = c, t, take end
-				if best < 1.2 or tech then break end -- as good as it gets: the other takes are only for the difficult moves
+				table.insert(tries, { cost = judge(t, take), take = take })
+				if tries[#tries].cost < 1.2 or tech then break end -- as good as it gets: the other takes are only for the difficult moves
 			end
-			table.insert(out, (entryText(nm, wdef, set, move, chosen, true)))
+			table.sort(tries, function(a, b) return a.cost < b.cost end)
+			-- a hold with two hands is changed most by keeping it out of the body: the best few are finished and judged again
+			local best, text
+			for k = 1, wdef.TwoHanded and wdef.LeftHand and 3 or 1 do
+				if tries[k] and tries[k].cost < tries[1].cost + 3 then
+					local t = entryText(nm, wdef, set, move, tries[k].take, true)
+					local c = tries[2] and judge(t, tries[k].take) or 0
+					if not best or c < best then best, text = c, t end
+				end
+			end
+			table.insert(out, text)
 		end
 		print("@@" .. id .. "\n" .. table.concat(out))
 	end

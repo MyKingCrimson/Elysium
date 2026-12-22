@@ -259,6 +259,18 @@ function A.leftHold(grip, axis, shoulder, rest, reach, gripRange)
 	return math.clamp(math.clamp(t, mid - free, mid + free), gripRange[1], gripRange[2])
 end
 
+-- How fast the arm that follows a shaft may turn. When the shaft swings past the shoulder the elbow has to change
+-- sides; without a limit it does so in a single frame. The hand catches up with the shaft a few frames later.
+A.ArmTurnRate = math.rad(2100) -- a second: 35 degrees in a 60th
+
+-- `to`, or as far towards it as a joint can turn from `from` in `dt` seconds.
+function A.turnToward(from, to, dt)
+	if not from then return to end
+	local _, angle = (from:Inverse() * to):ToAxisAngle()
+	local most = A.ArmTurnRate * dt
+	return angle > most and from:Lerp(to, most / angle) or to
+end
+
 -- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
 -- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
 -- the shaft from the right hand the left hand may hold (+ towards the head).

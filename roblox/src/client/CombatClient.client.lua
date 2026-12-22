@@ -706,9 +706,13 @@ RunService.PreSimulation:Connect(function(dt)
 			local shoulderT, elbowT = ANIM.leftArmIK(char, w.LeftHand)
 			if shoulderT then
 				local ls, le = r.joints.LS, r.joints.LE
+				shoulderT, elbowT = ANIM.turnToward(r.ikS, shoulderT, dt), ANIM.turnToward(r.ikE, elbowT, dt)
+				r.ikS, r.ikE = shoulderT, elbowT
 				ls.Transform = ls.Transform:Lerp(shoulderT, r.ikW)
 				le.Transform = le.Transform:Lerp(elbowT, r.ikW)
 			end
+		else
+			r.ikS, r.ikE = nil, nil
 		end
 
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
