@@ -104,16 +104,16 @@ def jaw():
     """A wolf's lower jaw, old and clean, hung under the steel muzzle: two branches meeting at the chin, teeth up, bound on with rivets and hide."""
     parts = []
     for s in (-1, 1):
-        path = [(s * 0.775, -0.10, -0.10), (s * 0.745, -0.36, -0.34), (s * 0.60, -0.70, -0.53), (s * 0.32, -1.00, -0.60), (s * 0.07, -1.20, -0.575)]
-        parts.append(roll(f"Jaw{s}", path, lambda u: 0.088 - 0.030 * np.sin(np.pi * np.clip(u, 0, 1)) ** 2 * (u > 0.5) - 0.012 * u, W.BONE, us=9, sides=6, relief=lambda c: 0.016 * (noise(c.x, c.y, 3, 4) - 0.5), thick=0))
-        parts.append(shard(f"Ramus{s}", (s * 0.765, -0.22, -0.26), (s * 0.80, -0.02, 0.12), 0.24, W.BONE, (s, -0.3, 0), thick=0.05, belly=0.35, us=5, vs=(0, 0.3, 0.6, 1), rims="btlr", back=True, blunt=0.35))
+        path = [(s * 0.865, -0.08, -0.12), (s * 0.835, -0.36, -0.33), (s * 0.645, -0.71, -0.52), (s * 0.32, -1.00, -0.60), (s * 0.07, -1.20, -0.575)]
+        parts.append(roll(f"Jaw{s}", path, lambda u: 0.095 - 0.032 * np.sin(np.pi * np.clip(u, 0, 1)) ** 2 * (u > 0.5) - 0.012 * u, W.BONE, us=9, sides=6, relief=lambda c: 0.016 * (noise(c.x, c.y, 3, 4) - 0.5), thick=0))
+        parts.append(shard(f"Ramus{s}", (s * 0.855, -0.22, -0.26), (s * 0.87, -0.02, 0.08), 0.24, W.BONE, (s, -0.3, 0), thick=0.05, belly=0.35, us=5, vs=(0, 0.3, 0.6, 1), rims="btlr", back=True, blunt=0.35))
         teeth = [((0.10, -1.205, -0.54), 0.27, 0.046), ((0.215, -1.09, -0.545), 0.10, 0.032), ((0.33, -0.985, -0.54), 0.125, 0.042), ((0.44, -0.875, -0.52), 0.14, 0.046), ((0.545, -0.76, -0.485), 0.12, 0.044)]
         for i, ((x, y, z), tall, wide) in enumerate(teeth):
             parts.append(roll(f"JawTooth{s}{i}", [(s * x, y, z - 0.02), (s * (x + 0.015), y - 0.02, z + tall * 0.55), (s * (x + (0.03 if i == 0 else 0)), y + 0.015, z + tall)], lambda u, w=wide: w * (1.02 - u) ** 0.6, W.BONE, us=4, sides=5, thick=0))
-        for i, (x, y, z) in enumerate(((0.80, -0.13, -0.16), (0.79, -0.29, -0.33))):  # rivets through bone and steel
+        for i, (x, y, z) in enumerate(((0.87, -0.09, -0.10), (0.855, -0.27, -0.27))):  # rivets through bone and steel
             parts.append(disc(f"Rivet{s}{i}", (s * (x + 0.055), y, z), (s, -0.25, 0), 0.052, [(1, -0.03), (0.85, 0.025), (0, 0.045)], RIM, 9))
         for i, d in enumerate((0.0,)):  # raw hide wound round the branch
-            ring = [(s * (0.655 + d * 0.6) + s * 0.115 * math.cos(a) * 0.7, -0.58 + d + 0.115 * math.cos(a) * 0.55 * -1, -0.475 + d * -0.35 + 0.125 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)]
+            ring = [(s * (0.690 + d * 0.6) + s * 0.115 * math.cos(a) * 0.7, -0.58 + d + 0.115 * math.cos(a) * 0.55 * -1, -0.475 + d * -0.35 + 0.125 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)]
             parts.append(roll(f"Binding{s}{i}", ring, 0.045, PELT.trim, us=7, sides=4, thick=0))
     return A.visor(*parts)
 

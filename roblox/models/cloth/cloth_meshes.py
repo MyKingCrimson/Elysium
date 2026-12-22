@@ -150,6 +150,28 @@ def gown_points(rows, front, back, flare=0.40, power=1.3, bell=1.0):
     return points
 
 
+def lady_points(angles, rows, front, back, wide, train, out=0.0, power=1.3):
+    """A full gown: it swings out from a drawn-in waist and runs into a train; angles past -90 and 270 make its front edges cross."""
+    def points():
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            ring = []
+            for k, deg in enumerate(angles):
+                c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                long = front + (back - front) * ((s + 1) / 2) ** power
+                half_w, half_d = (1.0 + out) * (1 + wide * t ** 0.9), (0.56 + out) * (1 + wide * 1.7 * t ** 0.9 + train * t ** 1.3 * max(s, 0.0))
+                y = half_d * math.copysign(abs(s) ** SKIRT_POWER, s) - (0.05 + 0.15 * t if deg < -90 else 0.0)  # the wrap lies on top
+                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), y, 0.06 - long * t))
+            grid.append(ring)
+        return grid
+    return points
+
+
+LADY_ANGLES = (-97, -62, -28, 2, 32, 62, 90, 118, 148, 178, 208, 242, 277)
+LADY_OVER_ANGLES = (-52, -22, 8, 36, 63, 90, 117, 144, 172, 202, 232)
+
+
 def coat_tail_points():
     """Two long tails behind, from hip to hip, closing over the seat and parting toward the ends."""
     grid = []
@@ -225,20 +247,49 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
          "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
-         "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
+         "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, 2.55, 2.80, 0.52, 0.75), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 2.45, 0.62, 0.70, 0.055, 1.6), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
-         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "ArmingSkirtCoins": (10, 0.02, 0.16)}
+         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyGown": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.02, 0.16)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyGown": 5, "LadyOver": 5, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
+
+
+def embroider(d, w, h, field, thread, sides):
+    """Silver thread on darker satin: a border of leaning leaves along the hem (and the open front edges), sprigs above it."""
+    d.rectangle([0, 0, w, h], fill=field)
+    dim = tuple(int(k * 0.72 + f * 0.28) for k, f in zip(thread, field))
+    def leaf(x, y, lean, rx, ry, tone):
+        pts = [(x + math.cos(a) * rx * math.cos(lean) - math.sin(a) * ry * math.sin(lean) * 0.5, y + math.cos(a) * rx * math.sin(lean) + math.sin(a) * ry * math.cos(lean)) for a in np.linspace(0, 2 * math.pi, 12)]
+        d.polygon(pts, fill=tone)
+    for y, k in ((h - 8, 5), (h - 74, 3)):
+        d.line([0, y, w, y], fill=thread, width=k)
+    step = w / 22
+    for i in range(23):
+        x = i * step
+        d.line([(x + step * t, h - 41 + 11 * math.sin(2 * math.pi * t)) for t in np.linspace(0, 1, 9)], fill=thread, width=3)
+        leaf(x + step * 0.25, h - 54, 0.9, 4, 9, thread)
+        leaf(x + step * 0.75, h - 28, 0.9, 4, 9, thread)
+    for row in range(3):
+        for i in range(11):
+            x, y = (i + 0.5 * (row % 2)) * w / 11 + 6, h - 104 - row * 46
+            d.line([x, y + 12, x, y - 10], fill=dim, width=2)
+            leaf(x, y - 12, 0, 2.5, 7, dim)
+            leaf(x - 5, y - 1, 0, 2.5, 5, dim)
+            leaf(x + 5, y - 1, 0, 2.5, 5, dim)
+    if sides:
+        for x in (0, w - 11):
+            d.rectangle([x, 0, x + 11, h], fill=thread)
+            for y in range(6, h, 20):
+                d.ellipse([x + 3, y, x + 8, y + 9], fill=field)
 
 
 def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") -> None:
     """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
-    w, h = (1024, 512) if kind == "ArmingSkirtCoins" else MAP  # coins need the pixels
+    w, h = (1024, 512) if kind in ("ArmingSkirtCoins", "LadyGown", "LadyOver") else MAP  # coins and embroidery need the pixels
     rng = np.random.default_rng(5)
 
     def noise(cx, cy):
@@ -265,6 +316,10 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     else:
         d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
         d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
+    if kind == "LadyGown":
+        embroider(d, w, h, (196, 197, 200), (255, 255, 255), True)
+    if kind == "LadyOver":
+        embroider(d, w, h, (128, 130, 136), (255, 255, 255), True)
     if coat:
         # u runs from the right front edge, round the back, to the left front edge
         seam, facing = (150, 144, 136), (206, 201, 192)
@@ -309,7 +364,7 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     if kind in FOLDS:  # the valleys lie in shade
         wave = np.array([[fold(kind, x / w, y / h)[0] for x in range(w)] for y in range(0, h, 8)]).repeat(8, 0)[:h]
         deep = 0.62 if kind.startswith("ArmCloak") else 0.34
-        shade *= 1.06 - deep + deep * wave
+        shade = shade * (1.06 - deep + deep * wave)
     if kind == "TornCape":  # pale like ash at the shoulders, burnt at the torn end, embers long out
         shade *= 1.10 - 0.62 * np.clip((v - 0.35) / 0.65, 0, 1) ** 1.2 * (0.8 + 0.35 * noise(26, 60))
     shade *= 0.95 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.02 * rng.standard_normal((h, w))
@@ -357,7 +412,7 @@ def sheet(kind: str) -> dict:
                     point = (point[0], point[1], point[2] + torn * (fr - fine_rows + 4) / 3)
                 if kind.startswith("ArmCloak"):  # folds stand off the arm
                     out = (point[0] / math.hypot(point[0], point[1]), point[1] / math.hypot(point[0], point[1]))
-                if kind.startswith("ArmingSkirt") or kind in ("GownSkirt", "SweptSkirt", "FinTrain", "CoatTails"):  # folds stand off the squared ring round the hips
+                if kind.startswith("ArmingSkirt") or kind in ("GownSkirt", "SweptSkirt", "FinTrain", "CoatTails", "LadyGown", "LadyOver"):  # folds stand off the squared ring round the hips
                     n = 2 / SKIRT_POWER
                     gx, gy = math.copysign(abs(point[0]) ** (n - 1), point[0]), math.copysign(abs(point[1] / 0.6) ** (n - 1) / 0.6, point[1])
                     out = (gx / math.hypot(gx, gy), gy / math.hypot(gx, gy))
