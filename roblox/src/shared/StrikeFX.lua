@@ -772,6 +772,8 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		end
 		body.Width0, body.Width1 = widths[k], widths[k + 1]
 		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
+		body.LightEmission = if cut then cut.Emission or RIB.LightEmission else RIB.LightEmission
+		rim.LightEmission = body.LightEmission
 		body.Color = ColorSequence.new(colours.body)
 		rim.Color = ColorSequence.new(colours.rim)
 		body.Enabled = true

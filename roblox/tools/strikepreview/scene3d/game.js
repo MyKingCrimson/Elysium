@@ -1,0 +1,52 @@
+// Draws what the game's own strike code asked Roblox for (strikeschools/viewer/record.luau): Beams, particle bursts, point
+// lights and skinned meshes, frame by frame, with the uploaded textures. Close to Roblox, not equal to it: check the last look in Studio.
+export async function gameView(T,sc,cam,url,{night,sun,hemi}){
+ const D=await (await fetch(url)).json(),V=a=>new T.Vector3(...a),mix=(a,b,k)=>a+(b-a)*k;
+ if(!night){sc.background=new T.Color('#b4aed0');sc.fog=new T.Fog('#b4aed0',30,95);hemi.intensity=1.9;hemi.groundColor.set('#6f7a55')}
+ const tex={},load=async n=>{if(!n||tex[n])return;const t=await new T.TextureLoader().loadAsync('tex/'+D.tex[n]);t.wrapS=T.ClampToEdgeWrapping;t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;tex[n]=t};
+ for(const f of D.frames){for(const b of f.beams)await load(b.tex);for(const b of f.bursts)await load(b.tex)}
+ const mat=new Map(),white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
+ const matOf=n=>{if(!mat.has(n))mat.set(n,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{m:{value:tex[n]||white}},
+  vertexShader:`attribute vec2 q;attribute vec4 c;attribute float e;varying vec2 u;varying vec4 k;varying float g;void main(){u=q;k=c;g=e;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D m;varying vec2 u;varying vec4 k;varying float g;void main(){vec4 t=texture2D(m,u);float a=t.a*k.a;if(a<.003)discard;vec3 c=t.rgb*k.rgb;gl_FragColor=vec4(c*a,a*(1.-g));
+#include <colorspace_fragment>
+}`}));return mat.get(n)};
+ const pool=[];let used=0;const layer=(n,z)=>{let o=pool[used++];if(!o){o=new T.Mesh(new T.BufferGeometry(),matOf(n));o.frustumCulled=false;sc.add(o);pool.push(o)}o.material=matOf(n);o.renderOrder=10+z;o.visible=true;return o};
+ const put=(o,pos,q,c,e,id)=>{const g=o.geometry;g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('q',new T.Float32BufferAttribute(q,2));g.setAttribute('c',new T.Float32BufferAttribute(c,4));g.setAttribute('e',new T.Float32BufferAttribute(e,1));g.setIndex(id)};
+ const at=(keys,s)=>{for(let i=1;i<keys.length;i++)if(s<=keys[i][0]){const a=keys[i-1],b=keys[i],k=(s-a[0])/Math.max(1e-6,b[0]-a[0]);return a.slice(1).map((v,j)=>mix(v,b[j+1],k))}return keys[keys.length-1].slice(1)};
+ const lin=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace).toArray();
+ function beam(b,t){const P0=V(b.a),P3=V(b.b),P1=P0.clone().addScaledVector(V(b.ax),b.c[0]),P2=P3.clone().addScaledVector(V(b.bx),-b.c[1]),N=Math.max(1,b.seg);const pos=[],q=[],c=[],e=[],id=[];const eye=cam.position;
+  for(let i=0;i<=N;i++){const s=i/N,r=1-s;const p=P0.clone().multiplyScalar(r*r*r).addScaledVector(P1,3*r*r*s).addScaledVector(P2,3*r*s*s).addScaledVector(P3,s*s*s);
+   const tg=P1.clone().sub(P0).multiplyScalar(r*r).addScaledVector(P2.clone().sub(P1),2*r*s).addScaledVector(P3.clone().sub(P2),s*s);if(tg.lengthSq()<1e-9)tg.copy(P3).sub(P0);
+   const to=eye.clone().sub(p).normalize();let side=b.fc?tg.clone().cross(to).normalize():V(b.ay).lerp(V(b.by),s).normalize();const w=mix(b.w[0],b.w[1],s)/2;p.addScaledVector(to,b.z);
+   const v=1-(s*b.tl+b.to-t*b.ts);const col=lin(at(b.col,s)),al=1-at(b.al,s)[0];
+   for(const k of[-1,1]){const x=p.clone().addScaledVector(side,k*w);pos.push(x.x,x.y,x.z);q.push(k>0?1:0,v);c.push(...col,al);e.push(b.em)}
+   if(i<N){const k=i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  put(layer(b.tex,b.z),pos,q,c,e,id)}
+ // particles: born once from the recorded bursts, then moved in closed form per call (small fixed steps)
+ let seed=11;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};const parts=[];
+ for(const f of D.frames)for(const b of f.bursts)for(let i=0;i<b.n;i++){const d=V(b.d),x=new T.Vector3(1,0,0).cross(d);if(x.lengthSq()<1e-4)x.set(0,0,1);x.normalize();const y=d.clone().cross(x);const sp=b.spread*Math.PI/180;
+  const dir=d.clone().applyAxisAngle(x,(R()*2-1)*sp).applyAxisAngle(y,(R()*2-1)*sp);parts.push({b,t0:f.t,life:mix(b.life[0],b.life[1],R()),p:V(b.p),v:dir.multiplyScalar(mix(b.speed[0],b.speed[1],R())),rot:R()*6.28})}
+ function place(o,a){const p=o.p.clone(),v=o.v.clone(),h=1/120;for(let s=0;s<a;s+=h){v.addScaledVector(V(o.b.acc),h);v.multiplyScalar(Math.pow(.5,o.b.drag*h));p.addScaledVector(v,h)}return[p,v]}
+ function particles(t){const by={};for(const o of parts){const a=t-o.t0;if(a<0||a>=o.life)continue;const k=o.b.tex+'|'+o.b.z;(by[k]=by[k]||[]).push([o,a])}
+  for(const k in by){const pos=[],q=[],c=[],e=[],id=[];for(const[o,a]of by[k]){const b=o.b,u=a/o.life,[p,v]=place(o,a);const to=cam.position.clone().sub(p).normalize();let up=b.vel&&v.lengthSq()>.01?v.clone().projectOnPlane(to).normalize():new T.Vector3(0,1,0).projectOnPlane(to).normalize();const sd=up.clone().cross(to).normalize();
+    const s=at(b.size,u)[0]*.9,col=lin(at(b.col,u)).map(v=>D.tex[b.tex]=='dust_puff.png'?v*(night?.03:.35):v),al=(1-at(b.alpha,u)[0])*(D.tex[b.tex]=='dust_puff.png'?.12:1);p.addScaledVector(to,b.z);let q0=[0,1,0,1];if(b.flip){const n=b.flip,i=Math.min(n*n-1,Math.floor(u*n*n)),fx=i%n,fy=Math.floor(i/n);q0=[fx/n,(fx+1)/n,1-(fy+1)/n,1-fy/n]}
+    const k0=pos.length/3;for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const w=p.clone().addScaledVector(sd,x*s).addScaledVector(up,y*s);pos.push(w.x,w.y,w.z);q.push(x<0?q0[0]:q0[1],y<0?q0[2]:q0[3]);c.push(...col,al);e.push(b.em)}id.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+   const[n,z]=k.split('|');put(layer(n,+z),pos,q,c,e,id)}}
+ const lights=[0,1,2,3].map(()=>{const l=new T.PointLight('#fff',0,16,1.2);sc.add(l);return l});
+ // skinned meshes: the vertices follow the recorded joints
+ let S=null,meshes=[];if(D.frames.some(f=>f.meshes.length)){S=await (await fetch('splashes.json')).json();
+  const env=new T.Scene();env.background=new T.Color(night?'#1b1a2a':'#b4aed0');{const m=new T.Mesh(new T.SphereGeometry(40,24,12,0,6.3,1.75,1.4),new T.MeshBasicMaterial({color:night?'#0b0f0c':'#5f6b45',side:T.DoubleSide}));env.add(m);const u=new T.Mesh(new T.SphereGeometry(5),new T.MeshBasicMaterial({color:'#fff4e0'}));u.position.set(-17,16,7);if(!night)env.add(u)}
+  const pm=new T.PMREMGenerator(window.gl);var envMap=pm.fromScene(env).texture}
+ const inv={};const skins=f=>{f.meshes.forEach((m,i)=>{const d=S[m.mesh],g=m.mesh.endsWith('Glow');let o=meshes[i];if(!o||o.name!==m.mesh){if(o)sc.remove(o);const geo=new T.BufferGeometry();geo.setIndex(d.f.flat());geo.setAttribute('position',new T.Float32BufferAttribute(d.v.flat(),3));geo.setAttribute('normal',new T.Float32BufferAttribute(d.n.flat(),3));
+    o=new T.Mesh(geo,g?new T.MeshBasicMaterial({transparent:true}):new T.MeshStandardMaterial({roughness:.28,metalness:0,envMap,envMapIntensity:night?.5:.9,transparent:true}));o.name=m.mesh;o.frustumCulled=false;o.renderOrder=g?3:4;sc.add(o);meshes[i]=o}
+   o.visible=true;o.material.color.setRGB(...m.col,T.SRGBColorSpace);o.material.opacity=1-m.tr;const P=o.geometry.attributes.position.array,N=o.geometry.attributes.normal.array;
+   for(let v=0;v<d.v.length;v++){let x=0,y=0,z=0,a=0,b=0,c=0;for(let k=0;k<4;k++){const w=d.w[v][k];if(!w)continue;const B=m.bones[d.j[v][k]],r=d.rest[d.j[v][k]],q=[d.v[v][0]-r[0],d.v[v][1]-r[1],d.v[v][2]-r[2]],n=d.n[v];
+     x+=w*(B[0]+B[3]*q[0]+B[6]*q[1]+B[9]*q[2]);y+=w*(B[1]+B[4]*q[0]+B[7]*q[1]+B[10]*q[2]);z+=w*(B[2]+B[5]*q[0]+B[8]*q[1]+B[11]*q[2]);
+     a+=w*(B[3]*n[0]+B[6]*n[1]+B[9]*n[2]);b+=w*(B[4]*n[0]+B[7]*n[1]+B[10]*n[2]);c+=w*(B[5]*n[0]+B[8]*n[1]+B[11]*n[2])}
+    P.set([x,y,z],v*3);const l=Math.hypot(a,b,c)||1;N.set([a/l,b/l,c/l],v*3)}
+   o.geometry.attributes.position.needsUpdate=true;o.geometry.attributes.normal.needsUpdate=true});for(let i=f.meshes.length;i<meshes.length;i++)meshes[i].visible=false};
+ return t=>{used=0;const f=D.frames[Math.max(0,Math.min(D.frames.length-1,Math.round(t*D.fps)))];f.beams.forEach(b=>beam(b,t));particles(t);
+  lights.forEach((l,i)=>{const b=f.lights[i];l.intensity=b?b.b*5:0;if(b){l.position.set(...b.p);l.color.setRGB(...b.col,T.SRGBColorSpace);l.distance=b.r}});
+  skins(f);for(let i=used;i<pool.length;i++)pool[i].visible=false};
+}

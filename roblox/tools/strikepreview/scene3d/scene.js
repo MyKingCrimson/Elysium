@@ -616,6 +616,8 @@ function build(t){
 }
 if(Q.get('view')=='behind'){if(BC){cam.position.set(-11,7.2,4.6);cam.lookAt(4,4.2,0)}else{cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);if(BC){cam.position.set(BF?-2.2:-3.2,7.4,18.5);cam.lookAt(BF?4:2.7,4.9,0)}}
 if(Q.get('view')=='far'){cam.fov=70;cam.position.set(-6,8.5,23.5);cam.lookAt(3.4,3.6,0);cam.updateProjectionMatrix()}
+window.path=(n,fps)=>{const o=[];for(let i=0;i<n;i++){ARM.quaternion.copy(armQ(i/fps));hero.updateMatrixWorld(true);o.push([...W(HAND).toArray(),...W(TIPL).toArray()].map(v=>+v.toFixed(4)))}return o};
 window.END=BF?(BRK?3.6:4.6):BC?3.9:1.6;
-window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);bloodBuild(t);r.render(sc,cam)};
+const GAME=Q.get('g');if(GAME){window.gl=r;for(const m of[cut,bodyM])m.visible=false;const{gameView}=await import('./game.js');window.game=await gameView(T,sc,cam,GAME,{night:NIGHT,sun,hemi})}
+window.draw=t=>{if(GAME){ARM.quaternion.copy(armQ(t));hero.updateMatrixWorld(true);window.game(t);r.render(sc,cam);return}while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);bloodBuild(t);r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm,nodes:STRIPS.map(S=>S.nodes.length)});

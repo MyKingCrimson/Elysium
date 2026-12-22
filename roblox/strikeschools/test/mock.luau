@@ -35,7 +35,15 @@ local Vector3 = { new = vec, zero = vec(), xAxis = vec(1), yAxis = vec(0, 1), zA
 
 local C = {}
 local function cf(p, x, y, z) return setmetatable({ Position = p, XVector = x, YVector = y, ZVector = z, UpVector = y, LookVector = -z, kind = "CFrame" }, C) end
-C.__index = {}
+C.__index = function(a, k)
+	if k == "Rotation" then return cf(vec(), a.XVector, a.YVector, a.ZVector) end
+	if k == "Inverse" then return function(c)
+		local x, y, z = c.XVector, c.YVector, c.ZVector
+		return cf(vec(-c.Position:Dot(x), -c.Position:Dot(y), -c.Position:Dot(z)), vec(x.X, y.X, z.X), vec(x.Y, y.Y, z.Y), vec(x.Z, y.Z, z.Z))
+	end end
+	if k == "ToObjectSpace" then return function(c, d) return c:Inverse() * d end end
+	return nil
+end
 C.__add = function(a, v) return cf(a.Position + v, a.XVector, a.YVector, a.ZVector) end
 C.__sub = function(a, v) return cf(a.Position - v, a.XVector, a.YVector, a.ZVector) end
 C.__mul = function(a, b)
@@ -98,12 +106,13 @@ local IS = { Part = "BasePart", MeshPart = "BasePart" }
 local function new(class)
 	local inst = setmetatable({ kind = "Instance", d = { ClassName = class, Name = class }, kids = {}, attrs = {}, changed = {} }, I)
 	made[class] = (made[class] or 0) + 1
-	if class == "Part" then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
+	if class == "Part" or class == "MeshPart" then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
 	if class == "Trail" then inst.d.Enabled = false end
 	if class == "Highlight" then inst.d.Adornee = nil end
 	return inst
 end
 local calls = {}
+local emitted -- viewer/record.luau listens to every burst
 function calls:IsA(c) return self.d.ClassName == c or IS[self.d.ClassName] == c or c == "Instance" end
 function calls:GetChildren() local out = {} for k in self.kids do table.insert(out, k) end return out end
 function calls:GetDescendants()
@@ -127,8 +136,29 @@ function calls:SetAttribute(k, v) self.attrs[k] = v end
 function calls:GetPropertyChangedSignal(k) self.changed[k] = self.changed[k] or signal() return self.changed[k] end
 function calls:GetPivot() return self:FindFirstChild("HumanoidRootPart").CFrame end
 function calls:Destroy() for _, k in self:GetChildren() do k:Destroy() end self.Parent = nil self.d.dead = true end
-function calls:SetTextureOffset(o) assert(self.d.ClassName == "Beam" and o >= 0 and o <= 1, "texture offset outside 0..1") end
-function calls:Emit(n) assert(n == math.floor(n) and n > 0, "Emit wants a whole number") self.d.emitted = (self.d.emitted or 0) + n end
+function calls:SetTextureOffset(o) assert(self.d.ClassName == "Beam" and o >= 0 and o <= 1, "texture offset outside 0..1") self.d.offset = o end
+function calls:Clone()
+	local copy = new(self.d.ClassName)
+	for k, v in self.d do if k ~= "Parent" and k ~= "bones" then copy.d[k] = v end end
+	for _, k in self:GetChildren() do k:Clone().Parent = copy end
+	if self.d.bones then copy.d.bones = {} for i, b in self.d.bones do copy.d.bones[i] = copy:FindFirstChild(b.d.Name) end end
+	return copy
+end
+-- a skinned mesh as the importer leaves it: a MeshPart with one Bone per joint
+local function skinned(name, names, rest)
+	local part = new("MeshPart")
+	part.Name = name
+	part.d.bones = {}
+	for i, n in names do
+		local b = new("Bone")
+		b.Name = n
+		b.WorldCFrame = CFrame.new(vec(rest[i][1], rest[i][2], rest[i][3]))
+		b.Parent = part
+		part.d.bones[i] = b
+	end
+	return part
+end
+function calls:Emit(n) assert(n == math.floor(n) and n > 0, "Emit wants a whole number") if emitted then emitted(self, n) end self.d.emitted = (self.d.emitted or 0) + n end
 I.__index = function(self, k)
 	if calls[k] then return calls[k] end
 	if k == "WorldPosition" then return if self.d.follow then self.d.follow() else self.d.WorldPosition or vec() end
@@ -189,7 +219,7 @@ local anything
 anything = setmetatable({}, { __index = function(_, k) return setmetatable({ name = k }, { __index = function(_, j) return k .. "." .. j end }) end })
 local errors = {}
 return {
-	set = function(t) clock = t end, errors = errors, made = made, new = new, service = service, signal = signal, vec = vec, CFrame = CFrame,
+	set = function(t) clock = t end, onEmit = function(f) emitted = f end, errors = errors, made = made, new = new, skinned = skinned, service = service, signal = signal, vec = vec, CFrame = CFrame,
 	env = {
 		Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Vector2 = { new = function(x, y) return { X = x, Y = y } end },
 		Enum = anything, workspace = workspace, Instance = { new = new }, game = { GetService = function(_, n) return if n == "Workspace" then workspace else service(n) end },
