@@ -97,10 +97,11 @@ def coat_sleeve(tone, r=0.585, quilted=True):
                 relief=quilt if quilted else lambda c: 0.030 * (noise(c.x * 0.6, c.y * 2.0, 2.6, 5) - 0.5) + groove(c.eb - 0.06, 0.010, 0.007), layers=stitches(tone) if quilted else None)
 
 
-def joint(tone, z, r=0.525):
-    """The coat's cloth inside an elbow or knee: a drum round the hinge at height z, so a bent limb shows cloth and no gap."""
+def joint(tone, z, r=0.46):
+    """The coat's cloth inside an elbow or knee: a drum round the hinge at height z, so a bent limb shows cloth and no gap.
+    It stays inside the limb's block (half a stud, less the wear padding of ItemModels), so it never pokes through a drawn sleeve when the coat is off."""
     turn = [-24, 0, 28, 50, 68, 82, 90]
-    return limb("Joint", [(z + r * math.sin(math.radians(a)), 0.505, max(r * math.cos(math.radians(a)), 0.012)) for a in turn], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=7, tone=tone, rims="",
+    return limb("Joint", [(z + r * math.sin(math.radians(a)), 0.46, max(r * math.cos(math.radians(a)), 0.012)) for a in turn], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=7, tone=tone, rims="",
                 relief=lambda c: 0.020 * (noise(c.x * 0.5, c.y * 2.4, 3.0, 6) - 0.5))
 
 

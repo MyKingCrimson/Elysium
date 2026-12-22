@@ -508,7 +508,7 @@ class Gold(Design):
         c.H += 1.4 * (1 - np.abs(2 * t - 1)) ** 0.8 * smooth(14, 22, c.Y)
         c.patch(c.band(-6, 10), "#CDB98A", 1.2, 1.6)
         c.patch(c.band(10, 17), self.trim, 1.4, 1.8, 0.15).stitch([(0.1, 13.5), (255.9, 13.5)], self.thread)
-        self.short(c, 58, 7)
+        self.short(c, 67, 7)
 
         def ring(q):
             q.dye(np.ones_like(q.A), self.metal, 0.6)
@@ -940,13 +940,13 @@ class Adamantine(Design):
         c = self.new(256, k=4)
         self.stuff(c).folds(0.7, 8, 40)
         c.patch(c.Y - 30 - 6 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256), "#96764E", 3.0, 4)
-        self.short(c, 52, 7, self.leather)
+        self.short(c, 64, 7, self.leather)
         return self.forearm(c, 76, 98, lambda q: self.guard(q))
 
     def left_sleeve(self):
         c = self.new(256, k=4)
         self.stuff(c).folds(0.7, 8, 40)
-        self.short(c, 52, 7, self.leather)
+        self.short(c, 64, 7, self.leather)
         return self.forearm(c, 76, 98, lambda q: self.guard(q))
 
     def guard(self, q):
@@ -1159,7 +1159,7 @@ class Hunter(Design):
         foot = c.Y - 26 - 8 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256)
         c.patch(foot, self.leather, 1.8, 2.4)
         c.stitch([(x, 23.4 + 8 * np.cos(2 * np.pi * (x - ARM_OUT) / 256)) for x in np.arange(0, 257, 6.0)], self.thread)
-        c.cut(50 + 1.2 * c.noise(4) - c.Y)
+        c.cut(62 + 1.2 * c.noise(4) - c.Y)
 
         def bound(q):
             self.wraps(q, 60, 124, "#6E5A42", 7, 4.0)
