@@ -276,7 +276,7 @@ def med_glove(m):
 def med_greave(m):
     boot = limb("Shaft", [(-0.60, 0.56, 0.57), (-0.1, 0.565, 0.575), (0.36, 0.56, 0.565)], FULL, 6, us=BOX, vs=3, tone=m.leather, rims="", relief=seams)
     return [boot, A.joint(m.cloth, KNEE)] + half_plate(m, "Shin", [(-0.56, 0.60, 0.63), (0.0, 0.605, 0.645), (0.44, 0.60, 0.63)], 4, 31, (-0.36, 0.16), 0.585, shape="lancet", n=5, us=7, belly=0.08) \
-        + [S.poleyn("Knee", [(0.30, 0.60, 0.635), (0.62, 0.605, 0.65), (0.96, 0.585, 0.61)], "lancet", m.main, n=4.5, edge=m.skin["relief"], layers=m.skin.get("layers"))]
+        + [S.poleyn("Knee", [(0.30, 0.60, 0.635), (0.62, 0.605, 0.65), (0.96, 0.585, 0.61)], "lancet", m.main, n=4.5, edge=N.moon_knee if m.name == "Silver" else m.skin["relief"], layers=m.skin.get("layers"))]
 
 
 def med_boot(m):

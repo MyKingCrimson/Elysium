@@ -55,6 +55,11 @@ def beams(c):
     return -0.014 * c.ink
 
 
+def moon_knee(c):
+    """One small moon, horns up: whole circles on a pair of knees look back like eyes."""
+    return inlaid(c, c.x, c.y - c.height * 0.62, 0.12) + border(c, 0.030, 0.018, 0.012)[0]
+
+
 INK = lambda c, h: [(c.ink, NIELLO)]
 
 
@@ -165,7 +170,7 @@ def silver_greave():
     def shin(c):
         return side_rings(c, -0.62, (0.56, 0.78), 0.010, 116) + border(c, 0.034, 0.02, 0.014, "b")[0]
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.60, 0.62), (0.42, 0.58, 0.60)], FULL, 5.5, us=BOX, vs=4, tone=SI, relief=shin, rims="", layers=INK)]
-    parts.append(S.poleyn("Knee", [(0.10, 0.60, 0.635), (0.50, 0.605, 0.655), (0.98, 0.59, 0.62)], "lancet", SI, n=4.5, edge=lambda c: rings(c, c.x, c.y - c.height * 0.66, (0.11, 0.19), 0.014) + border(c, 0.030, 0.018, 0.012)[0], layers=INK))
+    parts.append(S.poleyn("Knee", [(0.10, 0.60, 0.635), (0.50, 0.605, 0.655), (0.98, 0.59, 0.62)], "lancet", SI, n=4.5, edge=moon_knee, layers=INK))
     parts.append(moon("CalfMoon", -0.44, 0.625, 0.64, 116, 48, 0.36, 0.42, SI_DEEP, n=5.5, us=9))
     return parts + [A.joint(NIGHT, KNEE)]
 
