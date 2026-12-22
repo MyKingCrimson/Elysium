@@ -291,11 +291,12 @@ local StrikeData = {
 					After = 0.1, Time = 0.26, Stagger = 0.18, Next = 0.05, -- after a finisher: seconds; seconds per joint, spread along a finger, wait of each older splash
 					Over = 4.6, Behind = 0.6, -- where it gathers: studs above the victim's root (2 clear of the head) and behind it
 					-- from there a thin stream runs over to the blade: the tip when it is held up, else the hilt, from above; never in front of the victim
-					Stream = { Strands = { [0] = 1, 2, 2, 2 }, Points = 8, From = 0.23, Run = 0.18, Tail = 0.46, TailRun = 0.2, Width = { 0.6, 0.2 }, Twist = 0.17, Turns = 1.5, Spin = 7, Scroll = 5, Soft = 0.18, Lift = 0.8 }, -- seconds after the pull starts; studs at the gathering point and at the blade; Twist = studs the strands stand off the middle; Lift = studs its bend rises
+					Stream = { Strands = { [0] = 1, 2, 2, 2 }, Points = 8, From = 0.23, Run = 0.18, Tail = 0.46, TailRun = 0.2, Width = { 0.6, 0.2 }, Twist = 0.17, Turns = 1.5, Spin = 7, Scroll = 5, Soft = 0.18, Lift = 0.8, Bow = 2 }, -- seconds after the pull starts; studs at the gathering point and at the blade; Twist = studs the strands stand off the middle; Lift, Bow = studs its bend rises, and stands out to the sword hand so it comes down beside the head
 				},
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
-					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.24, 0.12 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 5, 10 } },
+					-- gone before the stream is: nothing of it stays behind
+					Drop = { Asset = "StrikeGlow", Life = { 0.35, 0.5 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.24, 0.12 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 5, 10 } },
 				},
 			},
 		} :: { [string]: any },

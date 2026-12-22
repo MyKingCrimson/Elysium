@@ -916,7 +916,8 @@ local function stream(row: any, attacker: Model?, from: Vector3, startsAt: numbe
 			local front = (t - cfg.From) / cfg.Run * (1 + cfg.Soft)
 			local tail = (t - tailAt) / cfg.TailRun * (1 + cfg.Soft)
 			-- level with the gathering point until it is above the blade, then down to it
-			local bend = Vector3.new(home.X, math.max(from.Y, home.Y) + cfg.Lift, home.Z)
+			local hand = rootOf(attacker)
+			local bend = Vector3.new(home.X, math.max(from.Y, home.Y) + cfg.Lift, home.Z) + (if hand then hand.CFrame.LookVector:Cross(UP) * cfg.Bow else Vector3.zero)
 			local run = home - from
 			local side = run:Cross(UP)
 			side = if side.Magnitude > 1e-3 then side.Unit else Vector3.xAxis
@@ -1052,7 +1053,7 @@ elements.Blood = {
 						if joint.at == 1 then burst(row, { "Drop" }, at[k], (at[k] - start).Unit, Vector3.zero, 1 / fingers, 1) end
 					end
 				end
-				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.6, 1, drawn))
+				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.25, 0.75, drawn))
 				for k, joint in joints do
 					local a, b = neighbours(k)
 					local frame = facing(at[k], if k == 1 then at[2 + 3 * (fingers // 2)] - at[1] else at[b] - at[a], up)
