@@ -221,4 +221,17 @@ do
   print(table.concat(keys, "; "))
 end
 
+do -- every weapon and tool exists in all eleven metals; only the type's own metals have a recipe
+  local C, missing, n = require({__mod="CraftConfig"}), {}, 0
+  for typeId in pairs(C.Smithing.EveryMetal.Types) do
+    for _, m in ipairs(C.Smithing.EveryMetal.Metals) do
+      n += 1
+      if not D.resolve(typeId .. "_" .. m .. "@Common") then table.insert(missing, typeId .. "_" .. m) end
+    end
+  end
+  check("88 weapons and tools resolve " .. table.concat(missing, " "), n == 88 and #missing == 0)
+  check("no recipe for a gold sword", Rec.get("Smithing:Sword_Gold") == nil)
+  check("rings keep their own metals", D.resolve("Ring_Obsidian@Common") == nil)
+end
+
 print(("%d passed, %d failed"):format(pass, fail))

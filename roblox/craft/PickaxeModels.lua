@@ -163,17 +163,8 @@ local function point(model, head, sign, eyeHalf, spec, color, mat, refl, glow)
 	tip.Parent = model
 end
 
-function P.build(itemId)
-	local def = D.get(itemId)
-	local pick = def and D.pickaxeOf(def)
-	local tier = pick and pick.tier or 1
-	local L = P.Looks[tier] or P.Looks[1]
-	local m = Instance.new("Model")
-	m.Name = "CraftTool"
-	m:SetAttribute("Tier", tier)
-	local grip = part(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(), Color3.new(), Enum.Material.Wood, "Grip")
-	grip.Transparency = 1
-	local length = L.length
+-- The part-built pickaxe: the look of tiers without a mesh.
+local function drawn(m, L, length)
 	local hThick, hColor, hMat = L.handle[1], L.handle[2], L.handle[3]
 	-- haft: a little behind the hand, up to the head
 	cylZ(m, length + 0.5, hThick, CFrame.new(0, 0, -(length - 0.5) / 2), hColor, hMat, "Handle")
@@ -221,6 +212,48 @@ function P.build(itemId)
 			end
 		end
 	end
+end
+
+-- The sculpted pickaxe of its metal, turned and sized to the grip space above, or false when its mesh is not in
+-- the place. Sculpted, the haft runs along +Y with the points along X, the butt HAFT_BACK behind the hand.
+local HAFT, HAFT_BACK, BUTT = 2.83, 1.7, 0.5 -- butt to head; butt to hand; how far the butt sticks out behind the hand here
+local function sculpted(def, model, length)
+	local module = game:GetService("ReplicatedStorage"):FindFirstChild("ItemModels")
+	local ok, mesh = pcall(function()
+		local ItemModels = require(module)
+		local name = ItemModels.nameFor(def)
+		return name == "Pickaxe" .. def.craft.mat and ItemModels.build(def) or nil
+	end)
+	if not (ok and mesh) then return false end
+	local scale = (length + BUTT) / HAFT
+	local turn = CFrame.fromMatrix(Vector3.new(0, 0, BUTT - HAFT_BACK * scale), Vector3.yAxis, -Vector3.zAxis)
+	for _, d in ipairs(mesh:GetChildren()) do
+		if d:IsA("MeshPart") then
+			d.CFrame = turn * (d.CFrame.Rotation + d.CFrame.Position * scale)
+			d.Size *= scale
+			d.Anchored, d.CastShadow = false, true
+			d.Name = "Eye" -- what the light and the sparkle below hang on
+			d.Parent = model
+		end
+	end
+	mesh:Destroy()
+	return true
+end
+
+function P.build(itemId)
+	local def = D.get(itemId)
+	local pick = def and D.pickaxeOf(def)
+	local tier = pick and pick.tier or 1
+	local L = P.Looks[tier] or P.Looks[1]
+	local m = Instance.new("Model")
+	m.Name = "CraftTool"
+	m:SetAttribute("Tier", tier)
+	local grip = part(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(), Color3.new(), Enum.Material.Wood, "Grip")
+	grip.Transparency = 1
+	local length = L.length
+	local hThick = L.handle[1]
+	local head, eye = CFrame.new(0, 0, -length), L.head[1]
+	if not sculpted(def, m, length) then drawn(m, L, length) end
 	if L.runes then
 		for i, y in ipairs({ -0.16, 0, 0.16 }) do
 			local r = part(m, Vector3.new(eye.X + 0.02, 0.05, i == 2 and 0.3 or 0.18), head * CFrame.new(0, y, 0), L.glow[1], Enum.Material.Neon, "Rune")

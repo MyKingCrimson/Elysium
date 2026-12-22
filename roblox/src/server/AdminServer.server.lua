@@ -104,6 +104,11 @@ end
 
 -- Forged items are never listed in ItemData (the combinations resolve on
 -- demand), so the menu builds their ids from the smithing tables.
+local function metalsOf(typeId, T) -- also the metals a type has no recipe for
+	local ok, metals = pcall(function() return require(ReplicatedStorage.Craft.CraftData).metalsOf(typeId) end)
+	return ok and metals or T.metals
+end
+
 local function forgeCatalog()
 	local C = craftConfig()
 	if not (C and C.Smithing and C.Smithing.Types and C.Materials) then return nil end
@@ -112,7 +117,7 @@ local function forgeCatalog()
 	for id, T in pairs(C.Smithing.Types) do
 		if not T.cut and T.metals then
 			table.insert(types, { id = id, name = T.name or id })
-			for _, m in ipairs(T.metals) do
+			for _, m in ipairs(metalsOf(id, T)) do
 				if not seen[m] and C.Materials[m] then
 					seen[m] = true
 					table.insert(metals, { id = m, name = C.Materials[m].name or m, lvl = C.Materials[m].smith or 0 })
@@ -141,7 +146,7 @@ local function craftCatalog()
 		for typeId, T in pairs(C.Smithing.Types) do
 			if not T.cut and T.metals then
 				local group = { id = typeId, name = T.name or typeId, kind = T.kind or "material", gems = T.gems and true or false, rows = {} }
-				for _, m in ipairs(T.metals) do
+				for _, m in ipairs(metalsOf(typeId, T)) do
 					local base = typeId .. "_" .. m
 					local def = ItemData.Items[base .. "@Common"]
 					if def then

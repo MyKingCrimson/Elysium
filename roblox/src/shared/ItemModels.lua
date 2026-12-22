@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .showHeld(char, def), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +17,7 @@ ItemModels.CFG = {
 	TintSuffix = "_Tint", -- meshes painted pale, coloured by the item's metal, stone or dye
 	HingeAttribute = "HingeOpen", -- on a hinged model: how far its piece is swung, 0 shut to 1 open
 	TintAttribute = "Tint",
+	ShownAttribute = "ItemModel", -- on a held weapon: the model it was changed to
 	DefaultMetal = Color3.fromRGB(128, 135, 143), -- a weapon nobody forged: plain steel
 	Held = { "EquippedWeapon", "OffHandWeapon" }, -- the names CombatServer gives the models in the hands
 	ArmourModel = "ElysiumArmor", -- ArmorVisuals.CFG.ModelName (that module requires this one, so it cannot be read from there)
@@ -45,7 +46,8 @@ ItemModels.CFG = {
 	-- never show through and the layers never z-fight. Outer layers stand further off than the ones they overlap:
 	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
 	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
-	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
+	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses. "<model><metal>" (SwordSilver) is that
+	-- metal's own smithing: used when its mesh is in the place, else the neutral model tinted to the metal.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
 		Spear = "Spear", Battleaxe = "Greataxe", Arrowheads = "Arrowheads", Helm = "PaladinHelm", Cuirass = "PaladinTorso",
@@ -92,21 +94,6 @@ local function armourName(def: ItemDef): string?
 	return (piece and family) and (family .. piece) or nil
 end
 
--- The model an item shows as, or nil when it has none yet (the caller keeps
--- its old drawing: nothing that works today depends on a mesh being present).
-function ItemModels.nameFor(def: ItemDef): string?
-	local craft = def.craft
-	local name = (def.id and CFG.ById[def.id])
-		or (craft and craft.ore and CFG.ById["Ore_" .. craft.ore])
-		or (setOf(def.look) and armourName(def))
-		or (craft and craft.type and CFG.Forged[craft.type])
-		or (def.model and Data[def.model] and def.model)
-		or (craft and craft.cat == "gem" and (def.cut and "CutGem" or "RoughGem"))
-		or armourName(def)
-		or (def.icon and CFG.Icon[def.icon])
-	return (name and Data[name]) and name or nil
-end
-
 local function folder(): Instance?
 	return ReplicatedStorage:FindFirstChild(CFG.Folder)
 end
@@ -118,6 +105,29 @@ function ItemModels.available(name: string): boolean
 		if not meshes:FindFirstChild(meshName) then return false end
 	end
 	return true
+end
+
+-- A forged item's model: its metal's own when that mesh is in the place, else the neutral one.
+local function forgedName(craft: { [string]: any }?): string?
+	local base = craft and craft.type and CFG.Forged[craft.type]
+	if not (craft and base) then return nil end
+	local own = base .. tostring(craft.mat)
+	return ItemModels.available(own) and own or base
+end
+
+-- The model an item shows as, or nil when it has none yet (the caller keeps
+-- its old drawing: nothing that works today depends on a mesh being present).
+function ItemModels.nameFor(def: ItemDef): string?
+	local craft = def.craft
+	local name = (def.id and CFG.ById[def.id])
+		or (craft and craft.ore and CFG.ById["Ore_" .. craft.ore])
+		or (setOf(def.look) and armourName(def))
+		or forgedName(craft)
+		or (def.model and Data[def.model] and def.model)
+		or (craft and craft.cat == "gem" and (def.cut and "CutGem" or "RoughGem"))
+		or armourName(def)
+		or (def.icon and CFG.Icon[def.icon])
+	return (name and Data[name]) and name or nil
 end
 
 ---------------------------------------------------------------------------
@@ -212,6 +222,39 @@ function ItemModels.tintHeld(char: Model, color: Color3?)
 			ItemModels.tint(held, color or CFG.DefaultMetal)
 		end
 	end
+end
+
+-- Swaps the meshes on a held weapon's grip; the grip keeps its weld, trails and attributes.
+local function remesh(held: Model, name: string): boolean
+	local grip = held.PrimaryPart
+	local fresh = grip and cloneMeshes(name, nil)
+	if not (grip and fresh) then return false end
+	for _, d in ipairs(held:GetChildren()) do
+		if d:IsA("MeshPart") and d ~= grip then d:Destroy() end
+	end
+	for _, d in ipairs(fresh:GetChildren()) do
+		local mesh = d :: BasePart
+		mesh.CastShadow = true
+		mesh.CFrame = grip.CFrame * mesh.CFrame
+		weld(grip, mesh)
+		mesh.Parent = held
+	end
+	fresh:Destroy()
+	held:SetAttribute(CFG.TintAttribute, nil)
+	held:SetAttribute(CFG.ShownAttribute, name)
+	return true
+end
+
+-- Shows the item in hand as its own metal: that metal's model when there is one, else the tinted neutral one.
+function ItemModels.showHeld(char: Model, def: ItemDef?)
+	local held = char:FindFirstChild(CFG.Held[1])
+	local craft = def and def.craft
+	if def and held and held:IsA("Model") and held:GetAttribute("MeshBuilt") and held:GetAttribute("WeaponName") == def.weapon then
+		local shown = held:GetAttribute(CFG.ShownAttribute)
+		local want = forgedName(craft) or (shown and def.model) -- a plain weapon only changes if a forged one was shown
+		if want and Data[want] and want ~= (shown or (craft and CFG.Forged[craft.type])) then remesh(held, want) end
+	end
+	ItemModels.tintHeld(char, def and def.iconColor)
 end
 
 local function scaled(v: Vector3, size: Vector3): Vector3

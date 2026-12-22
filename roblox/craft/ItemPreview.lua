@@ -156,7 +156,11 @@ function P.model(id)
 	local weapons = ReplicatedStorage:FindFirstChild("Weapons")
 	local wm = def.model and weapons and weapons:FindFirstChild(def.model)
 	local craft = def.craft or {}
-	if wm then
+	-- the sculpted mesh, in the item's own metal
+	local okMesh, mesh = pcall(function() return craft.type and require(ReplicatedStorage.ItemModels).build(def) end)
+	if okMesh and mesh then
+		return mesh
+	elseif wm then
 		local clone = wm:Clone()
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then

@@ -302,6 +302,12 @@ C.Smithing = {
 	BarValueMarkup = 1.15, -- bar guide value = inputs value x this (proposed)
 	ProductValueMarkup = 1.25,
 
+	-- Weapons and tools exist in every one of these metals. Where a type's own `metals` leaves one out there is no
+	-- recipe for it: it can be given (F2 menu, gifts, loot) but not smithed.
+	EveryMetal = {
+		Metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" },
+		Types = { Pickaxe = true, Hammer = true, Hatchet = true, Dagger = true, Sword = true, Mace = true, Spear = true, Battleaxe = true },
+	},
 	-- Item types forged at the anvil or the jeweller's bench.
 	--   bars, comps: inputs; out: how many made; hits: hammer beats (complexity)
 	--   lvl: added to the material's smithing level; xpPerBar: smithing xp per bar used
