@@ -82,7 +82,7 @@ if __name__ == "__main__":
     for f in files[1:]:
         d = json.load(open(f)); o = pairs(models, d); m = d["marks"] + [[len(d["frames"]), ""]]
         for (a, n), (b, _) in zip(m, m[1:]):
-            if n.endswith("Air") and "weapon in floor" in o: o["weapon in floor"][a:b] = 0  # recorded without the jump
+            if d.get("info", {}).get(n, [""])[-1] == "air" and "weapon in floor" in o: o["weapon in floor"][a:b] = 0  # recorded without the jump
             hit = {k: ((q[a:b] > EPS).sum(), q[a:b].max(), int(q[a:b].argmax())) for k, q in o.items() if q[a:b].max() > EPS}
             any_ = np.stack([q[a:b] for q in o.values()]).max(0) > EPS
             tot += b - a; bad += any_.sum()

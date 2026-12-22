@@ -8,7 +8,7 @@ import numpy as np
 v = "-v" in sys.argv; T, E, bad = [], [], []
 for f in [a for a in sys.argv[1:] if a != "-v"]:
     d = json.load(open(f)); F = np.array(d["frames"]).reshape(len(d["frames"]), -1, 7); at = {n: i for i, n in d["marks"]}
-    for m, (a, b, kind, src) in d["info"].items():
+    for m, (a, b, kind, src, *_) in d["info"].items():
         if m.endswith("Air") and kind == "thrust": continue  # recorded without the fall
         if kind == "strike" or src in ("Butt",) or not d["weapon"]: continue
         G = F[:, 16 if src == "L" else 15]; w, x, y, z = G[:, 3:].T

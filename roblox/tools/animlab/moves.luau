@@ -10,7 +10,7 @@ for _ = 1, 20 do b:step(1 / 60, Vector3.zero) table.insert(frames, b:record()) e
 for _, m in ipairs(MV.moves(b.set)) do
 	table.insert(marks, string.format('[%d,"%s"]', #frames, m.id))
 	b:attack(m.slot, m.index)
-	table.insert(info, string.format('"%s":[%.1f,%.1f,"%s","%s"]', m.id, b.clip.marks.HitStart or 0, b.clip.marks.HitEnd or 0, b.clip.type or "", m.src or ""))
+	table.insert(info, string.format('"%s":[%.1f,%.1f,"%s","%s","%s"]', m.id, b.clip.marks.HitStart or 0, b.clip.marks.HitEnd or 0, b.clip.type or "", m.src or "", m.kind or ""))
 	for _ = 1, b.clip.len do b:step(1 / 60, Vector3.zero) table.insert(frames, b:record()) end
 	for _ = 1, 14 do b:step(1 / 60, Vector3.zero) end
 end
