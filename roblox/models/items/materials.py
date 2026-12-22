@@ -137,17 +137,29 @@ def cut_gem():
     return [S._tag(S.lathe("Stone", family, profile, 8), layer) for family, layer in (("Gem", "lo"), (STONE, "hi"))]
 
 
+def _struck(kind: str, u, v):
+    """1 where a coin stands proud, 0 in its hollows: the faces of the coins pressed into the Gilded Path (u right, v down)."""
+    r = np.hypot(u, v)
+    if kind == "sun":
+        q = np.arctan2(v, u) / (math.pi / 4)
+        art = (np.abs(r - 0.28) < 0.075) | ((r > 0.44) & (r < 0.72) & (np.abs(q - np.round(q)) * (math.pi / 4) * r < 0.085))
+    elif kind == "ruler":
+        art = (np.hypot(u, v + 0.16) < 0.3) | ((v > 0.12) & (v < 0.56) & (np.abs(u) < 0.2 + (v - 0.12) * 0.75))
+    else:  # crown
+        points = np.abs((u + 0.5) % 0.334 - 0.167) < 0.03 + (v + 0.42) * 0.22
+        art = (np.abs(u) < 0.5) & (((v > 0.12) & (v < 0.42)) | ((v <= 0.12) & (v > -0.42) & points))
+    return ((r > 0.84) | (art & (r < 0.77))).astype(float)
+
+
 def coins():
-    """Struck gold: a beaded rim and the assayer's wedges on every face."""
+    """Struck gold: the same sun, ruler and crown as the coins in the Gilded Path."""
     R, half = 0.215, 0.021
-    m = _mark(400)
-    reach = lambda x, z: np.hypot(x, z) / R
-    bead = lambda x, z: (np.abs(reach(x, z) - 0.84) < 0.05) & (np.cos(np.arctan2(z, x) * 30) > 0)
-    height = lambda x, z: 0.005 * (reach(x, z) > 0.92) + 0.004 * bead(x, z) + 0.006 * _marked(m, x, z, 1.5 * R)[1]
     out = []
-    for i, (x, y, z, tilt, turn) in enumerate(((0, 0, 0, 0, 0), (0.03, 0.02, 1, 0, 50), (-0.02, 0.03, 2, 0, 200), (0.01, -0.01, 3, 0, 320), (0.29, -0.13, 2.1, 52, 20))):
-        coin = S.dish(f"Coin{i}", "Gold", R, lambda x, z: -half + 0 * x, lambda x, z: half + 0 * x, (0, 1), 12, lambda x, z: -half + 0.004 - height(x, z), lambda x, z: half - 0.004 + height(x, z),
-                      ["Gold~r0.9~h0.1", "Gold#8A6A30~r1.4~h0"], lambda x, z, s: ((reach(x, z) > 0.76) & (reach(x, z) < 0.93) & ~bead(x, z)).astype(int), fine=(60, 200))
+    lies = (("crown", 0, 0, 0, 0, 0), ("ruler", 0.03, 0.02, 1, 0, 50), ("crown", -0.02, 0.03, 2, 0, 200), ("sun", 0.01, -0.01, 3, 0, 320), ("ruler", 0.29, -0.13, 2.1, 52, 20))
+    for i, (kind, x, y, z, tilt, turn) in enumerate(lies):
+        proud = lambda x, z, kind=kind: _struck(kind, x / R, -z / R)
+        coin = S.dish(f"Coin{i}", "Gold", R, lambda x, z: -half + 0 * x, lambda x, z: half + 0 * x, (0, 1), 12, lambda x, z: -half + 0.004 - 0.007 * proud(x, z), lambda x, z: half - 0.004 + 0.007 * proud(x, z),
+                      ["Gold~r0.9~h0.1", "Gold#8A6A30~r1.4~h0"], lambda x, z, s: (proud(x, z) < 0.5).astype(int), fine=(90, 240))
         flat = forge.Matrix.Rotation(math.radians(tilt), 4, "Y") @ forge.Matrix.Rotation(math.radians(turn), 4, "Z") @ forge.Matrix.Rotation(math.radians(-90), 4, "X")
         for o in coin:
             o.matrix_basis = forge.Matrix.Translation((x, y, z * 2.05 * half)) @ flat
@@ -168,4 +180,4 @@ def arrowheads():
 
 ITEMS = {"Ore": ore, "Coal": coal, "ObsidianShard": obsidian_shard, "GlacialShard": glacial_shard,
          "Bar": bar, "RoughGem": rough_gem, "CutGem": cut_gem, "Coins": coins, "Arrowheads": arrowheads}
-MAP_SIZE = {name: 256 for name in ITEMS if name != "Bar"}  # small props; the bar has a stamp to read
+MAP_SIZE = {name: 256 for name in ITEMS if name not in ("Bar", "Coins")}  # small props; those two have a stamp to read
