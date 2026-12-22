@@ -49,18 +49,18 @@ class Tear:
         if u >= s[-1]: k = ramp(u, s[-1], 1); return [(side + str(len(s)), 1 - k), ('Rest', k)]
         for i in range(len(s) - 1):
             if u <= s[i + 1]: k = ramp(u, s[i], s[i + 1]); return [(side + str(i + 1), 1 - k), (side + str(i + 2), k)]
-    def bones(self):
-        out = [('Rest', (0, 0, 0), 0)]
+    def bones(self, lip=0, corner=0):
+        out = [('Rest', (0, 0, 0), 0, 0)]
         for side, sign in (('U', 1), ('L', -1)):
             for i, u in enumerate(self.stations):
                 w = self.half(u, side == 'L')
-                out.append((side + str(i + 1), (u / 2, self.centre(u) + sign * w, 0), -sign * w))
+                out.append((side + str(i + 1), (u / 2, self.centre(u) + sign * w, 0), -sign * w, lip * self.taper(u) ** .6 + (corner * self.rise(u) ** 2.2 if side == 'U' else 0))) # last: how high the edge stands here
         return out
 clean = lambda ws: [(b, k) for b, k in ws if k > 1e-4]
 
 def lips(name, t, lip, roll, rag, floor=False, corner=0):
     """Both raised edges. Section: bitten inner edge, crest, then down to nothing on the surface. floor: dark inside, for plate."""
-    p = Piece(name); p.bones = t.bones()
+    p = Piece(name); p.bones = t.bones(lip, corner)
     for lower in (0, 1):
         sign, side, rows = (-1 if lower else 1), 'UL'[lower], []
         for u in t.us:
@@ -76,7 +76,7 @@ def lips(name, t, lip, roll, rag, floor=False, corner=0):
 
 def hole(name, t, into=None, shade=None, z=.004):
     """What is seen through a tear: flat, darker under the upper edge."""
-    p = into or Piece(name); p.bones = t.bones(); rows = []
+    p = into or Piece(name); p.bones = p.bones or t.bones(); rows = []
     for u in t.us:
         lo, hi, y0 = t.half(u, 1), t.half(u, 0), t.centre(u); row = []
         for j in range(9):
@@ -101,14 +101,23 @@ def flap(name, t):
         rows.append(row)
     p.grid(rows); n = len(p.v); p.v += p.v[:]; p.c += p.c[:]; p.w += p.w[:]; p.f += [tuple(i + n for i in q[::-1]) for q in p.f]; return p # both faces, with their own normals: it is seen from either side as it folds
 
-def puncture(name, seed=4, n=30, r0=.17):
-    """A hole punched through plate: metal bent out in uneven points round a dark middle. One stud wide."""
-    p = Piece(name); rows = []
-    for i in range(n + 1):
-        a = (i % n) / n * math.tau; tooth = abs(math.sin(a * 2.5 + .4)) ** .7; r = r0 * (1 + .35 * noise(math.cos(a) * 2 + 5, seed) + .3 * noise(math.sin(a) * 2 + 9, seed + 1)); h = .05 + .1 * tooth * (1 + .5 * noise(a * 2, seed + 2))
-        row = [(0, .003, .04), (r * .8, .004, .06), (r, h * .7, .3), (r + .02 + .04 * tooth, h, 1), (r + .1, h * .45, .86), (r + .22, .001, .92)]
-        rows.append([p.point((math.cos(a) * d, math.sin(a) * d, z), s) for d, z, s in row])
-    p.grid(rows, flip=True); return p
+def puncture(name, seed=4, teeth=5):
+    """A hole punched through plate: five flat, hard metal points standing up round a small star. One stud wide, no smooth shading."""
+    p = Piece(name); p.hard = True
+    at = lambda a, d, z: (math.cos(a) * d, math.sin(a) * d, z)
+    def tri(a, b, c, shade):
+        k = [p.point(q, shade) for q in (a, b, c)]; p.f.append(tuple(k))
+    turn = [(i + .22 * noise(i * 3.1, seed)) / teeth * math.tau for i in range(teeth)] + [math.tau + .22 * noise(0, seed) / teeth * math.tau]
+    far = [.27 * (1 + .22 * noise(i * 2.3 + 1, seed + 2)) for i in range(teeth)]; far.append(far[0])
+    for i in range(teeth):
+        a, b, mid = turn[i], turn[i + 1], (turn[i] + turn[i + 1]) / 2; tall = .13 * (1 + .35 * noise(i * 1.7, seed + 5))
+        left, right, tip = at(a, far[i], .012), at(b, far[i + 1], .012), at(mid + .1 * noise(i * 4.1, seed + 6), .13, tall)
+        fold = at(mid, (far[i] + far[i + 1]) / 2 * math.cos((b - a) / 2) + .02, .03) # the crease where the point was bent up
+        tri((0, 0, .003), at(a, far[i], .003), at(b, far[i + 1], .003), .05)
+        for q in ((left, fold, tip), (fold, right, tip)): tri(*q, 1); tri(*q[::-1], .3)
+        for d, e in ((a, mid), (mid, b)):
+            u, v = (left, fold) if d == a else (fold, right); tri(u, at(d, .4, .001), at(e, .4, .001), .9); tri(u, at(e, .4, .001), v, .9)
+    return p
 
 def ink_line(name, seed=3, n=40):
     """A cut on skin: one flat, crooked, tapering line. One stud long."""
@@ -135,20 +144,38 @@ def tube(p, path, radius, closed=False, sides=6):
         rows.append([p.point(tuple(q + (x * math.cos(k / sides * math.tau) + y * math.sin(k / sides * math.tau)) * r), 1) for k in range(sides + 1)])
     p.grid(rows + (rows[:1] if closed else []), flip=True); return p
 
+def strands(p, t):
+    """The last threads of the weave, still holding across the tear. They shorten with it as it closes."""
+    for k, (u, v, sag) in enumerate(((-.2, -.27, .02), (.27, .2, -.025), (.36, .42, .015))):
+        a, b = np.array((u / 2, t.centre(u) + t.half(u, 0), .02)), np.array((v / 2, t.centre(v) - t.half(v, 1), .02)); q = Piece('')
+        tube(q, [tuple(a + (b - a) * i / 10 + np.array((sag * math.sin(math.pi * i / 10), 0, .012 * math.sin(math.pi * i / 10)))) for i in range(11)], .0045, sides=4)
+        n = len(p.v); p.v += q.v; p.c += [.95] * len(q.v); p.f += [tuple(i + n for i in f) for f in q.f]
+        for i in range(11):
+            ws = {}
+            for side, x, share in (('U', u, 1 - i / 10), ('L', v, i / 10)):
+                for bone, w in t.weights(x, side): ws[bone] = ws.get(bone, 0) + w * share
+            ws = clean(ws.items()); p.w += [ws] * 5
+    return p
+
 def pieces():
     cloth = Tear(6, .042, .2, (-.34, .1, .5), .8, .04)
     hide = Tear(21, .036, .125, (-.42, -.08, .3), .42, .035)
     plate = Tear(8, .05, .085, (-.05, .24, .36), .34, .02)
     # a loop of thread seen from above: hooked at both ends, so a row of them reads as sewing and not as bars
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
-    return [lips('TornClothEdge', cloth, .042, .05, .5), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
+    return [strands(lips('TornClothEdge', cloth, .042, .05, .5), cloth), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
         lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13), puncture('PuncturedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
-        tube(Piece('GoldStitch'), stitch, .035), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
+        tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 
 def normals(p):
-    v = np.array(p.v, float); n = np.zeros_like(v); half = len(v) // 2 if 'Flap' in p.name else len(v)
+    v = np.array(p.v, float); n = np.zeros_like(v)
+    if getattr(p, 'hard', False):
+        for q in p.f:
+            k = np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]]); n[list(q)] = k / max(np.linalg.norm(k), 1e-9)
+        return n
+    half = len(v) // 2 if 'Flap' in p.name else len(v)
     key = {}; same = [key.setdefault((i >= half,) + tuple(np.round(q, 5)), i) for i, q in enumerate(v)]
     for a, b, c in p.f:
         k = np.cross(v[b] - v[a], v[c] - v[a])
@@ -162,13 +189,13 @@ def centred(p):
 def lua(ps, tears):
     r = lambda x: ('%.4f' % x).rstrip('0').rstrip('.').replace('-0.', '-0.') if abs(x) > 5e-5 else '0'
     out = ['--!strict', '-- Purpose: shapes of the damage pieces (made by roblox/models/wounds/pieces.py, do not edit): size, middle, bones, where stitches cross.',
-        '-- Dependencies: none.', '-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.',
-        '-- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there.', '', 'return {']
+        '-- Dependencies: none.', '-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut, high } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.',
+        '-- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there, high = how far the edge stands up.', '', 'return {']
     for p in ps:
         mid, size = centred(p); out.append('\t%s = {' % p.name)
         out.append('\t\tSize = Vector3.new(%s), Middle = Vector3.new(%s),' % (', '.join(map(r, size)), ', '.join(map(r, mid))))
         if p.bones:
-            out.append('\t\tBones = {'); out += ['\t\t\t{ "%s", %s, %s, %s },' % (n, r(q[0]), r(q[1]), r(s)) for n, q, s in p.bones]; out.append('\t\t},')
+            out.append('\t\tBones = {'); out += ['\t\t\t{ "%s", %s, %s, %s, %s },' % (n, r(q[0]), r(q[1]), r(s), r(h)) for n, q, s, h in p.bones]; out.append('\t\t},')
         t = tears.get(p.name)
         if t:
             out.append('\t\tSeam = {'); out += ['\t\t\t{ %s },' % ', '.join(map(r, (u / 2, t.centre(u), t.half(u, 0), t.half(u, 1)))) for u in np.linspace(-.88, .88, 23)]; out.append('\t\t},')
@@ -213,7 +240,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); ps, tears = pieces(); data = {}
     for p in ps:
         n = normals(p); data[p.name] = {'v': np.round(p.v, 4).tolist(), 'n': np.round(n, 3).tolist(), 'c': [round(max(0, min(1, c)), 3) for c in p.c], 'f': [list(map(int, t)) for t in p.f],
-            'w': [[[b, round(k, 3)] for b, k in w] for w in p.w] if p.bones else None, 'b': [[n_, list(q), s] for n_, q, s in p.bones]}
+            'w': [[[b, round(k, 3)] for b, k in w] for w in p.w] if p.bones else None, 'b': [[n_, list(q), s] for n_, q, s, _ in p.bones]}
         print('%-16s %5d vertices %5d triangles %2d bones' % (p.name, len(p.v), len(p.f), len(p.bones)), 'size', np.round(centred(p)[1], 3))
     json.dump(data, open(os.path.join(OUT, 'pieces.json'), 'w'), separators=(',', ':'))
     open(os.path.join(HERE, '..', '..', 'src', 'shared', 'WoundPieceData.lua'), 'w').write(lua(ps, tears))

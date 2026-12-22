@@ -771,30 +771,30 @@ table.insert(NEW, { path = 'ReplicatedStorage.WoundPieceData', class = 'ModuleSc
 --!strict
 -- Purpose: shapes of the damage pieces (made by roblox/models/wounds/pieces.py, do not edit): size, middle, bones, where stitches cross.
 -- Dependencies: none.
--- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.
--- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there.
+-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut, high } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.
+-- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there, high = how far the edge stands up.
 
 return {
 	TornClothEdge = {
 		Size = Vector3.new(1, 0.4675, 0.053), Middle = Vector3.new(0, 0.1266, 0.0265),
 		Bones = {
-			{ "Rest", 0, 0, 0 },
-			{ "U1", -0.41, 0.0407, -0.0206 },
-			{ "U2", -0.29, 0.064, -0.0371 },
-			{ "U3", -0.17, 0.088, -0.0551 },
-			{ "U4", -0.06, 0.1936, -0.1612 },
-			{ "U5", 0.05, 0.2807, -0.2476 },
-			{ "U6", 0.15, 0.2054, -0.1675 },
-			{ "U7", 0.25, 0.0676, -0.0324 },
-			{ "U8", 0.4, 0.0457, -0.022 },
-			{ "L1", -0.41, -0.0049, 0.025 },
-			{ "L2", -0.29, -0.0003, 0.0273 },
-			{ "L3", -0.17, -0.0173, 0.0503 },
-			{ "L4", -0.06, -0.0112, 0.0437 },
-			{ "L5", 0.05, -0.015, 0.0481 },
-			{ "L6", 0.15, -0.0163, 0.0543 },
-			{ "L7", 0.25, -0.0002, 0.0354 },
-			{ "L8", 0.4, 0.0014, 0.0223 },
+			{ "Rest", 0, 0, 0, 0 },
+			{ "U1", -0.41, 0.0407, -0.0206, 0.0255 },
+			{ "U2", -0.29, 0.064, -0.0371, 0.0354 },
+			{ "U3", -0.17, 0.088, -0.0551, 0.0401 },
+			{ "U4", -0.06, 0.1936, -0.1612, 0.0418 },
+			{ "U5", 0.05, 0.2807, -0.2476, 0.0419 },
+			{ "U6", 0.15, 0.2054, -0.1675, 0.0405 },
+			{ "U7", 0.25, 0.0676, -0.0324, 0.0373 },
+			{ "U8", 0.4, 0.0457, -0.022, 0.0267 },
+			{ "L1", -0.41, -0.0049, 0.025, 0.0255 },
+			{ "L2", -0.29, -0.0003, 0.0273, 0.0354 },
+			{ "L3", -0.17, -0.0173, 0.0503, 0.0401 },
+			{ "L4", -0.06, -0.0112, 0.0437, 0.0418 },
+			{ "L5", 0.05, -0.015, 0.0481, 0.0419 },
+			{ "L6", 0.15, -0.0163, 0.0543, 0.0405 },
+			{ "L7", 0.25, -0.0002, 0.0354, 0.0373 },
+			{ "L8", 0.4, 0.0014, 0.0223, 0.0267 },
 		},
 		Seam = {
 			{ -0.44, 0.0168, 0.0131, 0.0197 },
@@ -826,23 +826,23 @@ return {
 	TornClothHole = {
 		Size = Vector3.new(1, 0.3094, 0.006), Middle = Vector3.new(0, 0.126, 0.007),
 		Bones = {
-			{ "Rest", 0, 0, 0 },
-			{ "U1", -0.41, 0.0407, -0.0206 },
-			{ "U2", -0.29, 0.064, -0.0371 },
-			{ "U3", -0.17, 0.088, -0.0551 },
-			{ "U4", -0.06, 0.1936, -0.1612 },
-			{ "U5", 0.05, 0.2807, -0.2476 },
-			{ "U6", 0.15, 0.2054, -0.1675 },
-			{ "U7", 0.25, 0.0676, -0.0324 },
-			{ "U8", 0.4, 0.0457, -0.022 },
-			{ "L1", -0.41, -0.0049, 0.025 },
-			{ "L2", -0.29, -0.0003, 0.0273 },
-			{ "L3", -0.17, -0.0173, 0.0503 },
-			{ "L4", -0.06, -0.0112, 0.0437 },
-			{ "L5", 0.05, -0.015, 0.0481 },
-			{ "L6", 0.15, -0.0163, 0.0543 },
-			{ "L7", 0.25, -0.0002, 0.0354 },
-			{ "L8", 0.4, 0.0014, 0.0223 },
+			{ "Rest", 0, 0, 0, 0 },
+			{ "U1", -0.41, 0.0407, -0.0206, 0 },
+			{ "U2", -0.29, 0.064, -0.0371, 0 },
+			{ "U3", -0.17, 0.088, -0.0551, 0 },
+			{ "U4", -0.06, 0.1936, -0.1612, 0 },
+			{ "U5", 0.05, 0.2807, -0.2476, 0 },
+			{ "U6", 0.15, 0.2054, -0.1675, 0 },
+			{ "U7", 0.25, 0.0676, -0.0324, 0 },
+			{ "U8", 0.4, 0.0457, -0.022, 0 },
+			{ "L1", -0.41, -0.0049, 0.025, 0 },
+			{ "L2", -0.29, -0.0003, 0.0273, 0 },
+			{ "L3", -0.17, -0.0173, 0.0503, 0 },
+			{ "L4", -0.06, -0.0112, 0.0437, 0 },
+			{ "L5", 0.05, -0.015, 0.0481, 0 },
+			{ "L6", 0.15, -0.0163, 0.0543, 0 },
+			{ "L7", 0.25, -0.0002, 0.0354, 0 },
+			{ "L8", 0.4, 0.0014, 0.0223, 0 },
 		},
 	},
 	TornClothFlap = {
@@ -851,23 +851,23 @@ return {
 	TornLeatherEdge = {
 		Size = Vector3.new(1, 0.3306, 0.0437), Middle = Vector3.new(0, 0.0913, 0.0218),
 		Bones = {
-			{ "Rest", 0, 0, 0 },
-			{ "U1", -0.41, 0.0281, -0.0191 },
-			{ "U2", -0.29, 0.0554, -0.0266 },
-			{ "U3", -0.21, 0.0713, -0.035 },
-			{ "U4", -0.125, 0.1369, -0.1014 },
-			{ "U5", -0.04, 0.1917, -0.1601 },
-			{ "U6", 0.055, 0.1503, -0.1187 },
-			{ "U7", 0.15, 0.0706, -0.0371 },
-			{ "U8", 0.4, 0.0248, -0.0188 },
-			{ "L1", -0.41, -0.0044, 0.0135 },
-			{ "L2", -0.29, 0.0016, 0.0272 },
-			{ "L3", -0.21, 0.0092, 0.0271 },
-			{ "L4", -0.125, 0.0006, 0.0348 },
-			{ "L5", -0.04, -0.0068, 0.0385 },
-			{ "L6", 0.055, -0.0041, 0.0357 },
-			{ "L7", 0.15, -0.0034, 0.037 },
-			{ "L8", 0.4, -0.0095, 0.0155 },
+			{ "Rest", 0, 0, 0, 0 },
+			{ "U1", -0.41, 0.0281, -0.0191, 0.0219 },
+			{ "U2", -0.29, 0.0554, -0.0266, 0.0303 },
+			{ "U3", -0.21, 0.0713, -0.035, 0.0333 },
+			{ "U4", -0.125, 0.1369, -0.1014, 0.0352 },
+			{ "U5", -0.04, 0.1917, -0.1601, 0.0359 },
+			{ "U6", 0.055, 0.1503, -0.1187, 0.0359 },
+			{ "U7", 0.15, 0.0706, -0.0371, 0.0348 },
+			{ "U8", 0.4, 0.0248, -0.0188, 0.0229 },
+			{ "L1", -0.41, -0.0044, 0.0135, 0.0219 },
+			{ "L2", -0.29, 0.0016, 0.0272, 0.0303 },
+			{ "L3", -0.21, 0.0092, 0.0271, 0.0333 },
+			{ "L4", -0.125, 0.0006, 0.0348, 0.0352 },
+			{ "L5", -0.04, -0.0068, 0.0385, 0.0359 },
+			{ "L6", 0.055, -0.0041, 0.0357, 0.0359 },
+			{ "L7", 0.15, -0.0034, 0.037, 0.0348 },
+			{ "L8", 0.4, -0.0095, 0.0155, 0.0229 },
 		},
 		Seam = {
 			{ -0.44, 0.0045, 0.0128, 0.0108 },
@@ -899,23 +899,23 @@ return {
 	TornLeatherHole = {
 		Size = Vector3.new(1, 0.2049, 0.006), Middle = Vector3.new(0, 0.0893, 0.007),
 		Bones = {
-			{ "Rest", 0, 0, 0 },
-			{ "U1", -0.41, 0.0281, -0.0191 },
-			{ "U2", -0.29, 0.0554, -0.0266 },
-			{ "U3", -0.21, 0.0713, -0.035 },
-			{ "U4", -0.125, 0.1369, -0.1014 },
-			{ "U5", -0.04, 0.1917, -0.1601 },
-			{ "U6", 0.055, 0.1503, -0.1187 },
-			{ "U7", 0.15, 0.0706, -0.0371 },
-			{ "U8", 0.4, 0.0248, -0.0188 },
-			{ "L1", -0.41, -0.0044, 0.0135 },
-			{ "L2", -0.29, 0.0016, 0.0272 },
-			{ "L3", -0.21, 0.0092, 0.0271 },
-			{ "L4", -0.125, 0.0006, 0.0348 },
-			{ "L5", -0.04, -0.0068, 0.0385 },
-			{ "L6", 0.055, -0.0041, 0.0357 },
-			{ "L7", 0.15, -0.0034, 0.037 },
-			{ "L8", 0.4, -0.0095, 0.0155 },
+			{ "Rest", 0, 0, 0, 0 },
+			{ "U1", -0.41, 0.0281, -0.0191, 0 },
+			{ "U2", -0.29, 0.0554, -0.0266, 0 },
+			{ "U3", -0.21, 0.0713, -0.035, 0 },
+			{ "U4", -0.125, 0.1369, -0.1014, 0 },
+			{ "U5", -0.04, 0.1917, -0.1601, 0 },
+			{ "U6", 0.055, 0.1503, -0.1187, 0 },
+			{ "U7", 0.15, 0.0706, -0.0371, 0 },
+			{ "U8", 0.4, 0.0248, -0.0188, 0 },
+			{ "L1", -0.41, -0.0044, 0.0135, 0 },
+			{ "L2", -0.29, 0.0016, 0.0272, 0 },
+			{ "L3", -0.21, 0.0092, 0.0271, 0 },
+			{ "L4", -0.125, 0.0006, 0.0348, 0 },
+			{ "L5", -0.04, -0.0068, 0.0385, 0 },
+			{ "L6", 0.055, -0.0041, 0.0357, 0 },
+			{ "L7", 0.15, -0.0034, 0.037, 0 },
+			{ "L8", 0.4, -0.0095, 0.0155, 0 },
 		},
 	},
 	TornLeatherFlap = {
@@ -924,23 +924,23 @@ return {
 	SplitPlateEdge = {
 		Size = Vector3.new(1, 0.3439, 0.1697), Middle = Vector3.new(0, 0.0702, 0.0848),
 		Bones = {
-			{ "Rest", 0, 0, 0 },
-			{ "U1", -0.41, 0.0355, -0.0228 },
-			{ "U2", -0.29, 0.0557, -0.0399 },
-			{ "U3", -0.025, 0.0791, -0.0562 },
-			{ "U4", 0.0475, 0.1241, -0.1011 },
-			{ "U5", 0.12, 0.1321, -0.1089 },
-			{ "U6", 0.15, 0.1025, -0.0794 },
-			{ "U7", 0.18, 0.0685, -0.0458 },
-			{ "U8", 0.4, 0.0347, -0.0237 },
-			{ "L1", -0.41, -0.009, 0.0217 },
-			{ "L2", -0.29, -0.0163, 0.0321 },
-			{ "L3", -0.025, -0.0293, 0.0522 },
-			{ "L4", 0.0475, -0.028, 0.0511 },
-			{ "L5", 0.12, -0.0217, 0.0449 },
-			{ "L6", 0.15, -0.0221, 0.0452 },
-			{ "L7", 0.18, -0.0145, 0.0372 },
-			{ "L8", 0.4, -0.0113, 0.0223 },
+			{ "Rest", 0, 0, 0, 0 },
+			{ "U1", -0.41, 0.0355, -0.0228, 0.0243 },
+			{ "U2", -0.29, 0.0557, -0.0399, 0.0337 },
+			{ "U3", -0.025, 0.0791, -0.0562, 0.04 },
+			{ "U4", 0.0475, 0.1241, -0.1011, 0.0682 },
+			{ "U5", 0.12, 0.1321, -0.1089, 0.1692 },
+			{ "U6", 0.15, 0.1025, -0.0794, 0.0669 },
+			{ "U7", 0.18, 0.0685, -0.0458, 0.0379 },
+			{ "U8", 0.4, 0.0347, -0.0237, 0.0254 },
+			{ "L1", -0.41, -0.009, 0.0217, 0.0243 },
+			{ "L2", -0.29, -0.0163, 0.0321, 0.0337 },
+			{ "L3", -0.025, -0.0293, 0.0522, 0.04 },
+			{ "L4", 0.0475, -0.028, 0.0511, 0.0399 },
+			{ "L5", 0.12, -0.0217, 0.0449, 0.0392 },
+			{ "L6", 0.15, -0.0221, 0.0452, 0.0386 },
+			{ "L7", 0.18, -0.0145, 0.0372, 0.0379 },
+			{ "L8", 0.4, -0.0113, 0.0223, 0.0254 },
 		},
 		Seam = {
 			{ -0.44, 0.0111, 0.0166, 0.0175 },
@@ -970,7 +970,7 @@ return {
 		Flap = { 0.12, -0.0217, 0.0449 },
 	},
 	PuncturedPlate = {
-		Size = Vector3.new(0.7966, 0.8316, 0.1609), Middle = Vector3.new(0.014, -0.0185, 0.0815),
+		Size = Vector3.new(0.7904, 0.7824, 0.1338), Middle = Vector3.new(-0.0036, -0.0048, 0.0679),
 	},
 	InjuryInkLine = {
 		Size = Vector3.new(1, 0.0575, 0.004), Middle = Vector3.new(0, 0.0385, 0.002),
@@ -979,7 +979,7 @@ return {
 		Size = Vector3.new(0.8953, 0.6076, 0.004), Middle = Vector3.new(0.0595, -0.0242, 0.002),
 	},
 	GoldStitch = {
-		Size = Vector3.new(0.1612, 1.0165, 0.1585), Middle = Vector3.new(0.036, -0.0001, 0.0857),
+		Size = Vector3.new(0.1345, 1.0085, 0.1349), Middle = Vector3.new(0.0355, -0.0001, 0.0805),
 	},
 	GoldRing = {
 		Size = Vector3.new(1.04, 1.04, 0.0346), Middle = Vector3.new(0, 0, 0),
@@ -1023,7 +1023,7 @@ export type Wound = {
 	cleanup: () -> (),
 	parts: number,
 }
-type Rest = { bone: Bone, x: number, y: number, shut: number, back: CFrame } -- back: from the piece's axes into the bone's own
+type Rest = { bone: Bone, x: number, y: number, shut: number, high: number, back: CFrame } -- back: from the piece's axes into the bone's own
 type Piece = { part: MeshPart, weld: Weld, name: string, middle: Vector3, rests: { Rest } }
 
 local Wounds = {}
@@ -1038,6 +1038,11 @@ end
 
 local function span(t: number, from: number, to: number): number
 	return math.clamp((t - from) / (to - from), 0, 1)
+end
+
+-- Hand sewing is never even: -1 to 1, the same for a stitch every frame.
+local function uneven(index: number, salt: number): number
+	return math.sin(index * 12.9898 + salt * 78.233)
 end
 
 local function lit(key: string | Color3): Color3
@@ -1098,7 +1103,7 @@ local function take(name: string, scale: Vector3, options: Options, tint: Color3
 			local turned = still.CFrame.Rotation
 			bone.CFrame = CFrame.new((Vector3.new(entry[2], entry[3], 0) - data.Middle) * scale) * turned
 			bone.Transform = CFrame.identity
-			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, back = turned:Inverse() })
+			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, high = entry[5] * scale.Z, back = turned:Inverse() })
 		end
 	end
 	local weld = part:FindFirstChild("Hold") :: Weld
@@ -1183,7 +1188,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin, Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil
@@ -1216,8 +1221,10 @@ function Wounds.new(options: Options): Wound
 	local function bend(shut: (x: number) -> number)
 		for _, piece in bent do
 			for _, rest in piece.rests do
-				local moved = rest.shut * shut(rest.x)
-				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved)))
+				local k = shut(rest.x)
+				local moved = rest.shut * k
+				-- a raised edge sinks into the surface as it meets the other one, so a closed seam is a thin line
+				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved) - (kind.Sink or CFG.EdgeSink) * rest.high * k))
 			end
 			if #piece.rests == 0 then
 				-- a mesh that came in without bones still closes, all at once
@@ -1301,7 +1308,8 @@ function Wounds.new(options: Options): Wound
 
 		local cooled, sunk = span(since, TIME.Cool[1], TIME.Cool[2]), ease(span(since, TIME.Sink[1], TIME.Sink[2]))
 		local flash = math.max(0, 1 - math.abs(since - TIME.Flash) / TIME.FlashWide)
-		local shade = color:Lerp(hot, math.max(flash, 0.3 * (1 - span(since, 0.5, TIME.Flash)))):Lerp(settle, cooled)
+		-- it cools from the pale peak: straight from gold to verdigris would pass through olive
+		local shade = color:Lerp(hot, if since > TIME.Flash then 1 else math.max(flash, 0.3 * (1 - span(since, 0.5, TIME.Flash)))):Lerp(settle, cooled)
 		local head = 1 - (1 - span(since, 0, TIME.Run)) ^ 3
 		local tipX, tipY = 0, 0
 		for index, stitch in stitches do
@@ -1311,7 +1319,7 @@ function Wounds.new(options: Options): Wound
 			if seam then y, up, down = seamAt(seam, x) end
 			local k = shut(x)
 			local top, bottom = up * (1 - k) + CFG.StitchOver, down * (1 - k) + CFG.StitchOver
-			local tall = (top + bottom) * length
+			local tall = (top + bottom) * length * (1 + CFG.StitchVary * uneven(index, 1))
 			local middle = (y + (top - bottom) / 2) * length
 			if head * count >= index - 1 then tipX, tipY = x * length, middle + tall * (0.5 - (head * count - index + 1)) * (if index % 2 == 0 then -1 else 1) end
 			local laid = span(head * count, index - 1, index)
@@ -1321,12 +1329,11 @@ function Wounds.new(options: Options): Wound
 				local size = Data.GoldStitch.Size
 				-- it grows over the gap behind the needle, stands loose, then lies tight on the closed seam
 				local proud = (0.35 + 0.65 * (1 - k)) * (1 - 0.7 * sunk)
-				-- never flatter than the raised edge it lies over, or the edge hides it
-				local high = math.max(size.Z * tall * proud, (kind.Lip or 0) * length * (1 - sunk), CFG.StitchThick)
+				local high = math.max(size.Z * tall * proud, CFG.StitchThick)
 				part.Size = Vector3.new(CFG.StitchWide * thin, size.Y * tall * laid, high)
 				part.Color = shade
 				part.Material = if glows and cooled < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean))
+				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean * (1 + uneven(index, 2))))
 			end
 		end
 
@@ -1343,7 +1350,7 @@ function Wounds.new(options: Options): Wound
 		if lamp and lampWeld then
 			local sewing = since < TIME.Run and #stitches > 0
 			lamp.Color = hot
-			lamp.Transparency = if sewing then 0 else 1
+			lamp.Transparency = if sewing then CFG.NeedleSoft else 1
 			lampWeld.C0 = base * CFrame.new(tipX, tipY, fall(tipX, tipY) + CFG.NeedleUp)
 			local light = lamp:FindFirstChild("Light") :: PointLight
 			light.Color = color
@@ -1592,25 +1599,25 @@ end
 	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
 	Pieces = {
 		Folder = "WoundPieces", -- in ReplicatedStorage: one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
-		-- Edge = the raised border, Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
 		Kinds = {
-			Cloth = { Edge = "TornClothEdge", Lip = 0.06, Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
-			Leather = { Edge = "TornLeatherEdge", Lip = 0.05, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
-			Plate = { Edge = "SplitPlateEdge", Lip = 0.07, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
-			PlateHole = { Edge = "PuncturedPlate", Lip = 0.08, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
+			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
+			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
 			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
 			Ring = { Ring = true },
 		} :: { [string]: any },
 		Time = { -- seconds after the thread lands
-			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 1.25 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
+			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
 		Settle = "Verdigris", HotWhite = 0.6,
-		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22,
-		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.024, StitchWide = 0.065, StitchLean = 10, -- Gap, Thick and Wide in studs: short damage gets fewer
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.014, StitchWide = 0.055, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
-		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.9, Needle = 0.05, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
+		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.004, -- studs off the surface
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Spare = 24, -- unused copies kept of each piece

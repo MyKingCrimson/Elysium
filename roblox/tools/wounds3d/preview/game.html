@@ -25,7 +25,7 @@ function draw(p) {
   const m = p.neon ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: metal ? 0.4 : 0.9, metalness: metal, vertexColors: !!d });
   if (p.o < 1) { m.transparent = true; m.opacity = p.o; }
   let mesh, k = [1, 1, 1];
-  if (!d) mesh = new THREE.Mesh(new THREE.BoxGeometry(...p.s), m);
+  if (!d) mesh = new THREE.Mesh(new THREE.SphereGeometry(p.s[0] / 2, 16, 12), m);
   else {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.v.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n.flat(), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(d.c.flatMap((v) => { const l = v ** 2.2; return [l, l, l]; }), 3)); g.setIndex(d.f.flat());
     const lo = [9, 9, 9], hi = [-9, -9, -9]; d.v.forEach((v) => v.forEach((x, i) => { lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); }));

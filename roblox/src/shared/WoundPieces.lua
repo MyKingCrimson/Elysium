@@ -34,7 +34,7 @@ export type Wound = {
 	cleanup: () -> (),
 	parts: number,
 }
-type Rest = { bone: Bone, x: number, y: number, shut: number, back: CFrame } -- back: from the piece's axes into the bone's own
+type Rest = { bone: Bone, x: number, y: number, shut: number, high: number, back: CFrame } -- back: from the piece's axes into the bone's own
 type Piece = { part: MeshPart, weld: Weld, name: string, middle: Vector3, rests: { Rest } }
 
 local Wounds = {}
@@ -49,6 +49,11 @@ end
 
 local function span(t: number, from: number, to: number): number
 	return math.clamp((t - from) / (to - from), 0, 1)
+end
+
+-- Hand sewing is never even: -1 to 1, the same for a stitch every frame.
+local function uneven(index: number, salt: number): number
+	return math.sin(index * 12.9898 + salt * 78.233)
 end
 
 local function lit(key: string | Color3): Color3
@@ -109,7 +114,7 @@ local function take(name: string, scale: Vector3, options: Options, tint: Color3
 			local turned = still.CFrame.Rotation
 			bone.CFrame = CFrame.new((Vector3.new(entry[2], entry[3], 0) - data.Middle) * scale) * turned
 			bone.Transform = CFrame.identity
-			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, back = turned:Inverse() })
+			table.insert(rests, { bone = bone, x = entry[2], y = entry[3], shut = entry[4] * scale.Y, high = entry[5] * scale.Z, back = turned:Inverse() })
 		end
 	end
 	local weld = part:FindFirstChild("Hold") :: Weld
@@ -194,7 +199,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin, Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil
@@ -227,8 +232,10 @@ function Wounds.new(options: Options): Wound
 	local function bend(shut: (x: number) -> number)
 		for _, piece in bent do
 			for _, rest in piece.rests do
-				local moved = rest.shut * shut(rest.x)
-				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved)))
+				local k = shut(rest.x)
+				local moved = rest.shut * k
+				-- a raised edge sinks into the surface as it meets the other one, so a closed seam is a thin line
+				rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, moved, fall(rest.x * length, rest.y * length + moved) - (kind.Sink or CFG.EdgeSink) * rest.high * k))
 			end
 			if #piece.rests == 0 then
 				-- a mesh that came in without bones still closes, all at once
@@ -312,7 +319,8 @@ function Wounds.new(options: Options): Wound
 
 		local cooled, sunk = span(since, TIME.Cool[1], TIME.Cool[2]), ease(span(since, TIME.Sink[1], TIME.Sink[2]))
 		local flash = math.max(0, 1 - math.abs(since - TIME.Flash) / TIME.FlashWide)
-		local shade = color:Lerp(hot, math.max(flash, 0.3 * (1 - span(since, 0.5, TIME.Flash)))):Lerp(settle, cooled)
+		-- it cools from the pale peak: straight from gold to verdigris would pass through olive
+		local shade = color:Lerp(hot, if since > TIME.Flash then 1 else math.max(flash, 0.3 * (1 - span(since, 0.5, TIME.Flash)))):Lerp(settle, cooled)
 		local head = 1 - (1 - span(since, 0, TIME.Run)) ^ 3
 		local tipX, tipY = 0, 0
 		for index, stitch in stitches do
@@ -322,7 +330,7 @@ function Wounds.new(options: Options): Wound
 			if seam then y, up, down = seamAt(seam, x) end
 			local k = shut(x)
 			local top, bottom = up * (1 - k) + CFG.StitchOver, down * (1 - k) + CFG.StitchOver
-			local tall = (top + bottom) * length
+			local tall = (top + bottom) * length * (1 + CFG.StitchVary * uneven(index, 1))
 			local middle = (y + (top - bottom) / 2) * length
 			if head * count >= index - 1 then tipX, tipY = x * length, middle + tall * (0.5 - (head * count - index + 1)) * (if index % 2 == 0 then -1 else 1) end
 			local laid = span(head * count, index - 1, index)
@@ -332,12 +340,11 @@ function Wounds.new(options: Options): Wound
 				local size = Data.GoldStitch.Size
 				-- it grows over the gap behind the needle, stands loose, then lies tight on the closed seam
 				local proud = (0.35 + 0.65 * (1 - k)) * (1 - 0.7 * sunk)
-				-- never flatter than the raised edge it lies over, or the edge hides it
-				local high = math.max(size.Z * tall * proud, (kind.Lip or 0) * length * (1 - sunk), CFG.StitchThick)
+				local high = math.max(size.Z * tall * proud, CFG.StitchThick)
 				part.Size = Vector3.new(CFG.StitchWide * thin, size.Y * tall * laid, high)
 				part.Color = shade
 				part.Material = if glows and cooled < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean))
+				stitch.weld.C0 = base * CFrame.new(x * length, middle, fall(x * length, middle) + high / 2 - CFG.SinkDeep * sunk) * CFrame.Angles(0, 0, -math.rad(CFG.StitchLean * (1 + uneven(index, 2))))
 			end
 		end
 
@@ -354,7 +361,7 @@ function Wounds.new(options: Options): Wound
 		if lamp and lampWeld then
 			local sewing = since < TIME.Run and #stitches > 0
 			lamp.Color = hot
-			lamp.Transparency = if sewing then 0 else 1
+			lamp.Transparency = if sewing then CFG.NeedleSoft else 1
 			lampWeld.C0 = base * CFrame.new(tipX, tipY, fall(tipX, tipY) + CFG.NeedleUp)
 			local light = lamp:FindFirstChild("Light") :: PointLight
 			light.Color = color
