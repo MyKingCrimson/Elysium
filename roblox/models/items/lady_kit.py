@@ -129,14 +129,14 @@ def yoke(tone, out=0.030, **kw):
     return limb("Yoke", [(z, girth(z, 1, out), girth(z, 2, out)) for z in (-0.98, -0.82, -0.66, -0.50)], FULL, 6, us=TORSO_US, vs=4, tone=tone, rims="", **kw)
 
 
-def roll_round(name, z, out, thick, tone, us=21, n=6, **kw):
+def roll_round(name, z, out, thick, tone, us=21, n=6, sides=6, **kw):
     """A cord or rolled hem round the body."""
     a, b = girth(z, 1, out), girth(z, 2, out)
     path = []
     for th in np.radians(np.linspace(-180, 180, us)):
         k = (abs(math.sin(th) / a) ** n + abs(math.cos(th) / b) ** n) ** (-1 / n)
         path.append((k * math.sin(th), -k * math.cos(th), z))
-    return roll(name, path, thick, tone, us=us, sides=6, **kw)
+    return roll(name, path, thick, tone, us=us, sides=sides, **kw)
 
 
 def two_sided(right, left):

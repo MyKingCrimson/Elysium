@@ -452,9 +452,20 @@ def boot():
     return parts
 
 
+def woven(build, metal=False):
+    """A builder whose cloth and leather lose the brushed grain: on wide plain sleeves it reads as wood. metal = the metal too, for flat lids."""
+    def made():
+        parts = K._list([build()])
+        for part in parts:
+            if metal or part.tone.metal == 0:
+                part.tone = replace(part.tone, streak=0.0, mottle=part.tone.mottle * (1.0 if part.tone.metal else 0.4))
+        return parts
+    return made
+
+
 HIS = {"Helm": his_helm, "Torso": his_torso, "Pauldron": his_pauldron, "Bracer": his_bracer, "Glove": his_glove, "Cuisse": his_cuisse, "Greave": his_greave, "Boot": boot}
 HER = {"Helm": her_helm, "Torso": her_torso, "Pauldron": her_pauldron, "Bracer": her_bracer, "Glove": her_glove, "Cuisse": her_cuisse, "Greave": her_greave, "Boot": boot}
-BUILDERS = {"Mithral": HIS, "MithralLady": HER}
+BUILDERS = {name: {piece: woven(build) for piece, build in pieces.items()} for name, pieces in (("Mithral", HIS), ("MithralLady", HER))}
 DRAPES = {"Mithral": [("ArmingSkirtVine", "#B4C4A8")], "MithralLady": [("LeafPetals", "#FFFFFF")]}
 HINGES = {}
 _T = S.tables(BUILDERS)

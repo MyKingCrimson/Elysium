@@ -361,7 +361,7 @@ def wound(c, turns=5.0, lean=0.35, depth=0.030):
 
 
 def cord(name, z, out, tone=CORD, r=0.030):
-    return Y.roll_round(name, z, out, r, tone, us=19, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30 + c.u * 6.3)))
+    return Y.roll_round(name, z, out, r, tone, us=19, sides=5, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30 + c.u * 6.3)))
 
 
 def bound(name, z, half, tone=CORD, n=7, r=0.030, at=(0, 0), over=(0, 1, 0.0)):
@@ -371,7 +371,7 @@ def bound(name, z, half, tone=CORD, n=7, r=0.030, at=(0, 0), over=(0, 1, 0.0)):
         t = math.radians(deg)
         k = (abs(math.sin(t)) ** n + abs(math.cos(t)) ** n) ** (-1 / n) * half + over[2] * float(smooth(over[1], over[1] * 0.55, near(deg, over[0])))
         path.append((k * math.sin(t) + at[0], -k * math.cos(t) + at[1], z))
-    return roll(name, path, r, tone, us=17, sides=4, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30 + c.u * 6.3)))
+    return roll(name, path, r, tone, us=17, sides=3, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30 + c.u * 6.3)))
 
 
 def obsidian_helm():
@@ -404,7 +404,7 @@ def obsidian_torso():
     parts.append(limb("Mantle", [(0.50, 1.035, 0.560), (0.66, 1.030, 0.560), (0.805, 1.005, 0.525), (0.86, 0.78, 0.44)], FULL, 9, us=Y.TORSO_US, vs=4, tone=WRAP, rims="b", thick=0.03, relief=lambda c: 0.016 * np.abs(np.sin(c.y * 14 + 1.2 * np.sin(c.x * 3)))))
     # a deep cowl of the same cloth
     for i, (z, a, b, r) in enumerate(((0.69, 0.80, 0.575, 0.105), (0.79, 0.70, 0.560, 0.095))):
-        parts.append(roll(f"Cowl{i}", [(a * math.sin(t), -b * math.cos(t) + 0.01, z + 0.04 * math.sin(t + 2 * i) - 0.05 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)], r, WRAP, us=21, sides=7, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 14 + c.y * 4))))
+        parts.append(roll(f"Cowl{i}", [(a * math.sin(t), -b * math.cos(t) + 0.01, z + 0.04 * math.sin(t + 2 * i) - 0.05 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 17)], r, WRAP, us=17, sides=6, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 14 + c.y * 4))))
     return parts + [Y.neck(WRAP, 0.86)]
 
 

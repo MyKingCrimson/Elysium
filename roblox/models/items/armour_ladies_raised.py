@@ -15,6 +15,7 @@ import numpy as np
 
 import armour_ladies as L
 import armour_ladies_noble as Q
+import armour_mithral as M
 import armour_noble as N
 import armour_raised as R
 import armour_shapes as S
@@ -37,17 +38,6 @@ def dressed(parts, plan):
         if found:
             R._over(part, *found[:2], bare=len(found) > 2)
     return parts
-
-
-def woven(build):
-    """Cloth and leather without brushed grain: on wide plain sleeves it reads as wood. Metal keeps its grain."""
-    def made():
-        parts = K._list([build()])
-        for part in parts:
-            if part.tone.metal == 0:
-                part.tone = replace(part.tone, streak=0.0, mottle=0.4 * part.tone.mottle)
-        return parts
-    return made
 
 
 # ===================================================================================== Copper: green in the grooves, a wave of spirals on every edge
@@ -469,7 +459,7 @@ BUILDERS = {
     "PlatinumLady": _set(Q, "PlatinumLady", Torso=platinum_torso, Pauldron=platinum_shoulder, Bracer=platinum_bracer, Cuisse=platinum_cuisse, Greave=platinum_greave),
     "ObsidianLady": {piece: _glass(build) for piece, build in Q.BUILDERS["ObsidianLady"].items()} | dict(Torso=obsidian_torso),
 }
-BUILDERS = {name: {piece: woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
+BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = L.DRAPES | Q.DRAPES
 HINGES = {}
 _T = S.tables(BUILDERS)

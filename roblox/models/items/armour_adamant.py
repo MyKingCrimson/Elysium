@@ -210,7 +210,7 @@ def greave():
 
 
 HER = {"Helm": helm, "Torso": torso, "Pauldron": pauldron, "Bracer": bracer, "Glove": glove, "Cuisse": cuisse, "Greave": greave, "Boot": C.adamantine_boot}
-BUILDERS = {"AdamantineLady": HER}
+BUILDERS = {"AdamantineLady": {piece: M.woven(build, True) for piece, build in HER.items()}}
 DRAPES = {}
 HINGES = {}
 _T = S.tables(BUILDERS)
