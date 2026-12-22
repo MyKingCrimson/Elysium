@@ -84,6 +84,7 @@ local StrikeData = {
 		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)
 		Textures = { Body = "StrikeCut" }, -- Assets key; the image fades from the edge to the root across the band
+		Mirror = true, -- the engine lays the right side of a beam's image toward the attachment's -Y: turned, or the band is bright at its root and empty at its edge (seen in Studio Dec 22)
 		Pool = 8, -- ribbons kept ready
 	},
 
@@ -133,7 +134,7 @@ local StrikeData = {
 		Alpha = { 0.55, 0.3 }, -- starting transparency, light to heavy
 		Color = Theme.Color.Ink,
 		Material = Enum.Material.ForceField,
-		Thrust = 0.55, -- a path whose chord is this share of its length or more is a thrust: a straight gust instead
+		Thrust = 0.6, -- a strike whose point travels along the blade for this share of its way or more is a thrust: a straight gust instead
 		Grass = { 0.5, 1 }, -- strength of the grass laid flat along the wind's path
 		Max = { [0] = 2, 3, 6, 10 }, -- live crescents/ribbons by quality level (level 0 still draws every swing's ribbon: the gameplay read)
 		-- level 0 (gameplay-critical hit marker only): one flat card, for heavies and finishers alone
@@ -162,7 +163,7 @@ local StrikeData = {
 			Column = { Asset = "Dust", Dust = true, Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
 		-- the body that was hit flashes in the strike's own rim colour (Highlight; the engine allows 31 at once); Reduced = its alpha with the reduced flashing setting
-		Flash = { Alpha = 0.6, Reduced = 0.85, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
+		Flash = { Alpha = 0.68, Reduced = 0.88, In = 0.03, Out = 0.07, Max = { [0] = 2, 4, 6, 8 } },
 		-- heavies and finishers: ink speed lines shoot along the ground under the striker
 		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Tint = "Rim", Color = Theme.Color.Ink },
 	},
@@ -207,16 +208,16 @@ local StrikeData = {
 			storm = {
 				Name = "Storm", Element = "Storm", OwnHit = true,
 				Cut = { Body = Theme.Strike.StormGlow, Rim = Theme.Strike.Storm, Linger = { 0.05, 0.06 }, Width = 0.5, Emission = 0.15 },
-				Light = { Color = Theme.Strike.StormGlow, Brightness = 7, Range = 16, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
+				Light = { Color = Theme.Strike.StormLight, Brightness = 3.5, Range = 11, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
 				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
-				-- one bolt along the cut that takes a new shape at each of Shapes, never dark in between, thinning to the end
-				Shapes = { 0, 0.067, 0.134, 0.2 }, Follow = 0.015, -- seconds after the hit it strikes; each new shape follows the cut as far as it has come
-				Along = 0.85, From = 0.3, -- the bolt runs over the last part of the cut
+				-- one bolt out of the sky, down past the far side of the one who is hit and into the ground at their feet; it takes a new shape at each of Shapes, never dark in between, thinning to the end
+				Shapes = { 0, 0.067, 0.134, 0.2 }, Follow = 0.015, -- seconds after the hit it strikes
+				Along = 0.85,
 				Glow = Theme.Strike.StormGlow, GlowDay = 0.15, GlowNight = 0.6, Core = Theme.Strike.StormCore, -- outer band and its light by day and night, thin core
-				Sky = 5, SkyOut = 0.5, GroundAhead = 0.8, GroundReach = 9, -- studs the bolt starts above and outside the cut; where it goes to ground
-				Splits = { [0] = 0, 1, 1, 1 }, Base = 4, Rough = { 0.19, 0.12 }, -- Base pieces along the cut, each (and the two ends) broken in two Splits times
-				Branches = { [0] = 0, 1, 2, 3 }, BranchReach = 3.8, BranchSplits = 2, BranchRough = { 0.3, 0.2 },
-				Width = { 1.15, 0.2 }, BranchWidth = { 0.6, 0 }, -- studs at the blade's end and at both far ends
+				Sky = 9, Slant = 2.6, Past = 1.1, GroundReach = 12, -- studs above the hit it starts, sideways lean of its top, how far past the body it runs; a strike that hits nobody comes down where the blade ended
+				Kinks = { [0] = 5, 8, 9, 10 }, Kink = { 0.15, 0.7 }, Uneven = 0.35, -- pieces from top to bottom, never turning back up; studs each corner stands out, left and right in turn; how unlike their lengths are
+				Branches = { [0] = 0, 1, 2, 3 }, BranchShare = { 0.2, 0.32 }, BranchFrom = { 0.2, 0.75 }, BranchSplits = 2, BranchRough = { 0.22, 0.16 }, -- length as a share of the bolt, where on it they leave
+				Width = { 1.3, 0.4 }, BranchWidth = { 0.55, 0 }, -- studs at the top and at the end
 				CoreShare = 0.3, -- white core, share of the glow's width
 				Puffs = {
 					Star = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 6, 12 }, Spread = 180, Drag = 8, Size = { 0.16, 0 }, Alpha = { 0, 0.2 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.StormCore }, ZOffset = 1.5, Count = { [0] = 3, 4, 5, 6 } },
@@ -252,18 +253,18 @@ local StrikeData = {
 			holy = {
 				Name = "Holy", Element = "Holy", OwnHit = true,
 				-- the cut hangs dead still, then hands its light over to straight parallel shafts on the one who was hit
-				Cut = { Body = Theme.Strike.Holy, Rim = Theme.Strike.Holy, Linger = { 0.35, 0.35 }, Still = true, Emission = 0.35 },
-				Light = { Color = Theme.Strike.Holy, Brightness = 1.6, Range = 14, Fade = 0.95, Rise = 0.15 },
+				Cut = { Body = Theme.Strike.Holy, Rim = Theme.Strike.HolyCore, Linger = { 0.35, 0.35 }, Still = true, Emission = 0.35, Soft = "HolyStrikeShaft", Core = 0.4 }, -- Soft = one soft band with this image, its hot core down the middle, Core of the width
+				Light = { Color = Theme.Strike.HolyLight, Brightness = 1.6, Range = 14, Fade = 0.95, Rise = 0.15 },
 				Life = 0.8, Cap = { [0] = 1, 2, 3, 4 },
 				Shafts = { -- Side = studs across the view from the middle one, Strength = 1 - transparency; the first ones are kept at low levels
 					{ Side = 0, Strength = 0.35, Width = 2.2, Height = 11 },
-					{ Side = -1.6, Strength = 0.24, Width = 1.2, Height = 9.4 },
-					{ Side = 1.4, Strength = 0.24, Width = 0.9, Height = 8.6 },
-					{ Side = -2.8, Strength = 0.14, Width = 0.7, Height = 8.2 },
-					{ Side = 3.5, Strength = 0.14, Width = 1.4, Height = 9 },
+					{ Side = -1.9, Strength = 0.28, Width = 1.2, Height = 9.4 },
+					{ Side = 1.8, Strength = 0.28, Width = 0.9, Height = 8.6 },
+					{ Side = -3.5, Strength = 0.24, Width = 0.8, Height = 8.2 },
+					{ Side = 4, Strength = 0.22, Width = 1.4, Height = 9 },
 				},
 				Count = { [0] = 1, 3, 5, 5 },
-				Shaft = Theme.Strike.Holy:Lerp(Theme.Color.Gold, 0.35), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 2.4, Night = 1.3 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
+				Shaft = Theme.Strike.Holy:Lerp(Theme.Strike.HolyLight, 0.3), Glow = { Day = 0.5, Night = 1 }, Power = { Day = 2.4, Night = 1.3 }, -- by day light added to a bright sky burns out to white: there the shafts are partly paint, and stronger
 				MoteSide = 1.8, -- the motes rise from the ground this far to each side, never past the face
 				Lean = 8, -- degrees, all the same way: parallel is what tells light from fire
 				Start = 0.12, Swell = 0.18, Release = 0.35, ReleaseTime = 0.45, Edge = 2.5, -- the dark rises from the ground as one soft edge, Edge studs deep

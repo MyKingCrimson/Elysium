@@ -393,7 +393,7 @@ elements.Fire = {
 	end,
 }
 
--- Storm: one bolt along the cut that jumps to a new shape a few times while it thins out.
+-- Storm: one bolt out of the sky onto the one who is hit, that jumps to a new shape a few times while it thins out.
 local function broken(points: { Vector3 }, rough: { number }, splits: number): { Vector3 }
 	local out = points
 	for r = 1, splits do
@@ -421,45 +421,61 @@ local function pieces(row: any, count: number): ({ Link }, { Link })
 	return glow, core
 end
 
--- The bolt comes out of the sky, runs down the last part of the cut and goes to ground.
-local function boltPath(s: Swing): ({ Vector3 }, number)
+-- Where a bolt starts in the sky and goes to ground: past the far side of the one who was hit, or at the end of a cut that hit nobody.
+-- The third value is where it passes the blow.
+local function boltEnds(s: Swing, info: any): (Vector3, Vector3, Vector3)
 	local row = s.row
-	local n = #s.points
-	local from = math.max(1, math.floor(n * row.From))
-	local first, last = s.points[from], s.points[n]
-	local out: { Vector3 } = {}
-	local middle = s.body:GetPivot().Position
-	local away = (first - middle) * Vector3.new(1, 0, 1)
-	away = if away.Magnitude > 1e-3 then away.Unit else Vector3.zero
-	table.insert(out, first + UP * row.Sky + away * row.SkyOut)
-	for k = 0, row.Base do table.insert(out, s.points[math.floor(lerp(from, n, k / row.Base) + 0.5)]) end
-	local heading = s.velocity * Vector3.new(1, 0, 1)
-	heading = if heading.Magnitude > 1e-3 then heading.Unit else away
-	local floor = host.ray(last + heading * row.GroundAhead, -UP * row.GroundReach, { s.body, host.folder() })
-	if floor then table.insert(out, floor.Position) end
-	return out, #out - (if floor then 1 else 0)
+	local own = s.body:GetPivot().Position
+	local root = info and rootOf(info.target)
+	local at = if info then info.position else s.points[#s.points]
+	local middle = if root then root.Position else at
+	local away = (middle - own) * Vector3.new(1, 0, 1)
+	away = if away.Magnitude > 1e-3 then away.Unit else Vector3.xAxis
+	-- its top leans to the side the blade came from
+	local side = away:Cross(UP)
+	if side:Dot(s.points[1] - middle) < 0 then side = -side end
+	local past = Vector3.new(middle.X, at.Y, middle.Z) + away * (if root then row.Past else 0)
+	local ignore: { Instance } = { s.body, host.folder() }
+	if info then table.insert(ignore, info.target) end
+	local ground = host.ray(past, -UP * row.GroundReach, ignore)
+	return past + UP * row.Sky + side * row.Slant, if ground then ground.Position else past - UP * 3, past
 end
 
-local function bolt(s: Swing, target: Vector3?, bright: boolean)
+-- One line from top to bottom through uneven kinks, left and right in turn, that never turns back up.
+local function boltLine(row: any, top: Vector3, foot: Vector3, count: number): { Vector3 }
+	local camera = workspace.CurrentCamera
+	local run = foot - top
+	local across = run:Cross(if camera then camera.CFrame.Position - top else Vector3.zAxis)
+	across = if across.Magnitude > 1e-3 then across.Unit else Vector3.xAxis
+	across = Vector3.new(across.X, 0, across.Z)
+	local out = { top }
+	local way = if math.random() < 0.5 then 1 else -1
+	for k = 1, count - 1 do
+		local u = (k + (math.random() - 0.5) * 2 * row.Uneven) / count
+		out[k + 1] = top + run * u + across * (way * lerp(row.Kink[1], row.Kink[2], math.random()))
+		way = -way
+	end
+	out[count + 1] = foot
+	return out
+end
+
+local function bolt(s: Swing, info: any, bright: boolean)
 	local row = s.row
 	if s.spent or not s.near or #s.points < 3 or not claim(row) then return end
 	s.spent = true
 	local q = host.level()
-	local spine, thickest = boltPath(s)
-	local splits = row.Splits[q]
-	local count = (#spine - 1) * 2 ^ splits
-	local thickAt = (thickest - 1) / (#spine - 1) -- the blade's end carries the most; both other ends run out thin
+	local top, foot, blow = boltEnds(s, info)
+	local count = row.Kinks[q]
 	local glow, core = pieces(row, count)
 	local branches: { { glow: { Link }, core: { Link } } } = {}
 	for _ = 1, row.Branches[q] do
 		local g, c = pieces(row, 2 ^ row.BranchSplits)
 		table.insert(branches, { glow = g, core = c })
 	end
-	local middle = spine[math.ceil(#spine / 2)]
-	shine(row, function(): Vector3? return middle end, bright)
+	shine(row, function(): Vector3? return blow end, bright)
 	local t0 = os.clock()
 	local shape = 0
-	local main: { Vector3 } = spine
+	local main: { Vector3 } = {}
 	local forks: { { Vector3 } } = {}
 	host.run({
 		step = function(now: number): boolean
@@ -469,25 +485,23 @@ local function bolt(s: Swing, target: Vector3?, bright: boolean)
 			for i, at in row.Shapes do if t >= at then want = math.max(want, i) end end
 			if want ~= shape then
 				shape = want
-				local further = boltPath(s) -- the blade may have gone on since the last shape
-				if #further == #spine then spine = further end
-				main = broken(spine, row.Rough, splits)
+				main = boltLine(row, top, foot, count)
 				for i in branches do
-					-- they leave the bolt low down, where the blow is, each at another place
-					local start = main[math.clamp(math.floor(#main * (0.35 + 0.5 * (i - math.random()) / #branches) + 0.5), 2, #main - 1)]
-					local side = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
-					local goal = if target and i % 2 == 1 then target + side else start - UP * row.BranchReach + side * row.BranchReach
-					local reach = goal - start
-					if reach.Magnitude > row.BranchReach then goal = start + reach.Unit * row.BranchReach end
+					-- each leaves the bolt at a corner of its own and goes on outward and down
+					local k = math.clamp(math.floor(count * lerp(row.BranchFrom[1], row.BranchFrom[2], (i - math.random() * 0.6) / #branches) + 0.5) + 1, 2, count)
+					if k % 2 ~= i % 2 then k += if k < count then 1 else -1 end -- the corners go left and right in turn, so the branches do too
+					local start = main[k]
+					local out = (start - (main[k - 1] + main[k + 1]) / 2) * Vector3.new(1, 0, 1)
+					out = if out.Magnitude > 1e-3 then out.Unit else Vector3.xAxis
+					local length = (foot - top).Magnitude * lerp(row.BranchShare[1], row.BranchShare[2], math.random())
+					local goal = start + (out * 0.8 - UP).Unit * length
+					if goal.Y < foot.Y then goal = Vector3.new(goal.X, foot.Y, goal.Z) end
 					forks[i] = broken({ start, goal }, row.BranchRough, row.BranchSplits)
 				end
 			end
 			local left = 1 - t / row.Life
 			local function wide(share: number): (number) -> number
-				return function(p: number): number
-					local k = if p < thickAt then p / thickAt else 1 - (p - thickAt) / math.max(1e-3, 1 - thickAt)
-					return lerp(row.Width[2], row.Width[1], k) * share
-				end
+				return function(p: number): number return lerp(row.Width[1], row.Width[2], p) * share end
 			end
 			local function thin(share: number): (number) -> number
 				return function(p: number): number return lerp(row.BranchWidth[1], row.BranchWidth[2], p) * share end
@@ -516,16 +530,16 @@ end
 
 elements.Storm = {
 	feed = function(s: Swing, _: Vector3)
-		if s.struck and not s.spent and os.clock() - s.struckAt >= s.row.Follow then bolt(s, s.struck.position, s.struck.bright) end
+		if s.struck and not s.spent and os.clock() - s.struckAt >= s.row.Follow then bolt(s, s.struck, s.struck.bright) end
 	end,
 	stop = function(s: Swing)
 		if s.spent then return end
 		local struck = s.struck
-		bolt(s, if struck then struck.position else nil, if struck then struck.bright else StrikeSchools.allowFlash(s.body))
+		bolt(s, struck, if struck then struck.bright else StrikeSchools.allowFlash(s.body))
 	end,
 	hit = function(s: Swing?, row: any, info: HitInfo)
-		-- the server's hit comes while the blade is still on its way on this screen: the bolt starts from the cut so far
-		if s and s.done then bolt(s, info.position, info.bright) elseif s then s.struck, s.struckAt = info, os.clock() end
+		-- the server's hit comes while the blade is still on its way on this screen: the bolt waits a moment for it
+		if s and s.done then bolt(s, info, info.bright) elseif s then s.struck, s.struckAt = info, os.clock() end
 		burst(row, { "Star" }, info.position, info.blow, Vector3.zero, 1, lerp(1, 1.4, info.strength))
 		local ground = host.ray(info.position, -UP * 7, { info.target, host.folder() })
 		if ground then burst(row, { "Ground" }, ground.Position + UP * 0.1, UP, Vector3.zero, 1, 1) end

@@ -20,7 +20,7 @@ export async function gameView(T,sc,cam,url,{night,sun,hemi}){
    const tg=P1.clone().sub(P0).multiplyScalar(r*r).addScaledVector(P2.clone().sub(P1),2*r*s).addScaledVector(P3.clone().sub(P2),s*s);if(tg.lengthSq()<1e-9)tg.copy(P3).sub(P0);
    const to=eye.clone().sub(p).normalize();let side=b.fc?tg.clone().cross(to).normalize():V(b.ay).lerp(V(b.by),s).normalize();const w=mix(b.w[0],b.w[1],s)/2;p.addScaledVector(to,b.z);
    const v=1-(s*b.tl+b.to-t*b.ts);const col=lin(at(b.col,s)),al=1-at(b.al,s)[0];
-   for(const k of[-1,1]){const x=p.clone().addScaledVector(side,k*w);pos.push(x.x,x.y,x.z);q.push(k>0?1:0,v);c.push(...col,al);e.push(b.em)}
+   for(const k of[-1,1]){const x=p.clone().addScaledVector(side,k*w);pos.push(x.x,x.y,x.z);q.push((b.fc?k>0:k<0)?1:0,v);c.push(...col,al);e.push(b.em)}
    if(i<N){const k=i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}
   put(layer(b.tex,b.z),pos,q,c,e,id)}
  // particles: born once from the recorded bursts, then moved in closed form per call (small fixed steps)

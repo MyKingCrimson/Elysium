@@ -496,6 +496,17 @@ local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: n
 	return true
 end
 
+-- A thrust drives the point along the blade; a cut sweeps it sideways, however short or straight its path is.
+local function isThrust(tips: { Vector3 }, bases: { Vector3 }): boolean
+	local along, total = 0, 0
+	for i = 2, #tips do
+		local step, blade = tips[i] - tips[i - 1], tips[i] - bases[i]
+		total += step.Magnitude
+		if blade.Magnitude > 1e-3 then along += math.abs(step:Dot(blade.Unit)) end
+	end
+	return total > 1e-3 and along / total >= WIND.Thrust
+end
+
 local function emitShape(s: Sampling)
 	local tips, bases = s.tips, s.bases
 	if #tips < 3 or windAlive >= (WIND.Max[level()] or 0) then return end
@@ -506,7 +517,7 @@ local function emitShape(s: Sampling)
 	local low = level() == 0
 	if low and strength < WIND.Level0MinStrength then return end
 	local chord = (points[#points] - points[1]).Magnitude
-	local thrust = chord / arc >= WIND.Thrust
+	local thrust = isThrust(tips, bases)
 	-- the way it flies: where the body faces, else along the cut
 	local root = s.body and s.body:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local heading = if root then root.CFrame.LookVector else (points[#points] - points[1]).Unit
@@ -694,7 +705,7 @@ local function keyFrame(at: Vector3, along: Vector3, blade: Vector3): CFrame?
 	local x = along.Unit
 	local w = blade - x * blade:Dot(x)
 	if w.Magnitude < 1e-4 then return nil end
-	w = w.Unit
+	w = if RIB.Mirror then -w.Unit else w.Unit
 	if RIB.WidthAxis == "Y" then return CFrame.fromMatrix(at, x, w, x:Cross(w)) end
 	return CFrame.fromMatrix(at, x, w:Cross(x), w)
 end
@@ -729,7 +740,10 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	end
 	local alpha = lerp(RIB.Alpha[1], RIB.Alpha[2], strength)
 	local bodyAlpha = if assetId((ASSETS :: any)[RIB.Textures.Body]) then alpha else math.max(alpha, RIB.FlatAlpha)
-	local rimShare = RIB.Rim
+	-- a soft cut (holy) is one band with a hot core down its middle; the others carry a rim on their outer edge
+	local soft = if cut and cut.Soft then assetId((ASSETS :: any)[cut.Soft]) else nil
+	local rimShare = if soft then cut.Core else RIB.Rim
+	local bodyImage = soft or assetId((ASSETS :: any)[RIB.Textures.Body]) or ""
 	local frames: { CFrame? } = {}
 	local tangents: { Vector3 } = {}
 	for k = 1, keys do
@@ -745,7 +759,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			-- the band's outer edge points along the blade; flip so it does
 			local sign = if out:Dot(blades[k]) >= 0 then 1 else -1
 			ribbon.inner[k].WorldCFrame = frame
-			ribbon.edge[k].WorldCFrame = frame + out * sign * (w / 2 - w * rimShare / 2)
+			ribbon.edge[k].WorldCFrame = frame + (if soft then Vector3.zero else out * sign * (w / 2 - w * rimShare / 2))
 		end
 	end
 	for k = keys, RIB.Keys - 1 do
@@ -769,6 +783,12 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			beam.CurveSize0, beam.CurveSize1 = c0, c1
 			local a = if beam == body then bodyAlpha else alpha
 			beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
+		end
+		if body.Texture ~= bodyImage then body.Texture = bodyImage end
+		if rim.Texture ~= (soft or "") then
+			rim.Texture = soft or ""
+			rim.TextureMode = Enum.TextureMode.Stretch
+			rim.TextureLength = 1
 		end
 		body.Width0, body.Width1 = widths[k], widths[k + 1]
 		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
@@ -825,7 +845,7 @@ local function emitWind(s: Sampling)
 	local tips = s.tips
 	local arc = 0
 	for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
-	local thrust = #tips >= 2 and arc > 1e-3 and (tips[#tips] - tips[1]).Magnitude / arc >= WIND.Thrust
+	local thrust = isThrust(tips, s.bases)
 	if #tips < 3 or arc < WIND.MinArc or thrust then
 		giveRibbon(ribbon)
 		emitShape(s)
