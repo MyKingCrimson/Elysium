@@ -11,6 +11,7 @@ Space: studs around the body part's centre, front -Y, up +Z, outward +X (the mod
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -133,6 +134,18 @@ def roped(d, along, width=0.024, height=0.014, pitch=0.055):
     return ridge(d, width, height) * (0.62 + 0.38 * np.abs(np.sin(math.pi * (along / pitch + d / pitch * 0.9))))
 
 
+def visor(*plates):
+    """The face plates that lift together (the ^ key): a mesh of their own, with an inside, because it shows when raised."""
+    for plate in plates:
+        plate.tone, plate.back = replace(plate.tone, family=plate.tone.family + "@Visor"), True
+    return list(plates)
+
+
+def hinge(z, angle=-78):
+    """Where a visor turns: z = studs over the middle of the head (1.2 studs tall). ItemModels reads it in heads."""
+    return {"piece": "Visor", "pivot": (0, 0, round(z / 1.2, 3)), "axis": "X", "open": angle}
+
+
 def steel_helm():
     skull_rows = [(0.10, 0.69, 0.705), (0.30, 0.70, 0.72), (0.50, 0.68, 0.70), (0.67, 0.59, 0.61), (0.79, 0.37, 0.39), (0.85, 0.02, 0.03)]
     angles = [-180, -170, -140, -110, -80, -50, -25, -9, 0, 9, 25, 50, 80, 110, 140, 170, 180]
@@ -161,7 +174,7 @@ def steel_helm():
         c.sight, c.breath = sight, breath
         wave = flutes(side + 0.45 * (z + 0.13), 0.12, 0.010) * smooth(0.50, 0.44, z + 0.62) * 0
         return lip - 0.02 * sight - 0.016 * breath + wave + border(c, sides="b")[0] + ridge(side, 0.022, 0.012) + groove(line(side, z, [(0.05, -0.47), (0.55, -0.42)]), 0.014, 0.008)
-    parts.append(limb("Visor", rows, (-80, 80), 2.7, us=[-80, -62, -42, -22, -7, 0, 7, 22, 42, 62, 80], vs=[0, 0.24, 0.55, 0.66, 0.78, 1], tone=ST, relief=visor_relief, thick=0.05,
+    parts += visor(limb("Visor", rows, (-80, 80), 2.7, us=[-80, -62, -42, -22, -7, 0, 7, 22, 42, 62, 80], vs=[0, 0.24, 0.55, 0.66, 0.78, 1], tone=ST, relief=visor_relief, thick=0.05,
                       bulge=lambda th, z: prow(z) * np.clip(1 - near(th, 0) / 80, 0, 1) ** 1.25,
                       low=lambda th: 0.10 * smooth(20, 80, near(th, 0)),
                       layers=lambda c, h: gilded("b")(c, h) + [(np.maximum(c.sight, c.breath), BLACK)]))
@@ -733,12 +746,12 @@ def obsidian_helm():
             r = np.hypot(a - cx, z - cz) / reach
             scars = np.minimum(scars, np.where(r < 1, -0.034 * (1 - r * r), 0))
         return scars * smooth(0.01, 0.07, c.slit) + ridge(c.slit - 0.016, 0.014, 0.010) - 0.02 * smooth(0.0, -0.01, c.slit)
-    parts.append(limb("Mask", face, (-76, 76), 2.4, us=[-76, -52, -28, 0, 28, 52, 76], vs=5, tone=OB, relief=mask, thick=0.06, rims="btlr",
+    parts += visor(limb("Mask", face, (-76, 76), 2.4, us=[-76, -52, -28, 0, 28, 52, 76], vs=5, tone=OB, relief=mask, thick=0.06, rims="btlr",
                       bulge=lambda th, z: 0.13 * np.clip(1 - near(th, 0) / 40, 0, 1) * smooth(-0.7, -0.1, z) * (1 - 0.6 * smooth(0.0, 0.25, z)),
                       low=lambda th: 0.16 * smooth(25, 76, near(th, 0)), layers=lambda c, h: [(smooth(0.0, -0.01, c.slit), BLACK)]))
     for s in (-1, 1):  # the slit is a sliver of the gem itself: tinted by it, dark while the socket is empty
         pts = [(s * 0.075, -0.885, 0.012), (s * 0.27, -0.795, 0.062), (s * 0.475, -0.635, 0.108)]
-        parts.append(ribbon(f"Slit{s}", pts[::s], lambda u: 0.030 + 0 * u, GEM_DIM, us=3, vs=2, rims=""))
+        parts += visor(ribbon(f"Slit{s}", pts[::s], lambda u: 0.030 + 0 * u, GEM_DIM, us=3, vs=2, rims=""))
     parts.append(lashed("Frame", [(0.13, 0.735, 0.77), (0.20, 0.745, 0.785), (0.27, 0.735, 0.765)], FULL, 2.6, us=17, bulge=lambda th, z: 0.055 * np.clip(1 - near(th, 0) / 50, 0, 1)))
     parts.append(limb("Nape", [(-0.60, 0.72, 0.745), (-0.3, 0.695, 0.715), (0.10, 0.69, 0.705)], (70, 290), 2.6, us=9, vs=3, tone=PITCH, relief=lambda c: border(c, sides="b")[0] + groove(np.abs(c.x % 0.3 - 0.15), 0.01, 0.007)))
     parts += slabs("Neck", [(0.16, 0.69, 0.71), (-0.2, 0.71, 0.73), (-0.57, 0.735, 0.76)], (106, 143, 180, 217, 254), 0.56, 230, n=2.6, thick=0.06)
@@ -854,6 +867,7 @@ DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsi
 
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
+HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("L") and name[:-1] in ITEMS]
 MIRRORED = [name for name in ITEMS if not name.endswith(("Helm", "Torso")) and name not in LEFT_ONLY and name + "L" not in ITEMS]

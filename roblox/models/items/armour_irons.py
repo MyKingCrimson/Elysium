@@ -88,7 +88,7 @@ def iron_helm():
         nails = rivet4(a, z, [(0.34, -0.39), (0.0, -0.05), (0.0, -0.26), (0.0, -0.48)], 0.030, 0.024)
         return drawn(c, 17, 0.17) * (1 - c.band) + strap(cross, 0.041, 0.020) * smooth(0.03, 0.05, c.sight) + strap(a, 0.057, 0.030) + nails + border(c, sides="b")[0] - 0.03 * smooth(0.0, -0.01, c.sight) + ridge(c.sight - 0.014, 0.013, 0.010)
     fz = [(-0.60, 0.70, 0.70), (-0.36, 0.715, 0.745), (-0.12, 0.715, 0.755), (0.12, 0.70, 0.715)]
-    parts.append(limb("Face", fz, (-82, 82), 2.6, us=[-82, -62, -40, -18, 0, 18, 40, 62, 82], vs=5, tone=IR, relief=face, thick=0.05, rims="blr", low=lambda th: 0.10 * smooth(20, 80, near(th, 0)),
+    parts += A.visor(limb("Face", fz, (-82, 82), 2.6, us=[-82, -62, -40, -18, 0, 18, 40, 62, 82], vs=5, tone=IR, relief=face, thick=0.05, rims="blr", low=lambda th: 0.10 * smooth(20, 80, near(th, 0)),
                       bulge=lambda th, z: 0.10 * np.clip(1 - near(th, 0) / 42, 0, 1), layers=lambda c, h: [(c.band, IR_BAND), (smooth(0.0, -0.01, c.sight), BLACK)]))
     parts.append(limb("Nape", [(-0.58, 0.745, 0.775), (-0.3, 0.71, 0.725), (0.10, 0.69, 0.705)], (74, 286), 2.7, us=9, vs=3, tone=IR, rims="b",
                       relief=lambda c: 0.8 * drawn(c, 19) + 0.020 * (1 - (c.y % 0.22) / 0.22) + rivet4(c.es, c.y, [(0.07, 0.10), (0.07, 0.32), (0.07, 0.54)])))
@@ -306,7 +306,7 @@ def coldiron_helm():
         return filed(c, 5, 60) + cheek + 0.010 * smooth(0.036, 0.0, c.slit) - 0.035 * smooth(0.0, -0.01, c.slit) + bevel(c, 0.04, 0.012, "b")
     face = [(-0.62, 0.69, 0.70), (-0.34, 0.72, 0.745), (-0.05, 0.72, 0.755), (0.16, 0.715, 0.73)]
     deep = K.PchipInterpolator([-0.62, -0.34, -0.05, 0.16], [0.10, 0.24, 0.25, 0.10])
-    parts.append(cut(limb("Prow", face, (-82, 82), 2.6, us=[-82, -45, 0, 45, 82], vs=4, tone=CI, relief=prow, thick=0.055, rims="btlr", bulge=lambda th, z: deep(z) * np.clip(1 - near(th, 0) / 45, 0, 1),
+    parts += A.visor(cut(limb("Prow", face, (-82, 82), 2.6, us=[-82, -45, 0, 45, 82], vs=4, tone=CI, relief=prow, thick=0.055, rims="btlr", bulge=lambda th, z: deep(z) * np.clip(1 - near(th, 0) / 45, 0, 1),
                           low=lambda th: 0.16 * smooth(0, 82, near(th, 0)), layers=lambda c, h: [(smooth(0.0, -0.01, c.slit), BLACK)])))
     parts.append(cut(limb("Tail", [(-0.52, 0.80, 0.86), (-0.24, 0.735, 0.765), (0.14, 0.70, 0.715)], (76, 284), 2.6, us=[76, 112, 146, 180, 214, 248, 284], vs=3, tone=CI, rims="blr", thick=0.045,
                           relief=lambda c: filed(c, 7, 0) + groove(np.abs(c.y - 0.24 - np.abs(c.x) * 0.16), 0.014, 0.016) + bevel(c, 0.05, 0.012, "b"), low=lambda th: 0.13 * smooth(0, 100, near(th, 180)))))
@@ -428,6 +428,7 @@ BUILDERS = {
 DRAPES = {"Iron": [("ArmingSkirt", "#96483A")], "ColdIron": [("ArmingSkirt", "#C4BAA6")]}
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: A.PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
+HINGES = {"IronHelm": A.hinge(0.17), "ColdIronHelm": A.hinge(0.14)}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}
 LEFT_ONLY = [name for name in ITEMS if name.endswith("L") and name[:-1] in ITEMS]
 MIRRORED = [name for name in ITEMS if not name.endswith(("Helm", "Torso")) and name not in LEFT_ONLY and name + "L" not in ITEMS]

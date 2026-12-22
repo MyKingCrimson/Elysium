@@ -82,8 +82,12 @@ def crimson_helm():
         mouth = 0.03 * np.exp(-(a / 0.055) ** 2) * smooth(88, 70, side) * smooth(-0.05, -0.2, z)
         return fold * smooth(0.02, 0.16, c.eye) * smooth(0.02, 0.10, c.eb) + mouth + ridge(c.eye - 0.022, 0.026, 0.024) - 0.04 * smooth(0.0, -0.012, c.eye) + lip(c)
     low = lambda th: 0.20 * smooth(35, 95, near(th, 0)) - 0.06 * np.clip(1 - near(th, 0) / 30, 0, 1) - 0.10 * np.clip(1 - near(th, 180) / 45, 0, 1)
-    parts = [limb("Cast", rows, FULL, 2.6, us=[-180, -150, -120, -92, -68, -44, -20, 0, 20, 44, 68, 92, 120, 150, 180], vs=8, tone=CR, relief=skin, rims="b", thick=0.06, low=low,
-                  bulge=lambda th, z: 0.11 * np.clip(1 - near(th, 0) / 42, 0, 1) * smooth(0.45, -0.25, z), layers=lambda c, h: [(smooth(0.0, -0.012, c.eye), BLACK)])]
+    swell = lambda th, z: 0.11 * np.clip(1 - near(th, 0) / 42, 0, 1) * smooth(0.45, -0.25, z)
+    # the face is a second pour that lifts: the skull stops at the brow in front, both follow the same folds
+    parts = [limb("Cast", rows, FULL, 2.6, us=[-180, -150, -120, -92, -70, -69, -44, -20, 0, 20, 44, 69, 70, 92, 120, 150, 180], vs=8, tone=CR, relief=skin, rims="b", thick=0.06,
+                  low=lambda th: np.where(near(th, 0) < 69.5, 0.80, low(th)), bulge=swell)]
+    parts += A.visor(limb("Face", rows[:3] + [(0.24, 0.708, 0.728)], (-70, 70), 2.6, us=[-70, -44, -20, 0, 20, 44, 70], vs=6, tone=CR, relief=skin, rims="btlr", thick=0.05, low=low,
+                          bulge=lambda th, z: 0.012 + swell(th, z), layers=lambda c, h: [(smooth(0.0, -0.012, c.eye), BLACK)]))
     parts.append(comb("Comb", (22, 176), 0.15, 0.13, CR))
     parts.append(lobe("Brow", [(0.12, 0.70, 0.795), (0.32, 0.72, 0.81), (0.54, 0.64, 0.70)], 0, 17, "drop", CR, n=2.6, us=5, belly=0.05, relief=lambda c: lip(c, "blr", 0.014)))
     parts.append(disc("Gem", (0, -0.855, 0.25), (0, -1, 0.05), 0.066, [(1, -0.02), (0.75, 0.035), (0, 0.055)], GEM, 8, edge=lambda a: 1 + 0.45 * np.clip(np.cos(np.radians(a)), 0, 1) ** 4))
@@ -256,7 +260,7 @@ def mithral_bracer():
 
 
 def mithral_glove():
-    return [S.glove(SAGE), bound("Cuff", 0.10, 0.595, 0.595, 5), leaf("Back", [(-0.19, 0.59, 0.59), (0.0, 0.60, 0.60), (0.22, 0.61, 0.61)], 90, 32, us=5, belly=0.03)]
+    return [S.glove(A.TAN), bound("Cuff", 0.10, 0.595, 0.595, 5), leaf("Back", [(-0.19, 0.59, 0.59), (0.0, 0.60, 0.60), (0.22, 0.61, 0.61)], 90, 32, us=5, belly=0.03)]
 
 
 def mithral_cuisse():
@@ -304,7 +308,12 @@ def adamantine_helm():
         stem = np.maximum(a - 0.048, np.abs(z + 0.22) - 0.26)
         c.slot = np.where(front, np.minimum(bar, stem), 9)
         return -0.05 * smooth(0.0, -0.01, c.slot) - 0.026 * smooth(0.055, 0.0, c.slot) + ground(c, 0.07, 0.03, "b")
-    parts = [blockish("Block", rows, AD, n=3.4, us=[-180, -148, -122, -58, -32, 0, 32, 58, 122, 148, 180], relief=face, rims="b", thick=0.06, layers=lambda c, h: [(smooth(0.0, -0.01, c.slot), BLACK)], bulge=lambda th, z: 0.05 * np.clip(1 - near(th, 0) / 32, 0, 1))]
+    keel = lambda th, z: 0.05 * np.clip(1 - near(th, 0) / 32, 0, 1)
+    parts = [blockish("Block", rows, AD, n=3.4, us=[-180, -148, -122, -59, -58, -32, 0, 32, 58, 59, 122, 148, 180], relief=lambda c: ground(c, 0.07, 0.03, "b") * (near(heading(c), 0) > 59), rims="b", thick=0.06, bulge=keel,
+                      low=lambda th: np.where(near(th, 0) < 58.5, 0.76, 0.0))]
+    # the front is a slab of its own, hung under the brow, that lifts
+    parts += A.visor(blockish("Face", rows[:2] + [(0.17, 0.718, 0.749)], AD, span=(-59, 59), us=[-59, -32, 0, 32, 59], n=3.4, relief=face, rims="btlr", thick=0.05, layers=lambda c, h: [(smooth(0.0, -0.01, c.slot), BLACK)],
+                              bulge=lambda th, z: 0.012 + keel(th, z)))
     parts.append(blockish("Brow", [(0.10, 0.74, 0.79), (0.19, 0.765, 0.83), (0.36, 0.755, 0.815), (0.45, 0.70, 0.735)], AD, span=(-122, 122), us=[-122, -58, -32, 0, 32, 58, 122], n=3.4, rims="btlr", thick=0.06, relief=lambda c: ground(c, 0.03, 0.012, "lr"), bulge=lambda th, z: 0.05 * np.clip(1 - near(th, 0) / 32, 0, 1)))
     for s in (-1, 1):
         parts += small([key(f"Key{s}", 0.09, 0.22)], (s * 0.735, 0.30, 0.10), s * 90)
@@ -375,10 +384,11 @@ def adamantine_boot():
 
 # =====================================================================================
 BUILDERS = {
-    "Crimson": dict(Helm=crimson_helm, Torso=crimson_torso, Pauldron=crimson_pauldron, Bracer=crimson_bracer, Glove=crimson_glove, Cuisse=crimson_cuisse, Greave=crimson_greave, Boot=crimson_boot),
+    "CrimsonSteel": dict(Helm=crimson_helm, Torso=crimson_torso, Pauldron=crimson_pauldron, Bracer=crimson_bracer, Glove=crimson_glove, Cuisse=crimson_cuisse, Greave=crimson_greave, Boot=crimson_boot),
     "Mithral": dict(Helm=mithral_helm, Torso=mithral_torso, Pauldron=mithral_pauldron, Bracer=mithral_bracer, Glove=mithral_glove, Cuisse=mithral_cuisse, Greave=mithral_greave, Boot=mithral_boot),
     "Adamantine": dict(Helm=adamantine_helm, Torso=adamantine_torso, Pauldron=adamantine_pauldron, Bracer=adamantine_bracer, Glove=adamantine_glove, Cuisse=adamantine_cuisse, Greave=adamantine_greave, Boot=adamantine_boot),
 }
-DRAPES = {"Crimson": [("ArmingSkirt", "#40363A")], "Mithral": [("ArmingSkirt", "#B4C4A8")], "Adamantine": [("ArmingSkirt", "#86634A")]}
+DRAPES = {"CrimsonSteel": [("ArmingSkirt", "#40363A")], "Mithral": [("ArmingSkirt", "#B4C4A8")], "Adamantine": [("ArmingSkirt", "#86634A")]}
+HINGES = {"CrimsonSteelHelm": A.hinge(0.16), "AdamantineHelm": A.hinge(0.14)}  # Mithral is open already
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

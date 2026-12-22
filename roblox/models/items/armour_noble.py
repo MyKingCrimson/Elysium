@@ -64,7 +64,8 @@ def moon(name, z, a, b, centre, half, deep, rise, tone=SI, n=3.2, us=9, lean=(9,
 def silver_helm():
     """A smooth pale skull like the full moon, a great crescent across the brow with its horns at the temples."""
     rows = [(-0.34, 0.69, 0.705), (0.34, 0.70, 0.72), (0.60, 0.61, 0.63), (0.77, 0.36, 0.38), (0.84, 0.004, 0.004)]
-    parts = [limb("Skull", rows, FULL, 2.6, us=17, vs=6, tone=SI, rims="", relief=lambda c: 0.0 * c.x)]
+    parts = [limb("Skull", rows, FULL, 2.6, us=[-180, -156, -132, -108, -84, -83, -56, -28, 0, 28, 56, 83, 84, 108, 132, 156, 180], vs=6, tone=SI, rims="", relief=lambda c: 0.0 * c.x,
+                  low=lambda th: np.where(near(th, 0) < 83.5, 0.46, 0.0))]  # open behind the face plate, which lifts
     sight = [(0.045, -0.115), (0.30, -0.095), (0.555, 0.0), (0.565, 0.030), (0.30, -0.045), (0.045, -0.062)]
 
     def face(c):
@@ -75,7 +76,7 @@ def silver_helm():
         for x, q, bite in ((0.17, -0.235, 9.0), (0.235, -0.335, 0.034), (0.30, -0.435, 0.020)):
             c.hole = np.maximum(c.hole, smooth(0.040, 0.034, np.hypot(a - x, z - q)) * smooth(0.034, 0.040, np.hypot(a - x - bite, z - q)))
         return -0.035 * smooth(0.0, -0.01, c.sight) + ridge(c.sight - 0.018, 0.018, 0.014) - 0.02 * c.hole + border(c, 0.034, 0.02, 0.014, "bl")[0]
-    parts.append(limb("Face", [(-0.62, 0.66, 0.67), (-0.34, 0.71, 0.74), (-0.06, 0.725, 0.76), (0.20, 0.71, 0.735)], (-84, 84), 2.4, us=[-84, -60, -38, -18, 0, 18, 38, 60, 84], vs=5, tone=SI, relief=face, rims="btlr", thick=0.055,
+    parts += A.visor(limb("Face", [(-0.62, 0.66, 0.67), (-0.34, 0.71, 0.74), (-0.06, 0.725, 0.76), (0.20, 0.71, 0.735)], (-84, 84), 2.4, us=[-84, -60, -38, -18, 0, 18, 38, 60, 84], vs=5, tone=SI, relief=face, rims="btlr", thick=0.055,
                       bulge=lambda th, z: 0.09 * np.clip(1 - (near(th, 0) / 66) ** 2, 0, 1), low=lambda th: 0.26 * (near(th, 0) / 84) ** 2, layers=lambda c, h: [(np.maximum(smooth(0.0, -0.01, c.sight), c.hole), BLACK)]))
     parts.append(moon("BrowMoon", 0.09, 0.755, 0.825, 0, 84, 0.31, 0.44, n=2.6, us=13, thick=0.06, lean=(0.34, 0.36)))
     parts.append(moon("NapeMoon", -0.62, 0.75, 0.79, 180, 98, 0.46, 0.34, SI_DEEP, n=2.6, us=11))
@@ -229,7 +230,7 @@ def gold_helm():
         lips = np.minimum(line(a, z, [(0, -0.445), (0.17, -0.43)]), 9)
         brow = ridge(line(a, z, [(0.05, 0.02), (0.26, 0.055), (0.52, 0.0)]), 0.035, 0.022)
         return nose + brow + ridge(c.eye - 0.016, 0.014, 0.012) - 0.035 * smooth(0.0, -0.01, c.eye) - 0.016 * smooth(0.012, 0.0, lips) + ridge(lips - 0.028, 0.026, 0.007)
-    parts.append(limb("Mask", [(-0.61, 0.62, 0.66), (-0.36, 0.69, 0.735), (-0.06, 0.715, 0.755), (0.18, 0.705, 0.73)], (-64, 64), 2.5, us=[-64, -46, -28, -10, 0, 10, 28, 46, 64], vs=6, tone=GO, relief=mask, rims="btlr", thick=0.06,
+    parts += A.visor(limb("Mask", [(-0.61, 0.62, 0.66), (-0.36, 0.69, 0.735), (-0.06, 0.715, 0.755), (0.18, 0.705, 0.73)], (-64, 64), 2.5, us=[-64, -46, -28, -10, 0, 10, 28, 46, 64], vs=6, tone=GO, relief=mask, rims="btlr", thick=0.06,
                       bulge=lambda th, z: 0.07 * np.clip(1 - (near(th, 0) / 50) ** 2, 0, 1), low=lambda th: 0.14 * smooth(10, 64, near(th, 0)), layers=lambda c, h: [(smooth(0.0, -0.01, c.eye), BLACK)]))
     parts.append(limb("Nape", [(-0.60, 0.75, 0.78), (-0.3, 0.715, 0.735), (0.10, 0.69, 0.705)], (60, 300), 2.6, us=[60, 84, 108, 132, 156, 180, 204, 228, 252, 276, 300], vs=3, tone=UNDER, rims="blr", **gilt(0, 1.7, 44, 0.6, 0.3, 0.05, "b")))
     parts.append(disc("GemRim", (0, -0.815, 0.24), (0, -1, 0.05), 0.105, [(1, -0.03), (0.98, 0.03), (0.72, 0.04), (0, 0.0)], GO, 12))
@@ -364,8 +365,17 @@ def platinum_helm():
         seam = np.minimum(np.abs(near(heading(c), 90) / 57 * 0.7), 9)
         c.ink = smooth(0.011, 0.006, np.abs(c.arch - 0.10)) * (z > -0.5)
         return -0.045 * c.dark + ridge(c.arch - 0.030, 0.036, 0.034) - 0.010 * c.ink - 0.010 * smooth(0.010, 0.0, seam) * (z < 0.5) + 0.016 * smooth(0.05, 0.03, c.eb)
-    parts = [limb("Skull", rows, FULL, 2.5, us=[-180, -150, -120, -92, -70, -50, -32, -14, 0, 14, 32, 50, 70, 92, 120, 150, 180], vs=8, tone=PL, relief=skull, rims="b", thick=0.055, layers=lambda c, h: [(c.dark, BLACK), (c.bar, PL_RIM), (c.ink, PL_LINE)],
-                  bulge=lambda th, z: 0.09 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.65, 0.2, z), low=lambda th: 0.10 * smooth(30, 90, near(th, 0)) - 0.08 * np.clip(1 - near(th, 180) / 60, 0, 1))]
+    # the skull is cut open along the arch; the lattice in it is a plate of its own that lifts
+    rise = lambda z: np.interp(z, [r[0] for r in rows], np.concatenate([[0], np.cumsum([math.dist((p[0], (p[1] + p[2]) / 2), (q[0], (q[1] + q[2]) / 2)) for p, q in zip(rows, rows[1:])])]))
+    crown = lambda th: np.sqrt(np.clip(0.86 ** 2 - (0.74 * np.sin(np.radians(near(th, 0))) + 0.42) ** 2, 0, None)) - 0.12
+    foot = lambda th: 0.10 * smooth(30, 90, near(th, 0)) - 0.08 * np.clip(1 - near(th, 180) / 60, 0, 1)
+    swell = lambda th, z: 0.09 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.65, 0.2, z)
+    wall = lambda c: (skull(c), ridge(c.arch - 0.030, 0.036, 0.034) - 0.010 * c.ink + 0.016 * smooth(0.05, 0.03, c.eb) * (c.arch > 0.1))[1]
+    parts = [limb("Skull", rows, FULL, 2.5, us=[-180, -150, -120, -92, -70, -50, -37, -36, -26, -14, 0, 14, 26, 36, 37, 50, 70, 92, 120, 150, 180], vs=8, tone=PL, relief=wall, rims="b", thick=0.055, layers=lambda c, h: [(c.ink, PL_LINE)],
+                  bulge=swell, low=lambda th: np.where(near(th, 0) < 36.5, rise(crown(th)) - 0.01, foot(th)))]
+    top = rise(rows[4][0])
+    parts += A.visor(limb("Lattice", rows[:5], (-40, 40), 2.5, us=[-40, -36, -26, -14, 0, 14, 26, 36, 40], vs=6, tone=PL, relief=skull, rims="btlr", thick=0.05, layers=lambda c, h: [(c.dark, BLACK), (c.bar, PL_RIM), (c.ink, PL_LINE)],
+                          bulge=lambda th, z: 0.022 + swell(th, z), low=foot, high=lambda th: rise(np.maximum(crown(th), -0.05) + 0.045) - top))
     parts.append(crest_band())
     # one stone held in four prongs at the point of the arch
     parts.append(disc("Gem", (0, -0.66, 0.60), (0, -1, 0.75), 0.078, [(1, 0.0), (0.72, 0.05), (0, 0.075)], GEM, 8))
@@ -461,5 +471,6 @@ BUILDERS = {
     "Platinum": dict(Helm=platinum_helm, Torso=platinum_torso, Pauldron=platinum_pauldron, PauldronL=lambda: platinum_pauldron(True), Bracer=platinum_bracer, Glove=platinum_glove, Cuisse=platinum_cuisse, Greave=platinum_greave, Boot=platinum_boot),
 }
 DRAPES = {"Silver": [("ArmingSkirt", "#3A3A44"), ("ArmCloak", "#5A5C68")], "Gold": [("ArmingSkirt", "#E4D8BA")], "Platinum": [("ArmingSkirt", "#5E3E64"), ("ArmCloak", "#8A5E92")]}
+HINGES = {"SilverHelm": A.hinge(0.12), "GoldHelm": A.hinge(0.12), "PlatinumHelm": A.hinge(0.15)}
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
