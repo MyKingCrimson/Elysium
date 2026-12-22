@@ -345,6 +345,9 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	for _, id in ipairs(reg.foeOrder) do
 		local f = reg.foes[id]
 		checkPlace("foe " .. id, f.place)
+		if f.from then
+			checkPlace("foe " .. id .. ".from", f.from)
+		end
 		checkOutfit("foe " .. id, f.outfit)
 		checkCond("foe " .. id, f.when)
 		checkEffects("foe " .. id, f.quest, f.onDefeat)

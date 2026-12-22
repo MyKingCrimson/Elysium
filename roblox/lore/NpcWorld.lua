@@ -44,6 +44,7 @@ local AST = { "Astorre City" }
 
 local places: { [string]: Place } = {
 	["hearthholm.green"] = at(HH, 0, 10),
+	["hearthholm.wharf_path"] = at({}, 0, 0), -- only where the map has a marker of that name: the last stretch from the wharf
 	["hearthholm.tavern"] = at(HH, 16, 6),
 	["hearthholm.shrine_aranyi"] = at(HH, -22, 14),
 	["hearthholm.smithy"] = at(HH, 20, -18),

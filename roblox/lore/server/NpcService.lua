@@ -415,7 +415,8 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Quest fights
 ---------------------------------------------------------------------------------------------------------------------
-type Group = { def: any, models: { Model }, alive: number, lastSeen: number, eligible: { [Player]: boolean } }
+type Group = { def: any, models: { Model }, alive: number, lastSeen: number, eligible: { [Player]: boolean }, from: Vector3?, walkers: { [Model]: Walker } }
+type Walker = { home: Vector3, last: Vector3, still: number } -- a foe on its way to its place
 local groups: { [string]: Group } = {}
 
 local function ctxFor(player: Player): any
@@ -435,7 +436,8 @@ local function credit(group: Group)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local ctx = ctxFor(player)
 		local pos = playerPos(player)
-		if ctx and pos and at and (pos - at).Magnitude <= WCFG.FoeCreditRange and Conditions.eval(def.when, ctx) then
+		local near = pos and (at and (pos - at).Magnitude <= WCFG.FoeCreditRange or group.from and (pos - group.from).Magnitude <= WCFG.FoeCreditRange)
+		if ctx and near and Conditions.eval(def.when, ctx) then
 			if def.onDefeat then
 				Quests.apply(player, def.onDefeat, def.quest)
 			end
@@ -475,17 +477,24 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		warn("NpcService: CombatServer has no SpawnDummy hook; quest foe " .. id .. " cannot fight")
 		return false
 	end
-	local group: Group = { def = def, models = {}, alive = 0, lastSeen = os.clock(), eligible = eligible }
+	local group: Group = { def = def, models = {}, alive = 0, lastSeen = os.clock(), eligible = eligible, from = def.from and N.placePosition(def.from), walkers = {} }
 	groups[id] = group
 	local count = def.count or 1
 	for i = 1, count do
 		local a = (i - 1) / count * math.pi * 2
-		local spot = groundAt(at + Vector3.new(math.cos(a) * 4 * (count > 1 and 1 or 0), 0, math.sin(a) * 4 * (count > 1 and 1 or 0)), exactPlace[def.place])
+		local ring = Vector3.new(math.cos(a), 0, math.sin(a)) * (count > 1 and 4 or 0)
+		local spot = groundAt(at + ring, exactPlace[def.place])
 		local ok, model = pcall(function()
 			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = def.weapon or WCFG.FoeWeapon, respawn = false })
 		end)
 		if ok and model then
 			local m = model :: Model
+			if group.from then
+				-- CombatServer walks a fighter with no opponent back to the spot it was made for: made at its place and
+				-- set down here, it comes walking in
+				m:PivotTo(m:GetPivot().Rotation + groundAt(group.from + ring) + Vector3.new(0, 3, 0))
+				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
+			end
 			local look = npcLook(def.race or "Human", def.look)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
@@ -514,6 +523,29 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		Quests.push(player) -- hides the peaceful twin (def.hides) for them
 	end
 	return true
+end
+
+-- Foes walking in go straight and can hang on a tree or a wall. One that stands still with nobody near is set down at
+-- its place, so the fight can always be finished. Called at CheckHz.
+local function helpWalkers(group: Group)
+	for m, w in pairs(group.walkers) do
+		local pos = m.Parent and m:GetPivot().Position
+		if not pos or (pos - w.home).Magnitude <= WCFG.FoeArrived then
+			group.walkers[m] = nil
+			continue
+		end
+		local near = false
+		for _, player in ipairs(Players:GetPlayers()) do
+			local p = playerPos(player)
+			near = near or p ~= nil and (p - pos).Magnitude <= WCFG.FoeStuckClear
+		end
+		w.still = if near or (pos - w.last).Magnitude > 2 then 0 else w.still + 1 / WCFG.CheckHz
+		w.last = pos
+		if w.still >= WCFG.FoeStuckSeconds then
+			m:PivotTo(m:GetPivot().Rotation + w.home)
+			group.walkers[m] = nil
+		end
+	end
 end
 
 -- Spawn ids the player must not see because a fight of theirs is on.
@@ -586,6 +618,7 @@ local function check()
 		end
 	end
 	for id, g in pairs(groups) do
+		helpWalkers(g)
 		if not wanted[id] and now - g.lastSeen > WCFG.FoeDespawnSeconds then
 			endGroup(id, false)
 		end

@@ -36,6 +36,9 @@ C.World = {
 	FoeTriggerRange = 40, -- a quest foe appears when an eligible player comes this close to its place
 	FoeCreditRange = 60, -- eligible players this close when it falls share the win
 	FoeDespawnSeconds = 180, -- a quest foe with no eligible player in range goes away after this long
+	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
+	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
+	FoeArrived = 8, -- this close to its place it has arrived
 	FoeMode = "bandit", -- CombatServer SpawnDummy mode for quest foes (attacks players who come near)
 	FoeWeapon = "Sword",
 }

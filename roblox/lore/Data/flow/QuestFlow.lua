@@ -157,9 +157,11 @@ local scenes = {
 
 -- Quest fights. A foe group appears (CombatServer fighters, dressed like any NPC) when an eligible player comes
 -- near its place; when the whole group has fallen, every eligible player near gets onDefeat, then `play` runs.
+-- from: where the group appears instead, when the map marks that place; it then walks to `place`.
 -- hides: a world spawn that the eligible players stop seeing while the fight is on.
 local foes = {
-	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green", count = 3,
+	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green",
+		from = "hearthholm.wharf_path", count = 3,
 		outfit = "corrupted", weapon = "Dagger",
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, notFlag = "green_held" },
 		onDefeat = { { setFlag = "green_held" }, { reward = "green_held" } } },
