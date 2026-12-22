@@ -26,9 +26,10 @@ def soft(tone):
 
 
 # ===================================================================================== fur
-def fur(tip, dark=None, size=0.17, deep=0.045, seed=3, saddle=None, pale=None, even=False):
+def fur(tip, dark=None, size=0.17, deep=0.045, seed=3, saddle=None, pale=None, even=False, long=2.0):
     """Shaggy hair: pointed locks in three overlapping coats, each lock casting a shadow on the one below it: (relief, layers).
-    saddle(c), pale(c) = 0..1 where the coat is dark or light; even = comb straight down, whatever the torn outline does."""
+    saddle(c), pale(c) = 0..1 where the coat is dark or light; even = comb straight down, whatever the torn outline does;
+    long = how quickly a strand breaks along the hair (high = short broken strokes)."""
     tip = soft(tip)
 
     def field(c):
@@ -56,7 +57,7 @@ def fur(tip, dark=None, size=0.17, deep=0.045, seed=3, saddle=None, pale=None, e
 
     def relief(c):
         c.lock, c.along = field(c)
-        c.strand = 0.5 * noise((c.cx + 0.05 * noise(c.cx, c.cy, 3, seed)) * 40, c.cy * 2.0, 1.0, seed + 5) + 0.5 * noise((c.cx + 0.05 * noise(c.cx, c.cy, 3, seed)) * 95, c.cy * 3.0, 1.0, seed + 6)
+        c.strand = 0.5 * noise((c.cx + 0.05 * noise(c.cx, c.cy, 3, seed)) * 40, c.cy * long, 1.0, seed + 5) + 0.5 * noise((c.cx + 0.05 * noise(c.cx, c.cy, 3, seed)) * 95, c.cy * long * 1.5, 1.0, seed + 6)
         return deep * c.lock ** 0.8 + 0.010 * c.strand
 
     def layers(c, h):
@@ -73,7 +74,7 @@ def fur(tip, dark=None, size=0.17, deep=0.045, seed=3, saddle=None, pale=None, e
     return dict(relief=relief, layers=layers)
 
 
-def tier(name, base, start, end, lift, p, dark, us=25, seed=0, ragged=0.055, size=0.17, frost=0.0, last=False):
+def tier(name, base, start, end, lift, p, dark, us=25, seed=0, ragged=0.055, size=0.17, frost=0.0, last=False, tint=None):
     """One layer of the mane: a band of the pelt lying over the next, its foot torn into long uneven locks that swing free."""
     k = np.arange(us)
     dice = lambda a, b: np.sin(k * a + seed * 40.0 + b) * 43758.5453 % 1
@@ -81,6 +82,7 @@ def tier(name, base, start, end, lift, p, dark, us=25, seed=0, ragged=0.055, siz
 
     def shape(u, v):
         q = np.interp(u, np.linspace(0, 1, us), foot)
+        q = q * (0.55 + 0.45 * np.sin(np.pi * u))  # the long tips hang behind, the short ones by the cheek
         w = end - q * (1 - v) + (start - end) * v
         c = base(u, np.clip(w, 0, 1))
         beyond = np.clip(-w, 0, None)  # past the hem the hair simply hangs on
@@ -88,8 +90,9 @@ def tier(name, base, start, end, lift, p, dark, us=25, seed=0, ragged=0.055, siz
         out = out / (np.linalg.norm(out, axis=-1, keepdims=True) + 1e-9)
         swell = lift * np.sin(np.pi * np.clip(1.0 - v, 0, 1) * 0.55) - 0.012 * v ** 6 + 0.05 * np.clip(np.interp(u, np.linspace(0, 1, us), foot) / ragged, 0, 1) * (1 - v) ** 3
         return c + out * swell[..., None] + np.stack([0 * w, 0.4 * beyond, -2.4 * beyond], -1)
-    pale = lambda c: 0.75 * frost * smooth(0.95, 0.35, c.v) + 0.55 * smooth(0.22, 0.0, c.v) * smooth(0.1, 0.6, c.strand)
-    return surface(name, shape, us, (0, 0.18, 0.45, 0.75, 1), soft(p.fur), rims="", back=last, flip=True, seed=seed, **fur(p.tip, dark, size, 0.050, 3 + seed, lambda c: 0.60 * smooth(0.50, 1.0, c.v), pale, True))
+    saddle = lambda c: 0.60 * (1 - 0.75 * frost) * smooth(0.50, 1.0, c.v)
+    pale = tint or (lambda c: 0.75 * frost * smooth(1.10, 0.35, c.v) + 0.55 * smooth(0.22, 0.0, c.v) * smooth(0.1, 0.6, c.strand))
+    return surface(name, shape, us, (0, 0.18, 0.45, 0.75, 1), soft(p.fur), rims="", back=last, flip=True, seed=seed, **fur(p.tip, dark, size, 0.050, 3 + seed, None if tint else saddle, pale, True))
 
 
 # ===================================================================================== the pelt
@@ -129,7 +132,7 @@ def pelt_head(p, rows=SPINE, teeth=True, grow=1.0, name="Pelt", mane=3, size=0.1
 
     saddle = lambda c: smooth(0.34, 0.10, np.abs(c.P[..., 0]) / G + 0.14 * (noise(c.x, c.y, 4, 9) - 0.5)) * smooth(-1.20, -0.72, c.P[..., 1] / G) * 0.85
     pale = lambda c: 0.95 * frost * smooth(-0.95, -0.55, c.P[..., 1] / G) * smooth(0.12, 0.42, np.abs(c.P[..., 0]) / G) + smooth(0.15, 0.03, c.es) * 0.6 + smooth(0.10, -0.35, c.P[..., 2] / G) * smooth(0.25, -0.25, c.P[..., 1] / G) + 0.75 * smooth(0.10, 0.17, np.abs(c.P[..., 0]) / G) * smooth(-0.86, -0.98, c.P[..., 1] / G)
-    long, short = fur(p.tip, dark, size, 0.050, 3, saddle, pale), fur(p.tip, dark, size * 0.42, 0.014, 5, saddle, pale)
+    long, short = fur(p.tip, dark, size, 0.050, 3, saddle, pale), fur(p.tip, dark, size * 0.42, 0.014, 5, saddle, pale, long=9.0)
 
     def relief(c):
         c.face = smooth(-0.62, -0.84, c.P[..., 1] / G) * smooth(0.10, 0.30, c.P[..., 2] / G)  # short hair on the wolf's face
@@ -161,6 +164,8 @@ def pelt_head(p, rows=SPINE, teeth=True, grow=1.0, name="Pelt", mane=3, size=0.1
                 x, y, z = base(np.array(0.0 if s < 0 else 1.0), np.array(k))
                 x -= s * 0.022
                 parts.append(roll(f"Fang{s}{i}", [(x, y, z + 0.03), (x * 0.99, y - 0.12 * drop, z - 0.45 * drop), (x * 0.95, y + 0.10 * drop, z - drop)], lambda u, r=r: r * (1.02 - u) ** 0.65, BONE, us=4, sides=5 if i else 6, thick=0))
+    # the face's own fur runs on over the first of the mane in long tufts, in the face's colours
+    parts += [tier(f"Cheek{i}", base, a, b, lift * G, p, dark, us, 7 + i, 0.085, size, frost, tint=lambda c: 0.6 * pale(c) * smooth(-0.1, 0.4, c.v) + 0.35 * frost) for i, (a, b, lift, us) in enumerate(((0.80, 0.575, 0.075, 19), (0.68, 0.485, 0.085, 21)))]
     if mane:
         for i, (start, end, lift) in enumerate(((0.60, 0.36, 0.055), (0.44, 0.17, 0.085), (0.24, -0.01, 0.115), (0.10, -0.13, 0.150))[:mane]):
             parts.append(tier(f"Mane{i}", base, start, end, lift * G, p, dark, 23, i, 0.075, size, frost, i == mane - 1))
@@ -191,11 +196,18 @@ def eyeball(p, base, t, s, G):
 
 def ear(p, s, G=1.0):
     """Ears laid back, furred outside, pale and hollow in front."""
-    root, tip = np.array((s * 0.40, -0.10, 0.82)) * G, np.array((s * 0.60, 0.20, 1.30)) * G
-    out = (s * 0.42, -1.0, 0.30)
-    shell = K.shard(f"Ear{s}", root, tip, 0.36 * G, soft(p.fur), out, thick=-0.050, belly=0.40, curl=-0.05, us=5, vs=(0, 0.25, 0.5, 0.78, 1), rims="btlr", back=True,
-                    relief=lambda c: 0.012 * noise(c.x * 40, c.y * 2, 1.0, 4), layers=lambda c, h: [(0.9 * smooth(0.028, 0.060, c.e) * (0.55 + 0.6 * noise(c.x * 40, c.y * 2, 1.0, 4)), soft(p.tip))])
-    return [shell]
+    root, tip = np.array((s * 0.40, -0.06, 0.80)) * G, np.array((s * 0.60, 0.34, 1.26)) * G
+    out = np.array((s * 0.42, -1.0, 0.42))
+    hair = lambda c: noise(c.x * 40, c.y * 5, 1.0, 4)
+    shell = K.shard(f"Ear{s}", root, tip, 0.40 * G, soft(p.fur), tuple(out), thick=-0.105, belly=0.40, curl=-0.09, us=5, vs=(0, 0.25, 0.5, 0.78, 1), rims="btlr", back=True,
+                    relief=lambda c: 0.016 * hair(c), layers=lambda c, h: [(0.9 * smooth(0.028, 0.060, c.e) * (0.55 + 0.6 * hair(c)), soft(p.tip))])
+    tufts = []
+    for i, (side, long, wide) in enumerate(((-0.13, 0.26, 0.17), (0.02, 0.34, 0.20), (0.15, 0.24, 0.17))):  # fur growing up over the ear's foot
+        foot = root + np.array((s * side, -0.10, -0.075)) * G
+        point = foot + (tip - root) * long / 0.72 + np.array((s * side * 0.5, -0.035, 0)) * G
+        tufts.append(K.shard(f"EarFur{s}{i}", foot, point, wide * G, soft(p.fur), tuple(out), thick=-0.03, belly=0.20, curl=0.03, us=3, vs=(0, 0.4, 0.75, 1), rims="", back=True,
+                             relief=lambda c: 0.016 * hair(c), layers=lambda c, h: [(np.clip(0.75 * smooth(0.2, 1.0, c.v) * (0.4 + 0.8 * hair(c)), 0, 0.9), soft(p.tip))]))
+    return [shell] + tufts
 
 
 # ===================================================================================== the mouthguard

@@ -3,7 +3,7 @@ Dependencies: underarmour_kit (relief and light), paint_underarmour (Design, the
 Public API: Outfit(spec) -> a Design; spec keys are listed at Outfit. Pieces are written as "name:arg:arg" (see TORSO, SLEEVE, LEG)."""
 import numpy as np
 
-from paint_underarmour import ARM_B, ARM_F, ARM_IN, ARM_OUT, ANKLE, BACK, CUFF, FRONT, KNEE, Design, rings, tubes
+from paint_underarmour import ARM_B, ARM_F, ARM_IN, ARM_OUT, ANKLE, BACK, CUFF, FRONT, KNEE, LEFT, Design, rings, tubes
 from underarmour_kit import rgb, smooth
 
 TAU = 2 * np.pi
@@ -66,6 +66,7 @@ FABRICS = {
     "leather": lambda c: c.grain(0.9, 0.12, 0.08), "hide": lambda c: c.grain(2.3, 0.30, 0.10), "silk": lambda c: (c.grain(0.8, 0.03, 0.02), c.G.__iadd__(0.30)),
     "velvet": lambda c: (c.grain(0.8, 0.05, 0.08), c.G.__iadd__(0.12)), "rolls": lambda c: (c.grain(), tubes(c, 0, c.w, 10.67, 2.2)), "fine rolls": lambda c: (c.grain(0.9, 0.06), tubes(c, 0, c.w, 6.4, 1.5)),
     "quilt": lambda c: (c.grain(), quilt(c)), "small quilt": lambda c: (c.grain(), quilt(c, 10.67, 1.4)), "knit": lambda c: (c.grain(0.8, 0.05), knit(c)), "cable": lambda c: (c.grain(0.8, 0.05), knit(c, 3.6, 3.0), cables(c)),
+    "patched": lambda c: (c.grain(1.3, 0.13, 0.06), c.C.__imul__((1 + 0.10 * c.noise(40, 30))[..., None])),
     "ribbed": lambda c: (c.grain(), ribbed(c)), "twill": lambda c: (c.grain(0.9, 0.05), twill(c)), "scale": lambda c: (c.grain(0.8, 0.04), scales(c)), "fleece": fluff, "mail": lambda c: rings(c, np.ones(c.H.shape)),
 }
 
@@ -164,7 +165,24 @@ def flames(c, colour, second, y=128):
         c.dye(smooth(1.2, -1.2, edge - c.Y) * 0.9, col)
 
 
-PATTERNS = dict(stripes=stripes, check=check, plaid=plaid, diamonds=diamonds, dots=dots, sprigs=sprigs, stars=stars, waves=waves, herring=herring, ombre=ombre, flames=flames)
+def bark(c, colour):
+    t = c.X + 5 * c.noise(7, 34)
+    line = np.abs((t % 7.1) - 3.5)
+    woven(c, smooth(1.1, 0.2, line) * smooth(-0.6, 0.5, c.noise(5, 22)), colour, 0.8)
+    c.H -= 0.6 * smooth(1.2, 0.2, line)
+
+
+def diamonds_full(c, one, two, pitch=32):
+    """Harlequin lozenges in three dyes."""
+    n = c.w / max(2, 2 * round(c.w / float(pitch) / 2))
+    a, b = np.floor(c.X / n + c.Y / (n * 1.6)), np.floor(c.X / n - c.Y / (n * 1.6))
+    woven(c, (a + b) % 2 == 0, one, 0.95)
+    woven(c, ((a + b) % 2 == 1) & (a % 2 == 0), two, 0.95)
+    da, db = (np.abs((k + 0.5) % 1 - 0.5) * n * 0.8 for k in (c.X / n + c.Y / (n * 1.6), c.X / n - c.Y / (n * 1.6)))
+    c.H -= 0.6 * np.exp(-(np.minimum(da, db) / 0.7) ** 2)
+
+
+PATTERNS = dict(bark=bark, diamonds_full=diamonds_full, stripes=stripes, check=check, plaid=plaid, diamonds=diamonds, dots=dots, sprigs=sprigs, stars=stars, waves=waves, herring=herring, ombre=ombre, flames=flames)
 
 
 # ================================================================ emblems: signed distance of a small mark, r = half its height
@@ -283,6 +301,14 @@ EMBLEMS = {
     "quill": strokes((0.05, [(-0.6, 0.95), (0.55, -0.85)]), (0.17, [(0.0, 0.0), (0.45, -0.7)])),
     "bell": lambda c, x, y, r: np.minimum(c.poly([(x - 0.22 * r, y - 0.75 * r), (x + 0.22 * r, y - 0.75 * r), (x + 0.42 * r, y + 0.2 * r), (x + 0.75 * r, y + 0.55 * r), (x - 0.75 * r, y + 0.55 * r), (x - 0.42 * r, y + 0.2 * r)]), c.disc(x, y + 0.75 * r, 0.18 * r)),
     "grapes": lambda c, x, y, r: np.min([c.disc(x + a * r, y + b * r, 0.21 * r) for a, b in ((-0.45, -0.25), (0, -0.25), (0.45, -0.25), (-0.22, 0.13), (0.22, 0.13), (0, 0.5))] + [_leaf(c, x + 0.15 * r, y - 0.72 * r, 0.32 * r)], axis=0),
+    "reader": lambda c, x, y, r: np.min([strokes((0.022, [(-0.95, -0.35), (-0.45, -0.6), (-0.05, -0.2), (0.35, 0.0), (0.45, 0.6), (0.95, 0.5), (0.85, -0.1), (0.35, 0.0)]))(c, x, y, r)] + [_star(4)(c, x + a * r, y + b * r, q * r) for a, b, q in
+                                         ((-0.95, -0.35, 0.20), (-0.45, -0.6, 0.15), (-0.05, -0.2, 0.17), (0.35, 0.0, 0.26), (0.45, 0.6, 0.15), (0.95, 0.5, 0.20), (0.85, -0.1, 0.15))], axis=0),
+    "hare": lambda c, x, y, r: np.min([c.disc(x + 0.1 * r, y + 0.35 * r, 0.62 * r, 0.42 * r), c.disc(x - 0.55 * r, y - 0.02 * r, 0.27 * r), c.disc(x + 0.72 * r, y + 0.25 * r, 0.15 * r), strokes((0.10, [(-0.5, -0.15), (-0.2, -0.9)]), (0.09, [(-0.6, -0.2), (-0.55, -0.95)]), (0.10, [(-0.4, 0.6), (-0.8, 0.85)]), (0.12, [(0.45, 0.6), (0.05, 0.88)]))(c, x, y, r)], axis=0),
+    "wolf": lambda c, x, y, r: np.maximum(c.poly([(x + a * r, y + b * r) for a, b in ((0, 0.95), (-0.24, 0.55), (-0.5, 0.35), (-0.85, 0.1), (-0.62, -0.2), (-0.72, -0.95), (-0.25, -0.5), (0.25, -0.5), (0.72, -0.95), (0.62, -0.2), (0.85, 0.1), (0.5, 0.35), (0.24, 0.55))]),
+                                          -np.minimum(c.poly([(x - 0.42 * r, y - 0.12 * r), (x - 0.12 * r, y + 0.10 * r), (x - 0.36 * r, y + 0.08 * r)]), c.poly([(x + 0.42 * r, y - 0.12 * r), (x + 0.12 * r, y + 0.10 * r), (x + 0.36 * r, y + 0.08 * r)]))),
+    "hour": strokes((0.07, _arc(0.9, 0, 360, 30)), (0.07, [(0, 0), (0, -0.62)]), (0.07, [(0, 0), (0.36, 0.2)])),
+    "shell": lambda c, x, y, r: np.maximum(np.maximum(c.disc(x, y + 0.25 * r, 1.0 * r, 1.1 * r), c.Y - y - 0.75 * r), -np.min([c.path([(x, y + 0.75 * r), (x + 1.1 * r * np.sin(q), y + 0.75 * r - 1.5 * r * np.cos(q))])[0] - 0.05 * r for q in (-0.75, -0.38, 0, 0.38, 0.75)], axis=0)),
+    "wheel": strokes((0.10, _arc(0.88, 0, 360, 30)), (0.14, _arc(0.1, 0, 360, 8)), *[(0.055, [(0, 0), (0.85 * np.sin(q), 0.85 * np.cos(q))]) for q in np.arange(8) * np.pi / 4]),
     "wing": strokes(*[(0.09, [(-0.9 + 0.12 * k, -0.5 + 0.2 * k), (0.1, -0.45 + 0.25 * k), (0.95 - 0.28 * k, -0.7 + 0.42 * k)]) for k in range(4)]),
 }
 
@@ -529,12 +555,40 @@ def t_border(c, o, colour=None, y=112, wide=7, mark="zig", second=None):
     trim_marks(c, y, wide, mark, second or o.thread)
 
 
+def wedges(c, y, wide):
+    """Rows of pressed wedges, like writing in clay: no real signs."""
+    sd, r = 9.0 * np.ones(c.H.shape), wide * 0.30
+    n = round(c.w / (wide * 0.62))
+    for k in range(n):
+        x, kind = c.w * (k + 0.5) / n, (k * 7 + k // 3) % 4
+        if kind < 2:
+            q = y + (-0.35 * r if kind else 0.1 * r)
+            sd = np.minimum(sd, c.poly([(x - 0.55 * r, q - r), (x + 0.55 * r, q - r), (x, q + r)]))
+        elif kind == 2:
+            for q in (y - 0.6 * r, y + 0.6 * r):
+                sd = np.minimum(sd, c.poly([(x - 0.8 * r, q - 0.45 * r), (x + 0.9 * r, q), (x - 0.8 * r, q + 0.45 * r)]))
+        else:
+            sd = np.minimum(sd, c.poly([(x + 0.5 * r, y - 0.7 * r), (x - 0.6 * r, y), (x + 0.5 * r, y + 0.7 * r)]))
+    return sd
+
+
+def runes(c, y, wide):
+    """Cut marks standing side by side: made-up runes, no words."""
+    signs = (((0, -1), (0, 1), (0.55, 0.35)), ((-0.45, 1), (0, -1), (0.45, 1)), ((-0.4, -1), (-0.4, 1), (0.45, -0.3), (-0.4, -0.3)), ((0, 1), (0, -1), (0.5, -0.4), (0, 0.1)), ((-0.45, -1), (0.45, 0.1), (-0.45, 1)), ((-0.4, 1), (-0.4, -1), (0.4, 1), (0.4, -1)))
+    n = max(4, round(c.w / (wide * 1.05)))
+    r, sd = wide * 0.32, 9.0 * np.ones(c.H.shape)
+    for k in range(n):
+        x = c.w * (k + 0.5) / n
+        sd = np.minimum(sd, c.path([(x + a * r, y + b * r) for a, b in signs[(k * 5 + 2) % 6]])[0] - 0.06 * wide - 0.15)
+    return sd
+
+
 def trim_marks(c, y, wide, mark, colour):
     n = c.w / round(c.w / 10.67)
     t = (c.X % n) - n / 2
     q = c.Y - y
     k = {"zig": np.abs(q - (np.abs(t) - n / 4) * wide / n * 1.4) - 0.7, "dot": np.hypot(t, q) - 1.5, "dash": np.maximum(np.abs(t) - 3.0, np.abs(q) - 0.8), "wave": np.abs(q - wide * 0.22 * np.sin(c.X * TAU / n)) - 0.7,
-         "tri": np.maximum(np.abs(t) * 1.2 + q - wide * 0.3, -q - wide * 0.35), "key": np.minimum(np.maximum(np.abs(np.abs(t) - n * 0.28) - 0.7, np.abs(q) - wide * 0.26), np.maximum(np.abs(q + np.sign(t) * wide * 0.26) - 0.6, np.abs(t) - n * 0.32)), "none": 0 * t + 9}[mark]
+         "tri": np.maximum(np.abs(t) * 1.2 + q - wide * 0.3, -q - wide * 0.35), "key": np.minimum(np.maximum(np.abs(np.abs(t) - n * 0.28) - 0.7, np.abs(q) - wide * 0.26), np.maximum(np.abs(q + np.sign(t) * wide * 0.26) - 0.6, np.abs(t) - n * 0.32)), "rune": runes(c, y, wide), "wedge": wedges(c, y, wide), "none": 0 * t + 9}[mark]
     c.dye(solid(k) * 0.95, colour)
     c.H += 0.5 * solid(k)
 
@@ -621,8 +675,8 @@ def t_gold(c, o, colour="#E0B24C", seed=3):
         for _ in range(6):
             a += rng.uniform(-0.8, 0.8)
             pts.append((pts[-1][0] + 9 * np.cos(a), pts[-1][1] + 9 * abs(np.sin(a)) + 2))
-        c.patch(c.path(pts)[0] - 0.9, colour, 1.0, 0.8, 0.7)
-        c.patch(c.path([pts[2], (pts[2][0] + 13, pts[2][1] + 3), (pts[2][0] + 20, pts[2][1] - 7)])[0] - 0.7, colour, 0.9, 0.7, 0.7)
+        c.patch(c.path(pts)[0] - 1.7, colour, 1.3, 1.2, 0.7)
+        c.patch(c.path([pts[2], (pts[2][0] + 13, pts[2][1] + 3), (pts[2][0] + 20, pts[2][1] - 7)])[0] - 1.2, colour, 1.1, 1.0, 0.7)
 
 
 def t_coins(c, o, colour="#C89A48", y=112, n=24):
@@ -691,6 +745,273 @@ def leaves(c, one, two, n, y0, y1):
         sd = (np.hypot(np.abs(u) + 0.62 * r * 0.62, v * 0.62) - 1.18 * r * 0.62)
         c.patch(sd, (one, two, tone(one, 0.75))[k % 3], 1.3, 2.0)
         c.groove(np.where(sd < -0.6, np.abs(u), 9), 0.6, 0.8)
+
+
+def t_ferns(c, o, colour="#F0F4F4"):
+    """Frost ferns or vines growing up from the waist, front and back."""
+    for x0, lean, high in ((FRONT - 34, 0.10, 84), (FRONT + 36, -0.14, 70), (BACK - 26, 0.16, 92), (BACK + 34, -0.10, 74), (160, 0.05, 66), (352, -0.05, 72)):
+        stem = [(x0 + lean * k * high / 9 + 5 * np.sin(k * 0.7 + x0), 92 - k * high / 9) for k in range(10)]
+        c.cord(stem, 0.75, colour, 0)
+        for k in range(1, 9):
+            x, y = stem[k]
+            for s in (-1, 1):
+                r = 13 * (1 - k / 10)
+                c.cord([(x, y), (x + s * r * 0.6, y - r * 0.35), (x + s * r, y - r * 0.9)], 0.6, colour, 0)
+
+
+def t_phases(c, o, colour="#F0F4F8", y=30):
+    """The moon from new to full and back, once round the body."""
+    y, colour2 = float(y), tone(o.cloth, 0.75)
+    for k in range(12):
+        x, r = 32 * k, 9.5
+        full = c.disc(x, y, r)
+        c.patch(full, colour2, 0.8, 1.2)
+        p = np.cos(np.pi * ((k - 2) % 12) / 6)                                     # 1 = full, -1 = new; k = 2 is the middle of the front
+        lit = np.maximum(full, -(c.dx(x) + p * np.sqrt(np.clip(r * r - (c.Y - y) ** 2, 0, None))))
+        c.dye(solid(lit + 0.6), colour, 0.2)
+
+
+def t_corset_seams(c, o, colour=None):
+    """Shaped seams that draw in at the waist."""
+    for x in (FRONT, BACK):
+        for s in (-1, 1):
+            for k in (0.45, 0.85):
+                c.seam([(x + s * 44 * k, 6), (x + s * 27 * k, 72), (x + s * 40 * k, 126)], colour or o.thread)
+
+
+def t_apron_back(c, o, colour=None):
+    for s in (-1, 1):
+        c.patch(c.path([(BACK + s * 40, -9), (BACK - s * 34, 98)])[0] - 3.4, colour or o.trim, 1.6, 1.6)
+
+
+def t_bands(c, o, colour=None):
+    """Strips wound round the chest, each lapping the last."""
+    o.wraps(c, 30, 124, colour or tone(o.cloth, 0.8), 11.0, 5.0, 1.4)
+
+
+def t_smoke(c, o, colour="#A89C98"):
+    smoke(c, colour)
+
+
+def smoke(c, colour, y0=128.0):
+    """Smoke climbing from the hem: thin wavering ribbons that thicken, part and fade as they rise."""
+    rise = np.clip((y0 - c.Y) / 118, 0, 1)
+    n = max(2, round(c.w / 42.67))
+    for k, (wide, amount, drift) in enumerate(((0.30, 0.70, 0.0), (0.14, 0.85, 2.1))):
+        x = c.X + (4 + 15 * rise) * np.sin(c.Y / 15 + drift + 1.3 * np.sin(c.X * TAU / c.w * 2 + drift)) + 5 * c.noise(24, 30) * rise
+        t = np.abs((x * n / c.w + 0.37 * k) % 1 - 0.5) * 2
+        c.dye(smooth(wide + 0.45 * rise, 0.0, t) * amount * (1 - rise) ** 0.8, colour)
+
+
+def t_bristle(c, o, colour="#3A2622"):
+    """A ridge of bristles down the spine."""
+    n = np.floor(c.Y / 4.0)
+    half = 7 + 3.5 * np.sin(n * 2.7) - 5 * ((c.Y / 4.0) % 1)
+    c.patch(np.maximum(np.abs(c.dx(BACK)) - half, c.Y - 88), colour, 1.7, 1.4)
+
+
+def t_bibfur(c, o, colour="#C8CCC8"):
+    """Pale wool let into the chest, its foot torn like fur."""
+    sd = np.maximum(np.abs(c.dx(FRONT)) - 30 + 0.22 * c.Y + 2.5 * c.noise(5, 9), c.Y - 74 + 4 * np.abs(((c.X / 9) % 1) - 0.5) * 2)
+    c.patch(sd, colour, 1.5, 2.4)
+    c.H += solid(sd) * 0.7 * c.noise(2.2, 9)
+
+
+def t_bookpocket(c, o, colour=None):
+    colour = colour or o.trim
+    c.patch(c.box(FRONT + 6, 40, FRONT + 42, 84, 3), colour, 1.7, 2)
+    c.stitch([(FRONT + 9, 43), (FRONT + 9, 81), (FRONT + 39, 81), (FRONT + 39, 43)], o.thread)
+    c.patch(c.box(FRONT + 11, 28, FRONT + 37, 41, 1), "#5A6A5A", 1.4, 1.4)
+    c.patch(c.box(FRONT + 13, 29.5, FRONT + 35, 41, 0.6), "#E8DEC4", 0.5, 0.8)
+
+
+def t_vault(c, o, colour=None):
+    """Pointed arches rising from the waist: ribs of a stone roof."""
+    colour = colour or tone(o.cloth, 1.7)
+    for x in np.arange(0, 384, 42.67):
+        for s in (-1, 1):
+            c.cord([(x + s * 21.3, 122), (x + s * 21.3, 66), (x + s * 15, 38), (x, 18)], 1.5, colour, 0)
+            c.cord([(x + s * 11, 122), (x + s * 11, 74), (x + s * 7, 56), (x, 42)], 0.9, colour, 0)
+
+
+def t_ghost(c, o, name="crown"):
+    """Where a crest was: cleaner cloth and empty needle holes."""
+    for x in (FRONT, BACK):
+        sd = EMBLEMS[name](c, float(x), 54.0, 25.0)
+        c.C *= (1 + 0.20 * solid(sd))[..., None]
+        c.C *= (1 - 0.30 * np.exp(-(sd / 0.9) ** 2) * (np.sin((c.X + c.Y) * TAU / 3.6) > -0.2))[..., None]
+        c.H -= 0.5 * np.exp(-(sd / 1.0) ** 2)
+
+
+def scaled(c, m, colour):
+    """Large scales laid over one part of a piece."""
+    keep_h, keep_c = c.H.copy(), c.C.copy()
+    c.dye(np.ones(c.H.shape), colour, 0.2)
+    scales(c, 1.0, 12.8, 9.5, 1.9)
+    c.H = keep_h * (1 - m) + c.H * m
+    c.C = keep_c * (1 - m)[..., None] + c.C * m[..., None]
+
+
+def t_scaleyoke(c, o, colour=None, y=58):
+    foot = float(y) + 5 * np.abs(np.sin(c.X * np.pi / 12.8))
+    c.C *= (1 - 0.4 * smooth(6, 0, c.Y - foot) * (c.Y > foot))[..., None]
+    scaled(c, solid(c.Y - foot), colour or o.trim)
+
+
+def t_braids(c, o, colour=None):
+    for x in (FRONT - 34, FRONT + 34, BACK - 34, BACK + 34):
+        c.cord([(x, 0), (x, 122)], 2.4, colour or o.trim, 6.0)
+
+
+def veins(c, colour, n, y1):
+    """Bright seams that wander and fork like cracks in ice."""
+    for k in range(n):
+        x, y, pts = c.w * (k + 0.5) / n, 4.0, []
+        while y < y1:
+            pts.append((x, y))
+            x, y = x + c.rng.uniform(-9, 9), y + c.rng.uniform(8, 14)
+        if len(pts) > 3:
+            d = np.minimum(c.path(pts)[0], c.path([pts[2], (pts[2][0] + 11, pts[2][1] + 13)])[0])
+            c.dye(smooth(4.5, 0, d) * 0.30, colour)
+            c.patch(d - 0.7, colour, 0.8, 0.7, 0.2)
+
+
+def t_veins(c, o, colour="#7EC48A"):
+    veins(c, colour, 7, 96)
+
+
+def t_vines(c, o, colour="#6E8A48"):
+    for x0 in (FRONT - 44, BACK - 30, BACK + 24, 352):
+        pts = [(x0 + 7 * np.sin(k * 0.9 + x0), 124 - 12 * k) for k in range(10)]
+        c.cord(pts, 1.1, colour, 3.5)
+        for k in range(1, 9):
+            x, y = pts[k]
+            s = 1 if k % 2 else -1
+            c.patch(c.poly([(x, y), (x + s * 5, y - 5), (x + s * 11, y - 4), (x + s * 6, y + 2)]), tone(colour, 1.25), 1.0, 1.4)
+
+
+def bigstitch(c, lines, colour):
+    """Darns in thread as thick as rope: a seam crossed by heavy stitches."""
+    for pts in lines:
+        c.groove(c.path(pts)[0], 1.3, 1.2)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            n = max(1, int(np.hypot(x1 - x0, y1 - y0) / 11))
+            for k in range(n):
+                t = (k + 0.5) / n
+                x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                a = np.arctan2(y1 - y0, x1 - x0) + np.pi / 2 + 0.25
+                c.cord([(x - 6 * np.cos(a), y - 6 * np.sin(a)), (x + 6 * np.cos(a), y + 6 * np.sin(a))], 1.7, colour, 3.2)
+
+
+def t_bigstitch(c, o, colour=None):
+    bigstitch(c, [[(FRONT - 30, 6), (FRONT - 6, 50), (FRONT + 22, 92)], [(BACK + 40, 20), (BACK + 4, 40), (BACK - 44, 48)], [(BACK - 20, 66), (BACK + 34, 90)], [(352, 8), (346, 92)]], colour or o.thread)
+
+
+def t_lozenge(c, o, colour, edge):
+    """Panes of coloured glass sewn in down the front, and one large one behind."""
+    for x, y, r in ((FRONT, 30, 11), (FRONT, 54, 13), (FRONT, 79, 11), (BACK, 48, 25)):
+        sd = c.poly([(x, y - r), (x + 0.72 * r, y), (x, y + r), (x - 0.72 * r, y)])
+        c.patch(sd, colour, 1.2, 1.6, 0.55)
+        c.dye(solid(sd + 0.34 * r) * (c.Y < y) * 0.35, "#FFFFFF")
+        c.patch(np.abs(sd) - 1.3, edge, 1.4, 1.2, 0.5)
+        c.cord([(x - 0.72 * r, y), (x + 0.72 * r, y)], 0.7, edge, 0)
+
+
+def t_roofs(c, o, colour=None, y=30):
+    """Slates over the shoulders, square ends lapping."""
+    foot = float(y) + 1.5 * (np.floor(c.X / 12.8) % 2)
+    m = solid(c.Y - foot)
+    c.patch(c.Y - foot, colour or o.trim, 1.6, 1.6)
+    row = np.floor(c.Y / 10)
+    x = np.abs((c.X / 12.8 + 0.5 * (row % 2)) % 1 - 0.5) * 12.8
+    c.H += m * 1.2 * (c.Y / 10 % 1)
+    c.C *= (1 - 0.40 * m * np.maximum(np.exp(-((6.4 - x) / 0.6) ** 2), smooth(0.10, 0.0, c.Y / 10 % 1)))[..., None]
+
+
+def t_knityoke(c, o, colour=None, y=42):
+    """The yoke of a jumper knitted in another wool, its edge stepped stitch by stitch."""
+    t = np.abs((c.X / 21.33) % 1 - 0.5) * 2
+    woven(c, solid(c.Y - float(y) + 9 * np.round(t * 3) / 3), colour or o.trim, 0.95)
+
+
+def t_fleecevest(c, o, colour="#E8DEC4", gap=16, foot=104):
+    gap, foot = float(gap), float(foot)
+    sd = np.maximum(gap - np.abs(c.dx(FRONT)), c.Y - foot) + 1.6 * c.noise(4, 5)
+    c.patch(sd, colour, 2.6, 4)
+    curl(c, solid(sd))
+
+
+def curl(c, m):
+    """Tight curls of an unshorn fleece."""
+    n = 7.1
+    row = np.floor(c.Y / (n * 0.85))
+    x, y = ((c.X / n + 0.5 * (row % 2)) % 1 - 0.5) * n, ((c.Y / (n * 0.85)) % 1 - 0.5) * n * 0.85
+    a, d = np.arctan2(y, x), np.hypot(x, y) + 0.7 * c.noise(4)
+    c.H += m * (1.5 * np.sqrt(np.clip(1 - (d / 4.2) ** 2, 0, 1)) + 0.35 * np.sin(d * 2.4 - a))
+    c.C *= (1 - 0.22 * m * smooth(3.0, 4.4, d))[..., None]
+
+
+def t_burns(c, o):
+    for x, y, r in ((FRONT - 14, 84, 2.6), (FRONT + 17, 78, 1.9), (FRONT + 8, 98, 2.2), (FRONT - 20, 104, 1.7), (FRONT + 22, 36, 1.8)):
+        d = c.disc(x, y, r) + 0.5 * c.noise(2)
+        c.dye(smooth(2.6, 0, d) * 0.6, "#2A1A12")
+        c.H -= 0.7 * solid(d)
+
+
+def t_bandolier(c, o, colour=None):
+    """A strap of small stoppered bottles from the shoulder to the hip."""
+    a, b = (FRONT + 40, -9), (FRONT - 44, 100)
+    c.patch(c.path([a, b])[0] - 5.2, colour or o.leather, 1.8, 1.8)
+    c.patch(c.path([(BACK - 40, -9), (BACK + 44, 100)])[0] - 5.2, colour or o.leather, 1.8, 1.8)
+    for k, dye in enumerate(("#7AB0A0", "#C87A4A", "#D8C060", "#8A6AA0", "#7A9AC0")):
+        t = 0.22 + 0.15 * k
+        x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        c.patch(c.box(x - 3.2, y - 4, x + 3.2, y + 7, 2.4), dye, 2.0, 2.2, 0.55)
+        c.patch(c.box(x - 1.8, y - 7.5, x + 1.8, y - 3.6, 0.8), "#C8A878", 1.4, 1.2)
+
+
+def t_tape(c, o, colour="#E8D070"):
+    """A measuring tape hung round the neck."""
+    for s, foot in ((-1, 86), (1, 70)):
+        c.patch(c.path([(FRONT + s * 20, -9), (FRONT + s * 25, 20), (FRONT + s * 23, foot)])[0] - 3.0, colour, 1.2, 1.2)
+        for y in np.arange(16, foot - 2, 5.0):
+            x = np.interp(y, [-9, 20, foot], [FRONT + s * 20, FRONT + s * 25, FRONT + s * 23])
+            c.patch(c.box(x - 2.8, y - 0.5, x - 0.2, y + 0.5, 0.2), "#4A3A30", 0.1, 0.4, print_=0)
+
+
+def t_towel(c, o, colour="#F0EAD8"):
+    """A cloth thrown over one shoulder."""
+    for x, foot in ((FRONT + 38, 62), (BACK - 38, 50)):
+        sd = c.box(x - 13, -20, x + 13, foot, 1.5)
+        c.patch(sd, colour, 1.9, 2.4)
+        for y in (foot - 7, foot - 11):
+            c.dye(solid(np.maximum(np.abs(c.Y - y) - 1.0, sd + 0.6)) * 0.9, "#8A3E34")
+        c.H += solid(sd) * 0.7 * np.sin((c.X + 0.08 * c.Y) * TAU / 9)
+
+
+def t_halfcape(c, o, colour=None, edge=None):
+    """A short cape over the left shoulder: half the front, half the back."""
+    side = np.where(c.dx(LEFT) > 0, c.dx(LEFT) - (BACK - LEFT) + 4, -c.dx(LEFT) - (LEFT - FRONT) + 8)
+    sd = np.maximum(side + 0.10 * c.Y, c.Y - 74)
+    c.patch(sd, colour or o.trim, 2.2, 2.6)
+    c.H += solid(sd) * 1.0 * np.sin((c.X + 0.12 * c.Y) * TAU / 17)
+    if edge:
+        c.patch(np.abs(sd + 2.8) - 1.3, edge, 0.9, 1.1)
+
+
+def t_garland(c, o):
+    """Small sewn flowers along the neckline and down the back."""
+    spots = [(FRONT + 34 * np.sin(a), 6 + 20 * np.cos(a)) for a in np.linspace(-1.35, 1.35, 9)] + [(BACK + (4 if k % 2 else -4), 14 + 9 * k) for k in range(9)]
+    for k, (x, y) in enumerate(spots):
+        c.patch(c.disc(x + 3.4, y + 2.2, 2.8, 1.5), "#A8BC8E", 0.9, 1.0)
+        c.patch(np.min([c.disc(x + 2.1 * np.sin(a), y + 2.1 * np.cos(a), 1.7) for a in np.arange(5) * TAU / 5], axis=0), ("#F0B8B0", "#FFFFFF", "#F4D8A0")[k % 3], 1.5, 1.4)
+        c.button(x, y, 1.0, "#E8C060", 0.2)
+
+
+def t_bells(c, o, colour=None, y=38):
+    for x in np.arange(12.8, 384, 25.6):
+        c.button(x, float(y), 3.2, colour or o.metal)
+        c.groove(np.maximum(np.abs(c.Y - float(y) - 0.8), np.abs(c.dx(x)) - 2.2), 0.5, 0.8)
 
 
 TORSO = {k[2:]: v for k, v in list(globals().items()) if k.startswith("t_")}
@@ -858,6 +1179,83 @@ def s_stars(c, o, colour="#D8DCE8", n=18):
     stars(c, colour, n)
 
 
+def s_ombre(c, o, colour):
+    ombre(c, colour, 50, 112)
+
+
+def s_smoky(c, o, colour="#8E8480"):
+    smoke(c, colour, 100.0)
+
+
+def s_l_dye(c, o, colour):
+    """The whole sleeve in another dye (the left arm of a halved shirt)."""
+    c.dye(np.ones(c.H.shape), colour)
+
+
+def s_flames(c, o, one, two):
+    flames(c, one, two, CUFF)
+
+
+def s_waves(c, o, colour):
+    waves(c, colour)
+
+
+def s_fins(c, o, colour=None):
+    """A ribbed fin lying along the outer side of the limb."""
+    colour = colour or o.trim
+    half = 13 * np.sqrt(np.clip(1 - ((c.Y - 72) / 36) ** 2, 0, 1)) * (0.80 + 0.20 * np.abs(np.sin(c.Y * np.pi / 9)))
+    sd = np.abs(c.dx(ARM_OUT)) - half
+    c.patch(sd, colour, 1.4, 1.8)
+    c.H += solid(sd) * 0.9 * np.abs(np.sin((c.Y + 0.7 * np.abs(c.dx(ARM_OUT))) * np.pi / 9))
+
+
+def s_ribs(c, o, colour=None):
+    for x in np.arange(0, 256, 32):
+        c.cord([(x + 16, 46), (x + 16, 108)], 1.3, colour or tone(o.cloth, 1.7), 0)
+
+
+def s_scaletop(c, o, colour=None, y=52):
+    foot = float(y) + 5 * np.abs(np.sin(c.X * np.pi / 12.8))
+    c.C *= (1 - 0.4 * smooth(6, 0, c.Y - foot) * (c.Y > foot))[..., None]
+    scaled(c, solid(c.Y - foot), colour or o.trim)
+
+
+def s_veins(c, o, colour="#7EC48A"):
+    veins(c, colour, 5, 90)
+
+
+def s_bigstitch(c, o, colour=None):
+    bigstitch(c, [[(ARM_OUT - 20, 10), (ARM_OUT + 12, 58)], [(ARM_F, 24), (ARM_F + 10, 60)]], colour or o.thread)
+
+
+def s_bolt(c, o, colour=None):
+    """A strip of copper running down the arm like the wire down a wall."""
+    pts = [(ARM_OUT - 6, 4), (ARM_OUT + 7, 26), (ARM_OUT - 7, 38), (ARM_OUT + 7, 62), (ARM_OUT - 7, 74), (ARM_OUT + 4, 96)]
+    c.patch(c.path(pts)[0] - 2.4, colour or o.metal, 1.6, 1.5, 0.45)
+
+
+def s_none_cap(c, o, colour="#E8DEC4", y=12):
+    sd = c.Y - float(y) + 2.4 * c.noise(4, 9)
+    c.patch(sd, colour, 2.6, 4)
+    curl(c, solid(sd))
+
+
+def s_patches_arm(c, o, colour=None):
+    for x, y, a, b in ((ARM_OUT, 30, 11, 10), (ARM_B, 56, 12, 9)):
+        pts = [(x - a, y - b + 2), (x + a, y - b), (x + a - 2, y + b), (x - a, y + b)]
+        c.patch(c.poly(pts), colour or o.trim, 1.2, 1.4)
+        c.stitch([(x + (p - x) * 0.8, y + (q - y) * 0.8) for p, q in pts + pts[:1]], o.thread, 3.6, 2.2)
+
+
+def s_inkcuff(c, o, colour="#2E2A38"):
+    """Over-sleeves from the elbow down, gathered at both ends."""
+    c.patch(c.band(66, 114), colour, 1.8, 2.2)
+    m = solid(c.band(66, 114))
+    c.H += m * 0.9 * np.sin(c.X * TAU / 9 + 0.6 * np.sin(c.Y / 9))
+    for y in (71, 104):
+        c.groove(np.abs(c.Y - y), 1.0, 1.4)
+
+
 SLEEVE = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}
 
 
@@ -921,9 +1319,10 @@ def l_panel(c, o, colour=None, half=30, y=80, border=None):
 
 
 def l_knees(c, o, colour=None, style="box"):
-    sd = c.box(ARM_F - 20, 43, ARM_F + 20, 72, 6) if style == "box" else c.poly([(ARM_F - 18, 42), (ARM_F + 18, 42), (ARM_F + 18, 62), (ARM_F, 76), (ARM_F - 18, 62)])
+    sd = np.maximum(c.disc(ARM_F, KNEE + 1, 27, 20), np.abs(c.dx(ARM_F)) - 24) if style == "box" else c.poly([(ARM_F - 18, 42), (ARM_F + 18, 42), (ARM_F + 18, 62), (ARM_F, 76), (ARM_F - 18, 62)])
     c.patch(sd, colour or o.leather, 1.7, 2.6)
-    c.patch(np.abs(sd + 3.0) - 0.6, o.thread, 0.6, 0.6, print_=0.9)
+    c.patch(np.abs(sd + 3.0) - 0.6, tone(colour or o.leather, 1.5), 0.6, 0.6, print_=0.9)
+    c.wear(ARM_F, KNEE + 1, 13, 9, tone(colour or o.leather, 1.5), 0.45)
 
 
 def l_wraps(c, o, colour="#B0A07C", y0=72, y1=112):
@@ -1039,8 +1438,66 @@ def l_fur(c, o, colour="#CFC6B2", y=72):
     c.H += solid(sd) * c.noise(2.0, 7)
 
 
+def l_stars(c, o, colour="#D8DCE8", n=30):
+    stars(c, colour, n)
+
+
+def l_smoky(c, o, colour="#8E8480"):
+    smoke(c, colour)
+
+
+def l_prints(c, o, colour="#F4EAD0"):
+    """Small paired footprints up the outer side."""
+    for k in range(5):
+        x, y = ARM_OUT + (6 if k % 2 else -6), 12 + 12.5 * k
+        for a, b, p, q in ((-3.4, -3, 1.6, 3.4), (3.4, -3, 1.6, 3.4), (-1.8, 4, 1.3, 1.8), (1.8, 4, 1.3, 1.8)):
+            c.dye(solid(c.disc(x + a, y + b, p, q)) * 0.9, colour)
+
+
+def l_fins(c, o, colour=None):
+    s_fins(c, o, colour)
+
+
+def l_scaletop(c, o, colour=None, y=44):
+    s_scaletop(c, o, colour, y)
+
+
+def l_veins(c, o, colour="#7EC48A"):
+    veins(c, colour, 5, 74)
+
+
+def l_bigstitch(c, o, colour=None):
+    bigstitch(c, [[(ARM_F - 14, 8), (ARM_F + 12, 60)], [(ARM_B + 10, 20), (ARM_B - 12, 66)], [(ARM_OUT, 14), (ARM_OUT + 6, 70)]], colour or o.thread)
+
+
+def l_flameskirt(c, o, colour, one, two, y=96):
+    """A long shift with fire climbing from its hem."""
+    l_skirt(c, o, y, "plain", colour)
+    m = solid(c.Y - float(y))
+    keep = c.C.copy()
+    flames(c, one, two, float(y) + 4)
+    c.C = keep * (1 - m)[..., None] + c.C * m[..., None]
+
+
+def l_cuffed(c, o, colour=None, y=100):
+    c.patch(c.band(float(y) - 4, float(y) + 3), colour or o.trim, 1.6, 1.8)
+
+
+def l_fringeside(c, o, colour=None):
+    """A fringe down the outer seam."""
+    t = (c.Y / 5.3) % 1
+    long = 15 + 2.5 * np.sin(np.floor(c.Y / 5.3) * 5.1)
+    sd = np.maximum(np.maximum(np.abs(t - 0.5) * 5.3 - 1.6, c.dx(ARM_OUT) - 1), -c.dx(ARM_OUT) - long)
+    c.patch(np.maximum(sd, c.Y - 80), colour or o.trim, 1.4, 1.2)
+    c.seam([(ARM_OUT + 2, 0), (ARM_OUT + 2, 82)], o.thread)
+
+
 LEG = {k[2:]: v for k, v in list(globals().items()) if k.startswith("l_")}
 NO_SHOE = ("boots", "sandals", "clogs")
+
+
+LAST = ("flameskirt", "skirt", "pleats", "tabs", "apron", "panel", "fringe")                 # what hangs over the legs
+OVER = ("stars", "smoky")                                                          # drawn on whatever is on top
 
 
 def run(table, pieces, c, o):
@@ -1175,12 +1632,12 @@ class Outfit(Design):
         c.creases(KNEE, 9, 1.1)
         c.seam([(ARM_OUT, 0), (ARM_OUT, 128)], self.thread)
         c.soil(70, 118, 0.25)
-        tails = [p for p in self.leg_pieces if p.split(":")[0] in ("skirt", "pleats", "tabs", "apron", "panel", "fringe")]
+        tails = [p for p in self.leg_pieces if p.split(":")[0] in LAST + (OVER if any(q.startswith("skirt") for q in self.leg_pieces) else ())]
         rest = [p for p in self.leg_pieces if p not in tails]
         if not any(p.split(":")[0] in NO_SHOE for p in rest):
             self.shoe(c)
         run(LEG, rest, c, self)
-        long = max([float((p.split(":") + ["0"])[1] or 40) for p in tails if p.split(":")[0] in ("skirt", "pleats")] or [0])
+        long = max([float((p.split(":") + ["0"])[1] or 40) for p in tails if p.split(":")[0] in ("skirt", "pleats")] + [96.0 for p in tails if p.startswith("flameskirt")] or [0])
         c.part(1.0 if long < 60 else 0.2)                                          # under a long skirt the legs are one shape
         run(LEG, tails, c, self)
         return c.part(0.55 if long < 60 else 0.35) if tails else c
