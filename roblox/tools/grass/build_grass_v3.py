@@ -7,7 +7,7 @@
   roblox/install/install_grass_v3.lua run in Edit mode after the import: files the meshes in
                                       ReplicatedStorage.GrassSprigs, sets GrassSystem and GrassCarpet
 Run it AFTER install_plant_models.lua (that one files the same ten sprigs without the soft shading).
-It changes nothing unless all 19 meshes are there.
+It changes nothing unless all 19 meshes are there, or were filed by an earlier run (then only the code is set).
 """
 import os
 import sys
@@ -53,6 +53,9 @@ for _, d in workspace:GetDescendants() do
 end
 for name in WANT do if not found[name] then table.insert(missing, name) end end
 local sprigs, system = RS:FindFirstChild("GrassSprigs"), RS:FindFirstChild("GrassSystem")
+-- run again for new code only: the meshes are filed already and none wait in Workspace
+local again = next(found) == nil and sprigs and sprigs:FindFirstChild("CarpetFar1") ~= nil
+if again then table.clear(WANT) table.clear(missing) end
 if #missing > 0 or not (sprigs and system) then
 	report(("GRASS V3: nothing changed. %%d meshes missing (%%s); GrassSprigs %%s, GrassSystem %%s"):format(
 		#missing, table.concat(missing, ", ", 1, math.min(6, #missing)), tostring(sprigs), tostring(system)))
@@ -93,7 +96,7 @@ def main():
     src = {n: open(os.path.join(ROOT, "src", "shared", n + ".lua"), encoding="utf-8").read() for n in ("GrassCarpet", "GrassSystem")}
     text = HEAD % ", ".join("V3_%s = \"%s\"" % (n, final(n)) for n in names)
     text += "carpet.Source = " + quote(src["GrassCarpet"]) + "\nsystem.Source = " + quote(src["GrassSystem"])
-    text += '\nreport(("GRASS V3: %%d meshes filed (want %d), GrassSystem %%d and GrassCarpet %%d characters"):format(filed, #system.Source, #carpet.Source))\nreturn true\n' % len(names)
+    text += '\nreport(("GRASS V3: %%d meshes filed (want %d, or 0 for new code only), GrassSystem %%d and GrassCarpet %%d characters"):format(filed, #system.Source, #carpet.Source))\nreturn true\n' % len(names)
     path = os.path.join(ROOT, "install", "install_grass_v3.lua")
     open(path, "w", encoding="utf-8").write(text)
     print("wrote", path, os.path.getsize(path), "bytes")

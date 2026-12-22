@@ -107,6 +107,7 @@ local CFG = {
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
 	PlanBudgetMs = 0.6, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
 	CarpetBudgetMs = 0.3, -- most milliseconds a frame spends placing the carpet (times Fast.CarpetMul at a gallop)
+	LateReach = 400, -- studs around you in which a map part that streams in late re-places the grass under it
 	CacheChunks = 900, -- most chunks whose placed blades are remembered; past this the furthest are forgotten (regrown if you come back)
 	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
 	Width = { 0.24, 0.45 }, -- blade width range (wedge fallback)
@@ -244,7 +245,8 @@ local CFG = {
 -- 60 fps at every level with a 0.2 / 0.4 / 0.9 / 1.3 ms step (High: about 11,000 sprigs). Before the step was
 -- made cheaper the same counts ran at 59 / 48 / 34 fps at Low / Medium / High. Measure again after any change here.
 -- Carpet = with the carpet meshes installed: sprigs reach Near instead of Radius, the carpet reaches Far
--- (High: about 8,000 parts instead of 14,000 on open meadow, counted offline; NOT yet measured in Studio).
+-- (High, open meadow, Studio Dec 22: 6,068 sprigs + 2,585 patches instead of 14,369 sprigs; 60 fps standing, 59 to 60 at 70 studs/s
+-- in the runs where the PC was quiet; Lowest dipped in the same runs High did).
 local QUALITY = {
 	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false, Carpet = { Near = 40, Far = 88 } },
 	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false, Carpet = { Near = 54, Far = 120 } },
@@ -1530,6 +1532,48 @@ local byFar = function(a, b) return a.d > b.d end
 
 -- Forgets the placed blades of the furthest chunks that are not shown, so the
 -- remembered field does not grow without end as you travel.
+-- Map parts stream in after the grass around them now and then (a jump across the map, a slow connection):
+-- a road then lies over grass that already grew, or grass is missing on ground that came late. Every wide
+-- part that arrives marks the grown chunks under it, and the next plan places those again.
+Cover.stale = {}
+function Cover.arrived(p)
+	if not p:IsA("BasePart") then return end
+	local sz = p.Size
+	if sz.X * sz.Z < 12 and sz.X * sz.Y < 12 and sz.Y * sz.Z < 12 then return end
+	if not started or not p.CanQuery or not p.CanCollide or p.Transparency > 0.5 then return end
+	local cf = p.CFrame
+	local r, u, b = cf.RightVector, cf.UpVector, cf.LookVector
+	local hx = (math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(b.X) * sz.Z) / 2
+	local hz = (math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(b.Z) * sz.Z) / 2
+	if hx * hz < 2 then return end
+	local here = Cover.here or cf.Position
+	local reach = CFG.LateReach
+	local x0, x1 = math.max(cf.X - hx, here.X - reach), math.min(cf.X + hx, here.X + reach)
+	local z0, z1 = math.max(cf.Z - hz, here.Z - reach), math.min(cf.Z + hz, here.Z + reach)
+	if x0 > x1 or z0 > z1 then return end
+	local size = CFG.ChunkSize
+	for cx = math.floor(x0 / size), math.floor(x1 / size) do
+		for cz = math.floor(z0 / size), math.floor(z1 / size) do
+			local k = key(cx, cz)
+			local data = cache[k]
+			if data then Cover.stale[k] = true end
+		end
+	end
+	if Cover.on then Carpet.late(x0, z0, x1, z1) end
+end
+function Cover.dropStale()
+	coverCache, coverCount = {}, 0 -- roofs and bridges may have arrived too
+	for k in Cover.stale do
+		if cache[k] then
+			hideChunk(k)
+			cache[k] = nil
+			cacheCount -= 1
+			if growJob and growJob.k == k then growJob = nil end
+		end
+	end
+	table.clear(Cover.stale)
+end
+
 local function trimCache(here)
 	if cacheCount <= CFG.CacheChunks then return end
 	table.clear(forgetList)
@@ -1571,6 +1615,7 @@ local function plan(here, now, ws, wx, wz, full, lead)
 	-- is up; frames in between only carry on down the same list
 	leadX, leadZ = lead.X, lead.Z
 	if full then
+		if next(Cover.stale) then Cover.dropStale() end
 		table.clear(want)
 		table.clear(wantList)
 		for dx = -reach, reach do
@@ -1740,7 +1785,7 @@ local function step(dt)
 			leadVel = Vector3.zero -- a teleport or respawn
 		end
 	end
-	lastCentre = here
+	lastCentre, Cover.here = here, here
 	local F = CFG.Fast
 	fastShare = math.clamp((leadVel.Magnitude - F.From) / (F.Full - F.From), 0, 1)
 	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
@@ -2308,6 +2353,10 @@ function Grass.start()
 	table.insert(connections, CollectionService:GetInstanceAddedSignal("GrassPusher"):Connect(soon))
 	table.insert(connections, CollectionService:GetInstanceRemovedSignal("GrassPusher"):Connect(soon))
 	rescanAt = os.clock()
+	task.spawn(function()
+		local map = workspace:WaitForChild("ElysiumMap", 30)
+		if map and started then table.insert(connections, map.DescendantAdded:Connect(Cover.arrived)) end
+	end)
 
 	pcall(function()
 		local settingsObj = UserSettings():GetService("UserGameSettings")

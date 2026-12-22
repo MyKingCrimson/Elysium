@@ -439,6 +439,23 @@ local function touch(c)
 	planAt = 0
 end
 
+-- Map parts arrived over this box after its tiles were placed: place them again (the old patches stay up meanwhile).
+function Carpet.late(x0, z0, x1, z1)
+	local at = os.clock() + CFG.Retry
+	for cx = math.floor(x0 / CFG.Tile), math.floor(x1 / CFG.Tile) do
+		for cz = math.floor(z0 / CFG.Tile), math.floor(z1 / CFG.Tile) do
+			local tile = tiles[key(cx, cz)]
+			if tile then
+				for _, slot in { "near", "far", "fresh" } do
+					local set = tile[slot]
+					if set then set.missing, set.tries = true, 0 end
+				end
+				tile.retryAt = at
+			end
+		end
+	end
+end
+
 -- Keeps the carpet low within r of a spot (GrassSystem.clear) until Carpet.unclear(id).
 function Carpet.clear(id, x, z, r)
 	local c = { x = x, z = z, r = r }
