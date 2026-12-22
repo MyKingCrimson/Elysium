@@ -585,7 +585,8 @@ def finish(name: str, parts: list, size=(1, 1, 1)):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method="CARDINAL", scale=True, margin_method="FRACTION", margin=0.006, shape_method="CONCAVE")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="CARDINAL", scale=True, margin_method="FRACTION", margin=0.006,
+                             shape_method="AABB" if len(surfs) < 4 else "CONCAVE")  # two or three islands take 20 s to fit by outline, for a tenth more texture
     bpy.ops.object.mode_set(mode="OBJECT")
     mods = obj.modifiers.new("Tri", "TRIANGULATE")
     bpy.ops.object.modifier_apply(modifier=mods.name)
