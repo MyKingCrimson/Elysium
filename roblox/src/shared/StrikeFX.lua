@@ -1315,6 +1315,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 	end
 	local bright = Schools.allowFlash(attacker) -- one big flash per strike, few per second on the whole screen
 	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
+	local school = Schools.rowOf(attacker)
 	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
 	local thrust = swing ~= nil and swing.thrust
 	for layer, spec in CONTACT.Layers do
@@ -1325,6 +1326,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			and (not spec.Finisher or finisher)
 			and (not spec.Flash or bright)
 			and not (spec.Star and ownHit)
+			and not (spec.Dust and school and school.NoDust)
 		local e = if wanted then emitterFor(slot, layer, spec) else nil
 		if e and spec.Tint == "Rim" then e.Color = ColorSequence.new(colours.rim) end
 		if e then

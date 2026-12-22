@@ -55,7 +55,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash" }
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -792,8 +792,8 @@ elements.Holy = {
 	end,
 }
 
--- Blood: each hit throws a splash of liquid out behind the victim; it hangs and flows, then is drawn over the victim's head
--- into the blade once the combo ends (a finisher), or fades when it is broken off. The splash is a skinned mesh (made by
+-- Blood: each hit throws a splash of liquid out behind the victim; it hangs and flows, then is gathered above the victim's head
+-- and runs into the blade once the combo ends (a finisher), or fades when it is broken off. The splash is a skinned mesh (made by
 -- models/strikefx/blood_splash.py) with a thin glowing shell round it; its joints are placed one by one.
 type Skin = { part: MeshPart, bones: { Bone }, turn: { CFrame } } -- turn = each bone's own rotation in the mesh as imported
 type Joint = { finger: number, at: number, rest: Vector3, frame: CFrame, seed: number } -- at = 0 at the root, 1 at a finger's head
@@ -879,10 +879,76 @@ local function giveSkin(template: MeshPart, skin: Skin)
 	if pool then pool:give(skin.part) else skin.part:Destroy() end
 end
 
--- the mark the combat client keeps at the tip of the attacker's blade, else their root
-local function bladeOf(attacker: Model?): Instance?
-	local tip = attacker and attacker:FindFirstChild("TrailTip", true)
-	return if tip and tip:IsA("Attachment") then tip else rootOf(attacker)
+-- Where a blood strike's liquid goes home to: the blade's tip while it is held up, else the hilt (marks the combat client keeps on
+-- the blade), else the attacker. Nil once the attacker is gone.
+local function homeOf(attacker: Model?): Vector3?
+	if not attacker or not attacker:IsDescendantOf(workspace) then return nil end
+	local tip, hilt = attacker:FindFirstChild("TrailTip", true), attacker:FindFirstChild("TrailBase", true)
+	if tip and hilt and tip:IsA("Attachment") and hilt:IsA("Attachment") then
+		local a, b = tip.WorldPosition, hilt.WorldPosition
+		return if a.Y > b.Y + 1 then a else b
+	end
+	local root = rootOf(attacker)
+	return if root then root.Position + UP * 1.5 else nil
+end
+
+-- The thin stream from the point above the victim's head to the blade: strands wound round each other.
+local function stream(row: any, attacker: Model?, from: Vector3, startsAt: number, waves: number)
+	local cfg = row.Return.Stream
+	local strands: { { Link } } = {}
+	for k = 1, cfg.Strands[host.level()] do
+		strands[k] = {}
+		for i = 1, cfg.Points - 1 do
+			local link = takeLink(image("BloodStrikeSplash"), if k == 1 then row.Body else row.Body:Lerp(row.Edge, 0.3), 0, 0.1 * k, 4)
+			link.beam.TextureSpeed = cfg.Scroll
+			link.beam.TextureLength = 0.5 -- one strand of the image runs over two links
+			link.beam:SetTextureOffset(((i + k) % 2) * 0.5)
+			strands[k][i] = link
+		end
+	end
+	local tailAt = cfg.Tail + row.Return.Next * waves
+	host.run({
+		step = function(now: number): boolean
+			local t = now - startsAt
+			if t < cfg.From then return true end
+			local home = homeOf(attacker)
+			if t >= tailAt + cfg.TailRun or not home then return false end
+			local front = (t - cfg.From) / cfg.Run * (1 + cfg.Soft)
+			local tail = (t - tailAt) / cfg.TailRun * (1 + cfg.Soft)
+			-- level with the gathering point until it is above the blade, then down to it
+			local bend = Vector3.new(home.X, math.max(from.Y, home.Y) + cfg.Lift, home.Z)
+			local run = home - from
+			local side = run:Cross(UP)
+			side = if side.Magnitude > 1e-3 then side.Unit else Vector3.xAxis
+			for k, links in strands do
+				local points: { Vector3 } = {}
+				for i = 1, cfg.Points do
+					local u = (i - 1) / (cfg.Points - 1)
+					local p = from:Lerp(bend, u):Lerp(bend:Lerp(home, u), u)
+					local turn = u * cfg.Turns * 2 * math.pi - now * cfg.Spin + k * math.pi
+					local along = (bend - from):Lerp(home - bend, u)
+					local up = side:Cross(along)
+					up = if up.Magnitude > 1e-3 then up.Unit else UP
+					points[i] = p + (side * math.cos(turn) + up * math.sin(turn)) * (cfg.Twist * (1 - 0.8 * u))
+				end
+				lay(links, points, true, function(u: number): number return lerp(cfg.Width[1], cfg.Width[2], u) end, function(u: number): number
+					return 1 - math.clamp((front - u) / cfg.Soft, 0, 1) * (1 - math.clamp((tail - u) / cfg.Soft, 0, 1))
+				end)
+			end
+			return true
+		end,
+		done = function()
+			for _, links in strands do giveAll(links) end
+		end,
+	})
+end
+
+-- The point above and behind the victim's head where the liquid gathers before it goes home.
+local function gatherAt(row: any, target: Model, attacker: Model?, fallback: Vector3): Vector3
+	local root, from = rootOf(target), rootOf(attacker)
+	local at = if root then root.Position else fallback
+	local away = if from then (at - from.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	return at + UP * row.Return.Over + (if away.Magnitude > 1e-3 then away.Unit else Vector3.zero) * row.Return.Behind
 end
 
 local function combo(target: Model, attacker: Model?): { any }
@@ -908,6 +974,7 @@ elements.Blood = {
 		end
 		if info.finisher then
 			for i, sp in older do sp.backAt = now + row.Return.After + row.Return.Next * i end
+			stream(row, info.attacker, gatherAt(row, info.target, info.attacker, info.position), now + row.Return.After, #older)
 		end
 		turnOf += 1
 		local shape = shapeOf(row.Shapes[turnOf % #row.Shapes + 1])
@@ -941,7 +1008,6 @@ elements.Blood = {
 		local splash = { target = info.target, attacker = info.attacker, last = now, knock = -math.huge, backAt = if info.finisher then now + row.Return.After else nil :: number? }
 		table.insert(splashes, splash)
 		local over: Vector3? = nil
-		local blade: Instance? = nil
 		local fingers = (#joints - 1) / 3
 		host.run({
 			step = function(t: number): boolean
@@ -951,17 +1017,9 @@ elements.Blood = {
 				if not splash.backAt then
 					fade = math.max(smooth(row.Life, row.Life + row.Fade, t - splash.last), smooth(row.Longest, row.Longest + row.Fade, age))
 				end
-				if back > 0 and not blade then blade = bladeOf(splash.attacker) end
-				local tip: Vector3? = nil
-				if back > 0 and blade and blade:IsDescendantOf(workspace) then
-					tip = if blade:IsA("Attachment") then blade.WorldPosition else (blade :: BasePart).Position + UP * 2
-				end
-				if back > 0 and not tip then fade = smooth(0, row.Fade, back) end
+				if back > 0 and not over then over = gatherAt(row, splash.target, splash.attacker, info.position) end
+				if back > 0 and not homeOf(splash.attacker) then fade = smooth(0, row.Fade, back) end
 				if fade >= 1 then return false end
-				if tip and not over then
-					local head = rootOf(splash.target)
-					over = (if head then head.Position else info.position) + UP * row.Return.Over
-				end
 				local thrown = 1 - math.exp(-row.Throw * age)
 				local flow = smooth(0.05, 0.5, age) * row.Sway
 				local knocked = t - splash.knock
@@ -976,16 +1034,13 @@ elements.Blood = {
 					p += Vector3.new(math.sin(r - w * 2.2), 1.2 * math.sin(r * 0.85 - w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.2 + 0.8 * w))
 					local out = p - centre
 					if out.Magnitude > 1e-3 then p += out.Unit * ripple end
-					if tip and over then
+					if over then
 						-- what is nearest the way over goes first and pulls the fingers after it, one a little later than the next
 						local wait = row.Return.Stagger * (0.92 * w + (if joint.finger > 0 then 0.08 * (joint.finger - 1) / math.max(1, fingers - 1) else 0))
 						local u = math.clamp((back - wait) / row.Return.Time, 0, 1)
 						drawn = math.min(drawn, u)
 						u = u ^ 1.7
-						-- an arch steered by one point behind the head and one before it: all strands run together there, thin
-						local rise, fall = over + away * row.Return.Crest, over - away * row.Return.Crest
-						local a, b, c = p:Lerp(rise, u), rise:Lerp(fall, u), fall:Lerp(tip, u)
-						p = a:Lerp(b, u):Lerp(b:Lerp(c, u), u)
+						p = p:Lerp(over + away * 1.2, u):Lerp((over + away * 1.2):Lerp(over, u), u)
 					else
 						drawn = 0
 					end
@@ -997,7 +1052,7 @@ elements.Blood = {
 						if joint.at == 1 then burst(row, { "Drop" }, at[k], (at[k] - start).Unit, Vector3.zero, 1 / fingers, 1) end
 					end
 				end
-				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.7, 1, drawn))
+				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.6, 1, drawn))
 				for k, joint in joints do
 					local a, b = neighbours(k)
 					local frame = facing(at[k], if k == 1 then at[2 + 3 * (fingers // 2)] - at[1] else at[b] - at[a], up)
@@ -1005,7 +1060,7 @@ elements.Blood = {
 					for _, skin in skins do skin.bones[k].WorldCFrame = turned * skin.turn[k] end
 				end
 				body.part.Transparency = alpha
-				if glow then glow.part.Transparency = 1 - (1 - alpha) * (1 - lerp(glowAlpha, math.max(glowAlpha, row.Return.Rim), smooth(0, row.Return.Time, back))) end
+				if glow then glow.part.Transparency = 1 - (1 - alpha) * (1 - glowAlpha) * (1 - smooth(row.Return.Time * 0.7, row.Return.Time * 1.4, back)) end
 				return drawn < 1
 			end,
 			done = function()

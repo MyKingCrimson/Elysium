@@ -28,6 +28,7 @@ local StrikeData = {
 		StrikeCut = 139551764940051, -- [strike_cut.png] bright at the blade's edge, gone at its root
 		FireStrikeFlame = 87288140821084, -- [fire_strike_flame.png] 4x4 flipbook, one flame eroding
 		StrikeGlow = 104738138342907, -- [strike_glow.png] soft round dot: embers, motes
+		BloodStrikeSplash = 116334860657256, -- [blood_strike_splash.png] one strand of the stream a blood strike draws back
 		StormStrikeBolt = 114324494242274, -- [storm_strike_bolt.png] hard core in a soft glow
 		SeaStrikeWater = 135183444431691, -- [sea_strike_water.png] torn water strip
 		SeaStrikeFoam = 134722898771108, -- [sea_strike_foam.png] foam lace on the ground
@@ -155,10 +156,10 @@ local StrikeData = {
 			Core = { Asset = "Core", Star = true, Flash = true, Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.8, 1.8 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
 			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- flat short slivers that stay within a body width: a flash, not debris (critic)
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
-			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
+			Dust = { Asset = "Dust", Dust = true, Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
 			Ring = { Asset = "Ring", Star = true, Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
 			-- a finisher's dust column, rising from the ground under the one who fell
-			Column = { Asset = "Dust", Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
+			Column = { Asset = "Dust", Dust = true, Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
 		-- the body that was hit flashes in the strike's own rim colour (Highlight; the engine allows 31 at once); Reduced = its alpha with the reduced flashing setting
 		Flash = { Alpha = 0.6, Reduced = 0.85, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
@@ -271,7 +272,7 @@ local StrikeData = {
 				},
 			},
 			blood = {
-				Name = "Blood", Element = "Blood", OwnHit = true,
+				Name = "Blood", Element = "Blood", OwnHit = true, NoDust = true,
 				-- a thin plain cut darkened toward wine; then the owner's wish (Dec 22): it splashes out behind the one who was
 				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
 				Cut = { Body = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.7), Rim = Theme.Strike.BloodEdge:Lerp(Theme.Strike.Blood, 0.35), Linger = { 0.05, 0.06 }, Width = 0.5, Emission = 0 },
@@ -286,7 +287,12 @@ local StrikeData = {
 				Sway = 0.38, SwayRate = 1.9, Ripple = 0.5, -- studs it flows; a later hit knocks the older liquid this far
 				-- a finisher's recovery lasts 0.50 to 0.73 s (Movesets), so the last blood arrives as the fighter settles back into guard;
 				-- it follows the blade's tip wherever that is. Not faster: the owner found the first lashback too fast
-				Return = { After = 0.1, Time = 0.35, Stagger = 0.3, Over = 6.6, Crest = 1.4, Next = 0.07, Rim = 0.75 }, -- after a finisher: seconds, seconds per strand, spread between strands; studs above the root its arch is steered by (it clears the head by 2), and before and behind it; Next = seconds each older splash waits, so they pass as one thin stream; Rim = transparency of the rim once it is a stream
+				Return = {
+					After = 0.1, Time = 0.26, Stagger = 0.18, Next = 0.05, -- after a finisher: seconds; seconds per joint, spread along a finger, wait of each older splash
+					Over = 4.6, Behind = 0.6, -- where it gathers: studs above the victim's root (2 clear of the head) and behind it
+					-- from there a thin stream runs over to the blade: the tip when it is held up, else the hilt, from above; never in front of the victim
+					Stream = { Strands = { [0] = 1, 2, 2, 2 }, Points = 8, From = 0.23, Run = 0.18, Tail = 0.46, TailRun = 0.2, Width = { 0.6, 0.2 }, Twist = 0.17, Turns = 1.5, Spin = 7, Scroll = 5, Soft = 0.18, Lift = 0.8 }, -- seconds after the pull starts; studs at the gathering point and at the blade; Twist = studs the strands stand off the middle; Lift = studs its bend rises
+				},
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
 					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.24, 0.12 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 5, 10 } },
