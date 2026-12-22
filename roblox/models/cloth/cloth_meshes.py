@@ -39,7 +39,7 @@ def folded_cape_points():
     grid = []
     for row in range(rows):
         t = row / (rows - 1)
-        half = 0.74 * (1 + 0.40 * t)
+        half = 0.66 * (1 + 0.36 * t)
         line = []
         for col in range(cols):
             s = 2 * col / (cols - 1) - 1
@@ -114,6 +114,23 @@ def coat_skirt_points(rows, step, flare=0.32):
     return points
 
 
+def arm_cloak_points():
+    """The cloth over the left arm: pinned under the shoulder cap from the chest round to the back, cut short in front
+    so the forearm can swing. Around the middle of the upper arm; its outer side is +X (the wearer's left)."""
+    grid = []
+    for row in range(4):
+        t = row / 3
+        ring = []
+        for deg in np.linspace(-36, 220, 7):
+            a = math.radians(float(deg))
+            half = (0.585, 0.665, 0.785, 0.84)[row]  # close under the cap, clear of the elbow plate below it
+            k = half * (abs(math.sin(a)) ** 3.4 + abs(math.cos(a)) ** 3.4) ** (-1 / 3.4)
+            fall = 1.46 - 0.44 * max(0.0, min(1.0, (62 - deg) / 90)) - 0.10 * max(0.0, (deg - 150) / 70)
+            ring.append((k * math.sin(a), -k * math.cos(a), 0.34 - fall * t))
+        grid.append(ring)
+    return grid
+
+
 def folded_tabard_points():
     """A surcoat's front panel, hanging clear of the thigh plates."""
     return [[(0.40 * (1 + 0.22 * r / 4) * (c - 1), -(0.71 + 0.12 * r / 4), 0.05 - 0.31 * r) for c in range(3)] for r in range(5)]
@@ -152,12 +169,14 @@ def tabard_points(side):
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
-         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52)}
+         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
+         "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
-FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07)}
+FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07),
+         "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
-WORN = {"ArmingSkirtLong"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6}  # quads per bone cell across, where folds need them
+WORN = {"ArmingSkirtLong", "ArmCloakTorn"}  # a frayed, uneven hem
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
@@ -176,6 +195,12 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         d.rectangle([0, h - 34, w, h], fill=(176, 171, 162))
         d.line([0, h - 34, w, h - 34], fill=(84, 78, 72), width=3)
         d.line([(x, h - 20 + (5 if (x // 10) % 2 else 0)) for x in range(0, w + 10, 10)], fill=(84, 78, 72), width=2)
+    if kind == "ArmCloak":  # a pale woven border over darker cloth
+        d.rectangle([0, 0, w, h], fill=(112, 112, 112))
+        d.rectangle([0, h - 78, w, h - 20], fill=(255, 250, 226))
+        for y in (h - 78, h - 20):
+            d.line([0, y, w, y], fill=(48, 45, 42), width=5)
+        d.line([(x, h - 62 + (26 if (x // 16) % 2 else 0)) for x in range(0, w + 16, 16)], fill=(92, 90, 88), width=7)
     d.rectangle([0, 0, w, 18], fill=(170, 165, 156))
     d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
     if coat:
@@ -201,18 +226,21 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     rgb = np.asarray(image.filter(ImageFilter.GaussianBlur(1.2))).astype(float)
     v = np.linspace(0, 1, h)[:, None]
     crest = np.clip(1 - np.abs(noise(12, 400)) * 3, 0, 1) ** 2
-    shade = 1 + 0.12 * crest - 0.22 * np.roll(crest, 4, axis=1)
-    shade *= 1 + 0.07 * noise(30, 24)
+    drawn = 0.25 if kind in FOLDS else 1.0  # modelled folds need no drawn ones, which would cross them like wood grain
+    shade = 1 + drawn * (0.12 * crest - 0.22 * np.roll(crest, 4, axis=1))
+    shade *= 1 + 0.07 * drawn * noise(30, 24)
     shade *= 1 - 0.24 * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
     if kind in QUILTED:
-        across, down = xx / w * 22, yy / h * 9
-        p, q = np.abs((across + down) % 1 - 0.5), np.abs((across - down) % 1 - 0.5)
-        near = np.maximum(p, q)
-        shade *= np.where(yy > h - 36, 1, 0.86 + 0.20 * np.sqrt(np.clip(1 - 2 * near, 0, 1)) - 0.34 * np.clip((near - 0.455) / 0.03, 0, 1))
+        # the same padded diamonds as armour_smith.quilt: about 0.34 studs, a soft lit middle, a dark stitch line
+        across, down = xx / w * 20, yy / h * 4.5
+        a, b = np.abs((across + down) % 1 - 0.5) * 2, np.abs((across - down) % 1 - 0.5) * 2
+        puff = (1 - a ** 2.4) * (1 - b ** 2.4)
+        shade *= np.where(yy > h - 36, 1, 0.80 + 0.32 * puff) * np.where(yy > h - 36, 1, 1 - 0.55 * np.clip((np.maximum(a, b) - 0.88) / 0.05, 0, 1))
     if kind in FOLDS:  # the valleys lie in shade
         wave = np.array([[fold(kind, x / w, y / h)[0] for x in range(w)] for y in range(0, h, 8)]).repeat(8, 0)[:h]
-        shade *= 0.72 + 0.34 * wave
+        deep = 0.62 if kind.startswith("ArmCloak") else 0.34
+        shade *= 1.06 - deep + deep * wave
     shade *= 0.95 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.02 * rng.standard_normal((h, w))
     Image.fromarray(np.clip(rgb * shade[..., None], 0, 255).astype(np.uint8)).save(path)
 
@@ -253,6 +281,8 @@ def sheet(kind: str) -> dict:
                 out = (0.0, -1.0 if kind == "FoldedTabard" else 1.0)
                 if kind in WORN and fr == fine_rows - 1:
                     point = (point[0], point[1], point[2] + 0.13 * abs(math.sin(fc * 2.3) * math.cos(fc * 0.9 + 1)))
+                if kind.startswith("ArmCloak"):  # folds stand off the arm
+                    out = (point[0] / math.hypot(point[0], point[1]), point[1] / math.hypot(point[0], point[1]))
                 if kind.startswith("ArmingSkirt"):  # folds stand off the squared ring round the hips
                     n = 2 / SKIRT_POWER
                     gx, gy = math.copysign(abs(point[0]) ** (n - 1), point[0]), math.copysign(abs(point[1] / 0.6) ** (n - 1) / 0.6, point[1])

@@ -240,14 +240,16 @@ end
 
 -- The solid blocks of this cloth's body: each named limb as a box, grown by its armour.
 local function blocksOf(entry: Entry): { Solver.Box }?
-	local names, char = Data.Kinds[entry.kind].Blocks, entry.char
+	local spec, char = Data.Kinds[entry.kind], entry.char
+	local names = spec.Blocks
 	if not (names and char) then return nil end
 	local list: { Solver.Box } = {}
 	for _, name in ipairs(names) do
 		local limb = char:FindFirstChild(name)
 		if limb and limb:IsA("BasePart") then
-			local frame, grow = limb.CFrame, Data.BlockMargin
-			local reach = entry.armor[name] or NO_ARMOR
+			local bare = spec.Bare and spec.Bare[name]
+			local frame, grow = limb.CFrame, bare or Data.BlockMargin
+			local reach = (not bare and entry.armor[name]) or NO_ARMOR
 			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {
 				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
@@ -256,7 +258,7 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 		end
 	end
 	local tail, hips = tailOf(char), char:FindFirstChild("LowerTorso")
-	if tail and hips and hips:IsA("BasePart") and Data.Kinds[entry.kind].Outward ~= "Front" then
+	if tail and hips and hips:IsA("BasePart") and spec.Legs and spec.Outward ~= "Front" then
 		local rel, half = hips.CFrame:ToObjectSpace(tail.CFrame), tail.Size * 0.5
 		local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
 		local span = Vector3.new(

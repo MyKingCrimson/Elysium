@@ -114,7 +114,7 @@ def map_box(box: bpy.types.Object, part: str, side: int) -> None:
 
 def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, base: str = "", pieces: str = "") -> list[bpy.types.Object]:
     """One dressed dummy. A style study only replaces some pieces; the rest come
-    from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
+    from `fallback`. A piece named <Style><Piece>L is worn on the left side only (+X: the figure faces -Y)."""
     x, scale, made = 0, 1.0, []
     modules = (armour_forged, armour_styles, armour_hide, armour_lore, armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
@@ -126,9 +126,9 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
             continue
         name = style + piece if style + piece in known else fallback + piece
         left = name + "L" if name + "L" in known else name
-        wanted.append((name, part, (1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
+        wanted.append((name, part, (-1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
         if left != name:
-            wanted.append((left, part, (-1,)))
+            wanted.append((left, part, (1,)))
     if helm:
         wanted.append((helm, "Head", (1,)))
     for name, part, sides in wanted:
@@ -182,7 +182,8 @@ def grey_material() -> bpy.types.Material:
     return mat
 CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
                 "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
-                "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso"}
+                "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso",
+                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:

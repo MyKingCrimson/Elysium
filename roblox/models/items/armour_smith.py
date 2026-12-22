@@ -67,46 +67,43 @@ def flutes(across, pitch, height):
     return -height * (1 - k ** 2)
 
 
-def arm_cloak(name, tone, trim, top=0.34, r=0.66, folds=5, ragged=0.0, band=None, seed=7):
-    """The cloth worn over the left arm: it comes out from under the shoulder cap and falls past the elbow in
-    deep folds, cut short in front so the forearm can swing."""
-    count = folds * 4 + 1
-    rng = np.random.default_rng(seed)
-    torn = rng.uniform(0, 1, count) * ragged
-    span = (-34, 222)
-    stations = np.linspace(*span, count)
-    wave = lambda th: 0.5 - 0.5 * np.cos(2 * math.pi * folds * (th - span[0]) / (span[1] - span[0]) + 0.5 * np.sin(np.radians(th)))
-    hem = lambda th: 0.46 * smooth(75, -20, np.asarray(th, float)) + 0.10 * smooth(150, 222, np.asarray(th, float)) + np.interp(th, stations, torn)
-
-    def weave(c):
-        lift = 0.0012 * noise(c.x, c.y, 26, seed + 2)
-        crease = 0.012 * (noise(c.x, c.y * 0.35, 3.2, seed) - 0.5)
-        return lift + crease + (groove(c.eb - 0.15, 0.010, 0.006) + groove(c.eb - 0.035, 0.010, 0.006) if not ragged else 0)
-
-    def layers(c, h):
-        c.wave = wave(heading(c))
-        made = [(0.55 * smooth(0.55, 0.0, c.wave) * smooth(0.0, 0.5, c.et), Tone(tone.dark, tone.base, tone.dark, rough=0.95, metal=0, streak=0.04, mottle=0.1, shine=0, edge=0.2))]
-        if not ragged:
-            made.append((smooth(0.030, 0.040, c.eb) * smooth(0.150, 0.140, c.eb), trim))
-            if band:
-                made.append((band(c), tone))
-        return made
-    return limb(name, [(-1.08, r + 0.20, r + 0.20), (-0.62, r + 0.13, r + 0.13), (-0.12, r + 0.05, r + 0.05), (top, r, r)], span, 3.6, us=list(stations), vs=(0, 0.22, 0.45, 0.72, 1), tone=tone,
-                relief=weave, layers=layers, rims="blr", back=True, thick=0.03, low=hem, bulge=lambda th, z: wave(th) * (0.015 + 0.13 * smooth(top, -1.0, z)))
-
-
-def lozenges(c, w=0.17):
-    """Quilting that follows whole rounds of a sleeve: puffed diamonds between stitch lines."""
+def _diamonds(c, w):
+    """0 in the middle of a diamond, 1 on its seams, for both seam directions; whole rounds, so no break at the back."""
     turns = max(round(c.width / w), 1)
     p, q = c.u * turns + c.y / w, c.u * turns - c.y / w
-    d = np.maximum(np.abs(p % 1 - 0.5), np.abs(q % 1 - 0.5))
-    return 0.016 * np.sqrt(np.clip(1 - 2 * d, 0, 1))
+    return np.abs(p % 1 - 0.5) * 2, np.abs(q % 1 - 0.5) * 2
 
 
-def coat_sleeve(tone, r=0.585, quilt=True):
+def quilt(c, w=0.34, height=0.034):
+    """Padded quilting: a soft high middle that rolls down to the seams."""
+    a, b = _diamonds(c, w)
+    return height * (1 - a ** 2.4) * (1 - b ** 2.4)
+
+
+def stitches(tone, w=0.34):
+    """The dark stitch line in the seams, wide enough to read across a street."""
+    seam = Tone(tone.dark, tone.dark, tone.dark, rough=0.95, metal=0.0, streak=0, mottle=0.05, shine=0, edge=0)
+
+    def layers(c, h):
+        a, b = _diamonds(c, w)
+        return [(0.85 * smooth(0.90, 0.95, np.maximum(a, b)), seam)]
+    return layers
+
+
+def coat_sleeve(tone, r=0.585, quilted=True):
     """The arming coat's sleeve, showing between the shoulder plates and the bracer."""
     return limb("CoatSleeve", [(-0.60, r - 0.015, r - 0.015), (-0.42, r + 0.02, r + 0.02), (-0.10, r, r), (0.06, r - 0.02, r - 0.02)], FULL, 5.0, us=BOX, vs=4, tone=tone, rims="b", thick=0.05,
-                relief=lozenges if quilt else lambda c: 0.030 * (noise(c.x * 0.6, c.y * 2.0, 2.6, 5) - 0.5) + groove(c.eb - 0.06, 0.010, 0.007))
+                relief=quilt if quilted else lambda c: 0.030 * (noise(c.x * 0.6, c.y * 2.0, 2.6, 5) - 0.5) + groove(c.eb - 0.06, 0.010, 0.007), layers=stitches(tone) if quilted else None)
+
+
+def joint(tone, z, r=0.525):
+    """The coat's cloth inside an elbow or knee: a drum round the hinge at height z, so a bent limb shows cloth and no gap."""
+    turn = [-24, 0, 28, 50, 68, 82, 90]
+    return limb("Joint", [(z + r * math.sin(math.radians(a)), 0.505, max(r * math.cos(math.radians(a)), 0.012)) for a in turn], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=7, tone=tone, rims="",
+                relief=lambda c: 0.020 * (noise(c.x * 0.5, c.y * 2.4, 3.0, 6) - 0.5))
+
+
+ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
 
 
 # =====================================================================================
@@ -116,7 +113,7 @@ ST = Tone("#98A1AC", "#F4F8FF", "#2E333C", rough=0.30, streak=0.0, mottle=0.05)
 ST_DEEP = Tone("#7B8592", "#D8E2EE", "#1E2128", rough=0.36, streak=0.0, mottle=0.06)
 GILT = Tone("#C79A45", "#FFE9AE", "#4A2F12", rough=0.30, mottle=0.08)
 BRASS = Tone("#A8823E", "#F4D48C", "#3A260E", rough=0.38, streak=0.0, mottle=0.12)
-BLUE = Tone("#22325C", "#546C9E", "#0E152A", rough=0.88, metal=0.0, streak=0.10, mottle=0.10, shine=0, edge=0.5)
+BLUE = Tone("#2C4070", "#6079AC", "#0E152A", rough=0.88, metal=0.0, streak=0.10, mottle=0.10, shine=0, edge=0.5)
 HIDE = Tone("#4A342A", "#8A6A52", "#1C120E", rough=0.68, metal=0.0, streak=0.04, mottle=0.16, shine=0.06, edge=0.6)
 
 
@@ -256,6 +253,7 @@ def steel_torso():
                           relief=lambda c: flutes(c.u, 1 / 8, 0.014) * smooth(0.09, 0.11, c.y) * smooth(0.18, 0.16, c.y)))
     parts.append(disc("GemRim", (0, -0.735, 0.50), (0, -1, 0.35), 0.085, [(1, -0.04), (1, 0.03), (0.72, 0.04), (0, 0.02)], GILT, 8, relief=lambda c: 0.35 * roped(c.y - 0.09, c.u * 0.5, 0.03, 0.02, 0.05)))
     parts.append(disc("Gem", (0, -0.75, 0.505), (0, -1, 0.35), 0.058, [(1, 0.02), (0.7, 0.055), (0, 0.06)], GEM, 8))
+    parts.append(limb("CoatCollar", [(0.72, 0.72, 0.56), (0.82, 0.74, 0.60), (0.90, 0.67, 0.55), (0.89, 0.52, 0.42)], FULL, 3, us=17, vs=4, tone=BLUE, rims="", relief=lambda c: 0.012 * np.sqrt(np.abs(np.sin(c.u * math.pi * 22)))))
     return parts
 
 
@@ -272,17 +270,15 @@ def steel_pauldron(left=False):
         return fan + keep + border(c, 0.045, 0.028, 0.018, "b")[0]
     parts = [limb("Cap", rows, FULL, 3.6, us=angles, vs=6, tone=ST, relief=cap, low=inner, rims="b", thick=0.05, layers=gilded("b", 0.05),
                   bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 9, 0, 1))]
-    parts.append(coat_sleeve(BLUE, 0.575))
-    if left:
-        parts.append(arm_cloak("ArmCloak", BLUE, GILT, r=0.655, seed=8))
-    for i in range(1 if left else 3):
+    parts.append(coat_sleeve(BLUE, 0.53 if left else 0.575))
+    for i in range(1 if left else 2):
         z, r = 0.20 - 0.165 * i, 0.655 - 0.022 * i
 
         def lame(c, i=i):
             out = near(heading(c), 90)
             return border(c, 0.036, 0.02, 0.012, "b")[0] + rivets(c.es, c.y, [(0.10, 0.13)], 0.022, 0.016) + ridge(out / 57 * r, 0.03, 0.014)
         parts.append(limb(f"Lame{i}", [(z - 0.235, r + 0.035, r + 0.03), (z - 0.05, r + 0.005, r), (z + 0.02, r - 0.03, r - 0.035)], (-38, 218), 4.0, us=[-38, -20, 8, 36, 62, 78, 90, 102, 118, 144, 172, 200, 218], vs=3, tone=ST_DEEP if i % 2 == 0 else ST,
-                          relief=lame, rims="blr", thick=0.035, layers=gilded("b", 0.036) if i == 2 or left else None,
+                          relief=lame, rims="blr", thick=0.035, layers=gilded("b", 0.036) if i == 1 or left else None,
                           low=lambda th: -0.06 * np.clip(1 - near(th, 90) / 34, 0, 1)))
     # the haute-piece: a guard raised toward the neck
     def guard(c):
@@ -292,7 +288,7 @@ def steel_pauldron(left=False):
     return parts
 
 
-def steel_bracer():
+def steel_bracer(left=False):
     def arm(c):
         out = near(heading(c), 90) / 57 * 0.58
         spear = line(out, c.y, [(0.0, 0.16), (0.13, 0.42), (0.0, 0.76)])
@@ -301,11 +297,14 @@ def steel_bracer():
             + border(c, 0.04, 0.022, 0.013, "tb")[0] + groove(inner, 0.012, 0.010)
     parts = [limb("Vambrace", [(-0.50, 0.56, 0.56), (-0.15, 0.575, 0.575), (0.18, 0.61, 0.615), (0.36, 0.60, 0.60)], FULL, 6, us=BOX, vs=4, tone=ST, relief=arm, rims="t",
                   bulge=lambda th, z: 0.035 * np.clip(1 - near(th, 90) / 31, 0, 1))]
-    cop = [(0.22, 0.645, 0.645), (0.36, 0.71, 0.71), (0.50, 0.70, 0.70), (0.60, 0.60, 0.60)]
+    swell = 0.55 if left else 1.0  # a flatter elbow under the arm cloak
+    cop = [(z, 0.60 + (r - 0.60) * swell, 0.60 + (r - 0.60) * swell) for z, r in ((0.22, 0.645), (0.36, 0.71), (0.50, 0.70), (0.60, 0.60))]
     parts.append(limb("Cop", cop, (40, 230), 5, us=[40, 47, 60, 90, 120, 135, 150, 180, 205, 222, 230], vs=4, tone=ST_DEEP, relief=lambda c: border(c, 0.036, 0.02, 0.012)[0] + ridge(c.y - c.height * 0.5, 0.03, 0.012), rims="btlr"))
     fan_edge = lambda a: 0.80 + 0.20 * np.abs(np.cos(np.radians(a * 5))) ** 0.6 + 0.10 * np.cos(np.radians(a))
-    parts.append(disc("Couter", (0.695, 0.05, 0.38), (1, 0.12, 0.0), 0.265, [(1, -0.01), (0.8, 0.055), (0.42, 0.06), (0.36, 0.105), (0, 0.13)], ST, 20, edge=fan_edge, thick=0.03, rims="b",
+    if not left:
+        parts.append(disc("Couter", (0.695, 0.05, 0.38), (1, 0.12, 0.0), 0.265, [(1, -0.01), (0.8, 0.055), (0.42, 0.06), (0.36, 0.105), (0, 0.13)], ST, 20, edge=fan_edge, thick=0.03, rims="b",
                       relief=lambda c: flutes(c.u, 0.1, 0.022) * smooth(0.02, 0.06, c.eb) * smooth(0.20, 0.13, c.y) + border(c, 0.03, 0.018, 0.012, "b")[0], layers=lambda c, h: [(1 - smooth(0.03, 0.036, c.eb), GILT), (smooth(0.215, 0.22, c.y), GILT)]))
+    parts.append(joint(BLUE, ELBOW))
     return parts
 
 
@@ -353,6 +352,7 @@ def steel_greave():
                   bulge=lambda th, z: 0.085 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(-0.62, -0.2, z) * (1 - 0.5 * smooth(0.2, 0.42, z)))]
     edge = lambda a: 0.80 + 0.20 * np.abs(np.cos(np.radians(a * 4))) ** 0.6 + 0.08 * np.cos(np.radians(a))
     parts += knee(ST_DEEP, GILT, gilded, edge)
+    parts.append(joint(BLUE, KNEE))
     return parts
 
 
@@ -400,7 +400,6 @@ CU = Tone("#AC6239", "#FFCFA0", "#43190D", rough=0.36, streak=0.0, mottle=0.14, 
 CU_DEEP = Tone("#8A4A2C", "#E8AA7C", "#32120A", rough=0.42, streak=0.0, mottle=0.16, patina="#5C9A84", patina_amount=1.0)
 WIRE = Tone("#D0A650", "#FFF0BC", "#543812", rough=0.30, mottle=0.08)
 TAN = Tone("#7A4A2C", "#B98658", "#2E1A0E", rough=0.70, metal=0.0, streak=0.04, mottle=0.18, shine=0.06, edge=0.6)
-LINEN = Tone("#2F5A50", "#6E9C8C", "#122822", rough=0.93, metal=0.0, streak=0.10, mottle=0.12, shine=0, edge=0.4)
 OCHRE = Tone("#A87A3C", "#DDB878", "#3E2910", rough=0.9, metal=0.0, streak=0.08, mottle=0.10, shine=0, edge=0.4)
 WOOL = Tone("#6E4A3A", "#A88470", "#2A1812", rough=0.95, metal=0.0, streak=0.10, mottle=0.16, shine=0, edge=0.4)
 
@@ -504,18 +503,11 @@ def copper_helm():
     return parts
 
 
-def quilted(c, w=0.17):
-    """Stitched lozenges with a puffed middle."""
-    p, q = (c.x + c.y) / w, (c.x - c.y) / w
-    d = np.minimum(np.abs(p % 1 - 0.5), np.abs(q % 1 - 0.5))
-    return 0.012 * np.sqrt(np.clip((0.5 - np.maximum(np.abs(p % 1 - 0.5), np.abs(q % 1 - 0.5))) * 2, 0, 1)) + 0 * d
-
-
 def copper_torso():
     """The three-disc breastplate of the road wardens over a quilted jack, a deep beaten belt and
     two tiers of studded strips; one great sun disc guards the back."""
     core = [(-0.62, 1.0, 0.535), (-0.2, 1.01, 0.55), (0.3, 1.01, 0.56), (0.62, 1.005, 0.545), (0.80, 0.985, 0.52), (0.845, 0.82, 0.42), (0.85, 0.45, 0.25)]
-    parts = [limb("Jack", core, FULL, 7, us=[-180, -149, -118, -90, -62, -31, 0, 31, 62, 90, 118, 149, 180], vs=6, tone=OCHRE, relief=quilted, rims="")]
+    parts = [limb("Jack", core, FULL, 7, us=[-180, -149, -118, -90, -62, -31, 0, 31, 62, 90, 118, 149, 180], vs=6, tone=OCHRE, relief=quilt, layers=stitches(OCHRE), rims="")]
     parts.append(limb("CoatCollar", [(0.74, 0.70, 0.575), (0.82, 0.735, 0.60), (0.89, 0.66, 0.54), (0.88, 0.52, 0.42)], FULL, 3, us=17, vs=4, tone=OCHRE, rims="", relief=lambda c: 0.010 * np.sqrt(np.abs(np.sin(c.u * math.pi * 26)))))
 
     def pectoral(c):
@@ -556,11 +548,8 @@ def copper_pauldron(left=False):
     parts = [limb("Cap", rows, FULL, 3.0, us=[-180, -145, -112, -90, -68, -35, 0, 35, 68, 90, 112, 145, 180], vs=6, tone=CU_DEEP, relief=lambda c: beaten(c, 71) + border(c, 0.045, 0.028, 0.018, "b")[0], rims="b", thick=0.05, layers=wired("b", 0.045),
                   low=lambda th: 0.49 * window(th, -90, 38, 24))]
     parts.append(bowl("Roundel", (0.635, -0.02, 0.385), (1, -0.10, 0.62), 0.52, 0.19, (0.56,), 10, segs=20, seed=73, boss=0.22))
-    parts.append(coat_sleeve(OCHRE, 0.575))
-    if left:
-        waves = lambda c: smooth(0.016, 0.008, np.abs(c.eb - 0.093 - 0.026 * np.sin(c.x * 2 * math.pi / 0.16)))
-        parts.append(arm_cloak("ArmCloak", LINEN, OCHRE, r=0.61, band=waves, seed=9))
-    else:
+    parts.append(coat_sleeve(OCHRE, 0.53 if left else 0.575))
+    if not left:  # the arm cloak hangs here on the left
         parts.append(strips("Strips", 0.20, -0.36, 0.60, 0.655, TAN, 13, 4.6, span=(-42, 222)))
     parts.append(strips("StripsTop", 0.24, -0.12, 0.63, 0.69, HIDE, 13, 4.6, span=(-42, 222)))
     return parts
@@ -577,6 +566,7 @@ def copper_bracer():
     parts.append(bowl("Scroll", (0.62, 0.02, 0.24), (1, 0.05, 0.0), 0.25, 0.10, (0.62,), 0, segs=14, seed=83, boss=0.3))
     parts.append(limb("WrapLow", [(-0.50, 0.60, 0.60), (-0.44, 0.61, 0.61), (-0.38, 0.60, 0.60)], FULL, 6, us=BOX, vs=2, tone=WIRE, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.05, 0.02, 0.09)))
     parts.append(limb("WrapTop", [(0.33, 0.635, 0.635), (0.385, 0.65, 0.65), (0.44, 0.60, 0.60)], FULL, 6, us=BOX, vs=3, tone=WIRE, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.05, 0.02, 0.09)))
+    parts.append(joint(OCHRE, ELBOW))
     return parts
 
 
@@ -593,6 +583,11 @@ def copper_glove():
     return parts
 
 
+def copper_cuisse():
+    """The coat's quilting carried down the thigh, in the skirt's own pattern."""
+    return [limb("Quilt", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.50, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=OCHRE, relief=quilt, layers=stitches(OCHRE), rims="")]
+
+
 def copper_greave():
     """Shaped to the calf and swept up over the knee, a scroll on either side of it."""
     def shin(c):
@@ -606,6 +601,7 @@ def copper_greave():
                  bulge=lambda th, z: 0.06 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(-0.6, -0.2, z) + 0.05 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z)),
             limb("Lining", [(-0.10, 0.54, 0.54), (0.35, 0.565, 0.58), (0.60, 0.575, 0.615)], (-150, 150), 5.6, us=[-150, -121, -90, -59, -45, -28, 0, 28, 45, 59, 90, 121, 150], vs=2, tone=TAN, rims="t", thick=0.07, high=lambda th: 0.19 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
                  bulge=lambda th, z: 0.09 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z), relief=lambda c: groove(c.et - 0.03, 0.010, 0.008)),
+            joint(OCHRE, KNEE),
             limb("Laces", [(-0.45, 0.57, 0.575), (0.30, 0.59, 0.60)], (150, 210), 6, us=3, vs=2, tone=TAN, rims="", relief=lambda c: ridge(np.minimum(line(np.abs((c.y % 0.2) - 0.1), c.x * 0 + np.abs(c.x) * 0.5, [(0, 0), (0.1, 0.12)]), 1), 0.02, 0.014))]
 
 
@@ -631,25 +627,23 @@ LIP = Tone("#4A4460", "#6E6690", "#1A1824", rough=0.22, metal=0.0, streak=0, mot
 SOOT = Tone("#3A383D", "#8F8C94", "#121114", rough=0.50, streak=0.0, mottle=0.14)
 PITCH = Tone("#2A2427", "#5C5054", "#0E0B0D", rough=0.74, metal=0.0, streak=0.04, mottle=0.16, shine=0.06, edge=0.5)
 CORD = Tone("#75664C", "#B5A37C", "#2A2016", rough=0.88, metal=0.0, streak=0.03, mottle=0.12, shine=0, edge=0.6)
-CHAR = Tone("#38343C", "#726C78", "#141216", rough=0.94, metal=0.0, streak=0.08, mottle=0.14, shine=0, edge=0.4)
-DUSK = Tone("#3D3548", "#776A88", "#17131E", rough=0.94, metal=0.0, streak=0.10, mottle=0.16, shine=0, edge=0.4)
+CHAR = Tone("#4F4E50", "#8E8D90", "#1E1E20", rough=0.94, metal=0.0, streak=0.08, mottle=0.14, shine=0, edge=0.4)
 GOURD = Tone("#7E5A34", "#C79A62", "#2E1C0E", rough=0.55, metal=0.0, streak=0.0, mottle=0.22, shine=0.08, edge=0.5)
 SLAB_V = (0, 0.24, 0.60, 0.86, 1)  # where a slab's outline turns
 SLAB_U = (0, 0.17, 0.5, 0.83, 1)  # worked edge, face, worked edge
 
 
-def chipped(seed, chips=5, size=0.46):
-    """Conchoidal scars: a few wide shallow scoops struck from the edge, faint rings round each blow."""
+def chipped(seed, chips=3, size=0.62):
+    """Clean hollow facets, each struck off from an edge by one blow; no rings, or glass reads as wood."""
     def relief(c):
         rng = np.random.default_rng(seed)
         h = np.zeros_like(c.x)
         for k in range(chips):
             side = 1 if k % 2 else -1
-            cx, cy = side * c.width * rng.uniform(0.40, 0.56), c.height * (k + rng.uniform(0.2, 0.8)) / chips
-            reach = size * rng.uniform(0.75, 1.15)
-            r = np.hypot(c.x - cx, (c.y - cy) * rng.uniform(0.8, 1.2)) / reach
-            scoop = -0.044 * (1 - r * r) + 0.0016 * np.sin(r * 30) * smooth(0.35, 0.6, r) * smooth(1.0, 0.85, r)
-            h = np.minimum(h, np.where(r < 1, scoop, 0))
+            cx, cy = side * c.width * rng.uniform(0.42, 0.54), c.height * (k + rng.uniform(0.25, 0.75)) / chips
+            reach = size * rng.uniform(0.85, 1.1)
+            r = np.hypot(c.x - cx, (c.y - cy) * rng.uniform(0.8, 1.1)) / reach
+            h = np.minimum(h, np.where(r < 1, -0.060 * (1 - r * r), 0))
         return h
     return relief
 
@@ -702,7 +696,7 @@ def lashed(name, rows, span=FULL, n=6, us=None, tone=None, pitch=0.2, **kw):
     return limb(name, rows, span, n, us=us or BOX, vs=len(rows), tone=tone or SOOT, relief=cords, rims=kw.pop("rims", "bt"), thick=0.05, layers=lambda c, h: [(smooth(0.019, 0.011, c.cord), CORD)], **kw)
 
 
-def crown_slab(name, back, side, wide, seed, lift=0.03, thick=0.07):
+def crown_slab(name, back, side, wide, seed, lift=0.03, thick=0.07, rise=0.05):
     """A slab laid over the skull from brow to nape: back = (root, tip) degrees over the crown, side = degrees off the middle."""
     rng = np.random.default_rng(seed)
     half = [np.array([rng.uniform(0.72, 0.86), 1.0, rng.uniform(0.86, 0.96), rng.uniform(0.46, 0.6), rng.uniform(0.08, 0.18)]) for _ in range(2)]
@@ -713,7 +707,7 @@ def crown_slab(name, back, side, wide, seed, lift=0.03, thick=0.07):
         b, f = np.radians(back[0] + (back[1] - back[0]) * v), np.radians(side + s * reach * wide / 2)
         d = np.stack([np.sin(f), -np.cos(f) * np.cos(b), np.cos(f) * np.sin(b)], -1)
         k = (np.abs(d) ** 2.6).sum(-1) ** (-1 / 2.6)  # the skull is a rounded box, not a ball
-        out = lift + 0.05 * v + thick * np.interp(u, SLAB_U, [0.30, 0.95, 1.12, 0.95, 0.30]) * np.interp(v, SLAB_V, [0.8, 1, 1, 0.8, 0.35])
+        out = lift + rise * v ** 1.4 + thick * np.interp(u, SLAB_U, [0.30, 0.95, 1.12, 0.95, 0.30]) * np.interp(v, SLAB_V, [0.8, 1, 1, 0.8, 0.35])
         return np.array([0, 0, 0.16]) + d * (k[..., None] * np.array([0.665, 0.69, 0.67]) + out[..., None])
     return surface(name, base, list(SLAB_U), list(SLAB_V), OB, relief=chipped(seed), layers=scarred, thick=thick, rims="lrbt", seed=seed, flip=False)
 
@@ -723,8 +717,9 @@ def obsidian_helm():
     great slabs sweep back over the crown."""
     rows = [(0.02, 0.665, 0.69), (0.30, 0.68, 0.70), (0.50, 0.655, 0.675), (0.67, 0.55, 0.57), (0.78, 0.32, 0.34), (0.83, 0.02, 0.03)]
     parts = [limb("Cap", rows, FULL, 2.7, us=13, vs=6, tone=PITCH, rims="", relief=lambda c: groove(np.abs(c.x % 0.36 - 0.18), 0.012, 0.009))]
-    for r, (span, sides, wide, lift) in enumerate((((90, 172), (-40, 40), 74, 0.015), ((16, 128), (-49, 49), 54, 0.04), ((16, 146), (0,), 62, 0.075))):
-        parts += [crown_slab(f"Crown{r}{i}", span, f, wide, 200 + r * 9 + i, lift) for i, f in enumerate(sides)]
+    # three broad slabs swept back like scales from brow to nape: each tip stands clear of the root of the next
+    for r, (span, wide) in enumerate((((112, 190), 104), ((62, 142), 112), ((14, 94), 108))):
+        parts.append(crown_slab(f"Crown{r}", span, 0, wide, 200 + r * 9, lift=0.02 + 0.02 * r, thick=0.09, rise=0.21))
 
     face = [(-0.62, 0.68, 0.68), (-0.36, 0.71, 0.74), (-0.08, 0.72, 0.755), (0.10, 0.715, 0.74), (0.26, 0.70, 0.715)]
     slit = [(0.05, -0.025), (0.50, 0.085), (0.535, 0.125), (0.05, 0.040)]
@@ -785,15 +780,18 @@ def obsidian_pauldron(left=False):
     rows = [(0.16, 0.62, 0.62), (0.40, 0.66, 0.66), (0.60, 0.60, 0.60), (0.74, 0.40, 0.40), (0.79, 0.02, 0.02)]
     parts = [limb("Cap", rows, FULL, 3.4, us=13, vs=5, tone=PITCH, rims="b", low=lambda th: 0.47 * window(th, -90, 38, 24), relief=lambda c: groove(np.abs(c.x % 0.3 - 0.15), 0.012, 0.009))]
     low = [(0.26, 0.60, 0.60), (-0.08, 0.60, 0.60), (-0.46, 0.615, 0.615)]
-    parts.append(coat_sleeve(CHAR, 0.565, quilt=False))
-    if left:
-        parts.append(arm_cloak("ArmCloak", DUSK, DUSK, r=0.62, ragged=0.13, seed=11))
-    else:
+    parts.append(coat_sleeve(CHAR, 0.53 if left else 0.565, quilted=False))
+    if not left:  # the arm cloak hangs here on the left
         parts += slabs("Low", low, (0, 45, 90, 135, 180), 0.72, 400, n=4.5, thick=0.075)
     top = [(0.84, 0.20, 0.20), (0.74, 0.50, 0.50), (0.44, 0.70, 0.70), (0.02, 0.74, 0.74)]
     parts += slabs("Top", top, (-14, 40, 90, 140, 194), 0.92, 440, n=3.4, thick=0.095)
-    # one flat coil of cord ties the slabs together at the top
-    parts.append(disc("Coil", (0, 0, 0.90), (0, 0, 1), 0.23, [(1, -0.05), (0.96, 0.012), (0, 0.022)], CORD, 12, up=(0, -1, 0), relief=lambda c: 0.012 * np.abs(np.sin(math.pi * (c.y / 0.052 + c.u))) * (0.7 + 0.3 * np.sin(2 * math.pi * (c.u * 26 + c.y * 9)))))
+    # one flat cord crosses the shoulder from back to front and is tied there, its ends hanging
+    wind = lambda c: roped(c.y - c.height / 2, c.x, 0.11, 0.024, 0.10) + groove(c.y - c.height / 2, 0.012, 0.012)
+    over = [(0.10, 0.85, 0.12), (0.09, 0.835, 0.42), (0.07, 0.74, 0.63), (0.05, 0.61, 0.77), (0.03, 0.30, 0.895), (0.0, 0.0, 0.92), (-0.02, -0.30, 0.895), (-0.04, -0.61, 0.77), (-0.05, -0.74, 0.63), (-0.05, -0.845, 0.42), (-0.05, -0.865, 0.30)]
+    parts.append(ribbon("Tie", over, 0.12, CORD, across=(1, 0, 0), us=None, bow=0.02, vs=3, thick=0.03, rims="bt", relief=wind, flip=True))
+    parts.append(disc("Knot", (-0.05, -0.875, 0.28), (0, -1, 0.1), 0.095, [(1, -0.03), (0.85, 0.045), (0, 0.06)], CORD, 8, relief=lambda c: roped(c.x, c.y, 0.06, 0.012, 0.05)))
+    for s, end in ((-1, (-0.17, -0.90, -0.02)), (1, (0.06, -0.90, -0.07))):
+        parts.append(ribbon(f"TieEnd{s}", [(-0.05 + 0.02 * s, -0.885, 0.26), ((end[0] - 0.05) / 2 + 0.03 * s, -0.915, 0.10), end], 0.075, CORD, across=(1, 0, 0), us=3, vs=2, back=True, thick=0.02, rims="b", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.06, 0.014, 0.08), flip=True))
     return parts
 
 
@@ -803,6 +801,7 @@ def obsidian_bracer():
     parts += slabs("Fin", up, (0, 180), 0.84, 460, n=6, thick=0.075)
     parts.append(slab("Elbow", [(-0.44, 0.57, 0.57), (0.0, 0.585, 0.585), (0.50, 0.605, 0.605)], 90, 1.0, 471, n=6, thick=0.10))
     parts.append(lashed("Bind", [(-0.36, 0.70, 0.675), (-0.28, 0.72, 0.69), (-0.20, 0.71, 0.68)], FULL, 6))
+    parts.append(joint(CHAR, ELBOW))
     return parts
 
 
@@ -828,6 +827,7 @@ def obsidian_greave():
     parts += [slab("SideOut", seat, 84, 0.72, 511, n=6, thick=0.065), slab("SideIn", seat, -62, 0.44, 512, n=6, thick=0.05)]
     parts.append(slab("Shin", [(-0.56, 0.58, 0.60), (0.0, 0.585, 0.625), (0.70, 0.60, 0.67)], 0, 0.94, 513, n=6, thick=0.12, lift=0.025))
     parts.append(lashed("Bind", [(0.02, 0.655, 0.665), (0.09, 0.665, 0.675), (0.16, 0.66, 0.67)], FULL, 6, us=BOX, bulge=lambda th, z: 0.155 * window(th, 0, 34, 14)))
+    parts.append(joint(CHAR, KNEE))
     return parts
 
 
@@ -842,19 +842,19 @@ def obsidian_boot():
 
 # =====================================================================================
 BUILDERS = {
-    "Copper": dict(Helm=copper_helm, Torso=copper_torso, Pauldron=copper_pauldron, PauldronL=lambda: copper_pauldron(True), Bracer=copper_bracer, Glove=copper_glove, Greave=copper_greave, Boot=copper_boot),
+    "Copper": dict(Helm=copper_helm, Torso=copper_torso, Pauldron=copper_pauldron, PauldronL=lambda: copper_pauldron(True), Bracer=copper_bracer, Glove=copper_glove, Cuisse=copper_cuisse, Greave=copper_greave, Boot=copper_boot),
     "Obsidian": dict(Helm=obsidian_helm, Torso=obsidian_torso, Pauldron=obsidian_pauldron, PauldronL=lambda: obsidian_pauldron(True), Bracer=obsidian_bracer, Glove=obsidian_glove, Cuisse=obsidian_cuisse, Greave=obsidian_greave, Boot=obsidian_boot),
-    "Steel": dict(Helm=steel_helm, Torso=steel_torso, Pauldron=steel_pauldron, PauldronL=lambda: steel_pauldron(True), Bracer=steel_bracer, Glove=steel_glove, Cuisse=steel_cuisse, Greave=steel_greave, Boot=steel_boot),
+    "Steel": dict(Helm=steel_helm, Torso=steel_torso, Pauldron=steel_pauldron, PauldronL=lambda: steel_pauldron(True), Bracer=steel_bracer, BracerL=lambda: steel_bracer(True), Glove=steel_glove, Cuisse=steel_cuisse, Greave=steel_greave, Boot=steel_boot),
 }
-PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Cuisse": "UpperLeg", "Greave": "LowerLeg", "Boot": "Foot"}
-DRAPES = {"Copper": [("ArmingSkirt", "#C08E48")], "Obsidian": [("ArmingSkirtLong", "#4A4452")],
-          "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirt", "#2C3F70"), ("FoldedTabard", "#2C3F70")]}
+PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "PauldronL": "UpperArm", "Bracer": "LowerArm", "BracerL": "LowerArm", "Glove": "Hand", "Cuisse": "UpperLeg", "Greave": "LowerLeg", "Boot": "Foot"}
+DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
+          "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirt", "#3C528A"), ("FoldedTabard", "#2A3C66"), ("ArmCloak", "#7A95E2")]}
 
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}
-LEFT_ONLY = [name for name in ITEMS if name.endswith("PauldronL")]
-MIRRORED = [name for name in ITEMS if not name.endswith(("Helm", "Torso", "PauldronL")) and name + "L" not in ITEMS]
+LEFT_ONLY = [name for name in ITEMS if name.endswith("L") and name[:-1] in ITEMS]
+MIRRORED = [name for name in ITEMS if not name.endswith(("Helm", "Torso")) and name not in LEFT_ONLY and name + "L" not in ITEMS]
 
 
 def _finish(name, parts):
