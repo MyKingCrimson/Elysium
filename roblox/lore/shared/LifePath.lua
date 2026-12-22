@@ -24,6 +24,7 @@ local EASE = 10 -- studs: over this stretch somebody leaves the spot for their s
 local JITTER = 45 -- seconds: how much later than the plan somebody may set off, different every day
 local TURN = 1.6 -- studs before and after a bend over which the walk turns
 local RUN = 13 -- studs per second to get out of the rain
+local PLAY = { speed = 8, x = 9, z = 4.5, ease = 4 } -- children at "play": an eight around the spot, studs; seconds to run into it
 local CATCH_UP = 1.5 -- after a talk they walk this much faster until they are back on the clock
 
 local function dist(a: Point, b: Point): number
@@ -227,7 +228,7 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover, side = p.side or 0 }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0 }
 		end
 	end
 	for id, p in pairs(people) do
@@ -265,6 +266,26 @@ local function still(m: Mover, spot: string, act: string): Where
 		act = act, spot = spot, seat = s.seat or 0, speed = 0 }
 end
 
+-- Children never stand still: they run an eight around the spot, out of it when they come and back to it before they go.
+-- since, left = seconds since they arrived and until they set off again; behind = seconds one chases the other.
+local function playing(w: Where, since: number, left: number, phase: number): Where
+	local function spotAt(s: number): (number, number)
+		local a = (s + phase) * PLAY.speed / PLAY.x
+		local wide = math.clamp(math.min(s, since + left - s) / PLAY.ease, 0, 1)
+		wide = wide * wide * (3 - 2 * wide)
+		return math.sin(a) * PLAY.x * wide, math.sin(2 * a) * PLAY.z * wide
+	end
+	local x, z = spotAt(since)
+	local nx, nz = spotAt(since + 0.1)
+	local dx, dz = nx - x, nz - z
+	local len = math.sqrt(dx * dx + dz * dz)
+	w.x, w.z = w.x + x, w.z + z
+	if len > 0.02 then
+		w.dx, w.dz, w.moving, w.speed = dx / len, dz / len, true, len / 0.1
+	end
+	return w
+end
+
 function M.at(m: Mover, cycle: number, pos: number): Where
 	local day = m.days[cycle % #m.days + 1]
 	local i = 0
@@ -283,7 +304,17 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	end
 	local walked = gone * m.speed
 	if not m.leader and (walked >= path.length or path.length < 0.1) then
-		return still(m, to, s.act)
+		local w = still(m, to, s.act)
+		if s.act == "play" then
+			local n, nc = day[i + 1], cycle
+			local ahead = 0
+			if not n then
+				nc, ahead = cycle + 1, m.cycle
+				n = m.days[nc % #m.days + 1][1]
+			end
+			w = playing(w, gone - path.length / m.speed, ahead + n.t + late(n, nc) - pos, m.behind)
+		end
+		return w
 	end
 	local d = math.min(walked, path.length) - m.behind
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before

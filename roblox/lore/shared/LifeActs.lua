@@ -18,6 +18,7 @@ end
 
 local acts: { [string]: Act } = {
 	stand = { pose = {} },
+	play = { pose = {} }, -- children: LifePath runs them about, the movement layer does the rest
 	-- hands low in front, a word now and then with one hand
 	talk = { pose = { RS = { 24, -14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },

@@ -8,6 +8,7 @@
 -- Animals and wagons use the same rows: with = the one they follow, behind = studs, or a plan of their own. The model
 -- they move carries the tag LifeMover and the attribute LifeId.
 -- side = studs to the right of the lane's middle, so people who meet pass each other.
+-- behind, without with = seconds after the other child in a game of "play".
 -- cover = the door they run to when it rains; without one they stay out in it.
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
@@ -38,6 +39,34 @@ local towns: { [string]: Town } = {
 			} },
 			hh_fisher = { speed = WALK, side = 1, cover = "door_4", day = {
 				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" }, { 23, "door_4", "home" },
+			} },
+			-- two who always have something to tell each other
+			hh_talker_1 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 8, "chat_1", "talk" }, { 10.5, "chat_3", "stand" }, { 12.7, "chat_3", "talk" }, { 14.7, "bench_1", "sit" }, { 15.8, "chat_1", "talk" },
+				{ 18.5, "lawn_bench_1", "sit" }, { 21, "door_2", "home" },
+			} },
+			hh_talker_2 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 8.2, "chat_2", "talk" }, { 11.2, "stall", "trade" }, { 12.8, "chat_4", "talk" }, { 14.4, "well", "draw" }, { 15.7, "chat_2", "talk" },
+				{ 18.6, "lawn_bench_2", "sit" }, { 21.2, "door_1", "home" },
+			} },
+			hh_oldman = { speed = 3.4, side = 1, cover = "door_5", day = {
+				{ 7.5, "lawn_bench_2", "sit" }, { 12, "hearth_2", "sit" }, { 14.5, "lawn_bench_2", "sit" }, { 17.4, "table_4", "drink" }, { 22, "door_5", "home" },
+			} },
+			hh_child_1 = { speed = 7, side = 1, cover = "door_5", day = {
+				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "play_1", "play" }, { 18.4, "hearth_3", "sit" }, { 20, "door_5", "home" },
+			} },
+			hh_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_4", day = {
+				{ 8.6, "play_2", "play" }, { 12.1, "door_4", "home" }, { 13.1, "play_2", "play" }, { 18.5, "door_4", "home" },
+			} },
+			-- baskets from the cart to the stall and back, the whole morning and again after noon
+			hh_carrier = { speed = WALK, side = 1.5, cover = "door_4", day = {
+				{ 7, "load_1", "stand" }, { 7.8, "load_2", "stand" }, { 8.4, "load_1", "stand" }, { 9, "load_2", "stand" }, { 9.6, "load_1", "stand" },
+				{ 10.2, "load_2", "stand" }, { 10.8, "load_1", "stand" }, { 11.4, "load_2", "stand" }, { 12, "bench_1", "sit" }, { 14, "load_1", "stand" },
+				{ 14.6, "load_2", "stand" }, { 15.2, "load_1", "stand" }, { 15.8, "load_2", "stand" }, { 16.4, "load_1", "stand" }, { 17, "load_2", "stand" },
+				{ 17.8, "chat_4", "talk" }, { 20.5, "door_4", "home" },
+			} },
+			hh_waller = { speed = WALK, side = 1, cover = "door_5", day = {
+				{ 7, "wall_work", "press" }, { 11.8, "lawn_bench_1", "sit" }, { 13, "wall_work", "press" }, { 18, "bench_2", "sit" }, { 21.5, "door_5", "home" },
 			} },
 		},
 	},

@@ -310,6 +310,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	for _, e in ipairs(reg.extras) do
 		checkPlace("extra " .. e.id, e.place)
 		checkOutfit("extra " .. e.id, e.outfit)
+		checkCond("extra " .. e.id .. ".onlyWhen", e.onlyWhen)
 		if e.barks and not reg.barks[e.barks] then
 			bad("extra %s: barks %s unknown", e.id, e.barks)
 		end

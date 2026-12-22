@@ -4768,6 +4768,11 @@ function M.hidden(reg: any, st: State, raceId: string?): { string }
 			table.insert(out, id)
 		end
 	end
+	for _, e in ipairs(reg.extras) do
+		if e.onlyWhen and not Conditions.eval(e.onlyWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
 		if (o.when and not Conditions.eval(o.when, ctx)) or (o.once and st.f["used_" .. id]) then
@@ -5224,6 +5229,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	for _, e in ipairs(reg.extras) do
 		checkPlace("extra " .. e.id, e.place)
 		checkOutfit("extra " .. e.id, e.outfit)
+		checkCond("extra " .. e.id .. ".onlyWhen", e.onlyWhen)
 		if e.barks and not reg.barks[e.barks] then
 			bad("extra %s: barks %s unknown", e.id, e.barks)
 		end
@@ -5731,8 +5737,12 @@ local spawns: { Spawn } = {
 }
 
 -- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
-export type Extra = { id: string, name: string, role: string, place: string, offset: { number }, outfit: string,
-	race: string?, look: { [string]: any }?, barks: string, face: number? }
+export type Extra = { id: string, name: string, role: string, place: string, onlyWhen: any?, offset: { number }, outfit: string,
+	race: string?, look: { [string]: any }?, barks: string?, face: number?, needs: string?, act: string?, hush: boolean? }
+-- The book: Hearthholm's children, elders and wounded are shut in the keep when the story begins. So the village is quiet
+-- and only grown people are about until this player has brought them out; then the rest come back to the green.
+local FREED = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }
+
 local extras: { Extra } = {
 	{ id = "hh_villager_1", name = "Milkmaid", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm",
 		look = { face = "Bright", skin = 2, brow = 3, hair = "SlickBack", hairDye = 5 } },
@@ -5740,8 +5750,23 @@ local extras: { Extra } = {
 		look = { face = "Sly", skin = 4, brow = 2, hair = "LowBun", hairDye = 2 } },
 	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
 		look = { face = "Gentle", skin = 1, brow = 1, hair = "LowTied", hairDye = 6, beard = "Wild", beardDye = 6 } },
+	-- the rest of the village: LifeData gives them their day, so they need the new village
+	{ id = "hh_talker_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager", barks = "hearthholm",
+		look = { face = "Bright", skin = 3, brow = 1, hair = "Balding", hairDye = 3, beard = "Chops", beardDye = 3 } },
+	{ id = "hh_talker_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager_b", barks = "hearthholm",
+		look = { face = "Sly", skin = 2, brow = 3, hair = "CrownBraid", hairDye = 6 } },
+	{ id = "hh_oldman", name = "Old villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager_c", barks = "hearthholm",
+		look = { face = "Gentle", skin = 2, brow = 5, hair = "LowTied", hairDye = 12, beard = "Full", beardDye = 12 } },
+	{ id = "hh_child_1", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
+		look = { body = 1, face = "Bright", skin = 4, brow = 1, hair = "Tousled", hairDye = 3 } },
+	{ id = "hh_child_2", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
+		look = { body = 1, face = "Bright", skin = 1, brow = 3, hair = "TwinBraids", hairDye = 8 } },
+	{ id = "hh_carrier", name = "Carrier", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "labourer", barks = "hearthholm",
+		look = { face = "Steady", skin = 6, brow = 2, hair = "Crew", hairDye = 2 } },
+	{ id = "hh_waller", name = "Waller", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
+		look = { face = "Stern", skin = 2, brow = 1, hair = "SlickBack", hairDye = 10, beard = "Smith", beardDye = 10 } },
 	-- by the water, so only once the map has the wharf
-	{ id = "hh_fisher", name = "Fisher", role = "Hearthholm", place = "hearthholm.wharf_path", offset = { 7, 0, 3 }, outfit = "wharf", barks = "hearthholm",
+	{ id = "hh_fisher", name = "Fisher", onlyWhen = FREED, role = "Hearthholm", place = "hearthholm.wharf_path", offset = { 7, 0, 3 }, outfit = "wharf", barks = "hearthholm",
 		look = { face = "Weary", skin = 5, brow = 2, hair = "Crew", hairDye = 10, beard = "Boxed", beardDye = 10 } },
 	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.vessina_road", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path",
 		look = { face = "Gentle", skin = 2, brow = 5, hair = "SlickBack", hairDye = 12 } },
@@ -5906,6 +5931,7 @@ end
 
 local acts: { [string]: Act } = {
 	stand = { pose = {} },
+	play = { pose = {} }, -- children: LifePath runs them about, the movement layer does the rest
 	-- hands low in front, a word now and then with one hand
 	talk = { pose = { RS = { 24, -14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
@@ -5959,6 +5985,7 @@ script(shared, "ModuleScript", "LifeData", [=[
 -- Animals and wagons use the same rows: with = the one they follow, behind = studs, or a plan of their own. The model
 -- they move carries the tag LifeMover and the attribute LifeId.
 -- side = studs to the right of the lane's middle, so people who meet pass each other.
+-- behind, without with = seconds after the other child in a game of "play".
 -- cover = the door they run to when it rains; without one they stay out in it.
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
@@ -5989,6 +6016,34 @@ local towns: { [string]: Town } = {
 			} },
 			hh_fisher = { speed = WALK, side = 1, cover = "door_4", day = {
 				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" }, { 23, "door_4", "home" },
+			} },
+			-- two who always have something to tell each other
+			hh_talker_1 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 8, "chat_1", "talk" }, { 10.5, "chat_3", "stand" }, { 12.7, "chat_3", "talk" }, { 14.7, "bench_1", "sit" }, { 15.8, "chat_1", "talk" },
+				{ 18.5, "lawn_bench_1", "sit" }, { 21, "door_2", "home" },
+			} },
+			hh_talker_2 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 8.2, "chat_2", "talk" }, { 11.2, "stall", "trade" }, { 12.8, "chat_4", "talk" }, { 14.4, "well", "draw" }, { 15.7, "chat_2", "talk" },
+				{ 18.6, "lawn_bench_2", "sit" }, { 21.2, "door_1", "home" },
+			} },
+			hh_oldman = { speed = 3.4, side = 1, cover = "door_5", day = {
+				{ 7.5, "lawn_bench_2", "sit" }, { 12, "hearth_2", "sit" }, { 14.5, "lawn_bench_2", "sit" }, { 17.4, "table_4", "drink" }, { 22, "door_5", "home" },
+			} },
+			hh_child_1 = { speed = 7, side = 1, cover = "door_5", day = {
+				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "play_1", "play" }, { 18.4, "hearth_3", "sit" }, { 20, "door_5", "home" },
+			} },
+			hh_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_4", day = {
+				{ 8.6, "play_2", "play" }, { 12.1, "door_4", "home" }, { 13.1, "play_2", "play" }, { 18.5, "door_4", "home" },
+			} },
+			-- baskets from the cart to the stall and back, the whole morning and again after noon
+			hh_carrier = { speed = WALK, side = 1.5, cover = "door_4", day = {
+				{ 7, "load_1", "stand" }, { 7.8, "load_2", "stand" }, { 8.4, "load_1", "stand" }, { 9, "load_2", "stand" }, { 9.6, "load_1", "stand" },
+				{ 10.2, "load_2", "stand" }, { 10.8, "load_1", "stand" }, { 11.4, "load_2", "stand" }, { 12, "bench_1", "sit" }, { 14, "load_1", "stand" },
+				{ 14.6, "load_2", "stand" }, { 15.2, "load_1", "stand" }, { 15.8, "load_2", "stand" }, { 16.4, "load_1", "stand" }, { 17, "load_2", "stand" },
+				{ 17.8, "chat_4", "talk" }, { 20.5, "door_4", "home" },
+			} },
+			hh_waller = { speed = WALK, side = 1, cover = "door_5", day = {
+				{ 7, "wall_work", "press" }, { 11.8, "lawn_bench_1", "sit" }, { 13, "wall_work", "press" }, { 18, "bench_2", "sit" }, { 21.5, "door_5", "home" },
 			} },
 		},
 	},
@@ -6057,7 +6112,7 @@ return {
 		lanes = {
 			{ { -5230, 389.1, -6255 }, { -5229.1, 389.2, -6225 }, { -5224.7, 389.2, -6183.2 }, { -5214.3, 380.6, -6130.2 }, { -5209.6, 377.7, -6112.9 }, { -5206.1, 375.4, -6101.4 }, { -5191.9, 358.1, -6061.8 }, { -5187.2, 352.7, -6050.8 }, { -5168.8, 332, -6013 }, { -5144, 303.4, -5971.9 }, { -5108.2, 268.8, -5923.8 }, { -5076.7, 239.6, -5887.5 }, { -5043.9, 212.6, -5852.4 }, { -5010.4, 184.4, -5817.9 }, { -4977.2, 159.5, -5783.3 }, { -4936.6, 131.7, -5739 }, { -4928.7, 127.4, -5730 }, { -4905.4, 116.9, -5702.6 }, { -4897.7, 114.2, -5693.3 }, { -4882.7, 110.8, -5674.6 }, { -4875.3, 109.8, -5665.1 }, { -4860.8, 109.3, -5646 }, { -4822.5, 110.8, -5592.2 }, { -4786.6, 113.5, -5536.8 }, { -4755.8, 117.3, -5485.3 }, { -4726.6, 121.4, -5432.8 }, { -4696.2, 125, -5374.2 }, { -4669.9, 128, -5320.2 }, { -4644.8, 130.4, -5265.7 }, { -4620.8, 132.4, -5210.7 }, { -4597.7, 133.1, -5155.3 }, { -4575.5, 133.7, -5099.5 }, { -4554.1, 134.3, -5043.4 }, { -4531.3, 136.4, -4981.4 }, { -4509.4, 139.7, -4919.1 }, { -4488.2, 143.2, -4856.6 }, { -4469.5, 145.2, -4799.5 }, { -4449.6, 146.4, -4736.6 }, { -4432, 147.3, -4679.2 }, { -4414.8, 147.8, -4621.7 }, { -4398, 147.4, -4564 }, { -4380.1, 147.2, -4500.5 }, { -4364.2, 147, -4442.6 }, { -4348.6, 146.7, -4384.6 }, { -4331.8, 147.9, -4320.8 }, { -4317, 149.1, -4262.6 }, { -4302.4, 150.4, -4204.4 }, { -4288.1, 151.1, -4146.1 }, { -4274.1, 150.6, -4087.7 }, { -4260.4, 149.8, -4029.2 }, { -4247, 148.4, -3970.7 }, { -4232.5, 146.4, -3906.3 }, { -4219.6, 144.5, -3847.7 }, { -4207, 143.2, -3789 }, { -4194.5, 142.3, -3730.2 }, { -4181.2, 141.3, -3665.6 }, { -4169.2, 140.4, -3606.7 }, { -4156.4, 139.7, -3542 }, { -4144.9, 140.2, -3483 }, { -4132.6, 140.6, -3418.2 }, { -4121.6, 139.8, -3359.2 }, { -4110.9, 138.4, -3300.1 }, { -4100.3, 135.9, -3241 }, { -4089, 133, -3175.9 }, { -4077.9, 131.6, -3110.8 }, { -4068.1, 130.2, -3051.6 }, { -4058.6, 131.1, -2992.3 }, { -4049.3, 131.3, -2933 }, { -4039.3, 130.3, -2867.8 }, { -4037.5, 129.9, -2855.9 }, { -4028.8, 125.2, -2796.5 }, { -4020.4, 122.7, -2737 }, { -4016.3, 123, -2707.3 }, { -4008.3, 127.6, -2647.8 }, { -4002.9, 131.3, -2606.1 }, { -3995.5, 140.2, -2546.6 }, { -3988.6, 151.5, -2486.9 }, { -3981.4, 163.4, -2421.3 }, { -3975.4, 173, -2361.6 }, { -3974.3, 174.4, -2349.6 }, { -3969, 178.1, -2289.8 }, { -3966.7, 179.6, -2259.9 }, { -3962.7, 179.8, -2200 }, { -3960, 179.8, -2140 }, { -3959, 179.8, -2086 } },
 			{ { -3943, 179.8, -511 }, { -3942.7, 179.8, -451 }, { -3941.6, 179.9, -385.1 }, { -3940, 179.9, -325.1 }, { -3938, 178.7, -271.2 }, { -3934.9, 174.4, -205.3 }, { -3932.5, 171.4, -163.4 }, { -3928.6, 165.2, -103.5 }, { -3923.5, 158.6, -37.8 }, { -3918.3, 152.9, 22 }, { -3913, 148.1, 75.7 }, { -3905.9, 145.4, 141.3 }, { -3898.1, 143.4, 206.8 }, { -3890.3, 143.8, 266.3 }, { -3881.1, 144.2, 331.6 }, { -3871.1, 145.2, 396.8 }, { -3865.4, 145.6, 432.3 }, { -3854.3, 148.8, 497.3 }, { -3843.6, 152.9, 556.4 }, { -3831.2, 159.4, 621.1 }, { -3818.1, 165.9, 685.8 }, { -3811.9, 168.8, 715.1 }, { -3797.9, 173.2, 779.6 }, { -3783.1, 176.7, 843.9 }, { -3767.7, 179.3, 908 }, { -3751.7, 182.8, 972 }, { -3736.6, 186.9, 1030.1 }, { -3719.3, 191.1, 1093.7 }, { -3703.2, 193.3, 1151.5 }, { -3684.8, 192.7, 1214.9 }, { -3665.9, 191.4, 1278.1 }, { -3646.5, 188.3, 1341.1 }, { -3628.3, 186.3, 1398.3 }, { -3607.9, 184.7, 1461 }, { -3586.9, 183.3, 1523.5 }, { -3565.5, 181.9, 1585.9 }, { -3543.6, 181, 1648.1 }, { -3523.3, 181.4, 1704.6 }, { -3500.5, 182.3, 1766.5 }, { -3477.4, 183.3, 1828.3 }, { -3453.9, 184, 1889.9 }, { -3430, 185.8, 1951.4 }, { -3405.8, 188.4, 2012.8 }, { -3381.3, 190.2, 2074 }, { -3356.5, 191.6, 2135.2 }, { -3331.4, 192.4, 2196.2 }, { -3310.8, 191.2, 2246 }, { -3287.6, 187.5, 2301.4 }, { -3262, 184.9, 2362.1 }, { -3236.2, 182.1, 2422.9 }, { -3210.3, 180.4, 2483.5 }, { -3184.3, 180.2, 2544.2 }, { -3163, 180.5, 2593.7 }, { -3158.2, 181.1, 2604.8 }, { -3153.5, 182.6, 2615.8 }, { -3127.4, 195.9, 2676.4 }, { -3115.5, 201.2, 2703.9 }, { -3101.3, 205.6, 2737 }, { -3080, 210.6, 2786.6 }, { -3072.9, 213.2, 2803.1 }, { -3047, 226.3, 2863.8 }, { -3040, 229.4, 2880.3 }, { -3035.3, 231.1, 2891.4 }, { -3026, 233.3, 2913.5 }, { -3000.4, 235.8, 2974.3 }, { -2975, 241.1, 3035.2 }, { -2956.7, 244.2, 3079.5 }, { -2934.1, 246.3, 3135.1 }, { -2909.6, 251.9, 3196.3 }, { -2898.6, 253.1, 3224.2 }, { -2889.9, 252.6, 3246.6 }, { -2868.4, 247.9, 3302.6 }, { -2845.3, 246.7, 3364.3 }, { -2830.9, 246.1, 3403.8 }, { -2808.9, 243.2, 3466 }, { -2787.6, 240.6, 3528.4 }, { -2767.2, 238, 3591.1 }, { -2761.8, 237.7, 3608.3 }, { -2742.7, 238.3, 3671.4 }, { -2732.7, 238.2, 3706 }, { -2727.9, 237.3, 3723.3 }, { -2712.3, 230.9, 3781.3 }, { -2709.3, 229.6, 3792.9 }, { -2703.5, 228.4, 3816.1 }, { -2700.7, 227.1, 3827.8 }, { -2697.9, 226.5, 3839.5 }, { -2687.2, 226.1, 3886.2 }, { -2676.1, 221.6, 3939.1 }, { -2664.1, 214.2, 4003.9 }, { -2656.4, 212.5, 4051.3 }, { -2651.4, 208.5, 4086.9 }, { -2648.3, 207.5, 4110.7 }, { -2641.4, 206.9, 4176.3 }, { -2636.6, 205.6, 4242.1 }, { -2635, 206.2, 4278 }, { -2634.7, 207.5, 4290 }, { -2634, 207.8, 4338 } },
-			{ { -3841.4, 154.1, 568.1 }, { -3906.1, 155.3, 581.1 }, { -3970.4, 157.8, 595.8 }, { -4034.4, 160.8, 611.8 }, { -4092.4, 162.7, 627.3 }, { -4155.9, 164.1, 645.4 }, { -4219.1, 163.8, 664.4 }, { -4236.3, 163.8, 669.7 }, { -4299.1, 161.6, 689.7 }, { -4356.1, 159.8, 708.5 }, { -4418.5, 158.2, 729.9 }, { -4480.7, 157.4, 752 }, { -4542.6, 155.9, 774.8 }, { -4604.3, 154.1, 798.2 }, { -4660.2, 151.9, 820 }, { -4721.5, 151.3, 844.6 }, { -4782.4, 151.2, 869.8 }, { -4843.1, 152.4, 895.7 }, { -4903.5, 154.8, 922.3 }, { -4952.7, 157.1, 944.6 }, { -5012.5, 157.2, 972.4 }, { -5039.6, 157.7, 985.3 }, { -5050.4, 158.9, 990.6 }, { -5082.7, 158.6, 1006.4 }, { -5093.5, 157.4, 1011.7 }, { -5147, 156.3, 1038.8 }, { -5178.9, 154.2, 1055.4 }, { -5189.6, 151.6, 1061 }, { -5242.3, 136.3, 1089.5 }, { -5299.8, 123.1, 1121.9 }, { -5356.9, 111.8, 1155 }, { -5398.4, 104.3, 1179.1 }, { -5450.3, 97.8, 1209.1 }, { -5502.3, 94.2, 1239.2 }, { -5559.4, 93.8, 1272.3 }, { -5564.6, 93.8, 1275.3 } },
+			{ { -3841.4, 154.1, 568.1 }, { -3906.1, 155.3, 581.1 }, { -3970.4, 157.8, 595.8 }, { -4034.4, 160.8, 611.8 }, { -4092.4, 162.7, 627.3 }, { -4155.9, 164.1, 645.4 }, { -4219.1, 163.8, 664.4 }, { -4236.3, 163.8, 669.7 }, { -4299.1, 161.6, 689.7 }, { -4356.1, 159.8, 708.5 }, { -4418.5, 158.2, 729.9 }, { -4480.7, 157.4, 752 }, { -4542.6, 155.9, 774.8 }, { -4604.3, 154.1, 798.2 }, { -4660.2, 151.9, 820 }, { -4721.5, 151.3, 844.6 }, { -4782.4, 151.2, 869.8 }, { -4843.1, 152.4, 895.7 }, { -4903.5, 154.8, 922.3 }, { -4952.7, 157.1, 944.6 }, { -5012.5, 157.2, 972.4 }, { -5039.6, 157.7, 985.3 }, { -5050.4, 158.9, 990.6 }, { -5082.7, 158.6, 1006.4 }, { -5093.5, 157.4, 1011.7 }, { -5147, 156.3, 1038.8 }, { -5178.9, 154.2, 1055.4 }, { -5189.6, 151.6, 1061 }, { -5242.3, 136.3, 1089.5 }, { -5299.8, 123.1, 1121.9 }, { -5356.9, 111.8, 1155 }, { -5398.4, 104.3, 1179.1 }, { -5450.3, 97.8, 1209.1 }, { -5502.3, 94.2, 1239.2 }, { -5559.4, 93.8, 1272.3 }, { -5564.6, 93.9, 1275.3 } },
 		},
 	},
 	hearthholm = {
@@ -6082,10 +6137,21 @@ return {
 			{ id = "table_3", x = -6949, y = 124, z = 4738.6, yaw = 50, seat = 1.7 },
 			{ id = "table_4", x = -6955.1, y = 124, z = 4733.5, yaw = 230, seat = 1.7 },
 			{ id = "tavern_door", x = -6959.6, y = 124, z = 4787.8, yaw = 50 },
-			{ id = "forge", x = -7036.5, y = 124.6, z = 4922.1, yaw = 192 },
+			{ id = "forge", x = -7036.5, y = 124.6, z = 4922.1, yaw = 12 },
 			{ id = "shrine", x = -6740.4, y = 118.8, z = 4982.3, yaw = 50 },
 			{ id = "nets", x = -6683.4, y = 2.9, z = 5207.6, yaw = 309 },
 			{ id = "road_in", x = -6849.2, y = 123.9, z = 4535.8, yaw = 104 },
+			{ id = "lawn_bench_1", x = -6867.5, y = 124.2, z = 4794.8, yaw = 135, seat = 2.1 },
+			{ id = "lawn_bench_2", x = -6865.5, y = 124.2, z = 4797.2, yaw = 135, seat = 2.1 },
+			{ id = "chat_1", x = -6849, y = 124.2, z = 4790, yaw = 180 },
+			{ id = "chat_2", x = -6849, y = 124.2, z = 4794.6, yaw = 0 },
+			{ id = "chat_3", x = -6893, y = 124, z = 4747, yaw = -90 },
+			{ id = "chat_4", x = -6888.4, y = 124, z = 4747, yaw = 90 },
+			{ id = "play_1", x = -6884, y = 124.2, z = 4803, yaw = 0 },
+			{ id = "play_2", x = -6884, y = 124.2, z = 4805.5, yaw = 0 },
+			{ id = "load_1", x = -6916, y = 124.3, z = 4937, yaw = 90 },
+			{ id = "load_2", x = -6874, y = 124, z = 4768, yaw = 90 },
+			{ id = "wall_work", x = -6931, y = 124.1, z = 4924.4, yaw = 180 },
 		},
 		lanes = {
 			{ { -6683.4, 2.9, 5207.6 }, { -6702.4, 4.5, 5217.6 }, { -6707.3, 6.2, 5201.7 }, { -6706.9, 8.6, 5190.3 }, { -6704.3, 11.4, 5179.4 }, { -6710.2, 13.4, 5184.9 }, { -6735.1, 18.7, 5208.4 }, { -6765, 22.8, 5240.8 }, { -6774.5, 24.6, 5253.7 }, { -6787.4, 29.5, 5284.7 }, { -6795, 33.2, 5303.1 }, { -6800.3, 34.9, 5307.8 }, { -6801.9, 39.3, 5289.5 }, { -6806.3, 40.5, 5287 }, { -6847.4, 47.8, 5304.8 }, { -6865.4, 51.9, 5309.2 }, { -6867.9, 53, 5305.9 }, { -6866.7, 55.3, 5295.1 }, { -6849.4, 60.6, 5257.4 }, { -6833.8, 64.8, 5232.6 }, { -6825.8, 69, 5218.5 }, { -6827.6, 70.1, 5214.4 }, { -6834.1, 71.9, 5212.8 }, { -6836.2, 73.9, 5205.9 }, { -6845, 76.3, 5202.4 }, { -6840, 78.7, 5194.8 }, { -6823.8, 82.8, 5177.1 }, { -6797.7, 87.2, 5150.7 }, { -6796, 88.4, 5145.6 }, { -6808.7, 90.8, 5146.7 }, { -6852.1, 97.2, 5161.1 }, { -6855.1, 98, 5160 }, { -6853, 100.2, 5151.3 }, { -6816.5, 109.6, 5089.2 }, { -6814.7, 111.7, 5077.7 }, { -6818, 113.1, 5072.3 }, { -6822.3, 113.8, 5072.6 }, { -6829.5, 114.7, 5062.6 }, { -6835.3, 118.7, 5053.9 }, { -6857.8, 122, 5015.4 }, { -6874.1, 124.1, 4983.5 }, { -6889.1, 123.9, 4950 }, { -6891.2, 123.9, 4949.5 }, { -6896.4, 123.9, 4938.6 }, { -6900.4, 123.9, 4934 }, { -6902.7, 124, 4924.2 }, { -6900.3, 124, 4918.3 }, { -6900.7, 124, 4914.1 }, { -6886.5, 124, 4898.7 }, { -6879.7, 124, 4895.2 }, { -6863.9, 124, 4881.1 }, { -6842, 124, 4855 }, { -6839.7, 124, 4849.1 }, { -6840.6, 124, 4830.1 }, { -6837.4, 124, 4826.2 }, { -6835.4, 124, 4825.3 } },
@@ -6111,6 +6177,7 @@ return {
 			{ { -6945.1, 124, 4739.8 }, { -6940.6, 124, 4734.5 }, { -6937.4, 124, 4730.6 } },
 			{ { -6949.4, 124, 4738.8 }, { -6945.1, 124, 4739.8 } },
 			{ { -6955.5, 124, 4733.6 }, { -6946.4, 124, 4732.1 }, { -6940.6, 124, 4734.5 } },
+			{ { -6850.8, 124.2, 4804 }, { -6884, 124.2, 4804 } },
 		},
 	},
 }
@@ -6142,6 +6209,7 @@ local EASE = 10 -- studs: over this stretch somebody leaves the spot for their s
 local JITTER = 45 -- seconds: how much later than the plan somebody may set off, different every day
 local TURN = 1.6 -- studs before and after a bend over which the walk turns
 local RUN = 13 -- studs per second to get out of the rain
+local PLAY = { speed = 8, x = 9, z = 4.5, ease = 4 } -- children at "play": an eight around the spot, studs; seconds to run into it
 local CATCH_UP = 1.5 -- after a talk they walk this much faster until they are back on the clock
 
 local function dist(a: Point, b: Point): number
@@ -6345,7 +6413,7 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover, side = p.side or 0 }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0 }
 		end
 	end
 	for id, p in pairs(people) do
@@ -6383,6 +6451,26 @@ local function still(m: Mover, spot: string, act: string): Where
 		act = act, spot = spot, seat = s.seat or 0, speed = 0 }
 end
 
+-- Children never stand still: they run an eight around the spot, out of it when they come and back to it before they go.
+-- since, left = seconds since they arrived and until they set off again; behind = seconds one chases the other.
+local function playing(w: Where, since: number, left: number, phase: number): Where
+	local function spotAt(s: number): (number, number)
+		local a = (s + phase) * PLAY.speed / PLAY.x
+		local wide = math.clamp(math.min(s, since + left - s) / PLAY.ease, 0, 1)
+		wide = wide * wide * (3 - 2 * wide)
+		return math.sin(a) * PLAY.x * wide, math.sin(2 * a) * PLAY.z * wide
+	end
+	local x, z = spotAt(since)
+	local nx, nz = spotAt(since + 0.1)
+	local dx, dz = nx - x, nz - z
+	local len = math.sqrt(dx * dx + dz * dz)
+	w.x, w.z = w.x + x, w.z + z
+	if len > 0.02 then
+		w.dx, w.dz, w.moving, w.speed = dx / len, dz / len, true, len / 0.1
+	end
+	return w
+end
+
 function M.at(m: Mover, cycle: number, pos: number): Where
 	local day = m.days[cycle % #m.days + 1]
 	local i = 0
@@ -6401,7 +6489,17 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	end
 	local walked = gone * m.speed
 	if not m.leader and (walked >= path.length or path.length < 0.1) then
-		return still(m, to, s.act)
+		local w = still(m, to, s.act)
+		if s.act == "play" then
+			local n, nc = day[i + 1], cycle
+			local ahead = 0
+			if not n then
+				nc, ahead = cycle + 1, m.cycle
+				n = m.days[nc % #m.days + 1][1]
+			end
+			w = playing(w, gone - path.length / m.speed, ahead + n.t + late(n, nc) - pos, m.behind)
+		end
+		return w
 	end
 	local d = math.min(walked, path.length) - m.behind
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before

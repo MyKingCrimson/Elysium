@@ -1,0 +1,14 @@
+{"about":"Spots the people need besides the map's own (lore thread). All on open ground beside a lane.","turn":{"forge":12},
+"lanes":[[[-6850.8,124.2,4804],[-6884,124.2,4804]]],
+"spots":[
+{"id":"lawn_bench_1","x":-6867.5,"y":124.2,"z":4794.8,"facing":135,"seat":2.1},
+{"id":"lawn_bench_2","x":-6865.5,"y":124.2,"z":4797.2,"facing":135,"seat":2.1},
+{"id":"chat_1","x":-6849,"y":124.2,"z":4790,"facing":180},
+{"id":"chat_2","x":-6849,"y":124.2,"z":4794.6,"facing":0},
+{"id":"chat_3","x":-6893,"y":124,"z":4747,"facing":-90},
+{"id":"chat_4","x":-6888.4,"y":124,"z":4747,"facing":90},
+{"id":"play_1","x":-6884,"y":124.2,"z":4803,"facing":0},
+{"id":"play_2","x":-6884,"y":124.2,"z":4805.5,"facing":0},
+{"id":"load_1","x":-6916,"y":124.3,"z":4937,"facing":90},
+{"id":"load_2","x":-6874,"y":124,"z":4768,"facing":90},
+{"id":"wall_work","x":-6931,"y":124.1,"z":4924.4,"facing":180}]}

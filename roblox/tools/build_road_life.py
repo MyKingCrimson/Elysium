@@ -2,7 +2,7 @@
 
 python3 build_road_life.py, then build_life_map.py gilded_path=<out>. Paths below."""
 import json,math
-d=json.load(open('/mnt/project-files/golden-road-heights-20261222T194147-73b3.json')); R={r['id']:r['points'] for r in d['roads']}
+d=json.load(open('/mnt/project-files/golden-road-heights-v2.json')); R={r['id']:r['points'] for r in d['roads']}
 def cut(P,step=4):
     out=[P[0]]
     for i in range(1,len(P)-1):  # keep a point where the road bends or its slope changes, and at least every 60 studs
