@@ -14,6 +14,7 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
+from scipy import ndimage
 from scipy.interpolate import CubicSpline
 
 import fitting
@@ -23,6 +24,7 @@ from plate import Tone, blows, bump, disc, groove, limb, line, noise, panel, rib
 FULL = (-180, 180)
 BOX = [-180, -149, -135, -121, -90, -59, -45, -31, 0, 31, 45, 59, 90, 121, 135, 149, 180]  # stations that hold a boxy limb's corners
 GEM = Tone("#E8E8EE", "#FFFFFF", "#8A8A98", rough=0.08, metal=0.0, streak=0, mottle=0.06, family="Gem")
+GEM_DIM = Tone("#9A9AA4", "#B4B4C0", "#55555E", rough=0.16, metal=0.0, streak=0, mottle=0.06, family="Gem")  # a third darker, for a slit of light
 BLACK = Tone("#0B0B0E", "#0B0B0E", "#050506", rough=0.9, metal=0.0, streak=0, mottle=0, edge=0)
 
 
@@ -68,9 +70,10 @@ def flutes(across, pitch, height):
 # =====================================================================================
 # STEEL: the Knight of Auramvale. Plated, keeled, fluted and polished; gilt roping, blue cloth.
 # =====================================================================================
-ST = Tone("#AEB7C2", "#FFFFFF", "#363B45", rough=0.30, streak=0.05, mottle=0.07)
-ST_DEEP = Tone("#8C97A5", "#E4ECF6", "#23262E", rough=0.36, streak=0.05, mottle=0.08)
+ST = Tone("#98A1AC", "#F4F8FF", "#2E333C", rough=0.30, streak=0.0, mottle=0.05)
+ST_DEEP = Tone("#7B8592", "#D8E2EE", "#1E2128", rough=0.36, streak=0.0, mottle=0.06)
 GILT = Tone("#C79A45", "#FFE9AE", "#4A2F12", rough=0.30, mottle=0.08)
+BRASS = Tone("#A8823E", "#F4D48C", "#3A260E", rough=0.38, streak=0.0, mottle=0.12)
 BLUE = Tone("#2B3E68", "#5A74A8", "#121A30", rough=0.88, metal=0.0, streak=0.10, mottle=0.10, shine=0, edge=0.5)
 HIDE = Tone("#4A342A", "#8A6A52", "#1C120E", rough=0.68, metal=0.0, streak=0.04, mottle=0.16, shine=0.06, edge=0.6)
 
@@ -149,7 +152,7 @@ def steel_torso():
         fan = flutes(x / (0.62 + 0.55 * np.clip(z + 0.6, 0, 1.4)), 0.17, 0.014) * smooth(-0.45, -0.3, z) * smooth(0.55, 0.4, z) * (np.abs(x) > 0.05)
         blade = line(np.abs(x), z, [(0.0, -0.05), (0.35, 0.15), (0.78, 0.55)])
         return behind * (fan * 0.9 + ridge(np.abs(x), 0.045, 0.02) + groove(blade, 0.02, 0.012)) + groove(z - 0.62, 0.014, 0.008)
-    parts = [limb("Cuirass", core, FULL, 7, us=[-180, -160, -140, -118, -100, -80, -62, -40, 0, 40, 62, 80, 100, 118, 140, 160, 180], vs=7, tone=ST, relief=back_relief, rims="b")]
+    parts = [limb("Cuirass", core, FULL, 7, us=[-180, -160, -140, -118, -100, -80, -62, -40, 0, 40, 62, 80, 100, 118, 140, 160, 180], vs=7, tone=ST, relief=back_relief, rims="b", bulge=lambda th, z: -0.05 * window(th, 180, 42, 18))]  # flat where the cape and long hair lie
 
     rows = [(-0.50, 1.0, 0.60), (-0.2, 1.0, 0.70), (0.10, 1.0, 0.765), (0.36, 0.99, 0.745), (0.60, 0.97, 0.655), (0.75, 0.95, 0.575)]
 
@@ -171,23 +174,23 @@ def steel_torso():
         fan = flutes(a / (0.30 + 0.75 * np.clip(z + 0.62, 0, 1)), 0.21, 0.016) * smooth(-0.56, -0.42, z) * smooth(0.075, 0.12, c.et) * smooth(0.05, 0.09, a)
         return fan + border(c, 0.045, 0.024, 0.014, "t")[0] + ridge(a, 0.03, 0.018)
     crest = lambda th: 0.30 * np.clip(1 - near(th, 0) / 46, 0, 1) ** 1.5 - 0.10 * np.sin(math.pi * np.clip(near(th, 0) / 60, 0, 1)) ** 2
-    parts.append(limb("Plackart", [(-0.62, 1.0, 0.64), (-0.35, 1.01, 0.75), (-0.08, 1.015, 0.835)], (-62, 62), 4.0, us=[-62, -50, -38, -26, -14, -6, 0, 6, 14, 26, 38, 50, 62], vs=4, tone=ST_DEEP,
+    parts.append(limb("Plackart", [(-0.64, 1.0, 0.64), (-0.35, 1.01, 0.75), (-0.08, 1.015, 0.835)], (-62, 62), 4.0, us=[-62, -50, -38, -26, -14, -6, 0, 6, 14, 26, 38, 50, 62], vs=4, tone=ST_DEEP,
                       relief=plackart_relief, high=crest, thick=0.05, layers=gilded("t", 0.045),
                       bulge=lambda th, z: 0.085 * np.clip(1 - near(th, 0) / 38, 0, 1) * smooth(-0.75, 0.0, z)))
 
     parts.append(limb("Belt", [(-0.685, 1.0, 0.665), (-0.61, 1.0, 0.70), (-0.535, 1.0, 0.69)], FULL, 5, us=13, vs=3, tone=HIDE, rims="", bulge=lambda th, z: -0.11 * window(th, 180, 40, 20),
                       relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.045, 0.008, 0.006) + rivets(((c.x + 0.09) % 0.18) - 0.09, c.y, [(0, c.height / 2)], 0.022, 0.016),
                       layers=lambda c, h: [(smooth(0.024, 0.02, np.hypot(((c.x + 0.09) % 0.18) - 0.09, c.y - c.height / 2)), GILT)]))
-    # the fauld: three lames sliding on rivets, drawn to a point in front
-    for i in range(3):
-        z, b = -0.63 - 0.155 * i, 0.60 + 0.055 * i
-        last = i == 2
+    # the fauld: four lames sliding on rivets, drawn to a point in front
+    for i in range(4):
+        z, b = -0.63 - 0.155 * i, 0.60 + 0.05 * i
+        last = i == 3
 
         def lame(c, last=last):
             a = np.abs(c.x)
             studs = rivets(np.abs(c.P[..., 0]), c.y, [(0.12, 0.13), (0.62, 0.13)], 0.02, 0.014)
             return border(c, 0.036, 0.02, 0.012, "b")[0] + studs + ridge(near(heading(c), 0) / 57 * 0.65, 0.03, 0.014)
-        parts.append(limb(f"Fauld{i}", [(z - 0.215, 1.0, b + 0.07), (z - 0.06, 1.0, b + 0.035), (z, 0.99, b)], FULL, 5, us=[-180, -150, -120, -90, -60, -34, -14, 0, 14, 34, 60, 90, 120, 150, 180], vs=3,
+        parts.append(limb(f"Fauld{i}", [(z - (0.27 if last else 0.215), 1.0, b + 0.07), (z - 0.06, 1.0, b + 0.035), (z, 0.99, b)], FULL, 5, us=[-180, -150, -120, -90, -60, -34, -14, 0, 14, 34, 60, 90, 120, 150, 180], vs=3,
                           tone=ST if i % 2 == 0 else ST_DEEP, relief=lame, rims="b", thick=0.035, layers=gilded("b", 0.036) if last else None,
                           bulge=lambda th, z: -(0.04 + 0.18 * smooth(-0.62, -1.1, z)) * window(th, 180, 45, 20),
                           low=lambda th: -0.075 * np.clip(1 - near(th, 0) / 34, 0, 1) - 0.03 * np.clip(1 - near(th, 180) / 34, 0, 1)))
@@ -196,9 +199,19 @@ def steel_torso():
         def tasset(c):
             a = np.abs(c.u - 0.5) * 2
             return border(c, 0.05, 0.026, 0.015)[0] + flutes(a, 0.36, 0.014) * smooth(0.09, 0.14, c.e) + rivets(c.x, c.y, [(0, c.height - 0.09)], 0.025, 0.02)
-        parts.append(panel(f"Tasset{s}", (s * 0.50, -0.70, 0), [(-1.62, 0.14, -0.075), (-1.44, 0.29, -0.07), (-1.22, 0.33, -0.045), (-1.04, 0.31, 0.0)], ST, us=5, bow=0.05, keel=0.07, relief=tasset,
+        parts.append(panel(f"Tasset{s}", (s * 0.50, -0.79, 0), [(-1.62, 0.14, -0.075), (-1.44, 0.29, -0.07), (-1.22, 0.33, -0.045), (-1.04, 0.31, 0.0)], ST, us=5, bow=0.05, keel=0.07, relief=tasset,
                            low=lambda t: 0.09 * np.abs(t), high=lambda t: -0.03 * np.abs(t), layers=gilded("bts", 0.05), back=True, thick=0.035))
-        parts.append(ribbon(f"Hanger{s}", [(s * 0.50, -0.78, -1.12), (s * 0.50, -0.795, -0.9), (s * 0.50, -0.74, -0.78)], 0.09, HIDE, across=(1, 0, 0), vs=2, thick=0.02, flip=False))
+        parts.append(ribbon(f"Hanger{s}", [(s * 0.50, -0.87, -1.12), (s * 0.50, -0.835, -0.92), (s * 0.50, -0.755, -0.74)], 0.09, HIDE, across=(1, 0, 0), vs=2, thick=0.02, flip=False))
+    # the brass wreath is the cape's collar: two flat sprays of laurel from clasp to clasp
+    for s in (-1, 1):
+        stem = lambda k, s=s: np.array([s * (0.70 - 0.64 * k), 0.615 + 0.012 * math.sin(math.pi * k), 0.70 - 0.10 * math.sin(math.pi / 2 * k)])
+        for i in range(7):
+            k = (i + 0.2) / 7
+            root, ahead = stem(k), stem(k + 0.14)
+            lean = np.array([0, 0, 0.085 if i % 2 else -0.085])
+            parts.append(shard(f"Leaf{s}{i}", root, ahead + (ahead - root) * 0.55 + lean, 0.125, BRASS, out=(0, 1, 0.15), thick=0.022, vs=(0, 0.5, 1), rims="", relief=lambda c: groove(c.x, 0.012, 0.006)))
+        parts.append(disc(f"Clasp{s}", (s * 0.75, 0.60, 0.68), (s * 0.12, 1, 0.12), 0.135, [(1, -0.05), (1, 0.03), (0.72, 0.05), (0.42, 0.045), (0.36, 0.075), (0, 0.085)], BRASS, 10,
+                          relief=lambda c: flutes(c.u, 1 / 8, 0.014) * smooth(0.09, 0.11, c.y) * smooth(0.18, 0.16, c.y)))
     parts.append(disc("GemRim", (0, -0.735, 0.50), (0, -1, 0.35), 0.085, [(1, -0.04), (1, 0.03), (0.72, 0.04), (0, 0.02)], GILT, 8, relief=lambda c: 0.35 * roped(c.y - 0.09, c.u * 0.5, 0.03, 0.02, 0.05)))
     parts.append(disc("Gem", (0, -0.75, 0.505), (0, -1, 0.35), 0.058, [(1, 0.02), (0.7, 0.055), (0, 0.06)], GEM, 8))
     return parts
@@ -218,12 +231,12 @@ def steel_pauldron():
     parts = [limb("Cap", rows, FULL, 3.6, us=angles, vs=6, tone=ST, relief=cap, low=inner, rims="b", thick=0.05, layers=gilded("b", 0.05),
                   bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 9, 0, 1))]
     for i in range(3):
-        z, r = 0.20 - 0.165 * i, 0.675 - 0.022 * i
+        z, r = 0.20 - 0.165 * i, 0.655 - 0.022 * i
 
         def lame(c, i=i):
             out = near(heading(c), 90)
             return border(c, 0.036, 0.02, 0.012, "b")[0] + rivets(c.es, c.y, [(0.10, 0.13)], 0.022, 0.016) + ridge(out / 57 * r, 0.03, 0.014)
-        parts.append(limb(f"Lame{i}", [(z - 0.235, r + 0.035, r + 0.03), (z - 0.05, r + 0.005, r), (z + 0.02, r - 0.03, r - 0.035)], (-38, 218), 4.4, us=[-38, -20, 8, 36, 62, 78, 90, 102, 118, 144, 172, 200, 218], vs=3, tone=ST_DEEP if i % 2 == 0 else ST,
+        parts.append(limb(f"Lame{i}", [(z - 0.235, r + 0.035, r + 0.03), (z - 0.05, r + 0.005, r), (z + 0.02, r - 0.03, r - 0.035)], (-38, 218), 4.0, us=[-38, -20, 8, 36, 62, 78, 90, 102, 118, 144, 172, 200, 218], vs=3, tone=ST_DEEP if i % 2 == 0 else ST,
                           relief=lame, rims="blr", thick=0.035, layers=gilded("b", 0.036) if i == 2 else None,
                           low=lambda th: -0.06 * np.clip(1 - near(th, 90) / 34, 0, 1)))
     # the haute-piece: a guard raised toward the neck
@@ -265,7 +278,7 @@ def steel_glove():
         fingers = groove(np.abs((side + 0.25) % 0.26 - 0.13), 0.02, 0.022) * smooth(-0.02, -0.05, z)
         knuckle = rivets((side + 0.38) % 0.26 - 0.13, z, [(0, -0.015)], 0.055, 0.035) * (np.abs(side) < 0.5)
         return step * smooth(0.03, 0.0, z) + fingers + knuckle
-    parts.append(limb("Hand", [(-0.20, 0.30, 0.30), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.08, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=ST_DEEP, relief=hand, rims="",
+    parts.append(limb("Hand", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.08, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=ST_DEEP, relief=hand, rims="",
                       layers=lambda c, h: [(smooth(0.058, 0.05, np.hypot((np.where(near(heading(c), 90) < 50, c.P[..., 1], 9.0) + 0.38) % 0.26 - 0.13, c.P[..., 2] + 0.015)) * (near(heading(c), 90) < 42), GILT)]))
     return parts
 
@@ -286,7 +299,10 @@ def steel_greave():
         flare = line(a, c.y, arched([(0.0, 0.10), (0.10, 0.30), (0.17, 0.60), (0.36, 0.84)]))
         wing = line(a, c.y, arched([(0.34, 0.10), (0.41, 0.42), (0.62, 0.80)]))
         side = near(heading(c), 90)
-        return ridge(a, 0.035, 0.018) + ridge(flare, 0.02, 0.012) + groove(flare - 0.032, 0.014, 0.009) + ridge(wing, 0.018, 0.010) + groove(wing - 0.03, 0.013, 0.008) \
+        rear = near(heading(c), 180) / 57 * 0.6
+        calf = smooth(0.12, 0.24, c.eb) * smooth(0.22, 0.32, c.et)
+        behind = groove(rear, 0.014, 0.012) + flutes(rear - 0.21, 0.17, 0.020) * smooth(0.17, 0.165, np.abs(rear - 0.21)) * calf
+        return behind + ridge(a, 0.035, 0.018) + ridge(flare, 0.02, 0.012) + groove(flare - 0.032, 0.014, 0.009) + ridge(wing, 0.018, 0.010) + groove(wing - 0.03, 0.013, 0.008) \
             + border(c, 0.045, 0.024, 0.014, "bt")[0] + groove(c.et - 0.125, 0.012, 0.008) + 0.7 * roped(c.et - 0.09, c.x, 0.022, 0.012, 0.06) + groove(side / 57 * 0.6, 0.012, 0.010)
     parts = [limb("Greave", [(-0.60, 0.60, 0.61), (-0.45, 0.565, 0.565), (-0.10, 0.585, 0.605), (0.18, 0.60, 0.625), (0.42, 0.575, 0.59)], FULL, 6, us=BOX, vs=5, tone=ST, relief=shin, rims="", layers=gilded("b", 0.045),
                   bulge=lambda th, z: 0.085 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(-0.62, -0.2, z) * (1 - 0.5 * smooth(0.2, 0.42, z)))]
@@ -305,8 +321,9 @@ def steel_cuisse():
     return [plate] + straps
 
 
-def shoe(name, tone, rows, relief=None, layers=None, us=9, square=3.2, vs=None, sole=-0.15):
-    """A foot cover: rows = [(y, half width, height)] heel to toe, an arch from sole to sole."""
+def shoe(name, tone, rows, relief=None, layers=None, us=9, square=3.2, vs=None, sole=-0.15, closed=False):
+    """A foot cover: rows = [(y, half width, height)] heel to toe, an arch from sole to sole;
+    closed adds the sole itself."""
     t = np.linspace(0, 1, len(rows))
     fy, fw, fh = (K.PchipInterpolator(t, [r[k] for r in rows]) for k in range(3))
 
@@ -315,7 +332,8 @@ def shoe(name, tone, rows, relief=None, layers=None, us=9, square=3.2, vs=None, 
         c, s = np.cos(a), np.sin(a)
         e = 2 / square
         return np.stack([np.sign(c) * np.abs(c) ** e * fw(v), fy(v), sole + np.abs(s) ** e * fh(v)], -1)
-    return surface(name, base, us, vs or len(rows), tone, relief=relief, layers=layers, rims="", flip=False)
+    under = lambda u, v: np.stack([(1 - 2 * u) * fw(v), fy(v), np.full_like(u, sole)], -1)
+    return [surface(name, base, us, vs or len(rows), tone, relief=relief, layers=layers, rims="", flip=False)] + ([surface(name + "Sole", under, 2, vs or len(rows), HIDE, rims="", flip=True)] if closed else [])
 
 
 STEEL_SHOE = [(0.57, 0.40, 0.02), (0.565, 0.50, 0.30), (0.50, 0.555, 0.40), (0.05, 0.57, 0.43), (-0.42, 0.575, 0.385), (-0.72, 0.50, 0.29), (-0.93, 0.36, 0.17), (-0.99, 0.24, 0.002)]
@@ -326,7 +344,7 @@ def steel_boot():
         y = c.P[..., 1]
         step = np.where(y < 0.12, 0.018 * (((-y + 0.12) % 0.16) / 0.16), 0) * smooth(-0.86, -0.78, y)
         return step + ridge(c.P[..., 0], 0.035, 0.018) * smooth(0.1, 0.0, y) * smooth(-0.90, -0.80, y) + groove(c.P[..., 2] + 0.075, 0.016, 0.012) * smooth(-0.92, -0.84, y) + rivets(np.abs(c.P[..., 0]) - 0.36, (y + 0.42) % 0.32 - 0.16, [(0, 0)], 0.022, 0.012) * (y < 0.1)
-    return [shoe("Sabaton", ST, STEEL_SHOE, lames, lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=[0, 0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1])]
+    return [shoe("Sabaton", ST, STEEL_SHOE, lames, lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH, closed=True)]
 
 
 # =====================================================================================
@@ -337,6 +355,7 @@ CU = Tone("#AC6239", "#FFCFA0", "#43190D", rough=0.36, streak=0.0, mottle=0.14, 
 CU_DEEP = Tone("#8A4A2C", "#E8AA7C", "#32120A", rough=0.42, streak=0.0, mottle=0.16, patina="#5C9A84", patina_amount=1.0)
 WIRE = Tone("#D0A650", "#FFF0BC", "#543812", rough=0.30, mottle=0.08)
 TAN = Tone("#7A4A2C", "#B98658", "#2E1A0E", rough=0.70, metal=0.0, streak=0.04, mottle=0.18, shine=0.06, edge=0.6)
+WOOL = Tone("#6E4A3A", "#A88470", "#2A1812", rough=0.95, metal=0.0, streak=0.10, mottle=0.16, shine=0, edge=0.4)
 QUILT = Tone("#8E6B46", "#C8A67C", "#3A2616", rough=0.92, metal=0.0, streak=0.06, mottle=0.12, shine=0, edge=0.5)
 
 
@@ -416,14 +435,14 @@ def copper_helm():
         return beaten(c, 11) * smooth(0.0, 0.03, curl) + ridge(curl, 0.020, 0.013) + ridge(tail, 0.022, 0.013) + ridge(side, 0.05, 0.022) * smooth(0.12, 0.2, c.y) + 0 * th
     parts = [K.moved(limb("Skull", rows, FULL, 2.5, us=17, vs=7, tone=CU, relief=skull, rims="", layers=lambda c, h: [(smooth(0.055, 0.045, np.abs(c.x)) * smooth(0.10, 0.12, c.y), WIRE)]), lean)]
 
-    eye = arched([(0.085, -0.045), (0.18, 0.035), (0.33, 0.085), (0.49, 0.085)], 9) + arched([(0.49, 0.085), (0.36, -0.005), (0.20, -0.060), (0.085, -0.045)], 9)[1:-1]
+    eye = arched([(0.085, -0.022), (0.18, 0.035), (0.33, 0.085), (0.49, 0.085)], 9) + arched([(0.49, 0.085), (0.36, -0.005), (0.20, -0.048), (0.085, -0.022)], 9)[1:-1]
     mouth = [(0.0, -0.20), (0.045, -0.23), (0.075, -0.62), (0.0, -0.66)]
 
     def mask(c):
         a, z = np.abs(c.x), c.P[..., 2] + 0.02
         hole = np.minimum(sdf(a, z, eye), sdf(a, z, mouth))
         c.hole = hole
-        brow = line(a, z, arched([(0.03, 0.03), (0.16, 0.095), (0.36, 0.150), (0.62, 0.155)]))
+        brow = line(a, z, arched([(0.03, 0.075), (0.16, 0.112), (0.36, 0.150), (0.62, 0.150)]))
         curl = whorl(a, z, 0.47, -0.32, 0.155, 2.4, -1)
         lip = ridge(hole - 0.022, 0.020, 0.013)
         return beaten(c, 21, 0.8) * smooth(0.03, 0.07, hole) * smooth(0.0, 0.04, curl) + lip - 0.03 * smooth(0.004, -0.008, hole) + ridge(brow, 0.040, 0.030) + ridge(curl, 0.016, 0.012) + ridge(a, 0.045, 0.02) * smooth(-0.19, -0.15, z) + border(c, sides="b")[0]
@@ -458,17 +477,27 @@ def copper_torso():
     parts.append(limb("Pectoral", [(-0.34, 0.99, 0.60), (-0.05, 1.0, 0.665), (0.30, 1.0, 0.685), (0.60, 0.97, 0.625), (0.74, 0.94, 0.56)], (-62, 62), 4.4, us=[-62, -50, -36, -18, 0, 18, 36, 50, 62], vs=5, tone=CU_DEEP, relief=pectoral, thick=0.05, layers=wired("btlrs", 0.042),
                       sides=K.PchipInterpolator([0, 0.45, 0.7, 0.88, 1], [0, 0, 4, 12, 20]), low=lambda th: 0.30 * smooth(20, 62, near(th, 0)) - 0.02, high=lambda th: -0.08 * (1 - smooth(0, 34, near(th, 0)))))
     parts.append(bowl("GreatDisc", (0, -0.70, 0.10), (0, -1, 0.02), 0.56, 0.17, (0.46, 0.76), 13, segs=22, seed=45, boss=0.22))
-    parts.append(bowl("Sun", (0, 0.56, 0.18), (0, 1, 0.05), 0.60, 0.15, (0.42, 0.74), 14, segs=20, seed=47))
+    parts.append(bowl("Sun", (0, 0.555, 0.12), (0, 1, 0.0), 0.50, 0.085, (0.42, 0.74), 14, segs=20, seed=47))
     for s in (-1, 1):  # hinged shoulder plates from back disc to front discs
-        path = [(s * 0.50, -0.60, 0.60), (s * 0.52, -0.50, 0.82), (s * 0.52, 0.0, 0.875), (s * 0.48, 0.48, 0.84), (s * 0.40, 0.60, 0.62)]
+        path = [(s * 0.50, -0.60, 0.60), (s * 0.52, -0.50, 0.82), (s * 0.52, 0.0, 0.875), (s * 0.50, 0.50, 0.845), (s * 0.44, 0.590, 0.66), (s * 0.40, 0.600, 0.44)]
         parts.append(ribbon(f"Yoke{s}", path, 0.34, CU_DEEP, across=(1, 0, 0), us=8, bow=0.03, vs=3, thick=0.04, rims="btlr", seed=50 + s, relief=lambda c: beaten(c, 51) + border(c)[0], layers=wired("bt"), flip=True))
 
     def belt(c):
         k = (c.x / 0.26 + 0.5) % 1 - 0.5
         return beaten(c, 60, 0.6) + border(c, sides="bt")[0] + ridge(whorl(k * 0.26, c.y - c.height / 2, 0, 0, 0.082, 2.0), 0.011, 0.010)
     parts.append(limb("Belt", [(-0.80, 1.0, 0.62), (-0.68, 1.0, 0.665), (-0.54, 1.0, 0.62)], FULL, 5, us=[-180, -140, -110, -90, -65, -40, -18, 0, 18, 40, 65, 90, 110, 140, 180], vs=3, tone=CU, relief=belt, rims="bt", layers=wired("bt")))
-    parts.append(strips("StripsLow", -0.72, -1.40, 0.985, 1.0, TAN, 26, 5.5, 0.565, 0.68))
-    parts.append(strips("Strips", -0.72, -1.12, 0.99, 1.0, HIDE, 26, 5.5, 0.60, 0.73))
+    parts.append(strips("StripsLow", -0.74, -1.40, 0.95, 1.0, TAN, 26, 5.5, 0.55, 0.68))
+    parts.append(strips("Strips", -0.74, -1.12, 0.96, 1.0, HIDE, 26, 5.5, 0.575, 0.73))
+    # the wayfarer's bedroll, strapped over the belt at the small of the back
+    spin = lambda c: groove(whorl(c.radius * (1 - c.v) * np.sin(2 * math.pi * c.u), c.radius * (1 - c.v) * np.cos(2 * math.pi * c.u), 0, 0, c.radius, 3.2), 0.020, 0.014)
+    parts.append(roll("Bedroll", [(-0.72, 0.84, -0.66), (-0.45, 0.85, -0.66), (0.45, 0.85, -0.66), (0.72, 0.84, -0.66)], lambda u: 0.19 + 0.012 * np.sin(u * 9), WOOL, sides=10, relief=lambda c: 0.006 * noise(c.x, c.y, 7, 5) + groove(np.abs(c.u - 0.62) * 1.2, 0.02, 0.016)))
+    for s in (-1, 1):
+        def end(c):
+            c.radius = 0.19
+            return spin(c)
+        parts.append(disc(f"RollEnd{s}", (s * 0.72, 0.84, -0.66), (s, 0, 0), 0.19, [(1, 0), (0.6, 0.012), (0, 0.016)], WOOL, 10, relief=end))
+        ring = [(s * 0.42, 0.85 + 0.226 * math.cos(t), -0.66 + 0.226 * math.sin(t)) for t in np.linspace(math.pi * 1.02, -math.pi * 0.98, 11)]
+        parts.append(ribbon(f"RollStrap{s}", ring, 0.085, HIDE, across=(1, 0, 0), us=11, vs=2, rims="", relief=lambda c: groove(c.eb - 0.012, 0.007, 0.005) + groove(c.et - 0.012, 0.007, 0.005)))
     parts.append(disc("GemRim", (0, -0.885, 0.103), (0, -1, 0.02), 0.115, [(1, -0.02), (1, 0.03), (0.72, 0.045), (0, 0.02)], WIRE, 10))
     parts.append(disc("Gem", (0, -0.895, 0.103), (0, -1, 0.02), 0.082, [(1, 0.03), (0.7, 0.06), (0, 0.065)], GEM, 8))
     return parts
@@ -479,7 +508,7 @@ def copper_pauldron():
     rows = [(0.14, 0.655, 0.655), (0.34, 0.70, 0.70), (0.54, 0.665, 0.665), (0.70, 0.52, 0.52), (0.80, 0.28, 0.28), (0.83, 0.02, 0.02)]
     parts = [limb("Cap", rows, FULL, 3.0, us=[-180, -145, -112, -90, -68, -35, 0, 35, 68, 90, 112, 145, 180], vs=6, tone=CU_DEEP, relief=lambda c: beaten(c, 71) + border(c, 0.045, 0.028, 0.018, "b")[0], rims="b", thick=0.05, layers=wired("b", 0.045),
                   low=lambda th: 0.49 * window(th, -90, 38, 24))]
-    parts.append(bowl("Roundel", (0.60, -0.02, 0.36), (1, -0.10, 0.62), 0.52, 0.19, (0.56,), 10, segs=20, seed=73, boss=0.22))
+    parts.append(bowl("Roundel", (0.635, -0.02, 0.385), (1, -0.10, 0.62), 0.52, 0.19, (0.56,), 10, segs=20, seed=73, boss=0.22))
     parts.append(strips("Strips", 0.20, -0.36, 0.60, 0.655, TAN, 13, 4.6, span=(-42, 222)))
     parts.append(strips("StripsTop", 0.24, -0.12, 0.63, 0.69, HIDE, 13, 4.6, span=(-42, 222)))
     return parts
@@ -495,6 +524,7 @@ def copper_bracer():
     parts = [limb("Coil", [(-0.48, 0.565, 0.565), (-0.1, 0.59, 0.59), (0.30, 0.615, 0.615), (0.40, 0.60, 0.60)], FULL, 6, us=BOX, vs=4, tone=CU, relief=coil, rims="t")]
     parts.append(bowl("Scroll", (0.62, 0.02, 0.24), (1, 0.05, 0.0), 0.25, 0.10, (0.62,), 0, segs=14, seed=83, boss=0.3))
     parts.append(limb("WrapLow", [(-0.50, 0.60, 0.60), (-0.44, 0.61, 0.61), (-0.38, 0.60, 0.60)], FULL, 6, us=BOX, vs=2, tone=WIRE, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.05, 0.02, 0.09)))
+    parts.append(limb("WrapTop", [(0.33, 0.635, 0.635), (0.385, 0.65, 0.65), (0.44, 0.60, 0.60)], FULL, 6, us=BOX, vs=3, tone=WIRE, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.05, 0.02, 0.09)))
     return parts
 
 
@@ -505,7 +535,7 @@ def fingers(c, height=0.022):
 
 
 def copper_glove():
-    parts = [limb("Glove", [(-0.20, 0.30, 0.30), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=TAN, rims="", relief=lambda c: fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
+    parts = [limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=TAN, rims="", relief=lambda c: fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
     parts.append(limb("Cuff", [(0.04, 0.60, 0.60), (0.16, 0.63, 0.63), (0.28, 0.69, 0.69)], FULL, 5, us=BOX, vs=3, tone=CU, relief=lambda c: beaten(c, 91) + border(c, 0.04, 0.024, 0.015, "tb")[0], rims="t", back=True, thick=0.035, layers=wired("tb", 0.04)))
     parts.append(bowl("Hand", (0.565, 0.0, 0.0), (1, 0, 0), 0.20, 0.09, (0.6,), 0, segs=12, seed=93, boss=0.3))
     return parts
@@ -519,9 +549,11 @@ def copper_greave():
         tail = line(a, c.y, arched([(0.40 + 0.17, c.height * 0.72), (0.50, 0.50), (0.30, 0.26), (0.10, 0.10)]))
         calf = line(a, c.y, arched([(0.0, 0.30), (0.13, 0.42), (0.17, 0.62), (0.08, 0.86), (0.0, 0.92)]))
         return beaten(c, 101) * smooth(0, 0.03, np.minimum(curl, np.minimum(tail, calf))) + ridge(curl, 0.017, 0.013) + ridge(tail, 0.022, 0.014) + ridge(calf, 0.024, 0.014) + border(c, 0.042, 0.026, 0.016, "tbs".replace("s", "lr"))[0] + 0 * side
-    return [limb("Greave", [(-0.58, 0.605, 0.615), (-0.42, 0.575, 0.58), (-0.08, 0.60, 0.635), (0.22, 0.605, 0.635), (0.50, 0.60, 0.66), (0.62, 0.595, 0.64)], (-158, 158), 5.4, us=[-158, -135, -121, -90, -59, -45, -28, -12, 0, 12, 28, 45, 59, 90, 121, 135, 158], vs=6, tone=CU, relief=shin, thick=0.15, rims="tlr",
+    return [limb("Greave", [(-0.58, 0.605, 0.615), (-0.42, 0.575, 0.58), (-0.08, 0.60, 0.635), (0.22, 0.605, 0.635), (0.50, 0.60, 0.66), (0.62, 0.595, 0.64)], (-158, 158), 5.4, us=[-158, -135, -121, -90, -59, -45, -28, -12, 0, 12, 28, 45, 59, 90, 121, 135, 158], vs=6, tone=CU, relief=shin, thick=0.055, rims="tlr",
                  layers=wired("tbs", 0.042), high=lambda th: 0.20 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
                  bulge=lambda th, z: 0.06 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(-0.6, -0.2, z) + 0.05 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z)),
+            limb("Lining", [(-0.10, 0.54, 0.54), (0.35, 0.565, 0.58), (0.60, 0.575, 0.615)], (-150, 150), 5.6, us=[-150, -121, -90, -59, -45, -28, 0, 28, 45, 59, 90, 121, 150], vs=2, tone=TAN, rims="t", thick=0.07, high=lambda th: 0.19 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
+                 bulge=lambda th, z: 0.09 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z), relief=lambda c: groove(c.et - 0.03, 0.010, 0.008)),
             limb("Laces", [(-0.45, 0.57, 0.575), (0.30, 0.59, 0.60)], (150, 210), 6, us=3, vs=2, tone=TAN, rims="", relief=lambda c: ridge(np.minimum(line(np.abs((c.y % 0.2) - 0.1), c.x * 0 + np.abs(c.x) * 0.5, [(0, 0), (0.1, 0.12)]), 1), 0.02, 0.014))]
 
 
@@ -534,35 +566,78 @@ def copper_boot():
         y, z = c.P[..., 1], c.P[..., 2]
         return groove(z + 0.075, 0.016, 0.012) + groove(np.abs(y - 0.1) - 0.07, 0.012, 0.008) + ridge(np.abs(y - 0.1) - 0.0, 0.055, 0.012) + groove(np.abs(y + 0.18) - 0.07, 0.012, 0.008) + ridge(y + 0.18, 0.055, 0.012)
     toe = [(-0.36, 0.60, 0.395), (-0.54, 0.595, 0.36), (-0.72, 0.545, 0.30), (-0.90, 0.40, 0.19), (-0.965, 0.27, 0.002)]
-    return [shoe("Boot", TAN, BOOT, leather, lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH),
+    return [shoe("Boot", TAN, BOOT, leather, lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH, closed=True),
             shoe("Toe", CU, toe, lambda c: beaten(c, 111) * smooth(-0.86, -0.78, c.P[..., 1]) + ridge(c.eb - 0.03, 0.026, 0.016), lambda c, h: [(smooth(0.055, 0.045, c.eb), WIRE)], us=ARCH)]
 
 
 # =====================================================================================
-# OBSIDIAN: the Glasswrought of the Shuddering Coast. Glass cannot be forged, so it is struck:
-# great flakes knapped to an edge, lashed with waxed cord to dark leather and a black iron frame.
+# OBSIDIAN: the Glasswrought of the Shuddering Coast. Glass cannot be forged, so it is struck: a few
+# great black slabs knapped to an edge, seated on dark leather and bound down with waxed cord.
 # =====================================================================================
-OB = Tone("#1D1A28", "#9A88CC", "#050408", rough=0.09, metal=0.0, streak=0.0, mottle=0.22, shine=0.02, edge=0.50, hollow=0.7)
-OB_PALE = Tone("#2A2438", "#A99AD0", "#0A0812", rough=0.09, metal=0.0, streak=0.0, mottle=0.24, shine=0.02, edge=0.55, hollow=0.7)
-SOOT = Tone("#4A474C", "#A9A6AC", "#151417", rough=0.50, streak=0.03, mottle=0.14)
-PITCH = Tone("#2B2529", "#5C5054", "#0E0B0D", rough=0.72, metal=0.0, streak=0.04, mottle=0.16, shine=0.06, edge=0.6)
+OB = Tone("#0E0D13", "#7A66B4", "#040306", rough=0.20, metal=0.0, streak=0.0, mottle=0.16, shine=0.05, edge=0.62, hollow=0.35)
+LIP = Tone("#4A4460", "#6E6690", "#1A1824", rough=0.22, metal=0.0, streak=0, mottle=0.1, edge=0.3)
+SOOT = Tone("#3A383D", "#8F8C94", "#121114", rough=0.50, streak=0.0, mottle=0.14)
+PITCH = Tone("#2A2427", "#5C5054", "#0E0B0D", rough=0.74, metal=0.0, streak=0.04, mottle=0.16, shine=0.06, edge=0.5)
 CORD = Tone("#75664C", "#B5A37C", "#2A2016", rough=0.88, metal=0.0, streak=0.03, mottle=0.12, shine=0, edge=0.6)
+GOURD = Tone("#7E5A34", "#C79A62", "#2E1C0E", rough=0.55, metal=0.0, streak=0.0, mottle=0.22, shine=0.08, edge=0.5)
+SLAB_V = (0, 0.24, 0.60, 0.86, 1)  # where a slab's outline turns
+SLAB_U = (0, 0.17, 0.5, 0.83, 1)  # worked edge, face, worked edge
 
 
-def struck(seed, size=0.34):
-    """The surface of one great flake: large chips, a crisp worked edge."""
+def chipped(seed, chips=5, size=0.46):
+    """Conchoidal scars: a few wide shallow scoops struck from the edge, faint rings round each blow."""
     def relief(c):
-        chips = K.knapped(c.x, c.y, size, 0.17, seed, 0.6)
-        bite = blows(c.x, c.y, 0.085, 0.010, seed + 3) * smooth(0.075, 0.02, c.es)
-        return chips * smooth(0.0, 0.05, c.es) * 0.9 + bite
+        rng = np.random.default_rng(seed)
+        h = np.zeros_like(c.x)
+        for k in range(chips):
+            side = 1 if k % 2 else -1
+            cx, cy = side * c.width * rng.uniform(0.40, 0.56), c.height * (k + rng.uniform(0.2, 0.8)) / chips
+            reach = size * rng.uniform(0.75, 1.15)
+            r = np.hypot(c.x - cx, (c.y - cy) * rng.uniform(0.8, 1.2)) / reach
+            scoop = -0.044 * (1 - r * r) + 0.0016 * np.sin(r * 30) * smooth(0.35, 0.6, r) * smooth(1.0, 0.85, r)
+            h = np.minimum(h, np.where(r < 1, scoop, 0))
+        return h
     return relief
 
 
-def flake(name, root, tip, width, seed=1, out=(0, -1, 0), thick=0.055, tone=None, **kw):
-    return shard(name, root, tip, width, tone or (OB_PALE if seed % 3 == 0 else OB), out=out, thick=thick, relief=struck(seed), seed=seed, rims="lr", **kw)
+def scarred(c, h):
+    """The crisp lip where two scars meet catches the light."""
+    lip = h - ndimage.gaussian_filter(h, 3)
+    return [(0.75 * smooth(0.0006, 0.0022, lip) * smooth(0.02, 0.05, c.e), LIP)]
 
 
-def lashed(name, rows, span=FULL, n=6, us=None, tone=None, pitch=0.16, **kw):
+def slab(name, rows, at, width, seed=1, n=5.0, thick=0.075, tone=None, lift=0.02, turn=0.0, point=1.0):
+    """One great flake seated on a limb. rows = [(z, half width x, half depth y)] root to tip, the surface it
+    lies on; at = heading of its middle, turn = degrees the tip swings away; width in studs at the widest."""
+    rng = np.random.default_rng(seed)
+    t = np.linspace(0, 1, len(rows))
+    fz, fa, fb = (K.PchipInterpolator(t, [r[k] for r in rows]) for k in range(3))
+    a, b = max(r[1] for r in rows), max(r[2] for r in rows)
+    arc, th = K._angles(a, b, n, at - 180, at + 180)
+    around = float(np.interp(at, th, arc))
+    q = np.radians(np.linspace(0, 360, 721))
+    k = (np.abs(np.sin(q) / a) ** n + np.abs(np.cos(q) / b) ** n) ** (-1 / n)
+    girth = float(np.hypot(np.diff(k * np.sin(q)), np.diff(k * np.cos(q))).sum())
+    half = [np.array([rng.uniform(0.70, 0.86), rng.uniform(0.93, 1.0), rng.uniform(0.82, 0.96), rng.uniform(0.44, 0.58) * point, rng.uniform(0.05, 0.16) * point]) for _ in range(2)]
+
+    def base(u, v):
+        s = 2 * u - 1
+        reach = np.where(s < 0, np.interp(v, SLAB_V, half[0]), np.interp(v, SLAB_V, half[1]))
+        theta = np.interp(around + s * reach * width / 2 / girth, arc, th) + turn * v
+        r = np.radians(theta)
+        ha, hb = np.maximum(fa(v), 1e-3), np.maximum(fb(v), 1e-3)
+        k = (np.abs(np.sin(r) / ha) ** n + np.abs(np.cos(r) / hb) ** n) ** (-1 / n)
+        k = k + lift + thick * np.interp(u, SLAB_U, [0.30, 0.95, 1.12, 0.95, 0.30]) * np.interp(v, SLAB_V, [0.8, 1, 1, 0.8, 0.35])
+        return np.stack([k * np.sin(r), -k * np.cos(r), fz(v)], -1)
+    flip = rows[0][0] < rows[-1][0]
+    return surface(name, base, list(SLAB_U), list(SLAB_V), tone or OB, relief=chipped(seed), layers=scarred, thick=thick, rims="lrbt", seed=seed, flip=not flip)
+
+
+def slabs(name, rows, headings, width, seed, **kw):
+    return [slab(f"{name}{i}", rows, th, width, seed + i, **kw) for i, th in enumerate(headings)]
+
+
+def lashed(name, rows, span=FULL, n=6, us=None, tone=None, pitch=0.2, **kw):
     """An iron band crossed with cord."""
     def cords(c):
         k = c.x / pitch
@@ -570,37 +645,32 @@ def lashed(name, rows, span=FULL, n=6, us=None, tone=None, pitch=0.16, **kw):
         a, b = np.abs((k + y * 0.9) % 1 - 0.5) * pitch, np.abs((k - y * 0.9) % 1 - 0.5) * pitch
         c.cord = np.minimum(a, b)
         return ridge(a, 0.015, 0.013) * 0.9 + np.maximum(ridge(b, 0.015, 0.016) - 0.003, 0) + 0.3 * border(c, 0.03, 0.016, 0.012, "bt")[0]
-    return limb(name, rows, span, n, us=us or BOX, vs=len(rows), tone=tone or SOOT, relief=cords, rims=kw.pop("rims", "bt"), thick=0.03, layers=lambda c, h: [(smooth(0.019, 0.011, c.cord), CORD)], **kw)
+    return limb(name, rows, span, n, us=us or BOX, vs=len(rows), tone=tone or SOOT, relief=cords, rims=kw.pop("rims", "bt"), thick=0.05, layers=lambda c, h: [(smooth(0.019, 0.011, c.cord), CORD)], **kw)
 
 
-def ring_of(name, z_root, z_tip, r_root, r_tip, headings, width, seed, squash=1.0, n=5.0, jitter=0.03, thick=0.055, a_scale=1.0, **kw):
-    """Flakes set round a limb at the given headings, pointing from z_root to z_tip."""
-    made = []
+def crown_slab(name, back, side, wide, seed, lift=0.03, thick=0.07):
+    """A slab laid over the skull from brow to nape: back = (root, tip) degrees over the crown, side = degrees off the middle."""
     rng = np.random.default_rng(seed)
-    for i, th in enumerate(headings):
-        t = math.radians(th)
-        s, c = math.sin(t), math.cos(t)
-        k = (abs(s) ** n + abs(c) ** n) ** (-1 / n)
-        spot = lambda r, z: (s * k * r * a_scale, -c * k * r * squash, z)
-        dz = rng.uniform(-jitter, jitter)
-        made.append(flake(f"{name}{i}", spot(r_root + 0.03 + 0.014 * (i % 2), z_root), spot(r_tip + 0.03 + 0.014 * (i % 2), z_tip + dz), width * rng.uniform(0.92, 1.08), seed + i, out=(s, -c, 0.0), thick=thick, **kw))
-    return made
+    half = [np.array([rng.uniform(0.72, 0.86), 1.0, rng.uniform(0.86, 0.96), rng.uniform(0.46, 0.6), rng.uniform(0.08, 0.18)]) for _ in range(2)]
+
+    def base(u, v):
+        s = 2 * u - 1
+        reach = np.where(s < 0, np.interp(v, SLAB_V, half[0]), np.interp(v, SLAB_V, half[1]))
+        b, f = np.radians(back[0] + (back[1] - back[0]) * v), np.radians(side + s * reach * wide / 2)
+        d = np.stack([np.sin(f), -np.cos(f) * np.cos(b), np.cos(f) * np.sin(b)], -1)
+        k = (np.abs(d) ** 2.6).sum(-1) ** (-1 / 2.6)  # the skull is a rounded box, not a ball
+        out = lift + 0.05 * v + thick * np.interp(u, SLAB_U, [0.30, 0.95, 1.12, 0.95, 0.30]) * np.interp(v, SLAB_V, [0.8, 1, 1, 0.8, 0.35])
+        return np.array([0, 0, 0.16]) + d * (k[..., None] * np.array([0.665, 0.69, 0.67]) + out[..., None])
+    return surface(name, base, list(SLAB_U), list(SLAB_V), OB, relief=chipped(seed), layers=scarred, thick=thick, rims="lrbt", seed=seed, flip=False)
 
 
 def obsidian_helm():
-    """A mask struck from one great flake, a violet slit for sight, held in a black iron frame; long
-    flakes sweep back over the crown like laid feathers."""
+    """A mask struck from one great flake, a violet slit for sight, held in a black iron frame; eight
+    slabs of glass overlap back across the crown."""
     rows = [(0.02, 0.665, 0.69), (0.30, 0.68, 0.70), (0.50, 0.655, 0.675), (0.67, 0.55, 0.57), (0.78, 0.32, 0.34), (0.83, 0.02, 0.03)]
     parts = [limb("Cap", rows, FULL, 2.7, us=13, vs=6, tone=PITCH, rims="", relief=lambda c: groove(np.abs(c.x % 0.36 - 0.18), 0.012, 0.009))]
-    # crown flakes laid brow to nape, each row's tips lying over the next row's roots
-    def dome(back, side, lift):
-        b, f = math.radians(back), math.radians(side)
-        d = np.array([math.sin(f), -math.cos(f) * math.cos(b), math.cos(f) * math.sin(b)])
-        return np.array([0, 0.0, 0.20]) + d * (np.array([0.70, 0.72, 0.66]) + lift), d
-    for row, (b0, b1, sides, w) in enumerate(((10, 64, (-56, -28, 0, 28, 56), 0.40), (46, 104, (-66, -40, -14, 14, 40, 66), 0.38), (88, 142, (-56, -28, 0, 28, 56), 0.42), (124, 176, (-52, -18, 18, 52), 0.44))):
-        for i, f in enumerate(sides):
-            (root, d0), (tip, d1) = dome(b0, f, 0.055), dome(b1, f, 0.13)
-            parts.append(flake(f"Crown{row}{i}", root, tip, w * (1 - 0.15 * abs(f) / 66), 200 + row * 9 + i, out=d0 + d1, thick=0.05, blunt=0.08))
+    for r, (span, sides, wide, lift) in enumerate((((168, 104), (-46, 0, 46), 50, 0.02), ((124, 58), (-31, 31), 60, 0.045), ((84, 27), (-46, 0, 46), 50, 0.07))):
+        parts += [crown_slab(f"Crown{r}{i}", span[::-1], f, wide, 200 + r * 9 + i, lift) for i, f in enumerate(sides)]
 
     face = [(-0.62, 0.68, 0.68), (-0.36, 0.71, 0.74), (-0.08, 0.72, 0.755), (0.10, 0.715, 0.74), (0.26, 0.70, 0.715)]
     slit = [(0.05, -0.025), (0.50, 0.085), (0.535, 0.125), (0.05, 0.040)]
@@ -608,91 +678,99 @@ def obsidian_helm():
     def mask(c):
         a, z = np.abs(c.x), c.P[..., 2]
         c.slit = sdf(a, z, slit)
-        c.seam = line(a, z, [(0.0, -0.05), (0.16, -0.62)])
-        return K.knapped(c.x, c.y, 0.40, 0.13, 77, 0.8) * smooth(0.01, 0.06, c.slit) + ridge(c.slit - 0.016, 0.014, 0.010) - 0.02 * smooth(0.0, -0.01, c.slit) + groove(c.seam, 0.014, 0.012) + blows(c.x, c.y, 0.09, 0.010, 5) * smooth(0.06, 0.01, c.eb)
+        scars = np.zeros_like(a)
+        for cx, cz, reach in ((0.80, -0.22, 0.46), (0.42, -0.72, 0.40), (0.0, -0.60, 0.30), (0.62, 0.36, 0.30)):
+            r = np.hypot(a - cx, z - cz) / reach
+            scars = np.minimum(scars, np.where(r < 1, -0.034 * (1 - r * r), 0))
+        return scars * smooth(0.01, 0.07, c.slit) + ridge(c.slit - 0.016, 0.014, 0.010) - 0.02 * smooth(0.0, -0.01, c.slit)
     parts.append(limb("Mask", face, (-76, 76), 2.4, us=[-76, -52, -28, 0, 28, 52, 76], vs=5, tone=OB, relief=mask, thick=0.06, rims="btlr",
                       bulge=lambda th, z: 0.13 * np.clip(1 - near(th, 0) / 40, 0, 1) * smooth(-0.7, -0.1, z) * (1 - 0.6 * smooth(0.0, 0.25, z)),
-                      low=lambda th: 0.16 * smooth(25, 76, near(th, 0)) , layers=lambda c, h: [(smooth(0.0, -0.01, c.slit), BLACK)]))
-    for s in (-1, 1):  # the glow sits behind the slit as its own small lens, coloured by the gem
+                      low=lambda th: 0.16 * smooth(25, 76, near(th, 0)), layers=lambda c, h: [(smooth(0.0, -0.01, c.slit), BLACK)]))
+    for s in (-1, 1):  # the slit is a sliver of the gem itself: tinted by it, dark while the socket is empty
         pts = [(s * 0.075, -0.885, 0.012), (s * 0.27, -0.795, 0.062), (s * 0.475, -0.635, 0.108)]
-        parts.append(ribbon(f"Glow{s}", pts[::s], lambda u: 0.030 + 0 * u, GEM, us=3, vs=2, rims=""))
+        parts.append(ribbon(f"Slit{s}", pts[::s], lambda u: 0.030 + 0 * u, GEM_DIM, us=3, vs=2, rims=""))
     parts.append(lashed("Frame", [(0.13, 0.735, 0.77), (0.20, 0.745, 0.785), (0.27, 0.735, 0.765)], (58, 302), 2.6, us=11))
-    parts.append(limb("Nape", [(-0.60, 0.75, 0.80), (-0.3, 0.70, 0.72), (0.10, 0.69, 0.705)], (70, 290), 2.6, us=9, vs=3, tone=PITCH, relief=lambda c: border(c, sides="b")[0] + groove(np.abs(c.x % 0.3 - 0.15), 0.01, 0.007)))
-    parts += [f for f in ring_of("Neck", 0.10, -0.56, 0.72, 0.87, (98, 126, 154, 180, 206, 234, 262), 0.36, 230, n=2.6)]
+    parts.append(limb("Nape", [(-0.60, 0.72, 0.745), (-0.3, 0.695, 0.715), (0.10, 0.69, 0.705)], (70, 290), 2.6, us=9, vs=3, tone=PITCH, relief=lambda c: border(c, sides="b")[0] + groove(np.abs(c.x % 0.3 - 0.15), 0.01, 0.007)))
+    parts += slabs("Neck", [(0.16, 0.69, 0.71), (-0.2, 0.71, 0.73), (-0.57, 0.735, 0.76)], (106, 143, 180, 217, 254), 0.56, 230, n=2.6, thick=0.06)
     return parts
 
 
+HIPS = [-180, -140, -110, -90, -65, -40, -18, 0, 18, 40, 65, 90, 110, 140, 180]
+
+
 def obsidian_torso():
-    """Great flakes hung from an iron collar like a ribcage of glass, the longest down the middle;
-    two hems of flakes make the skirt. The cord that holds them is part of the look."""
+    """Five great slabs bound to the chest like a ribcage of glass, the longest down the middle, one
+    ring of slabs for a skirt. The upper back stays flat, so long hair can lie on it."""
     core = [(-0.62, 1.0, 0.535), (-0.2, 1.01, 0.55), (0.3, 1.01, 0.56), (0.62, 1.005, 0.545), (0.80, 0.985, 0.52), (0.845, 0.82, 0.42), (0.85, 0.45, 0.25)]
     parts = [limb("Jerkin", core, FULL, 7, us=[-180, -149, -118, -90, -62, -31, 0, 31, 62, 90, 118, 149, 180], vs=6, tone=PITCH, rims="", relief=lambda c: groove(np.abs(c.x % 0.30 - 0.15), 0.012, 0.009) + 0.004 * noise(c.x, c.y, 9, 3))]
-    # chest: a fan of flakes, outermost first so the middle one lies on top
-    fan = [(0.82, 0.60, 0.86, -0.12, 0.44, 0.03), (0.58, 0.62, 0.66, -0.40, 0.52, 0.075), (0.30, 0.62, 0.36, -0.56, 0.52, 0.12)]
-    for k, (x0, z0, x1, z1, w, lift) in enumerate(fan):
-        for s in (-1, 1):
-            parts.append(flake(f"Rib{k}{s}", (s * x0, -0.575 - lift, z0), (s * x1, -0.625 - lift, z1), w, 300 + 2 * k + s, out=(s * 0.25, -1, 0), thick=0.075))
-    parts.append(flake("Heart", (0, -0.755, 0.60), (0, -0.765, -0.66), 0.54, 310, thick=0.11, tone=OB_PALE))
-    # back: the same fan, shorter
-    for k, (x0, z0, x1, z1, w, lift) in enumerate([(0.74, 0.55, 0.78, -0.20, 0.54, 0.03), (0.38, 0.58, 0.44, -0.46, 0.56, 0.07)]):
-        for s in (-1, 1):
-            parts.append(flake(f"Blade{k}{s}", (s * x0, 0.565 + lift, z0), (s * x1, 0.60 + lift, z1), w, 320 + 2 * k + s, out=(s * 0.2, 1, 0), thick=0.06))
-    parts.append(flake("Spine", (0, 0.69, 0.58), (0, 0.71, -0.60), 0.50, 330, out=(0, 1, 0), thick=0.08, tone=OB_PALE))
-    parts.append(lashed("Collar", [(0.50, 0.99, 0.77), (0.60, 0.985, 0.785), (0.70, 0.96, 0.72)], FULL, 5, us=[-180, -140, -110, -90, -65, -40, -18, 0, 18, 40, 65, 90, 110, 140, 180], pitch=0.2))
-    low = [-168, -140, -114, -66, -40, -13, 13, 40, 66, 114, 140, 168]
-    parts += ring_of("HemLow", -0.78, -1.46, 0.60, 0.70, [t for t in (-152, -126, -53, -27, 0, 27, 53, 126, 152, 180)], 0.44, 340, n=5, a_scale=1.0, jitter=0.05)
-    parts += ring_of("Hem", -0.62, -1.18, 0.64, 0.74, low, 0.40, 360, n=5, jitter=0.04)
-    parts.append(lashed("Belt", [(-0.77, 1.0, 0.755), (-0.68, 1.0, 0.785), (-0.59, 1.0, 0.755)], FULL, 5, us=[-180, -140, -110, -90, -65, -40, -18, 0, 18, 40, 65, 90, 110, 140, 180]))
-    parts.append(disc("GemRim", (0, -0.83, 0.58), (0, -1, 0.1), 0.125, [(1, -0.05), (1, 0.04), (0.74, 0.055), (0, 0.02)], SOOT, 8, relief=lambda c: groove(c.y - 0.085, 0.012, 0.008)))
-    parts.append(disc("Gem", (0, -0.84, 0.58), (0, -1, 0.1), 0.09, [(1, 0.03), (0.62, 0.085), (0, 0.095)], GEM, 6))
+    seat = lambda top, low, d0=0.56, d1=0.60: [(top, 0.99, d0), ((top + low) / 2, 1.0, (d0 + d1) / 2), (low, 1.0, d1)]
+    for s in (-1, 1):
+        parts.append(slab(f"Rib{s}", seat(0.62, -0.42), s * 52, 0.78, 301 + s, n=6, thick=0.09, turn=s * 3))
+        parts.append(slab(f"Blade{s}", seat(0.52, -0.50, 0.545, 0.565), 180 + s * 43, 0.80, 320 + s, n=6, thick=0.05, lift=0.005))
+    parts.append(slab("Heart", seat(0.66, -0.66, 0.62, 0.62), 0, 0.86, 311, n=6, thick=0.12))
+    parts.append(slab("Spine", seat(0.10, -0.68, 0.61, 0.62), 180, 0.66, 330, n=6, thick=0.06))
+    flat = lambda th, z: -0.165 * window(th, 180, 45, 22)  # the collar lies flat behind the neck
+    parts.append(lashed("Collar", [(0.50, 0.99, 0.76), (0.60, 0.985, 0.775), (0.70, 0.96, 0.71)], FULL, 5, us=HIPS, bulge=flat))
+    hem = [(-0.60, 1.0, 0.63), (-0.95, 1.0, 0.685), (-1.34, 1.0, 0.76)]
+    parts += slabs("Hem", hem, (-152, 152, -43, 43), 0.74, 340, n=5, thick=0.07)
+    parts += slabs("HemSide", [(-0.60, 0.98, 0.63), (-0.95, 0.985, 0.685), (-1.34, 0.99, 0.76)], (92, -92), 0.70, 350, n=5, thick=0.035, lift=0.005)
+    parts += slabs("HemMid", [(-0.60, 1.0, 0.68), (-1.0, 1.0, 0.745), (-1.46, 1.0, 0.81)], (0, 180), 0.72, 361, n=5, thick=0.085)
+    parts.append(lashed("Belt", [(-0.77, 1.0, 0.79), (-0.68, 1.0, 0.815), (-0.59, 1.0, 0.785)], FULL, 5, us=HIPS))
+    parts.append(disc("GemRim", (0, -0.80, 0.58), (0, -1, 0.1), 0.125, [(1, -0.05), (1, 0.04), (0.74, 0.055), (0, 0.02)], SOOT, 8, relief=lambda c: groove(c.y - 0.085, 0.012, 0.008)))
+    parts.append(disc("Gem", (0, -0.81, 0.58), (0, -1, 0.1), 0.09, [(1, 0.03), (0.62, 0.085), (0, 0.095)], GEM, 6))
+    # the traveller's gourd, corded to the belt over the left hip
+    gx, gy = -0.60, -0.97
+    parts.append(limb("Gourd", [(-1.42, 0.02, 0.02), (-1.40, 0.10, 0.10), (-1.27, 0.165, 0.165), (-1.13, 0.12, 0.12), (-1.06, 0.065, 0.065), (-0.98, 0.09, 0.09), (-0.91, 0.05, 0.05), (-0.85, 0.035, 0.035), (-0.845, 0.004, 0.004)], FULL, 2, at=(gx, gy), us=9, vs=9, tone=GOURD, rims=""))
+    parts.append(limb("GourdCord", [(-1.085, 0.082, 0.082), (-1.06, 0.088, 0.088), (-1.035, 0.080, 0.080)], FULL, 2, at=(gx, gy), us=9, vs=3, tone=CORD, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.03, 0.012, 0.05)))
+    parts.append(roll("GourdLoop", [(gx + 0.07, gy, -1.05), (gx + 0.085, gy + 0.05, -0.86), (gx + 0.05, gy + 0.12, -0.70)], 0.018, CORD, sides=5))
     return parts
 
 
 def obsidian_pauldron():
-    """Three tiers of flakes laid like a raven's shoulder, the upper tier lifted off the arm."""
+    """Five slabs over the shoulder and five below them, both rows seated on the arm."""
     rows = [(0.16, 0.62, 0.62), (0.40, 0.66, 0.66), (0.60, 0.60, 0.60), (0.74, 0.40, 0.40), (0.79, 0.02, 0.02)]
     parts = [limb("Cap", rows, FULL, 3.4, us=13, vs=5, tone=PITCH, rims="b", low=lambda th: 0.47 * window(th, -90, 38, 24), relief=lambda c: groove(np.abs(c.x % 0.3 - 0.15), 0.012, 0.009))]
-    parts += ring_of("Low", 0.10, -0.56, 0.60, 0.72, (-18, 14, 46, 76, 104, 134, 166, 198), 0.38, 400, n=4.4)
-    parts += ring_of("Mid", 0.42, -0.22, 0.66, 0.86, (-24, 6, 36, 64, 90, 116, 144, 174, 204), 0.38, 420, n=3.8)
-    tips = [(-24, 0.44), (8, 0.46), (40, 0.48), (68, 0.48), (90, 0.52), (112, 0.48), (140, 0.48), (172, 0.46), (204, 0.44)]
-    for i, (th, w) in enumerate(tips):
-        t = math.radians(th)
-        s, c = math.sin(t), math.cos(t)
-        long = 0.86 + 0.16 * max(0, s)
-        parts.append(flake(f"Top{i}", (s * 0.20, -c * 0.20, 0.93), (s * (long + 0.05), -c * (0.86 + 0.04 * abs(s)), 0.34 + 0.12 * s), w, 440 + i, out=(s * 0.6, -c * 0.6, 0.9), thick=0.07, curl=0.05))
-    parts.append(disc("Knot", (0, 0, 0.93), (0, 0, 1), 0.24, [(1, -0.03), (0.95, 0.05), (0.6, 0.08), (0, 0.09)], SOOT, 10, up=(0, -1, 0), relief=lambda c: ridge(np.abs((c.u * 8) % 1 - 0.5) * 0.18, 0.02, 0.016) * smooth(0.03, 0.05, c.y), layers=lambda c, h: [(smooth(0.024, 0.016, np.abs((c.u * 8) % 1 - 0.5) * 0.18) * smooth(0.03, 0.05, c.y), CORD)]))
+    low = [(0.26, 0.60, 0.60), (-0.08, 0.60, 0.60), (-0.46, 0.615, 0.615)]
+    parts += slabs("Low", low, (0, 45, 90, 135, 180), 0.72, 400, n=4.5, thick=0.075)
+    top = [(0.84, 0.20, 0.20), (0.74, 0.50, 0.50), (0.44, 0.70, 0.70), (0.02, 0.74, 0.74)]
+    parts += slabs("Top", top, (-14, 40, 90, 140, 194), 0.92, 440, n=3.4, thick=0.095)
+    parts.append(disc("Knot", (0, 0, 0.86), (0, 0, 1), 0.27, [(1, -0.05), (0.95, 0.05), (0.6, 0.08), (0, 0.09)], SOOT, 10, up=(0, -1, 0), relief=lambda c: ridge(np.abs((c.u * 8) % 1 - 0.5) * 0.18, 0.02, 0.016) * smooth(0.03, 0.05, c.y), layers=lambda c, h: [(smooth(0.024, 0.016, np.abs((c.u * 8) % 1 - 0.5) * 0.18) * smooth(0.03, 0.05, c.y), CORD)]))
     return parts
 
 
 def obsidian_bracer():
     parts = [limb("Sleeve", [(-0.50, 0.555, 0.555), (0.0, 0.565, 0.565), (0.42, 0.575, 0.575)], FULL, 6, us=BOX, vs=3, tone=PITCH, rims="", relief=lambda c: groove(np.abs((c.y + 0.4 * c.x) % 0.22 - 0.11), 0.014, 0.010))]
-    parts += ring_of("Fin", -0.40, 0.42, 0.60, 0.70, (-10, 20, 48, 74, 106, 132, 160, 190), 0.50, 460, n=5)
-    parts.append(flake("Elbow", (0.68, 0.05, -0.36), (0.90, 0.10, 0.60), 0.40, 471, out=(1, 0, 0), thick=0.09, tone=OB_PALE))
-    parts.append(lashed("Bind", [(-0.38, 0.72, 0.72), (-0.31, 0.735, 0.735), (-0.24, 0.725, 0.725)], FULL, 5))
+    up = [(-0.44, 0.565, 0.565), (0.0, 0.575, 0.575), (0.36, 0.585, 0.585)]
+    parts += slabs("Fin", up, (0, 180), 0.84, 460, n=6, thick=0.075)
+    parts.append(slab("Elbow", [(-0.44, 0.57, 0.57), (0.0, 0.585, 0.585), (0.50, 0.605, 0.605)], 90, 1.0, 471, n=6, thick=0.10))
+    parts.append(lashed("Bind", [(-0.36, 0.70, 0.675), (-0.28, 0.72, 0.69), (-0.20, 0.71, 0.68)], FULL, 6))
     return parts
 
 
 def obsidian_glove():
-    parts = [limb("Glove", [(-0.20, 0.30, 0.30), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.12, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=PITCH, rims="", relief=fingers)]
-    parts += [flake(f"Knuckle{i}", (0.60, -0.36 + 0.24 * i, 0.16), (0.64, -0.36 + 0.24 * i, -0.17), 0.23, 480 + i, out=(1, 0, 0), thick=0.06) for i in range(4)]
+    parts = [limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.12, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=PITCH, rims="", relief=fingers)]
+    parts.append(slab("Back", [(0.17, 0.57, 0.57), (0.0, 0.58, 0.58), (-0.17, 0.575, 0.575)], 90, 0.92, 481, n=6, thick=0.055, lift=0.01, point=1.4))
     parts.append(lashed("Bind", [(0.08, 0.61, 0.61), (0.14, 0.625, 0.625), (0.20, 0.61, 0.61)], FULL, 5))
     return parts
 
 
 def obsidian_greave():
+    """One great slab on the shin, a lesser one on either side, a single row behind."""
     parts = [limb("Legging", [(-0.60, 0.555, 0.555), (0.0, 0.565, 0.57), (0.50, 0.555, 0.56)], FULL, 6, us=BOX, vs=3, tone=PITCH, rims="", relief=lambda c: groove(np.abs((c.y + 0.4 * c.x) % 0.22 - 0.11), 0.014, 0.010))]
-    parts += ring_of("Low", 0.10, -0.54, 0.58, 0.63, (-70, 62, 90, 118, 150, 180, 210), 0.48, 500, n=5)
-    parts += ring_of("High", 0.52, -0.16, 0.61, 0.66, (-50, 50, 76, 104, 134, 165, 195, 226), 0.46, 515, n=5)
-    parts += [flake("ShinL", (-0.26, -0.70, 0.44), (-0.22, -0.69, -0.56), 0.48, 511, out=(-0.3, -1, 0), thick=0.07), flake("ShinR", (0.26, -0.70, 0.44), (0.22, -0.69, -0.56), 0.48, 512, out=(0.3, -1, 0), thick=0.07),
-              flake("Shin", (0, -0.72, -0.40), (0, -0.84, 0.88), 0.62, 513, thick=0.12, tone=OB_PALE)]
-    parts.append(lashed("Bind", [(0.10, 0.75, 0.90), (0.17, 0.765, 0.915), (0.24, 0.755, 0.915)], FULL, 5))
+    seat = [(0.44, 0.565, 0.57), (0.0, 0.57, 0.575), (-0.55, 0.57, 0.575)]
+    parts += slabs("Calf", seat, (142, 192), 0.70, 500, n=6, thick=0.06)
+    parts += [slab("SideOut", seat, 84, 0.72, 511, n=6, thick=0.065), slab("SideIn", seat, -62, 0.44, 512, n=6, thick=0.05)]
+    parts.append(slab("Shin", [(-0.56, 0.58, 0.60), (0.0, 0.585, 0.625), (0.70, 0.60, 0.67)], 0, 0.94, 513, n=6, thick=0.12, lift=0.025))
+    parts.append(lashed("Bind", [(0.02, 0.655, 0.665), (0.09, 0.665, 0.675), (0.16, 0.66, 0.67)], FULL, 6, us=BOX, bulge=lambda th, z: 0.155 * window(th, 0, 34, 14)))
     return parts
 
 
 def obsidian_boot():
-    parts = [shoe("Boot", PITCH, BOOT, lambda c: groove(c.P[..., 2] + 0.075, 0.016, 0.012) + groove(np.abs((c.P[..., 1] + 0.1) % 0.24 - 0.12), 0.012, 0.008), lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH)]
-    parts += [flake("Toe", (0, -0.24, 0.36), (0, -1.06, 0.06), 0.46, 521, out=(0, -0.35, 1), thick=0.08, tone=OB_PALE),
-              flake("ToeL", (-0.32, -0.12, 0.33), (-0.44, -0.88, 0.02), 0.36, 522, out=(-0.5, -0.2, 1), thick=0.06), flake("ToeR", (0.32, -0.12, 0.33), (0.44, -0.88, 0.02), 0.36, 523, out=(0.5, -0.2, 1), thick=0.06)]
+    parts = [shoe("Boot", PITCH, BOOT, lambda c: groove(c.P[..., 2] + 0.075, 0.016, 0.012) + groove(np.abs((c.P[..., 1] + 0.1) % 0.24 - 0.12), 0.012, 0.008), lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), HIDE)], us=ARCH, closed=True)]
+    # one slab over the toes, bent to the shoe
+    toe = [(0.02, 0.60, 0.455), (-0.36, 0.605, 0.425), (-0.68, 0.565, 0.345), (-0.88, 0.42, 0.24), (-0.965, 0.27, 0.10)]
+    parts += (shoe("Toe", OB, toe, lambda c: chipped(521, 5, 0.5)(c) * smooth(0.0, 0.06, c.y), us=[0.10, 0.22, 0.38, 0.5, 0.62, 0.78, 0.90]))
+    parts[-1].rims, parts[-1].thick = "lrbt", 0.05
     return parts
 
 
@@ -703,7 +781,7 @@ BUILDERS = {
     "Steel": dict(Helm=steel_helm, Torso=steel_torso, Pauldron=steel_pauldron, Bracer=steel_bracer, Glove=steel_glove, Cuisse=steel_cuisse, Greave=steel_greave, Boot=steel_boot),
 }
 PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Bracer": "LowerArm", "Glove": "Hand", "Cuisse": "UpperLeg", "Greave": "LowerLeg", "Boot": "Foot"}
-DRAPES = {"Steel": [("Cape", "#2A3C66")]}
+DRAPES = {"Steel": [("FoldedCape", "#2A3C66")]}
 
 ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}

@@ -246,7 +246,7 @@ def _angles(a, b, n, t0, t1, count=721):
 def limb(name, rows, span=(-180, 180), n=6.0, us=12, vs=None, tone=None, low=None, high=None, bulge=None, at=(0, 0), sides=None, **kw):
     """A plate wrapped round a blocky limb. rows = [(z, half width x, half depth y)] foot to top;
     span = degrees round Z (0 front, 90 outward). low/high(theta) move the foot/top edge in studs
-    of height; bulge(theta, z) swells it outward; sides(v) = degrees trimmed from both side edges."""
+    of height, past the end rows too; bulge(theta, z) swells it outward; sides(v) = degrees trimmed from both side edges."""
     zs = np.array([r[0] for r in rows], float)
     length = np.concatenate([[0], np.cumsum(np.hypot(np.diff(zs), np.diff([(r[1] + r[2]) / 2 for r in rows])))])
     t = length / length[-1]
@@ -270,8 +270,9 @@ def limb(name, rows, span=(-180, 180), n=6.0, us=12, vs=None, tone=None, low=Non
             cut = np.interp(v, vstations, [sides(k) for k in vstations])
             middle = (span[0] + span[1]) / 2
             theta = middle + (theta - middle) * (1 - 2 * cut / (span[1] - span[0]))
-        q = np.clip(edge(low, u) * (1 - v) + (1 + edge(high, u)) * v, 0, 1) if (low or high) else v
-        z, a, b = fz(q), np.maximum(fa(q), 1e-3), np.maximum(fb(q), 1e-3)
+        w = edge(low, u) * (1 - v) + (1 + edge(high, u)) * v if (low or high) else v
+        q = np.clip(w, 0, 1)
+        z, a, b = fz(q) + (w - q) * total * np.sign(zs[-1] - zs[0]), np.maximum(fa(q), 1e-3), np.maximum(fb(q), 1e-3)
         r = np.radians(theta)
         k = (np.abs(np.sin(r) / a) ** n + np.abs(np.cos(r) / b) ** n) ** (-1 / n)
         if bulge:
@@ -458,7 +459,7 @@ def _paint(surf: Surf):
             settle = 0 * u
         lit = np.clip(np.clip(proud, 0, 1.2) * 0.85 + rim * (0.45 + 0.5 * scuff), 0, 1) * tone.edge
         c = c + (light - c) * np.clip(lit, 0, 1)[..., None]
-        r = tone.rough + 0.10 * (t - 0.5) + 0.06 * grain + 0.22 * np.clip(low, 0, 1) - tone.shine * lit
+        r = tone.rough + 0.10 * (t - 0.5) + 0.06 * grain * (tone.streak > 0) + 0.22 * np.clip(low, 0, 1) - tone.shine * lit
         r = r + (0.8 - r) * settle
         m = tone.metal * (1 - 0.75 * settle)
         k = np.clip(np.broadcast_to(mask, u.shape), 0, 1)

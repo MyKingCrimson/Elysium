@@ -33,6 +33,21 @@ def cape_points():
     return grid
 
 
+def folded_cape_points():
+    """A knight's cape: the cape's grid drawn in between two shoulder clasps, its hem cut round (the corners ride higher)."""
+    cols, rows, top, step = 5, 7, 0.70, 0.56
+    grid = []
+    for row in range(rows):
+        t = row / (rows - 1)
+        half = 0.74 * (1 + 0.40 * t)
+        line = []
+        for col in range(cols):
+            s = 2 * col / (cols - 1) - 1
+            line.append((half * s, 0.575 + 0.22 * t, top - step * row + 0.34 * s * s * t ** 3 - 0.05 * (1 - s * s) * (1 - t)))
+        grid.append(line)
+    return grid
+
+
 def skirt_points():
     """Nine columns round the hips, open at the front, five rows down to the shin."""
     cols, rows, top, step = 9, 5, 0.05, 0.56
@@ -107,13 +122,16 @@ def tabard_points(side):
 
 
 # name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
-KINDS = {"Cape": cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
+KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54)}
+# Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
+FOLDS = {"FoldedCape": (4, 0.035, 0.17)}
+FINE_ACROSS = {"FoldedCape": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
-def paint_map(path: Path, hem: bool = True, coat: bool = False) -> None:
+def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") -> None:
     """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
     w, h = MAP
     rng = np.random.default_rng(5)
@@ -157,6 +175,9 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False) -> None:
     shade *= 1 + 0.07 * noise(30, 24)
     shade *= 1 - 0.24 * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
+    if kind in FOLDS:  # the valleys lie in shade
+        wave = np.array([[fold(kind, x / w, y / h)[0] for x in range(w)] for y in range(0, h, 8)]).repeat(8, 0)[:h]
+        shade *= 0.72 + 0.34 * wave
     shade *= 0.95 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.02 * rng.standard_normal((h, w))
     Image.fromarray(np.clip(rgb * shade[..., None], 0, 255).astype(np.uint8)).save(path)
 
@@ -165,10 +186,19 @@ def lerp(a, b, t):
     return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
 
 
-def build(kind: str, out: Path) -> dict:
+def fold(kind: str, u: float, v: float) -> tuple[float, float]:
+    """Share 0..1 of the fold's height at (u, v) and that height in studs."""
+    count, top, hem = FOLDS[kind]
+    wave = 0.5 - 0.5 * math.cos(2 * math.pi * (count * u + 0.10 * math.sin(math.pi * u) * v))
+    return wave, top + (hem - top) * v ** 0.8
+
+
+def sheet(kind: str) -> dict:
+    """The skin of a cloth: verts, uvs, faces and each vertex's bone weights, from its bone grid."""
     grid = KINDS[kind]()
+    across = FINE_ACROSS.get(kind, FINE)
     rows, cols = len(grid), len(grid[0])
-    fine_rows, fine_cols = (rows - 1) * FINE + 1, (cols - 1) * FINE + 1
+    fine_rows, fine_cols = (rows - 1) * FINE + 1, (cols - 1) * across + 1
     gaps = [math.dist(grid[-1][c], grid[-1][c + 1]) for c in range(cols - 1)]
     split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # a split: no cloth in this cell
     reach = [0.0]
@@ -179,15 +209,26 @@ def build(kind: str, out: Path) -> dict:
         r0, tr = min(fr // FINE, rows - 2), None
         tr = (fr - r0 * FINE) / FINE
         for fc in range(fine_cols):
-            c0 = min(fc // FINE, cols - 2)
-            tc = (fc - c0 * FINE) / FINE
+            c0 = min(fc // across, cols - 2)
+            tc = (fc - c0 * across) / across
             top, bottom = lerp(grid[r0][c0], grid[r0][c0 + 1], tc), lerp(grid[r0 + 1][c0], grid[r0 + 1][c0 + 1], tc)
-            verts.append(lerp(top, bottom, tr))
+            point = lerp(top, bottom, tr)
+            if kind in FOLDS:
+                share, height = fold(kind, fc / (fine_cols - 1), fr / (fine_rows - 1))
+                point = (point[0], point[1] + share * height, point[2])
+            verts.append(point)
             u = (reach[c0] + gaps[c0] * tc) / reach[-1] if split else fc / (fine_cols - 1)  # split skirts: u by the hem's length
             uvs.append((u, 1 - fr / (fine_rows - 1)))
             weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
     faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
-             for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // FINE, cols - 2) not in split]
+             for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // across, cols - 2) not in split]
+    return {"grid": grid, "verts": verts, "uvs": uvs, "faces": faces, "weights": weights}
+
+
+def build(kind: str, out: Path) -> dict:
+    skin = sheet(kind)
+    grid, verts, uvs, faces, weights = (skin[k] for k in ("grid", "verts", "uvs", "faces", "weights"))
+    rows, cols = len(grid), len(grid[0])
     mesh = bpy.data.meshes.new(kind)
     mesh.from_pydata(verts, [], faces)
     layer = mesh.uv_layers.new()
@@ -199,7 +240,7 @@ def build(kind: str, out: Path) -> dict:
     bpy.context.scene.collection.objects.link(obj)
 
     map_path = out / f"{kind}_Color.png"
-    paint_map(map_path, coat=kind in COATS)
+    paint_map(map_path, coat=kind in COATS, kind=kind)
     mat = bpy.data.materials.new(kind)
     mat.use_nodes = True
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")

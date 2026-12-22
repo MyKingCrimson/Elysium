@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -176,7 +177,7 @@ def grey_material() -> bpy.types.Material:
     bsdf.inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
     bsdf.inputs["Roughness"].default_value = 0.6
     return mat
-CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
+CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
                 "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso"}
 
 
@@ -190,14 +191,16 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
             continue
         for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
             colour = "#B4B4B4" if GREY else colour  # the grey test shows the cloth's shape too (the critic's side view)
-            grid = cloth_meshes.KINDS[kind]()
+            skin = cloth_meshes.sheet(kind)
             _, (px, pz) = BODY[CLOTH_ANCHOR[kind]]
-            rows, cols = len(grid), len(grid[0])
-            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for row in grid for p in row]
-            split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # vents: no cloth across them
-            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1) if c not in split]
+            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for p in skin["verts"]]
+            faces = skin["faces"]
             mesh = bpy.data.meshes.new(kind)
             mesh.from_pydata(verts, [], faces)
+            layer = mesh.uv_layers.new()
+            for loop in mesh.loops:
+                layer.data[loop.index].uv = skin["uvs"][loop.vertex_index]
+            mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
             obj = bpy.data.objects.new(style + kind, mesh)
             bpy.context.scene.collection.objects.link(obj)
             solid = obj.modifiers.new("Solid", "SOLIDIFY")
@@ -206,6 +209,16 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
             mat.use_nodes = True
             mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4)) + (1,)
             mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+            if not GREY:  # the cloth's painted map, tinted as the game tints it
+                chart = Path(tempfile.mkdtemp()) / f"{kind}.png"
+                cloth_meshes.paint_map(chart, coat=kind in cloth_meshes.COATS, kind=kind)
+                nodes, links = mat.node_tree.nodes, mat.node_tree.links
+                tex, mix = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeVectorMath")
+                tex.image = bpy.data.images.load(str(chart))
+                mix.operation = "MULTIPLY"
+                mix.inputs[1].default_value = nodes["Principled BSDF"].inputs["Base Color"].default_value[:3]
+                links.new(tex.outputs["Color"], mix.inputs[0])
+                links.new(mix.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
             mesh.materials.append(mat)
             made.append(obj)
     return made
