@@ -63,6 +63,98 @@ S.jump = function() b.stance = "Idle" go(16, nil, 50) b.vy = 50 b.grounded = fal
 	run(400, function() if b.grounded then return end b.vy -= 196 * DT if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = 0 b.grounded = true end end)
 end
 S.parkour = function() for _, p in ipairs({ "wallrunR", "climb", "kick", "airdash", "slide", "vault", "vaultside", "vaultstep", "roll", "swing", "hang", "perch", "reel" }) do mark(p) b.parkour = p run(40) b.parkour = nil run(12) end end
+-- Boxes to draw: x, y, z of the middle, then the size. render.cjs reads them from the record.
+local props = {}
+local function box(x, y, z, sx, sy, sz) table.insert(props, string.format("[%g,%g,%g,%g,%g,%g]", x, y, z, sx, sy, sz)) end
+local CL, AC, LO = require({ __mod = "Clips" }), require({ __mod = "AnimConfig" }), require({ __mod = "Locomotion" })
+local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+-- one dash the way CombatClient moves the body: eased distance, steps while it lasts
+local function dash(kind, f, s, name)
+	local d = AC.Dash.Kinds[kind]
+	mark(name or kind)
+	LO.dash(b.loco, d.frames / FPS, kind, f, s)
+	local dir = CFrame.Angles(0, b.head, 0):VectorToWorldSpace(Vector3.new(s, 0, -f))
+	local last = 0
+	run(d.frames, function(u, i)
+		local x
+		if d.teleportAt then x = i >= d.teleportAt and 1 or 0 else x = CL.track(AC.Dash.Curve, u) end
+		vel = dir * ((x - last) * d.dist / DT) last = x
+	end)
+	vel = Vector3.zero
+end
+S.dashes = function()
+	for _, d in ipairs({ { "roll", 1, 0, "Roll" }, { "roll", 0, 1, "Side-hop right" }, { "roll", 0, -1, "Side-hop left" }, { "backflip", -1, 0, "Backflip" }, { "charge", 1, 0, "Shoulder charge" }, { "blink", 1, 0, "Blink step" } }) do
+		mark("") run(26) dash(d[1], d[2], d[3], d[4]) run(24)
+	end
+	mark("") go(25, nil, 55, true) dash("slide", 1, 0, "Slide") go(0, nil, 40)
+end
+-- a course: three vaults, a wall run, the kick-off, an air dash, a landing roll, a slide, a run up a wall
+local function air(vx, vy, vz, n, pk, g, stop)
+	for i = 1, n do
+		run(1, function() b.vy = vy b.grounded = false b.parkour = type(pk) == "function" and pk(i) or type(pk) == "string" and pk or nil vel = Vector3.new(vx, 0, vz) end)
+		vy -= (g or 196) * DT
+		if stop and b.pos.Y <= stop and vy < 0 then b.pos = Vector3.new(b.pos.X, stop, b.pos.Z) break end
+	end
+	b.vy = nil
+	return vy
+end
+local function vault(kind, name, high, deep, speed)
+	local Z = b.pos.Z - 14 -- the near face
+	box(0, high / 2, Z - deep / 2, 9, high, deep)
+	while b.pos.Z > Z + 2.6 do go(speed, nil, 1, true) end
+	mark(name)
+	local VC = { vaultstep = 2.2, vaultside = 2.0, vault = 1.9 }
+	local MT = { vaultstep = 0.14, vaultside = 0.22, vault = 0.28 }
+	local a, z = b.pos.Z, Z - deep - 1.3
+	local T = math.clamp((a - z) / speed, MT[kind], 0.5)
+	local n = math.floor(T * FPS + 0.5)
+	local y0, top = 3, high + VC[kind]
+	for i = 1, n do
+		run(1, function() b.parkour = kind b.grounded = false
+			local function at(u) return y0 + (math.max(top, y0) - y0) * math.sin(math.pi * u) end
+			b.vy = (at(i / n) - at((i - 1) / n)) / DT vel = Vector3.new(0, 0, (z - a) / T) end)
+	end
+	b.parkour, b.vy, b.grounded = nil, nil, true
+	b.pos = Vector3.new(b.pos.X, 3, b.pos.Z)
+	vel = Vector3.new(0, 0, -speed)
+	mark("") go(speed, nil, 22, true)
+end
+local function wallRun(side)
+	local z = b.pos.Z
+	box(side * 2.45, 6, z - 34, 2, 12, 60)
+	go(26, nil, 10, true)
+	run(4, function() b.vy = 42 b.grounded = false vel = Vector3.new(0, 0, -28) end)
+	mark("Wall run")
+	local vy = air(0, 5, -30, 62, side > 0 and "wallrunR" or "wallrunL", 13)
+	mark("Kick-off")
+	vy = air(-22 * side, 30, -27, 18, "kick", 120)
+	mark("Air dash")
+	air(-4 * side, 10, -38, 21, "airdash", 30)
+	mark("") air(-2 * side, -10, -30, 60, nil, 196, 3)
+	mark("Landing roll")
+	b.grounded = true
+	run(27, function() b.parkour = "roll" vel = Vector3.new(0, 0, -24) end)
+	b.parkour = nil
+	mark("") go(24, nil, 20, true)
+end
+S.traverse = function()
+	b.stance = "Idle" b.sprinting = true
+	go(26, nil, 45, true)
+	vault("vaultstep", "Step-over", 1.6, 1.2, 26)
+	vault("vaultside", "Speed vault", 3, 1.6, 26)
+	vault("vault", "Two-hand vault", 4.4, 2.2, 24)
+	wallRun(1)
+	mark("Slide") for i = 1, 60 do run(1, function() b.parkour = "slide" vel = Vector3.new(0, 0, -(30 - 11 * i / 60)) end) end
+	b.parkour = nil mark("") go(24, nil, 30, true)
+	local z = b.pos.Z - 10
+	box(0, 8, z - 1, 12, 16, 2)
+	while b.pos.Z > z + 1.35 do go(24, nil, 1, true) end
+	mark("Run up the wall") vel = Vector3.zero
+	run(38, function(u) b.parkour = "climb" b.grounded = false b.vy = 24 * (1 - u) vel = Vector3.zero end)
+	mark("Kick back") air(0, 34, 30, 60, function(i) return i <= 18 and "kick" or nil end, 196, 3)
+	b.grounded, b.sprinting = true, false
+	mark("") go(0, nil, 40)
+end
 S[scene]()
 local o = b.wdef and b.wdef.OffHand
-print(string.format('{"weapon":"%s","off":"%s","marks":[%s],"frames":[%s]}', b.wdef and b.wdef.Model or "", o and o.Model or "", table.concat(marks, ","), table.concat(frames, ",")))
+print(string.format('{"weapon":"%s","off":"%s","kind":"%s","two":%s,"props":[%s],"marks":[%s],"frames":[%s]}', b.wdef and b.wdef.Model or "", o and o.Model or "", o and o.Kind or "", tostring(b.wdef ~= nil and b.wdef.LeftHand ~= nil), table.concat(props, ","), table.concat(marks, ","), table.concat(frames, ",")))

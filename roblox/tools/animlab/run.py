@@ -14,6 +14,7 @@ mods |= {n: f"src/shared/{n}.lua" for n in ("WeaponAnims", "WeaponData", "Locomo
 if (root / "combat/Motion.lua").exists(): mods["Motion"] = "combat/Motion.lua"
 if (root / "stable/RidingAnim.lua").exists(): mods |= {n: f"stable/{n}.lua" for n in ("RidingAnim", "RideStyles", "HorseGait", "HorseData")}
 if (root / "combat/StancePoses.lua").exists() and pathlib.Path(script).name != "stances.luau": mods["StancePoses"] = "combat/StancePoses.lua"
+if (root / "src/shared/MoveBank.lua").exists(): mods["MoveBank"] = "src/shared/MoveBank.lua"
 bank = root / "combat/clipbank"
 if bank.exists():
     mods["ClipBank"] = None
@@ -31,6 +32,7 @@ p = pathlib.Path(script)
 if p.name in ("audit.luau", "animate.luau"): s += (here / "score.luau").read_text()
 s += (here / "body.luau").read_text() if (here / "body.luau").exists() else ""
 if p.name in ("animate.luau", "stances.luau"): s += "\n" + (here / "unclip.luau").read_text() + "\n" + (here / "master.luau").read_text() + "\n" + (here / "techniques.luau").read_text()
+if p.name == "moves_author.luau": s += "\n" + (here / "moveplan.luau").read_text()
 s += "\n" + (p if p.exists() else here / script).read_text()
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f: f.write(s)
-sys.exit(subprocess.call([luau, "-O2", f.name]))
+sys.exit(subprocess.call([luau, "-O2", "--codegen", f.name]))

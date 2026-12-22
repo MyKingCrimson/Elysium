@@ -27,6 +27,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics"))
+local BANK = require(ReplicatedStorage:WaitForChild("MoveBank"))
 local LC = CFG.Loco
 local LEG = KIN.Leg
 
@@ -79,6 +80,7 @@ function L.new()
 		landSoft = 0, landHard = 0, slowDir = Vector3.zero, slowSpeed = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
 		pkState = nil, pkT = 0, pkW = 0,
+		move = {}, pkShown = {}, pkLast = {}, -- poses reused every frame
 		curve = 0, seed = math.random() * 40,
 	}
 end
@@ -154,132 +156,91 @@ local function envelope(u, attack, release)
 end
 
 ---------------------------------------------------------------------------
--- Dash poses. Each returns nothing and adds into `pose`; t = 0..1 through
--- the dash, f / s = direction in the body's space. `full` poses take the
--- whole body (the combat layer steps aside).
+-- Dashes and parkour moves. Their motion is finished offline (tools/animlab/moveplan.luau)
+-- and lies in MoveBank as evenly spaced samples: here it is only read, mirrored and blended in.
+-- `full` moves own the whole body; the others give hips, chest and the spots of the feet, and
+-- leave the arms to the combat stance.
 ---------------------------------------------------------------------------
-local DASH = {}
--- STR: shoulder charge. Head down, lead shoulder in front, short driving steps.
-DASH.charge = function(pose, t, f, s, w)
-	local drive = math.sin(t * TAU * 2.5)
-	add(pose, "R", -30, 34, 0, w)
-	add(pose, "W", -16, 22, 0, w)
-	add(pose, "N", 18, -40, 0, w)
-	add(pose, "LS", 30, 0, 20, w)
-	add(pose, "LE", 120, 0, 0, w)
-	add(pose, "RS", -20, 0, 14, w)
-	add(pose, "RE", 70, 0, 0, w)
-	add(pose, "RH", 30 + 34 * drive, 0, 0, w)
-	add(pose, "LH", 30 - 34 * drive, 0, 0, w)
-	add(pose, "RK", -50 - 20 * math.max(0, -drive), 0, 0, w)
-	add(pose, "LK", -50 - 20 * math.max(0, drive), 0, 0, w)
-	return 0.35 * w, false
+local MOVES = {} -- name -> { n, loop, full, seconds, channels }
+for name, m in pairs(BANK) do
+	local tr = m.tr
+	local function limb(id, last) -- shoulder or hip x y z, elbow or knee x, wrist or ankle x (y) z
+		return { tr[id .. (last == "arm" and "1" or "H1")] or 0, tr[id .. (last == "arm" and "2" or "H2")] or 0, tr[id .. (last == "arm" and "3" or "H3")] or 0,
+			tr[id .. (last == "arm" and "4" or "K1")] or 0, tr[id .. (last == "arm" and "5" or "A1")] or 0, tr[id .. (last == "arm" and "6" or "A3")] or 0, last == "arm" and tr[id .. "7"] or 0 }
+	end
+	local function three(id) return { tr[id .. "1"] or 0, tr[id .. "2"] or 0, tr[id .. "3"] or 0 } end
+	MOVES[name] = { n = m.n, loop = m.loop, full = m.full, seconds = m.frames / CFG.FPS, y = tr.y or 0, R = three("R"), W = three("W"), N = three("N"),
+		legR = m.full and limb("R"), legL = m.full and limb("L"),
+		armR = { [false] = limb("r0", "arm"), [true] = limb("r1", "arm") }, armL = { [false] = limb("l0", "arm"), [true] = limb("l1", "arm"), shield = limb("l2", "arm") },
+		footR = not m.full and { tr.rf1 or 0, tr.rf2 or 0, tr.rf3 or 0, tr.rf4 or 0 }, footL = not m.full and { tr.lf1 or 0, tr.lf2 or 0, tr.lf3 or 0, tr.lf4 or 0 } }
 end
--- DEX sideways: a low side-hop. The far leg drives, the near leg reaches out and
--- takes the landing, the hips lead and the chest stays square to the target, so
--- the head (stabilised below) keeps its aim. The upper body stays with the combat layer.
-local function sidestep(pose, t, s, rArm, lArm)
-	local sg = s > 0 and 1 or -1
-	local lead, trail = s > 0 and "R" or "L", s > 0 and "L" or "R"
-	local e = envelope(t, 0.12, 0.35)
-	local push = envelope(t / 0.45, 0.35, 0.55)
-	local reach = math.sin(math.clamp((t - 0.08) / 0.6, 0, 1) * math.pi)
-	local settle = envelope((t - 0.5) / 0.5, 0.3, 0.6)
-	add(pose, "R", -10, 0, 12 * sg, e)
-	add(pose, "W", -6, 0, -7 * sg, e)
-	add(pose, trail .. "H", 24, 0, 8 * sg, push)
-	add(pose, trail .. "K", -48, 0, 0, push)
-	add(pose, lead .. "H", 16, 0, 24 * sg, reach)
-	add(pose, lead .. "K", -26, 0, 0, reach)
-	add(pose, "RH", 22, 0, 0, settle)
-	add(pose, "LH", 22, 0, 0, settle)
-	add(pose, "RK", -40, 0, 0, settle)
-	add(pose, "LK", -40, 0, 0, settle)
-	-- the trailing arm swings out for balance (only as far as the weapon lets it)
-	add(pose, trail .. "S", 12, 0, -24 * sg, e * (s > 0 and lArm or rArm))
-	return 0.32 * e + 0.22 * settle
+local i0, i1, i2, i3, w0, w1, w2, w3 = 1, 1, 1, 1, 0, 1, 0, 0
+-- the four samples around u and their weights; they serve every channel
+local function seek(m, u)
+	local n = m.n
+	local x = (m.loop and u % 1 or math.clamp(u, 0, 1)) * n
+	local i = math.min(math.floor(x), n - 1)
+	local v = x - i
+	i1, i2 = i + 1, i + 2
+	i0 = i > 0 and i or m.loop and n or 1
+	i3 = i + 3 <= n + 1 and i + 3 or m.loop and 2 or n + 1
+	local v2, v3 = v * v, v * v * v
+	w0, w1, w2, w3 = -0.5 * v3 + v2 - 0.5 * v, 1.5 * v3 - 2.5 * v2 + 1, -1.5 * v3 + 2 * v2 + 0.5 * v, 0.5 * v3 - 0.5 * v2
+end
+local function chan(c)
+	return type(c) == "table" and c[i0] * w0 + c[i1] * w1 + c[i2] * w2 + c[i3] * w3 or c
+end
+local function put(pose, key, x, y, z)
+	local p = pose[key]
+	if not p then pose[key] = { x, y, z } return end
+	p[1], p[2], p[3] = x, y, z
+end
+-- Writes a move at u (0..1) into `out`. mir = -1 plays its mirror image; bladeR, bladeL: whether a hand holds
+-- a weapon (true), a shield ("shield") or nothing (false). Returns the sink in studs.
+local function readMove(out, m, u, mir, bladeR, bladeL)
+	seek(m, u)
+	put(out, "R", wrapDeg(chan(m.R[1])), chan(m.R[2]) * mir, chan(m.R[3]) * mir)
+	put(out, "W", chan(m.W[1]), chan(m.W[2]) * mir, chan(m.W[3]) * mir)
+	put(out, "N", chan(m.N[1]), chan(m.N[2]) * mir, chan(m.N[3]) * mir)
+	if m.full then
+		for sg = 1, -1, -2 do
+			local own = sg * mir > 0
+			local leg = own and m.legR or m.legL
+			local side = sg > 0 and "R" or "L"
+			put(out, side .. "H", chan(leg[1]), chan(leg[2]) * mir, chan(leg[3]) * mir)
+			put(out, side .. "K", chan(leg[4]), 0, 0)
+			put(out, side .. "A", chan(leg[5]), 0, chan(leg[6]) * mir)
+			local blade = sg > 0 and bladeR or sg < 0 and bladeL or false
+			local arm = (own and m.armR or m.armL)[blade] or m.armL[blade]
+			-- arms are kept as angles of their own side: + is always outward
+			put(out, side .. "S", chan(arm[1]), chan(arm[2]) * sg, chan(arm[3]) * sg)
+			put(out, side .. "E", chan(arm[4]), 0, 0)
+			put(out, side .. "W", chan(arm[5]), chan(arm[7]) * sg, chan(arm[6]) * sg)
+		end
+	end
+	return chan(m.y)
+end
+-- `pose` moves toward `src` by k
+local function toward(pose, src, k)
+	for key, v in pairs(src) do
+		local p = pose[key]
+		if not p then p = { 0, 0, 0 } pose[key] = p end
+		p[1] += (v[1] - p[1]) * k
+		p[2] += (v[2] - p[2]) * k
+		p[3] += (v[3] - p[3]) * k
+	end
 end
 
--- DEX: roll. A full turn over the shoulder in the direction of travel, tucked tight.
--- Mostly sideways input gives the side-hop instead: a barrel roll reads wrong and spins the head.
-DASH.roll = function(pose, t, f, s, w, rArm, lArm)
-	if math.abs(s) > math.abs(f) then
-		return sidestep(pose, t, s, rArm or 1, lArm or 1), false
+-- which move a dash plays, and whether mirrored
+local function dashMove(kind, f, s)
+	if kind == "roll" then
+		-- mostly sideways input gives the side-hop: a barrel roll reads wrong and spins the head
+		if math.abs(s) > math.abs(f) then return MOVES.sidehop, s > 0 and 1 or -1 end
+		if f < 0 then return MOVES.backflip, 1 end
 	end
-	local turn = smooth((t - 0.06) / 0.78) * 360
-	local tuck = envelope(t, 0.18, 0.25)
-	add(pose, "R", (f >= 0 and -1 or 1) * turn, 0, 0, 1)
-	add(pose, "W", -38, 0, 0, tuck)
-	add(pose, "N", 28, 0, 0, tuck)
-	add(pose, "RH", 104, 0, 6, tuck)
-	add(pose, "LH", 96, 0, -6, tuck)
-	add(pose, "RK", -128, 0, 0, tuck)
-	add(pose, "LK", -122, 0, 0, tuck)
-	add(pose, "RS", 50, 0, -10, tuck)
-	add(pose, "LS", 50, 0, 10, tuck)
-	add(pose, "RE", 110, 0, 0, tuck)
-	add(pose, "LE", 110, 0, 0, tuck)
-	return 1.25 * tuck, true
+	return MOVES[kind], 1
 end
--- DEX from a sprint: slide. Hips low, lead leg long, the trailing knee folded, a hand skimming the ground.
-DASH.slide = function(pose, t, f, s, w)
-	local e = envelope(t, 0.14, 0.3)
-	add(pose, "R", 34, -18, 0, e)
-	add(pose, "W", -22, 14, 0, e)
-	add(pose, "N", -14, 6, 0, e)
-	add(pose, "RH", 86, 0, 0, e)
-	add(pose, "RK", -8, 0, 0, e)
-	add(pose, "LH", 40, 0, -18, e)
-	add(pose, "LK", -128, 0, 0, e)
-	add(pose, "LS", -46, 0, -24, e)
-	add(pose, "LE", 14, 0, 0, e)
-	add(pose, "RS", 30, 0, 20, e)
-	add(pose, "RE", 70, 0, 0, e)
-	return 1.45 * e, true
-end
--- DEX with backward input: backflip. Arms throw up and back, knees tuck, open for the landing.
-DASH.backflip = function(pose, t, f, s, w)
-	local turn = smooth((t - 0.1) / 0.72) * 360
-	local tuck = envelope(t, 0.3, 0.3)
-	local throw = envelope(t * 2.2, 0.3, 0.4)
-	add(pose, "R", turn, 0, 0, 1)
-	add(pose, "W", 14, 0, 0, throw)
-	add(pose, "RS", 150, 0, 14, throw)
-	add(pose, "LS", 150, 0, -14, throw)
-	add(pose, "RH", 96, 0, 0, tuck)
-	add(pose, "LH", 96, 0, 0, tuck)
-	add(pose, "RK", -118, 0, 0, tuck)
-	add(pose, "LK", -118, 0, 0, tuck)
-	add(pose, "RS", 40, 0, 0, tuck * (1 - throw))
-	add(pose, "LS", 40, 0, 0, tuck * (1 - throw))
-	-- the body rises through the flip instead of dropping
-	return -1.6 * math.sin(math.clamp(t / 0.9, 0, 1) * math.pi), true
-end
--- MAG: blink-step. A composed half step, one hand cutting forward; upright on arrival.
-DASH.blink = function(pose, t, f, s, w)
-	local at = CFG.Dash.Kinds.blink.teleportAt / CFG.Dash.Kinds.blink.frames
-	local before = t < at and smooth(t / at) or 0
-	local after = t >= at and (1 - smooth((t - at) / (1 - at))) or 0
-	-- gather: weight sinks, the casting hand draws back
-	add(pose, "R", -6, -12, 0, before)
-	add(pose, "W", 4, -18, 0, before)
-	add(pose, "RH", 16, 0, 0, before)
-	add(pose, "RK", -30, 0, 0, before)
-	add(pose, "LK", -24, 0, 0, before)
-	add(pose, "LS", 40, 0, -10, before)
-	add(pose, "LE", 70, 0, 0, before)
-	-- arrive: tall, the hand swept forward, the cloak of motion settling
-	add(pose, "R", 4, 10, 0, after)
-	add(pose, "W", 8, 16, 0, after)
-	add(pose, "N", -6, 0, 0, after)
-	add(pose, "LS", 84, 0, -8, after)
-	add(pose, "LE", 12, 0, 0, after)
-	add(pose, "RS", -16, 0, 12, after)
-	add(pose, "LH", 20, 0, 0, after)
-	add(pose, "RH", -14, 0, 0, after)
-	add(pose, "RK", -8, 0, 0, after)
-	return 0.18 * before, false
-end
+local DASH = {}
 -- the old generic lean (no kind given)
 DASH.lean = function(pose, t, f, s, w, rArm, lArm)
 	local df, ds = math.max(0, f), math.max(0, -f)
@@ -308,158 +269,26 @@ DASH.lean = function(pose, t, f, s, w, rArm, lArm)
 	add(pose, "W", -8, 0, 0, w)
 	return 0, false
 end
-L.DashPoses = DASH
 
 -- Parkour poses -----------------------------------------------------------------
--- fn(pose, t, u, w): t seconds in the move, u 0..1 through a one-shot (0 for held
--- moves), w the blend weight. Returns the root drop (studs). Each one is written
--- for the whole body; what was there is faded out by the caller.
-local PK = {}
+-- The moves of the Parkour system, by the name of their state: seconds of a one-shot (nil: held).
 local PK_TIME = { vault = 0.36, vaultside = 0.3, vaultstep = 0.22, airdash = 0.35, kick = 0.3, roll = 0.45 }
-local pkTemp = {}
--- wall on the right: feet out on the wall, the body leaning away, the near hand
--- trailing on the stone, the far arm thrown out for balance; the legs keep running
-local function wallrun(pose, t, w, side)
-	local c = math.sin(t * 17)
-	local c2 = math.cos(t * 17)
-	local near, far = side > 0 and "R" or "L", side > 0 and "L" or "R"
-	-- (+z on the root tips the head to the left: the lean away from a wall on the right is +z)
-	add(pose, "R", -10, 0, 18 * side, w)
-	add(pose, "W", -6, 10 * side, -6 * side, w)
-	add(pose, "N", 8, -8 * side, -4 * side, w)
-	add(pose, near .. "S", 24, 0, 62 * side, w)
-	add(pose, near .. "E", 22, 0, 0, w)
-	add(pose, far .. "S", -18 + 22 * c, 0, -38 * side, w)
-	add(pose, far .. "E", 48, 0, 0, w)
-	add(pose, "RH", 22 + 46 * c, 0, 6 * side, w)
-	add(pose, "LH", 22 - 46 * c, 0, 6 * side, w)
-	add(pose, "RK", -52 - 38 * c2, 0, 0, w)
-	add(pose, "LK", -52 + 38 * c2, 0, 0, w)
-	return 0
+local PK_MOVE = { climb = "climb", airdash = "airdash", slide = "slide", vault = "vault", vaultside = "vaultside", vaultstep = "vaultstep", roll = "roll" }
+-- the move, its mirror, and u at `t` seconds. from: the state before (a kick-off depends on the wall it leaves)
+local function parkourMove(state, t, from)
+	if state == "wallrunR" or state == "wallrunL" then return MOVES.wallrun, state == "wallrunR" and 1 or -1, t / MOVES.wallrun.seconds end
+	if state == "kick" then
+		if from == "wallrunR" then return MOVES.kick, 1, t / PK_TIME.kick end
+		if from == "wallrunL" then return MOVES.kick, -1, t / PK_TIME.kick end
+		return MOVES.kickback, 1, t / PK_TIME.kick
+	end
+	local m = MOVES[PK_MOVE[state] or ""]
+	if not m then return nil end
+	if state == "slide" then return m, 1, 0.5 * smooth(0.1 + t / 0.3) end -- down, and it stays there
+	return m, 1, m.loop and t / m.seconds or t / PK_TIME[state]
 end
-PK.wallrunR = function(pose, t, u, w) return wallrun(pose, t, w, 1) end
-PK.wallrunL = function(pose, t, u, w) return wallrun(pose, t, w, -1) end
--- running up the wall: chest to the stone, hands reaching in turn, knees driving high
-PK.climb = function(pose, t, u, w)
-	local c = math.sin(t * 19)
-	local up, dn = math.max(0, c), math.max(0, -c)
-	add(pose, "R", 8, 0, 0, w)
-	add(pose, "W", -10, 8 * c, 0, w)
-	add(pose, "N", 18, 0, 0, w)
-	add(pose, "RS", 128 + 34 * up, 0, 10, w)
-	add(pose, "LS", 128 + 34 * dn, 0, -10, w)
-	add(pose, "RE", 58 - 40 * up, 0, 0, w)
-	add(pose, "LE", 58 - 40 * dn, 0, 0, w)
-	add(pose, "RH", 18 + 74 * dn, 0, 0, w)
-	add(pose, "LH", 18 + 74 * up, 0, 0, w)
-	add(pose, "RK", -30 - 80 * dn, 0, 0, w)
-	add(pose, "LK", -30 - 80 * up, 0, 0, w)
-	return 0
-end
--- kick-off: the pushing leg snaps long behind, the body opens and the arms throw wide,
--- then everything gathers for the flight
-PK.kick = function(pose, t, u, w)
-	local push = envelope(u, 0.18, 0.6)
-	local gather = smooth((u - 0.45) / 0.55)
-	add(pose, "R", -14 * push, 0, 0, w)
-	add(pose, "W", 12 * push - 6 * gather, 0, 0, w)
-	add(pose, "N", -8 * push, 0, 0, w)
-	add(pose, "RH", -34 * push + 40 * gather, 0, 0, w)
-	add(pose, "RK", -6 * push - 60 * gather, 0, 0, w)
-	add(pose, "LH", 62 * push + 30 * gather, 0, 0, w)
-	add(pose, "LK", -84 * push - 50 * gather, 0, 0, w)
-	add(pose, "RS", -30 * push + 30 * gather, 0, 58 * push + 24 * gather, w)
-	add(pose, "LS", -30 * push + 30 * gather, 0, -58 * push - 24 * gather, w)
-	add(pose, "RE", 20, 0, 0, w)
-	add(pose, "LE", 20, 0, 0, w)
-	return 0
-end
--- air dash: a flat dive along the line of travel, arms swept back, legs trailing long;
--- it opens at the end so the fall pose can take over
-PK.airdash = function(pose, t, u, w)
-	local e = envelope(u, 0.15, 0.4)
-	add(pose, "R", -58 * e, 0, 0, w)
-	add(pose, "W", 10 * e, 0, 0, w)
-	add(pose, "N", 40 * e, 0, 0, w)
-	add(pose, "RS", -62 * e, 0, 16, w)
-	add(pose, "LS", -62 * e, 0, -16, w)
-	add(pose, "RE", 12, 0, 0, w)
-	add(pose, "LE", 12, 0, 0, w)
-	add(pose, "RH", -16 * e + 20 * (1 - e), 0, 0, w)
-	add(pose, "RK", -14 * e - 30 * (1 - e), 0, 0, w)
-	add(pose, "LH", 14 * e + 10 * (1 - e), 0, 0, w)
-	add(pose, "LK", -62 * e - 20 * (1 - e), 0, 0, w)
-	return 0
-end
--- slide: the dash slide, held for as long as the slide lasts
-PK.slide = function(pose, t, u, w)
-	table.clear(pkTemp)
-	DASH.slide(pkTemp, 0.5, 1, 0, 1)
-	addPose(pose, pkTemp, w)
-	add(pose, "N", 0, 4 * math.sin(t * 3), 0, w)
-	return 1.45 * w
-end
--- vault: both hands plant on the edge and the body swings through, knees tucked to
--- the chest; the hands push off behind as the legs reach for the ground
-PK.vault = function(pose, t, u, w)
-	local plant = envelope(u, 0.2, 0.45)
-	local tuck = envelope(u, 0.3, 0.3)
-	local reach = smooth((u - 0.6) / 0.4)
-	add(pose, "R", -26 * plant + 6 * reach, 0, 0, w)
-	add(pose, "W", -14 * tuck, 0, 0, w)
-	add(pose, "N", 18 * plant, 0, 0, w)
-	add(pose, "RS", 58 * plant - 34 * reach, 0, 10, w)
-	add(pose, "LS", 58 * plant - 34 * reach, 0, -10, w)
-	add(pose, "RE", 16 + 30 * reach, 0, 0, w)
-	add(pose, "LE", 16 + 30 * reach, 0, 0, w)
-	add(pose, "RH", 96 * tuck + 30 * reach, 0, 5, w)
-	add(pose, "LH", 84 * tuck + 12 * reach, 0, -5, w)
-	add(pose, "RK", -112 * tuck - 12 * reach, 0, 0, w)
-	add(pose, "LK", -104 * tuck - 34 * reach, 0, 0, w)
-	return 0
-end
--- speed vault: the right hand plants beside the hip and the body tips over it, both
--- legs swinging through together on the left, the left arm thrown out for balance
-PK.vaultside = function(pose, t, u, w)
-	local e = envelope(u, 0.28, 0.4)
-	local out = smooth((u - 0.6) / 0.4)
-	add(pose, "R", -12 * e, 10 * e, 38 * e, w)
-	add(pose, "W", -8 * e, -12 * e, -10 * e, w)
-	add(pose, "N", 10 * e, 0, -22 * e, w)
-	add(pose, "RS", 14 * e - 30 * out, 0, 42 * e + 8, w)
-	add(pose, "RE", 10 + 26 * out, 0, 0, w)
-	add(pose, "LS", 30 * e + 10, 0, -64 * e - 10, w)
-	add(pose, "LE", 24, 0, 0, w)
-	add(pose, "RH", 74 * e + 24 * out, 0, 0, w)
-	add(pose, "LH", 86 * e + 6 * out, 0, -6, w)
-	add(pose, "RK", -46 * e - 14 * out, 0, 0, w)
-	add(pose, "LK", -58 * e - 30 * out, 0, 0, w)
-	return 0
-end
--- step-over: the stride just gets bigger. The lead knee drives high over the edge,
--- the trailing leg folds through behind it, the arms keep their running swing.
-PK.vaultstep = function(pose, t, u, w)
-	local lead = envelope(u, 0.3, 0.45)
-	local trail = envelope(u - 0.3, 0.3, 0.3)
-	add(pose, "R", -10, 0, 0, w)
-	add(pose, "N", 6, 0, 0, w)
-	add(pose, "RH", 92 * lead - 20 * trail, 0, 0, w)
-	add(pose, "RK", -96 * lead - 10, 0, 0, w)
-	add(pose, "LH", -26 * lead + 78 * trail, 0, 0, w)
-	add(pose, "LK", -30 * lead - 104 * trail - 8, 0, 0, w)
-	add(pose, "RS", -36 * lead + 30 * trail, 0, 12, w)
-	add(pose, "LS", 44 * lead - 20 * trail, 0, -12, w)
-	add(pose, "RE", 62, 0, 0, w)
-	add(pose, "LE", 62, 0, 0, w)
-	return 0
-end
--- landing roll: the dodge roll, forward
-PK.roll = function(pose, t, u, w)
-	table.clear(pkTemp)
-	local drop = DASH.roll(pkTemp, u, 1, 0, 1)
-	addPose(pose, pkTemp, w)
-	return drop * w
-end
+-- Poses written here: fn(pose, t, u, w, lean) adds itself with weight w and returns the sink.
+local PK = {}
 -- Traversal poses (pole swing, hang, perch, rope reel): another client system owns the
 -- body and names the pose with the character attribute "Traverse". lean is degrees:
 -- positive swings the feet forward of the hands.
@@ -540,7 +369,6 @@ PK.reel = function(pose, t, u, w)
 	add(pose, "LA", -28, 0, 0, w)
 	return 0
 end
-L.ParkourPoses = PK
 
 ---------------------------------------------------------------------------
 -- Feet. Everything here is in the body's own units (studs of a stock R15 body).
@@ -643,7 +471,7 @@ local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0,
 
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
---   { armed = "none"|"one"|"two", carry = L.Carry key or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
+--   { armed = "none"|"one"|"two", carry = L.Carry key or nil, hold = the weapon's Carry class or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
 --     parkour = a Parkour state name, or swing / hang / perch / reel, or nil;
 --     lean = radians, for swing;
 --     baseR = the LowerTorso angles, baseYaw = the turn (degrees), sink = the drop (studs) the
@@ -680,6 +508,10 @@ function L.update(st, dt, root, grounded, opts)
 		st.sideS = approach(st.sideS, localV.X / speed, dirRate, dt)
 	end
 	st.vy = vel.Y
+	if dashing and st.dashKind then
+		-- the burst of a dash is not a run: it leaves no stride, skid or lean behind when it ends
+		st.speed, st.accel, st.slowSpeed = math.min(st.speed, LC.Gaits.run.speed), 0, 0
+	end
 
 	-- one-shots: start, stop, sharp turn ---------------------------------
 	local FPS = CFG.FPS
@@ -899,37 +731,73 @@ function L.update(st, dt, root, grounded, opts)
 	addPose(pose, LAND_HARD, lh)
 
 	-- dash ------------------------------------------------------------------------
+	local hold = full_.hold
+	local bladeR, bladeL = hold ~= nil and hold ~= "bow", hold == "shield" and "shield" or hold == "dual" or hold == "bow"
 	local dashDrop, full = 0, 0
+	local spots, spotK, spotMir -- where a dash that is not `full` puts the feet
 	if st.dashT > 0 then
-		local fn = DASH[st.dashKind or "lean"] or DASH.lean
-		local df, ds = st.dashF, st.dashS
-		if not st.dashKind then df, ds = f, s end
-		local d, whole = fn(pose, dashU, df, ds, dw, rArm, lArm)
-		dashDrop = d or 0
-		if whole then full = math.min(1, dashU / 0.1) * (dashU > 0.8 and (1 - dashU) / 0.2 or 1) end
+		local m, mir = dashMove(st.dashKind, st.dashF, st.dashS)
+		if not m then
+			dashDrop = DASH.lean(pose, dashU, f, s, dw, rArm, lArm)
+		else
+			local k = smooth(dashU * m.seconds / 0.08) * (1 - smooth((dashU - 0.8) / 0.2)) -- five frames in, whatever the weapon was doing
+			local sinkTo = readMove(st.move, m, dashU, mir, bladeR, bladeL)
+			if m.full then
+				toward(pose, st.move, k)
+				full = k
+			else
+				for _, key in ipairs({ "R", "W", "N" }) do local v = st.move[key] add(pose, key, v[1], v[2], v[3], k) end
+				spots, spotK, spotMir = m, k, mir
+			end
+			dashDrop = sinkTo * k * scale
+		end
 	end
 
 	-- parkour: the pose of the move takes the whole body, eased in and out ----------
 	local pk = type(opts) == "table" and opts.parkour or nil
-	if pk and not PK[pk] then pk = nil end
+	if pk and not PK[pk] and not parkourMove(pk, 0) then pk = nil end
 	if pk then
-		if pk ~= st.pkState then st.pkState, st.pkT = pk, 0 end
+		if pk ~= st.pkState then
+			-- one move runs into the next: what was shown fades out under it
+			st.pkFrom, st.pkState, st.pkT = st.pkState, pk, 0
+			st.pkFade = (st.pkW or 0) > 0.3 and 1 or 0
+			if st.pkFade > 0 then
+				for key, v in pairs(st.pkShown) do put(st.pkLast, key, v[1], v[2], v[3]) end
+				st.pkLastDrop = st.pkDrop or 0
+			end
+		end
 		st.pkT += dt
 	end
-	st.pkW = approach(st.pkW or 0, pk and 1 or 0, pk and 26 or 14, dt)
+	st.pkW = approach(st.pkW or 0, pk and 1 or 0, pk and 26 or 12, dt)
 	if st.pkW < 0.01 and not pk then st.pkW, st.pkState = 0, nil end
 	if st.pkState and st.pkW > 0 then
 		local pw = st.pkW
-		for _, v in pairs(pose) do
-			v[1] *= 1 - pw
-			v[2] *= 1 - pw
-			v[3] *= 1 - pw
-		end
-		local dur = PK_TIME[st.pkState]
-		local pu = dur and math.clamp((st.pkT or 0) / dur, 0, 1) or 0
 		st.pkLean = approach(st.pkLean or 0, math.deg(type(opts) == "table" and tonumber(opts.lean) or 0), 14, dt)
-		local d = PK[st.pkState](pose, st.pkT or 0, pu, pw, st.pkLean)
-		dashDrop = dashDrop * (1 - pw) + (d or 0)
+		local shownPose = st.pkShown
+		local d
+		local m, mir, u = parkourMove(st.pkState, st.pkT or 0, st.pkFrom)
+		if m then
+			d = readMove(shownPose, m, u, mir, bladeR, bladeL) * scale
+			if st.pkState == "slide" then
+				-- the ground rattles through the body
+				local rt = st.pkT * 23
+				d += 0.03 * math.sin(rt)
+				shownPose.W[1] += 1.2 * math.sin(rt + 0.8)
+				shownPose.N[1] -= 0.8 * math.sin(rt + 1.4)
+			end
+		else
+			for _, v in pairs(shownPose) do v[1], v[2], v[3] = 0, 0, 0 end
+			d = PK[st.pkState](shownPose, st.pkT or 0, 0, 1, st.pkLean)
+		end
+		if (st.pkFade or 0) > 0 then
+			st.pkFade = math.max(0, st.pkFade - dt / 0.09)
+			local k = smooth(st.pkFade)
+			toward(shownPose, st.pkLast, k)
+			d += (st.pkLastDrop - d) * k
+		end
+		st.pkDrop = d
+		toward(pose, shownPose, pw)
+		dashDrop = dashDrop * (1 - pw) + d * pw
 		full = math.max(full, pw)
 	end
 
@@ -942,9 +810,10 @@ function L.update(st, dt, root, grounded, opts)
 	local stopE = st.stop > 0 and envelope(1 - st.stop, 0.2, 0.55) or 0
 	sink += 0.34 * ls + 1.0 * lh + turnDrop + 0.24 * stopE
 	if st.start > 0 then sink += 0.1 * envelope(1 - st.start, 0.25, 0.5) end
-	local drop = sink * (1 - a) * scale + dashDrop
+	local drop = sink * (1 - a) * (1 - full) * scale + dashDrop
 	-- feet on the ground: solved from where they stand -------------------------------
-	local own = (1 - full) * (1 - (st.dashKind and dw or 0)) * (1 - smooth(a * 1.3))
+	local own = (1 - full) * (spots and 1 or 1 - (st.dashKind and dw or 0)) * (1 - smooth(a * 1.3))
+	if spots then own = math.max(own, spotK) end
 	if own > 0.01 then
 		local r, br = pose.R, full_.baseR
 		local up_ = full_.upper or 1
@@ -974,7 +843,14 @@ function L.update(st, dt, root, grounded, opts)
 			if lh > 0 then iz += (sg > 0 and -0.5 or 0.42) * lh end
 			if st.turn > 0 then gx += (sg == st.turnSide and 0.5 or 0.12) * sg * turnDrop / 0.35 end
 			local x, z = lerp(ix, gx, w), lerp(iz, gz, w)
-			plant(pose, side, x, z, lerp(iu, up, w), toe * w, pel, swayX, py, swayZ, own)
+			local rise, tilt = lerp(iu, up, w), toe * w
+			if spots then
+				seek(spots, dashU)
+				local spot = sg * spotMir > 0 and spots.footR or spots.footL
+				x, z = lerp(x, chan(spot[1]) * spotMir, spotK), lerp(z, chan(spot[2]), spotK)
+				rise, tilt = lerp(rise, chan(spot[3]), spotK), lerp(tilt, chan(spot[4]), spotK)
+			end
+			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own)
 		end
 	end
 	-- head stabilisation: the neck takes back a share of what the body below it does

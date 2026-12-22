@@ -5,6 +5,7 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 
 - `bank.py LUAU [Moveset...]` makes the finished motion of every move (`combat/clipbank`). Run it after changing a moveset, then `node combat/build.js`.
 - `bank.py LUAU --adept` and `--master` make the versions for higher weapon levels; `master.luau` says what they do and holds the techniques (key poses, steps, scabbard, free hand) of the great moves.
+- `moves_bake.py LUAU ROBLOX_DIR [move ...]` makes the dashes and parkour moves (`src/shared/MoveBank.lua`) from the keys in `moveplan.luau`: feet and hands are solved onto the ground, the wall and the edge, weapons kept clear. Scenes `dashes` and `traverse` in `scenes.luau` show them. The installers must be rebuilt after it.
 - `stances.py LUAU` clears the arms of the guards (`combat/StancePoses.lua`). Order after a stance change: stances, `bank.py`, then `--adept` and `--master` (they are built on the beginner's clips).
 - `unclip.luau` keeps arms, shields and weapons out of the body, the left hand on the hilt and the point of a stab on its line. `techniques.luau` holds the great moves of the weapons that are not in `master.luau`.
 - `run.py LUAU SRC moves.luau WEAPON GRADE [FIST_STYLE] > x.json` records every move of a weapon. On those records: `clip.py` (`clip.py MODELS.json x.json -t 0.25 -v`: what passes through what) and `aim.py x.json` (is the edge first in a cut, the point first in a stab).

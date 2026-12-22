@@ -23,6 +23,7 @@ function weapon(name,M){const g=new T.Group();if(EXTRA[name])for(const e of EXTR
 window.setup=(list,M,o)=>{W=o.w;H=o.h;const c=document.getElementById('c');R=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});R.setSize(W*list.length,H);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.setScissorTest(true);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
  for(const d of list){const s=new T.Scene();s.background=new T.Color('#8b949c');s.fog=new T.Fog('#8b949c',30,75);s.add(new T.HemisphereLight('#dfe8f2','#5b4c3e',1.5));const l=new T.DirectionalLight('#ffe6c4',2.6);l.castShadow=true;l.shadow.mapSize.set(1024,1024);Object.assign(l.shadow.camera,{left:-8,right:8,top:8,bottom:-8});s.add(l,l.target);
   const gr=new T.Mesh(new T.PlaneGeometry(600,600).rotateX(-Math.PI/2),mat('#6f6a5c'));gr.receiveShadow=true;s.add(gr);const gh=new T.GridHelper(600,300,'#4e4a40','#5a564a');gh.position.y=.01;s.add(gh);
+  for(const q of d.props||[]){const m=new T.Mesh(new T.BoxGeometry(q[3],q[4],q[5]),mat('#8c8272'));m.position.set(q[0],q[1],q[2]);m.castShadow=m.receiveShadow=true;s.add(m)}
   const g=body();g.forEach(x=>s.add(x));const w=weapon(d.weapon,M),w2=weapon(d.off,M);s.add(w,w2);
   // the path of the point
   const tg=new T.BufferGeometry();tg.setAttribute('position',new T.BufferAttribute(new Float32Array(3*2*14),3));const tr=new T.Mesh(tg,new T.MeshBasicMaterial({color:'#f2ead9',transparent:true,opacity:.35,side:T.DoubleSide,depthWrite:false}));const idx=[];for(let i=0;i<13;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);tg.setIndex(idx);tr.frustumCulled=false;if(o.reach)s.add(tr);
@@ -31,8 +32,8 @@ window.setup=(list,M,o)=>{W=o.w;H=o.h;const c=document.getElementById('c');R=new
 const v=new T.Vector3();
 window.draw=(f,o)=>{scenes.forEach((S,i)=>{const F=S.d.frames[Math.min(f,S.d.frames.length-1)];const put=(m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3])};S.g.forEach((m,k)=>put(m,k));put(S.w,15);put(S.w2,16);
   if(o.reach){const a=S.tr.geometry.attributes.position;for(let t=0;t<14;t++){const G=S.d.frames[Math.max(0,Math.min(f,S.d.frames.length-1)-t)];const q=new T.Quaternion(G[109],G[110],G[111],G[108]);for(let e=0;e<2;e++){v.set(0,o.reach*(e?1:.45),0).applyQuaternion(q);a.setXYZ(t*2+e,G[105]+v.x,G[106]+v.y,G[107]+v.z)}}a.needsUpdate=true}
-  const rx=F[0],rz=F[2];const a=(o.az??70)*Math.PI/180,el=(o.el??12)*Math.PI/180,D=o.dist||13;const cx=o.fixed?o.fixed[0]:rx,cz=o.fixed?o.fixed[1]:rz;const ty=o.ty??2.7;
-  cam.position.set(cx+Math.sin(a)*Math.cos(el)*D,ty+Math.sin(el)*D,cz-Math.cos(a)*Math.cos(el)*D);cam.lookAt(cx,ty,cz);S.l.position.set(cx+5,14,cz-6);S.l.target.position.set(cx,0,cz);
+  const rx=F[0],rz=F[2];const a=(o.az??70)*Math.PI/180,el=(o.el??12)*Math.PI/180,D=o.dist||13;const cx=o.fixed?o.fixed[0]:rx,cz=o.fixed?o.fixed[1]:rz;const ty=(o.ty??2.7)+(o.rise?Math.max(0,F[1]-2.2):0);
+  cam.position.set(cx+Math.sin(a)*Math.cos(el)*D,ty+Math.sin(el)*D,cz-Math.cos(a)*Math.cos(el)*D);cam.lookAt(cx,ty,cz);S.l.position.set(cx+(o.lightx??5),14,cz-6);S.l.target.position.set(cx,0,cz);
   R.setViewport(i*W,0,W,H);R.setScissor(i*W,0,W,H);R.render(S.s,cam)});return true};
 window.shot=(f,o)=>{draw(f,o);return document.getElementById('c').toDataURL('image/jpeg',.92)};
 window.ready=1;

@@ -102,6 +102,7 @@ do
 		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting)
 		local o = self.opts
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
+		o.hold = carryClass
 		o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)

@@ -619,6 +619,7 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (set and set.Guard and set.Guard.LS)) and "two")
 				or ((w.Class == "fists") and "none") or "one"
 			opts.carry = wantCarry and carryClass or nil
+			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop

@@ -25,6 +25,7 @@ const FILES = [
 	["RS", "ModuleScript", "WeaponModels", "combat/WeaponModels.lua"],
 	["RS", "ModuleScript", "WeaponData", "src/shared/WeaponData.lua"],
 	["RS", "ModuleScript", "FightingStyles", "src/shared/FightingStyles.lua"],
+	["RS", "ModuleScript", "MoveBank", "src/shared/MoveBank.lua"],
 	["RS", "ModuleScript", "Locomotion", "src/shared/Locomotion.lua"],
 	["RS", "ModuleScript", "WeaponDebug", "combat/WeaponDebug.lua"],
 	["RS", "ModuleScript", "OrientationAudit", "combat/OrientationAudit.lua"],
