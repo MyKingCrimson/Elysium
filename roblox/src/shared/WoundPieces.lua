@@ -302,8 +302,9 @@ function Wounds.new(options: Options): Wound
 		bend(shut)
 		if flapAt then fold(shut(flapAt[1])) end
 		local gone = span(since, TIME.Gone[1], TIME.Gone[2])
-		for _, piece in bent do
-			piece.part.Transparency = gone
+		for index, piece in bent do
+			-- the layer behind goes as soon as the seam is shut, or a speck of it shows between the edges
+			piece.part.Transparency = if index == 2 then span(since, TIME.HoleGone[1], TIME.HoleGone[2]) else gone
 		end
 		if flap then flap.part.Transparency = span(since, TIME.FlapGone[1], TIME.FlapGone[2]) end
 		if ink then

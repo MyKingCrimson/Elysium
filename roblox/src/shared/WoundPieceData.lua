@@ -152,7 +152,7 @@ return {
 		Size = Vector3.new(0.39, 0.1047, 0.052), Middle = Vector3.new(0.025, -0.0333, 0.0322),
 	},
 	SplitPlateEdge = {
-		Size = Vector3.new(1, 0.3439, 0.1697), Middle = Vector3.new(0, 0.0702, 0.0848),
+		Size = Vector3.new(1, 0.3352, 0.1697), Middle = Vector3.new(0, 0.0664, 0.0848),
 		Bones = {
 			{ "Rest", 0, 0, 0, 0 },
 			{ "U1", -0.41, 0.0355, -0.0228, 0.0243 },

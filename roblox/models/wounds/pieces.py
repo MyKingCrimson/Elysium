@@ -157,15 +157,22 @@ def strands(p, t):
             ws = clean(ws.items()); p.w += [ws] * 5
     return p
 
+def facets(p):
+    """Every face on its own, flat and in one shade: torn metal, not a soft rim."""
+    v, c, w, f = p.v, p.c, p.w, p.f; p.v, p.c, p.w, p.f, p.hard = [], [], [], [], True
+    for q in f:
+        shade = sum(c[i] for i in q) / 3; p.f.append(tuple(p.point(v[i], shade, w[i]) for i in q))
+    return p
+
 def pieces():
     cloth = Tear(6, .042, .2, (-.34, .1, .5), .8, .04)
     hide = Tear(21, .036, .125, (-.42, -.08, .3), .42, .035)
-    plate = Tear(8, .05, .085, (-.05, .24, .36), .34, .02)
+    plate = Tear(8, .05, .085, (-.05, .24, .36), .34, .02, slices=16) # few, long facets: metal
     # a loop of thread seen from above: hooked at both ends, so a row of them reads as sewing and not as bars
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
     return [strands(lips('TornClothEdge', cloth, .042, .05, .5), cloth), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
-        lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13), puncture('PuncturedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
+        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13)), puncture('PuncturedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
         tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 

@@ -31,7 +31,7 @@ function draw(p) {
     const lo = [9, 9, 9], hi = [-9, -9, -9]; d.v.forEach((v) => v.forEach((x, i) => { lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); }));
     k = p.s.map((s, i) => s / Math.max(hi[i] - lo[i], 1e-4)); const mid = lo.map((v, i) => (v + hi[i]) / 2);
     const moved = d.v.map((v, i) => { const out = [...v]; if (d.w) for (const [bone, w] of d.w[i]) { const t = p.b[bone]; if (t) { out[1] += t[0] * w / k[1]; out[2] += t[1] * w / k[2]; } } return out.map((x, a) => (x - mid[a]) * k[a]); });
-    g.setAttribute('position', new THREE.Float32BufferAttribute(moved.flat(), 3)); if (d.w) g.computeVertexNormals(); mesh = new THREE.Mesh(g, m);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(moved.flat(), 3)); if (d.w) { g.computeVertexNormals(); } mesh = new THREE.Mesh(g, m);
   }
   mesh.matrixAutoUpdate = false; mesh.matrix.fromArray(p.m); mesh.castShadow = false; mesh.receiveShadow = true; return mesh;
 }

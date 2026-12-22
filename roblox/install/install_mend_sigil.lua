@@ -922,7 +922,7 @@ return {
 		Size = Vector3.new(0.39, 0.1047, 0.052), Middle = Vector3.new(0.025, -0.0333, 0.0322),
 	},
 	SplitPlateEdge = {
-		Size = Vector3.new(1, 0.3439, 0.1697), Middle = Vector3.new(0, 0.0702, 0.0848),
+		Size = Vector3.new(1, 0.3352, 0.1697), Middle = Vector3.new(0, 0.0664, 0.0848),
 		Bones = {
 			{ "Rest", 0, 0, 0, 0 },
 			{ "U1", -0.41, 0.0355, -0.0228, 0.0243 },
@@ -1291,8 +1291,9 @@ function Wounds.new(options: Options): Wound
 		bend(shut)
 		if flapAt then fold(shut(flapAt[1])) end
 		local gone = span(since, TIME.Gone[1], TIME.Gone[2])
-		for _, piece in bent do
-			piece.part.Transparency = gone
+		for index, piece in bent do
+			-- the layer behind goes as soon as the seam is shut, or a speck of it shows between the edges
+			piece.part.Transparency = if index == 2 then span(since, TIME.HoleGone[1], TIME.HoleGone[2]) else gone
 		end
 		if flap then flap.part.Transparency = span(since, TIME.FlapGone[1], TIME.FlapGone[2]) end
 		if ink then
@@ -1610,7 +1611,7 @@ end
 			Ring = { Ring = true },
 		} :: { [string]: any },
 		Time = { -- seconds after the thread lands
-			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
+			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
 		Settle = "Verdigris", HotWhite = 0.6,
 		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
