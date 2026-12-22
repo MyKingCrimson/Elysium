@@ -14,7 +14,7 @@
 | Keepers and crews of the other waystations and works | | their markers (`lore/road-waystations-note.md`) |
 | Fisher and wharf | | marker `hearthholm.wharf_path` |
 | Siren's End: quay, slipway, pier | | the new harbour, then marker `sirens_end.quay` |
-| Brewham: hop harvest, market (plan written) | | its `brewham-life.json` and marker: `spots-next-towns.md` |
+| Brewham: hop harvest, malt floor, market, kiln smoke | | the redrawn town, then marker `brewham.market` |
 | Riverside and Astorre walking about | | their `<town>-life.json` (spots and lanes) |
 | Tools in hands, baskets, broom, book | after the upload of the models into `ReplicatedStorage.LifePropModels` | |
 
