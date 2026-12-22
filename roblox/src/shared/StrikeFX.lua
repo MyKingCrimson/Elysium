@@ -24,7 +24,7 @@ local StrikeFX = {}
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
 type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment } }
-type Swing = { tip: Vector3, dir: Vector3?, thrust: boolean, at: number }
+type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
 
@@ -253,20 +253,29 @@ local function resample(path: { Vector3 }, count: number): ({ Vector3 }, number)
 	return out, total
 end
 
+-- A thrust drives the point along the blade; a cut sweeps it sideways, however short or straight its path is.
+local function isThrust(tips: { Vector3 }, bases: { Vector3 }): boolean
+	local along, total = 0, 0
+	for i = 2, #tips do
+		local step, blade = tips[i] - tips[i - 1], tips[i] - bases[i]
+		total += step.Magnitude
+		if blade.Magnitude > 1e-3 then along += math.abs(step:Dot(blade.Unit)) end
+	end
+	return total > 1e-3 and along / total >= WIND.Thrust
+end
+
 -- The swing the blade is making (or just made): where its tip is, which way it travels, and whether it is a thrust.
 local function swingOf(body: Model?): Swing?
 	if not body then return nil end
 	for _, s in sampling do
 		local tips = s.tips
 		if s.body == body and #tips >= 2 then
-			local arc = 0
-			for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
 			local travel = tips[#tips] - tips[#tips - 1]
-			local chord = (tips[#tips] - tips[1]).Magnitude
 			return {
 				tip = tips[#tips],
+				base = s.bases[#tips],
 				dir = if travel.Magnitude > 1e-3 then travel.Unit else nil,
-				thrust = arc > 1e-3 and chord / arc >= WIND.Thrust,
+				thrust = isThrust(tips, s.bases),
 				at = os.clock(),
 			}
 		end
@@ -496,17 +505,6 @@ local function emitCrescent(points: { Vector3 }, roots: { Vector3 }, strength: n
 	return true
 end
 
--- A thrust drives the point along the blade; a cut sweeps it sideways, however short or straight its path is.
-local function isThrust(tips: { Vector3 }, bases: { Vector3 }): boolean
-	local along, total = 0, 0
-	for i = 2, #tips do
-		local step, blade = tips[i] - tips[i - 1], tips[i] - bases[i]
-		total += step.Magnitude
-		if blade.Magnitude > 1e-3 then along += math.abs(step:Dot(blade.Unit)) end
-	end
-	return total > 1e-3 and along / total >= WIND.Thrust
-end
-
 local function emitShape(s: Sampling)
 	local tips, bases = s.tips, s.bases
 	if #tips < 3 or windAlive >= (WIND.Max[level()] or 0) then return end
@@ -734,6 +732,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local b = base + blade * RIB.Outer + shift
 		local s = (k - 1) / (keys - 1)
 		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve) * thin
+		if k == keys then taper *= 1 - math.min(u / RIB.Close, 1) end -- the blade has gone: the head closes to a point
 		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
 		blades[k] = blade
 		widths[k] = (b - a).Magnitude * taper
@@ -801,6 +800,12 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	end
 end
 
+-- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
+local function letGoOf(s: Sampling): number?
+	local cut, school = s.colours.cut, s.school
+	return if cut and cut.Yields and school then school.spentAt else nil
+end
+
 -- The blade has stopped: the ribbon stays where it was cut, spreads a little and dissolves tail first.
 local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, heading: Vector3)
 	local tips, bases = table.clone(s.tips), table.clone(s.bases)
@@ -814,7 +819,7 @@ local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, headi
 	local linger = if cut then cut.Linger else RIB.Linger
 	local seconds = lerp(linger[1], linger[2], strength)
 	local drift = if cut and cut.Still then 0 else lerp(RIB.Drift[1], RIB.Drift[2], strength)
-	local t0 = os.clock()
+	local t0 = letGoOf(s) or os.clock()
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
@@ -1304,7 +1309,7 @@ local function speedLines(attacker: Model, strength: number, colour: Color3)
 	end
 end
 
--- Where a hit lands: at the blade's tip, thrown along the blade's travel (else along the line between the two bodies).
+-- Where a hit lands: where the blade touches, thrown along the blade's travel (else along the line between the two bodies).
 -- True when the strike's school draws its own blood.
 local function contact(target: Model, attacker: Model?, region: string?, kind: string): boolean
 	local strength = CONTACT.Kinds[kind]
@@ -1319,7 +1324,10 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 	local blow = if swing and swing.dir then swing.dir elseif line.Magnitude > 1e-3 then line.Unit else UP
 	local position = host.Position - blow * 0.6
 	if swing then
-		local reach = swing.tip - host.Position
+		-- the point of the blade nearest to the limb: that is where it touches
+		local blade = swing.tip - swing.base
+		local along = if blade.Magnitude > 1e-3 then math.clamp((host.Position - swing.base):Dot(blade) / blade:Dot(blade), 0, 1) else 1
+		local reach = swing.base + blade * along - host.Position
 		position = host.Position + (if reach.Magnitude > CONTACT.Reach then reach.Unit * CONTACT.Reach else reach)
 	end
 	nextSlot = nextSlot % CONTACT.Slots + 1
@@ -1347,6 +1355,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			and (not spec.Flash or bright)
 			and not (spec.Star and ownHit)
 			and not (spec.Dust and school and school.NoDust)
+			and not (layer == "Sparks" and school and school.NoSparks)
 		local e = if wanted then emitterFor(slot, layer, spec) else nil
 		if e and spec.Tint == "Rim" then e.Color = ColorSequence.new(colours.rim) end
 		if e then
@@ -1428,7 +1437,9 @@ local function step(dt: number)
 			local ribbon = s.ribbon
 			if ribbon then hideTrail(trail) end
 			if ribbon and #s.tips >= 2 then
-				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, 0, nil, Vector3.zero)
+				local gone = letGoOf(s)
+				local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
+				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
 			end
 		end
 	end

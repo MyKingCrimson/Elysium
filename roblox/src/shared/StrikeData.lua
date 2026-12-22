@@ -79,7 +79,7 @@ local StrikeData = {
 		Alpha = { 0.1, 0 }, -- starting transparency, light to heavy
 		FlatAlpha = 0.6, -- the same for the body while its texture (StrikeCut) is missing: a flat band must stay thin
 		LightEmission = 0.6, -- 1 = pure light (lost on bright ground), 0 = paint
-		Linger = { 0.18, 0.3 }, -- seconds it stays after the blade stops, light to heavy
+		Linger = { 0.15, 0.2 }, Close = 0.25, -- Close = share of it in which the head closes to a point; seconds it stays after the blade stops, light to heavy
 		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
 		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)
@@ -206,8 +206,8 @@ local StrikeData = {
 				},
 			},
 			storm = {
-				Name = "Storm", Element = "Storm", OwnHit = true,
-				Cut = { Body = Theme.Strike.StormGlow, Rim = Theme.Strike.Storm, Linger = { 0.05, 0.06 }, Width = 0.5, Emission = 0.15 },
+				Name = "Storm", Element = "Storm", OwnHit = true, NoSparks = true,
+				Cut = { Body = Theme.Strike.StormGlow, Rim = Theme.Strike.Storm, Linger = { 0.06, 0.06 }, Width = 0.5, Emission = 0.15, Yields = true }, -- Yields = fades from the moment the bolt falls, so the two never compete
 				Light = { Color = Theme.Strike.StormLight, Brightness = 3.5, Range = 11, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
 				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
 				-- one bolt out of the sky, down past the far side of the one who is hit and into the ground at their feet; it takes a new shape at each of Shapes, never dark in between, thinning to the end
@@ -220,7 +220,7 @@ local StrikeData = {
 				Width = { 1.3, 0.4 }, BranchWidth = { 0.55, 0 }, -- studs at the top and at the end
 				CoreShare = 0.3, -- white core, share of the glow's width
 				Puffs = {
-					Star = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 6, 12 }, Spread = 180, Drag = 8, Size = { 0.16, 0 }, Alpha = { 0, 0.2 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.StormCore }, ZOffset = 1.5, Count = { [0] = 3, 4, 5, 6 } },
+					Star = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 40, Drag = 6, Size = { 0.08, 0 }, Alpha = { 0, 0.2 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.StormCore }, ZOffset = 1.5, Count = { [0] = 3, 4, 5, 6 } },
 					Ground = { Asset = "Spark", Life = { 0.25, 0.35 }, Speed = { 5, 10 }, Spread = 50, Rise = -36, Size = { 0.14, 0.03 }, Alpha = { 0, 0.4 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.Storm }, ZOffset = 0.5, Count = { [0] = 0, 0, 4, 6 } },
 				},
 			},
@@ -256,6 +256,7 @@ local StrikeData = {
 				Cut = { Body = Theme.Strike.Holy, Rim = Theme.Strike.HolyCore, Linger = { 0.35, 0.35 }, Still = true, Emission = 0.35, Soft = "HolyStrikeShaft", Core = 0.4 }, -- Soft = one soft band with this image, its hot core down the middle, Core of the width
 				Light = { Color = Theme.Strike.HolyLight, Brightness = 1.6, Range = 14, Fade = 0.95, Rise = 0.15 },
 				Life = 0.8, Cap = { [0] = 1, 2, 3, 4 },
+				Top = 0.3, -- share of its height from which a shaft fades away into the sky
 				Shafts = { -- Side = studs across the view from the middle one, Strength = 1 - transparency; the first ones are kept at low levels
 					{ Side = 0, Strength = 0.35, Width = 2.2, Height = 11 },
 					{ Side = -1.9, Strength = 0.28, Width = 1.2, Height = 9.4 },

@@ -39,6 +39,7 @@ export type Swing = {
 	claimed: boolean, -- holds one of the row's Cap places until the swing ends
 	water: any,
 	struckAt: number,
+	spentAt: number?, -- storm: when the bolt fell; the cut fades from then on
 	struck: any, -- storm: the hit that arrived before the cut was finished
 }
 type Link = { a0: Attachment, a1: Attachment, beam: Beam }
@@ -462,7 +463,7 @@ end
 local function bolt(s: Swing, info: any, bright: boolean)
 	local row = s.row
 	if s.spent or not s.near or #s.points < 3 or not claim(row) then return end
-	s.spent = true
+	s.spent, s.spentAt = true, os.clock()
 	local q = host.level()
 	local top, foot, blow = boltEnds(s, info)
 	local count = row.Kinks[q]
@@ -790,7 +791,7 @@ elements.Holy = {
 					local keys: { NumberSequenceKeypoint } = {}
 					for k = 0, 8 do
 						local y = H * k / 8
-						local light = smooth(0, 1.5, y + 0.4) * (1 - smooth(H - 4, H, y)) * smooth(edge, edge + row.Edge, y)
+						local light = smooth(0, 1.5, y + 0.4) * (1 - smooth(H * row.Top, H * 0.95, y)) ^ 2 * smooth(edge, edge + row.Edge, y)
 						keys[k + 1] = NumberSequenceKeypoint.new(k / 8, 1 - math.min(light * swell * shaft.spec.Strength * power, 1))
 					end
 					shaft.link.beam.Transparency = NumberSequence.new(keys)
