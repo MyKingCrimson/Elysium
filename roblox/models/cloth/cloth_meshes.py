@@ -71,35 +71,25 @@ def skirt_points():
     return grid
 
 
-# Hunters' coat skirts (hide sets, Dec 16): split at the back and both sides so they clear a saddle. A split is a column
-# given twice at the same place: the solver ties no point across a zero-width gap and the mesh leaves that cell open.
-SPLIT_ANGLES = (-78, -40, 0, 0, 45, 90, 90, 135, 180, 180, 220, 258)  # degrees round the hips; 0 = right side, 90 = back
-VENT = 1.5  # degrees each side of a side split stands apart at the hem, at rest (the squared ring widens a degree a lot there)
+SKIRT_POWER = 0.45  # how square the ring round the hips is
+
+# Hunters' coat skirts (hide sets): one thick hide from the front opening right round the back, where one tail laps over
+# the other. The lap is modelled on a closed sheet: loose panels (until Dec 22) flew apart in a sprint and bent like claws.
+HUNT_ANGLES = (-78, -45, 0, 45, 80, 90, 100, 135, 180, 225, 258)  # degrees round the hips, about evenly spaced on the squared ring; 0 = right side, 90 = back
 
 
-def tail(t):
-    """The two back tails: how far each passes the middle at share t of the length. They lap over the seat and part low down."""
-    return 0.13 * min(1.0, t / 0.25) - 0.30 * max(0.0, t - 0.45) / 0.55
-
-
-def split_skirt_points(rows, step):
-    """A coat skirt in four panels (right front, right back, left back, left front), pinned round the hips."""
+def hunt_skirt_points(rows, step):
+    """A hunting coat's skirt, pinned round the hips."""
     def points():
-        top = 0.05
         grid = []
         for row in range(rows):
             t = row / (rows - 1)
-            half_w, half_d = 1.06 * (1 + 0.36 * t), 0.60 * (1 + 0.6 * t)  # an A-line: it flares from the belt
+            half_w, half_d = 1.06 * (1 + 0.30 * t), 0.60 * (1 + 0.6 * t)  # an A-line: it flares from the belt
+            power = SKIRT_POWER + 0.17 * t  # the hem is cut rounder than the hips
             ring = []
-            for k, deg in enumerate(SPLIT_ANGLES):
-                twin = SPLIT_ANGLES[k - 1] == deg if k else False  # the second column of a split
-                first = k + 1 < len(SPLIT_ANGLES) and SPLIT_ANGLES[k + 1] == deg
-                deg += VENT * t * (1 if twin else -1 if first else 0)  # the vent hangs open, wider toward the hem
+            for deg in HUNT_ANGLES:
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-                x, y = half_w * math.copysign(abs(c) ** 0.45, c), half_d * math.copysign(abs(s) ** 0.45, s)
-                if SPLIT_ANGLES[k] == 90:
-                    x, y = tail(t) * (1 if twin else -1), half_d + (0.0 if twin else 0.05 * min(1.0, t / 0.25))  # the right tail lies on top
-                ring.append((x, y, top - step * row))
+                ring.append((half_w * math.copysign(abs(c) ** power, c), half_d * math.copysign(abs(s) ** power, s), 0.13 - (step + 0.08 / (rows - 1)) * row))  # the pinned edge sits up under the belt
             grid.append(ring)
         return grid
     return points
@@ -107,7 +97,6 @@ def split_skirt_points(rows, step):
 
 # Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one riding vent up the back.
 COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 90, 117, 144, 172, 200, 230)
-SKIRT_POWER = 0.45
 
 
 def coat_skirt_points(rows, step, flare=0.32):
@@ -161,8 +150,9 @@ def lady_points(angles, rows, front, back, wide, train, out=0.0, power=1.3):
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
                 long = front + (back - front) * ((s + 1) / 2) ** power
                 half_w, half_d = (1.0 + out) * (1 + wide * t ** 0.9), (0.56 + out) * (1 + wide * 1.7 * t ** 0.9 + train * t ** 1.3 * max(s, 0.0))
-                y = half_d * math.copysign(abs(s) ** SKIRT_POWER, s)
-                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), y, 0.06 - long * t))
+                square = SKIRT_POWER + 0.30 * t  # square at the hips, a round hem
+                y = half_d * math.copysign(abs(s) ** square, s)
+                ring.append((half_w * math.copysign(abs(c) ** square, c), y, 0.13 - (long + 0.07) * t))
             grid.append(ring)
         return grid
     return points
@@ -248,18 +238,20 @@ def tabard_points(side):
 # name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
-         "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
+         "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.56), "SplitSkirtLong": hunt_skirt_points(6, 0.54),
          "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtVine": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
          "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtVine": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
-         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyUnder": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.02, 0.16)}
+         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyUnder": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.02, 0.16),
+         "SplitSkirtKnee": (8, 0.02, 0.12), "SplitSkirt": (8, 0.02, 0.14), "SplitSkirtLong": (8, 0.02, 0.15)}
 QUILTED = {"ArmingSkirt", "ArmingSkirtVine"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtVine": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyUnder": 5, "LadyOver": 5, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtVine": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyUnder": 5, "LadyOver": 5, "ArmingSkirtCoins": 4, "SplitSkirtKnee": 4, "SplitSkirt": 4, "SplitSkirtLong": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
+HIDE_EDGE = 0.075  # studs: how thick the hide of a hunting coat looks along its edges
 
 
 def embroider(d, w, h, field, thread, sides, sprigs=True):
@@ -301,7 +293,7 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
             maps.append(np.asarray(Image.open(path)).astype(float) * tint)
         Image.fromarray(np.concatenate(maps).astype(np.uint8)).save(path)
         return
-    w, h = (1024, 512) if kind in ("ArmingSkirtCoins", "ArmingSkirtVine", "LadyUnder", "LadyOver") else MAP  # coins and embroidery need the pixels
+    w, h = (1024, 512) if kind in ("ArmingSkirtCoins", "ArmingSkirtVine", "LadyUnder", "LadyOver") else (512, 512) if kind.startswith("SplitSkirt") else MAP  # coins and embroidery need the pixels
     rng = np.random.default_rng(5)
 
     def noise(cx, cy):
@@ -334,7 +326,28 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         embroider(d, w, h, (128, 130, 136), (255, 255, 255), True)
     if kind == "ArmingSkirtVine":  # the quilted skirt with the same embroidered hem as the lady's gown
         embroider(d, w, h, (128, 130, 136), (255, 255, 255), False, sprigs=False)
-    if coat:
+    if coat and kind != "CoatSkirt":  # a hunting coat: a broad strip of darker hide bound round every edge, stitched twice
+        d.rectangle([0, 0, w, h], fill=(214, 210, 202))
+        side, foot = 30, 58
+        binding, thread, gap = (150, 143, 133), (232, 226, 212), (70, 64, 58)
+        d.rectangle([0, h - foot, w, h], fill=binding)
+        for x0, x1 in ((0, side), (w - side, w), (w // 2 - side, w // 2 + side)):
+            d.rectangle([x0, 0, x1, h], fill=binding)
+        for x in (side, w // 2 - side, w // 2 + side, w - side):
+            d.line([x, 0, x, h - foot], fill=gap, width=4)
+        for a, b in ((side, w // 2 - side), (w // 2 + side, w - side)):
+            d.line([a, h - foot, b, h - foot], fill=gap, width=4)
+            for x in range(a + 6, b - 6, 16):
+                d.line([x, h - foot + 10, x + 9, h - foot + 10], fill=thread, width=3)
+        for x in (side - 8, w // 2 - side + 8, w // 2 + side - 8, w - side + 8):
+            for y in range(10, h - foot, 22):
+                d.line([x, y, x, y + 12], fill=thread, width=2)
+        for u in (0.25, 0.75):  # the side seams
+            x = int(w * u)
+            d.line([x, 0, x, h - foot], fill=gap, width=3)
+            for y in range(6, h - foot, 22):
+                d.line([x + 7, y, x + 7, y + 12], fill=thread, width=1)
+    elif coat:
         # u runs from the right front edge, round the back, to the left front edge
         seam, facing = (150, 144, 136), (206, 201, 192)
         band = int(w * 0.07)
@@ -429,7 +442,7 @@ def sheet(kind: str) -> dict:
                     point = (point[0], point[1], point[2] + torn * (fr - fine_rows + 4) / 3)
                 if kind.startswith("ArmCloak"):  # folds stand off the arm
                     out = (point[0] / math.hypot(point[0], point[1]), point[1] / math.hypot(point[0], point[1]))
-                if kind.startswith("ArmingSkirt") or kind in ("GownSkirt", "SweptSkirt", "FinTrain", "CoatTails", "LadyUnder", "LadyOver"):  # folds stand off the squared ring round the hips
+                if kind.startswith(("ArmingSkirt", "SplitSkirt")) or kind in ("GownSkirt", "SweptSkirt", "FinTrain", "CoatTails", "LadyUnder", "LadyOver"):  # folds stand off the squared ring round the hips
                     n = 2 / SKIRT_POWER
                     gx, gy = math.copysign(abs(point[0]) ** (n - 1), point[0]), math.copysign(abs(point[1] / 0.6) ** (n - 1) / 0.6, point[1])
                     out = (gx / math.hypot(gx, gy), gy / math.hypot(gx, gy))
@@ -440,6 +453,26 @@ def sheet(kind: str) -> dict:
             weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
     faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
              for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // across, cols - 2) not in split]
+    if kind.startswith("SplitSkirt"):
+        def add(source, away, u):
+            x, y, z = verts[source]
+            far = math.hypot(x, y)
+            verts.append((x * (1 + away / far), y * (1 + away / far), z))
+            uvs.append((u, uvs[source][1]))
+            weights.append(dict(weights[source]))
+            return len(verts) - 1
+        # the hide turns in along its edges, so it looks as thick as it is
+        rim = [r * fine_cols for r in range(fine_rows)] + [(fine_rows - 1) * fine_cols + c for c in range(1, fine_cols)] + [r * fine_cols + fine_cols - 1 for r in range(fine_rows - 2, -1, -1)]
+        under = [add(i, -HIDE_EDGE, uvs[i][0]) for i in rim]
+        faces += [(rim[k + 1], rim[k], under[k], under[k + 1]) for k in range(len(rim) - 1)]
+        # the right tail laps over the left one down the middle of the back, and stands off a little more toward the hem
+        middle = fine_cols // 2
+        flap = []
+        for fr in range(fine_rows):
+            row, off = fr * fine_cols, HIDE_EDGE * (0.6 + 0.9 * fr / (fine_rows - 1))
+            flap.append([add(row + middle - 3, 0.004, 0.5 - 3 / (fine_cols - 1)), add(row + middle - 1, off * 0.8, 0.5 - 1.2 / (fine_cols - 1)), add(row + middle + 1, off, 0.5), add(row + middle + 1, 0.0, 0.5)])
+        faces += [(a[k], a[k + 1], b[k + 1], b[k]) for a, b in zip(flap, flap[1:]) for k in range(3)]
+        faces.append((flap[-1][0], flap[-1][1], flap[-1][2], flap[-1][3]))
     return {"grid": grid, "verts": verts, "uvs": uvs, "faces": faces, "weights": weights}
 
 

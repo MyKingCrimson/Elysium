@@ -44,25 +44,26 @@ def silk(c, h):
 # ===================================================================================== head
 def helm():
     """A light open helmet, fluted from the brow, under a diadem with slim wings. The face is free and the hair falls out behind."""
-    r = 0.800
+    at = (0.0, 0.075)  # the head is round and the hair lies behind and beside it: snug on the brow, room for the hair at the back
+    shell = [(0.24, 0.790, 0.735), (0.42, 0.770, 0.715), (0.57, 0.685, 0.645), (0.69, 0.515, 0.500), (0.765, 0.290, 0.295), (0.79, 0.004, 0.004)]
     front = lambda th: 0.30 * np.exp(-(near(th, 0) / 17) ** 2) + 0.07 * np.exp(-((near(th, 0) - 38) / 13) ** 2)
-    band = limb("Diadem", [(0.20, r, r + 0.045), (0.285, r + 0.012, r + 0.057), (0.37, r, r + 0.045)], (-112, 112), 2.4, us=[-112, -80, -54, -38, -24, -11, 0, 11, 24, 38, 54, 80, 112], vs=3, tone=SILVER, rims="btlr", back=True, thick=0.045,
-                 high=front, low=lambda th: -0.075 * np.exp(-(near(th, 0) / 15) ** 2), relief=lambda c: border(c, 0.026, 0.016, 0.012)[0] + 0.014 * np.abs(np.sin(c.x * 26)) * smooth(0.03, 0.06, c.e), layers=lambda c, h: [(rim_of(c, 0.026), A.GILT)])
+    band = limb("Diadem", [(z, a + 0.026, b + 0.026) for z, a, b in [(0.20, 0.790, 0.735)] + shell[:4]], (-112, 112), 2.15, us=[-112, -80, -54, -38, -24, -11, 0, 11, 24, 38, 54, 80, 112], vs=6, at=at, tone=SILVER, rims="btlr", back=True, thick=0.040,
+                 high=lambda th: front(th) - 0.32, low=lambda th: -0.075 * np.exp(-(near(th, 0) / 15) ** 2), relief=lambda c: border(c, 0.026, 0.016, 0.012)[0] + 0.012 * np.abs(np.sin(c.x * 26)) * smooth(0.03, 0.06, c.e), layers=lambda c, h: [(rim_of(c, 0.026), A.GILT)])  # it leans back with the brow
     comb = lambda c: 0.055 * np.exp(-(c.P[..., 0] / 0.055) ** 2) * smooth(0.02, 0.10, c.eb)  # one keel over the crown, two pairs of flutes swept back beside it
     swept = lambda c: sum(0.020 * np.exp(-((np.abs(c.P[..., 0]) - x) / 0.030) ** 2) for x in (0.25, 0.47)) * smooth(0.04, 0.14, c.eb)
-    skull = limb("Skull", [(0.24, 0.775, 0.840), (0.42, 0.755, 0.825), (0.57, 0.665, 0.750), (0.69, 0.500, 0.590), (0.765, 0.280, 0.350), (0.79, 0.004, 0.004)], FULL, 2.15, us=17, vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: -0.30 * np.clip(1 - near(th, 180) / 80, 0, 1),
+    skull = limb("Skull", shell, FULL, 2.15, us=17, vs=6, at=at, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: -0.30 * np.clip(1 - near(th, 180) / 80, 0, 1),
                  relief=lambda c: comb(c) + swept(c) + border(c, 0.034, 0.020, 0.013, "b")[0], layers=lambda c, h: [(0.7 * smooth(0.012, 0.005, np.abs(np.abs(c.P[..., 0]) - 0.085)) * smooth(0.04, 0.10, c.eb), A.ST_DEEP), (rim_of(c, 0.034, "b"), A.GILT)])
     line = lambda u, vs: [tuple(np.ravel(skull.base(np.array([[u]]), np.array([[v]])))) for v in vs]
     keel = line(0.5, (0.2, 0.4, 0.6, 0.8)) + line(0.5, (1.0,)) + line(0.0, (0.8, 0.6, 0.4, 0.2, 0.0))  # on the helmet's own middle line, so it never stands off
     parts = [skull, band, roll("Keel", keel, lambda u: 0.020 + 0.026 * np.sin(np.pi * np.clip(u, 0, 1)) ** 0.8, A.GILT, us=15, sides=6, thick=0)]
     for s in (-1, 1):
-        for i, (z0, tip, w) in enumerate(((0.33, (0.90, 0.74, 0.86), 0.25), (0.25, (0.97, 0.78, 0.55), 0.22), (0.18, (0.96, 0.70, 0.27), 0.18))):  # a wing of three feathers
-            parts.append(shard(f"Wing{s}{i}", (s * 0.795, -0.24 + 0.03 * i, z0), (s * tip[0], tip[1], tip[2]), w, SILVER, (s, 0, 0.12), thick=0.045, belly=0.34, curl=0.03, us=3, vs=(0, 0.3, 0.65, 1), rims="lr", back=True,
+        for i, (z0, tip, w) in enumerate(((0.33, (0.86, 0.76, 0.86), 0.25), (0.25, (0.93, 0.82, 0.55), 0.22), (0.18, (0.92, 0.74, 0.27), 0.18))):  # a wing of three feathers
+            parts.append(shard(f"Wing{s}{i}", (s * 0.765, -0.20 + 0.03 * i, z0), (s * tip[0], tip[1], tip[2]), w, SILVER, (s, 0, 0.12), thick=0.045, belly=0.34, curl=0.03, us=3, vs=(0, 0.3, 0.65, 1), rims="lr", back=True,
                                relief=lambda c: 0.014 * np.abs(np.sin(c.v * 30 + np.abs(c.u - 0.5) * 9)) * smooth(0.02, 0.05, c.e) + ridge(np.abs(c.u - 0.5) * c.width, 0.012, 0.014), layers=lambda c, h: [(rim_of(c, 0.020), A.GILT)]))
-        parts.append(disc(f"WingBoss{s}", (s * 0.845, -0.24, 0.265), (s, -0.15, 0), 0.085, [(1, -0.03), (0.85, 0.028), (0.5, 0.020), (0, 0.05)], A.GILT, 10))
-        parts += [roll(f"Drop{s}", [(s * 0.835, -0.27, 0.17), (s * 0.835, -0.275, 0.06), (s * 0.835, -0.27, -0.06)], lambda u: 0.012 + 0.034 * np.exp(-((u - 0.82) / 0.14) ** 2) + 0.018 * np.exp(-((u - 0.35) / 0.08) ** 2), A.GILT, us=9, sides=5, thick=0)]
-    gem = stone(STEEL, (0, -0.887, 0.335), (0, -1, 0.05), 0.070)
-    return parts + gem + [disc("Pearl", (0, -0.887, 0.175), (0, -1, 0), 0.034, [(1, 0), (0.7, 0.03), (0, 0.042)], replace(A.GEM, base="#E6E4EC", light="#FFFFFF", dark="#9A98A8"), 7)]
+        parts.append(disc(f"WingBoss{s}", (s * 0.800, -0.20, 0.265), (s, -0.15, 0), 0.085, [(1, -0.03), (0.85, 0.028), (0.5, 0.020), (0, 0.05)], A.GILT, 10))
+        parts += [roll(f"Drop{s}", [(s * 0.815, -0.23, 0.17), (s * 0.835, -0.235, 0.06), (s * 0.835, -0.23, -0.06)], lambda u: 0.012 + 0.034 * np.exp(-((u - 0.82) / 0.14) ** 2) + 0.018 * np.exp(-((u - 0.35) / 0.08) ** 2), A.GILT, us=9, sides=5, thick=0)]
+    gem = stone(STEEL, (0, -0.690, 0.335), (0, -1, 0.10), 0.070)
+    return parts + gem + [disc("Pearl", (0, -0.690, 0.175), (0, -1, 0), 0.034, [(1, 0), (0.7, 0.03), (0, 0.042)], replace(A.GEM, base="#E6E4EC", light="#FFFFFF", dark="#9A98A8"), 7)]
 
 
 # ===================================================================================== body
@@ -94,7 +95,7 @@ def waist_plate(i):
     foot, out = 0.13 - 0.118 * i, 0.064 - 0.009 * i
     dip = lambda th: np.clip(1 - near(th, 0) / 78, 0, 1) ** 1.15 * (0.21 - 0.005 * i) + np.clip(1 - near(th, 180) / 78, 0, 1) ** 1.15 * 0.13  # long points before and behind, high over the hips
     return limb(f"Waist{i}", [(z, girth(z, 1, out + 0.010 * lip), girth(z, 2, out + 0.018 * lip)) for z, lip in ((foot - 0.055, 1), (foot + 0.03, 0.3), (foot + 0.15, -1))], FULL, 5, us=[-180, -150, -120, -100, -80, -58, -36, -16, 0, 16, 36, 58, 80, 100, 120, 150, 180], vs=3, tone=SILVER if i % 2 == 0 else BREAST, rims="b", thick=0.03,
-                low=lambda th: -dip(th), high=lambda th: -dip(th), relief=lambda c: A.flutes(near(A.heading(c), 0), 12, 0.015) * smooth(0.03, 0.06, c.eb) + border(c, 0.022, 0.014, 0.010, "b")[0], layers=lambda c, h: [(rim_of(c, 0.022, "b"), A.GILT)])
+                low=lambda th: -dip(th), high=lambda th: -dip(th), relief=lambda c: A.flutes(near(A.heading(c), 0), 12, 0.015) * smooth(0.03, 0.06, c.eb) + border(c, 0.022, 0.014, 0.010, "b")[0], layers=lambda c, h: [(rim_of(c, 0.022 if i % 2 == 0 else 0.010, "b"), A.GILT)])  # fine gold on every second plate, so five lines do not flicker from afar
 
 
 def hip_plate(i):
@@ -143,7 +144,7 @@ def pauldron():
     clear = lambda th: 0.30 * window(th, -90, 44, 24)  # the armpit stays open
     parts = [limb("Sleeve", [(-0.62, 0.478, 0.478), (0.0, 0.482, 0.482), (0.28, 0.482, 0.482)], FULL, 16, us=A.BOX, vs=4, tone=SATIN, rims="", layers=silk),
              limb("Lame", [(-0.17, 0.545, 0.542), (0.02, 0.538, 0.535), (0.16, 0.528, 0.524)], FULL, 9, us=A.BOX, vs=3, tone=SILVER, rims="b", back=True, thick=0.035, low=lambda th: point(0.15)(th) + 0.10 * window(th, -90, 44, 24), **fluted(18, "b")),
-             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -150, -128, -108, -90, -72, -52, -30, 0, 30, 52, 72, 90, 108, 128, 150, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
+             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -155, -135, -115, -90, -65, -45, -25, 0, 25, 45, 65, 90, 115, 135, 155, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
     return parts + stone(STEEL, (0.576, 0, 0.33), (1, 0, 0.08), 0.060)
 
 
@@ -152,13 +153,14 @@ def bracer():
     point = lambda th: np.clip(1 - near(th, 90) / 62, 0, 1)
     parts = [limb("Under", [(0.10, 0.482, 0.482), (0.53, 0.482, 0.482)], FULL, 16, us=A.BOX, vs=2, tone=SATIN, rims="", layers=silk),
              limb("Vambrace", [(-0.42, 0.545, 0.545), (-0.10, 0.530, 0.530), (0.26, 0.555, 0.555)], FULL, 10, us=A.BOX, vs=5, tone=BREAST, rims="bt", back=True, thick=0.035, low=lambda th: -0.10 * point(th), high=lambda th: 0.12 * point(th), **fluted(18, "bt")),
-             A.joint(SATIN, 0.525, 0.44)]
+             A.joint(SATIN, A.ELBOW, 0.44)]
     parts += [shard(f"Elbow{i}", (0.54, y0, 0.42), (0.64, y1, z1), 0.24, SILVER, (1, 0, 0), thick=0.04, belly=0.4, curl=0.02, us=5, vs=(0, 0.3, 0.6, 1), rims="btlr", back=True, layers=lambda c, h: [(rim_of(c, 0.020), A.GILT)]) for i, (y0, y1, z1) in enumerate(((0.10, -0.42, 0.60), (0.02, 0.50, 0.62)))]
     return parts + [disc("Cop", (0.570, 0.04, 0.41), (1, 0, 0), 0.115, [(1, -0.03), (0.86, 0.03), (0.5, 0.035), (0, 0.065)], SILVER, 10)]
 
 
 def glove():
-    return [limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.505, 0.505), (0.16, 0.50, 0.50)], FULL, 20, us=A.BOX, vs=5, tone=replace(STEEL.leather, base="#2A3454", light="#4C5C88", dark="#161C30"), rims="")]
+    kid = replace(STEEL.leather, base="#2A3454", light="#4C5C88", dark="#161C30")
+    return [limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.505, 0.505), (0.16, 0.50, 0.50)], FULL, 20, us=A.BOX, vs=5, tone=kid, rims=""), A.wrist(kid)]
 
 
 # ===================================================================================== legs

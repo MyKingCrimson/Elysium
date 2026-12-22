@@ -436,8 +436,14 @@ def t_wrap(c, o, colour=None, foot=100):
     foot = float(foot)
     x = lambda y, k=0: FRONT + 34 - 66 * np.clip(y / foot, 0, 1) + k
     over = np.maximum(np.maximum((c.dx(FRONT) + FRONT - x(c.Y)) * 0.83, -(c.dx(FRONT) + 64)), c.Y - 140)
+    end = foot
+    if o.hanging() is not None and o.waistline():                                  # over a skirt the lap ends under the belt
+        over = np.maximum(over, c.Y - o.waistline())
+        end = min(foot, o.waistline() - 2)
+    own, inside = c.C.copy(), smooth(-0.6, -3.0, over)[..., None]
     c.patch(over, o.cloth, 1.2, 2.0, print_=1.0)
-    line = [(x(y), y) for y in np.linspace(-6, foot, 12)]
+    c.C = c.C * (1 - inside) + own * inside                                        # the lap keeps the shirt's pattern and shading
+    line = [(x(y), y) for y in np.linspace(-6, end, 12)]
     c.patch(c.path(line)[0] - 4.2, colour or o.trim, 1.5, 1.8)
     c.stitch([(a - 2.4, b) for a, b in line], o.thread)
     under = [(FRONT - 34, -6), (FRONT - 12, 22), (FRONT + 1, 33)]
@@ -722,7 +728,9 @@ def t_mailneck(c, o, y=26, colour="#8E949C"):
 
 def t_half(c, o, colour):
     """Left half in another dye, as heralds and storms wear it."""
-    c.dye(solid(-c.dx(FRONT)) * (np.abs(c.dx(FRONT)) < 96) + solid(c.dx(BACK)) * (np.abs(c.dx(BACK)) < 96), colour)
+    waist = o.waistline() if o.hanging() else None                                 # below the belt the skirt's own dye goes on
+    above = 1.0 if waist is None else smooth(waist + 1, waist - 1, c.Y)
+    c.dye((solid(-c.dx(FRONT)) * (np.abs(c.dx(FRONT)) < 96) + solid(c.dx(BACK)) * (np.abs(c.dx(BACK)) < 96)) * above, colour)
 
 
 def t_gold(c, o, colour="#E0B24C", seed=3):
@@ -1661,6 +1669,7 @@ class Outfit(Design):
         m, inside = smooth(0, -1.5, sd), smooth(-0.6, -3.0, sd)[..., None]
         c.H += m * cloth.H
         c.C = c.C * (1 - inside) + cloth.C * inside
+        self.cover = np.maximum(self.cover, inside)
         return c
 
     def hanging(self):
@@ -1803,6 +1812,7 @@ class Outfit(Design):
         if not any(p.split(":")[0] in NO_SHOE for p in rest):
             self.shoe(c)
         run(LEG, rest, c, self)
+        self.cover = np.zeros(c.C.shape[:2] + (1,))
         long = max([float((p.split(":") + ["0"])[1] or 40) for p in tails if p.split(":")[0] in ("skirt", "pleats")] + [96.0 for p in tails if p.startswith("flameskirt")] or [0])
         c.part(1.0 if long < 60 else 0.2)                                          # under a long skirt the legs are one shape
         run(LEG, tails, c, self)
@@ -1812,9 +1822,9 @@ class Outfit(Design):
             return c
         whole = c.C.copy()
         c.part(0.55 if long < 60 else 0.35)
-        if self.hanging() is not None:                                             # at the waist the skirt is still one piece
-            down = smooth(2, 30, c.Y)[..., None]
-            c.C = whole * (1 - down) + c.C * down
+        c.C = whole * self.cover + c.C * (1 - self.cover)                          # one cloth over both legs: the shadow between them starts below its hem
+        u = np.where(c.X < 64, c.X / 32 - 1, np.where((c.X > 128) & (c.X < 192), 5 - c.X / 32, 0))  # and the cloth does not turn away at the middle,
+        c.C *= 1 + self.cover * (1.07 / (1.07 - 0.30 * np.clip(u, 0, 1) ** 2.4) - 1)[..., None]     # so undo the limb's rounding there (Cloth.light)
         return c
 
     def shoe(self, c):

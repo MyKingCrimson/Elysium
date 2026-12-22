@@ -8,11 +8,12 @@ local ClothSolver = {}
 
 export type Config = {
 	Gravity: number, -- studs/s^2, downward
-	Damping: number, -- share of velocity lost per second
+	Damping: number, -- share of its velocity against its own pin lost per second (its swing, not the body's walk)
 	Drag: number, -- how hard the air drags the cloth along (per second)
 	Iterations: number, -- constraint passes per substep
 	Stretch: number, -- 0..1 how fully a link is pulled back to its length per pass
 	Bend: number, -- 0..1 how strongly a point is kept from folding onto the one two rows up
+	Fold: number?, -- 0..1 the length two links in a row keep at least, against folding (Bend)
 	Step: number, -- about how long a substep is, seconds; every frame gets at least one
 	MaxSteps: number, -- substeps per frame at most; the rest of the time is dropped
 	Teleport: number, -- studs a pin may jump in one frame before the cloth is re-hung
@@ -105,6 +106,8 @@ end
 -- How far along `dir` from `p` the far face of the box lies, or nil when the line misses the box or the box is wholly behind.
 local function exitDistance(p: vector, dir: vector, box: Box): number?
 	local rel = p - box.centre
+	local beside = rel - dir * vector.dot(rel, dir)
+	if vector.dot(beside, beside) > vector.dot(box.half, box.half) then return nil end -- the line passes well clear of it
 	local near, far = -math.huge, math.huge
 	local half = box.half
 	for axis = 1, 3 do
@@ -146,19 +149,22 @@ end
 
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local cfg, cols, rows, pos, prev = cloth.cfg, cloth.cols, cloth.rows, cloth.pos, cloth.prev
-	local keep = math.max(0, 1 - cfg.Damping * h) * h / cloth.last
+	local pace, calm = h / cloth.last, math.min(1, cfg.Damping * h)
 	cloth.last = h
 	local pull = cfg.Gravity * h * h
 	local down, falls = vector.create(0, -pull, 0), env.fall
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
 	local boxes = env.boxes
+	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
 	for col = 1, cols do
+		with[col] = pins[col] - pos[col]
 		pos[col], prev[col] = pins[col], pins[col]
 	end
 	for i = cols + 1, cols * rows do
 		local p = pos[i]
-		local velocity = (p - prev[i]) * keep
+		local velocity = (p - prev[i]) * pace
+		velocity += (with[(i - 1) % cols + 1] - velocity) * calm
 		-- the air: cloth is dragged toward the wind's own speed, a little unevenly so it ripples
 		local ripple = 1 + env.flutter * math.sin(cloth.clock * 7.3 + i * 1.7)
 		local air = (env.wind * ripple - velocity / h) * math.min(1, cfg.Drag * h)
@@ -178,7 +184,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 					local top = i - 2 * cols
 					local delta = pos[i] - pos[top]
 					local dist = vector.magnitude(delta)
-					local least = (cloth.down[i] + cloth.down[i - cols]) * 0.8
+					local least = (cloth.down[i] + cloth.down[i - cols]) * (cfg.Fold or 0.8)
 					if dist > 1e-5 and dist < least then
 						pos[i] += delta * ((least - dist) / dist * cfg.Bend)
 					end
@@ -207,6 +213,28 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				end
 			end
 			pos[i] = p
+		end
+		if last and boxes and outward then
+			-- the sheet between the points: a knee or a boot smaller than a cell must not come through its middle either
+			for row = 2, rows - 1 do
+				for col = 1, cols - 1 do
+					local i = at(cloth, col, row)
+					if cloth.across[i] > 0 then
+						local middle = (pos[i] + pos[i + 1] + pos[i + cols] + pos[i + cols + 1]) * 0.25
+						local dir, most = vector.normalize(outward[col] + outward[col + 1]), 0
+						for _, box in ipairs(boxes) do
+							most = math.max(most, exitDistance(middle, dir, box) or 0)
+						end
+						if most > 0 then
+							local out = dir * most
+							pos[i] += out
+							pos[i + 1] += out
+							pos[i + cols] += out
+							pos[i + cols + 1] += out
+						end
+					end
+				end
+			end
 		end
 	end
 end

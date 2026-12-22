@@ -1,9 +1,10 @@
-"""Builds roblox/install/install_armour_roster.lua: item data and recipe wiring for the armour roster.
+"""Builds roblox/install/install_armour_roster.lua (armour) and install_outfits.lua (drawn outfits): item data and recipe wiring.
 
 Purpose: the hide and lore items go into the live EquipmentData, and the forged armour's four
 cuts (recipes, looks, skill gates) are patched into the live crafting and skill modules in place,
 hunk by hunk, so other threads' newer code in the place is kept.
 Dependencies: git (the hunks are this branch's changes since BASE), roblox/install/armour_items.lua.txt.
+The outfits come in on their own (their sheets are uploaded separately, install/upload_outfits.lua), so either can go first.
 Usage: python roblox/tools/build_install_armour.py [base-commit]
 Run in Studio (edit mode) after install_armour_refresh.lua and install_cloth_sim.lua. Safe to run again.
 """
@@ -17,9 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = sys.argv[1] if len(sys.argv) > 1 else "origin/claude/elysium-world-database-ysdxud"
 PATCHED = ["craft/CraftConfig.lua", "craft/CraftData.lua", "craft/Recipes.lua", "craft/ForgeClient.lua", "skills/SkillConfig.lua", "skills/SkillData.lua",
-           "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua"]
+           "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua",
+           "craft/RecipeConfig.lua", "craft/CraftFramework.lua", "craft/BulkService.lua", "craft/CraftBookClient.lua"]
+OUTFIT_PATCHED = ["craft/RecipeConfig.lua", "src/server/EquipmentService.lua"]
+OUTFIT_WHOLE = ["src/shared/BodyCloth.lua", "src/shared/WardrobeConfig.lua", "src/server/Wardrobe.lua", "src/client/WardrobeClient.client.lua"]  # written whole: they belong to the drawn clothes only
+OUTFIT_ROW = 'Outfit"'  # marks the recipe hunks that belong to the outfits
 
-HEAD = r"""-- Elysium: armour roster data (hunting and lore items, forged armour in four cuts, optional thigh guards, race parts under armour). Edit mode. Safe to run again.
+HEAD = r"""-- Elysium: %WHAT%. Edit mode. Safe to run again.
 local SS = game:GetService("ServerStorage")
 local lines = {}
 local function note(text) table.insert(lines, text) end
@@ -48,26 +53,20 @@ end
 """
 
 ITEMS = r"""
--- Hide and lore armour items, before the belts in EquipmentData.
+-- %TITLE%, in EquipmentData. The outfits' block sits before the armour sets', and both before the belts.
 do
 	local m = find("EquipmentData")
 	local block = [==[%ITEMS%]==]
 	if not m then
 		note("EquipmentData: NOT FOUND")
-	elseif string.find(m.Source, "[ArmourSets]", 1, true) then
-		local a = string.find(m.Source, "\t-- [ArmourSets]", 1, true)
-		local b = string.find(m.Source, "\t-- Belts", 1, true)
-		if a and b and a < b then
-			m.Source = string.sub(m.Source, 1, a - 1) .. block .. string.sub(m.Source, b)
-			note("EquipmentData: armour sets replaced")
-		else
-			note("EquipmentData: NOT APPLIED (markers out of order)")
-		end
 	else
-		local b = string.find(m.Source, "\t-- Belts", 1, true)
-		if b then
-			m.Source = string.sub(m.Source, 1, b - 1) .. block .. string.sub(m.Source, b)
-			note("EquipmentData: armour sets added")
+		local from = string.find(m.Source, "\t-- [%MARK%]", 1, true)
+		local to = string.find(m.Source, "\t-- Belts", from or 1, true)
+		local nextBlock = string.find(m.Source, "\t-- [ArmourSets]", (from or 0) + 1, true)
+		if nextBlock and to and nextBlock < to then to = nextBlock end
+		if to then
+			m.Source = string.sub(m.Source, 1, (from or to) - 1) .. block .. string.sub(m.Source, to)
+			note("EquipmentData: %TITLE% " .. (if from then "replaced" else "added"))
 		else
 			note("EquipmentData: NOT APPLIED (no Belts anchor)")
 		end
@@ -75,9 +74,16 @@ do
 end
 """
 
+WHOLE = r"""
+do
+	local m = find("%NAME%")
+	if m then m.Source = %SOURCE% note("%NAME%: written") else note("%NAME%: NOT FOUND") end
+end
+"""
+
 TAIL = r"""
-local report = SS:FindFirstChild("ArmourRosterReport") or Instance.new("StringValue")
-report.Name = "ArmourRosterReport"
+local report = SS:FindFirstChild("%REPORT%") or Instance.new("StringValue")
+report.Name = "%REPORT%"
 report.Value = table.concat(lines, "\n")
 report.Parent = SS
 print(report.Value)
@@ -109,18 +115,31 @@ def hunks(old: str, new: str) -> list[tuple[str, str]]:
     return out
 
 
-def main() -> None:
-    text = HEAD + ITEMS.replace("%ITEMS%", (ROOT / "install" / "armour_items.lua.txt").read_text())
-    count = 0
-    for path in PATCHED:
+def patches(paths: list[str], outfits: bool) -> list[str]:
+    """The hunk calls of these files; of the recipe list, only the outfits' rows or only the rest."""
+    calls = []
+    for path in paths:
         old = subprocess.run(["git", "show", f"{BASE}:roblox/{path}"], capture_output=True, text=True, check=True, cwd=ROOT).stdout
-        name = Path(path).stem
         for index, (was, now) in enumerate(hunks(old, (ROOT / path).read_text()), 1):
-            text += f"hunk({name!r}, {index}, {long_string(was)}, {long_string(now)})\n".replace(f"hunk('{name}'", f'hunk("{name}"')
-            count += 1
-    target = ROOT / "install" / "install_armour_roster.lua"
-    target.write_text(text + TAIL)
-    print(target, len(text), "bytes;", count, "hunks")
+            if path.endswith("RecipeConfig.lua") and (OUTFIT_ROW in now) != outfits:
+                continue
+            calls.append(f'hunk("{Path(path).stem}", {index}, {long_string(was)}, {long_string(now)})\n')
+    return calls
+
+
+def write(target: str, what: str, report: str, title: str, mark: str, items: str, calls: list[str]) -> None:
+    block = ITEMS.replace("%TITLE%", title).replace("%MARK%", mark).replace("%ITEMS%", (ROOT / "install" / items).read_text())
+    text = HEAD.replace("%WHAT%", what) + block + "".join(calls) + TAIL.replace("%REPORT%", report)
+    (ROOT / "install" / target).write_text(text)
+    print(target, len(text), "bytes;", len(calls), "steps")
+
+
+def main() -> None:
+    write("install_armour_roster.lua", "armour roster data (hunting and lore items, forged armour in four cuts, Steelmaw's two-skill recipes, optional thigh guards, race parts under armour)",
+          "ArmourRosterReport", "Hide and lore armour items", "ArmourSets", "armour_items.lua.txt", patches(PATCHED, False))
+    whole = [WHOLE.replace("%NAME%", Path(path).name.split(".")[0]).replace("%SOURCE%", long_string((ROOT / path).read_text())) for path in OUTFIT_WHOLE]
+    write("install_outfits.lua", "drawn outfits (underarmour with its own legs), their recipes and the bigger wardrobe",
+          "OutfitsReport", "Drawn outfits", "Outfits", "wardrobe_items.lua.txt", whole + patches(OUTFIT_PATCHED, True))
 
 
 if __name__ == "__main__":

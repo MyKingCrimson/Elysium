@@ -12,6 +12,8 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
+local THIN = table.clone(Data.Solver)
+for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
 
 type Reach = { left: number, right: number, front: number, back: number }
 type Entry = {
@@ -21,6 +23,7 @@ type Entry = {
 	cloth: Solver.Cloth,
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
+	shown: { vector }, -- where each point is drawn, in the part's space (see Data.Follow)
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -95,7 +98,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -114,7 +117,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -255,12 +258,13 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 		local limb = char:FindFirstChild(name)
 		if limb and limb:IsA("BasePart") then
 			local bare = spec.Bare and spec.Bare[name]
-			local frame, grow = limb.CFrame, bare or Data.BlockMargin
+			local frame, grow = limb.CFrame, bare or (spec.Grow and spec.Grow[name]) or Data.BlockMargin
 			local reach = (not bare and entry.armor[name]) or NO_ARMOR
 			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {
 				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
-				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, 0, grow + (reach.back + reach.front) * 0.5)) :: any,
+				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
+				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow + (reach.back + reach.front) * 0.5)) :: any,
 			})
 		end
 	end
@@ -319,8 +323,10 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
 	end
 	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	-- the more upright the body is, the more this is plain weight, so after a dash the cloth drops at once
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
 	for col = 1, entry.cloth.cols do
-		local lean = down * Data.CarryDown - (outward[col] :: any) * Data.CarryCling
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
 		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
 	end
 	return entry.fall
@@ -361,6 +367,7 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	end
 end
 
+local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -371,6 +378,7 @@ local function advance(entry: Entry, dt: number)
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
 		entry.hanging, entry.from, entry.share = false, nil, 0
+		table.clear(entry.shown)
 	end
 	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
@@ -381,10 +389,19 @@ local function advance(entry: Entry, dt: number)
 		outward = outward, inward = Data.InwardSlack,
 		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
+	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go.
+	local shown, follow = entry.shown, 1 - math.exp(-Data.Follow * dt)
+	for i, p in ipairs(cloth.pos) do
+		local to = partCFrame:PointToObjectSpace(p :: any) :: any
+		local was = i > cols and shown[i] or to
+		shown[i] = was + (to - was) * follow
+		drawn[i] = (partCFrame * (shown[i] :: any)) :: any
+	end
 	for row = 2, rows do
 		for col = 1, cols do
 			local i = (row - 1) * cols + col
-			entry.bones[i].WorldCFrame = frameAt(cloth.pos, cols, rows, col, row) * entry.offset[i]
+			entry.bones[i].WorldCFrame = frameAt(drawn, cols, rows, col, row) * entry.offset[i]
 		end
 	end
 end

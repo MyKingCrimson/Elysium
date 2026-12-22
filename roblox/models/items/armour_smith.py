@@ -116,9 +116,20 @@ def coat_sleeve(tone, r=0.585, quilted=True):
 def joint(tone, z, r=0.46):
     """The coat's cloth inside an elbow or knee: a drum round the hinge at height z, so a bent limb shows cloth and no gap.
     It stays inside the limb's block (half a stud, less the wear padding of ItemModels), so it never pokes through a drawn sleeve when the coat is off."""
-    turn = [-24, 0, 28, 50, 68, 82, 90]
-    return limb("Joint", [(z + r * math.sin(math.radians(a)), 0.46, max(r * math.cos(math.radians(a)), 0.012)) for a in turn], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=7, tone=tone, rims="",
-                relief=lambda c: 0.020 * (noise(c.x * 0.5, c.y * 2.4, 3.0, 6) - 0.5))
+    turn = [-24, 0, 22, 42, 60, 75, 86, 90]
+    pulled = lambda c: 0.009 * np.sin(c.y * 21 + 1.4 * np.sin(c.x * 3.1)) * smooth(0.30, 0.46, c.y) * smooth(1.02, 0.86, c.v)  # a few soft pulls across the bend, none where the drum closes
+    drum = limb("Joint", [(z + r * math.sin(math.radians(a)), 0.47, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=8, tone=tone, rims="", relief=pulled)
+    return [drum, lining(tone)] if z == ELBOW else drum
+
+
+def lining(tone, z=-0.527):
+    """Closes the end of a sleeve or a trouser leg with cloth, so a bent wrist shows the inside of the coat and no bare gap."""
+    return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=False)
+
+
+def wrist(tone, r=0.45):
+    """The same for a wrist, worn by a glove without a tall cuff: a rounded end inside the sleeve, so a bent hand shows no bare gap."""
+    return limb("Wrist", [(0.10, 0.495, 0.495), (0.165, 0.495, 0.495), (0.20, r * 0.96, r * 0.96), (0.32, r * 0.74, r * 0.74), (0.38, r * 0.4, r * 0.4), (0.385, 0.004, 0.004)], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=6, tone=tone, rims="")
 
 
 ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
