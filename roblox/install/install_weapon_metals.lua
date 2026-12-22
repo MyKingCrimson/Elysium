@@ -1402,6 +1402,11 @@ EveryMetal = {]==], [==[
 	},
 	-- Item types forged at the anvil or the jeweller's bench.
 ]==])
+patch(at(RS, "Craft", "CraftConfig"), "CraftConfig: maces are held", [==[
+Weight = 6 }, weapon = "Mace" },]==], [==[
+Weight = 6 },
+			note = "No mace fighting style yet: carried, not wielded" },]==], [==[
+Weight = 6 }, weapon = "Mace" },]==])
 patch(at(RS, "Craft", "CraftData"), "CraftData: metalsOf", [==[
 function D.metalsOf(]==], [==[
 -- parses "Sword_Steel@Fine"]==], [==[

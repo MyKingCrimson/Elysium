@@ -52,6 +52,8 @@ def patches() -> str:
     out = [
         patch(craft % "CraftConfig", "CraftConfig: every metal", "EveryMetal = {", config_end,
               between("craft/CraftConfig.lua", "\t-- Weapons and tools exist in every one", config_end) + config_end),
+        patch(craft % "CraftConfig", "CraftConfig: maces are held", 'Weight = 6 }, weapon = "Mace" },',
+              'Weight = 6 },\n\t\t\tnote = "No mace fighting style yet: carried, not wielded" },', 'Weight = 6 }, weapon = "Mace" },'),
         patch(craft % "CraftData", "CraftData: metalsOf", "function D.metalsOf(", '-- parses "Sword_Steel@Fine"',
               between("craft/CraftData.lua", "-- every metal a type exists in", '-- parses "Sword_Steel@Fine"') + '-- parses "Sword_Steel@Fine"'),
         patch(craft % "CraftData", "CraftData: parse", parse % "D.metalsOf(typeId)", parse % "T.metals", parse % "D.metalsOf(typeId)"),
