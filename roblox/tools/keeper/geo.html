@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf8>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type=module>
+// Reads the model's FBX files into plain lists for film.cjs and clip.py (see geo.cjs).
+import * as T from 'three'; import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+const r5=x=>Math.round(x*1e5)/1e5;
+window.read=async(files,rig)=>{const out={};
+ for(const f of files){const g=await new FBXLoader().loadAsync('/model/'+f);g.updateMatrixWorld(true);
+  g.traverse(o=>{if(!o.isMesh)return;const name=o.name.replace(/^FieldKeeper_/,''),part=rig.parts[name];if(!part)return;
+   const G=o.geometry,p=G.attributes.position.clone().applyMatrix4(o.matrixWorld),n=G.attributes.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(o.matrixWorld)),uv=G.attributes.uv;
+   // FBX (Y up, front -Z) -> the root's axes: half a turn about Y; scale and place from the listed size and middle
+   const B=new T.Box3().setFromBufferAttribute(p),size=B.getSize(new T.Vector3()),mid=B.getCenter(new T.Vector3()),k=part.size[1]/size.y,off=part.centre.map((c,i)=>c-part.pivot[i]);
+   const err=Math.max(Math.abs(size.x*k-part.size[0]),Math.abs(size.z*k-part.size[2]));if(err>.01)console.error(name+' size differs by '+err);
+   const seen=new Map(),v=[],N=[],U=[],I=[],W={},names=o.isSkinnedMesh?o.skeleton.bones.map(b=>b.name):[];
+   const ix=G.index?G.index.array:[...Array(p.count).keys()];
+   for(const i of ix){const a=[-(p.getX(i)-mid.x)*k+off[0],(p.getY(i)-mid.y)*k+off[1],-(p.getZ(i)-mid.z)*k+off[2]].map(r5),b=[-n.getX(i),n.getY(i),-n.getZ(i)].map(x=>Math.round(x*1e3)/1e3),c=[r5(uv.getX(i)),r5(uv.getY(i))],key=[...a,...b,...c].join();
+    let at=seen.get(key);if(at===undefined){at=v.length/3;seen.set(key,at);v.push(...a);N.push(...b);U.push(...c);
+     if(names.length)for(let q=0;q<4;q++){const w=G.attributes.skinWeight.getComponent(i,q),b=names[G.attributes.skinIndex.getComponent(i,q)];if(w>.001&&rig.bones[b]){(W[b]??={})[at]=r5(w)}}}
+    I.push(at)}
+   out[name]={v,n:N,uv:U,i:I};if(Object.keys(W).length)out[name].w=Object.fromEntries(Object.entries(W).map(([b,m])=>[b,Array.from({length:v.length/3},(_,i)=>m[i]||0)]))})}
+ return out};
+window.ready=1;
+</script>

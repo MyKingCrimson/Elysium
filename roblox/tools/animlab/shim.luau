@@ -59,6 +59,7 @@ local CM = {}
 function CM.Inverse(m)
 	return cf(-(m.a * m.X + m.d * m.Y + m.g * m.Z), -(m.b * m.X + m.e * m.Y + m.h * m.Z), -(m.c * m.X + m.f * m.Y + m.i * m.Z), m.a, m.d, m.g, m.b, m.e, m.h, m.c, m.f, m.i)
 end
+function CM.ToObjectSpace(m, o) return mul(CM.Inverse(m), o) end
 function CM.VectorToWorldSpace(m, v) return v3(m.a * v.X + m.b * v.Y + m.c * v.Z, m.d * v.X + m.e * v.Y + m.f * v.Z, m.g * v.X + m.h * v.Y + m.i * v.Z) end
 function CM.VectorToObjectSpace(m, v) return v3(m.a * v.X + m.d * v.Y + m.g * v.Z, m.b * v.X + m.e * v.Y + m.h * v.Z, m.c * v.X + m.f * v.Y + m.i * v.Z) end
 function CM.PointToWorldSpace(m, v) return CM.VectorToWorldSpace(m, v) + m.Position end

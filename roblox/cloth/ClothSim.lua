@@ -23,11 +23,14 @@ type Entry = {
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
+	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
 	armor: { [string]: number }, -- studs of worn armour on each limb, measured when cloths are re-ranked
 	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	from: CFrame?, -- where the part was when this cloth was last stepped
+	share: number, -- 0..1 how much of the body's movement it shares now
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
 	hanging: boolean, -- left in its rest shape (out of range or over the cap)
@@ -40,14 +43,18 @@ local sortClock = 0
 local simulated = 0
 local windField: any = nil
 
--- The frame of a cloth point: Y up along the cloth toward the pin, X across it.
+-- The frame of a cloth point: Y up along the cloth toward the pin, X across it. The axes must be made square and one long here:
+-- CFrame.fromMatrix takes them as they are, and a bone with other axes shrinks and shears the mesh round it.
 local function frameAt(pos: { vector }, cols: number, rows: number, col: number, row: number): CFrame
 	local i = (row - 1) * cols + col
 	local p = pos[i]
 	local up = (row > 1) and (pos[i - cols] - p) or (p - pos[i + cols])
 	local right = pos[(row - 1) * cols + math.min(cols, col + 1)] - pos[(row - 1) * cols + math.max(1, col - 1)]
-	if vector.magnitude(up) < 1e-4 or vector.magnitude(right) < 1e-4 then return CFrame.new(p :: any) end
-	return CFrame.fromMatrix(p :: any, right :: any, up :: any)
+	local y = (up :: any) :: Vector3
+	local out = ((right :: any) :: Vector3):Cross(y)
+	if out.Magnitude < 1e-4 then return CFrame.new(p :: any) end
+	y, out = y.Unit, out.Unit
+	return CFrame.fromMatrix(p :: any, y:Cross(out), y, out)
 end
 
 local function characterOf(part: Instance): Model?
@@ -106,7 +113,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -262,12 +269,56 @@ local function outwardOf(entry: Entry): { vector }?
 	return list
 end
 
+-- While the body rolls, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
+local function fallOf(entry: Entry, outward: { vector }?): { vector }?
+	if entry.share <= 0 or not outward then return nil end
+	local along = entry.part.CFrame * entry.restLocal[#entry.restLocal]
+	local body = (entry.part.CFrame * entry.restLocal[1]).Position
+	local down = along.Position - body
+	if Data.Kinds[entry.kind].Anchor == "LowerTorso" and entry.char then -- a coat goes with the thighs, however far they are drawn up
+		local left, right = entry.char:FindFirstChild("LeftLowerLeg"), entry.char:FindFirstChild("RightLowerLeg")
+		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
+	end
+	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	for col = 1, entry.cloth.cols do
+		local lean = down * Data.CarryDown - (outward[col] :: any) * Data.CarryCling
+		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
+	end
+	return entry.fall
+end
+
 local function hang(entry: Entry)
 	if entry.hanging then return end
 	entry.hanging = true
 	local partCFrame = entry.part.CFrame
 	for i, bone in ipairs(entry.bones) do
 		bone.WorldCFrame = partCFrame * entry.restLocal[i]
+	end
+end
+
+-- In a roll, a flip or a dash the body turns and moves far faster than cloth can follow: left to itself it stands out in
+-- spikes or flies over the head. So the faster the body goes, the more of its movement the cloth simply shares.
+local function carry(entry: Entry, to: CFrame, dt: number)
+	local from = entry.from
+	entry.from = to
+	if not from or dt <= 0 then return end
+	local move = to * from:Inverse()
+	local _, turned = move:ToAxisAngle()
+	local spin, speed = math.abs(turned) / dt, (to.Position - from.Position).Magnitude / dt
+	local share = math.max(
+		math.clamp((spin - Data.CarrySpin[1]) / (Data.CarrySpin[2] - Data.CarrySpin[1]), 0, 1),
+		math.clamp((speed - Data.CarrySpeed[1]) / (Data.CarrySpeed[2] - Data.CarrySpeed[1]), 0, 1)
+	) * Data.CarryMost
+	share = math.max(share, entry.share - dt / Data.CarryFade)
+	entry.share = math.max(share, 0)
+	if share <= 0 then return end
+	local cloth = entry.cloth
+	local calm = math.min(1, share * Data.CarryCalm * dt)
+	for i = cloth.cols + 1, cloth.cols * cloth.rows do
+		local p, was = cloth.pos[i], cloth.prev[i]
+		p += ((move * (p :: any)) - p) * share
+		was += ((move * (was :: any)) - was) * share
+		cloth.pos[i], cloth.prev[i] = p, was + (p - was) * calm
 	end
 end
 
@@ -280,15 +331,16 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging = false
+		entry.hanging, entry.from, entry.share = false, nil, 0
 	end
+	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack,
-		boxes = blocksOf(entry), late = underOf(entry, outward),
+		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
 	for row = 2, rows do
 		for col = 1, cols do
