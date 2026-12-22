@@ -28,6 +28,9 @@ local outfits: { [string]: { [string]: string } } = {
 
 	-- trades -------------------------------------------------------------------------------------------------
 	smith = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Belt = "LeatherBelt", Gloves = "BoarGloves" },
+	-- the two whose own pieces (gear, below) bring the belt and the gloves
+	brannock = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
+	tavern = { Underarmor = "WoolTunic", Pants = "PaddedHose" },
 	road_crew = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Gloves = "DeerGloves", Boots = "DeerBoots" },
 	waystation = { Underarmor = "ViaticCoat", Pants = "ViaticBreeches" },
 
@@ -79,12 +82,29 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+local function both(model: string, part: string): { { model: string, part: string } }
+	return { { model = model, part = "Left" .. part }, { model = model, part = "Right" .. part } }
+end
+
+local function worn(...: { { model: string, part: string } }): { { model: string, part: string } }
+	local all = {}
+	for _, pieces in ipairs({ ... }) do
+		table.move(pieces, 1, #pieces, #all + 1, all)
+	end
+	return all
+end
+
+local isolde = worn({ { model = "NpcIsolde", part = "UpperTorso" }, { model = "NpcIsoldeGown", part = "LowerTorso" } }, both("NpcIsoldeSleeve", "LowerArm"))
+
 local gear: { [string]: { { model: string, part: string } } } = {
-	joe = { { model = "NpcJoe", part = "LowerTorso" } }, -- apron, tankard
-	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" } }, -- shawl, prayer tablets
-	smith = { { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, -- apron, tongs, arm guard
-	lady = { { model = "NpcIsolde", part = "UpperTorso" } }, -- fan collar, keys
-	lady_isolde = { { model = "NpcIsolde", part = "UpperTorso" } }, -- the same person as a foe
+	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
+	joe = worn({ { model = "NpcJoe", part = "LowerTorso" }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
+	-- shawl, prayer tablets; long skirt with a bundle of forest herbs
+	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" }, { model = "NpcWennaSkirt", part = "LowerTorso" } },
+	-- sooty apron, tongs; guard on the hammer arm; forge gloves
+	smith = worn({ { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, both("NpcHaldorGlove", "Hand"), both("NpcShoe", "Foot")),
+	lady = isolde, -- fan collar and keys, gown, long sleeves
+	lady_isolde = isolde, -- the same person as a foe
 }
 
 return { outfits = outfits, notes = notes, gear = gear }

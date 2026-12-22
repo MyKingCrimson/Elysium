@@ -103,9 +103,9 @@ local places: { [string]: Place } = {
 
 local spawns: { Spawn } = {
 	-- Hearthholm (The sealed keep) -------------------------------------------------------------------------------
-	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
+	{ id = "joe", outfit = "tavern", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
 	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
-	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm" },
+	{ id = "smith", outfit = "brannock", barks = "hearthholm", faction = "hearthholm" },
 	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
 	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },

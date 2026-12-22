@@ -259,7 +259,10 @@ def _skin_mesh(name, layer, surf, us, vs, thick, relief, families, region, weigh
     if thick:
         verts = np.concatenate([verts, (p - normal * thick).reshape(-1, 3)])
         lines = [[(i, 0) for i in range(nu)], [(i, nv - 1) for i in range(nu)][::-1], [(0, j) for j in range(nv)][::-1], [(nu - 1, j) for j in range(nv)]]
+        closed = np.allclose(p[:, 0], p[:, -1], atol=1e-5)  # a skirt or cuff that meets itself needs no wall along the seam
         for side, line in enumerate(lines):
+            if closed and side in (1, 2):
+                continue
             for step, ((i0, j0), (i1, j1)) in enumerate(zip(line, line[1:])):
                 a, b = i0 * nv + j0, i1 * nv + j1
                 faces.append((a, count + a, count + b, b))
