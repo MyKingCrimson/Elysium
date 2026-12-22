@@ -2819,12 +2819,12 @@ hook.OnInvoke = set
 hook.Parent = ServerStorage
 ]=] })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
-	KairosGreen = hex("#8EA99E"),
-	Health = hex("#C4605A"), -- wine
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	OnWine = hex("#14110F"), -- text on a wine fill
 ]=], [=[
-	KairosGreen = hex("#8EA99E"),
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
 	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
-	Health = hex("#C4605A"), -- wine
+	OnWine = hex("#14110F"), -- text on a wine fill
 ]=] }, { [=[
 	Wax = hex("#8F3C3C"),
 }

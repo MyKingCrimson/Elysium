@@ -4,8 +4,10 @@ OUT = 'install_video_fx.lua'
 NEW = [('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'), ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'), ('ReplicatedStorage.StrikeFX', 'ModuleScript', 'roblox/src/shared/StrikeFX.lua'), ('StarterPlayer.StarterPlayerScripts.StrikeClient', 'LocalScript', 'roblox/src/client/StrikeClient.client.lua'), ('StarterPlayer.StarterPlayerScripts.LootMarks', 'LocalScript', 'roblox/src/client/LootMarks.client.lua')]
 PATCHES = [
 	('ReplicatedStorage.ElysiumTheme', [
+		('\tGold = hex("#C2A059"), -- hope. Rule 3: gold is earned\n\tOnWine = hex("#14110F"), -- text on a wine fill\n',
+		 '\tGold = hex("#C2A059"), -- hope. Rule 3: gold is earned\n\tCastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold\'s hue lit from inside; effects only, not UI\n\tOnWine = hex("#14110F"), -- text on a wine fill\n'),
 		('\tTide = hex("#8FB0D6"),\n\tHealth = hex("#C4605A"), -- wine\n',
-		 '\tTide = hex("#8FB0D6"),\n\t-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide\n\tKairosGreen = hex("#8EA99E"),\n\tCastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold\'s hue lit from inside; effects only, not UI\n\tHealth = hex("#C4605A"), -- wine\n'),
+		 '\tTide = hex("#8FB0D6"),\n\t-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide\n\tKairosGreen = hex("#8EA99E"),\n\tHealth = hex("#C4605A"), -- wine\n'),
 		('\tWax = hex("#8F3C3C"),\n}\n',
 		 '\tWax = hex("#8F3C3C"),\n}\n-- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.\nUI.Strike = {\n\tCut = hex("#FFFFFF"), -- the plain strike\n\tFireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),\n\tStorm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"),\n\tSeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),\n\tHoly = UI.Color.CastGold,\n\tBlood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), -- near-black with a faint glow (owner\'s pick, Dec 22); never red\n}\n'),
 		('UI.Color.Poise = UI.Color.Stamina\nUI.Color.Resolve = UI.Color.Mana\n',

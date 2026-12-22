@@ -37,6 +37,7 @@ UI.Color = {
 	WineOnSurface = hex("#E9E3D9"), -- small wine text on a raised ground (ink in Sunless)
 	Alarm = hex("#D9934A"), -- trouble, and nothing else
 	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
 	OnAlarm = hex("#14110F"), -- text on an alarm fill
 	FocusRing = hex("#C4605A"),
@@ -44,7 +45,6 @@ UI.Color = {
 	Tide = hex("#8FB0D6"),
 	-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide
 	KairosGreen = hex("#8EA99E"),
-	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	Health = hex("#C4605A"), -- wine
 	Stamina = hex("#7FB09A"), -- verdigris
 	Mana = hex("#8FB0D6"), -- tide

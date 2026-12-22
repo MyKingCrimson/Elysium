@@ -2893,13 +2893,19 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 ]=] })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	OnWine = hex("#14110F"), -- text on a wine fill
+]=], [=[
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
+	OnWine = hex("#14110F"), -- text on a wine fill
+]=] }, { [=[
 	Tide = hex("#8FB0D6"),
 	Health = hex("#C4605A"), -- wine
 ]=], [=[
 	Tide = hex("#8FB0D6"),
 	-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide
 	KairosGreen = hex("#8EA99E"),
-	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	Health = hex("#C4605A"), -- wine
 ]=] }, { [=[
 	Wax = hex("#8F3C3C"),
