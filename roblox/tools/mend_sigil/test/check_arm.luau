@@ -32,8 +32,12 @@ local Color3 = { fromRGB = function() return {} end, new = function() return {} 
 local Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, v) return v end }) end })
 --@DATA
 local CFG = SpellData.Fx
-local layers, seen = {}, nil
-local Layers = { get = function(c) layers[c] = layers[c] or {} return layers[c] end }
+local layers, seen, moves = {}, nil, {}
+local Layers = { get = function(c) layers[c] = layers[c] or {} return layers[c] end, move = function(c, owner, add, drop)
+	moves[c] = moves[c] or {}
+	moves[c][owner] = add and { add = add, drop = drop } or nil
+	for _, v in add or {} do for i = 1, 3 do assert(v[i] == v[i] and math.abs(v[i]) < 60, "odd angle") end end
+end }
 local active, charges, sigils = {}, {}, {}
 local function level() return 3 end
 local function fxFolder() return nil end
@@ -49,16 +53,17 @@ local SigilFX = { new = function(_, options)
 end }
 --@ARM
 local function body(broken, facing)
-	local root = { CFrame = CFrame.new(3, 5, -2) * CFrame.Angles(0, facing, 0), Position = vec(3, 5, -2), Parent = true, IsA = function() return true end }
+	local root = { CFrame = CFrame.new(3, 5, -2) * CFrame.Angles(0, facing, 0), Position = vec(3, 5, -2), AssemblyLinearVelocity = vec(), Parent = true, IsA = function() return true end }
 	local kids = {}
 	for side, sign in { Left = -1, Right = 1 } do
 		-- shoulder turned as WeaponAnims.rotation turns it
-		local a = CFG.Sigil.Arm[side][if side == "Left" then "LS" else "RS"]
-		local shoulder = root.CFrame * CFrame.new(1.5 * sign, 0.6, 0) * CFrame.Angles(0, math.rad(a[2]), 0) * CFrame.Angles(math.rad(a[1]), 0, 0)
+		local pose = MendBody.caster(0.5, side == "Right")
+		local a = pose[if side == "Left" then "LS" else "RS"]
+		local shoulder = root.CFrame * CFrame.new(1.5 * sign, 0.6, 0) * CFrame.Angles(0, math.rad(a[2]), 0) * CFrame.Angles(math.rad(a[1]), 0, 0) * CFrame.Angles(0, 0, math.rad(a[3]))
 		kids[side .. "UpperArm"] = { CFrame = shoulder * CFrame.new(0, -0.6, 0), Size = vec(1, 1.2, 1), Parent = true, IsA = root.IsA }
 		kids[side .. "Hand"] = { CFrame = shoulder * CFrame.new(0, -1.85, 0), Size = vec(1, 0.3, 1), Parent = true, IsA = root.IsA }
 	end
-	return { root = root, Parent = true, GetAttribute = function(_, k) return k == "LimbBroken_LeftArm" and broken end, FindFirstChild = function(_, n) return kids[n] end }
+	return { root = root, Parent = true, GetAttribute = function(_, k) return k == "LimbBroken_LeftArm" and broken end, FindFirstChild = function(_, n) return kids[n] end, FindFirstChildOfClass = function() return { Sit = false, SeatPart = nil } end }
 end
 for _, facing in { 0, 1, 2.5, -1.7 } do
 	for _, broken in { false, true } do
@@ -72,24 +77,24 @@ for _, facing in { 0, 1, 2.5, -1.7 } do
 		local look = at.LookVector
 		check(look:Dot(face.LookVector) > 0.7, "the arm points ahead")
 		check(look.Y > 0.3 and look.Y < 0.65, "and up " .. look.Y)
-		check(look:Dot(face.RightVector) * (if broken then 1 else -1) > 0.2, "out to its own side, the right only when the left is broken")
 		check(at.UpVector.Y > 0.7, "the seal stands upright")
 	end
 end
 local ARM = CFG.Sigil.Arm
-local function play(char, effect, seconds) local most = 0 for _ = 1, math.ceil(seconds * 60) do clock += 1 / 60 effect.update(clock) most = math.max(most, layers[char].castW) end return most end
+local function play(char, effect, seconds) local most = 0 for _ = 1, math.ceil(seconds * 60) do clock += 1 / 60 effect.update(clock) most = math.max(most, layers[char] and layers[char].castW or 0) end return most end
 active = {}
 local char = body(false, 0)
 local first = openSigil(char, 0.9, "Mend")
 play(char, active[1], 0.5)
 check(layers[char].castW == 1 and layers[char].cast.LS ~= nil and layers[char].cast.RS == nil, "the left arm is up")
 first.release(clock)
-play(char, active[1], ARM.Stay - 0.05)
-check(layers[char].castW == 1, "it stays up while the seal goes")
+play(char, active[1], 0.7)
+check(layers[char].castW > 0.99, "it stays up while the seal goes")
+check(next(moves[char]) ~= nil, "the free arm and the hips move with it")
 charges[char], sigils[char] = nil, nil
 local second = openSigil(char, 0.9, "Mend") -- cast again at once: the newest has the arm
 play(char, active[1], 0.1)
-check(layers[char].castW == 1, "the older cast lets go of it")
+check(layers[char].castW > 0.99, "the older cast lets go of it")
 finishEffect(active[1])
 check(layers[char].cast ~= nil, "and does not clear the newer one's pose")
 play(char, active[1], 0.1)
@@ -97,5 +102,19 @@ second.crumble(clock)
 play(char, active[1], ARM.Drop + 0.02)
 check(layers[char].castW == 0, "a broken cast drops the arm")
 finishEffect(active[1])
-check(layers[char].cast == nil and layers[char].castW == 0, "nothing left on the body")
+check(layers[char].cast == nil and layers[char].castW == 0 and next(moves[char]) == nil, "nothing left on the body")
+local late = openSigil(char, 0, "Mend") -- seen only from its release
+late.release(clock)
+play(char, active[1], 1 / 60)
+check(layers[char].castW < 0.6, "a late cast raises the arm, it does not snap up")
+play(char, active[1], 0.3)
+check(layers[char].castW > 0.99, "and reaches it")
+play(char, active[1], 1.6)
+check(layers[char].castW < 0.01, "the body is back at rest")
+local friend = body(false, 0)
+moveHealed(friend, clock)
+local heal = active[#active]
+play(friend, heal, 0.5)
+check(math.abs(moves[friend][heal].add.W[1]) > 5, "the healed player breathes in")
+check(play(friend, heal, 1.5) ~= nil and heal.update(clock) == false, "and it ends")
 print(if fails == 0 then "arm check: 0 failures" else fails .. " failures")

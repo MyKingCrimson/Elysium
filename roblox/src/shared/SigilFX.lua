@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws a spell's wedge-script sigil round the casting arm on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
 -- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
--- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), pooled().
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), threadColours(layout), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -254,6 +254,13 @@ function Sigils.woundTint(layoutName: string, since: number): (Color3, boolean)
 	local base = (Theme.Color[design.Color] :: Color3):Lerp(Theme.Color[design.Settle], cooled)
 	local gain = rule.Gain
 	return Color3.new(base.R * gain, base.G * gain, base.B * gain), cooled >= 1
+end
+
+-- The light of a spell's thread and what it cools to (WoundPieces sews with it).
+function Sigils.threadColours(layoutName: string): (Color3?, Color3?)
+	local design = CFG.Layouts[layoutName]
+	if not design then return nil, nil end
+	return Theme.Color[design.Color], Theme.Color[design.Settle]
 end
 
 function Sigils.pooled(): number

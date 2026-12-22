@@ -9,7 +9,10 @@
 --             an absolute pose, e.g. a broken arm hanging limp
 --   additive  rotation added on top, in the parent's space: flinches, sway
 --   drop      studs the whole body sinks (buckling knees)
---   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight
+--   cast      the arm a caster holds a sigil on (SpellFX): s.cast[key] = {x, y, z}, s.castW = weight,
+--             s.castK[key] = share of that weight for one joint (default 1)
+--   moves     whole-body movements other effects add, each under its own owner: L.move(char, owner, add, drop); nil add ends it.
+--             Kept apart from add and drop, which ConditionClient rebuilds every frame
 -- Angles use the WeaponAnims convention (degrees, parent space).
 -- Modules are shared by every LocalScript on a client, so writers and
 -- CombatClient see the same table.
@@ -49,6 +52,14 @@ function L.clear(char)
 	states[char] = nil
 end
 
+-- A movement laid on top of everything else, by one owner (any table or string). add = { [key] = {x, y, z} } or nil to end it.
+function L.move(char, owner, add, drop)
+	local s = L.get(char)
+	s.moves = s.moves or {}
+	s.moves[owner] = add and { add = add, drop = drop or 0 } or nil
+	if next(s.moves) == nil then s.moves = nil end
+end
+
 -- True while a spell holds the character's arm up: two-handed weapons then let the left hand go.
 function L.casting(char)
 	local s = states[char]
@@ -77,10 +88,20 @@ function L.apply(char, key, joint, cf)
 	-- [ElysiumMendSigil] the arm that casts, held out through its sigil
 	local held = s.cast and s.cast[key]
 	if held and s.castW and s.castW > 0.001 then
-		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1))
+		cf = cf:Lerp(ANIM.toJoint(joint, held), math.min(s.castW, 1) * (s.castK and s.castK[key] or 1))
 	end
-	if key == "R" and s.drop ~= 0 then
-		cf = ANIM.offset(joint, Vector3.new(0, -s.drop, 0)) * cf
+	local drop = s.drop
+	if s.moves then
+		for _, move in pairs(s.moves) do
+			local more = move.add[key]
+			if more and (more[1] ~= 0 or more[2] ~= 0 or more[3] ~= 0) then
+				cf = ANIM.toJoint(joint, clampA(more)) * cf
+			end
+			drop += move.drop
+		end
+	end
+	if key == "R" and drop ~= 0 then
+		cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf
 	end
 	return cf
 end

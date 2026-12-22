@@ -56,6 +56,8 @@ export type Mark = {
 	draw: string?, variant: number?, single: boolean?, tint: string?, layer: number?, blocks: boolean?,
 	-- anatomical marks: wear = only over a piece (or garment) of this material; tint "worn" = that piece's colour
 	wear: string?,
+	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
+	piece: string?, long: number?, healing: boolean?, flat: boolean?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -408,35 +410,64 @@ local T_WOUND = { 0, 0.25, 0.55, 0.95 } -- fresh, closing (stitched with verdigr
 local T_WORN = { 0, 0.25, 0.6, 0.9 } -- the damage to what is worn goes with the injury under it
 local T_BLOOD = { 0, 0.12, 0.3, 0.45 } -- blood is the first thing Mend clears
 
-local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }): Recipe
+-- Damage with real depth (WoundPieces, approved by the owner Dec 22): these take the place of the flat drawings below once
+-- their meshes are in the place. Until then the drawings show as before.
+-- worn: material -> cause -> what is built for tiers 1..3 { kind, studs long on a torso }; what is missing keeps its drawing
+local PIECE_WORN = {
+	cloth = { cut = { { "Cloth", 0.6 }, { "Cloth", 1.05 }, { "Cloth", 1.3 } }, pierce = { { "Cloth", 0.32 }, { "Cloth", 0.42 }, { "Cloth", 0.55 } } },
+	leather = { cut = { { "Leather", 0.6 }, { "Leather", 1.05 }, { "Leather", 1.3 } }, pierce = { { "Leather", 0.32 }, { "Leather", 0.42 }, { "Leather", 0.55 } } },
+	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
+}
+-- how damage lies on each region: share of its torso length, degrees
+local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.95, -14 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
+-- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
+local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.45 }, Open = { "Line", 0.8 } }
+-- skin drawings a ring of light draws together as they heal
+local PIECE_RING = { Bruise = true, BlackEye = true, Egg = true, Ribs = true, Flank = true, Swollen = true, Closed = true }
+
+local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }, cause: string, tier: number): Recipe
 	local spot = ANATOMY_SPOTS[group]
 	local face, x, y, part, studs = spot[1], spot[2], spot[3], spot[4], spot[5]
 	local fit = WORN_FIT[group]
 	local marks: { Mark } = {}
 	for material, list in worn do
+		local built = PIECE_WORN[material] and PIECE_WORN[material][cause] and PIECE_WORN[material][cause][tier]
+		if built then
+			local lie = PIECE_FIT[group]
+			mark(marks, { face = face, at = { x, y }, size = { 1 }, turn = lie[2], shade = "Skin", piece = built[1], long = built[2] * lie[1], t = T_WORN, part = part,
+				wear = material, square = true })
+		end
 		for index, w in list do
 			local blood = not w[7]
 			mark(marks, { face = face, at = { x + w[4] * fit[1], y + w[5] * fit[1] }, size = { w[3] * fit[1] }, turn = (w[6] or 0) + fit[2], shade = "Skin",
 				draw = w[1], variant = w[2], single = true, tint = if blood then nil else "worn", layer = index - 1, t = if blood then T_BLOOD else T_WORN,
-				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0 })
+				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0, flat = blood or built ~= nil })
 		end
 	end
 	for index, k in skin do
 		local size = k[3] / studs
 		local at = { x + k[4] / studs, y + k[5] / studs }
+		local built = PIECE_SKIN[k[1]]
+		if built then
+			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
+				on = "bare", square = true })
+		elseif PIECE_RING[k[1]] then
+			mark(marks, { face = face, at = at, size = { 1 }, shade = "Skin", piece = "Ring", long = math.min(k[3], studs) * 0.8, t = T_WOUND, part = part, on = "bare", square = true,
+				min = 1, healing = true })
+		end
 		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
-			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true })
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil })
 		if k[7] then
 			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
 			for run = 1, 2 do
 				local share = if run == 1 then 0.42 else 0.32
 				mark(marks, { face = face, at = { at[1] + size * (if run == 1 then -0.1 else 0.14), at[2] - size * 0.04 }, size = { math.max(size * share, 0.07) },
 					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
-					on = "bare", square = true, min = 1 }) -- fabric does not drip: runs show on bare skin only
+					on = "bare", square = true, min = 1, flat = true }) -- fabric does not drip: runs show on bare skin only
 			end
 		end
 	end
-	return { Time = 1.6, Marks = marks }
+	return { Time = 2.4, Marks = marks } -- the thread needs 1.7 s after it lands (CloseAt)
 end
 
 local T, B = true, false -- worn entries: tinted with the piece, or blood
@@ -513,7 +544,7 @@ local function anatomyAll(): { [string]: { [string]: Recipe } }
 		local byKey: { [string]: Recipe } = {}
 		for cause, tiers in causes do
 			for tier, skin in tiers do
-				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier])
+				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier], cause, tier)
 			end
 		end
 		all[group] = byKey
@@ -556,6 +587,32 @@ local MEND = {
 		SkinTint = Color3.fromRGB(214, 204, 214) },
 	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
 	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
+	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
+	Pieces = {
+		Folder = "WoundPieces", -- in ReplicatedStorage: one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
+		-- Edge = the raised border, Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		Kinds = {
+			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			Plate = { Edge = "SplitPlateEdge", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
+			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
+			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
+			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
+			Ring = { Ring = true },
+		} :: { [string]: any },
+		Time = { -- seconds after the thread lands
+			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 1.25 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
+		},
+		Settle = "Verdigris", HotWhite = 0.6,
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22,
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.055, StitchThick = 1, StitchLean = 16, -- Gap in studs: short damage gets fewer
+		SinkDeep = 0.03, -- studs
+		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
+		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.9, Needle = 0.05, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
+		Lift = 0.004, -- studs off the surface
+		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
+		Spare = 24, -- unused copies kept of each piece
+	},
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
@@ -718,13 +775,9 @@ return {
 			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
 			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
 			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
-			-- The arm that holds it, WeaponAnims angles; the left, since the right may hold a weapon, unless the left is broken. Seconds: Stay counts from
-			-- the release, Drop from a broken cast.
-			Arm = {
-				Left = { LS = { 118, 28, 0 }, LE = { 5, 0, 0 }, LW = { 0, 0, 0 } },
-				Right = { RS = { 118, -28, 0 }, RE = { 5, 0, 0 }, RW = { 0, 0, 0 } },
-				Kick = 7, KickTime = 0.3, Raise = 0.14, Stay = 0.75, Lower = 0.35, Drop = 0.2,
-			},
+			-- The body behind it moves by MendBody: the left arm holds the seal, since the right may hold a weapon, unless the left is broken.
+			-- Seconds: Raise for a cast seen late, Drop from a broken cast. StillBelow = studs per second at which only the arm still takes the pose.
+			Arm = { Raise = 0.14, Drop = 0.2, StillBelow = 8 },
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped

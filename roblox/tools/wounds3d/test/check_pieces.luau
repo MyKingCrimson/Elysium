@@ -1,0 +1,120 @@
+-- Runs the game's own SpellFX and WoundPieces on a stub body: every look on every cover and quality level, held and healed,
+-- by itself and by a Mend. Checks for errors, leftovers and lost pieces. With DUMP it prints what is on the body, for render.html.
+local fails = 0
+local function check(ok, what) if not ok then fails += 1 if fails <= 20 then print("FAIL " .. what) end end end
+local templates = Instance.new("Folder")
+templates.Name = "WoundPieces"
+local function install()
+	for name, data in WoundPieceData do
+		local part = Instance.new("MeshPart")
+		part.Name = name
+		part.Size = data.Size
+		for _, b in data.Bones or {} do local bone = Instance.new("Bone") bone.Name = b[1] bone.Parent = part end
+		part.Parent = templates
+	end
+	templates.Parent = ReplicatedStorage
+end
+local SKIN, LINEN = Color3.fromRGB(184, 128, 94), Color3.fromRGB(165, 159, 148)
+local COVER = { plate = Color3.fromRGB(143, 146, 153), leather = Color3.fromRGB(91, 63, 44), cloth = LINEN, mail = Color3.fromRGB(120, 122, 126) }
+local BODY = { UpperTorso = { 0, 3.8, 2, 1.6, 1 }, LowerTorso = { 0, 2.8, 2, 0.4, 1 }, Head = { 0, 5.2, 1.2, 1.2, 1.2 }, LeftUpperArm = { -1.5, 4, 1, 1.2, 1 }, LeftLowerArm = { -1.5, 3, 1, 1, 1 }, LeftHand = { -1.5, 2.4, 1, 0.3, 1 },
+	RightUpperArm = { 1.5, 4, 1, 1.2, 1 }, RightLowerArm = { 1.5, 3, 1, 1, 1 }, RightHand = { 1.5, 2.4, 1, 0.3, 1 }, LeftUpperLeg = { -0.5, 2, 1, 1.2, 1 }, LeftLowerLeg = { -0.5, 1, 1, 1, 1 }, RightUpperLeg = { 0.5, 2, 1, 1.2, 1 }, RightLowerLeg = { 0.5, 1, 1, 1, 1 },
+	HumanoidRootPart = { 0, 3.6, 2, 2, 1 } }
+local function body(cover)
+	local char = Instance.new("Model")
+	char.Name = "Body"
+	for name, b in BODY do
+		local part = Instance.new("Part")
+		part.Name, part.Size, part.CFrame, part.Color, part.Transparency = name, vec(b[3], b[4], b[5]), CFrame.new(b[1], b[2], 0), SKIN, 0
+		part.AssemblyLinearVelocity = vec(0, 0, 0)
+		part.Parent = char
+	end
+	local humanoid = Instance.new("Humanoid") humanoid.Sit = false humanoid.Parent = char
+	if cover == "garment" then
+		for class, name in { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } do local g = Instance.new(class) g.Name = name g.Color3 = LINEN g.Parent = char end
+	elseif cover ~= "bare" then
+		local armour = Instance.new("Model") armour.Name = "ElysiumArmor" armour.Parent = char
+		for name, b in BODY do
+			if name == "HumanoidRootPart" then continue end
+			local piece = Instance.new("MeshPart")
+			piece.Name, piece.Size, piece.CFrame, piece.Color, piece.Transparency = name .. "Piece", vec(b[3] + 0.2, b[4] + 0.1, b[5] + 0.3), CFrame.new(b[1], b[2], 0), COVER[cover], 0
+			piece:SetAttribute("BodyPart", name) piece:SetAttribute("ArmorStyle", cover)
+			piece.Parent = armour
+		end
+	end
+	char.Parent = workspace
+	return char
+end
+local LOOKS = {}
+for _, cause in { "cut", "pierce", "blunt" } do for tier = 1, 3 do table.insert(LOOKS, cause .. tier) end end
+local REGIONS = { "Head", "Eyes", "Torso", "Core", "LeftArm", "RightLeg" }
+local function fxParts() local f = workspace:FindFirstChild("ElysiumFx") or workspace:FindFirstChild("SpellFX") if f then return #f._kids end local n = 0 for _, k in workspace._kids do if k.ClassName == "Folder" then n += #k._kids end end return n end
+local function sweep(label, level)
+	quality = level
+	local most, runs, least = 0, 0, 99
+	for _, cover in { "bare", "garment", "plate", "mail", "leather", "cloth" } do
+		local char = body(cover)
+		for _, region in REGIONS do
+			for _, look in LOOKS do
+				local where = string.format("%s q%d %s %s %s", label, level, cover, region, look)
+				local drop = SpellFX.hold(char, region, look, 5)
+				check(drop ~= nil, where .. " shows nothing")
+				local n = fxParts()
+				most = math.max(most, n) least = math.min(least, n)
+				if drop then drop() end
+				check(fxParts() == 0, where .. " leaves " .. fxParts() .. " parts when dropped")
+				if level % 2 == 1 then
+					local took = SpellFX.mend(char, region, look, 0, SpellFX.holdShare(), 5)
+					check(took ~= nil and took > 0.5 and took < 3, where .. " takes " .. tostring(took))
+					for _ = 1, math.ceil((took or 0) * 30) + 40 do tick(1 / 30) end
+					check(fxParts() == 0, where .. " leaves " .. fxParts() .. " parts when healed")
+				end
+				runs += 1
+			end
+		end
+		char.Parent = nil
+	end
+	print(string.format("%s, level %d: %d looks, %d to %d parts on the body for one injury", label, level, runs, least, most))
+end
+if not DUMP then
+	sweep("drawings only", 3)
+	install()
+	for level = 0, 3 do sweep("pieces", level) end
+	print(string.format("pieces check: %d failures", fails))
+else
+	install()
+	quality = 3
+	local function hex(c) return string.format("[%.4f,%.4f,%.4f]", c.R, c.G, c.B) end
+	local function mat(c) local p, x, y, z = c.Position, c.XVector, c.YVector, c.ZVector
+		return string.format("[%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,1]", x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z, p.X, p.Y, p.Z) end
+	local function show(char, since)
+		local rows = {}
+		for _, f in workspace._kids do
+			if f.ClassName ~= "Folder" then continue end
+			for _, part in f:GetDescendants() do
+				if (part.ClassName ~= "MeshPart" and part.Name ~= "Needle") or part.Transparency >= 1 then continue end
+				local weld = part:FindFirstChild("Hold")
+				local at = weld.Part0.CFrame * weld.C0
+				local bones = {}
+				for _, b in part._kids do if b.ClassName == "Bone" then local t = b.Transform.Position table.insert(bones, string.format('"%s":[%.4f,%.4f]', b.Name, t.Y, t.Z)) end end
+				local light = part:FindFirstChild("Light")
+				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
+					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0))
+			end
+		end
+		print("@" .. string.format('{"t":%.3f,"p":[%s]}', since, table.concat(rows, ",")))
+	end
+	for _, cover in { "bare", "garment", "leather", "plate" } do
+		local char = body(cover)
+		print('#{"cover":"' .. cover .. '"}')
+		local set = { Torso = "cut2", LeftArm = "cut2", RightLeg = "pierce3", Head = "cut1", Core = "blunt2" }
+		local drops = {}
+		for region, look in set do table.insert(drops, SpellFX.hold(char, region, look, 5)) end
+		show(char, -1)
+		for _, drop in drops do drop() end
+		for region, look in set do SpellFX.mend(char, region, look, 0, SpellFX.holdShare(), 5) end
+		strandsLand(char, 0.3)
+		for i = 1, 78 do tick(1 / 30) show(char, i / 30 - 0.3) end
+		for _ = 1, 30 do tick(1 / 30) end
+		char.Parent = nil
+	end
+end
