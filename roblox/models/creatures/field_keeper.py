@@ -25,6 +25,8 @@ MAP_SIZE = 1024
 SUPER = 2  # baked larger, then shrunk
 ROOT = np.array((0, 0, 3.0))  # the sleeper's HumanoidRootPart
 CAGE = 0.22  # studs the bake rays start outside the light mesh
+THIN = ("Grip", "Spare", "Arm")  # at their bends a wide cage would reach the other side of the limb
+CAGE_THIN = 0.07
 STUDIO_SCALE = 0.01  # Studio reads one FBX unit as 100 studs
 
 # the spine from the tail end up, over and down onto the sleeper's head, and the body's half width and half depth along it
@@ -36,10 +38,10 @@ SEGMENTS = (("TailEnd", 0, .15), ("Tail", .15, .33), ("Trunk", .33, .54), ("Neck
 SEGMENT_PARENT = {"Trunk": None, "Tail": "Trunk", "TailEnd": "Tail", "Neck": "Trunk", "Crown": "Neck"}
 ROWS = 9
 FIXED_ROWS = 2  # the lowest rows belong to the tail and never float
-EYES = ((.54, .405, .19), (.45, .665, .11), (.60, .585, .18), (.37, .33, .09), (.64, .485, .09), (.46, .495, .07))
+EYES = ((.54, .405, .15), (.45, .665, .085), (.60, .585, .18), (.38, .335, .06), (.63, .487, .07), (.46, .47, .045))
 OPEN_EYE = 2  # this one is awake: a ball of its own, bulging through the skin, with two lids
-EYE_RADIUS, LID_RADIUS, SOCKET_RADIUS = .25, .284, .325
-LID_REST = {"LidUpper": (26, 120), "LidLower": (-120, -20)}  # degrees round the eye's sideways axis: edge and hidden end
+EYE_RADIUS, LID_RADIUS, SOCKET_RADIUS = .275, .305, .34
+LID_REST = {"LidUpper": (42, 125), "LidLower": (-125, -36)}  # degrees round the eye's sideways axis: edge and hidden end
 HEAD_SCALE = 1.34
 HEAD_WAY = np.array((.03, -.93, -.36))  # where the head points
 LEG_DROP = .55  # the drawing's leg heights were measured on a sleeper held off the floor
@@ -50,7 +52,9 @@ ARMS = {  # base first, blunt tip last
 ARM_RADIUS, ARM_PIECES = .19, 7
 GRIPS = ((3.75, .22, -.25), (3.25, .34, -.12), (2.75, .2, -.05))  # height, how far the tip is from the middle, how much it drops
 SPARES = {"Spare1Right": (5.1, 1, 1.1), "Spare1Left": (5.0, -1, 1.0), "Spare2Right": (6.2, 1, 1.25), "Spare2Left": (6.1, -1, 1.15)}
-FOLDS = 9
+FOLDS = 9  # each carries two pleats, one beside the other
+PLEAT_ROUND = .84  # from here down a pleat closes in a half circle
+PLEAT_ROWS = (0, .3, .58, .84, .95, 1)
 SOFT = ("Trunk", "Tail", "Neck", "Crown")  # skinned: what is swallowed shows as a swelling that travels under the skin
 SWELL_ROWS = range(7, 1, -1)  # rows of plates; 7 lies next to the head
 
@@ -59,9 +63,9 @@ PEARL = ("#8f9ba0", "#e9ebe4")
 FLESH = ("#8d8c89", "#d9d2c4")
 ARM = ("#8f999c", "#d3d8d4")
 NAIL = ("#98a3a4", "#dfe3dc")
-HEAD = ("#222e34", "#566a6f")
+HEAD = ("#19232a", "#455860")
 SHEEN = ("#e8cfd2", "#c6e0dc", "#c8cbe4")  # the slow colour play of the pearl
-ROUGH = {"shell": .42, "pearl": .34, "flesh": .8, "arm": .74, "nail": .5, "head": .5, "eye": .72}
+ROUGH = {"shell": .42, "pearl": .34, "flesh": .8, "arm": .74, "nail": .5, "head": .4, "eye": .72}
 
 X = np.array((1.0, 0, 0))
 
@@ -173,7 +177,7 @@ def plate(i: int, c0: float, c1: float, q):
             length = max((abs(s / k) ** 5 + abs(r / k) ** 5) ** .2, 1e-6)
             an = math.atan2(r, s)
             wob = (1 + .03 * math.sin(3 * an + q[0]) + .02 * math.sin(8 * an + q[1])) / length
-            along, x = (s * wob + 1) / 2, cx + r * wob * (c1 - c0) / 2 * 1.03
+            along, x = (s * wob + 1) / 2, cx + r * wob * (c1 - c0) / 2 * 1.13
         u = u0 + (u1 - u0) * (along * 1.06 - .2 * (1 - along)) - (.028 * abs(x) ** 3 * (1.2 - along) + .012 * math.sin(9 * x + q[0]) * (1 - along))
         v, ring = at(u, x, along)
         return v, (.1 + .75 * ring * (.45 + .55 * abs(x))) * (1 - .3 * max(0, (abs(x) - .86) / .14))
@@ -248,12 +252,14 @@ def head(a, b):
                     colour = _rgb(HEAD[0]) * .7
             continue
         er *= HEAD_SCALE
-        t = np.linalg.norm(v - c) / er
+        away = v - c
+        turn = math.atan2(away[2], away[0])
+        t = np.linalg.norm(away) / er * (1 + .10 * math.sin(2 * turn + 1.9 * k) + .06 * math.sin(3 * turn + 2.3 * k))  # no two alike, none round
         if t < 2.4:
             ball = math.sqrt(max(0, 1 - min(t, 1) ** 2)) * .5  # the dull eye sits in the pit
             v = v - n * er * (.72 / (1 + math.exp((t - 1.02) * 9)) - .13 * math.exp(-((t - 1.45) / .4) ** 2) - ball * 1.15)
             if t < .92:
-                colour, rough = _mix(("#52636a", "#8f9e9e"), .6 + .5 * _clouds(v, 6, 5) - .5 * t ** 4), ROUGH["eye"]
+                colour, rough = _mix(("#3c4a50", "#7d8c8d"), .55 + .5 * _clouds(v, 6, 5) - .5 * t ** 4), ROUGH["eye"]
             else:
                 colour = colour * (1 - .5 / (1 + math.exp((t - 1.15) * 8)))
     return v, colour, rough
@@ -263,25 +269,42 @@ def _fold_centre() -> np.ndarray:
     return np.array(SPINE[-1]) + np.array((0, .04, -.96))  # the middle of the sleeper's head
 
 
+@functools.lru_cache(None)
+def _rim() -> np.ndarray:
+    return np.array([head(1, j / 72)[0] for j in range(72)]) - _fold_centre()
+
+
+def _rim_height(way: float) -> float:
+    """How high the rim of the head is on the side a fold faces."""
+    rim = _rim()
+    flat = rim[:, :2] / np.maximum(np.linalg.norm(rim[:, :2], axis=1), 1e-6)[:, None]
+    return float(rim[np.argmax(flat @ np.array((math.sin(way), -math.cos(way)))), 2] + _fold_centre()[2])
+
+
 def fold_layers(k: int):
     """The two petals of soft skin of fold k + 1 as surfaces over (u down, t across), and the way it faces."""
     rs = np.random.RandomState(3)
-    all_ = [[(2 * math.pi * (i + .5 * lay) / FOLDS + rs.uniform(-.06, .06), rs.uniform(.9, 1.1), rs.rand() * 6.28, rs.rand()) for i in range(FOLDS)] for lay in range(2)]
-    centre, wide = _fold_centre(), 2 * math.pi / FOLDS * .86
+    all_ = [[(2 * math.pi * (i + .5 * lay) / FOLDS + rs.uniform(-.03, .03), rs.uniform(.94, 1.06), rs.rand() * 6.28, rs.rand()) for i in range(FOLDS)] for lay in range(2)]
+    centre, sector = _fold_centre(), 2 * math.pi / FOLDS
 
     def layer(lay):
         a0, long, ph, _ = all_[lay][k]
 
+        top = min(.72, _rim_height(a0) - centre[2] + .16)  # begins just inside the rim, so nothing swings up over the face
+        skip = (.72 - top) / (1.72 * long)
+
         def surface(u, t):
-            x = 2 * t - 1
-            narrow = 1 - .42 * u ** 2.2 - .3 * max(0, (u - .85) / .15) ** 2
-            a = a0 + wide * 1.12 * x * narrow + .22 * math.sin(u * 3 + ph) * u
-            wrinkle = math.sin(x * 8 + ph + u * 3) * math.sin(math.pi * u)
-            r = (.80 + .24 * math.sin(math.pi * min(1, u * .95 + .05)) - .30 * u ** 2.4) * (1 - .09 * lay) + .10 * (1 - x * x) + .028 * wrinkle + .012 * math.sin(u * 10 + ph + 2 * x)
+            u, x = skip + (1 - skip) * u, 2 * t - 1
+            tip = max(0, (u - PLEAT_ROUND) / (1 - PLEAT_ROUND))
+            half = sector * (.56 - .06 * lay) * (1 - .06 * u * u) * math.sqrt(max(0, 1 - tip * tip))  # soft tongues with round ends, side by side
+            a = a0 + half * x + .12 * math.sin(u * 2.6 + ph) * u
+            soft = math.sqrt(max(0, 1 - x * x))
+            wrinkle = math.sin(u * 21 + ph + 1.5 * x) * u * (1 - u)
+            r = .845 + .12 * math.sin(math.pi * min(1, u * .9 + .08)) - .33 * u ** 2.6 - .035 * lay + (.12 - .02 * lay) * soft * (1 - .3 * tip) + .012 * wrinkle
             square = 1 / max(abs(math.sin(a)) ** 6 + abs(math.cos(a)) ** 6, 1e-6) ** (1 / 6)  # hugs the block head
             r *= .55 + .45 * square * .97
-            z = .72 - (1.74 + .12 * math.sin(ph)) * u * long * 1.02
-            return centre + np.array((math.sin(a) * r, -math.cos(a) * r, z)), .80 - .5 * abs(x) ** 2.2 + .22 * wrinkle - .25 * (1 - u) ** 3
+            z = .72 - (1.72 + .06 * math.sin(ph)) * u * long
+            return centre + np.array((math.sin(a) * r, -math.cos(a) * r, z)), .30 + .55 * soft + .3 * wrinkle - .25 * (1 - u) ** 3
         return surface, np.array((math.sin(a0), -math.cos(a0), 0))
     return layer(0), layer(1)
 
@@ -289,13 +312,7 @@ def fold_layers(k: int):
 def _fold_hinge(layer) -> np.ndarray:
     """Where a fold comes out from under the rim of the head: hinged here it lifts without rising over the face."""
     surface, outward = layer
-    centre = _fold_centre()
-    rim = [head(1, j / 72)[0] for j in range(72)]
-
-    def off(p):
-        d = (p - centre) * (1, 1, 0)
-        return -float(d.dot(outward)) / max(float(np.linalg.norm(d)), 1e-6)
-    height = min(rim, key=off)[2]
+    height = _rim_height(math.atan2(outward[0], -outward[1]))
     return min((surface(u, .5)[0] for u in np.linspace(.03, .6, 58)), key=lambda p: abs(p[2] - height))
 
 
@@ -333,7 +350,7 @@ class Mesh:
             self.uv.append([spot(j), spot(j + 1), (rect[0] + rect[2], rect[1] + rect[2])])
 
 
-SHARP = lambda name: 52 if name.startswith("Plate") else 40 if name.startswith(("Grip", "Spare")) else 78  # noqa: E731  degrees: rims of plates and the tight elbows stay crisp
+SHARP = lambda name: 52 if name.startswith("Plate") else 45 if name.startswith(("Grip", "Spare")) else 78  # noqa: E731  degrees: rims of plates and the tight elbows stay crisp
 GAP = 60.0  # studs between the UV islands of one piece; the packer closes it
 
 
@@ -403,6 +420,11 @@ class Limb:
 
     def __init__(self, path, radii, flat=1.0, kind="arm"):
         self.q = _spline([tuple(p) + (r,) for p, r in zip(path, radii)], 30)
+        # bends as wide as the limb is thick: tighter ones fold the skin through itself
+        run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1))))
+        near = np.exp(-((run[:, None] - run[None]) / (self.q[:, 3:] * 1.1)) ** 2 / 2)
+        near *= np.minimum(run, run[-1] - run)[:, None] >= np.abs(run[:, None] - run[None]) - 1e-9  # even on both sides, so the ends stay put
+        self.q[:, :3] = near @ self.q[:, :3] / near.sum(1)[:, None]
         t = np.gradient(self.q[:, :3], axis=0)
         self.t = t / np.linalg.norm(t, axis=1)[:, None]
         a = np.array((.45, 1.0, 0))
@@ -430,8 +452,7 @@ class Limb:
         an = 2 * math.pi * t
         out = a * math.cos(an) + np.cross(d, a) * math.sin(an) * self.flat
         if self.kind == "arm":
-            r *= 1 + .035 * math.sin(s * 75)
-            c = _mix(ARM, .70 - .18 * math.sin(an + .6) + .05 * math.sin(s * 14 + t * 11) * math.sin(s * 37))
+            c = _mix(ARM, .66 - .16 * math.sin(an + .6))
             soft = max(0, 1 - s / .16)  # the first part is still body
             c = c * (1 - soft) + _mix(FLESH, .75) * soft
             return self.q[i, :3] + out * r, c, ROUGH["arm"]
@@ -531,7 +552,7 @@ def pieces() -> list[dict]:
     # the soft folds, each hinged at the rim of the head; the inner layer goes with the outer one
     def draw_fold(m, fine, layers):
         for lay, (surface, outward) in enumerate(layers):
-            na, nb = (60, 40) if fine else ((6, 5) if lay == 0 else (4, 4))
+            na, nb = (72, 40) if fine else (len(PLEAT_ROWS), 4 if lay else 5)
 
             def normal(u, t, surface=surface, outward=outward, turn=[0.0]):  # noqa: B006, the true one: the tips curl, so a fixed direction would turn them inside out
                 def raw(u, t):
@@ -544,7 +565,7 @@ def pieces() -> list[dict]:
 
             for face, sign in enumerate((1, -1)):
                 def point(i, j, surface=surface, outward=outward, sign=sign):
-                    u, t = i / (na - 1), j / (nb - 1)
+                    u, t = i / (na - 1) if fine else PLEAT_ROWS[i], j / (nb - 1)
                     v, g = surface(u, t)
                     return v + normal(u, t) * sign * .05 * (1 - (2 * t - 1) ** 2) * (1 - u ** 8), _mix(FLESH, g if sign > 0 else g * .55), ROUGH["flesh"]
                 m.grid(na, nb, point, (GAP * (lay * 2 + face), 0, GAP * (lay * 2 + face) + (1.8 if sign > 0 else 1.0), .75 if sign > 0 else .42), flip=sign > 0, split=True)
@@ -562,10 +583,10 @@ def pieces() -> list[dict]:
         def point(i, j):
             th, a = math.pi * i / (rows - 1), 2 * math.pi * j / cols
             v = np.array((math.sin(th) * math.cos(a), -math.cos(th), math.sin(th) * math.sin(a)))
-            slit = v[1] < 0 and abs(v[2]) < .7 and abs(v[0]) < .16 * math.sqrt(1 - (v[2] / .7) ** 2)
-            iris = np.clip((-v[1] - .50) / .10, 0, 1)
+            slit = v[1] < 0 and abs(v[2]) < .62 and abs(v[0]) < .17 * math.sqrt(1 - (v[2] / .62) ** 2)
+            iris = np.clip((-v[1] - .74) / .06, 0, 1)
             streak = .5 + .5 * math.sin(a * 23 + 3 * math.sin(a * 5))
-            colour = np.array((.80, .78, .70)) * (1 - iris) + np.array((.38, .47, .47)) * (.8 + .35 * streak) * iris
+            colour = np.array((.86, .84, .76)) * (1 - iris) + np.array((.66, .70, .64)) * (.8 + .35 * streak) * iris
             return middle + v * EYE_RADIUS, np.array((.03, .04, .05)) if slit else colour, ROUGH["pearl"]
         m.grid(rows, cols, point, (0, 0, .9, 1.6), closed=True, flip=True)
 
@@ -597,8 +618,8 @@ def pieces() -> list[dict]:
             add(name, parent, foot, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, 0, 1, 120 if fine else 13, 14 if fine else 4, 4.2, .9, False, True), share)
             return
         bend = min(range(1, 100), key=lambda i: np.linalg.norm(limb.axis(i / 100)[0] - elbow)) / 100
-        add(name, parent, foot, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, 0, bend, 80 if fine else 6, 14 if fine else 4, 2.2, .9, False, True), share)
-        add(name + "Tip", name, elbow, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, bend, 1, 80 if fine else 8, 14 if fine else 4, 3.0, .8, True, True), share and share + "Tip")
+        add(name, parent, foot, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, 0, bend, 80 if fine else 7, 14 if fine else 4, 2.2, .9, False, True), share)
+        add(name + "Tip", name, elbow, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, bend, 1, 80 if fine else 7, 14 if fine else 4, 3.0, .8, True, True), share and share + "Tip")
 
     for s, side in ((1, "Right"), (-1, "Left")):
         for row, (z, reach, drop) in enumerate(GRIPS, 1):
@@ -618,9 +639,9 @@ def pieces() -> list[dict]:
             a, b = stops[k], stops[k + 1]
             pivot = limb.axis(a)[0]
             add(f"{name}{k + 1}", f"{name}{k}" if k else nearest_segment(first), pivot,
-                lambda m, fine, limb=limb, a=a, b=b, k=k: tube(m, limb.point, limb.radius, limb.axis, a, b, 50 if fine else (4 if k == 0 else 3), 28 if fine else 6, limb.length / count,
+                lambda m, fine, limb=limb, a=a, b=b, k=k: tube(m, limb.point, limb.radius, limb.axis, a, b, 50 if fine else (7 if k == 0 else 4 if k == 1 else 3), 28 if fine else 6, limb.length / count,
                                                                2 * math.pi * max(limb.radius((a + b) / 2), .12), k > 0, True),
-                None if name == "ArmRight" else f"ArmRight{k + 1}", limb.axis(b)[0] - pivot)
+                None if name == "ArmRight" or k < 2 else f"ArmRight{k + 1}", limb.axis(b)[0] - pivot)
     return out
 
 
@@ -792,8 +813,9 @@ def build(folder: Path) -> dict:
     fine, wire = _paint_material(bpy, image)
     for ob in highs:
         ob.data.materials.append(fine)
+    thin = [ob.name.removeprefix(f"{NAME}_").startswith(THIN) for ob in lows]
     joined = []
-    for group in (highs, lows):  # one bake for everything
+    for group in ([ob for ob, t in zip(obs, thin) if t == limbs] for limbs in (False, True) for obs in (highs, lows)):
         copies = []
         for ob in group:
             c = ob.copy()
@@ -808,13 +830,14 @@ def build(folder: Path) -> dict:
         joined.append(copies[0])
     for ob in lows + highs:
         ob.hide_render = True
-    bpy.ops.object.select_all(action="DESELECT")
-    joined[0].select_set(True), joined[1].select_set(True)
-    bpy.context.view_layer.objects.active = joined[1]
     for channel, kind in (("Color", "EMIT"), ("Roughness", "EMIT"), ("Normal", "NORMAL")):
         wire[channel]()
         image.colorspace_settings.name = "sRGB" if channel == "Color" else "Non-Color"
-        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=CAGE, max_ray_distance=CAGE * 2.6, margin=10, use_clear=True)
+        for fine_one, light_one, cage in ((joined[0], joined[1], CAGE), (joined[2], joined[3], CAGE_THIN)):
+            bpy.ops.object.select_all(action="DESELECT")
+            fine_one.select_set(True), light_one.select_set(True)
+            bpy.context.view_layer.objects.active = light_one
+            bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=cage * 2.6, margin=10, use_clear=cage == CAGE)
         px = np.empty(image.size[0] * image.size[1] * 4, np.float32)
         image.pixels.foreach_get(px)
         px = (np.clip(px.reshape(image.size[1], image.size[0], 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8)
