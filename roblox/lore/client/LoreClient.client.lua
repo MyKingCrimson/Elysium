@@ -760,7 +760,7 @@ if idleOn then
 				continue
 			end
 			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
-			drop = Life.pose(m, pose, drop, dt)
+			drop = Life.pose(m, pose, drop, dt, r.loco.phase)
 			for key, joint in pairs(r.joints) do
 				local a = pose[key]
 				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity

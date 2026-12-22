@@ -3,7 +3,7 @@
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
 -- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
---   along(model, other?, rolled): a load shared with somebody in line with them, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
+--   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +15,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart }, def: any }
+type Held = { tool: string?, set: string?, made: { BasePart } }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -36,6 +36,7 @@ local function make(name: string, model: Model): BasePart?
 		p.Material = def.box.glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	end
 	p.Name = "LifeProp"
+	p:SetAttribute("Prop", name)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = false, false, false, false, false, true
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1 = on, p
@@ -62,29 +63,36 @@ function M.hold(model: Model, tool: string?, set: string?)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made, def = tool and Props[tool] } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
 end
 
--- Every frame near the camera, for the two kinds of load that do not sit still on the body.
-function M.along(model: Model, other: Model?, rolled: number)
+-- Every frame near the camera, for the loads that do not sit still on the body. walked = studs since they first carried
+-- something, stride = where the walk is in its two steps, in radians.
+function M.along(model: Model, other: Model?, walked: number, stride: number)
 	local h = held[model]
-	local def, p = h and h.def, h and h.made[1]
-	local weld = p and p:FindFirstChildOfClass("Weld")
-	if not (weld and def and (def.partner or def.roll)) then
-		return
-	end
-	local on = weld.Part0 :: BasePart
-	if def.roll then
-		local hum = model:FindFirstChildOfClass("Humanoid")
-		local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
-		weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-rolled / def.roll, 0, 0)
-		return
-	end
-	local rear = other and other:FindFirstChild(def.part) :: BasePart?
-	if rear then
-		local at = Vector3.new(table.unpack(def.at))
-		local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
-		weld.C0 = on.CFrame:ToObjectSpace(CFrame.lookAt(a, a * 2 - b) * CFrame.new(table.unpack(def.middle)))
+	for _, one in ipairs(h and h.made or {}) do
+		local def = Props[one:GetAttribute("Prop")]
+		local weld = (def.partner or def.roll) and one:FindFirstChildOfClass("Weld")
+		if not weld then
+			continue
+		end
+		local on = weld.Part0 :: BasePart
+		if def.roll then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
+			weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-walked / def.roll, 0, 0)
+			continue
+		end
+		local rear = other and other:FindFirstChild(def.part) :: BasePart?
+		if rear then
+			local at, middle = Vector3.new(table.unpack(def.at)), def.middle
+			local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
+			local line = CFrame.lookAt(a, a * 2 - b) * CFrame.new(0, 0, middle[3])
+			if def.sway then
+				line *= CFrame.Angles(math.rad(def.sway[1]) * math.sin(stride * 2), 0, math.rad(def.sway[2]) * math.sin(stride))
+			end
+			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
+		end
 	end
 end
 

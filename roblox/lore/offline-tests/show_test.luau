@@ -6,7 +6,7 @@ store:SetAttribute("WT_Epoch", 0)
 store:SetAttribute("Life_hearthholm", true)
 local folder = Instance.new("Folder", store)
 folder.Name = "LifePropModels"
-for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropGrapes", "PropCoin", "PropPole", "PropBarrel" }) do Instance.new("MeshPart", folder).Name = n end
+for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropGrapes", "PropCoin", "PropPole", "PropTub", "PropBarrel" }) do Instance.new("MeshPart", folder).Name = n end
 
 -- two with a pole and one with a barrel, on the lanes of the village
 local town = Data.towns.hearthholm.people

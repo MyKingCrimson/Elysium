@@ -296,8 +296,9 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 	end
 end
 
--- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
-function M.pose(model: Model, pose: any, drop: number?, dt: number): number
+-- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
+-- Returns the new root drop.
+function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: number?): number
 	local b = bodies[model]
 	local a = actingOf(model)
 	local now = os.clock()
@@ -328,14 +329,14 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 		a.carry = load
 	end
 	if a.carry and a.c > 0 then
-		lay(pose, Acts[a.carry], a.c, 0, 1)
+		lay(pose, Acts[a.carry], a.c, (stride or 0) / (2 * math.pi), 1)
 	end
 	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
 	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
 	Fx.hold(model, busy and busy.tool, busy and busy.set)
 	if a.carry and w then
 		a.rolled += w.speed * dt
-		Fx.along(model, w.partner and modelOf[w.partner], a.rolled)
+		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	if ease > 0 then
 		local t = now + #model.Name * 1.7

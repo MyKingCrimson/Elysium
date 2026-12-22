@@ -93,17 +93,19 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 10, 4, 0, 0.4, 0 }, RE = { 16, 0, 0, 0.63, 0.3 }, N = { 4, 14, 0, 0.13, 0 } }, sit = true },
 }
 
--- What the arms do on the way with something in them (LifeProps); the legs go on walking.
+-- What the arms do on the way with something in them (LifeProps); the legs go on walking. A swing here counts per two steps
+-- of the walk (Locomotion), not per second: at 0.25 the right leg is in front.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
 acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
 acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
 acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 -- A pole on the right shoulders of two: the right hand holds it in front at the height of the shoulder, the left arm swings with the
 -- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
-acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole" }
+acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
 acts.carry_pole_rear = { pose = acts.carry_pole.pose }
--- Bent over a barrel that rolls ahead, both hands on it
-acts.carry_barrel = { pose = { RS = { 72, 6, 0 }, RE = { 6, 0, 0 }, LS = { 72, -6, 0 }, LE = { 6, 0, 0 }, W = { -40, 0, 0 }, N = { 26, 0, 0 } }, tool = "barrel" }
+-- Bent over a barrel that rolls ahead: palms flat on the side toward them, pushing one after the other
+acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 24, 0, 0 }, LS = { 50, -20, 0 }, LE = { 24, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
+	swing = { RS = { 6, 0, 0, 1, 0.5 }, RE = { -10, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, LE = { -10, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
