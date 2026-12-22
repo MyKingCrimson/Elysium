@@ -244,4 +244,15 @@ do
 		check(not string.find(n.text, "Amaria", 1, true) and not string.find(string.lower(n.text), "void", 1, true), "secret named in " .. id)
 	end
 end
+-- The crypt grate opens with the key and stays open for the later quest
+do
+	local st = Core.normalize(reg, nil)
+	check(#Core.gates(reg, st, "Human") == 0, "grate shut for a new character")
+	Core.setStage(reg, st, "sealed_keep", "mansion", true, {})
+	check(#Core.gates(reg, st, "Human") == 0, "grate shut before it is unlocked")
+	Core.setStage(reg, st, "sealed_keep", "crypt", true, {})
+	check(Core.gates(reg, st, "Human")[1] == "hearthholm.crypt", "grate open once unlocked")
+	Core.setStage(reg, st, "sealed_keep", "aftermath", true, {})
+	check(Core.gates(reg, st, "Human")[1] == "hearthholm.crypt", "grate still open afterwards")
+end
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

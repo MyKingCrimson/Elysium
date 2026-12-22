@@ -22,6 +22,7 @@ export type Registry = {
 	outfits: { [string]: { [string]: string } },
 	greetings: { [string]: any },
 	scenes: { any },
+	gates: { [string]: any }, -- gate id -> condition
 	foes: { [string]: any },
 	foeOrder: { string },
 	rules: { any },
@@ -49,7 +50,7 @@ function M.build(data: any): Registry
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
-		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {},
+		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
@@ -337,6 +338,9 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			bad("scene %s: node %s missing", sc.id, sc.node)
 		end
 		checkCond("scene " .. sc.id, sc.when)
+	end
+	for id, when in pairs(reg.gates) do
+		checkCond("gate " .. id, when)
 	end
 	for _, id in ipairs(reg.foeOrder) do
 		local f = reg.foes[id]

@@ -21,7 +21,7 @@ local player = Players.LocalPlayer
 local C = UI.Color
 local S = UI.Space
 
-local state = nil -- last "State" payload: { journal, hidden }
+local state = nil -- last "State" payload: { journal, hidden, gates }
 local hiddenSet = {}
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -393,6 +393,77 @@ local function refreshHidden()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Quest gates: the server says which of the map's gates (tag QuestGate, attribute GateId) this player may pass. The gate
+-- swings open and stops blocking on this client only; for everybody else it stays shut.
+---------------------------------------------------------------------------------------------------------------------
+local openGates = {} -- [gate id] = true
+local gateState = {} -- [instance] = { open, closed = CFrame, hinge = CFrame, angle = NumberValue, solid = { parts } }
+
+local function gateParts(inst)
+	local parts = {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if inst:IsA("BasePart") then table.insert(parts, inst) end
+	return parts
+end
+
+local function gateRecord(inst)
+	local g = gateState[inst]
+	if g then return g end
+	local cf, size
+	if inst:IsA("Model") then cf, size = inst:GetBoundingBox() else cf, size = inst.CFrame, inst.Size end
+	-- the hinge stands at one end of the gate's wider side
+	local out = size.X >= size.Z and Vector3.new(-size.X / 2, 0, 0) or Vector3.new(0, 0, -size.Z / 2)
+	g = { open = false, closed = inst:GetPivot(), hinge = cf * CFrame.new(out), angle = Instance.new("NumberValue"), solid = {} }
+	g.angle.Changed:Connect(function(degrees)
+		inst:PivotTo(g.hinge * CFrame.Angles(0, math.rad(degrees), 0) * g.hinge:Inverse() * g.closed)
+	end)
+	gateState[inst] = g
+	return g
+end
+
+local function setGate(inst, open, atOnce)
+	local g = gateRecord(inst)
+	if g.open == open then return end
+	g.open = open
+	if open then
+		for _, p in ipairs(gateParts(inst)) do
+			if p.CanCollide then
+				table.insert(g.solid, p)
+				p.CanCollide = false
+			end
+		end
+	else
+		for _, p in ipairs(g.solid) do p.CanCollide = true end
+		g.solid = {}
+	end
+	local degrees = open and Config.Gate.SwingDegrees or 0
+	if atOnce then g.angle.Value = degrees else UI.tween(g.angle, Config.Gate.SwingSeconds, { Value = degrees }) end
+end
+
+local function refreshGates()
+	for _, inst in ipairs(CollectionService:GetTagged("QuestGate")) do
+		setGate(inst, openGates[inst:GetAttribute("GateId") or ""] == true)
+	end
+end
+CollectionService:GetInstanceAddedSignal("QuestGate"):Connect(function(inst)
+	if openGates[inst:GetAttribute("GateId") or ""] then
+		task.defer(setGate, inst, true, true) -- it streamed in after it was unlocked
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
+	local g = gateState[inst]
+	if g then
+		-- shut it again first: the same instance can stream back in, and its closed pose is read then
+		setGate(inst, false, true)
+		inst:PivotTo(g.closed)
+		g.angle:Destroy()
+		gateState[inst] = nil
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
 -- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)
 ---------------------------------------------------------------------------------------------------------------------
 local function nameplate(model)
@@ -699,6 +770,9 @@ remote.OnClientEvent:Connect(function(kind, data)
 		hiddenSet = {}
 		for _, id in ipairs(data.hidden or {}) do hiddenSet[id] = true end
 		refreshHidden()
+		openGates = {}
+		for _, id in ipairs(data.gates or {}) do openGates[id] = true end
+		refreshGates()
 		if journalOpen then
 			fillQuests(data.journal)
 			fillStanding(data.journal)

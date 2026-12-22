@@ -93,6 +93,7 @@ function Q.payload(player: Player): any
 	return {
 		journal = journal,
 		hidden = hidden,
+		gates = Core.gates(reg, st, race),
 	}
 end
 

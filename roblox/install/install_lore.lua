@@ -826,7 +826,13 @@ local rules = {
 		effects = { { setStage = { quest = "eleventh_day", stage = "unmaking" } } } },
 }
 
-return { greetings = greetings, scenes = scenes, foes = foes, rules = rules }
+-- Gates of the map (tag QuestGate, attribute GateId) that stand open for a character while the condition holds. Each
+-- player's own game opens them, so one player's key opens nothing for the others.
+local gates = {
+	["hearthholm.crypt"] = { stageAtLeast = { quest = "sealed_keep", stage = "crypt" } }, -- "Unlock the grate."
+}
+
+return { greetings = greetings, scenes = scenes, foes = foes, rules = rules, gates = gates }
 ]=])
 script(folder(folder(lore, "Data"), "kairos"), "ModuleScript", "Q_FogParts", [=[
 --!strict
@@ -4415,6 +4421,18 @@ function M.journal(reg: any, st: State, raceId: string?): any
 	return { quests = quests, standing = standing, blocs = blocs }
 end
 
+-- Ids of the map gates that stand open for this character.
+function M.gates(reg: any, st: State, raceId: string?): { string }
+	local ctx = M.context(reg, st, raceId)
+	local out = {}
+	for id, when in pairs(reg.gates) do
+		if Conditions.eval(when, ctx) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
 export type BarkLine = { text: string, time: string?, weather: string? }
 
 -- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story
@@ -4614,6 +4632,7 @@ export type Registry = {
 	outfits: { [string]: { [string]: string } },
 	greetings: { [string]: any },
 	scenes: { any },
+	gates: { [string]: any }, -- gate id -> condition
 	foes: { [string]: any },
 	foeOrder: { string },
 	rules: { any },
@@ -4641,7 +4660,7 @@ function M.build(data: any): Registry
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
-		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {},
+		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
@@ -4929,6 +4948,9 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			bad("scene %s: node %s missing", sc.id, sc.node)
 		end
 		checkCond("scene " .. sc.id, sc.when)
+	end
+	for id, when in pairs(reg.gates) do
+		checkCond("gate " .. id, when)
 	end
 	for _, id in ipairs(reg.foeOrder) do
 		local f = reg.foes[id]
@@ -5522,6 +5544,12 @@ C.Journal = {
 	GamepadKey = nil, -- every pad button is taken (ControlsData): pads open it from the pause menu (Menu, then Journal)
 	Width = 560,
 	Height = 600,
+}
+
+-- Quest gates (client): how a gate of the map swings open for the player who may pass
+C.Gate = {
+	SwingDegrees = 100,
+	SwingSeconds = 1.1,
 }
 
 return C
@@ -6925,6 +6953,7 @@ function Q.payload(player: Player): any
 	return {
 		journal = journal,
 		hidden = hidden,
+		gates = Core.gates(reg, st, race),
 	}
 end
 
@@ -7261,7 +7290,7 @@ local player = Players.LocalPlayer
 local C = UI.Color
 local S = UI.Space
 
-local state = nil -- last "State" payload: { journal, hidden }
+local state = nil -- last "State" payload: { journal, hidden, gates }
 local hiddenSet = {}
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -7633,6 +7662,77 @@ local function refreshHidden()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Quest gates: the server says which of the map's gates (tag QuestGate, attribute GateId) this player may pass. The gate
+-- swings open and stops blocking on this client only; for everybody else it stays shut.
+---------------------------------------------------------------------------------------------------------------------
+local openGates = {} -- [gate id] = true
+local gateState = {} -- [instance] = { open, closed = CFrame, hinge = CFrame, angle = NumberValue, solid = { parts } }
+
+local function gateParts(inst)
+	local parts = {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if inst:IsA("BasePart") then table.insert(parts, inst) end
+	return parts
+end
+
+local function gateRecord(inst)
+	local g = gateState[inst]
+	if g then return g end
+	local cf, size
+	if inst:IsA("Model") then cf, size = inst:GetBoundingBox() else cf, size = inst.CFrame, inst.Size end
+	-- the hinge stands at one end of the gate's wider side
+	local out = size.X >= size.Z and Vector3.new(-size.X / 2, 0, 0) or Vector3.new(0, 0, -size.Z / 2)
+	g = { open = false, closed = inst:GetPivot(), hinge = cf * CFrame.new(out), angle = Instance.new("NumberValue"), solid = {} }
+	g.angle.Changed:Connect(function(degrees)
+		inst:PivotTo(g.hinge * CFrame.Angles(0, math.rad(degrees), 0) * g.hinge:Inverse() * g.closed)
+	end)
+	gateState[inst] = g
+	return g
+end
+
+local function setGate(inst, open, atOnce)
+	local g = gateRecord(inst)
+	if g.open == open then return end
+	g.open = open
+	if open then
+		for _, p in ipairs(gateParts(inst)) do
+			if p.CanCollide then
+				table.insert(g.solid, p)
+				p.CanCollide = false
+			end
+		end
+	else
+		for _, p in ipairs(g.solid) do p.CanCollide = true end
+		g.solid = {}
+	end
+	local degrees = open and Config.Gate.SwingDegrees or 0
+	if atOnce then g.angle.Value = degrees else UI.tween(g.angle, Config.Gate.SwingSeconds, { Value = degrees }) end
+end
+
+local function refreshGates()
+	for _, inst in ipairs(CollectionService:GetTagged("QuestGate")) do
+		setGate(inst, openGates[inst:GetAttribute("GateId") or ""] == true)
+	end
+end
+CollectionService:GetInstanceAddedSignal("QuestGate"):Connect(function(inst)
+	if openGates[inst:GetAttribute("GateId") or ""] then
+		task.defer(setGate, inst, true, true) -- it streamed in after it was unlocked
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
+	local g = gateState[inst]
+	if g then
+		-- shut it again first: the same instance can stream back in, and its closed pose is read then
+		setGate(inst, false, true)
+		inst:PivotTo(g.closed)
+		g.angle:Destroy()
+		gateState[inst] = nil
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
 -- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)
 ---------------------------------------------------------------------------------------------------------------------
 local function nameplate(model)
@@ -7939,6 +8039,9 @@ remote.OnClientEvent:Connect(function(kind, data)
 		hiddenSet = {}
 		for _, id in ipairs(data.hidden or {}) do hiddenSet[id] = true end
 		refreshHidden()
+		openGates = {}
+		for _, id in ipairs(data.gates or {}) do openGates[id] = true end
+		refreshGates()
 		if journalOpen then
 			fillQuests(data.journal)
 			fillStanding(data.journal)

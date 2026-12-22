@@ -543,6 +543,18 @@ function M.journal(reg: any, st: State, raceId: string?): any
 	return { quests = quests, standing = standing, blocs = blocs }
 end
 
+-- Ids of the map gates that stand open for this character.
+function M.gates(reg: any, st: State, raceId: string?): { string }
+	local ctx = M.context(reg, st, raceId)
+	local out = {}
+	for id, when in pairs(reg.gates) do
+		if Conditions.eval(when, ctx) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
 export type BarkLine = { text: string, time: string?, weather: string? }
 
 -- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story

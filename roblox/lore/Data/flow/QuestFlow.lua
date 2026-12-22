@@ -219,4 +219,10 @@ local rules = {
 		effects = { { setStage = { quest = "eleventh_day", stage = "unmaking" } } } },
 }
 
-return { greetings = greetings, scenes = scenes, foes = foes, rules = rules }
+-- Gates of the map (tag QuestGate, attribute GateId) that stand open for a character while the condition holds. Each
+-- player's own game opens them, so one player's key opens nothing for the others.
+local gates = {
+	["hearthholm.crypt"] = { stageAtLeast = { quest = "sealed_keep", stage = "crypt" } }, -- "Unlock the grate."
+}
+
+return { greetings = greetings, scenes = scenes, foes = foes, rules = rules, gates = gates }
