@@ -8848,6 +8848,15 @@ local function publishBuild(f)
 	return b
 end
 
+-- WeaponLevel: how well the fighter knows the weapon in hand. Clients pick the look of its attacks from it
+-- (AnimConfig.Mastery); damage, frames and hits never read it. The skills system says the level when it has
+-- SKILLS.weaponLevel(player, weapon); WeaponLevelOverride (admin menu, tests) wins. None: a beginner.
+local function publishWeaponLevel(f)
+	local forced = f.char:GetAttribute("WeaponLevelOverride") or (f.player and f.player:GetAttribute("WeaponLevelOverride"))
+	local level = forced or (f.player and SKILLS.weaponLevel and skillsCall(SKILLS.weaponLevel, 1, f.player, f.weapon)) or 1
+	if f.char:GetAttribute("WeaponLevel") ~= level then f.char:SetAttribute("WeaponLevel", level) end
+end
+
 local function register(char, player)
 	local hum = char:WaitForChild("Humanoid")
 	local root = char:WaitForChild("HumanoidRootPart")
@@ -8893,6 +8902,7 @@ local function register(char, player)
 	f.weapon = CFG.DefaultWeapon
 	giveWeapon(char, f.weapon)
 	publishBuild(f)
+	publishWeaponLevel(f)
 	if player then
 		for _, skill in ipairs({ "Strength", "Dexterity", "Magic" }) do
 			player:GetAttributeChangedSignal(skill .. "Level"):Connect(function()
@@ -8902,8 +8912,12 @@ local function register(char, player)
 		player:GetAttributeChangedSignal("BuildOverride"):Connect(function()
 			if fighters[char] == f then publishBuild(f) end
 		end)
+		player:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function()
+			if fighters[char] == f then publishWeaponLevel(f) end
+		end)
 	end
 	char:GetAttributeChangedSignal("BuildOverride"):Connect(function() publishBuild(f) end)
+	char:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function() publishWeaponLevel(f) end)
 
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
@@ -9664,6 +9678,7 @@ local function equip(f, name)
 	f.chain = 0
 	giveWeapon(f.char, name)
 	publishBuild(f)
+	publishWeaponLevel(f)
 	updateSpeed(f)
 	send("Equip", f.char, name)
 end
@@ -9949,6 +9964,7 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 	end
 	giveWeapon(model, f.weapon)
 	publishBuild(f)
+	publishWeaponLevel(f)
 	updateSpeed(f)
 	local title = ({ passive = "Punching Bag", wanderer = "Wanderer", bandit = "Bandit" })[opts.mode] or "Training Dummy"
 	model.Name = title

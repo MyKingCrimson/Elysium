@@ -533,6 +533,13 @@ local function build()
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumCombat] the attack animations of each weapon mastery grade (AnimConfig.Mastery)
+	row(tl, "Weapon mastery look", nil, "SHOW YOUR ATTACKS AS A BEGINNER, ADEPT OR MASTER", {
+		{ text = "Own", width = 64, onClick = function() call("WeaponLevel") end },
+		{ text = "Beginner", width = 84, onClick = function() call("WeaponLevel", 1) end },
+		{ text = "Adept", width = 74, onClick = function() call("WeaponLevel", 30) end },
+		{ text = "Master", width = 74, onClick = function() call("WeaponLevel", 65) end },
+	}, 4)
 	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
 	if okSpells and type(spellData) == "table" then
