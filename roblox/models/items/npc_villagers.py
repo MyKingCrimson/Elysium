@@ -1,7 +1,7 @@
-"""The people without a name in Hearthholm, Sedgecombe (the Riverside hamlet) and Astorre, dressed like the named ones beside them.
+"""The people without a name: Hearthholm, Sedgecombe (the Riverside hamlet), Astorre, Brewham, Vessina, Siren's End and the road between, dressed like the named ones beside them.
 
 Purpose: a milkmaid, a neighbour with a basket, a farmhand, a fisher (Hearthholm); one cap and one apron that everybody in Sedgecombe wears;
-a market woman, a dwarf of the terraces, a student (Astorre). PROPS are what they hold, for pictures.
+a market woman, a dwarf of the terraces, a student (Astorre); brewers and coopers, wine sellers and the vampires of the dusk, net menders and a skeleton captain. PROPS are what they hold, for pictures.
 Quest rule for Sedgecombe: they are alike, neat and content. Nothing on them says why.
 Dependencies: sculpt.py, forge.py, npc_gear.py, npc_road.py, npc_waystations.py. Public API: ITEMS, UNIT_OF, MAP_SIZE, WORKSHOP, PROPS.
 """
@@ -13,7 +13,7 @@ import sculpt as S
 import weapon_kit as K
 from goods import HIDE_DARK
 from npc_gear import _drop, _hug, _on, _round, _skirt
-from npc_road import _belt, _head, _pouch
+from npc_road import HEAD_R, _belt, _head, _pouch
 from npc_waystations import OAK, _box, _buckle, _cape, _collar, _edge, _hat, _kerchief, _moved, _prop, _rod, _strap
 
 WORKSHOP = S
@@ -23,6 +23,9 @@ WICKER, WICKER_DARK = "Bone#A8845A~s3~r1.4", "Bone#8A6A46~s3~r1.4"
 CRUST = "Bone#B97F45~r1.5~h0.4"
 
 
+WAIST = (0.96, 0.5)  # half width and depth of the women's waist, where a skirt starts
+
+
 def _apron_skirt(ground: str, apron: str, trim: str, hem: str, length: float = 2.7, half: float = 0.4, wide=(1.3, 1.12), pattern=None) -> list:
     """A long skirt with an apron over the front; the hem has seen the yard."""
     middle = lambda v: np.abs(v - 0.5) * 2
@@ -30,12 +33,16 @@ def _apron_skirt(ground: str, apron: str, trim: str, hem: str, length: float = 2
     line = lambda u, v: ((np.abs(middle(v) - half) < 0.014) & (u < 0.82)) | ((np.abs(u - 0.82) < 0.01) & (middle(v) < half)) | (np.abs(u - 0.9) < 0.008)
     dirt = lambda u, v: u > 0.955 + 0.025 * np.sin(v * 37) * np.sin(v * 13)
     dots = pattern or (lambda u, v: np.zeros(np.broadcast(u, v).shape, bool))
-    return _skirt("Skirt", (1.05, 0.565), wide, length, 7, [ground, apron, trim, hem], lambda u, v: np.where(dirt(u, v), 3, np.where(line(u, v), 2, np.where(front(u, v), 1, np.where(dots(u, v), 2, 0)))),
+    return _skirt("Skirt", WAIST, wide, length, 7, [ground, apron, trim, hem], lambda u, v: np.where(dirt(u, v), 3, np.where(line(u, v), 2, np.where(front(u, v), 1, np.where(dots(u, v), 2, 0)))),
                   lambda u, v: 0.014 * front(u, v), train=0.08)
 
 
-def _sash(family: str, z: float = 0.12, high: float = 0.09) -> list:
-    return S.loop("Sash", "Cloth", lambda u: (*_hug(u, 1.075, 0.62, 0.61), z + 0 * u), (high, 0.03), 24, 4, side=(0, 0, 1), square=3, families=[family])
+def _sash(family: str, z: float = 0.12, high: float = 0.09, hips=(1.075, 0.62, 0.61)) -> list:
+    """hips = half width, depth in front and behind; WAISTBAND for the women's body."""
+    return S.loop("Sash", "Cloth", lambda u: (*_hug(u, *hips), z + 0 * u), (high, 0.03), 24, 4, side=(0, 0, 1), square=3, families=[family])
+
+
+WAISTBAND = (0.99, 0.545, 0.535)
 
 
 def _dots(across: float, down: float, r: float = 0.16):
@@ -53,7 +60,7 @@ def dairy_scarf():
 
 def dairy_skirt():
     towel = S.bar("Towel", "Cloth", [(0.6, -0.68, 0.2), (0.6, -0.76, 0.0), (0.62, -0.86, -0.7)], [(0.14, 0.02), (0.17, 0.02), (0.2, 0.016)], side=(1, 0, 0), fine_family=BLUE_PALE)
-    return _on("LowerTorso", [_apron_skirt(BLUE, WHITE, BLUE_DARK, "Cloth#7C7462~s1.6", pattern=_dots(44, 13, 0.1)), _sash(WHITE), towel])
+    return _on("LowerTorso", [_apron_skirt(BLUE, WHITE, BLUE_DARK, "Cloth#7C7462~s1.6", pattern=_dots(44, 13, 0.1)), _sash(WHITE, hips=WAISTBAND), towel])
 
 
 MOSS, OCHRE, OCHRE_DARK = "Cloth#5E7A4A~s1.5", "Cloth#C09A50~s1.5", "Cloth#7E5E2C~s1.5"
@@ -67,7 +74,7 @@ def neighbour():
 
 
 def neighbour_skirt():
-    return _on("LowerTorso", [_apron_skirt("Cloth#6E5238~s1.5", LINEN, MOSS, "Cloth#4C3A28~s1.6", half=0.34), _sash(MOSS), _pouch("Purse", (-0.62, -0.84, -0.22), 0.22, 0.26, "Cloth#8E9A6E~s1.6")])
+    return _on("LowerTorso", [_apron_skirt("Cloth#6E5238~s1.5", LINEN, MOSS, "Cloth#4C3A28~s1.6", half=0.34), _sash(MOSS, hips=WAISTBAND), _pouch("Purse", (-0.62, -0.84, -0.22), 0.22, 0.26, "Cloth#8E9A6E~s1.6")])
 
 
 def farmhand_hat():
@@ -83,17 +90,19 @@ def farmhand_belt():
     return _on("LowerTorso", [_belt("Belt", 0.08, "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5", 0.12, 0.6), _buckle(0, 0.08, y=-0.645), gloves, _pouch("Apples", (-0.6, -0.84, -0.3), 0.26, 0.3, "Cloth#B8A47C~s1.6")])
 
 
-def fisher_cap():
+def _knit(wool: str, dark: str, bobble: str | None = None) -> list:
     """A knitted cap, rolled up over the ears."""
-    wool, dark = "Cloth#B4543A~s1.8", "Cloth#7E3626~s1.8"
-
     def surf(u, v):
         az = (v - 0.5) * 360
         behind = np.clip(-np.cos(np.radians(az)), 0, 1)
         return _head(az, np.maximum(u, 0) * (58 + 16 * behind), np.interp(u, (0, 0.35, 0.68, 0.7, 0.85, 1), (0.24, 0.19, 0.13, 0.17, 0.2, 0.15)))
     ribs = lambda u, v: np.sin(2 * np.pi * 42 * v)
     cap = S.skin("Cap", "Cloth", surf, (0, 0.2, 0.42, 0.68, 0.7, 0.85, 1), np.linspace(0, 1, 19), 0.04, lambda u, v: 0.008 * ribs(u, v) * (u > 0.1), [wool, dark], lambda u, v: ((u > 0.67) & (u < 0.72) | (ribs(u, v) < -0.6)).astype(int), fine=(150, 460))
-    return _on("Head", [cap, S.turned("Bobble", "Cloth", [(0, 0.1), (0.1, 0.05), (0.11, -0.04), (0, -0.1)], 8, at=(0, 0, 0.88), fine_family="Cloth#D8C8A4~s2")])
+    return [cap, S.turned("Bobble", "Cloth", [(0, 0.1), (0.1, 0.05), (0.11, -0.04), (0, -0.1)], 8, at=(0, 0, 0.88), fine_family=bobble) if bobble else []]
+
+
+def fisher_cap():
+    return _on("Head", _knit("Cloth#B4543A~s1.8", "Cloth#7E3626~s1.8", "Cloth#D8C8A4~s2"))
 
 
 def fisher_belt():
@@ -142,7 +151,7 @@ def market_skirt():
     x, y = 0.62, -0.86
     beam = [S.bar("Beam", "Brass", [(x - 0.26, y, -0.12), (x, y, -0.06), (x + 0.26, y, -0.12)], [(0.022, 0.022)] * 3, fine_family=K.BRASS), _rod("Hook", (x, y + 0.2, 0.12), (x, y, -0.06), 0.018, K.BRASS, "Brass", 5)]
     pans = [[S.turned(f"Pan{s}", "Brass", [(0, -0.05), (0.09, -0.04), (0.14, 0.02), (0.12, 0.02), (0, -0.02)], 9, at=(x + 0.26 * s, y, -0.52), fine_family=K.BRASS)] + [_rod(f"Cord{s}{k}", (x + 0.26 * s, y, -0.12), (x + 0.26 * s + 0.11 * k, y, -0.5), 0.009, "Cloth#C8B88C~s2", "Cloth", 4) for k in (-1, 1)] for s in (-1, 1)]
-    return _on("LowerTorso", [_apron_skirt(TEAL, "Cloth#D8B468~s1.5", "Cloth#7E4A30~s1.5", "Cloth#4A5A54~s1.6", half=0.42), _sash(RUST), beam, pans])
+    return _on("LowerTorso", [_apron_skirt(TEAL, "Cloth#D8B468~s1.5", "Cloth#7E4A30~s1.5", "Cloth#4A5A54~s1.6", half=0.42), _sash(RUST, hips=WAISTBAND), beam, pans])
 
 
 SLATE, SLATE_DARK, STONE = "Cloth#3E4E5C~s1.4", "Cloth#26323E~s1.4", "Cloth#B9A574~s1.6"
@@ -265,11 +274,449 @@ def reading():
     return _prop([_box("Cover", "Leather", (0.94, 0.68, 0.05), (0, 0, -0.03), "Leather#3E5A50~s3~h0.5"), [_box(f"Leaf{s}", "Cloth", (0.42, 0.6, 0.08), (0.22 * s, 0, 0.03), "Cloth#E6DCC2~s3", (0, -7 * s, 0)) for s in (-1, 1)], lines])
 
 
+# --------------------------------------------------------------------------
+# Brewham: hops, malt and barrels
+# --------------------------------------------------------------------------
+HOP, HOP_DARK, HOP_CONE = "Cloth#5F7F42~s1.6", "Cloth#3E5630~s1.6", "Cloth#B4BE6A~s1.8"
+HOOP = "Iron#8E8A82~r1~w0.8~h0.25"
+
+
+def cooper():
+    """Two hazel hoops for the next barrels, carried the way a cooper does: over the head and one shoulder."""
+    return _on("UpperTorso", [_strap(f"Hoop{i}", 0.5 + 0.2 * i, -0.82 + 0.1 * i, -0.4 - 0.34 * i, ("Cloth#C8A067~s0.8", "Cloth#A67A46~s0.8")[i], 0.075, 0.03 + 0.03 * i) for i in range(2)])
+
+
+def _work_apron(hide: str, rim: str, stain: str, length: float, seed: float) -> list:
+    """A leather apron cut up the middle to move in, darker where the work wets it."""
+    edge = lambda u, v: np.minimum((1 - u) * 1.5, (0.5 - np.abs(v - 0.5)) * 1.8)
+    slit = lambda u, v: (np.abs(v - 0.5) < 0.008) & (u > 0.35)
+    wet = lambda u, v: u > 0.7 + 0.07 * np.sin(v * 15 + seed) + 0.03 * np.sin(v * 43)
+    return S.skin("Apron", "Leather", _drop(0.12, length, lambda u: 0.92 + 0.07 * u, folds=0.02), (0, 0.35, 1), np.linspace(0, 1, 9), 0.045, lambda u, v: 0.012 * (edge(u, v) < 0.05) - 0.014 * slit(u, v), [hide, rim, stain],
+                  lambda u, v: np.where((edge(u, v) < 0.05) | slit(u, v), 1, np.where(wet(u, v), 2, 0)), fine=(200, 220))
+
+
+def _mallet(x: float, y: float) -> list:
+    """A cooper's mallet hung head up in a belt loop."""
+    return [_rod("MalletHandle", (x, y, 0.0), (x + 0.03, y - 0.03, -0.72), 0.04, "Timber#C29A62~g~s2"), S.bar("MalletHead", "Timber", [(x - 0.2, y - 0.02, 0.06), (x + 0.2, y - 0.02, 0.06)], [(0.12, 0.12)] * 2, segs=8, square=2, fine_family="Timber#8E6238~g~s2")]
+
+
+def cooper_apron():
+    """Smaller hoops hang at the other hip."""
+    rings = [S.loop(f"Ring{i}", "Iron", lambda u, i=i: (-0.66 + 0.02 * i + (0.24 - 0.03 * i) * np.sin(2 * np.pi * u), -0.76 - 0.04 * i + 0 * u, -0.24 + (0.27 - 0.03 * i) * np.cos(2 * np.pi * u)), (0.02, 0.06), 14, 4, families=["Cloth#C8A067~s0.8"]) for i in range(2)]
+    return _on("LowerTorso", [_work_apron("Cloth#A9743F~s0.7", "Cloth#5E3C20~s0.7", "Cloth#86582E~s0.7", 1.9, 0.0), _belt("Belt", 0.1, "Leather#5E4632~s3~h0.6", "Leather#3A2A20~s4~h0.5", 0.1, 0.68), rings, _mallet(0.6, -0.84)])
+
+
+def hop_hat():
+    """A straw hat with a hop bine wound round it: leaves and pale cones."""
+    straw, dark = "Cloth#DCC284~s3", "Cloth#B49556~s3"
+    rows = lambda u: np.abs((u * 22) % 1 - 0.5) > 0.4
+    hat = _hat([straw, dark], 1.18, 0.78, 0.1, lambda u, v: rows(u).astype(int), lambda u, v: 0.01 * np.abs(np.sin(u * 22 * np.pi)), wave=0.05)
+    round_ = lambda a, r, z: (r * np.sin(a), r * np.cos(a), z)
+    bine = S.loop("Bine", "Cloth", lambda u: (0.76 * np.sin(2 * np.pi * u), 0.76 * np.cos(2 * np.pi * u), 0.44 + 0.03 * np.sin(10 * np.pi * u)), (0.05, 0.05), 18, 4, side=(0, 0, 1), families=[HOP_DARK])
+    leaves, cones = [], []
+    for k in range(11):
+        a = 2 * np.pi * k / 11 + 0.2
+        leaves.append(_box(f"Leaf{k}", "Cloth", (0.24, 0.05, 0.2), round_(a, 0.83, 0.45 + 0.03 * (-1) ** k), (HOP, HOP_DARK)[k % 2], (-14, 24 * (-1) ** k, -np.degrees(a))))
+    for k, a in enumerate(np.radians((150, 172, 196, 214, 20, 48))):
+        cones.append(S.turned(f"Cone{k}", "Cloth", [(0, 0.11), (0.06, 0.07), (0.085, 0.0), (0.05, -0.1), (0, -0.13)], 7, at=round_(a, 0.9, 0.42 - 0.05 * (k % 2)), fine_family=HOP_CONE))
+    return _on("Head", [hat, bine, leaves, cones])
+
+
+def hop_skirt():
+    """Green, with a clean apron and a row of hop cones stitched along its hem."""
+    def cones(u, v):
+        x, z = (v * 40) % 1 - 0.5, (u - 0.75) / 0.05
+        return (np.hypot(x * 1.5, z) < 0.62) | (np.abs(u - 0.8) < 0.004)
+    return _on("LowerTorso", [_apron_skirt(HOP, "Cloth#EADFC4~s1.5", HOP_DARK, "Cloth#4A5236~s1.6", half=0.44, pattern=cones), _sash("Cloth#8A5A34~s1.5", hips=WAISTBAND), _pouch("Purse", (0.64, -0.84, -0.2), 0.2, 0.24, "Leather#7A5536~s3~h0.5")])
+
+
+def buyer_skirt():
+    """A good dark skirt with two bands of braid, no apron: this one is buying."""
+    braid = lambda u: (np.abs(u - 0.78) < 0.014) | (np.abs(u - 0.84) < 0.008)
+    key = [S.loop("KeyRing", "Iron", lambda u: (0.62 + 0.09 * np.sin(2 * np.pi * u), 0 * u - 0.74, -0.12 + 0.09 * np.cos(2 * np.pi * u)), (0.018, 0.018), 9, 4, families=[HOOP])] + [_rod(f"Key{i}", (0.6 + 0.05 * i, -0.75 - 0.02 * i, -0.2), (0.57 + 0.1 * i, -0.77, -0.46), 0.02, HOOP, "Iron", 4) for i in range(2)]
+    return _on("LowerTorso", [_skirt("Skirt", WAIST, (1.34, 1.16), 2.72, 7, ["Cloth#4E3A5C~s1.5", "Cloth#D0A6B8~s1.5"], lambda u, v: braid(u).astype(int), lambda u, v: 0.01 * braid(u), train=0.1), _sash("Cloth#8A5E7A~s1.5", hips=WAISTBAND), key])
+
+
+def malt_cap():
+    """A soft cap sewn from sacking, pale with malt dust on top."""
+    sack, dust, band = "Cloth#B8A07A~s2.4", "Cloth#DCD0B4~s2.4", "Cloth#7E6848~s2.4"
+
+    def surf(u, v):
+        az = (v - 0.5) * 360
+        lean = 0.1 * np.sin(np.radians(az)) * np.sin(np.pi * np.clip(u, 0, 1))
+        return _head(az, np.maximum(u, 0) * 62, np.interp(u, (0, 0.4, 0.7, 0.82, 0.84, 1), (0.2, 0.3, 0.3, 0.13, 0.16, 0.15)) + lean + 0.02 * np.cos(np.radians(az) * 6) * np.sin(np.pi * np.clip(u / 0.84, 0, 1)))
+    return _on("Head", S.skin("Cap", "Cloth", surf, (0, 0.2, 0.42, 0.62, 0.74, 0.82, 0.84, 1), np.linspace(0, 1, 21), 0.04, lambda u, v: 0.01 * (u > 0.83), [sack, dust, band], lambda u, v: np.where(u > 0.83, 2, np.where(u < 0.34 + 0.06 * np.sin(v * 25), 1, 0)), fine=(170, 420)))
+
+
+def malt_apron():
+    """Half a malt sack for an apron, the barley ear of the maltings still printed on it."""
+    def ear(u, v):
+        x, z = (v - 0.5) * 1.7, 0.52 - u
+        grain = (np.abs(np.abs(x) - 0.075) < 0.055 - 0.5 * np.abs((z * 14) % 1 - 0.5) * 0.09) & (z > -0.06) & (z < 0.28) & (np.abs((z * 14) % 1 - 0.5) < 0.42)
+        return grain | ((np.abs(x) < 0.014) & (z > -0.24) & (z < 0.3))
+    edge = lambda u, v: np.minimum((1 - u) * 1.5, (0.5 - np.abs(v - 0.5)) * 1.8)
+    apron = S.skin("Apron", "Cloth", _drop(0.12, 1.7, lambda u: 0.88 + 0.08 * u, folds=0.03), (0, 0.35, 0.7, 1), np.linspace(0, 1, 11), 0.035, lambda u, v: 0.008 * (edge(u, v) < 0.05), ["Cloth#C2AA80~s2.6", "Cloth#8E7650~s2.6", "Cloth#7A4A30~s2"],
+                   lambda u, v: np.where(ear(u, v), 2, np.where(edge(u, v) < 0.05, 1, 0)), fine=(240, 260))
+    rope = S.loop("Rope", "Cloth", lambda u: (*_hug(u, 1.075, 0.64, 0.6), 0.13 + 0 * u), (0.05, 0.05), 24, 4, side=(0, 0, 1), relief=lambda u, v: 0.014 * np.sin(2 * np.pi * (2 * v + 40 * u)), families=["Cloth#A08050~s2.4"])
+    ends = [_rod(f"End{s}", (0.1 * s, -0.7, 0.1), (0.16 * s, -0.78, -0.34), 0.03, "Cloth#A08050~s2.4", "Cloth", 5) for s in (-1, 1)]
+    return _on("LowerTorso", [apron, rope, ends])
+
+
+def drinker_hat():
+    """A brown felt hat pushed back, a tally stick in the band: that is how the tavern keeps count."""
+    felt, band = "Cloth#6E5A40~s1.2", "Cloth#9A5A34~s1.5"
+    return _on("Head", [_hat([felt, band], 1.02, 0.86, -0.04, lambda u, v: ((u > 0.44) & (u < 0.52)).astype(int), lambda u, v: 0.02 * ((u > 0.44) & (u < 0.52)), wave=0.1),
+                        _box("Tally", "Timber", (0.09, 0.05, 0.5), (0.58, -0.56, 0.62), "Timber#C8A06A~g~s2", (0, 18, 46)), [_box(f"Notch{k}", "Timber", (0.1, 0.06, 0.02), (0.56 + 0.028 * k, -0.575, 0.6 + 0.085 * k), "Timber#5E4226~s2", (0, 18, 46)) for k in range(3)]])
+
+
+# --------------------------------------------------------------------------
+# Vessina Sangrata: wine by day, black and garnet at dusk
+# --------------------------------------------------------------------------
+GARNET, GARNET_DARK, NIGHT, NIGHT_DARK, OLD_GOLD = "Cloth#7A2236~s1.4", "Cloth#4C1424~s1.4", "Cloth#262230~s1.3", "Cloth#17141E~s1.3", "Cloth#C2A052~s1.6"
+
+
+def wine_apron():
+    """The same trade as in Brewham, but the wet here is wine."""
+    bungs = [S.turned(f"Bung{i}", "Bone", [(0, 0.09), (0.07, 0.08), (0.055, -0.09), (0, -0.09)], 8, at=(-0.78 + 0.17 * i, -0.8, -0.16 - 0.03 * (i % 2)), fine_family="Bone#C89A64~r1.5~h0.3") for i in range(3)]
+    return _on("LowerTorso", [_work_apron("Cloth#B79B72~s0.7", "Cloth#5E4A34~s0.7", "Cloth#7E3448~s0.7", 2.1, 2.0), _belt("Belt", 0.1, "Leather#4E3428~s3~h0.6", "Leather#2E1E18~s4~h0.5", 0.1, 0.68), _mallet(0.6, -0.84), bungs])
+
+
+def vine_veil():
+    """Black lace pinned over the hair, as the older streets still wear it."""
+    eye = lambda u, v: np.hypot((v * 34 + 0.5 * (np.floor(u * 12) % 2)) % 1 - 0.5, (u * 12) % 1 - 0.5) < 0.2
+    return _on("Head", _kerchief([NIGHT, "Cloth#6E5A6A~s1.5"], lambda u, v: ((u > 0.95) | (eye(u, v) & (u > 0.35))).astype(int), drop=70))
+
+
+def vine_skirt():
+    """Wine red; a vine with grapes runs round it above the hem."""
+    def vine(u, v):
+        a = v * 2 * np.pi * 9
+        stem = np.abs(u - 0.78 - 0.035 * np.sin(a)) < 0.007
+        x = (v * 9) % 1
+        berry = np.zeros(np.broadcast(u, v).shape, bool)
+        for dx, dz in ((0, 0), (-0.05, 0), (0.05, 0), (-0.025, 0.026), (0.025, 0.026), (0, 0.052)):
+            berry = berry | (np.hypot((x - 0.75 - dx) * 1.0, (u - 0.775 - dz) * 2.2) < 0.03)
+        return stem | berry
+    return _on("LowerTorso", [_apron_skirt(GARNET, "Cloth#3A3246~s1.4", OLD_GOLD, GARNET_DARK, half=0.36, pattern=vine), _sash(NIGHT, hips=WAISTBAND), _pouch("Purse", (-0.64, -0.84, -0.2), 0.2, 0.24, GARNET_DARK)])
+
+
+def dusk_cape():
+    """A short evening cape, thrown back over the shoulders, its garnet lining turned out along the edge."""
+    turned = lambda u, v: np.minimum(v, 1 - v) < 0.07
+    line = lambda u, v: (np.abs(u - 0.93) < 0.012) | (np.abs(np.minimum(v, 1 - v) - 0.076) < 0.006)
+    high = lambda u, v: np.where(u > 0.5, 1, 0)
+
+    def collar(u, v):
+        a = 2 * np.pi * (0.16 + 0.68 * v)
+        r = 0.6 + 0.16 * np.maximum(u, 0)
+        return -r * np.sin(a), 0.08 - r * 0.86 * np.cos(a), 0.84 + (0.16 + 0.24 * np.clip(-np.cos(a), 0, 1)) * u
+    stand = S.skin("Stand", "Cloth", collar, (0, 1), np.linspace(0, 1, 13), 0.05, None, [NIGHT_DARK, GARNET], high, fine=(60, 300))
+    chain = S.bar("Chain", "Brass", [(-0.5, -0.6, 0.72), (-0.2, -0.64, 0.6), (0.2, -0.64, 0.6), (0.5, -0.6, 0.72)], [(0.022, 0.02)] * 4, segs=4, square=2, fine_family=K.BRASS)
+    pins = [S.turned(f"Pin{s}", "Brass", [(0, 0.05), (0.08, 0.04), (0.1, -0.02)], 8, at=(0.52 * s, -0.6, 0.72), rot=(90, 0, 0), fine_family=K.BRASS) for s in (-1, 1)]
+    return _on("UpperTorso", [_cape("Cape", [NIGHT, GARNET, OLD_GOLD], 0.2, -0.95, 0.2, lambda u, v: np.where(line(u, v), 2, np.where(turned(u, v), 1, 0)), lambda u, v: 0.02 * turned(u, v), 1.24, 6), stand, chain, pins])
+
+
+def dusk_sash():
+    """A garnet sash, and a rolled card with a black ribbon: an invitation, not an order."""
+    tail = [S.bar(f"SashTail{i}", "Cloth", [(-0.5 - 0.1 * i, -0.62, 0.06), (-0.56 - 0.1 * i, -0.72, -0.1), (-0.6 - 0.12 * i, -0.72, -0.66 - 0.16 * i)], [(0.09, 0.03), (0.11, 0.026), (0.13, 0.014)], side=(1, 0, 0), square=3, fine_family=GARNET, smooth=1) for i in range(2)]
+    card = _moved([_rod("Card", (0, 0, -0.3), (0, 0, 0.3), 0.07, "Cloth#E8DEC8~s2", "Cloth", 8), _rod("Ribbon", (0, 0, -0.05), (0, 0, 0.05), 0.08, NIGHT_DARK, "Cloth", 8)], (0.5, -0.72, 0.14), (0, 24, 0))
+    return _on("LowerTorso", [_sash(GARNET, 0.12, 0.17), tail, card])
+
+
+def dusk_comb():
+    """A tall gilt comb behind the crown of hair, a black veil falling from it."""
+    def fall(u, v):
+        x = (v - 0.5) * 2
+        return x * np.interp(u, (0, 0.3, 1), (0.4, 0.78, 0.96)), 0.5 + 0.42 * np.minimum(u * 2.2, 1) - 0.12 * np.abs(x) ** 2 + 0.03 * np.cos(v * 6 * np.pi) * u, 1.12 - 0.1 * np.abs(x) ** 2 - 1.9 * np.maximum(u - 0.06, 0)
+    eye = lambda u, v: np.hypot((v * 12 + 0.5 * (np.floor(u * 16) % 2)) % 1 - 0.5, (u * 16) % 1 - 0.5) < 0.17
+    veil = S.skin("Veil", "Cloth", fall, (0, 0.12, 0.3, 0.6, 1), np.linspace(0, 1, 13), 0.025, None, [NIGHT, "Cloth#5E4A58~s1.5"], lambda u, v: ((np.minimum((1 - u) * 1.6, 0.5 - np.abs(v - 0.5)) < 0.03) | eye(u, v)).astype(int), fine=(240, 240))
+    teeth = [S.bar(f"Tine{k}", "Brass", [(0.13 * k, 0.4, 0.62), (0.16 * k, 0.42, 1.18 - 0.02 * k * k)], [(0.03, 0.02), (0.045, 0.02)], segs=4, square=4, fine_family=K.BRASS) for k in range(-3, 4)]
+    top = S.bar("Arch", "Brass", [(0.5 * np.sin(t), 0.42, 0.78 + 0.46 * np.cos(t)) for t in np.linspace(-1.3, 1.3, 7)], [(0.05, 0.03)] * 7, segs=4, square=3, fine_family=K.BRASS)
+    stones = [S.stud((0.5 * np.sin(t), 0.38, 0.78 + 0.46 * np.cos(t)), 0.05, "Gem#8E2440~s0.15~h0", 0) for t in (-0.8, 0, 0.8)]
+    return _on("Head", [veil, teeth, top, stones])
+
+
+def dusk_gown():
+    """Black, open in front over garnet, with a scalloped gold edge."""
+    middle = lambda v: np.abs(v - 0.5) * 2
+    front = lambda u, v: middle(v) < 0.12 + 0.24 * u
+    line = lambda u, v: np.abs(middle(v) - 0.12 - 0.24 * u) < 0.016
+    scallop = lambda u, v: np.abs(u - 0.91 + 0.02 * np.abs(np.sin(v * 24 * np.pi))) < 0.007
+    diamond = lambda u, v: (np.abs((v * 44) % 1 - 0.5) + np.abs((u * 13) % 1 - 0.5) < 0.2) & front(u, v)
+    paint = lambda u, v: np.where(line(u, v) | scallop(u, v), 2, np.where(diamond(u, v), 3, np.where(front(u, v), 1, 0)))
+    gown = _skirt("Gown", WAIST, (1.42, 1.24), 2.9, 8, [NIGHT, GARNET, OLD_GOLD, GARNET_DARK], paint, lambda u, v: 0.012 * line(u, v) - 0.01 * front(u, v), train=0.18)
+    clasp = S.turned("Clasp", "Brass", [(0, 0.06), (0.1, 0.05), (0.13, -0.02)], 8, at=(0, -0.59, 0.12), rot=(90, 0, 0), fine_family=K.BRASS)
+    return _on("LowerTorso", [gown, _sash(GARNET_DARK, 0.12, 0.13, WAISTBAND), clasp])
+
+
+# --------------------------------------------------------------------------
+# Siren's End: nets, bone and weather
+# --------------------------------------------------------------------------
+OILSKIN, OILSKIN_DARK = "Bone#C8962E~r0.8~h0.2", "Bone#8E6A20~r1~h0.2"
+
+
+def mender_cap():
+    return _on("Head", _knit("Cloth#3E5468~s1.8", "Cloth#26384A~s1.8"))
+
+
+def mender_belt():
+    """Netting needles in a canvas roll, a ball of tarred twine."""
+    canvas = "Cloth#A89878~s2"
+    needles = [_box(f"Needle{i}", "Bone", (0.07, 0.03, 0.42), (0.5 + 0.12 * i, -0.76, 0.02 + 0.03 * (i % 2)), "Bone#E2D6BA~r1~h0.2", (0, 3 * (i - 1), 0)) for i in range(3)]
+    twine = S.turned("Twine", "Cloth", [(0, 0.17), (0.11, 0.13), (0.17, 0), (0.11, -0.13), (0, -0.17)], 10, at=(-0.62, -0.82, -0.26), rot=(20, 0, 0), fine_family="Cloth#5E4A34~s3")
+    return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#5E4632~s3~h0.6", "Leather#3A2A20~s4~h0.5", 0.09, 0.6), _buckle(0, 0.1, y=-0.645), _box("Roll", "Cloth", (0.48, 0.1, 0.34), (0.62, -0.7, -0.1), canvas), needles,
+                              _rod("Cord", (-0.6, -0.68, 0.08), (-0.62, -0.8, -0.12), 0.018, "Cloth#5E4A34~s3", "Cloth", 4), twine])
+
+
+def slip_apron():
+    """Canvas, white with bone dust; pegs of leviathan bone in the pocket and a folding rule cut from the same."""
+    edge = lambda u, v: np.minimum((1 - u) * 1.5, (0.5 - np.abs(v - 0.5)) * 1.8)
+    dust = lambda u, v: u > 0.52 + 0.1 * np.sin(v * 11) + 0.04 * np.sin(v * 37)
+    apron = S.skin("Apron", "Cloth", _drop(0.12, 1.75, lambda u: 0.94 + 0.06 * u, folds=0.02), (0, 0.35, 1), np.linspace(0, 1, 9), 0.045, lambda u, v: 0.012 * (edge(u, v) < 0.05), ["Cloth#6E6656~s2.2", "Leather#4A3828~s4~h0.5", "Cloth#A8A290~s2.2"],
+                   lambda u, v: np.where(edge(u, v) < 0.05, 1, np.where(dust(u, v), 2, 0)), fine=(200, 220))
+    bone = "Bone#E6DCC4~r1~h0.25"
+    pocket = _box("Pocket", "Leather", (0.8, 0.12, 0.4), (-0.36, -0.76, -0.24), "Leather#5E4632~s3~h0.6")
+    pegs = [_rod(f"Peg{i}", (-0.66 + 0.15 * i, -0.76, -0.1), (-0.68 + 0.17 * i, -0.77, 0.16 + 0.05 * (i % 2)), 0.05, bone, "Bone", 6) for i in range(5)]
+    rule = _moved([_box("RuleA", "Bone", (0.08, 0.03, 0.62), (0, 0, 0), bone), _box("RuleB", "Bone", (0.08, 0.03, 0.5), (0.1, -0.02, -0.04), bone, (0, -14, 0))], (0.62, -0.78, -0.24), (0, 8, 0))
+    return _on("LowerTorso", [apron, _belt("Belt", 0.1, "Leather#5E4632~s3~h0.6", "Leather#3A2A20~s4~h0.5", 0.11, 0.68), pocket, pegs, rule])
+
+
+def souwester():
+    """The oiled hat of every pier: short in front, long behind, so the rain runs past the collar."""
+    def surf(u, v):
+        a = 2 * np.pi * v
+        behind = np.clip(np.cos(a), 0, 1)
+        at = (0, 0.16, 0.34, 0.5, 0.56, 0.6, 1)
+        r = np.interp(u, at, (0.01, 0.38, 0.62, 0.72, 0.75, 0.78, 0.98)) + np.clip((u - 0.6) / 0.4, 0, 1) * 0.42 * behind
+        z = np.interp(u, at, (0.9, 0.88, 0.76, 0.46, 0.36, 0.33, 0.28)) - np.clip((u - 0.6) / 0.4, 0, 1) * (0.5 * behind + 0.02)
+        return r * np.sin(a), r * np.cos(a), z
+    seam = lambda u, v: (np.abs((v * 6) % 1 - 0.5) > 0.485) & (u < 0.55)
+    hat = S.skin("Hat", "Leather", surf, (0, 0.16, 0.34, 0.5, 0.56, 0.6, 1), np.linspace(0, 1, 21), 0.05, lambda u, v: 0.014 * seam(u, v) + 0.016 * (u > 0.95) + 0.014 * ((u > 0.5) & (u < 0.58)), [OILSKIN, OILSKIN_DARK], lambda u, v: (seam(u, v) | (u > 0.95) | ((u > 0.5) & (u < 0.58))).astype(int), fine=(200, 420))
+    return _on("Head", hat)
+
+
+def net():
+    """A net over the knees, held by its head rope between two hands: corks above, the meshes falling forward."""
+    line, tar = "Cloth#8A7650~s2.4", "Cloth#5E4A34~s2.4"
+    wide, deep = 1.15, 1.5
+    at = lambda x, t: (x * (1 + 0.12 * t) + 0.02 * np.sin(9 * t + 4 * x), -0.08 - 0.34 * np.sin(min(t, 0.5) * np.pi) - 0.16 * max(t - 0.5, 0), 0.02 - 0.1 * np.cos(x * 1.6) * (1 - t) - deep * max(t - 0.12, 0) ** 1.3 + 0.05 * np.cos(5 * x) * t)
+    cords = []
+    for way in (-1, 1):
+        for k in range(-5, 13):
+            pts = []
+            for j in range(9):
+                t = j / 8
+                x = -wide + 2 * wide * (k + 5 * t) / 12 if way > 0 else wide - 2 * wide * (k + 5 * t) / 12
+                if abs(x) <= wide + 0.001:
+                    pts.append(at(x, t))
+            if len(pts) > 1:
+                cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.017, 0.017)] * len(pts), segs=3, fine_family=line))
+    edge = lambda f: [f(q) for q in np.linspace(-1, 1, 9)]
+    ropes = [S.bar("HeadRope", "Cloth", edge(lambda q: at(wide * q, 0)), [(0.034, 0.034)] * 9, segs=5, fine_family=tar), S.bar("FootRope", "Cloth", edge(lambda q: at(wide * q, 1)), [(0.03, 0.03)] * 9, segs=5, fine_family=tar)]
+    corks = [S.turned(f"Cork{i}", "Bone", [(0, 0.09), (0.075, 0.07), (0.09, 0), (0.075, -0.07), (0, -0.09)], 8, at=at(x, 0), rot=(0, 90, 0), fine_family=("Bone#C89A64~r1.5~h0.3", "Bone#A8483A~r1.3~h0.2")[i % 2]) for i, x in enumerate((-0.78, -0.4, 0.0, 0.4, 0.78))]
+    return _prop([cords, ropes, corks])
+
+
+# --------------------------------------------------------------------------
+# The road between the towns: a shepherd
+# --------------------------------------------------------------------------
+FLEECE, FLEECE_DARK = "Cloth#EEE4CC~s3~h1.4", "Cloth#D3C5A8~s3~h1.4"
+
+
+def shepherd():
+    """A whole sheepskin over the shoulders, wool outward, tied by its forelegs on the chest."""
+    curl = lambda u, v: np.sin(v * 150 + 2.6 * np.sin(u * 41 + 1.7 * np.sin(v * 23))) * np.sin(u * 62 + 2.2 * np.sin(v * 71))  # tight locks, no stripes
+    ragged = lambda u, v: 0.05 * np.sin(v * 47) * np.sin(v * 19)
+    skin = _cape("Fleece", [FLEECE, FLEECE_DARK, "Leather#9A7650~s3~h0.5"], -0.1, -0.85, 0.045, lambda u, v: np.where(u > 0.97 + ragged(u, v), 2, np.where(curl(u, v) < -0.5, 1, 0)), lambda u, v: 0.045 * curl(u, v) + 0.03, 1.24, 4)
+    legs = [S.bar(f"Foreleg{s}", "Cloth", [(0.46 * s, -0.7, 0.42), (0.2 * s, -0.8, 0.3), (0.04 * s, -0.84, 0.2), (0.13 * s, -0.85, -0.16), (0.16 * s, -0.84, -0.42)], [(0.16, 0.06), (0.11, 0.06), (0.07, 0.06), (0.09, 0.05), (0.05, 0.03)], side=(1, 0, 0), fine_family=(FLEECE, FLEECE_DARK)[s > 0], smooth=1) for s in (-1, 1)]
+    return _on("UpperTorso", [skin, legs, S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, at=(0, -0.88, 0.2), rot=(90, 0, 0), fine_family=FLEECE_DARK)])
+
+
+def shepherd_hood():
+    """A close grey hood of felted wool, a braided edge round the face."""
+    wool, edge = "Cloth#7C8088~s1.8", "Cloth#C8A25A~s1.8"
+    braid = lambda u, v: 0.5 + 0.5 * np.sin(v * 190)
+    return _on("Head", _kerchief([wool, edge], lambda u, v: ((u > 0.93) & (braid(u, v) > 0.25)).astype(int), drop=92, puff=0.16))
+
+
+def shepherd_belt():
+    """A felt kilt over the trousers, a wooden flute and a sheep bell at the belt."""
+    felt, dark = "Cloth#6A5A4A~s1.8", "Cloth#B49A64~s1.8"
+    band = lambda u, v: (np.abs(u - 0.82) < 0.035) & (np.abs((v * 34) % 1 - 0.5) < 0.3)
+    kilt = _skirt("Kilt", (1.05, 0.565), (1.24, 0.86), 1.25, 6, [felt, dark], lambda u, v: (band(u, v) | (u > 0.965)).astype(int), lambda u, v: 0.008 * band(u, v))
+    flute = [_rod("Flute", (0.56, -0.72, 0.12), (0.72, -0.84, -0.66), 0.045, "Timber#B08A5A~g~s2")] + [S.stud((0.62 + 0.034 * k, -0.81 - 0.025 * k, -0.16 - 0.15 * k), 0.018, "Timber#4A3420~s2", 0) for k in range(3)]
+    bell = S.turned("Bell", "Brass", [(0, 0.1), (0.06, 0.09), (0.09, -0.02), (0.13, -0.12), (0.1, -0.12), (0, -0.1)], 9, at=(-0.62, -0.8, -0.18), fine_family=K.BRASS)
+    return _on("LowerTorso", [kilt, _belt("Belt", 0.1, "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5", 0.1, 0.62), _buckle(0, 0.1, y=-0.665), flute, bell, _rod("Strap", (-0.62, -0.7, 0.06), (-0.62, -0.8, -0.1), 0.02, "Leather#6E4E34~s3~h0.6", "Leather", 4)])
+
+
+def crook():
+    """A shepherd's crook, held upright."""
+    bend = [(0.0, 0, 2.5)] + [(0.3 - 0.3 * np.cos(t), 0, 2.55 + 0.34 * np.sin(t)) for t in np.linspace(0.3, 4.1, 9)]
+    return _prop([S.bar("Shaft", "Timber", [(0.03, 0, -3.3), (-0.02, 0.02, -1), (0.02, 0, 1.2), *bend], [(0.06, 0.06)] * 4 + [(0.055, 0.055)] * 7 + [(0.04, 0.04), (0.05, 0.05)], segs=6, square=2, fine_family="Timber#8E6A42~g~s2"),
+                  S.turned("Binding", "Cloth", [(0.06, 0.12), (0.085, 0.1), (0.085, -0.1), (0.06, -0.12)], 8, at=(0.0, 0, 2.1), fine_family="Cloth#B4543A~s2")])
+
+
+# --------------------------------------------------------------------------
+# Siren's End: a captain dead for generations. Clean, dry bone; nothing under it and nothing on it
+# --------------------------------------------------------------------------
+BONE, BONE_DARK, HOLLOW = "Bone#F2E9D4~r1~h0.2", "Bone#B8A684~r1.1~h0.2", "Bone#241E1C~r1.6~h0"
+NAVY, NAVY_DARK, PIPING, SALT = "Cloth#2C3A52~s1.6", "Cloth#1C2536~s1.5", "Cloth#EFE4C8~s1.6", "Cloth#A4ADB2~s2"
+
+
+def captain_skull():
+    """Worn instead of the head, which the game hides: eye sockets, nose, cheekbones and a shut jaw with its teeth, all of them real shape."""
+    bump = lambda d: np.exp(-d ** 2)
+    step = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+
+    def place(u, v):
+        """The spot on the plain head, in shares of its radius: across, up, and how far it faces forward."""
+        az, pol = (v - 0.5) * 360, np.clip(u, 0, 1) * 180
+        x, y, z = _head(az, pol, 0)
+        return az, pol, x / HEAD_R, z / HEAD_R, step(-y / HEAD_R, 0.25, 0.7)
+
+    def socket(X, Z):
+        """0 in the middle of a socket, 1 at its rim: a rounded square that droops outward."""
+        x, z = np.abs(X) - 0.4, Z + 0.03 + 0.3 * (np.abs(X) - 0.4)
+        return (np.abs(x / 0.255) ** 2.6 + np.abs(z / 0.235) ** 2.6) ** (1 / 2.6)
+
+    def nose(X, Z):
+        """An upturned heart."""
+        half = 0.035 + 0.115 * step(-Z, 0.24, 0.47)
+        return np.maximum(np.abs(np.abs(X) - 0.02) / half, np.abs(Z + 0.375) / 0.135)
+
+    def surf(u, v):
+        az, pol, X, Z, front = place(u, v)
+        side = 1 - front
+        lift = 0.0 * X
+        lift = lift - 0.2 * front * (1 - step(socket(X, Z), 0.62, 1.12))
+        lift = lift + 0.05 * front * bump((Z - 0.27) / 0.1) * bump((np.abs(X) - 0.4) / 0.36)          # brow
+        lift = lift + 0.05 * front * bump(X / 0.12) * bump((Z + 0.08) / 0.16)                          # bridge of the nose
+        lift = lift - 0.1 * front * (1 - step(nose(X, Z), 0.6, 1.25))
+        lift = lift + 0.07 * bump((np.abs(az) - 47) / 20) * bump((Z + 0.3) / 0.1)                      # cheekbone, running back as an arch
+        lift = lift - 0.13 * bump((np.abs(az) - 58) / 24) * bump((Z + 0.62) / 0.2)                     # the hollow under it
+        lift = lift - 0.07 * bump((np.abs(az) - 78) / 22) * bump((Z - 0.02) / 0.26)                    # temple
+        lift = lift + 0.045 * front * bump(X / 0.42) * bump((Z + 0.66) / 0.17)                         # the teeth stand forward
+        lift = lift + 0.05 * front * bump(X / 0.3) * bump((Z + 0.95) / 0.12) - 0.1 * step(-Z, 0.5, 0.9) * side
+        return _head(az, pol, lift + 0.012)
+
+    def teeth(X, Z):
+        z = Z - 0.05 * X ** 2 / 0.25
+        gap = (np.abs((X * 7.6) % 1 - 0.5) > 0.42) & (z < -0.52) & (z > -0.82)
+        bite = np.abs(z + 0.67) < 0.012
+        return (np.abs(X) < 0.52) & (gap | bite), (np.abs(X) < 0.52) & (z < -0.53) & (z > -0.81)
+
+    def crack(X, Z):
+        return (np.abs(X - 0.3 - 0.07 * np.sin(Z * 21) - 0.12 * (Z - 0.6)) < 0.009) & (Z > 0.36) & (Z < 0.86)
+
+    def relief(u, v):
+        az, pol, X, Z, front = place(u, v)
+        line, row = teeth(X, Z)
+        f = front > 0.5
+        seam = np.abs(np.abs(az) - 104 - 5 * np.sin(pol * 0.9)) < 0.9
+        return 0.016 * (row & f) - 0.03 * (line & f) - 0.014 * (crack(X, Z) & f) - 0.008 * (seam & (pol < 88))
+
+    def region(u, v):
+        az, pol, X, Z, front = place(u, v)
+        line, row = teeth(X, Z)
+        f, s = front > 0.4, socket(X, Z)
+        glow = np.hypot(np.abs(X) - 0.4, Z + 0.05)
+        out = np.where((f & ((s < 1.12) | (nose(X, Z) < 1.3))) | (f & crack(X, Z)) | ((bump((np.abs(az) - 58) / 22) * bump((Z + 0.62) / 0.16)) > 0.72) | (f & (np.abs(Z + 0.86) < 0.015) & (np.abs(X) < 0.46)), 1, 0)
+        out = np.where(row & f, 2, out)
+        out = np.where(f & ((s < 0.93) | (nose(X, Z) < 0.95) | line), 3, out)
+        return np.where(f & (glow < 0.06), 5, np.where(f & (glow < 0.12), 4, out))
+    front_ = [0, 5, 9, 14, 19, 24, 29, 34, 39, 46, 56, 70, 90, 115, 145, 180]
+    vs = 0.5 + np.array([-a for a in front_[:0:-1]] + front_) / 360
+    us = np.array([0.5, 18, 36, 52, 62, 70, 76, 82, 88, 94, 100, 106, 112, 119, 126, 134, 144, 160, 179.5]) / 180
+    return _on("Head", S.skin("Skull", "Bone", surf, us, vs, 0.0, relief, [BONE, BONE_DARK, "Bone#FFF8E6~r0.7~h0.1", HOLLOW, "Bone#4E7484~r1~h0", "Bone#BFE0EA~r0.6~h0"], region, fine=(420, 760)))
+
+
+def captain_hat():
+    """A tricorne, piped in bone white, a wine red cockade with a button of bone."""
+    def surf(u, v):
+        a = 2 * np.pi * v
+        up = (0.5 - 0.5 * np.cos(3 * a)) ** 0.8
+        at = (0, 0.12, 0.26, 0.4, 0.46, 0.5, 1)
+        t = np.clip((u - 0.5) / 0.5, 0, 1)
+        r = np.interp(u, at, (0.01, 0.4, 0.58, 0.66, 0.68, 0.7, 1.46)) - 0.56 * up * t
+        z = np.interp(u, at, (0.92, 0.9, 0.8, 0.52, 0.42, 0.38, 0.4)) + 0.62 * up * t ** 1.3
+        return r * np.sin(a + np.pi), r * np.cos(a + np.pi), z
+    hat = S.skin("Hat", "Cloth", surf, (0, 0.12, 0.26, 0.4, 0.46, 0.5, 0.66, 0.83, 1), np.linspace(0, 1, 31), 0.05, lambda u, v: 0.02 * (u > 0.955) + 0.016 * ((u > 0.4) & (u < 0.48)), [NAVY_DARK, PIPING, "Cloth#6A2C34~s1.5"],
+                 lambda u, v: np.where(u > 0.955, 1, np.where((u > 0.4) & (u < 0.48), 2, 0)), fine=(200, 520))
+    rose = S.turned("Cockade", "Cloth", [(0, 0.03), (0.08, 0.05), (0.17, 0.0), (0.15, -0.03)], 10, at=(-0.62, -0.62, 0.72), rot=(66, 0, -42), fine_family="Cloth#6A2C34~s1.5")
+    return _on("Head", [hat, rose, S.stud((-0.65, -0.68, 0.74), 0.06, BONE, 0)])
+
+
+def captain_coat():
+    """The coat's shoulders and chest: a standing collar, lapels, bone fringe, a wine red waistcoat and the leviathan's tooth that marks a house."""
+    def collar(u, v):
+        a = 2 * np.pi * (0.12 + 0.76 * v)
+        r = 0.66 + 0.12 * np.maximum(u, 0)
+        return -r * np.sin(a), 0.05 - r * 0.84 * np.cos(a), 0.74 + (0.26 + 0.12 * np.clip(-np.cos(a), 0, 1)) * u
+    stand = S.skin("Stand", "Cloth", collar, (0, 1), np.linspace(0, 1, 13), 0.06, lambda u, v: 0.012 * (u > 0.86), [NAVY_DARK, PIPING], lambda u, v: (u > 0.86).astype(int), fine=(60, 300))
+    lapels = [S.skin(f"Lapel{s}", "Cloth", lambda u, v, s=s: (s * (0.12 + 0.1 * u + (0.72 - 0.52 * u) * (v if s < 0 else 1 - v)), -0.6 - 0.05 * np.sin(np.pi * np.clip(v, 0, 1)), 0.72 - 1.1 * u - 0.16 * (v if s < 0 else 1 - v) * (1 - u)), (0, 0.5, 1), np.linspace(0, 1, 4), 0.045,
+                     lambda u, v: 0.01 * (np.minimum(v, 1 - v) < 0.07), [NAVY_DARK, PIPING], lambda u, v: (np.minimum(v, 1 - v) < 0.05).astype(int), fine=(120, 80)) for s in (-1, 1)]
+    vest = S.skin("Waistcoat", "Cloth", lambda u, v: ((v - 0.5) * 0.94, -0.545 + 0 * u, 0.7 - 1.48 * u), (0, 1), (0, 0.5, 1), 0.03, lambda u, v: -0.008 * (np.abs(v - 0.5) < 0.012), ["Cloth#6A2C34~s1.5", "Cloth#42181E~s1.5"], lambda u, v: (np.abs(v - 0.5) < 0.012).astype(int), fine=(120, 80))
+    buttons = [S.stud((0.0, -0.585, 0.1 - 0.22 * k), 0.05, BONE, 0) for k in range(4)] + [S.stud((s * 0.66, -0.56, 0.02 - 0.25 * k), 0.055, BONE, 0) for s in (-1, 1) for k in range(3)]
+    folds = lambda u, v: np.cos((v - 0.5) * 7 * np.pi)
+    scarf = S.skin("Scarf", "Cloth", lambda u, v: ((v - 0.5) * (0.3 + 0.32 * u) + 0.02 * np.sin(5 * u), -0.6 - 0.07 * np.sin(np.pi * np.clip(u, 0, 1)) - 0.02 * folds(u, v) * u, 0.86 - 0.62 * u + 0.05 * np.abs(v - 0.5)), (0, 0.3, 0.65, 1), np.linspace(0, 1, 8), 0.035,
+                   lambda u, v: 0.012 * folds(u, v), ["Cloth#A8303C~s1.5", "Cloth#7A1E2A~s1.5"], lambda u, v: ((folds(u, v) < -0.75) | (u > 0.94)).astype(int), fine=(120, 160))
+    wrap = _collar("Cloth#A8303C~s1.5", 0.12)
+    tooth = S.bar("Tooth", "Bone", [(0.0, -0.73, 0.12), (0.02, -0.76, -0.06), (0.08, -0.77, -0.28)], [(0.075, 0.06), (0.06, 0.05), (0.012, 0.01)], segs=6, fine_family="Bone#FFF8E6~r0.7~h0.1", smooth=1)
+    cap = S.turned("Binding", "Brass", [(0.05, 0.05), (0.085, 0.04), (0.085, -0.04), (0.05, -0.05)], 8, at=(0, -0.73, 0.13), fine_family=K.BRASS)
+    return _on("UpperTorso", [stand, vest, lapels, buttons, scarf, wrap, tooth, cap])
+
+
+def captain_shoulder():
+    """Bone white fringe on the shoulder, for both arms."""
+    board = _box("Board", "Cloth", (1.0, 0.94, 0.09), (0, 0, 0.62), PIPING)
+    fringe = S.loop("Fringe", "Cloth", lambda u: (0.56 * _round(np.sin(2 * np.pi * u), 0.3), 0.55 * _round(np.cos(2 * np.pi * u), 0.3), 0.5 + 0 * u), (0.12, 0.035), 16, 4, side=(0, 0, 1), square=4, relief=lambda u, v: 0.014 * np.sin(2 * np.pi * 60 * u), families=[PIPING])
+    return _on("UpperArm", [board, fringe])
+
+
+def captain_cuff():
+    """A deep turned-back cuff, white along the edge where the sea has dried in it."""
+    ring = lambda z, w: (lambda u: (w * _round(np.sin(2 * np.pi * u), 0.25), w * _round(np.cos(2 * np.pi * u), 0.25), z + 0 * u))
+    return _on("LowerArm", [S.loop("Cuff", "Cloth", ring(-0.24, 0.555), (0.26, 0.035), 16, 4, side=(0, 0, 1), square=6, families=[NAVY_DARK, SALT], region=lambda u, v: ((np.sin(2 * np.pi * v) * 1.0 < -0.72 + 0.25 * np.sin(u * 40)) & (np.sin(u * 40) > -0.4)).astype(int)),
+                            S.loop("Edge", "Cloth", ring(0.02, 0.58), (0.03, 0.03), 16, 4, side=(0, 0, 1), square=4, families=[PIPING]), [S.stud((s * 0.61, -0.26 + 0.26 * k, -0.24), 0.05, BONE, 0) for s in (-1, 1) for k in range(3)]])
+
+
+def captain_hand():
+    """Bones for the hand, which the game hides: the same piece for left and right."""
+    wrist = _box("Wrist", "Bone", (0.36, 0.36, 0.24), (0, 0, 0.1), BONE_DARK)
+    palm = S.bar("Palm", "Bone", [(0, 0, 0.06), (0, 0, -0.26)], [(0.26, 0.3), (0.22, 0.34)], segs=8, square=4, fine_family=BONE)
+    bones = []
+    for k in range(4):
+        y = -0.26 + 0.175 * k
+        for j, (a, b) in enumerate((((0, y, -0.26), (0.02, y * 1.06, -0.46)), ((0.02, y * 1.06, -0.48), (0.0, y * 1.04, -0.66)))):
+            bones.append(S.bar(f"Bone{k}{j}", "Bone", [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), b], [(0.07, 0.07), (0.05, 0.05), (0.065, 0.065)], segs=5, fine_family=(BONE, "Bone#FFF8E6~r0.7~h0.1")[j]))
+    thumb = [S.bar(f"Thumb{j}", "Bone", [a, b], [(0.07, 0.07), (0.055, 0.055)], segs=5, fine_family=BONE) for j, (a, b) in enumerate((((0, -0.3, 0.0), (0.02, -0.44, -0.2)), ((0.02, -0.45, -0.22), (0.02, -0.44, -0.4))))]
+    return _on("Hand", [wrist, palm, bones, thumb])
+
+
+def captain_skirts():
+    """The skirts of the coat, open in front, frayed and white with salt at the hem, under a wine red sash."""
+    def skirts(u, v):
+        a = 2 * np.pi * (0.09 + 0.82 * v)
+        u = np.maximum(u, 0)
+        fold = 1 + 0.045 * u * np.cos(v * 13 * np.pi)
+        corner = 0.24 + 0.16 * u
+        return -(1.06 + 0.26 * u) * fold * _round(np.sin(a), corner), -(0.6 + 0.4 * u) * fold * _round(np.cos(a), corner), 0.14 - 1.85 * u - 0.05 * np.sin(v * 61) * (u > 0.97)
+    edge = lambda u, v: np.minimum(v, 1 - v) < 0.018
+    salt = lambda u, v: u + 0.16 * (S.noise(v * 9, u * 3, 3.0, 4) - 0.5) + 0.05 * (S.noise(v * 9, u * 3, 11.0, 7) - 0.5) > 0.9  # dried sea water, thickest at the hem
+    coat = S.skin("Skirts", "Cloth", skirts, (0, 0.2, 0.55, 1), np.linspace(0, 1, 33), 0.05, lambda u, v: 0.014 * edge(u, v), [NAVY, PIPING, SALT], lambda u, v: np.where(edge(u, v), 1, np.where(salt(u, v), 2, 0)), fine=(260, 640))
+    return _on("LowerTorso", [coat, _sash("Cloth#6A2C34~s1.5", 0.13, 0.15), _buckle(0, 0.13, y=-0.68)])
+
+
 ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
          "NpcFisherCap": fisher_cap, "NpcFisherBelt": fisher_belt, "NpcSameCap": same_cap, "NpcSameApron": same_apron, "NpcMarketScarf": market_scarf, "NpcMarketSkirt": market_skirt,
-         "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt}
-PROPS = {"PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
-UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
+         "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt,
+         "NpcCooper": cooper, "NpcCooperApron": cooper_apron, "NpcHopHat": hop_hat, "NpcHopSkirt": hop_skirt, "NpcBuyerSkirt": buyer_skirt, "NpcMaltCap": malt_cap, "NpcMaltApron": malt_apron, "NpcDrinkerHat": drinker_hat,
+         "NpcWineApron": wine_apron, "NpcVineScarf": vine_veil, "NpcVineSkirt": vine_skirt, "NpcDusk": dusk_cape, "NpcDuskBelt": dusk_sash, "NpcDuskCap": dusk_comb, "NpcDuskSkirt": dusk_gown,
+         "NpcMenderCap": mender_cap, "NpcMenderBelt": mender_belt, "NpcSlipApron": slip_apron, "NpcSouwesterHat": souwester,
+         "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
+         "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts}
+PROPS = {"PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith("Hand") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}
 S.CAGE_OF.update({n: 0.09 if u == "LowerTorso" else 0.05 for n, u in UNIT_OF.items()})
