@@ -114,7 +114,8 @@ const lua = (v, ind = '') => {
 -- picture is the same as another one's, which is the one uploaded.
 -- FaceStyles: the faces a character can roll (grade = how rare; ownEyes = replaces the people's eyes;
 -- noIris = no dyed iris; lit = the eye colour is lifted to full strength).
--- FaceExtras: picked extras (scars, paint, piercings), image Extra2_<id>, dyed from ExtraColors.
+-- FaceExtras: picked extras (scars, paint, piercings), image Extra2_<id>. dyed = true: a white
+-- picture that takes a colour from ExtraColors; the others are drawn in their own colours.
 -- Parts: MeshParts named as the mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a
 -- 1.2-stud head (Head anchor) or from the back of the waist (Waist anchor), Roblox axes.
 `;

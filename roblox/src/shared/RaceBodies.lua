@@ -110,7 +110,7 @@ local CFG = RaceBodies.CFG
 ---------------------------------------------------------------------------
 RaceBodies.FaceStyles = DATA.FaceStyles :: { any } -- { id, name, grade, ownEyes?, noIris?, lit? }
 RaceBodies.GradeWeights = DATA.GradeWeights :: { [string]: number } -- roll weight per grade
-RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name }, picked freely
+RaceBodies.FaceExtras = DATA.FaceExtras :: { any } -- { id, name, dyed? }, picked freely
 RaceBodies.ExtraColors = DATA.ExtraColors :: { any } -- { name, color }
 RaceBodies.FaceById = {} :: { [string]: any }
 for _, st in ipairs(RaceBodies.FaceStyles) do RaceBodies.FaceById[st.id] = st end

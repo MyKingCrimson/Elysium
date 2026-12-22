@@ -507,6 +507,8 @@ export const EXTRAS = {
   BrowRings(c) { for (const [x, y] of [[236, -94], [262, -84]]) ring(c, x, y, 13, -1.9, 1.9, 6); },
   Mole(c) { disc(c, -118, 196, 9, 'rgba(88,56,46,.95)'); },
 };
+/** The extras painted in white, so a dye shows its true colour; the others bring their own colours. */
+export const DYED_EXTRAS = ['EyeStripes', 'WarPaint', 'Tear', 'Runes'];
 export function drawExtra(c, id) { T = TONES.fair; c.save(); c.translate(S / 2, S / 2); c.scale(FACE_SCALE, FACE_SCALE); EXTRAS[id](c); c.restore(); }
 
 const FACE_SCALE = 1.07;

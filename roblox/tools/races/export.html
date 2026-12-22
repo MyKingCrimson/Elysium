@@ -3,7 +3,7 @@
 <script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { S, PEOPLE, FACE_STYLES, GRADE_WEIGHTS, EXTRAS, EXTRA_NAMES, EXTRA_COLORS, drawLayer, drawExtra, hasMarks, irisName, browName, faceName } from './faces-v2/faces2.js';
+import { S, PEOPLE, FACE_STYLES, GRADE_WEIGHTS, EXTRAS, DYED_EXTRAS, EXTRA_NAMES, EXTRA_COLORS, drawLayer, drawExtra, hasMarks, irisName, browName, faceName } from './faces-v2/faces2.js';
 import { RACE_PARTS, buildShape } from './parts.js';
 import { RACES } from './races.js';
 
@@ -78,7 +78,7 @@ function shapeMeshes(race, shape) {
   return out;
 }
 
-const result = { styles: FACE_STYLES, gradeWeights: GRADE_WEIGHTS, extras: Object.keys(EXTRAS).map((id) => ({ id, name: EXTRA_NAMES[id] })), extraColors: EXTRA_COLORS, races: [] };
+const result = { styles: FACE_STYLES, gradeWeights: GRADE_WEIGHTS, extras: Object.keys(EXTRAS).map((id) => ({ id, name: EXTRA_NAMES[id], dyed: DYED_EXTRAS.includes(id) || undefined })), extraColors: EXTRA_COLORS, races: [] };
 for (const r of RACES) {
   const slots = (RACE_PARTS[r.id] || []).map((s) => ({ ...s, shapes: s.shapes.map((sh) => ({ shape: sh, meshes: shapeMeshes(r.id, sh) })) }));
   result.races.push({ id: r.id, faces: faceLayers(r), slots });
