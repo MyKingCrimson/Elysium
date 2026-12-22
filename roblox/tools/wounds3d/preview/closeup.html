@@ -13,8 +13,8 @@ const sun = new THREE.DirectionalLight(NIGHT ? 0x9db4e6 : 0xffdfba, NIGHT ? 0.9 
 const slab = (x, y, color, metal, rough) => { const m = new THREE.Mesh(new RoundedBoxGeometry(1.5, 1.05, 0.5, 4, 0.05), new THREE.MeshStandardMaterial({ color, metalness: metal || 0, roughness: rough || 0.62 })); m.position.set(x, y, -0.25); m.receiveShadow = true; scene.add(m); return m; };
 const SKIN = '#b8805e', LINEN = '#a59f94', STEEL = '#8f9299', kinds = [];
 const put = (o, x, y, turn = 0) => { o.position.set(x, y, 0); o.rotation.z = turn; scene.add(o); kinds.push(o); };
-slab(-1.6, 0.56, SKIN); put(W.gash({ length: 1.15, width: 0.11, base: SKIN, seed: 1, stitches: 8 }), -1.6, 0.56, 0.3);
-slab(0, 0.56, SKIN); put(W.stab({ radius: 0.11, base: SKIN }), 0, 0.56);
+slab(-1.6, 0.56, SKIN); put(W.gash({ length: 0.95, width: 0.03, base: SKIN, seed: 1, stitches: 8 }), -1.6, 0.56, 0.3);
+slab(0, 0.56, SKIN); put(W.stab({ radius: 0.05, base: SKIN }), 0, 0.56);
 slab(1.6, 0.56, SKIN); put(W.bruise({ base: SKIN }), 1.6, 0.56, 0.2);
 slab(-1.6, -0.56, LINEN, 0, 0.95); put(W.gash({ length: 1.1, width: 0.3, base: LINEN, under: SKIN, stuff: 'cloth', seed: 6, stitches: 7 }), -1.6, -0.56, 0.2);
 slab(0, -0.56, STEEL, 0.85, 0.34); put(W.gash({ length: 1.0, width: 0.12, base: STEEL, stuff: 'plate', seed: 8, stitches: 6, bow: 0.02 }), 0, -0.56, 0.35);
