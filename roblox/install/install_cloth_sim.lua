@@ -245,7 +245,7 @@ script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
-	Adamantine = { { kind = "ArmingSkirtStep", color = hex("#86634A") } },
+	Adamantine = { { kind = "ArmingSkirtStep", color = hex("#CB9670") } },
 	AdamantineArcane = { { kind = "ArmingSkirtLong", color = hex("#5E4632") }, { kind = "FoldedCape", color = hex("#4A6A58") } },
 	AdamantineDex = { { kind = "ArmingSkirt", color = hex("#86634A") }, { kind = "ArmCloak", color = hex("#6E5038") } },
 	AdamantineMed = { { kind = "ArmingSkirt", color = hex("#86634A") } },
@@ -298,7 +298,7 @@ return {
 	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
 	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
 	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
-	Platinum = { { kind = "ArmingSkirtLace", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	Platinum = { { kind = "ArmingSkirtLace", color = hex("#A871B2") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
 	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },

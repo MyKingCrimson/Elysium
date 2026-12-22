@@ -376,9 +376,11 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     if kind == "ArmingSkirtVine":  # the quilted skirt with the same embroidered hem as the lady's gown
         embroider(d, w, h, (128, 130, 136), (255, 255, 255), False, sprigs=False)
     if kind == "ArmingSkirtStep":
-        stepped_hem(d, w, h, (120, 116, 110), (255, 244, 214))
+        d.rectangle([0, 0, w, h], fill=(150, 147, 142))  # darker cloth under a paler dye, so the thread can shine
+        stepped_hem(d, w, h, (66, 60, 54), (255, 240, 190))
     if kind == "ArmingSkirtLace":
-        window_hem(d, w, h, (140, 134, 142), (255, 255, 255))
+        d.rectangle([0, 0, w, h], fill=(140, 136, 140))
+        window_hem(d, w, h, (74, 66, 76), (255, 255, 255))
     if kind == "ArmingSkirtPleat":
         sun_hem(d, w, h, (150, 136, 116), (255, 246, 222))
     if coat and kind != "CoatSkirt":  # a hunting coat: a broad strip of darker hide bound round every edge, stitched twice
