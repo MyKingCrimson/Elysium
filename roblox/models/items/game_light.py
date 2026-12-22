@@ -63,7 +63,8 @@ def relight(source: str, target: str, depths: dict[str, float]) -> list[str]:
         if channel != "Color" or depth <= 0:
             continue
         color = np.asarray(Image.open(io.BytesIO(content.props[0])).convert("RGB"))
-        metal = np.asarray(Image.open(io.BytesIO(videos[f"{model}_Metalness"].props[0])).convert("L"))
+        shine = videos.get(f"{model}_Metalness")  # pack_built.py leaves an all-black one out
+        metal = np.asarray(Image.open(io.BytesIO(shine.props[0])).convert("L")) if shine else np.zeros(color.shape[:2], np.uint8)
         out = io.BytesIO()
         Image.fromarray(lift(color, metal, depth)).save(out, "PNG")
         content.props[0] = out.getvalue()
