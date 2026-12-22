@@ -271,7 +271,11 @@ local function hangGear(rig: Model, id: string)
 end
 
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
+local function buildRig(id: string, race: string, worldLook: any, outfitId: string): Model?
+	local person = reg.people[id] or {}
+	local look = table.clone(worldLook or {})
+	look.face, look.parts = look.face or person.face, look.parts or person.parts
+	look.body = look.body or person.body
 	local clean = RaceBodies.cleanLook(race, look or {}, true)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
@@ -310,6 +314,10 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
 	if not okDress then
 		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+	end
+	local shirt = rig:FindFirstChildOfClass("Shirt")
+	if shirt and person.shirt then
+		shirt.Color3 = person.shirt
 	end
 	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic

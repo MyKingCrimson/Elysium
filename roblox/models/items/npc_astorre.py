@@ -114,8 +114,8 @@ def gunnhild():
     steel = "Bone#77797E~r0.6~h0.3"
     lean = np.degrees(np.arctan2(1.22, 2.5))
     head = [forge.place(o, at=(-0.56, 0.84, 1.12), rot=(0, -lean, 0)) for o in S._flat([
-        S.bar("SledgeHead", "Iron", [(-0.5, 0, 0), (-0.42, 0, 0), (-0.2, 0, 0), (0.2, 0, 0), (0.42, 0, 0), (0.5, 0, 0)], [(0.2, 0.2), (0.24, 0.24), (0.19, 0.19), (0.19, 0.19), (0.24, 0.24), (0.2, 0.2)], side=(0, 1, 0), segs=8, square=5, fine_family=steel),
-        [S.detail(forge.place(forge.lathe(f"Band{x}", BRASS, [(0.2, 0.03), (0.225, 0.03), (0.225, -0.03), (0.2, -0.03)], 4), at=(x, 0, 0), rot=(0, 90, 0))) for x in (-0.12, 0.12)]])]
+        S.bar("SledgeHead", "Iron", [(-0.5, 0, 0), (-0.45, 0, 0), (0.45, 0, 0), (0.5, 0, 0)], [(0.19, 0.19), (0.24, 0.24), (0.24, 0.24), (0.19, 0.19)], side=(0, 1, 0), segs=8, square=14, fine_family=steel),
+        S.bar("Wedge", "Iron", [(0, 0, 0.23), (0, 0, 0.27)], [(0.09, 0.075)] * 2, side=(1, 0, 0), segs=4, square=5, fine_family="Bone#A87C50~s2~r1.3")])]
     ring = S.loop("BackRing", "Leather", lambda u: (0.05 + 0.16 * np.sin(2 * np.pi * u), 0.74 + 0.13 * np.cos(2 * np.pi * u), -0.1 + 0 * u), (0.05, 0.02), 9, 4, side=(0, 0, 1), square=5, families=[SLATE_DARK])
     return _on("UpperTorso", [apron, halter, sling, bars, haft, head, ring])
 

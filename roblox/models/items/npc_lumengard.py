@@ -38,14 +38,17 @@ SOOT, SOOT_DARK, BLOODLINE, BONE = "Cloth#45414A~s1.2", "Cloth#2C2930~s1.2", "Cl
 
 
 def holt():
-    """A closed shoulder cape and a collar like a wall. The clasp at the throat has a hairline crack, polished until it hardly shows."""
+    """A closed shoulder cape and a collar like a wall, over a plain front buttoned to the chin. The clasp at the throat has a hairline crack, polished until it hardly shows."""
     paint = lambda u, v: np.where(_hem(u, v, 0.035), 1, 0)
     cape = _cape("Cape", [SOOT, BLOODLINE], 0.035, 0.93, 1.3, 0.0, -0.45, deep=0.68, ranks=25, folds=4, paint=paint, relief=lambda u, v: 0.008 * _hem(u, v, 0.035))
     collar = _collar("Collar", [SOOT, BONE], 0.34, 0.1, gap=0.07, thick=0.045)
     plate = S.skin("Clasp", "Bone", lambda u, v: ((v - 0.5) * 0.44, -0.79 - 0.03 * np.cos((v - 0.5) * 3), 0.92 - 0.5 * u), (0, 0.5, 1), np.linspace(0, 1, 4), 0.04,
-                   lambda u, v: np.where(_flame((v - 0.5) * 2, 1 - 2 * u), 0.025, 0.0) + 0.012 * ((np.abs(v - 0.5) > 0.43) | (np.abs(u - 0.5) > 0.44)) - 0.03 * (np.abs(v - 0.62 - 0.05 * np.sin(u * 21) - 0.12 * (u - 0.3)) < 0.012) * (u < 0.7),
-                   [SILVER, "Bone#7E7A74~r0.6~h0.1"], lambda u, v: (_flame((v - 0.5) * 2, 1 - 2 * u)).astype(int), fine=(130, 120))
-    return _on("UpperTorso", [cape, collar, plate])
+                   lambda u, v: 0.012 * ((np.abs(v - 0.5) > 0.43) | (np.abs(u - 0.5) > 0.44)) - 0.03 * (np.abs(v - 0.62 - 0.05 * np.sin(u * 21) - 0.12 * (u - 0.3)) < 0.012) * (u < 0.7),
+                   [SILVER, "Bone#7E7A74~r0.6~h0.1"], lambda u, v: (np.maximum(np.abs(v - 0.5), np.abs(u - 0.5)) > 0.4).astype(int), fine=(130, 120))
+    placket = lambda u, v: np.abs(v - 0.5) < 0.09
+    front = S.skin("Front", "Cloth", lambda u, v: ((v - 0.5) * 1.44, -0.55 - 0.03 * np.sin(np.pi * np.clip(v, 0, 1)), 0.78 - 1.56 * u), (0, 1), np.linspace(0, 1, 4), 0.02, lambda u, v: 0.008 * placket(u, v), [SOOT, SOOT_DARK], lambda u, v: (np.abs(np.abs(v - 0.5) - 0.09) < 0.01).astype(int), fine=(120, 120))
+    buttons = [S.stud((0, -0.6, 0.36 - 0.2 * i), 0.035, "Bone#8C8984~r0.5~h0.1", 0) for i in range(6)]
+    return _on("UpperTorso", [cape, collar, plate, front, buttons])
 
 
 def holt_skirt():
@@ -113,8 +116,10 @@ def pell():
         flame = lambda u, v: _flame((v - 0.5) * 2.6, 1 - 2 * np.clip((u - 0.74) / 0.18, 0, 1)) & (u > 0.74) & (u < 0.92)
         edge = lambda u, v: np.abs(v - 0.5) > 0.42
         return S.skin(f"Stole{side}", "Cloth", surf, (0, 0.2, 0.32, 0.46, 0.6, 1), np.linspace(0, 1, 3), 0.035, lambda u, v: 0.007 * (flame(u, v) | edge(u, v)), [ASH, EMBER, "Cloth#C9A254~s2"], lambda u, v: np.where(flame(u, v), 1, np.where(edge(u, v), 2, 0)), fine=(300, 70))
-    tucks = [S.bar(f"Tuck{x}", "Cloth", [(x * 0.5, -0.65, -0.44), (x * 0.5, -0.71, -0.62), (x * 0.5, -0.65, -0.77)], [(0.205, 0.02), (0.215, 0.035), (0.205, 0.02)], side=(1, 0, 0), square=5, fine_family=ASH, follow=True) for x in (-1, 1)]
-    pins = [S.bar(f"Pin{x}", "Brass", [(x * 0.5 - 0.12, -0.73, -0.5), (x * 0.5 + 0.12, -0.735, -0.47)], [(0.014, 0.014)] * 2, segs=4, square=2, fine_family=BRASS) for x in (-1, 1)]
+    # the spare length folded up in front: round at the fold, its loose edge hanging a little askew
+    tucks = [S.skin(f"Tuck{x}", "Cloth", lambda u, v, x=x: (x * 0.5 + (v - 0.5) * (0.43 - 0.03 * u), np.interp(u, (0, 0.12, 1), (-0.64, -0.676, -0.63)) - 0.012 * np.sin(np.pi * np.clip(v, 0, 1)), np.interp(u, (0, 0.12, 1), (-0.75, -0.72, -0.42 + 0.0 * x)) + 0.09 * x * (v - 0.5) * np.clip(u, 0, 1)),
+                    (0, 0.12, 1), np.linspace(0, 1, 3), 0.04, lambda u, v: 0.006 * (np.abs(v - 0.5) > 0.42), [ASH, "Cloth#C9A254~s2"], lambda u, v: ((np.abs(v - 0.5) > 0.42) | (u > 0.88)).astype(int), fine=(90, 70)) for x in (-1, 1)]
+    pins = [S.bar(f"Pin{x}", "Brass", [(x * 0.5 - 0.1, -0.7, -0.53), (x * 0.5 + 0.1, -0.705, -0.5)], [(0.014, 0.014)] * 2, segs=4, square=2, fine_family=BRASS) for x in (-1, 1)]
     rng = np.random.default_rng(3)
     logs = []
     bark, cut = "Timber#8A6A4C~g~s1.5", "Bone#D8B27E~s2~r1.4"
@@ -142,9 +147,9 @@ def pell_skirt():
 
 
 # --------------------------------------------------------------------------
-# Corwen: a good hired blade, a good cloak, one long glove
+# Corwen: a good hired blade, a good cloak, an archer's glove
 # --------------------------------------------------------------------------
-STEEL_BLUE, STEEL_DARK, TAN = "Cloth#4F6D84~s1.3", "Cloth#33475A~s1.3", "Cloth#A98A62~s1.2"
+STEEL_BLUE, STEEL_DARK, TAN, TAN_DARK = "Cloth#4F6D84~s1.3", "Cloth#33475A~s1.3", "Cloth#8E6C48~s1.2", "Cloth#5E4630~s1.6"
 
 
 def corwen():
@@ -169,22 +174,43 @@ def corwen_belt():
     return _on("LowerTorso", [_belt("Belt", 0.08, "Leather#7A5638~s3~h0.6", "Leather#4A3626~s4~h0.5", 0.12), skin_, cap, sling, tube, ring])
 
 
+def _square(v):
+    """Round a square with cut corners at an even pace: v 0 = behind, 0.25 = the character's left, 0.5 = in front."""
+    side = lambda t: np.clip(4 / np.pi * np.arcsin(np.clip(t, -1, 1)), -1, 1)
+    x, y = side(np.sin(2 * np.pi * v)), side(np.cos(2 * np.pi * v))
+    cut = 1 - np.clip(np.abs(x) + np.abs(y) - 1.9, 0, 1) / 2
+    return x * cut, y * cut
+
+
+SQUARE = np.sort([(k + d) / 4 + 0.125 for k in range(4) for d in (-0.05, 0.05)] + [0.0, 1.0])
+
+
 def corwen_glove():
-    """The long glove, forearm: soft tan leather, laced along the outside. Left arm only."""
-    lace = lambda u, v: (np.abs(np.abs(v - 0.25) * 1.0 - 0.03 * np.abs((u * 9) % 1 - 0.5) * 2) < 0.006) & (u > 0.08) & (u < 0.86)
-    crease = lambda u, v: 0.012 * np.sin(u * 26 + 2 * np.sin(v * 2 * np.pi * 2)) * np.clip(1.2 - u * 1.4, 0, 1)
-    cuff = lambda u: u > 0.9
-    glove = S.skin("Forearm", "Cloth", lambda u, v: ((0.545 + 0.012 * np.sin(u * 14)) * _round(np.sin(2 * np.pi * v), 0.25), (0.545 + 0.012 * np.sin(u * 14)) * _round(np.cos(2 * np.pi * v), 0.25), 0.56 - 1.12 * u), (0, 0.5, 1), np.linspace(0, 1, 13), 0.0,
-                   lambda u, v: crease(u, v) + 0.01 * lace(u, v), [TAN, "Cloth#5E4630~s1.6"], lambda u, v: (lace(u, v) | cuff(u)).astype(int), fine=(150, 280))
+    """An archer's glove, forearm: thin tan leather close to the arm, laced down the front. Left arm only."""
+    across = lambda v: v - 0.5
+    zigzag = lambda u: 0.022 * (4 * np.abs((u * 6) % 1 - 0.5) - 1)
+    lace = lambda u, v: (np.minimum(np.abs(across(v) - zigzag(u)), np.abs(across(v) + zigzag(u))) < 0.0045) & (u > 0.16) & (u < 0.94)
+    slit = lambda u, v: (np.abs(across(v)) < 0.013) & (u > 0.12)
+    cuff = lambda u: u < 0.07
+    crease = lambda u, v: 0.004 * np.sin(u * 17 + 2 * np.sin(v * 4 * np.pi))
+    wide = lambda u: np.interp(u, (0, 0.5, 1), (0.52, 0.512, 0.508))
+    glove = S.skin("Forearm", "Cloth", lambda u, v: (wide(u) * _square(v)[0], wide(u) * _square(v)[1], 0.36 - 0.92 * u + 0.05 * np.cos(4 * np.pi * v) * np.clip(1 - 4 * u, 0, 1)), (0, 0.5, 1), SQUARE, 0.0,
+                   lambda u, v: crease(u, v) + 0.01 * lace(u, v) - 0.008 * slit(u, v) + 0.008 * cuff(u), [TAN, TAN_DARK, "Cloth#D2B78C~s1.6"], lambda u, v: np.where(lace(u, v), 2, np.where(slit(u, v) | cuff(u), 1, 0)), fine=(170, 420))
     return _on("LowerArm", [glove])
 
 
-def corwen_glove_top():
-    """The long glove, above the elbow, held by two buckled straps."""
-    glove = _sleeve(-0.64, [TAN, "Cloth#5E4630~s1.6"], lambda u, v: (np.abs(u - 0.2) < 0.02).astype(int), top=0.42)
-    straps = [S.loop(f"Strap{i}", "Leather", lambda u, z=z: (0.585 * _round(np.sin(2 * np.pi * u), 0.27), 0.585 * _round(np.cos(2 * np.pi * u), 0.27), z + 0 * u), (0.055, 0.02), 12, 4, side=(0, 0, 1), square=5, families=["Cloth#5E4630~s1.6"]) for i, z in enumerate((0.16, -0.3))]
-    buckles = [S.stud((0.6, -0.12, z), 0.06, SILVER, 0) for z in (0.16, -0.3)]
-    return _on("UpperArm", [glove, straps, buckles])
+def corwen_hand():
+    """The archer's glove over the hand: four fingers, seams between them, a darker pad where the string runs."""
+    rows = (0, 0.1, 0.22, 1)
+
+    def surf(u, v):  # u from under the fist up to the wrist
+        out = np.interp(u, rows, (0.02, 0.48, 0.518, 0.508))
+        return out * _square(v)[0], out * _square(v)[1], np.interp(u, rows, (-0.178, -0.178, -0.14, 0.17))
+    ends = lambda v: np.minimum(np.abs(v - 0.5), np.minimum(v, 1 - v)) < 0.125  # the front and the back of the hand
+    finger = lambda u, v: ends(v) & (u < 0.86) & (np.abs((v * 16 + 0.5) % 1 - 0.5) < 0.05)
+    pad = lambda u, v: (u < 0.45) & (u > 0.1) & ends(v)
+    glove = S.skin("Glove", "Cloth", surf, rows, SQUARE, 0.0, lambda u, v: 0.005 * pad(u, v) - 0.014 * finger(u, v), [TAN, "Cloth#3E2C1E~s1.6", "Cloth#7A5A3A~s1.2"], lambda u, v: np.where(finger(u, v), 1, np.where(pad(u, v), 2, 0)), fine=(160, 480))
+    return _on("Hand", [glove])
 
 
 # --------------------------------------------------------------------------
@@ -239,11 +265,11 @@ def anselm_robe():
 
 
 ITEMS = {"NpcHolt": holt, "NpcHoltSkirt": holt_skirt, "NpcVennCape": venn_cape, "NpcVennCord": venn_cord, "NpcPell": pell, "NpcPellSkirt": pell_skirt,
-         "NpcCorwen": corwen, "NpcCorwenBelt": corwen_belt, "NpcCorwenGlove": corwen_glove, "NpcCorwenGloveTop": corwen_glove_top,
+         "NpcCorwen": corwen, "NpcCorwenBelt": corwen_belt, "NpcCorwenGlove": corwen_glove, "NpcCorwenHand": corwen_hand,
          "NpcAnselmHat": anselm_hat, "NpcAnselm": anselm, "NpcAnselmRobe": anselm_robe}
 UNIT_OF = {"NpcHolt": "UpperTorso", "NpcHoltSkirt": "LowerTorso", "NpcVennCape": "UpperTorso", "NpcVennCord": "LowerTorso", "NpcPell": "UpperTorso", "NpcPellSkirt": "LowerTorso",
-           "NpcCorwen": "UpperTorso", "NpcCorwenBelt": "LowerTorso", "NpcCorwenGlove": "LowerArm", "NpcCorwenGloveTop": "UpperArm",
+           "NpcCorwen": "UpperTorso", "NpcCorwenBelt": "LowerTorso", "NpcCorwenGlove": "LowerArm", "NpcCorwenHand": "Hand",
            "NpcAnselmHat": "Head", "NpcAnselm": "UpperTorso", "NpcAnselmRobe": "LowerTorso"}
-MAP_SIZE = {name: 256 if UNIT_OF[name] in ("Head", "LowerArm", "UpperArm") or name == "NpcVennCord" else 512 for name in ITEMS}
+MAP_SIZE = {name: 256 if UNIT_OF[name] in ("Head", "LowerArm", "Hand") or name == "NpcVennCord" else 512 for name in ITEMS}
 S.CAGE_OF.update({name: {"LowerTorso": 0.12}.get(part, 0.05) for name, part in UNIT_OF.items()})  # in shares of the body part
 S.CAGE_OF.update({"NpcCorwen": 0.08, "NpcAnselm": 0.08})  # deep folds at the hem

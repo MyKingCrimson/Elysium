@@ -174,7 +174,7 @@ OATMEAL, PLUMGREY, CORAL = "Cloth#D9C6A0~s1.5", "Cloth#7A6478~s1.4", "Cloth#D87E
 
 
 def nim():
-    """A coral scarf, an apron to the chin, and a wooden hand on a stand of its own in the top pocket, half finished."""
+    """A plain neckerchief, an apron to the chin, and a wooden hand on a stand of its own in the top pocket, half finished."""
     def bib(u, v):
         x = (v - 0.5) * 2
         return x * (0.62 + 0.14 * u), -0.55 - 0.03 * (1 - x ** 2), 0.52 - 1.36 * u
@@ -188,8 +188,9 @@ def nim():
     hand += [S.bar(f"Finger{k}", "Timber", [(x - 0.075 + 0.05 * k, y, z + 0.17), (x - 0.085 + 0.056 * k, y - 0.01, z + 0.27), (x - 0.09 + 0.06 * k, y - 0.03, z + (0.34, 0.38, 0.37, 0.32)[k])], [(0.022, 0.022)] * 3, side=(1, 0, 0), segs=4, square=2.5, fine_family=wood) for k in range(4)]
     hand += [S.bar("Thumb", "Timber", [(x + 0.08, y, z + 0.04), (x + 0.16, y - 0.02, z + 0.13), (x + 0.17, y - 0.03, z + 0.21)], [(0.026, 0.024)] * 3, side=(1, 0, 0), segs=4, square=2.5, fine_family=wood)]
     joints = [S.stud((x - 0.085 + 0.056 * k, y - 0.03, z + 0.27), 0.018, BRASS, 0) for k in range(4)]
-    wrap = S.loop("Scarf", "Cloth", lambda u: (0.74 * np.sin(2 * np.pi * u), 0.02 - 0.63 * np.cos(2 * np.pi * u), 0.88 - 0.1 * np.cos(2 * np.pi * u)), (0.19, 0.14), 16, 6, side=(0, 0, 1), square=2.4, relief=lambda u, v: 0.016 * np.sin(2 * np.pi * (3 * v + 5 * u)), families=[CORAL])
-    tail = S.skin("ScarfTail", "Cloth", lambda u, v: (0.4 + (v - 0.5) * 0.34, 0.58 + 0.16 * np.sin(np.pi * 0.5 * u) + 0.03 * np.cos(8 * u), 0.84 - 1.2 * u), np.linspace(0, 1, 4), np.linspace(0, 1, 3), 0.045, lambda u, v: 0.01 * np.sin(2 * np.pi * v * 4), [CORAL, "Cloth#9C4E3E~s1.3"], lambda u, v: (u > 0.9).astype(int), fine=(160, 60))
+    undyed = "Cloth#CDC2AA~s1.4"
+    wrap = S.loop("Neckerchief", "Cloth", lambda u: (0.67 * np.sin(2 * np.pi * u), 0.02 - 0.59 * np.cos(2 * np.pi * u), 0.85 - 0.07 * np.cos(2 * np.pi * u)), (0.085, 0.07), 14, 6, side=(0, 0, 1), square=2.4, relief=lambda u, v: 0.01 * np.sin(2 * np.pi * (2 * v + 3 * u)), families=[undyed])
+    tail = [S.bar(f"Tie{x}", "Cloth", [(0, -0.63, 0.78), (x * 0.07, -0.68, 0.7), (x * 0.12, -0.66, 0.56)], [(0.05, 0.03), (0.055, 0.025), (0.075, 0.012)], side=(1, 0, 0), square=4, fine_family=undyed) for x in (-1, 1)]
     return _on("UpperTorso", [front, straps, hand, joints, wrap, tail])
 
 
@@ -321,11 +322,13 @@ def luprecal():
     def ruff(u, v):  # set close under the jaw all the way round
         a = 2 * np.pi * v
         r = 0.6 + 0.4 * np.clip(u, 0, 1)
-        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.98 + 0.05 * u - 0.15 * np.clip(np.cos(a), 0, 1) * u + 0.07 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.3 * np.clip(-np.cos(a), 0, 1) * u
+        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.96 + 0.05 * u - 0.27 * np.clip(np.cos(a), 0, 1) * u + 0.07 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.3 * np.clip(-np.cos(a), 0, 1) * u
     neck = S.skin("Ruff", "Cloth", ruff, (0, 0.5, 1), np.linspace(0, 1, 2 * folds + 1), 0.04, None, [PALE, LICH_GOLD], lambda u, v: (u > 0.93).astype(int), fine=(80, 640))
     chain = S.bar("Office", "Brass", [(0.62 * np.sin(t), -0.66 - 0.05 * np.cos(t), 0.7 - 0.56 * np.cos(t) ** 2) for t in np.linspace(-1.3, 1.3, 9)], [(0.045, 0.02)] * 9, segs=4, square=3, fine_family=BRASS)
-    likeness = _disc("Likeness", (0, -0.74, 0.02), 0.19, "Bone#D7E4D8~r0.6~h0", "Bone#22403C~r0.6~h0", lambda x, z: (np.hypot(x / 0.34, (z - 0.12) / 0.42) < 1) | ((z < -0.28) & (np.abs(x) < 0.62 * np.clip(-z + 0.1, 0, 1) + 0.1)) | ((np.abs(x) < 0.36) & (z > 0.5) & (z < 0.62 + 0.16 * np.abs(np.sin(x * 13)))))
-    return _on("UpperTorso", [cope, neck, chain, likeness])
+    # the obsidian spire over its two lesser towers
+    tower = lambda x, z, at, foot, top, wide: (np.abs(x - at) < wide * np.clip((top - z) / (top - foot), 0, 1) ** 0.7) & (z > foot)
+    spire = _disc("Spire", (0, -0.74, 0.02), 0.22, "Bone#D7E4D8~r0.6~h0", "Bone#2B2F36~r0.35~h0", lambda x, z: tower(x, z, 0, -0.62, 0.8, 0.2) | tower(x, z, -0.36, -0.62, 0.02, 0.1) | tower(x, z, 0.36, -0.62, -0.12, 0.1) | ((np.abs(z + 0.64) < 0.06) & (np.abs(x) < 0.56)))
+    return _on("UpperTorso", [cope, neck, chain, spire])
 
 
 def luprecal_robe():

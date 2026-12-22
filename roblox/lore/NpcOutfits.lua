@@ -3,7 +3,8 @@
 -- Dependencies: none (pure data). NpcService dresses rigs with ArmorVisuals.apply, exactly like players, so the
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
---   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } } }.
+--   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
+--   people = { [spawn or foe id] = { face, shirt?, parts? } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -164,7 +165,7 @@ local gear: { [string]: { Piece } } = {
 	livia = { { model = "NpcLivia", part = "UpperTorso" }, { model = "NpcLiviaGown", part = "LowerTorso", skirt = true } },
 	-- a wine buyer's soft hat, merchant's coat, tasting cup and sample case: dressed as what he says he is
 	saule = worn({ { model = "NpcSauleHat", part = "Head" }, { model = "NpcSaule", part = "UpperTorso" }, { model = "NpcSauleBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
-	-- wide mantle worked with vines, a vine-wood clasp; long robe, one small glass turned down
+	-- wide mantle worked with vines, a vine-wood clasp; long robe, a tasting glass
 	sanguinius = { { model = "NpcSanguinius", part = "UpperTorso" }, { model = "NpcSanguiniusRobe", part = "LowerTorso", skirt = true } },
 	-- shoulder cape and high collar, a clasp with a hairline crack; long cassock, twelve iron beads, the register
 	holt = holt,
@@ -173,8 +174,8 @@ local gear: { [string]: { Piece } } = {
 	venn = { { model = "NpcVennCape", part = "UpperTorso" }, { model = "NpcVennCord", part = "LowerTorso" } },
 	-- a stole made for somebody taller, pinned up; firewood; a skirt that has caught fire more than once
 	pell = { { model = "NpcPell", part = "UpperTorso" }, { model = "NpcPellSkirt", part = "LowerTorso", skirt = true } },
-	-- road cloak, rolled blanket, waterskin and map case, one long glove on the left arm
-	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenGloveTop", part = "LeftUpperArm" } }, both("NpcShoe", "Foot")),
+	-- road cloak, rolled blanket, waterskin and map case, an archer's glove
+	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenHand", part = "LeftHand" } }, both("NpcShoe", "Foot")),
 	-- tall cap, white cope with the noon sun, prayer book, a candle with nine rings
 	cleric = { { model = "NpcAnselmHat", part = "Head" }, { model = "NpcAnselm", part = "UpperTorso" }, { model = "NpcAnselmRobe", part = "LowerTorso", skirt = true } },
 	-- the last survey but one: a broad hat, drawing tube, plumb line and measuring chain
@@ -188,16 +189,69 @@ local gear: { [string]: { Piece } } = {
 	corvin = worn({ { model = "NpcCorvinHat", part = "Head" }, { model = "NpcCorvin", part = "UpperTorso" }, { model = "NpcCorvinBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- handler's coat, padded lead arm, the long lead and an empty collar
 	ysolde = worn({ { model = "NpcYsolde", part = "UpperTorso" }, { model = "NpcYsoldeArm", part = "RightUpperArm" }, { model = "NpcYsoldeBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
-	-- coral scarf, apron with a half-made wooden hand in the pocket, tool roll and a parcel
+	-- plain neckerchief, apron with a half-made wooden hand in the pocket, tool roll and a parcel
 	nim = worn({ { model = "NpcNim", part = "UpperTorso" }, { model = "NpcNimApron", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- a coat made of its own mends, two scarves, a wooden horse, letters
 	soulful = worn({ { model = "NpcSoulful", part = "UpperTorso" }, { model = "NpcSoulfulBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- porcelain mask, cabinet of drawers on the back, a ring of index cards
 	sorter = { { model = "NpcSorterMask", part = "Head" }, { model = "NpcSorter", part = "UpperTorso" }, { model = "NpcSorterSkirt", part = "LowerTorso", skirt = true } },
-	-- court cope with the jellyfish, a ruff, his master's likeness on a chain; a robe of small flames
+	-- court cope with the jellyfish, a ruff, the obsidian spire on a chain; a robe of small flames
 	luprecal = { { model = "NpcLuprecal", part = "UpperTorso" }, { model = "NpcLuprecalRobe", part = "LowerTorso", skirt = true } },
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
 }
 
-return { outfits = outfits, notes = notes, gear = gear }
+-- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
+-- shirt = the dye of the drawn shirt, so nobody stands in the player's own starter linen; parts = people parts (0 = without),
+-- body = RaceBodies body type (1 lean, 3 large).
+export type Person = { face: string, shirt: Color3?, parts: { number }?, body: number? }
+local people: { [string]: Person } = {
+	joe = { face = "Weary" },
+	shrinekeeper = { face = "Gentle" },
+	lady = { face = "Proud" },
+	lady_isolde = { face = "Proud" },
+	smith = { face = "Stern" },
+	ancel = { face = "Gentle" },
+	ancel_brewham = { face = "Gentle" },
+	aldith = { face = "Bright" },
+	crew_lead = { face = "Keen" },
+	harl = { face = "Grim" },
+	harl_band = { face = "Grim" },
+	rosamund = { face = "Keen" },
+	wat = { face = "Gentle" },
+	corrado = { face = "Sly" },
+	mistress = { face = "Keen" },
+	bettine = { face = "Gentle" },
+	lucan = { face = "Sly" },
+	ottilie = { face = "Hooded" },
+	ilaria = { face = "Bright" },
+	cassio = { face = "Proud" },
+	teo = { face = "Sly" },
+	livia = { face = "Hooded" },
+	saule = { face = "Weary" },
+	sanguinius = { face = "Steady" },
+	champion = { face = "Steady" },
+	brannagh_bout = { face = "Steady" },
+	stallkeeper = { face = "Mismatched" },
+	nell = { face = "Bright" },
+	reeve = { face = "Gentle" },
+	holt = { face = "Stern" },
+	holt_hearthholm = { face = "Stern" },
+	venn = { face = "Sleepless" },
+	pell = { face = "Wary" },
+	corwen = { face = "Steady" },
+	cleric = { face = "Weary", shirt = Color3.fromRGB(150, 180, 214) },
+	tolliver = { face = "Gentle" },
+	gunnhild = { face = "Gentle", shirt = Color3.fromRGB(176, 124, 82) },
+	orrin = { face = "Steady" },
+	haggler = { face = "Bright", parts = { 1, 0 } },
+	hesper = { face = "Bright", shirt = Color3.fromRGB(150, 178, 164) },
+	corvin = { face = "Hooded", shirt = Color3.fromRGB(112, 116, 134) },
+	ysolde = { face = "Keen" },
+	nim = { face = "Wary", shirt = Color3.fromRGB(164, 138, 166) },
+	soulful = { face = "Gentle" },
+	sorter = { face = "Steady" },
+	luprecal = { face = "Eclipse", body = 1 },
+}
+
+return { outfits = outfits, notes = notes, gear = gear, people = people }
