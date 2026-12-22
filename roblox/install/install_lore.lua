@@ -3674,6 +3674,7 @@ C.Npc = {
 	SpawnPerTick = 2, -- NPC rigs built per tick at start-up (each costs a description load)
 	TickSeconds = 0.4,
 	GroundRayUp = 12, -- studs above the planned spot the ground ray starts (low: the Hearthholm marker sits under the Rise's overhang)
+	ExactRayUp = 2, -- the same for a place the map marks itself: under a ceiling the ray must not start above it
 	GroundRayDown = 120,
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
@@ -6054,6 +6055,7 @@ local WCFG = Config.World
 local reg: any = nil
 local folder: Folder
 local placeCache: { [string]: Vector3 } = {}
+local exactPlace: { [string]: boolean } = {} -- places the map marks itself, by place id
 local posts: { [string]: CFrame } = {}
 local built: { [string]: Model | BasePart } = {}
 
@@ -6063,7 +6065,7 @@ groundParams.FilterType = Enum.RaycastFilterType.Exclude
 ---------------------------------------------------------------------------------------------------------------------
 -- Where things stand
 ---------------------------------------------------------------------------------------------------------------------
-local function groundAt(pos: Vector3): Vector3
+local function groundAt(pos: Vector3, exact: boolean?): Vector3
 	local ignore: { Instance } = { folder }
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.Character then
@@ -6071,7 +6073,7 @@ local function groundAt(pos: Vector3): Vector3
 		end
 	end
 	groundParams.FilterDescendantsInstances = ignore
-	local hit = workspace:Raycast(pos + Vector3.new(0, CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
+	local hit = workspace:Raycast(pos + Vector3.new(0, exact and CFG.ExactRayUp or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
 	return hit and hit.Position or pos
 end
 
@@ -6091,7 +6093,8 @@ local function anchorPosition(name: string): Vector3?
 	return nil
 end
 
--- A place's position (marker + offset), cached once found. nil while the map has no marker for it.
+-- A place's position, cached once found: the marker named like the place id itself ("hearthholm.crypt") when the map
+-- has one, else a town marker + offset. nil while the map has neither.
 function N.placePosition(placeId: string): Vector3?
 	if placeCache[placeId] then
 		return placeCache[placeId]
@@ -6099,6 +6102,11 @@ function N.placePosition(placeId: string): Vector3?
 	local place = reg.places[placeId]
 	if not place then
 		return nil
+	end
+	local spot = anchorPosition(placeId)
+	if spot then
+		placeCache[placeId], exactPlace[placeId] = spot, true
+		return spot
 	end
 	for _, name in ipairs(place.anchors) do
 		local p = anchorPosition(name)
@@ -6154,7 +6162,7 @@ local function standAt(id: string, placeId: string, offset: { number }, yaw: num
 	if not base then
 		return nil
 	end
-	local pos = groundAt(base + Vector3.new(offset[1], 0, offset[3]))
+	local pos = groundAt(base + Vector3.new(offset[1], 0, offset[3]), exactPlace[placeId])
 	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
 
@@ -6494,7 +6502,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 	local count = def.count or 1
 	for i = 1, count do
 		local a = (i - 1) / count * math.pi * 2
-		local spot = groundAt(at + Vector3.new(math.cos(a) * 4 * (count > 1 and 1 or 0), 0, math.sin(a) * 4 * (count > 1 and 1 or 0)))
+		local spot = groundAt(at + Vector3.new(math.cos(a) * 4 * (count > 1 and 1 or 0), 0, math.sin(a) * 4 * (count > 1 and 1 or 0)), exactPlace[def.place])
 		local ok, model = pcall(function()
 			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = def.weapon or WCFG.FoeWeapon, respawn = false })
 		end)

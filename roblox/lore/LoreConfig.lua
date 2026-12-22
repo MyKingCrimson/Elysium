@@ -22,6 +22,7 @@ C.Npc = {
 	SpawnPerTick = 2, -- NPC rigs built per tick at start-up (each costs a description load)
 	TickSeconds = 0.4,
 	GroundRayUp = 12, -- studs above the planned spot the ground ray starts (low: the Hearthholm marker sits under the Rise's overhang)
+	ExactRayUp = 2, -- the same for a place the map marks itself: under a ceiling the ray must not start above it
 	GroundRayDown = 120,
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
