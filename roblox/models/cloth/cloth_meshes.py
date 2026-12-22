@@ -186,7 +186,7 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
          "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
-FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07),
+FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
          "TornCape": (5, 0.035, 0.20), "ArmingSkirtCoins": (10, 0.02, 0.16)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
@@ -254,10 +254,10 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     rgb = np.asarray(image.filter(ImageFilter.GaussianBlur(1.2))).astype(float)
     v = np.linspace(0, 1, h)[:, None]
     crest = np.clip(1 - np.abs(noise(12, 400)) * 3, 0, 1) ** 2
-    drawn = 0.0 if coat else 0.25 if kind in FOLDS else 1.0  # modelled folds need no drawn ones, and on a flat leather skirt they read as wood grain
+    drawn = 0.0 if coat or kind == "FoldedTabard" else 0.25 if kind in FOLDS else 1.0  # modelled folds need no drawn ones, and on a flat leather skirt they read as wood grain
     shade = 1 + drawn * (0.12 * crest - 0.22 * np.roll(crest, 4, axis=1))
     shade *= 1 + 0.07 * drawn * noise(30, 24)
-    shade *= 1 - (0.06 if coat else 0.24) * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
+    shade *= 1 - (0.06 if coat else 0.09 if kind in FOLDS else 0.24) * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
     if kind in QUILTED:
         # the same padded diamonds as armour_smith.quilt: about 0.34 studs, a soft lit middle, a dark stitch line

@@ -7,6 +7,7 @@ Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSHOP, DRA
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 
@@ -78,6 +79,12 @@ def paladin_helm():
     return parts + ringed("Halo", WP_GOLD, 0.92, 0.70, (0, 0.70, 0.34), relief=lambda c: border(c, 0.035, 0.02, 0.012, "bt")[0] - 0.012 * ticks(c), layers=lambda c, h: [(ticks(c), A.BLACK)]) + [G.ring("Band", WP_GOLD, 0.185, 0.05)] + stone(PALADIN, (0, -0.81, 0.20), (0, -1, 0), 0.08)
 
 
+def lappet(tone, rim):
+    """A short pointed flap hung from the belt over the head of the cloth tabard, which starts lower down."""
+    return panel("Lappet", (0, -0.70, 0), [(-1.26, 0.04, -0.16), (-1.08, 0.46, -0.13), (-0.80, 0.46, -0.09), (-0.60, 0.44, 0.02)], replace(tone, streak=0, mottle=0.05), us=5, bow=0.02, back=True, thick=0.03,
+                 relief=lambda c: border(c, 0.034, 0.018, 0.012)[0] + 0.022 * (0.5 + 0.5 * np.cos(2 * math.pi * 3 * c.u)) * smooth(0.05, 0.09, c.e), layers=lambda c, h: [(G.rim_of(c, 0.034), rim)])
+
+
 def paladin_torso():
     rays = lambda c: 0.022 * np.abs(np.sin(np.arctan2(c.P[..., 0], c.P[..., 2] - 0.18) * 9)) * smooth(0.30, 0.42, np.hypot(c.P[..., 0], c.P[..., 2] - 0.18)) * (np.abs(c.P[..., 1]) > 0.4)
     parts = G.robe(PALADIN) + [G.shell(WP_STEEL, lambda c: rays(c) + border(c, 0.045, 0.028, 0.014, "bt")[0], trim(WP_GOLD, "bt", 0.045), keel=0.08)]
@@ -87,7 +94,7 @@ def paladin_torso():
     parts += [plate(PALADIN, f"Fauld{t}", [(-1.12, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 23, n=5, belly=0.03) for t in (-84, 84)]
     parts.append(ribbon("Prayer", [(-0.34, -0.80, -0.34), (-0.35, -0.80, -0.66), (-0.33, -0.76, -0.94)], 0.11, WP_CREAM, across=(1, 0, 0), us=4, vs=2, thick=0.02, rims="btlr", back=True, flip=True, relief=lambda c: 0.0 * c.x))
     parts.append(disc("Wax", (-0.34, -0.83, -0.32), (0, -1, 0), 0.075, [(1, 0), (0.9, 0.035), (0.5, 0.025), (0, 0.03)], Tone("#8C2A22", "#C86050", "#3A100C", rough=0.4, metal=0.0, streak=0, mottle=0.05, edge=0.3), 9))
-    return parts + G.belt(PALADIN.leather, WP_GOLD)
+    return parts + [lappet(WP_CREAM, WP_GOLD)] + G.belt(PALADIN.leather, WP_GOLD)
 
 
 def paladin_pauldron():
@@ -349,7 +356,7 @@ def astorre_torso():
         parts.append(limb(f"Terrace{i}", [(z, 1.045 + out, 0.70 + out), (z + 0.03, 1.055 + out, 0.71 + out), (z + 0.22, 1.055 + out, 0.71 + out), (z + 0.26, 1.02 + out, 0.675 + out)], FULL, 7, us=[-180, -122, -90, -58, -26, 0, 26, 58, 90, 122, 180], vs=4, tone=AR_IRON, rims="bt", back=True, thick=0.05, relief=lambda c, cut=cut: 0.016 * smooth(0.035, 0.03, np.minimum(c.eb, c.et)) - 0.020 * cut(c), layers=lambda c, h, cut=cut: [(np.maximum(cut(c), smooth(0.036, 0.030, np.minimum(c.eb, c.et))), AR_GOLD)]))
     parts += [disc("Forge", (0, -0.80, 0.20), (0, -1, 0), 0.30, [(1, -0.04), (0.97, 0.07), (0.72, 0.09), (0.64, 0.04), (0, 0.04)], AR_GOLD, 6, relief=lambda c: 0.0 * c.x)] + stone(ASTORRE, (0, -0.85, 0.20), (0, -1, 0), 0.135, 1.2)
     parts += [plate(ASTORRE, f"Fauld{t}", [(-1.14, 1.07, 0.71), (-0.84, 1.06, 0.70), (-0.56, 1.03, 0.64)], t, 22, n=6, belly=0.02) for t in (-136, -86, -42, 42, 86, 136, 180)]
-    return parts + G.belt(AR_IRON, AR_GOLD, relief=lambda c: border(c, 0.024, 0.014, 0.010)[0], layers=trim(AR_GOLD, "bt", 0.026), segs=6)
+    return parts + [lappet(ASTORRE.cloth, AR_GOLD)] + G.belt(AR_IRON, AR_GOLD, relief=lambda c: border(c, 0.024, 0.014, 0.010)[0], layers=trim(AR_GOLD, "bt", 0.026), segs=6)
 
 
 def astorre_pauldron():

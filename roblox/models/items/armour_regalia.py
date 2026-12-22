@@ -7,6 +7,7 @@ Public API: look, face, skull, veil, robe, shell, mantle, shoulder, sleeve, vamb
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 
@@ -163,7 +164,7 @@ def mantle(tone, rim, foot=0.34, point=0.22, count=15, relief=None, layers=None,
 
 def cape_seat(tint):
     """The yoke a cape is gathered into, turned over across the back between the shoulders."""
-    tone = shade(H.cloth(tint), 0.66)
+    tone = replace(shade(H.cloth(tint), 0.66), streak=0, mottle=0.06)  # streaks read as wood on a flat band
     return [limb("CapeSeat", [(0.31, 1.0, 0.675), (0.62, 1.0, 0.66), (0.76, 0.96, 0.605), (0.84, 0.80, 0.52)], (126, 234), 5, us=[126, 140, 153, 166, 180, 194, 207, 220, 234], vs=4, tone=tone, rims="btlr", back=True, thick=0.045, low=lambda th: -0.13 * np.clip(1 - near(th, 180) / 45, 0, 1),
                  relief=lambda c: 0.016 * (noise(c.x, c.y, 1.6, 4) - 0.5) + border(c, 0.034, 0.016, 0.012, "blr")[0], layers=lambda c, h: [(rim_of(c, 0.034, "blr"), shade(tone, 1.7))])]
 
