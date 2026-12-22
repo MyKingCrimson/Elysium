@@ -282,6 +282,11 @@ end
 -- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
+	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)
+	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tl)
+]=], [=[
+	local tl = scroller(tools, { Size = UDim2.fromScale(1, 1) }) -- more tools than fit the window
+]=] }, { [=[
 	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 ]=], [=[
 	-- [ElysiumCombat] the attack animations of each weapon mastery grade (AnimConfig.Mastery)

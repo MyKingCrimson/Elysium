@@ -500,3 +500,23 @@ The technical rules arrived while this work was being finished. Answers as they 
 - **Budget status:** unknown.
 - **Trade-offs:** distance limits on effects and posing (step 2 of the collision list). Nothing was cut.
 - **Not done, and why:** moving onto shared services (they do not exist yet; that is the optimisation pass's job), pooling, quality levels, performance measurements, human playtests.
+
+## Animation remake (Dec 22 2026)
+
+Installed in `Elysium Remake.rbxl` with `install_combat.lua` and `install_mastery.lua`, saved 16:14 Brussels (61,746,948 bytes; backup `Elysium Remake.before-animations.rbxl`).
+
+Checked in a Studio playtest on the owner's PC, window in front, quality 21:
+
+- All 22 weapons: heavy attack at adept and master level, light attack at beginner level, block pose; frozen poses compared side by side. Weapons point the right way with the new models, shields sit in front of the arm.
+- On the player's own character: heavy attacks, block, walking, Mend with a greatsword (the casting hand lets go of the grip and returns).
+- F2 > Tools > Weapon mastery look sets the grade. The Tools list ran out of its window; it scrolls now.
+- No errors from this work on client or server. Three old asset ids (82186433, 81504106, 82348279) do not load.
+
+| Scene | fps | worst frame |
+| --- | --- | --- |
+| 22 fighters at rest | 60.1 | 18.5 ms |
+| 22 masters attacking without pause | 60.1 | 35.1 ms |
+
+- **Services reused / added:** none added. The mastery grades use the skills service.
+- **Budget status:** within 60 fps on this PC (capped at 60). Not measured: a run of the same scene before the change, a phone, script memory, network.
+- **Not done:** a two-player test, touch and gamepad, armour and long cloth during the new attacks; dashes, parkour, swing, riding, crafting and NPC idles are the next groups.
