@@ -2,13 +2,14 @@
 
 Purpose: one place for the measures that keep a set closed at the joints and snug on the head, so each metal's file holds only its own ideas.
 Dependencies: plate.py, armour_smith.py, armour_cast.py, armour_lady.py (the female outline), armour_mithral.py (SNUG, bend).
-Public API: SNUG, CAP, WAIST, girth, cloth, bodice, neck, sleeve, under, hose, trousers, glove, drum, cap, circlet, breast, ring, roll_round, two_sided.
+Public API: SNUG, CAP, WAIST, girth, cloth, bodice, neck, sleeve, under, hose, trousers, glove, wrist, drum, cap, circlet, breast, ring, yoke, roll_round, two_sided.
 Space: as armour_smith.py. Limbs are modelled as left limbs, see pack.py.
 Reach: above the hands nothing stands wider than 1.03 studs from the middle, no leg plate crosses the line between the legs.
 """
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 
@@ -16,11 +17,11 @@ import armour_lady as L
 import armour_mithral as M
 import armour_smith as A
 from armour_smith import BOX, FULL, near
-from plate import limb, noise, roll
+from plate import limb, noise, roll, smooth
 
 SNUG, WAIST, girth = M.SNUG, L.WAIST, L.girth
 TORSO_US = L.G.TORSO_US
-CAP = [(0.27, 0.755, 0.702), (0.44, 0.745, 0.695), (0.62, 0.660, 0.620), (0.74, 0.455, 0.440), (0.800, 0.004, 0.004)]  # a finger outside the hair
+CAP = [(0.27, 0.755, 0.702), (0.33, 0.772, 0.772), (0.46, 0.785, 0.788), (0.61, 0.720, 0.735), (0.73, 0.515, 0.530), (0.805, 0.004, 0.004)]  # a finger outside the fullest hair at the brow
 
 
 def cloth(depth=0.012):
@@ -41,8 +42,8 @@ def sleeve(tone, relief=None, **kw):
 
 
 def under(tone, relief=None, **kw):
-    """The forearm."""
-    return limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=tone, rims="", relief=relief or cloth(), **kw)
+    """The forearm, and the cloth that closes its end when the wrist bends."""
+    return [A.lining(tone), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=tone, rims="", relief=relief or cloth(), **kw)]
 
 
 def hose(tone, lower=False, relief=None, **kw):
@@ -62,7 +63,11 @@ def full(name, rows, tone, at=0.04, count=11, depth=0.045, **kw):
 
 
 def glove(tone, relief=0.5):
-    return limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 20, us=BOX, vs=5, tone=tone, rims="", relief=lambda c: relief * A.fingers(c))
+    tone = replace(tone, streak=0.0, mottle=0.06)  # the flat end of the fist would show the grain as rings
+    return limb("Glove", [(-0.186, 0.004, 0.004), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 40, us=BOX, vs=5, tone=tone, rims="", relief=lambda c: relief * A.fingers(c) * smooth(-0.181, -0.170, c.P[..., 2]))
+
+
+wrist = M.fist
 
 
 def drum(z, tone):
@@ -116,6 +121,12 @@ def ring(name, foot, tall, out, tone, low=None, high=None, lip=0.02, n=6, **kw):
     kw.setdefault("rims", "b")
     kw.setdefault("thick", 0.04)
     return limb(name, rows, kw.pop("span", FULL), n, vs=kw.pop("vs", 3), tone=tone, low=low, high=high, **kw)
+
+
+def yoke(tone, out=0.030, **kw):
+    """The cloth between the belt and the skirt that hangs from the hips, in the skirt's own colour."""
+    kw.setdefault("relief", cloth())
+    return limb("Yoke", [(z, girth(z, 1, out), girth(z, 2, out)) for z in (-0.98, -0.82, -0.66, -0.50)], FULL, 6, us=TORSO_US, vs=4, tone=tone, rims="", **kw)
 
 
 def roll_round(name, z, out, thick, tone, us=21, n=6, **kw):
