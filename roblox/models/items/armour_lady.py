@@ -94,7 +94,7 @@ def waist_plate(i):
     foot, out = 0.13 - 0.118 * i, 0.064 - 0.009 * i
     dip = lambda th: np.clip(1 - near(th, 0) / 78, 0, 1) ** 1.15 * (0.21 - 0.005 * i) + np.clip(1 - near(th, 180) / 78, 0, 1) ** 1.15 * 0.13  # long points before and behind, high over the hips
     return limb(f"Waist{i}", [(z, girth(z, 1, out + 0.010 * lip), girth(z, 2, out + 0.018 * lip)) for z, lip in ((foot - 0.055, 1), (foot + 0.03, 0.3), (foot + 0.15, -1))], FULL, 5, us=[-180, -150, -120, -100, -80, -58, -36, -16, 0, 16, 36, 58, 80, 100, 120, 150, 180], vs=3, tone=SILVER if i % 2 == 0 else BREAST, rims="b", thick=0.03,
-                low=lambda th: -dip(th), high=lambda th: -dip(th), relief=lambda c: A.flutes(near(A.heading(c), 0), 12, 0.015) * smooth(0.03, 0.06, c.eb) + border(c, 0.022, 0.014, 0.010, "b")[0], layers=lambda c, h: [(rim_of(c, 0.022, "b"), A.GILT)])
+                low=lambda th: -dip(th), high=lambda th: -dip(th), relief=lambda c: A.flutes(near(A.heading(c), 0), 12, 0.015) * smooth(0.03, 0.06, c.eb) + border(c, 0.022, 0.014, 0.010, "b")[0], layers=lambda c, h: [(rim_of(c, 0.022 if i % 2 == 0 else 0.010, "b"), A.GILT)])  # fine gold on every second plate, so five lines do not flicker from afar
 
 
 def hip_plate(i):
@@ -143,7 +143,7 @@ def pauldron():
     clear = lambda th: 0.30 * window(th, -90, 44, 24)  # the armpit stays open
     parts = [limb("Sleeve", [(-0.62, 0.478, 0.478), (0.0, 0.482, 0.482), (0.28, 0.482, 0.482)], FULL, 16, us=A.BOX, vs=4, tone=SATIN, rims="", layers=silk),
              limb("Lame", [(-0.17, 0.545, 0.542), (0.02, 0.538, 0.535), (0.16, 0.528, 0.524)], FULL, 9, us=A.BOX, vs=3, tone=SILVER, rims="b", back=True, thick=0.035, low=lambda th: point(0.15)(th) + 0.10 * window(th, -90, 44, 24), **fluted(18, "b")),
-             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -150, -128, -108, -90, -72, -52, -30, 0, 30, 52, 72, 90, 108, 128, 150, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
+             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -155, -135, -115, -90, -65, -45, -25, 0, 25, 45, 65, 90, 115, 135, 155, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
     return parts + stone(STEEL, (0.576, 0, 0.33), (1, 0, 0.08), 0.060)
 
 
