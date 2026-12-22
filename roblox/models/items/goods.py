@@ -315,13 +315,13 @@ def cloak():
 def belt():
     """A hip belt: a stitched strap, a square brass buckle, the loose end tucked through a keeper."""
     H = 0.105
-    corner = (0, 0.46, 0.5, 0.96, 1)  # round the strap: down its face, under, up its back, over
+    corner = (0, 0.46, 0.5, 0.96, 1)  # round the strap: up its face, over, down its back, under (where the seam is hidden)
 
     def strap(u, v):
-        s, c = np.sin(2 * np.pi * u), np.cos(2 * np.pi * u)
+        s, c = -np.sin(2 * np.pi * u), np.cos(2 * np.pi * u)
         out = np.interp(v, corner, (0.02, 0.02, -0.02, -0.02, 0.02))
         square = lambda k: np.sign(k) * np.abs(k) ** 0.42
-        return (1.07 + out) * square(s), (0.55 + out) * square(c), np.interp(v, corner, (H, -H, -H, H, H))
+        return (1.07 + out) * square(s), (0.55 + out) * square(c), np.interp(v, corner, (-H, H, H, -H, -H))
     from_rim = lambda v: H - np.abs(np.interp(v, corner, (H, -H, -H, H, H)))
     wrap = S.skin("Strap", "Leather", strap, np.linspace(0, 1, 21), corner, 0.0, lambda u, v: 0.004 * (from_rim(v) < 0.018), [HIDE, HIDE_DARK, THREAD],
                   lambda u, v: np.where(from_rim(v) < 0.018, 1, np.where((np.abs(from_rim(v) - 0.034) < 0.005) & (v < 0.46), 2, 0)), fine=(240, 90))
@@ -353,4 +353,4 @@ def saddle():
 ITEMS = {"Bandage": bandage, "Ration": ration, "Flask": flask, "Satchel": satchel, "BagOfHolding": bag_of_holding,
          "Ring": ring, "Pendant": pendant, "Charm": charm, "Cloak": cloak, "Belt": belt, "Saddle": saddle}
 MAP_SIZE = {name: 256 for name in ITEMS if name not in ("Cloak", "Saddle", "Satchel", "BagOfHolding", "Belt")}  # small props
-S.CAGE_OF.update({"Satchel": 0.075, "BagOfHolding": 0.075, "Cloak": 0.05, "Flask": 0.045, "Ration": 0.045, "Belt": 0.02})
+S.CAGE_OF.update({"Satchel": 0.075, "BagOfHolding": 0.075, "Cloak": 0.05, "Flask": 0.045, "Ration": 0.045, "Belt": 0.03})
