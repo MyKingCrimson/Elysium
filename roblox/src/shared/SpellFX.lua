@@ -1258,6 +1258,9 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(size)))
 	local best: number? = nil
 	local over: BasePart? = nil
+	-- a buckle or a stud under a long tear says nothing about what is torn: only pieces about as wide as the damage count, if there are any
+	local least = if def.long then def.long * MEND.Pieces.CoverLeast else 0
+	local wide = false
 	for _, piece in pieces do
 		if piece.Transparency < 1 then
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
@@ -1273,14 +1276,22 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 				else
 					top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
 				end
-				if top > surface and (not best or top > best) then
+				local fits = reach(rel, piece.Size, across) >= least
+				if top > surface and (not best or (fits and not wide) or (fits == wide and top > best)) then
 					best = top
 					over = piece
+					wide = fits
 				end
 			end
 		end
 	end
 	return if best then best + MEND.Armour.Gap else nil, over
+end
+
+-- What colour a worn piece shows: painted meshes say it themselves, for their own Color only tints the painting.
+local function pieceColor(piece: BasePart): Color3
+	local told = piece:GetAttribute("ArmorColor")
+	return if typeof(told) == "Color3" then told:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) else piece.Color
 end
 
 -- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
@@ -1374,7 +1385,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			end
 		end
 		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
-			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif cloth then cloth elseif piece then piece.Color else host.Color, skin = host.Color,
+			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then pieceColor(piece) else host.Color, skin = host.Color,
 			quality = level(), turn = turn, healing = healing, curve = curve })
 		local spot, across, top, out = seat(live, MEND.Pieces.Lift)
 		wound.place(CFrame.fromMatrix(spot, -across, top, out) * CFrame.Angles(0, 0, math.rad(turn)))

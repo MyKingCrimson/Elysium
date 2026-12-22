@@ -611,7 +611,8 @@ local MEND = {
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
-		DrawnShade = 0.28, -- drawn garments are darker than their tint (the drawing has its own shading): torn cloth on them is taken this far to black
+		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
+		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Spare = 24, -- unused copies kept of each piece
 	},
