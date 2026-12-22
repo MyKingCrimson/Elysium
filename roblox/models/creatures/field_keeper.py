@@ -2,12 +2,15 @@
 
 Purpose: every surface is one function drawn twice, fine for the bake and coarse for the game, so both always match.
 Dependencies: bpy (Blender as a module), numpy, Pillow, ../items/game_light.py (lift). Public API: pieces(), command line.
-Usage: python field_keeper.py <out-dir>   writes FieldKeeper.fbx, FieldKeeper.json and FieldKeeper_<Map>.png
-Building axes: X right, Y back, Z up, feet of the sleeper at Z = SLEEPER_LIFT. The JSON uses Roblox axes, measured from
-the sleeper's HumanoidRootPart (forward = -Z).
+Usage: python field_keeper.py <out-dir>   writes FieldKeeper.fbx (stiff pieces), FieldKeeper_<Soft piece>.fbx (each with its
+Swell bones), FieldKeeper.json and FieldKeeper_<Map>.png
+Rest pose: feeding. Its head is closed over the head of a sleeper who stands on the floor.
+Building axes: X right, Y back, Z up, the floor at Z = 0. The JSON uses Roblox axes, measured from the sleeper's
+HumanoidRootPart (forward = -Z), so building right (+X) is -X there; piece names follow building axes, bone names Roblox axes.
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import sys
@@ -20,31 +23,36 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "items"))
 NAME = "FieldKeeper"
 MAP_SIZE = 1024
 SUPER = 2  # baked larger, then shrunk
-SLEEPER_LIFT = 0.32  # the creature holds its sleeper a little off the ground
-ROOT = np.array((0, 0, 3 + SLEEPER_LIFT))  # the sleeper's HumanoidRootPart
+ROOT = np.array((0, 0, 3.0))  # the sleeper's HumanoidRootPart
 CAGE = 0.22  # studs the bake rays start outside the light mesh
 STUDIO_SCALE = 0.01  # Studio reads one FBX unit as 100 studs
 
-# the spine from the tail end up over the sleeper, and the body's half width and half depth along it
-SPINE = ((-.25, 3.0, .1), (-.12, 2.1, .45), (0, 1.35, 1.5), (.02, 1.12, 3.0), (.05, 1.25, 4.4), (.16, 1.55, 5.7), (.36, 1.45, 6.95),
-         (.52, .6, 7.85), (.6, -.6, 8.0), (.58, -1.5, 7.45))
-WIDTH = ((0, .12, .3, .45, .6, .72, .85, .94, 1), (.35, .7, 1.0, 1.25, 1.7, 1.95, 1.75, 1.25, .8))
-DEPTH = ((0, .15, .35, .5, .65, .8, .93, 1), (.12, .3, .42, .5, .72, .78, .6, .35))
+# the spine from the tail end up, over and down onto the sleeper's head, and the body's half width and half depth along it
+SPINE = ((-.35, 3.6, .12), (-.2, 2.6, .42), (0, 1.5, 1.3), (.05, 1.25, 2.65), (.05, 1.6, 4.15), (.12, 2.15, 5.65), (.2, 2.05, 7.05),
+         (.24, 1.2, 7.8), (.2, .15, 7.35), (.1, -.2, 6.35), (.05, -.3, 5.55))
+WIDTH = ((0, .1, .25, .4, .52, .62, .7, .76, .8, .84, .88, .92, .96, 1), (.3, .6, .85, .95, 1.15, 1.45, 1.5, 1.25, 1.05, 1.18, .92, 1.05, .8, .75))
+DEPTH = ((0, .15, .35, .5, .65, .75, .8, .84, .88, .92, .96, 1), (.1, .26, .36, .46, .72, .8, .62, .76, .58, .7, .55, .5))
 SEGMENTS = (("TailEnd", 0, .15), ("Tail", .15, .33), ("Trunk", .33, .54), ("Neck", .54, .75), ("Crown", .75, 1))
 SEGMENT_PARENT = {"Trunk": None, "Tail": "Trunk", "TailEnd": "Tail", "Neck": "Trunk", "Crown": "Neck"}
-ROWS = 8
+ROWS = 9
 FIXED_ROWS = 2  # the lowest rows belong to the tail and never float
-EYES = ((.52, .455, .2), (.47, .60, .12), (.60, .665, .16), (.37, .35, .1), (.60, .545, .11), (.40, .50, .075))
-ARMS = {  # base first, blunt tip last; radius at the base
-    "ArmRight": (((.95, .55, 6.2), (1.5, -.2, 5.75), (1.55, -.62, 4.95), (1.62, -.66, 4.1), (1.7, -.68, 3.3), (1.45, -.7, 2.65)), .27, 5),
-    "ArmLeft": (((-.65, .6, 6.1), (-1.25, -.25, 5.8), (-1.3, -.75, 5.0), (-.95, -.85, 4.15), (-.66, -.76, 3.35), (-.5, -.76, 2.3)), .27, 5),
-    "ReachRight": (((1.5, .35, 6.8), (2.1, -.7, 6.5), (2.35, -1.4, 5.7), (2.7, -1.7, 5.05), (3.1, -1.5, 5.1), (3.15, -1.25, 5.5)), .22, 5),
-    "ReachLeft": (((-1.05, .3, 6.7), (-1.75, -.5, 6.4), (-2.05, -.6, 5.5), (-1.75, -.45, 4.6), (-1.6, -.6, 3.9), (-1.65, -.7, 3.3)), .22, 5),
-    "Hush": (((.4, .3, 7.0), (.8, -.2, 6.4), (.83, .0, 5.7), (.75, -.1, 5.2), (.74, -.35, 4.85), (.73, -.55, 4.5)), .16, 3),  # lies along the sleeper's head
+EYES = ((.54, .405, .19), (.45, .665, .11), (.60, .585, .18), (.37, .33, .09), (.64, .485, .09), (.46, .495, .07))
+OPEN_EYE = 2  # this one is awake: a ball of its own, bulging through the skin, with two lids
+EYE_RADIUS, LID_RADIUS, SOCKET_RADIUS = .25, .284, .325
+LID_REST = {"LidUpper": (26, 120), "LidLower": (-120, -20)}  # degrees round the eye's sideways axis: edge and hidden end
+HEAD_SCALE = 1.34
+HEAD_WAY = np.array((.03, -.93, -.36))  # where the head points
+LEG_DROP = .55  # the drawing's leg heights were measured on a sleeper held off the floor
+ARMS = {  # base first, blunt tip last
+    "ArmRight": ((.9, 1.1, 6.6), (1.9, .3, 6.7), (2.35, -.5, 5.7), (2.2, -.85, 4.3), (2.1, -.8, 3.0), (1.75, -.75, 2.2), (1.35, -.8, 2.0)),
+    "ArmLeft": ((-.8, 1.1, 6.5), (-1.8, .2, 6.5), (-2.3, -.5, 5.4), (-2.15, -.9, 4.0), (-2.15, -.8, 2.8), (-1.8, -.75, 2.0), (-1.3, -.8, 1.9)),
 }
-GRIP_ROWS = ((3.62, .3, -.28), (3.02, .42, -.1), (2.45, .34, .05))
-SPARE_LEGS = ((4.55, 1, 1.0), (4.5, -1, .92), (5.35, 1, 1.12), (5.3, -1, 1.0), (1.75, 1, .8), (1.7, -1, .75))
-LEG_RADII = (.15, .19, .12, .17, .10, .13, .055)
+ARM_RADIUS, ARM_PIECES = .19, 7
+GRIPS = ((3.75, .22, -.25), (3.25, .34, -.12), (2.75, .2, -.05))  # height, how far the tip is from the middle, how much it drops
+SPARES = {"Spare1Right": (5.1, 1, 1.1), "Spare1Left": (5.0, -1, 1.0), "Spare2Right": (6.2, 1, 1.25), "Spare2Left": (6.1, -1, 1.15)}
+FOLDS = 9
+SOFT = ("Trunk", "Tail", "Neck", "Crown")  # skinned: what is swallowed shows as a swelling that travels under the skin
+SWELL_ROWS = range(7, 1, -1)  # rows of plates; 7 lies next to the head
 
 SHELL = ("#26343b", "#5f7479")
 PEARL = ("#8f9ba0", "#e9ebe4")
@@ -53,7 +61,7 @@ ARM = ("#8f999c", "#d3d8d4")
 NAIL = ("#98a3a4", "#dfe3dc")
 HEAD = ("#222e34", "#566a6f")
 SHEEN = ("#e8cfd2", "#c6e0dc", "#c8cbe4")  # the slow colour play of the pearl
-ROUGH = {"shell": .6, "pearl": .34, "flesh": .8, "arm": .74, "nail": .5, "head": .8, "eye": .72}
+ROUGH = {"shell": .42, "pearl": .34, "flesh": .8, "arm": .74, "nail": .5, "head": .5, "eye": .72}
 
 X = np.array((1.0, 0, 0))
 
@@ -186,31 +194,60 @@ def _pearl(v, g):
 
 
 def _head_frame():
-    p, n, d, si = frame(1)
-    return p, -n, d, si
+    fw = HEAD_WAY / np.linalg.norm(HEAD_WAY)
+    si = X.dot(fw) * fw - X  # so the open eye is on the side it has in the approved drawing
+    si /= np.linalg.norm(si)
+    up = np.cross(si, fw)
+    up = up if up[2] > 0 else -up
+    return np.array(SPINE[-1]) + up * .1 + fw * .5, up, fw, si
+
+
+def eye_centre() -> np.ndarray:
+    """The middle of the open eye, a little below the skin of the head."""
+    a, b, _ = EYES[OPEN_EYE]
+    spot, normal = _head_spot(a, b)
+    return spot - normal * .13
+
+
+def _head_cap(a, b):
+    """The blunt blind brow before its eyes are pressed in."""
+    p, up, fw, si = _head_frame()
+    ph, th = math.pi * .62 * a, 2 * math.pi * (b - .25)
+    se = lambda v, e: math.copysign(abs(v) ** e, v)  # noqa: E731
+    cx, cy = se(math.cos(th), .8), se(math.sin(th), .72)
+    lump = 1 + .045 * math.sin(3 * th + 1) + .03 * math.sin(5 * th)
+    s = math.sin(ph) ** .8
+    ring = .5 + .5 * math.sin(2 * math.pi * (a * 3.6 + .16 * math.sin(th * 2) + .1 * cy))
+    droop = max(0, cy) * s
+    out = si * 1.02 * (1.2 if cx > 0 else .95) * cx * s * lump + fw * (.92 * cy * s * lump * (1 - .12 * a) - .22) + up * (.46 * (math.cos(ph) - .1) - .62 * droop ** 1.5 + .022 * ring * min(1, a * 4) + .14)
+    return p + out * HEAD_SCALE, .1 + .5 * ring * (.5 + .5 * a)
+
+
+@functools.lru_cache(None)
+def _head_spot(a, b):
+    """A point of the brow and the direction away from it."""
+    p, up, fw, _ = _head_frame()
+    c = _head_cap(a, b)[0]
+    n = np.cross(_head_cap(a + .012, b)[0] - _head_cap(a - .012, b)[0], _head_cap(a, b + .012)[0] - _head_cap(a, b - .012)[0])
+    n /= np.linalg.norm(n)
+    return c, n if n.dot(c - (p - (fw * .2 + up * .3))) > 0 else -n
 
 
 def head(a, b):
-    p, up, fw, si = _head_frame()
-
-    def cap(a, b):
-        ph, th = math.pi * .62 * a, 2 * math.pi * (b - .25)
-        se = lambda v, e: math.copysign(abs(v) ** e, v)  # noqa: E731
-        cx, cy = se(math.cos(th), .8), se(math.sin(th), .72)
-        lump = 1 + .045 * math.sin(3 * th + 1) + .03 * math.sin(5 * th)
-        s = math.sin(ph) ** .8
-        ring = .5 + .5 * math.sin(2 * math.pi * (a * 3.6 + .16 * math.sin(th * 2) + .1 * cy))
-        droop = max(0, cy) * s
-        return (p + si * 1.02 * (1.2 if cx > 0 else .95) * cx * s * lump + fw * (.92 * cy * s * lump * (1 - .12 * a) - .22)
-                + up * (.46 * (math.cos(ph) - .1) - .62 * droop ** 1.5 + .022 * ring * min(1, a * 4) + .14)), .1 + .5 * ring * (.5 + .5 * a)
-
-    v, g = cap(a, b)
+    v, g = _head_cap(a, b)
     colour, rough = _mix(HEAD, g), ROUGH["head"]
-    for ea, eb, er in EYES:
-        c = cap(ea, eb)[0]
-        n = np.cross(cap(ea + .012, eb)[0] - cap(ea - .012, eb)[0], cap(ea, eb + .012)[0] - cap(ea, eb - .012)[0])
-        n /= np.linalg.norm(n)
-        n = n if n.dot(c - (p - (fw * .2 + up * .3))) > 0 else -n
+    for k, (ea, eb, er) in enumerate(EYES):
+        c, n = _head_spot(ea, eb)
+        if k == OPEN_EYE:  # a shallow pit the eye and its lids bulge out of, with a pale wet rim
+            t = np.linalg.norm(v - c) / SOCKET_RADIUS
+            if t < 1.9:
+                v = v - n * SOCKET_RADIUS * (.45 / (1 + math.exp((t - .90) * 12)) - .16 * math.exp(-((t - 1.18) / .22) ** 2))
+                wet = math.exp(-((t - 1.04) / .15) ** 2)
+                colour, rough = colour * (1 - wet) + _mix(FLESH, .72) * wet, rough + (ROUGH["pearl"] - rough) * wet
+                if t < .9:
+                    colour = _rgb(HEAD[0]) * .7
+            continue
+        er *= HEAD_SCALE
         t = np.linalg.norm(v - c) / er
         if t < 2.4:
             ball = math.sqrt(max(0, 1 - min(t, 1) ** 2)) * .5  # the dull eye sits in the pit
@@ -222,13 +259,54 @@ def head(a, b):
     return v, colour, rough
 
 
+def _fold_centre() -> np.ndarray:
+    return np.array(SPINE[-1]) + np.array((0, .04, -.96))  # the middle of the sleeper's head
+
+
+def fold_layers(k: int):
+    """The two petals of soft skin of fold k + 1 as surfaces over (u down, t across), and the way it faces."""
+    rs = np.random.RandomState(3)
+    all_ = [[(2 * math.pi * (i + .5 * lay) / FOLDS + rs.uniform(-.06, .06), rs.uniform(.9, 1.1), rs.rand() * 6.28, rs.rand()) for i in range(FOLDS)] for lay in range(2)]
+    centre, wide = _fold_centre(), 2 * math.pi / FOLDS * .86
+
+    def layer(lay):
+        a0, long, ph, _ = all_[lay][k]
+
+        def surface(u, t):
+            x = 2 * t - 1
+            narrow = 1 - .42 * u ** 2.2 - .3 * max(0, (u - .85) / .15) ** 2
+            a = a0 + wide * 1.12 * x * narrow + .22 * math.sin(u * 3 + ph) * u
+            wrinkle = math.sin(x * 8 + ph + u * 3) * math.sin(math.pi * u)
+            r = (.80 + .24 * math.sin(math.pi * min(1, u * .95 + .05)) - .30 * u ** 2.4) * (1 - .09 * lay) + .10 * (1 - x * x) + .028 * wrinkle + .012 * math.sin(u * 10 + ph + 2 * x)
+            square = 1 / max(abs(math.sin(a)) ** 6 + abs(math.cos(a)) ** 6, 1e-6) ** (1 / 6)  # hugs the block head
+            r *= .55 + .45 * square * .97
+            z = .72 - (1.74 + .12 * math.sin(ph)) * u * long * 1.02
+            return centre + np.array((math.sin(a) * r, -math.cos(a) * r, z)), .80 - .5 * abs(x) ** 2.2 + .22 * wrinkle - .25 * (1 - u) ** 3
+        return surface, np.array((math.sin(a0), -math.cos(a0), 0))
+    return layer(0), layer(1)
+
+
+def _fold_hinge(layer) -> np.ndarray:
+    """Where a fold comes out from under the rim of the head: hinged here it lifts without rising over the face."""
+    surface, outward = layer
+    centre = _fold_centre()
+    rim = [head(1, j / 72)[0] for j in range(72)]
+
+    def off(p):
+        d = (p - centre) * (1, 1, 0)
+        return -float(d.dot(outward)) / max(float(np.linalg.norm(d)), 1e-6)
+    height = min(rim, key=off)[2]
+    return min((surface(u, .5)[0] for u in np.linspace(.03, .6, 58)), key=lambda p: abs(p[2] - height))
+
+
 # ---- meshes: verts, faces, uvs per corner, colour and roughness per vert
 class Mesh:
     def __init__(self):
         self.v, self.f, self.uv, self.c, self.r = [], [], [], [], []
 
-    def grid(self, rows, cols, point, rect, closed=False, flip=False):
-        """point(i, j) -> (xyz, colour, rough); rect = (u0, v0, u1, v1) in studs. Returns the index of vert (i, j)."""
+    def grid(self, rows, cols, point, rect, closed=False, flip=False, split=False):
+        """point(i, j) -> (xyz, colour, rough); rect = (u0, v0, u1, v1) in studs. Returns the index of vert (i, j).
+        split: triangles with one fixed diagonal, so the two sides of a thin sheet never cross."""
         base, wide = len(self.v), cols if closed else cols
         for i in range(rows):
             for j in range(wide):
@@ -239,9 +317,10 @@ class Mesh:
         for i in range(rows - 1):
             for j in range(n):
                 quad = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
-                quad = quad[::-1] if flip else quad
-                self.f.append(tuple(base + a * wide + b % wide for a, b in quad))
-                self.uv.append([uv(a, b) for a, b in quad])
+                for face in ((quad[:3], [quad[0], *quad[2:]]) if split else (quad,)):
+                    face = face[::-1] if flip else face
+                    self.f.append(tuple(base + a * wide + b % wide for a, b in face))
+                    self.uv.append([uv(a, b) for a, b in face])
         return lambda i, j: base + i * wide + j % wide
 
     def fan(self, ring, tip, colour, rough, rect):
@@ -254,7 +333,7 @@ class Mesh:
             self.uv.append([spot(j), spot(j + 1), (rect[0] + rect[2], rect[1] + rect[2])])
 
 
-SHARP = lambda name: 52 if name.startswith("Plate") else 78  # noqa: E731  degrees: only the rims of plates stay crisp
+SHARP = lambda name: 52 if name.startswith("Plate") else 40 if name.startswith(("Grip", "Spare")) else 78  # noqa: E731  degrees: rims of plates and the tight elbows stay crisp
 GAP = 60.0  # studs between the UV islands of one piece; the packer closes it
 
 
@@ -352,7 +431,7 @@ class Limb:
         out = a * math.cos(an) + np.cross(d, a) * math.sin(an) * self.flat
         if self.kind == "arm":
             r *= 1 + .035 * math.sin(s * 75)
-            c = _mix(ARM, .62 - .3 * math.sin(an + .6) + .16 * math.sin(s * 14 + t * 11) * math.sin(s * 37))
+            c = _mix(ARM, .70 - .18 * math.sin(an + .6) + .05 * math.sin(s * 14 + t * 11) * math.sin(s * 37))
             soft = max(0, 1 - s / .16)  # the first part is still body
             c = c * (1 - soft) + _mix(FLESH, .75) * soft
             return self.q[i, :3] + out * r, c, ROUGH["arm"]
@@ -360,15 +439,15 @@ class Limb:
         return self.q[i, :3] + out * r * (.95 + .13 * step), _mix(NAIL, .3 + .7 * step), ROUGH["nail"]
 
 
-def leg_limb(path, scale):
+def crooked(path, radius) -> Limb:
+    """A long thin leg with one bend too many: thick at the joints, thin between them."""
+    path = [np.array(q, float) - np.array((0, 0, LEG_DROP)) for q in path]
     pts = []
-    path = [np.array(q, float) for q in path]
     for a, b in zip(path[:-1], path[1:]):
-        pts += [a, (a + b) / 2]
+        pts += [a, a + (b - a) * .12, a + (b - a) * .5, a + (b - a) * .88]
     pts.append(path[-1])
-    radii = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, 7), LEG_RADII) * scale * 1.35
-    radii[-1] = max(radii[-1], .07)
-    return Limb(pts, radii, .62, "nail")
+    n = len(pts)
+    return Limb(pts, [radius * (1.25 if i % 4 == 0 else .8 if i % 4 == 2 else .95) * (1 - .55 * i / (n - 1)) for i in range(n)], .8, "nail")
 
 
 # ---- the pieces
@@ -400,7 +479,7 @@ def pieces() -> list[dict]:
             mid = (u0 + u1) / 2
             axis = lambda u: (frame(u)[0] + frame(u)[1] * .1, frame(u)[2])  # noqa: E731
             girth = 2 * math.pi * math.sqrt((width(mid) ** 2 + depth(mid) ** 2) / 2)
-            tube(m, flesh, lambda u: depth(u) * .6, axis, a, b, 100 if fine else 5, 110 if fine else 11, (u1 - u0) * 11.6, girth, u0 > 0, u1 < 1, flip=True)
+            tube(m, flesh, lambda u: depth(u) * .6, axis, a, b, 100 if fine else (7 if name in SOFT else 4), 110 if fine else 11, (u1 - u0) * 11.6, girth, u0 > 0, u1 < 1, flip=True)
             at = GAP * 6
             if name == "TailEnd":
                 p, n, d, si = frame(.03)
@@ -413,18 +492,13 @@ def pieces() -> list[dict]:
                     w = width(.1 * (i + 1)) * 2
                     slab(m, surface, 40 if fine else 3, 60 if fine else 6, .07, (1.4, w), at, outward)
                     at += GAP * 4
-            if name == "Trunk":  # the soft fold behind the sleeper's head
-                for h in range(5):
-                    z, r = 4.02 + .27 * h, .2 - .012 * h
-                    path = ((-.8, -.12, z - .05), (-.86, .38, z + .03), (-.45, .72, z + .12), (.45, .74, z + .12), (.88, .4, z + .03), (.8, -.08, z - .05))
-                    roll = Limb(path, (r * .7, r, r * 1.15, r * 1.15, r, r * .7), 1, "roll")
-                    skin = lambda s, t, roll=roll: (_roll_point(roll, s, t), _mix(FLESH, .78 + .2 * _clouds(roll.q[roll._i(s), :3], 3)), ROUGH["flesh"])  # noqa: E731
-                    tube(m, skin, roll.radius, roll.axis, 0, 1, 40 if fine else 6, 16 if fine else 4, 2.6, 1.0, at=at)
-                    at += GAP * 6
-            for z, s, o in SPARE_LEGS:
-                if nearest_segment((s * .7, 1.0, z)) == name:
-                    limb = leg_limb(((s * .7, 1.0, z), (s * 1.55 * o, .62, z + .42), (s * 1.62 * o, -.12, z + .02), (s * 1.12 * o, .12, z - .42)), .95)
-                    tube(m, limb.point, limb.radius, limb.axis, 0, 1, 60 if fine else 6, 14 if fine else 4, 2.4, .9, False, True, at)
+            if name == "Neck":  # a soft collar, so no gap shows behind the folds
+                centre = _fold_centre()
+                for h, (z, r, thick) in enumerate(((.60, .80, .23), (.90, .72, .28), (1.2, .6, .3))):
+                    path = [centre + np.array((r * math.sin(w), -r * math.cos(w) * (1 if math.cos(w) < 0 else .55) + .1 * h, z + .05 * math.sin(3 * w + h))) for w in np.linspace(math.pi * .3, math.pi * 1.7, 9)]
+                    roll = Limb(path, [thick] * 9, 1, "roll")
+                    skin = lambda s, t, roll=roll: (_roll_point(roll, s, t), _mix(FLESH, .62 + .2 * _clouds(roll.q[roll._i(s), :3], 3)), ROUGH["flesh"])  # noqa: E731
+                    tube(m, skin, roll.radius, roll.axis, 0, 1, 60 if fine else 6, 24 if fine else 4, 3.4, 1.4, at=at)
                     at += GAP * 6
 
         joint = u0 if name in ("Neck", "Crown") else u1 if name in ("Tail", "TailEnd") else (u0 + u1) / 2
@@ -439,64 +513,152 @@ def pieces() -> list[dict]:
             size = (1.55, width(um + .06) * 1.3 * (c1 - c0))
             side = "" if c1 - c0 > 1.9 else "Mid" if c0 < 0 < c1 and i % 2 == 0 else "Left" if (c0 + c1) < 0 else "Right"
             add(f"Plate{i - 1}{side}", next(n for n, a, b in SEGMENTS if a <= um <= b), hinge,
-                lambda m, fine, surface=surface, size=size, outward=outward, wide=(c1 - c0): slab(m, surface, 80 if fine else 4, 110 if fine else (8 if wide > 1.9 else 6), .075, size, 0, outward))
+                lambda m, fine, surface=surface, size=size, outward=outward, wide=(c1 - c0): slab(m, surface, 80 if fine else 4, 110 if fine else 8, .075, size, 0, outward))
 
     hp, up, fw, si = _head_frame()
 
     def draw_head(m, fine):
-        na, nb = (150, 230) if fine else (7, 16)
+        na, nb = (150, 230) if fine else (9, 20)
         spread = lambda i: max((i / (na - 1)), .004)  # noqa: E731
-        m.grid(na, nb, lambda i, j: head(spread(i), j / nb), (0, 0, 2.0, 4.6), closed=True, flip=False)
+        m.grid(na, nb, lambda i, j: head(spread(i), j / nb), (0, 0, 2.0, 4.6), closed=True, flip=True)
         # the closed underside
         rim = [head(1, j / nb)[0] for j in range(nb)]
         ring = list(range(len(m.v) - nb, len(m.v)))
-        m.fan(ring, np.mean(rim, axis=0) + up * .12, _rgb(FLESH[0]), ROUGH["flesh"], (GAP * 3, 0, .5))
+        m.fan(ring[::-1], np.mean(rim, axis=0) + up * .12, _rgb(FLESH[0]), ROUGH["flesh"], (GAP * 3, 0, .5))
 
     add("Head", "Crown", hp - fw * .35, draw_head)
 
-    def folds(s):
-        def draw(m, fine):
-            at = 0.0
-            for lay in range(2):
-                for h in range(3):
-                    x = (.17 + .29 * h + .13 * lay) * (1.05 if s > 0 else .9)
-                    long = (.86 - .12 * h - .1 * lay) * (1 + .07 * math.sin(h * 2.3 + s + lay))
-                    f = (.27 - .05 * h * h) - .24 * lay
-                    r = .175 - .012 * h
-                    path = [hp + si * s * a + fw * b - up * c for a, b, c in ((x * .8, f - .18, .24), (x, f, .2 + long * .42), (x * .92, f - .03, .12 + long * .85), (x * .8, f - .12, .14 + long))]
-                    petal = Limb(path, [r * k for k in (.9, 1.2, 1.15, .8)], 1, "roll")
-                    skin = lambda a, t, petal=petal: (_roll_point(petal, a, t), _mix(FLESH, .7 + .2 * a), ROUGH["flesh"])  # noqa: E731
-                    tube(m, skin, petal.radius, petal.axis, 0, 1, 40 if fine else 3, 18 if fine else 5, .9, 1.0, False, True, at)
-                    at += GAP * 6
-        return draw
+    # the soft folds, each hinged at the rim of the head; the inner layer goes with the outer one
+    def draw_fold(m, fine, layers):
+        for lay, (surface, outward) in enumerate(layers):
+            na, nb = (60, 40) if fine else ((6, 5) if lay == 0 else (4, 4))
+
+            def normal(u, t, surface=surface, outward=outward, turn=[0.0]):  # noqa: B006, the true one: the tips curl, so a fixed direction would turn them inside out
+                def raw(u, t):
+                    u, t = min(max(u, .02), .98), min(max(t, .02), .98)
+                    q = np.cross(surface(u + .02, t)[0] - surface(u - .02, t)[0], surface(u, t + .02)[0] - surface(u, t - .02)[0])
+                    return q / max(float(np.linalg.norm(q)), 1e-9)
+                if not turn[0]:
+                    turn[0] = 1.0 if raw(.4, .5).dot(outward) > 0 else -1.0
+                return raw(u, t) * turn[0]
+
+            for face, sign in enumerate((1, -1)):
+                def point(i, j, surface=surface, outward=outward, sign=sign):
+                    u, t = i / (na - 1), j / (nb - 1)
+                    v, g = surface(u, t)
+                    return v + normal(u, t) * sign * .05 * (1 - (2 * t - 1) ** 2) * (1 - u ** 8), _mix(FLESH, g if sign > 0 else g * .55), ROUGH["flesh"]
+                m.grid(na, nb, point, (GAP * (lay * 2 + face), 0, GAP * (lay * 2 + face) + (1.8 if sign > 0 else 1.0), .75 if sign > 0 else .42), flip=sign > 0, split=True)
+
+    for k in range(FOLDS):
+        layers = fold_layers(k)
+        add(f"Fold{k + 1}", "Head", _fold_hinge(layers[0]), lambda m, fine, layers=layers: draw_fold(m, fine, layers))
+
+    # the open eye and its lids
+    middle = eye_centre()
+
+    def draw_eye(m, fine):
+        rows, cols = (60, 90) if fine else (7, 12)
+
+        def point(i, j):
+            th, a = math.pi * i / (rows - 1), 2 * math.pi * j / cols
+            v = np.array((math.sin(th) * math.cos(a), -math.cos(th), math.sin(th) * math.sin(a)))
+            slit = v[1] < 0 and abs(v[2]) < .7 and abs(v[0]) < .16 * math.sqrt(1 - (v[2] / .7) ** 2)
+            iris = np.clip((-v[1] - .50) / .10, 0, 1)
+            streak = .5 + .5 * math.sin(a * 23 + 3 * math.sin(a * 5))
+            colour = np.array((.80, .78, .70)) * (1 - iris) + np.array((.38, .47, .47)) * (.8 + .35 * streak) * iris
+            return middle + v * EYE_RADIUS, np.array((.03, .04, .05)) if slit else colour, ROUGH["pearl"]
+        m.grid(rows, cols, point, (0, 0, .9, 1.6), closed=True, flip=True)
+
+    def draw_lid(m, fine, edge, hidden):
+        rows, cols = (50, 50) if fine else (7, 6)
+
+        def point(i, j):
+            th, t = math.pi * i / (rows - 1), j / (cols - 1)
+            b = math.radians(edge + (hidden - edge) * max(0, (t - .1) / .9))  # the first strip is the thick rim, turned in to the eye
+            r = LID_RADIUS if t >= .1 else EYE_RADIUS + .008 + (LID_RADIUS - EYE_RADIUS - .008) * t / .1
+            v = np.array((math.cos(th), -math.sin(th) * math.cos(b), math.sin(th) * math.sin(b)))
+            crease = .5 + .5 * math.sin(t * 16 + .5 * math.cos(th * 3))
+            return middle + v * r, _mix(HEAD, .25 + .5 * crease * (1 - t)), ROUGH["head"]
+        m.grid(rows, cols, point, (0, 0, .8, .55), flip=edge > hidden)
+
+    add("Eye", "Head", middle, draw_eye)
+    for name, (edge, hidden) in LID_REST.items():
+        edge, hidden = (edge, hidden) if name == "LidUpper" else (hidden, edge)
+        add(name, "Head", middle, lambda m, fine, edge=edge, hidden=hidden: draw_lid(m, fine, edge, hidden))
+
+    # the legs that hold the sleeper up, bent at the outer elbow, and the spare ones above
+    def leg(name, path, radius, like, split):
+        limb = crooked(path, radius)
+        foot = np.array(path[0]) - np.array((0, 0, LEG_DROP))
+        elbow = np.array(path[2]) - np.array((0, 0, LEG_DROP))
+        share = None if name == like else like
+        parent = nearest_segment(foot)
+        if not split:
+            add(name, parent, foot, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, 0, 1, 120 if fine else 13, 14 if fine else 4, 4.2, .9, False, True), share)
+            return
+        bend = min(range(1, 100), key=lambda i: np.linalg.norm(limb.axis(i / 100)[0] - elbow)) / 100
+        add(name, parent, foot, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, 0, bend, 80 if fine else 6, 14 if fine else 4, 2.2, .9, False, True), share)
+        add(name + "Tip", name, elbow, lambda m, fine: tube(m, limb.point, limb.radius, limb.axis, bend, 1, 80 if fine else 8, 14 if fine else 4, 3.0, .8, True, True), share and share + "Tip")
 
     for s, side in ((1, "Right"), (-1, "Left")):
-        add(f"Folds{side}", "Head", hp + si * s * .4 - up * .2, folds(s))
+        for row, (z, reach, drop) in enumerate(GRIPS, 1):
+            leg(f"Grip{row}{side}", ((s * .55, 1.0, z + .25), (s * 1.45, 1.15, z + .75), (s * 2.2, .35, z + .35), (s * 2.12, -.62, z + .1), (s * 1.25, -.82, z + .05), (s * reach, -.66, z + drop)), .135, "Grip1Right", True)
+        leg("Grip4" + side, ((s * .5, 1.2, 1.7), (s * 1.5, 1.5, 2.2), (s * 2.0, .5, 1.5), (s * 1.35, -.6, 1.55), (s * .55, -.68, 1.35)), .13, "Grip4Right", True)
+    for name, (z, s, out_) in SPARES.items():
+        leg(name, ((s * .8, 1.7, z), (s * 2.0 * out_, 1.9, z + 1.1), (s * 2.7 * out_, 1.0, z + .5), (s * 2.45 * out_, .2, z - .5), (s * 1.75 * out_, 0, z - .9)), .15, "Spare1Right", False)
 
-    for row, (z, reach, drop) in enumerate(GRIP_ROWS, 1):
-        for s, side in ((1, "Right"), (-1, "Left")):
-            z0 = z + .05
-            path = ((s * .6, .85, z0), (s * 1.08, .5, z0 + .15), (s * 1.06, -.45, z0 + .03), (s * reach, -.62, z0 + drop))
-            limb = leg_limb(path, .85)
-            add(f"Grip{row}{side}", nearest_segment((s * .6, .85, z0)), path[0],
-                lambda m, fine, limb=limb: tube(m, limb.point, limb.radius, limb.axis, 0, 1, 70 if fine else 7, 14 if fine else 4, 3.0, .9, False, True),
-                None if (row, s) == (1, 1) else "Grip1Right")
-
-    for name, (path, r, count) in ARMS.items():
-        n = len(path)
-        first, second = np.array(path[0]), np.array(path[1])
+    for name, path in ARMS.items():
+        path = [np.array(q) - np.array((0, 0, LEG_DROP)) for q in path]
+        n, r, count = len(path), ARM_RADIUS, ARM_PIECES
+        first, second = path[0], path[1]
         root = first - (second - first) * .35  # sunk into the body, wide at the foot, so it grows out of the flesh
         limb = Limb((root, *path), [r * 2.0, r * 1.35, *(r * (1 - .62 * (i / (n - 1)) ** .9) for i in range(1, n))], 1, "arm")
         stops = np.linspace(0, 1, count + 1)
         for k in range(count):
             a, b = stops[k], stops[k + 1]
             pivot = limb.axis(a)[0]
-            model = "ArmRight" if count == 5 else name
-            add(f"{name}{k + 1}", f"{name}{k}" if k else nearest_segment(path[0]), pivot,
-                lambda m, fine, limb=limb, a=a, b=b, k=k, count=count: tube(m, limb.point, limb.radius, limb.axis, a, b, 50 if fine else (5 if k == 0 else 3), 28 if fine else 6, limb.length / count,
+            add(f"{name}{k + 1}", f"{name}{k}" if k else nearest_segment(first), pivot,
+                lambda m, fine, limb=limb, a=a, b=b, k=k: tube(m, limb.point, limb.radius, limb.axis, a, b, 50 if fine else (4 if k == 0 else 3), 28 if fine else 6, limb.length / count,
                                                                2 * math.pi * max(limb.radius((a + b) / 2), .12), k > 0, True),
-                None if name == model else f"{model}{k + 1}", limb.axis(b)[0] - pivot)
+                None if name == "ArmRight" else f"ArmRight{k + 1}", limb.axis(b)[0] - pivot)
     return out
+
+
+def swells(parts: list[dict]) -> tuple[dict, dict]:
+    """The bones that push the skin out: three per row of plates, just under the surface of the soft pieces.
+    Returns {bone: (point, parent)} and {piece: {bone: weight per light vertex}}, all in building axes."""
+    skin = {p["name"]: np.array(p["low"].v) for p in parts if p["name"] in SOFT}
+    everything = np.concatenate(list(skin.values()))
+    rows = {}
+    for row in SWELL_ROWS:
+        on = [p for p in parts if p["name"].startswith(f"Plate{row}")]
+        middle = np.mean([(np.min(p["low"].v, 0) + np.max(p["low"].v, 0)) / 2 for p in on], 0)
+        near = everything[np.linalg.norm((everything - middle)[:, 1:], axis=1) < 1.5]
+        rows[row] = (on[0]["parent"], near.mean(0), middle)
+    order = sorted(rows, reverse=True)
+    bones, weights = {}, {name: {} for name in skin}
+    for k, row in enumerate(order):
+        parent, centre, plate_middle = rows[row]
+        along = rows[order[min(len(order) - 1, k + 1)]][1] - rows[order[max(0, k - 1)]][1]
+        along /= np.linalg.norm(along)
+        under = (centre - plate_middle) * (0, 1, 1)
+        under -= along * under.dot(along)
+        under /= np.linalg.norm(under)
+        for side, way in (("Right", -X), ("Left", X), ("Under", under)):  # the root's own right, see the head of this file
+            name = f"Swell{row}{side}"
+            bones[name] = (centre + way, parent)
+            for piece, v in skin.items():
+                v = v - centre
+                out = v - np.outer(v @ along, along)
+                far = np.linalg.norm(out, axis=1) + 1e-6
+                w = np.exp(-((v @ along) / .5) ** 2) * np.exp(-np.maximum(0, far - 1.3) ** 2 / .1) * np.clip(out @ way / far, 0, 1) ** .8
+                if w.max() > .02:
+                    weights[piece][name] = w
+    for piece, groups in weights.items():  # Roblox reads four bones per vertex: the three strongest swells and the piece's own bone
+        spread = np.array(list(groups.values()))
+        spread = np.where(np.argsort(np.argsort(-spread, axis=0), axis=0) < 3, spread, 0)
+        weights[piece] = {name: w for name, w in zip(groups, spread) if w.max() > .02}
+    return bones, weights
 
 
 def _roll_point(roll: Limb, s, t):
@@ -552,6 +714,33 @@ def _paint_material(bpy, image):
     return mat, {"Color": lambda: (k.new(tone.outputs["Color"], emit.inputs[0]), k.new(emit.outputs[0], out.inputs[0])),
                  "Roughness": lambda: (k.new(rough.outputs["Fac"], emit.inputs[0]), k.new(emit.outputs[0], out.inputs[0])),
                  "Normal": lambda: k.new(diffuse.outputs[0], out.inputs[0])}
+
+
+def _skin(bpy, ob, pivot, groups):
+    """Gives a soft piece its Swell bones; whatever they leave over stays with the bone named after the piece."""
+    piece = ob.name.removeprefix(f"{NAME}_")
+    armature = bpy.data.armatures.new(f"{piece}Rig")
+    rig = bpy.data.objects.new(f"{piece}Rig", armature)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    base = armature.edit_bones.new(piece)
+    base.head, base.tail = tuple(pivot), tuple(pivot + np.array((0, 0, .5)))
+    for name, (spot, _) in groups.items():
+        bone = armature.edit_bones.new(name)
+        bone.head, bone.tail, bone.parent = tuple(spot), tuple(spot + np.array((0, 0, .3))), base
+    bpy.ops.object.mode_set(mode="OBJECT")
+    names = [*groups, piece]
+    spread = np.array([w for _, w in groups.values()] or np.zeros((0, len(ob.data.vertices))))
+    spread = spread / np.maximum(1, spread.sum(axis=0))
+    spread[spread < .01] = 0
+    for name, w in zip(names, [*spread, 1 - spread.sum(axis=0)]):
+        group = ob.vertex_groups.new(name=name)
+        for i in np.flatnonzero(w > 1e-6):
+            group.add([int(i)], float(w[i]), "REPLACE")
+    ob.parent = rig
+    ob.modifiers.new("Skin", "ARMATURE").object = rig
+    return rig
 
 
 def build(folder: Path) -> dict:
@@ -668,13 +857,26 @@ def build(folder: Path) -> dict:
         size = v.max(0) - v.min(0)
         listing[p["name"]] = {"mesh": ob.name, "parent": p["parent"], "size": [round(float(size[i]), 4) for i in (0, 2, 1)], "pivot": turn(p["pivot"] - ROOT),
                               "centre": turn(centre - ROOT), "triangles": tris, **({"along": turn(p["along"])} if p["along"] is not None else {})}
+    bones, weights = swells(parts)
     data = {"about": "Studs, Roblox axes, measured from the sleeper's HumanoidRootPart (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the MeshPart, "
-                     "along = joint to the next joint. A MeshPart sits at rest at CFrame.new(centre) * CFrame.Angles(0, math.pi, 0).",
-            "rootAboveGround": float(ROOT[2]), "triangles": total, "pieces": len(parts), "parts": listing}
+                     "along = joint to the next joint. A MeshPart sits at rest at CFrame.new(centre) * CFrame.Angles(0, math.pi, 0). bones = skin bones inside the soft pieces, "
+                     "each present in every piece listed under `in`.",
+            "rootAboveGround": float(ROOT[2]), "triangles": total, "pieces": len(parts), "parts": listing,
+            "bones": {name: {"parent": parent, "pivot": turn(spot - ROOT), "in": [piece for piece in weights if name in weights[piece]]} for name, (spot, parent) in bones.items()}}
     (folder / f"{NAME}.json").write_text(json.dumps(data, indent=1))
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.fbx(filepath=str(folder / f"{NAME}.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE", bake_space_transform=True,
-                             add_leaf_bones=False, path_mode="COPY", embed_textures=True, global_scale=STUDIO_SCALE)
+
+    def export(objects, file):
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob in objects:
+            ob.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=str(folder / file), use_selection=True, object_types={"MESH", "ARMATURE"}, mesh_smooth_type="FACE", bake_space_transform=True,
+                                 add_leaf_bones=False, path_mode="COPY", embed_textures=True, global_scale=STUDIO_SCALE)
+
+    export([ob for ob in bpy.data.objects if ob.name.removeprefix(f"{NAME}_") not in SOFT], f"{NAME}.fbx")
+    for piece, groups in weights.items():
+        ob = bpy.data.objects[f"{NAME}_{piece}"]
+        rig = _skin(bpy, ob, next(p["pivot"] for p in parts if p["name"] == piece), {name: (bones[name][0], w) for name, w in groups.items()})
+        export([ob, rig], f"{NAME}_{piece}.fbx")
     bpy.ops.wm.save_as_mainfile(filepath=str(folder / f"{NAME}.blend"))
     return data
 
