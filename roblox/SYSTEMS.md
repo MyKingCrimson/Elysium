@@ -344,6 +344,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Under helms: `ArmorVisuals.setHairHidden` hides it by the same rules as avatar hair. Horns and antlers stand clear of it at their normal size.
 - Where it is picked: character creation (`CharacterCreator`, Hair tab), F2 > Hair, and on the server `ServerStorage.SetHair:Invoke(player, id | "Own", dyeIndex)` (for a later barber). NPCs: pools per people in `lore/NpcHair.lua`, or `look.hair` on the spawn.
 - Cost: 1 to 3 MeshParts a head, no shadows or collision; sway runs on one PreRender for the nearest heads in `HairData.CFG.Sway` (0, 4, 8 or 16 by quality level).
+- Direction: Studio's importer lands these files back to front (seen on the race parts); `HairData.CFG.Turn` and `FaceItems.CFG.Turn` undo it, each for its own set. `tools/hair/direction_check.lua` shows it in Edit mode and changes both. Before a turn, `creator/offline-tests/chain_test.py <luau> <revision>` runs the hair, face and creator installers over another branch's scripts.
 - Install: import `hair_pack_*.fbx`, run `install/install_hair.lua` (built by `tools/build_install_hair.py`), then `install/install_lore.lua` for the NPCs. The hair installer patches RaceBodies in place, so it can run after the new faces (PR 57); a races installer built without the hair must not run after it. Report `ServerStorage.HairInstallReport`. Offline tests: `hair/offline-tests/`.
 
 ## Beards and face items
