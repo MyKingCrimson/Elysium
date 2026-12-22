@@ -12,7 +12,7 @@ return {
 	CryptGrateKey = {
 		name = "Crypt Grate Key", kind = "quest", rarity = "uncommon", stack = 1, weight = 0.2,
 		icon = "charm", iconColor = hex("#8C7A5B"), caption = "Quest",
-		desc = "Brannock iron, three generations old. It opens the grate at the foot of the lord's cellar stair.",
+		desc = "Brannock iron, three generations old. It opens the grate under the grave house in Hearthholm.",
 		quest = "sealed_keep",
 	},
 	RoadFundChest = {

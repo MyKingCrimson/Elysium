@@ -94,11 +94,19 @@ check(stage("sealed_keep") == "hold_green", "hold the green")
 foe("green_fallen")
 scene("mansion_enter")
 check(stage("sealed_keep") == "mansion", "mansion")
-object("lords_desk")
-object("cellar_stair", { "Unlock the grate" })
-print("cellar:", stage("sealed_keep"))
+check(not st.f.found_crypt_key and table.find(gifts, "CryptGrateKey") == nil, "the smith gives no key")
+object("crypt_door", { "Leave it for now" })
+check(stage("sealed_keep") == "mansion", "the grate stays shut without the key")
+object("lords_desk", { "Take the key" })
+object("lords_desk", { "Read the papers" })
+object("crypt_door", { "Unlock the grate" })
+print("grave house:", stage("sealed_keep"))
 check(stage("sealed_keep") == "crypt", "crypt, got " .. tostring(stage("sealed_keep")))
-check(table.find(gifts, "CryptGrateKey") ~= nil, "smith gave the grate key")
+do
+	local keys = 0
+	for _, id in ipairs(gifts) do keys += id == "CryptGrateKey" and 1 or 0 end
+	check(keys == 1, "one grate key, from the lord's desk")
+end
 scene("crypt_enter")
 foe("lord_guardian")
 check(stage("sealed_keep") == "household", "household, got " .. tostring(stage("sealed_keep")))

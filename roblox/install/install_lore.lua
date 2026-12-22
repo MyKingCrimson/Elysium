@@ -2277,8 +2277,8 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "IX Hearthholm (the people)" },
 		{ id = "hold_green", title = "Hold the green", objective = "Hold the green with Joe. Burn the fallen.",
 			canon = "derived", src = "IX Hearthholm; VI Corruption (after death)" },
-		{ id = "mansion", title = "The lord's house", objective = "Search the lord's house for the way down.",
-			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt" },
+		{ id = "mansion", title = "The lord's manor", objective = "Find the crypt key in the lord's manor, then the grave house behind it.",
+			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt; owner's battlemap, Dec 22" },
 		{ id = "crypt", title = "The crypt", objective = "Cross the crypt under the rise. Burn what you find there.",
 			canon = "new", src = "Owner's ruling, Dec 15; VI Corruption (after death)" },
 		{ id = "household", title = "The household", objective = "Find everyone in the keep who is still themselves.",
@@ -2524,13 +2524,13 @@ local quest: LoreTypes.QuestLine = {
 		},
 		smith_crypt = {
 			speaker = "smith",
-			text = "The way down starts in the lord's house, in the cellar. The grate at the bottom is our work. "
-				.. "Here. I kept the key, though he never asked me for it.",
-			effects = { { setFlag = "saw_smith" }, { giveItem = "key_crypt_grate" } },
-			canon = "new", src = "Owner's ruling, Dec 15 (the way in)",
+			text = "The way down is in the graveyard behind the lord's manor. The grate under the grave house is our work. "
+				.. "The lord kept the key, so look in his house.",
+			effects = { { setFlag = "saw_smith" } },
+			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
-		-- The lord's house ----------------------------------------------------------------------------
+		-- The lord's manor ----------------------------------------------------------------------------
 		mansion_enter = {
 			speaker = "self",
 			text = "The house has been shut for days, and it is warm. Light lies across the floor through the shutters, "
@@ -2541,20 +2541,31 @@ local quest: LoreTypes.QuestLine = {
 		mansion_box = {
 			speaker = "self",
 			text = "On the lord's desk, a small box lined with cloth, shaped to hold something the size of a hen's egg. "
-				.. "It is empty. The cloth is still warm.",
-			effects = { { openDocument = "lords_ledger" } },
+				.. "It is empty. The cloth is still warm. Beside it lies an iron key with the Brannock mark.",
+			variants = {
+				{ when = { flag = "found_crypt_key" }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
+					.. "something the size of a hen's egg. It is empty. The cloth is still warm." },
+			},
+			replies = {
+				{ text = "Take the key.", when = { notFlag = "found_crypt_key" }, go = nil, effects = {
+					{ setFlag = "found_crypt_key" }, { giveItem = "key_crypt_grate" }, { openDocument = "lords_ledger" },
+				} },
+				{ text = "Read the papers.", when = { flag = "found_crypt_key" }, go = nil, effects = { { openDocument = "lords_ledger" } } },
+				{ text = "Leave it.", go = nil },
+			},
 			canon = "derived", src = "IX Hearthholm (the cursed crystal he found on the shore)",
 		},
-		mansion_cellar = {
+		grave_house = {
 			speaker = "self",
-			text = "Behind the wine racks, a stair goes down into the rock, and at its foot an iron grate with the Brannock mark.",
+			text = "Among the graves stands a small stone house. Inside, a stair goes down into the rock, and at its foot is an "
+				.. "iron grate with the Brannock mark.",
 			replies = {
-				{ text = "Unlock the grate.", when = { flag = "saw_smith" }, go = nil, effects = {
+				{ text = "Unlock the grate.", when = { flag = "found_crypt_key" }, go = nil, effects = {
 					{ setStage = { quest = Q, stage = "crypt" } },
 				} },
 				{ text = "Leave it for now.", go = nil },
 			},
-			canon = "new", src = "Owner's ruling, Dec 15",
+			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
 		-- The crypt -----------------------------------------------------------------------------------
@@ -5270,7 +5281,7 @@ local places: { [string]: Place } = {
 	["hearthholm.smithy"] = at(HH, 20, -18),
 	["hearthholm.mansion"] = at(HH, -8, -44),
 	["hearthholm.mansion.desk"] = at(HH, -12, -50),
-	["hearthholm.mansion.cellar"] = at(HH, -4, -54),
+	["hearthholm.crypt_door"] = at(HH, -4, -54), -- the grate under the grave house
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
@@ -5421,8 +5432,8 @@ local objects: { Object } = {
 		offset = { -3, 2, 0 }, node = "notice_door" },
 	{ id = "lords_desk", name = "The lord's desk", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.desk",
 		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" } } },
-	{ id = "cellar_stair", name = "Wine racks", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.cellar",
-		node = "mansion_cellar", when = { stageIs = { quest = "sealed_keep", stage = "mansion" } } },
+	{ id = "crypt_door", name = "The grave house", prompt = "Look", quest = "sealed_keep", place = "hearthholm.crypt_door",
+		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" } } },
 	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -8, 0, 0 },
 		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
 		toast = "Marta knows her own name. You walk her to the door.",
@@ -5487,7 +5498,7 @@ return {
 	CryptGrateKey = {
 		name = "Crypt Grate Key", kind = "quest", rarity = "uncommon", stack = 1, weight = 0.2,
 		icon = "charm", iconColor = hex("#8C7A5B"), caption = "Quest",
-		desc = "Brannock iron, three generations old. It opens the grate at the foot of the lord's cellar stair.",
+		desc = "Brannock iron, three generations old. It opens the grate under the grave house in Hearthholm.",
 		quest = "sealed_keep",
 	},
 	RoadFundChest = {
