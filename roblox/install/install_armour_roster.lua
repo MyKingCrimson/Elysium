@@ -1255,7 +1255,14 @@ hunk("SkillData", 1, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "
 	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 ]==])
-hunk("ItemModels", 1, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
+hunk("ItemModels", 1, [==[-- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+
+]==], [==[-- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+
+]==])
+hunk("ItemModels", 2, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
 	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
 	Worn = {
 ]==], [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
@@ -1263,21 +1270,56 @@ hunk("ItemModels", 1, [==[	LeftSuffix = "L", -- left-limb twin of a model; a Mes
 	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
 	Worn = {
 ]==])
-hunk("ItemModels", 2, [==[		Gloves = { { "Glove", "Hand", true } },
+hunk("ItemModels", 3, [==[		Gloves = { { "Glove", "Hand", true } },
 		Pants = { { "Greave", "LowerLeg", true } },
 		Boots = { { "Boot", "Foot", true } },
 ]==], [==[		Gloves = { { "Glove", "Hand", true } },
 		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
 		Boots = { { "Boot", "Foot", true } },
 ]==])
-hunk("ItemModels", 3, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+hunk("ItemModels", 4, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
 	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 ]==], [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
 	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 ]==])
-hunk("ItemModels", 4, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
+hunk("ItemModels", 5, [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
+	-- Items whose model is not the default of their icon.
+]==], [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
+	-- A female body wears the set's own female cut ("SteelLady..."), when there is one. Same item, same stats, looks only.
+	FemaleSuffix = "Lady",
+	FemaleAttr = "ElysiumTorso", -- set by RaceBodies on a body with the female torso
+	-- Items whose model is not the default of their icon.
+]==])
+hunk("ItemModels", 6, [==[	return (set and Data[set .. "Torso"]) and set or nil
+end
+]==], [==[	return (set and Data[set .. "Torso"]) and set or nil
+end
+
+-- The cut of a set this character wears: the set itself, or its female cut on a female body.
+function ItemModels.cutOf(char: Instance?, set: string): string
+	local lady = set .. CFG.FemaleSuffix
+	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
+end
+]==])
+hunk("ItemModels", 7, [==[	if not (pieces and style and look) then return false end
+	local wanted = {}
+]==], [==[	if not (pieces and style and look) then return false end
+	local cut = ItemModels.cutOf(char, style)
+	local wanted = {}
+]==])
+hunk("ItemModels", 8, [==[	for _, piece in ipairs(pieces) do
+		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
+		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
+]==], [==[	for _, piece in ipairs(pieces) do
+		local base = cut .. piece[1]
+		if slotType == "Helmet" and not (cut ~= style and Data[base]) then -- a female cut has its own helm; any other set names it
+			base = (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
+		end
+		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
+]==])
+hunk("ItemModels", 9, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
 			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
 			table.insert(wanted, { name = name, part = bodyPart })
 		end
@@ -1290,13 +1332,13 @@ hunk("ItemModels", 4, [==[			local bodyPart = char:FindFirstChild(side .. piece[
 			end
 		end
 ]==])
-hunk("ItemModels", 5, [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+hunk("ItemModels", 10, [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
 					d:SetAttribute("BodyPart", entry.part.Name)
 ]==], [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
 					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
 					d:SetAttribute("BodyPart", entry.part.Name)
 ]==])
-hunk("ItemModels", 6, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+hunk("ItemModels", 11, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
 	for _, d in ipairs(model:GetChildren()) do
 ]==], [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
 	local slide = CFrame.identity
@@ -1306,51 +1348,88 @@ hunk("ItemModels", 6, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], m
 	end
 	for _, d in ipairs(model:GetChildren()) do
 ]==])
-hunk("ItemModels", 7, [==[			if joint then joint.Enabled = false end
+hunk("ItemModels", 12, [==[			if joint then joint.Enabled = false end
 			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 ]==], [==[			if joint then joint.Enabled = false end
 			d.CFrame = pivot * slide * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 ]==])
-hunk("ArmorVisuals", 1, [==[---------------------------------------------------------------------------
--- Draw everything worn. equipment = { [slotId] = { id = } | false }.
-]==], [==[---------------------------------------------------------------------------
--- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
----------------------------------------------------------------------------
-local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
-	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+hunk("ArmorVisuals", 1, [==[
 
-local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
+-- Should hair show? The player's choice wins; otherwise the helmet's default.
+function ArmorVisuals.hairHidden(equipment, look)
+	local helm = EQ.itemAt(equipment, "Helmet")
+]==], [==[
 
 local function optional(name)
 	local m = script.Parent:FindFirstChild(name)
 	return m and m:IsA("ModuleScript") and require(m) or nil
 end
 
+-- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
+-- not the ears says openCap = true on the item instead.
+local OPEN_CAP = { SteelLady = true, MithralLady = true }
+
+-- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
+local function helmCut(char, helm)
+	local set, models = helm.look and helm.look.set, optional("ItemModels")
+	return set and models and models.cutOf(char, set) or set
+end
+
+-- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
+-- an open cap although the same helmet closes over a male head.
+function ArmorVisuals.hairHidden(equipment, look, char)
+	local helm = EQ.itemAt(equipment, "Helmet")
+]==])
+hunk("ArmorVisuals", 2, [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
+	return helm.hidesHair == true
+end
+]==], [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
+end
+
+---------------------------------------------------------------------------
+-- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
+---------------------------------------------------------------------------
+local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+
+local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
+
 local function tellRace(char, equipment)
 	local Races = optional("RaceBodies")
 	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
 	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
 	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
-	local helmModel = helm and helm.look and models[helm.look.helm]
+	local cut = helm and helmCut(char, helm)
+	local helmName = helm and helm.look and (if cut ~= helm.look.set then cut .. "Helm" else helm.look.helm)
+	local helmModel = helmName and models[helmName]
 	local tail = false
-	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest) or {}) do
+	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest, char) or {}) do
 		tail = tail or OVER_TAIL[drape.kind] == true
 	end
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
-		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helm.look.helm] == true), Tail = tail })
+		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
+		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] == true) })
 end
-
----------------------------------------------------------------------------
--- Draw everything worn. equipment = { [slotId] = { id = } | false }.
 ]==])
-hunk("ArmorVisuals", 2, [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+hunk("ArmorVisuals", 3, [==[	model.Parent = char
+	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
 	return model
-]==], [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+]==], [==[	model.Parent = char
+	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
 	tellRace(char, equipment)
 	return model
+]==])
+hunk("EquipmentClient", 1, [==[	remote:FireServer("HideHair", look.hideHair)
+	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look)) end
+	refreshHairButton()
+]==], [==[	remote:FireServer("HideHair", look.hideHair)
+	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look, pv.model)) end
+	refreshHairButton()
 ]==])
 hunk("RecipeConfig", 1, [==[		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
 	-- [Wardrobe] underarmour recipes: generated by tools/make_underarmour_recipes.py, do not edit by hand

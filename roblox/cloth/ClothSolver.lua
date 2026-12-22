@@ -1,7 +1,7 @@
 --!strict
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
 -- Dependencies: the Luau vector library only (so it also runs in the offline tests).
--- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
+-- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.drape(...) -> Hang, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
 -- ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
 
 local ClothSolver = {}
@@ -26,9 +26,13 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
 -- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
 -- fall: optional, one vector per column: which way it falls and how hard (1 = Gravity), instead of straight down.
+-- hang: optional, how each column falls from its pin over the limbs (ClothSolver.drape), instead of `boxes`. No point may lie
+-- further in or lower than that, and `hold` draws the sheet to it.
 -- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
-export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector }
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }? }
+export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang? }
+-- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
+export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
 export type Cloth = {
 	cols: number,
 	rows: number,
@@ -147,6 +151,85 @@ function ClothSolver.tailBlocks(origin: vector, x: vector, y: vector, z: vector,
 	return list
 end
 
+-- How a heavy cloth falls over the limbs: from the belt in a straight line to whatever sticks out furthest (a knee, a
+-- heel), and from there straight down. So it is never inside a limb, nor drawn in under one.
+-- rest: each point's place from its pin in the cut shape, as (away from the body, down, along). snug: per column, how far the
+-- standing hip itself reaches past the pin (at the corners of the body). near: studs beside a limb
+-- over which its push fades, so neighbouring columns follow one another. was, keep: the fall a frame ago and the share of it
+-- that stays: cloth goes out with a knee at once but sinks back slowly, so in a run it rides on the stride and does not beat.
+function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, down: vector, boxes: { Box }, rest: { vector }, snug: { number }, near: number, hold: number, was: Hang?, keep: number, ease: number): Hang
+	local cols, rows = cloth.cols, cloth.rows
+	local hang: Hang = { out = table.create(cols), down = down, along = table.create(cols), far = table.create(cols * rows, 0), bare = table.create(cols * rows, 0), low = table.create(cols * rows, 0), aside = table.create(cols * rows, 0), hold = hold }
+	local lows: { number }, outs: { number } = {}, {}
+	for col = 1, cols do
+		local out = vector.normalize(outward[col] - down * vector.dot(outward[col], down))
+		local along = vector.cross(down, out)
+		hang.out[col], hang.along[col] = out, along
+		-- the corners it may have to pass, as (down, out) from its pin; its own flared hem is the first
+		local hem = rest[(rows - 1) * cols + col]
+		lows[1], outs[1] = hem.y, hem.x
+		local count = 1
+		if was then -- where it hung a frame ago, a little further in: it falls over that too, so it sinks back in one long line
+			for row = 2, rows do
+				local i = at(cloth, col, row)
+				count += 1
+				lows[count], outs[count] = was.low[i], rest[i].x + (was.bare[i] - rest[i].x) * keep
+			end
+		end
+		for _, box in ipairs(boxes) do
+			local to, half = box.centre - pins[col], box.half
+			local x, y, z = box.x * half.x, box.y * half.y, box.z * half.z
+			local reach = math.abs(vector.dot(x, along)) + math.abs(vector.dot(y, along)) + math.abs(vector.dot(z, along))
+			local weight = math.clamp(1 - (math.abs(vector.dot(to, along)) - reach) / near, 0, 1)
+			if weight > 0 then
+				weight = weight * weight * (3 - 2 * weight)
+				if vector.dot(x, out) < 0 then x = -x end
+				for corner = 0, 3 do
+					local at = to + x + (if corner < 2 then y else -y) + (if corner % 2 == 0 then z else -z)
+					local low = vector.dot(at, down)
+					-- at the belt the cloth lies on the hip itself; the room round the limb begins below it
+					local far = vector.dot(at, out) * weight - snug[col] - (box.room or 0) * math.clamp(1 - low * 0.8, 0, 1)
+					if far > 0 and low > -0.5 then
+						count += 1
+						lows[count], outs[count] = math.max(low, 0.1), far -- never up over the belt
+					end
+				end
+			end
+		end
+		local low, far = 0, 0
+		for row = 2, rows do
+			local i = at(cloth, col, row)
+			local left, lowWas, farWas, cut = cloth.down[i], low, far, 0
+			for _ = 1, 3 do
+				local steepest, best = 0, 0
+				for k = 1, count do
+					if outs[k] > far + 1e-3 then
+						local angle = math.atan2(outs[k] - far, lows[k] - low)
+						if angle > steepest then steepest, best = angle, k end
+					end
+				end
+				local dl, df = if best > 0 then lows[best] - low else 0, if best > 0 then outs[best] - far else 0
+				local dist = math.sqrt(dl * dl + df * df)
+				if best == 0 or dist >= left then
+					low += left * math.cos(steepest)
+					far += left * math.sin(steepest)
+					break
+				end
+				low, far = lows[best], outs[best]
+				left -= dist
+				-- the sheet cannot bend between two points: it stands off a little more, so it does not cut the corner
+				cut = math.max(cut, math.min(dist, left) * math.sin(math.min(steepest, math.pi / 2)) * 0.5)
+			end
+			hang.low[i], hang.bare[i], hang.far[i], hang.aside[i] = low, far, far + cut, rest[i].z
+			if was then -- a knee does not throw it out in one frame either
+				hang.low[i] += (was.low[i] - low) * ease
+				hang.far[i] += (was.far[i] - hang.far[i]) * ease
+			end
+		end
+	end
+	return hang
+end
+
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local cfg, cols, rows, pos, prev = cloth.cfg, cloth.cols, cloth.rows, cloth.pos, cloth.prev
 	local pace, calm = h / cloth.last, math.min(1, cfg.Damping * h)
@@ -155,7 +238,8 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local down, falls = vector.create(0, -pull, 0), env.fall
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
-	local boxes = env.boxes
+	local boxes, hang = env.boxes, env.hang
+	local hold = if hang then math.min(hang.hold * h * h, 0.5) else 0
 	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
 	for col = 1, cols do
 		with[col] = pins[col] - pos[col]
@@ -170,6 +254,10 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 		local air = (env.wind * ripple - velocity / h) * math.min(1, cfg.Drag * h)
 		prev[i] = p
 		pos[i] = p + velocity + (if falls then falls[(i - 1) % cols + 1] * pull else down) + air * h
+		if hang then
+			local col = (i - 1) % cols + 1
+			pos[i] += (pins[col] + hang.out[col] * hang.far[i] + hang.down * hang.low[i] + hang.along[col] * hang.aside[i] - p) * hold
+		end
 	end
 	local late = env.late
 	for pass = 1, cfg.Iterations do
@@ -210,6 +298,16 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 						local out = exitDistance(p, outward[col], box)
 						if out then p += outward[col] * out end
 					end
+				end
+			end
+			if hang then
+				local col = (i - 1) % cols + 1
+				local from = p - pins[col]
+				local short, under = hang.far[i] - vector.dot(from, hang.out[col]), vector.dot(from, hang.down) - hang.low[i]
+				if short > 0 or under > 0 then
+					local push = hang.out[col] * math.max(short, 0) - hang.down * math.max(under, 0)
+					p += push
+					prev[i] += push * 0.9 -- a limb lifts the cloth, it does not throw it
 				end
 			end
 			pos[i] = p

@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = sys.argv[1] if len(sys.argv) > 1 else "origin/claude/elysium-world-database-ysdxud"
 PATCHED = ["craft/CraftConfig.lua", "craft/CraftData.lua", "craft/Recipes.lua", "craft/ForgeClient.lua", "skills/SkillConfig.lua", "skills/SkillData.lua",
-           "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua",
+           "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua", "src/client/EquipmentClient.client.lua",
            "craft/RecipeConfig.lua", "craft/CraftFramework.lua", "craft/BulkService.lua", "craft/CraftBookClient.lua"]
 OUTFIT_PATCHED = ["craft/RecipeConfig.lua", "src/server/EquipmentService.lua"]
 OUTFIT_WHOLE = ["src/shared/BodyCloth.lua", "src/shared/WardrobeConfig.lua", "src/server/Wardrobe.lua", "src/client/WardrobeClient.client.lua"]  # written whole: they belong to the drawn clothes only
@@ -123,7 +123,7 @@ def patches(paths: list[str], outfits: bool) -> list[str]:
         for index, (was, now) in enumerate(hunks(old, (ROOT / path).read_text()), 1):
             if path.endswith("RecipeConfig.lua") and (OUTFIT_ROW in now) != outfits:
                 continue
-            calls.append(f'hunk("{Path(path).stem}", {index}, {long_string(was)}, {long_string(now)})\n')
+            calls.append(f'hunk("{Path(path).name.split('.')[0]}", {index}, {long_string(was)}, {long_string(now)})\n')
     return calls
 
 

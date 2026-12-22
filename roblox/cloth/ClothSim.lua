@@ -27,6 +27,11 @@ type Entry = {
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
+	away: { Vector3 }, -- the same in the anchor's own axes
+	shape: { vector }, -- each point's place from its pin in the cut shape: away from the body, down, along
+	snug: { number }, -- how far the body reaches past each pin where it stands
+	hang: Solver.Hang?, -- how it fell over the limbs a frame ago
+	down: Vector3, -- the body's own down while it rolls
 	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
 	side: Vector3?, -- their outer side in that part's space,
@@ -117,7 +122,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -187,7 +192,7 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 		capsule(upper, lower, -1, list, entry)
 		capsule(upper, lower, 1, list, entry)
 	end
-	if spec.Legs then
+	if spec.Legs and not spec.Hold then -- a coat hangs over the legs themselves, see Solver.drape
 		for _, side in ipairs({ "Left", "Right" }) do
 			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry)
 		end
@@ -262,6 +267,7 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 			local reach = (not bare and entry.armor[name]) or NO_ARMOR
 			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {
+				room = grow,
 				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
 				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
 				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow + (reach.back + reach.front) * 0.5)) :: any,
@@ -285,6 +291,32 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 	return list
 end
 
+-- Once per cloth: which way is out for each column, and the cut of the cloth seen from there. Round a body the sheet lies flat
+-- along the front, the back and the sides, and only the columns near a corner of the body look out over that corner.
+local function cutOf(entry: Entry, anchor: BasePart, back: Vector3)
+	local ring = Data.Kinds[entry.kind].Outward == "Ring"
+	local place, wide, deep = anchor.CFrame:ToObjectSpace(entry.part.CFrame), 1e-3, 1e-3
+	local pins: { Vector3 } = {}
+	for col = 1, entry.cloth.cols do
+		local at = place * entry.restLocal[col].Position
+		pins[col], wide, deep = at, math.max(wide, math.abs(at.X)), math.max(deep, math.abs(at.Z))
+	end
+	for col, at in ipairs(pins) do
+		local away = back
+		if ring then
+			local x, z = (math.abs(at.X) / wide) ^ Data.CornerSharp, (math.abs(at.Z) / deep) ^ Data.CornerSharp
+			away = Vector3.new(math.sign(at.X) * x, 0, math.sign(at.Z) * z).Unit
+		end
+		entry.away[col] = away
+		entry.snug[col] = math.max(0, math.abs(away.X) * anchor.Size.X * 0.5 + math.abs(away.Z) * anchor.Size.Z * 0.5 - at:Dot(away))
+	end
+	for i, rest in ipairs(entry.restLocal) do
+		local col = (i - 1) % entry.cloth.cols + 1
+		local from, away = place * rest.Position - pins[col], entry.away[col]
+		entry.shape[i] = Vector3.new(from:Dot(away), -from.Y, from:Dot((-Vector3.yAxis):Cross(away))) :: any
+	end
+end
+
 -- One unit vector per column pointing away from the body, or nil when the anchor part is not there (streamed out).
 local function outwardOf(entry: Entry): { vector }?
 	local spec = Data.Kinds[entry.kind]
@@ -300,14 +332,9 @@ local function outwardOf(entry: Entry): { vector }?
 	elseif spec.Outward == "Front" then
 		back = frame.LookVector
 	end
-	for col = 1, entry.cloth.cols do
-		local normal = back
-		if spec.Outward == "Ring" then
-			local at = frame:PointToObjectSpace(entry.pins[col] :: any)
-			local flat = Vector3.new(at.X, 0, at.Z)
-			if flat.Magnitude > 1e-3 then normal = frame:VectorToWorldSpace(flat.Unit) end
-		end
-		list[col] = normal :: any
+	if not entry.away[1] then cutOf(entry, anchor, frame:VectorToObjectSpace(back)) end
+	for col, away in ipairs(entry.away) do
+		list[col] = frame:VectorToWorldSpace(away) :: any
 	end
 	return list
 end
@@ -323,6 +350,7 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
 	end
 	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	entry.down = down
 	-- the more upright the body is, the more this is plain weight, so after a dash the cloth drops at once
 	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
 	for col = 1, entry.cloth.cols do
@@ -349,12 +377,15 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	if not from or dt <= 0 then return end
 	local move = to * from:Inverse()
 	local _, turned = move:ToAxisAngle()
-	local spin, speed = math.abs(turned) / dt, (to.Position - from.Position).Magnitude / dt
+	-- tipping over is what throws cloth about; turning on the feet only swings it round, which looks right
+	local up = to.UpVector
+	local tipped = math.acos(math.clamp(up:Dot(from.UpVector), -1, 1))
+	local spin, speed = math.max(tipped, math.abs(turned) * Data.CarryTurn) / dt, (to.Position - from.Position).Magnitude / dt
 	local share = math.max(
 		math.clamp((spin - Data.CarrySpin[1]) / (Data.CarrySpin[2] - Data.CarrySpin[1]), 0, 1),
 		math.clamp((speed - Data.CarrySpeed[1]) / (Data.CarrySpeed[2] - Data.CarrySpeed[1]), 0, 1)
 	) * Data.CarryMost
-	share = math.max(share, entry.share - dt / Data.CarryFade)
+	share = math.clamp(share, entry.share - dt / Data.CarryFade, entry.share + dt / Data.CarryRise) -- never at once: that shows as a jerk
 	entry.share = math.max(share, 0)
 	if share <= 0 then return end
 	local cloth = entry.cloth
@@ -377,17 +408,26 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging, entry.from, entry.share = false, nil, 0
+		entry.hanging, entry.from, entry.share, entry.hang = false, nil, 0, nil
 		table.clear(entry.shown)
 	end
 	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
+	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
+	local hang = nil
+	if outward and boxes and hold then
+		-- the way it falls: the ground's, or the body's own while it rolls
+		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
+		down = if down.Magnitude > 0.05 then down.Unit else entry.down
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / Data.SinkTime), math.exp(-dt / Data.LiftTime))
+		entry.hang = hang
+	end
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
-		outward = outward, inward = Data.InwardSlack,
-		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
+		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		hang = hang, boxes = if hang then nil else boxes,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go.

@@ -285,40 +285,55 @@ function ArmorVisuals.setHairHidden(char, hidden)
 	end
 end
 
--- Should hair show? The player's choice wins; otherwise the helmet's default.
-function ArmorVisuals.hairHidden(equipment, look)
+local function optional(name)
+	local m = script.Parent:FindFirstChild(name)
+	return m and m:IsA("ModuleScript") and require(m) or nil
+end
+
+-- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
+-- not the ears says openCap = true on the item instead.
+local OPEN_CAP = { SteelLady = true, MithralLady = true }
+
+-- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
+local function helmCut(char, helm)
+	local set, models = helm.look and helm.look.set, optional("ItemModels")
+	return set and models and models.cutOf(char, set) or set
+end
+
+-- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
+-- an open cap although the same helmet closes over a male head.
+function ArmorVisuals.hairHidden(equipment, look, char)
 	local helm = EQ.itemAt(equipment, "Helmet")
 	if not helm then return false end
 	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
 end
 
 ---------------------------------------------------------------------------
 -- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
 ---------------------------------------------------------------------------
 local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
 	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
-
-local function optional(name)
-	local m = script.Parent:FindFirstChild(name)
-	return m and m:IsA("ModuleScript") and require(m) or nil
-end
 
 local function tellRace(char, equipment)
 	local Races = optional("RaceBodies")
 	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
 	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
 	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
-	local helmModel = helm and helm.look and models[helm.look.helm]
+	local cut = helm and helmCut(char, helm)
+	local helmName = helm and helm.look and (if cut ~= helm.look.set then cut .. "Helm" else helm.look.helm)
+	local helmModel = helmName and models[helmName]
 	local tail = false
-	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest) or {}) do
+	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest, char) or {}) do
 		tail = tail or OVER_TAIL[drape.kind] == true
 	end
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
-		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helm.look.helm] == true), Tail = tail })
+		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
+		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] == true) })
 end
 
 ---------------------------------------------------------------------------
@@ -351,7 +366,7 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 		end
 	end
 	model.Parent = char
-	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
 	tellRace(char, equipment)
 	return model
 end

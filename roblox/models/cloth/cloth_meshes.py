@@ -239,17 +239,18 @@ def tabard_points(side):
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
          "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.56), "SplitSkirtLong": hunt_skirt_points(6, 0.54),
-         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtVine": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
+         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), **{kind: coat_skirt_points(4, 0.52) for kind in ("ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat")}, "ArmingSkirtLong": coat_skirt_points(5, 0.52),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
          "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
-FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtVine": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
+FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtVine": (10, 0.02, 0.13), "ArmingSkirtStep": (10, 0.02, 0.13), "ArmingSkirtLace": (10, 0.02, 0.13), "ArmingSkirtPleat": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
          "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyUnder": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.02, 0.16),
          "SplitSkirtKnee": (8, 0.02, 0.12), "SplitSkirt": (8, 0.02, 0.14), "SplitSkirtLong": (8, 0.02, 0.15)}
-QUILTED = {"ArmingSkirt", "ArmingSkirtVine"}  # stitched lozenges in the map
+HEMMED = {"ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat"}  # arming skirts with a worked hem 84 px high
+QUILTED = {"ArmingSkirt", "ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtVine": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyUnder": 5, "LadyOver": 5, "ArmingSkirtCoins": 4, "SplitSkirtKnee": 4, "SplitSkirt": 4, "SplitSkirtLong": 4}  # quads per bone cell across, where folds need them
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtVine": 4, "ArmingSkirtStep": 4, "ArmingSkirtLace": 4, "ArmingSkirtPleat": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyUnder": 5, "LadyOver": 5, "ArmingSkirtCoins": 4, "SplitSkirtKnee": 4, "SplitSkirt": 4, "SplitSkirtLong": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 HIDE_EDGE = 0.075  # studs: how thick the hide of a hunting coat looks along its edges
 
@@ -283,6 +284,54 @@ def embroider(d, w, h, field, thread, sides, sprigs=True):
                 d.ellipse([x + 3, y, x + 8, y + 9], fill=field)
 
 
+def stepped_hem(d, w, h, field, thread):
+    """The clan band of the dwarves in thick thread: a square line that climbs and falls in steps, a lozenge in every bend."""
+    d.rectangle([0, h - 84, w, h], fill=field)
+    for y, k in ((h - 6, 6), (h - 80, 5)):
+        d.line([0, y, w, y], fill=thread, width=k)
+    step, tall = w / 16, 27
+    path = [(0, -1), (0.12, -1), (0.12, -0.33), (0.25, -0.33), (0.25, 0.33), (0.38, 0.33), (0.38, 1), (0.62, 1), (0.62, 0.33), (0.75, 0.33), (0.75, -0.33), (0.88, -0.33), (0.88, -1), (1, -1)]
+    for i in range(16):
+        d.line([((i + x) * step, h - 43 - y * tall * 0.8) for x, y in path], fill=thread, width=6)
+        for x, y in ((i + 0.5, h - 32), (i + 1.0, h - 54)):
+            d.polygon([(x * step - 6, y), (x * step, y - 9), (x * step + 6, y), (x * step, y + 9)], fill=thread)
+
+
+def window_hem(d, w, h, field, thread):
+    """A row of pointed windows with a ring in each head, as on the platinum helm."""
+    d.rectangle([0, h - 84, w, h], fill=field)
+    for y, k in ((h - 6, 6), (h - 80, 4)):
+        d.line([0, y, w, y], fill=thread, width=k)
+    step = w / 26
+    for i in range(26):
+        x, half = (i + 0.5) * step, step * 0.40
+        head = [(x - half + half * t, h - 42 - 28 * math.sin(t * math.pi / 2)) for t in np.linspace(0, 1, 7)]
+        d.line([(x - half, h - 9)] + head + [(2 * x - a, b) for a, b in head[::-1]] + [(x + half, h - 9)], fill=thread, width=3)
+        d.ellipse([x - 6, h - 55, x + 6, h - 41], outline=thread, width=3)
+        d.line([x, h - 40, x, h - 9], fill=thread, width=3)
+
+
+def sun_hem(d, w, h, field, thread):
+    """Pressed pleats, each lying over the next, and a hem of half suns."""
+    count = 44
+    for i in range(count):
+        x0, x1 = i * w / count, (i + 1) * w / count
+        for k in range(8):
+            shade = 190 + 8 * k
+            d.rectangle([x0 + (x1 - x0) * k / 8, 18, x0 + (x1 - x0) * (k + 1) / 8, h], fill=(shade, shade - 3, shade - 8))
+        d.line([x0, 18, x0, h], fill=(104, 96, 84), width=3)
+    d.rectangle([0, h - 84, w, h], fill=field)
+    for y, k in ((h - 6, 6), (h - 80, 5)):
+        d.line([0, y, w, y], fill=thread, width=k)
+    step = w / 16
+    for i in range(16):
+        x = (i + 0.5) * step
+        d.pieslice([x - 11, h - 24, x + 11, h - 2], 180, 360, fill=thread)
+        for a in np.linspace(12, 168, 9):
+            q = math.radians(a)
+            d.line([x + 15 * math.cos(q), h - 13 - 17 * math.sin(q), x + 27 * math.cos(q), h - 13 - 50 * math.sin(q)], fill=thread, width=4)
+
+
 def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") -> None:
     """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
     if kind in LAYERED:  # the layers' maps under each other, each dyed
@@ -293,7 +342,7 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
             maps.append(np.asarray(Image.open(path)).astype(float) * tint)
         Image.fromarray(np.concatenate(maps).astype(np.uint8)).save(path)
         return
-    w, h = (1024, 512) if kind in ("ArmingSkirtCoins", "ArmingSkirtVine", "LadyUnder", "LadyOver") else (512, 512) if kind.startswith("SplitSkirt") else MAP  # coins and embroidery need the pixels
+    w, h = (1024, 512) if kind in HEMMED | {"ArmingSkirtCoins", "LadyUnder", "LadyOver"} else (512, 512) if kind.startswith("SplitSkirt") else MAP  # coins and embroidery need the pixels
     rng = np.random.default_rng(5)
 
     def noise(cx, cy):
@@ -326,6 +375,12 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         embroider(d, w, h, (128, 130, 136), (255, 255, 255), True)
     if kind == "ArmingSkirtVine":  # the quilted skirt with the same embroidered hem as the lady's gown
         embroider(d, w, h, (128, 130, 136), (255, 255, 255), False, sprigs=False)
+    if kind == "ArmingSkirtStep":
+        stepped_hem(d, w, h, (120, 116, 110), (255, 244, 214))
+    if kind == "ArmingSkirtLace":
+        window_hem(d, w, h, (140, 134, 142), (255, 255, 255))
+    if kind == "ArmingSkirtPleat":
+        sun_hem(d, w, h, (150, 136, 116), (255, 246, 222))
     if coat and kind != "CoatSkirt":  # a hunting coat: a broad strip of darker hide bound round every edge, stitched twice
         d.rectangle([0, 0, w, h], fill=(214, 210, 202))
         side, foot = 30, 58
@@ -383,7 +438,7 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     shade *= 1 - (0.06 if coat else 0.09 if kind in FOLDS else 0.24) * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
     if kind in QUILTED:
-        hem_top = h - (84 if kind == "ArmingSkirtVine" else 36)
+        hem_top = h - (84 if kind in HEMMED else 36)
         # the same padded diamonds as armour_smith.quilt: about 0.34 studs, a soft lit middle, a dark stitch line
         across, down = xx / w * 20, yy / h * 4.5
         a, b = np.abs((across + down) % 1 - 0.5) * 2, np.abs((across - down) % 1 - 0.5) * 2

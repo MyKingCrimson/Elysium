@@ -1958,14 +1958,21 @@ end
 	remote:FireClient(player, "Sync", payload(c, wearOnly))
 end
 ]==])
-hunk("EquipmentService", 5, [==[				api.notify(player, "Your underarmour is wearing thin.")
+hunk("EquipmentService", 5, [==[				local cur = api.current(player)
+				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look)) end
+			end)
+]==], [==[				local cur = api.current(player)
+				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look, char)) end
+			end)
+]==])
+hunk("EquipmentService", 6, [==[				api.notify(player, "Your underarmour is wearing thin.")
 				S.sync(player)
 			elseif event == "step" then
 ]==], [==[				api.notify(player, "Your underarmour is wearing thin.")
 				S.sync(player, true)
 			elseif event == "step" then
 ]==])
-hunk("EquipmentService", 6, [==[			elseif event == "step" then
+hunk("EquipmentService", 7, [==[			elseif event == "step" then
 				S.sync(player)
 			end
 ]==], [==[			elseif event == "step" then
