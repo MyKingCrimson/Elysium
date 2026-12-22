@@ -31,10 +31,11 @@ EARTH = Tone("#6E5038", "#AC8A68", "#28190E", rough=0.92, metal=0.0, streak=0.08
 
 
 # ===================================================================================== Crimson
-def runs(across, down, pitch=0.34, height=0.040, sweep=0.35):
-    """Ribs left by the pour: a few round ridges with smooth metal between, leaning together as they run down."""
-    k = across / pitch * (1 + sweep * down)
-    return height * (0.5 + 0.5 * np.cos(2 * math.pi * k)) ** 4
+def runs(c, folds, lean=0.9, height=0.05):
+    """The folds of the pour, all sweeping one way: each swells slowly to a sharp crest and falls away behind it.
+    folds = how many across the plate, lean = how many of them it slips sideways from top to foot."""
+    f = (c.u * folds + lean * (1 - c.v)) % 1
+    return height * np.where(f < 0.86, (f / 0.86) ** 2.6, 1 - smooth(0.86, 1.0, f))
 
 
 def lip(c, sides="b", height=0.022):
@@ -54,24 +55,38 @@ def almond(a, z, inner, outer, wide):
     return np.hypot(a - p[0] - t * d[0], z - p[1] - t * d[1]) - wide * np.interp(t, [0, 0.55, 1], [0.12, 1.0, 0.85])
 
 
+def comb(name, back, height, wide, tone, n=2.6, size=(0.70, 0.72, 0.71), foot=0.14):
+    """A sharp ridge over the middle of a skull; back = degrees over the top, front first."""
+    def base(u, v):
+        b = np.radians(back[0] + (back[1] - back[0]) * v)
+        d = np.stack([0 * b, -np.cos(b), np.sin(b)], -1)
+        k = (np.abs(d) ** n).sum(-1) ** (-1 / n)
+        swell = np.interp(v, [0, 0.35, 0.7, 1], [0.25, 1.0, 0.85, 0.1])
+        out = -0.03 + (0.03 + height * swell) * np.interp(u, [0, 0.5, 1], [0, 1, 0])
+        p = np.array([0, 0, foot]) + d * (k[..., None] * np.array(size) + out[..., None])
+        p[..., 0] = (2 * u - 1) * wide * (0.35 + 0.65 * swell)
+        return p
+    return K.surface(name, base, [0, 0.5, 1], 8, tone, rims="")
+
+
 def crimson_helm():
-    """One casting from crown to chin: ribs pour back from the brow, two drops for eyes."""
+    """One casting from crown to chin: a sharp ridge over the skull, folds sweeping back from it, two drops for eyes."""
     rows = [(-0.62, 0.655, 0.67), (-0.40, 0.70, 0.72), (-0.05, 0.715, 0.735), (0.32, 0.705, 0.725), (0.60, 0.60, 0.62), (0.79, 0.34, 0.36), (0.85, 0.02, 0.02)]
 
     def skin(c):
         th, z = heading(c), c.P[..., 2]
-        a = np.abs(c.P[..., 0])
-        front = smooth(88, 70, near(th, 0))
-        c.eye = np.where(near(th, 0) < 80, almond(a, z, (0.10, -0.055), (0.47, 0.055), 0.072), 9)
-        across = near(th, 0) / 57 * 0.72
-        pour = runs(across - 0.10 * (z - 0.2) ** 2, 0.4 - z, 0.40, 0.050, 0.10) * smooth(0.02, 0.20, c.eye) * (1 - front * smooth(0.0, -0.12, z) * 0.75)
-        mouth = 0.03 * np.exp(-((a - 0.0) / 0.055) ** 2) * front * smooth(-0.05, -0.2, z)
-        return pour + mouth + ridge(c.eye - 0.022, 0.026, 0.024) - 0.04 * smooth(0.0, -0.012, c.eye) + lip(c)
+        a, side = np.abs(c.P[..., 0]), near(th, 0)
+        c.eye = np.where(side < 80, almond(a, z, (0.10, -0.055), (0.47, 0.055), 0.072), 9)
+        f = (side / 180 * 4.0 + 1.1 * (z - 0.1)) % 1  # swept back on both sides
+        fold = 0.052 * np.where(f < 0.86, (f / 0.86) ** 2.6, 1 - smooth(0.86, 1.0, f)) * smooth(34, 62, side) * smooth(176, 160, side) * smooth(0.80, 0.55, z)
+        mouth = 0.03 * np.exp(-(a / 0.055) ** 2) * smooth(88, 70, side) * smooth(-0.05, -0.2, z)
+        return fold * smooth(0.02, 0.16, c.eye) * smooth(0.02, 0.10, c.eb) + mouth + ridge(c.eye - 0.022, 0.026, 0.024) - 0.04 * smooth(0.0, -0.012, c.eye) + lip(c)
     low = lambda th: 0.20 * smooth(35, 95, near(th, 0)) - 0.06 * np.clip(1 - near(th, 0) / 30, 0, 1) - 0.10 * np.clip(1 - near(th, 180) / 45, 0, 1)
     parts = [limb("Cast", rows, FULL, 2.6, us=[-180, -150, -120, -92, -68, -44, -20, 0, 20, 44, 68, 92, 120, 150, 180], vs=8, tone=CR, relief=skin, rims="b", thick=0.06, low=low,
                   bulge=lambda th, z: 0.11 * np.clip(1 - near(th, 0) / 42, 0, 1) * smooth(0.45, -0.25, z), layers=lambda c, h: [(smooth(0.0, -0.012, c.eye), BLACK)])]
-    parts.append(lobe("Brow", [(0.14, 0.70, 0.79), (0.32, 0.72, 0.795), (0.54, 0.64, 0.665)], 0, 17, "drop", CR, n=2.6, us=5, belly=0.045, relief=lambda c: lip(c, "blr", 0.012)))
-    parts.append(disc("Gem", (0, -0.835, 0.27), (0, -1, 0.05), 0.062, [(1, -0.02), (0.75, 0.035), (0, 0.055)], GEM, 8, edge=lambda a: 1 + 0.45 * np.clip(np.cos(np.radians(a)), 0, 1) ** 4))
+    parts.append(comb("Comb", (22, 176), 0.15, 0.13, CR))
+    parts.append(lobe("Brow", [(0.12, 0.70, 0.795), (0.32, 0.72, 0.81), (0.54, 0.64, 0.70)], 0, 17, "drop", CR, n=2.6, us=5, belly=0.05, relief=lambda c: lip(c, "blr", 0.014)))
+    parts.append(disc("Gem", (0, -0.855, 0.25), (0, -1, 0.05), 0.066, [(1, -0.02), (0.75, 0.035), (0, 0.055)], GEM, 8, edge=lambda a: 1 + 0.45 * np.clip(np.cos(np.radians(a)), 0, 1) ** 4))
     return parts
 
 
@@ -80,24 +95,21 @@ def crimson_torso():
     parts = I.coat(CR_COAT)
 
     def breast(c):
-        a = np.abs(c.x)
-        q = c.y / c.height
-        flow = a - 0.30 * (1 - q) * (1 - np.clip(a, 0, 1)) * -1
-        return runs(flow - 0.42 * q ** 2 * a, 1 - q, 0.36, 0.044, 0.0) * smooth(0.02, 0.12, c.e) * smooth(0.10, 0.30, np.hypot(c.x, c.y - 0.72)) + lip(c, "btlr")
+        return runs(c, 5, 1.5, 0.058) * smooth(0.03, 0.12, c.e) + lip(c, "btlr")
     rows = [(-0.52, 0.97, 0.56), (-0.25, 0.995, 0.64), (0.10, 1.0, 0.71), (0.42, 0.985, 0.69), (0.74, 0.93, 0.565)]
     parts.append(limb("Breast", rows, (-70, 70), 4.2, us=[-70, -56, -40, -22, 0, 22, 40, 56, 70], vs=6, tone=CR, relief=breast, rims="btlr", thick=0.055,
                       low=lambda th: 0.30 * smooth(0, 62, near(th, 0)), high=lambda th: -0.12 * np.clip(1 - near(th, 0) / 34, 0, 1)))
     parts.append(lobe("Heart", [(0.02, 0.9, 0.75), (0.30, 0.9, 0.765), (0.60, 0.88, 0.70)], 0, 11, "drop", CR, n=4, us=5, belly=0.05, relief=lambda c: lip(c, "blr", 0.014)))
     parts.append(disc("Gem", (0, -0.805, 0.19), (0, -1, 0), 0.092, [(1, -0.03), (0.75, 0.035), (0, 0.06)], GEM, 10, edge=lambda a: 1 + 0.45 * np.clip(np.cos(np.radians(a)), 0, 1) ** 4))
     parts.append(limb("Back", [(-0.44, 0.985, 0.575), (0.1, 1.0, 0.60), (0.64, 0.98, 0.575)], (112, 248), 5.5, us=[112, 134, 156, 180, 204, 226, 248], vs=4, tone=CR, thick=0.035,
-                      relief=lambda c: runs(c.x - 0.22 * (c.y - 0.5) ** 2 * np.sign(c.x), 0, 0.46, 0.030, 0) * smooth(0.02, 0.1, c.e) + lip(c, "btlr", 0.014)))
+                      relief=lambda c: runs(c, 4, 1.2, 0.042) * smooth(0.02, 0.1, c.e) + lip(c, "btlr", 0.014)))
     for s in (-1, 1):
         path = [(s * 0.60, -0.585, 0.62), (s * 0.62, -0.50, 0.83), (s * 0.63, 0.0, 0.885), (s * 0.62, 0.50, 0.845), (s * 0.60, 0.59, 0.58)]
         parts.append(ribbon(f"Strap{s}", path, 0.24, CR, across=(1, 0, 0), us=7, vs=3, bow=-0.02, thick=0.035, rims="bt", flip=True))
     parts.append(limb("Belt", [(-0.80, 1.0, 0.62), (-0.68, 1.02, 0.655), (-0.54, 1.0, 0.61)], FULL, 5, us=HIPS, vs=3, tone=CR, rims="bt", thick=0.05, relief=lambda c: 0.02 * np.cos((c.y / c.height - 0.5) * math.pi) + lip(c, "bt", 0.014)))
-    hang = [(-1.52, 1.03, 0.80), (-1.10, 1.02, 0.75), (-0.66, 1.0, 0.645)]
-    for centre, half, drop in ((0, 27, 0.0), (52, 23, 0.10), (-52, 23, 0.10), (92, 22, 0.16), (-92, 22, 0.16), (128, 23, 0.10), (-128, 23, 0.10), (180, 27, 0.0)):
-        parts.append(lobe(f"Drop{centre}", [(z + drop * (z < -1), a, b) for z, a, b in hang], centre, half, "drop", CR, us=5, belly=0.055, relief=lambda c: runs(c.x, 0, 0.60, 0.030, 0) * smooth(0.05, 0.14, c.es) + lip(c, "blr", 0.018)))
+    for centre, half, foot, out in ((112, 30, -1.52, 0.0), (-112, 30, -1.52, 0.0), (62, 34, -1.66, 0.04), (-62, 34, -1.66, 0.04), (180, 40, -1.70, 0.05), (0, 38, -1.78, 0.07)):
+        rows = [(foot, 1.04 + out, 0.83 + out), ((foot - 0.66) / 2, 1.03 + out, 0.77 + out), (-0.62, 1.0, 0.65)]
+        parts.append(lobe(f"Drop{centre}", rows, centre, half, "drop", CR, us=7, belly=0.075, thick=0.06, relief=lambda c: runs(c, 2.5, 0.8, 0.045) * smooth(0.05, 0.16, c.es) * smooth(0.02, 0.12, c.eb) + lip(c, "blr", 0.022)))
     # the first drop of the pour, kept on a cord for luck
     parts.append(roll("PourCord", [(-0.50, -0.66, -0.62), (-0.52, -0.80, -0.74), (-0.52, -0.865, -0.92)], 0.018, A.CORD, sides=5))
     parts.append(limb("FirstPour", [(-1.20, 0.004, 0.004), (-1.18, 0.07, 0.07), (-1.10, 0.095, 0.095), (-1.0, 0.055, 0.055), (-0.90, 0.02, 0.02)], FULL, 2, at=(-0.52, -0.885), us=9, vs=5, tone=CR, rims=""))
@@ -105,22 +117,17 @@ def crimson_torso():
 
 
 def crimson_pauldron():
-    """A single great drop poured over the shoulder, its tip at the elbow."""
-    rows = [(0.02, 0.70, 0.70), (0.30, 0.745, 0.735), (0.56, 0.70, 0.70), (0.74, 0.50, 0.50), (0.84, 0.22, 0.22), (0.86, 0.004, 0.004)]
-
-    def cap(c):
-        th = heading(c)
-        k = near(th, 90) / 57 * 0.72
-        d = 1 - np.clip(c.y / c.height, 0, 1)
-        return runs(k, d, 0.42, 0.050, 0.25) * smooth(0.02, 0.10, c.eb) * smooth(0.0, 0.35, c.et) + lip(c)
-    low = lambda th: 0.60 * A.window(th, -90, 38, 24) - 0.46 * np.clip(1 - near(th, 90) / 58, 0, 1) ** 1.3
-    return [limb("Cap", rows, FULL, 3.0, us=[-180, -150, -120, -90, -60, -30, -5, 20, 45, 68, 90, 112, 135, 160, 180], vs=7, tone=CR, relief=cap, rims="b", thick=0.055, low=low), coat_arm(CR_COAT)]
+    """Three great drops poured one over the other, the last hanging to the elbow."""
+    parts = [limb("Cap", [(0.10, 0.63, 0.63), (0.44, 0.66, 0.655), (0.66, 0.54, 0.54), (0.80, 0.26, 0.26), (0.835, 0.004, 0.004)], FULL, 3.2, us=17, vs=5, tone=CR, rims="b", thick=0.05, low=lambda th: 0.44 * A.window(th, -90, 38, 24), relief=lambda c: lip(c)), coat_arm(CR_COAT)]
+    for name, centre, half, foot, out in (("Fore", 14, 50, -0.12, 0.0), ("Hind", 166, 50, -0.12, 0.0), ("Great", 90, 58, -0.52, 0.055)):
+        rows = [(foot, 0.70 + out, 0.70 + out), (0.16, 0.715 + out, 0.71 + out), (0.52, 0.65 + out, 0.65 + out), (0.80, 0.30 + out, 0.30 + out)]
+        parts.append(lobe(name, rows, centre, half, "drop", CR, n=3.2, us=7, belly=0.06, thick=0.06, relief=lambda c: runs(c, 3, 0.9, 0.055) * smooth(0.05, 0.16, c.es) * smooth(0.02, 0.14, c.eb) + lip(c, "blr", 0.024)))
+    return parts
 
 
 def crimson_bracer():
     def arm(c):
-        k = near(heading(c), 90) / 57 * 0.6
-        return runs(k, 1 - c.y / c.height, 0.36, 0.042, 0.25) * smooth(0.03, 0.12, c.eb) * smooth(0.02, 0.12, c.et) + lip(c, "bt", 0.016)
+        return runs(c, 7, 1.2, 0.045) * smooth(0.03, 0.12, c.eb) * smooth(0.02, 0.12, c.et) + lip(c, "bt", 0.018)
     parts = [limb("Arm", [(-0.50, 0.575, 0.575), (-0.1, 0.60, 0.60), (0.34, 0.63, 0.63)], FULL, 4.6, us=BOX, vs=4, tone=CR, relief=arm, rims="t", thick=0.05, high=lambda th: 0.30 * np.clip(1 - near(th, 90) / 55, 0, 1) ** 1.2)]
     return parts + [A.joint(CR_COAT, ELBOW)]
 
@@ -131,20 +138,19 @@ def crimson_glove():
 
 
 def crimson_cuisse():
-    return [coat_leg(CR_COAT), lobe("Thigh", [(-0.44, 0.575, 0.60), (-0.05, 0.59, 0.63), (0.34, 0.57, 0.585)], 6, 50, "drop", CR, n=5, us=[-44, -26, 6, 38, 56], belly=0.03, relief=lambda c: runs(c.x, 0, 0.40, 0.036, 0) * smooth(0.04, 0.14, c.es) + lip(c, "blr", 0.018))]
+    return [coat_leg(CR_COAT), lobe("Thigh", [(-0.44, 0.575, 0.60), (-0.05, 0.59, 0.63), (0.34, 0.57, 0.585)], 6, 50, "drop", CR, n=5, us=[-44, -26, 6, 38, 56], belly=0.03, relief=lambda c: runs(c, 3, 0.9, 0.045) * smooth(0.04, 0.14, c.es) + lip(c, "blr", 0.018))]
 
 
 def crimson_greave():
     def shin(c):
-        k = near(heading(c), 0) / 57 * 0.6
-        return runs(k, 1 - c.y / c.height, 0.36, 0.040, 0.18) * smooth(0.03, 0.12, c.eb) + lip(c, "b", 0.016)
+        return runs(c, 7, 1.2, 0.045) * smooth(0.03, 0.12, c.eb) + lip(c, "b", 0.018)
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.605, 0.625), (0.42, 0.58, 0.60)], FULL, 5, us=BOX, vs=4, tone=CR, relief=shin, rims="")]
-    parts.append(lobe("Knee", [(0.16, 0.60, 0.65), (0.52, 0.625, 0.72), (0.86, 0.59, 0.63)], 0, 56, "drop", CR, n=4.5, us=7, belly=0.05, relief=lambda c: runs(c.x, 0, 0.60, 0.034, 0) * smooth(0.04, 0.16, c.e) + lip(c, "btlr", 0.018)))
+    parts.append(lobe("Knee", [(0.16, 0.60, 0.65), (0.52, 0.625, 0.72), (0.86, 0.59, 0.63)], 0, 56, "drop", CR, n=4.5, us=7, belly=0.05, relief=lambda c: runs(c, 2.5, 0.6, 0.040) * smooth(0.04, 0.16, c.e) + lip(c, "btlr", 0.018)))
     return parts + [A.joint(CR_COAT, KNEE)]
 
 
 def crimson_boot():
-    return S.sole(CR, lambda c: runs(c.P[..., 0], 0, 0.44, 0.030, 0) * smooth(0.0, 0.15, c.P[..., 2] + 0.05), lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), A.PITCH)], square=2.8)
+    return S.sole(CR, lambda c: runs(c, 3, 1.0, 0.030) * smooth(0.0, 0.15, c.P[..., 2] + 0.05), lambda c, h: [(smooth(-0.078, -0.084, c.P[..., 2]), A.PITCH)], square=2.8)
 
 
 # ===================================================================================== Mithral
@@ -331,10 +337,10 @@ def adamantine_torso():
 
 def adamantine_pauldron():
     """One great cube with its edges ground off, standing out square from the shoulder."""
-    rows = [(-0.06, 0.70, 0.70), (0.10, 0.80, 0.77), (0.58, 0.80, 0.77), (0.82, 0.58, 0.56), (0.825, 0.004, 0.004)]
+    rows = [(-0.06, 0.62, 0.62), (0.08, 0.685, 0.67), (0.60, 0.685, 0.67), (0.82, 0.49, 0.48), (0.825, 0.004, 0.004)]
     cube = blockish("Cube", rows, AD, n=6, rims="b", thick=0.07, low=lambda th: 0.62 * A.window(th, -90, 40, 22), relief=lambda c: 0.0015 * (noise(c.x, c.y, 40, 5) - 0.5) - 0.018 * smooth(0.012, 0.0, np.abs(near(heading(c), 90) / 57 * 0.8)) * smooth(0.75, 0.70, c.y))
-    return [cube] + small([key("Key", 0.17, 0.28, 0.05)], (0.80, 0, 0.34), 90) + [
-        blockish("Lame", [(-0.24, 0.68, 0.68), (-0.14, 0.715, 0.705), (0.06, 0.70, 0.69)], AD_KEY, span=(-34, 214), us=[-34, 34, 56, 124, 146, 214], n=6, rims="blr", thick=0.05), coat_arm(EARTH)]
+    return [cube] + small([key("Key", 0.17, 0.28, 0.05)], (0.685, 0, 0.34), 90) + [
+        blockish("Lame", [(-0.24, 0.625, 0.625), (-0.14, 0.66, 0.655), (0.06, 0.65, 0.645)], AD_KEY, span=(-34, 214), us=[-34, 34, 56, 124, 146, 214], n=6, rims="blr", thick=0.05), coat_arm(EARTH)]
 
 
 def adamantine_bracer():
