@@ -413,7 +413,7 @@ def fell_bracer():
 
 
 def fell_greave():
-    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [roll(f"KneeRib{s}{i}", [(s * w, -0.44, z + 0.07), (s * w * 0.86, -0.66, z + 0.03), (s * 0.07, -0.72, z - 0.05)], lambda u: 0.050 * (1 - 0.45 * u), FE_BONE, us=6, sides=6) for s in (-1, 1) for i, (z, w) in enumerate(((0.46, 0.60), (0.62, 0.60), (0.78, 0.58)))]
+    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [roll(f"KneeRib{s}{i}", [(s * w, -0.60, z + 0.09), (s * w * 0.80, -0.67, z + 0.05), (s * 0.07, -0.72, z - 0.05)], lambda u: 0.050 * (1 - 0.45 * u), FE_BONE, us=6, sides=6) for s in (-1, 1) for i, (z, w) in enumerate(((0.46, 0.40), (0.62, 0.44), (0.78, 0.38)))]
 
 
 # ===================================================================================== Vessina Veil

@@ -134,6 +134,8 @@ def plate(m, name, rows, centre, half, shape=None, tone=None, **kw):
     """One plate in the metal's own outline and surface."""
     kw = {**m.skin, "belly": 0.04, "us": 7, **kw}
     made = S.lobe(name, rows, centre, half, shape or m.shape, tone or m.main, **kw)
+    at = list(np.asarray(made.vs, float))  # a long straight stretch needs a row in between to follow a rounded shoulder
+    made.vs = np.array(sorted(at + [a + (b - a) * k / n for a, b in zip(at, at[1:]) for n in [math.ceil((b - a) / 0.3)] for k in range(1, n)]))
     return I.cut(made) if m.flat else made
 
 
@@ -449,7 +451,9 @@ def dex_pauldron(m, left=False):
     if not left:
         return [sleeve(m), leather_cap(m, small), disc("Stud", (0.66, 0, 0.42), (1, 0, 0.2), 0.10, [(1, -0.02), (0.9, 0.03), (0, 0.06)], m.rim, max(m.segs, 6))]
     rows = [(-0.20, 0.79, 0.77), (0.18, 0.79, 0.78), (0.54, 0.71, 0.71), (0.83, 0.34, 0.34)]
-    return [sleeve(m), leather_cap(m, small), plate(m, "Shoulder", rows, 90, 80, n=3.2, us=11, belly=0.05, thick=0.055)] + sign(m, (0.83, 0, 0.20), 90, 0.85)
+    if m.flat:  # flat facets cut the corners: they need more room over the cap
+        rows = [(z, a + 0.05, b + 0.05) for z, a, b in rows]
+    return [sleeve(m), leather_cap(m, small), plate(m, "Shoulder", rows, 90, 80, n=3.2, us=11, belly=0.05, thick=0.055)] + (stone(m, (0.88, 0, 0.16), (1, 0, 0.1), 0.09) if m.name == "Adamantine" else sign(m, (0.85 if m.flat else 0.80, 0, 0.22), 90, 0.85))
 
 
 def dex_bracer(m):
@@ -606,7 +610,7 @@ def crown_platinum(m):
 
 def crown_obsidian(m):
     """Broken glass swept back from the brow, tied on with cord."""
-    flakes = [plate(m, f"Shard{t}", [(0.16, 0.72, 0.75), (0.46, 0.76 + 0.02 * i, 0.79 + 0.02 * i), (0.60 + 0.10 * i, 0.60 - 0.05 * i, 0.62)], t, 21, n=2.6, us=5, belly=0.05, thick=0.06, rims="btlr") for i, t in ((3, 0), (2, -38), (2, 38), (1, -78), (1, 78), (0, -118), (0, 118))]
+    flakes = [plate(m, f"Shard{t}", [(0.16, 0.72, 0.75), (0.46, 0.76 + 0.02 * i, 0.79 + 0.02 * i), (0.60 + 0.10 * i, 0.60 - 0.05 * i, 0.62)], t, 21, "kite", n=2.6, us=5, belly=0.05, thick=0.06, rims="btlr") for i, t in ((3, 0), (2, -38), (2, 38), (1, -78), (1, 78), (0, -118), (0, 118))]
     return flakes
 
 
@@ -774,14 +778,16 @@ def back_mithral(m):
 
 
 def back_adamant(m):
-    """A stepped tower of dressed blocks."""
-    steps = ((0.14, 0.52, 0.88), (0.52, 0.86, 0.66), (0.86, 1.16, 0.44), (1.16, 1.42, 0.22))
-    return [I.cut(panel(f"Step{i}", (0, 0.86, 0), [(a, w, 0.0), ((a + b) / 2, w, 0.0), (b, w, 0.0)], m.main, us=3, bow=0.0, thick=0.16, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.06, 0.028))) for i, (a, b, w) in enumerate(steps)] + [bar("Key", (0, 0.60), (0, 1.30), 0.045, m.rim, 0.80)]
+    """A watchtower of dressed blocks: two courses, a jutting ledge and three merlons."""
+    block = lambda name, x, w, a, b, y: I.cut(panel(name, (x, y, 0), [(a, w, 0.0), ((a + b) / 2, w, 0.0), (b, w, 0.0)], m.main, us=3, bow=0.0, thick=0.16, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.06, 0.028)))
+    out = [block(f"Course{s}{i}", s * (0.24 if i % 2 else 0.31), 0.24 if i % 2 else 0.17, 0.12 + 0.30 * i, 0.42 + 0.30 * i, 0.86) for i in range(3) for s in (-1, 1)] + [block(f"Middle{i}", 0, 0.14, 0.12 + 0.60 * i, 0.42 + 0.60 * i, 0.86) for i in range(2)]
+    out += [block("Ledge", 0, 0.62, 1.02, 1.20, 0.82)] + [block(f"Merlon{x}", 0.46 * x, 0.15, 1.20, 1.46, 0.84) for x in (-1, 0, 1)]
+    return out + [bar("Key", (0, 0.50), (0, 0.98), 0.040, m.rim, 0.76)]
 
 
 def back_platinum(m):
     """A tall window: two arches on posts, slender spindles between."""
-    out = arches("Window", (0, 0.76, 0), ((0.86, 1.48), (0.62, 1.24)), m.rim, 0.046, 0.12)
+    out = arches("Window", (0, 0.76, 0), ((0.86, 1.48), (0.62, 1.24)), m.rim, 0.062, 0.12) + [bar("WindowSill", (-0.96, 0.14), (0.96, 0.14), 0.070, m.rim, 0.80)]
     for i, a in enumerate((20, 55, 90, 125, 160)):
         c, z = math.cos(math.radians(a)), math.sin(math.radians(a))
         out.append(roll(f"Spoke{i}", [(c * 0.62, 0.76, 0.62 + z * 0.62), (c * 0.86, 0.76, 0.62 + z * 0.86)], 0.030, m.main, us=2, sides=6))
@@ -856,7 +862,7 @@ def arcane_greave(m):
         k = (c.y / 0.17 + c.u) % 1
         return 0.024 * k + groove(np.minimum(k, 1 - k) * 0.17, 0.010, 0.010)
     return [limb("Wrap", [(-0.60, 0.56, 0.57), (-0.1, 0.57, 0.58), (0.42, 0.565, 0.575)], FULL, 6, us=BOX, vs=4, tone=robe, rims="", relief=wound), A.joint(robe, KNEE),
-            plate(m, "Shin", [(-0.46, 0.59, 0.61), (0.10, 0.60, 0.63), (0.66, 0.59, 0.62)], 0, 26, n=4.5, us=5, belly=0.06)]
+            plate(m, "Shin", [(-0.46, 0.59, 0.61), (0.10, 0.60, 0.63), (0.66, 0.59, 0.62)], 0, 26, "lancet" if m.shape in ("round", "chip") else None, n=4.5, us=5, belly=0.06)]
 
 
 def arcane_boot(m):
@@ -865,7 +871,7 @@ def arcane_boot(m):
 
 # =====================================================================================
 # The Light sets' leather, dyed to go with each metal.
-HIDES = dict(Copper="#8A5230", Iron="#6A3428", Steel="#34425E", ColdIron="#8C949A", CrimsonSteel="#3A2A2E", Mithral="#5C6C48", Adamantine="#5A4C40", Silver="#2E3248", Gold="#C8B084", Platinum="#543A5C", Obsidian="#2C2A30")
+HIDES = dict(Copper="#5E3A26", Iron="#3E3532", Steel="#4A4440", ColdIron="#5C666E", CrimsonSteel="#332628", Mithral="#3E4A34", Adamantine="#443E38", Silver="#282C42", Gold="#A88C5E", Platinum="#3C2A44", Obsidian="#28262C")
 
 
 def hide_of(name):
