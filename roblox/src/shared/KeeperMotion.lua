@@ -31,6 +31,7 @@ local CFG = {
 	SwallowWide = 0.95, -- seconds before and after its middle that a row feels the mouthful: neighbours move together
 	SwallowOpen = 4, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
 	Shut = 0, Open = 14, -- degrees a plate may stand open: never inward past rest, never further than it overlaps the next row
+	Wave = 24, -- how fast a piece of the listening arm follows the piece before it
 	Down = 26, Side = 22, -- how fast a row of plates follows the row before it, and a side plate the middle of its row
 	Dark = 0.86, -- how far its colours go toward black as it leaves: never flat black, the shell keeps its shape
 	SwallowSwell = 0.4, -- studs the bare skin at the throat swells...
@@ -164,8 +165,8 @@ type Carry = { x: Vector3, v: Vector3 } -- what is left of the pose an attack br
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, sleeper: { [string]: any },
 	plates: { Hinge }, folds: { Hinge }, grips: { Hinge }, tips: { Hinge }, spares: { Hinge }, limbs: { Limb },
-	swells: { { name: string, out: Vector3, row: number } }, sway: number, lung: number,
-	springs: { [string]: Spring }, rows: { Spring }, off: { [string]: Carry }, was: { [string]: CFrame }, before: { [string]: CFrame },
+	swells: { { name: string, out: Vector3, row: number, size: number } }, sway: number, lung: number,
+	springs: { [string]: Spring }, rows: { Spring }, hark: { Spring }, carried: { string }, off: { [string]: Carry }, was: { [string]: CFrame }, before: { [string]: CFrame },
 	t: number, letGo: number?, hurt: number, move: string?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
 }
 
@@ -184,7 +185,7 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 	local state: State = {
 		parts = parts, pose = {}, sleeper = {}, plates = {}, folds = {}, grips = {}, tips = {}, spares = {}, limbs = {},
 		swells = {}, sway = 0, lung = 0,
-		springs = {}, rows = {}, off = {}, was = {}, before = {},
+		springs = {}, rows = {}, hark = {}, carried = {}, off = {}, was = {}, before = {},
 		t = 0, letGo = nil, hurt = 0, move = nil, eye = Vector3.new(0, 0, -1), eyeAt = 0, talkAt = 0, mode = "still",
 	}
 	local rim, count = Vector3.new(), 0
@@ -240,7 +241,9 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 			middle[row] = middle[row] or (right.pivot + left.pivot) / 2
 			local away = part.pivot - middle[row]
 			if away.Magnitude > 1e-3 then
-				table.insert(state.swells, { name = name, out = away.Unit, row = tonumber(row) :: number })
+				local r = tonumber(row) :: number
+				local size = if string.match(name, "Under$") then CFG.SwallowSwell * math.clamp((r - 1) / 3, 0.15, 1) else CFG.SwallowSide * math.clamp((r - 2) / 3, 0.1, 1)
+				table.insert(state.swells, { name = name, out = away.Unit, row = r, size = size })
 			end
 		end
 	end
@@ -260,6 +263,10 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 		end
 	end
 	for row = 1, ROWS do state.rows[row] = { x = 0, v = 0 } end
+	for k = 1, ARM do state.hark[k] = { x = 0, v = 0 } end
+	for name in parts do
+		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye") then table.insert(state.carried, name) end
+	end
 	return state
 end
 
@@ -285,8 +292,8 @@ end
 -- speed on screen dies away, so nothing jumps. Plates, skin and eye follow softly by themselves.
 local function carry(state: State, changed: boolean, dt: number)
 	local fade = math.exp(-CFG.Cut * dt)
-	for name, now in state.pose do
-		if string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye" then continue end
+	for _, name in state.carried do
+		local now = state.pose[name]
 		local was, before, off = state.was[name], state.before[name], state.off[name]
 		if changed and was and before and dt > 0 then
 			off = { x = toTurn(was.Rotation * now.Rotation:Inverse()), v = toTurn(was.Rotation * before.Rotation:Inverse()) / dt }
@@ -588,25 +595,27 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	-- the mouthful: the skin swells and sinks back, row after row, and less toward the tail
 	local swallow: number? = nil
 	for _, b in state.swells do
-		local under = string.match(b.name, "Under$") ~= nil
-		local size = if under then CFG.SwallowSwell * math.clamp((b.row - 1) / 3, 0.15, 1) else CFG.SwallowSide * math.clamp((b.row - 2) / 3, 0.1, 1)
-		size *= passing(b.row)
-		state.pose[b.name] = CFrame.new(b.out * size)
+		state.pose[b.name] = CFrame.new(b.out * (b.size * passing(b.row)))
 	end
 	if fed > 0.5 and down > -0.6 and down < passes then swallow = math.clamp(down / passes, 0, 1) end
 
-	-- long arms
+	-- long arms; one that strikes hardly sways, so it lands where the server counts it
+	local strikeCalm = if move then swell(frame, move.still[1] - 14, move.still[1], move.hit[2], move.hit[2] + 14) else 0
 	for index, limb in state.limbs do
 		local lead = if index == 1 then 1 else 0
 		local strikes = move ~= nil and (move.arms == "both" or (move.arms == "right") == limb.right)
 		local before = CFrame.new()
+		local heard = harking
+		local calmer = if strikes then 1 - 0.75 * strikeCalm else 1
 		for k, name in limb.names do
 			local aim = limb.rest[k]
 			if strikes and move then
 				aim = strikeDirection(limb, move, frame, k)
 			else
-				local hark = harking * lead * between(harking, 0.12 * k, 0.12 * k + 0.3)
-				aim = mix(aim, direction(limb, "Hark", k), hark)
+				if lead > 0 then
+					heard = follow(state.hark[k], heard, CFG.Wave, dt) -- from the shoulder to the tip, one piece after the other
+					aim = mix(aim, direction(limb, "Hark", k), heard)
+				end
 				local ready = fight * (0.32 + 0.06 * sin(w * 1.3 - k * 0.5 + index))
 				aim = mix(aim, direction(limb, "Coil", k), ready)
 			end
@@ -614,7 +623,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 				aim = mix(aim, direction(limb, "Part", k), between(go, 3.6 + 0.08 * k, 4.8 + 0.08 * k))
 			end
 			-- never quite at rest: a slow wave toward the tip
-			local size = (0.8 + 0.5 * k) * (0.6 + 0.9 * fight + 0.5 * talking)
+			local size = (0.8 + 0.5 * k) * (0.6 + 0.9 * fight + 0.5 * talking) * calmer
 			local sway = CFrame.Angles(rad(size * sin(w * 0.8 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(w * 0.61 - k * 0.5 + index)), 0)
 			if which == 2 and lead == 0 and k > 4 then sway *= CFrame.Angles(rad(16 * once), 0, 0) end
 			-- the least turn from where the piece before it already points
