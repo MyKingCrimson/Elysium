@@ -8,7 +8,6 @@ Public API: PELTS, ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSH
 from __future__ import annotations
 
 import math
-import os  # WOLF_BARE: preview switch until the owner has picked
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -325,7 +324,7 @@ def boar_pauldron(p, left=False):
 
 def wolf_helm(p):
     """A skinned wolf's head laced over its old bones, the neck fur falling on the shoulders."""
-    return W.trophy(p, pelt, bare=float(os.environ.get("WOLF_BARE", 0)))
+    return W.trophy(p, pelt)
 
 
 def rounded(start, rise=0.42, over=30):
@@ -383,10 +382,10 @@ def wool(c):
 
 
 def alpha_helm(p):
-    """The pack leader's head: larger, scarred across the eye, frosted white, with a second mane down the back."""
+    """The pack leader's head: larger, clawed across one eye and sewn shut again, frosted white, with a second mane down the back."""
     pale = replace(p, tip=hair("#F4F0E8"))
     mane = pelt("Mane", [(-1.70, 0.90, 1.26), (-1.10, 0.90, 1.14), (-0.40, 0.84, 0.94)], (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
-    return W.trophy(pale, pelt, 1.10, 0.55, True) + [mane]
+    return W.trophy(pale, pelt, 1.10, 0.85, True) + [mane]
 
 
 def alpha_torso(p):
