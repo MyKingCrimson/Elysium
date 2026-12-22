@@ -91,6 +91,36 @@ def noise(x, y, scale, seed=0):
     return (g(i, j) * (1 - fp) + g(i + 1, j) * fp) * (1 - fq) + (g(i, j + 1) * (1 - fp) + g(i + 1, j + 1) * fp) * fq
 
 
+def noise3(p, scale, seed=0):
+    """Noise in space, for domes: unrolled coordinates shear towards the pole and draw the noise out into streaks."""
+    grid = np.random.default_rng(seed).random((32, 32, 32))
+    q = p * scale + 11.3
+    i = np.floor(q).astype(int)
+    f = q - i
+    f = f * f * (3 - 2 * f)
+    out = 0.0
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                w = (f[..., 0] if a else 1 - f[..., 0]) * (f[..., 1] if b else 1 - f[..., 1]) * (f[..., 2] if c else 1 - f[..., 2])
+                out = out + w * grid[(i[..., 0] + a) % 32, (i[..., 1] + b) % 32, (i[..., 2] + c) % 32]
+    return out
+
+
+def cells3(p, size, seed=3):
+    """Distance to the nearest scattered point in space, over size."""
+    grid = np.random.default_rng(seed).random((32, 32, 32, 3)) * 0.6 + 0.2
+    q = p / size + 40
+    i = np.floor(q).astype(int)
+    best = np.full(p.shape[:-1], 9.0)
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                k = i + (a, b, c)
+                best = np.minimum(best, np.linalg.norm(q - k - grid[k[..., 0] % 32, k[..., 1] % 32, k[..., 2] % 32], axis=-1))
+    return best
+
+
 def cells(x, y, size, seed=3):
     """(distance to the nearest scattered point over size, that cell's own number 0..1)."""
     rng = np.random.default_rng(seed)
@@ -441,9 +471,11 @@ def _paint(surf: Surf):
     blur = lambda f, r: gaussian_filter(f, (r * step[0], r * step[1]), mode="nearest")
     proud = (h - blur(h, 0.018)) / 0.0055
     broad = (h - blur(h, 0.06)) / 0.016
-    t = noise(ctx.x, ctx.y, 2.3, surf.seed) * 0.6 + noise(ctx.x, ctx.y, 6.1, surf.seed + 1) * 0.4
-    grain = noise(ctx.x * 1.5, ctx.y * 46, 1.0, surf.seed + 2) - 0.5
-    scuff = noise(ctx.x, ctx.y, 21, surf.seed + 4)
+    dome = float((run[-1] / max(run[-1].max(), 1e-6)).min()) < 0.4  # it narrows to a pole
+    cloud = (lambda k, seed: noise3(p, k, seed)) if dome else (lambda k, seed: noise(ctx.x, ctx.y, k, seed))
+    t = cloud(2.3, surf.seed) * 0.6 + cloud(6.1, surf.seed + 1) * 0.4
+    grain = (noise(ctx.x * 1.5, ctx.y * 46, 1.0, surf.seed + 2) - 0.5) * smooth(0.35, 0.95, run[-1] / max(run[-1].max(), 1e-6))  # brushed the long way, polished out where a dome closes
+    scuff = cloud(21, surf.seed + 4)
     rim = 1 - smooth(0.0, 0.03, ctx.e) if surf.rims else 0 * h
 
     colour, rough, metal = np.zeros(u.shape + (3,)), np.zeros_like(u), np.zeros_like(u)
@@ -542,6 +574,50 @@ def _build(surf: Surf, fine):
 
 
 _PAINT: dict[str, list] = {}
+ROW = 0.62  # longest island, against the side of a square that holds all of them
+
+
+def _fold(built, weights):
+    """Cuts long islands along their columns. A band round the whole head is so long that it sets the scale of the sheet and leaves half of it empty."""
+    def area(uv):
+        a = np.array(uv)
+        return 0.5 * abs(float(np.dot(a[:, 0], np.roll(a[:, 1], -1)) - np.dot(a[:, 1], np.roll(a[:, 0], -1))))
+
+    total = 0.0
+    for (_, faces, uvs, _), w in zip(built, weights):
+        at = 0
+        for f in faces:
+            total += area(uvs[at:at + len(f)]) * w * w
+            at += len(f)
+    limit = ROW * math.sqrt(total)
+    for (_, faces, uvs, looks), w in zip(built, weights):
+        islands: dict = {}
+        at = 0
+        for f in faces:
+            loops = range(at, at + len(f))
+            at += len(f)
+            x, y = uvs[loops[0]]
+            islands.setdefault(("rim", round(y // 40)) if y > 390 else ("back",) if x > 100 else ("front",), []).append(loops)
+        for kind, members in islands.items():
+            xs = [uvs[k][0] for loops in members for k in loops]
+            count = min(8, math.ceil((max(xs) - min(xs)) * w / limit))
+            if count < 2:
+                continue
+            by = 0 if kind[0] != "rim" else None  # a rim runs along its own strip, a plate along its columns
+            along = (lambda k: looks[k][0]) if by == 0 else (lambda k: uvs[k][0])
+            lo, hi = min(along(k) for ls in members for k in ls), max(along(k) for ls in members for k in ls)
+            pieces: dict = {}
+            for loops in members:
+                middle = sum(along(k) for k in loops) / len(loops)
+                pieces.setdefault(min(count - 1, int((middle - lo) / (hi - lo) * count)), []).extend(loops)
+            for n, loops in pieces.items():
+                rows: dict = {}
+                for k in loops:
+                    rows.setdefault(round(looks[k][1], 5) if by == 0 else 0, []).append(uvs[k][0])
+                for k in loops:
+                    row = rows[round(looks[k][1], 5) if by == 0 else 0]
+                    mid = 0.5 * (min(row) + max(row))
+                    uvs[k] = (uvs[k][0] - mid + (200 if kind[0] == "back" else 0), uvs[k][1] + 700 + 60 * n + (0 if by == 0 else 500))
 
 
 def finish(name: str, parts: list, size=(1, 1, 1)):
@@ -550,11 +626,12 @@ def finish(name: str, parts: list, size=(1, 1, 1)):
     if not surfs:
         raise ValueError(f"{name}: nothing to build")
     verts, faces, uvs, looks, owner, slot = [], [], [], [], [], []
-    families, fines = [], []
+    families = []
+    fines = [_paint(s) for s in surfs]
+    built = [_build(s, fine) for s, fine in zip(surfs, fines)]
+    _fold(built, [s.weight for s in surfs])
     for k, s in enumerate(surfs):
-        fine = _paint(s)
-        fines.append(fine)
-        vv, ff, uu, ll = _build(s, fine)
+        vv, ff, uu, ll = built[k]
         shift = len(verts)
         verts += vv
         faces += [[i + shift for i in f] for f in ff]

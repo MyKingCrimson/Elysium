@@ -6,7 +6,7 @@
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
-	Adamantine = { { kind = "ArmingSkirt", color = hex("#86634A") } },
+	Adamantine = { { kind = "ArmingSkirtStep", color = hex("#86634A") } },
 	AdamantineArcane = { { kind = "ArmingSkirtLong", color = hex("#5E4632") }, { kind = "FoldedCape", color = hex("#4A6A58") } },
 	AdamantineDex = { { kind = "ArmingSkirt", color = hex("#86634A") }, { kind = "ArmCloak", color = hex("#6E5038") } },
 	AdamantineMed = { { kind = "ArmingSkirt", color = hex("#86634A") } },
@@ -34,7 +34,7 @@ return {
 	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
 	FirstFlame = { { kind = "ArmingSkirtLong", color = hex("#D8CCB4") }, { kind = "FoldedCape", color = hex("#C0582A") } },
 	Gladiator = { { kind = "ArmingSkirt", color = hex("#A83A2E") }, { kind = "FoldedCape", color = hex("#A8382C") } },
-	Gold = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
+	Gold = { { kind = "ArmingSkirtPleat", color = hex("#E4D8BA") } },
 	GoldArcane = { { kind = "ArmingSkirtLong", color = hex("#D8C89A") }, { kind = "FoldedCape", color = hex("#C79A3E") } },
 	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
 	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
@@ -59,7 +59,7 @@ return {
 	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
 	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
 	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
-	Platinum = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	Platinum = { { kind = "ArmingSkirtLace", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
 	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },
