@@ -466,7 +466,7 @@ def dex_greave(m):
         return seams(c) * (a > 0.16) + groove(a, 0.035, 0.02) + 0.022 * c.cord
     shaft = limb("Shaft", [(-0.60, 0.56, 0.57), (-0.1, 0.57, 0.585), (0.26, 0.575, 0.585)], FULL, 6, us=BOX, vs=3, tone=m.leather, rims="", relief=laced, layers=lambda c, h: [(c.cord, m.cloth)])
     fold = limb("Fold", [(0.02, 0.655, 0.665), (0.18, 0.645, 0.655), (0.36, 0.60, 0.61)], FULL, 5.5, us=BOX, vs=3, tone=shade(m.leather, 0.78), rims="b", thick=0.04, relief=lambda c: groove(c.eb - 0.04, 0.012, 0.009) + 0.02 * (noise(c.x, c.y, 1.3, 3) - 0.5))
-    return [shaft, fold, A.joint(m.cloth, KNEE), plate(m, "Knee", [(0.36, 0.59, 0.62), (0.62, 0.60, 0.645), (0.94, 0.58, 0.60)], 0, 28, n=4.5, us=5, belly=0.07)]
+    return [shaft, fold, A.joint(m.cloth, KNEE), plate(m, "Knee", [(0.36, 0.59, 0.62), (0.62, 0.60, 0.645), (0.94, 0.58, 0.60)], 0, 28, "lancet" if m.shape == "round" else None, n=4.5, us=5, belly=0.07)]
 
 
 def dex_boot(m):
