@@ -117,7 +117,7 @@ def core(h, sections, ridges=9):
     h.add(verts, faces, shades, "Hair")
 
 
-def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rings=8, blunt=.0, hold=.0, taper=.5):
+def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rings=8, blunt=.0, hold=.0, taper=.5, turned=False):
     """Two wings from under the nose over the corners of the mouth. tips = the control points past the corner, on the character's left."""
     first = len(h.v["Hair"])
     a = [at(0, top, -.004), at(9, top - .012, full), at(20, top - .035 - drop * .4, full), at(30, top - .10 - drop, full * .9)]
@@ -126,10 +126,17 @@ def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rin
     mid = [(p + q) / 2 + v(0, -.022, 0) for p, q in zip(a, b)]
     # the wing keeps some body to its end: the last points spread a little round the line of the tips
     keep = [width * max(hold, (.34 if blunt else .22) * (1 - i / max(1, len(tips) - (0 if blunt else 1)))) for i in range(len(tips))]
-    # across the line of the tips: up and down for a wing, sideways for a bar that hangs
-    side = v(1, 0, 0) if hold else v(0, 0, 1)
-    up = [t + side * k for t, k in zip(tips, keep)]
-    down = [t - side * k for t, k in zip(tips, keep)]
+    # across the line of the tips: up and down for a wing, sideways for a bar that hangs, square to the line where it turns up
+    side = [v(1, 0, 0) if hold else v(0, 0, 1)] * len(tips)
+    if turned:
+        path = [mid[-1], *tips]
+        keep = [width * (.40 - .33 * i / (len(tips) - 1)) for i in range(len(tips))]
+        for i, t in enumerate(tips):
+            way = path[min(i + 2, len(tips))] - path[i]
+            across = np.cross(way, v(t[0], t[1], 0))
+            side[i] = across / -np.linalg.norm(across)
+    up = [t + s * k for t, s, k in zip(tips, side, keep)]
+    down = [t - s * k for t, s, k in zip(tips, side, keep)]
     guides = [a + up, mid + tips, b + down]
     for g in (guides, mirror(guides)):
         flow(h, g, clumps, depth=.05, rings=rings, taper=taper, over=.42, curl=0, sheen=.22, root=.62, fade=.6, widths=(1, 1.3, .9), tip=blunt)
@@ -211,7 +218,7 @@ def court(h):
 
 def handlebar(h):
     """A thick moustache turned up at both ends, the chin bare."""
-    moustache(h, [at(37, -.35, .13), at(47, -.31, .155), at(53, -.20, .15), at(49, -.09, .14), at(43, -.10, .14)], full=.115, width=.155, clumps=3, rings=13, drop=-.005, blunt=.3)
+    moustache(h, [at(39, -.355, .10), at(48, -.33, .10), at(54, -.25, .09), at(52, -.165, .085), at(46, -.135, .085)], full=.115, width=.155, clumps=3, rings=13, drop=-.005, blunt=.55, taper=.8, turned=True)
 
 
 def chops(h):
