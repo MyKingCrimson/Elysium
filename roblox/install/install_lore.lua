@@ -5622,6 +5622,7 @@ local places: { [string]: Place } = {
 	-- where daily life begins once the map marks it (LifeData): never guessed
 	["brewham.market"] = at({}, 0, 0),
 	["vessina.vineyard"] = at({}, 0, 0),
+	["vessina.street"] = at({}, 0, 0),
 	["sirens_end.quay"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
@@ -5841,11 +5842,11 @@ local extras: { Extra } = {
 		look = { face = "Steady", skin = 3, brow = 2, hair = "SidePart", hairDye = 3, beard = "Boxed", beardDye = 3 } },
 	{ id = "ve_yard_guard", name = "Yard guard", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "hired_blade", barks = "vessina",
 		look = { face = "Stern", skin = 6, brow = 2, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
-	{ id = "ve_seller", name = "Street seller", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "vessina",
+	{ id = "ve_seller", name = "Street seller", role = "Vessina Sangrata", place = "vessina.street", needs = "vessina.street", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "vessina",
 		look = { body = "Female", face = "Sly", skin = 2, brow = 3, hair = "LowBun", hairDye = 5 } },
-	{ id = "ve_dusk_1", name = "Gentleman", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
+	{ id = "ve_dusk_1", name = "Gentleman", role = "Vessina Sangrata", place = "vessina.street", needs = "vessina.street", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
 		look = { face = "Proud", skin = 1, brow = 2, hair = "LowTied", hairDye = 2 } },
-	{ id = "ve_dusk_2", name = "Lady", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
+	{ id = "ve_dusk_2", name = "Lady", role = "Vessina Sangrata", place = "vessina.street", needs = "vessina.street", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
 		look = { body = "Female", face = "Proud", skin = 2, brow = 1, hair = "CrownBraid", hairDye = 2 } },
 	{ id = "se_hauler", name = "Dockhand", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", race = "Aesir", barks = "sirens_end",
 		look = { face = "Steady", skin = 1, brow = 2, hair = "LowTied", hairDye = 8, beard = "Full", beardDye = 8 } },
@@ -5858,7 +5859,7 @@ local extras: { Extra } = {
 	{ id = "se_caller", name = "Old sailor", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "sirens_end",
 		look = { body = "Female", face = "Stern", skin = 4, brow = 5, hair = "LowBun", hairDye = 12 } },
 	{ id = "se_child_1", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
-		look = { face = "Bright", skin = 6, brow = 1, hair = "Tousled", hairDye = 2 } },
+		look = { face = "Bright", skin = 6, brow = 1, hair = "Crew", hairDye = 2 } },
 	{ id = "se_child_2", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
 		look = { face = "Bright", skin = 3, brow = 1, hair = "TwinBraids", hairDye = 8 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
@@ -6041,11 +6042,11 @@ local acts: { [string]: Act } = {
 	-- grapes under the feet: one knee up, then the other, arms out for balance
 	tread = { pose = { LH = { 20, 0, 0 }, LK = { -34, 0, 0 }, RH = { 20, 0, 0 }, RK = { -34, 0, 0 }, RS = { 20, 0, 30 }, RE = { 30, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, N = { -14, 0, 0 } },
 		swing = { LH = { 20, 0, 0, 0.7, 0 }, LK = { 34, 0, 0, 0.7, 0.5 }, RH = { 20, 0, 0, 0.7, 0.5 }, RK = { 34, 0, 0, 0.7, 0 }, W = { 0, 6, 0, 0.7, 0.25 } } },
-	-- a hammer on wood or bone at the height of the chest: barrel hoops, ribs of a hull
+	-- a wooden mallet on wood or bone at the height of the chest: barrel hoops, ribs of a hull
 	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
-		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "hammer" },
+		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "mallet" },
 	-- both hands round the mouth, out over the water
-	shout = { pose = { RS = { 64, 26, 0 }, RE = { 98, 0, 0 }, LS = { 64, -26, 0 }, LE = { 98, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
+	shout = { pose = { RS = { 46, 24, 0 }, RE = { 104, 0, 0 }, LS = { 46, -24, 0 }, LE = { 104, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
 		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },
 	-- on one knee, a coin pushed into the road with the thumb, and a moment more
 	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
@@ -6076,6 +6077,12 @@ acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 
 acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
 acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
 acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
+-- A pole on the right shoulders of two: the right hand holds it in front at the height of the shoulder, the left arm swings with the
+-- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
+acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole" }
+acts.carry_pole_rear = { pose = acts.carry_pole.pose }
+-- Bent over a barrel that rolls ahead, both hands on it
+acts.carry_barrel = { pose = { RS = { 72, 6, 0 }, RE = { 6, 0, 0 }, LS = { 72, -6, 0 }, LE = { 6, 0, 0 }, W = { -40, 0, 0 }, N = { 26, 0, 0 } }, tool = "barrel" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
@@ -6199,7 +6206,7 @@ local towns: { [string]: Town } = {
 			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
 		},
 	},
-	-- By day the humans work the vines and the press. The vampires come out for the dusk, as the travellers do, and stay late.
+	-- By day the humans work the vines and the press in front of the wine gate.
 	vessina = {
 		needs = "vessina.vineyard",
 		people = {
@@ -6215,11 +6222,18 @@ local towns: { [string]: Town } = {
 				{ 7, "casks", "knock" }, { 12.1, "yard", "talk" }, { 13.5, "casks", "knock" }, { 17.6, "yard", "fold" }, { 19, "door_1", "home" },
 			} },
 			ve_yard_guard = { speed = 4.4, side = 1, day = {
-				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
+				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 15, "gate_steps", "stand" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
 			} },
+		},
+	},
+	-- The street behind the gate is a place of its own: players are moved there, so nobody can walk from the yard into it.
+	-- The vampires come out for the dusk, as the travellers do, and stay late.
+	vessina_city = {
+		needs = "vessina.street",
+		people = {
 			ve_servant = { speed = WALK, side = 1, cover = "gate_door", day = {
-				{ 6.2, "gate_steps", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
-				{ 15.6, "gate_steps", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
+				{ 6.2, "palace_door", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
+				{ 15.2, "palace_door", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
 			} },
 			ve_seller = { speed = WALK, side = 1, cover = "door_3", day = {
 				{ 7.5, "street_keeper", "trade" }, { 12, "street_keeper", "stand" }, { 14.5, "street_keeper", "trade" }, { 21, "door_3", "home" },
@@ -6341,7 +6355,8 @@ script(shared, "ModuleScript", "LifeFx", [=[
 -- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
--- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them; burst(kind, cf): sparks or straw once;
+-- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
+--   along(model, other?, rolled): a load shared with somebody in line with them, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6353,7 +6368,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart } }
+type Held = { tool: string?, set: string?, made: { BasePart }, def: any }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -6400,7 +6415,30 @@ function M.hold(model: Model, tool: string?, set: string?)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, made = made, def = tool and Props[tool] } else nil :: any
+end
+
+-- Every frame near the camera, for the two kinds of load that do not sit still on the body.
+function M.along(model: Model, other: Model?, rolled: number)
+	local h = held[model]
+	local def, p = h and h.def, h and h.made[1]
+	local weld = p and p:FindFirstChildOfClass("Weld")
+	if not (weld and def and (def.partner or def.roll)) then
+		return
+	end
+	local on = weld.Part0 :: BasePart
+	if def.roll then
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
+		weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-rolled / def.roll, 0, 0)
+		return
+	end
+	local rear = other and other:FindFirstChild(def.part) :: BasePart?
+	if rear then
+		local at = Vector3.new(table.unpack(def.at))
+		local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
+		weld.C0 = on.CFrame:ToObjectSpace(CFrame.lookAt(a, a * 2 - b) * CFrame.new(table.unpack(def.middle)))
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -6589,6 +6627,82 @@ script(shared, "ModuleScript", "LifeMaps", [=[
 -- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes, graze, smoke, fire } }:
 --   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light.
 return {
+	brewham = {
+		spots = {
+			{ id = "bench_1", x = -6783.9, y = 158.8, z = -2855.6, yaw = 326, seat = 2 },
+			{ id = "bench_2", x = -6780.8, y = 158.8, z = -2853.5, yaw = 326, seat = 2 },
+			{ id = "bench_3", x = -6575, y = 159, z = -2944.1, yaw = 56, seat = 2 },
+			{ id = "cooperage", x = -6566.2, y = 159, z = -2963.5, yaw = 236 },
+			{ id = "door_1", x = -6490.5, y = 159.2, z = -2996.1, yaw = 146 },
+			{ id = "door_2", x = -6576.2, y = 159.2, z = -3094, yaw = 326 },
+			{ id = "door_3", x = -6546.3, y = 159.2, z = -3075.3, yaw = 326 },
+			{ id = "door_4", x = -6627, y = 159.2, z = -3131.7, yaw = 326 },
+			{ id = "door_5", x = -6471.9, y = 159.2, z = -3026.2, yaw = 326 },
+			{ id = "gate_talk_1", x = -6607.9, y = 159.6, z = -2986.7, yaw = 236 },
+			{ id = "gate_talk_2", x = -6604.2, y = 159.5, z = -2984.2, yaw = 56 },
+			{ id = "hop_1", x = -6789, y = 158.6, z = -2832.5, yaw = 56 },
+			{ id = "hop_2", x = -6781.3, y = 158.5, z = -2822.5, yaw = 56 },
+			{ id = "hop_3", x = -6781.3, y = 158.3, z = -2814.1, yaw = 236 },
+			{ id = "hop_bin", x = -6772.6, y = 158.8, z = -2852.8, yaw = 146 },
+			{ id = "hop_floor", x = -6617.4, y = 159.5, z = -2879.2, yaw = 146 },
+			{ id = "malt_door", x = -6674.2, y = 159.2, z = -2905.9, yaw = 326 },
+			{ id = "malt_floor", x = -6666.1, y = 159.6, z = -2884.8, yaw = 236 },
+			{ id = "play_1", x = -6643.3, y = 159.6, z = -3012.9, yaw = 236 },
+			{ id = "play_2", x = -6641.2, y = 159.6, z = -3011.5, yaw = 56 },
+			{ id = "stall_front", x = -6586.9, y = 159.7, z = -2992.8, yaw = 326 },
+			{ id = "stall_keeper", x = -6581.5, y = 159.5, z = -3000.8, yaw = 146 },
+			{ id = "table_1", x = -6507.3, y = 159.4, z = -3045.5, yaw = 326, seat = 2 },
+			{ id = "table_2", x = -6510, y = 159.4, z = -3047.3, yaw = 326, seat = 2 },
+			{ id = "table_3", x = -6512.6, y = 159.4, z = -3049.1, yaw = 326, seat = 2 },
+			{ id = "table_4", x = -6504.6, y = 159.4, z = -3050.9, yaw = 146, seat = 2 },
+			{ id = "table_5", x = -6507.8, y = 159.4, z = -3053, yaw = 146, seat = 2 },
+			{ id = "tavern_in", x = -6498.7, y = 159.4, z = -3058.7, yaw = 326 },
+			{ id = "well", x = -6664.1, y = 159, z = -3026.9, yaw = 56 },
+			{ id = "yard", x = -6688.9, y = 159, z = -2977.3, yaw = 146 },
+		},
+		lanes = {
+			{ { -6491, 159.2, -2995.7 }, { -6491, 159.2, -2999.7 }, { -6503, 159.2, -3007.7 }, { -6512, 159, -3007.7 }, { -6527, 159, -2993.7 }, { -6567, 159.6, -2993.7 }, { -6571, 159.6, -2993.7 }, { -6579, 159.6, -2986.7 }, { -6585, 159.7, -2987.7 }, { -6587, 159.7, -2988.7 }, { -6604, 159.6, -2993.7 }, { -6608, 159.6, -2993.7 }, { -6615, 159.7, -2993.7 } },
+			{ { -6499, 159.4, -3058.7 }, { -6513, 159.4, -3058.7 }, { -6517, 159.4, -3054.7 }, { -6521, 159.4, -3053.7 }, { -6542, 159.5, -3032.7 }, { -6540, 159.6, -3028.7 }, { -6529, 159, -3022.7 }, { -6514, 159, -3010.7 }, { -6512, 159, -3007.7 } },
+			{ { -6664, 159, -3026.7 }, { -6661, 159, -3023.7 }, { -6650, 159.7, -3016.7 }, { -6644, 159.7, -3014.7 }, { -6643, 159.6, -3013.7 }, { -6641, 159.6, -3013.7 }, { -6636, 159.6, -3012.7 }, { -6615, 159.7, -2993.7 } },
+			{ { -6689, 159, -2977.7 }, { -6688, 159, -2984.7 }, { -6687, 159, -2988.7 }, { -6685, 159, -3000.7 }, { -6661, 159, -3023.7 } },
+			{ { -6674, 159.2, -2905.7 }, { -6684, 159.2, -2906.7 }, { -6687, 159.2, -2908.7 }, { -6693, 159.2, -2910.7 }, { -6701, 159.2, -2918.7 }, { -6717, 159.2, -2934.7 }, { -6719, 159.2, -2942.7 }, { -6718, 159, -2979.7 }, { -6708, 159, -2988.7 }, { -6687, 159, -2988.7 } },
+			{ { -6773, 158.8, -2852.7 }, { -6771, 158.8, -2854.7 }, { -6763, 158.8, -2855.7 }, { -6724, 159, -2895.7 }, { -6701, 159.2, -2918.7 } },
+			{ { -6784, 158.8, -2855.7 }, { -6782, 158.8, -2855.7 }, { -6778, 158.8, -2857.7 }, { -6773, 158.8, -2856.7 }, { -6771, 158.8, -2854.7 } },
+			{ { -6781, 158.8, -2853.7 }, { -6781, 158.8, -2854.7 }, { -6782, 158.8, -2855.7 } },
+			{ { -6575, 159, -2943.7 }, { -6575, 159, -2949.7 }, { -6575, 159, -2950.7 }, { -6575, 159, -2963.7 }, { -6576, 159.6, -2972.7 }, { -6578, 159.6, -2976.7 }, { -6579, 159.6, -2986.7 } },
+			{ { -6566, 159, -2963.7 }, { -6575, 159, -2963.7 } },
+			{ { -6576, 159.2, -3093.7 }, { -6576, 159.2, -3090.7 }, { -6565, 159.3, -3082.7 }, { -6562, 159.2, -3082.7 }, { -6548, 159.2, -3072.7 }, { -6530, 159.3, -3061.7 }, { -6521, 159.4, -3053.7 } },
+			{ { -6546, 159.2, -3075.7 }, { -6548, 159.2, -3072.7 } },
+			{ { -6627, 159.2, -3131.7 }, { -6628, 159.2, -3128.7 }, { -6596, 159.3, -3107.7 }, { -6578, 159.2, -3090.7 }, { -6576, 159.2, -3090.7 } },
+			{ { -6472, 159.2, -3026.7 }, { -6475, 160, -3017.7 }, { -6476, 160, -3009.7 }, { -6485, 160, -3001.7 }, { -6491, 159.2, -2999.7 } },
+			{ { -6608, 159.6, -2986.7 }, { -6608, 159.6, -2993.7 } },
+			{ { -6604, 159.6, -2983.7 }, { -6608, 159.6, -2986.7 } },
+			{ { -6789, 158.6, -2832.7 }, { -6783, 158.7, -2838.7 }, { -6784, 158.8, -2851.7 }, { -6781, 158.8, -2854.7 } },
+			{ { -6781, 158.5, -2822.7 }, { -6778, 158.6, -2823.7 }, { -6775, 158.6, -2827.7 }, { -6775, 158.7, -2834.7 }, { -6778, 158.7, -2837.7 }, { -6783, 158.7, -2838.7 } },
+			{ { -6781, 158.3, -2813.7 }, { -6779, 158.6, -2822.7 }, { -6778, 158.6, -2823.7 } },
+			{ { -6617, 159.5, -2879.7 }, { -6627, 159.2, -2878.7 }, { -6631, 159.2, -2876.7 }, { -6642, 159.2, -2877.7 }, { -6654, 159.2, -2884.7 }, { -6663, 159.2, -2890.7 }, { -6672, 159.2, -2900.7 }, { -6674, 159.2, -2905.7 } },
+			{ { -6666, 159.6, -2884.7 }, { -6663, 159.2, -2890.7 } },
+			{ { -6643, 159.6, -3012.7 }, { -6643, 159.6, -3013.7 } },
+			{ { -6641, 159.6, -3011.7 }, { -6641, 159.6, -3013.7 } },
+			{ { -6587, 159.7, -2992.7 }, { -6587, 159.7, -2988.7 } },
+			{ { -6582, 159.7, -3000.7 }, { -6577, 159.6, -2998.7 }, { -6576, 159.6, -2998.7 }, { -6575, 159.6, -2997.7 }, { -6571, 159.6, -2993.7 } },
+			{ { -6507, 159.4, -3045.7 }, { -6510, 159.4, -3046.7 }, { -6512, 159.4, -3047.7 }, { -6513, 159.4, -3048.7 }, { -6517, 159.4, -3052.7 }, { -6517, 159.4, -3054.7 } },
+			{ { -6510, 159.4, -3047.7 }, { -6510, 159.4, -3046.7 } },
+			{ { -6513, 159.4, -3048.7 } },
+			{ { -6505, 159.4, -3050.7 }, { -6503, 159.4, -3047.7 }, { -6507, 159.4, -3045.7 } },
+			{ { -6508, 159.4, -3052.7 }, { -6505, 159.4, -3050.7 } },
+		},
+		graze = {
+		},
+		smoke = {
+			{ x = -6562.7, y = 236, z = -2906.9, size = 1.5, freed = false, hours = { 7, 19 } },
+			{ x = -6664.5, y = 201, z = -2966.9, size = 0.7, freed = false, hours = { 6, 18 } },
+			{ x = -6585.6, y = 239, z = -2872.9, size = 1.5, freed = false, hours = { 7, 19 } },
+			{ x = -6642.9, y = 201, z = -2952.4, size = 0.7, freed = false, hours = { 6, 18 } },
+			{ x = -6608.4, y = 241.8, z = -2838.8, size = 1.5, freed = false, hours = { 7, 19 } },
+			{ x = -6621.4, y = 201, z = -2937.9, size = 0.7, freed = false, hours = { 6, 18 } },
+		},
+	},
 	gilded_path = {
 		spots = {
 			{ id = "astorre_gate", x = -5230.1, y = 389.1, z = -6253, yaw = -90 },
@@ -6731,9 +6845,9 @@ return {
 			{ { -6955.5, 124, 4733.6 }, { -6946.4, 124, 4732.1 }, { -6940.6, 124, 4734.5 } },
 			{ { -6864, 124, 4847 }, { -6866.3, 124, 4845.1 }, { -6870.1, 124, 4841.9 }, { -6870.9, 124, 4833.4 } },
 			{ { -6865, 124, 4843.6 }, { -6866.3, 124, 4845.1 } },
-			{ { -6865.8, 124, 4858.5 }, { -6859.3, 124, 4860.1 }, { -6851, 124, 4865.8 } },
+			{ { -6865.8, 124, 4858.5 }, { -6858.5, 124, 4860.7 }, { -6851, 124, 4865.8 } },
 			{ { -6864, 124, 4854.8 }, { -6865.8, 124, 4858.5 } },
-			{ { -6871.4, 124, 4868.2 }, { -6868.6, 124, 4868 }, { -6865.7, 124, 4867.8 }, { -6861.8, 124, 4864.6 }, { -6859.3, 124, 4860.1 } },
+			{ { -6871.4, 124, 4868.2 }, { -6868.6, 124, 4868 }, { -6865.7, 124, 4867.8 }, { -6858.5, 124, 4860.7 } },
 			{ { -6868.8, 124, 4865.2 }, { -6868.6, 124, 4868 } },
 			{ { -6880.7, 124, 4874.7 }, { -6877.9, 124, 4874.5 }, { -6874.2, 124, 4876.3 }, { -6870.1, 124, 4874.5 }, { -6865.7, 124, 4867.8 } },
 			{ { -6877.4, 124, 4872.3 }, { -6877.9, 124, 4874.5 } },
@@ -6795,6 +6909,131 @@ return {
 		},
 		fire = { x = -6890, y = 128.9, z = 4850, color = "ff9440", range = 60, brightness = { 1.6, 2.4 }, flicker = { 0.08, 0.25 } },
 	},
+	sirens_end = {
+		spots = {
+			{ id = "table_1", x = 4674, y = 8, z = -3330.2, yaw = 180, seat = 2 },
+			{ id = "table_2", x = 4674, y = 8, z = -3323.8, yaw = 0, seat = 2 },
+			{ id = "table_3", x = 4674, y = 8, z = -3306.2, yaw = 180, seat = 2 },
+			{ id = "nets_1", x = 4653.6, y = 8, z = -3608.2, yaw = 11, seat = 2 },
+			{ id = "nets_2", x = 4649.6, y = 8, z = -3607.4, yaw = 11, seat = 2 },
+			{ id = "bollard_1", x = 4675.2, y = 8, z = -3552, yaw = 261, seat = 3.2 },
+			{ id = "bollard_2", x = 4679.2, y = 8, z = -3528, yaw = 279, seat = 3.2 },
+			{ id = "crane", x = 4664.3, y = 8, z = -3548.3, yaw = 0 },
+			{ id = "mooring", x = 4803, y = 8, z = -3284.4, yaw = 349 },
+			{ id = "pier_boat", x = 4771, y = 8, z = -3505.4, yaw = 6 },
+			{ id = "pier_end", x = 5021.5, y = 8, z = -3500, yaw = 270 },
+			{ id = "pier_seat", x = 4902, y = 8, z = -3493.6, yaw = 180, seat = 2 },
+			{ id = "play_1", x = 4655, y = 8, z = -3458, yaw = 270 },
+			{ id = "play_2", x = 4657.6, y = 8, z = -3458, yaw = 90 },
+			{ id = "fish_keeper", x = 4638.4, y = 8, z = -3530, yaw = 270 },
+			{ id = "fish_front", x = 4646, y = 8, z = -3530, yaw = 90 },
+			{ id = "slip_1", x = 4640, y = 8.4, z = -3154.6, yaw = 0 },
+			{ id = "slip_2", x = 4654, y = 8.4, z = -3165.6, yaw = 180 },
+			{ id = "door_1", x = 4629.7, y = 8, z = -3590.6, yaw = 90 },
+			{ id = "door_2", x = 4650.6, y = 8, z = -3378.4, yaw = 90 },
+			{ id = "door_3", x = 4661, y = 8, z = -3300.1, yaw = 90 },
+			{ id = "store_door", x = 4633.9, y = 8, z = -3572, yaw = 90 },
+			{ id = "slip_door", x = 4651.4, y = 8, z = -3243.4, yaw = 90 },
+		},
+		lanes = {
+			{ { 4655, 8, -3458 }, { 4656, 8, -3459 }, { 4664, 8, -3467 }, { 4664, 8, -3498 }, { 4664, 8, -3500 } },
+			{ { 4651, 8, -3243 }, { 4657, 8, -3244 }, { 4658, 8, -3245 }, { 4665, 8, -3280 }, { 4665, 8, -3281 }, { 4661, 8, -3285 }, { 4662, 8, -3298 }, { 4669, 8, -3306 }, { 4670, 8, -3312 }, { 4678, 8, -3320 }, { 4682, 8, -3325 }, { 4686, 8, -3330 }, { 4686, 8, -3370 }, { 4686, 8, -3380 }, { 4685, 8, -3407 }, { 4679, 8, -3414 }, { 4677, 8, -3454 }, { 4664, 8, -3467 } },
+			{ { 5022, 8, -3500 }, { 4982, 8, -3500 }, { 4942, 8, -3499 }, { 4902, 8, -3500 }, { 4862, 8, -3500 }, { 4822, 8, -3499 }, { 4782, 8, -3499 }, { 4774, 8, -3501 }, { 4772, 8, -3501 }, { 4768, 8, -3498 }, { 4728, 8, -3498 }, { 4688, 8, -3498 }, { 4664, 8, -3498 } },
+			{ { 4654, 8, -3608 }, { 4652, 8, -3605 }, { 4649, 8, -3601 }, { 4648, 8, -3591 }, { 4647, 8, -3590 }, { 4640, 8, -3583 }, { 4637, 8, -3580 }, { 4637, 8, -3572 }, { 4639, 8, -3549 }, { 4643, 8, -3545 }, { 4653, 8, -3538 }, { 4654, 8, -3532 }, { 4655, 8, -3528 }, { 4659, 8, -3505 }, { 4664, 8, -3500 } },
+			{ { 4803, 8, -3284 }, { 4799, 8, -3282 }, { 4759, 8, -3282 }, { 4719, 8, -3282 }, { 4679, 8, -3281 }, { 4665, 8, -3281 } },
+			{ { 4674, 8, -3330 }, { 4678, 8, -3329 }, { 4682, 8, -3325 } },
+			{ { 4674, 8, -3324 }, { 4678, 8, -3320 } },
+			{ { 4674, 8, -3306 }, { 4669, 8, -3306 } },
+			{ { 4650, 8, -3607 }, { 4652, 8, -3605 } },
+			{ { 4675, 8, -3552 }, { 4669, 8, -3558 }, { 4668, 8, -3564 }, { 4663, 8, -3570 }, { 4662, 8, -3576 }, { 4653, 8, -3585 }, { 4647, 8, -3590 } },
+			{ { 4679, 8, -3528 }, { 4655, 8, -3528 } },
+			{ { 4664, 8, -3548 }, { 4653, 8, -3538 } },
+			{ { 4771, 8, -3505 }, { 4772, 8, -3501 } },
+			{ { 4902, 8, -3494 }, { 4902, 8, -3500 } },
+			{ { 4658, 8, -3458 }, { 4656, 8, -3459 } },
+			{ { 4638, 8, -3530 }, { 4637, 8, -3539 }, { 4643, 8, -3545 } },
+			{ { 4646, 8, -3530 }, { 4654, 8, -3532 } },
+			{ { 4640, 8.4, -3155 }, { 4644, 8.4, -3152 }, { 4661, 7.6, -3151 }, { 4665, 6.9, -3152 }, { 4670, 6, -3157 }, { 4670, 6, -3164 }, { 4663, 7.2, -3168 }, { 4659, 7.9, -3170 }, { 4658, 8.1, -3171 }, { 4656, 8.4, -3175 }, { 4657, 8, -3198 }, { 4668, 8, -3210 }, { 4667, 8, -3222 }, { 4664, 8, -3226 }, { 4663, 8, -3240 }, { 4658, 8, -3245 } },
+			{ { 4654, 8.4, -3166 }, { 4658, 8.1, -3171 } },
+			{ { 4630, 8, -3591 }, { 4634, 8, -3589 }, { 4640, 8, -3583 } },
+			{ { 4651, 8, -3378 }, { 4661, 8, -3380 }, { 4686, 8, -3380 } },
+			{ { 4661, 8, -3300 }, { 4662, 8, -3298 } },
+			{ { 4634, 8, -3572 }, { 4637, 8, -3572 } },
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
+	vessina = {
+		spots = {
+			{ id = "bench_1", x = -5608.8, y = 93.1, z = 1219.6, yaw = 184, seat = 2 },
+			{ id = "bench_2", x = -5620.4, y = 93.2, z = 1229.5, yaw = 237, seat = 2 },
+			{ id = "casks", x = -5609.6, y = 93.2, z = 1243.4, yaw = 125 },
+			{ id = "door_1", x = -5623.1, y = 93.3, z = 1222.4, yaw = 35 },
+			{ id = "door_2", x = -5611.6, y = 93.3, z = 1214.3, yaw = 35 },
+			{ id = "press_in", x = -5601.4, y = 93.2, z = 1235.9, yaw = 57 },
+			{ id = "vat", x = -5605.8, y = 93.2, z = 1233, yaw = 204 },
+			{ id = "vine_1", x = -5585, y = 93, z = 1215.9, yaw = 305 },
+			{ id = "vine_2", x = -5594.1, y = 93, z = 1202.8, yaw = 305 },
+			{ id = "vine_3", x = -5579.8, y = 93, z = 1223.3, yaw = 305 },
+			{ id = "yard", x = -5601.6, y = 93.2, z = 1243.4, yaw = 215 },
+			{ id = "yard_gate", x = -5590.7, y = 93.2, z = 1259, yaw = 215 },
+			{ id = "house_mark", x = -5596.7, y = 93.2, z = 1262.3, yaw = 226 },
+			{ id = "gate_steps", x = -5582, y = 94, z = 1286, yaw = 300 },
+		},
+		lanes = {
+			{ { -5591, 93.2, 1259 }, { -5592, 93.2, 1257 }, { -5601, 93.2, 1245 }, { -5601, 93.2, 1244 } },
+			{ { -5582, 94, 1286 }, { -5584, 93, 1268 }, { -5589, 93.1, 1262 }, { -5589, 93.1, 1261 }, { -5591, 93.2, 1259 } },
+			{ { -5609, 93.1, 1220 }, { -5605, 93.1, 1216 }, { -5604, 93.1, 1216 }, { -5603, 93.1, 1215 }, { -5595, 93.1, 1214 }, { -5589, 93.1, 1215 }, { -5587, 93, 1217 }, { -5582, 93.1, 1225 }, { -5572, 93.1, 1243 }, { -5573, 93.1, 1249 }, { -5589, 93.1, 1261 } },
+			{ { -5620, 93.2, 1230 }, { -5612, 93.2, 1240 }, { -5611, 93.1, 1241 }, { -5610, 93.1, 1241 }, { -5607, 93.2, 1242 }, { -5602, 93.2, 1244 }, { -5601, 93.2, 1244 } },
+			{ { -5610, 93.2, 1243 }, { -5610, 93.1, 1241 } },
+			{ { -5623, 93.2, 1222 }, { -5613, 93.1, 1220 }, { -5610, 93.1, 1216 }, { -5609, 93.3, 1215 }, { -5603, 93.1, 1215 } },
+			{ { -5612, 93.3, 1214 }, { -5610, 93.1, 1216 } },
+			{ { -5601, 93.2, 1236 }, { -5601, 93.2, 1244 } },
+			{ { -5606, 93.2, 1233 }, { -5602, 93.2, 1236 }, { -5601, 93.2, 1236 } },
+			{ { -5585, 93, 1216 }, { -5587, 93, 1217 } },
+			{ { -5594, 93, 1203 }, { -5595, 93.1, 1214 } },
+			{ { -5580, 93, 1223 }, { -5582, 93.1, 1225 } },
+			{ { -5602, 93.2, 1243 }, { -5602, 93.2, 1244 } },
+			{ { -5597, 93.2, 1262 }, { -5592, 93.2, 1257 } },
+		},
+		graze = {
+		},
+		smoke = {
+			{ x = -5629.3, y = 111, z = 1215.2, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+		},
+	},
+	vessina_city = {
+		spots = {
+			{ id = "door_3", x = -11980.3, y = 41.5, z = 23241.8, yaw = 219 },
+			{ id = "fountain_1", x = -12029.3, y = 41, z = 23282.8, yaw = 13, seat = 2 },
+			{ id = "fountain_2", x = -12031.9, y = 41, z = 23284.9, yaw = 64, seat = 2 },
+			{ id = "fountain_draw", x = -12024.7, y = 41, z = 23281.7, yaw = 143 },
+			{ id = "gate_door", x = -11937.2, y = 39.9, z = 23153.1, yaw = 300 },
+			{ id = "street_keeper", x = -11969.2, y = 41.5, z = 23233.3, yaw = 39 },
+			{ id = "street_stall", x = -11974.4, y = 41.5, z = 23228.1, yaw = 219 },
+			{ id = "palace_door", x = -12028.9, y = 41.5, z = 23246.6, yaw = 39 },
+			{ id = "river_rail_1", x = -12074.1, y = 41.5, z = 23301, yaw = 90 },
+			{ id = "river_rail_2", x = -12074.6, y = 42.1, z = 23304.6, yaw = 90 },
+		},
+		lanes = {
+			{ { -11974, 41.5, 23228 }, { -11977, 42.1, 23228 }, { -11984, 42.1, 23228 } },
+			{ { -12025, 41, 23282 }, { -12029, 41, 23282 }, { -12031, 41, 23282 }, { -12032, 41, 23283 }, { -12037, 41, 23283 }, { -12039, 41, 23281 }, { -12039, 42.1, 23278 }, { -12039, 42.1, 23276 }, { -12019, 42.1, 23257 }, { -12013, 42.1, 23253 }, { -12008, 42.1, 23252 }, { -11989, 42.1, 23233 }, { -11984, 42.1, 23228 } },
+			{ { -12074, 41.5, 23301 }, { -12067, 42.1, 23294 }, { -12063, 42.1, 23289 }, { -12050, 42.1, 23278 }, { -12039, 42.1, 23278 } },
+			{ { -11980, 41.5, 23242 }, { -11989, 42.1, 23233 } },
+			{ { -12029, 41, 23283 }, { -12029, 41, 23282 } },
+			{ { -12032, 41, 23285 }, { -12032, 41, 23283 } },
+			{ { -11937, 39.9, 23153 }, { -11938, 40.5, 23169 }, { -11938, 42.1, 23178 }, { -11939, 42.1, 23185 }, { -11951, 42.1, 23199 }, { -11977, 42.1, 23227 }, { -11977, 42.1, 23228 } },
+			{ { -11969, 41.5, 23233 }, { -11974, 41.5, 23236 }, { -11975, 41.5, 23235 }, { -11976, 41.5, 23234 }, { -11977, 41.5, 23233 }, { -11977, 41.5, 23232 }, { -11977, 41.5, 23231 }, { -11977, 41.5, 23230 }, { -11977, 42.1, 23229 }, { -11977, 42.1, 23228 } },
+			{ { -12029, 41.5, 23247 }, { -12019, 42.1, 23257 } },
+			{ { -12075, 41.5, 23305 }, { -12074, 41.5, 23301 } },
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
 }
 ]=])
 script(shared, "ModuleScript", "LifePath", [=[
@@ -6818,8 +7057,8 @@ export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [n
 export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string, carry: string? }
 export type Leg = { from: { number }, to: { number }, length: number, start: number, walk: number } -- walk first, then wait at `to`
 export type Graze = { legs: { Leg }, loop: number, from: number, to: number, speed: number }
-export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number, graze: Graze?, gait: boolean }
-export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string? }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, pair: number, second: boolean, partner: string?, cover: string?, side: number, graze: Graze?, gait: boolean }
+export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string?, partner: string? }
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
 local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
@@ -7059,7 +7298,8 @@ local function grazing(gr: Graze, pos: number): Where
 end
 
 -- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }; the fourth
--- thing in a row = what they carry on the way there
+-- thing in a row = what they carry on the way there. Two with one load between them: the first has the day and pair = studs between
+-- them, the second { with = first, pair = the same }. They turn round on the spot, so whoever came last goes first on the way back.
 function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }, graze: { [string]: any }?): { [string]: Mover }
 	local out: { [string]: Mover } = {}
 	for id, p in pairs(people) do
@@ -7076,17 +7316,20 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0, graze = nil, gait = false }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, pair = p.pair or 0, second = false, partner = nil, cover = p.cover, side = p.side or 0, graze = nil, gait = false }
 		end
 	end
 	for id, p in pairs(people) do
 		local lead = p.with and out[p.with]
-		if lead then
-			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = p.side or lead.side, graze = nil, gait = p.gait == true }
+		if lead and p.pair then
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = nil, behind = 0, pair = p.pair, second = true, partner = p.with, cover = nil, side = lead.side, graze = nil, gait = false }
+			lead.partner = id
+		elseif lead then
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, pair = 0, second = false, partner = nil, cover = nil, side = p.side or lead.side, graze = nil, gait = p.gait == true }
 		end
 	end
 	for id, a in pairs(graze or {}) do
-		out[id] = { id = id, graph = g, speed = a.speed, days = {}, cycle = clock.cycle, leader = nil, behind = 0, cover = nil, side = 0,
+		out[id] = { id = id, graph = g, speed = a.speed, days = {}, cycle = clock.cycle, leader = nil, behind = 0, pair = 0, second = false, partner = nil, cover = nil, side = 0,
 			graze = wander(id, a, clock.posFromClock), gait = true }
 	end
 	return out
@@ -7138,6 +7381,12 @@ local function playing(w: Where, since: number, left: number, phase: number): Wh
 	return w
 end
 
+-- Of two who carry together: does this one go first on the way to stop number i?
+local function leads(m: Mover, cycle: number, i: number): boolean
+	local n = (i - 1) % #m.days[cycle % #m.days + 1] + 1
+	return (n % 2 == 1) ~= m.second
+end
+
 function M.at(m: Mover, cycle: number, pos: number): Where
 	if m.graze then
 		return grazing(m.graze, pos)
@@ -7158,7 +7407,7 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		return still(m, to, s.act)
 	end
 	local walked = gone * m.speed
-	if not m.leader and (walked >= path.length or path.length < 0.1) then
+	if m.pair == 0 and not m.leader and (walked >= path.length or path.length < 0.1) then
 		local w = still(m, to, s.act)
 		if s.act == "play" then
 			local n, nc = day[i + 1], cycle
@@ -7171,7 +7420,14 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		end
 		return w
 	end
-	local d = math.min(walked, path.length) - m.behind
+	local moving = walked < path.length
+	local d, carry = math.min(walked, path.length) - m.behind, s.carry
+	if m.pair > 0 then
+		local first = leads(m, c, i)
+		moving = walked < path.length - m.pair
+		d = math.min(walked, path.length - m.pair) + (first and m.pair or 0)
+		carry = carry and not first and carry .. "_rear" or carry
+	end
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before
 		local a, ac = stopAt(m, cycle, i - 2)
 		local before = M.path(m.graph, spotOf(a, ac), from)
@@ -7189,13 +7445,12 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	if len < 1e-3 then
 		dx, dz, len = 0, -1, 1
 	end
-	local moving = walked < (M.path(m.graph, from, to) :: Path).length
 	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
 	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
 	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
 	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0,
-		carry = moving and s.carry or nil }
+		carry = moving and carry or nil, partner = m.partner }
 end
 
 -- The moment somebody is living in, once a talk has kept them: time stands still while held, then runs faster until they
@@ -7322,6 +7577,30 @@ function M.problems(movers: { [string]: Mover }): { string }
 		end
 	end
 	for id, m in pairs(movers) do
+		for c = 0, (m.pair > 0 and not m.second) and #m.days - 1 or -1 do
+			local day = m.days[c + 1]
+			if #day % 2 == 1 then
+				table.insert(out, string.format("%s: two who carry together need an even number of stops a day (day %d)", id, c))
+			end
+			for i, s in ipairs(day) do
+				local b = stopAt(m, c + #m.days, i - 1)
+				local a = stopAt(m, c + #m.days, i - 2)
+				local way = M.path(m.graph, b.spots[1], s.spots[1])
+				local before = M.path(m.graph, a.spots[1], b.spots[1])
+				if not way or not before then
+					continue
+				end
+				if way.length < 2 * m.pair then
+					table.insert(out, string.format("%s: %s to %s is too short for two with a load", id, b.spots[1], s.spots[1]))
+				end
+				-- they turn round on the spot, so the new way begins as the old one ended
+				local x, _, z = along(way, m.pair)
+				local bx, _, bz = along(before, before.length - m.pair)
+				if (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
+					table.insert(out, string.format("%s: at %s the way on is not the way they came", id, b.spots[1]))
+				end
+			end
+		end
 		if m.cover and not m.graph.spots[m.cover] then
 			table.insert(out, string.format("%s: no cover %s", id, m.cover))
 		end
@@ -7337,15 +7616,18 @@ script(shared, "ModuleScript", "LifeProps", [=[
 -- Purpose: the things townsfolk hold while they work, eat or carry: which model, on which body part, and how it sits there.
 -- Dependencies: none (pure data). The models are MeshParts in ReplicatedStorage.LifePropModels, named as `model`; one that is not
 --   in the place leaves the hand empty. Their middle hangs `at` studs (x right, y up, z back) from the middle of the body part.
--- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z) }.
+-- partner = its middle hangs `middle` studs from `at`, and it lies in line with the same place on the one who carries it with them.
+-- roll = a round thing on the ground in front of them, its axis from left to right: the radius; it turns with their steps.
+-- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, roll? }.
 
-export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number } }
+export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, roll: number? }
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
 	broom = { model = "PropBroom", part = "RightHand", at = { 0, -0.45, 0.58 }, turn = { -57, 0, 0 } },
 	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 0, 0 } },
-	hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.47, -0.22 }, turn = { 30, 0, 0 } },
+	hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.6, -0.29 }, turn = { 30, 0, 0 } },
+	mallet = { model = "PropMallet", part = "RightHand", at = { 0, 0.1, -0.36 }, turn = { 90, 0, 0 } }, -- through the fist: the head stands up when the forearm lies level
 	-- the bar on the anvil (its top 2.5 studs up, its middle 2 studs from the smith's spot): it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
 	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.25, 0.16, -1.85 }, turn = { 0, 12, 0 } },
 	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
@@ -7356,6 +7638,8 @@ local props: { [string]: Prop } = {
 	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 0, 0 } },
 	grapes = { model = "PropGrapes", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
 	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
+	pole = { model = "PropPole", part = "UpperTorso", at = { 0.95, 1.06, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.33, 2.33 } }, -- on the right shoulder, a basket of fish in the middle
+	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.45 }, turn = { 0, 0, 0 }, roll = 0.98 },
 }
 
 return props
@@ -7392,10 +7676,11 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
+local modelOf: { [string]: Model } = {} -- by LifeId: who carries the other end
 local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
@@ -7439,6 +7724,7 @@ local function add(inst: Instance)
 	end
 	local hum = inst:FindFirstChildOfClass("Humanoid")
 	local cf = inst:GetPivot()
+	modelOf[id] = inst
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
 		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
@@ -7494,7 +7780,7 @@ end
 local function actingOf(model: Model): Acting
 	local a = acting[model]
 	if not a then
-		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0 }
+		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0, rolled = 0 }
 		acting[model] = a
 	end
 	return a
@@ -7691,8 +7977,13 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	if a.carry and a.c > 0 then
 		lay(pose, Acts[a.carry], a.c, 0, 1)
 	end
-	local busy = ease > 0.3 and act or a.carry and Acts[a.carry] or nil
+	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
+	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
 	Fx.hold(model, busy and busy.tool, busy and busy.set)
+	if a.carry and w then
+		a.rolled += w.speed * dt
+		Fx.along(model, w.partner and modelOf[w.partner], a.rolled)
+	end
 	if ease > 0 then
 		local t = now + #model.Name * 1.7
 		lay(pose, act, ease, t, 1, a.up)
@@ -7767,6 +8058,10 @@ function M.start(shown: (Model, boolean) -> ())
 	for _, tag in ipairs({ "LoreNpc", "LifeMover" }) do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(watch)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(m)
+			local b = bodies[m :: Model]
+			if b and modelOf[b.id] == m then
+				modelOf[b.id] = nil
+			end
 			bodies[m :: Model] = nil
 		end)
 		for _, m in ipairs(CollectionService:GetTagged(tag)) do
