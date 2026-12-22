@@ -255,10 +255,15 @@ def her_pauldron():
     return parts + [disc("Knot", (0.10, 0, 0.735), (0.25, 0, 1), 0.13, [(1, -0.03), (0.8, 0.03), (0, 0.035)], WIRE, 8, relief=lambda c: 0.010 * np.sqrt(np.abs(np.sin(c.v * math.pi * 4))))] + berries("Bud", [((0.11, 0, 0.765), (0.25, 0, 1))], 0.060)
 
 
+def fist(tone):
+    """The top of a hand, closed corner to corner, and a rounded end that stays inside the sleeve: a bent wrist shows cloth all round."""
+    return limb("Wrist", [(0.09, 0.503, 0.503), (0.154, 0.503, 0.503), (0.160, 0.440, 0.440), (0.30, 0.340, 0.340), (0.385, 0.004, 0.004)], FULL, 40, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=5, tone=tone, rims="")
+
+
 def her_bracer():
     """One closed plate round the forearm, drawn as leaves that wrap it, a point over the hand and a free leaf over the elbow."""
     point = lambda th: np.clip(1 - near(th, 90) / 62, 0, 1)
-    parts = [limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
+    parts = [A.lining(WEAVE), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
              leaf_ring("Vambrace", [(-0.32, 0.545, 0.545), (-0.05, 0.530, 0.530), (0.24, 0.552, 0.552)], 6, 0.13, MI, phase=0.0, n=9, vs=2, low=lambda th: -0.10 * point(th), high=lambda th: 0.10 * point(th), tall=0.80, pitch=0.16, curl=0.03, rims="bt"),
              bend(A.ELBOW, 0.518, 14)]
     parts.append(limb("Elbow", [(-0.22, 0.575, 0.56), (0.10, 0.590, 0.56), (0.42, 0.640, 0.57), (0.66, 0.70, 0.58)], (58, 122), 6, us=3, vs=[0, 0.2, 0.45, 0.7, 0.88, 1], tone=MI, rims="btlr", back=True, thick=0.035, sides=lambda v: 32 * (1 - np.interp(v, [0, 0.2, 0.45, 0.7, 0.88, 1], [0.55, 0.9, 1.0, 0.80, 0.42, 0.03])), bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 32, 0, 1),
@@ -268,7 +273,8 @@ def her_bracer():
 
 
 def her_glove():
-    return [limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 20, us=BOX, vs=5, tone=replace(A.TAN, base="#46503E", light="#7C8A6C", dark="#1E241A"), rims="", relief=lambda c: 0.5 * A.fingers(c))]
+    tone = replace(A.TAN, base="#46503E", light="#7C8A6C", dark="#1E241A", streak=0.0, mottle=0.06)
+    return [fist(tone), limb("Glove", [(-0.186, 0.004, 0.004), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 40, us=BOX, vs=5, tone=tone, rims="", relief=lambda c: 0.5 * A.fingers(c) * smooth(-0.181, -0.170, c.P[..., 2]))]
 
 
 def her_cuisse():
@@ -415,7 +421,7 @@ def ribbed(c):
 
 def his_bracer():
     parts = worked(C.mithral_bracer(), 0.045)
-    parts = [limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in parts if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
+    parts = [A.lining(SAGE), limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in parts if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
     return parts + berries("Bud", [((0.665, 0.0, 0.14), (1, 0, 0)), ((0.630, 0.0, -0.38), (1, 0, 0))], 0.055)
 
 

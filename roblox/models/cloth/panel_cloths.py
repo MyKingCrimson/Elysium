@@ -9,7 +9,7 @@ In the game: all hang from LowerTorso, Outward "Ring", legs as Blocks; ScarfCape
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -59,7 +59,7 @@ PANELS = {
     # Copper, caravan guard: a short tunic, ochre with a woven border, open at both sides
     "CaravanTunic": Cloth(4, (*pair(lo=3, hi=84, left=0.86, right=0.98, grow=1.20, flare=0.34, look="woven", dye=OCHRE, thread="#4E7A62", folds=3), *pair(lo=88, hi=179, left=1.02, right=1.10, grow=1.20, flare=0.36, look="woven", dye=OCHRE, thread="#4E7A62", folds=3))),
     # Iron, village smith: a long split work apron with iron plates riveted on, short flaps behind
-    "SmithApron": Cloth(5, (*pair(lo=2, hi=78, left=1.95, right=1.70, grow=1.12, flare=0.26, look="plated", dye="#6A4A34", thread="#8C8882"), *pair(lo=96, hi=178, left=1.05, right=1.05, grow=1.14, flare=0.26, look="hide", dye="#6A4A34", thread="#B08A5E"))),
+    "SmithApron": Cloth(5, (*pair(lo=2, hi=78, left=1.95, right=1.70, grow=1.12, flare=0.26, look="plated", dye="#6A4A34", thread="#8C8882"), *pair(lo=80, hi=178, left=1.05, right=1.05, grow=1.14, flare=0.26, look="hide", dye="#6A4A34", thread="#B08A5E"))),
     # Cold Iron, sentinel of the snow line: a heavy coat to the ankle, open in front, fur along every edge
     "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=2.32, right=2.36, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=2.36, right=2.42, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
     # Crimson, duellist: a short fitted coat, longer behind, cut into two swallow points
@@ -73,6 +73,8 @@ PANELS = {
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
 }
+RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
+PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
 SCARF = Panel(0, 0, 2.35, 2.35, look="scarf", dye=GREEN, thread="#E0C070")  # Copper's scarf: one tail down the back from the left shoulder
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, "ScarfCape": "UpperTorso"}
 
@@ -84,7 +86,8 @@ def point(ring: Ring, cloth: Cloth, p: Panel, a: float, t: float):
     long = p.left + (p.right - p.left) * (a + 1) / 2 + p.tip * (1 - abs(a))
     fold = p.depth * abs(math.sin((a + 1) / 2 * math.pi * p.folds)) * min(1.0, 2.2 * t) if p.folds else 0.0
     x, y = ring.at(s, p.out * min(1.0, t * 5) + p.flare * t ** 1.1 * long / max(p.left, p.right) + fold)
-    return float(x), float(y), cloth.lift - long * t
+    snug = 1 - 0.09 * max(0.0, 1 - t / 0.22)  # drawn in under the belt
+    return float(x) * snug, float(y) * snug, cloth.lift - long * t
 
 
 def rings():
@@ -108,9 +111,14 @@ def sheet(kind: str) -> dict:
         cloth = PANELS[kind]
         rows, jobs = cloth.rows, [(p, lambda a, t, p=p: point(ring, cloth, p, a, t)) for p in sorted(cloth.panels, key=lambda p: p.lo)]
     grid = [[] for _ in range(rows)]
-    verts, uvs, weights, faces = [], [], [], []
+    verts, uvs, weights, faces, seams = [], [], [], [], []
     for k, (p, at) in enumerate(jobs):
+        if k and abs(p.lo - jobs[k - 1][0].hi) >= 6:  # a gap: two spare columns that carry nothing, split from the panel on either side
+            q, before = jobs[k - 1]
+            for r in range(rows):
+                grid[r] += [before(1, r / (rows - 1)), at(-1, r / (rows - 1))]
         start, n = len(grid[0]), p.cols
+        seams.append(start)
         for r in range(rows):
             grid[r] += [at(2 * c / (n - 1) - 1, r / (rows - 1)) for c in range(n)]
         first, across = len(verts), ACROSS * (n - 1) * (2 if p.folds > 4 else 1)
@@ -128,12 +136,9 @@ def sheet(kind: str) -> dict:
                 weights.append({(start + c, r): (1 - tc) * (1 - tr), (start + c + 1, r): tc * (1 - tr), (start + c, r + 1): (1 - tc) * tr, (start + c + 1, r + 1): tc * tr})
         w = across + 1
         faces += [(first + i * w + j, first + i * w + j + 1, first + (i + 1) * w + j + 1, first + (i + 1) * w + j) for i in range(DOWN) for j in range(across)]
-    for (p, _), (q, _), c in zip(jobs, jobs[1:], np.cumsum([p.cols for p, _ in jobs])):  # neighbours share their pinned point: that is a split
+    for (p, _), (q, _), c in zip(jobs, jobs[1:], seams[1:]):  # neighbours share their pinned point: that is a split
         if abs(q.lo - p.hi) < 6:
-            x = [(a + b) / 2 for a, b in zip(grid[0][c - 1], grid[0][c])]
-            grid[0][c - 1] = grid[0][c] = tuple(x)
-        else:  # a gap: the solver must not tie the two panels either, so the next one starts at the end of this one
-            grid[0][c] = grid[0][c - 1]
+            grid[0][c - 1] = grid[0][c] = tuple((a + b) / 2 for a, b in zip(grid[0][c - 1], grid[0][c]))
     return {"grid": grid, "verts": verts, "uvs": uvs, "faces": faces, "weights": weights}
 
 
@@ -158,19 +163,22 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
     elif p.look in ("hide", "plated"):
         ink = 0.7 * band(edge, 0.05, 0.008) * (np.abs((x + y) / 0.05 % 1 - 0.5) < 0.32)
         if p.look == "plated":
-            px, py = (x / 0.40) % 1 - 0.5, ((y - 0.10) / 0.34) % 1 - 0.5
-            row = np.floor((y - 0.10) / 0.34)
-            px = ((x / 0.40) + 0.5 * (row % 2)) % 1 - 0.5
-            d = np.maximum(np.abs(px) * 0.40 - 0.170, np.abs(py) * 0.34 - 0.135)
-            keep = (side > 0.05) & (foot > 0.07)
-            metal = np.clip(-d / 0.008, 0, 1) * keep
-            rivet = np.hypot(np.abs(px) * 0.40 - 0.135, np.abs(py) * 0.34 - 0.10)
-            field = 1 - 0.55 * np.clip(1 - np.abs(d) / 0.022, 0, 1) * keep
-            metal = metal * (0.80 + 0.35 * np.clip(-d / 0.03, 0, 1)) + 0.55 * np.clip((0.026 - rivet) / 0.008, 0, 1) * keep
+            row = np.floor((y - 0.08) / 0.27)
+            wide_, py = 0.30, ((y - 0.08) / 0.27) % 1
+            px = ((x / wide_) + 0.5 * (row % 2)) % 1 - 0.5
+            keep = (side > 0.05) & (foot > 0.06) & (y > 0.08)
+            seam = np.minimum((0.5 - np.abs(px)) * wide_, (1 - py) * 0.27)  # narrow iron scales, each row under the one above
+            tone_ = 0.62 + 0.10 * np.sin(row * 5.1 + np.floor(x / wide_ + 0.5 * (row % 2)) * 2.7)
+            metal = np.where(keep, tone_ * (0.55 + 0.60 * py) * np.clip(0.25 + seam / 0.012, 0.25, 1) + 0.30 * np.clip(1 - np.abs(seam - 0.018) / 0.010, 0, 1), 0)
+            rivet = np.hypot(px * wide_, (py - 0.36) * 0.27)
+            metal = metal + keep * (0.75 * np.clip((0.022 - rivet) / 0.008, 0, 1) - 0.25 * np.clip(1 - np.abs(rivet - 0.030) / 0.010, 0, 1))
     elif p.look == "furred":
-        ragged = 0.05 * np.sin(x * 41 + 3 * np.sin(y * 23)) + 0.04 * np.sin(y * 37 + 2 * np.sin(x * 29))
-        ink = np.clip((0.19 + ragged - np.minimum(foot, side * 1.25)) / 0.03, 0, 1) * (0.86 + 0.14 * np.sin(x * 90 + np.sin(y * 70) * 3))
-        ink = np.maximum(ink, 0.35 * band(np.minimum(foot, side * 1.25), 0.30, 0.008))
+        near = np.minimum(foot, side * 1.2)
+        soft = lambda sx, sy, k: np.asarray(Image.fromarray((np.random.default_rng(k).random((max(int(h / STUD * sy), 2), max(int(w / STUD * sx), 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+        hair = np.where(foot < side * 1.2, soft(34, 5, 1), soft(5, 34, 2))  # locks comb down at the hem, outward along the edges
+        ink = np.clip((0.16 + 0.10 * hair - near) / 0.035, 0, 1)
+        field = 1 + (ink > 0.5) * 0.0
+        ink = ink * (0.72 + 0.34 * hair)
     elif p.look == "piped":
         ink = np.maximum(band(edge, 0.045, 0.026), 0.8 * band(edge, 0.115, 0.008))
         drop = lambda cx, cy, s: np.hypot((x - cx) / (0.42 + 0.5 * np.clip((y - cy) / s + 0.5, 0, 1)), y - cy) - s * 0.42
@@ -211,7 +219,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
     if p.look in ("plated", "shards"):
-        tone = rgb("#8E8A86") if p.look == "plated" else rgb("#8A7CC0")
+        tone = rgb("#86827E") if p.look == "plated" else rgb("#8A7CC0")
         out = np.where(metal[..., None] > 0.02, tone * metal[..., None] * (0.92 if p.look == "plated" else 0.55), out)
     return out
 
