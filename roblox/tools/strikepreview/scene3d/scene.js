@@ -32,7 +32,7 @@ const AX=new T.Vector3(-1,.25,.35).normalize(), BASE=new T.Quaternion().setFromE
 const IDLE=new T.Quaternion().setFromEuler(new T.Euler(-.35,0,.1));
 const T0=.30,TW=.50,TS=.62,TF=.80,TR=1.25; // windup start, strike start, strike end, follow end, recovered
 const A0=1.55,A1=-1.3,A2=-1.6;
-const CP=.8,CN=3;function armQ(t){if(BC){const k=Math.min((Q.get("brk")=="1"?2:CN)-1,Math.floor(t/CP));const tl=t-k*CP;if(k>0&&tl<TW){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);return armQ1(CP-.001).slerp(sw(A0),ss(0,TW-.03,tl))}return armQ1(tl)}return armQ1(t)}
+const CP=.8,CN=3,PULLF=.24;function armQ(t){if(BC){const k=Math.min((Q.get("brk")=="1"?2:CN)-1,Math.floor(t/CP));const tl=t-k*CP;if(k>0&&tl<TW){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);return armQ1(CP-.001).slerp(sw(A0),ss(0,TW-.03,tl))}const te=(CN-1)*CP+TS+.505;if(Q.get('brk')!='1'&&t>te){const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);const at=armQ1(te-(CN-1)*CP);const up=sw(A0+(A1-A0)*PULLF);const u=ss(te,te+.32,t);const side=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-1.5*Math.sin(Math.PI*u));return side.multiply(at.slerp(up,u)).slerp(IDLE,ss(te+.85,te+1.25,t))}return armQ1(tl)}return armQ1(t)}
 function armQ1(t){const q=new T.Quaternion();
  if(t<T0)return IDLE.clone();
  const sw=a=>new T.Quaternion().setFromAxisAngle(AX,a).multiply(BASE);
@@ -463,44 +463,56 @@ function ringPos(k,s,t){// a slow figure-eight coil, off to one side behind the 
  const ang=Math.PI*2*s*.85+k*1.3+t*1.6;const R=1.5+.22*k;return RINGC.clone().addScaledVector(RE1,Math.sin(ang)*R*1.3).addScaledVector(RE2,Math.sin(2*ang+.6*k)*R*(.45+.2*Math.sin(t*1.7+k))).add(V(.25*Math.sin(s*7+t*3),.3*Math.sin(s*Math.PI*3+t*4+k),0))}
 function bcStep(t,hand,tip){bladeH=hand.clone();bladeT=tip.clone();const k=Math.min(CN-1,Math.floor(t/CP));const tl=t-k*CP;
  if(!lashes[k]&&tl>=TW+.02&&!(BRK&&k>1))lashes[k]={k,trail:[],snap:k*CP+TS};const L=lashes[k];
- if(L&&t<=L.snap){const p=bladePt(hand,tip);if(!L.trail.length||L.trail[L.trail.length-1].distanceTo(p)>.25){const q=hand.clone().lerp(tip,.97);q.y=Math.max(q.y,1);L.trail.push(q)}}
+ if(L&&t<=L.snap){const p=bladePt(hand,tip);if(!L.trail.length||L.trail[L.trail.length-1].distanceTo(p)>.25){const q=hand.clone().lerp(tip,.97);if(q.y>1.7||!L.trail.length)L.trail.push(q)}}
  if(L&&t>L.snap&&!L.A){const tr=L.trail.slice(-BCN);while(tr.length<BCN)tr.unshift(tr[0].clone());L.A=tr;L.H0=bladePt(hand,tip);L.poses=[L.A,resample(POSE_B,BCN),resample(POSE_C,BCN),resample(POSE_D,BCN)]}
- if(BRK){if(!bcEnd&&t>CP+TS+1.5)bcEnd=t}else if(k==CN-1&&!bcEnd&&tl>TS+.105+.25)bcEnd=t}
+ if(BRK){if(!bcEnd&&t>CP+TS+1.5)bcEnd=t}else if(k==CN-1&&!bcEnd&&tl>TS+.105+.4)bcEnd=t}
 const FOE0=V(4.3,0,.4),BRK=Q.get('brk')=='1',LEANS=[-.42,.42,0],BENDS=[1,-1,1];
 // rest pose of lash k (critic, Dec 22): a tall thin bow standing 2.5 studs behind the victim's back, both points clear of the body
 // rest pose of lash k (critic, Dec 22): a tall thin bow standing 2.5 studs behind the victim's back. Both points stay clear of the body seen
 // from any side: bottom points 2.4+ studs to the side, top points above the head. 1 leans left, 2 right, 3 crosses over the top like a crook.
-const LASHCP=[[[-2.4,1.3],[-2.1,6.4],[1.7,8.1]],[[2.4,1.3],[2.1,6.4],[-1.7,8.1]],[[3.1,1.2],[2.6,9.6],[-1.6,8.9]]]; // [z,y] bottom, control, top
+const LASHCP=[[[3.2,1.3],[2.6,6.6],[-1.0,8.3]],[[-3.4,1.5],[-2.8,6.6],[1.6,8.3]],[[3.6,1.2],[2.7,7.4],[.4,10.4]]];const LASHDX=[0,1.9,.6]; // [z,y] bottom, control, top
 function restPos(k,s,t,tight){const c=LASHCP[k];const u=1-s;const b=(j)=>(1-u)*(1-u)*c[0][j]+2*u*(1-u)*c[1][j]+u*u*c[2][j];
- const sq=1-.12*tight;const p=V(FOE0.x+2.5+(k==2?.5:0)-.3*tight,1+(b(1)-1)*(1-.04*tight),FOE0.z+b(0)*sq);
+ const sq=1-.12*tight;const p=V(FOE0.x+2.5+LASHDX[k]-.3*tight,1+(b(1)-1)*(1-.04*tight),FOE0.z+b(0)*sq);
  if(!(BRK&&bcEnd))p.add(V(.3*Math.sin(t*1.9+k*2+s*2.2),.1*Math.sin(t*1.3+k+s*2),.3*Math.sin(t*1.4+k+s*3)));return p}
 function bcLash(L,t,hand,tip){const r=t-L.snap;const N=BCN;const Hb=bladePt(hand,tip);const out=[];const FLY=.105,FLYD=.1;const tight=lashes.filter(o=>o&&o.k>L.k&&t>o.snap).length;
  for(let i=0;i<N;i++){const s=1-i/(N-1);
-  let p;if(r<0){const tr=L.trail;const j=Math.max(0,tr.length-N+i);p=(tr[Math.min(tr.length-1,j)]||Hb).clone();if(i==N-1)p=Hb.clone()}
+  let p;if(r<0){const tr=L.trail;const j=Math.max(0,tr.length-N+i);p=(tr[Math.min(tr.length-1,j)]||Hb).clone();if(i==N-1&&tip.y>1.7)p=Hb.clone()}
   else{const sh=Hb.clone().sub(L.H0);let pp;if(r<=KEYS[3]){let kk=0;while(kk<2&&r>KEYS[kk+1])kk++;const u=Math.min(1,(r-KEYS[kk])/(KEYS[kk+1]-KEYS[kk]));const g=j=>L.poses[Math.max(0,Math.min(3,j))][i];pp=cr(g(kk-1),g(kk),g(kk+1),g(kk+2),u)}else pp=L.poses[3][i].clone();
    pp.addScaledVector(sh,i/(N-1));
-   if(r>FLY){const u=smooth(FLY,FLY+FLYD,r-s*.02);const rp=restPos(L.k,s,t,tight);p=pp.clone().lerp(rp,u).add(V(0,3.5*Math.sin(Math.PI*u),0))}else p=pp}
+   if(r>FLY){const u=smooth(FLY,FLY+FLYD,r-s*.02);const rp=restPos(L.k,1-s,t,tight);p=pp.clone().lerp(rp,u).add(V(0,3.5*Math.sin(Math.PI*u),0))}else p=pp}
   out.push(p)}
- return out}
-const HOLDT=.12,RIPT=.18;
+ for(const p of out)p.y=Math.max(p.y,1.05);return out}
+const HOLDT=.12,RIPT=.4,STAG=.06;
 function bcBuild(t){cordMat.uniforms.t.value=t;cordMat.uniforms.rb.value=0;const pos=[],bv=[],id=[];if(!bladeH){return}const hand=bladeH,tip=bladeT;const Hb=bladePt(hand,tip);
  const er=bcEnd?t-bcEnd:-1;foe.position.x=FOE0.x;
- if(er>=0&&!BRK){const j=smooth(HOLDT+RIPT*.6,HOLDT+RIPT,er)*(1-smooth(HOLDT+RIPT+.1,HOLDT+RIPT+.4,er));foe.position.x=FOE0.x-.5*j}
+ 
  for(const L of lashes){if(!L)continue;let nodes=bcLash(L,t,hand,tip);let wmul=1,amul=1;
   if(er>=0&&BRK){const u=smooth(0,.2,er);nodes=nodes.map((p,i)=>p.clone().add(V(0,-1.2*u*Math.sin(Math.PI*i/(BCN-1)),0)));wmul=1-.7*u;amul=1-u}
-  else if(er>=0){ // taut: the bow straightens a little and shivers; then the rip: past the victim (left, right, over the head) into the blade, slow then fast
-   const tt=smooth(0,HOLDT,er);const sv=.04*Math.sin(er*140+L.k)*tt;
-   nodes=nodes.map((p,i)=>{const s=1-i/(BCN-1);const rs=restPos(L.k,s,t,2);const q=p.clone().lerp(rs,tt);q.y+=sv;
-    // each part of the lash goes round the victim on its own side: high parts over the head, low parts wide past the shoulders, never across them
-    const dz=rs.z-FOE0.z;const W=rs.y>6?V(FOE0.x,Math.max(rs.y,7.8),rs.z):V(FOE0.x,Math.max(1.2,rs.y),FOE0.z+Math.sign(dz||1)*Math.max(3.6,Math.abs(dz)+1));
-    const u0=Math.min(1,Math.max(0,((er-HOLDT)/RIPT)*1.35-s*.35));const u=Math.pow(u0,2.2);if(u<=0)return q;
-    const a=q.clone().lerp(W,u),b=W.clone().lerp(Hb,u);return a.lerp(b,u)});
-   wmul=1-.2*tt;if(er>HOLDT+RIPT)amul=0}
+  else if(er>=0){nodes.reverse(); // taut 0.12 s, then each lash slides home like a snake along ONE smooth track: its own rest curve, then its lane
+   // (left shoulder / right shoulder 3+ studs clear / over the head), meeting the others only at the sword. 0.4 s, slow-fast-slow, 0.06 s apart.
+   const tt=smooth(0,HOLDT,er);const sv=.04*Math.sin(er*140+L.k)*tt*(er<HOLDT?1:0);
+   const rest=[];for(let i=0;i<BCN;i++)rest.push(restPos(L.k,1-i/(BCN-1),bcEnd+HOLDT,2));
+   const tau=(er-HOLDT-STAG*L.k)/RIPT;
+   if(tau<=0){nodes=nodes.map((p,i)=>{const q=p.clone().lerp(rest[i],tt);q.y+=sv;return q})}
+   else if(tau>=1){nodes=null}
+   else{const h=rest[BCN-1],dir=h.clone().sub(rest[BCN-2]).normalize();const sg=Math.sign(h.z-FOE0.z)||1;
+    // steered track: heading turns at most 1/1.6 per stud, so no bend is ever tighter than a 1.6 stud radius
+    const Bp=hand.clone().lerp(tip,.72);const way=[[V(FOE0.x+.4,6.6,FOE0.z-2.9)],[V(FOE0.x+.3,7.3,FOE0.z+1.9)],[V(FOE0.x+.3,8.8,FOE0.z)]][L.k].concat([Bp]);
+    const trk=rest.map(p=>p.clone());{const q=h.clone(),hd=dir.clone();let w=0;const st=.16;for(let n=0;n<220;n++){const to=way[w].clone().sub(q);const dl=to.length();if(w==0&&(dl<1.4||q.x<way[0].x)){w=1;continue}if(w==1&&dl<.35)break;
+     to.normalize();const an=hd.angleTo(to),mx=st/(w==1&&dl<1.6?.6:1.6);if(an>1e-4){const ax=hd.clone().cross(to);if(ax.lengthSq()<1e-8)ax.set(0,1,0);hd.applyAxisAngle(ax.normalize(),Math.min(an,mx))}q.addScaledVector(hd,st);trk.push(q.clone())}trk.push(Bp)}
+    const al=[0];for(let q=1;q<trk.length;q++)al.push(al[q-1]+trk[q].distanceTo(trk[q-1]));
+    const at=d=>{if(d>=al[al.length-1])return trk[trk.length-1].clone();let lo=0,hi=al.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(al[m]<=d)lo=m;else hi=m}const f=(d-al[lo])/Math.max(1e-6,al[hi]-al[lo]);return trk[lo].clone().lerp(trk[hi],f)};
+    let len=0;for(let i=1;i<BCN;i++)len+=rest[i].distanceTo(rest[i-1]);const tot=al[al.length-1];const e=tau*tau*(3-2*tau);const a=e*(tot-len)+e*len*.999;
+    const end=tot;const nn=[];for(let i=0;i<BCN;i++){const d=a+len*i/(BCN-1);nn.push(at(Math.min(d,end)))}
+    // what is left outside the blade; it thins as it runs out, so no clump sits by the hand
+    const left=Math.min(len,end-a);if(left<.25)nodes=null;else{nodes=[];for(let i=0;i<BCN;i++)nodes.push(at(a+left*i/(BCN-1)));wmul*=Math.min(1,left/2.2)}}
+   if(L.k==2&&tau>=.85&&tau<=1.4)foe.position.x=FOE0.x-.5*smooth(.85,1,tau)*(1-smooth(1.05,1.4,tau));
+   wmul*=1-.2*tt;if(!nodes)continue}
   const raw=nodes.slice().reverse();let pts=[];const M=(raw.length-1)*3;for(let q=0;q<=M;q++)pts.push(cr4(raw,q/3));
   const r=t-L.snap;const a0=Math.min(1,(t-(L.k*CP+TW+.02))/.03)*amul;if(a0<=.01)continue;
-  const wf=s=>{let w=r<0?(.36*Math.pow(1-s,1.15)+.012):(.3*Math.pow(Math.sin(Math.PI*Math.pow(s,.75)),1.2)+.012)*(1-.2*smooth(KEYS[2],KEYS[3],r));const tt=Math.min(1,(1-s)/.2);const hh=Math.min(1,s/.04);return wmul*w*Math.pow(tt,.8)*Math.sqrt(hh*(2-hh))};
+  const wf=s=>{let w=r<0?(.36*Math.pow(1-s,1.15)+.012):(.3*Math.pow(Math.sin(Math.PI*Math.pow(s,.75+.25*smooth(.105,.205,r))),1.2)+.012)*(1-.2*smooth(KEYS[2],KEYS[3],r));const tt=Math.min(1,(1-s)/.2);const hh=Math.min(1,s/(r<0?.14:.04+.16*smooth(.105,.205,r)));return wmul*w*Math.pow(tt,.8)*Math.sqrt(hh*(2-hh))};
   stripBuild(pts,wf,pos,bv,id,a0)}
- if(!BRK&&er>HOLDT+RIPT&&er<HOLDT+RIPT+.12){const g=(er-HOLDT-RIPT)/.12;const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));const fc=fy*(1-g)+.05*g;const gp=[];for(let q=0;q<=6;q++){gp.push(hand.clone().lerp(tip,Math.min(fy,Math.max(.05,fc+(q/6-.5)*.35))))}stripBuild(gp,s2=>.12*Math.sin(Math.PI*s2),pos,bv,id,.95*Math.sin(Math.PI*Math.min(1,g*1.1)))}
+ const GL=HOLDT+2*STAG+RIPT;if(!BRK&&er>GL&&er<GL+.16){const g=(er-GL)/.16;const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));const fc=fy*(1-g)+.05*g;const gp=[];for(let q=0;q<=6;q++){gp.push(hand.clone().lerp(tip,Math.min(fy,Math.max(.05,fc+(q/6-.5)*.35))))}stripBuild(gp,s2=>.2*Math.sin(Math.PI*s2),pos,bv,id,.95*Math.sin(Math.PI*Math.min(1,g*1.1)))}
  cordGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cordGeo.setAttribute('bv',new T.Float32BufferAttribute(bv,3));cordGeo.setIndex(id);
  dropGeo.setIndex([]);dimMat.uniforms.k.value=0}
 // ---- simulation
@@ -551,7 +563,7 @@ function build(t){
  glow.intensity=Math.min(1,energy/40)*(14+4*Math.sin(t*61)+3*Math.sin(t*37))*(MODE=='fire'?1:0);
  for(const m of[cutMat,flameMat,flameHot,emberMat,smokeMat,bodyMat])m.uniforms.t.value=t;
 }
-if(Q.get('view')=='behind'){cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0)}
-window.END=BC?(Q.get('brk')=='1'?3.6:3.0):1.6;
+if(Q.get('view')=='behind'){if(BC){cam.position.set(-11,7.2,4.6);cam.lookAt(4,4.2,0)}else{cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);if(BC){cam.position.set(-3.2,7.4,18.5);cam.lookAt(2.7,4.9,0)}}
+window.END=BC?3.9:1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);bloodBuild(t);r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm,nodes:STRIPS.map(S=>S.nodes.length)});
