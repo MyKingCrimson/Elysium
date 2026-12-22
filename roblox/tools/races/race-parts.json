@@ -114,6 +114,23 @@
        ],
        "tris": 684
       }
+     ],
+     "covered": [
+      {
+       "name": "RacePart_Tail_SpadeHung_Skin",
+       "channel": "skin",
+       "size": [
+        0.4009,
+        2.0068,
+        0.7169
+       ],
+       "offset": [
+        0.0054,
+        -0.8789,
+        0.2278
+       ],
+       "tris": 684
+      }
      ]
     }
    ]

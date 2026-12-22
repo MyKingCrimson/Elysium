@@ -499,21 +499,29 @@ local function isCovered(char: Model, p: Instance): boolean
 	return under ~= nil and char:GetAttribute(CFG.CoveredAttr .. under) == true
 end
 
--- Tell a body which limbs armour covers ({ LeftLowerArm = true }); race parts on them hide.
-function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
-	for _, limb in ipairs({ "LeftLowerArm", "RightLowerArm" }) do
-		char:SetAttribute(CFG.CoveredAttr .. limb, covered[limb] == true)
-	end
-	local holder = char:FindFirstChild(CFG.PartsModel)
-	for _, p in ipairs(holder and holder:GetChildren() or {}) do
-		if p:IsA("BasePart") and p:GetAttribute("HideUnder") then p.Transparency = if isCovered(char, p) then 1 else 0 end
+-- The other pose of a race part, by mesh name: open <-> hanging under a cape or coat skirt.
+local OTHER_POSE: { [string]: { slot: any, mesh: any, covered: boolean } } = {}
+for _, r in DATA.Races :: any do
+	for _, slot in r.slots or {} do
+		for _, shape in slot.shapes do
+			for i, hung in shape.covered or {} do
+				OTHER_POSE[shape.meshes[i].name] = { slot = slot, mesh = hung, covered = true }
+				OTHER_POSE[hung.name] = { slot = slot, mesh = shape.meshes[i], covered = false }
+			end
+		end
 	end
 end
 
-local function racePart(char: Model, slot: any, m: any, template: BasePart, color: Color3, holder: Instance)
+local function template(name: string): BasePart?
+	local folder = ReplicatedStorage:FindFirstChild(CFG.PartsFolder)
+	local t = folder and folder:FindFirstChild(name)
+	return if t and t:IsA("BasePart") then t else nil
+end
+
+local function racePart(char: Model, slot: any, m: any, source: BasePart, color: Color3, holder: Instance)
 	local base, scale, body = RaceBodies.partFrame(char, slot, m.on)
 	if not (base and scale and body) then return end
-	local p = template:Clone()
+	local p = source:Clone()
 	p.Size = Vector3.new(m.size[1], m.size[2], m.size[3]) * scale
 	p.Color = color
 	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
@@ -525,21 +533,42 @@ local function racePart(char: Model, slot: any, m: any, template: BasePart, colo
 	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
 end
 
+-- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is
+-- open). Race parts on covered forearms hide. Tail = a cape or coat skirt hangs over it: a tail with a second pose
+-- changes to it, as a new part in the same slot.
+function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
+	for _, name in ipairs({ "LeftLowerArm", "RightLowerArm", "Tail" }) do
+		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
+	end
+	local holder = char:FindFirstChild(CFG.PartsModel)
+	if not holder then return end
+	for _, p in ipairs(holder:GetChildren()) do
+		if not p:IsA("BasePart") then continue end
+		if p:GetAttribute("HideUnder") then p.Transparency = if isCovered(char, p) then 1 else 0 end
+		local other = OTHER_POSE[p.Name]
+		if other and other.covered == (covered[other.slot.slot] == true) then
+			local t = template(other.mesh.name)
+			if t then
+				racePart(char, other.slot, other.mesh, t, p.Color, holder)
+				p:Destroy()
+			end
+		end
+	end
+end
+
 local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	local old = char:FindFirstChild(CFG.PartsModel)
 	if old then old:Destroy() end
-	local folder = ReplicatedStorage:FindFirstChild(CFG.PartsFolder)
-	if not (folder and r.slots and #r.slots > 0) then return end
+	if not (ReplicatedStorage:FindFirstChild(CFG.PartsFolder) and r.slots and #r.slots > 0) then return end
 	local holder = Instance.new("Model")
 	holder.Name = CFG.PartsModel
 	holder.Parent = char
 	for i, slot in ipairs(r.slots) do
 		local shape = slot.shapes[l.parts[i]]
-		for _, m in ipairs(shape and shape.meshes or {}) do
-			local template = folder:FindFirstChild(m.name)
-			if template and template:IsA("BasePart") then
-				racePart(char, slot, m, template, channelColor(r, l, skin, m.channel), holder)
-			end
+		local hung = shape and shape.covered and char:GetAttribute(CFG.CoveredAttr .. slot.slot) == true
+		for _, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do
+			local t = template(m.name)
+			if t then racePart(char, slot, m, t, channelColor(r, l, skin, m.channel), holder) end
 		end
 	end
 end

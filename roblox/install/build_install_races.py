@@ -203,7 +203,7 @@ out.Value = table.concat(report, "\\n")
 out.Parent = game:GetService("ServerStorage")
 """)
 PARTS = json.loads((ROOT / "tools" / "races" / "race-parts.json").read_text())
-mesh_sizes = {m["name"]: m["size"] for slots in PARTS.values() for s in slots for shape in s["shapes"] for m in shape["meshes"]}
+mesh_sizes = {m["name"]: m["size"] for slots in PARTS.values() for s in slots for shape in s["shapes"] for m in shape["meshes"] + shape.get("covered", [])}
 mesh_rows = ", ".join(f"{n} = Vector3.new({', '.join(map(str, size))})" for n, size in sorted(mesh_sizes.items()))
 OUT.write_text("".join(parts).replace("@MESHES@", mesh_rows))
 print(f"wrote {OUT.relative_to(ROOT.parent)} ({OUT.stat().st_size // 1024} KB)")

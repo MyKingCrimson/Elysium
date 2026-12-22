@@ -12,6 +12,7 @@
 -- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
+-- covered: the meshes worn instead while a cape or coat skirt hangs over the part.
 
 return {
 	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
@@ -484,6 +485,9 @@ return {
 							name = "Spade",
 							meshes = {
 								{ name = "RacePart_Tail_Spade_Skin", channel = "skin", size = { 1.7157, 1.4188, 0.8352 }, offset = { -0.7654, -0.5758, 0.3012 } },
+							},
+							covered = {
+								{ name = "RacePart_Tail_SpadeHung_Skin", channel = "skin", size = { 0.4009, 2.0068, 0.7169 }, offset = { 0.0054, -0.8789, 0.2278 } },
 							},
 						},
 					},

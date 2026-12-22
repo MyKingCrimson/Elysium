@@ -178,6 +178,23 @@ for id, r in RB.Races do
 				assert(p.Transparency == 0, m.name .. " shows again")
 			end
 			RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
+			-- under a cape: the second pose takes over, also after a rebuild, and goes back
+			for i, hung in shape.covered or {} do
+				used[hung.name] = true
+				local open = shape.meshes[i].name
+				local function worn(want, gone, when)
+					local now = char:FindFirstChild("ElysiumRaceParts")
+					local p = now:FindFirstChild(want)
+					assert(p and not now:FindFirstChild(gone), want .. " " .. when)
+					assert(p:GetAttribute("RaceSlot") == slot.slot and p.Color == mine[open].Color, want .. " keeps slot and dye")
+				end
+				RB.setCovered(char, { Tail = true })
+				worn(hung.name, open, "under a cape")
+				RB.decorate(char, id, look)
+				worn(hung.name, open, "rebuilt under a cape")
+				RB.setCovered(char, {})
+				worn(open, hung.name, "without a cape")
+			end
 			-- rebuilt while covered: stays hidden
 			char:SetAttribute(RB.CFG.HeadCoveredAttr, true)
 			RB.decorate(char, id, look)
@@ -198,7 +215,7 @@ def module(name: str) -> str:
 
 
 parts = json.loads((ROOT / "tools" / "races" / "race-parts.json").read_text())
-meshes = sorted(m["name"] for slots in parts.values() for s in slots for shape in s["shapes"] for m in shape["meshes"])
+meshes = sorted(m["name"] for slots in parts.values() for s in slots for shape in s["shapes"] for m in shape["meshes"] + shape.get("covered", []))
 names = sorted(p.stem for p in (ROOT / "assets" / "races" / "faces").glob("*.png"))
 ids = "local MESHES = {" + ", ".join(f'"{n}"' for n in meshes) + "}\nlocal NAMES = {" + ", ".join(f'"{n}"' for n in names) + "}\nmodules.RaceAssetIds = { Faces = {} }\nfor i, n in NAMES do modules.RaceAssetIds.Faces[n] = i end\n"
 with tempfile.TemporaryDirectory() as tmp:

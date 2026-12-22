@@ -57,10 +57,9 @@ def ears_point():
     return p.both()
 
 
-def tail_spade():
+def tail_spade(pts=((0, -.06, .02), (.10, .30, -.22), (.42, .58, -.80), (.86, .62, -1.22), (1.22, .50, -1.10), (1.40, .42, -.72))):
     """A whip of a tail, low ridges along its back, ending in a ribbed spade."""
     p = Part()
-    pts = [(0, -.06, .02), (.10, .30, -.22), (.42, .58, -.80), (.86, .62, -1.22), (1.22, .50, -1.10), (1.40, .42, -.72)]
     S.horn(p, pts, .105, .036, ridges=15, depth=.10, sides=8, ref=(0, 1, 0), flat=1, keel=.25, fade=.95, channel="skin", shade=(.8, .95, .9), taper=.8)
     line = S.spline(pts, 40)
     d = S.unit(line[-1] - line[-4])
@@ -105,6 +104,11 @@ def ears_wolf():
     for x, y, dx, w in ((.17, -.05, -.10, .08), (.50, -.04, .13, .08), (.25, .10, -.06, .10), (.44, .12, .10, .10)):
         S.tuft(p, [(x, y, .46), (x + dx * .5, y, .60), (x + dx * .7, y + .02, .72)], w, .04, (dx * 3, -.6 if y < 0 else 1, .3), rings=4, shade=(.6, .85, 1))
     return p.both()
+
+
+def tail_spade_hung():
+    """The same tail hanging down and slightly back, for under a cape or coat: only the spade shows below the hem."""
+    return tail_spade(((0, -.06, .02), (.02, .15, -.20), (.06, .21, -.62), (.05, .25, -1.05), (.0, .38, -1.42)))
 
 
 def tail_wolf():
@@ -373,7 +377,7 @@ def arm_graft():
 
 SHAPES = {
     "Horns_Ram": horns_ram, "Horns_Swept": horns_swept, "Horns_Bull": horns_bull, "Horns_Crown": horns_crown,
-    "Ears_Point": ears_point, "Tail_Spade": tail_spade,
+    "Ears_Point": ears_point, "Tail_Spade": tail_spade, "Tail_SpadeHung": tail_spade_hung,
     "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": mane, "Cuffs_Fur": cuff_fur,
     "Beard_Full": beard_full, "Beard_Twin": beard_twin, "Beard_Plait": beard_plait, "Ears_Bat": ears_bat,
     "Ears_Long": ears_long, "Circlet_Seer": circlet_seer, "Ears_Droop": ears_droop, "Ears_Orc": ears_orc,
@@ -406,5 +410,7 @@ NAMES = {
     "Circlet_Seer": "Seer's", "Ears_Droop": "Hanging", "Ears_Orc": "Notched", "Tusks_Lip": "Short", "Tusks_Boar": "Boar",
     "Growth_Leaves": "Leaves", "Growth_Blossom": "Blossom", "Ears_Leaf": "Leaf", "Graft_Antler": "Antler", "Arm_Graft": "Bone",
 }
+# The shape a part takes while a cape or coat skirt hangs over it (never picked, not in the lists above).
+COVERED = {"Tail_Spade": "Tail_SpadeHung"}
 # Beards are made and shipped with the hair (look.beard), not as race parts.
 NOT_EXPORTED = {"Beard"}

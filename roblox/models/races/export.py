@@ -77,13 +77,14 @@ def main():
             default = race_parts.DEFAULTS.get(people, {}).get(slot)
             if default:
                 row["default"] = shapes.index(default) + 1
-            row["shapes"] = [{"shape": s, "name": race_parts.NAMES[s], "meshes": meshes_of(s, anchor)} for s in shapes]
+            row["shapes"] = [{"shape": s, "name": race_parts.NAMES[s], "meshes": meshes_of(s, anchor)}
+                             | ({"covered": meshes_of(race_parts.COVERED[s], anchor)} if s in race_parts.COVERED else {}) for s in shapes]
             out[people].append(row)
     FBX.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=str(FBX), use_selection=True, mesh_smooth_type="FACE", bake_space_transform=True,
                              add_leaf_bones=False, colors_type="SRGB", global_scale=STUDIO_SCALE)
     DATA.write_text(json.dumps(out, indent=1) + "\n")
-    rows = [m for slots in out.values() for s in slots for sh in s["shapes"] for m in sh["meshes"]]
+    rows = [m for slots in out.values() for s in slots for sh in s["shapes"] for m in sh["meshes"] + sh.get("covered", [])]
     print(f"{FBX.name}: {len(rows)} meshes, {sum(m['tris'] for m in rows)} triangles, {FBX.stat().st_size // 1024} KB")
 
 
