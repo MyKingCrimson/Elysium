@@ -24,7 +24,7 @@ parts = ['local M = (function()\n' + read(HERE, 'mock.luau') + '\nend)()',
          'local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
 for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeData', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(read(SRC, name + '.lua'))))
-parts += [splashes(os.path.join(HERE, '..', '..')), 'M.service("Players").LocalPlayer = M.new("Player") -- read when the modules load',
+parts += [splashes(os.path.join(HERE, '..', '..')), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal() -- read when the modules load',
           'local fx = env.require(storage:FindFirstChild("StrikeFX"))',
           'local scenario = setfenv(assert(loadstring(%s, "=scenario")), env)' % quote(read(HERE, 'scenario.luau')),
           'scenario(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")), { %ONLY% })']

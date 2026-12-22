@@ -57,7 +57,8 @@ local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
 local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark" }
-local WARM_AT_ONCE, WARM_TURN = 3, 4 -- images drawn together, seconds for one round of them all (two rounds)
+local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
+local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 4, 0.98 -- how long, studs per image, images side by side, how clear
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -1097,11 +1098,12 @@ elements.Blood = {
 ---------------------------------------------------------------------------
 -- What StrikeFX calls
 ---------------------------------------------------------------------------
-function StrikeSchools.init(lent: Host)
-	host = lent
+-- Draws every image and blood mesh once, so that the first strike with a school already looks right.
+local function warmUp()
 	-- An image is only fetched when something first draws it, in a sharpness that fits its size on the screen; until then a beam
 	-- is a flat slab and a flame does not show at all (seen in Studio Dec 22; PreloadAsync alone, or drawing them hair-thin, did
-	-- not help). So each image is drawn large and all but clear ahead of the camera, a few at a time.
+	-- not help, nor did one second per image). So all images hang side by side ahead of the camera, large and all but clear. This
+	-- waits for a character in the world: behind the title menu the world itself is still loading.
 	local camera = workspace.CurrentCamera
 	local warm: { Link } = {}
 	for _, name in WARM do
@@ -1123,26 +1125,40 @@ function StrikeSchools.init(lent: Host)
 		step = function(now: number): boolean
 			camera = workspace.CurrentCamera
 			if camera then
-				local turn = math.floor((now - t0) / WARM_TURN * math.ceil(#warm / WARM_AT_ONCE))
-				local from, to = camera.CFrame * Vector3.new(0, -2.5, -7), camera.CFrame * Vector3.new(0, 2.5, -7)
+				local rows = math.ceil(#warm / WARM_COLUMNS)
 				for i, link in warm do
-					link.a0.WorldPosition, link.a1.WorldPosition = from, to
-					link.beam.Width0, link.beam.Width1 = 5, 5
-					link.beam.Transparency = NumberSequence.new(0.99)
-					link.beam.Enabled = (turn - math.floor((i - 1) / WARM_AT_ONCE)) % math.ceil(#warm / WARM_AT_ONCE) == 0
+					local x = ((i - 1) % WARM_COLUMNS - (WARM_COLUMNS - 1) / 2) * WARM_SIZE
+					local y = (math.floor((i - 1) / WARM_COLUMNS) - (rows - 1) / 2) * WARM_SIZE
+					link.a0.WorldPosition = camera.CFrame * Vector3.new(x, y - WARM_SIZE / 2, -7)
+					link.a1.WorldPosition = camera.CFrame * Vector3.new(x, y + WARM_SIZE / 2, -7)
+					link.beam.Width0, link.beam.Width1 = WARM_SIZE, WARM_SIZE
+					link.beam.Transparency = NumberSequence.new(WARM_CLEAR)
+					link.beam.Enabled = true
 				end
 				for _, entry in skins do
 					entry.skin.part.CFrame = camera.CFrame * CFrame.new(0, 0, -40)
 					entry.skin.part.Transparency = 0.98
 				end
 			end
-			return now - t0 < WARM_TURN * 2
+			return now - t0 < WARM_SECONDS
 		end,
 		done = function()
 			giveAll(warm)
 			for _, entry in skins do giveSkin(entry.template, entry.skin) end
 		end,
 	})
+end
+
+function StrikeSchools.init(lent: Host)
+	host = lent
+	local last = -math.huge
+	player.CharacterAdded:Connect(function(body)
+		if os.clock() - last < WARM_AGAIN then return end
+		last = os.clock()
+		task.delay(WARM_AFTER, function()
+			if body.Parent then warmUp() end
+		end)
+	end)
 end
 
 -- The school row a body strikes with, or nil for a plain strike.

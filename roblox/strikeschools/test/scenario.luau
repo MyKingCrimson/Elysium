@@ -89,6 +89,8 @@ end
 local me = players.LocalPlayer
 
 StrikeFX.start()
+me.CharacterAdded:fire(fighter("Me", vec(0, 3, 40), vec(1)).model) -- the images are drawn once after a spawn
+rest(15, 1 / 30)
 local a = {}
 for i = 1, 4 do a[i] = fighter("A" .. i, vec(-4, 3, (i - 2.5) * 2), vec(1)) end
 local foe = fighter("Foe", vec(0, 3, 0), vec(-1))

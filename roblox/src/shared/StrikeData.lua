@@ -91,8 +91,8 @@ local StrikeData = {
 	-- A thrust's gust: a narrow cone of air along the shaft, drawn while the point drives forward and for Seconds after
 	-- (critic Dec 22: by day the old strands could hardly be seen).
 	Gust = {
-		Length = { 5, 6 }, Width = { 1.2, 1.6 }, -- studs, light to heavy; long enough to show in front of a body the point went through
-		Shoulder = 0.4, -- share of the length behind its point where it is widest
+		Length = { 6, 7 }, Width = { 1.2, 1.6 }, -- studs, light to heavy; long enough to show in front of a body the point went through
+		Shoulder = 0.5, -- share of the length behind its point where it is widest
 		Ahead = 0.4, Travel = 0.6, -- studs its point runs ahead of the blade, and pushes on after the thrust
 		Seconds = 0.12, Alpha = 0.05, Core = 0.35, -- Alpha = clearness at the shoulder (the point is solid), Core = bright middle, share of the width
 		Texture = "HolyStrikeShaft", -- a band that is soft on both sides

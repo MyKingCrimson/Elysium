@@ -227,7 +227,7 @@ return {
 		NumberRange = { new = function(a, b) return { Min = a, Max = b or a } end }, UDim2 = { new = function() return {} end, fromOffset = function() return {} end },
 		Rect = { new = function() return {} end }, UDim = { new = function() return {} end }, Font = { new = function() return {} end, fromEnum = function() return {} end }, TweenInfo = { new = function() return {} end },
 		RaycastParams = { new = function() return {} end }, typeof = function(v) return if type(v) == "table" and v.kind then v.kind else type(v) end,
-		os = { clock = function() return clock end }, task = { spawn = function(f) f() end, defer = function(f, ...) f(...) end },
+		os = { clock = function() return clock end }, task = { spawn = function(f) f() end, defer = function(f, ...) f(...) end, delay = function(_, f, ...) f(...) end },
 		pcall = function(f, ...)
 			local out = { pcall(f, ...) }
 			if not out[1] then table.insert(errors, tostring(out[2])) end
