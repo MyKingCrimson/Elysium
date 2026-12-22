@@ -114,8 +114,8 @@ def same_cap():
     def surf(u, v):
         az = (v - 0.5) * 360
         behind = np.clip(-np.cos(np.radians(az)), 0, 1)
-        return _head(az, np.maximum(u, 0) * (56 + 30 * behind), np.interp(u, (0, 0.5, 0.84, 0.9, 1), (0.16, 0.17, 0.13, 0.15, 0.13)))
-    return _on("Head", S.skin("Cap", "Cloth", surf, (0, 0.25, 0.5, 0.84, 0.9, 1), np.linspace(0, 1, 19), 0.03, lambda u, v: 0.008 * (u > 0.88), [LINEN, LINEN_DARK], lambda u, v: (np.abs(u - 0.87) < 0.012).astype(int), fine=(150, 420)))
+        return _head(az, np.maximum(u, 0) * (56 + 30 * behind), np.interp(u, (0, 0.5, 0.84, 0.9, 1), (0.17, 0.19, 0.17, 0.18, 0.15)))
+    return _on("Head", S.skin("Cap", "Cloth", surf, (0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.84, 0.9, 1), np.linspace(0, 1, 25), 0.035, lambda u, v: 0.008 * (u > 0.88), [LINEN, LINEN_DARK], lambda u, v: (np.abs(u - 0.87) < 0.012).astype(int), fine=(150, 420)))
 
 
 def same_apron():

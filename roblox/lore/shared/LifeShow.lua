@@ -1,0 +1,281 @@
+--!strict
+-- Purpose: draws the daily life of towns on this client: people walk their lanes, work, sit, look at you and greet you,
+--   step out of a rider's way, run from the rain and go indoors. Wagons and animals (tag LifeMover) use the same path.
+--   Only what is near is moved; the server knows the same spots from the same clock (LifeService).
+-- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
+-- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
+--   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Path = require(script.Parent:WaitForChild("LifePath")) :: any
+local Data = require(script.Parent:WaitForChild("LifeData")) :: any
+local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
+local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
+local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
+local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
+
+local M = {}
+
+type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
+	sideWant: number, fresh: boolean, near: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+
+local movers: { [string]: any } = {}
+local bodies: { [Model]: Body } = {}
+local acting: { [Model]: { act: string, w: number, look: number, wave: number } } = setmetatable({}, { __mode = "k" }) :: any
+local show: (Model, boolean) -> () = function() end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function clockAt(t: number): (number, number)
+	local s = WorldTime.state(t)
+	return s.cycle, s.pos
+end
+
+local function rain(): any
+	local from = ReplicatedStorage:GetAttribute("LifeRainFrom")
+	local to = ReplicatedStorage:GetAttribute("LifeRainTo")
+	return from and { from = from, to = if to and to >= from then to else nil } or nil
+end
+
+local function openTown(town: string)
+	if ReplicatedStorage:GetAttribute("Life_" .. town) and Maps[town] then
+		local compiled = Path.compile(Path.graph(Maps[town]), Data.towns[town].people,
+			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+		for id, m in pairs(compiled) do
+			movers[id] = m
+		end
+	end
+end
+
+local function add(inst: Instance)
+	local id = inst:GetAttribute("LifeId")
+	if not (inst:IsA("Model") and type(id) == "string") or bodies[inst] then
+		return
+	end
+	local root = inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local hum = inst:FindFirstChildOfClass("Humanoid")
+	local cf = inst:GetPivot()
+	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, inside = false, rayAt = 0,
+		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
+end
+
+local function watch(inst: Instance)
+	add(inst)
+	inst:GetAttributeChangedSignal("LifeId"):Connect(function()
+		add(inst)
+	end)
+end
+
+-- Riders and runners close by: the walkers ahead of them step off the middle of the lane.
+local fast: { { pos: Vector3, dir: Vector3 } } = {}
+local function readFast(eye: Vector3)
+	table.clear(fast)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - eye).Magnitude < CFG.Range then
+			local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+			if v.Magnitude > CFG.StepAsideSpeed then
+				table.insert(fast, { pos = root.Position, dir = v.Unit })
+			end
+		end
+	end
+end
+
+local function stepAside(b: Body)
+	b.sideWant = 0
+	for _, f in ipairs(fast) do
+		local to = (b.cf.Position - f.pos) * Vector3.new(1, 0, 1)
+		local ahead = to:Dot(f.dir)
+		local off = to - f.dir * ahead
+		if ahead > -3 and ahead < CFG.StepAsideRange and off.Magnitude < CFG.StepAsideWidth then
+			-- away from the rider's line, on the side they are already on
+			local right = b.cf.RightVector
+			b.sideWant = (off.Magnitude > 0.2 and off:Dot(right) < 0) and -CFG.StepAside or CFG.StepAside
+		end
+	end
+end
+
+local function ground(b: Body, now: number)
+	if now < b.rayAt then
+		return
+	end
+	b.rayAt = now + CFG.GroundSeconds
+	rayParams.FilterDescendantsInstances = { b.model.Parent :: Instance, Players.LocalPlayer.Character :: any }
+	local p = Vector3.new(b.where.x, b.where.y, b.where.z) + b.cf.RightVector * b.side
+	local hit = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), rayParams)
+	b.y = hit and hit.Position.Y or b.where.y
+end
+
+local farAt = 0
+local function step(dt: number)
+	local cam = workspace.CurrentCamera
+	if not cam or next(movers) == nil then
+		return
+	end
+	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
+	local shower = rain()
+	farAt += dt
+	local doFar = farAt >= CFG.FarSeconds
+	if doFar then
+		farAt = 0
+		readFast(eye)
+	end
+	for model, b in pairs(bodies) do
+		local mover = movers[b.id]
+		if not (model.Parent and mover) then
+			continue
+		end
+		if not (b.near or doFar) then
+			continue
+		end
+		local from, to = model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo")
+		local w = Path.now(mover, Path.held(now, from, to), clockAt, shower)
+		b.where = w
+		if w.inside ~= b.inside then
+			b.inside = w.inside
+			show(model, not w.inside)
+		end
+		local flat = Vector3.new(w.x, w.y, w.z)
+		local d = (flat - eye).Magnitude
+		b.near = d < CFG.Range and not w.inside
+		if d > CFG.FarRange then
+			continue
+		end
+		if from ~= nil and to == nil then -- in a talk: the server has turned them
+			b.proxy.AssemblyLinearVelocity = Vector3.zero
+			b.cf = model:GetPivot()
+			b.proxy.CFrame = b.cf
+			continue
+		end
+		local step = b.near and dt or CFG.FarSeconds
+		if b.near and w.moving then
+			stepAside(b)
+			ground(b, now)
+		else
+			b.sideWant = 0
+			b.y = w.y
+		end
+		local ease = b.fresh and 1 or 1 - math.exp(-6 * step)
+		b.side += (b.sideWant - b.side) * (b.fresh and 1 or 1 - math.exp(-4 * step))
+		local want = CFrame.lookAt(Vector3.zero, Vector3.new(w.dx, 0, w.dz))
+		local turned = b.cf.Rotation:Lerp(want, ease)
+		local y = b.fresh and b.y or (b.cf.Y - b.lift) + (b.y - (b.cf.Y - b.lift)) * (1 - math.exp(-14 * step))
+		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side
+		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
+		b.fresh = false
+		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
+		model:PivotTo(b.cf)
+	end
+end
+
+function M.inside(model: Instance): boolean
+	local b = bodies[model :: Model]
+	return b ~= nil and b.inside
+end
+
+function M.body(model: Model): any
+	local b = bodies[model]
+	return b and movers[b.id] and b.proxy or nil
+end
+
+function M.greet(model: Model)
+	local a = acting[model]
+	if a then
+		a.wave = os.clock()
+	end
+end
+
+local function lay(pose: any, act: any, w: number, t: number, keep: number)
+	for joint, p in pairs(act.pose) do
+		local a = pose[joint] or { 0, 0, 0 }
+		pose[joint] = { a[1] * (1 - w * keep) + p[1] * w, a[2] * (1 - w * keep) + p[2] * w, a[3] * (1 - w * keep) + p[3] * w }
+	end
+	for joint, s in pairs(act.swing or {}) do
+		local a = pose[joint] or { 0, 0, 0 }
+		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w
+		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
+	end
+end
+
+-- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
+function M.pose(model: Model, pose: any, drop: number?, dt: number): number
+	local b = bodies[model]
+	local a = acting[model]
+	if not a then
+		a = { act = "stand", w = 0, look = 0, wave = -10 }
+		acting[model] = a
+	end
+	local now = os.clock()
+	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
+	local w = b and movers[b.id] and b.where
+	local want = w and not w.moving and not talking and Acts[w.act] and w.act or "stand"
+	-- one act fades out before the next comes in
+	local goal = if a.act == want then 1 else 0
+	a.w += math.clamp(goal - a.w, -dt * CFG.ActFade, dt * CFG.ActFade)
+	if a.w <= 0 and a.act ~= want then
+		a.act = want
+	end
+	local act = Acts[a.act]
+	local ease = a.w * a.w * (3 - 2 * a.w)
+	if ease > 0 then
+		lay(pose, act, ease, now + #model.Name * 1.7, 1)
+		if act.sit then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
+			drop = (drop or 0) * (1 - ease) + ((hum and hum.HipHeight or 2) - seat - CFG.ThighHalf) * ease
+		end
+	end
+	-- the eyes follow whoever comes close, and one hand goes up when they greet
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
+	local look = 0
+	if root then
+		local to = cf:PointToObjectSpace(root.Position)
+		if to.Magnitude < CFG.LookRange then
+			local yaw = math.deg(math.atan2(-to.X, -to.Z))
+			look = math.abs(yaw) < CFG.LookDegrees * 1.8 and math.clamp(yaw, -CFG.LookDegrees, CFG.LookDegrees) or 0
+		end
+	end
+	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
+	local n = pose.N or { 0, 0, 0 }
+	pose.N = { n[1], n[2] + a.look, n[3] }
+	local since = now - a.wave
+	if since < CFG.GreetSeconds then
+		local u = since / CFG.GreetSeconds
+		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
+	end
+	return drop or 0
+end
+
+function M.start(shown: (Model, boolean) -> ())
+	show = shown
+	for town in pairs(Data.towns) do
+		openTown(town)
+		ReplicatedStorage:GetAttributeChangedSignal("Life_" .. town):Connect(function()
+			openTown(town)
+		end)
+	end
+	for _, tag in ipairs({ "LoreNpc", "LifeMover" }) do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(watch)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(m)
+			bodies[m :: Model] = nil
+		end)
+		for _, m in ipairs(CollectionService:GetTagged(tag)) do
+			watch(m)
+		end
+	end
+	-- after replication and before drawing, so the server's own coarse steps are never seen
+	RunService.PreRender:Connect(step)
+end
+
+return M

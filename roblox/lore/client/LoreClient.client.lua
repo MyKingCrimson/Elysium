@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local Lore = ReplicatedStorage:WaitForChild("Lore")
 local Config = require(Lore:WaitForChild("LoreUiConfig"))
+local Life = require(Lore:WaitForChild("LifeShow"))
 local remote = ReplicatedStorage:WaitForChild("LoreRemote")
 
 local player = Players.LocalPlayer
@@ -387,7 +388,7 @@ local function refreshHidden()
 	for _, tag in ipairs({ "LoreNpc", "LoreObject" }) do
 		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
 			local id = idOf(inst)
-			if id then setShown(inst, not hiddenSet[id]) end
+			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
 		end
 	end
 end
@@ -513,8 +514,9 @@ end
 local function onNpc(model)
 	if model:GetAttribute("Talks") then nameplate(model) end
 	local id = idOf(model)
-	if id and hiddenSet[id] then setShown(model, false) end
+	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
 end
+Life.start(function(model, visible) setShown(model, visible and not hiddenSet[idOf(model) or ""]) end)
 CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
 for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
 CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
@@ -624,7 +626,7 @@ local function barkTick()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local place = m:GetAttribute("Barks")
 		local pp = place and m.PrimaryPart or (place and m:FindFirstChild("HumanoidRootPart"))
-		if pp and not hiddenSet[idOf(m) or ""] and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
+		if pp and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
 			local d = (pp.Position - root.Position).Magnitude
 			if d < bestD then best, bestD = m, d end
 		end
@@ -636,6 +638,7 @@ local function barkTick()
 	spokenAt[best] = now
 	lastBark = now
 	bubble(best, text)
+	Life.greet(best)
 end
 CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) spokenAt[m] = nil end)
 
@@ -688,7 +691,7 @@ local function refreshIdle()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local root = m:FindFirstChild("HumanoidRootPart")
 		-- fighters (a Weapon attribute) belong to CombatClient
-		if root and m.Parent and not hiddenSet[idOf(m) or ""] and m:GetAttribute("Weapon") == nil then
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
 			local d = (root.Position - eye).Magnitude
 			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
 		end
@@ -720,7 +723,8 @@ if idleOn then
 				idleRigs[m] = nil
 				continue
 			end
-			local pose, drop = LOCO.update(r.loco, dt, r.root, true, r.opts)
+			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
+			drop = Life.pose(m, pose, drop, dt)
 			for key, joint in pairs(r.joints) do
 				local a = pose[key]
 				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity

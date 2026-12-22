@@ -23,6 +23,7 @@ local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: 
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
 local Hair = require(Lore:WaitForChild("NpcHair")) :: any
 local HairData = require(ReplicatedStorage:WaitForChild("HairData")) :: any
 
@@ -641,6 +642,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local function check()
 	readMarks()
+	Life.tick()
 	local quest = Config.Quest
 	local now = os.clock()
 	local wanted: { [string]: { [Player]: boolean } } = {}
@@ -897,6 +899,15 @@ function N.start()
 	(hook :: BindableFunction).OnInvoke = admin
 
 	task.spawn(runQueue, jobs())
+	Life.start({
+		marked = function(id)
+			return reg.marked[id] == true
+		end,
+		rig = function(id)
+			local rig = built[id]
+			return rig and rig:IsA("Model") and rig or nil
+		end,
+	})
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)

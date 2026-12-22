@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Reputation = require(ServerScriptService:WaitForChild("ReputationService")) :: any
 
@@ -55,14 +56,19 @@ end
 -- A creature moves differently while somebody talks to it (NpcService sets KeeperState on its rig).
 local function showSpeaking(anchor: BasePart?)
 	local rig = anchor and anchor.Parent
-	if not rig or not rig:GetAttribute("KeeperState") then
+	if not rig then
 		return
 	end
 	local speaking = false
 	for _, s in pairs(sessions) do
 		speaking = speaking or s.anchor == anchor
 	end
-	rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+	if rig:IsA("Model") then
+		Life.hold(rig, speaking) -- somebody on their way stops for a talk
+	end
+	if rig:GetAttribute("KeeperState") then
+		rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+	end
 end
 
 local function finish(player: Player)

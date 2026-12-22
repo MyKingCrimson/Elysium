@@ -5857,12 +5857,854 @@ return { places = places, spawns = spawns, extras = extras, objects = objects, p
 ]=])
 note("wrote ServerStorage.Lore (23 modules)")
 do -- older installs kept the whole story here, where every player's machine gets a copy
-	local keep, gone = { LoreItems = true, LoreUiConfig = true }, 0
+	local keep, gone = { LifeActs = true, LifeData = true, LifeMaps = true, LifePath = true, LifeShow = true, LoreItems = true, LoreUiConfig = true }, 0
 	for _, old in ipairs(shared:GetChildren()) do
 		if not keep[old.Name] then old:Destroy() gone += 1 end
 	end
 	note(("removed %d old story objects from ReplicatedStorage.Lore"):format(gone))
 end
+script(shared, "ModuleScript", "LifeActs", [=[
+--!strict
+-- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
+--   layer (Locomotion) that already breathes, walks and looks about.
+-- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward.
+-- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true? }.
+
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean? }
+
+local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
+
+local function sitting(arms: { [string]: { number } }): { [string]: { number } }
+	local out = table.clone(SIT)
+	for joint, a in pairs(arms) do
+		out[joint] = a
+	end
+	return out
+end
+
+local acts: { [string]: Act } = {
+	stand = { pose = {} },
+	-- hands low in front, a word now and then with one hand
+	talk = { pose = { RS = { 24, -14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
+		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
+	-- long pulls through the rows
+	rake = { pose = { RS = { 46, -10, 0 }, RE = { 40, 0, 0 }, LS = { 62, 12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
+		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } } },
+	-- low beside the animal, hands in turn
+	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
+		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
+	-- hand over hand on the well rope
+	draw = { pose = { RS = { 74, -16, 0 }, RE = { 44, 0, 0 }, LS = { 74, 16, 0 }, LE = { 44, 0, 0 }, W = { -8, 0, 0 }, N = { -12, 0, 0 } },
+		swing = { RS = { 26, 0, 0, 0.55, 0 }, LS = { 26, 0, 0, 0.55, 0.5 }, W = { 5, 0, 0, 1.1, 0 } } },
+	-- one hand offers, the other counts
+	trade = { pose = { RS = { 58, 8, 0 }, RE = { 28, 0, 0 }, LS = { 30, 14, 0 }, LE = { 62, 0, 0 } },
+		swing = { RS = { 10, 6, 0, 0.23, 0 }, LE = { 8, 0, 0, 0.6, 0.2 }, N = { 0, 10, 0, 0.17, 0 } } },
+	-- net or cloth in the lap, small quick hands
+	mend = { pose = sitting({ RS = { 40, -16, 0 }, RE = { 64, 0, 0 }, LS = { 40, 16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
+		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
+	-- hammer up, then down hard: two swings of different speed never look like a clock
+	hammer = { pose = { RS = { 78, 0, 0 }, RE = { 62, 0, 0 }, LS = { 40, 8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
+		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } } },
+	sweep = { pose = { RS = { 44, -12, 0 }, RE = { 48, 0, 0 }, LS = { 36, 14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
+		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 6, 8, 0, 0.5, 0 }, LS = { 6, 8, 0, 0.5, 0 } } },
+	pray = { pose = { RS = { 44, -30, 0 }, RE = { 68, 0, 0 }, LS = { 44, 30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
+		swing = { N = { 3, 0, 0, 0.12, 0 } } },
+	sit = { pose = sitting({ RS = { 28, -6, 0 }, RE = { 26, 0, 0 }, LS = { 28, 6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
+	-- a cup to the mouth, slowly, and down again
+	drink = { pose = sitting({ RS = { 42, -10, 0 }, RE = { 66, 0, 0 }, LS = { 26, 6, 0 }, LE = { 30, 0, 0 } }),
+		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true },
+}
+
+-- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
+acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
+
+return acts
+]=])
+script(shared, "ModuleScript", "LifeData", [=[
+--!strict
+-- Purpose: the day plans of townsfolk, animals and wagons: who is where at which hour, and what they do there.
+-- Dependencies: none (pure data). Spots and lanes come from LifeMaps, acts from LifeActs, the sums from LifePath.
+-- Public API: returns { towns = { [town] = Town } }.
+--
+-- A plan is a list of { hour they set off, spot (or a list to pick one from each day), what they do there }; "home" means
+-- indoors and out of sight. days = { plan, plan } alternates between days (a traveller goes up one day, back the next).
+-- Animals and wagons use the same rows: with = the one they follow, behind = studs, or a plan of their own. The model
+-- they move carries the tag LifeMover and the attribute LifeId.
+-- cover = the door they run to when it rains; without one they stay out in it.
+-- People who belong to a quest never leave the place the quest names: they only change what they do there.
+
+export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, cover: string? }
+export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
+
+local WALK = 5 -- studs per second: a stroll (a player runs at 16)
+
+local towns: { [string]: Town } = {
+	hearthholm = {
+		needs = "hearthholm.graveyard",
+		people = {
+			joe = { speed = WALK, day = {
+				{ 6, "tavern_door", "sweep" }, { 9, "tavern_door", "stand" }, { 16, "tavern_door", "talk" }, { 22, "tavern_door", "stand" },
+			} },
+			shrinekeeper = { speed = WALK, day = { { 5.5, "shrine", "pray" }, { 8, "shrine", "stand" }, { 14, "shrine", "talk" }, { 18, "shrine", "pray" } } },
+			smith = { speed = WALK, day = { { 7, "forge", "hammer" }, { 12, "forge", "stand" }, { 13.5, "forge", "hammer" }, { 19, "forge", "talk" }, { 22, "forge", "stand" } } },
+			hh_villager_1 = { speed = WALK, cover = "door_1", day = {
+				{ 5.5, "dairy", "milk" }, { 8.5, "stall", "trade" }, { 11, "hearth_1", "sit" }, { 12.5, "well", "draw" },
+				{ 14, "dairy", "milk" }, { 17, { "bench_1", "hearth_2" }, "sit" }, { 19.5, "door_1", "home" },
+			} },
+			hh_villager_2 = { speed = WALK, cover = "door_2", day = {
+				{ 7, "well", "draw" }, { 9, "bench_2", "sit" }, { 11.5, "hearth_3", "sit" }, { 13.5, "stall", "trade" },
+				{ 16, "well", "draw" }, { 17.5, { "table_1", "hearth_1" }, "drink" }, { 21.5, "door_2", "home" },
+			} },
+			hh_farmhand = { speed = WALK, cover = "door_3", day = {
+				{ 6, "field_1", "rake" }, { 12, "table_2", "drink" }, { 13.5, { "field_2", "field_1" }, "rake" }, { 18, "table_2", "drink" }, { 22, "door_3", "home" },
+			} },
+			hh_fisher = { speed = WALK, cover = "door_4", day = {
+				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" }, { 23, "door_4", "home" },
+			} },
+		},
+	},
+}
+
+return { towns = towns, walk = WALK }
+]=])
+script(shared, "ModuleScript", "LifeMaps", [=[
+--!strict
+-- Purpose: the spots and lanes of each town that has a daily life. Made by tools/build_life_map.py from the map's own
+--   <town>-life.json: never edit by hand.
+-- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes } }.
+return {
+}
+]=])
+script(shared, "ModuleScript", "LifePath", [=[
+--!strict
+-- Purpose: where a townsperson, wagon or animal is at a moment of the world clock. Server and clients run the same sums
+--   on the same data, so nobody's position has to be sent: a day plan (LifeData) walked over a town's lanes (LifeMaps).
+-- Dependencies: none (pure; positions are {x, y, z}), so it runs in the offline tests.
+-- Public API: LifePath.graph(map) -> Graph; LifePath.compile(graph, people, clock) -> { [id]: Mover } (clock = { cycle = seconds
+--   per day, posFromClock = game hour -> seconds since 06:00 }); LifePath.at(mover, cycle, pos) -> Where;
+--   LifePath.held(t, holdFrom, holdTo) -> the time to ask `at` for after somebody was stopped for a talk;
+--   LifePath.now(mover, t, clockAt, rain) -> Where: `at` for server time t, or the run for cover while it rains;
+--   LifePath.problems(movers) -> { string }.
+
+local M = {}
+
+export type Point = { number }
+export type Spot = { id: string, x: number, y: number, z: number, yaw: number?, seat: number? }
+export type Map = { spots: { Spot }, lanes: { { Point } } }
+export type Path = { points: { Point }, at: { number }, length: number }
+export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [number]: number } }, spotNode: { [string]: number }, paths: { [string]: Path | false } }
+export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string? }
+export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number }
+
+local JOIN = 0.75 -- studs: lane points this close are one crossing
+local JITTER = 45 -- seconds: how much later than the plan somebody may set off, different every day
+local TURN = 1.6 -- studs before and after a bend over which the walk turns
+local RUN = 13 -- studs per second to get out of the rain
+local CATCH_UP = 1.5 -- after a talk they walk this much faster until they are back on the clock
+
+local function dist(a: Point, b: Point): number
+	local x, y, z = a[1] - b[1], a[2] - b[2], a[3] - b[3]
+	return math.sqrt(x * x + y * y + z * z)
+end
+
+local function hash(s: string): number
+	local h = 7
+	for i = 1, #s do
+		h = (h * 31 + string.byte(s, i)) % 2147483647
+	end
+	-- neighbouring days must not give neighbouring numbers
+	return (h * 48271) % 2147483647
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Lanes: a graph with a node at every bend, crossing and spot
+---------------------------------------------------------------------------------------------------------------------
+local function nearestOnLink(p: Point, a: Point, b: Point): (Point, number)
+	local vx, vy, vz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+	local len2 = vx * vx + vy * vy + vz * vz
+	local t = len2 > 0 and math.clamp(((p[1] - a[1]) * vx + (p[2] - a[2]) * vy + (p[3] - a[3]) * vz) / len2, 0, 1) or 0
+	local q = { a[1] + vx * t, a[2] + vy * t, a[3] + vz * t }
+	return q, dist(p, q)
+end
+
+function M.graph(map: Map): Graph
+	local g: Graph = { spots = {}, nodes = {}, links = {}, spotNode = {}, paths = {} }
+	local function link(a: number, b: number)
+		if a ~= b then
+			local d = dist(g.nodes[a], g.nodes[b])
+			g.links[a][b], g.links[b][a] = d, d
+		end
+	end
+	local function add(p: Point): number
+		table.insert(g.nodes, p)
+		table.insert(g.links, {})
+		return #g.nodes
+	end
+	-- the node at p: an existing one, a new one that splits the link p lies on, or a loose one
+	local function nodeAt(p: Point, reach: number): (number, number)
+		local best, bestD, a0, b0 = nil :: Point?, math.huge, 0, 0
+		for i, n in ipairs(g.nodes) do
+			local d = dist(p, n)
+			if d <= JOIN then
+				return i, d
+			end
+		end
+		for a, to in ipairs(g.links) do
+			for b in pairs(to) do
+				if a < b then
+					local q, d = nearestOnLink(p, g.nodes[a], g.nodes[b])
+					if d < bestD then
+						best, bestD, a0, b0 = q, d, a, b
+					end
+				end
+			end
+		end
+		if best and bestD <= reach then
+			for _, i in ipairs({ a0, b0 }) do
+				if dist(best, g.nodes[i]) <= JOIN then
+					return i, bestD
+				end
+			end
+			local n = add(best)
+			g.links[a0][b0], g.links[b0][a0] = nil :: any, nil :: any
+			link(a0, n)
+			link(n, b0)
+			return n, bestD
+		end
+		return 0, math.huge
+	end
+	for _, lane in ipairs(map.lanes) do
+		local prev = 0
+		for _, p in ipairs(lane) do
+			local n = nodeAt(p, JOIN)
+			if n == 0 then
+				n = add({ p[1], p[2], p[3] })
+			end
+			if prev > 0 then
+				link(prev, n)
+			end
+			prev = n
+		end
+	end
+	-- lanes that end against the middle of a later lane
+	for i = 1, #g.nodes do
+		for a = 1, #g.links do
+			for b in pairs(table.clone(g.links[a])) do
+				if a < b and i ~= a and i ~= b then
+					local _, d = nearestOnLink(g.nodes[i], g.nodes[a], g.nodes[b])
+					if d <= JOIN then
+						g.links[a][b], g.links[b][a] = nil :: any, nil :: any
+						link(a, i)
+						link(i, b)
+					end
+				end
+			end
+		end
+	end
+	for _, s in ipairs(map.spots) do
+		g.spots[s.id] = s
+		local p = { s.x, s.y, s.z }
+		local n = nodeAt(p, math.huge)
+		if n == 0 or dist(p, g.nodes[n]) > JOIN then
+			local own = add(p)
+			if n > 0 then
+				link(own, n)
+			end
+			n = own
+		end
+		g.spotNode[s.id] = n
+	end
+	return g
+end
+
+-- The shortest way over the lanes, nil when the spots are not joined.
+function M.path(g: Graph, from: string, to: string): Path?
+	local key = from .. ">" .. to
+	local known = g.paths[key]
+	if known ~= nil then
+		return known or nil
+	end
+	local a, b = g.spotNode[from], g.spotNode[to]
+	local best: { [number]: number }, back: { [number]: number }, open: { [number]: boolean } = { [a] = 0 }, {}, { [a] = true }
+	while true do
+		local n, d = nil :: number?, math.huge
+		for i in pairs(open) do
+			if best[i] < d then
+				n, d = i, best[i]
+			end
+		end
+		if not n or n == b then
+			break
+		end
+		open[n] = nil
+		for m, len in pairs(g.links[n]) do
+			if d + len < (best[m] or math.huge) then
+				best[m], back[m], open[m] = d + len, n, true
+			end
+		end
+	end
+	if not best[b] then
+		g.paths[key] = false
+		return nil
+	end
+	local points: { Point } = {}
+	local n: number? = b
+	while n do
+		table.insert(points, 1, g.nodes[n])
+		n = back[n]
+	end
+	-- a spot within JOIN of a lane point shares its node: start and end on the spots themselves
+	local s, e = g.spots[from], g.spots[to]
+	points[1] = { s.x, s.y, s.z }
+	if #points == 1 then
+		points[2] = points[1]
+	end
+	points[#points] = { e.x, e.y, e.z }
+	local at, sum = { 0 }, 0
+	for i = 2, #points do
+		sum += dist(points[i - 1], points[i])
+		at[i] = sum
+	end
+	local path: Path = { points = points, at = at, length = sum }
+	g.paths[key] = path
+	return path
+end
+
+local function along(p: Path, d: number): (number, number, number)
+	d = math.clamp(d, 0, p.length)
+	for i = 2, #p.points do
+		if d <= p.at[i] or i == #p.points then
+			local a, b = p.points[i - 1], p.points[i]
+			local len = p.at[i] - p.at[i - 1]
+			local t = len > 0 and (d - p.at[i - 1]) / len or 1
+			return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
+		end
+	end
+	return p.points[1][1], p.points[1][2], p.points[1][3]
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Day plans
+---------------------------------------------------------------------------------------------------------------------
+-- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }
+function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }): { [string]: Mover }
+	local out: { [string]: Mover } = {}
+	for id, p in pairs(people) do
+		if not p.with then
+			local days: { { Stop } } = {}
+			for d, plan in ipairs(p.days or { p.day }) do
+				local stops: { Stop } = {}
+				for i, e in ipairs(plan) do
+					local spots = type(e[2]) == "table" and e[2] or { e[2] }
+					table.insert(stops, { t = clock.posFromClock(e[1]), hour = e[1], spots = spots, act = e[3], key = id .. d .. "/" .. i })
+				end
+				table.sort(stops, function(a: Stop, b: Stop)
+					return a.t < b.t
+				end)
+				table.insert(days, stops)
+			end
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = 0, cover = p.cover }
+		end
+	end
+	for id, p in pairs(people) do
+		local lead = p.with and out[p.with]
+		if lead then
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil }
+		end
+	end
+	return out
+end
+
+-- Stop number i of a day, counting on into the days before (0 = the last stop of the day before).
+local function stopAt(m: Mover, cycle: number, i: number): (Stop, number)
+	local day = m.days[cycle % #m.days + 1]
+	while i < 1 do
+		cycle -= 1
+		day = m.days[cycle % #m.days + 1]
+		i += #day
+	end
+	return day[i], cycle
+end
+
+local function spotOf(s: Stop, cycle: number): string
+	return #s.spots == 1 and s.spots[1] or s.spots[hash(s.key .. ":" .. cycle) % #s.spots + 1]
+end
+
+local function late(s: Stop, cycle: number): number
+	return hash(s.key .. "-" .. cycle) % 1000 / 1000 * JITTER
+end
+
+local function still(m: Mover, spot: string, act: string): Where
+	local s = m.graph.spots[spot]
+	local yaw = math.rad(s.yaw or 0)
+	return { x = s.x, y = s.y, z = s.z, dx = -math.sin(yaw), dz = -math.cos(yaw), moving = false, inside = act == "home", from = spot,
+		act = act, spot = spot, seat = s.seat or 0, speed = 0 }
+end
+
+function M.at(m: Mover, cycle: number, pos: number): Where
+	local day = m.days[cycle % #m.days + 1]
+	local i = 0
+	for n, s in ipairs(day) do
+		if pos >= s.t + late(s, cycle) then
+			i = n
+		end
+	end
+	local s, c = stopAt(m, cycle, i)
+	local gone = (cycle - c) * m.cycle + pos - s.t - late(s, c)
+	local b, bc = stopAt(m, cycle, i - 1)
+	local to, from = spotOf(s, c), spotOf(b, bc)
+	local path = M.path(m.graph, from, to)
+	if not path then
+		return still(m, to, s.act)
+	end
+	local walked = gone * m.speed
+	if not m.leader and (walked >= path.length or path.length < 0.1) then
+		return still(m, to, s.act)
+	end
+	local d = math.min(walked, path.length) - m.behind
+	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before
+		local a, ac = stopAt(m, cycle, i - 2)
+		local before = M.path(m.graph, spotOf(a, ac), from)
+		if before then
+			path, d = before, before.length + d
+		end
+		d = math.max(d, 0)
+	end
+	local x, y, z = along(path, d)
+	local ax, _, az = along(path, d - TURN)
+	local bx, _, bz = along(path, d + TURN)
+	local dx, dz = bx - ax, bz - az
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-3 then
+		dx, dz, len = 0, -1, 1
+	end
+	local moving = walked < path.length + m.behind
+	if m.leader then
+		local lead = M.path(m.graph, from, to) :: Path
+		moving = walked < lead.length
+	end
+	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
+		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0 }
+end
+
+-- The moment somebody is living in, once a talk has kept them: time stands still while held, then runs faster until they
+-- have caught up. All in server seconds.
+function M.held(t: number, from: number?, to: number?): number
+	if not from or t < from then
+		return t
+	end
+	if not to or to < from then
+		return from
+	end
+	return if t <= to then from else math.min(t, from + (t - to) * CATCH_UP)
+end
+
+export type Rain = { from: number, to: number? } -- server seconds; to = nil while it still falls
+
+local function onWay(path: Path, d: number, spot: string, from: string, speed: number, act: string): Where?
+	if d >= path.length then
+		return nil
+	end
+	local x, y, z = along(path, d)
+	local ax, _, az = along(path, d - TURN)
+	local bx, _, bz = along(path, d + TURN)
+	local dx, dz = bx - ax, bz - az
+	local len = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = true, inside = false, from = from, act = act, spot = spot, seat = 0, speed = speed }
+end
+
+-- The way to cover from wherever the rain met them: along the lane to the nearer end of the stretch they were on, then on.
+local function wayToCover(m: Mover, w: Where, cover: string): Path?
+	local out = M.path(m.graph, w.spot, cover)
+	if not w.moving then
+		return out
+	end
+	local back = M.path(m.graph, w.from, cover)
+	local stretch = M.path(m.graph, w.from, w.spot)
+	if not (out and back and stretch) then
+		return nil
+	end
+	-- how far along the stretch they are
+	local here: Point, done, best = { w.x, w.y, w.z }, 0, math.huge
+	for i = 2, #stretch.points do
+		local q, d = nearestOnLink(here, stretch.points[i - 1], stretch.points[i])
+		if d < best then
+			best, done = d, stretch.at[i - 1] + dist(stretch.points[i - 1], q)
+		end
+	end
+	local onward = stretch.length - done + out.length < done + back.length
+	local points: { Point } = { here }
+	if onward then
+		for i, p in ipairs(stretch.points) do
+			if stretch.at[i] > done then
+				table.insert(points, p)
+			end
+		end
+	else
+		for i = #stretch.points, 1, -1 do
+			if stretch.at[i] < done then
+				table.insert(points, stretch.points[i])
+			end
+		end
+	end
+	for _, p in ipairs((if onward then out else back).points) do
+		table.insert(points, p)
+	end
+	local at, sum = { 0 }, 0
+	for i = 2, #points do
+		sum += dist(points[i - 1], points[i])
+		at[i] = sum
+	end
+	return { points = points, at = at, length = sum }
+end
+
+-- clockAt(server seconds) -> cycle, seconds since 06:00
+function M.now(m: Mover, t: number, clockAt: (number) -> (number, number), rain: Rain?): Where
+	if not (rain and m.cover) or t < rain.from then
+		return M.at(m, clockAt(t))
+	end
+	local cover = m.cover :: string
+	if not rain.to or t < rain.to then
+		local w = M.at(m, clockAt(rain.from))
+		if w.inside then
+			return w
+		end
+		local path = wayToCover(m, w, cover)
+		return path and onWay(path, (t - rain.from) * RUN, cover, w.from, RUN, "run") or still(m, cover, "home")
+	end
+	-- it has stopped: back out, to where the plan wants them by then
+	local w = M.at(m, clockAt(rain.to))
+	for _ = 1, 2 do
+		local path = M.path(m.graph, cover, w.spot)
+		w = M.at(m, clockAt(rain.to + (path and path.length or 0) / m.speed))
+	end
+	local path = M.path(m.graph, cover, w.spot)
+	return path and onWay(path, (t - rain.to) * m.speed, w.spot, cover, m.speed, "walk") or M.at(m, clockAt(t))
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Checks (offline tests, and a warning at start-up)
+---------------------------------------------------------------------------------------------------------------------
+function M.problems(movers: { [string]: Mover }): { string }
+	local out: { string } = {}
+	for id, m in pairs(movers) do
+		for c = 0, #m.days - 1 do
+			for i, s in ipairs(m.days[c + 1]) do
+				local b, bc = stopAt(m, c + #m.days, i - 1)
+				local nextT = m.days[c + 1][i + 1]
+				local after = nextT and nextT.t or m.cycle + m.days[(c + 1) % #m.days + 1][1].t
+				for _, to in ipairs(s.spots) do
+					if not m.graph.spots[to] then
+						table.insert(out, string.format("%s: no spot %s", id, to))
+						continue
+					end
+					for _, from in ipairs(b.spots) do
+						local p = m.graph.spots[from] and M.path(m.graph, from, to)
+						if not p then
+							table.insert(out, string.format("%s: no way from %s to %s", id, from, to))
+						elseif p.length / m.speed + JITTER > after - s.t then
+							table.insert(out, string.format("%s: %s to %s takes %.0f s, only %.0f s in the plan (day %d)", id, from, to, p.length / m.speed + JITTER, after - s.t, bc))
+						end
+					end
+				end
+			end
+		end
+	end
+	for id, m in pairs(movers) do
+		if m.cover and not m.graph.spots[m.cover] then
+			table.insert(out, string.format("%s: no cover %s", id, m.cover))
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+return M
+]=])
+script(shared, "ModuleScript", "LifeShow", [=[
+--!strict
+-- Purpose: draws the daily life of towns on this client: people walk their lanes, work, sit, look at you and greet you,
+--   step out of a rider's way, run from the rain and go indoors. Wagons and animals (tag LifeMover) use the same path.
+--   Only what is near is moved; the server knows the same spots from the same clock (LifeService).
+-- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
+-- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
+--   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Path = require(script.Parent:WaitForChild("LifePath")) :: any
+local Data = require(script.Parent:WaitForChild("LifeData")) :: any
+local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
+local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
+local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
+local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
+
+local M = {}
+
+type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
+	sideWant: number, fresh: boolean, near: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+
+local movers: { [string]: any } = {}
+local bodies: { [Model]: Body } = {}
+local acting: { [Model]: { act: string, w: number, look: number, wave: number } } = setmetatable({}, { __mode = "k" }) :: any
+local show: (Model, boolean) -> () = function() end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function clockAt(t: number): (number, number)
+	local s = WorldTime.state(t)
+	return s.cycle, s.pos
+end
+
+local function rain(): any
+	local from = ReplicatedStorage:GetAttribute("LifeRainFrom")
+	local to = ReplicatedStorage:GetAttribute("LifeRainTo")
+	return from and { from = from, to = if to and to >= from then to else nil } or nil
+end
+
+local function openTown(town: string)
+	if ReplicatedStorage:GetAttribute("Life_" .. town) and Maps[town] then
+		local compiled = Path.compile(Path.graph(Maps[town]), Data.towns[town].people,
+			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+		for id, m in pairs(compiled) do
+			movers[id] = m
+		end
+	end
+end
+
+local function add(inst: Instance)
+	local id = inst:GetAttribute("LifeId")
+	if not (inst:IsA("Model") and type(id) == "string") or bodies[inst] then
+		return
+	end
+	local root = inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local hum = inst:FindFirstChildOfClass("Humanoid")
+	local cf = inst:GetPivot()
+	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, inside = false, rayAt = 0,
+		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
+end
+
+local function watch(inst: Instance)
+	add(inst)
+	inst:GetAttributeChangedSignal("LifeId"):Connect(function()
+		add(inst)
+	end)
+end
+
+-- Riders and runners close by: the walkers ahead of them step off the middle of the lane.
+local fast: { { pos: Vector3, dir: Vector3 } } = {}
+local function readFast(eye: Vector3)
+	table.clear(fast)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - eye).Magnitude < CFG.Range then
+			local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+			if v.Magnitude > CFG.StepAsideSpeed then
+				table.insert(fast, { pos = root.Position, dir = v.Unit })
+			end
+		end
+	end
+end
+
+local function stepAside(b: Body)
+	b.sideWant = 0
+	for _, f in ipairs(fast) do
+		local to = (b.cf.Position - f.pos) * Vector3.new(1, 0, 1)
+		local ahead = to:Dot(f.dir)
+		local off = to - f.dir * ahead
+		if ahead > -3 and ahead < CFG.StepAsideRange and off.Magnitude < CFG.StepAsideWidth then
+			-- away from the rider's line, on the side they are already on
+			local right = b.cf.RightVector
+			b.sideWant = (off.Magnitude > 0.2 and off:Dot(right) < 0) and -CFG.StepAside or CFG.StepAside
+		end
+	end
+end
+
+local function ground(b: Body, now: number)
+	if now < b.rayAt then
+		return
+	end
+	b.rayAt = now + CFG.GroundSeconds
+	rayParams.FilterDescendantsInstances = { b.model.Parent :: Instance, Players.LocalPlayer.Character :: any }
+	local p = Vector3.new(b.where.x, b.where.y, b.where.z) + b.cf.RightVector * b.side
+	local hit = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), rayParams)
+	b.y = hit and hit.Position.Y or b.where.y
+end
+
+local farAt = 0
+local function step(dt: number)
+	local cam = workspace.CurrentCamera
+	if not cam or next(movers) == nil then
+		return
+	end
+	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
+	local shower = rain()
+	farAt += dt
+	local doFar = farAt >= CFG.FarSeconds
+	if doFar then
+		farAt = 0
+		readFast(eye)
+	end
+	for model, b in pairs(bodies) do
+		local mover = movers[b.id]
+		if not (model.Parent and mover) then
+			continue
+		end
+		if not (b.near or doFar) then
+			continue
+		end
+		local from, to = model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo")
+		local w = Path.now(mover, Path.held(now, from, to), clockAt, shower)
+		b.where = w
+		if w.inside ~= b.inside then
+			b.inside = w.inside
+			show(model, not w.inside)
+		end
+		local flat = Vector3.new(w.x, w.y, w.z)
+		local d = (flat - eye).Magnitude
+		b.near = d < CFG.Range and not w.inside
+		if d > CFG.FarRange then
+			continue
+		end
+		if from ~= nil and to == nil then -- in a talk: the server has turned them
+			b.proxy.AssemblyLinearVelocity = Vector3.zero
+			b.cf = model:GetPivot()
+			b.proxy.CFrame = b.cf
+			continue
+		end
+		local step = b.near and dt or CFG.FarSeconds
+		if b.near and w.moving then
+			stepAside(b)
+			ground(b, now)
+		else
+			b.sideWant = 0
+			b.y = w.y
+		end
+		local ease = b.fresh and 1 or 1 - math.exp(-6 * step)
+		b.side += (b.sideWant - b.side) * (b.fresh and 1 or 1 - math.exp(-4 * step))
+		local want = CFrame.lookAt(Vector3.zero, Vector3.new(w.dx, 0, w.dz))
+		local turned = b.cf.Rotation:Lerp(want, ease)
+		local y = b.fresh and b.y or (b.cf.Y - b.lift) + (b.y - (b.cf.Y - b.lift)) * (1 - math.exp(-14 * step))
+		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side
+		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
+		b.fresh = false
+		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
+		model:PivotTo(b.cf)
+	end
+end
+
+function M.inside(model: Instance): boolean
+	local b = bodies[model :: Model]
+	return b ~= nil and b.inside
+end
+
+function M.body(model: Model): any
+	local b = bodies[model]
+	return b and movers[b.id] and b.proxy or nil
+end
+
+function M.greet(model: Model)
+	local a = acting[model]
+	if a then
+		a.wave = os.clock()
+	end
+end
+
+local function lay(pose: any, act: any, w: number, t: number, keep: number)
+	for joint, p in pairs(act.pose) do
+		local a = pose[joint] or { 0, 0, 0 }
+		pose[joint] = { a[1] * (1 - w * keep) + p[1] * w, a[2] * (1 - w * keep) + p[2] * w, a[3] * (1 - w * keep) + p[3] * w }
+	end
+	for joint, s in pairs(act.swing or {}) do
+		local a = pose[joint] or { 0, 0, 0 }
+		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w
+		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
+	end
+end
+
+-- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
+function M.pose(model: Model, pose: any, drop: number?, dt: number): number
+	local b = bodies[model]
+	local a = acting[model]
+	if not a then
+		a = { act = "stand", w = 0, look = 0, wave = -10 }
+		acting[model] = a
+	end
+	local now = os.clock()
+	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
+	local w = b and movers[b.id] and b.where
+	local want = w and not w.moving and not talking and Acts[w.act] and w.act or "stand"
+	-- one act fades out before the next comes in
+	local goal = if a.act == want then 1 else 0
+	a.w += math.clamp(goal - a.w, -dt * CFG.ActFade, dt * CFG.ActFade)
+	if a.w <= 0 and a.act ~= want then
+		a.act = want
+	end
+	local act = Acts[a.act]
+	local ease = a.w * a.w * (3 - 2 * a.w)
+	if ease > 0 then
+		lay(pose, act, ease, now + #model.Name * 1.7, 1)
+		if act.sit then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
+			drop = (drop or 0) * (1 - ease) + ((hum and hum.HipHeight or 2) - seat - CFG.ThighHalf) * ease
+		end
+	end
+	-- the eyes follow whoever comes close, and one hand goes up when they greet
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
+	local look = 0
+	if root then
+		local to = cf:PointToObjectSpace(root.Position)
+		if to.Magnitude < CFG.LookRange then
+			local yaw = math.deg(math.atan2(-to.X, -to.Z))
+			look = math.abs(yaw) < CFG.LookDegrees * 1.8 and math.clamp(yaw, -CFG.LookDegrees, CFG.LookDegrees) or 0
+		end
+	end
+	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
+	local n = pose.N or { 0, 0, 0 }
+	pose.N = { n[1], n[2] + a.look, n[3] }
+	local since = now - a.wave
+	if since < CFG.GreetSeconds then
+		local u = since / CFG.GreetSeconds
+		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
+	end
+	return drop or 0
+end
+
+function M.start(shown: (Model, boolean) -> ())
+	show = shown
+	for town in pairs(Data.towns) do
+		openTown(town)
+		ReplicatedStorage:GetAttributeChangedSignal("Life_" .. town):Connect(function()
+			openTown(town)
+		end)
+	end
+	for _, tag in ipairs({ "LoreNpc", "LifeMover" }) do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(watch)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(m)
+			bodies[m :: Model] = nil
+		end)
+		for _, m in ipairs(CollectionService:GetTagged(tag)) do
+			watch(m)
+		end
+	end
+	-- after replication and before drawing, so the server's own coarse steps are never seen
+	RunService.PreRender:Connect(step)
+end
+
+return M
+]=])
 script(shared, "ModuleScript", "LoreItems", [=[
 --!strict
 -- Purpose: quest items the questlines hand out (keys, chits, the road fund chest), in ItemData's item shape.
@@ -5921,9 +6763,24 @@ C.Npc = {
 -- Walk-past barks (client) ----------------------------------------------------------------------------------------
 C.Idle = {
 	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
-	Range = 70, -- studs from the camera: no NPC is posed beyond this
-	Max = 12, -- at most this many NPCs posed at once (the nearest)
+	Range = 90, -- studs from the camera: no NPC is posed beyond this
+	Max = 16, -- at most this many NPCs posed at once (the nearest)
 	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
+}
+
+-- Daily life of towns (LifeShow on the client, LifeService on the server)
+C.Life = {
+	Range = 130, -- studs from the camera: people in here move every frame and stand on the real ground
+	FarRange = 420, -- up to here they move in coarse steps, beyond it not at all
+	FarSeconds = 0.2,
+	ServerRange = 450, -- the server moves a walking rig along only while a player is this close
+	GroundSeconds = 0.2, -- how often a near walker looks for the ground under it
+	ActFade = 2.2, -- per second: how fast one act turns into the next
+	SeatHeight = 1.4, -- studs, for a spot that names no seat of its own
+	ThighHalf = 0.5,
+	LookRange = 12, LookDegrees = 50, -- they look at a player this close, turning the head this far
+	GreetSeconds = 2.4,
+	StepAside = 2.6, StepAsideSpeed = 18, StepAsideRange = 26, StepAsideWidth = 5, -- faster than a running player: riders
 }
 
 C.Barks = {
@@ -5959,7 +6816,7 @@ C.WalkIn = {
 
 return C
 ]=])
-note("wrote ReplicatedStorage.Lore (2 modules)")
+note("wrote ReplicatedStorage.Lore (7 modules)")
 script(SSS, "ModuleScript", "DialogueService", [=[
 --!strict
 -- Purpose: conversations on the server: which node a player sees, which replies they may pick, what each pick does.
@@ -5975,6 +6832,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Reputation = require(ServerScriptService:WaitForChild("ReputationService")) :: any
 
@@ -6018,14 +6876,19 @@ end
 -- A creature moves differently while somebody talks to it (NpcService sets KeeperState on its rig).
 local function showSpeaking(anchor: BasePart?)
 	local rig = anchor and anchor.Parent
-	if not rig or not rig:GetAttribute("KeeperState") then
+	if not rig then
 		return
 	end
 	local speaking = false
 	for _, s in pairs(sessions) do
 		speaking = speaking or s.anchor == anchor
 	end
-	rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+	if rig:IsA("Model") then
+		Life.hold(rig, speaking) -- somebody on their way stops for a talk
+	end
+	if rig:GetAttribute("KeeperState") then
+		rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+	end
 end
 
 local function finish(player: Player)
@@ -6447,6 +7310,188 @@ end
 return F
 ]=])
 note("wrote ServerScriptService.FeudService")
+script(SSS, "ModuleScript", "LifeService", [=[
+--!strict
+-- Purpose: the daily life of towns, server side: which town's plan runs, when people run from the rain, and where their
+--   rigs stand (for talk prompts, streaming and players who arrive). Every client works out the same spot by itself
+--   from the shared clock (ReplicatedStorage.Lore.LifePath) and draws the walking (LifeShow); no positions are sent for that.
+-- Dependencies: ReplicatedStorage.Lore (LifePath, LifeData, LifeMaps, LoreUiConfig), WorldTime, WeatherData. NpcService builds the people.
+-- Public API: start(hooks), tick() (NpcService calls it once a second): hooks = { marked = fn(placeId) -> boolean, rig = fn(npcId) -> Model? }; hold(model, on): a talk
+--   keeps somebody where they are. Tag LifeMover + attribute LifeId: a wagon or animal of the map that follows a plan.
+--   Attributes it sets: rig LifeId, LifeHoldFrom, LifeHoldTo; ReplicatedStorage Life_<town>, LifeRainFrom, LifeRainTo.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Lore")
+local Path = require(Shared:WaitForChild("LifePath")) :: any
+local Data = require(Shared:WaitForChild("LifeData")) :: any
+local Maps = require(Shared:WaitForChild("LifeMaps")) :: any
+local CFG = (require(Shared:WaitForChild("LoreUiConfig")) :: any).Life
+local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
+local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData")) :: any
+
+local S = {}
+
+type Hooks = { marked: (string) -> boolean, rig: (string) -> Model? }
+local hooks: Hooks? = nil
+local movers: { [string]: any } = {}
+local waitingTowns: { [string]: any } = {}
+local placed: { [Model]: string } = {} -- where a rig was last put: spot and act, so a standing one is not touched again
+
+local function clockAt(t: number): (number, number)
+	local s = WorldTime.state(t)
+	return s.cycle, s.pos
+end
+
+local function wet(name: any): boolean
+	local w = WeatherData.States[name]
+	return w ~= nil and w.Rain > 0
+end
+
+-- Rain is one stretch from the first shower to the last, also when it grows into a storm in between.
+local function readRain()
+	local to, start, len = ReplicatedStorage:GetAttribute("W_To"), ReplicatedStorage:GetAttribute("W_Start"), ReplicatedStorage:GetAttribute("W_Len")
+	local from, stop = ReplicatedStorage:GetAttribute("LifeRainFrom"), ReplicatedStorage:GetAttribute("LifeRainTo")
+	local falling = from ~= nil and stop == nil
+	local at = (tonumber(start) or WorldTime.serverNow()) + (tonumber(len) or 0) * 0.5
+	if wet(to) and not falling then
+		ReplicatedStorage:SetAttribute("LifeRainFrom", at) -- first: an end before the start does not count
+		ReplicatedStorage:SetAttribute("LifeRainTo", nil)
+	elseif falling and not wet(to) then
+		ReplicatedStorage:SetAttribute("LifeRainTo", at)
+	end
+end
+
+local function rain(): any
+	local from = ReplicatedStorage:GetAttribute("LifeRainFrom")
+	local to = ReplicatedStorage:GetAttribute("LifeRainTo")
+	return from and { from = from, to = if to and to >= from then to else nil } or nil
+end
+
+local function openTowns()
+	for town, def in pairs(waitingTowns) do
+		if (hooks :: Hooks).marked(def.needs) then
+			waitingTowns[town] = nil
+			local compiled = Path.compile(Path.graph(Maps[town]), def.people, { cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+			local problems = Path.problems(compiled)
+			for _, msg in ipairs(problems) do
+				warn("LifeService: " .. town .. ": " .. msg)
+			end
+			if #problems == 0 then -- a broken plan leaves everybody standing at their old place
+				for id, m in pairs(compiled) do
+					movers[id] = m
+				end
+				ReplicatedStorage:SetAttribute("Life_" .. town, true)
+			end
+		end
+	end
+end
+
+local function near(p: Vector3): boolean
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = player.Character and player.Character.PrimaryPart
+		if root and (root.Position - p).Magnitude < CFG.ServerRange then
+			return true
+		end
+	end
+	return false
+end
+
+-- Height of a rig's pivot above its soles; wagons and animals have their pivot on the ground.
+local function lift(model: Model): number
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return hum and root and hum.HipHeight + root.Size.Y / 2 or 0
+end
+
+local function put(id: string, model: Model, now: number)
+	local t = Path.held(now, model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo"))
+	local w = Path.now(movers[id], t, clockAt, rain())
+	local pos = Vector3.new(w.x, w.y, w.z)
+	local key = w.spot .. "/" .. w.act
+	if placed[model] == key and (not w.moving or not near(pos)) then
+		return
+	end
+	placed[model] = key
+	local talking = model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
+	if talking then
+		return -- DialogueService has turned them to the player
+	end
+	pos += Vector3.new(0, lift(model), 0)
+	model:PivotTo(CFrame.lookAt(pos, pos + Vector3.new(w.dx, 0, w.dz)))
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("ProximityPrompt") then
+			p.Enabled = not w.inside
+		end
+	end
+end
+
+function S.tick()
+	if not hooks then
+		return
+	end
+	openTowns()
+	local now = WorldTime.serverNow()
+	for id in pairs(movers) do
+		local rig = (hooks :: Hooks).rig(id)
+		if rig and rig.Parent then
+			if not rig:GetAttribute("LifeId") then
+				rig:SetAttribute("LifeId", id)
+			end
+			put(id, rig, now)
+		end
+	end
+	for _, m in ipairs(CollectionService:GetTagged("LifeMover")) do
+		local id = m:GetAttribute("LifeId")
+		if id and movers[id] and m:IsA("Model") then
+			put(id, m, now)
+		end
+	end
+end
+
+function S.hold(model: Model, on: boolean)
+	if not model:GetAttribute("LifeId") then
+		return
+	end
+	local now = WorldTime.serverNow()
+	local from, to = model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo")
+	if on and (from == nil or to ~= nil) then
+		local at = Path.held(now, from, to)
+		model:SetAttribute("LifeHoldTo", nil)
+		model:SetAttribute("LifeHoldFrom", at)
+	elseif not on and from ~= nil and to == nil then
+		model:SetAttribute("LifeHoldTo", now)
+		placed[model] = nil
+	end
+end
+
+function S.start(h: Hooks)
+	for town, def in pairs(Data.towns) do
+		if Maps[town] then
+			waitingTowns[town] = def
+		end
+	end
+	if next(waitingTowns) == nil then
+		return
+	end
+	hooks = h
+	readRain()
+	ReplicatedStorage:GetAttributeChangedSignal("W_Start"):Connect(function()
+		task.defer(readRain) -- the weather service writes its attributes one after the other
+	end)
+	CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m)
+		placed[m :: Model] = nil
+	end)
+	CollectionService:GetInstanceRemovedSignal("LifeMover"):Connect(function(m)
+		placed[m :: Model] = nil
+	end)
+end
+
+return S
+]=])
+note("wrote ServerScriptService.LifeService")
 script(SSS, "ModuleScript", "LoreServer", [=[
 --!strict
 -- Purpose: starts the lore services in a fixed order once GameServer has handed QuestService its profile functions.
@@ -6504,6 +7549,7 @@ local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: 
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
 local Hair = require(Lore:WaitForChild("NpcHair")) :: any
 local HairData = require(ReplicatedStorage:WaitForChild("HairData")) :: any
 
@@ -7122,6 +8168,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local function check()
 	readMarks()
+	Life.tick()
 	local quest = Config.Quest
 	local now = os.clock()
 	local wanted: { [string]: { [Player]: boolean } } = {}
@@ -7378,6 +8425,15 @@ function N.start()
 	(hook :: BindableFunction).OnInvoke = admin
 
 	task.spawn(runQueue, jobs())
+	Life.start({
+		marked = function(id)
+			return reg.marked[id] == true
+		end,
+		rig = function(id)
+			local rig = built[id]
+			return rig and rig:IsA("Model") and rig or nil
+		end,
+	})
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -7820,6 +8876,7 @@ local RunService = game:GetService("RunService")
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local Lore = ReplicatedStorage:WaitForChild("Lore")
 local Config = require(Lore:WaitForChild("LoreUiConfig"))
+local Life = require(Lore:WaitForChild("LifeShow"))
 local remote = ReplicatedStorage:WaitForChild("LoreRemote")
 
 local player = Players.LocalPlayer
@@ -8192,7 +9249,7 @@ local function refreshHidden()
 	for _, tag in ipairs({ "LoreNpc", "LoreObject" }) do
 		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
 			local id = idOf(inst)
-			if id then setShown(inst, not hiddenSet[id]) end
+			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
 		end
 	end
 end
@@ -8318,8 +9375,9 @@ end
 local function onNpc(model)
 	if model:GetAttribute("Talks") then nameplate(model) end
 	local id = idOf(model)
-	if id and hiddenSet[id] then setShown(model, false) end
+	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
 end
+Life.start(function(model, visible) setShown(model, visible and not hiddenSet[idOf(model) or ""]) end)
 CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
 for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
 CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
@@ -8429,7 +9487,7 @@ local function barkTick()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local place = m:GetAttribute("Barks")
 		local pp = place and m.PrimaryPart or (place and m:FindFirstChild("HumanoidRootPart"))
-		if pp and not hiddenSet[idOf(m) or ""] and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
+		if pp and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
 			local d = (pp.Position - root.Position).Magnitude
 			if d < bestD then best, bestD = m, d end
 		end
@@ -8441,6 +9499,7 @@ local function barkTick()
 	spokenAt[best] = now
 	lastBark = now
 	bubble(best, text)
+	Life.greet(best)
 end
 CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) spokenAt[m] = nil end)
 
@@ -8493,7 +9552,7 @@ local function refreshIdle()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local root = m:FindFirstChild("HumanoidRootPart")
 		-- fighters (a Weapon attribute) belong to CombatClient
-		if root and m.Parent and not hiddenSet[idOf(m) or ""] and m:GetAttribute("Weapon") == nil then
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
 			local d = (root.Position - eye).Magnitude
 			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
 		end
@@ -8525,7 +9584,8 @@ if idleOn then
 				idleRigs[m] = nil
 				continue
 			end
-			local pose, drop = LOCO.update(r.loco, dt, r.root, true, r.opts)
+			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
+			drop = Life.pose(m, pose, drop, dt)
 			for key, joint in pairs(r.joints) do
 				local a = pose[key]
 				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity

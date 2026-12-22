@@ -7,7 +7,7 @@ The installer (Studio, EDIT mode, command bar or StudioService import):
   1. writes ServerStorage.Lore (all of roblox/lore except shared/, server/, client/, offline-tests/: the story, which
      players must not be able to read), writes ReplicatedStorage.Lore (roblox/lore/shared/ only) and removes every
      other module an older install left there;
-  2. writes ServerScriptService.QuestService, ReputationService, DialogueService, NpcService, FeudService, LoreServer;
+  2. writes ServerScriptService.QuestService, ReputationService, DialogueService, NpcService, LifeService, FeudService, LoreServer;
   3. writes StarterPlayer.StarterPlayerScripts.LoreClient;
   4. patches GameServer, CombatServer, ItemData, ControlsData, MenuClient, AdminServer and AdminClient in place (marker [ElysiumLore]),
      so other threads' edits to those scripts survive. Each patch is skipped if already in.

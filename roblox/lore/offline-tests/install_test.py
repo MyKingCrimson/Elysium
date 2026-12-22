@@ -36,13 +36,15 @@ CHECK = r'''
 local names = {}
 for _, c in ipairs(old.kids) do table.insert(names, c.Name) end
 table.sort(names)
-assert(table.concat(names, " ") == "LoreItems LoreUiConfig", "ReplicatedStorage.Lore holds: " .. table.concat(names, " "))
+assert(table.concat(names, " ") == "LifeActs LifeData LifeMaps LifePath LifeShow LoreItems LoreUiConfig", "ReplicatedStorage.Lore holds: " .. table.concat(names, " "))
 local story = game:GetService("ServerStorage"):FindFirstChild("Lore")
 assert(story.Data == nil and story:FindFirstChild("Data"):FindFirstChild("orchard"):FindFirstChild("Q_ThirtyNames"), "story not on the server")
 assert(story:FindFirstChild("LoreRegistry") and story:FindFirstChild("LoreConfig"), "registry not on the server")
 -- nothing that reaches players may carry writers' sources, notes or conditions
 local client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"):FindFirstChild("LoreClient")
-for _, m in ipairs({ old.kids[1], old.kids[2], client }) do
+local sent = table.clone(old.kids)
+table.insert(sent, client)
+for _, m in ipairs(sent) do
 	for _, w in ipairs({ "src =", "notes =", "canon =", "Changeling", "DM notes", "LoreRegistry", "ServerStorage", "Sanguinius" }) do
 		assert(not string.find(m.Source, w, 1, true), m.Name .. " mentions " .. w)
 	end
