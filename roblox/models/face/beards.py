@@ -419,6 +419,7 @@ def build(name: str, plate: bool = False, part: str = "all") -> Hair:
     detail = 1.0
     while True:
         h = Hair("Beard" + name, detail)
+        h.lip = (0, 0)  # a style without a moustache
         BEARDS[name]["fn"](h)
         if h.tris() <= MAX_TRIS or detail < .5:
             if plate and BEARDS[name].get("hangs"):

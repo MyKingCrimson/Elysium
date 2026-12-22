@@ -513,7 +513,7 @@ def trophy_tooth(p):
         p.tube("bronze", [c + n * .045 + v(0, k * .05, .03), c + n * .05 + v(0, k * .05, -.03)], .008, n=2, sides=4)
 
 
-def thirtieth_face(p):
+def mended_mask(p):
     """A half mask of white porcelain, broken once and mended in gold. Auramvale does not ask who is under it."""
     az0, z0 = EYE
     N = 24
@@ -577,7 +577,7 @@ WEARS = {
     "TrophyTooth": dict(label="Trophy tooth", place="The Aesir of the Fringe", where="ear", fn=trophy_tooth),
     "TabletBand": dict(label="Tablet band", place="Babili", where="brow", fn=tablet_band),
     "ForgeGoggles": dict(label="Forge goggles", place="Astorre", where="eyes", fn=forge_goggles),
-    "ThirtiethFace": dict(label="Mended half mask", place="Auramvale", where="eyes", fn=thirtieth_face),
+    "MendedMask": dict(label="Mended half mask", place="Auramvale", where="eyes", fn=mended_mask),
     "BreathCloth": dict(label="Shipwright's breath cloth", place="AshenFell", where="mouth", fn=breath_cloth),
 }
 

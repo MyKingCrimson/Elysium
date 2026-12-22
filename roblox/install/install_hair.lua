@@ -488,14 +488,12 @@ local HAIRVIS = require(ReplicatedStorage:WaitForChild("HairVisuals")) :: any --
 	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
 	raceParts(char, r, l, skin)
 end
-]=], mode = "replace", text = [=[
+]=], mode = "before", text = [=[
 	HAIRVIS.clear(char) -- [ElysiumHair]
 	if l.hair then
 		HAIRVIS.dropAvatarHair(char)
 		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)
 	end
-	raceParts(char, r, l, skin)
-end
 ]=] },
 	{ where = "ReplicatedStorage.ArmorVisuals", anchor = [=[
 function ArmorVisuals.setHairHidden(char, hidden)

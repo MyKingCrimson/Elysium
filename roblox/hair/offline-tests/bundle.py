@@ -7,6 +7,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FILES = {"HairShapes": "hair/HairShapes.lua", "HairData": "hair/HairData.lua", "HairVisuals": "hair/HairVisuals.lua",
+         "FaceItemShapes": "face/FaceItemShapes.lua", "FaceItems": "face/FaceItems.lua", "FaceItemVisuals": "face/FaceItemVisuals.lua",
          "HairSway": "hair/HairSway.lua", "RaceLookData": "src/shared/RaceLookData.lua", "RaceAssetIds": "src/shared/RaceAssetIds.lua",
          "RaceBodies": "src/shared/RaceBodies.lua", "NpcHair": "lore/NpcHair.lua", "NpcWorld": "lore/NpcWorld.lua"}
 PRELUDE = r'''

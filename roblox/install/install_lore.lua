@@ -3720,6 +3720,21 @@ C.Rep = {
 	ShowHiddenAt = 1, -- a hidden faction is listed once its points differ from the start by at least this
 }
 
+-- Face items (FaceItems ids) a faction gives once a character stands this high with it: tier = index in the faction's ladder.
+C.FaceRewards = {
+	brewham = { tier = 4, item = "HopSprig" },
+	beleth_tribes = { tier = 4, item = "TrophyTooth" },
+	babili = { tier = 4, item = "TabletBand" },
+	astorre = { tier = 4, item = "ForgeGoggles" },
+	ashenfell = { tier = 4, item = "BreathCloth" },
+	university = { tier = 4, item = "Loupe" },
+	h_levithar = { tier = 4, item = "TideChain" }, -- the house whose long routes pass Thalassys
+	guild = { tier = 5, item = "MendedMask" },
+	third_ring = { tier = 5, item = "PhysicianMask" },
+	paladins = { tier = 5, item = "WallGuard" },
+	h_sangiovessa = { tier = 5, item = "DuskVeil" },
+} :: { [string]: { tier: number, item: string } }
+
 -- Feuds: faction PvP missions between sworn rivals (Data/factions/Feuds.lua; rules LoreFeuds, credit FeudService).
 -- A mark is a player sworn to an `against` faction, downed by the feud's holder off the Gilded Path.
 C.Feud = {
@@ -5224,7 +5239,7 @@ export type Spawn = {
 	offset: { number }?,    -- added to the place's offset
 	outfit: string,         -- NpcOutfits key
 	race: string?,          -- RaceData id, when the lore people is not a playable people
-	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair)
+	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids)
 	barks: string?,         -- Barks.places key
 	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
 	faction: string?,       -- Factions id, shown in the journal
@@ -5311,26 +5326,26 @@ local places: { [string]: Place } = {
 
 local spawns: { Spawn } = {
 	-- Hearthholm (The sealed keep) -------------------------------------------------------------------------------
-	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
+	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3, beard = "Walrus" } },
 	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
-	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm" },
+	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm", look = { beard = "Smith", wears = { "ForgeGoggles" } } },
 	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
 	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
-	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum" },
+	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum", look = { beard = "Boxed", wears = { "RoadCoin" } } },
 	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
-		outfit = "viatic", faction = "viaticum" },
+		outfit = "viatic", faction = "viaticum", look = { beard = "Boxed", wears = { "RoadCoin" } } },
 	-- The road (The road remembers) --------------------------------------------------------------------------------
-	{ id = "aldith", outfit = "waystation", barks = "gilded_path", faction = "viaticum" },
-	{ id = "crew_lead", outfit = "road_crew", barks = "gilded_path", faction = "viaticum" },
-	{ id = "harl", outfit = "bandit", onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
+	{ id = "aldith", outfit = "waystation", barks = "gilded_path", faction = "viaticum", look = { wears = { "GrownBand" } } },
+	{ id = "crew_lead", outfit = "road_crew", barks = "gilded_path", faction = "viaticum", look = { wears = { "RoadCoin" } } },
+	{ id = "harl", outfit = "bandit", look = { beard = "Stubble" }, onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
 	{ id = "tobin", outfit = "viatic", faction = "viaticum",
 		onlyWhen = { stageAtLeast = { quest = "road_remembers", stage = "off_road" } } },
 	-- Brewham (The second pour) -------------------------------------------------------------------------------------
-	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham" },
-	{ id = "wat", outfit = "labourer", barks = "brewham", faction = "brewham" },
-	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor" },
+	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham", look = { wears = { "HopSprig" } } },
+	{ id = "wat", outfit = "labourer", barks = "brewham", faction = "brewham", look = { beard = "Chops", wears = { "HopSprig" } } },
+	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor", look = { beard = "Court" } },
 	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
 	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
 	{ id = "bettine", outfit = "villager_c", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
@@ -5340,34 +5355,34 @@ local spawns: { Spawn } = {
 	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
-	{ id = "reeve", outfit = "villager", look = { skin = 1 } },
+	{ id = "reeve", outfit = "villager", look = { skin = 1, beard = "Full", beardDye = 11, hairDye = 11 } },
 	{ id = "flayer", outfit = "mindflayer", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
 	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
 	{ id = "ilaria", outfit = "vessina_servant", barks = "vessina", faction = "h_sangiovessa" },
 	{ id = "cassio", outfit = "aglionero", barks = "vessina", faction = "h_aglionero" },
-	{ id = "teo", outfit = "new_wave", faction = "new_wave" },
+	{ id = "teo", outfit = "new_wave", faction = "new_wave", look = { beard = "Stubble" } },
 	{ id = "livia", outfit = "baroleris", barks = "vessina", faction = "h_baroleris" },
-	{ id = "saule", outfit = "inquisition_agent", faction = "inquisition" },
+	{ id = "saule", outfit = "inquisition_agent", faction = "inquisition", look = { beard = "Handlebar" } },
 	{ id = "sanguinius", outfit = "sangiovessa", faction = "h_sangiovessa" },
 	-- Lumengard and the Wall (The eleventh day) ------------------------------------------------------------------------------
 	{ id = "holt", outfit = "inquisitor", barks = "lumengard", faction = "inquisition" },
 	{ id = "holt_hearthholm", npc = "holt", quest = "eleventh_day", place = "hearthholm.keep", offset = { 6, 0, 8 },
 		outfit = "inquisitor", faction = "inquisition",
 		onlyWhen = { stageAtLeast = { quest = "eleventh_day", stage = "convoy" } } },
-	{ id = "venn", outfit = "wall_paladin", barks = "lumengard", faction = "paladins" },
+	{ id = "venn", outfit = "wall_paladin", barks = "lumengard", faction = "paladins", look = { beard = "Boxed" } },
 	{ id = "pell", outfit = "flame_priest", barks = "lumengard", faction = "asthopholean" },
 	{ id = "corwen", place = "lumengard.convoy", offset = { 5, 0, 0 }, outfit = "hired_blade",
-		onlyWhen = { notFlag = "met_thirteenth" } },
-	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean" },
+		look = { wears = { "StormPatch" } }, onlyWhen = { notFlag = "met_thirteenth" } },
+	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean", look = { beard = "Strap" } },
 	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
-	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre" },
-	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre" },
-	{ id = "orrin", outfit = "scholar", faction = "astorre" },
-	{ id = "haggler", outfit = "hired_blade", barks = "astorre" },
+	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre", look = { beard = "Full" } },
+	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre", look = { wears = { "ForgeGoggles" } } },
+	{ id = "orrin", outfit = "scholar", faction = "astorre", look = { beard = "OnePlait", beardDye = 11, hairDye = 11, wears = { "Loupe" } } },
+	{ id = "haggler", outfit = "hired_blade", barks = "astorre", look = { wears = { "TrophyTooth" } } },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
 	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
-	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
+	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6, beard = "Pencil" } },
 	{ id = "ysolde", outfit = "houndmaster", barks = "kairos", faction = "spire" },
 	{ id = "nim", outfit = "labourer", faction = "rebellion", onlyWhen = { stageAtLeast = { quest = "fog_parts", stage = "courier" } } },
 	{ id = "soulful", outfit = "kairos_notary", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
@@ -5381,19 +5396,19 @@ export type Extra = { id: string, name: string, role: string, place: string, off
 local extras: { Extra } = {
 	{ id = "hh_villager_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm" },
 	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm", look = { skin = 4 } },
-	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm" },
+	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm", look = { beard = "Wild" } },
 	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.hearthholm_edge", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
-	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path" },
+	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path", look = { beard = "Circle" } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
-	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham" },
-	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale" },
-	{ id = "au_clerk", name = "Guild clerk", role = "Auramvale", place = "auramvale.guildhall", offset = { 6, 0, 2 }, outfit = "guild", race = "Tiefling", barks = "auramvale" },
+	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
+	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
+	{ id = "au_clerk", name = "Guild clerk", role = "Auramvale", place = "auramvale.guildhall", offset = { 6, 0, 2 }, outfit = "guild", race = "Tiefling", barks = "auramvale", look = { wears = { "RoseGlasses" } } },
 	{ id = "au_watch", name = "Guild watch", role = "Auramvale", place = "auramvale.guildhall", offset = { -6, 0, 5 }, outfit = "hired_blade", barks = "auramvale" },
 	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, outfit = "villager", barks = "sedgecombe" },
 	{ id = "ve_guard", name = "House guard", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { 6, 0, 0 }, outfit = "vessina_guard", race = "Vampire", barks = "vessina" },
-	{ id = "ve_servant", name = "Servant", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { -6, 0, 2 }, outfit = "vessina_servant", barks = "vessina" },
-	{ id = "lu_guard", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { 6, 0, 0 }, outfit = "wall_guard", barks = "lumengard" },
-	{ id = "lu_guard_2", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { -6, 0, 0 }, outfit = "wall_guard", race = "Aesir", barks = "lumengard" },
+	{ id = "ve_servant", name = "Servant", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { -6, 0, 2 }, outfit = "vessina_servant", barks = "vessina", look = { wears = { "DuskVeil" } } },
+	{ id = "lu_guard", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { 6, 0, 0 }, outfit = "wall_guard", barks = "lumengard", look = { wears = { "WallGuard" } } },
+	{ id = "lu_guard_2", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { -6, 0, 0 }, outfit = "wall_guard", race = "Aesir", barks = "lumengard", look = { beard = "Forked" } },
 	{ id = "lu_cleric", name = "Cleric", role = "Lumengard", place = "lumengard.first_flame", offset = { 6, 0, 3 }, outfit = "asthopholean", barks = "lumengard" },
 }
 
@@ -6139,6 +6154,13 @@ local function hairStyleFor(id: string, race: string, look: any): string
 	return pool[hashOf(id .. ":hair") % #pool + 1]
 end
 
+-- An NPC owns every face item its data names (players earn theirs).
+local function npcLook(race: string, look: any): any
+	local raw = table.clone(look or {})
+	raw.earned = raw.wears
+	return RaceBodies.cleanLook(race, raw, true)
+end
+
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
@@ -6153,7 +6175,7 @@ end
 
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
+	local clean = npcLook(race, look)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
@@ -6421,7 +6443,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		end)
 		if ok and model then
 			local m = model :: Model
-			local look = RaceBodies.cleanLook(def.race or "Human", def.look or {}, true)
+			local look = npcLook(def.race or "Human", def.look)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
 			m.Name = def.name
@@ -6893,6 +6915,18 @@ local function takeItem(player: Player, id: string, count: number)
 	end
 end
 
+-- A faction that trusts a character enough gives its face item. Asked on every gain, so a character who stood this
+-- high before the items existed gets it too; the hook says no when it is already owned.
+local function giveFaceItem(player: Player, faction: string, tier: number)
+	local reward = Config.FaceRewards[faction]
+	local hook = ServerStorage:FindFirstChild("GrantFaceItem")
+	if not (reward and hook) or tier < reward.tier then return end
+	local ok, err = pcall(function()
+		return (hook :: BindableFunction):Invoke(player, reward.item)
+	end)
+	if not ok then warn("QuestService: face item " .. reward.item .. ": " .. tostring(err)) end
+end
+
 local function carry(player: Player, out: { any })
 	for _, o in ipairs(out) do
 		local k = o.kind
@@ -6932,6 +6966,7 @@ local function carry(player: Player, out: { any })
 			local f = reg.factions[o.faction]
 			local ladder = reg.tiers[f.tiers] or {}
 			remote:FireClient(player, "Notice", { kind = "rep", name = f.name, delta = o.delta, tierName = ladder[o.tier], tierChanged = o.tierChanged, hidden = f.hidden })
+			giveFaceItem(player, o.faction, o.tier)
 		elseif k == "sworn" then
 			remote:FireClient(player, "Notice", { kind = "sworn", name = reg.factions[o.faction].name })
 		elseif k == "toast" then

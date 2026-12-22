@@ -28,6 +28,8 @@ local EQ = require(ReplicatedStorage:WaitForChild("EquipmentData"))
 local BODY = require(ReplicatedStorage:WaitForChild("BodyData"))
 local RACEBODY = require(ReplicatedStorage:WaitForChild("RaceBodies"))
 local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) -- [ElysiumHair]
+local FACEITEMS = require(ReplicatedStorage:WaitForChild("FaceItems")) -- [ElysiumFace]
+local faceChanged = setmetatable({}, { __mode = "k" }) -- [ElysiumFace] player -> when a face item was last changed
 local FACEROLLS = require(script.Parent:WaitForChild("FaceRolls")) -- [ElysiumRaces] makes FaceRollRemote
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
@@ -273,6 +275,13 @@ remote.OnServerEvent:Connect(function(player, action, a, b, cc)
 		c.look.hideHair = a
 		applyToCharacter(player)
 		S.sync(player)
+	elseif action == "FaceItem" then
+		-- [ElysiumFace] a = an item this character owns: on or off
+		if type(a) ~= "string" or not FACEITEMS.owns(c.look, a) then return end
+		local now = os.clock()
+		if now - (faceChanged[player] or 0) < FACEITEMS.CFG.ChangeCooldown then return end
+		faceChanged[player] = now
+		S.changeFace(player, function(cur) cur.look.wears = FACEITEMS.toggle(cur.look, a) end)
 	elseif action == "Request" then
 		S.sync(player)
 	elseif action == "WardrobeWear" or action == "WardrobeRepair" then
@@ -458,6 +467,40 @@ function S.init(a)
 		end
 		S.sync(player)
 		return true, styleId == "Own" and "Your own hair is back the next time you spawn." or "Hair changed."
+	end)
+	-- [ElysiumFace] change(character) edits c.look; false = nothing to do
+	local function changeFace(player, change)
+		local c = api.current(player)
+		if not c then return false, "Play a character first." end
+		ensure(c)
+		if change(c) == false then return false, "Nothing changed." end
+		c.look = RACEBODY.cleanLook(c.race, c.look, true)
+		if player.Character then RACEBODY.wearFace(player.Character, c.race, c.look) applyToCharacter(player) end
+		S.sync(player)
+		return true, "Done."
+	end
+	S.changeFace = changeFace
+	-- an item earned in the world (quests, standing): true the first time
+	bindable("GrantFaceItem", function(player, id)
+		local wear = FACEITEMS.WearById[id]
+		if not wear then return false, "Unknown face item." end
+		local new = changeFace(player, function(c) return FACEITEMS.earn(c.look, id) end)
+		if new then api.notify(player, wear.name .. " earned. Put it on under Face items in the equipment menu.") end
+		return new, if new then wear.name .. " earned." else "Already owned."
+	end)
+	-- F2 menu (and later a barber): a beard id, "None", or a face item id (earned if need be, then put on or taken off)
+	bindable("SetFace", function(player, id, dye)
+		if id ~= "None" and not FACEITEMS.BeardById[id] and not FACEITEMS.WearById[id] then return false, "Unknown beard or face item." end
+		return changeFace(player, function(c)
+			if FACEITEMS.WearById[id] then
+				FACEITEMS.earn(c.look, id)
+				c.look.wears = FACEITEMS.toggle(c.look, id)
+			else
+				c.look.beard = if id == "None" then nil else id
+				c.look.beardDye = dye
+			end
+			return true
+		end)
 	end)
 	-- install an upgrade in a body slot: returns ok, reason
 	bindable("InstallBodyUpgrade", function(player, regionId, slotId, upgradeId, rank)

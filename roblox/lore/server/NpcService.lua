@@ -190,6 +190,13 @@ local function hairStyleFor(id: string, race: string, look: any): string
 	return pool[hashOf(id .. ":hair") % #pool + 1]
 end
 
+-- An NPC owns every face item its data names (players earn theirs).
+local function npcLook(race: string, look: any): any
+	local raw = table.clone(look or {})
+	raw.earned = raw.wears
+	return RaceBodies.cleanLook(race, raw, true)
+end
+
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
@@ -204,7 +211,7 @@ end
 
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
+	local clean = npcLook(race, look)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
@@ -472,7 +479,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		end)
 		if ok and model then
 			local m = model :: Model
-			local look = RaceBodies.cleanLook(def.race or "Human", def.look or {}, true)
+			local look = npcLook(def.race or "Human", def.look)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
 			m.Name = def.name

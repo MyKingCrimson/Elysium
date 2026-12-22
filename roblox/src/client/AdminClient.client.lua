@@ -617,6 +617,25 @@ local function build()
 			}, 3 + i)
 		end
 	end -- [ElysiumHair] end
+	-- [ElysiumFace] Beards and face items: everything in FaceItems is listed here by itself
+	local okFace, faceData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("FaceItems")) end)
+	if okFace and type(faceData) == "table" then
+		local fl = scroller(addTab("Face", 11), { Size = UDim2.fromScale(1, 1) })
+		local dyeOpts = {}
+		for i, dye in ipairs(okHair and type(hairData) == "table" and hairData.Dyes or {}) do table.insert(dyeOpts, { id = i, name = dye.name }) end
+		local getDye = chipRow(fl, "Beard dye", dyeOpts, faceData.CFG.MatchBrows, 1)
+		row(fl, "No beard", nil, "SHAVED", { { text = "Wear", onClick = function() call("Face", "None") end } }, 2)
+		for i, beard in ipairs(faceData.Beards) do
+			row(fl, beard.name, nil, "BEARD  ·  " .. string.upper(beard.group) .. "  ·  " .. beard.id, {
+				{ text = "Wear", variant = "primary", onClick = function() call("Face", beard.id, getDye()) end },
+			}, 2 + i)
+		end
+		for i, wear in ipairs(faceData.Wears) do
+			row(fl, wear.name, nil, (wear.free and "FACE ITEM  ·  FREE  ·  " or "FACE ITEM  ·  EARNED  ·  ") .. string.upper(wear.place), {
+				{ text = "On / off", variant = "primary", onClick = function() call("Face", wear.id) end },
+			}, 2 + #faceData.Beards + i)
+		end
+	end -- [ElysiumFace] end
 	showTab("Items")
 	built = true
 	return true

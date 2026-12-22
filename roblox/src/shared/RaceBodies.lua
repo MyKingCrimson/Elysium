@@ -22,6 +22,8 @@ local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
 local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) :: any -- [ElysiumHair]
 local HAIRVIS = require(ReplicatedStorage:WaitForChild("HairVisuals")) :: any -- [ElysiumHair]
+local FACEITEMS = require(ReplicatedStorage:WaitForChild("FaceItems")) :: any -- [ElysiumFace]
+local FACEVIS = require(ReplicatedStorage:WaitForChild("FaceItemVisuals")) :: any -- [ElysiumFace]
 
 local RaceBodies = {}
 
@@ -181,6 +183,7 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 	-- [ElysiumHair] hair: a HairData style id, "Bald", or nil for the avatar's own hair; hairDye: HairData.Dyes index
 	if HAIR.isStyle(raw.hair) then out.hair = raw.hair end
 	out.hairDye = index(raw.hairDye, #HAIR.Dyes, HAIR.MATCH_BROWS)
+	FACEITEMS.clean(raw, out, #HAIR.Dyes, trusted) -- [ElysiumFace] beard, beardDye, wears, earned
 	out.extras = {}
 	if type(raw.extras) == "table" then
 		for i = 1, CFG.MaxExtras do
@@ -379,6 +382,7 @@ end
 
 -- the layers a look shows: eye whites of a people without them only come with special eyes
 local function shown(f: any, l: any): boolean
+	if l.beard and f.name == "Race2_Dwarf_Marks" then return false end -- [ElysiumFace] a modelled beard replaces the painted one
 	if f.eyesOnly and not RaceBodies.FaceById[l.face].eyes then return false end
 	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
 	return not (isMark and l.marks == false)
@@ -521,6 +525,12 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	end
 end
 
+-- [ElysiumFace] The beard and face items of a look, on a body that is already decorated.
+function RaceBodies.wearFace(char: Model, raceId: string?, look: any)
+	local r = RaceBodies.get(raceId)
+	FACEVIS.wear(char, look, HAIR.dye(look.beardDye, pick(r.brows, look.brow) :: Color3), RaceBodies.skinColor(raceId, look.skin))
+end
+
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
@@ -546,6 +556,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)
 	end
 	raceParts(char, r, l, skin)
+	RaceBodies.wearFace(char, raceId, l) -- [ElysiumFace]
 end
 
 return RaceBodies

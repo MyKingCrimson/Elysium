@@ -134,13 +134,12 @@ PATCHES = [
      "\tout.hairDye = index(raw.hairDye, #HAIR.Dyes, HAIR.MATCH_BROWS)\n"),
     (RACE, "\tif hair and #hair > 0 then\n", "replace",
      "\tif hair and #hair > 0 and not l.hair then -- [ElysiumHair] a modelled style replaces the avatar's hair\n"),
-    (RACE, "\traceParts(char, r, l, skin)\nend\n", "replace",
+    (RACE, "\traceParts(char, r, l, skin)\nend\n", "before",
      "\tHAIRVIS.clear(char) -- [ElysiumHair]\n"
      "\tif l.hair then\n"
      "\t\tHAIRVIS.dropAvatarHair(char)\n"
      "\t\tHAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)\n"
-     "\tend\n"
-     "\traceParts(char, r, l, skin)\nend\n"),
+     "\tend\n"),
     (ARMOR, "function ArmorVisuals.setHairHidden(char, hidden)\n", "after",
      "\tlocal hairVisuals = game:GetService(\"ReplicatedStorage\"):FindFirstChild(\"HairVisuals\") -- [ElysiumHair]\n"
      "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n"),

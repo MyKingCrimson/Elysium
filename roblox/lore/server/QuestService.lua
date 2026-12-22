@@ -148,6 +148,18 @@ local function takeItem(player: Player, id: string, count: number)
 	end
 end
 
+-- A faction that trusts a character enough gives its face item. Asked on every gain, so a character who stood this
+-- high before the items existed gets it too; the hook says no when it is already owned.
+local function giveFaceItem(player: Player, faction: string, tier: number)
+	local reward = Config.FaceRewards[faction]
+	local hook = ServerStorage:FindFirstChild("GrantFaceItem")
+	if not (reward and hook) or tier < reward.tier then return end
+	local ok, err = pcall(function()
+		return (hook :: BindableFunction):Invoke(player, reward.item)
+	end)
+	if not ok then warn("QuestService: face item " .. reward.item .. ": " .. tostring(err)) end
+end
+
 local function carry(player: Player, out: { any })
 	for _, o in ipairs(out) do
 		local k = o.kind
@@ -187,6 +199,7 @@ local function carry(player: Player, out: { any })
 			local f = reg.factions[o.faction]
 			local ladder = reg.tiers[f.tiers] or {}
 			remote:FireClient(player, "Notice", { kind = "rep", name = f.name, delta = o.delta, tierName = ladder[o.tier], tierChanged = o.tierChanged, hidden = f.hidden })
+			giveFaceItem(player, o.faction, o.tier)
 		elseif k == "sworn" then
 			remote:FireClient(player, "Notice", { kind = "sworn", name = reg.factions[o.faction].name })
 		elseif k == "toast" then

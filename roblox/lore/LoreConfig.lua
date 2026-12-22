@@ -82,6 +82,21 @@ C.Rep = {
 	ShowHiddenAt = 1, -- a hidden faction is listed once its points differ from the start by at least this
 }
 
+-- Face items (FaceItems ids) a faction gives once a character stands this high with it: tier = index in the faction's ladder.
+C.FaceRewards = {
+	brewham = { tier = 4, item = "HopSprig" },
+	beleth_tribes = { tier = 4, item = "TrophyTooth" },
+	babili = { tier = 4, item = "TabletBand" },
+	astorre = { tier = 4, item = "ForgeGoggles" },
+	ashenfell = { tier = 4, item = "BreathCloth" },
+	university = { tier = 4, item = "Loupe" },
+	h_levithar = { tier = 4, item = "TideChain" }, -- the house whose long routes pass Thalassys
+	guild = { tier = 5, item = "MendedMask" },
+	third_ring = { tier = 5, item = "PhysicianMask" },
+	paladins = { tier = 5, item = "WallGuard" },
+	h_sangiovessa = { tier = 5, item = "DuskVeil" },
+} :: { [string]: { tier: number, item: string } }
+
 -- Feuds: faction PvP missions between sworn rivals (Data/factions/Feuds.lua; rules LoreFeuds, credit FeudService).
 -- A mark is a player sworn to an `against` faction, downed by the feud's holder off the Gilded Path.
 C.Feud = {

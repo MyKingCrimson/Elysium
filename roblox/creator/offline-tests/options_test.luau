@@ -17,7 +17,7 @@ for id in pairs(RB.Races) do
 	local base = RB.cleanLook(id, O.PeopleLooks[id])
 	for _, tab in ipairs(O.TABS) do
 		local groups = tab == "Hair" and table.clone(HAIR.Groups) or { false }
-		if tab == "Hair" then table.insert(groups, O.OWN) table.insert(groups, HAIR.BALD) end
+		if tab == "Hair" then table.insert(groups, O.OWN) table.insert(groups, HAIR.BALD) table.insert(groups, O.BEARDS) end
 		for _, group in ipairs(groups) do
 			for si, section in ipairs(O.tab(tab, id, base, group or nil)) do
 				local on = 0
@@ -25,10 +25,10 @@ for id in pairs(RB.Races) do
 					if item.on then on += 1 end
 					if item.look then
 						same(item.look, RB.cleanLook(id, item.look, true), id .. " " .. section.id .. " " .. item.name)
-						if section.kind ~= "groups" and section.id ~= "extras" then
+						if section.kind ~= "groups" and section.id ~= "extras" and not (section.id == "wears" and item.on) then
 							local again = O.tab(tab, id, item.look, group or nil)[si]
 							assert(again.items[ii].on, ("%s %s: %s does not show as chosen"):format(id, section.id, item.name))
-							assert(again.value == item.name or section.kind == "chips" or section.id == "style", section.id .. " value " .. again.value .. " for " .. item.name)
+							assert(again.value == item.name or section.kind == "chips" or section.id == "style" or section.id == "beard" or section.id == "wears", section.id .. " value " .. again.value .. " for " .. item.name)
 						end
 						if item.view then assert(O.key(id, item.look, item.view) ~= "") end
 						picked += 1

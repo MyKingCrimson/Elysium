@@ -47,6 +47,8 @@ Creator.CFG = {
 	Tiles = {
 		hair = { yaw = 24, span = 2.5, up = -0.12 },
 		part = { yaw = 24, span = 2.7, up = 0.25 },
+		beard = { yaw = 24, span = 2.7, up = -0.3 },
+		wear = { yaw = 34, span = 1.8, up = 0 },
 		extra = { yaw = 6, span = 1.35, up = 0 },
 		people = { yaw = 14, span = 2.4, up = 0.1 },
 		figure = { yaw = 24, whole = true },
@@ -651,7 +653,9 @@ function Creator._choosePeople(self: any, id: string)
 	if id == self.race then return end
 	self:_remember()
 	self.race = id
-	self.look = self:_clean({ hair = self.look.hair, hairDye = self.look.hairDye }) -- another people keeps the hair
+	self.look = self:_clean({ -- another people keeps the hair, the beard and the face items
+		hair = self.look.hair, hairDye = self.look.hairDye, beard = self.look.beard, beardDye = self.look.beardDye, wears = self.look.wears,
+	})
 	self:_refresh()
 end
 
@@ -773,7 +777,7 @@ end
 function Creator._tileGrid(self: any, box: Instance, section: any)
 	local s = self.size
 	local columns = if self.compact then 3 else section.columns or 3
-	local height = if section.id == "style" then s.hairTile else s.tile
+	local height = if section.id == "style" or section.id == "beard" then s.hairTile else s.tile
 	local grid = UI.new("Frame", { LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = box })
 	UI.new("UIGridLayout", { CellSize = UDim2.new(1 / columns, -s.gap, 0, height), CellPadding = UDim2.fromOffset(s.gap, s.gap), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 	for i, item in ipairs(section.items) do

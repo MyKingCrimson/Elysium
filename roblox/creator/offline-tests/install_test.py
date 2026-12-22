@@ -18,7 +18,7 @@ def old(path: str) -> str:
     return subprocess.run(["git", "show", f"{REV}:roblox/{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
-names = ["RaceBodies", "HairData", "HairVisuals", "ArmorVisuals", "EquipmentData", "ElysiumUI", "QualityService"]
+names = ["RaceBodies", "HairData", "HairVisuals", "FaceItems", "FaceItemVisuals", "ArmorVisuals", "EquipmentData", "ElysiumUI", "QualityService"]
 stub = "MODS = {}\n" + (ROOT / "creator/offline-tests/roblox_stub.luau").read_text()
 run = f"local INSTALL = loadstring and nil\nlocal function install()\n{(ROOT / 'install/install_creator.lua').read_text()}\nend\n"
 code = stub + "\nlocal RS = game:GetService('ReplicatedStorage')\n" + "".join(f"Instance.new('ModuleScript', RS).Name = '{n}'\n" for n in names) + f"""

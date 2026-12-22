@@ -326,6 +326,12 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 	end
 	model.Parent = char
 	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	-- [ElysiumFace] a hanging beard lies over a chestpiece; a closed helm (not a hood) hides beard and face items
+	local faceVisuals, helm = game:GetService("ReplicatedStorage"):FindFirstChild("FaceItemVisuals"), EQ.itemAt(equipment, "Helmet")
+	if faceVisuals then
+		local closed = helm and helm.hidesHair == true and not (helm.look and helm.look.hood)
+		require(faceVisuals).fit(char, EQ.itemAt(equipment, "Chest") ~= nil, closed == true)
+	end
 	return model
 end
 
