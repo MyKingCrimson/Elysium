@@ -13,6 +13,8 @@
 --             s.castK[key] = share of that weight for one joint (default 1)
 --   moves     whole-body movements other effects add, each under its own owner: L.move(char, owner, add, drop); nil add ends it.
 --             Kept apart from add and drop, which ConditionClient rebuilds every frame
+--   puppet    [ElysiumKeeper] the whole body held by something else (KeeperClient): s.puppet = { angles = {[key] = {x, y, z}},
+--             drop, legs = 0..1 (how much of the legs it holds; the rest walks) }. Wins over every other layer
 -- Angles use the WeaponAnims convention (degrees, parent space).
 -- Modules are shared by every LocalScript on a client, so writers and
 -- CombatClient see the same table.
@@ -71,11 +73,25 @@ local function clampA(v)
 	return { math.clamp(v[1], -m, m), math.clamp(v[2], -m, m), math.clamp(v[3], -m, m) }
 end
 
+-- [ElysiumKeeper] A joint of a body that is held (see puppet above).
+local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
+function L.hold(puppet, key, joint, cf)
+	local held = ANIM.toJoint(joint, puppet.angles[key] or { 0, 0, 0 })
+	if LEGS[key] then return cf:Lerp(held, puppet.legs) end
+	if key == "R" then return ANIM.offset(joint, Vector3.new(0, -puppet.drop, 0)) * held end
+	return held
+end
+
 -- Called by CombatClient for each joint after it has built  movement * combat.
 -- key: WeaponAnims joint key (RS, W, N ...); joint: the Motor6D; cf: its Transform.
 function L.apply(char, key, joint, cf)
 	local s = states[char]
 	if not s then return cf end
+	local puppet = s.puppet
+	if puppet then -- [ElysiumKeeper]
+		puppet.seen = os.clock()
+		return L.hold(puppet, key, joint, cf)
+	end
 	local w = s.overW[key]
 	local o = s.over[key]
 	if o and w and w > 0.001 then

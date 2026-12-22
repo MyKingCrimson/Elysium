@@ -1,9 +1,10 @@
 # keeper: the FieldKeeper's movements, offline
 
-- `run.py LUAU RIG.json SCENE [feeding seconds] > scene.json` plays `src/shared/KeeperMotion.lua` on a stock sleeper. RIG.json = FieldKeeper.json. Scenes: feed, hark, speak, fight, letgo, all, cost. `worst` in the output is the largest turn of a piece in one frame.
+- `run.py LUAU RIG.json SCENE [feeding seconds] > scene.json` plays `src/shared/KeeperMotion.lua` on a stock sleeper. RIG.json = FieldKeeper.json. Scenes: feed, hark, speak, fight, letgo, all, cost. `reach` prints the arms as the server counts them, `hits` whom each attack strikes and how far drawn and counted arms differ, `client` runs `KeeperClient` itself on stand-in bodies (`client_test.luau`). `worst` in the output is the largest turn of a piece in one frame.
+- `rig.py RIG.json "source" > src/shared/KeeperRig.lua` makes the piece table for the game. Rerun it, then `hits` and `client`, whenever the model changes, and rebuild the installers (`loot/build_install.py --set keeper`, `combat/build.js`).
 - `clip.py scene.json GEO.json` lists what goes into the sleeper, worst first.
 - `node film.cjs OUT.mp4|OUT.jpg scene.json GEO.json '{...}'` films it (needs THREE_DIR). GEO.json: name -> { v: corners from the pivot, c: colours, i: triangles }.
 
 Until the final model exists the preview uses a stand-in made from the model builder's surfaces.
 
-Pieces that only this motion needs (each may be missing): `SwallowRight` / `SwallowLeft` (parent Trunk, two soft lumps in flesh colour, hidden inside the head at rest) and `LidUpper` / `LidLower` (parent Head, pivot at the middle of the eye, half open at rest; +X turn opens the upper one).
+Pieces that only this motion needs (each may be missing): the skin bones `Swell7`..`Swell2` + `Right` / `Left` / `Under` in Crown, Neck and Trunk (the swallow; the same bones on both sides of a seam), and `LidUpper` / `LidLower` (parent Head, pivot at the middle of the eye, half open at rest; +X turn opens the upper one).

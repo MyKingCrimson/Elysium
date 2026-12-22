@@ -38,6 +38,7 @@ local function record(sleeper)
 		world[name] = base * state.pose[name]
 		put(world[name])
 	end
+	state.world = world
 	for _, n in ipairs({ sleeper.dark, sleeper.eyeFade, sleeper.fade }) do table.insert(out, string.format("%.3f", n)) end
 	return "[" .. table.concat(out, ",") .. "]"
 end
@@ -55,7 +56,7 @@ local function run(seconds, input)
 		b:solve()
 		-- the largest turn of any piece in one frame: a jump shows here
 		for name, cf in pairs(pose) do
-			if last[name] and name ~= "Eye" and not name:find("Swallow") then
+			if last[name] and name ~= "Eye" then
 				local _, a = (last[name]:Inverse() * cf):ToAxisAngle()
 				if a > worst then worst = a state.worstName = name .. " at " .. at end
 			end
@@ -84,6 +85,65 @@ if ARGS[1] == "cost" then
 	local c = os.clock()
 	for i = 1, n do KM.update(state, 1 / 60, { mode = "speaking", look = look }) end
 	print(string.format("%.1f us a frame", (os.clock() - c) / n * 1e6))
+	return
+end
+if ARGS[1] == "reach" then -- how the server sees an attack: where its arms are at each frame of the hit
+	for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do
+		local m = KM.Moves[n]
+		for f = m.hit[1], m.hit[2], 2 do
+			for _, line in ipairs(KM.reach(state, n, f)) do
+				local s = {}
+				for _, v in ipairs(line) do table.insert(s, string.format("(%.1f %.1f %.1f)", v.X, v.Y, v.Z)) end
+				print(n, f, table.concat(s, " "))
+			end
+		end
+	end
+	return
+end
+if ARGS[1] == "hits" then -- whom each attack strikes, and whether the server's arms are where the players see them
+	local KA = require({ __mod = "KeeperAttacks" })
+	for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do
+		local m = KM.Moves[n]
+		print(string.format("%s: first frame that strikes a standing player (rows: studs away, columns: degrees to its left - / right +)", n))
+		print("      " .. table.concat({ " -90", " -60", " -40", " -20", "   0", "  20", "  40", "  60", "  90" }, " "))
+		for dist = 2, 13 do
+			local row = {}
+			for _, deg in ipairs({ -90, -60, -40, -20, 0, 20, 40, 60, 90 }) do
+				local at = b.root.CFrame.Position + Vector3.new(math.sin(math.rad(deg)) * dist, 0, -math.cos(math.rad(deg)) * dist)
+				local fr
+				for f = m.hit[1], m.hit[2] - 1 do -- frame by frame, as the server steps
+					fr = fr or KA.touch(n, f, f + 1, b.root.CFrame, at - Vector3.new(0, 2.7, 0), at + Vector3.new(0, 2.2, 0), 1.35)
+				end
+				table.insert(row, fr and string.format("%4d", math.floor(fr)) or "   .")
+			end
+			print(string.format("%4d  %s", dist, table.concat(row, " ")))
+		end
+		local off, where = 0, ""
+		run(1, { mode = "fighting" })
+		run(m.hit[2] / 60, function(i)
+			if i > m.hit[1] then -- the pose now on screen is frame i - 1
+				record({ dark = 0, eyeFade = 0, fade = 0 })
+				local limbs = {}
+				for _, limb in ipairs(state.limbs) do
+					if m.arms == "both" or (m.arms == "right") == limb.right then table.insert(limbs, limb) end
+				end
+				for a, line in ipairs(KM.reach(state, n, i - 1)) do
+					for k, name in ipairs(limbs[a].names) do
+						local d = (state.world[name].Position - b.root.CFrame * line[k]).Magnitude
+						if d > off then off, where = d, name .. " at frame " .. (i - 1) end
+					end
+				end
+			end
+			return { mode = "fighting", move = n, frame = i }
+		end)
+		print(string.format("  drawn and counted arms differ by at most %.2f studs (%s)", off, where))
+		run(2, { mode = "fighting" })
+	end
+	local c, count = os.clock(), 0
+	for _ = 1, 200 do
+		for f = 46, 55 do KA.touch("Lash", f, f + 1, b.root.CFrame, Vector3.new(30, 0, 0), Vector3.new(30, 5, 0), 1.35) count += 1 end
+	end
+	print(string.format("server: %.1f us for one target in one frame", (os.clock() - c) / count * 1e6))
 	return
 end
 S[ARGS[1]]()

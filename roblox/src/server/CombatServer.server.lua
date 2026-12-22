@@ -28,6 +28,7 @@ local MOVESETS = require(ReplicatedStorage:WaitForChild("Movesets"))
 local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
 -- [ElysiumFight] limb damage and fist styles
 local LIMBS = require(ServerScriptService:WaitForChild("LimbService"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -696,7 +697,7 @@ local function resolveHit(attacker, target, a, th)
 	if target.blocking and th >= target.blockFrom and facing(target, attacker, B.Arc) then
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
-		LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) -- [ElysiumFight]
+		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
@@ -720,7 +721,7 @@ local function resolveHit(attacker, target, a, th)
 	if t < target.guardBrokenUntil then dmg *= B.GuardBreakBonus end
 	if grounded then dmg *= ACFG.React.GroundedDamage end
 	applyDamage(target, dmg, attacker, atk)
-	local region = LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
+	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
 	local reaction = "flinch"
 	if target.state ~= "downed" and target.state ~= "dead" then
 		-- super armour: an armoured wind-up, a shoulder charge, or stagger immunity
@@ -817,6 +818,15 @@ local function sweep(f, a, f0, f1, t)
 	end
 	if not cands then return end
 	local rewind = math.min(pingOf(f) + (f.player and ACFG.Net.InterpDelay or 0), ACFG.Net.MaxRewind)
+	if a.creature then -- [ElysiumKeeper] its arms, not a blade
+		for _, target in ipairs(cands) do
+			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
+			local fr = TENDRILS.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+			if fr then queueHit(f, target, a, fr) end
+			if f.atk ~= a then return end -- parried
+		end
+		return
+	end
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
@@ -892,6 +902,20 @@ local function simpleAttack(f, kind)
 	return true
 end
 
+-- [ElysiumKeeper] the FieldKeeper: its own three attacks (KeeperAttacks), then the same steps as every other
+local function creatureAttack(f, kind)
+	local c = TENDRILS.start(kind, f.lastCreatureMove)
+	f.lastCreatureMove = c.id
+	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
+		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
+	f.lastAttackAt = f.atk.t0
+	setState(f, "windup")
+	setTell(f, legacyKind(c.kind), c.atk.Windup)
+	updateSpeed(f)
+	send("Swing", f.char, f.weapon, legacyKind(c.kind), 1, c.atk.Windup, c.atk.Recovery, { creature = c.id, rate = 1 })
+	return true
+end
+
 function attack(f, kind)
 	local t = now()
 	if f.state ~= "idle" or f.blocking then
@@ -903,6 +927,7 @@ function attack(f, kind)
 	end
 	if f.customWeapon then return simpleAttack(f, kind) end
 	local wdef = styledWeapon(f)
+	if wdef and wdef.Creature then return creatureAttack(f, kind) end -- [ElysiumKeeper]
 	local set = movesetOf(f)
 	if not (wdef and set) then return false end
 	local slot, index = kind, 1
@@ -1125,7 +1150,7 @@ function blockEnd(f)
 end
 
 local function equip(f, name)
-	if not WEAPONS[name] or f.state ~= "idle" or f.blocking or name == f.weapon then return end
+	if not WEAPONS[name] or WEAPONS[name].Creature or f.state ~= "idle" or f.blocking or name == f.weapon then return end
 	f.weapon = name
 	f.chain = 0
 	giveWeapon(f.char, name)
@@ -1285,7 +1310,7 @@ equipHook.Name = "CombatEquip"
 local EQUIP_BUFFER = 1.5
 equipHook.OnInvoke = function(char, name)
 	local f = fighters[char]
-	if not f or not WEAPONS[name] then return false end
+	if not f or not WEAPONS[name] or WEAPONS[name].Creature then return false end
 	if f.weapon == name then return true end
 	f.equipToken = (f.equipToken or 0) + 1
 	local token = f.equipToken
@@ -1410,6 +1435,7 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 	f.noKnockdown = opts.knockdown == false
 	f.yields = opts.yields == true
 	if opts.hit then
+		f.unhurt = true -- blows land on the creature: the body it sits on takes no wounds
 		f.hitBody = { radius = opts.hit.radius or 1.35, below = opts.hit.below or 2.7, above = opts.hit.above or 2.2, back = opts.hit.back or 0 }
 	end
 	pcall(function() f.root:SetNetworkOwner(nil) end)
@@ -1493,11 +1519,13 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 					f.hum:MoveTo(f.root.Position)
 					if not f.blocking then
 						local roll = math.random()
+						local beast = WEAPONS[f.weapon].Creature -- [ElysiumKeeper] no guard, one attack at a time
+						if beast then roll *= 0.7 end
 						if roll < 0.2 then
 							attack(f, "Heavy")
 						elseif roll < 0.7 then
 							-- a light combo: sometimes one hit, sometimes the full chain
-							local hits = math.random() < 0.5 and styledWeapon(f).Chain or math.random(1, 3)
+							local hits = beast and 1 or math.random() < 0.5 and styledWeapon(f).Chain or math.random(1, 3)
 							for _ = 1, hits do
 								if not attack(f, "Light") then break end
 								repeat task.wait(0.05) until not attacking(f)

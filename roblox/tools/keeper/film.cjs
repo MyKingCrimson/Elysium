@@ -3,7 +3,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=
 const [,,out,sf,gf,js]=process.argv,o={w:720,h:720,...JSON.parse(js||'{}')};
 (async()=>{const srv=http.createServer((q,r)=>{const u=q.url.startsWith('/three/')?path.join(process.env.THREE_DIR,q.url.slice(7)):path.join(__dirname,'keeper.html');r.setHeader('content-type',u.endsWith('.js')?'text/javascript':'text/html');fs.createReadStream(u).on('error',()=>r.end()).pipe(r)}).listen(0);
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage();pg.on('pageerror',e=>console.error(e));await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForFunction('window.ready');
-const d=JSON.parse(fs.readFileSync(sf));await pg.evaluate(([d,g,o])=>setup(d,g,o),[d,JSON.parse(fs.readFileSync(gf)),o]);
+const d=JSON.parse(fs.readFileSync(sf));d.rig=JSON.parse(fs.readFileSync(o.rig||path.join(path.dirname(gf),'rig.json')));d.rig=d.rig.parts||d.rig;await pg.evaluate(([d,g,o])=>setup(d,g,o),[d,JSON.parse(fs.readFileSync(gf)),o]);
 let fr=o.stills;if(!fr){fr=[];const[a,z]=o.range||[0,d.frames.length];for(let f=a;f<z;f+=o.step||1)fr.push(f)}
 const dir=fs.mkdtempSync('/tmp/keep-');let i=0;for(const f of fr){const c=(o.cuts||[]).filter(c=>f>=c.from).pop()||{};const u=await pg.evaluate(([f,o])=>draw(f,o),[f,{...o,...c}]);fs.writeFileSync(`${dir}/${String(i++).padStart(5,'0')}.jpg`,Buffer.from(u.split(',')[1],'base64'))}
 await b.close();srv.close();
