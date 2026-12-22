@@ -153,6 +153,34 @@ def pick(weights, roll):
     return "Meadow"
 
 
+PATCHES = False  # flowers in loose patches (GrassSystem CFG.FlowerPatch) instead of spread evenly
+
+
+def perlin(x, z, seed):
+    """Gradient noise with the spread of Roblox's math.noise."""
+    def g(i, j, dx, dz):
+        n = math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453
+        a = (n - math.floor(n)) * math.tau
+        return math.cos(a) * dx + math.sin(a) * dz
+    i, j = math.floor(x), math.floor(z)
+    fx, fz = x - i, z - j
+    ux, uz = (t * t * t * (t * (t * 6 - 15) + 10) for t in (fx, fz))
+    return lerp(lerp(g(i, j, fx, fz), g(i + 1, j, fx - 1, fz), ux), lerp(g(i, j + 1, fx, fz - 1), g(i + 1, j + 1, fx - 1, fz - 1), ux), uz)
+
+
+def patch(x, z):  # mirror of Cover.patch
+    return 5 * ssf(0.13, 0.26, perlin(x / 13, z / 13, 31.7))
+
+
+def flower_kind(x, z, n, roll):  # mirror of Cover.flowerKind, counted from 0
+    i = math.floor(x / 28 + perlin(x / 19, z / 19, 12.3))
+    j = math.floor(z / 28 + perlin(x / 19, z / 19, 45.6))
+    h = math.sin(i * 127.1 + j * 311.7) * 43758.5453 % 1
+    if roll < 0.28:
+        h = h * 97 % 1
+    return math.floor(h * n) % n
+
+
 def blade(rng, x, z, weights, ground, gkind):
     """One attempt, following GrassSystem.growMore; returns (kind, h, w, yaw, colour, flower) or None."""
     hs, ws = SIZES["Grass"]
@@ -211,11 +239,13 @@ def blade(rng, x, z, weights, ground, gkind):
         c = lerp(c, c * np.array([0.8, 0.95, 0.75]), 0.4)
     flower = None
     if s["Flowers"]:
-        if flower_roll < s["Flowers"][0] * drift:
-            lst = s["Flowers"][1]
-            flower = lst[int(warm * 997) % len(lst)]
-    elif set_name == "Meadow" and flower_roll < 0.045:
-        flower = MEADOW_FLOWERS[int(warm * 997) % 5]
+        lst, chance = s["Flowers"][1], s["Flowers"][0] * drift
+    else:
+        lst, chance = MEADOW_FLOWERS, 0.045 if set_name == "Meadow" else 0
+    if PATCHES:
+        chance = min(0.5, chance * patch(x, z))
+    if flower_roll < chance:
+        flower = lst[flower_kind(x, z, len(lst), warm) if PATCHES else int(warm * 997) % len(lst)]
     return kind, h, w, yaw, c, flower, int(phase * 997)
 
 

@@ -16,8 +16,8 @@ WHITE, SHADE, DEEP = (1, 1, 1), (0.88, 0.88, 0.9), (0.72, 0.7, 0.76)
 GOLD, LEAF, STALK = (0.96, 0.74, 0.24), (0.5, 0.62, 0.36), (0.5, 0.6, 0.35)
 FIXED = {GOLD, LEAF, STALK, (0.93, 0.72, 0.26), (1, 0.93, 0.8)}  # everything else is petal and takes PETAL
 # a little softer than the Alchemy flowers, so those stay the ones that call you over
-PETAL = {"FlowerDaisy": (0.95, 0.94, 0.89), "FlowerCup": (0.91, 0.79, 0.42), "FlowerPink": (0.88, 0.58, 0.66),
-         "FlowerCorn": (0.53, 0.64, 0.87), "FlowerSpike": (0.72, 0.56, 0.8)}
+PETAL = {"FlowerDaisy": (0.95, 0.94, 0.89), "FlowerCup": (0.91, 0.79, 0.42), "FlowerPink": (0.87, 0.65, 0.7),
+         "FlowerCorn": (0.6, 0.68, 0.85), "FlowerSpike": (0.79, 0.66, 0.86)}
 SCALE = 1.4  # drawn sizes below are for a 0.6 stud head
 STEM = 0.7  # studs of stalk under a head
 

@@ -281,6 +281,10 @@ local CFG = {
 	FlowerSize = 0.3, -- of the plain cubes, used only without the flower meshes
 	FlowerTilt = 24, -- degrees a drawn head nods off the vertical, so it shows its face
 	FlowerRise = 0.1, -- studs a drawn head stands above its blade's tip
+	FlowerScales = { 0.68, 0.78, 0.87, 0.95 }, -- sizes the drawn heads come in, as shares of the mesh
+	-- wild flowers stand in loose patches of one or two kinds, with plain grass between
+	FlowerPatch = { Size = 13, From = 0.13, To = 0.26, Gain = 5, Most = 0.5, KindSize = 28, Second = 0.28 },
+	FlowerQuiet = 4, -- studs beyond a clearing (an Alchemy flower) that stay free of them
 	FlowerColors = {
 		Color3.fromRGB(246, 232, 120), -- buttercup
 		Color3.fromRGB(250, 250, 244), -- daisy
@@ -513,11 +517,11 @@ local FLOWER_TIP = CFrame.Angles(math.rad(45), 0, math.rad(45))
 Cover.HEADS = {
 	Daisy = { Size = Vector3.new(0.842, 1.071, 0.855), Head = 0.444, Petal = Color3.new(0.95, 0.94, 0.89) },
 	Cup = { Size = Vector3.new(0.710, 1.235, 0.746), Head = 0.433, Petal = Color3.new(0.91, 0.79, 0.42) },
-	Pink = { Size = Vector3.new(0.791, 1.232, 0.831), Head = 0.476, Petal = Color3.new(0.88, 0.58, 0.66) },
-	Corn = { Size = Vector3.new(0.747, 1.330, 0.766), Head = 0.455, Petal = Color3.new(0.53, 0.64, 0.87) },
-	Spike = { Size = Vector3.new(0.433, 1.148, 0.427), Head = 0.434, Petal = Color3.new(0.72, 0.56, 0.8) },
+	Pink = { Size = Vector3.new(0.791, 1.232, 0.831), Head = 0.476, Petal = Color3.new(0.87, 0.65, 0.7) },
+	Corn = { Size = Vector3.new(0.747, 1.330, 0.766), Head = 0.455, Petal = Color3.new(0.6, 0.68, 0.85) },
+	Spike = { Size = Vector3.new(0.433, 1.148, 0.427), Head = 0.434, Petal = Color3.new(0.79, 0.66, 0.86) },
 }
-Cover.heads = {} -- [kind] = { template, pool, size, petal, seat }
+Cover.heads = {} -- [kind] = { template, pool, petal, sizes, seats }
 Cover.headOf = setmetatable({}, { __mode = "k" }) -- [part] = its entry in Cover.heads
 function Cover.loadHeads(source)
 	for _, head in Cover.heads do
@@ -536,9 +540,13 @@ function Cover.loadHeads(source)
 		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
 		t.Material = Enum.Material.SmoothPlastic
 		Cover.heads[kind] = {
-			template = t, pool = {}, size = look.Size, petal = look.Petal,
-			seat = CFrame.new(0, CFG.FlowerRise, 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head, 0),
+			template = t, pool = {}, petal = look.Petal,
+			seats = {}, sizes = {},
 		}
+		for i, k in CFG.FlowerScales do
+			Cover.heads[kind].sizes[i] = look.Size * k
+			Cover.heads[kind].seats[i] = CFrame.new(0, CFG.FlowerRise, 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head * k, 0)
+		end
 	end
 end
 -- One colour is always the same flower.
@@ -548,8 +556,25 @@ function Cover.headFor(c)
 	return s < 0.07 and "Daisy" or h < 75 and "Cup" or h < 250 and "Corn" or h < 320 and "Spike" or "Pink"
 end
 
--- A flower head in colour c. Returns the part, its size and how it sits on the blade's tip.
-local function takeFlower(c)
+-- How many wild flowers a spot carries (a factor on its biome's share): many inside a patch, none between.
+function Cover.patch(x, z)
+	local P = CFG.FlowerPatch
+	local t = math.clamp((math.noise(x / P.Size, z / P.Size, 31.7) - P.From) / (P.To - P.From), 0, 1)
+	return P.Gain * t * t * (3 - 2 * t)
+end
+-- Which of n flowers grows at a spot: every field of KindSize studs has a main kind and a second one, and
+-- roll (0 to 1) picks between them. The fields' edges wander, so no straight line shows.
+function Cover.flowerKind(x, z, n, roll)
+	local P = CFG.FlowerPatch
+	local i = math.floor(x / P.KindSize + math.noise(x / 19, z / 19, 12.3))
+	local j = math.floor(z / P.KindSize + math.noise(x / 19, z / 19, 45.6))
+	local h = math.sin(i * 127.1 + j * 311.7) * 43758.5453 % 1
+	if roll < P.Second then h = h * 97 % 1 end
+	return 1 + math.floor(h * n) % n
+end
+
+-- A flower head in colour c; phase picks its size. Returns the part, its size and how it sits on the blade's tip.
+local function takeFlower(c, phase)
 	if #parkParts > 0 then flushPark() end
 	local head = Cover.heads[Cover.headFor(c)]
 	if not head then
@@ -562,7 +587,8 @@ local function takeFlower(c)
 		Cover.headOf[p] = head
 	end
 	local function shift(a, b) return 1 + (math.clamp(a / b, 0.7, 1) - 1) * 0.6 end
-	return p, head.size, head.seat, Color3.new(shift(c.R, head.petal.R), shift(c.G, head.petal.G), shift(c.B, head.petal.B))
+	local step = 1 + math.floor(phase * 613) % #head.sizes
+	return p, head.sizes[step], head.seats[step], Color3.new(shift(c.R, head.petal.R), shift(c.G, head.petal.G), shift(c.B, head.petal.B))
 end
 
 local function giveFlower(p)
@@ -835,7 +861,6 @@ local function growMore(data, upTo, topY)
 		w *= 1 + CFG.LushWidth * lush
 		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local dry, fresh, cool = toneAt(x, z)
-		local flowerColor = TONED_FLOWERS[rng:NextInteger(1, #CFG.FlowerColors)]
 		local pos, solid, ground, gkind = groundAt(x, z, topY)
 		data.anyGround = data.anyGround or solid
 		-- the biome mix here (nil = original meadow everywhere). Extra rolls are taken from the blade's own
@@ -913,12 +938,14 @@ local function growMore(data, upTo, topY)
 			local flower = nil
 			if set and set.Flowers ~= nil then
 				local f = set.Flowers
-				if flowerRoll < f[1] * mixed.drift then
+				if flowerRoll < math.min(CFG.FlowerPatch.Most, f[1] * mixed.drift * Cover.patch(pos.X, pos.Z)) then
 					local list = f[2]
-					flower = tonedTint(list[1 + math.floor(warm * 997) % #list])
+					flower = tonedTint(list[Cover.flowerKind(pos.X, pos.Z, #list, warm)])
 				end
 			elseif set == nil or set.Name == "Meadow" then
-				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil
+				if flowerRoll < CFG.FlowerChance * Cover.patch(pos.X, pos.Z) then
+					flower = TONED_FLOWERS[Cover.flowerKind(pos.X, pos.Z, #TONED_FLOWERS, warm)]
+				end
 			end
 			local list = sprigs and sprigKinds[kind]
 			data[n] = {
@@ -1186,6 +1213,15 @@ local function clearFactor(b)
 	return f
 end
 
+-- Beside a clearing no wild flower stands, so the flower you can pick is the only one there.
+function Cover.quiet(b)
+	for _, c in clearById do
+		local dx, dz, r = b.pos.X - c.x, b.pos.Z - c.z, c.r + CFG.FlowerQuiet
+		if dx * dx + dz * dz < r * r then return true end
+	end
+	return false
+end
+
 -- Size and Color are only written when they change: resizing a MeshPart is
 -- far dearer than moving it, and pooled parts often come back already right.
 local sizedAs = setmetatable({}, { __mode = "k" })
@@ -1251,7 +1287,8 @@ local function dressBlade(b, color, curved)
 end
 
 local function dressFlower(b)
-	local f, size, seat, color = takeFlower(b.flower)
+	if Cover.quiet(b) then return end
+	local f, size, seat, color = takeFlower(b.flower, b.phase)
 	setSize(f, size)
 	setColor(f, color)
 	b.fpart, b.seat, b.fsize = f, seat, size
@@ -2320,7 +2357,7 @@ function Grass.bloom(position, radius, seconds)
 		-- every third blade, so the flowers spread over the ring instead of filling one side
 		if left <= 0 or b.fpart or not b.part or (b.phase * 977) % 3 > 1 then return end
 		left -= 1
-		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]))
+		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]), b.phase)
 		setSize(f, size * 0.05)
 		setColor(f, color)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
@@ -2356,7 +2393,12 @@ function Grass.clear(position, radius)
 	if Carpet then Carpet.clear(c.id, c.x, c.z, radius) end
 	if started then
 		local now = os.clock()
-		eachBladeNear(position, radius + 0.5, function(b, ch)
+		-- wild flowers taken away here come back when their chunk is next dressed
+		eachBladeNear(position, radius + CFG.FlowerQuiet, function(b, ch)
+			if b.fpart and not b.bloom then
+				giveFlower(b.fpart)
+				b.fpart = nil
+			end
 			applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
 			ch.settled = false
 		end)

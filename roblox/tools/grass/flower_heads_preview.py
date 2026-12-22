@@ -63,6 +63,7 @@ def main():
     look = eye + np.array([0.3, -down, 1.0]) * 50
     F = C.Field()
     count = [0, 0]
+    C.P.PATCHES = tag == "after"
     if tag == "after":
         cube = F.box
 
@@ -70,7 +71,7 @@ def main():
             if kw.get("count") or count_:
                 yaw = (c[0] * 12.9898 + c[2] * 78.233) % math.tau
                 before = F.tris
-                head(F, np.array(c) + (0, 0.1, 0), np.array(col), yaw, eye)
+                head(F, np.array(c) + (0, 0.1, 0), np.array(col), yaw, eye, (0.68, 0.78, 0.87, 0.95)[int(yaw * 613) % 4])
                 count[0] += 1
                 count[1] += F.tris - before
             else:
