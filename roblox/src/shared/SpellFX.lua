@@ -1407,7 +1407,8 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
 		elseif def.tint == "worn" and piece then
-			tint = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten)
+			local own, cool = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten), MEND.Armour.WornCool
+			tint = Color3.new(own.R * cool.R, own.G * cool.G, own.B * cool.B)
 		elseif def.tint == "worn" and garment then
 			-- a tear in cloth shows the dark layer under it: the garment's own colour darkened, never lightened
 			tint = garment:Lerp(MEND.Clothing.Shadow, MEND.Clothing.Darken)

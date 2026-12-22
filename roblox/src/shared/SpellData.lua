@@ -671,7 +671,8 @@ local MEND = {
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
 		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
-		WornLighten = 0.2, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
+		WornLighten = 0.1, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
+		WornCool = Color3.new(0.9, 0.99, 1), -- those drawings are a little warm (measured on steel); this takes them back to grey
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
