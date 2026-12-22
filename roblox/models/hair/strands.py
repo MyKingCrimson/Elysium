@@ -62,14 +62,14 @@ def _paint(s: float, groove: float, sheen: float, root: float) -> float:
 
 def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.0, .45, 1.15, .7), lengths=None, curl=.3, lift=0.0,
          sheen=.3, root=.56, root_width=1.0, tip=0.0, channel="Hair", wave=(0.0, 1.0, 0.0), axis=None, over=None, gather=0.0, groups=3,
-         fade=.18, tuck=(0.0, 0.0), drift=0.0, close=0.0):
+         fade=.18, tuck=(0.0, 0.0), drift=0.0, close=0.0, tuck_root=1.0):
     """Lay `clumps` ribbons over the surface through the guides (each a list of points, root first).
     widths repeat over the ribbons; narrow ribbons end a little earlier and lie a little lower unless lengths is given.
     taper = share of the length where a ribbon starts to narrow, curl = sideways bend of its point (in half widths),
     wave = (studs, turns, phase) of a sway shared by the whole panel, axis = curve the hair wraps round (a tail),
     over = where the topmost ribbon lies (0..1 across): the others are tiled away from it; None tiles all one way,
     gather = how far the ends draw together into `groups` points, fade = depth of the grooves at the root,
-    tuck = studs the first and the last edge of the panel sink in, to close it onto the hair beside it,
+    tuck = studs the first and the last edge of the panel sink in, to close it onto the hair beside it (tuck_root = share of that at the parting),
     drift = how far (in turns) the sway of one group runs behind the next, close = how flat the ribbons lie down at their ends (0..1)."""
     N = 72
     P = np.array([kit.spline(g, N) for g in guides])
@@ -102,7 +102,7 @@ def flow(h, guides, clumps, depth=.075, rings=10, taper=.6, widths=(1.25, .6, 1.
                 if core is None:  # never under the scalp where guides part around a curve; roots and tips may close on it
                     p = kit.clear(p, .038 * float(kit.smooth(.06, .2, si) * (1 - kit.smooth(.7, .9, si))))
                 pts.append(p)
-                sunk.append(tuck[0] * float(1 - kit.smooth(0, .3, u)) + tuck[1] * float(kit.smooth(.7, 1, u)))
+                sunk.append((tuck[0] * float(1 - kit.smooth(0, .3, u)) + tuck[1] * float(kit.smooth(.7, 1, u))) * (tuck_root + (1 - tuck_root) * float(kit.smooth(.05, .3, si))))
             curves[t], sink[t] = np.array(pts), sunk
         crest = curves[ACROSS[2]]
         for i in range(n):

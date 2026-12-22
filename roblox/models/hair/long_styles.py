@@ -54,7 +54,7 @@ def _(h):
 
 @look("LongWaves")
 def _(h):
-    drape(h, -1.52, -1.85, full=.125, wave=(.075, 2.4, .05), rings=19, taper=.68, gather=.4, groups=3, curl=.2, depth=.07, sheen=.24)
+    drape(h, -1.52, -1.85, full=.125, wave=(.06, 2.4, .05), rings=19, taper=.68, gather=.4, groups=3, curl=.2, depth=.07, sheen=.24)
 
 
 @look("Layered")
@@ -182,7 +182,7 @@ def _(h):
     fringe(h, .20, 52, 4, sides=.1, high=.07, taper=.45, tip=0, curl=.45, lengths=(1, .8, .92))
     for s in (1, -1):  # twigs of bronze wire wound round one lock on each side
         for z in (-.95, -1.03):
-            h.ring(v(s * .47, -.66, z), v(0, 0, 1), .085, .035, sides=8)
+            h.ring(v(s * .515, -.69, z), v(0, 0, 1), .095, .035, sides=8)
 
 
 @look("SlickLong")

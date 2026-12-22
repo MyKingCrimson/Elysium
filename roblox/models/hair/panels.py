@@ -73,8 +73,8 @@ def ends(az, z, full, back, tuck=.015, lean=0.0):
     if back:
         x, y = s * float(np.interp(a, [90, 132, 180], [.90, .52, 0])), float(np.interp(a, [90, 132, 180], [.66, .73, .75]))
         return [at(az, -.20, full * 1.35), v(x * .97, y - .02, -.56), v(x, y + .02, -.84), v(x, y + .03, (z - .84) / 2), v(x * (1 - .26 * min(1, max(0, -z - .9))), y, z)]
-    x = s * float(np.interp(a, [56, 78, 96], [.45, .70, .92]))  # far enough out to lie on a breastplate and its straps
-    return [at(az, -.20, f if near else full * 1.35), v(x, -.77 if a < 90 else -.72, -.70), v(x * .93, -.78, (z - .7) / 2), v(x * .86, -.76, z)]
+    x = s * float(np.interp(a, [56, 78, 96], [.45, .70, .92]))  # down close to the neck, then a finger clear of a breastplate (.60)
+    return [at(az, -.20, f if near else full * 1.1), v(x, -.58, -.62), v(x * .97, -.66, -.84), v(x * .93, -.66, (z - .84) / 2), v(x * .86, -.655, z)]
 
 
 def crown(x, y, z):
@@ -101,7 +101,7 @@ def drape(h, front, back=None, full=.12, part=0.0, clumps=(3, 7), open_front=Tru
     lens = k.pop("back", {})
     side = lambda s: [upper(s * a, full, part) + ends(s * a, back + (.22 if a < 100 else .06), full, True) for a in (93, 132)]
     flow(h, side(1) + [upper(180, full, part) + ends(180, back, full, True)] + side(-1)[::-1], clumps[1], over=.5,
-         widths=_mix(clumps[1]), **{**k, **lens})
+         widths=_mix(clumps[1]), **{**({"tuck": (.075, .075), "tuck_root": 0.0} if front < -.62 else {}), **k, **lens})  # its edges slip under the chest panels
     for s in (1, -1):
         g = [upper(s * a, full, part, open_front) + ends(s * a, front, full, False) for a in (first, 78, 100)]
         flow(h, g, clumps[0], over=.0, widths=(1.4, .8, 1.25, .7), **{**k, "groups": 1, "gather": k.get("gather", 0) * .8})
