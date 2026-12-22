@@ -427,9 +427,9 @@ def dusk_comb():
     """A tall gilt comb behind the crown of hair, a black veil falling from it."""
     def fall(u, v):
         x = (v - 0.5) * 2
-        return x * np.interp(u, (0, 0.3, 1), (0.4, 0.78, 0.96)), 0.5 + 0.42 * np.minimum(u * 2.2, 1) - 0.12 * np.abs(x) ** 2 + 0.03 * np.cos(v * 6 * np.pi) * u, 1.12 - 0.1 * np.abs(x) ** 2 - 1.9 * np.maximum(u - 0.06, 0)
+        return x * np.interp(u, (0, 0.3, 1), (0.4, 0.78, 0.96)), 0.5 + 0.42 * np.minimum(u * 2.2, 1) - 0.12 * np.abs(x) ** 2 + 0.02 * np.cos(v * 4 * np.pi) * u, 1.12 - 0.1 * np.abs(x) ** 2 - 1.9 * np.maximum(u - 0.06, 0)
     eye = lambda u, v: np.hypot((v * 12 + 0.5 * (np.floor(u * 16) % 2)) % 1 - 0.5, (u * 16) % 1 - 0.5) < 0.17
-    veil = S.skin("Veil", "Cloth", fall, (0, 0.12, 0.3, 0.6, 1), np.linspace(0, 1, 13), 0.025, None, [NIGHT, "Cloth#5E4A58~s1.5"], lambda u, v: ((np.minimum((1 - u) * 1.6, 0.5 - np.abs(v - 0.5)) < 0.03) | eye(u, v)).astype(int), fine=(240, 240))
+    veil = S.skin("Veil", "Cloth", fall, (0, 0.06, 0.18, 0.3, 0.4545, 0.7, 1), np.linspace(0, 1, 13), 0.025, None, [NIGHT, "Cloth#5E4A58~s1.5"], lambda u, v: ((np.minimum((1 - u) * 1.6, 0.5 - np.abs(v - 0.5)) < 0.03) | eye(u, v)).astype(int), fine=(240, 240))
     teeth = [S.bar(f"Tine{k}", "Brass", [(0.13 * k, 0.4, 0.62), (0.16 * k, 0.42, 1.18 - 0.02 * k * k)], [(0.03, 0.02), (0.045, 0.02)], segs=4, square=4, fine_family=K.BRASS) for k in range(-3, 4)]
     top = S.bar("Arch", "Brass", [(0.5 * np.sin(t), 0.42, 0.78 + 0.46 * np.cos(t)) for t in np.linspace(-1.3, 1.3, 7)], [(0.05, 0.03)] * 7, segs=4, square=3, fine_family=K.BRASS)
     stones = [S.stud((0.5 * np.sin(t), 0.38, 0.78 + 0.46 * np.cos(t)), 0.05, "Gem#8E2440~s0.15~h0", 0) for t in (-0.8, 0, 0.8)]

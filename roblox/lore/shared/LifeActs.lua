@@ -67,7 +67,7 @@ local acts: { [string]: Act } = {
 	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
 		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "hammer" },
 	-- both hands round the mouth, out over the water
-	shout = { pose = { RS = { 64, 26, 0 }, RE = { 98, 0, 0 }, LS = { 64, -26, 0 }, LE = { 98, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
+	shout = { pose = { RS = { 46, 24, 0 }, RE = { 104, 0, 0 }, LS = { 46, -24, 0 }, LE = { 104, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
 		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },
 	-- on one knee, a coin pushed into the road with the thumb, and a moment more
 	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
