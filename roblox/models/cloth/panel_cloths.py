@@ -186,10 +186,15 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             ink = np.maximum(ink, 0.9 * np.clip(-drop(cx, long - 0.24, 0.16) / 0.008, 0, 1) * (np.abs(cx) < wide / 2 - 0.16))
     elif p.look == "stars":
         ink = np.maximum(band(edge, 0.035, 0.014), 0.7 * band(edge, 0.080, 0.006))
-        for _ in range(int(46 * wide * long / 3)):
-            cx, cy = rng.uniform(-wide / 2 + 0.14, wide / 2 - 0.14), long * rng.uniform(0.25, 0.95) ** 0.6 - 0.13
-            r = np.abs(x - cx) ** 0.55 + np.abs(y - cy) ** 0.55
-            ink = np.maximum(ink, np.clip(1.6 - r / (0.16 + 0.12 * rng.random()), 0, 1))
+        set_ = []  # stars that keep their distance: many small ones, a few large, thicker toward the hem
+        for _ in range(900):
+            cx, cy = rng.uniform(-wide / 2 + 0.15, wide / 2 - 0.15), long * rng.uniform(0.10, 0.95) ** 0.6 - 0.10
+            size = rng.choice((0.030, 0.048, 0.085), p=(0.55, 0.30, 0.15))
+            if np.hypot(cx, long - cy - 0.34) > 0.20 + size and all(np.hypot(cx - a, cy - b) > 0.09 + size + s for a, b, s in set_):
+                set_.append((cx, cy, size))
+        for cx, cy, size in set_:
+            px, py = np.abs(x - cx) / size, np.abs(y - cy) / size
+            ink = np.maximum(ink, np.clip((1.0 - px ** 0.5 - py ** 0.5) / 0.12, 0, 1) if size > 0.04 else np.clip((0.45 - np.hypot(px, py)) / 0.25, 0, 1))
         r = np.hypot(x, foot - 0.34)
         ink = np.maximum(ink, np.clip((0.125 - r) / 0.008, 0, 1) * np.clip((np.hypot(x - 0.055, foot - 0.37) - 0.10) / 0.008, 0, 1))
     elif p.look == "pleats":
