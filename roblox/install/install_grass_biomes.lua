@@ -607,6 +607,9 @@ put("GrassSystem", [=====[
 --   * Variety: sprig meshes come in kinds, told apart by the mesh's name.
 --     Grass* is the common clump, Tall* is seed stalks that stand in the lush
 --     patches, Clover* is low leaf that fills the thin patches.
+--   * Carpet (GrassCarpet, once its meshes are in GrassSprigs): patches of thick low grass that never
+--     move cover the ground under the sprigs and carry the field on far past them, so the moving sprigs
+--     only reach QUALITY's Carpet.Near and the grass still looks fuller and goes further.
 --   * Trample: heavy or fast movers leave the grass lying for a while
 --     (CFG.Trample), so a horse or a sprint leaves a trail that slowly stands up.
 --   * Landings: anything that bends grass and lands hard sends out a ring.
@@ -616,6 +619,8 @@ put("GrassSystem", [=====[
 --     stubble, throws a few clippings and lets them grow back (CFG.Cut).
 --   * Bloom: GrassSystem.bloom(position, radius, seconds) opens extra flowers
 --     for a while (healing magic).
+--   * Clearings: GrassSystem.clear(position, radius) -> id keeps the grass short and sparse
+--     around a spot until GrassSystem.unclear(id) (Alchemy flowers stay findable).
 --   * Impulses: GrassSystem.impulse(position, radius, strength, seconds) sends
 --     one ring of bent grass outward (spell bursts, landings, heavy hits).
 --   * Motes: a single capped emitter of drifting glow motes follows the player
@@ -639,12 +644,27 @@ do
 	end
 end
 
+-- the carpet of low, thick grass (optional: without it, or without its meshes, the sprigs do everything)
+local Carpet = nil
+do
+	local m = script.Parent:FindFirstChild("GrassCarpet") or ReplicatedStorage:FindFirstChild("GrassCarpet")
+	if m then
+		local ok, mod = pcall(require, m)
+		if ok then Carpet = mod else warn("[GrassSystem] GrassCarpet failed to load:", mod) end
+	end
+end
+-- one table, because this file is close to Luau's limit of 200 local variables:
+--   on = its meshes are installed; ms = time spent since the last stats; look, LOD, radius(), refresh() below
+local Cover = { on = false, ms = 0 }
+
 local Grass = {}
 
 local CFG = {
 	ChunkSize = 16, -- studs per chunk side
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
 	PlanBudgetMs = 0.6, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
+	CarpetBudgetMs = 0.3, -- most milliseconds a frame spends placing the carpet (times Fast.CarpetMul at a gallop)
+	LateReach = 400, -- studs around you in which a map part that streams in late re-places the grass under it
 	CacheChunks = 900, -- most chunks whose placed blades are remembered; past this the furthest are forgotten (regrown if you come back)
 	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
 	Width = { 0.24, 0.45 }, -- blade width range (wedge fallback)
@@ -676,7 +696,7 @@ local CFG = {
 	-- Fast travel (a galloping horse): grass ahead must be grown sooner than at a walk. From From studs/s to
 	-- Full studs/s the lead grows to LeadMul x PlanLead and the growing budget to BudgetMs; the wind sway of
 	-- the mid and far bands slows by AnimSlow there to pay for it (a blur at that speed anyway).
-	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2 },
+	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2, CarpetMul = 1.5 },
 	-- Where grass grows on parts. Hue in degrees (0 red, 60 yellow, 120 green): olive and dry meadow
 	-- (~55-65) grow grass, dirt and sand (~20-45) do not. Folders: ground folders under workspace.ElysiumMap;
 	-- when any exists, only parts inside them (or tagged / attributed GrassGround) grow grass.
@@ -765,7 +785,13 @@ local CFG = {
 	WindMin = 0.06, -- weakest (a lull: the grass stands almost still)
 	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
-	FlowerSize = 0.3,
+	FlowerSize = 0.3, -- of the plain cubes, used only without the flower meshes
+	FlowerTilt = 24, -- degrees a drawn head nods off the vertical, so it shows its face
+	FlowerRise = 0.1, -- studs a drawn head stands above its blade's tip
+	FlowerScales = { 0.68, 0.78, 0.87, 0.95 }, -- sizes the drawn heads come in, as shares of the mesh
+	-- wild flowers stand in loose patches of one or two kinds, with plain grass between
+	FlowerPatch = { Size = 13, From = 0.13, To = 0.26, Gain = 5, Most = 0.5, KindSize = 28, Second = 0.28 },
+	FlowerQuiet = 4, -- studs beyond a clearing (an Alchemy flower) that stay free of them
 	FlowerColors = {
 		Color3.fromRGB(246, 232, 120), -- buttercup
 		Color3.fromRGB(250, 250, 244), -- daisy
@@ -781,11 +807,14 @@ local CFG = {
 -- Measured in Studio Dec 15 (town, desktop, warm session, Studio in focus, 60 fps cap): these counts hold
 -- 60 fps at every level with a 0.2 / 0.4 / 0.9 / 1.3 ms step (High: about 11,000 sprigs). Before the step was
 -- made cheaper the same counts ran at 59 / 48 / 34 fps at Low / Medium / High. Measure again after any change here.
+-- Carpet = with the carpet meshes installed: sprigs reach Near instead of Radius, the carpet reaches Far
+-- (High, open meadow, Studio Dec 22: 6,068 sprigs + 2,585 patches instead of 14,369 sprigs; 60 fps standing, 59 to 60 at 70 studs/s
+-- in the runs where the PC was quiet; Lowest dipped in the same runs High did).
 local QUALITY = {
-	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false },
-	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false },
-	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true },
-	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true },
+	Lowest = { Radius = 56, Blades = 45, Sprigs = 45, Anim = 14, Anim2 = 22, Curve = false, Carpet = { Near = 40, Far = 88 } },
+	Low = { Radius = 80, Blades = 75, Sprigs = 80, Anim = 18, Anim2 = 30, Curve = false, Carpet = { Near = 54, Far = 120 } },
+	Medium = { Radius = 112, Blades = 115, Sprigs = 120, Anim = 24, Anim2 = 42, Curve = true, Carpet = { Near = 70, Far = 160 } },
+	High = { Radius = 144, Blades = 160, Sprigs = 160, Anim = 30, Anim2 = 54, Curve = true, Carpet = { Near = 88, Far = 200 } },
 }
 
 local GREEN_MATERIALS = {
@@ -901,10 +930,11 @@ local function loadSprigs()
 	table.clear(sprigPools)
 	table.clear(sprigTemplates)
 	for _, list in pairs(sprigKinds) do table.clear(list) end
+	Cover.on = false
 	local source = ReplicatedStorage:FindFirstChild(CFG.Sprigs.Folder)
 	if not source then return end
 	for _, child in ipairs(source:GetChildren()) do
-		if child:IsA("MeshPart") then
+		if child:IsA("MeshPart") and string.sub(child.Name, 1, 6) ~= "Carpet" and string.sub(child.Name, 1, 6) ~= "Flower" then
 			local t = child:Clone()
 			t.Name = "Sprig"
 			t.Anchored = true
@@ -932,6 +962,8 @@ local function loadSprigs()
 		-- without a common clump there is nothing to cover the ground with
 		table.clear(sprigTemplates)
 	end
+	Cover.loadHeads(source)
+	Cover.on = Carpet ~= nil and #sprigTemplates > 0 and Carpet.load(source)
 end
 
 local function usingSprigs()
@@ -983,17 +1015,93 @@ flowerTemplate.CastShadow = false
 flowerTemplate.Massless = true
 flowerTemplate.Material = Enum.Material.SmoothPlastic
 flowerTemplate.Locked = true
--- a flower head sits on the blade tip, turned onto a corner like the map's flowers
+-- without the flower meshes a head is a cube on the blade tip, turned onto a corner
 local FLOWER_TIP = CFrame.Angles(math.rad(45), 0, math.rad(45))
 
-local function takeFlower()
+-- Drawn heads (meshes Flower<Kind> in GrassSprigs, made by roblox/tools/grass/make_flower_heads.py): their colours
+-- are in the mesh, so Part.Color only shifts the shade towards the biome's flower colour. Size, Head (the head's
+-- centre above the middle of the part) and Petal come from that tool.
+Cover.HEADS = {
+	Daisy = { Size = Vector3.new(0.842, 1.071, 0.855), Head = 0.444, Petal = Color3.new(0.95, 0.94, 0.89) },
+	Cup = { Size = Vector3.new(0.710, 1.235, 0.746), Head = 0.433, Petal = Color3.new(0.91, 0.79, 0.42) },
+	Pink = { Size = Vector3.new(0.791, 1.232, 0.831), Head = 0.476, Petal = Color3.new(0.87, 0.65, 0.7) },
+	Corn = { Size = Vector3.new(0.747, 1.330, 0.766), Head = 0.455, Petal = Color3.new(0.6, 0.68, 0.85) },
+	Spike = { Size = Vector3.new(0.433, 1.148, 0.427), Head = 0.434, Petal = Color3.new(0.79, 0.66, 0.86) },
+}
+Cover.heads = {} -- [kind] = { template, pool, petal, sizes, seats }
+Cover.headOf = setmetatable({}, { __mode = "k" }) -- [part] = its entry in Cover.heads
+function Cover.loadHeads(source)
+	for _, head in Cover.heads do
+		for _, p in head.pool do p:Destroy() end
+	end
+	table.clear(Cover.heads)
+	for kind, look in Cover.HEADS do
+		local mesh = source:FindFirstChild("Flower" .. kind)
+		if not (mesh and mesh:IsA("MeshPart")) then
+			table.clear(Cover.heads) -- all of them or none
+			return
+		end
+		local t = mesh:Clone()
+		t.Name = "Flower"
+		t.Anchored, t.Massless, t.Locked = true, true, true
+		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
+		t.Material = Enum.Material.SmoothPlastic
+		Cover.heads[kind] = {
+			template = t, pool = {}, petal = look.Petal,
+			seats = {}, sizes = {},
+		}
+		for i, k in CFG.FlowerScales do
+			Cover.heads[kind].sizes[i] = look.Size * k
+			Cover.heads[kind].seats[i] = CFrame.new(0, CFG.FlowerRise, 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head * k, 0)
+		end
+	end
+end
+-- One colour is always the same flower.
+function Cover.headFor(c)
+	local h, s = c:ToHSV()
+	h *= 360
+	return s < 0.07 and "Daisy" or h < 75 and "Cup" or h < 250 and "Corn" or h < 320 and "Spike" or "Pink"
+end
+
+-- How many wild flowers a spot carries (a factor on its biome's share): many inside a patch, none between.
+function Cover.patch(x, z)
+	local P = CFG.FlowerPatch
+	local t = math.clamp((math.noise(x / P.Size, z / P.Size, 31.7) - P.From) / (P.To - P.From), 0, 1)
+	return P.Gain * t * t * (3 - 2 * t)
+end
+-- Which of n flowers grows at a spot: every field of KindSize studs has a main kind and a second one, and
+-- roll (0 to 1) picks between them. The fields' edges wander, so no straight line shows.
+function Cover.flowerKind(x, z, n, roll)
+	local P = CFG.FlowerPatch
+	local i = math.floor(x / P.KindSize + math.noise(x / 19, z / 19, 12.3))
+	local j = math.floor(z / P.KindSize + math.noise(x / 19, z / 19, 45.6))
+	local h = math.sin(i * 127.1 + j * 311.7) * 43758.5453 % 1
+	if roll < P.Second then h = h * 97 % 1 end
+	return 1 + math.floor(h * n) % n
+end
+
+-- A flower head in colour c; phase picks its size. Returns the part, its size and how it sits on the blade's tip.
+local function takeFlower(c, phase)
 	if #parkParts > 0 then flushPark() end
-	return table.remove(flowerPool) or flowerTemplate:Clone()
+	local head = Cover.heads[Cover.headFor(c)]
+	if not head then
+		local p = table.remove(flowerPool) or flowerTemplate:Clone()
+		return p, Vector3.one * CFG.FlowerSize, FLOWER_TIP, c
+	end
+	local p = table.remove(head.pool)
+	if not p then
+		p = head.template:Clone()
+		Cover.headOf[p] = head
+	end
+	local function shift(a, b) return 1 + (math.clamp(a / b, 0.7, 1) - 1) * 0.6 end
+	local step = 1 + math.floor(phase * 613) % #head.sizes
+	return p, head.sizes[step], head.seats[step], Color3.new(shift(c.R, head.petal.R), shift(c.G, head.petal.G), shift(c.B, head.petal.B))
 end
 
 local function giveFlower(p)
 	park(p)
-	table.insert(flowerPool, p)
+	local head = Cover.headOf[p]
+	table.insert(head and head.pool or flowerPool, p)
 end
 
 ---------------------------------------------------------------------------
@@ -1139,15 +1247,16 @@ local function covered(pos)
 	return v
 end
 
--- Returns position, solid, colour, and the facet's Ground kind (nil when it has none).
+-- Returns position, solid, colour, and the facet's Ground kind (nil when it has none). A bare spot
+-- also returns, fifth, why it is bare and the part hit (read by Grass.probe; growing ignores them).
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
-	if not hit then return nil, false end
-	if hit.Normal.Y < CFG.MaxSlope then return nil, true end
+	if not hit then return nil, false, nil, nil, "nohit" end
 	local inst = hit.Instance
+	if hit.Normal.Y < CFG.MaxSlope then return nil, true, nil, nil, "steep", inst end
 	local color
 	if inst:IsA("Terrain") then
-		if not GREEN_MATERIALS[hit.Material] then return nil, true end
+		if not GREEN_MATERIALS[hit.Material] then return nil, true, nil, nil, "terrainmat", inst end
 		-- each green terrain material has its own colour (meadow Grass, dry upland LeafyGrass)
 		color = terrainGrass[hit.Material]
 		if not color then
@@ -1155,19 +1264,20 @@ local function groundAt(x, z, topY)
 			terrainGrass[hit.Material] = color
 		end
 	elseif inst:IsA("BasePart") then
-		if inst.Transparency > 0.5 then return nil, true end
-		if BARE_MATERIALS[hit.Material] then return nil, true end
+		if inst.Transparency > 0.5 then return nil, true, nil, nil, "clear", inst end
+		if BARE_MATERIALS[hit.Material] then return nil, true, nil, nil, "material", inst end
 		local kind = Biomes and groundKind(inst)
 		if kind then
-			if not CFG.Ground.Kinds[kind] then return nil, true end
+			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
 		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then
-			return nil, true
+			return nil, true, nil, nil, "colour", inst
 		end
-		if noGrass(inst) or not isGround(inst) then return nil, true end
-		if covered(hit.Position) then return nil, true end
+		if noGrass(inst) then return nil, true, nil, nil, "nograss", inst end
+		if not isGround(inst) then return nil, true, nil, nil, "notground", inst end
+		if covered(hit.Position) then return nil, true, nil, nil, "covered", inst end
 		return hit.Position, true, inst.Color, kind
 	else
-		return nil, true
+		return nil, true, nil, nil, "other", inst
 	end
 	return hit.Position, true, color
 end
@@ -1258,7 +1368,6 @@ local function growMore(data, upTo, topY)
 		w *= 1 + CFG.LushWidth * lush
 		local kindRoll, sizeRoll, widthRoll = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local dry, fresh, cool = toneAt(x, z)
-		local flowerColor = TONED_FLOWERS[rng:NextInteger(1, #CFG.FlowerColors)]
 		local pos, solid, ground, gkind = groundAt(x, z, topY)
 		data.anyGround = data.anyGround or solid
 		-- the biome mix here (nil = original meadow everywhere). Extra rolls are taken from the blade's own
@@ -1336,12 +1445,14 @@ local function growMore(data, upTo, topY)
 			local flower = nil
 			if set and set.Flowers ~= nil then
 				local f = set.Flowers
-				if flowerRoll < f[1] * mixed.drift then
+				if flowerRoll < math.min(CFG.FlowerPatch.Most, f[1] * mixed.drift * Cover.patch(pos.X, pos.Z)) then
 					local list = f[2]
-					flower = tonedTint(list[1 + math.floor(warm * 997) % #list])
+					flower = tonedTint(list[Cover.flowerKind(pos.X, pos.Z, #list, warm)])
 				end
 			elseif set == nil or set.Name == "Meadow" then
-				flower = flowerRoll < CFG.FlowerChance and flowerColor or nil
+				if flowerRoll < CFG.FlowerChance * Cover.patch(pos.X, pos.Z) then
+					flower = TONED_FLOWERS[Cover.flowerKind(pos.X, pos.Z, #TONED_FLOWERS, warm)]
+				end
 			end
 			local list = sprigs and sprigKinds[kind]
 			data[n] = {
@@ -1365,6 +1476,33 @@ local function growMore(data, upTo, topY)
 		data.tried = i
 		data.cum[i] = data.n
 	end
+end
+
+-- How a carpet patch looks at a spot: whether one stands there, its height factor and its colour. The same
+-- steps as an average blade in growMore, without the blade-to-blade variation, so sprigs and carpet match.
+function Cover.look(x, y, z, ground, gkind, roll, density)
+	tonedColours()
+	local lush = math.clamp(math.noise(x * CFG.LushScale, z * CFG.LushScale, 9.1) * 1.4 + 0.5, 0, 1)
+	local tall = 1 + CFG.LushHeight * lush
+	local mixed = Biomes and Biomes.sample(x, y, z, gkind)
+	local c = ground
+	if mixed then
+		-- thin biomes: whole drifts are left out, by noise, so the small and the large patches agree
+		if mixed.density * density < 1 and math.clamp(math.noise(x * 0.09, z * 0.09, 57.3) * 1.1 + 0.5, 0, 1) >= mixed.density * density then
+			return false
+		end
+		tall *= mixed.height
+		if gkind or mixed.basePull > 0 then c = c:Lerp(tonedTint(mixed.base), mixed.basePull) end
+	end
+	c = c:Lerp(Color3.fromRGB(190, 200, 110), 0.11)
+	local dry, fresh, cool = toneAt(x, z)
+	local toneK = CFG.Tones.Strength
+	if dry > 0 then c = c:Lerp(TONE_DRY, dry * toneK) end
+	if fresh > 0 then c = c:Lerp(TONE_FRESH, fresh * toneK) end
+	if cool > 0 then c = c:Lerp(TONE_COOL, cool * toneK * 0.8) end
+	if mixed and mixed.tint then c = c:Lerp(tonedTint(mixed.tint), math.min(0.85, mixed.tintK)) end
+	local shade = 0.95 + 0.06 * roll
+	return true, tall, Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade))
 end
 
 ---------------------------------------------------------------------------
@@ -1465,7 +1603,7 @@ local function pose(b, ax, az, whip, parts, cfs, n)
 	if b.fpart then
 		n += 1
 		parts[n] = b.fpart
-		cfs[n] = cf * b.tip
+		cfs[n] = cf * b.tip * b.seat
 	end
 	return n
 end
@@ -1488,6 +1626,24 @@ local LOD = {
 	{ upTo = 0.82, keep = 0.22, height = 0.66, tint = 0.5, noFlowers = true },
 	{ upTo = 9, keep = 0.1, height = 0.52, tint = 0.72, noFlowers = true },
 }
+-- With the carpet the sprigs only have to feather out into it: it hides the ground, so they can thin
+-- sooner, and they keep more of their height and colour because it carries on in both.
+Cover.LOD = {
+	{ upTo = 0.42, keep = 1, height = 1, tint = 0 },
+	{ upTo = 0.62, keep = 0.55, height = 0.94, tint = 0.08 },
+	{ upTo = 0.8, keep = 0.28, height = 0.86, tint = 0.18 },
+	{ upTo = 9, keep = 0.1, height = 0.76, tint = 0.3, noFlowers = true },
+}
+Cover.ALONE = LOD
+-- How far the sprigs reach now.
+function Cover.radius()
+	return Cover.on and Q.Carpet.Near or Q.Radius
+end
+-- After the meshes or the quality changed: the bands and ranges that go with them (call clearAll first).
+function Cover.refresh()
+	LOD = Cover.on and Cover.LOD or Cover.ALONE
+	if Cover.on then Carpet.setRange(Q.Carpet.Near, Q.Carpet.Far) end
+end
 -- The edge is not a perfect circle: each chunk's distance is stretched or
 -- shrunk a little by smooth noise, so the outline wanders like a real meadow.
 local EDGE_WOBBLE = 0.22
@@ -1495,7 +1651,7 @@ local function edgeDistance(d, cx, cz)
 	return d * (1 - EDGE_WOBBLE * math.clamp(math.noise(cx * 0.21, cz * 0.21, 3.7) * 1.6, -1, 1))
 end
 local function lodFor(d)
-	local f = d / Q.Radius
+	local f = d / Cover.radius()
 	for i, l in ipairs(LOD) do
 		if f <= l.upTo then return i end
 	end
@@ -1530,6 +1686,49 @@ local function cutFactor(b, now)
 	return C.To + (1 - C.To) * math.max(0, grown)
 end
 
+-- Clearings (Grass.clear): short, sparse grass around a spot, such as an Alchemy flower, so a
+-- small find is not drowned by tall blades. Kept in a 16-stud grid; each blade caches its factor
+-- until the clearings change (clearVersion).
+local CLEAR_CELL = 16
+local clearGrid = {} -- [cellKey] = { clearing, ... }
+local clearById = {}
+local clearVersion, clearNext = 0, 0
+local function clearCellKey(cx, cz) return cx * 65536 + cz end
+local function clearFactor(b)
+	if b.cv == clearVersion then return b.cf end
+	local f = 1
+	local x, z = b.pos.X, b.pos.Z
+	local list = clearGrid[clearCellKey(math.floor(x / CLEAR_CELL), math.floor(z / CLEAR_CELL))]
+	if list then
+		for _, c in ipairs(list) do
+			local dx, dz = x - c.x, z - c.z
+			local d2 = dx * dx + dz * dz
+			if d2 < c.r * c.r then
+				local t = math.sqrt(d2) / c.r -- 0 at the centre, 1 at the rim
+				local keep = 0.3 + 0.7 * t -- sparser towards the centre
+				local g
+				if (b.phase * 7.919) % 1 > keep then
+					g = 0.04 -- this blade sinks out of sight
+				else
+					g = 0.3 + 0.7 * t ^ 1.3 -- and shorter: a soft falloff, not a mown circle
+				end
+				if g < f then f = g end
+			end
+		end
+	end
+	b.cv, b.cf = clearVersion, f
+	return f
+end
+
+-- Beside a clearing no wild flower stands, so the flower you can pick is the only one there.
+function Cover.quiet(b)
+	for _, c in clearById do
+		local dx, dz, r = b.pos.X - c.x, b.pos.Z - c.z, c.r + CFG.FlowerQuiet
+		if dx * dx + dz * dz < r * r then return true end
+	end
+	return false
+end
+
 -- Size and Color are only written when they change: resizing a MeshPart is
 -- far dearer than moving it, and pooled parts often come back already right.
 local sizedAs = setmetatable({}, { __mode = "k" })
@@ -1546,7 +1745,6 @@ local function setColor(p, c)
 		colouredAs[p] = c
 	end
 end
-local FLOWER_VEC = Vector3.new(CFG.FlowerSize, CFG.FlowerSize, CFG.FlowerSize)
 
 -- Sets a shown blade's height (parts, hinge offsets, flower seat).
 -- A detail band shortens a blade (b.lodH) by sinking it into the ground, not
@@ -1558,7 +1756,7 @@ local function applyHeight(b, h)
 		setSize(b.top, size)
 		b.half = h / 2
 		b.lift = CFrame.new(0, h / 4, 0)
-		b.tip = b.lift * FLOWER_TIP
+		b.tip = b.lift
 	else
 		local full = h / (b.lodH or 1)
 		if b.sprig then
@@ -1568,7 +1766,7 @@ local function applyHeight(b, h)
 		end
 		-- top at h, the rest of the part below the ground
 		b.lift = CFrame.new(0, h - full / 2, 0)
-		b.tip = CFrame.new(0, full / 2, 0) * FLOWER_TIP
+		b.tip = CFrame.new(0, full / 2, 0)
 	end
 	b.ax = nil -- its hinge moved: pose it again even if the lean is the same
 end
@@ -1596,10 +1794,11 @@ local function dressBlade(b, color, curved)
 end
 
 local function dressFlower(b)
-	local f = takeFlower()
-	setSize(f, FLOWER_VEC)
-	setColor(f, b.flower)
-	b.fpart = f
+	if Cover.quiet(b) then return end
+	local f, size, seat, color = takeFlower(b.flower, b.phase)
+	setSize(f, size)
+	setColor(f, color)
+	b.fpart, b.seat, b.fsize = f, seat, size
 end
 
 -- Returns a blade's parts to the pools (parked: call flushPark after).
@@ -1649,7 +1848,7 @@ local function workChunk(k, ch, stopAt)
 		if b.top then setColor(b.top, color) end
 		b.lodH = curved and 1 or l.height
 		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, now))
+		applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
 		if l.noFlowers then
 			if b.fpart then
 				giveFlower(b.fpart)
@@ -1670,7 +1869,7 @@ local function workChunk(k, ch, stopAt)
 		dressBlade(b, bandColor(b, l), curved)
 		b.lodH = curved and 1 or l.height
 		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, now))
+		applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
 		b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
 		if b.flower and not l.noFlowers then dressFlower(b) end
 		nb = pose(b, lx, lz, 0, workParts, workCFrames, nb)
@@ -1787,6 +1986,7 @@ local function clearAll()
 	table.clear(busy)
 	cacheCount = 0
 	growJob = nil
+	if Carpet then Carpet.clearAll() end
 end
 
 ---------------------------------------------------------------------------
@@ -1982,6 +2182,48 @@ local byFar = function(a, b) return a.d > b.d end
 
 -- Forgets the placed blades of the furthest chunks that are not shown, so the
 -- remembered field does not grow without end as you travel.
+-- Map parts stream in after the grass around them now and then (a jump across the map, a slow connection):
+-- a road then lies over grass that already grew, or grass is missing on ground that came late. Every wide
+-- part that arrives marks the grown chunks under it, and the next plan places those again.
+Cover.stale = {}
+function Cover.arrived(p)
+	if not p:IsA("BasePart") then return end
+	local sz = p.Size
+	if sz.X * sz.Z < 12 and sz.X * sz.Y < 12 and sz.Y * sz.Z < 12 then return end
+	if not started or not p.CanQuery or not p.CanCollide or p.Transparency > 0.5 then return end
+	local cf = p.CFrame
+	local r, u, b = cf.RightVector, cf.UpVector, cf.LookVector
+	local hx = (math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(b.X) * sz.Z) / 2
+	local hz = (math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(b.Z) * sz.Z) / 2
+	if hx * hz < 2 then return end
+	local here = Cover.here or cf.Position
+	local reach = CFG.LateReach
+	local x0, x1 = math.max(cf.X - hx, here.X - reach), math.min(cf.X + hx, here.X + reach)
+	local z0, z1 = math.max(cf.Z - hz, here.Z - reach), math.min(cf.Z + hz, here.Z + reach)
+	if x0 > x1 or z0 > z1 then return end
+	local size = CFG.ChunkSize
+	for cx = math.floor(x0 / size), math.floor(x1 / size) do
+		for cz = math.floor(z0 / size), math.floor(z1 / size) do
+			local k = key(cx, cz)
+			local data = cache[k]
+			if data then Cover.stale[k] = true end
+		end
+	end
+	if Cover.on then Carpet.late(x0, z0, x1, z1) end
+end
+function Cover.dropStale()
+	coverCache, coverCount = {}, 0 -- roofs and bridges may have arrived too
+	for k in Cover.stale do
+		if cache[k] then
+			hideChunk(k)
+			cache[k] = nil
+			cacheCount -= 1
+			if growJob and growJob.k == k then growJob = nil end
+		end
+	end
+	table.clear(Cover.stale)
+end
+
 local function trimCache(here)
 	if cacheCount <= CFG.CacheChunks then return end
 	table.clear(forgetList)
@@ -2012,7 +2254,8 @@ end
 local function plan(here, now, ws, wx, wz, full, lead)
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
-	local reach = math.ceil(Q.Radius * (1 + EDGE_WOBBLE) / size)
+	local radius = Cover.radius()
+	local reach = math.ceil(radius * (1 + EDGE_WOBBLE) / size)
 	-- growing, showing and re-detailing chunks stops at the frame's budget;
 	-- what is left waits for the next frame (the plan stays pending)
 	local budget = CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare
@@ -2022,6 +2265,7 @@ local function plan(here, now, ws, wx, wz, full, lead)
 	-- is up; frames in between only carry on down the same list
 	leadX, leadZ = lead.X, lead.Z
 	if full then
+		if next(Cover.stale) then Cover.dropStale() end
 		table.clear(want)
 		table.clear(wantList)
 		for dx = -reach, reach do
@@ -2029,7 +2273,7 @@ local function plan(here, now, ws, wx, wz, full, lead)
 				local cx, cz = ccx + dx, ccz + dz
 				local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
 				local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
-				if d <= Q.Radius then
+				if d <= radius then
 					local k = key(cx, cz)
 					want[k] = true
 					local ch = chunks[k]
@@ -2135,7 +2379,7 @@ local function housekeeping(now, n)
 			table.remove(cutList, cutCursor)
 		else
 			local factor = cutFactor(b, now)
-			applyHeight(b, b.hShown * factor)
+			applyHeight(b, b.hShown * factor * clearFactor(b))
 			ch.settled = false
 			if factor >= 1 then table.remove(cutList, cutCursor) end
 		end
@@ -2153,8 +2397,7 @@ local function housekeeping(now, n)
 		elseif b.fpart then
 			-- opens in the first half second, closes in the last
 			local open = math.min(1, (now - entry.t0) / 0.5, (entry.untilT - now) / 0.5)
-			local size = CFG.FlowerSize * math.max(0.05, open)
-			setSize(b.fpart, Vector3.new(size, size, size))
+			setSize(b.fpart, b.fsize * math.max(0.05, open))
 		end
 	end
 	for i = #clippings, 1, -1 do
@@ -2191,7 +2434,7 @@ local function step(dt)
 			leadVel = Vector3.zero -- a teleport or respawn
 		end
 	end
-	lastCentre = here
+	lastCentre, Cover.here = here, here
 	local F = CFG.Fast
 	fastShare = math.clamp((leadVel.Magnitude - F.From) / (F.Full - F.From), 0, 1)
 	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
@@ -2206,6 +2449,11 @@ local function step(dt)
 		if crossed then planCx, planCz, planAt = ccx, ccz, now + CFG.PlanInterval end
 		planPending = plan(here, now, ws, wx, wz, crossed, lead)
 		planTimes += os.clock() - t0
+	end
+	if Cover.on then
+		local tCarpet = os.clock()
+		Carpet.step(here, lead, now, CFG.CarpetBudgetMs * (1 + (F.CarpetMul - 1) * fastShare))
+		Cover.ms += os.clock() - tCarpet
 	end
 	if rescanAt and now >= rescanAt then
 		rescanAt = now + CFG.RescanInterval
@@ -2458,6 +2706,14 @@ local function step(dt)
 		folder:SetAttribute("HideMs", math.floor(hideTimes / stepCount * 1e5) / 100)
 		folder:SetAttribute("GrowMs", math.floor(growTimes / stepCount * 1e5) / 100)
 		folder:SetAttribute("ShowsPerFrame", math.floor(showCount / stepCount * 100) / 100)
+		if Cover.on then
+			local patches, waiting = Carpet.stats()
+			lastStats.patches = patches
+			folder:SetAttribute("CarpetMs", math.floor(Cover.ms / stepCount * 1e5) / 100)
+			folder:SetAttribute("CarpetPatches", patches)
+			folder:SetAttribute("CarpetWaiting", waiting)
+		end
+		Cover.ms = 0
 		planTimes, moveTimes, movedCount = 0, 0, 0
 		showTimes, showCount, hideTimes, growTimes = 0, 0, 0, 0
 		-- live tuning while measuring: a number attribute TuneX on the folder sets
@@ -2503,6 +2759,7 @@ function Grass.setQuality(name)
 	Q = q
 	level = LEVEL_OF[name] or level
 	if started then clearAll() end
+	Cover.refresh()
 	planAt = 0
 	if folder then folder:SetAttribute("Quality", name) end
 end
@@ -2526,6 +2783,7 @@ end
 function Grass.reloadSprigs()
 	if started then clearAll() end
 	loadSprigs()
+	Cover.refresh()
 	planAt = 0
 end
 
@@ -2569,11 +2827,12 @@ function Grass.cut(position, radius)
 	local now = os.clock()
 	local C = CFG.Cut
 	local bits = C.Clippings[level] or 0
+	if Cover.on then Carpet.dip(position.X, position.Z, radius, C.Delay + C.Regrow * 0.4) end
 	eachBladeNear(position, radius, function(b, ch)
 		if b.cutAt and now - b.cutAt < C.Delay then return end -- already stubble
 		local fresh = b.cutAt == nil
 		b.cutAt = now
-		applyHeight(b, b.hShown * C.To)
+		applyHeight(b, b.hShown * C.To * clearFactor(b))
 		ch.settled = false
 		if fresh then table.insert(cutList, { b = b, ch = ch }) end
 		if bits > 0 and #clippings < C.MaxClippings then
@@ -2605,15 +2864,94 @@ function Grass.bloom(position, radius, seconds)
 		-- every third blade, so the flowers spread over the ring instead of filling one side
 		if left <= 0 or b.fpart or not b.part or (b.phase * 977) % 3 > 1 then return end
 		left -= 1
-		local f = takeFlower()
-		setSize(f, Vector3.new(0.02, 0.02, 0.02))
-		setColor(f, Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]))
+		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]), b.phase)
+		setSize(f, size * 0.05)
+		setColor(f, color)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
 		f.Parent = folder
-		b.fpart, b.bloom = f, true
+		b.fpart, b.bloom, b.seat, b.fsize = f, true, seat, size
 		b.ax = nil -- pose the new flower head on the next step
 		table.insert(bloomList, { b = b, t0 = now, untilT = untilT })
 	end)
+end
+
+-- Keeps the grass short and sparse within `radius` (1..6 studs) of `position` until Grass.unclear(id):
+-- shorter and thinner towards the centre with a soft rim. Returns an id. Used by AlchemyClient so a
+-- flower is not hidden in tall grass. Works before Grass.start too (blades grown later read it).
+function Grass.clear(position, radius)
+	if typeof(position) ~= "Vector3" then return nil end
+	radius = math.clamp(tonumber(radius) or 3, 1, 6)
+	clearNext += 1
+	local c = { id = clearNext, x = position.X, y = position.Y, z = position.Z, r = radius, cells = {} }
+	for cx = math.floor((c.x - radius) / CLEAR_CELL), math.floor((c.x + radius) / CLEAR_CELL) do
+		for cz = math.floor((c.z - radius) / CLEAR_CELL), math.floor((c.z + radius) / CLEAR_CELL) do
+			local k = clearCellKey(cx, cz)
+			local list = clearGrid[k]
+			if not list then
+				list = {}
+				clearGrid[k] = list
+			end
+			table.insert(list, c)
+			table.insert(c.cells, k)
+		end
+	end
+	clearById[c.id] = c
+	clearVersion += 1
+	if Carpet then Carpet.clear(c.id, c.x, c.z, radius) end
+	if started then
+		local now = os.clock()
+		-- wild flowers taken away here come back when their chunk is next dressed
+		eachBladeNear(position, radius + CFG.FlowerQuiet, function(b, ch)
+			if b.fpart and not b.bloom then
+				giveFlower(b.fpart)
+				b.fpart = nil
+			end
+			applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
+			ch.settled = false
+		end)
+	end
+	return c.id
+end
+
+function Grass.unclear(id)
+	local c = id and clearById[id]
+	if not c then return end
+	clearById[id] = nil
+	for _, k in ipairs(c.cells) do
+		local list = clearGrid[k]
+		if list then
+			local i = table.find(list, c)
+			if i then table.remove(list, i) end
+			if #list == 0 then clearGrid[k] = nil end
+		end
+	end
+	clearVersion += 1
+	if Carpet then Carpet.unclear(id) end
+	if started then
+		local now = os.clock()
+		eachBladeNear(Vector3.new(c.x, c.y, c.z), c.r + 0.5, function(b, ch)
+			applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
+			ch.settled = false
+		end)
+	end
+end
+
+-- Debug: would grass grow at (x, z)? topY is where the downward ray starts (in play: the player's
+-- height + 120); by default just above the highest solid surface there, so a roof is judged as a
+-- roof. Returns grows, reason ("grow" or why it is bare), the part hit and the ground position.
+-- Works in Edit mode too (nothing streams out there), for whole-map audits.
+function Grass.probe(x, z, topY)
+	if not topY then
+		local top = workspace:Raycast(Vector3.new(x, 3000, z), Vector3.new(0, -6000, 0), rayParams)
+		if not top then return false, "nohit", nil, nil end
+		topY = top.Position.Y + 5
+	end
+	local pos, _, _, _, why, inst = groundAt(x, z, topY)
+	if pos then
+		local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
+		return true, "grow", hit and hit.Instance, pos
+	end
+	return false, why, inst, nil
 end
 
 function Grass.stats()
@@ -2631,8 +2969,10 @@ function Grass.start()
 	folder.Name = "ClientGrass"
 	folder.Parent = workspace
 	rayParams.FilterDescendantsInstances = { folder }
+	if Carpet then Carpet.setup({ groundAt = groundAt, lookAt = Cover.look, edgeDistance = edgeDistance, folder = folder }) end
 	loadSprigs()
 	Grass.setQuality(autoQuality())
+	Cover.refresh() -- setQuality does nothing when the level is already right
 	folder:SetAttribute("Quality", autoQuality())
 	if Biomes then Biomes.start() end
 
@@ -2667,6 +3007,10 @@ function Grass.start()
 	table.insert(connections, CollectionService:GetInstanceAddedSignal("GrassPusher"):Connect(soon))
 	table.insert(connections, CollectionService:GetInstanceRemovedSignal("GrassPusher"):Connect(soon))
 	rescanAt = os.clock()
+	task.spawn(function()
+		local map = workspace:WaitForChild("ElysiumMap", 30)
+		if map and started then table.insert(connections, map.DescendantAdded:Connect(Cover.arrived)) end
+	end)
 
 	pcall(function()
 		local settingsObj = UserSettings():GetService("UserGameSettings")

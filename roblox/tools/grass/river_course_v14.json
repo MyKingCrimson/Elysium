@@ -1,0 +1,169 @@
+{
+ "note": "Drawing only. New course of the River of Wine for the grass list: replaces every old point before keepFrom. hw = half width in studs.",
+ "keepFrom": [
+  -5637,
+  2613
+ ],
+ "new": [
+  {
+   "name": "River of Wine",
+   "hw": 3,
+   "pts": [
+    -6165,
+    3905,
+    -6085,
+    3815
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 4,
+   "pts": [
+    -6085,
+    3815,
+    -6010,
+    3700
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 6,
+   "pts": [
+    -6010,
+    3700,
+    -5935,
+    3590
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 10,
+   "pts": [
+    -5935,
+    3590,
+    -5850,
+    3480
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 16,
+   "pts": [
+    -5850,
+    3480,
+    -5745,
+    3365
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 25,
+   "pts": [
+    -5745,
+    3365,
+    -5640,
+    3290
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 35,
+   "pts": [
+    -5640,
+    3290,
+    -5545,
+    3240
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 47,
+   "pts": [
+    -5545,
+    3240,
+    -5471,
+    3180
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 61,
+   "pts": [
+    -5471,
+    3180,
+    -5438,
+    3109
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 78,
+   "pts": [
+    -5438,
+    3109,
+    -5454,
+    3033
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 96,
+   "pts": [
+    -5454,
+    3033,
+    -5489.5,
+    2962
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 113,
+   "pts": [
+    -5489.5,
+    2962,
+    -5520,
+    2903
+   ]
+  },
+  {
+   "name": "River of Wine side spring",
+   "hw": 3,
+   "pts": [
+    -5745,
+    3850,
+    -5800,
+    3750
+   ]
+  },
+  {
+   "name": "River of Wine side spring",
+   "hw": 4,
+   "pts": [
+    -5800,
+    3750,
+    -5880,
+    3665
+   ]
+  },
+  {
+   "name": "River of Wine side spring",
+   "hw": 5,
+   "pts": [
+    -5880,
+    3665,
+    -5935,
+    3590
+   ]
+  },
+  {
+   "name": "River of Wine",
+   "hw": 122,
+   "pts": [
+    -5520,
+    2903,
+    -5637,
+    2613
+   ]
+  }
+ ]
+}
