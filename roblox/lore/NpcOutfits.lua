@@ -50,6 +50,8 @@ local outfits: { [string]: { [string]: string } } = {
 	montefalcor = { Underarmor = "MontefalcorTunic", Pants = "VessinaHose" },
 	sangiovessa = { Underarmor = "SangiovessaDoublet", Pants = "VessinaHose", Chest = "VessinaChest", Gloves = "VessinaGloves", Boots = "VessinaBoots" },
 	aglionero = { Underarmor = "AglioneroDoublet", Pants = "VessinaHose", Boots = "VessinaBoots" },
+	wayfarer = { Underarmor = "LinenShirt", Pants = "LeatherBreeches" },
+	road_blade = { Underarmor = "MailShirt", Pants = "LeatherBreeches" },
 	wine_buyer = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
 	baroleris = { Underarmor = "BarolerisCoat", Pants = "VessinaHose" },
 	vessina_servant = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
@@ -67,8 +69,8 @@ local outfits: { [string]: { [string]: string } } = {
 	mindflayer = { Underarmor = "Shroud", Pants = "AshLegBindings" },
 
 	-- the City of Kairos: the living dress plainly, the continued in the old court's cloth; the watch wears the Fell Legion
-	kairos_clerk = { Underarmor = "Brocade", Pants = "VessinaHose" },
-	kairos_notary = { Underarmor = "Shroud", Pants = "VessinaHose" },
+	kairos_clerk = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	kairos_notary = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
 	kairos_lich = { Underarmor = "Brocade", Pants = "VessinaHose" },
 	houndmaster = { Underarmor = "MailShirt", Chest = "FellLegionChest", Gloves = "FellLegionGloves", Pants = "MailChausses", Boots = "FellLegionBoots" },
 	thinking_machine = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
@@ -110,6 +112,8 @@ local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarl
 
 local brannagh = worn({ { model = "NpcBrannagh", part = "UpperTorso" }, { model = "NpcBrannaghWall", part = "LeftUpperArm" }, { model = "NpcBrannaghBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
 
+local holt = { { model = "NpcHolt", part = "UpperTorso" }, { model = "NpcHoltSkirt", part = "LowerTorso", skirt = true } }
+
 local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
 	joe = worn({ { model = "NpcJoe", part = "LowerTorso" }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
@@ -134,12 +138,12 @@ local gear: { [string]: { Piece } } = {
 	corrado = worn({ { model = "NpcCorradoCap", part = "Head" }, { model = "NpcCorradoCape", part = "UpperTorso" }, { model = "NpcCorradoBelt", part = "LowerTorso" } }, both("NpcCorradoCuff", "UpperArm"), both("NpcCorradoSleeve", "LowerArm"), both("NpcShoe", "Foot")),
 	-- teal cope with a standing collar, chain with scales, ivory gown, the Guild's great seal
 	mistress = { { model = "NpcMarisol", part = "UpperTorso" }, { model = "NpcMarisolGown", part = "LowerTorso", skirt = true } },
-	-- kerchief tied on top, clean sheets over her shoulders, pinned-up skirt, a loaf
-	bettine = { { model = "NpcBettineScarf", part = "Head" }, { model = "NpcBettine", part = "UpperTorso" }, { model = "NpcBettineSkirt", part = "LowerTorso", skirt = true } },
+	-- kerchief tied on top, rolled sleeves, clean sheets over her shoulders, pinned-up skirt, a loaf
+	bettine = worn({ { model = "NpcBettineScarf", part = "Head" }, { model = "NpcBettine", part = "UpperTorso" }, { model = "NpcBettineSkirt", part = "LowerTorso", skirt = true } }, both("NpcBettineSleeve", "UpperArm")),
 	-- flat cap, long slate coat, coil of rope, cargo hook
 	lucan = worn({ { model = "NpcLucanCap", part = "Head" }, { model = "NpcLucan", part = "UpperTorso" }, { model = "NpcLucanTails", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
-	-- winged coif, scapular and writing board, ink-spattered habit
-	ottilie = { { model = "NpcOttilieCoif", part = "Head" }, { model = "NpcOttilie", part = "UpperTorso" }, { model = "NpcOttilieSkirt", part = "LowerTorso", skirt = true } },
+	-- folded linen coif, scapular and writing board, ink-spattered habit with its own sleeves
+	ottilie = worn({ { model = "NpcOttilieCoif", part = "Head" }, { model = "NpcOttilie", part = "UpperTorso" }, { model = "NpcOttilieSkirt", part = "LowerTorso", skirt = true } }, both("NpcOttilieArm", "UpperArm"), both("NpcOttilieSleeve", "LowerArm")),
 	-- the Arena's champion: brick-laid shoulder, champion's belt with a gate in a wall, tokens from other arenas
 	champion = brannagh,
 	brannagh_bout = brannagh, -- the same fighter in the bout
@@ -161,6 +165,36 @@ local gear: { [string]: { Piece } } = {
 	saule = worn({ { model = "NpcSauleHat", part = "Head" }, { model = "NpcSaule", part = "UpperTorso" }, { model = "NpcSauleBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- wide mantle worked with vines, a vine-wood clasp; long robe, one small glass turned down
 	sanguinius = { { model = "NpcSanguinius", part = "UpperTorso" }, { model = "NpcSanguiniusRobe", part = "LowerTorso", skirt = true } },
+	-- shoulder cape and high collar, a clasp with a hairline crack; long cassock, twelve iron beads, the register
+	holt = holt,
+	holt_hearthholm = holt,
+	-- over the armour of the Wall: a white cape, and a day cord with eleven knots
+	venn = { { model = "NpcVennCape", part = "UpperTorso" }, { model = "NpcVennCord", part = "LowerTorso" } },
+	-- a stole made for somebody taller, pinned up; firewood; a skirt that has caught fire more than once
+	pell = { { model = "NpcPell", part = "UpperTorso" }, { model = "NpcPellSkirt", part = "LowerTorso", skirt = true } },
+	-- road cloak, rolled blanket, waterskin and map case, one long glove on the left arm
+	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenGloveTop", part = "LeftUpperArm" } }, both("NpcShoe", "Foot")),
+	-- tall cap, white cope with the noon sun, prayer book, a candle with nine rings
+	cleric = { { model = "NpcAnselmHat", part = "Head" }, { model = "NpcAnselm", part = "UpperTorso" }, { model = "NpcAnselmRobe", part = "LowerTorso", skirt = true } },
+	-- the last survey but one: a broad hat, drawing tube, plumb line and measuring chain
+	tolliver = worn({ { model = "NpcTolliverHat", part = "Head" }, { model = "NpcTolliver", part = "UpperTorso" }, { model = "NpcTolliverBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	gunnhild = worn({ { model = "NpcGunnhild", part = "UpperTorso" }, { model = "NpcGunnhildApron", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	orrin = worn({ { model = "NpcOrrin", part = "UpperTorso" }, { model = "NpcOrrinSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	haggler = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerPad", part = "RightUpperArm" }, { model = "NpcHagglerKilt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- cape with the city's jellyfish, three buttons, guest bell and a posy
+	hesper = { { model = "NpcHesper", part = "UpperTorso" }, { model = "NpcHesperSkirt", part = "LowerTorso", skirt = true } },
+	-- stovepipe hat, the Contract over one shoulder, pens and a stopped watch
+	corvin = worn({ { model = "NpcCorvinHat", part = "Head" }, { model = "NpcCorvin", part = "UpperTorso" }, { model = "NpcCorvinBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- handler's coat, padded lead arm, the long lead and an empty collar
+	ysolde = worn({ { model = "NpcYsolde", part = "UpperTorso" }, { model = "NpcYsoldeArm", part = "RightUpperArm" }, { model = "NpcYsoldeBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- coral scarf, apron with a half-made wooden hand in the pocket, tool roll and a parcel
+	nim = worn({ { model = "NpcNim", part = "UpperTorso" }, { model = "NpcNimApron", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- a coat made of its own mends, two scarves, a wooden horse, letters
+	soulful = worn({ { model = "NpcSoulful", part = "UpperTorso" }, { model = "NpcSoulfulBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- porcelain mask, cabinet of drawers on the back, a ring of index cards
+	sorter = { { model = "NpcSorterMask", part = "Head" }, { model = "NpcSorter", part = "UpperTorso" }, { model = "NpcSorterSkirt", part = "LowerTorso", skirt = true } },
+	-- court cope with the jellyfish, a ruff, his master's likeness on a chain; a robe of small flames
+	luprecal = { { model = "NpcLuprecal", part = "UpperTorso" }, { model = "NpcLuprecalRobe", part = "LowerTorso", skirt = true } },
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
 }

@@ -23,7 +23,7 @@ BRASS = K.BRASS
 # --------------------------------------------------------------------------
 # Brannagh the Wall: brick, bone and brass
 # --------------------------------------------------------------------------
-BRICK, BRICK_DARK, MORTAR = "Leather#A65A40~s3~h0.5", "Leather#7E3E2E~s3~h0.5", "Leather#D9C8A4~s4~h0.3"
+BRICK, BRICK_DARK, MORTAR = "Bone#B4634A~r1.4~h0.5", "Bone#8C4433~r1.4~h0.5", "Bone#DCCDAC~r1.6~h0.3"
 HIDE, HIDE_DARK = "Leather#7A5A3E~s3~h0.6", "Leather#4E3828~s4~h0.5"
 
 
@@ -36,68 +36,72 @@ def _bricks(u, v, rows: float, cols: float):
 
 
 def brannagh():
-    """A fighter's harness with a ring on the breast, and a cord of tokens from arenas nobody in the city can name."""
+    """A fighter's harness, and a cord of tokens from arenas nobody in the city can name."""
     straps = []
     for x in (-1, 1):
-        for y, tag in ((-1, "F"), (1, "B")):
-            straps.append(S.bar(f"Strap{tag}{x}", "Leather", [(x * 0.62, y * 0.3, 0.86), (x * 0.6, y * 0.58, 0.74), (x * 0.14, y * 0.6, 0.28), (0, y * 0.6, 0.2)], [(0.11, 0.022)] * 4, side=(0.75, 0, 0.66 * x), fine_family=HIDE, smooth=1))
-            straps.append(S.bar(f"Low{tag}{x}", "Leather", [(x * 0.1, y * 0.6, 0.18), (x * 0.7, y * 0.585, 0.02), (x * 1.045, y * 0.42, -0.08), (x * 1.06, 0, -0.1)], [(0.1, 0.022)] * 4, side=(0, 0, 1), fine_family=HIDE, smooth=1))
-    ring = S.loop("Ring", "Brass", lambda u: (0.17 * np.sin(2 * np.pi * u), -0.63 + 0 * u, 0.22 + 0.17 * np.cos(2 * np.pi * u)), (0.04, 0.04), 12, 5, side=(0, 1, 0), families=[BRASS])
-    back = S.turned("BackBoss", "Brass", [(0, 0.05), (0.12, 0.03), (0.16, -0.02)], 8, at=(0, 0.6, 0.22), rot=(-90, 0, 0), fine_family=BRASS)
-    at = lambda t: np.array([-0.6 + 1.2 * t, -0.66 - 0.05 * np.sin(np.pi * t), 0.66 - 1.02 * np.sin(np.pi * t) ** 0.8 * 0.72])
-    cord = S.bar("Cord", "Cloth", [(-0.62, -0.3, 0.86)] + [tuple(at(t)) for t in np.linspace(0, 1, 7)] + [(0.62, -0.3, 0.86)], [(0.024, 0.02)] * 9, segs=4, square=2, fine_family="Cloth#4E3B2C~s3")
+        over = [(0, -0.6, 0.16), (x * 0.36, -0.6, 0.5), (x * 0.6, -0.55, 0.8), (x * 0.64, 0, 0.86), (x * 0.6, 0.55, 0.8), (x * 0.36, 0.6, 0.5), (0, 0.6, 0.16)]
+        straps.append(S.bar(f"Over{x}", "Leather", over, [(0.11, 0.022)] * 7, side=(1, 0, 0), fine_family=HIDE, follow=True))
+        straps.append(S.bar(f"Under{x}", "Leather", [(0, -0.6, 0.18), (x * 0.7, -0.585, 0.0), (x * 1.045, -0.42, -0.08), (x * 1.06, 0, -0.1), (x * 1.045, 0.42, -0.08), (x * 0.7, 0.585, 0.0), (0, 0.6, 0.18)], [(0.1, 0.022)] * 7, side=(0, 0, 1), fine_family=HIDE, follow=True))
+    bosses = [S.turned(f"Boss{y}", "Brass", [(0, 0.05), (0.14, 0.03), (0.18, -0.02)], 8, at=(0, y * 0.61, 0.18), rot=(-90 * y, 0, 0), fine_family=BRASS) for y in (-1, 1)]
+    at = lambda t: np.array([-0.62 + 1.24 * t, -0.65 - 0.05 * np.sin(np.pi * t), 0.6 - 0.72 * np.sin(np.pi * t) ** 0.7])
+    cord = S.bar("Cord", "Cloth", [(-0.5, -0.645, 0.66)] + [tuple(at(t)) for t in np.linspace(0, 1, 7)] + [(0.5, -0.645, 0.66)], [(0.024, 0.02)] * 9, segs=4, square=2, fine_family="Cloth#4E3B2C~s3")
     tokens = []  # each from another arena, each another shape and another age
-    for i, (t, family, sides, r) in enumerate(((0.16, "Bone#D8C9A6~r1.2~h0.3", 6, 0.1), (0.33, "Copper#5E8E78~r1.5~h0.4", 4, 0.105), (0.5, "Rock#8E8880~r1.4~h0.5", 8, 0.125), (0.67, BRASS, 3, 0.11), (0.84, "Bone#8A5A44~r1.3~h0.3", 5, 0.1))):
+    for i, (t, family, sides, r) in enumerate((t, f, n, 1.2 * r) for t, f, n, r in ((0.1, "Bone#D8C9A6~r1.2~h0.3", 6, 0.1), (0.3, "Copper#5E8E78~r1.5~h0.4", 4, 0.105), (0.5, "Rock#8E8880~r1.4~h0.5", 8, 0.125), (0.7, BRASS, 3, 0.11), (0.9, "Bone#8A5A44~r1.3~h0.3", 5, 0.1))):
         x, y, z = at(t)
         tokens.append(S.turned(f"Token{i}", "Iron", [(0, 0.02), (r, 0.02), (r, -0.02)], sides, at=(x, y - 0.035, z - r * 0.8), rot=(90, 0, 0), fine_family=family, fine_profile=[(0, 0.012), (r * 0.35, 0.012), (r * 0.42, 0.024), (r * 0.6, 0.024), (r * 0.66, 0.012), (r * 0.85, 0.012), (r * 0.9, 0.024), (r, 0.02), (r, -0.02)]))
-    return _on("UpperTorso", [straps, ring, back, cord, tokens])
+    return _on("UpperTorso", [straps, bosses, cord, tokens])
 
 
 def brannagh_wall():
-    """The shoulder that gave them the name: three courses of leather bricks, laid like a wall and patched in five places."""
-    plates = []
-    for i, (top, low, out) in enumerate(((0.74, 0.34, 0.62), (0.44, 0.02, 0.655), (0.14, -0.3, 0.69))):
-        def surf(u, v, top=top, low=low, out=out, i=i):  # v from the front of the arm over the outside to the back
-            a = np.pi * (v - 0.5) * 1.12
-            s, c = np.sin(a), np.cos(a)
-            round_ = lambda k: np.sign(k) * np.abs(k) ** 0.45
-            x = out * round_(np.maximum(c, 0)) - 0.1 * (np.abs(v - 0.5) > 0.42)
-            z = top + (low - top) * u
-            inward = np.clip(1 - u * 3.0, 0, 1) if i == 0 else 0 * u
-            return x * (1 - 0.75 * inward) + 0.04 * u, (out + 0.02) * round_(s) * (1 - 0.45 * inward), z + 0.06 * inward
+    """The shoulder that gave them the name: three courses of leather bricks, laid like a wall."""
+    square = lambda k: np.sign(k) * np.abs(k) ** 0.42
 
-        def paint(u, v, i=i):
-            joint, dark = _bricks(u, v, 2, 5)
-            return np.where((u > 0.93) | (u < 0.04), 3, np.where(joint, 2, np.where(dark, 1, 0)))
-        plates.append(S.skin(f"Course{i}", "Leather", surf, (0, 0.33, 1) if i == 0 else (0, 1), np.linspace(0, 1, 9), 0.05, lambda u, v: -0.014 * _bricks(u, v, 2, 5)[0] + 0.012 * (u > 0.93), [BRICK, BRICK_DARK, MORTAR, HIDE_DARK], paint, fine=(150, 420)))
-    strap = S.loop("ArmStrap", "Leather", lambda u: (0.565 * np.sin(2 * np.pi * u) / np.maximum(np.maximum(np.abs(np.sin(2 * np.pi * u)), np.abs(np.cos(2 * np.pi * u))), 0.72) * 0.94, 0.565 * np.cos(2 * np.pi * u) / np.maximum(np.maximum(np.abs(np.sin(2 * np.pi * u)), np.abs(np.cos(2 * np.pi * u))), 0.72) * 0.94, -0.16 + 0 * u), (0.1, 0.025), 12, 4, side=(0, 0, 1), square=5, families=[HIDE])
-    rivets = [S.stud((0.66 + 0.035 * i, y, 0.62 - 0.3 * i), 0.035, BRASS, 0) for i in range(3) for y in (-0.34, 0.34)]
-    return _on("UpperArm", [plates, strap, rivets])
+    def course(name, wide, flare, top, low, crown):
+        ts = (0, 0.3, 0.42, 1) if crown else (0, 1)
+
+        def surf(u, v):  # u from the crown out and down, v round the arm
+            a = 2 * np.pi * v
+            out = np.interp(u, (0, 0.3, 0.42, 1), (0.02, 0.92, 1.0, 1.0)) if crown else 1 + 0 * u
+            out = out * (wide + flare * np.clip((u - 0.42) / 0.58, 0, 1) if crown else wide + flare * u)
+            z = np.interp(u, (0, 0.3, 0.42, 1), (top + 0.05, top, top - 0.08, low)) if crown else top + (low - top) * u
+            return -out * square(np.sin(a)), out * square(np.cos(a)), z
+        rows = 3 if crown else 2
+        rim = lambda u: u > 0.94
+        bond = lambda u, v: _bricks(u, v, rows, 12)
+        return S.skin(name, "Bone", surf, ts, np.linspace(0, 1, 13), 0.04, lambda u, v: np.where(rim(u), 0.014, -0.016 * bond(u, v)[0]), [BRICK, BRICK_DARK, MORTAR, HIDE_DARK],
+                      lambda u, v: np.where(rim(u), 3, np.where(bond(u, v)[0], 2, np.where(bond(u, v)[1], 1, 0))), fine=(150, 620))
+    plates = [course("Low", 0.555, 0.045, 0.16, -0.26, False), course("Mid", 0.585, 0.045, 0.42, 0.02, False), course("Crown", 0.605, 0.045, 0.72, 0.3, True)]
+    return _on("UpperArm", plates)
 
 
 def brannagh_belt():
     """The champion's belt: a gate in a wall, in brass. Below it hang leather strips, one for each season held."""
     girdle = S.loop("Girdle", "Leather", lambda u: (*_hug(u, 1.06, 0.6, 0.57), 0.08 + 0 * u), (0.34, 0.04), 24, 4, side=(0, 0, 1), square=6, families=[HIDE, HIDE_DARK], region=lambda u, v: (np.abs(np.sin(2 * np.pi * v)) > 0.94).astype(int), relief=lambda u, v: 0.008 * (np.abs((u * 44) % 1 - 0.5) < 0.1))
 
-    def plate(u, v):
-        a = 2 * np.pi * v
-        r = np.maximum(u, 0)
-        return 0.42 * r * np.sin(a), -0.68 - 0.06 * (1 - r ** 2), 0.08 + 0.3 * r * np.cos(a)
+    wall = lambda u, v: ((v - 0.5) * 2, 1 - 2 * u)
 
-    def wall(u, v):
-        a = 2 * np.pi * v
-        x, z = u * np.sin(a), u * np.cos(a)
-        gate = (np.abs(x) < 0.2) & (z < 0.1) & (z > -0.62) | (np.hypot(x, z - 0.1) < 0.2)
-        joint = (np.abs((z * 5) % 1 - 0.5) > 0.42) | (np.abs((x * 4 + 0.5 * (np.floor(z * 5) % 2)) % 1 - 0.5) > 0.44)
-        return x, z, gate, joint
-    disc = S.skin("Plate", "Brass", plate, (0, 0.55, 1), np.linspace(0, 1, 13), 0.04, lambda u, v: np.where(u > 0.86, 0.03, np.where(wall(u, v)[2], -0.03, np.where(wall(u, v)[3], -0.012, 0.008))), [BRASS, "Iron#4A3A2A~r1~w0.2~h0.2"], lambda u, v: ((u < 0.84) & wall(u, v)[2]).astype(int), fine=(160, 360))
+    def plate(u, v):
+        x, z = wall(u, v)
+        return 0.5 * x, -0.655 - 0.07 * (1 - x ** 2), 0.08 + 0.3 * z
+
+    def gate(u, v):
+        x, z = wall(u, v)
+        return (np.abs(x) < 0.27) & (z < 0.1) | (np.hypot(x / 0.27, (z - 0.1) / 0.45) < 1)
+
+    def bars(u, v):
+        x, z = wall(u, v)
+        return gate(u, v) & ((np.abs((x / 0.54 * 4) % 1 - 0.5) > 0.36) | (np.abs((z * 3.4) % 1 - 0.5) > 0.4))
+    joint = lambda u, v: _bricks(u, v, 5, 5)[0]
+    disc = [S.skin("Plate", "Brass", plate, (0, 1), np.linspace(0, 1, 6), 0.045, lambda u, v: np.where(bars(u, v), 0.0, np.where(gate(u, v), -0.035, np.where(joint(u, v), -0.016, 0.008))), [BRASS, "Bone#3E2F24~r1~h0.2"],
+                   lambda u, v: ((gate(u, v) & ~bars(u, v)) | (joint(u, v) & ~gate(u, v))).astype(int), fine=(170, 260))]
+    disc += [_box(f"Merlon{i}", "Brass", BRASS, (x, -0.66 - 0.07 * (1 - (x / 0.5) ** 2), 0.44), (0.085, 0.035, 0.07)) for i, x in enumerate((-0.4, -0.135, 0.135, 0.4))]
     strips = []
     for y, side in ((-1, "F"), (1, "B")):
         for i in range(5):
-            x = (i - 2) * 0.38
+            x = (i - 2) * 0.35
             fam = (BRICK, HIDE)[i % 2]
             long = 0.95 - 0.1 * abs(i - 2)
-            strips.append(S.bar(f"Strip{side}{i}", "Leather", [(x, y * 0.61, -0.04), (x * 1.03, y * 0.68, -0.4), (x * 1.06, y * 0.7, -0.04 - long)], [(0.165, 0.02), (0.17, 0.02), (0.15, 0.014)], side=(1, 0, 0), square=5, fine_family=fam))
+            strips.append(S.bar(f"Strip{side}{i}", "Leather", [(x, y * 0.54, 0.12), (x * 1.02, y * 0.6, -0.1), (x * 1.03, y * 0.68, -0.4), (x * 1.06, y * 0.7, -0.04 - long)], [(0.165, 0.02), (0.165, 0.02), (0.17, 0.02), (0.15, 0.014)], side=(1, 0, 0), square=5, fine_family=fam))
             strips.append(S.stud((x * 1.05, y * 0.735, -0.86 + 0.1 * abs(i - 2)), 0.05, BRASS, 0))
     return _on("LowerTorso", [girdle, disc, strips])
 
@@ -112,7 +116,7 @@ def _bird(name: str, at, turn: float, scale: float, coat: str, wing: str, breast
     """A small songbird that looks the way `turn` points (degrees, 0 = to the front)."""
     body = S.bar(name, "Cloth", [(0, 0.34, 0.02), (0, 0.17, 0.1), (0, -0.02, 0.17), (0, -0.14, 0.3), (0, -0.2, 0.42), (0, -0.2, 0.52)], [(0.04, 0.02), (0.1, 0.085), (0.145, 0.14), (0.115, 0.11), (0.105, 0.105), (0.04, 0.04)], side=(1, 0, 0), segs=7, square=2, fine_family=coat, smooth=2)
     tail = S.bar(name + "Tail", "Cloth", [(0, 0.26, 0.07), (0, 0.44, -0.02), (0, 0.66, -0.14)], [(0.05, 0.02), (0.065, 0.018), (0.085, 0.01)], side=(1, 0, 0), square=4, fine_family=wing)
-    wings = [S.bar(f"{name}Wing{x}", "Cloth", [(x * 0.12, -0.1, 0.27), (x * 0.16, 0.08, 0.19), (x * 0.1, 0.36, 0.04)], [(0.03, 0.05), (0.025, 0.105), (0.012, 0.02)], side=(1, 0, 0), square=2.5, fine_family=wing, smooth=1) for x in (-1, 1)]
+    wings = [S.bar(f"{name}Wing{x}", "Cloth", [(x * 0.12, -0.1, 0.27), (x * 0.16, 0.08, 0.19), (x * 0.1, 0.36, 0.04)], [(0.03, 0.05), (0.025, 0.105), (0.012, 0.02)], side=(1, 0, 0), square=2.5, fine_family=wing, follow=True) for x in (-1, 1)]
     bill = S.bar(name + "Bill", "Bone", [(0, -0.29, 0.43), (0, -0.44, 0.4)], [(0.035, 0.03), (0.006, 0.006)], side=(1, 0, 0), segs=4, square=2, fine_family=beak)
     eyes = [S.stud((x * 0.085, -0.27, 0.46), 0.022, "Gem#1C1A20~s0.1~h0", 0) for x in (-1, 1)]
     chest = S.detail(forge.place(forge.lathe(name + "Breast", breast, [(0, 0.1), (0.05, 0.09), (0.09, 0.05), (0.1, 0.0)], 20), at=(0, -0.085, 0.225), rot=(118, 0, 0)))
@@ -141,12 +145,12 @@ def stallkeeper():
         return np.where(edge, 2, np.where(np.floor(u * 6) % 2 == 0, 0, 1))
     cape = _cape("Cape", [DUSK, DUSK_DARK, MOTH], 0.1, 0.8, 1.32, -0.35, -1.2, deep=0.7, ranks=21, folds=5, paint=paint, relief=lambda u, v: 0.012 * feather(u, v)[0] + 0.006 * feather(u, v)[1])
     bark = "Timber#9A8468~g~s2"
-    perch = S.bar("Perch", "Timber", [(-1.62, 0.02, 1.02), (-1.1, 0.12, 1.1), (-0.5, 0.42, 1.0), (0.1, 0.5, 1.02), (0.7, 0.36, 1.08), (1.2, 0.1, 1.0), (1.66, 0.0, 1.1)], [(0.03, 0.03), (0.05, 0.05), (0.06, 0.06), (0.065, 0.065), (0.06, 0.06), (0.05, 0.05), (0.028, 0.028)], segs=6, square=2, fine_family=bark, smooth=1)
-    twigs = [S.bar(f"Twig{i}", "Timber", [a, b], [(0.026, 0.026), (0.01, 0.01)], segs=4, square=2, fine_family=bark) for i, (a, b) in enumerate((((-1.35, 0.06, 1.06), (-1.5, 0.2, 1.3)), ((0.98, 0.22, 1.04), (1.1, 0.36, 1.26))))]
+    perch = S.bar("Perch", "Timber", [(-1.98, -0.2, 0.98), (-1.35, 0.0, 0.92), (-0.6, 0.42, 1.0), (0.1, 0.52, 1.0), (0.7, 0.38, 1.02), (1.35, 0.0, 0.92), (2.0, -0.22, 1.02)], [(0.03, 0.03), (0.05, 0.05), (0.06, 0.06), (0.065, 0.065), (0.06, 0.06), (0.05, 0.05), (0.028, 0.028)], segs=6, square=2, fine_family=bark, follow=True)
+    twigs = [S.bar(f"Twig{i}", "Timber", [a, b], [(0.026, 0.026), (0.01, 0.01)], segs=4, square=2, fine_family=bark) for i, (a, b) in enumerate((((-1.8, -0.14, 0.96), (-1.98, 0.02, 1.2)), ((1.1, 0.14, 0.96), (1.24, 0.3, 1.16))))]
     ties = [S.bar(f"PerchTie{x}", "Cloth", [(x * 0.62, 0.36, 1.1), (x * 0.66, 0.1, 0.98), (x * 0.6, -0.5, 0.78)], [(0.05, 0.016)] * 3, side=(1, 0, 0), fine_family=MOTH) for x in (-1, 1)]
-    birds = [_bird("Teller", (1.34, 0.06, 1.0), -18, 1.0, "Cloth#3E8C8A~s1", "Cloth#27595E~s1.2", "Cloth#E8A24C~s1", key=True),
-             _bird("Listener", (-1.24, 0.08, 1.06), 30, 0.85, "Cloth#C95E58~s1", "Cloth#7E3440~s1.2", "Cloth#F0DEC0~s1"),
-             _bird("Sleeper", (-0.86, 0.26, 1.0), 160, 0.72, "Cloth#E6E0D2~s1", "Cloth#8C88A8~s1.2", "Cloth#FFFFFF~s1")]
+    birds = [_bird("Teller", (1.62, -0.1, 0.87), -14, 1.05, "Cloth#3E8C8A~s1", "Cloth#27595E~s1.2", "Cloth#E8A24C~s1", key=True),
+             _bird("Listener", (-1.62, -0.1, 0.92), 26, 0.95, "Cloth#C95E58~s1", "Cloth#7E3440~s1.2", "Cloth#F0DEC0~s1"),
+             _bird("Sleeper", (-1.12, 0.12, 0.92), 168, 0.75, "Cloth#E6E0D2~s1", "Cloth#8C88A8~s1.2", "Cloth#FFFFFF~s1")]
     clasp = S.turned("Clasp", "Bone", [(0, 0.05), (0.1, 0.03), (0.13, -0.02)], 8, at=(0, -0.68, 0.72), rot=(90, 0, 0), fine_family="Bone#EDE6DA~r0.5~h0")
     return _on("UpperTorso", [cape, perch, twigs, ties, birds, clasp])
 
@@ -159,7 +163,7 @@ def stallkeeper_skirt():
     sash = S.loop("Sash", "Cloth", lambda u: (*_hug(u, 1.06, 0.6, 0.6), 0.3 + 0 * u), (0.26, 0.03), 24, 4, side=(0, 0, 1), square=6, families=[MOTH], relief=lambda u, v: 0.008 * np.sin(2 * np.pi * 4 * v))
     tags = []
     for i, (x, long) in enumerate(((0.34, 0.62), (0.5, 0.9), (0.66, 0.5), (0.8, 0.78))):
-        y = -0.7 - 0.13 * long
+        y = -0.72 - 0.24 * long
         tags.append(S.bar(f"Ribbon{i}", "Cloth", [(0.58 + (x - 0.58) * 0.3, -0.64, 0.2), (x, -0.73, 0.0), (x, y, 0.1 - long)], [(0.018, 0.01)] * 3, side=(1, 0, 0), fine_family=DUSK))
         tags.append(S.bar(f"Tag{i}", "Bone", [(x, y - 0.012, 0.12 - long), (x, y - 0.03, 0.04 - long), (x, y - 0.06, -0.2 - long)], [(0.03, 0.014), (0.085, 0.016), (0.085, 0.016)], side=(1, 0, 0), square=6, fine_family="Bone#EFE5CC~r1.3~h0.15"))
     return _on("LowerTorso", [skirt, sash, tags])

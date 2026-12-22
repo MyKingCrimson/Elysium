@@ -35,12 +35,12 @@ def _cape(name: str, families, start: float, turn: float, wide: float, front: fl
         side = np.interp(u, (0, 0.13, 0.3, 1), (0.92, 0.68, 0.58, deep))
         fold = 1 + 0.035 * np.clip((u - 0.25) / 0.75, 0, 1) * np.cos(v * 2 * folds * np.pi)
         return out * fold * _round(s, 0.48), out * side * fold * _round(c, 0.48), z
-    # patterns follow the length along the hem, so motifs keep their width where the cloak turns its corners
-    vs = np.linspace(0, 1, 721)
+    # v is measured along the hem, not by angle: motifs keep their width where the cloak turns its corners
+    vs = 0.5 + 0.5 * np.sign(np.linspace(-1, 1, 4001)) * np.abs(np.linspace(-1, 1, 4001)) ** 3  # close steps where the square outline runs fastest
     x, y, _ = surf(np.ones_like(vs), vs)
     along = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
-    even = lambda pattern: pattern and (lambda u, v: pattern(u, np.interp(v, vs, along / along[-1])))
-    return S.skin(name, "Cloth", surf, (0, 0.13, 0.3, 0.62, 1), np.linspace(0, 1, ranks), thick, even(relief), families, even(paint), fine=(240, 640))
+    along /= along[-1]
+    return S.skin(name, "Cloth", lambda u, v: surf(u, np.interp(v, along, vs)), (0, 0.13, 0.3, 0.62, 1), np.interp(np.linspace(0, 1, ranks), vs, along), thick, relief, families, paint, fine=(240, 640))
 
 
 def _sash(name: str, family: str, z: float = 0.32, high: float = 0.35, side: float = 1.04, front: float = 0.575, back: float = 0.56) -> list:

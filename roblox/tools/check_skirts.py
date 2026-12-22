@@ -23,6 +23,9 @@ import npc_auramvale  # noqa: E402
 import npc_market  # noqa: E402
 import npc_sedgecombe  # noqa: E402
 import npc_vessina  # noqa: E402
+import npc_lumengard  # noqa: E402
+import npc_astorre  # noqa: E402
+import npc_kairos  # noqa: E402
 
 HIP_Z, HIP_X, WAIST_Z = 2.7, 0.5, 2.9  # studs above the ground, from mannequin.BODY
 THIGH, SHIN = 1.2, 1.5  # the shin with its foot
@@ -30,7 +33,10 @@ SKIRTS = {"NpcWennaSkirt": npc_gear.wenna_skirt, "NpcIsoldeGown": npc_gear.isold
           "NpcRosamundSkirt": npc_brewham.rosamund_skirt,
           "NpcMarisolGown": npc_auramvale.marisol_gown, "NpcBettineSkirt": npc_auramvale.bettine_skirt, "NpcOttilieSkirt": npc_auramvale.ottilie_skirt,
           "NpcStallkeeperSkirt": npc_market.stallkeeper_skirt, "NpcNellSkirt": npc_sedgecombe.nell_skirt,
-          "NpcIlariaSkirt": npc_vessina.ilaria_skirt, "NpcLiviaGown": npc_vessina.livia_gown, "NpcSanguiniusRobe": npc_vessina.sanguinius_robe}
+          "NpcIlariaSkirt": npc_vessina.ilaria_skirt, "NpcLiviaGown": npc_vessina.livia_gown, "NpcSanguiniusRobe": npc_vessina.sanguinius_robe,
+          "NpcHoltSkirt": npc_lumengard.holt_skirt, "NpcPellSkirt": npc_lumengard.pell_skirt, "NpcAnselmRobe": npc_lumengard.anselm_robe,
+          "NpcOrrinSkirt": npc_astorre.orrin_skirt, "NpcHesperSkirt": npc_kairos.hesper_skirt, "NpcSorterSkirt": npc_kairos.sorter_skirt,
+          "NpcLuprecalRobe": npc_kairos.luprecal_robe}
 
 
 def turn(axis: int, degrees: float) -> np.ndarray:

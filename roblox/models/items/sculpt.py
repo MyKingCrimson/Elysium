@@ -370,11 +370,12 @@ def _spline(points: np.ndarray, per: int) -> np.ndarray:
 
 
 def bar(name: str, family: str, path, sizes, side=(0, 1, 0), segs: int = 4, square: float = 4.0, twist: float = 0.0,
-        fine_family: str | None = None, weight: float = 1.0, smooth: int = 1) -> list:
+        fine_family: str | None = None, weight: float = 1.0, smooth: int = 1, follow: bool = False) -> list:
     """A forged bar along a path (guard, knuckle bow, hook); sizes[i] = half
     width across `side` and half width the other way at point i. twist = turns
     of rope twist, shown on the fine mesh only. smooth = light steps per path
-    point, for bends that show in the outline."""
+    point, for bends that show in the outline. follow = the fine one keeps to
+    the light one's straight runs (straps over a shoulder: a rounder fine path bakes black at the bends)."""
     pts, sz = np.array(path, float), np.array(sizes, float)
     if smooth > 1:
         rounded = _spline(np.hstack([pts, sz]), smooth)
@@ -393,6 +394,9 @@ def bar(name: str, family: str, path, sizes, side=(0, 1, 0), segs: int = 4, squa
     if twist:
         around = [(x * (1 + 0.16 * math.cos(4 * a)), y * (1 + 0.16 * math.cos(4 * a))) for (x, y), a in zip(around, np.linspace(0, 2 * math.pi, 28, endpoint=False))]
     fine = _spline(np.hstack([pts, sz]), 10)
+    if follow:
+        run = np.hstack([pts, sz])
+        fine = np.array([a + (b - a) * t for a, b in zip(run, run[1:]) for t in np.linspace(0, 1, 6)[:-1]] + [run[-1]])
     hi = _tag(forge.sweep(name + "Hi", fine_family or family, around, [tuple(p) for p in fine[:, :3]],
                           [tuple(np.maximum(s, 1e-3)) for s in fine[:, 3:]], side), "hi")
     if twist:  # turn each ring about the path's own direction
