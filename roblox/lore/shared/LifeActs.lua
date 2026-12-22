@@ -103,6 +103,8 @@ acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, 
 -- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
 acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
 acts.carry_pole_rear = { pose = acts.carry_pole.pose }
+acts.carry_pole_bare = { pose = acts.carry_pole.pose, tool = "pole" } -- on the way back for the next tub
+acts.carry_pole_bare_rear = acts.carry_pole_rear
 -- Bent over a barrel that rolls ahead: palms flat on the side toward them, pushing one after the other
 acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50, -20, 0 }, LE = { 28, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
 	swing = { RS = { 6, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }

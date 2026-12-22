@@ -16,6 +16,20 @@
 export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, gait: boolean?, cover: string? }
 export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
 
+-- A day of the same few stops over and over: { from, to?, every?, stops with their hour counted from the start of the round }.
+-- Coming from indoors nobody carries a load for two, so the first way of a run is empty-handed.
+local function rounds(...: { [any]: any }): { { any } }
+	local day = {}
+	for _, run in ipairs({ ... }) do
+		for hour = run.from, run.to or run.from, run.every or 1 do
+			for i, s in ipairs(run) do
+				table.insert(day, { hour + s[1], s[2], s[3], if hour == run.from and i == 1 then nil else s[4] })
+			end
+		end
+	end
+	return day
+end
+
 local WALK = 5 -- studs per second: a stroll (a player runs at 16)
 
 local towns: { [string]: Town } = {
@@ -180,6 +194,16 @@ local towns: { [string]: Town } = {
 			} },
 			se_child_1 = { speed = 7, side = 1, cover = "door_1", day = { { 8.4, "play_1", "play" }, { 12, "door_1", "home" }, { 13.4, "play_1", "play" }, { 18.2, "door_1", "home" } } },
 			se_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_2", day = { { 8.5, "play_2", "play" }, { 12.1, "door_2", "home" }, { 13.5, "play_2", "play" }, { 18, "door_2", "home" } } },
+			-- the catch goes from the boat to the stall on a pole between two, all day, with a rest at noon
+			se_bearer_1 = { speed = 3.6, side = 1.4, pair = 6.4, day = rounds(
+				{ from = 6.2, to = 11.6, every = 1.1, { 0, "fish_load", "stand", "pole_bare" }, { 0.5, "fish_unload", "stand", "pole" } },
+				{ from = 12.2, { 0, "door_1", "home" } },
+				{ from = 13.2, to = 17, every = 1.1, { 0, "fish_load", "stand", "pole_bare" }, { 0.5, "fish_unload", "stand", "pole" } },
+				{ from = 17.8, { 0, "door_1", "home" } }) },
+			se_bearer_2 = { with = "se_bearer_1", pair = 6.4 },
+			-- barrels into the cellar. The second stack lies behind the first: the second docker passes only while the first is below.
+			se_docker_1 = { speed = 3, side = 1, day = rounds({ from = 7, to = 16.6, every = 1.2, { 0, "barrel_stack_1", "stand" }, { 0.3, "stair_door", "home", "barrel" } }) },
+			se_docker_2 = { speed = 3, side = 1, day = rounds({ from = 6.7, to = 16.3, every = 1.2, { 0, "barrel_stack_2", "stand" }, { 0.9, "stair_door", "home", "barrel" } }) },
 			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
 		},
 	},

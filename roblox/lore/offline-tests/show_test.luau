@@ -10,7 +10,7 @@ for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "Prop
 
 -- two with a pole and one with a barrel, on the lanes of the village
 local town = Data.towns.hearthholm.people
-town.bearer = { speed = 3.6, pair = 6.4, day = { { 7, "road_in", "stand", "pole" }, { 10, "well", "home" } } }
+town.bearer = { speed = 3.6, pair = 6.4, day = { { 7, "road_in", "stand", "pole" }, { 10, "well", "stand" } } }
 town.bearer_2 = { with = "bearer", pair = 6.4 }
 town.roller = { speed = 3, day = { { 7, "road_in", "stand", "barrel" }, { 10, "well", "home" } } }
 

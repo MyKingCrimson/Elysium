@@ -24,8 +24,10 @@ check(Path.path(g, "well", "far") ~= nil, "a lane that crosses another joins it"
 local people = {
 	farmer = { speed = 5, side = 1, cover = "home", day = { { 6, "field", "rake" }, { 12, { "well", "far" }, "sit" }, { 19, "home", "home" } } },
 	cart = { with = "farmer", behind = 8 },
-	bearer = { speed = 3.6, pair = 6.4, day = { { 7, "far", "stand" }, { 9, "home", "stand", "pole" }, { 11, "far", "stand" }, { 13, "home", "home", "pole" } } },
+	bearer = { speed = 3.6, pair = 6.4, day = { { 7, "far", "stand" }, { 9, "home", "stand", "pole" }, { 11, "far", "stand" }, { 13, "home", "stand", "pole" } } },
 	bearer_2 = { with = "bearer", pair = 6.4 },
+	porter = { speed = 3.6, pair = 6.4, day = { { 7, "far", "stand" }, { 9, "field", "stand", "pole" }, { 13, "home", "home" } } },
+	porter_2 = { with = "porter", pair = 6.4 },
 	walker = { speed = 5, days = { { { 8, "far", "stand" } }, { { 8, "home", "stand" } } } },
 }
 local movers = Path.compile(g, people, clock)
@@ -77,6 +79,20 @@ do -- two with a pole: always as far apart as it is long, but for a bend; the lo
 	check(movers.bearer.partner == "bearer_2" and movers.bearer_2.partner == "bearer", "they know each other")
 	local odd = Path.compile(g, { a = { speed = 4, pair = 6, day = { { 7, "far", "stand" }, { 9, "home", "stand" }, { 12, "well", "stand" } } }, b = { with = "a", pair = 6 } }, clock)
 	check(#Path.problems(odd) >= 1, "an odd number of stops is found")
+end
+do -- two who end their day indoors: in and out one by one, never seen standing at the door, the load only while both are out
+	local alone, both, apart = 0, 0, math.huge
+	for t = clock.cycle * 2, clock.cycle * 4 do
+		local a, b = Path.now(movers.porter, t, clockAt), Path.now(movers.porter_2, t, clockAt)
+		if a.inside ~= b.inside then alone += 1 end
+		if a.inside and b.inside then both += 1 end
+		if not a.inside and not b.inside then apart = math.min(apart, gap(a, b)) end
+		for _, w in ipairs({ a, b }) do check(w.inside or w.moving or gap(w, { x = 0, z = 0 }) > 5, "waits outside its own door at " .. t) end
+		check(not (a.carry or b.carry) or not (a.inside or b.inside), "a load through the door at " .. t)
+	end
+	check(alone >= 4 and alone <= 12 and both > 400 and apart > 4.4, string.format("one by one %d s, both in %d s, apart %.1f", alone, both, apart))
+	local bad = Path.compile(g, { a = { speed = 4, pair = 6, day = { { 7, "far", "stand" }, { 12, "home", "home", "pole" } } }, b = { with = "a", pair = 6 } }, clock)
+	check(#Path.problems(bad) >= 1, "a pole through a door is found")
 end
 do -- rain: they run, are inside, come back without a jump
 	for _, at in ipairs({ 20, 300, 1390, 1420, 2600 }) do

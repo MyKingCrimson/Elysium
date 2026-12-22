@@ -261,6 +261,7 @@ end
 -- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }; the fourth
 -- thing in a row = what they carry on the way there. Two with one load between them: the first has the day and pair = studs between
 -- them, the second { with = first, pair = the same }. They turn round on the spot, so whoever came last goes first on the way back.
+-- They come out of a door and go in one after the other, so a load for two is never carried straight out of or into one.
 function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }, graze: { [string]: any }?): { [string]: Mover }
 	local out: { [string]: Mover } = {}
 	for id, p in pairs(people) do
@@ -381,12 +382,17 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		end
 		return w
 	end
-	local moving = walked < path.length
+	local moving, inside = walked < path.length, false
 	local d, carry = math.min(walked, path.length) - m.behind, s.carry
 	if m.pair > 0 then
+		-- out of a door and into one they go one by one, elsewhere they stand as far apart as they walk
 		local first = leads(m, c, i)
-		moving = walked < path.length - m.pair
-		d = math.min(walked, path.length - m.pair) + (first and m.pair or 0)
+		local ahead = walked + (b.act == "home" and 0 or m.pair)
+		local stop = (first or s.act == "home") and path.length or path.length - m.pair
+		d = first and ahead or ahead - m.pair
+		inside = d < 0 or d >= stop and s.act == "home"
+		moving = d < stop and not inside
+		d = math.clamp(d, 0, stop)
 		carry = carry and not first and carry .. "_rear" or carry
 	end
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before
@@ -409,7 +415,7 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
 	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
 	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
-	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
+	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = inside or not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0,
 		carry = moving and carry or nil, partner = m.partner }
 end
@@ -540,8 +546,8 @@ function M.problems(movers: { [string]: Mover }): { string }
 	for id, m in pairs(movers) do
 		for c = 0, (m.pair > 0 and not m.second) and #m.days - 1 or -1 do
 			local day = m.days[c + 1]
-			if #day % 2 == 1 then
-				table.insert(out, string.format("%s: two who carry together need an even number of stops a day (day %d)", id, c))
+			if #day % 2 == 1 and day[#day].act ~= "home" then -- behind a door they may change places
+				table.insert(out, string.format("%s: two who carry together need an even number of stops a day, or to end it indoors (day %d)", id, c))
 			end
 			for i, s in ipairs(day) do
 				local b = stopAt(m, c + #m.days, i - 1)
@@ -551,13 +557,16 @@ function M.problems(movers: { [string]: Mover }): { string }
 				if not way or not before then
 					continue
 				end
+				if s.carry and (s.act == "home" or b.act == "home") then
+					table.insert(out, string.format("%s: a load for two can't go through the door between %s and %s", id, b.spots[1], s.spots[1]))
+				end
 				if way.length < 2 * m.pair then
 					table.insert(out, string.format("%s: %s to %s is too short for two with a load", id, b.spots[1], s.spots[1]))
 				end
 				-- they turn round on the spot, so the new way begins as the old one ended
 				local x, _, z = along(way, m.pair)
 				local bx, _, bz = along(before, before.length - m.pair)
-				if (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
+				if b.act ~= "home" and (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
 					table.insert(out, string.format("%s: at %s the way on is not the way they came", id, b.spots[1]))
 				end
 			end
