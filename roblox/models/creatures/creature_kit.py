@@ -96,8 +96,9 @@ class Mesh:
             self.uv.append([spot(j), spot(j + 1), (rect[0] + rect[2], rect[1] + rect[2])])
 
 
-def slab(m: Mesh, surface, na, nb, thick, size, at=0.0, outward=None, paint=None):
-    """A plate: shell outside, pearl inside and on the rim. paint = (outside, inside), each (point, shade) -> (colour, roughness)."""
+def slab(m: Mesh, surface, na, nb, thick, size, at=0.0, outward=None, paint=None, inner=1.0):
+    """A plate: shell outside, pearl inside and on the rim. paint = (outside, inside), each (point, shade) -> (colour, roughness).
+    inner = how much of its real size the inside gets on the texture sheet."""
     outside, inside = paint or (shell_paint, pearl_paint)
     e = 1e-3
     cache = {}
@@ -124,9 +125,9 @@ def slab(m: Mesh, surface, na, nb, thick, size, at=0.0, outward=None, paint=None
         return (v - sign * n * thick / 2, *inside(v, g))
 
     f = m.grid(na, nb, front, (at, 0, at + la, lb), flip=sign > 0)
-    k = m.grid(na, nb, back, (at + GAP, 0, at + GAP + la, lb), flip=sign < 0)
+    k = m.grid(na, nb, back, (at + GAP, 0, at + GAP + la * inner, lb * inner), flip=sign < 0)
     edge = [(i, 0) for i in range(na)] + [(na - 1, j) for j in range(1, nb)] + [(i, nb - 1) for i in range(na - 2, -1, -1)] + [(0, j) for j in range(nb - 2, 0, -1)]
-    around = 2 * (la + lb)
+    around = 2 * (la + lb) * inner
     for s, (p, q) in enumerate(zip(edge, edge[1:] + edge[:1])):
         quad = [f(*p), k(*p), k(*q), f(*q)]
         u, w = around * s / len(edge), around * (s + 1) / len(edge)
