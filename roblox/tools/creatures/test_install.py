@@ -1,6 +1,6 @@
 """Runs install_creatures.lua and CreatureVisuals.attach offline on stand-in instances.
 
-Purpose: proves that the installer files the pieces, patches the F2 scripts so that they still compile, and that every joint rests in place.
+Purpose: proves that the installer files the skinned meshes, patches the F2 scripts so that they still compile, and that every mesh rests in place.
 Dependencies: the Luau command line, a shim with CFrame and Vector3 (tools/animlab/shim.luau), install/install_creatures.lua.
 Usage: python roblox/tools/creatures/test_install.py LUAU SHIM ADMIN_SERVER ADMIN_CLIENT   (the last two: the scripts as they are in the place)
 """
@@ -73,17 +73,15 @@ local sps = new("Folder", "StarterPlayerScripts", dm:GetService("StarterPlayer")
 script("LocalScript", "AdminClient", sps, CLIENT)
 
 local function import(skipBones)
-	for piece, size, bones in string.gmatch(INSTALL, "\t\t\t(%w+) = { size = Vector3%.new%(([^)]*)%)([^\n]*)") do
+	for piece, size, count in string.gmatch(INSTALL, "\t\t\t(%w+) = { size = Vector3%.new%(([^)]*)%)[^\n]-bones = (%d+)") do
 		local x, y, z = string.match(size, "([^,]+), ([^,]+), ([^,]+)")
-		local soft = tonumber(string.match(bones, "bones = (%d+)") or "0")
-		local file = if soft > 0 then "FieldKeeper_" .. piece else "FieldKeeper"
-		local top = world:FindFirstChild(file) or new("Model", file, world)
+		local top = new("Model", "FieldKeeper_" .. piece, world)
 		local mesh = new("MeshPart", "FieldKeeper_" .. piece, top)
 		mesh.Size, mesh.CFrame = Vector3.new(tonumber(x), tonumber(y), tonumber(z)), CFrame.new(5, 6, 7)
 		new("SurfaceAppearance", nil, mesh)
-		if soft > 0 and not skipBones then
-			local base = new("Bone", piece, mesh)
-			for i = 1, soft do new("Bone", "Swell" .. i, base) end
+		if not skipBones then
+			local above = mesh
+			for i = 1, tonumber(count) :: number do above = new("Bone", "Bone" .. i, above) end
 		end
 	end
 end
@@ -95,7 +93,7 @@ import(true)
 has(run(), "NOT FILED")
 for _, top in world:GetChildren() do top.Parent = nil end
 import()
-has(run(), "filed, 67 pieces")
+has(run(), "filed, 2 skinned meshes, 91 bones")
 has(run(), "the filed body stays")
 local report = run()
 has(report, "NPCs tab: already patched")
@@ -110,24 +108,20 @@ local root = new("Part", "HumanoidRootPart", rig)
 root.CFrame = CFrame.new(3, 4, 5) * CFrame.Angles(0, 1, 0)
 local body = CV.attach(rig, "FieldKeeper")
 body = CV.attach(rig, "FieldKeeper") -- a second time replaces the first
-local motors, far = 0, 0
+local welds, far = 0, 0
 for _, piece in body:GetChildren() do
-	local motor = piece:FindFirstChildOfClass("Motor6D")
-	assert(motor.Name == piece.Name and motor.Part1 == piece and #piece:GetChildren() >= 2)
-	assert(motor.Part0 == root or motor.Part0.Parent == body)
-	motors += 1
-	local at = motor.Part0.CFrame * motor.C0 * motor.C1:Inverse()
-	far = math.max(far, (at.Position - piece.CFrame.Position).Magnitude)
-	-- the joint sits at the pivot and its axes are the root's
-	local joint, pivot = root.CFrame:Inverse() * motor.Part0.CFrame * motor.C0, piece:GetAttribute("Pivot")
-	far = math.max(far, (joint.Position - pivot).Magnitude, (joint * Vector3.new(1, 2, 3) - pivot - Vector3.new(1, 2, 3)).Magnitude)
+	local weld = piece:FindFirstChildOfClass("Weld")
+	assert(weld.Part0 == root and weld.Part1 == piece and piece:FindFirstChildOfClass("SurfaceAppearance") and piece:FindFirstChildOfClass("Bone"))
+	welds += 1
+	local probe = Vector3.new(1, 2, 3)
+	far = math.max(far, (root.CFrame * weld.C0 * probe - piece.CFrame * probe).Magnitude)
 end
 local copies = 0
 for _, c in rig:GetChildren() do if c.Name == "FieldKeeper" then copies += 1 end end
-assert(motors == 67 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "joints off by " .. far)
-RS.Creatures.FieldKeeper.Head.Parent = nil
+assert(welds == 2 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "meshes off by " .. far)
+RS.Creatures.FieldKeeper.Eye:SetAttribute("Rest", nil)
 assert(not pcall(CV.attach, rig, "FieldKeeper") and rig:FindFirstChild("FieldKeeper") == body, "a failed attach must leave the old body")
-print("ok: " .. motors .. " joints, off by at most " .. far)
+print("ok: " .. welds .. " meshes, off by at most " .. far)
 '''
 
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:

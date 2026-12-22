@@ -1,11 +1,11 @@
 --!strict
--- Purpose: hangs a modelled creature on the character it sits on, as pieces that can be animated.
--- Dependencies: ReplicatedStorage.Creatures[id] (filed by roblox/install/install_creatures.lua). Server only: clients move the pieces (KeeperClient).
+-- Purpose: hangs a modelled creature on the character it sits on, as skinned meshes whose bones can be animated.
+-- Dependencies: ReplicatedStorage.Creatures[id] (filed by roblox/install/install_creatures.lua). Server only: clients move the bones (KeeperClient).
 -- Public: CreatureVisuals.attach(rig, id) -> Model (errors and leaves the rig as it was when it cannot), CreatureVisuals.list() -> { string }.
 --
--- A creature template is a Model of MeshParts named after their piece, with the attributes Pivot (Vector3), Rest (CFrame),
--- both measured from the rig's HumanoidRootPart, and ParentPiece (string; missing on the piece that hangs on the rig itself).
--- Every piece gets one Motor6D of its own name at its pivot. Its axes are the root's, so a Transform means the same on every piece.
+-- A creature template is a Model of skinned MeshParts with the attribute Rest (CFrame, measured from the rig's HumanoidRootPart).
+-- Each mesh is welded to the root and never moves by itself. The movement is in its Bones; a bone that several meshes share gets the
+-- same Transform in each.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -32,14 +32,11 @@ function CreatureVisuals.list(): { string }
 	return ids
 end
 
-local function join(piece: BasePart, holder: BasePart, holderRest: CFrame)
-	local at = CFrame.new(piece:GetAttribute("Pivot") :: Vector3)
-	local motor = Instance.new("Motor6D")
-	motor.Name = piece.Name
-	motor.Part0, motor.Part1 = holder, piece
-	motor.C0 = holderRest:Inverse() * at
-	motor.C1 = (piece:GetAttribute("Rest") :: CFrame):Inverse() * at
-	motor.Parent = piece
+local function join(piece: BasePart, root: BasePart, rest: CFrame)
+	local weld = Instance.new("Weld")
+	weld.Name = "ToRoot"
+	weld.Part0, weld.Part1, weld.C0 = root, piece, rest
+	weld.Parent = piece
 end
 
 function CreatureVisuals.attach(rig: Model, id: string): Model
@@ -54,15 +51,10 @@ function CreatureVisuals.attach(rig: Model, id: string): Model
 			if not piece:IsA("BasePart") then continue end
 			-- weightless and untouchable: the sleeper moves, fights and is hit as if it were not there
 			piece.Anchored, piece.CanCollide, piece.CanTouch, piece.CanQuery, piece.Massless = false, false, false, false, true
-			piece.CFrame = root.CFrame * (piece:GetAttribute("Rest") :: CFrame)
-			local above = piece:GetAttribute("ParentPiece")
-			if above then
-				local holder = body:FindFirstChild(above :: string)
-				assert(holder and holder:IsA("BasePart"), piece.Name .. " hangs on " .. tostring(above) .. ", which is missing")
-				join(piece, holder, holder:GetAttribute("Rest") :: CFrame)
-			else
-				join(piece, root, CFrame.identity)
-			end
+			local rest = piece:GetAttribute("Rest")
+			assert(typeof(rest) == "CFrame", piece.Name .. " has no Rest")
+			piece.CFrame = root.CFrame * rest
+			join(piece, root, rest)
 		end
 		body.Parent = rig
 	end)
