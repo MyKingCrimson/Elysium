@@ -6,7 +6,13 @@ store:SetAttribute("WT_Epoch", 0)
 store:SetAttribute("Life_hearthholm", true)
 local folder = Instance.new("Folder", store)
 folder.Name = "LifePropModels"
-for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropGrapes", "PropCoin" }) do Instance.new("MeshPart", folder).Name = n end
+for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropGrapes", "PropCoin", "PropPole", "PropBarrel" }) do Instance.new("MeshPart", folder).Name = n end
+
+-- two with a pole and one with a barrel, on the lanes of the village
+local town = Data.towns.hearthholm.people
+town.bearer = { speed = 3.6, pair = 6.4, day = { { 7, "road_in", "stand", "pole" }, { 10, "well", "home" } } }
+town.bearer_2 = { with = "bearer", pair = 6.4 }
+town.roller = { speed = 3, day = { { 7, "road_in", "stand", "barrel" }, { 10, "well", "home" } } }
 
 local people = {}
 TAGS.LoreNpc, TAGS.LifeMover = {}, {}
@@ -58,9 +64,31 @@ check(has("smith", 2) and (EMITTED.sparks or 0) > 50, "sparks at the forge: " ..
 play(9, 20, Vector3.new(-6650, 130, 4750))
 check(has("hh_farmhand", 1) and (EMITTED.straw or 0) > 10, "straw at the rake: " .. tostring(EMITTED.straw))
 -- the pail goes to the tavern and is put down there
-local pail = false
-play(8, 150, Vector3.new(-6900, 130, 4780), function() pail = pail or has("hh_villager_1", 1) end)
+local pail, held = false, 0
+play(8, 150, Vector3.new(-6900, 130, 4780), function()
+	pail = pail or has("hh_villager_1", 1)
+	if pail and has("hh_villager_1", 1) then held += 1 end
+end)
+check(held > 60, "the pail stays in the hand all the way: " .. held)
 check(pail and has("hh_villager_1", 0), "the pail is carried and put down")
+-- the pole lies in line with both, the barrel rolls on the ground
+local poled, rolled, least = 0, {}, 1
+play(7, 90, Vector3.new(-6900, 130, 4780), function()
+	local a, b = people.bearer, people.bearer_2
+	local ut, vt = a:FindFirstChild("UpperTorso"), b:FindFirstChild("UpperTorso")
+	local pole = a:FindFirstChild("LifeProp") or b:FindFirstChild("LifeProp")
+	if pole then
+		check(not (a:FindFirstChild("LifeProp") and b:FindFirstChild("LifeProp")), "one pole for the two")
+		local weld = pole:FindFirstChildOfClass("Weld")
+		local cf, front, rear = weld.Part0.CFrame * weld.C0, weld.Part0, weld.Part0 == ut and vt or ut
+		poled += 1
+		least = math.min(least, cf.LookVector:Dot((front.Position - rear.Position).Unit))
+	end
+	local barrel = people.roller:FindFirstChild("LifeProp")
+	if barrel then rolled[barrel:FindFirstChildOfClass("Weld").C0.UpVector.Y > 0] = true end
+end)
+check(poled > 50 and least > 0.95, ("the pole points from the one behind to the one in front: %d frames, %.2f"):format(poled, least))
+check(rolled[true] and rolled[false], "the barrel turns over")
 -- the evening: they pass each other and nod, and sit round the fire
 nodded = {}
 play(17.5, 400, Vector3.new(-6890, 130, 4850))

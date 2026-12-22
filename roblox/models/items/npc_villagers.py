@@ -849,6 +849,28 @@ def mallet():
     return _prop([_rod("Handle", (0, 0, 0.72), (0, 0, -1.44), 0.065, "Cloth#E2C08C~s0.8"), head, rings])
 
 
+def pole():
+    """A carrying pole for two right shoulders (0, 0, 0 = on the shoulder of the one in front, y back), a tub of herring hung in the middle."""
+    mid, rope = 3.2, "Cloth#B09A68~s2"
+    fish = [S.bar(f"Fish{i}", "Bone", [(x, y, -2.0), (x * 0.96, y * 0.96, -1.72), (x * 0.8, y * 0.8, -1.5)], [(0.13, 0.1), (0.15, 0.11), (0.03, 0.025)], segs=6, square=2, fine_family=("Bone#8FA3AE~r0.6~h0.15", "Bone#A9B9C0~r0.6~h0.15", "Bone#7C929E~r0.6~h0.15")[i % 3])
+            for i, (x, y) in enumerate([(0, 0)] + [(0.3 * np.cos(t), 0.3 * np.sin(t)) for t in np.linspace(0.3, 5.5, 5)] + [(0.55 * np.cos(t), 0.55 * np.sin(t)) for t in np.linspace(0, 5.6, 9)])]
+    tub = S.turned("Tub", "Timber", [(0.72, -1.78), (0.8, -1.78), (0.62, -2.72), (0, -2.72)], 12, fine_family="Timber#A9824F~g~s2")
+    hoops = [S.loop(f"Hoop{z}", "Iron", lambda u, z=z, r=r: (r * np.sin(2 * np.pi * u), r * np.cos(2 * np.pi * u), z + 0 * u), (0.05, 0.02), 12, 4, side=(0, 0, 1), families=["Iron#6E6A64~r1.1~w0.6~h0.2"]) for z, r in ((-1.95, 0.79), (-2.5, 0.68))]
+    ropes = [_rod(f"Rope{s}", (0, 0.1 * s, -0.02), (0, 0.76 * s, -1.84), 0.035, rope, "Cloth", 5) for s in (-1, 1)]
+    knot = S.turned("Knot", "Cloth", [(0.08, 0.16), (0.12, 0.13), (0.12, -0.13), (0.08, -0.16)], 8, rot=(90, 0, 0), fine_family=rope)
+    return _prop([S.bar("Pole", "Timber", [(0, -2.75, 0), (0, 2.3, 0), (0, 7.4, 0)], [(0.08, 0.08), (0.1, 0.1), (0.08, 0.08)], side=(1, 0, 0), segs=8, fine_family="Timber#B08A56~g~s2"),
+                  _moved([tub, hoops, ropes, knot, fish], (0, mid, -0.03), (0, 0, 0))])
+
+
+def barrel():
+    """A cask lying on its side, its axis from left to right, (0, 0, 0) in the middle: it is rolled along by hand."""
+    wood = "Timber#B98A54~g~s2"
+    staves = S.turned("Cask", "Timber", [(0, 1.18), (0.74, 1.18), (0.78, 1.25), (0.9, 0.7), (0.98, 0), (0.9, -0.7), (0.78, -1.25), (0.74, -1.18), (0, -1.18)], 14, rot=(0, 90, 0), fine_family=wood)
+    hoops = [S.turned(f"Hoop{k}", "Iron", [(r - 0.03, 0.09), (r + 0.035, 0.08), (r + 0.035, -0.08), (r - 0.03, -0.09)], 14, at=(k, 0, 0), rot=(0, 90, 0), fine_family="Iron#5E5A56~r1.1~w0.6~h0.2") for k, r in ((-1.02, 0.83), (-0.5, 0.925), (0.5, 0.925), (1.02, 0.83))]
+    bung = S.turned("Bung", "Timber", [(0, 0.06), (0.1, 0.05), (0.11, -0.05)], 8, at=(0, 0, 0.99), fine_family="Timber#C49A5E~s2")
+    return _prop([staves, hoops, bung])
+
+
 def bunch():
     """One bunch of dark grapes with its leaf, lying on an open hand (0, 0, 0): big round berries, few enough to tell apart."""
     ball = [(0.155 * np.sin(t), 0.155 * np.cos(t)) for t in np.linspace(0, np.pi, 17)]
@@ -868,7 +890,7 @@ ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbo
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropPole": pole, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

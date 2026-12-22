@@ -18,8 +18,8 @@ export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [n
 export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string, carry: string? }
 export type Leg = { from: { number }, to: { number }, length: number, start: number, walk: number } -- walk first, then wait at `to`
 export type Graze = { legs: { Leg }, loop: number, from: number, to: number, speed: number }
-export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number, graze: Graze?, gait: boolean }
-export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string? }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, pair: number, second: boolean, partner: string?, cover: string?, side: number, graze: Graze?, gait: boolean }
+export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string?, partner: string? }
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
 local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
@@ -259,7 +259,8 @@ local function grazing(gr: Graze, pos: number): Where
 end
 
 -- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }; the fourth
--- thing in a row = what they carry on the way there
+-- thing in a row = what they carry on the way there. Two with one load between them: the first has the day and pair = studs between
+-- them, the second { with = first, pair = the same }. They turn round on the spot, so whoever came last goes first on the way back.
 function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }, graze: { [string]: any }?): { [string]: Mover }
 	local out: { [string]: Mover } = {}
 	for id, p in pairs(people) do
@@ -276,17 +277,20 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0, graze = nil, gait = false }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, pair = p.pair or 0, second = false, partner = nil, cover = p.cover, side = p.side or 0, graze = nil, gait = false }
 		end
 	end
 	for id, p in pairs(people) do
 		local lead = p.with and out[p.with]
-		if lead then
-			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = p.side or lead.side, graze = nil, gait = p.gait == true }
+		if lead and p.pair then
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = nil, behind = 0, pair = p.pair, second = true, partner = p.with, cover = nil, side = lead.side, graze = nil, gait = false }
+			lead.partner = id
+		elseif lead then
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, pair = 0, second = false, partner = nil, cover = nil, side = p.side or lead.side, graze = nil, gait = p.gait == true }
 		end
 	end
 	for id, a in pairs(graze or {}) do
-		out[id] = { id = id, graph = g, speed = a.speed, days = {}, cycle = clock.cycle, leader = nil, behind = 0, cover = nil, side = 0,
+		out[id] = { id = id, graph = g, speed = a.speed, days = {}, cycle = clock.cycle, leader = nil, behind = 0, pair = 0, second = false, partner = nil, cover = nil, side = 0,
 			graze = wander(id, a, clock.posFromClock), gait = true }
 	end
 	return out
@@ -338,6 +342,12 @@ local function playing(w: Where, since: number, left: number, phase: number): Wh
 	return w
 end
 
+-- Of two who carry together: does this one go first on the way to stop number i?
+local function leads(m: Mover, cycle: number, i: number): boolean
+	local n = (i - 1) % #m.days[cycle % #m.days + 1] + 1
+	return (n % 2 == 1) ~= m.second
+end
+
 function M.at(m: Mover, cycle: number, pos: number): Where
 	if m.graze then
 		return grazing(m.graze, pos)
@@ -358,7 +368,7 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		return still(m, to, s.act)
 	end
 	local walked = gone * m.speed
-	if not m.leader and (walked >= path.length or path.length < 0.1) then
+	if m.pair == 0 and not m.leader and (walked >= path.length or path.length < 0.1) then
 		local w = still(m, to, s.act)
 		if s.act == "play" then
 			local n, nc = day[i + 1], cycle
@@ -371,7 +381,14 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		end
 		return w
 	end
-	local d = math.min(walked, path.length) - m.behind
+	local moving = walked < path.length
+	local d, carry = math.min(walked, path.length) - m.behind, s.carry
+	if m.pair > 0 then
+		local first = leads(m, c, i)
+		moving = walked < path.length - m.pair
+		d = math.min(walked, path.length - m.pair) + (first and m.pair or 0)
+		carry = carry and not first and carry .. "_rear" or carry
+	end
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before
 		local a, ac = stopAt(m, cycle, i - 2)
 		local before = M.path(m.graph, spotOf(a, ac), from)
@@ -389,13 +406,12 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	if len < 1e-3 then
 		dx, dz, len = 0, -1, 1
 	end
-	local moving = walked < (M.path(m.graph, from, to) :: Path).length
 	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
 	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
 	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
 	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0,
-		carry = moving and s.carry or nil }
+		carry = moving and carry or nil, partner = m.partner }
 end
 
 -- The moment somebody is living in, once a talk has kept them: time stands still while held, then runs faster until they
@@ -522,6 +538,30 @@ function M.problems(movers: { [string]: Mover }): { string }
 		end
 	end
 	for id, m in pairs(movers) do
+		for c = 0, (m.pair > 0 and not m.second) and #m.days - 1 or -1 do
+			local day = m.days[c + 1]
+			if #day % 2 == 1 then
+				table.insert(out, string.format("%s: two who carry together need an even number of stops a day (day %d)", id, c))
+			end
+			for i, s in ipairs(day) do
+				local b = stopAt(m, c + #m.days, i - 1)
+				local a = stopAt(m, c + #m.days, i - 2)
+				local way = M.path(m.graph, b.spots[1], s.spots[1])
+				local before = M.path(m.graph, a.spots[1], b.spots[1])
+				if not way or not before then
+					continue
+				end
+				if way.length < 2 * m.pair then
+					table.insert(out, string.format("%s: %s to %s is too short for two with a load", id, b.spots[1], s.spots[1]))
+				end
+				-- they turn round on the spot, so the new way begins as the old one ended
+				local x, _, z = along(way, m.pair)
+				local bx, _, bz = along(before, before.length - m.pair)
+				if (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
+					table.insert(out, string.format("%s: at %s the way on is not the way they came", id, b.spots[1]))
+				end
+			end
+		end
 		if m.cover and not m.graph.spots[m.cover] then
 			table.insert(out, string.format("%s: no cover %s", id, m.cover))
 		end

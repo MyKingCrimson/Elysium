@@ -29,10 +29,11 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
+local modelOf: { [string]: Model } = {} -- by LifeId: who carries the other end
 local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
@@ -76,6 +77,7 @@ local function add(inst: Instance)
 	end
 	local hum = inst:FindFirstChildOfClass("Humanoid")
 	local cf = inst:GetPivot()
+	modelOf[id] = inst
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
 		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
@@ -131,7 +133,7 @@ end
 local function actingOf(model: Model): Acting
 	local a = acting[model]
 	if not a then
-		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0 }
+		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0, rolled = 0 }
 		acting[model] = a
 	end
 	return a
@@ -328,8 +330,13 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	if a.carry and a.c > 0 then
 		lay(pose, Acts[a.carry], a.c, 0, 1)
 	end
-	local busy = ease > 0.3 and act or a.carry and Acts[a.carry] or nil
+	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
+	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
 	Fx.hold(model, busy and busy.tool, busy and busy.set)
+	if a.carry and w then
+		a.rolled += w.speed * dt
+		Fx.along(model, w.partner and modelOf[w.partner], a.rolled)
+	end
 	if ease > 0 then
 		local t = now + #model.Name * 1.7
 		lay(pose, act, ease, t, 1, a.up)
@@ -404,6 +411,10 @@ function M.start(shown: (Model, boolean) -> ())
 	for _, tag in ipairs({ "LoreNpc", "LifeMover" }) do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(watch)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(m)
+			local b = bodies[m :: Model]
+			if b and modelOf[b.id] == m then
+				modelOf[b.id] = nil
+			end
 			bodies[m :: Model] = nil
 		end)
 		for _, m in ipairs(CollectionService:GetTagged(tag)) do

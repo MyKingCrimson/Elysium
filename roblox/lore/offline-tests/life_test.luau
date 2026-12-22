@@ -24,6 +24,8 @@ check(Path.path(g, "well", "far") ~= nil, "a lane that crosses another joins it"
 local people = {
 	farmer = { speed = 5, side = 1, cover = "home", day = { { 6, "field", "rake" }, { 12, { "well", "far" }, "sit" }, { 19, "home", "home" } } },
 	cart = { with = "farmer", behind = 8 },
+	bearer = { speed = 3.6, pair = 6.4, day = { { 7, "far", "stand" }, { 9, "home", "stand", "pole" }, { 11, "far", "stand" }, { 13, "home", "home", "pole" } } },
+	bearer_2 = { with = "bearer", pair = 6.4 },
 	walker = { speed = 5, days = { { { 8, "far", "stand" } }, { { 8, "home", "stand" } } } },
 }
 local movers = Path.compile(g, people, clock)
@@ -55,6 +57,26 @@ do -- the cart keeps its distance on the road
 	local t = clock.cycle * 2 + clock.posFromClock(12) + 55
 	local a, b = Path.now(movers.farmer, t, clockAt), Path.now(movers.cart, t, clockAt)
 	check(gap(a, b) > 4 and gap(a, b) < 9, "cart behind its leader: " .. gap(a, b))
+end
+do -- two with a pole: always as far apart as it is long, but for a bend; the load only one way, its front always with the one who goes first
+	local loaded, worst, fronts = 0, 6.4, {}
+	for t = clock.cycle * 2, clock.cycle * 3 do
+		local a, b = Path.now(movers.bearer, t, clockAt), Path.now(movers.bearer_2, t, clockAt)
+		worst = math.min(worst, gap(a, b))
+		check(a.moving == b.moving and a.inside == b.inside and gap(a, b) < 6.5, "the two with the pole at " .. t)
+		check((a.carry == nil) == (b.carry == nil), "both carry or none")
+		if a.carry then
+			loaded += 1
+			check(a.carry ~= b.carry and a.spot == "home", "one front, one rear, on the way home only")
+			local first, last = if a.carry == "pole" then a else b, if a.carry == "pole" then b else a
+			check((first.x - last.x) * first.dx + (first.z - last.z) * first.dz > 2, "the front goes first at " .. t)
+			fronts[first == a and "a" or "b"] = true
+		end
+	end
+	check(loaded > 60 and worst > 4.4, string.format("loaded for %d s, never closer than %.1f", loaded, worst))
+	check(movers.bearer.partner == "bearer_2" and movers.bearer_2.partner == "bearer", "they know each other")
+	local odd = Path.compile(g, { a = { speed = 4, pair = 6, day = { { 7, "far", "stand" }, { 9, "home", "stand" }, { 12, "well", "stand" } } }, b = { with = "a", pair = 6 } }, clock)
+	check(#Path.problems(odd) >= 1, "an odd number of stops is found")
 end
 do -- rain: they run, are inside, come back without a jump
 	for _, at in ipairs({ 20, 300, 1390, 1420, 2600 }) do

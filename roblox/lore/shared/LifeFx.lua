@@ -2,7 +2,8 @@
 -- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
--- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them; burst(kind, cf): sparks or straw once;
+-- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
+--   along(model, other?, rolled): a load shared with somebody in line with them, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +15,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart } }
+type Held = { tool: string?, set: string?, made: { BasePart }, def: any }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -61,7 +62,30 @@ function M.hold(model: Model, tool: string?, set: string?)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, made = made, def = tool and Props[tool] } else nil :: any
+end
+
+-- Every frame near the camera, for the two kinds of load that do not sit still on the body.
+function M.along(model: Model, other: Model?, rolled: number)
+	local h = held[model]
+	local def, p = h and h.def, h and h.made[1]
+	local weld = p and p:FindFirstChildOfClass("Weld")
+	if not (weld and def and (def.partner or def.roll)) then
+		return
+	end
+	local on = weld.Part0 :: BasePart
+	if def.roll then
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
+		weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-rolled / def.roll, 0, 0)
+		return
+	end
+	local rear = other and other:FindFirstChild(def.part) :: BasePart?
+	if rear then
+		local at = Vector3.new(table.unpack(def.at))
+		local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
+		weld.C0 = on.CFrame:ToObjectSpace(CFrame.lookAt(a, a * 2 - b) * CFrame.new(table.unpack(def.middle)))
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
