@@ -150,12 +150,12 @@ local spawns: { Spawn } = {
 	{ id = "venn", outfit = "wall_paladin", barks = "lumengard", faction = "paladins", look = { beard = "Boxed" } },
 	{ id = "pell", outfit = "flame_priest", barks = "lumengard", faction = "asthopholean" },
 	{ id = "corwen", place = "lumengard.convoy", offset = { 5, 0, 0 }, outfit = "hired_blade",
-		look = { wears = { "StormPatch" } }, onlyWhen = { notFlag = "met_thirteenth" } },
+		onlyWhen = { notFlag = "met_thirteenth" } },
 	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean", look = { beard = "Strap" } },
 	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
 	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre", look = { beard = "Full" } },
 	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre", look = { wears = { "ForgeGoggles" } } },
-	{ id = "orrin", outfit = "scholar", faction = "astorre", look = { beard = "OnePlait", beardDye = 11, hairDye = 11, wears = { "Loupe" } } },
+	{ id = "orrin", outfit = "scholar", faction = "astorre", look = { beard = "OnePlait", beardDye = 11, hairDye = 11 } },
 	{ id = "haggler", outfit = "hired_blade", barks = "astorre", look = { wears = { "TrophyTooth" } } },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
 	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
