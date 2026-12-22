@@ -43,7 +43,9 @@ RaceBodies.CFG = {
 	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
 	-- collars and shoulder caps), Tail (changes its pose)
 	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
-	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso" },
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap" },
+	-- OpenCap = the helmet is an open cap: these slots stay in sight although it hides the hair
+	ShowUnderOpenCap = { Ears = true },
 	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
@@ -506,7 +508,10 @@ end
 
 -- Is this race part under a helmet or under armour?
 local function isCovered(char: Model, p: Instance): boolean
-	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then return true end
+	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then
+		local open = CFG.ShowUnderOpenCap[p:GetAttribute("RaceSlot")] and char:GetAttribute(CFG.CoveredAttr .. "OpenCap") == true
+		if not open then return true end
+	end
 	local under = p:GetAttribute("HideUnder")
 	return under ~= nil and char:GetAttribute(CFG.CoveredAttr .. under) == true
 end
@@ -604,7 +609,8 @@ end
 
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is
 -- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
--- changes to it, as a new part in the same slot.
+-- changes to it, as a new part in the same slot. OpenCap = the helmet leaves the ears free. Call it after
+-- ElysiumHeadCovered is set.
 function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	for _, name in ipairs(CFG.CoverKeys) do
 		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
@@ -614,7 +620,7 @@ function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	if not holder then return end
 	for _, p in ipairs(holder:GetChildren()) do
 		if not p:IsA("BasePart") then continue end
-		if p:GetAttribute("HideUnder") then p.Transparency = if isCovered(char, p) then 1 else 0 end
+		if p:GetAttribute("HideUnder") or p:GetAttribute("HideUnderHelm") then p.Transparency = if isCovered(char, p) then 1 else 0 end
 		local other = OTHER_POSE[p.Name]
 		if other and other.covered == (covered[other.slot.slot] == true) then
 			local t = template(other.mesh.name)

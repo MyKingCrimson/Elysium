@@ -263,6 +263,25 @@ for id, r in RB.Races do
 		assert(male[k] == female[k] and male[k] ~= nil, id .. " " .. k)
 	end
 end
+-- ears: in sight bare-headed and under an open cap, hidden under a closed helmet; horns hide under both
+for id, r in RB.Races do
+	local char = body()
+	local function check(helmet, open, when)
+		char:SetAttribute(RB.CFG.HeadCoveredAttr, helmet)
+		for _, again in { false, true } do
+			RB.setCovered(char, { OpenCap = open })
+			if again then RB.decorate(char, id, {}) end
+			for _, p in char:FindFirstChild(RB.CFG.PartsModel) and char:FindFirstChild(RB.CFG.PartsModel):GetChildren() or {} do
+				local slot = p:GetAttribute("RaceSlot")
+				local hidden = helmet and RB.CFG.HideUnderHelm[slot] == true and not (open and slot == "Ears")
+				assert((p.Transparency == 1) == hidden, id .. " " .. slot .. " " .. when)
+			end
+		end
+	end
+	RB.decorate(char, id, {})
+	check(false, false, "bare") check(true, false, "closed helmet") check(true, true, "open cap") check(false, false, "bare again")
+end
+print("ok: ears under open caps and closed helmets")
 print("ok: male and female on every people, old saves keep the standard body")
 """
 
