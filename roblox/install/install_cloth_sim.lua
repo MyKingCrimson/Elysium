@@ -76,7 +76,8 @@ local ClothData = {
 		-- Hold: it hangs over the legs in straight falls, widest at the hem (Solver.drape); how hard it is drawn to that (studs/s^2 a stud).
 		-- Blocks: body parts the cloth may never be inside or in front of, taken as solid boxes with their armour.
 		-- Bare: blocks that ignore the armour on them and grow by this many studs (a cloth that hangs from under a shoulder cap).
-		-- Grow: blocks that keep their armour and stand off by this many studs instead of BlockMargin.
+		-- Grow: blocks that keep their armour and stand off by this many studs before and behind instead of BlockMargin (the sides stay close).
+		-- Open: its front is open and parts for a knee.
 		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
 		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -86,34 +87,39 @@ local ClothData = {
 		-- The same cape grown long and torn into strips (the Mourner of the Wastes).
 		TornCape = { Mesh = "TornCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirtLong",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		CoatSkirt = { Mesh = "CoatSkirt", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		CoatSkirt = { Mesh = "CoatSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- Arming coats under the ore armours: folds in the mesh, open over the shins, one riding vent at the back.
-		ArmingSkirt = { Mesh = "ArmingSkirt", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		ArmingSkirtLong = { Mesh = "ArmingSkirtLong", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirt = { Mesh = "ArmingSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		ArmingSkirtLong = { Mesh = "ArmingSkirtLong", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The quilted arming skirt with an embroidered hem (Steel).
-		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
-		LadyGown = { Mesh = "LadyGown", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
-			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
-		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- Hunters' coat skirts (hide sets): one thick hide, open in front, one tail lapped over the other behind; knee, mid-calf and ankle length.
-		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
-			Grow = { LeftLowerLeg = 0.2, RightLowerLeg = 0.2, LeftFoot = 0.2, RightFoot = 0.2 } },
-		SplitSkirt = { Mesh = "SplitSkirt", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SplitSkirt = { Mesh = "SplitSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
-			Grow = { LeftLowerLeg = 0.2, RightLowerLeg = 0.2, LeftFoot = 0.2, RightFoot = 0.2 } },
-		SplitSkirtLong = { Mesh = "SplitSkirtLong", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SplitSkirtLong = { Mesh = "SplitSkirtLong", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
-			Grow = { LeftLowerLeg = 0.2, RightLowerLeg = 0.2, LeftFoot = 0.2, RightFoot = 0.2 } },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
 		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -132,7 +138,7 @@ local ClothData = {
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
 		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number? } },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Open: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -155,6 +161,8 @@ local ClothData = {
 		Teleport = 12,
 		MaxStretch = 1.08,
 	},
+	-- Skirts with an open front (Kinds[..].Open): they swing less, or the parted front beats at every stride. Only what differs.
+	Skirt = { Damping = 14 } :: { [string]: number },
 	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
 	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
@@ -167,6 +175,7 @@ local ClothData = {
 	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
 	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
 	CarryCling = 1.2, -- ...and against it
+	LateMost = 0.4, -- studs a skirt may be drawn further in than it falls over the limbs now
 	Follow = 40, -- how fast the drawn sheet closes in on the simulated one, per second: lower is calmer, higher shows every knock of a knee
 	FollowTurn = 0, -- how much of a turn on the feet the drawn sheet makes at once
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
@@ -176,10 +185,15 @@ local ClothData = {
 	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
 	LiftTime = 0.03, -- seconds in which a limb lifts it
+	SinkStill = 0.1, SinkSpeed = 10, -- ...and when the wearer stands; the full SinkTime from this speed on (studs/s)
 	SinkTime = 0.8, -- seconds in which such a cloth sinks back most of the way after a limb has lifted it (a stride takes about 0.5, so in a run it stays out)
+	CornerLeast = 0.2, CornerTime = 0.05, -- studs a corner of a skirt always counts as pushed each way; seconds it takes to turn after the legs
+	PartFrom = 0.35, PartOver = 0.4, -- an open front begins to part when a knee is this many studs before it, and is fully open this much later
+	PartTime = 0.15, CloseTime = 1.5, -- seconds it takes to part, and to close again
 	CornerSharp = 6, -- how close to a corner of the body a column must hang to look out over it
 	ArmorModel = "ElysiumArmor", -- ArmorVisuals' model of worn pieces under a character
 	ArmorPartAttribute = "BodyPart", -- on each worn piece: the limb it sits on
+	ArmorGap = 0.08, -- studs a skirt or cape keeps from worn armour that sticks out further than its own room round the limb
 	MaxArmorMargin = 0.6, -- studs of armour thickness counted at most (a pauldron's crest is not a wall)
 	OverRadius = 0.24, -- studs an outer cloth keeps from each point of the cloth under it
 
@@ -873,8 +887,9 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
-local THIN = table.clone(Data.Solver)
+local THIN, SKIRT = table.clone(Data.Solver), table.clone(Data.Solver)
 for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
+for key, value in pairs(Data.Skirt) do (SKIRT :: any)[key] = value end
 
 type Reach = { left: number, right: number, front: number, back: number }
 type Entry = {
@@ -892,6 +907,9 @@ type Entry = {
 	shape: { vector }, -- each point's place from its pin in the cut shape: away from the body, down, along
 	snug: { number }, -- how far the body reaches past each pin where it stands
 	hang: Solver.Hang?, -- how it fell over the limbs a frame ago
+	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
+	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
+	speed: number, -- studs/s the wearer moves, evened out
 	down: Vector3, -- the body's own down while it rolls
 	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
@@ -964,7 +982,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Kinds[kind].Open and SKIRT or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -983,7 +1001,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -1125,13 +1143,17 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 		if limb and limb:IsA("BasePart") then
 			local bare = spec.Bare and spec.Bare[name]
 			local frame, grow = limb.CFrame, bare or (spec.Grow and spec.Grow[name]) or Data.BlockMargin
+			local side = (grow + (bare or Data.BlockMargin)) * 0.5
 			local reach = (not bare and entry.armor[name]) or NO_ARMOR
-			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
+			-- thin armour lies inside the room the cloth already keeps from the limb; only what sticks out of it pushes further
+			local over = if bare then 0 else Data.ArmorGap
+			local right, left = math.max(side, reach.right + over), math.max(side, reach.left + over)
+			local back, front = grow + reach.back, grow + reach.front
 			table.insert(list, {
 				room = grow,
-				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				centre = (frame * Vector3.new((right - left) * 0.5, 0, (back - front) * 0.5)) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
 				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
-				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow + (reach.back + reach.front) * 0.5)) :: any,
+				half = (limb.Size * 0.5 + Vector3.new((right + left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, (back + front) * 0.5)) :: any,
 			})
 		end
 	end
@@ -1198,6 +1220,41 @@ local function outwardOf(entry: Entry): { vector }?
 		list[col] = frame:VectorToWorldSpace(away) :: any
 	end
 	return list
+end
+
+-- At the corners of the body a skirt goes the way the legs push it: a knee swung forward takes it forward, not sideways as
+-- well, or a runner's skirt blows up round. An open front parts: a knee comes out between the two edges, and they hang
+-- beside the thighs until the legs are still.
+local function aimCorners(entry: Entry, outward: { vector }, boxes: { Solver.Box }, frame: CFrame, dt: number)
+	local follow, part, close = 1 - math.exp(-dt / Data.CornerTime), 1 - math.exp(-dt / Data.PartTime), math.exp(-dt / Data.CloseTime)
+	local open = Data.Kinds[entry.kind].Open
+	for col, away in ipairs(entry.away) do
+		local parts = open and away.Z < -0.25
+		if parts or math.min(math.abs(away.X), math.abs(away.Z)) > 0.25 then
+			local x: vector, z: vector = (frame.RightVector * math.sign(entry.restLocal[col].X)) :: any, (frame.LookVector * -math.sign(away.Z)) :: any
+			local side, front = Data.CornerLeast, Data.CornerLeast
+			for _, box in ipairs(boxes) do
+				local to = box.centre - entry.pins[col]
+				local a, b, c = box.x * box.half.x, box.y * box.half.y, box.z * box.half.z
+				local overX = vector.dot(to, x) + math.abs(vector.dot(a, x)) + math.abs(vector.dot(b, x)) + math.abs(vector.dot(c, x))
+				local overZ = vector.dot(to, z) + math.abs(vector.dot(a, z)) + math.abs(vector.dot(b, z)) + math.abs(vector.dot(c, z))
+				-- only the leg on its own side counts
+				side = math.max(side, overX * math.clamp(1 + overZ / Data.LimbFade, 0, 1))
+				front = math.max(front, overZ * math.clamp(1 + overX / Data.LimbFade, 0, 1))
+			end
+			local gap = 0
+			if parts then
+				gap = entry.gap[col] or 0
+				local wide = math.clamp((front - Data.PartFrom) / Data.PartOver, 0, 1)
+				gap = math.max(gap + (math.max(wide, gap) - gap) * part, wide + (gap - wide) * close)
+				entry.gap[col] = gap
+			end
+			local angle = entry.aim[col] or math.atan2(math.abs(away.Z), math.abs(away.X))
+			angle += ((if parts and math.abs(away.X) < 0.25 then math.pi / 2 else math.atan2(front, side)) * (1 - gap) - angle) * follow
+			entry.aim[col] = angle
+			outward[col] = x * math.cos(angle) + z * math.sin(angle)
+		end
+	end
 end
 
 -- While the body rolls, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
@@ -1273,6 +1330,7 @@ local function advance(entry: Entry, dt: number)
 		table.clear(entry.shown)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
+	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
 	carry(entry, partCFrame, dt)
 	local with = math.max(entry.share, Data.FollowTurn)
 	local here = partCFrame.Position
@@ -1284,7 +1342,10 @@ local function advance(entry: Entry, dt: number)
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
 		down = if down.Magnitude > 0.05 then down.Unit else entry.down
-		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / Data.SinkTime), math.exp(-dt / Data.LiftTime))
+		aimCorners(entry, outward, boxes, partCFrame, dt)
+		-- standing still it sinks at once; in a run it stays out from stride to stride
+		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime))
 		entry.hang = hang
 	end
 	Solver.step(cloth, entry.pins, dt, {
@@ -1306,6 +1367,10 @@ local function advance(entry: Entry, dt: number)
 			local col = (i - 1) % cols + 1
 			local short = -Data.InwardSlack - vector.dot(drawn[i] - entry.pins[col], outward[col])
 			if short > 0 then drawn[i] += outward[col] * short end
+			if hang and Data.Kinds[entry.kind].Open then -- nor so late that a foot comes through
+				local least = hang.bare[i] - Data.LateMost - vector.dot(drawn[i] - entry.pins[col], hang.out[col])
+				if least > 0 then drawn[i] += hang.out[col] * least end
+			end
 		end
 	end
 	for row = 2, rows do

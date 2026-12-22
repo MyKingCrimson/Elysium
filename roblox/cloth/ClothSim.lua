@@ -12,8 +12,9 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
-local THIN = table.clone(Data.Solver)
+local THIN, SKIRT = table.clone(Data.Solver), table.clone(Data.Solver)
 for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
+for key, value in pairs(Data.Skirt) do (SKIRT :: any)[key] = value end
 
 type Reach = { left: number, right: number, front: number, back: number }
 type Entry = {
@@ -31,6 +32,9 @@ type Entry = {
 	shape: { vector }, -- each point's place from its pin in the cut shape: away from the body, down, along
 	snug: { number }, -- how far the body reaches past each pin where it stands
 	hang: Solver.Hang?, -- how it fell over the limbs a frame ago
+	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
+	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
+	speed: number, -- studs/s the wearer moves, evened out
 	down: Vector3, -- the body's own down while it rolls
 	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
@@ -103,7 +107,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Kinds[kind].Open and SKIRT or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -122,7 +126,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -264,13 +268,17 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 		if limb and limb:IsA("BasePart") then
 			local bare = spec.Bare and spec.Bare[name]
 			local frame, grow = limb.CFrame, bare or (spec.Grow and spec.Grow[name]) or Data.BlockMargin
+			local side = (grow + (bare or Data.BlockMargin)) * 0.5
 			local reach = (not bare and entry.armor[name]) or NO_ARMOR
-			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
+			-- thin armour lies inside the room the cloth already keeps from the limb; only what sticks out of it pushes further
+			local over = if bare then 0 else Data.ArmorGap
+			local right, left = math.max(side, reach.right + over), math.max(side, reach.left + over)
+			local back, front = grow + reach.back, grow + reach.front
 			table.insert(list, {
 				room = grow,
-				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				centre = (frame * Vector3.new((right - left) * 0.5, 0, (back - front) * 0.5)) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
 				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
-				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow + (reach.back + reach.front) * 0.5)) :: any,
+				half = (limb.Size * 0.5 + Vector3.new((right + left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, (back + front) * 0.5)) :: any,
 			})
 		end
 	end
@@ -337,6 +345,41 @@ local function outwardOf(entry: Entry): { vector }?
 		list[col] = frame:VectorToWorldSpace(away) :: any
 	end
 	return list
+end
+
+-- At the corners of the body a skirt goes the way the legs push it: a knee swung forward takes it forward, not sideways as
+-- well, or a runner's skirt blows up round. An open front parts: a knee comes out between the two edges, and they hang
+-- beside the thighs until the legs are still.
+local function aimCorners(entry: Entry, outward: { vector }, boxes: { Solver.Box }, frame: CFrame, dt: number)
+	local follow, part, close = 1 - math.exp(-dt / Data.CornerTime), 1 - math.exp(-dt / Data.PartTime), math.exp(-dt / Data.CloseTime)
+	local open = Data.Kinds[entry.kind].Open
+	for col, away in ipairs(entry.away) do
+		local parts = open and away.Z < -0.25
+		if parts or math.min(math.abs(away.X), math.abs(away.Z)) > 0.25 then
+			local x: vector, z: vector = (frame.RightVector * math.sign(entry.restLocal[col].X)) :: any, (frame.LookVector * -math.sign(away.Z)) :: any
+			local side, front = Data.CornerLeast, Data.CornerLeast
+			for _, box in ipairs(boxes) do
+				local to = box.centre - entry.pins[col]
+				local a, b, c = box.x * box.half.x, box.y * box.half.y, box.z * box.half.z
+				local overX = vector.dot(to, x) + math.abs(vector.dot(a, x)) + math.abs(vector.dot(b, x)) + math.abs(vector.dot(c, x))
+				local overZ = vector.dot(to, z) + math.abs(vector.dot(a, z)) + math.abs(vector.dot(b, z)) + math.abs(vector.dot(c, z))
+				-- only the leg on its own side counts
+				side = math.max(side, overX * math.clamp(1 + overZ / Data.LimbFade, 0, 1))
+				front = math.max(front, overZ * math.clamp(1 + overX / Data.LimbFade, 0, 1))
+			end
+			local gap = 0
+			if parts then
+				gap = entry.gap[col] or 0
+				local wide = math.clamp((front - Data.PartFrom) / Data.PartOver, 0, 1)
+				gap = math.max(gap + (math.max(wide, gap) - gap) * part, wide + (gap - wide) * close)
+				entry.gap[col] = gap
+			end
+			local angle = entry.aim[col] or math.atan2(math.abs(away.Z), math.abs(away.X))
+			angle += ((if parts and math.abs(away.X) < 0.25 then math.pi / 2 else math.atan2(front, side)) * (1 - gap) - angle) * follow
+			entry.aim[col] = angle
+			outward[col] = x * math.cos(angle) + z * math.sin(angle)
+		end
+	end
 end
 
 -- While the body rolls, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
@@ -412,6 +455,7 @@ local function advance(entry: Entry, dt: number)
 		table.clear(entry.shown)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
+	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
 	carry(entry, partCFrame, dt)
 	local with = math.max(entry.share, Data.FollowTurn)
 	local here = partCFrame.Position
@@ -423,7 +467,10 @@ local function advance(entry: Entry, dt: number)
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
 		down = if down.Magnitude > 0.05 then down.Unit else entry.down
-		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / Data.SinkTime), math.exp(-dt / Data.LiftTime))
+		aimCorners(entry, outward, boxes, partCFrame, dt)
+		-- standing still it sinks at once; in a run it stays out from stride to stride
+		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime))
 		entry.hang = hang
 	end
 	Solver.step(cloth, entry.pins, dt, {
@@ -445,6 +492,10 @@ local function advance(entry: Entry, dt: number)
 			local col = (i - 1) % cols + 1
 			local short = -Data.InwardSlack - vector.dot(drawn[i] - entry.pins[col], outward[col])
 			if short > 0 then drawn[i] += outward[col] * short end
+			if hang and Data.Kinds[entry.kind].Open then -- nor so late that a foot comes through
+				local least = hang.bare[i] - Data.LateMost - vector.dot(drawn[i] - entry.pins[col], hang.out[col])
+				if least > 0 then drawn[i] += hang.out[col] * least end
+			end
 		end
 	end
 	for row = 2, rows do

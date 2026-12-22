@@ -95,8 +95,8 @@ def hunt_skirt_points(rows, step):
     return points
 
 
-# Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one riding vent up the back.
-COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 90, 117, 144, 172, 200, 230)
+# Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one half lapped over the other behind.
+COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 117, 144, 172, 200, 230)
 
 
 def coat_skirt_points(rows, step, flare=0.32):
@@ -107,8 +107,7 @@ def coat_skirt_points(rows, step, flare=0.32):
             t = row / (rows - 1)
             half_w, half_d = 1.02 * (1 + flare * t), 0.565 * (1 + flare * 1.8 * t)
             ring = []
-            for k, deg in enumerate(COAT_ANGLES):
-                deg += 1.0 * t * (1 if k == 6 else -1 if k == 5 else 0)  # the squared ring widens a degree a lot at the back
+            for deg in COAT_ANGLES:
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
                 ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), half_d * math.copysign(abs(s) ** SKIRT_POWER, s), 0.02 - step * row))
             grid.append(ring)
@@ -453,7 +452,7 @@ def sheet(kind: str) -> dict:
             weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
     faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
              for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // across, cols - 2) not in split]
-    if kind.startswith("SplitSkirt"):
+    if kind.startswith(("SplitSkirt", "ArmingSkirt")):
         def add(source, away, u):
             x, y, z = verts[source]
             far = math.hypot(x, y)
@@ -462,10 +461,10 @@ def sheet(kind: str) -> dict:
             weights.append(dict(weights[source]))
             return len(verts) - 1
         # the hide turns in along its edges, so it looks as thick as it is
-        rim = [r * fine_cols for r in range(fine_rows)] + [(fine_rows - 1) * fine_cols + c for c in range(1, fine_cols)] + [r * fine_cols + fine_cols - 1 for r in range(fine_rows - 2, -1, -1)]
+        rim = [] if kind.startswith("ArmingSkirt") else [r * fine_cols for r in range(fine_rows)] + [(fine_rows - 1) * fine_cols + c for c in range(1, fine_cols)] + [r * fine_cols + fine_cols - 1 for r in range(fine_rows - 2, -1, -1)]
         under = [add(i, -HIDE_EDGE, uvs[i][0]) for i in rim]
         faces += [(rim[k + 1], rim[k], under[k], under[k + 1]) for k in range(len(rim) - 1)]
-        # the right tail laps over the left one down the middle of the back, and stands off a little more toward the hem
+        # the right half laps over the left one down the middle of the back, and stands off a little more toward the hem
         middle = fine_cols // 2
         flap = []
         for fr in range(fine_rows):
