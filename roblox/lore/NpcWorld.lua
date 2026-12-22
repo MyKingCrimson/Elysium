@@ -56,7 +56,7 @@ local places: { [string]: Place } = {
 	["hearthholm.keep"] = at(HH, 6, -80),
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
 	["hearthholm.carriage"] = at(HH, 44, 4), -- on the village's own road; the Gilded Path does not come here
-	-- Where the road from Vessina meets the Gilded Path. It needs a marker of this name once Hearthholm stands on the
+	-- The crossroads where the coin road to Vessina leaves the Gilded Path. It needs a marker of this name once Hearthholm stands on the
 	-- coast: the fallback is the old village edge, right only while the Path still passes the village.
 	["gilded_path.vessina_road"] = at(HH, 40, -6),
 	["gilded_path.waystation_fallowmere"] = at({ "Fallowmere", "Brewham Road", "Brewham" }, -30, 20),

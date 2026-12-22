@@ -176,7 +176,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "Look at it glow. Hour before dawn, every day. Never gets old.", when = { time = "dawn" }, canon = "book", src = "VII (in the hour before dawn it glows very faintly)" },
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
 		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
-		{ text = "Pressed my last copper where the Vessina road comes in. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
+		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
 		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
 		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", canon = "book", src = "X The Viatics (the waystations)" },
 		{ text = "Paladin coming home. Twenty-eight days off. Look at his eyes.", canon = "book", src = "X The Inquisition (eleven days on, twenty-eight off)" },
@@ -1925,14 +1925,15 @@ local quest: LoreTypes.QuestLine = {
 	title = "The road remembers",
 	region = "orchard.gilded_path_south",
 	levels = { 2, 5 },
-	summary = "The road out of Hearthholm runs north to Vessina and only then meets the Gilded Path. There the player learns "
+	summary = "The road out of Hearthholm runs north to Vessina, where the first coins lie, and on to the crossroads of the "
+		.. "Gilded Path. There the player learns "
 		.. "how the Path works: an offering is weighed by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
 		.. "seven steps. A worn stretch has let bandits in, and a Viatic has stopped writing letters. Finding him ends "
 		.. "with the Order's offer: walk the road as a novice.",
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the golden road, and press a coin into it.",
+		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the crossroads on the golden road, and press a coin into it.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
 		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
@@ -1976,8 +1977,8 @@ local quest: LoreTypes.QuestLine = {
 		-- Brother Ancel: the offering ------------------------------------------------------------------
 		ancel_hello = {
 			speaker = "ancel",
-			text = "Up from the coast? Then this is your first step on the Gilded Path. It will carry you, if you ask it. Press a "
-				.. "coin into it. Any coin. The road doesn't count what it's worth.",
+			text = "Up from the coast? Then you felt the coins begin at Vessina. This is the Gilded Path proper. It will carry you, "
+				.. "if you ask it. Press a coin into it. Any coin. The road doesn't count what it's worth.",
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -5294,7 +5295,7 @@ local places: { [string]: Place } = {
 	["hearthholm.keep"] = at(HH, 6, -80),
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
 	["hearthholm.carriage"] = at(HH, 44, 4), -- on the village's own road; the Gilded Path does not come here
-	-- Where the road from Vessina meets the Gilded Path. It needs a marker of this name once Hearthholm stands on the
+	-- The crossroads where the coin road to Vessina leaves the Gilded Path. It needs a marker of this name once Hearthholm stands on the
 	-- coast: the fallback is the old village edge, right only while the Path still passes the village.
 	["gilded_path.vessina_road"] = at(HH, 40, -6),
 	["gilded_path.waystation_fallowmere"] = at({ "Fallowmere", "Brewham Road", "Brewham" }, -30, 20),
