@@ -38,7 +38,7 @@ local function record(sleeper)
 		world[name] = base * state.pose[name]
 		put(world[name])
 	end
-	table.insert(out, string.format("%.3f", sleeper.fade))
+	for _, n in ipairs({ sleeper.dark, sleeper.eyeFade, sleeper.fade }) do table.insert(out, string.format("%.3f", n)) end
 	return "[" .. table.concat(out, ",") .. "]"
 end
 local last = {}
@@ -55,7 +55,7 @@ local function run(seconds, input)
 		b:solve()
 		-- the largest turn of any piece in one frame: a jump shows here
 		for name, cf in pairs(pose) do
-			if last[name] and name ~= "Eye" then
+			if last[name] and name ~= "Eye" and not name:find("Swallow") then
 				local _, a = (last[name]:Inverse() * cf):ToAxisAngle()
 				if a > worst then worst = a state.worstName = name .. " at " .. at end
 			end

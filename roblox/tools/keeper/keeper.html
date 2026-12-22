@@ -16,14 +16,15 @@ window.setup=(d,geo,o)=>{D=d;R=new T.WebGLRenderer({canvas:document.getElementBy
  S=new T.Scene();const bg=o.dark?'#0d1216':'#59636a';S.background=new T.Color(bg);S.fog=new T.Fog(bg,o.dark?9:30,o.dark?34:80);
  S.add(new T.HemisphereLight(o.dark?'#4a6472':'#dfe8f2',o.dark?'#14100c':'#4b4238',o.dark?.75:1.5));
  sun=new T.DirectionalLight(o.dark?'#8fb0c4':'#ffeeda',o.dark?1.1:2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:11,bottom:-6});sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;sun.position.set(o.lx??-5,12,o.lz??-7);S.add(sun,sun.target);
- if(o.dark){const l=new T.PointLight('#ffb877',45,16,1.8);l.position.set(4,3.4,-6);S.add(l)}
+ if(o.dark){const l=new T.PointLight('#ffb877',45,16,1.8);l.position.set(4,3.4,-6);S.add(l);if(o.fill){const k=new T.PointLight('#a9c4d2',o.fill,30,1.6);k.position.set(...(o.fillAt||[9,6,4]));S.add(k)}}
  const g=new T.Mesh(new T.PlaneGeometry(400,400).rotateX(-Math.PI/2),mat(o.dark?'#3c3a36':'#6c6d6a'));g.receiveShadow=true;S.add(g);
  if(!o.bare){man=sleeper();man.forEach(x=>S.add(x))}
+ if(o.foe){other=sleeper('#6d7680');const G=new T.Group();const F=d.frames[0];other.forEach((m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3]);G.add(m)});const y=F[1];G.rotation.y=Math.PI;G.position.set(o.foe[0],0,o.foe[1]);S.add(G)}
  for(const n of d.names){const q=geo[n];const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(q.v,3));const c=q.c.map(x=>Math.pow(x,2.2));b.setAttribute('color',new T.Float32BufferAttribute(c,3));b.setIndex(q.i);b.computeVertexNormals();
   const m=new T.Mesh(b,mat('#fff',{vertexColors:true,side:T.DoubleSide,roughness:/Plate/.test(n)?.5:n=='Eye'?.2:.8}));m.castShadow=m.receiveShadow=true;m.name=n;S.add(m);beast.push(m);mats.push(m.material)}
  cam=new T.PerspectiveCamera(o.fov||34,o.w/o.h,.1,200)};
 window.draw=(f,o)=>{const F=D.frames[Math.min(f,D.frames.length-1)];const put=(m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3])};
- man.forEach((m,k)=>put(m,k));beast.forEach((m,k)=>put(m,k+15));const fade=F[F.length-1];for(const m of mats){m.transparent=fade>0;m.opacity=1-fade}
+ man.forEach((m,k)=>put(m,k));beast.forEach((m,k)=>put(m,k+15));const [dark,gone,fade]=F.slice(-3);for(const b of beast){const m=b.material,eye=/^(Eye|Lid)/.test(b.name),g=eye?gone:fade;m.transparent=g>0;m.opacity=1-g;if(!eye)m.color.setScalar(1-.97*dark);if(b.name=='Eye'){m.emissive.set('#b9b48f');m.emissiveIntensity=.22*dark}}
  const a=(o.az??25)*Math.PI/180,e=(o.el??6)*Math.PI/180,L=o.dist||19,y=o.ty??4.2,z=o.tz??.3;cam.position.set(Math.sin(a)*Math.cos(e)*L,y+Math.sin(e)*L,z-Math.cos(a)*Math.cos(e)*L);cam.lookAt(0,y,z);R.render(S,cam);return document.getElementById('c').toDataURL('image/jpeg',.92)};
 window.ready=1;
 </script>

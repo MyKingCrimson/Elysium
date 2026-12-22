@@ -4,7 +4,8 @@
 -- Public: KeeperMotion.new(parts) -> state; KeeperMotion.update(state, dt, input) -> pose, sleeper; KeeperMotion.Moves, ReleaseSeconds.
 --
 -- parts: name -> { parent, pivot, centre, along? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
--- pose: name -> CFrame about the pivot, axes as at rest: exactly a Motor6D's Transform. sleeper: R15 joint -> degrees, plus drop and fade.
+-- pose: name -> CFrame about the pivot, axes as at rest: exactly a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
+-- the creature: dark (0 to 1, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
 -- A piece that is missing is skipped, so a lighter model still moves.
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3? }
@@ -23,7 +24,11 @@ local CFG = {
 	BreathLag = 1.1, -- the creature breathes this long after its sleeper
 	Notice = 26, -- studs: closer than this it listens to you
 	Blend = 3.2, -- how fast one state gives way to the next, per second
-	Stir = 7.5, -- seconds between the small things that move while all else is still
+	Meal = 12, -- seconds from one swallow to the next; between them one small thing moves
+	SwallowAt = 4.4, -- it starts this far into the round
+	SwallowStep = 0.36, -- seconds from one row of plates to the next, head to tail
+	SwallowLift = 0.42, -- studs a row stands up as the mouthful passes under it
+	SwallowOut = 0.75, -- studs the two halves of the mouthful press out at the flanks
 	EyeReach = 34, -- degrees the open eye can turn
 	EyeStep = 5, -- it moves in small jumps, not smoothly
 	Talk = 3.2, -- seconds of speech, then...
@@ -81,16 +86,16 @@ local SHAPES: { [string]: Shape } = {
 	Coil = shape({ { 0.8, 0.7, 0.3 }, { 0.7, 0.75, -0.2 }, { 0.35, 0.6, -0.75 }, { 0, 0.05, -1 }, { -0.15, -0.65, -0.7 }, { -0.1, -0.95, 0.15 }, { 0, -0.5, 0.85 } }),
 	-- out in front, straight at chest height
 	Reach = shape({ { 0.55, 0, -0.85 }, { 0.15, -0.35, -0.95 }, { -0.1, -0.35, -0.95 }, { -0.18, -0.2, -1 }, { -0.12, -0.05, -1 }, { -0.05, 0, -1 }, { 0, 0.05, -1 } }),
-	-- out to the side and behind, low
-	Wide = shape({ { 0.9, 0.1, 0.35 }, { 0.95, -0.2, 0.3 }, { 0.9, -0.4, 0.2 }, { 0.8, -0.45, 0.45 }, { 0.65, -0.3, 0.75 }, { 0.45, -0.1, 0.9 }, { 0.3, 0, 0.95 } }),
+	-- far out to the side, low, all of it in sight from the front
+	Wide = shape({ { 0.85, -0.5, -0.15 }, { 0.8, -0.7, -0.1 }, { 0.85, -0.55, 0 }, { 1, -0.2, 0.05 }, { 1, 0, 0.1 }, { 1, 0.05, 0.15 }, { 0.95, 0.2, 0.2 } }),
 	-- across the front, past the other shoulder
 	Across = shape({ { 0.65, 0, -1 }, { 0.2, -0.35, -1 }, { -0.3, -0.4, -0.95 }, { -0.75, -0.2, -0.7 }, { -0.95, -0.05, -0.35 }, { -1, 0, 0 }, { -0.9, 0, 0.35 } }),
 	-- halfway round, held well out, past the sleeper's own arm
 	Round = shape({ { 0.95, 0.05, -0.3 }, { 0.95, -0.25, -0.45 }, { 0.75, -0.4, -0.75 }, { 0.55, -0.3, -0.9 }, { 0.45, -0.1, -0.95 }, { 0.5, 0, -0.85 }, { 0.6, 0, -0.7 } }),
-	-- both arms high and open before they close
-	Open = shape({ { 0.85, 0.65, 0 }, { 0.8, 0.7, -0.25 }, { 0.75, 0.45, -0.6 }, { 0.6, 0.1, -0.9 }, { 0.6, -0.3, -0.75 }, { 0.75, -0.45, -0.4 }, { 0.9, -0.35, 0 } }),
-	-- closed round what stands in front
-	Close = shape({ { 0.85, -0.05, -0.55 }, { 0.6, -0.4, -0.8 }, { 0.15, -0.35, -1 }, { -0.2, -0.2, -1 }, { -0.75, -0.1, -0.7 }, { -1, 0, -0.1 }, { -0.8, 0, 0.6 } }),
+	-- both arms spread as wide as they go
+	Spread = shape({ { 0.95, 0.45, 0.05 }, { 1, 0.4, -0.05 }, { 1, 0.2, -0.15 }, { 1, 0, -0.2 }, { 0.95, -0.1, -0.3 }, { 0.9, 0.05, -0.45 }, { 0.85, 0.3, -0.5 } }),
+	-- both thrown forward, each on its own side: they never meet and never cross the sleeper
+	Fork = shape({ { 0.95, 0.05, -0.4 }, { 0.85, -0.25, -0.65 }, { 0.5, -0.35, -0.9 }, { 0.12, -0.25, -1 }, { -0.05, -0.1, -1 }, { 0, 0, -1 }, { 0.2, 0.05, -1 } }),
 	-- the tip turns up and out, toward a voice
 	Hark = shape({ { 0.72, 0.1, -0.6 }, { 0.42, -0.6, -0.72 }, { 0.25, -0.85, -0.5 }, { 0.2, -0.75, -0.7 }, { 0.1, -0.2, -1 }, { 0, 0.55, -0.85 }, { -0.1, 0.95, -0.35 } }),
 	-- out of the way at both sides, so nothing brushes the sleeper as the creature leaves
@@ -98,31 +103,32 @@ local SHAPES: { [string]: Shape } = {
 }
 
 ---------------------------------------------------------------------------
--- Attacks. Each opens the plates first: that is what a player reads.
+-- Attacks. Each opens the plates first, and holds its last warning pose
+-- perfectly still (still = from, to) before it strikes: that is what a player reads.
 -- keys: frame, shape of the striking arm (nil = rest), lag in frames from one
 -- piece to the next (the tip comes last, like a whip).
 ---------------------------------------------------------------------------
 type Key = { at: number, to: string?, lag: number }
-type Move = { frames: number, hit: { number }, arms: string, keys: { Key }, flare: { number }, lean: { { number } } }
+type Move = { frames: number, hit: { number }, arms: string, keys: { Key }, flare: { number }, lean: { { number } }, still: { number } }
 
-local MOVES: { [string]: Move } = {
-	Lash = { -- one arm rears up, hangs there, and strikes straight out
-		frames = 92, hit = { 40, 50 }, arms = "right",
-		keys = { { at = 0, lag = 0.6 }, { at = 26, to = "Coil", lag = 0.6 }, { at = 36, to = "Coil", lag = 0 }, { at = 44, to = "Reach", lag = 0.7 }, { at = 54, to = "Reach", lag = 0.4 }, { at = 86, lag = 1 } },
-		flare = { 4, 24, 42, 70 },
-		lean = { { 0, 0, 0 }, { 28, 7, -10 }, { 36, 8, -12 }, { 46, -13, 12 }, { 58, -9, 8 }, { 90, 0, 0 } },
+local MOVES: { [string]: Move } = { -- lean: frame, pitch, twist, turn of the head
+	Lash = { -- one arm rears up over the head, hangs there, and strikes straight out
+		frames = 98, hit = { 46, 56 }, arms = "right", still = { 31, 42 },
+		keys = { { at = 0, lag = 0.6 }, { at = 27, to = "Coil", lag = 0.6 }, { at = 42, to = "Coil", lag = 0 }, { at = 50, to = "Reach", lag = 0.7 }, { at = 60, to = "Reach", lag = 0.4 }, { at = 92, lag = 1 } },
+		flare = { 4, 28, 48, 76 },
+		lean = { { 0, 0, 0, 0 }, { 30, 7, -10, 0 }, { 42, 7, -10, 0 }, { 52, -13, 12, 0 }, { 64, -9, 8, 0 }, { 96, 0, 0, 0 } },
 	},
-	Sweep = { -- the other arm swings round at hip height
-		frames = 100, hit = { 42, 58 }, arms = "left",
-		keys = { { at = 0, lag = 0.6 }, { at = 28, to = "Wide", lag = 0.7 }, { at = 38, to = "Wide", lag = 0 }, { at = 47, to = "Round", lag = 0.6 }, { at = 55, to = "Across", lag = 0.8 }, { at = 62, to = "Across", lag = 0.6 }, { at = 94, lag = 1 } },
-		flare = { 4, 26, 46, 78 },
-		lean = { { 0, 0, 0 }, { 30, 3, -20 }, { 38, 3, -22 }, { 56, -8, 24 }, { 66, -6, 18 }, { 98, 0, 0 } },
+	Sweep = { -- the other arm goes far out to the side, low, the head follows it; then it swings round at hip height and goes back the way it came
+		frames = 108, hit = { 50, 66 }, arms = "left", still = { 34, 46 },
+		keys = { { at = 0, lag = 0.6 }, { at = 29, to = "Wide", lag = 0.7 }, { at = 46, to = "Wide", lag = 0 }, { at = 55, to = "Round", lag = 0.6 }, { at = 63, to = "Across", lag = 0.8 }, { at = 69, to = "Across", lag = 0 }, { at = 84, to = "Round", lag = 0.8 }, { at = 104, lag = 0.6 } },
+		flare = { 4, 30, 54, 86 },
+		lean = { { 0, 0, 0, 0 }, { 32, 2, 16, 24 }, { 46, 2, 16, 24 }, { 64, -8, -20, -16 }, { 74, -6, -15, -12 }, { 106, 0, 0, 0 } },
 	},
-	Embrace = { -- both arms open wide, everything stops, then they close
-		frames = 128, hit = { 66, 78 }, arms = "both",
-		keys = { { at = 0, lag = 0.6 }, { at = 38, to = "Open", lag = 0.8 }, { at = 60, to = "Open", lag = 0 }, { at = 74, to = "Close", lag = 0.6 }, { at = 90, to = "Close", lag = 0 }, { at = 122, lag = 1 } },
-		flare = { 4, 40, 70, 108 },
-		lean = { { 0, 0, 0 }, { 40, 10, 0 }, { 60, 11, 0 }, { 74, -15, 0 }, { 92, -12, 0 }, { 126, 0, 0 } },
+	Embrace = { -- both arms spread wide, everything stops, then both are thrown forward
+		frames = 132, hit = { 70, 82 }, arms = "both", still = { 45, 66 },
+		keys = { { at = 0, lag = 0.6 }, { at = 38, to = "Spread", lag = 0.8 }, { at = 66, to = "Spread", lag = 0 }, { at = 77, to = "Fork", lag = 0.6 }, { at = 92, to = "Fork", lag = 0 }, { at = 126, lag = 1 } },
+		flare = { 4, 42, 76, 110 },
+		lean = { { 0, 0, 0, 0 }, { 43, 10, 0, 0 }, { 66, 10, 0, 0 }, { 80, -15, 0, 0 }, { 96, -12, 0, 0 }, { 130, 0, 0, 0 } },
 	},
 }
 KeeperMotion.Moves = MOVES
@@ -130,11 +136,12 @@ KeeperMotion.Moves = MOVES
 ---------------------------------------------------------------------------
 -- Setting up
 ---------------------------------------------------------------------------
-type Hinge = { name: string, axis: Vector3, rank: number, front: number }
+type Hinge = { name: string, axis: Vector3, rank: number, front: number, out: Vector3 }
 type Limb = { names: { string }, rest: { Vector3 }, side: number, right: boolean }
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, sleeper: { [string]: any },
 	plates: { Hinge }, folds: { Hinge }, grips: { Hinge }, tips: { Hinge }, spares: { Hinge }, limbs: { Limb },
+	route: { Vector3 }, sway: number, lung: number, wide: number,
 	t: number, speak: number, fight: number, near: number, letGo: number?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
 }
 
@@ -142,7 +149,7 @@ export type State = {
 local function hinge(name: string, part: Part, outward: Vector3): Hinge?
 	local axis = (part.centre - part.pivot):Cross(outward)
 	if axis.Magnitude < 1e-4 then return nil end
-	return { name = name, axis = axis.Unit, rank = 0, front = 0 }
+	return { name = name, axis = axis.Unit, rank = 0, front = 0, out = outward.Unit }
 end
 
 local function flat(v: Vector3): Vector3
@@ -152,6 +159,7 @@ end
 function KeeperMotion.new(parts: { [string]: Part }): State
 	local state: State = {
 		parts = parts, pose = {}, sleeper = {}, plates = {}, folds = {}, grips = {}, tips = {}, spares = {}, limbs = {},
+		route = {}, sway = 0, lung = 0, wide = 0,
 		t = 0, speak = 0, fight = 0, near = 0, letGo = nil, eye = Vector3.new(0, 0, -1), eyeAt = 0, talkAt = 0, mode = "still",
 	}
 	local rim, count = Vector3.new(), 0
@@ -197,6 +205,23 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 			return a.name < b.name
 		end)
 	end
+	-- the way a mouthful goes: from the head, under each row of plates, into the trunk
+	if parts.Head and parts.Trunk then
+		table.insert(state.route, parts.Head.centre)
+		for rank = 7, 3, -1 do
+			local sum, n = Vector3.new(), 0
+			for _, h in state.plates do
+				local part = parts[h.name]
+				local up = part.parent and parts[part.parent]
+				if h.rank == rank and up then
+					sum += part.centre * 0.25 + up.centre * 0.75
+					n += 1
+				end
+			end
+			if n > 0 then table.insert(state.route, sum / n) end
+		end
+		table.insert(state.route, parts.Trunk.centre)
+	end
 	for _, side in { "Right", "Left" } do
 		local names, rest = {}, {}
 		for k = 1, ARM do
@@ -217,8 +242,16 @@ end
 ---------------------------------------------------------------------------
 -- Pieces of motion
 ---------------------------------------------------------------------------
-local function swing(state: State, h: Hinge, degrees: number)
-	state.pose[h.name] = CFrame.fromAxisAngle(h.axis, rad(degrees))
+local function swing(state: State, h: Hinge, degrees: number, out: number?)
+	local turned = CFrame.fromAxisAngle(h.axis, rad(degrees))
+	state.pose[h.name] = if out then CFrame.new(h.out * out) * turned else turned
+end
+
+-- A point u (0 to 1) of the way along the route.
+local function along(route: { Vector3 }, u: number): Vector3
+	local at = math.clamp(u, 0, 1) * (#route - 1)
+	local i = math.min(math.floor(at), #route - 2)
+	return route[i + 1]:Lerp(route[i + 2], at - i)
 end
 
 local function turn(state: State, name: string, x: number, y: number, z: number)
@@ -267,19 +300,19 @@ local function strikeDirection(limb: Limb, move: Move, frame: number, k: number)
 	return limb.rest[k]
 end
 
--- Leans of an attack: frame -> pitch, twist (degrees), eased between keys.
-local function lean(move: Move, frame: number): (number, number)
+-- Leans of an attack: frame -> pitch, twist, turn of the head (degrees), eased between keys.
+local function lean(move: Move, frame: number): (number, number, number)
 	local keys = move.lean
 	for i = #keys, 1, -1 do
 		local key = keys[i]
 		if frame >= key[1] then
 			local after = keys[i + 1]
-			if not after then return key[2], key[3] end
+			if not after then return key[2], key[3], key[4] end
 			local u = smooth((frame - key[1]) / (after[1] - key[1]))
-			return key[2] + (after[2] - key[2]) * u, key[3] + (after[3] - key[3]) * u
+			return key[2] + (after[2] - key[2]) * u, key[3] + (after[3] - key[3]) * u, key[4] + (after[4] - key[4]) * u
 		end
 	end
-	return 0, 0
+	return 0, 0, 0
 end
 
 -- The voice: uneven syllables with gaps, 0 to 1.
@@ -340,10 +373,22 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	local move = input.move and MOVES[input.move] or nil
 	local frame = input.frame or 0
 
-	-- breath: the sleeper first, the creature after it
-	local slow = 1 + 0.5 * state.fight
-	local breath = sin(t * slow * 2 * pi / CFG.Breath)
-	local echo = sin((t * slow - CFG.BreathLag) * 2 * pi / CFG.Breath)
+	-- a round of feeding: one small thing moves, a swallow goes down, then it is completely still
+	local round = math.floor(t / CFG.Meal)
+	local stir = t - round * CFG.Meal
+	local which = 2 + math.floor(chance(round) * 3)
+	local passes = 8 * CFG.SwallowStep
+	local down = stir - CFG.SwallowAt
+	local fed = (1 - state.fight) * (1 - state.speak) * (if gone then 1 - between(go, 0, 0.3) else 1)
+	local held = swell(down, passes, passes + 0.35, CFG.Meal - CFG.SwallowAt - 0.9, CFG.Meal - CFG.SwallowAt) * fed
+	local poise = if move then swell(frame, move.still[1] - 3, move.still[1], move.still[2], move.still[2] + 2) else 0
+
+	-- breath: the sleeper first, the creature a beat later; both stop while a strike hangs in the air
+	state.lung += dt * (1 + 0.5 * state.fight) * (1 - poise)
+	state.sway += dt * (1 - math.max(poise, held))
+	local w = state.sway
+	local breath = sin(state.lung * 2 * pi / CFG.Breath)
+	local echo = sin((state.lung - CFG.BreathLag) * 2 * pi / CFG.Breath) * (1 - held)
 
 	-- speech and the pause to listen
 	local turnOf = (t - state.talkAt) % (CFG.Talk + CFG.Listen)
@@ -351,50 +396,56 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	local voice = talking * syllables(t)
 	local harking = math.max(state.speak - talking, state.near * (1 - state.speak) * 0.55) * (1 - state.fight)
 
-	-- now and then one small thing moves while all else is still
-	local round = math.floor(t / CFG.Stir)
-	local stir = t - round * CFG.Stir
-	local which = math.floor(chance(round) * 5)
-	local quiet = (1 - state.fight) * (1 - talking) * (if gone then 0 else 1)
-	local once = swell(stir, 1, 1.5, 2.3, 3.2) * quiet
-	local swallow = if which <= 1 then quiet else 0 -- a slow bulge from the head down to the tail
+	local quiet = fed * (1 - talking)
+	local once = swell(stir, 0.6, 1.1, 2, 2.9) * quiet
+	-- the mouthful reaches row r of the plates (8 = the folds, 1 = the tail) at this moment
+	local function passing(r: number): number
+		local late = (8 - r) * CFG.SwallowStep
+		return swell(down, late, late + 0.3, late + 0.42, late + 0.95) * fed
+	end
 
-	-- letting go, in order: folds, head, legs, away
+	-- letting go, in order: folds open, head lifts, folds close, legs, then it backs away in three pulls
 	local headUp = between(go, 1.9, 4)
-	local away = between(go, 6, 9)
-	local shut = between(go, 6.8, 8.4)
-	local lower = between(go, 3.9, 6.3)
+	local shut = between(go, 4.2, 5.4)
+	local lower = between(go, 3.9, 5.9)
+	local pull = math.clamp((go - 5.5) / 0.95, 0, 3)
+	local pulls = math.floor(pull)
+	local stroke = pull - pulls
+	local away = (pulls + smooth(math.min(stroke / 0.75, 1))) / 3
+	local crawl = if gone then sin(pi * stroke) else 0
 
 	-- plates
 	local flare = 0
 	if move then flare = swell(frame, move.flare[1], move.flare[2], move.flare[3], move.flare[4]) end
 	for i, h in state.plates do
-		local wave = swell(stir - (8 - h.rank) * 0.28, 1.6, 2, 2.1, 2.7) * swallow * 5
+		local lump = passing(h.rank + 0.4) -- a little ahead of it, so nothing pokes through
 		local ear = harking * (5 + 7 * chance(i)) * between(turnOf - CFG.Talk * state.speak, 0.15 * i, 0.15 * i + 0.5)
-		local loose = talking * (3 + 2 * sin(t * 0.9 + i * 1.7)) + state.fight * (4 + 1.5 * sin(t * 1.4 + i))
+		local loose = talking * (3 + 2 * sin(w * 0.9 + i * 1.7)) + state.fight * (4 + 1.5 * sin(w * 1.4 + i))
 		local strike = flare * (13 + 9 * chance(i + 20))
 		local slack = if gone then 7 * swell(go, 0.4 + 0.1 * i, 1 + 0.1 * i, 5, 6) else 0
-		swing(state, h, (0.9 * echo + wave + ear + loose + strike + slack) * (0.35 + 0.65 * math.min(h.rank / 4, 1)))
+		swing(state, h, (2.6 * echo + 7 * lump + ear + loose + strike + slack) * (0.35 + 0.65 * math.min(h.rank / 4, 1)), CFG.SwallowLift * lump)
 	end
 
 	-- folds: shut tight while it feeds, the front ones part when it speaks
 	for i, h in state.folds do
-		local pull = -2.5 * swell(stir, 0.8, 1.2, 1.4, 2) * swallow
+		-- they draw in, then swell as the mouthful goes up into the head
+		local gulp = -3 * swell(down, -0.9, -0.45, -0.35, 0.1) * fed + 7 * passing(8)
 		local part = math.clamp(0.35 + h.front, 0, 1)
 		local open = part * (9 * talking + 30 * voice) + 2.5 * flare
 		if gone then
 			local from = 0.5 + 0.95 * chance(i + 40)
-			open += (42 + 18 * chance(i + 60)) * between(go, from, from + 0.95) * (1 - 0.85 * shut)
+			open += (42 + 18 * chance(i + 60)) * between(go, from, from + 0.95) * (1 - shut)
 				+ 3 * sin(go * 2.4 + i) * between(go, 2, 3) * (1 - shut)
+			open -= 4 * shut * h.front
 		end
-		swing(state, h, open + pull + 0.6 * echo * (0.5 + 0.5 * h.front))
+		swing(state, h, open + gulp + 1.4 * echo * (0.5 + 0.5 * h.front), 0.1 * passing(8))
 	end
 
 	-- legs that hold the sleeper: one lifts and settles again; they open from the bottom up at the end
 	for _, h in state.grips do
 		local from = releaseAt(h) + 0.45
 		local open = if gone then 38 * between(go, from, from + 0.8) * (1 - 0.5 * shut) else 0
-		swing(state, h, open)
+		swing(state, h, open + 16 * crawl * (if h.rank % 2 == 0 then 1 else 0.4))
 	end
 	for i, h in state.tips do
 		local tap = if which == 2 and i == 1 + math.floor(chance(round + 7) * #state.tips) then 13 * once else 0
@@ -403,27 +454,50 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 		swing(state, h, open + tap + 0.9 * breath * (if gone then 1 - headUp else 1))
 	end
 	for i, h in state.spares do
-		local idle = 2 * sin(t * 0.7 + i * 2.1) * (0.3 + state.fight)
-		swing(state, h, CFG.SpareLift + idle + 12 * flare + 6 * harking * chance(i + 80) - 14 * shut)
+		local idle = 2 * sin(w * 0.7 + i * 2.1) * (0.3 + state.fight)
+		swing(state, h, CFG.SpareLift + idle + 12 * flare + 6 * harking * chance(i + 80) - 14 * shut + 20 * crawl * (if i % 2 == 0 then 1 else 0.3))
 	end
 
 	-- body: it goes with the sleeper's chest until it lets go
 	local trunk = state.parts.Trunk
 	local hub = CFrame.new(if trunk then trunk.pivot else Vector3.new())
 	local ride = (hub:Inverse() * (input.torso or CFrame.new()) * hub):Lerp(CFrame.new(), if gone then between(go, 3.4, 4.2) else 0)
-	local back = CFrame.new(0, -0.9 * away, 6.5 * away) * CFrame.Angles(rad(3 * headUp - 8 * away), 0, 0)
-	if trunk then state.pose.Trunk = back * ride * CFrame.Angles(rad(0.4 * echo), 0, 0) end
+	local back = CFrame.new(0, -0.8 * away - 0.25 * crawl, 9 * away) * CFrame.Angles(rad(3 * headUp - 6 * away - 3 * crawl), 0, 0)
+	if trunk then state.pose.Trunk = back * ride * CFrame.new(0, 0.05 * echo, 0) * CFrame.Angles(rad(1.1 * echo), 0, 0) end
 	local bent = back * ride
 	local up = bent.UpVector
 	local pitch = math.deg(math.atan2(up.Z, up.Y))
-	local drag = 5 * sin(go * 2.6) * swell(go, 6, 6.8, 8.4, 9)
-	turn(state, "Tail", -0.8 * pitch, 2 * sin(t * 0.5) * state.fight + drag, 0)
-	turn(state, "TailEnd", -0.2 * pitch, (if which == 3 then 9 * once else 0) + 7 * sin(t * 0.9) * state.fight + 1.6 * drag, 0)
-	turn(state, "Neck", 31 * headUp - 18 * shut, 0, 0)
-	turn(state, "Crown", 0.5 * echo * (1 - headUp) + -3 * headUp - 6 * shut, 0, 0)
+	local drag = 6 * crawl * (if pulls % 2 == 0 then 1 else -1)
+	turn(state, "Tail", -0.8 * pitch, 2 * sin(w * 0.5) * state.fight + drag, 0)
+	turn(state, "TailEnd", -0.2 * pitch, (if which == 3 then 9 * once else 0) + 7 * sin(w * 0.9) * state.fight + 1.6 * drag, 0)
+	turn(state, "Neck", 31 * headUp - 12 * away, 0, 0)
+	turn(state, "Crown", 1.2 * echo * (1 - headUp) - 3 * headUp - 4 * away, 0, 0)
 	local tilt = (if which == 4 then 2.5 * once else 0) + 5 * harking
-	turn(state, "Head", -7 * headUp, 0, tilt)
+	local pitchTo, twistTo, headTo = 0, 0, 0
+	if move then pitchTo, twistTo, headTo = lean(move, frame) end
+	turn(state, "Head", -7 * headUp, headTo, tilt)
 	turnEye(state, look, 1 - math.exp(-22 * dt))
+	-- it opens wide after every swallow, before a strike, and as it leaves; it closes last of all
+	local wide = math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else 0, headUp)
+	local closing = between(go, 8.45, 8.75)
+	local blink = swell(stir, 3.3, 3.42, 3.5, 3.75) * quiet
+	local lid = (22 * wide - 40 * blink) * (1 - closing) - 40 * closing
+	turn(state, "LidUpper", lid, 0, 0)
+	turn(state, "LidLower", -0.45 * lid, 0, 0)
+
+	-- the mouthful itself, two lumps under the skin, one to each flank; between meals they lie hidden inside the head
+	local swallow: number? = nil
+	if #state.route > 1 then
+		local u = math.clamp(down / (6 * CFG.SwallowStep), 0, 1)
+		if fed < 0.05 or stir > CFG.Meal - 0.5 then u = 0 end
+		local out = CFG.SwallowOut * swell(u, 0.4, 0.56, 0.8, 1) * fed
+		local at = along(state.route, u) - state.route[1]
+		for _, side in { 1, -1 } do
+			local name = if side == 1 then "SwallowRight" else "SwallowLeft"
+			if state.parts[name] then state.pose[name] = CFrame.new(at + Vector3.new(side * out, 0, 0)) end
+		end
+	end
+	if fed > 0.5 and down > -0.6 and down < passes then swallow = math.clamp(down / passes, 0, 1) end
 
 	-- long arms
 	for index, limb in state.limbs do
@@ -431,24 +505,24 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 		local strikes = move ~= nil and (move.arms == "both" or (move.arms == "right") == limb.right)
 		local before = CFrame.new()
 		for k, name in limb.names do
-			local along = limb.rest[k]
+			local aim = limb.rest[k]
 			if strikes and move then
-				along = strikeDirection(limb, move, frame, k)
+				aim = strikeDirection(limb, move, frame, k)
 			else
 				local hark = harking * lead * between(harking, 0.12 * k, 0.12 * k + 0.3)
-				along = mix(along, direction(limb, "Hark", k), hark)
-				local ready = state.fight * (0.32 + 0.06 * sin(t * 1.3 - k * 0.5 + index))
-				along = mix(along, direction(limb, "Coil", k), ready)
+				aim = mix(aim, direction(limb, "Hark", k), hark)
+				local ready = state.fight * (0.32 + 0.06 * sin(w * 1.3 - k * 0.5 + index))
+				aim = mix(aim, direction(limb, "Coil", k), ready)
 			end
 			if gone then
-				along = mix(along, direction(limb, "Part", k), between(go, 3.6 + 0.08 * k, 4.8 + 0.08 * k))
+				aim = mix(aim, direction(limb, "Part", k), between(go, 3.6 + 0.08 * k, 4.8 + 0.08 * k))
 			end
 			-- never quite at rest: a slow wave toward the tip
 			local size = (0.8 + 0.5 * k) * (0.6 + 0.9 * state.fight + 0.5 * talking)
-			local sway = CFrame.Angles(rad(size * sin(t * 0.8 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(t * 0.61 - k * 0.5 + index)), 0)
+			local sway = CFrame.Angles(rad(size * sin(w * 0.8 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(w * 0.61 - k * 0.5 + index)), 0)
 			if which == 2 and lead == 0 and k > 4 then sway *= CFrame.Angles(rad(16 * once), 0, 0) end
 			-- the least turn from where the piece before it already points
-			local world = align(before * limb.rest[k], sway * along) * before
+			local world = align(before * limb.rest[k], sway * aim) * before
 			state.pose[name] = before:Inverse() * world
 			before = world
 		end
@@ -456,16 +530,14 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 
 	-- the sleeper: breathes, hangs its head, and once in a while a finger moves
 	local s = state.sleeper
-	local pitchTo, twistTo = 0, 0
-	if move then pitchTo, twistTo = lean(move, frame) end
 	local slump = if gone then headUp else 0
-	s.drop = 0.03 * (1 - breath) + 1.72 * lower
+	s.drop = 0.05 * (1 - breath) + 1.72 * lower
 	s.R = { 1.5 * talking + 0.35 * pitchTo, 0.4 * twistTo, 0 }
-	s.W = { 1.2 * breath + 0.65 * pitchTo - 9 * slump - 6 * lower, 0.6 * twistTo, 0 }
-	s.N = { -7 + 0.8 * breath - 20 * slump - 0.65 * pitchTo * (1 - slump), -0.6 * twistTo, tilt * 0.8 }
+	s.W = { 2.6 * breath + 0.65 * pitchTo - 9 * slump - 6 * lower, 0.6 * twistTo, 0 }
+	s.N = { -7 - 1.4 * breath - 20 * slump - 0.65 * pitchTo * (1 - slump), -0.6 * twistTo + headTo, tilt * 0.8 }
 	local limp = 0.15 * pitchTo
-	s.RS = { 3 - limp + 6 * lower, 0, 3 + 0.8 * breath + 0.1 * twistTo }
-	s.LS = { 3 - limp + 6 * lower, 0, -3 - 0.8 * breath + 0.1 * twistTo }
+	s.RS = { 3 - limp + 6 * lower, 0, 3 + 2.2 * breath + 0.1 * twistTo }
+	s.LS = { 3 - limp + 6 * lower, 0, -3 - 2.2 * breath + 0.1 * twistTo }
 	s.RE, s.LE = { 7 + 12 * lower, 0, 0 }, { 7 + 12 * lower, 0, 0 }
 	local finger = if which == 3 then once * (0.5 + 0.5 * sin(stir * 21)) else 0
 	s.RW, s.LW = { 14 * finger + 5 * voice, 0, 0 }, { 4 * voice, 0, 0 }
@@ -473,7 +545,11 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	s.RH, s.LH = { 14 * lower - 0.35 * pitchTo, 0, 2 + 4 * lower }, { 14 * lower - 0.35 * pitchTo, 0, -2 - 4 * lower }
 	s.RK, s.LK = { -knee, 0, 0 }, { -knee, 0, 0 }
 	s.RA, s.LA = { -45 * lower, 0, 0 }, { -45 * lower, 0, 0 }
-	s.fade = between(go, KeeperMotion.ReleaseSeconds - 1.2, KeeperMotion.ReleaseSeconds)
+	-- it goes dark as it backs away, not see-through; the eye is the last of it
+	s.dark = between(go, 5.7, 7.7)
+	s.fade = between(go, 7.9, 8.35)
+	s.eyeFade = between(go, 8.75, KeeperMotion.ReleaseSeconds)
+	s.swallow = swallow
 	return state.pose, s
 end
 
