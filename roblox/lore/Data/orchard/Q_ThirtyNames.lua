@@ -40,17 +40,17 @@ local quest: LoreTypes.QuestLine = {
 			notes = "Name is new. Another Ringbearer: she came off the Carriage once too and rose high. Sees the player as "
 				.. "a fellow appointee and expects them to see it the same way. Her mark was taken for corruption by "
 				.. "the clergy in her first year; the Naturalist Society took her side." },
-		{ id = "bettine", name = "Nonna Bettine", role = "Laundress of the Copper Steps", people = "Changeling (unknown to player)",
+		{ id = "bettine", name = "Nonna Bettine", role = "Laundress of the Copper Steps", people = "Human",
 			place = "auramvale.copper_steps", greeting = "bettine_hello", canon = "derived",
 			src = "IX Auramvale (each identity with its own name, trade, friends and family)",
-			notes = "One of the thirty. The face the player befriends. Warm, nosy, feeds everyone." },
-		{ id = "lucan", name = "Lucan Dray", role = "Fence on the river wharves", people = "Changeling (unknown to player)",
+			notes = "SECRET: a Changeling, one of the thirty. The face the player befriends. Warm, nosy, feeds everyone." },
+		{ id = "lucan", name = "Lucan Dray", role = "Fence on the river wharves", people = "Human",
 			place = "auramvale.river_wharves", greeting = "lucan_hello", canon = "derived", src = "IX Auramvale; DM notes",
-			notes = "One of the thirty. The face the player crosses for the Guild. Shares one turn of phrase with Bettine "
+			notes = "SECRET: a Changeling, one of the thirty. The face the player crosses for the Guild. Shares one turn of phrase with Bettine "
 				.. "('mind the step, love'); that is the only tell." },
-		{ id = "ottilie", name = "Sister Ottilie", role = "Copyist at the Scriveners' Hall", people = "Changeling (unknown to player)",
+		{ id = "ottilie", name = "Sister Ottilie", role = "Copyist at the Scriveners' Hall", people = "Human",
 			place = "auramvale.scriveners_hall", greeting = "ottilie_hello", canon = "derived", src = "IX Auramvale; DM notes",
-			notes = "One of the thirty. The face that hunts the player after Lucan is exposed. Same turn of phrase." },
+			notes = "SECRET: a Changeling, one of the thirty. The face that hunts the player after Lucan is exposed. Same turn of phrase." },
 		{ id = "champion", name = "Brannagh the Wall", role = "Mafia champion in the Arena", people = "Orc",
 			place = "auramvale.arena", greeting = "brannagh_hello", canon = "new", src = "IX Auramvale (the Mafia may field champions)",
 			notes = "An orc of the Middle Cast with flashes of other lives in other arenas. Fights honestly inside an "

@@ -1,7 +1,7 @@
 -- Offline playthrough of The sealed keep through LoreCore, the way the server drives it.
 local LoreRegistry = require(ROOT:WaitForChild("LoreRegistry"))
 local Core = require(ROOT:WaitForChild("LoreCore"))
-local reg = LoreRegistry.get()
+local reg = LoreRegistry.get(require(ROOT:WaitForChild("LoreItems")))
 local RACE = "Dwarf"
 local st = Core.newState()
 local fails = 0
@@ -200,4 +200,40 @@ local a2 = Core.normalize(reg, Core.pack(a))
 check(a2.pm.id == "feud_broken_contracts" and a2.pm.n == 1, "feud survives the save round trip")
 check(#Feuds.journal(reg, a2, 10000) >= 1, "journal lists the feud")
 check(Feuds.drop(reg, a2, 10000), "drop a feud")
+-- Barks: the server only hands out lines whose story conditions hold
+do
+	local function has(places, place, text)
+		for _, b in ipairs(places[place]) do if string.find(b.text, text, 1, true) then return true end end
+		return false
+	end
+	local fresh = Core.normalize(reg, nil)
+	local before, key1 = Core.barks(reg, fresh, "Human")
+	check(has(before, "hearthholm", "Warm your hands"), "plain bark sent")
+	check(has(before, "hearthholm", "in the keep"), "bark before a stage sent")
+	check(not has(before, "hearthholm", "You brought my boy out"), "later bark held back")
+	check(not has(before, "sedgecombe", "She cried"), "quest-end bark held back")
+	Core.setFlag(reg, fresh, "brewham_friend")
+	local after, key2 = Core.barks(reg, fresh, "Human")
+	check(key1 ~= key2 and has(after, "brewham", "Evening, neighbour"), "flag adds a bark and changes the key")
+	for _, list in pairs(after) do for _, b in ipairs(list) do for k in pairs(b) do
+		check(k == "text" or k == "time" or k == "weather", "bark payload carries only text, time, weather: " .. k)
+	end end end
+end
+-- His true name goes unsaid inside Sangrata: no text a player reads there may use it
+do
+	local q = reg.quests.host_drinks_last
+	local seen = {}
+	for _, n in ipairs(q.npcs) do table.insert(seen, n.name) table.insert(seen, n.role) end
+	for _, s in ipairs(q.stages) do table.insert(seen, s.title) table.insert(seen, s.objective) end
+	for _, n in pairs(q.dialogue) do
+		table.insert(seen, n.text)
+		for _, v in ipairs(n.variants or {}) do table.insert(seen, v.text) end
+		for _, r in ipairs(n.replies or {}) do table.insert(seen, r.text) end
+	end
+	for _, d in pairs(q.documents) do table.insert(seen, d.head) for _, b in ipairs(d.body) do table.insert(seen, b) end table.insert(seen, d.foot or "") end
+	for _, b in ipairs(reg.barks.vessina) do table.insert(seen, b.text) end
+	for _, t in ipairs(seen) do check(not string.find(t, "Sanguinius", 1, true), "true name shown in Vessina: " .. t) end
+	check(reg.spawns.sanguinius.name == "The Patriarch of House Sangiovessa" and reg.spawns.champion.name == "Brannagh the Wall"
+		and reg.spawns.cassio.name == "Cassio of Aglionero", "name tags")
+end
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

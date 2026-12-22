@@ -2,7 +2,7 @@
 -- Purpose: owns every character's lore state (quest stages, flags, standing, oaths) on the server: changes it
 --   through LoreCore, carries out the side effects (items, gold, XP, documents, scenes, notices) and tells the
 --   owning client what changed. The state lives in the character table (c.lore) so GameServer saves it.
--- Dependencies: ReplicatedStorage.Lore (LoreCore, LoreRegistry, LoreConfig), GameServer (init api), CraftService
+-- Dependencies: ServerStorage.Lore (LoreCore, LoreRegistry, LoreConfig), GameServer (init api), CraftService
 --   (gold), SkillService (XP), ServerStorage.GiveItem / TakeItem.
 -- Public API: init(api), start(), state(player), race(player), mutate(player, fn), apply(player, effects, quest),
 --   setFlag(player, flag), push(player), payload(player), signals Changed / Play (BindableEvents), onPlay(fn),
@@ -13,7 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Registry = require(Lore:WaitForChild("LoreRegistry")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
@@ -34,6 +34,7 @@ local reg: any = nil
 local remote: RemoteEvent
 local begun: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- character tables whose story has begun
 local playHandler: ((Player, string, string) -> ())? = nil
+local barksSent: { [Player]: string } = {} -- the bark set each client holds (LoreCore.barks key)
 local hiddenExtra: ((Player) -> { string })? = nil
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -92,9 +93,6 @@ function Q.payload(player: Player): any
 	return {
 		journal = journal,
 		hidden = hidden,
-		q = st.q, -- stages and flags: the client checks bark conditions with them
-		f = st.f,
-		race = race,
 	}
 end
 
@@ -102,6 +100,11 @@ function Q.push(player: Player)
 	local p = Q.payload(player)
 	if p then
 		remote:FireClient(player, "State", p)
+		local places, key = Core.barks(reg, Q.state(player), Q.race(player))
+		if barksSent[player] ~= key then
+			barksSent[player] = key
+			remote:FireClient(player, "Barks", places)
+		end
 	end
 end
 
@@ -282,7 +285,7 @@ end
 
 function Q.init(a: Api)
 	api = a
-	reg = Registry.get()
+	reg = Registry.get(require(ReplicatedStorage:WaitForChild("Lore"):WaitForChild("LoreItems")) :: any)
 	remote = ReplicatedStorage:FindFirstChild("LoreRemote") :: RemoteEvent
 	if not remote then
 		remote = Instance.new("RemoteEvent")
@@ -299,6 +302,7 @@ function Q.start()
 		end)
 	end
 	Players.PlayerAdded:Connect(hook)
+	Players.PlayerRemoving:Connect(function(player) barksSent[player] = nil end)
 	for _, p in ipairs(Players:GetPlayers()) do
 		hook(p)
 	end

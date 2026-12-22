@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: ambient one-liners ("barks") that townsfolk say when a player walks past, by place, with optional
 -- conditions (time of day, weather, quest stage, the player's people, flags). Pure flavour: no effects.
--- Dependencies: none (pure data). Read by a future AmbientDialogue client module; the server need not see it.
+-- Dependencies: none (pure data). Server only: LoreCore.barks sends a player the lines they may hear.
 -- Public API: returns { rules, places: { [placeId]: { Bark } } }.
 -- Source: Elysium, The First Sourcebook, Books VII to X; each line's src names the fact it rests on.
 

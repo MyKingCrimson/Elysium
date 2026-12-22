@@ -66,7 +66,7 @@ for path in sorted(LORE.rglob("*.lua")):
     if rel.parts[0] in ("offline-tests", "server", "client"):
         continue
     parent = ""
-    for p in rel.parts[:-1]:
+    for p in (() if rel.parts[0] == "shared" else rel.parts[:-1]):
         key = parent + "/" + p
         if key not in folders:
             var = "F" + str(len(folders))

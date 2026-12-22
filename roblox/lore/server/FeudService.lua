@@ -7,12 +7,11 @@
 --   admin(player, args) (F2 Lore tab). LoreRemote client -> server: "Feud" feudId | "DropFeud".
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
 local Feuds = require(Lore:WaitForChild("LoreFeuds")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any

@@ -1,8 +1,8 @@
 -- Purpose: everything the player sees of the lore systems: the Dialogue panel, in-world documents, the journal
 --   (quests and standing), notices, talk prompts, NPC nameplates, walk-past barks, and hiding NPCs and objects that
 --   are not part of this player's story yet. It only shows; the server decides everything (LoreRemote).
--- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore (LoreConfig, LoreConditions, Barks
---   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
+-- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore.LoreUiConfig, the server's
+--   LoreRemote payloads (all story text comes from there), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
 -- Public API: none (StarterPlayerScripts LocalScript). Test hook: _G.LoreUI = { journal = fn(open) }.
 
 local Players = game:GetService("Players")
@@ -14,25 +14,14 @@ local RunService = game:GetService("RunService")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local Lore = ReplicatedStorage:WaitForChild("Lore")
-local Config = require(Lore:WaitForChild("LoreConfig"))
-local Conditions = require(Lore:WaitForChild("LoreConditions"))
-local Barks = require(Lore:WaitForChild("Data"):WaitForChild("ambient"):WaitForChild("Barks"))
+local Config = require(Lore:WaitForChild("LoreUiConfig"))
 local remote = ReplicatedStorage:WaitForChild("LoreRemote")
 
 local player = Players.LocalPlayer
 local C = UI.Color
 local S = UI.Space
 
-local stageOrder = {} -- quest id -> stage id -> index, for bark conditions (filled from the registry on demand)
-do
-	local ok, Registry = pcall(require, Lore:WaitForChild("LoreRegistry"))
-	if ok then
-		local okReg, reg = pcall(Registry.get)
-		if okReg then stageOrder = reg.order end
-	end
-end
-
-local state = nil -- last "State" payload: { journal, hidden, q, f, race }
+local state = nil -- last "State" payload: { journal, hidden }
 local hiddenSet = {}
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -472,6 +461,7 @@ end)
 ---------------------------------------------------------------------------------------------------------------------
 local BC = Config.Barks
 local spokenAt = {} -- [model] = os.clock()
+local barkLines = {} -- [place] = { { text, time?, weather? } }: "Barks" payload, only lines this character may hear now
 local usedLines = {} -- [text] = true (no repeats in a session; reset when a place runs out)
 local lastBark = 0
 
@@ -490,24 +480,13 @@ local function weatherIs(word)
 	return string.find(w, word, 1, true) ~= nil
 end
 
-local function barkCtx()
-	if not state then return nil end
-	return { state = { q = state.q, f = state.f }, people = Conditions.peopleOf(state.race), order = stageOrder }
-end
-
-local function pickLine(place, ctx)
-	local list = Barks.places[place]
+local function pickLine(place)
+	local list = barkLines[place]
 	if not list then return nil end
 	local tod = timeOfDay()
 	local options = {}
 	for _, b in ipairs(list) do
-		local w = b.when
-		local ok = not usedLines[b.text]
-		if ok and w then
-			if w.time and w.time ~= tod then ok = false end
-			if ok and w.weather and not weatherIs(w.weather) then ok = false end
-			if ok and not Conditions.eval(w, ctx) then ok = false end
-		end
+		local ok = not usedLines[b.text] and (b.time == nil or b.time == tod) and (b.weather == nil or weatherIs(b.weather))
 		if ok then table.insert(options, b.text) end
 	end
 	if #options == 0 then
@@ -553,7 +532,7 @@ local function barkTick()
 		end
 	end
 	if not best then return end
-	local text = pickLine(best:GetAttribute("Barks"), barkCtx())
+	local text = pickLine(best:GetAttribute("Barks"))
 	if not text then return end
 	usedLines[text] = true
 	spokenAt[best] = now
@@ -713,6 +692,8 @@ remote.OnClientEvent:Connect(function(kind, data)
 		showDoc(data)
 	elseif kind == "Notice" then
 		notice(data)
+	elseif kind == "Barks" then
+		barkLines = data
 	elseif kind == "State" then
 		state = data
 		hiddenSet = {}

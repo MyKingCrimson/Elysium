@@ -1,8 +1,8 @@
 --!strict
 -- Purpose: loads every lore data module once and indexes it (questlines, stage order, NPCs, world spawns, objects,
 --   scenes, foes, rules, factions, feuds, barks) and checks the data for broken references.
--- Dependencies: the data modules in ReplicatedStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig, LoreItems).
--- Public API: LoreRegistry.get() -> registry (loads on first call); LoreRegistry.build(data) -> registry (pure, for
+-- Dependencies: the data modules beside it in ServerStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig). Server only.
+-- Public API: LoreRegistry.get(items) -> registry (loads on first call; items = the LoreItems table); LoreRegistry.build(data) -> registry (pure, for
 --   tests); registry fields below; LoreRegistry.validate(reg, itemExists?) -> { string } problems.
 
 local M = {}
@@ -441,7 +441,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- Loading from the place (ReplicatedStorage.Lore)
+-- Loading from the place (ServerStorage.Lore)
 ---------------------------------------------------------------------------------------------------------------------
 local cached: Registry? = nil
 
@@ -455,7 +455,7 @@ local function requireAll(folder: Instance, out: { any })
 	end
 end
 
-function M.get(): Registry
+function M.get(items: { [string]: any }): Registry
 	if cached then
 		return cached
 	end
@@ -472,7 +472,7 @@ function M.get(): Registry
 		quests = quests,
 		world = req(root:WaitForChild("NpcWorld")),
 		outfits = req(root:WaitForChild("NpcOutfits")),
-		items = req(root:WaitForChild("LoreItems")),
+		items = items,
 		flow = req(dataFolder:WaitForChild("flow"):WaitForChild("QuestFlow")),
 		factions = req(dataFolder:WaitForChild("factions"):WaitForChild("Factions")),
 		feuds = req(dataFolder:WaitForChild("factions"):WaitForChild("Feuds")),

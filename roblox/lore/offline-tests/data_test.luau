@@ -1,6 +1,6 @@
 -- Offline data test: every reference in the lore data resolves, every outfit item exists.
 local LoreRegistry = require(ROOT:WaitForChild("LoreRegistry"))
-local reg = LoreRegistry.get()
+local reg = LoreRegistry.get(require(ROOT:WaitForChild("LoreItems")))
 local problems = LoreRegistry.validate(reg, function(id) return KNOWN_ITEMS[id] == true end)
 for id, outfit in pairs(reg.outfits) do
 	for slot, item in pairs(outfit) do

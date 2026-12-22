@@ -1,6 +1,6 @@
 --!strict
--- Purpose: every number and switch of the lore systems: NPCs, talking, quests, standing (reputation), rewards, barks.
--- Dependencies: none. Lives in ReplicatedStorage.Lore; the server and the client read the same table.
+-- Purpose: the server's numbers and switches of the lore systems: NPCs, talking, quests, standing (reputation), rewards.
+-- Dependencies: none. Lives in ServerStorage.Lore (rewards name story turns). What the screen needs is in LoreUiConfig.
 -- Public API: returns the config table. Systems read it; nothing writes it at run time.
 
 local C = {}
@@ -13,8 +13,6 @@ C.Talk = {
 	TurnToFace = true, -- the NPC turns to the player who is talking to it
 	Key = Enum.KeyCode.E, -- ProximityPrompt key (gamepad: ButtonX)
 	MaxReplies = 4, -- design system: four replies at most
-	ContinueText = "Continue",
-	LeaveText = "Leave",
 	NothingToSay = "%s has nothing to say to you now.", -- interface voice, when no node applies
 }
 
@@ -25,7 +23,6 @@ C.Npc = {
 	TickSeconds = 0.4,
 	GroundRayUp = 12, -- studs above the planned spot the ground ray starts (low: the Hearthholm marker sits under the Rise's overhang)
 	GroundRayDown = 120,
-	NameplateRange = 28, -- studs: name and role shown above the head within this distance
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
 	RetryAnchorTimes = 6,
@@ -215,34 +212,6 @@ C.Rewards = {
 	brannagh_beaten = { gold = 80, rep = { { "guild", 150 } } },
 	convoy_held = { rep = { { "paladins", 200 } } },
 	flayer_killed = { rep = { { "university", 150 } } },
-}
-
--- Walk-past barks (client) ----------------------------------------------------------------------------------------
-C.Idle = {
-	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
-	Range = 70, -- studs from the camera: no NPC is posed beyond this
-	Max = 12, -- at most this many NPCs posed at once (the nearest)
-	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
-}
-
-C.Barks = {
-	Range = 11, -- studs: the nearest NPC this close to the local player may speak
-	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
-	ShowSeconds = 4.5,
-	PerNpcGap = 40, -- seconds before the same NPC speaks to this player again
-	GlobalGap = 9, -- seconds between any two barks on this client
-	MaxLength = 70,
-	DawnHours = { 5, 8 },
-	DuskHours = { 18, 21 },
-	NightFrom = 21, -- night runs from here past midnight to DawnHours[1]
-}
-
--- Journal (client) ------------------------------------------------------------------------------------------------
-C.Journal = {
-	Letter = "O", -- by its printed letter (UI.keyIs; the owner types on AZERTY). J, K, L, M, P, B, I are taken
-	GamepadKey = nil, -- every pad button is taken (ControlsData): pads open it from the pause menu (Menu, then Journal)
-	Width = 560,
-	Height = 600,
 }
 
 return C

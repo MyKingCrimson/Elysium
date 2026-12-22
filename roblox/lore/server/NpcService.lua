@@ -14,7 +14,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
 local Conditions = require(Lore:WaitForChild("LoreConditions")) :: any
 local Core = require(Lore:WaitForChild("LoreCore")) :: any

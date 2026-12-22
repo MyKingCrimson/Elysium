@@ -7,10 +7,9 @@
 --   "Hello"; server -> client: "Show" view | "End" | "Doc" doc | "State" payload | "Notice" data.
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any

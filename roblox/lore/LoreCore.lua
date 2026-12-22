@@ -543,6 +543,27 @@ function M.journal(reg: any, st: State, raceId: string?): any
 	return { quests = quests, standing = standing, blocs = blocs }
 end
 
+export type BarkLine = { text: string, time: string?, weather: string? }
+
+-- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story
+-- conditions are settled here, so the client never learns of a line, flag or stage before its time.
+function M.barks(reg: any, st: State, raceId: string?): ({ [string]: { BarkLine } }, string)
+	local ctx = M.context(reg, st, raceId)
+	local places, parts = {}, {}
+	for place, list in pairs(reg.barks) do
+		local lines = {}
+		for i, b in ipairs(list) do
+			if Conditions.eval(b.when, ctx) then
+				table.insert(lines, { text = b.text, time = b.when and b.when.time, weather = b.when and b.when.weather })
+				table.insert(parts, place .. i)
+			end
+		end
+		places[place] = lines
+	end
+	table.sort(parts)
+	return places, table.concat(parts, ",")
+end
+
 -- World spawns and objects this character must not see (onlyWhen / when / once fail).
 function M.hidden(reg: any, st: State, raceId: string?): { string }
 	local ctx = M.context(reg, st, raceId)
