@@ -46,7 +46,9 @@ export async function gameView(T,sc,cam,url,{night,sun,hemi}){
      a+=w*(B[3]*n[0]+B[6]*n[1]+B[9]*n[2]);b+=w*(B[4]*n[0]+B[7]*n[1]+B[10]*n[2]);c+=w*(B[5]*n[0]+B[8]*n[1]+B[11]*n[2])}
     P.set([x,y,z],v*3);const l=Math.hypot(a,b,c)||1;N.set([a/l,b/l,c/l],v*3)}
    o.geometry.attributes.position.needsUpdate=true;o.geometry.attributes.normal.needsUpdate=true});for(let i=f.meshes.length;i<meshes.length;i++)meshes[i].visible=false};
- return t=>{used=0;const f=D.frames[Math.max(0,Math.min(D.frames.length-1,Math.round(t*D.fps)))];f.beams.forEach(b=>beam(b,t));particles(t);
+ const shaft=D.stick?new T.Mesh(new T.CylinderGeometry(.07,.09,1,8),new T.MeshStandardMaterial({color:'#4a3a2c'})):null;if(shaft)sc.add(shaft); // --stab: the spear itself
+ const stick=t=>{const p=D.stick[Math.max(0,Math.min(D.stick.length-1,Math.round(t*D.fps)))],b=V(p.slice(0,3)),e=V(p.slice(3)),d=e.clone().sub(b),l=d.length()+2;d.normalize();shaft.scale.set(1,l,1);shaft.position.copy(e).addScaledVector(d,-l/2);shaft.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d)};
+ return t=>{used=0;const f=D.frames[Math.max(0,Math.min(D.frames.length-1,Math.round(t*D.fps)))];if(shaft)stick(t);f.beams.forEach(b=>beam(b,t));particles(t);
   lights.forEach((l,i)=>{const b=f.lights[i];l.intensity=b?b.b*5:0;if(b){l.position.set(...b.p);l.color.setRGB(...b.col,T.SRGBColorSpace);l.distance=b.r}});
   skins(f);for(let i=used;i<pool.length;i++)pool[i].visible=false};
 }

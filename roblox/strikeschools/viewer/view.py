@@ -5,6 +5,7 @@ import argparse, json, os, re, subprocess, sys, tempfile, shutil, runpy
 HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..', '..')
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--q', type=int, default=3); a.add_argument('--night', action='store_true')
 a.add_argument('--view', default=''); a.add_argument('--t', default='0,0.05,0.1,0.18,0.25,0.35,0.45,0.6'); a.add_argument('--fps', type=int, default=60); a.add_argument('--movie', action='store_true')
+a.add_argument('--stab', action='store_true', help='a spear thrust instead of a cut, at 1.3 s when the arm is at rest: contact is --t 0.88')
 o = a.parse_args(); SCENE = os.environ.get('SCENE', '/tmp/fx3'); LUAU = os.environ.get('LUAU', '/tmp/luau/luau')
 src = os.path.join(RB, 'tools', 'strikepreview', 'scene3d')
 for f in ('scene.js', 'game.js', 'i.html'): shutil.copy(os.path.join(src, f), SCENE)
@@ -21,6 +22,11 @@ path = json.load(open(pathfile))
 # the strike: where the preview's blade starts, meets the target and stops
 swing = lambda t0, kind, life: '{from=%g,hit=%g,to=%g,kind="%s",life=%g}' % (t0 + .5, t0 + .5 + .07, t0 + .5 + .1334, kind, life)
 swings = [swing(0, 'light', .11)] if not blood else [swing(0, 'light', .11), swing(.8, 'light', .11), swing(1.6, 'finisher', .26)]
+if o.stab: # the point drives 2.6 studs along the shaft, at the chest
+    swings = ['{from=1.3,hit=1.38,to=1.4334,kind="light",life=.11}']; path = []
+    for f in range(frames):
+        k = min(max((f / o.fps - 1.3) / .1334, 0), 1); x = .3 + 2.6 * k * k * (3 - 2 * k)
+        path.append([x, 3.3, 1.2, x + 3.4, 3.7, .7])
 def quote(s):
     n = 1
     while ']' + '=' * n + ']' in s: n += 1
@@ -49,7 +55,7 @@ r = subprocess.run([LUAU, f], capture_output=True, text=True)
 lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
 if len(lines) < len(path): sys.exit(r.stdout[-1500:] + r.stderr[-1500:])
 ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', read(SRC, 'StrikeData.lua'))}
-name = '%s_q%d_%s%s' % (o.school, o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
-open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(ids), ',\n'.join(lines)))
+name = '%s%s_q%d_%s%s' % (o.school, '_stab' if o.stab else '', o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
+open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"stick":%s,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(path if o.stab else None), json.dumps(ids), ',\n'.join(lines)))
 os.makedirs(o.out, exist_ok=True)
 subprocess.check_call(['node', shot, SCENE, 'movie' if o.movie else 'stills', mode, 'g_%s.json' % name, '1' if o.night else '0', o.view, os.path.join(o.out, name), o.t if not o.movie else str(frames)])

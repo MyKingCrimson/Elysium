@@ -1116,10 +1116,35 @@ function StrikeSchools.init(lent: Host)
 			end
 		end
 	end
+	-- and for particles: a beam does not ready the picture sheet a particle plays (Dec 22: the first fire strike of a
+	-- session showed its embers but no flames)
+	local sheets: { ParticleEmitter } = {}
+	local ready: { [string]: boolean } = {}
+	local ahead = Instance.new("Attachment")
+	ahead.Parent = holderPart()
+	for _, id in DATA.Order do
+		for key, spec in ROWS[id].Puffs or {} do
+			if not ready[spec.Asset] then
+				ready[spec.Asset] = true
+				local e = emitterOf({ at = ahead, emitters = {} }, "Warm" .. key, spec)
+				if e then
+					e.Transparency, e.Size = NumberSequence.new(0.98), NumberSequence.new(0.1)
+					e.Speed, e.Lifetime = NumberRange.new(0), NumberRange.new(0.5)
+					table.insert(sheets, e)
+				end
+			end
+		end
+	end
+	local lastSheet = 0
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
 			camera = workspace.CurrentCamera
+			if camera and now - lastSheet > 0.4 then
+				lastSheet = now
+				ahead.WorldPosition = (camera.CFrame * CFrame.new(0, 0, -6)).Position
+				for _, e in sheets do e:Emit(1) end
+			end
 			if camera then
 				for i, link in warm do
 					local at = camera.CFrame * CFrame.new(i * 0.1 - 0.5, 0, -6)
@@ -1137,6 +1162,7 @@ function StrikeSchools.init(lent: Host)
 		end,
 		done = function()
 			giveAll(warm)
+			ahead:Destroy()
 			for _, entry in skins do giveSkin(entry.template, entry.skin) end
 		end,
 	})
