@@ -18,7 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hair"))
 from kit import at, normal, spline  # noqa: E402
 
-MAX_TRIS = 1500
+MAX_TRIS = 1600
 SHARP = 32
 LIFT = .012
 EYE = (22.0, .064)  # azimuth and height of the character's left eye
@@ -26,7 +26,7 @@ EYE = (22.0, .064)  # azimuth and height of the character's left eye
 PAINT = {
     "gold": ("#c09a4a", .34, .85, 0), "oldgold": ("#96763a", .42, .8, 0), "silver": ("#b9bcc0", .32, .85, 0), "iron": ("#3b3a3e", .45, .75, 0),
     "brass": ("#a98444", .38, .8, 0), "bronze": ("#7c5a36", .42, .75, 0), "verdigris": ("#5f9a86", .6, .35, 0), "copper": ("#c0744a", .4, .7, 0),
-    "leather": ("#4a3325", .62, 0, 0), "darkleather": ("#2c2320", .6, 0, 0), "wine": ("#6d2430", .85, 0, 0), "bone": ("#d9cfb8", .55, 0, 0),
+    "leather": ("#4a3325", .62, 0, 0), "tan": ("#6e4d35", .64, 0, 0), "darkleather": ("#2c2320", .6, 0, 0), "wine": ("#6d2430", .85, 0, 0), "bone": ("#d9cfb8", .55, 0, 0),
     "pearl": ("#ece6df", .22, .1, 0), "coral": ("#c06a58", .5, 0, 0), "wood": ("#6a5138", .7, 0, 0), "leaf": ("#5f7a45", .7, 0, 0),
     "roseglass": ("#8c2f3c", .12, 0, .35), "greenglass": ("#5f9a7a", .12, 0, .25), "clearglass": ("#b9cfd0", .08, 0, .6), "white": ("#e4ded0", .5, .1, 0), "moon": ("#c8d4e4", .2, .1, 0),
 }
@@ -50,6 +50,12 @@ class Piece:
 
     def tris(self):
         return sum(len(f) - 2 for F in self.f.values() for f in F)
+
+    def scale(self, centre, k):
+        """Everything made so far, k times as large about centre."""
+        c = np.asarray(centre, float)
+        for mat, V in self.v.items():
+            self.v[mat] = (c + (np.array(V) - c) * k).tolist()
 
     # ---- plain shapes ------------------------------------------------------------------------
     def tube(self, mat, points, r, n=10, sides=6, r1=None, closed=False, shade=1.0):
@@ -161,13 +167,13 @@ class Piece:
         return np.asarray(centre, float), n, a, np.cross(n, a)
 
     # ---- on the head -------------------------------------------------------------------------
-    def strap(self, mat, path, wide=.05, h=.02, thick=.018, n=24):
+    def strap(self, mat, path, wide=.05, h=.02, thick=.018, n=24, over=.035):
         """A band round the head through (azimuth, height) points."""
         A = np.array(path, float)
         t = np.linspace(0, 1, n)
         k = np.linspace(0, 1, len(A))
         az, z = np.interp(t, k, A[:, 0]), np.interp(t, k, A[:, 1])
-        self.shell(mat, [[at(a, zz + s * wide / 2, h + .035 * smoothstep(38, 62, abs((a + 180) % 360 - 180))) for a, zz in zip(az, z)] for s in (1, -1)], thick)
+        self.shell(mat, [[at(a, zz + s * wide / 2, h + over * smoothstep(38, 62, abs((a + 180) % 360 - 180))) for a, zz in zip(az, z)] for s in (1, -1)], thick)
 
     def chain(self, mat, points, r=.016, links=14):
         P = spline(points, links)
@@ -183,7 +189,7 @@ def ear(side, z=-.02):
 # --------------------------------------------------------------------------------------------- the pieces
 def road_coin(p):
     """A worn road-coin on a hoop: a novice's first one, never pressed into the Path."""
-    top = at(74, -.04, .02)
+    top = at(74, -.08, .02)
     n = normal(top)
     p.disc("oldgold", top, n, .042, .035, sides=8, dome=.01)
     p.hoop("gold", top + n * .03 + v(0, 0, -.085), n, .085, .016, n=14)
@@ -197,10 +203,11 @@ def road_coin(p):
         a = math.radians(30 + 60 * k)
         d = t * math.cos(a) + v(0, 0, 1) * math.sin(a)
         p.tube("iron", [c + face * .018 + d * .055, c + face * .018 + d * .09], .012, n=2, sides=4, r1=.005)
+    p.scale(top, .67)
 
 
 def rose_glasses(p):
-    """Round panes cut from Vessina's red windows, so that its lords can look at the sun."""
+    """Round panes of the coloured glass in Vessina's churches."""
     az, z = EYE
     c = [v(s * .225, -.70, z) for s in (-1, 1)]
     for s, q in zip((-1, 1), c):
@@ -213,30 +220,31 @@ def rose_glasses(p):
 
 
 def dusk_veil(p):
-    """A half veil of wine cloth on a silver chain, worn on the river against the last of the light."""
-    rows, cols = 6, 17
+    """A half veil of wine cloth on a silver chain, for the long dusk under Vessina's church glass."""
+    rows, cols, folds = 6, 25, 4
     grid, sh = [], []
     for i in range(rows):
         t = i / (rows - 1)
         row, rs = [], []
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
-            az = u * 78
             edge = -.055 - .035 * math.cos(u * math.pi) * (1 - abs(u))
             low = -.60 - .13 * (1 - abs(u) ** 1.6)
             z = edge + (low - edge) * t
-            fold = .5 + .5 * math.cos(u * math.pi * 5)
-            q = at(az, max(z, -.40), .045 + .06 * t + .03 * fold * t)
+            fold = .5 - .5 * math.cos(u * math.pi * folds)
+            q = at(u * 78, max(z, -.40), .035 + .05 * t + (.03 + .055 * t) * fold)
             if z < -.40:
                 q = q + v(0, 0, z + .40)
             row.append(q)
-            rs.append(.70 + .34 * fold * (.4 + .6 * t))
+            rs.append(.58 + .46 * fold)
         grid.append(row)
         sh.append(rs)
     p.shell("wine", grid, .014, sh)
-    p.chain("silver", [q + normal(q) * .012 for q in grid[0][::2]], .017, links=33)
-    for j in range(0, cols, 2):  # small weights keep it down in the wind
-        p.bead("silver", grid[-1][j] + v(0, 0, -.028), .021, 1.5, n=4, m=6)
+    p.chain("silver", [q + normal(q) * .012 for q in grid[0][::3]], .017, links=33)
+    for k in range(folds):  # one weight sewn to the hem at the crest of each fold
+        q = grid[-1][3 + 6 * k]
+        p.tube("silver", [q + v(0, 0, .025), q + v(0, 0, -.045)], .010, n=2, sides=4)
+        p.bead("silver", q + v(0, 0, -.06), .028, 1.4, n=4, m=6)
     for s in (-1, 1):
         q = at(80 * s, -.055, .05)
         p.disc("silver", q, normal(q), .048, .03, sides=8, dome=.012)
@@ -251,25 +259,24 @@ def titan_hook(p):
     for s in (-1, 1):
         q = c + v(s * .042, -.036, -.072)
         p.hoop("bronze", q, v(1, 0, .45 * s), .038, .010, n=8, sides=4)
+    p.scale(v(0, -.60, -.165), .75)
 
 
 def tide_chain(p):
-    """Pearls and one piece of coral across the brow: what the sea gives those who ask with respect."""
-    line = [at(a, z, .035) for a, z in ((-74, .20), (-48, .235), (-22, .21), (0, .165), (22, .21), (48, .235), (74, .20))]
-    p.chain("silver", line, .014, links=35)
-    for a, z, r in ((-40, .20, .030), (-20, .175, .036), (20, .175, .036), (40, .20, .030)):
-        q = at(a, z, .045)
-        p.bead("silver", q + v(0, 0, r + .008), .011, n=4, m=5)
-        p.bead("pearl", q, r, n=6, m=9)
-    c = at(0, .13, .05)
-    p.hoop("silver", c + v(0, 0, .015), v(0, -1, 0), .042, .010, n=10, sides=4)
-    p.bead("pearl", c + v(0, -.006, .015), .032, n=6, m=9)
-    p.tube("coral", [c + v(0, 0, -.03), c + v(.006, -.012, -.07), c + v(0, -.008, -.12)], .018, n=6, sides=6, r1=.007)
-    p.tube("coral", [c + v(.004, -.008, -.055), c + v(.03, -.012, -.085)], .011, n=3, sides=5, r1=.005)
-    p.tube("coral", [c + v(.0, -.008, -.07), c + v(-.028, -.012, -.105)], .011, n=3, sides=5, r1=.005)
+    """Three pearls and one piece of coral across the brow: a gift from Thalassys to a guest who asked with respect."""
+    line = [at(a, z, .035) for a, z in ((-74, .22), (-50, .245), (-26, .225), (0, .185), (26, .225), (50, .245), (74, .22))]
+    p.chain("silver", line, .015, links=33)
+    for a, z, r in ((-27, .20, .052), (0, .165, .066), (27, .20, .052)):
+        q = at(a, z, .05)
+        p.bead("pearl", q, r, n=7, m=10)
+        p.bead("silver", q + v(0, .004, r + .004), .017, n=4, m=6)
+    c = at(0, .10, .05)
+    p.tube("coral", [c + v(0, 0, .01), c + v(.008, -.012, -.05), c + v(0, -.008, -.12)], .026, n=6, sides=6, r1=.011)
+    p.tube("coral", [c + v(.004, -.008, -.03), c + v(.045, -.012, -.075)], .016, n=3, sides=5, r1=.008)
+    p.tube("coral", [c + v(.0, -.008, -.05), c + v(-.04, -.012, -.10)], .016, n=3, sides=5, r1=.008)
     for s in (-1, 1):
-        q = at(75 * s, .20, .03)
-        p.disc("silver", q, normal(q), .034, .025, sides=8, dome=.01)
+        q = at(75 * s, .22, .03)
+        p.disc("silver", q, normal(q), .036, .025, sides=8, dome=.01)
 
 
 def storm_patch(p):
@@ -300,9 +307,10 @@ def storm_patch(p):
     pts = [(.03, .115), (-.035, .01), (.035, .0), (-.02, -.115)]
     for a, b in zip(pts, pts[1:]):
         p.tube("copper", [o + side * a[0] + v(0, 0, a[1]), o + side * b[0] + v(0, 0, b[1])], .020, n=2, sides=4)
+    p.scale(at(az, z, .02), .8)
     # over the brow on one side, under the ear on the other
-    p.strap("darkleather", [(az + 12, z + .10), (62, z + .17), (100, .20), (150, .16), (180, .12)], wide=.055, n=14)
-    p.strap("darkleather", [(az - 14, z + .11), (-12, .27), (-50, .33), (-100, .28), (-180, .12)], wide=.055, n=16)
+    p.strap("darkleather", [(az + 10, z + .08), (62, z + .17), (100, .20), (150, .16), (180, .12)], wide=.055, n=14)
+    p.strap("darkleather", [(az - 11, z + .09), (-12, .27), (-50, .33), (-100, .28), (-180, .12)], wide=.055, n=16)
 
 
 def wall_guard(p):
@@ -340,36 +348,37 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def fog_mask(p):
-    """What the physicians of the Third Ring wear when they cross the fog: a leather snout packed with herbs, panes of green glass."""
-    az, z = EYE
-    # the snout: cut leather in facets, a bronze grille at its end
-    ring = lambda y, w, h, zc: [v(math.cos(a) * w, y, zc + math.sin(a) * h) for a in np.linspace(0, 2 * math.pi, 9)[:-1] + math.pi / 8]
-    loops = [ring(-.575, .27, .20, -.24), ring(-.70, .22, .165, -.25), ring(-.86, .145, .12, -.285), ring(-.98, .10, .088, -.315)]
-    verts = [q for L in loops for q in L]
-    faces = [(i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j) for i in range(3) for j in range(8)]
-    faces.append(tuple(range(24, 32)))
-    p.add("leather", verts, faces, [.82] * 8 + [.95] * 8 + [1.0] * 8 + [.9] * 8)
-    p.hoop("bronze", v(0, -.86, -.285), v(0, -1, -.25), .142, .017, n=8, sides=4, squash=.84)
-    p.disc("bronze", v(0, -.99, -.317), v(0, -1, -.25), .095, .03, sides=8)
+def physician_mask(p):
+    """What the physicians of the Third Ring wear: a leather mask with a ridged nose, panes of green glass, a drum of herbs to breathe through."""
+    z = EYE[1]
+    def octagon(y, w, h, zc):
+        return [v(math.cos(a) * w, y, zc + math.sin(a) * h) for a in np.linspace(0, 2 * math.pi, 9)[:-1] + math.pi / 8]
+    # the muzzle: dark leather in firm facets, a step, then the drum
+    loops = [octagon(-.56, .34, .235, -.27), octagon(-.72, .275, .20, -.285), octagon(-.80, .215, .175, -.30), octagon(-.80, .185, .15, -.30)]
+    verts = [q for ring in loops for q in ring]
+    p.add("darkleather", verts, [(i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j) for i in range(3) for j in range(8)], [.95] * 8 + [1.15] * 16 + [.8] * 8)
+    axis = v(0, -1, -.16)
+    p.disc("bronze", v(0, -.90, -.315), axis, .185, .24, sides=8, bevel=.12)
+    p.hoop("brass", v(0, -.83, -.305), axis, .19, .024, n=8, sides=4)
+    p.disc("iron", v(0, -1.022, -.335), axis, .125, .02, sides=8)
     for k in range(-1, 2):
-        p.tube("iron", [v(k * .04, -1.012, -.25), v(k * .04, -1.0, -.385)], .010, n=2, sides=4)
-    # the mask itself, one piece from the brow down round the snout
-    rows = ((.235, 58), (.14, 66), (.03, 68), (-.09, 62), (-.21, 54), (-.33, 46), (-.44, 36))
-    grid = [[at(a, zz, .035 + .02 * (1 - abs(a) / w)) for a in np.linspace(-w, w, 13)] for zz, w in rows]
-    p.shell("leather", grid, .03, [[.92 - .05 * i + (.1 if 0 < i < 3 else 0)] * 13 for i in range(7)])
+        p.tube("brass", [v(k * .062, -1.045, -.245), v(k * .062, -1.03, -.43)], .016, n=2, sides=4)
+    # the face: one piece from the brow down round the muzzle, folded to a ridge over the nose
+    rows = ((.245, 58), (.14, 66), (.03, 69), (-.09, 65), (-.21, 58), (-.33, 50), (-.45, 40))
+    lift = (.02, .055, .10, .14, .13, .06, 0)
+    turn = (-1, -.8, -.6, -.42, -.24, -.1, 0, .1, .24, .42, .6, .8, 1)
+    grid = [[at(u * w, zz, .035 + .02 * (1 - abs(u)) + k * max(0, 1 - abs(u) / .24)) for u in turn] for (zz, w), k in zip(rows, lift)]
+    p.shell("tan", grid, .03, [[(1.0 if abs(u) < .05 else .82 if abs(u) < .3 else .95) - .03 * i for u in turn] for i in range(7)])
     for row in (grid[0], [g[0] for g in grid], [g[-1] for g in grid]):
-        p.tube("darkleather", [q + normal(q) * .004 for q in row], .014, n=12, sides=4)
-    for i in range(-2, 3):  # stitches down the middle of the brow
-        q = at(i * 1.2, .13 - .0 * i, .06) + v(0, 0, i * .035)
-        p.tube("darkleather", [q + v(-.022, 0, 0), q + v(.022, 0, 0)], .009, n=2, sides=4)
+        p.tube("darkleather", [q + normal(q) * .006 for q in row], .02, n=12, sides=4)
     for s in (-1, 1):
-        c = v(s * .225, -.685, z)
-        n = v(s * .2, -1, 0)
-        p.disc("bronze", c, n, .135, .06, sides=12)
-        p.disc("greenglass", c + n * .028, n, .105, .02, sides=12, dome=.025)
-        p.hoop("brass", c + n * .034, n, .115, .016, n=12, sides=4)
-        p.strap("darkleather", [(58 * s, .06), (110 * s, .08), (180 * s, .10)], wide=.075, n=9)
+        c, n = v(s * .235, -.70, z), v(s * .25, -1, 0)
+        p.disc("bronze", c, n, .14, .07, sides=12)
+        p.disc("greenglass", c + n * .034, n, .105, .02, sides=12, dome=.025)
+        p.hoop("brass", c + n * .04, n, .118, .018, n=12, sides=4)
+        p.strap("darkleather", [(60 * s, .06), (110 * s, .06), (181 * s, .06)], wide=.10, n=10, over=.10, thick=.03)
+        q = at(74 * s, .06, .10)
+        p.disc("brass", q, normal(q), .062, .03, sides=4)
 
 
 def grown_band(p):
@@ -420,14 +429,14 @@ def loupe(p):
 WEARS = {
     "RoadCoin": dict(label="Road-coin earring", place="The Viatics", where="ear", fn=road_coin),
     "TitanHook": dict(label="Titan-bone nose ring", place="Siren's End", where="nose", fn=titan_hook),
-    "TideChain": dict(label="Tide-gift brow chain", place="The Merfolk", where="brow", fn=tide_chain),
+    "TideChain": dict(label="Tide-gift brow chain", place="Thalassys", where="brow", fn=tide_chain),
     "GrownBand": dict(label="Grown-wood band", place="Arrendell", where="brow", fn=grown_band),
     "RoseGlasses": dict(label="Red-glass spectacles", place="Vessina Sangrata", where="eyes", fn=rose_glasses),
     "StormPatch": dict(label="Captain's eye patch", place="StormWall", where="eyes", fn=storm_patch),
     "Loupe": dict(label="Naturalist's loupe", place="Auramvale", where="eyes", fn=loupe),
     "DuskVeil": dict(label="Dusk veil", place="Vessina Sangrata", where="mouth", fn=dusk_veil),
     "WallGuard": dict(label="Paladin's face guard", place="Lumengard", where="mouth", fn=wall_guard),
-    "FogMask": dict(label="Fog mask", place="The City of Kairos", where="mask", fn=fog_mask),
+    "PhysicianMask": dict(label="Physician's mask", place="The Third Ring, Kairos", where="mask", fn=physician_mask),
 }
 
 

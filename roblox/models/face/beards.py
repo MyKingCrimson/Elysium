@@ -1,10 +1,10 @@
 """Modelled beards and moustaches, built from the same broad ribbons as the hair.
 
 Purpose: the register of facial hair and its shapes. Dependencies: the hair kit (../hair: kit, strands), numpy.
-API: BEARDS[name] = { label, group, fn }, build(name) -> kit.Hair (channels Hair, Tie, Stubble), MAX_TRIS.
+API: BEARDS[name] = { label, group, fn, hangs }, build(name, plate, part = all | beard | lip) -> kit.Hair (channels Hair, Tie, Stubble), MAX_TRIS.
 
 Space: the hair's (studs round the centre of a 1.2-stud head, -y the face). The mouth is at z -.30, the torso's top at z -.6;
-a long beard hangs at y -.72 to -.78, close to a shirt. Over a breastplate the game tips the whole beard forward (see PLATE_TILT).
+a long beard hangs at y -.72 to -.78, close to a shirt. A beard that hangs past the collar has a second shape for over a breastplate (build(name, plate=True)).
 Few, broad ribbons with firm edges: a beard reads as cut planes, not as a bundle of tubes.
 """
 from __future__ import annotations
@@ -19,7 +19,10 @@ from kit import Hair, at, smooth, spline  # noqa: E402
 from strands import braid, flow, mirror  # noqa: E402
 
 MAX_TRIS = 3200
-PLATE_TILT = 14  # degrees a beard that passes the collar is tipped forward, round the mouth, when the chest wears plate
+SHIRT = -.53  # y a hanging beard lies against over a shirt
+# the same over a breastplate: (z, y), just outside the Steel and Copper torsos
+PLATE = [(-1.80, -1.00), (-1.60, -1.02), (-1.20, -1.07), (-1.05, -1.05), (-.90, -.95), (-.75, -.86), (-.62, -.72), (-.50, -.58)]
+PLATE_DEPTH = .72  # a beard over plate is pressed this much flatter
 SHARP = 34  # degrees: beards keep firmer edges than hair
 
 # Where a beard starts on the skin, by azimuth: under the mouth, up to its corner, along the cheek to the ear.
@@ -35,6 +38,12 @@ def line(keys, az):
     return float(np.interp(abs(az), [k[0] for k in keys], [k[1] for k in keys]))
 
 
+def jawline(az, low, ear=92.0):
+    """The lower edge of a beard on the skin: level under the chin, rising along the jaw to the ear."""
+    t = min(1, max(0, (abs(az) - 40) / (ear - 40)))
+    return low + (.02 - low) * t ** 1.5
+
+
 def base(h, keys, reach=92.0, inner=0.0, low=-.60, thick=.035, channel="Hair", shade=(.60, .50), segs=22):
     """The ground of a beard: a closed skin over the jaw, so no slit between the ribbons ever shows the chin."""
     rows = 5
@@ -45,7 +54,8 @@ def base(h, keys, reach=92.0, inner=0.0, low=-.60, thick=.035, channel="Hair", s
             az = a0 + (a1 - a0) * i / segs
             for j in range(rows + 1):
                 t = j / rows
-                z = line(keys, az) * (1 - t) + low * t
+                z = line(keys, az)
+                z += (min(z - .02, jawline(az, low)) - z) * t
                 rim = i in (0, segs) or j == 0
                 p = at(az, max(z, -.585), -.012 if rim else thick)
                 if z < -.55:
@@ -59,25 +69,57 @@ def base(h, keys, reach=92.0, inner=0.0, low=-.60, thick=.035, channel="Hair", s
         h.add(verts, faces, shades, channel)
 
 
-def jaw(h, keys, hem, clumps, reach=88.0, out=.085, depth=.07, body=0.0, **kw):
+def jaw(h, keys, hem, clumps, reach=88.0, out=.085, depth=.07, belly=.06, **kw):
     """Ribbons from the cheek line down over the jaw. hem(s) -> (x, y, z) of the tip, s from -1 (one ear) to 1 (the other).
-    body = how far behind the front a second, plainer layer closes the beard's back, so it has thickness from the side."""
-    if body:
-        inner = lambda s: np.asarray(hem(s), float) * v(.86, 1, 1) + v(0, body, .03)
-        jaw(h, [(a, z - .10) for a, z in keys], inner, max(3, clumps // 2), reach * .72, out * .3, depth * .8, tip=kw.get("tip", 0), taper=.7, curl=0, rings=6)
+    belly = how far the beard swells forward between the chin and its end."""
     guides = []
     for s in np.linspace(-1, 1, 9):
         az = s * reach
         z = line(keys, az)
         chin = at(az, max(-.52, z - .10), out)
         tip = np.asarray(hem(s), float)
-        swell = v(chin[0] * 1.04 + (tip[0] - chin[0]) * .22, min(chin[1] - .06, chin[1] + (tip[1] - chin[1]) * .55), chin[2] + (tip[2] - chin[2]) * .42)
+        swell = v(chin[0] * 1.04 + (tip[0] - chin[0]) * .22, chin[1] + (tip[1] - chin[1]) * .3 - belly, chin[2] + (tip[2] - chin[2]) * .42)
         guides.append([at(az, z, -.005), at(az, (z + max(-.52, z - .10)) / 2, out * .75), chin, swell, tip])
     flow(h, guides, clumps, depth=depth, over=.5, sheen=kw.pop("sheen", .34), root=.58, fade=.35, **kw)
 
 
+def ear_locks(h, keys, out=.07, depth=.055, n=3):
+    """Short locks from the cheek line along the jaw, each a little higher than the last, so the beard ends at the ear in hair."""
+    guides = []
+    for k in range(5):
+        t = k / 4
+        az = 93 - 34 * t
+        z = line(keys, az) + .01
+        low = jawline(az - 6, -.60) - .05
+        guides.append([at(az, z, -.006), at(az - 1, z + (low - z) * .35, out * .8), at(az - 5, z + (low - z) * .7, out), at(az - 11, max(low, -.57), out * .75)])
+    for g in (guides, mirror(guides)):
+        flow(h, g, n, depth=depth, rings=6, taper=.7, over=.5, curl=0, sheen=.32, root=.58, fade=.4, tip=.4)
+
+
+def core(h, sections, ridges=9):
+    """The body of a hanging beard: a closed, deeply cut form behind the front locks. sections = (z, half width, front y, back y), top first."""
+    m = ridges * 2
+    verts, shades, faces = [], [], []
+    for i, (z, w, front, back) in enumerate(sections):
+        c, d = (front + back) / 2, (back - front) / 2
+        for k in range(m):
+            a = 2 * np.pi * k / m
+            q = 1.0 if k % 2 else .84
+            x, y = np.sign(np.cos(a)) * abs(np.cos(a)) ** .75, np.sign(np.sin(a)) * abs(np.sin(a)) ** .75
+            verts.append(v(x * w * q, c + y * d * q, z))
+            shades.append((.80 if k % 2 else .52) - .06 * (i == 0))
+    n = len(sections)
+    for i in range(n - 1):
+        for k in range(m):
+            a, b = i * m + k, i * m + (k + 1) % m
+            faces.append((a, a + m, b + m, b))
+    faces += [tuple(range(m)), tuple(reversed(range((n - 1) * m, n * m)))]
+    h.add(verts, faces, shades, "Hair")
+
+
 def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rings=8, blunt=.0):
     """Two wings from under the nose over the corners of the mouth. tips = the control points past the corner, on the character's left."""
+    first = len(h.v["Hair"])
     a = [at(0, top, -.004), at(9, top - .012, full), at(20, top - .035 - drop * .4, full), at(30, top - .10 - drop, full * .9)]
     b = [at(0, top - .06, -.004), at(8, top - width * .72, full * .8), at(17, top - width - .012 - drop * .3, full * .8), at(25, top - width - .075 - drop, full * .75)]
     tips = [np.asarray(t, float) for t in tips]
@@ -91,11 +133,12 @@ def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rin
         flow(h, g, clumps, depth=.05, rings=rings, taper=.5, over=.42, curl=0, sheen=.22, root=.62, fade=.6, widths=(1, 1.3, .9), tip=blunt)
     # the groove under the nose stays closed
     h.blob(at(0, top - .035, .012), (.055, .035, .038), bumps=.0, rows=4, segs=8, shade=(.62, .72))
+    h.lip = (first, len(h.v["Hair"]))
 
 
-def into_beard(drop=.0):
+def into_beard(drop=.0, h=.10):
     """Moustache tips that run down into the beard under them."""
-    return [at(35, -.36 - drop, .10), at(33, -.47 - drop, .10)]
+    return [at(35, -.36 - drop, h), at(33, -.47 - drop, h * .8)]
 
 
 def ringed(h, centre, axis, r, height):
@@ -120,17 +163,21 @@ def tuft(h, top_, r, length):
 def boxed(h):
     """Short and square, trimmed along the cheek."""
     base(h, TRIM)
-    jaw(h, TRIM, lambda s: (.56 * np.sign(s) * abs(s) ** .72, -.66 + .56 * abs(s) ** 3.2, -.70 + .12 * abs(s) ** 3), 9, body=.12, out=.055, depth=.055, rings=7, taper=.72, curl=0, tip=.55,
+    ear_locks(h, TRIM, out=.05)
+    core(h, [(-.50, .42, -.57, -.30), (-.60, .40, -.60, -.40), (-.69, .38, -.61, -.53)])
+    jaw(h, TRIM, lambda s: (.47 * np.sign(s) * abs(s) ** .62, -.655 + .50 * abs(s) ** 3.4, -.735 + .16 * abs(s) ** 5), 9, reach=80, belly=.03, out=.055, depth=.055, rings=7, taper=.85, curl=0, tip=.8,
         widths=(1, 1.2, .9, 1.3, 1.5, 1.3, .9, 1.2, 1))
-    moustache(h, into_beard(-.02), full=.06, width=.10)
+    moustache(h, into_beard(-.02, .075), full=.06, width=.10)
 
 
 def smith(h):
     """A smith's beard: broad at the jaw, heavy on the chest, held by one ring."""
     base(h, FULL)
-    jaw(h, FULL, lambda s: (.13 * s, -.745 + .05 * abs(s), -1.17 + .05 * abs(s)), 11, body=.16, out=.11, depth=.10, rings=10, taper=.7, curl=0, tip=.55,
-        widths=(.9, 1.2, 1, 1.35, .8, 1.7, .8, 1.35, 1, 1.2, .9))
-    moustache(h, [at(36, -.37, .12), v(.33, -.74, -.60), v(.26, -.80, -.80)], full=.095, width=.125, clumps=3, rings=9)
+    ear_locks(h, FULL)
+    core(h, [(-.50, .48, -.55, -.28), (-.62, .45, -.67, -.53), (-.80, .34, -.75, -.53), (-.98, .22, -.78, -.53), (-1.13, .15, -.80, -.55)])
+    jaw(h, FULL, lambda s: (.14 * s, -.79 + .07 * abs(s), -1.16 + .04 * abs(s)), 9, reach=80, belly=.15, out=.11, depth=.10, rings=10, taper=.7, curl=0, tip=.55,
+        widths=(1.1, 1, 1.35, .8, 1.7, .8, 1.35, 1, 1.1))
+    moustache(h, [at(36, -.37, .12), v(.33, -.80, -.60), v(.25, -.90, -.80)], full=.095, width=.125, clumps=3, rings=9)
     ringed(h, v(0, -.70, -1.14), v(0, .0, -1), .185, .13)
     tuft(h, v(0, -.70, -1.17), .125, .26)
 
@@ -138,23 +185,26 @@ def smith(h):
 def twin(h):
     """Two plaits under a full beard, a gold ring above and below each."""
     base(h, FULL)
+    ear_locks(h, FULL)
     # one closed beard, square at its end, with the plaits hanging out of it
-    jaw(h, FULL, lambda s: (.46 * np.sign(s) * abs(s) ** .8, -.74 + .10 * abs(s) ** 2, -.93 + .14 * abs(s) ** 2), 11, body=.15, out=.105, depth=.095, rings=9, taper=.74, curl=0, tip=.5,
-        widths=(.9, 1.2, 1, 1.3, 1.1, 1.5, 1.1, 1.3, 1, 1.2, .9))
+    core(h, [(-.50, .48, -.55, -.28), (-.62, .47, -.67, -.53), (-.78, .43, -.73, -.53), (-.92, .38, -.73, -.56)])
+    jaw(h, FULL, lambda s: (.44 * np.sign(s) * abs(s) ** .8, -.78 + .08 * abs(s) ** 2, -.94 + .06 * abs(s) ** 2), 9, reach=80, belly=.13, out=.105, depth=.095, rings=9, taper=.8, curl=0, tip=.6,
+        widths=(1.2, 1, 1.3, 1.1, 1.5, 1.1, 1.3, 1, 1.2))
     for side in (-1, 1):
-        braid(h, [v(.25 * side, -.70, -.82), v(.26 * side, -.70, -1.2), v(.24 * side, -.68, -1.6)], .27, turns=2.4, taper=.8, face=v(0, -1, 0), tie=False, end=0)
-        ringed(h, v(.25 * side, -.70, -.98), v(0, 0, -1), .155, .11)
-        ringed(h, v(.24 * side, -.68, -1.58), v(0, 0, -1), .115, .10)
-        tuft(h, v(.24 * side, -.68, -1.6), .085, .20)
-    moustache(h, [at(36, -.37, .12), v(.37, -.72, -.58), v(.32, -.78, -.76)], full=.09, width=.12, rings=9)
+        braid(h, [v(.25 * side, -.69, -.82), v(.26 * side, -.69, -1.2), v(.24 * side, -.67, -1.6)], .29, turns=2.4, taper=.8, face=v(0, -1, 0), tie=False, end=0)
+        ringed(h, v(.25 * side, -.69, -.98), v(0, 0, -1), .165, .11)
+        ringed(h, v(.24 * side, -.67, -1.58), v(0, 0, -1), .12, .10)
+        tuft(h, v(.24 * side, -.67, -1.6), .09, .20)
+    moustache(h, [at(36, -.37, .12), v(.37, -.80, -.58), v(.32, -.89, -.76)], full=.09, width=.12, rings=9)
 
 
 def court(h):
     """A pointed chin beard and a waxed moustache."""
     keys = [(0, -.405), (14, -.41), (24, -.47)]
     base(h, keys, reach=22, segs=10, thick=.04)
-    jaw(h, keys, lambda s: (.02 * s, -.70, -.88 + .05 * abs(s)), 5, reach=21, body=.07, out=.06, depth=.06, rings=8, taper=.5, curl=0, widths=(1, 1.2, 1.7, 1.2, 1))
-    moustache(h, [at(36, -.275, .10), at(44, -.20, .13), at(47, -.12, .13)], full=.065, width=.085, clumps=2, drop=-.035, blunt=.2)
+    core(h, [(-.50, .20, -.66, -.42), (-.60, .18, -.70, -.53), (-.74, .12, -.71, -.56), (-.86, .05, -.70, -.60)], ridges=5)
+    jaw(h, keys, lambda s: (.045 * s, -.71, -.92 + .06 * abs(s)), 5, reach=21, belly=.05, out=.06, depth=.075, rings=8, taper=.8, curl=0, tip=.5, widths=(1, 1.2, 1.7, 1.2, 1))
+    moustache(h, [at(36, -.275, .10), at(44, -.20, .13), at(47, -.12, .13)], full=.065, width=.085, clumps=2, drop=-.035, blunt=.35)
 
 
 def handlebar(h):
@@ -163,32 +213,62 @@ def handlebar(h):
 
 
 def chops(h):
-    """A captain's side whiskers that sweep forward into the moustache; the chin stays bare."""
-    keys = [(26, -.33), (34, -.27), (50, -.21), (68, -.08), (84, .10), (92, .14)]
-    base(h, keys, inner=33, segs=12, low=-.54)
-    side = []
-    for az, z, tip in ((91, .13, v(.67, -.03, -.40)), (76, .03, v(.67, -.28, -.50)), (62, -.10, v(.60, -.46, -.56)), (48, -.20, v(.53, -.62, -.57)), (36, -.265, v(.40, -.70, -.53))):
-        side.append([at(az, z, -.005), at(az, z - .08, .085), at(az, (z + tip[2]) / 2 - .03, .105), tip])
+    """A captain's side whiskers: narrow at the ear, close to the cheek, swept into the moustache in one line; the chin stays bare."""
+    upper = [at(90, .13, -.004), at(82, .00, .045), at(66, -.14, .065), at(48, -.225, .075), at(26, -.262, .055)]
+    middle = [at(93, .11, -.004), at(88, -.06, .06), at(74, -.26, .095), at(54, -.345, .10), at(27, -.30, .06)]
+    lower = [at(96, .09, -.004), at(94, -.10, .045), at(82, -.37, .075), at(60, -.465, .09), at(29, -.345, .06)]
+    side = [upper, middle, lower]
     for g in (side, mirror(side)):
-        flow(h, g, 4, depth=.09, rings=7, taper=.7, over=.45, curl=0, sheen=.32, root=.58, fade=.45, widths=(1.2, 1.5, 1.5, 1.1), tip=.75)
-    moustache(h, [at(38, -.34, .12), at(48, -.36, .15)], full=.085, width=.12)
+        flow(h, g, 4, depth=.075, rings=10, taper=.8, over=.45, curl=0, sheen=.3, root=.6, fade=.45, widths=(1, 1.4, 1.5, 1.1), tip=.35, close=.6)
+    moustache(h, [at(36, -.33, .115), at(44, -.35, .12)], full=.085, width=.12)
 
 
 BEARDS = {
-    "Boxed": dict(label="Trimmed square", group="Short", fn=boxed),
+    "Boxed": dict(label="Trimmed square", group="Short", fn=boxed, hangs=True),
     "Handlebar": dict(label="Handlebar", group="Moustaches", fn=handlebar),
-    "Court": dict(label="Court point", group="Short", fn=court),
+    "Court": dict(label="Court point", group="Short", fn=court, hangs=True),
     "Chops": dict(label="Captain's whiskers", group="Full", fn=chops),
-    "Smith": dict(label="Smith's beard", group="Full", fn=smith),
-    "TwinPlaits": dict(label="Two ringed plaits", group="Braided", fn=twin),
+    "Smith": dict(label="Smith's beard", group="Full", fn=smith, hangs=True),
+    "TwinPlaits": dict(label="Two ringed plaits", group="Braided", fn=twin, hangs=True),
 }
 
 
-def build(name: str) -> Hair:
+def over_plate(h):
+    """Moves what hangs under the chin out in front of a breastplate."""
+    for channel, verts in h.v.items():
+        for i, p in enumerate(verts):
+            t = min(1, max(0, (-.42 - p[2]) / .22))
+            if t > 0:
+                y = np.interp(p[2], *zip(*PLATE)) + (p[1] - SHIRT) * PLATE_DEPTH
+                verts[i] = (p[0], p[1] + (min(y, p[1]) - p[1]) * t * t * (3 - 2 * t), p[2])
+
+
+def shaved(h, lip):
+    """Keeps only the moustache (lip) or everything else: masks and veils hide the moustache, so it is a mesh of its own."""
+    a, b = h.lip
+    keep = lambda i: (a <= i < b) == lip
+    if lip:
+        for c in h.v:
+            if c != "Hair":
+                h.v[c], h.f[c], h.c[c] = [], [], []
+    new, kept = {}, []
+    for i in range(len(h.v["Hair"])):
+        if keep(i):
+            new[i] = len(kept)
+            kept.append(i)
+    h.f["Hair"] = [tuple(new[i] for i in f) for f in h.f["Hair"] if f[0] in new]
+    h.v["Hair"], h.c["Hair"] = [h.v["Hair"][i] for i in kept], [h.c["Hair"][i] for i in kept]
+
+
+def build(name: str, plate: bool = False, part: str = "all") -> Hair:
     detail = 1.0
     while True:
         h = Hair("Beard" + name, detail)
         BEARDS[name]["fn"](h)
         if h.tris() <= MAX_TRIS or detail < .5:
+            if plate and BEARDS[name].get("hangs"):
+                over_plate(h)
+            if part != "all":
+                shaved(h, part == "lip")
             return h
         detail -= .06
