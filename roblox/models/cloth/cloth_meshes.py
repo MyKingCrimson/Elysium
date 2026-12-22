@@ -43,7 +43,7 @@ def folded_cape_points():
         line = []
         for col in range(cols):
             s = 2 * col / (cols - 1) - 1
-            line.append((half * s, 0.575 + 0.22 * t, top - step * row + 0.34 * s * s * t ** 3 - 0.05 * (1 - s * s) * (1 - t)))
+            line.append((half * s, 0.575 + 0.36 * t, top - step * row + 0.34 * s * s * t ** 3 - 0.05 * (1 - s * s) * (1 - t)))
         grid.append(line)
     return grid
 
@@ -92,6 +92,33 @@ def split_skirt_points(rows, step):
     return points
 
 
+# Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one riding vent up the back.
+COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 90, 117, 144, 172, 200, 230)
+SKIRT_POWER = 0.45
+
+
+def coat_skirt_points(rows, step, flare=0.32):
+    """An arming coat's skirt, hung from under the waist plates."""
+    def points():
+        grid = []
+        for row in range(rows):
+            t = row / (rows - 1)
+            half_w, half_d = 1.02 * (1 + flare * t), 0.565 * (1 + flare * 1.8 * t)
+            ring = []
+            for k, deg in enumerate(COAT_ANGLES):
+                deg += 1.0 * t * (1 if k == 6 else -1 if k == 5 else 0)  # the squared ring widens a degree a lot at the back
+                c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), half_d * math.copysign(abs(s) ** SKIRT_POWER, s), 0.02 - step * row))
+            grid.append(ring)
+        return grid
+    return points
+
+
+def folded_tabard_points():
+    """A surcoat's front panel, hanging clear of the thigh plates."""
+    return [[(0.40 * (1 + 0.22 * r / 4) * (c - 1), -(0.71 + 0.12 * r / 4), 0.05 - 0.31 * r) for c in range(3)] for r in range(5)]
+
+
 def panel_points(cols, rows, width, length, flare=0.0):
     """A flat hanging panel with its pinned edge at the origin: for cloths hung on anything (saddles, banners)."""
     def points():
@@ -124,10 +151,13 @@ def tabard_points(side):
 # name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
-         "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54)}
+         "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
+         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
-FOLDS = {"FoldedCape": (4, 0.035, 0.17)}
-FINE_ACROSS = {"FoldedCape": 4}  # quads per bone cell across, where folds need them
+FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07)}
+QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
+WORN = {"ArmingSkirtLong"}  # a frayed, uneven hem
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
@@ -175,6 +205,11 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
     shade *= 1 + 0.07 * noise(30, 24)
     shade *= 1 - 0.24 * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
+    if kind in QUILTED:
+        across, down = xx / w * 22, yy / h * 9
+        p, q = np.abs((across + down) % 1 - 0.5), np.abs((across - down) % 1 - 0.5)
+        near = np.maximum(p, q)
+        shade *= np.where(yy > h - 36, 1, 0.86 + 0.20 * np.sqrt(np.clip(1 - 2 * near, 0, 1)) - 0.34 * np.clip((near - 0.455) / 0.03, 0, 1))
     if kind in FOLDS:  # the valleys lie in shade
         wave = np.array([[fold(kind, x / w, y / h)[0] for x in range(w)] for y in range(0, h, 8)]).repeat(8, 0)[:h]
         shade *= 0.72 + 0.34 * wave
@@ -215,7 +250,14 @@ def sheet(kind: str) -> dict:
             point = lerp(top, bottom, tr)
             if kind in FOLDS:
                 share, height = fold(kind, fc / (fine_cols - 1), fr / (fine_rows - 1))
-                point = (point[0], point[1] + share * height, point[2])
+                out = (0.0, -1.0 if kind == "FoldedTabard" else 1.0)
+                if kind in WORN and fr == fine_rows - 1:
+                    point = (point[0], point[1], point[2] + 0.13 * abs(math.sin(fc * 2.3) * math.cos(fc * 0.9 + 1)))
+                if kind.startswith("ArmingSkirt"):  # folds stand off the squared ring round the hips
+                    n = 2 / SKIRT_POWER
+                    gx, gy = math.copysign(abs(point[0]) ** (n - 1), point[0]), math.copysign(abs(point[1] / 0.6) ** (n - 1) / 0.6, point[1])
+                    out = (gx / math.hypot(gx, gy), gy / math.hypot(gx, gy))
+                point = (point[0] + out[0] * share * height, point[1] + out[1] * share * height, point[2])
             verts.append(point)
             u = (reach[c0] + gaps[c0] * tc) / reach[-1] if split else fc / (fine_cols - 1)  # split skirts: u by the hem's length
             uvs.append((u, 1 - fr / (fine_rows - 1)))

@@ -13,6 +13,7 @@ local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
 
+type Reach = { left: number, right: number, front: number, back: number }
 type Entry = {
 	part: MeshPart,
 	kind: string,
@@ -26,7 +27,7 @@ type Entry = {
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
-	armor: { [string]: number }, -- studs of worn armour on each limb, measured when cloths are re-ranked
+	armor: { [string]: Reach }, -- studs worn armour stands off each limb, measured when cloths are re-ranked
 	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
@@ -120,10 +121,21 @@ local function unbind(part: Instance)
 	if at then table.remove(order, at) end
 end
 
-local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, armor: { [string]: number })
+local NO_ARMOR: Reach = { left = 0, right = 0, front = 0, back = 0 }
+
+-- How far armour on a limb stands off it toward the side this cloth hangs on. A deep breastplate must not push a cape off the back.
+local function reachOf(entry: Entry, limb: string): number
+	local reach = entry.armor[limb]
+	if not reach then return 0 end
+	local side = Data.Kinds[entry.kind].Outward
+	if side == "Back" then return reach.back elseif side == "Front" then return reach.front end
+	return math.min(reach.left, reach.right, reach.front, reach.back) -- a ring: the blocks know each side
+end
+
+local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, entry: Entry)
 	if not (part and part:IsA("BasePart")) then return end
 	local bottom = (lower and lower:IsA("BasePart")) and lower or part
-	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(armor[part.Name] or 0, armor[bottom.Name] or 0)
+	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(reachOf(entry, part.Name), reachOf(entry, bottom.Name))
 	local x = side * math.max(0, part.Size.X * 0.5 - math.min(part.Size.X, part.Size.Z) * 0.5)
 	local a = part.CFrame * Vector3.new(x, part.Size.Y * 0.5 - radius * 0.6, 0)
 	local b = bottom.CFrame * Vector3.new(side == 0 and 0 or x * (bottom.Size.X / part.Size.X), -bottom.Size.Y * 0.5, 0)
@@ -144,6 +156,15 @@ local function capsuleAlong(part: BasePart, list: { Solver.Capsule })
 	table.insert(list, { a = (part.CFrame * (axis * half)) :: any, b = (part.CFrame * (axis * -half)) :: any, radius = radius })
 end
 
+-- The tail of a race that has one. It is several meshes of one shape (one per colour): the first is enough.
+local function tailOf(char: Instance): BasePart?
+	local raceParts = char:FindFirstChild(Data.RacePartsModel)
+	for _, part in ipairs(raceParts and raceParts:GetChildren() or {}) do
+		if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then return part end
+	end
+	return nil
+end
+
 local function bodyOf(entry: Entry): { Solver.Capsule }
 	local list: { Solver.Capsule } = {}
 	local char, spec = entry.char, Data.Kinds[entry.kind]
@@ -153,27 +174,19 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	if not char or spec.Anchor == "" then return list end
 	if spec.Torso then -- a torso is a slab: two capsules side by side
 		local upper, lower = char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")
-		capsule(upper, lower, -1, list, entry.armor)
-		capsule(upper, lower, 1, list, entry.armor)
+		capsule(upper, lower, -1, list, entry)
+		capsule(upper, lower, 1, list, entry)
 	end
 	if spec.Legs then
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry.armor)
+			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry)
 		end
 	end
-	local raceParts = char:FindFirstChild(Data.RacePartsModel)
-	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
-		for _, part in ipairs(raceParts:GetChildren()) do
-			-- a tail is several meshes of one shape (one per colour): one capsule is enough
-			if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then
-				capsuleAlong(part, list)
-				break
-			end
-		end
-	end
+	local tail = tailOf(char)
+	if tail and not spec.Blocks then capsuleAlong(tail, list) end -- cloth with blocks gets the tail as blocks, see blocksOf
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry.armor)
+			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry)
 		end
 	end
 	return list
@@ -208,11 +221,19 @@ local function measureArmor(entry: Entry)
 			local rel = limb.CFrame:ToObjectSpace(piece.CFrame)
 			local half = piece.Size * 0.5
 			local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
-			-- the piece's reach along the limb's X and Z (its thickness, not its length)
-			local reachX = math.abs(rel.X) + math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z - limb.Size.X * 0.5
-			local reachZ = math.abs(rel.Z) + math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z - limb.Size.Z * 0.5
-			local reach = math.clamp(math.max(reachX, reachZ), 0, Data.MaxArmorMargin)
-			if reach > (entry.armor[limb.Name] or 0) then entry.armor[limb.Name] = reach end
+			-- the piece's half extents along the limb's X and Z, then how far it stands off each side
+			local spanX = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
+			local spanZ = math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+			local reach = entry.armor[limb.Name]
+			if not reach then
+				reach = { left = 0, right = 0, front = 0, back = 0 }
+				entry.armor[limb.Name] = reach
+			end
+			local function off(value: number, before: number, size: number): number
+				return math.max(before, math.min(value - size * 0.5, Data.MaxArmorMargin))
+			end
+			reach.right, reach.left = off(rel.X + spanX, reach.right, limb.Size.X), off(spanX - rel.X, reach.left, limb.Size.X)
+			reach.back, reach.front = off(rel.Z + spanZ, reach.back, limb.Size.Z), off(spanZ - rel.Z, reach.front, limb.Size.Z)
 		end
 	end
 end
@@ -225,11 +246,27 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 	for _, name in ipairs(names) do
 		local limb = char:FindFirstChild(name)
 		if limb and limb:IsA("BasePart") then
-			local frame, grow = limb.CFrame, Data.BlockMargin + (entry.armor[name] or 0)
+			local frame, grow = limb.CFrame, Data.BlockMargin
+			local reach = entry.armor[name] or NO_ARMOR
+			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {
-				centre = frame.Position :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
-				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, 0, grow + (reach.back + reach.front) * 0.5)) :: any,
 			})
+		end
+	end
+	local tail, hips = tailOf(char), char:FindFirstChild("LowerTorso")
+	if tail and hips and hips:IsA("BasePart") and Data.Kinds[entry.kind].Outward ~= "Front" then
+		local rel, half = hips.CFrame:ToObjectSpace(tail.CFrame), tail.Size * 0.5
+		local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
+		local span = Vector3.new(
+			math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z,
+			math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z,
+			math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+		)
+		local frame = hips.CFrame
+		for _, box in ipairs(Solver.tailBlocks(frame.Position :: any, frame.RightVector :: any, frame.UpVector :: any, -frame.LookVector :: any, (rel.Position - span) :: any, (rel.Position + span) :: any)) do
+			table.insert(list, box)
 		end
 	end
 	return list

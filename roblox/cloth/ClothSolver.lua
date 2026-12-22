@@ -1,7 +1,8 @@
 --!strict
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
 -- Dependencies: the Luau vector library only (so it also runs in the offline tests).
--- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins)
+-- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
+-- ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
 
 local ClothSolver = {}
 
@@ -120,6 +121,26 @@ local function exitDistance(p: vector, dir: vector, box: Box): number?
 	end
 	if far <= 0 or far == math.huge then return nil end
 	return far
+end
+
+-- A tail as solid blocks, so cloth comes to rest over it instead of being pushed to whichever side is nearest.
+-- lo, hi: its reach along x (right), y (up), z (away from the back) from `origin`. A tail leaves the hips at its top
+-- and stands off within a hand's width, so a shallow block sits over the full one: the cloth slopes over it like a tent.
+-- The sides get TAIL_SIDE studs extra, because only the points of the cloth are tested, not the cloth between them.
+local TAIL_BLOCKS = { { height = 0.12, depth = 0.65 }, { height = 0.88, depth = 1 } }
+local TAIL_SIDE, TAIL_BACK = 0.15, 0.08
+function ClothSolver.tailBlocks(origin: vector, x: vector, y: vector, z: vector, lo: vector, hi: vector): { Box }
+	local list: { Box } = {}
+	local top = hi.y
+	for _, share in ipairs(TAIL_BLOCKS) do
+		local height, depth = (hi.y - lo.y) * share.height, (hi.z - lo.z) * share.depth + TAIL_BACK
+		table.insert(list, {
+			centre = origin + x * ((lo.x + hi.x) / 2) + y * (top - height / 2) + z * (lo.z + depth / 2),
+			x = x, y = y, z = z, half = vector.create((hi.x - lo.x) / 2 + TAIL_SIDE, height / 2, depth / 2),
+		})
+		top -= height
+	end
+	return list
 end
 
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)

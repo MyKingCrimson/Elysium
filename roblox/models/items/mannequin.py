@@ -178,7 +178,8 @@ def grey_material() -> bpy.types.Material:
     bsdf.inputs["Roughness"].default_value = 0.6
     return mat
 CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
-                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso"}
+                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
+                "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
