@@ -4,8 +4,8 @@ Purpose: the cloths of the second armour cuts that are no round gown. A petal is
 at the same pinned point, which ClothSolver reads as a split, so each petal swings on its own but the whole is one mesh and one simulation.
 Dependencies: numpy, Pillow, cloth_meshes.py (adds its kinds to KINDS and wraps sheet() and paint_map()).
 Public API: PETALS, register().
-In the game: LeafPetals hangs from LowerTorso, Outward "Ring", with the legs as Blocks and Bare = 0.31 for both upper legs in ClothData, or a
-raised knee's plates cut through the front petals.
+In the game: LeafPetals hangs from LowerTorso, Outward "Ring", with the legs as Blocks. With PR 53's BlockMargin of 0.15 a raised knee stays
+behind the front petals; with the older 0.07 its plates cut through them.
 """
 from __future__ import annotations
 

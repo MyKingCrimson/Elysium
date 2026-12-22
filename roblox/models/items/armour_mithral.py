@@ -128,6 +128,12 @@ def cloth_leaves(c, tone=MOSS, scale=1.35):
     return [(0.42 * mark, tone)]
 
 
+def bend(z, wide=0.535, n=8):
+    """A drum of cloth round the hinge at height z, a little wider than the limb: a bent elbow or knee opens on cloth, never on the body."""
+    r = wide - 0.003
+    return limb("Bend", [(z + r * math.sin(math.radians(a)), wide - 0.05 * math.sin(math.radians(max(a, 0))) ** 2, max(r * math.cos(math.radians(max(a, 0))), 0.012)) for a in (-30, 0, 32, 62, 90)], FULL, n, us=[-180, -140, -128, -52, -40, 40, 52, 128, 140, 180], vs=5, tone=SAGE, rims="", relief=lambda c: 0.020 * (noise(c.x * 0.5, c.y * 2.4, 3.0, 6) - 0.5))
+
+
 # ===================================================================================== her
 WAIST, BODICE, girth = L.WAIST, L.BODICE, L.girth
 
@@ -139,9 +145,9 @@ def her_helm():
     parts.append(bud_leaf("Mid", (14, 128), 0, 0.62, 0.066, 0.31, MI))
     for s in (-1, 1):
         parts += [bud_leaf(f"In{s}", (8, 134), s * 33, 0.58, 0.036, 0.22, MI), bud_leaf(f"Out{s}", (2, 142), s * 64, 0.54, 0.050, 0.10, MI)]
-        parts.append(blade(f"Ear{s}", (s * 0.865, -0.38, 0.27), (s * 0.84, 0.08, -0.20), 0.24, (s, -0.1, 0.1), curl=0.05, back=False))  # one leaf hangs before each ear, over the hair
+        parts.append(blade(f"Ear{s}", (s * 0.855, -0.47, 0.27), (s * 0.80, -0.22, -0.24), 0.21, (s, -0.3, 0.1), curl=0.05, back=False))  # one leaf hangs before each ear, over the hair
         parts.append(blade(f"Brow{s}", (s * 0.05, -0.930, 0.235), (s * 0.44, -0.855, 0.42), 0.17, (s * 0.2, -1, 0.1), curl=0.03, vs=(0, 0.3, 0.65, 1), back=False))  # two small leaves close over the brow
-        parts += berries(f"Bud{s}", [((s * 0.845, -0.47, 0.25), (s, -0.4, 0))], 0.050)
+        parts += berries(f"Bud{s}", [((s * 0.835, -0.53, 0.25), (s, -0.4, 0))], 0.050)
     drop = lambda th: back(th) - 0.05 * np.clip(1 - near(th, 0) / 20, 0, 1)
     parts.append(limb("Circlet", [(0.205, 0.838, 0.900), (0.25, 0.862, 0.924), (0.295, 0.838, 0.900)], FULL, 2.2, us=17, vs=3, tone=WIRE, rims="bt", thick=0.03, low=drop, high=drop, relief=lambda c: 0.35 * A.roped(c.y - c.height / 2, c.x, 0.05, 0.05, 0.10)))
     return parts + brooch((0, -0.945, 0.240), (0, -1, 0.05), 0.055)
@@ -185,7 +191,7 @@ def breast(name, centre, out):
         c.leaf_y = c.P[..., 2]
         c.shadow = 0 * c.x
         return veined(c, c.P[..., 0], c.P[..., 2] + 3, c.e, 0.24)
-    return limb(name, [(-0.10, 0.990 + out, 0.565 + out), (0.08, 1.010 + out, 0.585 + out), (0.24, 1.022 + out, 0.595 + out), (0.46, 1.012 + out, 0.568 + out), (0.74, 0.975 + out, 0.512 + out)], (centre - 74, centre + 74), 5, us=13 if front else 9, vs=7 if front else 5, tone=MI, rims="btlr", thick=0.045,
+    return limb(name, [(-0.10, 0.990 + out, 0.565 + out), (0.08, 1.010 + out, 0.585 + out), (0.24, 1.022 + out, 0.595 + out), (0.46, 1.018 + out, 0.572 + out), (0.74, 0.990 + out, 0.525 + out)], (centre - 74, centre + 74), 5, us=13 if front else 9, vs=7 if front else 5, tone=MI, rims="btlr", thick=0.045,
                 sides=lambda v: 14 * (1 - min(v / 0.35, 1)) ** 1.5 + 24 * max(0, (v - 0.70) / 0.30) ** 1.6, low=lambda th: 0.15 - 0.20 * np.clip(1 - near(th, centre) / 60, 0, 1), high=lambda th: (-0.20 if front else -0.06) * np.clip(1 - near(th, centre) / 40, 0, 1),
                 bulge=lambda th, z: (0.085 * np.exp(-((z - 0.20) / 0.24) ** 2) if front else 0.0) * smooth(70, 25, near(th, centre)), relief=surplice if front else back,
                 layers=lambda c, h: [(0.85 * smooth(0.52, -0.20, c.leaf_y), ROOT), (0.55 * c.rib, ROOT), (0.8 * c.shadow, replace(ROOT, base="#3C5145")), (c.bright, PALE)])
@@ -236,7 +242,7 @@ SLEEVE = dict(relief=lambda c: 0.012 * (noise(c.x, c.y, 1.6, 4) - 0.5), layers=l
 def her_pauldron():
     """Leaves close on the arm: a cap, one row under it, and one long leaf over the outside whose point curls away."""
     clear = lambda th: 0.26 * window(th, -90, 44, 24)
-    parts = [limb("Sleeve", [(-0.62, 0.478, 0.478), (0.28, 0.482, 0.482)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
+    parts = [limb("Sleeve", [(-0.62, 0.530, 0.530), (-0.20, 0.508, 0.508), (0.28, 0.490, 0.490)], FULL, 16, us=BOX, vs=3, tone=WEAVE, rims="", **SLEEVE),
              leaf_ring("Row", [(-0.10, 0.560, 0.556), (0.26, 0.525, 0.521)], 8, 0.18, DEEP, phase=0.0, n=8, vs=2, curl=0.035, low=clear, tall=0.46, pitch=0.13),
              leaf_ring("Cap", [(0.20, 0.590, 0.586), (0.44, 0.575, 0.571), (0.590, 0.500, 0.497), (0.700, 0.02, 0.02)], 8, 0.18, MI, phase=0.5, n=6, vs=4, curl=0.040, low=clear, tall=0.62, pitch=0.15)]
     long = [(-0.46, 0.665, 0.60), (-0.10, 0.625, 0.60), (0.22, 0.630, 0.60), (0.50, 0.580, 0.56), (0.68, 0.36, 0.36), (0.735, 0.10, 0.10)]
@@ -248,9 +254,9 @@ def her_pauldron():
 def her_bracer():
     """One closed plate round the forearm, drawn as leaves that wrap it, a point over the hand and a free leaf over the elbow."""
     point = lambda th: np.clip(1 - near(th, 90) / 62, 0, 1)
-    parts = [limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.482, 0.482)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
+    parts = [limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
              leaf_ring("Vambrace", [(-0.32, 0.545, 0.545), (-0.05, 0.530, 0.530), (0.24, 0.552, 0.552)], 6, 0.13, MI, phase=0.0, n=9, vs=2, low=lambda th: -0.10 * point(th), high=lambda th: 0.10 * point(th), tall=0.80, pitch=0.16, curl=0.03, rims="bt"),
-             A.joint(SAGE, 0.525, 0.44)]
+             bend(A.ELBOW, 0.518, 14)]
     parts.append(limb("Elbow", [(-0.22, 0.575, 0.56), (0.10, 0.590, 0.56), (0.42, 0.640, 0.57), (0.66, 0.70, 0.58)], (58, 122), 6, us=3, vs=[0, 0.2, 0.45, 0.7, 0.88, 1], tone=MI, rims="btlr", back=True, thick=0.035, sides=lambda v: 32 * (1 - np.interp(v, [0, 0.2, 0.45, 0.7, 0.88, 1], [0.55, 0.9, 1.0, 0.80, 0.42, 0.03])), bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 32, 0, 1),
                       relief=lambda c: veined(c, c.x, c.height - c.y, np.minimum(c.es, c.et), 0.16), layers=lambda c, h: [(0.8 * smooth(0.6 * c.height, 0.0, c.y), ROOT), (0.55 * c.rib, ROOT), (c.bright, PALE)]))
     parts.append(limb("Wire", [(-0.20, 0.568, 0.568), (-0.10, 0.566, 0.566)], FULL, 9, us=BOX, vs=2, tone=WIRE, rims="bt", thick=0.03, relief=lambda c: 0.012 * np.sqrt(np.abs(np.sin(c.y / c.height * math.pi * 3)))))
@@ -264,9 +270,9 @@ def her_glove():
 def her_cuisse():
     """Hose under two rows of leaves over the front and outside of the thigh."""
     span = (-58, 148)
-    parts = [limb("Hose", [(-0.60, 0.478, 0.478), (0.0, 0.484, 0.484), (0.58, 0.478, 0.478)], FULL, 6, us=BOX, vs=3, tone=WEAVE, rims="", **SLEEVE)]
-    parts.append(leaf_ring("Low", [(-0.38, 0.515, 0.530), (-0.10, 0.508, 0.522), (0.14, 0.498, 0.508)], 5, 0.16, DEEP, phase=0.0, n=6, vs=2, curl=0.02, span=span, tall=0.6, steps=2, rims="blr"))
-    parts.append(leaf_ring("High", [(-0.02, 0.528, 0.545), (0.20, 0.518, 0.535), (0.44, 0.505, 0.520)], 5, 0.16, MI, phase=0.5, n=6, vs=2, curl=0.02, span=span, tall=0.6, rims="btlr"))
+    parts = [limb("Hose", [(-0.60, 0.530, 0.530), (-0.10, 0.500, 0.500), (0.58, 0.486, 0.486)], FULL, 16, us=BOX, vs=3, tone=WEAVE, rims="", **SLEEVE)]
+    parts.append(leaf_ring("Low", [(-0.38, 0.535, 0.545), (-0.10, 0.516, 0.526), (0.14, 0.502, 0.508)], 5, 0.16, DEEP, phase=0.0, n=9, vs=2, curl=0.005, span=span, tall=0.6, steps=2, rims="blr"))
+    parts.append(leaf_ring("High", [(-0.02, 0.528, 0.545), (0.20, 0.518, 0.535), (0.44, 0.505, 0.520)], 5, 0.16, MI, phase=0.5, n=9, vs=2, curl=0.02, span=span, tall=0.6, rims="btlr"))
     return parts
 
 
@@ -283,10 +289,10 @@ def her_greave():
         h = veined(c, px, np.where(d > 0, 2 - z, z + 2), np.minimum(edge, c.eb * 0.8), 0.18)
         c.leaf_y = np.where(d > 0, 0.62 - z, z + 0.62)
         return 0.022 * c.front + h - 0.014 * smooth(0.0, -0.03, d) * smooth(-0.06, -0.03, d)
-    parts = [limb("Hose", [(-0.60, 0.482, 0.482), (0.55, 0.482, 0.482)], FULL, 6, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE), A.joint(SAGE, 0.60, 0.44),
-             limb("Greave", [(-0.60, 0.520, 0.525), (-0.1, 0.530, 0.545), (0.38, 0.518, 0.540)], FULL, 5.5, us=BOX, vs=4, tone=MI, rims="tb", back=True, thick=0.035, high=lambda th: 0.24 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=shin,
+    parts = [limb("Hose", [(-0.60, 0.494, 0.494), (0.58, 0.500, 0.500)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE), bend(A.KNEE, 0.518, 14),
+             limb("Greave", [(-0.60, 0.520, 0.525), (-0.1, 0.530, 0.545), (0.38, 0.534, 0.548)], FULL, 10, us=BOX, vs=4, tone=MI, rims="tb", back=True, thick=0.035, high=lambda th: 0.24 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=shin,
                   layers=lambda c, h: [(0.75 * smooth(0.35, 1.15, c.leaf_y), ROOT), (0.55 * c.rib, ROOT), (c.bright, PALE)])]
-    parts.append(limb("Wire", [(-0.47, 0.550, 0.560), (-0.37, 0.550, 0.562)], FULL, 5.5, us=BOX, vs=2, tone=WIRE, rims="bt", thick=0.03, relief=lambda c: 0.012 * np.sqrt(np.abs(np.sin(c.y / c.height * math.pi * 3)))))
+    parts.append(limb("Wire", [(-0.47, 0.550, 0.560), (-0.37, 0.550, 0.562)], FULL, 10, us=BOX, vs=2, tone=WIRE, rims="bt", thick=0.03, relief=lambda c: 0.012 * np.sqrt(np.abs(np.sin(c.y / c.height * math.pi * 3)))))
     parts.append(blade("Side", (0.545, 0.02, -0.34), (0.600, 0.04, 0.44), 0.40, (1, 0, 0), DEEP, curl=0.03, vs=(0, 0.2, 0.45, 0.75, 1)))
     return parts
 
@@ -331,10 +337,10 @@ def clasp(z, y, wide):
     """A living vine closes the collar: two stems, six leaves, a stone between them."""
     parts = []
     for s in (-1, 1):
-        parts.append(roll(f"Vine{s}", [(s * wide, y + 0.17, z + 0.16), (s * wide * 0.66, y + 0.06, z + 0.09), (s * wide * 0.30, y + 0.015, z + 0.03), (0, y, z)], lambda u: 0.026 + 0.006 * np.sin(u * 40), WIRE, us=6, sides=5, thick=0))
-        spots = (((0.66, 0.045, 0.09), (0.76, 0.0, -0.12)), ((0.36, 0.0, 0.04), (0.60, 0.03, 0.09)), ((0.22, -0.01, 0.02), (0.36, -0.04, -0.18)))
+        parts.append(roll(f"Vine{s}", [(s * wide, y + 0.17, z + 0.02), (s * wide * 0.66, y + 0.06, z + 0.04), (s * wide * 0.30, y + 0.015, z + 0.03), (0, y, z)], lambda u: 0.026 + 0.006 * np.sin(u * 40), WIRE, us=6, sides=5, thick=0))
+        spots = (((0.66, 0.055, 0.04), (0.74, 0.03, -0.16)), ((0.36, 0.0, 0.04), (0.60, 0.03, 0.09)), ((0.22, -0.01, 0.02), (0.36, -0.04, -0.18)))
         parts += [blade(f"VineLeaf{s}{i}", (s * wide * a[0], y + a[1], z + a[2]), (s * wide * b[0], y + b[1], z + b[2]), 0.14, (0, -1, 0.1), curl=0.02, vs=(0, 0.35, 0.7, 1), back=False, thick=0.03) for i, (a, b) in enumerate(spots)]
-    return parts + brooch((0, y - 0.03, z), (0, -1, 0.1), 0.066)
+    return parts + brooch((0, y - 0.005, z), (0, -1, 0.1), 0.066)
 
 
 def his_helm():
@@ -366,35 +372,51 @@ def his_torso():
 def his_pauldron():
     parts = worked(C.mithral_pauldron(), 0.05)
     cap = named(parts, "Cap")[0]  # almost hidden now, so a coarse one will do
-    parts[parts.index(cap)] = limb("Cap", [(-0.04, 0.60, 0.60), (0.46, 0.605, 0.605), (0.70, 0.42, 0.42), (0.765, 0.01, 0.01)], FULL, 3.8, us=9, vs=4, tone=DEEP, rims="b", thick=0.04, low=lambda th: 0.34 * (1 - window(th, -90, 50, 20)), layers=lambda c, h: [(0.8, ROOT)])
+    parts[parts.index(cap)] = limb("Cap", [(-0.04, 0.60, 0.60), (0.46, 0.605, 0.605), (0.74, 0.30, 0.30)], FULL, 3.8, us=9, vs=3, tone=DEEP, rims="b", thick=0.04, low=lambda th: 0.34 * (1 - window(th, -90, 50, 20)), layers=lambda c, h: [(0.8, ROOT)])
     for i, centre in enumerate((-50, -94, -138)):  # shorter leaves close the row beside the neck
         parts += worked([C.leaf(f"Inner{i}", [(0.30, 0.645, 0.665), (0.52, 0.635, 0.645), (0.74, 0.30, 0.30)], centre, 27, MI, n=3.6, us=3, belly=0.045)], 0.03)
-    return parts + berries("Bud", [((0, 0, 0.79), (0, -0.15, 1))], 0.075)
+    for i, centre in enumerate((-27, 207)):  # and one more on each corner toward the chest and the back
+        parts += worked([C.leaf(f"Corner{i}", [(0.0, 0.665, 0.700), (0.26, 0.650, 0.675), (0.52, 0.60, 0.60)], centre, 25, DEEP, n=3.6, us=3, belly=0.045)], 0.04)
+    # a rosette of small leaves runs up to the button, seen when the arm swings
+    parts.append(leaf_ring("Rosette", [(0.60, 0.700, 0.700), (0.725, 0.51, 0.51), (0.815, 0.10, 0.10)], 9, 0.09, MI, phase=0.5, n=3.6, vs=3, curl=0.02, steps=2, veins=False, tall=0.5))
+    lean(named(parts, "CoatSleeve")[0])
+    knot = named(parts, "Knot")[0]
+    parts[parts.index(knot)] = disc("Knot", (0, 0, 0.800), (0, 0.02, 1), 0.17, [(1, -0.03), (0.8, 0.04), (0, 0.05)], WIRE, 8, relief=lambda c: 0.010 * np.sqrt(np.abs(np.sin(c.v * math.pi * 4))))
+    return parts + berries("Bud", [((0, 0, 0.840), (0, -0.15, 1))], 0.075)
+
+
+def lean(part):
+    """A lining hardly seen: the four stations beside its corners go."""
+    part.us = np.delete(part.us, (1, 7, 9, 15))
+    return part
+
+
+def ribbed(c):
+    return -0.008 * smooth(0.006, 0.0, np.abs(c.y % 0.12 - 0.06))
 
 
 def his_bracer():
     parts = worked(C.mithral_bracer(), 0.045)
-    named(parts, "Sleeve")[0].layers = lambda c, h: cloth_leaves(c, scale=1.6)
-    parts = [p for p in parts if not p.name.startswith("Wire")] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
+    parts = [limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in parts if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
     return parts + berries("Bud", [((0.665, 0.0, 0.14), (1, 0, 0)), ((0.630, 0.0, -0.38), (1, 0, 0))], 0.055)
 
 
 def his_glove():
-    return worked(C.mithral_glove(), 0.03)
+    return [C.bound("Cuff", 0.10, 0.608, 0.608, 5, us=RING) if p.name == "Cuff" else p for p in worked(C.mithral_glove(), 0.03)]
 
 
 def his_cuisse():
-    return worked(C.mithral_cuisse(), 0.045)
+    parts = worked(C.mithral_cuisse(), 0.045)
+    return [lean(p) if p.name == "Quilt" else p for p in parts]
 
 
 def his_greave():
     """The first cut's four leaves, bound close to the sock: standing off it, the tall one looked like a loose rod on a bent knee."""
-    sock = named(C.mithral_greave(), "Sock")[0]
-    sock.layers = lambda c, h: cloth_leaves(c, scale=1.6)
-    parts = [C.leaf(f"Leaf{centre}", [(top, 0.578, 0.605 if centre == 0 else 0.575), (0.1, 0.585, 0.612 if centre == 0 else 0.578), (-0.56, 0.570, 0.572)], centre, half, MI if centre == 0 else DEEP, us=5 if centre == 0 else 3, flip=True, belly=0.03) for centre, half, top in ((180, 34, 0.30), (92, 32, 0.36), (-92, 32, 0.36), (0, 40, 0.76))]
-    parts = [sock, A.joint(SAGE, A.KNEE)] + worked(parts, 0.03)
-    parts += [C.bound("WireLow", -0.44, 0.603, 0.606, 4, us=RING), C.bound("WireTop", 0.12, 0.618, 0.650, 3, us=RING)]
-    return parts + berries("Bud", [((0, -0.672, 0.12), (0, -1, 0))], 0.055)
+    sock = limb("Sock", [(-0.60, 0.545, 0.545), (0.58, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6))
+    parts = [C.leaf(f"Leaf{centre}", [(top, 0.578, 0.580 if centre == 0 else 0.575), (0.1, 0.585, 0.588 if centre == 0 else 0.578), (-0.56, 0.570, 0.572)], centre, half, MI if centre == 0 else DEEP, n=6.5, us=5 if centre == 0 else 3, flip=True, belly=0.022) for centre, half, top in ((180, 34, 0.30), (92, 32, 0.36), (-92, 32, 0.36), (0, 52, 0.57))]
+    parts = [sock, bend(A.KNEE)] + worked(parts[:3], 0.03) + worked(parts[3:], 0.0)
+    parts += [C.bound("WireLow", -0.44, 0.603, 0.606, 4, us=RING), C.bound("WireTop", 0.12, 0.618, 0.626, 3, us=RING)]
+    return parts + berries("Bud", [((0, -0.648, 0.12), (0, -1, 0))], 0.055)
 
 
 def boot():
