@@ -157,7 +157,7 @@ def isolde():
                     lambda u, v: np.where(rim(u, v) | ribs(v), 1, 0), fine=(120, 420))
 
     def cape(u, v):  # a short yoke the collar stands on
-        a = 2 * np.pi * (0.03 + 0.94 * v)
+        a = 2 * np.pi * (0.005 + 0.99 * v)  # the edges meet under the clasp
         c, s = np.sin(a), -np.cos(a)
         sq = lambda k: np.sign(k) * np.abs(k) ** 0.62  # a rounded yoke: no stiff corners at the front
         out = np.interp(u, (0, 0.5, 1), (0.6, 1.06, 1.16))
