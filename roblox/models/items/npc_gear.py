@@ -18,7 +18,7 @@ from goods import HIDE, HIDE_DARK, THREAD, _stitch
 
 WORKSHOP = S
 
-PART = {"UpperTorso": (2.0, 1.0, 1.6), "LowerTorso": (2.0, 1.0, 0.4), "UpperArm": (1.0, 1.0, 1.2), "LowerArm": (1.0, 1.0, 1.05), "Hand": (1.0, 1.0, 0.3), "Foot": (1.0, 1.0, 0.3)}  # width, depth, height in studs
+PART = {"Head": (1.2, 1.2, 1.2), "LowerLeg": (1.0, 1.0, 1.2), "UpperTorso": (2.0, 1.0, 1.6), "LowerTorso": (2.0, 1.0, 0.4), "UpperArm": (1.0, 1.0, 1.2), "LowerArm": (1.0, 1.0, 1.05), "Hand": (1.0, 1.0, 0.3), "Foot": (1.0, 1.0, 0.3)}  # width, depth, height in studs
 CLAY, CORD = "Bone#B98A66~r1.3~h0.3", "Cloth#5B4A3A~s3"
 
 
@@ -43,9 +43,15 @@ def _drop(top: float, length: float, half, out: float = 0.62, wrap: float = 0.3,
 def _even(sharp: float, depth: float, corners: float) -> tuple[np.ndarray, np.ndarray]:
     """Equal steps round a squared loop (depth = its depth over its width). corners = extra share of the points spent on
     its four corners, so few straight pieces still turn them."""
-    a = np.linspace(0, 2 * np.pi, 7201)
+    q = np.linspace(0, 1, 1801)  # close steps near the middle of each side, where the power makes the first one leap
+    q = q ** 5 / (q ** 5 + (1 - q) ** 5)
+    a = np.pi / 2 * np.concatenate([[0]] + [k + q[1:] for k in range(4)])
     x, y = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** sharp, np.sign(np.cos(a)) * np.abs(np.cos(a)) ** sharp
-    long, bend = np.hypot(np.diff(x), np.diff(depth * y)), np.abs(np.diff(np.unwrap(np.arctan2(np.gradient(y), np.gradient(x)))))
+    dx, dy = np.diff(x), np.diff(depth * y)
+    long = np.hypot(dx, dy)
+    real = long > 1e-5  # a step of no length has no direction
+    way = np.interp(np.arange(len(long)), np.flatnonzero(real), np.unwrap(np.arctan2(dy[real], dx[real])))
+    bend = np.abs(np.diff(way, append=way[0] + np.sign(way[-1] - way[0]) * 2 * np.pi))
     run = np.concatenate([[0], np.cumsum(long / long.sum() + corners * bend / bend.sum())])
     return run / run[-1], a
 

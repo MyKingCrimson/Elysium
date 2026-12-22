@@ -17,10 +17,11 @@ from scipy.interpolate import LinearNDInterpolator
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "models" / "items"))
 import npc_gear  # noqa: E402
+import npc_road  # noqa: E402
 
 HIP_Z, HIP_X, WAIST_Z = 2.7, 0.5, 2.9  # studs above the ground, from mannequin.BODY
 THIGH, SHIN = 1.2, 1.5  # the shin with its foot
-SKIRTS = {"NpcWennaSkirt": npc_gear.wenna_skirt, "NpcIsoldeGown": npc_gear.isolde_gown}
+SKIRTS = {"NpcWennaSkirt": npc_gear.wenna_skirt, "NpcIsoldeGown": npc_gear.isolde_gown, "NpcAldithSkirt": npc_road.aldith_skirt}
 
 
 def turn(axis: int, degrees: float) -> np.ndarray:

@@ -28,9 +28,12 @@ local outfits: { [string]: { [string]: string } } = {
 
 	-- trades -------------------------------------------------------------------------------------------------
 	smith = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Belt = "LeatherBelt", Gloves = "BoarGloves" },
-	-- the two whose own pieces (gear, below) bring the belt and the gloves
+	-- people whose own pieces (gear, below) bring the belt, the gloves or the cloak
 	brannock = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
 	tavern = { Underarmor = "WoolTunic", Pants = "PaddedHose" },
+	innkeeper = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	highwayman = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
+	paver = { Underarmor = "Gambeson", Pants = "LeatherBreeches" },
 	road_crew = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Gloves = "DeerGloves", Boots = "DeerBoots" },
 	waystation = { Underarmor = "ViaticCoat", Pants = "ViaticBreeches" },
 
@@ -81,7 +84,7 @@ local notes: { [string]: string } = {
 }
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
--- part (roblox/models/items/npc_gear.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+-- part (roblox/models/items/npc_gear.py, npc_road.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
 type Piece = { model: string, part: string, skirt: boolean? } -- skirt: long cloth, see Locomotion.skirt
 
 local function both(model: string, part: string): { Piece }
@@ -98,6 +101,11 @@ end
 
 local isolde = worn({ { model = "NpcIsolde", part = "UpperTorso" }, { model = "NpcIsoldeGown", part = "LowerTorso", skirt = true } }, both("NpcIsoldeSleeve", "LowerArm"))
 
+-- wide hat with a road coin, ochre cloak, coin mallet and purse
+local ancel = worn({ { model = "NpcAncelHat", part = "Head" }, { model = "NpcAncelCloak", part = "UpperTorso" }, { model = "NpcAncelBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
+local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarlMantle", part = "UpperTorso" }, { model = "NpcHarlBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
 local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
 	joe = worn({ { model = "NpcJoe", part = "LowerTorso" }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
@@ -105,6 +113,15 @@ local gear: { [string]: { Piece } } = {
 	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" }, { model = "NpcWennaSkirt", part = "LowerTorso", skirt = true } },
 	-- sooty apron, tongs; guard on the hammer arm; forge gloves
 	smith = worn({ { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, both("NpcHaldorGlove", "Hand"), both("NpcShoe", "Foot")),
+	ancel = ancel,
+	ancel_brewham = ancel,
+	-- kerchief, a cord with a token for every guest, long skirt with apron and ladle
+	aldith = { { model = "NpcAldithScarf", part = "Head" }, { model = "NpcAldithCord", part = "UpperTorso" }, { model = "NpcAldithSkirt", part = "LowerTorso", skirt = true } },
+	-- basket of paving stones, trowel and coin bag, knee pads
+	crew_lead = worn({ { model = "NpcMagsHod", part = "UpperTorso" }, { model = "NpcMagsBelt", part = "LowerTorso" } }, both("NpcMagsKnee", "LowerLeg"), both("NpcShoe", "Foot")),
+	-- torn hood and mantle, coins pried out of the road, pry bar and sack
+	harl = harl,
+	harl_band = harl, -- the same person as a foe
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
 }

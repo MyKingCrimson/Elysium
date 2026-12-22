@@ -821,7 +821,7 @@ end
 -- Long skirts: a character with the attribute LongSkirt takes shorter steps, so no leg comes through the cloth, and
 -- the skirt turns a little with the stride. Call it after the joints are posed. Degrees; the limits fit the skirts of
 -- roblox/models/items/npc_gear.py and are checked by roblox/tools/check_skirts.py.
-L.Skirt = { Hip = { 5, 2, 1.5 }, Knee = 2, Ankle = 8, Twist = 3, Ease = 10 }
+L.Skirt = { Hip = { 4.5, 2, 1.5 }, Knee = 2, Ankle = 8, Twist = 2, Ease = 10 }
 local SKIRT_LIMIT = { RH = L.Skirt.Hip, LH = L.Skirt.Hip, RK = { L.Skirt.Knee, 0, 0 }, LK = { L.Skirt.Knee, 0, 0 },
 	RA = { L.Skirt.Ankle, 4, 4 }, LA = { L.Skirt.Ankle, 4, 4 } }
 local skirtTurn = setmetatable({}, { __mode = "k" }) -- [weld] = shown twist
