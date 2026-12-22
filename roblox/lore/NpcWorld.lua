@@ -133,7 +133,7 @@ local spawns: { Spawn } = {
 	{ id = "perrin", outfit = "waystation", barks = "gilded_path", faction = "viaticum",
 		look = { face = "Gentle", skin = 2, brow = 3, hair = "Tousled", hairDye = 5, beard = "Chops", beardDye = 5 } },
 	{ id = "berit", outfit = "waystation", barks = "gilded_path", faction = "viaticum",
-		look = { face = "Hooded", skin = 2, brow = 1, hair = "SideBraid", hairDye = 12 } },
+		look = { part = 2, face = "Hooded", skin = 2, brow = 1, hair = "SideBraid", hairDye = 12 } },
 	{ id = "dorrin", outfit = "road_crew", barks = "road_works", faction = "viaticum",
 		look = { face = "Stern", skin = 2, brow = 1, hair = "Topknot", hairDye = 2, beard = "Horseshoe", beardDye = 2 } },
 	{ id = "sefa", outfit = "road_crew", barks = "road_works", faction = "viaticum",

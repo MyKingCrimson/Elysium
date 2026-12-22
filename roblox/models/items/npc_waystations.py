@@ -414,7 +414,7 @@ def paver_hat():
     straw, dark, band = "Cloth#D0B070~s3", "Cloth#A8864A~s3", RUST
     rows = lambda u: np.abs((u * 24) % 1 - 0.5) > 0.4
     ribbon = lambda u: (u > 0.43) & (u < 0.52)
-    hat = _hat([straw, dark, band], 1.24, 0.82, 0.12, lambda u, v: np.where(ribbon(u), 2, np.where(rows(u), 1, 0)), lambda u, v: 0.02 * ribbon(u) + 0.012 * np.abs(np.sin(u * 24 * np.pi)) * np.cos(v * 180 * np.pi) * ~ribbon(u), wave=0.05)
+    hat = _hat([straw, dark, band], 1.06, 0.84, 0.02, lambda u, v: np.where(ribbon(u), 2, np.where(rows(u), 1, 0)), lambda u, v: 0.02 * ribbon(u) + 0.012 * np.abs(np.sin(u * 24 * np.pi)) * np.cos(v * 180 * np.pi) * ~ribbon(u), wave=0.05)
     flowers = []
     for k in range(9):
         a = np.radians(-70 + 17.5 * k)
