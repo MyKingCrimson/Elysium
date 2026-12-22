@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws a spell's wedge-script sigil round the casting arm on this client: stamped in, released, cracked into clay flakes. Cosmetic only.
 -- Dependencies: SpellData.Fx.Sigil (layouts, timings, sheet id), ElysiumTheme (colours), ObjectPool. SpellFX owns the frame loop.
--- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), threadColours(layout), pooled().
+-- Public: ready(layout) -> boolean, new(layout, options) -> Sigil { update(now), release(now, ends, low?), crumble(now), ended(), cleanup() }, landTime(), woundTint(layout, since), threadColours(layout), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,12 +25,12 @@ export type Options = {
 }
 export type Sigil = {
 	update: (now: number) -> boolean,
-	release: (now: number, ends: { End }) -> (),
+	release: (now: number, ends: { End }, low: { [End]: boolean }?) -> (), -- low = ends on a face: their strands come up from below, not across the eyes
 	crumble: (now: number) -> (),
 	ended: () -> (number?, number?), -- when it was released, when it began to break
 	cleanup: () -> (),
 }
-type Strand = { part: Part, trail: Trail, goal: End, side: number, hand: number, from: Vector3?, last: Vector3? }
+type Strand = { part: Part, trail: Trail, goal: End, low: boolean, side: number, hand: number, from: Vector3?, last: Vector3? }
 type Hoop = { part: Part, gui: SurfaceGui, label: ImageLabel, def: any, order: number }
 type Pulse = { part: Part, label: ImageLabel, goal: End }
 
@@ -643,7 +643,8 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local goal = strand.goal() or strand.last or from
 			strand.last = goal
 			local lift = math.clamp((goal - from).Magnitude * rule.Lift, 0.3, rule.MostLift)
-			local middle = (from + goal) / 2 + Vector3.new(0, lift * (1 + strand.side * 0.4), 0) + tip.LookVector * lift
+			local rise = lift * (1 + strand.side * 0.4)
+			local middle = (from + goal) / 2 + Vector3.new(0, if strand.low then -rise - math.abs(goal.Y - from.Y) / 2 else rise, 0) + tip.LookVector * lift
 			local point = from:Lerp(middle, u):Lerp(middle:Lerp(goal, u), u)
 			head.Position = point
 			if head.Transparency == 1 then
@@ -698,7 +699,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			glow.Brightness = rule.Swell * math.sin(u * math.pi) + rule.Held * rule.Dip * (1 - u) ^ 3
 			return
 		end
-		lamp.Position = ahead
+		lamp.Position = ahead - Vector3.new(0, rule.Below, 0)
 		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - (1 - rule.Dip) * span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
 	end
 
@@ -747,7 +748,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	end
 
 	-- The spell lands: a starburst, strands to each end, a ring where they arrive.
-	function sigil.release(now: number, ends: { End })
+	function sigil.release(now: number, ends: { End }, low: { [End]: boolean }?)
 		if brokenAt or #ends == 0 then return end
 		releasedAt = now
 		lampEnds = ends
@@ -761,13 +762,15 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			head.Transparency = 1
 			head.Position = ahead
 			head.Color = THREAD:Lerp(peakOf(THREAD), 0.5)
+			local goal = ends[(index - 1) % #ends + 1]
 			local tail = head:FindFirstChild("Tail") :: Trail
 			tail.Color = ColorSequence.new(THREAD)
 			head.Parent = options.parent
 			table.insert(strands, {
 				part = head,
 				trail = tail,
-				goal = ends[(index - 1) % #ends + 1],
+				goal = goal,
+				low = low ~= nil and low[goal] == true,
 				hand = if index % 2 == 0 then 1 else -1,
 				side = if count > 1 then (index - 1) / (count - 1) * 2 - 1 else 0,
 			})

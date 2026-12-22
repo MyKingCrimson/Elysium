@@ -627,6 +627,8 @@ local MEND = {
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
+		Flip = { Core = true, RightArm = true, LeftLeg = true }, -- regions whose split metal lies the other way round, so that neighbours do not show one outline twice; not for pieces with a Flap, which would hang upward
+		Low = { Head = true, Eyes = true }, -- regions that strands reach from below
 		Spare = 24, -- unused copies kept of each piece
 	},
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
@@ -795,8 +797,8 @@ return {
 			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
 			Radius = { Least = 1, Most = 1.4, Hole = 0.64 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
 			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
-			SealBack = 0.08, -- studs behind the fingertips: small as it is, it clears the hand there and stays off the face
-			Ahead = 0.5, -- the mark, studs past the fingertips
+			SealBack = 0, -- studs behind the fingertips: small as it is, it clears the hand there and stays off the face
+			Ahead = 0.4, -- the mark, studs past the fingertips: further out it slides over the rim when seen from the side
 			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
 			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
 			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
@@ -807,8 +809,8 @@ return {
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
 			Glow = { Brightness = 2.3, Deepen = 0.85, Signs = 0.25 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
-			-- light it throws, without shadows: Held on the caster (down to its share Dip while the strands fly), one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
-			Light = { Range = 9, Held = 1.5, Dip = 0.5, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			-- light it throws, without shadows: Held on the caster from Below studs under the mark, so a pale face does not burn out (down to its share Dip while the strands fly), one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.1, Below = 0.6, Dip = 0.5, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
 			PeakWhite = 0.3, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,

@@ -595,10 +595,14 @@ local function releaseSigil(caster: Model, target: Model, layout: string, mask: 
 	local sigil = sigils[caster] or openSigil(caster, 0, layout) -- no Start seen: it appears whole
 	if not sigil then return end
 	local ends: { () -> Vector3? } = {}
+	local low: { [() -> Vector3?]: boolean } = {}
 	if type(mask) == "number" then
 		for index, regionId in LimbData.Regions do
 			local spot = if bit32.extract(mask, (index - 1) * 2, 2) > 0 then regionSpot(target, regionId) else nil
-			if spot then table.insert(ends, spot) end
+			if spot then
+				table.insert(ends, spot)
+				low[spot] = (CFG :: any).Mend.Pieces.Low[regionId]
+			end
 		end
 	end
 	if #ends == 0 then
@@ -606,7 +610,7 @@ local function releaseSigil(caster: Model, target: Model, layout: string, mask: 
 		if chest then table.insert(ends, chest) end
 	end
 	local now = os.clock()
-	sigil.release(now, ends)
+	sigil.release(now, ends, low)
 	landing[target] = now + SigilFX.landTime()
 	landed[target] = layout
 	if target ~= caster then moveHealed(target, now) end
@@ -1475,7 +1479,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		local live: LiveMark = { part = nil :: any, host = host, axes = axes, def = def, alpha = 0, shade = host.Color, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
 		-- seat's axes are left-handed (across x up points into the body). A mesh in such a frame is inside out, so a piece
 		-- lies along -across, and its turn is counted the other way to lie as the drawn marks do.
-		local turn = -((def.turn or 0) + live.dturn)
+		local rule = MEND.Pieces
+		local over = rule.Flip[regionId] and rule.Kinds[def.piece].Edge and not rule.Kinds[def.piece].Flap
+		local turn = -((def.turn or 0) + live.dturn) + (if over then 180 else 0)
 		local curve -- its x runs along the piece's own right, which is -across
 		if cover and piece and piece:IsA("MeshPart") then
 			-- a curved piece falls away to the sides (the same curve coverAt reads): the damage follows it down
