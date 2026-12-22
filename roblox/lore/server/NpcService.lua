@@ -517,7 +517,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		local spot = groundAt(at + ring, exactPlace[def.place])
 		local ok, model = pcall(function()
 			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = weapon, respawn = false,
-				linger = asCreature and WCFG.CreatureLinger or nil, noKnockdown = asCreature or nil })
+				knockdown = not asCreature, yields = asCreature or nil, hit = asCreature and WCFG.CreatureHit[def.creature] or nil })
 		end)
 		if ok and model then
 			local m = model :: Model
@@ -540,15 +540,30 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 			if hum then
 				hum.DisplayName = def.name
 				group.alive += 1
-				hum.Died:Connect(function()
+				local beaten = false
+				local function fall()
+					if beaten then
+						return
+					end
+					beaten = true
 					if creature then
 						m:SetAttribute("KeeperState", "letting_go")
+						task.delay(WCFG.CreatureLinger, m.Destroy, m)
 					end
 					group.alive -= 1
 					if group.alive <= 0 and groups[id] == group then
 						endGroup(id, true)
 					end
-				end)
+				end
+				hum.Died:Connect(fall)
+				if asCreature then
+					-- a creature is not killed: CombatServer takes it out of the fight at 1 health and marks it so
+					m:GetAttributeChangedSignal("Yielded"):Connect(function()
+						if m:GetAttribute("Yielded") then
+							fall()
+						end
+					end)
+				end
 			end
 			table.insert(group.models, m)
 		end
