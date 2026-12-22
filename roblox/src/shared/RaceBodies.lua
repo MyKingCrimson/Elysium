@@ -39,6 +39,10 @@ RaceBodies.CFG = {
 	-- shared with gear (ArmorVisuals, cloth): race-part slots a full helm hides (attribute
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
 	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true, Ruff = true },
+	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
+	-- collars and shoulder caps), and Tail (changes its pose)
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail" },
+	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
 	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
@@ -527,17 +531,17 @@ local function racePart(char: Model, slot: any, m: any, source: BasePart, color:
 	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
 	p:SetAttribute("RaceSlot", slot.slot)
 	p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
-	if m.on then p:SetAttribute("HideUnder", m.on) end
+	p:SetAttribute("HideUnder", m.on or (if CFG.HideWhenCovered[slot.slot] then slot.slot else nil))
 	p.Transparency = if isCovered(char, p) then 1 else 0
 	if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
 	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
 end
 
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is
--- open). Race parts on covered forearms hide. Tail = a cape or coat skirt hangs over it: a tail with a second pose
+-- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
 -- changes to it, as a new part in the same slot.
 function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
-	for _, name in ipairs({ "LeftLowerArm", "RightLowerArm", "Tail" }) do
+	for _, name in ipairs(CFG.CoverKeys) do
 		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
 	end
 	local holder = char:FindFirstChild(CFG.PartsModel)

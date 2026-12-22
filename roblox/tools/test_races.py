@@ -174,6 +174,8 @@ for id, r in RB.Races do
 				assert(p.Transparency == 0, m.name .. " shows")
 				RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
 				assert(p.Transparency == (m.on and 1 or 0), m.name .. " under a bracer")
+				RB.setCovered(char, { Tusks = true, Ruff = true })
+				assert(p.Transparency == ((slot.slot == "Tusks" or slot.slot == "Ruff") and 1 or 0), m.name .. " under a mask or collar")
 				RB.setCovered(char, {})
 				assert(p.Transparency == 0, m.name .. " shows again")
 			end
@@ -197,6 +199,7 @@ for id, r in RB.Races do
 			end
 			-- rebuilt while covered: stays hidden
 			char:SetAttribute(RB.CFG.HeadCoveredAttr, true)
+			RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true, Tusks = true, Ruff = true })
 			RB.decorate(char, id, look)
 			for _, p in char:FindFirstChild("ElysiumRaceParts"):GetChildren() do
 				assert(p.Transparency == ((p:GetAttribute("HideUnder") or p:GetAttribute("HideUnderHelm")) and 1 or 0), p.Name .. " covered")
