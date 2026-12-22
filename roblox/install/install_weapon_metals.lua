@@ -1206,12 +1206,20 @@ patch(at(RS, "Craft", "ItemPreview"), "ItemPreview: metal model", [==[
 	if wm then
 ]==], [==[
 	local craft = def.craft or {}
-	-- the sculpted mesh, in the item's own metal
-	local okMesh, mesh = pcall(function() return craft.type and require(ReplicatedStorage.ItemModels).build(def) end)
+	-- the sculpted mesh, in the item's own metal (the same one the inventory shows)
+	local okMesh, mesh = pcall(function() return require(ReplicatedStorage.ItemModels).build(def) end)
 	if okMesh and mesh then
 		return mesh
 	elseif wm then
 ]==])
+patch(at(RS, "Craft", "ItemPreview"), "ItemPreview: every item", [==[
+return require(ReplicatedStorage.ItemModels).build(def)]==], [==[
+return craft.type and require(ReplicatedStorage.ItemModels).build(def)]==], [==[
+return require(ReplicatedStorage.ItemModels).build(def)]==])
+patch(at(RS, "ItemData"), "ItemData: Bag of Holding", [==[
+model = "BagOfHolding"]==], [==[
+icon = "bag", iconColor = Color3.fromHex("#6f5a8a")]==], [==[
+icon = "bag", model = "BagOfHolding", iconColor = Color3.fromHex("#6f5a8a")]==])
 patch(at(game:GetService("ServerScriptService"), "AdminServer"), "AdminServer: metalsOf", [==[
 local function metalsOf(]==], [==[
 local function forgeCatalog()
@@ -1469,7 +1477,7 @@ local function sculpted(def, model, length)
 	local ok, mesh = pcall(function()
 		local ItemModels = require(module)
 		local name = ItemModels.nameFor(def)
-		return name == "Pickaxe" .. def.craft.mat and ItemModels.build(def) or nil
+		return name and string.find(name, "^Pickaxe") and ItemModels.build(def) or nil
 	end)
 	if not (ok and mesh) then return false end
 	local scale = (length + BUTT) / HAFT

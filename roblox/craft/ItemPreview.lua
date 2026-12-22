@@ -156,8 +156,8 @@ function P.model(id)
 	local weapons = ReplicatedStorage:FindFirstChild("Weapons")
 	local wm = def.model and weapons and weapons:FindFirstChild(def.model)
 	local craft = def.craft or {}
-	-- the sculpted mesh, in the item's own metal
-	local okMesh, mesh = pcall(function() return craft.type and require(ReplicatedStorage.ItemModels).build(def) end)
+	-- the sculpted mesh, in the item's own metal (the same one the inventory shows)
+	local okMesh, mesh = pcall(function() return require(ReplicatedStorage.ItemModels).build(def) end)
 	if okMesh and mesh then
 		return mesh
 	elseif wm then

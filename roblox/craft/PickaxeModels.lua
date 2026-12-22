@@ -222,7 +222,7 @@ local function sculpted(def, model, length)
 	local ok, mesh = pcall(function()
 		local ItemModels = require(module)
 		local name = ItemModels.nameFor(def)
-		return name == "Pickaxe" .. def.craft.mat and ItemModels.build(def) or nil
+		return name and string.find(name, "^Pickaxe") and ItemModels.build(def) or nil
 	end)
 	if not (ok and mesh) then return false end
 	local scale = (length + BUTT) / HAFT
