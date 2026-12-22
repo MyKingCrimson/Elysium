@@ -26,15 +26,15 @@ local ClothData = {
 		TornCape = { Mesh = "TornCape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirtLong",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Arming coats under the ore armours: folds in the mesh, open over the shins, one riding vent at the back.
 		ArmingSkirt = { Mesh = "ArmingSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		ArmingSkirtLong = { Mesh = "ArmingSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The quilted arming skirt with an embroidered hem (Steel).
 		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
 		LadyGown = { Mesh = "LadyGown", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
@@ -42,21 +42,24 @@ local ClothData = {
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
 		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
 		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
-		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
-		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
-		FoldedTabard = { Mesh = "FoldedTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		FoldedTabard = { Mesh = "FoldedTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
 		ArmCloak = { Mesh = "ArmCloak", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
@@ -67,8 +70,8 @@ local ClothData = {
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
-		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None" },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string? } },
+		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -78,30 +81,34 @@ local ClothData = {
 	TailSlot = "Tail", -- race parts in this slot push cloth away
 
 	Solver = {
-		Gravity = 70,
-		Damping = 1.4,
-		Drag = 1.7,
+		-- Thick wool and leather (user, Dec 22: the cloaks were too flowy). Lift in a run is Drag x speed / Gravity: about 9 degrees.
+		Gravity = 125,
+		Damping = 7, -- against the body it hangs from, so it settles at once and is not held back by the air
+		Drag = 0.9,
 		Iterations = 3,
 		Stretch = 1,
-		Bend = 0.4,
+		Bend = 0.85, -- stiff: it hangs in broad folds and does not crumple
+		Fold = 0.93, -- share of its flat length two links in a row keep at least
 		Step = 1 / 60,
 		MaxSteps = 3,
 		Teleport = 12,
 		MaxStretch = 1.08,
 	},
+	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
+	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
 	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
-	CarrySpeed = { 40, 90 }, -- studs a second (a gallop is 33, a dash 70 to 126)
+	CarrySpeed = { 34, 70 }, -- studs a second (a gallop is 33, a dash 70 to 126)
 	CarryMost = 0.95,
 	CarryCalm = 12, -- share of its own swing it loses a second meanwhile
-	CarryFade = 0.25, -- seconds the last of it takes to go when the body is still again
-	CarryDown = 0.6, -- and while it does, the cloth falls along the body (this share of gravity)...
-	CarryCling = 2.6, -- ...and against it
+	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
+	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
+	CarryCling = 1.2, -- ...and against it
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
-	Flutter = 0.35, -- unevenness of the air across the cloth (ripples)
+	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)
 	BodyMargin = 1.12, -- body capsules are this much wider than the limb, so cloth rides just off it
-	BlockMargin = 0.07, -- studs a block is larger than its limb all round
+	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	ArmorModel = "ElysiumArmor", -- ArmorVisuals' model of worn pieces under a character
 	ArmorPartAttribute = "BodyPart", -- on each worn piece: the limb it sits on
 	MaxArmorMargin = 0.6, -- studs of armour thickness counted at most (a pauldron's crest is not a wall)

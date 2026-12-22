@@ -74,28 +74,64 @@ local ClothData = {
 	-- Outward: the side of the body the cloth must stay on. "Back" = behind the anchor part; "Front" = in front of it; "Ring" = each column outside its own hip point.
 	Kinds = {
 		-- Blocks: body parts the cloth may never be inside or in front of, taken as solid boxes with their armour.
+		-- Bare: blocks that ignore the armour on them and grow by this many studs (a cloth that hangs from under a shoulder cap).
+		-- Grow: blocks that keep their armour and stand off by this many studs instead of BlockMargin.
 		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
 		Cape = { Mesh = "Cape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- A knight's cape: the same 5x7 points as Cape, with its folds modelled into the mesh and a rounded hem.
+		FoldedCape = { Mesh = "FoldedCape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirt",
+			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- The same cape grown long and torn into strips (the Mourner of the Wastes).
+		TornCape = { Mesh = "TornCape", Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirtLong",
+			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- Arming coats under the ore armours: folds in the mesh, open over the shins, one riding vent at the back.
+		ArmingSkirt = { Mesh = "ArmingSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirtLong = { Mesh = "ArmingSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- The quilted arming skirt with an embroidered hem (Steel).
+		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
+		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
+		LadyGown = { Mesh = "LadyGown", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
+		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
+		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
 		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
-		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
-		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back",
-			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		FoldedTabard = { Mesh = "FoldedTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
+		ArmCloak = { Mesh = "ArmCloak", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
+		ArmCloakTorn = { Mesh = "ArmCloakTorn", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
+		ArmCloakGilt = { Mesh = "ArmCloakGilt", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
-		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None" },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Over: string? } },
+		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -105,22 +141,34 @@ local ClothData = {
 	TailSlot = "Tail", -- race parts in this slot push cloth away
 
 	Solver = {
-		Gravity = 70,
-		Damping = 1.4,
-		Drag = 1.7,
+		-- Thick wool and leather (user, Dec 22: the cloaks were too flowy). Lift in a run is Drag x speed / Gravity: about 9 degrees.
+		Gravity = 125,
+		Damping = 7, -- against the body it hangs from, so it settles at once and is not held back by the air
+		Drag = 0.9,
 		Iterations = 3,
 		Stretch = 1,
-		Bend = 0.4,
+		Bend = 0.85, -- stiff: it hangs in broad folds and does not crumple
+		Fold = 0.93, -- share of its flat length two links in a row keep at least
 		Step = 1 / 60,
 		MaxSteps = 3,
 		Teleport = 12,
 		MaxStretch = 1.08,
 	},
+	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
+	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
+	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
+	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
+	CarrySpeed = { 34, 70 }, -- studs a second (a gallop is 33, a dash 70 to 126)
+	CarryMost = 0.95,
+	CarryCalm = 12, -- share of its own swing it loses a second meanwhile
+	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
+	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
+	CarryCling = 1.2, -- ...and against it
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
-	Flutter = 0.35, -- unevenness of the air across the cloth (ripples)
+	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)
 	BodyMargin = 1.12, -- body capsules are this much wider than the limb, so cloth rides just off it
-	BlockMargin = 0.07, -- studs a block is larger than its limb all round
+	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	ArmorModel = "ElysiumArmor", -- ArmorVisuals' model of worn pieces under a character
 	ArmorPartAttribute = "BodyPart", -- on each worn piece: the limb it sits on
 	MaxArmorMargin = 0.6, -- studs of armour thickness counted at most (a pauldron's crest is not a wall)
@@ -146,6 +194,7 @@ script("ModuleScript", RS, "ClothShapeData", [==[--!strict
 
 return {
 	Cape = { PinMid = Vector3.new(0.0000, 0.7000, 0.6000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.680, Length = 3.372 },
+	FoldedCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5750), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.320, Length = 3.051 },
 	CoatSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 9, Rows = 5, Width = 1.046, Length = 2.257 },
 	Tabard = { PinMid = Vector3.new(0.0000, 0.1200, -0.5600), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
 	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
@@ -154,6 +203,16 @@ return {
 	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.046, Length = 1.553 },
 	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.046, Length = 2.276 },
 	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 1.046, Length = 2.730 },
+	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
+	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
+	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
+	ArmingSkirtLong = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
+	ArmCloak = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
+	ArmCloakTorn = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
+	ArmCloakGilt = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
+	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
+	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
+	LadyGown = { PinMid = Vector3.new(-0.0000, 0.0600, -0.5501), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 13, Rows = 6, Width = 1.120, Length = 2.082 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -164,74 +223,102 @@ script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
-	Adamantine = {  },
-	AdamantineArcane = { { kind = "BackTabard", color = hex("#3E5A46") } },
-	AdamantineDex = {  },
-	Aesir = { { kind = "Cape", color = hex("#34466A") }, { kind = "Tabard", color = hex("#4A3A2A") } },
-	AlphaWolf = { { kind = "SplitSkirtLong", color = hex("#221E20") } },
-	Arrendell = { { kind = "Tabard", color = hex("#4A5E34") }, { kind = "BackTabard", color = hex("#3E4A2C") } },
-	Astorre = { { kind = "Tabard", color = hex("#5A4030") } },
-	Bear = { { kind = "SplitSkirt", color = hex("#3E2E22") } },
-	Boar = { { kind = "SplitSkirt", color = hex("#5E1F1F") } },
-	ColdIron = {  },
-	ColdIronArcane = { { kind = "Cape", color = hex("#D8DCE0") } },
-	ColdIronDex = {  },
-	Copper = {  },
-	CopperArcane = {  },
-	CopperDex = {  },
-	CrimsonSteel = {  },
-	CrimsonSteelArcane = { { kind = "Cape", color = hex("#3A0E12") } },
-	CrimsonSteelDex = {  },
+	Adamantine = { { kind = "ArmingSkirt", color = hex("#86634A") } },
+	AdamantineArcane = { { kind = "ArmingSkirtLong", color = hex("#5E4632") }, { kind = "FoldedCape", color = hex("#4A6A58") } },
+	AdamantineDex = { { kind = "ArmingSkirt", color = hex("#86634A") }, { kind = "ArmCloak", color = hex("#6E5038") } },
+	AdamantineMed = { { kind = "ArmingSkirt", color = hex("#86634A") } },
+	Aesir = { { kind = "ArmingSkirt", color = hex("#40557E") }, { kind = "FoldedCape", color = hex("#40557E") } },
+	AlphaWolf = { { kind = "SplitSkirtLong", color = hex("#2E2A2C") } },
+	Arrendell = { { kind = "ArmingSkirt", color = hex("#66783E") }, { kind = "ArmCloakTorn", color = hex("#7E9450") } },
+	Astorre = { { kind = "ArmingSkirt", color = hex("#7A4634") }, { kind = "FoldedTabard", color = hex("#7A4634") } },
+	Bear = { { kind = "SplitSkirt", color = hex("#35564E") } },
+	Boar = { { kind = "SplitSkirt", color = hex("#6A2A26") } },
+	BornBetween = { { kind = "ArmingSkirt", color = hex("#44546A") }, { kind = "FoldedCape", color = hex("#4E6078") } },
+	Coachman = { { kind = "SplitSkirtLong", color = hex("#2C443A") } },
+	ColdIron = { { kind = "ArmingSkirt", color = hex("#C4BAA6") } },
+	ColdIronArcane = { { kind = "ArmingSkirtLong", color = hex("#8E98A2") }, { kind = "FoldedCape", color = hex("#D8D4C8") } },
+	ColdIronDex = { { kind = "ArmingSkirt", color = hex("#C4BAA6") }, { kind = "ArmCloak", color = hex("#A9B4BE") } },
+	ColdIronMed = { { kind = "ArmingSkirt", color = hex("#C4BAA6") } },
+	Copper = { { kind = "ArmingSkirt", color = hex("#C08E48") }, { kind = "ArmCloak", color = hex("#83C4AE") } },
+	CopperArcane = { { kind = "ArmingSkirtLong", color = hex("#8E5A34") }, { kind = "FoldedCape", color = hex("#5E9484") } },
+	CopperDex = { { kind = "ArmingSkirt", color = hex("#C08E48") }, { kind = "ArmCloak", color = hex("#83C4AE") } },
+	CopperMed = { { kind = "ArmingSkirt", color = hex("#C08E48") } },
+	CrimsonSteel = { { kind = "ArmingSkirt", color = hex("#40363A") } },
+	CrimsonSteelArcane = { { kind = "ArmingSkirtLong", color = hex("#40363A") }, { kind = "FoldedCape", color = hex("#4A2026") } },
+	CrimsonSteelDex = { { kind = "ArmingSkirt", color = hex("#40363A") }, { kind = "ArmCloak", color = hex("#5A2A30") } },
+	CrimsonSteelMed = { { kind = "ArmingSkirt", color = hex("#40363A") } },
 	Deer = { { kind = "SplitSkirtKnee", color = hex("#A07850") } },
-	FellLegion = { { kind = "Cape", color = hex("#1E2622") }, { kind = "Tabard", color = hex("#1A1E1C") } },
-	Gladiator = { { kind = "Tabard", color = hex("#8A2A22") }, { kind = "Cape", color = hex("#7A221C") } },
-	Gold = { { kind = "Tabard", color = hex("#E8E0C8") } },
-	GoldArcane = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "Cape", color = hex("#A07820") } },
-	GoldDex = {  },
-	Hare = {  },
-	Inquisitor = { { kind = "CoatSkirt", color = hex("#2A2624") } },
-	Iron = {  },
-	IronArcane = { { kind = "Tabard", color = hex("#5A5248") }, { kind = "BackTabard", color = hex("#5A5248") } },
-	IronDex = {  },
-	Leviathan = { { kind = "Tabard", color = hex("#B8B09A") }, { kind = "BackTabard", color = hex("#5E6A64") } },
-	Mithral = {  },
-	MithralArcane = { { kind = "Cape", color = hex("#E4E0D8") } },
-	MithralDex = {  },
-	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#5E6A7A") } },
-	Obsidian = {  },
-	ObsidianArcane = { { kind = "BackTabard", color = hex("#4A2A6A") } },
-	ObsidianDex = {  },
-	Platinum = {  },
-	PlatinumArcane = { { kind = "Cape", color = hex("#D8D0C0") } },
-	PlatinumDex = {  },
-	Silver = {  },
-	SilverArcane = { { kind = "CoatSkirt", color = hex("#1A1A1E") }, { kind = "Cape", color = hex("#C8CCD0") } },
-	SilverDex = {  },
-	Steel = { { kind = "Tabard", color = hex("#2A3A5A") } },
-	SteelArcane = { { kind = "CoatSkirt", color = hex("#2A3A5A") } },
-	SteelDex = {  },
-	StormWall = { { kind = "Tabard", color = hex("#3E5A50") }, { kind = "BackTabard", color = hex("#3E5A50") } },
-	Vessina = { { kind = "CoatSkirt", color = hex("#5A1A24") }, { kind = "Cape", color = hex("#1A1416") } },
-	Viatic = { { kind = "Tabard", color = hex("#B08A58") }, { kind = "BackTabard", color = hex("#8A6E4A") } },
-	WallPaladin = { { kind = "Tabard", color = hex("#E8E0C8") }, { kind = "BackTabard", color = hex("#E8E0C8") } },
-	Wolf = { { kind = "SplitSkirt", color = hex("#5E5C5A") } },
+	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
+	FirstFlame = { { kind = "ArmingSkirtLong", color = hex("#D8CCB4") }, { kind = "FoldedCape", color = hex("#C0582A") } },
+	Gladiator = { { kind = "ArmingSkirt", color = hex("#A83A2E") }, { kind = "FoldedCape", color = hex("#A8382C") } },
+	Gold = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
+	GoldArcane = { { kind = "ArmingSkirtLong", color = hex("#D8C89A") }, { kind = "FoldedCape", color = hex("#C79A3E") } },
+	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
+	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
+	Hare = { { kind = "ArmingSkirt", color = hex("#8A7450") } },
+	Inquisitor = { { kind = "SplitSkirtLong", color = hex("#2E2A2E") } },
+	Iron = { { kind = "ArmingSkirt", color = hex("#96483A") } },
+	IronArcane = { { kind = "ArmingSkirtLong", color = hex("#6A3228") }, { kind = "FoldedCape", color = hex("#7C3A2C") } },
+	IronDex = { { kind = "ArmingSkirt", color = hex("#96483A") }, { kind = "ArmCloak", color = hex("#7C3A2C") } },
+	IronMed = { { kind = "ArmingSkirt", color = hex("#96483A") } },
+	Ledger = { { kind = "ArmingSkirtLong", color = hex("#3A383E") }, { kind = "FoldedCape", color = hex("#3A383E") } },
+	Leviathan = { { kind = "ArmingSkirt", color = hex("#3E6264") }, { kind = "ArmCloakTorn", color = hex("#6A7E78") } },
+	Mithral = { { kind = "ArmingSkirt", color = hex("#B4C4A8") } },
+	MithralArcane = { { kind = "ArmingSkirtLong", color = hex("#7E927A") }, { kind = "FoldedCape", color = hex("#A8BCA0") } },
+	MithralDex = { { kind = "ArmingSkirt", color = hex("#B4C4A8") }, { kind = "ArmCloak", color = hex("#8FA486") } },
+	MithralMed = { { kind = "ArmingSkirt", color = hex("#B4C4A8") } },
+	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#66748A") } },
+	Mourner = { { kind = "ArmingSkirtLong", color = hex("#7A756E") }, { kind = "TornCape", color = hex("#A8A29A") }, { kind = "ArmCloakTorn", color = hex("#8A857E") } },
+	Nailwarden = { { kind = "ArmingSkirt", color = hex("#7A6048") } },
+	Noctyr = { { kind = "ArmingSkirtLong", color = hex("#3A2C34") }, { kind = "FoldedCape", color = hex("#6A2436") } },
+	Obsidian = { { kind = "ArmingSkirtLong", color = hex("#6B696B") }, { kind = "ArmCloakTorn", color = hex("#6B696B") } },
+	ObsidianArcane = { { kind = "ArmingSkirtLong", color = hex("#5A565E") }, { kind = "FoldedCape", color = hex("#4A4452") } },
+	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
+	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
+	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
+	Platinum = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
+	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },
+	Silver = { { kind = "ArmingSkirt", color = hex("#3A3A44") }, { kind = "ArmCloak", color = hex("#5A5C68") } },
+	SilverArcane = { { kind = "ArmingSkirtLong", color = hex("#33333E") }, { kind = "FoldedCape", color = hex("#6A6C7A") } },
+	SilverDex = { { kind = "ArmingSkirt", color = hex("#3A3A44") }, { kind = "ArmCloak", color = hex("#5A5C68") } },
+	SilverMed = { { kind = "ArmingSkirt", color = hex("#3A3A44") } },
+	Steel = { { kind = "FoldedCape", color = hex("#2A3C66") }, { kind = "ArmingSkirtVine", color = hex("#4E6CB8") }, { kind = "FoldedTabard", color = hex("#2A3C66") }, { kind = "ArmCloakGilt", color = hex("#FFFFFF") } },
+	SteelArcane = { { kind = "ArmingSkirtLong", color = hex("#2A3C66") }, { kind = "FoldedCape", color = hex("#2A3C66") } },
+	SteelDex = { { kind = "ArmingSkirt", color = hex("#3C528A") }, { kind = "ArmCloak", color = hex("#3C528A") } },
+	SteelLady = { { kind = "LadyGown", color = hex("#FFFFFF") } },
+	SteelMed = { { kind = "ArmingSkirt", color = hex("#3C528A") } },
+	Steelmaw = { { kind = "SplitSkirtLong", color = hex("#4A4644") } },
+	StormWall = { { kind = "ArmingSkirt", color = hex("#3E5E58") }, { kind = "FoldedCape", color = hex("#3E6258") } },
+	Thane = { { kind = "ArmingSkirt", color = hex("#4A4238") }, { kind = "ArmCloakTorn", color = hex("#6A6258") } },
+	Tide = { { kind = "ArmingSkirtLong", color = hex("#2C5A6C") }, { kind = "FoldedCape", color = hex("#3E8088") } },
+	UnnamedKing = { { kind = "ArmingSkirtLong", color = hex("#D2CEC2") }, { kind = "FoldedCape", color = hex("#D8D4C8") } },
+	Uruk = { { kind = "ArmingSkirtLong", color = hex("#CDBE9C") }, { kind = "FoldedCape", color = hex("#7E3A30") } },
+	Vessina = { { kind = "SplitSkirtLong", color = hex("#6A2234") } },
+	Viatic = { { kind = "ArmingSkirtCoins", color = hex("#FFFFFF") } },
+	WallPaladin = { { kind = "ArmingSkirt", color = hex("#D8CCA8") }, { kind = "FoldedTabard", color = hex("#E4DAC0") }, { kind = "FoldedCape", color = hex("#D8CCA8") } },
+	Wolf = { { kind = "SplitSkirt", color = hex("#6A6864") } },
+	Wyrmscale = { { kind = "ArmingSkirt", color = hex("#5A4034") }, { kind = "ArmCloakTorn", color = hex("#7A5A48") } },
 } :: { [string]: { { kind: string, color: Color3 } } }
 ]==])
 script("ModuleScript", RS, "ClothSolver", [==[--!strict
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
 -- Dependencies: the Luau vector library only (so it also runs in the offline tests).
--- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins)
+-- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
+-- ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
 
 local ClothSolver = {}
 
 export type Config = {
 	Gravity: number, -- studs/s^2, downward
-	Damping: number, -- share of velocity lost per second
+	Damping: number, -- share of its velocity against its own pin lost per second (its swing, not the body's walk)
 	Drag: number, -- how hard the air drags the cloth along (per second)
 	Iterations: number, -- constraint passes per substep
 	Stretch: number, -- 0..1 how fully a link is pulled back to its length per pass
 	Bend: number, -- 0..1 how strongly a point is kept from folding onto the one two rows up
-	Step: number, -- fixed substep, seconds
+	Fold: number?, -- 0..1 the length two links in a row keep at least, against folding (Bend)
+	Step: number, -- about how long a substep is, seconds; every frame gets at least one
 	MaxSteps: number, -- substeps per frame at most; the rest of the time is dropped
 	Teleport: number, -- studs a pin may jump in one frame before the cloth is re-hung
 	MaxStretch: number, -- a link is never left longer than this many times its length
@@ -242,9 +329,10 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- boxes: optional solid blocks (limbs with their armour). A point whose outward line runs through a block is moved out
 -- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
 -- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
+-- fall: optional, one vector per column: which way it falls and how hard (1 = Gravity), instead of straight down.
 -- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
 export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector }
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }? }
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }? }
 export type Cloth = {
 	cols: number,
 	rows: number,
@@ -254,7 +342,7 @@ export type Cloth = {
 	across: { number }, -- rest length to the point to the right
 	offset: { vector }, -- rest position relative to its column's pin
 	cfg: Config,
-	carry: number,
+	last: number, -- how long the last substep was, seconds
 	clock: number,
 }
 
@@ -268,7 +356,7 @@ end
 function ClothSolver.new(rest: { vector }, cols: number, rows: number, cfg: Config): Cloth
 	local cloth: Cloth = {
 		cols = cols, rows = rows, pos = table.clone(rest), prev = table.clone(rest),
-		down = {}, across = {}, offset = {}, cfg = cfg, carry = 0, clock = 0,
+		down = {}, across = {}, offset = {}, cfg = cfg, last = cfg.Step, clock = 0,
 	}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -322,6 +410,8 @@ end
 -- How far along `dir` from `p` the far face of the box lies, or nil when the line misses the box or the box is wholly behind.
 local function exitDistance(p: vector, dir: vector, box: Box): number?
 	local rel = p - box.centre
+	local beside = rel - dir * vector.dot(rel, dir)
+	if vector.dot(beside, beside) > vector.dot(box.half, box.half) then return nil end -- the line passes well clear of it
 	local near, far = -math.huge, math.huge
 	local half = box.half
 	for axis = 1, 3 do
@@ -341,24 +431,49 @@ local function exitDistance(p: vector, dir: vector, box: Box): number?
 	return far
 end
 
+-- A tail as solid blocks, so cloth comes to rest over it instead of being pushed to whichever side is nearest.
+-- lo, hi: its reach along x (right), y (up), z (away from the back) from `origin`. A tail leaves the hips at its top
+-- and stands off within a hand's width, so a shallow block sits over the full one: the cloth slopes over it like a tent.
+-- The sides get TAIL_SIDE studs extra, because only the points of the cloth are tested, not the cloth between them.
+local TAIL_BLOCKS = { { height = 0.12, depth = 0.65 }, { height = 0.88, depth = 1 } }
+local TAIL_SIDE, TAIL_BACK = 0.15, 0.08
+function ClothSolver.tailBlocks(origin: vector, x: vector, y: vector, z: vector, lo: vector, hi: vector): { Box }
+	local list: { Box } = {}
+	local top = hi.y
+	for _, share in ipairs(TAIL_BLOCKS) do
+		local height, depth = (hi.y - lo.y) * share.height, (hi.z - lo.z) * share.depth + TAIL_BACK
+		table.insert(list, {
+			centre = origin + x * ((lo.x + hi.x) / 2) + y * (top - height / 2) + z * (lo.z + depth / 2),
+			x = x, y = y, z = z, half = vector.create((hi.x - lo.x) / 2 + TAIL_SIDE, height / 2, depth / 2),
+		})
+		top -= height
+	end
+	return list
+end
+
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local cfg, cols, rows, pos, prev = cloth.cfg, cloth.cols, cloth.rows, cloth.pos, cloth.prev
-	local keep = math.max(0, 1 - cfg.Damping * h)
-	local fall = vector.create(0, -cfg.Gravity * h * h, 0)
+	local pace, calm = h / cloth.last, math.min(1, cfg.Damping * h)
+	cloth.last = h
+	local pull = cfg.Gravity * h * h
+	local down, falls = vector.create(0, -pull, 0), env.fall
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
 	local boxes = env.boxes
+	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
 	for col = 1, cols do
+		with[col] = pins[col] - pos[col]
 		pos[col], prev[col] = pins[col], pins[col]
 	end
 	for i = cols + 1, cols * rows do
 		local p = pos[i]
-		local velocity = (p - prev[i]) * keep
+		local velocity = (p - prev[i]) * pace
+		velocity += (with[(i - 1) % cols + 1] - velocity) * calm
 		-- the air: cloth is dragged toward the wind's own speed, a little unevenly so it ripples
 		local ripple = 1 + env.flutter * math.sin(cloth.clock * 7.3 + i * 1.7)
 		local air = (env.wind * ripple - velocity / h) * math.min(1, cfg.Drag * h)
 		prev[i] = p
-		pos[i] = p + velocity + fall + air * h
+		pos[i] = p + velocity + (if falls then falls[(i - 1) % cols + 1] * pull else down) + air * h
 	end
 	local late = env.late
 	for pass = 1, cfg.Iterations do
@@ -373,7 +488,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 					local top = i - 2 * cols
 					local delta = pos[i] - pos[top]
 					local dist = vector.magnitude(delta)
-					local least = (cloth.down[i] + cloth.down[i - cols]) * 0.8
+					local least = (cloth.down[i] + cloth.down[i - cols]) * (cfg.Fold or 0.8)
 					if dist > 1e-5 and dist < least then
 						pos[i] += delta * ((least - dist) / dist * cfg.Bend)
 					end
@@ -403,6 +518,28 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			end
 			pos[i] = p
 		end
+		if last and boxes and outward then
+			-- the sheet between the points: a knee or a boot smaller than a cell must not come through its middle either
+			for row = 2, rows - 1 do
+				for col = 1, cols - 1 do
+					local i = at(cloth, col, row)
+					if cloth.across[i] > 0 then
+						local middle = (pos[i] + pos[i + 1] + pos[i + cols] + pos[i + cols + 1]) * 0.25
+						local dir, most = vector.normalize(outward[col] + outward[col + 1]), 0
+						for _, box in ipairs(boxes) do
+							most = math.max(most, exitDistance(middle, dir, box) or 0)
+						end
+						if most > 0 then
+							local out = dir * most
+							pos[i] += out
+							pos[i + 1] += out
+							pos[i + cols] += out
+							pos[i + cols + 1] += out
+						end
+					end
+				end
+			end
+		end
 	end
 end
 
@@ -412,13 +549,14 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 	local jump = vector.magnitude(pins[1] - cloth.pos[1])
 	if jump > cfg.Teleport then
 		ClothSolver.hang(cloth, pins)
-		cloth.carry = 0
 		return 0
 	end
-	cloth.carry = math.min(cloth.carry + dt, cfg.Step * cfg.MaxSteps)
-	local steps = 0
+	if dt <= 0 then return 0 end
+	-- a whole number of substeps in every frame: a frame without one leaves the sheet behind its own pinned edge, which
+	-- shows as a tear and a tremble at 60 frames a second
 	local from = table.clone(cloth.pos)
-	local total = math.floor(cloth.carry / cfg.Step)
+	local total = math.clamp(math.ceil(dt / cfg.Step - 0.25), 1, cfg.MaxSteps)
+	local h = math.min(dt / total, cfg.Step * 1.25)
 	for n = 1, total do
 		-- pins glide from where they were to where they are, so a fast swing does not snap the top row
 		local share = n / total
@@ -426,9 +564,7 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 		for col = 1, cloth.cols do
 			moving[col] = from[col] + (pins[col] - from[col]) * share
 		end
-		substep(cloth, moving, cfg.Step, env)
-		cloth.carry -= cfg.Step
-		steps += 1
+		substep(cloth, moving, h, env)
 	end
 	-- last word, top down: no link may end a frame longer than it is, however hard the body moved
 	local pos, cols = cloth.pos, cloth.cols
@@ -437,7 +573,7 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 		local dist, most = vector.magnitude(delta), cloth.down[i] * cfg.MaxStretch
 		if dist > most then pos[i] = pos[i - cols] + delta * (most / dist) end
 	end
-	return steps
+	return total
 end
 
 return ClothSolver
@@ -626,7 +762,10 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
+local THIN = table.clone(Data.Solver)
+for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
 
+type Reach = { left: number, right: number, front: number, back: number }
 type Entry = {
 	part: MeshPart,
 	kind: string,
@@ -637,11 +776,14 @@ type Entry = {
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
+	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
-	armor: { [string]: number }, -- studs of worn armour on each limb, measured when cloths are re-ranked
+	armor: { [string]: Reach }, -- studs worn armour stands off each limb, measured when cloths are re-ranked
 	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	from: CFrame?, -- where the part was when this cloth was last stepped
+	share: number, -- 0..1 how much of the body's movement it shares now
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
 	hanging: boolean, -- left in its rest shape (out of range or over the cap)
@@ -654,14 +796,18 @@ local sortClock = 0
 local simulated = 0
 local windField: any = nil
 
--- The frame of a cloth point: Y up along the cloth toward the pin, X across it.
+-- The frame of a cloth point: Y up along the cloth toward the pin, X across it. The axes must be made square and one long here:
+-- CFrame.fromMatrix takes them as they are, and a bone with other axes shrinks and shears the mesh round it.
 local function frameAt(pos: { vector }, cols: number, rows: number, col: number, row: number): CFrame
 	local i = (row - 1) * cols + col
 	local p = pos[i]
 	local up = (row > 1) and (pos[i - cols] - p) or (p - pos[i + cols])
 	local right = pos[(row - 1) * cols + math.min(cols, col + 1)] - pos[(row - 1) * cols + math.max(1, col - 1)]
-	if vector.magnitude(up) < 1e-4 or vector.magnitude(right) < 1e-4 then return CFrame.new(p :: any) end
-	return CFrame.fromMatrix(p :: any, right :: any, up :: any)
+	local y = (up :: any) :: Vector3
+	local out = ((right :: any) :: Vector3):Cross(y)
+	if out.Magnitude < 1e-4 then return CFrame.new(p :: any) end
+	y, out = y.Unit, out.Unit
+	return CFrame.fromMatrix(p :: any, y:Cross(out), y, out)
 end
 
 local function characterOf(part: Instance): Model?
@@ -701,7 +847,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -720,7 +866,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -734,10 +880,21 @@ local function unbind(part: Instance)
 	if at then table.remove(order, at) end
 end
 
-local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, armor: { [string]: number })
+local NO_ARMOR: Reach = { left = 0, right = 0, front = 0, back = 0 }
+
+-- How far armour on a limb stands off it toward the side this cloth hangs on. A deep breastplate must not push a cape off the back.
+local function reachOf(entry: Entry, limb: string): number
+	local reach = entry.armor[limb]
+	if not reach then return 0 end
+	local side = Data.Kinds[entry.kind].Outward
+	if side == "Back" then return reach.back elseif side == "Front" then return reach.front end
+	return math.min(reach.left, reach.right, reach.front, reach.back) -- a ring: the blocks know each side
+end
+
+local function capsule(part: Instance?, lower: Instance?, side: number, list: { Solver.Capsule }, entry: Entry)
 	if not (part and part:IsA("BasePart")) then return end
 	local bottom = (lower and lower:IsA("BasePart")) and lower or part
-	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(armor[part.Name] or 0, armor[bottom.Name] or 0)
+	local radius = math.min(part.Size.X, part.Size.Z) * 0.5 * Data.BodyMargin + math.max(reachOf(entry, part.Name), reachOf(entry, bottom.Name))
 	local x = side * math.max(0, part.Size.X * 0.5 - math.min(part.Size.X, part.Size.Z) * 0.5)
 	local a = part.CFrame * Vector3.new(x, part.Size.Y * 0.5 - radius * 0.6, 0)
 	local b = bottom.CFrame * Vector3.new(side == 0 and 0 or x * (bottom.Size.X / part.Size.X), -bottom.Size.Y * 0.5, 0)
@@ -758,6 +915,15 @@ local function capsuleAlong(part: BasePart, list: { Solver.Capsule })
 	table.insert(list, { a = (part.CFrame * (axis * half)) :: any, b = (part.CFrame * (axis * -half)) :: any, radius = radius })
 end
 
+-- The tail of a race that has one. It is several meshes of one shape (one per colour): the first is enough.
+local function tailOf(char: Instance): BasePart?
+	local raceParts = char:FindFirstChild(Data.RacePartsModel)
+	for _, part in ipairs(raceParts and raceParts:GetChildren() or {}) do
+		if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then return part end
+	end
+	return nil
+end
+
 local function bodyOf(entry: Entry): { Solver.Capsule }
 	local list: { Solver.Capsule } = {}
 	local char, spec = entry.char, Data.Kinds[entry.kind]
@@ -767,27 +933,19 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	if not char or spec.Anchor == "" then return list end
 	if spec.Torso then -- a torso is a slab: two capsules side by side
 		local upper, lower = char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")
-		capsule(upper, lower, -1, list, entry.armor)
-		capsule(upper, lower, 1, list, entry.armor)
+		capsule(upper, lower, -1, list, entry)
+		capsule(upper, lower, 1, list, entry)
 	end
 	if spec.Legs then
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry.armor)
+			capsule(char:FindFirstChild(side .. "UpperLeg"), char:FindFirstChild(side .. "LowerLeg"), 0, list, entry)
 		end
 	end
-	local raceParts = char:FindFirstChild(Data.RacePartsModel)
-	if raceParts then -- a tail comes out of the back of the waist: cloth drapes over it
-		for _, part in ipairs(raceParts:GetChildren()) do
-			-- a tail is several meshes of one shape (one per colour): one capsule is enough
-			if part:IsA("BasePart") and part:GetAttribute(Data.RaceSlotAttribute) == Data.TailSlot then
-				capsuleAlong(part, list)
-				break
-			end
-		end
-	end
+	local tail = tailOf(char)
+	if tail and not spec.Blocks then capsuleAlong(tail, list) end -- cloth with blocks gets the tail as blocks, see blocksOf
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
-			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry.armor)
+			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry)
 		end
 	end
 	return list
@@ -822,28 +980,55 @@ local function measureArmor(entry: Entry)
 			local rel = limb.CFrame:ToObjectSpace(piece.CFrame)
 			local half = piece.Size * 0.5
 			local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
-			-- the piece's reach along the limb's X and Z (its thickness, not its length)
-			local reachX = math.abs(rel.X) + math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z - limb.Size.X * 0.5
-			local reachZ = math.abs(rel.Z) + math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z - limb.Size.Z * 0.5
-			local reach = math.clamp(math.max(reachX, reachZ), 0, Data.MaxArmorMargin)
-			if reach > (entry.armor[limb.Name] or 0) then entry.armor[limb.Name] = reach end
+			-- the piece's half extents along the limb's X and Z, then how far it stands off each side
+			local spanX = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
+			local spanZ = math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+			local reach = entry.armor[limb.Name]
+			if not reach then
+				reach = { left = 0, right = 0, front = 0, back = 0 }
+				entry.armor[limb.Name] = reach
+			end
+			local function off(value: number, before: number, size: number): number
+				return math.max(before, math.min(value - size * 0.5, Data.MaxArmorMargin))
+			end
+			reach.right, reach.left = off(rel.X + spanX, reach.right, limb.Size.X), off(spanX - rel.X, reach.left, limb.Size.X)
+			reach.back, reach.front = off(rel.Z + spanZ, reach.back, limb.Size.Z), off(spanZ - rel.Z, reach.front, limb.Size.Z)
 		end
 	end
 end
 
 -- The solid blocks of this cloth's body: each named limb as a box, grown by its armour.
 local function blocksOf(entry: Entry): { Solver.Box }?
-	local names, char = Data.Kinds[entry.kind].Blocks, entry.char
+	local spec, char = Data.Kinds[entry.kind], entry.char
+	local names = spec.Blocks
 	if not (names and char) then return nil end
 	local list: { Solver.Box } = {}
 	for _, name in ipairs(names) do
 		local limb = char:FindFirstChild(name)
 		if limb and limb:IsA("BasePart") then
-			local frame, grow = limb.CFrame, Data.BlockMargin + (entry.armor[name] or 0)
+			local bare = spec.Bare and spec.Bare[name]
+			local frame, grow = limb.CFrame, bare or (spec.Grow and spec.Grow[name]) or Data.BlockMargin
+			local reach = (not bare and entry.armor[name]) or NO_ARMOR
+			local middle = Vector3.new((reach.right - reach.left) * 0.5, 0, (reach.back - reach.front) * 0.5)
 			table.insert(list, {
-				centre = frame.Position :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
-				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+				centre = (frame * middle) :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
+				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
+				half = (limb.Size * 0.5 + Vector3.new(grow + (reach.right + reach.left) * 0.5, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow + (reach.back + reach.front) * 0.5)) :: any,
 			})
+		end
+	end
+	local tail, hips = tailOf(char), char:FindFirstChild("LowerTorso")
+	if tail and hips and hips:IsA("BasePart") and spec.Legs and spec.Outward ~= "Front" then
+		local rel, half = hips.CFrame:ToObjectSpace(tail.CFrame), tail.Size * 0.5
+		local right, up, look = rel.RightVector, rel.UpVector, rel.LookVector
+		local span = Vector3.new(
+			math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z,
+			math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z,
+			math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+		)
+		local frame = hips.CFrame
+		for _, box in ipairs(Solver.tailBlocks(frame.Position :: any, frame.RightVector :: any, frame.UpVector :: any, -frame.LookVector :: any, (rel.Position - span) :: any, (rel.Position + span) :: any)) do
+			table.insert(list, box)
 		end
 	end
 	return list
@@ -876,12 +1061,58 @@ local function outwardOf(entry: Entry): { vector }?
 	return list
 end
 
+-- While the body rolls, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
+local function fallOf(entry: Entry, outward: { vector }?): { vector }?
+	if entry.share <= 0 or not outward then return nil end
+	local along = entry.part.CFrame * entry.restLocal[#entry.restLocal]
+	local body = (entry.part.CFrame * entry.restLocal[1]).Position
+	local down = along.Position - body
+	if Data.Kinds[entry.kind].Anchor == "LowerTorso" and entry.char then -- a coat goes with the thighs, however far they are drawn up
+		local left, right = entry.char:FindFirstChild("LeftLowerLeg"), entry.char:FindFirstChild("RightLowerLeg")
+		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
+	end
+	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	-- the more upright the body is, the more this is plain weight, so after a dash the cloth drops at once
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
+	for col = 1, entry.cloth.cols do
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
+		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
+	end
+	return entry.fall
+end
+
 local function hang(entry: Entry)
 	if entry.hanging then return end
 	entry.hanging = true
 	local partCFrame = entry.part.CFrame
 	for i, bone in ipairs(entry.bones) do
 		bone.WorldCFrame = partCFrame * entry.restLocal[i]
+	end
+end
+
+-- In a roll, a flip or a dash the body turns and moves far faster than cloth can follow: left to itself it stands out in
+-- spikes or flies over the head. So the faster the body goes, the more of its movement the cloth simply shares.
+local function carry(entry: Entry, to: CFrame, dt: number)
+	local from = entry.from
+	entry.from = to
+	if not from or dt <= 0 then return end
+	local move = to * from:Inverse()
+	local _, turned = move:ToAxisAngle()
+	local spin, speed = math.abs(turned) / dt, (to.Position - from.Position).Magnitude / dt
+	local share = math.max(
+		math.clamp((spin - Data.CarrySpin[1]) / (Data.CarrySpin[2] - Data.CarrySpin[1]), 0, 1),
+		math.clamp((speed - Data.CarrySpeed[1]) / (Data.CarrySpeed[2] - Data.CarrySpeed[1]), 0, 1)
+	) * Data.CarryMost
+	share = math.max(share, entry.share - dt / Data.CarryFade)
+	entry.share = math.max(share, 0)
+	if share <= 0 then return end
+	local cloth = entry.cloth
+	local calm = math.min(1, share * Data.CarryCalm * dt)
+	for i = cloth.cols + 1, cloth.cols * cloth.rows do
+		local p, was = cloth.pos[i], cloth.prev[i]
+		p += ((move * (p :: any)) - p) * share
+		was += ((move * (was :: any)) - was) * share
+		cloth.pos[i], cloth.prev[i] = p, was + (p - was) * calm
 	end
 end
 
@@ -894,15 +1125,16 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging = false
+		entry.hanging, entry.from, entry.share = false, nil, 0
 	end
+	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack,
-		boxes = blocksOf(entry), late = underOf(entry, outward),
+		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
 	for row = 2, rows do
 		for col = 1, cols do
