@@ -22,7 +22,7 @@ return {
 		{ id = "BuzzPeak", name = "Widow's crop", group = "Cropped", tris = 2424, meshes = { { channel = "Hair", size = { 1.29, 1.1364, 1.2737 }, offset = { 0.0045, 0.0959, 0.0229 } } } },
 		{ id = "Crew", name = "Crew cut", group = "Cropped", tris = 1928, meshes = { { channel = "Hair", size = { 1.2109, 0.4619, 1.146 }, offset = { 0, 0.5111, -0.0195 } }, { channel = "Stubble", size = { 1.2401, 1.0924, 1.1971 }, offset = { 0, 0.0798, 0.0231 } } } },
 		{ id = "Caesar", name = "Caesar", group = "Cropped", tris = 2570, meshes = { { channel = "Hair", size = { 1.3289, 1.1905, 1.3476 }, offset = { 0.0042, 0.1024, 0.0031 } } } },
-		{ id = "FrenchCrop", name = "Textured crop", group = "Cropped", tris = 1892, meshes = { { channel = "Hair", size = { 1.0417, 0.512, 1.2589 }, offset = { 0, 0.5233, -0.0667 } }, { channel = "Stubble", size = { 1.2339, 1.0874, 1.1911 }, offset = { 0, 0.0783, 0.0228 } } } },
+		{ id = "FrenchCrop", name = "Textured crop", group = "Cropped", tris = 1892, meshes = { { channel = "Hair", size = { 1.0417, 0.5123, 1.2589 }, offset = { 0, 0.5235, -0.0666 } }, { channel = "Stubble", size = { 1.2339, 1.0874, 1.1911 }, offset = { 0, 0.0783, 0.0228 } } } },
 		{ id = "Tonsure", name = "Monk's tonsure", group = "Cropped", tris = 1378, meshes = { { channel = "Hair", size = { 1.3951, 1.0421, 1.3304 }, offset = { 0.0005, 0.0402, 0.0277 } } } },
 		{ id = "Balding", name = "Old soldier's fringe", group = "Cropped", tris = 1166, meshes = { { channel = "Hair", size = { 1.3859, 0.936, 0.9277 }, offset = { 0.0035, -0.0095, 0.2403 } } } },
 		{ id = "SidePart", name = "Side part", group = "Short", tris = 2800, meshes = { { channel = "Hair", size = { 1.4483, 1.1838, 1.3535 }, offset = { -0.0059, 0.1473, 0.0704 } } } },

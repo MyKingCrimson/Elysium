@@ -58,7 +58,7 @@ def _(h):
         return p + d / size * up * min(1, .3 + (window(p) - 1) * .8)
 
     ring = [edge(math.radians(a), k) for k in (.97, 1.03) for a in range(-130, 131, 10)]
-    curl_shell(h, [d for d in sphere(182) if window(c + d * size) > 1.5], place, .062, flat=ring)
+    curl_shell(h, [d for d in sphere(182) if window(c + d * size) > 1.5], place, .062, valley=.24, flat=ring)
 
 
 @look("ShortAfro")
@@ -404,7 +404,7 @@ def _(h):
 
 @look("WarBraids")
 def _(h):
-    slick(h, lambda b: [at(b, .10, .05), at(b, -.18, .05), at(b, -.46 if 120 < b < 240 else -.16, .02)], "soft", 9, high=.055, spread=104, rings=13, depth=.03, taper=.85, tip=.5, sheen=.30)
+    slick(h, lambda b: [at(b, .10, .05), at(b, -.18, .05), at(b, -.46 if 120 < b < 240 else -.16, .02)], "soft", 9, high=.055, inner=.04, spread=104, rings=13, depth=.03, taper=.85, tip=.5, sheen=.30)
     for x, w in ((0, .30), (1, .28), (-1, .28)):
         d0, d1 = direction(x * 32, h.line_pol(x * 32) + 1), direction(180 - x * 30, 100)
         p = [bend(d0, d1, q, .02 + .06 * min(1, q * 5)) for q in np.linspace(0, 1, 18)]  # close points follow the corners of the head

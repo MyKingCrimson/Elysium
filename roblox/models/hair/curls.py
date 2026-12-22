@@ -55,10 +55,11 @@ def hull(D: np.ndarray) -> list:
     return list(faces)
 
 
-def curl_shell(h, dirs, place, bump=.05, mixed=.45, keep=None, flat=(), channel="Hair", shade=(.56, .84)):
+def curl_shell(h, dirs, place, bump=.05, mixed=.45, valley=0.0, keep=None, flat=(), channel="Hair", shade=(.56, .84)):
     """Tight curls as one soft surface: every direction in dirs is the middle of a curl that winds up like a snail shell and
     melts into its neighbours along shared, uneven valleys.
-    place(d, up) = the point of the hair's outline in direction d, raised by up studs. mixed = how much the curls differ in size,
+    place(d, up) = the point of the hair's outline in direction d, raised by up studs. mixed = how much the curls differ in size, valley = least height
+    of the grooves between curls (0..1),
     keep(d) = false where there is no hair (the face), flat = extra directions that carry no curl, such as the hairline."""
     n = len(dirs)
     D = np.array(list(dirs) + [np.asarray(f, float) / np.linalg.norm(f) for f in flat])
@@ -96,7 +97,7 @@ def curl_shell(h, dirs, place, bump=.05, mixed=.45, keep=None, flat=(), channel=
         c /= np.linalg.norm(c)
         if keep and not keep(c):
             continue
-        low = vertex(c, h.r(0, .42) if max(t) < n else 0)
+        low = vertex(c, h.r(valley, .42) if max(t) < n else 0)
         for q in range(3):
             i, nxt, prev = t[q], t[(q + 1) % 3], t[q - 1]
             wind = (math.atan2((c - D[i]) @ f[i], (c - D[i]) @ e[i]) / (2 * math.pi) + start[i]) % 1  # climbs once round the curl, then drops
