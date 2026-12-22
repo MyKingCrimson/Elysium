@@ -269,13 +269,16 @@ function A.leftArmIK(char, gripRange)
 	local _, wc0 = frames(lw)
 	local l1 = (ec0.Position - sc1.Position).Magnitude
 	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
+	local bone = ec0.Position - sc1.Position
+	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
 	local tcf = torso.CFrame
 	local s = (tcf * sc0).Position
 	local gcf = grip.CFrame
 	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
 	local t = math.clamp((rest - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
 	local target = gcf.Position + gcf.UpVector * t
-	if (target - s).Magnitude > l1 + l2 then
+	if (target - s).Magnitude > reach then
 		-- out of reach: grab the spot on the shaft nearest the shoulder instead
 		t = math.clamp((s - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
 		target = gcf.Position + gcf.UpVector * t
@@ -283,7 +286,7 @@ function A.leftArmIK(char, gripRange)
 	local toT = target - s
 	if toT.Magnitude < 1e-3 then return end
 	local dir = toT.Unit
-	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.02)
+	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, reach)
 	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
 	-- the elbow goes to the side where the pose has it: clips keep it clear of the body
 	local pole = (tcf * sc0 * ls.Transform * sc1:Inverse() * ec0).Position - s
@@ -298,7 +301,6 @@ function A.leftArmIK(char, gripRange)
 	local handPos = s + dir * d
 	-- the shoulder joint sits beside the arm, not on top of it: the hinge of the elbow (x) is the
 	-- axis square to the forearm that puts the upper arm's own elbow end on that spot
-	local bone = ec0.Position - sc1.Position
 	local u, f = (elbow - s).Unit, (handPos - elbow).Unit
 	local side = u - f * u:Dot(f)
 	local x = tcf.RightVector
@@ -306,9 +308,7 @@ function A.leftArmIK(char, gripRange)
 		local want = math.clamp(bone.X / l1 / side.Magnitude, -1, 1)
 		side = side.Unit
 		local up = f:Cross(side)
-		local rest2 = math.sqrt(1 - want * want)
-		if up:Dot(tcf.RightVector) < 0 then rest2 = -rest2 end
-		x = side * want + up * rest2
+		x = side * want - up * math.sqrt(1 - want * want) -- of the two ways, the one an elbow can bend
 	end
 	-- upper arm: x known, y from the bone
 	local flat = Vector3.new(0, bone.Y, bone.Z)

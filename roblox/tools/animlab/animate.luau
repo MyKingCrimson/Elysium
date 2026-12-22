@@ -640,6 +640,7 @@ local function animate(name, wdef, set, move, take, final)
 			hold = not (move.lhFree or (tech and tech.left)),
 			grab = function(i) return grabs[i] end,
 			sheathed = function(i) return home_[i] end,
+			line = old.type == "thrust" and move.src ~= "Butt" and 8 or 1, -- a point has to stay on its line
 			keep = function(i)
 				local f = i * step
 				return math.max(0.12, smooth(math.min((f - su + 4) / 4, (su + ac + 5 - f) / 4)))

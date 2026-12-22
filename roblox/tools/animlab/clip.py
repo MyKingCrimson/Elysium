@@ -82,7 +82,7 @@ if __name__ == "__main__":
     for f in files[1:]:
         d = json.load(open(f)); o = pairs(models, d); m = d["marks"] + [[len(d["frames"]), ""]]
         for (a, n), (b, _) in zip(m, m[1:]):
-            if n.endswith("Air"): o["weapon in floor"][a:b] = 0  # recorded without the jump
+            if n.endswith("Air") and "weapon in floor" in o: o["weapon in floor"][a:b] = 0  # recorded without the jump
             hit = {k: ((q[a:b] > EPS).sum(), q[a:b].max(), int(q[a:b].argmax())) for k, q in o.items() if q[a:b].max() > EPS}
             any_ = np.stack([q[a:b] for q in o.values()]).max(0) > EPS
             tot += b - a; bad += any_.sum()
@@ -91,4 +91,4 @@ if __name__ == "__main__":
             if v and hit:
                 print(f"{d['weapon'] or 'Fists':10} {n:17} {any_.sum():3}/{b - a:3} " + "; ".join(f"{k} {h[0]}f {h[1]:.2f}@{h[2]}" for k, h in sorted(hit.items(), key=lambda x: -x[1][0] * x[1][1])[:4]))
     print(f"{bad} of {tot} frames clip deeper than {EPS} studs")
-    for k, w in sorted(worst.items(), key=lambda x: -x[1][0])[:22]: print(f"  {k:28} {w[0]:5} frames, deepest {w[1]:.2f}")
+    for k, w in sorted(worst.items(), key=lambda x: -x[1][0])[:8]: print(f"  {k:28} {w[0]:5} frames, deepest {w[1]:.2f}")

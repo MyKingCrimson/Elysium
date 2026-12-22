@@ -11,7 +11,7 @@ local SHIELD_AT = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0
 local LIMB, BLADE = 0.36, 0.07 -- radius of a forearm's core and of a blade
 local FLOOR = -2.95
 
-function Unclip(KIN, frames, n, o)
+local function unclip(KIN, frames, n, o)
 	local RIG, V3 = KIN.stockRig(1), Vector3.new
 	local wdef = o.wdef
 	local off = wdef and wdef.OffHand
@@ -63,11 +63,12 @@ function Unclip(KIN, frames, n, o)
 		end
 		local keep = o.keep and o.keep(i) or 0
 		if arm == "L" and not w and not shield and o.src ~= "LFist" and o.src ~= "LElbow" then keep = 0 end
-		local kA, kP = (o.soft or 0.4) + keep * 1.2, (o.loose or 0.3) + keep * 0.9
+		local firm = keep * (o.line or 1)
+		local kA, kP = (o.soft or 0.4) + firm * 1.2, (o.loose or 0.3) + firm * 0.9
 		if sheathed then kA, kP = 3, 3 end
 		if arm == "L" and o.grab and o.grab(i) then kP = 2.5 end
 		local axis0, spot0
-		if w then local b = KIN.blade(RIG, was, w, arm, 0) axis0, spot0 = arm == "R" and o.axis or b.axis, b.grip.Position
+		if w then local b = KIN.blade(RIG, was, w, arm, 0) axis0, spot0 = arm == "R" and o.axis or b.axis, b.grip.Position + (o.shift or V3()) * keep
 		else spot0 = KIN.part(RIG, was, W) * V3(0, -0.25, 0) end
 		local VARS = { { S, 1 }, { S, 2 }, { S, 3 }, { E, 1 }, { W, 1 }, { W, 2 } }
 		local nv = w and 6 or 4
@@ -102,7 +103,7 @@ function Unclip(KIN, frames, n, o)
 				for u = -1, 1, 0.5 do for v = -1, 1, 0.5 do
 					if u * u + v * v < 1.6 then
 						local q = c * V3(u * shieldHalf[1], v * shieldHalf[2], -0.1)
-						for _, b in ipairs(all) do put(pen(q.X, q.Y, q.Z, 0.05, b) * 2) end
+						for _, b in ipairs(all) do put(pen(q.X, q.Y, q.Z, 0.12, b) * 4) end
 						put(o.air and 0 or math.max(0, FLOOR + 0.04 - q.Y) * 2)
 					end
 				end end
@@ -182,11 +183,12 @@ function Unclip(KIN, frames, n, o)
 	-- The left arm that holds the hilt of a two-handed weapon has one freedom left: how far the elbow swings
 	-- round the line from shoulder to hand (phi, 0 = down and out). The rest follows WeaponAnims.leftArmIK.
 	local L1, L2 = V3(-0.5, -0.72, 0).Magnitude, 1.01
+	local FAR = math.sqrt(0.5 ^ 2 + (0.72 + L2) ^ 2) - 0.01 -- a straight arm
 	local function ring(t, s, at) -- the circle the elbow can stand on
 		local to = at - s
 		local far = to.Magnitude
 		local dir = to.Unit
-		local d = math.clamp(far, math.abs(L1 - L2) + 0.05, L1 + L2 - 0.02)
+		local d = math.clamp(far, math.abs(L1 - L2) + 0.05, FAR)
 		local c = math.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)
 		local a = t:VectorToWorldSpace(V3(-0.6, -1, 0.2))
 		a = a - dir * a:Dot(dir)
@@ -203,9 +205,7 @@ function Unclip(KIN, frames, n, o)
 			local want = math.clamp(-0.5 / L1 / side.Magnitude, -1, 1)
 			side = side.Unit
 			local up = f:Cross(side)
-			local rest = math.sqrt(1 - want * want)
-			if up:Dot(t.RightVector) < 0 then rest = -rest end
-			x = side * want + up * rest
+			x = side * want - up * math.sqrt(1 - want * want)
 		end
 		local across = u * L1 + x * 0.5
 		local ua = CFrame.fromMatrix(V3(0, 0, 0), x, (across - x * across:Dot(x)).Unit * -1)
@@ -237,9 +237,10 @@ function Unclip(KIN, frames, n, o)
 		for _, k in ipairs({ "W", "N", "R", "RH", "LH" }) do table.insert(body, boxOf(p, k)) end
 		for _, k in ipairs({ "RK", "LK", "RA", "LA" }) do table.insert(legs, boxOf(p, k)) end
 		local keep = o.keep and o.keep(i) or 0
-		local kA, kP = (o.soft or 0.4) + keep * 1.2, (o.loose or 0.3) + keep * 0.7
+		local firm = keep * (o.line or 1)
+		local kA, kP = (o.soft or 0.4) + firm * 1.2, (o.loose or 0.3) + firm * 0.7
 		local b0 = KIN.blade(RIG, was, wdef, "R", 0)
-		local axis0, spot0 = o.axis or b0.axis, b0.grip.Position
+		local axis0, spot0 = o.axis or b0.axis, b0.grip.Position + (o.shift or V3()) * keep
 		local reg = o.reg or 0.004
 		local home = {}
 		for v, j in ipairs(RIGHT) do home[v] = was[j[1]][j[2]] end
@@ -280,7 +281,7 @@ function Unclip(KIN, frames, n, o)
 			end
 			local at, s = hilt(p, b)
 			for _, k in ipairs(body) do put(pen(at.X, at.Y, at.Z, 0.36, k) * 3) end
-			put(math.max(0, (at - s).Magnitude - 1.8) * 4)
+			put(math.max(0, (at - s).Magnitude - 1.68) * 5) put(math.max(0, (at - s).Magnitude - 1.76) * 14) -- a straight arm snaps: always leave some bend
 			for v = 1, 6 do put((p[RIGHT[v][1]][RIGHT[v][2]] - home[v]) * reg) end
 			local e = p.RE[1]
 			put(math.max(0, 2 - e) * 0.1) put(math.max(0, e - 145) * 0.1)
@@ -483,7 +484,10 @@ function Unclip(KIN, frames, n, o)
 				for _, g in ipairs(got) do
 					local far = 0
 					for v = 1, 7 do far = math.max(far, math.abs(g.d[v] - d[v])) end
-					if far < 6 then return end
+					if far < 18 then -- the same way of holding it: keep the better one, so that every other way keeps its place
+						if c < g.c then g.d, g.c = d, c end
+						return
+					end
 				end
 				table.insert(got, { d = d, c = c })
 			end
@@ -532,7 +536,19 @@ function Unclip(KIN, frames, n, o)
 					local best
 					for q, h in ipairs(tried[a - 1]) do
 						local v = h.sum + jump(list[a - 1], h.d, list[a], g.d, 2)
-						if not best or v < best then best = v g.from = q end
+						if not best or v < best then
+							local far, mid, i = 0, {}, list[a] - 1
+							for k = 1, 7 do
+								local u, w = old(i - 1, k) + h.d[k], old(i + 1, k) + g.d[k]
+								far = math.max(far, math.abs(u - w))
+								mid[k] = (u + w) / 2 - old(i, k)
+							end
+							if far > 30 then -- what lies between the two: arms cannot change sides through the chest
+								local _, c = solveBoth(i, frames[i], was[i], at(i, mid), 0)
+								v += c
+							end
+							if not best or v < best then best = v g.from = q end
+						end
 					end
 					g.sum += best
 				end
@@ -564,6 +580,12 @@ function Unclip(KIN, frames, n, o)
 			end
 			D = E
 		end
+		if (o.line or 1) > 1 then -- smoothing angles bends a straight line: put every frame of the stab back on it
+			for i = from, n - from do
+				local q = math.clamp((o.keep(i) - 0.15) / 0.6, 0, 1)
+				if q > 0 then local d = try(i, D[i], 4, true) for v = 1, 7 do D[i][v] += (d[v] - D[i][v]) * q end end
+			end
+		end
 		for i = 0, n do phi[i] = at(i, D[i]) end
 		write(phi)
 		if UNCLIP_DEBUG then
@@ -584,10 +606,12 @@ function Unclip(KIN, frames, n, o)
 	local main = (o.src == "L" or o.src == "LFist" or o.src == "LElbow") and "L" or "R"
 	if two then main = "R" end
 	if two and o.hold ~= false then return holdBoth() end
+	local firstWas
 	for _, arm in ipairs({ main, main == "R" and "L" or "R" }) do
 		local was = {}
 		for i = 0, n do was[i] = {} for k, v in pairs(frames[i]) do was[i][k] = type(v) == "table" and table.clone(v) or v end end
 		for i = 0, n do for _, k in ipairs({ "S", "E", "W" }) do frames[i][arm .. k] = frames[i][arm .. k] or { 0, 0, 0 } was[i][arm .. k] = was[i][arm .. k] or { 0, 0, 0 } end end
+		if arm == main then firstWas = was end
 		local passes = n == 0 and 12 or (o.passes or 5)
 		for pass = 1, passes do
 			local d = {}
@@ -612,5 +636,38 @@ function Unclip(KIN, frames, n, o)
 			end
 		end
 	end
+	if (o.line or 1) > 1 then
+		local arm = main
+		for i = 1, n - 1 do
+			local q = math.clamp((o.keep(i) - 0.15) / 0.6, 0, 1)
+			if q > 0 then
+				local d = solve(arm, i, frames[i], firstWas[i], true)
+				for v = 1, 6 do frames[i][arm .. JOBS[v]][AX[v]] += d[v] * q end
+			end
+		end
+	end
 	return total -- what is left of the trouble
+end
+
+-- A stab must travel along its own line. It is solved twice: first freely, to find where beside the authored
+-- line the arms are comfortable, then on that line, moved over as a whole and held firmly.
+function Unclip(KIN, frames, n, o)
+	if not o.line or o.line == 1 then return unclip(KIN, frames, n, o) end
+	local RIG, V3 = KIN.stockRig(1), Vector3.new
+	local arm = (o.src == "L" and not (o.wdef.TwoHanded and o.wdef.LeftHand)) and "L" or "R"
+	local w = arm == "L" and o.wdef.OffHand and o.wdef.OffHand.Weapon or o.wdef
+	local line = o.line
+	local try = {}
+	for i = 0, n do try[i] = {} for k, v in pairs(frames[i]) do try[i][k] = type(v) == "table" and table.clone(v) or v end end
+	o.line = 1
+	unclip(KIN, try, n, o)
+	local sum, count = V3(), 0
+	for i = 0, n do
+		if o.keep(i) > 0.9 then
+			sum += KIN.blade(RIG, try[i], w, arm, 0).grip.Position - KIN.blade(RIG, frames[i], w, arm, 0).grip.Position
+			count += 1
+		end
+	end
+	o.line, o.shift = line, sum / math.max(1, count)
+	return unclip(KIN, frames, n, o)
 end
