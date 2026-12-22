@@ -1,8 +1,8 @@
-"""The wolves' headgear: a whole pelt drawn over the head, nose to nape, in one sweep.
+"""The wolves' headgear: a whole pelt drawn over the head, nose to nape, in one piece.
 
-Purpose: build the Wolf and Alpha Wolf heads as flowing fur (loft along the spine, combed locks lying over each other).
+Purpose: build the Wolf and Alpha Wolf heads as flowing fur (one heavy hide, combed locks lying over each other).
 Dependencies: plate.py (surfaces), numpy, scipy.
-Public API: fur(), pelt_head(), mouthguard().
+Public API: fur(), draped_hide().
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 import plate as K
-from plate import Tone, disc, groove, noise, ridge, roll, smooth, surface
+from plate import Tone, disc, noise, roll, smooth
 
 BONE = Tone("#C9BB9A", "#EFE6CC", "#6A583C", rough=0.5, metal=0.0, streak=0.06, mottle=0.12, shine=0.1, edge=0.5)
 NOSE = Tone("#15110F", "#3A3431", "#060505", rough=0.7, metal=0.0, streak=0.0, mottle=0.10, shine=0.1, edge=0.4)
@@ -74,167 +74,108 @@ def fur(tip, dark=None, size=0.17, deep=0.045, seed=3, saddle=None, pale=None, e
     return dict(relief=relief, layers=layers)
 
 
-def tier(name, base, start, end, lift, p, dark, us=25, seed=0, ragged=0.055, size=0.17, frost=0.0, last=False, tint=None):
-    """One layer of the mane: a band of the pelt lying over the next, its foot torn into long uneven locks that swing free."""
-    k = np.arange(us)
-    dice = lambda a, b: np.sin(k * a + seed * 40.0 + b) * 43758.5453 % 1
-    foot = np.where(k % 2 == 1, 0.35 + 1.0 * dice(5.17, 0.0) ** 1.3, -0.15 - 0.45 * dice(3.3, 2.0)) * ragged  # points, and the gaps between them
-
-    def shape(u, v):
-        q = np.interp(u, np.linspace(0, 1, us), foot)
-        q = q * (0.55 + 0.45 * np.sin(np.pi * u))  # the long tips hang behind, the short ones by the cheek
-        w = end - q * (1 - v) + (start - end) * v
-        c = base(u, np.clip(w, 0, 1))
-        beyond = np.clip(-w, 0, None)  # past the hem the hair simply hangs on
-        out = c * np.array((1, 1, 0.0)) - np.array((0, 0.15, 0))
-        out = out / (np.linalg.norm(out, axis=-1, keepdims=True) + 1e-9)
-        swell = lift * np.sin(np.pi * np.clip(1.0 - v, 0, 1) * 0.55) - 0.012 * v ** 6 + 0.05 * np.clip(np.interp(u, np.linspace(0, 1, us), foot) / ragged, 0, 1) * (1 - v) ** 3
-        return c + out * swell[..., None] + np.stack([0 * w, 0.4 * beyond, -2.4 * beyond], -1)
-    saddle = lambda c: 0.60 * (1 - 0.75 * frost) * smooth(0.50, 1.0, c.v)
-    pale = tint or (lambda c: 0.75 * frost * smooth(1.10, 0.35, c.v) + 0.55 * smooth(0.22, 0.0, c.v) * smooth(0.1, 0.6, c.strand))
-    return surface(name, shape, us, (0, 0.18, 0.45, 0.75, 1), soft(p.fur), rims="", back=last, flip=True, seed=seed, **fur(p.tip, dark, size, 0.050, 3 + seed, None if tint else saddle, pale, True))
+# ===================================================================================== the draped hide
+# foot to crown: (height, half width, half depth); it bunches at the neck and lies heavy on the crown
+HIDE = [(-1.42, 0.99, 1.16), (-1.05, 0.98, 1.10), (-0.72, 0.97, 1.03), (-0.42, 0.93, 0.98), (-0.12, 0.90, 0.94), (0.16, 0.87, 0.90), (0.40, 0.82, 0.86), (0.60, 0.71, 0.75), (0.76, 0.48, 0.52), (0.86, 0.20, 0.22), (0.87, 0.004, 0.004)]
+ROUND = [-180, -164, -148, -132, -117, -103, -90, -79, -69, -60, -51, -42, -33, -25, -18, -11, 0, 11, 18, 25, 33, 42, 51, 60, 69, 79, 90, 103, 117, 132, 148, 164, 180]
 
 
-# ===================================================================================== the pelt
-# nose to nape: (ridge y, ridge z, half width, edge y, edge z); studs from the middle of the head (1.2 studs wide and tall)
-SPINE = [
-    (-1.400, 0.500, 0.030, -1.400, 0.440), (-1.375, 0.620, 0.150, -1.360, 0.350), (-1.200, 0.655, 0.205, -1.170, 0.285), (-0.990, 0.690, 0.255, -0.960, 0.250),
-    (-0.840, 0.800, 0.400, -0.850, 0.215), (-0.640, 0.930, 0.580, -0.750, 0.190), (-0.320, 1.010, 0.720, -0.650, -0.110), (0.060, 0.995, 0.775, -0.510, -0.420),
-    (0.380, 0.870, 0.810, -0.320, -0.640), (0.660, 0.620, 0.830, -0.090, -0.740), (0.830, 0.250, 0.840, 0.140, -0.800), (0.920, -0.200, 0.840, 0.340, -0.850), (1.010, -0.700, 0.800, 0.520, -0.900)]
-
-
-def loft(rows, n=2.5):
-    """base(u, v): arches over the head, v = 1 at the nose and v = 0 at the nape, so hair runs from nose to nape."""
-    mid = np.array([[0, (r[0] + r[3]) / 2, (r[1] + r[4]) / 2] for r in rows], float)
-    t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(mid, axis=0), axis=1) + 0.04)])
-    t = 1 - t / t[-1]
-    f = [K.PchipInterpolator(t[::-1], [r[k] for r in rows][::-1]) for k in range(5)]
-
-    def base(u, v):
-        a = (u - 0.5) * math.pi
-        side, up = np.sign(a) * np.abs(np.sin(a)) ** (2 / n), np.abs(np.cos(a)) ** (2 / n)
-        cy, cz, w, ey, ez = (k(v) for k in f)
-        return np.stack([w * side, ey + up * (cy - ey), ez + up * (cz - ez)], -1)
-    return base, t
-
-
-def pelt_head(p, rows=SPINE, teeth=True, grow=1.0, name="Pelt", mane=3, size=0.17, frost=0.0):
-    """The wolf's own head and neck worn as a headdress: muzzle over the brow, cheek fur framing the face, mane down the back."""
-    base, t = loft([(a * grow, b * grow, w * grow, c * grow, d * grow) for a, b, w, c, d in rows])
+def draped_hide(p, size=0.19, frost=0.0, snout=1.0, seed=2):
+    """A whole wolfskin worn over the head, in one piece: its face lies on the wearer's brow, the muzzle hangs between the eyes,
+    the neck bunches at the nape and the skin runs on over the shoulders and down the back."""
+    near = lambda th, k=0: np.abs((np.asarray(th, float) - k + 180) % 360 - 180)
     dark = soft(replace(p.fur, base=p.fur.dark, light=p.fur.base))
-    G = grow
 
-    def eye(c):  # the brow over the eye, slanting up and back
-        x, y = np.abs(c.P[..., 0]) / G, c.P[..., 1] / G
-        k = (x - 0.215) * 0.86 + (y + 0.80) * 0.50
-        q = (x - 0.215) * -0.50 + (y + 0.80) * 0.86
-        return k, q
+    def low(th):
+        a = near(th)
+        k = np.round(np.interp(np.asarray(th, float), ROUND, np.arange(len(ROUND))))
+        dice = np.sin(k * 12.9898 + seed * 40.0) * 43758.5453 % 1
+        brow = 1.60 + 0.05 * np.exp(-((a - 33) / 9) ** 2) - 0.36 * snout * np.exp(-(a / 15) ** 4)  # up over each eye, down along the muzzle
+        fall = 0.36 + 0.55 * np.exp(-((a - 96) / 24) ** 2)  # two long falls before the shoulders, lifted where the arms swing
+        fall = np.where(a > 112, 0.30 * smooth(170, 112, a), fall)
+        ragged = np.where(k % 2 == 1, -0.05 - 0.17 * dice, 0.05 * dice)
+        return np.where(a < 47, brow, fall + ragged)
 
-    saddle = lambda c: smooth(0.34, 0.10, np.abs(c.P[..., 0]) / G + 0.14 * (noise(c.x, c.y, 4, 9) - 0.5)) * smooth(-1.20, -0.72, c.P[..., 1] / G) * 0.85
-    pale = lambda c: 0.95 * frost * smooth(-0.95, -0.55, c.P[..., 1] / G) * smooth(0.12, 0.42, np.abs(c.P[..., 0]) / G) + smooth(0.15, 0.03, c.es) * 0.6 + smooth(0.10, -0.35, c.P[..., 2] / G) * smooth(0.25, -0.25, c.P[..., 1] / G) + 0.75 * smooth(0.10, 0.17, np.abs(c.P[..., 0]) / G) * smooth(-0.86, -0.98, c.P[..., 1] / G)
-    long, short = fur(p.tip, dark, size, 0.050, 3, saddle, pale), fur(p.tip, dark, size * 0.42, 0.014, 5, saddle, pale, long=9.0)
+    def swell(th, z):
+        a = near(th)
+        muzzle = 0.36 * snout * np.exp(-(a / 17.5) ** 4) * np.interp(z, [-0.35, -0.10, 0.12, 0.36, 0.58, 0.74], [0.74, 0.92, 1.0, 0.62, 0.22, 0.0])
+        brows = 0.115 * np.exp(-((a - 27) / 11) ** 2) * np.exp(-((z - 0.47) / 0.12) ** 2)
+        cheeks = 0.075 * np.exp(-((a - 58) / 18) ** 2) * np.exp(-((z - 0.10) / 0.30) ** 2)
+        sag = 0.13 * smooth(100, 165, a) * np.exp(-((z + 0.02) / 0.24) ** 2) - 0.05 * smooth(100, 165, a) * np.exp(-((z + 0.44) / 0.15) ** 2)  # the loose neck hangs in a bag
+        folds = 0.022 * smooth(62, 90, a) * np.sin(z * 11 + 1.6 * np.cos(np.radians(a * 2))) * smooth(0.45, 0.15, z)
+        return muzzle + brows + cheeks + sag + folds
+
+    def marks(c):
+        a, z, y = np.abs(c.P[..., 0]), c.P[..., 2], c.P[..., 1]
+        c.face = smooth(-0.42, -0.66, y) * smooth(-0.40, -0.25, z)
+        c.shut = np.exp(-(((a - 0.36) / 0.125) ** 2 + ((z - 0.335 - 0.42 * (a - 0.34) + 0.9 * (a - 0.36) ** 2) / 0.020) ** 2) ** 1.4) * c.face  # closed eyes
+        c.lip = smooth(0.060, 0.040, c.eb) * smooth(0.30, 0.22, a) * c.face
+    saddle = lambda c: 0.80 * (1 - 0.7 * frost) * (smooth(0.24, 0.06, np.abs(c.P[..., 0]) + 0.10 * (noise(c.x, c.y, 4, 9) - 0.5)) * c.face * smooth(-0.05, 0.25, c.P[..., 2]) + (1 - c.face) * smooth(0.45, 0.10, np.abs(c.P[..., 0])) * (c.P[..., 1] > -0.2))
+    pale = lambda c: 0.75 * smooth(0.14, 0.24, np.abs(c.P[..., 0])) * smooth(0.30, 0.06, c.P[..., 2]) * c.face + 0.55 * smooth(0.22, 0.02, c.eb) * (1 - c.face) + 0.45 * frost
+    long, short = fur(p.tip, dark, size, 0.060, 3, saddle, pale, True), fur(p.tip, dark, size * 0.42, 0.014, 5, saddle, pale, True, 9.0)
 
     def relief(c):
-        c.face = smooth(-0.62, -0.84, c.P[..., 1] / G) * smooth(0.10, 0.30, c.P[..., 2] / G)  # short hair on the wolf's face
+        marks(c)
         a = long["relief"](c)
         keep = c.lock, c.along, c.strand
         b = short["relief"](c)
         c.lock, c.along, c.strand = (k * (1 - c.face) + q * c.face for k, q in zip(keep, (c.lock, c.along, c.strand)))
-        k, q = eye(c)
-        x = np.abs(c.P[..., 0]) / G
-        lid = np.exp(-((k / 0.075) ** 2 + (q / 0.034) ** 2))
-        c.slit = np.exp(-(((x - 0.235) / 0.115) ** 2 + ((c.P[..., 1] / G + 0.800 - 0.35 * (x - 0.235)) / 0.060) ** 2) ** 1.5) * c.face  # dark hair round the eye
-        brow = np.exp(-((k / 0.12) ** 2 + ((q - 0.070) / 0.035) ** 2))
-        c.lip = smooth(0.050, 0.036, c.es) * c.face * smooth(-0.80, -0.90, c.P[..., 1] / G)
-        bone = 0.045 * brow + 0.012 * lid - 0.030 * c.slit - 0.018 * np.exp(-((x / 0.05) ** 2)) * smooth(-1.0, -0.8, c.P[..., 1] / G)
-        return a * (1 - c.face) + (b + bone) * c.face * (1 - c.lip) + 0.020 * c.lip
-
-    ink = soft(p.trim)
-    layers = lambda c, h: long["layers"](c, h) + [(np.clip(1.3 * c.slit, 0, 0.92), soft(dark)), (np.maximum(c.lip, 0), ink), (smooth(-1.300, -1.345, c.P[..., 1] / G), NOSE)]
-    us = [0, 0.10, 0.20, 0.30, 0.40, 0.5, 0.60, 0.70, 0.80, 0.90, 1]
-    parts = [surface(name, base, us, sorted(t), soft(p.fur), relief=relief, layers=layers, rims="blr", back=True, flip=True, thick=0.045, weight=1.6)]
-    parts.append(disc("Nose", (0, -1.405 * G, 0.560 * G), (0, -1, 0.45), 0.125 * G, [(1, -0.05), (0.88, 0.014), (0.5, 0.024), (0, 0.022)], NOSE, 10,
-                      relief=lambda c: -0.026 * np.exp(-(((np.abs(c.P[..., 0]) - 0.036) / 0.016) ** 2 + ((c.P[..., 2] - 0.560 * G) / 0.014) ** 2)) + groove(c.P[..., 0], 0.008, 0.010) * (c.P[..., 2] < 0.565 * G)))
+        x = np.abs(c.P[..., 0])
+        return a * (1 - c.face) + b * c.face - 0.040 * c.shut + 0.020 * c.lip - 0.020 * np.exp(-(x / 0.035) ** 2) * c.face * smooth(0.62, 0.40, c.P[..., 2])
+    layers = lambda c, h: long["layers"](c, h) + [(np.clip(1.2 * c.shut, 0, 0.95), soft(NOSE)), (np.maximum(c.lip, 0), soft(p.trim))]
+    vs = (0, 0.12, 0.25, 0.38, 0.50, 0.61, 0.71, 0.80, 0.88, 0.95, 1)
+    slump = lambda q: q + np.stack([0 * q[..., 0], 0.16 * smooth(0.45, 0.9, q[..., 2]), -0.05 * smooth(0.55, 0.9, q[..., 2])], -1)  # the crown sinks back under the weight
+    hide = K.limb("Hide", HIDE, (-180, 180), 2.6, us=ROUND, vs=vs, tone=soft(p.fur), low=low, bulge=swell, relief=relief, layers=layers, rims="b", back=True, thick=0.075, weight=1.6)
+    hide.moves.append(slump)
+    foot = 0.22 - 0.36 * snout
+    parts = [hide, disc("Nose", (0, -1.215 * (0.75 + 0.25 * snout), foot + 0.045), (0, -1, 0.10), 0.115, [(1, -0.06), (0.86, 0.018), (0.5, 0.030), (0, 0.026)], NOSE, 10, edge=lambda d: 1 - 0.20 * np.abs(np.cos(np.radians(d))),
+                        relief=lambda c: -0.024 * np.exp(-(((np.abs(c.P[..., 0]) - 0.040) / 0.016) ** 2 + ((c.P[..., 2] - foot - 0.035) / 0.014) ** 2)))]
     for s in (-1, 1):
-        parts += ear(p, s, G)
-        parts += eyeball(p, base, t, s, G)
-        if teeth:
-            for i, (v, drop, r) in enumerate(((1, 0.165, 0.036), (1.45, 0.070, 0.020), (1.95, 0.085, 0.024), (2.45, 0.075, 0.024), (2.95, 0.065, 0.022))):
-                k = np.interp(v, range(len(t)), t)
-                x, y, z = base(np.array(0.0 if s < 0 else 1.0), np.array(k))
-                x -= s * 0.022
-                parts.append(roll(f"Fang{s}{i}", [(x, y, z + 0.03), (x * 0.99, y - 0.12 * drop, z - 0.45 * drop), (x * 0.95, y + 0.10 * drop, z - drop)], lambda u, r=r: r * (1.02 - u) ** 0.65, BONE, us=4, sides=5 if i else 6, thick=0))
-    # the face's own fur runs on over the first of the mane in long tufts, in the face's colours
-    parts += [tier(f"Cheek{i}", base, a, b, lift * G, p, dark, us, 7 + i, 0.085, size, frost, tint=lambda c: 0.6 * pale(c) * smooth(-0.1, 0.4, c.v) + 0.35 * frost) for i, (a, b, lift, us) in enumerate(((0.80, 0.575, 0.075, 19), (0.68, 0.485, 0.085, 21)))]
-    if mane:
-        for i, (start, end, lift) in enumerate(((0.60, 0.36, 0.055), (0.44, 0.17, 0.085), (0.24, -0.01, 0.115), (0.10, -0.13, 0.150))[:mane]):
-            parts.append(tier(f"Mane{i}", base, start, end, lift * G, p, dark, 23, i, 0.075, size, frost, i == mane - 1))
+        parts += heavy_ear(p, s) + licks(p, s)
+        for i, (t, y, drop, r) in enumerate(((9.5, -1.13, 0.19, 0.036), (14.5, -1.02, 0.10, 0.026), (18.5, -0.93, 0.085, 0.024))):  # the upper teeth, still in the lip
+            x = s * math.tan(math.radians(t)) * -y
+            z = 0.18 - 0.36 * snout * math.exp(-(t / 15) ** 4) + 0.03
+            parts.append(roll(f"Tooth{s}{i}", [(x, y, z + 0.03), (x * 1.02, y - 0.02, z - 0.45 * drop), (x * 0.98, y + 0.02, z - drop)], lambda u, r=r: r * (1.02 - u) ** 0.65, BONE, us=5, sides=6, thick=0))
     return parts
 
 
-def eyeball(p, base, t, s, G):
-    """A glass eye set in the pelt, slanting up toward the ear, under a brow drawn down over it."""
-    v, target = float(np.interp(4.25, range(len(t)), t)), 0.255 * G
-    us = np.linspace(0.5, 1.0, 400)
-    u = float(us[np.argmin(np.abs(base(us, np.full(400, v))[:, 0] - target))])
-    at = lambda a, b: base(np.array(a), np.array(b))
-    unit = lambda q: q / np.linalg.norm(q)
-    n = np.cross(at(u + 0.01, v) - at(u - 0.01, v), at(u, v + 0.01) - at(u, v - 0.01))
-    n = unit(n) * (1 if n[1] < 0 else -1)
-    k = np.array((s, 1, 1))
-    along = np.array((0.80, 0.30, 0.52))  # from the bridge of the nose out and up
-    along = unit(along - n * along.dot(n))
-    up = np.cross(along, n)
-    up = up * np.sign(up[2])
-    eye = at(u, v)
-    ball = disc(f"Eye{s}", (eye + n * 0.012) * k, (n + np.array((0.15, -0.35, 0))) * k, 0.138 * G, [(1, -0.03), (0.88, 0.010), (0.5, 0.026), (0, 0.032)], NOSE, 10, up=tuple(up * k),
-                edge=lambda deg: 1 - 0.46 * np.abs(np.cos(np.radians(deg))), layers=lambda c, h: [(smooth(0.30, 0.38, c.v), AMBER), (smooth(0.82, 0.88, c.v), NOSE)])
-    path = [(eye + (along * a + up * b + n * c) * G) * k for a, b, c in ((-0.185, 0.000, -0.010), (-0.075, 0.062, 0.030), (0.065, 0.088, 0.028), (0.200, 0.080, -0.020))]
-    brow = roll(f"Brow{s}", path, lambda w: 0.050 * G * np.sin(np.pi * np.clip(0.10 + 0.84 * w, 0, 1)) ** 0.7, soft(replace(p.fur, base=p.fur.dark, light=p.fur.base)), us=6, sides=6, thick=0)
-    return [ball, brow]
+def tuft(name, root, tip, wide, p, out, thick=0.05, curl=0.05):
+    """One loose lock of fur growing out of the hide: thin, bent, the coat's own colour, a little paler toward the point."""
+    hair = lambda c: noise(c.x * 34, c.y * 3, 1.0, 4)
+    return K.shard(name, root, tip, wide, soft(p.fur), out, thick=thick, belly=0.22, curl=curl, us=3, vs=(0, 0.35, 1), rims="lr", back=True, relief=lambda c: 0.030 * hair(c),
+                   layers=lambda c, h: [(np.clip(0.10 + 0.55 * smooth(0.1, 1.0, c.v) * (0.3 + 1.1 * hair(c)) + 0.45 * (hair(c) - 0.4), 0, 0.75), soft(p.tip))])
 
 
-def ear(p, s, G=1.0):
-    """Ears laid back, furred outside, pale and hollow in front."""
-    root, tip = np.array((s * 0.40, -0.06, 0.80)) * G, np.array((s * 0.60, 0.34, 1.26)) * G
-    out = np.array((s * 0.42, -1.0, 0.42))
-    hair = lambda c: noise(c.x * 40, c.y * 5, 1.0, 4)
-    shell = K.shard(f"Ear{s}", root, tip, 0.40 * G, soft(p.fur), tuple(out), thick=-0.105, belly=0.40, curl=-0.09, us=5, vs=(0, 0.25, 0.5, 0.78, 1), rims="btlr", back=True,
-                    relief=lambda c: 0.016 * hair(c), layers=lambda c, h: [(0.9 * smooth(0.028, 0.060, c.e) * (0.55 + 0.6 * hair(c)), soft(p.tip))])
-    tufts = []
-    for i, (side, long, wide) in enumerate(((-0.13, 0.26, 0.17), (0.02, 0.34, 0.20), (0.15, 0.24, 0.17))):  # fur growing up over the ear's foot
-        foot = root + np.array((s * side, -0.10, -0.075)) * G
-        point = foot + (tip - root) * long / 0.72 + np.array((s * side * 0.5, -0.035, 0)) * G
-        tufts.append(K.shard(f"EarFur{s}{i}", foot, point, wide * G, soft(p.fur), tuple(out), thick=-0.03, belly=0.20, curl=0.03, us=3, vs=(0, 0.4, 0.75, 1), rims="", back=True,
-                             relief=lambda c: 0.016 * hair(c), layers=lambda c, h: [(np.clip(0.75 * smooth(0.2, 1.0, c.v) * (0.4 + 0.8 * hair(c)), 0, 0.9), soft(p.tip))]))
-    return [shell] + tufts
+def licks(p, s):
+    """Loose fur falling round the face, so the hide has no cut edge there."""
+    made = []
+    for i in range(8):
+        t, z = 49 + 4.5 * (i % 2) + i * 0.8, 0.26 - 0.135 * i
+        r = 0.80 + 0.016 * i
+        a, b = math.radians(t) * s, math.radians(t - 5 - 3 * (i % 3)) * s
+        long = 0.34 + 0.07 * (i * 5 % 3)
+        made.append(tuft(f"Lick{s}{i}", (math.sin(a) * r, -math.cos(a) * r, z), (math.sin(b) * (r + 0.13), -math.cos(b) * (r + 0.13), z - long), 0.20, p, (math.sin(a), -math.cos(a), 0.2)))
+    return made
 
 
-# ===================================================================================== the mouthguard
-def mouthguard(p):
-    """A leather half mask shaped like a snarl: low on the face, its folds running back into the cheek fur."""
-    def base(u, v):
-        a = (u - 0.5) * math.radians(196)
-        k = np.abs(2 * u - 1)
-        top, foot = -0.135 - 0.05 * np.sin(np.clip(k, 0, 1) * math.pi) - 0.02 * k, -0.60 + 0.22 * k ** 2.2
-        z = foot + v * (top - foot)
-        r = 0.655 / (np.abs(np.sin(a)) ** 4 + np.abs(np.cos(a)) ** 4) ** 0.25
-        push = np.exp(-(k / 0.26) ** 2) * (0.24 * np.interp(v, [0, 0.35, 0.62, 0.86, 1], [0.40, 0.72, 1.0, 0.80, 0.25]))
-        return np.stack([r * np.sin(a) * (1 - 0.10 * np.exp(-(k / 0.3) ** 2)), -r * np.cos(a) - push, z], -1)
+def tiers(p, pelt, span=(62, 298), grow=1.0, seed=0.0):
+    """Two shaggy coats over the neck, each coming out of the hide above it along an uneven line."""
+    g = grow
+    wander = lambda th, z: 0.028 * np.sin(np.radians(np.asarray(th)) * 13 + seed * 50) + 0.018 * np.sin(np.radians(np.asarray(th)) * 29)
+    return [pelt("Scruff", [(-0.76, 1.04 * g, 1.18 * g), (-0.46, 1.01 * g, 1.11 * g), (-0.22, 0.95 * g, 1.03 * g), (-0.04, 0.84, 0.90)], span, p, us=33, n=2.6, ragged=0.20 + seed, size=0.25, bulge=wander),
+            pelt("ScruffTop", [(-0.30, 1.01 * g, 1.13 * g), (-0.06, 0.96 * g, 1.07 * g), (0.16, 0.88 * g, 0.97 * g), (0.36, 0.74, 0.80)], (span[0] + 8, span[1] - 8), p, us=31, n=2.6, ragged=0.18 + seed, size=0.23, bulge=wander)]
 
-    def relief(c):
-        k, z = np.abs(2 * c.u - 1), c.v
-        gape = 0.36 + 0.30 * k ** 1.3  # the mouth line, rising toward the ears
-        c.mouth = smooth(0.070, 0.045, np.abs(z - gape) * (1 + 1.2 * k)) * smooth(0.66, 0.56, k)
-        folds = np.zeros_like(k)
-        for i in range(4):  # the lip drawn up into folds that sweep back over the cheek
-            d = z - gape - 0.115 - 0.085 * i - 0.10 * k * (i - 1)
-            folds = folds + 0.022 * np.exp(-(d / 0.026) ** 2) * smooth(0.86, 0.60, k) * smooth(0.02, 0.12, k)
-        return folds - 0.035 * c.mouth + ridge(np.abs(np.abs(z - gape) - 0.085), 0.026, 0.022) * smooth(0.70, 0.60, k) + groove(c.e - 0.030, 0.012, 0.010) + 0.02 * (noise(c.x, c.y, 2.2, 6) - 0.5)
-    layers = lambda c, h: [(c.mouth, NOSE), (smooth(0.024, 0.016, c.e), replace(p.trim, base=p.trim.dark))]
-    fangs = []
-    for i, (u, v0, v1, r) in enumerate(((0.385, 0.53, 0.10, 0.036), (0.615, 0.53, 0.10, 0.036), (0.445, 0.27, 0.56, 0.027), (0.555, 0.27, 0.56, 0.027), (0.30, 0.60, 0.33, 0.024), (0.70, 0.60, 0.33, 0.024))):
-        a, b, c = (base(np.array(u + d), np.array(v)) for d, v in ((0, v0), (0, (v0 + v1) / 2), (0, v1)))
-        push = lambda q, k: q * np.array((1 + k, 1 + k, 1))
-        fangs.append(roll(f"Fang{i}", [push(a, 0.0), push(b, 0.055), push(c, 0.045)], lambda w, r=r: r * (1.02 - w) ** 0.65, BONE, us=5, sides=6, thick=0))
-    return fangs + [surface("Snarl", base, 15, 7, p.trim, relief=relief, layers=layers, rims="btlr", back=True, thick=0.045)]
+
+def heavy_ear(p, s):
+    """A thick ear leaning back and outward by its own weight, buried in fur at the foot."""
+    hair = lambda c: noise(c.x * 34, c.y * 4, 1.0, 4)
+    root, tip = np.array((s * 0.45, -0.12, 0.60)), np.array((s * 0.80, 0.20, 1.15))
+    out = np.array((s * 0.45, -1.0, 0.40))
+    parts = [K.shard(f"Ear{s}", root, tip, 0.54, soft(p.fur), tuple(out), thick=-0.13, belly=0.34, curl=-0.10, us=7, vs=(0, 0.2, 0.4, 0.6, 0.8, 1), rims="btlr", back=True, blunt=0.07,
+                     relief=lambda c: 0.030 * hair(c), layers=lambda c, h: [(np.clip(0.95 * smooth(0.17, 0.05, c.e) * (0.4 + 0.9 * hair(c)), 0, 0.85), soft(p.tip)), (0.8 * smooth(0.11, 0.18, c.e), soft(replace(p.fur, base=p.fur.dark)))])]
+    back = K.shard(f"EarBack{s}", root + np.array((0, 0.06, 0)), tip * np.array((1, 1.05, 0.985)), 0.50, soft(p.fur), tuple(-out), thick=0.08, belly=0.34, curl=-0.03, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="", back=True, relief=lambda c: 0.030 * hair(c), layers=lambda c, h: [(np.clip(0.7 * hair(c), 0, 0.6), soft(p.tip))])
+    parts.append(back)
+    for i, (x, y, z, w) in enumerate(((0.26, -0.42, 0.76, 0.24), (0.44, -0.46, 0.70, 0.28), (0.62, -0.34, 0.62, 0.28), (0.72, -0.08, 0.58, 0.28), (0.66, 0.18, 0.62, 0.26))):  # the ear grows out of fur that falls away from it
+        away = np.array((s * (0.05 + 0.18 * x), 0.42 * y, -0.30 - 0.05 * (i % 2)))
+        parts.append(tuft(f"EarFur{s}{i}", tuple(np.array((s * x, y, z + 0.09))), tuple(np.array((s * x, y, z)) + away), w, p, (s * x, y, 0.8), 0.05, 0.02))
+    return parts

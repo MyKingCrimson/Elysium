@@ -92,6 +92,11 @@ def steel_pauldron():
     return [G.arm(STEEL.cloth), G.dome(A.ST, edged(ribs, sides="b"), gilt)] + G.lames(A.ST, ((-0.34, 0.700, 0.27), (-0.14, 0.715, 0.27), (0.04, 0.730, 0.28)), edged(ribs, sides="b"), gilt, half=80, low=lambda th: -0.07 * np.clip(1 - near(th, 90) / 40, 0, 1))
 
 
+def steel_greave():
+    """The first cut's greave without the fan beside the knee: it would poke through the gown."""
+    return [p for p in STEEL.heavy["Greave"]() if p.name != "KneeFan"]
+
+
 # ===================================================================================== Crimson: a duellist
 def drop_row(prefix, z, r, long, turns, wide, tone=C.CR):
     """A row of poured drops, each lapping the next."""
@@ -185,7 +190,7 @@ def mithral_torso():
                           sides=lambda v, h=half: h * (0.92 * (1 - min(v / 0.5, 1)) ** 1.6 + 0.60 * max(0, (v - 0.6) / 0.4) ** 1.4), relief=lambda c: C.vein(c, 0.17, 0.016)))
     parts += leaf_tier("Fine", (-150, -122, -94, -66, 66, 94, 122, 150), 17, -0.86, -2.02, 0.02, C.MI_DEEP)
     parts += leaf_tier("Mid", (-136, -106, -78, -50, 50, 78, 106, 136), 19, -0.72, -1.70, 0.055)
-    parts += leaf_tier("Great", (-164, -122, -84, -48, -16, 16, 48, 84, 122, 164), 23, -0.52, -1.30, 0.085)
+    parts += leaf_tier("Great", (-148, -114, -80, -48, -16, 16, 48, 80, 114, 148, 180), 22, -0.52, -1.30, 0.085)
     parts.append(basque(MITHRAL.leather, lambda c: 0.016 * np.sin(c.u * 150 + c.y * 24), lambda c, h: [(rim_of(c, 0.03, "bt"), C.MI_WIRE)], -0.44, 0.12, "Girdle"))
     return parts + stone(MITHRAL, (0, -0.70, -0.62), (0, -1, 0), 0.085)
 
@@ -321,7 +326,7 @@ def shared(metal, *pieces):
 
 LIMBS = ("Bracer", "BracerL", "Glove", "GloveL", "Cuisse", "Greave", "Boot")
 BUILDERS = {
-    "SteelSister": {**shared(Q.SMITHS["Steel"].heavy, *LIMBS), "Helm": steel_helm, "Torso": steel_torso, "Pauldron": steel_pauldron},
+    "SteelSister": {**shared(Q.SMITHS["Steel"].heavy, *LIMBS), "Greave": steel_greave, "Helm": steel_helm, "Torso": steel_torso, "Pauldron": steel_pauldron},
     "CrimsonSister": {**shared(Q.BUILDERS["CrimsonSteelMed"], *LIMBS), "Helm": crimson_helm, "Torso": crimson_torso, "Pauldron": crimson_pauldron, "PauldronL": crimson_off_shoulder, "Cuisse": lambda: G.thigh(CRIMSON.cloth, Q.seams), "Greave": duel_boot},
     "MithralSister": {**shared(Q.SMITHS["Mithral"].heavy, *LIMBS), "Helm": mithral_helm, "Torso": mithral_torso, "Pauldron": mithral_pauldron},
     "GoldSister": {**shared(Q.SMITHS["Gold"].heavy, *LIMBS), "Helm": gold_helm, "Torso": gold_torso, "Pauldron": gold_pauldron},

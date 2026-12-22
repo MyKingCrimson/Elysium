@@ -1,7 +1,7 @@
 """Hunters' leathers: seven leather outfits, one per hunted pelt, in the plate kit's finish.
 
 Purpose: plain leather coats whose length shows the tier (a split cloth skirt); the animal shows only in the headwear, one shoulder and
-the clasps. Tin and blackened iron fittings, no gold, no glow; only the AlphaWolf wears a hood (owner, Dec 16).
+the clasps. Tin and blackened iron fittings, no gold, no glow; the wolves wear a whole hide over the head (owner, Dec 22).
 Dependencies: plate.py, armour_smith.py, armour_irons.py, armour_shapes.py, armour_cuts.py.
 Public API: PELTS, ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSHOP, DRAPES (read by build.py, pack.py and mannequin.py).
 """
@@ -323,8 +323,8 @@ def boar_pauldron(p, left=False):
 
 
 def wolf_helm(p):
-    """The wolf's own pelt drawn over the head, muzzle over the brow, mane down the back; a snarling mouthguard that the visor key pulls down."""
-    return W.pelt_head(p) + A.visor(*W.mouthguard(p))
+    """The wolf's own skin worn over the head, heavy and whole, its face lying on the wearer's brow."""
+    return W.draped_hide(p) + W.tiers(p, pelt)
 
 
 def ruff(p, foot=0.42, high=0.98, us=33):
@@ -372,19 +372,15 @@ def wool(c):
 
 
 def alpha_helm(p):
-    """The pack leader: a greater pelt, white-tipped, its mane falling to the shoulder blades."""
-    return W.pelt_head(p, grow=1.07, mane=4, frost=0.9) + A.visor(*W.mouthguard(p))
-
-
-def cowl(p):
-    """The hood's shoulder cape: wool lying in folds round the neck, over the fur."""
-    return limb("Cowl", [(0.36, 1.05, 0.86), (0.56, 1.05, 0.90), (0.76, 1.0, 0.92), (0.92, 0.92, 0.90), (0.98, 0.80, 0.80)], (34, 326), 3.2, us=25, vs=6, tone=WOOL, rims="blr", back=True, thick=0.05, low=lambda th: -0.30 * np.clip(1 - near(th, 180) / 55, 0, 1),
-                relief=lambda c: 0.055 * np.sin(c.y * 13 + 2.5 * np.cos((c.u - 0.5) * 6) + 1.5 * noise(c.x, c.y, 1.0, 8)) * smooth(0.0, 0.1, c.e) + wool(c) + groove(c.eb - 0.05, 0.012, 0.009))
+    """The pack leader's skin: larger in the muzzle, frosted white, with a second mane falling out from under it."""
+    pale = replace(p, tip=hair("#F4F0E8"))
+    mane = pelt("Mane", [(-1.70, 0.90, 1.26), (-1.10, 0.90, 1.14), (-0.40, 0.84, 0.94)], (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
+    return W.draped_hide(pale, 0.22, 0.45, 1.12, 5) + [mane] + W.tiers(pale, pelt, (58, 302), 1.04, 0.03)
 
 
 def alpha_torso(p):
     big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (24, 336), p, us=33, n=4.0, ragged=0.20, size=0.27)
-    parts = [core(p)] + lapels(p, -0.16) + [big, cowl(p)] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
+    parts = [core(p)] + lapels(p, -0.16) + [big, ruff(p, 0.34, 1.0)] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
     return parts + [tusk("GreatFang", [(0, -0.77, 0.26), (0.02, -0.80, 0.06), (-0.02, -0.76, -0.16)], 0.070), disc("FangCap", (0, -0.79, 0.24), (0, -1, 0.3), 0.075, [(1, -0.03), (0.9, 0.03), (0, 0.045)], p.fit, 8)]
 
 
@@ -435,7 +431,7 @@ BUILDERS = {name: {"Helm": lambda n=name, p=p: HELMS[n](p), "Torso": lambda n=na
 for _name, _build in (("Deer", deer_pauldron), ("Boar", boar_pauldron)):
     BUILDERS[_name]["PauldronL"] = lambda b=_build, p=PELTS[_name]: b(p, True)
 DRAPES = {name: list(p.skirt) for name, p in PELTS.items()}
-HINGES = {"MoonmarkedHelm": A.hinge(-0.05), "WolfHelm": A.hinge(-0.20, -4, (0.0, -0.32)), "AlphaWolfHelm": A.hinge(-0.20, -4, (0.0, -0.32))}  # the mouthguard slips down round the neck
+HINGES = {"MoonmarkedHelm": A.hinge(-0.05)}
 _T = S.tables(BUILDERS)
 _T.size.update(WolfHelm=1024, AlphaWolfHelm=1024)  # the whole pelt is one piece
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
