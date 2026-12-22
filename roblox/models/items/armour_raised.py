@@ -1164,8 +1164,8 @@ BUILDERS = {
     "Obsidian": dict(Helm=obsidian_helm, Torso=obsidian_torso, Pauldron=obsidian_pauldron, PauldronL=lambda: obsidian_pauldron(True), Bracer=obsidian_bracer, Glove=obsidian_glove, Cuisse=obsidian_cuisse, Greave=obsidian_greave, Boot=obsidian_boot),
 }
 DRAPES = {metal: source.DRAPES[metal] for source in (A, I, C, N) for metal in source.DRAPES if metal in BUILDERS}
-HEMS = {"Adamantine": "ArmingSkirtStep", "Platinum": "ArmingSkirtLace", "Gold": "ArmingSkirtPleat"}  # skirts with this metal's own hem
-DRAPES = {metal: [(HEMS.get(metal, kind) if kind == "ArmingSkirt" else kind, tint) for kind, tint in cloths] for metal, cloths in DRAPES.items()}
+HEMS = {"Adamantine": ("ArmingSkirtStep", "#CB9670"), "Platinum": ("ArmingSkirtLace", "#A871B2"), "Gold": ("ArmingSkirtPleat", "#E4D8BA")}  # skirts with this metal's own hem; the first two maps are darker, so their dye is paler
+DRAPES = {metal: [HEMS[metal] if kind == "ArmingSkirt" and metal in HEMS else (kind, tint) for kind, tint in cloths] for metal, cloths in DRAPES.items()}
 HINGES = {name: hinge for source in (A, I, C, N) for name, hinge in source.HINGES.items() if name.removesuffix("Helm") in BUILDERS}
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
