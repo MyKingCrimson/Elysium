@@ -404,7 +404,8 @@ const POSE_D=[V(3.3,8.6,3.2),V(3.0,7.4,3.25),V(2.65,6.2,3.25),V(2.3,5.0,3.2),V(1
 const KEYS=[0,.03,.05,.065,.105];const TEAR0=.105,TEARD=.06;
 function resample(ctrl,n){const P=[];const M=(ctrl.length-1)*8;for(let k=0;k<=M;k++)P.push(cr4(ctrl,k/8));const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+P[i].distanceTo(P[i-1]));const out=[];
  for(let j=0;j<n;j++){const d=L[L.length-1]*j/(n-1);let i=1;while(i<L.length-1&&L[i]<d)i++;const f=(d-L[i-1])/Math.max(1e-5,L[i]-L[i-1]);out.push(P[i-1].clone().lerp(P[i],f))}return out}
-let poses=null,H0=null;POSE_D.forEach((p,i)=>p.x-=.7*(1-i/6));POSE_B.forEach((p,i)=>p.y+=1.4*Math.max(0,1-i/3.5));POSE_C.forEach((p,i)=>p.x-=1.0*(1-i/6)); // d clear of the target's head, b's upper half hangs back on the attacker's side
+let poses=null,H0=null;const BV=Q.get('bv')||'a'; // a: small fast drops that are gone in a blink; b: no drops, the lash is drawn back into the blade
+POSE_D.forEach((p,i)=>p.x-=.7*(1-i/6));POSE_B.forEach((p,i)=>p.y+=1.4*Math.max(0,1-i/3.5));POSE_C.forEach((p,i)=>p.x-=1.0*(1-i/6)); // d clear of the target's head, b's upper half hangs back on the attacker's side
 function bloodStep(t,hand,tip,pt){if(!BLOOD)return;bladeH=hand.clone();bladeT=tip.clone();const fy=tip.y>=1.2?1:Math.max(0,(hand.y-1.2)/Math.max(1e-3,hand.y-tip.y));const anchor=hand.clone().lerp(tip,fy);
  if(t>=TW+.02&&t<=TS&&pt){const tv=tip.clone().sub(pt).divideScalar(DT);lastTV.copy(tv);
   if(!cord.length||cord[cord.length-1].p.distanceTo(anchor)>.3){cord.push({p:anchor.clone(),v:tv.clone().multiplyScalar(.5),rest:.3});if(cord.length>13)cord.shift()}}
@@ -417,13 +418,13 @@ function bloodStep(t,hand,tip,pt){if(!BLOOD)return;bladeH=hand.clone();bladeT=ti
   const sh=anchor.clone().sub(H0);for(let i=0;i<N;i++){const g=j=>poses[Math.max(0,Math.min(4,j))][i];cord[i].p.copy(k>=3?poses[3][i]:cr(g(k-1),g(k),g(k+1),g(k+2),u)).addScaledVector(sh,i/(N-1))}}
  else{const sh=anchor.clone().sub(H0);for(let i=0;i<N;i++)cord[i].p.copy(poses[3][i]).addScaledVector(sh,i/(N-1))}
  // tearing from the tail inward over 0.06 s: each swelling becomes a clump of long drops in the cord's shape; tail pieces fastest
- for(let b=BULGE.length-1;b>=0;b--){const sb=BULGE[b]+(TS-TW)*.9;const tt=TEAR0+TEARD*(1-Math.min(1,sb));if(r>=tt&&!cord['torn'+b]){cord['torn'+b]=1;const n=[2,3,1,2][b];seed=700+b*31;
+ if(BV=='a')for(let b=BULGE.length-1;b>=0;b--){const sb=BULGE[b]+(TS-TW)*.9;const tt=TEAR0+TEARD*(1-Math.min(1,sb));if(r>=tt&&!cord['torn'+b]){cord['torn'+b]=1;const n=[2,3,1,2][b];seed=700+b*31;
    const fi=(1-Math.min(.97,sb))*(N-1);const i0=Math.floor(fi);const p=cord[i0].p.clone().lerp(cord[Math.min(N-1,i0+1)].p,fi-i0);const tg=cord[Math.max(0,i0-1)].p.clone().sub(cord[Math.min(N-1,i0+1)].p).normalize();
    const base=V(.35,1,.05).normalize();
    for(let j=0;j<n;j++){const ang=((b+j*.37)/BULGE.length-.5)*40*Math.PI/180+(R()-.5)*.12;const axis=new T.Vector3(0,1,0);const dir=base.clone().applyAxisAngle(axis,ang).add(new T.Vector3(0,(R()-.4)*.25,0)).normalize();
-    const sp=(4.5+4*Math.min(1,sb))*(.85+R()*.3);const side=tg.clone().cross(dir).normalize();drops.push({p:p.clone().addScaledVector(tg,(j-(n-1)/2)*.5).addScaledVector(side,(j%2?1:-1)*.2*j),v:dir.multiplyScalar(sp*(.8+.2*j)),ax0:tg.clone(),t0:t,r:[.17,.25,.19,.08][b]*(.85+R()*.3),life:Math.max(.16,dir.y*sp/22+.04)})}}}
+    const sp=(BV=='a'?12+6*Math.min(1,sb):4.5+4*Math.min(1,sb))*(.85+R()*.3);const side=tg.clone().cross(dir).normalize();drops.push({p:p.clone().addScaledVector(tg,(j-(n-1)/2)*.5).addScaledVector(side,(j%2?1:-1)*.2*j),v:dir.multiplyScalar(sp*(.8+.2*j)),ax0:tg.clone(),t0:t,r:[.17,.25,.19,.08][b]*(.85+R()*.3)*.42,life:.1+R()*.05})}}}
  for(const d of drops){d.v.y-=22*DT;d.v.multiplyScalar(1-1.2*DT);d.p.addScaledVector(d.v,DT)}
- if(r>TEAR0+TEARD+.01)cordBroken=true}
+ if(BV=='a'&&r>TEAR0+TEARD+.01)cordBroken=true;if(BV=='b'&&r>TEAR0+.16)cordBroken=true}
 function stripBuild(pts,wf,pos,bv,id,alpha){const cp=cam.position;const n=pts.length;const base=pos.length/3;let pn=null;
  for(let i=0;i<n;i++){const p=pts[i],tg=pts[Math.min(i+1,n-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();let nv=tg.clone().cross(cp.clone().sub(p).normalize()).normalize();if(!pn&&nv.y<0)nv.negate();if(pn&&nv.dot(pn)<0)nv.negate();pn=nv.clone();
   const s=i/(n-1);const w=wf(s)*(1-.75*smooth(.55,.9,Math.abs(tg.dot(cp.clone().sub(p).normalize()))));for(const sg of[1,-1]){pos.push(p.x+nv.x*w*sg,p.y+nv.y*w*sg,p.z+nv.z*w*sg);bv.push(sg,s,alpha)}if(i<n-1){const b=base+i*2;id.push(b,b+1,b+2,b+1,b+3,b+2)}}}
@@ -433,17 +434,18 @@ function bloodBuild(t){if(!BLOOD)return;cordMat.uniforms.t.value=t;const pos=[],
   // head first: while the cord rides the blade its head clings along the outer 40%; in pose b it slides off the tip
   const off=Math.max(r<0?0:1,1-smooth(1.1,1.8,bladeT.y));const raw=[];if(off<1){const tp=cord[N-1].p;for(const f of[.6,.75,.88])raw.push(bladeH.clone().lerp(bladeT,f+(1-f)*off).lerp(tp,off))}
   for(let i=N-1;i>=0;i--)raw.push(cord[i].p.clone());
-  const pts=[];const M=(raw.length-1)*3;for(let k=0;k<=M;k++)pts.push(cr4(raw,k/3));
+  let pts=[];const M=(raw.length-1)*3;for(let k=0;k<=M;k++)pts.push(cr4(raw,k/3));
+  const keep=BV=='b'&&r>TEAR0?1-Math.pow(smooth(TEAR0,TEAR0+.14,r),.8):1;if(keep<1){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+pts[i].distanceTo(pts[i-1]));const lim=L[L.length-1]*keep;const out=[];for(let i=0;i<pts.length;i++){if(L[i]<=lim)out.push(pts[i]);else{const f=(lim-L[i-1])/Math.max(1e-5,L[i]-L[i-1]);out.push(pts[i-1].clone().lerp(pts[i],f));break}}pts=out.length>1?out:[pts[0],pts[0].clone().add(new T.Vector3(0,.01,0))]}
   const thin=r<0?0:smooth(KEYS[3]+.02,TEAR0+.02,r);const hard=r<0?0:Math.exp(-Math.pow((r-KEYS[3])/.03,2));const a0=Math.min(1,(t-TW-.02)/.03);
   const torn=s=>{for(let b=0;b<BULGE.length;b++){const sb=BULGE[b]+(TS-TW)*.9;const lo=b==0?-1:(BULGE[b-1]+BULGE[b])/2+(TS-TW)*.9;const hi=b==BULGE.length-1?2:(BULGE[b]+BULGE[b+1])/2+(TS-TW)*.9;if(s>=lo&&s<hi)return cord['torn'+b]}return cord['torn'+(BULGE.length-1)]};
-  const wf=s=>{if(snapT&&torn(s))return 0;const b=bulgeAt(s,t);const lk=r<0?0:smooth(0,.05,r);let w=(.36*Math.pow(1-s,1.15)+.012)*(1-lk)+(.3*Math.pow(Math.sin(Math.PI*Math.pow(s,.75)),1.2)+.012)*lk;w*=(1+.6*b)*(1-thin*.85*(1-b))*(1-.2*smooth(KEYS[2],KEYS[3],r<0?0:r));const hc=Math.min(1,s/.05);return w*(lk>.5?1:Math.sqrt(hc*(2-hc)))};
+  const wf=s=>{if(BV=='a'&&snapT&&torn(s))return 0;if(BV=='b'&&keep<1){const b=bulgeAt(s*keep,t);let w=(.3*Math.pow(Math.sin(Math.PI*Math.pow(s*keep,.75)),1.2)+.012)*.8*(1+.4*b)*Math.pow(keep,.5);const tt=Math.min(1,(1-s)/.12);return w*Math.sqrt(tt*(2-tt))}const b=bulgeAt(s,t);const lk=r<0?0:smooth(0,.05,r);let w=(.36*Math.pow(1-s,1.15)+.012)*(1-lk)+(.3*Math.pow(Math.sin(Math.PI*Math.pow(s,.75)),1.2)+.012)*lk;w*=(1+.6*b)*(1-thin*.85*(1-b))*(1-.2*smooth(KEYS[2],KEYS[3],r<0?0:r));const hc=Math.min(1,s/.05);return w*(lk>.5?1:Math.sqrt(hc*(2-hc)))};
   cordMat.uniforms.rb.value=r<0?0:smooth(KEYS[3]-.01,KEYS[3],r);stripBuild(pts,wf,pos,bv,id,a0)}
  cordGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cordGeo.setAttribute('bv',new T.Float32BufferAttribute(bv,3));cordGeo.setIndex(id);
  const dp=[],dv=[],di=[];const cp=cam.position;
  for(const d of drops){const a=t-d.t0;if(a>d.life||d.p.y<1)continue;const al=1-smooth(d.life*.5,d.life,a);const rnd=smooth(0,d.life*.85,a);const toC=cp.clone().sub(d.p).normalize();
   const vdir=d.v.clone().normalize();const axw=d.ax0.clone().multiplyScalar(d.ax0.dot(vdir)<0?-1:1).lerp(vdir,Math.min(1,a/.08)).normalize(); // starts in the cord's shape, turns to its own flight
   const axp=axw.projectOnPlane(toC);const endOn=1-Math.min(1,axp.length()/.6);const ax=axp.normalize();const ox=ax.clone().cross(toC).normalize();const rr=Math.max(rnd,endOn); // seen end-on a long drop is drawn round, never as a spiky blot
-  const L=d.r*mix3(3,1,rr),W=d.r;const k0=dp.length/3;for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const q=d.p.clone().addScaledVector(ox,x*W).addScaledVector(ax,y*L);dp.push(q.x,q.y,q.z);dv.push(x,y,al,rr)}di.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
+  const L=d.r*mix3(3.4,2.2,rr)*(1-.5*a/d.life),W=d.r;const k0=dp.length/3;for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const q=d.p.clone().addScaledVector(ox,x*W).addScaledVector(ax,y*L);dp.push(q.x,q.y,q.z);dv.push(x,y,al,rr)}di.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
  dropGeo.setAttribute('position',new T.Float32BufferAttribute(dp,3));dropGeo.setAttribute('dv',new T.Float32BufferAttribute(dv,4));dropGeo.setIndex(di);
  // the dimming lies on the ground only, under the cord
  if(N){const c=new T.Vector3();cord.forEach(o=>c.add(o.p));c.divideScalar(N);dimM.position.set(c.x,.04,c.z);dimM.rotation.set(-Math.PI/2,0,0)}dimMat.uniforms.k.value=snapT?Math.max(0,1-(t-snapT)/.15)*Math.min(1,(t-snapT)/.02):0}
