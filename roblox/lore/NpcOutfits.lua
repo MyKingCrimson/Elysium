@@ -53,7 +53,7 @@ local outfits: { [string]: { [string]: string } } = {
 	wayfarer = { Underarmor = "LinenShirt", Pants = "LeatherBreeches" },
 	aesir_trader = { Underarmor = "AesirWeave", Pants = "LeatherBreeches" },
 	road_blade = { Underarmor = "MailShirt", Pants = "LeatherBreeches" },
-	quilted = { Underarmor = "QuiltedShirt", Pants = "PaddedHose" },
+	quilted = { Underarmor = "Gambeson", Pants = "PaddedHose" },
 	baroleris = { Underarmor = "BarolerisCoat", Pants = "VessinaHose" },
 	vessina_servant = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
 	vessina_guard = { Underarmor = "ArmingDoublet", Helmet = "VessinaHelm", Chest = "VessinaChest", Gloves = "VessinaGloves", Pants = "VessinaGreaves", Boots = "VessinaBoots" },

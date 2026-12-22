@@ -326,7 +326,7 @@ def ottilie():
     well = S.turned("Well", "Iron", [(0, 0.09), (0.05, 0.09), (0.085, 0.04), (0.085, -0.05), (0, -0.05)], 7, at=on(0.5, 0.3, 0.12), fine_family="Iron#3C4658~r0.5~w0.2~h0.1")
     x0, y0, z0 = on(0.5, 0.3, 0.12)
     quill = S.bar("Quill", "Bone", [(x0, y0, z0 + 0.02), (x0 + 0.05, y0 - 0.02, z0 + 0.2), (x0 + 0.16, y0 - 0.02, z0 + 0.52)], [(0.012, 0.012), (0.06, 0.012), (0.01, 0.008)], side=(1, 0, -0.3), square=2.5, fine_family="Cloth#A9C2D8~s1.6", smooth=2)
-    cords = [S.bar(f"Cord{x}", "Cloth", [(x * 0.56, *on(0, 0.4)[1:]), (x * 0.68, -0.68, 0.5), (x * 0.78, -0.6, 0.84), (x * 0.8, 0, 0.95), (x * 0.74, 0.6, 0.84), (x * 0.5, 0.64, 0.4)], [(0.045, 0.018)] * 6, side=(1, 0, 0), fine_family="Cloth#86A2BE~s1.6", smooth=1) for x in (-1, 1)]
+    cords = [S.bar(f"Cord{x}", "Cloth", [(x * 0.56, *on(0, 0.4)[1:]), (x * 0.68, -0.68, 0.5), (x * 0.78, -0.6, 0.84), (x * 0.8, 0, 0.95), (x * 0.74, 0.6, 0.84), (x * 0.5, 0.64, 0.4)], [(0.045, 0.018)] * 6, side=(1, 0, 0), fine_family="Cloth#86A2BE~s1.6", follow=True) for x in (-1, 1)]
     return _on("UpperTorso", [habit, mantle, drop(-1), drop(1), board, page, well, quill, cords])
 
 
