@@ -34,6 +34,7 @@ export type Options = {
 	at: () -> CFrame?, -- the fingertips, looking the way the arm points; nil ends it
 	reach: number, -- studs from the shoulder to the fingertips
 	wide: number, -- how thick the arm is, corner to corner
+	out: number?, -- the side of the frame that faces away from the caster's head: 1 right, -1 left
 	parent: Instance,
 }
 export type Sigil = {
@@ -58,6 +59,11 @@ local CRACK = FOG:Lerp(Theme.Color.Bg, CFG.CrackBg)
 
 local function peakOf(lit: Color3): Color3
 	return lit:Lerp(Color3.new(1, 1, 1), CFG.PeakWhite) -- the shimmer, the release, the strand heads
+end
+
+-- A seal is light, not paint: its guis are brighter than white, and the tint is deepened so that it stays gold there.
+local function glowOf(color: Color3): Color3
+	return color:Lerp(Color3.new(color.R * color.R, color.G * color.G, color.B * color.B), CFG.Glow.Deepen)
 end
 
 local function span(u: number, from: number, to: number): number
@@ -90,6 +96,7 @@ local function billboard(parent: Instance): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Gui"
 	gui.LightInfluence = 0
+	gui.Brightness = CFG.Glow.Brightness
 	gui.ClipsDescendants = false
 	gui.ResetOnSpawn = false
 	gui.Parent = parent
@@ -101,7 +108,7 @@ local function sheet(parent: Instance): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Gui"
 	gui.LightInfluence = 0
-	gui.Brightness = 1
+	gui.Brightness = CFG.Glow.Brightness
 	gui.ClipsDescendants = true
 	gui.ResetOnSpawn = false
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
@@ -222,6 +229,18 @@ local strandPool = ObjectPool.new(function(): Instance
 	return part
 end, 20)
 
+-- The light the seal throws on its caster, and then on the wounds it closes.
+local lampPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigilLamp")
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Shadows = false
+	light.Brightness = 0
+	light.Parent = part
+	return part
+end, 4)
+local lampsLit = 0
+
 -- Chips of dried clay.
 local flakePool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
@@ -278,16 +297,20 @@ function Sigils.threadColours(layoutName: string): (Color3?, Color3?)
 end
 
 function Sigils.pooled(): number
-	return sigilPool:size() + markPool:size() + hoopPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
+	return sigilPool:size() + markPool:size() + hoopPool:size() + pulsePool:size() + strandPool:size() + flakePool:size() + lampPool:size()
 end
 
 function Sigils.new(layoutName: string, options: Options): Sigil
 	local quality = options.quality
 	local radius = math.clamp(options.wide / 2 / CFG.Radius.Hole, CFG.Radius.Least, CFG.Radius.Most) -- the arm goes through the ring
 	local design = CFG.Layouts[layoutName]
-	local LIT: Color3 = Theme.Color[design.Color]
+	local THREAD: Color3 = Theme.Color[design.Color]
+	local LIT = glowOf(THREAD)
 	local PEAK = peakOf(LIT)
-	local CLAY = (Theme.Color[design.Clay] :: Color3):Lerp(FOG, CFG.ClayFog)
+	local SIGN = LIT:Lerp(PEAK, CFG.Glow.Signs) -- the script stands out from the ring that carries it
+	local CHIP = (Theme.Color[design.Clay] :: Color3):Lerp(FOG, CFG.ClayFog)
+	local dim = 1 / CFG.Glow.Brightness
+	local CLAY = Color3.new(CHIP.R * dim, CHIP.G * dim, CHIP.B * dim) -- on a gui: dry clay gives no light
 	local t0 = os.clock()
 	local releasedAt: number? = nil
 	local brokenAt: number? = nil -- the moment the clay starts to split (on the release, or when the cast is broken)
@@ -366,7 +389,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local glint = markGui:FindFirstChild("Glint") :: ImageLabel
 	showCell(mark, design.Centre.cell, LIT)
 	if design.Centre.frame then showCell(frame, design.Centre.frame, LIT) end
-	showCell(wave, "Pulse", PEAK)
+	showCell(wave, "Pulse", LIT)
 	showCell(glint, "Burst", PEAK)
 	for _, label in { mark, frame, wave, glint } do
 		label.Position = UDim2.fromScale(0.5, 0.5)
@@ -389,6 +412,19 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			hoopPart.Parent = options.parent
 			table.insert(hoops, { part = hoopPart, gui = hoopGui, label = label, def = def, order = order })
 		end
+	end
+
+	local lamp: Part? = nil
+	local glow: PointLight? = nil
+	if quality >= 1 and lampsLit < CFG.Light.Most then
+		lampsLit += 1
+		local holder = lampPool:take() :: Part
+		local light = holder:FindFirstChild("Light") :: PointLight
+		light.Color = THREAD
+		light.Range = CFG.Light.Range
+		light.Brightness = 0
+		holder.Parent = options.parent
+		lamp, glow = holder, light
 	end
 
 	local function faceViewer(flat: Part, sheetGui: SurfaceGui)
@@ -433,6 +469,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local counted = false
 	local strands: { Strand } = {}
 	local pulses: { Pulse } = {}
+	local lampEnds: { End } = {}
 	local flakes: { BasePart } = {}
 	local flakeFrames: { CFrame } = {}
 	local flakeFrom: { Vector3 } = {}
@@ -460,7 +497,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local wide = CFG.Flakes.Size * (1 + (index % 3) * 0.3)
 			local flake = flakePool:take() :: BasePart
 			flake.Size = Vector3.new(0.05, wide, wide * 0.7)
-			flake.Color = CLAY
+			flake.Color = CHIP
 			flake.Transparency = 0
 			flakeFrom[index] = centre.Position + facing * Vector3.new(math.cos(angle) * out, math.sin(angle) * out, 0)
 			flakeSpeed[index] = facing * Vector3.new(math.cos(angle) * 0.8, 0.6 + (index % 4) * 0.3, 0.4 + (index % 3) * 0.2)
@@ -477,6 +514,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		return math.max(0, math.cos((t / CFG.Shimmer.Turn - stroke.place) * math.pi * 2)) ^ 4
 	end
 
+	-- The share of its throw a piece keeps when it flies to `side` of the sheet: little toward the caster's head.
+	local function keptOff(side: number): number
+		local across = if gui.Face == Enum.NormalId.Front then -side else side -- the front is seen from ahead: mirrored
+		return if across * (options.out or 0) < 0 then CFG.Ending.Inward else 1
+	end
+
 	local function drawStrokes(t: number, sinceBreak: number)
 		local k = sinceBreak - TIME.Shatter -- seconds since it came apart
 		-- a released seal glows hotter until it breaks; a broken cast dries to clay instead
@@ -491,7 +534,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			end
 			-- stamped like a stylus into clay: full strength in one frame, then pressed home
 			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
-			label.ImageColor3 = LIT:Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
+			label.ImageColor3 = (if label == ring then LIT else SIGN):Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
 			if k >= 0 then
 				-- the rim's quarters take over from the ring; the signs burn out one after another
 				if label == ring or grade < 2 then
@@ -503,7 +546,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 				label.ImageTransparency = out
 				if grade >= 3 then
 					local away = easeOut(k / 0.55)
-					label.Position = UDim2.fromScale(0.5 + stroke.x * (1 + away * rule.Away), 0.5 + stroke.y * (1 + away * rule.Away) + rule.Fall * k * k)
+					label.Position = UDim2.fromScale(0.5 + stroke.x * (1 + away * rule.Away * keptOff(stroke.x)), 0.5 + stroke.y * (1 + away * rule.Away) + rule.Fall * k * k)
 					label.Rotation = stroke.turn + (if index % 2 == 0 then 1 else -1) * away * rule.Turn
 				end
 			end
@@ -524,18 +567,18 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		for index, label in quarters do
 			label.Visible = grade >= 1 and k >= 0 and gone < 1
 			if not label.Visible then continue end
-			local reach = layout[1].size / 8 + away * rule.Away
 			local side, down = if index % 2 == 0 then 1 else -1, if index > 2 then 1 else -1
-			label.Position = UDim2.fromScale(0.5 + side * reach, 0.5 + down * reach + rule.Fall * k * k)
+			local rest = layout[1].size / 8 -- a quarter's own centre in the whole ring
+			label.Position = UDim2.fromScale(0.5 + side * (rest + away * rule.Away * keptOff(side)), 0.5 + down * (rest + away * rule.Away) + rule.Fall * k * k)
 			label.Rotation = side * down * away * rule.Turn
-			label.ImageColor3 = (if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY):Lerp(CLAY, span(k, 0.15, 0.45))
+			label.ImageColor3 = if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY
 			label.ImageTransparency = gone
 		end
 		local ringOut = span(k, 0, CFG.Ending.Wave.Time)
 		wave.Visible = releasedAt ~= nil and grade >= 2 and k >= 0 and ringOut < 1
 		local size = CFG.Ending.Wave.From + (CFG.Ending.Wave.To - CFG.Ending.Wave.From) * easeOut(ringOut)
 		wave.Size = UDim2.fromScale(size, size)
-		wave.ImageTransparency = 0.1 + 0.9 * ringOut
+		wave.ImageTransparency = CFG.Ending.Wave.Clear + (1 - CFG.Ending.Wave.Clear) * ringOut
 	end
 
 	-- The domain's mark: stamped last, left alone when the seal breaks, and the last thing to go.
@@ -647,6 +690,32 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		end
 	end
 
+	-- Warm light on the hand, face and chest while the seal hangs; one swell on the wounds as their seams close.
+	local function drawLamp(t: number, sinceBreak: number, r: number)
+		if not lamp or not glow then return end
+		local rule = CFG.Light
+		local held = rule.Held * span(t, 0, TIME.Draw)
+		if r >= TIME.Land and #lampEnds > 0 then
+			local sum, count = Vector3.zero, 0
+			for _, goal in lampEnds do
+				local spot = goal()
+				if spot then
+					sum += spot
+					count += 1
+				end
+			end
+			if count > 0 then
+				local spot = sum / count
+				local toTip = tip.Position - spot
+				lamp.Position = spot + (if toTip.Magnitude > 0.1 then toTip.Unit * math.min(rule.Off, toTip.Magnitude) else Vector3.zero)
+			end
+			glow.Brightness = rule.Swell * math.sin(span(r, TIME.Land, TIME.Land + rule.Time) * math.pi)
+			return
+		end
+		lamp.Position = ahead
+		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
+	end
+
 	local function moveFlakes(f: number)
 		local fade = span(f, CFG.Flakes.Hold, CFG.Flakes.Gone)
 		for index, flake in flakes do
@@ -678,6 +747,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		local released = releasedAt
 		local r = if released then now - released else -1
 		drawRelease(r)
+		drawLamp(now - t0, sinceBreak, r)
 		if released then
 			moveStrands(r)
 			drawPulses(r)
@@ -694,6 +764,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	function sigil.release(now: number, ends: { End })
 		if brokenAt or #ends == 0 then return end
 		releasedAt = now
+		lampEnds = ends
 		breakUp(now)
 		t0 = math.min(t0, now - TIME.Draw - TIME.Press) -- a Start that never arrived: the sigil is whole at once
 		local at = options.at()
@@ -703,9 +774,9 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local head = strandPool:take() :: Part
 			head.Transparency = 1
 			head.Position = ahead
-			head.Color = LIT:Lerp(PEAK, 0.5)
+			head.Color = THREAD:Lerp(peakOf(THREAD), 0.5)
 			local tail = head:FindFirstChild("Tail") :: Trail
-			tail.Color = ColorSequence.new(LIT)
+			tail.Color = ColorSequence.new(THREAD)
 			head.Parent = options.parent
 			table.insert(strands, {
 				part = head,
@@ -746,6 +817,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		motes:Clear()
 		sigilPool:give(part)
 		markPool:give(markPart)
+		if lamp and glow then
+			lampsLit -= 1
+			glow.Brightness = 0
+			lampPool:give(lamp)
+			lamp, glow = nil, nil
+		end
 		for _, hoop in hoops do
 			hoopPool:give(hoop.part)
 		end
@@ -1419,12 +1496,12 @@ type Key = { [string]: any }
 local KEYS: { [string]: { Key } } = {
 	Caster = { -- t, joints added to the stance; LS/LE/LW are absolute, weight Hold; Drop in studs
 		{ t = 0.00, R = { 0, 0, 0 }, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LS = { 117.0, 0, -0.0 }, Hold = 0, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
-		{ t = 0.14, R = { -2, -4, 0 }, W = { -5, -12, 0 }, N = { 2, 13, 0 }, RS = { -14, 0, 14 }, RE = { 14, 0, 0 }, LS = { 124.0, 0, -15.7 }, Hold = 1, Drop = 0.14 }, -- arm 27.0 deg up, -0.0 aside
-		{ t = 0.55, R = { 0, -3, 0 }, W = { 4, -9, 0 }, N = { 6, 10, 0 }, RS = { -24, 0, 20 }, RE = { 26, 0, 0 }, LS = { 113.0, 0, -11.8 }, Hold = 1, Drop = 0.03 }, -- arm 27.0 deg up, 0.0 aside
-		{ t = 0.84, R = { 1, -4, 0 }, W = { 6, -11, 0 }, N = { 5, 12, 0 }, RS = { -28, 0, 22 }, RE = { 30, 0, 0 }, LS = { 110.0, 0, -14.8 }, Hold = 1, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
-		{ t = 0.94, R = { -4, -7, 0 }, W = { -9, -17, 0 }, N = { 6, 20, 0 }, RS = { -36, 0, 26 }, RE = { 18, 0, 0 }, LS = { 130.1, 0, -23.2 }, Hold = 1, Drop = 0.20 }, -- arm 27.0 deg up, -0.0 aside
-		{ t = 1.20, R = { -3, -6, 0 }, W = { -6, -14, 0 }, N = { 5, 17, 0 }, RS = { -30, 0, 22 }, RE = { 20, 0, 0 }, LS = { 126.1, 0, -19.5 }, Hold = 1, Drop = 0.16 }, -- arm 27.0 deg up, -0.0 aside
-		{ t = 1.65, R = { -2, -4, 0 }, W = { -4, -8, 0 }, N = { 2, 10, 0 }, RS = { -18, 0, 16 }, RE = { 16, 0, 0 }, LS = { 123.0, 0, -11.8 }, Hold = 1, Drop = 0.12 }, -- arm 27.0 deg up, 0.0 aside
+		{ t = 0.14, R = { -2, -4, 0 }, W = { -5, -12, 0 }, N = { 2, 13, 0 }, RS = { -14, 0, 14 }, RE = { 14, 0, 0 }, LS = { 124.0, 0, -27.7 }, Hold = 1, Drop = 0.14 }, -- arm 27.0 deg up, 12 aside
+		{ t = 0.55, R = { 0, -3, 0 }, W = { 4, -9, 0 }, N = { 6, 10, 0 }, RS = { -24, 0, 20 }, RE = { 26, 0, 0 }, LS = { 113.0, 0, -23.8 }, Hold = 1, Drop = 0.03 }, -- arm 27.0 deg up, 12 aside
+		{ t = 0.84, R = { 1, -4, 0 }, W = { 6, -11, 0 }, N = { 5, 12, 0 }, RS = { -28, 0, 22 }, RE = { 30, 0, 0 }, LS = { 110.0, 0, -26.8 }, Hold = 1, Drop = 0.00 }, -- arm 27.0 deg up, 12 aside
+		{ t = 0.94, R = { -4, -7, 0 }, W = { -9, -17, 0 }, N = { 6, 20, 0 }, RS = { -36, 0, 26 }, RE = { 18, 0, 0 }, LS = { 130.1, 0, -35.2 }, Hold = 1, Drop = 0.20 }, -- arm 27.0 deg up, 12 aside
+		{ t = 1.20, R = { -3, -6, 0 }, W = { -6, -14, 0 }, N = { 5, 17, 0 }, RS = { -30, 0, 22 }, RE = { 20, 0, 0 }, LS = { 126.1, 0, -31.5 }, Hold = 1, Drop = 0.16 }, -- arm 27.0 deg up, 12 aside
+		{ t = 1.65, R = { -2, -4, 0 }, W = { -4, -8, 0 }, N = { 2, 10, 0 }, RS = { -18, 0, 16 }, RE = { 16, 0, 0 }, LS = { 123.0, 0, -23.8 }, Hold = 1, Drop = 0.12 }, -- arm 27.0 deg up, 12 aside
 		{ t = 2.00, R = { -2, 0, 0 }, W = { -8, 2, 0 }, N = { -10, -2, 0 }, RS = { -6, 0, 8 }, RE = { 8, 0, 0 }, LS = { 127.0, 0, 1.9 }, Hold = 0, Drop = 0.10 }, -- arm 27.0 deg up, -0.0 aside
 		{ t = 2.35, R = { 0, 0, 0 }, W = { 0, 0, 0 }, N = { 0, 0, 0 }, RS = { 0, 0, 0 }, RE = { 0, 0, 0 }, LS = { 117.0, 0, -0.0 }, Hold = 0, Drop = 0.00 }, -- arm 27.0 deg up, -0.0 aside
 	},
@@ -1519,6 +1596,25 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.SpellData', hunks = { { [=[
 	wear: string?,
 	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
 	piece: string?, long: number?, healing: boolean?, flat: boolean?,
+	host: string?, -- the body part it lies on, when that is not one of the region's own
+}
+]=] }, { [=[
+--                       wearer's blood on top, never tinted, so a hurt fighter reads as hurt in any armour
+-- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip }   drip = blood runs from the lower lip
+-- worn entries:  { drawing, variant, share of a torso's width, across, up (shares), turn, tinted }   untinted = blood
+---------------------------------------------------------------------------
+local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs)
+	Head = { "Front", 0.08, 0.3, 1, 1.2 }, Eyes = { "Front", -0.19, 0.08, 1, 1.2 }, Torso = { "Front", -0.15, 0.05, 1, 2 },
+	Core = { "Front", 0.12, 0, 1, 2 }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
+}
+]=], [=[
+--                       wearer's blood on top, never tinted, so a hurt fighter reads as hurt in any armour
+-- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip, piece }   drip = blood runs from the lower lip, piece = instead of PIECE_SKIN's
+-- worn entries:  { drawing, variant, share of a torso's width, across, up (shares), turn, tinted }   untinted = blood
+---------------------------------------------------------------------------
+local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs), body part it lies on instead of the region's own (a belt covers the whole LowerTorso, so a gut wound shows on the belly)
+	Head = { "Front", 0.08, 0.3, 1, 1.2 }, Eyes = { "Front", -0.19, 0.08, 1, 1.2 }, Torso = { "Front", -0.15, 0.05, 1, 2 },
+	Core = { "Front", 0.14, -0.3, 1, 2, "UpperTorso" }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
 }
 ]=] }, { [=[
 
@@ -1571,7 +1667,7 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 		if k[7] then
 ]=], [=[
 		local at = { x + k[4] / studs, y + k[5] / studs }
-		local built = PIECE_SKIN[k[1]]
+		local built = k[8] or PIECE_SKIN[k[1]]
 		if built then
 			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
 				on = "bare", square = true })
@@ -1596,8 +1692,37 @@ end
 			end
 		end
 	end
+	for _, made in marks do
+		made.host = spot[6]
+	end
 	return { Time = 2.4, Marks = marks } -- the thread needs 1.7 s after it lands (CloseAt)
 end
+]=] }, { [=[
+
+-- the skin drawings by region group, cause and tier (wounds-v4 chart)
+]=], [=[
+
+-- A stab in the face is one thin slanted line on a cheek: dots above the eyes read as a second pair of eyebrows. The one of
+-- the Head and the one of the Eyes lie at different heights and slants, so that together they never make a pair.
+local FACE_STAB = { "Line", 0.85 }
+
+-- the skin drawings by region group, cause and tier (wounds-v4 chart)
+]=] }, { [=[
+		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
+		pierce = { { { "Slit", 1, 0.18, 0, 0, 30 } }, { { "Slit", 1, 0.34, 0, 0, 30, true } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
+		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
+]=], [=[
+		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
+		pierce = { { { "Slit", 1, 0.18, 0.2, -0.64, -32, false, FACE_STAB } }, { { "Slit", 1, 0.34, 0.2, -0.64, -32, true, FACE_STAB } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
+		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
+]=] }, { [=[
+		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, 0.05, 0.16, 20 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, 0.05, 0.16, 20, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+]=], [=[
+		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, -0.1, -0.2, 58, false, FACE_STAB } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, -0.1, -0.2, 58, true, FACE_STAB } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
 ]=] }, { [=[
 			for tier, skin in tiers do
 				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier])
@@ -1620,7 +1745,7 @@ end
 			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
 			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
 			-- burst rings show the dark padding under them, not skin
-			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Lighten = 0.3, Stitches = true },
+			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
@@ -1630,14 +1755,15 @@ end
 		Time = { -- seconds after the thread lands
 			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
-		Settle = "Verdigris", HotWhite = 0.6,
+		Settle = "Verdigris", HotWhite = 0.25,
 		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
-		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.014, StitchWide = 0.055, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
+		Overlaid = { Steps = 3, Under = 0.06 }, -- points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -1660,6 +1786,21 @@ end
 	CloseAt = 0.25, -- share of a recipe at which stitches appear (T_WOUND); a Mend sigil lands its strands on it
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 ]=] }, { [=[
+	Anatomy = anatomyAll(),
+}
+]=], [=[
+	Anatomy = anatomyAll(),
+	Spots = ANATOMY_SPOTS, -- where each group's injury sits: the strands of a Mend land there
+	-- Damage does not run across a strap, a buckle or another layer: when something lies on top of its place it moves to the first of
+	-- these that is free (shares of the face, from its own place), else to the one with the least on it. Regions left out stay put.
+	Clear = {
+		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
+		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
+		Arm = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
+		Leg = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
+	} :: { [string]: { { number } } },
+}
+]=] }, { [=[
 		},
 		Heal = {
 			Color = "Verdigris",
@@ -1675,10 +1816,10 @@ end
 				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Star = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
 			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
-			Radius = { Least = 1.2, Most = 1.7, Hole = 0.53 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
+			Radius = { Least = 1, Most = 1.4, Hole = 0.64 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
 			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
-			SealBack = 0.32, -- studs behind the fingertips
-			Ahead = 0.75, -- the mark, studs past the fingertips
+			SealBack = 0.08, -- studs behind the fingertips: small as it is, it clears the hand there and stays off the face
+			Ahead = 0.5, -- the mark, studs past the fingertips
 			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
 			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
 			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
@@ -1688,7 +1829,10 @@ end
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
-			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
+			Glow = { Brightness = 1.8, Deepen = 0.6, Signs = 0.35 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
+			-- light it throws, without shadows: Held on the caster, one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.6, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			PeakWhite = 0.4, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
 			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
@@ -1709,15 +1853,16 @@ end
 			-- the signs burn out one by one, and the domain's mark rises alone and leaves a glint. Decoration only: the heal has landed.
 			Ending = {
 				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
+				Inward = 0.15, -- share of their throw the pieces keep on the side of the caster's head
 				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
 				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
 				Mark = { Rise = 0.15, Swell = 0.6, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- what stands inside the frame rises alone; Still = fade seconds at level 0 and for a broken cast
 				Frame = { Open = 0.9, Turn = 46, Time = 0.35, Fade = 0.15, Gone = 0.4 }, -- its frame opens outward and is gone
-				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
+				Wave = { From = 1.1, To = 1.6, Time = 0.22, Clear = 0.35 },
 				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
 				Dust = { [0] = 0, 0, 8, 22 },
 			},
-			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
+			Pulse = { From = 0.4, To = 0.8, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
 			Halo = { Size = 1.45, Strength = 0.85 },
 			Shimmer = { Turn = 0.75, Breath = 7 }, -- seconds for the light to run round the signs; the star's own pace
 			Motes = { Rate = { [0] = 0, 6, 11, 17 }, Size = 0.14 },
@@ -1858,6 +2003,7 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 		parent = fxFolder(),
 		reach = reach,
 		wide = wide,
+		out = if side == "Right" then 1 else -1,
 		at = function(): CFrame?
 			local liveRoot = rootOf(caster)
 			if not liveRoot or not caster.Parent then return nil end
@@ -1925,13 +2071,20 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 	return sigil
 end
 
--- The front of the body part a region sits on, as it moves; nil once the part is gone.
+-- A region's own name for what all arms and all legs share (SpellData: Anatomy, Spots, Clear).
+local function groupOf(regionId: string): string
+	return if string.find(regionId, "Arm") then "Arm" elseif string.find(regionId, "Leg") then "Leg" else regionId
+end
+
+-- The place on a body where a region's injury is shown, as it moves; nil once the part is gone.
 local function regionSpot(character: Model, regionId: string): (() -> Vector3?)?
 	local names = LimbData.Parts[regionId]
-	local host = names and character:FindFirstChild(names[1])
+	local spot = (CFG :: any).Mend.Spots[groupOf(regionId)]
+	local host = names and character:FindFirstChild(spot and spot[6] or names[1])
 	if not host or not host:IsA("BasePart") then return nil end
+	local x, y = if spot then spot[2] else 0, if spot then spot[3] else 0
 	return function(): Vector3?
-		return if host.Parent then host.Position + host.CFrame.LookVector * (host.Size.Z / 2) else nil
+		return if host.Parent then host.CFrame * Vector3.new(x * host.Size.X, y * host.Size.Y, -host.Size.Z / 2) else nil
 	end
 end
 
@@ -2128,9 +2281,75 @@ local function pieceColor(piece: BasePart): Color3
 	return if typeof(told) == "Color3" then told:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) else piece.Color
 end
 ]=] }, { [=[
+
+-- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
+local function recipeFor(regionId: string, severity: number | string): any
+	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
+	if type(severity) == "string" then
+]=], [=[
+
+-- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
+local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, vary: Vector3): number
+	local top, torn = coverAt(host, axes, def, pieces, vary)
+	if not top or not torn then return 0 end
+	local out, across, up = axes[1], axes[2], axes[3]
+	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(host.Size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(host.Size)))
+	local turn = math.rad((def.turn or 0) + vary.Z)
+	local along = across * math.cos(turn) + up * math.sin(turn)
+	local rule = MEND.Pieces.Overlaid
+	local hits = 0
+	for step = -rule.Steps, rule.Steps do
+		local at = spot + along * (step / rule.Steps * def.long / 2)
+		for _, piece in pieces do
+			if piece == torn or piece.Transparency >= 1 then continue end
+			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+			if rel.Position:Dot(out) + reach(rel, piece.Size, out) < top - rule.Under then continue end -- it lies below what is torn
+			-- straight through the piece's own middle, so that only its outline counts and not its height
+			local inside = rel:PointToObjectSpace(at + out * (rel.Position - at):Dot(out))
+			if math.abs(inside.X) <= piece.Size.X / 2 and math.abs(inside.Y) <= piece.Size.Y / 2 and math.abs(inside.Z) <= piece.Size.Z / 2 then
+				hits += 1
+				break
+			end
+		end
+	end
+	return hits / (rule.Steps * 2 + 1)
+end
+
+-- The shift that takes an injury off straps and buckles and out from under other layers (SpellData: Clear); its own when nothing is in the way.
+local function clearOf(character: Model, regionId: string, recipe: any, armour: { [string]: { BasePart } }, vary: Vector3): Vector3
+	local places = MEND.Clear[groupOf(regionId)]
+	local names = LimbData.Parts[regionId]
+	if not places or not names or not WoundPieces.ready() then return vary end
+	local best, least = vary, math.huge
+	for _, place in places do
+		local moved = vary + Vector3.new(place[1], place[2], 0)
+		local most = 0
+		for _, def in recipe.Marks do
+			local hostName = def.host or names[math.min(def.part or 1, #names)]
+			local pieces, axes = armour[hostName], FACES[def.face]
+			local host = character:FindFirstChild(hostName)
+			if def.wear and def.piece and pieces and axes and host and host:IsA("BasePart") then
+				local _, torn = coverAt(host, axes, def, pieces, moved)
+				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, moved)) end
+			end
+		end
+		if most < least then best, least = moved, most end
+		if most == 0 then break end
+	end
+	return best
+end
+
+-- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
+local function recipeFor(regionId: string, severity: number | string): any
+	local key = groupOf(regionId)
+	if type(severity) == "string" then
+]=] }, { [=[
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
 	local names = LimbData.Parts[regionId]
+	local side = LimbData.Side[regionId] or 0
+	local hostName = names[math.min(def.part or 1, #names)]
+	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
 ]=], [=[
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
 -- healing: the piece will be sewn shut now, so it takes its thread with it (WoundPieces).
@@ -2139,6 +2358,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local built = WoundPieces.ready()
 	if (def.flat and built) or (def.piece and not built) or (def.healing and not healing) then return nil end
 	local names = LimbData.Parts[regionId]
+	local side = LimbData.Side[regionId] or 0
+	local hostName = def.host or names[math.min(def.part or 1, #names)]
+	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
 ]=] }, { [=[
 	if def.blocks and ready then return nil end
 	if def.draw then
@@ -2222,6 +2444,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	end
 
 ]=] }, { [=[
+		local armour = armourOf(character)
+		local vary = varyOf(regionId, seed)
+		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
 				local mark = makeMark(character, regionId, def, armour, vary)
 				if mark then
@@ -2229,6 +2454,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 					attach(mark)
 					table.insert(live, mark)
 ]=], [=[
+		local armour = armourOf(character)
+		local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
 				local mark = makeMark(character, regionId, def, armour, vary, true)
 				if mark then
@@ -2272,11 +2500,8 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local at = MEND.HoldAt
 	local parts: { Part } = {}
 	local armour = armourOf(character)
-]=], [=[
-	local at = MEND.HoldAt
-	local marks: { LiveMark } = {}
-	local armour = armourOf(character)
-]=] }, { [=[
+	local vary = varyOf(regionId, seed)
+	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary)
 			if mark then
@@ -2286,6 +2511,11 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 				table.insert(parts, mark.part)
 			end
 ]=], [=[
+	local at = MEND.HoldAt
+	local marks: { LiveMark } = {}
+	local armour = armourOf(character)
+	local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary, false)
 			if mark then

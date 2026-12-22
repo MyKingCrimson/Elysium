@@ -20,6 +20,7 @@ export type Options = {
 	at: () -> CFrame?, -- the fingertips, looking the way the arm points; nil ends it
 	reach: number, -- studs from the shoulder to the fingertips
 	wide: number, -- how thick the arm is, corner to corner
+	out: number?, -- the side of the frame that faces away from the caster's head: 1 right, -1 left
 	parent: Instance,
 }
 export type Sigil = {
@@ -44,6 +45,11 @@ local CRACK = FOG:Lerp(Theme.Color.Bg, CFG.CrackBg)
 
 local function peakOf(lit: Color3): Color3
 	return lit:Lerp(Color3.new(1, 1, 1), CFG.PeakWhite) -- the shimmer, the release, the strand heads
+end
+
+-- A seal is light, not paint: its guis are brighter than white, and the tint is deepened so that it stays gold there.
+local function glowOf(color: Color3): Color3
+	return color:Lerp(Color3.new(color.R * color.R, color.G * color.G, color.B * color.B), CFG.Glow.Deepen)
 end
 
 local function span(u: number, from: number, to: number): number
@@ -76,6 +82,7 @@ local function billboard(parent: Instance): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Gui"
 	gui.LightInfluence = 0
+	gui.Brightness = CFG.Glow.Brightness
 	gui.ClipsDescendants = false
 	gui.ResetOnSpawn = false
 	gui.Parent = parent
@@ -87,7 +94,7 @@ local function sheet(parent: Instance): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Gui"
 	gui.LightInfluence = 0
-	gui.Brightness = 1
+	gui.Brightness = CFG.Glow.Brightness
 	gui.ClipsDescendants = true
 	gui.ResetOnSpawn = false
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
@@ -208,6 +215,18 @@ local strandPool = ObjectPool.new(function(): Instance
 	return part
 end, 20)
 
+-- The light the seal throws on its caster, and then on the wounds it closes.
+local lampPool = ObjectPool.new(function(): Instance
+	local part = hiddenPart("FxSigilLamp")
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Shadows = false
+	light.Brightness = 0
+	light.Parent = part
+	return part
+end, 4)
+local lampsLit = 0
+
 -- Chips of dried clay.
 local flakePool = ObjectPool.new(function(): Instance
 	local part = Instance.new("WedgePart")
@@ -264,16 +283,20 @@ function Sigils.threadColours(layoutName: string): (Color3?, Color3?)
 end
 
 function Sigils.pooled(): number
-	return sigilPool:size() + markPool:size() + hoopPool:size() + pulsePool:size() + strandPool:size() + flakePool:size()
+	return sigilPool:size() + markPool:size() + hoopPool:size() + pulsePool:size() + strandPool:size() + flakePool:size() + lampPool:size()
 end
 
 function Sigils.new(layoutName: string, options: Options): Sigil
 	local quality = options.quality
 	local radius = math.clamp(options.wide / 2 / CFG.Radius.Hole, CFG.Radius.Least, CFG.Radius.Most) -- the arm goes through the ring
 	local design = CFG.Layouts[layoutName]
-	local LIT: Color3 = Theme.Color[design.Color]
+	local THREAD: Color3 = Theme.Color[design.Color]
+	local LIT = glowOf(THREAD)
 	local PEAK = peakOf(LIT)
-	local CLAY = (Theme.Color[design.Clay] :: Color3):Lerp(FOG, CFG.ClayFog)
+	local SIGN = LIT:Lerp(PEAK, CFG.Glow.Signs) -- the script stands out from the ring that carries it
+	local CHIP = (Theme.Color[design.Clay] :: Color3):Lerp(FOG, CFG.ClayFog)
+	local dim = 1 / CFG.Glow.Brightness
+	local CLAY = Color3.new(CHIP.R * dim, CHIP.G * dim, CHIP.B * dim) -- on a gui: dry clay gives no light
 	local t0 = os.clock()
 	local releasedAt: number? = nil
 	local brokenAt: number? = nil -- the moment the clay starts to split (on the release, or when the cast is broken)
@@ -352,7 +375,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local glint = markGui:FindFirstChild("Glint") :: ImageLabel
 	showCell(mark, design.Centre.cell, LIT)
 	if design.Centre.frame then showCell(frame, design.Centre.frame, LIT) end
-	showCell(wave, "Pulse", PEAK)
+	showCell(wave, "Pulse", LIT)
 	showCell(glint, "Burst", PEAK)
 	for _, label in { mark, frame, wave, glint } do
 		label.Position = UDim2.fromScale(0.5, 0.5)
@@ -375,6 +398,19 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			hoopPart.Parent = options.parent
 			table.insert(hoops, { part = hoopPart, gui = hoopGui, label = label, def = def, order = order })
 		end
+	end
+
+	local lamp: Part? = nil
+	local glow: PointLight? = nil
+	if quality >= 1 and lampsLit < CFG.Light.Most then
+		lampsLit += 1
+		local holder = lampPool:take() :: Part
+		local light = holder:FindFirstChild("Light") :: PointLight
+		light.Color = THREAD
+		light.Range = CFG.Light.Range
+		light.Brightness = 0
+		holder.Parent = options.parent
+		lamp, glow = holder, light
 	end
 
 	local function faceViewer(flat: Part, sheetGui: SurfaceGui)
@@ -419,6 +455,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	local counted = false
 	local strands: { Strand } = {}
 	local pulses: { Pulse } = {}
+	local lampEnds: { End } = {}
 	local flakes: { BasePart } = {}
 	local flakeFrames: { CFrame } = {}
 	local flakeFrom: { Vector3 } = {}
@@ -446,7 +483,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local wide = CFG.Flakes.Size * (1 + (index % 3) * 0.3)
 			local flake = flakePool:take() :: BasePart
 			flake.Size = Vector3.new(0.05, wide, wide * 0.7)
-			flake.Color = CLAY
+			flake.Color = CHIP
 			flake.Transparency = 0
 			flakeFrom[index] = centre.Position + facing * Vector3.new(math.cos(angle) * out, math.sin(angle) * out, 0)
 			flakeSpeed[index] = facing * Vector3.new(math.cos(angle) * 0.8, 0.6 + (index % 4) * 0.3, 0.4 + (index % 3) * 0.2)
@@ -463,6 +500,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		return math.max(0, math.cos((t / CFG.Shimmer.Turn - stroke.place) * math.pi * 2)) ^ 4
 	end
 
+	-- The share of its throw a piece keeps when it flies to `side` of the sheet: little toward the caster's head.
+	local function keptOff(side: number): number
+		local across = if gui.Face == Enum.NormalId.Front then -side else side -- the front is seen from ahead: mirrored
+		return if across * (options.out or 0) < 0 then CFG.Ending.Inward else 1
+	end
+
 	local function drawStrokes(t: number, sinceBreak: number)
 		local k = sinceBreak - TIME.Shatter -- seconds since it came apart
 		-- a released seal glows hotter until it breaks; a broken cast dries to clay instead
@@ -477,7 +520,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			end
 			-- stamped like a stylus into clay: full strength in one frame, then pressed home
 			local size = stroke.size * (1 + CFG.Press * (1 - span(t, stroke.at, stroke.at + TIME.Press)))
-			label.ImageColor3 = LIT:Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
+			label.ImageColor3 = (if label == ring then LIT else SIGN):Lerp(PEAK, math.max(sheenOf(stroke, t), heat)):Lerp(CLAY, clay)
 			if k >= 0 then
 				-- the rim's quarters take over from the ring; the signs burn out one after another
 				if label == ring or grade < 2 then
@@ -489,7 +532,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 				label.ImageTransparency = out
 				if grade >= 3 then
 					local away = easeOut(k / 0.55)
-					label.Position = UDim2.fromScale(0.5 + stroke.x * (1 + away * rule.Away), 0.5 + stroke.y * (1 + away * rule.Away) + rule.Fall * k * k)
+					label.Position = UDim2.fromScale(0.5 + stroke.x * (1 + away * rule.Away * keptOff(stroke.x)), 0.5 + stroke.y * (1 + away * rule.Away) + rule.Fall * k * k)
 					label.Rotation = stroke.turn + (if index % 2 == 0 then 1 else -1) * away * rule.Turn
 				end
 			end
@@ -510,18 +553,18 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		for index, label in quarters do
 			label.Visible = grade >= 1 and k >= 0 and gone < 1
 			if not label.Visible then continue end
-			local reach = layout[1].size / 8 + away * rule.Away
 			local side, down = if index % 2 == 0 then 1 else -1, if index > 2 then 1 else -1
-			label.Position = UDim2.fromScale(0.5 + side * reach, 0.5 + down * reach + rule.Fall * k * k)
+			local rest = layout[1].size / 8 -- a quarter's own centre in the whole ring
+			label.Position = UDim2.fromScale(0.5 + side * (rest + away * rule.Away * keptOff(side)), 0.5 + down * (rest + away * rule.Away) + rule.Fall * k * k)
 			label.Rotation = side * down * away * rule.Turn
-			label.ImageColor3 = (if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY):Lerp(CLAY, span(k, 0.15, 0.45))
+			label.ImageColor3 = if releasedAt then PEAK:Lerp(LIT, span(k, 0, 0.12)) else CLAY
 			label.ImageTransparency = gone
 		end
 		local ringOut = span(k, 0, CFG.Ending.Wave.Time)
 		wave.Visible = releasedAt ~= nil and grade >= 2 and k >= 0 and ringOut < 1
 		local size = CFG.Ending.Wave.From + (CFG.Ending.Wave.To - CFG.Ending.Wave.From) * easeOut(ringOut)
 		wave.Size = UDim2.fromScale(size, size)
-		wave.ImageTransparency = 0.1 + 0.9 * ringOut
+		wave.ImageTransparency = CFG.Ending.Wave.Clear + (1 - CFG.Ending.Wave.Clear) * ringOut
 	end
 
 	-- The domain's mark: stamped last, left alone when the seal breaks, and the last thing to go.
@@ -633,6 +676,32 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		end
 	end
 
+	-- Warm light on the hand, face and chest while the seal hangs; one swell on the wounds as their seams close.
+	local function drawLamp(t: number, sinceBreak: number, r: number)
+		if not lamp or not glow then return end
+		local rule = CFG.Light
+		local held = rule.Held * span(t, 0, TIME.Draw)
+		if r >= TIME.Land and #lampEnds > 0 then
+			local sum, count = Vector3.zero, 0
+			for _, goal in lampEnds do
+				local spot = goal()
+				if spot then
+					sum += spot
+					count += 1
+				end
+			end
+			if count > 0 then
+				local spot = sum / count
+				local toTip = tip.Position - spot
+				lamp.Position = spot + (if toTip.Magnitude > 0.1 then toTip.Unit * math.min(rule.Off, toTip.Magnitude) else Vector3.zero)
+			end
+			glow.Brightness = rule.Swell * math.sin(span(r, TIME.Land, TIME.Land + rule.Time) * math.pi)
+			return
+		end
+		lamp.Position = ahead
+		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
+	end
+
 	local function moveFlakes(f: number)
 		local fade = span(f, CFG.Flakes.Hold, CFG.Flakes.Gone)
 		for index, flake in flakes do
@@ -664,6 +733,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		local released = releasedAt
 		local r = if released then now - released else -1
 		drawRelease(r)
+		drawLamp(now - t0, sinceBreak, r)
 		if released then
 			moveStrands(r)
 			drawPulses(r)
@@ -680,6 +750,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	function sigil.release(now: number, ends: { End })
 		if brokenAt or #ends == 0 then return end
 		releasedAt = now
+		lampEnds = ends
 		breakUp(now)
 		t0 = math.min(t0, now - TIME.Draw - TIME.Press) -- a Start that never arrived: the sigil is whole at once
 		local at = options.at()
@@ -689,9 +760,9 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 			local head = strandPool:take() :: Part
 			head.Transparency = 1
 			head.Position = ahead
-			head.Color = LIT:Lerp(PEAK, 0.5)
+			head.Color = THREAD:Lerp(peakOf(THREAD), 0.5)
 			local tail = head:FindFirstChild("Tail") :: Trail
-			tail.Color = ColorSequence.new(LIT)
+			tail.Color = ColorSequence.new(THREAD)
 			head.Parent = options.parent
 			table.insert(strands, {
 				part = head,
@@ -732,6 +803,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 		motes:Clear()
 		sigilPool:give(part)
 		markPool:give(markPart)
+		if lamp and glow then
+			lampsLit -= 1
+			glow.Brightness = 0
+			lampPool:give(lamp)
+			lamp, glow = nil, nil
+		end
 		for _, hoop in hoops do
 			hoopPool:give(hoop.part)
 		end

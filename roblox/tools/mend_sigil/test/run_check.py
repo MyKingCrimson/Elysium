@@ -14,7 +14,7 @@ theme = 'local ElysiumTheme = { Color = {' + ', '.join('%s = Color3.fromRGB(%d, 
 read = lambda f: open(os.path.join(HERE, f), encoding='utf-8').read()
 code = read('stubs.luau') + theme + module('ObjectPool') + module('SpellData') + module('SigilFX') + read('check_sigil.luau')
 spell = open(os.path.join(SHARED, 'SpellFX.lua'), encoding='utf-8').read()
-arm = spell[spell.index('-- The arm a caster holds the sigil on'):spell.index('-- The front of the body part a region sits on')]
+arm = spell[spell.index('-- The arm a caster holds the sigil on'):spell.index("-- A region's own name for what all arms")]
 good = True
 for name, text in (('sigil', code), ('arm', read('check_arm.luau').replace('--@DATA', theme + module('SpellData') + module('MendBody')).replace('--@ARM', arm))):
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f:

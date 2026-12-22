@@ -38,6 +38,7 @@ function CF.Inverse(c)
 	return frame(-turned(r, c.Position), r.XVector, r.YVector, r.ZVector)
 end
 function CF.ToObjectSpace(a, b) return a:Inverse() * b end
+function CF.PointToObjectSpace(c, p) return c:Inverse() * p end
 function CF.VectorToWorldSpace(c, v) return turned(c, v) end
 local CFrame = {
 	new = function(x, y, z) return frame(if type(x) == "table" then x else vec(x or 0, y or 0, z or 0), vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)) end,

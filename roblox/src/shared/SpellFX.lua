@@ -505,6 +505,7 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 		parent = fxFolder(),
 		reach = reach,
 		wide = wide,
+		out = if side == "Right" then 1 else -1,
 		at = function(): CFrame?
 			local liveRoot = rootOf(caster)
 			if not liveRoot or not caster.Parent then return nil end
@@ -572,13 +573,20 @@ local function openSigil(caster: Model, seconds: number, layout: string): SigilF
 	return sigil
 end
 
--- The front of the body part a region sits on, as it moves; nil once the part is gone.
+-- A region's own name for what all arms and all legs share (SpellData: Anatomy, Spots, Clear).
+local function groupOf(regionId: string): string
+	return if string.find(regionId, "Arm") then "Arm" elseif string.find(regionId, "Leg") then "Leg" else regionId
+end
+
+-- The place on a body where a region's injury is shown, as it moves; nil once the part is gone.
 local function regionSpot(character: Model, regionId: string): (() -> Vector3?)?
 	local names = LimbData.Parts[regionId]
-	local host = names and character:FindFirstChild(names[1])
+	local spot = (CFG :: any).Mend.Spots[groupOf(regionId)]
+	local host = names and character:FindFirstChild(spot and spot[6] or names[1])
 	if not host or not host:IsA("BasePart") then return nil end
+	local x, y = if spot then spot[2] else 0, if spot then spot[3] else 0
 	return function(): Vector3?
-		return if host.Parent then host.Position + host.CFrame.LookVector * (host.Size.Z / 2) else nil
+		return if host.Parent then host.CFrame * Vector3.new(x * host.Size.X, y * host.Size.Y, -host.Size.Z / 2) else nil
 	end
 end
 
@@ -1348,9 +1356,60 @@ local function varyOf(regionId: string, seed: number?): Vector3
 	return Vector3.new(random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Shift, rule.Shift), random:NextNumber(-rule.Turn, rule.Turn))
 end
 
+-- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
+local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, vary: Vector3): number
+	local top, torn = coverAt(host, axes, def, pieces, vary)
+	if not top or not torn then return 0 end
+	local out, across, up = axes[1], axes[2], axes[3]
+	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(host.Size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(host.Size)))
+	local turn = math.rad((def.turn or 0) + vary.Z)
+	local along = across * math.cos(turn) + up * math.sin(turn)
+	local rule = MEND.Pieces.Overlaid
+	local hits = 0
+	for step = -rule.Steps, rule.Steps do
+		local at = spot + along * (step / rule.Steps * def.long / 2)
+		for _, piece in pieces do
+			if piece == torn or piece.Transparency >= 1 then continue end
+			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+			if rel.Position:Dot(out) + reach(rel, piece.Size, out) < top - rule.Under then continue end -- it lies below what is torn
+			-- straight through the piece's own middle, so that only its outline counts and not its height
+			local inside = rel:PointToObjectSpace(at + out * (rel.Position - at):Dot(out))
+			if math.abs(inside.X) <= piece.Size.X / 2 and math.abs(inside.Y) <= piece.Size.Y / 2 and math.abs(inside.Z) <= piece.Size.Z / 2 then
+				hits += 1
+				break
+			end
+		end
+	end
+	return hits / (rule.Steps * 2 + 1)
+end
+
+-- The shift that takes an injury off straps and buckles and out from under other layers (SpellData: Clear); its own when nothing is in the way.
+local function clearOf(character: Model, regionId: string, recipe: any, armour: { [string]: { BasePart } }, vary: Vector3): Vector3
+	local places = MEND.Clear[groupOf(regionId)]
+	local names = LimbData.Parts[regionId]
+	if not places or not names or not WoundPieces.ready() then return vary end
+	local best, least = vary, math.huge
+	for _, place in places do
+		local moved = vary + Vector3.new(place[1], place[2], 0)
+		local most = 0
+		for _, def in recipe.Marks do
+			local hostName = def.host or names[math.min(def.part or 1, #names)]
+			local pieces, axes = armour[hostName], FACES[def.face]
+			local host = character:FindFirstChild(hostName)
+			if def.wear and def.piece and pieces and axes and host and host:IsA("BasePart") then
+				local _, torn = coverAt(host, axes, def, pieces, moved)
+				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, moved)) end
+			end
+		end
+		if most < least then best, least = moved, most end
+		if most == 0 then break end
+	end
+	return best
+end
+
 -- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
 local function recipeFor(regionId: string, severity: number | string): any
-	local key = if LIMB_REGIONS[regionId] then (if string.find(regionId, "Arm") then "Arm" else "Leg") else regionId
+	local key = groupOf(regionId)
 	if type(severity) == "string" then
 		local group = MEND.Anatomy and MEND.Anatomy[key]
 		return group and group[severity]
@@ -1367,7 +1426,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if (def.flat and built) or (def.piece and not built) or (def.healing and not healing) then return nil end
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
-	local hostName = names[math.min(def.part or 1, #names)]
+	local hostName = def.host or names[math.min(def.part or 1, #names)]
 	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
 	local shell = MEND.Shells[hostName]
 	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
@@ -1540,7 +1599,7 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 	local function show()
 		shown = true
 		local armour = armourOf(character)
-		local vary = varyOf(regionId, seed)
+		local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
 				local mark = makeMark(character, regionId, def, armour, vary, true)
@@ -1590,7 +1649,7 @@ function Fx.hold(character: Model, regionId: string, severity: number | string, 
 	local at = MEND.HoldAt
 	local marks: { LiveMark } = {}
 	local armour = armourOf(character)
-	local vary = varyOf(regionId, seed)
+	local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary, false)

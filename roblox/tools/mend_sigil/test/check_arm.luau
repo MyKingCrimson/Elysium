@@ -76,6 +76,9 @@ for _, facing in { 0, 1, 2.5, -1.7 } do
 		end
 		local look = at.LookVector
 		check(look:Dot(face.LookVector) > 0.7, "the arm points ahead")
+		check(seen.out == (if broken then 1 else -1), "the outer side")
+		local aside = look:Dot(face.RightVector) * seen.out
+		check(aside > 0.1 and aside < 0.6, "and off to its own side, clear of the face " .. aside)
 		check(look.Y > 0.3 and look.Y < 0.65, "and up " .. look.Y)
 		check(at.UpVector.Y > 0.7, "the seal stands upright")
 	end

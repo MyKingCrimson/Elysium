@@ -109,6 +109,26 @@ if not DUMP then
 	sweep("drawings only", 3)
 	install()
 	for level = 0, 3 do sweep("pieces", level) end
+	-- a strap over the usual place: the tear moves off it, and is healed where it was held
+	local char = body("leather")
+	local function tear() for _, f in workspace._kids do if f.ClassName == "Folder" then for _, p in f:GetDescendants() do if p.Name == "TornLeatherEdge" then return p:FindFirstChild("Hold").C0.Position end end end end return nil end
+	local drop = SpellFX.hold(char, "Torso", "cut2", 5)
+	local usual = tear()
+	drop()
+	local strap = Instance.new("Part")
+	strap.Name, strap.Size, strap.Color, strap.Transparency = "Strap", vec(0.25, 0.25, 0.1), COVER.leather, 0
+	strap.CFrame = CFrame.new(usual.X, 3.8 + usual.Y, -0.75)
+	strap:SetAttribute("BodyPart", "UpperTorso") strap:SetAttribute("ArmorStyle", "leather")
+	strap.Parent = char:FindFirstChild("ElysiumArmor")
+	drop = SpellFX.hold(char, "Torso", "cut2", 5)
+	local moved = tear()
+	drop()
+	check(moved and (moved - usual).Magnitude > 0.25, "a tear stays off a strap")
+	SpellFX.mend(char, "Torso", "cut2", 0, SpellFX.holdShare(), 5)
+	tick(1 / 30)
+	check(tear() and (tear() - moved).Magnitude < 1e-3, "and is healed where it was")
+	for _ = 1, 120 do tick(1 / 30) end
+	check(fxParts() == 0, "nothing left of it")
 	print(string.format("pieces check: %d failures", fails))
 else
 	install()

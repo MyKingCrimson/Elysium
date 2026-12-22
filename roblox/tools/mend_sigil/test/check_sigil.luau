@@ -2,6 +2,7 @@ local Sigils = SigilFX
 local fails = 0
 local function check(ok, what) if not ok then fails += 1 print("FAIL " .. what) end end
 local CFG = SpellData.Fx.Sigil
+CFG.Sheet = 0
 check(not Sigils.ready("Mend"), "no sheet id: falls back")
 CFG.Sheet = 1
 check(Sigils.ready("Mend") and not Sigils.ready("Nope") and not Sigils.ready(nil), "ready")
@@ -24,6 +25,7 @@ for quality = 0, 3 do
 		local here = true
 		local began = clock
 		local sigil = Sigils.new("Mend", { seconds = 0.9, quality = quality, parent = world, reach = 2, wide = 1.4, at = function() return if here then CFrame.new(2, 1, -1) else nil end })
+		local lit, swell = false, false
 		local ends = {}
 		for i = 1, 8 do ends[i] = function() if story == "body gone" and clock > began + 1 then return nil end return Vector3.new(i * 0.2, 0, 0) end end
 		local alive, frames, sawBurst, sawPulse, sawQuarter, sawGlint, most = true, 0, false, false, false, false, 0
@@ -49,6 +51,7 @@ for quality = 0, 3 do
 				check((seen.Halo ~= nil) == (quality >= 1), "halo at level " .. quality)
 			end
 			if seen.Quarter1 then sawQuarter = true check(seen.Stroke1 == nil, "ring and quarters never together") end
+			for _, kid in world._kids do if kid.Name == "FxSigilLamp" then local b = kid:FindFirstChild("Light").Brightness if t > 0.5 and t < 0.85 and b > 0 then lit = true end if t > 1.4 and t < 1.7 and b > 0 then swell = true end end end
 			if seen.Glint then sawGlint = true end
 			if seen.Burst then sawBurst = true end
 			for _, kid in world._kids do if kid.Name == "FxSigilPulse" and visible(kid).Ring then sawPulse = true end end
@@ -62,6 +65,8 @@ for quality = 0, 3 do
 		check(sawPulse == released, story .. " pulse " .. tostring(sawPulse))
 		check(sawQuarter == (quality >= 1 and story ~= "caster gone"), story .. " quarters at " .. quality)
 		check(sawGlint == (quality >= 2 and released), story .. " glint at " .. quality)
+		check(story == "no start" or lit == (quality >= 1 and story ~= "caster gone"), story .. " lights its caster at " .. quality)
+		if story == "self" then check(swell == (quality >= 1), "one swell as the wounds close at " .. quality) end
 		if released then check(sigil.ended() ~= nil, story .. " tells when it was released") end
 		sigil.cleanup()
 		check(#world._kids == 0, story .. " leaves nothing behind")

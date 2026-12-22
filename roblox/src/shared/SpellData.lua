@@ -58,6 +58,7 @@ export type Mark = {
 	wear: string?,
 	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
 	piece: string?, long: number?, healing: boolean?, flat: boolean?,
+	host: string?, -- the body part it lies on, when that is not one of the region's own
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -393,12 +394,12 @@ end
 --   drawn garment only  the cloth damage in the garment's colour, the open wounds through it, blood
 --   a worn piece        that material's damage in the piece's colour (plate, mail, leather, cloth) and the
 --                       wearer's blood on top, never tinted, so a hurt fighter reads as hurt in any armour
--- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip }   drip = blood runs from the lower lip
+-- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip, piece }   drip = blood runs from the lower lip, piece = instead of PIECE_SKIN's
 -- worn entries:  { drawing, variant, share of a torso's width, across, up (shares), turn, tinted }   untinted = blood
 ---------------------------------------------------------------------------
-local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs)
+local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs), body part it lies on instead of the region's own (a belt covers the whole LowerTorso, so a gut wound shows on the belly)
 	Head = { "Front", 0.08, 0.3, 1, 1.2 }, Eyes = { "Front", -0.19, 0.08, 1, 1.2 }, Torso = { "Front", -0.15, 0.05, 1, 2 },
-	Core = { "Front", 0.12, 0, 1, 2 }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
+	Core = { "Front", 0.14, -0.3, 1, 2, "UpperTorso" }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
 }
 -- worn damage is drawn for a torso; on other parts it is scaled and turned to lie along the limb
 local WORN_FIT = { Head = { 1.3, 0 }, Eyes = { 1.1, 0 }, Torso = { 1, 0 }, Core = { 1, 0 }, Arm = { 1.5, 70 }, Leg = { 1.5, 70 } }
@@ -448,7 +449,7 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 	for index, k in skin do
 		local size = k[3] / studs
 		local at = { x + k[4] / studs, y + k[5] / studs }
-		local built = PIECE_SKIN[k[1]]
+		local built = k[8] or PIECE_SKIN[k[1]]
 		if built then
 			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
 				on = "bare", square = true })
@@ -467,6 +468,9 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 					on = "bare", square = true, min = 1, flat = true }) -- fabric does not drip: runs show on bare skin only
 			end
 		end
+	end
+	for _, made in marks do
+		made.host = spot[6]
 	end
 	return { Time = 2.4, Marks = marks } -- the thread needs 1.7 s after it lands (CloseAt)
 end
@@ -505,16 +509,20 @@ local WORN = {
 	},
 }
 
+-- A stab in the face is one thin slanted line on a cheek: dots above the eyes read as a second pair of eyebrows. The one of
+-- the Head and the one of the Eyes lie at different heights and slants, so that together they never make a pair.
+local FACE_STAB = { "Line", 0.85 }
+
 -- the skin drawings by region group, cause and tier (wounds-v4 chart)
 local SKIN = {
 	Head = {
 		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
-		pierce = { { { "Slit", 1, 0.18, 0, 0, 30 } }, { { "Slit", 1, 0.34, 0, 0, 30, true } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
+		pierce = { { { "Slit", 1, 0.18, 0.2, -0.64, -32, false, FACE_STAB } }, { { "Slit", 1, 0.34, 0.2, -0.64, -32, true, FACE_STAB } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
 		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
 	},
 	Eyes = {
 		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
-		pierce = { { { "Slit", 1, 0.14, 0.05, 0.16, 20 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, 0.05, 0.16, 20, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, -0.1, -0.2, 58, false, FACE_STAB } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, -0.1, -0.2, 58, true, FACE_STAB } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
 		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
 	},
 	Torso = {
@@ -597,7 +605,7 @@ local MEND = {
 			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
 			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
 			-- burst rings show the dark padding under them, not skin
-			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Lighten = 0.3, Stitches = true },
+			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
@@ -607,14 +615,15 @@ local MEND = {
 		Time = { -- seconds after the thread lands
 			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
-		Settle = "Verdigris", HotWhite = 0.6,
+		Settle = "Verdigris", HotWhite = 0.25,
 		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
-		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.014, StitchWide = 0.055, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
+		Overlaid = { Steps = 3, Under = 0.06 }, -- points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -726,6 +735,15 @@ local MEND = {
 	},
 	-- by region group (Head, Eyes, Torso, Core, Arm, Leg), then "<cause><tier>" (cut1 .. blunt3); InjuryFX wears these
 	Anatomy = anatomyAll(),
+	Spots = ANATOMY_SPOTS, -- where each group's injury sits: the strands of a Mend land there
+	-- Damage does not run across a strap, a buckle or another layer: when something lies on top of its place it moves to the first of
+	-- these that is free (shares of the face, from its own place), else to the one with the least on it. Regions left out stay put.
+	Clear = {
+		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
+		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
+		Arm = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
+		Leg = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
+	} :: { [string]: { { number } } },
 }
 
 local Mend: Spell = {
@@ -777,10 +795,10 @@ return {
 				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Star = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
 			},
 			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
-			Radius = { Least = 1.2, Most = 1.7, Hole = 0.53 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
+			Radius = { Least = 1, Most = 1.4, Hole = 0.64 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
 			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
-			SealBack = 0.32, -- studs behind the fingertips
-			Ahead = 0.75, -- the mark, studs past the fingertips
+			SealBack = 0.08, -- studs behind the fingertips: small as it is, it clears the hand there and stays off the face
+			Ahead = 0.5, -- the mark, studs past the fingertips
 			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
 			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
 			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
@@ -790,7 +808,10 @@ return {
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
-			PeakWhite = 0.55, -- how far the shimmer and the release go from lit gold toward white
+			Glow = { Brightness = 1.8, Deepen = 0.6, Signs = 0.35 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
+			-- light it throws, without shadows: Held on the caster, one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.6, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			PeakWhite = 0.4, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
 			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
@@ -811,15 +832,16 @@ return {
 			-- the signs burn out one by one, and the domain's mark rises alone and leaves a glint. Decoration only: the heal has landed.
 			Ending = {
 				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
+				Inward = 0.15, -- share of their throw the pieces keep on the side of the caster's head
 				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
 				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
 				Mark = { Rise = 0.15, Swell = 0.6, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- what stands inside the frame rises alone; Still = fade seconds at level 0 and for a broken cast
 				Frame = { Open = 0.9, Turn = 46, Time = 0.35, Fade = 0.15, Gone = 0.4 }, -- its frame opens outward and is gone
-				Wave = { From = 1.1, To = 1.95, Time = 0.28 },
+				Wave = { From = 1.1, To = 1.6, Time = 0.22, Clear = 0.35 },
 				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
 				Dust = { [0] = 0, 0, 8, 22 },
 			},
-			Pulse = { From = 0.6, To = 1.35, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
+			Pulse = { From = 0.4, To = 0.8, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
 			Halo = { Size = 1.45, Strength = 0.85 },
 			Shimmer = { Turn = 0.75, Breath = 7 }, -- seconds for the light to run round the signs; the star's own pace
 			Motes = { Rate = { [0] = 0, 6, 11, 17 }, Size = 0.14 },
