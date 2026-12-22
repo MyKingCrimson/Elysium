@@ -158,6 +158,7 @@ local scenes = {
 -- Quest fights. A foe group appears (CombatServer fighters, dressed like any NPC) when an eligible player comes
 -- near its place; when the whole group has fallen, every eligible player near gets onDefeat, then `play` runs.
 -- from: where the group appears instead, when the map marks that place; it then walks to `place`.
+-- creature, creatureWeapon: a creature body and weapon used once the place has them; outfit and weapon until then.
 -- hides: a world spawn that the eligible players stop seeing while the fight is on.
 local foes = {
 	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green",
@@ -181,7 +182,8 @@ local foes = {
 		when = { flag = "arena_win", notFlag = "arena_won" },
 		onDefeat = { { setFlag = "arena_won" }, { reward = "brannagh_beaten" } } },
 	{ id = "flayer_fight", quest = "quiet_village", name = "The one who keeps the field", place = "sedgecombe.tunnels.deep",
-		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger",
+		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger", -- both until the creature is in
+		creature = "FieldKeeper", creatureWeapon = "KeeperTendrils",
 		when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, flag = "flayer_fight", notFlag = "flayer_killed" },
 		onDefeat = { { setFlag = "flayer_killed" }, { reward = "flayer_killed" } } },
 	{ id = "convoy_raiders", quest = "eleventh_day", name = "Raider", place = "vessina.long_road", count = 3, outfit = "raider",

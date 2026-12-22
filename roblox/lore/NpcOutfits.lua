@@ -69,8 +69,7 @@ local outfits: { [string]: { [string]: string } } = {
 }
 
 local notes: { [string]: string } = {
-	mindflayer = "Stand-in: the mindflayer has no creature model yet. It stands on a human body under a shroud until "
-		.. "the models thread builds one (it should not be a human shape).",
+	mindflayer = "Stand-in until the FieldKeeper creature is in the place (NpcWorld spawn `flayer`, QuestFlow foe `flayer_fight`).",
 	thinking_machine = "Stand-in: a Thinking Machine is grafted flesh built for one task. It stands on a grey human body "
 		.. "until the models thread builds a construct.",
 	lord_varrow = "Warden set: a lord handy with a sword, buried in his best, unburned (IX Hearthholm).",

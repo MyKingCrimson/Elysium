@@ -216,8 +216,31 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	return ok and rig ~= nil, rig
 end
 
+-- A creature's body on a rig: ReplicatedStorage.CreatureVisuals.attach(rig, id) hangs ReplicatedStorage.Creatures[id] on
+-- it and shows the attribute KeeperState ("still" | "speaking" | "fighting" | "letting_go"). false while the place does
+-- not have both: the caller then dresses the rig as before.
+local function hasCreature(id: string?): boolean
+	local creatures = ReplicatedStorage:FindFirstChild("Creatures")
+	return id ~= nil and creatures ~= nil and creatures:FindFirstChild(id) ~= nil and ReplicatedStorage:FindFirstChild("CreatureVisuals") ~= nil
+end
+
+local function wearCreature(rig: Model, id: string?, state: string): boolean
+	if not hasCreature(id) then
+		return false
+	end
+	rig:SetAttribute("KeeperState", state)
+	local ok, err = pcall(function()
+		(require(ReplicatedStorage:FindFirstChild("CreatureVisuals") :: any) :: any).attach(rig, id)
+	end)
+	if not ok then
+		rig:SetAttribute("KeeperState", nil)
+		warn("NpcService: creature " .. tostring(id) .. " failed: " .. tostring(err))
+	end
+	return ok
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
+local function buildRig(id: string, race: string, look: any, outfitId: string, creature: string?): Model?
 	local clean = npcLook(race, look)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
@@ -242,10 +265,12 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	if hum then
 		quiet(hum)
 	end
-	RaceBodies.decorate(rig, race, clean)
-	local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
-	if not okDress then
-		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+	if not wearCreature(rig, creature, "still") then
+		RaceBodies.decorate(rig, race, clean)
+		local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
+		if not okDress then
+			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+		end
 	end
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig
@@ -293,7 +318,7 @@ local function makeSpawn(id: string, cf: CFrame): Model?
 	if not s then
 		return nil
 	end
-	local rig = buildRig(id, s.race, s.look, s.outfit)
+	local rig = buildRig(id, s.race, s.look, s.outfit, s.creature)
 	if not rig then
 		return nil
 	end
@@ -480,12 +505,19 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 	local group: Group = { def = def, models = {}, alive = 0, lastSeen = os.clock(), eligible = eligible, from = def.from and N.placePosition(def.from), walkers = {} }
 	groups[id] = group
 	local count = def.count or 1
+	-- SpawnDummy gives an unknown weapon a random one, so a creature's own weapon is asked for only once it exists
+	local asCreature = hasCreature(def.creature)
+	local weapon = def.weapon or WCFG.FoeWeapon
+	if asCreature and def.creatureWeapon and (require(ReplicatedStorage:WaitForChild("WeaponData")) :: any)[def.creatureWeapon] then
+		weapon = def.creatureWeapon
+	end
 	for i = 1, count do
 		local a = (i - 1) / count * math.pi * 2
 		local ring = Vector3.new(math.cos(a), 0, math.sin(a)) * (count > 1 and 4 or 0)
 		local spot = groundAt(at + ring, exactPlace[def.place])
 		local ok, model = pcall(function()
-			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = def.weapon or WCFG.FoeWeapon, respawn = false })
+			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = weapon, respawn = false,
+				linger = asCreature and WCFG.CreatureLinger or nil, noKnockdown = asCreature or nil })
 		end)
 		if ok and model then
 			local m = model :: Model
@@ -496,8 +528,11 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
 			end
 			local look = npcLook(def.race or "Human", def.look)
-			pcall(RaceBodies.decorate, m, def.race or "Human", look)
-			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			local creature = wearCreature(m, def.creature, "fighting")
+			if not creature then
+				pcall(RaceBodies.decorate, m, def.race or "Human", look)
+				pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			end
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
 			CollectionService:AddTag(m, "LoreFoe")
@@ -506,6 +541,9 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				hum.DisplayName = def.name
 				group.alive += 1
 				hum.Died:Connect(function()
+					if creature then
+						m:SetAttribute("KeeperState", "letting_go")
+					end
 					group.alive -= 1
 					if group.alive <= 0 and groups[id] == group then
 						endGroup(id, true)

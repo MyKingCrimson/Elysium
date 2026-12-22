@@ -93,7 +93,7 @@ function M.build(data: any): Registry
 			people = def and def.people or "Human",
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
-			outfit = s.outfit, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			outfit = s.outfit, creature = s.creature, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
 			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}

@@ -52,9 +52,24 @@ local function send(player: Player, s: Session)
 	})
 end
 
+-- A creature moves differently while somebody talks to it (NpcService sets KeeperState on its rig).
+local function showSpeaking(anchor: BasePart?)
+	local rig = anchor and anchor.Parent
+	if not rig or not rig:GetAttribute("KeeperState") then
+		return
+	end
+	local speaking = false
+	for _, s in pairs(sessions) do
+		speaking = speaking or s.anchor == anchor
+	end
+	rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+end
+
 local function finish(player: Player)
-	if sessions[player] then
+	local s = sessions[player]
+	if s then
 		sessions[player] = nil
+		showSpeaking(s.anchor)
 		remote:FireClient(player, "End")
 	end
 	local q = queued[player]
@@ -90,6 +105,7 @@ end
 local function open(player: Player, quest: string, nodeId: string, spawnId: string?, anchor: BasePart?)
 	local s: Session = { quest = quest, node = nodeId, view = nil, spawnId = spawnId, anchor = anchor }
 	sessions[player] = s
+	showSpeaking(anchor)
 	show(player, s, quest, nodeId)
 end
 
@@ -234,15 +250,21 @@ function D.start()
 	remote.OnServerEvent:Connect(onRemote)
 	Quests.onPlay(D.play)
 	Players.PlayerRemoving:Connect(function(p)
+		local s = sessions[p]
 		sessions[p] = nil
 		queued[p] = nil
+		if s then
+			showSpeaking(s.anchor)
+		end
 		lastRequest[p] = nil
 	end)
 	-- a death or a respawn ends the talk
 	local function hook(p: Player)
 		p.CharacterAdded:Connect(function()
-			if sessions[p] then
+			local s = sessions[p]
+			if s then
 				sessions[p] = nil
+				showSpeaking(s.anchor)
 				remote:FireClient(p, "End")
 			end
 		end)

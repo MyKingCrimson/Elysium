@@ -39,6 +39,7 @@ C.World = {
 	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
 	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
 	FoeArrived = 8, -- this close to its place it has arrived
+	CreatureLinger = 6, -- seconds a beaten creature stays, to let its sleeper go (CombatServer removes the others sooner)
 	FoeMode = "bandit", -- CombatServer SpawnDummy mode for quest foes (attacks players who come near)
 	FoeWeapon = "Sword",
 }

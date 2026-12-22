@@ -765,6 +765,7 @@ local scenes = {
 -- Quest fights. A foe group appears (CombatServer fighters, dressed like any NPC) when an eligible player comes
 -- near its place; when the whole group has fallen, every eligible player near gets onDefeat, then `play` runs.
 -- from: where the group appears instead, when the map marks that place; it then walks to `place`.
+-- creature, creatureWeapon: a creature body and weapon used once the place has them; outfit and weapon until then.
 -- hides: a world spawn that the eligible players stop seeing while the fight is on.
 local foes = {
 	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green",
@@ -788,7 +789,8 @@ local foes = {
 		when = { flag = "arena_win", notFlag = "arena_won" },
 		onDefeat = { { setFlag = "arena_won" }, { reward = "brannagh_beaten" } } },
 	{ id = "flayer_fight", quest = "quiet_village", name = "The one who keeps the field", place = "sedgecombe.tunnels.deep",
-		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger",
+		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger", -- both until the creature is in
+		creature = "FieldKeeper", creatureWeapon = "KeeperTendrils",
 		when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, flag = "flayer_fight", notFlag = "flayer_killed" },
 		onDefeat = { { setFlag = "flayer_killed" }, { reward = "flayer_killed" } } },
 	{ id = "convoy_raiders", quest = "eleventh_day", name = "Raider", place = "vessina.long_road", count = 3, outfit = "raider",
@@ -3710,6 +3712,7 @@ C.World = {
 	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
 	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
 	FoeArrived = 8, -- this close to its place it has arrived
+	CreatureLinger = 6, -- seconds a beaten creature stays, to let its sleeper go (CombatServer removes the others sooner)
 	FoeMode = "bandit", -- CombatServer SpawnDummy mode for quest foes (attacks players who come near)
 	FoeWeapon = "Sword",
 }
@@ -4719,7 +4722,7 @@ function M.build(data: any): Registry
 			people = def and def.people or "Human",
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
-			outfit = s.outfit, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			outfit = s.outfit, creature = s.creature, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
 			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
@@ -5219,8 +5222,7 @@ local outfits: { [string]: { [string]: string } } = {
 }
 
 local notes: { [string]: string } = {
-	mindflayer = "Stand-in: the mindflayer has no creature model yet. It stands on a human body under a shroud until "
-		.. "the models thread builds one (it should not be a human shape).",
+	mindflayer = "Stand-in until the FieldKeeper creature is in the place (NpcWorld spawn `flayer`, QuestFlow foe `flayer_fight`).",
 	thinking_machine = "Stand-in: a Thinking Machine is grafted flesh built for one task. It stands on a grey human body "
 		.. "until the models thread builds a construct.",
 	lord_varrow = "Warden set: a lord handy with a sword, buried in his best, unburned (IX Hearthholm).",
@@ -5246,6 +5248,7 @@ export type Spawn = {
 	place: string?,         -- key of places (defaults to the lore NPC's place)
 	offset: { number }?,    -- added to the place's offset
 	outfit: string,         -- NpcOutfits key
+	creature: string?,      -- a creature body (CreatureVisuals) worn instead of the outfit, once the place has it
 	race: string?,          -- RaceData id, when the lore people is not a playable people
 	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids)
 	barks: string?,         -- Barks.places key
@@ -5365,7 +5368,7 @@ local spawns: { Spawn } = {
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
 	{ id = "reeve", outfit = "villager", look = { skin = 1, beard = "Full", beardDye = 11, hairDye = 11 } },
-	{ id = "flayer", outfit = "mindflayer", race = "Human", look = { skin = 6, hideHair = true },
+	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
 	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
 	{ id = "ilaria", outfit = "vessina_servant", barks = "vessina", faction = "h_sangiovessa" },
@@ -5630,9 +5633,24 @@ local function send(player: Player, s: Session)
 	})
 end
 
+-- A creature moves differently while somebody talks to it (NpcService sets KeeperState on its rig).
+local function showSpeaking(anchor: BasePart?)
+	local rig = anchor and anchor.Parent
+	if not rig or not rig:GetAttribute("KeeperState") then
+		return
+	end
+	local speaking = false
+	for _, s in pairs(sessions) do
+		speaking = speaking or s.anchor == anchor
+	end
+	rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+end
+
 local function finish(player: Player)
-	if sessions[player] then
+	local s = sessions[player]
+	if s then
 		sessions[player] = nil
+		showSpeaking(s.anchor)
 		remote:FireClient(player, "End")
 	end
 	local q = queued[player]
@@ -5668,6 +5686,7 @@ end
 local function open(player: Player, quest: string, nodeId: string, spawnId: string?, anchor: BasePart?)
 	local s: Session = { quest = quest, node = nodeId, view = nil, spawnId = spawnId, anchor = anchor }
 	sessions[player] = s
+	showSpeaking(anchor)
 	show(player, s, quest, nodeId)
 end
 
@@ -5812,15 +5831,21 @@ function D.start()
 	remote.OnServerEvent:Connect(onRemote)
 	Quests.onPlay(D.play)
 	Players.PlayerRemoving:Connect(function(p)
+		local s = sessions[p]
 		sessions[p] = nil
 		queued[p] = nil
+		if s then
+			showSpeaking(s.anchor)
+		end
 		lastRequest[p] = nil
 	end)
 	-- a death or a respawn ends the talk
 	local function hook(p: Player)
 		p.CharacterAdded:Connect(function()
-			if sessions[p] then
+			local s = sessions[p]
+			if s then
 				sessions[p] = nil
+				showSpeaking(s.anchor)
 				remote:FireClient(p, "End")
 			end
 		end)
@@ -6286,8 +6311,31 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	return ok and rig ~= nil, rig
 end
 
+-- A creature's body on a rig: ReplicatedStorage.CreatureVisuals.attach(rig, id) hangs ReplicatedStorage.Creatures[id] on
+-- it and shows the attribute KeeperState ("still" | "speaking" | "fighting" | "letting_go"). false while the place does
+-- not have both: the caller then dresses the rig as before.
+local function hasCreature(id: string?): boolean
+	local creatures = ReplicatedStorage:FindFirstChild("Creatures")
+	return id ~= nil and creatures ~= nil and creatures:FindFirstChild(id) ~= nil and ReplicatedStorage:FindFirstChild("CreatureVisuals") ~= nil
+end
+
+local function wearCreature(rig: Model, id: string?, state: string): boolean
+	if not hasCreature(id) then
+		return false
+	end
+	rig:SetAttribute("KeeperState", state)
+	local ok, err = pcall(function()
+		(require(ReplicatedStorage:FindFirstChild("CreatureVisuals") :: any) :: any).attach(rig, id)
+	end)
+	if not ok then
+		rig:SetAttribute("KeeperState", nil)
+		warn("NpcService: creature " .. tostring(id) .. " failed: " .. tostring(err))
+	end
+	return ok
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
+local function buildRig(id: string, race: string, look: any, outfitId: string, creature: string?): Model?
 	local clean = npcLook(race, look)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
@@ -6312,10 +6360,12 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 	if hum then
 		quiet(hum)
 	end
-	RaceBodies.decorate(rig, race, clean)
-	local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
-	if not okDress then
-		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+	if not wearCreature(rig, creature, "still") then
+		RaceBodies.decorate(rig, race, clean)
+		local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
+		if not okDress then
+			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+		end
 	end
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig
@@ -6363,7 +6413,7 @@ local function makeSpawn(id: string, cf: CFrame): Model?
 	if not s then
 		return nil
 	end
-	local rig = buildRig(id, s.race, s.look, s.outfit)
+	local rig = buildRig(id, s.race, s.look, s.outfit, s.creature)
 	if not rig then
 		return nil
 	end
@@ -6550,12 +6600,19 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 	local group: Group = { def = def, models = {}, alive = 0, lastSeen = os.clock(), eligible = eligible, from = def.from and N.placePosition(def.from), walkers = {} }
 	groups[id] = group
 	local count = def.count or 1
+	-- SpawnDummy gives an unknown weapon a random one, so a creature's own weapon is asked for only once it exists
+	local asCreature = hasCreature(def.creature)
+	local weapon = def.weapon or WCFG.FoeWeapon
+	if asCreature and def.creatureWeapon and (require(ReplicatedStorage:WaitForChild("WeaponData")) :: any)[def.creatureWeapon] then
+		weapon = def.creatureWeapon
+	end
 	for i = 1, count do
 		local a = (i - 1) / count * math.pi * 2
 		local ring = Vector3.new(math.cos(a), 0, math.sin(a)) * (count > 1 and 4 or 0)
 		local spot = groundAt(at + ring, exactPlace[def.place])
 		local ok, model = pcall(function()
-			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = def.weapon or WCFG.FoeWeapon, respawn = false })
+			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = weapon, respawn = false,
+				linger = asCreature and WCFG.CreatureLinger or nil, noKnockdown = asCreature or nil })
 		end)
 		if ok and model then
 			local m = model :: Model
@@ -6566,8 +6623,11 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
 			end
 			local look = npcLook(def.race or "Human", def.look)
-			pcall(RaceBodies.decorate, m, def.race or "Human", look)
-			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			local creature = wearCreature(m, def.creature, "fighting")
+			if not creature then
+				pcall(RaceBodies.decorate, m, def.race or "Human", look)
+				pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			end
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
 			CollectionService:AddTag(m, "LoreFoe")
@@ -6576,6 +6636,9 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				hum.DisplayName = def.name
 				group.alive += 1
 				hum.Died:Connect(function()
+					if creature then
+						m:SetAttribute("KeeperState", "letting_go")
+					end
 					group.alive -= 1
 					if group.alive <= 0 and groups[id] == group then
 						endGroup(id, true)
