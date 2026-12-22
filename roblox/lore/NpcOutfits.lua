@@ -207,17 +207,18 @@ local gear: { [string]: { Piece } } = {
 -- shirt = the dye of the drawn shirt, so nobody stands in the player's own starter linen; parts = people parts (0 = without),
 -- body = RaceBodies body type (1 lean, 3 large).
 -- skin, brow, hairDye, beardDye = indices of RaceLookData skins and brows, and HairData.Dyes; hair = a HairData style, false = bald.
+-- goggles = degrees the forge goggles are pushed up, onto the brow.
 -- tone = a skin no people has (the dead of Kairos), painted over the body; skin is then only the nearest one.
 export type Person = {
 	face: string, shirt: Color3?, parts: { number }?, body: number?, skin: number?, brow: number?, tone: Color3?,
-	hair: any, hairDye: number?, beard: string?, beardDye: number?,
+	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?,
 }
 local people: { [string]: Person } = {
 	joe = { face = "Weary", skin = 3, brow = 5, hair = "SidePart", hairDye = 10, beard = "Walrus", beardDye = 10 },
 	shrinekeeper = { face = "Gentle", skin = 2, brow = 5, hair = "LowBun", hairDye = 11 },
 	lady = { face = "Proud", skin = 1, brow = 2, hair = "CrownBraid", hairDye = 2 },
 	lady_isolde = { face = "Proud", skin = 1, brow = 2, hair = "CrownBraid", hairDye = 2 },
-	smith = { face = "Stern", skin = 2, brow = 1, hair = "Balding", hairDye = 5, beard = "Smith", beardDye = 5 },
+	smith = { face = "Stern", skin = 2, brow = 1, hair = "Balding", hairDye = 5, beard = "Smith", beardDye = 5, goggles = 34 },
 	ancel = { face = "Gentle", skin = 4, brow = 5, hair = "Tonsure", hairDye = 10, beard = "Full", beardDye = 10 },
 	ancel_brewham = { face = "Gentle", skin = 4, brow = 5, hair = "Tonsure", hairDye = 10, beard = "Full", beardDye = 10 },
 	tobin = { face = "Weary", skin = 2, brow = 3, hair = "SidePart", hairDye = 5, beard = "Stubble", beardDye = 5 },
@@ -231,7 +232,7 @@ local people: { [string]: Person } = {
 	mistress = { face = "Keen", skin = 1, brow = 1, hair = "CrownBraid", hairDye = 2 },
 	bettine = { face = "Gentle", skin = 2, brow = 5, hair = "SlickBack", hairDye = 11 },
 	lucan = { face = "Sly", skin = 3, brow = 2, hair = "SidePart", hairDye = 13, beard = "Stubble", beardDye = 13 },
-	ottilie = { face = "Hooded", skin = 1, brow = 3, hair = "SlickBack", hairDye = 4 },
+	ottilie = { face = "Hooded", skin = 1, brow = 3, hair = "Crew", hairDye = 4 },
 	ilaria = { face = "Bright", skin = 2, brow = 3, hair = "HalfUp", hairDye = 4 },
 	cassio = { face = "Proud", skin = 1, brow = 1, hair = "SlickLong", hairDye = 2, beard = "Pencil", beardDye = 2 },
 	teo = { face = "Sly", skin = 1, brow = 4, hair = "Tousled", hairDye = 5, beard = "Stubble", beardDye = 5 },
@@ -250,7 +251,7 @@ local people: { [string]: Person } = {
 	corwen = { face = "Steady", skin = 2, brow = 3, hair = "LowTied", hairDye = 8, beard = "Stubble", beardDye = 8 },
 	cleric = { face = "Weary", shirt = Color3.fromRGB(150, 180, 214), skin = 4, brow = 5, hair = "Balding", hairDye = 11, beard = "Full", beardDye = 11 },
 	tolliver = { face = "Gentle", skin = 2, brow = 5, hair = "Balding", hairDye = 10, beard = "Chops", beardDye = 10 },
-	gunnhild = { face = "Gentle", shirt = Color3.fromRGB(176, 124, 82), skin = 1, brow = 1, hair = "CrownBraid", hairDye = 5 },
+	gunnhild = { face = "Gentle", shirt = Color3.fromRGB(176, 124, 82), skin = 1, brow = 1, hair = "CrownBraid", hairDye = 5, goggles = 34 },
 	orrin = { face = "Steady", skin = 2, brow = 2, hair = "Balding", hairDye = 3, beard = "Full", beardDye = 3 },
 	haggler = { face = "Bright", parts = { 1, 0 }, skin = 2, brow = 4, hair = "LowTied", hairDye = 8, beard = "Boxed", beardDye = 8 },
 	hesper = { face = "Bright", shirt = Color3.fromRGB(150, 178, 164), skin = 3, brow = 3, hair = "Chignon", hairDye = 5 },

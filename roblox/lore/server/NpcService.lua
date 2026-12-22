@@ -295,6 +295,16 @@ local function paintSkin(rig: Model, tone: Color3?)
 	end
 end
 
+-- Pushes the forge goggles up onto the brow: they turn about the middle of the head.
+local function liftGoggles(rig: Model, degrees: number?)
+	for _, weld in ipairs(degrees and rig:GetDescendants() or {}) do
+		if degrees and weld:IsA("Weld") and weld.Name == "FaceItemWeld" and weld.Part1
+			and string.match(weld.Part1.Name, "^Wear_ForgeGoggles") then
+			weld.C0 = CFrame.Angles(math.rad(degrees), 0, 0) * weld.C0
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, worldLook: any, outfitId: string): Model?
 	local person, look = personLook(id, worldLook)
@@ -338,6 +348,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if not okDress then
 		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
 	end
+	liftGoggles(rig, person.goggles)
 	local shirt = rig:FindFirstChildOfClass("Shirt")
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt

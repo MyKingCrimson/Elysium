@@ -66,8 +66,10 @@ local LINES = [==[
 	NpcCorvinHat = { meshes = { "NpcCorvinHat" }, triangles = 362, unit = "Head" },
 	NpcCorwen = { meshes = { "NpcCorwen" }, triangles = 712, unit = "UpperTorso" },
 	NpcCorwenBelt = { meshes = { "NpcCorwenBelt" }, triangles = 410, unit = "LowerTorso" },
-	NpcCorwenGlove = { meshes = { "NpcCorwenGlove" }, triangles = 36, unit = "LowerArm" },
+	NpcCorwenForearm = { meshes = { "NpcCorwenForearm" }, triangles = 36, unit = "LowerArm" },
+	NpcCorwenGlove = { meshes = { "NpcCorwenGlove" }, triangles = 72, unit = "LowerArm" },
 	NpcCorwenHand = { meshes = { "NpcCorwenHand" }, triangles = 54, unit = "Hand" },
+	NpcCorwenSleeve = { meshes = { "NpcCorwenSleeve" }, triangles = 36, unit = "UpperArm" },
 	NpcGunnhild = { meshes = { "NpcGunnhild" }, triangles = 392, unit = "UpperTorso" },
 	NpcGunnhildApron = { meshes = { "NpcGunnhildApron" }, triangles = 320, unit = "LowerTorso" },
 	NpcHaggler = { meshes = { "NpcHaggler" }, triangles = 612, unit = "UpperTorso" },
@@ -136,6 +138,8 @@ local LINES = [==[
 	NpcStallkeeperSkirt = { meshes = { "NpcStallkeeperSkirt" }, triangles = 862, unit = "LowerTorso" },
 	NpcTeo = { meshes = { "NpcTeo" }, triangles = 916, unit = "UpperTorso" },
 	NpcTeoBelt = { meshes = { "NpcTeoBelt" }, triangles = 296, unit = "LowerTorso" },
+	NpcTobin = { meshes = { "NpcTobin" }, triangles = 900, unit = "UpperTorso" },
+	NpcTobinBelt = { meshes = { "NpcTobinBelt" }, triangles = 524, unit = "LowerTorso" },
 	NpcTolliver = { meshes = { "NpcTolliver" }, triangles = 725, unit = "UpperTorso" },
 	NpcTolliverBelt = { meshes = { "NpcTolliverBelt" }, triangles = 586, unit = "LowerTorso" },
 	NpcTolliverHat = { meshes = { "NpcTolliverHat" }, triangles = 432, unit = "Head" },
@@ -172,7 +176,7 @@ else
 	note("ItemModelData: SCRIPT MISSING")
 end
 local absent = {}
-for _, name in ipairs({ "NpcAldithCord", "NpcAldithScarf", "NpcAldithSkirt", "NpcAncelBelt", "NpcAncelCloak", "NpcAncelHat", "NpcAnselm", "NpcAnselmHat", "NpcAnselmRobe", "NpcBettine", "NpcBettineScarf", "NpcBettineSkirt", "NpcBettineSleeve", "NpcBrannagh", "NpcBrannaghBelt", "NpcBrannaghWall", "NpcCassio", "NpcCassioBelt", "NpcCassioRing", "NpcCorradoBelt", "NpcCorradoCap", "NpcCorradoCape", "NpcCorradoCuff", "NpcCorradoSleeve", "NpcCorvin", "NpcCorvinBelt", "NpcCorvinHat", "NpcCorwen", "NpcCorwenBelt", "NpcCorwenGlove", "NpcCorwenHand", "NpcGunnhild", "NpcGunnhildApron", "NpcHaggler", "NpcHagglerKilt", "NpcHagglerPad", "NpcHaldor", "NpcHaldorGlove", "NpcHaldorPad", "NpcHarlBelt", "NpcHarlHood", "NpcHarlMantle", "NpcHesper", "NpcHesperSkirt", "NpcHolt", "NpcHoltSkirt", "NpcIlaria", "NpcIlariaSkirt", "NpcIsolde", "NpcIsoldeGown", "NpcIsoldeSleeve", "NpcJoe", "NpcJoeCuff", "NpcJoeTowel", "NpcLivia", "NpcLiviaGown", "NpcLucan", "NpcLucanCap", "NpcLucanTails", "NpcLuprecal", "NpcLuprecalRobe", "NpcMagsBelt", "NpcMagsHod", "NpcMagsKnee", "NpcMarisol", "NpcMarisolGown", "NpcNell", "NpcNellSkirt", "NpcNim", "NpcNimApron", "NpcOrrin", "NpcOrrinSkirt", "NpcOttilie", "NpcOttilieArm", "NpcOttilieCoif", "NpcOttilieSkirt", "NpcOttilieSleeve", "NpcPell", "NpcPellSkirt", "NpcReeve", "NpcReeveBelt", "NpcReeveHat", "NpcRosamund", "NpcRosamundSkirt", "NpcSanguinius", "NpcSanguiniusRobe", "NpcSaule", "NpcSauleBelt", "NpcSauleHat", "NpcShoe", "NpcSorter", "NpcSorterMask", "NpcSorterSkirt", "NpcSoulful", "NpcSoulfulBelt", "NpcStallkeeper", "NpcStallkeeperSkirt", "NpcTeo", "NpcTeoBelt", "NpcTolliver", "NpcTolliverBelt", "NpcTolliverHat", "NpcVennCape", "NpcVennCord", "NpcWat", "NpcWatApron", "NpcWenna", "NpcWennaSkirt", "NpcYsolde", "NpcYsoldeArm", "NpcYsoldeBelt" }) do
+for _, name in ipairs({ "NpcAldithCord", "NpcAldithScarf", "NpcAldithSkirt", "NpcAncelBelt", "NpcAncelCloak", "NpcAncelHat", "NpcAnselm", "NpcAnselmHat", "NpcAnselmRobe", "NpcBettine", "NpcBettineScarf", "NpcBettineSkirt", "NpcBettineSleeve", "NpcBrannagh", "NpcBrannaghBelt", "NpcBrannaghWall", "NpcCassio", "NpcCassioBelt", "NpcCassioRing", "NpcCorradoBelt", "NpcCorradoCap", "NpcCorradoCape", "NpcCorradoCuff", "NpcCorradoSleeve", "NpcCorvin", "NpcCorvinBelt", "NpcCorvinHat", "NpcCorwen", "NpcCorwenBelt", "NpcCorwenForearm", "NpcCorwenGlove", "NpcCorwenHand", "NpcCorwenSleeve", "NpcGunnhild", "NpcGunnhildApron", "NpcHaggler", "NpcHagglerKilt", "NpcHagglerPad", "NpcHaldor", "NpcHaldorGlove", "NpcHaldorPad", "NpcHarlBelt", "NpcHarlHood", "NpcHarlMantle", "NpcHesper", "NpcHesperSkirt", "NpcHolt", "NpcHoltSkirt", "NpcIlaria", "NpcIlariaSkirt", "NpcIsolde", "NpcIsoldeGown", "NpcIsoldeSleeve", "NpcJoe", "NpcJoeCuff", "NpcJoeTowel", "NpcLivia", "NpcLiviaGown", "NpcLucan", "NpcLucanCap", "NpcLucanTails", "NpcLuprecal", "NpcLuprecalRobe", "NpcMagsBelt", "NpcMagsHod", "NpcMagsKnee", "NpcMarisol", "NpcMarisolGown", "NpcNell", "NpcNellSkirt", "NpcNim", "NpcNimApron", "NpcOrrin", "NpcOrrinSkirt", "NpcOttilie", "NpcOttilieArm", "NpcOttilieCoif", "NpcOttilieSkirt", "NpcOttilieSleeve", "NpcPell", "NpcPellSkirt", "NpcReeve", "NpcReeveBelt", "NpcReeveHat", "NpcRosamund", "NpcRosamundSkirt", "NpcSanguinius", "NpcSanguiniusRobe", "NpcSaule", "NpcSauleBelt", "NpcSauleHat", "NpcShoe", "NpcSorter", "NpcSorterMask", "NpcSorterSkirt", "NpcSoulful", "NpcSoulfulBelt", "NpcStallkeeper", "NpcStallkeeperSkirt", "NpcTeo", "NpcTeoBelt", "NpcTobin", "NpcTobinBelt", "NpcTolliver", "NpcTolliverBelt", "NpcTolliverHat", "NpcVennCape", "NpcVennCord", "NpcWat", "NpcWatApron", "NpcWenna", "NpcWennaSkirt", "NpcYsolde", "NpcYsoldeArm", "NpcYsoldeBelt" }) do
 	if not meshes:FindFirstChild(name) then table.insert(absent, name) end
 end
 note("pieces missing: " .. #absent .. " " .. table.concat(absent, " "))
