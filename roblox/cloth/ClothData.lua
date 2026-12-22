@@ -43,7 +43,7 @@ local ClothData = {
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
 		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
+		-- Hunters' coat skirts (hide sets): one thick hide, open in front, one tail lapped over the other behind; knee, mid-calf and ankle length.
 		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
@@ -104,6 +104,7 @@ local ClothData = {
 	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
 	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
 	CarryCling = 1.2, -- ...and against it
+	Follow = 20, -- how fast the drawn sheet closes in on the simulated one, per second: lower is calmer, higher shows every knock of a knee
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
 	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)

@@ -23,6 +23,7 @@ type Entry = {
 	cloth: Solver.Cloth,
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
+	shown: { vector }, -- where each point is drawn, in the part's space (see Data.Follow)
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -116,7 +117,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -366,6 +367,7 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	end
 end
 
+local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -376,6 +378,7 @@ local function advance(entry: Entry, dt: number)
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
 		entry.hanging, entry.from, entry.share = false, nil, 0
+		table.clear(entry.shown)
 	end
 	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
@@ -386,10 +389,19 @@ local function advance(entry: Entry, dt: number)
 		outward = outward, inward = Data.InwardSlack,
 		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
+	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go.
+	local shown, follow = entry.shown, 1 - math.exp(-Data.Follow * dt)
+	for i, p in ipairs(cloth.pos) do
+		local to = partCFrame:PointToObjectSpace(p :: any) :: any
+		local was = i > cols and shown[i] or to
+		shown[i] = was + (to - was) * follow
+		drawn[i] = (partCFrame * (shown[i] :: any)) :: any
+	end
 	for row = 2, rows do
 		for col = 1, cols do
 			local i = (row - 1) * cols + col
-			entry.bones[i].WorldCFrame = frameAt(cloth.pos, cols, rows, col, row) * entry.offset[i]
+			entry.bones[i].WorldCFrame = frameAt(drawn, cols, rows, col, row) * entry.offset[i]
 		end
 	end
 end

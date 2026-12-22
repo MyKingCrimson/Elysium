@@ -103,7 +103,7 @@ local ClothData = {
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
 		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		-- Hunters' coat skirts (hide sets): split at the back and both sides to clear a saddle; knee, mid-calf and ankle length.
+		-- Hunters' coat skirts (hide sets): one thick hide, open in front, one tail lapped over the other behind; knee, mid-calf and ankle length.
 		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.38, RightFoot = 0.38 } },
@@ -164,6 +164,7 @@ local ClothData = {
 	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
 	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
 	CarryCling = 1.2, -- ...and against it
+	Follow = 20, -- how fast the drawn sheet closes in on the simulated one, per second: lower is calmer, higher shows every knock of a knee
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
 	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)
@@ -200,9 +201,9 @@ return {
 	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
 	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
 	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
-	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.046, Length = 1.553 },
-	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.046, Length = 2.276 },
-	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 1.046, Length = 2.730 },
+	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.046, Length = 1.619 },
+	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.046, Length = 2.347 },
+	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 6, Width = 1.046, Length = 2.802 },
 	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
 	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
 	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
@@ -210,9 +211,13 @@ return {
 	ArmCloak = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
 	ArmCloakTorn = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
 	ArmCloakGilt = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
+	GownSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 0.622, Length = 2.149 },
+	SweptSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 0.622, Length = 1.084 },
+	FinTrain = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 0.622, Length = 2.012 },
+	CoatTails = { PinMid = Vector3.new(0.0000, 0.0200, 0.2388), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 8, Rows = 5, Width = 2.051, Length = 1.117 },
+	LadyGown = { PinMid = Vector3.new(-0.0000, 0.1300, -0.5501), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 13, Rows = 6, Width = 1.120, Length = 2.127 },
 	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
 	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
-	LadyGown = { PinMid = Vector3.new(-0.0000, 0.0600, -0.5501), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 13, Rows = 6, Width = 1.120, Length = 2.082 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -773,6 +778,7 @@ type Entry = {
 	cloth: Solver.Cloth,
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
+	shown: { vector }, -- where each point is drawn, in the part's space (see Data.Follow)
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -866,7 +872,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -1116,6 +1122,7 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	end
 end
 
+local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -1126,6 +1133,7 @@ local function advance(entry: Entry, dt: number)
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
 		entry.hanging, entry.from, entry.share = false, nil, 0
+		table.clear(entry.shown)
 	end
 	carry(entry, partCFrame, dt)
 	local here = partCFrame.Position
@@ -1136,10 +1144,19 @@ local function advance(entry: Entry, dt: number)
 		outward = outward, inward = Data.InwardSlack,
 		fall = fallOf(entry, outward), boxes = blocksOf(entry), late = underOf(entry, outward),
 	})
+	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go.
+	local shown, follow = entry.shown, 1 - math.exp(-Data.Follow * dt)
+	for i, p in ipairs(cloth.pos) do
+		local to = partCFrame:PointToObjectSpace(p :: any) :: any
+		local was = i > cols and shown[i] or to
+		shown[i] = was + (to - was) * follow
+		drawn[i] = (partCFrame * (shown[i] :: any)) :: any
+	end
 	for row = 2, rows do
 		for col = 1, cols do
 			local i = (row - 1) * cols + col
-			entry.bones[i].WorldCFrame = frameAt(cloth.pos, cols, rows, col, row) * entry.offset[i]
+			entry.bones[i].WorldCFrame = frameAt(drawn, cols, rows, col, row) * entry.offset[i]
 		end
 	end
 end

@@ -121,6 +121,11 @@ def joint(tone, z, r=0.46):
                 relief=lambda c: 0.020 * (noise(c.x * 0.5, c.y * 2.4, 3.0, 6) - 0.5))
 
 
+def wrist(tone, r=0.45):
+    """The same for a wrist, worn by a glove without a tall cuff: a rounded end inside the sleeve, so a bent hand shows no bare gap."""
+    return limb("Wrist", [(0.10, 0.495, 0.495), (0.165, 0.495, 0.495), (0.20, r * 0.96, r * 0.96), (0.32, r * 0.74, r * 0.74), (0.38, r * 0.4, r * 0.4), (0.385, 0.004, 0.004)], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=6, tone=tone, rims="")
+
+
 ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
 
 
