@@ -32,6 +32,11 @@ middle is at (-7035.3, 4919.5), 2 studs from the smith (the bar lies there); no 
    village, `true` in the new one.
 4. F2 menu, NPCs tab: spawn one townsperson, one keeper, one child.
 
+### If daily life has to wait
+Run `life_switch.lua` straight after `install_lore.lua` (EDIT mode; `ON = false` is how it is saved): nobody walks, works, looks up or waves,
+and there is no smoke or spark; quest people, talk, barks and the journal stay. Leave out steps that need the tools in hands and the
+measuring below. To wake it later: set `ON = true` and run it again. Installing `install_lore.lua` again wakes it too.
+
 ## Measure
 Focused window, one Studio open, wait 30 s after the first Play. Server bar: `game.ServerStorage.SetClock:Invoke(9)`. Client bar:
 `_G.LIFE_LABEL = "stall 9h"` and then the text of `measure.lua`.

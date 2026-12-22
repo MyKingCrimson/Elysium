@@ -8,6 +8,7 @@ Dependencies: sculpt.py, forge.py, npc_gear.py, npc_road.py, npc_waystations.py.
 from __future__ import annotations
 
 import numpy as np
+from mathutils import Matrix
 
 import forge
 import sculpt as S
@@ -288,7 +289,9 @@ def cooper():
         ring = lambda u: (x + r * np.sin(2 * np.pi * u), y + 0 * u, top - (r - r * np.cos(2 * np.pi * u)) / 0.8)
         return S.loop(name, "Timber", ring, (0.035, 0.07), 28, 4, side=(0, 1, 0), square=5, families=[family])
     square = lambda t: np.sign(t) * np.abs(t) ** 0.45
-    strap = S.loop("HoopStrap", "Leather", lambda u: (0.5 + 0 * u, -0.66 * square(np.sin(2 * np.pi * u)), 0.62 + 0.37 * square(np.cos(2 * np.pi * u))), (0.09, 0.03), 24, 4, side=(1, 0, 0), square=5, families=["Cloth#6E4A2C~s0.7"])
+    # over the shoulder: down to the hoops in front, down to the belt behind
+    back = lambda u: np.where(np.cos(2 * np.pi * u) > 0, 0.62 + 0.37 * square(np.cos(2 * np.pi * u)), 0.62 + (0.37 + 1.3 * (np.sin(2 * np.pi * u) < 0)) * square(np.cos(2 * np.pi * u)))
+    strap = S.loop("HoopStrap", "Leather", lambda u: (0.5 + 0 * u, -0.66 * square(np.sin(2 * np.pi * u)), back(u)), (0.09, 0.03), 24, 4, side=(1, 0, 0), square=5, families=["Cloth#6E4A2C~s0.7"])
     return _on("UpperTorso", [strap, hoop(0.56, 0.44, -0.62, 0.42, "HoopA", "Cloth#CFA76C~s0.8"), hoop(0.46, 0.54, -0.68, 0.38, "HoopB", "Cloth#A67A46~s0.8")])
 
 
@@ -545,9 +548,12 @@ def shepherd():
     """A whole sheepskin over the shoulders, wool outward, tied by its forelegs on the chest."""
     curl = lambda u, v: np.sin(v * 150 + 2.6 * np.sin(u * 41 + 1.7 * np.sin(v * 23))) * np.sin(u * 62 + 2.2 * np.sin(v * 71))  # tight locks, no stripes
     ragged = lambda u, v: 0.05 * np.sin(v * 47) * np.sin(v * 19)
-    skin = _cape("Fleece", [FLEECE, FLEECE_DARK, "Leather#9A7650~s3~h0.5"], -0.1, -0.85, 0.045, lambda u, v: np.where(u > 0.97 + ragged(u, v), 2, np.where(curl(u, v) < -0.5, 1, 0)), lambda u, v: 0.045 * curl(u, v) + 0.03, 1.24, 4)
+    skin = _cape("Fleece", [FLEECE, FLEECE_DARK, "Cloth#CDA878~s1.2"], -0.1, -0.85, 0.045, lambda u, v: np.where(u > 0.97 + ragged(u, v), 2, np.where(curl(u, v) < -0.5, 1, 0)), lambda u, v: 0.045 * curl(u, v) + 0.03, 1.24, 4)
+    lining = _moved(_cape("Lining", ["Cloth#D2AE80~s1.2"], -0.08, -0.82, 0.045, wide=1.24, folds=4), (0, 0, 0))
+    for o in lining:  # just inside the wool: the hide side, light, for when an arm goes up
+        o.data.transform(Matrix.Diagonal((0.968, 0.95, 1, 1)))
     legs = [S.bar(f"Foreleg{s}", "Cloth", [(0.46 * s, -0.7, 0.42), (0.2 * s, -0.8, 0.3), (0.04 * s, -0.84, 0.2), (0.13 * s, -0.85, -0.16), (0.16 * s, -0.84, -0.42)], [(0.16, 0.06), (0.11, 0.06), (0.07, 0.06), (0.09, 0.05), (0.05, 0.03)], side=(1, 0, 0), fine_family=(FLEECE, FLEECE_DARK)[s > 0], smooth=1) for s in (-1, 1)]
-    return _on("UpperTorso", [skin, legs, S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, at=(0, -0.88, 0.2), rot=(90, 0, 0), fine_family=FLEECE_DARK)])
+    return _on("UpperTorso", [skin, lining, legs, S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, at=(0, -0.88, 0.2), rot=(90, 0, 0), fine_family=FLEECE_DARK)])
 
 
 def shepherd_hood():
@@ -789,21 +795,40 @@ def guard_hat():
     return _on("Head", [hat, rivets])
 
 
+# The house mark of the wine merchant, as on the yard's gate pillar and the wine wagon: points of the picture, x from the middle, y down.
+EAGLE_WING = ((-26, -58), (-58, -72), (-129, -86), (-138, -8), (-109, 17), (-103, -35), (-105, 25), (-79, 41), (-69, -20), (-73, 42), (-48, 50), (-32, -5), (-10, 0))
+EAGLE_BODY = ((-26, -58), (-27, -85), (-10, -97), (13, -96), (29, -77), (28, -58), (35, -8), (16, 38), (39, 75), (0, 100), (-39, 88), (-16, 40), (-32, -2))
+EAGLE_BEAK = ((-17, -91), (-38, -88), (-56, -69), (-30, -62), (-25, -80))
+EAGLE_GOLD = (((-113, -69), (-54, -54), (-42, -45), (-46, -37), (-107, -58)), ((113, -69), (54, -54), (42, -45), (46, -37), (107, -58)),
+              *(((-13, y - 5), (0, y), (17, y - 5), (0, y + 7)) for y in (-26, -4, 18)))
+EAGLE_RED = (((-16, -82), (-9, -86), (-4, -79), (-11, -75)), ((-12, 50), (-9, 50), (-19, 88), (-25, 88)), ((13, 47), (16, 47), (26, 80), (20, 82)))
+
+
+def _eagle(x, y):
+    """0 = ground, 1 = ivory, 2 = gold, at points of the picture."""
+    def within(points):
+        hit = np.zeros(np.broadcast(x, y).shape, bool)
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            if y0 != y1:
+                hit ^= ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+        return hit
+    out = (within(EAGLE_WING) | within(tuple((-a, b) for a, b in EAGLE_WING)) | within(EAGLE_BODY)).astype(int)
+    for gold in (EAGLE_BEAK, *EAGLE_GOLD):
+        out = np.where(within(gold), 2, out)
+    for red in EAGLE_RED:
+        out = np.where(within(red), 0, out)
+    return out
+
+
 def guard():
-    """The merchant's tabard over the quilting: wine red, his house's grapes in pale gold on the chest and the back."""
-    def grapes_(u, v):
-        z, x = (0.74 - 1.5 * u), (v - 0.5) * 1.3
-        out = np.zeros(np.broadcast(u, v).shape, bool)
-        for row, count in enumerate((4, 3, 2, 1)):
-            for k in range(count):
-                out = out | (np.hypot(x - 0.17 * (k - (count - 1) / 2), z - (0.3 - 0.15 * row)) < 0.074)
-        leaf = (np.abs(x) < 0.26 * np.clip(1 - np.abs(z - 0.46) / 0.1, 0, 1)) | ((np.abs(x) < 0.02) & (z > 0.4) & (z < 0.6))
-        return out | leaf
-    edge = lambda u, v: np.minimum(np.minimum(v, 1 - v) * 1.3, 1 - u) < 0.045
+    """The merchant's tabard over the quilting: wine red, the house's ivory eagle on the chest and the back."""
+    mark = lambda u, v: _eagle((v - 0.5) * 1.3 * 250, (1.5 * u - 0.73) * 250)
+    edge = lambda u, v: np.minimum(np.minimum(v, 1 - v) * 1.3, 1 - u) < 0.03
     cloths = []
     for side in (-1, 1):
         surf = lambda u, v, side=side: ((v - 0.5) * 1.3 * (1 if side < 0 else -1), side * (0.585 + 0.03 * u), 0.76 - 1.5 * u)
-        cloths.append(S.skin(f"Tabard{side}", "Cloth", surf, (0, 0.5, 1), np.linspace(0, 1, 5), 0.035, lambda u, v: 0.012 * (grapes_(u, v) | edge(u, v)), [GARNET, "Cloth#E0C684~s1"], lambda u, v: (grapes_(u, v) | edge(u, v)).astype(int), fine=(300, 260)))
+        cloths.append(S.skin(f"Tabard{side}", "Cloth", surf, (0, 0.5, 1), np.linspace(0, 1, 5), 0.035, lambda u, v: 0.01 * ((mark(u, v) > 0) | edge(u, v)), [GARNET, "Cloth#E8D6B4~s1", "Cloth#DCA440~s1"],
+                             lambda u, v: np.where(edge(u, v), 2, mark(u, v)), fine=(360, 320)))
     over = [S.bar(f"Shoulder{x}", "Cloth", [(x, -0.6, 0.7), (x, -0.5, 0.85), (x, 0, 0.87), (x, 0.5, 0.85), (x, 0.6, 0.7)], [(0.17, 0.02)] * 5, side=(1, 0, 0), fine_family=GARNET, follow=True) for x in (-0.46, 0.46)]
     return _on("UpperTorso", [cloths, over])
 
@@ -825,16 +850,13 @@ def mallet():
 
 
 def bunch():
-    """One bunch of dark grapes with its leaf, lying on an open hand (0, 0, 0)."""
+    """One bunch of dark grapes with its leaf, lying on an open hand (0, 0, 0): big round berries, few enough to tell apart."""
+    ball = [(0.155 * np.sin(t), 0.155 * np.cos(t)) for t in np.linspace(0, np.pi, 17)]
     berries = []
-    for k in range(30):
-        t = k / 29
-        a, wide = 2.4 * k, 0.21 * (1 - t) ** 0.7 + 0.03
-        ball = forge.lathe(f"Grape{k}", ("Cloth#6A2E62~s0.5", "Cloth#552250~s0.5", "Cloth#7E3E74~s0.5")[k % 3], [(0, 0.095), (0.067, 0.067), (0.095, 0), (0.067, -0.067), (0, -0.095)], 12)
-        berries.append(S.detail(forge.place(ball, at=(-0.3 + 0.72 * t, wide * np.cos(a), 0.12 + 0.6 * wide * np.sin(a)))))
-    core = S.bar("Core", "Cloth", [(-0.4, 0, 0.12), (-0.24, 0, 0.13), (0.1, 0, 0.12), (0.46, 0, 0.1)], [(0.1, 0.1), (0.24, 0.2), (0.17, 0.15), (0.05, 0.05)], segs=8, square=2, fine_family="Cloth#552250~s0.5", smooth=1)
-    leaf = _box("Leaf", "Cloth", (0.34, 0.36, 0.03), (-0.42, 0.04, 0.32), "Cloth#6F9440~s1", (10, -18, 30))
-    return _prop([core, berries, leaf, _rod("Stem", (-0.36, 0, 0.14), (-0.62, 0.03, 0.26), 0.028, "Cloth#7A5A34~s1", "Timber", 5)])
+    for k, (x, y, z) in enumerate(((-0.34, -0.2, 0.15), (-0.34, 0.2, 0.15), (-0.32, 0, 0.36), (-0.1, -0.29, 0.15), (-0.1, 0.02, 0.16), (-0.1, 0.3, 0.15), (-0.1, -0.15, 0.4), (-0.1, 0.16, 0.41), (0.14, -0.2, 0.15), (0.14, 0.17, 0.15), (0.13, 0.0, 0.37), (0.36, -0.1, 0.14), (0.37, 0.15, 0.14), (0.58, 0.02, 0.13))):
+        berries.append(S.turned(f"Grape{k}", "Cloth", [(0, 0.155), (0.11, 0.11), (0.155, 0), (0.11, -0.11), (0, -0.155)], 9, at=(x, y, z), fine_profile=ball, fine_family=("Cloth#7A3672~s0.5", "Cloth#6A2C62~s0.5", "Cloth#8C4684~s0.5")[k % 3]))
+    leaf = _box("Leaf", "Cloth", (0.34, 0.36, 0.03), (-0.5, 0.04, 0.42), "Cloth#6F9440~s1", (10, -18, 30))
+    return _prop([berries, leaf, _rod("Stem", (-0.36, 0, 0.3), (-0.72, 0.03, 0.4), 0.032, "Cloth#7A5A34~s1", "Timber", 5)])
 
 
 ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
