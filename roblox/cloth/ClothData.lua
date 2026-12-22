@@ -108,6 +108,7 @@ local ClothData = {
 	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
 	CarryCling = 1.2, -- ...and against it
 	Follow = 40, -- how fast the drawn sheet closes in on the simulated one, per second: lower is calmer, higher shows every knock of a knee
+	FollowTurn = 0, -- how much of a turn on the feet the drawn sheet makes at once
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
 	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)

@@ -23,7 +23,7 @@ type Entry = {
 	cloth: Solver.Cloth,
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
-	shown: { vector }, -- where each point is drawn, in the part's space (see Data.Follow)
+	shown: { vector }, -- where each point is drawn, from the middle of the part (see Data.Follow)
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -411,7 +411,9 @@ local function advance(entry: Entry, dt: number)
 		entry.hanging, entry.from, entry.share, entry.hang = false, nil, 0, nil
 		table.clear(entry.shown)
 	end
+	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
 	carry(entry, partCFrame, dt)
+	local with = math.max(entry.share, Data.FollowTurn)
 	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
@@ -430,13 +432,20 @@ local function advance(entry: Entry, dt: number)
 		hang = hang, boxes = if hang then nil else boxes,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
-	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go.
-	local shown, follow = entry.shown, 1 - math.exp(-Data.Follow * dt)
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
+	-- body, but not when it only turns on its feet: the hem would be flung round with it.
+	local shown, follow, middle = entry.shown, 1 - math.exp(-Data.Follow * dt), here :: any
 	for i, p in ipairs(cloth.pos) do
-		local to = partCFrame:PointToObjectSpace(p :: any) :: any
+		local to = p - middle
 		local was = i > cols and shown[i] or to
+		if spun then was += ((spun * (was :: any)) - was) * with end
 		shown[i] = was + (to - was) * follow
-		drawn[i] = (partCFrame * (shown[i] :: any)) :: any
+		drawn[i] = middle + shown[i]
+		if outward and i > cols then -- late, but never through the back
+			local col = (i - 1) % cols + 1
+			local short = -Data.InwardSlack - vector.dot(drawn[i] - entry.pins[col], outward[col])
+			if short > 0 then drawn[i] += outward[col] * short end
+		end
 	end
 	for row = 2, rows do
 		for col = 1, cols do
