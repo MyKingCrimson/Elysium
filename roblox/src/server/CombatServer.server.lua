@@ -327,18 +327,25 @@ local function register(char, player)
 	giveWeapon(char, f.weapon)
 	publishBuild(f)
 	publishWeaponLevel(f)
+	local onPlayer = {} -- connections on the player outlive the character: dropped with it below
 	if player then
 		for _, skill in ipairs({ "Strength", "Dexterity", "Magic" }) do
-			player:GetAttributeChangedSignal(skill .. "Level"):Connect(function()
+			table.insert(onPlayer, player:GetAttributeChangedSignal(skill .. "Level"):Connect(function()
 				if fighters[char] == f then publishBuild(f) end
-			end)
+			end))
 		end
-		player:GetAttributeChangedSignal("BuildOverride"):Connect(function()
+		table.insert(onPlayer, player:GetAttributeChangedSignal("BuildOverride"):Connect(function()
 			if fighters[char] == f then publishBuild(f) end
-		end)
-		player:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function()
+		end))
+		table.insert(onPlayer, player:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function()
 			if fighters[char] == f then publishWeaponLevel(f) end
-		end)
+		end))
+		-- the weapon in hand or its class (light, medium, heavy) learned something
+		table.insert(onPlayer, player.AttributeChanged:Connect(function(name)
+			if fighters[char] == f and (name == "WeaponXP_" .. f.weapon or name == "LightLevel" or name == "MediumLevel" or name == "HeavyLevel") then
+				publishWeaponLevel(f)
+			end
+		end))
 	end
 	char:GetAttributeChangedSignal("BuildOverride"):Connect(function() publishBuild(f) end)
 	char:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function() publishWeaponLevel(f) end)
@@ -352,6 +359,8 @@ local function register(char, player)
 		if not parent then
 			fighters[char] = nil
 			npcPushes[f] = nil
+			for _, c in ipairs(onPlayer) do c:Disconnect() end
+			table.clear(onPlayer)
 		end
 	end)
 	return f
