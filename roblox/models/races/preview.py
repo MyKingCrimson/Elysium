@@ -1,7 +1,8 @@
 """Review renders of a people: body, drawn clothes, face, hair and race parts, as the game will put them together.
 
 Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
-Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>.
+Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>,
+PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts).
 Needs the hair branch (HAIR_REPO, models/hair), the armour branch (ARMOUR_REPO, models/items) and face pictures in FACE_DIR/p_<People>_1.png,
 which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
 """
@@ -28,13 +29,20 @@ import forge  # noqa: E402
 import mannequin  # noqa: E402
 import race_parts  # noqa: E402
 
-FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a"}
+FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a", "wood": "#5a4632"}
 METAL = {"gold", "iron"}
-R.DYES["wolf"] = "#6b5a48"
+R.DYES |= {"wolf": "#6b5a48", "copper": "#7a3518", "flax": "#cdbb8a"}
 # height, width, depth, head; skin, part dye, fur; hair style and dye; clothes; old meshes (name, channel, size, offset)
 LOOKS = {
     "Tiefling": ((1.0, .98, .98, 1.0), "#a8514c", "#6e5e52", "#2a1c1c", ("SidePart", "black"), "LinenShirt#4a4346+ClothTrousers#4a3c3c"),
     "Werewolf": ((1.14, 1.12, 1.1, 1.0), "#b07a52", "#6b5a48", "#6b5a48", ("SidePart", "wolf"), "LeatherJack#9a8a6a+LeatherBreeches#5e5042"),
+    "Human": ((1.0, 1.0, 1.0, 1.0), "#e2b48f", "#ffffff", "#4f3220", ("Tousled", "brown"), "LinenShirt#d8cfbd+ClothTrousers#6a5a48"),
+    "Dwarf": ((.8, 1.25, 1.2, 1.1), "#c58f6c", "#ffffff", "#7a3518", ("SlickBack", "copper"), "LeatherJack#b9a27a+LeatherBreeches#5a4a3a"),
+    "Vampire": ((1.05, .88, .9, .97), "#efe6dc", "#ffffff", "#241d1c", ("SlickLong", "black"), "LinenShirt#7a2e30+ClothTrousers#2e2628"),
+    "HighElf": ((1.08, .9, .9, .96), "#eadfd6", "#c9a85c", "#cdbb8a", ("LongStraight", "flax"), "LinenShirt#e6e0d2+ClothTrousers#6e6a7a"),
+    "WoodElf": ((1.0, .92, .92, .98), "#4b3c3a", "#ffffff", "#dedad0", ("ElvenHalf", "white"), "LinenShirt#7d8a6a+ClothTrousers#4a4a3a"),
+    "Orc": ((1.08, 1.2, 1.15, 1.05), "#7f8c62", "#efe4cc", "#2a2a1c", ("Topknot", "black"), "LeatherJack#8a7a5a+LeatherBreeches#4a4032"),
+    "Vanir": ((1.0, .96, .96, 1.0), "#a8b49a", "#7f9a4e", "#4a5a3a", ("Feathered", "moss"), "LinenShirt#b3a98a+ClothTrousers#56523e"),
     "Aesir": ((1.06, 1.05, 1.0, 1.0), "#cdb9a6", "#e6dcc6", "#8a8478", ("LongLocs", "ash"), "AesirWeave#aab2b6+AesirGreaveweave#7a7e82"),
 }
 CLEAR = {"Horns": 1.35, "Graft": 1.2, "Growth": 1.2}  # RaceBodies.CFG.HairClearance (old meshes only)
@@ -50,6 +58,7 @@ def lighter(h):
 
 def dye(people, channel):
     _, skin, part, fur, _, _ = LOOKS[people]
+    part = os.environ.get("PREVIEW_DYE", part)
     return {"skin": skin, "skinDark": darker(skin, .78), "hair": fur, "hairTip": lighter(fur), "part": part, "partDark": darker(part, .78)}.get(channel) or FIXED[channel]
 
 

@@ -83,7 +83,7 @@ def mane():
     p = Part()
     place = lambda a, r, z: np.array([math.sin(math.radians(a)) * r, -math.cos(math.radians(a)) * r, z])
     # (angle, distance out, height) at the root, the middle and the tip; 0 is the front, 90 the side
-    under = [((44, .50, -.34), (46, .70, -.58), (40, .80, -.90)), ((80, .52, -.24), (84, .74, -.44), (84, .98, -.62)),
+    under = [((44, .50, -.34), (46, .69, -.52), (42, .78, -.72)), ((80, .52, -.24), (84, .74, -.44), (84, .98, -.62)),
              ((122, .52, -.24), (126, .76, -.46), (128, .98, -.70)), ((164, .51, -.24), (166, .74, -.54), (170, .82, -1.00))]
     over = [((68, .57, .12), (70, .76, -.12), (62, 1.00, -.34)), ((58, .55, -.16), (60, .76, -.38), (52, .94, -.66)),
             ((100, .56, .0), (102, .78, -.22), (102, 1.08, -.44)), ((143, .56, -.02), (145, .80, -.30), (148, .98, -.70))]
@@ -91,7 +91,9 @@ def mane():
         for k, lock in enumerate(locks):
             pts = [place(*q) for q in lock]
             S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=7, taper=.16, root=.9, shade=shade, point=1.15)
-    return p.both()
+    p.both()
+    S.tuft(p, [(0, -.50, -.46), (0, -.66, -.58), (0, -.70, -.76)], .13, .08, (0, -1, .4), rings=5, taper=.16, root=.9, shade=(.46, .66, .8), point=1.15)
+    return p
 
 
 def ears_wolf():
@@ -135,12 +137,168 @@ def cuff_fur():
     p = Part()
     c, d = np.array([.49, .49, 0]), S.unit(np.array([.8, 1.0, 0]))
     side = np.array([-d[1], d[0], 0])
-    for z, L, w, lift, lean in ((-.12, .36, .13, .07, 0), (.08, .42, .16, .11, -.02), (.28, .46, .18, .15, .02), (.46, .50, .19, .20, 0)):
-        for s, t, shade in ((-1, .85, (.42, .60, .74)), (1, .85, (.42, .60, .74)), (0, 1.0, (.62, .92, 1.0))):
-            root = c + side * s * .13 - d * (.06 + .05 * abs(s)) + [0, 0, z + .04 * s]
-            tip = side * (s * .05 + lean) + d * (lift * t + .05) + [0, 0, -L * t]
-            S.tuft(p, [root, root + d * (lift * .7 * t + .05) + [0, 0, -L * .42 * t], root + tip], w * (.8 if s else 1), .07, d + side * s * .5 + [0, 0, .3], rings=5, taper=.2, root=.85, shade=shade, point=1.2)
+    for z, L, w, lift in ((-.02, .46, .20, .09), (.24, .52, .23, .14), (.46, .56, .24, .20)):
+        for q, k, shade in ((-1, .82, (.42, .60, .74)), (1, .82, (.42, .60, .74)), (0, 1.0, (.62, .92, 1.0))):
+            root = c + side * q * .09 - d * (.08 + .05 * abs(q)) + [0, 0, z + .02 * q]
+            tip = side * q * .10 + d * (lift * k + .06) + [0, 0, -L * k]
+            S.tuft(p, [root, root + d * (lift * .75 * k + .07) + [0, 0, -L * .42 * k], root + tip], w * k, .09, d + side * q * .4 + [0, 0, .3], rings=6, taper=.2, root=.92, shade=shade, point=1.2)
     return p
+
+
+# --- Dwarf ---------------------------------------------------------------------------------------
+BEARD_LOCKS = (  # root, middle, tip, width: from the ear forward along the jaw, on the character's left
+    ((.50, -.26, -.30), (.54, -.66, -.60), (.50, -.80, -.98), .20, 0), ((.30, -.40, -.46), (.38, -.80, -.80), (.31, -.88, -1.24), .20, 0),
+    ((.55, -.14, .00), (.65, -.50, -.30), (.60, -.80, -.76), .19, 1), ((.45, -.34, -.24), (.54, -.76, -.58), (.44, -.92, -1.10), .21, 1),
+    ((.26, -.49, -.44), (.31, -.88, -.76), (.20, -.98, -1.38), .20, 1))
+
+
+def beard_locks(p, length=1.0, middle=True):
+    """Broad locks along the jaw that gather towards the chest, dark ones under light ones."""
+    half = Part()
+    for a, m, t, w, over in BEARD_LOCKS:
+        a, m, t = (np.array(q) for q in (a, m, t))
+        S.tuft(half, [a, a + (m - a) * [1, 1, .5 + .5 * length], a + (t - a) * [1, 1, length]], w, .10, [(.4, -1, .5), (.3, -1, .3), (.2, -1, .1)], rings=7, taper=.35, root=.85, point=1.35,
+               shade=(.62, .90, 1.0) if over else (.42, .58, .72))
+    half.both()
+    for ch in half.v:
+        p.add(ch, half.v[ch], half.f[ch], half.c[ch])
+    if middle:
+        S.tuft(p, [(0, -.52, -.46), (0, -.92, -.80), (0, -1.00, -.46 - 1.12 * length)], .23, .11, (0, -1, .2), rings=8, taper=.35, root=.85, point=1.35, shade=(.62, .92, 1.0))
+
+
+def beard_ring(p, at_, r, h=.10):
+    keys = ((-.5, .84), (-.36, 1.0), (.36, 1.0), (.5, .84))
+    c = np.array(at_, float)
+    p.loops("gold", [[c + [math.cos(t) * r * k, math.sin(t) * r * k * .85, z * h] for t in 2 * math.pi * np.arange(10) / 10] for z, k in keys], [[k] * 10 for k in (.55, .9, 1.0, .8)])
+
+
+def beard_full():
+    """A smith's full beard, broad at the jaw and long on the chest, its end held by a ring."""
+    p = Part()
+    beard_locks(p)
+    beard_ring(p, (0, -.985, -1.24), .175, .13)
+    return p
+
+
+def beard_twin():
+    """Two plaits with gold rings, hanging from a short beard."""
+    p = Part()
+    beard_locks(p, .62)
+    half = Part()
+    S.plait(half, [(.22, -.74, -.66), (.27, -.94, -1.00), (.28, -.94, -1.55)], .135, 1.9)
+    S.tuft(half, [(.28, -.94, -1.55), (.29, -.96, -1.68), (.28, -.94, -1.86)], .085, .07, (0, -1, 0), rings=4, taper=.3, root=.7)
+    for z, r in ((-1.02, .14), (-1.56, .115)):
+        beard_ring(half, (.27, -.94, z), r)
+    half.both()
+    for ch in half.v:
+        p.add(ch, half.v[ch], half.f[ch], half.c[ch])
+    return p
+
+
+def beard_plait():
+    """One heavy plait from the chin to the belt."""
+    p = Part()
+    beard_locks(p, .72, middle=False)
+    S.plait(p, [(0, -.60, -.52), (0, -.97, -.86), (0, -.98, -1.70)], .21, 2.4, rings=32, sides=6)
+    S.tuft(p, [(0, -.98, -1.70), (0, -1.00, -1.86), (0, -.98, -2.08)], .13, .10, (0, -1, 0), rings=5, taper=.3, root=.7)
+    beard_ring(p, (0, -.98, -1.70), .165, .12)
+    return p
+
+
+# --- Vampire -------------------------------------------------------------------------------------
+def ears_bat():
+    """Sharp ears laid back like a bat's in flight."""
+    p = Part()
+    S.ear(p, [(.55, -.04, -.10), (.73, .06, .06), (.88, .28, .30), (.95, .54, .66)], [(0, .115), (.2, .155), (.5, .105), (.8, .042), (1, .008)], (.45, -1, .15), cup=.055, thick=.045, rings=12, inner=(.70, .58, .58))
+    return p.both()
+
+
+# --- Elves ---------------------------------------------------------------------------------------
+def ears_long():
+    """The long, level ears of the High Seers."""
+    p = Part()
+    S.ear(p, [(.55, -.03, -.05), (.84, .02, .03), (1.22, .14, .18), (1.62, .32, .42)], [(0, .115), (.2, .150), (.5, .095), (.8, .042), (1, .008)], (.25, -1, .1), cup=.05, thick=.045, rings=12, inner=(.84, .70, .66))
+    return p.both()
+
+
+def circlet_seer():
+    """A thread of gold low on the brow that runs into the hair, with a drop over the eyes."""
+    p = Part()
+    arc = [(math.sin(math.radians(a)) * .635, -math.cos(math.radians(a)) * .635, .27 + .10 * abs(a / 80) ** 1.5) for a in range(-80, 81, 16)]
+    S.tube(p, arc, .020, "part", rings=22, sides=6, shade=1.0)
+    S.stud(p, (0, -.63, .30), (0, -1, .1), .050, "gem", sides=6, high=1.0)
+    S.tuft(p, [(0, -.64, .26), (0, -.65, .20), (0, -.64, .13)], .026, .025, (0, -1, 0), rings=4, channel="part", taper=.5, root=.4)
+    return p
+
+
+def ears_droop():
+    """The Swampborn's broad ears: long, thin-boned leaves that hang under their own weight."""
+    p = Part()
+    S.ear(p, [(.55, -.03, .00), (.86, .00, .05), (1.20, .06, -.10), (1.40, .10, -.46)], [(0, .12), (.25, .195), (.55, .165), (.8, .085), (1, .010)], (.2, -1, .15), cup=.055, thick=.045, rings=14, inner=(.66, .60, .64), notch=((.56, .74, .28),))
+    return p.both()
+
+
+# --- Orc -----------------------------------------------------------------------------------------
+def ears_orc():
+    """Short, thick ears with a piece missing."""
+    p = Part()
+    S.ear(p, [(.55, -.02, -.02), (.74, .04, .03), (.96, .12, .15)], [(0, .13), (.3, .155), (.65, .085), (1, .012)], (.35, -1, 0), cup=.05, thick=.06, rings=11, notch=((.38, .56, .45),))
+    return p.both()
+
+
+def tusks(points, r, rings):
+    p = Part()
+    S.horn(p, points, r, .012, ridges=rings, depth=.07, sides=8, flat=.9, keel=.08, fade=.45, shade=(.62, .92, 1.0), taper=1.25)
+    return p.both()
+
+
+def tusks_lip():
+    """Straight tusks over the upper lip."""
+    return tusks([(.20, -.52, -.40), (.29, -.67, -.40), (.36, -.70, -.28), (.37, -.67, -.10)], .082, 2)
+
+
+def tusks_boar():
+    """A boar's tusks: out past the cheeks and up."""
+    return tusks([(.20, -.50, -.38), (.40, -.70, -.40), (.62, -.70, -.22), (.68, -.62, .10)], .100, 4)
+
+
+# --- Vanir ---------------------------------------------------------------------------------------
+def growth(p, leaves, blossom=False):
+    """Living branches that grow from the temples and rise behind the ears."""
+    S.tube(p, [(.50, -.06, .30), (.68, .00, .50), (.86, .12, .80), (.92, .22, 1.16)], ((0, .062), (.6, .042), (1, .014)), "wood", rings=12, sides=7, shade=((0, .6), (.5, .85), (1, 1)))
+    S.tube(p, [(.76, .05, .62), (.96, -.02, .72), (1.12, -.04, .92)], ((0, .036), (1, .012)), "wood", rings=7, sides=6)
+    S.tube(p, [(.88, .15, .92), (.80, .34, 1.06), (.80, .46, 1.24)], ((0, .030), (1, .010)), "wood", rings=6, sides=6)
+    for k, (root, tip, w) in enumerate(leaves):
+        S.leaf(p, root, tip, w, S.unit(np.array([.35, -1, .45])), tone=(-.10, .0, -.04)[k % 3])
+    return p
+
+
+def growth_leaves():
+    """Summer: broad leaves along the branches."""
+    p = growth(Part(), (((.66, -.02, .46), (.92, -.14, .38), .10), ((.70, .00, .54), (.58, -.10, .86), .11), ((.92, .00, .70), (1.18, -.10, .62), .10), ((1.10, -.04, .88), (1.36, -.06, 1.08), .10),
+                        ((1.04, -.03, .82), (.98, -.10, 1.12), .10), ((.86, .10, .80), (.62, .06, 1.06), .10), ((.91, .20, 1.10), (1.10, .16, 1.40), .10), ((.92, .22, 1.14), (.80, .22, 1.50), .10), ((.80, .44, 1.20), (.66, .56, 1.46), .09)))
+    return p.both()
+
+
+def growth_blossom():
+    """Spring: open flowers on nearly bare branches."""
+    p = growth(Part(), (((.70, .00, .54), (.60, -.08, .78), .07), ((.91, .20, 1.10), (1.08, .16, 1.32), .07)))
+    for c, r, d in (((.72, -.06, .52), .15, (.5, -1, .3)), ((1.13, -.06, .94), .17, (.4, -1, .5)), ((.92, .18, 1.20), .19, (.2, -1, .7)), ((.80, .42, 1.26), .13, (-.1, .4, 1))):
+        c, d = np.array(c), S.unit(d)
+        a = S.unit(np.cross(d, [0, 0, 1.0]))
+        b = np.cross(d, a)
+        for t in 2 * math.pi * np.arange(5) / 5:
+            out = a * math.cos(t) + b * math.sin(t)
+            S.tuft(p, [c, c + out * r * .6 + d * .05, c + out * r + d * .10], r * .46, .03, d, rings=4, channel="part", taper=.6, root=.4, point=2.6, shade=(.55, .9, 1.0))
+        S.stud(p, c + d * .03, d, r * .24, "gold", sides=6)
+    return p.both()
+
+
+def ears_leaf():
+    """Small ears, cut like a young leaf."""
+    p = Part()
+    S.ear(p, [(.55, -.03, -.05), (.72, .02, .03), (.92, .10, .16)], [(0, .105), (.3, .135), (.65, .08), (1, .010)], (.3, -1, 0))
+    return p.both()
 
 
 # --- Aesir ---------------------------------------------------------------------------------------
@@ -217,6 +375,10 @@ SHAPES = {
     "Horns_Ram": horns_ram, "Horns_Swept": horns_swept, "Horns_Bull": horns_bull, "Horns_Crown": horns_crown,
     "Ears_Point": ears_point, "Tail_Spade": tail_spade,
     "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": mane, "Cuffs_Fur": cuff_fur,
+    "Beard_Full": beard_full, "Beard_Twin": beard_twin, "Beard_Plait": beard_plait, "Ears_Bat": ears_bat,
+    "Ears_Long": ears_long, "Circlet_Seer": circlet_seer, "Ears_Droop": ears_droop, "Ears_Orc": ears_orc,
+    "Tusks_Lip": tusks_lip, "Tusks_Boar": tusks_boar,
+    "Growth_Leaves": growth_leaves, "Growth_Blossom": growth_blossom, "Ears_Leaf": ears_leaf,
     "Graft_Antler": graft_antler, "Arm_Graft": arm_graft,
 }
 # Slot order and the first shapes stay as they are in saved looks; new slots and shapes come behind them.
@@ -224,7 +386,14 @@ SHAPES = {
 PEOPLES = {
     "Tiefling": [("Horns", "Head", ["Horns_Ram", "Horns_Swept", "Horns_Bull", "Horns_Crown"]), ("Tail", "Waist", ["Tail_Spade"]), ("Ears", "Head", ["Ears_Point"])],
     "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"])],
+    "Human": [],
+    "Dwarf": [("Beard", "Head", ["Beard_Full", "Beard_Twin", "Beard_Plait"])],
+    "Vampire": [("Ears", "Head", ["Ears_Bat"])],
+    "HighElf": [("Ears", "Head", ["Ears_Long"]), ("Circlet", "Head", ["Circlet_Seer"])],
+    "WoodElf": [("Ears", "Head", ["Ears_Droop"])],
+    "Orc": [("Ears", "Head", ["Ears_Orc"]), ("Tusks", "Head", ["Tusks_Lip", "Tusks_Boar"])],
+    "Vanir": [("Growth", "Head", ["Growth_Leaves", "Growth_Blossom"]), ("Ears", "Head", ["Ears_Leaf"])],
     "Aesir": [("Graft", "Head", ["Graft_Antler"]), ("Arm", "LeftLowerArm", ["Arm_Graft"])],
 }
 # What a new character wears where that is not the first shape in the list (the order itself is fixed by saved looks).
-DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}}
+DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}, "Orc": {"Tusks": "Tusks_Boar"}}

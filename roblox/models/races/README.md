@@ -1,7 +1,7 @@
 # Race parts, second version
 
-Horns, ears, tails, fur and grafts for the playable peoples, built in code. **State: pilot of three (Tiefling,
-Werewolf, Aesir), pictures only. Nothing here is in the game yet**; the game still uses `ReplicatedStorage.RaceParts`
+Horns, ears, tails, fur and grafts for the playable peoples, built in code. **State: all ten peoples shaped (Tiefling,
+Werewolf and Aesir approved by the owner), pictures only. Nothing here is in the game yet**; the game still uses `ReplicatedStorage.RaceParts`
 from `roblox/assets/races`.
 
 - `race_shape.py`: the shapes underneath (horn, ear, tuft, plate, band, stud) with painted vertex colours.

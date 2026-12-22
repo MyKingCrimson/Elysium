@@ -2,7 +2,7 @@
 
 Purpose: small closed meshes whose detail (growth rings, hollow ears, layered fur) is real geometry plus vertex
 colours, so a part needs no texture and still takes the player's dye. Dependencies: numpy.
-API: Part (add, tris), spline, smooth, horn, ear, tuft, fur, plate, band, stud, disc.
+API: Part (add, tris, both), spline, smooth, horn, ear, tuft, tube, plait, leaf, plate, band, stud.
 
 Space: studs, Blender axes (x to the viewer's right, -y the front, z up). Head parts sit around the centre of a
 1.2-stud head, body parts around the centre of the R15 part they are anchored to.
@@ -185,6 +185,38 @@ def tuft(part: Part, points, width, thick, out, rings=5, channel="hair", shade=(
         b = shade[0] + (shade[1] - shade[0]) * float(smooth(0, .45, si)) + (shade[2] - shade[1]) * float(smooth(.45, 1, si)) + tone
         C.append([b * .78, b, b * 1.03, b * .82, b * .6])
     part.loops(channel, R, C, tip=line[-1], tip_colour=shade[2] + tone)
+
+
+def tube(part: Part, points, radii, channel, rings=16, sides=6, shade=.9, flat=1.0):
+    """A smooth cord along a line. radii = one radius or (share, radius) keys, shade = one shade or (share, shade) keys."""
+    keyed = lambda k, s: float(np.interp(s, *zip(*k))) if isinstance(k, (list, tuple)) else k
+    line = spline(points, 120)
+    s = np.linspace(0, 1, rings)
+    P = at(line, s)
+    _, A, B = (at(q, s) for q in frames(line, np.array([.1, -1, .2])))
+    ang = 2 * math.pi * np.arange(sides) / sides
+    part.loops(channel, [[P[i] + (A[i] * math.cos(a) + B[i] * math.sin(a) * flat) * keyed(radii, u) for a in ang] for i, u in enumerate(s)],
+               [[keyed(shade, u) * (.86 + .14 * math.cos(a + .6)) for a in ang] for u in s])
+
+
+def plait(part: Part, points, width, turns, channel="hair", rings=26, sides=5, shade=((0, .6), (.3, .85), (1, 1.0))):
+    """Three strands braided along a line that hangs in front of the body (its broad side faces -y)."""
+    line = spline(points, 160)
+    T = unit(np.gradient(line, axis=0))
+    side = unit(np.cross(T, [0, -1.0, 0]))
+    front = np.cross(side, T)
+    u = np.linspace(0, 1, 60)
+    size = 1 - .35 * u
+    for k in range(3):
+        w = 2 * math.pi * (turns * u + k / 3)
+        P = at(line, u) + at(side, u) * (np.sin(w) * size * width * .62)[:, None] + at(front, u) * (np.sin(2 * w) * size * width * .30)[:, None]
+        tube(part, P, ((0, width * .50), (1, width * .34)), channel, rings, sides, shade)
+
+
+def leaf(part: Part, root, tip, width, up, channel="part", shade=(.5, .85, 1.0), bend=.12, tone=0.0):
+    """A pointed leaf with a raised rib, bending over towards its tip."""
+    a, b, n = np.asarray(root, float), np.asarray(tip, float), unit(up)
+    tuft(part, [a, (a + b) / 2 + n * bend * np.linalg.norm(b - a), b], width, .035, n, rings=5, channel=channel, taper=.42, root=.18, point=1.5, shade=shade, tone=tone)
 
 
 def plate(part: Part, grid, thick, channel, colours, bevel=.25):
