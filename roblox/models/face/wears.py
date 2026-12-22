@@ -480,7 +480,7 @@ def breath_cloth(p):
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
             a = abs(u)
-            hi = -.085 + .045 * max(0, 1 - a * 4) - .05 * smoothstep(.2, .6, a) + .03 * a
+            hi = -.125 + .045 * max(0, 1 - a * 4) - .05 * smoothstep(.2, .6, a) + .03 * a
             lo = -.52 + .24 * smoothstep(.35, 1, a)
             z = hi + (lo - hi) * t
             nose = .055 * max(0, 1 - a * 5) * max(0, 1 - t * 1.6)
@@ -490,7 +490,7 @@ def breath_cloth(p):
         grid.append(row)
         sh.append(rs)
     p.shell("sootcloth", grid, .016, sh)
-    clip = [at(a, -.052 - .0022 * abs(a), .108 - .0024 * abs(a)) for a in (-19, -10, 0, 10, 19)]
+    clip = [at(a, -.092 - .0022 * abs(a), .108 - .0024 * abs(a)) for a in (-19, -10, 0, 10, 19)]
     p.tube("copper", clip, .02, n=9, sides=4)
     for s in (-1, 1):  # to the knot at the back
         p.strap("sootcloth", [(118 * s, -.17), (150 * s, -.14), (178 * s, -.13)], wide=.13, n=6, h=.03, over=.0, thick=.02)
@@ -526,9 +526,9 @@ def thirtieth_face(p):
                 x, y = math.cos(a), math.sin(a)
                 m = 3 if x > 0 else 7  # square toward the nose, where the two halves meet
                 q = (abs(x) ** m + abs(y) ** m) ** (-1 / m)
-                inx, iny = 14.5 * x, .092 * y
-                outx = x * q * (23 if x < 0 else 40)
-                outy = y * q * (.21 if y > 0 else .185) * (1 - .22 * max(0, -x)) + (.05 * max(0, x) if y > 0 else 0) 
+                inx, iny = 17.5 * x, .118 * y
+                outx = x * q * (24 if x < 0 else 41)
+                outy = y * q * (.225 if y > 0 else .205) * (1 - .22 * max(0, -x)) + (.05 * max(0, x) if y > 0 else 0) 
                 g = k if k != .5 else .55
                 u, w = inx + (outx - inx) * g, iny + (outy - iny) * g
                 nose = .075 * max(0, 1 - abs(az0 + u) / 13) * (1 - .4 * smoothstep(.1, .25, w))
@@ -536,7 +536,10 @@ def thirtieth_face(p):
             grid.append(row)
         p.shell("porcelain", grid, .024, [[.88] * (N + 1), [1.0] * (N + 1), [.94] * (N + 1)])
         p.tube("gold", [q + normal(q) * .004 for q in grid[0]], .010, n=25, sides=4, closed=True)
-        p.strap("darkleather", [(61 * s, .09), (110 * s, .10), (181 * s, .10)], wide=.045, n=9, over=.012)
+        p.strap("wine", [(60 * s, .085), (110 * s, .10), (181 * s, .10)], wide=.085, n=9, over=.014)
+        end = at(180, .07, .045)  # the ends of the ribbon, flat against the head: they go under longer hair
+        p.tube("wine", [end, end + v(.05 * s, .0, -.10), end + v(.09 * s, -.01, -.22)], .026, n=5, sides=4, r1=.02, shade=.85)
+    p.bead("wine", at(180, .095, .04), .045, .8, n=5, m=6, shade=.85)
     crack = [(24, .165), (29, .20), (27, .235), (36, .27)], [(27, .235), (22, .275)], [(38, -.03), (46, -.06), (50, -.10)]
     for line in crack:
         p.tube("gold", [at(a, z, .068) for a, z in line], .011, n=2 * len(line), sides=4)

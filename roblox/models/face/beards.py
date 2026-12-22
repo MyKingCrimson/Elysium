@@ -117,7 +117,7 @@ def core(h, sections, ridges=9):
     h.add(verts, faces, shades, "Hair")
 
 
-def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rings=8, blunt=.0):
+def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rings=8, blunt=.0, hold=.0, taper=.5):
     """Two wings from under the nose over the corners of the mouth. tips = the control points past the corner, on the character's left."""
     first = len(h.v["Hair"])
     a = [at(0, top, -.004), at(9, top - .012, full), at(20, top - .035 - drop * .4, full), at(30, top - .10 - drop, full * .9)]
@@ -125,12 +125,14 @@ def moustache(h, tips, clumps=3, full=.075, drop=0.0, width=.115, top=-.185, rin
     tips = [np.asarray(t, float) for t in tips]
     mid = [(p + q) / 2 + v(0, -.022, 0) for p, q in zip(a, b)]
     # the wing keeps some body to its end: the last points spread a little round the line of the tips
-    keep = [width * (.34 if blunt else .22) * (1 - i / max(1, len(tips) - (0 if blunt else 1))) for i in range(len(tips))]
-    up = [t + v(0, 0, k) for t, k in zip(tips, keep)]
-    down = [t - v(0, 0, k) for t, k in zip(tips, keep)]
+    keep = [width * max(hold, (.34 if blunt else .22) * (1 - i / max(1, len(tips) - (0 if blunt else 1)))) for i in range(len(tips))]
+    # across the line of the tips: up and down for a wing, sideways for a bar that hangs
+    side = v(1, 0, 0) if hold else v(0, 0, 1)
+    up = [t + side * k for t, k in zip(tips, keep)]
+    down = [t - side * k for t, k in zip(tips, keep)]
     guides = [a + up, mid + tips, b + down]
     for g in (guides, mirror(guides)):
-        flow(h, g, clumps, depth=.05, rings=rings, taper=.5, over=.42, curl=0, sheen=.22, root=.62, fade=.6, widths=(1, 1.3, .9), tip=blunt)
+        flow(h, g, clumps, depth=.05, rings=rings, taper=taper, over=.42, curl=0, sheen=.22, root=.62, fade=.6, widths=(1, 1.3, .9), tip=blunt)
     # the groove under the nose stays closed
     h.blob(at(0, top - .035, .012), (.055, .035, .038), bumps=.0, rows=4, segs=8, shade=(.62, .72))
     h.lip = (first, len(h.v["Hair"]))
@@ -224,18 +226,41 @@ def chops(h):
 
 
 def stubble(h):
-    """A few days without a blade: dyed skin over the jaw and the lip, no locks."""
-    keys = [(0, -.40), (12, -.395), (22, -.32), (34, -.29), (50, -.28), (68, -.20), (84, -.02), (92, .04)]
-    base(h, keys, thick=.006, channel="Stubble", shade=(.86, .74), segs=30)
-    verts, faces = [], []
-    for i in range(13):
-        az = -27 + 54 * i / 12
-        k = abs(az) / 27
-        for z in (-.178 - .055 * k ** 1.5, -.252 - .035 * k ** 1.5):
-            verts.append(at(az, z, .007))
-    for i in range(12):
-        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
-    h.add(verts, faces, [.82] * len(verts), "Stubble")
+    """A few days without a blade: the skin itself, darker over the jaw and the lip, no locks. The mesh takes the colour of
+    the skin, so its shade reaches 1 at every edge and the shadow runs out into the cheek and the neck."""
+    keys = [(0, -.385), (12, -.38), (22, -.30), (34, -.24), (50, -.19), (68, -.10), (84, .05), (94, .13)]
+    dark = .50
+    segs, rows = 44, 8
+    verts, shades, faces = [], [], []
+    for i in range(segs + 1):
+        az = -94 + 188 * i / segs
+        top = line(keys, az)
+        end = min(top - .03, jawline(az, -.60, 96) - .03)
+        for j in range(rows + 1):
+            t = j / rows
+            z = top + (end - top) * t
+            p = at(az, max(z, -.59), -.004 if j in (0, rows) or i in (0, segs) else .007)
+            verts.append(p)
+            ragged = .035 * np.sin(i * 2.3) + .03 * np.sin(i * 5.1)  # no ruled line
+            edge = smooth(0, .42 if abs(az) > 24 else .22, t + ragged * (0 < t < 1)) * (1 - smooth(.72, 1, t))
+            shades.append(1 - (1 - dark) * float(edge) * float(1 - smooth(66, 92, abs(az))))
+    for i in range(segs):
+        for j in range(rows):
+            k = i * (rows + 1) + j
+            faces.append((k, k + 1, k + rows + 2, k + rows + 1))
+    h.add(verts, faces, shades, "Stubble")
+    verts, shades, faces = [], [], []
+    for i in range(15):
+        az = -30 + 60 * i / 14
+        k = abs(az) / 30
+        for j, z in enumerate((-.160 - .07 * k ** 1.5, -.195 - .06 * k ** 1.5, -.235 - .05 * k ** 1.5, -.262 - .05 * k ** 1.5)):
+            verts.append(at(az, z, -.004 if j in (0, 3) or i in (0, 14) else .007))
+            shades.append(1 - (1 - dark) * (0 if j in (0, 3) else 1) * float(1 - smooth(.6, 1, k)))
+    for i in range(14):
+        for j in range(3):
+            k = i * 4 + j
+            faces.append((k, k + 1, k + 5, k + 4))
+    h.add(verts, faces, shades, "Stubble")
     h.lip = (0, 0)
 
 
@@ -246,7 +271,7 @@ def walrus(h):
 
 def horseshoe(h):
     """A moustache that runs straight down both sides of the mouth to the jaw."""
-    moustache(h, [at(31, -.38, .085), at(29, -.48, .085), v(.29, -.60, -.585)], full=.075, width=.125, clumps=3, rings=11, drop=.02, blunt=.75)
+    moustache(h, [at(29, -.40, .085), at(27, -.48, .085), at(26, -.555, .08)], full=.075, width=.125, clumps=3, rings=11, drop=.02, blunt=.85, hold=.52, taper=.85)
 
 
 def pencil(h):
@@ -320,16 +345,16 @@ def forked(h):
             az = s * 80 - side * 4 * (1 - k / 6)
             z = line(FULL, az)
             chin = at(az, max(-.52, z - .10), .10)
-            tip = v(.30 * side + .05 * (k / 6 - .5) * side, -.73, -1.20 + .07 * abs(k / 6 - .5))
+            tip = v(.34 * side + .10 * (k / 6 - .5) * side, -.67, -1.20 + .10 * abs(k / 6 - .5))
             mid = v(chin[0] * .75 + tip[0] * .3, chin[1] * .55 - .73 * .45 - .13 * (1 - abs(k / 6 - .4)), chin[2] + (tip[2] - chin[2]) * .45)
             g.append([at(az, z, -.005), at(az, (z + max(-.52, z - .10)) / 2, .075), chin, mid, tip])
-        flow(h, g if side > 0 else g[::-1], 5, depth=.095, rings=10, taper=.68, over=.5, curl=0, sheen=.34, root=.58, fade=.35, tip=.25, widths=(1, 1.4, .9, 1.4, 1))
+        flow(h, g if side > 0 else g[::-1], 4, depth=.075, rings=10, taper=.8, over=.5, curl=0, sheen=.34, root=.58, fade=.35, tip=.35, widths=(1, 1.5, 1.5, 1))
         # the back of each point, so it is a body and not a leaf
-        c = [(-.66, .05, .05), (-.88, .12, .14), (-1.10, .04, .05)]
+        c = [(-.66, .05, .05), (-.88, .13, .16), (-1.12, .06, .08)]
         ring = []
         for z, w, d in c:
             for a in np.linspace(0, 2 * np.pi, 9)[:-1]:
-                ring.append(v(.25 * side + np.cos(a) * w, -.66 + np.sin(a) * d * .75, z))
+                ring.append(v((.25 + .05 * (z < -1)) * side + np.cos(a) * w, -.66 + np.sin(a) * d * .75, z))
         h.add(ring, [(i * 8 + j, (i + 1) * 8 + j, (i + 1) * 8 + (j + 1) % 8, i * 8 + (j + 1) % 8) for i in range(2) for j in range(8)] + [tuple(range(8)), tuple(reversed(range(16, 24)))], [.6] * 24)
     moustache(h, [at(36, -.37, .12), v(.38, -.79, -.58), v(.36, -.88, -.74)], full=.09, width=.12, rings=9)
 
@@ -355,12 +380,12 @@ BEARDS = {
 
 
 def on_collar(h):
-    """A short beard keeps its locks and is trimmed to rest on the collar of a breastplate."""
+    """A short beard keeps its locks; its lower edge is lifted over the collar of a breastplate and lies in front of it."""
     for verts in h.v.values():
         for i, p in enumerate(verts):
             if p[2] < -.44:
                 t = min(1, (-.44 - p[2]) / .2)
-                verts[i] = (p[0], p[1] - .05 * t, -.44 + (p[2] + .44) * .52)
+                verts[i] = (p[0], p[1] - .11 * t, -.44 + (p[2] + .44) * .38)
 
 
 def over_plate(h):
