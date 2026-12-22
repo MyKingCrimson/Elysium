@@ -102,6 +102,16 @@ local StrikeData = {
 		Pool = 8, -- ribbons kept ready
 	},
 
+	-- A thrust's gust: a narrow cone of air along the shaft, drawn while the point drives forward and for Seconds after
+	-- (critic Dec 22: by day the old strands could hardly be seen).
+	Gust = {
+		Length = { 5, 6 }, Width = { 0.9, 1.3 }, -- studs, light to heavy; long enough to show in front of a body the point went through
+		Shoulder = 0.55, -- share of the length behind its point where it is widest
+		Ahead = 0.4, Travel = 0.6, -- studs its point runs ahead of the blade, and pushes on after the thrust
+		Seconds = 0.12, Alpha = 0.15, Core = 0.35, -- Alpha = clearness at the shoulder (the point is solid), Core = bright middle, share of the width
+		Texture = "HolyStrikeShaft", -- a band that is soft on both sides
+	},
+
 	-- The crescent that flies off the swing: a mesh fitted to the arc the blade really travelled (its tilt, its
 	-- radius, its middle), then carried on along the swing's facing. Templates are MeshParts in
 	-- ReplicatedStorage[Folder] (imported FBX from the same tool, ink_stroke.png as TextureID, DoubleSided on).
@@ -172,7 +182,7 @@ local StrikeData = {
 			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- flat short slivers that stay within a body width: a flash, not debris (critic)
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Dust = true, Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
-			Ring = { Asset = "Ring", Star = true, Thrust = true, Facing = true, Life = { 0.18, 0.18 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 3 }, Heavy = 1.3, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 },
+			Ring = { Asset = "Ring", Star = true, Thrust = true, Facing = true, Life = { 0.1, 0.1 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 1.5 }, Heavy = 1, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- thrusts only; never wider than 1.5 studs or it reads as a target marker (critic Dec 22)
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Dust = true, Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
@@ -1491,10 +1501,35 @@ function StrikeSchools.init(lent: Host)
 			end
 		end
 	end
+	-- and for particles: a beam does not ready the picture sheet a particle plays (Dec 22: the first fire strike of a
+	-- session showed its embers but no flames)
+	local sheets: { ParticleEmitter } = {}
+	local ready: { [string]: boolean } = {}
+	local ahead = Instance.new("Attachment")
+	ahead.Parent = holderPart()
+	for _, id in DATA.Order do
+		for key, spec in ROWS[id].Puffs or {} do
+			if not ready[spec.Asset] then
+				ready[spec.Asset] = true
+				local e = emitterOf({ at = ahead, emitters = {} }, "Warm" .. key, spec)
+				if e then
+					e.Transparency, e.Size = NumberSequence.new(0.98), NumberSequence.new(0.1)
+					e.Speed, e.Lifetime = NumberRange.new(0), NumberRange.new(0.5)
+					table.insert(sheets, e)
+				end
+			end
+		end
+	end
+	local lastSheet = 0
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
 			camera = workspace.CurrentCamera
+			if camera and now - lastSheet > 0.4 then
+				lastSheet = now
+				ahead.WorldPosition = (camera.CFrame * CFrame.new(0, 0, -6)).Position
+				for _, e in sheets do e:Emit(1) end
+			end
 			if camera then
 				for i, link in warm do
 					local at = camera.CFrame * CFrame.new(i * 0.1 - 0.5, 0, -6)
@@ -1512,6 +1547,7 @@ function StrikeSchools.init(lent: Host)
 		end,
 		done = function()
 			giveAll(warm)
+			ahead:Destroy()
 			for _, entry in skins do giveSkin(entry.template, entry.skin) end
 		end,
 	})
@@ -2387,6 +2423,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			local a = if beam == body then bodyAlpha else alpha
 			beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
 		end
+		body.FaceCamera, rim.FaceCamera = false, false -- a gust may have used them before
 		if body.Texture ~= bodyImage then body.Texture = bodyImage end
 		if rim.Texture ~= (soft or "") then
 			rim.Texture = soft or ""
@@ -2402,6 +2439,53 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		body.Enabled = true
 		rim.Enabled = level() > 0
 	end
+end
+
+-- A thrust: one narrow gust of air along the shaft, closing to a bright point at the tip. It uses two beams of the
+-- ribbon the swing already holds, turned to the camera. u: 0 while live, then 0..1 while it dissolves.
+local function layGust(ribbon: Ribbon, tip: Vector3, along: Vector3, strength: number, colours: Colours, u: number)
+	local G = CFG.Gust
+	local length = lerp(G.Length[1], G.Length[2], strength)
+	local width = lerp(G.Width[1], G.Width[2], strength) * (1 - 0.5 * u)
+	local front = tip + along * G.Ahead
+	local points = { front - along * length, front - along * (length * G.Shoulder), front }
+	local widths = { 0, width, 0 }
+	local clear = { 1, lerp(G.Alpha, 1, u), u }
+	local soft = assetId((ASSETS :: any)[G.Texture]) or ""
+	for k, at in points do
+		local frame = CFrame.new(at)
+		ribbon.inner[k].WorldCFrame = frame
+		ribbon.edge[k].WorldCFrame = frame
+	end
+	for k = 1, RIB.Keys - 1 do
+		local shown = k <= 2
+		local body, rim = ribbon.body[k], ribbon.rim[k]
+		body.Enabled = shown
+		rim.Enabled = shown and level() > 0
+		if shown then
+			for _, beam in { body, rim } do
+				local share = if beam == body then 1 else G.Core
+				beam.FaceCamera = true
+				beam.CurveSize0, beam.CurveSize1 = 0, 0
+				beam.Width0, beam.Width1 = widths[k] * share, widths[k + 1] * share
+				beam.Transparency = NumberSequence.new(clear[k], clear[k + 1])
+				beam.LightEmission = RIB.LightEmission
+				if beam.Texture ~= soft then
+					beam.Texture = soft
+					beam.TextureMode = Enum.TextureMode.Stretch
+					beam.TextureLength = 1
+				end
+			end
+			body.Color = ColorSequence.new(colours.body)
+			rim.Color = ColorSequence.new(colours.rim)
+		end
+	end
+end
+
+-- The way a thrust points: along the shaft, or nil when its point is pulled back.
+local function thrustWay(tips: { Vector3 }, bases: { Vector3 }): Vector3?
+	local shaft = tips[#tips] - bases[#bases]
+	return if shaft.Magnitude > 1e-3 and shaft:Dot(tips[#tips] - tips[1]) > 0 then shaft.Unit else nil
 end
 
 -- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
@@ -2443,6 +2527,29 @@ local function strengthOf(life: number): number
 	return math.clamp((life - WIND.Life[1]) / (WIND.Life[2] - WIND.Life[1]), 0, 1)
 end
 
+-- The thrust has landed: its gust pushes on a little and is gone.
+local function lingerGust(s: Sampling, ribbon: Ribbon, way: Vector3)
+	local tip, strength = s.tips[#s.tips], strengthOf(s.life)
+	local t0 = os.clock()
+	windAlive += 1
+	run({
+		step = function(now: number): boolean
+			local u = (now - t0) / CFG.Gust.Seconds
+			if u >= 1 then return false end
+			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u)
+			return true
+		end,
+		done = function()
+			giveRibbon(ribbon)
+			windAlive -= 1
+		end,
+	})
+	local field = grassSystem()
+	if field and field.sweep then
+		field.sweep(tip - way * CFG.Gust.Length[1], way, CFG.Gust.Length[1] + CFG.Gust.Travel, lerp(CFG.Gust.Width[1], CFG.Gust.Width[2], strength) * 2, lerp(WIND.Grass[1], WIND.Grass[2], strength), CFG.Gust.Seconds * 2)
+	end
+end
+
 -- The blade stopped: a swing keeps its ribbon where it was cut; a thrust (or a ribbon-less swing) gets the shaped crescent.
 local function emitWind(s: Sampling)
 	local ribbon = s.ribbon
@@ -2456,8 +2563,8 @@ local function emitWind(s: Sampling)
 	for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
 	local thrust = isThrust(tips, s.bases)
 	if #tips < 3 or arc < WIND.MinArc or thrust then
-		giveRibbon(ribbon)
-		emitShape(s)
+		local way = if thrust and #tips >= 3 and arc >= WIND.MinArc then thrustWay(tips, s.bases) else nil
+		if way then lingerGust(s, ribbon, way) else giveRibbon(ribbon) end
 		return
 	end
 	local strength = strengthOf(s.life)
@@ -3043,7 +3150,12 @@ local function step(dt: number)
 			if ribbon and #s.tips >= 2 then
 				local gone = letGoOf(s)
 				local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
-				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
+				local way = if isThrust(s.tips, s.bases) then thrustWay(s.tips, s.bases) else nil
+				if way then
+					layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u)
+				else
+					layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
+				end
 			end
 		end
 	end
@@ -3170,19 +3282,7 @@ hook.Name = "StrikeSchool"
 hook.OnInvoke = set
 hook.Parent = ServerStorage
 ]=] })
-table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
-	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
-	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"),
-	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
-	Holy = UI.Color.CastGold,
-	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
-]=], [=[
-	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
-	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
-	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
-	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
-	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
-]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = {  } })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
 	end -- [ElysiumMagic] end
