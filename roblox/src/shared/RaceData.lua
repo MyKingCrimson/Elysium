@@ -56,7 +56,7 @@ local RaceData = {
 	},
 	WoodElf = {
 		name = "Swampborn Elf",
-		blurb = "Changed by centuries in wet darkness: dark skin, silver hair, eyes that keep the night.",
+		blurb = "Changed by centuries in wet darkness: skin in every green of the marsh, silver hair, eyes that keep the night.",
 		passive = "See further in darkness and fog",
 		drawback = "Bright sunlight dims your sight",
 		tint = Color3.fromHex("#6f8f80"),

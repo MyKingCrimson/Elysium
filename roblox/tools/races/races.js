@@ -48,7 +48,9 @@ export const RACES = [
   },
   {
     id: 'HighElf', build: 'Tall and slender', h: 1.08, w: 0.9, d: 0.9, head: 0.96, proportion: 0.5, bodyType: 0.2,
-    skins: p([['Pearl', '#f3ebe4'], ['Ivory', '#eadfd6'], ['Lilac', '#dccfd8'], ['Honey', '#cbbcae']]),
+    skins: p([['Pearl', '#f3ebe4'], ['Ivory', '#eadfd6'], ['Lilac', '#dccfd8'], ['Honey', '#cbbcae'],
+      ['Rose', '#eec4b0'], ['Gold', '#d9a878'], ['Olive', '#bd9268'], ['Bronze', '#9c6a44'], ['Chestnut', '#7a4e33'], ['Umber', '#583826'], ['Ebony', '#3a2720'],
+      ['Mist', '#b4c4d6'], ['Dusk', '#7f7fa8']]),
     eyePalette: p([['Violet', '#8a6bb8'], ['Lavender', '#a89ac8'], ['Gold', '#c2a059'], ['Ice', '#9ab8c8']]),
     browPalette: p([['Flax', '#948457'], ['Silver', '#a09b92'], ['Copper', '#824824'], ['Ink', '#2a2430']]),
     markPalette: p([['Gold', '#ffffff'], ['Silver', '#d0d4dc'], ['Rose', '#e8b0b8']]),
@@ -57,7 +59,7 @@ export const RACES = [
   },
   {
     id: 'WoodElf', build: 'Medium height, lithe', h: 1.0, w: 0.92, d: 0.92, head: 0.98, proportion: 0.4, bodyType: 0.15,
-    skins: p([['Peat', '#5c4844'], ['Silt', '#4b3c3a'], ['Mire', '#3c3234'], ['Night', '#2f2a2c']]),
+    skins: p([['Reed', '#87a566'], ['Fern', '#5d8055'], ['Moss', '#446847'], ['Deepwater', '#2c4f3e'], ['Duckweed', '#b0c085'], ['Lagoon', '#5b8f80']]),
     eyePalette: p([['Pale', '#cfe3d6'], ['Moonlit', '#d8dcec'], ['Moss', '#b8d8a0'], ['Ember', '#e8c890']]),
     browPalette: p([['Silver', '#d8d6cf'], ['White', '#eeece6'], ['Ash', '#a8a49c']]),
     markPalette: p([['Glow', '#ffffff'], ['Teal', '#a8e0d0'], ['Gold', '#f0d890']]),

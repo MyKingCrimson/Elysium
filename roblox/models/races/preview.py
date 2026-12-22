@@ -2,7 +2,7 @@
 
 Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
 Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>,
-PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts).
+PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts), PREVIEW_SKIN=#hex.
 Needs the hair branch (HAIR_REPO, models/hair), the armour branch (ARMOUR_REPO, models/items) and face pictures in FACE_DIR/p_<People>_1.png,
 which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
 """
@@ -40,12 +40,16 @@ LOOKS = {
     "Dwarf": ((.8, 1.25, 1.2, 1.1), "#c58f6c", "#ffffff", "#7a3518", ("SlickBack", "copper"), "LeatherJack#b9a27a+LeatherBreeches#5a4a3a"),
     "Vampire": ((1.05, .88, .9, .97), "#efe6dc", "#ffffff", "#241d1c", ("SlickLong", "black"), "LinenShirt#7a2e30+ClothTrousers#2e2628"),
     "HighElf": ((1.08, .9, .9, .96), "#eadfd6", "#c9a85c", "#cdbb8a", ("LongStraight", "flax"), "LinenShirt#e6e0d2+ClothTrousers#6e6a7a"),
-    "WoodElf": ((1.0, .92, .92, .98), "#4b3c3a", "#ffffff", "#dedad0", ("ElvenHalf", "white"), "LinenShirt#7d8a6a+ClothTrousers#4a4a3a"),
+    "WoodElf": ((1.0, .92, .92, .98), "#5d8055", "#ffffff", "#dedad0", ("ElvenHalf", "white"), "LinenShirt#7d8a6a+ClothTrousers#4a4a3a"),
     "Orc": ((1.08, 1.2, 1.15, 1.05), "#7f8c62", "#efe4cc", "#2a2a1c", ("Topknot", "black"), "LeatherJack#8a7a5a+LeatherBreeches#4a4032"),
     "Vanir": ((1.0, .96, .96, 1.0), "#a8b49a", "#7f9a4e", "#4a5a3a", ("Feathered", "moss"), "LinenShirt#b3a98a+ClothTrousers#56523e"),
     "Aesir": ((1.06, 1.05, 1.0, 1.0), "#cdb9a6", "#e6dcc6", "#8a8478", ("LongLocs", "ash"), "AesirWeave#aab2b6+AesirGreaveweave#7a7e82"),
 }
 CLEAR = {"Horns": 1.35, "Graft": 1.2, "Growth": 1.2}  # RaceBodies.CFG.HairClearance (old meshes only)
+
+
+if os.environ.get("PREVIEW_SKIN"):  # another skin colour (#hex) for the people drawn
+    LOOKS = {k: (v[0], os.environ["PREVIEW_SKIN"], *v[2:]) for k, v in LOOKS.items()}
 
 
 def darker(h, k):
@@ -164,7 +168,7 @@ def build(people, which, picks):
 
     B = mannequin.BODY
     neck = 4.7 * h
-    out = Path("/tmp/rp/body") / people
+    out = Path("/tmp/rp/body") / (people + skin.lstrip("#"))
     out.mkdir(parents=True, exist_ok=True)
     armour = os.environ.get("PREVIEW_ARMOUR")
     covered = set()
