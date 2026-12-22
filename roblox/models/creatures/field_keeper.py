@@ -32,9 +32,10 @@ CAGE_REST = .16
 # the spine from the tail end up, over and down onto the sleeper's head, and the body's half width and half depth along it
 SPINE = ((-.35, 3.6, .12), (-.2, 2.6, .42), (0, 1.5, 1.3), (.05, 1.25, 2.65), (.05, 1.6, 4.15), (.12, 2.15, 5.65), (.2, 2.05, 7.05),
          (.24, 1.2, 7.8), (.2, .15, 7.35), (.1, -.2, 6.35), (.05, -.3, 5.55))
-WIDTH = ((0, .1, .25, .4, .52, .62, .7, .76, .8, .84, .88, .92, .96, 1), (.3, .6, .85, .95, 1.15, 1.45, 1.5, 1.25, 1.05, 1.18, .92, 1.05, .8, .75))
-DEPTH = ((0, .15, .35, .5, .65, .75, .8, .84, .88, .92, .96, 1), (.1, .26, .36, .46, .72, .8, .62, .76, .58, .7, .55, .5))
+WIDTH = ((0, .1, .25, .4, .52, .62, .7, .76, .8, .84, .88, .92, .96, 1), (.3, .6, .85, .95, 1.15, 1.45, 1.5, 1.25, 1.08, 1.08, 1.02, 1.0, .85, .75))
+DEPTH = ((0, .15, .35, .5, .65, .75, .8, .84, .88, .92, .96, 1), (.1, .26, .36, .46, .72, .8, .68, .68, .65, .63, .56, .5))
 SEGMENTS = (("TailEnd", 0, .15), ("Tail", .15, .33), ("Trunk", .33, .54), ("Neck", .54, .75), ("Crown", .75, 1))
+BENDS = {"Neck": (-12, 31), "Crown": (-14, 3), "Trunk": (-6, 6), "Tail": (-10, 10)}  # degrees about the root's own X, agreed with the movements
 SEGMENT_PARENT = {"Trunk": None, "Tail": "Trunk", "TailEnd": "Tail", "Neck": "Trunk", "Crown": "Neck"}
 ROWS = 9
 STIFF_ROWS = 2  # the lowest rows belong to the tail and never open
@@ -44,7 +45,6 @@ EYE_RADIUS, LID_RADIUS, SOCKET_RADIUS = .275, .305, .34
 LID_REST = {"LidUpper": (42, 125), "LidLower": (-125, -36)}  # degrees round the eye's sideways axis: edge and hidden end
 HEAD_SCALE = 1.34
 HEAD_WAY = np.array((.03, -.93, -.36))  # where the head points
-LEG_ANGLE = .75  # where on the bare skin a leg begins: 0 = the side, half pi = the belly
 LEG_DROP = .55  # the drawing's leg heights were measured on a sleeper held off the floor
 ARMS = {  # base first, blunt tip last
     "ArmRight": ((.9, 1.1, 6.6), (1.9, .3, 6.7), (2.35, -.5, 5.7), (2.2, -.85, 4.3), (2.1, -.8, 3.0), (1.75, -.75, 2.2), (1.35, -.8, 2.0)),
@@ -250,31 +250,7 @@ def parts() -> list[dict]:
         jobs.append((name, mesh, draw, weigh, share, straight))
 
     # ---- the skin with its plates
-    def skin_sheet(skin):
-        run = np.linalg.norm(np.diff(skin.points, axis=0), axis=2).mean(1)
-        round_ = np.linalg.norm(np.diff(np.concatenate([skin.points, skin.points[:, :1]], 1), axis=1), axis=2)
-        return np.concatenate([[0], np.cumsum(run)]), np.concatenate([[0], np.cumsum(round_.mean(0))])
-
-    kept = {}
-
-    def draw_skin(m, fine):
-        skin = SKIN.grid(fine)
-        along, around = skin_sheet(skin)
-        m.surface(skin.points, skin.colours, skin.rough, along, around, patch=skin.patch)
-        if fine:
-            return
-        rows, cols = skin.share.shape
-        for row, u, ring in ((0, 1.0, range(cols)), (rows - 1, .004, range(cols - 1, -1, -1))):
-            m.fan([row * cols + j for j in ring], COURSE.frame(u)[0] if row == 0 else skin.points[-1].mean(0), rgb(FLESH[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
-        kept["skin"] = skin
-
-    def weigh_skin(v):
-        skin = kept["skin"]
-        rows, cols = skin.share.shape
-        ends = np.array((0, (rows - 1) * cols))  # the tips of the two caps follow the ring they close
-        pick = lambda q: np.concatenate([q.reshape(rows * cols, *q.shape[2:]), q.reshape(rows * cols, *q.shape[2:])[ends]])  # noqa: E731
-        return skin_weights(pick(skin.share), pick(skin.lift), pick(skin.plate), pick(skin.base))
-    add("Skin", draw_skin, weigh_skin)
+    add("Skin", SKIN.draw, lambda v: SKIN.weigh(skin_weights))
 
 
     def draw_collar(m, fine):  # soft rolls, so no gap shows behind the folds
@@ -368,7 +344,7 @@ def parts() -> list[dict]:
         limb.q[:, 3] *= 1 + .9 * (1 - smooth_step(0, .15, np.linspace(0, 1, len(limb.q))))  # a soft foot of skin
         near = _near(limb, 100)
         long = 3.6 if split else 4.2
-        weigh = (lambda v, near=near, name=name, elbow=path[3], body=nearest_segment(path[0]): chain(near(v), [0, .05, near([elbow])[0]], [body, name, name + "Tip"], .045)) if split else (
+        weigh = (lambda v, near=near, name=name, elbow=path[3], body=nearest_segment(path[0]): chain(near(v), [0, .05, near([elbow])[0]], [body, name, name + "Tip"], .06)) if split else (
             lambda v, near=near, name=name, body=nearest_segment(path[0]): chain(near(v), [0, .05], [body, name], .045))
         def draw_leg(m, fine, shape=limb, limb=limb, long=long):
             tube(m, _soft_foot(shape), shape.radius, shape.axis, 0, 1, 170 if fine else 26, 18 if fine else 6, long, .85, False, True, stops=None if fine else limb.rows(26))
@@ -409,21 +385,7 @@ def legs() -> dict:
         out["Grip4" + side] = (((s * .5, 1.2, 1.7), (s * 1.5, 1.5, 2.2), (s * 2.0, .5, 1.5), (s * 1.35, -.6, 1.55), (s * .55, -.68, 1.35)), .13, "Grip4Right", True)
     for name, (z, s, wide) in SPARES.items():
         out[name] = (((s * .8, 1.5, z), (s * 2.0 * wide, 1.9, z + 1.1), (s * 2.7 * wide, 1.0, z + .5), (s * 2.45 * wide, .2, z - .5), (s * 1.75 * wide, 0, z - .9)), .15, "Spare1Right", False)
-    return {name: (_from_under_the_edge([np.array(q) - np.array((0, 0, LEG_DROP)) for q in path]), *rest) for name, (path, *rest) in out.items()}
-
-
-def _from_under_the_edge(path) -> list:
-    """A leg grows out of the bare skin beside the belly and passes below the edge of the plates, never through them."""
-    s = np.sign(path[0][0])
-    u = float(COURSE.share([path[0]])[0])
-    _, n, _, si = SKIN.frame(np.array(u))
-    out = si * s * np.sign(si[0])
-    root = flesh(np.array([u]), np.array([LEG_ANGLE if (si[0] > 0) == (s > 0) else math.pi - LEG_ANGLE]))[0][0]
-    hip = SKIN.base(u, s) + n * .34 + out * .16
-    knee = path[1]
-    edge = SKIN.base(float(COURSE.share([knee])[0]), s)
-    knee = knee + n * max(0, .38 - float((knee - edge) @ n))
-    return [root - (hip - root) * .3, hip, knee, *path[2:]]
+    return {name: (SKIN.from_under_the_edge([np.array(q) - np.array((0, 0, LEG_DROP)) for q in path]), *rest) for name, (path, *rest) in out.items()}
 
 
 @functools.lru_cache(None)
@@ -435,7 +397,7 @@ def arm(name) -> Limb:
 
 
 # ---- the skeleton
-def _swell_spots() -> dict:
+def swell_spots() -> dict:
     """{bone: (point, way out, middle, direction of the spine)}: three round each row of plates, just under the surface."""
     out = {}
     for row in SWELL_ROWS:
@@ -447,34 +409,12 @@ def _swell_spots() -> dict:
 
 
 def skin_weights(share, lift, plate, base) -> dict:
-    """{bone: weights} of the skin. A swelling moves plate and skin alike, by about half, so they never meet; what is left opens the plates; the rest follows the spine."""
+    """{bone: weights} of the skin, at most four for each point."""
     joints = [("TailEnd", 0), ("Tail", .15), ("Trunk", .33), ("Neck", .54), ("Crown", .75)]
-    body = chain(share, [u for _, u in joints], [n for n, _ in joints], .085)
-    swell = {}
-    for name, (_, way, middle, d) in _swell_spots().items():
-        v = base - middle
-        out = v - np.outer(v @ d, d)
-        far = np.linalg.norm(out, axis=1) + 1e-6
-        swell[name] = .5 * np.exp(-(v @ d / .55) ** 2) * np.clip(out @ way / far, 0, 1) ** .8
-    total = sum(swell.values())
-    swell = {k: w * np.minimum(1, .5 / np.maximum(total, 1e-9)) for k, w in swell.items()}
-    left = 1 - sum(swell.values())
-    weights = dict(swell)
-    for n, (i, a, b) in enumerate(SKIN.plates):
-        if i >= STIFF_ROWS:
-            own = _plate_parent(i, a, b)  # a plate takes over only what its own segment holds, so bending carries it exactly like the skin below
-            taken = np.where(plate == n, lift, 0) * body[own]
-            weights[plate_name(i, a, b)] = taken * left
-            body[own] = body[own] - taken
-    weights |= {k: w * left for k, w in body.items()}
-    stack = np.array(list(weights.values()))
-    stack = np.where(np.argsort(np.argsort(-stack, axis=0), axis=0) < 4, stack, 0)  # Roblox reads four bones per vertex
-    stack[stack < .01] = 0
-    stack /= stack.sum(0)
-    return {k: w for k, w in zip(weights, stack) if w.any()}
+    return SKIN.weights(share, lift, plate, base, joints, .085, plate_name, plate_parent, STIFF_ROWS, swell_spots(), .55)
 
 
-def _plate_parent(i, a, b) -> str:
+def plate_parent(i, a, b) -> str:
     """The segment its free edge lies on, not the one its root is in."""
     return nearest_segment(SKIN.base(SKIN.edges[i], (a + b) / 2))
 
@@ -494,7 +434,7 @@ def skeleton() -> dict:
     for i, a, b in SKIN.plates:
         if i >= STIFF_ROWS:
             spot = SKIN.root(i, (a + b) / 2)
-            bones[plate_name(i, a, b)] = spot, _plate_parent(i, a, b)
+            bones[plate_name(i, a, b)] = spot, plate_parent(i, a, b)
     for name, (path, _, _, split) in legs().items():
         bones[name] = path[0], nearest_segment(path[0])
         if split:
@@ -503,7 +443,7 @@ def skeleton() -> dict:
         limb = arm(name)
         for k in range(ARM_PIECES):
             bones[f"{name}{k + 1}"] = limb.axis(k / ARM_PIECES)[0], f"{name}{k}" if k else nearest_segment(np.array(ARMS[name][0]) - np.array((0, 0, LEG_DROP)))
-    for name, (spot, _, middle, _) in _swell_spots().items():
+    for name, (spot, _, middle, _) in swell_spots().items():
         bones[name] = spot, nearest_segment(middle)
     return bones
 

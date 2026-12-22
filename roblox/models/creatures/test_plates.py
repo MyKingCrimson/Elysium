@@ -1,23 +1,23 @@
-"""Bends the Keeper as far as its movements may go and proves that no plate shows through another.
+"""Bends a creature as far as its movements may go and proves that no plate shows through another.
 
-Purpose: the check behind "plates never clip". Dependencies: bpy, numpy, field_keeper.py, seen_through.py.
-Usage: python test_plates.py            random poses inside the agreed limits
-       python test_plates.py scene.json  every frame of a scene written by roblox/tools/keeper/run.py
+Purpose: the check behind "plates never clip". Dependencies: bpy, numpy, the creature's builder, seen_through.py.
+Usage: python test_plates.py [field_keeper | stooper ...]   200 random poses inside the limits in its BENDS
 Prints the share of what a viewer sees that lies the wrong way round; more than LIMIT fails.
 """
 from __future__ import annotations
 
+import importlib
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-import field_keeper as keeper
 from seen_through import Looker
 
 LIMIT = .002  # below this only the odd ray that grazes an edge is left
-LIMITS = {"Neck": (-12, 31), "Crown": (-14, 3), "Trunk": (-6, 6), "Tail": (-10, 10)}  # degrees about the root's own X, agreed with the movements
 PLATE_OPEN, MIDDLE_OPEN, SHIFT = 14, 3, .3  # degrees a plate opens; studs a swelling comes out
+
+creature = importlib.import_module(sys.argv[1] if len(sys.argv) > 1 else "field_keeper")
 
 
 def turn(axis, degrees) -> np.ndarray:
@@ -28,10 +28,10 @@ def turn(axis, degrees) -> np.ndarray:
 
 class Body:
     def __init__(self):
-        self.skin = keeper.SKIN.grid(False)
+        self.skin = creature.SKIN.grid(False)
         flat = lambda q: q.reshape(-1, *q.shape[2:])  # noqa: E731
-        self.weights = keeper.skin_weights(flat(self.skin.share), flat(self.skin.lift), flat(self.skin.plate), flat(self.skin.base))
-        self.bones = keeper.skeleton()
+        self.weights = creature.skin_weights(flat(self.skin.share), flat(self.skin.lift), flat(self.skin.plate), flat(self.skin.base))
+        self.bones = creature.skeleton()
         self.looker = Looker(self.skin.plate)
 
     def pose(self, local: dict) -> np.ndarray:
@@ -60,22 +60,23 @@ class Body:
 def random_pose(body: Body, seed: int) -> dict:
     """Any mix of what the movements may do at once; neighbouring plates open alike."""
     rs = np.random.RandomState(seed)
-    local = {name: (turn((-1, 0, 0), rs.uniform(*limit)), np.zeros(3)) for name, limit in LIMITS.items()}
+    local = {name: (turn((-1, 0, 0), rs.uniform(*limit)), np.zeros(3)) for name, limit in creature.BENDS.items()}
     phase, amount = rs.rand() * 6.28, rs.rand()
-    for i, a, b in keeper.SKIN.plates:
-        if i < keeper.STIFF_ROWS:
+    for i, a, b in creature.SKIN.plates:
+        if i < creature.STIFF_ROWS:
             continue
         outer = min(abs(a), abs(b)) < 1 and b - a < 1.9 and i % 2 == 0
         opened = (MIDDLE_OPEN if outer else PLATE_OPEN) * amount * (.5 + .5 * np.sin(i * .28 + phase))
         x = (a + b) / 2
-        _, n, d, si = keeper.SKIN.frame(np.array(keeper.SKIN.edges[i + 1]))
-        axis = keeper.SKIN.root(i, min(x + .1, 1)) - keeper.SKIN.root(i, max(x - .1, -1))
+        _, n, d, si = creature.SKIN.frame(np.array(creature.SKIN.edges[i + 1]))
+        axis = creature.SKIN.root(i, min(x + .1, 1)) - creature.SKIN.root(i, max(x - .1, -1))
         axis = axis / np.linalg.norm(axis)
         away = turn(axis, 1) @ -d
-        local[keeper.plate_name(i, a, b)] = turn(axis, opened * (1 if away @ -n > 0 else -1)), np.zeros(3)
-    wave = rs.uniform(1, 8)
-    for name, (_, way, _, _) in keeper._swell_spots().items():
-        local[name] = np.eye(3), way * SHIFT * np.exp(-(int(name[5]) - wave) ** 2)
+        local[creature.plate_name(i, a, b)] = turn(axis, opened * (1 if away @ -n > 0 else -1)), np.zeros(3)
+    numbers = [int(name[5]) for name in creature.swell_spots()]
+    wave = rs.uniform(min(numbers) - 1, max(numbers) + 1)
+    for name, (_, way, _, _) in creature.swell_spots().items():
+        local[name] = np.eye(3), way * SHIFT * creature.SKIN.bulk * np.exp(-(int(name[5]) - wave) ** 2)
     return local
 
 
@@ -89,7 +90,7 @@ def check(seeds) -> list:
 
 
 if __name__ == "__main__":
-    names = [keeper.plate_name(*p) for p in keeper.SKIN.plates]
+    names = [creature.plate_name(*p) for p in creature.SKIN.plates]
     with ProcessPoolExecutor(4) as pool:
         results = sorted((r for part in pool.map(check, [range(k, 200, 4) for k in range(4)]) for r in part), key=lambda r: -r[0])
     for share, seed, found in results[:6]:

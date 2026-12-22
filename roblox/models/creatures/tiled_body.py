@@ -2,7 +2,8 @@
 
 Purpose: plates that can never cut through each other. The skin runs over a plate, round its thick free edge, back under it and on into
 the next plate, as on an armadillo; bending or lifting only opens and closes the fold.
-Dependencies: numpy, creature_kit.py. Public API: TiledBody(...).grid(fine) -> Skin, .base(u, x), .root(i, x).
+Dependencies: numpy, creature_kit.py. Public API: TiledBody(...).draw, .weigh (for draw_all), .grid(fine) -> Skin, .base(u, x),
+.root(i, x), .from_under_the_edge(path).
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from typing import Callable
 
 import numpy as np
 
-from creature_kit import FLESH, PEARL, ROUGH, SHELL, X, clouds, mix, smooth_step
+from creature_kit import FLESH, GAP, PEARL, ROUGH, SHELL, X, chain, clouds, mix, rgb, smooth_step
 
 THICK = .085  # of the free edge of a plate, in studs for a body as wide as the Keeper
 RISE = .18  # how much further a plate stands off the body at its free edge than at its root
@@ -47,10 +48,14 @@ class TiledBody:
     spread: float  # how far the brim comes round to the belly
     swell: Callable  # u -> how much deeper than the body the plates are
     flare: Callable = lambda u: 0 * u
-    bulk: float = 1.0
+    bulk: float = 1.0  # how much thicker the plates are than the Keeper's
+    wear: float = 1.0  # how uneven their free edges are
+    calm: float = 1.0  # how much flatter and calmer the rows beside the head are
     ends: tuple = (.02, .965)
     seed: int = 21
     shell: Callable = lambda row, p, g: mix(SHELL, g + .1 * clouds(p, 1.6, 3))
+    pearl: tuple = PEARL
+    flesh: tuple = FLESH
     plates: list = field(default_factory=list)
 
     def __post_init__(self):
@@ -96,6 +101,70 @@ class TiledBody:
         """The hidden line a plate turns about."""
         return self.base(self._along(i, 1.0, np.array(x, float)), x)
 
+    def share(self, point) -> float:
+        """How far along the spine a point is."""
+        return float(np.argmin(((self.spine - np.asarray(point)) ** 2).sum(1)) / (len(self.spine) - 1))
+
+    def from_under_the_edge(self, path, angle=.75) -> list:
+        """The path of a leg that grows out of the bare skin beside the belly and passes below the edge of the plates, never through them.
+        angle = where on the bare skin it begins: 0 is the side, half pi the belly."""
+        s, k = np.sign(path[0][0]), self.bulk
+        u = self.share(path[0])
+        _, n, _, si = self.frame(np.array(u))
+        out = si * s * np.sign(si[0])
+        root = self.belly(np.array([u]), np.array([angle if (si[0] > 0) == (s > 0) else np.pi - angle]))[0][0]
+        hip = self.base(u, s) + n * .34 * k + out * .16 * k
+        edge = self.base(self.share(path[1]), s)
+        knee = path[1] + n * max(0, .38 * k - float((path[1] - edge) @ n))
+        return [root - (hip - root) * .3, hip, knee, *path[2:]]
+
+    def draw(self, m, fine: bool):
+        """For draw_all: the whole skin, closed at both ends."""
+        skin = self.grid(fine)
+        run = np.linalg.norm(np.diff(skin.points, axis=0), axis=2).mean(1)
+        round_ = np.linalg.norm(np.diff(np.concatenate([skin.points, skin.points[:, :1]], 1), axis=1), axis=2)
+        m.surface(skin.points, skin.colours, skin.rough, np.concatenate([[0], np.cumsum(run)]), np.concatenate([[0], np.cumsum(round_.mean(0))]), patch=skin.patch)
+        if fine:
+            return
+        rows, cols = skin.share.shape
+        for row, ring in ((0, range(cols)), (rows - 1, range(cols - 1, -1, -1))):
+            m.fan([row * cols + j for j in ring], self.frame(np.array(1.0))[0] if row == 0 else skin.points[-1].mean(0), rgb(self.flesh[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
+
+    def weigh(self, weights: Callable) -> dict:
+        """For draw_all: weights(share, lift, plate, base) of every point the light mesh has."""
+        skin = self.grid(False)
+        rows, cols = skin.share.shape
+        ends = np.array((0, (rows - 1) * cols))  # the tips of the two caps follow the ring they close
+        pick = lambda q: np.concatenate([q.reshape(rows * cols, *q.shape[2:]), q.reshape(rows * cols, *q.shape[2:])[ends]])  # noqa: E731
+        return weights(pick(skin.share), pick(skin.lift), pick(skin.plate), pick(skin.base))
+
+    def weights(self, share, lift, plate, base, joints: list, soft: float, name_of: Callable, parent_of: Callable, stiff: int, swells: dict, reach: float) -> dict:
+        """{bone: weights}. joints = [(segment, where it begins)], swells = {bone: (point, way out, middle, along)} that reach `reach` studs.
+        A swelling moves plate and skin alike, by about half, so they never meet; what is left opens the plates; the rest follows the spine."""
+        body = chain(share, [u for _, u in joints], [n for n, _ in joints], soft)
+        swell = {}
+        for name, (_, way, middle, d) in swells.items():
+            v = base - middle
+            out = v - np.outer(v @ d, d)
+            far = np.linalg.norm(out, axis=1) + 1e-6
+            swell[name] = .5 * np.exp(-(v @ d / reach) ** 2) * np.clip(out @ way / far, 0, 1) ** .8
+        total = sum(swell.values())
+        swell = {k: w * np.minimum(1, .5 / np.maximum(total, 1e-9)) for k, w in swell.items()}
+        left = 1 - sum(swell.values())
+        weights = dict(swell)
+        for n, (i, a, b) in enumerate(self.plates):
+            if i >= stiff:
+                own = parent_of(i, a, b)  # a plate takes over only what its own segment holds, so bending carries it exactly like the skin below
+                taken = np.where(plate == n, lift, 0) * body[own]
+                weights[name_of(i, a, b)] = taken * left
+                body[own] = body[own] - taken
+        weights |= {k: w * left for k, w in body.items()}
+        stack = np.array(list(weights.values()))
+        stack = np.where(np.argsort(np.argsort(-stack, axis=0), axis=0) < 4, stack, 0)  # Roblox reads four bones per vertex
+        stack[stack < .01] = 0
+        stack /= stack.sum(0)
+        return {k: w for k, w in zip(weights, stack) if w.any()}
+
     def grid(self, fine: bool) -> Skin:
         full = np.linspace
         steps = (full(0, 1, 56, False), full(0, np.pi, 15), full(0, 1, 9)[1:], full(0, 1, 10)[1:-1]) if fine else ((0, .13, .34, .56, 1 - BACK, 1 - BACK / 2), (0, np.pi / 2, np.pi), (.5, 1), ())  # the same places above and below
@@ -138,12 +207,13 @@ class TiledBody:
         q = self.phase[i]
         ar = np.abs(r)
         groove = inner * smooth_step(.86, 1, ar)
-        k = self.bulk * float(np.clip(self.width(self.edges[i]) / .8, .3, 1)) * (1 - .35 * smooth_step(self.rows * .62, self.rows - 1.5, i))  # thin plates on a thin tail, and flat ones beside the head
-        near = 1 - .85 * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
-        edge = near * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)) + (.025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2])) * min(1, k / self.bulk) + .035
+        k = self.bulk * float(np.clip(self.width(self.edges[i]) / .8 / self.bulk, .3, 1)) * (1 - .12 * self.calm * smooth_step(self.rows * .62, self.rows - 1.5, i))  # thin plates on a thin tail, and flat ones beside the head
+        near = 1 - .85 * self.calm * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
+        corner = np.where(inner > 0, max(0, near - .3) / .7 * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)), 1.2 * CORNER * np.minimum(ar, 1) ** 4)  # round towards the belly, close beside a neighbour
+        edge = corner + (.025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2])) * min(1, k / self.bulk) * self.wear * (.4 + .6 * near) + .035 + .02 * (self.wear - 1)
         free = 1 - inner * ar ** 8  # a plate holds on to the skin at its sides
-        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (1 - a)) * (1 - .6 * (.4 + .6 * near) * groove)) * k  # noqa: E731
-        thick = THICK * (1 - .55 * (.4 + .6 * near) * groove) * k
+        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (.45 + .55 * near) * (1 - a)) * (1 - .6 * near * groove)) * k  # noqa: E731
+        thick = THICK * (1 - .55 * near * groove) * k
         run = np.linalg.norm(np.diff(self.base(np.linspace(self.edges[i], self.edges[i + 1], 12), 0.0), axis=0), axis=1).sum() / 1.26  # studs per share of a plate
         begin, end = self._along(i, 1.0, 0 * x), self._along(i - 1, 1.0, 0 * x) if i else np.full(len(x), self.edges[0] * .3)
         on_top, on_lip, on_under, on_skin = steps
@@ -189,12 +259,12 @@ class TiledBody:
                 colour, rough = shell, np.full(len(x), ROUGH["shell"])
             elif kind == "lip":
                 t = min(1, (gone - .80) / .04 * 1.6) * (1 - smooth_step(.88, .98, np.abs(x)))[:, None]  # the pale rim runs out before the corner
-                colour, rough = shell * (1 - t) + mix(PEARL, .45 + 0 * x) * t, np.full(len(x), ROUGH["shell"])
+                colour, rough = shell * (1 - t) + mix(self.pearl, .45 + 0 * x) * t, np.full(len(x), ROUGH["shell"])
             elif kind == "under":
                 t = (gone - .84) / .02
-                colour, rough = mix(PEARL, .4 + 0 * x) * (1 - t) + mix(FLESH, .1 + 0 * x) * .62 * t, np.full(len(x), ROUGH["flesh"])
+                colour, rough = mix(self.pearl, .4 + 0 * x) * (1 - t) + mix(self.flesh, .1 + 0 * x) * .62 * t, np.full(len(x), ROUGH["flesh"])
             else:
-                colour, rough = mix(FLESH, .12 + .1 * clouds(points, 2.2)) * (.62 + .1 * s), np.full(len(x), ROUGH["flesh"])
+                colour, rough = mix(self.flesh, .12 + .1 * clouds(points, 2.2)) * (.62 + .1 * s), np.full(len(x), ROUGH["flesh"])
             # the brim: round its edge and back to the body
             ub = float(np.mean(begin * (1 - gone) + end * gone))
             skin, tone = self.belly(np.full(len(belly), ub), belly)
@@ -211,7 +281,7 @@ class TiledBody:
                 line = np.concatenate([round_, back[:-1]])
                 f = np.concatenate([np.zeros(len(rim)), under[:-1]])
                 m = np.concatenate([np.minimum(1, rim / np.pi * 1.5), np.ones(len(under) - 1)])
-                c = colour[j] * (1 - m)[:, None] + mix(FLESH, .30 + .25 * f) * m[:, None]
+                c = colour[j] * (1 - m)[:, None] + mix(self.flesh, .30 + .25 * f) * m[:, None]
                 sides.append((line, c, np.concatenate([u[j] * (1 - turn) + ub * turn, np.full(len(under) - 1, ub)]), (lift[j] if np.ndim(lift) else lift) * np.concatenate([1 - turn, np.zeros(len(under) - 1)]), number[j], np.concatenate([under_it, np.repeat(under_it[-1:], len(under) - 1, 0)]) * (1 - f)[:, None] + goal * f[:, None]))
             (p1, c1, u1, l1, n1, b1), (p2, c2, u2, l2, n2, b2) = sides
             flat = np.full(len(belly), ROUGH["flesh"])

@@ -189,9 +189,12 @@ class Limb:
         self.q = smooth_path([tuple(p) + (r,) for p, r in zip(path, radii)], 30)
         # bends as wide as the limb is thick: tighter ones fold the skin through itself
         run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1))))
-        near = np.exp(-((run[:, None] - run[None]) / (self.q[:, 3:] * (2.4 if kind == "nail" else 1.1))) ** 2 / 2)
-        near *= np.minimum(run, run[-1] - run)[:, None] >= np.abs(run[:, None] - run[None]) - 1e-9  # even on both sides, so the ends stay put
-        self.q[:, :3] = near @ self.q[:, :3] / near.sum(1)[:, None]
+        even = np.linspace(-run[-1], 2 * run[-1], 1201)  # by length: the samples lie closer together near a joint and would pull the curve into a corner
+        path = np.stack([np.interp(even, run, self.q[:, k]) for k in range(3)], 1)
+        path[:400], path[801:] = 2 * path[400] - path[800:400:-1], 2 * path[800] - path[799:399:-1]  # carried on past both ends, so those stay put
+        wide = np.polyval(np.polyfit(run, self.q[:, 3], 1), run) * (2.4 if kind == "nail" else 1.1)
+        near = np.exp(-((run[:, None] - even[None]) / wide[:, None]) ** 2 / 2)
+        self.q[:, :3] = near @ path / near.sum(1)[:, None]
         t = np.gradient(self.q[:, :3], axis=0)
         self.t = t / np.linalg.norm(t, axis=1)[:, None]
         a = np.array((.45, 1.0, 0))
@@ -334,7 +337,7 @@ def paint_material(bpy, image):
 def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, sharp) -> dict:
     """Packs the light pieces on one sheet and bakes the fine ones onto it: writes <stem>_Color, _ColorStudio, _Roughness and _Normal.
     cage_of(name) = studs the rays start outside a piece, sharp(name) = degrees from where an edge stays crisp. Returns {name: flat list of UVs}."""
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
     from game_light import lift
 
@@ -406,6 +409,10 @@ def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, shar
         if missed is None:
             missed = [layer.max(2, keepdims=True) < 20 for layer in layers[:2]]  # nothing is that smooth
         px = np.where(missed[0], np.where(missed[1], layers[2], layers[1]), layers[0])
+        if channel == "Normal":  # leaning over this far, a ray has hit the back of a folded layer: such spots become flat, or they shine black
+            wrong = Image.fromarray(((px[..., 2] < 170) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+            flat = Image.new("RGB", wrong.size, (128, 128, 255))
+            px = np.asarray(Image.composite(flat, Image.fromarray(px).convert("RGB"), wrong))
         small = Image.fromarray(px).resize((map_size, map_size), Image.LANCZOS)
         if channel == "Color":
             small.save(folder / f"{stem}_ColorStudio.png")

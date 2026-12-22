@@ -236,9 +236,10 @@ def shoe():
     def surf(u, v):  # u from under the sole up to the ankle
         a = 2 * np.pi * v
         at = (0, 0.08, 0.16, 0.3, 0.7, 1)
-        out = np.interp(u, at, (0.02, 0.52, 0.56, 0.555, 0.545, 0.55))
+        out = np.interp(u, at, (0.02, 0.52, 0.56, 0.555, 0.53, 0.5))  # drawn in to the leg, or its corners stand out as points when the ankle bends
         toe = 0.13 * np.clip(-np.cos(a), 0, 1) * np.interp(u, at, (0, 1, 1, 0.95, 0.4, 0))
-        return out * _round(np.sin(a), 0.25), out * _round(np.cos(a), 0.25) - toe, np.interp(u, at, (-0.15, -0.15, -0.12, -0.06, 0.16, 0.3))
+        square = np.interp(u, at, (0.25, 0.25, 0.25, 0.27, 0.4, 0.62))  # the block of the foot runs into a round top
+        return out * _round(np.sin(a), square), out * _round(np.cos(a), square) - toe, np.interp(u, at, (-0.15, -0.15, -0.12, -0.06, 0.16, 0.3))
     seam = lambda u, v: _stitch(v * 4, (u - 0.88) * 0.5, 0.01, 0.1)
     return _on("Foot", [S.skin("Shoe", "Leather", surf, (0, 0.08, 0.16, 0.3, 0.7, 1), np.linspace(0, 1, 17), 0.0, lambda u, v: 0.012 * (u < 0.27) + 0.01 * (u > 0.93), [hide, sole, THREAD],
                                lambda u, v: np.where((u < 0.27) | (u > 0.93), 1, np.where(seam(u, v), 2, 0)), fine=(120, 300))])
