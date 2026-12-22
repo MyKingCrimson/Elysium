@@ -48,6 +48,11 @@ def folded_cape_points():
     return grid
 
 
+def torn_cape_points():
+    """The same cape grown long and wide: it trails to the heels in strips."""
+    return [[(x * 1.10, y + 0.02, z - 0.05 * row) for x, y, z in line] for row, line in enumerate(folded_cape_points())]
+
+
 def skirt_points():
     """Nine columns round the hips, open at the front, five rows down to the shin."""
     cols, rows, top, step = 9, 5, 0.05, 0.56
@@ -170,19 +175,21 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
          "SplitSkirtKnee": split_skirt_points(4, 0.5), "SplitSkirt": split_skirt_points(5, 0.56), "SplitSkirtLong": split_skirt_points(6, 0.54),
          "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), "ArmingSkirtLong": coat_skirt_points(5, 0.52),
-         "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points}
+         "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
+         "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.01, 0.07),
-         "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21)}
+         "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
+         "TornCape": (5, 0.035, 0.20), "ArmingSkirtCoins": (10, 0.02, 0.16)}
 QUILTED = {"ArmingSkirt"}  # stitched lozenges in the map
-WORN = {"ArmingSkirtLong", "ArmCloakTorn"}  # a frayed, uneven hem
-FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6}  # quads per bone cell across, where folds need them
+WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
+FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "ArmingSkirtCoins": 4}  # quads per bone cell across, where folds need them
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 
 
 def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") -> None:
     """Pale worn cloth, to be tinted in game: long folds, a darker hem, dirt low down."""
-    w, h = MAP
+    w, h = (1024, 512) if kind == "ArmingSkirtCoins" else MAP  # coins need the pixels
     rng = np.random.default_rng(5)
 
     def noise(cx, cy):
@@ -211,15 +218,11 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         d.line([0, 18, w, 18], fill=(84, 78, 72), width=3)
     if coat:
         # u runs from the right front edge, round the back, to the left front edge
-        seam, facing, button = (84, 78, 72), (196, 191, 182), (120, 104, 78)
+        seam, facing = (150, 144, 136), (206, 201, 192)
         band = int(w * 0.07)
         for x0, x1, stitch in ((0, band, band), (w - band, w, w - band)):
             d.rectangle([x0, 18, x1, h], fill=facing)
             d.line([stitch, 18, stitch, h], fill=seam, width=3)
-        for k in range(4):  # a button row down the right facing, holes down the left
-            y = 60 + k * int((h - 150) / 3)
-            d.ellipse([band // 2 - 5, y - 5, band // 2 + 5, y + 5], fill=button, outline=seam, width=2)
-            d.line([w - band // 2 - 5, y, w - band // 2 + 5, y], fill=seam, width=3)
         for u in (0.25, 0.75):  # side seams with a line of top stitching
             x = int(w * u)
             d.line([x, 18, x, h], fill=seam, width=3)
@@ -227,15 +230,26 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         centre = w // 2  # the riding vent up the back
         d.polygon([(centre - 2, int(h * 0.38)), (centre + 2, int(h * 0.38)), (centre + 9, h), (centre - 9, h)], fill=(58, 54, 50))
         d.line([centre - 12, int(h * 0.38), centre + 12, int(h * 0.38)], fill=seam, width=3)
-        d.rectangle([0, 18, w, 44], fill=(150, 144, 136))  # the belt line the skirt hangs from
-        d.line([0, 44, w, 44], fill=seam, width=3)
+        d.rectangle([0, 0, w, 20], fill=(222, 218, 210))  # it hangs straight out of the coat: no line at the waist
+    if kind == "ArmingSkirtCoins":  # sand cloth (worn untinted), its hem heavy with the road's coins
+        d.rectangle([0, 0, w, h], fill=(166, 138, 94))
+        for row, (y, r) in enumerate(((h - 34, 27), (h - 92, 21), (h - 140, 15))):
+            count = (26, 26, 13)[row]
+            for i in range(count):
+                x = (i + 0.5 + 0.5 * (row % 2)) * w / count
+                tone = ((226, 176, 78), (206, 152, 60), (188, 186, 176))[(i * 5 + row) % 3]
+                rx = r * 0.64  # the map is wider on the cloth than it is high
+                d.ellipse([x - rx, y - r, x + rx, y + r], fill=(74, 50, 26))
+                d.ellipse([x - rx * 0.88, y - r * 0.88, x + rx * 0.88, y + r * 0.88], fill=tone)
+                d.ellipse([x - rx * 0.60, y - r * 0.60, x + rx * 0.60, y + r * 0.60], outline=tuple(int(k * 0.62) for k in tone), width=3)
+                d.line([x, y - r * 0.4, x, y + r * 0.4], fill=tuple(int(k * 0.62) for k in tone), width=3)
     rgb = np.asarray(image.filter(ImageFilter.GaussianBlur(1.2))).astype(float)
     v = np.linspace(0, 1, h)[:, None]
     crest = np.clip(1 - np.abs(noise(12, 400)) * 3, 0, 1) ** 2
-    drawn = 0.25 if kind in FOLDS or coat else 1.0  # modelled folds need no drawn ones, and on a flat leather skirt they read as wood grain
+    drawn = 0.0 if coat else 0.25 if kind in FOLDS else 1.0  # modelled folds need no drawn ones, and on a flat leather skirt they read as wood grain
     shade = 1 + drawn * (0.12 * crest - 0.22 * np.roll(crest, 4, axis=1))
     shade *= 1 + 0.07 * drawn * noise(30, 24)
-    shade *= 1 - 0.24 * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
+    shade *= 1 - (0.06 if coat else 0.24) * np.clip(noise(20, 16) + 0.2, 0, 1) * np.clip((v - 0.5) * 2.2, 0, 1)
     yy, xx = np.mgrid[0:h, 0:w]
     if kind in QUILTED:
         # the same padded diamonds as armour_smith.quilt: about 0.34 studs, a soft lit middle, a dark stitch line
@@ -247,6 +261,8 @@ def paint_map(path: Path, hem: bool = True, coat: bool = False, kind: str = "") 
         wave = np.array([[fold(kind, x / w, y / h)[0] for x in range(w)] for y in range(0, h, 8)]).repeat(8, 0)[:h]
         deep = 0.62 if kind.startswith("ArmCloak") else 0.34
         shade *= 1.06 - deep + deep * wave
+    if kind == "TornCape":  # pale like ash at the shoulders, burnt at the torn end, embers long out
+        shade *= 1.10 - 0.62 * np.clip((v - 0.35) / 0.65, 0, 1) ** 1.2 * (0.8 + 0.35 * noise(26, 60))
     shade *= 0.95 + 0.03 * np.sin(xx * np.pi / 1.5) * np.sin(yy * np.pi / 1.5) + 0.02 * rng.standard_normal((h, w))
     Image.fromarray(np.clip(rgb * shade[..., None], 0, 255).astype(np.uint8)).save(path)
 
@@ -287,6 +303,9 @@ def sheet(kind: str) -> dict:
                 out = (0.0, -1.0 if kind == "FoldedTabard" else 1.0)
                 if kind in WORN and fr == fine_rows - 1:
                     point = (point[0], point[1], point[2] + 0.13 * abs(math.sin(fc * 2.3) * math.cos(fc * 0.9 + 1)))
+                if kind == "TornCape" and fr >= fine_rows - 3:  # strips of every length: the last rows ride up between them
+                    torn = 0.95 * (math.sin(fc * 12.9898) * 43758.5453 % 1) * (fc % 2)
+                    point = (point[0], point[1], point[2] + torn * (fr - fine_rows + 4) / 3)
                 if kind.startswith("ArmCloak"):  # folds stand off the arm
                     out = (point[0] / math.hypot(point[0], point[1]), point[1] / math.hypot(point[0], point[1]))
                 if kind.startswith("ArmingSkirt"):  # folds stand off the squared ring round the hips

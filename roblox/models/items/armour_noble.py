@@ -310,8 +310,7 @@ def gold_greave():
         c.gold = np.maximum(m * smooth(0.11, 0.12, c.eb), edge)
         return 0.024 * c.gold + 0.010 * m * np.clip(off / 0.05, 0, 1)
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.60, 0.62), (0.42, 0.58, 0.60)], FULL, 6, us=BOX, vs=4, tone=UNDER, relief=shin, rims="", layers=lambda c, h: [(c.gold, GO)])]
-    parts.append(limb("Knee", [(0.32, 0.60, 0.64), (0.58, 0.62, 0.69), (0.86, 0.595, 0.63)], (-60, 60), 5, us=[-60, -45, -28, 0, 28, 45, 60], vs=3, tone=UNDER, rims="btlr", thick=0.05, relief=lambda c: border(c, 0.034, 0.02, 0.014)[0]))
-    parts.append(disc("KneeSun", (0, -0.70, 0.58), (0, -1, 0), 0.25, [(1, -0.05), (1, 0.03), (0.86, 0.045), (0.6, 0.05), (0, 0.09)], GO, 16, relief=lambda c: beads(c.u * 2 * math.pi * 0.20, (c.v - 0.42) * 0.20, 0.0628, 0.022)))
+    parts.append(S.poleyn("Knee", [(0.06, 0.60, 0.635), (0.50, 0.605, 0.66), (1.0, 0.59, 0.62)], "lancet", GO, n=4.5, edge=lambda c: border(c, 0.034, 0.020, 0.014)[0]))  # one ray per leg
     return parts + [A.joint(IVORY, KNEE)]
 
 

@@ -22,7 +22,7 @@ import armour_shapes as S
 import armour_smith as A
 import plate as K
 from armour_smith import BOX, ELBOW, FULL, GEM, GEM_DIM, HIPS, KNEE, border, heading, near
-from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, smooth
+from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, shard, smooth
 
 WORKSHOP = A.WORKSHOP
 OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
@@ -31,6 +31,7 @@ S.OUTLINE.update({
     "block": ([0, 0.14, 0.86, 1], [0.80, 1.0, 1.0, 0.80]),
     "shield": ([0, 0.16, 0.42, 0.80, 1], [0.06, 0.56, 0.90, 1.0, 0.92]),
     "chip": ([0, 0.24, 0.60, 0.84, 1], [0.08, 0.78, 1.0, 0.70, 0.20]),
+    "mitre": ([0, 0.30, 0.62, 0.84, 1], [1.0, 1.0, 0.86, 0.50, 0.03]),
 })
 
 
@@ -65,6 +66,9 @@ def mooned(c):
     return N.rings(c, c.x, c.y - c.height * 0.72, (r * 0.30, r * 0.52), 0.012) + border(c)[0]
 
 
+CHIP = Tone("#8E84B4", "#D2CCEC", "#3C3654", rough=0.16, metal=0.0, streak=0, mottle=0.08, shine=0.3, edge=0.6)  # fresh breaks in black glass catch the light
+
+
 @dataclass
 class Smith:
     heavy: dict  # the metal's own heavy builders
@@ -82,6 +86,7 @@ class Smith:
     flat: bool = False  # faceted plates
     segs: int = 10
     cap: tuple = ("Cap",)  # the heavy shoulder parts a Medium set keeps
+    name: str = ""
     hat: Callable = None  # the Light set's hat (HATS)
     crown: Callable = None  # the Mystic set's crown (HATS)
 
@@ -108,7 +113,7 @@ SMITHS = {
                   ("Jack", "CoatCollar", "Breast", "Sun", "Gem", "Back", "Strap", "Belt", "Dial", "Sundial", "Gnomon"), ("Mask",), segs=16, cap=("Cap", "Sun", "CoatSleeve")),
     "Platinum": Smith(N.BUILDERS["Platinum"], N.PL, N.PL_RIM, N.PL_RIM, N.PLUM, N.BOOK, "arch", N.laced(0.15, 0.05), ("#5E3E64", "#8A5E92", "#4E3254", "#C9BFCB"),
                       ("Jack", "CoatCollar", "Breast", "Back", "Gem", "Strap", "Belt", "Cover", "Leaves", "Book"), ("Lattice",), cheeks=False, segs=8, cap=("High", "Crown", "CoatSleeve")),
-    "Obsidian": Smith(A.BUILDERS["Obsidian"], A.OB, A.OB, A.SOOT, A.CHAR, A.PITCH, "chip", dict(relief=flaked, layers=lambda c, h: [(smooth(0.020, 0.010, c.e), A.LIP)]), ("#6B696B", "#6B696B", "#5A565E", "#4A4452"),
+    "Obsidian": Smith(A.BUILDERS["Obsidian"], A.OB, A.OB, A.SOOT, A.CHAR, A.PITCH, "chip", dict(relief=flaked, layers=lambda c, h: [(smooth(0.045, 0.012, c.e + 0.020 * np.sin(c.x * 31 + 9 * c.y) * np.sin(c.y * 27)), CHIP)]), ("#6B696B", "#6B696B", "#5A565E", "#4A4452"),
                       ("Coat", "Rib", "Blade", "Heart", "Collar", "Belt", "Gem", "Gourd"), ("Mask", "Slit"), flat=True, segs=6, cap=("Cap", "CoatSleeve", "Top", "Tie", "Knot")),
 }
 
@@ -240,6 +245,8 @@ def shoulder_straps(m):
 def med_pauldron(m, left=False):
     """The heavy shoulder without its hanging plates, a little smaller, over a whole coat sleeve."""
     made = [p for p in keep(m.heavy["Pauldron"](), m.cap) if p.name != "CoatSleeve"] + [sleeve(m)]
+    if m.main is N.UNDER:
+        made += [p for p in flat(m.heavy["Pauldron"]()) if p.name in ("Ray1", "Ray3", "Ray5")]
     for p in made:
         if p.name != "CoatSleeve":
             p.moves.append(lambda q: q * np.array([0.93, 0.93, 0.90]) + np.array([0, 0, 0.07]))
@@ -274,9 +281,9 @@ def med_greave(m):
 
 
 def med_boot(m):
-    toe = [(-0.10, 0.60, 0.455), (-0.42, 0.60, 0.42), (-0.70, 0.555, 0.335), (-0.89, 0.41, 0.235), (-0.965, 0.27, 0.10)]
+    toe = [(-0.14, 0.572, 0.450), (-0.42, 0.580, 0.42), (-0.70, 0.535, 0.335), (-0.89, 0.40, 0.235), (-0.965, 0.27, 0.10)]
     parts = S.sole(m.leather, lambda c: groove(c.P[..., 2] + 0.075, 0.016, 0.012))
-    parts += A.shoe("Toe", m.main, toe, lambda c: border(c, 0.036, 0.022, 0.014, "b")[0], us=[0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94])
+    parts += A.shoe("Toe", m.main, toe, lambda c: border(c, 0.036, 0.022, 0.014, "b")[0], us=[0.13, 0.24, 0.36, 0.5, 0.64, 0.76, 0.87])
     parts[-1].rims, parts[-1].thick = "lrbt", 0.04
     return parts
 
@@ -348,9 +355,9 @@ def hat_mithral(m):
 
 
 def hat_adamant(m):
-    """A block with cut corners."""
-    crown = S.blockish("Skullcap", [(0.24, 0.69, 0.70), (0.62, 0.69, 0.70), (0.80, 0.54, 0.55), (0.81, 0.004, 0.004)], m.main, vs=4, relief=lambda c: C.ground(c, 0.07, 0.03), rims="b", thick=0.05, n=4.5)
-    return [crown] + brow(m, 24, "block", ((0.12, 0.72, 0.75), (0.30, 0.74, 0.77), (0.48, 0.73, 0.76)))
+    """Low and wide: four slanted faces from the brim to a small flat top."""
+    hat = limb("Skullcap", [(0.17, 0.84, 0.87), (0.27, 0.86, 0.89), (0.80, 0.46, 0.49), (0.83, 0.42, 0.45), (0.84, 0.004, 0.004)], FULL, 5.0, us=[-180, -140, -90, -40, 0, 40, 90, 140, 180], vs=5, tone=m.main, rims="b", back=True, thick=0.06, relief=lambda c: C.ground(c, 0.07, 0.03))
+    return [I.cut(hat), limb("Rim", [(0.13, 0.80, 0.83), (0.19, 0.875, 0.905), (0.25, 0.86, 0.89)], FULL, 5.0, us=[-180, -140, -90, -40, 0, 40, 90, 140, 180], vs=3, tone=m.rim, rims="bt", thick=0.05)] + stone(m, (0, -0.74, 0.50), (0, -1, 0.72), 0.075)
 
 
 def crescent(name, tone, radius, gap, width, at, out=(0, -1, 0), **kw):
@@ -441,8 +448,8 @@ def dex_pauldron(m, left=False):
     small = [(0.24, 0.64, 0.64), (0.50, 0.65, 0.645), (0.68, 0.54, 0.54), (0.80, 0.28, 0.28), (0.835, 0.004, 0.004)]
     if not left:
         return [sleeve(m), leather_cap(m, small), disc("Stud", (0.66, 0, 0.42), (1, 0, 0.2), 0.10, [(1, -0.02), (0.9, 0.03), (0, 0.06)], m.rim, max(m.segs, 6))]
-    rows = [(-0.02, 0.72, 0.71), (0.30, 0.73, 0.72), (0.56, 0.66, 0.66), (0.80, 0.33, 0.33)]
-    return [sleeve(m), leather_cap(m, small), plate(m, "Shoulder", rows, 90, 62, n=3.2, us=9, belly=0.05, thick=0.055)]
+    rows = [(-0.20, 0.79, 0.77), (0.18, 0.79, 0.78), (0.54, 0.71, 0.71), (0.83, 0.34, 0.34)]
+    return [sleeve(m), leather_cap(m, small), plate(m, "Shoulder", rows, 90, 80, n=3.2, us=11, belly=0.05, thick=0.055)] + sign(m, (0.83, 0, 0.20), 90, 0.85)
 
 
 def dex_bracer(m):
@@ -467,7 +474,7 @@ def dex_greave(m):
         return seams(c) * (a > 0.16) + groove(a, 0.035, 0.02) + 0.022 * c.cord
     shaft = limb("Shaft", [(-0.60, 0.56, 0.57), (-0.1, 0.57, 0.585), (0.26, 0.575, 0.585)], FULL, 6, us=BOX, vs=3, tone=m.leather, rims="", relief=laced, layers=lambda c, h: [(c.cord, m.cloth)])
     fold = limb("Fold", [(0.02, 0.655, 0.665), (0.18, 0.645, 0.655), (0.36, 0.60, 0.61)], FULL, 5.5, us=BOX, vs=3, tone=shade(m.leather, 0.78), rims="b", thick=0.04, relief=lambda c: groove(c.eb - 0.04, 0.012, 0.009) + 0.02 * (noise(c.x, c.y, 1.3, 3) - 0.5))
-    return [shaft, fold, A.joint(m.cloth, KNEE), plate(m, "Knee", [(0.36, 0.59, 0.62), (0.62, 0.60, 0.645), (0.94, 0.58, 0.60)], 0, 28, "lancet" if m.shape == "round" else None, n=4.5, us=5, belly=0.07)]
+    return [shaft, fold, A.joint(m.cloth, KNEE), plate(m, "Knee", [(0.36, 0.59, 0.62), (0.62, 0.60, 0.645), (0.94, 0.58, 0.60)], 0, 28, "lancet" if m.shape in ("round", "chip", "block") else None, n=4.5, us=5, belly=0.07)]
 
 
 def dex_boot(m):
@@ -526,7 +533,7 @@ def arcane_helm(m):
     eyes = [ribbon(f"Eye{s}", [(s * 0.09, -0.835, -0.037), (s * 0.28, -0.79, -0.057), (s * 0.47, -0.675, -0.018)][::s], lambda u: 0.026 + 0 * u, GEM_DIM, us=3, vs=2, rims="") for s in (-1, 1)]
     parts += A.visor(face, *eyes)
     parts.append(limb("Circlet", [(0.15, 0.71, 0.73), (0.205, 0.735, 0.755), (0.26, 0.71, 0.73)], FULL, 2.6, us=17, vs=3, tone=m.rim, rims="bt", thick=0.04))
-    return parts + m.crown(m) + stone(m, (0, -0.79, 0.27), (0, -1, 0.05), 0.08)
+    return parts + ([] if m.name == "Steel" else m.crown(m)) + (BACKS[m.name](m) if m.name in BACKS else []) + stone(m, (0, -0.79, 0.27), (0, -1, 0.05), 0.08)
 
 
 def points(m, plan, half=16, shape=None, z=0.20):
@@ -606,7 +613,188 @@ def crown_obsidian(m):
 HATS = dict(Copper=(hat_copper, crown_copper), Iron=(hat_iron, crown_iron), Steel=(hat_steel, crown_steel), ColdIron=(hat_cold, crown_cold), CrimsonSteel=(hat_crimson, crown_crimson), Mithral=(hat_mithral, crown_mithral),
             Adamantine=(hat_adamant, crown_adamant), Silver=(hat_silver, crown_silver), Gold=(hat_gold, crown_gold), Platinum=(hat_platinum, crown_platinum), Obsidian=(hat_obsidian, crown_obsidian))
 for _metal, (_hat, _crown) in HATS.items():
-    SMITHS[_metal].hat, SMITHS[_metal].crown = _hat, _crown
+    SMITHS[_metal].hat, SMITHS[_metal].crown, SMITHS[_metal].name = _hat, _crown, _metal
+
+
+def edge_of(c):
+    return border(c, 0.030, 0.018, 0.012)[0]
+
+
+def bar(name, a, b, half, tone, y=0.0, depth=0.05, **kw):
+    """A straight flat bar in the plane of the sign from a to b (x, z)."""
+    a, b = np.array(a, float), np.array(b, float)
+    across = np.array([b[1] - a[1], a[0] - b[0]]) / np.hypot(*(b - a))
+    return ribbon(name, [(a[0], y - depth, a[1]), ((a[0] + b[0]) / 2, y - depth, (a[1] + b[1]) / 2), (b[0], y - depth, b[1])], 2 * half, tone, across=(across[0], 0, across[1]), us=3, vs=3, bow=0.012, thick=0.05, rims="btlr", back=True, relief=lambda c: border(c, 0.022, 0.014, 0.010)[0], **kw)
+
+
+def ray(name, at, tip, width, tone, y=0.0, **kw):
+    return shard(name, (at[0], y - 0.02, at[1]), (tip[0], y - 0.03, tip[1]), width, tone, (0, -1, 0), thick=0.06, us=3, rims="btlr", back=True, **kw)
+
+
+def around(count, first=0.0):
+    return [(math.sin(math.radians(first + 360 * i / count)), math.cos(math.radians(first + 360 * i / count))) for i in range(count)]
+
+
+def spiral(name, at, r, turns, tone, thick, side=1, start=0.0, us=24):
+    """Drawn wire coiled in the plane of the sign, from its middle out."""
+    path = []
+    for i in range(us):
+        k = i / (us - 1)
+        a, d = math.radians(start) + side * turns * 2 * math.pi * k, r * (0.10 + 0.90 * k)
+        path.append((at[0] + math.sin(a) * d, at[1], at[2] + math.cos(a) * d))
+    return roll(name, path, lambda u: thick * (1.15 - 0.35 * u), tone, us=us, sides=6)
+
+
+def sign_copper(m):
+    """Three coils of drawn wire."""
+    t = bright(m)
+    return [spiral(f"Coil{i}", (x * 0.17, -0.05, z * 0.17), 0.165, 1.9, t, 0.034, 1, 180 + 120 * i, 20) for i, (x, z) in enumerate(around(3))]
+
+
+def sign_iron(m):
+    """Two bars crossed and nailed."""
+    t = bright(m)
+    bars = [bar("BarA", (-0.24, -0.24), (0.24, 0.24), 0.060, t), bar("BarB", (-0.24, 0.24), (0.24, -0.24), 0.060, t, -0.035)]
+    return bars + [disc(f"SignNail{i}", (x * 0.21, -0.09, z * 0.21), (0, -1, 0), 0.048, [(1, -0.02), (0.9, 0.025), (0, 0.045)], m.rim, 4) for i, (x, z) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)))]
+
+
+def sign_steel(m):
+    """A shield quartered by a ridge."""
+    return [panel("Shield", (0, 0, 0), [(-0.36, 0.015, 0.0), (-0.20, 0.17, -0.02), (0.04, 0.27, -0.03), (0.27, 0.28, -0.02)], bright(m), us=5, bow=0.03, keel=0.05, thick=0.05, rims="btlr", back=True, relief=edge_of, layers=lambda c, h: [(smooth(0.034, 0.028, c.e), m.rim)])]
+
+
+def sign_cold(m):
+    """A star of ice: six splinters."""
+    return [ray(f"Ice{i}", (x * 0.07, z * 0.07), (x * (0.36 if i % 3 == 0 else 0.29), z * (0.36 if i % 3 == 0 else 0.29)), 0.115, bright(m)) for i, (x, z) in enumerate(around(6))]
+
+
+def sign_crimson(m):
+    """Steel folded on itself: three nested chevrons."""
+    out = []
+    for i, (z, w) in enumerate(((-0.12, 0.30), (0.03, 0.26), (0.18, 0.20))):
+        out += [bar(f"Fold{i}{s}", (s * w, z - 0.16), (s * -0.012, z + 0.10), 0.042, bright(m), -0.012 * i - 0.006 * (s > 0)) for s in (-1, 1)]
+    return out
+
+
+def sign_mithral(m):
+    """A spray of five leaves on one stem."""
+    t = bright(m)
+    fan = [ray(f"Leaf{i}", (0, -0.14), (math.sin(math.radians(a)) * d, -0.14 + math.cos(math.radians(a)) * d), 0.17, t, belly=0.45, relief=lambda c: 0.012 * np.abs(np.sin((c.v * 6 + np.abs(c.u - 0.5) * 4) * math.pi))) for i, (a, d) in enumerate(((-96, 0.27), (96, 0.27), (-48, 0.36), (48, 0.36), (0, 0.46)))]
+    return fan + [roll("Stem", [(0, -0.04, -0.12), (0.02, -0.05, -0.24), (-0.02, -0.03, -0.36)], 0.028, t, us=6, sides=6)]
+
+
+def sign_adamant(m):
+    """A square within a square: the maze with one way in."""
+    t = bright(m)
+    ways = [((-0.28, 0.28), (0.28, 0.28)), ((0.28, 0.28), (0.28, -0.28)), ((0.28, -0.28), (-0.12, -0.28)), ((-0.28, 0.28), (-0.28, -0.28))]
+    return [bar(f"Way{i}", a, b, 0.048, t, -0.004 * i) for i, (a, b) in enumerate(ways)] + [bar("Within", (-0.12, -0.28), (-0.12, 0.0), 0.040, t, -0.02), panel("Heart", (0, 0, 0), [(-0.13, 0.13, 0.0), (0.13, 0.13, 0.0)], t, us=3, bow=0.0, thick=0.05, rims="btlr", back=True, relief=edge_of)]
+
+
+def sign_silver(m):
+    """The moon, horns up."""
+    return [crescent("SignMoon", bright(m), 0.235, 100, 0.085, (0, -0.02, 0.02), (0, -1, 0), relief=lambda c: border(c, 0.026, 0.014, 0.010, "bt")[0])]
+
+
+def sign_gold(m):
+    """The sun: long and short rays."""
+    return [ray(f"Beam{i}", (x * 0.10, z * 0.10), (x * (0.27 + 0.10 * (i % 2 == 0)), z * (0.27 + 0.10 * (i % 2 == 0))), 0.10, bright(m)) for i, (x, z) in enumerate(around(12))]
+
+
+def arches(name, at, spans, tone, thick, foot):
+    """Round arches on straight posts, one within the other, in the plane facing front."""
+    out = []
+    for i, (w, top) in enumerate(spans):
+        turn = [(math.cos(a) * w, top - w + math.sin(a) * w) for a in np.linspace(0, math.pi, 9)]
+        path = [(w, foot)] + turn + [(-w, foot)]
+        out.append(roll(f"{name}{i}", [(at[0] + x, at[1], at[2] + z) for x, z in path], thick, tone, us=17, sides=6))
+    return out
+
+
+def sign_platinum(m):
+    """A window of nested arches."""
+    t = bright(m)
+    return arches("SignArch", (0, -0.03, 0), ((0.28, 0.34), (0.185, 0.235)), t, 0.030, -0.26) + [bar("Sill", (-0.33, -0.28), (0.33, -0.28), 0.040, t)]
+
+
+def sign_obsidian(m):
+    """Four flakes struck from one core."""
+    plan = (((-0.02, 0.03), (-0.13, 0.40), 0.24), ((0.04, 0.02), (0.30, 0.19), 0.22), ((0.02, -0.03), (0.12, -0.38), 0.24), ((-0.04, -0.01), (-0.32, -0.16), 0.22))
+    return [ray(f"Flake{i}", a, b, w, m.main, -0.01 * i, relief=m.skin["relief"], layers=m.skin["layers"]) for i, (a, b, w) in enumerate(plan)]
+
+
+SIGNS = dict(Copper=sign_copper, Iron=sign_iron, Steel=sign_steel, ColdIron=sign_cold, CrimsonSteel=sign_crimson, Mithral=sign_mithral, Adamantine=sign_adamant, Silver=sign_silver, Gold=sign_gold, Platinum=sign_platinum, Obsidian=sign_obsidian)
+
+
+def sign(m, at, turn=0.0, size=1.0):
+    """The metal's own sign, set at a place on the armour."""
+    made = SIGNS[m.name](m)
+    for p in made:
+        p.moves.append(lambda q: q * np.array([size, 1.0, size]))
+    return S.small(made, at, turn)
+
+
+# --------------------------------------------------------------------------------- what stands behind a Mystic head
+def back_copper(m):
+    """Two great coils of drawn copper rising from the temples."""
+    out = []
+    for s in (-1, 1):
+        out += [spiral(f"Volute{s}", (s * 0.62, 0.52, 0.98), 0.34, 2.1, m.main, 0.062, s, 0, 34), roll(f"Stalk{s}", [(s * 0.62 + s * math.sin(2.1 * 2 * math.pi) * 0.34, 0.52, 0.98 + math.cos(2.1 * 2 * math.pi) * 0.34), (s * 0.99, 0.54, 0.94), (s * 0.90, 0.56, 0.62), (s * 0.68, 0.56, 0.36), (s * 0.60, 0.50, 0.16)], 0.056, m.main, us=12, sides=6)]
+    return out
+
+
+def back_iron(m):
+    """A raised gate: square bars through two nailed bands."""
+    out = [bar(f"Pale{i}", (x, 0.06), (x, top), 0.085, m.main, 0.82, 0.05) for i, (x, top) in enumerate(((-0.60, 1.08), (-0.30, 1.26), (0.0, 1.40), (0.30, 1.26), (0.60, 1.08)))]
+    out += [bar(f"Rail{i}", (-0.76, z), (0.76, z), 0.095, m.rim, 0.75) for i, z in enumerate((0.42, 0.90))]
+    return out + [disc(f"GateNail{i}{k}", (x, 0.67, z), (0, -1, 0), 0.062, [(1, -0.02), (0.9, 0.025), (0, 0.045)], m.rim, 4) for i, z in enumerate((0.42, 0.90)) for k, x in enumerate((-0.60, -0.30, 0.0, 0.30, 0.60))]
+
+
+def back_steel(m):
+    """A mitre: two tall fluted leaves of steel, before and behind."""
+    return [plate(m, f"Mitre{t}", [(0.18, 0.72, 0.745), (0.72, 0.74, 0.70), (1.42, 0.50, 0.22)], t, 72, "mitre", n=2.6, us=11, belly=0.0, thick=0.05, rims="btlr", back=True) for t in (0, 180)]
+
+
+def back_cold(m):
+    """Ice grown up behind the head, every splinter its own length."""
+    return [shard(f"Splinter{i}", (x * 0.55, 0.62, 0.08), (x, 0.86 + 0.10 * (i % 2), z), w, m.main, (0, -1, 0), thick=0.09, belly=0.62, us=3, rims="btlr", back=True, relief=m.skin["relief"]) for i, (x, z, w) in enumerate(((-0.96, 0.78, 0.26), (-0.72, 1.16, 0.30), (-0.34, 1.42, 0.30), (0.04, 1.66, 0.34), (0.44, 1.30, 0.30), (0.74, 1.02, 0.28), (1.00, 0.66, 0.24)))]
+
+
+def back_crimson(m):
+    """The folded blade's own roof: three tall chevrons, one within the other."""
+    out = []
+    for i, (w, top) in enumerate(((0.92, 1.52), (0.74, 1.22), (0.56, 0.92))):
+        out += [bar(f"Gable{i}{s}", (s * w, 0.22 - 0.02 * i), (s * -0.03, top), 0.075, m.main, 0.86 - 0.05 * i - 0.008 * (s > 0)) for s in (-1, 1)]
+    return out
+
+
+def back_mithral(m):
+    """A young crown of leaves standing up behind the head like the top of a tree."""
+    fan = [shard(f"Tree{i}", (0.16 * x, 0.62 + 0.03 * (i % 2), 0.30), (x, 0.80 + 0.04 * (i % 2), z), w, m.main, (0, -1, 0), thick=0.05, belly=0.55, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="btlr", back=True, relief=lambda c: C.vein(c)) for i, (x, z, w) in enumerate(((-0.98, 0.62, 0.30), (0.98, 0.62, 0.30), (-0.80, 1.02, 0.34), (0.80, 1.02, 0.34), (-0.44, 1.32, 0.36), (0.44, 1.32, 0.36), (0.0, 1.50, 0.40)))]
+    return fan
+
+
+def back_adamant(m):
+    """A stepped tower of dressed blocks."""
+    steps = ((0.14, 0.52, 0.88), (0.52, 0.86, 0.66), (0.86, 1.16, 0.44), (1.16, 1.42, 0.22))
+    return [I.cut(panel(f"Step{i}", (0, 0.86, 0), [(a, w, 0.0), ((a + b) / 2, w, 0.0), (b, w, 0.0)], m.main, us=3, bow=0.0, thick=0.16, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.06, 0.028))) for i, (a, b, w) in enumerate(steps)] + [bar("Key", (0, 0.60), (0, 1.30), 0.045, m.rim, 0.80)]
+
+
+def back_platinum(m):
+    """A tall window: two arches on posts, slender spindles between."""
+    out = arches("Window", (0, 0.76, 0), ((0.86, 1.48), (0.62, 1.24)), m.rim, 0.046, 0.12)
+    for i, a in enumerate((20, 55, 90, 125, 160)):
+        c, z = math.cos(math.radians(a)), math.sin(math.radians(a))
+        out.append(roll(f"Spoke{i}", [(c * 0.62, 0.76, 0.62 + z * 0.62), (c * 0.86, 0.76, 0.62 + z * 0.86)], 0.030, m.main, us=2, sides=6))
+        out.append(disc(f"Pearl{i}", (c * 0.74, 0.735, 0.62 + z * 0.74), (0, -1, 0), 0.055, [(1, 0.0), (0.7, 0.04), (0, 0.055)], m.main, 8))
+    return out
+
+
+def back_obsidian(m):
+    """One broken wall of glass, high on the left and falling to the right."""
+    return [shard(f"Wall{i}", (x * 0.6, 0.60, 0.10), (x, 0.84 + 0.06 * (i % 2), z), w, m.main, (0.08 * (i % 3 - 1), -1, 0), thick=0.10, belly=0.40, us=3, vs=(0, 0.25, 0.55, 1), rims="btlr", back=True, relief=m.skin["relief"], layers=m.skin["layers"]) for i, (x, z, w) in enumerate(((1.02, 0.98, 0.40), (0.74, 1.50, 0.46), (0.26, 1.28, 0.44), (-0.22, 1.02, 0.42), (-0.64, 0.80, 0.38), (-0.98, 0.50, 0.32)))]
+
+
+BACKS = dict(Copper=back_copper, Iron=back_iron, Steel=back_steel, ColdIron=back_cold, CrimsonSteel=back_crimson, Mithral=back_mithral, Adamantine=back_adamant, Platinum=back_platinum, Obsidian=back_obsidian)  # Silver's horns and Gold's sun are their crowns
 
 
 def arcane_torso(m):
@@ -621,15 +809,15 @@ def arcane_torso(m):
         for i, z in enumerate((-0.98, -0.62, -0.26)):
             y = -0.66 + float(np.interp(z, [-1.18, -0.70, -0.10], [-0.14, -0.035, 0.0]))
             parts.append(disc(f"Seal{s}{i}", (s * 0.34, y - 0.02, z), (0, -1, 0), 0.105, [(1, -0.01), (0.94, 0.03), (0.6, 0.035), (0, 0.05)], bright(m), max(m.segs, 5), relief=lambda c: groove(np.abs(c.y - c.height * 0.45), 0.012, 0.009)))
-    # the great stone: a wheel of the metal with ticks of the stone's own colour round it
-    wheel = lambda c: smooth(0.030, 0.022, np.abs(((c.u * 12) % 1 - 0.5) / 12 * 2 * math.pi * 0.24)) * smooth(0.035, 0.045, c.y) * smooth(0.12, 0.11, c.y)
-    parts.append(disc("Wheel", (0, -0.675, 0.20), (0, -1, 0), 0.32, [(1, -0.03), (0.97, 0.04), (0.72, 0.06), (0.52, 0.07), (0, 0.04)], bright(m), max(m.segs, 6), relief=lambda c: ridge(np.abs(c.eb - 0.02), 0.016, 0.012) - 0.012 * wheel(c), layers=lambda c, h: [(wheel(c), A.BLACK)]))
-    parts += stone(m, (0, -0.735, 0.20), (0, -1, 0), 0.135, 1.2)
+    # the metal's own sign, the great stone in its middle
+    parts += sign(m, (0, -0.70, 0.18), 0.0, 1.15)
+    parts += stone(m, (0, -0.775, 0.18), (0, -1, 0), 0.105, 1.1)
     parts.append(limb("Girdle", [(-0.74, 1.0, 0.60), (-0.60, 1.02, 0.63), (-0.46, 1.0, 0.60)], FULL, 5, us=13, vs=3, tone=deep, rims="", relief=lambda c: 0.026 * np.abs(np.sin(c.v * math.pi * 3 + 0.5 * noise(c.x, c.y, 1.0, 3)))))
     parts.append(plate(m, "GirdlePlate", [(-0.82, 1.0, 0.66), (-0.60, 1.0, 0.68), (-0.40, 1.0, 0.65)], 0, 15, n=5, us=5, belly=0.02, thick=0.045))
     for s in (-1, 1):
         parts += [disc(f"Clasp{s}", (s * 0.74, -0.62, 0.66), (s * 0.15, -1, 0.15), 0.115, [(1, -0.03), (0.95, 0.035), (0, 0.07)], m.rim, max(m.segs, 6))]
-    return parts
+    import armour_regalia  # it builds on this module, so it is only read here
+    return parts + armour_regalia.cape_seat(m.hues[3])
 
 
 def arcane_pauldron(m):
@@ -676,12 +864,21 @@ def arcane_boot(m):
 
 
 # =====================================================================================
+# The Light sets' leather, dyed to go with each metal.
+HIDES = dict(Copper="#8A5230", Iron="#6A3428", Steel="#34425E", ColdIron="#8C949A", CrimsonSteel="#3A2A2E", Mithral="#5C6C48", Adamantine="#5A4C40", Silver="#2E3248", Gold="#C8B084", Platinum="#543A5C", Obsidian="#2C2A30")
+
+
+def hide_of(name):
+    dye = shade(replace(A.TAN, base=HIDES[name], light=HIDES[name], dark=HIDES[name]), 1.0)
+    return replace(dye, light=shade(dye, 1.55).light, dark=shade(dye, 0.40).dark)
+
+
 PATTERNS = {
     "Med": dict(Helm=med_helm, Torso=med_torso, Pauldron=med_pauldron, Bracer=med_bracer, Glove=med_glove, Cuisse=pants, Greave=med_greave, Boot=med_boot),
     "Dex": dict(Helm=dex_helm, Torso=dex_torso, Pauldron=dex_pauldron, PauldronL=lambda m: dex_pauldron(m, True), Bracer=dex_bracer, Glove=dex_glove, Cuisse=pants, Greave=dex_greave, Boot=dex_boot),
     "Arcane": dict(Helm=arcane_helm, Torso=arcane_torso, Pauldron=arcane_pauldron, Bracer=arcane_bracer, Glove=arcane_glove, Cuisse=arcane_cuisse, Greave=arcane_greave, Boot=arcane_boot),
 }
-BUILDERS = {metal + cut: {piece: (lambda b=build, m=smith: b(m)) for piece, build in pattern.items()} for metal, smith in SMITHS.items() for cut, pattern in PATTERNS.items()}
+BUILDERS = {metal + cut: {piece: (lambda b=build, m=replace(smith, leather=hide_of(metal)) if cut == "Dex" else smith: b(m)) for piece, build in pattern.items()} for metal, smith in SMITHS.items() for cut, pattern in PATTERNS.items()}
 DRAPES = {}
 for _metal, _smith in SMITHS.items():
     _skirt, _cloak, _long, _cape = _smith.hues

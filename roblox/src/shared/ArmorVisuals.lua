@@ -296,7 +296,7 @@ end
 ---------------------------------------------------------------------------
 -- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
 ---------------------------------------------------------------------------
-local OVER_TAIL = { FoldedCape = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
 	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
 
 local function optional(name)

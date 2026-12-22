@@ -183,7 +183,8 @@ def grey_material() -> bpy.types.Material:
 CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
                 "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
                 "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso",
-                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm", "ArmCloakGilt": "UpperArm"}
+                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm", "ArmCloakGilt": "UpperArm",
+                "TornCape": "UpperTorso", "ArmingSkirtCoins": "LowerTorso"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:

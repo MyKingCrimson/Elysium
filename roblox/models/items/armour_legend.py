@@ -89,28 +89,54 @@ def uruk_bracer():
 
 
 def uruk_greave():
-    return G.greave(UR_GOLD, lambda c: border(c, 0.05, 0.022, 0.014, "bt")[0] + 0.022 * shingle(c, 0.20, 0.10) * smooth(0.06, 0.10, c.e), lambda c, h: [(smooth(0.055, 0.048, np.minimum(c.eb, c.et)), UR_LAPIS)], UR_IVORY) + [G.knee(UR_LAPIS, "arch", lambda c: border(c, 0.030, 0.018, 0.012)[0], layers=lambda c, h: [(smooth(0.036, 0.028, c.e), UR_GOLD)])]
+    return G.greave(UR_GOLD, lambda c: border(c, 0.05, 0.022, 0.014, "bt")[0] + 0.022 * shingle(c, 0.20, 0.10) * smooth(0.06, 0.10, c.e), lambda c, h: [(smooth(0.055, 0.048, np.minimum(c.eb, c.et)), UR_LAPIS)], UR_IVORY) + [G.knee_guard(UR_LAPIS, "ziggurat", 0.34, 0.94, 31, layers=lambda c, h: [(smooth(0.036, 0.028, c.e), UR_GOLD)])]
 
 
 # ===================================================================================== Thane, the revenant
-TH_IRON, TH_RUST, TH_BROWN = metal("#4A4744", I.IR, rough=0.62), metal("#6E4A33", I.IR, metal=0.2, rough=0.9, light="#A87048", dark="#33201A"), cloth("#3A342C")
+TH_IRON, TH_RUST, TH_BROWN = metal("#6C6A67", I.IR, rough=0.58, light="#A8A49E", dark="#34302E"), metal("#8A5836", I.IR, metal=0.1, rough=0.9, light="#C08A58", dark="#4A2C1C"), cloth("#3A342C")
+TH_LINK = metal("#5E4A3E", I.IR, metal=0.6, rough=0.75, light="#A8764E", dark="#241812")
 
 
 def eaten(c):
-    """Iron rotted by what it held: pits, rust round them."""
-    c.rot = smooth(0.55, 1.05, noise(c.x, c.y, 5.5, 11) + 0.6 * noise(c.x, c.y, 13.0, 12))
-    return -0.030 * c.rot + 0.010 * noise(c.x, c.y, 6, 3)
+    """Old iron: a few pits."""
+    c.rot = 0.6 * smooth(1.12, 1.32, noise(c.x, c.y, 5.5, 11) + 0.6 * noise(c.x, c.y, 13.0, 12))
+    return -0.016 * c.rot + 0.010 * noise(c.x, c.y, 6, 3)
+
+
+def runs(across, below, reach, seed=5):
+    """Rust that ran down from an edge or a chain in the wet: `below` = studs under it, `reach` = the longest run."""
+    flat = np.zeros_like(across)
+    long = reach * (0.30 + 0.70 * smooth(0.30, 0.75, noise(across, flat, 5.0, seed)))
+    thin = 0.55 + 0.45 * smooth(0.25, 0.65, noise(across, flat, 17.0, seed + 1))
+    return smooth(-0.01, 0.02, below) * smooth(long, 0.45 * long, below) * thin
 
 
 def rusted(c, h):
-    return [(0.80 * smooth(0.10, 0.8, c.rot) + 0.45 * smooth(0.09, 0.0, c.e), TH_RUST)]
+    return [(0.85 * np.maximum(runs(c.x, c.et, c.height * 0.70), 0.55 * smooth(0.05, 0.0, c.eb)), TH_RUST)]
+
+
+CHAINS = {"A": [(-0.62, -0.66, 0.74), (-0.56, -0.80, 0.52), (-0.20, -0.81, 0.20), (0.24, -0.81, 0.02), (0.66, -0.80, -0.10), (0.74, -0.80, -0.56)],
+          "B": [(0.62, -0.66, 0.74), (0.60, -0.80, 0.50), (0.56, -0.80, 0.16)],
+          "C": [(0.60, 0.66, 0.74), (0.56, 0.80, 0.50), (0.14, 0.82, 0.10), (-0.40, 0.81, -0.14), (-0.56, 0.80, -0.58)]}
+
+
+def chained(c, h):
+    """Under every chain the plate is stained; the rest of it is still good iron."""
+    x, y, z = c.P[..., 0], c.P[..., 1], c.P[..., 2]
+    out = np.zeros_like(x)
+    for path in CHAINS.values():
+        run = np.array(sorted((p[0], p[2]) for p in path[1:]))
+        line = np.interp(x, run[:, 0], run[:, 1])
+        near_it = smooth(run[0, 0] - 0.14, run[0, 0] - 0.04, x) * smooth(run[-1, 0] + 0.14, run[-1, 0] + 0.04, x)
+        out = np.maximum(out, runs(x, line - z + 0.05, 0.75, 7) * near_it * (y * path[1][1] > 0))
+    return [(0.90 * out, TH_RUST)]
 
 
 THANE = look(TH_IRON, TH_IRON, metal("#77706A", I.IR), TH_BROWN, leather("#3C2C22"), "shield", lambda c: eaten(c) + border(c, 0.036, 0.018, 0.012)[0], 6, layers=rusted)
 
 
-def links(name, path, count, tone=None, r=0.075):
-    """A chain, link by link, along a path."""
+def links(name, path, count, tone=None, r=0.075, broken=False):
+    """A chain, link by link, along a path; a broken one ends in a link torn open."""
     pts = np.array(path, float)
     t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
     out = []
@@ -123,8 +149,8 @@ def links(name, path, count, tone=None, r=0.075):
         w /= np.linalg.norm(w)
         u = np.cross(d, w)
         side = w if i % 2 else u
-        ring = [np.array(at) + d * math.cos(a) * r * 1.35 + side * math.sin(a) * r * 0.8 for a in np.linspace(0, 2 * math.pi, 9)]
-        out.append(roll(f"{name}{i}", ring, r * 0.30, tone or TH_IRON, us=9, sides=5, closed=True))
+        ring = [np.array(at) + d * math.cos(a) * r * 1.35 + side * math.sin(a) * r * 0.8 for a in (np.linspace(0.5, 0.5 + 1.45 * math.pi, 9) if broken and i == count - 1 else np.linspace(0, 2 * math.pi, 9))]
+        out.append(roll(f"{name}{i}", ring, r * 0.30, tone or TH_IRON, us=9, sides=5, closed=not (broken and i == count - 1)))
     return out
 
 
@@ -143,12 +169,14 @@ def thane_helm():
 def thane_torso():
     """An honourable knight's plate that lay in chains for ages. The links hang broken."""
     parts = G.robe(THANE, G.folds(10, 0.04))
-    parts.append(G.shell(TH_IRON, lambda c: eaten(c) + border(c, 0.045, 0.026, 0.014, "bt")[0] + 0.03 * smooth(0.05, 0.0, np.abs(c.P[..., 0])), rusted, keel=0.08))
+    parts.append(G.shell(TH_IRON, lambda c: eaten(c) + border(c, 0.045, 0.026, 0.014, "bt")[0] + 0.03 * smooth(0.05, 0.0, np.abs(c.P[..., 0])), chained, keel=0.08))
     # the scar in the back where the blade went in, stapled over
     parts.append(plate(THANE, "Mend", [(-0.30, 1.0, 0.675), (0.06, 1.0, 0.70), (0.42, 1.0, 0.70)], 180, 17, "shield", n=5, belly=0.02))
     parts += [disc("Stud%d" % i, (x, 0.755, z), (0, 1, 0), 0.04, [(1, 0), (0, 0.03)], THANE.rim, 6) for i, (x, z) in enumerate(((-0.20, 0.30), (0.20, 0.30), (-0.17, -0.10), (0.17, -0.10)))]
-    parts += [disc("Eyelet", (-0.50, -0.70, 0.44), (0, -1, 0), 0.12, [(1, -0.03), (0.95, 0.04), (0.6, 0.04), (0.5, 0.0), (0, 0)], THANE.rim, 10)]
-    parts += links("ChainA", [(-0.50, -0.76, 0.40), (-0.20, -0.80, 0.16), (0.18, -0.80, 0.10), (0.56, -0.76, 0.30), (0.98, -0.52, 0.52)], 11) + links("ChainB", [(-0.50, -0.76, 0.38), (-0.53, -0.76, -0.40)], 6)
+    parts += [disc("Eyelet", (-0.50, -0.70, 0.60), (0, -1, 0), 0.12, [(1, -0.03), (0.95, 0.04), (0.6, 0.04), (0.5, 0.0), (0, 0)], THANE.rim, 10)]
+    for key, path in CHAINS.items():
+        long = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
+        parts += links("Chain" + key, path, round(long / 0.19), TH_LINK, 0.115, True)
     parts += G.belt(THANE.leather, THANE.rim) + book((0.70, -0.72, -0.78), -8)
     return parts
 
@@ -166,13 +194,13 @@ def thane_pauldron():
 
 
 def thane_bracer():
-    """The shackle is still on, and a hand's length of chain."""
-    cuff = limb("Shackle", [(-0.44, 0.64, 0.64), (-0.36, 0.68, 0.68), (-0.22, 0.68, 0.68), (-0.14, 0.64, 0.64)], FULL, 5.5, us=A.BOX, vs=4, tone=THANE.rim, rims="bt", thick=0.05, relief=eaten, layers=rusted)
-    return G.low_sleeve(TH_BROWN, G.folds(10, 0.03)) + [G.vambrace(TH_IRON, edged(eaten), rusted), cuff] + links("Loose", [(0.74, 0.0, -0.28), (0.78, -0.02, -0.80)], 4, THANE.rim, 0.07)
+    return G.low_sleeve(TH_BROWN, G.folds(10, 0.03)) + [G.vambrace(TH_IRON, edged(eaten), rusted)]
 
 
 def thane_greave():
-    return G.greave(TH_IRON, edged(eaten, sides="bt"), rusted, TH_BROWN) + [G.knee(TH_IRON, "shield", lambda c: border(c, 0.030, 0.018, 0.012)[0])]
+    """No plate over the knee, only the strap that held one."""
+    strap = limb("KneeStrap", [(0.52, 0.60, 0.62), (0.66, 0.60, 0.62)], FULL, 5.5, us=A.BOX, vs=2, tone=THANE.leather, rims="bt", thick=0.03)
+    return G.greave(TH_IRON, edged(eaten, sides="bt"), rusted, TH_BROWN) + [strap]
 
 
 # ===================================================================================== the Mourner of Ash
@@ -207,6 +235,11 @@ def ash_helm():
     parts += G.face(plain, eyes, lambda a, z, c: 0.02 * noise(c.x, c.y, 2, 3), tears, AS_COAL, nose=0.012, lip=0.006, lit=None)
     for i, t in enumerate((-165, -128, -92, -58, -26, 26, 58, 92, 128, 165)):
         parts.append(jungle(f"Leaf{i}", round_head(t, 0.70, 0.14), round_head(t * 1.08, 0.90 - 0.05 * (i % 2), 0.50 + 0.10 * (i % 2)), 0.30, (math.sin(rad(t)), -math.cos(rad(t)), 0.3)))
+    # a crown of dead branches, each with one broken fork
+    for i, (t, top) in enumerate(((-150, 1.10), (-112, 1.30), (-74, 1.16), (-38, 1.34), (-8, 1.14), (24, 1.40), (60, 1.18), (98, 1.32), (136, 1.12), (174, 1.26))):
+        a, b = round_head(t, 0.70, 0.22), round_head(t + 5, 0.80, 0.22 + (top - 0.22) * 0.45)
+        parts.append(horn(f"Bough{i}", [a, b, round_head(t - 6, 0.78, 0.22 + (top - 0.22) * 0.75), round_head(t + 3, 0.86, top)], 0.062, AS_COAL, 8, 6, relief=lambda c: 0.012 * np.sin(c.y * 36 + 3 * np.sin(c.u * 2 * math.pi))))
+        parts.append(horn(f"Fork{i}", [b, round_head(t + 13, 0.88, 0.30 + (top - 0.22) * 0.62), round_head(t + 17, 0.94, 0.26 + (top - 0.22) * 0.86)], 0.036, AS_COAL, 5, 5))
     return parts
 
 
@@ -255,18 +288,14 @@ def death_helm():
     calm = ((0.12, -0.050, 0.006), (0.28, -0.072, 0.012), (0.46, -0.046, 0.006))
     lids = lambda a, z: smooth(0.011, 0.004, np.abs(np.hypot(a - 0.285, (z + 0.02) * 1.5) - 0.17)) * (z > -0.02)
     parts = [G.hood_cap(DE_BLACK), G.veil(DE_BLACK, DE_SILVER, -0.62, 54, 0.88, 11)] + G.face(DE_BONE, calm, None, lambda a, z: lids(a, z) + smooth(0.010, 0.004, np.maximum(np.abs(z + 0.455 - 0.04 * a * a * 20), a - 0.10)), rim=DE_SILVER, lip=0.006)
-    ticks = lambda c: smooth(0.022, 0.014, np.abs(((c.u * 12) % 1 - 0.5) / 12 * 2 * math.pi * 0.74)) * smooth(0.06, 0.08, c.eb) * smooth(0.20, 0.18, c.eb)
-    for f in (-1, 1):
-        parts.append(dial(f, ticks))
+    # the hours: eleven marks on a ring that stands open where the twelfth should be
+    spot = lambda h, r: (math.sin(rad(h * 30)) * r, 0.72, 0.36 + math.cos(rad(h * 30)) * r)
+    parts.append(roll("HourRing", [spot(1.42 + 11.16 * k / 24, 0.80) for k in range(25)], 0.034, DE_SILVER, us=25, sides=6))
+    for h in (*range(2, 13),):
+        long = 0.30 if h % 3 == 0 else 0.17
+        at = lambda r: (math.sin(rad(h * 30)) * r, 0.36 + math.cos(rad(h * 30)) * r)
+        parts.append(Q.bar(f"Hour{h}", at(0.66 if h % 3 == 0 else 0.72), at(0.82 + long * 0.6), 0.055 if h % 3 == 0 else 0.036, DE_SILVER, 0.79))
     return parts + [G.ring("Fillet", DE_SILVER, 0.19, 0.035, 0.71)] + stone(LEDGER, (0, -0.79, 0.21), (0, -1, 0), 0.055)
-
-
-def dial(f, ticks, radius=0.86, inner=0.62, at=(0, 0.70, 0.30)):
-    """A flat ring facing front or back."""
-    def base(u, v):
-        a, r = 2 * math.pi * u, radius + (inner - radius) * v
-        return np.stack([at[0] + f * np.sin(a) * r, np.full_like(a, at[1] + 0.022 * f) + f * 0.018 * np.sin(math.pi * v), at[2] + np.cos(a) * r], -1)
-    return K.surface(f"Hours{f}", base, np.linspace(0, 1, 25), 3, DE_SILVER, closed=True, rims="bt", thick=0.035, flip=False, relief=lambda c: border(c, 0.030, 0.018, 0.012, "bt")[0] - 0.012 * ticks(c), layers=lambda c, h: [(ticks(c), A.BLACK)])
 
 
 def death_torso():
@@ -488,7 +517,7 @@ def storm_bracer():
 
 
 def storm_greave():
-    return G.greave(ST_CLOUD, lambda c: edged(sides="bt")(c) + 0.028 * bolt(c, 0.0, 2), lambda c, h: [(np.maximum(G.rim_of(c, sides="bt"), bolt(c, 0.0, 2)), ST_BOLT)], STORM.cloth) + [G.knee(ST_CLOUD, "lancet")]
+    return G.greave(ST_CLOUD, lambda c: edged(sides="bt")(c) + 0.028 * bolt(c, 0.0, 2), lambda c, h: [(np.maximum(G.rim_of(c, sides="bt"), bolt(c, 0.0, 2)), ST_BOLT)], STORM.cloth) + []
 
 
 # ===================================================================================== Mordryn Noctyr, the Crimson King
@@ -557,7 +586,7 @@ def noctyr_bracer():
 
 
 def noctyr_greave():
-    return G.greave(NO_BLACK, edged(tracery, sides="bt"), lambda c, h: [(G.rim_of(c, sides="bt"), NO_SILVER)], NOCTYR.cloth) + [G.knee(NO_BLACK, "ray")]
+    return G.greave(NO_BLACK, edged(tracery, sides="bt"), lambda c, h: [(G.rim_of(c, sides="bt"), NO_SILVER)], NOCTYR.cloth) + [G.knee_guard(NO_BLACK, "spire", 0.02, 1.02, 24, layers=lambda c, h: [(G.rim_of(c), NO_SILVER)])]
 
 
 # ===================================================================================== the Giants of the Nails
@@ -599,6 +628,13 @@ def nails_torso():
     parts.append(disc("GreatHead", (0, -0.80, 0.34), (0, -0.25, 1), 0.25, [(1, -0.09), (0.98, 0.03), (0.7, 0.06), (0, 0.065)], NA_EDGE, 4, up=(1, 1, 0)))
     parts += stone(NAILS, (0, -0.80, 0.52), (0, -1, 0), 0.10, 1.2)
     fork = [roll(f"Fork{s}", [(0.62 + s * 0.07, -0.72, -1.24), (0.62 + s * 0.07, -0.72, -0.96), (0.62 + s * 0.03, -0.72, -0.88), (0.62, -0.72, -0.84)], 0.030, NA_EDGE, us=6, sides=6) for s in (-1, 1)] + [roll("ForkStem", [(0.62, -0.72, -0.86), (0.62, -0.72, -0.66)], 0.034, NA_EDGE, us=2, sides=6)]
+    # one of the mountain's own nails, down the whole length of the back
+    spike = S.blockish("BackNail", [(-1.02, 0.015, 0.015), (-0.50, 0.105, 0.085), (0.20, 0.155, 0.115), (0.86, 0.175, 0.13)], NA_EDGE, vs=4, rims="t", n=9, relief=slabbed)
+    spike.moves.append(lambda q: q + np.array([0, 0.86, 0.0]))
+    parts += [spike, disc("BackHead", (0, 0.90, 0.90), (0, 0.18, 1), 0.36, [(1, -0.13), (0.98, 0.02), (0.70, 0.07), (0, 0.08)], NA_EDGE, 4, up=(1, 1, 0), relief=lambda c: 0.012 * noise(c.x, c.y, 6, 3))]
+    parts += [I.cut(limb(f"BackClamp{i}", [(-0.075, 0.27, 0.17), (0.075, 0.27, 0.17)], (90, 270), 7, us=[90, 122, 148, 180, 212, 238, 270], vs=2, tone=NA_IRON, rims="btlr", thick=0.05, at=(0, 0.83), relief=slabbed)) for i in range(2)]
+    for part, z in zip(parts[-2:], (0.24, -0.30)):
+        part.moves.append(lambda q, z=z: q + np.array([0, 0, z]))
     return parts + fork + G.belt(NAILS.leather, NA_EDGE, segs=4)
 
 
@@ -680,6 +716,19 @@ def unit_pauldron():
     return [G.arm(OD_GRAPH, ribbed), G.dome(OD_WHITE, fitted, rim, [(0.10, 0.70, 0.69), (0.46, 0.72, 0.71), (0.68, 0.60, 0.60), (0.83, 0.30, 0.30), (0.865, 0.004, 0.004)])] + G.lames(OD_WHITE, ((-0.24, 0.675, 0.30),), fitted, lambda c, h: [(smooth(0.016, 0.010, c.e), OD_SEAM)], half=70)
 
 
+TROPHY, TROPHY_RIM = metal("#7A5230", I.IR, light="#C8965C", dark="#2E1C10", rough=0.5), metal("#4A4B50", I.IR, rough=0.5)
+
+
+def unit_trophy():
+    """The left shoulder is not its own: a dented bronze guard from the one it could not better, the blow that split it filled with gold."""
+    split = lambda c: smooth(0.026, 0.014, np.abs(c.x - 0.10 - 0.16 * (c.y - 0.4) - 0.05 * np.sin(c.y * 13))) * smooth(0.0, 0.03, c.e)
+    def beat(c):
+        dents = -0.030 * smooth(0.13, 0.0, np.hypot(c.x + 0.34, c.y - 0.42)) - 0.024 * smooth(0.10, 0.0, np.hypot(c.x - 0.46, c.y - 0.60))
+        return A.beaten(c, 6) + dents + border(c, 0.055, 0.030, 0.016)[0] + 0.012 * split(c) + rivets(np.abs(c.x) - c.width / 2 + 0.09, (c.y % 0.24) - 0.12, [(0, 0)], 0.026, 0.020)
+    guard = limb("Trophy", [(-0.06, 0.80, 0.78), (0.30, 0.79, 0.78), (0.58, 0.69, 0.69), (0.80, 0.42, 0.42), (0.92, 0.22, 0.22)], (-4, 184), 3.2, us=13, vs=6, tone=TROPHY, rims="btlr", back=True, thick=0.06, relief=beat, layers=lambda c, h: [(G.rim_of(c, 0.055), TROPHY_RIM), (split(c), OD_SEAM)])
+    return unit_pauldron() + [guard]
+
+
 def unit_bracer():
     return G.low_sleeve(OD_GRAPH, ribbed) + [G.vambrace(OD_WHITE, lambda c: fitted(c) - 0.01 * mended(c, 7), lambda c, h: [(np.maximum(mended(c, 7), smooth(0.018, 0.010, c.e)), OD_SEAM)])]
 
@@ -689,7 +738,7 @@ def unit_glove():
 
 
 def unit_greave():
-    return G.greave(OD_WHITE, lambda c: fitted(c) - 0.01 * mended(c, 9), lambda c, h: [(np.maximum(mended(c, 9), smooth(0.018, 0.010, np.minimum(c.eb, c.et))), OD_SEAM)], OD_GRAPH) + [G.knee(OD_WHITE, "lancet", lambda c: 0.0 * c.x, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), OD_SEAM)])]
+    return G.greave(OD_WHITE, lambda c: fitted(c) - 0.01 * mended(c, 9), lambda c, h: [(np.maximum(mended(c, 9), smooth(0.018, 0.010, np.minimum(c.eb, c.et))), OD_SEAM)], OD_GRAPH)
 
 
 # ===================================================================================== the Coachman of the Carriage of Appointment
@@ -706,12 +755,13 @@ def coin(name, at, out, r=0.075, seed=0):
 
 def coach_helm():
     """A tall-collared shade under a driver's hat. Nobody has ever seen who holds the reins."""
-    dark = Tone("#0E0D10", "#2A2830", "#050506", rough=0.95, metal=0.0, streak=0, mottle=0.05, edge=0.1)
+    dark = Tone("#020203", "#050506", "#000000", rough=1.0, metal=0.0, streak=0, mottle=0.05, edge=0.1)
     parts = [H.crown(COAT, CO_BLACK, [(0.20, 0.68, 0.70), (0.52, 0.66, 0.68), (0.86, 0.68, 0.70), (0.95, 0.64, 0.66), (0.96, 0.004, 0.004)], lambda c: 0.03 * (noise(c.x, c.y, 1.4, 6) - 0.5)),
              H.brim(COAT, CO_BLACK, 1.06, -0.02, 0.22, up=lambda th: 0.16 * A.window(th, 90, 24, 40) + 0.16 * A.window(th, -90, 24, 40)), H.hatband(COAT, COACH.cloth, 0.33, 0.69)]
     parts += [coin(f"BandCoin{i}", round_head(t, 0.735, 0.33), (math.sin(rad(t)), -math.cos(rad(t)), 0), 0.062, i) for i, t in enumerate(range(-150, 181, 30))]
-    parts.append(limb("Shroud", [(-0.60, 0.70, 0.74), (-0.30, 0.70, 0.735), (0.20, 0.67, 0.69)], FULL, 2.6, us=17, vs=4, tone=COACH.cloth, rims="b", relief=lambda c: 0.045 * np.abs(np.sin(c.v * 7 + 0.9 * c.u + 0.8 * noise(c.x, c.y, 1.2, 3))) * (near(heading(c), 0) > 40)))
-    return parts + G.face(dark, ((0.17, -0.040, 0.012), (0.28, -0.045, 0.024), (0.39, -0.040, 0.012)), None, None, nose=0.0, lip=0.0)
+    parts.append(limb("Shroud", [(-0.60, 0.70, 0.74), (-0.30, 0.70, 0.735), (0.20, 0.67, 0.69)], (52, 308), 2.6, us=17, vs=4, tone=COACH.cloth, rims="blr", back=True, thick=0.04, relief=lambda c: 0.045 * np.abs(np.sin(c.v * 7 + 0.9 * c.u + 0.8 * noise(c.x, c.y, 1.2, 3))) * (near(heading(c), 0) > 40)))
+    # no face and no eyes: only the dark between hat and collar
+    return parts + [limb("Hollow", [(-0.62, 0.62, 0.66), (0.0, 0.645, 0.675), (0.24, 0.64, 0.67)], (-80, 80), 2.6, us=7, vs=3, tone=dark, rims="")]
 
 
 def coach_torso():
@@ -789,7 +839,7 @@ def king_bracer():
 
 
 def king_greave():
-    return G.greave(KI_SILVER, edged(lambda c: 0.016 * filigree(c), sides="bt"), lambda c, h: [(np.maximum(filigree(c), G.rim_of(c, sides="bt")), KI_GOLD)], KI_CLOTH) + [G.knee(KI_LEAF, "lancet")]
+    return G.greave(KI_SILVER, edged(lambda c: 0.016 * filigree(c), sides="bt"), lambda c, h: [(np.maximum(filigree(c), G.rim_of(c, sides="bt")), KI_GOLD)], KI_CLOTH) + [shard(f"KneeLeaf{i}", (0.0, -0.66, 0.36), (x, -0.70, z), w, KI_LEAF, (0, -1, 0), thick=0.035, belly=0.45, us=5, vs=(0, 0.3, 0.65, 1), rims="btlr", back=True, relief=C_vein, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), KI_GOLD)]) for i, (x, z, w) in enumerate(((-0.40, 0.74, 0.24), (0.40, 0.74, 0.24), (0.0, 0.98, 0.30)))]
 
 
 # ===================================================================================== the dragons of the Colum
@@ -854,23 +904,23 @@ def dragon_glove():
 
 
 def dragon_greave():
-    return G.greave(DR_SCALE, hide_scales, SCALED, DRAGON.cloth) + [G.knee(DR_HORN, "lancet")]
+    return G.greave(DR_SCALE, hide_scales, SCALED, DRAGON.cloth) + [horn("KneeHorn", [(0, -0.56, 0.52), (0, -0.78, 0.56), (0, -0.90, 0.72), (0, -0.88, 0.90)], 0.125, DR_HORN, 9, 8, relief=lambda c: 0.014 * np.abs(np.sin(c.y * 26)) * smooth(1.0, 0.5, c.v))]
 
 
 # =====================================================================================
 SOURCES = {  # set: (name in the game, the sourcebook's entry, colours of its cloth, what the item says)
-    "Uruk": ("Regalia of Uruk", "Book III, Gilgamesh", [("ArmingSkirtLong", "#CDBE9C"), ("FoldedCape", "#7E3A30")], "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits."),
-    "Thane": ("The Unchained", "Book II, Thane", [("ArmingSkirt", "#4A4238"), ("ArmCloakTorn", "#6A6258")], "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back."),
-    "Mourner": ("Mourner of the Wastes", "Book II, The Aspect of Ash", [("ArmingSkirtLong", "#7A756E"), ("ArmCloakTorn", "#8A857E")], "Leaves of a jungle that is gone. You will remember the words, and not the face."),
+    "Uruk": ("Regalia of Uruk", "Book III, Gilgamesh", [("ArmingSkirtLong", "#CDBE9C"), ("FoldedCape", "#7E3A30")], "The horned cap and lapis scale of the king who united the Unug. No golden age since has matched his."),
+    "Thane": ("Plate of the Long Grudge", "Book II, Thane", [("ArmingSkirt", "#4A4238"), ("ArmCloakTorn", "#6A6258")], "An honourable warrior's plate under rust and broken chain. The book on the belt is borrowed and will be brought back."),
+    "Mourner": ("Mourner of the Wastes", "Book II, The Aspect of Ash", [("ArmingSkirtLong", "#7A756E"), ("TornCape", "#A8A29A"), ("ArmCloakTorn", "#8A857E")], "Leaves of a jungle that is gone. You will remember the words, and not the face."),
     "Ledger": ("The Appointed Hour", "Book II, Thanatos", [("ArmingSkirtLong", "#3A383E"), ("FoldedCape", "#3A383E")], "Every line on the page is closed but one. The one who wears it is never early."),
     "Tide": ("The Drowning Light", "Book II, Thalasys", [("ArmingSkirtLong", "#2C5A6C"), ("FoldedCape", "#3E8088")], "Scale, coral and pearl, given to those who came to the deep with respect."),
-    "FirstFlame": ("Vestments of the First Flame", "Book II, Agni; Book IX, Lumengard", [("ArmingSkirtLong", "#D8CCB4"), ("FoldedCape", "#C0582A")], "A flame priest wears these once more after walking into the Flame. The hem is always warm."),
+    "FirstFlame": ("Vestments of the First Flame", "Book II, Agni; Book IX, Lumengard", [("ArmingSkirtLong", "#D8CCB4"), ("FoldedCape", "#C0582A")], "Worn by the priests who tend the First Flame. Few have ever walked into it. The hem is always warm."),
     "BornBetween": ("Born Between", "Book II, Hadad", [("ArmingSkirt", "#44546A"), ("FoldedCape", "#4E6078")], "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither."),
     "Noctyr": ("The Crimson King's Harness", "Book IV, The Age of the Crimson King", [("ArmingSkirtLong", "#3A2C34"), ("FoldedCape", "#6A2436")], "Black plate raised like a cathedral. A continent learned to look down when it passed."),
-    "Nailwarden": ("Warden of the Nails", "Book VIII, The Giants of the Nails", [("ArmingSkirt", "#7A6048")], "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved."),
+    "Nailwarden": ("Nail-Warden", "Book VIII, The Giants of the Nails", [("ArmingSkirt", "#7A6048")], "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the Nails have moved."),
     "OdinUnit": ("Odin-Unit", "Book VIII, The Aesir and the Vanir", [("ArmingSkirt", "#4A4E58"), ("FoldedCape", "#C8CACC")], "Built towards perfect form for its own sake. The gold marks where it met something better."),
     "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("SplitSkirtLong", "#2C443A")], "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last."),
-    "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("ArmingSkirtLong", "#D2CEC2"), ("FoldedCape", "#D8D4C8")], "Elven silver from the city that no longer says his name. The mark on the crown has been cut away."),
+    "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("ArmingSkirtLong", "#D2CEC2"), ("FoldedCape", "#D8D4C8")], "Elven silver from the city that no longer says his name. The name on the crown has been sanded away."),
     "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ArmingSkirt", "#5A4034"), ("ArmCloakTorn", "#7A5A48")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
 }
 _robe_glove = lambda m: G.soft_glove(m.leather, shade(m.leather, 0.72))
@@ -885,13 +935,13 @@ BUILDERS = {
     "BornBetween": dict(Helm=storm_helm, Torso=storm_torso, Pauldron=storm_pauldron, PauldronL=lambda: storm_pauldron(True), Bracer=storm_bracer, Glove=lambda: G.gauntlet(STORM), Cuisse=lambda: G.thigh(STORM.cloth, G.folds(12, 0.03)), Greave=storm_greave, Boot=lambda: _plate(STORM, ST_CLOUD)),
     "Noctyr": dict(Helm=noctyr_helm, Torso=noctyr_torso, Pauldron=noctyr_pauldron, Bracer=noctyr_bracer, Glove=lambda: G.gauntlet(NOCTYR), Cuisse=lambda: G.thigh(NOCTYR.cloth, G.folds(12, 0.03)), Greave=noctyr_greave, Boot=lambda: _plate(NOCTYR, NO_BLACK)),
     "Nailwarden": dict(Helm=nails_helm, Torso=nails_torso, Pauldron=nails_pauldron, Bracer=nails_bracer, Glove=lambda: G.gauntlet(NAILS), Cuisse=lambda: G.thigh(NAILS.cloth), Greave=nails_greave, Boot=lambda: _plate(NAILS, NA_IRON)),
-    "OdinUnit": dict(Helm=unit_helm, Torso=unit_torso, Pauldron=unit_pauldron, Bracer=unit_bracer, Glove=unit_glove, Cuisse=lambda: G.thigh(OD_GRAPH, ribbed) + [plate(UNIT, "Thigh", [(-0.50, 0.59, 0.60), (0.0, 0.60, 0.61), (0.40, 0.58, 0.59)], 20, 56, "shield", n=5, belly=0.03, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), OD_SEAM)])], Greave=unit_greave, Boot=lambda: _plate(UNIT, OD_WHITE)),
+    "OdinUnit": dict(Helm=unit_helm, Torso=unit_torso, Pauldron=unit_pauldron, PauldronL=unit_trophy, Bracer=unit_bracer, Glove=unit_glove, Cuisse=lambda: G.thigh(OD_GRAPH, ribbed), Greave=unit_greave, Boot=lambda: _plate(UNIT, OD_WHITE)),
     "Coachman": dict(Helm=coach_helm, Torso=coach_torso, Pauldron=coach_pauldron, Bracer=coach_bracer, Glove=lambda: H.gloves(COAT), Cuisse=lambda: H.breeches(replace(COAT, lining=cloth("#3A3630"))), Greave=lambda: H.tall_boot(COAT, 3), Boot=lambda: H.shoes(COAT)),
     "UnnamedKing": dict(Helm=king_helm, Torso=king_torso, Pauldron=king_pauldron, Bracer=king_bracer, Glove=lambda: _robe_glove(KING), Cuisse=lambda: G.thigh(KI_CLOTH, G.folds(12, 0.03)), Greave=king_greave, Boot=lambda: _plate(KING, KI_SILVER)),
     "Wyrmscale": dict(Helm=dragon_helm, Torso=dragon_torso, Pauldron=dragon_pauldron, Bracer=dragon_bracer, Glove=dragon_glove, Cuisse=lambda: G.thigh(DRAGON.cloth), Greave=dragon_greave, Boot=lambda: _plate(DRAGON, DR_SCALE)),
 }
 DRAPES = {name: row[2] for name, row in SOURCES.items()}
-HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS}
+HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name != "Coachman"}
 G.seated(BUILDERS, DRAPES, ("FirstFlame",))  # its mantle already covers the cape's top
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

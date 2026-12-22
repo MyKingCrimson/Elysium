@@ -53,44 +53,49 @@ PELTS = {
     "Deer": Pelt(leather("#86592F"), leather("#4E3522"), cloth("#5E6A44"), hair("#A07A54"), hair("#E2CDAE"), TIN, (("SplitSkirtKnee", "#A07850"),)),
     "Boar": Pelt(leather("#5A2420"), leather("#3E2A22"), cloth("#4A3C30"), hair("#2E2622"), hair("#6E5C4E"), BLACKENED, (("SplitSkirt", "#6A2A26"),)),
     "Wolf": Pelt(leather("#55544F"), leather("#33302E"), cloth("#3E4650"), hair("#4C4A48"), hair("#9A9790"), TIN, (("SplitSkirt", "#6A6864"),)),
-    "Bear": Pelt(leather("#46301F"), leather("#5E4632"), cloth("#5A3A26"), hair("#3A271B"), hair("#7A573A"), BLACKENED, (("SplitSkirt", "#4E3A2A"),)),
+    "Bear": Pelt(leather("#46301F"), leather("#5E4632"), cloth("#2F5048"), hair("#3E2A1D"), hair("#8E6A48"), BLACKENED, (("SplitSkirt", "#35564E"),)),
     "AlphaWolf": Pelt(leather("#2A2629"), leather("#443B3E"), cloth("#5A1E2A"), hair("#3C383C"), hair("#E4E0D8"), BLACKENED, (("SplitSkirtLong", "#2E2A2C"),)),
     "Moonmarked": Pelt(leather("#52606E"), leather("#36404C"), cloth("#2C3650"), hair("#8E9AAE"), hair("#DCE4F0"), TIN, (("SplitSkirtLong", "#66748A"),)),
 }
 
 
 # ===================================================================================== fur
-def tufts(tip, size=0.24, deep=0.060, seed=3):
-    """Soft locks of uneven length lying over each other, combed downward and paling toward the points: (relief, layers)."""
-    def field(c, size, seed):
+def tufts(tip, size=0.24, deep=0.052, seed=3):
+    """Long soft locks, each of its own length, combed downward and paling a little toward the points: (relief, layers)."""
+    def field(c):
         best = np.zeros_like(c.x)
-        sway = c.x + 0.10 * noise(c.x, c.y, 2.6, seed)
-        for k in (0, 1, 2):  # three offset rows; the lower lock covers the root of the next
-            y = c.y / (size * 1.7) + k / 3 + 0.30 * noise(c.x, c.y * 0.3, 2.2, seed + k)
-            row = np.floor(y)
-            x = sway / size + 0.37 * row + k / 3 + 0.25 * np.sin(row * 2.1 + seed)
+        sway = c.x + 0.16 * (noise(c.x, c.y, 1.6, seed) - 0.5) + 0.05 * np.sin(c.y * 7 + 3 * noise(c.x, c.y, 1.1, seed + 9))
+        wide, long = size * 0.62, size * 3.4
+        for k in range(5):  # five coats of hair; no two neighbours end at the same height
+            x = sway / wide + 0.37 * k
+            lock = np.floor(x)
+            start = np.sin(lock * 12.9898 + k * 78.233 + seed) * 43758.5453 % 1
+            y = c.y / long + start + k / 5
             s, t = np.abs((x % 1) - 0.5) * 2, y % 1  # t: 0 at the lock's point, 1 at its root
-            best = np.maximum(best, np.clip(1 - s / np.clip(0.15 + 1.5 * t, 0.05, 1), 0, 1) ** 0.5 * (1 - 0.85 * t))
+            best = np.maximum(best, np.clip(1.05 - s / (0.10 + 1.6 * np.clip(t, 0, 0.6)), 0, 1) ** 0.6 * (1 - 0.80 * t))
         return best
 
     def relief(c):
-        c.lock = field(c, size, seed)
-        strand = noise((c.x + 0.06 * noise(c.x, c.y, 2.6, seed)) * 26, c.y * 1.5, 1.0, seed + 5)
-        c.strand = strand
-        return deep * c.lock + 0.012 * strand
-    return dict(relief=relief, layers=lambda c, h: [(np.clip(0.75 * smooth(0.35, 1.0, c.lock) * (0.75 + 0.5 * c.strand), 0, 1), tip)])
+        c.lock = field(c)
+        c.strand = noise((c.x + 0.10 * noise(c.x, c.y, 1.6, seed)) * 30, c.y * 1.3, 1.0, seed + 5)
+        return 0.85 * deep * c.lock + 0.012 * c.strand
+    soft = lambda c: 0.30 * smooth(0.25, 1.0, c.lock) + 0.22 * (c.strand - 0.4) + 0.35 * smooth(0.45, 0.75, noise(c.x, c.y, 1.3, seed + 7))  # drifts of paler hair, not stripes
+    return dict(relief=relief, layers=lambda c, h: [(np.clip(soft(c), 0, 0.7), tip)])
 
 
 def pelt(name, rows, span, p, us=25, n=3.0, ragged=0.10, size=0.24, tone=None, tip=None, low=None, **kw):
-    """Fur wrapped round a part, its foot cut into uneven locks."""
-    wild = lambda th: np.where(np.round((np.asarray(th) - span[0]) / (span[1] - span[0]) * (us - 1)).astype(int) % 2, -ragged * (0.7 + 0.3 * np.sin(np.asarray(th) * 0.21)), 0.0) + (low(th) if low else 0.0)
+    """Fur wrapped round a part, its foot cut into uneven locks: long and short ones, no two alike."""
+    def wild(th):
+        k = np.round((np.asarray(th) - span[0]) / (span[1] - span[0]) * (us - 1))
+        k = k % (us - 1) if span == FULL else k  # the seam meets itself
+        return np.where(k % 2 == 1, -ragged * (0.55 + 1.15 * (np.sin(k * 5.17 + ragged * 40) * 91.7 % 1)), 0.03 * (np.sin(k * 3.3) * 57.3 % 1)) + (low(th) if low else 0.0)
     return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, rims="b", back=True, thick=0.05, **tufts(tip or p.tip, size), **kw)
 
 
 # ===================================================================================== shared leather
 def core(p, close="single"):
     """The coat's chest: long panels, sewn seams, a front that laces, buttons or buckles over."""
-    rows = [(-1.22, 1.0, 0.56), (-0.45, 1.01, 0.565), (0.0, 1.02, 0.58), (0.35, 1.02, 0.585), (0.62, 1.01, 0.57), (0.80, 0.985, 0.535), (0.845, 0.82, 0.43), (0.85, 0.45, 0.25)]
+    rows = [(-1.34, 1.03, 0.60), (-1.10, 1.0, 0.565), (-0.45, 1.01, 0.565), (0.0, 1.02, 0.58), (0.35, 1.02, 0.585), (0.62, 1.01, 0.57), (0.80, 0.985, 0.535), (0.845, 0.82, 0.43), (0.85, 0.45, 0.25)]
     edge_x = 0.02 if close == "single" else 0.30
 
     def relief(c):
@@ -120,8 +125,12 @@ def stand(p, high=1.16, gap=34, tone=None, inner=0.76):
     return limb("Stand", rows, (gap, 360 - gap), 2.6, us=13, vs=4, tone=tone or p.coat, rims="tlr", back=True, thick=0.045, relief=lambda c: groove(c.et - 0.04, 0.012, 0.009) + groove(np.minimum(c.u, 1 - c.u) * c.width - 0.04, 0.012, 0.009) + 0.02 * (noise(c.x, c.y, 1.3, 8) - 0.5))
 
 
-def belt(p, z=-0.61):
-    return Q.belt(p.trim, p.fit, z)
+def belt(p, z=-0.92):
+    """A broad belt over the seam where the coat's cloth skirt is sewn on."""
+    if z > -0.8:
+        return Q.belt(p.trim, p.fit, z)
+    band = limb("CoatBelt", [(z - 0.13, 1.115, 0.675), (z, 1.125, 0.69), (z + 0.13, 1.085, 0.645)], FULL, 6, us=17, vs=3, tone=p.trim, rims="bt", back=True, thick=0.05, relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.095, 0.010, 0.009))
+    return [band, disc("CoatBuckle", (0, -0.70, z), (0, -1, 0), 0.17, [(1, -0.03), (0.95, 0.04), (0.66, 0.045), (0.58, 0.01), (0, 0.01)], p.fit, 4)]
 
 
 def strap(p, name, path, width=0.12, across=(0.7, 0, 0.7), us=10):
@@ -176,7 +185,7 @@ def gloves(p):
 
 
 def breeches(p):
-    return [limb("Breeches", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.50, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=shade(p.lining, 0.75), rims="", relief=lambda c: 0.04 * (noise(c.x * 0.5, c.y * 1.6, 2.4, 5) - 0.5) + groove(np.abs(c.u - 0.75) * c.width, 0.012, 0.010))]
+    return [limb("Breeches", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.72, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=shade(p.lining, 0.75), rims="", relief=lambda c: 0.04 * (noise(c.x * 0.5, c.y * 1.6, 2.4, 5) - 0.5) + groove(np.abs(c.u - 0.75) * c.width, 0.012, 0.010))]
 
 
 def tall_boot(p, straps=2, fur=False, top=0.36):
@@ -251,11 +260,18 @@ def scarf(p, tone=None):
     return limb("Scarf", [(0.58, 0.82, 0.64), (0.72, 0.94, 0.71), (0.86, 0.88, 0.68), (0.90, 0.68, 0.55)], FULL, 3, us=17, vs=4, tone=tone or p.lining, rims="", bulge=lambda th, z: -0.10 * np.clip(1.4 - near(th, 0) / 40, 0, 1), relief=lambda c: 0.045 * np.abs(np.sin(c.v * 5 + c.u * 9 + 1.2 * noise(c.x, c.y, 1.2, 3))))
 
 
+def hare_ear(p, s):
+    """A hare's long ear, laid back and bent over at the tip."""
+    pale = hair("#D8B09C")
+    long = shard(f"Ear{s}", (s * 0.24, 0.04, 0.74), (s * 0.46, 0.80, 1.26), 0.36, p.fur, (s * 0.35, -1, 0.7), thick=-0.05, belly=0.62, us=7, vs=(0, 0.18, 0.36, 0.55, 0.74, 0.9, 1), curl=-0.16, blunt=0.12, rims="btlr", back=True, relief=lambda c: 0.012 * np.abs(np.sin(c.x * 70)) - 0.035 * smooth(0.12, 0.0, np.abs(c.u - 0.5) * c.width), layers=lambda c, h: [(0.85 * smooth(0.035, 0.075, c.e), pale), (smooth(0.88, 0.97, c.v), hair("#4A3A2E"))])
+    return long
+
+
 def hare_helm(p):
     """A riding cap; the ears lie back over it and hang beside the face."""
     parts = [crown(p, p.coat, [(0.18, 0.67, 0.69), (0.44, 0.68, 0.70), (0.66, 0.57, 0.59), (0.79, 0.32, 0.33), (0.84, 0.004, 0.004)]), nape(p, p.coat, -0.30), pelt("Rim", [(0.10, 0.70, 0.72), (0.20, 0.74, 0.76), (0.31, 0.70, 0.72)], FULL, p, us=25, n=2.6, ragged=0.04, size=0.16, tone=p.tip, tip=p.tip)]
     for s in (-1, 1):
-        ear_ = [ear(f"Ear{s}", (s * 0.26, 0.02, 0.76), (s * 0.44, 0.62, 1.22), 0.34, p, (s * 0.35, -1, 0.5), hair("#C49A86"))]
+        ear_ = [hare_ear(p, s)]
         parts += ear_ + [limb(f"Flap{s}", [(-0.52, 0.71, 0.73), (-0.2, 0.735, 0.755), (0.16, 0.705, 0.725)], (s * 90 - 24, s * 90 + 24), 2.6, us=5, vs=4, tone=p.coat, sides=lambda v: 9 * (1 - v) ** 2, rims="blr", thick=0.04, relief=lambda c: groove(c.e - 0.035, 0.010, 0.008))]
     return parts
 
@@ -335,7 +351,7 @@ def wolf_torso(p):
 
 def furred(p, low=0.10, size=0.25):
     """Fur over the shoulder, down the outside of the arm."""
-    return [arm(p), pelt("ShoulderFur", [(low, 0.70, 0.69), (0.34, 0.71, 0.70), (0.60, 0.62, 0.61), (0.80, 0.33, 0.33), (0.86, 0.004, 0.004)], FULL, p, us=25, n=3.2, ragged=0.10, size=size, low=lambda th: 0.40 * A.window(th, -90, 38, 24))]
+    return [arm(p), pelt("ShoulderFur", [(low, 0.70, 0.69), (0.34, 0.71, 0.70), (0.60, 0.62, 0.61), (0.80, 0.33, 0.33), (0.86, 0.004, 0.004)], FULL, p, us=33, n=3.2, ragged=0.10, size=size, low=lambda th: 0.40 * A.window(th, -90, 38, 24))]
 
 
 def bear_helm(p):
@@ -354,26 +370,44 @@ def bear_torso(p):
     for i, x in enumerate((-0.42, -0.22, 0.0, 0.22, 0.42)):
         z = 0.38 + 0.62 * x * x
         parts.append(tusk(f"Claw{i}", [(x, -0.775, z), (x * 1.02, -0.80, z - 0.13), (x * 0.96, -0.765, z - 0.27)], 0.052, dyed("#4A4038", HORN)))
-    return parts + [strap(p, "Brace", [(-0.60, -0.655, 0.10), (-0.58, -0.65, -0.55)], 0.11, (1, 0, 0), 3), strap(p, "Brace2", [(0.60, -0.655, 0.10), (0.58, -0.65, -0.55)], 0.11, (1, 0, 0), 3)]
+    paw = [disc("Paw", (0, -0.70, -0.61), (0, -1, 0), 0.17, [(1, -0.03), (0.92, 0.04), (0.6, 0.06), (0, 0.065)], p.fit, 9)] + [tusk(f"PawClaw{i}", [(x, -0.755, -0.56), (x * 1.5, -0.80, -0.68), (x * 1.6, -0.76, -0.83)], 0.040) for i, x in enumerate((-0.10, -0.035, 0.035, 0.10))]
+    return parts + paw + [strap(p, "Brace", [(-0.60, -0.655, 0.10), (-0.58, -0.65, -0.55)], 0.11, (1, 0, 0), 3), strap(p, "Brace2", [(0.60, -0.655, 0.10), (0.58, -0.65, -0.55)], 0.11, (1, 0, 0), 3)]
+
+
+WOOL = Tone("#3A3438", "#6A6066", "#1A171A", rough=0.95, metal=0.0, streak=0.0, mottle=0.16, shine=0.0, edge=0.25)
+
+
+def wool(c):
+    """A heavy felted weave with soft wear."""
+    return 0.002 * np.sin(c.x * 95) * np.sin(c.y * 95) + 0.05 * (noise(c.x, c.y, 1.4, 5) - 0.5)
 
 
 def alpha_helm(p):
-    """The one hood: wide and pointed, edged in the pack leader's white-tipped fur, over the muzzle guard."""
-    drawn = lambda c: 0.050 * np.sin(c.v * 11 + 2.2 * np.cos((c.u - 0.5) * 5) + 0.9 * noise(c.x, c.y, 1.0, 5)) * smooth(0.0, 0.12, c.e) + groove(np.abs(c.u - 0.5) * c.width, 0.012, 0.012) + groove(c.eb - 0.05, 0.012, 0.009)
-    back = lambda q: q + np.stack([0 * q[..., 0], 0.34 * np.clip((q[..., 2] - 0.30) / 0.8, 0, 1) ** 1.5, 0 * q[..., 0]], -1)
-    rows = [(-0.62, 1.00, 1.00), (-0.42, 0.88, 0.92), (-0.10, 0.80, 0.85), (0.30, 0.78, 0.83), (0.66, 0.62, 0.70), (0.98, 0.26, 0.36), (1.12, 0.004, 0.10)]
-    hood = limb("Hood", rows, (50, 310), 2.3, us=19, vs=9, tone=cloth("#322D31"), rims="blr", back=True, thick=0.045, relief=drawn)
-    top = limb("HoodTop", [(0.22, 0.79, 0.90), (0.36, 0.77, 0.88), (0.66, 0.625, 0.73), (0.98, 0.265, 0.37), (1.13, 0.004, 0.10)], (-58, 58), 2.3, us=11, vs=6, tone=cloth("#322D31"), rims="blr", back=True, thick=0.045, low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=drawn)
-    hood.moves.append(back)
-    top.moves.append(back)
-    edge = [(math.sin(math.radians(t)) * r, -math.cos(math.radians(t)) * r * 1.04, z) for t, r, z in ((-54, 1.02, -0.60), (-53, 0.90, -0.34), (-52, 0.84, -0.02), (-46, 0.84, 0.22), (-24, 0.89, 0.22), (0, 0.91, 0.14), (24, 0.89, 0.22), (46, 0.84, 0.22), (52, 0.84, -0.02), (53, 0.90, -0.34), (54, 1.02, -0.60))]
-    trim = roll("HoodFur", edge, lambda u: 0.125 + 0.018 * np.sin(u * 70), p.fur, us=33, sides=8, **tufts(p.tip, 0.17, 0.07))
+    """The one hood: heavy wool pulled forward over the brow, its point fallen back, edged in the pack leader's fur, over the muzzle guard."""
+    drawn = lambda c: 0.060 * np.sin(c.y * 8.5 + 3.4 * np.cos((c.u - 0.5) * 5) + 1.6 * noise(c.x, c.y, 1.0, 5)) * smooth(0.0, 0.12, c.e) + wool(c) + groove(np.abs(c.u - 0.5) * c.width, 0.014, 0.014)
+
+    def slump(q):  # the empty point hangs back and down behind the crown
+        k = np.clip((q[..., 2] - 0.50) / 0.60, 0, 1)
+        return q + np.stack([0 * k, 0.66 * k ** 1.5, -0.12 * k ** 3], -1)
+    rows = [(-0.62, 0.98, 1.00), (-0.44, 0.90, 0.95), (-0.22, 0.82, 0.89), (0.10, 0.76, 0.84), (0.38, 0.74, 0.81), (0.60, 0.61, 0.69), (0.78, 0.42, 0.50), (0.98, 0.21, 0.26), (1.13, 0.07, 0.08), (1.14, 0.004, 0.004)]
+    hood = limb("Hood", rows, (50, 310), 2.5, us=19, vs=12, tone=WOOL, rims="blr", back=True, thick=0.05, relief=drawn, low=lambda th: 0.30 * np.clip(1 - near(th, 0) / 105, 0, 1) ** 1.0 * 1.9)
+    top = limb("HoodTop", [(0.22, 0.77, 0.90), (0.38, 0.75, 0.87), (0.60, 0.615, 0.73), (0.78, 0.425, 0.52), (0.98, 0.213, 0.265), (1.13, 0.072, 0.083), (1.14, 0.004, 0.004)], (-58, 58), 2.5, us=11, vs=8, tone=WOOL, rims="blr", back=True, thick=0.05, low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=drawn)
+    hood.moves.append(slump)
+    top.moves.append(slump)
+    edge = [(math.sin(math.radians(t)) * r, -math.cos(math.radians(t)) * r * 1.04, z) for t, r, z in ((-54, 1.00, -0.60), (-53, 0.90, -0.34), (-52, 0.84, -0.02), (-46, 0.84, 0.22), (-24, 0.89, 0.22), (0, 0.91, 0.14), (24, 0.89, 0.22), (46, 0.84, 0.22), (52, 0.84, -0.02), (53, 0.90, -0.34), (54, 1.00, -0.60))]
+    trim = roll("HoodFur", edge, lambda u: 0.135 + 0.022 * np.sin(u * 70), p.fur, us=33, sides=8, **tufts(p.tip, 0.15, 0.07))
     return [hood, top, trim] + A.visor(*muzzle(p))
 
 
+def cowl(p):
+    """The hood's shoulder cape: wool lying in folds round the neck, over the fur."""
+    return limb("Cowl", [(0.36, 1.05, 0.86), (0.56, 1.05, 0.90), (0.76, 1.0, 0.92), (0.92, 0.92, 0.90), (0.98, 0.80, 0.80)], (34, 326), 3.2, us=25, vs=6, tone=WOOL, rims="blr", back=True, thick=0.05, low=lambda th: -0.30 * np.clip(1 - near(th, 180) / 55, 0, 1),
+                relief=lambda c: 0.055 * np.sin(c.y * 13 + 2.5 * np.cos((c.u - 0.5) * 6) + 1.5 * noise(c.x, c.y, 1.0, 8)) * smooth(0.0, 0.1, c.e) + wool(c) + groove(c.eb - 0.05, 0.012, 0.009))
+
+
 def alpha_torso(p):
-    big = pelt("Mantle", [(0.14, 1.08, 0.74), (0.44, 1.07, 0.76), (0.70, 1.03, 0.76), (0.86, 0.92, 0.77), (0.96, 0.84, 0.76)], (24, 336), p, us=33, n=4.0, ragged=0.15, size=0.29)
-    parts = [core(p)] + lapels(p, -0.16) + [big] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
+    big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (24, 336), p, us=33, n=4.0, ragged=0.20, size=0.27)
+    parts = [core(p)] + lapels(p, -0.16) + [big, cowl(p)] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
     return parts + [tusk("GreatFang", [(0, -0.77, 0.26), (0.02, -0.80, 0.06), (-0.02, -0.76, -0.16)], 0.070), disc("FangCap", (0, -0.79, 0.24), (0, -1, 0.3), 0.075, [(1, -0.03), (0.9, 0.03), (0, 0.045)], p.fit, 8)]
 
 

@@ -171,7 +171,7 @@ def cape_seat(tint):
 def seated(builders, drapes, but=()):
     """Gives every set that wears a folded cape the band that holds it."""
     for name, cloths in drapes.items():
-        tint = dict(cloths).get("FoldedCape")
+        tint = dict(cloths).get("FoldedCape") or dict(cloths).get("TornCape")
         if tint and name not in but:
             builders[name]["Torso"] = lambda torso=builders[name]["Torso"], tint=tint: torso() + cape_seat(tint)
 
@@ -249,6 +249,20 @@ def greave(tone, relief=None, layers=None, joint=None, flat=False, rows=((-0.60,
 
 def knee(tone, shape="lancet", edge=None, **kw):
     return S.poleyn("Knee", [(0.30, 0.60, 0.65), (0.62, 0.605, 0.665), (0.98, 0.585, 0.62)], shape, tone, n=4.5, edge=edge or (lambda c: border(c, 0.030, 0.018, 0.012)[0]), **kw)
+
+
+S.OUTLINE.update({
+    "ziggurat": ([0, 0.24, 0.26, 0.49, 0.51, 0.74, 0.76, 1], [1.0, 1.0, 0.76, 0.76, 0.50, 0.50, 0.26, 0.26]),
+    "spire": ([0, 0.05, 0.50, 0.70, 0.86, 1], [0.86, 1.0, 1.0, 0.78, 0.42, 0.03]),
+    "anvil": ([0, 0.18, 0.20, 0.34, 0.60, 0.62, 1], [0.92, 0.92, 0.62, 0.46, 0.56, 1.0, 1.0]),
+    "diamond": ([0, 0.5, 1], [0.03, 1.0, 0.03]),
+})
+
+
+def knee_guard(tone, shape, foot=0.30, top=0.98, half=29, edge=None, **kw):
+    """A knee plate in a set's own outline, at its own height."""
+    rows = [(foot, 0.60, 0.65), (foot + (top - foot) * 0.47, 0.605, 0.665), (top, 0.585, 0.62)]
+    return S.poleyn("Knee", rows, shape, tone, half, n=4.5, edge=edge or (lambda c: border(c, 0.030, 0.018, 0.012)[0]), **kw)
 
 
 def wraps(tone, joint=None):

@@ -99,7 +99,8 @@ def paladin_bracer():
 
 
 def paladin_greave():
-    return G.greave(WP_STEEL, edged(sides="bt"), trim(WP_GOLD, "bt"), WP_CREAM) + [G.knee(WP_STEEL, "shield", layers=trim(WP_GOLD))]
+    return G.greave(WP_STEEL, edged(sides="bt"), trim(WP_GOLD, "bt"), WP_CREAM) + [limb("Wall", [(0.44, 0.63, 0.67), (0.64, 0.635, 0.675)], (-52, 52), 5, us=7, vs=2, tone=WP_STEEL, rims="btlr", back=True, thick=0.05, relief=edged(), layers=trim(WP_GOLD))] + [
+        limb(f"Merlon{i}", [(0.62, 0.625, 0.665), (0.80, 0.62, 0.66)], (t - 9, t + 9), 5, us=3, vs=2, tone=WP_STEEL, rims="tlr", back=True, thick=0.05, layers=lambda c, h: [(smooth(0.026, 0.018, c.et), WP_GOLD)]) for i, t in enumerate((-40, 0, 40))]  # the city's battlements
 
 
 # ===================================================================================== Inquisitor
@@ -178,6 +179,8 @@ def viatic_helm():
 def viatic_torso():
     parts = G.robe(VIATIC, G.folds(14, 0.045), VI_SAND, collar=False) + [H.scarf(VI_COAT)]
     parts += [G.mantle(VI_COAT.coat, VI_BRASS, 0.22, 0.12, 13, lambda c: groove(c.eb - 0.05, 0.012, 0.009) + 0.030 * (noise(c.x * 0.8, c.y * 0.4, 2.0, 6) - 0.5), lambda c, h: [(smooth(0.032, 0.024, c.eb), VI_BRASS)])]
+    # coins sewn along the shoulder cape's hem, one from every waystation
+    parts += [L.coin(f"HemCoin{i}", (math.copysign(abs(math.sin(rad(a))) ** 0.45, math.sin(rad(a))) * 1.13, -math.copysign(abs(math.cos(rad(a))) ** 0.45, math.cos(rad(a))) * 0.80, 0.24), (math.sin(rad(a)), -math.cos(rad(a)), 0), 0.062, i) for i, a in enumerate((-172, -160, -146, -130, 130, 146, 160, 172))]
     path = lambda c: smooth(0.030, 0.016, np.abs(c.x - 0.05 * np.sin(c.y * 9))) * smooth(0.05, 0.08, c.eb)
     parts.append(panel("Stole", (0, -0.70, 0), [(-1.20, 0.22, -0.13), (-0.60, 0.21, -0.04), (0.0, 0.20, 0.0), (0.24, 0.18, 0.0)], VI_COAT.lining, us=5, bow=0.02, back=True, thick=0.03, relief=lambda c: border(c, 0.03, 0.014, 0.010)[0] + 0.014 * path(c), layers=lambda c, h: [(np.maximum(path(c), G.rim_of(c, 0.03)), VI_BRASS)]))
     parts += [disc("Way", (0, -0.76, 0.28), (0, -1, 0), 0.19, [(1, -0.03), (0.95, 0.04), (0.7, 0.045), (0.64, 0.02), (0, 0.03)], VI_BRASS, 14)] + stone(VIATIC, (0, -0.785, 0.28), (0, -1, 0), 0.085)
@@ -303,7 +306,7 @@ def stormwall_bracer():
 
 
 def stormwall_greave():
-    return G.greave(SW_STONE, granite, trim(SW_RED, "bt"), STORMWALL.cloth) + [G.knee(SW_COPPER, "shield", layers=trim(SW_RED))]
+    return G.greave(SW_STONE, granite, trim(SW_RED, "bt"), STORMWALL.cloth) + [limb("Eave", [(0.44, 0.71, 0.76), (0.60, 0.66, 0.70), (0.78, 0.585, 0.62)], (-64, 64), 4.5, us=11, vs=3, tone=SW_COPPER, rims="blr", back=True, thick=0.05, relief=tiled, layers=lambda c, h: [(smooth(0.036, 0.028, c.eb), SW_RED)])]
 
 
 # ===================================================================================== Astorre Deepguard
@@ -365,7 +368,7 @@ def astorre_bracer():
 
 def astorre_greave():
     cut = carved(0.16, 0.18, 2)
-    return G.greave(AR_STONE, lambda c: border(c, 0.045, 0.026, 0.016, "bt")[0] - 0.02 * cut(c), lambda c, h: [(np.maximum(cut(c), G.rim_of(c, 0.045, sides="bt")), AR_GOLD)], ASTORRE.cloth) + [G.knee(AR_IRON, "block", lambda c: border(c, 0.036, 0.022, 0.014)[0], layers=trim(AR_GOLD))]
+    return G.greave(AR_STONE, lambda c: border(c, 0.045, 0.026, 0.016, "bt")[0] - 0.02 * cut(c), lambda c, h: [(np.maximum(cut(c), G.rim_of(c, 0.045, sides="bt")), AR_GOLD)], ASTORRE.cloth) + [G.knee_guard(AR_IRON, "anvil", 0.26, 0.90, 33, layers=trim(AR_GOLD))]
 
 
 # ===================================================================================== Fell-Legion (City of Kairos)
@@ -410,7 +413,7 @@ def fell_bracer():
 
 
 def fell_greave():
-    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [G.knee(FE_BONE, "lancet")]
+    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [roll(f"KneeRib{s}{i}", [(s * w, -0.44, z + 0.07), (s * w * 0.86, -0.66, z + 0.03), (s * 0.07, -0.72, z - 0.05)], lambda u: 0.050 * (1 - 0.45 * u), FE_BONE, us=6, sides=6) for s in (-1, 1) for i, (z, w) in enumerate(((0.46, 0.60), (0.62, 0.60), (0.78, 0.58)))]
 
 
 # ===================================================================================== Vessina Veil
@@ -606,7 +609,7 @@ def aesir_bracer():
 
 def aesir_greave():
     cut = lambda c: runes(c, 0.16, 0.17, 5)
-    return G.greave(AE_BRONZE, lambda c: edged(sides="bt")(c) - 0.016 * cut(c), lambda c, h: [(cut(c), A.BLACK)], AE_BLUE) + [G.knee(AE_STEEL, "shield")]
+    return G.greave(AE_BRONZE, lambda c: edged(sides="bt")(c) - 0.016 * cut(c), lambda c, h: [(cut(c), A.BLACK)], AE_BLUE) + [G.knee_guard(AE_STEEL, "diamond", 0.16, 1.0, 34)]
 
 
 # ===================================================================================== Auramvale Gladiator
@@ -672,7 +675,7 @@ def gladiator_bracer():
 
 
 def gladiator_greave():
-    return G.greave(GD_BRONZE, lambda c: edged(sides="bt")(c) + 0.024 * smooth(0.025, 0.0, np.abs(np.hypot(c.x, c.y - 0.62) - 0.20)), trim(GOLDEN, "bt"), GD_RED) + [G.knee(GD_BRONZE, "shield", layers=trim(GOLDEN))]
+    return G.greave(GD_BRONZE, lambda c: edged(sides="bt")(c), trim(GOLDEN, "bt"), GD_RED)
 
 
 # =====================================================================================
@@ -694,7 +697,7 @@ BUILDERS = {
 DRAPES = {
     "WallPaladin": [("ArmingSkirt", "#D8CCA8"), ("FoldedTabard", "#E4DAC0"), ("FoldedCape", "#D8CCA8")],
     "Inquisitor": [("SplitSkirtLong", "#2E2A2E")],
-    "Viatic": [("ArmingSkirtLong", "#A08458")],
+    "Viatic": [("ArmingSkirtCoins", "#FFFFFF")],
     "Leviathan": [("ArmingSkirt", "#3E6264"), ("ArmCloakTorn", "#6A7E78")],
     "StormWall": [("ArmingSkirt", "#3E5E58"), ("FoldedCape", "#3E6258")],
     "Astorre": [("ArmingSkirt", "#7A4634"), ("FoldedTabard", "#7A4634")],

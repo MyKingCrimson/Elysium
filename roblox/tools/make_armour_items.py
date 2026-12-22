@@ -41,14 +41,14 @@ SETS = {
     "WallPaladin": ("Wall Paladin", "plate", "legendary", 40, 20, 26, ("Ward", 2), "#FFE6A0", True, "Plate charged by small reservoirs and a cleric's prayer. On the Wall it glows like moving gold."),
     "Inquisitor": ("Inquisitor", "leather", "rare", 18, 6, 8, ("Ward", 2), "#C8223A", False, "Black coat, iron seal, red cord. It is meant to be seen arriving."),
     "Viatic": ("Viatic Pilgrim", "cloth", "uncommon", 10, 3, 5, ("Resolve", 1), "#E8C070", False, "A road priest's hat and mantle, hung with charms from every waystation passed."),
-    "Leviathan": ("Leviathan Bone", "mail", "rare", 28, 12, 15, ("Poise", 1), "#7FD0D8", True, "Siren's End armour cut from a leviathan calf, roped together the way they rig their bone ships."),
+    "Leviathan": ("Leviathan Bone", "mail", "rare", 28, 12, 15, ("Poise", 1), "#7FD0D8", True, "Siren's End armour of old leviathan bone, handed down from a founder's kill and sealed like a ship's hull."),
     "StormWall": ("StormWall Guard", "plate", "rare", 32, 14, 18, ("Ward", 1), "#BFE8FF", True, "Granite-grey steel and green copper. Every helm carries a rod, as every roof does."),
     "Astorre": ("Astorre Deepguard", "plate", "legendary", 42, 22, 28, ("Health", 4), "#FF9A3C", True, "Dwarven plate from under the mountain, rune-banded, its mask forged with a braided beard."),
     "FellLegion": ("Fell-Legion", "plate", "legendary", 36, 16, 22, ("Resolve", 2), "#5CFF8A", True, "Black iron from the City of Kairos. Fell-fire burns in the seams and behind the mask."),
     "Vessina": ("Vessina Veil", "leather", "rare", 16, 5, 7, ("Ward", 2), "#B01830", False, "A courtier's coat with a pane of house glass over the heart, and a veil against the sun."),
-    "Arrendell": ("Arrendell Grownwood", "leather", "rare", 22, 8, 9, ("Health", 3), "#9AD86A", True, "Plates of trained living wood, grown to the wearer and bound in bark. Moss keeps it alive."),
+    "Arrendell": ("Arrendell Grownwood", "leather", "rare", 22, 8, 9, ("Health", 3), "#9AD86A", True, "Plates of living wood, grown to the wearer and bound in bark. Nobody left in Arrendell knows how to grow another."),
     "Aesir": ("Aesir Runescale", "mail", "rare", 26, 10, 14, ("Ward", 1), "#8EC8FF", True, "Sun-bronze scale cut with runes, winged helm, fur at the shoulders."),
-    "Gladiator": ("Auramvale Gladiator", "plate", "rare", 24, 12, 12, ("Damage", 1), "#E3B23C", True, "The Colosseum's kit: crested helm, one great armoured arm, the golden road on the belt."),
+    "Gladiator": ("Auramvale Gladiator", "plate", "rare", 24, 12, 12, ("Damage", 1), "#E3B23C", True, "The Arena's kit: crested helm, one great armoured arm, the golden road on the belt."),
 }
 # The sets found in the world, never crafted: names and texts come from armour_legend.SOURCES.
 # set: (style, rarity, total Armor, Poise, weight, extra stat per piece, glow, helm hides hair)

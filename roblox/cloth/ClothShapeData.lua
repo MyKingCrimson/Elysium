@@ -20,4 +20,6 @@ return {
 	ArmCloak = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
 	ArmCloakTorn = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
 	ArmCloakGilt = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
+	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
+	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
 }
