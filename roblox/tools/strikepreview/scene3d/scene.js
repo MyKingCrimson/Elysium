@@ -527,7 +527,7 @@ fragmentShader:`varying vec3 n,p;uniform float night,magic,tm;uniform vec3 cam;v
  vec3 L=normalize(vec3(-17,11,7));float d=max(dot(N,L),0.);vec3 deep=vec3(.014,.002,.005),body=vec3(.058,.005,.014);vec3 c=mix(deep,body,.25+.75*d);
  float sky=smoothstep(-.1,.7,R.y);c+=vec3(.32,.17,.22)*sky*(.02+.36*f);float s=pow(max(dot(R,L),0.),60.);float s2=pow(max(dot(R,normalize(vec3(.3,1.,.5))),0.),24.);c+=vec3(.95,.80,.78)*s*.85+vec3(.5,.34,.4)*s2*.22;
  c=mix(c,c*vec3(.34,.36,.5)+vec3(.030,.005,.013)*(f+.15),night);gl_FragColor=vec4(c,1.);
- if(magic>.5){float v=.5+.5*sin(p.x*2.1+p.y*2.7-tm*3.)*sin(p.z*2.3+p.y*1.3+tm*2.);float e=pow(1.-max(dot(N,E),0.),1.6);vec3 k=vec3(.007,.003,.009)+vec3(.010,.004,.013)*d;k+=vec3(.55,.45,.75)*(s*.8+s2*.16)+vec3(.20,.15,.30)*sky*(.02+.25*f);k+=vec3(.21,.012,.105)*(e*.50+.30*v*v*v)*mix(1.,.32,night);gl_FragColor=vec4(mix(k,k*.75,night),1.);}
+ if(magic>.5){float v=.5+.5*sin(p.x*2.1+p.y*2.7-tm*3.)*sin(p.z*2.3+p.y*1.3+tm*2.);float e=pow(1.-max(dot(N,E),0.),1.6);vec3 k=vec3(.010,.002,.005)+vec3(.030,.004,.011)*d;k+=vec3(.72,.55,.66)*(s*.8+s2*.16)+vec3(.24,.14,.22)*sky*(.02+.22*f);k+=vec3(.27,.018,.15)*(pow(e,1.9)*.75+.05*v*v*v)*mix(1.,.32,night);gl_FragColor=vec4(mix(k,k*vec3(.50,.70,.95),night),1.);}
  #include <colorspace_fragment>
 }`});
 const ns=(x,y=0,z=0)=>Math.sin(x*1.7+y*2.3+z)*.5+Math.sin(x*3.1-y*1.9+z*1.7+1.3)*.3+Math.sin(x*5.3+y*4.1-z*1.1+2.7)*.2;
@@ -615,6 +615,7 @@ function build(t){
  for(const m of[cutMat,flameMat,flameHot,emberMat,smokeMat,bodyMat])m.uniforms.t.value=t;
 }
 if(Q.get('view')=='behind'){if(BC){cam.position.set(-11,7.2,4.6);cam.lookAt(4,4.2,0)}else{cam.position.set(-7.5,5.2,3.2);cam.lookAt(3.5,2.6,-.2)}}else if(Q.get('view')=='side'){cam.position.set(4.5,4.5,16);cam.lookAt(4.5,2.5,.5)}else if(Q.get('view')=='front'){cam.position.set(15,5,4);cam.lookAt(3,2.5,1)}else if(Q.get('view')=='top'){cam.position.set(4.5,22,1.5);cam.lookAt(4.5,0,1.4)}else{cam.position.set(-3.0,6.6,14.5);cam.lookAt(1.8,3.9,0);if(BC){cam.position.set(BF?-2.2:-3.2,7.4,18.5);cam.lookAt(BF?4:2.7,4.9,0)}}
+if(Q.get('view')=='far'){cam.fov=70;cam.position.set(-6,8.5,23.5);cam.lookAt(3.4,3.6,0);cam.updateProjectionMatrix()}
 window.END=BF?(BRK?3.6:4.6):BC?3.9:1.6;
 window.draw=t=>{while(simT<t){simT+=DT;step(simT)}build(t);storm(t);seaBuild();holyBuild(t);flowBuild(t);bloodBuild(t);r.render(sc,cam)};
 window.ready=true;window.stats=()=>({nFl,nSm,nodes:STRIPS.map(S=>S.nodes.length)});
