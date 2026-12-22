@@ -187,15 +187,15 @@ def twin(h):
     base(h, FULL)
     ear_locks(h, FULL)
     # one closed beard, square at its end, with the plaits hanging out of it
-    core(h, [(-.50, .48, -.55, -.28), (-.62, .47, -.67, -.53), (-.78, .43, -.73, -.53), (-.92, .38, -.73, -.56)])
-    jaw(h, FULL, lambda s: (.44 * np.sign(s) * abs(s) ** .8, -.78 + .08 * abs(s) ** 2, -.94 + .06 * abs(s) ** 2), 9, reach=80, belly=.13, out=.105, depth=.095, rings=9, taper=.8, curl=0, tip=.6,
+    core(h, [(-.50, .48, -.55, -.28), (-.62, .47, -.72, -.53), (-.78, .43, -.82, -.53), (-.92, .38, -.80, -.55)])
+    jaw(h, FULL, lambda s: (.44 * np.sign(s) * abs(s) ** .8, -.84 + .08 * abs(s) ** 2, -.94 + .06 * abs(s) ** 2), 9, reach=80, belly=.18, out=.105, depth=.095, rings=9, taper=.8, curl=0, tip=.6,
         widths=(1.2, 1, 1.3, 1.1, 1.5, 1.1, 1.3, 1, 1.2))
     for side in (-1, 1):
         braid(h, [v(.25 * side, -.69, -.82), v(.26 * side, -.69, -1.2), v(.24 * side, -.67, -1.6)], .29, turns=2.4, taper=.8, face=v(0, -1, 0), tie=False, end=0)
-        ringed(h, v(.25 * side, -.69, -.98), v(0, 0, -1), .165, .11)
+        ringed(h, v(.25 * side, -.70, -.98), v(0, 0, -1), .175, .11)
         ringed(h, v(.24 * side, -.67, -1.58), v(0, 0, -1), .12, .10)
         tuft(h, v(.24 * side, -.67, -1.6), .09, .20)
-    moustache(h, [at(36, -.37, .12), v(.37, -.80, -.58), v(.32, -.89, -.76)], full=.09, width=.12, rings=9)
+    moustache(h, [at(36, -.37, .12), v(.37, -.84, -.58), v(.32, -.99, -.76)], full=.09, width=.12, rings=9)
 
 
 def court(h):
@@ -223,14 +223,144 @@ def chops(h):
     moustache(h, [at(36, -.33, .115), at(44, -.35, .12)], full=.085, width=.12)
 
 
+def stubble(h):
+    """A few days without a blade: dyed skin over the jaw and the lip, no locks."""
+    keys = [(0, -.40), (12, -.395), (22, -.32), (34, -.29), (50, -.28), (68, -.20), (84, -.02), (92, .04)]
+    base(h, keys, thick=.006, channel="Stubble", shade=(.86, .74), segs=30)
+    verts, faces = [], []
+    for i in range(13):
+        az = -27 + 54 * i / 12
+        k = abs(az) / 27
+        for z in (-.178 - .055 * k ** 1.5, -.252 - .035 * k ** 1.5):
+            verts.append(at(az, z, .007))
+    for i in range(12):
+        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    h.add(verts, faces, [.82] * len(verts), "Stubble")
+    h.lip = (0, 0)
+
+
+def walrus(h):
+    """A heavy moustache that hangs over the mouth."""
+    moustache(h, [at(35, -.41, .10), at(37, -.50, .09)], full=.12, width=.19, clumps=4, rings=9, drop=.01, blunt=.6)
+
+
+def horseshoe(h):
+    """A moustache that runs straight down both sides of the mouth to the jaw."""
+    moustache(h, [at(31, -.38, .085), at(29, -.48, .085), v(.29, -.60, -.585)], full=.075, width=.125, clumps=3, rings=11, drop=.02, blunt=.75)
+
+
+def pencil(h):
+    """A thin line on the lip, as clerks and card players wear it."""
+    moustache(h, [at(29, -.30, .03)], full=.035, width=.055, clumps=2, rings=6, top=-.205, blunt=.2)
+
+
+def circle(h):
+    """A round beard: the moustache runs down into a short chin."""
+    keys = [(0, -.405), (14, -.40), (26, -.33), (34, -.36)]
+    base(h, keys, reach=33, segs=12, thick=.04)
+    core(h, [(-.50, .26, -.62, -.40), (-.60, .22, -.65, -.50), (-.67, .15, -.64, -.54)], ridges=6)
+    jaw(h, keys, lambda s: (.24 * s, -.665 + .05 * abs(s) ** 2, -.72 + .10 * abs(s) ** 2.2), 5, reach=31, belly=.03, out=.055, depth=.06, rings=7, taper=.75, curl=0, tip=.5, widths=(1, 1.2, 1.5, 1.2, 1))
+    moustache(h, [at(31, -.36, .075), at(30, -.45, .065)], full=.06, width=.095)
+
+
+def strap(h):
+    """A band of beard along the edge of the jaw, the lip bare."""
+    keys = [(0, -.475), (20, -.47), (34, -.44), (50, -.40), (68, -.28), (84, -.06), (92, .03)]
+    base(h, keys, thick=.03)
+    ear_locks(h, keys, out=.045, depth=.045)
+    core(h, [(-.50, .36, -.56, -.30), (-.60, .34, -.60, -.42), (-.66, .32, -.59, -.52)])
+    jaw(h, keys, lambda s: (.44 * np.sign(s) * abs(s) ** .7, -.63 + .40 * abs(s) ** 3, -.695 + .16 * abs(s) ** 4), 9, reach=78, belly=.02, out=.045, depth=.05, rings=6, taper=.8, curl=0, tip=.6,
+        widths=(1, 1.2, .9, 1.3, 1.4, 1.3, .9, 1.2, 1))
+
+
+def full_beard(h):
+    """A round, well kept beard down to the collar."""
+    base(h, FULL)
+    ear_locks(h, FULL)
+    core(h, [(-.50, .47, -.56, -.28), (-.62, .45, -.67, -.50), (-.76, .37, -.70, -.53), (-.86, .24, -.68, -.56)])
+    jaw(h, FULL, lambda s: (.36 * s, -.70 + .10 * abs(s) ** 2, -.93 + .20 * abs(s) ** 2.2), 9, reach=80, belly=.12, out=.10, depth=.09, rings=9, taper=.72, curl=.15, tip=.35,
+        widths=(1.1, 1, 1.35, .8, 1.6, .8, 1.35, 1, 1.1))
+    moustache(h, [at(36, -.37, .115), v(.35, -.72, -.57)], full=.085, width=.12)
+
+
+def wild(h):
+    """A long beard that has not been cut or combed since the road began."""
+    base(h, FULL)
+    ear_locks(h, FULL, out=.09, depth=.075)
+    core(h, [(-.50, .50, -.57, -.28), (-.64, .50, -.70, -.53), (-.84, .46, -.76, -.53), (-1.04, .36, -.75, -.54), (-1.20, .22, -.70, -.56)])
+    ends = [-.10, .07, -.02, .10, -.09, .05, -.06, .09, -.04]
+    jaw(h, FULL, lambda s: (.50 * np.sign(s) * abs(s) ** .85 + .05 * np.sin(s * 9), -.74 + .08 * abs(s), -1.27 + .30 * abs(s) ** 2 + ends[int(round((s + 1) * 4))]), 11, reach=80, belly=.15, out=.12, depth=.11, rings=11,
+        taper=.6, curl=.5, tip=.1, widths=(1.2, .8, 1.4, .7, 1.2, 1.5, .8, 1.3, .7, 1.4, .9))
+    moustache(h, [at(37, -.38, .13), v(.40, -.80, -.60), v(.40, -.88, -.78)], full=.10, width=.14, clumps=3, rings=9)
+
+
+def one_plait(h):
+    """A full beard gathered into one thick plait, tied with a bronze ring at the end."""
+    base(h, FULL)
+    ear_locks(h, FULL)
+    core(h, [(-.50, .48, -.55, -.28), (-.62, .42, -.68, -.53), (-.76, .29, -.74, -.53), (-.88, .19, -.76, -.54)])
+    jaw(h, FULL, lambda s: (.14 * s, -.80 + .08 * abs(s), -.92 + .05 * abs(s)), 9, reach=80, belly=.13, out=.105, depth=.095, rings=9, taper=.75, curl=0, tip=.6,
+        widths=(1.1, 1, 1.35, .8, 1.7, .8, 1.35, 1, 1.1))
+    ringed(h, v(0, -.69, -.92), v(0, 0, -1), .185, .10)
+    braid(h, [v(0, -.69, -.86), v(0, -.69, -1.25), v(0, -.67, -1.66)], .33, turns=2.4, taper=.75, face=v(0, -1, 0), tie=False, end=0)
+    ringed(h, v(0, -.67, -1.64), v(0, 0, -1), .125, .10)
+    tuft(h, v(0, -.67, -1.66), .09, .20)
+    moustache(h, [at(36, -.37, .12), v(.33, -.79, -.58), v(.22, -.92, -.74)], full=.09, width=.12, rings=9)
+
+
+def forked(h):
+    """Two points, combed apart."""
+    base(h, FULL)
+    ear_locks(h, FULL)
+    core(h, [(-.50, .48, -.55, -.28), (-.62, .45, -.67, -.53), (-.76, .36, -.66, -.53), (-.90, .16, -.62, -.55)])
+    for side in (-1, 1):
+        g = []
+        for k in range(7):
+            s = side * k / 6
+            az = s * 80 - side * 4 * (1 - k / 6)
+            z = line(FULL, az)
+            chin = at(az, max(-.52, z - .10), .10)
+            tip = v(.30 * side + .05 * (k / 6 - .5) * side, -.73, -1.20 + .07 * abs(k / 6 - .5))
+            mid = v(chin[0] * .75 + tip[0] * .3, chin[1] * .55 - .73 * .45 - .13 * (1 - abs(k / 6 - .4)), chin[2] + (tip[2] - chin[2]) * .45)
+            g.append([at(az, z, -.005), at(az, (z + max(-.52, z - .10)) / 2, .075), chin, mid, tip])
+        flow(h, g if side > 0 else g[::-1], 5, depth=.095, rings=10, taper=.68, over=.5, curl=0, sheen=.34, root=.58, fade=.35, tip=.25, widths=(1, 1.4, .9, 1.4, 1))
+        # the back of each point, so it is a body and not a leaf
+        c = [(-.66, .05, .05), (-.88, .12, .14), (-1.10, .04, .05)]
+        ring = []
+        for z, w, d in c:
+            for a in np.linspace(0, 2 * np.pi, 9)[:-1]:
+                ring.append(v(.25 * side + np.cos(a) * w, -.66 + np.sin(a) * d * .75, z))
+        h.add(ring, [(i * 8 + j, (i + 1) * 8 + j, (i + 1) * 8 + (j + 1) % 8, i * 8 + (j + 1) % 8) for i in range(2) for j in range(8)] + [tuple(range(8)), tuple(reversed(range(16, 24)))], [.6] * 24)
+    moustache(h, [at(36, -.37, .12), v(.38, -.79, -.58), v(.36, -.88, -.74)], full=.09, width=.12, rings=9)
+
+
 BEARDS = {
-    "Boxed": dict(label="Trimmed square", group="Short", fn=boxed, hangs=True),
+    "Boxed": dict(label="Trimmed square", group="Short", fn=boxed, hangs="short"),
     "Handlebar": dict(label="Handlebar", group="Moustaches", fn=handlebar),
-    "Court": dict(label="Court point", group="Short", fn=court, hangs=True),
+    "Court": dict(label="Court point", group="Short", fn=court, hangs="short"),
     "Chops": dict(label="Captain's whiskers", group="Full", fn=chops),
-    "Smith": dict(label="Smith's beard", group="Full", fn=smith, hangs=True),
+    "Smith": dict(label="Smith's beard", group="Long", fn=smith, hangs=True),
+    "Stubble": dict(label="Stubble", group="Short", fn=stubble),
+    "Circle": dict(label="Round beard", group="Short", fn=circle, hangs="short"),
+    "Strap": dict(label="Jaw band", group="Short", fn=strap, hangs="short"),
+    "Pencil": dict(label="Clerk's line", group="Moustaches", fn=pencil),
+    "Walrus": dict(label="Ferryman's moustache", group="Moustaches", fn=walrus),
+    "Horseshoe": dict(label="Horseshoe", group="Moustaches", fn=horseshoe),
+    "Full": dict(label="Full beard", group="Full", fn=full_beard, hangs="short"),
+    "Forked": dict(label="Forked beard", group="Long", fn=forked, hangs=True),
+    "Wild": dict(label="Road beard", group="Long", fn=wild, hangs=True),
+    "OnePlait": dict(label="One ringed plait", group="Braided", fn=one_plait, hangs=True),
     "TwinPlaits": dict(label="Two ringed plaits", group="Braided", fn=twin, hangs=True),
 }
+
+
+def on_collar(h):
+    """A short beard keeps its locks and is trimmed to rest on the collar of a breastplate."""
+    for verts in h.v.values():
+        for i, p in enumerate(verts):
+            if p[2] < -.44:
+                t = min(1, (-.44 - p[2]) / .2)
+                verts[i] = (p[0], p[1] - .05 * t, -.44 + (p[2] + .44) * .52)
 
 
 def over_plate(h):
@@ -267,7 +397,7 @@ def build(name: str, plate: bool = False, part: str = "all") -> Hair:
         BEARDS[name]["fn"](h)
         if h.tris() <= MAX_TRIS or detail < .5:
             if plate and BEARDS[name].get("hangs"):
-                over_plate(h)
+                (on_collar if BEARDS[name]["hangs"] == "short" else over_plate)(h)
             if part != "all":
                 shaved(h, part == "lip")
             return h

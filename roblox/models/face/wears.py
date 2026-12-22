@@ -26,7 +26,8 @@ EYE = (22.0, .064)  # azimuth and height of the character's left eye
 PAINT = {
     "gold": ("#c09a4a", .34, .85, 0), "oldgold": ("#96763a", .42, .8, 0), "silver": ("#b9bcc0", .32, .85, 0), "iron": ("#3b3a3e", .45, .75, 0),
     "brass": ("#a98444", .38, .8, 0), "bronze": ("#7c5a36", .42, .75, 0), "verdigris": ("#5f9a86", .6, .35, 0), "copper": ("#c0744a", .4, .7, 0),
-    "leather": ("#4a3325", .62, 0, 0), "tan": ("#6e4d35", .64, 0, 0), "darkleather": ("#2c2320", .6, 0, 0), "wine": ("#6d2430", .85, 0, 0), "bone": ("#d9cfb8", .55, 0, 0),
+    "leather": ("#4a3325", .62, 0, 0), "hop": ("#a3ad5e", .75, 0, 0), "smokeglass": ("#26282c", .10, .1, .12), "sootcloth": ("#4d4b4e", .9, 0, 0), "porcelain": ("#ece7dc", .28, 0, 0), "lapis": ("#2f4a86", .35, 0, 0), "clay": ("#a9764f", .8, 0, 0),
+    "tan": ("#6e4d35", .64, 0, 0), "darkleather": ("#2c2320", .6, 0, 0), "wine": ("#6d2430", .85, 0, 0), "bone": ("#d9cfb8", .55, 0, 0),
     "pearl": ("#ece6df", .22, .1, 0), "coral": ("#c06a58", .5, 0, 0), "wood": ("#6a5138", .7, 0, 0), "leaf": ("#5f7a45", .7, 0, 0),
     "roseglass": ("#8c2f3c", .12, 0, .35), "greenglass": ("#5f9a7a", .12, 0, .25), "clearglass": ("#b9cfd0", .08, 0, .6), "white": ("#e4ded0", .5, .1, 0), "moon": ("#c8d4e4", .2, .1, 0),
 }
@@ -229,7 +230,7 @@ def dusk_veil(p):
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
             edge = -.055 - .035 * math.cos(u * math.pi) * (1 - abs(u))
-            low = -.60 - .13 * (1 - abs(u) ** 1.6)
+            low = -.34 - .24 * (1 - smoothstep(.45, 1, abs(u))) - .15 * (1 - smoothstep(.1, .5, abs(u)))  # the sides rise to the ears in one line
             z = edge + (low - edge) * t
             fold = .5 - .5 * math.cos(u * math.pi * folds)
             q = at(u * 78, max(z, -.40), .035 + .05 * t + (.03 + .055 * t) * fold)
@@ -376,8 +377,8 @@ def physician_mask(p):
         p.disc("bronze", c, n, .14, .07, sides=12)
         p.disc("greenglass", c + n * .034, n, .105, .02, sides=12, dome=.025)
         p.hoop("brass", c + n * .04, n, .118, .018, n=12, sides=4)
-        p.strap("darkleather", [(60 * s, .06), (110 * s, .06), (181 * s, .06)], wide=.10, n=10, over=.10, thick=.03)
-        q = at(74 * s, .06, .10)
+        p.strap("darkleather", [(60 * s, .06), (110 * s, .06), (181 * s, .06)], wide=.10, n=10, over=.012, thick=.026)
+        q = at(74 * s, .06, .035)
         p.disc("brass", q, normal(q), .062, .03, sides=4)
 
 
@@ -426,17 +427,155 @@ def loupe(p):
     p.strap("leather", [(-64, .15), (-30, .275), (0, .30), (40, .27), (100, .20), (180, .15), (296, .15)], wide=.06, n=30)
 
 
+def hop_sprig(p):
+    """A sprig off the best bine in Brewham, tucked behind the ear."""
+    stem = [at(98, -.02, .03), at(88, .10, .075), at(74, .20, .10), at(60, .25, .10)]
+    p.tube("wood", stem, .014, n=9, sides=5, r1=.009)
+    for az, z, size, lean in ((58, .20, .085, -.02), (71, .11, .075, .01), (80, .235, .06, .02)):
+        top = at(az, z, .11)
+        for k in range(4):  # a cone: four crowns of scales, each a little narrower
+            q = size * (.78, 1.0, .88, .55)[k]
+            c = top + v(0, 0, -size * .46 * k)
+            ring = [c + v(math.cos(a) * q * .55, math.sin(a) * q * .55, size * .32) for a in np.linspace(0, 2 * math.pi, 7)[:-1] + .5 * k]
+            tips = [c + v(math.cos(a) * q, math.sin(a) * q, -size * .42) for a in np.linspace(0, 2 * math.pi, 7)[:-1] + .5 * k + math.pi / 6]
+            p.add("hop", ring + tips + [c + v(0, 0, -size * .8)], [f for j in range(6) for f in ((j, 6 + j, (j + 1) % 6), ((j + 1) % 6, 6 + j, 6 + (j + 1) % 6), (6 + j, 12, 6 + (j + 1) % 6))], [.62] * 6 + [1.1 - .06 * k] * 6 + [.6])
+        p.tube("wood", [top + v(0, 0, size * .2), at(az + 3, z + .06, .095)], .008, n=2, sides=4)
+    for az, z, tilt, size in ((92, .13, .5, .24), (66, .27, -1.0, .22)):
+        q = at(az, z, .10)
+        n = normal(q)
+        t = np.cross(v(0, 0, 1), n)
+        d = t * math.sin(tilt) + v(0, 0, 1) * math.cos(tilt)
+        w = np.cross(n, d)
+        edge = [q, q + d * size * .35 + w * size * .42, q + d * size * .55 + w * size * .20, q + d * size, q + d * size * .55 - w * size * .20, q + d * size * .35 - w * size * .42]
+        mid = q + d * size * .42 + n * .03
+        p.add("leaf", edge + [mid, mid - n * .045], [(i, (i + 1) % 6, 6) for i in range(6)] + [((i + 1) % 6, i, 7) for i in range(6)], [.75, 1, .85, 1.1, .85, 1, .9, .6])
+
+
+def forge_goggles(p):
+    """Smoked glass in iron cups: what the dwarves of Astorre wear in front of forges that never go cold."""
+    z = EYE[1]
+    for s in (-1, 1):
+        c, n = v(s * .235, -.655, z), v(s * .22, -1, 0)
+        p.disc("tan", c, n, .185, .09, sides=8, bevel=.1)
+        p.disc("iron", c + n * .05, n, .165, .10, sides=8, bevel=.2)
+        p.disc("smokeglass", c + n * .10, n, .118, .02, sides=8, dome=.018)
+        p.hoop("bronze", c + n * .108, n, .128, .017, n=8, sides=4)
+        t = np.cross(v(0, 0, 1), n) / np.linalg.norm(n)
+        for a in (0, 1, 2, 3):
+            q = math.pi / 4 + a * math.pi / 2
+            p.bead("bronze", c + n * .09 + (t * math.cos(q) + v(0, 0, 1) * math.sin(q)) * .150, .017, n=4, m=5)
+        p.strap("leather", [(38 * s, z), (90 * s, .08), (181 * s, .09)], wide=.12, n=11, over=.012, thick=.026)
+        q = at(70 * s, .075, .035)
+        p.disc("bronze", q, normal(q), .06, .03, sides=4)
+    p.tube("iron", [v(-.075, -.72, z + .02), v(0, -.735, z + .035), v(.075, -.72, z + .02)], .026, n=5, sides=4)
+
+
+def breath_cloth(p):
+    """The cloth a shipwright of AshenFell ties on before the shift, with a copper clip bent to the nose."""
+    rows, cols = 7, 23
+    grid, sh = [], []
+    for i in range(rows):
+        t = i / (rows - 1)
+        row, rs = [], []
+        for j in range(cols):
+            u = j / (cols - 1) * 2 - 1
+            a = abs(u)
+            hi = -.085 + .045 * max(0, 1 - a * 4) - .05 * smoothstep(.2, .6, a) + .03 * a
+            lo = -.52 + .24 * smoothstep(.35, 1, a)
+            z = hi + (lo - hi) * t
+            nose = .055 * max(0, 1 - a * 5) * max(0, 1 - t * 1.6)
+            fold = .5 + .5 * math.cos((t * 3 + a * .5) * 2 * math.pi)
+            row.append(at(u * 122, z, .035 + nose + .022 * fold * (1 - .5 * a)))
+            rs.append(.66 + .36 * fold)
+        grid.append(row)
+        sh.append(rs)
+    p.shell("sootcloth", grid, .016, sh)
+    clip = [at(a, -.052 - .0022 * abs(a), .108 - .0024 * abs(a)) for a in (-19, -10, 0, 10, 19)]
+    p.tube("copper", clip, .02, n=9, sides=4)
+    for s in (-1, 1):  # to the knot at the back
+        p.strap("sootcloth", [(118 * s, -.17), (150 * s, -.14), (178 * s, -.13)], wide=.13, n=6, h=.03, over=.0, thick=.02)
+        end = at(180, -.13, .05)
+        p.tube("sootcloth", [end, end + v(.07 * s, .05, -.12), end + v(.10 * s, .02, -.30)], .035, n=6, sides=4, r1=.022, shade=.85)
+    p.bead("sootcloth", at(180, -.13, .055), .06, .8, n=5, m=6, shade=.8)
+
+
+def trophy_tooth(p):
+    """A tooth of the last worthy opponent, bound in iron, as the Aesir of the Fringe wear it."""
+    top = at(82, -.03, .02)
+    n = normal(top)
+    p.hoop("iron", top + v(0, 0, .02), v(0, 0, 1), .05, .018, n=8, sides=4)
+    p.hoop("iron", top + v(0, 0, -.045), v(0, 0, 1), .045, .014, n=8, sides=4)
+    c = top + n * .055 + v(0, 0, -.12)
+    p.tube("iron", [c + v(0, 0, .055), c + v(0, 0, -.045)], .052, n=2, sides=8)
+    p.hoop("bronze", c + v(0, 0, -.045), v(0, 0, 1), .054, .013, n=8, sides=4)
+    p.tube("bone", [c + v(0, 0, -.04), c + v(-.005, -.02, -.15), c + v(-.02, -.075, -.25), c + v(-.03, -.15, -.315)], .046, n=8, sides=6, r1=.005)
+    for k in (-.4, .4):
+        p.tube("bronze", [c + n * .045 + v(0, k * .05, .03), c + n * .05 + v(0, k * .05, -.03)], .008, n=2, sides=4)
+
+
+def thirtieth_face(p):
+    """A half mask of white porcelain, broken once and mended in gold. Auramvale does not ask who is under it."""
+    az0, z0 = EYE
+    N = 24
+    for s in (-1, 1):
+        grid = []
+        for k in (0, .5, 1):
+            row = []
+            for i in range(N + 1):
+                a = 2 * math.pi * i / N
+                x, y = math.cos(a), math.sin(a)
+                m = 3 if x > 0 else 7  # square toward the nose, where the two halves meet
+                q = (abs(x) ** m + abs(y) ** m) ** (-1 / m)
+                inx, iny = 14.5 * x, .092 * y
+                outx = x * q * (23 if x < 0 else 40)
+                outy = y * q * (.21 if y > 0 else .185) * (1 - .22 * max(0, -x)) + (.05 * max(0, x) if y > 0 else 0) 
+                g = k if k != .5 else .55
+                u, w = inx + (outx - inx) * g, iny + (outy - iny) * g
+                nose = .075 * max(0, 1 - abs(az0 + u) / 13) * (1 - .4 * smoothstep(.1, .25, w))
+                row.append(at(s * (az0 + u), z0 + w, .035 + .022 * (k == .5) + nose))
+            grid.append(row)
+        p.shell("porcelain", grid, .024, [[.88] * (N + 1), [1.0] * (N + 1), [.94] * (N + 1)])
+        p.tube("gold", [q + normal(q) * .004 for q in grid[0]], .010, n=25, sides=4, closed=True)
+        p.strap("darkleather", [(61 * s, .09), (110 * s, .10), (181 * s, .10)], wide=.045, n=9, over=.012)
+    crack = [(24, .165), (29, .20), (27, .235), (36, .27)], [(27, .235), (22, .275)], [(38, -.03), (46, -.06), (50, -.10)]
+    for line in crack:
+        p.tube("gold", [at(a, z, .068) for a, z in line], .011, n=2 * len(line), sides=4)
+
+
+def tablet_band(p):
+    """Five small tablets of lapis and fired clay on a gilt band. In Babili the wedges say which school you argue for."""
+    over = .022
+    p.strap("gold", [(-181, .20), (-100, .215), (-50, .23), (0, .235), (50, .23), (100, .215), (181, .20)], wide=.035, h=.02, n=37, over=over)
+    for k in range(-2, 3):
+        az, big = k * 18.5, 1.0 if k % 2 == 0 else .82
+        w, hh = 6.6 * big, .075 * big
+        lift = .055 + (over * smoothstep(38, 62, abs(az)))
+        mat = "lapis" if k % 2 == 0 else "clay"
+        p.shell(mat, [[at(az + u * w, .235 + y * hh, lift + .012 * (1 - abs(u)) * (1 - abs(y))) for u in (-1, 0, 1)] for y in (1, 0, -1)], .04, [[.85, 1, .85], [1, 1.1, 1], [.85, 1, .85]])
+        mark = "gold" if mat == "lapis" else "darkleather"
+        for dx, dy, tx, ty in ((-.5, .35, .1, .35), (-.3, -.05, .5, -.05), (.0, -.15, .0, -.65)):  # wedges: a head and a tail
+            a, b = at(az + dx * w, .235 + dy * hh, lift + .012), at(az + tx * w, .235 + ty * hh, lift + .010)
+            p.tube(mark, [a, b], .013 * big, n=2, sides=4, r1=.004)
+
+
+# free = every new character may pick it; the others are earned.
 WEARS = {
-    "RoadCoin": dict(label="Road-coin earring", place="The Viatics", where="ear", fn=road_coin),
-    "TitanHook": dict(label="Titan-bone nose ring", place="Siren's End", where="nose", fn=titan_hook),
+    "RoadCoin": dict(label="Road-coin earring", place="The Viatics", where="ear", free=True, fn=road_coin),
+    "TitanHook": dict(label="Titan-bone nose ring", place="Siren's End", where="nose", free=True, fn=titan_hook),
     "TideChain": dict(label="Tide-gift brow chain", place="Thalassys", where="brow", fn=tide_chain),
-    "GrownBand": dict(label="Grown-wood band", place="Arrendell", where="brow", fn=grown_band),
-    "RoseGlasses": dict(label="Red-glass spectacles", place="Vessina Sangrata", where="eyes", fn=rose_glasses),
-    "StormPatch": dict(label="Captain's eye patch", place="StormWall", where="eyes", fn=storm_patch),
+    "GrownBand": dict(label="Grown-wood band", place="Arrendell", where="brow", free=True, fn=grown_band),
+    "RoseGlasses": dict(label="Red-glass spectacles", place="Vessina Sangrata", where="eyes", free=True, fn=rose_glasses),
+    "StormPatch": dict(label="Captain's eye patch", place="StormWall", where="eyes", free=True, fn=storm_patch),
     "Loupe": dict(label="Naturalist's loupe", place="Auramvale", where="eyes", fn=loupe),
     "DuskVeil": dict(label="Dusk veil", place="Vessina Sangrata", where="mouth", fn=dusk_veil),
     "WallGuard": dict(label="Paladin's face guard", place="Lumengard", where="mouth", fn=wall_guard),
     "PhysicianMask": dict(label="Physician's mask", place="The Third Ring, Kairos", where="mask", fn=physician_mask),
+    "HopSprig": dict(label="Hop sprig", place="Brewham", where="ear", fn=hop_sprig),
+    "TrophyTooth": dict(label="Trophy tooth", place="The Aesir of the Fringe", where="ear", fn=trophy_tooth),
+    "TabletBand": dict(label="Tablet band", place="Babili", where="brow", fn=tablet_band),
+    "ForgeGoggles": dict(label="Forge goggles", place="Astorre", where="eyes", fn=forge_goggles),
+    "ThirtiethFace": dict(label="Mended half mask", place="Auramvale", where="eyes", fn=thirtieth_face),
+    "BreathCloth": dict(label="Shipwright's breath cloth", place="AshenFell", where="mouth", fn=breath_cloth),
 }
 
 
