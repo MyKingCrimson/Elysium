@@ -1274,10 +1274,10 @@ function UI.itemIcon(def, parent)
 	local vp = UI.new("ViewportFrame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		-- warm and dark, lit from the upper left, the colour of old paper
-		Ambient = Color3.fromRGB(120, 112, 102),
-		LightColor = Color3.fromRGB(255, 243, 224),
-		LightDirection = Vector3.new(1, -1, -1),
+		-- warm, lit from the front and the upper left: grey items must stay easy to tell apart on a dark slot
+		Ambient = Color3.fromRGB(178, 170, 158),
+		LightColor = Color3.fromRGB(255, 246, 232),
+		LightDirection = Vector3.new(0.55, -0.7, -1.2),
 		Parent = holder,
 	})
 	model.Parent = vp

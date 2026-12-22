@@ -1236,6 +1236,35 @@ patch(at(RS, "Craft", "ItemPreview"), "ItemPreview: every item", [==[
 return require(ReplicatedStorage.ItemModels).build(def)]==], [==[
 return craft.type and require(ReplicatedStorage.ItemModels).build(def)]==], [==[
 return require(ReplicatedStorage.ItemModels).build(def)]==])
+patch(at(RS, "Craft", "ItemPreview"), "ItemPreview: light", [==[
+	vp.Ambient = Color3.fromRGB(178, 170, 158)
+	vp.LightColor = Color3.fromRGB(255, 246, 232)
+	vp.LightDirection = Vector3.new(-0.55, -0.7, -1.2)
+]==], [==[
+	vp.Ambient = Color3.fromRGB(150, 140, 125)
+	vp.LightColor = Color3.fromRGB(255, 240, 215)
+	vp.LightDirection = Vector3.new(-1, -1.4, -0.8)
+]==], [==[
+	vp.Ambient = Color3.fromRGB(178, 170, 158)
+	vp.LightColor = Color3.fromRGB(255, 246, 232)
+	vp.LightDirection = Vector3.new(-0.55, -0.7, -1.2)
+]==])
+patch(at(RS, "ElysiumUI"), "ElysiumUI: item pictures lit from the front", [==[
+		-- warm, lit from the front and the upper left: grey items must stay easy to tell apart on a dark slot
+		Ambient = Color3.fromRGB(178, 170, 158),
+		LightColor = Color3.fromRGB(255, 246, 232),
+		LightDirection = Vector3.new(0.55, -0.7, -1.2),
+]==], [==[
+		-- warm and dark, lit from the upper left, the colour of old paper
+		Ambient = Color3.fromRGB(120, 112, 102),
+		LightColor = Color3.fromRGB(255, 243, 224),
+		LightDirection = Vector3.new(1, -1, -1),
+]==], [==[
+		-- warm, lit from the front and the upper left: grey items must stay easy to tell apart on a dark slot
+		Ambient = Color3.fromRGB(178, 170, 158),
+		LightColor = Color3.fromRGB(255, 246, 232),
+		LightDirection = Vector3.new(0.55, -0.7, -1.2),
+]==])
 patch(at(RS, "ItemData"), "ItemData: Bag of Holding", [==[
 model = "BagOfHolding"]==], [==[
 icon = "bag", iconColor = Color3.fromHex("#6f5a8a")]==], [==[

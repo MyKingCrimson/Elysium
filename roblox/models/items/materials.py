@@ -134,7 +134,14 @@ def rough_gem():
 def cut_gem():
     """A stepped cushion cut: table, two crown steps, girdle, a deep pavilion."""
     profile = [(0, -0.3), (0.16, -0.16), (0.3, -0.01), (0.3, 0.025), (0.245, 0.09), (0.17, 0.14), (0, 0.14)]
-    return [S._tag(S.lathe("Stone", family, profile, 8), layer) for family, layer in (("Gem", "lo"), (STONE, "hi"))]
+    light, fine = (S._tag(S.lathe("Stone", family, profile, 8), layer) for family, layer in (("Gem", "lo"), (STONE, "hi")))
+    # The game's soft light flattens a stone, so its sparkle is painted: neighbours never share a brightness.
+    fine["families"] = json.dumps([f"Gem#{tone}~s0.15~h0~a0.2" for tone in ("FFFFFF", "D2D2D2", "A2A2A2", "787878")])
+    for face in fine.data.polygons:
+        around = round(math.atan2(face.center.y, face.center.x) / (math.pi / 4) * 1 + 8)
+        step = sum(face.center.z > z for z in (-0.2, -0.05, 0.03, 0.12))
+        face.material_index = 1 if step == 4 else (0, 2, 1, 3, 0, 2, 3, 1)[(around + 3 * step) % 8]
+    return [light, fine]
 
 
 def _struck(kind: str, u, v):

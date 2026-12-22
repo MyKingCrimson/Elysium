@@ -451,6 +451,8 @@ def round_shield():
 def mace():
     """Seven ribbed flanges round a core, on a steel haft: made to break what swords cannot cut."""
     fins = []
+    marked = M.current() in ("Silver", "Gold", "Platinum")  # their ornament is too fine for a flange: one wedge stroke instead
+    wedge = lambda s, t: (np.abs(t - 0.44) * 0.3 < 0.05 * np.clip((s - 0.22) / 0.5, 0, 1)) & (s < 0.74)
     for i in range(7):
         lower = lambda t: (0.1 + 0.3 * t, 1.7 + 0.16 * t ** 0.6)
         upper = lambda t: (0.1 + 0.3 * t, 2.42 - 0.22 * t ** 0.8)
@@ -460,6 +462,8 @@ def mace():
         def fine(s, t):  # a rib down the middle of each flange, a ground lip
             rib = 0.012 * np.clip(1 - np.abs(s - 0.5) / 0.07, 0, 1) * (t < 0.8)
             full = 0.03 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15))
+            if marked:
+                return full - 0.006 * wedge(s, t)
             if M.current() in PATTERNED:
                 return np.maximum(full + 0.6 * M.surface(0, 0, 0, 0, 0, full, 0.03, spot=spot(s, t, full))[0], 0.35 * full)
             return full + rib
@@ -468,13 +472,18 @@ def mace():
             return Spot(0.72 * s, s, 0.3 * (t - 0.4), 0.17 + 0 * s, 0.3 * (1 - t), full + 0 * s, 0.03)
 
         def paint(s, t):
+            if marked:
+                return np.where(t > 0.82, 1, 3 * wedge(s, t))
             mark = M.surface(0, 0, 0, 0, 0, 0.03, 0.03, spot=spot(s, t))[1] if M.current() in PATTERNED else 0
             return np.where(t > 0.82, 1, mark)
-        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, (K.STEEL_FAMILIES if M.current() in PATTERNED else ["Metal#F0F0F0~r1.7~h0.1~a0.15", "Metal#FFFFFF~r1~w0~h0"]), paint, fine=(90, 60), weight=0.8)
+        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, (K.STEEL_FAMILIES if M.current() in PATTERNED or M.current() == "Obsidian" else ["Metal#F0F0F0~r1.7~h0.1~a0.15", "Metal#FFFFFF~r1~w0~h0"]), paint, fine=(90, 60), weight=0.8)
+        fin[1]["head"] = True  # knapped when it is glass, see metalwork.py
+        fin[1]["worked"] = M.current() in PATTERNED
         for obj in fin:
             S.forge.place(obj, rot=(0, 0, 360 / 7 * i))
         fins.append(fin)
     core = S.turned("Core", "Metal", [(0.085, 1.62), (0.15, 1.72), (0.15, 2.38), (0.1, 2.46), (0.06, 2.52), (0, 2.68)], 7, fine_family=K.BODY)
+    core[1]["head"] = M.current() == "Obsidian"
     haft = S.tube("Haft", K.IRON, lambda a, z: 0.072 + 0 * z, (0.28, 1.66), 7, 1, lambda a, z: 0.07 + 0.009 * np.abs(np.sin(a * 3 + z * 5)), [K.IRON, "Steel#5E5A56"],
                   lambda a, z: (np.abs(np.sin(a * 3 + z * 5)) < 0.2).astype(int), weight=0.8)
     ring = S.turned("Ring", "Brass", [(0.07, 0.25), (0.12, 0.27), (0.12, 0.33), (0.07, 0.35)], 8)

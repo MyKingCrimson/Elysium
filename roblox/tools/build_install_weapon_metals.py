@@ -32,6 +32,17 @@ def patch(where: str, label: str, marker: str, find: str, replace: str) -> str:
     return f'patch({where}, "{label}", {lua(marker)}, {lua(find)}, {lua(replace)})\n'
 
 
+# The light in the item pictures, before and after: dark grey items could not be told apart.
+LIGHT_OLD = {
+    "ElysiumUI": '\t\t-- warm and dark, lit from the upper left, the colour of old paper\n\t\tAmbient = Color3.fromRGB(120, 112, 102),\n\t\tLightColor = Color3.fromRGB(255, 243, 224),\n\t\tLightDirection = Vector3.new(1, -1, -1),\n',
+    "ItemPreview": '\tvp.Ambient = Color3.fromRGB(150, 140, 125)\n\tvp.LightColor = Color3.fromRGB(255, 240, 215)\n\tvp.LightDirection = Vector3.new(-1, -1.4, -0.8)\n',
+}
+LIGHT_NEW = {
+    "ElysiumUI": '\t\t-- warm, lit from the front and the upper left: grey items must stay easy to tell apart on a dark slot\n\t\tAmbient = Color3.fromRGB(178, 170, 158),\n\t\tLightColor = Color3.fromRGB(255, 246, 232),\n\t\tLightDirection = Vector3.new(0.55, -0.7, -1.2),\n',
+    "ItemPreview": '\tvp.Ambient = Color3.fromRGB(178, 170, 158)\n\tvp.LightColor = Color3.fromRGB(255, 246, 232)\n\tvp.LightDirection = Vector3.new(-0.55, -0.7, -1.2)\n',
+}
+
+
 def patches() -> str:
     craft = 'at(RS, "Craft", "%s")'
     server = 'at(game:GetService("ServerScriptService"), "%s")'
@@ -48,6 +59,8 @@ def patches() -> str:
               between("craft/ItemPreview.lua", "\tlocal craft = def.craft or {}\n", "\t\tlocal clone = wm:Clone()")),
         patch(craft % "ItemPreview", "ItemPreview: every item", "return require(ReplicatedStorage.ItemModels).build(def)", "return craft.type and require(ReplicatedStorage.ItemModels).build(def)",
               "return require(ReplicatedStorage.ItemModels).build(def)"),
+        patch(craft % "ItemPreview", "ItemPreview: light", LIGHT_NEW["ItemPreview"], LIGHT_OLD["ItemPreview"], LIGHT_NEW["ItemPreview"]),
+        patch('at(RS, "ElysiumUI")', "ElysiumUI: item pictures lit from the front", LIGHT_NEW["ElysiumUI"], LIGHT_OLD["ElysiumUI"], LIGHT_NEW["ElysiumUI"]),
         patch('at(RS, "ItemData")', "ItemData: Bag of Holding", 'model = "BagOfHolding"', 'icon = "bag", iconColor = Color3.fromHex("#6f5a8a")',
               'icon = "bag", model = "BagOfHolding", iconColor = Color3.fromHex("#6f5a8a")'),
         patch(server % "AdminServer", "AdminServer: metalsOf", "local function metalsOf(", "local function forgeCatalog()\n",

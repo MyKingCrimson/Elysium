@@ -59,7 +59,7 @@ def joe():
     sash = _band("Sash", 0.14, 0.075, seam)
     tails = [S.bar(f"Tail{i}", "Cloth", [(-0.42 + 0.02 * i, -0.68, 0.13), (-0.44 + 0.1 * i, -0.75, -0.15), (-0.46 + 0.16 * i, -0.76, -0.5 + 0.08 * i)], [(0.03, 0.014), (0.045, 0.014), (0.05, 0.012)], side=(1, 0, 0), fine_family=linen) for i in (0, 1)]
     knot = S.solid(forge.place(S.detail(forge.lathe("Knot", seam, [(0, 0.05), (0.06, 0.03), (0.075, 0), (0.06, -0.03), (0, -0.05)], 10)), at=(-0.42, -0.7, 0.13), rot=(90, 0, 0)))
-    pewter = "Iron#A9A79F~r1.1~w0.4~h0.2"
+    pewter = "Iron#86847E~r1.1~w0.6~h0.2"
     mug = S.turned("Tankard", "Iron", [(0, -0.2), (0.17, -0.2), (0.15, -0.1), (0.14, 0.17), (0.125, 0.17), (0.12, 0.1), (0, 0.1)], 10, at=(0.52, -0.9, -0.2), fine_family=pewter,
                    fine_profile=[(0, -0.2), (0.165, -0.2), (0.172, -0.185), (0.165, -0.165), (0.15, -0.15), (0.146, -0.03), (0.155, -0.02), (0.155, 0.01), (0.145, 0.02), (0.138, 0.14), (0.15, 0.15), (0.148, 0.172), (0.125, 0.172), (0.12, 0.1), (0, 0.1)])
     ear = S.bar("Ear", "Iron", [(0.65, -0.9, -0.09), (0.76, -0.9, -0.08), (0.79, -0.9, -0.2), (0.75, -0.9, -0.31), (0.66, -0.9, -0.32)], [(0.022, 0.016)] * 5, fine_family=pewter, smooth=2)
@@ -91,8 +91,8 @@ def wenna():
     tablets = []
     for x, z, high in ((-0.27, 0.04, 0.13), (0, -0.09, 0.17), (0.27, 0.04, 0.13)):
         m = S.Mask(200, 240)
-        for k, (du, dv, turn) in enumerate(((0.32, 0.7, 180), (0.68, 0.7, 180), (0.5, 0.34, 90))):
-            m.wedge(du, dv, 0.34, 0.2, turn, 1)
+        for k, (du, dv, turn) in enumerate(((0.27, 0.7, 180), (0.73, 0.7, 180), (0.5, 0.28, 90))):
+            m.wedge(du, dv, 0.42, 0.3, turn, 1)
         w = 0.115
         point = lambda s, t, x=x, z=z, high=high: (x + (s - 0.5) * 2 * w, z + (t - 0.5) * 2 * high)
         mark = lambda u, v, m=m: m.at(u, v)
@@ -147,8 +147,8 @@ def isolde():
     def fan(u, v):  # u up from the shoulders, v round the back from ear to ear
         a = np.pi * (v - 0.5) * 1.22
         u = np.maximum(u, 0)
-        r = 0.72 + 0.34 * u ** 1.4
-        tall = 0.62 * np.maximum(np.cos(a * 0.72), 0) ** 0.7
+        r = 0.72 + 0.42 * u ** 1.4
+        tall = 0.86 * np.maximum(np.cos(a * 0.72), 0) ** 0.7
         point = 0.05 * np.abs(np.cos(v * 9 * np.pi)) * u ** 3
         return -np.sin(a) * r * 1.12, np.cos(a) * r * 0.98 + 0.02, 0.8 + (tall + point) * u
     ribs = lambda v: np.abs((v * 9) % 1 - 0.5) > 0.46
@@ -159,8 +159,8 @@ def isolde():
     def cape(u, v):  # a short yoke the collar stands on
         a = 2 * np.pi * (0.03 + 0.94 * v)
         c, s = np.sin(a), -np.cos(a)
-        sq = lambda k: np.sign(k) * np.abs(k) ** 0.5
-        out = np.interp(u, (0, 0.5, 1), (0.6, 1.02, 1.12))
+        sq = lambda k: np.sign(k) * np.abs(k) ** 0.62  # a rounded yoke: no stiff corners at the front
+        out = np.interp(u, (0, 0.5, 1), (0.6, 1.06, 1.16))
         return sq(c) * out, sq(s) * out * np.interp(u, (0, 0.5, 1), (0.9, 0.62, 0.6)), np.interp(u, (0, 0.5, 1), (0.92, 0.88, 0.5)) - 0.1 * np.clip(-s, 0, 1) ** 4 * u
     fringe = lambda u, v: (u > 0.62) & (u < 0.86) & (np.abs((v * 36) % 1 - 0.5) < 0.4 * (0.86 - u) / 0.24)
     yoke = S.skin("Yoke", "Cloth", cape, (0, 0.5, 1), np.linspace(0, 1, 17), 0.035, lambda u, v: 0.008 * ((u > 0.92) | fringe(u, v)), [silk, gold], lambda u, v: ((u > 0.92) | fringe(u, v)).astype(int), fine=(90, 420))

@@ -102,6 +102,8 @@ def work(builder, metal: str):
             elif was != now and not obj.get("worked"):
                 if metal == "Copper":
                     _dent(obj)
+                elif metal == "Obsidian" and obj.get("head"):
+                    _knap(obj)
                 elif metal in metal_faces.FACES and obj.get("head"):
                     now = _pattern(obj, metal, craft)
             obj["families"] = json.dumps(now)
@@ -123,16 +125,35 @@ def _cells(x, z, size: float, seed: int = 3):
     return np.clip(best / 0.62, 0, 1)
 
 
-def _dent(obj, size: float = 0.1, depth: float = 0.008) -> None:
-    """Hammer dimples on a fine mesh that has no surface function of its own."""
+def _dent(obj, size: float = 0.1, depth: float = 0.008, tip: float | None = None) -> None:
+    """Hammer dimples on a fine mesh that has no surface function of its own. tip = the x where a pick has thinned out:
+    the dimples fade towards it."""
     mesh = obj.data
     co, no = np.empty(len(mesh.vertices) * 3), np.empty(len(mesh.vertices) * 3)
     mesh.vertices.foreach_get("co", co)
     mesh.vertices.foreach_get("normal", no)
     co, no = co.reshape(-1, 3), no.reshape(-1, 3)
     away = _cells(co[:, 0] + 0.7 * co[:, 1], co[:, 2] + 0.7 * co[:, 1], size)
+    if tip:
+        depth = depth * np.clip((tip - np.abs(co[:, 0])) / 0.5, 0.12, 1)
     mesh.vertices.foreach_set("co", (co - no * (depth * (1 - away ** 2))[:, None]).ravel())
     mesh.update()
+
+
+def _knap(obj, size: float = 0.15, depth: float = 0.03) -> None:
+    """Struck glass: hollow shells side by side, meeting in sharp ridges. For heads that have no edge to chip from."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for _ in range(9):
+        long = [e for e in bm.edges if e.calc_length() > 0.016]
+        if not long:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    thin = obj.name.startswith("Flange")
+    _dent(obj, 0.13 if thin else size, 0.011 if thin else depth, tip=1.1 if obj.name.startswith(("Spike", "Chisel")) else None)
 
 
 HAMMER_WAIST = (-0.22, 0.25)  # along a hammer's head, between the crowned face and the peen

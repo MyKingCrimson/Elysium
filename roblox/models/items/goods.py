@@ -20,6 +20,7 @@ WORKSHOP = S  # build.py and pack.py bake these through sculpt.py
 LINEN, WOOL = "Cloth#D8CFBC", "Cloth#6E6A5A~s1.5"
 HIDE, HIDE_DARK, THREAD = "Leather#D8B48E~s4~h0.5", "Leather#9A7A60~s4~h0.5", "Cloth#D9C9A0~s3"  # s4: the swatch's veins become fine grain
 GLASS = "Gem#F0F0F0~s0.12~h0~a0.3"  # one calm tone: the game gives the liquid its colour
+EMPTY = "Vellum#C4D2CE~r0.35~w0~h0"  # clear glass with nothing behind it
 
 
 def _stitch(run, off, width: float = 0.005, pitch: float = 0.045):
@@ -104,10 +105,19 @@ def flask():
     """A round glass bottle in a laced leather cradle, waxed cork, cord round the neck."""
     outline = [(0, -0.34), (0.17, -0.335), (0.285, -0.2), (0.305, -0.06), (0.25, 0.09), (0.12, 0.2), (0.088, 0.27), (0.088, 0.38), (0.115, 0.4), (0.115, 0.43), (0.08, 0.435)]
     radius = lambda z: np.interp(z, [p[1] for p in outline], [p[0] for p in outline])
-    glass = S.turned("Glass", "Gem", outline, 12, fine_family=GLASS)
-    shine = lambda u, v: ((radius(0.02 + 0.13 * u) + 0.002) * np.sin(-0.75 + 0.22 * v), -(radius(0.02 + 0.13 * u) + 0.002) * np.cos(-0.75 + 0.22 * v), 0.02 + 0.13 * u)
-    glint = S.skin("Glint", "Gem", shine, (0, 1), (0, 1), 0.002, None, ["Gem#FFFFFF~s0.12~h0~r0.6"], fine=(8, 8))
-    forge.bpy.data.objects.remove(glint[0])
+    # only the liquid takes the potion's colour: above its level the bottle is empty, pale glass
+    level = 0.05
+    brim = (float(radius(level)), level)
+    drink = S.turned("Drink", "Gem", outline[:4] + [brim], 12, fine_family=GLASS)
+    line = S.detail(S.lathe("Level", "Gem#FFFFFF~s0.12~h0~r0.6", [(brim[0] - 0.01, level - 0.02), (radius(level - 0.02) + 0.003, level - 0.02), (brim[0] + 0.003, level), (brim[0] - 0.01, level)], 48))
+    glass = S.turned("Glass", "Silver", [brim] + outline[4:], 12, fine_family=EMPTY)
+
+    def streak(z0, tall, turn, wide):  # a window's light on the bottle
+        shine = lambda u, v: ((radius(z0 + tall * u) + 0.003) * np.sin(turn + wide * v), -(radius(z0 + tall * u) + 0.003) * np.cos(turn + wide * v), z0 + tall * u)
+        both = S.skin(f"Glint{z0}", "Silver", shine, (0, 1), (0, 1), 0.002, None, ["Vellum#FFFFFF~r0.3~w0~h0"], fine=(8, 8))
+        forge.bpy.data.objects.remove(both[0])
+        return both[1]
+    glints = [streak(0.075, 0.11, -0.75, 0.3), streak(-0.05, 0.075, -0.7, 0.26)]
     # leather straps hold the belly: a foot ring, a belt, four uprights
     hold = [S.detail(S.lathe("Belt", HIDE, [(0.29, -0.13), (0.318, -0.128), (0.324, -0.065), (0.31, -0.062)], 40)), S.detail(S.lathe("Foot", HIDE, [(0, -0.352), (0.18, -0.352), (0.232, -0.29), (0.22, -0.28)], 40))]
     for i in range(6):
@@ -119,7 +129,7 @@ def flask():
     wax = S.detail(S.lathe("Wax", "Food#8A4A3E~r0.5", [(0, 0.556), (0.09, 0.55), (0.106, 0.535), (0.102, 0.5), (0, 0.5)], 24))
     cord = S.turned("Cord", "Leather", [(0.085, 0.25), (0.112, 0.262), (0.112, 0.312), (0.085, 0.325)], 8, fine_family="Leather#8A6A54~s4",
                     fine_profile=[(0.085, 0.25)] + [(0.104 + 0.01 * math.sin(math.pi * k / 4) ** 2, 0.25 + 0.075 * k / 16) for k in range(17)] + [(0.085, 0.325)])
-    return [glass, glint[1], hold, cork, wax, cord]
+    return [drink, line, glass, glints, hold, cork, wax, cord]
 
 
 # Bags --------------------------------------------------------------------------
@@ -229,7 +239,7 @@ def ring():
     cut = lambda u, v: (k(u) < 0.62 - 3.4 * face(v)) & (np.abs(u - 0.5) < 0.36)
     rim = lambda v: np.abs(face(v) - 0.21) < 0.018
     band = S.skin("Band", "Metal", surf, np.linspace(0, 1, 17), np.linspace(0, 1, 6), 0.0, lambda u, v: -0.007 * cut(u, v) + 0.005 * rim(v),
-                  [JEWEL, K.INK], lambda u, v: cut(u, v).astype(int), fine=(420, 60))
+                  [JEWEL, "Metal#D8D8D8~r1.7~w0~h0"], lambda u, v: cut(u, v).astype(int), fine=(420, 60))  # no ink: on a finger it reads as dirt
     seat = S.turned("Seat", "Metal", [(0.03, 0.225), (0.075, 0.25), (0.088, 0.285), (0, 0.285)], 8, fine_family=JEWEL)
     claws = [_flat_bar("Claw", K.EDGE, [(0.09 * math.cos(a), 0.09 * math.sin(a), 0.265), (0.086 * math.cos(a), 0.086 * math.sin(a), 0.305), (0.062 * math.cos(a), 0.062 * math.sin(a), 0.326)], 0.011, 0.009, side=(-math.sin(a), math.cos(a), 0)) for a in np.linspace(0, 2 * math.pi, 4, endpoint=False) + math.pi / 4]
     return [band, seat, _brilliant("Stone", 0.08, 0.06, (0, 0, 0.292)), claws]
