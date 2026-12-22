@@ -17,8 +17,8 @@ local quest: LoreTypes.QuestLine = {
 	title = "The host drinks last",
 	region = "orchard.vessina_sangrata",
 	levels = { 8, 14 },
-	summary = "Since the pass at Hearthholm fell, every traveller bound for the Wall goes through Vessina Sangrata, and the "
-		.. "houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
+	summary = "Since the pass at Hearthholm fell, the coast's only road to the Wall goes through Vessina Sangrata, where the "
+		.. "Wall's convoys load and the houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
 		.. "next Inquisition convoy. House Aglionero offers it for burning a new wave still; the new wave offers a "
 		.. "faster way for protecting it; an Inquisition agent wants House Nebbiarno's barred research on the side. "
 		.. "Whatever the player chooses, the seal is finally pressed by Sanguinius himself, who is handed a letter "

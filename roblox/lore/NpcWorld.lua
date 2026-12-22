@@ -55,8 +55,10 @@ local places: { [string]: Place } = {
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
-	["gilded_path.carriage"] = at(HH, 44, 4),
-	["gilded_path.hearthholm_edge"] = at(HH, 40, -6),
+	["hearthholm.carriage"] = at(HH, 44, 4), -- on the village's own road; the Gilded Path does not come here
+	-- Where the road from Vessina meets the Gilded Path. It needs a marker of this name once Hearthholm stands on the
+	-- coast: the fallback is the old village edge, right only while the Path still passes the village.
+	["gilded_path.vessina_road"] = at(HH, 40, -6),
 	["gilded_path.waystation_fallowmere"] = at({ "Fallowmere", "Brewham Road", "Brewham" }, -30, 20),
 	["gilded_path.worn_stretch"] = at({ "Brewham Road", "Brewham" }, 60, 0),
 	["orchard.wood_east_of_path"] = at({ "East Orchard Hamlet", "Brewham" }, 90, 30),
@@ -176,7 +178,7 @@ local extras: { Extra } = {
 	{ id = "hh_villager_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm" },
 	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm", look = { skin = 4 } },
 	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm", look = { beard = "Wild" } },
-	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.hearthholm_edge", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
+	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.vessina_road", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
 	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path", look = { beard = "Circle" } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },

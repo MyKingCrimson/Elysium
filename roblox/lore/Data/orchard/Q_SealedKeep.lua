@@ -64,7 +64,7 @@ local quest: LoreTypes.QuestLine = {
 			notes = "Ringbearer of Auramvale stock, sent south twenty years ago. Competent, handy with a sword, did not love the "
 				.. "place. Unnamed in the book; name proposed Dec 15. Speaks only through his ledger. His wife laid him in the "
 				.. "crypt unburned, so his flesh is still Amaria's (VI Corruption): he is the crypt's guardian fight." },
-		{ id = "carriage", name = "The Carriage of Appointment", role = "", people = "None", place = "gilded_path.carriage",
+		{ id = "carriage", name = "The Carriage of Appointment", role = "", people = "None", place = "hearthholm.carriage",
 			greeting = "carriage_ask", canon = "book", src = "X Ringbearers and the Carriage",
 			notes = "The driver is invisible and never speaks or answers. Horse count differs every time it is counted." },
 	},
@@ -126,10 +126,10 @@ local quest: LoreTypes.QuestLine = {
 		},
 		joe_where = {
 			speaker = "joe",
-			text = "Hearthholm. On the Gilded Path, between Auramvale and the Wall. Most who come off that Carriage "
-				.. "ask me the way home next. I can't help with that one.",
+			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
+				.. "Carriage ask me the way home next. I can't help with that one.",
 			next = "joe_hello",
-			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens)",
+			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens); owner, Dec 22 (the village lies on the south-west coast, off the Gilded Path)",
 		},
 		joe_ring = {
 			speaker = "joe",
@@ -239,7 +239,7 @@ local quest: LoreTypes.QuestLine = {
 		},
 		shrine_done = {
 			speaker = "shrinekeeper",
-			text = "Then go with the green's blessing. Press a coin into the road at the village edge on your way, "
+			text = "Then go with the green's blessing. When you come to the golden road, press a coin into it, "
 				.. "if you have one to spare. Better if you don't.",
 			effects = { { setFlag = "saw_shrinekeeper" } },
 			canon = "derived", src = "II The Warden of the Way (the offering)",
@@ -380,8 +380,8 @@ local quest: LoreTypes.QuestLine = {
 		},
 		joe_after_2 = {
 			speaker = "joe",
-			text = "The Inquisition has to unmake it. That means the long road, through Vessina Sangrata to the Wall. "
-				.. "I can't leave the village. You can.",
+			text = "The Inquisition has to unmake it. That means the long road. North to Vessina Sangrata, then the golden road "
+				.. "down to the Wall. I can't leave the village. You can.",
 			replies = {
 				{ text = "I'll carry word to the Wall.", tag = "starts a quest", go = nil, effects = {
 					{ setStage = { quest = Q, stage = "aftermath" } },
@@ -390,7 +390,7 @@ local quest: LoreTypes.QuestLine = {
 				} },
 				{ text = "Not yet.", go = nil },
 			},
-			canon = "derived", src = "IX Hearthholm (the broken pass); VII The Orchard and the Gilded Path (its course)",
+			canon = "derived", src = "IX Hearthholm (the broken pass); owner, Dec 22 (the course of the roads)",
 		},
 	},
 

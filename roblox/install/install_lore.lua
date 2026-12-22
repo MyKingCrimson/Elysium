@@ -164,6 +164,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, canon = "new" },
 		{ text = "You look like you haven't slept. None of us have, since the Inquisition came.", when = { flag = "restless_month" }, canon = "book", src = "VI Angels of Amaria (everyone present sleeps badly for a month)" },
 		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", canon = "book", src = "IX Hearthholm (the broken pass)" },
+		{ text = "One road out now. North, to Vessina. Don't let them pour you a second glass.", canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
 		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", canon = "book", src = "IX Hearthholm (the tavern)" },
 		{ text = "Off the Carriage? Thought so. You've got that look.", canon = "derived", src = "X Ringbearers (most understand within the hour)" },
 		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
@@ -175,8 +176,8 @@ local places: { [string]: { Bark } } = {
 		{ text = "Look at it glow. Hour before dawn, every day. Never gets old.", when = { time = "dawn" }, canon = "book", src = "VII (in the hour before dawn it glows very faintly)" },
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
 		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
-		{ text = "Pressed my last copper at the village edge. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
-		{ text = "Wagon for the Wall. Through Vessina, and they'll weigh every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
+		{ text = "Pressed my last copper where the Vessina road comes in. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
+		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
 		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", canon = "book", src = "X The Viatics (the waystations)" },
 		{ text = "Paladin coming home. Twenty-eight days off. Look at his eyes.", canon = "book", src = "X The Inquisition (eleven days on, twenty-eight off)" },
 		{ text = "This stretch is worn smooth. Can't feel the coins. Walk faster.", when = { flag = "worn_stretch_open" }, canon = "book", src = "VII (its upkeep)" },
@@ -1273,7 +1274,7 @@ local quest: LoreTypes.QuestLine = {
 		},
 		holt_sooner = {
 			speaker = "holt",
-			text = "Because we watch for twelve, and Hearthholm is a day's ride we no longer have. Ask the bridge. Ask the "
+			text = "Because we watch for twelve, and Hearthholm is half a day's ride we no longer have. Ask the bridge. Ask the "
 				.. "vampires who weigh our crates. Then ask me again.",
 			next = "holt_hello",
 			canon = "derived", src = "X The Inquisition (the daily war); IX Lumengard",
@@ -1457,8 +1458,8 @@ local quest: LoreTypes.QuestLine = {
 	title = "The host drinks last",
 	region = "orchard.vessina_sangrata",
 	levels = { 8, 14 },
-	summary = "Since the pass at Hearthholm fell, every traveller bound for the Wall goes through Vessina Sangrata, and the "
-		.. "houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
+	summary = "Since the pass at Hearthholm fell, the coast's only road to the Wall goes through Vessina Sangrata, where the "
+		.. "Wall's convoys load and the houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
 		.. "next Inquisition convoy. House Aglionero offers it for burning a new wave still; the new wave offers a "
 		.. "faster way for protecting it; an Inquisition agent wants House Nebbiarno's barred research on the side. "
 		.. "Whatever the player chooses, the seal is finally pressed by Sanguinius himself, who is handed a letter "
@@ -1908,7 +1909,7 @@ return quest
 ]=])
 script(folder(folder(lore, "Data"), "orchard"), "ModuleScript", "Q_RoadRemembers", [=[
 --!strict
--- Purpose: questline "The road remembers" (the Gilded Path, Hearthholm to Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
+-- Purpose: questline "The road remembers" (the Gilded Path, from the Vessina road north toward Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
 -- Dependencies: LoreTypes (types only). Pure data, read by a future QuestService / DialogueService on the server.
 -- Public API: returns a LoreTypes.QuestLine.
 -- Source: Elysium, The First Sourcebook: II The Warden of the Way; X The Viatics; VII The Orchard and the Gilded Path;
@@ -1924,16 +1925,16 @@ local quest: LoreTypes.QuestLine = {
 	title = "The road remembers",
 	region = "orchard.gilded_path_south",
 	levels = { 2, 5 },
-	summary = "On the long road north from Hearthholm the player learns how the Gilded Path works: an offering is weighed "
-		.. "by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
+	summary = "The road out of Hearthholm runs north to Vessina and only then meets the Gilded Path. There the player learns "
+		.. "how the Path works: an offering is weighed by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
 		.. "seven steps. A worn stretch has let bandits in, and a Viatic has stopped writing letters. Finding him ends "
 		.. "with the Order's offer: walk the road as a novice.",
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Press a coin into the road.",
+		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the golden road, and press a coin into it.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
-		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation.",
+		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
 		{ id = "worn_stretch", title = "The worn stretch", objective = "Find where the coins can no longer be felt.",
 			canon = "book", src = "VII The Orchard and the Gilded Path (its upkeep); DM notes" },
@@ -1951,7 +1952,7 @@ local quest: LoreTypes.QuestLine = {
 
 	npcs = {
 		{ id = "ancel", name = "Brother Ancel Marsh", role = "Road priest of the Viaticum", people = "Human",
-			place = "gilded_path.hearthholm_edge", greeting = "ancel_hello", canon = "new",
+			place = "gilded_path.vessina_road", greeting = "ancel_hello", canon = "new",
 			src = "X The Viatics", notes = "Name and the 'Brother' address are proposals; the book gives no Viatic forms of address. "
 				.. "Walks the Path without stopping. Never judges an offering. Treats pride as a small infection." },
 		{ id = "aldith", name = "Aldith Crane", role = "Keeps the Fallowmere waystation", people = "Half-elf",
@@ -1975,8 +1976,8 @@ local quest: LoreTypes.QuestLine = {
 		-- Brother Ancel: the offering ------------------------------------------------------------------
 		ancel_hello = {
 			speaker = "ancel",
-			text = "Heading north? The road will carry you, if you ask it. Press a coin into it. Any coin. The road "
-				.. "doesn't count what it's worth.",
+			text = "Up from the coast? Then this is your first step on the Gilded Path. It will carry you, if you ask it. Press a "
+				.. "coin into it. Any coin. The road doesn't count what it's worth.",
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -2002,11 +2003,11 @@ local quest: LoreTypes.QuestLine = {
 		},
 		ancel_pressed = {
 			speaker = "ancel",
-			text = "There. Did you feel it take hold? Go well. And stay on the road after dark. The wood on either side "
-				.. "isn't friendly, and the Warden's word stops at the edge of the stones.",
+			text = "There. Did you feel it take hold? There's a bed at Fallowmere, a little way north. Stay on the road after "
+				.. "dark. The Warden's word stops at the edge of the stones.",
 			variants = {
 				{ when = { flag = "last_coin" }, text = "That was the last one in your purse. I saw. So did he. "
-					.. "Go well, and stay on the road after dark. Whatever waits in the wood won't touch you here." },
+					.. "There's a bed at Fallowmere, a little way north. Whatever waits in the wood won't touch you here." },
 			},
 			effects = { { setStage = { quest = Q, stage = "waystation" } } },
 			canon = "derived", src = "VII The Orchard (step off the road...); DM notes Warden (the road takes it seriously)",
@@ -2312,7 +2313,7 @@ local quest: LoreTypes.QuestLine = {
 			notes = "Ringbearer of Auramvale stock, sent south twenty years ago. Competent, handy with a sword, did not love the "
 				.. "place. Unnamed in the book; name proposed Dec 15. Speaks only through his ledger. His wife laid him in the "
 				.. "crypt unburned, so his flesh is still Amaria's (VI Corruption): he is the crypt's guardian fight." },
-		{ id = "carriage", name = "The Carriage of Appointment", role = "", people = "None", place = "gilded_path.carriage",
+		{ id = "carriage", name = "The Carriage of Appointment", role = "", people = "None", place = "hearthholm.carriage",
 			greeting = "carriage_ask", canon = "book", src = "X Ringbearers and the Carriage",
 			notes = "The driver is invisible and never speaks or answers. Horse count differs every time it is counted." },
 	},
@@ -2374,10 +2375,10 @@ local quest: LoreTypes.QuestLine = {
 		},
 		joe_where = {
 			speaker = "joe",
-			text = "Hearthholm. On the Gilded Path, between Auramvale and the Wall. Most who come off that Carriage "
-				.. "ask me the way home next. I can't help with that one.",
+			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
+				.. "Carriage ask me the way home next. I can't help with that one.",
 			next = "joe_hello",
-			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens)",
+			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens); owner, Dec 22 (the village lies on the south-west coast, off the Gilded Path)",
 		},
 		joe_ring = {
 			speaker = "joe",
@@ -2487,7 +2488,7 @@ local quest: LoreTypes.QuestLine = {
 		},
 		shrine_done = {
 			speaker = "shrinekeeper",
-			text = "Then go with the green's blessing. Press a coin into the road at the village edge on your way, "
+			text = "Then go with the green's blessing. When you come to the golden road, press a coin into it, "
 				.. "if you have one to spare. Better if you don't.",
 			effects = { { setFlag = "saw_shrinekeeper" } },
 			canon = "derived", src = "II The Warden of the Way (the offering)",
@@ -2628,8 +2629,8 @@ local quest: LoreTypes.QuestLine = {
 		},
 		joe_after_2 = {
 			speaker = "joe",
-			text = "The Inquisition has to unmake it. That means the long road, through Vessina Sangrata to the Wall. "
-				.. "I can't leave the village. You can.",
+			text = "The Inquisition has to unmake it. That means the long road. North to Vessina Sangrata, then the golden road "
+				.. "down to the Wall. I can't leave the village. You can.",
 			replies = {
 				{ text = "I'll carry word to the Wall.", tag = "starts a quest", go = nil, effects = {
 					{ setStage = { quest = Q, stage = "aftermath" } },
@@ -2638,7 +2639,7 @@ local quest: LoreTypes.QuestLine = {
 				} },
 				{ text = "Not yet.", go = nil },
 			},
-			canon = "derived", src = "IX Hearthholm (the broken pass); VII The Orchard and the Gilded Path (its course)",
+			canon = "derived", src = "IX Hearthholm (the broken pass); owner, Dec 22 (the course of the roads)",
 		},
 	},
 
@@ -5288,8 +5289,10 @@ local places: { [string]: Place } = {
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
-	["gilded_path.carriage"] = at(HH, 44, 4),
-	["gilded_path.hearthholm_edge"] = at(HH, 40, -6),
+	["hearthholm.carriage"] = at(HH, 44, 4), -- on the village's own road; the Gilded Path does not come here
+	-- Where the road from Vessina meets the Gilded Path. It needs a marker of this name once Hearthholm stands on the
+	-- coast: the fallback is the old village edge, right only while the Path still passes the village.
+	["gilded_path.vessina_road"] = at(HH, 40, -6),
 	["gilded_path.waystation_fallowmere"] = at({ "Fallowmere", "Brewham Road", "Brewham" }, -30, 20),
 	["gilded_path.worn_stretch"] = at({ "Brewham Road", "Brewham" }, 60, 0),
 	["orchard.wood_east_of_path"] = at({ "East Orchard Hamlet", "Brewham" }, 90, 30),
@@ -5409,7 +5412,7 @@ local extras: { Extra } = {
 	{ id = "hh_villager_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm" },
 	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm", look = { skin = 4 } },
 	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm", look = { beard = "Wild" } },
-	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.hearthholm_edge", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
+	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.vessina_road", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path" },
 	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path", look = { beard = "Circle" } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },

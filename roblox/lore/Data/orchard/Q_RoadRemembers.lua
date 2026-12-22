@@ -1,5 +1,5 @@
 --!strict
--- Purpose: questline "The road remembers" (the Gilded Path, Hearthholm to Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
+-- Purpose: questline "The road remembers" (the Gilded Path, from the Vessina road north toward Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
 -- Dependencies: LoreTypes (types only). Pure data, read by a future QuestService / DialogueService on the server.
 -- Public API: returns a LoreTypes.QuestLine.
 -- Source: Elysium, The First Sourcebook: II The Warden of the Way; X The Viatics; VII The Orchard and the Gilded Path;
@@ -15,16 +15,16 @@ local quest: LoreTypes.QuestLine = {
 	title = "The road remembers",
 	region = "orchard.gilded_path_south",
 	levels = { 2, 5 },
-	summary = "On the long road north from Hearthholm the player learns how the Gilded Path works: an offering is weighed "
-		.. "by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
+	summary = "The road out of Hearthholm runs north to Vessina and only then meets the Gilded Path. There the player learns "
+		.. "how the Path works: an offering is weighed by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
 		.. "seven steps. A worn stretch has let bandits in, and a Viatic has stopped writing letters. Finding him ends "
 		.. "with the Order's offer: walk the road as a novice.",
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Press a coin into the road.",
+		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the golden road, and press a coin into it.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
-		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation.",
+		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
 		{ id = "worn_stretch", title = "The worn stretch", objective = "Find where the coins can no longer be felt.",
 			canon = "book", src = "VII The Orchard and the Gilded Path (its upkeep); DM notes" },
@@ -42,7 +42,7 @@ local quest: LoreTypes.QuestLine = {
 
 	npcs = {
 		{ id = "ancel", name = "Brother Ancel Marsh", role = "Road priest of the Viaticum", people = "Human",
-			place = "gilded_path.hearthholm_edge", greeting = "ancel_hello", canon = "new",
+			place = "gilded_path.vessina_road", greeting = "ancel_hello", canon = "new",
 			src = "X The Viatics", notes = "Name and the 'Brother' address are proposals; the book gives no Viatic forms of address. "
 				.. "Walks the Path without stopping. Never judges an offering. Treats pride as a small infection." },
 		{ id = "aldith", name = "Aldith Crane", role = "Keeps the Fallowmere waystation", people = "Half-elf",
@@ -66,8 +66,8 @@ local quest: LoreTypes.QuestLine = {
 		-- Brother Ancel: the offering ------------------------------------------------------------------
 		ancel_hello = {
 			speaker = "ancel",
-			text = "Heading north? The road will carry you, if you ask it. Press a coin into it. Any coin. The road "
-				.. "doesn't count what it's worth.",
+			text = "Up from the coast? Then this is your first step on the Gilded Path. It will carry you, if you ask it. Press a "
+				.. "coin into it. Any coin. The road doesn't count what it's worth.",
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -93,11 +93,11 @@ local quest: LoreTypes.QuestLine = {
 		},
 		ancel_pressed = {
 			speaker = "ancel",
-			text = "There. Did you feel it take hold? Go well. And stay on the road after dark. The wood on either side "
-				.. "isn't friendly, and the Warden's word stops at the edge of the stones.",
+			text = "There. Did you feel it take hold? There's a bed at Fallowmere, a little way north. Stay on the road after "
+				.. "dark. The Warden's word stops at the edge of the stones.",
 			variants = {
 				{ when = { flag = "last_coin" }, text = "That was the last one in your purse. I saw. So did he. "
-					.. "Go well, and stay on the road after dark. Whatever waits in the wood won't touch you here." },
+					.. "There's a bed at Fallowmere, a little way north. Whatever waits in the wood won't touch you here." },
 			},
 			effects = { { setStage = { quest = Q, stage = "waystation" } } },
 			canon = "derived", src = "VII The Orchard (step off the road...); DM notes Warden (the road takes it seriously)",

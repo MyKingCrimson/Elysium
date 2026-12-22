@@ -78,7 +78,7 @@ local quest: LoreTypes.QuestLine = {
 		},
 		holt_sooner = {
 			speaker = "holt",
-			text = "Because we watch for twelve, and Hearthholm is a day's ride we no longer have. Ask the bridge. Ask the "
+			text = "Because we watch for twelve, and Hearthholm is half a day's ride we no longer have. Ask the bridge. Ask the "
 				.. "vampires who weigh our crates. Then ask me again.",
 			next = "holt_hello",
 			canon = "derived", src = "X The Inquisition (the daily war); IX Lumengard",
