@@ -1224,6 +1224,12 @@ hunk("ItemModels", 4, [==[			local bodyPart = char:FindFirstChild(side .. piece[
 			end
 		end
 ]==])
+hunk("ItemModels", 5, [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("BodyPart", entry.part.Name)
+]==], [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
+					d:SetAttribute("BodyPart", entry.part.Name)
+]==])
 hunk("ArmorVisuals", 1, [==[---------------------------------------------------------------------------
 -- Draw everything worn. equipment = { [slotId] = { id = } | false }.
 ]==], [==[---------------------------------------------------------------------------

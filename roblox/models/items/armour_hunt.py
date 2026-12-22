@@ -15,9 +15,10 @@ import numpy as np
 import armour_cuts as Q
 import armour_shapes as S
 import armour_smith as A
+import plate as K
 from armour_cuts import seams, shade
 from armour_smith import BOX, ELBOW, FULL, KNEE, heading, near
-from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, roll, shard, smooth
+from plate import Tone, disc, groove, limb, noise, panel, ribbon, ridge, rivets, roll, shard, smooth, surface
 
 WORKSHOP = A.WORKSHOP
 OUTER_LEFT = True  # limbs are modelled as left limbs, see pack.py
@@ -224,22 +225,52 @@ def ear(name, at, tip, width, p, out=(0, -1, 0), lining=None):
 
 
 def tusk(name, path, r, tone=HORN):
-    return roll(name, path, lambda u: r * (1.02 - u) ** 0.65, tone, us=6, sides=7)
+    return roll(name, path, lambda u: r * (1.02 - u) ** 0.65, tone, us=6, sides=7, thick=0)
+
+
+# the wolf's jaw from cheek to nose: (y, half width, bridge z, lip z), and its lower half: (y, half width, lip z, chin z)
+UPPER_JAW = [(-0.30, 0.670, -0.13, -0.33), (-0.54, 0.590, -0.04, -0.36), (-0.70, 0.385, -0.045, -0.40), (-0.90, 0.245, -0.130, -0.445), (-1.06, 0.200, -0.170, -0.445), (-1.140, 0.130, -0.205, -0.40), (-1.155, 0.010, -0.29, -0.33)]
+LOWER_JAW = [(-0.30, 0.640, -0.30, -0.56), (-0.54, 0.545, -0.31, -0.62), (-0.70, 0.325, -0.34, -0.625), (-0.88, 0.190, -0.39, -0.60), (-1.00, 0.140, -0.40, -0.570), (-1.045, 0.010, -0.44, -0.52)]
+NOSE = Tone("#1A1614", "#5A5450", "#080706", rough=0.34, metal=0.0, streak=0.0, mottle=0.10, shine=0.2, edge=0.5)
+
+
+def jaw(name, rows, square, tone, **kw):
+    """Half a beast's snout: an arch from lip to lip, drawn along from the cheeks (v = 0) to the nose (v = 1)."""
+    t = np.linspace(0, 1, len(rows))
+    fy, fw, crest, lip = (K.PchipInterpolator(t, [r[k] for r in rows]) for k in range(4))
+    if name == "ChinGuard":
+        crest, lip = lip, crest
+
+    def base(u, v):
+        a = math.pi * u
+        c, k = np.cos(a), np.abs(np.sin(a))
+        return np.stack([-np.sign(c) * np.abs(c) ** square * fw(v), fy(v), lip(v) + k ** square * (crest(v) - lip(v))], -1)
+    return surface(name, base, [0, 0.10, 0.22, 0.36, 0.5, 0.64, 0.78, 0.90, 1], kw.pop("vs", len(rows)), tone, **kw), lambda v: (float(fw(v)), float(fy(v)), float(lip(v)))
 
 
 def muzzle(p, teeth=True):
-    """A leather guard over nose and mouth, shaped like a wolf's muzzle; it lifts with the visor key."""
-    snout = lambda th, z: 0.30 * np.exp(-(near(th, 0) / 23) ** 2) * smooth(-0.62, -0.30, z) * smooth(0.02, -0.20, z)
-
-    def relief(c):
-        a, z = np.abs(c.P[..., 0]), c.P[..., 2]
-        mouth = np.abs(z + 0.40 - 0.10 * a)
-        return groove(np.maximum(mouth, 0.05 - a * 0), 0.0, 0.0) + groove(mouth, 0.020, 0.022) * (a < 0.36) + groove(np.maximum(a - 0.004, np.abs(z + 0.28) - 0.10), 0.014, 0.014) + groove(c.et - 0.035, 0.010, 0.008) \
-            + 0.012 * ((np.abs(np.abs(a - 0.30) - 0.02) < 0.009) & ((z % 0.07) < 0.04))
-    guard = limb("Muzzle", [(-0.58, 0.63, 0.66), (-0.36, 0.68, 0.71), (-0.10, 0.675, 0.705), (-0.02, 0.66, 0.69)], (-70, 70), 2.6, us=[-70, -48, -30, -18, -8, 0, 8, 18, 30, 48, 70], vs=6, tone=p.trim, relief=relief, bulge=snout, high=lambda th: -0.10 * smooth(24, 60, near(th, 0)), rims="btlr", back=True, thick=0.045)
-    parts = [guard, disc("Nose", (0, -1.0, -0.20), (0, -1, 0.35), 0.075, [(1, -0.04), (0.9, 0.02), (0, 0.045)], A.BLACK, 8)]
+    """A wolf's jaw in boiled leather, worn over nose and mouth and buckled behind the head; it moves with the visor key."""
+    def snarl(c):
+        a, y = np.abs(c.P[..., 0]), -c.P[..., 1]
+        bridge = smooth(0.30, 0.10, a) * smooth(0.58, 0.68, y) * smooth(1.02, 0.90, y)
+        folds = 0.020 * np.cos(2 * math.pi * (y + 0.55 * a) / 0.088) * bridge  # the skin of the nose drawn up
+        brow = 0.030 * smooth(0.10, 0.0, np.abs(a - 0.20 - 0.35 * (0.9 - y))) * smooth(0.60, 0.72, y) * smooth(1.0, 0.86, y)  # the bone on either side of it
+        spots = rivets(y, c.P[..., 2], [(0.90 + 0.055 * i, -0.315 - 0.012 * i) for i in range(3)] + [(0.925 + 0.055 * i, -0.36) for i in range(2)], 0.012, -0.012) * (a > 0.12)
+        return folds + brow + spots + ridge(c.es - 0.020, 0.024, 0.020) - groove(c.es - 0.062, 0.0, 0.0) + 0.009 * ((np.abs(c.es - 0.066) < 0.008) & (c.y % 0.055 < 0.034)) + groove(c.eb - 0.05, 0.010, 0.008)
+    upper, at = jaw("Muzzle", UPPER_JAW, 0.72, Q.shade(p.trim, 1.3), relief=snarl, layers=lambda c, h: [(smooth(0.040, 0.034, c.es) * smooth(1.10, 1.04, -c.P[..., 1]), p.fit)], rims="blr", back=True, thick=0.045, flip=True)
+    lower, _ = jaw("ChinGuard", LOWER_JAW, 0.72, Q.shade(p.trim, 0.72), relief=lambda c: groove(np.abs(c.P[..., 0]) - 0.0, 0.012, 0.010) + 0.009 * ((np.abs(np.abs(c.P[..., 0]) - 0.035) < 0.008) & (c.y % 0.055 < 0.034)), rims="b", back=True, thick=0.04)
+    parts = [upper, lower]
+    wide = lambda deg: 1 - 0.30 * np.clip(-np.cos(np.radians(deg)), 0, 1) + 0.16 * np.abs(np.sin(np.radians(deg))) ** 2
+    parts.append(disc("Nose", (0, -1.150, -0.225), (0, -1, 0.55), 0.120, [(1, -0.06), (0.93, 0.020), (0.55, 0.042), (0, 0.038)], NOSE, 12, edge=wide,
+                      relief=lambda c: -0.040 * np.exp(-(((np.abs(c.P[..., 0]) - 0.056) / 0.026) ** 2 + ((c.P[..., 2] + 0.250) / 0.020) ** 2)) + groove(c.P[..., 0], 0.010, 0.012) * (c.P[..., 2] < -0.25)))
     if teeth:
-        parts += [tusk(f"Fang{s}", [(s * 0.11, -0.965, -0.36), (s * 0.115, -0.985, -0.44), (s * 0.10, -0.965, -0.54)], 0.034) for s in (-1, 1)]
+        for s in (-1, 1):
+            for i, (v, long, r) in enumerate(((0.37, 0.060, 0.022), (0.455, 0.068, 0.024), (0.54, 0.075, 0.026), (0.67, 0.190, 0.046), (0.775, 0.055, 0.019))):
+                w, y, z = at(v)
+                parts.append(tusk(f"Fang{s}{i}", [(s * (w - 0.010), y, z + 0.035), (s * (w - 0.006), y - 0.05 * long, z - 0.35 * long), (s * (w - 0.008), y - 0.03 * long, z - 0.72 * long), (s * (w - 0.014), y + 0.02 * long, z - long)], r))
+    for s in (-1, 1):  # the strap that holds it, buckled at the cheek
+        parts.append(limb(f"JawStrap{s}", [(-0.33, 0.685, 0.705), (-0.265, 0.700, 0.720), (-0.20, 0.685, 0.705)], (52, 88) if s > 0 else (-88, -52), 2.6, us=4, vs=3, tone=p.coat, rims="bt", thick=0.03, relief=lambda c: groove(c.eb - 0.02, 0.008, 0.006) + groove(c.et - 0.02, 0.008, 0.006)))
+        parts.append(disc(f"JawStud{s}", (s * 0.60, -0.425, -0.265), (s * 0.82, -0.57, 0), 0.060, [(1, -0.02), (0.92, 0.022), (0.5, 0.036), (0, 0.040)], p.fit, 10))
     return parts
 
 
@@ -334,8 +365,8 @@ def boar_pauldron(p, left=False):
 def wolf_helm(p, hood=False):
     """A cap of wolf pelt, ears up and brow drawn down, over a leather muzzle guard."""
     rows = [(0.14, 0.69, 0.71), (0.38, 0.71, 0.73), (0.62, 0.60, 0.62), (0.78, 0.33, 0.35), (0.84, 0.004, 0.004)]
-    parts = [pelt("Pelt", rows, FULL, p, us=25, n=2.6, ragged=0.07, size=0.20), pelt("PeltNape", [(-0.58, 0.80, 0.86), (-0.20, 0.74, 0.77), (0.18, 0.69, 0.71)], (66, 294), p, us=25, n=2.6, ragged=0.10)]
-    parts.append(limb("Snout", [(0.16, 0.70, 0.76), (0.30, 0.715, 0.80), (0.44, 0.68, 0.74)], (-30, 30), 2.6, us=7, vs=3, tone=p.fur, rims="btlr", thick=0.05, sides=lambda v: 12 * (1 - v), low=lambda th: -0.06 * np.clip(1 - near(th, 0) / 16, 0, 1), relief=lambda c: 0.012 * np.abs(np.sin(c.x * 50 + np.sin(c.y * 9))), layers=lambda c, h: [(0.6 * smooth(0.10, 0.02, np.abs(c.x)), p.tip)]))
+    brow = lambda th: -0.13 * np.clip(1 - near(th, 0) / 26, 0, 1) + 0.05 * A.window(th, 34, 16, 14) + 0.05 * A.window(th, -34, 16, 14)  # drawn down between the eyes, up over them
+    parts = [pelt("Pelt", rows, FULL, p, us=25, n=2.6, ragged=0.05, size=0.20, low=brow), pelt("PeltNape", [(-0.58, 0.80, 0.86), (-0.20, 0.74, 0.77), (0.18, 0.69, 0.71)], (66, 294), p, us=25, n=2.6, ragged=0.10)]
     parts += [ear(f"Ear{s}", (s * 0.36, -0.22, 0.62), (s * 0.52, -0.08, 1.12), 0.34, p, (s * 0.25, -1, 0.1)) for s in (-1, 1)]
     return parts + A.visor(*muzzle(p))
 
@@ -398,7 +429,7 @@ def alpha_helm(p):
     hood.moves.append(slump)
     top.moves.append(slump)
     edge = [(math.sin(math.radians(t)) * r, -math.cos(math.radians(t)) * r * 1.04, z) for t, r, z in ((-54, 1.00, -0.60), (-53, 0.90, -0.34), (-52, 0.84, -0.02), (-46, 0.84, 0.22), (-24, 0.89, 0.22), (0, 0.91, 0.14), (24, 0.89, 0.22), (46, 0.84, 0.22), (52, 0.84, -0.02), (53, 0.90, -0.34), (54, 1.00, -0.60))]
-    trim = roll("HoodFur", edge, lambda u: 0.135 + 0.022 * np.sin(u * 70), p.fur, us=33, sides=8, **tufts(p.tip, 0.15, 0.07))
+    trim = roll("HoodFur", edge, lambda u: 0.135 + 0.010 * np.sin(u * 23) + 0.007 * np.sin(u * 37 + 1), p.fur, us=33, sides=8, **tufts(p.tip, 0.15, 0.07))
     return [hood, top, trim] + A.visor(*muzzle(p))
 
 
@@ -462,6 +493,6 @@ for _name, _build in (("Deer", deer_pauldron), ("Boar", boar_pauldron)):
     BUILDERS[_name]["PauldronL"] = lambda b=_build, p=PELTS[_name]: b(p, True)
 DRAPES = {name: list(p.skirt) for name, p in PELTS.items()}
 HINGES = {name + "Helm": A.hinge(-0.05) for name in ("Wolf", "AlphaWolf", "Moonmarked")}
-HINGES["AlphaWolfHelm"] = A.hinge(-0.05, 46)  # pulled down under the chin: lifted, it would push through the hood
+HINGES["AlphaWolfHelm"] = A.hinge(-0.05, 72)  # pulled down under the chin: lifted, it would push through the hood
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

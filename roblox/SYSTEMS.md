@@ -54,7 +54,7 @@ interface services; each thread adds the services it owns.
 - Layering rule (owner, Dec 14): drawn underarmour is always the base; sculpted armour is strapped on over it and any piece may be mixed with any underarmour. So ItemModels.CFG.Worn has no Skirt or Thigh pieces, and `CFG.Overlay` styles (mail and plate legwear) draw hose or chausses and keep their sculpted shin plates.
 - Bonuses are unchanged: they come from the item's `stats` in EquipmentData through EquipmentService (Gear<Stat> attributes).
 - Install: `roblox/install/install_body_cloth.lua` (built by `roblox/tools/build_install_cloth.py`).
-- Status (Dec 14): all 65 sheets uploaded (ids in `CFG.Sheets`), installed and saved in the playtest place. Every worn armour BasePart carries `ArmorSlot`, `BodyPart` and `ArmorStyle` (the item's `look.style`); InjuryFX reads them. Installed in the place Dec 15, with `CFG.Base`.
+- Status (Dec 14): all 65 sheets uploaded (ids in `CFG.Sheets`), installed and saved in the playtest place. Every worn armour BasePart carries `ArmorSlot`, `BodyPart`, `ArmorStyle` (the item's `look.style`) and `ArmorColor` (its `look.color`); InjuryFX reads them. Installed in the place Dec 15, with `CFG.Base`.
 
 ## Flowing cloth (capes and coat skirts)
 

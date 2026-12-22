@@ -137,7 +137,7 @@ def roped(d, along, width=0.024, height=0.014, pitch=0.055):
 def visor(*plates):
     """The face plates that lift together (the ^ key): a mesh of their own, with an inside, because it shows when raised."""
     for plate in plates:
-        plate.tone, plate.back = replace(plate.tone, family=plate.tone.family + "@Visor"), True
+        plate.tone, plate.back = replace(plate.tone, family=plate.tone.family + "@Visor"), plate.thick > 0  # solid little things, such as fangs, say thick = 0
     return list(plates)
 
 

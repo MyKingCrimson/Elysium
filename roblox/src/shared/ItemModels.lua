@@ -285,6 +285,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 					d.CastShadow = shadows
 					d:SetAttribute("ArmorSlot", slotType)
 					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
 					d:SetAttribute("BodyPart", entry.part.Name)
 				end
 			end
