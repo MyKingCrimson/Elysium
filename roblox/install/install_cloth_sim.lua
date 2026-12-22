@@ -13,11 +13,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named after a kind of ClothData (Cape, CoatSkirt, FoldedCape...) anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLong", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FoldedCape", "FoldedTabard", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "Tabard", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
