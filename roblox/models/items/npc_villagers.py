@@ -13,7 +13,7 @@ import forge
 import sculpt as S
 import weapon_kit as K
 from goods import HIDE_DARK
-from npc_gear import _drop, _hug, _on, _round, _skirt
+from npc_gear import _drop, _hug, _on, _round, _skirt, haldor_glove
 from npc_road import HEAD_R, _belt, _head, _pouch
 from npc_waystations import OAK, _box, _buckle, _cape, _collar, _edge, _hat, _kerchief, _moved, _prop, _rod, _strap, _vest
 
@@ -214,9 +214,9 @@ def shopping():
 
 def hammer():
     """A one-hand hammer, held at the grip (0, 0, 0), its head down: long enough to show beyond a broad fist."""
-    iron = "Iron#5A5752~r1.1~w0.6~h0.25"
-    return _prop([_rod("Handle", (0, 0, 0.28), (0, 0, -1.02), 0.05), _box("Head", "Iron", (0.26, 0.42, 0.26), (0, 0, -0.98), iron), _box("Pein", "Iron", (0.2, 0.2, 0.18), (0, 0.27, -0.98), iron),
-                  _box("Wedge", "Timber", (0.1, 0.1, 0.04), (0, 0, -1.12), "Timber#B08A5A~g~s2")])
+    iron = "Bone#6E7074~r0.6~s0.6"
+    return _prop([_rod("Handle", (0, 0, 0.28), (0, 0, -1.32), 0.06, "Cloth#C2955F~s0.8"), _box("Head", "Iron", (0.3, 0.5, 0.3), (0, 0, -1.26), iron), _box("Pein", "Iron", (0.22, 0.22, 0.2), (0, 0.32, -1.26), iron),
+                  _box("Wedge", "Timber", (0.1, 0.1, 0.04), (0, 0, -1.42), "Timber#B08A5A~g~s2")])
 
 
 def grapes():
@@ -290,6 +290,11 @@ def cooper():
     square = lambda t: np.sign(t) * np.abs(t) ** 0.45
     strap = S.loop("HoopStrap", "Leather", lambda u: (0.5 + 0 * u, -0.66 * square(np.sin(2 * np.pi * u)), 0.62 + 0.37 * square(np.cos(2 * np.pi * u))), (0.09, 0.03), 24, 4, side=(1, 0, 0), square=5, families=["Cloth#6E4A2C~s0.7"])
     return _on("UpperTorso", [strap, hoop(0.56, 0.44, -0.62, 0.42, "HoopA", "Cloth#CFA76C~s0.8"), hoop(0.46, 0.54, -0.68, 0.38, "HoopB", "Cloth#A67A46~s0.8")])
+
+
+def closed_glove():
+    """The smith's glove with a real front: the fan it ended in let the skin through when seen from the end."""
+    return haldor_glove() + _on("Hand", [_box("Fist", "Leather", (0.98, 0.98, 0.1), (0, 0, -0.165), "Leather#3E302A~s3~h0.6")])
 
 
 def _work_apron(hide: str, rim: str, stain: str, length: float, seed: float) -> list:
@@ -835,14 +840,14 @@ def bunch():
 ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
          "NpcFisherCap": fisher_cap, "NpcFisherBelt": fisher_belt, "NpcSameCap": same_cap, "NpcSameApron": same_apron, "NpcMarketScarf": market_scarf, "NpcMarketSkirt": market_skirt,
          "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt,
-         "NpcCooper": cooper, "NpcCooperApron": cooper_apron, "NpcHopHat": hop_hat, "NpcHopSkirt": hop_skirt, "NpcBuyerSkirt": buyer_skirt, "NpcMaltCap": malt_cap, "NpcMaltApron": malt_apron, "NpcDrinkerHat": drinker_hat,
+         "NpcCooper": cooper, "NpcHaldorGlove": closed_glove, "NpcCooperApron": cooper_apron, "NpcHopHat": hop_hat, "NpcHopSkirt": hop_skirt, "NpcBuyerSkirt": buyer_skirt, "NpcMaltCap": malt_cap, "NpcMaltApron": malt_apron, "NpcDrinkerHat": drinker_hat,
          "NpcWineApron": wine_apron, "NpcVineScarf": vine_veil, "NpcVineSkirt": vine_skirt, "NpcDusk": dusk_cape, "NpcDuskBelt": dusk_sash, "NpcDuskCap": dusk_comb, "NpcDuskSkirt": dusk_gown,
          "NpcMenderCap": mender_cap, "NpcMenderBelt": mender_belt, "NpcSlipApron": slip_apron, "NpcSouwesterHat": souwester,
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
 PROPS = {"PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
-UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith("Hand") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
+UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}
 S.CAGE_OF.update({n: 0.09 if u == "LowerTorso" else 0.05 for n, u in UNIT_OF.items()})
