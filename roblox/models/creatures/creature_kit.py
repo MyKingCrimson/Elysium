@@ -2,11 +2,14 @@
 
 Purpose: one place for what every creature of this kin is made of, so they look related. Used by field_keeper.py and stooper.py.
 Dependencies: numpy, Pillow, bpy (only in make_object, paint_material and bake), ../items/game_light.py.
-Public API: Mesh, slab, tube, Limb, crooked, fan_plate, roll_point, smooth_path, rgb, mix, clouds, shell_paint, pearl_paint, make_object, bake.
+Public API: Mesh, slab, tube, simplify, Limb, Course, crooked, fan_plate, roll_point, smooth_path, smooth_step, chain, rgb, mix, clouds, shell_paint, pearl_paint, make_object, bake,
+draw_all, build_skinned, pick, roblox_axes.
 """
 from __future__ import annotations
 
+import json
 import math
+import multiprocessing
 import sys
 from pathlib import Path
 
@@ -32,13 +35,16 @@ def rgb(code: str) -> np.ndarray:
 
 
 def mix(pair, g):
-    return rgb(pair[0]) + (rgb(pair[1]) - rgb(pair[0])) * np.clip(g, 0, 1)
+    g = np.clip(g, 0, 1)
+    return rgb(pair[0]) + (rgb(pair[1]) - rgb(pair[0])) * (g[..., None] if np.ndim(g) else g)
 
 
-def clouds(p, scale: float, seed: int = 0) -> float:
+def clouds(p, scale: float, seed: int = 0):
     """Soft mottling, about -1 to 1."""
     rs = np.random.RandomState(seed)
     ways = rs.normal(size=(6, 3)) * scale
+    if np.ndim(p) > 1:
+        return np.sin(p @ ways.T + rs.rand(6) * 6.28).mean(-1) * 1.8
     return float(np.sin(ways @ np.asarray(p) + rs.rand(6) * 6.28).mean() * 1.8)
 
 
@@ -66,6 +72,7 @@ def pearl_paint(v, g):
 class Mesh:
     def __init__(self):
         self.v, self.f, self.uv, self.c, self.r = [], [], [], [], []
+        self.patch = []  # one number per face where a surface folds over itself: each patch is baked apart
 
     def grid(self, rows, cols, point, rect, closed=False, flip=False, split=False):
         """point(i, j) -> (xyz, colour, rough); rect = (u0, v0, u1, v1) in studs. Returns the index of vert (i, j).
@@ -85,6 +92,21 @@ class Mesh:
                     self.f.append(tuple(base + a * wide + b % wide for a, b in face))
                     self.uv.append([uv(a, b) for a, b in face])
         return lambda i, j: base + i * wide + j % wide
+
+    def surface(self, points, colours, rough, along, around, flip=False, patch=None):
+        """A ready grid of points, closed round its second axis. patch = one number per point for the face that starts there. along, around = where its rows and columns lie on the sheet, in studs; around has one more entry, for the seam."""
+        rows, cols = points.shape[:2]
+        base = len(self.v)
+        self.v += [tuple(p) for p in points.reshape(-1, 3)]
+        self.c += [tuple(c) for c in colours.reshape(-1, 3)]
+        self.r += rough.ravel().tolist()
+        for i in range(rows - 1):
+            for j in range(cols):
+                quad = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)][::-1 if flip else 1]
+                self.f.append(tuple(base + a * cols + b % cols for a, b in quad))
+                self.uv.append([(along[a], around[b]) for a, b in quad])
+                if patch is not None:
+                    self.patch.append(int(patch[i, j]))
 
     def fan(self, ring, tip, colour, rough, rect):
         k = len(self.v)
@@ -241,6 +263,25 @@ def fan_plate(m: Mesh, fine, centre, up, along, length, wide, at):
     slab(m, surface, 24 if fine else 3, 24 if fine else 3, .05, (length, wide * 2), at, up)
 
 
+def _apart(bpy, m: Mesh) -> tuple:
+    """The same surface with its patches moved apart, and the normals it had as a whole, one per face corner."""
+    me = bpy.data.meshes.new("whole")
+    me.from_pydata(m.v, [], m.f)
+    normals = np.empty(len(m.v) * 3, np.float32)
+    me.vertex_normals.foreach_get("vector", normals)
+    normals = normals.reshape(-1, 3)
+    out, place = Mesh(), {}
+    out.uv = m.uv
+    patches = m.patch + [-1] * (len(m.f) - len(m.patch))
+    for face, patch in zip(m.f, patches):
+        for v in face:
+            if (v, patch) not in place:
+                place[v, patch] = len(out.v)
+                out.v.append((m.v[v][0], m.v[v][1], m.v[v][2] + 30 * (patch + 1))), out.c.append(m.c[v]), out.r.append(m.r[v])
+        out.f.append(tuple(place[v, patch] for v in face))
+    return out, [tuple(normals[v]) for face in m.f for v in face]
+
+
 def make_object(bpy, name, mesh: Mesh, shift, uv=True):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(np.asarray(v) + shift) for v in mesh.v], [], mesh.f)
@@ -297,7 +338,8 @@ def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, shar
         flat = np.empty(len(ob.data.loops) * 2, np.float32)
         ob.data.uv_layers[0].data.foreach_get("uv", flat)
         sheet[ob.name] = flat
-        ob.data.set_sharp_from_angle(angle=math.radians(sharp(ob.name)))
+        if not ob.data.has_custom_normals:
+            ob.data.set_sharp_from_angle(angle=math.radians(sharp(ob.name)))
 
     image = bpy.data.images.new("bake", map_size * SUPER, map_size * SUPER, float_buffer=False)
     plain = bpy.data.materials.new("light")
@@ -331,20 +373,245 @@ def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, shar
         joined.append((*pair, cage))
     for ob in lows + highs:
         ob.hide_render = True
-    for channel, kind in (("Color", "EMIT"), ("Roughness", "EMIT"), ("Normal", "NORMAL")):
+    missed = None
+    for channel, kind in (("Roughness", "EMIT"), ("Color", "EMIT"), ("Normal", "NORMAL")):
         wire[channel]()
         image.colorspace_settings.name = "sRGB" if channel == "Color" else "Non-Color"
-        for fine_one, light_one, cage in joined:
-            bpy.ops.object.select_all(action="DESELECT")
-            fine_one.select_set(True), light_one.select_set(True)
-            bpy.context.view_layer.objects.active = light_one
-            bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=cage * 2.6, margin=10, use_clear=cage == joined[0][2])
-        px = np.empty(image.size[0] * image.size[1] * 4, np.float32)
-        image.pixels.foreach_get(px)
-        px = (np.clip(px.reshape(image.size[1], image.size[0], 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8)
+        layers = []
+        for wider in (1, 3, 8):  # a narrow cage keeps apart what lies close together; where its rays find nothing, a wider one fills in
+            for fine_one, light_one, cage in joined:
+                bpy.ops.object.select_all(action="DESELECT")
+                fine_one.select_set(True), light_one.select_set(True)
+                bpy.context.view_layer.objects.active = light_one
+                bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=cage * wider, max_ray_distance=cage * wider * 2.6, margin=10, use_clear=cage == joined[0][2])
+            px = np.empty(image.size[0] * image.size[1] * 4, np.float32)
+            image.pixels.foreach_get(px)
+            layers.append((np.clip(px.reshape(image.size[1], image.size[0], 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8))
+        if missed is None:
+            missed = [layer.max(2, keepdims=True) < 20 for layer in layers[:2]]  # nothing is that smooth
+        px = np.where(missed[0], np.where(missed[1], layers[2], layers[1]), layers[0])
         small = Image.fromarray(px).resize((map_size, map_size), Image.LANCZOS)
         if channel == "Color":
             small.save(folder / f"{stem}_ColorStudio.png")
             small = Image.fromarray(lift(np.asarray(small), np.zeros((map_size, map_size), np.uint8), .55))
         small.convert("L" if channel == "Roughness" else "RGB").save(folder / f"{stem}_{channel}.png")
     return sheet
+
+
+def smooth_step(a, b, x):
+    x = np.clip((x - a) / (b - a), 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+class Course:
+    """A smooth line with a frame that keeps one direction sideways."""
+
+    def __init__(self, points, per=40):
+        self.p = smooth_path(points, per)
+        t = np.gradient(self.p, axis=0)
+        self.t = t / np.linalg.norm(t, axis=1)[:, None]
+
+    def frame(self, u):
+        """Point, towards the belly, along, sideways."""
+        i = min(max(u, 0), 1) * (len(self.p) - 1)
+        k = min(int(i), len(self.p) - 2)
+        d = self.t[k] + (self.t[k + 1] - self.t[k]) * (i - k)
+        d = d / np.linalg.norm(d)
+        side = X - d * X.dot(d)
+        side /= np.linalg.norm(side)
+        return self.p[k] + (self.p[k + 1] - self.p[k]) * (i - k), -np.cross(d, side), d, side
+
+    def share(self, points):
+        """How far along the line each point is."""
+        points = np.asarray(points, float)
+        return np.array([np.argmin(((self.p - q) ** 2).sum(1)) for q in points]) / (len(self.p) - 1)
+
+
+def chain(share, stops, names, soft):
+    """{bone: weights}: each point follows the bone it lies on, blended round the joints between them."""
+    share = np.asarray(share)
+    rise = [np.ones(len(share)), *(smooth_step(stop - soft, stop + soft, share) for stop in stops[1:]), np.zeros(len(share))]
+    return {name: rise[k] - rise[k + 1] for k, name in enumerate(names)}
+
+
+def simplify(m: Mesh, triangles: int) -> np.ndarray:
+    """Thins a closed grid out to so many triangles; ridges and valleys keep theirs. Returns where each vertex left lies on the sheet."""
+    import bpy
+    import bmesh  # comes with bpy, so after it
+    me = bpy.data.meshes.new("dense")
+    me.from_pydata(m.v, [], m.f)
+    layer = me.uv_layers.new(name="UVMap")
+    layer.data.foreach_set("uv", np.array([c for face in m.uv for c in face], np.float32).ravel())
+    ob = bpy.data.objects.new("dense", me)
+    bpy.context.scene.collection.objects.link(ob)
+    thin = ob.modifiers.new("thin", "DECIMATE")
+    thin.ratio = triangles / (2 * len(m.f))
+    done = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    b = bmesh.new()
+    b.from_mesh(done)
+    sheet = b.loops.layers.uv.active
+    colour = {tuple(np.round(v, 3)): (c, k) for v, c, k in zip(m.v, m.c, m.r)}
+    some = next(iter(colour.values()))
+    m.v = [tuple(v.co) for v in b.verts]
+    m.c, m.r = (list(q) for q in zip(*(colour.get(tuple(np.round(v, 3)), some) for v in m.v)))
+    m.f = [tuple(v.index for v in f.verts) for f in b.faces]
+    m.uv = [[tuple(loop[sheet].uv) for loop in f.loops] for f in b.faces]
+    where = np.array([tuple(v.link_loops[0][sheet].uv) for v in b.verts])
+    b.free()
+    return where
+
+
+_JOBS: list = []  # what the drawing processes work through
+
+
+def draw_all(jobs) -> list[dict]:
+    """jobs = [(name, mesh, draw(Mesh, fine), weigh(points) -> bone name or {bone: weights}, name of the part it shares its texture with or None)], drawn on all cores."""
+    _JOBS[:] = jobs
+    with multiprocessing.get_context("fork").Pool() as pool:
+        return pool.map(_draw, range(len(jobs)), 1)
+
+
+def _draw(k):
+    name, mesh, draw, weigh, *share = _JOBS[k]
+    share = share[0] if share else None
+    low, high = Mesh(), Mesh()
+    draw(low, False)
+    if share is None:
+        draw(high, True)
+    weights = weigh(np.array(low.v))
+    if isinstance(weights, str):
+        weights = {weights: np.ones(len(low.v))}
+    return {"name": name, "mesh": mesh, "low": low, "high": high, "share": share, "weights": weights}
+
+
+def pick(table, rest, name):
+    return next((v for k, v in table.items() if name.startswith(k)), rest)
+
+
+def _material(bpy, folder, stem):
+    mat = bpy.data.materials.new(stem)
+    mat.use_nodes = True
+    n, k = mat.node_tree.nodes, mat.node_tree.links
+    shader = n["Principled BSDF"]
+    for channel in ("Color", "Roughness", "Normal"):
+        tex = n.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(str(folder / f"{stem}_{channel}.png"))
+        if channel != "Color":
+            tex.image.colorspace_settings.name = "Non-Color"
+        if channel == "Normal":
+            bend = n.new("ShaderNodeNormalMap")
+            k.new(tex.outputs[0], bend.inputs["Color"]), k.new(bend.outputs[0], shader.inputs["Normal"])
+        else:
+            k.new(tex.outputs[0], shader.inputs["Base Color" if channel == "Color" else "Roughness"])
+    return mat
+
+
+def _rig(bpy, name, bones, needed, root):
+    """An armature with the bones a mesh needs and all bones above them; the root bone lies at the origin and moves nothing itself."""
+    keep = set()
+    for bone in needed:
+        while bone:
+            keep.add(bone)
+            bone = bones[bone][1]
+    armature = bpy.data.armatures.new(name)
+    rig = bpy.data.objects.new(name, armature)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    made = {}
+    for bone, (spot, parent) in bones.items():
+        if bone in keep:
+            made[bone] = armature.edit_bones.new(bone)
+            made[bone].head, made[bone].tail = tuple(spot - root), tuple(spot - root + np.array((0, 0, .4)))
+    for bone in made:
+        if bones[bone][1]:
+            made[bone].parent = made[bones[bone][1]]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return rig, sorted(keep)
+
+
+def roblox_axes(v) -> list:
+    """Building axes to the root's own axes."""
+    return [round(float(-v[0]), 4), round(float(v[2]), 4), round(float(v[1]), 4)]
+
+
+def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None) -> dict:
+    """Bakes the parts and joins them into one skinned mesh for each value of their "mesh", all on one skeleton that rests unrotated around root.
+    map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
+    import bpy
+
+    folder.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.engine = "CYCLES"
+    bpy.context.scene.cycles.samples = 4
+    order, meshes = list(bones), list(dict.fromkeys(p["mesh"] for p in pieces))
+    pieces.sort(key=lambda p: p["share"] is not None)
+    sheets = {}
+    for mesh in meshes:
+        own = [p for p in pieces if p["mesh"] == mesh and p["share"] is None]
+        lows, highs = [], []
+        for i, p in enumerate(own):  # apart, so no ray meets a neighbour
+            shift = np.array((i % 8 * 45.0, i // 8 * 45.0, 0))
+            (low, corners), (high, _) = (_apart(bpy, m) if m.patch else (m, None) for m in (p["low"], p["high"]))
+            lows.append(make_object(bpy, p["name"], low, shift)), highs.append(make_object(bpy, p["name"] + "_fine", high, shift, uv=False))
+            if corners:
+                lows[-1].data.normals_split_custom_set(corners)
+        sheets |= bake(bpy, lows, highs, folder, f"{name}_{mesh}", map_size[mesh], cage_of, sharp)
+        for ob in list(bpy.data.objects):
+            bpy.data.objects.remove(ob)
+
+    turn = roblox_axes
+    listing, home, finished, carried = {}, {}, [], {}
+    for mesh in meshes:
+        stem = f"{name}_{mesh}"
+        mat = _material(bpy, folder, stem)
+        objects = []
+        for p in (p for p in pieces if p["mesh"] == mesh):
+            ob = make_object(bpy, p["name"], p["low"], -root)
+            ob.data.uv_layers[0].data.foreach_set("uv", sheets[p["share"] or p["name"]])
+            ob.data.set_sharp_from_angle(angle=math.radians(sharp(p["name"])))
+            for extra in ("tone", "rough"):
+                ob.data.attributes.remove(ob.data.attributes[extra])
+            ob.data.materials.append(mat)
+            for bone, w in p["weights"].items():
+                group = ob.vertex_groups.new(name=bone)
+                for i in np.flatnonzero(w > .004):
+                    group.add([int(i)], float(w[i]), "REPLACE")
+                if (w > .004).any():
+                    lies = carried.setdefault(bone, np.zeros(4))
+                    lies += np.append((np.array(p["low"].v) * w[:, None]).sum(0), w.sum())
+                    home.setdefault(bone, []).append(mesh) if mesh not in home.get(bone, []) else None
+            count = sum(w > .004 for w in p["weights"].values())
+            total = sum(p["weights"].values())
+            assert count.max() <= 4 and count.min() >= 1 and abs(total - 1).max() < 1e-6, (p["name"], count.max(), total.min(), total.max())
+            objects.append(ob)
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob in objects:
+            ob.select_set(True)
+        bpy.context.view_layer.objects.active = objects[0]
+        bpy.ops.object.join()
+        ob = objects[0]
+        ob.name = ob.data.name = stem
+        rig, kept = _rig(bpy, f"{stem}Rig", bones, [b for b, where in home.items() if mesh in where], root)
+        for bone in kept:
+            home.setdefault(bone, []).append(mesh) if mesh not in home.get(bone, []) else None
+        ob.parent = rig
+        ob.modifiers.new("Skin", "ARMATURE").object = rig
+        v = np.array([w.co for w in ob.data.vertices])
+        lo, hi = v.min(0), v.max(0)
+        listing[mesh] = {"mesh": stem, "size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2), "triangles": sum(len(f.vertices) - 2 for f in ob.data.polygons), "bones": len(kept)}
+        finished.append((stem, ob, rig))
+    data = {"about": "Studs, Roblox axes, measured from the HumanoidRootPart of the sleeper it sits on (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the skin a bone carries. Every bone rests unrotated; `in` = the meshes that have it: "
+                     "a bone that is in more than one gets the same Transform in each.",
+            **more, "triangles": sum(m["triangles"] for m in listing.values()), "meshes": listing,
+            "parts": {bone: {"parent": bones[bone][1], "pivot": turn(bones[bone][0] - root),
+                             "centre": turn((carried[bone][:3] / carried[bone][3] if bone in carried else bones[bone][0]) - root), "in": [f"{name}_{m}" for m in home[bone]],
+                             **({"along": turn(along[bone])} if along and bone in along else {})} for bone in order if bone in home}}
+    (folder / f"{name}.json").write_text(json.dumps(data, indent=1))
+    for stem, ob, rig in finished:
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True), rig.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=str(folder / f"{stem}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, mesh_smooth_type="FACE", bake_space_transform=True,
+                                 add_leaf_bones=False, path_mode="COPY", embed_textures=True, global_scale=STUDIO_SCALE)
+    bpy.ops.wm.save_as_mainfile(filepath=str(folder / f"{name}.blend"))
+    return data

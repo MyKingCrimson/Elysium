@@ -1,0 +1,215 @@
+"""A long body whose back is covered with overlapping plates, all in one unbroken skin.
+
+Purpose: plates that can never cut through each other. The skin runs over a plate, round its thick free edge, back under it and on into
+the next plate, as on an armadillo; bending or lifting only opens and closes the fold.
+Dependencies: numpy, creature_kit.py. Public API: TiledBody(...).grid(fine) -> Skin, .base(u, x), .root(i, x).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+import numpy as np
+
+from creature_kit import FLESH, PEARL, ROUGH, SHELL, X, clouds, mix, smooth_step
+
+THICK = .085  # of the free edge of a plate, in studs for a body as wide as the Keeper
+RISE = .18  # how much further a plate stands off the body at its free edge than at its root
+SUNK = .02  # the skin between plates lies this far above the body
+BACK = .24  # how far the skin runs back under a plate, as a share of its length
+NEST = .4  # how far below the body the rolled side of a plate ends, as a share of its height
+CORNER = .20  # how far the free edge draws back at the sides of a plate
+
+
+@dataclass
+class Skin:
+    """A grid of points, closed round its second axis, and what the weights need to know about each of them."""
+    points: np.ndarray
+    colours: np.ndarray
+    rough: np.ndarray
+    share: np.ndarray  # along the spine
+    lift: np.ndarray  # 0 at the root of a plate and on bare skin, 1 at a free edge
+    plate: np.ndarray  # number of the plate, -1 for bare skin
+    base: np.ndarray  # the body under the plates: what lies above each other shares this point
+    patch: np.ndarray  # of the faces between a point and the next ones: faces of one patch never lie above each other
+
+
+@dataclass
+class TiledBody:
+    spine: np.ndarray  # dense points from the tail to the head
+    width: Callable
+    depth: Callable
+    belly: Callable  # (u, angle) -> points, shade; angle 0 = one side, 90 degrees = the belly
+    rows: int
+    columns: Callable  # row -> [(from, to), ...] from side to side, -1 to 1
+    brim: Callable  # (u, x) -> how much wider than the body the plates are
+    spread: float  # how far the brim comes round to the belly
+    swell: Callable  # u -> how much deeper than the body the plates are
+    flare: Callable = lambda u: 0 * u
+    bulk: float = 1.0
+    ends: tuple = (.02, .965)
+    seed: int = 21
+    shell: Callable = lambda row, p, g: mix(SHELL, g + .1 * clouds(p, 1.6, 3))
+    plates: list = field(default_factory=list)
+
+    def __post_init__(self):
+        self.edges = np.linspace(*self.ends, self.rows + 1)
+        t = np.gradient(self.spine, axis=0)
+        self.way = t / np.linalg.norm(t, axis=1)[:, None]
+        rs = np.random.RandomState(self.seed)
+        self.plates = [(i, a, b) for i in range(self.rows) for a, b in self.columns(i)]
+        self.phase = rs.rand(self.rows, 4) * 6.28
+
+    def frame(self, u):
+        """Point on the spine, towards the belly, along, sideways."""
+        at = np.clip(u, 0, 1) * (len(self.spine) - 1)
+        k = np.minimum(at.astype(int), len(self.spine) - 2)
+        f = (at - k)[..., None]
+        d = self.way[k] * (1 - f) + self.way[k + 1] * f
+        d /= np.linalg.norm(d, axis=-1, keepdims=True)
+        side = X - d * d[..., :1]
+        side /= np.linalg.norm(side, axis=-1, keepdims=True)
+        return self.spine[k] * (1 - f) + self.spine[k + 1] * f, -np.cross(d, side), d, side
+
+    def bend(self, u, e=.012):
+        """How strongly the body curls towards its belly: 1 / radius in studs, 0 where it is straight or curls the other way."""
+        (p0, n, d0, _), (p1, _, d1, _) = self.frame(np.maximum(np.asarray(u) - e, 0)), self.frame(np.minimum(np.asarray(u) + e, 1))
+        return np.maximum(0, ((d1 - d0) * n).sum(-1) / np.linalg.norm(p1 - p0, axis=-1))
+
+    def base(self, u, x):
+        """The back under its plates, x = -1 to 1 from side to side."""
+        u, x = np.broadcast_arrays(np.asarray(u, float), np.asarray(x, float))
+        u = np.clip(u, 0, 1)
+        p, n, _, side = self.frame(u)
+        ax, w = np.abs(x), self.width(u)
+        out = -self.depth(u) * self.swell(u) * (1 - ax ** 2.6) - self.flare(u) * ax ** 1.5 * (1 - ax ** 6) + self.spread * w * ax ** 3
+        return p + side * (w * self.brim(u, x) * x)[..., None] + n * out[..., None]
+
+    def _along(self, i, a, x):
+        """Share of the spine at a (1 = root, 0 = free edge) of a plate in row i."""
+        u0, u1 = self.edges[i], self.edges[i + 1]
+        k = 9 / self.rows
+        return u0 + (u1 - u0) * (a * 1.06 - .2 * (1 - a)) - k * (.028 * np.abs(x) ** 3 * (1.2 - a) + .003 * np.sin(9 * x + self.phase[i, 0]) * (1 - a))
+
+    def root(self, i, x):
+        """The hidden line a plate turns about."""
+        return self.base(self._along(i, 1.0, np.array(x, float)), x)
+
+    def grid(self, fine: bool) -> Skin:
+        full = np.linspace
+        steps = (full(0, 1, 56, False), full(0, np.pi, 15), full(0, 1, 9)[1:], full(0, 1, 10)[1:-1]) if fine else ((0, .13, .34, .56, 1 - BACK, 1 - BACK / 2), (0, np.pi / 2, np.pi), (.5, 1), ())  # the same places above and below
+        x = full(-1, 1, 280) if fine else self._columns()
+        rim = full(0, np.pi, 13 if fine else 4)[1:]
+        under = full(0, 1, 9)[1:] if fine else np.array((.5, 1))
+        belly = full(.45, np.pi - .45, 130 if fine else 11)
+        out = [[] for _ in range(7)]
+        first = {}
+        for n, (i, a, b) in enumerate(self.plates):
+            first.setdefault(i, []).append((n, a, b))
+        for i in range(self.rows - 1, -1, -1):
+            for part in self._row(i, first[i], steps, x, rim, under, belly):
+                for store, value in zip(out, part):
+                    store.append(value)
+        n_lip = len(steps[1]) // 2
+        upper = len(steps[0]) + n_lip  # from here on a row runs back under its plates
+        per = len(steps[0]) + len(steps[1]) + len(steps[2]) + len(steps[3])
+        rows = np.arange(self.rows * per + 1)
+        down = np.minimum(rows // per, self.rows - 1) * 2 + (rows - np.minimum(rows // per, self.rows - 1) * per >= upper)
+        n_rim, n_side = len(rim) * 2 // 3, len(rim) + len(under) - 1
+        across = np.full(len(x) + 2 * n_side + len(belly), 1)
+        across[:len(x) - 1 + n_rim], across[len(across) - n_rim:] = 0, 0
+        across[len(x) + n_side:len(x) + n_side + len(belly) - 1] = 2
+        return Skin(*(np.concatenate(v) for v in out), down[:, None] * 3 + across[None])
+
+    def _columns(self):
+        """Where the light mesh has its lines: close beside every seam between two plates, few in between."""
+        seams = sorted({b for i in range(self.rows) for _, b in self.columns(i) if b < 1})
+        near = [q for b in seams for q in (b - .13, b - .045, b, b + .045, b + .13)]
+        rest = [q for q in (-1, -.97, -.88, -.72, -.54, -.18, .22, .56, .72, .88, .97, 1) if all(abs(q - n) > .06 for n in near)]
+        return np.array(sorted(near + rest))
+
+    def _row(self, i, cols, steps, x, rim, under, belly):
+        r, inner, number = np.zeros_like(x), np.zeros_like(x), np.zeros(len(x), int)
+        for n, a, b in cols:
+            on = (x >= a) & (x <= b)
+            r[on], number[on] = (2 * x[on] - a - b) / (b - a), n
+            inner[on] = np.where(((r[on] < 0) & (a > -1)) | ((r[on] > 0) & (b < 1)), 1, 0)  # a side with a neighbour
+        q = self.phase[i]
+        ar = np.abs(r)
+        groove = inner * smooth_step(.86, 1, ar)
+        near = 1 - .6 * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
+        edge = near * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)) + .025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2]) + .035
+        free = 1 - inner * ar ** 8  # a plate holds on to the skin at its sides
+        k = self.bulk
+        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (1 - a)) * (1 - .8 * groove)) * k  # noqa: E731
+        thick = THICK * (1 - .7 * groove) * k
+        run = np.linalg.norm(np.diff(self.base(np.linspace(self.edges[i], self.edges[i + 1], 12), 0.0), axis=0), axis=1).sum() / 1.26  # studs per share of a plate
+        begin, end = self._along(i, 1.0, 0 * x), self._along(i - 1, 1.0, 0 * x) if i else np.full(len(x), self.edges[0] * .3)
+        on_top, on_lip, on_under, on_skin = steps
+        stages = []
+        for s in on_top:
+            a = 1 + (edge - 1) * s
+            stages.append((a, top(a), (1 - a) / (1 - edge) * free, "top", .80 * s))
+        for s in on_lip:
+            stages.append((edge - np.sin(s) * thick / 2 / run, top(edge) - thick / 2 * (1 - np.cos(s)), free, "lip", .80 + .04 * s / np.pi))
+        for s in on_under:
+            a = edge + (1 - edge) * BACK * s  # as thick all the way, so it never comes out through the top
+            stages.append((a, top(a) - thick, free * (1 - .3 * s), "under", .84 + .02 * s))
+        last_a, last_h = stages[-1][:2]
+        for s in (*on_skin, *(() if i else (1,))):  # its end is the root of the next row
+            stages.append(((last_a, s), SUNK * k + (last_h - SUNK * k) * (1 - s) ** 3, free * .7 * (1 - s) ** 3, "skin", .86 + .14 * s))
+        for a, h, lift, kind, gone in stages:
+            if kind == "skin":
+                last, s = a
+                goal = self._along(i - 1, 1.0, x) if i else np.full(len(x), self.edges[0] * .3)
+                u = self._along(i, last, x) * (1 - s) + goal * s
+                a = np.full(len(x), .2)
+            else:
+                u = self._along(i, a, x)
+            base = self.base(u, x)
+            e = .004
+            across = self.base(u, np.clip(x + e, -1, 1)) - self.base(u, np.clip(x - e, -1, 1))
+            across /= np.linalg.norm(across, axis=1, keepdims=True)
+            down = self.base(np.clip(u, .02, .98) + .006, x) - self.base(np.clip(u, .02, .98) - .006, x)
+            normal = np.cross(down, across)
+            normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+            ring = (a * 3.4 + .5 * x * x + .12 * np.sin(5 * x + q[1])) % 1
+            relief = .010 * k * np.sin(np.pi * ring) ** 2 * free if kind == "top" else 0
+            points = base + normal * np.broadcast_to(h + relief, x.shape)[:, None]
+            band = ring * smooth_step(1, .84, ring)  # growth rings that fade out instead of breaking off
+            shade = .12 + .85 * band * (.45 + .55 * np.abs(x)) if kind == "top" else np.full(len(x), .5)
+            shell = self.shell(i, points, shade * (1 - .9 * groove))
+            if kind == "top":
+                colour, rough = shell, np.full(len(x), ROUGH["shell"])
+            elif kind == "lip":
+                t = min(1, (gone - .80) / .04 * 1.6)
+                colour, rough = shell * (1 - t) + mix(PEARL, .45 + 0 * x) * t, np.full(len(x), ROUGH["shell"])
+            elif kind == "under":
+                t = (gone - .84) / .02
+                colour, rough = mix(PEARL, .4 + 0 * x) * (1 - t) + mix(FLESH, .1 + 0 * x) * .62 * t, np.full(len(x), ROUGH["flesh"])
+            else:
+                colour, rough = mix(FLESH, .12 + .1 * clouds(points, 2.2)) * (.62 + .1 * s), np.full(len(x), ROUGH["flesh"])
+            # the brim: round its edge and back to the body
+            ub = float(np.mean(begin * (1 - gone) + end * gone))
+            skin, tone = self.belly(np.full(len(belly), ub), belly)
+            sides = []
+            for sg, j, limit in ((1, -1, 0), (-1, 0, -1)):
+                tangent, up = across[j] * sg, normal[j]
+                high = float(np.broadcast_to(h, x.shape)[j])
+                half = high * (1 + NEST) / 2  # what lies on top also goes round further out, so the layers never touch
+                turn = smooth_step(0, np.pi, rim)  # while it goes round, a line also comes to its own place on the belly
+                under_it = self.base(u[j] * (1 - turn) + ub * turn, x[j])
+                round_ = under_it + up * (high - half) + (up * np.cos(rim)[:, None] + tangent * np.sin(rim)[:, None]) * half
+                goal = skin[limit]
+                back = round_[-1] * (1 - under)[:, None] + goal * under[:, None]
+                line = np.concatenate([round_, back[:-1]])
+                f = np.concatenate([np.zeros(len(rim)), under[:-1]])
+                m = np.concatenate([np.minimum(1, rim / np.pi * 1.5), np.ones(len(under) - 1)])
+                c = colour[j] * (1 - m)[:, None] + mix(FLESH, .30 + .25 * f) * m[:, None]
+                sides.append((line, c, np.concatenate([u[j] * (1 - turn) + ub * turn, np.full(len(under) - 1, ub)]), lift[j] * (1 - f) if np.ndim(lift) else lift * (1 - f), number[j], np.concatenate([under_it, np.repeat(under_it[-1:], len(under) - 1, 0)]) * (1 - f)[:, None] + goal * f[:, None]))
+            (p1, c1, u1, l1, n1, b1), (p2, c2, u2, l2, n2, b2) = sides
+            flat = np.full(len(belly), ROUGH["flesh"])
+            yield ([np.concatenate(v)[None] for v in (
+                (points, p1, skin, p2[::-1]), (colour, c1, tone, c2[::-1]), (rough, np.full(len(p1), .65), flat, np.full(len(p2), .65)),
+                (u, u1, np.full(len(belly), ub), u2[::-1]), (np.broadcast_to(lift, x.shape), l1, np.zeros(len(belly)), l2[::-1]),
+                (number, np.full(len(p1), n1), np.full(len(belly), -1), np.full(len(p2), n2)), (base, b1, skin, b2[::-1]))])

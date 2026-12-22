@@ -10,15 +10,13 @@ Everything that moves is a bone. Bones that both meshes need (Hump, Chest) are i
 """
 from __future__ import annotations
 
-import json
 import math
-import multiprocessing
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from creature_kit import GAP, STUDIO_SCALE, Limb, Mesh, X, bake, clouds, crooked, fan_plate, make_object, mix, rgb, slab, smooth_path, tube
+from creature_kit import GAP, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, fan_plate, mix, pick, rgb, roblox_axes, simplify, slab, smooth_path, smooth_step, tube
 
 NAME = "Stooper"
 MAP_SIZE = 1024
@@ -68,11 +66,6 @@ BONE = ("#8f8d87", "#e4dfd3")
 ROUGH = {"shell": .45, "pearl": .4, "flesh": .8, "leg": .5, "arm": .76}
 
 
-def _smooth(a, b, x):
-    x = np.clip((x - a) / (b - a), 0, 1)
-    return x * x * (3 - 2 * x)
-
-
 def _shell(pale):
     pair = [tuple(rgb(d) * (1 - pale) + rgb(p) * pale) for d, p in zip(SHELL_DARK, SHELL_PALE)]
     lo, hi = np.array(pair[0]), np.array(pair[1])
@@ -81,30 +74,6 @@ def _shell(pale):
 
 def _pearl(v, g):
     return mix(PEARL, .25 + .6 * g), ROUGH["pearl"]
-
-
-class Course:
-    """A smooth line with a frame that keeps one direction sideways."""
-
-    def __init__(self, points, per=40):
-        self.p = smooth_path(points, per)
-        t = np.gradient(self.p, axis=0)
-        self.t = t / np.linalg.norm(t, axis=1)[:, None]
-
-    def frame(self, u):
-        """Point, towards the belly, along, sideways."""
-        i = min(max(u, 0), 1) * (len(self.p) - 1)
-        k = min(int(i), len(self.p) - 2)
-        d = self.t[k] + (self.t[k + 1] - self.t[k]) * (i - k)
-        d = d / np.linalg.norm(d)
-        side = X - d * X.dot(d)
-        side /= np.linalg.norm(side)
-        return self.p[k] + (self.p[k + 1] - self.p[k]) * (i - k), -np.cross(d, side), d, side
-
-    def share(self, points):
-        """How far along the line each point is."""
-        points = np.asarray(points, float)
-        return np.array([np.argmin(((self.p - q) ** 2).sum(1)) for q in points]) / (len(self.p) - 1)
 
 
 SPINE_PATH, NECK_PATH = Course(SPINE), Course(NECK, 60)
@@ -131,11 +100,11 @@ def flesh(u, t):
     mid = math.exp(-(co / .34) ** 2) * front
     crease = .05 * front * math.sin(u * 19 * ROWS + 3 * math.sin(co * 3)) * (.4 + .6 * abs(co))
     lobe = .1 * front * math.sin(co * 7 + u * 9)
-    rib = max(math.exp(-((u + .006 * math.sin(3 * co) - r) * 27 / .30) ** 2) for r in RIBS) * float(_smooth(-.15, .35, s))
-    out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + SPREAD * .33 * width(u) * co * co * (.35 + .65 * float(_smooth(-.5, .1, s))) + .1 * BULK + .24 * rib
+    rib = max(math.exp(-((u + .006 * math.sin(3 * co) - r) * 27 / .30) ** 2) for r in RIBS) * float(smooth_step(-.15, .35, s))
+    out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + SPREAD * .33 * width(u) * co * co * (.35 + .65 * float(smooth_step(-.5, .1, s))) + .1 * BULK + .24 * rib
     q = p + si * (w * co * (1 + .04 * math.sin(u * 47 + co * 3)) + .06 * rib * np.sign(co)) + n * out
     g = .34 + .42 * ring ** .45 - .26 * mid * (1 - rib) + 2.2 * crease + .22 * rib + .13 * clouds(q, 1.1)
-    return q, mix(FLESH, g) * (.80 + .20 * float(_smooth(.3, .6, u))), ROUGH["flesh"]
+    return q, mix(FLESH, g) * (.80 + .20 * float(smooth_step(.3, .6, u))), ROUGH["flesh"]
 
 
 def _turned(axis, angle):
@@ -296,7 +265,7 @@ def mantle(u, th):
     tx = HEAD_MIDDLE[0] + rx * .98 * s * (1 - .24 * c * np.abs(c))
     ty = HEAD_MIDDLE[1] + way * math.cos(HEAD_TILT) - high * math.sin(HEAD_TILT)
     tz = HEAD_MIDDLE[2] + way * math.sin(HEAD_TILT) + high * math.cos(HEAD_TILT)
-    k, low = _smooth(0, .62, u), _smooth(.74, 1, u)
+    k, low = smooth_step(0, .62, u), smooth_step(.74, 1, u)
     r = 1.02 - .11 * low
     x, y = tx * (1 - k) + (ROOT[0] + r * square(s)) * k, ty * (1 - k) + (ROOT[1] - r * square(c)) * k
     z = tz * (1 - u ** .92) + HEM * u ** .92
@@ -309,12 +278,12 @@ def mantle(u, th):
         q = np.mod(phase + shift, 1.0)
         f = f + np.where(q < .70, (q / .70) ** .75, ((1 - q) / .30) ** .5) / 9
     big = .62 + .55 * np.sin(th + 4.2 * u) ** 2 + .35 * np.sin(2.3 * np.floor(phase) + 1.7 * np.sin(th)) * np.sin(math.pi * saw) ** .5
-    h = (.30 * big * _smooth(0, .10, u) * (1 - .45 * low) + .04) * (f - .30) * 1.35
+    h = (.30 * big * smooth_step(0, .10, u) * (1 - .45 * low) + .04) * (f - .30) * 1.35
     pull = sum(a * np.exp(-(np.sin((th - b - e * u) / 2) / q) ** 2) for a, b, e, q in ((1, .9, .8, .10), (.8, 4.0, -.6, .08), (.6, 2.6, .3, .07)))
-    h = h * (1 - .55 * pull) - .10 * pull * _smooth(.05, .35, u) * (1 - low) + .10 * np.exp(-((u - .95) / .04) ** 2)
-    h = (h + .040 * np.sin(13 * th + 2.5 * np.sin(3 * th) + u * 7) * _smooth(.05, .4, u) * (1 - .6 * f)) * (1 - .8 * _smooth(.97, 1, u))
+    h = h * (1 - .55 * pull) - .10 * pull * smooth_step(.05, .35, u) * (1 - low) + .10 * np.exp(-((u - .95) / .04) ** 2)
+    h = (h + .040 * np.sin(13 * th + 2.5 * np.sin(3 * th) + u * 7) * smooth_step(.05, .4, u) * (1 - .6 * f)) * (1 - .8 * smooth_step(.97, 1, u))
     g = .05 + .78 * f * (.7 + .3 * np.sin(2 * th + u * 5) ** 2) + .08 * np.sin(5 * th + u * 9) - .12 * pull - .2 * np.exp(-((u - .99) / .02) ** 2)
-    return np.stack([x + s * h, y - c * h * 1.05, z - .10 * f * _smooth(.05, .3, u) * (1 - low)], -1), np.clip(g, 0, 1)
+    return np.stack([x + s * h, y - c * h * 1.05, z - .10 * f * smooth_step(.05, .3, u) * (1 - low)], -1), np.clip(g, 0, 1)
 
 
 LINING = ((.03, .93, .0), (.25, .90, .45), (.6, .92, 1.0), (.85, .80, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
@@ -348,13 +317,13 @@ def pad(side):
         th = u * (1.50 + .12 * lobe + .12 * math.sin(2 * an + ph[1]))
         d = crown * math.cos(th) + way * math.sin(th)
         q = max(abs(d @ e) for e in box)
-        r = min(.6 / q, .6 + .36 * (1 / q - 1) / .73) + .055 + .015 * math.sin(math.pi * min(1, u * 1.2)) - .03 * float(_smooth(.9, 1, u))
+        r = min(.6 / q, .6 + .36 * (1 / q - 1) / .73) + .055 + .015 * math.sin(math.pi * min(1, u * 1.2)) - .03 * float(smooth_step(.9, 1, u))
         v = centre + d * r
-        rise = float(1 - _smooth(.12, .42, u))
+        rise = float(1 - smooth_step(.12, .42, u))
         neck_ = centre + crown * (1.02 - .25 * u) + way * (.27 + .25 * u)
         v = v * (1 - rise) + neck_ * rise
         strand = .5 + .5 * math.sin(an * 9 + 2 * math.sin(an * 2 + ph[2]))
-        return v, mix(PAD, .55 + .22 * strand * float(_smooth(.1, .5, u)) - .3 * max(0, (u - .85) / .15) ** 2 + .1 * clouds(v, 3)), ROUGH["arm"]
+        return v, mix(PAD, .55 + .22 * strand * float(smooth_step(.1, .5, u)) - .3 * max(0, (u - .85) / .15) ** 2 + .1 * clouds(v, 3)), ROUGH["arm"]
     return point
 
 
@@ -370,7 +339,7 @@ def arm(side):
         middle, rad, d, a = limb._at(s)
         an = 2 * math.pi * t
         ring = abs(math.sin(math.pi * s * limb.length * 1.45)) ** .5
-        round_ = float(_smooth(.90, 1, s))
+        round_ = float(smooth_step(.90, 1, s))
         thick = limb.flat * (1 - round_) + round_
         groove = 1 - .16 * math.exp(-(math.cos(an) / .25) ** 2) * (math.sin(an) > 0) * (1 - round_)
         rad *= .90 + .12 * ring
@@ -442,13 +411,6 @@ def _swells():
     return out
 
 
-def chain(share, stops, names, soft):
-    """{bone: weights}: each point follows the bone it lies on, blended round the joints between them."""
-    share = np.asarray(share)
-    rise = [np.ones(len(share)), *(_smooth(stop - soft, stop + soft, share) for stop in stops[1:]), np.zeros(len(share))]
-    return {name: rise[k] - rise[k + 1] for k, name in enumerate(names)}
-
-
 def _bulging(weights, points, names):
     """Adds the bulges that lie near: each vertex keeps its two strongest, so it never follows more than four bones."""
     pushes = {}
@@ -465,31 +427,6 @@ def _bulging(weights, points, names):
     spread /= np.maximum(1, spread.sum(0))
     rest = 1 - spread.sum(0)
     return {**{k: w * rest for k, w in weights.items()}, **dict(zip(pushes, spread))}
-
-
-def simplify(m: Mesh, triangles: int):
-    """Thins a closed grid out to so many triangles; ridges and valleys keep theirs."""
-    import bmesh
-    import bpy
-    me = bpy.data.meshes.new("dense")
-    me.from_pydata(m.v, [], m.f)
-    layer = me.uv_layers.new(name="UVMap")
-    layer.data.foreach_set("uv", np.array([c for face in m.uv for c in face], np.float32).ravel())
-    ob = bpy.data.objects.new("dense", me)
-    bpy.context.scene.collection.objects.link(ob)
-    thin = ob.modifiers.new("thin", "DECIMATE")
-    thin.ratio = triangles / (2 * len(m.f))
-    done = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    b = bmesh.new()
-    b.from_mesh(done)
-    sheet = b.loops.layers.uv.active
-    colour = {tuple(np.round(v, 3)): (c, k) for v, c, k in zip(m.v, m.c, m.r)}
-    some = next(iter(colour.values()))
-    m.v = [tuple(v.co) for v in b.verts]
-    m.c, m.r = (list(q) for q in zip(*(colour.get(tuple(np.round(v, 3)), some) for v in m.v)))
-    m.f = [tuple(v.index for v in f.verts) for f in b.faces]
-    m.uv = [[tuple(loop[sheet].uv) for loop in f.loops] for f in b.faces]
-    b.free()
 
 
 # ---- the parts
@@ -551,7 +488,7 @@ def parts() -> list[dict]:
     def weigh_neck(v):
         share = NECK_PATH.share(v)
         w = chain(share, [0, *neck_stops], ["Chest", *necks], .06)
-        tail = _smooth(.95, 1.0, share)  # the last pleat sits on the head
+        tail = smooth_step(.95, 1.0, share)  # the last pleat sits on the head
         w = {k: q * (1 - tail) for k, q in w.items()} | {"Head": tail}
         keep = np.argsort(np.argsort(-np.array(list(w.values())), axis=0), axis=0) < 2
         w = {k: q * m for (k, q), m in zip(w.items(), keep)}
@@ -623,147 +560,15 @@ def parts() -> list[dict]:
             na, nb = (80, 160) if fine else (10, 28)
             m.grid(na, nb, lambda i, j: skin(i / (na - 1), j / nb), (0, 0, 1.5, 3.6), closed=True, flip=True)
         add(f"Pad{side}", "Front", draw_pad, lambda v, side=side: f"Pad{side}")
-    _JOBS[:] = jobs
-    with multiprocessing.get_context("fork").Pool() as pool:
-        return pool.map(_draw, sorted(range(len(jobs)), key=lambda k: jobs[k][0] not in ("Flesh", "Neck", "Head")), 1)
-
-
-_JOBS: list = []  # what the drawing processes work through
-
-
-def _draw(k):
-    name, mesh, draw, weigh, *share = _JOBS[k]
-    share = share[0] if share else None
-    low, high = Mesh(), Mesh()
-    draw(low, False)
-    if share is None:
-        draw(high, True)
-    weights = weigh(np.array(low.v))
-    if isinstance(weights, str):
-        weights = {weights: np.ones(len(low.v))}
-    return {"name": name, "mesh": mesh, "low": low, "high": high, "share": share, "weights": weights}
+    return draw_all(jobs)
 
 
 # ---- Blender: bake and export
-def _pick(table, rest, name):
-    return next((v for k, v in table.items() if name.startswith(k)), rest)
-
-
-def _material(bpy, folder, stem):
-    mat = bpy.data.materials.new(stem)
-    mat.use_nodes = True
-    n, k = mat.node_tree.nodes, mat.node_tree.links
-    shader = n["Principled BSDF"]
-    for channel in ("Color", "Roughness", "Normal"):
-        tex = n.new("ShaderNodeTexImage")
-        tex.image = bpy.data.images.load(str(folder / f"{stem}_{channel}.png"))
-        if channel != "Color":
-            tex.image.colorspace_settings.name = "Non-Color"
-        if channel == "Normal":
-            bend = n.new("ShaderNodeNormalMap")
-            k.new(tex.outputs[0], bend.inputs["Color"]), k.new(bend.outputs[0], shader.inputs["Normal"])
-        else:
-            k.new(tex.outputs[0], shader.inputs["Base Color" if channel == "Color" else "Roughness"])
-    return mat
-
-
-def _rig(bpy, name, bones, needed):
-    """An armature with the bones a mesh needs and all bones above them; the root bone lies at the origin and moves nothing itself."""
-    keep = set()
-    for bone in needed:
-        while bone:
-            keep.add(bone)
-            bone = bones[bone][1]
-    armature = bpy.data.armatures.new(name)
-    rig = bpy.data.objects.new(name, armature)
-    bpy.context.scene.collection.objects.link(rig)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.mode_set(mode="EDIT")
-    made = {}
-    for bone, (spot, parent) in bones.items():
-        if bone in keep:
-            made[bone] = armature.edit_bones.new(bone)
-            made[bone].head, made[bone].tail = tuple(spot - ROOT), tuple(spot - ROOT + np.array((0, 0, .4)))
-    for bone in made:
-        if bones[bone][1]:
-            made[bone].parent = made[bones[bone][1]]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return rig, sorted(keep)
-
-
 def build(folder: Path) -> dict:
-    import bpy
-
-    folder.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.render.engine = "CYCLES"
-    bpy.context.scene.cycles.samples = 4
-    pieces, bones = parts(), skeleton()
-    order = list(bones)
-    pieces.sort(key=lambda p: p["share"] is not None)
-    sheets = {}
-    for mesh in ("Body", "Front"):
-        own = [p for p in pieces if p["mesh"] == mesh and p["share"] is None]
-        lows, highs = [], []
-        for i, p in enumerate(own):  # apart, so no ray meets a neighbour
-            shift = np.array((i % 8 * 45.0, i // 8 * 45.0, 0))
-            lows.append(make_object(bpy, p["name"], p["low"], shift)), highs.append(make_object(bpy, p["name"] + "_fine", p["high"], shift, uv=False))
-        sheets |= bake(bpy, lows, highs, folder, f"{NAME}_{mesh}", MAP_SIZE, lambda n: _pick(CAGE, CAGE_REST, n), lambda n: _pick(SHARP, SHARP_REST, n))
-        for ob in list(bpy.data.objects):
-            bpy.data.objects.remove(ob)
-
-    turn = lambda v: [round(float(-v[0]), 4), round(float(v[2]), 4), round(float(v[1]), 4)]  # noqa: E731  building axes -> the root's own axes
-    listing, home, finished = {}, {}, []
-    for mesh in ("Body", "Front"):
-        stem = f"{NAME}_{mesh}"
-        mat = _material(bpy, folder, stem)
-        objects = []
-        for p in (p for p in pieces if p["mesh"] == mesh):
-            ob = make_object(bpy, p["name"], p["low"], -ROOT)
-            ob.data.uv_layers[0].data.foreach_set("uv", sheets[p["share"] or p["name"]])
-            ob.data.set_sharp_from_angle(angle=math.radians(_pick(SHARP, SHARP_REST, p["name"])))
-            for extra in ("tone", "rough"):
-                ob.data.attributes.remove(ob.data.attributes[extra])
-            ob.data.materials.append(mat)
-            for bone, w in p["weights"].items():
-                group = ob.vertex_groups.new(name=bone)
-                for i in np.flatnonzero(w > .004):
-                    group.add([int(i)], float(w[i]), "REPLACE")
-                if (w > .004).any():
-                    home.setdefault(bone, []).append(mesh) if mesh not in home.get(bone, []) else None
-            count = sum(w > .004 for w in p["weights"].values())
-            total = sum(p["weights"].values())
-            assert count.max() <= 4 and count.min() >= 1 and abs(total - 1).max() < 1e-6, (p["name"], count.max(), total.min(), total.max())
-            objects.append(ob)
-        bpy.ops.object.select_all(action="DESELECT")
-        for ob in objects:
-            ob.select_set(True)
-        bpy.context.view_layer.objects.active = objects[0]
-        bpy.ops.object.join()
-        ob = objects[0]
-        ob.name = ob.data.name = stem
-        rig, kept = _rig(bpy, f"{stem}Rig", bones, [b for b, where in home.items() if mesh in where])
-        for bone in kept:
-            home.setdefault(bone, []).append(mesh) if mesh not in home.get(bone, []) else None
-        ob.parent = rig
-        ob.modifiers.new("Skin", "ARMATURE").object = rig
-        v = np.array([w.co for w in ob.data.vertices])
-        lo, hi = v.min(0), v.max(0)
-        listing[mesh] = {"mesh": stem, "size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2), "triangles": sum(len(f.vertices) - 2 for f in ob.data.polygons), "bones": len(kept)}
-        finished.append((stem, ob, rig))
+    turn = roblox_axes
     seats = {side: {"root": turn(np.array((x, y, ROOT[2])) - ROOT), "turn": -t, "bow": b} for side, (x, y, t, b) in SLEEPERS.items()}
-    data = {"about": "Studs, Roblox axes, measured from the middle sleeper's HumanoidRootPart (forward = -Z, unrotated at rest). pivot = joint. Every bone rests unrotated; `in` = the meshes that have it. "
-                     "Give a bone that is in both meshes the same Transform in both. seats = where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees.",
-            "rootAboveGround": float(ROOT[2]), "triangles": sum(m["triangles"] for m in listing.values()), "meshes": listing, "seats": seats,
-            "bones": {name: {"parent": bones[name][1], "pivot": turn(bones[name][0] - ROOT), "in": home[name]} for name in order if name in home}}
-    (folder / f"{NAME}.json").write_text(json.dumps(data, indent=1))
-    for stem, ob, rig in finished:
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True), rig.select_set(True)
-        bpy.ops.export_scene.fbx(filepath=str(folder / f"{stem}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, mesh_smooth_type="FACE", bake_space_transform=True,
-                                 add_leaf_bones=False, path_mode="COPY", embed_textures=True, global_scale=STUDIO_SCALE)
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / f"{NAME}.blend"))
-    return data
+    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
+                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees"})
 
 
 if __name__ == "__main__":
