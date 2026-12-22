@@ -105,10 +105,10 @@ local StrikeData = {
 	-- A thrust's gust: a narrow cone of air along the shaft, drawn while the point drives forward and for Seconds after
 	-- (critic Dec 22: by day the old strands could hardly be seen).
 	Gust = {
-		Length = { 5, 6 }, Width = { 0.9, 1.3 }, -- studs, light to heavy; long enough to show in front of a body the point went through
-		Shoulder = 0.55, -- share of the length behind its point where it is widest
+		Length = { 5, 6 }, Width = { 1.2, 1.6 }, -- studs, light to heavy; long enough to show in front of a body the point went through
+		Shoulder = 0.4, -- share of the length behind its point where it is widest
 		Ahead = 0.4, Travel = 0.6, -- studs its point runs ahead of the blade, and pushes on after the thrust
-		Seconds = 0.12, Alpha = 0.15, Core = 0.35, -- Alpha = clearness at the shoulder (the point is solid), Core = bright middle, share of the width
+		Seconds = 0.12, Alpha = 0.05, Core = 0.35, -- Alpha = clearness at the shoulder (the point is solid), Core = bright middle, share of the width
 		Texture = "HolyStrikeShaft", -- a band that is soft on both sides
 	},
 
@@ -441,7 +441,8 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark" }
+local WARM_AT_ONCE, WARM_TURN = 3, 4 -- images drawn together, seconds for one round of them all (two rounds)
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -1483,8 +1484,9 @@ elements.Blood = {
 ---------------------------------------------------------------------------
 function StrikeSchools.init(lent: Host)
 	host = lent
-	-- An image is only fetched when something first draws it, and until then a beam is a flat slab (seen in Studio Dec 22; PreloadAsync
-	-- alone did not help). So every image is drawn once, hair-thin and nearly clear, just ahead of the camera.
+	-- An image is only fetched when something first draws it, in a sharpness that fits its size on the screen; until then a beam
+	-- is a flat slab and a flame does not show at all (seen in Studio Dec 22; PreloadAsync alone, or drawing them hair-thin, did
+	-- not help). So each image is drawn large and all but clear ahead of the camera, a few at a time.
 	local camera = workspace.CurrentCamera
 	local warm: { Link } = {}
 	for _, name in WARM do
@@ -1501,53 +1503,28 @@ function StrikeSchools.init(lent: Host)
 			end
 		end
 	end
-	-- and for particles: a beam does not ready the picture sheet a particle plays (Dec 22: the first fire strike of a
-	-- session showed its embers but no flames)
-	local sheets: { ParticleEmitter } = {}
-	local ready: { [string]: boolean } = {}
-	local ahead = Instance.new("Attachment")
-	ahead.Parent = holderPart()
-	for _, id in DATA.Order do
-		for key, spec in ROWS[id].Puffs or {} do
-			if not ready[spec.Asset] then
-				ready[spec.Asset] = true
-				local e = emitterOf({ at = ahead, emitters = {} }, "Warm" .. key, spec)
-				if e then
-					e.Transparency, e.Size = NumberSequence.new(0.98), NumberSequence.new(0.1)
-					e.Speed, e.Lifetime = NumberRange.new(0), NumberRange.new(0.5)
-					table.insert(sheets, e)
-				end
-			end
-		end
-	end
-	local lastSheet = 0
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
 			camera = workspace.CurrentCamera
-			if camera and now - lastSheet > 0.4 then
-				lastSheet = now
-				ahead.WorldPosition = (camera.CFrame * CFrame.new(0, 0, -6)).Position
-				for _, e in sheets do e:Emit(1) end
-			end
 			if camera then
+				local turn = math.floor((now - t0) / WARM_TURN * math.ceil(#warm / WARM_AT_ONCE))
+				local from, to = camera.CFrame * Vector3.new(0, -2.5, -7), camera.CFrame * Vector3.new(0, 2.5, -7)
 				for i, link in warm do
-					local at = camera.CFrame * CFrame.new(i * 0.1 - 0.5, 0, -6)
-					link.a0.WorldPosition, link.a1.WorldPosition = at.Position, at.Position + UP * 0.1
-					link.beam.Width0, link.beam.Width1 = 0.05, 0.05
-					link.beam.Transparency = NumberSequence.new(0.98)
-					link.beam.Enabled = true
+					link.a0.WorldPosition, link.a1.WorldPosition = from, to
+					link.beam.Width0, link.beam.Width1 = 5, 5
+					link.beam.Transparency = NumberSequence.new(0.99)
+					link.beam.Enabled = (turn - math.floor((i - 1) / WARM_AT_ONCE)) % math.ceil(#warm / WARM_AT_ONCE) == 0
 				end
 				for _, entry in skins do
 					entry.skin.part.CFrame = camera.CFrame * CFrame.new(0, 0, -40)
 					entry.skin.part.Transparency = 0.98
 				end
 			end
-			return now - t0 < 8
+			return now - t0 < WARM_TURN * 2
 		end,
 		done = function()
 			giveAll(warm)
-			ahead:Destroy()
 			for _, entry in skins do giveSkin(entry.template, entry.skin) end
 		end,
 	})
