@@ -43,6 +43,21 @@ local function record(sleeper)
 	return "[" .. table.concat(out, ",") .. "]"
 end
 local last = {}
+-- `jerk`: how hard each piece starts, stops or turns round: the change of its turn from one frame to the next, in degrees a frame
+local speeds, jolts, before, section = {}, {}, {}, ""
+local function jolt(pose)
+	for name, cf in pairs(pose) do
+		if before[name] then
+			local axis, a = (before[name].Rotation:Inverse() * cf.Rotation):ToAxisAngle()
+			local v = math.abs(a) < 1e-6 and Vector3.zero or axis * math.deg(a)
+			local kind = name:gsub("%d.*$", "") .. " / " .. section
+			local size = speeds[name] and (v - speeds[name]).Magnitude or 0
+			if not jolts[kind] or size > jolts[kind][1] then jolts[kind] = { size, name, at } end
+			speeds[name] = v
+		end
+		before[name] = cf
+	end
+end
 local function run(seconds, input)
 	for i = 1, math.floor(seconds * 60 + 0.5) do
 		at += 1 / 60
@@ -62,10 +77,10 @@ local function run(seconds, input)
 			end
 			last[name] = cf
 		end
-		if i % 2 == 0 then table.insert(frames, record(s)) end
+		if ARGS[1] == "jerk" then jolt(pose) else table.insert(frames, record(s)) end
 	end
 end
-local function mark(text) table.insert(marks, string.format('[%d,"%s"]', #frames, text)) end
+local function mark(text) section = text table.insert(marks, string.format('[%d,"%s"]', #frames, text)) end
 local function attack(name)
 	mark(name)
 	run(KM.Moves[name].frames / 60, function(i) return { mode = "fighting", move = name, frame = i } end)
@@ -144,6 +159,14 @@ if ARGS[1] == "hits" then -- whom each attack strikes, and whether the server's 
 		for f = 46, 55 do KA.touch("Lash", f, f + 1, b.root.CFrame, Vector3.new(30, 0, 0), Vector3.new(30, 5, 0), 1.35) count += 1 end
 	end
 	print(string.format("server: %.1f us for one target in one frame", (os.clock() - c) / count * 1e6))
+	return
+end
+if ARGS[1] == "jerk" then
+	S.all()
+	local list = {}
+	for kind, j in pairs(jolts) do table.insert(list, { j[1], kind, j[2], j[3] }) end
+	table.sort(list, function(a, b) return a[1] > b[1] end)
+	for i = 1, math.min(#list, 25) do print(string.format("%5.2f deg  %-34s %-14s at %.2f s", table.unpack(list[i]))) end
 	return
 end
 S[ARGS[1]]()
