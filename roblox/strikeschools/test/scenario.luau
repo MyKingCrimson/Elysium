@@ -1,0 +1,156 @@
+-- Plays strikes through the real StrikeFX and StrikeSchools at every quality level and checks that nothing errors, every effect
+-- ends and gives its pieces back, the caps hold and the flash gate lets at most three big flashes through in a second.
+local M, StrikeFX, Schools, DATA = ...
+local vec, CFrame = M.vec, M.CFrame
+local storage, players, heartbeat = M.service("ReplicatedStorage"), M.service("Players"), M.service("RunService").Heartbeat
+local ws = M.env.workspace
+local now = 100
+local remote = M.new("RemoteEvent")
+remote.Name = "CombatRemote"
+remote.OnClientEvent = M.signal()
+remote.Parent = storage
+
+local function fighter(name, at, look)
+	local m = M.new("Model")
+	m.Name = name
+	M.new("Humanoid").Parent = m
+	for _, part in { "HumanoidRootPart", "UpperTorso" } do
+		local p = M.new("Part")
+		p.Name = part
+		p.CFrame = CFrame.lookAt(at, at + look)
+		p.Parent = m
+	end
+	local blade = M.new("Part")
+	blade.Name = "Blade"
+	blade.CFrame = CFrame.new(at)
+	blade.Parent = m
+	local angle = { v = 0 }
+	local function along(r) return function()
+		local a = angle.v
+		return at + look * (math.sin(a) * r) + look:Cross(vec(0, 1)) * (-math.cos(a) * r) + vec(0, 1 - a * 0.9, 0)
+	end end
+	local trail = M.new("Trail")
+	trail.Name = "SwingTrail"
+	trail.Color = M.env.ColorSequence.new(M.env.Color3.new(1, 0.5, 0.2))
+	for _, e in { { "TrailBase", 1.5, "Attachment0" }, { "TrailTip", 5, "Attachment1" } } do
+		local a = M.new("Attachment")
+		a.Name = e[1]
+		a.d.follow = along(e[2])
+		a.Parent = blade
+		trail[e[3]] = a
+	end
+	trail.Parent = blade
+	m.Parent = ws
+	ws.DescendantAdded:fire(trail)
+	return { model = m, trail = trail, angle = angle }
+end
+
+local peakBeams, peakLights = 0, 0
+local flashes = {}
+local function frame(dt)
+	now += dt
+	M.set(now)
+	heartbeat:fire(dt)
+	local beams, lights = 0, 0
+	for _, d in ws:GetDescendants() do
+		if d.d.ClassName == "Beam" and d.Enabled then beams += 1 end
+		if d.d.ClassName == "PointLight" then
+			lights += 1
+			if d.Brightness >= DATA.Schools.Rows.storm.Light.Brightness - 0.01 and not d.d.seen then
+				d.d.seen = true
+				table.insert(flashes, now)
+			end
+		end
+	end
+	peakBeams, peakLights = math.max(peakBeams, beams), math.max(peakLights, lights)
+end
+local function rest(seconds, dt) for _ = 1, math.ceil(seconds / dt) do frame(dt) end end
+local function swing(list, target, kind, dt, hitAt)
+	for _, f in list do
+		f.angle.v = 0
+		f.trail.Lifetime = if kind == "light" then 0.11 else 0.26
+		f.trail.Enabled = true
+	end
+	local steps = math.max(3, math.floor(0.16 / dt))
+	for i = 1, steps do
+		for _, f in list do f.angle.v = math.pi * i / steps end
+		frame(dt)
+		if hitAt == i then for _, f in list do remote.OnClientEvent:fire("Hit", target.model, f.model, "Torso", "L", kind == "finisher", { kind = kind, reaction = "flinch" }) end end
+	end
+	for _, f in list do f.trail.Enabled = false end
+	if hitAt == "late" then
+		frame(dt)
+		for _, f in list do remote.OnClientEvent:fire("Hit", target.model, f.model, "Torso", "L", kind == "finisher", { kind = kind, reaction = "stagger" }) end
+	end
+end
+
+local me = players.LocalPlayer
+
+StrikeFX.start()
+local a = {}
+for i = 1, 4 do a[i] = fighter("A" .. i, vec(-4, 3, (i - 2.5) * 2), vec(1)) end
+local foe = fighter("Foe", vec(0, 3, 0), vec(-1))
+
+print(("%-7s %5s  %9s %7s"):format("school", "level", "beams", "lights"))
+for _, school in { "plain", "fire", "storm", "sea", "holy", "blood" } do
+	for q = 0, 3 do
+		for _, clockTime in { 12, 23 } do
+			M.service("Lighting").ClockTime = clockTime
+			for _, dt in { 1 / 60, 1 / 20 } do
+				me:SetAttribute("Quality", q)
+				me.Character = if clockTime == 23 then foe.model else nil -- once as the one being hit
+				for _, f in a do f.model:SetAttribute("StrikeSchool", if school == "plain" then nil else school) end
+				peakBeams, peakLights = 0, 0
+				table.clear(flashes)
+				-- a full combo by four fighters at once, late hits and a finisher; then a miss; then a broken combo
+				for _, kind in { "light", "light", "heavy", "finisher" } do
+					swing(a, foe, kind, dt, if kind == "heavy" then "late" else 3)
+					rest(0.3, dt)
+				end
+				swing({ a[1] }, foe, "light", dt, nil)
+				rest(0.4, dt)
+				swing({ a[1] }, foe, "light", dt, 3)
+				rest(12, dt)
+				local s, t = StrikeFX.stats(), Schools.stats()
+				local where = school .. " level " .. q
+				assert(#M.errors == 0, where .. ": " .. tostring(M.errors[1]))
+				assert(s.effects == 0 or s.cracks > 0, where .. ": effects never ended: " .. s.effects)
+				assert(t.lights == 0 and t.splashes == 0, where .. ": lights or splashes left")
+				for name, n in t.elements do assert(n == 0, where .. ": " .. name .. " places not given back: " .. n) end
+				assert(peakLights <= DATA.Schools.Lights[q], where .. ": too many lights " .. peakLights)
+				for i = 4, #flashes do assert(flashes[i] - flashes[i - 3] >= 1 - 1e-6, where .. ": more than three flashes in a second") end
+				local live = 0
+				for _, d in ws:GetDescendants() do if d.d.ClassName == "Beam" and d.Enabled then live += 1 end end
+				assert(live == 0, where .. ": beams left on: " .. live)
+				if clockTime == 12 and dt < 0.02 then print(("%-7s %5d  %9d %7d"):format(school, q, peakBeams, peakLights)) end
+			end
+		end
+	end
+end
+-- reduced flashing: no storm flash at all
+me:SetAttribute("ReducedFlashing", true)
+for _, f in a do f.model:SetAttribute("StrikeSchool", "storm") end
+table.clear(flashes)
+swing(a, foe, "light", 1 / 60, 3)
+rest(1, 1 / 60)
+assert(#flashes == 0 and #M.errors == 0, "reduced flashing still flashes")
+-- far away: only the cut
+ws.CurrentCamera.CFrame = CFrame.lookAt(vec(0, 7, 90), vec(0, 3, 0))
+for school in DATA.Schools.Rows do
+	for _, f in a do f.model:SetAttribute("StrikeSchool", school) end
+	swing(a, foe, "light", 1 / 60, 3)
+	for _, n in Schools.stats().elements do assert(n == 0, "an element was drawn beyond Far") end
+	rest(1, 1 / 60)
+end
+-- stopped in the middle of everything, then started again
+ws.CurrentCamera.CFrame = CFrame.lookAt(vec(0, 7, 14), vec(0, 3, 0))
+for i, school in { "fire", "sea", "blood", "storm" } do a[i].model:SetAttribute("StrikeSchool", school) end
+swing(a, foe, "heavy", 1 / 60, 3)
+StrikeFX.stop()
+StrikeFX.start()
+for _, f in a do ws.DescendantAdded:fire(f.trail) end
+swing(a, foe, "heavy", 1 / 60, 3)
+rest(10, 1 / 60)
+assert(#M.errors == 0, tostring(M.errors[1]))
+print("beams made in all: " .. (M.made.Beam or 0) .. ", emitters: " .. (M.made.ParticleEmitter or 0))
+print("ALL PASSED")

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every number and colour of the strike effects (sword wind, blood, cracks in walls and floors), read by StrikeFX.
 -- Dependencies: ElysiumTheme (colours, through the world tone).
--- Public: the config table: Range, Assets, Trail, Crescent, Wind, Contact, Blood, Crack, Debris.
+-- Public: the config table: Range, Assets, Colors, Trail, Ribbon, Crescent, Wind, Contact, Schools, Blood, Crack, Debris.
 
 local Theme = require((script.Parent :: Instance):WaitForChild("ElysiumTheme")) :: any
 
@@ -23,16 +23,27 @@ local StrikeData = {
 		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
 		InkBody = 108771891169122, -- [ink_body.png]
 		InkRim = 137577353729268, -- [ink_rim.png]
+		-- School strikes, painted by roblox/models/strikefx/school_textures.py (out/schools). White masks, tinted by Theme.Strike.
+		-- 0 = not uploaded yet: the element is drawn with the plain stand-in named in Schools.StandIn, or as a flat band.
+		StrikeCut = 0, -- [strike_cut.png] bright at the blade's edge, gone at its root
+		FireStrikeFlame = 0, -- [fire_strike_flame.png] 4x4 flipbook, one flame eroding
+		StrikeGlow = 0, -- [strike_glow.png] soft round dot: embers, motes
+		StormStrikeBolt = 0, -- [storm_strike_bolt.png] hard core in a soft glow
+		SeaStrikeWater = 0, -- [sea_strike_water.png] torn water strip
+		SeaStrikeFoam = 0, -- [sea_strike_foam.png] foam lace on the ground
+		SeaStrikeDrop = 0, -- [sea_strike_drop.png] torn drop of a splash
+		HolyStrikeShaft = 0, -- [holy_strike_shaft.png] soft shaft of light
+		BloodStrikeSplash = 0, -- [blood_strike_splash.png] one strand of a blood strike's splash
 	},
 
 	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the
 	-- attributes named in Attributes (a Color3 on the character model: a skill, a curse, a faction can set them).
-	-- Order: character attribute, then FxColor (rim only), then the weapon's entry, then the defaults.
+	-- Order: character attribute, then the school of the strike (Schools), then FxColor (rim only), then the weapon's entry, then the defaults.
 	Colors = {
-		Body = Theme.Color.Bg, -- the dark body of the stroke and crescent
-		Rim = Theme.Color.Ink, -- the light edge, and the starburst, core frame, sparks, thrust ring and speed lines
+		Body = Theme.Strike.Cut, -- the body of the stroke and crescent (plain white: owner, Dec 21)
+		Rim = Theme.Strike.Cut, -- the light edge, and the starburst, core frame, sparks, thrust ring and speed lines
 		Weapons = {
-			-- example: Katana = { Body = Theme.Color.Bg, Rim = Theme.Color.Gold },
+			-- example: Katana = { Body = Theme.Strike.Cut, Rim = Theme.Color.Gold },
 		},
 		Attributes = { Body = "StrikeBody", Rim = "StrikeRim" },
 	},
@@ -41,7 +52,7 @@ local StrikeData = {
 	-- so the stroke is drawn exactly where each blade travels. Only when Assets.InkTrail is set.
 	Trail = {
 		LifeScale = 1.6, -- the stroke lingers this much longer than the combat client's trail
-		KeepTint = 0.35, -- share of the combat client's colour mixed into the rim (a heavy's alarm tint stays readable), unless a colour is set
+		KeepTint = 0, -- share of the combat client's colour mixed into the rim: none, a plain strike is white (the heavy's warning is its wind-up glint)
 		LightEmission = 0, -- two-value ink: no glow
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
@@ -65,12 +76,14 @@ local StrikeData = {
 		TaperCurve = 0.7,
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
 		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
-		Alpha = { 0.15, 0 }, -- starting transparency, light to heavy
+		Alpha = { 0.1, 0 }, -- starting transparency, light to heavy
+		FlatAlpha = 0.6, -- the same for the body while its texture (StrikeCut) is missing: a flat band must stay thin
+		LightEmission = 0.6, -- 1 = pure light (lost on bright ground), 0 = paint
 		Linger = { 0.18, 0.3 }, -- seconds it stays after the blade stops, light to heavy
 		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
 		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)
-		Textures = { Body = 0, Rim = 0 }, -- optional ink grain across the band (0 = flat colour)
+		Textures = { Body = "StrikeCut" }, -- Assets key; the image fades from the edge to the root across the band
 		Pool = 8, -- ribbons kept ready
 	},
 
@@ -131,7 +144,7 @@ local StrikeData = {
 	},
 
 	-- Where a hit lands: a small stack of short layers (the Archived recipe), at the blade's tip, thrown along
-	-- the blade's travel. Layers without an uploaded image are skipped. Count tables are by quality level.
+	-- the blade's travel. Layers without an uploaded image are skipped. Flash = a big hard flash: only while the safety gate (Schools.Flash) allows it. Count tables are by quality level.
 	Contact = {
 		Kinds = { light = 0.3, sprint = 0.55, air = 0.55, heavy = 0.8, skill = 0.8, finisher = 1 }, -- strength; other kinds draw no contact
 		Slots = 6, -- hits drawn at once (round robin)
@@ -139,7 +152,7 @@ local StrikeData = {
 		Remember = 0.35, -- seconds a finished swing still counts as the one that landed
 		Layers = {
 			Starburst = { Asset = "Starburst", Flipbook = true, Life = { 0.12, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.2, 2.6 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
-			Core = { Asset = "Core", Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
+			Core = { Asset = "Core", Flash = true, Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.6, 3.6 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
 			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- flat short slivers that stay within a body width: a flash, not debris (critic)
 			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
@@ -147,10 +160,127 @@ local StrikeData = {
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
-		-- the body that was hit flashes wine for an instant (Highlight; the engine allows 31 at once)
-		Flash = { Color = Theme.Color.WineSoft, Alpha = 0.6, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
+		-- the body that was hit flashes in the strike's own rim colour (Highlight; the engine allows 31 at once); Reduced = its alpha with the reduced flashing setting
+		Flash = { Alpha = 0.6, Reduced = 0.85, In = 0.08, Out = 0.12, Max = { [0] = 2, 4, 6, 8 } },
 		-- heavies and finishers: ink speed lines shoot along the ground under the striker
 		Lines = { From = 0.75, Count = { [0] = 0, 3, 5, 6 }, Length = { 2, 4 }, Width = { 0.04, 0.08 }, Thick = 0.02, Side = 1.6, Start = { -1, 1 }, Travel = 5, Seconds = 0.25, Lift = 0.03, Down = 7, Tint = "Rim", Color = Theme.Color.Ink },
+	},
+
+	-- One row per school of magic (looks approved by the owner Dec 21-22; previews: tools/strikepreview/scene3d).
+	-- A character strikes in a school while the server attribute Attribute names it (StrikeSchoolServer); without it the
+	-- strike is plain white. Looks only: hit timing, range and damage never depend on a row.
+	-- Every { [0] = ... } table is by quality level: level 0 keeps one simple shape per school so it can still be told apart.
+	Schools = {
+		Attribute = "StrikeSchool",
+		Order = { "fire", "storm", "sea", "holy", "blood" },
+		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
+		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
+		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
+		-- flashing safety, for every strike of every player together on this screen: at most PerSecond big flashes in any
+		-- second, one per strike, none at all while the player attribute Attribute is on (menu: Settings, Flashes)
+		Flash = { PerSecond = 3, Attribute = "ReducedFlashing" },
+		Lights = { [0] = 0, 1, 3, 4 }, -- point lights at once (no shadows)
+		Nodes = { [0] = 6, 12, 24, 36 }, -- emitter points, reused round robin
+		StandIn = { FireStrikeFlame = "Dust", StrikeGlow = "Spark", SeaStrikeFoam = "Dust", SeaStrikeDrop = "Spark" },
+		-- Cut: colours of the ribbon, seconds it lingers, how far it spreads and drifts.  Life: seconds the element lasts.
+		-- Cap: elements of this school alive at once (fire: burning swings).
+		Rows = {
+			fire = {
+				Name = "Fire", Element = "Fire",
+				Cut = { Body = Theme.Strike.FireHot, Rim = Theme.Strike.FireCore, Linger = { 0.1, 0.12 } },
+				Light = { Color = Theme.Strike.Fire, Brightness = 2.4, Range = 14, Fade = 0.35 },
+				Cap = { [0] = 2, 2, 4, 6 },
+				-- flames are born along the blade's path: dark soft bodies first, bright cores over them, a few embers
+				Spacing = { [0] = 2.6, 1.8, 1.2, 0.9 }, -- studs of blade path per flame point
+				Along = 0.85, -- where on the blade (0 = root, 1 = tip)
+				Carry = 0.3, -- push along the cut: studs/s2 per stud/s of the blade
+				OnHit = 3, -- a hit burns like this many flame points at once
+				Puffs = {
+					Body = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.38, 0.5 }, Speed = { 1, 3 }, Spread = 25, Rise = 9, Drag = 3, Size = { 1.5, 2.3 }, Alpha = { 0.3, 0.75 }, Emission = 0.15, Colors = { Theme.Strike.Fire, Theme.Strike.FireDeep }, ZOffset = 0, Count = { [0] = 1, 1, 1, 2 } },
+					Core = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.26, 0.36 }, Speed = { 1, 3 }, Spread = 20, Rise = 9, Drag = 3, Size = { 1, 1.4 }, Alpha = { 0.05, 0.6 }, Emission = 0.9, Colors = { Theme.Strike.FireCore, Theme.Strike.FireHot, Theme.Strike.Fire }, ZOffset = 0.6, Count = { [0] = 0, 1, 1, 1 } },
+					Ember = { Asset = "StrikeGlow", Life = { 0.4, 0.8 }, Speed = { 3, 8 }, Spread = 60, Rise = 5, Drag = 2, Size = { 0.12, 0.03 }, Alpha = { 0, 0.5 }, Emission = 1, Colors = { Theme.Strike.FireHot }, ZOffset = 1, Count = { [0] = 0, 0, 1, 1 } },
+				},
+			},
+			storm = {
+				Name = "Storm", Element = "Storm",
+				Cut = { Body = Theme.Strike.Storm, Rim = Theme.Strike.StormCore, Linger = { 0.1, 0.12 } },
+				Light = { Color = Theme.Strike.Storm, Brightness = 7, Range = 16, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
+				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
+				-- one bolt along the cut that takes a new shape at each of Shapes, never dark in between, thinning to the end
+				Shapes = { 0, 0.067, 0.134, 0.2 },
+				Along = 0.85, From = 0.3, -- the bolt runs over the last part of the cut
+				Splits = { [0] = 1, 1, 2, 2 }, Base = 4, Rough = { 0.3, 0.2 }, -- Base pieces, each broken in two Splits times
+				Branches = { [0] = 0, 1, 2, 3 }, BranchReach = 3.5,
+				Width = { 1.6, 0.25 }, BranchWidth = { 0.6, 0 }, -- blade end to tail, studs (glow included)
+				CoreShare = 0.22, -- white core, share of the glow's width
+				Puffs = {
+					Star = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 6, 12 }, Spread = 180, Drag = 8, Size = { 0.3, 0 }, Alpha = { 0, 0.2 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.StormCore }, ZOffset = 1.5, Count = { [0] = 3, 4, 5, 6 } },
+					Ground = { Asset = "Spark", Life = { 0.25, 0.35 }, Speed = { 5, 10 }, Spread = 50, Rise = -36, Size = { 0.14, 0.03 }, Alpha = { 0, 0.4 }, Emission = 1, Velocity = true, Colors = { Theme.Strike.Storm }, ZOffset = 0.5, Count = { [0] = 0, 0, 4, 6 } },
+				},
+			},
+			sea = {
+				Name = "Sea", Element = "Sea",
+				Cut = { Body = Theme.Strike.SeaPale, Rim = Theme.Strike.SeaFoam, Linger = { 0.08, 0.1 } },
+				Water = Theme.Strike.Sea, Foam = Theme.Strike.SeaFoam,
+				NightBody = 0.6, NightEdge = 0.95, -- brightness at night: water dark, foam edge kept readable; the sea gives no light
+				Life = 0.8, Cap = { [0] = 1, 2, 2, 3 },
+				-- heavy strips of water on a leash: thrown off the blade, joined by soft springs, they overshoot, fall and pour out
+				Strands = { -- Share = width, Delay = seconds behind the blade, Drag, Side = studs off the path
+					{ Share = 1, Delay = 0, Drag = 6, Side = 0 },
+					{ Share = 0.42, Delay = 0.02, Drag = 8, Side = 0.35 },
+					{ Share = 0.34, Delay = 0.04, Drag = 11, Side = -0.3 },
+				},
+				Count = { [0] = 1, 1, 2, 3 }, -- strands drawn
+				Points = { [0] = 5, 6, 8, 9 }, -- points per strand
+				Along = 0.92, Gap = 1.2, Carry = 0.4, -- Gap = studs of path between two points; Carry = share of the blade's speed
+				 MaxSpeed = 34, FallAfter = 0.12, Gravity = 60, Spring = 90, Rest = 0.7,
+				Width = 1.7, EdgeShare = 0.3, FoamFrom = 1, -- EdgeShare = the foam lip's width; FoamFrom = lowest level that draws it
+				Puffs = {
+					Crown = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.42 }, Speed = { 9, 15 }, Spread = 38, Rise = -30, Size = { 0.65, 0.35 }, Alpha = { 0.1, 0.7 }, Emission = 0, Velocity = true, Colors = { Theme.Strike.SeaFoam, Theme.Strike.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 7, 9 } },
+					Lace = { Asset = "SeaStrikeFoam", Flat = true, Life = { 0.4, 0.5 }, Speed = { 0.05, 0.05 }, Spread = 0, Size = { 1.5, 3.4 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { Theme.Strike.SeaFoam }, Count = { [0] = 0, 1, 1, 1 } },
+				},
+			},
+			holy = {
+				Name = "Holy", Element = "Holy",
+				-- the cut hangs dead still, then hands its light over to straight parallel shafts on the one who was hit
+				Cut = { Body = Theme.Strike.Holy, Rim = Theme.Strike.Cut, Linger = { 0.35, 0.35 }, Still = true },
+				Light = { Color = Theme.Strike.Holy, Brightness = 1.6, Range = 14, Fade = 0.95, Rise = 0.15 },
+				Life = 0.8, Cap = { [0] = 1, 2, 3, 4 },
+				Shafts = { -- Side = studs across the view from the middle one, Strength = 1 - transparency; the first ones are kept at low levels
+					{ Side = 0, Strength = 0.6, Width = 2.2, Height = 11 },
+					{ Side = -1.6, Strength = 0.42, Width = 1.2, Height = 9.4 },
+					{ Side = 1.4, Strength = 0.42, Width = 0.9, Height = 8.6 },
+					{ Side = -2.8, Strength = 0.25, Width = 0.7, Height = 8.2 },
+					{ Side = 3.5, Strength = 0.25, Width = 1.4, Height = 9 },
+				},
+				Count = { [0] = 1, 3, 5, 5 },
+				Lean = 8, -- degrees, all the same way: parallel is what tells light from fire
+				Start = 0.12, Swell = 0.18, Release = 0.35, ReleaseTime = 0.45, Edge = 2.5, -- the dark rises from the ground as one soft edge, Edge studs deep
+				Puffs = {
+					Mote = { Asset = "StrikeGlow", Life = { 0.5, 0.7 }, Speed = { 2, 5 }, Spread = 70, Drag = 3, Size = { 0.16, 0.05 }, Alpha = { 0.3, 0.8 }, Emission = 1, Colors = { Theme.Strike.Holy }, ZOffset = 0.5, Count = { [0] = 0, 0, 4, 6 } },
+				},
+			},
+			blood = {
+				Name = "Blood", Element = "Blood",
+				-- a thin plain cut darkened toward wine; then the owner's wish (Dec 22): it splashes out behind the one who was
+				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
+				Cut = { Body = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.45), Rim = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.25), Linger = { 0.08, 0.08 }, Width = 0.6 },
+				Body = Theme.Strike.Blood, Edge = Theme.Strike.BloodEdge,
+				NightEdge = 1.5, -- the edge glows half as much again at night, the body stays
+				Life = 1.5, -- seconds after the last hit before a broken combo's blood fades
+				Fade = 0.35, Longest = 8, -- seconds a splash can hang at most, however long the combo
+				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
+				Strands = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, -- strands per splash, curved pieces per strand
+				Width = { 0.85, 0.12 }, EdgeShare = 1.45, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
+				Out = 1.15, Length = { 2.6, 5 }, Fan = 0.75, Lift = 0.42, Throw = 7.5, -- studs behind the body it starts, reach, spread along the cut, upward lean, how fast it is thrown
+				Sway = 0.38, SwayRate = 1.9, Ripple = 0.5, -- studs it flows; a later hit knocks the older liquid this far
+				Return = { After = 0.55, Time = 0.5, Stagger = 0.4, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
+				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
+				Puffs = {
+					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 8, 15 }, Spread = 28, Drag = 6, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
+				},
+			},
+		} :: { [string]: any },
 	},
 
 	-- Blood from a hit on flesh: drops thrown along the blow that splash where they land and fade.

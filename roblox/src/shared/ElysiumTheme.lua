@@ -44,6 +44,7 @@ UI.Color = {
 	Tide = hex("#8FB0D6"),
 	-- Kairos (owner, Dec 17): the whole city in a greyed green between verdigris and tide
 	KairosGreen = hex("#8EA99E"),
+	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	Health = hex("#C4605A"), -- wine
 	Stamina = hex("#7FB09A"), -- verdigris
 	Mana = hex("#8FB0D6"), -- tide
@@ -53,6 +54,15 @@ UI.Color = {
 	Abyss = hex("#050404"),
 	Fog = hex("#4D463F"),
 	Wax = hex("#8F3C3C"),
+}
+-- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
+UI.Strike = {
+	Cut = hex("#FFFFFF"), -- the plain strike
+	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
+	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"),
+	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
+	Holy = UI.Color.CastGold,
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 -- BackgroundTransparency for the tokens that carry an alpha.
 UI.Alpha = { Wash = 0.9, HudPlate = 0.1, Scrim = 0.53 }

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the look of strikes (client): the ink stroke each blade draws (its own swing trail, restyled), the crescent that flies off
 -- the real arc, the contact stack where a hit lands, blood thrown by a hit, cracks where a body is driven into a wall or the floor.
--- Dependencies: StrikeData, ObjectPool, LimbData, GrassSystem (optional, wind lays the grass); the combat client's swing trails (SwingTrail) and CombatRemote "Hit".
+-- Dependencies: StrikeData, StrikeSchools (fire, storm, sea, holy, blood on top of the white strike), ObjectPool, LimbData, GrassSystem (optional, wind lays the grass); the combat client's swing trails (SwingTrail) and CombatRemote "Hit".
 -- Public: StrikeFX.start(), .stop(), .stats(), .crack(position, normal, colour?, material?), .blood(target, attacker, region?, kind). Asset ids and numbers: StrikeData.
 
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
@@ -21,10 +22,10 @@ local TAU = math.pi * 2
 local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon? }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment } }
 type Swing = { tip: Vector3, dir: Vector3?, thrust: boolean, at: number }
-type Colours = { body: Color3, rim: Color3 }
+type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
 
 local player = Players.LocalPlayer
@@ -139,18 +140,21 @@ local function colourAttr(body: Model?, name: string): Color3?
 	return if typeof(value) == "Color3" then value else nil
 end
 
--- The strike colours of a body: its own attributes, then FxColor (rim), then its weapon's entry, then the defaults.
+-- The strike colours of a body: its own attributes, then the school it strikes in, then FxColor (rim), then its weapon's entry, then the defaults.
 -- combatTint is the combat client's swing colour (a heavy's alarm), mixed into a default rim only.
 local function coloursOf(body: Model?, combatTint: Color3?): Colours
 	local weapon = body and body:GetAttribute("Weapon")
 	local own = if type(weapon) == "string" then COLORS.Weapons[weapon] else nil
-	local rim = colourAttr(body, COLORS.Attributes.Rim) or colourAttr(body, "FxColor") or (own and own.Rim)
+	local row = Schools.rowOf(body)
+	local cut = row and row.Cut
+	local rim = colourAttr(body, COLORS.Attributes.Rim) or (cut and cut.Rim) or colourAttr(body, "FxColor") or (own and own.Rim)
 	if not rim then
 		rim = if combatTint then COLORS.Rim:Lerp(combatTint, TRAIL.KeepTint) else COLORS.Rim
 	end
 	return {
-		body = colourAttr(body, COLORS.Attributes.Body) or (own and own.Body) or COLORS.Body,
+		body = colourAttr(body, COLORS.Attributes.Body) or (cut and cut.Body) or (own and own.Body) or COLORS.Body,
 		rim = rim :: Color3,
+		cut = cut,
 	}
 end
 
@@ -611,14 +615,14 @@ local function ribbonParent(): Part
 	return part
 end
 
-local function newBeam(a0: Attachment, a1: Attachment, texture: number, parent: Instance): Beam
+local function newBeam(a0: Attachment, a1: Attachment, texture: string?, parent: Instance): Beam
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	beam.FaceCamera = false
 	beam.LightInfluence = 0
-	beam.LightEmission = 0
+	beam.LightEmission = RIB.LightEmission
 	beam.Segments = RIB.Segments
-	local id = assetId(texture)
+	local id = if texture then assetId((ASSETS :: any)[texture]) else nil
 	if id then
 		beam.Texture = id
 		beam.TextureMode = Enum.TextureMode.Stretch
@@ -644,7 +648,7 @@ local function takeRibbon(): Ribbon?
 		end
 		for k = 1, RIB.Keys - 1 do
 			made.body[k] = newBeam(made.inner[k], made.inner[k + 1], RIB.Textures.Body, parent)
-			made.rim[k] = newBeam(made.edge[k], made.edge[k + 1], RIB.Textures.Rim, parent)
+			made.rim[k] = newBeam(made.edge[k], made.edge[k + 1], nil, parent)
 			made.rim[k].ZOffset = RIB.RimZ
 		end
 		ribbon = made
@@ -703,7 +707,10 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	local keys = math.min(#tips, RIB.Keys)
 	local tipsK, basesK = tips, bases
 	if #tips > RIB.Keys then tipsK, basesK = resamplePairs(tips, bases, keys) end
-	local grow = 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
+	local cut = colours.cut
+	local still = cut ~= nil and cut.Still == true
+	local grow = if still then 1 else 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
+	local thin = if cut then cut.Width or 1 else 1
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
 		local base, tip = basesK[k], tipsK[k]
@@ -715,12 +722,13 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local a = base + blade * RIB.Inner + shift
 		local b = base + blade * RIB.Outer + shift
 		local s = (k - 1) / (keys - 1)
-		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve)
+		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve) * thin
 		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
 		blades[k] = blade
 		widths[k] = (b - a).Magnitude * taper
 	end
 	local alpha = lerp(RIB.Alpha[1], RIB.Alpha[2], strength)
+	local bodyAlpha = if assetId((ASSETS :: any)[RIB.Textures.Body]) then alpha else math.max(alpha, RIB.FlatAlpha)
 	local rimShare = RIB.Rim
 	local frames: { CFrame? } = {}
 	local tangents: { Vector3 } = {}
@@ -750,13 +758,17 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local curve = (mids[k + 1] - mids[k]).Magnitude / 3
 		local c0 = (tangents[k].Magnitude > 0 and curve) or 0
 		local c1 = (tangents[k + 1].Magnitude > 0 and curve) or 0
-		-- dissolve: the tail goes first
+		-- dissolve: the tail goes first; a still cut hangs, then dims as one line
 		local f0 = math.clamp(u * 1.6 - s0 * 0.6, 0, 1) ^ 1.2
 		local f1 = math.clamp(u * 1.6 - s1 * 0.6, 0, 1) ^ 1.2
-		local t = NumberSequence.new(alpha + (1 - alpha) * f0, alpha + (1 - alpha) * f1)
+		if still then
+			f0 = math.clamp((u - 0.4) / 0.6, 0, 1)
+			f1 = f0
+		end
 		for _, beam in { body, rim } do
 			beam.CurveSize0, beam.CurveSize1 = c0, c1
-			beam.Transparency = t
+			local a = if beam == body then bodyAlpha else alpha
+			beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
 		end
 		body.Width0, body.Width1 = widths[k], widths[k + 1]
 		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
@@ -776,8 +788,10 @@ local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, headi
 		centre = pivotOf(p, r)
 		if centre and (tips[#tips] - centre).Magnitude > CRES.MaxRadius then centre = nil end
 	end
-	local seconds = lerp(RIB.Linger[1], RIB.Linger[2], strength)
-	local drift = lerp(RIB.Drift[1], RIB.Drift[2], strength)
+	local cut = s.colours.cut
+	local linger = if cut then cut.Linger else RIB.Linger
+	local seconds = lerp(linger[1], linger[2], strength)
+	local drift = if cut and cut.Still then 0 else lerp(RIB.Drift[1], RIB.Drift[2], strength)
 	local t0 = os.clock()
 	windAlive += 1
 	run({
@@ -830,6 +844,7 @@ end
 local function dropSampling(trail: Trail)
 	local s = sampling[trail]
 	if s and s.ribbon then giveRibbon(s.ribbon) end
+	if s and s.school then Schools.finish(s.school) end
 	sampling[trail] = nil
 end
 
@@ -851,7 +866,7 @@ local function beginSwing(trail: Trail)
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 	local ribbon = if RIB.Enabled then takeRibbon() else nil
 	if ribbon then hideTrail(trail) end
-	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon }
+	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon, school = Schools.begin(body, strengthOf(life), a1.WorldPosition) }
 end
 
 local function onTrailEnabled(trail: Trail)
@@ -869,6 +884,7 @@ local function onTrailEnabled(trail: Trail)
 		end
 		sampling[trail] = nil
 		emitWind(s)
+		if s.school then Schools.finish(s.school) end
 	end
 end
 
@@ -1194,8 +1210,8 @@ local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter
 	return e
 end
 
--- The body that was hit flashes wine for an instant.
-local function flash(target: Model)
+-- The body that was hit flashes in the strike's colour for an instant (a smooth swell, not a hard flash).
+local function flash(target: Model, colour: Color3)
 	local F = CONTACT.Flash
 	local cap = F.Max[level()] or 0
 	local h: Highlight? = nil
@@ -1215,7 +1231,8 @@ local function flash(target: Model)
 		h = made
 	end
 	local light = h :: Highlight
-	light.FillColor = F.Color
+	light.FillColor = colour
+	local peak = 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
 	light.FillTransparency = 1
 	light.Adornee = target
 	light.Parent = fxFolder()
@@ -1225,7 +1242,7 @@ local function flash(target: Model)
 			local t = now - t0
 			if t >= F.In + F.Out or not target.Parent then return false end
 			local a = if t < F.In then t / F.In else 1 - (t - F.In) / F.Out
-			light.FillTransparency = 1 - (1 - F.Alpha) * a
+			light.FillTransparency = 1 - peak * a
 			return true
 		end,
 		done = function()
@@ -1266,11 +1283,12 @@ local function speedLines(attacker: Model, strength: number, colour: Color3)
 end
 
 -- Where a hit lands: at the blade's tip, thrown along the blade's travel (else along the line between the two bodies).
-local function contact(target: Model, attacker: Model?, region: string?, kind: string)
+-- True when the strike's school draws its own blood.
+local function contact(target: Model, attacker: Model?, region: string?, kind: string): boolean
 	local strength = CONTACT.Kinds[kind]
-	if not strength then return end
+	if not strength then return false end
 	local host = hostOf(target, region)
-	if not host then return end
+	if not host then return false end
 	local q = level()
 	local swing = swingOf(attacker)
 	local colours = coloursOf(attacker)
@@ -1293,7 +1311,9 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			if q > 0 then chips(below.Position, below.Normal, surfaceColour(below), below.Material) end
 		end
 	end
-	local bleeds = (BLOOD.Drops[kind] or 0) > 0
+	local bright = Schools.allowFlash(attacker) -- one big flash per strike, few per second on the whole screen
+	local ownBlood = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
+	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
 	local thrust = swing ~= nil and swing.thrust
 	for layer, spec in CONTACT.Layers do
 		local count = spec.Count[q] or 0
@@ -1301,6 +1321,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			and (not spec.Blood or bleeds)
 			and (not spec.Thrust or thrust)
 			and (not spec.Finisher or finisher)
+			and (not spec.Flash or bright)
 		local e = if wanted then emitterFor(slot, layer, spec) else nil
 		if e and spec.Tint == "Rim" then e.Color = ColorSequence.new(colours.rim) end
 		if e then
@@ -1309,8 +1330,9 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			e:Emit(math.max(1, math.floor(count * (0.5 + 0.5 * strength) + 0.5)))
 		end
 	end
-	flash(target)
+	flash(target, colours.rim)
 	if attacker then speedLines(attacker, strength, colours.rim) end
+	return ownBlood
 end
 
 -- A body thrown by a hit: the first wall it meets cracks; a knockdown also cracks the floor it lands on.
@@ -1359,8 +1381,7 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	local by = if typeof(attacker) == "Instance" and attacker:IsA("Model") and attacker ~= target then attacker else nil
 	if finisher == true then kind = "finisher" end
 	local where = if type(region) == "string" then region else nil
-	contact(target, by, where, kind)
-	StrikeFX.blood(target, by, where, kind)
+	if not contact(target, by, where, kind) then StrikeFX.blood(target, by, where, kind) end
 	if finisher == true or (reaction and CRACK.Reactions[reaction]) then
 		watchThrow(target, by, if finisher == true then "knockdown" else reaction)
 	end
@@ -1377,6 +1398,7 @@ local function step(dt: number)
 		elseif #s.tips < 60 then
 			table.insert(s.tips, s.a1.WorldPosition)
 			table.insert(s.bases, s.a0.WorldPosition)
+			if s.school then Schools.feed(s.school, s.a1.WorldPosition, s.a0.WorldPosition, dt) end
 			local ribbon = s.ribbon
 			if ribbon then hideTrail(trail) end
 			if ribbon and #s.tips >= 2 then
@@ -1415,6 +1437,7 @@ end
 function StrikeFX.start()
 	if started then return end
 	started = true
+	Schools.init({ run = run, folder = fxFolder, ray = worldRay, level = level })
 	stepConnection = RunService.Heartbeat:Connect(step)
 	table.insert(connections, workspace.DescendantAdded:Connect(hookTrail))
 	for _, other in Players:GetPlayers() do
@@ -1443,6 +1466,7 @@ function StrikeFX.stop()
 	stepConnection = nil
 	for _, effect in effects do effect.done() end
 	table.clear(effects)
+	Schools.stop()
 	for _, entry in splats do give(entry.part) end
 	table.clear(splats)
 	for _, light in flashes do light:Destroy() end
