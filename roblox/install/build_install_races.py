@@ -93,7 +93,10 @@ end
 local function withKnownIds(source)
 \tlocal old = RS:FindFirstChild("RaceAssetIds")
 \tlocal known = {}
-\tif old then for name, id in string.gmatch(old.Source, '%["([%w_]+)"%] = (%d+)') do known[name] = id end end
+\tlocal uploaded = game:GetService("ServerStorage"):FindFirstChild("RaceFaceIds") -- by upload_faces.lua
+	for _, text in ipairs({ old and old.Source or "", uploaded and uploaded.Value or "" }) do
+		for name, id in string.gmatch(text, '%["([%w_]+)"%] = (%d+)') do known[name] = id end
+	end
 \tlocal missing = 0
 \tlocal filled = string.gsub(source, '%["([%w_]+)"%] = 0,', function(name)
 \t\tif known[name] and known[name] ~= "0" then return ('["%s"] = %s,'):format(name, known[name]) end

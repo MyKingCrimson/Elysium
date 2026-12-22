@@ -15,6 +15,9 @@ python3 ../test_races.py /path/to/luau
 python3 ../../install/build_install_races.py
 ```
 
-Then in Studio: upload the face PNGs (one sheet at a time, stop at any moderation notice), put their ids in
-`RaceAssetIds.lua` and rebuild the installer, import `race_parts.fbx`, and run `install_races.lua` in edit mode.
-It stops before changing any script while a picture id or a mesh is missing.
+Uploading the faces: `pack_faces.py <batches> <out>` packs the pictures into `faces-<n>.bin`, and `upload_faces.lua`
+(command bar, Edit mode) uploads one such file per run and keeps the ids in `ServerStorage.RaceFaceIds`. Look for a
+moderation notice after each run; the script stops at the first refused picture and never sends it twice.
+
+Then import `race_parts.fbx` and run `install_races.lua` in edit mode. It takes the ids from `RaceFaceIds` and stops
+before changing any script while a picture id or a mesh is missing. Copy the ids into `RaceAssetIds.lua` afterwards.
