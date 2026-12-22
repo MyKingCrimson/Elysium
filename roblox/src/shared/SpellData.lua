@@ -591,9 +591,10 @@ local MEND = {
 	Pieces = {
 		Folder = "WoundPieceMeshes", -- in ReplicatedStorage (not the module WoundPieces): one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
 		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Material: none = SmoothPlastic. Fabric and Leather are painted over in this game (their own brown shows through any tint)
 		Kinds = {
-			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
-			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
@@ -609,7 +610,8 @@ local MEND = {
 		SinkDeep = 0.03, -- studs
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
-		Lift = 0.004, -- studs off the surface
+		Lift = 0.012, -- studs off the surface
+		DrawnShade = 0.28, -- drawn garments are darker than their tint (the drawing has its own shading): torn cloth on them is taken this far to black
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Spare = 24, -- unused copies kept of each piece
 	},

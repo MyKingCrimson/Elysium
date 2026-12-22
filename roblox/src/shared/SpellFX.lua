@@ -1357,8 +1357,10 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.blocks and ready then return nil end
 	if def.piece then
 		local live: LiveMark = { part = nil :: any, host = host, axes = axes, def = def, alpha = 0, shade = host.Color, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
-		local turn = (def.turn or 0) + live.dturn
-		local curve
+		-- seat's axes are left-handed (across x up points into the body). A mesh in such a frame is inside out, so a piece
+		-- lies along -across, and its turn is counted the other way to lie as the drawn marks do.
+		local turn = -((def.turn or 0) + live.dturn)
+		local curve -- its x runs along the piece's own right, which is -across
 		if cover and piece and piece:IsA("MeshPart") then
 			-- a curved piece falls away to the sides (the same circle coverAt reads): the damage follows it down
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
@@ -1368,13 +1370,14 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 				return deep * math.sqrt(1 - math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost) ^ 2)
 			end
 			curve = function(x: number): number
-				return top(x0) - top(x0 + x)
+				return top(x0) - top(x0 - x)
 			end
 		end
-		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(), tint = cloth or (if piece then piece.Color else host.Color), skin = host.Color,
+		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
+			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif cloth then cloth elseif piece then piece.Color else host.Color, skin = host.Color,
 			quality = level(), turn = turn, healing = healing, curve = curve })
-		local spot, right, top, out = seat(live, MEND.Pieces.Lift)
-		wound.place(CFrame.fromMatrix(spot, right, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
+		local spot, across, top, out = seat(live, MEND.Pieces.Lift)
+		wound.place(CFrame.fromMatrix(spot, -across, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
 		wound.draw(nil)
 		live.wound = wound
 		return live

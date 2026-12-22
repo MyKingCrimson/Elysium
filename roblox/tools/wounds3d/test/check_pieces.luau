@@ -48,6 +48,17 @@ local LOOKS = {}
 for _, cause in { "cut", "pierce", "blunt" } do for tier = 1, 3 do table.insert(LOOKS, cause .. tier) end end
 local REGIONS = { "Head", "Eyes", "Torso", "Core", "LeftArm", "RightLeg" }
 local function fxParts() local f = workspace:FindFirstChild("ElysiumFx") or workspace:FindFirstChild("SpellFX") if f then return #f._kids end local n = 0 for _, k in workspace._kids do if k.ClassName == "Folder" then n += #k._kids end end return n end
+-- a mesh in a left-handed frame is inside out: only its far side is drawn (seen in Studio, Dec 22)
+local function mirrored()
+	for _, f in workspace._kids do
+		if f.ClassName ~= "Folder" then continue end
+		for _, part in f:GetDescendants() do
+			local weld = part.ClassName == "MeshPart" and part:FindFirstChild("Hold")
+			if weld and weld.Part0 and weld.C0.XVector:Cross(weld.C0.YVector):Dot(weld.C0.ZVector) < 0.9 then return part.Name end
+		end
+	end
+	return nil
+end
 local function sweep(label, level)
 	quality = level
 	local most, runs, least = 0, 0, 99
@@ -58,6 +69,7 @@ local function sweep(label, level)
 				local where = string.format("%s q%d %s %s %s", label, level, cover, region, look)
 				local drop = SpellFX.hold(char, region, look, 5)
 				check(drop ~= nil, where .. " shows nothing")
+				check(not mirrored(), where .. " is inside out: " .. tostring(mirrored()))
 				local n = fxParts()
 				most = math.max(most, n) least = math.min(least, n)
 				if drop then drop() end
