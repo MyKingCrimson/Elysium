@@ -199,7 +199,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil

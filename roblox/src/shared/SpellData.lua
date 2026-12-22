@@ -417,9 +417,10 @@ local PIECE_WORN = {
 	cloth = { cut = { { "Cloth", 0.6 }, { "Cloth", 1.05 }, { "Cloth", 1.3 } }, pierce = { { "Cloth", 0.32 }, { "Cloth", 0.42 }, { "Cloth", 0.55 } } },
 	leather = { cut = { { "Leather", 0.6 }, { "Leather", 1.05 }, { "Leather", 1.3 } }, pierce = { { "Leather", 0.32 }, { "Leather", 0.42 }, { "Leather", 0.55 } } },
 	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
+	mail = { cut = { nil :: any, { "Mail", 0.9 }, { "Mail", 1.15 } }, pierce = { nil :: any, { "Mail", 0.36 }, { "Mail", 0.48 } } },
 }
 -- how damage lies on each region: share of its torso length, degrees
-local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.95, -14 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
+local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.55, -8 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
 -- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
 local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.45 }, Open = { "Line", 0.8 } }
 -- skin drawings a ring of light draws together as they heal
@@ -590,11 +591,13 @@ local MEND = {
 	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
 	Pieces = {
 		Folder = "WoundPieceMeshes", -- in ReplicatedStorage (not the module WoundPieces): one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
-		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it (Inside = its colour, else the skin's), Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
 		-- Material: none = SmoothPlastic. Fabric and Leather are painted over in this game (their own brown shows through any tint)
 		Kinds = {
 			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
 			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			-- burst rings show the dark padding under them, not skin
+			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Lighten = 0.3, Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
@@ -613,6 +616,7 @@ local MEND = {
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
+		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Spare = 24, -- unused copies kept of each piece
 	},

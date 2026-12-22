@@ -1240,6 +1240,11 @@ local function drawMark(live: LiveMark, u: number)
 	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean))
 end
 
+-- How far a worn mesh still stands out at `share` (-1 to 1) of its half width across, as a share of its depth.
+local function bulge(share: number, round: number): number
+	return math.max(0, 1 - math.abs(share) ^ round) ^ (1 / round)
+end
+
 -- How far a box reaches from its centre along a direction, both given in the host's space.
 local function reach(rel: CFrame, size: Vector3, axis: Vector3): number
 	return (math.abs(rel.XVector:Dot(axis)) * size.X + math.abs(rel.YVector:Dot(axis)) * size.Y + math.abs(rel.ZVector:Dot(axis)) * size.Z) / 2
@@ -1272,7 +1277,7 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 					top = surface + lift
 				elseif piece:IsA("MeshPart") then
 					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
-					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * math.sqrt(math.max(0, 1 - side * side))
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * bulge(side, if def.piece then MEND.Pieces.CurveRound else 2)
 				else
 					top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
 				end
@@ -1373,12 +1378,12 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		local turn = -((def.turn or 0) + live.dturn)
 		local curve -- its x runs along the piece's own right, which is -across
 		if cover and piece and piece:IsA("MeshPart") then
-			-- a curved piece falls away to the sides (the same circle coverAt reads): the damage follows it down
+			-- a curved piece falls away to the sides (the same curve coverAt reads): the damage follows it down
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			local wide, deep = math.max(reach(rel, piece.Size, axes[2]), 1e-3), reach(rel, piece.Size, axes[1])
 			local x0 = (def.at[1] + live.dx) * math.abs(axes[2]:Dot((measure or host).Size)) - rel.Position:Dot(axes[2])
 			local function top(x: number): number
-				return deep * math.sqrt(1 - math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost) ^ 2)
+				return deep * bulge(math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost), MEND.Pieces.CurveRound)
 			end
 			curve = function(x: number): number
 				return top(x0) - top(x0 - x)
