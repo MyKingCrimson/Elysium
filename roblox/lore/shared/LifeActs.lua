@@ -104,8 +104,8 @@ acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, 
 acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
 acts.carry_pole_rear = { pose = acts.carry_pole.pose }
 -- Bent over a barrel that rolls ahead: palms flat on the side toward them, pushing one after the other
-acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 24, 0, 0 }, LS = { 50, -20, 0 }, LE = { 24, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
-	swing = { RS = { 6, 0, 0, 1, 0.5 }, RE = { -10, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, LE = { -10, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }
+acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50, -20, 0 }, LE = { 28, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
+	swing = { RS = { 6, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
