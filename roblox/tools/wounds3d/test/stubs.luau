@@ -60,6 +60,7 @@ local Random = { new = function() return { NextNumber = function(_, a, b) return
 local Inst = {}
 Inst.__index = function(self, k)
 	if k == "Parent" then return rawget(self, "_parent") end
+	if k == "LocalTransparencyModifier" then return rawget(self, "_hidden") or 0 end
 	return Inst[k]
 end
 Inst.__newindex = function(self, k, v)
@@ -72,8 +73,15 @@ Inst.__newindex = function(self, k, v)
 		if k == "Transparency" and type(v) == "number" then assert(v >= -1e-6 and v <= 1 + 1e-6, k .. " out of range " .. v) end
 		if k == "Size" and getmetatable(v) == V3 then assert(v.X >= 0 and v.Y >= 0 and v.Z >= 0, "negative size") end
 		if k == "CFrame" then rawset(self, "Position", v.Position) end
-		rawset(self, k, v)
+		rawset(self, if k == "LocalTransparencyModifier" then "_hidden" else k, v) -- kept aside, so every change comes through here
+		for _, f in rawget(self, "_heard") and self._heard[k] or {} do f() end
 	end
+end
+function Inst:GetPropertyChangedSignal(k)
+	if not rawget(self, "_heard") then rawset(self, "_heard", {}) end
+	self._heard[k] = self._heard[k] or {}
+	local list = self._heard[k]
+	return { Connect = function(_, f) table.insert(list, f) return { Disconnect = function() table.remove(list, table.find(list, f)) end } end }
 end
 function Inst:FindFirstChild(name) for _, kid in self._kids do if kid.Name == name then return kid end end return nil end
 function Inst:FindFirstChildOfClass(class) for _, kid in self._kids do if kid.ClassName == class then return kid end end return nil end
@@ -85,7 +93,7 @@ function Inst:GetDescendants()
 	walk(self) return all
 end
 local BASE = { Part = true, MeshPart = true, WedgePart = true }
-function Inst:IsA(class) return self.ClassName == class or (class == "BasePart" and BASE[self.ClassName] == true) end
+function Inst:IsA(class) return self.ClassName == class or (class == "BasePart" and BASE[self.ClassName] == true) or (class == "Decal" and self.ClassName == "Texture") end
 function Inst:GetAttribute(name) return self._attrs[name] end
 function Inst:SetAttribute(name, value) self._attrs[name] = value end
 function Inst:Clear() end

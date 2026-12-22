@@ -59,6 +59,23 @@ local function mirrored()
 	end
 	return nil
 end
+-- first person: the camera hides the body, and what lies on it must go too (seen in Studio, Dec 22)
+local function unhidden(char)
+	local function set(v) for _, p in char:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier = v end end end
+	local function stray(v)
+		for _, f in workspace._kids do
+			if f.ClassName ~= "Folder" then continue end
+			for _, part in f:GetDescendants() do
+				if (part:IsA("BasePart") or part:IsA("Decal")) and part.LocalTransparencyModifier ~= v then return part.Name end
+			end
+		end
+		return nil
+	end
+	set(1)
+	local left = stray(1)
+	set(0)
+	return left or stray(0)
+end
 local function sweep(label, level)
 	quality = level
 	local most, runs, least = 0, 0, 99
@@ -70,6 +87,7 @@ local function sweep(label, level)
 				local drop = SpellFX.hold(char, region, look, 5)
 				check(drop ~= nil, where .. " shows nothing")
 				check(not mirrored(), where .. " is inside out: " .. tostring(mirrored()))
+				check(not unhidden(char), where .. " stays in view in first person: " .. tostring(unhidden(char)))
 				local n = fxParts()
 				most = math.max(most, n) least = math.min(least, n)
 				if drop then drop() end

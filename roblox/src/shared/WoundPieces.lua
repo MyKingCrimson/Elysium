@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
--- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), cleanup(), parts }, pooled().
+-- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,6 +31,7 @@ export type Wound = {
 	place: (rel: CFrame) -> (),
 	draw: (since: number?) -> (), -- seconds since the thread reached it; nil = open
 	light: (color: Color3, settle: Color3) -> (), -- a spell heals it: the thread glows in the spell's colour, then cools. Without it the thread is plain
+	hide: (amount: number) -> (), -- 0 shown .. 1 hidden on this client, with the body part it sits on (first person)
 	cleanup: () -> (),
 	parts: number,
 }
@@ -126,6 +127,7 @@ end
 
 local function give(piece: Piece)
 	piece.weld.Part0 = nil
+	piece.part.LocalTransparencyModifier = 0
 	poolOf(piece.name):give(piece.part)
 end
 
@@ -368,6 +370,17 @@ function Wounds.new(options: Options): Wound
 			light.Color = color
 			-- one soft swell as it closes, no flicker
 			light.Brightness = CFG.LampLight * (span(since, 0, 0.1) * (1 - span(since, TIME.Flash - 0.05, TIME.Flash + 0.3)) * 0.5 + flash * 0.5)
+		end
+	end
+
+	function wound.hide(amount: number)
+		for _, list in { bent, stitches } do
+			for _, piece in list do
+				piece.part.LocalTransparencyModifier = amount
+			end
+		end
+		for _, piece in { flap or false, ink or false, ring or false } do
+			if piece then piece.part.LocalTransparencyModifier = amount end
 		end
 	end
 

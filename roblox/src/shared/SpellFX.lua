@@ -1025,7 +1025,7 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection? }
 
 -- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
 -- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
@@ -1055,12 +1055,35 @@ local function detach(part: Part)
 	if weld then weld:Destroy() end
 end
 
+-- The camera hides a player's own body in first person; a mark goes and comes back with the part it lies on.
+local function followHiding(live: LiveMark)
+	local host = live.host
+	local function follow()
+		local amount = host.LocalTransparencyModifier
+		if live.wound then
+			live.wound.hide(amount)
+			return
+		end
+		live.part.LocalTransparencyModifier = amount
+		for _, child in live.part:GetChildren() do
+			if child:IsA("Decal") then child.LocalTransparencyModifier = amount end
+		end
+	end
+	live.hiding = host:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(follow)
+	if host.LocalTransparencyModifier > 0 then follow() end
+end
+
 local function dropMark(live: LiveMark)
+	if live.hiding then live.hiding:Disconnect() end
 	if live.wound then
 		live.wound.cleanup()
 		return
 	end
 	detach(live.part)
+	live.part.LocalTransparencyModifier = 0
+	for _, child in live.part:GetChildren() do
+		if child:IsA("Decal") then child.LocalTransparencyModifier = 0 end
+	end
 	giveMark(live.part)
 end
 
@@ -1524,6 +1547,7 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 				if mark then
 					marksAlive += 1
 					if not mark.wound then attach(mark) end
+					followHiding(mark)
 					table.insert(live, mark)
 				end
 			end
@@ -1575,6 +1599,7 @@ function Fx.hold(character: Model, regionId: string, severity: number | string, 
 					drawMark(mark, at)
 					attach(mark)
 				end
+				followHiding(mark)
 				heldAlive += 1
 				table.insert(marks, mark)
 			end
