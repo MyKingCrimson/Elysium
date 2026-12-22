@@ -502,6 +502,19 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- What the client is told (the journal, and what to hide)
 ---------------------------------------------------------------------------------------------------------------------
+-- A stage's title and objective, as they read in this state of the map and of the character.
+function M.stageText(reg: any, st: State, raceId: string?, stage: any): (string, string)
+	if stage.variants then
+		local ctx = M.context(reg, st, raceId)
+		for _, v in ipairs(stage.variants) do
+			if Conditions.eval(v.when, ctx) then
+				return v.title or stage.title, v.objective or stage.objective
+			end
+		end
+	end
+	return stage.title, stage.objective
+end
+
 function M.journal(reg: any, st: State, raceId: string?): any
 	local quests = {}
 	for _, qid in ipairs(reg.questOrder) do
@@ -512,11 +525,12 @@ function M.journal(reg: any, st: State, raceId: string?): any
 			local stage = q.stages[idx]
 			local log = {}
 			for i = 1, idx - 1 do
-				table.insert(log, q.stages[i].title)
+				table.insert(log, (M.stageText(reg, st, raceId, q.stages[i])))
 			end
+			local heading, objective = M.stageText(reg, st, raceId, stage)
 			table.insert(quests, {
 				id = qid, title = q.title, region = q.region, done = s.d == true,
-				stage = stage.id, heading = stage.title, objective = stage.objective, log = log,
+				stage = stage.id, heading = heading, objective = objective, log = log,
 			})
 		end
 	end

@@ -253,25 +253,66 @@ do
 		check(not string.find(n.text, "Amaria", 1, true) and not string.find(string.lower(n.text), "void", 1, true), "secret named in " .. id)
 	end
 end
--- The old village: the smith's key and the cellar, no grave house; the map's marker switches both over
+-- While the map has no rooms the first quest is played outside, from the green to Joe, and sends nobody indoors
 do
-	local function hidden(s2, id) return table.find(Core.hidden(reg, s2, "Human"), id) ~= nil end
-	local s2 = Core.normalize(reg, nil)
-	Core.setStage(reg, s2, "sealed_keep", "mansion", true, {})
-	check(hidden(s2, "cellar_stair") and not hidden(s2, "crypt_door"), "new village: grave house only")
-	reg.marked["hearthholm.crypt_door"] = nil
-	check(hidden(s2, "crypt_door") and not hidden(s2, "cellar_stair"), "old village: cellar only")
-	local o2 = {}
-	local v = Core.enter(reg, s2, "Human", "sealed_keep", "smith_crypt", o2)
-	check(string.find(v.text, "cellar", 1, true) and #o2 > 0, "old village: the smith hands over the key")
-	v = Core.view(reg, s2, "Human", "sealed_keep", "mansion_box")
-	check(not string.find(v.text, "key", 1, true) and v.replies[1].text == "Read the papers.", "old village: no key on the desk")
-	v = Core.view(reg, s2, "Human", "sealed_keep", "mansion_cellar")
-	check(v.replies[1].text == "Unlock the grate.", "old village: the cellar grate opens")
-	reg.marked["hearthholm.crypt_door"] = true
-	o2 = {}
-	Core.enter(reg, s2, "Human", "sealed_keep", "smith_crypt", o2)
-	check(#o2 == 0, "new village: no key from the smith")
+	local ROOMS = "hearthholm.crypt_door"
+	reg.marked[ROOMS] = nil
+	local Conditions = require(ROOT:WaitForChild("LoreConditions"))
+	local indoors = { lords_desk = true, crypt_door = true, survivor_1 = true, survivor_2 = true, survivor_3 = true, lady = true }
+	local s3 = Core.normalize(reg, nil)
+	local function ctx() return Core.context(reg, s3, "Human") end
+	local function at(want) check(s3.q.sealed_keep.s == want, "outside: " .. want .. ", got " .. tostring(s3.q.sealed_keep.s)) end
+	local function apply(effects)
+		local o = {}
+		Core.applyEffects(reg, s3, effects or {}, "sealed_keep", "Human", o)
+		Core.runRules(reg, s3, "Human", o)
+	end
+	local function look()
+		local h = {}
+		for _, id in ipairs(Core.hidden(reg, s3, "Human")) do h[id] = true end
+		for id in pairs(indoors) do check(h[id], "outside: " .. id .. " must stay hidden at " .. s3.q.sealed_keep.s) end
+		return h
+	end
+	local function useObject(id, pick)
+		check(not look()[id], "outside: " .. id .. " can be used at " .. s3.q.sealed_keep.s)
+		local o = reg.objects[id]
+		if o.node then
+			local node = reg.quests.sealed_keep.dialogue[o.node]
+			apply(node.effects)
+			if pick then apply(node.replies[pick].effects) end
+		end
+		apply(o.effects)
+		if o.once then s3.f["used_" .. id] = true end
+	end
+	local function win(id, twin)
+		check(Conditions.eval(reg.foes[id].when, ctx()), "outside: foe " .. id .. " comes")
+		check(not twin or not Conditions.eval(reg.foes[twin].when, ctx()), "outside: foe " .. tostring(twin) .. " stays away")
+		apply(reg.foes[id].onDefeat)
+		if reg.foes[id].play then apply(reg.quests.sealed_keep.dialogue[reg.foes[id].play].effects) end
+	end
+	Core.setStage(reg, s3, "sealed_keep", "hold_green", true, {})
+	win("green_fallen")
+	apply(reg.quests.sealed_keep.dialogue.mansion_enter.effects); at("mansion")
+	check(string.find(Core.view(reg, s3, "Human", "sealed_keep", "smith_crypt").text, "pyre", 1, true) ~= nil, "outside: the smith names the pyre")
+	useObject("lord_bier", 1); at("crypt")
+	win("lord_pyre", "lord_guardian"); at("household")
+	check(look().survivor_1_out, "outside: nobody waits before the side door is open")
+	useObject("side_door")
+	for i = 1, 3 do useObject("survivor_" .. i .. "_out") end
+	at("throne_room")
+	check(look().lady_gate, "outside: Isolde comes only once the gate has opened")
+	s3.f.scene_lady_comes_out = true
+	check(not look().lady_gate, "outside: Isolde stands before the gate")
+	apply({ { setFlag = "lady_fight" } })
+	win("lady_isolde_gate", "lady_isolde")
+	check(look().lady_gate, "outside: Isolde is gone after the fight")
+	for _, stage in ipairs(reg.quests.sealed_keep.stages) do
+		local title, objective = Core.stageText(reg, s3, "Human", stage)
+		local said = string.lower(title .. " " .. objective)
+		check(not string.find(said, "crypt", 1, true) and not string.find(said, "throne", 1, true), "outside: " .. stage.id .. " sends nobody indoors")
+	end
+	check(#Core.gates(reg, s3, "Human") <= 1, "outside: no other gate opens")
+	reg.marked[ROOMS] = true
 end
 -- The crypt grate opens with the key and stays open for the later quest
 do

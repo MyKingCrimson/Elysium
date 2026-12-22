@@ -100,6 +100,7 @@ export type Stage = {
 	id: string,
 	title: string,           -- journal heading, sentence case
 	objective: string,       -- the interface's voice: plain, present tense
+	variants: { { when: Condition, title: string?, objective: string? } }?, -- first match replaces title and objective
 	canon: Canon,
 	src: string?,
 }
@@ -168,7 +169,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, canon = "new" },
 		{ text = "You look like you haven't slept. None of us have, since the Inquisition came.", when = { flag = "restless_month" }, canon = "book", src = "VI Angels of Amaria (everyone present sleeps badly for a month)" },
 		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", canon = "book", src = "IX Hearthholm (the broken pass)" },
-		{ text = "One road out now. North, to Vessina. Mind the second glass.", when = { marked = "hearthholm.crypt_door" }, canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
+		{ text = "One road out now. North, to Vessina. Mind the second glass.", when = { marked = "hearthholm.graveyard" }, canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
 		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", canon = "book", src = "IX Hearthholm (the tavern)" },
 		{ text = "Off the Carriage? Thought so. You've got that look.", canon = "derived", src = "X Ringbearers (most understand within the hour)" },
 		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
@@ -639,6 +640,7 @@ local greetings = {
 		{ quest = "sealed_keep", node = "joe_after", when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_defeated" } },
 	},
 	lady = { fallback = true },
+	lady_gate = { fallback = true },
 	aldith = {
 		{ quest = "road_remembers", node = "aldith_report", when = { stageIs = { quest = "road_remembers", stage = "report" } } },
 	},
@@ -758,7 +760,9 @@ local scenes = {
 	{ id = "mansion_enter", quest = "sealed_keep", node = "mansion_enter", place = "hearthholm.mansion",
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, flag = "green_held" } },
 	{ id = "crypt_enter", quest = "sealed_keep", node = "crypt_enter", place = "hearthholm.crypt", radius = 14,
-		when = { stageIs = { quest = "sealed_keep", stage = "crypt" } } },
+		when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, marked = "hearthholm.crypt_door" } },
+	{ id = "lady_comes_out", quest = "sealed_keep", node = "lady_comes_out", place = "hearthholm.keep_gate", radius = 24,
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notMarked = "hearthholm.crypt_door", notFlag = "lady_defeated" } },
 	{ id = "worn_feel", quest = "road_remembers", node = "worn_feel", place = "gilded_path.worn_stretch",
 		when = { stageIs = { quest = "road_remembers", stage = "worn_stretch" } } },
 	{ id = "tobin_trail", quest = "road_remembers", node = "tobin_trail", place = "orchard.wood_east_of_path", radius = 24,
@@ -773,7 +777,7 @@ local scenes = {
 		when = { stageIs = { quest = "eleventh_day", stage = "component" } } },
 	{ id = "axle_cut", quest = "eleventh_day", node = "axle_cut", place = "vessina.long_road", radius = 30,
 		when = { flag = "convoy_fought", notFlag = "met_thirteenth" } },
-	{ id = "angel_through_door", quest = "eleventh_day", node = "angel_through_door", place = "hearthholm.keep",
+	{ id = "angel_through_door", quest = "eleventh_day", node = "angel_through_door", place = "hearthholm.keep_gate",
 		when = { stageIs = { quest = "eleventh_day", stage = "convoy" } } },
 }
 
@@ -789,11 +793,18 @@ local foes = {
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, notFlag = "green_held" },
 		onDefeat = { { setFlag = "green_held" }, { reward = "green_held" } } },
 	{ id = "lord_guardian", quest = "sealed_keep", name = "Edmund Varrow", place = "hearthholm.crypt", outfit = "lord_varrow",
-		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, flag = "scene_crypt_enter" },
+		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, flag = "scene_crypt_enter", marked = "hearthholm.crypt_door" },
 		play = "lord_body" },
+	{ id = "lord_pyre", quest = "sealed_keep", name = "Edmund Varrow", place = "hearthholm.graveyard", outfit = "lord_varrow",
+		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, notMarked = "hearthholm.crypt_door" },
+		play = "lord_pyre" },
 	{ id = "lady_isolde", quest = "sealed_keep", name = "Isolde Varrow", place = "hearthholm.keep.throne", outfit = "lady_varrow",
 		weapon = "Dagger", hides = "lady",
-		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated" },
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated", marked = "hearthholm.crypt_door" },
+		onDefeat = { { setFlag = "lady_defeated" } } },
+	{ id = "lady_isolde_gate", quest = "sealed_keep", name = "Isolde Varrow", place = "hearthholm.keep_gate", outfit = "lady_varrow",
+		weapon = "Dagger", hides = "lady_gate",
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated", notMarked = "hearthholm.crypt_door" },
 		onDefeat = { { setFlag = "lady_defeated" } } },
 	{ id = "harl_band", quest = "road_remembers", name = "Harl", place = "gilded_path.worn_stretch", outfit = "bandit",
 		weapon = "Sword", count = 1,
@@ -812,7 +823,7 @@ local foes = {
 		weapon = "Spear",
 		when = { stageAtLeast = { quest = "eleventh_day", stage = "paladin" }, flag = "talked_corwen", notFlag = "convoy_fought" },
 		onDefeat = { { setFlag = "convoy_fought" }, { reward = "convoy_held" } }, play = "corwen_glove" },
-	{ id = "keep_wave", quest = "eleventh_day", name = "One of the joyful", place = "hearthholm.keep", count = 3, outfit = "corrupted",
+	{ id = "keep_wave", quest = "eleventh_day", name = "One of the joyful", place = "hearthholm.keep_gate", count = 3, outfit = "corrupted",
 		weapon = "Dagger",
 		when = { stageIs = { quest = "eleventh_day", stage = "unmaking" }, notFlag = "keep_held" },
 		onDefeat = { { setFlag = "keep_held" } } },
@@ -1412,6 +1423,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "self",
 			text = "Through the throne room doors, many voices at once, weeping with joy, calling you by a name you had "
 				.. "on the Gardens. Nobody here could know that name.",
+			variants = {
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Through the gate of the keep, many voices at once, weeping with joy, "
+					.. "calling you by a name you had on the Gardens. Nobody here could know that name." },
+			},
 			canon = "derived", src = "VI Angels of Amaria (weeping with joy from hundreds of mouths; among the most compelling things)",
 		},
 		holt_joe = {
@@ -2434,6 +2449,9 @@ script(folder(folder(lore, "Data"), "orchard"), "ModuleScript", "Q_SealedKeep", 
 local LoreTypes = require(script.Parent.Parent.LoreTypes)
 
 local Q = "sealed_keep"
+-- While the map has no rooms (it marks no way down into the crypt), the search happens outside: the lord lies in the
+-- graveyard, the household comes out at the keep's side door, and Isolde meets the player before the gate.
+local ROOMS = "hearthholm.crypt_door"
 
 local quest: LoreTypes.QuestLine = {
 	id = Q,
@@ -2458,12 +2476,16 @@ local quest: LoreTypes.QuestLine = {
 		{ id = "hold_green", title = "Hold the green", objective = "Hold the green with Joe. Burn the fallen.",
 			canon = "derived", src = "IX Hearthholm; VI Corruption (after death)" },
 		{ id = "mansion", title = "The lord's manor", objective = "Search the lord's manor and its grounds for the way down to the crypt.",
+			variants = { { when = { notMarked = ROOMS }, title = "The lord's key", objective = "Find the lord in the graveyard behind his manor." } },
 			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt; owner's battlemap, Dec 22" },
 		{ id = "crypt", title = "The crypt", objective = "Cross the crypt under the rise. Burn what you find there.",
+			variants = { { when = { notMarked = ROOMS }, title = "The unlit pyre", objective = "Lay the lord to rest and light his pyre." } },
 			canon = "new", src = "Owner's ruling, Dec 15; VI Corruption (after death)" },
 		{ id = "household", title = "The household", objective = "Find everyone in the keep who is still themselves.",
+			variants = { { when = { notMarked = ROOMS }, objective = "Unlock the side door of the keep. Lead out everyone who is still themselves." } },
 			canon = "derived", src = "VI Angels of Amaria (the signs); IX Hearthholm" },
 		{ id = "throne_room", title = "The throne room", objective = "Stop Lady Isolde.",
+			variants = { { when = { notMarked = ROOMS }, title = "Before the gate", objective = "Stop Lady Isolde at the gate of the keep." } },
 			canon = "derived", src = "IX Hearthholm; DM notes Hearthholm" },
 		{ id = "aftermath", title = "Confirm the burn", objective = "Speak to Joe on the green.",
 			canon = "derived", src = "X The Inquisition; VI Corruption" },
@@ -2555,7 +2577,7 @@ local quest: LoreTypes.QuestLine = {
 			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
 				.. "Carriage ask me the way home next. I can't help with that one.",
 			variants = { -- until the village stands on the coast
-				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
+				{ when = { notMarked = "hearthholm.graveyard" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
 					.. "Most who come off that Carriage ask me the way home next. I can't help with that one." },
 			},
 			next = "joe_hello",
@@ -2703,6 +2725,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "My grandfather hung those doors, and she's barred them from inside. No iron of mine moves them from out here. "
 				.. "But the old crypt runs under the rise, and its stair comes up in the keep's undercroft.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "My grandfather hung those doors, and she's barred them from inside. No iron of mine "
+					.. "moves them. But there's a small door in the keep's side, and that one only has a lock." },
+			},
 			next = "smith_crypt",
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in)",
 		},
@@ -2710,11 +2736,11 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "The way down is in the graveyard behind the lord's manor. The grate under the grave house is our work. "
 				.. "The lord kept the key, so look in his house.",
-			variants = { -- until the new village stands: the old way in, through the cellar
-				{ when = { notMarked = "hearthholm.crypt_door" }, text = "The way down starts in the lord's house, in the cellar. The grate at the "
-					.. "bottom is our work. Here. I kept the key, though he never asked me for it." },
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "The lord wore the key. They carried him out to the graveyard behind his manor and built "
+					.. "him a pyre, and nobody has had the heart to light it. Find him. Do that much for him, and take the key." },
 			},
-			effects = { { setFlag = "saw_smith" }, { giveItem = "key_crypt_grate", notMarked = "hearthholm.crypt_door" } },
+			effects = { { setFlag = "saw_smith" } },
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
@@ -2723,6 +2749,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "self",
 			text = "The house has been shut for days, and it is warm. Light lies across the floor through the shutters, "
 				.. "the colour of early morning. It is past midnight.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "The lord's house is locked and dark, and its walls are warm to the hand. Behind it a path "
+					.. "runs down to the graveyard." },
+			},
 			effects = { { setStage = { quest = Q, stage = "mansion" } } },
 			canon = "derived", src = "VI Angels of Amaria (the signs: warmth in closed rooms, a morning light through shutters)",
 		},
@@ -2731,29 +2761,17 @@ local quest: LoreTypes.QuestLine = {
 			text = "On the lord's desk, a small box lined with cloth, shaped to hold something the size of a hen's egg. "
 				.. "It is empty. The cloth is still warm. Beside it lies an iron key with the Brannock mark.",
 			variants = {
-				{ when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
+				{ when = { flag = "found_crypt_key" }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
 					.. "something the size of a hen's egg. It is empty. The cloth is still warm." },
 			},
 			replies = {
-				{ text = "Take the key.", when = { notFlag = "found_crypt_key", marked = "hearthholm.crypt_door" }, go = nil, effects = {
+				{ text = "Take the key.", when = { notFlag = "found_crypt_key" }, go = nil, effects = {
 					{ setFlag = "found_crypt_key" }, { giveItem = "key_crypt_grate" }, { openDocument = "lords_ledger" },
 				} },
-				{ text = "Read the papers.", when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, go = nil, effects = { { openDocument = "lords_ledger" } } },
+				{ text = "Read the papers.", when = { flag = "found_crypt_key" }, go = nil, effects = { { openDocument = "lords_ledger" } } },
 				{ text = "Leave it.", go = nil },
 			},
 			canon = "derived", src = "IX Hearthholm (the cursed crystal he found on the shore)",
-		},
-		-- Only in the old village: goes when the new one stands (its map marks hearthholm.crypt_door).
-		mansion_cellar = {
-			speaker = "self",
-			text = "Behind the wine racks, a stair goes down into the rock, and at its foot an iron grate with the Brannock mark.",
-			replies = {
-				{ text = "Unlock the grate.", when = { flag = "saw_smith" }, go = nil, effects = {
-					{ setStage = { quest = Q, stage = "crypt" } },
-				} },
-				{ text = "Leave it for now.", go = nil },
-			},
-			canon = "new", src = "Owner's ruling, Dec 15",
 		},
 		grave_house = {
 			speaker = "self",
@@ -2789,11 +2807,47 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "VI Corruption (confirm the burn)",
 		},
 
+		-- Outside, while the map has no rooms ---------------------------------------------------------
+		lord_bier = {
+			speaker = "self",
+			text = "Lord Edmund Varrow lies under a white sheet, on a pyre nobody has lit. The ground around it is soft and warm. "
+				.. "Under the sheet, he sits up.",
+			replies = {
+				{ text = "Draw your blade.", tag = "starts a fight", go = nil, effects = { { setStage = { quest = Q, stage = "crypt" } } } },
+				{ text = "Step back.", go = nil },
+			},
+			canon = "derived", src = "VI Corruption (after death: the flesh stays hers after the heart stops)",
+		},
+		lord_pyre = {
+			speaker = "self",
+			text = "You light the pyre, and it burns tall and clean. The ground goes still. On a post beside it hang his coat, a small "
+				.. "iron key, and some loose leaves from a ledger.",
+			effects = { { setFlag = "crypt_burned" }, { openDocument = "lords_ledger" }, { setStage = { quest = Q, stage = "household" } } },
+			canon = "derived", src = "VI Corruption (confirm the burn)",
+		},
+		side_door = {
+			speaker = "self",
+			text = "The key turns. Warm air comes out, and a light like early morning. Three people stand just inside, holding on to "
+				.. "one another. Behind them, nobody else answers.",
+			effects = { { setFlag = "side_door_open" } },
+			canon = "derived", src = "VI Angels of Amaria (the signs)",
+		},
+		lady_comes_out = {
+			speaker = "self",
+			text = "The great gate opens by itself. Morning light falls across the steps. Lady Isolde walks out alone, smiling, and "
+				.. "the gate shuts behind her.",
+			canon = "derived", src = "VI Angels of Amaria (the signs); IX Hearthholm",
+		},
+
 		-- Lady Isolde -----------------------------------------------------------------------------
 		lady_hello = {
 			speaker = "lady",
 			text = "You came alone, didn't you. Everyone off that Carriage comes alone. Nobody in this room will ever be "
 				.. "alone again.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "You came alone, didn't you. Everyone off that Carriage comes alone. Nobody behind this "
+					.. "gate will ever be alone again." },
+			},
 			replies = {
 				{ text = "Let them go.", go = "lady_go" },
 				{ text = "Your husband is dead.", go = "lady_husband" },
@@ -4609,6 +4663,19 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- What the client is told (the journal, and what to hide)
 ---------------------------------------------------------------------------------------------------------------------
+-- A stage's title and objective, as they read in this state of the map and of the character.
+function M.stageText(reg: any, st: State, raceId: string?, stage: any): (string, string)
+	if stage.variants then
+		local ctx = M.context(reg, st, raceId)
+		for _, v in ipairs(stage.variants) do
+			if Conditions.eval(v.when, ctx) then
+				return v.title or stage.title, v.objective or stage.objective
+			end
+		end
+	end
+	return stage.title, stage.objective
+end
+
 function M.journal(reg: any, st: State, raceId: string?): any
 	local quests = {}
 	for _, qid in ipairs(reg.questOrder) do
@@ -4619,11 +4686,12 @@ function M.journal(reg: any, st: State, raceId: string?): any
 			local stage = q.stages[idx]
 			local log = {}
 			for i = 1, idx - 1 do
-				table.insert(log, q.stages[i].title)
+				table.insert(log, (M.stageText(reg, st, raceId, q.stages[i])))
 			end
+			local heading, objective = M.stageText(reg, st, raceId, stage)
 			table.insert(quests, {
 				id = qid, title = q.title, region = q.region, done = s.d == true,
-				stage = stage.id, heading = stage.title, objective = stage.objective, log = log,
+				stage = stage.id, heading = heading, objective = objective, log = log,
 			})
 		end
 	end
@@ -5088,6 +5156,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	-- questlines
 	for _, qid in ipairs(reg.questOrder) do
 		local q = reg.quests[qid]
+		for _, stage in ipairs(q.stages) do
+			for _, v in ipairs(stage.variants or {}) do
+				checkCond(qid .. "." .. stage.id .. ".variant", v.when)
+			end
+		end
 		for nodeId, node in pairs(q.dialogue) do
 			local where = qid .. "." .. nodeId
 			if node.speaker ~= "self" and not reg.npcs[node.speaker] then
@@ -5513,10 +5586,12 @@ local places: { [string]: Place } = {
 	["hearthholm.smithy"] = at(HH, 20, -18),
 	["hearthholm.mansion"] = at(HH, -8, -44),
 	["hearthholm.mansion.desk"] = at(HH, -12, -50),
-	["hearthholm.mansion.cellar"] = at(HH, -4, -54), -- the way down in the old village only
+	["hearthholm.graveyard"] = at(HH, -20, -58), -- behind the manor; marked once the village stands on the coast
 	["hearthholm.crypt_door"] = at(HH, -4, -54), -- the grate under the grave house
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
+	["hearthholm.keep_gate"] = at(HH, 6, -70), -- outside, before the great gate
+	["hearthholm.keep_side_door"] = at(HH, 22, -72), -- outside, at the small door
 	["hearthholm.keep.throne"] = at(HH, 6, -92),
 	["hearthholm.carriage"] = at(HH, 44, 4), -- on the village's own road; the Gilded Path does not come here
 	-- The crossroads where the coin road to Vessina leaves the Gilded Path. It needs a marker of this name once Hearthholm stands on the
@@ -5581,7 +5656,9 @@ local spawns: { Spawn } = {
 	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm", look = { beard = "Smith", wears = { "ForgeGoggles" } } },
 	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
 	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
-		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
+		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated", marked = "hearthholm.crypt_door" } },
+	{ id = "lady_gate", npc = "lady", quest = "sealed_keep", outfit = "lady_varrow", place = "hearthholm.keep_gate", faction = "hearthholm", post = false,
+		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "scene_lady_comes_out", notFlag = "lady_defeated", notMarked = "hearthholm.crypt_door" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
 	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum", look = { beard = "Boxed", wears = { "RoadCoin" } } },
 	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
@@ -5627,7 +5704,7 @@ local spawns: { Spawn } = {
 	{ id = "sanguinius", outfit = "sangiovessa", faction = "h_sangiovessa" },
 	-- Lumengard and the Wall (The eleventh day) ------------------------------------------------------------------------------
 	{ id = "holt", outfit = "inquisitor", barks = "lumengard", faction = "inquisition" },
-	{ id = "holt_hearthholm", npc = "holt", quest = "eleventh_day", place = "hearthholm.keep", offset = { 6, 0, 8 },
+	{ id = "holt_hearthholm", npc = "holt", quest = "eleventh_day", place = "hearthholm.keep_gate", offset = { 7, 0, 5 },
 		outfit = "inquisitor", faction = "inquisition",
 		onlyWhen = { stageAtLeast = { quest = "eleventh_day", stage = "convoy" } } },
 	{ id = "venn", outfit = "wall_paladin", barks = "lumengard", faction = "paladins", look = { beard = "Boxed" } },
@@ -5654,9 +5731,15 @@ local spawns: { Spawn } = {
 export type Extra = { id: string, name: string, role: string, place: string, offset: { number }, outfit: string,
 	race: string?, look: { [string]: any }?, barks: string, face: number? }
 local extras: { Extra } = {
-	{ id = "hh_villager_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm" },
-	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm", look = { skin = 4 } },
-	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm", look = { beard = "Wild" } },
+	{ id = "hh_villager_1", name = "Milkmaid", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm",
+		look = { face = "Bright", skin = 2, brow = 3, hair = "SlickBack", hairDye = 5 } },
+	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm",
+		look = { face = "Sly", skin = 4, brow = 2, hair = "LowBun", hairDye = 2 } },
+	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
+		look = { face = "Gentle", skin = 1, brow = 1, hair = "LowTied", hairDye = 6, beard = "Wild", beardDye = 6 } },
+	-- by the water, so only once the map has the wharf
+	{ id = "hh_fisher", name = "Fisher", role = "Hearthholm", place = "hearthholm.wharf_path", offset = { 7, 0, 3 }, outfit = "wharf", barks = "hearthholm",
+		look = { face = "Weary", skin = 5, brow = 2, hair = "Crew", hairDye = 10, beard = "Boxed", beardDye = 10 } },
 	{ id = "gp_pilgrim", name = "Pilgrim", role = "On the Gilded Path", place = "gilded_path.vessina_road", offset = { 8, 0, 6 }, outfit = "villager_c", barks = "gilded_path",
 		look = { face = "Gentle", skin = 2, brow = 5, hair = "SlickBack", hairDye = 12 } },
 	{ id = "gp_carter", name = "Carter", role = "On the Gilded Path", place = "gilded_path.waystation_fallowmere", offset = { 6, 0, -4 }, outfit = "labourer", race = "Orc", barks = "gilded_path", look = { beard = "Circle" } },
@@ -5679,7 +5762,19 @@ local extras: { Extra } = {
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
 	{ id = "au_clerk", name = "Guild clerk", role = "Auramvale", place = "auramvale.guildhall", offset = { 6, 0, 2 }, outfit = "guild", race = "Tiefling", barks = "auramvale", look = { wears = { "RoseGlasses" } } },
 	{ id = "au_watch", name = "Guild watch", role = "Auramvale", place = "auramvale.guildhall", offset = { -6, 0, 5 }, outfit = "hired_blade", barks = "auramvale" },
-	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, outfit = "villager", barks = "sedgecombe" },
+	-- Sedgecombe: the same clothes, the same calm face, one after the other
+	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, outfit = "villager", barks = "sedgecombe",
+		look = { face = "Gentle", skin = 2, brow = 4, hair = "Crew", hairDye = 8 } },
+	{ id = "sc_villager_2", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 10, 0, 2 }, outfit = "villager", barks = "sedgecombe",
+		look = { face = "Gentle", skin = 2, brow = 4, hair = "LowTied", hairDye = 8 } },
+	{ id = "sc_villager_3", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { -8, 0, 5 }, outfit = "villager", barks = "sedgecombe",
+		look = { face = "Gentle", skin = 2, brow = 4, hair = "Crew", hairDye = 8 } },
+	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.lower_square", offset = { 7, 0, 3 }, outfit = "villager_b", barks = "astorre",
+		look = { face = "Proud", skin = 3, brow = 2, hair = "SlickBack", hairDye = 2 } },
+	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.lower_square", offset = { -7, 0, 5 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+		look = { face = "Stern", skin = 2, brow = 3, hair = "SlickBack", hairDye = 2, beard = "OnePlait", beardDye = 2 } },
+	{ id = "as_student", name = "Student", role = "Astorre", place = "astorre.library", offset = { 6, 0, 3 }, outfit = "scholar", race = "Tiefling", barks = "astorre",
+		look = { face = "Keen", skin = 1, brow = 1, hair = "Tousled", hairDye = 2 } },
 	{ id = "ve_guard", name = "House guard", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { 6, 0, 0 }, outfit = "vessina_guard", race = "Vampire", barks = "vessina" },
 	{ id = "ve_servant", name = "Servant", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { -6, 0, 2 }, outfit = "vessina_servant", barks = "vessina", look = { wears = { "DuskVeil" } } },
 	{ id = "lu_guard", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { 6, 0, 0 }, outfit = "wall_guard", barks = "lumengard", look = { wears = { "WallGuard" } } },
@@ -5697,23 +5792,38 @@ local objects: { Object } = {
 	{ id = "joes_notice", name = "Notice", prompt = "Read", quest = "sealed_keep", place = "hearthholm.tavern",
 		offset = { -3, 2, 0 }, node = "notice_door" },
 	{ id = "lords_desk", name = "The lord's desk", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.desk",
-		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" } } },
+		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" }, marked = "hearthholm.crypt_door" } },
 	{ id = "crypt_door", name = "The grave house", prompt = "Look", quest = "sealed_keep", place = "hearthholm.crypt_door",
 		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, marked = "hearthholm.crypt_door" } },
-	{ id = "cellar_stair", name = "Wine racks", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.cellar",
-		node = "mansion_cellar", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, notMarked = "hearthholm.crypt_door" } },
-	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -8, 0, 0 },
+	{ id = "lord_bier", name = "The lord's pyre", prompt = "Look", quest = "sealed_keep", place = "hearthholm.graveyard",
+		node = "lord_bier", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, notMarked = "hearthholm.crypt_door" } },
+	{ id = "side_door", name = "The side door", prompt = "Unlock", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 0, 2, 0 },
+		node = "side_door", when = { stageIs = { quest = "sealed_keep", stage = "household" }, notFlag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
+	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -7, 0, 0 },
 		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
 		toast = "Marta knows her own name. You walk her to the door.",
-		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
 	{ id = "survivor_2", name = "A boy", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 0, 0, 6 },
 		rig = { outfit = "child", look = { body = 1 } }, effects = { { setFlag = "household_2" } }, once = true,
 		toast = "He asks for his mother. That is a good sign. You walk him to the door.",
-		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
-	{ id = "survivor_3", name = "A wounded guard", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 8, 0, -2 },
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
+	{ id = "survivor_3", name = "A wounded guard", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 6.5, 0, -2 },
 		rig = { outfit = "hired_blade" }, effects = { { setFlag = "household_3" } }, once = true,
 		toast = "He is cold, and he complains about it. You help him to the door.",
-		when = { stageIs = { quest = "sealed_keep", stage = "household" } } },
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
+	-- the same three, when they come out at the side door
+	{ id = "survivor_1_out", name = "Old Marta", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { -4, 0, 4 },
+		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
+		toast = "Marta knows her own name. You send her across the green to Joe.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
+	{ id = "survivor_2_out", name = "A boy", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 0, 0, 5 },
+		rig = { outfit = "child", look = { body = 1 } }, effects = { { setFlag = "household_2" } }, once = true,
+		toast = "He asks for his mother. That is a good sign. You send him across the green to Joe.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
+	{ id = "survivor_3_out", name = "A wounded guard", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 4, 0, 4 },
+		rig = { outfit = "hired_blade" }, effects = { { setFlag = "household_3" } }, once = true,
+		toast = "He is cold, and he complains about it. You help him to the nearest bench.",
+		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
 	{ id = "waystation_song", name = "Chalked song", prompt = "Read", quest = "road_remembers", place = "gilded_path.waystation_fallowmere",
 		offset = { 4, 2, -2 }, doc = "tavern_song" },
 	{ id = "waystation_lesson", name = "The first lesson", prompt = "Read", quest = "road_remembers", place = "gilded_path.waystation_fallowmere",
@@ -7481,7 +7591,8 @@ local function carry(player: Player, out: { any })
 		elseif k == "stage" then
 			local q = reg.quests[o.quest]
 			local stage = q.stages[reg.order[o.quest][o.stage]]
-			remote:FireClient(player, "Notice", { kind = o.started and "questStarted" or "stage", title = q.title, heading = stage.title, objective = stage.objective })
+			local heading, objective = Core.stageText(reg, Q.state(player), Q.race(player), stage)
+			remote:FireClient(player, "Notice", { kind = o.started and "questStarted" or "stage", title = q.title, heading = heading, objective = objective })
 		elseif k == "done" then
 			remote:FireClient(player, "Notice", { kind = "questDone", title = reg.quests[o.quest].title })
 		elseif k == "rep" then

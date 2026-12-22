@@ -8,6 +8,9 @@
 local LoreTypes = require(script.Parent.Parent.LoreTypes)
 
 local Q = "sealed_keep"
+-- While the map has no rooms (it marks no way down into the crypt), the search happens outside: the lord lies in the
+-- graveyard, the household comes out at the keep's side door, and Isolde meets the player before the gate.
+local ROOMS = "hearthholm.crypt_door"
 
 local quest: LoreTypes.QuestLine = {
 	id = Q,
@@ -32,12 +35,16 @@ local quest: LoreTypes.QuestLine = {
 		{ id = "hold_green", title = "Hold the green", objective = "Hold the green with Joe. Burn the fallen.",
 			canon = "derived", src = "IX Hearthholm; VI Corruption (after death)" },
 		{ id = "mansion", title = "The lord's manor", objective = "Search the lord's manor and its grounds for the way down to the crypt.",
+			variants = { { when = { notMarked = ROOMS }, title = "The lord's key", objective = "Find the lord in the graveyard behind his manor." } },
 			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt; owner's battlemap, Dec 22" },
 		{ id = "crypt", title = "The crypt", objective = "Cross the crypt under the rise. Burn what you find there.",
+			variants = { { when = { notMarked = ROOMS }, title = "The unlit pyre", objective = "Lay the lord to rest and light his pyre." } },
 			canon = "new", src = "Owner's ruling, Dec 15; VI Corruption (after death)" },
 		{ id = "household", title = "The household", objective = "Find everyone in the keep who is still themselves.",
+			variants = { { when = { notMarked = ROOMS }, objective = "Unlock the side door of the keep. Lead out everyone who is still themselves." } },
 			canon = "derived", src = "VI Angels of Amaria (the signs); IX Hearthholm" },
 		{ id = "throne_room", title = "The throne room", objective = "Stop Lady Isolde.",
+			variants = { { when = { notMarked = ROOMS }, title = "Before the gate", objective = "Stop Lady Isolde at the gate of the keep." } },
 			canon = "derived", src = "IX Hearthholm; DM notes Hearthholm" },
 		{ id = "aftermath", title = "Confirm the burn", objective = "Speak to Joe on the green.",
 			canon = "derived", src = "X The Inquisition; VI Corruption" },
@@ -129,7 +136,7 @@ local quest: LoreTypes.QuestLine = {
 			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
 				.. "Carriage ask me the way home next. I can't help with that one.",
 			variants = { -- until the village stands on the coast
-				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
+				{ when = { notMarked = "hearthholm.graveyard" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
 					.. "Most who come off that Carriage ask me the way home next. I can't help with that one." },
 			},
 			next = "joe_hello",
@@ -277,6 +284,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "My grandfather hung those doors, and she's barred them from inside. No iron of mine moves them from out here. "
 				.. "But the old crypt runs under the rise, and its stair comes up in the keep's undercroft.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "My grandfather hung those doors, and she's barred them from inside. No iron of mine "
+					.. "moves them. But there's a small door in the keep's side, and that one only has a lock." },
+			},
 			next = "smith_crypt",
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in)",
 		},
@@ -284,11 +295,11 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "The way down is in the graveyard behind the lord's manor. The grate under the grave house is our work. "
 				.. "The lord kept the key, so look in his house.",
-			variants = { -- until the new village stands: the old way in, through the cellar
-				{ when = { notMarked = "hearthholm.crypt_door" }, text = "The way down starts in the lord's house, in the cellar. The grate at the "
-					.. "bottom is our work. Here. I kept the key, though he never asked me for it." },
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "The lord wore the key. They carried him out to the graveyard behind his manor and built "
+					.. "him a pyre, and nobody has had the heart to light it. Find him. Do that much for him, and take the key." },
 			},
-			effects = { { setFlag = "saw_smith" }, { giveItem = "key_crypt_grate", notMarked = "hearthholm.crypt_door" } },
+			effects = { { setFlag = "saw_smith" } },
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
@@ -297,6 +308,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "self",
 			text = "The house has been shut for days, and it is warm. Light lies across the floor through the shutters, "
 				.. "the colour of early morning. It is past midnight.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "The lord's house is locked and dark, and its walls are warm to the hand. Behind it a path "
+					.. "runs down to the graveyard." },
+			},
 			effects = { { setStage = { quest = Q, stage = "mansion" } } },
 			canon = "derived", src = "VI Angels of Amaria (the signs: warmth in closed rooms, a morning light through shutters)",
 		},
@@ -305,29 +320,17 @@ local quest: LoreTypes.QuestLine = {
 			text = "On the lord's desk, a small box lined with cloth, shaped to hold something the size of a hen's egg. "
 				.. "It is empty. The cloth is still warm. Beside it lies an iron key with the Brannock mark.",
 			variants = {
-				{ when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
+				{ when = { flag = "found_crypt_key" }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
 					.. "something the size of a hen's egg. It is empty. The cloth is still warm." },
 			},
 			replies = {
-				{ text = "Take the key.", when = { notFlag = "found_crypt_key", marked = "hearthholm.crypt_door" }, go = nil, effects = {
+				{ text = "Take the key.", when = { notFlag = "found_crypt_key" }, go = nil, effects = {
 					{ setFlag = "found_crypt_key" }, { giveItem = "key_crypt_grate" }, { openDocument = "lords_ledger" },
 				} },
-				{ text = "Read the papers.", when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, go = nil, effects = { { openDocument = "lords_ledger" } } },
+				{ text = "Read the papers.", when = { flag = "found_crypt_key" }, go = nil, effects = { { openDocument = "lords_ledger" } } },
 				{ text = "Leave it.", go = nil },
 			},
 			canon = "derived", src = "IX Hearthholm (the cursed crystal he found on the shore)",
-		},
-		-- Only in the old village: goes when the new one stands (its map marks hearthholm.crypt_door).
-		mansion_cellar = {
-			speaker = "self",
-			text = "Behind the wine racks, a stair goes down into the rock, and at its foot an iron grate with the Brannock mark.",
-			replies = {
-				{ text = "Unlock the grate.", when = { flag = "saw_smith" }, go = nil, effects = {
-					{ setStage = { quest = Q, stage = "crypt" } },
-				} },
-				{ text = "Leave it for now.", go = nil },
-			},
-			canon = "new", src = "Owner's ruling, Dec 15",
 		},
 		grave_house = {
 			speaker = "self",
@@ -363,11 +366,47 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "VI Corruption (confirm the burn)",
 		},
 
+		-- Outside, while the map has no rooms ---------------------------------------------------------
+		lord_bier = {
+			speaker = "self",
+			text = "Lord Edmund Varrow lies under a white sheet, on a pyre nobody has lit. The ground around it is soft and warm. "
+				.. "Under the sheet, he sits up.",
+			replies = {
+				{ text = "Draw your blade.", tag = "starts a fight", go = nil, effects = { { setStage = { quest = Q, stage = "crypt" } } } },
+				{ text = "Step back.", go = nil },
+			},
+			canon = "derived", src = "VI Corruption (after death: the flesh stays hers after the heart stops)",
+		},
+		lord_pyre = {
+			speaker = "self",
+			text = "You light the pyre, and it burns tall and clean. The ground goes still. On a post beside it hang his coat, a small "
+				.. "iron key, and some loose leaves from a ledger.",
+			effects = { { setFlag = "crypt_burned" }, { openDocument = "lords_ledger" }, { setStage = { quest = Q, stage = "household" } } },
+			canon = "derived", src = "VI Corruption (confirm the burn)",
+		},
+		side_door = {
+			speaker = "self",
+			text = "The key turns. Warm air comes out, and a light like early morning. Three people stand just inside, holding on to "
+				.. "one another. Behind them, nobody else answers.",
+			effects = { { setFlag = "side_door_open" } },
+			canon = "derived", src = "VI Angels of Amaria (the signs)",
+		},
+		lady_comes_out = {
+			speaker = "self",
+			text = "The great gate opens by itself. Morning light falls across the steps. Lady Isolde walks out alone, smiling, and "
+				.. "the gate shuts behind her.",
+			canon = "derived", src = "VI Angels of Amaria (the signs); IX Hearthholm",
+		},
+
 		-- Lady Isolde -----------------------------------------------------------------------------
 		lady_hello = {
 			speaker = "lady",
 			text = "You came alone, didn't you. Everyone off that Carriage comes alone. Nobody in this room will ever be "
 				.. "alone again.",
+			variants = {
+				{ when = { notMarked = ROOMS }, text = "You came alone, didn't you. Everyone off that Carriage comes alone. Nobody behind this "
+					.. "gate will ever be alone again." },
+			},
 			replies = {
 				{ text = "Let them go.", go = "lady_go" },
 				{ text = "Your husband is dead.", go = "lady_husband" },

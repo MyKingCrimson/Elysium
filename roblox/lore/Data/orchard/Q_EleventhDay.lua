@@ -202,6 +202,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "self",
 			text = "Through the throne room doors, many voices at once, weeping with joy, calling you by a name you had "
 				.. "on the Gardens. Nobody here could know that name.",
+			variants = {
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Through the gate of the keep, many voices at once, weeping with joy, "
+					.. "calling you by a name you had on the Gardens. Nobody here could know that name." },
+			},
 			canon = "derived", src = "VI Angels of Amaria (weeping with joy from hundreds of mouths; among the most compelling things)",
 		},
 		holt_joe = {

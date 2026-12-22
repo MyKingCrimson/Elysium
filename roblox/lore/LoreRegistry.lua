@@ -245,6 +245,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	-- questlines
 	for _, qid in ipairs(reg.questOrder) do
 		local q = reg.quests[qid]
+		for _, stage in ipairs(q.stages) do
+			for _, v in ipairs(stage.variants or {}) do
+				checkCond(qid .. "." .. stage.id .. ".variant", v.when)
+			end
+		end
 		for nodeId, node in pairs(q.dialogue) do
 			local where = qid .. "." .. nodeId
 			if node.speaker ~= "self" and not reg.npcs[node.speaker] then

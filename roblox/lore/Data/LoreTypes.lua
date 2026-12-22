@@ -74,6 +74,7 @@ export type Stage = {
 	id: string,
 	title: string,           -- journal heading, sentence case
 	objective: string,       -- the interface's voice: plain, present tense
+	variants: { { when: Condition, title: string?, objective: string? } }?, -- first match replaces title and objective
 	canon: Canon,
 	src: string?,
 }

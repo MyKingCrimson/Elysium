@@ -196,7 +196,8 @@ local function carry(player: Player, out: { any })
 		elseif k == "stage" then
 			local q = reg.quests[o.quest]
 			local stage = q.stages[reg.order[o.quest][o.stage]]
-			remote:FireClient(player, "Notice", { kind = o.started and "questStarted" or "stage", title = q.title, heading = stage.title, objective = stage.objective })
+			local heading, objective = Core.stageText(reg, Q.state(player), Q.race(player), stage)
+			remote:FireClient(player, "Notice", { kind = o.started and "questStarted" or "stage", title = q.title, heading = heading, objective = objective })
 		elseif k == "done" then
 			remote:FireClient(player, "Notice", { kind = "questDone", title = reg.quests[o.quest].title })
 		elseif k == "rep" then
