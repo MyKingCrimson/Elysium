@@ -32,6 +32,7 @@ local outfits: { [string]: { [string]: string } } = {
 	brannock = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
 	tavern = { Underarmor = "WoolTunic", Pants = "PaddedHose" },
 	innkeeper = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	brewer = { Underarmor = "WoolTunic", Pants = "LeatherBreeches" },
 	highwayman = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
 	paver = { Underarmor = "Gambeson", Pants = "LeatherBreeches" },
 	road_crew = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Gloves = "DeerGloves", Boots = "DeerBoots" },
@@ -84,7 +85,7 @@ local notes: { [string]: string } = {
 }
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
--- part (roblox/models/items/npc_gear.py, npc_road.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+-- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
 type Piece = { model: string, part: string, skirt: boolean? } -- skirt: long cloth, see Locomotion.skirt
 
 local function both(model: string, part: string): { Piece }
@@ -122,6 +123,12 @@ local gear: { [string]: { Piece } } = {
 	-- torn hood and mantle, coins pried out of the road, pry bar and sack
 	harl = harl,
 	harl_band = harl, -- the same person as a foe
+	-- barley shawl, plain skirt over a silk one, the road fund's strongbox and its keys
+	rosamund = { { model = "NpcRosamund", part = "UpperTorso" }, { model = "NpcRosamundSkirt", part = "LowerTorso", skirt = true } },
+	-- brewer's apron with three hop cones, mash paddle, a sealed letter
+	wat = worn({ { model = "NpcWat", part = "UpperTorso" }, { model = "NpcWatApron", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- soft cap with vine leaves, half cape, chained ledger, counting frame
+	corrado = worn({ { model = "NpcCorradoCap", part = "Head" }, { model = "NpcCorradoCape", part = "UpperTorso" }, { model = "NpcCorradoBelt", part = "LowerTorso" } }, both("NpcCorradoSleeve", "LowerArm"), both("NpcShoe", "Foot")),
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
 }

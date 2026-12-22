@@ -120,8 +120,8 @@ local spawns: { Spawn } = {
 	{ id = "tobin", outfit = "viatic", faction = "viaticum",
 		onlyWhen = { stageAtLeast = { quest = "road_remembers", stage = "off_road" } } },
 	-- Brewham (The second pour) -------------------------------------------------------------------------------------
-	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham" },
-	{ id = "wat", outfit = "labourer", barks = "brewham", faction = "brewham" },
+	{ id = "rosamund", outfit = "innkeeper", barks = "brewham", faction = "brewham" },
+	{ id = "wat", outfit = "brewer", barks = "brewham", faction = "brewham" },
 	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor" },
 	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
 	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
