@@ -1,4 +1,4 @@
--- Elysium: armour roster data (hide and lore items, forged armour in three cuts). Edit mode. Safe to run again.
+-- Elysium: armour roster data (hunting and lore items, forged armour in four cuts, optional thigh guards, race parts under armour). Edit mode. Safe to run again.
 local SS = game:GetService("ServerStorage")
 local lines = {}
 local function note(text) table.insert(lines, text) end
@@ -659,6 +659,461 @@ do
 		stats = { Armor = 2, Poise = 1, Damage = 1 },
 		look = { set = "Gladiator", style = "plate", color = hex("#E3B23C") },
 	},
+	UrukHelm = {
+		name = "Uruk Helm", kind = "armor", slot = "Helmet", set = "Uruk", rarity = "legendary", stack = 1, weight = 2.7, hidesHair = true,
+		caption = "Helmet · mail",
+		desc = "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits.",
+		stats = { Armor = 7, Poise = 3, Resolve = 2 },
+		look = { set = "Uruk", style = "mail", color = hex("#5FA8FF"), helm = "UrukHelm" },
+	},
+	UrukChest = {
+		name = "Uruk Harness", kind = "armor", slot = "Chest", set = "Uruk", rarity = "legendary", stack = 1, weight = 8.1,
+		caption = "Chestpiece · mail",
+		desc = "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits.",
+		stats = { Armor = 14, Poise = 6, Resolve = 2, Speed = -0.2 },
+		look = { set = "Uruk", style = "mail", color = hex("#5FA8FF") },
+	},
+	UrukGloves = {
+		name = "Uruk Gloves", kind = "armor", slot = "Gloves", set = "Uruk", rarity = "legendary", stack = 1, weight = 1.8,
+		caption = "Gloves · mail",
+		desc = "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits.",
+		stats = { Armor = 3, Poise = 1, Resolve = 2 },
+		look = { set = "Uruk", style = "mail", color = hex("#5FA8FF") },
+	},
+	UrukGreaves = {
+		name = "Uruk Greaves", kind = "armor", slot = "Pants", set = "Uruk", rarity = "legendary", stack = 1, weight = 3.2,
+		caption = "Pants · mail",
+		desc = "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits.",
+		stats = { Armor = 6, Poise = 3, Resolve = 2 },
+		look = { set = "Uruk", style = "mail", color = hex("#5FA8FF") },
+	},
+	UrukBoots = {
+		name = "Uruk Boots", kind = "armor", slot = "Boots", set = "Uruk", rarity = "legendary", stack = 1, weight = 2.2,
+		caption = "Boots · mail",
+		desc = "The horned cap and lapis scale of the king who united the Unug. Every age, someone young tries it on and it fits.",
+		stats = { Armor = 3, Poise = 1, Resolve = 2 },
+		look = { set = "Uruk", style = "mail", color = hex("#5FA8FF") },
+	},
+	ThaneHelm = {
+		name = "Unchained Helm", kind = "armor", slot = "Helmet", set = "Thane", rarity = "legendary", stack = 1, weight = 3.9, hidesHair = true,
+		caption = "Helmet · plate",
+		desc = "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back.",
+		stats = { Armor = 8, Poise = 6 },
+		look = { set = "Thane", style = "plate", color = hex("#FF9A50"), helm = "ThaneHelm" },
+	},
+	ThaneChest = {
+		name = "Unchained Harness", kind = "armor", slot = "Chest", set = "Thane", rarity = "legendary", stack = 1, weight = 11.7,
+		caption = "Chestpiece · plate",
+		desc = "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back.",
+		stats = { Armor = 16, Poise = 10, Speed = -0.4 },
+		look = { set = "Thane", style = "plate", color = hex("#FF9A50") },
+	},
+	ThaneGloves = {
+		name = "Unchained Gloves", kind = "armor", slot = "Gloves", set = "Thane", rarity = "legendary", stack = 1, weight = 2.6,
+		caption = "Gloves · plate",
+		desc = "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back.",
+		stats = { Armor = 4, Poise = 4 },
+		look = { set = "Thane", style = "plate", color = hex("#FF9A50") },
+	},
+	ThaneGreaves = {
+		name = "Unchained Greaves", kind = "armor", slot = "Pants", set = "Thane", rarity = "legendary", stack = 1, weight = 4.7,
+		caption = "Pants · plate",
+		desc = "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back.",
+		stats = { Armor = 7, Poise = 6 },
+		look = { set = "Thane", style = "plate", color = hex("#FF9A50") },
+	},
+	ThaneBoots = {
+		name = "Unchained Boots", kind = "armor", slot = "Boots", set = "Thane", rarity = "legendary", stack = 1, weight = 3.1,
+		caption = "Boots · plate",
+		desc = "A knight's plate, rotted by its own chains. The book on the belt is borrowed and will be brought back.",
+		stats = { Armor = 4, Poise = 4 },
+		look = { set = "Thane", style = "plate", color = hex("#FF9A50") },
+	},
+	MournerHelm = {
+		name = "Wastes Mourner's Helm", kind = "armor", slot = "Helmet", set = "Mourner", rarity = "rare", stack = 1, weight = 0.9, hidesHair = true,
+		caption = "Helmet · cloth",
+		desc = "Leaves of a jungle that is gone. You will remember the words, and not the face.",
+		stats = { Armor = 3, Poise = 1, Resolve = 2 },
+		look = { set = "Mourner", style = "cloth", color = hex("#9AE070"), helm = "MournerHelm" },
+	},
+	MournerChest = {
+		name = "Wastes Mourner's Robe", kind = "armor", slot = "Chest", set = "Mourner", rarity = "rare", stack = 1, weight = 2.7,
+		caption = "Chestpiece · cloth",
+		desc = "Leaves of a jungle that is gone. You will remember the words, and not the face.",
+		stats = { Armor = 6, Poise = 2, Resolve = 2 },
+		look = { set = "Mourner", style = "cloth", color = hex("#9AE070") },
+	},
+	MournerGloves = {
+		name = "Wastes Mourner's Gloves", kind = "armor", slot = "Gloves", set = "Mourner", rarity = "rare", stack = 1, weight = 0.6,
+		caption = "Gloves · cloth",
+		desc = "Leaves of a jungle that is gone. You will remember the words, and not the face.",
+		stats = { Armor = 1, Resolve = 2 },
+		look = { set = "Mourner", style = "cloth", color = hex("#9AE070") },
+	},
+	MournerGreaves = {
+		name = "Wastes Mourner's Greaves", kind = "armor", slot = "Pants", set = "Mourner", rarity = "rare", stack = 1, weight = 1.1,
+		caption = "Pants · cloth",
+		desc = "Leaves of a jungle that is gone. You will remember the words, and not the face.",
+		stats = { Armor = 3, Poise = 1, Resolve = 2 },
+		look = { set = "Mourner", style = "cloth", color = hex("#9AE070") },
+	},
+	MournerBoots = {
+		name = "Wastes Mourner's Boots", kind = "armor", slot = "Boots", set = "Mourner", rarity = "rare", stack = 1, weight = 0.7,
+		caption = "Boots · cloth",
+		desc = "Leaves of a jungle that is gone. You will remember the words, and not the face.",
+		stats = { Armor = 1, Resolve = 2 },
+		look = { set = "Mourner", style = "cloth", color = hex("#9AE070") },
+	},
+	LedgerHelm = {
+		name = "Appointed Hour Helm", kind = "armor", slot = "Helmet", set = "Ledger", rarity = "legendary", stack = 1, weight = 0.9, hidesHair = true,
+		caption = "Helmet · cloth",
+		desc = "Every line on the page is closed but one. The one who wears it is never early.",
+		stats = { Armor = 3, Poise = 1, Ward = 3 },
+		look = { set = "Ledger", style = "cloth", color = hex("#B8C8FF"), helm = "LedgerHelm" },
+	},
+	LedgerChest = {
+		name = "Appointed Hour Robe", kind = "armor", slot = "Chest", set = "Ledger", rarity = "legendary", stack = 1, weight = 2.7,
+		caption = "Chestpiece · cloth",
+		desc = "Every line on the page is closed but one. The one who wears it is never early.",
+		stats = { Armor = 6, Poise = 2, Ward = 3 },
+		look = { set = "Ledger", style = "cloth", color = hex("#B8C8FF") },
+	},
+	LedgerGloves = {
+		name = "Appointed Hour Gloves", kind = "armor", slot = "Gloves", set = "Ledger", rarity = "legendary", stack = 1, weight = 0.6,
+		caption = "Gloves · cloth",
+		desc = "Every line on the page is closed but one. The one who wears it is never early.",
+		stats = { Armor = 1, Ward = 3 },
+		look = { set = "Ledger", style = "cloth", color = hex("#B8C8FF") },
+	},
+	LedgerGreaves = {
+		name = "Appointed Hour Greaves", kind = "armor", slot = "Pants", set = "Ledger", rarity = "legendary", stack = 1, weight = 1.1,
+		caption = "Pants · cloth",
+		desc = "Every line on the page is closed but one. The one who wears it is never early.",
+		stats = { Armor = 3, Poise = 1, Ward = 3 },
+		look = { set = "Ledger", style = "cloth", color = hex("#B8C8FF") },
+	},
+	LedgerBoots = {
+		name = "Appointed Hour Boots", kind = "armor", slot = "Boots", set = "Ledger", rarity = "legendary", stack = 1, weight = 0.7,
+		caption = "Boots · cloth",
+		desc = "Every line on the page is closed but one. The one who wears it is never early.",
+		stats = { Armor = 1, Ward = 3 },
+		look = { set = "Ledger", style = "cloth", color = hex("#B8C8FF") },
+	},
+	TideHelm = {
+		name = "Drowning Light Helm", kind = "armor", slot = "Helmet", set = "Tide", rarity = "legendary", stack = 1, weight = 1.9, hidesHair = true,
+		caption = "Helmet · mail",
+		desc = "Scale, coral and pearl, given to those who came to the deep with respect.",
+		stats = { Armor = 6, Poise = 2, Ward = 2 },
+		look = { set = "Tide", style = "mail", color = hex("#6FF0E8"), helm = "TideHelm" },
+	},
+	TideChest = {
+		name = "Drowning Light Harness", kind = "armor", slot = "Chest", set = "Tide", rarity = "legendary", stack = 1, weight = 5.9,
+		caption = "Chestpiece · mail",
+		desc = "Scale, coral and pearl, given to those who came to the deep with respect.",
+		stats = { Armor = 12, Poise = 4, Ward = 2, Speed = -0.2 },
+		look = { set = "Tide", style = "mail", color = hex("#6FF0E8") },
+	},
+	TideGloves = {
+		name = "Drowning Light Gloves", kind = "armor", slot = "Gloves", set = "Tide", rarity = "legendary", stack = 1, weight = 1.3,
+		caption = "Gloves · mail",
+		desc = "Scale, coral and pearl, given to those who came to the deep with respect.",
+		stats = { Armor = 3, Poise = 1, Ward = 2 },
+		look = { set = "Tide", style = "mail", color = hex("#6FF0E8") },
+	},
+	TideGreaves = {
+		name = "Drowning Light Greaves", kind = "armor", slot = "Pants", set = "Tide", rarity = "legendary", stack = 1, weight = 2.3,
+		caption = "Pants · mail",
+		desc = "Scale, coral and pearl, given to those who came to the deep with respect.",
+		stats = { Armor = 5, Poise = 2, Ward = 2 },
+		look = { set = "Tide", style = "mail", color = hex("#6FF0E8") },
+	},
+	TideBoots = {
+		name = "Drowning Light Boots", kind = "armor", slot = "Boots", set = "Tide", rarity = "legendary", stack = 1, weight = 1.6,
+		caption = "Boots · mail",
+		desc = "Scale, coral and pearl, given to those who came to the deep with respect.",
+		stats = { Armor = 3, Poise = 1, Ward = 2 },
+		look = { set = "Tide", style = "mail", color = hex("#6FF0E8") },
+	},
+	FirstFlameHelm = {
+		name = "First Flame Helm", kind = "armor", slot = "Helmet", set = "FirstFlame", rarity = "legendary", stack = 1, weight = 1.2, hidesHair = true,
+		caption = "Helmet · cloth",
+		desc = "A flame priest wears these once more after walking into the Flame. The hem is always warm.",
+		stats = { Armor = 3, Poise = 1, Ward = 3 },
+		look = { set = "FirstFlame", style = "cloth", color = hex("#FFA040"), helm = "FirstFlameHelm" },
+	},
+	FirstFlameChest = {
+		name = "First Flame Vestment", kind = "armor", slot = "Chest", set = "FirstFlame", rarity = "legendary", stack = 1, weight = 3.6,
+		caption = "Chestpiece · cloth",
+		desc = "A flame priest wears these once more after walking into the Flame. The hem is always warm.",
+		stats = { Armor = 7, Poise = 3, Ward = 3 },
+		look = { set = "FirstFlame", style = "cloth", color = hex("#FFA040") },
+	},
+	FirstFlameGloves = {
+		name = "First Flame Gloves", kind = "armor", slot = "Gloves", set = "FirstFlame", rarity = "legendary", stack = 1, weight = 0.8,
+		caption = "Gloves · cloth",
+		desc = "A flame priest wears these once more after walking into the Flame. The hem is always warm.",
+		stats = { Armor = 2, Poise = 1, Ward = 3 },
+		look = { set = "FirstFlame", style = "cloth", color = hex("#FFA040") },
+	},
+	FirstFlameGreaves = {
+		name = "First Flame Greaves", kind = "armor", slot = "Pants", set = "FirstFlame", rarity = "legendary", stack = 1, weight = 1.4,
+		caption = "Pants · cloth",
+		desc = "A flame priest wears these once more after walking into the Flame. The hem is always warm.",
+		stats = { Armor = 3, Poise = 1, Ward = 3 },
+		look = { set = "FirstFlame", style = "cloth", color = hex("#FFA040") },
+	},
+	FirstFlameBoots = {
+		name = "First Flame Boots", kind = "armor", slot = "Boots", set = "FirstFlame", rarity = "legendary", stack = 1, weight = 1,
+		caption = "Boots · cloth",
+		desc = "A flame priest wears these once more after walking into the Flame. The hem is always warm.",
+		stats = { Armor = 2, Poise = 1, Ward = 3 },
+		look = { set = "FirstFlame", style = "cloth", color = hex("#FFA040") },
+	},
+	BornBetweenHelm = {
+		name = "Born Between Helm", kind = "armor", slot = "Helmet", set = "BornBetween", rarity = "legendary", stack = 1, weight = 2.2, hidesHair = true,
+		caption = "Helmet · mail",
+		desc = "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither.",
+		stats = { Armor = 6, Poise = 2, Speed = 0.1 },
+		look = { set = "BornBetween", style = "mail", color = hex("#FFE070"), helm = "BornBetweenHelm" },
+	},
+	BornBetweenChest = {
+		name = "Born Between Harness", kind = "armor", slot = "Chest", set = "BornBetween", rarity = "legendary", stack = 1, weight = 6.8,
+		caption = "Chestpiece · mail",
+		desc = "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither.",
+		stats = { Armor = 13, Poise = 5, Speed = -0.1 },
+		look = { set = "BornBetween", style = "mail", color = hex("#FFE070") },
+	},
+	BornBetweenGloves = {
+		name = "Born Between Gloves", kind = "armor", slot = "Gloves", set = "BornBetween", rarity = "legendary", stack = 1, weight = 1.5,
+		caption = "Gloves · mail",
+		desc = "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither.",
+		stats = { Armor = 3, Poise = 1, Speed = 0.1 },
+		look = { set = "BornBetween", style = "mail", color = hex("#FFE070") },
+	},
+	BornBetweenGreaves = {
+		name = "Born Between Greaves", kind = "armor", slot = "Pants", set = "BornBetween", rarity = "legendary", stack = 1, weight = 2.7,
+		caption = "Pants · mail",
+		desc = "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither.",
+		stats = { Armor = 5, Poise = 2, Speed = 0.1 },
+		look = { set = "BornBetween", style = "mail", color = hex("#FFE070") },
+	},
+	BornBetweenBoots = {
+		name = "Born Between Boots", kind = "armor", slot = "Boots", set = "BornBetween", rarity = "legendary", stack = 1, weight = 1.8,
+		caption = "Boots · mail",
+		desc = "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither.",
+		stats = { Armor = 3, Poise = 1, Speed = 0.1 },
+		look = { set = "BornBetween", style = "mail", color = hex("#FFE070") },
+	},
+	NoctyrHelm = {
+		name = "Crimson King's Helm", kind = "armor", slot = "Helmet", set = "Noctyr", rarity = "legendary", stack = 1, weight = 4, hidesHair = true,
+		caption = "Helmet · plate",
+		desc = "Black plate raised like a cathedral. A continent learned to look down when it passed.",
+		stats = { Armor = 8, Poise = 4, Damage = 1 },
+		look = { set = "Noctyr", style = "plate", color = hex("#FF4A6A"), helm = "NoctyrHelm" },
+	},
+	NoctyrChest = {
+		name = "Crimson King's Harness", kind = "armor", slot = "Chest", set = "Noctyr", rarity = "legendary", stack = 1, weight = 12.2,
+		caption = "Chestpiece · plate",
+		desc = "Black plate raised like a cathedral. A continent learned to look down when it passed.",
+		stats = { Armor = 18, Poise = 8, Damage = 1, Speed = -0.4 },
+		look = { set = "Noctyr", style = "plate", color = hex("#FF4A6A") },
+	},
+	NoctyrGloves = {
+		name = "Crimson King's Gloves", kind = "armor", slot = "Gloves", set = "Noctyr", rarity = "legendary", stack = 1, weight = 2.7,
+		caption = "Gloves · plate",
+		desc = "Black plate raised like a cathedral. A continent learned to look down when it passed.",
+		stats = { Armor = 4, Poise = 2, Damage = 1 },
+		look = { set = "Noctyr", style = "plate", color = hex("#FF4A6A") },
+	},
+	NoctyrGreaves = {
+		name = "Crimson King's Greaves", kind = "armor", slot = "Pants", set = "Noctyr", rarity = "legendary", stack = 1, weight = 4.9,
+		caption = "Pants · plate",
+		desc = "Black plate raised like a cathedral. A continent learned to look down when it passed.",
+		stats = { Armor = 8, Poise = 4, Damage = 1 },
+		look = { set = "Noctyr", style = "plate", color = hex("#FF4A6A") },
+	},
+	NoctyrBoots = {
+		name = "Crimson King's Boots", kind = "armor", slot = "Boots", set = "Noctyr", rarity = "legendary", stack = 1, weight = 3.2,
+		caption = "Boots · plate",
+		desc = "Black plate raised like a cathedral. A continent learned to look down when it passed.",
+		stats = { Armor = 4, Poise = 2, Damage = 1 },
+		look = { set = "Noctyr", style = "plate", color = hex("#FF4A6A") },
+	},
+	NailwardenHelm = {
+		name = "Nail Warden's Helm", kind = "armor", slot = "Helmet", set = "Nailwarden", rarity = "legendary", stack = 1, weight = 4.5, hidesHair = true,
+		caption = "Helmet · plate",
+		desc = "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved.",
+		stats = { Armor = 9, Poise = 5, Health = 4 },
+		look = { set = "Nailwarden", style = "plate", color = hex("#FF9040"), helm = "NailwardenHelm" },
+	},
+	NailwardenChest = {
+		name = "Nail Warden's Harness", kind = "armor", slot = "Chest", set = "Nailwarden", rarity = "legendary", stack = 1, weight = 13.5,
+		caption = "Chestpiece · plate",
+		desc = "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved.",
+		stats = { Armor = 18, Poise = 10, Health = 4, Speed = -0.4 },
+		look = { set = "Nailwarden", style = "plate", color = hex("#FF9040") },
+	},
+	NailwardenGloves = {
+		name = "Nail Warden's Gloves", kind = "armor", slot = "Gloves", set = "Nailwarden", rarity = "legendary", stack = 1, weight = 3,
+		caption = "Gloves · plate",
+		desc = "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved.",
+		stats = { Armor = 4, Poise = 2, Health = 4 },
+		look = { set = "Nailwarden", style = "plate", color = hex("#FF9040") },
+	},
+	NailwardenGreaves = {
+		name = "Nail Warden's Greaves", kind = "armor", slot = "Pants", set = "Nailwarden", rarity = "legendary", stack = 1, weight = 5.4,
+		caption = "Pants · plate",
+		desc = "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved.",
+		stats = { Armor = 8, Poise = 4, Health = 4 },
+		look = { set = "Nailwarden", style = "plate", color = hex("#FF9040") },
+	},
+	NailwardenBoots = {
+		name = "Nail Warden's Boots", kind = "armor", slot = "Boots", set = "Nailwarden", rarity = "legendary", stack = 1, weight = 3.6,
+		caption = "Boots · plate",
+		desc = "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the mountain has moved.",
+		stats = { Armor = 4, Poise = 2, Health = 4 },
+		look = { set = "Nailwarden", style = "plate", color = hex("#FF9040") },
+	},
+	OdinUnitHelm = {
+		name = "Odin-Unit Helm", kind = "armor", slot = "Helmet", set = "OdinUnit", rarity = "legendary", stack = 1, weight = 3, hidesHair = true,
+		caption = "Helmet · plate",
+		desc = "Built towards perfect form for its own sake. The gold marks where it met something better.",
+		stats = { Armor = 8, Poise = 3, Ward = 2 },
+		look = { set = "OdinUnit", style = "plate", color = hex("#7FD0FF"), helm = "OdinUnitHelm" },
+	},
+	OdinUnitChest = {
+		name = "Odin-Unit Harness", kind = "armor", slot = "Chest", set = "OdinUnit", rarity = "legendary", stack = 1, weight = 9,
+		caption = "Chestpiece · plate",
+		desc = "Built towards perfect form for its own sake. The gold marks where it met something better.",
+		stats = { Armor = 16, Poise = 7, Ward = 2, Speed = -0.4 },
+		look = { set = "OdinUnit", style = "plate", color = hex("#7FD0FF") },
+	},
+	OdinUnitGloves = {
+		name = "Odin-Unit Gloves", kind = "armor", slot = "Gloves", set = "OdinUnit", rarity = "legendary", stack = 1, weight = 2,
+		caption = "Gloves · plate",
+		desc = "Built towards perfect form for its own sake. The gold marks where it met something better.",
+		stats = { Armor = 4, Poise = 2, Ward = 2 },
+		look = { set = "OdinUnit", style = "plate", color = hex("#7FD0FF") },
+	},
+	OdinUnitGreaves = {
+		name = "Odin-Unit Greaves", kind = "armor", slot = "Pants", set = "OdinUnit", rarity = "legendary", stack = 1, weight = 3.6,
+		caption = "Pants · plate",
+		desc = "Built towards perfect form for its own sake. The gold marks where it met something better.",
+		stats = { Armor = 7, Poise = 3, Ward = 2 },
+		look = { set = "OdinUnit", style = "plate", color = hex("#7FD0FF") },
+	},
+	OdinUnitBoots = {
+		name = "Odin-Unit Boots", kind = "armor", slot = "Boots", set = "OdinUnit", rarity = "legendary", stack = 1, weight = 2.4,
+		caption = "Boots · plate",
+		desc = "Built towards perfect form for its own sake. The gold marks where it met something better.",
+		stats = { Armor = 4, Poise = 2, Ward = 2 },
+		look = { set = "OdinUnit", style = "plate", color = hex("#7FD0FF") },
+	},
+	CoachmanHelm = {
+		name = "Coachman's Helm", kind = "armor", slot = "Helmet", set = "Coachman", rarity = "rare", stack = 1, weight = 1.2, hidesHair = true,
+		caption = "Helmet · leather",
+		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		stats = { Armor = 4, Poise = 1, Speed = 0.1 },
+		look = { set = "Coachman", style = "leather", color = hex("#FFD060"), helm = "CoachmanHelm" },
+	},
+	CoachmanChest = {
+		name = "Coachman's Greatcoat", kind = "armor", slot = "Chest", set = "Coachman", rarity = "rare", stack = 1, weight = 3.6,
+		caption = "Chestpiece · leather",
+		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		stats = { Armor = 8, Poise = 3, Speed = 0.1 },
+		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
+	},
+	CoachmanGloves = {
+		name = "Coachman's Gloves", kind = "armor", slot = "Gloves", set = "Coachman", rarity = "rare", stack = 1, weight = 0.8,
+		caption = "Gloves · leather",
+		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		stats = { Armor = 2, Poise = 1, Speed = 0.1 },
+		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
+	},
+	CoachmanGreaves = {
+		name = "Coachman's Greaves", kind = "armor", slot = "Pants", set = "Coachman", rarity = "rare", stack = 1, weight = 1.4,
+		caption = "Pants · leather",
+		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		stats = { Armor = 3, Poise = 1, Speed = 0.1 },
+		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
+	},
+	CoachmanBoots = {
+		name = "Coachman's Boots", kind = "armor", slot = "Boots", set = "Coachman", rarity = "rare", stack = 1, weight = 1,
+		caption = "Boots · leather",
+		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		stats = { Armor = 2, Poise = 1, Speed = 0.1 },
+		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
+	},
+	UnnamedKingHelm = {
+		name = "Unnamed King's Helm", kind = "armor", slot = "Helmet", set = "UnnamedKing", rarity = "legendary", stack = 1, weight = 1.9, hidesHair = true,
+		caption = "Helmet · mail",
+		desc = "Elven silver from the city that no longer says his name. The mark on the crown has been cut away.",
+		stats = { Armor = 6, Poise = 2, Ward = 2 },
+		look = { set = "UnnamedKing", style = "mail", color = hex("#C8FFE8"), helm = "UnnamedKingHelm" },
+	},
+	UnnamedKingChest = {
+		name = "Unnamed King's Harness", kind = "armor", slot = "Chest", set = "UnnamedKing", rarity = "legendary", stack = 1, weight = 5.9,
+		caption = "Chestpiece · mail",
+		desc = "Elven silver from the city that no longer says his name. The mark on the crown has been cut away.",
+		stats = { Armor = 13, Poise = 5, Ward = 2, Speed = -0.2 },
+		look = { set = "UnnamedKing", style = "mail", color = hex("#C8FFE8") },
+	},
+	UnnamedKingGloves = {
+		name = "Unnamed King's Gloves", kind = "armor", slot = "Gloves", set = "UnnamedKing", rarity = "legendary", stack = 1, weight = 1.3,
+		caption = "Gloves · mail",
+		desc = "Elven silver from the city that no longer says his name. The mark on the crown has been cut away.",
+		stats = { Armor = 3, Poise = 1, Ward = 2 },
+		look = { set = "UnnamedKing", style = "mail", color = hex("#C8FFE8") },
+	},
+	UnnamedKingGreaves = {
+		name = "Unnamed King's Greaves", kind = "armor", slot = "Pants", set = "UnnamedKing", rarity = "legendary", stack = 1, weight = 2.3,
+		caption = "Pants · mail",
+		desc = "Elven silver from the city that no longer says his name. The mark on the crown has been cut away.",
+		stats = { Armor = 5, Poise = 2, Ward = 2 },
+		look = { set = "UnnamedKing", style = "mail", color = hex("#C8FFE8") },
+	},
+	UnnamedKingBoots = {
+		name = "Unnamed King's Boots", kind = "armor", slot = "Boots", set = "UnnamedKing", rarity = "legendary", stack = 1, weight = 1.6,
+		caption = "Boots · mail",
+		desc = "Elven silver from the city that no longer says his name. The mark on the crown has been cut away.",
+		stats = { Armor = 3, Poise = 1, Ward = 2 },
+		look = { set = "UnnamedKing", style = "mail", color = hex("#C8FFE8") },
+	},
+	WyrmscaleHelm = {
+		name = "Shed Scale Helm", kind = "armor", slot = "Helmet", set = "Wyrmscale", rarity = "legendary", stack = 1, weight = 2.5, hidesHair = true,
+		caption = "Helmet · mail",
+		desc = "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell.",
+		stats = { Armor = 7, Poise = 3, Health = 4 },
+		look = { set = "Wyrmscale", style = "mail", color = hex("#FFB030"), helm = "WyrmscaleHelm" },
+	},
+	WyrmscaleChest = {
+		name = "Shed Scale Harness", kind = "armor", slot = "Chest", set = "Wyrmscale", rarity = "legendary", stack = 1, weight = 7.7,
+		caption = "Chestpiece · mail",
+		desc = "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell.",
+		stats = { Armor = 14, Poise = 6, Health = 4, Speed = -0.2 },
+		look = { set = "Wyrmscale", style = "mail", color = hex("#FFB030") },
+	},
+	WyrmscaleGloves = {
+		name = "Shed Scale Gloves", kind = "armor", slot = "Gloves", set = "Wyrmscale", rarity = "legendary", stack = 1, weight = 1.7,
+		caption = "Gloves · mail",
+		desc = "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell.",
+		stats = { Armor = 3, Poise = 1, Health = 4 },
+		look = { set = "Wyrmscale", style = "mail", color = hex("#FFB030") },
+	},
+	WyrmscaleGreaves = {
+		name = "Shed Scale Greaves", kind = "armor", slot = "Pants", set = "Wyrmscale", rarity = "legendary", stack = 1, weight = 3.1,
+		caption = "Pants · mail",
+		desc = "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell.",
+		stats = { Armor = 6, Poise = 3, Health = 4 },
+		look = { set = "Wyrmscale", style = "mail", color = hex("#FFB030") },
+	},
+	WyrmscaleBoots = {
+		name = "Shed Scale Boots", kind = "armor", slot = "Boots", set = "Wyrmscale", rarity = "legendary", stack = 1, weight = 2,
+		caption = "Boots · mail",
+		desc = "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell.",
+		stats = { Armor = 3, Poise = 1, Health = 4 },
+		look = { set = "Wyrmscale", style = "mail", color = hex("#FFB030") },
+	},
 ]==]
 	if not m then
 		note("EquipmentData: NOT FOUND")
@@ -681,129 +1136,130 @@ do
 		end
 	end
 end
-hunk("CraftConfig", 1, [==[	"Emerald", "Ruby", "Platinum", "Diamond", "Mithral", "Adamante", "GlacialObsidian" }
-
-]==], [==[	"Emerald", "Ruby", "Platinum", "Diamond", "Mithral", "Adamante", "GlacialObsidian" }
+hunk("CraftConfig", 1, [==[
 
 -- Every metal that can be forged into armour: each has its own smithing look in three cuts
 -- (Strength plate, Dexterity, Arcane; models in roblox/models/items/armour_forged.py and armour_styles.py).
 local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
+]==], [==[
 
+-- Every metal that can be forged into armour: each has its own smithing look in four cuts
+-- (Strength plate, medium, Dexterity, Arcane; models in roblox/models/items/armour_smith/irons/cast/noble.py and armour_cuts.py).
+local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
 ]==])
-hunk("CraftConfig", 2, [==[		Helm = { name = "Helm", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 3, hits = 6, kind = "armor", slot = "Helmet",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 6, Poise = 3, Weight = 3 } },
-		Cuirass = { name = "Cuirass", station = "Anvil", bars = 5, comps = { LeatherStrap = 2 }, lvl = 8, hits = 10, kind = "armor", slot = "Chest",
-]==], [==[		Helm = { name = "Helm", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 3, hits = 6, kind = "armor", slot = "Helmet",
-			metals = ARMOUR_METALS, base = { Armor = 6, Poise = 3, Weight = 3 } },
-		Cuirass = { name = "Cuirass", station = "Anvil", bars = 5, comps = { LeatherStrap = 2 }, lvl = 8, hits = 10, kind = "armor", slot = "Chest",
-]==])
-hunk("CraftConfig", 3, [==[		Cuirass = { name = "Cuirass", station = "Anvil", bars = 5, comps = { LeatherStrap = 2 }, lvl = 8, hits = 10, kind = "armor", slot = "Chest",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 16, Poise = 9, Weight = 12, Slow = 1 } },
-		Gauntlets = { name = "Gauntlets", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Gloves",
-]==], [==[		Cuirass = { name = "Cuirass", station = "Anvil", bars = 5, comps = { LeatherStrap = 2 }, lvl = 8, hits = 10, kind = "armor", slot = "Chest",
-			metals = ARMOUR_METALS, base = { Armor = 16, Poise = 9, Weight = 12, Slow = 1 } },
-		Gauntlets = { name = "Gauntlets", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Gloves",
-]==])
-hunk("CraftConfig", 4, [==[		Gauntlets = { name = "Gauntlets", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Gloves",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 4, Poise = 2, Weight = 2 } },
-		Greaves = { name = "Greaves", station = "Anvil", bars = 3, comps = { LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "armor", slot = "Pants",
-]==], [==[		Gauntlets = { name = "Gauntlets", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Gloves",
-			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2 } },
-		Greaves = { name = "Greaves", station = "Anvil", bars = 3, comps = { LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "armor", slot = "Pants",
-]==])
-hunk("CraftConfig", 5, [==[		Greaves = { name = "Greaves", station = "Anvil", bars = 3, comps = { LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "armor", slot = "Pants",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 8, Poise = 5, Weight = 7, Slow = 0.5 } },
-		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
-]==], [==[		Greaves = { name = "Greaves", station = "Anvil", bars = 3, comps = { LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "armor", slot = "Pants",
-			metals = ARMOUR_METALS, base = { Armor = 8, Poise = 5, Weight = 7, Slow = 0.5 } },
-		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
-]==])
-hunk("CraftConfig", 6, [==[		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
-			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
-		Ring = { name = "Ring", station = "Jeweller", bars = 1, comps = {}, lvl = 0, hits = 4, kind = "ring", slot = "Ring", gems = true,
-]==], [==[		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
-			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
+hunk("CraftConfig", 2, [==[			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
 		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
-		DexHelm = { name = "Duelist's Helm", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 5, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Dex",
-			metals = ARMOUR_METALS, base = { Armor = 3.6, Poise = 1.5, Weight = 1.5 } },
-		DexCuirass = { name = "Duelist's Cuirass", station = "Anvil", bars = 3, comps = { LeatherStrap = 3 }, lvl = 10, hits = 8, kind = "armor", slot = "Chest", armorCut = "Dex",
-			metals = ARMOUR_METALS, base = { Armor = 9.6, Poise = 4.5, Weight = 6 } },
-		DexBracers = { name = "Duelist's Bracers", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 4, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Dex",
-			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1, Weight = 1 } },
-		DexGreaves = { name = "Duelist's Greaves", station = "Anvil", bars = 2, comps = { LeatherStrap = 2 }, lvl = 7, hits = 6, kind = "armor", slot = "Pants", armorCut = "Dex",
-			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.5, Weight = 3.5 } },
-		DexBoots = { name = "Duelist's Boots", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 4, hits = 4, kind = "armor", slot = "Boots", armorCut = "Dex",
-			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1, Weight = 1.2 } },
-		-- The Arcane cut (armorCut = "Arcane"): the metal as fittings round a focus on cloth. Little armour, Ward instead. (proposed)
-		ArcaneCrown = { name = "Spellward Crown", station = "Anvil", bars = 1, comps = { ClothWrap = 2 }, lvl = 6, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Arcane",
-			metals = ARMOUR_METALS, base = { Armor = 1.8, Poise = 0.8, Ward = 2, Weight = 0.9 } },
-		ArcaneRobe = { name = "Spellward Robe", station = "Anvil", bars = 2, comps = { ClothWrap = 4 }, lvl = 11, hits = 8, kind = "armor", slot = "Chest", armorCut = "Arcane",
-			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.2, Ward = 4, Resolve = 1, Weight = 3.6 } },
-		ArcaneCuffs = { name = "Spellward Cuffs", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 5, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Arcane",
-			metals = ARMOUR_METALS, base = { Armor = 1.2, Poise = 0.5, Ward = 1, Weight = 0.6 } },
-		ArcaneLeggings = { name = "Spellward Leggings", station = "Anvil", bars = 1, comps = { ClothWrap = 2 }, lvl = 8, hits = 6, kind = "armor", slot = "Pants", armorCut = "Arcane",
-			metals = ARMOUR_METALS, base = { Armor = 2.4, Poise = 1.2, Ward = 2, Weight = 2.1 } },
-		ArcaneShoes = { name = "Spellward Shoes", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 5, hits = 4, kind = "armor", slot = "Boots", armorCut = "Arcane",
-			metals = ARMOUR_METALS, base = { Armor = 1.2, Poise = 0.5, Ward = 1, Weight = 0.7 } },
-		Ring = { name = "Ring", station = "Jeweller", bars = 1, comps = {}, lvl = 0, hits = 4, kind = "ring", slot = "Ring", gems = true,
+]==], [==[			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
+		-- The medium cut (armorCut = "Med"): a harness of fewer plates over a padded coat, between plate and the Duelist cut. (proposed)
+		MedHelm = { name = "Skirmisher's Helm", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 4, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.2, Weight = 2.2 } },
+		MedCuirass = { name = "Skirmisher's Cuirass", station = "Anvil", bars = 4, comps = { LeatherStrap = 2, ClothWrap = 1 }, lvl = 9, hits = 9, kind = "armor", slot = "Chest", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 12.8, Poise = 6.8, Weight = 9, Slow = 0.4 } },
+		MedGauntlets = { name = "Skirmisher's Gauntlets", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.5 } },
+		MedGreaves = { name = "Skirmisher's Greaves", station = "Anvil", bars = 2, comps = { LeatherStrap = 1, ClothWrap = 1 }, lvl = 6, hits = 6, kind = "armor", slot = "Pants", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 6.4, Poise = 3.8, Weight = 5.2, Slow = 0.2 } },
+		MedBoots = { name = "Skirmisher's Boots", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Boots", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.8 } },
+		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
 ]==])
-hunk("CraftData", 1, [==[		def.icon = SLOT_ICON[T.slot]
-		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward }
-		def.look = { style = "plate", color = hex(M.color), trim = hex(M.color):Lerp(Color3.new(0, 0, 0), 0.35) }
-		def.hidesHair = T.slot == "Helmet"
-]==], [==[		def.icon = SLOT_ICON[T.slot]
-		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
+hunk("CraftData", 1, [==[		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
 		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>DexHelm,
 		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
-		-- the plate set tinted by `color`.
-		local set = info.mat .. (T.armorCut or "")
-		def.look = { style = "plate", color = hex(M.color), trim = hex(M.color):Lerp(Color3.new(0, 0, 0), 0.35),
-			set = set, helm = set .. "Helm", socket = true, gem = gem and hex(gem.color) or nil }
-		def.hidesHair = T.slot == "Helmet"
+]==], [==[		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
+		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>MedHelm, <Metal>DexHelm,
+		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
 ]==])
 hunk("Recipes", 1, [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
-	Arrowheads = "Ammo", Ring = "Rings", Amulet = "Amulets", Gem = "Cut gems",
-]==], [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
 	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
-	ArcaneCrown = "Armor", ArcaneRobe = "Armor", ArcaneCuffs = "Armor", ArcaneLeggings = "Armor", ArcaneShoes = "Armor",
-	Arrowheads = "Ammo", Ring = "Rings", Amulet = "Amulets", Gem = "Cut gems",
-]==])
-hunk("ForgeClient", 1, [==[	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe" } },
-		{ "Armour", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Ammo", { "Arrowheads" } } },
-	Jeweller = { { "Rings", { "Ring" } }, { "Amulets", { "Amulet" } }, { "Cut gems", { "Gem" } } },
-]==], [==[	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe" } },
-		{ "Armour", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Duelist armour", { "DexHelm", "DexCuirass", "DexBracers", "DexGreaves", "DexBoots" } },
-		{ "Spellward armour", { "ArcaneCrown", "ArcaneRobe", "ArcaneCuffs", "ArcaneLeggings", "ArcaneShoes" } }, { "Ammo", { "Arrowheads" } } },
-	Jeweller = { { "Rings", { "Ring" } }, { "Amulets", { "Amulet" } }, { "Cut gems", { "Gem" } } },
+]==], [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
+	MedHelm = "Armor", MedCuirass = "Armor", MedGauntlets = "Armor", MedGreaves = "Armor", MedBoots = "Armor",
+	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
 ]==])
 hunk("SkillConfig", 1, [==[K.Gates = {
-	-- forged armour (Helm, Cuirass, Gauntlets, Greaves, Sabatons) by metal: Strength level
-	ForgedArmour = { Copper = 1, Iron = 10, Steel = 20, ColdIron = 30, CrimsonSteel = 45, Mithral = 55, Adamantine = 70 },
-	-- hand-made armour by look style
-]==], [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
-	ForgedArmour = { Copper = 1, Iron = 10, Silver = 15, Steel = 20, ColdIron = 30, Gold = 35, Obsidian = 40, CrimsonSteel = 45, Platinum = 50, Mithral = 55, Adamantine = 70 },
-	-- hand-made armour by look style
+]==], [==[K.Gates = {
+	-- forged armour by metal: the level needed in the cut's skill (Strength for plate and medium, Dexterity for
+	-- the Duelist cut, Magic for the Spellward cut)
 ]==])
-hunk("SkillData", 1, [==[---------------------------------------------------------------------------
-local ARMOUR_TYPES = { Helm = true, Cuirass = true, Gauntlets = true, Greaves = true, Sabatons = true }
-function D.gateFor(id, def)
-]==], [==[---------------------------------------------------------------------------
--- forged armour type -> the skill that gates it: Strength cut, Dexterity cut, Arcane cut
-local ARMOUR_TYPES = {
-	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+hunk("SkillData", 1, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
-	ArcaneCrown = "Magic", ArcaneRobe = "Magic", ArcaneCuffs = "Magic", ArcaneLeggings = "Magic", ArcaneShoes = "Magic",
-}
-function D.gateFor(id, def)
+]==], [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
+	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 ]==])
-hunk("SkillData", 2, [==[		local lvl = K.Gates.ForgedArmour[craft.mat]
-		if lvl and lvl > 1 then return { Strength = lvl } end
-		return nil
-]==], [==[		local lvl = K.Gates.ForgedArmour[craft.mat]
-		if lvl and lvl > 1 then return { [ARMOUR_TYPES[craft.type]] = lvl } end
-		return nil
+hunk("ItemModels", 1, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
+	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
+	Worn = {
+]==], [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
+	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided, optional }.
+	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
+	Worn = {
+]==])
+hunk("ItemModels", 2, [==[		Gloves = { { "Glove", "Hand", true } },
+		Pants = { { "Greave", "LowerLeg", true } },
+		Boots = { { "Boot", "Foot", true } },
+]==], [==[		Gloves = { { "Glove", "Hand", true } },
+		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
+		Boots = { { "Boot", "Foot", true } },
+]==])
+hunk("ItemModels", 3, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
+	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
+]==], [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
+	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
+]==])
+hunk("ItemModels", 4, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
+			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
+			table.insert(wanted, { name = name, part = bodyPart })
+		end
+]==], [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
+			local ready = bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)
+			if ready then
+				table.insert(wanted, { name = name, part = bodyPart })
+			elseif not piece[4] then
+				return false
+			end
+		end
+]==])
+hunk("ArmorVisuals", 1, [==[---------------------------------------------------------------------------
+-- Draw everything worn. equipment = { [slotId] = { id = } | false }.
+]==], [==[---------------------------------------------------------------------------
+-- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
+---------------------------------------------------------------------------
+local OVER_TAIL = { FoldedCape = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+
+local function optional(name)
+	local m = script.Parent:FindFirstChild(name)
+	return m and m:IsA("ModuleScript") and require(m) or nil
+end
+
+local function tellRace(char, equipment)
+	local Races = optional("RaceBodies")
+	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
+	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
+	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
+	local helmModel = helm and helm.look and models[helm.look.helm]
+	local tail = false
+	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest) or {}) do
+		tail = tail or OVER_TAIL[drape.kind] == true
+	end
+	-- every key in one call: a key left out counts as open. Only closed helms carry a visor hinge.
+	Races.setCovered(char, { LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
+		Tusks = helmModel ~= nil and helmModel.hinge ~= nil, Tail = tail })
+end
+
+---------------------------------------------------------------------------
+-- Draw everything worn. equipment = { [slotId] = { id = } | false }.
+]==])
+hunk("ArmorVisuals", 2, [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	return model
+]==], [==[	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	tellRace(char, equipment)
+	return model
 ]==])
 
 local report = SS:FindFirstChild("ArmourRosterReport") or Instance.new("StringValue")

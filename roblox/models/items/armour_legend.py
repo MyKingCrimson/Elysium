@@ -332,7 +332,7 @@ def sea_torso():
     parts += [scallop("GreatShell", [(-0.20, 1.0, 0.72), (0.16, 1.0, 0.76), (0.60, 0.98, 0.70)], 0, 40, n=5, ribs=11)] + stone(TIDE, (0, -0.80, 0.42), (0, -1, 0.1), 0.125, 1.3)
     pearls = [(-0.62, -0.66, 0.66), (-0.34, -0.80, 0.62), (0, -0.83, 0.66), (0.34, -0.80, 0.62), (0.62, -0.66, 0.66)]
     parts.append(roll("Pearls", pearls, lambda u: 0.030 + 0.020 * np.abs(np.sin(u * math.pi * 14)), SEA_PEARL, us=29, sides=6))
-    parts += [scallop(f"Hip{t}", [(-1.10, 1.06, 0.70), (-0.86, 1.05, 0.69), (-0.62, 1.02, 0.63)], t, 21, SEA_PEARL if t in (0, 180) else SEA_SHELL, 5, 7) for t in (-138, -90, -46, 0, 46, 90, 138, 180)]
+    parts += [scallop(f"Hip{t}", [(-1.10, 1.06, 0.70), (-0.86, 1.05, 0.69), (-0.62, 1.02, 0.63)], t, 21, SEA_PEARL if t in (0, 180) else SEA_SHELL, 5, 7) for t in (-90, -46, 0, 46, 90)]
     return parts + G.belt(SEA_PEARL, SEA_CORAL, relief=lambda c: 0.022 * np.abs(np.sin(c.x * 20)), clasp=False) + coral("Spray", (-0.40, -0.74, -0.60), [(-0.58, -0.80, -0.30), (-0.34, -0.82, -0.26), (-0.74, -0.78, -0.42)], 0.05)
 
 
@@ -773,7 +773,7 @@ def king_torso():
         for i, (x, z, tx, tz) in enumerate(((0.10, 0.02, 0.66, 0.58), (0.10, -0.10, 0.80, 0.26), (0.10, -0.22, 0.72, -0.08))):
             parts.append(shard(f"Wing{s}{i}", (s * x, -0.80, z), (s * tx, -0.70 - 0.02 * i, tz), 0.20, KI_LEAF, (0, -1, 0), thick=0.035, belly=0.45, us=5, vs=(0, 0.3, 0.65, 1), rims="btlr", back=True, relief=C_vein, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), KI_GOLD)]))
     parts += [disc("Peace", (0, -0.81, 0.04), (0, -1, 0), 0.20, [(1, -0.03), (0.95, 0.045), (0.7, 0.05), (0, 0.04)], KI_GOLD, 12, relief=lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 12)))] + stone(KING, (0, -0.86, 0.04), (0, -1, 0), 0.10, 1.2)
-    parts += [plate(KING, f"Fauld{t}", [(-1.16, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 21, "leaf", n=5, belly=0.04) for t in (-142, -90, -40, 40, 90, 142)]
+    parts += [plate(KING, f"Fauld{t}", [(-1.16, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 21, "leaf", n=5, belly=0.04) for t in (-90, -40, 40, 90)]
     return parts + G.belt(KI_GOLD, KI_GOLD, clasp=False, relief=lambda c: 0.016 * np.sin(c.x * 30 + c.v * 5))
 
 

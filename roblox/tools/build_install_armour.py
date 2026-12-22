@@ -1,6 +1,6 @@
 """Builds roblox/install/install_armour_roster.lua: item data and recipe wiring for the armour roster.
 
-Purpose: the hide and lore items go into the live EquipmentData, and the forged armour's three
+Purpose: the hide and lore items go into the live EquipmentData, and the forged armour's four
 cuts (recipes, looks, skill gates) are patched into the live crafting and skill modules in place,
 hunk by hunk, so other threads' newer code in the place is kept.
 Dependencies: git (the hunks are this branch's changes since BASE), roblox/install/armour_items.lua.txt.
@@ -16,9 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = sys.argv[1] if len(sys.argv) > 1 else "origin/claude/elysium-world-database-ysdxud"
-PATCHED = ["craft/CraftConfig.lua", "craft/CraftData.lua", "craft/Recipes.lua", "craft/ForgeClient.lua", "skills/SkillConfig.lua", "skills/SkillData.lua"]
+PATCHED = ["craft/CraftConfig.lua", "craft/CraftData.lua", "craft/Recipes.lua", "craft/ForgeClient.lua", "skills/SkillConfig.lua", "skills/SkillData.lua",
+           "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua"]
 
-HEAD = r"""-- Elysium: armour roster data (hide and lore items, forged armour in three cuts). Edit mode. Safe to run again.
+HEAD = r"""-- Elysium: armour roster data (hunting and lore items, forged armour in four cuts, optional thigh guards, race parts under armour). Edit mode. Safe to run again.
 local SS = game:GetService("ServerStorage")
 local lines = {}
 local function note(text) table.insert(lines, text) end
