@@ -236,4 +236,12 @@ do
 	check(reg.spawns.sanguinius.name == "The Patriarch of House Sangiovessa" and reg.spawns.champion.name == "Brannagh the Wall"
 		and reg.spawns.cassio.name == "Cassio of Aglionero", "name tags")
 end
+-- The mindflayer hints at its lost host and never names her
+do
+	local q = reg.quests.quiet_village
+	check(q.dialogue.flayer_long.replies[1].go == "flayer_before", "the hint can be asked for")
+	for id, n in pairs(q.dialogue) do
+		check(not string.find(n.text, "Amaria", 1, true) and not string.find(string.lower(n.text), "void", 1, true), "secret named in " .. id)
+	end
+end
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))
