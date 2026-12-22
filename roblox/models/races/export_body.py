@@ -3,7 +3,7 @@ and src/shared/RaceTorsoData.lua, how far each lies inside the standard box (Rac
 
 Usage: python export_body.py   (needs bpy)
 Dependencies: bpy, body_shape.py. Meshes Body_<Cut>_UpperTorso and Body_<Cut>_LowerTorso, each centred on its own part;
-axes and scale as in export.py. In Studio their size must read 2 x 1.6 x 1 and 2 x 0.4 x 1.
+scale as in export.py, but not turned: Studio's importer turns them itself. In Studio their size must read 2 x 1.6 x 1 and 2 x 0.4 x 1.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def main():
         low, high = body_shape.PARTS[part]
         m = body_shape.torso(part, cut)
         me = bpy.data.meshes.new(f"Body_{cut}_{part}")
-        me.from_pydata(((m.verts - [0, 0, (low + high) / 2]) * [-1, -1, 1]).tolist(), [], m.faces)
+        me.from_pydata((m.verts - [0, 0, (low + high) / 2]).tolist(), [], m.faces)
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array([c for face in m.uv for c in face], np.float32).ravel())
         me.shade_smooth()
         me.set_sharp_from_angle(angle=np.radians(SHARP))

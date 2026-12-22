@@ -611,9 +611,15 @@ function showCreate(slot)
 			local wanted = chosen .. look.body -- a body of its own: the female torso cannot be taken off again
 			if rigShown ~= wanted then
 				rigShown = wanted
-				racePreviewObj:setModel(rig:Clone())
+				local body = rig:Clone()
+				racePreviewObj:setModel(body)
+				RB.decorate(body, chosen, look)
+				-- the clothes a new Ringbearer wakes in, so the figure is never bare
+				local EQUIP = require(ReplicatedStorage:WaitForChild("EquipmentData"))
+				require(ReplicatedStorage:WaitForChild("ArmorVisuals")).apply(body, EQUIP.newEquipment(), look, {})
+			elseif racePreviewObj.model then
+				RB.decorate(racePreviewObj.model, chosen, look)
 			end
-			if racePreviewObj.model then RB.decorate(racePreviewObj.model, chosen, look) end
 		elseif tries < 10 then
 			-- the server is still building the preview bodies
 			tries += 1

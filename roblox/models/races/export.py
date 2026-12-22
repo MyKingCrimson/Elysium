@@ -7,6 +7,7 @@ on both forearms have a second, mirrored mesh for the right arm (_R).
 
 Axes, as for the hair (models/hair/export.py): a kit point (x, y, z) sits at (-x, z, y) in the game, and Studio reads
 a Blender point (x, y, z) as (x, z, -y), so the meshes are written half a turn round.
+Studio's importer of Dec 22 2026 turned them back; RaceBodies.CFG.MeshTurn undoes that.
 """
 from __future__ import annotations
 

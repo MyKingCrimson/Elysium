@@ -33,6 +33,7 @@ CF.new = function(x, y, z)
 	return setmetatable({ Position = p }, { __mul = function(a, b) return CF.new(a.Position.X + b.Position.X, a.Position.Y + b.Position.Y, a.Position.Z + b.Position.Z) end })
 end
 CF.identity = CF.new()
+CF.Angles = function() return CF.identity end
 local C = {}
 C.new = function(r, g, b)
 	return { R = r, G = g, B = b, Lerp = function(a, o, t) return C.new(a.R + (o.R - a.R) * t, a.G + (o.G - a.G) * t, a.B + (o.B - a.B) * t) end }

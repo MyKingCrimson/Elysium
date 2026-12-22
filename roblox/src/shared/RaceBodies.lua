@@ -50,8 +50,9 @@ RaceBodies.CFG = {
 	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
 	CoveredAttr = "ElysiumCovered_",
 	ArmRefSize = Vector3.new(1, 1.05, 1), -- the forearm the arm parts were made for
-	-- set this if an import lands turned: applied about each mesh's own centre
-	MeshTurn = CFrame.identity,
+	BeardLayer = "Race2_Dwarf_Marks", -- the painted beard: never on a female body
+	-- the Dec 22 import landed half a turn round; applied about each mesh's own centre
+	MeshTurn = CFrame.Angles(0, math.pi, 0),
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
@@ -412,6 +413,7 @@ end
 -- the layers a look shows
 local function shown(f: any, l: any): boolean
 	if f.layer == "Iris" and RaceBodies.FaceById[l.face].noIris then return false end
+	if f.name == CFG.BeardLayer and l.body == "Female" then return false end
 	return not (f.layer == "Marks" and l.marks == false)
 end
 
