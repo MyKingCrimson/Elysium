@@ -6,7 +6,7 @@ store:SetAttribute("WT_Epoch", 0)
 store:SetAttribute("Life_hearthholm", true)
 local folder = Instance.new("Folder", store)
 folder.Name = "LifePropModels"
-for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropSetter", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropCoin" }) do Instance.new("MeshPart", folder).Name = n end
+for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropHammer", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropGrapes", "PropCoin" }) do Instance.new("MeshPart", folder).Name = n end
 
 local people = {}
 TAGS.LoreNpc, TAGS.LifeMover = {}, {}

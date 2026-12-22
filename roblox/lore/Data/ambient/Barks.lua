@@ -119,16 +119,6 @@ local places: { [string]: { Bark } } = {
 	},
 
 	-- Lumengard -------------------------------------------------------------------------------------------------
-	kairos = {
-		{ text = "Mind the jellyfish. Don't look too long. Nobody says why.", canon = "book", src = "IX The City of Kairos (the jellyfish decree)" },
-		{ text = "Treatment's free in the Outer Ring. That's why I came.", canon = "book", src = "IX The City of Kairos (medical care costs nothing)" },
-		{ text = "His Lordship is very kind. Very kind. Say it warmly.", canon = "book", src = "IX The City of Kairos (manner three)" },
-		{ text = "Before nightfall they'll offer you the Contract. Listen politely.", when = { stageBefore = { quest = "fog_parts", stage = "outsider" } }, canon = "book", src = "IX The City of Kairos (the Contract)" },
-		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
-		{ text = "Is it evening? It's always this green. You stop asking.", canon = "book", src = "IX The City of Kairos (permanent green twilight)" },
-		{ text = "A Hound went by. Don't look at the Houndmaster, look at the Hound.", canon = "derived", src = "IX The City of Kairos (Hounds and Houndmasters)" },
-		{ text = "Sixty-four statues and I still can't tell you what he looks like.", canon = "derived", src = "IX The City of Kairos (sixty-four identities)" },
-	},
 	lumengard = {
 		{ text = "Look. The Wall's gold against the dusk. Every evening.", when = { time = "dusk" }, canon = "book", src = "IX Lumengard (from the high towers the Wall glows gold)" },
 		{ text = "Seven to a team, four hours to a shift. The bed's still warm when you lie down.", canon = "book", src = "IX Lumengard (the reservoirs)" },
@@ -153,6 +143,9 @@ local places: { [string]: { Bark } } = {
 
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
+		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
+		{ text = "Is it evening? It's always this green. You stop asking.", canon = "book", src = "IX The City of Kairos (permanent green twilight)" },
+		{ text = "A Hound went by. Don't look at the Houndmaster, look at the Hound.", canon = "derived", src = "IX The City of Kairos (Hounds and Houndmasters)" },
 		{ text = "His Lordship is very generous. Very. Say so.", canon = "book", src = "IX The City of Kairos (do not speak of his Lordship with indifference)" },
 		{ text = "Don't look at the jellyfish too long. People talk.", canon = "book", src = "IX The City of Kairos (do not study the jellyfish)" },
 		{ text = "They'll offer you the Contract before nightfall. Everyone gets offered.", when = { time = "dusk" }, canon = "book", src = "X The Contract of Second Life" },

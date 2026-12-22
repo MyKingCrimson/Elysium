@@ -79,6 +79,103 @@ local towns: { [string]: Town } = {
 			hearthholm_dog = { with = "hh_villager_1", behind = 5, side = 2.5, gait = true },
 		},
 	},
+	-- The next three wait for their map file (spots and lanes) and the marker named in `needs`. Which spots: tools/life/spots-next-towns.md.
+	brewham = {
+		needs = "brewham.market",
+		people = {
+			-- the hop garden: pick until the basket is full, empty it at the bin, back to the rows
+			br_hopper_1 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 6.5, "hop_1", "pick" }, { 8.8, "hop_bin", "stand", "basket" }, { 9.3, "hop_2", "pick" }, { 11.6, "hop_bin", "stand", "basket" }, { 12.2, "bench_1", "sit" },
+				{ 13.3, "hop_1", "pick" }, { 16, "hop_bin", "stand", "basket" }, { 17.4, "table_1", "drink" }, { 20.6, "door_1", "home" },
+			} },
+			br_hopper_2 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.8, "hop_3", "pick" }, { 10, "hop_floor", "rake" }, { 12, "bench_2", "sit" }, { 13.2, "hop_3", "pick" }, { 15.2, "hop_floor", "rake" },
+				{ 17.8, "table_2", "drink" }, { 21, "door_2", "home" },
+			} },
+			br_maltster = { speed = WALK, side = 1, cover = "malt_door", day = {
+				{ 5.5, "malt_floor", "rake" }, { 9, "malt_door", "fold" }, { 10.5, "malt_floor", "rake" }, { 12.4, "table_3", "drink" }, { 13.8, "malt_floor", "rake" },
+				{ 18, "table_3", "drink" }, { 22, "malt_door", "home" },
+			} },
+			br_cooper = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 7, "cooperage", "knock" }, { 11.8, "bench_3", "sit" }, { 13, "cooperage", "knock" }, { 17.2, "yard", "talk" }, { 18.6, "table_4", "drink" }, { 21.6, "door_3", "home" },
+			} },
+			br_market = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 6.5, "stall_keeper", "trade" }, { 12, "stall_keeper", "stand" }, { 13, "stall_keeper", "trade" }, { 18.4, "well", "draw" }, { 19.3, "door_4", "home" },
+			} },
+			br_buyer = { speed = WALK, side = 1, cover = "door_5", day = {
+				{ 8, "stall_front", "trade" }, { 9.6, "door_5", "home", "basket" }, { 11, "well", "draw" }, { 12.3, "door_5", "home", "pail" }, { 14.2, "gate_talk_1", "talk" },
+				{ 16.2, "stall_front", "trade" }, { 17.5, "door_5", "home", "basket" },
+			} },
+			br_drinker = { speed = 4.2, side = 1, cover = "tavern_in", day = {
+				{ 9.5, "gate_talk_2", "fold" }, { 11.3, "table_5", "drink" }, { 14.1, "gate_talk_2", "talk" }, { 16.4, "table_5", "drink" }, { 22.5, "tavern_in", "home" },
+			} },
+			br_child_1 = { speed = 7, side = 1, cover = "door_4", day = { { 8.5, "play_1", "play" }, { 12, "door_4", "home" }, { 13.2, "play_1", "play" }, { 18.6, "door_4", "home" } } },
+			br_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_5", day = { { 8.6, "play_2", "play" }, { 12.1, "door_5", "home" }, { 13.3, "play_2", "play" }, { 18.4, "door_5", "home" } } },
+			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
+		},
+	},
+	-- By day the humans work the vines and the press. The vampires come out for the dusk, as the travellers do, and stay late.
+	vessina = {
+		needs = "vessina.vineyard",
+		people = {
+			ve_picker_1 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 6, "vine_1", "pick" }, { 8.6, "press_in", "stand", "grapes" }, { 9.1, "vine_2", "pick" }, { 11.7, "press_in", "stand", "grapes" }, { 12.2, "bench_1", "sit" },
+				{ 13.4, "vine_1", "pick" }, { 16.2, "press_in", "stand", "grapes" }, { 17, "bench_1", "sit_talk" }, { 19.4, "door_1", "home" },
+			} },
+			ve_picker_2 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.4, "vine_3", "pick" }, { 9.6, "press_in", "stand", "grapes" }, { 10.2, "vat", "tread" }, { 12.3, "bench_2", "sit" }, { 13.6, "vat", "tread" },
+				{ 16.8, "bench_2", "sit_talk" }, { 19.7, "door_2", "home" },
+			} },
+			ve_cooper = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "casks", "knock" }, { 12.1, "yard", "talk" }, { 13.5, "casks", "knock" }, { 17.6, "yard", "fold" }, { 19, "door_1", "home" },
+			} },
+			ve_yard_guard = { speed = 4.4, side = 1, day = {
+				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
+			} },
+			ve_servant = { speed = WALK, side = 1, cover = "gate_door", day = {
+				{ 6.2, "gate_steps", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
+				{ 15.6, "gate_steps", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
+			} },
+			ve_seller = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 7.5, "street_keeper", "trade" }, { 12, "street_keeper", "stand" }, { 14.5, "street_keeper", "trade" }, { 21, "door_3", "home" },
+			} },
+			ve_dusk_1 = { speed = 4.2, side = 1, cover = "palace_door", day = {
+				{ 17, "river_rail_1", "stand" }, { 19.6, "fountain_1", "sit_talk" }, { 22.5, "river_rail_1", "talk" }, { 2, "palace_door", "home" },
+			} },
+			ve_dusk_2 = { speed = 4.2, side = 2, cover = "palace_door", day = {
+				{ 17.2, "river_rail_2", "stand" }, { 19.7, "fountain_2", "sit_talk" }, { 22.6, "river_rail_2", "stand" }, { 2.2, "palace_door", "home" },
+			} },
+		},
+	},
+	-- The city that survives by being heard: somebody is always at the end of the pier, shouting to the dead.
+	sirens_end = {
+		needs = "sirens_end.quay",
+		people = {
+			se_hauler = { speed = WALK, side = 1, cover = "store_door", day = {
+				{ 6, "mooring", "haul" }, { 8.6, "crane", "haul" }, { 11.9, "bollard_1", "sit" }, { 13, "mooring", "haul" }, { 15.4, "crane", "haul" },
+				{ 18, "table_1", "drink" }, { 22.4, "store_door", "home" },
+			} },
+			se_fishwife = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 5, "pier_boat", "stand" }, { 6.2, "fish_keeper", "trade", "catch" }, { 9.4, "pier_boat", "stand" }, { 10.2, "fish_keeper", "trade", "catch" },
+				{ 13, "fish_keeper", "trade" }, { 17, "nets_2", "mend" }, { 19.8, "door_1", "home" },
+			} },
+			se_mender = { speed = 4, side = 1, cover = "door_2", day = {
+				{ 6.5, "nets_1", "mend" }, { 12, "bollard_2", "sit" }, { 13.2, "nets_1", "mend" }, { 18.2, "table_2", "drink" }, { 21.8, "door_2", "home" },
+			} },
+			se_shipwright = { speed = WALK, side = 1, cover = "slip_door", day = {
+				{ 6.6, "slip_1", "knock" }, { 9.5, "slip_2", "knock" }, { 12.1, "slip_door", "fold" }, { 13.1, "slip_1", "knock" }, { 15.8, "slip_2", "knock" },
+				{ 18.4, "table_3", "drink" }, { 22, "slip_door", "home" },
+			} },
+			-- calls down to somebody on the seabed, morning and evening, and goes home hoarse
+			se_caller = { speed = 3.6, side = 1, cover = "door_3", day = {
+				{ 7.2, "pier_end", "shout" }, { 9, "pier_seat", "sit" }, { 11, "fish_front", "trade" }, { 12.4, "door_3", "home", "catch" },
+				{ 17.4, "pier_end", "shout" }, { 19.2, "pier_seat", "sit" }, { 20.4, "door_3", "home" },
+			} },
+			se_child_1 = { speed = 7, side = 1, cover = "door_1", day = { { 8.4, "play_1", "play" }, { 12, "door_1", "home" }, { 13.4, "play_1", "play" }, { 18.2, "door_1", "home" } } },
+			se_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_2", day = { { 8.5, "play_2", "play" }, { 12.1, "door_2", "home" }, { 13.5, "play_2", "play" }, { 18, "door_2", "home" } } },
+			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
+		},
+	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
 	gilded_path = {

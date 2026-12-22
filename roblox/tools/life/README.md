@@ -11,6 +11,7 @@
 | Travellers, drovers and ox wagons on the golden road | | marker `gilded_path.vessina_road` |
 | Keepers and crews of the other waystations and works | | their markers (`lore/road-waystations-note.md`) |
 | Fisher and wharf | | marker `hearthholm.wharf_path` |
+| Brewham, Vessina, Siren's End: hop and grape harvest, market, quay (plans written) | | their `<town>-life.json` and markers: `spots-next-towns.md` |
 | Riverside and Astorre walking about | | their `<town>-life.json` (spots and lanes) |
 | Tools in hands, baskets, broom, book | after the upload of the models into `ReplicatedStorage.LifePropModels` | |
 
@@ -20,7 +21,7 @@ plans stay asleep and cost nothing but one check a second.
 What the map must bring with the new village: tag `LifeMover` + attribute `LifeId` on sheep, cows, hens, dogs, oxen and wagons
 (ids in `lore/life-maps/animals/life-movers.json` and `LifeData`); tag `HearthholmBedroll` on the bedrolls; tag `HearthholmPyreFire` on
 the pyre's fire and light, burning in the map as built (each player sees it only between lighting it and bringing the people home); an anvil whose top is 2.5 studs up and whose
-middle is at (-7035.3, 4919.5), 2 studs from the smith; no grass inside the forge.
+middle is at (-7035.3, 4919.5), 2 studs from the smith (the bar lies there); no grass inside the forge.
 
 ## Install
 1. `install_races`, `install_hair`, `install_face`, then `install_lore.lua`, `install_creator` last.

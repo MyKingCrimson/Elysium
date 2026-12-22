@@ -103,8 +103,32 @@ for town, def in pairs(Data.towns) do
 		end
 	end
 	local map = Maps[town]
+	local practice = map == nil
+	if practice then -- no map yet: its spots in a made-up street, 14 studs apart, so that hours, ways and shared spots are checked all the same
+		local ids, seen = {}, {}
+		for _, person in pairs(def.people) do
+			for _, plan in ipairs(person.days or { person.day }) do
+				for _, e in ipairs(plan) do
+					for _, id in ipairs(type(e[2]) == "table" and e[2] or { e[2] }) do
+						if not seen[id] then seen[id] = true; table.insert(ids, id) end
+					end
+				end
+			end
+			if person.cover and not seen[person.cover] then seen[person.cover] = true; table.insert(ids, person.cover) end
+		end
+		table.sort(ids)
+		map = { spots = {}, lanes = { { { 0, 10, 0 }, { 14 * math.ceil(#ids / 2), 10, 0 } } }, graze = {} }
+		for i, id in ipairs(ids) do
+			table.insert(map.spots, spot(id, 14 * math.floor((i - 1) / 2), i % 2 == 0 and 12 or -12, 0))
+		end
+	end
 	if map then
 		local tm = Path.compile(Path.graph(map), def.people, clock, map.graze)
+		if town == "vessina" and #Path.problems(tm) == 0 then -- their day runs past midnight
+			local out = {}
+			for _, h in ipairs({ 12, 19, 23, 1, 4 }) do table.insert(out, Path.at(tm.ve_dusk_1, 3, clock.posFromClock(h)).inside and "in" or "out") end
+			check(table.concat(out, " ") == "in out out out in", "vampires by night: " .. table.concat(out, " "))
+		end
 		for _, msg in ipairs(Path.problems(tm)) do check(false, town .. ": " .. msg) end
 		local clash = {}
 		if fails == 0 then
@@ -123,9 +147,7 @@ for town, def in pairs(Data.towns) do
 			end
 		end
 		for c in pairs(clash) do check(false, town .. ": two people at " .. c) end
-		print("life of " .. town .. ":", "checked against its map")
-	else
-		print("life of " .. town .. ":", "no map yet")
+		print("life of " .. town .. ":", practice and "checked on a made-up street, no map yet" or "checked against its map")
 	end
 end
 for id, plan in pairs(Data.standing) do

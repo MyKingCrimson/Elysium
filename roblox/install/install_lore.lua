@@ -251,16 +251,6 @@ local places: { [string]: { Bark } } = {
 	},
 
 	-- Lumengard -------------------------------------------------------------------------------------------------
-	kairos = {
-		{ text = "Mind the jellyfish. Don't look too long. Nobody says why.", canon = "book", src = "IX The City of Kairos (the jellyfish decree)" },
-		{ text = "Treatment's free in the Outer Ring. That's why I came.", canon = "book", src = "IX The City of Kairos (medical care costs nothing)" },
-		{ text = "His Lordship is very kind. Very kind. Say it warmly.", canon = "book", src = "IX The City of Kairos (manner three)" },
-		{ text = "Before nightfall they'll offer you the Contract. Listen politely.", when = { stageBefore = { quest = "fog_parts", stage = "outsider" } }, canon = "book", src = "IX The City of Kairos (the Contract)" },
-		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
-		{ text = "Is it evening? It's always this green. You stop asking.", canon = "book", src = "IX The City of Kairos (permanent green twilight)" },
-		{ text = "A Hound went by. Don't look at the Houndmaster, look at the Hound.", canon = "derived", src = "IX The City of Kairos (Hounds and Houndmasters)" },
-		{ text = "Sixty-four statues and I still can't tell you what he looks like.", canon = "derived", src = "IX The City of Kairos (sixty-four identities)" },
-	},
 	lumengard = {
 		{ text = "Look. The Wall's gold against the dusk. Every evening.", when = { time = "dusk" }, canon = "book", src = "IX Lumengard (from the high towers the Wall glows gold)" },
 		{ text = "Seven to a team, four hours to a shift. The bed's still warm when you lie down.", canon = "book", src = "IX Lumengard (the reservoirs)" },
@@ -285,6 +275,9 @@ local places: { [string]: { Bark } } = {
 
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
+		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
+		{ text = "Is it evening? It's always this green. You stop asking.", canon = "book", src = "IX The City of Kairos (permanent green twilight)" },
+		{ text = "A Hound went by. Don't look at the Houndmaster, look at the Hound.", canon = "derived", src = "IX The City of Kairos (Hounds and Houndmasters)" },
 		{ text = "His Lordship is very generous. Very. Say so.", canon = "book", src = "IX The City of Kairos (do not speak of his Lordship with indifference)" },
 		{ text = "Don't look at the jellyfish too long. People talk.", canon = "book", src = "IX The City of Kairos (do not study the jellyfish)" },
 		{ text = "They'll offer you the Contract before nightfall. Everyone gets offered.", when = { time = "dusk" }, canon = "book", src = "X The Contract of Second Life" },
@@ -5626,6 +5619,10 @@ local places: { [string]: Place } = {
 	["orchard.wood_east_of_path"] = at({ "East Orchard Hamlet", "Brewham" }, 90, 30),
 	["brewham.barley_mow"] = at(BREW, 10, 8),
 	["brewham.behind_barley_mow"] = at(BREW, 14, 22),
+	-- where daily life begins once the map marks it (LifeData): never guessed
+	["brewham.market"] = at({}, 0, 0),
+	["vessina.vineyard"] = at({}, 0, 0),
+	["sirens_end.quay"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
 	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
@@ -5821,6 +5818,49 @@ local extras: { Extra } = {
 		look = { face = "Weary", skin = 3, brow = 2, hair = "Crew", hairDye = 2, beard = "Stubble", beardDye = 2 } },
 	{ id = "tr_cleric", name = "Cleric", role = "Going up to the Wall", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "asthopholean", barks = "gilded_path",
 		look = { face = "Gentle", skin = 5, brow = 1, hair = "Crew", hairDye = 2 } },
+	-- Brewham, Vessina and Siren's End at work: LifeData gives them their day, so each waits for its town's marker
+	{ id = "br_hopper_1", name = "Hop picker", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "villager", race = "WoodElf", barks = "brewham",
+		look = { body = "Female", face = "Gentle", skin = 1, brow = 1, hair = "SideBraid", hairDye = 8 } },
+	{ id = "br_hopper_2", name = "Hop picker", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "labourer", race = "Tiefling", barks = "brewham",
+		look = { face = "Steady", skin = 2, brow = 2, hair = "Tousled", hairDye = 2 } },
+	{ id = "br_cooper", name = "Cooper", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "brewham",
+		look = { face = "Stern", skin = 2, brow = 2, hair = "Balding", hairDye = 6, beard = "Chops", beardDye = 6 } },
+	{ id = "br_market", name = "Market woman", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "brewham",
+		look = { body = "Female", face = "Proud", skin = 3, brow = 2, hair = "LowBun", hairDye = 5 } },
+	{ id = "br_buyer", name = "Householder", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "villager", barks = "brewham",
+		look = { body = "Female", face = "Sly", skin = 5, brow = 2, hair = "CrownBraid", hairDye = 2 } },
+	{ id = "br_child_1", name = "Child", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "child", barks = "brewham",
+		look = { face = "Bright", skin = 2, brow = 1, hair = "Tousled", hairDye = 6 } },
+	{ id = "br_child_2", name = "Child", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "child", barks = "brewham",
+		look = { face = "Bright", skin = 5, brow = 1, hair = "TwinBraids", hairDye = 2 } },
+	{ id = "ve_picker_1", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", barks = "vessina",
+		look = { body = "Female", face = "Bright", skin = 4, brow = 1, hair = "Pixie", hairDye = 2 } },
+	{ id = "ve_picker_2", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "vessina",
+		look = { face = "Gentle", skin = 1, brow = 2, hair = "Crew", hairDye = 2 } },
+	{ id = "ve_cooper", name = "Cooper", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", barks = "vessina",
+		look = { face = "Steady", skin = 3, brow = 2, hair = "SidePart", hairDye = 3, beard = "Boxed", beardDye = 3 } },
+	{ id = "ve_yard_guard", name = "Yard guard", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "hired_blade", barks = "vessina",
+		look = { face = "Stern", skin = 6, brow = 2, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+	{ id = "ve_seller", name = "Street seller", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "vessina",
+		look = { body = "Female", face = "Sly", skin = 2, brow = 3, hair = "LowBun", hairDye = 5 } },
+	{ id = "ve_dusk_1", name = "Gentleman", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
+		look = { face = "Proud", skin = 1, brow = 2, hair = "LowTied", hairDye = 2 } },
+	{ id = "ve_dusk_2", name = "Lady", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
+		look = { body = "Female", face = "Proud", skin = 2, brow = 1, hair = "CrownBraid", hairDye = 2 } },
+	{ id = "se_hauler", name = "Dockhand", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", race = "Aesir", barks = "sirens_end",
+		look = { face = "Steady", skin = 1, brow = 2, hair = "LowTied", hairDye = 8, beard = "Full", beardDye = 8 } },
+	{ id = "se_fishwife", name = "Fish seller", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+		look = { body = "Female", face = "Bright", skin = 6, brow = 1, hair = "SlickBack", hairDye = 2 } },
+	{ id = "se_mender", name = "Net mender", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+		look = { face = "Weary", skin = 3, brow = 5, hair = "Balding", hairDye = 12, beard = "Full", beardDye = 12 } },
+	{ id = "se_shipwright", name = "Shipwright", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "sirens_end",
+		look = { face = "Keen", skin = 1, brow = 2, hair = "SlickBack", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
+	{ id = "se_caller", name = "Old sailor", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "sirens_end",
+		look = { body = "Female", face = "Stern", skin = 4, brow = 5, hair = "LowBun", hairDye = 12 } },
+	{ id = "se_child_1", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
+		look = { face = "Bright", skin = 6, brow = 1, hair = "Tousled", hairDye = 2 } },
+	{ id = "se_child_2", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
+		look = { face = "Bright", skin = 3, brow = 1, hair = "TwinBraids", hairDye = 8 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
@@ -5981,9 +6021,9 @@ local acts: { [string]: Act } = {
 	mend = { pose = sitting({ RS = { 40, 16, 0 }, RE = { 64, 0, 0 }, LS = { 40, -16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
 		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
 	-- hammer up, then down hard: two swings of different speed never look like a clock
-	hammer = { pose = { RS = { 66, 44, 0 }, RE = { 60, 0, 0 }, LS = { 40, -8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
-		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 30, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
-		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0.45, 0.25, -1.6 } } },
+	hammer = { pose = { RS = { 76, 44, 0 }, RE = { 60, 0, 0 }, LS = { 40, -8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
+		swing = { RS = { 32, 0, 0, 0.75, 0 }, RE = { 30, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
+		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0.25, 0.25, -1.85 } } },
 	sweep = { pose = { RS = { 44, 12, 0 }, RE = { 48, 0, 0 }, LS = { 36, -14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
 		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 3, 8, 0, 0.5, 0 }, LS = { 3, 8, 0, 0.5, 0 } }, tool = "broom" },
 	-- a book open in both hands, and now and then a look up from the page
@@ -5992,6 +6032,21 @@ local acts: { [string]: Act } = {
 	-- arms folded, weight on one foot: watching a gate or a gang at work
 	fold = { pose = { RS = { 34, 34, 0 }, RE = { 74, 0, 0 }, LS = { 34, -34, 0 }, LE = { 74, 0, 0 }, N = { 2, 0, 0 } },
 		swing = { N = { 0, 16, 0, 0.06, 0 }, W = { 0, 3, 1.5, 0.05, 0.3 } } },
+	-- up into the bines or the vines with one hand, down to the basket on the other arm
+	pick = { pose = { RS = { 112, 4, 0 }, RE = { 26, 0, 0 }, LS = { 34, -14, 0 }, LE = { 58, 0, 0 }, W = { 2, 0, 0 }, N = { 8, 0, 0 } },
+		swing = { RS = { 34, -4, 0, 0.34, 0 }, RE = { 18, 0, 0, 0.34, 0.5 }, N = { 14, 5, 0, 0.34, 0.05 }, W = { 0, 6, 0, 0.11, 0 } } },
+	-- a rope hand over hand, leaning back against it
+	haul = { pose = { RS = { 66, 14, 0 }, RE = { 42, 0, 0 }, LS = { 66, -14, 0 }, LE = { 42, 0, 0 }, W = { 9, 0, 0 }, N = { -4, 0, 0 } },
+		swing = { RS = { 16, 0, 0, 0.5, 0 }, RE = { 28, 0, 0, 0.5, 0.5 }, LS = { 16, 0, 0, 0.5, 0.5 }, LE = { 28, 0, 0, 0.5, 0 }, W = { 5, 5, 0, 0.5, 0.25 } } },
+	-- grapes under the feet: one knee up, then the other, arms out for balance
+	tread = { pose = { LH = { 20, 0, 0 }, LK = { -34, 0, 0 }, RH = { 20, 0, 0 }, RK = { -34, 0, 0 }, RS = { 20, 0, 30 }, RE = { 30, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, N = { -14, 0, 0 } },
+		swing = { LH = { 20, 0, 0, 0.7, 0 }, LK = { 34, 0, 0, 0.7, 0.5 }, RH = { 20, 0, 0, 0.7, 0.5 }, RK = { 34, 0, 0, 0.7, 0 }, W = { 0, 6, 0, 0.7, 0.25 } } },
+	-- a hammer on wood or bone at the height of the chest: barrel hoops, ribs of a hull
+	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
+		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "hammer" },
+	-- both hands round the mouth, out over the water
+	shout = { pose = { RS = { 64, 26, 0 }, RE = { 98, 0, 0 }, LS = { 64, -26, 0 }, LE = { 98, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
+		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },
 	-- on one knee, a coin pushed into the road with the thumb, and a moment more
 	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
 		RS = { 48, 12, 0 }, RE = { 30, 0, 0 }, LS = { 26, -6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
@@ -6019,6 +6074,7 @@ local acts: { [string]: Act } = {
 -- What the arms do on the way with something in them (LifeProps); the legs go on walking.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
 acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
+acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
 acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
@@ -6106,6 +6162,103 @@ local towns: { [string]: Town } = {
 				{ 7, "wall_work", "lay" }, { 11.8, "lawn_bench_1", "sit" }, { 13, "wall_work", "lay" }, { 17.8, "bench_2", "sit" }, { 19, "gather_3", "sit" }, { 21.9, "door_5", "home" },
 			} },
 			hearthholm_dog = { with = "hh_villager_1", behind = 5, side = 2.5, gait = true },
+		},
+	},
+	-- The next three wait for their map file (spots and lanes) and the marker named in `needs`. Which spots: tools/life/spots-next-towns.md.
+	brewham = {
+		needs = "brewham.market",
+		people = {
+			-- the hop garden: pick until the basket is full, empty it at the bin, back to the rows
+			br_hopper_1 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 6.5, "hop_1", "pick" }, { 8.8, "hop_bin", "stand", "basket" }, { 9.3, "hop_2", "pick" }, { 11.6, "hop_bin", "stand", "basket" }, { 12.2, "bench_1", "sit" },
+				{ 13.3, "hop_1", "pick" }, { 16, "hop_bin", "stand", "basket" }, { 17.4, "table_1", "drink" }, { 20.6, "door_1", "home" },
+			} },
+			br_hopper_2 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.8, "hop_3", "pick" }, { 10, "hop_floor", "rake" }, { 12, "bench_2", "sit" }, { 13.2, "hop_3", "pick" }, { 15.2, "hop_floor", "rake" },
+				{ 17.8, "table_2", "drink" }, { 21, "door_2", "home" },
+			} },
+			br_maltster = { speed = WALK, side = 1, cover = "malt_door", day = {
+				{ 5.5, "malt_floor", "rake" }, { 9, "malt_door", "fold" }, { 10.5, "malt_floor", "rake" }, { 12.4, "table_3", "drink" }, { 13.8, "malt_floor", "rake" },
+				{ 18, "table_3", "drink" }, { 22, "malt_door", "home" },
+			} },
+			br_cooper = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 7, "cooperage", "knock" }, { 11.8, "bench_3", "sit" }, { 13, "cooperage", "knock" }, { 17.2, "yard", "talk" }, { 18.6, "table_4", "drink" }, { 21.6, "door_3", "home" },
+			} },
+			br_market = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 6.5, "stall_keeper", "trade" }, { 12, "stall_keeper", "stand" }, { 13, "stall_keeper", "trade" }, { 18.4, "well", "draw" }, { 19.3, "door_4", "home" },
+			} },
+			br_buyer = { speed = WALK, side = 1, cover = "door_5", day = {
+				{ 8, "stall_front", "trade" }, { 9.6, "door_5", "home", "basket" }, { 11, "well", "draw" }, { 12.3, "door_5", "home", "pail" }, { 14.2, "gate_talk_1", "talk" },
+				{ 16.2, "stall_front", "trade" }, { 17.5, "door_5", "home", "basket" },
+			} },
+			br_drinker = { speed = 4.2, side = 1, cover = "tavern_in", day = {
+				{ 9.5, "gate_talk_2", "fold" }, { 11.3, "table_5", "drink" }, { 14.1, "gate_talk_2", "talk" }, { 16.4, "table_5", "drink" }, { 22.5, "tavern_in", "home" },
+			} },
+			br_child_1 = { speed = 7, side = 1, cover = "door_4", day = { { 8.5, "play_1", "play" }, { 12, "door_4", "home" }, { 13.2, "play_1", "play" }, { 18.6, "door_4", "home" } } },
+			br_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_5", day = { { 8.6, "play_2", "play" }, { 12.1, "door_5", "home" }, { 13.3, "play_2", "play" }, { 18.4, "door_5", "home" } } },
+			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
+		},
+	},
+	-- By day the humans work the vines and the press. The vampires come out for the dusk, as the travellers do, and stay late.
+	vessina = {
+		needs = "vessina.vineyard",
+		people = {
+			ve_picker_1 = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 6, "vine_1", "pick" }, { 8.6, "press_in", "stand", "grapes" }, { 9.1, "vine_2", "pick" }, { 11.7, "press_in", "stand", "grapes" }, { 12.2, "bench_1", "sit" },
+				{ 13.4, "vine_1", "pick" }, { 16.2, "press_in", "stand", "grapes" }, { 17, "bench_1", "sit_talk" }, { 19.4, "door_1", "home" },
+			} },
+			ve_picker_2 = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.4, "vine_3", "pick" }, { 9.6, "press_in", "stand", "grapes" }, { 10.2, "vat", "tread" }, { 12.3, "bench_2", "sit" }, { 13.6, "vat", "tread" },
+				{ 16.8, "bench_2", "sit_talk" }, { 19.7, "door_2", "home" },
+			} },
+			ve_cooper = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "casks", "knock" }, { 12.1, "yard", "talk" }, { 13.5, "casks", "knock" }, { 17.6, "yard", "fold" }, { 19, "door_1", "home" },
+			} },
+			ve_yard_guard = { speed = 4.4, side = 1, day = {
+				{ 5.5, "house_mark", "fold" }, { 10, "yard_gate", "stand" }, { 13, "house_mark", "fold" }, { 17, "yard_gate", "fold" }, { 21, "house_mark", "stand" },
+			} },
+			ve_servant = { speed = WALK, side = 1, cover = "gate_door", day = {
+				{ 6.2, "gate_steps", "sweep" }, { 8.4, "street_stall", "trade" }, { 9.8, "gate_door", "home", "basket" }, { 12, "fountain_draw", "draw" }, { 13, "gate_door", "home", "pail" },
+				{ 15.6, "gate_steps", "sweep" }, { 17.4, "street_stall", "trade" }, { 18.6, "gate_door", "home", "basket" },
+			} },
+			ve_seller = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 7.5, "street_keeper", "trade" }, { 12, "street_keeper", "stand" }, { 14.5, "street_keeper", "trade" }, { 21, "door_3", "home" },
+			} },
+			ve_dusk_1 = { speed = 4.2, side = 1, cover = "palace_door", day = {
+				{ 17, "river_rail_1", "stand" }, { 19.6, "fountain_1", "sit_talk" }, { 22.5, "river_rail_1", "talk" }, { 2, "palace_door", "home" },
+			} },
+			ve_dusk_2 = { speed = 4.2, side = 2, cover = "palace_door", day = {
+				{ 17.2, "river_rail_2", "stand" }, { 19.7, "fountain_2", "sit_talk" }, { 22.6, "river_rail_2", "stand" }, { 2.2, "palace_door", "home" },
+			} },
+		},
+	},
+	-- The city that survives by being heard: somebody is always at the end of the pier, shouting to the dead.
+	sirens_end = {
+		needs = "sirens_end.quay",
+		people = {
+			se_hauler = { speed = WALK, side = 1, cover = "store_door", day = {
+				{ 6, "mooring", "haul" }, { 8.6, "crane", "haul" }, { 11.9, "bollard_1", "sit" }, { 13, "mooring", "haul" }, { 15.4, "crane", "haul" },
+				{ 18, "table_1", "drink" }, { 22.4, "store_door", "home" },
+			} },
+			se_fishwife = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 5, "pier_boat", "stand" }, { 6.2, "fish_keeper", "trade", "catch" }, { 9.4, "pier_boat", "stand" }, { 10.2, "fish_keeper", "trade", "catch" },
+				{ 13, "fish_keeper", "trade" }, { 17, "nets_2", "mend" }, { 19.8, "door_1", "home" },
+			} },
+			se_mender = { speed = 4, side = 1, cover = "door_2", day = {
+				{ 6.5, "nets_1", "mend" }, { 12, "bollard_2", "sit" }, { 13.2, "nets_1", "mend" }, { 18.2, "table_2", "drink" }, { 21.8, "door_2", "home" },
+			} },
+			se_shipwright = { speed = WALK, side = 1, cover = "slip_door", day = {
+				{ 6.6, "slip_1", "knock" }, { 9.5, "slip_2", "knock" }, { 12.1, "slip_door", "fold" }, { 13.1, "slip_1", "knock" }, { 15.8, "slip_2", "knock" },
+				{ 18.4, "table_3", "drink" }, { 22, "slip_door", "home" },
+			} },
+			-- calls down to somebody on the seabed, morning and evening, and goes home hoarse
+			se_caller = { speed = 3.6, side = 1, cover = "door_3", day = {
+				{ 7.2, "pier_end", "shout" }, { 9, "pier_seat", "sit" }, { 11, "fish_front", "trade" }, { 12.4, "door_3", "home", "catch" },
+				{ 17.4, "pier_end", "shout" }, { 19.2, "pier_seat", "sit" }, { 20.4, "door_3", "home" },
+			} },
+			se_child_1 = { speed = 7, side = 1, cover = "door_1", day = { { 8.4, "play_1", "play" }, { 12, "door_1", "home" }, { 13.4, "play_1", "play" }, { 18.2, "door_1", "home" } } },
+			se_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_2", day = { { 8.5, "play_2", "play" }, { 12.1, "door_2", "home" }, { 13.5, "play_2", "play" }, { 18, "door_2", "home" } } },
+			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
 		},
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
@@ -7192,15 +7345,16 @@ local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
 	broom = { model = "PropBroom", part = "RightHand", at = { 0, -0.45, 0.58 }, turn = { -57, 0, 0 } },
 	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 0, 0 } },
-	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.15, -0.1 }, turn = { 30, 0, 0 } },
+	hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.47, -0.22 }, turn = { 30, 0, 0 } },
 	-- the bar on the anvil (its top 2.5 studs up, its middle 2 studs from the smith's spot): it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
-	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.45, 0.16, -1.6 }, turn = { 0, 12, 0 } },
+	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.25, 0.16, -1.85 }, turn = { 0, 12, 0 } },
 	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
 	trowel = { model = "PropTrowel", part = "RightHand", at = { 0, -0.25, -0.05 }, turn = { 50, 0, 0 } },
 	coin = { model = "PropCoin", part = "RightHand", at = { 0, -0.24, 0 }, turn = { 0, 0, 0 } },
 	pail = { model = "PropPail", part = "LeftHand", at = { 0, -0.72, 0 }, turn = { 0, 0, 0 } },
 	-- two hands hold these: on the chest, so they stay level while the arms move
 	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 0, 0 } },
+	grapes = { model = "PropGrapes", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
 	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
 }
 

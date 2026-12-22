@@ -22,8 +22,11 @@ for arg in sys.argv[1:]:
 ANIMALS = json.loads((KEEP / "animals" / "life-movers.json").read_text())["movers"]
 
 
-def town_of(mover):  # everything outside a village stands along the road
-    return "hearthholm" if mover["id"].startswith("hearthholm_") else "gilded_path"
+TOWNS = ("hearthholm", "brewham", "vessina", "sirens_end", "sedgecombe", "astorre")
+
+
+def town_of(mover):  # an animal is named after its town; everything else stands along the road
+    return next((t for t in TOWNS if mover["id"].startswith(t + "_")), "gilded_path")
 
 
 def num(v):

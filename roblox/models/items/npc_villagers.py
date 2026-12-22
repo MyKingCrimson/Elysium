@@ -202,6 +202,26 @@ def shopping():
     return _prop([_basket(0.6, 0.42), cloth_, greens, apples, handle])
 
 
+def hammer():
+    """A one-hand hammer, held at the grip (0, 0, 0), its head down: long enough to show beyond a broad fist."""
+    iron = "Iron#5A5752~r1.1~w0.6~h0.25"
+    return _prop([_rod("Handle", (0, 0, 0.28), (0, 0, -1.02), 0.05), _box("Head", "Iron", (0.26, 0.42, 0.26), (0, 0, -0.98), iron), _box("Pein", "Iron", (0.2, 0.2, 0.18), (0, 0.27, -0.98), iron),
+                  _box("Wedge", "Timber", (0.1, 0.1, 0.04), (0, 0, -1.12), "Timber#B08A5A~g~s2")])
+
+
+def grapes():
+    """The shopping basket at the vintage: bunches heaped over the rim, two leaves on top."""
+    bunches = []
+    for i, (x, y, turn) in enumerate(((-0.3, -0.1, 20), (0.05, -0.17, 75), (0.32, -0.06, -30), (0.0, 0.14, 150), (-0.3, 0.16, 50), (0.3, 0.17, 115))):
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        for k in range(8):
+            along, side = -0.15 + 0.044 * k, (0.075 - 0.008 * k) * (-1) ** k
+            bunches.append(S.stud((x + along * c - side * s, y + along * s + side * c, 0.07 + 0.035 * ((k * 5) % 3)), 0.075, ("Bone#4A2450~r0.6~h0.1", "Bone#5C2E62~r0.6~h0.1", "Bone#3A1C44~r0.6~h0.1")[(i + k) % 3], 0))
+    leaves = [_box(f"Leaf{i}", "Cloth", (0.24, 0.2, 0.02), (x, y, 0.2), "Cloth#5F7A3C~s2", (14, -10, a)) for i, (x, y, a) in enumerate(((-0.18, 0.02, 25), (0.2, 0.06, -40)))]
+    handle = S.bar("Handle", "Bone", [(-0.55, 0, -0.04), (-0.4, 0, 0.42), (0, 0, 0.6), (0.4, 0, 0.42), (0.55, 0, -0.04)], [(0.04, 0.03)] * 5, segs=5, square=2, fine_family=WICKER_DARK, smooth=1)
+    return _prop([_basket(0.6, 0.42), S.turned("Bed", "Cloth", [(0, 0.02), (0.5, 0.0)], 12, squash=0.78, fine_family="Bone#3A1C44~r0.8"), bunches, leaves, handle])
+
+
 def catch():
     """The morning's catch in a flat basket."""
     fish = []
@@ -248,7 +268,7 @@ def reading():
 ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
          "NpcFisherCap": fisher_cap, "NpcFisherBelt": fisher_belt, "NpcSameCap": same_cap, "NpcSameApron": same_apron, "NpcMarketScarf": market_scarf, "NpcMarketSkirt": market_skirt,
          "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt}
-PROPS = {"PropShopping": shopping, "PropCatch": catch, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}
