@@ -178,7 +178,7 @@ local StrikeData = {
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
 		-- flashing safety, for every strike of every player together on this screen: at most PerSecond big flashes in any
 		-- second, one per strike, none at all while the player attribute Attribute is on (menu: Settings, Flashes)
-		Flash = { PerSecond = 3, Attribute = "ReducedFlashing" },
+		Flash = { PerSecond = 3, Window = 1.35, Attribute = "ReducedFlashing" }, -- Window: a second plus the time a bolt may wait for its cut to end
 		Lights = { [0] = 0, 1, 3, 4 }, -- point lights at once (no shadows)
 		Nodes = { [0] = 6, 12, 24, 36 }, -- emitter points, reused round robin
 		StandIn = { FireStrikeFlame = "Dust", StrikeGlow = "Spark", SeaStrikeDrop = "Spark" },
@@ -192,12 +192,13 @@ local StrikeData = {
 				Cap = { [0] = 2, 2, 4, 6 },
 				-- flames are born along the blade's path: dark soft bodies first, bright cores over them, a few embers
 				Spacing = { [0] = 2.6, 1.8, 1.2, 0.9 }, -- studs of blade path per flame point
+				PerFrame = 5, -- flame points one frame may add
 				Along = 0.85, -- where on the blade (0 = root, 1 = tip)
 				Carry = 0.3, -- push along the cut: studs/s2 per stud/s of the blade
 				OnHit = 3, -- a hit burns like this many flame points at once
 				Puffs = {
-					Body = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.38, 0.5 }, Speed = { 1, 3 }, Spread = 25, Rise = 9, Drag = 3, Size = { 1.5, 2.3 }, Alpha = { 0.3, 0.75 }, Emission = 0.15, Colors = { Theme.Strike.Fire, Theme.Strike.FireDeep }, ZOffset = 0, Count = { [0] = 1, 1, 1, 2 } },
-					Core = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.26, 0.36 }, Speed = { 1, 3 }, Spread = 20, Rise = 9, Drag = 3, Size = { 1, 1.4 }, Alpha = { 0.05, 0.6 }, Emission = 0.9, Colors = { Theme.Strike.FireCore, Theme.Strike.FireHot, Theme.Strike.Fire }, ZOffset = 0.6, Count = { [0] = 0, 1, 1, 1 } },
+					Body = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.38, 0.5 }, Speed = { 1, 3 }, Spread = 25, Rise = 9, Drag = 3, Size = { 2, 3 }, Alpha = { 0.3, 0.75 }, Emission = 0.15, Colors = { Theme.Strike.Fire, Theme.Strike.FireDeep }, ZOffset = 0, Count = { [0] = 1, 1, 1, 2 } },
+					Core = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.26, 0.36 }, Speed = { 1, 3 }, Spread = 20, Rise = 9, Drag = 3, Size = { 1.4, 1.9 }, Alpha = { 0.05, 0.6 }, Emission = 0.9, Colors = { Theme.Strike.FireCore, Theme.Strike.FireHot, Theme.Strike.Fire }, ZOffset = 0.6, Count = { [0] = 0, 1, 1, 1 } },
 					Ember = { Asset = "StrikeGlow", Life = { 0.4, 0.8 }, Speed = { 3, 8 }, Spread = 60, Rise = 5, Drag = 2, Size = { 0.12, 0.03 }, Alpha = { 0, 0.5 }, Emission = 1, Colors = { Theme.Strike.FireHot }, ZOffset = 1, Count = { [0] = 0, 0, 1, 1 } },
 				},
 			},
@@ -207,9 +208,10 @@ local StrikeData = {
 				Light = { Color = Theme.Strike.Storm, Brightness = 7, Range = 16, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
 				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
 				-- one bolt along the cut that takes a new shape at each of Shapes, never dark in between, thinning to the end
-				Shapes = { 0, 0.067, 0.134, 0.2 },
+				Shapes = { 0, 0.067, 0.134, 0.2 }, Follow = 0.045, -- seconds after the hit it strikes, so the cut has gone through
 				Along = 0.85, From = 0.3, -- the bolt runs over the last part of the cut
-				Splits = { [0] = 1, 1, 2, 2 }, Base = 4, Rough = { 0.3, 0.2 }, -- Base pieces, each broken in two Splits times
+				Glow = Theme.Strike.StormGlow,
+				Splits = { [0] = 0, 1, 1, 1 }, Base = 6, Rough = { 0.16, 0.2 }, -- Base pieces, each broken in two Splits times
 				Branches = { [0] = 0, 1, 2, 3 }, BranchReach = 3.5,
 				Width = { 1.6, 0.25 }, BranchWidth = { 0.6, 0 }, -- blade end to tail, studs (glow included)
 				CoreShare = 0.22, -- white core, share of the glow's width
@@ -236,7 +238,7 @@ local StrikeData = {
 				 MaxSpeed = 34, FallAfter = 0.12, Gravity = 60, Spring = 90, Rest = 0.7,
 				-- where the first strand lands a flat card runs on along the ground: a dark film, a torn foam rim at its front
 				Card = { Element = "SeaCard", Cap = { [0] = 0, 1, 2, 3 }, From = 1, Film = Theme.Strike.SeaDeep, FilmAlpha = 0.5, FoamAlpha = 0.35, Length = { 1.5, 4 }, Slide = 1.6, Seconds = 0.45, Lift = 0.05 }, -- length twice the width
-				Width = 1.7, EdgeShare = 0.3, FoamFrom = 1, -- EdgeShare = the foam lip's width; FoamFrom = lowest level that draws it
+				Width = 1.7, EdgeShare = 0.34, EdgeOut = 0.3, EdgeAlpha = 0.75, FoamFrom = 1, -- the foam lip: share of the width, how far out from the middle, opacity; FoamFrom = lowest level that draws it
 				Puffs = {
 					Crown = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.42 }, Speed = { 9, 15 }, Spread = 38, Rise = -30, Size = { 0.65, 0.35 }, Alpha = { 0.1, 0.7 }, Emission = 0, Velocity = true, Colors = { Theme.Strike.SeaFoam, Theme.Strike.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 7, 9 } },
 				},
@@ -266,13 +268,13 @@ local StrikeData = {
 				-- a thin plain cut darkened toward wine; then the owner's wish (Dec 22): it splashes out behind the one who was
 				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
 				Cut = { Body = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.45), Rim = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.25), Linger = { 0.08, 0.08 }, Width = 0.6 },
-				Body = Theme.Strike.Blood, Edge = Theme.Strike.BloodEdge,
+				Body = Theme.Strike.Blood:Lerp(Theme.Strike.BloodEdge, 0.18), Edge = Theme.Strike.BloodEdge,
 				NightEdge = 1.5, -- the edge glows half as much again at night, the body stays
 				Life = 1.5, -- seconds after the last hit before a broken combo's blood fades
 				Fade = 0.35, Longest = 8, -- seconds a splash can hang at most, however long the combo
 				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
 				Strands = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, -- strands per splash, curved pieces per strand
-				Width = { 0.85, 0.12 }, EdgeShare = 1.45, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
+				Width = { 1.35, 0.4 }, HeavyWide = 0.8, Root = 0.7, EdgeGlow = 0.3, EdgeShare = 1.18, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
 				Vary = { 0.55, 1.35 }, Bend = 1.1, -- each strand has its own width and bows its own way (studs), so crossing strands do not read as ribbons
 				SplitAt = 0.16, SplitFrom = 0.65, -- seconds after the hit, and where on the strands, their drops come loose
 				Out = 1.15, Length = { 2.6, 5 }, Fan = 0.75, Lift = 0.42, Throw = 7.5, -- studs behind the body it starts, reach, spread along the cut, upward lean, how fast it is thrown
@@ -282,7 +284,7 @@ local StrikeData = {
 				Return = { After = 0.15, Time = 0.35, Stagger = 0.25, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
-					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
+					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.42, 0.2 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 10, 16 } },
 				},
 			},
 		} :: { [string]: any },

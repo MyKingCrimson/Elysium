@@ -1393,7 +1393,8 @@ end
 local function step(dt: number)
 	local now = os.clock()
 	for trail, s in sampling do
-		if not trail.Parent then
+		-- a fighter removed mid-swing takes the trail along inside its model: the trail still has a parent then
+		if not trail:IsDescendantOf(workspace) then
 			dropSampling(trail)
 		elseif #s.tips < 60 then
 			table.insert(s.tips, s.a1.WorldPosition)

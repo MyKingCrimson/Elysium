@@ -139,6 +139,8 @@ Status (Dec 14): installed and saved in the playtest place (4 meshes imported, c
   - Beyond `Schools.Far` (60 studs) only the cut is drawn, in the school's colour.
   - Flashing safety: `StrikeSchools.allowFlash(body)` is the one gate for every big hard flash (storm light, contact core frame): one per strike, 3 in any second for all strikes on the screen, none while the player attribute `ReducedFlashing` is on (menu: Settings, Flashes). New effects with a hard flash must ask it too.
   - Textures: `roblox/models/strikefx/school_textures.py` -> `out/schools`; ids in `StrikeData.Assets` (`StrikeCut` on). While an id is 0 the element uses its stand-in or a flat band.
+  - Images: Roblox only fetches a beam image when it is first drawn, and shows a flat slab until then (`PreloadAsync` alone did not help). `StrikeSchools.init` therefore draws hair-thin, nearly clear warm-up beams ahead of the camera for the first 8 s; a new school image goes in `WARM`.
+  - Measured in Studio (Dec 22, open grass, player + 4 swordsmen, 7 to 8 s): Quality 3 is 60 fps for every look (p99 frame 20 to 23 ms, plain 20); Quality 0 is 60 fps (plain, fire, blood).
   - Adding a school: a row and its id in `Order`, plus an element in StrikeSchools if it needs a new shape. F2 lists it by itself.
   - Test without Studio: `python3 roblox/strikeschools/test/run.py <luau>` plays combos at every quality level against a stand-in API (errors, leaks, caps, flash gate; not looks or fps).
   - Installer: `roblox/install/install_strike_schools.lua` (`python3 roblox/strikeschools/make_patches.py`, then `python3 roblox/loot/build_install.py --set strikeschools`).

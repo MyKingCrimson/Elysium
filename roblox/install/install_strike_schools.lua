@@ -192,7 +192,7 @@ local StrikeData = {
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
 		-- flashing safety, for every strike of every player together on this screen: at most PerSecond big flashes in any
 		-- second, one per strike, none at all while the player attribute Attribute is on (menu: Settings, Flashes)
-		Flash = { PerSecond = 3, Attribute = "ReducedFlashing" },
+		Flash = { PerSecond = 3, Window = 1.35, Attribute = "ReducedFlashing" }, -- Window: a second plus the time a bolt may wait for its cut to end
 		Lights = { [0] = 0, 1, 3, 4 }, -- point lights at once (no shadows)
 		Nodes = { [0] = 6, 12, 24, 36 }, -- emitter points, reused round robin
 		StandIn = { FireStrikeFlame = "Dust", StrikeGlow = "Spark", SeaStrikeDrop = "Spark" },
@@ -206,12 +206,13 @@ local StrikeData = {
 				Cap = { [0] = 2, 2, 4, 6 },
 				-- flames are born along the blade's path: dark soft bodies first, bright cores over them, a few embers
 				Spacing = { [0] = 2.6, 1.8, 1.2, 0.9 }, -- studs of blade path per flame point
+				PerFrame = 5, -- flame points one frame may add
 				Along = 0.85, -- where on the blade (0 = root, 1 = tip)
 				Carry = 0.3, -- push along the cut: studs/s2 per stud/s of the blade
 				OnHit = 3, -- a hit burns like this many flame points at once
 				Puffs = {
-					Body = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.38, 0.5 }, Speed = { 1, 3 }, Spread = 25, Rise = 9, Drag = 3, Size = { 1.5, 2.3 }, Alpha = { 0.3, 0.75 }, Emission = 0.15, Colors = { Theme.Strike.Fire, Theme.Strike.FireDeep }, ZOffset = 0, Count = { [0] = 1, 1, 1, 2 } },
-					Core = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.26, 0.36 }, Speed = { 1, 3 }, Spread = 20, Rise = 9, Drag = 3, Size = { 1, 1.4 }, Alpha = { 0.05, 0.6 }, Emission = 0.9, Colors = { Theme.Strike.FireCore, Theme.Strike.FireHot, Theme.Strike.Fire }, ZOffset = 0.6, Count = { [0] = 0, 1, 1, 1 } },
+					Body = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.38, 0.5 }, Speed = { 1, 3 }, Spread = 25, Rise = 9, Drag = 3, Size = { 2, 3 }, Alpha = { 0.3, 0.75 }, Emission = 0.15, Colors = { Theme.Strike.Fire, Theme.Strike.FireDeep }, ZOffset = 0, Count = { [0] = 1, 1, 1, 2 } },
+					Core = { Asset = "FireStrikeFlame", Flipbook = 4, Life = { 0.26, 0.36 }, Speed = { 1, 3 }, Spread = 20, Rise = 9, Drag = 3, Size = { 1.4, 1.9 }, Alpha = { 0.05, 0.6 }, Emission = 0.9, Colors = { Theme.Strike.FireCore, Theme.Strike.FireHot, Theme.Strike.Fire }, ZOffset = 0.6, Count = { [0] = 0, 1, 1, 1 } },
 					Ember = { Asset = "StrikeGlow", Life = { 0.4, 0.8 }, Speed = { 3, 8 }, Spread = 60, Rise = 5, Drag = 2, Size = { 0.12, 0.03 }, Alpha = { 0, 0.5 }, Emission = 1, Colors = { Theme.Strike.FireHot }, ZOffset = 1, Count = { [0] = 0, 0, 1, 1 } },
 				},
 			},
@@ -221,9 +222,10 @@ local StrikeData = {
 				Light = { Color = Theme.Strike.Storm, Brightness = 7, Range = 16, Fade = 0.2, Hard = 0.034, Rest = 0.55, Flash = true },
 				Life = 0.24, Cap = { [0] = 1, 2, 2, 3 },
 				-- one bolt along the cut that takes a new shape at each of Shapes, never dark in between, thinning to the end
-				Shapes = { 0, 0.067, 0.134, 0.2 },
+				Shapes = { 0, 0.067, 0.134, 0.2 }, Follow = 0.045, -- seconds after the hit it strikes, so the cut has gone through
 				Along = 0.85, From = 0.3, -- the bolt runs over the last part of the cut
-				Splits = { [0] = 1, 1, 2, 2 }, Base = 4, Rough = { 0.3, 0.2 }, -- Base pieces, each broken in two Splits times
+				Glow = Theme.Strike.StormGlow,
+				Splits = { [0] = 0, 1, 1, 1 }, Base = 6, Rough = { 0.16, 0.2 }, -- Base pieces, each broken in two Splits times
 				Branches = { [0] = 0, 1, 2, 3 }, BranchReach = 3.5,
 				Width = { 1.6, 0.25 }, BranchWidth = { 0.6, 0 }, -- blade end to tail, studs (glow included)
 				CoreShare = 0.22, -- white core, share of the glow's width
@@ -250,7 +252,7 @@ local StrikeData = {
 				 MaxSpeed = 34, FallAfter = 0.12, Gravity = 60, Spring = 90, Rest = 0.7,
 				-- where the first strand lands a flat card runs on along the ground: a dark film, a torn foam rim at its front
 				Card = { Element = "SeaCard", Cap = { [0] = 0, 1, 2, 3 }, From = 1, Film = Theme.Strike.SeaDeep, FilmAlpha = 0.5, FoamAlpha = 0.35, Length = { 1.5, 4 }, Slide = 1.6, Seconds = 0.45, Lift = 0.05 }, -- length twice the width
-				Width = 1.7, EdgeShare = 0.3, FoamFrom = 1, -- EdgeShare = the foam lip's width; FoamFrom = lowest level that draws it
+				Width = 1.7, EdgeShare = 0.34, EdgeOut = 0.3, EdgeAlpha = 0.75, FoamFrom = 1, -- the foam lip: share of the width, how far out from the middle, opacity; FoamFrom = lowest level that draws it
 				Puffs = {
 					Crown = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.42 }, Speed = { 9, 15 }, Spread = 38, Rise = -30, Size = { 0.65, 0.35 }, Alpha = { 0.1, 0.7 }, Emission = 0, Velocity = true, Colors = { Theme.Strike.SeaFoam, Theme.Strike.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 7, 9 } },
 				},
@@ -280,13 +282,13 @@ local StrikeData = {
 				-- a thin plain cut darkened toward wine; then the owner's wish (Dec 22): it splashes out behind the one who was
 				-- cut, hangs there fluid in the air, and is drawn back into the blade when the combo ends
 				Cut = { Body = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.45), Rim = Theme.Strike.Cut:Lerp(Theme.Strike.BloodEdge, 0.25), Linger = { 0.08, 0.08 }, Width = 0.6 },
-				Body = Theme.Strike.Blood, Edge = Theme.Strike.BloodEdge,
+				Body = Theme.Strike.Blood:Lerp(Theme.Strike.BloodEdge, 0.18), Edge = Theme.Strike.BloodEdge,
 				NightEdge = 1.5, -- the edge glows half as much again at night, the body stays
 				Life = 1.5, -- seconds after the last hit before a broken combo's blood fades
 				Fade = 0.35, Longest = 8, -- seconds a splash can hang at most, however long the combo
 				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
 				Strands = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, -- strands per splash, curved pieces per strand
-				Width = { 0.85, 0.12 }, EdgeShare = 1.45, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
+				Width = { 1.35, 0.4 }, HeavyWide = 0.8, Root = 0.7, EdgeGlow = 0.3, EdgeShare = 1.18, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
 				Vary = { 0.55, 1.35 }, Bend = 1.1, -- each strand has its own width and bows its own way (studs), so crossing strands do not read as ribbons
 				SplitAt = 0.16, SplitFrom = 0.65, -- seconds after the hit, and where on the strands, their drops come loose
 				Out = 1.15, Length = { 2.6, 5 }, Fan = 0.75, Lift = 0.42, Throw = 7.5, -- studs behind the body it starts, reach, spread along the cut, upward lean, how fast it is thrown
@@ -296,7 +298,7 @@ local StrikeData = {
 				Return = { After = 0.15, Time = 0.35, Stagger = 0.25, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
-					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
+					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.42, 0.2 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 10, 16 } },
 				},
 			},
 		} :: { [string]: any },
@@ -397,6 +399,8 @@ export type Swing = {
 	spent: boolean, -- the element that plays once per strike has played
 	claimed: boolean, -- holds one of the row's Cap places until the swing ends
 	water: any,
+	struckAt: number,
+	struck: any, -- storm: the hit that arrived before the cut was finished
 }
 type Link = { a0: Attachment, a1: Attachment, beam: Beam }
 type Node = { at: Attachment, emitters: { [string]: ParticleEmitter } }
@@ -412,6 +416,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash" }
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -495,7 +500,7 @@ end
 function StrikeSchools.allowFlash(body: Model?): boolean
 	if StrikeSchools.reduced() then return false end
 	local now = os.clock()
-	while flashTimes[1] and now - flashTimes[1] >= 1 do table.remove(flashTimes, 1) end
+	while flashTimes[1] and now - flashTimes[1] >= DATA.Flash.Window do table.remove(flashTimes, 1) end
 	if #flashTimes >= DATA.Flash.PerSecond then return false end
 	if body then
 		local swing = swings[body]
@@ -721,8 +726,13 @@ elements.Fire = {
 	feed = function(s: Swing, at: Vector3)
 		local step = s.row.Spacing[host.level()]
 		if not s.claimed or s.travelled < step then return end
+		-- a fast blade passes several steps in one frame: each gets its flame, or the cut burns in patches
+		local count = math.min(math.floor(s.travelled / step), s.row.PerFrame)
 		s.travelled %= step
-		burst(s.row, FIRE_PUFFS, at, UP, s.velocity * s.row.Carry, 1, lerp(0.85, 1.2, s.strength))
+		local before = s.points[#s.points - 1] or at
+		for k = 1, count do
+			burst(s.row, FIRE_PUFFS, before:Lerp(at, k / count), UP, s.velocity * s.row.Carry, 1, lerp(0.85, 1.2, s.strength))
+		end
 	end,
 	stop = function(s: Swing)
 		if s.claimed then release(s.row) end
@@ -755,7 +765,7 @@ local function pieces(row: any, count: number, low: boolean): ({ Link }, { Link 
 	local glow: { Link }, core: { Link } = {}, {}
 	for _ = 1, count do
 		table.insert(core, takeLink(texture, row.Cut.Rim, 1, 0.3, 1))
-		if not low then table.insert(glow, takeLink(texture, row.Light.Color, 1, 0.2, 1)) end
+		if not low then table.insert(glow, takeLink(texture, row.Glow, 1, 0.2, 1)) end
 	end
 	return glow, core
 end
@@ -825,11 +835,17 @@ local function bolt(s: Swing, target: Vector3?, bright: boolean)
 end
 
 elements.Storm = {
+	feed = function(s: Swing, _: Vector3)
+		if s.struck and not s.spent and os.clock() - s.struckAt >= s.row.Follow then bolt(s, s.struck.position, s.struck.bright) end
+	end,
 	stop = function(s: Swing)
-		if not s.spent then bolt(s, nil, StrikeSchools.allowFlash(s.body)) end
+		if s.spent then return end
+		local struck = s.struck
+		bolt(s, if struck then struck.position else nil, if struck then struck.bright else StrikeSchools.allowFlash(s.body))
 	end,
 	hit = function(s: Swing?, row: any, info: HitInfo)
-		if s then bolt(s, info.position, info.bright) end
+		-- the server's hit comes while the blade is still on its way on this screen: the bolt waits until it has passed through
+		if s and s.done then bolt(s, info.position, info.bright) elseif s then s.struck, s.struckAt = info, os.clock() end
 		burst(row, { "Star" }, info.position, info.blow, Vector3.zero, 1, lerp(1, 1.4, info.strength))
 		local ground = host.ray(info.position, -UP * 7, { info.target, host.folder() })
 		if ground then burst(row, { "Ground" }, ground.Position + UP * 0.1, UP, Vector3.zero, 1, 1) end
@@ -945,10 +961,24 @@ elements.Sea = {
 					if #positions >= 2 then
 						local width = row.Width * strand.spec.Share * lerp(0.8, 1.25, s.strength)
 						-- thin at the tail, full in the middle, and the tail lets go first
-						local function shape(p: number): number return width * (0.25 + 0.75 * math.sin(math.pi * math.clamp(p * 0.85 + 0.1, 0, 1))) end
+						local function shape(p: number): number return width * (0.05 + 0.95 * math.sin(math.pi * math.clamp(p * 0.92 + 0.07, 0, 1))) end
 						local function gone(p: number): number return 0.12 + 0.88 * math.clamp(fade * 1.7 - p * 0.7, 0, 1) end
 						lay(strand.water, positions, true, shape, gone)
-						lay(strand.foam, positions, true, function(p: number): number return shape(p) * row.EdgeShare end, gone)
+						-- the foam runs along the water's outer edge, away from the one who struck: down the middle it reads as a painted line
+						local lip: { Vector3 } = {}
+						local camera = workspace.CurrentCamera
+						local middle = s.body:GetPivot().Position
+						for i, p in positions do
+							local run = (positions[i + 1] or p) - (positions[i - 1] or p)
+							local across = if camera then run:Cross(camera.CFrame.Position - p) else Vector3.zero
+							if across.Magnitude > 1e-3 then
+								across = across.Unit
+								if across:Dot(p - middle) < 0 then across = -across end
+								p += across * (shape((i - 1) / (#positions - 1)) * row.EdgeOut)
+							end
+							lip[i] = p
+						end
+						lay(strand.foam, lip, true, function(p: number): number return shape(p) * row.EdgeShare end, function(p: number): number return 1 - (1 - gone(p)) * row.EdgeAlpha end)
 					end
 				end
 				return true
@@ -1045,7 +1075,8 @@ elements.Holy = {
 
 -- Blood: each hit throws strands of liquid out behind the victim; they hang and flow, then are drawn over the victim's
 -- head into the blade once the combo ends (a finisher), or fade when it is broken off.
-type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, wide: number, bend: Vector3, body: { Link }, edge: { Link } }
+local HEAVY_FLIP = true -- which way along the beam the drop image's heavy end lies (it must be the far end)
+type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, wide: number, bend: Vector3, heavy: boolean, body: { Link }, edge: { Link } }
 
 -- the mark the combat client keeps at the tip of the attacker's blade, else their root
 local function bladeOf(attacker: Model?): Instance?
@@ -1090,7 +1121,7 @@ elements.Blood = {
 		local cut = info.blow - away * info.blow:Dot(away)
 		cut = if cut.Magnitude > 0.2 then cut.Unit else UP
 		local edgeColour = if isNight() then dim(row.Edge, row.NightEdge) else row.Edge
-		local texture = image("BloodStrikeSplash")
+		local torn, solid = image("BloodStrikeSplash"), image("SeaStrikeDrop")
 		local strands: { Strand } = {}
 		local count = row.Strands[q]
 		for i = 1, count do
@@ -1098,13 +1129,19 @@ elements.Blood = {
 			local strand: Strand = {
 				dir = (away + UP * row.Lift + cut * (u * 2 * row.Fan)).Unit,
 				length = lerp(row.Length[1], row.Length[2], math.random()) * size,
-				start = info.position + away * row.Out + cut * (u * 1.6 * size),
+				start = info.position + away * row.Out + cut * (u * row.Root * size),
 				seed = math.random() * 40,
 				wide = lerp(row.Vary[1], row.Vary[2], (i * 0.618 + math.random() * 0.2) % 1), -- neighbours never get the same width
 				bend = (cut * (math.random() - 0.5) + UP * (math.random() - 0.5) + away * 0.2).Unit * (row.Bend * size),
+				heavy = false,
 				body = {},
 				edge = {},
 			}
+			-- every other strand is one solid tongue with a heavy end: torn strands alone read as lace
+			local heavy = i % 2 == 1
+			local texture = if heavy then solid else torn
+			strand.wide *= if heavy then row.HeavyWide else 1
+			strand.heavy = heavy
 			for _ = 1, row.Links[q] do
 				table.insert(strand.body, takeLink(texture, row.Body, 0, 0.1, 8))
 				if q >= row.EdgeFrom then table.insert(strand.edge, takeLink(texture, edgeColour, 0.5, 0, 8)) end
@@ -1177,14 +1214,14 @@ elements.Blood = {
 					if drawn < 1 then left = true end
 					local full = smooth(0, 0.05, age) * (1 - 0.55 * drawn) * size
 					local alpha = 1 - (1 - fade) * (1 - clear) * (1 - smooth(0.85, 1, drawn))
-					local function wide(p: number): number return lerp(row.Width[1], row.Width[2], p ^ 0.8) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
+					local function wide(p: number): number return (if strand.heavy then row.Width[1] else lerp(row.Width[1], row.Width[2], p ^ 0.8)) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
 					-- every second strand is laid from its far end, so its image runs the other way
-					local flip = i % 2 == 0
+					local flip = strand.heavy == HEAVY_FLIP
 					if flip then
 						for k = 1, n // 2 do points[k], points[n + 1 - k] = points[n + 1 - k], points[k] end
 					end
 					lay(strand.body, points, true, function(p: number): number return wide(if flip then 1 - p else p) end, function(): number return alpha end)
-					lay(strand.edge, points, true, function(p: number): number return wide(if flip then 1 - p else p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * 0.45 end)
+					lay(strand.edge, points, true, function(p: number): number return wide(if flip then 1 - p else p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * row.EdgeGlow end)
 				end
 				return left
 			end,
@@ -1206,6 +1243,31 @@ elements.Blood = {
 ---------------------------------------------------------------------------
 function StrikeSchools.init(lent: Host)
 	host = lent
+	-- An image is only fetched when something first draws it, and until then a beam is a flat slab (seen in Studio Dec 22; PreloadAsync
+	-- alone did not help). So every image is drawn once, hair-thin and nearly clear, just ahead of the camera.
+	local camera = workspace.CurrentCamera
+	local warm: { Link } = {}
+	for _, name in WARM do
+		local texture = image(name)
+		if texture then table.insert(warm, takeLink(texture, Color3.new(1, 1, 1), 0, 0, 1)) end
+	end
+	local t0 = os.clock()
+	host.run({
+		step = function(now: number): boolean
+			camera = workspace.CurrentCamera
+			if camera then
+				for i, link in warm do
+					local at = camera.CFrame * CFrame.new(i * 0.1 - 0.5, 0, -6)
+					link.a0.WorldPosition, link.a1.WorldPosition = at.Position, at.Position + UP * 0.1
+					link.beam.Width0, link.beam.Width1 = 0.05, 0.05
+					link.beam.Transparency = NumberSequence.new(0.98)
+					link.beam.Enabled = true
+				end
+			end
+			return now - t0 < 8
+		end,
+		done = function() giveAll(warm) end,
+	})
 end
 
 -- The school row a body strikes with, or nil for a plain strike.
@@ -1220,7 +1282,7 @@ function StrikeSchools.begin(body: Model?, strength: number, tip: Vector3): Swin
 	local row = StrikeSchools.rowOf(body)
 	local swing: Swing = {
 		row = row, body = body, strength = strength, points = {}, last = nil, velocity = Vector3.zero, travelled = 0,
-		near = row ~= nil and near(tip), done = false, ended = os.clock(), spent = false, claimed = false, water = nil,
+		near = row ~= nil and near(tip), done = false, ended = os.clock(), spent = false, claimed = false, water = nil, struck = nil, struckAt = 0,
 	}
 	flashedAt[body] = nil
 	swings[body] = swing
@@ -2684,7 +2746,8 @@ end
 local function step(dt: number)
 	local now = os.clock()
 	for trail, s in sampling do
-		if not trail.Parent then
+		-- a fighter removed mid-swing takes the trail along inside its model: the trail still has a parent then
+		if not trail:IsDescendantOf(workspace) then
 			dropSampling(trail)
 		elseif #s.tips < 60 then
 			table.insert(s.tips, s.a1.WorldPosition)

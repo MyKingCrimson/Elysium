@@ -180,6 +180,7 @@ calls.Raycast = function(_, origin, dir)
 	return nil
 end
 service("Lighting").ClockTime = 12
+service("ContentProvider").PreloadAsync = function() end
 service("RunService").Heartbeat = signal()
 calls.GetPlayers = function() return {} end
 calls.HasTag = function() return false end
@@ -196,7 +197,7 @@ return {
 		NumberRange = { new = function(a, b) return { Min = a, Max = b or a } end }, UDim2 = { new = function() return {} end, fromOffset = function() return {} end },
 		Rect = { new = function() return {} end }, UDim = { new = function() return {} end }, Font = { new = function() return {} end, fromEnum = function() return {} end }, TweenInfo = { new = function() return {} end },
 		RaycastParams = { new = function() return {} end }, typeof = function(v) return if type(v) == "table" and v.kind then v.kind else type(v) end,
-		os = { clock = function() return clock end }, task = { defer = function(f, ...) f(...) end },
+		os = { clock = function() return clock end }, task = { spawn = function(f) f() end, defer = function(f, ...) f(...) end },
 		pcall = function(f, ...)
 			local out = { pcall(f, ...) }
 			if not out[1] then table.insert(errors, tostring(out[2])) end

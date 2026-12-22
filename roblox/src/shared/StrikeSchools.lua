@@ -38,6 +38,8 @@ export type Swing = {
 	spent: boolean, -- the element that plays once per strike has played
 	claimed: boolean, -- holds one of the row's Cap places until the swing ends
 	water: any,
+	struckAt: number,
+	struck: any, -- storm: the hit that arrived before the cut was finished
 }
 type Link = { a0: Attachment, a1: Attachment, beam: Beam }
 type Node = { at: Attachment, emitters: { [string]: ParticleEmitter } }
@@ -53,6 +55,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash" }
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -136,7 +139,7 @@ end
 function StrikeSchools.allowFlash(body: Model?): boolean
 	if StrikeSchools.reduced() then return false end
 	local now = os.clock()
-	while flashTimes[1] and now - flashTimes[1] >= 1 do table.remove(flashTimes, 1) end
+	while flashTimes[1] and now - flashTimes[1] >= DATA.Flash.Window do table.remove(flashTimes, 1) end
 	if #flashTimes >= DATA.Flash.PerSecond then return false end
 	if body then
 		local swing = swings[body]
@@ -362,8 +365,13 @@ elements.Fire = {
 	feed = function(s: Swing, at: Vector3)
 		local step = s.row.Spacing[host.level()]
 		if not s.claimed or s.travelled < step then return end
+		-- a fast blade passes several steps in one frame: each gets its flame, or the cut burns in patches
+		local count = math.min(math.floor(s.travelled / step), s.row.PerFrame)
 		s.travelled %= step
-		burst(s.row, FIRE_PUFFS, at, UP, s.velocity * s.row.Carry, 1, lerp(0.85, 1.2, s.strength))
+		local before = s.points[#s.points - 1] or at
+		for k = 1, count do
+			burst(s.row, FIRE_PUFFS, before:Lerp(at, k / count), UP, s.velocity * s.row.Carry, 1, lerp(0.85, 1.2, s.strength))
+		end
 	end,
 	stop = function(s: Swing)
 		if s.claimed then release(s.row) end
@@ -396,7 +404,7 @@ local function pieces(row: any, count: number, low: boolean): ({ Link }, { Link 
 	local glow: { Link }, core: { Link } = {}, {}
 	for _ = 1, count do
 		table.insert(core, takeLink(texture, row.Cut.Rim, 1, 0.3, 1))
-		if not low then table.insert(glow, takeLink(texture, row.Light.Color, 1, 0.2, 1)) end
+		if not low then table.insert(glow, takeLink(texture, row.Glow, 1, 0.2, 1)) end
 	end
 	return glow, core
 end
@@ -466,11 +474,17 @@ local function bolt(s: Swing, target: Vector3?, bright: boolean)
 end
 
 elements.Storm = {
+	feed = function(s: Swing, _: Vector3)
+		if s.struck and not s.spent and os.clock() - s.struckAt >= s.row.Follow then bolt(s, s.struck.position, s.struck.bright) end
+	end,
 	stop = function(s: Swing)
-		if not s.spent then bolt(s, nil, StrikeSchools.allowFlash(s.body)) end
+		if s.spent then return end
+		local struck = s.struck
+		bolt(s, if struck then struck.position else nil, if struck then struck.bright else StrikeSchools.allowFlash(s.body))
 	end,
 	hit = function(s: Swing?, row: any, info: HitInfo)
-		if s then bolt(s, info.position, info.bright) end
+		-- the server's hit comes while the blade is still on its way on this screen: the bolt waits until it has passed through
+		if s and s.done then bolt(s, info.position, info.bright) elseif s then s.struck, s.struckAt = info, os.clock() end
 		burst(row, { "Star" }, info.position, info.blow, Vector3.zero, 1, lerp(1, 1.4, info.strength))
 		local ground = host.ray(info.position, -UP * 7, { info.target, host.folder() })
 		if ground then burst(row, { "Ground" }, ground.Position + UP * 0.1, UP, Vector3.zero, 1, 1) end
@@ -586,10 +600,24 @@ elements.Sea = {
 					if #positions >= 2 then
 						local width = row.Width * strand.spec.Share * lerp(0.8, 1.25, s.strength)
 						-- thin at the tail, full in the middle, and the tail lets go first
-						local function shape(p: number): number return width * (0.25 + 0.75 * math.sin(math.pi * math.clamp(p * 0.85 + 0.1, 0, 1))) end
+						local function shape(p: number): number return width * (0.05 + 0.95 * math.sin(math.pi * math.clamp(p * 0.92 + 0.07, 0, 1))) end
 						local function gone(p: number): number return 0.12 + 0.88 * math.clamp(fade * 1.7 - p * 0.7, 0, 1) end
 						lay(strand.water, positions, true, shape, gone)
-						lay(strand.foam, positions, true, function(p: number): number return shape(p) * row.EdgeShare end, gone)
+						-- the foam runs along the water's outer edge, away from the one who struck: down the middle it reads as a painted line
+						local lip: { Vector3 } = {}
+						local camera = workspace.CurrentCamera
+						local middle = s.body:GetPivot().Position
+						for i, p in positions do
+							local run = (positions[i + 1] or p) - (positions[i - 1] or p)
+							local across = if camera then run:Cross(camera.CFrame.Position - p) else Vector3.zero
+							if across.Magnitude > 1e-3 then
+								across = across.Unit
+								if across:Dot(p - middle) < 0 then across = -across end
+								p += across * (shape((i - 1) / (#positions - 1)) * row.EdgeOut)
+							end
+							lip[i] = p
+						end
+						lay(strand.foam, lip, true, function(p: number): number return shape(p) * row.EdgeShare end, function(p: number): number return 1 - (1 - gone(p)) * row.EdgeAlpha end)
 					end
 				end
 				return true
@@ -686,7 +714,8 @@ elements.Holy = {
 
 -- Blood: each hit throws strands of liquid out behind the victim; they hang and flow, then are drawn over the victim's
 -- head into the blade once the combo ends (a finisher), or fade when it is broken off.
-type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, wide: number, bend: Vector3, body: { Link }, edge: { Link } }
+local HEAVY_FLIP = true -- which way along the beam the drop image's heavy end lies (it must be the far end)
+type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, wide: number, bend: Vector3, heavy: boolean, body: { Link }, edge: { Link } }
 
 -- the mark the combat client keeps at the tip of the attacker's blade, else their root
 local function bladeOf(attacker: Model?): Instance?
@@ -731,7 +760,7 @@ elements.Blood = {
 		local cut = info.blow - away * info.blow:Dot(away)
 		cut = if cut.Magnitude > 0.2 then cut.Unit else UP
 		local edgeColour = if isNight() then dim(row.Edge, row.NightEdge) else row.Edge
-		local texture = image("BloodStrikeSplash")
+		local torn, solid = image("BloodStrikeSplash"), image("SeaStrikeDrop")
 		local strands: { Strand } = {}
 		local count = row.Strands[q]
 		for i = 1, count do
@@ -739,13 +768,19 @@ elements.Blood = {
 			local strand: Strand = {
 				dir = (away + UP * row.Lift + cut * (u * 2 * row.Fan)).Unit,
 				length = lerp(row.Length[1], row.Length[2], math.random()) * size,
-				start = info.position + away * row.Out + cut * (u * 1.6 * size),
+				start = info.position + away * row.Out + cut * (u * row.Root * size),
 				seed = math.random() * 40,
 				wide = lerp(row.Vary[1], row.Vary[2], (i * 0.618 + math.random() * 0.2) % 1), -- neighbours never get the same width
 				bend = (cut * (math.random() - 0.5) + UP * (math.random() - 0.5) + away * 0.2).Unit * (row.Bend * size),
+				heavy = false,
 				body = {},
 				edge = {},
 			}
+			-- every other strand is one solid tongue with a heavy end: torn strands alone read as lace
+			local heavy = i % 2 == 1
+			local texture = if heavy then solid else torn
+			strand.wide *= if heavy then row.HeavyWide else 1
+			strand.heavy = heavy
 			for _ = 1, row.Links[q] do
 				table.insert(strand.body, takeLink(texture, row.Body, 0, 0.1, 8))
 				if q >= row.EdgeFrom then table.insert(strand.edge, takeLink(texture, edgeColour, 0.5, 0, 8)) end
@@ -818,14 +853,14 @@ elements.Blood = {
 					if drawn < 1 then left = true end
 					local full = smooth(0, 0.05, age) * (1 - 0.55 * drawn) * size
 					local alpha = 1 - (1 - fade) * (1 - clear) * (1 - smooth(0.85, 1, drawn))
-					local function wide(p: number): number return lerp(row.Width[1], row.Width[2], p ^ 0.8) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
+					local function wide(p: number): number return (if strand.heavy then row.Width[1] else lerp(row.Width[1], row.Width[2], p ^ 0.8)) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
 					-- every second strand is laid from its far end, so its image runs the other way
-					local flip = i % 2 == 0
+					local flip = strand.heavy == HEAVY_FLIP
 					if flip then
 						for k = 1, n // 2 do points[k], points[n + 1 - k] = points[n + 1 - k], points[k] end
 					end
 					lay(strand.body, points, true, function(p: number): number return wide(if flip then 1 - p else p) end, function(): number return alpha end)
-					lay(strand.edge, points, true, function(p: number): number return wide(if flip then 1 - p else p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * 0.45 end)
+					lay(strand.edge, points, true, function(p: number): number return wide(if flip then 1 - p else p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * row.EdgeGlow end)
 				end
 				return left
 			end,
@@ -847,6 +882,31 @@ elements.Blood = {
 ---------------------------------------------------------------------------
 function StrikeSchools.init(lent: Host)
 	host = lent
+	-- An image is only fetched when something first draws it, and until then a beam is a flat slab (seen in Studio Dec 22; PreloadAsync
+	-- alone did not help). So every image is drawn once, hair-thin and nearly clear, just ahead of the camera.
+	local camera = workspace.CurrentCamera
+	local warm: { Link } = {}
+	for _, name in WARM do
+		local texture = image(name)
+		if texture then table.insert(warm, takeLink(texture, Color3.new(1, 1, 1), 0, 0, 1)) end
+	end
+	local t0 = os.clock()
+	host.run({
+		step = function(now: number): boolean
+			camera = workspace.CurrentCamera
+			if camera then
+				for i, link in warm do
+					local at = camera.CFrame * CFrame.new(i * 0.1 - 0.5, 0, -6)
+					link.a0.WorldPosition, link.a1.WorldPosition = at.Position, at.Position + UP * 0.1
+					link.beam.Width0, link.beam.Width1 = 0.05, 0.05
+					link.beam.Transparency = NumberSequence.new(0.98)
+					link.beam.Enabled = true
+				end
+			end
+			return now - t0 < 8
+		end,
+		done = function() giveAll(warm) end,
+	})
 end
 
 -- The school row a body strikes with, or nil for a plain strike.
@@ -861,7 +921,7 @@ function StrikeSchools.begin(body: Model?, strength: number, tip: Vector3): Swin
 	local row = StrikeSchools.rowOf(body)
 	local swing: Swing = {
 		row = row, body = body, strength = strength, points = {}, last = nil, velocity = Vector3.zero, travelled = 0,
-		near = row ~= nil and near(tip), done = false, ended = os.clock(), spent = false, claimed = false, water = nil,
+		near = row ~= nil and near(tip), done = false, ended = os.clock(), spent = false, claimed = false, water = nil, struck = nil, struckAt = 0,
 	}
 	flashedAt[body] = nil
 	swings[body] = swing
