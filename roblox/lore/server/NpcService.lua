@@ -255,6 +255,11 @@ local function hangGear(rig: Model, id: string)
 		end)
 		if ok and model then
 			model.Name = "NpcGear"
+			if piece.part == "Head" then -- a hat's shadow would paint the face and the hands two skins
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("BasePart") then d.CastShadow = false end
+				end
+			end
 			model.Parent = rig
 			if piece.skirt then
 				loosenSkirt(rig, model, part)

@@ -110,11 +110,11 @@ local spawns: { Spawn } = {
 	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
-	{ id = "ancel", quest = "road_remembers", outfit = "waystation", faction = "viaticum" },
+	{ id = "ancel", quest = "road_remembers", outfit = "waystation", faction = "viaticum", look = { skin = 4 } },
 	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
-		outfit = "waystation", faction = "viaticum" },
+		outfit = "waystation", faction = "viaticum", look = { skin = 4 } },
 	-- The road (The road remembers) --------------------------------------------------------------------------------
-	{ id = "aldith", outfit = "innkeeper", barks = "gilded_path", faction = "viaticum" },
+	{ id = "aldith", outfit = "innkeeper", barks = "gilded_path", faction = "viaticum", look = { skin = 5 } },
 	{ id = "crew_lead", outfit = "paver", barks = "gilded_path", faction = "viaticum" },
 	{ id = "harl", outfit = "highwayman", onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
 	{ id = "tobin", outfit = "viatic", faction = "viaticum",

@@ -21,6 +21,7 @@ WORKSHOP = S
 
 HEAD_R, HEAD_N = 0.6, 3.6  # the game's head: a sphere pushed towards a box (models/hair/kit.py)
 COIN = "Gold~r0.9~h0.15"
+SUN_THREAD = "Cloth#E2B95C~s3"
 
 
 def _head(az, pol, lift):
@@ -38,19 +39,36 @@ def _coin(name: str, at, radius: float = 0.09, facing: float = 0.0, lean: float 
                     fine_profile=[(0, -0.004), (r * 0.26, -0.004), (r * 0.27, 0.012), (r * 0.74, 0.01), (r * 0.8, 0.02), (r * 0.97, 0.02), (r, 0.008), (r, -0.012)], weight=1.4)
 
 
+def _sun(x, z):
+    """The Viatic mark: the sun struck on the road-coins (a ring and eight rays); x and z in shares of its radius."""
+    far, turn = np.hypot(x, z), np.arctan2(z, x) / (np.pi / 4)
+    off = np.abs(turn - np.round(turn)) * (np.pi / 4) * far
+    return (np.abs(far - 0.27) < 0.085) | ((far > 0.45) & (far < 0.8) & (off < 0.09))
+
+
+def _badge(name: str, at, r: float, ground: str) -> list:
+    """The mark stitched on a round of cloth."""
+    surf = lambda u, v: (at[0] + r * np.maximum(u, 0) * np.sin(2 * np.pi * v), at[1] + 0.012 * u, at[2] + r * np.maximum(u, 0) * np.cos(2 * np.pi * v))
+    mark = lambda u, v: _sun(u * np.sin(2 * np.pi * v), u * np.cos(2 * np.pi * v))
+    return S.skin(name, "Cloth", surf, (0.01, 1), np.linspace(0, 1, 11), 0.0, lambda u, v: 0.008 * mark(u, v), [ground, SUN_THREAD, THREAD],
+                  lambda u, v: np.where(u > 0.92, 2, mark(u, v)), fine=(90, 260))
+
+
 def _pouch(name: str, at, wide: float, tall: float, hide: str) -> list:
-    """A drawstring purse, full."""
+    """A soft drawstring bag: full and heavy at the bottom, gathered at the neck, hanging a little askew."""
     w, h = wide, tall
-    pleat = lambda a, z: 1 + 0.06 * np.cos(9 * a) * np.clip(z / h + 0.1, 0, 1)
-    shape = lambda z: np.interp(z / h, (-1, -0.85, -0.3, 0.35, 0.62, 0.72, 1), (0.25, 0.72, 1, 0.72, 0.4, 0.42, 0.62)) * w
-    body = S.tube(name, "Leather", lambda a, z: shape(z), (-h, -0.85 * h, -0.3 * h, 0.35 * h, 0.64 * h, h), 9, squash=0.75, fine_radius=lambda a, z: shape(z) * pleat(a, z), families=[hide], fine=(60, 64))
-    tie = S.detail(forge.lathe(name + "Tie", CORD, [(0.3 * w, 0.6 * h), (0.47 * w, 0.62 * h), (0.47 * w, 0.72 * h), (0.3 * w, 0.74 * h)], 20))
-    return [forge.place(o, at=at) for o in S._flat([body, tie])]
+    shape = lambda z: np.interp(z / h, (-1, -0.92, -0.6, -0.15, 0.3, 0.56, 0.66, 1), (0.35, 0.75, 1, 0.86, 0.52, 0.3, 0.34, 0.6)) * w
+    slump = lambda a, z: shape(z) * (1 + 0.1 * np.cos(2 * a + 0.8) * np.clip(-z / h + 0.3, 0, 1) + 0.12 * np.cos(3 * a) * np.clip(z / h - 0.6, 0, 1))
+    crease = lambda a, z: 0.1 * np.cos(8 * a + 1.5 * np.sin(5 * z / h)) * np.exp(-((z / h - 0.45) / 0.35) ** 2) + 0.035 * np.sin(9 * z / h + 2.5 * np.cos(a + 0.6)) * np.clip(0.3 - z / h, 0, 1)
+    body = S.tube(name, "Leather", slump, (-h, -0.92 * h, -0.6 * h, -0.1 * h, 0.32 * h, 0.6 * h, h), 8, squash=0.68, fine_radius=lambda a, z: slump(a, z) * (1 + crease(a, z)), families=[hide], fine=(90, 96))
+    tie = S.detail(forge.lathe(name + "Tie", CORD, [(0.2 * w, 0.54 * h), (0.37 * w, 0.56 * h), (0.37 * w, 0.66 * h), (0.2 * w, 0.68 * h)], 20))
+    hang = lambda co: co + np.stack([0.16 * w * np.clip(0.6 - co[:, 2] / h, 0, 2) ** 1.5, 0 * co[:, 0], 0 * co[:, 0]], 1)
+    return [forge.place(o, at=at) for o in S._flat(S.warp(S._flat([body, tie]), hang))]
 
 
 def _belt(name: str, z: float, hide: str, rim: str, high: float = 0.1, front: float = 0.57) -> list:
     across = lambda v: np.abs(((v * 2 + 0.5) % 1) - 0.5)
-    return S.loop(name, "Leather", lambda u: (*_hug(u, 1.04, front, 0.545), z + 0 * u), (high, 0.026), 24, 4, side=(0, 0, 1), square=5, families=[hide, rim], region=lambda u, v: np.where(across(v) > 0.36, 1, 0))
+    return S.loop(name, "Leather", lambda u: (*_hug(u, 1.04, front, 0.545), z + 0 * u), (high, 0.026), 20, 4, side=(0, 0, 1), square=5, families=[hide, rim], region=lambda u, v: np.where(across(v) > 0.36, 1, 0))
 
 
 # --------------------------------------------------------------------------
@@ -91,9 +109,9 @@ def ancel_cloak():
     muddy = lambda u, v: u > 0.95 + 0.035 * np.sin(v * 21) * np.sin(v * 8)
     paint = lambda u, v: np.where(line(u, v) < 0.05, 1, np.where(wedge(u, v), 1, np.where(sewn(u, v), 3, np.where(muddy(u, v), 2, 0))))
     cloak = S.skin("Cloak", "Cloth", surf, (0, 0.14, 0.3, 0.55, 1), np.linspace(0, 1, 22), 0.04, lambda u, v: 0.01 * (line(u, v) < 0.05) + 0.01 * sewn(u, v), [ochre, border, dust, patch], paint, fine=(260, 700))
-    neck = lambda u: (0.7 * np.sin(2 * np.pi * u), 0.04 - 0.62 * np.cos(2 * np.pi * u), 0.93 - 0.1 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
-    roll = S.loop("Collar", "Cloth", neck, (0.1, 0.1), 14, 6, side=(0, 0, 1), relief=lambda u, v: 0.014 * np.sin(2 * np.pi * (2 * v + 5 * u)), families=[border])
-    return _on("UpperTorso", [cloak, roll, _coin("Clasp", (0, -0.7, 0.8), 0.11)])
+    neck = lambda u: (0.7 * np.sin(2 * np.pi * u), 0.07 - 0.62 * np.cos(2 * np.pi * u), 0.9 - 0.2 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    roll = S.loop("Collar", "Cloth", neck, (0.1, 0.1), 12, 5, side=(0, 0, 1), relief=lambda u, v: 0.014 * np.sin(2 * np.pi * (2 * v + 5 * u)), families=[border])
+    return _on("UpperTorso", [cloak, roll, _badge("Mark", (0, -0.535, 0.12), 0.27, border)])
 
 
 def ancel_belt():
@@ -131,16 +149,24 @@ def aldith_scarf():
     cloth = S.skin("Scarf", "Cloth", surf, (0, 0.23, 0.4, 0.58, 0.8, 1), np.linspace(0, 1, 19), 0.03, lambda u, v: 0.014 * hem(u), [INDIGO, CREAM], lambda u, v: (hem(u) | dots(u, v)).astype(int), fine=(160, 420))
     knot = S.turned("Knot", "Cloth", [(0, 0.1), (0.09, 0.06), (0.11, 0), (0.09, -0.06), (0, -0.1)], 8, at=(0, 0.74, -0.42), rot=(0, 90, 0), fine_family=INDIGO)
     tails = [S.bar(f"Tail{i}", "Cloth", [(0.02 * s, 0.74, -0.42), (0.12 * s, 0.82, -0.58), (0.2 * s, 0.78, -0.86 - 0.06 * i)], [(0.04, 0.02), (0.09, 0.018), (0.12, 0.012)], side=(1, 0, 0), fine_family=INDIGO, smooth=2) for i, s in enumerate((-1, 1))]
-    return _on("Head", [cloth, knot, tails])
+    skin = "Bone#7C5233~r1.5~h0.08"  # RaceLookData's Brown: her look.skin = 5 (NpcWorld)
+    ears = [S.bar(f"Ear{x}", "Bone", [(x * 0.62, -0.06, -0.1), (x * 0.75, 0.0, 0.02), (x * 0.82, 0.06, 0.13), (x * 0.86, 0.11, 0.24)], [(0.1, 0.03), (0.105, 0.028), (0.065, 0.02), (0.008, 0.008)], side=(0, 1, 0.3), square=2.5, fine_family=skin, smooth=2) for x in (-1, 1)]
+    return _on("Head", [cloth, knot, tails, ears])
 
 
 def aldith_cord():
     """A laced bodice, and across it the cord she knots a token into for every traveller who slept under her roof."""
-    lace = lambda u, v: (np.abs(u - 0.5) < 0.05) & (np.abs(((v * 2 + 0.5) % 1 - 0.5) * 9 % 1 - 0.5) > 0.36)
-    edge = lambda v: np.abs(((v * 2 + 0.5) % 1) - 0.5) > 0.42
-    bodice = S.loop("Bodice", "Cloth", lambda u: (*_hug(u, 1.025, 0.545, 0.54), -0.32 + 0 * u), (0.46, 0.03), 24, 4, side=(0, 0, 1), square=6, families=[INDIGO, CREAM, INDIGO_DARK],
-                    region=lambda u, v: np.where(lace(u, v), 1, np.where(edge(v) | (np.abs(np.abs(u - 0.5) - 0.056) < 0.006), 2, 0)))
-    front = [(-0.72, 0.0, 0.87), (-0.68, -0.5, 0.84), (-0.6, -0.58, 0.66), (-0.1, -0.64, 0.12), (0.45, -0.66, -0.38), (0.86, -0.62, -0.72), (1.06, -0.3, -0.84), (1.07, 0.3, -0.8), (0.8, 0.6, -0.6), (0.0, 0.62, 0.1), (-0.6, 0.58, 0.68), (-0.7, 0.45, 0.85), (-0.72, 0.0, 0.87)]
+    top = lambda v: 0.2 - 0.2 * np.exp(-((v - 0.5) / 0.07) ** 2)  # cut low in front, where it laces
+
+    def surf(u, v):  # u from the top edge down, v round from the back
+        x, y = _hug(v, 1.0, 0.512, 0.505)
+        return x, y - 0.012 * np.sin(np.pi * np.clip(u, 0, 1)) * (y < 0), top(v) + (-0.84 - top(v)) * u
+    lace = lambda u, v: (np.abs(v - 0.5) < 0.03) & (np.abs((u * 6 + np.sign(v - 0.5) * (v - 0.5) * 14) % 1 - 0.5) < 0.16) & (u > 0.08)
+    gap = lambda v: np.abs(np.abs(v - 0.5) - 0.032) < 0.005
+    bodice = S.skin("Bodice", "Cloth", surf, (0, 0.5, 1), np.linspace(0, 1, 25), 0.03, lambda u, v: 0.008 * lace(u, v) + 0.006 * (u < 0.09), [INDIGO, CREAM, INDIGO_DARK],
+                    lambda u, v: np.where(lace(u, v), 1, np.where((u < 0.09) | gap(v), 2, 0)), fine=(120, 700))
+    braces = [S.bar(f"Brace{x}", "Cloth", [(x * 0.62, -0.53, 0.1), (x * 0.56, -0.53, 0.7), (x * 0.54, -0.36, 0.815), (x * 0.54, 0.36, 0.815), (x * 0.56, 0.53, 0.7), (x * 0.62, 0.53, 0.1)], [(0.085, 0.014)] * 6, side=(1, 0, 0), fine_family=INDIGO) for x in (-1, 1)]
+    front = [(-0.7, 0.0, 0.84), (-0.7, -0.44, 0.835), (-0.6, -0.57, 0.66), (-0.1, -0.59, 0.12), (0.45, -0.59, -0.42), (0.84, -0.55, -0.8), (0.98, -0.4, -0.9), (1.0, 0.3, -0.92), (0.8, 0.53, -0.8), (0.0, 0.56, 0.05), (-0.6, 0.56, 0.68), (-0.7, 0.44, 0.835), (-0.7, 0.0, 0.84)]
     cord = S.bar("Cord", "Cloth", front, [(0.035, 0.035)] * len(front), segs=5, square=2, twist=30, fine_family="Cloth#9C8258~s3", smooth=2)
     path = np.array(front[2:6])
     along = np.linspace(0.02, 2.95, 13)
@@ -158,7 +184,7 @@ def aldith_cord():
             r = (0.07, 0.055, 0.08)[k % 3]
             tokens.append(S.turned(f"Token{k}", swatch, [(0, 0.03), (r, 0.012), (r, -0.02)], (6, 4, 7)[k % 3], squash=(1, 1.5, 0.8)[k % 3], at=at, rot=(90, 20 * side, 0), fine_family=fam,
                                    fine_profile=[(0, 0.01), (r * 0.25, 0.012), (r * 0.45, 0.034), (r * 0.8, 0.026), (r, 0.004), (r, -0.02)], weight=1.4))
-    return _on("UpperTorso", [bodice, cord, tokens])
+    return _on("UpperTorso", [bodice, braces, cord, tokens])
 
 
 def aldith_skirt():
@@ -185,7 +211,7 @@ def mags_hod():
     edge = lambda v: np.abs(((v * 2 + 0.5) % 1) - 0.5) > 0.45
     split = lambda u: np.abs(u - 0.5) < 0.006
     toggles = lambda u, v: (np.abs(u - 0.5) < 0.02) & (np.abs((((v * 2 + 0.5) % 1) - 0.5) * 9 % 1 - 0.5) < 0.12) & (np.abs(((v * 2 + 0.5) % 1) - 0.5) < 0.4)
-    vest = S.loop("Vest", "Cloth", lambda u: (*_hug(u, 1.03, 0.55, 0.545), -0.03 + 0 * u), (0.76, 0.03), 24, 4, side=(0, 0, 1), square=8, families=[rust, seam, THREAD], region=lambda u, v: np.where(toggles(u, v), 2, np.where(edge(v) | split(u), 1, 0)))
+    vest = S.loop("Vest", "Cloth", lambda u: (*_hug(u, 1.01, 0.53, 0.525), -0.01 + 0 * u), (0.77, 0.025), 24, 4, side=(0, 0, 1), square=8, families=[rust, seam, THREAD], region=lambda u, v: np.where(toggles(u, v), 2, np.where(edge(v) | split(u), 1, 0)))
     willow, dark, hide = "Timber#A98A5C~s3", "Timber#6E5434~s3", "Leather#5E4230~s4~h0.5"
     cy, high = 1.02, 0.72
     square = lambda k: _round(k, 0.32)
@@ -196,13 +222,17 @@ def mags_hod():
         return np.cos(np.pi * (a / (2 * np.pi) * 34 + row)) * np.abs(np.sin(np.pi * (z + high) / 0.085))
     basket = S.skin("Basket", "Timber", lambda u, v: (size(-high + 2 * high * u) * square(np.sin(2 * np.pi * v)), cy + 0.42 * size(-high + 2 * high * u) / 0.9 * square(-np.cos(2 * np.pi * v)), -high + 2 * high * u),
                     (0, 0.5, 1), np.linspace(0, 1, 17), 0.06, lambda u, v: 0.018 * weave(2 * np.pi * v, -high + 2 * high * u), [willow, dark], lambda u, v: (np.abs(weave(2 * np.pi * v, -high + 2 * high * u)) < 0.16).astype(int), fine=(220, 520))
-    rim = S.loop("Rim", "Timber", lambda u: (0.95 * square(np.sin(2 * np.pi * u)), cy - 0.44 * square(np.cos(2 * np.pi * u)), high + 0 * u), (0.055, 0.05), 16, 5, side=(0, 0, 1), families=[willow], relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (v + 26 * u)))
+    rim = S.loop("Rim", "Timber", lambda u: (0.95 * square(np.sin(2 * np.pi * u)), cy - 0.44 * square(np.cos(2 * np.pi * u)), high + 0 * u), (0.055, 0.05), 14, 4, side=(0, 0, 1), families=[willow], relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (v + 26 * u)))
     stones = []
     grey, pale = "Bone#A39E94~r1.4~h0.3", "Bone#C4BEB2~r1.4~h0.3"
     for k, (x, y, z, r, lean) in enumerate(((-0.5, 0.98, 0.84, (0.36, 0.3, 0.2), -12), (0.14, 1.08, 0.9, (0.34, 0.32, 0.24), 8), (0.6, 0.94, 0.82, (0.26, 0.3, 0.2), 22), (-0.18, 0.96, 1.14, (0.3, 0.26, 0.16), 14))):
         stones.append(_lump(f"Paver{k}", "Bone", [grey, pale], r, 11 + k, 0.1, 1, lambda co: co[:, 2] > 0.1, at=(x, y, z), rot=(6, lean, 20 * k)))
-    straps = [S.bar(f"Strap{i}", "Leather", [(x * 0.62, 0.62, 0.3), (x * 0.62, 0.5, 0.84), (x * 0.6, 0, 0.9), (x * 0.6, -0.5, 0.85), (x * 0.62, -0.62, 0.4), (x * 0.74, -0.61, -0.3), (x * 1.05, -0.42, -0.62), (x * 1.07, 0.4, -0.62)], [(0.09, 0.022)] * 8, side=(1, 0, 0), fine_family=hide, smooth=2) for i, x in enumerate((-1, 1))]
-    return _on("UpperTorso", [vest, basket, rim, stones, straps])
+    clay = "Bone#9C6448~r1.5~h0.4"
+    bricks = [forge.place(o, at=at, rot=rot) for k, (at, rot) in enumerate((((0.3, 0.92, 1.08), (8, -14, 24)), ((-0.62, 1.12, 1.0), (-10, 12, -50)))) for o in S.bar(f"Brick{k}", "Bone", [(-0.21, 0, 0), (0.21, 0, 0)], [(0.12, 0.07)] * 2, square=9, fine_family=clay)]
+    coins = [_coin(f"Stray{k}", at, 0.085, facing=180, lean=lean) for k, (at, lean) in enumerate((((-0.12, 1.32, 0.86), 20), ((0.5, 1.28, 0.9), -30)))]
+    # over her shoulders and under her arms back to the basket, clear of her braids
+    straps = [S.bar(f"Strap{i}", "Leather", [(x * 0.8, 0.64, 0.34), (x * 0.8, 0.5, 0.83), (x * 0.79, 0, 0.86), (x * 0.8, -0.49, 0.84), (x * 0.82, -0.59, 0.4), (x * 0.88, -0.58, -0.05), (x * 1.03, -0.36, -0.3), (x * 1.04, 0.36, -0.36), (x * 0.86, 0.66, -0.38)], [(0.09, 0.02)] * 9, side=(1, 0, 0), fine_family=hide, smooth=2) for i, x in enumerate((-1, 1))]
+    return _on("UpperTorso", [vest, _badge("Mark", (0, -0.6, 0.16), 0.24, seam), basket, rim, stones, bricks, coins, straps])
 
 
 def mags_belt():
@@ -239,7 +269,7 @@ def mags_knee():
 # --------------------------------------------------------------------------
 # Harl: a hood, a torn mantle, and coins he dug out of the road
 # --------------------------------------------------------------------------
-MOSS, MOSS_DARK, STOLEN = "Cloth#4C5646~s1.5", "Cloth#30372E~s1.5", "Cloth#A8803E~s1.8"
+MOSS, MOSS_DARK, STOLEN = "Cloth#4C5646~s1.5", "Cloth#30372E~s1.5", "Cloth#8A5E2C~s1.8"
 
 
 def harl_hood():
@@ -252,7 +282,7 @@ def harl_hood():
         lift = 0.135 + 0.08 * front * u ** 3 + 0.09 * np.clip(-np.cos(np.radians(az)), 0, 1) * np.sin(np.pi * np.minimum(u, 1)) + 0.012 * np.cos(np.radians(az) * 7) * u
         return _head(az, u * limit(az), lift)
     hem = lambda u: u > 0.93
-    hood = S.skin("Hood", "Cloth", surf, (0, 0.2, 0.31, 0.43, 0.68, 0.88, 1), np.linspace(0, 1, 25), 0.03, lambda u, v: 0.012 * hem(u), [MOSS, MOSS_DARK], lambda u, v: hem(u).astype(int), fine=(170, 480))
+    hood = S.skin("Hood", "Cloth", surf, (0, 0.2, 0.31, 0.43, 0.68, 0.88, 1), np.linspace(0, 1, 21), 0.03, lambda u, v: 0.012 * hem(u), [MOSS, MOSS_DARK], lambda u, v: hem(u).astype(int), fine=(170, 480))
     return _on("Head", [hood])
 
 
@@ -266,16 +296,17 @@ def harl_mantle():
         low = -0.15 - 0.75 * np.clip(c, 0, 1) ** 0.8 - 0.55 * np.clip(-s, 0, 1) + rags
         z = np.where(u < 0.45, np.interp(u, (0, 0.22, 0.45), (1.0, 0.95, 0.7)), 0.7 + (low - 0.7) * (u - 0.45) / 0.55)
         return out * _round(s, 0.52), out * np.interp(u, (0, 0.22, 1), (0.92, 0.66, 0.6)) * _round(c, 0.52), z
-    strip = lambda u, v: (np.abs(v - 0.3 - 0.12 * (u - 0.5)) < 0.05) & (u > 0.4)
-    sewn = lambda u, v: (np.abs(np.abs(v - 0.3 - 0.12 * (u - 0.5)) - 0.054) < 0.006) & (u > 0.4) & ((u * 26) % 1 < 0.55)
-    sign = lambda u, v: strip(u, v) & (np.abs(u - 0.66) < 0.05) & (np.abs(v - 0.32) < 0.034 * (0.71 - u) / 0.1)
+    at = lambda u: 0.89 - 0.1 * (u - 0.5)  # over his right shoulder, seen from the front and the side
+    strip = lambda u, v: (np.abs(v - at(u)) < 0.088) & (u > 0.32)
+    sewn = lambda u, v: (np.abs(np.abs(v - at(u)) - 0.093) < 0.006) & (u > 0.32) & ((u * 26) % 1 < 0.55)
+    sign = lambda u, v: _sun((v - at(u)) * 6 / 0.36, (u - 0.66) * 2.5 / 0.36)
     frayed = lambda u, v: u > 0.95 - 0.03 * np.abs(np.sin(v * 60))
-    mantle = S.skin("Mantle", "Cloth", surf, (0, 0.22, 0.45, 0.72, 1), np.linspace(0, 1, 27), 0.045, lambda u, v: 0.012 * strip(u, v) + 0.006 * np.sin(v * 48) * u, [MOSS, MOSS_DARK, STOLEN, THREAD],
-                    lambda u, v: np.where(sign(u, v), 1, np.where(sewn(u, v), 3, np.where(strip(u, v), 2, np.where(frayed(u, v), 1, 0)))), fine=(240, 720))
+    mantle = S.skin("Mantle", "Cloth", surf, (0, 0.22, 0.45, 0.72, 1), np.linspace(0, 1, 24), 0.045, lambda u, v: 0.012 * strip(u, v) + 0.006 * np.sin(v * 48) * u, [MOSS, MOSS_DARK, STOLEN, THREAD, SUN_THREAD],
+                    lambda u, v: np.where(sign(u, v), 4, np.where(sewn(u, v), 3, np.where(strip(u, v), 2, np.where(frayed(u, v), 1, 0)))), fine=(240, 720))
     neck = lambda u: (0.72 * np.sin(2 * np.pi * u), 0.02 - 0.66 * np.cos(2 * np.pi * u), 0.94 - 0.12 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
-    roll = S.loop("Cowl", "Cloth", neck, (0.13, 0.12), 14, 6, side=(0, 0, 1), relief=lambda u, v: 0.02 * np.sin(2 * np.pi * (2 * v + 6 * u)), families=[MOSS_DARK])
-    line = [(-0.5, -0.8, 0.5), (-0.34, -0.86, 0.22), (0, -0.87, 0.04), (0.34, -0.86, 0.22), (0.5, -0.8, 0.5)]
-    cord = S.bar("Cord", "Cloth", line, [(0.018, 0.018)] * 5, segs=5, square=2, fine_family=CORD, smooth=2)
+    roll = S.loop("Cowl", "Cloth", neck, (0.13, 0.12), 12, 5, side=(0, 0, 1), relief=lambda u, v: 0.02 * np.sin(2 * np.pi * (2 * v + 6 * u)), families=[MOSS_DARK])
+    line = [(-0.56, -0.58, 0.88), (-0.5, -0.8, 0.5), (-0.34, -0.86, 0.22), (0, -0.87, 0.04), (0.34, -0.86, 0.22), (0.5, -0.8, 0.5), (0.56, -0.58, 0.88)]
+    cord = S.bar("Cord", "Cloth", line, [(0.018, 0.018)] * 7, segs=4, square=2, fine_family=CORD, smooth=2)
     mortar = "Rock#B4AEA2~s2"
     loot = []
     for k, (x, z, r) in enumerate(((-0.35, 0.18, 0.095), (-0.18, 0.04, 0.11), (0.01, -0.03, 0.125), (0.2, 0.05, 0.1), (0.36, 0.2, 0.11))):
@@ -292,7 +323,7 @@ def harl_belt():
     bar = S.bar("PryBar", "Iron", [(-0.4, -0.72, 0.3), (-0.5, -0.74, 0.26), (-0.55, -0.72, 0.1), (-0.66, -0.72, -0.85), (-0.67, -0.78, -0.98)], [(0.045, 0.014), (0.036, 0.026), (0.034, 0.034), (0.034, 0.034), (0.05, 0.012)], side=(1, 0, 0), fine_family=iron, smooth=2)
     strap = S.bar("Loop", "Leather", [(-0.74, -0.58, 0.0), (-0.68, -0.78, 0.0), (-0.46, -0.78, 0.0), (-0.4, -0.58, 0.0)], [(0.05, 0.014)] * 4, side=(0, 0, 1), fine_family=hide)
     sack = _pouch("Sack", (0.52, -0.82, -0.4), 0.33, 0.45, "Cloth#7A6C54~s2")
-    rope = [S.loop(f"Rope{i}", "Cloth", lambda u, i=i: (*_hug(u, 1.045, 0.575, 0.55), 0.09 - 0.1 * i + 0.02 * np.sin(4 * np.pi * u + i)), (0.05, 0.045), 24, 5, side=(0, 0, 1), relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (v + 40 * u)), families=["Cloth#8C7650~s3"]) for i in (0, 1)]
+    rope = [S.loop(f"Rope{i}", "Cloth", lambda u, i=i: (*_hug(u, 1.045, 0.575, 0.55), 0.09 - 0.1 * i + 0.02 * np.sin(4 * np.pi * u + i)), (0.05, 0.045), 16, 3, side=(0, 0, 1), relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (v + 40 * u)), families=["Cloth#8C7650~s3"]) for i in (0, 1)]
     return _on("LowerTorso", [rope, bar, strap, sack])
 
 
@@ -306,3 +337,4 @@ UNIT_OF = {"NpcAncelHat": "Head", "NpcAncelCloak": "UpperTorso", "NpcAncelBelt":
            "NpcHarlHood": "Head", "NpcHarlMantle": "UpperTorso", "NpcHarlBelt": "LowerTorso"}
 MAP_SIZE = {name: 256 if name in ("NpcMagsKnee", "NpcHarlHood", "NpcAldithScarf") else 512 for name in ITEMS}
 S.CAGE_OF.update({name: {"Head": 0.05, "UpperTorso": 0.05, "LowerTorso": 0.09, "LowerLeg": 0.05}[part] for name, part in UNIT_OF.items()})  # in shares of the body part
+S.CAGE_OF["NpcMagsHod"] = 0.07  # the vest's lower edge
