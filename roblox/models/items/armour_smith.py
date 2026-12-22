@@ -141,9 +141,11 @@ def visor(*plates):
     return list(plates)
 
 
-def hinge(z, angle=-78):
-    """Where a visor turns: z = studs over the middle of the head (1.2 studs tall). ItemModels reads it in heads."""
-    return {"piece": "Visor", "pivot": (0, 0, round(z / 1.2, 3)), "axis": "X", "open": angle}
+def hinge(z, angle=-78, shift=None):
+    """Where a visor turns: z = studs over the middle of the head (1.2 studs tall). ItemModels reads it in heads.
+    shift = (back, up) in studs: the piece is also lifted off and laid on top of the helm."""
+    move = {"shift": (0, round(shift[0] / 1.2, 3), round(shift[1] / 1.2, 3))} if shift else {}
+    return {"piece": "Visor", "pivot": (0, 0, round(z / 1.2, 3)), "axis": "X", "open": angle, **move}
 
 
 def steel_helm():

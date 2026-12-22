@@ -20,9 +20,10 @@ class Design:
     """The parts every underarmour shares; a set overrides what it does differently."""
     cloth, second, trim, thread, leather, metal = "#8A7A5A", "#6A5C48", "#5A4636", "#D8C8A0", "#5C4030", "#C8A050"
     bare, seed = CUFF, 1
+    open = None  # half width and depth of an open neck on the shoulders' top; None = a standing collar
 
     def new(self, w, h=128, colour=None, k=0, wrap=True):
-        return Cloth(w, h, colour or self.cloth, self.seed * 10 + k, wrap)
+        return Cloth(w, h, colour or self.cloth, self.seed * 10 + k, wrap, {4: 2.0, 5: 4.0}.get(k, 0.0))
 
     def stuff(self, c, leg=False):
         """The set's cloth, on any piece."""
@@ -47,6 +48,8 @@ class Design:
         self.body(c)
         c.soil(84, 128, 0.25)
         self.front(c)
+        self.back(c)
+        self.hem(c)
         self.collar(c)
         return c
 
@@ -58,6 +61,10 @@ class Design:
         c = self.stuff(self.new(128, 64, None, 2, False))
         for s in (-1, 1):
             c.seam([(64 + s * 40, 32), (64 + s * 64, 32)], self.thread)
+        if self.open:                                                              # skin inside a low turned edge, open to the front
+            hole = np.minimum(c.disc(64, 32, *self.open), np.maximum(np.abs(c.X - 64) - self.open[0] * 0.9, 32 - c.Y))
+            c.patch(np.abs(hole) - 2.2, self.trim, 1.3, 1.8)
+            return c.cut(hole)
         c.patch(c.disc(64, 32, 45, 36), self.trim, 1.8, 3)
         c.patch(c.disc(64, 32, 37, 29), self.dark(self.trim), 0.0, 1, print_=0.1, line=0)
         c.lift(-1.6 * smooth(0.5, -0.5, c.disc(64, 32, 37, 29)))
@@ -96,7 +103,8 @@ class Design:
         self.shin(c)
         c.soil(70, 118, 0.3)
         self.shoe(c)
-        return c
+        self.tails(c)
+        return c.part()
 
     def shin(self, c):
         pass
@@ -124,10 +132,59 @@ class Design:
         c = self.new(384, colour=self.second, k=6)
         self.stuff(c, True)
         c.patch(c.band(96, 107), self.leather, 1.6, 2)
-        return c
+        return c.cut(c.Y - 94)
 
     def sheets(self):
         return compose(self)
+
+    def hem(self, c):
+        """The shirt's foot, where the legs begin."""
+        c.patch(c.band(120, 134), self.trim, 1.4, 2)
+        return c.stitch([(0.1, 122.6), (c.w - 0.1, 122.6)], self.thread)
+
+    def back(self, c):
+        """Every back has a plain drawing of its own; nothing low in the middle, where tails leave the body."""
+
+    def left_sleeve(self):
+        return self.sleeve()
+
+    def left_cap(self):
+        return self.cap()
+
+    def scoop(self, c, sd, colour=None):
+        """An open neck: the cloth cut away and its edge turned over."""
+        c.patch(np.abs(sd) - 2.2, colour or self.trim, 1.3, 1.8)
+        return c.cut(sd - 0.4)
+
+    def short(self, c, foot, edge=6.0, colour=None):
+        """Ends a sleeve at `foot` with a turned edge; the arm below it is bare."""
+        c.patch(np.abs(c.Y - foot + edge / 2) - edge / 2, colour or self.trim, 1.5, 2)
+        c.stitch([(0.1, foot - edge / 2), (c.w - 0.1, foot - edge / 2)], self.thread)
+        return c.cut(foot - c.Y)
+
+    def forearm(self, c, y0, y1, paint):
+        """Paints something on a bare forearm: only the band y0..y1 is there."""
+        above = {k: getattr(c, k).copy() for k in ("C", "H", "G", "A")}
+        c.A = np.ones_like(c.A)
+        paint(c)
+        here = c.band(y0, y1) < 0.5
+        for k in ("C", "H", "G"):
+            setattr(c, k, np.where(here[..., None] if k == "C" else here, getattr(c, k), above[k]))
+        c.A = np.maximum(above["A"], smooth(0.3, -0.3, c.band(y0, y1)))
+        return c
+
+    def tails(self, c):
+        """What hangs from the shirt over the thighs."""
+
+    def tail(self, c, sd, colour=None, thick=2.0):
+        """A skirt piece of the shirt lying over the leg, casting its shade below."""
+        c.C *= (1 - 0.45 * smooth(9, 0, sd) * (sd > 0))[..., None]
+        c.patch(sd, colour or self.cloth, thick, 2.6, print_=0.0)
+        m = smooth(0, -1.5, sd)
+        fine = c.noise(1.6)
+        c.H += m * 0.16 * fine
+        c.C *= (1 + m * (0.05 * fine + 0.08 * c.noise(16) - 0.05))[..., None]
+        return c
 
 
 def tubes(c, x0, x1, pitch, deep=2.0, lean=0.0):
@@ -174,10 +231,10 @@ class Copper(Design):
         c.patch(c.band(-9, 24) + 5 * (np.abs(((c.X - 64) / 128) % 1 - 0.5) * 2 - 0.5), self.leather, 1.7, 2)   # leather yoke, dipping front and back
         pts = [(k, 24 - 5 * (abs(((k - 64) / 128) % 1 - 0.5) * 2 - 0.5) - 2.6) for k in np.arange(0, 385, 8.0)]
         c.stitch(pts, self.thread)
-        line = [(92, 10), (90, 60), (86, 128)]
+        line = [(92, 40), (90, 60), (86, 98)]
         c.patch(np.maximum(c.path(line)[0] - 5.5, -100), self.leather, 1.6, 1.6)
         c.groove(c.path(line)[0], 0.9, 1.6)
-        for y in range(30, 120, 14):
+        for y in range(47, 92, 14):
             x = np.interp(y, [10, 60, 128], [92, 90, 86])
             c.cord([(x - 7, y), (x + 7, y + 5)], 1.1, self.thread, 0)
             c.cord([(x + 7, y), (x - 7, y + 5)], 1.1, self.thread, 0)
@@ -212,13 +269,12 @@ class Copper(Design):
         tubes(c, 0, 256, 8.0, 1.9)
         c.H = keep * (1 - low) + c.H * low
         c.patch(c.band(-6, 10), self.leather, 1.6, 2).stitch([(0.1, 7.6), (255.9, 7.6)], self.thread)
-        shield = lambda k: [(ARM_B - 17 + k, 40 + k), (ARM_B + 17 - k, 40 + k), (ARM_B + 17 - k, 58), (ARM_B, 72 - 1.3 * k), (ARM_B - 17 + k, 58)]
-        c.patch(c.poly(shield(0)), self.leather, 1.6, 2.4).wear(ARM_B, 54, 9, 7, "#B08050", 0.5)
+        shield = lambda k: [(ARM_B - 17 + k, 24 + k), (ARM_B + 17 - k, 24 + k), (ARM_B + 17 - k, 42), (ARM_B, 55 - 1.3 * k), (ARM_B - 17 + k, 42)]
+        c.patch(c.poly(shield(0)), self.leather, 1.6, 2.4).wear(ARM_B, 44, 9, 7, "#B08050", 0.5)
         c.stitch(shield(2.6) + shield(2.6)[:1], self.thread)
-        for y in range(68, 98, 9):                                                                          # forearm laced on the inside
-            c.cord([(ARM_IN - 5, y), (ARM_IN + 5, y + 4)], 1.0, self.thread, 0)
-            c.cord([(ARM_IN + 5, y), (ARM_IN - 5, y + 4)], 1.0, self.thread, 0)
-        self.cuff(c)
+        c.patch(c.band(56, 70) + 0.7 * c.noise(18, 5), "#CFC4A8", 2.2, 4)            # the linen sleeve rolled up over it
+        c.groove(np.abs(c.Y - 62 - 1.0 * c.noise(20)), 0.8, 1.0)
+        c.cut(69 - c.Y)
         return c
 
     def leg(self):
@@ -234,7 +290,31 @@ class Copper(Design):
         self.wraps(c, 78, ANKLE, "#A8926A")
         c.patch(c.band(74, 79), self.leather, 1.5, 1.6)
         c.soil(80, 118, 0.35)
-        return self.shoe(c)
+        self.shoe(c)
+        self.tails(c)
+        return c.part()
+
+    def collar(self, c):
+        vee = lambda k: [(FRONT - 26 + k, -9), (FRONT + 26 - k, -9), (FRONT, 34 - 1.6 * k)]
+        c.patch(c.poly(vee(0)), "#CFC4A8", 0.6, 1.2, print_=0.0)                   # the linen shirt inside
+        c.seam([(FRONT, 0), (FRONT, 33)], "#8A7A5C")
+        for s in (-1, 1):                                                          # broad turned lapels
+            c.patch(c.poly([(FRONT + s * 20, -9), (FRONT + s * 42, -9), (FRONT + s * 40, 20), (FRONT + s * 2, 42)]), self.leather, 2.0, 2.4)
+            c.stitch([(FRONT + s * 38, 2), (FRONT + s * 36.5, 18), (FRONT + s * 7, 36)], self.thread)
+        c.patch(c.band(-4, 9) + 90 * (np.abs(c.dx(FRONT)) < 41), self.trim, 1.6, 2.2)
+
+    def back(self, c):
+        c.patch(c.box(BACK - 26, 60, BACK + 26, 70, 2), self.leather, 1.8, 2)      # a half belt that draws the jack in
+        for s in (-1, 1):
+            c.button(BACK + s * 20, 65, 3.0, self.metal)
+
+    def tails(self, c):
+        for k in range(5):                                                         # tabs of the quilted skirt
+            x = 25.6 + 51.2 * k
+            self.tail(c, c.box(x - 25, -9, x + 25, 27, 5))
+            c.stitch([(x - 21, 0), (x - 21, 20), (x - 18, 23), (x + 18, 23), (x + 21, 20), (x + 21, 0)], self.thread)
+            for o in (-12, 0, 12):
+                c.groove(np.where((c.Y < 22), np.abs(c.dx(x + o)), 9), 0.9, 1.6)
 
 
 class Steel(Design):
@@ -295,6 +375,19 @@ class Steel(Design):
             c.patch(c.box(ARM_OUT - 4.5, y - 1.2, ARM_OUT + 4.5, y + 7.2, 1.2), self.metal, 1.2, 1.2, 0.6)
             c.patch(c.box(ARM_OUT - 2.2, y + 1.1, ARM_OUT + 2.2, y + 4.9, 0.6), self.leather, 0.2, 0.6)
 
+    def back(self, c):
+        c.patch(c.box(BACK - 6, 8, BACK + 6, 88, 1), self.trim, 1.4, 2)            # laced up the back between two stays
+        for y in range(16, 80, 9):
+            c.cord([(BACK - 6, y), (BACK + 6, y + 5)], 0.9, self.thread, 0)
+            c.cord([(BACK + 6, y), (BACK - 6, y + 5)], 0.9, self.thread, 0)
+
+    def tails(self, c):
+        t = np.abs(((c.X + 0) % 32) / 16 - 1)
+        sd = (c.Y - 12 - 15 * (1 - t)) * 0.7
+        self.tail(c, sd)
+        c.dye(smooth(1.2, 0.6, np.abs(sd + 2.4)) * 0.9, self.thread)
+        c.groove(np.where(sd < -4, np.abs(((c.X + 16) % 32) - 16), 9), 0.8, 1.2)
+
 
 class Obsidian(Design):
     """Ash bindings: strips of ash-grey linen wound across the chest, held by a knotted cord harness."""
@@ -306,37 +399,34 @@ class Obsidian(Design):
 
     def body(self, c):
         self.stuff(c)
-        turn = c.Y + 0.34 * np.abs(((c.X - 64 + 192) % 192) - 96) * 1.0 + 1.0 * c.noise(24, 8)
-        step = 10.0
+        lean = np.where(c.X < 192, 1, -1) * 0.42 * np.where(c.X < 192, c.X - 64, c.X - 256)
+        turn = c.Y + lean + 1.0 * c.noise(24, 8)                                    # broad strips climbing to the bound shoulder
+        step = 17.0
         t = (turn / step) % 1
-        c.H += 1.7 * (1 - t) ** 0.7
-        c.C *= (1 - 0.40 * np.exp(-((1 - t) / 0.08) ** 2) - 0.12 * t)[..., None]
+        c.H += 2.6 * (1 - t) ** 0.7
+        c.C *= (1 - 0.50 * np.exp(-((1 - t) / 0.08) ** 2) - 0.16 * t)[..., None]
         row = np.floor(turn / step)
-        c.C *= (1 + 0.10 * np.sin(row * 12.9))[..., None]
+        c.C *= (1 + 0.16 * np.sin(row * 12.9))[..., None]
         c.H += 0.35 * c.noise(6, 3)
-        fray = np.exp(-((1 - t) / 0.16) ** 2) * np.clip(c.noise(1.6, 4), 0, 1)
-        c.C *= (1 + 0.5 * fray)[..., None]
+        c.C *= (1 + 0.6 * np.exp(-((1 - t) / 0.14) ** 2) * np.clip(c.noise(1.6, 4), 0, 1))[..., None]
 
     def front(self, c):
-        for m in (FRONT, BACK):
-            for s in (-1, 1):
-                c.cord([(m + s * 50, 0), (m, 46), (m + s * 64, 92)], 1.7, self.leather, 4.0, 0.15)
-            c.button(m, 46, 4.6, self.metal, 0.7)
-        c.cord([(0, 92), (384, 92)], 1.9, self.leather, 4.0, 0.15)
-        c.cord([(0, 96.4), (384, 96.4)], 1.9, self.leather, 4.0, 0.15)
-        for x, y in ((98, 116), (104, 111)):
-            c.cord([(101, 94), (x, y)], 1.5, self.leather, 3.4, 0.15)
-        c.button(101, 94, 4.2, self.leather, 0.1)
+        c.patch(c.band(90, 104) + 0.8 * c.noise(20, 6), self.trim, 2.4, 3)          # black waist binding
+        c.groove(np.abs(c.Y - 97 - 1.2 * c.noise(26)), 0.8, 1.0)
+        self.knot(c, FRONT + 34, 97)
 
     def collar(self, c):
-        return c.patch(c.band(-4, 7) + 0.6 * c.noise(7), self.trim, 1.6, 2)
+        """No collar: the top strip runs from under the bare left arm up over the right shoulder, on both sides of the body."""
+        side = np.where(c.X < 128, c.X, np.where(c.X < 192, 128, np.where(c.X < 320, 320 - c.X, 0)))   # 0 at the right arm, 128 at the left
+        sd = 30 * smooth(30, 118, side) + 0.6 * c.noise(9) - c.Y
+        c.patch(np.abs(sd + 4) - 4, self.trim, 1.8, 2.4)
+        c.cut(-sd)
 
     def sleeve(self):
         c = self.stuff(self.new(256, k=4)).folds(0.8, 8, 40)
-        self.wraps(c, -4, 130, self.cloth, 9.0, 6.0, 1.2)
-        for y in (24, 72):
-            c.cord([(0, y), (128, y + 3), (256, y)], 1.6, self.leather, 4.0, 0.15)
-        c.button(ARM_OUT, 24.6, 3.4, self.metal, 0.7)
+        self.wraps(c, -4, 130, self.cloth, 13.0, 8.0, 1.8)
+        for y in (30, 74):
+            c.patch(c.band(y, y + 6), self.trim, 1.6, 2)
         return c
 
     def shin(self, c):
@@ -345,10 +435,44 @@ class Obsidian(Design):
         for y0, y1 in ((66, 88), (88, 110)):
             c.cord([(0, y0), (64, y1), (128, y0), (192, y1), (256, y0)], 1.2, self.leather, 3.0, 0.15)
 
+    def knot(self, c, x, y):
+        c.patch(c.disc(x, y, 7.5, 8.5) + 0.8 * c.noise(5), self.trim, 3.2, 5)
+        c.groove(c.path([(x - 6, y - 4), (x + 6, y + 4)])[0], 0.9, 1.3)
+        c.groove(c.path([(x - 5, y + 5), (x + 3, y - 6)])[0], 0.9, 1.0)
+
+    def back(self, c):
+        for y0, y1 in ((84, 20), (70, 6)):                                         # the ends brought over the shoulder and tucked
+            c.patch(c.path([(BACK - 64, y0), (BACK + 64, y1)])[0] - 4.5, self.trim, 1.8, 2.4)
+
+    def neck(self):
+        c = self.stuff(self.new(128, 64, None, 2, False))
+        c.patch(np.abs(c.X - 27) - 4, self.trim, 1.8, 2.4)
+        return c.cut(27 - c.X)
+
+    def left_cap(self):
+        c = self.new(64, 64, None, 3, False)
+        c.A *= 0
+        return c
+
+    def left_sleeve(self):
+        c = self.sleeve()
+        c.cut(c.Y - 74)
+        c.patch(np.abs(c.Y - 77) - 3, self.trim, 1.6, 2)
+        return c.cut(c.Y - 74)
+
+    def hem(self, c):
+        c.patch(c.band(121, 134) + 1.4 * np.clip(c.noise(3, 9), -1, 1), self.dark(self.cloth, 0.8), 1.6, 2)
+
+    def tails(self, c):
+        for x, foot in ((30, 62), (43, 48)):                                       # the long ends of the waist binding
+            self.tail(c, np.maximum(np.abs(c.dx(x + 0)) - 5.5, c.Y - foot + 2.5 * c.noise(3)), self.trim, 2.0)
+            c.groove(np.where(c.Y < foot - 4, np.abs(c.dx(x + 1.5)), 9), 0.8, 0.8)
+
 
 class Gold(Design):
     """Sun vestment: ivory linen in fine pleats that open from a golden yoke like rays."""
     seed = 10
+    open = (40, 24)
     cloth, second, trim, thread, leather, metal = "#D9CDB0", "#A8946C", "#B88A34", "#E8C468", "#6A4A2C", "#E0B040"
 
     def body(self, c):
@@ -363,7 +487,7 @@ class Gold(Design):
     def front(self, c):
         yoke = c.Y - 30 - 5 * np.cos(2 * np.pi * (c.X - 64) / 192)
         c.patch(yoke, "#CDB98A", 1.4, 2)
-        for m in (FRONT, BACK):                                                    # a sun rising from the hem of the yoke
+        for m in (FRONT,):                                                         # a sun rising from the hem of the yoke
             u, v = c.dx(m), c.Y - 35
             ang, r = np.degrees(np.arctan2(u, -v)), np.hypot(u, v)
             ray = (np.abs(((ang / 15) % 1) - 0.5) * 2)
@@ -382,14 +506,14 @@ class Gold(Design):
         c = self.new(256, k=4).grain(0.9, 0.06, 0.03)
         t = (c.X % 8) / 8
         c.H += 1.4 * (1 - np.abs(2 * t - 1)) ** 0.8 * smooth(14, 22, c.Y)
-        for y in (13, 60):
-            c.patch(c.band(y - 3.4, y + 3.4), self.trim, 1.4, 1.8, 0.15)
-            c.stitch([(0.1, y), (255.9, y)], self.thread)
         c.patch(c.band(-6, 10), "#CDB98A", 1.2, 1.6)
-        self.cuff(c, 14)
-        for x in range(8, 256, 16):
-            c.button(x, CUFF - 5, 1.7, self.metal)
-        return c
+        c.patch(c.band(10, 17), self.trim, 1.4, 1.8, 0.15).stitch([(0.1, 13.5), (255.9, 13.5)], self.thread)
+        self.short(c, 58, 7)
+
+        def ring(q):
+            q.dye(np.ones_like(q.A), self.metal, 0.6)
+            q.H += 2.0 * np.sqrt(np.clip(1 - ((q.Y - 98) / 5) ** 2, 0, 1))
+        return self.forearm(c, 93.5, 102.5, ring)
 
     def stuff(self, c, leg=False):
         c.grain(0.9, 0.06, 0.03)
@@ -402,14 +526,37 @@ class Gold(Design):
     def shin(self, c):
         c.patch(np.abs(c.dx(ARM_OUT)) - 5 + 100 * (c.Y > 70), self.trim, 1.3, 1.6, 0.15)
         c.cord([(ARM_OUT, 0), (ARM_OUT, 70)], 1.2, self.thread, 3.0, 0.3)
-        for y in (70, 104):
-            c.patch(c.band(y, y + 7), self.trim, 1.3, 1.6, 0.15)
-            c.stitch([(0.1, y + 3.5), (255.9, y + 3.5)], self.thread)
+
+    def collar(self, c):
+        return self.scoop(c, np.minimum(c.box(FRONT - 34, -20, FRONT + 34, 13, 2), c.box(BACK - 34, -20, BACK + 34, 6, 2)))
+
+    def back(self, c):
+        for s in (-1, 1):                                                          # two ribbons falling from the yoke, a tassel on each
+            c.patch(c.path([(BACK + s * 14, 32), (BACK + s * 20, 74)])[0] - 3.4, self.trim, 1.5, 2, 0.15)
+            c.button(BACK + s * 20.5, 78, 4.2, self.metal)
+        c.button(BACK, 33, 4.6, self.metal)
+
+    def shoe(self, c):
+        """Trousers bound under the knee, sandal thongs crossed over the bare shin."""
+        c.patch(c.band(68, 77), self.trim, 1.5, 2, 0.15).stitch([(0.1, 72.5), (255.9, 72.5)], self.thread)
+        keep = smooth(0.3, -0.3, c.Y - 77)
+        for y0, y1 in ((78, 97), (97, 116)):
+            for pts in ([(0, y0), (64, y1), (128, y0), (192, y1), (256, y0)], [(0, y1), (64, y0), (128, y1), (192, y0), (256, y1)]):
+                c.patch(c.path(pts)[0] - 2.0, self.leather, 1.4, 1.8, print_=0.0)
+                keep = np.maximum(keep, smooth(0.3, -0.3, c.path(pts)[0] - 2.0))
+        c.patch(c.band(121, 140), self.leather, 1.6, 2, print_=0.0)
+        c.A = np.maximum(keep, smooth(0.3, -0.3, 121 - c.Y))
+        return c
+
+    def tails(self, c):
+        self.tail(c, np.maximum(np.abs(c.dx(58)) - 9, c.Y - 44), self.trim, 1.6)    # the ends of the sash
+        c.stitch([(52, 0), (52, 40), (64, 40)], self.thread)
 
 
 class Iron(Design):
     """Forge shirt: madder wool under a smith's leather bib, sleeves tied up, the hem singed."""
     seed = 2
+    open = (38, 27)
     cloth, second, trim, thread, leather, metal = "#66332B", "#48423C", "#48241D", "#C8A888", "#4A382C", "#8A8C90"
 
     def stuff(self, c, leg=False):
@@ -435,11 +582,8 @@ class Iron(Design):
         c.patch(c.box(BACK - 4, 89, BACK + 4, 96, 1), self.leather, 0.3, 1)
 
     def arm(self, c):
-        c.patch(c.band(60, 75) + 0.8 * c.noise(16, 5), "#743C32", 2.4, 4)           # the sleeve rolled up thick
-        c.groove(np.abs(c.Y - 66 - 1.2 * c.noise(20)), 0.8, 1.0)
-        self.wraps(c, 75, CUFF + 2, "#9A8A74", 6.8, 4.0)
-        c.cord([(ARM_OUT, 48), (ARM_OUT, 60)], 1.8, self.leather, 0)
-        c.button(ARM_OUT, 47, 2.6, self.metal, 0.5)
+        self.short(c, 45)
+        self.forearm(c, 70, CUFF - 2, lambda q: self.wraps(q, 60, 124, "#9A8A74", 6.8, 4.0))
 
     def cuff(self, c, h=11):
         return c
@@ -451,6 +595,18 @@ class Iron(Design):
         for y in (90, 101):
             c.patch(c.band(y, y + 5.5), self.leather, 1.4, 1.6)
             c.button(ARM_OUT, y + 2.7, 2.4, self.metal, 0.5)
+
+    def collar(self, c):
+        return self.scoop(c, c.disc(FRONT, -6, 34, 17))
+
+    def tails(self, c):
+        self.tail(c, np.maximum(c.Y - 48, np.abs(c.dx(38)) - 34), self.leather, 2.2)   # the two halves of the split apron
+        c.stitch([(8, 0), (8, 44), (68, 44)], self.thread)
+        for x, y, r in ((22, 14, 4), (47, 28, 5), (30, 36, 2.4)):
+            c.C *= (1 - 0.55 * smooth(r, r * 0.3, np.hypot(c.dx(x), c.Y - y) + 0.9 * c.noise(4)))[..., None]
+
+    def hem(self, c):
+        """The apron runs on; only the shirt beside it ends here."""
 
 
 def knit(c, y0, y1, size=4.6, deep=1.1):
@@ -497,7 +653,7 @@ class ColdIron(Design):
 
     def front(self, c):
         self.nails(c, 36, self.thread)
-        for m in (FRONT, BACK):                                                    # a cable each side of the middle
+        for m in (FRONT,):                                                         # a cable each side of the middle
             for s in (-1, 1):
                 for ph in (0, np.pi):
                     pts = [(m + s * 30 + 5 * np.sin(y * 0.24 + ph), y) for y in np.arange(54, 112, 2.0)]
@@ -536,10 +692,20 @@ class ColdIron(Design):
         super().shoe(c)
         return fleece(c, c.band(ANKLE - 5, ANKLE + 4), self.trim, 2.0)
 
+    def back(self, c):
+        for k in (30, 22, 14):                                                     # one large knitted star of nails
+            d = np.abs(np.abs(c.dx(BACK)) / 1.0 + np.abs(c.Y - 74) - k)
+            c.dye(0.85 * smooth(1.8, 1.0, d) * (np.abs(c.Y - 74) < 27), self.thread)
+        c.dye(0.85 * smooth(0.5, -0.5, np.abs(c.dx(BACK)) + np.abs(c.Y - 74) - 7), self.thread)
+
+    def hem(self, c):
+        """The ribbing drawn in front() is the hem."""
+
 
 class Crimson(Design):
     """Near-black silk gambeson, sewn in long drops like cooled metal, laced with dark red cord."""
     seed = 6
+    open = (34, 25)
     cloth, second, trim, thread, leather, metal = "#393137", "#2E282C", "#54202A", "#9A3A42", "#2A2022", "#A84A50"
 
     def body(self, c):
@@ -553,10 +719,10 @@ class Crimson(Design):
         c.C *= (1 - 0.35 * np.exp(-(rim / 0.10) ** 2) * (c.Y < foot + 8))[..., None]
 
     def front(self, c):
-        c.patch(c.box(FRONT - 8, -6, FRONT + 8, 140, 1), self.trim, 1.2, 2)
+        c.patch(c.box(FRONT - 8, 30, FRONT + 8, 140, 1), self.trim, 1.2, 2)
         for s in (-1, 1):
             c.patch(c.path([(FRONT + s * 11, 0), (FRONT + s * 11, 128)])[0] - 3.4, self.leather, 1.8, 1.8, 0.2)
-        for y in range(16, 118, 11):
+        for y in range(50, 112, 11):
             c.cord([(FRONT - 11, y), (FRONT + 11, y + 6)], 1.3, self.thread, 3.0)
             c.cord([(FRONT + 11, y), (FRONT - 11, y + 6)], 1.3, self.thread, 3.0)
             for s in (-1, 1):
@@ -568,7 +734,7 @@ class Crimson(Design):
     def sleeve(self):
         c = self.new(256, k=4).grain(1.0, 0.07)
         tiers = []
-        for y0, y1, shift in ((0, 36, 0), (30, 74, 8), (68, 124, 0)):                # three tiers of drops, each lapping the next
+        for y0, y1, shift in ((0, 24, 0), (18, 46, 8)):                             # two tiers of drops over the shoulder
             t = ((c.X + shift) % 16) / 16
             sd = np.maximum(np.maximum(y0 - c.Y, -99), (c.Y - y1 + 14 * (2 * t - 1) ** 2) * 0.8)
             tiers.append((sd, t))
@@ -577,8 +743,16 @@ class Crimson(Design):
             m = smooth(0.2, -0.4, sd)
             c.H += m * 1.7 * np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1))
             c.C *= (1 - 0.30 * m * np.exp(-(np.minimum(t, 1 - t) / 0.05) ** 2))[..., None]
-        self.cuff(c)
-        return c
+        c.cut(-np.minimum(tiers[0][0], tiers[1][0]))
+
+        def bracer(q):
+            tubes(q.dye(np.ones_like(q.A), self.second), 0, 256, 8, 1.6)
+            for y in (66, CUFF - 6):
+                q.patch(q.band(y, y + 6), self.trim, 1.5, 2).stitch([(0.1, y + 3), (255.9, y + 3)], self.thread)
+            for y in range(76, 98, 8):
+                q.cord([(ARM_OUT - 6, y), (ARM_OUT + 6, y + 5)], 1.1, self.thread, 3.0)
+                q.cord([(ARM_OUT + 6, y), (ARM_OUT - 6, y + 5)], 1.1, self.thread, 3.0)
+        return self.forearm(c, 66, CUFF + 4, bracer)
 
     def stuff(self, c, leg=False):
         c.grain(1.0, 0.07)
@@ -599,10 +773,29 @@ class Crimson(Design):
             c.cord([(ARM_OUT - 6, y), (ARM_OUT + 6, y + 5)], 1.2, self.thread, 3.0)
             c.cord([(ARM_OUT + 6, y), (ARM_OUT - 6, y + 5)], 1.2, self.thread, 3.0)
 
+    def collar(self, c):
+        vee = c.poly([(FRONT - 24, -12), (FRONT + 24, -12), (FRONT, 44)])
+        self.scoop(c, vee)
+        keep = c.A.copy()
+        for y, w in ((8, 17), (19, 12), (30, 7)):
+            for s in (-1, 1):
+                pts = [(FRONT - s * w, y), (FRONT + s * (w - 4), y + 9)]
+                c.cord(pts, 1.3, self.thread, 3.0)
+                keep = np.maximum(keep, smooth(0.3, -0.3, c.path(pts)[0] - 1.3))
+        c.A = keep
+        c.patch(c.band(-4, 5) + 90 * (np.abs(c.dx(FRONT)) < 25), self.trim, 1.4, 2)
+
+    def back(self, c):
+        for y in (22, 40):                                                         # two plain straps that take it in
+            c.patch(c.box(BACK - 40, y, BACK + 40, y + 6, 2), self.leather, 1.7, 2)
+            for s in (-1, 1):
+                c.button(BACK + s * 35, y + 3, 2.2, self.metal)
+
 
 class Mithral(Design):
     """Leafstitch: pale sage linen, shoulders of overlapping stitched leaves, a vine down the sleeve."""
     seed = 7
+    open = (44, 27)
     cloth, second, trim, thread, leather, metal = "#93A084", "#66705C", "#5A7058", "#D4DEC4", "#5A4A38", "#B8C8C0"
 
     def leaves(self, c, rows, size=16, tall=17, x0=0.0, wave=None):
@@ -620,7 +813,7 @@ class Mithral(Design):
             c.dye(0.55 * m * smooth(1.6, 0.8, -sd), self.thread)
 
     def front(self, c):
-        self.leaves(c, 4, 16, 17, 0, 5 * np.cos(2 * np.pi * (c.X - 64) / 192))
+        self.leaves(c, 3, 16, 17, 0, 9 + 5 * np.cos(2 * np.pi * (c.X - 64) / 192))
         c.patch(c.band(86, 94), self.trim, 1.5, 2)
         pts = [(x, 90 + 1.6 * np.sin(x * 2 * np.pi / 16)) for x in np.arange(0, 385, 2.0)]
         c.cord(pts, 0.9, self.thread, 0)
@@ -630,12 +823,13 @@ class Mithral(Design):
         c.patch(c.band(120, 132), self.trim, 1.3, 2).stitch([(0.1, 123), (383.9, 123)], self.thread)
 
     def arm(self, c):
-        self.leaves(c, 3, 16, 16)
-        vine = [(ARM_OUT + 6 * np.sin(y * 0.16), y) for y in np.arange(44, 99, 2.0)]
-        c.cord(vine, 1.0, self.thread, 0)
-        for k, y in enumerate(range(48, 98, 7)):
-            x, s = ARM_OUT + 6 * np.sin(y * 0.16), 1 if k % 2 else -1
-            c.patch(c.poly([(x, y), (x + s * 4, y - 4.6), (x + s * 10, y - 5), (x + s * 6.5, y + 0.5)]), self.trim, 0.8, 1.4)
+        self.leaves(c, 2, 16, 16)
+        sd, rib = self.points(c, 70)
+        m = smooth(44, 52, c.Y)
+        c.dye(m, self.trim)
+        c.groove(np.where(c.Y > 46, rib, 9), 0.8, 0.8)
+        c.dye(0.9 * m * smooth(1.6, 0.8, np.abs(sd + 1.2)), self.thread)
+        c.cut(-sd)
 
     def shin(self, c):
         for x0 in (ARM_F, ARM_B):                                                  # a leaf stitched over the knee and behind it
@@ -653,10 +847,36 @@ class Mithral(Design):
         self.wraps(c, 70, ANKLE, "#A8B098", 7.5, 5.0)
         c.patch(c.band(65, 71), self.trim, 1.4, 1.8).stitch([(0.1, 68), (255.9, 68)], self.thread)
 
+    def collar(self, c):
+        return self.scoop(c, np.minimum(c.disc(FRONT, -3, 42, 15), c.disc(BACK, -3, 42, 8)))
+
+    def back(self, c):
+        leaf = [(BACK, 26), (BACK + 15, 40), (BACK + 19, 56), (BACK + 12, 72), (BACK, 84), (BACK - 12, 72), (BACK - 19, 56), (BACK - 15, 40)]
+        c.patch(c.poly(leaf), self.trim, 1.8, 3)
+        c.cord([(BACK, 28), (BACK, 83)], 1.0, self.thread, 0)
+        for y in (42, 52, 62, 72):
+            for s in (-1, 1):
+                c.stitch([(BACK, y + 5), (BACK + s * 13, y - 4)], self.thread, 3.4, 2.4, 0.7)
+
+    def points(self, c, foot, size=21.333, tall=15):
+        """A hem of hanging leaves: signed distance, negative on the leaf."""
+        x = np.abs(((c.X % size) / size) * 2 - 1)
+        return (c.Y - foot + tall - tall * (1 - x ** 1.6)) * 0.7, x * size / 2
+
+    def cuff(self, c, h=11):
+        return c
+
+    def tails(self, c):
+        sd, rib = self.points(c, 34)
+        self.tail(c, sd, self.cloth, 1.8)
+        c.groove(np.where(sd < -1, rib, 9), 0.8, 0.8)
+        c.dye(0.9 * smooth(1.3, 0.6, np.abs(sd + 1.6)), self.thread)
+
 
 class Adamantine(Design):
     """Delver's hide: earth-brown leather in a few heavy panels, sewn with thong and closed with stone toggles."""
     seed = 8
+    open = (38, 27)
     cloth, second, trim, thread, leather, metal = "#5E4630", "#4A3A2C", "#3E2E20", "#B49A72", "#3A2A1E", "#8A8780"
 
     def stuff(self, c, leg=False):
@@ -679,19 +899,21 @@ class Adamantine(Design):
         return c
 
     def front(self, c):
-        for m in (FRONT, BACK):
-            c.patch(c.poly([(m - 62, -9), (m + 62, -9), (m + 62, 26), (m + 34, 38), (m - 34, 38), (m - 62, 26)]), "#6E5238", 2.2, 3)
-            self.thong(c, [(m - 34, 38), (m + 34, 38)])
         for x in (LEFT, RIGHT):
             self.thong(c, [(x, 14), (x, 122)])
-        c.patch(c.box(FRONT - 9, -5, FRONT + 9, 140, 1), "#50392A", 1.8, 2.4)
-        for y in (20, 42, 64, 108):
-            c.cord([(FRONT - 15, y), (FRONT + 15, y)], 1.4, self.thread, 3.0)
-            c.patch(c.box(FRONT - 7, y - 3.4, FRONT + 7, y + 3.4, 3), self.metal, 2.2, 3, 0.1)
-        c.patch(c.band(82, 95), self.leather, 2.2, 2.6)
-        c.stitch([(0.1, 85), (383.9, 85)], self.thread, 7, 4.4, 1.1).stitch([(0.1, 92), (383.9, 92)], self.thread, 7, 4.4, 1.1)
-        c.patch(c.box(FRONT - 11, 79, FRONT + 11, 98, 3), self.metal, 2.2, 3, 0.15)
-        c.patch(c.box(FRONT - 6, 84, FRONT + 6, 93, 1.5), self.leather, 0.2, 1, print_=0.0)
+        c.patch(c.poly([(FRONT - 70, -9), (FRONT + 48, -9), (FRONT + 14, 36), (FRONT - 26, 78), (FRONT - 70, 90)]), "#96764E", 3.0, 4)
+        hide = smooth(0, -5, c.poly([(FRONT - 70, -9), (FRONT + 48, -9), (FRONT + 14, 36), (FRONT - 26, 78), (FRONT - 70, 90)]))
+        c.C *= (1 + 0.14 * hide * c.noise(20))[..., None]
+        for (ax, ay), (bx, by) in (((40, 2), (10, 38)), ((10, 38), (-26, 74))):
+            for k in range(4):
+                t = (k + 0.5) / 4
+                x, y = FRONT + ax + (bx - ax) * t, ay + (by - ay) * t
+                c.cord([(x - 5, y - 4), (x + 5, y + 4)], 1.6, self.thread, 0)
+        stone = c.disc(FRONT + 27, 23, 11, 10) + 0.8 * c.noise(6)
+        c.patch(stone, "#9A978E", 4.4, 7, 0.1, line=1.0)
+        c.groove(np.where(stone < -2, c.path([(FRONT + 20, 19), (FRONT + 27, 24), (FRONT + 34, 22)])[0], 9), 0.9, 0.9)
+        c.patch(c.band(94, 108), self.leather, 2.4, 2.8)
+        c.stitch([(0.1, 97), (383.9, 97)], self.thread, 7, 4.4, 1.1).stitch([(0.1, 105), (383.9, 105)], self.thread, 7, 4.4, 1.1)
 
     def arm(self, c):
         c.patch(c.band(-9, 40) + 3 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 128), "#6E5238", 2.2, 3)
@@ -706,10 +928,45 @@ class Adamantine(Design):
             c.patch(c.band(y, y + 8), self.leather, 1.8, 2.2)
             c.patch(c.box(ARM_OUT - 6, y - 0.5, ARM_OUT + 6, y + 8.5, 2.5), self.metal, 1.8, 2.4, 0.1)
 
+    def back(self, c):
+        hide = c.poly([(BACK + 70, -9), (BACK - 48, -9), (BACK - 30, 30), (BACK + 20, 56), (BACK + 70, 62)])
+        c.patch(hide, "#96764E", 3.0, 4)
+        self.thong(c, [(BACK - 26, 64), (BACK + 26, 78)])
+
+    def collar(self, c):
+        c.groove(np.abs(c.Y - 3), 1.2, 0.8)
+
+    def sleeve(self):
+        c = self.new(256, k=4)
+        self.stuff(c).folds(0.7, 8, 40)
+        c.patch(c.Y - 30 - 6 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256), "#96764E", 3.0, 4)
+        self.short(c, 52, 7, self.leather)
+        return self.forearm(c, 76, 98, lambda q: self.guard(q))
+
+    def left_sleeve(self):
+        c = self.new(256, k=4)
+        self.stuff(c).folds(0.7, 8, 40)
+        self.short(c, 52, 7, self.leather)
+        return self.forearm(c, 76, 98, lambda q: self.guard(q))
+
+    def guard(self, q):
+        q.dye(np.ones_like(q.A), self.leather)
+        for y in (79, 95):
+            q.stitch([(0.1, y), (255.9, y)], self.thread, 7, 4.4, 1.1)
+        q.patch(q.disc(ARM_OUT, 87, 7, 6), "#9A978E", 2.6, 4, 0.1)
+
+    def hem(self, c):
+        self.thong(c, [(4, 123), (380, 123)])
+
+    def tails(self, c):
+        self.tail(c, np.maximum(c.Y - 34 - 8 * np.cos(2 * np.pi * (c.X - 70) / 256), -99) + 0.6 * c.noise(12), self.cloth, 2.6)
+        c.stitch([(x, 29 + 8 * np.cos(2 * np.pi * (x - 70) / 256)) for x in np.arange(0, 257, 6.0)], self.thread, 7, 4.4, 1.1)
+
 
 class Silver(Design):
     """Night watch: black velvet, the moon's phases down the front in pale silk, crescent seams on the sleeve."""
     seed = 9
+    open = (46, 22)
     cloth, second, trim, thread, leather, metal = "#2E2E36", "#26262C", "#8E929C", "#D0D4DC", "#2A2628", "#C8CCD6"
 
     def body(self, c):
@@ -726,7 +983,7 @@ class Silver(Design):
         return c.dye(m, colour or self.thread, 0.15)
 
     def front(self, c):
-        for m in (FRONT, BACK):
+        for m in (FRONT,):
             for y, r, ph in ((24, 4.0, 0.75), (37, 5.0, 0.45), (54, 8.0, 0), (71, 5.0, -0.45), (84, 4.0, -0.75)):
                 self.moon(c, m, y, r, ph)
             for s in (-1, 1):                                                      # piping beside the moons
@@ -757,10 +1014,24 @@ class Silver(Design):
         for y in (78, 104):
             c.patch(c.band(y, y + 6), self.trim, 1.4, 1.8, 0.15).stitch([(0.1, y + 3), (255.9, y + 3)], self.cloth)
 
+    def collar(self, c):
+        return self.scoop(c, np.minimum(c.disc(FRONT, -2, 46, 11), c.disc(BACK, -2, 46, 6)))
+
+    def back(self, c):
+        moon = np.maximum(c.disc(BACK, 46, 23), -c.disc(BACK + 9, 42, 20))
+        c.patch(moon, self.thread, 1.2, 2.4, 0.2)
+        c.cord([(BACK - 64, 80), (BACK, 88), (BACK + 64, 80)], 1.1, self.trim, 0, 0.25)
+
+    def cuff(self, c, h=11):
+        foot = 82 + 12 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256)
+        c.patch(np.abs(c.Y - foot + 4) - 4, self.trim, 1.5, 2, 0.15)
+        return c.cut(foot - c.Y)
+
 
 class Platinum(Design):
     """Court silk in plum, padded in raised scales, crossed at the breast and piped with pale cord."""
     seed = 11
+    open = (30, 25)
     cloth, second, trim, thread, leather, metal = "#5A3A58", "#40304A", "#C8C2CC", "#E2DCE4", "#3A2A34", "#D8D4DC"
 
     def scales(self, c, size=14, tall=11, where=1.0):
@@ -811,8 +1082,9 @@ class Platinum(Design):
         return c.dye(smooth(0.12, -0.12, np.abs(dia) - 0.16) * 0.85, self.trim, 0.2)
 
     def collar(self, c):
-        c.patch(c.band(-4, 8) + 40 * (np.abs(c.dx(FRONT)) < 30), self.second, 1.6, 2)
-        return c
+        vee = c.poly([(FRONT - 26, -12), (FRONT + 29, -12), (FRONT - 2, 27)])
+        c.cut(vee)
+        c.patch(c.band(-4, 6) + 90 * (np.abs(c.dx(FRONT)) < 40), self.second, 1.6, 2)
 
     def shin(self, c):
         self.scales(c, where=smooth(40, 38, c.Y))
@@ -824,10 +1096,25 @@ class Platinum(Design):
         for y in (76, 84):
             c.cord([(0, y), (256, y)], 1.1, self.trim, 3.0, 0.3)
 
+    def back(self, c):
+        for k, colour in ((30, self.second), (19, self.cloth)):
+            c.patch((np.abs(c.dx(BACK)) + np.abs(c.Y - 44) - k) * 0.7, colour, 1.6, 2.4)
+            c.cord([(BACK - k, 44), (BACK, 44 - k), (BACK + k, 44), (BACK, 44 + k), (BACK - k, 44)], 1.2, self.trim, 3.0, 0.3)
+
+    def hem(self, c):
+        """The corded band drawn in front() is the hem."""
+
+    def tails(self, c):
+        for x in (8, ARM_B):                                                       # two long panels, open at the side
+            self.tail(c, np.maximum(np.abs(c.dx(x + 24 if x == 8 else x)) - 29, c.Y - 58), self.cloth, 1.8)
+        for x in (32, ARM_B):
+            c.cord([(x - 27, 0), (x - 27, 55), (x + 27, 55), (x + 27, 0)], 1.1, self.trim, 3.0, 0.3)
+
 
 class Hunter(Design):
     """Tracker's wool: moss-grey homespun with a fur collar, leather shoulders, horn toggles and buckskin legs."""
     seed = 12
+    open = None
     cloth, second, trim, thread, leather, metal = "#5E6250", "#7A5E40", "#4A3A2C", "#C0AE88", "#4E3A2A", "#C8B68E"
 
     def stuff(self, c, leg=False):
@@ -869,14 +1156,19 @@ class Hunter(Design):
         return c
 
     def arm(self, c):
-        foot = c.Y - 30 - 8 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256)
+        foot = c.Y - 26 - 8 * np.cos(2 * np.pi * (c.X - ARM_OUT) / 256)
         c.patch(foot, self.leather, 1.8, 2.4)
-        c.stitch([(x, 27.4 + 8 * np.cos(2 * np.pi * (x - ARM_OUT) / 256)) for x in np.arange(0, 257, 6.0)], self.thread)
-        self.wraps(c, 72, 100, "#6E5A42", 7, 4.0)
-        c.cord([(0, 72), (128, 74), (256, 72)], 1.4, self.leather, 3.2)
+        c.stitch([(x, 23.4 + 8 * np.cos(2 * np.pi * (x - ARM_OUT) / 256)) for x in np.arange(0, 257, 6.0)], self.thread)
+        c.cut(50 + 1.2 * c.noise(4) - c.Y)
+
+        def bound(q):
+            self.wraps(q, 60, 124, "#6E5A42", 7, 4.0)
+            q.cord([(0, 72), (128, 74), (256, 72)], 1.4, self.leather, 3.2)
+            self.fur(q, q.band(CUFF - 9, CUFF + 8))
+        self.forearm(c, 71, CUFF + 8, bound)
 
     def cuff(self, c):
-        return self.fur(c, c.band(CUFF - 10, CUFF + 8))
+        return c
 
     def shin(self, c):
         rng = np.random.default_rng(3)
@@ -885,6 +1177,17 @@ class Hunter(Design):
         c.patch(c.box(ARM_F - 22, 42, ARM_F + 22, 72, 7), "#5E4632", 1.7, 2.6).wear(ARM_F, 57, 13, 8, "#A08058", 0.4)
         self.wraps(c, 82, ANKLE, "#7E7460", 7.0, 5.0)
         self.fur(c, c.band(74, 84))
+
+    def back(self, c):
+        c.patch(c.box(BACK - 6, 30, BACK + 16, 40, 2), self.leather, 2.0, 2.4)      # a loop on the game strap
+        c.button(BACK + 5, 35, 2.8, self.metal, 0.2)
+
+    def hem(self, c):
+        """The wool runs on over the hips, see tails()."""
+
+    def tails(self, c):
+        self.tail(c, c.Y - 30 + 1.6 * c.noise(4) + 60 * (np.abs(c.dx(ARM_OUT)) < 2.5) * (c.Y > 6))
+        c.stitch([(0.1, 24), (255.9, 24)], self.thread)
 
 
 DESIGNS = {"Copper": Copper, "Iron": Iron, "ColdIron": ColdIron, "Steel": Steel, "Obsidian": Obsidian, "Crimson": Crimson,

@@ -257,11 +257,11 @@ def muzzle(p, teeth=True):
 
     def snarl(c):
         a, y = np.abs(c.P[..., 0]), -c.P[..., 1]
-        folds = 0.020 * np.cos(2 * math.pi * (y + 0.55 * a) / 0.088) * smooth(0.22, 0.08, a) * smooth(0.80, 0.88, y) * smooth(1.20, 1.08, y)  # the skin of the nose drawn up
+        folds = 0.011 * np.cos(2 * math.pi * (y + 0.55 * a) / 0.120) * smooth(0.22, 0.08, a) * smooth(0.80, 0.88, y) * smooth(1.20, 1.08, y)  # the skin of the nose drawn up
         c.bare = np.maximum(smooth(0.085, 0.070, c.es), smooth(1.16, 1.21, y))  # lips and the tip of the nose carry no hair
         return folds + coat["relief"](c) * (1 - c.bare) + ridge(c.es - 0.018, 0.022, 0.018) + 0.009 * ((np.abs(c.es - 0.052) < 0.008) & (c.y % 0.055 < 0.034)) + groove(c.es - 0.080, 0.010, 0.012)
     lips = Q.shade(p.trim, 0.95)
-    upper, at = jaw("Muzzle", UPPER_JAW, p.fur, relief=snarl, layers=lambda c, h: [(m * (1 - c.bare), tone) for m, tone in coat["layers"](c, h)] + [(c.bare, lips), (smooth(0.036, 0.030, c.es), p.fit)], rims="blr", back=True, thick=0.045, flip=True)
+    upper, at = jaw("Muzzle", UPPER_JAW, p.fur, relief=snarl, layers=lambda c, h: [(0.45 * m * (1 - c.bare), tone) for m, tone in coat["layers"](c, h)] + [(c.bare, lips), (smooth(0.036, 0.030, c.es), p.fit)], rims="blr", back=True, thick=0.045, flip=True)
     lower, low = jaw("ChinGuard", LOWER_JAW, leather("#4C4640"), relief=lambda c: groove(np.abs(c.P[..., 0]), 0.012, 0.010) + ridge(c.es - 0.018, 0.022, 0.018) + 0.009 * ((np.abs(c.es - 0.052) < 0.008) & (c.y % 0.055 < 0.034)), rims="blr", back=True, thick=0.04)
 
     def gum(u, v):  # dark leather closing the mouth behind the teeth
@@ -271,7 +271,7 @@ def muzzle(p, teeth=True):
         return np.stack([np.sign(u - 0.5) * np.where(k > 0.92, (1 - k) / 0.08, 1) * (y(yy) - 0.095), yy, -0.47 + 0.19 * v], -1)
     parts = [upper, lower, surface("Gum", gum, [0, 0.12, 0.25, 0.38, 0.46, 0.5, 0.54, 0.62, 0.75, 0.88, 1], 2, Q.shade(p.trim, 0.30), rims="")]
     # the brow's fur running down between the eyes onto the bridge
-    parts.append(limb("Stop", [(-0.10, 0.655, 0.675), (0.02, 0.645, 0.665), (0.16, 0.655, 0.675), (0.30, 0.67, 0.69)], (-14, 14), 2.6, us=5, vs=4, tone=p.fur, sides=lambda v: 5 * np.abs(2 * v - 1), rims="lr", thick=0.05, **tufts(p.tip, 0.10, 0.024)))
+    parts.append(limb("Stop", [(-0.14, 0.655, 0.675), (-0.09, 0.645, 0.665), (-0.04, 0.650, 0.670), (0.0, 0.655, 0.675)], (-14, 14), 2.6, us=5, vs=4, tone=p.fur, sides=lambda v: 5 * np.abs(2 * v - 1), rims="lr", thick=0.05, **tufts(p.tip, 0.10, 0.024)))
     wedge = lambda deg: 1 - 0.42 * np.clip(-np.cos(np.radians(deg)), 0, 1) + 0.22 * np.abs(np.sin(np.radians(deg))) ** 2
     parts.append(disc("Nose", (0, -1.282, -0.165), (0, -1, 0.45), 0.084, [(1, -0.05), (0.90, 0.012), (0.5, 0.022), (0, 0.020)], NOSE, 10, edge=wedge,
                       relief=lambda c: -0.030 * np.exp(-(((np.abs(c.P[..., 0]) - 0.040) / 0.017) ** 2 + ((c.P[..., 2] + 0.175) / 0.015) ** 2)) + groove(c.P[..., 0], 0.008, 0.010) * (c.P[..., 2] < -0.17)))
@@ -383,7 +383,9 @@ def wolf_helm(p, hood=False):
     brow = lambda th: -0.13 * np.clip(1 - near(th, 0) / 26, 0, 1) + 0.05 * A.window(th, 34, 16, 14) + 0.05 * A.window(th, -34, 16, 14)  # drawn down between the eyes, up over them
     parts = [pelt("Pelt", rows, FULL, p, us=25, n=2.6, ragged=0.05, size=0.20, low=brow), pelt("PeltNape", [(-0.58, 0.80, 0.86), (-0.20, 0.74, 0.77), (0.18, 0.69, 0.71)], (66, 294), p, us=25, n=2.6, ragged=0.10)]
     parts += [ear(f"Ear{s}", (s * 0.36, -0.22, 0.62), (s * 0.52, -0.08, 1.12), 0.34, p, (s * 0.25, -1, 0.1)) for s in (-1, 1)]
-    return parts + A.visor(*muzzle(p))
+    snout = muzzle(p)
+    straps = [q for q in snout if q.name.startswith(("JawStrap", "JawStud"))]  # they stay on the cap when the jaw is pushed up
+    return parts + straps + A.visor(*(q for q in snout if q not in straps))
 
 
 def ruff(p, foot=0.42, high=0.98, us=33):
@@ -440,10 +442,10 @@ def alpha_helm(p):
         return q + np.stack([0 * k, 0.66 * k ** 1.5, -0.12 * k ** 3], -1)
     rows = [(-0.62, 0.98, 1.00), (-0.44, 0.90, 0.95), (-0.22, 0.82, 0.89), (0.10, 0.76, 0.84), (0.38, 0.74, 0.81), (0.60, 0.61, 0.69), (0.78, 0.42, 0.50), (0.98, 0.21, 0.26), (1.13, 0.07, 0.08), (1.14, 0.004, 0.004)]
     hood = limb("Hood", rows, (50, 310), 2.5, us=19, vs=12, tone=WOOL, rims="blr", back=True, thick=0.05, relief=drawn, low=lambda th: 0.30 * np.clip(1 - near(th, 0) / 105, 0, 1) ** 1.0 * 1.9)
-    top = limb("HoodTop", [(0.22, 0.77, 0.90), (0.38, 0.75, 0.87), (0.60, 0.615, 0.73), (0.78, 0.425, 0.52), (0.98, 0.213, 0.265), (1.13, 0.072, 0.083), (1.14, 0.004, 0.004)], (-58, 58), 2.5, us=11, vs=8, tone=WOOL, rims="blr", back=True, thick=0.05, low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=drawn)
+    top = limb("HoodTop", [(0.32, 0.755, 0.88), (0.40, 0.75, 0.87), (0.60, 0.615, 0.73), (0.78, 0.425, 0.52), (0.98, 0.213, 0.265), (1.13, 0.072, 0.083), (1.14, 0.004, 0.004)], (-58, 58), 2.5, us=11, vs=8, tone=WOOL, rims="blr", back=True, thick=0.05, low=lambda th: -0.06 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=drawn)
     hood.moves.append(slump)
     top.moves.append(slump)
-    edge = [(math.sin(math.radians(t)) * r, -math.cos(math.radians(t)) * r * 1.04, z) for t, r, z in ((-54, 1.00, -0.60), (-53, 0.90, -0.34), (-52, 0.84, -0.02), (-46, 0.84, 0.22), (-24, 0.89, 0.22), (0, 0.91, 0.14), (24, 0.89, 0.22), (46, 0.84, 0.22), (52, 0.84, -0.02), (53, 0.90, -0.34), (54, 1.00, -0.60))]
+    edge = [(math.sin(math.radians(t)) * r, -math.cos(math.radians(t)) * r * 1.04, z) for t, r, z in ((-54, 1.00, -0.60), (-53, 0.90, -0.34), (-52, 0.84, -0.02), (-46, 0.84, 0.31), (-24, 0.89, 0.33), (0, 0.91, 0.27), (24, 0.89, 0.33), (46, 0.84, 0.31), (52, 0.84, -0.02), (53, 0.90, -0.34), (54, 1.00, -0.60))]
     trim = roll("HoodFur", edge, lambda u: 0.135 + 0.010 * np.sin(u * 23) + 0.007 * np.sin(u * 37 + 1), p.fur, us=33, sides=8, **tufts(p.tip, 0.15, 0.07))
     return [hood, top, trim] + muzzle(p)  # no visor: under the hood the jaw has nowhere to go (critic, Dec 22)
 
@@ -507,6 +509,6 @@ BUILDERS = {name: {"Helm": lambda n=name, p=p: HELMS[n](p), "Torso": lambda n=na
 for _name, _build in (("Deer", deer_pauldron), ("Boar", boar_pauldron)):
     BUILDERS[_name]["PauldronL"] = lambda b=_build, p=PELTS[_name]: b(p, True)
 DRAPES = {name: list(p.skirt) for name, p in PELTS.items()}
-HINGES = {name + "Helm": A.hinge(-0.05) for name in ("Wolf", "Moonmarked")}
+HINGES = {"MoonmarkedHelm": A.hinge(-0.05), "WolfHelm": A.hinge(-0.20, -7, (0.40, 0.73))}  # the wolf's muzzle comes to rest on the cap, pointing forward
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

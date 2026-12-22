@@ -26,13 +26,18 @@ def smooth(a, b, x):
 
 
 class Cloth:
-    def __init__(self, w, h, colour, seed=1, wrap=True):
+    def __init__(self, w, h, colour, seed=1, wrap=True, sag=0.0):
+        """sag: how far bands dip in the middle of a limb's front and back, so they run round it instead of straight across."""
         self.w, self.h, self.wrap = w, h, wrap
         self.rng = np.random.default_rng(seed)
         self.Y, self.X = (np.mgrid[0:h * K, 0:w * K] + 0.5) / K
         shape = self.X.shape
         self.C = np.broadcast_to(rgb(colour), shape + (3,)).copy()
-        self.H, self.G = np.zeros(shape), np.full(shape, 0.0)
+        self.H, self.G, self.A = np.zeros(shape), np.full(shape, 0.0), np.ones(shape)
+        self.limb = bool(sag)
+        if sag:
+            u = (self.X % 64) / 32 - 1
+            self.Y = self.Y - sag * np.where((self.X // 64) % 2 == 0, 1 - u * u, 0)
 
     # ---- fields
     def noise(self, cx, cy=None):
@@ -109,6 +114,18 @@ class Cloth:
         rise = thick * np.sqrt(np.clip(1 - (1 - np.clip(-sd / edge, 0, 1)) ** 2, 0, 1))
         self.H = np.where(sd < 0.2, self.H * print_ + rise, self.H)
         return self.dye(m, colour, gloss)
+
+    def cut(self, sd):
+        """Takes the cloth away: the skin, or what lies under it, shows."""
+        self.A *= smooth(-0.3, 0.3, sd)
+        return self
+
+    def part(self, amount=1.0):
+        """Two legs side by side: shadow gathers along their inner edges (x = 64 and 128), and between them."""
+        x = self.X
+        near = np.where(x < 64, 64 - x, np.where(x > 128, x - 128, 0))
+        self.C *= (1 - amount * (0.62 * np.exp(-(near / 3.0) ** 1.5) + 0.25 * np.exp(-(near / 11) ** 2)) * ((x < 64) | ((x > 128) & (x < 192))) - amount * 0.45 * ((x >= 64) & (x <= 128)))[..., None]
+        return self
 
     def groove(self, d, width=0.9, depth=0.8, dark=0.30):
         g = np.exp(-(d / width) ** 2)
@@ -188,7 +205,7 @@ class Cloth:
     def flip(self):
         """The same limb for the other side of the body."""
         q = self.w * K // 4
-        for name in ("C", "H", "G"):
+        for name in ("C", "H", "G", "A"):
             setattr(self, name, np.roll(getattr(self, name)[:, ::-1], q, axis=1))
         return self
 
@@ -217,11 +234,12 @@ class Cloth:
             x = 0
             for fw in faces:
                 u = np.linspace(-1, 1, fw * K)
-                c[:, x:x + fw * K] *= (1.03 - 0.13 * np.abs(u) ** 3)[None, :, None]
+                c[:, x:x + fw * K] *= ((1.07 - 0.30 * np.abs(u) ** 2.4) if self.limb else (1.03 - 0.13 * np.abs(u) ** 3))[None, :, None]
                 x += fw * K
         c = np.clip(c, 0, 1) ** 0.96
-        image = Image.fromarray((c * 255).astype(np.uint8))
-        return image.resize((self.w, self.h), Image.LANCZOS)
+        image = Image.fromarray((c * 255).astype(np.uint8)).resize((self.w, self.h), Image.LANCZOS)
+        image.putalpha(Image.fromarray((self.A * 255).astype(np.uint8)).resize((self.w, self.h), Image.BOX))
+        return image
 
 
 def _put(sheet, rects, wrap, cloth):
@@ -245,10 +263,10 @@ def compose(design):
     _put(pants, TORSO, TORSO_WRAP, design.hips())
     face(pants, TORSO["down"], design.plain(128, leg=True))
     for rects, mirror in ((LIMB_R, False), (LIMB_L, True)):
-        for sheet, wrap, cap, under in ((shirt, design.sleeve(), design.cap(), design.plain(64)), (pants, design.leg(), design.plain(64, leg=True), design.sole())):
+        for sheet, wrap, cap, under in ((shirt, design.left_sleeve() if mirror else design.sleeve(), design.left_cap() if mirror else design.cap(), design.plain(64)), (pants, design.leg(), design.plain(64, leg=True), design.sole())):
             if mirror:
                 wrap.flip()
-                for name in ("C", "H", "G"):
+                for name in ("C", "H", "G", "A"):
                     setattr(cap, name, getattr(cap, name)[:, ::-1])
             _put(sheet, rects, LIMB_WRAP, wrap)
             face(sheet, rects["up"], cap)

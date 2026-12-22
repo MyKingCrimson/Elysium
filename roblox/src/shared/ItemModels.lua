@@ -319,6 +319,11 @@ function ItemModels.setHinge(model: Model, open: boolean | number)
 	if not hinge then return end
 	local size = (model:GetAttribute("UnitScale") :: Vector3?) or Vector3.one
 	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+	local slide = CFrame.identity
+	local shift = (hinge :: any).shift :: Vector3?
+	if shift then -- a mask that is lifted off and laid on top of the helm: out in front of the brow, then up
+		slide = CFrame.new(scaled(shift * fraction + Vector3.new(0, 0, -0.4 * math.sin(math.pi * fraction)), size))
+	end
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("BasePart") and string.find(d.Name, "_" .. hinge.piece, 1, true) then
 			local joint = d:FindFirstChildOfClass("WeldConstraint")
@@ -326,7 +331,7 @@ function ItemModels.setHinge(model: Model, open: boolean | number)
 			local pivot = base * CFrame.new(scaled(hinge.pivot, size))
 			local closed = placed(base, relOf(d), size)
 			if joint then joint.Enabled = false end
-			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
+			d.CFrame = pivot * slide * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 		end
 	end
