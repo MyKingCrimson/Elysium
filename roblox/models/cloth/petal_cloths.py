@@ -4,6 +4,8 @@ Purpose: the cloths of the second armour cuts that are no round gown. A petal is
 at the same pinned point, which ClothSolver reads as a split, so each petal swings on its own but the whole is one mesh and one simulation.
 Dependencies: numpy, Pillow, cloth_meshes.py (adds its kinds to KINDS and wraps sheet() and paint_map()).
 Public API: PETALS, register().
+In the game: LeafPetals hangs from LowerTorso, Outward "Ring", with the legs as Blocks and Bare = 0.31 for both upper legs in ClothData, or a
+raised knee's plates cut through the front petals.
 """
 from __future__ import annotations
 
@@ -40,13 +42,13 @@ class Skirt:
 
 MOSS, SAGE = "#5C7359", "#A9BC9C"
 PETALS = {
-    # a glade-warden's skirt: open in front, the points fall lower toward the back and lowest on the left
+    # a glade-warden's skirt: the two front petals frame the legs, the points fall lower toward the back and lowest on the left
     "LeafPetals": Skirt(5, (
-        Petal(72, 1.06, 1.62, 0.54, 0.00, MOSS, "#C9DBBE"),
-        Petal(126, 1.24, 2.24, 0.54, 0.06, SAGE, "#F1F6E8"),
+        Petal(56, 1.14, 1.66, 0.46, 0.00, MOSS, "#C9DBBE"),
+        Petal(118, 1.30, 2.24, 0.54, 0.06, SAGE, "#F1F6E8"),
         Petal(180, 1.30, 2.30, 0.42, 0.00, MOSS, "#C9DBBE"),
-        Petal(-126, 1.24, 2.02, 0.54, 0.06, SAGE, "#F1F6E8"),
-        Petal(-72, 1.06, 1.36, 0.54, 0.00, MOSS, "#C9DBBE"),
+        Petal(-118, 1.30, 2.02, 0.54, 0.06, SAGE, "#F1F6E8"),
+        Petal(-56, 1.14, 1.40, 0.46, 0.00, MOSS, "#C9DBBE"),
     )),
 }
 
