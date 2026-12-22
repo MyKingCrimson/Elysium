@@ -44,7 +44,7 @@ C.Journal = {
 
 -- Quest gates (client): how a gate of the map swings open for the player who may pass
 C.Gate = {
-	SwingDegrees = 100,
+	SwingDegrees = 88,
 	SwingSeconds = 1.1,
 }
 
