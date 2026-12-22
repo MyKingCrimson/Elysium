@@ -78,6 +78,7 @@ FaceItems.CFG = {
 	PlateAttr = "ElysiumBeardOverPlate", -- character attribute: a chestpiece is worn, hanging beards lie in front of it
 	RaceParts = "ElysiumRaceParts", -- RaceBodies' model; its CrownSlot goes out of sight under a brow item
 	CrownSlot = "Circlet",
+	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute from ArmorVisuals: a helm hides the race parts of the head
 	HeadHeight = 1.2, -- head height the meshes were made for
 	Turn = CFrame.Angles(0, math.pi, 0), -- Studio's importer lands these files back to front (seen on the race parts, Dec 22 2026): undone about each mesh's own centre
 	TieColor = Color3.fromHex("#8c6a32"), -- rings on plaits: the design system's old bronze, as on hair
@@ -291,7 +292,7 @@ local function hideCrown(char: Model, hide: boolean)
 	for _, p in ipairs(parts and parts:GetChildren() or {}) do
 		if p:IsA("BasePart") and p:GetAttribute("RaceSlot") == CFG.CrownSlot and (hide or p:GetAttribute("UnderFaceItem")) then
 			p:SetAttribute("UnderFaceItem", hide or nil)
-			p.Transparency = if hide then 1 else 0
+			p.Transparency = if hide or char:GetAttribute(CFG.HeadCoveredAttr) == true then 1 else 0
 		end
 	end
 end

@@ -70,7 +70,7 @@ local function hideCrown(char: Model, hide: boolean)
 	for _, p in ipairs(parts and parts:GetChildren() or {}) do
 		if p:IsA("BasePart") and p:GetAttribute("RaceSlot") == CFG.CrownSlot and (hide or p:GetAttribute("UnderFaceItem")) then
 			p:SetAttribute("UnderFaceItem", hide or nil)
-			p.Transparency = if hide then 1 else 0
+			p.Transparency = if hide or char:GetAttribute(CFG.HeadCoveredAttr) == true then 1 else 0
 		end
 	end
 end

@@ -19,6 +19,7 @@ FaceItems.CFG = {
 	PlateAttr = "ElysiumBeardOverPlate", -- character attribute: a chestpiece is worn, hanging beards lie in front of it
 	RaceParts = "ElysiumRaceParts", -- RaceBodies' model; its CrownSlot goes out of sight under a brow item
 	CrownSlot = "Circlet",
+	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute from ArmorVisuals: a helm hides the race parts of the head
 	HeadHeight = 1.2, -- head height the meshes were made for
 	Turn = CFrame.Angles(0, math.pi, 0), -- Studio's importer lands these files back to front (seen on the race parts, Dec 22 2026): undone about each mesh's own centre
 	TieColor = Color3.fromHex("#8c6a32"), -- rings on plaits: the design system's old bronze, as on hair

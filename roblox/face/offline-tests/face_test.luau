@@ -115,6 +115,11 @@ dress({ wears = { "GrownBand" } })
 assert(circlet.Transparency == 1)
 dress({})
 assert(circlet.Transparency == 0 and names() == "")
+dress({ wears = { "GrownBand" } })
+char:SetAttribute(Face.CFG.HeadCoveredAttr, true)
+dress({})
+assert(circlet.Transparency == 1, "a circlet stays under the helm when the brow item comes off")
+char:SetAttribute(Face.CFG.HeadCoveredAttr, false)
 
 -- armour: any chestpiece lifts the beard, a hood leaves the face, a helm closes it
 dress({ beard = "Wild" })
