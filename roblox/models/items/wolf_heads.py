@@ -170,8 +170,9 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False):
         brow = [spot(s * 0.11, -0.925, 0.850), spot(s * 0.27, -0.860, 0.915), spot(s * 0.44, -0.735, 0.990), spot(s * 0.60, -0.55, 1.01)]
         parts.append(roll(f"Brow{s}", brow, lambda u: grow * 0.080 * np.sin(np.pi * np.clip(0.03 + 0.94 * u, 0, 1)) ** 0.7, dark, us=9, sides=6, thick=0, **fur(p.tip, None, 0.10, 0.016, 6)))
         teeth = ((0.055, -1.60, 0.10, 0.026), (0.120, -1.575, 0.12, 0.030), (0.262, -1.440, 0.25, 0.062), (0.292, -1.27, 0.12, 0.036), (0.318, -1.12, 0.14, 0.040), (0.350, -0.96, 0.16, 0.044), (0.410, -0.80, 0.13, 0.042))
+        lean = 2.4 if scars else 1.0  # the Alpha's longest teeth splay out past the wearer's eyes
         for i, (x, y, drop, r) in enumerate(teeth):  # the long tooth third
-            parts.append(roll(f"Tooth{s}{i}", [spot(s * x, y, 0.37), spot(s * (x + (0.050 if i == 2 else 0.012)), y - (0.05 if i == 2 else 0.01), 0.335 - 0.45 * drop), spot(s * (x + (0.075 if i == 2 else -0.004)), y + (0.05 if i == 2 else 0.01), 0.325 - drop)], lambda u, r=r: grow * r * (1.02 - u) ** 0.6, BONE, us=5, sides=6, thick=0))
+            parts.append(roll(f"Tooth{s}{i}", [spot(s * x, y, 0.37), spot(s * (x + (0.050 * lean if i == 2 else 0.012)), y - (0.05 if i == 2 else 0.01), 0.335 - 0.45 * drop), spot(s * (x + (0.075 * lean if i == 2 else -0.004)), y + (0.05 if i == 2 else 0.01), 0.325 - drop)], lambda u, r=r: grow * r * (1.02 - u) ** 0.6, BONE, us=5, sides=6, thick=0))
     return parts
 
 
@@ -188,8 +189,9 @@ def proud_ear(p, s, spot, frost=0.0):
     root, tip = np.array(spot(s * 0.48, -0.10, 1.02)), np.array(spot(s * 0.60, -0.02, 1.74))
     out = np.array((s * 0.36, -1.0, 0.10))
     shape = dict(belly=0.36, us=7, vs=(0, 0.2, 0.4, 0.6, 0.8, 1), back=True, blunt=0.08)
-    parts = [K.shard(f"Ear{s}", root, tip, 0.50, soft(p.fur), tuple(out), thick=-0.12, curl=-0.05, rims="btlr", relief=lambda c: 0.024 * hair(c), **shape,
-                     layers=lambda c, h: [(np.clip(0.95 * smooth(0.15, 0.05, c.e) * (0.45 + 0.9 * hair(c)), 0, 0.85), soft(p.tip)), (0.92 * smooth(0.075, 0.14, c.e), soft(replace(p.fur, base=p.fur.dark, light=p.fur.dark)))]),
+    coat = p.tip if frost > 0.5 else p.fur  # a frosted ear is white in front too, only its hollow is grey
+    parts = [K.shard(f"Ear{s}", root, tip, 0.50, soft(coat), tuple(out), thick=-0.12, curl=-0.05, rims="btlr", relief=lambda c: 0.024 * hair(c), **shape,
+                     layers=lambda c, h: [(np.clip((0.95 * smooth(0.15 + 0.06 * frost, 0.05 + 0.05 * frost, c.e) + 0.85 * frost) * (0.45 + 0.9 * hair(c)), 0, 0.88), soft(p.tip)), ((0.92 - 0.55 * frost) * smooth(0.075 + 0.05 * frost, 0.14 + 0.05 * frost, c.e), soft(p.fur if frost > 0.5 else replace(p.fur, base=p.fur.dark, light=p.fur.dark)))]),
              K.shard(f"EarBack{s}", root + np.array((0, 0.08, 0)), tip + np.array((0, 0.05, -0.02)), 0.49, soft(p.fur), tuple(-out), thick=0.19, curl=0.02, rims="", relief=lambda c: 0.030 * hair(c), layers=lambda c, h: [(np.clip((0.5 + 0.4 * frost) * hair(c), 0, 0.7), soft(p.tip))], **shape)]
     for i, (x, y, z, lean) in enumerate(((0.30, -0.24, 1.17, 0.10), (0.50, -0.30, 1.10, 0.14), (0.70, -0.16, 1.02, 0.20), (0.74, 0.10, 1.00, 0.24), (0.42, 0.16, 1.18, 0.12))):  # fur closing round the root, combed back
         parts.append(tuft(f"EarFur{s}{i}", spot(s * x, y - 0.04, z), spot(s * (x + 0.4 * lean), y + 0.36, z - lean), 0.26, p, (s * x, -0.2, 1.0), 0.06, 0.04))
@@ -197,12 +199,11 @@ def proud_ear(p, s, spot, frost=0.0):
 
 
 def ruff_locks(p, s, spot, glow=0.55):
-    """The cheek ruff: big locks swept back from behind the jaw, each root under the lock before it."""
+    """A few loose locks over the cheeks, thin and falling with the coat below them, so the edge beside the face is not a cut line."""
     made = []
-    for i, (t, z, r, long, w) in enumerate(((46, 0.52, 0.76, 0.46, 0.30), (50, 0.34, 0.79, 0.52, 0.32), (52, 0.14, 0.80, 0.56, 0.32), (54, -0.08, 0.82, 0.58, 0.32), (57, -0.30, 0.86, 0.56, 0.30),
-                                            (74, 0.70, 0.84, 0.52, 0.34), (78, 0.44, 0.90, 0.58, 0.36), (82, 0.16, 0.94, 0.60, 0.36), (86, -0.12, 0.98, 0.58, 0.34))):
-        a, b = math.radians(t) * s, math.radians(t + 21) * s
-        made.append(tuft(f"Ruff{s}{i}", spot(math.sin(a) * r, -math.cos(a) * r, z), spot(math.sin(b) * (r + 0.20), -math.cos(b) * (r + 0.20), z - long), w, p, (math.sin(a), -math.cos(a), 0.25), 0.07, 0.03, glow))
+    for i, (t, z, r, long, w) in enumerate(((47, 0.44, 0.80, 0.62, 0.17), (52, 0.10, 0.86, 0.66, 0.18), (49, -0.26, 0.90, 0.58, 0.16), (66, 0.62, 0.90, 0.64, 0.19), (71, 0.16, 0.97, 0.70, 0.19), (63, -0.20, 0.96, 0.62, 0.17), (84, 0.44, 0.99, 0.70, 0.19))):
+        a, b = math.radians(t) * s, math.radians(t + 7 * (-1) ** i) * s
+        made.append(tuft(f"Ruff{s}{i}", spot(math.sin(a) * r, -math.cos(a) * r, z), spot(math.sin(b) * (r + 0.09), -math.cos(b) * (r + 0.09), z - long), w, p, (math.sin(a), -math.cos(a), 0.25), 0.030, 0.03, 0.6 * glow))
     return made
 
 
@@ -212,9 +213,9 @@ def trophy(p, pelt, grow=1.0, frost=0.0, scars=False):
     wander = lambda th, z: 0.035 * np.sin(np.radians(np.asarray(th)) * 13) + 0.022 * np.sin(np.radians(np.asarray(th)) * 29)
     fall = lambda name, rows, span, us, ragged, wide: pelt(name, [(z, a * grow, b * grow) for z, a, b in rows], span, p, us=us, n=2.5, ragged=ragged, size=wide, bulge=wander)
     parts = trophy_head(p, grow, frost, scars)
-    parts += [fall("Neck", [(-1.10, 0.92, 1.10), (-0.60, 0.92, 1.06), (-0.10, 0.84, 0.96), (0.30, 0.72, 0.80)], (52, 308), 33, 0.26, 0.27),
-              fall("Scruff", [(-0.56, 1.00, 1.16), (-0.12, 0.96, 1.12), (0.30, 0.88, 1.02), (0.62, 0.74, 0.84)], (66, 294), 31, 0.24, 0.25),
-              fall("Nape", [(0.02, 0.96, 1.14), (0.44, 0.93, 1.12), (0.84, 0.82, 0.98), (1.10, 0.60, 0.70), (1.20, 0.40, 0.44)], (86, 274), 25, 0.24, 0.24)]
+    parts += [fall("Neck", [(-1.10, 0.92, 1.10), (-0.60, 0.92, 1.06), (-0.10, 0.84, 0.96), (0.30, 0.72, 0.80)], (44, 316), 35, 0.26, 0.27),
+              fall("Scruff", [(-0.56, 1.00, 1.16), (-0.12, 0.96, 1.12), (0.30, 0.88, 1.02), (0.62, 0.74, 0.84)], (50, 310), 35, 0.24, 0.25),
+              fall("Nape", [(0.02, 0.96, 1.14), (0.44, 0.93, 1.12), (0.84, 0.82, 0.98), (1.10, 0.60, 0.70), (1.20, 0.40, 0.44)], (76, 284), 27, 0.24, 0.24)]
     for i, (t, z, r, long) in enumerate(((122, 0.42, 1.06, 0.60), (150, 0.52, 1.10, 0.66), (178, 0.40, 1.14, 0.70), (206, 0.54, 1.10, 0.62), (236, 0.40, 1.06, 0.62), (108, -0.14, 1.04, 0.60), (136, -0.20, 1.12, 0.66), (165, -0.10, 1.16, 0.74), (193, -0.22, 1.16, 0.68), (222, -0.12, 1.12, 0.66), (250, -0.18, 1.04, 0.60))):
         a, b = math.radians(t), math.radians(t + 9 * (-1) ** i)  # loose locks across the falls, so no row shows an edge
         parts.append(tuft(f"Loose{i}", size(math.sin(a) * r, -math.cos(a) * r, z), size(math.sin(b) * (r + 0.15), -math.cos(b) * (r + 0.15), z - long), 0.24, p, (math.sin(a), -math.cos(a), 0.25), 0.045, 0.02, 0.22 + 0.5 * frost))

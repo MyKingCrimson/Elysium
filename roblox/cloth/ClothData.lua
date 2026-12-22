@@ -80,6 +80,14 @@ local ClothData = {
 		Teleport = 12,
 		MaxStretch = 1.08,
 	},
+	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
+	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
+	CarrySpeed = { 40, 90 }, -- studs a second (a gallop is 33, a dash 70 to 126)
+	CarryMost = 0.95,
+	CarryCalm = 12, -- share of its own swing it loses a second meanwhile
+	CarryFade = 0.25, -- seconds the last of it takes to go when the body is still again
+	CarryDown = 0.6, -- and while it does, the cloth falls along the body (this share of gravity)...
+	CarryCling = 2.6, -- ...and against it
 	WindScale = 0.8, -- share of WindField's speed the cloth feels
 	Flutter = 0.35, -- unevenness of the air across the cloth (ripples)
 	InwardSlack = 0.08, -- studs a point may cross to the body's side of its pin (see Outward)

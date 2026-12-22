@@ -165,6 +165,64 @@ def flames(c, colour, second, y=128):
         c.dye(smooth(1.2, -1.2, edge - c.Y) * 0.9, col)
 
 
+def sewn_flames(c, one, two, y=128, high=30):
+    """A row of flames worked in thread: a couched outline, a smaller flame inside, and a running line under them."""
+    y, high = float(y), float(high)
+    n = max(2, round(c.w / 25.6))
+    shape = ((-0.10, 0.0), (-0.46, 0.12), (-0.60, 0.32), (-0.56, 0.58), (-0.36, 0.40), (-0.22, 0.62), (-0.18, 0.80), (0.04, 1.0), (0.02, 0.78), (0.18, 0.56), (0.30, 0.38), (0.44, 0.50), (0.50, 0.70), (0.60, 0.40), (0.46, 0.14), (0.10, 0.0))
+    heart = ((0, 0.0), (-0.34, 0.2), (-0.30, 0.5), (-0.06, 0.66), (0.04, 1.0), (0.16, 0.62), (0.34, 0.36), (0.22, 0.08), (0, 0.0))
+    for k in range(n):
+        x, h = c.w * (k + 0.5) / n, high * (1.0 if k % 2 else 0.76)
+        c.cord([(x + 19 * a, y - 3 - h * b) for a, b in shape], 0.95, one, 1.9)
+        c.cord([(x + 11 * a, y - 5 - h * 0.46 * b) for a, b in heart], 0.75, two, 1.9)
+    c.cord([(0, y - 1), (c.w - 0.1, y - 1)], 0.8, one, 1.9)
+
+
+def tide(c, colour, y=40, rows=3):
+    """Long waves sewn round the cloth, each line thinner than the one below it, with a curl on every crest."""
+    y, rows = float(y), int(rows)
+    n = round(c.w / 42.67)
+    m = c.w / n
+    for r in range(rows):
+        base, thick = y - 8.5 * r, 1.25 - 0.28 * r
+        pts = [(x, base - 4.2 * np.cos((x / m - 0.06 * r) * TAU)) for x in np.arange(0, c.w + 1, 3.0)]
+        c.cord(pts, thick, colour, 2.4)
+        if r == 0:
+            for k in range(n):
+                x = (k + 0.5) * m
+                c.cord([(x + 6 * np.sin(q) * (1 - q / 9), base + 8 - 3.6 * (1 - np.cos(q) * (1 - q / 9))) for q in np.arange(0, 5.6, 0.5)], 0.8, colour, 2.4)
+
+
+def dust(c, colour, amount=0.5, y0=20, y1=110):
+    """Flour, stone or coal rubbed into the cloth: broad soft patches, thickest in the middle."""
+    y0, y1 = float(y0), float(y1)
+    k = np.exp(-((c.Y - (y0 + y1) / 2) / (0.55 * (y1 - y0))) ** 4)
+    c.dye(smooth(-0.3, 1.5, c.noise(16) + 0.45 * c.noise(4)) * k * float(amount), colour)
+
+
+def curls(c, colour, spots):
+    """Single curls of smoke: a soft line that rises, bends and rolls in on itself, fading at its foot."""
+    for x, y, r, s in spots:
+        pts = [(x - s * 0.9 * r + s * 5 * np.sin(k * 0.8), y + r * 3.4 - k * r * 0.42) for k in range(9)]
+        pts += [(x - s * r * (1 - q / 8.5) * np.cos(q), y - r * (1 - q / 8.5) * np.sin(q)) for q in np.arange(0, 6.2, 0.45)]
+        d = c.path(pts)[0]
+        fade = smooth(y + r * 3.4, y + r, c.Y)
+        c.dye(np.exp(-(d / 3.6) ** 2) * 0.42 * fade, colour)
+        c.dye(np.exp(-(d / 1.3) ** 2) * 0.55 * fade, colour)
+
+
+def mend(c, lines, colour):
+    """Old tears drawn shut: a thin seam with small slanted stitches over it."""
+    for pts in lines:
+        c.groove(c.path(pts)[0], 0.8, 0.8)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            n = max(1, int(np.hypot(x1 - x0, y1 - y0) / 4.6))
+            a = np.arctan2(y1 - y0, x1 - x0) + np.pi / 2 + 0.35
+            for k in range(n):
+                x, y = x0 + (x1 - x0) * (k + 0.5) / n, y0 + (y1 - y0) * (k + 0.5) / n
+                c.cord([(x - 2.4 * np.cos(a), y - 2.4 * np.sin(a)), (x + 2.4 * np.cos(a), y + 2.4 * np.sin(a))], 0.6, colour, 0)
+
+
 def bark(c, colour):
     t = c.X + 5 * c.noise(7, 34)
     line = np.abs((t % 7.1) - 3.5)
@@ -789,6 +847,22 @@ def t_bands(c, o, colour=None):
     o.wraps(c, 30, 124, colour or tone(o.cloth, 0.8), 11.0, 5.0, 1.4)
 
 
+def t_curls(c, o, colour="#A89C98"):
+    curls(c, colour, ((FRONT + 24, 42, 11, 1), (FRONT - 30, 62, 7, -1), (BACK - 10, 40, 14, 1), (BACK + 34, 66, 7, -1)))
+
+
+def t_mends(c, o, colour=None):
+    mend(c, [[(FRONT - 34, 26), (FRONT - 20, 44), (FRONT - 26, 66)], [(FRONT + 26, 58), (FRONT + 40, 78)], [(BACK + 30, 18), (BACK + 6, 36), (BACK - 4, 62)], [(BACK - 36, 58), (BACK - 26, 84)]], colour or o.thread)
+
+
+def t_dust(c, o, colour, amount=0.5):
+    dust(c, colour, amount)
+
+
+def t_tide(c, o, colour=None, y=40, rows=3):
+    tide(c, colour or o.trim, y, rows)
+
+
 def t_smoke(c, o, colour="#A89C98"):
     smoke(c, colour)
 
@@ -1196,6 +1270,22 @@ def s_flames(c, o, one, two):
     flames(c, one, two, CUFF)
 
 
+def s_sewnflames(c, o, one, two):
+    sewn_flames(c, one, two, CUFF - 2, 24)
+
+
+def s_curls(c, o, colour="#A89C98"):
+    curls(c, colour, ((ARM_OUT, 42, 9, 1),))
+
+
+def s_mends(c, o, colour=None):
+    mend(c, [[(ARM_OUT - 16, 18), (ARM_OUT + 6, 48)], [(ARM_F + 6, 58), (ARM_F - 6, 80)]], colour or o.thread)
+
+
+def s_dust(c, o, colour, amount=0.5):
+    dust(c, colour, amount, 30, 110)
+
+
 def s_waves(c, o, colour):
     waves(c, colour)
 
@@ -1454,6 +1544,22 @@ def l_smoky(c, o, colour="#8E8480"):
     smoke(c, colour)
 
 
+def l_curls(c, o, colour="#8E8480"):
+    curls(c, colour, ((ARM_OUT, 46, 10, 1), (ARM_B + 8, 62, 7, -1)))
+
+
+def l_tide(c, o, colour=None, y=84, rows=3):
+    tide(c, colour or o.trim, y, rows)
+
+
+def l_mends(c, o, colour=None):
+    mend(c, [[(ARM_F + 10, 14), (ARM_F - 8, 44)], [(ARM_B - 8, 22), (ARM_B + 10, 60)]], colour or o.thread)
+
+
+def l_dust(c, o, colour, amount=0.5):
+    dust(c, colour, amount, 20, 100)
+
+
 def l_prints(c, o, colour="#F4EAD0"):
     """Small paired footprints up the outer side."""
     for k in range(5):
@@ -1479,12 +1585,9 @@ def l_bigstitch(c, o, colour=None):
 
 
 def l_flameskirt(c, o, colour, one, two, y=96):
-    """A long shift with fire climbing from its hem."""
+    """A long shift with fire sewn round its hem."""
     l_skirt(c, o, y, "plain", colour)
-    m = solid(c.Y - float(y))
-    keep = c.C.copy()
-    flames(c, one, two, float(y) + 4)
-    c.C = keep * (1 - m)[..., None] + c.C * m[..., None]
+    sewn_flames(c, one, two, float(y) - 3, 34)
 
 
 def l_cuffed(c, o, colour=None, y=100):
@@ -1505,7 +1608,10 @@ NO_SHOE = ("boots", "sandals", "clogs")
 
 
 LAST = ("flameskirt", "skirt", "pleats", "tabs", "apron", "panel", "fringe")                 # what hangs over the legs
-OVER = ("stars", "smoky")                                                          # drawn on whatever is on top
+OVER = ("stars", "smoky", "curls", "tide", "mends", "dust")                                                          # drawn on whatever is on top
+
+
+GATHERS = ((9, 2.6, 1.0), (27, 3.4, 1.3), (47, 2.8, 1.1))                          # skirt folds at the waist: distance from the body's middle line, width, height
 
 
 def run(table, pieces, c, o):
@@ -1557,13 +1663,51 @@ class Outfit(Design):
         c.C = c.C * (1 - inside) + cloth.C * inside
         return c
 
+    def hanging(self):
+        """The colour of the skirt that goes on from the shirt below the belt, or None."""
+        for p in self.leg_pieces:
+            name, *a = p.split(":")
+            at = {"skirt": 2, "pleats": 1, "flameskirt": 0}.get(name)
+            if at is not None:
+                return (a[at] if len(a) > at and a[at] else self.cloth)
+        return None
+
+    def waistline(self):
+        """Where the belt, sash, rope or corset ends: below it the skirt's cloth begins."""
+        for p in self.torso_:
+            name, *a = p.lstrip("+").split(":")
+            if name in ("belt", "sash", "rope"):
+                return float(a[1]) if len(a) > 1 and a[1] else {"belt": 98.0, "sash": 94.0, "rope": 98.0}[name]
+            if name == "corset":
+                return (float(a[2]) if len(a) > 2 and a[2] else 106.0) - 3
+        return None
+
+    def gathers(self, c, xs, keep):
+        """The same folds on the shirt's foot and on the skirt's top, so the two sheets read as one cloth at the waist."""
+        for x, wide, high in xs:
+            d = c.dx(x)
+            c.H += high * max(0.5, self.folds) * np.exp(-(d / wide) ** 2) * keep
+
     def body(self, c):
-        return self.stuff(c).folds(self.folds) if self.folds else self.stuff(c)
+        self.stuff(c)
+        if not self.folds:
+            return c
+        if self.hanging() is None:
+            return c.folds(self.folds)
+        flat = c.H.copy()
+        c.folds(self.folds)
+        c.H = flat + (c.H - flat) * smooth(122, 100, c.Y)                          # loose folds end above the waist; the gathers carry on
+        self.gathers(c, [(m + s * u, w, h) for m in (FRONT, BACK) for s in (-1, 1) for u, w, h in GATHERS], smooth(96, 114, c.Y))
+        return c
 
     def torso(self):
         c = self.new(384, k=1)
         self.body(c)
-        c.soil(84, 128, 0.22)
+        low, waist = self.hanging(), self.waistline()
+        if low is None:
+            c.soil(84, 128, 0.22)
+        elif low.lower() != self.cloth.lower() and waist:
+            c.dye(smooth(waist - 1, waist + 1, c.Y), low, 0)
         if self.hem_ is not None:
             c.patch(c.band(121, 134), self.hem_ or self.trim, 1.3, 2)
         run(TORSO, [p for p in self.torso_ if not p.startswith("+")], c, self)
@@ -1662,7 +1806,16 @@ class Outfit(Design):
         long = max([float((p.split(":") + ["0"])[1] or 40) for p in tails if p.split(":")[0] in ("skirt", "pleats")] + [96.0 for p in tails if p.startswith("flameskirt")] or [0])
         c.part(1.0 if long < 60 else 0.2)                                          # under a long skirt the legs are one shape
         run(LEG, tails, c, self)
-        return c.part(0.55 if long < 60 else 0.35) if tails else c
+        if self.hanging() is not None:
+            self.gathers(c, [(x, w, h) for u, w, h in GATHERS for x in (64 - u, 128 + u)], smooth(min(long, 70.0), 14, c.Y))
+        if not tails:
+            return c
+        whole = c.C.copy()
+        c.part(0.55 if long < 60 else 0.35)
+        if self.hanging() is not None:                                             # at the waist the skirt is still one piece
+            down = smooth(2, 30, c.Y)[..., None]
+            c.C = whole * (1 - down) + c.C * down
+        return c
 
     def shoe(self, c):
         c.patch(c.band(ANKLE, 140), self.leather, 1.6, 2)

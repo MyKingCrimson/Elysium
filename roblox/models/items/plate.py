@@ -322,7 +322,7 @@ def shard(name, root, tip, width, tone, out=(0, -1, 0), thick=0.05, belly=0.55, 
         rise = thick * np.interp(u, [0, ridge_at, 1], [0, 1, 0]) * (0.55 + 0.45 * f(v))
         p = a + along * v[..., None] + side * (s * f(v) * width / 2)[..., None]
         return p + o * (rise + curl * v * v)[..., None]
-    return surface(name, base, us, list(vs), tone, relief=relief, thick=thick * 0.8, **kw)
+    return surface(name, base, us, list(vs), tone, relief=relief, thick=abs(thick) * 0.8, **kw)
 
 
 def disc(name, at, out, radius, profile, tone, segs=12, up=(0, 0, 1), edge=None, rings=None, **kw):

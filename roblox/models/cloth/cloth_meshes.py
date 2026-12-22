@@ -170,10 +170,10 @@ def lady_points(angles, rows, front, back, wide, train, out=0.0, power=1.3):
 
 LADY_ANGLES = (-74, -48, -20, 8, 36, 63, 90, 117, 144, 172, 200, 228, 254)
 LADY_OVER_ANGLES = (-40, -16, 8, 36, 63, 90, 117, 144, 172, 196, 220)
-LADY_UNDER = (2.00, 2.80, 0.52, 0.75)  # front, back, wide, train
+LADY_UNDER = (2.00, 2.42, 0.52, 0.62)  # front, back, wide, train
 # Two layers sewn into one cloth: one simulation, one mesh, and the upper layer can never sink through the lower one.
 LAYERED = {"LadyGown": (("LadyUnder", "#C4D0EA"), ("LadyOver", "#4E6CB8"))}  # each layer with its own dye, so the cloth is worn untinted
-LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 2.45, 0.62, 0.70, 0.055, 1.6)}
+LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 2.10, 0.62, 0.58, 0.055, 1.6)}
 
 
 def coat_tail_points():

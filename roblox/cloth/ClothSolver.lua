@@ -13,7 +13,7 @@ export type Config = {
 	Iterations: number, -- constraint passes per substep
 	Stretch: number, -- 0..1 how fully a link is pulled back to its length per pass
 	Bend: number, -- 0..1 how strongly a point is kept from folding onto the one two rows up
-	Step: number, -- fixed substep, seconds
+	Step: number, -- about how long a substep is, seconds; every frame gets at least one
 	MaxSteps: number, -- substeps per frame at most; the rest of the time is dropped
 	Teleport: number, -- studs a pin may jump in one frame before the cloth is re-hung
 	MaxStretch: number, -- a link is never left longer than this many times its length
@@ -24,9 +24,10 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- boxes: optional solid blocks (limbs with their armour). A point whose outward line runs through a block is moved out
 -- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
 -- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
+-- fall: optional, one vector per column: which way it falls and how hard (1 = Gravity), instead of straight down.
 -- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
 export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector }
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }? }
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }? }
 export type Cloth = {
 	cols: number,
 	rows: number,
@@ -36,7 +37,7 @@ export type Cloth = {
 	across: { number }, -- rest length to the point to the right
 	offset: { vector }, -- rest position relative to its column's pin
 	cfg: Config,
-	carry: number,
+	last: number, -- how long the last substep was, seconds
 	clock: number,
 }
 
@@ -50,7 +51,7 @@ end
 function ClothSolver.new(rest: { vector }, cols: number, rows: number, cfg: Config): Cloth
 	local cloth: Cloth = {
 		cols = cols, rows = rows, pos = table.clone(rest), prev = table.clone(rest),
-		down = {}, across = {}, offset = {}, cfg = cfg, carry = 0, clock = 0,
+		down = {}, across = {}, offset = {}, cfg = cfg, last = cfg.Step, clock = 0,
 	}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -145,8 +146,10 @@ end
 
 local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local cfg, cols, rows, pos, prev = cloth.cfg, cloth.cols, cloth.rows, cloth.pos, cloth.prev
-	local keep = math.max(0, 1 - cfg.Damping * h)
-	local fall = vector.create(0, -cfg.Gravity * h * h, 0)
+	local keep = math.max(0, 1 - cfg.Damping * h) * h / cloth.last
+	cloth.last = h
+	local pull = cfg.Gravity * h * h
+	local down, falls = vector.create(0, -pull, 0), env.fall
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
 	local boxes = env.boxes
@@ -160,7 +163,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 		local ripple = 1 + env.flutter * math.sin(cloth.clock * 7.3 + i * 1.7)
 		local air = (env.wind * ripple - velocity / h) * math.min(1, cfg.Drag * h)
 		prev[i] = p
-		pos[i] = p + velocity + fall + air * h
+		pos[i] = p + velocity + (if falls then falls[(i - 1) % cols + 1] * pull else down) + air * h
 	end
 	local late = env.late
 	for pass = 1, cfg.Iterations do
@@ -214,13 +217,14 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 	local jump = vector.magnitude(pins[1] - cloth.pos[1])
 	if jump > cfg.Teleport then
 		ClothSolver.hang(cloth, pins)
-		cloth.carry = 0
 		return 0
 	end
-	cloth.carry = math.min(cloth.carry + dt, cfg.Step * cfg.MaxSteps)
-	local steps = 0
+	if dt <= 0 then return 0 end
+	-- a whole number of substeps in every frame: a frame without one leaves the sheet behind its own pinned edge, which
+	-- shows as a tear and a tremble at 60 frames a second
 	local from = table.clone(cloth.pos)
-	local total = math.floor(cloth.carry / cfg.Step)
+	local total = math.clamp(math.ceil(dt / cfg.Step - 0.25), 1, cfg.MaxSteps)
+	local h = math.min(dt / total, cfg.Step * 1.25)
 	for n = 1, total do
 		-- pins glide from where they were to where they are, so a fast swing does not snap the top row
 		local share = n / total
@@ -228,9 +232,7 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 		for col = 1, cloth.cols do
 			moving[col] = from[col] + (pins[col] - from[col]) * share
 		end
-		substep(cloth, moving, cfg.Step, env)
-		cloth.carry -= cfg.Step
-		steps += 1
+		substep(cloth, moving, h, env)
 	end
 	-- last word, top down: no link may end a frame longer than it is, however hard the body moved
 	local pos, cols = cloth.pos, cloth.cols
@@ -239,7 +241,7 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 		local dist, most = vector.magnitude(delta), cloth.down[i] * cfg.MaxStretch
 		if dist > most then pos[i] = pos[i - cols] + delta * (most / dist) end
 	end
-	return steps
+	return total
 end
 
 return ClothSolver

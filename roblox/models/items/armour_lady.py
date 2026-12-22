@@ -68,7 +68,7 @@ def helm():
 # ===================================================================================== body
 WAIST = -0.40  # studs above the middle of the chest part: the girdle sits high, the line below it runs long
 # half width and depth by height, a finger outside the female torso (races thread's body_shape.RINGS)
-BODICE = [(-1.16, 1.015, 0.525), (-0.98, 1.005, 0.518), (-0.80, 0.905, 0.475), (-0.45, 0.825, 0.440), (-0.10, 0.925, 0.485), (0.15, 1.005, 0.518), (0.64, 1.015, 0.515), (0.80, 0.965, 0.480), (0.845, 0.80, 0.41), (0.85, 0.45, 0.25)]
+BODICE = [(-1.16, 1.015, 0.525), (-0.98, 1.005, 0.518), (-0.80, 0.895, 0.470), (-0.46, 0.805, 0.420), (-0.10, 0.915, 0.480), (0.15, 1.005, 0.518), (0.64, 1.015, 0.515), (0.80, 0.965, 0.480), (0.845, 0.80, 0.41), (0.85, 0.45, 0.25)]
 
 
 def girth(z, column, out=0.0):
@@ -84,16 +84,17 @@ def cuirass(name, centre, out):
         c.gilt = A.crests(fan, 9, 0.7) * smooth(0.06, 0.12, c.e) * smooth(0.42, 0.10, c.P[..., 2]) * (np.abs(fan) > 7)
         c.vine = A.tendrils(c.et - 0.115, c.x, 0.024, 0.26, 0.010) * smooth(0.06, 0.10, c.es)
         return A.flutes(fan, 9, 0.018) * smooth(0.06, 0.13, c.e) * smooth(0.55, 0.20, c.P[..., 2]) + border(c, 0.036, 0.020, 0.014)[0] - 0.010 * c.vine
-    return limb(name, [(-0.10, 0.975 + out, 0.565 + out), (0.08, 1.010 + out, 0.590 + out), (0.24, 1.025 + out, 0.600 + out), (0.46, 1.015 + out, 0.570 + out), (0.74, 0.985 + out, 0.515 + out)], (centre - 74, centre + 74), 5, us=13 if centre == 0 else 9, vs=7 if centre == 0 else 5, tone=BREAST, rims="btlr", thick=0.045,
+    return limb(name, [(-0.10, 0.990 + out, 0.572 + out), (0.08, 1.010 + out, 0.590 + out), (0.24, 1.025 + out, 0.600 + out), (0.46, 1.015 + out, 0.570 + out), (0.74, 0.985 + out, 0.515 + out)], (centre - 74, centre + 74), 5, us=13 if centre == 0 else 9, vs=7 if centre == 0 else 5, tone=BREAST, rims="btlr", thick=0.045,
                 sides=lambda v: 14 * (1 - min(v / 0.35, 1)) ** 1.5 + 22 * max(0, (v - 0.70) / 0.30) ** 1.6, low=lambda th: 0.17 - 0.16 * np.clip(1 - near(th, centre) / 60, 0, 1), high=lambda th: (-0.17 if centre == 0 else -0.06) * np.clip(1 - near(th, centre) / 40, 0, 1),
                 bulge=lambda th, z: (0.085 * np.exp(-((z - 0.20) / 0.24) ** 2) if centre == 0 else 0.0) * smooth(70, 25, near(th, centre)), relief=relief, layers=lambda c, h: [(c.gilt, A.GILT), (0.85 * c.vine, A.GILT), (rim_of(c, 0.036), A.GILT)])
 
 
-def waist_plate(name, centre, i):
-    """One of the plates that slide under each other from the chest to the belt, each narrower than the one above: together a long V."""
-    foot, half, out = 0.06 - 0.130 * i, 70 - 10 * i, 0.066 - 0.009 * i
-    return limb(name, [(z, girth(z, 1, out), girth(z, 2, out + 0.012 * lip)) for z, lip in ((foot - 0.10, 1), (foot, 0.4), (foot + 0.12, 0))], (centre - half, centre + half), 5, us=9 if centre == 0 else 7, vs=3, tone=SILVER if i % 2 == 0 else BREAST, rims="bs", thick=0.03,
-                sides=lambda v: 9 * (1 - v), low=lambda th: 0.06 - 0.15 * np.clip(1 - near(th, centre) / half, 0, 1), relief=lambda c: A.flutes(near(A.heading(c), centre), 9, 0.014) * smooth(0.03, 0.06, c.eb) + border(c, 0.020, 0.013, 0.010, "blr")[0], layers=lambda c, h: [(rim_of(c, 0.020, "blr"), A.GILT)])
+def waist_plate(i):
+    """One of five plates that go right round her, each sliding under the one above and narrower than it, down to the belt at the waist's narrowest point."""
+    foot, out = 0.13 - 0.118 * i, 0.064 - 0.009 * i
+    dip = lambda th: np.clip(1 - near(th, 0) / 78, 0, 1) ** 1.15 * (0.21 - 0.005 * i) + np.clip(1 - near(th, 180) / 78, 0, 1) ** 1.15 * 0.13  # long points before and behind, high over the hips
+    return limb(f"Waist{i}", [(z, girth(z, 1, out + 0.010 * lip), girth(z, 2, out + 0.018 * lip)) for z, lip in ((foot - 0.055, 1), (foot + 0.03, 0.3), (foot + 0.15, -1))], FULL, 5, us=[-180, -150, -120, -100, -80, -58, -36, -16, 0, 16, 36, 58, 80, 100, 120, 150, 180], vs=3, tone=SILVER if i % 2 == 0 else BREAST, rims="b", thick=0.03,
+                low=lambda th: -dip(th), high=lambda th: -dip(th), relief=lambda c: A.flutes(near(A.heading(c), 0), 12, 0.015) * smooth(0.03, 0.06, c.eb) + border(c, 0.022, 0.014, 0.010, "b")[0], layers=lambda c, h: [(rim_of(c, 0.022, "b"), A.GILT)])
 
 
 def hip_plate(i):
@@ -115,17 +116,17 @@ def torso():
     """Blue damask, a chest plate before and behind, waist plates narrowing to a jewelled girdle, hip plates and petals widening below it."""
     lace = lambda c: smooth(0.018, 0.009, np.abs(((c.P[..., 2] * 7 + np.abs(c.P[..., 1]) * 6) % 1) - 0.5) / 7) * (np.abs(c.P[..., 1]) < 0.17) * smooth(0.50, 0.40, c.P[..., 2]) * (c.P[..., 2] > WAIST)
     parts = [limb("Bodice", BODICE, FULL, 7, us=G.TORSO_US, vs=8, tone=SATIN, rims="", relief=lambda c: 0.012 * (noise(c.x, c.y, 1.5, 4) - 0.5) + 0.012 * lace(c), layers=lambda c, h: silk(c, h) + [(0.85 * smooth(0.50, 0.78, np.abs(c.P[..., 0])) * smooth(0.30, 0.0, c.P[..., 2]) * smooth(-0.95, -0.70, c.P[..., 2]), replace(SATIN, base="#141C38", light="#22305A", dark="#0A0E1E")), (0.9 * lace(c), SILVER)])]  # dark flanks draw the waist, the arms hide its outline
-    parts += [cuirass("Breast", 0, 0.0), cuirass("Backplate", 180, -0.01)] + [waist_plate(f"Waist{i}", 0, i) for i in range(4)] + [waist_plate(f"Spine{i}", 180, i) for i in range(4)] + [hip_plate(i) for i in range(2)]
+    parts += [cuirass("Breast", 0, 0.0), cuirass("Backplate", 180, -0.01)] + [waist_plate(i) for i in range(5)] + [hip_plate(i) for i in range(2)]
     # a collar plate round the back and sides of the neck, open before the throat: the whole jaw stays free (the head begins at 0.80)
     parts.append(limb("Collar", [(0.70, 0.94, 0.565), (0.80, 0.84, 0.62), (0.90, 0.745, 0.665), (0.99, 0.735, 0.68)], (66, 294), 2.8, us=13, vs=4, tone=BREAST, rims="tlr", back=True, thick=0.035, high=lambda th: -0.20 * np.clip((near(th, 180) - 60) / 54, 0, 1), relief=lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 12)) * smooth(0.02, 0.06, c.e), layers=lambda c, h: [(rim_of(c, 0.026, "tlr"), A.GILT)]))
     parts.append(limb("Neck", [(0.66, 0.74, 0.50), (0.755, 0.56, 0.47), (0.775, 0.50, 0.43)], FULL, 2.6, us=13, vs=3, tone=SATIN, rims="t", thick=0.03, layers=silk))
     for i, (sag, w) in enumerate(((0.10, 0.44), (0.22, 0.56))):  # two fine chains and a drop at the throat
         parts.append(roll(f"Chain{i}", [(-w, -0.60, 0.74), (-w * 0.55, -0.655, 0.72 - sag * 0.7), (0, -0.68, 0.70 - sag), (w * 0.55, -0.655, 0.72 - sag * 0.7), (w, -0.60, 0.74)], lambda u: 0.014 + 0.012 * np.abs(np.sin(u * math.pi * 17)), A.GILT, us=9, sides=4, thick=0))
     parts += [petal(f"Petal{t}", t, 18, -1.32, 0.040, SILVER, 0.16, -0.72) for t in (-80, -46, 46, 80)]  # none behind: the gown falls there
-    girdle = limb("Girdle", [(WAIST - 0.20, 0.885, 0.500), (WAIST - 0.10, 0.880, 0.505), (WAIST + 0.0, 0.875, 0.495)], FULL, 5, us=G.TORSO_US, vs=4, tone=A.GILT, rims="tb", thick=0.045, low=lambda th: -0.22 * np.clip(1 - near(th, 0) / 34, 0, 1), high=lambda th: -0.10 * np.clip(1 - near(th, 0) / 34, 0, 1),
+    girdle = limb("Girdle", [(WAIST - 0.18, 0.865, 0.482), (WAIST - 0.08, 0.850, 0.476), (WAIST + 0.02, 0.858, 0.480)], FULL, 5, us=G.TORSO_US, vs=4, tone=A.GILT, rims="tb", thick=0.045, low=lambda th: -0.22 * np.clip(1 - near(th, 0) / 34, 0, 1), high=lambda th: -0.10 * np.clip(1 - near(th, 0) / 34, 0, 1),
                   relief=lambda c: border(c, 0.024, 0.014, 0.010, "tb")[0] + 0.022 * smooth(0.055, 0.02, np.hypot((c.x % 0.17) - 0.085, c.y - c.height / 2)), layers=lambda c, h: [(smooth(0.050, 0.035, np.hypot((c.x % 0.34) - 0.17, c.y - c.height / 2)), replace(SATIN, rough=0.2, shine=0.9))])
     parts.append(girdle)
-    parts += stone(STEEL, (0, -0.575, WAIST - 0.20), (0, -1, 0), 0.085)
+    parts += stone(STEEL, (0, -0.550, WAIST - 0.19), (0, -1, 0), 0.085)
     drop = [(0, -0.60, WAIST - 0.33), (0, -0.68, -1.05), (0, -0.76, -1.42)]
     return parts + [roll("GirdleChain", drop, lambda u: 0.018 + 0.022 * np.abs(np.sin(u * math.pi * 6)) ** 2, A.GILT, us=13, sides=5, thick=0), disc("GirdleDrop", (0, -0.785, -1.50), (0, -1, 0), 0.085, [(1, -0.02), (0.85, 0.03), (0.5, 0.02), (0, 0.045)], A.GILT, 8)]
 
@@ -141,9 +142,9 @@ def pauldron():
     point = lambda deep: lambda th: -deep * np.clip(1 - near(th, 90) / 62, 0, 1)
     clear = lambda th: 0.30 * window(th, -90, 44, 24)  # the armpit stays open
     parts = [limb("Sleeve", [(-0.62, 0.478, 0.478), (0.0, 0.482, 0.482), (0.28, 0.482, 0.482)], FULL, 16, us=A.BOX, vs=4, tone=SATIN, rims="", layers=silk),
-             limb("Lame", [(-0.17, 0.555, 0.550), (0.02, 0.545, 0.540), (0.16, 0.530, 0.525)], FULL, 9, us=A.BOX, vs=3, tone=SILVER, rims="b", back=True, thick=0.035, low=lambda th: point(0.15)(th) + 0.10 * window(th, -90, 44, 24), **fluted(18, "b")),
-             limb("Cap", [(0.06, 0.590, 0.585), (0.24, 0.590, 0.585), (0.42, 0.575, 0.570), (0.57, 0.515, 0.510), (0.67, 0.360, 0.360), (0.735, 0.02, 0.02)], FULL, 6.0, us=[-180, -150, -128, -108, -90, -72, -52, -30, 0, 30, 52, 72, 90, 108, 128, 150, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
-    return parts + stone(STEEL, (0.600, 0, 0.36), (1, 0, 0.08), 0.060)
+             limb("Lame", [(-0.17, 0.545, 0.542), (0.02, 0.538, 0.535), (0.16, 0.528, 0.524)], FULL, 9, us=A.BOX, vs=3, tone=SILVER, rims="b", back=True, thick=0.035, low=lambda th: point(0.15)(th) + 0.10 * window(th, -90, 44, 24), **fluted(18, "b")),
+             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -150, -128, -108, -90, -72, -52, -30, 0, 30, 52, 72, 90, 108, 128, 150, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
+    return parts + stone(STEEL, (0.576, 0, 0.33), (1, 0, 0.08), 0.060)
 
 
 def bracer():
