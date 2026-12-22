@@ -520,3 +520,11 @@ Checked in a Studio playtest on the owner's PC, window in front, quality 21:
 - **Services reused / added:** none added. The mastery grades use the skills service.
 - **Budget status:** within 60 fps on this PC (capped at 60). Not measured: a run of the same scene before the change, a phone, script memory, network.
 - **Not done:** a two-player test, touch and gamepad, armour and long cloth during the new attacks; dashes, parkour, swing, riding, crafting and NPC idles are the next groups.
+
+## Dashes and parkour (installed Dec 22 2026, 18:43 Brussels)
+- Changed in the place: MoveBank (new), Locomotion, Parkour, ParkourClient, one line in CombatClient. Read back from the saved file: identical to the repo.
+- Tried in Play with the player: wall run on both sides (body settles at 1.45 studs from the wall within about 0.3 s), climb (1.36), kick-off, air dash, three vaults, slide, landing roll. Roll, side-hop, backflip, charge, blink and the wall poses with 7 weapon types. No errors.
+- Fps in Studio, player + 22 fighters: idle 60.0, all in the wall-run pose 60.0, 22 dashing spread out 58.7, 8 at once 58.3, 4 at once 60.0, all 22 in the same instant 48.6 to 54.7 (worst frame 82 ms). A mixed 22-at-once run gave 51.3 on High and 51.4 on Lowest.
+- The dips come with the afterimages in CombatClient (`ghost`), which clone the whole body, up to 138 parts in one frame. That code is older than this work. Next step: pool them and cap them by distance and quality.
+- Offline cost of Locomotion.update: running 21.8 to 22.9 us, wall run 10.0 to 14.0 us, climb 9.7 to 14.3 us per body per frame.
+- Not tested: two players, touch, gamepad, armour with long cloth, memory, network.
