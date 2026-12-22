@@ -66,9 +66,6 @@ def mooned(c):
     return N.rings(c, c.x, c.y - c.height * 0.72, (r * 0.30, r * 0.52), 0.012) + border(c)[0]
 
 
-CHIP = Tone("#8E84B4", "#D2CCEC", "#3C3654", rough=0.16, metal=0.0, streak=0, mottle=0.08, shine=0.3, edge=0.6)  # fresh breaks in black glass catch the light
-
-
 @dataclass
 class Smith:
     heavy: dict  # the metal's own heavy builders
@@ -113,7 +110,7 @@ SMITHS = {
                   ("Jack", "CoatCollar", "Breast", "Sun", "Gem", "Back", "Strap", "Belt", "Dial", "Sundial", "Gnomon"), ("Mask",), segs=16, cap=("Cap", "Sun", "CoatSleeve")),
     "Platinum": Smith(N.BUILDERS["Platinum"], N.PL, N.PL_RIM, N.PL_RIM, N.PLUM, N.BOOK, "arch", N.laced(0.15, 0.05), ("#5E3E64", "#8A5E92", "#4E3254", "#C9BFCB"),
                       ("Jack", "CoatCollar", "Breast", "Back", "Gem", "Strap", "Belt", "Cover", "Leaves", "Book"), ("Lattice",), cheeks=False, segs=8, cap=("High", "Crown", "CoatSleeve")),
-    "Obsidian": Smith(A.BUILDERS["Obsidian"], A.OB, A.OB, A.SOOT, A.CHAR, A.PITCH, "chip", dict(relief=flaked, layers=lambda c, h: [(smooth(0.045, 0.012, c.e + 0.020 * np.sin(c.x * 31 + 9 * c.y) * np.sin(c.y * 27)), CHIP)]), ("#6B696B", "#6B696B", "#5A565E", "#4A4452"),
+    "Obsidian": Smith(A.BUILDERS["Obsidian"], A.OB, A.OB, A.SOOT, A.CHAR, A.PITCH, "chip", dict(relief=flaked, layers=lambda c, h: [(A.broken(c), A.CHIP)]), ("#6B696B", "#6B696B", "#5A565E", "#4A4452"),
                       ("Coat", "Rib", "Blade", "Heart", "Collar", "Belt", "Gem", "Gourd"), ("Mask", "Slit"), flat=True, segs=6, cap=("Cap", "CoatSleeve", "Top", "Tie", "Knot")),
 }
 
@@ -279,14 +276,14 @@ def med_glove(m):
 def med_greave(m):
     boot = limb("Shaft", [(-0.60, 0.56, 0.57), (-0.1, 0.565, 0.575), (0.36, 0.56, 0.565)], FULL, 6, us=BOX, vs=3, tone=m.leather, rims="", relief=seams)
     return [boot, A.joint(m.cloth, KNEE)] + half_plate(m, "Shin", [(-0.56, 0.60, 0.63), (0.0, 0.605, 0.645), (0.44, 0.60, 0.63)], 4, 31, (-0.36, 0.16), 0.585, shape="lancet", n=5, us=7, belly=0.08) \
-        + [S.poleyn("Knee", [(0.30, 0.60, 0.635), (0.62, 0.605, 0.65), (0.96, 0.585, 0.61)], "lancet", m.deep, n=4.5, edge=lambda c: border(c, 0.030, 0.018, 0.012)[0])]
+        + [S.poleyn("Knee", [(0.30, 0.60, 0.635), (0.62, 0.605, 0.65), (0.96, 0.585, 0.61)], "lancet", m.main, n=4.5, edge=m.skin["relief"], layers=m.skin.get("layers"))]
 
 
 def med_boot(m):
-    toe = [(-0.14, 0.572, 0.450), (-0.42, 0.580, 0.42), (-0.70, 0.535, 0.335), (-0.89, 0.40, 0.235), (-0.965, 0.27, 0.10)]
+    toe = [(-0.34, 0.60, 0.400), (-0.54, 0.595, 0.36), (-0.72, 0.545, 0.30), (-0.90, 0.40, 0.19), (-0.965, 0.27, 0.002)]  # a cap from sole to sole
     parts = S.sole(m.leather, lambda c: groove(c.P[..., 2] + 0.075, 0.016, 0.012))
-    parts += A.shoe("Toe", m.main, toe, lambda c: border(c, 0.036, 0.022, 0.014, "b")[0], us=[0.13, 0.24, 0.36, 0.5, 0.64, 0.76, 0.87])
-    parts[-1].rims, parts[-1].thick = "lrbt", 0.04
+    parts += A.shoe("Toe", m.main, toe, lambda c: border(c, 0.036, 0.022, 0.014, "b")[0], us=A.ARCH)
+    parts[-1].rims, parts[-1].thick = "b", 0.04
     return parts
 
 
@@ -517,6 +514,9 @@ MARKS = {  # the lines cut into each metal's mask, by its plate outline ((distan
 }
 
 
+CREST_IN = dict(Copper=-0.24, Iron=-0.26, ColdIron=-0.22, CrimsonSteel=-0.28, Mithral=-0.10, Adamantine=-0.30, Platinum=-0.26, Obsidian=-0.08)  # tall crests grow out of the back of the hood, not behind it
+
+
 def arcane_helm(m):
     """A still metal mask in a fall of cloth, a circlet of the metal's own plates, the stone at the brow."""
     cloth = shade(m.cloth, 0.9)
@@ -537,7 +537,7 @@ def arcane_helm(m):
     eyes = [ribbon(f"Eye{s}", [(s * 0.09, -0.835, -0.037), (s * 0.28, -0.79, -0.057), (s * 0.47, -0.675, -0.018)][::s], lambda u: 0.026 + 0 * u, GEM_DIM, us=3, vs=2, rims="") for s in (-1, 1)]
     parts += A.visor(face, *eyes)
     parts.append(limb("Circlet", [(0.15, 0.71, 0.73), (0.205, 0.735, 0.755), (0.26, 0.71, 0.73)], FULL, 2.6, us=17, vs=3, tone=m.rim, rims="bt", thick=0.04))
-    return parts + ([] if m.name == "Steel" else m.crown(m)) + (BACKS[m.name](m) if m.name in BACKS else []) + stone(m, (0, -0.79, 0.27), (0, -1, 0.05), 0.08)
+    return parts + ([] if m.name == "Steel" else m.crown(m)) + S.small(BACKS[m.name](m) if m.name in BACKS else [], (0, CREST_IN.get(m.name, 0.0), 0)) + stone(m, (0, -0.79, 0.27), (0, -1, 0.05), 0.08)
 
 
 def points(m, plan, half=16, shape=None, z=0.20):
@@ -585,7 +585,7 @@ def crown_adamant(m):
     return points(m, both((0, 0.40), (45, 0.30), (90, 0.30), (135, 0.30)) + [(180, 0.30)], 15, "block")
 
 
-def halo(m, tone, radius=0.98, rays=32, at=(0, 0.66, 0.40)):
+def halo(m, tone, radius=0.98, rays=32, at=(0, 0.50, 0.46)):
     """A sun standing behind the head."""
     beam = lambda deg: 1 - 0.24 * (np.round(deg / (360 / rays)).astype(int) % 2)
     fan = lambda c: 0.022 * np.cos(c.u * math.pi * rays) * smooth(0.46, 0.38, c.v) - groove(np.abs(c.v - 0.42), 0.02, 0.0) + ridge(np.abs(c.v - 0.45), 0.02, 0.022) + ridge(np.abs(c.v - 0.56), 0.014, 0.014)
@@ -599,7 +599,7 @@ def crown_gold(m):
 
 def crown_silver(m):
     """The moon behind the head, horns up, and its small sister on the brow."""
-    great = [crescent(f"GreatMoon{f}", m.main, 0.70, 96, 0.17, (0, 0.68 + 0.02 * f, 0.36), (0, f, 0), relief=lambda c: border(c, 0.034, 0.018, 0.012, "bt")[0]) for f in (-1, 1)]
+    great = [crescent(f"GreatMoon{f}", m.main, 0.74, 96, 0.17, (0, 0.52 + 0.02 * f, 0.74), (0, f, 0), relief=lambda c: border(c, 0.034, 0.018, 0.012, "bt")[0]) for f in (-1, 1)]
     return great + [crescent("Moon", m.main, 0.20, 110, 0.065, (0, -0.80, 0.44), (0, -1, 0.12))]
 
 
@@ -759,8 +759,12 @@ def back_steel(m):
 
 
 def back_cold(m):
-    """Ice grown up behind the head, every splinter its own length."""
-    return [shard(f"Splinter{i}", (x * 0.55, 0.62, 0.08), (x, 0.86 + 0.10 * (i % 2), z), w, m.main, (0, -1, 0), thick=0.09, belly=0.62, us=3, rims="btlr", back=True, relief=m.skin["relief"]) for i, (x, z, w) in enumerate(((-0.96, 0.78, 0.26), (-0.72, 1.16, 0.30), (-0.34, 1.42, 0.30), (0.04, 1.66, 0.34), (0.44, 1.30, 0.30), (0.74, 1.02, 0.28), (1.00, 0.66, 0.24)))]
+    """Six forge nails, cold-hammered square, driven up through the back of the hood."""
+    out = []
+    for i, (x, z) in enumerate(((-0.70, 1.02), (-0.42, 1.36), (-0.14, 1.62), (0.14, 1.50), (0.42, 1.22), (0.70, 0.92))):
+        spine = [(x * 0.86, 0.80, 0.10), (x * 0.95, 0.80, 0.10 + (z - 0.10) * 0.62), (x, 0.80, z)]
+        out.append(I.cut(roll(f"Nail{i}", spine, lambda u: 0.105 * np.clip((1 - u) / 0.42, 0.04, 1), m.main, us=[0, 0.3, 0.58, 0.8, 1], sides=4, relief=lambda c: I.filed(c, 5, 30))))
+    return out
 
 
 def back_crimson(m):

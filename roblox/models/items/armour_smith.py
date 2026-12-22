@@ -661,10 +661,20 @@ def chipped(seed, chips=3, size=0.62):
     return relief
 
 
+CHIP = Tone("#8E84B4", "#D2CCEC", "#3C3654", rough=0.16, metal=0.0, streak=0, mottle=0.08, shine=0.3, edge=0.6)  # fresh breaks in black glass catch the light
+
+
+def broken(c):
+    """Where the edge of a flake has freshly chipped: bites of every size with whole edge between them, never a line."""
+    x, y = c.x + 0.37 * c.P[..., 2], c.y + 0.23 * c.P[..., 0]  # neighbours chip in different places
+    bite = np.clip((noise(x, y, 5.0, 17) - 0.50) * 3.2, 0, 1) * (0.55 + 0.9 * noise(x, y, 17.0, 23))
+    return smooth(0.004, -0.004, c.e - 0.075 * bite)
+
+
 def scarred(c, h):
-    """The crisp lip where two scars meet catches the light."""
+    """The crisp lip where two scars meet catches the light, and the chipped edge brighter still."""
     lip = h - ndimage.gaussian_filter(h, 3)
-    return [(0.75 * smooth(0.0006, 0.0022, lip) * smooth(0.02, 0.05, c.e), LIP)]
+    return [(0.75 * smooth(0.0006, 0.0022, lip) * smooth(0.02, 0.05, c.e), LIP), (broken(c), CHIP)]
 
 
 def slab(name, rows, at, width, seed=1, n=5.0, thick=0.075, tone=None, lift=0.02, turn=0.0, point=1.0):

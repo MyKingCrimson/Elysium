@@ -47,6 +47,14 @@ def inlaid(c, x, y, r):
     return -0.008 * c.ink
 
 
+def beams(c):
+    """Rays cut into plain gold, spreading from the foot of the plate, black in the cuts. Sets c.ink."""
+    r, turn = np.hypot(c.x, c.y + 0.10), np.arctan2(c.x, c.y + 0.10)
+    d = np.abs((turn / 0.30 + 0.5) % 1 - 0.5) * 0.30 * r
+    c.ink = smooth(0.016, 0.008, d) * smooth(0.24, 0.30, r) * smooth(0.05, 0.06, c.e)
+    return -0.014 * c.ink
+
+
 INK = lambda c, h: [(c.ink, NIELLO)]
 
 
@@ -157,7 +165,7 @@ def silver_greave():
     def shin(c):
         return side_rings(c, -0.62, (0.56, 0.78), 0.010, 116) + border(c, 0.034, 0.02, 0.014, "b")[0]
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.60, 0.62), (0.42, 0.58, 0.60)], FULL, 5.5, us=BOX, vs=4, tone=SI, relief=shin, rims="", layers=INK)]
-    parts.append(S.poleyn("Knee", [(0.10, 0.60, 0.635), (0.50, 0.605, 0.655), (0.98, 0.59, 0.62)], "lancet", SI, n=4.5, edge=lambda c: border(c, 0.030, 0.018, 0.012)[0]))
+    parts.append(S.poleyn("Knee", [(0.10, 0.60, 0.635), (0.50, 0.605, 0.655), (0.98, 0.59, 0.62)], "lancet", SI, n=4.5, edge=lambda c: rings(c, c.x, c.y - c.height * 0.66, (0.11, 0.19), 0.014) + border(c, 0.030, 0.018, 0.012)[0], layers=INK))
     parts.append(moon("CalfMoon", -0.44, 0.625, 0.64, 116, 48, 0.36, 0.42, SI_DEEP, n=5.5, us=9))
     return parts + [A.joint(NIGHT, KNEE)]
 
@@ -310,7 +318,7 @@ def gold_greave():
         c.gold = np.maximum(m * smooth(0.11, 0.12, c.eb), edge)
         return 0.024 * c.gold + 0.010 * m * np.clip(off / 0.05, 0, 1)
     parts = [limb("Greave", [(-0.60, 0.585, 0.59), (-0.15, 0.60, 0.62), (0.42, 0.58, 0.60)], FULL, 6, us=BOX, vs=4, tone=UNDER, relief=shin, rims="", layers=lambda c, h: [(c.gold, GO)])]
-    parts.append(S.poleyn("Knee", [(0.06, 0.60, 0.635), (0.50, 0.605, 0.66), (1.0, 0.59, 0.62)], "lancet", GO, n=4.5, edge=lambda c: border(c, 0.034, 0.020, 0.014)[0]))  # one ray per leg
+    parts.append(S.poleyn("Knee", [(0.06, 0.60, 0.635), (0.50, 0.605, 0.66), (1.0, 0.59, 0.62)], "lancet", GO, n=4.5, edge=lambda c: beams(c) + border(c, 0.034, 0.020, 0.014)[0], layers=lambda c, h: [(c.ink, UNDER)]))  # one ray per leg
     return parts + [A.joint(IVORY, KNEE)]
 
 
@@ -455,7 +463,7 @@ def platinum_greave():
         c.x = near(heading(c), 0) / 57 * 0.6 * np.sign(c.P[..., 0])
         return lattice(c, 0.19, 0.08, "b") + 0.016 * smooth(0.02, 0.0, np.abs(near(heading(c), 180) / 57 * 0.6))
     parts = [limb("Greave", [(-0.60, 0.58, 0.585), (-0.15, 0.595, 0.615), (0.42, 0.575, 0.595)], FULL, 5.5, us=BOX, vs=4, tone=PL, relief=shin, rims="", layers=lambda c, h: [(c.ink, PL_LINE)])]
-    parts.append(S.poleyn("Knee", [(1.0, 0.59, 0.62), (0.50, 0.605, 0.655), (0.10, 0.60, 0.635)], "lancet", PL_RIM, n=5, flip=True, edge=lambda c: border(c, 0.030, 0.018, 0.012)[0]))
+    parts.append(S.poleyn("Knee", [(1.0, 0.59, 0.62), (0.50, 0.605, 0.655), (0.10, 0.60, 0.635)], "lancet", PL, n=5, flip=True, edge=laced(0.15, 0.05)["relief"], layers=laced(0.15, 0.05)["layers"]))
     return parts + [A.joint(PLUM, KNEE)]
 
 

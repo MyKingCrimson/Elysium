@@ -1232,6 +1232,8 @@ hunk("ArmorVisuals", 1, [==[----------------------------------------------------
 local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
 	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
 
+local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
+
 local function optional(name)
 	local m = script.Parent:FindFirstChild(name)
 	return m and m:IsA("ModuleScript") and require(m) or nil
@@ -1247,9 +1249,9 @@ local function tellRace(char, equipment)
 	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest) or {}) do
 		tail = tail or OVER_TAIL[drape.kind] == true
 	end
-	-- every key in one call: a key left out counts as open. Only closed helms carry a visor hinge.
+	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
-		Tusks = helmModel ~= nil and helmModel.hinge ~= nil, Tail = tail })
+		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helm.look.helm] == true), Tail = tail })
 end
 
 ---------------------------------------------------------------------------
