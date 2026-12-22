@@ -115,6 +115,9 @@ def quoted(names) -> str:
 def main() -> None:
     types = ["Dagger", "Sword", "Mace", "Spear", "Greataxe"]
     metal_models = [t + m for t in types + TOOLS for m in METALS]
+    data = (ROOT / "src/shared/ItemModelData.lua").read_text()
+    unknown = [name for name in metal_models if f"\t{name} = {{" not in data]
+    assert not unknown, f"not in ItemModelData (run write_model_data.py --merge), the game would show the neutral model: {unknown}"
     turn = [w for w in WEAPONS if w not in KEEP_FACING] + [t + m for t in types for m in METALS]
     twins, service, weapons = (TEMPLATE.index(mark) for mark in ("-- 2. A left-limb twin", "-- 3. The service", "-- 5. Weapons for the hand"))
     callers = TEMPLATE.index("-- 4. Patch the live callers")
