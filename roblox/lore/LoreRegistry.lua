@@ -21,7 +21,7 @@ export type Registry = {
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
 	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
-	people: { [string]: { face: string, shirt: Color3?, parts: { number }?, body: number? } },
+	people: { [string]: any }, -- NpcOutfits.Person
 	greetings: { [string]: any },
 	scenes: { any },
 	foes: { [string]: any },

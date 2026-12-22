@@ -270,13 +270,35 @@ local function hangGear(rig: Model, id: string)
 	end
 end
 
--- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, worldLook: any, outfitId: string): Model?
+-- A named person's look: what NpcOutfits.people fixes wins over the spawn's own look.
+local function personLook(id: string, worldLook: any): (any, any)
 	local person = reg.people[id] or {}
 	local look = table.clone(worldLook or {})
-	look.face, look.parts = look.face or person.face, look.parts or person.parts
-	look.body = look.body or person.body
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
+	for key, value in pairs(person) do
+		look[key] = value
+	end
+	return person, look
+end
+
+-- Paints a skin tone no people has over a body.
+local function paintSkin(rig: Model, tone: Color3?)
+	local colors = tone and rig:FindFirstChildOfClass("BodyColors")
+	if tone and colors then
+		for _, part in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
+			(colors :: any)[part .. "Color3"] = tone
+		end
+	end
+	for _, part in ipairs(tone and rig:GetChildren() or {}) do
+		if tone and part:IsA("BasePart") then
+			part.Color = tone
+		end
+	end
+end
+
+-- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
+local function buildRig(id: string, race: string, worldLook: any, outfitId: string): Model?
+	local person, look = personLook(id, worldLook)
+	local clean = RaceBodies.cleanLook(race, look, true)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
@@ -311,6 +333,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 		quiet(hum)
 	end
 	RaceBodies.decorate(rig, race, clean)
+	paintSkin(rig, person.tone)
 	local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
 	if not okDress then
 		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
@@ -559,8 +582,10 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		end)
 		if ok and model then
 			local m = model :: Model
-			local look = RaceBodies.cleanLook(def.race or "Human", def.look or {}, true)
+			local person, own = personLook(id, def.look)
+			local look = RaceBodies.cleanLook(def.race or "Human", own, true)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
+			paintSkin(m, person.tone)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
 			hangGear(m, id)
 			m.Name = def.name

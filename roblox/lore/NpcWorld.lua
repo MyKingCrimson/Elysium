@@ -16,7 +16,7 @@ export type Spawn = {
 	offset: { number }?,    -- added to the place's offset
 	outfit: string,         -- NpcOutfits key
 	race: string?,          -- RaceData id, when the lore people is not a playable people
-	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair)
+	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair); NpcOutfits.people wins for named people
 	barks: string?,         -- Barks.places key
 	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
 	faction: string?,       -- Factions id, shown in the journal
@@ -103,18 +103,18 @@ local places: { [string]: Place } = {
 
 local spawns: { Spawn } = {
 	-- Hearthholm (The sealed keep) -------------------------------------------------------------------------------
-	{ id = "joe", outfit = "tavern", barks = "hearthholm", faction = "hearthholm", look = { skin = 3 } },
-	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
+	{ id = "joe", outfit = "tavern", barks = "hearthholm", faction = "hearthholm" },
+	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm" },
 	{ id = "smith", outfit = "brannock", barks = "hearthholm", faction = "hearthholm" },
 	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
 	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
-	{ id = "ancel", quest = "road_remembers", outfit = "waystation", faction = "viaticum", look = { skin = 4 } },
+	{ id = "ancel", quest = "road_remembers", outfit = "waystation", faction = "viaticum" },
 	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
-		outfit = "waystation", faction = "viaticum", look = { skin = 4 } },
+		outfit = "waystation", faction = "viaticum" },
 	-- The road (The road remembers) --------------------------------------------------------------------------------
-	{ id = "aldith", outfit = "innkeeper", barks = "gilded_path", faction = "viaticum", look = { skin = 5 } },
+	{ id = "aldith", outfit = "innkeeper", barks = "gilded_path", faction = "viaticum" },
 	{ id = "crew_lead", outfit = "paver", barks = "gilded_path", faction = "viaticum" },
 	{ id = "harl", outfit = "highwayman", onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
 	{ id = "tobin", outfit = "waystation", faction = "viaticum",
@@ -125,14 +125,14 @@ local spawns: { Spawn } = {
 	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor" },
 	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
 	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
-	{ id = "bettine", outfit = "villager", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
+	{ id = "bettine", outfit = "villager", barks = "auramvale", faction = "mafia" },
 	{ id = "lucan", outfit = "wharf", barks = "auramvale", faction = "mafia" },
 	{ id = "ottilie", outfit = "innkeeper", barks = "auramvale", faction = "mafia" },
 	{ id = "champion", outfit = "gladiator", barks = "auramvale", faction = "mafia", race = "Orc" },
-	{ id = "stallkeeper", outfit = "fey", race = "HighElf", look = { skin = 4 } },
+	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
-	{ id = "reeve", outfit = "villager", look = { skin = 1 } },
+	{ id = "reeve", outfit = "villager" },
 	{ id = "flayer", outfit = "mindflayer", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
 	-- Vessina Sangrata (The host drinks last) ----------------------------------------------------------------------------
@@ -159,12 +159,12 @@ local spawns: { Spawn } = {
 	{ id = "haggler", outfit = "aesir_trader", barks = "astorre" },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
 	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
-	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
+	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire" },
 	{ id = "ysolde", outfit = "road_blade", barks = "kairos", faction = "spire" },
 	{ id = "nim", outfit = "innkeeper", faction = "rebellion", onlyWhen = { stageAtLeast = { quest = "fog_parts", stage = "courier" } } },
-	{ id = "soulful", outfit = "quilted", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
-	{ id = "sorter", outfit = "thinking_machine", look = { skin = 6, hideHair = true } },
-	{ id = "luprecal", outfit = "kairos_lich", faction = "spire", look = { skin = 6 } },
+	{ id = "soulful", outfit = "quilted", faction = "rebellion", onlyWhen = { flag = "warned_courier" } },
+	{ id = "sorter", outfit = "thinking_machine", look = { hideHair = true } },
+	{ id = "luprecal", outfit = "kairos_lich", faction = "spire" },
 }
 
 -- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
