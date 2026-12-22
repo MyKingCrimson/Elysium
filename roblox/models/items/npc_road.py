@@ -160,21 +160,22 @@ def tobin_cape():
         cups += [S.bar(f"CupCord{i}", "Cloth", [(x * 0.8, 1.1, -0.28), (x, 1.12, z + 0.14)], [(0.014, 0.014)] * 2, segs=4, square=2, fine_family=CORD),
                  S.turned(f"Cup{i}", "Iron", [(0, 0.12), (0.125, 0.12), (0.105, -0.12), (0, -0.12)], 9, at=(x, 1.12, z), rot=(0, 14 * (-1) ** i, 0), fine_family=TIN,
                           fine_profile=[(0, -0.07), (0.1, -0.07), (0.11, 0.11), (0.125, 0.12), (0.12, 0.09), (0.105, -0.12), (0, -0.12)])]
-    return _on("UpperTorso", [cape, hood, rolls, straps, cups, _badge("Mark", (0, -0.535, 0.12), 0.25, RAIN_DARK)])
+    # the cord of road-coins he marked his way with, round his neck and round the mark: bare but for the last one
+    line = [(-0.44, -0.5, 0.74), (-0.4, -0.56, 0.42), (-0.36, -0.565, 0.0), (-0.2, -0.57, -0.27), (0, -0.575, -0.38), (0.2, -0.57, -0.27), (0.36, -0.565, 0.0), (0.4, -0.56, 0.42), (0.44, -0.5, 0.74)]
+    cord = S.bar("CoinCord", "Cloth", line, [(0.02, 0.018)] * len(line), side=(0, 0, 1), fine_family=CORD, follow=True)
+    knots = [S.stud((x, y - 0.015, z), 0.03, CORD, 0) for x, y, z in ((-0.38, -0.565, 0.2), (-0.29, -0.57, -0.13), (0.29, -0.57, -0.13), (0.38, -0.565, 0.2))]
+    last = _coin("LastCoin", (0, -0.6, -0.5), 0.12)
+    return _on("UpperTorso", [cape, hood, rolls, straps, cups, _badge("Mark", (0, -0.535, 0.12), 0.25, RAIN_DARK), cord, knots, last])
 
 
 def tobin_belt():
-    """The cord of road-coins he marked his way with is bare but for the last one; a flask, and bread in a cloth."""
+    """A flask, and bread in a cloth."""
     hide, rim = "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5"
-    line = [(-0.5, -0.61, 0.02), (-0.42, -0.68, -0.34), (-0.18, -0.69, -0.46), (0.06, -0.66, -0.32), (0.12, -0.61, 0.02)]
-    cord = S.bar("CoinCord", "Cloth", line, [(0.018, 0.016)] * 5, side=(0, 0, 1), fine_family=CORD, follow=True)
-    knots = [S.stud((x, y - 0.02, z), 0.026, CORD, 0) for x, y, z in ((-0.46, -0.65, -0.16), (-0.33, -0.69, -0.39), (-0.03, -0.68, -0.39), (0.09, -0.65, -0.16))]
-    last = _coin("LastCoin", (-0.18, -0.71, -0.56), 0.1)
     flask = S.turned("Flask", "Leather", [(0, 0.3), (0.06, 0.28), (0.07, 0.16), (0.19, 0.02), (0.2, -0.16), (0.12, -0.27), (0, -0.28)], 9, at=(0.64, -0.79, -0.24), rot=(0, 7, 0), fine_family="Leather#8A5A3A~s3~h0.5")
     sling = S.bar("FlaskSling", "Leather", [(0.6, -0.6, 0.1), (0.63, -0.74, 0.12), (0.67, -0.8, -0.0)], [(0.035, 0.014)] * 3, side=(1, 0, 0), fine_family=rim)
     bread = _pouch("Bread", (-0.72, -0.74, -0.24), 0.2, 0.24, "Cloth#D9CDB2~s1.6")
     buckle = S.loop("Buckle", "Brass", lambda u: (0.28 + 0.1 * _round(np.sin(2 * np.pi * u), 0.45), -0.615 + 0 * u, 0.06 + 0.12 * _round(np.cos(2 * np.pi * u), 0.45)), (0.022, 0.02), 10, 4, families=[K.BRASS])
-    return _on("LowerTorso", [_belt("Belt", 0.06, hide, rim), buckle, cord, knots, last, flask, sling, bread])
+    return _on("LowerTorso", [_belt("Belt", 0.06, hide, rim), buckle, flask, sling, bread])
 
 
 # --------------------------------------------------------------------------

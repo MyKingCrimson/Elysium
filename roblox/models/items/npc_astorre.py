@@ -14,7 +14,7 @@ import sculpt as S
 import weapon_kit as K
 from npc_brewham import _box
 from npc_gear import _band, _on, _round, _skirt
-from npc_road import _belt, _pouch
+from npc_road import _belt, _head, _pouch
 from npc_vessina import _cape, _collar, _hem, _sash
 
 WORKSHOP = S
@@ -165,6 +165,25 @@ def orrin():
     return _on("UpperTorso", [front(-1), front(1), yoke, rack, rolls, ties, ribbon, straps])
 
 
+def orrin_loupe():
+    """His reading glass, pushed up on its strap: both eyes stay free, because his face is his only answer."""
+    lift = lambda a: np.interp(np.abs(a), (0, 50, 80, 180), (0.03, 0.03, 0.045, 0.1))
+    pol = lambda a: np.interp(np.abs(a), (0, 60, 180), (60, 66, 82))
+
+    def ring(u):
+        a = (u - 0.5) * 360
+        return _head(a, pol(a), lift(a))
+    strap = S.loop("LoupeStrap", "Leather", ring, (0.045, 0.014), 20, 4, side=(0, 0, 1), square=5, families=["Leather#5E4630~s4~h0.4"])
+    at = np.array(_head(-19, 57, 0.075))
+    out = np.array((-0.3, -0.85, 0.45)) / np.linalg.norm((-0.3, -0.85, 0.45))
+    right = np.cross((0, 0, 1), out) / np.linalg.norm(np.cross((0, 0, 1), out))
+    up = np.cross(out, right)
+    rim = S.loop("LoupeRim", "Brass", lambda u: tuple(at[k] + 0.15 * (np.sin(2 * np.pi * u) * right[k] + np.cos(2 * np.pi * u) * up[k]) for k in range(3)), (0.026, 0.034), 14, 6, side=tuple(out), families=[BRASS])
+    glass = S.skin("LoupeGlass", "Bone", lambda u, v: tuple(at[k] + 0.14 * u * (-np.sin(2 * np.pi * v) * right[k] + np.cos(2 * np.pi * v) * up[k]) + (0.012 + 0.018 * (1 - u * u)) * out[k] for k in range(3)),
+                   (0.02, 1), np.linspace(0, 1, 13), 0.02, None, ["Bone#A9BBB8~r0.25~h0.05"])
+    return _on("Head", [strap, rim, glass])
+
+
 def orrin_skirt():
     """A scholar's gown to the shins, charcoal at the cuffs of it; the reading glass and a bag of rubbing chalk."""
     smear = lambda u, v: (S.noise(u * 7, v * 22, 1.0, 8) > 0.45) & (np.abs(v - 0.5) < 0.2) & (u > 0.2) & (u < 0.6)
@@ -234,8 +253,8 @@ def _kilt(u, v):
 
 
 ITEMS = {"NpcTolliverHat": tolliver_hat, "NpcTolliver": tolliver, "NpcTolliverBelt": tolliver_belt, "NpcGunnhild": gunnhild, "NpcGunnhildApron": gunnhild_apron,
-         "NpcOrrin": orrin, "NpcOrrinSkirt": orrin_skirt, "NpcHaggler": haggler, "NpcHagglerPad": haggler_empty, "NpcHagglerKilt": haggler_belt}
+         "NpcOrrin": orrin, "NpcOrrinSkirt": orrin_skirt, "NpcOrrinLoupe": orrin_loupe, "NpcHaggler": haggler, "NpcHagglerPad": haggler_empty, "NpcHagglerKilt": haggler_belt}
 UNIT_OF = {"NpcTolliverHat": "Head", "NpcTolliver": "UpperTorso", "NpcTolliverBelt": "LowerTorso", "NpcGunnhild": "UpperTorso", "NpcGunnhildApron": "LowerTorso",
-           "NpcOrrin": "UpperTorso", "NpcOrrinSkirt": "LowerTorso", "NpcHaggler": "UpperTorso", "NpcHagglerPad": "UpperArm", "NpcHagglerKilt": "LowerTorso"}
+           "NpcOrrin": "UpperTorso", "NpcOrrinSkirt": "LowerTorso", "NpcOrrinLoupe": "Head", "NpcHaggler": "UpperTorso", "NpcHagglerPad": "UpperArm", "NpcHagglerKilt": "LowerTorso"}
 MAP_SIZE = {name: 256 if UNIT_OF[name] in ("Head", "UpperArm") else 512 for name in ITEMS}
 S.CAGE_OF.update({name: {"LowerTorso": 0.12}.get(part, 0.05) for name, part in UNIT_OF.items()})  # in shares of the body part
