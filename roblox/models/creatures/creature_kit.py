@@ -8,6 +8,7 @@ draw_all, build_skinned, pick, roblox_axes.
 from __future__ import annotations
 
 import json
+import copy
 import math
 import multiprocessing
 import sys
@@ -157,9 +158,9 @@ def slab(m: Mesh, surface, na, nb, thick, size, at=0.0, outward=None, paint=None
         m.f.append(tuple(quad if sign > 0 else quad[::-1])), m.uv.append(uv if sign > 0 else uv[::-1])
 
 
-def tube(m: Mesh, point, radius, axis, s0, s1, rows, segs, length, girth, dome0=True, dome1=True, at=0.0, flip=False):
+def tube(m: Mesh, point, radius, axis, s0, s1, rows, segs, length, girth, dome0=True, dome1=True, at=0.0, flip=False, stops=None):
     """A limb piece from s0 to s1 with rounded ends that sit inside its neighbours, so a bent joint shows no gap."""
-    stops = [(s, 1.0, 0.0) for s in np.linspace(s0, s1, rows)]
+    stops = [(s, 1.0, 0.0) for s in (np.linspace(s0, s1, rows) if stops is None else stops)]
     if dome0:
         stops.insert(0, (s0, .72, -.45))
     if dome1:
@@ -188,7 +189,7 @@ class Limb:
         self.q = smooth_path([tuple(p) + (r,) for p, r in zip(path, radii)], 30)
         # bends as wide as the limb is thick: tighter ones fold the skin through itself
         run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1))))
-        near = np.exp(-((run[:, None] - run[None]) / (self.q[:, 3:] * 1.1)) ** 2 / 2)
+        near = np.exp(-((run[:, None] - run[None]) / (self.q[:, 3:] * (2.4 if kind == "nail" else 1.1))) ** 2 / 2)
         near *= np.minimum(run, run[-1] - run)[:, None] >= np.abs(run[:, None] - run[None]) - 1e-9  # even on both sides, so the ends stay put
         self.q[:, :3] = near @ self.q[:, :3] / near.sum(1)[:, None]
         t = np.gradient(self.q[:, :3], axis=0)
@@ -210,6 +211,21 @@ class Limb:
         t = t / np.linalg.norm(t)
         a = a - t * a.dot(t)
         return q[:3], float(q[3]), t, a / np.linalg.norm(a)
+
+    def straight(self):
+        """The same limb pulled straight."""
+        out = copy.copy(self)
+        run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1))))
+        out.q = np.c_[np.zeros((len(run), 2)), run, self.q[:, 3]]
+        out.t, out.a = np.tile((0, 0, 1.0), (len(run), 1)), [np.array((1.0, 0, 0))] * len(run)
+        return out
+
+    def rows(self, count):
+        """Shares of the length for a light mesh: many where the limb bends, few where it is straight."""
+        turn = np.arccos(np.clip((self.t[1:] * self.t[:-1]).sum(1), -1, 1))
+        turn = np.convolve(turn, np.hanning(9) / np.hanning(9).sum(), "same")
+        gone = np.concatenate([[0], np.cumsum(1 / len(turn) + 1.1 * turn / max(turn.sum(), 1e-6))])
+        return np.interp(np.linspace(0, gone[-1], count), gone, np.linspace(0, 1, len(gone)))
 
     def axis(self, s):
         middle, _, t, _ = self._at(s)
@@ -465,7 +481,8 @@ _JOBS: list = []  # what the drawing processes work through
 
 
 def draw_all(jobs) -> list[dict]:
-    """jobs = [(name, mesh, draw(Mesh, fine), weigh(points) -> bone name or {bone: weights}, name of the part it shares its texture with or None)], drawn on all cores."""
+    """jobs = [(name, mesh, draw(Mesh, fine), weigh(points) -> bone name or {bone: weights}, name of the part it shares its texture with or None,
+    draw for the bake or None)], drawn on all cores. The last one is the same surface pulled straight: tight knees do not bake cleanly."""
     _JOBS[:] = jobs
     with multiprocessing.get_context("fork").Pool() as pool:
         return pool.map(_draw, range(len(jobs)), 1)
@@ -473,15 +490,17 @@ def draw_all(jobs) -> list[dict]:
 
 def _draw(k):
     name, mesh, draw, weigh, *share = _JOBS[k]
-    share = share[0] if share else None
-    low, high = Mesh(), Mesh()
+    share, straight = (*share, None, None)[:2]
+    low, high, bake_low = Mesh(), Mesh(), Mesh()
     draw(low, False)
     if share is None:
-        draw(high, True)
+        (straight or draw)(high, True)
+        if straight:
+            straight(bake_low, False)
     weights = weigh(np.array(low.v))
     if isinstance(weights, str):
         weights = {weights: np.ones(len(low.v))}
-    return {"name": name, "mesh": mesh, "low": low, "high": high, "share": share, "weights": weights}
+    return {"name": name, "mesh": mesh, "low": low, "bake_low": bake_low if straight else low, "high": high, "share": share, "weights": weights}
 
 
 def pick(table, rest, name):
@@ -535,9 +554,29 @@ def roblox_axes(v) -> list:
     return [round(float(-v[0]), 4), round(float(v[2]), 4), round(float(v[1]), 4)]
 
 
-def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None) -> dict:
+def _thinned(bpy, ob, name, share):
+    """A copy with fewer triangles, on the same bones and textures."""
+    thin = ob.copy()
+    thin.data = ob.data.copy()
+    thin.name = thin.data.name = name
+    bpy.context.scene.collection.objects.link(thin)
+    bpy.ops.object.select_all(action="DESELECT")
+    thin.select_set(True)
+    bpy.context.view_layer.objects.active = thin
+    fewer = thin.modifiers.new("Fewer", "DECIMATE")
+    fewer.ratio, fewer.use_collapse_triangulate = share, True
+    thin.modifiers.move(len(thin.modifiers) - 1, 0)
+    bpy.ops.object.modifier_apply(modifier="Fewer")
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    return thin
+
+
+def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None,
+                  lighter: dict | None = None) -> dict:
     """Bakes the parts and joins them into one skinned mesh for each value of their "mesh", all on one skeleton that rests unrotated around root.
-    map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
+    map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. lighter = {"Mid": .4}: the same body with that
+    share of its triangles for further away, in <name>_<mesh>Mid.fbx. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
     import bpy
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -552,7 +591,7 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
         lows, highs = [], []
         for i, p in enumerate(own):  # apart, so no ray meets a neighbour
             shift = np.array((i % 8 * 45.0, i // 8 * 45.0, 0))
-            (low, corners), (high, _) = (_apart(bpy, m) if m.patch else (m, None) for m in (p["low"], p["high"]))
+            (low, corners), (high, _) = (_apart(bpy, m) if m.patch else (m, None) for m in (p["bake_low"], p["high"]))
             lows.append(make_object(bpy, p["name"], low, shift)), highs.append(make_object(bpy, p["name"] + "_fine", high, shift, uv=False))
             if corners:
                 lows[-1].data.normals_split_custom_set(corners)
@@ -599,11 +638,15 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
         ob.modifiers.new("Skin", "ARMATURE").object = rig
         v = np.array([w.co for w in ob.data.vertices])
         lo, hi = v.min(0), v.max(0)
-        listing[mesh] = {"mesh": stem, "size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2), "triangles": sum(len(f.vertices) - 2 for f in ob.data.polygons), "bones": len(kept)}
+        listing[mesh] = {"mesh": stem, "size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2), "triangles": sum(len(f.vertices) - 2 for f in ob.data.polygons), "bones": len(kept), "detail": "Near"}
         finished.append((stem, ob, rig))
+        for far, share in (lighter or {}).items():
+            thin = _thinned(bpy, ob, f"{stem}{far}", share)
+            listing[mesh + far] = listing[mesh] | {"mesh": f"{stem}{far}", "triangles": len(thin.data.polygons), "detail": far}
+            finished.append((f"{stem}{far}", thin, rig))
     data = {"about": "Studs, Roblox axes, measured from the HumanoidRootPart of the sleeper it sits on (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the skin a bone carries. Every bone rests unrotated; `in` = the meshes that have it: "
                      "a bone that is in more than one gets the same Transform in each.",
-            **more, "triangles": sum(m["triangles"] for m in listing.values()), "meshes": listing,
+            **more, "triangles": sum(listing[m]["triangles"] for m in meshes), "meshes": listing,
             "parts": {bone: {"parent": bones[bone][1], "pivot": turn(bones[bone][0] - root),
                              "centre": turn((carried[bone][:3] / carried[bone][3] if bone in carried else bones[bone][0]) - root), "in": [f"{name}_{m}" for m in home[bone]],
                              **({"along": turn(along[bone])} if along and bone in along else {})} for bone in order if bone in home}}

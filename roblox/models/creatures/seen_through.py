@@ -9,7 +9,7 @@ from __future__ import annotations
 import collections
 import math
 
-import bpy  # noqa: F401  mathutils comes with it
+import bpy  # noqa: F401 pylint: disable=unused-import  mathutils comes with it
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree

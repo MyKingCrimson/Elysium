@@ -17,15 +17,16 @@ from pathlib import Path
 
 import numpy as np
 
-from creature_kit import (FLESH, GAP, ROUGH, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, fan_plate, mix, rgb, roll_point,
+from creature_kit import (FLESH, GAP, ROUGH, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, mix, rgb, roll_point,
                           smooth_step, tube)
 from tiled_body import TiledBody
 
 NAME = "FieldKeeper"
 MAP_SIZE = {"Body": 1024, "Eye": 256}
+LIGHTER = {"Mid": .4, "Far": .13}  # shares of the triangles for further away
 ROOT = np.array((0, 0, 3.0))  # the sleeper's HumanoidRootPart
-CAGE = {"Skin": .16, "Fan": .06, "Eye": .05, "Lid": .05}  # studs the bake rays start outside the light mesh; under a plate the next skin is near
-CAGE_LIMB = .07
+CAGE = {"Skin": .16, "Eye": .05, "Lid": .05}  # studs the bake rays start outside the light mesh; under a plate the next skin is near
+CAGE_LIMB = .15
 CAGE_REST = .16
 
 # the spine from the tail end up, over and down onto the sleeper's head, and the body's half width and half depth along it
@@ -43,6 +44,7 @@ EYE_RADIUS, LID_RADIUS, SOCKET_RADIUS = .275, .305, .34
 LID_REST = {"LidUpper": (42, 125), "LidLower": (-125, -36)}  # degrees round the eye's sideways axis: edge and hidden end
 HEAD_SCALE = 1.34
 HEAD_WAY = np.array((.03, -.93, -.36))  # where the head points
+LEG_ANGLE = .75  # where on the bare skin a leg begins: 0 = the side, half pi = the belly
 LEG_DROP = .55  # the drawing's leg heights were measured on a sleeper held off the floor
 ARMS = {  # base first, blunt tip last
     "ArmRight": ((.9, 1.1, 6.6), (1.9, .3, 6.7), (2.35, -.5, 5.7), (2.2, -.85, 4.3), (2.1, -.8, 3.0), (1.75, -.75, 2.2), (1.35, -.8, 2.0)),
@@ -85,13 +87,14 @@ def flesh(u, an):
     w, dp = width(u) * b * np.maximum(end, .02), depth(u) * b * 1.1 * np.maximum(end, .02)
     front = np.maximum(0, s)
     mid = np.exp(-(co / .34) ** 2) * front
-    fold = .05 * front * np.sin(u * 19 * ROWS + 3 * np.sin(co * 3)) * (.4 + .6 * np.abs(co))
-    lobe = .1 * front * np.sin(co * 7 + u * 9)
+    calm = 1 - .85 * np.exp(-((u - .42) / .09) ** 2)  # where the body bends most the belly is smooth, or its folds would meet
+    fold = .03 * calm * front * np.sin(u * 19 * ROWS + 3 * np.sin(co * 3)) * (.4 + .6 * np.abs(co))
+    lobe = .1 * calm * front * np.sin(co * 7 + u * 9)
     out = dp * s * (1 - .42 * mid) + (fold + lobe) * dp + .14 * width(u) * co * co * (.35 + .65 * smooth_step(-.5, .1, s)) + .1
     room = .55 / np.maximum(SKIN.bend(u), 1e-3)  # where the back curls over, the belly must not fold into itself
     out = np.where(out > 0, room * np.tanh(out / room), out)
     q = p + si * (w * co * (1 + .04 * np.sin(u * 47 + co * 3)))[..., None] + n * out[..., None]
-    return q, mix(FLESH, .3 + .55 * ring ** .45 - .3 * mid + 3 * fold + .16 * clouds(q, 2.2))
+    return q, mix(FLESH, .3 + .55 * ring ** .45 - .3 * mid + 5 * fold + .16 * clouds(q, 2.2))
 
 
 def _big(u):
@@ -243,8 +246,8 @@ SHARP = lambda name: 52 if name.startswith("Plate") else 45 if name.startswith((
 def parts() -> list[dict]:
     jobs = []
 
-    def add(name, draw, weigh, share=None, mesh="Body"):
-        jobs.append((name, mesh, draw, weigh, share))
+    def add(name, draw, weigh, share=None, mesh="Body", straight=None):
+        jobs.append((name, mesh, draw, weigh, share, straight))
 
     # ---- the skin with its plates
     def skin_sheet(skin):
@@ -262,7 +265,7 @@ def parts() -> list[dict]:
             return
         rows, cols = skin.share.shape
         for row, u, ring in ((0, 1.0, range(cols)), (rows - 1, .004, range(cols - 1, -1, -1))):
-            m.fan([row * cols + j for j in ring], COURSE.frame(u)[0], rgb(FLESH[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
+            m.fan([row * cols + j for j in ring], COURSE.frame(u)[0] if row == 0 else skin.points[-1].mean(0), rgb(FLESH[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
         kept["skin"] = skin
 
     def weigh_skin(v):
@@ -273,12 +276,6 @@ def parts() -> list[dict]:
         return skin_weights(pick(skin.share), pick(skin.lift), pick(skin.plate), pick(skin.base))
     add("Skin", draw_skin, weigh_skin)
 
-    def draw_fan(m, fine):
-        p, n, d, si = COURSE.frame(.03)
-        for k, (an, long) in enumerate(((0, .62), (.55, .6), (-.55, .6), (1.0, .42), (-1.0, .42))):
-            way = -d * math.cos(an) + si * math.sin(an)
-            fan_plate(m, fine, p + way * long * .6 - n * (.05 + .02 * abs(an)), -n + np.array((0, 0, .1)), way, long, long * .42, GAP * 4 * k)
-    add("Fan", draw_fan, lambda v: "TailEnd")
 
     def draw_collar(m, fine):  # soft rolls, so no gap shows behind the folds
         centre = _fold_centre()
@@ -368,10 +365,14 @@ def parts() -> list[dict]:
 
     for name, (path, radius, like, split) in legs().items():
         limb = crooked(path, radius)
+        limb.q[:, 3] *= 1 + .9 * (1 - smooth_step(0, .15, np.linspace(0, 1, len(limb.q))))  # a soft foot of skin
         near = _near(limb, 100)
         long = 3.6 if split else 4.2
-        weigh = (lambda v, near=near, name=name, elbow=path[2]: chain(near(v), [0, near([elbow])[0]], [name, name + "Tip"], .05)) if split else (lambda v, name=name: name)
-        add(name, lambda m, fine, limb=limb, long=long: tube(m, limb.point, limb.radius, limb.axis, 0, 1, 150 if fine else 17, 18 if fine else 6, long, .85, False, True), weigh, None if name == like else like)
+        weigh = (lambda v, near=near, name=name, elbow=path[3], body=nearest_segment(path[0]): chain(near(v), [0, .05, near([elbow])[0]], [body, name, name + "Tip"], .045)) if split else (
+            lambda v, near=near, name=name, body=nearest_segment(path[0]): chain(near(v), [0, .05], [body, name], .045))
+        def draw_leg(m, fine, shape=limb, limb=limb, long=long):
+            tube(m, _soft_foot(shape), shape.radius, shape.axis, 0, 1, 170 if fine else 26, 18 if fine else 6, long, .85, False, True, stops=None if fine else limb.rows(26))
+        add(name, draw_leg, weigh, None if name == like else like, straight=functools.partial(draw_leg, shape=limb.straight()))
 
     for name in ARMS:
         limb = arm(name)
@@ -380,6 +381,17 @@ def parts() -> list[dict]:
         add(name, lambda m, fine, limb=limb: tube(m, limb.point, limb.radius, limb.axis, 0, 1, 320 if fine else 40, 30 if fine else 10, limb.length, 1.05, False, True),
             lambda v, near=near, names=names: chain(near(v), np.linspace(0, 1, ARM_PIECES + 1)[:-1], names, .055))
     return draw_all(jobs)
+
+
+def _soft_foot(limb):
+    """The leg as it is, but its first part is still skin."""
+    def point(s, t):
+        v, colour, rough = limb.point(s, t)
+        skin = 1 - float(smooth_step(.04, .17, s))
+        middle = limb.axis(s)[0]
+        v = v + (v - middle) * .05 * skin * math.sin(s * 260)
+        return v, colour * (1 - skin) + mix(FLESH, .45 + .2 * math.sin(s * 260)) * skin, rough + (ROUGH["flesh"] - rough) * skin
+    return point
 
 
 def _near(limb, steps):
@@ -396,8 +408,22 @@ def legs() -> dict:
             out[f"Grip{row}{side}"] = (((s * .55, 1.0, z + .25), (s * 1.45, 1.15, z + .75), (s * 2.2, .35, z + .35), (s * 2.12, -.62, z + .1), (s * 1.25, -.82, z + .05), (s * reach, -.66, z + drop)), .135, "Grip1Right", True)
         out["Grip4" + side] = (((s * .5, 1.2, 1.7), (s * 1.5, 1.5, 2.2), (s * 2.0, .5, 1.5), (s * 1.35, -.6, 1.55), (s * .55, -.68, 1.35)), .13, "Grip4Right", True)
     for name, (z, s, wide) in SPARES.items():
-        out[name] = (((s * .8, 1.7, z), (s * 2.0 * wide, 1.9, z + 1.1), (s * 2.7 * wide, 1.0, z + .5), (s * 2.45 * wide, .2, z - .5), (s * 1.75 * wide, 0, z - .9)), .15, "Spare1Right", False)
-    return {name: ([np.array(q) - np.array((0, 0, LEG_DROP)) for q in path], *rest) for name, (path, *rest) in out.items()}
+        out[name] = (((s * .8, 1.5, z), (s * 2.0 * wide, 1.9, z + 1.1), (s * 2.7 * wide, 1.0, z + .5), (s * 2.45 * wide, .2, z - .5), (s * 1.75 * wide, 0, z - .9)), .15, "Spare1Right", False)
+    return {name: (_from_under_the_edge([np.array(q) - np.array((0, 0, LEG_DROP)) for q in path]), *rest) for name, (path, *rest) in out.items()}
+
+
+def _from_under_the_edge(path) -> list:
+    """A leg grows out of the bare skin beside the belly and passes below the edge of the plates, never through them."""
+    s = np.sign(path[0][0])
+    u = float(COURSE.share([path[0]])[0])
+    _, n, _, si = SKIN.frame(np.array(u))
+    out = si * s * np.sign(si[0])
+    root = flesh(np.array([u]), np.array([LEG_ANGLE if (si[0] > 0) == (s > 0) else math.pi - LEG_ANGLE]))[0][0]
+    hip = SKIN.base(u, s) + n * .34 + out * .16
+    knee = path[1]
+    edge = SKIN.base(float(COURSE.share([knee])[0]), s)
+    knee = knee + n * max(0, .38 - float((knee - edge) @ n))
+    return [root - (hip - root) * .3, hip, knee, *path[2:]]
 
 
 @functools.lru_cache(None)
@@ -472,7 +498,7 @@ def skeleton() -> dict:
     for name, (path, _, _, split) in legs().items():
         bones[name] = path[0], nearest_segment(path[0])
         if split:
-            bones[name + "Tip"] = path[2], name
+            bones[name + "Tip"] = path[3], name
     for name in ARMS:
         limb = arm(name)
         for k in range(ARM_PIECES):
@@ -492,7 +518,7 @@ def _arm_reach() -> dict:
 
 
 def build(folder: Path) -> dict:
-    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, _cage, lambda name: 180 if name == "Skin" else 88, {"rootAboveGround": float(ROOT[2])}, _arm_reach())
+    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, _cage, lambda name: 180 if name == "Skin" else 88, {"rootAboveGround": float(ROOT[2])}, _arm_reach(), LIGHTER)
 
 
 if __name__ == "__main__":

@@ -93,7 +93,7 @@ import(true)
 has(run(), "NOT FILED")
 for _, top in world:GetChildren() do top.Parent = nil end
 import()
-has(run(), "filed, 2 skinned meshes, 91 bones")
+has(run(), "filed, 6 skinned meshes, 273 bones")
 has(run(), "the filed body stays")
 local report = run()
 has(report, "NPCs tab: already patched")
@@ -113,12 +113,13 @@ for _, piece in body:GetChildren() do
 	local weld = piece:FindFirstChildOfClass("Weld")
 	assert(weld.Part0 == root and weld.Part1 == piece and piece:FindFirstChildOfClass("SurfaceAppearance") and piece:FindFirstChildOfClass("Bone"))
 	welds += 1
+	assert((piece.Transparency == 0) == (piece:GetAttribute("Detail") == "Near"))
 	local probe = Vector3.new(1, 2, 3)
 	far = math.max(far, (root.CFrame * weld.C0 * probe - piece.CFrame * probe).Magnitude)
 end
 local copies = 0
 for _, c in rig:GetChildren() do if c.Name == "FieldKeeper" then copies += 1 end end
-assert(welds == 2 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "meshes off by " .. far)
+assert(welds == 6 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "meshes off by " .. far)
 RS.Creatures.FieldKeeper.Eye:SetAttribute("Rest", nil)
 assert(not pcall(CV.attach, rig, "FieldKeeper") and rig:FindFirstChild("FieldKeeper") == body, "a failed attach must leave the old body")
 print("ok: " .. welds .. " meshes, off by at most " .. far)

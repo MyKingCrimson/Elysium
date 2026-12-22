@@ -5,7 +5,8 @@
 --
 -- A creature template is a Model of skinned MeshParts with the attribute Rest (CFrame, measured from the rig's HumanoidRootPart).
 -- Each mesh is welded to the root and never moves by itself. The movement is in its Bones; a bone that several meshes share gets the
--- same Transform in each.
+-- same Transform in each. Attribute Detail (Near, Mid, Far) says for which distance a mesh is: only Near ones show at first, the client
+-- swaps them at the model's attributes MidFrom and FarFrom (studs) and moves only the bones of what shows.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -54,6 +55,8 @@ function CreatureVisuals.attach(rig: Model, id: string): Model
 			local rest = piece:GetAttribute("Rest")
 			assert(typeof(rest) == "CFrame", piece.Name .. " has no Rest")
 			piece.CFrame = root.CFrame * rest
+			local detail = piece:GetAttribute("Detail")
+			piece.Transparency = if detail == nil or detail == "Near" then 0 else 1
 			join(piece, root, rest)
 		end
 		body.Parent = rig

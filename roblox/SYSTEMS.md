@@ -303,8 +303,8 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - A body in `ReplicatedStorage.Creatures`: skinned MeshParts with the attribute `Rest`; every Bone rests with axes parallel to the root's, and a bone that is in several meshes gets the same Transform in each; the model holds `DisplayName`, `BodyTag` (CollectionService tag, set when it is attached: `KeeperBody`), `Weapon` and the body a blade can hit (`HitRadius`, `HitBelow`, `HitAbove`, `HitBack`).
 - The host's attribute `KeeperState` (`still`, `speaking`, `fighting`, `letting_go`) says what it does. The movement is KeeperClient (animation thread); nothing here moves anything.
 - First body: `FieldKeeper`, built by `roblox/models/creatures/field_keeper.py FOLDER` (FBX, textures, JSON). Its plates are part of one skin (`tiled_body.py`); `test_plates.py` proves that none cuts through another in 200 poses. Names in the place are visible to players: they give no story away.
-- Install: import `FieldKeeper_Body.fbx` and `FieldKeeper_Eye.fbx`, run `roblox/install/install_creatures.lua` in Edit mode (built by `roblox/tools/build_install_creatures.py FOLDER`), read `ServerStorage.CreaturesInstallReport`. Offline test: `roblox/tools/creatures/test_install.py`.
-- Cost: 2 skinned MeshParts, 91 bones, 18,422 triangles, one 1024 and one 256 texture set. Meant for one or two in view.
+- Install: import the six `FieldKeeper_*.fbx` (Body and Eye, each also Mid and Far), run `roblox/install/install_creatures.lua` in Edit mode (built by `roblox/tools/build_install_creatures.py FOLDER`), read `ServerStorage.CreaturesInstallReport`. Offline test: `roblox/tools/creatures/test_install.py`.
+- Cost: 2 skinned MeshParts at a time, 91 bones, 20,358 triangles near, 8,142 from 45 studs, 2,658 from 100 (`MidFrom`, `FarFrom`), one 1024 and one 256 texture set. Meant for one or two in view.
 
 ## Admin menu (F2) — every new thing must be spawnable
 

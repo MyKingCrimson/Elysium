@@ -17,6 +17,7 @@ THICK = .085  # of the free edge of a plate, in studs for a body as wide as the 
 RISE = .18  # how much further a plate stands off the body at its free edge than at its root
 SUNK = .02  # the skin between plates lies this far above the body
 BACK = .24  # how far the skin runs back under a plate, as a share of its length
+TIP = .16  # how far the end of the tail bulges out behind its last plate
 NEST = .4  # how far below the body the rolled side of a plate ends, as a share of its height
 CORNER = .20  # how far the free edge draws back at the sides of a plate
 
@@ -125,7 +126,7 @@ class TiledBody:
         """Where the light mesh has its lines: close beside every seam between two plates, few in between."""
         seams = sorted({b for i in range(self.rows) for _, b in self.columns(i) if b < 1})
         near = [q for b in seams for q in (b - .13, b - .045, b, b + .045, b + .13)]
-        rest = [q for q in (-1, -.97, -.88, -.72, -.54, -.18, .22, .56, .72, .88, .97, 1) if all(abs(q - n) > .06 for n in near)]
+        rest = [q for q in (-1, -.985, -.945, -.88, -.79, -.66, -.52, -.18, .22, .56, .68, .79, .88, .945, .985, 1) if all(abs(q - n) > .06 for n in near)]
         return np.array(sorted(near + rest))
 
     def _row(self, i, cols, steps, x, rim, under, belly):
@@ -137,16 +138,17 @@ class TiledBody:
         q = self.phase[i]
         ar = np.abs(r)
         groove = inner * smooth_step(.86, 1, ar)
-        near = 1 - .6 * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
-        edge = near * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)) + .025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2]) + .035
+        k = self.bulk * float(np.clip(self.width(self.edges[i]) / .8, .3, 1)) * (1 - .35 * smooth_step(self.rows * .62, self.rows - 1.5, i))  # thin plates on a thin tail, and flat ones beside the head
+        near = 1 - .85 * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
+        edge = near * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)) + (.025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2])) * min(1, k / self.bulk) + .035
         free = 1 - inner * ar ** 8  # a plate holds on to the skin at its sides
-        k = self.bulk
-        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (1 - a)) * (1 - .8 * groove)) * k  # noqa: E731
-        thick = THICK * (1 - .7 * groove) * k
+        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (1 - a)) * (1 - .6 * (.4 + .6 * near) * groove)) * k  # noqa: E731
+        thick = THICK * (1 - .55 * (.4 + .6 * near) * groove) * k
         run = np.linalg.norm(np.diff(self.base(np.linspace(self.edges[i], self.edges[i + 1], 12), 0.0), axis=0), axis=1).sum() / 1.26  # studs per share of a plate
         begin, end = self._along(i, 1.0, 0 * x), self._along(i - 1, 1.0, 0 * x) if i else np.full(len(x), self.edges[0] * .3)
         on_top, on_lip, on_under, on_skin = steps
         stages = []
+        drift = lambda a: x + .022 * (1 - x ** 4) * np.sin(5.2 * a + q[3] + 2.5 * x)  # noqa: E731  seams wander a little, as if grown
         for s in on_top:
             a = 1 + (edge - 1) * s
             stages.append((a, top(a), (1 - a) / (1 - edge) * free, "top", .80 * s))
@@ -158,6 +160,9 @@ class TiledBody:
         last_a, last_h = stages[-1][:2]
         for s in (*on_skin, *(() if i else (1,))):  # its end is the root of the next row
             stages.append(((last_a, s), SUNK * k + (last_h - SUNK * k) * (1 - s) ** 3, free * .7 * (1 - s) ** 3, "skin", .86 + .14 * s))
+        q_next = self.phase[i - 1] if i else q
+        drift_next = x + .022 * (1 - x ** 4) * np.sin(5.2 + q_next[3] + 2.5 * x)
+        rim_ring = None
         for a, h, lift, kind, gone in stages:
             if kind == "skin":
                 last, s = a
@@ -166,11 +171,12 @@ class TiledBody:
                 a = np.full(len(x), .2)
             else:
                 u = self._along(i, a, x)
-            base = self.base(u, x)
+            xs = np.clip(drift(np.mean(a)) if kind != "skin" else drift(np.mean(last)) * (1 - s) + drift_next * s, -1, 1)
+            base = self.base(u, xs)
             e = .004
-            across = self.base(u, np.clip(x + e, -1, 1)) - self.base(u, np.clip(x - e, -1, 1))
+            across = self.base(u, np.clip(xs + e, -1, 1)) - self.base(u, np.clip(xs - e, -1, 1))
             across /= np.linalg.norm(across, axis=1, keepdims=True)
-            down = self.base(np.clip(u, .02, .98) + .006, x) - self.base(np.clip(u, .02, .98) - .006, x)
+            down = self.base(np.clip(u, .02, .98) + .006, xs) - self.base(np.clip(u, .02, .98) - .006, xs)
             normal = np.cross(down, across)
             normal /= np.linalg.norm(normal, axis=1, keepdims=True)
             ring = (a * 3.4 + .5 * x * x + .12 * np.sin(5 * x + q[1])) % 1
@@ -182,7 +188,7 @@ class TiledBody:
             if kind == "top":
                 colour, rough = shell, np.full(len(x), ROUGH["shell"])
             elif kind == "lip":
-                t = min(1, (gone - .80) / .04 * 1.6)
+                t = min(1, (gone - .80) / .04 * 1.6) * (1 - smooth_step(.88, .98, np.abs(x)))[:, None]  # the pale rim runs out before the corner
                 colour, rough = shell * (1 - t) + mix(PEARL, .45 + 0 * x) * t, np.full(len(x), ROUGH["shell"])
             elif kind == "under":
                 t = (gone - .84) / .02
@@ -206,9 +212,18 @@ class TiledBody:
                 f = np.concatenate([np.zeros(len(rim)), under[:-1]])
                 m = np.concatenate([np.minimum(1, rim / np.pi * 1.5), np.ones(len(under) - 1)])
                 c = colour[j] * (1 - m)[:, None] + mix(FLESH, .30 + .25 * f) * m[:, None]
-                sides.append((line, c, np.concatenate([u[j] * (1 - turn) + ub * turn, np.full(len(under) - 1, ub)]), lift[j] * (1 - f) if np.ndim(lift) else lift * (1 - f), number[j], np.concatenate([under_it, np.repeat(under_it[-1:], len(under) - 1, 0)]) * (1 - f)[:, None] + goal * f[:, None]))
+                sides.append((line, c, np.concatenate([u[j] * (1 - turn) + ub * turn, np.full(len(under) - 1, ub)]), (lift[j] if np.ndim(lift) else lift) * np.concatenate([1 - turn, np.zeros(len(under) - 1)]), number[j], np.concatenate([under_it, np.repeat(under_it[-1:], len(under) - 1, 0)]) * (1 - f)[:, None] + goal * f[:, None]))
             (p1, c1, u1, l1, n1, b1), (p2, c2, u2, l2, n2, b2) = sides
             flat = np.full(len(belly), ROUGH["flesh"])
+            if i == 0:  # the tip of the tail is closed: behind its edge the skin draws in to a blunt round end
+                if kind in ("top", "lip"):
+                    rim_ring = points, p1, skin, p2
+                    rim_middle = np.concatenate(rim_ring).mean(0)
+                else:
+                    f = (gone - .84) / .16
+                    far = -self.frame(np.array(self.edges[0]))[2] * TIP * np.sin(np.pi / 2 * f)
+                    points, p1, skin, p2 = (rim_middle + (r - rim_middle) * np.sqrt(max(0, 1 - (f * .9998) ** 2)) + far for r in rim_ring)
+                    colour = self.shell(0, points, np.full(len(x), .3 + .3 * f))
             yield ([np.concatenate(v)[None] for v in (
                 (points, p1, skin, p2[::-1]), (colour, c1, tone, c2[::-1]), (rough, np.full(len(p1), .65), flat, np.full(len(p2), .65)),
                 (u, u1, np.full(len(belly), ub), u2[::-1]), (np.broadcast_to(lift, x.shape), l1, np.zeros(len(belly)), l2[::-1]),
