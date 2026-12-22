@@ -2,7 +2,7 @@
 
 Purpose: the remaining item kinds of ItemData and EquipmentData. Bands, stones
 and glass are pale and tinted in game, so every ring shares one mesh.
-Dependencies: sculpt.py, forge.py, weapon_kit.py. Public API: ITEMS, UNIT_OF, MAP_SIZE, WORKSHOP.
+Dependencies: sculpt.py, forge.py, weapon_kit.py. Public API: ITEMS, MAP_SIZE, WORKSHOP.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def ration():
     score = lambda a, x: np.clip(1 - cuts(a, x) / 0.024, 0, 1) * top(a, x)
     bread = S.tube("Loaf", "Food", loaf, (-0.42, -0.36, -0.2, 0.05, 0.27, 0.39, 0.42), 10, 1.0,
                    lambda a, x: loaf(a, x) - 0.024 * score(a, x) + 0.012 * np.exp(-((cuts(a, x) - 0.036) / 0.012) ** 2) * top(a, x) + 0.008 * (S.noise(a, x, 5, 2) - 0.5),
-                   ["Food#C08A4A~s2", "Food#F6E4BC~s3", "Food#9A6432~s2"], lambda a, x: np.where(score(a, x) > 0.25, 1, np.where(S.noise(a, x, 4, 8) > 0.68, 2, 0)), fine=(150, 110))
+                   ["Food#C08A4A~s2", "Food#F6E4BC~s3", "Food#B27C40~s2"], lambda a, x: np.where(score(a, x) > 0.25, 1, np.where(np.abs(cuts(a, x) - 0.036) < 0.01, 2 * top(a, x), 0)), fine=(150, 110))
     bread = [forge.place(o, at=(-0.02, 0.02, -0.07), rot=(0, 90, 0)) for o in bread]
     for o in bread:  # the tube runs along z: lay it along x with its flat side down
         o.rotation_euler = forge.Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0))).to_euler()
@@ -270,12 +270,12 @@ def charm():
 
 
 # Worn --------------------------------------------------------------------------
-def _to_unit(parts, size: tuple[float, float, float]) -> list:
-    """Built in studs on a real body part, stored for a part of size 1."""
+def _small(parts) -> list:
+    """Built in studs, stored at half size: these two are only shown as items (thumbnail, ground), never worn."""
     parts = S._flat(parts)
     S._select(parts)
     S.bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    return S.warp(parts, lambda co: co / np.array(size))
+    return S.warp(parts, lambda co: co / 2)
 
 
 def cloak():
@@ -286,8 +286,8 @@ def cloak():
     def fall(u, v):  # u down, v from its right edge to its left
         x = (0.5 - v) * 2
         wide = 1.06 + 0.24 * u
-        deep = 0.02 + 0.075 * np.maximum(u, 0) ** 0.8
-        y = 0.6 + 0.16 * u - 0.1 * np.abs(x) ** 3 * (1 - 0.6 * u) + deep * fold(v)
+        deep = 0.02 + 0.13 * np.maximum(u, 0) ** 0.8
+        y = 0.62 + 0.2 * u - 0.42 * np.abs(x) ** 2.6 * (1 - 0.25 * u) + deep * fold(v)  # its sides come round the arms
         return x * wide, y, 0.86 - 3.35 * u - 0.12 * np.abs(x) ** 2.5 * (1 - u) + 0.05 * np.cos(x * 2) * u
     hem = lambda u, v: np.minimum((1 - u) * 3.35, (0.5 - np.abs(v - 0.5)) * 2.3)
     back = S.skin("Fall", "Cloth", fall, (0, 0.12, 0.45, 1), np.linspace(0, 1, 13), 0.045, lambda u, v: 0.008 * (hem(u, v) < 0.09) + 0.012 * np.maximum(u, 0) ** 0.5 * np.sin(v * 41 + 2 * np.sin(u * 4)),
@@ -300,12 +300,16 @@ def cloak():
         out, down = np.interp(u, (0, 0.35, 0.72, 1), (0.42, 0.92, 1.16, 1.2)), np.interp(u, (0, 0.35, 0.72, 1), (0.98, 0.93, 0.74, 0.42))
         return sq(c) * out, sq(s) * out * np.interp(u, (0, 0.35, 1), (0.85, 0.62, 0.6)), down + 0.02 * np.sin(7 * a) * u
     cape = S.skin("Mantle", "Cloth", mantle, (0, 0.35, 0.72, 1), np.linspace(0, 1, 15), 0.045, lambda u, v: 0.008 * (u > 0.9) + 0.014 * u * np.sin(v * 44), [wool, trim], lambda u, v: (u > 0.9).astype(int), fine=(90, 300))
-    hood = lambda u, v: (0.58 * np.sin(np.pi * (u - 0.5) * 1.35) , 0.3 + 0.2 * np.cos(np.pi * (u - 0.5) * 1.35) + (0.05 + 0.1 * np.sin(np.pi * u)) * np.cos(2 * np.pi * v), 1.0 + (0.05 + 0.11 * np.sin(np.pi * u)) * np.sin(2 * np.pi * v))
-    roll = S.skin("Hood", "Cloth", hood, np.linspace(0, 1, 8), np.linspace(0, 1, 7), 0.0, lambda u, v: 0.02 * np.sin(2 * np.pi * v * 3 + u * 9), [wool, inside], lambda u, v: (np.sin(2 * np.pi * v * 3 + u * 9) < -0.7).astype(int), fine=(120, 70))
+    round_neck = lambda u: np.pi * (u - 0.5) * 1.5
+    full = lambda u: np.sqrt(np.clip(np.sin(np.pi * np.clip(u, 0, 1)), 0, 1))  # tucked shut at both ends
+    fat = lambda u, v: full(u) * (0.15 + 0.13 * full(u) ** 4 * np.clip(-np.sin(2 * np.pi * v), 0, 1))  # the peak hangs down the back
+    hood = lambda u, v: ((0.5 + 0.8 * fat(u, v) * np.cos(2 * np.pi * v)) * np.sin(round_neck(u)), 0.1 + (0.42 + fat(u, v) * np.cos(2 * np.pi * v)) * np.cos(round_neck(u)), 1.0 + fat(u, v) * np.sin(2 * np.pi * v))
+    crease = lambda u, v: np.sin(2 * np.pi * v * 3 + 5 * np.sin(u * 5))
+    roll = S.skin("Hood", "Cloth", hood, np.linspace(0, 1, 10), np.linspace(0, 1, 8), 0.0, lambda u, v: 0.022 * crease(u, v) * full(u), [wool, inside], lambda u, v: (crease(u, v) < -0.8).astype(int), fine=(160, 110))
     brooch = S.turned("Brooch", "Brass", [(0, 0.05), (0.11, 0.04), (0.14, 0.0)], 10, at=(0.27, -0.765, 0.68), rot=(90, 0, 0), fine_family=K.BRASS,
                       fine_profile=[(0, 0.06), (0.04, 0.05), (0.055, 0.03), (0.09, 0.028), (0.1, 0.045), (0.125, 0.042), (0.14, 0.0)])
     strap = S.bar("Clasp", "Leather", [(-0.42, -0.74, 0.7), (0, -0.775, 0.655), (0.27, -0.755, 0.68)], [(0.045, 0.014)] * 3, side=(0, 0, 1), fine_family=HIDE_DARK)
-    return _to_unit([back, cape, roll, brooch, strap], (2.0, 1.0, 1.6))
+    return _small([back, cape, roll, brooch, strap])
 
 
 def belt():
@@ -322,13 +326,13 @@ def belt():
     wrap = S.skin("Strap", "Leather", strap, np.linspace(0, 1, 21), corner, 0.0, lambda u, v: 0.004 * (from_rim(v) < 0.018), [HIDE, HIDE_DARK, THREAD],
                   lambda u, v: np.where(from_rim(v) < 0.018, 1, np.where((np.abs(from_rim(v) - 0.034) < 0.005) & (v < 0.46), 2, 0)), fine=(240, 90))
     y = -0.585
-    frame = lambda u: (0.17 * np.sign(np.sin(2 * np.pi * u)) * np.abs(np.sin(2 * np.pi * u)) ** 0.4, y + 0 * u, 0.15 * np.sign(np.cos(2 * np.pi * u)) * np.abs(np.cos(2 * np.pi * u)) ** 0.4)
-    buckle = S.loop("Buckle", "Brass", frame, (0.03, 0.028), 12, 4, families=[K.BRASS], square=3)
+    frame = lambda u: (0.17 * np.sign(np.sin(2 * np.pi * u)) * np.abs(np.sin(2 * np.pi * u)) ** 0.4, y + 0 * u, 0.128 * np.sign(np.cos(2 * np.pi * u)) * np.abs(np.cos(2 * np.pi * u)) ** 0.4)
+    buckle = S.loop("Buckle", "Brass", frame, (0.026, 0.022), 12, 4, families=[K.BRASS], square=3)
     tongue = S.bar("Tongue", "Brass", [(-0.16, y - 0.012, 0), (0.0, y - 0.032, 0), (0.17, y - 0.018, 0)], [(0.018, 0.013), (0.018, 0.013), (0.013, 0.01)], side=(0, 0, 1), fine_family=K.BRASS)
     end = S.bar("End", "Leather", [(0.0, y + 0.006, 0), (0.3, y + 0.003, 0), (0.6, y + 0.006, -0.012), (0.7, y + 0.008, -0.016)], [(H * 0.86, 0.014), (H * 0.86, 0.014), (H * 0.84, 0.014), (0.012, 0.012)], side=(0, 0, 1), fine_family=HIDE)
     holes = [S.detail(forge.place(S.lathe("Hole", "Leather#2E2420", [(0, 0.004), (0.014, 0.003), (0.014, -0.006), (0, -0.006)], 12), at=(x, y - 0.012, 0), rot=(90, 0, 0))) for x in (0.27, 0.36, 0.45)]
     keeper = _flat_bar("Keeper", HIDE_DARK, [(0.52, y - 0.012, -0.1), (0.52, y - 0.012, 0.1)], 0.035, 0.012)
-    return _to_unit([wrap, buckle, tongue, end, holes, keeper], (2.0, 1.0, 0.4))
+    return _small([wrap, buckle, tongue, end, holes, keeper])
 
 
 def saddle():
@@ -348,6 +352,5 @@ def saddle():
 
 ITEMS = {"Bandage": bandage, "Ration": ration, "Flask": flask, "Satchel": satchel, "BagOfHolding": bag_of_holding,
          "Ring": ring, "Pendant": pendant, "Charm": charm, "Cloak": cloak, "Belt": belt, "Saddle": saddle}
-UNIT_OF = {"Cloak": "UpperTorso", "Belt": "LowerTorso"}
 MAP_SIZE = {name: 256 for name in ITEMS if name not in ("Cloak", "Saddle", "Satchel", "BagOfHolding", "Belt")}  # small props
-S.CAGE_OF.update({"Satchel": 0.075, "BagOfHolding": 0.075, "Cloak": 0.07, "Flask": 0.045, "Ration": 0.045, "Belt": 0.045})
+S.CAGE_OF.update({"Satchel": 0.075, "BagOfHolding": 0.075, "Cloak": 0.05, "Flask": 0.045, "Ration": 0.045, "Belt": 0.02})

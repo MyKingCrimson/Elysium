@@ -78,15 +78,14 @@ def ore():
 def coal():
     """Black, in layers: dull bands between glossy ones."""
     bands = lambda co: ((co[:, 2] * 9 + 1.4 * S.noise(co[:, 0], co[:, 1], 3, 2)) % 1 > 0.55).astype(int)
-    tones = ["Vellum#24221F~r0.9~w0~h0", "Vellum#121113~r0.3~w0.6~h0"]
+    tones = ["Vellum#1D1B1A~r0.8~w0~h0", "Vellum#141315~r0.4~w0.6~h0"]
     return [_lump("Lump", "Coal", tones, (0.5, 0.42, 0.38), 6, 0.55, 2, bands), _lump("Chip", "Coal", tones, (0.24, 0.2, 0.18), 9, 0.6, 1, bands, at=(0.45, -0.2, -0.18))]
 
 
 def obsidian_shard():
-    """Volcanic glass as it splits: a long flake and a chip, ripples running from the blow."""
-    ripple = lambda co: (np.sin(np.hypot(co[:, 0] - 0.3, co[:, 2] - 0.7) * 24) > 0.93).astype(int)
-    tones = [M.GLASS, M.RIPPLE]
-    return [_lump("Shard", "Obsidian", tones, (0.3, 0.2, 0.62), 5, 0.45, 2, ripple, 0.002), _lump("Chip", "Obsidian", tones, (0.2, 0.14, 0.36), 8, 0.5, 1, ripple, 0.002, (0.3, -0.1, -0.22), (0, 40, 20))]
+    """Volcanic glass as it splits: a long flake and a chip."""
+    whole = lambda co: np.zeros(len(co), int)
+    return [_lump("Shard", "Obsidian", [M.GLASS], (0.3, 0.2, 0.62), 5, 0.45, 2, whole, 0.002), _lump("Chip", "Obsidian", [M.GLASS], (0.2, 0.14, 0.36), 8, 0.5, 1, whole, 0.002, (0.3, -0.1, -0.22), (0, 40, 20))]
 
 
 def glacial_shard():
@@ -169,4 +168,4 @@ def arrowheads():
 
 ITEMS = {"Ore": ore, "Coal": coal, "ObsidianShard": obsidian_shard, "GlacialShard": glacial_shard,
          "Bar": bar, "RoughGem": rough_gem, "CutGem": cut_gem, "Coins": coins, "Arrowheads": arrowheads}
-MAP_SIZE = {name: 256 for name in ITEMS}  # small props
+MAP_SIZE = {name: 256 for name in ITEMS if name != "Bar"}  # small props; the bar has a stamp to read
