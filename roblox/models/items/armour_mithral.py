@@ -138,19 +138,23 @@ def bend(z, wide=0.535, n=8):
 WAIST, BODICE, girth = L.WAIST, L.BODICE, L.girth
 
 
+SNUG = (0, 0.10)  # middle of an open cap: the hair is thinner over the brow than behind
+
+
 def her_helm():
-    """A bud about to open: leaves close over a light cap from the brow and lift behind into three curled points. The face and the hair stay free."""
-    back = lambda th: -0.24 * np.clip(1 - near(th, 180) / 80, 0, 1)
-    parts = [leaf_ring("Cap", [(0.24, 0.800, 0.862), (0.44, 0.785, 0.845), (0.62, 0.675, 0.745), (0.74, 0.455, 0.525), (0.815, 0.004, 0.004)], 9, 0.13, DEEP, phase=0.5, n=2.2, vs=5, curl=0.02, low=back, tall=0.95, steps=2, back=True, thick=0.035, pitch=0.17)]
-    parts.append(bud_leaf("Mid", (14, 128), 0, 0.62, 0.066, 0.31, MI))
+    """A bud about to open: leaves close over a light cap from the brow and lift behind into three curled points. The face and the hair stay free.
+    It sits on the head by SNUG: a finger outside the hair, nothing standing out over the face."""
+    back = lambda th: -0.13 * np.clip(1 - near(th, 180) / 80, 0, 1)
+    parts = [leaf_ring("Cap", [(0.27, 0.755, 0.702), (0.44, 0.745, 0.695), (0.62, 0.660, 0.620), (0.74, 0.455, 0.440), (0.800, 0.004, 0.004)], 9, 0.08, DEEP, phase=0.5, n=2.2, vs=5, curl=0.0, low=back, tall=0.95, steps=2, back=True, thick=0.035, pitch=0.17, at=SNUG)]
+    parts.append(bud_leaf("Mid", (10, 128), 0, 0.56, 0.054, 0.22, MI))
     for s in (-1, 1):
-        parts += [bud_leaf(f"In{s}", (8, 134), s * 33, 0.58, 0.036, 0.22, MI), bud_leaf(f"Out{s}", (2, 142), s * 64, 0.54, 0.050, 0.10, MI)]
-        parts.append(blade(f"Ear{s}", (s * 0.855, -0.47, 0.27), (s * 0.80, -0.22, -0.24), 0.21, (s, -0.3, 0.1), curl=0.05, back=False))  # one leaf hangs before each ear, over the hair
-        parts.append(blade(f"Brow{s}", (s * 0.05, -0.930, 0.235), (s * 0.44, -0.855, 0.42), 0.17, (s * 0.2, -1, 0.1), curl=0.03, vs=(0, 0.3, 0.65, 1), back=False))  # two small leaves close over the brow
-        parts += berries(f"Bud{s}", [((s * 0.835, -0.53, 0.25), (s, -0.4, 0))], 0.050)
-    drop = lambda th: back(th) - 0.05 * np.clip(1 - near(th, 0) / 20, 0, 1)
-    parts.append(limb("Circlet", [(0.205, 0.838, 0.900), (0.25, 0.862, 0.924), (0.295, 0.838, 0.900)], FULL, 2.2, us=17, vs=3, tone=WIRE, rims="bt", thick=0.03, low=drop, high=drop, relief=lambda c: 0.35 * A.roped(c.y - c.height / 2, c.x, 0.05, 0.05, 0.10)))
-    return parts + brooch((0, -0.945, 0.240), (0, -1, 0.05), 0.055)
+        parts += [bud_leaf(f"In{s}", (8, 134), s * 33, 0.54, 0.036, 0.15, MI), bud_leaf(f"Out{s}", (4, 142), s * 64, 0.50, 0.046, 0.07, MI)]
+        parts.append(blade(f"Ear{s}", (s * 0.690, -0.265, 0.27), (s * 0.655, -0.225, -0.19), 0.18, (s, -0.55, 0.05), curl=0.0, back=False))  # one leaf lies on each temple, before the ear
+        parts.append(blade(f"Brow{s}", (s * 0.04, -0.645, 0.265), (s * 0.40, -0.565, 0.47), 0.15, (s * 0.35, -1, 0.15), curl=0.0, vs=(0, 0.3, 0.65, 1), back=False))  # two small leaves close over the brow
+        parts += berries(f"Bud{s}", [((s * 0.735, -0.265, 0.285), (s, -0.55, 0))], 0.042)
+    drop = lambda th: back(th) - 0.03 * np.clip(1 - near(th, 0) / 20, 0, 1)
+    parts.append(limb("Circlet", [(0.245, 0.768, 0.712), (0.285, 0.788, 0.732), (0.325, 0.768, 0.712)], FULL, 2.2, us=17, vs=3, tone=WIRE, rims="bt", thick=0.03, at=SNUG, low=drop, high=drop, relief=lambda c: 0.35 * A.roped(c.y - c.height / 2, c.x, 0.05, 0.05, 0.10)))
+    return parts + brooch((0, -0.645, 0.265), (0, -1, 0.05), 0.045)
 
 
 def bud_leaf(name, back, side, wide, lift, rise, tone):
@@ -158,11 +162,11 @@ def bud_leaf(name, back, side, wide, lift, rise, tone):
     at, share = [0, 0.14, 0.36, 0.60, 0.82, 1], [0.44, 0.86, 1.0, 0.80, 0.40, 0.03]
 
     def base(u, v):
-        b, f = np.radians(back[0] + (back[1] - back[0]) * v), np.radians(side * (1 - 0.35 * v) + (2 * u - 1) * np.degrees(np.interp(v, at, share) * wide / 2 / 0.78))
+        b, f = np.radians(back[0] + (back[1] - back[0]) * v), np.radians(side * (1 - 0.35 * v) + (2 * u - 1) * np.degrees(np.interp(v, at, share) * wide / 2 / 0.74))
         d = np.stack([np.sin(f), -np.cos(f) * np.cos(b), np.cos(f) * np.sin(b)], -1)
         k = (np.abs(d) ** 2.2).sum(-1) ** (-1 / 2.2)
         off = lift + 0.040 * np.interp(u, [0, 0.5, 1], [0, 1, 0])
-        p = np.array([0, 0, 0.24]) + d * (k[..., None] * np.array([0.805, 0.868, 0.60]) + off[..., None])
+        p = np.array([0, SNUG[1], 0.24]) + d * (k[..., None] * np.array([0.758, 0.698, 0.575]) + off[..., None])
         t = np.clip((v - 0.45) / 0.55, 0, 1)
         return p + np.stack([0 * t, 0.16 * t ** 1.5, rise * t ** 1.8], -1)
     return K.surface(name, base, [0, 0.5, 1], at, tone, relief=lambda c: veined(c, c.x, c.height - c.y, np.minimum(c.es, c.et), 0.17), layers=lambda c, h: [(0.85 * smooth(0.70 * c.height, 0.0, c.y), ROOT), (0.32 * c.rib, ROOT), (c.bright, PALE)], thick=0.03, rims="lrbt", back=True)
