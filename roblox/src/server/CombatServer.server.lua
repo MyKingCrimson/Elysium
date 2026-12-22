@@ -445,6 +445,7 @@ end
 
 -- Any stun: flinch, stagger, parried, guard broken. reaction names the clip clients play.
 local function stun(f, duration, tell, reaction, dir)
+	if f.state == "dead" then return end -- the blow that broke the guard also ended the fight
 	local t = now()
 	cancelSwing(f, "hit")
 	f.chain = 0
@@ -526,6 +527,19 @@ local function execute(f)
 	f.hum.Health = 0
 end
 
+-- A fighter that yields (SpawnDummy opts.yields) is out of the fight at 0 health:
+-- not downed, not executed, no death; whoever spawned it plays the ending and removes it.
+local function yield(f)
+	cancelSwing(f, "hit")
+	f.blocking, f.parryAt, f.dash, f.buffered, f.stateUntil, f.stateNext = false, nil, nil, nil, nil, nil
+	f.hum.Health = 1
+	f.hum:MoveTo(f.root.Position)
+	setState(f, "dead")
+	setTell(f, nil)
+	updateSpeed(f)
+	f.char:SetAttribute("Yielded", true)
+end
+
 -- [ElysiumSkills] attacker and attack go along for skill scaling, shields and XP.
 -- Creatures die at 0 instead of being downed.
 local function applyDamage(target, amount, attacker, atk)
@@ -536,8 +550,8 @@ local function applyDamage(target, amount, attacker, atk)
 		if before - amount <= 0 then
 			if target.creature then
 				target.hum.Health = 0
-			elseif target.state ~= "downed" then
-				down(target)
+			elseif target.state ~= "downed" and target.state ~= "dead" then
+				if target.yields then yield(target) else down(target) end
 				local defeat = attacker and ServerStorage:FindFirstChild("CombatDefeat") -- [ElysiumLore] feuds
 				if defeat then defeat:Fire(target.char, attacker.char) end
 			end
@@ -728,7 +742,7 @@ local function resolveHit(attacker, target, a, th)
 			reaction = "grounded"
 		elseif armored then
 			reaction = "armor"
-		elseif move and move.knockdown then
+		elseif move and move.knockdown and not target.noKnockdown then
 			reaction = "knockdown"
 			knockdown(target, dir, (atk.Knockback or 20) * 0.2)
 		elseif atk.Knockback then
@@ -736,7 +750,7 @@ local function resolveHit(attacker, target, a, th)
 			stun(target, atk.Stun or ACFG.React.Stagger, "Stunned", "stagger", dir)
 			push(target, dir, atk.Knockback * 0.2, 14)
 			send("Pushed", target.char, attacker.char)
-		elseif HEAVY_KIND[kind] or kind == "sprint" then
+		elseif HEAVY_KIND[kind] or kind == "sprint" or (move and move.knockdown) then
 			reaction = "stagger"
 			stun(target, ACFG.React.Stagger * (target.char:GetAttribute("StunMul") or 1), "Stunned", "stagger", dir)
 			push(target, dir, ACFG.React.StaggerPush.dist, ACFG.React.StaggerPush.frames)
@@ -767,6 +781,11 @@ end
 local scratch = {}
 local function capsuleOf(target, pos)
 	local s = target.scale or 1
+	local body = target.hitBody
+	if body then -- a body larger than its rig (SpawnDummy opts.hit)
+		local mid = pos - target.root.CFrame.LookVector * body.back
+		return mid - Vector3.new(0, body.below, 0), mid + Vector3.new(0, body.above, 0), body.radius
+	end
 	if target.hitHalf then -- creatures: from their size
 		return pos - Vector3.new(0, target.hitHalf, 0), pos + Vector3.new(0, target.hitHalf, 0), target.hitRadius
 	end
@@ -1388,6 +1407,11 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 	local f = register(model, nil)
 	f.provoked = {} -- [player fighter] = engaged until (now())
 	f.build = opts.build
+	f.noKnockdown = opts.knockdown == false
+	f.yields = opts.yields == true
+	if opts.hit then
+		f.hitBody = { radius = opts.hit.radius or 1.35, below = opts.hit.below or 2.7, above = opts.hit.above or 2.2, back = opts.hit.back or 0 }
+	end
 	pcall(function() f.root:SetNetworkOwner(nil) end)
 	if opts.weapon and WEAPONS[opts.weapon] then
 		f.weapon = opts.weapon
@@ -1500,7 +1524,11 @@ local base = spawnPoint and spawnPoint.Position or Vector3.new(0, 5, 0)
 spawnDummy(base + Vector3.new(0, 3, -25))
 
 -- [ElysiumAdmin] for AdminServer and other scripts:
---   ServerStorage.SpawnDummy:Invoke(position, { mode = "training"|"passive"|"wanderer"|"bandit", weapon = "Sword", respawn = false }) -> model
+--   ServerStorage.SpawnDummy:Invoke(position, { mode = "training"|"passive"|"wanderer"|"bandit", weapon = "Sword", respawn = false,
+--     knockdown = false,  -- blows that would floor it only stagger it
+--     yields = true,      -- at 0 health it leaves the fight unharmed (attribute Yielded) instead of being downed
+--     hit = { radius = 1.8, below = 2.7, above = 5.2, back = 0.8 },  -- its body for blades, studs from the HumanoidRootPart
+--   }) -> model
 local dummyHook = ServerStorage:FindFirstChild("SpawnDummy") or Instance.new("BindableFunction")
 dummyHook.Name = "SpawnDummy"
 dummyHook.OnInvoke = function(position, opts) return spawnDummy(position, opts) end
