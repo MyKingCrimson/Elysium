@@ -12,21 +12,90 @@ end
 local NEW = {}
 local PATCHES = {}
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothData', hunks = { { [=[
+		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+]=], [=[
+		CoatSkirt = { Mesh = "CoatSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+]=] }, { [=[
+		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+]=], [=[
+		SplitSkirtKnee = { Mesh = "SplitSkirtKnee", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+]=] }, { [=[
+		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+]=], [=[
+		SplitSkirt = { Mesh = "SplitSkirt", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+]=] }, { [=[
+		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+]=], [=[
+		SplitSkirtLong = { Mesh = "SplitSkirtLong", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+]=] }, { [=[
+		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } },
+]=], [=[
+		Tabard = { Mesh = "Tabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BackTabard = { Mesh = "BackTabard", Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true,
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+]=] }, { [=[
+		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None" },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Over: string? } },
+]=], [=[
+		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Over: string?, Thin: boolean? } },
+]=] }, { [=[
+		Gravity = 70,
+		Damping = 1.4,
+		Drag = 1.7,
+]=], [=[
+		-- Thick wool and leather (user, Dec 22: the cloaks were too flowy). Lift in a run is Drag x speed / Gravity: about 9 degrees.
+		Gravity = 125,
+		Damping = 7, -- against the body it hangs from, so it settles at once and is not held back by the air
+		Drag = 0.9,
+]=] }, { [=[
+		Bend = 0.4,
+]=], [=[
+		Bend = 0.85, -- stiff: it hangs in broad folds and does not crumple
+		Fold = 0.93, -- share of its flat length two links in a row keep at least
+]=] }, { [=[
 	},
 ]=], [=[
 	},
+	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
+	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
 	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
-	CarrySpeed = { 40, 90 }, -- studs a second (a gallop is 33, a dash 70 to 126)
+	CarrySpeed = { 34, 70 }, -- studs a second (a gallop is 33, a dash 70 to 126)
 	CarryMost = 0.95,
 	CarryCalm = 12, -- share of its own swing it loses a second meanwhile
-	CarryFade = 0.25, -- seconds the last of it takes to go when the body is still again
-	CarryDown = 0.6, -- and while it does, the cloth falls along the body (this share of gravity)...
-	CarryCling = 2.6, -- ...and against it
+	CarryFade = 0.12, -- seconds the last of it takes to go when the body is still again
+	CarryDown = 0.4, -- and while it does, the cloth falls along the body (this share of gravity, all of it when upright)...
+	CarryCling = 1.2, -- ...and against it
+]=] }, { [=[
+	Flutter = 0.35, -- unevenness of the air across the cloth (ripples)
+]=], [=[
+	Flutter = 0.12, -- unevenness of the air across the cloth (ripples)
+]=] }, { [=[
+	BlockMargin = 0.07, -- studs a block is larger than its limb all round
+]=], [=[
+	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSolver', hunks = { { [=[
+	Damping: number, -- share of velocity lost per second
+]=], [=[
+	Damping: number, -- share of its velocity against its own pin lost per second (its swing, not the body's walk)
+]=] }, { [=[
 	Step: number, -- fixed substep, seconds
 ]=], [=[
+	Fold: number?, -- 0..1 the length two links in a row keep at least, against folding (Bend)
 	Step: number, -- about how long a substep is, seconds; every frame gets at least one
 ]=] }, { [=[
 -- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
@@ -46,57 +115,41 @@ export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outwar
 ]=], [=[
 		down = {}, across = {}, offset = {}, cfg = cfg, last = cfg.Step, clock = 0,
 ]=] }, { [=[
+	local rel = p - box.centre
+]=], [=[
+	local rel = p - box.centre
+	local beside = rel - dir * vector.dot(rel, dir)
+	if vector.dot(beside, beside) > vector.dot(box.half, box.half) then return nil end -- the line passes well clear of it
+]=] }, { [=[
 	local keep = math.max(0, 1 - cfg.Damping * h)
 	local fall = vector.create(0, -cfg.Gravity * h * h, 0)
 ]=], [=[
-	local keep = math.max(0, 1 - cfg.Damping * h) * h / cloth.last
+	local pace, calm = h / cloth.last, math.min(1, cfg.Damping * h)
 	cloth.last = h
 	local pull = cfg.Gravity * h * h
 	local down, falls = vector.create(0, -pull, 0), env.fall
 ]=] }, { [=[
+	local boxes = env.boxes
+	for col = 1, cols do
+]=], [=[
+	local boxes = env.boxes
+	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
+	for col = 1, cols do
+		with[col] = pins[col] - pos[col]
+]=] }, { [=[
+		local velocity = (p - prev[i]) * keep
+]=], [=[
+		local velocity = (p - prev[i]) * pace
+		velocity += (with[(i - 1) % cols + 1] - velocity) * calm
+]=] }, { [=[
 		pos[i] = p + velocity + fall + air * h
-	end
-	local late = env.late
-	for pass = 1, cfg.Iterations do
-		local last = pass == cfg.Iterations
-		for row = 2, rows do
-			for col = 1, cols do
-				local i = at(cloth, col, row)
-				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols and cloth.across[i] > 0 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- 0 = a split (coat vents)
-				if row > 2 and cfg.Bend > 0 then
-					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
-					local top = i - 2 * cols
-					local delta = pos[i] - pos[top]
-					local dist = vector.magnitude(delta)
+]=], [=[
+		pos[i] = p + velocity + (if falls then falls[(i - 1) % cols + 1] * pull else down) + air * h
+]=] }, { [=[
 					local least = (cloth.down[i] + cloth.down[i - cols]) * 0.8
-					if dist > 1e-5 and dist < least then
-						pos[i] += delta * ((least - dist) / dist * cfg.Bend)
-					end
-				end
-			end
-		end
-		for i = cols + 1, cols * rows do
-			local p = pos[i]
-			for _, capsule in ipairs(env.capsules) do
-				p = pushOut(p, capsule)
-			end
-			if outward then
-				local col = (i - 1) % cols + 1
-				local depth = vector.dot(p - pos[col], outward[col]) + slack
-				if depth < 0 then p -= outward[col] * depth end
-				if last and late then
-					for _, capsule in ipairs(late) do
-						p = pushOut(p, capsule)
-					end
-				end
-				if last and boxes then
-					for _, box in ipairs(boxes) do
-						local out = exitDistance(p, outward[col], box)
-						if out then p += outward[col] * out end
-					end
-				end
-			end
+]=], [=[
+					local least = (cloth.down[i] + cloth.down[i - cols]) * (cfg.Fold or 0.8)
+]=] }, { [=[
 			pos[i] = p
 		end
 	end
@@ -110,50 +163,29 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 		ClothSolver.hang(cloth, pins)
 		cloth.carry = 0
 ]=], [=[
-		pos[i] = p + velocity + (if falls then falls[(i - 1) % cols + 1] * pull else down) + air * h
-	end
-	local late = env.late
-	for pass = 1, cfg.Iterations do
-		local last = pass == cfg.Iterations
-		for row = 2, rows do
-			for col = 1, cols do
-				local i = at(cloth, col, row)
-				link(pos, i - cols, i, cloth.down[i], cfg.Stretch, row == 2)
-				if col < cols and cloth.across[i] > 0 then link(pos, i, i + 1, cloth.across[i], cfg.Stretch, false) end -- 0 = a split (coat vents)
-				if row > 2 and cfg.Bend > 0 then
-					-- keep some distance to the point two rows up, so the cloth does not fold flat on itself
-					local top = i - 2 * cols
-					local delta = pos[i] - pos[top]
-					local dist = vector.magnitude(delta)
-					local least = (cloth.down[i] + cloth.down[i - cols]) * 0.8
-					if dist > 1e-5 and dist < least then
-						pos[i] += delta * ((least - dist) / dist * cfg.Bend)
-					end
-				end
-			end
-		end
-		for i = cols + 1, cols * rows do
-			local p = pos[i]
-			for _, capsule in ipairs(env.capsules) do
-				p = pushOut(p, capsule)
-			end
-			if outward then
-				local col = (i - 1) % cols + 1
-				local depth = vector.dot(p - pos[col], outward[col]) + slack
-				if depth < 0 then p -= outward[col] * depth end
-				if last and late then
-					for _, capsule in ipairs(late) do
-						p = pushOut(p, capsule)
-					end
-				end
-				if last and boxes then
-					for _, box in ipairs(boxes) do
-						local out = exitDistance(p, outward[col], box)
-						if out then p += outward[col] * out end
-					end
-				end
-			end
 			pos[i] = p
+		end
+		if last and boxes and outward then
+			-- the sheet between the points: a knee or a boot smaller than a cell must not come through its middle either
+			for row = 2, rows - 1 do
+				for col = 1, cols - 1 do
+					local i = at(cloth, col, row)
+					if cloth.across[i] > 0 then
+						local middle = (pos[i] + pos[i + 1] + pos[i + cols] + pos[i + cols + 1]) * 0.25
+						local dir, most = vector.normalize(outward[col] + outward[col + 1]), 0
+						for _, box in ipairs(boxes) do
+							most = math.max(most, exitDistance(middle, dir, box) or 0)
+						end
+						if most > 0 then
+							local out = dir * most
+							pos[i] += out
+							pos[i + 1] += out
+							pos[i + cols] += out
+							pos[i + cols + 1] += out
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -188,6 +220,12 @@ function ClothSolver.step(cloth: Cloth, pins: { vector }, dt: number, env: Env):
 	return total
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
+local ClothSim = {}
+]=], [=[
+local ClothSim = {}
+local THIN = table.clone(Data.Solver)
+for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
+]=] }, { [=[
 	outward: { vector },
 ]=], [=[
 	outward: { vector },
@@ -213,9 +251,18 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
 	y, out = y.Unit, out.Unit
 	return CFrame.fromMatrix(p :: any, y:Cross(out), y, out)
 ]=] }, { [=[
+	local cloth = Solver.new(rest, cols, rows, Data.Solver)
+]=], [=[
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
+]=] }, { [=[
 		offset = offset, pins = table.create(cols), outward = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 ]=], [=[
 		offset = offset, pins = table.create(cols), outward = table.create(cols), share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+]=] }, { [=[
+				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+]=], [=[
+				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
+				half = (limb.Size * 0.5 + Vector3.new(grow, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow)) :: any,
 ]=] }, { [=[
 		list[col] = normal :: any
 	end
@@ -239,8 +286,10 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
 	end
 	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	-- the more upright the body is, the more this is plain weight, so after a dash the cloth drops at once
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
 	for col = 1, entry.cloth.cols do
-		local lean = down * Data.CarryDown - (outward[col] :: any) * Data.CarryCling
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
 		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
 	end
 	return entry.fall

@@ -12,6 +12,8 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
+local THIN = table.clone(Data.Solver)
+for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
 
 type Entry = {
 	part: MeshPart,
@@ -94,7 +96,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -235,7 +237,8 @@ local function blocksOf(entry: Entry): { Solver.Box }?
 			local frame, grow = limb.CFrame, Data.BlockMargin + (entry.armor[name] or 0)
 			table.insert(list, {
 				centre = frame.Position :: any, x = frame.RightVector :: any, y = frame.UpVector :: any, z = frame.LookVector :: any,
-				half = (limb.Size * 0.5 + Vector3.new(grow, 0, grow)) :: any,
+				-- a foot is thinner than two rows of the cloth lie apart, so it is made as tall as it is caught
+				half = (limb.Size * 0.5 + Vector3.new(grow, if limb.Size.Y < limb.Size.X * 0.5 then grow else 0, grow)) :: any,
 			})
 		end
 	end
@@ -280,8 +283,10 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 		if left and right and left:IsA("BasePart") and right:IsA("BasePart") then down = (left.Position + right.Position) / 2 - entry.part.Position end
 	end
 	down = down.Magnitude > 1e-3 and down.Unit or -Vector3.yAxis
+	-- the more upright the body is, the more this is plain weight, so after a dash the cloth drops at once
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
 	for col = 1, entry.cloth.cols do
-		local lean = down * Data.CarryDown - (outward[col] :: any) * Data.CarryCling
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
 		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
 	end
 	return entry.fall

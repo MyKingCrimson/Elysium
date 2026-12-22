@@ -88,6 +88,14 @@ S.dashes = function()
 	end
 	mark("") go(25, nil, 55, true) dash("slide", 1, 0, "Slide") go(0, nil, 40)
 end
+S.cloak = function() -- what a cloak is judged by; the last part is meant for wind (cloth/offline-tests/run.py)
+	b.stance = "Idle"
+	run(30) mark("Standing") run(50) mark("Walk") go(8, nil, 110) mark("Run") go(16, nil, 120) mark("Sprint") go(25, nil, 110, true) mark("Stop") go(0, nil, 70)
+	dash("charge", 1, 0, "Dash") mark("") run(40) dash("roll", 1, 0, "Roll") mark("") run(40)
+	b.stance = nil
+	for i = 1, 3 do mark("Attack") b:attack("Light", i) run(b.clip.len - 1) end
+	mark("") run(40) b.stance = "Idle" mark("Standing in the wind") run(240)
+end
 -- a course: three vaults, a wall run, the kick-off, an air dash, a landing roll, a slide, a run up a wall
 local function air(vx, vy, vz, n, pk, g, stop)
 	for i = 1, n do
