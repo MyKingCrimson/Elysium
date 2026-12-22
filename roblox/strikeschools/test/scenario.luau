@@ -1,6 +1,6 @@
 -- Plays strikes through the real StrikeFX and StrikeSchools at every quality level and checks that nothing errors, every effect
 -- ends and gives its pieces back, the caps hold and the flash gate lets at most three big flashes through in a second.
-local M, StrikeFX, Schools, DATA = ...
+local M, StrikeFX, Schools, DATA, ONLY = ...
 local vec, CFrame = M.vec, M.CFrame
 local storage, players, heartbeat = M.service("ReplicatedStorage"), M.service("Players"), M.service("RunService").Heartbeat
 local ws = M.env.workspace
@@ -92,7 +92,7 @@ for i = 1, 4 do a[i] = fighter("A" .. i, vec(-4, 3, (i - 2.5) * 2), vec(1)) end
 local foe = fighter("Foe", vec(0, 3, 0), vec(-1))
 
 print(("%-7s %5s  %9s %7s"):format("school", "level", "beams", "lights"))
-for _, school in { "plain", "fire", "storm", "sea", "holy", "blood" } do
+for _, school in ONLY do
 	for q = 0, 3 do
 		for _, clockTime in { 12, 23 } do
 			M.service("Lighting").ClockTime = clockTime

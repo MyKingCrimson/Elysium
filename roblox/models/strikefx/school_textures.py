@@ -68,37 +68,62 @@ lines = sm(.5, .72, fbm(u * 7, v * 4, 14, py=4))
 hole = sm(.68, .78, fbm(u * 5 + 3, v * 4, 23, py=4))
 add('sea_strike_water', edge * (.86 - .55 * hole), .72 + .28 * np.maximum(lines, sm(.6, .95, np.abs(u * 2 - 1))), beam=True)
 
-# one strand of liquid: thick, wavering width, clean edge (a flat mask: colour and glow are two beams in the game)
-u, v = grid(128, 512)
-wide = .62 + .3 * fbm(u * 0 + .5, v * 5, 31, py=5)
-d = np.abs(u * 2 - 1 - .18 * (fbm(u * 0 + 1.5, v * 3, 37, py=3) - .5))
-add('blood_strike_splash', 1 - sm(wide - .1, wide, d), .8 + .2 * np.exp(-((u - .36) / .07) ** 2), beam=True)
+# one strand of liquid: width varies about 1:3 along it, holes where it thins, side threads that leave and rejoin
+u, v = grid(256, 1024)
+TAU = 2 * np.pi
+mid = .5 + .07 * np.sin(TAU * v + .6) + .04 * np.sin(TAU * 3 * v + 2)
+half = .19 + .085 * np.sin(TAU * 2 * v + 1.1) + .035 * np.sin(TAU * 5 * v) + .035 * (fbm(u * 0 + 1.5, v * 12, 31, py=12) - .5)
+body = 1 - sm(half - .014, half + .008, np.abs(u - mid + .025 * (fbm(u * 3, v * 9, 33, py=9) - .5)))
+for hv, hu, ru, rv in ((.12, -.03, .06, .05), (.38, .04, .045, .035), (.63, -.02, .065, .055), (.86, .03, .04, .03)):
+    dv = np.abs(v - hv); dv = np.minimum(dv, 1 - dv)
+    r = np.hypot((u - mid - hu) / ru, dv / rv) + (fbm(u * 6, v * 24, 35, py=24) - .5) * .7
+    body *= sm(.75, 1, r)
+for tv, side, reach, length in ((.05, 1, .17, .11), (.3, -1, .18, .13), (.52, 1, .2, .12), (.74, -1, .16, .1), (.93, 1, .13, .08)):
+    dv = (v - tv + .5) % 1 - .5; k = np.clip(np.abs(dv) / length, 0, 1)
+    path = mid + side * (half * .8 + reach * (1 - k * k) * .75)
+    w = .012 + .012 * (1 - k)
+    body = np.maximum(body, (1 - sm(w - .006, w + .006, np.abs(u - path))) * (1 - sm(.9, 1, k)))
+add('blood_strike_splash', body, .8 + .2 * np.exp(-((u - mid + half * .4) / .03) ** 2), beam=True)
+
+# foam card, twice as long as wide: a torn rim at the front only, a few threads behind it, the rest empty (the dark film shows there)
+u, v = grid(256, 512); qx, qy = u * 2 - 1, 1 - v * 2 # qy = 1 at the front
+r = np.hypot(qx, qy) + (fbm(u * 4, v * 8, 51) - .5) * .55
+rim = sm(.66, .78, r) * (1 - sm(.8, .9, r)) * sm(.1, .65, qy) * sm(.4, .54, fbm(u * 11, v * 22, 67))
+f = fbm(u * 3, v * 11, 88, octaves=3)
+thread = sm(.03, .008, np.abs(f - .5)) * (1 - sm(.6, .8, r)) * sm(-.8, 0, qy) * sm(.4, .52, fbm(u * 5 + 5, v * 9, 91))
+add('sea_strike_foam', np.maximum(rim, thread * .8), beam=True)
 
 # Particles
 x, y = grid(64, 64); r = np.hypot(x * 2 - 1, y * 2 - 1)
 add('strike_glow', np.exp(-r * r * 4.5) * (1 - sm(.7, 1, r)))
 
 x, y = grid(128, 256); up = 1 - y
-wd = np.sin(np.pi * np.clip(up, 0, 1) ** .55) ** .8 * (.6 + .5 * fbm(x * 0 + .5, y * 6, 41)) + .02 # round foot, thin torn tip
-add('sea_strike_drop', (1 - sm(wd - .22, wd, np.abs(x * 2 - 1))) * sm(0, .04, up) * (1 - sm(.93, 1, up)), .8 + .2 * sm(.4, .8, up))
+lean = x * 2 - 1 - .12 * np.sin(up * 4)
+t = np.clip((up - .03) / .94, 0, 1)
+wd = 1.5 * np.sqrt(t) * (1 - t) ** 1.35 * .78 # round foot, thin tip, one smooth outline
+add('sea_strike_drop', (1 - sm(wd - .09, wd + .001, np.abs(lean))) * (wd > .002), .8 + .2 * sm(.4, .8, up))
 
-x, y = grid(512, 512); qx, qy = x * 2 - 1, y * 2 - 1
-r = np.hypot(qx, qy) + (fbm(x * 5, y * 5, 51) - .5) * .45
-web = fbm(x * 9, y * 9, 57, octaves=3)
-cells = sm(.035, .0, np.abs(web - .5)) + .8 * sm(.03, 0, np.abs(fbm(x * 15 + 4, y * 15, 61, octaves=3) - .5))
-rim = sm(.5, .72, r) * (1 - sm(.8, .92, r))
-add('sea_strike_foam', np.clip(np.maximum(rim * sm(.4, .55, fbm(x * 12, y * 12, 67)), cells * (1 - sm(.6, .85, r))), 0, 1))
-
-# 4x4 flipbook: one tongue of flame that climbs, tears and dies from its foot up
+# 4x4 flipbook of one flame: it leans, splits in two or three tips and tears off from below. The lower 40% fades to nothing, so
+# neighbours along the cut melt together and none stands on a foot.
 S, sheet, val = 256, np.zeros((1024, 1024)), np.ones((1024, 1024))
+x, y = grid(S, S); q = 1 - y
 for f in range(16):
     L = f / 15
-    x, y = grid(S, S); q = 1 - y
-    x2 = x + (fbm(x * 2 + 9, q * 2 - L * 1.6 + 8, 71) - .5) * .55 * q
-    n = fbm(x2 * 4.5 + 3, q * 3.2 - L * 3 + 12, 73); n2 = fbm(x2 * 9, q * 6 - L * 4 + 20, 79)
-    shape = np.clip(1 - np.abs(x2 - .5) * 2.3, 0, 1) ** .7 * sm(0, .15, q)
-    I = shape * (1.3 - q * .75) * 1.35 - (n * .8 + n2 * .35) * (.25 + q * .95) - L * .45 - (1 - q) * L * .55
-    a = sm(0, .28, I) * (1 - sm(.44, .5, np.abs(x - .5))) * (1 - sm(.93, 1, q)) * sm(0, .3 + .2 * L, q + .12 * (np.abs(x - .5) * -2.5 + .6))
+    split = sm(.15, .5, L) # one tongue becomes two that lean apart
+    wob = (fbm(x * 2.5 + 9, q * 3 - L * 4 + 8, 71) - .5) * (.1 + .5 * q)
+    n = fbm(x * 5 + 3, q * 4 - L * 5 + 12, 73); n2 = fbm(x * 11, q * 8 - L * 8 + 20, 79)
+    I = np.zeros_like(x) - 1
+    #        lean at the tip             height                       half width at the foot
+    for way, lean, tall, wide in ((-1, .2 * np.sin(L * 4 + 2.4), .96 - .22 * L ** 2, .27 - .1 * L),
+                                  (1, .05 + .2 * split, .55 + .3 * np.sin(np.pi * min(1, L * 1.25)) - .25 * L, .2 - .07 * L),
+                                  (-1, -.24 * split, .42 + .22 * np.sin(np.pi * L), .17 - .06 * L)):
+        t = np.clip(q / tall, 0, 1)
+        reach = wide * (1 - t ** 1.25) * (1 + .35 * np.sin(np.pi * t)) # belly low, long thin tip
+        centre = .5 + lean * t ** 1.7 + way * .05 * split + wob
+        I = np.maximum(I, (reach - np.abs(x - centre)) / .13)
+    I = I - np.maximum(0, n - .42) * (.6 + 2.6 * L) * (.5 + q) - np.maximum(0, n2 - .5) * (.5 + 1.2 * L)
+    foot = sm(.04 + .22 * L, .42 + .18 * L, q + .16 * (n - .5))
+    a = sm(0, .55, I) * foot * (1 - sm(.44, .5, np.abs(x - .5))) * (1 - sm(.92, 1, q))
     j, i = divmod(f, 4)
     sheet[j * S:(j + 1) * S, i * S:(i + 1) * S] = a
     val[j * S:(j + 1) * S, i * S:(i + 1) * S] = .7 + .3 * sm(.1, .7, I)
@@ -113,4 +138,16 @@ W = sum(t.width + 8 for t in tiles)
 out = Image.new('RGB', (W, H), (20, 18, 16)); at = 0
 for t in tiles: out.paste(t, (at, 0)); at += t.width + 8
 out.save(os.path.join(OUT, 'sheet.jpg'), quality=92)
+
+# seam check: three copies of each tiling strip in a row, along their length
+H = 1536; strips = []
+for name, im in images:
+    if name in ('sea_strike_water', 'blood_strike_splash'):
+        if LENGTH_AXIS == 'x': im = im.transpose(Image.ROTATE_90)
+        im = im.resize((im.width * H // 3 // im.height, H // 3)); bg = Image.new('RGB', (im.width, H), (58, 56, 54))
+        for k in range(3): bg.paste(im, (0, k * H // 3), im)
+        strips.append(bg.transpose(Image.ROTATE_90))
+out = Image.new('RGB', (H, sum(t.height + 8 for t in strips)), (20, 18, 16)); at = 0
+for t in strips: out.paste(t, (0, at)); at += t.height + 8
+out.save(os.path.join(OUT, 'seams.jpg'), quality=92)
 print(', '.join(n for n, _ in images))

@@ -181,7 +181,7 @@ local StrikeData = {
 		Flash = { PerSecond = 3, Attribute = "ReducedFlashing" },
 		Lights = { [0] = 0, 1, 3, 4 }, -- point lights at once (no shadows)
 		Nodes = { [0] = 6, 12, 24, 36 }, -- emitter points, reused round robin
-		StandIn = { FireStrikeFlame = "Dust", StrikeGlow = "Spark", SeaStrikeFoam = "Dust", SeaStrikeDrop = "Spark" },
+		StandIn = { FireStrikeFlame = "Dust", StrikeGlow = "Spark", SeaStrikeDrop = "Spark" },
 		-- Cut: colours of the ribbon, seconds it lingers, how far it spreads and drifts.  Life: seconds the element lasts.
 		-- Cap: elements of this school alive at once (fire: burning swings).
 		Rows = {
@@ -234,10 +234,11 @@ local StrikeData = {
 				Points = { [0] = 5, 6, 8, 9 }, -- points per strand
 				Along = 0.92, Gap = 1.2, Carry = 0.4, -- Gap = studs of path between two points; Carry = share of the blade's speed
 				 MaxSpeed = 34, FallAfter = 0.12, Gravity = 60, Spring = 90, Rest = 0.7,
+				-- where the first strand lands a flat card runs on along the ground: a dark film, a torn foam rim at its front
+				Card = { Element = "SeaCard", Cap = { [0] = 0, 1, 2, 3 }, From = 1, Film = Theme.Strike.SeaDeep, FilmAlpha = 0.5, FoamAlpha = 0.35, Length = { 1.5, 4 }, Slide = 1.6, Seconds = 0.45, Lift = 0.05 }, -- length twice the width
 				Width = 1.7, EdgeShare = 0.3, FoamFrom = 1, -- EdgeShare = the foam lip's width; FoamFrom = lowest level that draws it
 				Puffs = {
 					Crown = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.42 }, Speed = { 9, 15 }, Spread = 38, Rise = -30, Size = { 0.65, 0.35 }, Alpha = { 0.1, 0.7 }, Emission = 0, Velocity = true, Colors = { Theme.Strike.SeaFoam, Theme.Strike.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 7, 9 } },
-					Lace = { Asset = "SeaStrikeFoam", Flat = true, Life = { 0.4, 0.5 }, Speed = { 0.05, 0.05 }, Spread = 0, Size = { 1.5, 3.4 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { Theme.Strike.SeaFoam }, Count = { [0] = 0, 1, 1, 1 } },
 				},
 			},
 			holy = {
@@ -272,12 +273,14 @@ local StrikeData = {
 				Cap = { [0] = 2, 3, 5, 6 }, PerVictim = { [0] = 1, 2, 3, 3 },
 				Strands = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, -- strands per splash, curved pieces per strand
 				Width = { 0.85, 0.12 }, EdgeShare = 1.45, EdgeFrom = 2, -- studs root to end; the glow is this much wider; lowest level that draws it
+				Vary = { 0.55, 1.35 }, Bend = 1.1, -- each strand has its own width and bows its own way (studs), so crossing strands do not read as ribbons
+				SplitAt = 0.16, SplitFrom = 0.65, -- seconds after the hit, and where on the strands, their drops come loose
 				Out = 1.15, Length = { 2.6, 5 }, Fan = 0.75, Lift = 0.42, Throw = 7.5, -- studs behind the body it starts, reach, spread along the cut, upward lean, how fast it is thrown
 				Sway = 0.38, SwayRate = 1.9, Ripple = 0.5, -- studs it flows; a later hit knocks the older liquid this far
 				Return = { After = 0.55, Time = 0.5, Stagger = 0.4, Over = 3.2 }, -- after a finisher: seconds, seconds per strand, spread between strands, studs above the head it passes
 				Own = { Size = 0.6, Alpha = 0.55 }, -- on the victim's own screen it is smaller and see-through: it hangs before their camera
 				Puffs = {
-					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 8, 15 }, Spread = 28, Drag = 6, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
+					Drop = { Asset = "StrikeGlow", Life = { 0.9, 1.4 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.2, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 6, 10 } },
 				},
 			},
 		} :: { [string]: any },

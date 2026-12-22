@@ -19,8 +19,11 @@ for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeData', 'StrikeScho
 parts += ['M.service("Players").LocalPlayer = M.new("Player") -- read when the modules load',
           'local fx = env.require(storage:FindFirstChild("StrikeFX"))',
           'local scenario = setfenv(assert(loadstring(%s, "=scenario")), env)' % quote(read(HERE, 'scenario.luau')),
-          'scenario(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")))']
+          'scenario(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")), { %ONLY% })']
 with tempfile.TemporaryDirectory() as d:
-    f = os.path.join(d, 'all.luau')
-    open(f, 'w', encoding='utf-8').write('\n'.join(parts))
-    sys.exit(subprocess.run([sys.argv[1], f]).returncode)
+    jobs = []
+    for k, group in enumerate((('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',))): # side by side: a quarter of the time
+        f = os.path.join(d, 'part%d.luau' % k)
+        open(f, 'w', encoding='utf-8').write('\n'.join(parts).replace('%ONLY%', ', '.join('"%s"' % g for g in group)))
+        jobs.append(subprocess.Popen([sys.argv[1], f]))
+    sys.exit(max([job.wait() for job in jobs]))

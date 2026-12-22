@@ -153,13 +153,14 @@ end
 -- A pooled beam keeps its two attachments as children; in use they stand on the holder part.
 local beamPool = ObjectPool.new(function(): Instance
 	local beam = Instance.new("Beam")
-	beam.FaceCamera = true
 	beam.LightInfluence = 0
 	beam.TextureMode = Enum.TextureMode.Stretch
 	beam.TextureLength = 1
 	beam.TextureSpeed = 0
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Parent, a1.Parent = beam, beam
+	local a0 = Instance.new("Attachment")
+	local a1 = Instance.new("Attachment")
+	a0.Parent = beam
+	a1.Parent = beam
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	return beam
 end, 160)
@@ -172,6 +173,7 @@ local function takeLink(texture: string?, colour: Color3, emission: number, z: n
 	beam.Color = ColorSequence.new(colour)
 	beam.LightEmission = emission
 	beam.ZOffset = z
+	beam.FaceCamera = true
 	beam.Segments = segments
 	beam.CurveSize0, beam.CurveSize1 = 0, 0
 	beam.TextureSpeed = 0
@@ -257,10 +259,6 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	if #keys == 1 then table.insert(keys, ColorSequenceKeypoint.new(1, colours[1])) end
 	e.Color = ColorSequence.new(keys)
 	if spec.Velocity then e.Orientation = Enum.ParticleOrientation.VelocityParallel end
-	if spec.Flat then
-		e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
-		e.Rotation = NumberRange.new(0, 360)
-	end
 	-- the flipbook only applies to the real sheet, not to a stand-in image
 	if spec.Flipbook and (ASSETS[spec.Asset] or 0) > 0 then
 		e.FlipbookLayout = FLIPBOOK[spec.Flipbook]
@@ -479,6 +477,43 @@ elements.Storm = {
 
 -- Sea: strips of water thrown off the blade, on springs, that overshoot, fall and pour out on the ground.
 type Drop = { p: Vector3, v: Vector3, born: number, landed: boolean }
+
+-- The water that runs on along the ground: a flat card, twice as long as wide, foam only at its front.
+local function groundCard(row: any, at: Vector3, heading: Vector3, foam: Color3)
+	local card = row.Card
+	local flat = heading * Vector3.new(1, 0, 1)
+	if host.level() < card.From or flat.Magnitude < 1e-3 or not claim(card) then return end
+	flat = flat.Unit
+	local film = takeLink(image("StrikeGlow"), card.Film, 0, 0, 1)
+	local lace = takeLink(image("SeaStrikeFoam"), foam, 0, 0.05, 1)
+	local side = flat:Cross(UP)
+	local t0 = os.clock()
+	host.run({
+		step = function(now: number): boolean
+			local u = (now - t0) / card.Seconds
+			if u >= 1 then return false end
+			local eased = 1 - (1 - u) * (1 - u)
+			local length = lerp(card.Length[1], card.Length[2], eased)
+			local back = at + flat * (card.Slide * eased) + UP * card.Lift
+			for _, link in { film, lace } do
+				-- not facing the camera, a beam is as wide as its attachments' Y axis is long: across the ground
+				link.a0.WorldCFrame = CFrame.fromMatrix(back, flat, side)
+				link.a1.WorldCFrame = CFrame.fromMatrix(back + flat * length, flat, side)
+				link.beam.FaceCamera = false
+				link.beam.Width0, link.beam.Width1 = length / 2, length / 2
+				link.beam.Transparency = NumberSequence.new(lerp(if link == film then card.FilmAlpha else card.FoamAlpha, 1, u * u))
+				link.beam.Enabled = true
+			end
+			return true
+		end,
+		done = function()
+			giveLink(film)
+			giveLink(lace)
+			release(card)
+		end,
+	})
+end
+
 elements.Sea = {
 	start = function(s: Swing)
 		local row = s.row
@@ -533,10 +568,12 @@ elements.Sea = {
 							d.p += d.v * h
 							if d.p.Y <= floorY then
 								d.p = Vector3.new(d.p.X, floorY, d.p.Z)
+								local heading = d.v
 								d.landed = true
 								if not strand.poured then
 									strand.poured = true
-									burst(row, { "Crown", "Lace" }, d.p + UP * 0.05, UP, Vector3.zero, strand.spec.Share, 1)
+									burst(row, { "Crown" }, d.p + UP * 0.05, UP, Vector3.zero, strand.spec.Share, 1)
+									if strand == strands[1] then groundCard(row, d.p, heading, foam) end
 								end
 							end
 						end
@@ -645,7 +682,7 @@ elements.Holy = {
 
 -- Blood: each hit throws strands of liquid out behind the victim; they hang and flow, then are drawn over the victim's
 -- head into the blade once the combo ends (a finisher), or fade when it is broken off.
-type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, body: { Link }, edge: { Link } }
+type Strand = { dir: Vector3, length: number, start: Vector3, seed: number, wide: number, bend: Vector3, body: { Link }, edge: { Link } }
 
 -- the mark the combat client keeps at the tip of the attacker's blade, else their root
 local function bladeOf(attacker: Model?): Instance?
@@ -700,6 +737,8 @@ elements.Blood = {
 				length = lerp(row.Length[1], row.Length[2], math.random()) * size,
 				start = info.position + away * row.Out + cut * (u * 1.6 * size),
 				seed = math.random() * 40,
+				wide = lerp(row.Vary[1], row.Vary[2], (i * 0.618 + math.random() * 0.2) % 1), -- neighbours never get the same width
+				bend = (cut * (math.random() - 0.5) + UP * (math.random() - 0.5) + away * 0.2).Unit * (row.Bend * size),
 				body = {},
 				edge = {},
 			}
@@ -709,7 +748,7 @@ elements.Blood = {
 			end
 			table.insert(strands, strand)
 		end
-		if not own then burst(row, { "Drop" }, info.position + away * row.Out, (away + UP * row.Lift).Unit, Vector3.zero, 1, 1) end
+		local loose = own -- drops come off once, not on the victim's own screen
 
 		local splash = { target = info.target, attacker = info.attacker, last = now, knock = -math.huge, backAt = if info.finisher then now + row.Return.After else nil :: number? }
 		table.insert(splashes, splash)
@@ -741,12 +780,18 @@ elements.Blood = {
 				local knocked = t - splash.knock
 				local ripple = if knocked < 1.2 then math.exp(-4.5 * knocked) * math.sin(knocked * 13) * row.Ripple else 0
 				local left = false
+				if not loose and age >= row.SplitAt then
+					loose = true
+					for _, strand in strands do
+						burst(row, { "Drop" }, strand.start + strand.dir * (strand.length * row.SplitFrom * thrown), strand.dir, Vector3.zero, 1 / count, 1)
+					end
+				end
 				for i, strand in strands do
 					local points: { Vector3 } = {}
 					local drawn = 0
 					for k = 1, n do
 						local w = (k - 1) / (n - 1)
-						local p = strand.start + strand.dir * (strand.length * w * thrown) + UP * (0.9 * w * w * thrown)
+						local p = strand.start + strand.dir * (strand.length * w * thrown) + UP * (0.9 * w * w * thrown) + strand.bend * (math.sin(math.pi * w) * thrown)
 						local r = t * row.SwayRate + strand.seed
 						p += Vector3.new(math.sin(r + w * 2), math.sin(r * 0.85 + w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.35 + 0.65 * w))
 						local out = p - heart
@@ -762,7 +807,7 @@ elements.Blood = {
 					if drawn < 1 then left = true end
 					local full = smooth(0, 0.05, age) * (1 - 0.55 * drawn) * size
 					local alpha = 1 - (1 - fade) * (1 - clear) * (1 - smooth(0.85, 1, drawn))
-					local function wide(p: number): number return lerp(row.Width[1], row.Width[2], p ^ 0.8) * full * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
+					local function wide(p: number): number return lerp(row.Width[1], row.Width[2], p ^ 0.8) * full * strand.wide * (1 + 0.18 * math.sin(p * 9 + t * 3 + strand.seed)) end
 					lay(strand.body, points, true, wide, function(): number return alpha end)
 					lay(strand.edge, points, true, function(p: number): number return wide(p) * row.EdgeShare end, function(): number return 1 - (1 - alpha) * 0.45 end)
 				end
