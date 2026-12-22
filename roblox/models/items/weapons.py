@@ -15,7 +15,7 @@ import numpy as np
 import metalwork as M
 import sculpt as S
 import weapon_kit as K
-from metal_faces import Spot
+from metal_faces import FACES as PATTERNED, Spot
 from weapon_kit import curve, line
 
 WORKSHOP = S  # build.py and pack.py bake these through sculpt.py
@@ -33,7 +33,7 @@ def dagger():
         S.bar("Guard", K.IRON, [(-0.36, 0, 0.1), (-0.27, 0, 0.17), (-0.1, 0, 0.215), (0, 0, 0.225), (0.1, 0, 0.215), (0.27, 0, 0.17), (0.36, 0, 0.1)],
               [(0.06, 0.06), (0.036, 0.034), (0.045, 0.04), (0.07, 0.055), (0.045, 0.04), (0.036, 0.034), (0.06, 0.06)]),
         K.grip("Grip", -0.42, 0.2, curve((-0.42, 0.06), (-0.1, 0.085), (0.2, 0.062)), "wire", [K.WIRE, "Brass#8E7648"], pitch=0.03, depth=0.01, rings=(-0.1,), ring_family=K.IRON),
-        K.knob("Pommel", -0.5, 0.115, "acorn", squash=0.8)]
+        M.guard_centre(0.225, 0.085), M.pommel(-0.4, 0.1, K.knob("Pommel", -0.5, 0.115, "acorn", squash=0.8))]
 
 
 def karambit():
@@ -56,8 +56,8 @@ def sword():
         S.bar("Guard", K.IRON, [(-0.64, 0, 0.36), (-0.5, 0, 0.3), (-0.14, 0, 0.27), (0, 0, 0.28), (0.14, 0, 0.27), (0.5, 0, 0.3), (0.64, 0, 0.36)],
               [(0.07, 0.1), (0.055, 0.05), (0.055, 0.055), (0.085, 0.09), (0.055, 0.055), (0.055, 0.05), (0.07, 0.1)]),
         K.grip("Grip", -0.7, 0.25, curve((-0.7, 0.07), (-0.2, 0.1), (0.25, 0.078)), "strap", pitch=0.12, rings=(-0.42, 0.02), ring_family="Leather#5C463A"),
-        K.knob("Pommel", -0.85, 0.185, "wheel"),
-        [S.detail(S.forge.place(S.lathe("Inset", "Brass", [(0, 0.03), (0.068, 0.018), (0.076, -0.03), (0, -0.03)], 20), at=(0, y * 0.068, -0.85), rot=(90, 0, 0 if y < 0 else 180))) for y in (-1, 1)]]
+        M.guard_centre(0.28, 0.12), M.pommel(-0.68, 0.14, K.knob("Pommel", -0.85, 0.185, "wheel")),
+        [] if M.current() else [S.detail(S.forge.place(S.lathe("Inset", "Brass", [(0, 0.03), (0.068, 0.018), (0.076, -0.03), (0, -0.03)], 20), at=(0, y * 0.068, -0.85), rot=(90, 0, 0 if y < 0 else 180))) for y in (-1, 1)]]
 
 
 def rapier():
@@ -232,7 +232,7 @@ def spear():
     """Line infantry: a winged head that stops a body on the shaft, iron straps, a leather hold."""
     wings = [S.bar(f"Wing{i}", "Metal", [(w * 0.07, 0, 4.0), (w * 0.2, 0, 4.03), (w * 0.31, 0, 4.12)], [(0.035, 0.07), (0.03, 0.05), (0.01, 0.02)], fine_family=K.BODY) for i, w in enumerate((-1, 1))]
     return [K.haft("Shaft", -3.2, 3.95, curve((-3.2, 0.07), (-1, 0.082), (3.95, 0.074)), wraps=((-0.35, 0.55),)), K.langets(3.0, 3.75, 0.078),
-            K.collar("Socket", 3.72, 4.3, 0.1, 0.06), wings,
+            K.collar("Socket", 3.72, 4.3, 0.1, 0.06), M.collar(3.56, 3.74, 0.086), wings,
             _spearhead(4.2, 0.92, curve((0, 0.05), (0.12, 0.09), (0.35, 0.175), (0.7, 0.1), (1, 0)), stations=(0, 0.14, 0.35, 0.68, 1)),
             S.turned("Butt", K.IRON, [(0, -3.5), (0.035, -3.42), (0.088, -3.12), (0.094, -2.98), (0.075, -2.96)], 7)]
 
@@ -459,11 +459,18 @@ def mace():
 
         def fine(s, t):  # a rib down the middle of each flange, a ground lip
             rib = 0.012 * np.clip(1 - np.abs(s - 0.5) / 0.07, 0, 1) * (t < 0.8)
-            return 0.03 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)) + rib
+            full = 0.03 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15))
+            if M.current() in PATTERNED:
+                return np.maximum(full + 0.6 * M.surface(0, 0, 0, 0, 0, full, 0.03, spot=spot(s, t, full))[0], 0.35 * full)
+            return full + rib
+
+        def spot(s, t, full=0.03):  # the pattern climbs the flange from its foot
+            return Spot(0.72 * s, s, 0.3 * (t - 0.4), 0.17 + 0 * s, 0.3 * (1 - t), full + 0 * s, 0.03)
 
         def paint(s, t):
-            return np.where(t > 0.82, 1, 0)
-        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, ["Metal#F0F0F0~r1.7~h0.1~a0.15", "Metal#FFFFFF~r1~w0~h0"], paint, fine=(90, 60), weight=0.8)
+            mark = M.surface(0, 0, 0, 0, 0, 0.03, 0.03, spot=spot(s, t))[1] if M.current() in PATTERNED else 0
+            return np.where(t > 0.82, 1, mark)
+        fin = S.slab(f"Flange{i}", "Metal", S.coons(lower, upper, root, edge), lambda s, t: 0.032 * np.interp(t, (0, 0.8, 1), (1, 0.75, 0.15)), (0, 0.5, 1), (0, 1), fine, (K.STEEL_FAMILIES if M.current() in PATTERNED else ["Metal#F0F0F0~r1.7~h0.1~a0.15", "Metal#FFFFFF~r1~w0~h0"]), paint, fine=(90, 60), weight=0.8)
         for obj in fin:
             S.forge.place(obj, rot=(0, 0, 360 / 7 * i))
         fins.append(fin)
@@ -471,7 +478,9 @@ def mace():
     haft = S.tube("Haft", K.IRON, lambda a, z: 0.072 + 0 * z, (0.28, 1.66), 7, 1, lambda a, z: 0.07 + 0.009 * np.abs(np.sin(a * 3 + z * 5)), [K.IRON, "Steel#5E5A56"],
                   lambda a, z: (np.abs(np.sin(a * 3 + z * 5)) < 0.2).astype(int), weight=0.8)
     ring = S.turned("Ring", "Brass", [(0.07, 0.25), (0.12, 0.27), (0.12, 0.33), (0.07, 0.35)], 8)
-    return [fins, core, haft, ring, K.grip("Grip", -0.44, 0.28, curve((-0.44, 0.082), (-0.1, 0.094), (0.28, 0.08)), "strap", [BLACK, "Leather#2E2826"], squash=0.9), K.knob("Pommel", -0.48, 0.115, "ball")]
+    if M.current():
+        ring = [ring, M.collar(1.42, 1.62, 0.08)]
+    return [fins, core, haft, ring, K.grip("Grip", -0.44, 0.28, curve((-0.44, 0.082), (-0.1, 0.094), (0.28, 0.08)), "strap", [BLACK, "Leather#2E2826"], squash=0.9), M.pommel(-0.42, 0.1, K.knob("Pommel", -0.48, 0.115, "ball"))]
 
 
 def kali_stick():
@@ -604,5 +613,5 @@ ITEMS = {
     "BeardedAxe": bearded_axe, "RoundShield": round_shield, "Mace": mace, "KaliStick": kali_stick,
     "WillowBlade": willow_blade, "Twinsun": twinsun, "Moonglaive": moonglaive,
 }
-METAL_ITEMS = {f"{name}{metal}": M.work(ITEMS[name], metal) for name in ("Longsword", "Greataxe", "RoundShield") for metal in M.CRAFTS}  # trial, see weapon_metals.py
+METAL_ITEMS = {f"{name}{metal}": M.work(ITEMS[name], metal) for name in ("Dagger", "Sword", "Mace", "Spear", "Greataxe", "Longsword", "RoundShield") for metal in M.CRAFTS}  # see weapon_metals.py
 MAP_SIZE: dict[str, int] = {}  # all at forge.MAP_SIZE (512), as before

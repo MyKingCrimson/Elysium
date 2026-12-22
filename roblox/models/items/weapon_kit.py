@@ -22,7 +22,7 @@ SLACK = 0.012  # studs the light outline may cut inside the true curve
 BODY, EDGE = "Metal#A6A6A6~r0.8~h0.12", "Metal#FFFFFF~r0.6~w0~h0"
 SUNK, INK = "Metal#94918E~r0.95~h0.1", "Metal#5A5550~r1.2~w0~h0"
 TEMPER = "Metal#C6C6C6~r0.55~w0~h0"  # the clouded band of a hardened edge
-STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER, M.RIPPLE, M.LIP]
+STEEL_FAMILIES = [BODY, EDGE, SUNK, INK, TEMPER, M.RIPPLE, M.SHELL]
 IRON = S.FITTING
 LEATHER, STRAP, CORD = "Leather#B49A86", "Leather#7A5F50", "Cloth#6B5B48"
 WIRE, BRASS, GILT = "Brass#C9B48A~r0.7~h0.2", "Brass~r0.8~h0.3", "Gold~r0.8~h0.3"
@@ -107,7 +107,7 @@ def blade(name: str, z0: float, length: float, right, left=None, centre=None, th
         return Spot(u * length, u, x, wide / 2, near, body(u, t), thick)
 
     def groove(u, x):
-        if not fuller or M.current() in PATTERNED:
+        if not fuller or M.current() in M.CRAFTS and M.current() != "Copper":
             return 0 * u
         u0, u1, half, off, *more = fuller
         count, gap = more if more else (1, 0)

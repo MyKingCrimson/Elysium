@@ -27,19 +27,19 @@ CRAFTS = {
     "Copper": dict(body="Steel#E09468~r0.85~h0.1", edge="Steel#FFC8A2~r0.55~w0~h0", sunk="Steel#6E9C88~r1.5~h0.1", ink="Steel#5C8C7A~r1.6~w0~h0",
                    temper="Steel#E8A47C~r0.7~w0~h0", fitting="Steel#C07E56~r0.9~h0.1", light="Copper", bind="Leather#7A5F50"),
     # plated, tempered, polished: a crisp keel, straight scratches, bright and clean
-    "Steel": dict(body="Steel#DCE4EE~r0.6~h0", edge="Steel#FFFFFF~r0.5~w0~h0", sunk="Steel#CAD0DA~r0.7~h0", ink="Steel#4A4E58~r1~w0~h0",
-                  temper="Steel#D6DEEA~r0.75~w0~h0", fitting="Steel#C8CED8~r0.6~h0", light="Steel", bind="Leather#4A4240"),
+    "Steel": dict(body="Steel#DCE7F8~r0.55~h0", edge="Silver#F2F7FF~r0.8~w0~h0", sunk="Steel#CAD0DA~r0.7~h0", ink="Steel#4A4E58~r1~w0~h0",
+                  temper="Steel#C8D6EA~r0.75~w0~h0", fitting="Steel#C8CED8~r0.6~h0", light="Steel", bind="Leather#4A4240", mark="Silver#BCCADC~r0.7~w0~h0"),
     # glass, never forged: flakes struck off both edges, held by cord in dark iron
-    "Obsidian": dict(body="Obsidian#D8D0F0~r0.45~h0~s0.2", edge="Obsidian#FFFFFF~r1.6~h0~s0.2", sunk="Obsidian#C8C0E0~r0.7~h0~s0.2", ink="Leather#8A7860~r1",
-                     temper="Obsidian#C8C0E0~r0.7~h0~s0.2", fitting="Steel#76706A~r1.1~h0.2", light="Obsidian", bind="Cloth#8A7658"),
+    "Obsidian": dict(body="Vellum#1E1C26~r0.3~w1~h0", edge="Vellum#3A3744~r0.45~w0~h0", sunk="Vellum#16141C~r0.35~w1~h0", ink="Leather#8A7860~r1",
+                     temper="Vellum#1A1822~r0.35~w1~h0", fitting="Steel#76706A~r1.1~h0.2", light="Obsidian", bind="Cloth#8A7658"),
     # drawn out of the bar: dark forge skin, bright where it is worn
-    "Iron": dict(body="Steel#747170~r1.3~h0.25", edge="Steel#F2EEE8~r0.7~w0~h0", sunk="Steel#5A5654~r1.4", ink="Steel#3A3634~r1.4~w0",
+    "Iron": dict(body="Steel#747170~r1.3~h0.25", edge="Silver#D4DAE2~r0.9~w0~h0", sunk="Steel#5A5654~r1.4", ink="Steel#3A3634~r1.4~w0",
                  temper="Steel#A09C98~r1~w0~h0", fitting="Steel#5E5A58~r1.4~h0.3~w1.6", light="Steel", bind="Leather#7A5F50", mark="Steel#A8A4A0~r1~h0"),
     # cut and filed without fire: matte frost grey
     "ColdIron": dict(body="Steel#D8E4EC~r1.6~h0", edge="Silver#E4F0FA~r0.9~w0~h0", sunk="Steel#8A98A4~r1.7~h0", ink="Steel#56626C~r1.7~w0~h0",
                      temper="Steel#D8E4EC~r1.6~h0", fitting="Steel#A0AEB8~r1.7~h0", light="Steel", bind="Leather#4A4240", mark="Silver#E8F2FA~r1.4~w0~h0"),
     # cast in one piece: a lacquer-like red metal, near black in the hollows
-    "CrimsonSteel": dict(body="Steel#B4424C~r0.6~h0", edge="Steel#F0A09A~r0.45~w0~h0", sunk="Steel#5C1E28~r0.6~w0~h0", ink="Steel#2A0E14~r0.6~w0~h0",
+    "CrimsonSteel": dict(body="Steel#B4424C~r0.6~h0", edge="Steel#D66A66~r0.6~w0~h0", sunk="Steel#5C1E28~r0.6~w0~h0", ink="Steel#2A0E14~r0.6~w0~h0",
                          temper="Steel#B8404A~r0.5~h0", fitting="Steel#7E2832~r0.55~h0", light="Steel", bind="Leather#3A2A2C"),
     # leaf on leaf: the palest and slimmest
     "Mithral": dict(body="Platinum#EAF4FF~r0.9~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#A8BCCC~r0.8~h0", ink="Platinum#7C90A2~r0.9~w0~h0",
@@ -48,8 +48,8 @@ CRAFTS = {
     "Adamantine": dict(body="Steel#42604F~r1.7~h0.1", edge="Steel#C4E0D0~r0.5~w0~h0", sunk="Steel#38504A~r1.6~h0", ink="Steel#22302C~r1.5~w0~h0",
                        temper="Steel#42604F~r1.7~h0.1", fitting="Steel#3C5648~r1.5~h0.1", light="Steel", bind="Leather#3A3A34", mark="Steel#7AAE92~r0.4~w0~h0"),
     # chased and inlaid with black
-    "Silver": dict(body="Platinum#E4E8F0~r0.55~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#B0B2BA~r0.8~h0", ink="Steel#24222A~r1~w0~h0",
-                   temper="Platinum#E4E8F0~r0.55~h0", fitting="Platinum#C8CAD2~r0.7~h0", light="Silver", bind="Leather#33303A"),
+    "Silver": dict(body="Platinum#CCE0FF~r0.4~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#98A8C0~r0.5~h0", ink="Steel#101016~r1.3~w0~h0",
+                   temper="Platinum#CCE0FF~r0.4~h0", fitting="Platinum#BCCEE8~r0.45~h0", light="Silver", bind="Leather#33303A"),
     # laid over dark steel, which stays bare at the edge and the joints
     "Gold": dict(body="Gold#FFF0C8~r0.75~h0.1~w0.3", edge="Steel#A4A6AE~r0.6~w0~h0", sunk="Steel#5A5A62~r0.9~h0", ink="Steel#3A3A42~r0.9~w0~h0",
                  temper="Steel#5E5E66~r0.8~w0~h0", fitting="Steel#62626A~r0.9~h0", light="Gold", bind="Leather#4A3A30", mark="Steel#5A5A62~r0.85~w0~h0"),
@@ -58,7 +58,8 @@ CRAFTS = {
                      temper="Platinum#F6FBFF~r1.4~h0", fitting="Platinum#E8E4DC~r1.2~h0", light="Silver", bind="Leather#2E2C38"),
 }
 RIPPLE = "Vellum#3A3744~r0.45~w0~h0"  # the pale edge of a struck flake
-LIP = "Vellum#625E70~r0.3~w0~h0"  # the bright rim of a large one
+GLASS = "Vellum#1A1820~r0.16~w1.6~h0"  # cut pieces of it: pommel, tile, boss
+SHELL = "Vellum#121018~r0.12~w1.6~h0"  # its glass: near black, wet-bright, no brown
 
 
 def current() -> str | None:
@@ -98,8 +99,11 @@ def work(builder, metal: str):
             now = [_swap(f, craft) for f in was]
             if obj["layer"] == "lo":  # one untinted mesh: the metal is in the maps
                 now = [craft["light"] if f.startswith("Metal") else f for f in was]
-            elif metal == "Copper" and was != now and not obj.get("worked"):
-                _dent(obj)
+            elif was != now and not obj.get("worked"):
+                if metal == "Copper":
+                    _dent(obj)
+                elif metal in metal_faces.FACES and obj.get("head"):
+                    now = _pattern(obj, metal, craft)
             obj["families"] = json.dumps(now)
         return parts
     built.__doc__ = builder.__doc__
@@ -131,6 +135,37 @@ def _dent(obj, size: float = 0.1, depth: float = 0.008) -> None:
     mesh.update()
 
 
+def _pattern(obj, metal: str, craft: dict) -> list[str]:
+    """The metal's surface on the flat sides of a forged bar (pick, hammer): returns its new families."""
+    import bmesh
+    import weapon_kit as K
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=2, use_grid_fill=True)
+    bm.normal_update()
+    bm.verts.ensure_lookup_table()
+    co, no = (np.array([getattr(v, k)[:] for v in bm.verts]) for k in ("co", "normal"))
+    slot = np.round((co[:, 0] - co[:, 0].min()) / 0.04).astype(int)  # the bar's own middle and width, slice by slice
+    top, low = (np.full(slot.max() + 1, v) for v in (-9.0, 9.0))
+    np.maximum.at(top, slot, co[:, 2])
+    np.minimum.at(low, slot, co[:, 2])
+    wide = np.maximum((top - low)[slot] / 2, 0.01)
+    run = np.abs(co[:, 0])
+    lat = co[:, 2] - (top + low)[slot] / 2
+    spot = metal_faces.Spot(run, run / run.max(), lat, wide, wide - np.abs(lat) + 0.03, 0 * run + 0.05, 0.05, coarse=True)
+    height, mark = metal_faces.FACES[metal](spot)
+    flat = np.clip((np.abs(no[:, 1]) - 0.6) / 0.3, 0, 1)
+    for v, move in zip(bm.verts, np.broadcast_to(height, run.shape) * flat):
+        v.co += v.normal * float(move)
+    paint = np.where(flat > 0.5, mark, 0)
+    for face in bm.faces:
+        kinds = [int(paint[v.index]) for v in face.verts]
+        face.material_index = max(set(kinds), key=kinds.count)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return [_swap(f, craft) for f in K.STEEL_FAMILIES]
+
+
 def _blows(x, z):
     """0..1 depth of overlapping hammer blows of two sizes, in no rows."""
     x, z = np.asarray(x), np.asarray(z)
@@ -141,34 +176,31 @@ def _blows(x, z):
     return np.maximum(large * np.clip(0.4 + here, 0, 1), 0.55 * small * (here < 0.5))
 
 
-def _big_chips(along, near, half, full, pitch: float):
-    """A few shells struck from the edge: each ends in one bright curved lip and leaves the spine whole."""
+def _big_chips(along, near, half, full, thick: float, pitch: float):
+    """A few shells struck from the edge: each a true hollow with one sharp curved rim; the spine stays whole."""
     k = along / pitch + 0.16 * np.sin(along * 2.3 + 1)
     cell = np.floor(k)
     off = (k - cell - 0.5) * 2
-    reach = half * (0.7 + 0.18 * np.modf(np.abs(np.sin(cell * 12.9898) * 43758.5))[0])
+    reach = half * (0.8 + 0.14 * np.modf(np.abs(np.sin(cell * 12.9898) * 43758.5))[0])
     bow = reach * np.sqrt(np.clip(1 - off ** 2, 0, 1))  # the shell's outline, a half ellipse on the edge
-    inside = near < bow
     deep = np.clip(near / np.maximum(bow, 1e-4), 0, 1)
-    lip = inside & (bow - near < 0.01 * (1 - off ** 2) + 0.001) & (near > 0.03)
-    return np.where(inside, -0.55 * full * np.sin(math.pi * np.clip(deep, 0, 1) ** 1.6) ** 0.8 * (1 - off ** 2) ** 0.4, 0), np.where(lip, 6, 0)
+    hollow = np.where(near < bow, np.sin(math.pi * deep ** 1.9) * (1 - 0.35 * off), 0)  # steep at the rim, leaning up the blade
+    return -0.5 * np.maximum(full, 0.75 * thick) * hollow * (1 - off ** 4), np.full(np.shape(k), 6)
 
 
 def surface(x, z, along, near, half, full, thick: float, pitch: float = 0.21, spot=None):
     """(height change, extra region) of a blade's face. x, z in studs; along =
     distance up the edge, near = distance in from it, half = the reach of a
-    flake; full = the plain half thickness there; pitch = length of one obsidian chip. Region: 0 none, 5 = ripple or second tone, 6 = lip.
+    flake; full = the plain half thickness there; pitch = length of one obsidian chip. Region: 0 none, 5 = ripple or second tone, 6 = black glass.
     spot = the same point in metal_faces.py's frame."""
     none = np.zeros(np.shape(x), int)
-    if _metal in metal_faces.FACES:
+    if _metal in metal_faces.FACES and spot is not None:
         return metal_faces.FACES[_metal](spot)
     if _metal == "Copper":
         return -np.minimum(0.0045, 0.2 * full) * _blows(x, z) * np.clip(near / 0.05 - 0.6, 0, 1), none
-    if _metal == "Steel":
-        return 0.0012 * (S.noise(np.asarray(x) * 14, np.asarray(z) * 0.5, 5, 9) - 0.5), none
     if _metal == "Obsidian":
-        if pitch > 0.35:  # a sword is struck in a few big calm chips, an axe bit in many
-            return _big_chips(along, near, half, full, pitch)
+        if spot is not None and metal_faces.slender(spot):  # a blade is struck in a few big calm chips, an axe bit in many
+            return _big_chips(along, near, half, full, thick, max(pitch, 0.42))
         k = (along - 0.7 * near) / pitch + 0.25 * np.sin(along * 5.1) + 0.12 * np.sin(along * 13.7)
         cell = np.floor(k)
         off = (k - cell - 0.5) * 2  # -1..1 across one flake
@@ -220,7 +252,7 @@ def pommel(top: float, size: float, plain):
         cut = [(0, -2.15), (0.4, -2.1), (1.05, -1.25), (1.05, -1.05), (0.55, -0.3), (0.62, -0.2), (0.62, 0.0), (0, 0.1)]
         return _facet("Pommel", body, [(a * size, top + b * size) for a, b in cut], 8)
     if _metal == "Obsidian":
-        shard = _facet("Pommel", "Obsidian", [(0, top - 2.5 * size), (0.62 * size, top - 1.75 * size), (0.98 * size, top - 1.0 * size), (0.6 * size, top - 0.2 * size), (0, top)], 6, 0.8)
+        shard = _facet("Pommel", GLASS, [(0, top - 2.5 * size), (0.62 * size, top - 1.75 * size), (0.98 * size, top - 1.0 * size), (0.6 * size, top - 0.2 * size), (0, top)], 6, 0.8)
         return [shard, _wrap("Lashing", top - 0.62 * size, top + 0.12 * size, 0.82 * size, 0.85)]
     return _own("pommel")(top, size) if _own("pommel") else plain
 
@@ -236,7 +268,7 @@ def guard_centre(z: float, size: float) -> list:
     if _metal == "Steel":  # a keeled lozenge
         return _facet("Centre", body, [(0, -0.15), (1.25 * size, -0.06), (1.25 * size, 0.06), (0, 0.15)], 4, at=(0, 0, z), rot=(90, 45, 0))
     if _metal == "Obsidian":
-        tile = _facet("Centre", "Obsidian", [(0, -0.14), (0.55 * size, -0.125), (size, -0.07), (size, 0.07), (0.55 * size, 0.125), (0, 0.14)], 7, 1.15, **turn)
+        tile = _facet("Centre", GLASS, [(0, -0.14), (0.55 * size, -0.125), (size, -0.07), (size, 0.07), (0.55 * size, 0.125), (0, 0.14)], 7, 1.15, **turn)
         lace = [S.detail(S.forge.sweep(f"Lace{i}", CRAFTS["Obsidian"]["bind"], [(math.cos(a) * 0.016, math.sin(a) * 0.016) for a in np.linspace(0, 6.28, 8, endpoint=False)],
                                        [(-w * size, y * 0.085, z - size), (0, y * 0.145, z), (w * size, y * 0.085, z + size)], side=(0, 1, 0))) for i, (w, y) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1)))]
         return [tile, lace]
@@ -269,7 +301,7 @@ def boss(plain):
     if _metal == "Steel":  # eight plates meeting on keels, drawn to a point
         return _facet("Boss", body, [(0, 0.42), (0.03, 0.38), (0.1, 0.27), (0.26, 0.1), (0.27, 0.025), (0.38, 0.02), (0.38, 0.0)], 8, **turn)
     if _metal == "Obsidian":  # a single great flake in an iron hoop
-        glass = _facet("Boss", "Obsidian", [(0, 0.23), (0.09, 0.215), (0.2, 0.13), (0.27, 0.02), (0.27, 0.0)], 7, at=(0, -0.09, 0), rot=(90, 14, 0))
+        glass = _facet("Boss", GLASS, [(0, 0.23), (0.09, 0.215), (0.2, 0.13), (0.27, 0.02), (0.27, 0.0)], 7, at=(0, -0.09, 0), rot=(90, 14, 0))
         hoop = S.turned("Hoop", "Iron", [(0.2, 0.0), (0.245, 0.055), (0.35, 0.045), (0.38, 0.0)], 12, fine_family=iron, **turn)
         return [glass, hoop]
     return _own("boss")() if _own("boss") else plain

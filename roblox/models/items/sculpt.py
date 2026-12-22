@@ -4,7 +4,7 @@ Purpose: every part is made twice, a light "lo" mesh the game draws and a fine
 "hi" mesh that only lends its maps, so wraps, engraving, rivets and painted
 devices cost no triangles in play.
 Dependencies: forge.py (shaders, materials), numpy, Pillow.
-Public API: slab(), coons(), tube(), dish(), turned(), bar(), warp(), noise(), detail(), solid(), stud(), Mask, finish(), bake().
+Public API: slab(), coons(), skin(), loop(), tube(), dish(), turned(), bar(), warp(), noise(), detail(), solid(), stud(), Mask, finish(), bake().
 A module that sets WORKSHOP = sculpt is built through finish()/bake() here by
 build.py and pack.py. Convention as in parts.py: +Z up the blade, flats face +-Y.
 """
@@ -226,6 +226,77 @@ def dish(name: str, family: str, radius: float, front, back, rs, segs: int = 24,
     fr = np.unique(np.concatenate([np.linspace(0, 1, fine[0]), rs]))
     hi = _disc_mesh(name + "Hi", "hi", radius, fr, fine[1], fine_front or front, fine_back or back, families or [family], region, 1, "rim")
     return [lo, hi]
+
+
+def _skin_mesh(name, layer, surf, us, vs, thick, relief, families, region, weight):
+    u, v = np.meshgrid(np.asarray(us, float), np.asarray(vs, float), indexing="ij")
+    at = lambda a, b: np.stack(np.broadcast_arrays(*surf(a, b), a)[:3], -1).astype(float)
+    e = 1e-4
+    p, normal = at(u, v), np.cross(at(u + e, v) - at(u - e, v), at(u, v + e) - at(u, v - e))
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-12)
+    out = p + normal * np.broadcast_to(relief(u, v), u.shape)[..., None] if relief else p
+    nu, nv = u.shape
+    count = nu * nv
+    mids = (u[:-1, :-1] + u[1:, 1:]) / 2, (v[:-1, :-1] + v[1:, 1:]) / 2
+    kinds = region(*mids).astype(int) if region else np.zeros(mids[0].shape, int)
+    run = lambda d, axis: np.concatenate([[0], np.cumsum(np.linalg.norm(d, axis=-1).mean(axis))])
+    U, V = run(np.diff(p, axis=0), 1), run(np.diff(p, axis=1), 0)
+    faces, index, uvs = [], [], []
+    chunk = np.minimum((U[:-1] / LONGEST).astype(int), 20)
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a, b, c, d = i * nv + j, (i + 1) * nv + j, (i + 1) * nv + j + 1, i * nv + j + 1
+            faces.append((a, b, c, d))
+            index.append(kinds[i, j])
+            u0, u1 = U[i] + 40 * chunk[i], U[i + 1] + 40 * chunk[i]
+            uvs += [(u0, V[j]), (u1, V[j]), (u1, V[j + 1]), (u0, V[j + 1])]
+            if thick:
+                faces.append((count + a, count + d, count + c, count + b))
+                index.append(kinds[i, j])
+                uvs += [(-u0 - 2000, V[j]), (-u0 - 2000, V[j + 1]), (-u1 - 2000, V[j + 1]), (-u1 - 2000, V[j])]
+    verts = out.reshape(-1, 3)
+    if thick:
+        verts = np.concatenate([verts, (p - normal * thick).reshape(-1, 3)])
+        lines = [[(i, 0) for i in range(nu)], [(i, nv - 1) for i in range(nu)][::-1], [(0, j) for j in range(nv)][::-1], [(nu - 1, j) for j in range(nv)]]
+        for side, line in enumerate(lines):
+            for step, ((i0, j0), (i1, j1)) in enumerate(zip(line, line[1:])):
+                a, b = i0 * nv + j0, i1 * nv + j1
+                faces.append((a, count + a, count + b, b))
+                index.append(kinds[min(i0, i1, nu - 2), min(j0, j1, nv - 2)])
+                long, base = float(np.linalg.norm(p[i1, j1] - p[i0, j0])), 4000 + 100 * side + 10 * (step // 6) + 0.0
+                start = sum(float(np.linalg.norm(p[line[k + 1]] - p[line[k]])) for k in range(step - step % 6, step))
+                uvs += [(base, start), (base + thick, start), (base + thick, start + long), (base, start + long)]
+    obj = _mesh(name, layer, verts, faces, families, index, uvs if layer == "lo" else None, weight)
+    _weld(obj)
+    return obj
+
+
+def skin(name: str, family: str, surf, us, vs, thick: float = 0.0, relief=None, families: list[str] | None = None, region=None,
+         fine: tuple[int, int] = (160, 120), weight: float = 1.0) -> list:
+    """Any bent sheet: surf(u, v) gives (x, y, z) and its outside is du x dv.
+    thick closes it with a back and rims; 0 is for shapes that close on themselves.
+    relief(u, v) lifts and region(u, v) paints the fine mesh only."""
+    lo = _skin_mesh(name, "lo", surf, us, vs, thick, None, [family], None, weight)
+    fu, fv = (np.unique(np.concatenate([np.linspace(s[0], s[-1], n), s])) for s, n in ((us, fine[0]), (vs, fine[1])))
+    return [lo, _skin_mesh(name + "Hi", "hi", surf, fu, fv, thick, relief, families or [family], region, 1)]
+
+
+def loop(name: str, family: str, centre, half: tuple[float, float], turns: int = 12, segs: int = 5, side=(0, 1, 0), square: float = 2.0,
+         relief=None, families: list[str] | None = None, region=None, weight: float = 1.0) -> list:
+    """A closed band: centre(u) gives (x, y, z) round 0..1; half = half width along
+    `side` and half thickness outward. relief and region take (u, v), v round the band."""
+    side = np.array(side, float)
+
+    def surf(u, v):
+        point = lambda w: np.stack(np.broadcast_arrays(*centre(w % 1.0), w)[:3], -1).astype(float)
+        ahead = point(u + 1e-3) - point(u - 1e-3)
+        away = np.cross(ahead, side)
+        away /= np.maximum(np.linalg.norm(away, axis=-1, keepdims=True), 1e-9)
+        c, s = np.cos(2 * np.pi * v), np.sin(2 * np.pi * v)
+        c, s = (np.sign(k) * np.abs(k) ** (2 / square) for k in (c, s))
+        q = point(u) + away * (half[1] * c)[..., None] - side * (half[0] * s)[..., None]
+        return q[..., 0], q[..., 1], q[..., 2]
+    return skin(name, family, surf, np.linspace(0, 1, turns + 1), np.linspace(0, 1, segs + 1), 0.0, relief, families, region, fine=(max(8 * turns, 96), 32), weight=weight)
 
 
 def warp(parts: list, move) -> list:
