@@ -42,8 +42,8 @@ CRAFTS = {
     "CrimsonSteel": dict(body="Steel#B4424C~r0.6~h0", edge="Steel#F0A09A~r0.45~w0~h0", sunk="Steel#5C1E28~r0.6~w0~h0", ink="Steel#2A0E14~r0.6~w0~h0",
                          temper="Steel#B8404A~r0.5~h0", fitting="Steel#7E2832~r0.55~h0", light="Steel", bind="Leather#3A2A2C"),
     # leaf on leaf: the palest and slimmest
-    "Mithral": dict(body="Platinum#D6E6F2~r0.7~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#A8BCCC~r0.8~h0", ink="Platinum#7C90A2~r0.9~w0~h0",
-                    temper="Platinum#D6E6F2~r0.7~h0", fitting="Platinum#C2D4E2~r0.7~h0", light="Silver", bind="Leather#5A5660", mark="Platinum#B4CADA~r0.65~w0~h0"),
+    "Mithral": dict(body="Platinum#EAF4FF~r0.9~h0", edge="Silver#F4FAFF~r0.9~w0~h0", sunk="Platinum#A8BCCC~r0.8~h0", ink="Platinum#7C90A2~r0.9~w0~h0",
+                    temper="Platinum#EAF4FF~r0.9~h0", fitting="Platinum#C2D4E2~r0.7~h0", light="Silver", bind="Leather#5A5660", mark="Platinum#D8E8F6~r0.8~w0~h0"),
     # ground from a block: matte green-black, only the bevels shine
     "Adamantine": dict(body="Steel#42604F~r1.7~h0.1", edge="Steel#C4E0D0~r0.5~w0~h0", sunk="Steel#38504A~r1.6~h0", ink="Steel#22302C~r1.5~w0~h0",
                        temper="Steel#42604F~r1.7~h0.1", fitting="Steel#3C5648~r1.5~h0.1", light="Steel", bind="Leather#3A3A34", mark="Steel#7AAE92~r0.4~w0~h0"),
