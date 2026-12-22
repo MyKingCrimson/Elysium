@@ -170,6 +170,8 @@ def long_string(text: str) -> str:
 
 def apply_repo():
     for where, anchor, mode, text in PATCHES:
+        if where.endswith("MenuClient"):
+            continue    # CharacterCreator replaced this picker; the patch only serves a place that does not have it yet
         path = SRC / FILES[where]
         src = path.read_text()
         if text.strip() in src:

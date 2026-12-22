@@ -10,6 +10,10 @@
 --   local pv = Preview.new(frame)            -- fills the frame
 --   pv:setModel(Preview.cloneCharacter(char)) -- or any R15 model
 --   pv:setXray(true); pv.RegionHovered:Connect(fn); pv:destroy()
+--
+-- [CharacterCreator] opts.stage = { world, camera, origin, frame(self) -> centreY, span, shift, setFocus }
+-- shows the figure in the real world instead (CreatorStage): the world camera looks at it, the
+-- game's own light falls on it, and `frame` decides what fits in the picture (studs).
 
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -96,24 +100,39 @@ function Preview.new(parent, opts)
 	self.RegionHovered = hovered.Event
 	self.RegionClicked = clicked.Event
 
-	local vp = Instance.new("ViewportFrame")
-	vp.Name = "Preview"
-	vp.BackgroundTransparency = 1
-	vp.Size = UDim2.fromScale(1, 1)
-	vp.Ambient = CFG.Ambient
-	vp.LightColor = CFG.LightColor
-	vp.LightDirection = CFG.LightDirection
-	vp.Active = true
-	vp.Parent = parent
-	self.viewport = vp
-	local world = Instance.new("WorldModel")
-	world.Parent = vp
-	self.world = world
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = CFG.FieldOfView
-	cam.Parent = vp
-	vp.CurrentCamera = cam
-	self.camera = cam
+	self.stage = opts.stage
+	self.origin = opts.stage and opts.stage.origin or CFrame.identity
+	if self.stage then
+		-- the frame only catches the drag; the figure stands in the world behind it
+		local area = Instance.new("Frame")
+		area.Name = "Preview"
+		area.BackgroundTransparency = 1
+		area.Size = UDim2.fromScale(1, 1)
+		area.Active = true
+		area.Parent = parent
+		self.viewport = area
+		self.world = self.stage.world
+		self.camera = self.stage.camera
+	else
+		local vp = Instance.new("ViewportFrame")
+		vp.Name = "Preview"
+		vp.BackgroundTransparency = 1
+		vp.Size = UDim2.fromScale(1, 1)
+		vp.Ambient = CFG.Ambient
+		vp.LightColor = CFG.LightColor
+		vp.LightDirection = CFG.LightDirection
+		vp.Active = true
+		vp.Parent = parent
+		self.viewport = vp
+		local world = Instance.new("WorldModel")
+		world.Parent = vp
+		self.world = world
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = CFG.FieldOfView
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		self.camera = cam
+	end
 
 	self:_bindInput()
 	table.insert(self.connections, RunService.RenderStepped:Connect(function(dt) self:_step(dt) end))
@@ -136,6 +155,13 @@ function Preview:setModel(model)
 	if hum then
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		if self.stage then
+			-- the joints are posed by hand: a live humanoid in the world would die without them
+			hum.RequiresNeck = false
+			hum.BreakJointsOnDeath = false
+			hum.EvaluateStateMachine = false
+			hum.PlatformStand = true
+		end
 	end
 	-- The body is posed by hand (forward kinematics from the Motor6Ds), so it
 	-- never depends on whatever pose the character was in when copied, and
@@ -162,7 +188,8 @@ function Preview:setModel(model)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = bodyParts[d] == true
-			d.CastShadow = false
+			d.CastShadow = self.stage ~= nil
+			if self.stage then d.CanCollide, d.CanTouch, d.CanQuery = false, false, false end
 		end
 	end
 	-- order the joints from the root outwards
@@ -183,12 +210,12 @@ function Preview:setModel(model)
 		if #remaining == 0 then break end
 	end
 	self.root = root
-	if root then root.CFrame = CFrame.new() end
+	if root then root.CFrame = self.origin end
 	model.Parent = self.world
 	self.transforms = {}
 	self:_pose()
 	self:_measure()
-	if CFG.Floor and not self.floor then
+	if CFG.Floor and not self.floor and not self.stage then
 		local f = Instance.new("Part")
 		f.Name = "Floor"
 		f.Shape = Enum.PartType.Cylinder
@@ -229,10 +256,11 @@ end
 function Preview:_measure()
 	local model = self.model
 	if not model then return end
+	local base = self.root and self.root.CFrame or self.origin
 	local minY, maxY, halfW = math.huge, -math.huge, 0
 	for _, j in ipairs(self.chain or {}) do
 		for _, p in ipairs({ j.p0, j.p1 }) do
-			local pos, sz = p.Position, p.Size
+			local pos, sz = base:PointToObjectSpace(p.Position), p.Size
 			minY = math.min(minY, pos.Y - sz.Y / 2)
 			maxY = math.max(maxY, pos.Y + sz.Y / 2)
 			halfW = math.max(halfW, math.abs(pos.X) + sz.X / 2, math.abs(pos.Z) + sz.Z / 2)
@@ -240,13 +268,14 @@ function Preview:_measure()
 	end
 	if minY == math.huge then
 		local cf, size = model:GetBoundingBox()
-		minY, maxY, halfW = cf.Position.Y - size.Y / 2, cf.Position.Y + size.Y / 2, math.max(size.X, size.Z) / 2
+		local mid = cf.Position.Y - base.Position.Y
+		minY, maxY, halfW = mid - size.Y / 2, mid + size.Y / 2, math.max(size.X, size.Z) / 2
 	end
 	self.height = maxY - minY
 	self.feet = minY
 	self.halfWidth = halfW
 	local head = model:FindFirstChild("Head")
-	self.headY = head and head.Position.Y or maxY - 0.6
+	self.headY = head and head.Position.Y - base.Position.Y or maxY - 0.6
 	if self.floor then
 		self.floor.CFrame = CFrame.new(0, self.feet - 0.1, 0) * CFrame.Angles(0, 0, math.rad(90))
 		self.floorRing.CFrame = CFrame.new(0, self.feet - 0.115, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -268,7 +297,12 @@ function Preview:_step(dt)
 	if self.trigger and math.abs(self.trigger) > 0.1 then
 		self:setZoom(self.zoom - self.trigger * dt * 0.8)
 	end
-	-- camera: full body at zoom 1, the head and shoulders when zoomed in
+	if self.stage then self:_stageCamera() else self:_viewportCamera() end
+	self:_idle(t)
+end
+
+-- camera: full body at zoom 1, the head and shoulders when zoomed in
+function Preview:_viewportCamera()
 	local h = self.height or 5.5
 	local zoomT = math.clamp((CFG.ZoomStart - self.zoom) / (CFG.ZoomStart - CFG.ZoomMin), 0, 1)
 	local centerY = (self.feet or 0) + h * 0.5
@@ -281,7 +315,28 @@ function Preview:_step(dt)
 	local focus = Vector3.new(0, centerY, 0)
 	self.camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, self.yaw, 0) * CFrame.Angles(math.rad(CFG.Pitch), 0, 0) * CFrame.new(0, 0, dist)
 	self.camera.Focus = CFrame.new(focus)
-	-- breathing idle on the joints
+end
+
+-- The world camera keeps the figure at the middle of the free space between the panels: `shift` is
+-- how far (share of the screen height) that middle lies right of the screen's own middle.
+function Preview:_stageCamera()
+	local centerY, span, shift = self.stage.frame(self)
+	local fov = CFG.FieldOfView
+	local shown = span * self.zoom
+	local dist = shown / 2 / math.tan(math.rad(fov / 2))
+	local turn = self.origin * CFrame.Angles(0, self.stage.yaw or 0, 0) * CFrame.Angles(math.rad(self.stage.pitch or CFG.Pitch), 0, 0)
+	local focus = self.origin.Position + Vector3.new(0, centerY, 0)
+	self.camera.CameraType = Enum.CameraType.Scriptable
+	self.camera.FieldOfView = fov
+	self.camera.CFrame = CFrame.new(focus) * turn.Rotation * CFrame.new(-shift * shown, 0, dist)
+	self.camera.Focus = CFrame.new(focus)
+	self.stage:setFocus(dist)
+	-- the figure turns, not the camera, so the light and the room stay where they are; its feet stay on the floor
+	if self.root then self.root.CFrame = self.origin * CFrame.new(0, -(self.feet or 0), 0) * CFrame.Angles(0, -self.yaw, 0) end
+end
+
+-- breathing idle on the joints
+function Preview:_idle(t)
 	local I = CFG.Idle
 	local b = math.sin(t * math.pi * 2 / I.Breath)
 	local look = math.sin(t * I.LookSpeed * math.pi * 2) * math.sin(t * I.LookSpeed * 1.7)

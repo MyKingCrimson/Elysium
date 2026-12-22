@@ -341,9 +341,21 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - API: `HairData.isStyle(id)`, `.dye(index, brow)`, `.ById`, `.InGroup[group]`, `.Dyes`, `.BALD`, `.MATCH_BROWS`; `HairVisuals.wear(char, id, dye, skin)`, `.clear`, `.isWorn`, `.setHidden`, `.dropAvatarHair`; `HairSway.start/stop/count/step`.
 - Look (saved with the character): `hair` = a style id, `"Bald"`, or missing for the player's own Roblox hair (so old saves look the same); `hairDye` = index into `HairData.Dyes` (1 follows the brows; add dyes at the end only). Checked by `RaceBodies.cleanLook`, drawn by `RaceBodies.decorate`.
 - Under helms: `ArmorVisuals.setHairHidden` hides it by the same rules as avatar hair. Horns and antlers grow by `RaceBodies.CFG.HairClearance` over it.
-- Where it is picked: character creation (`HairPicker` panel in MenuClient), F2 > Hair, and on the server `ServerStorage.SetHair:Invoke(player, id | "Own", dyeIndex)` (for a later barber). NPCs: pools per people in `lore/NpcHair.lua`, or `look.hair` on the spawn.
+- Where it is picked: character creation (`CharacterCreator`, Hair tab), F2 > Hair, and on the server `ServerStorage.SetHair:Invoke(player, id | "Own", dyeIndex)` (for a later barber). NPCs: pools per people in `lore/NpcHair.lua`, or `look.hair` on the spawn.
 - Cost: 1 to 3 MeshParts a head, no shadows or collision; sway runs on one PreRender for the nearest heads in `HairData.CFG.Sway` (0, 4, 8 or 16 by quality level).
 - Install: import `hair_pack_*.fbx`, run `install/install_hair.lua` (built by `tools/build_install_hair.py`), then `install/install_lore.lua` for the NPCs. The hair installer patches RaceBodies in place, so it can run after the new faces (PR 57); a races installer built without the hair must not run after it. Report `ServerStorage.HairInstallReport`. Offline tests: `hair/offline-tests/`.
+
+## Character creator
+
+- Purpose: the screen where a Ringbearer is made: peoples left, body, face and hair right, the figure in a room between them. Owner: `creator/CharacterCreator.lua` (ReplicatedStorage). Client only; the server's `ProfileRemote` "Create" still cleans every value and `FaceRolls` owns the face.
+- API: `CharacterCreator.open({ name, create(name, race, look) -> ok, answer, done(answer), back() }) -> creator`, `creator:destroy()`. Opened by `showCreate` in MenuClient; the title menu and its camera wait until it closes.
+- `CreatorOptions` (pure data): `tab(id, raceId, look, hairGroup) -> { Section }`; every item carries the whole look it leads to. It reads `r.slots`, palettes, `FaceExtras` (`dyed` ones get a colour row) and HairData, so a new shape, extra, dye or hairstyle appears by itself. `VIEWS` says which picture shows a slot, by anchor. `PeopleLooks` = the list pictures.
+- `CreatorStage`: the room, built from parts 4000 studs up, closed on every side, three spot lights, depth of field from quality 2. It borrows `workspace.CurrentCamera` and gives it back.
+- `CharacterPreview` takes `opts.stage` to show its figure in that room instead of a ViewportFrame; other callers are unchanged.
+- One living figure; tiles are still ViewportFrames, drawn one a frame and kept (`CFG.TileCache`). Screens under 600 px high, and small touch screens, get the phone layout (44 px targets).
+- Install: `install/install_creator.lua` (built by `creator/build_install_creator.py`), edit mode, AFTER install_races and install_hair. Report `ServerStorage.CreatorInstallReport`.
+- Tests: `python3 creator/offline-tests/bundle.py out.luau`, then run `out.luau` (options) and `out.luau.screen.luau` (the whole screen over Roblox stand-ins); `python3 creator/offline-tests/install_test.py <luau>`.
+- Known gap: nothing changes a look after creation yet (`ServerStorage.SetHair` exists for a later barber).
 
 ## Face rolls (character creation)
 
