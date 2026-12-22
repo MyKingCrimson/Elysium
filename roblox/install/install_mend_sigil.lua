@@ -990,7 +990,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.WoundPieces', class = 'ModuleScrip
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
--- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), cleanup(), parts }, pooled().
+-- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1020,6 +1020,7 @@ export type Wound = {
 	place: (rel: CFrame) -> (),
 	draw: (since: number?) -> (), -- seconds since the thread reached it; nil = open
 	light: (color: Color3, settle: Color3) -> (), -- a spell heals it: the thread glows in the spell's colour, then cools. Without it the thread is plain
+	hide: (amount: number) -> (), -- 0 shown .. 1 hidden on this client, with the body part it sits on (first person)
 	cleanup: () -> (),
 	parts: number,
 }
@@ -1115,6 +1116,7 @@ end
 
 local function give(piece: Piece)
 	piece.weld.Part0 = nil
+	piece.part.LocalTransparencyModifier = 0
 	poolOf(piece.name):give(piece.part)
 end
 
@@ -1188,7 +1190,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil
@@ -1360,6 +1362,17 @@ function Wounds.new(options: Options): Wound
 		end
 	end
 
+	function wound.hide(amount: number)
+		for _, list in { bent, stitches } do
+			for _, piece in list do
+				piece.part.LocalTransparencyModifier = amount
+			end
+		end
+		for _, piece in { flap or false, ink or false, ring or false } do
+			if piece then piece.part.LocalTransparencyModifier = amount end
+		end
+	end
+
 	function wound.cleanup()
 		for _, piece in bent do
 			give(piece)
@@ -1520,11 +1533,12 @@ local PIECE_WORN = {
 	cloth = { cut = { { "Cloth", 0.6 }, { "Cloth", 1.05 }, { "Cloth", 1.3 } }, pierce = { { "Cloth", 0.32 }, { "Cloth", 0.42 }, { "Cloth", 0.55 } } },
 	leather = { cut = { { "Leather", 0.6 }, { "Leather", 1.05 }, { "Leather", 1.3 } }, pierce = { { "Leather", 0.32 }, { "Leather", 0.42 }, { "Leather", 0.55 } } },
 	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
+	mail = { cut = { nil :: any, { "Mail", 0.9 }, { "Mail", 1.15 } }, pierce = { nil :: any, { "Mail", 0.36 }, { "Mail", 0.48 } } },
 }
 -- how damage lies on each region: share of its torso length, degrees
-local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.95, -14 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
+local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.55, -8 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
 -- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
-local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.45 }, Open = { "Line", 0.8 } }
+local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.28 }, Open = { "Line", 0.8 } }
 -- skin drawings a ring of light draws together as they heal
 local PIECE_RING = { Bruise = true, BlackEye = true, Egg = true, Ribs = true, Flank = true, Swollen = true, Closed = true }
 
@@ -1600,10 +1614,13 @@ end
 	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
 	Pieces = {
 		Folder = "WoundPieceMeshes", -- in ReplicatedStorage (not the module WoundPieces): one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
-		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it (Inside = its colour, else the skin's), Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Material: none = SmoothPlastic. Fabric and Leather are painted over in this game (their own brown shows through any tint)
 		Kinds = {
-			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
-			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Material = Enum.Material.Leather, Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			-- burst rings show the dark padding under them, not skin
+			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Lighten = 0.3, Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
@@ -1619,11 +1636,22 @@ end
 		SinkDeep = 0.03, -- studs
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
-		Lift = 0.004, -- studs off the surface
+		Lift = 0.012, -- studs off the surface
+		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
+		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
+		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Spare = 24, -- unused copies kept of each piece
 	},
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
+]=] }, { [=[
+		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
+		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
+]=], [=[
+		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
+		WornLighten = 0.1, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
+		WornCool = Color3.new(0.9, 0.99, 1), -- those drawings are a little warm (measured on steel); this takes them back to grey
+		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 ]=] }, { [=[
 	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
@@ -1640,7 +1668,7 @@ end
 		-- Wedge-script sigils (SigilFX): a spell's look names a layout here and draws that instead of its charge orb and
 		-- burst. All strokes are cells of one white sheet (roblox/tools/mend_sigil/paint.py), tinted from the Theme.
 		Sigil = {
-			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
+			Sheet = 106314385578885, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
 				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignME = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
@@ -1937,7 +1965,7 @@ type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha
 
 ]=], [=[
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection? }
 
 ]=] }, { [=[
 	if weld then weld:Destroy() end
@@ -1946,12 +1974,35 @@ end
 	if weld then weld:Destroy() end
 end
 
+-- The camera hides a player's own body in first person; a mark goes and comes back with the part it lies on.
+local function followHiding(live: LiveMark)
+	local host = live.host
+	local function follow()
+		local amount = host.LocalTransparencyModifier
+		if live.wound then
+			live.wound.hide(amount)
+			return
+		end
+		live.part.LocalTransparencyModifier = amount
+		for _, child in live.part:GetChildren() do
+			if child:IsA("Decal") then child.LocalTransparencyModifier = amount end
+		end
+	end
+	live.hiding = host:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(follow)
+	if host.LocalTransparencyModifier > 0 then follow() end
+end
+
 local function dropMark(live: LiveMark)
+	if live.hiding then live.hiding:Disconnect() end
 	if live.wound then
 		live.wound.cleanup()
 		return
 	end
 	detach(live.part)
+	live.part.LocalTransparencyModifier = 0
+	for _, child in live.part:GetChildren() do
+		if child:IsA("Decal") then child.LocalTransparencyModifier = 0 end
+	end
 	giveMark(live.part)
 end
 ]=] }, { [=[
@@ -2023,6 +2074,60 @@ end
 	local spot, across, up, out = seat(live, MEND.Drawn.Lift * (1 + (def.layer or 0)))
 	if def.hang then
 ]=] }, { [=[
+
+-- How far a box reaches from its centre along a direction, both given in the host's space.
+]=], [=[
+
+-- How far a worn mesh still stands out at `share` (-1 to 1) of its half width across, as a share of its depth.
+local function bulge(share: number, round: number): number
+	return math.max(0, 1 - math.abs(share) ^ round) ^ (1 / round)
+end
+
+-- How far a box reaches from its centre along a direction, both given in the host's space.
+]=] }, { [=[
+	local over: BasePart? = nil
+	for _, piece in pieces do
+]=], [=[
+	local over: BasePart? = nil
+	-- a buckle or a stud under a long tear says nothing about what is torn: only pieces about as wide as the damage count, if there are any
+	local least = if def.long then def.long * MEND.Pieces.CoverLeast else 0
+	local wide = false
+	for _, piece in pieces do
+]=] }, { [=[
+					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * math.sqrt(math.max(0, 1 - side * side))
+				else
+]=], [=[
+					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
+					top = rel.Position:Dot(out) + reach(rel, piece.Size, out) * bulge(side, if def.piece then MEND.Pieces.CurveRound else 2)
+				else
+]=] }, { [=[
+				end
+				if top > surface and (not best or top > best) then
+					best = top
+					over = piece
+				end
+]=], [=[
+				end
+				local fits = reach(rel, piece.Size, across) >= least
+				if top > surface and (not best or (fits and not wide) or (fits == wide and top > best)) then
+					best = top
+					over = piece
+					wide = fits
+				end
+]=] }, { [=[
+	return if best then best + MEND.Armour.Gap else nil, over
+end
+]=], [=[
+	return if best then best + MEND.Armour.Gap else nil, over
+end
+
+-- What colour a worn piece shows: painted meshes say it themselves, for their own Color only tints the painting.
+local function pieceColor(piece: BasePart): Color3
+	local told = piece:GetAttribute("ArmorColor")
+	return if typeof(told) == "Color3" then told:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) else piece.Color
+end
+]=] }, { [=[
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3): LiveMark?
 	local names = LimbData.Parts[regionId]
@@ -2041,29 +2146,41 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.blocks and ready then return nil end
 	if def.piece then
 		local live: LiveMark = { part = nil :: any, host = host, axes = axes, def = def, alpha = 0, shade = host.Color, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
-		local turn = (def.turn or 0) + live.dturn
-		local curve
+		-- seat's axes are left-handed (across x up points into the body). A mesh in such a frame is inside out, so a piece
+		-- lies along -across, and its turn is counted the other way to lie as the drawn marks do.
+		local turn = -((def.turn or 0) + live.dturn)
+		local curve -- its x runs along the piece's own right, which is -across
 		if cover and piece and piece:IsA("MeshPart") then
-			-- a curved piece falls away to the sides (the same circle coverAt reads): the damage follows it down
+			-- a curved piece falls away to the sides (the same curve coverAt reads): the damage follows it down
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			local wide, deep = math.max(reach(rel, piece.Size, axes[2]), 1e-3), reach(rel, piece.Size, axes[1])
 			local x0 = (def.at[1] + live.dx) * math.abs(axes[2]:Dot((measure or host).Size)) - rel.Position:Dot(axes[2])
 			local function top(x: number): number
-				return deep * math.sqrt(1 - math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost) ^ 2)
+				return deep * bulge(math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost), MEND.Pieces.CurveRound)
 			end
 			curve = function(x: number): number
-				return top(x0) - top(x0 + x)
+				return top(x0) - top(x0 - x)
 			end
 		end
-		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(), tint = cloth or (if piece then piece.Color else host.Color), skin = host.Color,
+		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
+			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then pieceColor(piece) else host.Color, skin = host.Color,
 			quality = level(), turn = turn, healing = healing, curve = curve })
-		local spot, right, top, out = seat(live, MEND.Pieces.Lift)
-		wound.place(CFrame.fromMatrix(spot, right, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
+		local spot, across, top, out = seat(live, MEND.Pieces.Lift)
+		wound.place(CFrame.fromMatrix(spot, -across, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
 		wound.draw(nil)
 		live.wound = wound
 		return live
 	end
 	if def.draw then
+]=] }, { [=[
+		elseif def.tint == "worn" and piece then
+			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == "worn" and garment then
+]=], [=[
+		elseif def.tint == "worn" and piece then
+			local own, cool = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten), MEND.Armour.WornCool
+			tint = Color3.new(own.R * cool.R, own.G * cool.G, own.B * cool.B)
+		elseif def.tint == "worn" and garment then
 ]=] }, { [=[
 	local shown = false
 
@@ -2117,6 +2234,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 				if mark then
 					marksAlive += 1
 					if not mark.wound then attach(mark) end
+					followHiding(mark)
 					table.insert(live, mark)
 ]=] }, { [=[
 			if not character.Parent then return false end
@@ -2175,6 +2293,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 					drawMark(mark, at)
 					attach(mark)
 				end
+				followHiding(mark)
 				heldAlive += 1
 				table.insert(marks, mark)
 			end
@@ -2262,6 +2381,14 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
 	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ItemModels', hunks = { { [=[
+					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("BodyPart", entry.part.Name)
+]=], [=[
+					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("ArmorColor", look.color) -- a painted mesh keeps its own Color white: damage on it takes this one
+					d:SetAttribute("BodyPart", entry.part.Name)
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.CharacterLayers', hunks = { { [=[
 --   drop      studs the whole body sinks (buckling knees)

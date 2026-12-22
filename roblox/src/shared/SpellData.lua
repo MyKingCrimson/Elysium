@@ -422,7 +422,7 @@ local PIECE_WORN = {
 -- how damage lies on each region: share of its torso length, degrees
 local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.55, -8 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
 -- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
-local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.45 }, Open = { "Line", 0.8 } }
+local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.28 }, Open = { "Line", 0.8 } }
 -- skin drawings a ring of light draws together as they heal
 local PIECE_RING = { Bruise = true, BlackEye = true, Egg = true, Ribs = true, Flank = true, Swollen = true, Closed = true }
 
@@ -770,7 +770,7 @@ return {
 		-- Wedge-script sigils (SigilFX): a spell's look names a layout here and draws that instead of its charge orb and
 		-- burst. All strokes are cells of one white sheet (roblox/tools/mend_sigil/paint.py), tinted from the Theme.
 		Sigil = {
-			Sheet = 0, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
+			Sheet = 106314385578885, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
 			CellSize = 256,
 			Cells = { -- column, row
 				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignME = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
