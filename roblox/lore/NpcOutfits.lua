@@ -3,7 +3,7 @@
 -- Dependencies: none (pure data). NpcService dresses rigs with ArmorVisuals.apply, exactly like players, so the
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
---   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part } } } }.
+--   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -82,11 +82,13 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-local function both(model: string, part: string): { { model: string, part: string } }
+type Piece = { model: string, part: string, skirt: boolean? } -- skirt: long cloth, see Locomotion.skirt
+
+local function both(model: string, part: string): { Piece }
 	return { { model = model, part = "Left" .. part }, { model = model, part = "Right" .. part } }
 end
 
-local function worn(...: { { model: string, part: string } }): { { model: string, part: string } }
+local function worn(...: { Piece }): { Piece }
 	local all = {}
 	for _, pieces in ipairs({ ... }) do
 		table.move(pieces, 1, #pieces, #all + 1, all)
@@ -94,13 +96,13 @@ local function worn(...: { { model: string, part: string } }): { { model: string
 	return all
 end
 
-local isolde = worn({ { model = "NpcIsolde", part = "UpperTorso" }, { model = "NpcIsoldeGown", part = "LowerTorso" } }, both("NpcIsoldeSleeve", "LowerArm"))
+local isolde = worn({ { model = "NpcIsolde", part = "UpperTorso" }, { model = "NpcIsoldeGown", part = "LowerTorso", skirt = true } }, both("NpcIsoldeSleeve", "LowerArm"))
 
-local gear: { [string]: { { model: string, part: string } } } = {
+local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
 	joe = worn({ { model = "NpcJoe", part = "LowerTorso" }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
 	-- shawl, prayer tablets; long skirt with a bundle of forest herbs
-	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" }, { model = "NpcWennaSkirt", part = "LowerTorso" } },
+	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" }, { model = "NpcWennaSkirt", part = "LowerTorso", skirt = true } },
 	-- sooty apron, tongs; guard on the hammer arm; forge gloves
 	smith = worn({ { model = "NpcHaldor", part = "UpperTorso" }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, both("NpcHaldorGlove", "Hand"), both("NpcShoe", "Foot")),
 	lady = isolde, -- fan collar and keys, gown, long sleeves

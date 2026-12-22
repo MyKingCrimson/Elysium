@@ -226,6 +226,26 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	return ok and rig ~= nil, rig
 end
 
+-- A long skirt hangs on a Weld the client may turn (Locomotion.skirt), and its wearer takes shorter steps.
+local function loosenSkirt(rig: Model, model: Model, part: BasePart)
+	model.Name = "NpcSkirt"
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			local rest = part.CFrame:ToObjectSpace(mesh.CFrame)
+			for _, fixed in ipairs(mesh:GetChildren()) do
+				if fixed:IsA("JointInstance") or fixed:IsA("WeldConstraint") then
+					fixed:Destroy()
+				end
+			end
+			local weld = Instance.new("Weld")
+			weld.Name, weld.Part0, weld.Part1, weld.C0 = "SkirtWeld", part, mesh, rest
+			weld:SetAttribute("Rest", rest)
+			weld.Parent = mesh
+		end
+	end
+	rig:SetAttribute("LongSkirt", true)
+end
+
 -- Hangs a named person's own pieces (NpcOutfits.gear) on their body, over what they wear.
 local function hangGear(rig: Model, id: string)
 	for _, piece in ipairs(reg.gear[id] or {}) do
@@ -236,6 +256,9 @@ local function hangGear(rig: Model, id: string)
 		if ok and model then
 			model.Name = "NpcGear"
 			model.Parent = rig
+			if piece.skirt then
+				loosenSkirt(rig, model, part)
+			end
 		elseif not ok then
 			warn("NpcService: gear " .. piece.model .. " failed on " .. id .. ": " .. tostring(model))
 		end

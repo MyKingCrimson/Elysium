@@ -20,7 +20,7 @@ export type Registry = {
 	objectOrder: { string },
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
-	gear: { [string]: { { model: string, part: string } } },
+	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
 	greetings: { [string]: any },
 	scenes: { any },
 	foes: { [string]: any },

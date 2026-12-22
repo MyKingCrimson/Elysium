@@ -40,11 +40,32 @@ def _drop(top: float, length: float, half, out: float = 0.62, wrap: float = 0.3,
     return surf
 
 
-def _band(name: str, z: float, high: float, family: str, wide=(1.09, 0.6)) -> list:
+def _even(sharp: float, depth: float, corners: float) -> tuple[np.ndarray, np.ndarray]:
+    """Equal steps round a squared loop (depth = its depth over its width). corners = extra share of the points spent on
+    its four corners, so few straight pieces still turn them."""
+    a = np.linspace(0, 2 * np.pi, 7201)
+    x, y = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** sharp, np.sign(np.cos(a)) * np.abs(np.cos(a)) ** sharp
+    long, bend = np.hypot(np.diff(x), np.diff(depth * y)), np.abs(np.diff(np.unwrap(np.arctan2(np.gradient(y), np.gradient(x)))))
+    run = np.concatenate([[0], np.cumsum(long / long.sum() + corners * bend / bend.sum())])
+    return run / run[-1], a
+
+
+EVEN, EVEN_HEM = _even(0.2, 0.6, 1.0), _even(0.42, 0.85, 0.0)
+
+
+def _hug(u, side: float = 1.03, front: float = 0.6, back: float = 0.535):
+    """A line close round the hips: straight along the body, tight at the corners, further out only over an apron in front."""
+    a = np.interp(np.asarray(u) % 1.0, *EVEN)
+    s, c = np.sin(a), np.cos(a)
+    c = np.where(np.abs(c) < 1e-9, 0, c)
+    x, y = np.sign(s) * np.abs(s) ** 0.2, np.sign(c) * np.abs(c) ** 0.2
+    return side * x, y * np.where(c < 0, front, back)
+
+
+def _band(name: str, z: float, high: float, family: str, side: float = 1.03, front: float = 0.6, back: float = 0.535, thick: float = 0.028) -> list:
     """A sash round the hips."""
-    square = lambda k: np.sign(k) * np.abs(k) ** 0.3
-    ring = lambda u: (wide[0] * square(np.sin(2 * np.pi * u)), wide[1] * square(np.cos(2 * np.pi * u)), z + 0 * u)
-    return S.loop(name, "Cloth", ring, (high, 0.035), 20, 4, side=(0, 0, 1), square=3, families=[family])
+    ring = lambda u: (*_hug(u, side, front, back), z + 0 * u)
+    return S.loop(name, "Cloth", ring, (high, thick), 24, 4, side=(0, 0, 1), square=3, families=[family])
 
 
 def _round(k, sharp: float):
@@ -55,11 +76,12 @@ def _round(k, sharp: float):
 def _skirt(name: str, top, hem, fall: float, folds: int, families, region=None, relief=None, waist: float = 0.16, train: float = 0.0) -> list:
     """A skirt from the hips to the ankles, wide enough for a walking leg. top and hem = half width, half depth."""
     def surf(u, v):  # u from the waist down, v round, starting behind
-        a, u = 2 * np.pi * v, np.maximum(u, 0)
+        turn, a, u = 2 * np.pi * v, np.interp(v % 1.0, *EVEN_HEM), np.maximum(u, 0)
         open_ = u ** 0.75
-        wave = 1 + 0.055 * u * np.cos(folds * a)
-        x = (top[0] + (hem[0] - top[0]) * open_) * wave * _round(np.sin(a), 0.6)
-        y = (top[1] + (hem[1] - top[1]) * open_) * wave * _round(np.cos(a), 0.6)
+        wave = 1 + 0.05 * u * np.cos(folds * turn)
+        corner = 0.22 + 0.2 * u  # square over the hips, rounder at the hem
+        x = (top[0] + (hem[0] - top[0]) * open_) * wave * _round(np.sin(a), corner)
+        y = (top[1] + (hem[1] - top[1]) * open_) * wave * _round(np.cos(a), corner)
         return -x, y + train * u ** 3 * np.clip(np.cos(a), 0, 1), waist - fall * u
     return S.skin(name, "Cloth", surf, (0, 0.12, 0.45, 1), np.linspace(0, 1, 4 * folds + 1), 0.035, relief, families, region, fine=(260, 700))
 
@@ -73,14 +95,14 @@ def joe():
     apron = S.skin("Apron", "Cloth", _drop(0.12, 1.4, half, folds=0.045), (0, 0.3, 0.65, 1), np.linspace(0, 1, 11), 0.035,
                    lambda u, v: 0.008 * (edge(u, v) < 0.06) + 0.008 * u * np.sin(v * 30), [linen, seam, stain],
                    lambda u, v: np.where(edge(u, v) < 0.06, 1, np.where(spill(u, v), 2, 0)), fine=(200, 220))
-    sash = _band("Sash", 0.12, 0.07, seam)
+    sash = _band("Sash", 0.27, 0.2, linen, front=0.585)  # wound broad, over the belt line of the drawn tunic
 
     # the sword belt: slung from his right hip to his left, good leather gone dull, its frog empty
     worn, rim = "Leather#7A5236~s3~h0.6", "Leather#4A3226~s4~h0.5"
     slope = lambda x: -0.12 - 0.2 * x
-    belt_at = lambda u: (1.12 * _round(np.sin(2 * np.pi * u), 0.3), 0.68 * _round(np.cos(2 * np.pi * u), 0.3), slope(1.12 * _round(np.sin(2 * np.pi * u), 0.3)))
+    belt_at = lambda u: (*_hug(u, 1.045, 0.68, 0.545), slope(_hug(u, 1.045)[0]))
     across = lambda v: np.abs(((v * 2 + 0.5) % 1) - 0.5)  # 0 in the middle of a face, 0.5 at its edges
-    belt = S.loop("SwordBelt", "Leather", belt_at, (0.125, 0.04), 22, 4, side=(0, 0, 1), square=5, families=[worn, rim, THREAD],
+    belt = S.loop("SwordBelt", "Leather", belt_at, (0.12, 0.028), 24, 4, side=(0, 0, 1), square=5, families=[worn, rim, THREAD],
                   region=lambda u, v: np.where(across(v) > 0.33, 1, 0))
     plate = S.loop("Buckle", "Brass", lambda u: (-0.12 + 0.16 * _round(np.sin(2 * np.pi * u), 0.45), -0.76 + 0 * u, slope(-0.12) + 0.17 * _round(np.cos(2 * np.pi * u), 0.45)), (0.03, 0.028), 12, 4, families=[K.BRASS])
     tongue = S.bar("Tongue", "Brass", [(-0.27, -0.78, slope(-0.27)), (0.04, -0.79, slope(0.04))], [(0.018, 0.018)] * 2, fine_family=K.BRASS)
@@ -174,9 +196,9 @@ def wenna_skirt():
     ragged = lambda u, v: u > 0.955 - 0.03 * np.abs(np.sin(9 * v * np.pi) + 0.6 * np.sin(23 * v * np.pi))
     ribbon = lambda u: (u > 0.8) & (u < 0.835) | (u > 0.86) & (u < 0.872)
     sewn = lambda u, v: (np.abs(v - 0.4) < 0.03) & (np.abs(u - 0.62) < 0.07)
-    skirt = _skirt("Skirt", (1.05, 0.57), (1.2, 0.98), 2.9, 7, [wool, band, mud, patch],
-                   lambda u, v: np.where(ragged(u, v), 2, np.where(ribbon(u), 1, np.where(sewn(u, v), 3, 0))), lambda u, v: 0.008 * sewn(u, v) + 0.006 * ribbon(u))
-    sash = _band("Sash", 0.13, 0.09, CORD, wide=(1.1, 0.63))
+    skirt = _skirt("Skirt", (1.05, 0.565), (1.32, 1.17), 2.9, 7, [wool, band, mud, patch],
+                   lambda u, v: np.where(ragged(u, v), 2, np.where(ribbon(u), 1, np.where(sewn(u, v), 3, 0))), lambda u, v: 0.008 * sewn(u, v) + 0.006 * ribbon(u), train=0.12)
+    sash = _band("Sash", 0.13, 0.09, CORD, side=1.075, front=0.61, back=0.61)
     leaf, pale, stem, bloom = "Cloth#5E7446~s1.2", "Cloth#8A9A62~s1.2", "Cloth#6B5A3C~s2", "Cloth#D8CFA8~s1.2"
     x0, y0, z0 = -0.62, -0.78, 0.0
     herbs = []
@@ -218,7 +240,7 @@ def haldor():
     apron = S.skin("Apron", "Leather", _drop(0.62, 2.75, half, out=0.6, wrap=0.12), (0, 0.3, 0.42, 0.7, 1), np.linspace(0, 1, 8), 0.05,
                    lambda u, v: 0.01 * (edge(u, v) < 0.05) + 0.008 * S.noise(v * 9, u * 9, 1, 4), [hide, dark, burnt, THREAD, soot], paint, fine=(320, 240))
     straps = [S.bar(f"Strap{i}", "Leather", [(x * 0.42, -0.63, 0.56), (x * 0.44, -0.6, 0.8), (x * 0.45, -0.3, 0.88), (x * 0.4, 0.3, 0.88), (x * 0.36, 0.59, 0.78), (x * 0.2, 0.6, 0.2), (0, 0.61, -0.2)], [(0.075, 0.018)] * 7, side=(1, 0, 0), fine_family=dark, smooth=2) for i, x in enumerate((-1, 1))]
-    belt = S.loop("Belt", "Leather", lambda u: (1.07 * np.sign(np.sin(2 * np.pi * u)) * np.abs(np.sin(2 * np.pi * u)) ** 0.42, 0.62 * np.sign(np.cos(2 * np.pi * u)) * np.abs(np.cos(2 * np.pi * u)) ** 0.42, -0.42 + 0 * u), (0.1, 0.03), 14, 4, side=(0, 0, 1), square=4, families=[dark])
+    belt = S.loop("Belt", "Leather", lambda u: (*_hug(u, 1.035, 0.665, 0.545), -0.42 + 0 * u), (0.1, 0.026), 24, 4, side=(0, 0, 1), square=4, families=[dark])
 
     rivets = [S.stud((x, -0.67, 0.5), 0.04, K.BRASS, 0) for x in (-0.42, 0.42)]
     iron = K.STEEL if hasattr(K, "STEEL") else K.IRON
@@ -238,13 +260,13 @@ def haldor_pad():
     def lame(name, wide, top, low):
         def cap(u, v):  # u from the crown out and down, v round
             a = 2 * np.pi * v
-            out = np.interp(u, (0, 0.35, 0.7, 1), (0.02, 0.62, 0.97, 1.06)) * wide
-            return -out * square(np.sin(a)), out * square(np.cos(a)), np.interp(u, (0, 0.35, 0.7, 1), (top, top - 0.03, top - 0.16, low))
+            out = np.interp(u, (0, 0.35, 0.55, 0.7, 1), (0.02, 0.88, 0.985, 1.0, 1.03)) * wide
+            return -out * square(np.sin(a)), out * square(np.cos(a)), np.interp(u, (0, 0.35, 0.55, 0.7, 1), (top, top - 0.012, top - 0.07, top - 0.19, low))
         rim = lambda u, v: u > 0.9
-        return S.skin(name, "Leather", cap, (0, 0.35, 0.7, 1), np.linspace(0, 1, 17), 0.05, lambda u, v: 0.012 * rim(u, v), [hide, dark, THREAD],
+        return S.skin(name, "Leather", cap, (0, 0.35, 0.55, 0.7, 1), np.linspace(0, 1, 17), 0.028, lambda u, v: 0.012 * rim(u, v), [hide, dark, THREAD],
                       lambda u, v: np.where(rim(u, v), 1, np.where(_stitch(v * 4, (u - 0.84) * 0.8, 0.01, 0.09), 2, 0)), fine=(80, 260))
-    rivets = [S.stud((x, -0.68, 0.24), 0.045, K.BRASS, 0) for x in (-0.35, 0.35)]
-    return _on("UpperArm", [lame("Under", 0.6, 0.66, -0.08), lame("Over", 0.68, 0.76, 0.2), rivets])
+    rivets = [S.stud((x, -0.595, 0.2), 0.04, K.BRASS, 0) for x in (-0.35, 0.35)]
+    return _on("UpperArm", [lame("Under", 0.54, 0.625, -0.16), lame("Over", 0.575, 0.665, 0.14), rivets])
 
 
 def haldor_glove():
@@ -313,8 +335,8 @@ def isolde_gown():
     hem = lambda u: (u > 0.965) | (u > 0.845) & (u < 0.857)
     wedge = lambda u, v: (u > 0.875) & (u < 0.945) & (np.abs((v * 42) % 1 - 0.5) < 0.42 * (u - 0.875) / 0.07)
     gilt = lambda u, v: hem(u) | trim(u, v) | wedge(u, v)
-    skirt = _skirt("Gown", (1.05, 0.57), (1.24, 1.0), 2.98, 7, [silk, panel, gold], lambda u, v: np.where(gilt(u, v), 2, np.where(middle(u, v) < 1, 1, 0)), lambda u, v: 0.008 * gilt(u, v), train=0.3)
-    girdle = _band("Girdle", 0.13, 0.085, "Gold~r0.9~h0.2", wide=(1.1, 0.63))
+    skirt = _skirt("Gown", (1.05, 0.565), (1.33, 1.1), 2.98, 7, [silk, panel, gold], lambda u, v: np.where(gilt(u, v), 2, np.where(middle(u, v) < 1, 1, 0)), lambda u, v: 0.008 * gilt(u, v), train=0.3)
+    girdle = _band("Girdle", 0.13, 0.085, "Gold~r0.9~h0.2", side=1.075, front=0.61, back=0.61)
     return _on("LowerTorso", [skirt, girdle])
 
 

@@ -818,6 +818,41 @@ function L.update(st, dt, root, grounded, opts)
 	return pose, drop, weightsOut
 end
 
+-- Long skirts: a character with the attribute LongSkirt takes shorter steps, so no leg comes through the cloth, and
+-- the skirt turns a little with the stride. Call it after the joints are posed. Degrees; the limits fit the skirts of
+-- roblox/models/items/npc_gear.py and are checked by roblox/tools/check_skirts.py.
+L.Skirt = { Hip = { 5, 2, 1.5 }, Knee = 2, Ankle = 8, Twist = 3, Ease = 10 }
+local SKIRT_LIMIT = { RH = L.Skirt.Hip, LH = L.Skirt.Hip, RK = { L.Skirt.Knee, 0, 0 }, LK = { L.Skirt.Knee, 0, 0 },
+	RA = { L.Skirt.Ankle, 4, 4 }, LA = { L.Skirt.Ankle, 4, 4 } }
+local skirtTurn = setmetatable({}, { __mode = "k" }) -- [weld] = shown twist
+
+local function within(a, limit)
+	local m = math.rad(limit)
+	return math.clamp(a, -m, m)
+end
+
+function L.skirt(char, joints, dt)
+	if not char:GetAttribute("LongSkirt") then return end
+	local stride = 0
+	for key, limit in pairs(SKIRT_LIMIT) do
+		local joint = joints[key]
+		if joint then
+			local x, y, z = joint.Transform:ToEulerAnglesXYZ()
+			x, y, z = within(x, limit[1]), within(y, limit[2]), within(z, limit[3])
+			joint.Transform = CFrame.fromEulerAnglesXYZ(x, y, z)
+			if key == "RH" then stride += x elseif key == "LH" then stride -= x end
+		end
+	end
+	local gear = char:FindFirstChild("NpcSkirt")
+	local weld = gear and gear:FindFirstChild("SkirtWeld", true)
+	if weld and weld:IsA("Weld") then
+		local want = math.rad(L.Skirt.Twist) * math.clamp(stride / math.rad(2 * L.Skirt.Hip[1]), -1, 1)
+		local shown = approach(skirtTurn[weld] or 0, want, L.Skirt.Ease, dt)
+		skirtTurn[weld] = shown
+		weld.C0 = CFrame.Angles(0, shown, 0) * (weld:GetAttribute("Rest") or CFrame.identity)
+	end
+end
+
 -- The carry pose of a class at a pace (0 = standing or walking, 1 = running),
 -- written into `out`. Returns nil when the class has none.
 function L.carryPose(class, run, out)
