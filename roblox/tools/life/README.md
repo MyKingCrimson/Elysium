@@ -13,7 +13,8 @@
 | Vessina's street: seller, servant, the couple at dusk | | the redrawn street in `CityInstances/Vessina Sangrata`, then marker `vessina.street` in `ElysiumMap.Locations` |
 | Keepers and crews of the other waystations and works | | their markers (`lore/road-waystations-note.md`) |
 | Fisher and wharf | | marker `hearthholm.wharf_path` |
-| Brewham, Siren's End: hop harvest, market, quay (plans written) | | their `<town>-life.json` and markers: `spots-next-towns.md` |
+| Siren's End: quay, slipway, pier | | the new harbour, then marker `sirens_end.quay` |
+| Brewham: hop harvest, market (plan written) | | its `brewham-life.json` and marker: `spots-next-towns.md` |
 | Riverside and Astorre walking about | | their `<town>-life.json` (spots and lanes) |
 | Tools in hands, baskets, broom, book | after the upload of the models into `ReplicatedStorage.LifePropModels` | |
 
