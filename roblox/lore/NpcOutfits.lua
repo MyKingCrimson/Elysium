@@ -50,6 +50,7 @@ local outfits: { [string]: { [string]: string } } = {
 	montefalcor = { Underarmor = "MontefalcorTunic", Pants = "VessinaHose" },
 	sangiovessa = { Underarmor = "SangiovessaDoublet", Pants = "VessinaHose", Chest = "VessinaChest", Gloves = "VessinaGloves", Boots = "VessinaBoots" },
 	aglionero = { Underarmor = "AglioneroDoublet", Pants = "VessinaHose", Boots = "VessinaBoots" },
+	wine_buyer = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
 	baroleris = { Underarmor = "BarolerisCoat", Pants = "VessinaHose" },
 	vessina_servant = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
 	vessina_guard = { Underarmor = "ArmingDoublet", Helmet = "VessinaHelm", Chest = "VessinaChest", Gloves = "VessinaGloves", Pants = "VessinaGreaves", Boots = "VessinaBoots" },
@@ -85,7 +86,7 @@ local notes: { [string]: string } = {
 }
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
--- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+-- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
 type Piece = { model: string, part: string, skirt: boolean? } -- skirt: long cloth, see Locomotion.skirt
 
 local function both(model: string, part: string): { Piece }
@@ -107,6 +108,8 @@ local ancel = worn({ { model = "NpcAncelHat", part = "Head" }, { model = "NpcAnc
 
 local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarlMantle", part = "UpperTorso" }, { model = "NpcHarlBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
 
+local brannagh = worn({ { model = "NpcBrannagh", part = "UpperTorso" }, { model = "NpcBrannaghWall", part = "LeftUpperArm" }, { model = "NpcBrannaghBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
 local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
 	joe = worn({ { model = "NpcJoe", part = "LowerTorso" }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
@@ -123,12 +126,41 @@ local gear: { [string]: { Piece } } = {
 	-- torn hood and mantle, coins pried out of the road, pry bar and sack
 	harl = harl,
 	harl_band = harl, -- the same person as a foe
-	-- barley shawl, plain skirt over a silk one, the road fund's strongbox and its keys
+	-- barley shawl, plain skirt over a silk one, two big keys and a cask tap
 	rosamund = { { model = "NpcRosamund", part = "UpperTorso" }, { model = "NpcRosamundSkirt", part = "LowerTorso", skirt = true } },
-	-- brewer's apron with three hop cones, mash paddle, a sealed letter
+	-- brewer's apron with three hop cones, mash paddle, a folded paper in the pocket
 	wat = worn({ { model = "NpcWat", part = "UpperTorso" }, { model = "NpcWatApron", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- soft cap with vine leaves, half cape, chained ledger, counting frame
-	corrado = worn({ { model = "NpcCorradoCap", part = "Head" }, { model = "NpcCorradoCape", part = "UpperTorso" }, { model = "NpcCorradoBelt", part = "LowerTorso" } }, both("NpcCorradoSleeve", "LowerArm"), both("NpcShoe", "Foot")),
+	corrado = worn({ { model = "NpcCorradoCap", part = "Head" }, { model = "NpcCorradoCape", part = "UpperTorso" }, { model = "NpcCorradoBelt", part = "LowerTorso" } }, both("NpcCorradoCuff", "UpperArm"), both("NpcCorradoSleeve", "LowerArm"), both("NpcShoe", "Foot")),
+	-- teal cope with a standing collar, chain with scales, ivory gown, the Guild's great seal
+	mistress = { { model = "NpcMarisol", part = "UpperTorso" }, { model = "NpcMarisolGown", part = "LowerTorso", skirt = true } },
+	-- kerchief tied on top, clean sheets over her shoulders, pinned-up skirt, a loaf
+	bettine = { { model = "NpcBettineScarf", part = "Head" }, { model = "NpcBettine", part = "UpperTorso" }, { model = "NpcBettineSkirt", part = "LowerTorso", skirt = true } },
+	-- flat cap, long slate coat, coil of rope, cargo hook
+	lucan = worn({ { model = "NpcLucanCap", part = "Head" }, { model = "NpcLucan", part = "UpperTorso" }, { model = "NpcLucanTails", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	-- winged coif, scapular and writing board, ink-spattered habit
+	ottilie = { { model = "NpcOttilieCoif", part = "Head" }, { model = "NpcOttilie", part = "UpperTorso" }, { model = "NpcOttilieSkirt", part = "LowerTorso", skirt = true } },
+	-- the Arena's champion: brick-laid shoulder, champion's belt with a gate in a wall, tokens from other arenas
+	champion = brannagh,
+	brannagh_bout = brannagh, -- the same fighter in the bout
+	-- cape of cloth feathers, a perch with three birds, name tags with nothing written on them
+	stallkeeper = { { model = "NpcStallkeeper", part = "UpperTorso" }, { model = "NpcStallkeeperSkirt", part = "LowerTorso", skirt = true } },
+	-- pinafore and a scarf that is far too long; a paper boat in the pocket
+	nell = worn({ { model = "NpcNell", part = "UpperTorso" }, { model = "NpcNellSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	-- straw hat, reeve's chain with an empty plate, a basket of loaves that are all alike
+	reeve = worn({ { model = "NpcReeveHat", part = "Head" }, { model = "NpcReeve", part = "UpperTorso" }, { model = "NpcReeveBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- laced bodice, a tray of welcome glasses on a strap; skirt with vine leaves, serving cloth
+	ilaria = { { model = "NpcIlaria", part = "UpperTorso" }, { model = "NpcIlariaSkirt", part = "LowerTorso", skirt = true } },
+	-- flame-lined cape, silver eagle wings on the shoulders; a duelling glove in the sash
+	cassio = worn({ { model = "NpcCassio", part = "UpperTorso" }, { model = "NpcCassioBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- patched vest, a row of new-wave bottles, the copper worm of a still on the back; funnel and rag
+	teo = worn({ { model = "NpcTeo", part = "UpperTorso" }, { model = "NpcTeoBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- half plum, half sage; lace ruff; two flasks held level by one bar
+	livia = { { model = "NpcLivia", part = "UpperTorso" }, { model = "NpcLiviaGown", part = "LowerTorso", skirt = true } },
+	-- a wine buyer's hat, grey cape, tasting cup and sample case: dressed as what he says he is
+	saule = worn({ { model = "NpcSauleHat", part = "Head" }, { model = "NpcSaule", part = "UpperTorso" }, { model = "NpcSauleBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- wide mantle worked with vines, a vine-wood clasp; long robe, one small glass turned down
+	sanguinius = { { model = "NpcSanguinius", part = "UpperTorso" }, { model = "NpcSanguiniusRobe", part = "LowerTorso", skirt = true } },
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
 }

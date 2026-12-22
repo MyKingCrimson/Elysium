@@ -125,9 +125,9 @@ local spawns: { Spawn } = {
 	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor" },
 	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
 	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
-	{ id = "bettine", outfit = "villager_c", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
+	{ id = "bettine", outfit = "innkeeper", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
 	{ id = "lucan", outfit = "wharf", barks = "auramvale", faction = "mafia" },
-	{ id = "ottilie", outfit = "sister", barks = "auramvale", faction = "mafia" },
+	{ id = "ottilie", outfit = "innkeeper", barks = "auramvale", faction = "mafia" },
 	{ id = "champion", outfit = "gladiator", barks = "auramvale", faction = "mafia", race = "Orc" },
 	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
@@ -140,7 +140,7 @@ local spawns: { Spawn } = {
 	{ id = "cassio", outfit = "aglionero", barks = "vessina", faction = "h_aglionero" },
 	{ id = "teo", outfit = "new_wave", faction = "new_wave" },
 	{ id = "livia", outfit = "baroleris", barks = "vessina", faction = "h_baroleris" },
-	{ id = "saule", outfit = "inquisition_agent", faction = "inquisition" },
+	{ id = "saule", outfit = "wine_buyer", faction = "inquisition" },
 	{ id = "sanguinius", outfit = "sangiovessa", faction = "h_sangiovessa" },
 	-- Lumengard and the Wall (The eleventh day) ------------------------------------------------------------------------------
 	{ id = "holt", outfit = "inquisitor", barks = "lumengard", faction = "inquisition" },

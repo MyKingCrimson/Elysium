@@ -1,6 +1,6 @@
 """The people of Brewham, dressed like Hearthholm and the Gilded Path: full clothes, a role piece, a story detail.
 
-Purpose: Rosamund Hale (landlady, keeps the road fund), Wat Fenner (brewer in debt), Corrado Vell (the house's factor).
+Purpose: Rosamund Hale (landlady; the road fund's two keys), Wat Fenner (brewer in debt), Corrado Vell (factor of House Montefalcor).
 Dependencies: sculpt.py, forge.py, weapon_kit.py, npc_gear.py (body frame, belts, skirt), npc_road.py (head frame, belt, pouch).
 Public API: ITEMS, UNIT_OF, MAP_SIZE, WORKSHOP.
 """
@@ -28,7 +28,7 @@ def _box(name: str, family: str, fine: str, at, half) -> list:
 
 
 # --------------------------------------------------------------------------
-# Rosamund Hale: hop green and barley, with the road fund on her hip
+# Rosamund Hale: hop green and barley, two keys at her belt (the chest itself is stolen in the quest, so she never wears it)
 # --------------------------------------------------------------------------
 HOP, HOP_DARK, BARLEY, BARLEY_DARK = "Cloth#5C7146~s1.4", "Cloth#3C4C30~s1.4", "Cloth#D9B96C~s1.4", "Cloth#A98842~s1.4"
 
@@ -47,34 +47,40 @@ def rosamund():
     ears = lambda u, v: (u > 0.7) & (u < 0.86) & (np.abs((v * 22) % 1 - 0.5) < 0.3 * np.sin(np.pi * np.clip((u - 0.7) / 0.16, 0, 1))) & (np.abs((v * 22) % 1 - 0.5) > 0.03)
     shawl = S.skin("Shawl", "Cloth", surf, (0, 0.2, 0.42, 0.7, 1), np.linspace(0, 1, 23), 0.03, lambda u, v: 0.012 * line(u, v) + 0.006 * ears(u, v), [BARLEY, BARLEY_DARK, HOP_DARK],
                     lambda u, v: np.where(ears(u, v), 2, np.where(line(u, v), 1, 0)), fine=(220, 640))
-    ends = [S.bar(f"End{x}", "Cloth", [(x * 0.72, -0.6, 0.62), (x * 0.4, -0.65, 0.46), (x * 0.06, -0.66 - 0.03 * x, 0.26), (-x * 0.32, -0.61 - 0.03 * x, -0.18), (-x * 0.62, -0.56, -0.6), (-x * 0.7, -0.53, -0.86)], [(0.17, 0.03), (0.17, 0.035), (0.12, 0.035), (0.16, 0.03), (0.12, 0.025), (0.1, 0.02)], side=(0.7, 0, 0.7 * x), square=3, fine_family=BARLEY, smooth=2) for x in (-1, 1)]
+    ends = [S.bar(f"End{x}", "Cloth", [(x * 0.86, -0.6, 0.7), (x * 0.42, -0.65, 0.46), (x * 0.06, -0.66 - 0.03 * x, 0.26), (-x * 0.32, -0.61 - 0.03 * x, -0.18), (-x * 0.62, -0.56, -0.6), (-x * 0.7, -0.53, -0.86)], [(0.17, 0.03), (0.17, 0.035), (0.12, 0.035), (0.16, 0.03), (0.12, 0.025), (0.1, 0.02)], side=(0.7, 0, 0.7 * x), square=3, fine_family=BARLEY, smooth=2) for x in (-1, 1)]
     knot = S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.11, -0.03), (0, -0.09)], 8, at=(0, -0.72, 0.17), rot=(90, 0, 0), fine_family=BARLEY)
-    hops = [S.detail(forge.place(forge.rock(f"Hop{i}", "Cloth#8EA35C~s2", (0.05, 0.035, 0.07), 3 + i, 0.25, 2), at=at)) for i, at in enumerate(((-0.05, -0.8, 0.1), (0.05, -0.81, 0.08), (0.0, -0.82, 0.02)))]
-    return _on("UpperTorso", [shawl, ends, knot, hops])
+    return _on("UpperTorso", [shawl, ends, knot])
 
 
 def rosamund_skirt():
-    """A plain work skirt; below it, where few look, the edge of a silk one. On her hip the town's road fund, under two locks."""
+    """A plain work skirt; below it, where few look, the edge of a silk one. At her belt the two keys of the road fund, and a tap for a new cask."""
     under = lambda u: u > 0.955
     worn = lambda u, v: (u > 0.9) & (u < 0.955) & (S.noise(v * 30, u * 9, 1.7, 4) > 0.35)
     tuck = lambda u: (np.abs(u - 0.78) < 0.006) | (np.abs(u - 0.84) < 0.006)
     skirt = _skirt("Skirt", (1.05, 0.565), (1.36, 1.18), 2.86, 7, [HOP, HOP_DARK, SILK, "Cloth#75765A~s1.6"], lambda u, v: np.where(under(u), 2, np.where(worn(u, v), 3, np.where(tuck(u), 1, 0))),
                    lambda u, v: -0.02 * under(u) - 0.008 * tuck(u), train=0.12)
     sash = _band("Sash", 0.13, 0.09, HOP_DARK, side=1.075, front=0.62, back=0.61)
-    x, y, z = 0.56, -0.98, -0.42
-    chest = [_box("Chest", "Timber", OAK, (x, y, z - 0.03), (0.4, 0.22, 0.24)), _box("Lid", "Timber", OAK, (x, y, z + 0.25), (0.42, 0.235, 0.07)),
-             _box("SlotPlate", "Iron", IRON, (x, y, z + 0.325), (0.13, 0.05, 0.012))]
-    bands = [_box(f"Band{d}", "Iron", IRON, (x + d, y, z), (0.04, 0.24, 0.29)) for d in (-0.26, 0.26)]
-    locks = [_box(f"Lock{d}", "Iron", IRON, (x + d, y - 0.24, z + 0.08), (0.06, 0.02, 0.08)) for d in (-0.09, 0.09)]
-    keyholes = [S.stud((x + d, y - 0.265, z + 0.07), 0.022, "Iron#201E1C~r1", 0) for d in (-0.09, 0.09)]
-    hang = [S.bar(f"Hang{d}", "Leather", [(x + d, -0.6, 0.16), (x + d, -0.75, 0.13), (x + d, -0.8, -0.02), (x + d, -0.8, -0.14)], [(0.05, 0.018)] * 4, side=(1, 0, 0), fine_family="Leather#5E4230~s4~h0.5") for d in (-0.26, 0.26)]
-    keys = [S.bar(f"Key{i}", "Iron", [(-0.55 + dx, -0.7, 0.05), (-0.57 + 2 * dx, -0.77, -0.42)], [(0.02, 0.018), (0.035, 0.012)], side=(1, 0, 0), fine_family=IRON) for i, dx in enumerate((-0.05, 0.05))]
-    ring = S.loop("KeyRing", "Iron", lambda u: (-0.55 + 0.1 * np.sin(2 * np.pi * u), -0.72, 0.03 + 0.1 * np.cos(2 * np.pi * u)), (0.014, 0.014), 10, 3, families=[IRON])
-    return _on("LowerTorso", [skirt, sash, chest, bands, locks, keyholes, hang, keys, ring])
+    bright = BRASS  # easy to see against the green
+    ring = S.loop("KeyRing", "Iron", lambda u: (0.42 + 0.15 * np.sin(2 * np.pi * u), -0.74, 0.0 + 0.15 * np.cos(2 * np.pi * u)), (0.022, 0.022), 12, 4, families=[bright])
+    keys = []
+    for i, (x, turn, long) in enumerate(((0.36, 7, 0.62), (0.52, -9, 0.54))):
+        bow = S.loop(f"Bow{i}", "Iron", lambda u: (0.095 * np.sin(2 * np.pi * u), 0 * u, -0.07 + 0.085 * np.cos(2 * np.pi * u)), (0.022, 0.026), 10, 4, families=[bright])
+        stem = S.bar(f"Stem{i}", "Iron", [(0, 0, -0.14), (0, 0, -long)], [(0.03, 0.028)] * 2, segs=6, square=2, fine_family=bright)
+        teeth = [_box(f"Tooth{i}{k}", "Iron", bright, (0.07, 0, -long + 0.04 + 0.11 * k), (0.065, 0.02, 0.035)) for k in range(2 + i % 2)]
+        keys.append([forge.place(o, at=(o.location[0] + x, -0.79 - 0.05 * i, o.location[2] - 0.12), rot=(0, turn, 0)) for o in S._flat([bow, stem])])
+        for o in S._flat(teeth):
+            c, s_ = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+            lx, lz = o.location[0], o.location[2]
+            keys.append(forge.place(o, at=(x + lx * c + lz * s_, -0.79 - 0.05 * i, -0.12 - lx * s_ + lz * c), rot=(0, turn, 0)))
+    tap = [S.turned("Tap", "Timber", [(0, 0.26), (0.07, 0.25), (0.075, 0.1), (0.05, 0.06), (0.06, -0.08), (0.045, -0.3), (0, -0.31)], 8, at=(-0.6, -0.78, -0.2), rot=(0, 5, 0), fine_family=OAK),
+           S.bar("Spout", "Timber", [(-0.6, -0.8, -0.2), (-0.6, -1.0, -0.22), (-0.6, -1.03, -0.34)], [(0.045, 0.045), (0.042, 0.042), (0.036, 0.036)], segs=6, square=2, fine_family=OAK),
+           S.turned("Peg", "Timber", [(0, 0.09), (0.05, 0.08), (0.05, -0.08), (0, -0.09)], 6, at=(-0.6, -0.86, -0.02), rot=(0, 90, 0), fine_family=OAK)]
+    loop = S.bar("Loop", "Leather", [(-0.72, -0.6, 0.06), (-0.69, -0.86, 0.03), (-0.51, -0.86, 0.03), (-0.48, -0.6, 0.06)], [(0.05, 0.014)] * 4, side=(0, 0, 1), fine_family=HIDE_DARK)
+    return _on("LowerTorso", [skirt, sash, ring, keys, tap, loop])
 
 
 # --------------------------------------------------------------------------
-# Wat Fenner: third of his name, with the mash paddle on his back and a letter he does not show
+# Wat Fenner: third of his name, with the mash paddle on his back and a paper he does not show
 # --------------------------------------------------------------------------
 APRON, APRON_DARK = "Cloth#C08A4C~s1.6", "Leather#5E4024~s4~h0.4"
 
@@ -96,8 +102,8 @@ def wat():
     scarf = S.loop("Kerchief", "Cloth", lambda u: (0.6 * np.sin(2 * np.pi * u), 0.04 - 0.58 * np.cos(2 * np.pi * u), 0.86 - 0.12 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2), (0.09, 0.09), 12, 5, side=(0, 0, 1), relief=lambda u, v: 0.014 * np.sin(2 * np.pi * (2 * v + 5 * u)), families=[BARLEY])
     # the mash paddle, an oar with holes, slung across his back
     lean = lambda s: (-0.92 + 1.75 * s, 0.68, -1.55 + 2.85 * s)
-    shaft = S.bar("Shaft", "Timber", [lean(0.36), lean(0.7), lean(1.04)], [(0.065, 0.06)] * 3, segs=6, square=2, fine_family=OAK)
-    grip = S.bar("Grip", "Timber", [(lean(1.04)[0] - 0.17, 0.68, lean(1.04)[2] + 0.105), (lean(1.04)[0] + 0.17, 0.68, lean(1.04)[2] - 0.105)], [(0.045, 0.045)] * 2, segs=6, square=2, fine_family=OAK)
+    shaft = S.bar("Shaft", "Timber", [lean(0.36), lean(0.6), lean(0.86)], [(0.065, 0.06)] * 3, segs=6, square=2, fine_family=OAK)
+    grip = S.bar("Grip", "Timber", [(lean(0.86)[0] - 0.17, 0.68, lean(0.86)[2] + 0.105), (lean(0.86)[0] + 0.17, 0.68, lean(0.86)[2] - 0.105)], [(0.045, 0.045)] * 2, segs=6, square=2, fine_family=OAK)
     along, over = np.array([1.75, 2.85]) / np.hypot(1.75, 2.85), np.array([2.85, -1.75]) / np.hypot(1.75, 2.85)
     base = np.array([lean(0.4)[0], lean(0.4)[2]])
 
@@ -113,7 +119,7 @@ def wat():
 
 
 def wat_apron():
-    """The skirt of the apron, wet with ale, and the corner of a letter under a wine-red seal."""
+    """The skirt of the apron, wet with ale, and the corner of a folded paper in the pocket."""
     def fall(u, v):
         x = (v - 0.5) * 2
         return x * (0.94 + 0.08 * u), -(0.6 + 0.12 * u) + 0.12 * np.abs(x) ** 3 * (1 - 0.3 * u) + 0.03 * u * np.cos(v * 5 * np.pi), 0.2 - 1.85 * u
@@ -123,12 +129,11 @@ def wat_apron():
     sewn = lambda u, v: _stitch((v - 0.57) * 1.9, (u - 0.24) * 1.8 - 0.05, 0.012, 0.09) & (u < 0.32) & (np.abs(v - 0.72) < 0.15) | pocket(u, v) & ((np.abs(np.abs(v - 0.72) - 0.143) < 0.006) | (u > 0.487))
     apron = S.skin("Apron", "Cloth", fall, (0, 0.35, 0.7, 1), np.linspace(0, 1, 11), 0.04, lambda u, v: 0.01 * edge(u, v) + 0.014 * pocket(u, v), [APRON, APRON_DARK, "Cloth#94632F~s1.6", THREAD],
                    lambda u, v: np.where(sewn(u, v), 3, np.where(edge(u, v), 1, np.where(wet(u, v), 2, 0))), fine=(260, 280))
-    letter = S.slab("Letter", "Cloth", lambda s, t: (0.42 + 0.34 * (t - 0.5) + 0.06 * s, -0.25 + 0.3 * s), lambda s, t: 0.012 + 0 * s, (0, 1), (0, 1), families=["Cloth#E8DFC8~s1~h0.1", "Cloth#B8AA88~s1"], region=lambda s, t: (np.abs(s - 0.55 - 0.5 * np.abs(t - 0.5)) < 0.02).astype(int), fine=(60, 50))
+    letter = S.slab("Letter", "Cloth", lambda s, t: (0.42 + 0.34 * (t - 0.5) * (1 - 0.8 * s) + 0.05 * s, -0.27 + 0.16 * s), lambda s, t: 0.012 + 0 * s, (0, 1), (0, 1), families=["Cloth#E8DFC8~s1~h0.1"], fine=(60, 50))
     for o in letter:
-        forge.place(o, at=(0, -0.685, 0))
-    seal = S.turned("Seal", "Cloth", [(0, 0.02), (0.06, 0.016), (0.066, -0.01)], 7, at=(0.45, -0.707, -0.12), rot=(90, 0, 0), fine_family="Cloth#7A2436~s0.5~r0.5", fine_profile=[(0, 0.008), (0.03, 0.008), (0.036, 0.022), (0.06, 0.016), (0.066, -0.01)])
+        forge.place(o, at=(0, -0.7, 0))
     rag = S.bar("Rag", "Cloth", [(-0.62, -0.62, 0.12), (-0.64, -0.75, 0.05), (-0.66, -0.76, -0.4), (-0.62, -0.75, -0.75)], [(0.08, 0.03), (0.1, 0.035), (0.14, 0.03), (0.17, 0.02)], side=(1, 0, 0), square=3, fine_family="Cloth#CFC4A8~s2", smooth=2)
-    return _on("LowerTorso", [apron, _belt("Belt", 0.08, "Leather#6A4A30~s3~h0.6", APRON_DARK, 0.09, front=0.67), letter, seal, rag])
+    return _on("LowerTorso", [apron, _belt("Belt", 0.08, "Leather#6A4A30~s3~h0.6", APRON_DARK, 0.09, front=0.67), letter, rag])
 
 
 # --------------------------------------------------------------------------
@@ -183,7 +188,7 @@ def corrado_cape():
     cape = S.skin("Cape", "Cloth", surf, (0, 0.18, 0.36, 0.65, 1), np.linspace(0, 1, 17), 0.045, lambda u, v: 0.01 * rim(u, v) + 0.006 * (vine(u, v) | grape(u, v)), [WINE, CREAM, WINE_DARK],
                    lambda u, v: np.where(rim(u, v) | vine(u, v) | grape(u, v), 1, 0), fine=(240, 520))
     collar = S.loop("Collar", "Cloth", lambda u: (0.62 * np.sin(2 * np.pi * u), 0.05 - 0.58 * np.cos(2 * np.pi * u), 0.88 - 0.12 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2), (0.1, 0.05), 16, 4, side=(0, 0, 1), relief=lambda u, v: 0.02 * np.sin(2 * np.pi * 24 * u), families=[CREAM])
-    cord = S.bar("Cord", "Cloth", [(0.3, -0.7, 0.6), (-0.2, -0.62, 0.42), (-0.7, -0.56, 0.6), (-0.78, -0.4, 0.83)], [(0.03, 0.03)] * 4, segs=5, square=2, twist=20, fine_family=CREAM, smooth=2)
+    cord = S.bar("Cord", "Cloth", [(0.3, -0.7, 0.6), (-0.2, -0.62, 0.42), (-0.7, -0.56, 0.6), (-0.78, -0.4, 0.83)], [(0.03, 0.03)] * 4, segs=5, square=2, fine_family=CREAM, smooth=2)
     clasp = S.turned("Clasp", "Brass", [(0, 0.03), (0.1, 0.02), (0.11, -0.02)], 8, at=(0.3, -0.75, 0.6), rot=(90, 0, 0), fine_family=BRASS, fine_profile=[(0, 0.05), (0.04, 0.04), (0.05, 0.012), (0.08, 0.012), (0.09, 0.03), (0.11, -0.02)])
     return _on("UpperTorso", [cape, collar, cord, clasp])
 
@@ -198,16 +203,23 @@ def corrado_sleeve():
     return _on("LowerArm", [sleeve])
 
 
+def corrado_cuff():
+    """The top of the sleeve, where it comes out of the short tunic. Serves both arms."""
+    ring = lambda u: 0.495 + 0.02 * np.clip(u, 0, 1)
+    sleeve = S.skin("Cuff", "Cloth", lambda u, v: (ring(u) * _round(np.sin(2 * np.pi * v), 0.25), ring(u) * _round(np.cos(2 * np.pi * v), 0.25), -0.12 - 0.5 * u), (0, 1), np.linspace(0, 1, 13), 0.0, lambda u, v: 0.008 * np.cos(2 * np.pi * v * 9), [CREAM], fine=(60, 260))
+    return _on("UpperArm", [sleeve])
+
+
 def corrado_belt():
     """The ledger, chained so that no page is ever lost, and the frame he counts on."""
     hide, page = "Leather#6A2A34~s3~h0.4", "Bone#E0D4B4~r1.4~h0.1"
-    x, y, z = -0.6, -0.82, -0.42
+    x, y, z = -0.6, -0.84, -0.56
     book = [_box("Pages", "Bone", page, (x, y, z), (0.24, 0.085, 0.3))]
     book += [_box(f"Cover{d}", "Leather", hide, (x, y + d, z), (0.265, 0.016, 0.325)) for d in (-0.095, 0.095)]
     book += [_box("Spine", "Leather", hide, (x - 0.255, y, z), (0.02, 0.1, 0.325)), _box("Hasp", "Brass", BRASS, (x + 0.2, y, z), (0.075, 0.118, 0.045))]
     corners = [_box(f"Corner{i}", "Brass", BRASS, (x + 0.225 * a, y - 0.112, z + 0.285 * b), (0.045, 0.008, 0.045)) for i, (a, b) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1)))]
     mark = S.turned("Diamond", "Brass", [(0, 0.008), (0.1, 0.006), (0.1, -0.012)], 4, squash=0.7, at=(x, y - 0.115, z), rot=(90, 90, 0), fine_family=BRASS)
-    chain = S.bar("Chain", "Iron", [(x, -0.6, 0.06), (x - 0.02, -0.74, 0.0), (x, y, z + 0.31)], [(0.028, 0.028)] * 3, segs=5, square=2, fine_family=IRON)
+    chain = [S.loop(f"Link{i}", "Iron", lambda u, i=i: (x + 0.045 * np.sin(2 * np.pi * u) * (i % 2 == 0), y + 0.05 + 0.045 * np.sin(2 * np.pi * u) * (i % 2), z + 0.36 + 0.105 * i + 0.075 * np.cos(2 * np.pi * u)), (0.018, 0.018), 8, 4, side=(0, 1, 0) if i % 2 == 0 else (1, 0, 0), families=["Iron#B8B2A6~r0.9~w0.5~h0.15"]) for i in range(3)]
     # the counting frame: three wires of beads
     cx, cy, cz = 0.58, -0.74, -0.3
     frame = [_box("Top", "Timber", OAK, (cx, cy, cz + 0.27), (0.24, 0.035, 0.03)), _box("Foot", "Timber", OAK, (cx, cy, cz - 0.27), (0.24, 0.035, 0.03))]
@@ -219,14 +231,17 @@ def corrado_belt():
         for k, d in enumerate([-0.165 + 0.062 * j for j in range(near)] + [0.165 - 0.062 * j for j in range(4 - near)]):
             beads += S.turned(f"Bead{i}{k}", "Bone", [(0, 0.028), (0.052, 0), (0, -0.028)], 5, at=(cx + d, cy, cz + dz), rot=(0, 90, 0), fine_family="Cloth#7A2436~s0.5~r0.6" if k % 2 else page, fine_profile=[(0.01, 0.028), (0.045, 0.016), (0.052, 0), (0.045, -0.016), (0.01, -0.028)])
     hook = S.bar("Hook", "Leather", [(cx, -0.58, 0.14), (cx, -0.7, 0.1), (cx, cy, cz + 0.27)], [(0.045, 0.014)] * 3, side=(1, 0, 0), fine_family=HIDE_DARK)
-    sash = _band("Sash", 0.08, 0.15, CREAM, side=1.04, front=0.575, back=0.55)
+    sash = S.loop("Sash", "Cloth", lambda u: (*_hug(u, 1.035, 0.565, 0.55), 0.32 + 0 * u), (0.37, 0.03), 24, 4, side=(0, 0, 1), square=6, families=[CREAM],
+                  relief=lambda u, v: 0.008 * np.sin(2 * np.pi * 5 * v))  # wound broad, over the belt line of the drawn tunic
     return _on("LowerTorso", [sash, book, corners, mark, chain, frame, beads, hook])
 
 
 ITEMS = {"NpcRosamund": rosamund, "NpcRosamundSkirt": rosamund_skirt, "NpcWat": wat, "NpcWatApron": wat_apron,
          "NpcCorradoCap": corrado_cap, "NpcCorradoCape": corrado_cape, "NpcCorradoBelt": corrado_belt,
-         "NpcCorradoSleeve": corrado_sleeve}
+         "NpcCorradoSleeve": corrado_sleeve, "NpcCorradoCuff": corrado_cuff}
 UNIT_OF = {"NpcRosamund": "UpperTorso", "NpcRosamundSkirt": "LowerTorso", "NpcWat": "UpperTorso", "NpcWatApron": "LowerTorso",
-           "NpcCorradoCap": "Head", "NpcCorradoCape": "UpperTorso", "NpcCorradoBelt": "LowerTorso", "NpcCorradoSleeve": "LowerArm"}
-MAP_SIZE = {name: 256 if name == "NpcCorradoSleeve" else 512 for name in ITEMS}
-S.CAGE_OF.update({name: {"Head": 0.05, "UpperTorso": 0.05, "LowerTorso": 0.09, "LowerArm": 0.05}[part] for name, part in UNIT_OF.items()})  # in shares of the body part
+           "NpcCorradoCap": "Head", "NpcCorradoCape": "UpperTorso", "NpcCorradoBelt": "LowerTorso", "NpcCorradoSleeve": "LowerArm", "NpcCorradoCuff": "UpperArm"}
+MAP_SIZE = {name: 256 if name in ("NpcCorradoSleeve", "NpcCorradoCuff") else 512 for name in ITEMS}
+S.CAGE_OF.update({name: {"Head": 0.05, "UpperTorso": 0.05, "LowerTorso": 0.09, "LowerArm": 0.05, "UpperArm": 0.05}[part] for name, part in UNIT_OF.items()})  # in shares of the body part
+S.CAGE_OF["NpcRosamund"] = 0.08  # the ties run under the shawl's edge
+S.CAGE_OF["NpcCorradoBelt"] = 0.14  # the sash is wound high above the hips

@@ -19,11 +19,18 @@ sys.path.insert(0, str(ROOT / "models" / "items"))
 import npc_gear  # noqa: E402
 import npc_road  # noqa: E402
 import npc_brewham  # noqa: E402
+import npc_auramvale  # noqa: E402
+import npc_market  # noqa: E402
+import npc_sedgecombe  # noqa: E402
+import npc_vessina  # noqa: E402
 
 HIP_Z, HIP_X, WAIST_Z = 2.7, 0.5, 2.9  # studs above the ground, from mannequin.BODY
 THIGH, SHIN = 1.2, 1.5  # the shin with its foot
 SKIRTS = {"NpcWennaSkirt": npc_gear.wenna_skirt, "NpcIsoldeGown": npc_gear.isolde_gown, "NpcAldithSkirt": npc_road.aldith_skirt,
-          "NpcRosamundSkirt": npc_brewham.rosamund_skirt}
+          "NpcRosamundSkirt": npc_brewham.rosamund_skirt,
+          "NpcMarisolGown": npc_auramvale.marisol_gown, "NpcBettineSkirt": npc_auramvale.bettine_skirt, "NpcOttilieSkirt": npc_auramvale.ottilie_skirt,
+          "NpcStallkeeperSkirt": npc_market.stallkeeper_skirt, "NpcNellSkirt": npc_sedgecombe.nell_skirt,
+          "NpcIlariaSkirt": npc_vessina.ilaria_skirt, "NpcLiviaGown": npc_vessina.livia_gown, "NpcSanguiniusRobe": npc_vessina.sanguinius_robe}
 
 
 def turn(axis: int, degrees: float) -> np.ndarray:
