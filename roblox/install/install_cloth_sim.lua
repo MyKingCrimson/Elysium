@@ -17,7 +17,7 @@ end
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLong", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FoldedCape", "FoldedTabard", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "Tabard", "TornCape" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FoldedCape", "FoldedTabard", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "Tabard", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -95,6 +95,13 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The quilted arming skirt with an embroidered hem (Steel).
 		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- The same with other hems: the dwarves' stepped band (Adamantine), pointed windows (Platinum), pleats over half suns (Gold).
+		ArmingSkirtStep = { Mesh = "ArmingSkirtStep", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirtLace = { Mesh = "ArmingSkirtLace", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ArmingSkirtPleat = { Mesh = "ArmingSkirtPleat", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
@@ -214,6 +221,9 @@ return {
 	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
 	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
 	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
+	ArmingSkirtStep = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
+	ArmingSkirtLace = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
+	ArmingSkirtPleat = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
 	ArmingSkirtLong = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
 	ArmCloak = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
 	ArmCloakTorn = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
@@ -235,7 +245,7 @@ script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
-	Adamantine = { { kind = "ArmingSkirt", color = hex("#86634A") } },
+	Adamantine = { { kind = "ArmingSkirtStep", color = hex("#86634A") } },
 	AdamantineArcane = { { kind = "ArmingSkirtLong", color = hex("#5E4632") }, { kind = "FoldedCape", color = hex("#4A6A58") } },
 	AdamantineDex = { { kind = "ArmingSkirt", color = hex("#86634A") }, { kind = "ArmCloak", color = hex("#6E5038") } },
 	AdamantineMed = { { kind = "ArmingSkirt", color = hex("#86634A") } },
@@ -263,7 +273,7 @@ return {
 	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
 	FirstFlame = { { kind = "ArmingSkirtLong", color = hex("#D8CCB4") }, { kind = "FoldedCape", color = hex("#C0582A") } },
 	Gladiator = { { kind = "ArmingSkirt", color = hex("#A83A2E") }, { kind = "FoldedCape", color = hex("#A8382C") } },
-	Gold = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
+	Gold = { { kind = "ArmingSkirtPleat", color = hex("#E4D8BA") } },
 	GoldArcane = { { kind = "ArmingSkirtLong", color = hex("#D8C89A") }, { kind = "FoldedCape", color = hex("#C79A3E") } },
 	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
 	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
@@ -288,7 +298,7 @@ return {
 	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
 	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
 	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
-	Platinum = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	Platinum = { { kind = "ArmingSkirtLace", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
 	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },
@@ -690,8 +700,8 @@ return ClothSolver
 ]==])
 script("ModuleScript", RS, "ClothWear", [==[--!strict
 -- ClothWear: puts a flowing cloth (cape, coat skirt, armour tabard) on a character. It only attaches; ClothSim moves it.
--- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
--- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def) -> { {kind, color} }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
+-- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), ItemModels (which cut a body wears), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
+-- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def, char?) -> { {kind, color} } (char: a female body gets its cut's cloth), ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
 -- ClothWear.attachTo(parent, anchor, kind, place) for cloth on anything else (saddle drapes, pennants), ClothWear.size(kind)
 
 local CollectionService = game:GetService("CollectionService")
@@ -700,6 +710,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(script.Parent:WaitForChild("ClothData"))
 local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
+local ItemModels = require(script.Parent:WaitForChild("ItemModels")) :: any
 local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
 
 local ClothWear = {}
@@ -733,14 +744,15 @@ end
 
 -- Every cloth an item brings with its colour: its cape or coat skirt, then its armour drapes (tabards, capes):
 -- the item's own look.drapes, else, on a chest piece, its armour set's cloth (forged chests come from smithing with only look.set).
-function ClothWear.drapesFor(def: ItemDef?): { Drape }
+function ClothWear.drapesFor(def: ItemDef?, char: Instance?): { Drape }
 	local look = def and def.look
 	local list: { Drape } = {}
 	if not look then return list end
 	for _, kind in ipairs(ClothWear.kindsFor(def)) do
 		table.insert(list, { kind = kind, color = look.clothColor or look.color })
 	end
-	local drapes = look.drapes or (def and def.slot == "Chest" and look.set and SetDrapes[look.set]) or {}
+	local cut = look.set and char and ItemModels.cutOf(char, look.set) or look.set -- a female cut hangs its own cloth
+	local drapes = look.drapes or (def and def.slot == "Chest" and cut and SetDrapes[cut]) or {}
 	for _, drape in ipairs(drapes) do
 		if Data.Kinds[drape.kind] then table.insert(list, drape) end
 	end
@@ -848,7 +860,7 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 	local worn: { [string]: boolean } = {}
 	for _, slot in ipairs(EQ.Slots) do
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
-		for _, drape in ipairs(ClothWear.drapesFor(def)) do
+		for _, drape in ipairs(ClothWear.drapesFor(def, char)) do
 			if not worn[drape.kind] then -- one of each kind at most (one cape, one skirt, one tabard front and back)
 				worn[drape.kind] = ClothWear.attach(parent, char, drape.kind, drape.color, shadows) ~= nil
 			end
