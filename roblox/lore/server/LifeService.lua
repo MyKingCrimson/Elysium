@@ -61,7 +61,7 @@ local function openTowns()
 	for town, def in pairs(waitingTowns) do
 		if (hooks :: Hooks).marked(def.needs) then
 			waitingTowns[town] = nil
-			local compiled = Path.compile(Path.graph(Maps[town]), def.people, { cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+			local compiled = Path.compile(Path.graph(Maps[town]), def.people, { cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock }, Maps[town].graze)
 			local problems = Path.problems(compiled)
 			for _, msg in ipairs(problems) do
 				warn("LifeService: " .. town .. ": " .. msg)

@@ -320,6 +320,7 @@ do
 	check(#Core.gates(reg, st, "Human") == 0, "grate shut for a new character")
 	local away = Core.hidden(reg, st, "Human") -- the book: they are shut in the keep
 	check(table.find(away, "hh_child_1") ~= nil and table.find(away, "hh_oldman") ~= nil, "children and elders not on the green yet")
+	check(table.find(away, "HearthholmBedroll") == nil, "bedrolls lie on the green until the keep is open")
 	check(table.find(away, "hh_farmhand") == nil, "the farmhand is there from the start")
 	Core.setStage(reg, st, "sealed_keep", "mansion", true, {})
 	check(#Core.gates(reg, st, "Human") == 0, "grate shut before it is unlocked")
@@ -328,5 +329,6 @@ do
 	Core.setStage(reg, st, "sealed_keep", "aftermath", true, {})
 	check(Core.gates(reg, st, "Human")[1] == "hearthholm.crypt", "grate still open afterwards")
 	check(table.find(Core.hidden(reg, st, "Human"), "hh_child_1") == nil, "children back on the green")
+	check(table.find(Core.hidden(reg, st, "Human"), "HearthholmBedroll") ~= nil, "bedrolls gone once they are home")
 end
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

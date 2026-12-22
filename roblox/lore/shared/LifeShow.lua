@@ -2,10 +2,11 @@
 -- Purpose: draws the daily life of towns on this client: people walk their lanes, work, sit, look at you and greet you,
 --   step out of a rider's way, run from the rain and go indoors. Wagons and animals (tag LifeMover) use the same path.
 --   Only what is near is moved; the server knows the same spots from the same clock (LifeService).
--- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
+--   They nod to each other and to you in passing and look up from their work; tools, sparks and smoke are LifeFx's.
+-- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
---   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave.
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -16,17 +17,21 @@ local Path = require(script.Parent:WaitForChild("LifePath")) :: any
 local Data = require(script.Parent:WaitForChild("LifeData")) :: any
 local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
 local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
+local Fx = require(script.Parent:WaitForChild("LifeFx")) :: any
 local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 
 local M = {}
 
 type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
-	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+
+type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
-local acting: { [Model]: { act: string, w: number, look: number, wave: number, hushed: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
 local rayParams = RaycastParams.new()
@@ -35,6 +40,10 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local function clockAt(t: number): (number, number)
 	local s = WorldTime.state(t)
 	return s.cycle, s.pos
+end
+
+local function hourNow(): number
+	return WorldTime.state().clock
 end
 
 local function rain(): any
@@ -46,10 +55,11 @@ end
 local function openTown(town: string)
 	if ReplicatedStorage:GetAttribute("Life_" .. town) and Maps[town] then
 		local compiled = Path.compile(Path.graph(Maps[town]), Data.towns[town].people,
-			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock }, Maps[town].graze)
 		for id, m in pairs(compiled) do
 			movers[id] = m
 		end
+		Fx.town(town)
 	end
 end
 
@@ -65,7 +75,7 @@ local function add(inst: Instance)
 	local hum = inst:FindFirstChildOfClass("Humanoid")
 	local cf = inst:GetPivot()
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
-		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
 end
 
@@ -116,6 +126,42 @@ local function ground(b: Body, now: number)
 	b.y = hit and hit.Position.Y or b.where.y
 end
 
+local function actingOf(model: Model): Acting
+	local a = acting[model]
+	if not a then
+		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0 }
+		acting[model] = a
+	end
+	return a
+end
+
+-- Two who pass each other nod; so does somebody walking by a friend who stands or sits. Only among the few near people.
+local function nods(now: number)
+	for model, b in pairs(bodies) do
+		if not (b.near and b.where and b.where.moving and b.where.act ~= "run") or model:HasTag("LifeMover") then
+			continue
+		end
+		local a = actingOf(model)
+		if now - a.nodAt < CFG.NodAgain then
+			continue
+		end
+		for other, o in pairs(bodies) do
+			if other ~= model and o.near and not other:HasTag("LifeMover") then
+				local to = o.cf.Position - b.cf.Position
+				local facing = o.cf.LookVector:Dot(to) < 0 -- they can see the one who comes
+				if to.Magnitude < CFG.NodRange and b.cf.LookVector:Dot(to) > to.Magnitude * 0.45 and facing then
+					local back = actingOf(other)
+					a.nodAt, a.nodTo = now, o.cf.Position
+					if now - back.nodAt > CFG.NodAgain then
+						back.nodAt, back.nodTo = now + 0.35, b.cf.Position -- the answer comes a moment later
+					end
+					break
+				end
+			end
+		end
+	end
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -123,12 +169,14 @@ local function step(dt: number)
 		return
 	end
 	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
+	Fx.step(dt, eye, hourNow)
 	local shower = rain()
 	farAt += dt
 	local doFar = farAt >= CFG.FarSeconds
 	if doFar then
 		farAt = 0
 		readFast(eye)
+		nods(os.clock())
 	end
 	for model, b in pairs(bodies) do
 		local mover = movers[b.id]
@@ -174,6 +222,10 @@ local function step(dt: number)
 		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
 		b.fresh = false
 		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
+		if mover.gait and w.moving and b.near then -- animals are one piece: they rock from leg to leg as they go
+			b.gait += dt * math.min(3, 1.2 + w.speed * 0.3) * 2 * math.pi
+			b.cf *= CFrame.Angles(math.sin(b.gait * 2) * 0.012, 0, math.sin(b.gait) * 0.03) + Vector3.new(0, math.abs(math.sin(b.gait)) * 0.05, 0)
+		end
 		local is = model:GetPivot()
 		local settled = (is.Position - b.cf.Position).Magnitude < 0.01 and is.LookVector:Dot(b.cf.LookVector) > 0.99999
 		b.rest = settled and not w.moving
@@ -200,14 +252,14 @@ function M.greet(model: Model)
 	end
 end
 
-local function lay(pose: any, act: any, w: number, t: number, keep: number)
+local function lay(pose: any, act: any, w: number, t: number, keep: number, still: number?)
 	for joint, p in pairs(act.pose) do
 		local a = pose[joint] or { 0, 0, 0 }
 		pose[joint] = { a[1] * (1 - w * keep) + p[1] * w, a[2] * (1 - w * keep) + p[2] * w, a[3] * (1 - w * keep) + p[3] * w }
 	end
 	for joint, s in pairs(act.swing or {}) do
 		local a = pose[joint] or { 0, 0, 0 }
-		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w
+		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w * (1 - (still or 0))
 		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
 	end
 end
@@ -215,11 +267,7 @@ end
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
 function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local b = bodies[model]
-	local a = acting[model]
-	if not a then
-		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false }
-		acting[model] = a
-	end
+	local a = actingOf(model)
 	local now = os.clock()
 	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
 	local w = b and movers[b.id] and b.where
@@ -241,8 +289,27 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	end
 	local act = Acts[a.act]
 	local ease = a.w * a.w * (3 - 2 * a.w)
+	-- on the way with something in their arms
+	local load = w and w.moving and w.carry and "carry_" .. w.carry or nil
+	a.c += math.clamp((load and a.carry == load and 1 or 0) - a.c, -dt * CFG.ActFade, dt * CFG.ActFade)
+	if a.c <= 0 then
+		a.carry = load
+	end
+	if a.carry and a.c > 0 then
+		lay(pose, Acts[a.carry], a.c, 0, 1)
+	end
+	local busy = ease > 0.3 and act or a.carry and Acts[a.carry] or nil
+	Fx.hold(model, busy and busy.tool, busy and busy.set)
 	if ease > 0 then
-		lay(pose, act, ease, now + #model.Name * 1.7, 1)
+		local t = now + #model.Name * 1.7
+		lay(pose, act, ease, t, 1, a.up)
+		if act.burst then
+			local u = (t * act.burst.every - act.burst.phase) % 1
+			if u < a.phase and ease > 0.95 and a.up < 0.3 then
+				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
+			end
+			a.phase = u
+		end
 		if act.sit or act.kneel or act.ground then
 			local hum = model:FindFirstChildOfClass("Humanoid")
 			local hip = hum and hum.HipHeight or 2
@@ -260,15 +327,40 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 			look = math.abs(yaw) < CFG.LookDegrees * 1.8 and math.clamp(yaw, -CFG.LookDegrees, CFG.LookDegrees) or 0
 		end
 	end
+	local bent = act.pose.N and act.pose.N[1] < -6 and ease > 0.5
+	if look ~= 0 and now - a.upAt > CFG.LookUpAgain then
+		a.upAt = now
+		if not bent and now - a.nodAt > CFG.NodAgain then -- somebody who is not busy nods to a player who comes by
+			a.nodAt, a.nodTo = now + 0.3, nil
+		end
+	elseif look ~= 0 and now - a.upAt > CFG.LookUpSeconds then
+		a.upAt = math.max(a.upAt, now - CFG.LookUpAgain + 1) -- still there: carry on working, no second look until they have gone and come back
+	end
+	local up = bent and look ~= 0 and now - a.upAt < CFG.LookUpSeconds
+	a.up += ((up and 1 or 0) - a.up) * (1 - math.exp(-5 * dt))
+	if bent and not up then
+		look = 0 -- the eyes stay on the work
+	end
+	local nod = now - a.nodAt
+	if a.nodTo and nod > 0 and nod < CFG.NodTurn then
+		local to = cf:PointToObjectSpace(a.nodTo)
+		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
+	end
 	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
 	local n = pose.N or { 0, 0, 0 }
-	pose.N = { n[1], n[2] + a.look, n[3] }
+	local dip = nod > 0.2 and nod < 0.2 + CFG.NodSeconds and math.sin((nod - 0.2) / CFG.NodSeconds * math.pi) * CFG.NodDegrees or 0
+	pose.N = { n[1] * (1 - a.up) + a.up * 4 - dip, n[2] + a.look, n[3] }
 	local since = now - a.wave
 	if since < CFG.GreetSeconds then
 		local u = since / CFG.GreetSeconds
 		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
 	end
 	return drop or 0
+end
+
+-- Whether the people from the keep are home again in this player's story: then their chimneys smoke too.
+function M.freed(on: boolean)
+	Fx.freed(on)
 end
 
 function M.start(shown: (Model, boolean) -> ())

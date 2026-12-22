@@ -3,6 +3,7 @@
 python3 roblox/tools/build_life_map.py hearthholm=<path>/hearthholm-life.json [town=path ...]
 Towns that are not named keep what LifeMaps.lua already holds (it stores the JSON it was made from as its source of truth
 in lore/life-maps/<town>.json). JSON: { "spots": [{ id, x, y, z, facing?, seat? }], "lanes": [[[x, y, z] or {x, y, z}, ...], ...] }.
+Animals that graze come from lore/life-maps/animals/life-movers.json (the map's file); smoke and fire from the town's own file.
 Facing: degrees, 0 looks to -Z, counted like CFrame.Angles(0, yaw, 0).
 """
 import json
@@ -18,6 +19,13 @@ for arg in sys.argv[1:]:
     shutil.copyfile(path, KEEP / f"{town}.json")
 
 
+ANIMALS = json.loads((KEEP / "animals" / "life-movers.json").read_text())["movers"]
+
+
+def town_of(mover):  # everything outside a village stands along the road
+    return "hearthholm" if mover["id"].startswith("hearthholm_") else "gilded_path"
+
+
 def num(v):
     return f"{round(float(v), 1):g}"
 
@@ -25,7 +33,8 @@ def num(v):
 out = ["""--!strict
 -- Purpose: the spots and lanes of each town that has a daily life. Made by tools/build_life_map.py from the map's own
 --   <town>-life.json: never edit by hand.
--- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes } }.
+-- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes, graze, smoke, fire } }:
+--   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light.
 return {"""]
 for path in sorted(KEEP.glob("*.json")):
     data = json.loads(path.read_text())
@@ -47,7 +56,22 @@ for path in sorted(KEEP.glob("*.json")):
         pts = lane["points"] if isinstance(lane, dict) else lane
         pts = [(p["x"], p["y"], p["z"]) if isinstance(p, dict) else p for p in pts]
         out.append("\t\t\t{ " + ", ".join("{ " + ", ".join(num(c) for c in p) + " }" for p in pts) + " },")
-    out.append("\t\t},\n\t},")
+    out.append("\t\t},\n\t\tgraze = {")
+    for m in ANIMALS:
+        if m["does"] == "graze" and town_of(m) == path.stem:
+            places = ", ".join("{ " + ", ".join(num(q[k]) for k in ("x", "y", "z", "facing")) + " }" for q in m["places"])
+            out.append(f'\t\t\t{m["id"]} = {{ speed = {num(m["speed"])}, wait = {{ {num(m["wait"][0])}, {num(m["wait"][1])} }}, '
+                       f'hours = {{ {num(m["hours"][0])}, {num(m["hours"][1])} }}, places = {{ {places} }} }},')
+    out.append("\t\t},\n\t\tsmoke = {")
+    for c in data.get("smoke", []):
+        out.append(f'\t\t\t{{ x = {num(c["x"])}, y = {num(c["y"])}, z = {num(c["z"])}, size = {num(c["size"])}, '
+                   f'freed = {str(c["when"] == "keep_freed").lower()}, hours = {{ {", ".join(num(h) for h in c["hours"])} }} }},')
+    out.append("\t\t},")
+    if data.get("fire"):
+        c = data["fire"]
+        out.append(f'\t\tfire = {{ x = {num(c["x"])}, y = {num(c["y"])}, z = {num(c["z"])}, color = "{c["light"]}", range = {num(c["range"])}, '
+                   f'brightness = {{ {num(c["brightness"][0])}, {num(c["brightness"][1])} }}, flicker = {{ {c["flickerSeconds"][0]}, {c["flickerSeconds"][1]} }} }},')
+    out.append("\t},")
 out.append("}\n")
 (LORE / "shared" / "LifeMaps.lua").write_text("\n".join(out))
 print("towns:", [p.stem for p in sorted(KEEP.glob("*.json"))])

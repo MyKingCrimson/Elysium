@@ -609,6 +609,11 @@ function M.hidden(reg: any, st: State, raceId: string?): { string }
 			table.insert(out, e.id)
 		end
 	end
+	for _, e in ipairs(reg.scenery) do
+		if Conditions.eval(e.goneWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
 		if (o.when and not Conditions.eval(o.when, ctx)) or (o.once and st.f["used_" .. id]) then

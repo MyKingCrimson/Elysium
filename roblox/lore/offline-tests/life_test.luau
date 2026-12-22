@@ -3,6 +3,7 @@ local Path = require(ROOT:WaitForChild("LifePath"))
 local Data = require(ROOT:WaitForChild("LifeData"))
 local Maps = require(ROOT:WaitForChild("LifeMaps"))
 local Acts = require(ROOT:WaitForChild("LifeActs"))
+local Props = require(ROOT:WaitForChild("LifeProps"))
 local fails = 0
 local function check(ok, msg) if not ok then fails += 1; print("FAIL: " .. msg) end end
 local DAY, NIGHT = 2700, 1800
@@ -68,6 +69,28 @@ do -- a talk: time stands still, then they catch up
 	check(Path.held(120, 90, 110) == 105 and Path.held(200, 90, 110) == 200, "catches up afterwards")
 end
 
+for name, act in pairs(Acts) do
+	for _, tool in ipairs({ act.tool or false, act.set or false }) do
+		check(not tool or Props[tool] ~= nil, name .. ": no such thing in LifeProps: " .. tostring(tool))
+	end
+end
+do -- something in the arms on the way there, nothing on the way back; animals end the day where they begin it
+	local m = Path.compile(g, { maid = { speed = 5, day = { { 8, "field", "stand", "pail" }, { 12, "home", "home" } } } }, clock,
+		{ sheep = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { 0, 10, 0, 90 }, { 8, 10, 3, 10 }, { 2, 10, 9, 200 } } } })
+	local at = clock.posFromClock
+	local there, back = false, false
+	for t = 0, 90 do
+		there = there or Path.at(m.maid, 2, at(8) + t).carry == "pail"
+		back = back or Path.at(m.maid, 2, at(12) + t).carry ~= nil
+	end
+	check(there and not back, "the pail goes one way")
+	local first, last, moved = Path.at(m.sheep, 1, 1), Path.at(m.sheep, 1, at(20) - 1), 0
+	check(gap(first, { x = 0, z = 0 }) < 3 and gap(last, { x = 0, z = 0 }) < 0.1, "a sheep ends the day where it began")
+	for t = 0, 2699 do moved += Path.at(m.sheep, 1, t).moving and 1 or 0 end
+	check(moved > 150 and moved < 900, "mostly grazing, now and then a few steps: " .. moved)
+	smooth("sheep", m.sheep, clock.cycle, clock.cycle * 3, nil, 1.6)
+end
+
 -- every plan: acts exist, one act per stop; and with a map: ways exist, nobody stands in somebody else
 for town, def in pairs(Data.towns) do
 	local plain = {}
@@ -75,12 +98,13 @@ for town, def in pairs(Data.towns) do
 		for _, plan in ipairs(person.days or { person.day }) do
 			for _, e in ipairs(plan) do
 				check(e[3] == "home" or Acts[e[3]] ~= nil, town .. "/" .. id .. ": no act " .. tostring(e[3]))
+				check(e[4] == nil or Acts["carry_" .. e[4]] ~= nil, town .. "/" .. id .. ": cannot carry " .. tostring(e[4]))
 			end
 		end
 	end
 	local map = Maps[town]
 	if map then
-		local tm = Path.compile(Path.graph(map), def.people, clock)
+		local tm = Path.compile(Path.graph(map), def.people, clock, map.graze)
 		for _, msg in ipairs(Path.problems(tm)) do check(false, town .. ": " .. msg) end
 		local clash = {}
 		if fails == 0 then
@@ -91,7 +115,7 @@ for town, def in pairs(Data.towns) do
 					local a = Path.now(m, t, clockAt)
 					if not a.inside and not a.moving then
 						for other, b in pairs(here) do
-							if gap(a, b) < 2.4 then clash[a.spot .. ": " .. id .. " and " .. other] = true end
+							if gap(a, b) < (a.act == "graze" and b.act == "graze" and 1 or 2.4) then clash[a.spot .. ": " .. id .. " and " .. other] = true end -- hens and sheep stand closer
 						end
 						here[id] = a
 					end

@@ -16,6 +16,7 @@ export type Registry = {
 	spawns: { [string]: any },
 	spawnOrder: { string },
 	extras: { any },
+	scenery: { any },
 	objects: { [string]: any },
 	objectOrder: { string },
 	places: { [string]: any },
@@ -48,7 +49,7 @@ function M.build(data: any): Registry
 	local reg: Registry = {
 		config = data.config,
 		quests = {}, questOrder = {}, order = {}, npcs = {},
-		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
+		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
@@ -314,6 +315,9 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 		if e.barks and not reg.barks[e.barks] then
 			bad("extra %s: barks %s unknown", e.id, e.barks)
 		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		checkCond("scenery " .. e.id .. ".goneWhen", e.goneWhen)
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]

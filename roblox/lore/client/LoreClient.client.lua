@@ -374,6 +374,7 @@ local function setShown(inst, shown)
 		end
 	end
 	if inst:IsA("BasePart") then
+		inst.LocalTransparencyModifier = shown and 0 or 1
 		for _, p in ipairs(inst:GetChildren()) do
 			if p:IsA("ProximityPrompt") then p.Enabled = shown end
 		end
@@ -391,6 +392,10 @@ local function refreshHidden()
 			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
 		end
 	end
+	for _, tag in ipairs(Config.Life.StoryTags) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do setShown(inst, not hiddenSet[tag]) end
+	end
+	Life.freed(hiddenSet[Config.Life.FreedTag] == true)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -541,6 +546,12 @@ CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
 	local id = idOf(o)
 	if id and hiddenSet[id] then task.defer(setShown, o, false) end
 end)
+
+for _, tag in ipairs(Config.Life.StoryTags) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(o)
+		if hiddenSet[tag] then task.defer(setShown, o, false) end
+	end)
+end
 
 -- custom ProximityPrompt look: key cap + action · object, in the interface voice
 local promptGuis = {}

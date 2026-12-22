@@ -36,6 +36,22 @@ C.Life = {
 	HushRange = 18, HushEnd = 26, -- people marked Hush stop talking inside the first, and start again outside the second
 	GreetSeconds = 2.4,
 	StepAside = 2.6, StepAsideSpeed = 18, StepAsideRange = 26, StepAsideWidth = 5, -- faster than a running player: riders
+	NodSeconds = 0.9, NodDegrees = 15, -- a nod in passing: the head dips once
+	NodRange = 9, NodAgain = 25, -- studs between two who pass, and seconds before the same one nods again
+	NodTurn = 1.7, -- seconds the head stays turned to the one they nodded at
+	LookUpSeconds = 3.2, LookUpAgain = 14, -- bent over their work they look up when a player comes near, then carry on
+	StoryTags = { "HearthholmBedroll" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
+	FreedTag = "HearthholmBedroll", -- once this one is gone, the people of the keep are home and their chimneys smoke
+	BurstRange = 70, -- studs from the camera for sparks and straw
+	Bursts = { -- Count and Rate go by quality level 0 to 3
+		sparks = { Count = { 2, 5, 9, 14 }, Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = Color3.fromRGB(255, 226, 150), ColorEnd = Color3.fromRGB(255, 120, 40),
+			Size = 0.16, SizeEnd = 0.02, Clear = 0, Life = { 0.25, 0.6 }, Speed = { 7, 14 }, Spread = 65, Pull = Vector3.new(0, -38, 0), Light = 1 },
+		straw = { Count = { 1, 2, 4, 6 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(214, 190, 116),
+			Size = 0.22, SizeEnd = 0.12, Clear = 0.1, Life = { 0.4, 0.8 }, Speed = { 3, 6 }, Spread = 45, Pull = Vector3.new(0, -16, 0), Light = 0 },
+	},
+	SmokeRange = 380, SmokeSeconds = 1.5, SmokeMax = { 3, 5, 8, 10 },
+	Smoke = { Rate = { 1, 1.5, 2.2, 3 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 224, 220),
+		Size = 1.2, SizeEnd = 5.5, Clear = 0.62, Life = { 5, 8 }, Speed = { 2.4, 3.6 }, Spread = 7, Pull = Vector3.new(0.35, 0.1, 0.2), Light = 0 },
 }
 
 C.Barks = {

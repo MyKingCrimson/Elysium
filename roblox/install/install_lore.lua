@@ -4773,6 +4773,11 @@ function M.hidden(reg: any, st: State, raceId: string?): { string }
 			table.insert(out, e.id)
 		end
 	end
+	for _, e in ipairs(reg.scenery) do
+		if Conditions.eval(e.goneWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
 		if (o.when and not Conditions.eval(o.when, ctx)) or (o.once and st.f["used_" .. id]) then
@@ -4935,6 +4940,7 @@ export type Registry = {
 	spawns: { [string]: any },
 	spawnOrder: { string },
 	extras: { any },
+	scenery: { any },
 	objects: { [string]: any },
 	objectOrder: { string },
 	places: { [string]: any },
@@ -4967,7 +4973,7 @@ function M.build(data: any): Registry
 	local reg: Registry = {
 		config = data.config,
 		quests = {}, questOrder = {}, order = {}, npcs = {},
-		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
+		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
@@ -5233,6 +5239,9 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 		if e.barks and not reg.barks[e.barks] then
 			bad("extra %s: barks %s unknown", e.id, e.barks)
 		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		checkCond("scenery " .. e.id .. ".goneWhen", e.goneWhen)
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
@@ -5661,46 +5670,46 @@ local places: { [string]: Place } = {
 local spawns: { Spawn } = {
 	-- Hearthholm (The sealed keep) -------------------------------------------------------------------------------
 	{ id = "joe", outfit = "keeper", barks = "hearthholm", faction = "hearthholm", look = { skin = 3, beard = "Walrus" } },
-	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { skin = 2 } },
+	{ id = "shrinekeeper", outfit = "shrine", barks = "hearthholm", faction = "hearthholm", look = { body = "Female", skin = 2 } },
 	{ id = "smith", outfit = "smith", barks = "hearthholm", faction = "hearthholm", look = { beard = "Smith", wears = { "ForgeGoggles" } } },
 	-- post = false: she is met in the throne room, never at an NpcPost by the keep's gate
-	{ id = "lady", outfit = "lady_varrow", place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
+	{ id = "lady", outfit = "lady_varrow", look = { body = "Female" }, place = "hearthholm.keep.throne", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notFlag = "lady_defeated", marked = "hearthholm.crypt_door" } },
-	{ id = "lady_gate", npc = "lady", quest = "sealed_keep", outfit = "lady_varrow", place = "hearthholm.keep_gate", faction = "hearthholm", post = false,
+	{ id = "lady_gate", npc = "lady", quest = "sealed_keep", outfit = "lady_varrow", look = { body = "Female" }, place = "hearthholm.keep_gate", faction = "hearthholm", post = false,
 		onlyWhen = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "scene_lady_comes_out", notFlag = "lady_defeated", notMarked = "hearthholm.crypt_door" } },
 	-- Brother Ancel walks the road and turns up in Brewham later
 	{ id = "ancel", quest = "road_remembers", outfit = "viatic", faction = "viaticum", look = { beard = "Boxed", wears = { "RoadCoin" } } },
 	{ id = "ancel_brewham", npc = "ancel", quest = "second_pour", place = "brewham.barley_mow", offset = { 4, 0, 3 },
 		outfit = "viatic", faction = "viaticum", look = { beard = "Boxed", wears = { "RoadCoin" } } },
 	-- The road (The road remembers) --------------------------------------------------------------------------------
-	{ id = "aldith", outfit = "waystation", barks = "gilded_path", faction = "viaticum", look = { wears = { "GrownBand" } } },
+	{ id = "aldith", outfit = "waystation", barks = "gilded_path", faction = "viaticum", look = { body = "Female", wears = { "GrownBand" } } },
 	{ id = "crew_lead", outfit = "road_crew", barks = "gilded_path", faction = "viaticum", look = { wears = { "RoadCoin" } } },
 	{ id = "hild", outfit = "waystation", barks = "gilded_path", faction = "viaticum",
-		look = { face = "Keen", skin = 1, brow = 4, marks = false, hair = "DutchBraids", hairDye = 8, wears = { "RoadCoin" } } },
+		look = { body = "Female", face = "Keen", skin = 1, brow = 4, marks = false, hair = "DutchBraids", hairDye = 8, wears = { "RoadCoin" } } },
 	{ id = "perrin", outfit = "waystation", barks = "gilded_path", faction = "viaticum",
 		look = { face = "Gentle", skin = 2, brow = 3, hair = "Tousled", hairDye = 5, beard = "Chops", beardDye = 5 } },
 	{ id = "berit", outfit = "waystation", barks = "gilded_path", faction = "viaticum",
-		look = { part = 2, face = "Hooded", skin = 2, brow = 1, hair = "SideBraid", hairDye = 12 } },
+		look = { body = "Female", part = 2, face = "Hooded", skin = 2, brow = 1, hair = "SideBraid", hairDye = 12 } },
 	{ id = "dorrin", outfit = "road_crew", barks = "road_works", faction = "viaticum",
 		look = { face = "Stern", skin = 2, brow = 1, hair = "Topknot", hairDye = 2, beard = "Horseshoe", beardDye = 2 } },
 	{ id = "sefa", outfit = "road_crew", barks = "road_works", faction = "viaticum",
-		look = { face = "Keen", skin = 4, brow = 2, hair = "SlickBack", hairDye = 2, wears = { "RoadCoin" } } },
+		look = { body = "Female", face = "Keen", skin = 4, brow = 2, hair = "SlickBack", hairDye = 2, wears = { "RoadCoin" } } },
 	{ id = "harl", outfit = "bandit", look = { beard = "Stubble" }, onlyWhen = { stageIs = { quest = "road_remembers", stage = "worn_stretch" }, notFlag = "harl_fight" } },
 	{ id = "tobin", outfit = "viatic", faction = "viaticum",
 		onlyWhen = { stageAtLeast = { quest = "road_remembers", stage = "off_road" } } },
 	-- Brewham (The second pour) -------------------------------------------------------------------------------------
-	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham", look = { wears = { "HopSprig" } } },
+	{ id = "rosamund", outfit = "keeper", barks = "brewham", faction = "brewham", look = { body = "Female", wears = { "HopSprig" } } },
 	{ id = "wat", outfit = "labourer", barks = "brewham", faction = "brewham", look = { beard = "Chops", wears = { "HopSprig" } } },
 	{ id = "corrado", outfit = "montefalcor", faction = "h_montefalcor", look = { beard = "Court" } },
 	-- Auramvale (Thirty names) -----------------------------------------------------------------------------------------
-	{ id = "mistress", outfit = "guild", barks = "auramvale", faction = "guild" },
-	{ id = "bettine", outfit = "villager_c", barks = "auramvale", faction = "mafia", look = { skin = 2 } },
+	{ id = "mistress", outfit = "guild", look = { body = "Female" }, barks = "auramvale", faction = "guild" },
+	{ id = "bettine", outfit = "villager_c", barks = "auramvale", faction = "mafia", look = { body = "Female", skin = 2 } },
 	{ id = "lucan", outfit = "wharf", barks = "auramvale", faction = "mafia" },
-	{ id = "ottilie", outfit = "sister", barks = "auramvale", faction = "mafia" },
+	{ id = "ottilie", outfit = "sister", look = { body = "Female" }, barks = "auramvale", faction = "mafia" },
 	{ id = "champion", outfit = "gladiator", barks = "auramvale", faction = "mafia", race = "Orc" },
 	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
-	{ id = "nell", outfit = "child", look = { body = 1 } },
+	{ id = "nell", outfit = "child" },
 	{ id = "reeve", outfit = "villager", look = { skin = 1, beard = "Full", beardDye = 11, hairDye = 11 } },
 	{ id = "flayer", outfit = "mindflayer", creature = "FieldKeeper", creatureGreeting = "flayer_meet", race = "Human", look = { skin = 6, hideHair = true },
 		onlyWhen = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, notFlag = "flayer_fight" } },
@@ -5723,7 +5732,7 @@ local spawns: { Spawn } = {
 	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean", look = { beard = "Strap" } },
 	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
 	{ id = "tolliver", outfit = "labourer", barks = "astorre", faction = "astorre", look = { beard = "Full" } },
-	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre", look = { wears = { "ForgeGoggles" } } },
+	{ id = "gunnhild", outfit = "smith", barks = "astorre", faction = "astorre", look = { body = "Female", wears = { "ForgeGoggles" } } },
 	{ id = "orrin", outfit = "scholar", faction = "astorre", look = { beard = "OnePlait", beardDye = 11, hairDye = 11 } },
 	{ id = "haggler", outfit = "hired_blade", barks = "astorre", look = { wears = { "TrophyTooth" } } },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
@@ -5745,22 +5754,24 @@ local FREED = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }
 
 local extras: { Extra } = {
 	{ id = "hh_villager_1", name = "Milkmaid", role = "Hearthholm", place = "hearthholm.green", offset = { -6, 0, 2 }, outfit = "villager", barks = "hearthholm",
-		look = { face = "Bright", skin = 2, brow = 3, hair = "SlickBack", hairDye = 5 } },
+		look = { body = "Female", face = "Bright", skin = 2, brow = 3, hair = "SlickBack", hairDye = 5 } },
 	{ id = "hh_villager_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", offset = { 7, 0, -3 }, outfit = "villager_b", barks = "hearthholm",
 		look = { face = "Sly", skin = 4, brow = 2, hair = "LowBun", hairDye = 2 } },
+	{ id = "hh_stall", name = "Stallkeeper", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "hearthholm",
+		look = { body = "Female", face = "Bright", skin = 3, brow = 1, hair = "CrownBraid", hairDye = 11 } },
 	{ id = "hh_farmhand", name = "Farmhand", role = "Hearthholm", place = "hearthholm.green", offset = { 2, 0, 9 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
 		look = { face = "Gentle", skin = 1, brow = 1, hair = "LowTied", hairDye = 6, beard = "Wild", beardDye = 6 } },
 	-- the rest of the village: LifeData gives them their day, so they need the new village
 	{ id = "hh_talker_1", name = "Villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager", barks = "hearthholm",
 		look = { face = "Bright", skin = 3, brow = 1, hair = "Balding", hairDye = 3, beard = "Chops", beardDye = 3 } },
 	{ id = "hh_talker_2", name = "Villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager_b", barks = "hearthholm",
-		look = { face = "Sly", skin = 2, brow = 3, hair = "CrownBraid", hairDye = 6 } },
+		look = { body = "Female", face = "Sly", skin = 2, brow = 3, hair = "CrownBraid", hairDye = 6 } },
 	{ id = "hh_oldman", name = "Old villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager_c", barks = "hearthholm",
 		look = { face = "Gentle", skin = 2, brow = 5, hair = "LowTied", hairDye = 12, beard = "Full", beardDye = 12 } },
 	{ id = "hh_child_1", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
-		look = { body = 1, face = "Bright", skin = 4, brow = 1, hair = "Tousled", hairDye = 3 } },
+		look = { face = "Bright", skin = 4, brow = 1, hair = "Tousled", hairDye = 3 } },
 	{ id = "hh_child_2", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
-		look = { body = 1, face = "Bright", skin = 1, brow = 3, hair = "TwinBraids", hairDye = 8 } },
+		look = { face = "Bright", skin = 1, brow = 3, hair = "TwinBraids", hairDye = 8 } },
 	{ id = "hh_carrier", name = "Carrier", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "labourer", barks = "hearthholm",
 		look = { face = "Steady", skin = 6, brow = 2, hair = "Crew", hairDye = 2 } },
 	{ id = "hh_waller", name = "Waller", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
@@ -5794,6 +5805,12 @@ local extras: { Extra } = {
 		look = { face = "Weary", skin = 2, brow = 2, hair = "SweptUndercut", hairDye = 2, beard = "Circle", beardDye = 2 } },
 	{ id = "tr_trader", name = "Trader", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "gilded_path",
 		look = { face = "Sly", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+	{ id = "wine_drover", name = "Drover", role = "With the wine from Vessina", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "gilded_path",
+		look = { face = "Steady", skin = 2, brow = 1, hair = "Balding", hairDye = 6, beard = "Full", beardDye = 6 } },
+	{ id = "goods_drover", name = "Drover", role = "With goods from Astorre", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "labourer", barks = "gilded_path",
+		look = { face = "Steady", skin = 4, brow = 2, hair = "SidePart", hairDye = 3, beard = "Boxed", beardDye = 3 } },
+	{ id = "hay_drover", name = "Drover", role = "With hay for Brewham", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "labourer", barks = "gilded_path",
+		look = { body = "Female", face = "Bright", skin = 2, brow = 3, hair = "SideBraid", hairDye = 5 } },
 	{ id = "tr_singer", name = "Traveller", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "villager", race = "Tiefling", barks = "gilded_path",
 		look = { face = "Bright", skin = 2, brow = 1, hair = "Pixie", hairDye = 5 } },
 	{ id = "tr_elf", name = "Traveller", role = "On the Gilded Path", place = "gilded_path.vessina_road", needs = "gilded_path.vessina_road", offset = { 0, 0, 0 }, outfit = "scholar", race = "WoodElf", barks = "gilded_path",
@@ -5851,7 +5868,7 @@ local objects: { Object } = {
 		toast = "Marta knows her own name. You walk her to the door.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
 	{ id = "survivor_2", name = "A boy", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 0, 0, 6 },
-		rig = { outfit = "child", look = { body = 1 } }, effects = { { setFlag = "household_2" } }, once = true,
+		rig = { outfit = "child" }, effects = { { setFlag = "household_2" } }, once = true,
 		toast = "He asks for his mother. That is a good sign. You walk him to the door.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
 	{ id = "survivor_3", name = "A wounded guard", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 6.5, 0, -2 },
@@ -5864,7 +5881,7 @@ local objects: { Object } = {
 		toast = "Marta knows her own name. You send her across the green to Joe.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_2_out", name = "A boy", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 0, 0, 5 },
-		rig = { outfit = "child", look = { body = 1 } }, effects = { { setFlag = "household_2" } }, once = true,
+		rig = { outfit = "child" }, effects = { { setFlag = "household_2" } }, once = true,
 		toast = "He asks for his mother. That is a good sign. You send him across the green to Joe.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_3_out", name = "A wounded guard", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 4, 0, 4 },
@@ -5900,11 +5917,17 @@ local objects: { Object } = {
 		node = "nebbiarno_door", when = { stageIs = { quest = "host_drinks_last", stage = "chamber" } } },
 }
 
-return { places = places, spawns = spawns, extras = extras, objects = objects, peoples = peoples }
+-- Things the map puts in the world for as long as a part of the story lasts: the tag on them is their id, goneWhen = a
+-- Condition; the player for whom it holds no longer sees them.
+local scenery: { { id: string, goneWhen: { [string]: any } } } = {
+	{ id = "HearthholmBedroll", goneWhen = FREED }, -- nobody sleeps on the green once the keep is open
+}
+
+return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=])
 note("wrote ServerStorage.Lore (23 modules)")
 do -- older installs kept the whole story here, where every player's machine gets a copy
-	local keep, gone = { LifeActs = true, LifeData = true, LifeMaps = true, LifePath = true, LifeShow = true, LoreItems = true, LoreUiConfig = true }, 0
+	local keep, gone = { LifeActs = true, LifeData = true, LifeFx = true, LifeMaps = true, LifePath = true, LifeProps = true, LifeShow = true, LoreItems = true, LoreUiConfig = true }, 0
 	for _, old in ipairs(shared:GetChildren()) do
 		if not keep[old.Name] then old:Destroy() gone += 1 end
 	end
@@ -5915,9 +5938,12 @@ script(shared, "ModuleScript", "LifeActs", [=[
 -- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
 --   layer (Locomotion) that already breathes, walks and looks about.
 -- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward.
--- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true? }.
+-- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
+--   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
+-- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean? }
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst? }
+export type Burst = { kind: string, every: number, phase: number, at: { number } }
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
 
@@ -5937,7 +5963,8 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
 	-- long pulls through the rows
 	rake = { pose = { RS = { 46, -10, 0 }, RE = { 40, 0, 0 }, LS = { 62, 12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
-		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } } },
+		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
+		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { 0.2, -2.8, -3.5 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
@@ -5952,12 +5979,17 @@ local acts: { [string]: Act } = {
 		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
 	-- hammer up, then down hard: two swings of different speed never look like a clock
 	hammer = { pose = { RS = { 78, 0, 0 }, RE = { 62, 0, 0 }, LS = { 40, 8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
-		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } } },
+		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
+		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0, 0.8, -2.9 } } },
 	sweep = { pose = { RS = { 44, -12, 0 }, RE = { 48, 0, 0 }, LS = { 36, 14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
 		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 6, 8, 0, 0.5, 0 }, LS = { 6, 8, 0, 0.5, 0 } } },
 	-- on one knee, a coin pushed into the road with the thumb, and a moment more
 	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
-		RS = { 48, -12, 0 }, RE = { 30, 0, 0 }, LS = { 26, 6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true },
+		RS = { 48, -12, 0 }, RE = { 30, 0, 0 }, LS = { 26, 6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
+	-- on one knee at a wall: mortar on, stroke, and look at it
+	lay = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -8, 0, 0 }, N = { -10, 0, 0 },
+		RS = { 66, -8, 0 }, RE = { 26, 0, 0 }, LS = { 40, 8, 0 }, LE = { 30, 0, 0 } },
+		swing = { RS = { 6, 16, 0, 0.36, 0 }, W = { 3, 6, 0, 0.36, 0.1 }, N = { 3, 5, 0, 0.09, 0 } }, kneel = true, tool = "trowel" },
 	pray = { pose = { RS = { 44, -30, 0 }, RE = { 68, 0, 0 }, LS = { 44, 30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
 	sit = { pose = sitting({ RS = { 28, -6, 0 }, RE = { 26, 0, 0 }, LS = { 28, 6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
@@ -5966,8 +5998,19 @@ local acts: { [string]: Act } = {
 		RS = { 62, -6, 0 }, RE = { 22, 0, 0 }, LS = { 58, 6, 0 }, LE = { 24, 0, 0 } }, swing = { N = { 3, 7, 0, 0.06, 0 } }, ground = true },
 	-- a cup to the mouth, slowly, and down again
 	drink = { pose = sitting({ RS = { 42, -10, 0 }, RE = { 66, 0, 0 }, LS = { 26, 6, 0 }, LE = { 30, 0, 0 } }),
-		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true },
+		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
+	-- in front of the fire: both palms to the warmth, rubbed together now and then, weight from foot to foot
+	warm = { pose = { RS = { 58, -8, 0 }, RE = { 30, 0, 0 }, LS = { 56, 8, 0 }, LE = { 32, 0, 0 }, W = { -5, 0, 0 }, N = { -8, 0, 0 } },
+		swing = { RS = { 3, 7, 0, 0.16, 0 }, LS = { 3, -7, 0, 0.16, 0 }, W = { 0, 0, 2.5, 0.05, 0 }, N = { 3, 9, 0, 0.07, 0.4 } } },
+	-- on a bench by the fire, telling somebody about the day
+	sit_talk = { pose = sitting({ RS = { 34, -10, 0 }, RE = { 56, 0, 0 }, LS = { 26, 6, 0 }, LE = { 28, 0, 0 }, W = { -6, 0, 0 } }),
+		swing = { RS = { 10, 4, 0, 0.4, 0 }, RE = { 16, 0, 0, 0.63, 0.3 }, N = { 4, 14, 0, 0.13, 0 } }, sit = true },
 }
+
+-- What the arms do on the way with something in them (LifeProps); the legs go on walking.
+acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
+acts.carry_basket = { pose = { RS = { 40, -14, 0 }, RE = { 58, 0, 0 }, LS = { 40, 14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
+acts.carry_catch = { pose = { RS = { 40, -14, 0 }, RE = { 56, 0, 0 }, LS = { 40, 14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
@@ -5980,16 +6023,17 @@ script(shared, "ModuleScript", "LifeData", [=[
 -- Dependencies: none (pure data). Spots and lanes come from LifeMaps, acts from LifeActs, the sums from LifePath.
 -- Public API: returns { towns = { [town] = Town } }.
 --
--- A plan is a list of { hour they set off, spot (or a list to pick one from each day), what they do there }; "home" means
+-- A plan is a list of { hour they set off, spot (or a list to pick one from each day), what they do there, what they carry there? }; "home" means
 -- indoors and out of sight. days = { plan, plan } alternates between days (a traveller goes up one day, back the next).
--- Animals and wagons use the same rows: with = the one they follow, behind = studs, or a plan of their own. The model
+-- Dogs, oxen and wagons use the same rows: with = the one they follow, behind = studs, gait = true walks on legs. Sheep, cows
+-- and hens that wander are in LifeMaps (graze). The model
 -- they move carries the tag LifeMover and the attribute LifeId.
 -- side = studs to the right of the lane's middle, so people who meet pass each other.
 -- behind, without with = seconds after the other child in a game of "play".
 -- cover = the door they run to when it rains; without one they stay out in it.
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
-export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, cover: string? }
+export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, gait: boolean?, cover: string? }
 export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
 
 local WALK = 5 -- studs per second: a stroll (a player runs at 16)
@@ -6003,48 +6047,56 @@ local towns: { [string]: Town } = {
 			} },
 			shrinekeeper = { speed = WALK, day = { { 5.5, "shrine", "pray" }, { 8, "shrine", "stand" }, { 14, "shrine", "talk" }, { 18, "shrine", "pray" } } },
 			smith = { speed = WALK, day = { { 7, "forge", "hammer" }, { 12, "forge", "stand" }, { 13.5, "forge", "hammer" }, { 19, "forge", "talk" }, { 22, "forge", "stand" } } },
+			-- the milk goes to the tavern while it is warm, morning and evening
 			hh_villager_1 = { speed = WALK, side = 1, cover = "door_1", day = {
-				{ 5.5, "dairy", "milk" }, { 8.5, "stall", "trade" }, { 11, "hearth_1", "sit" }, { 12.5, "well", "draw" },
-				{ 14, "dairy", "milk" }, { 17, { "bench_1", "hearth_2" }, "sit" }, { 19.5, "door_1", "home" },
+				{ 5.5, "dairy", "milk" }, { 8, "tavern_in", "talk", "pail" }, { 9.2, "stall", "trade" }, { 11, "gather_1", "sit" }, { 12.5, "well", "draw" },
+				{ 14, "dairy", "milk" }, { 16.8, "tavern_in", "talk", "pail" }, { 18.3, "fire_3", "warm" }, { 19.5, "gather_2", "sit_talk" }, { 21, "door_1", "home" },
 			} },
 			hh_villager_2 = { speed = WALK, side = 1, cover = "door_2", day = {
-				{ 7, "well", "draw" }, { 9, "bench_2", "sit" }, { 11.5, "hearth_3", "sit" }, { 13.5, "stall", "trade" },
-				{ 16, "well", "draw" }, { 17.5, { "table_1", "hearth_1" }, "drink" }, { 21.5, "door_2", "home" },
+				{ 7, "well", "draw" }, { 9, "bench_2", "sit" }, { 11.5, "gather_3", "sit" }, { 13.5, "stall", "trade" },
+				{ 16, "well", "draw" }, { 17.2, "table_1", "drink" }, { 19, "gather_1", "sit_talk" }, { 21.5, "door_2", "home" },
+			} },
+			-- behind the counter from morning till the lamps are lit
+			hh_stall = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 6.8, "stall_keeper", "trade" }, { 12.2, "stall_keeper", "stand" }, { 13.2, "stall_keeper", "trade" },
+				{ 18.6, "gather_5", "sit" }, { 21.4, "door_3", "home" },
 			} },
 			hh_farmhand = { speed = WALK, side = 1, cover = "door_3", day = {
-				{ 6, "field_1", "rake" }, { 12, "table_2", "drink" }, { 13.5, { "field_2", "field_1" }, "rake" }, { 18, "table_2", "drink" }, { 22, "door_3", "home" },
+				{ 6, "field_1", "rake" }, { 12, "table_2", "drink" }, { 13.5, { "field_2", "field_1" }, "rake" }, { 17.6, "table_2", "drink" }, { 19.3, "gather_4", "sit" }, { 22, "door_3", "home" },
 			} },
 			hh_fisher = { speed = WALK, side = 1, cover = "door_4", day = {
-				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" }, { 23, "door_4", "home" },
+				{ 4.5, "nets", "mend" }, { 9.5, "road_in", "trade", "catch" }, { 12, "nets", "mend" }, { 17, "table_3", "drink" },
+				{ 19.6, "fire_1", "warm" }, { 20.8, "gather_11", "sit" }, { 23, "door_4", "home" },
 			} },
 			-- two who always have something to tell each other
 			hh_talker_1 = { speed = WALK, side = 1, cover = "door_2", day = {
 				{ 8, "chat_1", "talk" }, { 10.5, "chat_3", "stand" }, { 12.7, "chat_3", "talk" }, { 14.7, "bench_1", "sit" }, { 15.8, "chat_1", "talk" },
-				{ 18.5, "lawn_bench_1", "sit" }, { 21, "door_2", "home" },
+				{ 17.8, "lawn_bench_1", "sit" }, { 19.1, "gather_9", "sit_talk" }, { 21.8, "door_2", "home" },
 			} },
 			hh_talker_2 = { speed = WALK, side = 1, cover = "door_1", day = {
 				{ 8.2, "chat_2", "talk" }, { 11.2, "stall", "trade" }, { 12.8, "chat_4", "talk" }, { 14.4, "well", "draw" }, { 15.7, "chat_2", "talk" },
-				{ 18.6, "lawn_bench_2", "sit" }, { 21.2, "door_1", "home" },
+				{ 17.9, "bench_1", "sit" }, { 19.2, "gather_10", "sit_talk" }, { 22, "door_1", "home" },
 			} },
 			hh_oldman = { speed = 3.4, side = 1, cover = "door_5", day = {
-				{ 7.5, "lawn_bench_2", "sit" }, { 12, "hearth_2", "sit" }, { 14.5, "lawn_bench_2", "sit" }, { 17.4, "table_4", "drink" }, { 22, "door_5", "home" },
+				{ 7.5, "lawn_bench_2", "sit" }, { 12, "gather_7", "sit" }, { 14.5, "lawn_bench_2", "sit" }, { 17.7, "gather_7", "sit_talk" }, { 21.6, "door_5", "home" },
 			} },
 			hh_child_1 = { speed = 7, side = 1, cover = "door_5", day = {
-				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "play_1", "play" }, { 18.4, "hearth_3", "sit" }, { 20, "door_5", "home" },
+				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "play_1", "play" }, { 18.2, "gather_8", "sit" }, { 20.2, "door_5", "home" },
 			} },
 			hh_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_4", day = {
-				{ 8.6, "play_2", "play" }, { 12.1, "door_4", "home" }, { 13.1, "play_2", "play" }, { 18.5, "door_4", "home" },
+				{ 8.6, "play_2", "play" }, { 12.1, "door_4", "home" }, { 13.1, "play_2", "play" }, { 18.3, "gather_6", "sit" }, { 20, "door_4", "home" },
 			} },
 			-- baskets from the cart to the stall and back, the whole morning and again after noon
 			hh_carrier = { speed = WALK, side = 1.5, cover = "door_4", day = {
-				{ 7, "load_1", "stand" }, { 7.8, "load_2", "stand" }, { 8.4, "load_1", "stand" }, { 9, "load_2", "stand" }, { 9.6, "load_1", "stand" },
-				{ 10.2, "load_2", "stand" }, { 10.8, "load_1", "stand" }, { 11.4, "load_2", "stand" }, { 12, "bench_1", "sit" }, { 14, "load_1", "stand" },
-				{ 14.6, "load_2", "stand" }, { 15.2, "load_1", "stand" }, { 15.8, "load_2", "stand" }, { 16.4, "load_1", "stand" }, { 17, "load_2", "stand" },
-				{ 17.8, "chat_4", "talk" }, { 20.5, "door_4", "home" },
+				{ 7, "load_1", "stand" }, { 7.8, "load_2", "stand", "basket" }, { 8.4, "load_1", "stand" }, { 9, "load_2", "stand", "basket" }, { 9.6, "load_1", "stand" },
+				{ 10.2, "load_2", "stand", "basket" }, { 10.8, "load_1", "stand" }, { 11.4, "load_2", "stand", "basket" }, { 12, "bench_1", "sit" }, { 14, "load_1", "stand" },
+				{ 14.6, "load_2", "stand", "basket" }, { 15.2, "load_1", "stand" }, { 15.8, "load_2", "stand", "basket" }, { 16.4, "load_1", "stand" }, { 17, "load_2", "stand", "basket" },
+				{ 17.8, "fire_2", "warm" }, { 19.4, "gather_12", "sit" }, { 21.4, "door_4", "home" },
 			} },
 			hh_waller = { speed = WALK, side = 1, cover = "door_5", day = {
-				{ 7, "wall_work", "press" }, { 11.8, "lawn_bench_1", "sit" }, { 13, "wall_work", "press" }, { 18, "bench_2", "sit" }, { 21.5, "door_5", "home" },
+				{ 7, "wall_work", "lay" }, { 11.8, "lawn_bench_1", "sit" }, { 13, "wall_work", "lay" }, { 17.8, "bench_2", "sit" }, { 19, "gather_3", "sit" }, { 21.9, "door_5", "home" },
 			} },
+			hearthholm_dog = { with = "hh_villager_1", behind = 5, side = 2.5, gait = true },
 		},
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
@@ -6078,6 +6130,17 @@ local towns: { [string]: Town } = {
 			tr_cleric = { speed = 5.6, side = 7.5, days = {
 				{ { 7, "wall_1", "press" }, { 10, "lumengard_gate", "home" } }, { { 9, "auramvale_south", "home" } },
 			} },
+			meadow_dog = { with = "tr_pilgrim", behind = 4, side = 4, gait = true },
+			-- three ox wagons: the drover walks beside his animals, out after breakfast and home in the afternoon
+			wine_drover = { speed = WALK, side = 4.5, day = { { 7, "wine_b", "home" }, { 14, "wine_a", "home" } } },
+			wine_oxen = { with = "wine_drover", behind = 1, side = 0, gait = true },
+			wine_wagon = { with = "wine_drover", behind = 13.2, side = 0 },
+			goods_drover = { speed = WALK, side = 4.5, day = { { 7, "goods_b", "home" }, { 14, "goods_a", "home" } } },
+			goods_oxen = { with = "goods_drover", behind = 1, side = 0, gait = true },
+			goods_wagon = { with = "goods_drover", behind = 13.2, side = 0 },
+			hay_drover = { speed = WALK, side = 4.5, day = { { 8, "hay_b", "home" }, { 14, "hay_a", "home" } } },
+			hay_oxen = { with = "hay_drover", behind = 1, side = 0, gait = true },
+			hay_wagon = { with = "hay_drover", behind = 13.2, side = 0 },
 			tr_elf = { speed = 5.2, side = 6, days = {
 				{ { 9, "vessina_gate", "home" } }, { { 8, "vessina_1", "press" }, { 10, "auramvale_south", "home" } },
 			} },
@@ -6087,11 +6150,258 @@ local towns: { [string]: Town } = {
 
 return { towns = towns, walk = WALK }
 ]=])
+script(shared, "ModuleScript", "LifeFx", [=[
+--!strict
+-- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
+--   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
+-- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
+-- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them; burst(kind, cf): sparks or straw once;
+--   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Props = require(script.Parent:WaitForChild("LifeProps")) :: any
+local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
+local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local M = {}
+
+type Held = { tool: string?, set: string?, made: { BasePart } }
+local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
+
+local function make(name: string, model: Model): BasePart?
+	local def = Props[name]
+	local on = model:FindFirstChild(def.part) :: BasePart?
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local source = def.model and folder and folder:FindFirstChild(def.model)
+	if not on or not (source or def.box) then
+		return nil
+	end
+	local p: BasePart
+	if source then
+		p = source:Clone() :: BasePart
+	else
+		p = Instance.new("Part")
+		p.Size = Vector3.new(table.unpack(def.box.size))
+		p.Color = Color3.fromHex(def.box.color)
+		p.Material = def.box.glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
+	p.Name = "LifeProp"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = false, false, false, false, false, true
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1 = on, p
+	weld.C0 = CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+	weld.Parent = p
+	p.Parent = model
+	return p
+end
+
+function M.hold(model: Model, tool: string?, set: string?)
+	local h = held[model]
+	if h and h.tool == tool and h.set == set or not h and not tool and not set then
+		return
+	end
+	if h then
+		for _, p in ipairs(h.made) do
+			p:Destroy()
+		end
+	end
+	local made = {}
+	for _, name in ipairs({ tool or "", set or "" }) do
+		local p = name ~= "" and make(name, model)
+		if p then
+			table.insert(made, p)
+		end
+	end
+	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Emitters: one per kind for bursts, a few for the chimneys nearest the camera. They sit on an invisible anchored part.
+---------------------------------------------------------------------------------------------------------------------
+local anchor: Part? = nil
+local function attach(name: string): Attachment
+	local a = anchor
+	if not a then
+		a = Instance.new("Part")
+		a.Name, a.Anchored, a.Transparency, a.Size = "LifeFx", true, 1, Vector3.one
+		a.CanCollide, a.CanTouch, a.CanQuery, a.CastShadow = false, false, false, false
+		a.CFrame = CFrame.identity
+		a.Parent = workspace
+		anchor = a
+	end
+	local at = Instance.new("Attachment")
+	at.Name = name
+	at.Parent = a
+	return at
+end
+
+local function emitter(def: any, parent: Attachment): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = def.Texture
+	e.Color = ColorSequence.new(def.Color, def.ColorEnd or def.Color)
+	e.Size = NumberSequence.new(def.Size, def.SizeEnd)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, def.Clear), NumberSequenceKeypoint.new(0.6, def.Clear + (1 - def.Clear) * 0.4), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(def.Life[1], def.Life[2])
+	e.Speed = NumberRange.new(def.Speed[1], def.Speed[2])
+	e.SpreadAngle = Vector2.new(def.Spread, def.Spread)
+	e.Acceleration = def.Pull
+	e.LightEmission, e.LightInfluence = def.Light, 1 - def.Light
+	e.Rotation = NumberRange.new(0, 360)
+	e.Rate, e.Enabled = 0, false
+	e.Parent = parent
+	return e
+end
+
+local bursts: { [string]: { at: Attachment, e: ParticleEmitter } } = {}
+function M.burst(kind: string, cf: CFrame)
+	local cam = workspace.CurrentCamera
+	if not cam or (cam.CFrame.Position - cf.Position).Magnitude > CFG.BurstRange then
+		return
+	end
+	local b = bursts[kind]
+	if not b then
+		local at = attach(kind)
+		b = { at = at, e = emitter(CFG.Bursts[kind], at) }
+		bursts[kind] = b
+	end
+	b.at.WorldCFrame = cf
+	b.e:Emit(CFG.Bursts[kind].Count[Quality.GetLevel() + 1])
+end
+
+type Chimney = { at: Vector3, size: number, freed: boolean, hours: { number } }
+local chimneys: { Chimney } = {}
+local fires: { any } = {}
+type Plume = { at: Attachment, e: ParticleEmitter, of: Chimney? }
+local plumes: { Plume } = {}
+local light: { at: Attachment, l: PointLight, of: any }? = nil
+local isFreed = false
+local lookAt, flickerAt, clock = 0, 0, 0
+local rng = Random.new()
+
+function M.town(id: string)
+	local map = Maps[id]
+	for _, c in ipairs(map.smoke) do
+		table.insert(chimneys, { at = Vector3.new(c.x, c.y, c.z), size = c.size, freed = c.freed, hours = c.hours })
+	end
+	if map.fire then
+		table.insert(fires, map.fire)
+	end
+	lookAt = 0
+end
+
+function M.freed(on: boolean)
+	isFreed = on
+	lookAt = 0
+end
+
+local function burning(c: Chimney, hour: number): boolean
+	if c.freed and not isFreed then
+		return false
+	end
+	for i = 1, #c.hours, 2 do
+		if hour >= c.hours[i] and hour < c.hours[i + 1] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Which chimneys smoke: the nearest that burn. One that is already smoking keeps its plume, so none jumps to another roof.
+local function smoke(eye: Vector3, hour: number)
+	local near: { { c: Chimney, d: number } } = {}
+	for _, c in ipairs(chimneys) do
+		local d = (c.at - eye).Magnitude
+		if d < CFG.SmokeRange and burning(c, hour) then
+			table.insert(near, { c = c, d = d })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	local level = Quality.GetLevel() + 1
+	local want: { [Chimney]: boolean } = {}
+	for i = 1, math.min(#near, CFG.SmokeMax[level]) do
+		want[near[i].c] = true
+	end
+	for _, p in ipairs(plumes) do
+		if p.of and want[p.of] then
+			want[p.of] = nil
+			p.e.Rate = CFG.Smoke.Rate[level] * p.of.size
+		elseif p.of then
+			p.of, p.e.Enabled = nil, false
+		end
+	end
+	for c in pairs(want) do
+		local free: Plume? = nil
+		for _, p in ipairs(plumes) do
+			free = free or (not p.of and p or nil)
+		end
+		if not free then
+			local at = attach("Smoke")
+			local made: Plume = { at = at, e = emitter(CFG.Smoke, at), of = nil }
+			table.insert(plumes, made)
+			free = made
+		end
+		free.of = c
+		free.at.WorldCFrame = CFrame.new(c.at)
+		free.e.Rate, free.e.Enabled = CFG.Smoke.Rate[level] * c.size, true
+	end
+end
+
+local function hearth(eye: Vector3)
+	for _, f in ipairs(fires) do
+		local p = Vector3.new(f.x, f.y, f.z)
+		if (p - eye).Magnitude < CFG.SmokeRange then
+			local l = light
+			if not l then
+				local at = attach("Hearth")
+				local made = Instance.new("PointLight")
+				made.Shadows = false
+				made.Parent = at
+				l = { at = at, l = made, of = nil }
+				light = l
+			end
+			if l and l.of ~= f then
+				l.of = f
+				l.at.WorldCFrame = CFrame.new(p)
+				l.l.Color, l.l.Range = Color3.fromHex(f.color), f.range
+			end
+			return
+		end
+	end
+	if light then
+		light.at:Destroy()
+		light = nil
+	end
+end
+
+function M.step(dt: number, eye: Vector3, hourNow: () -> number)
+	if #chimneys == 0 and #fires == 0 then
+		return
+	end
+	clock += dt
+	if clock >= lookAt then
+		lookAt = clock + CFG.SmokeSeconds
+		smoke(eye, hourNow())
+		hearth(eye)
+	end
+	if light and clock >= flickerAt then
+		local f = light.of
+		flickerAt = clock + rng:NextNumber(f.flicker[1], f.flicker[2])
+		light.l.Brightness = rng:NextNumber(f.brightness[1], f.brightness[2])
+	end
+end
+
+return M
+]=])
 script(shared, "ModuleScript", "LifeMaps", [=[
 --!strict
 -- Purpose: the spots and lanes of each town that has a daily life. Made by tools/build_life_map.py from the map's own
 --   <town>-life.json: never edit by hand.
--- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes } }.
+-- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes, graze, smoke, fire } }:
+--   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light.
 return {
 	gilded_path = {
 		spots = {
@@ -6108,11 +6418,49 @@ return {
 			{ id = "lumengard_gate", x = -2634.1, y = 207.8, z = 4332, yaw = -90 },
 			{ id = "vessina_1", x = -4344.8, y = 160.2, z = 698.4, yaw = -162 },
 			{ id = "vessina_gate", x = -5561.2, y = 93.8, z = 1273.2, yaw = -150 },
+			{ id = "wine_a", x = -3841.4, y = 154.1, z = 568.1, yaw = 0 },
+			{ id = "wine_b", x = -5564.6, y = 93.9, z = 1275.3, yaw = 0 },
+			{ id = "goods_a", x = -4928.7, y = 127.4, z = -5730, yaw = 0 },
+			{ id = "goods_b", x = -3959, y = 179.8, z = -2086, yaw = 0 },
+			{ id = "hay_a", x = -6131, y = 146.2, z = -2775, yaw = 0 },
+			{ id = "hay_b", x = -4259.1, y = 149.7, z = -4023.4, yaw = 0 },
 		},
 		lanes = {
 			{ { -5230, 389.1, -6255 }, { -5229.1, 389.2, -6225 }, { -5224.7, 389.2, -6183.2 }, { -5214.3, 380.6, -6130.2 }, { -5209.6, 377.7, -6112.9 }, { -5206.1, 375.4, -6101.4 }, { -5191.9, 358.1, -6061.8 }, { -5187.2, 352.7, -6050.8 }, { -5168.8, 332, -6013 }, { -5144, 303.4, -5971.9 }, { -5108.2, 268.8, -5923.8 }, { -5076.7, 239.6, -5887.5 }, { -5043.9, 212.6, -5852.4 }, { -5010.4, 184.4, -5817.9 }, { -4977.2, 159.5, -5783.3 }, { -4936.6, 131.7, -5739 }, { -4928.7, 127.4, -5730 }, { -4905.4, 116.9, -5702.6 }, { -4897.7, 114.2, -5693.3 }, { -4882.7, 110.8, -5674.6 }, { -4875.3, 109.8, -5665.1 }, { -4860.8, 109.3, -5646 }, { -4822.5, 110.8, -5592.2 }, { -4786.6, 113.5, -5536.8 }, { -4755.8, 117.3, -5485.3 }, { -4726.6, 121.4, -5432.8 }, { -4696.2, 125, -5374.2 }, { -4669.9, 128, -5320.2 }, { -4644.8, 130.4, -5265.7 }, { -4620.8, 132.4, -5210.7 }, { -4597.7, 133.1, -5155.3 }, { -4575.5, 133.7, -5099.5 }, { -4554.1, 134.3, -5043.4 }, { -4531.3, 136.4, -4981.4 }, { -4509.4, 139.7, -4919.1 }, { -4488.2, 143.2, -4856.6 }, { -4469.5, 145.2, -4799.5 }, { -4449.6, 146.4, -4736.6 }, { -4432, 147.3, -4679.2 }, { -4414.8, 147.8, -4621.7 }, { -4398, 147.4, -4564 }, { -4380.1, 147.2, -4500.5 }, { -4364.2, 147, -4442.6 }, { -4348.6, 146.7, -4384.6 }, { -4331.8, 147.9, -4320.8 }, { -4317, 149.1, -4262.6 }, { -4302.4, 150.4, -4204.4 }, { -4288.1, 151.1, -4146.1 }, { -4274.1, 150.6, -4087.7 }, { -4260.4, 149.8, -4029.2 }, { -4247, 148.4, -3970.7 }, { -4232.5, 146.4, -3906.3 }, { -4219.6, 144.5, -3847.7 }, { -4207, 143.2, -3789 }, { -4194.5, 142.3, -3730.2 }, { -4181.2, 141.3, -3665.6 }, { -4169.2, 140.4, -3606.7 }, { -4156.4, 139.7, -3542 }, { -4144.9, 140.2, -3483 }, { -4132.6, 140.6, -3418.2 }, { -4121.6, 139.8, -3359.2 }, { -4110.9, 138.4, -3300.1 }, { -4100.3, 135.9, -3241 }, { -4089, 133, -3175.9 }, { -4077.9, 131.6, -3110.8 }, { -4068.1, 130.2, -3051.6 }, { -4058.6, 131.1, -2992.3 }, { -4049.3, 131.3, -2933 }, { -4039.3, 130.3, -2867.8 }, { -4037.5, 129.9, -2855.9 }, { -4028.8, 125.2, -2796.5 }, { -4020.4, 122.7, -2737 }, { -4016.3, 123, -2707.3 }, { -4008.3, 127.6, -2647.8 }, { -4002.9, 131.3, -2606.1 }, { -3995.5, 140.2, -2546.6 }, { -3988.6, 151.5, -2486.9 }, { -3981.4, 163.4, -2421.3 }, { -3975.4, 173, -2361.6 }, { -3974.3, 174.4, -2349.6 }, { -3969, 178.1, -2289.8 }, { -3966.7, 179.6, -2259.9 }, { -3962.7, 179.8, -2200 }, { -3960, 179.8, -2140 }, { -3959, 179.8, -2086 } },
 			{ { -3943, 179.8, -511 }, { -3942.7, 179.8, -451 }, { -3941.6, 179.9, -385.1 }, { -3940, 179.9, -325.1 }, { -3938, 178.7, -271.2 }, { -3934.9, 174.4, -205.3 }, { -3932.5, 171.4, -163.4 }, { -3928.6, 165.2, -103.5 }, { -3923.5, 158.6, -37.8 }, { -3918.3, 152.9, 22 }, { -3913, 148.1, 75.7 }, { -3905.9, 145.4, 141.3 }, { -3898.1, 143.4, 206.8 }, { -3890.3, 143.8, 266.3 }, { -3881.1, 144.2, 331.6 }, { -3871.1, 145.2, 396.8 }, { -3865.4, 145.6, 432.3 }, { -3854.3, 148.8, 497.3 }, { -3843.6, 152.9, 556.4 }, { -3831.2, 159.4, 621.1 }, { -3818.1, 165.9, 685.8 }, { -3811.9, 168.8, 715.1 }, { -3797.9, 173.2, 779.6 }, { -3783.1, 176.7, 843.9 }, { -3767.7, 179.3, 908 }, { -3751.7, 182.8, 972 }, { -3736.6, 186.9, 1030.1 }, { -3719.3, 191.1, 1093.7 }, { -3703.2, 193.3, 1151.5 }, { -3684.8, 192.7, 1214.9 }, { -3665.9, 191.4, 1278.1 }, { -3646.5, 188.3, 1341.1 }, { -3628.3, 186.3, 1398.3 }, { -3607.9, 184.7, 1461 }, { -3586.9, 183.3, 1523.5 }, { -3565.5, 181.9, 1585.9 }, { -3543.6, 181, 1648.1 }, { -3523.3, 181.4, 1704.6 }, { -3500.5, 182.3, 1766.5 }, { -3477.4, 183.3, 1828.3 }, { -3453.9, 184, 1889.9 }, { -3430, 185.8, 1951.4 }, { -3405.8, 188.4, 2012.8 }, { -3381.3, 190.2, 2074 }, { -3356.5, 191.6, 2135.2 }, { -3331.4, 192.4, 2196.2 }, { -3310.8, 191.2, 2246 }, { -3287.6, 187.5, 2301.4 }, { -3262, 184.9, 2362.1 }, { -3236.2, 182.1, 2422.9 }, { -3210.3, 180.4, 2483.5 }, { -3184.3, 180.2, 2544.2 }, { -3163, 180.5, 2593.7 }, { -3158.2, 181.1, 2604.8 }, { -3153.5, 182.6, 2615.8 }, { -3127.4, 195.9, 2676.4 }, { -3115.5, 201.2, 2703.9 }, { -3101.3, 205.6, 2737 }, { -3080, 210.6, 2786.6 }, { -3072.9, 213.2, 2803.1 }, { -3047, 226.3, 2863.8 }, { -3040, 229.4, 2880.3 }, { -3035.3, 231.1, 2891.4 }, { -3026, 233.3, 2913.5 }, { -3000.4, 235.8, 2974.3 }, { -2975, 241.1, 3035.2 }, { -2956.7, 244.2, 3079.5 }, { -2934.1, 246.3, 3135.1 }, { -2909.6, 251.9, 3196.3 }, { -2898.6, 253.1, 3224.2 }, { -2889.9, 252.6, 3246.6 }, { -2868.4, 247.9, 3302.6 }, { -2845.3, 246.7, 3364.3 }, { -2830.9, 246.1, 3403.8 }, { -2808.9, 243.2, 3466 }, { -2787.6, 240.6, 3528.4 }, { -2767.2, 238, 3591.1 }, { -2761.8, 237.7, 3608.3 }, { -2742.7, 238.3, 3671.4 }, { -2732.7, 238.2, 3706 }, { -2727.9, 237.3, 3723.3 }, { -2712.3, 230.9, 3781.3 }, { -2709.3, 229.6, 3792.9 }, { -2703.5, 228.4, 3816.1 }, { -2700.7, 227.1, 3827.8 }, { -2697.9, 226.5, 3839.5 }, { -2687.2, 226.1, 3886.2 }, { -2676.1, 221.6, 3939.1 }, { -2664.1, 214.2, 4003.9 }, { -2656.4, 212.5, 4051.3 }, { -2651.4, 208.5, 4086.9 }, { -2648.3, 207.5, 4110.7 }, { -2641.4, 206.9, 4176.3 }, { -2636.6, 205.6, 4242.1 }, { -2635, 206.2, 4278 }, { -2634.7, 207.5, 4290 }, { -2634, 207.8, 4338 } },
 			{ { -3841.4, 154.1, 568.1 }, { -3906.1, 155.3, 581.1 }, { -3970.4, 157.8, 595.8 }, { -4034.4, 160.8, 611.8 }, { -4092.4, 162.7, 627.3 }, { -4155.9, 164.1, 645.4 }, { -4219.1, 163.8, 664.4 }, { -4236.3, 163.8, 669.7 }, { -4299.1, 161.6, 689.7 }, { -4356.1, 159.8, 708.5 }, { -4418.5, 158.2, 729.9 }, { -4480.7, 157.4, 752 }, { -4542.6, 155.9, 774.8 }, { -4604.3, 154.1, 798.2 }, { -4660.2, 151.9, 820 }, { -4721.5, 151.3, 844.6 }, { -4782.4, 151.2, 869.8 }, { -4843.1, 152.4, 895.7 }, { -4903.5, 154.8, 922.3 }, { -4952.7, 157.1, 944.6 }, { -5012.5, 157.2, 972.4 }, { -5039.6, 157.7, 985.3 }, { -5050.4, 158.9, 990.6 }, { -5082.7, 158.6, 1006.4 }, { -5093.5, 157.4, 1011.7 }, { -5147, 156.3, 1038.8 }, { -5178.9, 154.2, 1055.4 }, { -5189.6, 151.6, 1061 }, { -5242.3, 136.3, 1089.5 }, { -5299.8, 123.1, 1121.9 }, { -5356.9, 111.8, 1155 }, { -5398.4, 104.3, 1179.1 }, { -5450.3, 97.8, 1209.1 }, { -5502.3, 94.2, 1239.2 }, { -5559.4, 93.8, 1272.3 }, { -5564.6, 93.9, 1275.3 } },
+			{ { -6131, 146.2, -2775 }, { -6121, 146.2, -2768.4 }, { -6069.8, 138.8, -2737.2 }, { -6011, 134.7, -2707.5 }, { -5949.8, 130.7, -2683 }, { -5892.4, 128.1, -2665.9 }, { -5839.6, 125.3, -2655 }, { -5786.1, 122.4, -2648.7 }, { -5738.2, 120.4, -2646.9 }, { -5678.3, 118, -2649.7 }, { -5613.1, 114.5, -2659 }, { -5549, 112.4, -2674.3 }, { -5486.4, 110, -2695.1 }, { -5425.7, 108, -2720.6 }, { -5382.7, 108.3, -2741.8 }, { -5325.2, 112.4, -2774.1 }, { -5269.7, 116.7, -2809.6 }, { -5216.1, 120.8, -2847.9 }, { -5164.2, 122.2, -2888.6 }, { -5114.1, 125.2, -2931.4 }, { -5065.5, 129.6, -2976 }, { -5018.4, 136.3, -3022.2 }, { -4972.8, 141.4, -3069.7 }, { -4928.4, 146.1, -3118.4 }, { -4885.2, 149.6, -3168.2 }, { -4843.1, 152.3, -3219 }, { -4802.1, 153.4, -3270.6 }, { -4762, 154.3, -3322.9 }, { -4722.8, 152.9, -3375.9 }, { -4684.4, 151.3, -3429.5 }, { -4646.6, 149.7, -3483.5 }, { -4609.4, 147.6, -3537.9 }, { -4572.6, 146.2, -3592.6 }, { -4536.1, 143.8, -3647.5 }, { -4499.7, 141.8, -3702.4 }, { -4463, 141.1, -3757.2 }, { -4425.8, 141.1, -3811.6 }, { -4387.5, 143.4, -3865.3 }, { -4347.8, 146.2, -3917.9 }, { -4306.3, 148.1, -3969.1 }, { -4263.1, 149.7, -4018.9 }, { -4259.1, 149.7, -4023.4 } },
+		},
+		graze = {
+			meadow_cow_1 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4221.9, 140.7, -3673.7, 253 }, { -4224.8, 140.5, -3655, 321 }, { -4238.7, 141, -3681.4, 65 } } },
+			farm_hen_1 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4304.1, 141.3, -3702, 302 }, { -4303.1, 141.3, -3709.5, 273 }, { -4299.2, 141.3, -3701.9, 201 } } },
+			farm_hen_2 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4298.6, 141.3, -3706, 238 }, { -4292.4, 141.3, -3704.6, 342 }, { -4295.7, 141.3, -3707.4, 239 } } },
+			farm_hen_3 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4294.4, 141.2, -3697.5, 326 }, { -4287.1, 141.3, -3701.8, 130 }, { -4287.3, 141.2, -3694.9, 251 } } },
+			farm_hen_4 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4297.3, 141.3, -3701.5, 136 }, { -4292.6, 141.2, -3698.6, 140 }, { -4300.7, 141.2, -3697.9, 4 } } },
+			farm_hen_5 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4295.9, 141.2, -3697.4, 97 }, { -4290.4, 141.2, -3695.5, 49 }, { -4302, 141.2, -3700.4, 42 } } },
+			farm_hen_6 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4300.5, 141.3, -3702.2, 125 }, { -4301.9, 141.3, -3706.8, 140 }, { -4305.1, 141.2, -3700.3, 70 } } },
+			farm_hen_7 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -4296, 141.2, -3699.2, 323 }, { -4301, 141.3, -3704.1, 31 }, { -4287.6, 141.2, -3697.6, 39 } } },
+			meadow_sheep_1 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4133.7, 140.8, -3729.4, 221 }, { -4136, 141.1, -3743.5, 88 }, { -4127.2, 140.8, -3732, 59 } } },
+			meadow_sheep_2 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4098.5, 140.1, -3685.2, 326 }, { -4105.3, 139.8, -3677.7, 55 }, { -4096.5, 140, -3678.9, 183 } } },
+			meadow_sheep_3 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4134.3, 140.5, -3712.7, 129 }, { -4126.3, 140.4, -3714.2, 46 }, { -4147.8, 140.7, -3714, 329 } } },
+			meadow_sheep_4 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4092.1, 140.2, -3688.6, 290 }, { -4098.8, 140.4, -3701.7, 53 }, { -4078.8, 140.5, -3694, 138 } } },
+			meadow_sheep_5 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4136.7, 140.6, -3716.2, 190 }, { -4130.2, 140.4, -3707.3, 306 }, { -4143.6, 140.9, -3730.5, 193 } } },
+			meadow_sheep_6 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4097.1, 140.3, -3698.2, 213 }, { -4086.7, 140.5, -3698, 144 }, { -4098.4, 140.6, -3714.2, 276 } } },
+			meadow_sheep_7 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4139, 140.6, -3712.6, 115 }, { -4147.1, 140.5, -3703, 67 }, { -4132.2, 140.3, -3702.6, 190 } } },
+			meadow_sheep_8 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4101.3, 140.5, -3707.2, 159 }, { -4099.6, 140.7, -3720, 300 }, { -4108.6, 140.6, -3720.3, 139 } } },
+			meadow_sheep_9 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4147.3, 141, -3729.4, 147 }, { -4138.4, 140.9, -3735.3, 29 }, { -4152, 140.9, -3724.7, 36 } } },
+			meadow_sheep_10 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4104.5, 140.4, -3705.4, 338 }, { -4091.6, 140.5, -3702.9, 2 }, { -4108.3, 140.5, -3713.1, 15 } } },
+			meadow_sheep_11 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4151.5, 141.2, -3738.4, 48 }, { -4139.5, 141.2, -3748.8, 185 }, { -4163.8, 141.2, -3736.3, 213 } } },
+			meadow_sheep_12 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4109.5, 139.7, -3675, 160 }, { -4111, 139.9, -3685.2, 352 }, { -4095.8, 139.9, -3671.4, 73 } } },
+			meadow_sheep_13 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4127.2, 140.6, -3725.2, 83 }, { -4118.4, 140.6, -3724.7, 148 }, { -4133.4, 140.9, -3737.1, 305 } } },
+			meadow_sheep_14 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4114.3, 140.3, -3709.2, 69 }, { -4119, 140.2, -3701.9, 104 }, { -4119, 140.4, -3714.8, 238 } } },
+			meadow_sheep_15 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4134.1, 140.4, -3707.2, 41 }, { -4134.5, 140.2, -3693.7, 150 }, { -4141.4, 140.3, -3697.2, 346 } } },
+			meadow_sheep_16 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4097.3, 140, -3681.2, 42 }, { -4104.8, 139.9, -3683, 86 }, { -4091, 140, -3675.7, 18 } } },
+			meadow_sheep_17 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4153.1, 141, -3731.7, 208 }, { -4140.9, 140.8, -3726, 278 }, { -4163.1, 141.1, -3728.4, 237 } } },
+			meadow_cow_2 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4058, 140.1, -3650.4, 230 }, { -4049.4, 140.5, -3653.1, 303 }, { -4043.4, 140.4, -3634.2, 222 } } },
+			meadow_cow_3 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -4055.5, 139.8, -3630.1, 130 }, { -4043.2, 140.1, -3619.6, 233 }, { -4074.4, 139.3, -3623.6, 95 } } },
+		},
+		smoke = {
 		},
 	},
 	hearthholm = {
@@ -6129,15 +6477,27 @@ return {
 			{ id = "stall", x = -6878.8, y = 124, z = 4763.1, yaw = 104 },
 			{ id = "bench_1", x = -6945, y = 124, z = 4775.9, yaw = 230, seat = 2.3 },
 			{ id = "bench_2", x = -6952.7, y = 124, z = 4785.1, yaw = 230, seat = 2.3 },
-			{ id = "hearth_1", x = -6888.6, y = 124, z = 4825, yaw = 177 },
-			{ id = "hearth_2", x = -6871.1, y = 124, z = 4833.6, yaw = 131 },
-			{ id = "hearth_3", x = -6911.7, y = 124, z = 4862.5, yaw = 300 },
+			{ id = "hearth_1", x = -6888.6, y = 124.5, z = 4825, yaw = 177 },
+			{ id = "hearth_2", x = -6871.1, y = 124.5, z = 4833.6, yaw = 131 },
+			{ id = "hearth_3", x = -6911.7, y = 124.5, z = 4862.5, yaw = 300 },
+			{ id = "gather_1", x = -6864, y = 124.5, z = 4847.6, yaw = 100, seat = 2.3 },
+			{ id = "gather_2", x = -6864.8, y = 124.5, z = 4843.4, yaw = 100, seat = 2.3 },
+			{ id = "gather_3", x = -6865.4, y = 124.5, z = 4858.8, yaw = 75, seat = 2.3 },
+			{ id = "gather_4", x = -6864.3, y = 124.5, z = 4854.7, yaw = 75, seat = 2.3 },
+			{ id = "gather_5", x = -6871.4, y = 124.5, z = 4868.3, yaw = 50, seat = 2.3 },
+			{ id = "gather_6", x = -6868.7, y = 124.5, z = 4865.1, yaw = 50, seat = 2.3 },
+			{ id = "gather_7", x = -6880.9, y = 124.5, z = 4874.5, yaw = 25, seat = 2.3 },
+			{ id = "gather_8", x = -6877.1, y = 124.5, z = 4872.7, yaw = 25, seat = 2.3 },
+			{ id = "gather_9", x = -6892.1, y = 124.5, z = 4876, yaw = 0, seat = 2.3 },
+			{ id = "gather_10", x = -6887.9, y = 124.5, z = 4876, yaw = 0, seat = 2.3 },
+			{ id = "gather_11", x = -6902.9, y = 124.5, z = 4872.7, yaw = 335, seat = 2.3 },
+			{ id = "gather_12", x = -6899.1, y = 124.5, z = 4874.5, yaw = 335, seat = 2.3 },
 			{ id = "table_1", x = -6938.5, y = 124, z = 4744.8, yaw = 50, seat = 1.7 },
 			{ id = "table_2", x = -6944.7, y = 124, z = 4739.7, yaw = 230, seat = 1.7 },
 			{ id = "table_3", x = -6949, y = 124, z = 4738.6, yaw = 50, seat = 1.7 },
 			{ id = "table_4", x = -6955.1, y = 124, z = 4733.5, yaw = 230, seat = 1.7 },
-			{ id = "tavern_door", x = -6959.6, y = 124, z = 4787.8, yaw = 50 },
-			{ id = "forge", x = -7036.5, y = 124.6, z = 4922.1, yaw = 12 },
+			{ id = "tavern_door", x = -6959.6, y = 124, z = 4787.8, yaw = 230 },
+			{ id = "forge", x = -7036.5, y = 124.6, z = 4922.1, yaw = -25 },
 			{ id = "shrine", x = -6740.4, y = 118.8, z = 4982.3, yaw = 50 },
 			{ id = "nets", x = -6683.4, y = 2.9, z = 5207.6, yaw = 309 },
 			{ id = "road_in", x = -6849.2, y = 123.9, z = 4535.8, yaw = 104 },
@@ -6152,9 +6512,15 @@ return {
 			{ id = "load_1", x = -6916, y = 124.3, z = 4937, yaw = 90 },
 			{ id = "load_2", x = -6874, y = 124, z = 4768, yaw = 90 },
 			{ id = "wall_work", x = -6931, y = 124.1, z = 4924.4, yaw = 180 },
+			{ id = "tavern_in", x = -6956.1, y = 124, z = 4790.7, yaw = 50 },
+			{ id = "stall_keeper", x = -6888, y = 124, z = 4761.5, yaw = -76 },
+			{ id = "fire_1", x = -6905.9, y = 124.2, z = 4840.8, yaw = -120 },
+			{ id = "fire_2", x = -6897.8, y = 124.2, z = 4833.3, yaw = -155 },
+			{ id = "fire_3", x = -6885.2, y = 124.2, z = 4832.2, yaw = 165 },
+			{ id = "fire_4", x = -6875.9, y = 124.2, z = 4838.2, yaw = 130 },
 		},
 		lanes = {
-			{ { -6683.4, 2.9, 5207.6 }, { -6702.4, 4.5, 5217.6 }, { -6707.3, 6.2, 5201.7 }, { -6706.9, 8.6, 5190.3 }, { -6704.3, 11.4, 5179.4 }, { -6710.2, 13.4, 5184.9 }, { -6735.1, 18.7, 5208.4 }, { -6765, 22.8, 5240.8 }, { -6774.5, 24.6, 5253.7 }, { -6787.4, 29.5, 5284.7 }, { -6795, 33.2, 5303.1 }, { -6800.3, 34.9, 5307.8 }, { -6801.9, 39.3, 5289.5 }, { -6806.3, 40.5, 5287 }, { -6847.4, 47.8, 5304.8 }, { -6865.4, 51.9, 5309.2 }, { -6867.9, 53, 5305.9 }, { -6866.7, 55.3, 5295.1 }, { -6849.4, 60.6, 5257.4 }, { -6833.8, 64.8, 5232.6 }, { -6825.8, 69, 5218.5 }, { -6827.6, 70.1, 5214.4 }, { -6834.1, 71.9, 5212.8 }, { -6836.2, 73.9, 5205.9 }, { -6845, 76.3, 5202.4 }, { -6840, 78.7, 5194.8 }, { -6823.8, 82.8, 5177.1 }, { -6797.7, 87.2, 5150.7 }, { -6796, 88.4, 5145.6 }, { -6808.7, 90.8, 5146.7 }, { -6852.1, 97.2, 5161.1 }, { -6855.1, 98, 5160 }, { -6853, 100.2, 5151.3 }, { -6816.5, 109.6, 5089.2 }, { -6814.7, 111.7, 5077.7 }, { -6818, 113.1, 5072.3 }, { -6822.3, 113.8, 5072.6 }, { -6829.5, 114.7, 5062.6 }, { -6835.3, 118.7, 5053.9 }, { -6857.8, 122, 5015.4 }, { -6874.1, 124.1, 4983.5 }, { -6889.1, 123.9, 4950 }, { -6891.2, 123.9, 4949.5 }, { -6896.4, 123.9, 4938.6 }, { -6900.4, 123.9, 4934 }, { -6902.7, 124, 4924.2 }, { -6900.3, 124, 4918.3 }, { -6900.7, 124, 4914.1 }, { -6886.5, 124, 4898.7 }, { -6879.7, 124, 4895.2 }, { -6863.9, 124, 4881.1 }, { -6842, 124, 4855 }, { -6839.7, 124, 4849.1 }, { -6840.6, 124, 4830.1 }, { -6837.4, 124, 4826.2 }, { -6835.4, 124, 4825.3 } },
+			{ { -6683.4, 2.9, 5207.6 }, { -6702.4, 4.5, 5217.6 }, { -6707.3, 6.2, 5201.7 }, { -6706.9, 8.6, 5190.3 }, { -6704.3, 11.4, 5179.4 }, { -6710.2, 13.4, 5184.9 }, { -6735.1, 18.7, 5208.4 }, { -6765, 22.8, 5240.8 }, { -6774.5, 24.6, 5253.7 }, { -6787.4, 29.5, 5284.7 }, { -6795, 33.2, 5303.1 }, { -6800.3, 34.9, 5307.8 }, { -6801.9, 39.3, 5289.5 }, { -6806.3, 40.5, 5287 }, { -6847.4, 47.8, 5304.8 }, { -6865.4, 51.9, 5309.2 }, { -6867.9, 53, 5305.9 }, { -6866.7, 55.3, 5295.1 }, { -6849.4, 60.6, 5257.4 }, { -6833.8, 64.8, 5232.6 }, { -6825.8, 69, 5218.5 }, { -6827.6, 70.1, 5214.4 }, { -6834.1, 71.9, 5212.8 }, { -6836.2, 73.9, 5205.9 }, { -6845, 76.3, 5202.4 }, { -6840, 78.7, 5194.8 }, { -6823.8, 82.8, 5177.1 }, { -6797.7, 87.2, 5150.7 }, { -6796, 88.4, 5145.6 }, { -6808.7, 90.8, 5146.7 }, { -6852.1, 97.2, 5161.1 }, { -6855.1, 98, 5160 }, { -6853, 100.2, 5151.3 }, { -6816.5, 109.6, 5089.2 }, { -6814.7, 111.7, 5077.7 }, { -6818, 113.1, 5072.3 }, { -6822.3, 113.8, 5072.6 }, { -6829.5, 114.7, 5062.6 }, { -6835.3, 118.7, 5053.9 }, { -6857.8, 122, 5015.4 }, { -6874.1, 124.1, 4983.5 }, { -6889.1, 123.9, 4950 }, { -6891.2, 123.9, 4949.5 }, { -6896.4, 123.9, 4938.6 }, { -6900.4, 123.9, 4934 }, { -6902.7, 124, 4924.2 }, { -6900.3, 124, 4918.3 }, { -6900.7, 124, 4914.1 }, { -6886.5, 124, 4898.7 }, { -6879.7, 124, 4895.2 }, { -6863.9, 124, 4881.1 }, { -6851, 124, 4865.8 }, { -6839.6, 124, 4850.6 }, { -6840.6, 124, 4830.1 }, { -6837.4, 124, 4826.2 }, { -6835.4, 124, 4825.3 } },
 			{ { -6849.4, 123.9, 4535.5 }, { -6848.2, 123.9, 4540.4 }, { -6842, 124, 4547 }, { -6842.6, 124, 4564.8 }, { -6850.3, 124, 4574 }, { -6848.6, 124, 4601.5 }, { -6853.8, 124, 4606.2 }, { -6857.9, 124, 4608 }, { -6860.4, 124, 4612.5 }, { -6863.9, 124, 4653.9 }, { -6863.5, 124, 4658.2 }, { -6867.7, 124, 4691.2 }, { -6868.3, 124, 4709 }, { -6872.6, 124, 4715.7 }, { -6871.4, 124, 4722 }, { -6865.4, 124, 4725.8 }, { -6864.1, 124, 4739.8 }, { -6862.3, 124, 4761 }, { -6860.5, 124, 4772.9 }, { -6852.8, 124, 4780.7 }, { -6849.7, 124, 4816 }, { -6837.4, 124, 4826.2 } },
 			{ { -6959.3, 124, 4787.9 }, { -6955.5, 124, 4791.1 }, { -6954.7, 124, 4791.8 }, { -6949.8, 124, 4790.6 }, { -6948.6, 124, 4789.1 }, { -6940.8, 124, 4779.9 }, { -6918.2, 124, 4754.5 }, { -6916.9, 124, 4753 }, { -6905, 124, 4751.2 }, { -6896.7, 124, 4741.3 }, { -6878.2, 124, 4741.1 }, { -6864.1, 124, 4739.8 } },
 			{ { -6878.4, 124, 4763.1 }, { -6862.3, 124, 4761 } },
@@ -6177,8 +6543,71 @@ return {
 			{ { -6945.1, 124, 4739.8 }, { -6940.6, 124, 4734.5 }, { -6937.4, 124, 4730.6 } },
 			{ { -6949.4, 124, 4738.8 }, { -6945.1, 124, 4739.8 } },
 			{ { -6955.5, 124, 4733.6 }, { -6946.4, 124, 4732.1 }, { -6940.6, 124, 4734.5 } },
+			{ { -6864, 124, 4847 }, { -6866.3, 124, 4845.1 }, { -6870.1, 124, 4841.9 }, { -6870.9, 124, 4833.4 } },
+			{ { -6865, 124, 4843.6 }, { -6866.3, 124, 4845.1 } },
+			{ { -6865.8, 124, 4858.5 }, { -6859.3, 124, 4860.1 }, { -6851, 124, 4865.8 } },
+			{ { -6864, 124, 4854.8 }, { -6865.8, 124, 4858.5 } },
+			{ { -6871.4, 124, 4868.2 }, { -6868.6, 124, 4868 }, { -6865.7, 124, 4867.8 }, { -6861.8, 124, 4864.6 }, { -6859.3, 124, 4860.1 } },
+			{ { -6868.8, 124, 4865.2 }, { -6868.6, 124, 4868 } },
+			{ { -6880.7, 124, 4874.7 }, { -6877.9, 124, 4874.5 }, { -6874.2, 124, 4876.3 }, { -6870.1, 124, 4874.5 }, { -6865.7, 124, 4867.8 } },
+			{ { -6877.4, 124, 4872.3 }, { -6877.9, 124, 4874.5 } },
+			{ { -6892, 124, 4875.7 }, { -6889.7, 124, 4877.7 }, { -6885.9, 124, 4880.9 }, { -6875.5, 124, 4877.8 }, { -6874.2, 124, 4876.3 } },
+			{ { -6888.4, 124, 4876.1 }, { -6889.7, 124, 4877.7 } },
+			{ { -6902.9, 124, 4873.1 }, { -6911.4, 124, 4864.7 }, { -6911.7, 124, 4861.8 } },
+			{ { -6899.2, 124, 4874.9 }, { -6902.9, 124, 4873.1 } },
 			{ { -6850.8, 124.2, 4804 }, { -6884, 124.2, 4804 } },
+			{ { -6888, 124, 4761.5 }, { -6893, 124, 4775 }, { -6884, 124.2, 4804 } },
 		},
+		graze = {
+			hearthholm_sheep_1 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6671.1, 123.9, 4775.1, 73 }, { -6673.5, 123.9, 4784.5, 118 }, { -6672.9, 123.9, 4761.3, 270 } } },
+			hearthholm_sheep_2 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6669.6, 123.9, 4783.6, 327 }, { -6669.2, 123.9, 4769.5, 293 }, { -6675.7, 123.8, 4769.6, 87 } } },
+			hearthholm_sheep_3 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6660.4, 124.1, 4771.1, 265 }, { -6662.9, 124, 4763.8, 185 }, { -6670.1, 123.9, 4754.8, 59 } } },
+			hearthholm_sheep_4 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6660.7, 124, 4773.2, 232 }, { -6654.9, 124.1, 4768.6, 237 }, { -6663.3, 124, 4783, 154 } } },
+			hearthholm_sheep_5 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6681.6, 123.9, 4774.6, 213 }, { -6675.5, 123.9, 4778.3, 183 }, { -6670.7, 123.9, 4790.2, 44 } } },
+			hearthholm_sheep_6 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6656.8, 124.1, 4770, 278 }, { -6667.9, 123.9, 4759.7, 143 }, { -6665.6, 124, 4777.4, 45 } } },
+			hearthholm_sheep_7 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6725.2, 124, 4651.7, 147 }, { -6720.9, 124, 4658.1, 33 }, { -6737, 124, 4653.5, 228 } } },
+			hearthholm_sheep_8 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6700.4, 124, 4660, 206 }, { -6711, 124, 4667.3, 271 }, { -6711.7, 124, 4650.9, 282 } } },
+			hearthholm_sheep_9 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6706, 124, 4647.6, 158 }, { -6717.8, 124, 4636, 307 }, { -6697.2, 123.9, 4654.3, 323 } } },
+			hearthholm_sheep_10 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6713.7, 124, 4646.3, 136 }, { -6712.7, 124, 4660.2, 110 }, { -6730.6, 124, 4636.8, 10 } } },
+			hearthholm_sheep_11 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6730, 124, 4643.2, 315 }, { -6736.8, 124, 4646, 267 }, { -6719.1, 124, 4641.6, 337 } } },
+			hearthholm_sheep_12 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 20 }, places = { { -6721, 124, 4634.9, 90 }, { -6711.5, 124, 4640.5, 181 }, { -6734.9, 124, 4641.2, 195 } } },
+			hearthholm_hen_1 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -6999.2, 123.9, 4883.3, 203 }, { -6999.8, 123.9, 4879.5, 306 }, { -7001.7, 124, 4885.9, 78 } } },
+			hearthholm_hen_2 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -6973.8, 123.8, 4907.2, 278 }, { -6967.1, 123.9, 4907.2, 7 }, { -6976.8, 123.8, 4909.4, 81 } } },
+			hearthholm_hen_3 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -6978.7, 123.8, 4903.6, 221 }, { -6980.2, 123.8, 4911.2, 300 }, { -6976.5, 123.8, 4907, 147 } } },
+			hearthholm_hen_4 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -6976.2, 123.9, 4896, 14 }, { -6974, 123.9, 4891.5, 319 }, { -6978.3, 123.9, 4892, 262 } } },
+			hearthholm_hen_5 = { speed = 1.6, wait = { 20, 70 }, hours = { 6, 19 }, places = { { -6967.9, 123.9, 4891.9, 266 }, { -6965.7, 123.9, 4889.4, 36 }, { -6963.2, 123.9, 4894, 16 } } },
+		},
+		smoke = {
+			{ x = -6757.2, y = 145.1, z = 4827.8, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+			{ x = -6768.2, y = 141.5, z = 4805.4, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6780.7, y = 142.3, z = 4785.6, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6793.6, y = 143.7, z = 4766.6, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6810, y = 144.6, z = 4749.4, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+			{ x = -6859.1, y = 144.7, z = 4710.1, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6899.4, y = 145.6, z = 4713.7, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6920.6, y = 140.1, z = 4715.3, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6941.4, y = 145.7, z = 4710.5, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+			{ x = -6934.7, y = 143.8, z = 4689.3, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6941.4, y = 146.2, z = 4635.8, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6952.6, y = 144.5, z = 4661.5, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6860.9, y = 144.9, z = 4590.5, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -7008.9, y = 143.2, z = 4816.2, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -7017.2, y = 145.2, z = 4868.2, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6995.7, y = 143.7, z = 4912.9, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+			{ x = -6978.8, y = 146, z = 4933.1, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6961.2, y = 142.8, z = 4947, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6944.2, y = 141.7, z = 4960.5, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6922.6, y = 149.5, z = 4974, size = 1, freed = false, hours = { 5, 9, 16, 22 } },
+			{ x = -6821.6, y = 142.5, z = 5010.3, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6798.3, y = 137.3, z = 5022.1, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6887.3, y = 144.9, z = 5042.8, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6878.1, y = 142.5, z = 5062.9, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6868.7, y = 141.4, z = 5087, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6888.9, y = 139.4, z = 5093.7, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6911.1, y = 140.3, z = 5112.9, size = 1, freed = true, hours = { 5, 9, 16, 22 } },
+			{ x = -6972.7, y = 157.8, z = 4735.7, size = 1.5, freed = false, hours = { 8, 24 } },
+		},
+		fire = { x = -6890, y = 128.9, z = 4850, color = "ff9440", range = 60, brightness = { 1.6, 2.4 }, flicker = { 0.08, 0.25 } },
 	},
 }
 ]=])
@@ -6187,8 +6616,8 @@ script(shared, "ModuleScript", "LifePath", [=[
 -- Purpose: where a townsperson, wagon or animal is at a moment of the world clock. Server and clients run the same sums
 --   on the same data, so nobody's position has to be sent: a day plan (LifeData) walked over a town's lanes (LifeMaps).
 -- Dependencies: none (pure; positions are {x, y, z}), so it runs in the offline tests.
--- Public API: LifePath.graph(map) -> Graph; LifePath.compile(graph, people, clock) -> { [id]: Mover } (clock = { cycle = seconds
---   per day, posFromClock = game hour -> seconds since 06:00 }); LifePath.at(mover, cycle, pos) -> Where;
+-- Public API: LifePath.graph(map) -> Graph; LifePath.compile(graph, people, clock, graze?) -> { [id]: Mover } (clock = { cycle = seconds
+--   per day, posFromClock = game hour -> seconds since 06:00 }; graze = the animals of LifeMaps that wander); LifePath.at(mover, cycle, pos) -> Where;
 --   LifePath.held(t, holdFrom, holdTo) -> the time to ask `at` for after somebody was stopped for a talk;
 --   LifePath.now(mover, t, clockAt, rain) -> Where: `at` for server time t, or the run for cover while it rains;
 --   LifePath.problems(movers) -> { string }.
@@ -6200,9 +6629,11 @@ export type Spot = { id: string, x: number, y: number, z: number, yaw: number?, 
 export type Map = { spots: { Spot }, lanes: { { Point } } }
 export type Path = { points: { Point }, at: { number }, length: number }
 export type Graph = { spots: { [string]: Spot }, nodes: { Point }, links: { { [number]: number } }, spotNode: { [string]: number }, paths: { [string]: Path | false } }
-export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string }
-export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number }
-export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number }
+export type Stop = { t: number, hour: number, spots: { string }, act: string, key: string, carry: string? }
+export type Leg = { from: { number }, to: { number }, length: number, start: number, walk: number } -- walk first, then wait at `to`
+export type Graze = { legs: { Leg }, loop: number, from: number, to: number, speed: number }
+export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, cover: string?, side: number, graze: Graze?, gait: boolean }
+export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string? }
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
 local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
@@ -6210,6 +6641,7 @@ local JITTER = 45 -- seconds: how much later than the plan somebody may set off,
 local TURN = 1.6 -- studs before and after a bend over which the walk turns
 local RUN = 13 -- studs per second to get out of the rain
 local PLAY = { speed = 8, x = 9, z = 4.5, ease = 4 } -- children at "play": an eight around the spot, studs; seconds to run into it
+local GRAZE_ROUNDS = 4 -- times round its places before an animal's pauses repeat
 local CATCH_UP = 1.5 -- after a talk they walk this much faster until they are back on the clock
 
 local function dist(a: Point, b: Point): number
@@ -6396,8 +6828,53 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Day plans
 ---------------------------------------------------------------------------------------------------------------------
--- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }
-function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }): { [string]: Mover }
+-- An animal wanders between its places in a fixed round that fits a whole number of times into its hours, so it ends every
+-- day where the next one starts.
+local function wander(id: string, a: any, posFromClock: (number) -> number): Graze
+	local legs: { Leg }, waits: { number }, walks, waited = {}, {}, 0, 0
+	local n = #a.places * GRAZE_ROUNDS
+	for i = 1, n do
+		local from, to = a.places[(i - 1) % #a.places + 1], a.places[i % #a.places + 1]
+		local length = dist(from, to)
+		waits[i] = a.wait[1] + (a.wait[2] - a.wait[1]) * (hash(id .. i) % 1000 / 1000)
+		legs[i] = { from = from, to = to, length = length, start = 0, walk = length / a.speed }
+		walks += legs[i].walk
+		waited += waits[i]
+	end
+	local first, last = posFromClock(a.hours[1]), posFromClock(a.hours[2])
+	local loop = (last - first) / math.max(1, math.floor((last - first) / (walks + waited)))
+	local stretch = math.max(0, (loop - walks) / waited)
+	local at = 0
+	for i, leg in ipairs(legs) do
+		leg.start = at
+		at += leg.walk + waits[i] * stretch
+	end
+	return { legs = legs, loop = loop, from = first, to = last, speed = a.speed }
+end
+
+local function grazing(gr: Graze, pos: number): Where
+	local u = if pos > gr.from and pos < gr.to then (pos - gr.from) % gr.loop else 0
+	local leg = gr.legs[1]
+	for _, l in ipairs(gr.legs) do
+		if u >= l.start then
+			leg = l
+		end
+	end
+	local k = leg.walk > 0 and math.clamp((u - leg.start) / leg.walk, 0, 1) or 1
+	local a, b = leg.from, leg.to
+	local moving = k > 0 and k < 1
+	local yaw = math.rad((if k <= 0 then a else b)[4] or 0)
+	local dx, dz = -math.sin(yaw), -math.cos(yaw)
+	if moving then
+		dx, dz = (b[1] - a[1]) / leg.length, (b[3] - a[3]) / leg.length
+	end
+	return { x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k, z = a[3] + (b[3] - a[3]) * k, dx = dx, dz = dz, moving = moving,
+		inside = false, from = "", act = "graze", spot = "", seat = 0, speed = moving and gr.speed or 0 }
+end
+
+-- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }; the fourth
+-- thing in a row = what they carry on the way there
+function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }, graze: { [string]: any }?): { [string]: Mover }
 	local out: { [string]: Mover } = {}
 	for id, p in pairs(people) do
 		if not p.with then
@@ -6406,21 +6883,25 @@ function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, 
 				local stops: { Stop } = {}
 				for i, e in ipairs(plan) do
 					local spots = type(e[2]) == "table" and e[2] or { e[2] }
-					table.insert(stops, { t = clock.posFromClock(e[1]), hour = e[1], spots = spots, act = e[3], key = id .. d .. "/" .. i })
+					table.insert(stops, { t = clock.posFromClock(e[1]), hour = e[1], spots = spots, act = e[3], key = id .. d .. "/" .. i, carry = e[4] })
 				end
 				table.sort(stops, function(a: Stop, b: Stop)
 					return a.t < b.t
 				end)
 				table.insert(days, stops)
 			end
-			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0 }
+			out[id] = { id = id, graph = g, speed = p.speed, days = days, cycle = clock.cycle, leader = nil, behind = p.behind or 0, cover = p.cover, side = p.side or 0, graze = nil, gait = false }
 		end
 	end
 	for id, p in pairs(people) do
 		local lead = p.with and out[p.with]
 		if lead then
-			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = lead.side }
+			out[id] = { id = id, graph = g, speed = lead.speed, days = lead.days, cycle = clock.cycle, leader = lead, behind = p.behind or 6, cover = nil, side = p.side or lead.side, graze = nil, gait = p.gait == true }
 		end
+	end
+	for id, a in pairs(graze or {}) do
+		out[id] = { id = id, graph = g, speed = a.speed, days = {}, cycle = clock.cycle, leader = nil, behind = 0, cover = nil, side = 0,
+			graze = wander(id, a, clock.posFromClock), gait = true }
 	end
 	return out
 end
@@ -6472,6 +6953,9 @@ local function playing(w: Where, since: number, left: number, phase: number): Wh
 end
 
 function M.at(m: Mover, cycle: number, pos: number): Where
+	if m.graze then
+		return grazing(m.graze, pos)
+	end
 	local day = m.days[cycle % #m.days + 1]
 	local i = 0
 	for n, s in ipairs(day) do
@@ -6524,7 +7008,8 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
 	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
 	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
-		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0 }
+		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0,
+		carry = moving and s.carry or nil }
 end
 
 -- The moment somebody is living in, once a talk has kept them: time stands still while held, then runs faster until they
@@ -6661,15 +7146,41 @@ end
 
 return M
 ]=])
+script(shared, "ModuleScript", "LifeProps", [=[
+--!strict
+-- Purpose: the things townsfolk hold while they work, eat or carry: which model, on which body part, and how it sits there.
+-- Dependencies: none (pure data). The models are MeshParts in ReplicatedStorage.LifePropModels, named as `model`; one that is not
+--   in the place leaves the hand empty. Their middle hangs `at` studs (x right, y up, z back) from the middle of the body part.
+-- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z) }.
+
+export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number } }
+
+local props: { [string]: Prop } = {
+	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.4, 0.2 }, turn = { -32, 0, 0 } },
+	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.32, 0 }, turn = { 0, 0, 0 } },
+	-- the bar on the anvil: it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
+	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.1, 0.78, -2.9 }, turn = { 0, 12, 0 } },
+	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
+	trowel = { model = "PropTrowel", part = "RightHand", at = { 0, -0.25, -0.05 }, turn = { 50, 0, 0 } },
+	coin = { model = "PropCoin", part = "RightHand", at = { 0, -0.24, 0 }, turn = { 0, 0, 0 } },
+	pail = { model = "PropPail", part = "LeftHand", at = { 0, -0.72, 0 }, turn = { 0, 0, 0 } },
+	-- two hands hold these: on the chest, so they stay level while the arms move
+	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 0, 0 } },
+	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
+}
+
+return props
+]=])
 script(shared, "ModuleScript", "LifeShow", [=[
 --!strict
 -- Purpose: draws the daily life of towns on this client: people walk their lanes, work, sit, look at you and greet you,
 --   step out of a rider's way, run from the rain and go indoors. Wagons and animals (tag LifeMover) use the same path.
 --   Only what is near is moved; the server knows the same spots from the same clock (LifeService).
--- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
+--   They nod to each other and to you in passing and look up from their work; tools, sparks and smoke are LifeFx's.
+-- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
---   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave.
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -6680,17 +7191,21 @@ local Path = require(script.Parent:WaitForChild("LifePath")) :: any
 local Data = require(script.Parent:WaitForChild("LifeData")) :: any
 local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
 local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
+local Fx = require(script.Parent:WaitForChild("LifeFx")) :: any
 local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 
 local M = {}
 
 type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
-	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+
+type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
-local acting: { [Model]: { act: string, w: number, look: number, wave: number, hushed: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
 local rayParams = RaycastParams.new()
@@ -6699,6 +7214,10 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local function clockAt(t: number): (number, number)
 	local s = WorldTime.state(t)
 	return s.cycle, s.pos
+end
+
+local function hourNow(): number
+	return WorldTime.state().clock
 end
 
 local function rain(): any
@@ -6710,10 +7229,11 @@ end
 local function openTown(town: string)
 	if ReplicatedStorage:GetAttribute("Life_" .. town) and Maps[town] then
 		local compiled = Path.compile(Path.graph(Maps[town]), Data.towns[town].people,
-			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+			{ cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock }, Maps[town].graze)
 		for id, m in pairs(compiled) do
 			movers[id] = m
 		end
+		Fx.town(town)
 	end
 end
 
@@ -6729,7 +7249,7 @@ local function add(inst: Instance)
 	local hum = inst:FindFirstChildOfClass("Humanoid")
 	local cf = inst:GetPivot()
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
-		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
 end
 
@@ -6780,6 +7300,42 @@ local function ground(b: Body, now: number)
 	b.y = hit and hit.Position.Y or b.where.y
 end
 
+local function actingOf(model: Model): Acting
+	local a = acting[model]
+	if not a then
+		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false, carry = nil, c = 0, phase = 0, nodAt = -100, nodTo = nil, upAt = -100, up = 0 }
+		acting[model] = a
+	end
+	return a
+end
+
+-- Two who pass each other nod; so does somebody walking by a friend who stands or sits. Only among the few near people.
+local function nods(now: number)
+	for model, b in pairs(bodies) do
+		if not (b.near and b.where and b.where.moving and b.where.act ~= "run") or model:HasTag("LifeMover") then
+			continue
+		end
+		local a = actingOf(model)
+		if now - a.nodAt < CFG.NodAgain then
+			continue
+		end
+		for other, o in pairs(bodies) do
+			if other ~= model and o.near and not other:HasTag("LifeMover") then
+				local to = o.cf.Position - b.cf.Position
+				local facing = o.cf.LookVector:Dot(to) < 0 -- they can see the one who comes
+				if to.Magnitude < CFG.NodRange and b.cf.LookVector:Dot(to) > to.Magnitude * 0.45 and facing then
+					local back = actingOf(other)
+					a.nodAt, a.nodTo = now, o.cf.Position
+					if now - back.nodAt > CFG.NodAgain then
+						back.nodAt, back.nodTo = now + 0.35, b.cf.Position -- the answer comes a moment later
+					end
+					break
+				end
+			end
+		end
+	end
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -6787,12 +7343,14 @@ local function step(dt: number)
 		return
 	end
 	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
+	Fx.step(dt, eye, hourNow)
 	local shower = rain()
 	farAt += dt
 	local doFar = farAt >= CFG.FarSeconds
 	if doFar then
 		farAt = 0
 		readFast(eye)
+		nods(os.clock())
 	end
 	for model, b in pairs(bodies) do
 		local mover = movers[b.id]
@@ -6838,6 +7396,10 @@ local function step(dt: number)
 		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
 		b.fresh = false
 		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
+		if mover.gait and w.moving and b.near then -- animals are one piece: they rock from leg to leg as they go
+			b.gait += dt * math.min(3, 1.2 + w.speed * 0.3) * 2 * math.pi
+			b.cf *= CFrame.Angles(math.sin(b.gait * 2) * 0.012, 0, math.sin(b.gait) * 0.03) + Vector3.new(0, math.abs(math.sin(b.gait)) * 0.05, 0)
+		end
 		local is = model:GetPivot()
 		local settled = (is.Position - b.cf.Position).Magnitude < 0.01 and is.LookVector:Dot(b.cf.LookVector) > 0.99999
 		b.rest = settled and not w.moving
@@ -6864,14 +7426,14 @@ function M.greet(model: Model)
 	end
 end
 
-local function lay(pose: any, act: any, w: number, t: number, keep: number)
+local function lay(pose: any, act: any, w: number, t: number, keep: number, still: number?)
 	for joint, p in pairs(act.pose) do
 		local a = pose[joint] or { 0, 0, 0 }
 		pose[joint] = { a[1] * (1 - w * keep) + p[1] * w, a[2] * (1 - w * keep) + p[2] * w, a[3] * (1 - w * keep) + p[3] * w }
 	end
 	for joint, s in pairs(act.swing or {}) do
 		local a = pose[joint] or { 0, 0, 0 }
-		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w
+		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w * (1 - (still or 0))
 		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
 	end
 end
@@ -6879,11 +7441,7 @@ end
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
 function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local b = bodies[model]
-	local a = acting[model]
-	if not a then
-		a = { act = "stand", w = 0, look = 0, wave = -10, hushed = false }
-		acting[model] = a
-	end
+	local a = actingOf(model)
 	local now = os.clock()
 	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
 	local w = b and movers[b.id] and b.where
@@ -6905,8 +7463,27 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	end
 	local act = Acts[a.act]
 	local ease = a.w * a.w * (3 - 2 * a.w)
+	-- on the way with something in their arms
+	local load = w and w.moving and w.carry and "carry_" .. w.carry or nil
+	a.c += math.clamp((load and a.carry == load and 1 or 0) - a.c, -dt * CFG.ActFade, dt * CFG.ActFade)
+	if a.c <= 0 then
+		a.carry = load
+	end
+	if a.carry and a.c > 0 then
+		lay(pose, Acts[a.carry], a.c, 0, 1)
+	end
+	local busy = ease > 0.3 and act or a.carry and Acts[a.carry] or nil
+	Fx.hold(model, busy and busy.tool, busy and busy.set)
 	if ease > 0 then
-		lay(pose, act, ease, now + #model.Name * 1.7, 1)
+		local t = now + #model.Name * 1.7
+		lay(pose, act, ease, t, 1, a.up)
+		if act.burst then
+			local u = (t * act.burst.every - act.burst.phase) % 1
+			if u < a.phase and ease > 0.95 and a.up < 0.3 then
+				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
+			end
+			a.phase = u
+		end
 		if act.sit or act.kneel or act.ground then
 			local hum = model:FindFirstChildOfClass("Humanoid")
 			local hip = hum and hum.HipHeight or 2
@@ -6924,15 +7501,40 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 			look = math.abs(yaw) < CFG.LookDegrees * 1.8 and math.clamp(yaw, -CFG.LookDegrees, CFG.LookDegrees) or 0
 		end
 	end
+	local bent = act.pose.N and act.pose.N[1] < -6 and ease > 0.5
+	if look ~= 0 and now - a.upAt > CFG.LookUpAgain then
+		a.upAt = now
+		if not bent and now - a.nodAt > CFG.NodAgain then -- somebody who is not busy nods to a player who comes by
+			a.nodAt, a.nodTo = now + 0.3, nil
+		end
+	elseif look ~= 0 and now - a.upAt > CFG.LookUpSeconds then
+		a.upAt = math.max(a.upAt, now - CFG.LookUpAgain + 1) -- still there: carry on working, no second look until they have gone and come back
+	end
+	local up = bent and look ~= 0 and now - a.upAt < CFG.LookUpSeconds
+	a.up += ((up and 1 or 0) - a.up) * (1 - math.exp(-5 * dt))
+	if bent and not up then
+		look = 0 -- the eyes stay on the work
+	end
+	local nod = now - a.nodAt
+	if a.nodTo and nod > 0 and nod < CFG.NodTurn then
+		local to = cf:PointToObjectSpace(a.nodTo)
+		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
+	end
 	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
 	local n = pose.N or { 0, 0, 0 }
-	pose.N = { n[1], n[2] + a.look, n[3] }
+	local dip = nod > 0.2 and nod < 0.2 + CFG.NodSeconds and math.sin((nod - 0.2) / CFG.NodSeconds * math.pi) * CFG.NodDegrees or 0
+	pose.N = { n[1] * (1 - a.up) + a.up * 4 - dip, n[2] + a.look, n[3] }
 	local since = now - a.wave
 	if since < CFG.GreetSeconds then
 		local u = since / CFG.GreetSeconds
 		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
 	end
 	return drop or 0
+end
+
+-- Whether the people from the keep are home again in this player's story: then their chimneys smoke too.
+function M.freed(on: boolean)
+	Fx.freed(on)
 end
 
 function M.start(shown: (Model, boolean) -> ())
@@ -7035,6 +7637,22 @@ C.Life = {
 	HushRange = 18, HushEnd = 26, -- people marked Hush stop talking inside the first, and start again outside the second
 	GreetSeconds = 2.4,
 	StepAside = 2.6, StepAsideSpeed = 18, StepAsideRange = 26, StepAsideWidth = 5, -- faster than a running player: riders
+	NodSeconds = 0.9, NodDegrees = 15, -- a nod in passing: the head dips once
+	NodRange = 9, NodAgain = 25, -- studs between two who pass, and seconds before the same one nods again
+	NodTurn = 1.7, -- seconds the head stays turned to the one they nodded at
+	LookUpSeconds = 3.2, LookUpAgain = 14, -- bent over their work they look up when a player comes near, then carry on
+	StoryTags = { "HearthholmBedroll" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
+	FreedTag = "HearthholmBedroll", -- once this one is gone, the people of the keep are home and their chimneys smoke
+	BurstRange = 70, -- studs from the camera for sparks and straw
+	Bursts = { -- Count and Rate go by quality level 0 to 3
+		sparks = { Count = { 2, 5, 9, 14 }, Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = Color3.fromRGB(255, 226, 150), ColorEnd = Color3.fromRGB(255, 120, 40),
+			Size = 0.16, SizeEnd = 0.02, Clear = 0, Life = { 0.25, 0.6 }, Speed = { 7, 14 }, Spread = 65, Pull = Vector3.new(0, -38, 0), Light = 1 },
+		straw = { Count = { 1, 2, 4, 6 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(214, 190, 116),
+			Size = 0.22, SizeEnd = 0.12, Clear = 0.1, Life = { 0.4, 0.8 }, Speed = { 3, 6 }, Spread = 45, Pull = Vector3.new(0, -16, 0), Light = 0 },
+	},
+	SmokeRange = 380, SmokeSeconds = 1.5, SmokeMax = { 3, 5, 8, 10 },
+	Smoke = { Rate = { 1, 1.5, 2.2, 3 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 224, 220),
+		Size = 1.2, SizeEnd = 5.5, Clear = 0.62, Life = { 5, 8 }, Speed = { 2.4, 3.6 }, Spread = 7, Pull = Vector3.new(0.35, 0.1, 0.2), Light = 0 },
 }
 
 C.Barks = {
@@ -7070,7 +7688,7 @@ C.WalkIn = {
 
 return C
 ]=])
-note("wrote ReplicatedStorage.Lore (7 modules)")
+note("wrote ReplicatedStorage.Lore (9 modules)")
 script(SSS, "ModuleScript", "DialogueService", [=[
 --!strict
 -- Purpose: conversations on the server: which node a player sees, which replies they may pick, what each pick does.
@@ -7628,7 +8246,7 @@ local function openTowns()
 	for town, def in pairs(waitingTowns) do
 		if (hooks :: Hooks).marked(def.needs) then
 			waitingTowns[town] = nil
-			local compiled = Path.compile(Path.graph(Maps[town]), def.people, { cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock })
+			local compiled = Path.compile(Path.graph(Maps[town]), def.people, { cycle = WorldTime.CycleSeconds, posFromClock = WorldTime.posFromClock }, Maps[town].graze)
 			local problems = Path.problems(compiled)
 			for _, msg in ipairs(problems) do
 				warn("LifeService: " .. town .. ": " .. msg)
@@ -9492,6 +10110,7 @@ local function setShown(inst, shown)
 		end
 	end
 	if inst:IsA("BasePart") then
+		inst.LocalTransparencyModifier = shown and 0 or 1
 		for _, p in ipairs(inst:GetChildren()) do
 			if p:IsA("ProximityPrompt") then p.Enabled = shown end
 		end
@@ -9509,6 +10128,10 @@ local function refreshHidden()
 			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
 		end
 	end
+	for _, tag in ipairs(Config.Life.StoryTags) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do setShown(inst, not hiddenSet[tag]) end
+	end
+	Life.freed(hiddenSet[Config.Life.FreedTag] == true)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -9659,6 +10282,12 @@ CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
 	local id = idOf(o)
 	if id and hiddenSet[id] then task.defer(setShown, o, false) end
 end)
+
+for _, tag in ipairs(Config.Life.StoryTags) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(o)
+		if hiddenSet[tag] then task.defer(setShown, o, false) end
+	end)
+end
 
 -- custom ProximityPrompt look: key cap + action · object, in the interface voice
 local promptGuis = {}
