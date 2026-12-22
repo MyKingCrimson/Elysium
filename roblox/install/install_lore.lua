@@ -5964,7 +5964,7 @@ local acts: { [string]: Act } = {
 	-- long pulls through the rows
 	rake = { pose = { RS = { 46, -10, 0 }, RE = { 40, 0, 0 }, LS = { 62, 12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
-		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { 0.2, -2.8, -3.5 } } },
+		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.4, -2.8, -3.6 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
@@ -6470,8 +6470,8 @@ return {
 			{ id = "door_3", x = -6940.2, y = 124, z = 4728.6, yaw = 160 },
 			{ id = "door_4", x = -6987.9, y = 123.8, z = 4897.1, yaw = 302 },
 			{ id = "door_5", x = -6917.8, y = 123.9, z = 4950.6, yaw = 323 },
-			{ id = "field_1", x = -6642.4, y = 124.2, z = 4751, yaw = 320 },
-			{ id = "field_2", x = -6701.1, y = 123.9, z = 4721.3, yaw = 140 },
+			{ id = "field_1", x = -6642.4, y = 124.2, z = 4751, yaw = 230 },
+			{ id = "field_2", x = -6701.1, y = 123.9, z = 4721.3, yaw = 50 },
 			{ id = "dairy", x = -6677.2, y = 123.9, z = 4745.8, yaw = 140 },
 			{ id = "well", x = -6835.2, y = 124, z = 4825.7, yaw = 230 },
 			{ id = "stall", x = -6878.8, y = 124, z = 4763.1, yaw = 104 },
@@ -7156,7 +7156,7 @@ script(shared, "ModuleScript", "LifeProps", [=[
 export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number } }
 
 local props: { [string]: Prop } = {
-	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.4, 0.2 }, turn = { -32, 0, 0 } },
+	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
 	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.32, 0 }, turn = { 0, 0, 0 } },
 	-- the bar on the anvil: it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
 	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.1, 0.78, -2.9 }, turn = { 0, 12, 0 } },

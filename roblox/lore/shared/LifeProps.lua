@@ -7,7 +7,7 @@
 export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number } }
 
 local props: { [string]: Prop } = {
-	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.4, 0.2 }, turn = { -32, 0, 0 } },
+	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
 	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.32, 0 }, turn = { 0, 0, 0 } },
 	-- the bar on the anvil: it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
 	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.1, 0.78, -2.9 }, turn = { 0, 12, 0 } },

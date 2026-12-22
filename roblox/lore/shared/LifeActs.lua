@@ -28,7 +28,7 @@ local acts: { [string]: Act } = {
 	-- long pulls through the rows
 	rake = { pose = { RS = { 46, -10, 0 }, RE = { 40, 0, 0 }, LS = { 62, 12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
-		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { 0.2, -2.8, -3.5 } } },
+		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.4, -2.8, -3.6 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
