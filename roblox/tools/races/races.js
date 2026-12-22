@@ -102,4 +102,4 @@ export const RACES = [
 ];
 
 // Fixed colours of part channels that are not dyed
-export const FIXED = { gold: '#c9a85c', iron: '#5a5e62', gem: '#8a6bb8', bead: '#e8e2d0', inner: '#c98a7a' };
+export const FIXED = { gold: '#c9a85c', iron: '#5a5e62', gem: '#8a6bb8', wood: '#5a4632', bloom: '#d08aa0' };

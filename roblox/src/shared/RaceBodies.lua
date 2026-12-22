@@ -1,14 +1,14 @@
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
---   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
+--   (MeshParts for race parts, imported from roblox/assets/races/parts/race_parts.fbx). RaceData holds names and blurbs.
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
 -- A people is told apart by its scales, skin range, a stack of face decals (markings, brows, iris and
--- the undyed face over them), and small mesh race parts (ears, horns, tusks, tails...).
+-- the undyed face over them), and mesh race parts (ears, horns, tusks, tails, fur, grafts, branches).
 -- Missing face images or meshes never break a body: it falls back to the old drawn eyes and simply
 -- leaves out a part whose mesh is not in the place yet.
 --
@@ -38,22 +38,14 @@ RaceBodies.CFG = {
 	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
 	-- shared with gear (ArmorVisuals, cloth): race-part slots a full helm hides (attribute
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
-	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true },
+	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
-	-- Head parts that sit where a player's Roblox hair sits grow by this much while the body wears
-	-- hair, so horns and antlers still show above a big hairstyle (seen buried at 1.0 in Play).
-	HairClearance = { Horns = 1.35, Graft = 1.2, Growth = 1.2 },
-	-- Studio's OBJ importer turned the race meshes half a circle about Y (ram horns curled
-	-- forward in Play); every race mesh is turned back by this about its own centre.
-	MeshTurn = CFrame.Angles(0, math.pi, 0),
-	-- The ear designs swept their tips forward. The imported ear meshes are already mirrored
-	-- front to back, so they skip MeshTurn and are mirrored about the ear root (z, head units)
-	-- instead; beads and gems hanging at the root keep their place.
-	EarMirror = {
-		Shapes = { Ears_Long = true, Ears_Droop = true, Ears_Orc = true },
-		RootZ = 0.06,
-		KeepChannels = { bead = true, gem = true },
-	},
+	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
+	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
+	CoveredAttr = "ElysiumCovered_",
+	ArmRefSize = Vector3.new(1, 1.05, 1), -- the forearm the arm parts were made for
+	-- set this if an import lands turned: applied about each mesh's own centre
+	MeshTurn = CFrame.identity,
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
@@ -81,9 +73,6 @@ RaceBodies.CFG = {
 		{ name = "Large", width = 0.1, depth = 0.08 },
 	},
 	DefaultBodyType = 2,
-	-- part channels: how dark the "dark" variants are, how pale fur tips are
-	DarkenBy = 0.22,
-	TipLighten = 0.6,
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
 	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
@@ -148,7 +137,7 @@ end
 --   face: face style id (saved by id, so new styles never shift old saves); only the server
 --     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
 --   marks: false hides the markings; body: body type index
---   parts: shape index per race-part slot (0 = off, only for optional slots)
+--   parts: shape index per race-part slot (0 = off, only for optional slots; missing = the slot's default)
 --   hideHair: helmet rule override (EquipmentService)
 ---------------------------------------------------------------------------
 local function index(v: any, max: number, default: number, allowZero: boolean?): number
@@ -180,7 +169,7 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 	if raw.marks == false then out.marks = false end
 	local rawParts = type(raw.parts) == "table" and raw.parts or {}
 	for i, slot in ipairs(r.slots or {}) do
-		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
+		out.parts[i] = index(rawParts[i], #slot.shapes, slot.default or 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
 	out.extras = {}
@@ -473,17 +462,12 @@ local function fallbackFace(char: Model, head: BasePart, r: any, l: any)
 	end
 end
 
+-- The dye of a mesh; its vertex colours shade it (dark roots, ear hollows, horn rings).
 local function channelColor(r: any, l: any, skin: Color3, channel: string): Color3
-	local black, white = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
-	local dye = pick(r.partDyes, l.part) or skin
-	local fur = pick(r.brows, l.brow) :: Color3
 	if channel == "skin" then return skin end
-	if channel == "skinDark" then return skin:Lerp(black, CFG.DarkenBy) end
-	if channel == "hair" then return fur end
-	if channel == "hairTip" then return fur:Lerp(white, CFG.TipLighten) end
-	if channel == "part" then return dye end
-	if channel == "partDark" then return dye:Lerp(black, CFG.DarkenBy) end
-	return DATA.Fixed[channel] or white
+	if channel == "hair" then return pick(r.brows, l.brow) :: Color3 end
+	if channel == "part" then return pick(r.partDyes, l.part) or skin end
+	return DATA.Fixed[channel] or Color3.new(1, 1, 1)
 end
 
 local function bodyHeightScale(char: Model): number
@@ -492,59 +476,69 @@ local function bodyHeightScale(char: Model): number
 	return (v and v:IsA("NumberValue")) and v.Value or 1
 end
 
--- does the body wear Roblox hair (the avatar's hair accessories)?
-local function wearsHair(char: Model): boolean
-	for _, acc in ipairs(char:GetChildren()) do
-		if acc:IsA("Accessory") then
-			local ok, t = pcall(function() return (acc :: any).AccessoryType end)
-			if ok and t == Enum.AccessoryType.Hair then return true end
-		end
+-- Where the parts of a slot sit on this body: the frame their offsets count from, the scale of sizes and
+-- offsets, and the body part they are welded to. on = the forearm, for slots on the arms. Nil while that
+-- body part is not there (yet).
+function RaceBodies.partFrame(char: Model, slot: any, on: string?): (CFrame?, Vector3?, BasePart?)
+	local waist = slot.anchor == "Waist"
+	local limb = if waist then "LowerTorso" elseif slot.anchor == "Head" then "Head" else on or "LeftLowerArm"
+	local body = char:FindFirstChild(limb)
+	if not (body and body:IsA("BasePart")) then return nil end
+	if waist then
+		return body.CFrame * CFrame.new(0, -body.Size.Y / 2, body.Size.Z / 2), Vector3.one * bodyHeightScale(char), body
+	elseif limb == "Head" then
+		return body.CFrame, Vector3.one * (body.Size.Y / CFG.HeadRefHeight), body
 	end
-	return false
+	return body.CFrame, body.Size / CFG.ArmRefSize, body
+end
+
+-- Is this race part under a helmet or under armour?
+local function isCovered(char: Model, p: Instance): boolean
+	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then return true end
+	local under = p:GetAttribute("HideUnder")
+	return under ~= nil and char:GetAttribute(CFG.CoveredAttr .. under) == true
+end
+
+-- Tell a body which limbs armour covers ({ LeftLowerArm = true }); race parts on them hide.
+function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
+	for _, limb in ipairs({ "LeftLowerArm", "RightLowerArm" }) do
+		char:SetAttribute(CFG.CoveredAttr .. limb, covered[limb] == true)
+	end
+	local holder = char:FindFirstChild(CFG.PartsModel)
+	for _, p in ipairs(holder and holder:GetChildren() or {}) do
+		if p:IsA("BasePart") and p:GetAttribute("HideUnder") then p.Transparency = if isCovered(char, p) then 1 else 0 end
+	end
+end
+
+local function racePart(char: Model, slot: any, m: any, template: BasePart, color: Color3, holder: Instance)
+	local base, scale, body = RaceBodies.partFrame(char, slot, m.on)
+	if not (base and scale and body) then return end
+	local p = template:Clone()
+	p.Size = Vector3.new(m.size[1], m.size[2], m.size[3]) * scale
+	p.Color = color
+	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
+	p:SetAttribute("RaceSlot", slot.slot)
+	p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
+	if m.on then p:SetAttribute("HideUnder", m.on) end
+	p.Transparency = if isCovered(char, p) then 1 else 0
+	if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
+	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
 end
 
 local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	local old = char:FindFirstChild(CFG.PartsModel)
 	if old then old:Destroy() end
 	local folder = ReplicatedStorage:FindFirstChild(CFG.PartsFolder)
-	local head = char:FindFirstChild("Head") :: BasePart?
-	local waist = char:FindFirstChild("LowerTorso") :: BasePart?
 	if not (folder and r.slots and #r.slots > 0) then return end
-	local hair = wearsHair(char)
 	local holder = Instance.new("Model")
 	holder.Name = CFG.PartsModel
 	holder.Parent = char
 	for i, slot in ipairs(r.slots) do
-		local shape = slot.shapes[l.parts[i] or 1]
-		local anchor = slot.anchor == "Waist" and waist or head
-		if shape and anchor then
-			local scale, base
-			if slot.anchor == "Waist" then
-				scale = bodyHeightScale(char)
-				base = anchor.CFrame * CFrame.new(0, -anchor.Size.Y / 2, anchor.Size.Z / 2)
-			else
-				scale = anchor.Size.Y / CFG.HeadRefHeight * (hair and CFG.HairClearance[slot.slot] or 1)
-				base = anchor.CFrame
-			end
-			local mirror = CFG.EarMirror.Shapes[shape.shape] == true
-			for _, m in ipairs(shape.meshes) do
-				local oz, turn = m.offset[3], CFG.MeshTurn
-				if mirror and not CFG.EarMirror.KeepChannels[m.channel] then
-					oz, turn = 2 * CFG.EarMirror.RootZ - oz, CFrame.identity
-				end
-				local template = folder:FindFirstChild(m.name)
-				if template and template:IsA("BasePart") then
-					local p = template:Clone()
-					p.Size = Vector3.new(m.size[1], m.size[2], m.size[3]) * scale
-					p.Color = channelColor(r, l, skin, m.channel)
-					p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
-					p:SetAttribute("RaceSlot", slot.slot)
-					p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
-					-- ArmorVisuals sets ElysiumHeadCovered under hoods and helms; rebuilt parts follow it
-					if CFG.HideUnderHelm[slot.slot] and char:GetAttribute(CFG.HeadCoveredAttr) == true then p.Transparency = 1 end
-					if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
-					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], oz) * scale) * turn, holder)
-				end
+		local shape = slot.shapes[l.parts[i]]
+		for _, m in ipairs(shape and shape.meshes or {}) do
+			local template = folder:FindFirstChild(m.name)
+			if template and template:IsA("BasePart") then
+				racePart(char, slot, m, template, channelColor(r, l, skin, m.channel), holder)
 			end
 		end
 	end

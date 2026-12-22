@@ -1,8 +1,8 @@
 # Race parts, second version
 
-Horns, ears, tails, fur and grafts for the playable peoples, built in code. **State: all ten peoples shaped (Tiefling,
-Werewolf and Aesir approved by the owner), pictures only. Nothing here is in the game yet**; the game still uses `ReplicatedStorage.RaceParts`
-from `roblox/assets/races`.
+Horns, ears, tails, fur and grafts for the playable peoples, built in code. All ten peoples were approved by the owner on
+Dec 22 2026. `export.py` writes the meshes (`assets/races/parts/race_parts.fbx`) and their places
+(`tools/races/race-parts.json`). Beards (`NOT_EXPORTED`) are made and shipped with the hair.
 
 - `race_shape.py`: the shapes underneath (horn, ear, tuft, plate, band, stud) with painted vertex colours.
 - `race_parts.py`: `SHAPES` (one function per part) and `PEOPLES` (slot, anchor, shapes; new entries go at the end).

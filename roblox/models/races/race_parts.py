@@ -1,7 +1,7 @@
 """The race parts: which shapes each people has and how they are drawn.
 
 Purpose: the meshes that make a people recognisable from its outline. Dependencies: race_shape.py.
-API: SHAPES {name: function() -> Part}, PEOPLES {people: [(slot, anchor, [shape, ...])]}.
+API: SHAPES {name: function() -> Part}, PEOPLES {people: [(slot, anchor, [shape, ...])]}, DEFAULTS, OPTIONAL, NAMES, NOT_EXPORTED.
 Lore (the sourcebook, Book VIII): a tiefling's mark takes the shape of the feeling the parasite fed on, so each
 horn shape is one feeling; the wolves of Beleth carry the change in ears, ruff and tail; an Aesir's body is a
 record of worthy foes, built in with dwarven parts.
@@ -289,7 +289,7 @@ def growth_blossom():
         b = np.cross(d, a)
         for t in 2 * math.pi * np.arange(5) / 5:
             out = a * math.cos(t) + b * math.sin(t)
-            S.tuft(p, [c, c + out * r * .6 + d * .05, c + out * r + d * .10], r * .46, .03, d, rings=4, channel="part", taper=.6, root=.4, point=2.6, shade=(.55, .9, 1.0))
+            S.tuft(p, [c, c + out * r * .6 + d * .05, c + out * r + d * .10], r * .46, .03, d, rings=4, channel="bloom", taper=.6, root=.4, point=2.6, shade=(.55, .9, 1.0))
         S.stud(p, c + d * .03, d, r * .24, "gold", sides=6)
     return p.both()
 
@@ -397,3 +397,14 @@ PEOPLES = {
 }
 # What a new character wears where that is not the first shape in the list (the order itself is fixed by saved looks).
 DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}, "Orc": {"Tusks": "Tusks_Boar"}}
+# Slots a player may leave empty; the others always show one of their shapes.
+OPTIONAL = {("Tiefling", "Ears"), ("Werewolf", "Ruff"), ("Werewolf", "Cuffs"), ("HighElf", "Circlet"), ("Aesir", "Arm"), ("Vanir", "Ears")}
+# What the character creator calls each shape.
+NAMES = {
+    "Horns_Ram": "Grief", "Horns_Swept": "Longing", "Horns_Bull": "Rage", "Horns_Crown": "Pride", "Tail_Spade": "Spade", "Ears_Point": "Pointed",
+    "Ears_Wolf": "Wolf", "Tail_Wolf": "Brush", "Ruff_Mane": "Mane", "Cuffs_Fur": "Crest", "Ears_Bat": "Bat", "Ears_Long": "Long",
+    "Circlet_Seer": "Seer's", "Ears_Droop": "Hanging", "Ears_Orc": "Notched", "Tusks_Lip": "Short", "Tusks_Boar": "Boar",
+    "Growth_Leaves": "Leaves", "Growth_Blossom": "Blossom", "Ears_Leaf": "Leaf", "Graft_Antler": "Antler", "Arm_Graft": "Bone",
+}
+# Beards are made and shipped with the hair (look.beard), not as race parts.
+NOT_EXPORTED = {"Beard"}

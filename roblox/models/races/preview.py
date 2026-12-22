@@ -29,7 +29,7 @@ import forge  # noqa: E402
 import mannequin  # noqa: E402
 import race_parts  # noqa: E402
 
-FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a", "wood": "#5a4632"}
+FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a", "wood": "#5a4632", "bloom": "#d08aa0"}
 METAL = {"gold", "iron"}
 R.DYES |= {"wolf": "#6b5a48", "copper": "#7a3518", "flax": "#cdbb8a"}
 # height, width, depth, head; skin, part dye, fur; hair style and dye; clothes; old meshes (name, channel, size, offset)

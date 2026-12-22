@@ -6,7 +6,9 @@
 --    place fill the ones still 0 here).
 -- 2. Writes ServerScriptService.FaceRolls; patches MenuClient (character creation), EquipmentService
 --    (look saving, rolled face) and GameServer (passes the player) in place, marker [ElysiumRaces].
--- 3. Makes ReplicatedStorage.RaceParts: put the imported race part MeshParts there, named as their files.
+-- 3. Import first: roblox/assets/races/parts/race_parts.fbx (3D Importer, no single mesh). The installer
+--    moves its meshes (RacePart_<Shape>_<Channel>) into ReplicatedStorage.RaceParts, stops while one is missing,
+--    and removes the older meshes there.
 -- Report: ServerStorage.RaceInstallReport.
 local RS = game:GetService("ReplicatedStorage")
 local report = {}
@@ -32,6 +34,36 @@ local function withKnownIds(source)
 	end)
 	return filled, missing
 end
+
+-- the race part meshes, wherever the importer put them
+local folder = RS:FindFirstChild("RaceParts") or Instance.new("Folder")
+folder.Name = "RaceParts"
+folder.Parent = RS
+local MESHES = { RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
+local leftovers = {}
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("MeshPart") and MESHES[d.Name] then
+		local old = folder:FindFirstChild(d.Name)
+		if old then old:Destroy() end
+		local top = d:FindFirstAncestorWhichIsA("Model")
+		if top then leftovers[top] = true end
+		d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, false
+		d.CollisionFidelity = Enum.CollisionFidelity.Box
+		d.RenderFidelity = Enum.RenderFidelity.Automatic
+		d.Parent = folder
+	end
+end
+for top in pairs(leftovers) do
+	if top ~= workspace and #top:GetChildren() == 0 then top:Destroy() end
+end
+local noMesh, turned = {}, {}
+for name, size in pairs(MESHES) do
+	local p = folder:FindFirstChild(name)
+	if not p then table.insert(noMesh, name)
+	elseif (p.Size.Unit - size.Unit).Magnitude > 0.03 then table.insert(turned, name) end -- its sides are swapped
+end
+if #noMesh > 0 then error("[ElysiumRaces] stopped, no script changed: import race_parts.fbx first. Missing: " .. table.concat(noMesh, ", "), 0) end
+if #turned > 0 then error("[ElysiumRaces] stopped, no script changed: wrong proportions (import axes?): " .. table.concat(turned, ", "), 0) end
 
 local ASSET_IDS, missing = withKnownIds([=[
 --!strict
@@ -394,12 +426,12 @@ return {
 	},
 }
 ]=])
-if missing > 0 then error(("[ElysiumRaces] stopped, nothing changed: %d face pictures have no asset id"):format(missing), 0) end
+if missing > 0 then error(("[ElysiumRaces] stopped, no script changed: %d face pictures have no asset id"):format(missing), 0) end
 do
 	local live = RS:FindFirstChild("RaceBodies")
 	local liveHair = live ~= nil and string.find(live.Source, "[ElysiumHair]", 1, true) ~= nil
 	if liveHair and not false then
-		error("[ElysiumRaces] stopped, nothing changed: the place has the modelled hair, rebuild this file with it", 0)
+		error("[ElysiumRaces] stopped, no script changed: the place has the modelled hair, rebuild this file with it", 0)
 	end
 end
 module("RaceData", [=[
@@ -468,7 +500,7 @@ local RaceData = {
 	},
 	Tiefling = {
 		name = "Tiefling",
-		blurb = "A devil in the bloodline, not the Valley in the flesh. The clergy still confuse the two.",
+		blurb = "The scar of a parasite that once fed on a parent. Grief, longing, rage or pride: the horns show which.",
 		passive = "Resist fire and burning",
 		drawback = "Holy damage hurts you more",
 		tint = Color3.fromHex("#9a3a3a"),
@@ -502,14 +534,14 @@ module("RaceBodies", [=[
 --!strict
 -- Elysium: Ringbearers. Race base bodies (shared: server on real characters, client on previews).
 -- Depends on: RaceLookData (generated race data), RaceAssetIds (face image ids), ReplicatedStorage.RaceParts
---   (MeshParts for race parts, imported from roblox/assets/races/parts). RaceData holds names and blurbs.
--- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, BodyParts, Races,
+--   (MeshParts for race parts, imported from roblox/assets/races/parts/race_parts.fbx). RaceData holds names and blurbs.
+-- API: get, heightStuds, skinColor, cleanLook, rollFace, describe, hairFrom, decorate, partFrame, setCovered, BodyParts, Races,
 --   FaceStyles, FaceById, GradeWeights, FaceExtras, ExtraColors, CFG.
 --
 -- Every people is the blocky R15 body with the STANDARD Roblox head, so the player's own Roblox hair
 -- sits as it does on their avatar (owner's rule, Dec 14). From the avatar only the hair is kept.
 -- A people is told apart by its scales, skin range, a stack of face decals (markings, brows, iris and
--- the undyed face over them), and small mesh race parts (ears, horns, tusks, tails...).
+-- the undyed face over them), and mesh race parts (ears, horns, tusks, tails, fur, grafts, branches).
 -- Missing face images or meshes never break a body: it falls back to the old drawn eyes and simply
 -- leaves out a part whose mesh is not in the place yet.
 --
@@ -539,22 +571,14 @@ RaceBodies.CFG = {
 	MaxExtras = 2, -- face extras (scars, paint, piercings) a player may pick
 	-- shared with gear (ArmorVisuals, cloth): race-part slots a full helm hides (attribute
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
-	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true },
+	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
-	-- Head parts that sit where a player's Roblox hair sits grow by this much while the body wears
-	-- hair, so horns and antlers still show above a big hairstyle (seen buried at 1.0 in Play).
-	HairClearance = { Horns = 1.35, Graft = 1.2, Growth = 1.2 },
-	-- Studio's OBJ importer turned the race meshes half a circle about Y (ram horns curled
-	-- forward in Play); every race mesh is turned back by this about its own centre.
-	MeshTurn = CFrame.Angles(0, math.pi, 0),
-	-- The ear designs swept their tips forward. The imported ear meshes are already mirrored
-	-- front to back, so they skip MeshTurn and are mirrored about the ear root (z, head units)
-	-- instead; beads and gems hanging at the root keep their place.
-	EarMirror = {
-		Shapes = { Ears_Long = true, Ears_Droop = true, Ears_Orc = true },
-		RootZ = 0.06,
-		KeepChannels = { bead = true, gem = true },
-	},
+	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
+	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
+	CoveredAttr = "ElysiumCovered_",
+	ArmRefSize = Vector3.new(1, 1.05, 1), -- the forearm the arm parts were made for
+	-- set this if an import lands turned: applied about each mesh's own centre
+	MeshTurn = CFrame.identity,
 	ClothColliderTag = "ClothCollider",
 	HeadCoveredAttr = "ElysiumHeadCovered", -- character attribute set by ArmorVisuals
 	-- Since Roblox's dynamic head migration, Head = 0 spawns a dynamic MeshPart head with a baked
@@ -582,9 +606,6 @@ RaceBodies.CFG = {
 		{ name = "Large", width = 0.1, depth = 0.08 },
 	},
 	DefaultBodyType = 2,
-	-- part channels: how dark the "dark" variants are, how pale fur tips are
-	DarkenBy = 0.22,
-	TipLighten = 0.6,
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
 	FaceRerolls = 5, -- rerolls a player gets while making a character (the first roll is free)
@@ -649,7 +670,7 @@ end
 --   face: face style id (saved by id, so new styles never shift old saves); only the server
 --     sets it (rollFace). extras: up to CFG.MaxExtras { id = extra id, color = ExtraColors index }
 --   marks: false hides the markings; body: body type index
---   parts: shape index per race-part slot (0 = off, only for optional slots)
+--   parts: shape index per race-part slot (0 = off, only for optional slots; missing = the slot's default)
 --   hideHair: helmet rule override (EquipmentService)
 ---------------------------------------------------------------------------
 local function index(v: any, max: number, default: number, allowZero: boolean?): number
@@ -681,7 +702,7 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 	if raw.marks == false then out.marks = false end
 	local rawParts = type(raw.parts) == "table" and raw.parts or {}
 	for i, slot in ipairs(r.slots or {}) do
-		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
+		out.parts[i] = index(rawParts[i], #slot.shapes, slot.default or 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
 	out.extras = {}
@@ -974,17 +995,12 @@ local function fallbackFace(char: Model, head: BasePart, r: any, l: any)
 	end
 end
 
+-- The dye of a mesh; its vertex colours shade it (dark roots, ear hollows, horn rings).
 local function channelColor(r: any, l: any, skin: Color3, channel: string): Color3
-	local black, white = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
-	local dye = pick(r.partDyes, l.part) or skin
-	local fur = pick(r.brows, l.brow) :: Color3
 	if channel == "skin" then return skin end
-	if channel == "skinDark" then return skin:Lerp(black, CFG.DarkenBy) end
-	if channel == "hair" then return fur end
-	if channel == "hairTip" then return fur:Lerp(white, CFG.TipLighten) end
-	if channel == "part" then return dye end
-	if channel == "partDark" then return dye:Lerp(black, CFG.DarkenBy) end
-	return DATA.Fixed[channel] or white
+	if channel == "hair" then return pick(r.brows, l.brow) :: Color3 end
+	if channel == "part" then return pick(r.partDyes, l.part) or skin end
+	return DATA.Fixed[channel] or Color3.new(1, 1, 1)
 end
 
 local function bodyHeightScale(char: Model): number
@@ -993,59 +1009,69 @@ local function bodyHeightScale(char: Model): number
 	return (v and v:IsA("NumberValue")) and v.Value or 1
 end
 
--- does the body wear Roblox hair (the avatar's hair accessories)?
-local function wearsHair(char: Model): boolean
-	for _, acc in ipairs(char:GetChildren()) do
-		if acc:IsA("Accessory") then
-			local ok, t = pcall(function() return (acc :: any).AccessoryType end)
-			if ok and t == Enum.AccessoryType.Hair then return true end
-		end
+-- Where the parts of a slot sit on this body: the frame their offsets count from, the scale of sizes and
+-- offsets, and the body part they are welded to. on = the forearm, for slots on the arms. Nil while that
+-- body part is not there (yet).
+function RaceBodies.partFrame(char: Model, slot: any, on: string?): (CFrame?, Vector3?, BasePart?)
+	local waist = slot.anchor == "Waist"
+	local limb = if waist then "LowerTorso" elseif slot.anchor == "Head" then "Head" else on or "LeftLowerArm"
+	local body = char:FindFirstChild(limb)
+	if not (body and body:IsA("BasePart")) then return nil end
+	if waist then
+		return body.CFrame * CFrame.new(0, -body.Size.Y / 2, body.Size.Z / 2), Vector3.one * bodyHeightScale(char), body
+	elseif limb == "Head" then
+		return body.CFrame, Vector3.one * (body.Size.Y / CFG.HeadRefHeight), body
 	end
-	return false
+	return body.CFrame, body.Size / CFG.ArmRefSize, body
+end
+
+-- Is this race part under a helmet or under armour?
+local function isCovered(char: Model, p: Instance): boolean
+	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then return true end
+	local under = p:GetAttribute("HideUnder")
+	return under ~= nil and char:GetAttribute(CFG.CoveredAttr .. under) == true
+end
+
+-- Tell a body which limbs armour covers ({ LeftLowerArm = true }); race parts on them hide.
+function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
+	for _, limb in ipairs({ "LeftLowerArm", "RightLowerArm" }) do
+		char:SetAttribute(CFG.CoveredAttr .. limb, covered[limb] == true)
+	end
+	local holder = char:FindFirstChild(CFG.PartsModel)
+	for _, p in ipairs(holder and holder:GetChildren() or {}) do
+		if p:IsA("BasePart") and p:GetAttribute("HideUnder") then p.Transparency = if isCovered(char, p) then 1 else 0 end
+	end
+end
+
+local function racePart(char: Model, slot: any, m: any, template: BasePart, color: Color3, holder: Instance)
+	local base, scale, body = RaceBodies.partFrame(char, slot, m.on)
+	if not (base and scale and body) then return end
+	local p = template:Clone()
+	p.Size = Vector3.new(m.size[1], m.size[2], m.size[3]) * scale
+	p.Color = color
+	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
+	p:SetAttribute("RaceSlot", slot.slot)
+	p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
+	if m.on then p:SetAttribute("HideUnder", m.on) end
+	p.Transparency = if isCovered(char, p) then 1 else 0
+	if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
+	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
 end
 
 local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	local old = char:FindFirstChild(CFG.PartsModel)
 	if old then old:Destroy() end
 	local folder = ReplicatedStorage:FindFirstChild(CFG.PartsFolder)
-	local head = char:FindFirstChild("Head") :: BasePart?
-	local waist = char:FindFirstChild("LowerTorso") :: BasePart?
 	if not (folder and r.slots and #r.slots > 0) then return end
-	local hair = wearsHair(char)
 	local holder = Instance.new("Model")
 	holder.Name = CFG.PartsModel
 	holder.Parent = char
 	for i, slot in ipairs(r.slots) do
-		local shape = slot.shapes[l.parts[i] or 1]
-		local anchor = slot.anchor == "Waist" and waist or head
-		if shape and anchor then
-			local scale, base
-			if slot.anchor == "Waist" then
-				scale = bodyHeightScale(char)
-				base = anchor.CFrame * CFrame.new(0, -anchor.Size.Y / 2, anchor.Size.Z / 2)
-			else
-				scale = anchor.Size.Y / CFG.HeadRefHeight * (hair and CFG.HairClearance[slot.slot] or 1)
-				base = anchor.CFrame
-			end
-			local mirror = CFG.EarMirror.Shapes[shape.shape] == true
-			for _, m in ipairs(shape.meshes) do
-				local oz, turn = m.offset[3], CFG.MeshTurn
-				if mirror and not CFG.EarMirror.KeepChannels[m.channel] then
-					oz, turn = 2 * CFG.EarMirror.RootZ - oz, CFrame.identity
-				end
-				local template = folder:FindFirstChild(m.name)
-				if template and template:IsA("BasePart") then
-					local p = template:Clone()
-					p.Size = Vector3.new(m.size[1], m.size[2], m.size[3]) * scale
-					p.Color = channelColor(r, l, skin, m.channel)
-					p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
-					p:SetAttribute("RaceSlot", slot.slot)
-					p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
-					-- ArmorVisuals sets ElysiumHeadCovered under hoods and helms; rebuilt parts follow it
-					if CFG.HideUnderHelm[slot.slot] and char:GetAttribute(CFG.HeadCoveredAttr) == true then p.Transparency = 1 end
-					if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
-					weld(p, anchor, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], oz) * scale) * turn, holder)
-				end
+		local shape = slot.shapes[l.parts[i]]
+		for _, m in ipairs(shape and shape.meshes or {}) do
+			local template = folder:FindFirstChild(m.name)
+			if template and template:IsA("BasePart") then
+				racePart(char, slot, m, template, channelColor(r, l, skin, m.channel), holder)
 			end
 		end
 	end
@@ -1077,7 +1103,7 @@ return RaceBodies
 ]=])
 module("RaceLookData", [=[
 --!strict
--- GENERATED by roblox/tools/races/export.cjs from races.js, faces2.js and parts.js. Do not edit:
+-- GENERATED by roblox/tools/races/export.cjs from races.js, faces2.js and race-parts.json. Do not edit:
 -- change the sources and export again. Static data for RaceBodies (ReplicatedStorage.RaceLookData).
 -- faces: one Decal per layer, image id from RaceAssetIds by name. style = true: the picture belongs to
 -- the rolled face, Face2_<face id>_<name>; own = the name used with faces that bring their own eyes;
@@ -1087,11 +1113,12 @@ module("RaceLookData", [=[
 -- noIris = no dyed iris; lit = the eye colour is lifted to full strength).
 -- FaceExtras: picked extras (scars, paint, piercings), image Extra2_<id>. dyed = true: a white
 -- picture that takes a colour from ExtraColors; the others are drawn in their own colours.
--- Parts: MeshParts named as the mesh, in ReplicatedStorage.RaceParts; size and offset in studs for a
--- 1.2-stud head (Head anchor) or from the back of the waist (Waist anchor), Roblox axes.
+-- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
+-- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
+-- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
 
 return {
-	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), bead = Color3.fromHex("#e8e2d0"), inner = Color3.fromHex("#c98a7a") },
+	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
 	FaceStyles = {
 		{ id = "Steady", name = "Steady", grade = "Common" },
 		{ id = "Keen", name = "Keen", grade = "Common" },
@@ -1251,7 +1278,21 @@ return {
 				{ layer = "Iris", name = "Iris_slit", own = "Iris_own", tint = "eye", style = true },
 				{ layer = "Face", name = "Face", style = true, toned = true },
 			},
-			slots = {  },
+			slots = {
+				{
+					slot = "Ears",
+					anchor = "Head",
+					shapes = {
+						{
+							shape = "Ears_Bat",
+							name = "Bat",
+							meshes = {
+								{ name = "RacePart_Ears_Bat_Skin", channel = "skin", size = { 1.7568, 0.6673, 0.5049 }, offset = { 0, 0.1664, 0.1575 } },
+							},
+						},
+					},
+				},
+			},
 		},
 		Werewolf = {
 			build = "The tallest people, heavy-shouldered",
@@ -1297,10 +1338,9 @@ return {
 					shapes = {
 						{
 							shape = "Ears_Wolf",
+							name = "Wolf",
 							meshes = {
-								{ name = "Werewolf_Ears_Wolf_Hair", channel = "hair", size = { 1.0741, 0.5498, 0.094 }, offset = { 0.0009, 0.7126, 0.05 } },
-								{ name = "Werewolf_Ears_Wolf_Inner", channel = "inner", size = { 0.914, 0.3289, 0.018 }, offset = { -0.002, 0.6746, 0 } },
-								{ name = "Werewolf_Ears_Wolf_HairTip", channel = "hairTip", size = { 0.9095, 0.2063, 0.04 }, offset = { -0.0107, 0.6106, -0.01 } },
+								{ name = "RacePart_Ears_Wolf_Hair", channel = "hair", size = { 1.2454, 0.7139, 0.2985 }, offset = { 0, 0.703, 0.0091 } },
 							},
 						},
 					},
@@ -1311,9 +1351,38 @@ return {
 					shapes = {
 						{
 							shape = "Tail_Wolf",
+							name = "Brush",
 							meshes = {
-								{ name = "Werewolf_Tail_Wolf_Hair", channel = "hair", size = { 0.9469, 1.4399, 0.7499 }, offset = { -0.3856, -0.639, 0.3015 } },
-								{ name = "Werewolf_Tail_Wolf_HairTip", channel = "hairTip", size = { 0.2573, 0.5349, 0.3562 }, offset = { -0.68, -1.3126, 0.2696 } },
+								{ name = "RacePart_Tail_Wolf_Hair", channel = "hair", size = { 1.0155, 2.2476, 1.1896 }, offset = { -0.2886, -0.9492, 0.4599 } },
+							},
+						},
+					},
+				},
+				{
+					slot = "Ruff",
+					anchor = "Head",
+					optional = true,
+					shapes = {
+						{
+							shape = "Ruff_Mane",
+							name = "Mane",
+							meshes = {
+								{ name = "RacePart_Ruff_Mane_Hair", channel = "hair", size = { 2.1128, 1.1954, 1.5599 }, offset = { 0, -0.4023, 0.0554 } },
+							},
+						},
+					},
+				},
+				{
+					slot = "Cuffs",
+					anchor = "LowerArms",
+					optional = true,
+					shapes = {
+						{
+							shape = "Cuffs_Fur",
+							name = "Crest",
+							meshes = {
+								{ name = "RacePart_Cuffs_Fur_Hair", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { -0.4443, 0.0425, 0.4478 }, on = "LeftLowerArm" },
+								{ name = "RacePart_Cuffs_Fur_Hair_R", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { 0.4443, 0.0425, 0.4478 }, on = "RightLowerArm" },
 							},
 						},
 					},
@@ -1364,9 +1433,9 @@ return {
 					shapes = {
 						{
 							shape = "Ears_Long",
+							name = "Long",
 							meshes = {
-								{ name = "HighElf_Ears_Long_Skin", channel = "skin", size = { 2.3508, 0.4626, 0.3365 }, offset = { 0, 0.0788, -0.0718 } },
-								{ name = "HighElf_Ears_Long_SkinDark", channel = "skinDark", size = { 2.0315, 0.3511, 0.2125 }, offset = { 0, 0.0314, -0.0756 } },
+								{ name = "RacePart_Ears_Long_Skin", channel = "skin", size = { 3.24, 0.5808, 0.3952 }, offset = { 0, 0.1296, 0.1224 } },
 							},
 						},
 					},
@@ -1378,9 +1447,10 @@ return {
 					shapes = {
 						{
 							shape = "Circlet_Seer",
+							name = "Seer's",
 							meshes = {
-								{ name = "HighElf_Circlet_Seer_Gold", channel = "gold", size = { 1.3336, 0.0909, 1.3336 }, offset = { 0, 0.2155, 0 } },
-								{ name = "HighElf_Circlet_Seer_Gem", channel = "gem", size = { 0.12, 0.18, 0.12 }, offset = { 0, 0.156, -0.6572 } },
+								{ name = "RacePart_Circlet_Seer_Part", channel = "part", size = { 1.2847, 0.2597, 0.5625 }, offset = { 0.0001, 0.2599, -0.3848 } },
+								{ name = "RacePart_Circlet_Seer_Gem", channel = "gem", size = { 0.0981, 0.0945, 0.0694 }, offset = { 0, 0.2987, -0.6451 } },
 							},
 						},
 					},
@@ -1426,11 +1496,9 @@ return {
 					shapes = {
 						{
 							shape = "Ears_Droop",
+							name = "Hanging",
 							meshes = {
-								{ name = "WoodElf_Ears_Droop_Skin", channel = "skin", size = { 2.2129, 0.3566, 0.2455 }, offset = { 0, -0.0558, -0.027 } },
-								{ name = "WoodElf_Ears_Droop_SkinDark", channel = "skinDark", size = { 1.9425, 0.3043, 0.1475 }, offset = { 0, -0.0371, -0.0419 } },
-								{ name = "WoodElf_Ears_Droop_Bead", channel = "bead", size = { 1.3, 0.2, 0.06 }, offset = { 0, -0.27, 0.02 } },
-								{ name = "WoodElf_Ears_Droop_Gem", channel = "gem", size = { 1.3, 0.06, 0.06 }, offset = { 0, -0.27, 0.02 } },
+								{ name = "RacePart_Ears_Droop_Skin", channel = "skin", size = { 2.8036, 0.6978, 0.2106 }, offset = { 0, -0.1111, 0.0166 } },
 							},
 						},
 					},
@@ -1479,17 +1547,34 @@ return {
 				{
 					slot = "Horns",
 					anchor = "Head",
+					default = 2,
 					shapes = {
 						{
 							shape = "Horns_Ram",
+							name = "Grief",
 							meshes = {
-								{ name = "Tiefling_Horns_Ram_Part", channel = "part", size = { 1.6424, 0.6537, 0.7986 }, offset = { 0, 0.6359, 0.1983 } },
+								{ name = "RacePart_Horns_Ram_Part", channel = "part", size = { 2.4476, 1.1363, 1.1937 }, offset = { 0, 0.4324, 0.0965 } },
 							},
 						},
 						{
 							shape = "Horns_Swept",
+							name = "Longing",
 							meshes = {
-								{ name = "Tiefling_Horns_Swept_Part", channel = "part", size = { 0.866, 0.5005, 0.9821 }, offset = { 0, 0.6671, 0.2776 } },
+								{ name = "RacePart_Horns_Swept_Part", channel = "part", size = { 1.2273, 0.8965, 1.4369 }, offset = { 0, 0.8117, 0.1216 } },
+							},
+						},
+						{
+							shape = "Horns_Bull",
+							name = "Rage",
+							meshes = {
+								{ name = "RacePart_Horns_Bull_Part", channel = "part", size = { 2.3596, 0.9411, 0.4542 }, offset = { 0, 0.6894, -0.3578 } },
+							},
+						},
+						{
+							shape = "Horns_Crown",
+							name = "Pride",
+							meshes = {
+								{ name = "RacePart_Horns_Crown_Part", channel = "part", size = { 1.6552, 1.0391, 0.6999 }, offset = { 0, 0.8405, -0.2429 } },
 							},
 						},
 					},
@@ -1500,9 +1585,23 @@ return {
 					shapes = {
 						{
 							shape = "Tail_Spade",
+							name = "Spade",
 							meshes = {
-								{ name = "Tiefling_Tail_Spade_Skin", channel = "skin", size = { 1.126, 1.4721, 0.8011 }, offset = { -0.512, -0.689, 0.0768 } },
-								{ name = "Tiefling_Tail_Spade_SkinDark", channel = "skinDark", size = { 0.1779, 0.2762, 0.138 }, offset = { -1.0611, -1.5492, -0.3539 } },
+								{ name = "RacePart_Tail_Spade_Skin", channel = "skin", size = { 1.7157, 1.4188, 0.8352 }, offset = { -0.7654, -0.5758, 0.3012 } },
+							},
+						},
+					},
+				},
+				{
+					slot = "Ears",
+					anchor = "Head",
+					optional = true,
+					shapes = {
+						{
+							shape = "Ears_Point",
+							name = "Pointed",
+							meshes = {
+								{ name = "RacePart_Ears_Point_Skin", channel = "skin", size = { 1.7235, 0.3282, 0.1774 }, offset = { 0, 0.0315, 0.0137 } },
 							},
 						},
 					},
@@ -1554,10 +1653,9 @@ return {
 					shapes = {
 						{
 							shape = "Ears_Orc",
+							name = "Notched",
 							meshes = {
-								{ name = "Orc_Ears_Orc_Skin", channel = "skin", size = { 1.6912, 0.3071, 0.1376 }, offset = { 0, 0.001, 0.0265 } },
-								{ name = "Orc_Ears_Orc_SkinDark", channel = "skinDark", size = { 1.5819, 0.2846, 0.0715 }, offset = { 0, -0.0019, -0.0031 } },
-								{ name = "Orc_Ears_Orc_Gold", channel = "gold", size = { 1.4908, 0.128, 0.098 }, offset = { 0, -0.025, 0.06 } },
+								{ name = "RacePart_Ears_Orc_Skin", channel = "skin", size = { 1.92, 0.3062, 0.2098 }, offset = { 0, 0.0068, 0.0326 } },
 							},
 						},
 					},
@@ -1565,11 +1663,20 @@ return {
 				{
 					slot = "Tusks",
 					anchor = "Head",
+					default = 2,
 					shapes = {
 						{
 							shape = "Tusks_Lip",
+							name = "Short",
 							meshes = {
-								{ name = "Orc_Tusks_Lip_Part", channel = "part", size = { 0.463, 0.2294, 0.128 }, offset = { 0, -0.2837, -0.5913 } },
+								{ name = "RacePart_Tusks_Lip_Part", channel = "part", size = { 0.7998, 0.3832, 0.2623 }, offset = { 0, -0.2916, -0.6149 } },
+							},
+						},
+						{
+							shape = "Tusks_Boar",
+							name = "Boar",
+							meshes = {
+								{ name = "RacePart_Tusks_Boar_Part", channel = "part", size = { 1.1508, 0.454, 0.292 }, offset = { 0, -0.257, -0.5946 } },
 							},
 						},
 					},
@@ -1621,10 +1728,27 @@ return {
 					shapes = {
 						{
 							shape = "Graft_Antler",
+							name = "Antler",
 							meshes = {
-								{ name = "Aesir_Graft_Antler_Part", channel = "part", size = { 0.5822, 1.1742, 0.3051 }, offset = { 0.6529, 0.939, 0.0923 } },
-								{ name = "Aesir_Graft_Antler_Iron", channel = "iron", size = { 0.2208, 0.1822, 0.2 }, offset = { 0.4836, 0.504, 0.03 } },
-								{ name = "Aesir_Graft_Antler_Gold", channel = "gold", size = { 0.216, 0.036, 0.216 }, offset = { 0.4836, 0.524, 0.03 } },
+								{ name = "RacePart_Graft_Antler_Part", channel = "part", size = { 1.035, 1.4901, 0.6159 }, offset = { -0.8649, 1.195, -0.3172 } },
+								{ name = "RacePart_Graft_Antler_Iron", channel = "iron", size = { 0.5058, 0.7262, 0.4585 }, offset = { -0.4395, 0.3801, -0.2458 } },
+								{ name = "RacePart_Graft_Antler_Gold", channel = "gold", size = { 0.474, 0.6631, 0.441 }, offset = { -0.5087, 0.4757, -0.24 } },
+							},
+						},
+					},
+				},
+				{
+					slot = "Arm",
+					anchor = "LeftLowerArm",
+					optional = true,
+					shapes = {
+						{
+							shape = "Arm_Graft",
+							name = "Bone",
+							meshes = {
+								{ name = "RacePart_Arm_Graft_Iron", channel = "iron", size = { 1.1485, 0.9, 1.1485 }, offset = { 0, -0.05, 0 }, on = "LeftLowerArm" },
+								{ name = "RacePart_Arm_Graft_Part", channel = "part", size = { 1.1787, 0.8885, 1.1787 }, offset = { -0.0804, 0.0243, 0.0804 }, on = "LeftLowerArm" },
+								{ name = "RacePart_Arm_Graft_Gold", channel = "gold", size = { 1.1404, 0.897, 1.1812 }, offset = { 0, 0.0126, -0.0204 }, on = "LeftLowerArm" },
 							},
 						},
 					},
@@ -1676,11 +1800,34 @@ return {
 					shapes = {
 						{
 							shape = "Growth_Leaves",
+							name = "Leaves",
 							meshes = {
-								{ name = "Vanir_Growth_Leaves_PartDark", channel = "partDark", size = { 1.7969, 0.2874, 0.3986 }, offset = { 0, 0.2814, 0.2115 } },
-								{ name = "Vanir_Growth_Leaves_Inner", channel = "inner", size = { 1.7408, 0.2479, 0.3793 }, offset = { 0, 0.2749, 0.2019 } },
-								{ name = "Vanir_Growth_Leaves_Part", channel = "part", size = { 1.6864, 0.2304, 0.1344 }, offset = { 0, 0.2832, 0.2196 } },
-								{ name = "Vanir_Growth_Leaves_Gold", channel = "gold", size = { 1.2852, 0.07, 0.07 }, offset = { 0, 0.264, -0.12 } },
+								{ name = "RacePart_Growth_Leaves_Wood", channel = "wood", size = { 2.2581, 0.9861, 0.5859 }, offset = { 0, 0.7519, 0.1748 } },
+								{ name = "RacePart_Growth_Leaves_Part", channel = "part", size = { 2.72, 1.1316, 0.7169 }, offset = { 0, 0.9342, 0.2016 } },
+							},
+						},
+						{
+							shape = "Growth_Blossom",
+							name = "Blossom",
+							meshes = {
+								{ name = "RacePart_Growth_Blossom_Wood", channel = "wood", size = { 2.2581, 0.9861, 0.5859 }, offset = { 0, 0.7519, 0.1748 } },
+								{ name = "RacePart_Growth_Blossom_Part", channel = "part", size = { 2.16, 0.7878, 0.3139 }, offset = { 0, 0.9261, 0.0535 } },
+								{ name = "RacePart_Growth_Blossom_Bloom", channel = "bloom", size = { 2.614, 0.9974, 0.8045 }, offset = { 0, 0.9069, 0.1753 } },
+								{ name = "RacePart_Growth_Blossom_Gold", channel = "gold", size = { 2.3575, 0.819, 0.5774 }, offset = { 0, 0.9006, 0.171 } },
+							},
+						},
+					},
+				},
+				{
+					slot = "Ears",
+					anchor = "Head",
+					optional = true,
+					shapes = {
+						{
+							shape = "Ears_Leaf",
+							name = "Leaf",
+							meshes = {
+								{ name = "RacePart_Ears_Leaf_Skin", channel = "skin", size = { 1.84, 0.3123, 0.1835 }, offset = { 0, 0.0102, 0.0114 } },
 							},
 						},
 					},
@@ -2090,13 +2237,11 @@ for i, e in ipairs(EDITS) do
 	end
 end
 
--- RaceParts folder for the imported meshes
-local folder = RS:FindFirstChild("RaceParts")
-if not folder then folder = Instance.new("Folder") folder.Name = "RaceParts" folder.Parent = RS end
-local meshes = 0
-for _, p in ipairs(folder:GetDescendants()) do if p:IsA("MeshPart") then meshes += 1 end end
-note(("RaceParts holds %d MeshParts"):format(meshes))
-if not folder:FindFirstChild("Orc_Tusks_Lip_Part", true) then note("MISSING mesh Orc_Tusks_Lip_Part: orcs have no tusks until it is imported") end
+-- the older part meshes are not used any more
+for _, p in ipairs(folder:GetChildren()) do
+	if not MESHES[p.Name] then note("removed old " .. p.Name) p:Destroy() end
+end
+note(("RaceParts holds %d MeshParts"):format(#folder:GetChildren()))
 
 local out = game:GetService("ServerStorage"):FindFirstChild("RaceInstallReport") or Instance.new("StringValue")
 out.Name = "RaceInstallReport"

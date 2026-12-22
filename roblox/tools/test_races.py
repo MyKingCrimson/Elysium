@@ -1,10 +1,12 @@
-"""Checks the race face code outside Studio: runs RaceBodies with small Roblox stand-ins in Luau.
+"""Checks the race code (faces and race parts) outside Studio: runs RaceBodies with small Roblox stand-ins in Luau.
 
-    python3 roblox/tools/test_race_faces.py /path/to/luau
+    python3 roblox/tools/test_races.py /path/to/luau
 
 Every people, skin and face (with and without extras) is decorated; each must give the right decals
-in the right order, with a picture that exists in assets/races/faces.
+in the right order, with a picture that exists in assets/races/faces. Every shape of every race part is worn
+once: right meshes, right body part and place, hidden under helmets and bracers.
 """
+import json
 import pathlib
 import subprocess
 import sys
@@ -17,12 +19,19 @@ STUBS = r"""
 local V = {}
 V.new = function(x, y, z)
 	local v = { X = x or 0, Y = y or 0, Z = z or 0 }
-	return setmetatable(v, { __mul = function(a, k) return V.new(a.X * k, a.Y * k, a.Z * k) end })
+	return setmetatable(v, { 
+		__mul = function(a, k) if type(k) == "number" then k = V.new(k, k, k) end return V.new(a.X * k.X, a.Y * k.Y, a.Z * k.Z) end,
+		__div = function(a, k) if type(k) == "number" then k = V.new(k, k, k) end return V.new(a.X / k.X, a.Y / k.Y, a.Z / k.Z) end,
+	})
 end
 V.one = V.new(1, 1, 1)
 local CF = {}
-CF.new = function() return setmetatable({}, { __mul = function(a) return a end }) end
-CF.Angles, CF.identity = CF.new, CF.new()
+-- positions only: nothing here is turned
+CF.new = function(x, y, z)
+	local p = if type(x) == "table" then x else V.new(x, y, z)
+	return setmetatable({ Position = p }, { __mul = function(a, b) return CF.new(a.Position.X + b.Position.X, a.Position.Y + b.Position.Y, a.Position.Z + b.Position.Z) end })
+end
+CF.identity = CF.new()
 local C = {}
 C.new = function(r, g, b)
 	return { R = r, G = g, B = b, Lerp = function(a, o, t) return C.new(a.R + (o.R - a.R) * t, a.G + (o.G - a.G) * t, a.B + (o.B - a.B) * t) end }
@@ -32,6 +41,7 @@ C.fromHex = function(h)
 	return C.new(at(2), at(4), at(6))
 end
 local E = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, n) return k .. "." .. n end }) end })
+local I = {}
 local methods = {}
 function methods.FindFirstChild(self, name) for _, c in self.kids do if c.Name == name then return c end end return nil end
 function methods.FindFirstChildOfClass(self, class) for _, c in self.kids do if c.ClassName == class then return c end end return nil end
@@ -40,7 +50,11 @@ function methods.IsA(self, class) return self.ClassName == class or (class == "B
 function methods.SetAttribute(self, k, v) self.attrs[k] = v end
 function methods.GetAttribute(self, k) return self.attrs[k] end
 function methods.Destroy(self) self.Parent = nil end
-local I = {}
+function methods.Clone(self)
+	local c = I.new(self.ClassName)
+	c.Name = self.Name
+	return c
+end
 I.new = function(class)
 	local raw = { ClassName = class, Name = class, kids = {}, attrs = {}, props = {} }
 	return setmetatable(raw, {
@@ -56,7 +70,8 @@ I.new = function(class)
 	})
 end
 local modules = {}
-local RS = { WaitForChild = function(_, n) return n end, FindFirstChild = function() return nil end }
+local folders = {}
+local RS = { WaitForChild = function(_, n) return n end, FindFirstChild = function(_, n) return folders[n] end, AddTag = function(_, p, tag) p:SetAttribute("Tag" .. tag, true) end }
 local game = { GetService = function() return RS end }
 local require = function(n) return modules[n] end
 local Vector3, CFrame, Color3, Enum, Instance = V, CF, C, E, I
@@ -114,6 +129,67 @@ local bare = body()
 RB.decorate(bare, "Human", { face = "Steady" })
 assert(not bare:FindFirstChild("ElysiumHeadShell") and #bare:FindFirstChild("ElysiumFace"):GetChildren() == 4, "fallback face")
 print(("ok: %d looks"):format(checked))
+
+-- race parts
+local store = Instance.new("Folder")
+folders.RaceParts = store
+for _, name in MESHES do
+	local m = Instance.new("MeshPart")
+	m.Name = name
+	m.Parent = store
+end
+local used = {}
+local function wear(id, look)
+	local char = body()
+	for name, at in { LowerTorso = { 0, -2, 0, 2, 0.4, 1 }, LeftLowerArm = { -1.5, -2.3, 0, 1, 1.05, 1 }, RightLowerArm = { 1.5, -2.3, 0, 1, 1.05, 1 } } do
+		local p = Instance.new("MeshPart")
+		p.Name = name
+		p.CFrame = CFrame.new(at[1], at[2], at[3])
+		p.Size = Vector3.new(at[4], at[5], at[6])
+		p.Parent = char
+	end
+	RB.decorate(char, id, look)
+	RB.decorate(char, id, look)
+	return char, char:FindFirstChild("ElysiumRaceParts")
+end
+local shapes = 0
+for id, r in RB.Races do
+	for i, slot in r.slots or {} do
+		assert(RB.cleanLook(id, {}).parts[i] == (slot.default or 1), id .. " default shape")
+		for k, shape in slot.shapes do
+			local look = { parts = {} }
+			for j, other in r.slots do look.parts[j] = other.optional and 0 or 1 end
+			look.parts[i] = k
+			local char, holder = wear(id, look)
+			local mine = {}
+			for _, p in holder:GetChildren() do if p:GetAttribute("RaceSlot") == slot.slot then mine[p.Name] = p end end
+			assert(count(mine) == #shape.meshes, ("%s %s: %d meshes, wanted %d"):format(id, shape.shape, count(mine), #shape.meshes))
+			for _, m in shape.meshes do
+				used[m.name] = true
+				local p = mine[m.name]
+				local on = p:FindFirstChild("WeldConstraint").Part0.Name
+				assert(on == (m.on or (slot.anchor == "Waist" and "LowerTorso") or "Head"), m.name .. " welded to " .. on)
+				if m.on then assert((p.CFrame.Position.X < 0) == (m.on == "LeftLowerArm"), m.name .. " side") end
+				if slot.anchor == "Waist" then assert(p.CFrame.Position.Z > 0.5, m.name .. " behind the back") end
+				assert(p.Transparency == 0, m.name .. " shows")
+				RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
+				assert(p.Transparency == (m.on and 1 or 0), m.name .. " under a bracer")
+				RB.setCovered(char, {})
+				assert(p.Transparency == 0, m.name .. " shows again")
+			end
+			RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
+			-- rebuilt while covered: stays hidden
+			char:SetAttribute(RB.CFG.HeadCoveredAttr, true)
+			RB.decorate(char, id, look)
+			for _, p in char:FindFirstChild("ElysiumRaceParts"):GetChildren() do
+				assert(p.Transparency == ((p:GetAttribute("HideUnder") or p:GetAttribute("HideUnderHelm")) and 1 or 0), p.Name .. " covered")
+			end
+			shapes += 1
+		end
+	end
+end
+for _, name in MESHES do assert(used[name], name .. " is in no slot") end
+print(("ok: %d race part shapes, %d meshes"):format(shapes, #MESHES))
 """
 
 
@@ -121,8 +197,10 @@ def module(name: str) -> str:
     return f"modules.{name} = (function()\n{(SHARED / (name + '.lua')).read_text().replace('--!strict', '', 1)}\nend)()\n"
 
 
+parts = json.loads((ROOT / "tools" / "races" / "race-parts.json").read_text())
+meshes = sorted(m["name"] for slots in parts.values() for s in slots for shape in s["shapes"] for m in shape["meshes"])
 names = sorted(p.stem for p in (ROOT / "assets" / "races" / "faces").glob("*.png"))
-ids = "local NAMES = {" + ", ".join(f'"{n}"' for n in names) + "}\nmodules.RaceAssetIds = { Faces = {} }\nfor i, n in NAMES do modules.RaceAssetIds.Faces[n] = i end\n"
+ids = "local MESHES = {" + ", ".join(f'"{n}"' for n in meshes) + "}\nlocal NAMES = {" + ", ".join(f'"{n}"' for n in names) + "}\nmodules.RaceAssetIds = { Faces = {} }\nfor i, n in NAMES do modules.RaceAssetIds.Faces[n] = i end\n"
 with tempfile.TemporaryDirectory() as tmp:
     script = pathlib.Path(tmp) / "test.luau"
     script.write_text(STUBS + ids + module("RaceLookData") + module("RaceBodies") + TEST)
