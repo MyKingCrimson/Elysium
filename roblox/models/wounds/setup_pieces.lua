@@ -1,10 +1,10 @@
--- Studio, once after importing out/fbx/*.fbx with the 3D Importer: moves the pieces into ReplicatedStorage.WoundPieces as the game expects them.
+-- Studio, once after importing out/fbx/*.fbx with the 3D Importer: moves the pieces into ReplicatedStorage.WoundPieceMeshes as the game expects them.
 -- Can be run again after more files are imported; it says what is still missing and what does not match WoundPieceData.
 local RS = game:GetService("ReplicatedStorage")
 local module = RS:FindFirstChild("WoundPieceData")
 local Data = require(assert(module, "install the game code first: ReplicatedStorage.WoundPieceData is missing"):Clone())
-local folder = RS:FindFirstChild("WoundPieces") or Instance.new("Folder")
-folder.Name = "WoundPieces"
+local folder = RS:FindFirstChild("WoundPieceMeshes") or Instance.new("Folder")
+folder.Name = "WoundPieceMeshes"
 local lines = {}
 local missing = 0
 local shells: { [Instance]: boolean } = {} -- the importer's own models, empty once their pieces have moved

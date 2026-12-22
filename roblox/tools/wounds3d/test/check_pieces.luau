@@ -3,7 +3,7 @@
 local fails = 0
 local function check(ok, what) if not ok then fails += 1 if fails <= 20 then print("FAIL " .. what) end end end
 local templates = Instance.new("Folder")
-templates.Name = "WoundPieces"
+templates.Name = "WoundPieceMeshes"
 local function install()
 	for name, data in WoundPieceData do
 		local part = Instance.new("MeshPart")

@@ -989,7 +989,7 @@ return {
 table.insert(NEW, { path = 'ReplicatedStorage.WoundPieces', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
--- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieces (made by the installer).
+-- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
 -- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1599,7 +1599,7 @@ end
 	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
 	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
 	Pieces = {
-		Folder = "WoundPieces", -- in ReplicatedStorage: one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
+		Folder = "WoundPieceMeshes", -- in ReplicatedStorage (not the module WoundPieces): one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
 		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it, Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
 		Kinds = {
 			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Material = Enum.Material.Fabric, Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
