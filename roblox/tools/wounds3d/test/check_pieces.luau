@@ -124,6 +124,7 @@ if not DUMP then
 	local moved = tear()
 	drop()
 	check(moved and (moved - usual).Magnitude > 0.25, "a tear stays off a strap")
+	strap.CFrame = CFrame.new(moved.X, 3.8 + moved.Y, -0.75) -- a hood that turned meanwhile
 	SpellFX.mend(char, "Torso", "cut2", 0, SpellFX.holdShare(), 5)
 	tick(1 / 30)
 	check(tear() and (tear() - moved).Magnitude < 1e-3, "and is healed where it was")

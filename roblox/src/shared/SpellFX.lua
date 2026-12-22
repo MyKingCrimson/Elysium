@@ -1357,7 +1357,7 @@ local function varyOf(regionId: string, seed: number?): Vector3
 end
 
 -- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
-local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, vary: Vector3): number
+local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, over: { BasePart }, vary: Vector3): number
 	local top, torn = coverAt(host, axes, def, pieces, vary)
 	if not top or not torn then return 0 end
 	local out, across, up = axes[1], axes[2], axes[3]
@@ -1368,7 +1368,7 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 	local hits = 0
 	for step = -rule.Steps, rule.Steps do
 		local at = spot + along * (step / rule.Steps * def.long / 2)
-		for _, piece in pieces do
+		for _, piece in over do
 			if piece == torn or piece.Transparency >= 1 then continue end
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			if rel.Position:Dot(out) + reach(rel, piece.Size, out) < top - rule.Under then continue end -- it lies below what is torn
@@ -1389,6 +1389,10 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 	local names = LimbData.Parts[regionId]
 	if not places or not names or not WoundPieces.ready() then return vary end
 	local best, least = vary, math.huge
+	local all: { [string]: { BasePart } } = {}
+	for hostName, hanging in MEND.Pieces.Overlaid.Hang do
+		if armour[hostName] and armour[hanging] then all[hostName] = table.move(armour[hanging], 1, #armour[hanging], #armour[hostName] + 1, table.clone(armour[hostName])) end
+	end
 	for _, place in places do
 		local moved = vary + Vector3.new(place[1], place[2], 0)
 		local most = 0
@@ -1398,13 +1402,27 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 			local host = character:FindFirstChild(hostName)
 			if def.wear and def.piece and pieces and axes and host and host:IsA("BasePart") then
 				local _, torn = coverAt(host, axes, def, pieces, moved)
-				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, moved)) end
+				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, all[hostName] or pieces, moved)) end
 			end
 		end
 		if most < least then best, least = moved, most end
 		if most == 0 then break end
 	end
 	return best
+end
+
+-- Where each held injury was put, so that it is healed on the same spot although hoods and straps have moved since. Goes with the character.
+local settled: { [Model]: { [string]: { seed: number?, shift: Vector3 } } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function settle(character: Model, regionId: string, seed: number?, shift: Vector3)
+	local list = settled[character] or {}
+	settled[character] = list
+	list[regionId] = { seed = seed, shift = shift }
+end
+
+local function settledShift(character: Model, regionId: string, seed: number?): Vector3?
+	local was = settled[character] and settled[character][regionId]
+	return if was and seed and was.seed == seed then was.shift else nil
 end
 
 -- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
@@ -1599,7 +1617,7 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 	local function show()
 		shown = true
 		local armour = armourOf(character)
-		local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+		local vary = settledShift(character, regionId, seed) or clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
 				local mark = makeMark(character, regionId, def, armour, vary, true)
@@ -1650,6 +1668,7 @@ function Fx.hold(character: Model, regionId: string, severity: number | string, 
 	local marks: { LiveMark } = {}
 	local armour = armourOf(character)
 	local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+	settle(character, regionId, seed, vary)
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary, false)

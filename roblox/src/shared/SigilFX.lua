@@ -322,7 +322,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	markGui.MaxDistance = SpellData.Fx.MaxDistance
 	showCell(crack, "Crack", CRACK)
 	showCell(burst, "Burst", PEAK)
-	showCell(flash, "Pulse", PEAK)
+	showCell(flash, "Pulse", LIT)
 	showCell(halo, "Halo", LIT)
 	halo.Size = UDim2.fromScale(CFG.Halo.Size, CFG.Halo.Size)
 	motes.Color = ColorSequence.new(PEAK, LIT)
@@ -694,11 +694,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 				local toTip = tip.Position - spot
 				lamp.Position = spot + (if toTip.Magnitude > 0.1 then toTip.Unit * math.min(rule.Off, toTip.Magnitude) else Vector3.zero)
 			end
-			glow.Brightness = rule.Swell * math.sin(span(r, TIME.Land, TIME.Land + rule.Time) * math.pi)
+			local u = span(r, TIME.Land, TIME.Land + rule.Time)
+			glow.Brightness = rule.Swell * math.sin(u * math.pi) + rule.Held * rule.Dip * (1 - u) ^ 3
 			return
 		end
 		lamp.Position = ahead
-		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
+		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - (1 - rule.Dip) * span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
 	end
 
 	local function moveFlakes(f: number)

@@ -336,7 +336,7 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 	markGui.MaxDistance = SpellData.Fx.MaxDistance
 	showCell(crack, "Crack", CRACK)
 	showCell(burst, "Burst", PEAK)
-	showCell(flash, "Pulse", PEAK)
+	showCell(flash, "Pulse", LIT)
 	showCell(halo, "Halo", LIT)
 	halo.Size = UDim2.fromScale(CFG.Halo.Size, CFG.Halo.Size)
 	motes.Color = ColorSequence.new(PEAK, LIT)
@@ -708,11 +708,12 @@ function Sigils.new(layoutName: string, options: Options): Sigil
 				local toTip = tip.Position - spot
 				lamp.Position = spot + (if toTip.Magnitude > 0.1 then toTip.Unit * math.min(rule.Off, toTip.Magnitude) else Vector3.zero)
 			end
-			glow.Brightness = rule.Swell * math.sin(span(r, TIME.Land, TIME.Land + rule.Time) * math.pi)
+			local u = span(r, TIME.Land, TIME.Land + rule.Time)
+			glow.Brightness = rule.Swell * math.sin(u * math.pi) + rule.Held * rule.Dip * (1 - u) ^ 3
 			return
 		end
 		lamp.Position = ahead
-		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
+		glow.Brightness = if releasedAt then held * (1 + 0.5 * span(r, 0, 0.06)) * (1 - (1 - rule.Dip) * span(r, 0.12, TIME.Land)) else held * (1 - span(sinceBreak, 0, TIME.Shatter))
 	end
 
 	local function moveFlakes(f: number)
@@ -1762,7 +1763,7 @@ local FACE_STAB = { "Line", 0.85 }
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06 }, -- points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 3, Under = 0.06, Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -1795,8 +1796,6 @@ local FACE_STAB = { "Line", 0.85 }
 	Clear = {
 		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
 		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
-		Arm = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
-		Leg = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
 	} :: { [string]: { { number } } },
 }
 ]=] }, { [=[
@@ -1828,10 +1827,10 @@ local FACE_STAB = { "Line", 0.85 }
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
-			Glow = { Brightness = 1.8, Deepen = 0.6, Signs = 0.35 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
-			-- light it throws, without shadows: Held on the caster, one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
-			Light = { Range = 9, Held = 1.6, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
-			PeakWhite = 0.4, -- how far the shimmer and the release go from lit gold toward white
+			Glow = { Brightness = 2.3, Deepen = 0.85, Signs = 0.25 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
+			-- light it throws, without shadows: Held on the caster (down to its share Dip while the strands fly), one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.5, Dip = 0.5, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			PeakWhite = 0.3, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
 			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
@@ -2288,7 +2287,7 @@ local function recipeFor(regionId: string, severity: number | string): any
 ]=], [=[
 
 -- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
-local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, vary: Vector3): number
+local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, over: { BasePart }, vary: Vector3): number
 	local top, torn = coverAt(host, axes, def, pieces, vary)
 	if not top or not torn then return 0 end
 	local out, across, up = axes[1], axes[2], axes[3]
@@ -2299,7 +2298,7 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 	local hits = 0
 	for step = -rule.Steps, rule.Steps do
 		local at = spot + along * (step / rule.Steps * def.long / 2)
-		for _, piece in pieces do
+		for _, piece in over do
 			if piece == torn or piece.Transparency >= 1 then continue end
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			if rel.Position:Dot(out) + reach(rel, piece.Size, out) < top - rule.Under then continue end -- it lies below what is torn
@@ -2320,6 +2319,10 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 	local names = LimbData.Parts[regionId]
 	if not places or not names or not WoundPieces.ready() then return vary end
 	local best, least = vary, math.huge
+	local all: { [string]: { BasePart } } = {}
+	for hostName, hanging in MEND.Pieces.Overlaid.Hang do
+		if armour[hostName] and armour[hanging] then all[hostName] = table.move(armour[hanging], 1, #armour[hanging], #armour[hostName] + 1, table.clone(armour[hostName])) end
+	end
 	for _, place in places do
 		local moved = vary + Vector3.new(place[1], place[2], 0)
 		local most = 0
@@ -2329,13 +2332,27 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 			local host = character:FindFirstChild(hostName)
 			if def.wear and def.piece and pieces and axes and host and host:IsA("BasePart") then
 				local _, torn = coverAt(host, axes, def, pieces, moved)
-				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, moved)) end
+				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, all[hostName] or pieces, moved)) end
 			end
 		end
 		if most < least then best, least = moved, most end
 		if most == 0 then break end
 	end
 	return best
+end
+
+-- Where each held injury was put, so that it is healed on the same spot although hoods and straps have moved since. Goes with the character.
+local settled: { [Model]: { [string]: { seed: number?, shift: Vector3 } } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function settle(character: Model, regionId: string, seed: number?, shift: Vector3)
+	local list = settled[character] or {}
+	settled[character] = list
+	list[regionId] = { seed = seed, shift = shift }
+end
+
+local function settledShift(character: Model, regionId: string, seed: number?): Vector3?
+	local was = settled[character] and settled[character][regionId]
+	return if was and seed and was.seed == seed then was.shift else nil
 end
 
 -- severity: a number (1 bruised .. 5 battered, the old looks) or an anatomical key "<cause><tier>" (cut1 .. blunt3)
@@ -2454,7 +2471,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 					table.insert(live, mark)
 ]=], [=[
 		local armour = armourOf(character)
-		local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+		local vary = settledShift(character, regionId, seed) or clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
 		for _, def in recipe.Marks do
 			if (def.min or 0) <= quality and marksAlive < MEND.MaxMarks then
 				local mark = makeMark(character, regionId, def, armour, vary, true)
@@ -2514,6 +2531,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local marks: { LiveMark } = {}
 	local armour = armourOf(character)
 	local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
+	settle(character, regionId, seed, vary)
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary, false)

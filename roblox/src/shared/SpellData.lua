@@ -623,7 +623,7 @@ local MEND = {
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06 }, -- points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 3, Under = 0.06, Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -741,8 +741,6 @@ local MEND = {
 	Clear = {
 		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
 		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
-		Arm = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
-		Leg = { { 0, 0 }, { 0, -0.14 }, { 0, 0.14 }, { 0, -0.26 }, { 0, 0.26 } },
 	} :: { [string]: { { number } } },
 }
 
@@ -808,10 +806,10 @@ return {
 			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
 			Spin = 8, -- degrees per second
 			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
-			Glow = { Brightness = 1.8, Deepen = 0.6, Signs = 0.35 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
-			-- light it throws, without shadows: Held on the caster, one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
-			Light = { Range = 9, Held = 1.6, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
-			PeakWhite = 0.4, -- how far the shimmer and the release go from lit gold toward white
+			Glow = { Brightness = 2.3, Deepen = 0.85, Signs = 0.25 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
+			-- light it throws, without shadows: Held on the caster (down to its share Dip while the strands fly), one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.5, Dip = 0.5, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			PeakWhite = 0.3, -- how far the shimmer and the release go from lit gold toward white
 			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
 			CrackBg = 0.4,
 			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
