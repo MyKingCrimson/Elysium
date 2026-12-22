@@ -63,7 +63,7 @@ def tolliver():
         head = (np.abs(z - 0.42 + 0.45 * x ** 2) < 0.08) & (np.abs(x) < 0.55)
         corn = (z < -0.1) & (np.abs((x * 7) % 1 - 0.5) < 0.16) & (np.abs(x) > 0.1) & (z > -0.62)
         return shaft | head | corn
-    badge = S.skin("Badge", "Brass", lambda u, v: (0.62 + 0.21 * u * np.sin(2 * np.pi * v), -0.63 - 0.04 * (1 - u ** 2), 0.28 + 0.21 * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.035, lambda u, v: np.where(u > 0.86, 0.016, np.where(ear(u, v), 0.014, 0)), [COPPER_METAL, "Cloth#2E5C54~s1"], lambda u, v: ((u < 0.86) & ~ear(u, v)).astype(int), fine=(90, 200))
+    badge = S.skin("Badge", "Brass", lambda u, v: (0.62 - 0.21 * u * np.sin(2 * np.pi * v), -0.63 - 0.04 * (1 - u ** 2), 0.28 + 0.21 * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.035, lambda u, v: np.where(u > 0.86, 0.016, np.where(ear(u, v), 0.014, 0)), [COPPER_METAL, "Cloth#2E5C54~s1"], lambda u, v: ((u < 0.86) & ~ear(u, v)).astype(int), fine=(90, 200))
     pole = "Bone#C69A62~s2~r1.4"
     legs = [S.bar(f"Leg{i}", "Timber", [(-0.95 + d, 0.68 + e, -1.0), (0.62 + d * 0.4, 0.74, 1.12)], [(0.04, 0.035)] * 2, segs=5, square=3, fine_family=pole) for i, (d, e) in enumerate(((0, 0), (0.17, 0.06), (0.08, 0.14)))]
     level = [S.turned("LevelTube", "Brass", [(0, 0.34), (0.085, 0.34), (0.085, -0.34), (0, -0.34)], 8, at=(0.72, 0.76, 1.24), rot=(0, 90, 0), fine_family=COPPER_METAL, fine_profile=[(0, 0.33), (0.07, 0.34), (0.1, 0.34), (0.1, 0.24), (0.08, 0.23), (0.08, -0.23), (0.1, -0.24), (0.1, -0.34), (0, -0.34)]),

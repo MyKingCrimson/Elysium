@@ -246,3 +246,4 @@ UNIT_OF = {"NpcHolt": "UpperTorso", "NpcHoltSkirt": "LowerTorso", "NpcVennCape":
            "NpcAnselmHat": "Head", "NpcAnselm": "UpperTorso", "NpcAnselmRobe": "LowerTorso"}
 MAP_SIZE = {name: 256 if UNIT_OF[name] in ("Head", "LowerArm", "UpperArm") or name == "NpcVennCord" else 512 for name in ITEMS}
 S.CAGE_OF.update({name: {"LowerTorso": 0.12}.get(part, 0.05) for name, part in UNIT_OF.items()})  # in shares of the body part
+S.CAGE_OF.update({"NpcCorwen": 0.08, "NpcAnselm": 0.08})  # deep folds at the hem

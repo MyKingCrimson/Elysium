@@ -15,7 +15,7 @@ import forge
 import sculpt as S
 import weapon_kit as K
 from npc_brewham import _box
-from npc_gear import _band, _on, _round, _skirt
+from npc_gear import _band, _disc, _on, _round, _skirt
 from npc_road import _belt
 from npc_vessina import SILVER, _cape, _collar, _hem, _sash
 
@@ -35,15 +35,6 @@ def _jelly(x, z):
     bell = (np.hypot(x / 0.62, (z - 0.12) / 0.62) < 1) & (z > 0.12 - 0.08 * np.abs(np.sin(x * 14)))
     arms = (z < 0.1) & (z > -0.85) & (np.abs(((x - 0.09 * np.sin(z * 9)) / 0.24 + 0.5) % 1 - 0.5) < 0.12) & (np.abs(x) < 0.5)
     return bell, arms
-
-
-def _disc(name, at, r, ground, mark, draw, flat=0.02, back=False):
-    """A round badge facing the front (or the back): draw(x, z) gives the raised mark."""
-    turn = -1 if back else 1
-    x0, y0, z0 = at
-    pick = lambda u, v: draw(u * np.sin(2 * np.pi * v), u * np.cos(2 * np.pi * v))
-    return S.skin(name, "Iron", lambda u, v: (x0 + turn * r * u * np.sin(2 * np.pi * v), y0 - turn * flat * (1 - u ** 2), z0 + r * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.035,
-                  lambda u, v: np.where(u > 0.88, 0.014, 0.012 * pick(u, v)), [ground, mark], lambda u, v: ((u > 0.88) | pick(u, v)).astype(int), fine=(100, 220))
 
 
 # --------------------------------------------------------------------------
@@ -109,7 +100,7 @@ def corvin():
     line = lambda u, v: (np.abs((u * 46) % 1 - 0.5) < 0.14) & (v > 0.14) & (v < 0.5 + 0.36 * np.abs(np.sin(np.floor(u * 46) * 1.7))) & (S.noise(v * 30, np.floor(u * 46) * 3.0, 1.0, 5) > -0.4) & (u > 0.3) & (u < 0.86)
     paper = S.skin("Contract", "Bone", scroll, (0, 0.12, 0.22, 0.34, 0.5, 0.75, 1), np.linspace(0, 1, 3), 0.03, None, ["Bone#EFE4C8~r1.3~h0.12", "Bone#4A443C~r1.1~h0"], lambda u, v: line(u, v).astype(int), fine=(520, 90))
     foot = [S.turned("Roller", "Timber", [(0, 0.34), (0.05, 0.33), (0.055, 0), (0.05, -0.33), (0, -0.34)], 7, at=(0.64, -0.99, -1.97), rot=(0, 90, 0), fine_family="Bone#5A4636~s2~r0.7")]
-    seal = [_disc("Seal", (0.62, -0.93, -1.42), 0.13, "Bone#4E7E62~r0.6~h0.1", "Bone#77A889~r0.6~h0.1", lambda x, z: _jelly(x * 1.3, z * 1.3)[0] | _jelly(x * 1.3, z * 1.3)[1])]
+    seal = [_disc("Seal", (0.62, -1.0, -1.42), 0.14, "Bone#4E7E62~r0.6~h0.1", "Bone#77A889~r0.6~h0.1", lambda x, z: _jelly(x * 1.3, z * 1.3)[0] | _jelly(x * 1.3, z * 1.3)[1])]
     return _on("UpperTorso", [cape, bands, paper, foot, seal])
 
 
@@ -132,7 +123,7 @@ def corvin_belt():
 # --------------------------------------------------------------------------
 # Ysolde Marr: rust red leather and bronze; a coat for running beside something fast
 # --------------------------------------------------------------------------
-RUST, RUST_DARK, TANNED = "Leather#B0603E~s3~h0.4", "Leather#6E3A28~s3~h0.4", "Leather#C09468~s3~h0.4"
+RUST, RUST_DARK, TANNED = "Cloth#B4623E~s2", "Cloth#7A3E2A~s2", "Cloth#C99E70~s2"
 
 
 def ysolde():
@@ -270,7 +261,7 @@ def sorter_mask():
     line = lambda u, v: (np.abs(ax(v)) < 0.9) & (np.abs(az_(u) - 87) > 9) | (np.abs(np.abs(ax(v)) - 24) < 0.9) & (az_(u) > 94)
     edge = lambda u, v: np.minimum(np.minimum(u, 1 - u) * 0.62, np.minimum(v, 1 - v)) < 0.03
     mask = S.skin("Mask", "Bone", surf, np.linspace(0, 1, 6), np.linspace(0, 1, 11), 0.045, lambda u, v: np.where(slot(u, v), -0.03, -0.008 * line(u, v) + 0.01 * edge(u, v)), [PORCELAIN, "Bone#2A3A32~r0.6~h0", "Brass#B99A5A~r0.6~h0.1", "Bone#A9B8AC~r0.5~h0"], lambda u, v: np.where(slot(u, v), 1, np.where(edge(u, v), 2, np.where(line(u, v), 3, 0))), fine=(220, 330))
-    hood = S.skin("Hood", "Cloth", lambda u, v: _head((v - 0.5) * 360, u * (40 + 90 * np.clip((np.abs((v - 0.5) * 360) - 46) / 40, 0, 1) ** 0.6), 0.12), (0, 0.25, 0.5, 0.75, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.01 * (u > 0.93), [CANVAS, CANVAS_DARK], lambda u, v: ((u > 0.93) | (np.abs(v - 0.5) < 0.006)).astype(int), fine=(130, 340))
+    hood = S.skin("Hood", "Cloth", lambda u, v: _head((v - 0.5) * 360, u * (40 + 90 * np.clip((np.abs((v - 0.5) * 360) - 45) / 45, 0, 1)), 0.15), np.linspace(0, 1, 7), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.01 * (u > 0.93), [CANVAS, CANVAS_DARK], lambda u, v: ((u > 0.93) | (np.abs(v - 0.5) < 0.006)).astype(int), fine=(130, 340))
     return _on("Head", [mask, hood])
 
 
@@ -284,9 +275,9 @@ def sorter():
         for col in range(3):
             out = 0.16 if (row, col) == (2, 2) else 0.0
             x, z = -0.54 + 0.54 * col, 0.7 - 0.6 * row
-            cabinet.append(_box(f"Drawer{row}{col}", "Timber", wood, (x, 1.32 + out, z), (0.235, 0.06 + out / 2, 0.255)) if out else _fine(_box(f"Drawer{row}{col}", "Timber", wood, (x, 1.33, z), (0.235, 0.03, 0.255))))
-            cabinet.append(_fine(_box(f"Tag{row}{col}", "Bone", tags[row], (x, 1.372 + out * 1.5, z + 0.08), (0.12, 0.008, 0.07))))
-            cabinet.append(S.stud((x, 1.375 + out * 1.5, z - 0.1), 0.035, BRASS, 0))
+            cabinet.append(_box(f"Drawer{row}{col}", "Timber", wood, (x, 1.32 + out, z), (0.235, 0.06 + out / 2, 0.255)) if out else _fine(_box(f"Drawer{row}{col}", "Timber", wood, (x, 1.335, z), (0.235, 0.022, 0.255))))
+            cabinet.append(_fine(_box(f"Tag{row}{col}", "Bone", tags[row], (x, 1.36 + out * 1.55, z + 0.08), (0.12, 0.008, 0.07))))
+            cabinet.append(S.stud((x, 1.355 + out * 1.55, z - 0.1), 0.035, BRASS, 0))
     page = S.skin("LoosePage", "Bone", lambda u, v: (0.54 + (v - 0.5) * 0.34 + 0.05 * u, 1.46 + 0.05 * np.sin(u * 3), -0.24 + 0.34 * u), (0, 1), (0, 1), 0.02, None, ["Bone#EFE6CE~r1.3~h0.15"], fine=(40, 30))
     straps = [S.bar(f"CaseStrap{x}", "Leather", [(x * 0.66, 0.62, 0.7), (x * 0.7, 0.3, 0.92), (x * 0.7, -0.42, 0.88), (x * 0.76, -0.62, 0.4), (x * 1.0, -0.5, -0.2), (x * 1.07, 0.2, -0.45), (x * 0.66, 0.64, -0.6)], [(0.07, 0.02)] * 7, side=(1, 0, 0), fine_family="Leather#6E6252~s3~h0.4", follow=True) for x in (-1, 1)]
     plate = [_box("Task", "Brass", BRASS, (0, -0.6, 0.28), (0.24, 0.02, 0.1))] + [_fine(_box(f"TaskLine{i}", "Brass", "Bone#3E3626~r1~h0", (0, -0.623, 0.31 - 0.055 * i), (0.17 - 0.05 * i, 0.004, 0.011))) for i in range(2)]
@@ -318,22 +309,22 @@ LICH, LICH_DARK, LICH_GOLD, PALE = "Cloth#3E6A62~s1.1", "Cloth#22403C~s1.1", "Cl
 
 def luprecal():
     """Court dress with his master's jellyfish embroidered larger than anyone else's, and a high ruff that covers the whole neck."""
-    where = lambda u, v: ((v - 0.5) * 4.4, (0.6 - u) * 2.9)
+    where = lambda u, v: ((v - 0.5) * 4.4, (0.7 - u) * 3.3)
     on_back = lambda u, v: np.maximum(np.abs(where(u, v)[0]), np.abs(where(u, v)[1])) < 1
     bell = lambda u, v: on_back(u, v) & _jelly(*where(u, v))[0]
     arms = lambda u, v: on_back(u, v) & _jelly(*where(u, v))[1]
     small = lambda u, v: _hem(u, v, 0.09) & ~_hem(u, v, 0.075)
     paint = lambda u, v: np.where(bell(u, v), 3, np.where(arms(u, v) | small(u, v), 2, np.where(_hem(u, v, 0.075), 1, 0)))
     cope = _cape("Cope", [LICH, LICH_DARK, LICH_GOLD, PALE], 0.1, 0.8, 1.44, -1.5, -2.4, deep=0.84, ranks=21, folds=6, paint=paint, relief=lambda u, v: 0.008 * (bell(u, v) | arms(u, v) | small(u, v)))
-    folds = 18
+    folds = 9
 
     def ruff(u, v):  # set close under the jaw all the way round
         a = 2 * np.pi * v
-        r = 0.56 + 0.36 * np.clip(u, 0, 1)
-        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.93 + 0.1 * u + 0.055 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.12 * np.clip(-np.cos(a), 0, 1) * u
+        r = 0.6 + 0.4 * np.clip(u, 0, 1)
+        return -r * np.sin(a), 0.04 - r * 0.94 * np.cos(a), 0.98 + 0.05 * u - 0.15 * np.clip(np.cos(a), 0, 1) * u + 0.07 * np.sin(a * folds) * np.clip(u * 1.5, 0, 1) + 0.3 * np.clip(-np.cos(a), 0, 1) * u
     neck = S.skin("Ruff", "Cloth", ruff, (0, 0.5, 1), np.linspace(0, 1, 2 * folds + 1), 0.04, None, [PALE, LICH_GOLD], lambda u, v: (u > 0.93).astype(int), fine=(80, 640))
     chain = S.bar("Office", "Brass", [(0.62 * np.sin(t), -0.66 - 0.05 * np.cos(t), 0.7 - 0.56 * np.cos(t) ** 2) for t in np.linspace(-1.3, 1.3, 9)], [(0.045, 0.02)] * 9, segs=4, square=3, fine_family=BRASS)
-    likeness = _disc("Likeness", (0, -0.74, 0.02), 0.19, "Bone#22302C~r0.6~h0", BRASS, lambda x, z: (np.hypot(x / 0.34, (z - 0.12) / 0.42) < 1) | ((z < -0.28) & (np.abs(x) < 0.62 * np.clip(-z + 0.1, 0, 1) + 0.1)) | ((np.abs(x) < 0.36) & (z > 0.5) & (z < 0.62 + 0.16 * np.abs(np.sin(x * 13)))))
+    likeness = _disc("Likeness", (0, -0.74, 0.02), 0.19, "Bone#D7E4D8~r0.6~h0", "Bone#22403C~r0.6~h0", lambda x, z: (np.hypot(x / 0.34, (z - 0.12) / 0.42) < 1) | ((z < -0.28) & (np.abs(x) < 0.62 * np.clip(-z + 0.1, 0, 1) + 0.1)) | ((np.abs(x) < 0.36) & (z > 0.5) & (z < 0.62 + 0.16 * np.abs(np.sin(x * 13)))))
     return _on("UpperTorso", [cope, neck, chain, likeness])
 
 

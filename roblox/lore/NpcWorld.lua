@@ -129,7 +129,7 @@ local spawns: { Spawn } = {
 	{ id = "lucan", outfit = "wharf", barks = "auramvale", faction = "mafia" },
 	{ id = "ottilie", outfit = "innkeeper", barks = "auramvale", faction = "mafia" },
 	{ id = "champion", outfit = "gladiator", barks = "auramvale", faction = "mafia", race = "Orc" },
-	{ id = "stallkeeper", outfit = "fey", race = "HighElf" },
+	{ id = "stallkeeper", outfit = "fey", race = "HighElf", look = { skin = 4 } },
 	-- Sedgecombe (The quiet village) ------------------------------------------------------------------------------------
 	{ id = "nell", outfit = "child", look = { body = 1 } },
 	{ id = "reeve", outfit = "villager", look = { skin = 1 } },
@@ -140,7 +140,7 @@ local spawns: { Spawn } = {
 	{ id = "cassio", outfit = "aglionero", barks = "vessina", faction = "h_aglionero" },
 	{ id = "teo", outfit = "new_wave", faction = "new_wave" },
 	{ id = "livia", outfit = "baroleris", barks = "vessina", faction = "h_baroleris" },
-	{ id = "saule", outfit = "wine_buyer", faction = "inquisition" },
+	{ id = "saule", outfit = "quilted", faction = "inquisition" },
 	{ id = "sanguinius", outfit = "sangiovessa", faction = "h_sangiovessa" },
 	-- Lumengard and the Wall (The eleventh day) ------------------------------------------------------------------------------
 	{ id = "holt", outfit = "inquisition_agent", barks = "lumengard", faction = "inquisition" },
@@ -153,17 +153,17 @@ local spawns: { Spawn } = {
 		onlyWhen = { notFlag = "met_thirteenth" } },
 	{ id = "cleric", outfit = "asthopholean", faction = "asthopholean" },
 	-- Astorre City (The seam not mined) ---------------------------------------------------------------------------------
-	{ id = "tolliver", outfit = "innkeeper", barks = "astorre", faction = "astorre" },
+	{ id = "tolliver", outfit = "quilted", barks = "astorre", faction = "astorre" },
 	{ id = "gunnhild", outfit = "wayfarer", barks = "astorre", faction = "astorre" },
 	{ id = "orrin", outfit = "scholar", faction = "astorre" },
-	{ id = "haggler", outfit = "wayfarer", barks = "astorre" },
+	{ id = "haggler", outfit = "aesir_trader", barks = "astorre" },
 	-- The City of Kairos (The fog parts) ---------------------------------------------------------------------------------
 	{ id = "hesper", outfit = "kairos_clerk", barks = "kairos", faction = "spire" },
 	{ id = "corvin", outfit = "kairos_notary", barks = "kairos", faction = "spire", look = { skin = 6 } },
 	{ id = "ysolde", outfit = "road_blade", barks = "kairos", faction = "spire" },
 	{ id = "nim", outfit = "innkeeper", faction = "rebellion", onlyWhen = { stageAtLeast = { quest = "fog_parts", stage = "courier" } } },
-	{ id = "soulful", outfit = "tavern", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
-	{ id = "sorter", outfit = "thinking_machine", look = { skin = 6 } },
+	{ id = "soulful", outfit = "quilted", faction = "rebellion", look = { skin = 6 }, onlyWhen = { flag = "warned_courier" } },
+	{ id = "sorter", outfit = "thinking_machine", look = { skin = 6, hideHair = true } },
 	{ id = "luprecal", outfit = "kairos_lich", faction = "spire", look = { skin = 6 } },
 }
 

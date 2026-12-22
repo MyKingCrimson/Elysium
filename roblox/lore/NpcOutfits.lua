@@ -51,8 +51,9 @@ local outfits: { [string]: { [string]: string } } = {
 	sangiovessa = { Underarmor = "SangiovessaDoublet", Pants = "VessinaHose", Chest = "VessinaChest", Gloves = "VessinaGloves", Boots = "VessinaBoots" },
 	aglionero = { Underarmor = "AglioneroDoublet", Pants = "VessinaHose", Boots = "VessinaBoots" },
 	wayfarer = { Underarmor = "LinenShirt", Pants = "LeatherBreeches" },
+	aesir_trader = { Underarmor = "AesirWeave", Pants = "LeatherBreeches" },
 	road_blade = { Underarmor = "MailShirt", Pants = "LeatherBreeches" },
-	wine_buyer = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	quilted = { Underarmor = "QuiltedShirt", Pants = "PaddedHose" },
 	baroleris = { Underarmor = "BarolerisCoat", Pants = "VessinaHose" },
 	vessina_servant = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
 	vessina_guard = { Underarmor = "ArmingDoublet", Helmet = "VessinaHelm", Chest = "VessinaChest", Gloves = "VessinaGloves", Pants = "VessinaGreaves", Boots = "VessinaBoots" },
@@ -155,13 +156,13 @@ local gear: { [string]: { Piece } } = {
 	reeve = worn({ { model = "NpcReeveHat", part = "Head" }, { model = "NpcReeve", part = "UpperTorso" }, { model = "NpcReeveBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- laced bodice, a tray of welcome glasses on a strap; skirt with vine leaves, serving cloth
 	ilaria = { { model = "NpcIlaria", part = "UpperTorso" }, { model = "NpcIlariaSkirt", part = "LowerTorso", skirt = true } },
-	-- flame-lined cape, silver eagle wings on the shoulders; a duelling glove in the sash
-	cassio = worn({ { model = "NpcCassio", part = "UpperTorso" }, { model = "NpcCassioBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- flame-lined cape, silver eagle wings, the black eagle of his house; a folded duelling glove, a signet ring
+	cassio = worn({ { model = "NpcCassio", part = "UpperTorso" }, { model = "NpcCassioBelt", part = "LowerTorso" }, { model = "NpcCassioRing", part = "RightHand" } }, both("NpcShoe", "Foot")),
 	-- patched vest, a row of new-wave bottles, the copper worm of a still on the back; funnel and rag
 	teo = worn({ { model = "NpcTeo", part = "UpperTorso" }, { model = "NpcTeoBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- half plum, half sage; lace ruff; two flasks held level by one bar
 	livia = { { model = "NpcLivia", part = "UpperTorso" }, { model = "NpcLiviaGown", part = "LowerTorso", skirt = true } },
-	-- a wine buyer's hat, grey cape, tasting cup and sample case: dressed as what he says he is
+	-- a wine buyer's soft hat, merchant's coat, tasting cup and sample case: dressed as what he says he is
 	saule = worn({ { model = "NpcSauleHat", part = "Head" }, { model = "NpcSaule", part = "UpperTorso" }, { model = "NpcSauleBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
 	-- wide mantle worked with vines, a vine-wood clasp; long robe, one small glass turned down
 	sanguinius = { { model = "NpcSanguinius", part = "UpperTorso" }, { model = "NpcSanguiniusRobe", part = "LowerTorso", skirt = true } },

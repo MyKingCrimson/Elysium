@@ -234,7 +234,12 @@ def _skin_mesh(name, layer, surf, us, vs, thick, relief, families, region, weigh
     at = lambda a, b: np.stack(np.broadcast_arrays(*surf(a, b), a)[:3], -1).astype(float)
     e = 1e-4
     p, normal = at(u, v), np.cross(at(u + e, v) - at(u - e, v), at(u, v + e) - at(u, v - e))
-    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-12)
+    size = np.linalg.norm(normal, axis=-1, keepdims=True)
+    normal /= np.maximum(size, 1e-12)
+    for row, inner in ((0, 1), (-1, -2)):  # the middle of a disc or crown is one point without a direction: take its neighbours'
+        if u.shape[0] > 2 and size[row].max() < 1e-6 * max(size.max(), 1e-12):
+            mean = normal[inner].mean(0)
+            normal[row] = mean / max(np.linalg.norm(mean), 1e-12)
     out = p + normal * np.broadcast_to(relief(u, v), u.shape)[..., None] if relief else p
     nu, nv = u.shape
     count = nu * nv

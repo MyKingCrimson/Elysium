@@ -13,7 +13,7 @@ import forge
 import sculpt as S
 import weapon_kit as K
 from npc_brewham import _box
-from npc_gear import _hug, _on, _skirt
+from npc_gear import _disc, _hug, _on, _skirt
 from npc_vessina import _cape, _hem
 
 WORKSHOP = S
@@ -45,10 +45,16 @@ def brannagh():
     bosses = [S.turned(f"Boss{y}", "Brass", [(0, 0.05), (0.14, 0.03), (0.18, -0.02)], 8, at=(0, y * 0.61, 0.18), rot=(-90 * y, 0, 0), fine_family=BRASS) for y in (-1, 1)]
     at = lambda t: np.array([-0.62 + 1.24 * t, -0.65 - 0.05 * np.sin(np.pi * t), 0.6 - 0.72 * np.sin(np.pi * t) ** 0.7])
     cord = S.bar("Cord", "Cloth", [(-0.5, -0.645, 0.66)] + [tuple(at(t)) for t in np.linspace(0, 1, 7)] + [(0.5, -0.645, 0.66)], [(0.024, 0.02)] * 9, segs=4, square=2, fine_family="Cloth#4E3B2C~s3")
-    tokens = []  # each from another arena, each another shape and another age
-    for i, (t, family, sides, r) in enumerate((t, f, n, 1.2 * r) for t, f, n, r in ((0.1, "Bone#D8C9A6~r1.2~h0.3", 6, 0.1), (0.3, "Copper#5E8E78~r1.5~h0.4", 4, 0.105), (0.5, "Rock#8E8880~r1.4~h0.5", 8, 0.125), (0.7, BRASS, 3, 0.11), (0.9, "Bone#8A5A44~r1.3~h0.3", 5, 0.1))):
+    ang = lambda x, z: (np.arctan2(x, z) / (2 * np.pi)) % 1
+    signs = (lambda x, z: (np.hypot(x, z) < 0.3) | ((np.hypot(x, z) > 0.42) & (np.hypot(x, z) < 0.74) & (np.abs((ang(x, z) * 8) % 1 - 0.5) < 0.2)),  # a sun
+             lambda x, z: (np.abs(((z - 0.12 * np.sin(x * 9)) * 2.4) % 1 - 0.5) < 0.2) & (np.hypot(x, z) < 0.72),  # water
+             lambda x, z: (np.abs(x) < 0.34) & (z > -0.56) & (z < 0.36) & ~((np.abs(x) < 0.12) & (z < -0.1)) | ((np.abs(x) < 0.44) & (z >= 0.3) & (z < 0.6) & (np.abs((x * 3.4) % 1 - 0.5) > 0.22)),  # a tower
+             lambda x, z: (np.abs(np.hypot(x - 0.12, z) - 0.42) < 0.13) & (x < 0.3) | (np.hypot(x - 0.28, z) < 0.14),  # moon and star
+             lambda x, z: (np.abs(np.abs(x) - np.abs(z)) < 0.12) & (np.hypot(x, z) < 0.74))  # crossed blades
+    tokens = []  # coins from five arenas, each struck with another sign and worn to another age
+    for i, (t, ground, mark, r) in enumerate(((0.1, "Bone#D8C9A6~r1.2~h0.3", "Bone#8E7A54~r1.2~h0.2", 0.125), (0.3, "Bone#6E9C86~r1.2~h0.3", "Bone#C4DCC8~r1~h0.2", 0.13), (0.5, "Bone#A29C92~r1.2~h0.4", "Bone#E2DDD2~r1~h0.2", 0.16), (0.7, "Bone#B08A48~r0.8~h0.2", "Bone#EFD592~r0.7~h0.1", 0.13), (0.9, "Bone#94583E~r1.2~h0.3", "Bone#DDA782~r1~h0.2", 0.125))):
         x, y, z = at(t)
-        tokens.append(S.turned(f"Token{i}", "Iron", [(0, 0.02), (r, 0.02), (r, -0.02)], sides, at=(x, y - 0.035, z - r * 0.8), rot=(90, 0, 0), fine_family=family, fine_profile=[(0, 0.012), (r * 0.35, 0.012), (r * 0.42, 0.024), (r * 0.6, 0.024), (r * 0.66, 0.012), (r * 0.85, 0.012), (r * 0.9, 0.024), (r, 0.02), (r, -0.02)]))
+        tokens.append(_disc(f"Token{i}", (x, y - 0.03, z - r * 0.8), r, ground, mark, signs[i]))
     return _on("UpperTorso", [straps, bosses, cord, tokens])
 
 

@@ -13,7 +13,7 @@ import forge
 import sculpt as S
 import weapon_kit as K
 from npc_brewham import OAK, _box
-from npc_gear import _band, _hug, _on, _round, _skirt
+from npc_gear import _band, _disc, _hug, _on, _round, _skirt
 from npc_road import _belt
 
 WORKSHOP = S
@@ -61,6 +61,41 @@ def _hem(u, v, width: float = 0.05, sides: float = 4.5):
     return np.minimum((1 - u) * 1.6, np.minimum(v, 1 - v) * sides) < width
 
 
+def _eagle(x, z):
+    """A house eagle with its wings spread, seen from the front; x and z in -1..1."""
+    ax = np.abs(x)
+    body = (x / 0.15) ** 2 + ((z + 0.02) / 0.42) ** 2 < 1
+    head = np.hypot(x, z - 0.52) < 0.13
+    beak = (x > 0.08) & (x < 0.27) & (np.abs(z - 0.52) < (0.27 - x) * 0.42)
+    top = 0.12 + 0.74 * np.clip(ax, 0, 1) ** 0.75  # tips raised
+    low = top - 0.42 - 0.62 * ax * (1 - ax) * 2 + 0.1 * np.abs(np.sin(ax * 13))
+    gap = np.abs(((ax * 4.1) % 1) - 0.5) > 0.45  # between two feathers
+    wing = (ax > 0.1) & (ax < 0.93) & (z < top) & (z > low) & ~(gap & (z < top - 0.24))
+    tail = (z < -0.3) & (z > -0.86 + 0.1 * np.abs(np.sin(x * 16))) & (ax < 0.05 + 0.5 * np.clip(-0.24 - z, 0, 1)) & (np.abs(((x * 5) % 1) - 0.5) < 0.44)
+    return body | head | beak | wing | tail
+
+
+def _scales(x, z):
+    """A pair of scales in balance; x and z in -1..1."""
+    ax = np.abs(x)
+    post = (ax < 0.045) & (z > -0.72) & (z < 0.8)
+    beam = (np.abs(z - 0.56 + 0.1 * ax) < 0.05) & (ax < 0.72)
+    foot = (z < -0.62) & (z > -0.76) & (ax < 0.34)
+    cord = (np.abs(np.abs(ax - 0.66) - 0.26 * np.clip((0.5 - z) / 0.62, 0, 1)) < 0.028) & (z < 0.5) & (z > -0.12)
+    pan = (z < -0.12) & ((ax - 0.66) ** 2 / 0.3 ** 2 + (z + 0.12) ** 2 / 0.2 ** 2 < 1)
+    return post | beam | foot | cord | pan | (np.hypot(x, z - 0.8) < 0.09)
+
+
+def _panel(name, families, high, low, wide, narrow, sign, size, at):
+    """A stiff front laid over the drawn coat, with a house sign woven in the middle of it."""
+    def surf(u, v):
+        x = (v - 0.5) * 2 * (wide + (narrow - wide) * u)
+        return x, -0.55 - 0.03 * np.cos(np.clip(x, -1, 1) * 1.4), high + (low - high) * u
+    mark = lambda u, v: sign((v - 0.5) * 2 * (wide + (narrow - wide) * u) / size, (high + (low - high) * u - at) / size) & (np.abs(high + (low - high) * u - at) < size)
+    rim = lambda u, v: (np.minimum(v, 1 - v) < 0.035) | (u < 0.03)
+    return S.skin(name, "Cloth", surf, (0, 1), np.linspace(0, 1, 7), 0.035, lambda u, v: 0.008 * (mark(u, v) | rim(u, v)), families, lambda u, v: np.where(mark(u, v), 1, np.where(rim(u, v), 2, 0)), fine=(320, 320))
+
+
 # --------------------------------------------------------------------------
 # Ilaria Corsi: rose and cream, and a tray of welcome
 # --------------------------------------------------------------------------
@@ -81,7 +116,7 @@ def ilaria():
     cups = []
     for i, (x, dy) in enumerate(((-0.27, 0.02), (0.02, 0.1), (0.27, 0.0))):
         cups.append(S.turned(f"Cup{i}", "Iron", [(0, 0.0), (0.055, 0.0), (0.014, 0.05), (0.014, 0.13), (0.07, 0.19), (0.075, 0.28), (0, 0.27)], 7, at=(x, y + dy, z), fine_family=GLASS))
-        cups.append(S.detail(forge.place(forge.lathe(f"Wine{i}", "Gem#7A1830~s0.15~h0", [(0, 0.262), (0.062, 0.262), (0.066, 0.2), (0, 0.2)], 16), at=(x, y + dy, z))))
+        cups.append(S.detail(forge.place(forge.lathe(f"Wine{i}", "Bone#8E1E36~r0.25~h0", [(0, 0.288), (0.07, 0.286), (0.082, 0.27), (0.079, 0.205), (0.05, 0.186)], 16), at=(x, y + dy, z))))
     straps = [S.bar(f"Strap{x}", "Leather", [(x * 0.46, y + 0.06, z + 0.03), (x * 0.52, -0.62, 0.42), (x * 0.5, -0.4, 0.84), (x * 0.5, 0.1, 0.84)], [(0.045, 0.014)] * 4, side=(1, 0, 0), fine_family="Leather#7A4A38~s4~h0.4", smooth=1) for x in (-1, 1)]
     return _on("UpperTorso", [bodice, tray, cups, straps])
 
@@ -115,17 +150,30 @@ def cassio():
             wings.append(S.bar(f"Feather{x}{k}", "Iron", [(x * 0.62, -0.62 + 0.1 * k, 0.7 + 0.075 * k), (x * 0.98, -0.62 + 0.13 * k, 0.76 + 0.075 * k), (x * 1.3, -0.52 + 0.16 * k, 0.6 + 0.075 * k)], [(0.05, 0.02), (0.085, 0.022), (0.012, 0.01)], side=(0, 0.75, 0.65), square=3, fine_family=SILVER, smooth=1))
     head = [S.turned("EagleBoss", "Iron", [(0, 0.05), (0.09, 0.03), (0.12, -0.02)], 8, at=(0, -0.62, 0.62), rot=(90, 0, 0), fine_family=SILVER), S.stud((0, -0.67, 0.62), 0.045, "Gem#C8502C~s0.2~h0", 0)]
     chain = S.bar("Chain", "Iron", [(-0.66, -0.6, 0.72), (-0.3, -0.62, 0.62), (0, -0.61, 0.6), (0.3, -0.62, 0.62), (0.66, -0.6, 0.72)], [(0.024, 0.02)] * 5, segs=4, square=2, fine_family=SILVER)
-    return _on("UpperTorso", [cape, collar, wings, chain, head])
+    front = _panel("EagleFront", [FLAME, JET, SILVER], 0.56, -0.88, 0.88, 0.84, _eagle, 0.46, 0.06)
+    return _on("UpperTorso", [cape, collar, front, wings, chain, head])
 
 
 def cassio_belt():
     """A flame sash, and a duelling glove tucked in it: he carries it to throw."""
     sash = _sash("Sash", FLAME)
     tail = S.bar("SashTail", "Cloth", [(-0.56, -0.6, 0.1), (-0.6, -0.7, -0.1), (-0.64, -0.72, -0.6), (-0.66, -0.74, -1.0)], [(0.1, 0.03), (0.12, 0.03), (0.16, 0.026), (0.2, 0.014)], side=(1, 0, 0), square=3, fine_family=FLAME, smooth=2)
-    kid = "Cloth#EADFCB~s0.8"
-    palm = S.bar("Palm", "Leather", [(0.54, -0.57, 0.2), (0.54, -0.67, 0.08), (0.54, -0.69, -0.16)], [(0.09, 0.03), (0.105, 0.03), (0.12, 0.028)], side=(1, 0, 0), square=5, fine_family=kid)
-    fingers = [S.bar(f"Finger{k}", "Leather", [(0.46 + 0.055 * k, -0.685, -0.14), (0.45 + 0.065 * k, -0.7, -0.33 + 0.03 * abs(k - 1.5))], [(0.028, 0.02), (0.022, 0.014)], side=(1, 0, 0), square=2.5, fine_family=kid) for k in range(4)]
-    return _on("LowerTorso", [sash, tail, palm, fingers])
+    kid, stitch = "Cloth#EADFCB~s0.8", lambda u, v: (np.abs(np.abs((v * 2) % 1 - 0.5) - 0.13) < 0.018) & (u > 0.35)
+
+    def glove_(u, v):  # folded once over the sash: the wide cuff in front, the hand below it
+        w = (v - 0.5) * 2
+        wide = np.interp(u, (0, 0.3, 0.45, 0.7, 1), (0.25, 0.21, 0.16, 0.2, 0.19))
+        return 0.55 + wide * w, np.interp(u, (0, 0.12, 0.45, 1), (-0.66, -0.73, -0.7, -0.75)) + 0.03 * w ** 2, np.interp(u, (0, 0.12, 0.45, 1), (0.34, 0.36, 0.02, -0.4))
+    glove = [S.skin("Glove", "Cloth", glove_, (0, 0.12, 0.45, 0.7, 1), np.linspace(0, 1, 4), 0.045, lambda u, v: 0.012 * ((u < 0.1) | (np.abs(u - 0.45) < 0.03)) - 0.01 * stitch(u, v), [kid, JET], lambda u, v: ((u < 0.07) | (np.abs(u - 0.45) < 0.02) | stitch(u, v)).astype(int), fine=(160, 110))]
+    glove += [S.bar(f"Finger{k}", "Cloth", [(0.41 + 0.095 * k, -0.755, -0.37), (0.4 + 0.1 * k, -0.765, -0.56), (0.4 + 0.1 * k, -0.76, (-0.68, -0.76, -0.75, -0.66)[k])], [(0.046, 0.03), (0.046, 0.03), (0.03, 0.02)], side=(1, 0, 0), square=2.6, fine_family=kid, follow=True) for k in range(4)]
+    return _on("LowerTorso", [sash, tail, glove])
+
+
+def cassio_ring():
+    """The signet of his house on the right hand: a broad silver band, a dark stone cut with the eagle."""
+    band = S.bar("Band", "Iron", [(-0.44, -0.5, 0.0), (0, -0.512, 0.0), (0.44, -0.5, 0.0)], [(0.04, 0.02)] * 3, side=(0, 0, 1), square=4, fine_family=SILVER, follow=True)
+    seal = _disc("Signet", (0, -0.53, 0.0), 0.125, "Bone#2C2A33~r0.4~h0", SILVER, lambda x, z: _eagle(x * 1.25, z * 1.25), flat=0.03)
+    return _on("Hand", [band, seal])
 
 
 # --------------------------------------------------------------------------
@@ -190,9 +238,11 @@ def livia():
     spoke = lambda u, v: np.abs((v * 22) % 1 - 0.5) > 0.42
     eye = lambda u, v: np.hypot(((v * 22) % 1 - 0.5), (u * 5) % 1 - 0.5) < 0.2
     ruff = S.skin("Ruff", "Cloth", fan, (0, 0.5, 1), np.linspace(0, 1, 15), 0.025, lambda u, v: 0.01 * spoke(u, v) - 0.008 * eye(u, v), ["Cloth#F0E8DA~s1", "Cloth#C6B79C~s1.5"], lambda u, v: (eye(u, v) | (u > 0.94)).astype(int), fine=(130, 480))
-    pearls = [S.stud((0.44 * np.sin(t), -0.6 - 0.03 * np.cos(t), 0.66 - 0.24 * np.cos(t)), 0.04, PEARL, 0) for t in np.linspace(-1.3, 1.3, 11)]
-    string = S.bar("String", "Bone", [(0.44 * np.sin(t), -0.585 - 0.03 * np.cos(t), 0.66 - 0.24 * np.cos(t)) for t in np.linspace(-1.4, 1.4, 7)], [(0.032, 0.02)] * 7, segs=4, square=2, fine_family="Bone#C9BFAE~r0.7~h0")
-    return _on("UpperTorso", [cape, ruff, string, pearls])
+    front = _panel("ScaleFront", [PLUM_DARK, "Cloth#E2C274~s2", "Cloth#D9CBA2~s2"], 0.6, -0.88, 0.88, 0.84, _scales, 0.4, 0.0)
+    line = lambda t: (0.62 * np.sin(t), -0.6 - 0.02 * np.cos(t), 0.86 - 0.42 * np.cos(t * 0.95) ** 2)  # lies on the front and goes in under the capelet
+    string = S.bar("String", "Bone", [line(t) for t in np.linspace(-1.5, 1.5, 9)], [(0.036, 0.024)] * 9, segs=4, square=2, fine_family="Bone#C9BFAE~r0.7~h0", follow=True)
+    pearls = [S.stud(np.array(line(t)) - (0, 0.012, 0), 0.034, PEARL, 0) for t in np.linspace(-1.45, 1.45, 15)]
+    return _on("UpperTorso", [cape, ruff, front, string, pearls])
 
 
 def livia_gown():
@@ -216,30 +266,41 @@ def livia_gown():
 # --------------------------------------------------------------------------
 # Henrik Saule: a wine buyer from Lumengard, neat, grey and hard to remember
 # --------------------------------------------------------------------------
-DOVE, DOVE_DARK, OCHRE = "Cloth#8E8A84~s1.3", "Cloth#55524E~s1.3", "Cloth#A88A4E~s1.3"
+CAMEL, FELT, FELT_DARK, OCHRE = "Cloth#A98A68~s1.3", "Cloth#7A6A5C~s1.2", "Cloth#54483E~s1.2", "Cloth#C09A4A~s1.3"
 
 
 def saule_hat():
-    at = (0, 0.18, 0.3, 0.46, 0.52, 0.56, 0.78, 1)
+    at = (0, 0.16, 0.32, 0.46, 0.54, 0.58, 0.8, 1)
 
-    def surf(u, v):  # a plain traveller's hat with a narrow brim
+    def surf(u, v):  # soft felt: a pinched crown, a wide brim that has been rained on and dried on a knee
         a = 2 * np.pi * v
-        r = np.interp(u, at, (0.01, 0.52, 0.6, 0.67, 0.7, 0.74, 0.9, 1.02))
-        z = np.interp(u, at, (0.98, 0.98, 0.93, 0.52, 0.4, 0.36, 0.35, 0.37))
-        return r * np.sin(a), r * np.cos(a), z - 0.05 * np.clip(-np.cos(a), 0, 1) * np.clip((u - 0.56) / 0.44, 0, 1)
-    ribbon = lambda u: (u > 0.44) & (u < 0.535)
-    hat = S.skin("Hat", "Cloth", surf, at, np.linspace(0, 1, 17), 0.045, lambda u, v: 0.016 * ribbon(u) + 0.01 * (u > 0.96), [DOVE_DARK, OCHRE, DOVE], lambda u, v: np.where(ribbon(u), 1, np.where(u > 0.96, 2, 0)), fine=(180, 400))
+        r = np.interp(u, at, (0.01, 0.4, 0.6, 0.69, 0.71, 0.76, 1.0, 1.2))
+        z = np.interp(u, at, (0.86, 0.95, 0.84, 0.52, 0.42, 0.37, 0.33, 0.24))
+        brim = np.clip((u - 0.58) / 0.42, 0, 1)
+        dent = np.clip(1 - u / 0.3, 0, 1)
+        return r * np.sin(a), r * np.cos(a), z + brim * (0.1 * np.sin(2 * a + 0.6) + 0.05 * np.sin(3 * a)) - 0.1 * dent * np.exp(-(np.sin(a) * r / 0.2) ** 2)
+    ribbon = lambda u: (u > 0.45) & (u < 0.55)
+    hat = S.skin("Hat", "Cloth", surf, at, np.linspace(0, 1, 19), 0.045, lambda u, v: 0.014 * ribbon(u), [FELT, OCHRE, FELT_DARK], lambda u, v: np.where(ribbon(u), 1, np.where(u > 0.965, 2, 0)), fine=(180, 400))
     return _on("Head", [hat])
 
 
+def _coat(u, v, at, z):
+    a = 2 * np.pi * (0.07 + 0.86 * v)
+    s, c = np.sin(a), -np.cos(a)
+    out, deep = np.interp(u, at, (0.56, 0.94, 1.05, 1.07)), np.interp(u, at, (0.9, 0.63, 0.54, 0.55))
+    return -out * _round(s, 0.42), out * deep * _round(c, 0.42), np.interp(u, at, z)
+
+
 def saule():
-    """A short travelling cape, a buyer's silver tasting cup on a ribbon."""
-    paint = lambda u, v: np.where(_hem(u, v, 0.03), 1, 0)
-    cape = _cape("Cape", [DOVE, DOVE_DARK], 0.03, 0.94, 1.24, -0.5, -0.95, deep=0.62, ranks=25, folds=8, paint=paint, relief=lambda u, v: 0.008 * _hem(u, v, 0.03))
-    collar = _collar("Collar", [DOVE_DARK, DOVE], 0.12, 0.08, gap=0.06)
-    ribbon = S.bar("Ribbon", "Cloth", [(-0.3, -0.62, 0.8), (-0.18, -0.76, 0.5), (0, -0.8, 0.16), (0.18, -0.76, 0.5), (0.3, -0.62, 0.8)], [(0.03, 0.012)] * 5, fine_family=OCHRE)
-    cup = S.turned("Taster", "Iron", [(0, 0.0), (0.09, 0.012), (0.15, 0.05), (0.16, 0.03), (0.11, -0.03), (0, -0.04)], 10, at=(0, -0.83, 0.05), rot=(90, 0, 0), fine_family=SILVER, fine_profile=[(0, 0.03), (0.03, 0.02), (0.05, 0.004), (0.09, 0.012), (0.1, 0.03), (0.12, 0.024), (0.15, 0.05), (0.16, 0.03), (0.11, -0.03), (0, -0.04)])
-    return _on("UpperTorso", [cape, collar, ribbon, cup])
+    """A merchant's long coat, ochre where it opens; on a ribbon the shallow silver cup a buyer tastes from, stained with red wine."""
+    at = (0, 0.14, 0.3, 1)
+    coat = S.skin("Coat", "Cloth", lambda u, v: _coat(u, v, at, (0.92, 0.88, 0.7, -0.86)), at, np.linspace(0, 1, 21), 0.04, lambda u, v: 0.01 * _hem(u, v, 0.05, 2.2), [CAMEL, OCHRE], lambda u, v: _hem(u, v, 0.05, 2.2).astype(int), fine=(200, 620))
+    collar = _collar("Collar", [FELT, OCHRE], 0.08, 0.2, gap=0.09)
+    ribbon = S.bar("Ribbon", "Cloth", [(-0.34, -0.6, 0.82), (-0.2, -0.64, 0.5), (0, -0.66, 0.16), (0.2, -0.64, 0.5), (0.34, -0.6, 0.82)], [(0.035, 0.014)] * 5, fine_family="Cloth#7E2C38~s1.2", follow=True)
+    cup = S.turned("Taster", "Iron", [(0, 0.0), (0.13, 0.0), (0.24, 0.1), (0.26, 0.09), (0.17, -0.03), (0, -0.04)], 12, at=(0, -0.68, -0.06), rot=(90, 0, 0), fine_family=SILVER, fine_profile=[(0, 0.03), (0.04, 0.026), (0.06, 0.0), (0.13, 0.0), (0.2, 0.06), (0.21, 0.07), (0.24, 0.1), (0.26, 0.09), (0.17, -0.03), (0, -0.04)])
+    wine = S.detail(forge.place(forge.lathe("Wine", "Bone#8E1E36~r0.3~h0", [(0, 0.036), (0.045, 0.032), (0.066, 0.008), (0.13, 0.008), (0.168, 0.036)], 32), at=(0, -0.68, -0.06), rot=(90, 0, 0)))
+    ear = S.loop("CupEar", "Iron", lambda u: (0.3 + 0.075 * np.sin(2 * np.pi * u), -0.75 + 0 * u, -0.06 + 0.075 * np.cos(2 * np.pi * u)), (0.022, 0.022), 8, 4, side=(0, 1, 0), families=[SILVER])
+    return _on("UpperTorso", [coat, collar, ribbon, cup, wine, ear])
 
 
 def saule_belt():
@@ -248,8 +309,12 @@ def saule_belt():
     x, y, z = 0.62, -0.84, -0.44
     case = [_box("Case", "Leather", hide, (x, y, z - 0.06), (0.32, 0.17, 0.18)), S.bar("CaseStrap", "Leather", [(x, -0.58, 0.1), (x, -0.72, 0.04), (x, y - 0.16, z + 0.14), (x, y - 0.19, z - 0.1)], [(0.05, 0.014)] * 4, side=(1, 0, 0), fine_family="Leather#40302A~s4~h0.5")]
     corks = [S.turned(f"Cork{i}{j}", "Bone", [(0, 0.07), (0.034, 0.07), (0.034, 0.0)], 5, at=(x - 0.24 + 0.12 * i, y - 0.07 + 0.14 * j, z + 0.12), fine_family="Bone#C69A68~r1.5~h0.2") for i in range(5) for j in (0, 1)]
-    gloves = [S.bar(f"Glove{i}", "Leather", [(-0.56 + 0.07 * i, -0.6, 0.12), (-0.58 + 0.08 * i, -0.7, 0.0), (-0.6 + 0.1 * i, -0.71, -0.42)], [(0.07, 0.02), (0.085, 0.022), (0.07, 0.014)], side=(1, 0, 0), square=3, fine_family=DOVE_DARK, smooth=1) for i in (0, 1)]
-    return _on("LowerTorso", [_belt("Belt", 0.06, hide, "Leather#40302A~s4~h0.5"), case, corks, gloves])
+    def tails_(u, v):
+        a = 2 * np.pi * (0.1 + 0.8 * v)
+        grow = np.clip(u, 0, 1) ** 0.8
+        return -(1.07 + 0.16 * grow) * _round(np.sin(a), 0.32), -(0.585 + 0.28 * grow) * _round(np.cos(a), 0.32), 0.16 - 1.6 * u
+    tails = S.skin("Tails", "Cloth", tails_, (0, 0.3, 1), np.linspace(0, 1, 19), 0.045, lambda u, v: 0.01 * _hem(u, v, 0.03, 2.4), [CAMEL, OCHRE], lambda u, v: _hem(u, v, 0.03, 2.4).astype(int), fine=(150, 560))
+    return _on("LowerTorso", [_belt("Belt", 0.1, hide, "Leather#40302A~s4~h0.5", 0.11, front=0.6), tails, case, corks])
 
 
 # --------------------------------------------------------------------------
@@ -283,11 +348,11 @@ def sanguinius_robe():
     return _on("LowerTorso", [robe, sash, glass, cord])
 
 
-ITEMS = {"NpcIlaria": ilaria, "NpcIlariaSkirt": ilaria_skirt, "NpcCassio": cassio, "NpcCassioBelt": cassio_belt,
+ITEMS = {"NpcIlaria": ilaria, "NpcIlariaSkirt": ilaria_skirt, "NpcCassio": cassio, "NpcCassioBelt": cassio_belt, "NpcCassioRing": cassio_ring,
          "NpcTeo": teo, "NpcTeoBelt": teo_belt, "NpcLivia": livia, "NpcLiviaGown": livia_gown,
          "NpcSauleHat": saule_hat, "NpcSaule": saule, "NpcSauleBelt": saule_belt, "NpcSanguinius": sanguinius, "NpcSanguiniusRobe": sanguinius_robe}
-UNIT_OF = {"NpcIlaria": "UpperTorso", "NpcIlariaSkirt": "LowerTorso", "NpcCassio": "UpperTorso", "NpcCassioBelt": "LowerTorso",
+UNIT_OF = {"NpcIlaria": "UpperTorso", "NpcIlariaSkirt": "LowerTorso", "NpcCassio": "UpperTorso", "NpcCassioBelt": "LowerTorso", "NpcCassioRing": "Hand",
            "NpcTeo": "UpperTorso", "NpcTeoBelt": "LowerTorso", "NpcLivia": "UpperTorso", "NpcLiviaGown": "LowerTorso",
            "NpcSauleHat": "Head", "NpcSaule": "UpperTorso", "NpcSauleBelt": "LowerTorso", "NpcSanguinius": "UpperTorso", "NpcSanguiniusRobe": "LowerTorso"}
-MAP_SIZE = {name: 256 if name == "NpcSauleHat" else 512 for name in ITEMS}
-S.CAGE_OF.update({name: {"Head": 0.05, "UpperTorso": 0.05, "LowerTorso": 0.12}[part] for name, part in UNIT_OF.items()})  # in shares of the body part
+MAP_SIZE = {name: 256 if name in ("NpcSauleHat", "NpcCassioRing") else 512 for name in ITEMS}
+S.CAGE_OF.update({name: {"Head": 0.05, "UpperTorso": 0.05, "LowerTorso": 0.12, "Hand": 0.12}[part] for name, part in UNIT_OF.items()})  # in shares of the body part

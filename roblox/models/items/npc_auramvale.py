@@ -98,7 +98,7 @@ def marisol_gown():
         wire = (np.abs(np.abs(np.abs(px) - 0.5) - 0.2 * np.clip((0.45 - pz) / 0.45, 0, 1)) < 0.035) & (pz < 0.45) & (pz > 0.0)
         pan = (np.hypot((np.abs(px) - 0.5) / 0.26, pz / 0.2) < 1) & (pz < 0.0)
         return post | beam | foot | wire | pan
-    scales = S.skin("Scales", "Brass", lambda u, v: (x + 0.15 * u * np.sin(2 * np.pi * v), -0.9 - 0.012 * (1 - u ** 2), -0.42 + 0.15 * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.02, lambda u, v: 0.01 * scales_(u, v), ["Cloth#1D4348~s0.6", "Brass#E8C878~r0.6~h0.1"], lambda u, v: scales_(u, v).astype(int), fine=(110, 220))
+    scales = S.skin("Scales", "Brass", lambda u, v: (x - 0.15 * u * np.sin(2 * np.pi * v), -0.9 - 0.012 * (1 - u ** 2), -0.42 + 0.15 * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.02, lambda u, v: 0.01 * scales_(u, v), ["Cloth#1D4348~s0.6", "Brass#E8C878~r0.6~h0.1"], lambda u, v: scales_(u, v).astype(int), fine=(110, 220))
     ribbon = [S.bar(f"Ribbon{d}", "Cloth", [(x + d * 0.4, -0.62, 0.14), (x + d * 0.7, -0.8, 0.0), (x + d, -0.83, -0.16)], [(0.045, 0.014)] * 3, side=(1, 0, 0), fine_family=TEAL) for d in (-0.05, 0.05)]
     return _on("LowerTorso", [gown, sash, seal, scales, ribbon])
 

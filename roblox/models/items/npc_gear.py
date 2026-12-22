@@ -22,6 +22,15 @@ PART = {"Head": (1.2, 1.2, 1.2), "LowerLeg": (1.0, 1.0, 1.2), "UpperTorso": (2.0
 CLAY, CORD = "Bone#B98A66~r1.3~h0.3", "Cloth#5B4A3A~s3"
 
 
+def _disc(name, at, r, ground, mark, draw, flat=0.02, back=False):
+    """A round badge facing the front (or the back): draw(x, z) gives the raised mark."""
+    turn = -1 if back else 1
+    x0, y0, z0 = at
+    pick = lambda u, v: draw(-u * np.sin(2 * np.pi * v), u * np.cos(2 * np.pi * v))
+    return S.skin(name, "Iron", lambda u, v: (x0 - turn * r * u * np.sin(2 * np.pi * v), y0 - turn * flat * (1 - u ** 2), z0 + r * u * np.cos(2 * np.pi * v)), (0, 1), np.linspace(0, 1, 11), 0.035,
+                  lambda u, v: np.where(u > 0.88, 0.014, 0.012 * pick(u, v)), [ground, mark], lambda u, v: ((u > 0.88) | pick(u, v)).astype(int), fine=(100, 220))
+
+
 def _on(part: str, parts) -> list:
     """From studs on the Human to the 1 x 1 x 1 part the game scales up again."""
     parts = S._flat(parts)

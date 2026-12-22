@@ -65,17 +65,14 @@ def reeve():
 
 
 def reeve_belt():
-    """A basket of loaves, every one exactly like the next, and a gate key rusted shut in its own ring."""
+    """A basket of loaves, every one exactly like the next."""
     x, y = 0.66, -1.0
     basket = S.turned("Basket", "Bone", [(0.36, 0.1), (0.4, 0.12), (0.4, 0.06), (0.3, -0.26), (0, -0.27)], 12, squash=0.8, at=(x, y, -0.42), fine_family="Bone#A8845A~s3~r1.4", fine_profile=[(0.34, 0.06), (0.36, 0.12), (0.4, 0.12), (0.41, 0.07)] + [(0.39 - 0.02 * k + (0.012 if k % 2 else -0.004), 0.05 - 0.062 * k) for k in range(5)] + [(0.29, -0.26), (0, -0.27)])
     cloth_ = S.turned("Lining", "Cloth", [(0, 0.05), (0.35, 0.09)], 10, squash=0.8, at=(x, y, -0.42), fine_family="Cloth#E2D8C2~s1.6")
     loaves = [S.turned(f"Loaf{i}", "Bone", [(0, 0.14), (0.1, 0.12), (0.17, 0.03), (0.16, -0.04)], 8, at=(x + dx, y + dy, -0.27), fine_family="Bone#B97F45~r1.5~h0.4") for i, (dx, dy) in enumerate(((-0.17, -0.1), (0.17, -0.1), (0, 0.12)))]
     handle = S.bar("Handle", "Bone", [(x - 0.37, y, -0.34), (x - 0.24, y + 0.2, 0.02), (x - 0.06, y + 0.4, 0.14), (x + 0.24, y + 0.2, 0.02), (x + 0.37, y, -0.34)], [(0.035, 0.03)] * 5, segs=5, square=2, fine_family="Bone#8A6A46~s3~r1.4", smooth=1)
-    rust = "Iron#8A5638~r1.6~w0.1~h0.6"
-    ring = S.loop("KeyRing", "Iron", lambda u: (-0.56 + 0.13 * np.sin(2 * np.pi * u), -0.68 + 0 * u, -0.02 + 0.13 * np.cos(2 * np.pi * u)), (0.03, 0.03), 9, 4, side=(0, 1, 0), families=[rust])
-    stem = S.bar("KeyStem", "Iron", [(-0.56, -0.7, -0.12), (-0.56, -0.74, -0.62)], [(0.036, 0.036)] * 2, segs=5, square=2, fine_family=rust)
-    bits = [_box(f"KeyBit{i}", "Iron", rust, (-0.48, -0.735, z), (0.07, 0.022, 0.035)) for i, z in enumerate((-0.48, -0.59))]
-    return _on("LowerTorso", [_belt("Belt", 0.08, "Leather#6E5A46~s3~h0.6", "Leather#4A3C2E~s4~h0.5"), basket, cloth_, loaves, handle, ring, stem, bits])
+    strap = S.bar("BasketStrap", "Leather", [(x - 0.06, -0.62, 0.42), (x - 0.06, -0.7, 0.3), (x - 0.06, y + 0.38, 0.16)], [(0.045, 0.016)] * 3, side=(1, 0, 0), fine_family="Leather#4A3C2E~s4~h0.5", follow=True)
+    return _on("LowerTorso", [_belt("Belt", 0.37, "Leather#6E5A46~s3~h0.6", "Leather#4A3C2E~s4~h0.5", 0.15, front=0.6), basket, cloth_, loaves, handle, strap])  # wide enough to lie over the belt drawn on the tunic
 
 
 def reeve_hat():
