@@ -241,6 +241,16 @@ for id, r in RB.Races do
 	for _, old in { 1, 2, 3, "Male", "Lean", false } do assert(torso({ body = old }) == "standard", id .. " standard body") end
 	assert(torso({}) == "standard", id .. " no body saved")
 	assert(RB.cleanLook(id, RB.cleanLook(id, { body = "Female" })).body == "Female", id .. " female is kept")
+	local char = body()
+	local p = Instance.new("MeshPart")
+	p.Name, p.MeshId, p.Size, p.CFrame, p.Parent = "UpperTorso", "standard", Vector3.new(2, 1.6, 1), CFrame.new(), char
+	RB.decorate(char, id, { body = "Female" })
+	local own = p.MeshId
+	RB.setCovered(char, { Torso = true })
+	RB.decorate(char, id, { body = "Female" })
+	assert(p.MeshId == "Body_Female_UpperTorso" and p.Size.X == 2, id .. " under a chest piece")
+	RB.setCovered(char, {})
+	assert(p.MeshId == own, id .. " own shape again")
 	local male, female = RB.describe(id, { body = "Male" }), RB.describe(id, { body = "Female" })
 	for _, k in { "HeightScale", "WidthScale", "DepthScale", "HeadScale", "BodyTypeScale", "ProportionScale" } do
 		assert(male[k] == female[k] and male[k] ~= nil, id .. " " .. k)

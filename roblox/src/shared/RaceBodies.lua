@@ -40,8 +40,9 @@ RaceBodies.CFG = {
 	-- HideUnderHelm on each part), and slots cloth drapes over (CollectionService tag)
 	HideUnderHelm = { Ears = true, Horns = true, Circlet = true, Graft = true, Growth = true, Ruff = true },
 	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
-	-- collars and shoulder caps), and Tail (changes its pose)
-	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail" },
+	-- collars and shoulder caps), Tail (changes its pose)
+	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso" },
 	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
@@ -77,6 +78,7 @@ RaceBodies.CFG = {
 		{ id = "Female", name = "Female", torso = "Body_Female_", torsoFor = { Dwarf = "Body_FemaleStout_" } },
 	},
 	DefaultBodyType = "Male",
+	TorsoAttr = "ElysiumTorso", -- character attribute: name start of the torso meshes this body wears
 	TorsoParts = { "UpperTorso", "LowerTorso" },
 	MetalChannels = { gold = true, iron = true },
 	-- face styles are rolled (Gakuran-style), never picked: grade weights come from RaceLookData
@@ -540,6 +542,29 @@ local function racePart(char: Model, slot: any, m: any, source: BasePart, color:
 	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
 end
 
+-- Give the torso the shape of the body type. The parts keep their size, joints and attachments, so armour, wounds
+-- and hits find the same body, and drawn clothes fit: the meshes carry the classic clothing layout. A mesh that is
+-- not in the place leaves the standard torso. There is no way back on the same body: build a new one for Male.
+-- Under a chest piece (Torso covered) every people has the one shape the armour is fitted to.
+local FITTED: { [string]: string } = {} -- a people's own cut -> the cut armour is made for
+for _, bt in ipairs(CFG.BodyTypes) do
+	for _, own in bt.torsoFor or {} do FITTED[own] = bt.torso end
+end
+
+local function shapeTorso(char: Model)
+	local prefix = char:GetAttribute(CFG.TorsoAttr)
+	if type(prefix) ~= "string" then return end
+	if char:GetAttribute(CFG.CoveredAttr .. "Torso") == true then prefix = FITTED[prefix] or prefix end
+	for _, name in ipairs(CFG.TorsoParts) do
+		local p, source = char:FindFirstChild(name), template(prefix .. name)
+		if not (p and p:IsA("MeshPart") and source and source:IsA("MeshPart")) or p.MeshId == source.MeshId then continue end
+		local size = p.Size
+		local ok, why = pcall(p.ApplyMesh, p, source)
+		if not ok then warn("[RaceBodies] " .. name .. " keeps its shape: " .. tostring(why)) end
+		p.Size = size
+	end
+end
+
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is
 -- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
 -- changes to it, as a new part in the same slot.
@@ -547,6 +572,7 @@ function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	for _, name in ipairs(CFG.CoverKeys) do
 		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
 	end
+	shapeTorso(char)
 	local holder = char:FindFirstChild(CFG.PartsModel)
 	if not holder then return end
 	for _, p in ipairs(holder:GetChildren()) do
@@ -580,23 +606,6 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	end
 end
 
--- Give the torso the shape of the body type. The parts keep their size, joints and attachments, so armour, wounds
--- and hits find the same body, and drawn clothes fit: the meshes carry the classic clothing layout. A mesh that is
--- not in the place leaves the standard torso. There is no way back on the same body: build a new one for Male.
-local function shapeTorso(char: Model, raceId: string?, l: any)
-	local bt = bodyById[l.body]
-	local prefix = (bt.torsoFor and bt.torsoFor[raceId or ""]) or bt.torso
-	if not prefix then return end
-	for _, name in ipairs(CFG.TorsoParts) do
-		local p, source = char:FindFirstChild(name), template(prefix .. name)
-		if not (p and p:IsA("MeshPart") and source and source:IsA("MeshPart")) or p.MeshId == source.MeshId then continue end
-		local size = p.Size
-		local ok, why = pcall(p.ApplyMesh, p, source)
-		if not ok then warn("[RaceBodies] " .. name .. " keeps the standard shape: " .. tostring(why)) end
-		p.Size = size
-	end
-end
-
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
@@ -605,7 +614,9 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		local p = char:FindFirstChild(name)
 		if p and p:IsA("BasePart") then p.Color = skin end
 	end
-	shapeTorso(char, raceId, l)
+	local bt = bodyById[l.body]
+	char:SetAttribute(CFG.TorsoAttr, (bt.torsoFor and bt.torsoFor[raceId or ""]) or bt.torso)
+	shapeTorso(char)
 	local head = char:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return end
 	clearFace(head, char)
