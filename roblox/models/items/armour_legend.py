@@ -429,7 +429,8 @@ def flame_bracer():
 
 
 def flame_greave():
-    return G.wraps(FL_CHAR) + [plate(FLAME, "Shin", [(-0.50, 0.59, 0.62), (0.10, 0.60, 0.64), (0.98, 0.58, 0.62)], 0, 30, "drop", n=4.5, us=7, belly=0.07, relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 3 + 1.2 * np.sin(c.v * 4))) + border(c)[0])]
+    return G.wraps(FL_CHAR) + [plate(FLAME, "Shin", [(0.02, 0.60, 0.63), (0.30, 0.60, 0.64), (0.70, 0.58, 0.62)], 0, 21, "drop", n=4.5, us=7, belly=0.05, relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 3 + 1.2 * np.sin(c.v * 4))) + border(c)[0])] + [
+        tongue(f"Lick{i}", (x, -0.66, 0.10), (x * 1.35, -0.665, 0.10 + h), 0.20, (0, -1, 0), 0.05 * (1 if x >= 0 else -1)) for i, (x, h) in enumerate(((-0.27, 0.50), (0.27, 0.42)))]
 
 
 # ===================================================================================== Hadad, born between sea and wild
@@ -929,7 +930,7 @@ BUILDERS = {
     "Uruk": dict(Helm=uruk_helm, Torso=uruk_torso, Pauldron=uruk_pauldron, Bracer=uruk_bracer, Glove=lambda: G.gauntlet(URUK), Cuisse=lambda: G.thigh(UR_IVORY, G.folds(12, 0.03)), Greave=uruk_greave, Boot=lambda: _plate(URUK, UR_GOLD)),
     "Thane": dict(Helm=thane_helm, Torso=thane_torso, Pauldron=thane_pauldron, Bracer=thane_bracer, Glove=lambda: G.gauntlet(THANE), Cuisse=lambda: G.thigh(TH_BROWN, G.folds(10, 0.04)), Greave=thane_greave, Boot=lambda: _plate(THANE, TH_IRON)),
     "Mourner": dict(Helm=ash_helm, Torso=ash_torso, Pauldron=ash_pauldron, Bracer=ash_bracer, Glove=lambda: _robe_glove(MOURNER), Cuisse=lambda: G.thigh(shade(AS_GREY, 0.7), G.folds(10, 0.04)), Greave=ash_greave, Boot=lambda: G.shoe(MOURNER.leather)),
-    "Ledger": dict(Helm=death_helm, Torso=death_torso, Pauldron=death_pauldron, Bracer=death_bracer, Glove=lambda: _robe_glove(LEDGER), Cuisse=lambda: G.thigh(DE_BLACK, G.folds(12, 0.03)), Greave=lambda: G.wraps(shade(DE_BLACK, 0.8)) + [plate(LEDGER, "Shin", [(-0.50, 0.59, 0.61), (0.10, 0.60, 0.63), (0.80, 0.585, 0.62)], 0, 26, "lancet", n=4.5, us=5, belly=0.06)], Boot=lambda: G.shoe(LEDGER.leather)),
+    "Ledger": dict(Helm=death_helm, Torso=death_torso, Pauldron=death_pauldron, Bracer=death_bracer, Glove=lambda: _robe_glove(LEDGER), Cuisse=lambda: G.thigh(DE_BLACK, G.folds(12, 0.03)), Greave=lambda: G.wraps(shade(DE_BLACK, 0.8)) + [plate(LEDGER, "Shin", [(-0.50, 0.59, 0.61), (0.10, 0.60, 0.63), (0.80, 0.585, 0.62)], 0, 26, "lancet", tone=DE_SILVER, n=4.5, us=7, belly=0.06, relief=lambda c: border(c, 0.03, 0.014, 0.010)[0] - 0.008 * lines(c, 0.09), layers=lambda c, h: [(lines(c, 0.09), A.BLACK)])], Boot=lambda: G.shoe(LEDGER.leather)),
     "Tide": dict(Helm=sea_helm, Torso=sea_torso, Pauldron=sea_pauldron, Bracer=sea_bracer, Glove=lambda: G.gauntlet(TIDE), Cuisse=lambda: G.thigh(SEA_DEEP, G.folds(12, 0.03)), Greave=sea_greave, Boot=lambda: _plate(TIDE, SEA_SHELL)),
     "FirstFlame": dict(Helm=flame_helm, Torso=flame_torso, Pauldron=flame_pauldron, Bracer=flame_bracer, Glove=lambda: _robe_glove(FLAME), Cuisse=lambda: G.thigh(shade(FL_WHITE, 0.8), G.folds(12, 0.03)), Greave=flame_greave, Boot=lambda: G.shoe(FLAME.leather)),
     "BornBetween": dict(Helm=storm_helm, Torso=storm_torso, Pauldron=storm_pauldron, PauldronL=lambda: storm_pauldron(True), Bracer=storm_bracer, Glove=lambda: G.gauntlet(STORM), Cuisse=lambda: G.thigh(STORM.cloth, G.folds(12, 0.03)), Greave=storm_greave, Boot=lambda: _plate(STORM, ST_CLOUD)),

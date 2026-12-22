@@ -74,7 +74,12 @@ def skirt_points():
 # Hunters' coat skirts (hide sets, Dec 16): split at the back and both sides so they clear a saddle. A split is a column
 # given twice at the same place: the solver ties no point across a zero-width gap and the mesh leaves that cell open.
 SPLIT_ANGLES = (-78, -40, 0, 0, 45, 90, 90, 135, 180, 180, 220, 258)  # degrees round the hips; 0 = right side, 90 = back
-VENT = 7  # degrees each side of a split stands apart at the hem, at rest
+VENT = 1.5  # degrees each side of a side split stands apart at the hem, at rest (the squared ring widens a degree a lot there)
+
+
+def tail(t):
+    """The two back tails: how far each passes the middle at share t of the length. They lap over the seat and part low down."""
+    return 0.13 * min(1.0, t / 0.25) - 0.30 * max(0.0, t - 0.45) / 0.55
 
 
 def split_skirt_points(rows, step):
@@ -91,7 +96,10 @@ def split_skirt_points(rows, step):
                 first = k + 1 < len(SPLIT_ANGLES) and SPLIT_ANGLES[k + 1] == deg
                 deg += VENT * t * (1 if twin else -1 if first else 0)  # the vent hangs open, wider toward the hem
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-                ring.append((half_w * math.copysign(abs(c) ** 0.45, c), half_d * math.copysign(abs(s) ** 0.45, s), top - step * row))
+                x, y = half_w * math.copysign(abs(c) ** 0.45, c), half_d * math.copysign(abs(s) ** 0.45, s)
+                if SPLIT_ANGLES[k] == 90:
+                    x, y = tail(t) * (1 if twin else -1), half_d + (0.0 if twin else 0.05 * min(1.0, t / 0.25))  # the right tail lies on top
+                ring.append((x, y, top - step * row))
             grid.append(ring)
         return grid
     return points

@@ -88,7 +88,9 @@ def pelt(name, rows, span, p, us=25, n=3.0, ragged=0.10, size=0.24, tone=None, t
     def wild(th):
         k = np.round((np.asarray(th) - span[0]) / (span[1] - span[0]) * (us - 1))
         k = k % (us - 1) if span == FULL else k  # the seam meets itself
-        return np.where(k % 2 == 1, -ragged * (0.55 + 1.15 * (np.sin(k * 5.17 + ragged * 40) * 91.7 % 1)), 0.03 * (np.sin(k * 3.3) * 57.3 % 1)) + (low(th) if low else 0.0)
+        dice = lambda a, b: np.sin(k * a + ragged * 40 + b) * 43758.5453 % 1
+        long = 0.20 + 2.1 * dice(5.17, 0.0) ** 1.7  # most locks are short, a few hang far down
+        return np.where(k % 2 == 1, -ragged * long, -ragged * 0.9 * np.clip(dice(3.3, 2.0) - 0.55, 0, 1) + 0.03 * dice(7.7, 1.0)) + (low(th) if low else 0.0)
     return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, rims="b", back=True, thick=0.05, **tufts(tip or p.tip, size), **kw)
 
 
@@ -386,7 +388,8 @@ def alpha_helm(p):
     """The one hood: heavy wool pulled forward over the brow, its point fallen back, edged in the pack leader's fur, over the muzzle guard."""
     drawn = lambda c: 0.060 * np.sin(c.y * 8.5 + 3.4 * np.cos((c.u - 0.5) * 5) + 1.6 * noise(c.x, c.y, 1.0, 5)) * smooth(0.0, 0.12, c.e) + wool(c) + groove(np.abs(c.u - 0.5) * c.width, 0.014, 0.014)
 
-    def slump(q):  # the empty point hangs back and down behind the crown
+    def slump(q):  # the empty point hangs back and down behind the crown; the foot tucks into the shoulder cape at the back
+        q = q * np.stack([1 - 0.20 * np.clip((-0.10 - q[..., 2]) / 0.45, 0, 1) * np.clip(q[..., 1] / 0.5, 0, 1)] * 2 + [np.ones(q.shape[:-1])], -1)
         k = np.clip((q[..., 2] - 0.50) / 0.60, 0, 1)
         return q + np.stack([0 * k, 0.66 * k ** 1.5, -0.12 * k ** 3], -1)
     rows = [(-0.62, 0.98, 1.00), (-0.44, 0.90, 0.95), (-0.22, 0.82, 0.89), (0.10, 0.76, 0.84), (0.38, 0.74, 0.81), (0.60, 0.61, 0.69), (0.78, 0.42, 0.50), (0.98, 0.21, 0.26), (1.13, 0.07, 0.08), (1.14, 0.004, 0.004)]
