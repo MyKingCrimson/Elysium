@@ -297,6 +297,15 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - Meshes: `assets/flowers/flowers_all.obj` (66 parts, `tools/alchemy/combine_obj.py`), imported once into `ReplicatedStorage.Alchemy.FlowerParts` by `alchemy/setup_flowerparts.lua`. Without them plain parts stand in.
 - Installer: `install/install_alchemy.lua`, built by `alchemy/build_install.py` (patches in `alchemy/patches.py`; SkillConfig, SkillData, ItemData, ElysiumUI, CharacterLayers, AdminServer, AdminClient).
 
+## Creature bodies on a host
+
+- Owner: `roblox/src/shared/CreatureVisuals.lua` (`ReplicatedStorage.CreatureVisuals`, called by the server). `attach(rig, id) -> Model` hangs `ReplicatedStorage.Creatures[id]` on the rig: one Motor6D per piece, named after it, at its joint, axes parallel to the rig's HumanoidRootPart; it errors and leaves the rig as it was when it cannot. `list()` gives the ids.
+- A body in `ReplicatedStorage.Creatures`: MeshParts with the attributes `Pivot`, `Rest`, `ParentPiece`; the model holds `DisplayName`, `BodyTag` (CollectionService tag, set when it is attached: `KeeperBody`), `Weapon` and the body a blade can hit (`HitRadius`, `HitBelow`, `HitAbove`, `HitBack`).
+- The host's attribute `KeeperState` (`still`, `speaking`, `fighting`, `letting_go`) says what it does. The movement is KeeperClient (animation thread); nothing here moves anything.
+- First body: `FieldKeeper`, built by `roblox/models/creatures/field_keeper.py FOLDER` (FBX, textures, JSON). Names in the place are visible to players: they give no story away.
+- Install: import `FieldKeeper.fbx` and `FieldKeeper_Trunk/_Tail/_Neck/_Crown.fbx`, run `roblox/install/install_creatures.lua` in Edit mode (built by `roblox/tools/build_install_creatures.py FOLDER`), read `ServerStorage.CreaturesInstallReport`. Offline test: `roblox/tools/creatures/test_install.py`.
+- Cost: 67 MeshParts, 7,564 triangles, one 1024 texture set. Meant for one or two in view.
+
 ## Admin menu (F2) — every new thing must be spawnable
 
 Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).
@@ -309,6 +318,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
   - Currencies: Gold (CraftService), Silver Marks (`ServerStorage.StableAdmin`), Path Coins (`ItemData.Items.PathCoin`).
   - Pets: `ReplicatedStorage.PetData` + `ServerStorage.GrantPet` hook, when pets exist.
   - Spells: every id in `SpellData.Order` gets a Cast row in the Tools tab (`CastSpell "<id>"`); `BreakLimbs` is there for testing healing.
+  - Creature bodies: every model in `ReplicatedStorage.Creatures` gets a row in the NPCs tab (`SpawnCreature "<id>"`, second argument true = hostile), and `CreatureMood "<state>"` changes those you spawned.
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
 

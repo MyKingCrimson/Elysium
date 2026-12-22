@@ -526,6 +526,23 @@ local function build()
 		r.Size = UDim2.new(1, 0, 0, 44)
 	end
 
+	-- [ElysiumCreatures] every creature body in ReplicatedStorage.Creatures
+	for i, c in ipairs(cat.creatures or {}) do
+		row(nlist, c.name, nil, "CREATURE ON ITS HOST", {
+			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnCreature", c.id) end },
+			{ text = "Hostile", width = 80, onClick = function() call("SpawnCreature", c.id, true) end },
+		}, 200 + i).Size = UDim2.new(1, 0, 0, 44)
+	end
+	if cat.creatures and #cat.creatures > 0 then
+		row(nlist, "Creature mood", nil, "THE CREATURES YOU SPAWNED", {
+			{ text = "Still", width = 64, onClick = function() call("CreatureMood", "still") end },
+			{ text = "Speak", width = 70, onClick = function() call("CreatureMood", "speaking") end },
+			{ text = "Fight", width = 64, onClick = function() call("CreatureMood", "fighting") end },
+			{ text = "Let go", width = 74, onClick = function() call("CreatureMood", "letting_go") end },
+		}, 300).Size = UDim2.new(1, 0, 0, 44)
+	end
+	-- [ElysiumCreatures] end
+
 	-- Tools ---------------------------------------------------------------
 	local tools = addTab("Tools", 8)
 	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)

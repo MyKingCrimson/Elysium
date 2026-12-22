@@ -36,6 +36,7 @@ put(SSS, "Script", "AdminServer", [==========[-- Elysium: Ringbearers — admin 
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumTheme"))
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -57,6 +58,8 @@ remote.Parent = ReplicatedStorage
 local rng = Random.new()
 local TAG = "AdminSpawned"
 local MAX_COUNT = 10
+local SPOT_CLEAR = 7 -- studs kept free round each spawn, so spawns never land inside each other
+local SPOT_TURNS = { 0, 25, -25, 50, -50 } -- degrees tried either side of the first spot
 
 ---------------------------------------------------------------------------
 -- Who is an admin
@@ -122,6 +125,11 @@ end
 
 -- Forged items are never listed in ItemData (the combinations resolve on
 -- demand), so the menu builds their ids from the smithing tables.
+local function metalsOf(typeId, T) -- also the metals a type has no recipe for
+	local ok, metals = pcall(function() return require(ReplicatedStorage.Craft.CraftData).metalsOf(typeId) end)
+	return ok and metals or T.metals
+end
+
 local function forgeCatalog()
 	local C = craftConfig()
 	if not (C and C.Smithing and C.Smithing.Types and C.Materials) then return nil end
@@ -130,7 +138,7 @@ local function forgeCatalog()
 	for id, T in pairs(C.Smithing.Types) do
 		if not T.cut and T.metals then
 			table.insert(types, { id = id, name = T.name or id })
-			for _, m in ipairs(T.metals) do
+			for _, m in ipairs(metalsOf(id, T)) do
 				if not seen[m] and C.Materials[m] then
 					seen[m] = true
 					table.insert(metals, { id = m, name = C.Materials[m].name or m, lvl = C.Materials[m].smith or 0 })
@@ -159,7 +167,7 @@ local function craftCatalog()
 		for typeId, T in pairs(C.Smithing.Types) do
 			if not T.cut and T.metals then
 				local group = { id = typeId, name = T.name or typeId, kind = T.kind or "material", gems = T.gems and true or false, rows = {} }
-				for _, m in ipairs(T.metals) do
+				for _, m in ipairs(metalsOf(typeId, T)) do
 					local base = typeId .. "_" .. m
 					local def = ItemData.Items[base .. "@Common"]
 					if def then
@@ -219,6 +227,38 @@ local function craftCatalog()
 	return { forged = forged, items = catList, grades = forge and forge.grades or { "Common" }, gems = forge and forge.gems or {},
 		recipes = ServerStorage:FindFirstChild("CraftDebug") ~= nil and game:GetService("ServerScriptService"):FindFirstChild("RecipeService") ~= nil }
 end
+
+-- [ElysiumLore] lore NPCs, quest objects and townsfolk join the NPC list; the Lore tab reads loreCatalog
+local function loreCatalog()
+	local hook = ServerStorage:FindFirstChild("LoreAdmin")
+	if not hook then return nil end
+	local ok, res = pcall(function() return hook:Invoke("catalog") end)
+	return ok and res or nil
+end
+local function loreEntities()
+	local list = table.clone(ENTITIES)
+	local lore = loreCatalog()
+	for _, n in ipairs(lore and lore.npcs or {}) do
+		table.insert(list, { id = "lore:" .. n.id, name = n.name, desc = n.desc })
+	end
+	return list
+end
+-- [ElysiumLore] end
+
+-- [ElysiumCreatures] every creature body filed in ReplicatedStorage.Creatures is listed here by itself
+local CREATURE_STATES = { "still", "speaking", "fighting", "letting_go" }
+local CREATURE_LEAVES = 10 -- seconds it takes to let its host go
+
+local function creatureList()
+	local list = {}
+	local folder = ReplicatedStorage:FindFirstChild("Creatures")
+	for _, body in ipairs(folder and folder:GetChildren() or {}) do
+		table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name })
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	return list
+end
+-- [ElysiumCreatures] end
 
 local function currencyList()
 	local list = {}
@@ -282,7 +322,9 @@ local function catalog()
 		breeds = breeds,
 		iconics = iconics,
 		rarities = { "common", "uncommon", "rare", "legendary" },
-		entities = ENTITIES,
+		entities = loreEntities(), -- [ElysiumLore]
+		creatures = creatureList(), -- [ElysiumCreatures]
+		lore = loreCatalog(),
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
@@ -303,7 +345,10 @@ local function groundAt(pos, ignore)
 	return hit and hit.Position or pos
 end
 
--- the i-th of n spots in an arc in front of the player
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Include
+
+-- the i-th of n spots in an arc in front of the player, clear of earlier spawns
 local function spotFor(player, i, n, dist)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
@@ -313,8 +358,16 @@ local function spotFor(player, i, n, dist)
 	local spread = n > 1 and math.rad(70) or 0
 	local a = n > 1 and (-spread / 2 + spread * (i - 1) / (n - 1)) or 0
 	local dir = CFrame.Angles(0, a, 0):VectorToWorldSpace(look)
-	local pos = groundAt(root.Position + dir * (dist or 9), { player.Character })
-	return pos, look
+	-- step outwards until the spot is clear of anything the menu spawned before
+	overlap.FilterDescendantsInstances = CollectionService:GetTagged(TAG)
+	for ring = 0, 3 do
+		for _, turn in ipairs(SPOT_TURNS) do
+			local d = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(dir)
+			local pos = groundAt(root.Position + d * ((dist or 9) + ring * SPOT_CLEAR), { player.Character })
+			if pos and #workspace:GetPartBoundsInRadius(pos, SPOT_CLEAR / 2, overlap) == 0 then return pos, look end
+		end
+	end
+	return groundAt(root.Position + dir * (dist or 9), { player.Character }), look
 end
 
 local function mark(model, player)
@@ -329,7 +382,6 @@ end
 local function nameTag(horse, h)
 	local head = horse:FindFirstChild("Head")
 	if not head then return end
-	local hex = ({ common = "#b9ad95", uncommon = "#7c9c84", rare = "#6f8fa6", legendary = "#c9a14a", unique = "#b07cc6" })[h.rarity]
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HorseTag"
 	gui.Size = UDim2.fromOffset(200, 40)
@@ -337,24 +389,19 @@ local function nameTag(horse, h)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
 	gui.Parent = head
+	-- text on the world: ink with the world halo. Rarity is not shown by colour alone.
 	local n = Instance.new("TextLabel")
 	n.BackgroundTransparency = 1
 	n.Size = UDim2.new(1, 0, 0, 22)
-	n.FontFace = Font.new(Font.fromEnum(Enum.Font.Garamond).Family, Enum.FontWeight.Bold)
-	n.TextSize = 20
-	n.TextColor3 = Color3.fromHex(hex or "#e8ddc8")
-	n.TextStrokeTransparency = 0.55
+	Theme.worldLabel(n, "CardTitle")
 	n.Text = h.name
 	n.Parent = gui
 	local b = Instance.new("TextLabel")
 	b.BackgroundTransparency = 1
 	b.Position = UDim2.fromOffset(0, 21)
 	b.Size = UDim2.new(1, 0, 0, 16)
-	b.FontFace = Font.new(Font.fromEnum(Enum.Font.SourceSans).Family, Enum.FontWeight.SemiBold)
-	b.TextSize = 13
-	b.TextColor3 = Color3.fromHex("#e8ddc8")
-	b.TextStrokeTransparency = 0.6
-	local breed = H.Breeds[h.breed] and H.Breeds[h.breed].name or h.breed
+	Theme.worldLabel(b, "HudLabel")
+	local breed = H.Breeds[h.breed] and H.Breeds[h.breed].name or h.breed or "Horse"
 	b.Text = string.upper((h.iconic and "Iconic · " or "") .. breed .. " · spawned")
 	b.Parent = gui
 end
@@ -490,6 +537,12 @@ end
 
 handlers.SpawnEntity = function(player, opts)
 	opts = type(opts) == "table" and opts or {}
+	if type(opts.kind) == "string" and string.sub(opts.kind, 1, 5) == "lore:" then -- [ElysiumLore]
+		local hook = ServerStorage:FindFirstChild("LoreAdmin")
+		if not hook then return { ok = false, msg = "The lore system is not installed." } end
+		local ok, res = pcall(function() return hook:Invoke("spawn", player, { id = string.sub(opts.kind, 6) }) end)
+		return ok and res or { ok = false, msg = "Lore error: " .. tostring(res) }
+	end
 	local kind = opts.kind
 	local n = count(opts.count)
 	if kind == "horse" then
@@ -517,6 +570,73 @@ handlers.SpawnEntity = function(player, opts)
 	end
 	if made == 0 then return { ok = false, msg = "Nothing spawned (see the output)." } end
 	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "NPC" or "NPCs") }
+end
+
+-- [ElysiumCreatures] a creature on a sleeping host (passive) or a fighting one; and the mood of those you spawned
+handlers.SpawnCreature = function(player, id, fights)
+	local listed = nil
+	for _, c in ipairs(creatureList()) do if c.id == id then listed = c end end
+	local module = ReplicatedStorage:FindFirstChild("CreatureVisuals")
+	local hook = ServerStorage:FindFirstChild("SpawnDummy")
+	if not (listed and module) then return { ok = false, msg = "This creature is not installed." } end
+	if not hook then return { ok = false, msg = "Combat (CombatServer) has no SpawnDummy hook." } end
+	local body = ReplicatedStorage.Creatures[id]
+	local pos, look = spotFor(player, 1, 1, 12)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local weapon = body:GetAttribute("Weapon")
+	local armed = weapon ~= nil and WEAPONS[weapon] ~= nil
+	local ok, model = pcall(function()
+		return hook:Invoke(pos + Vector3.new(0, 3, 0), { mode = fights and "bandit" or "passive", weapon = armed and weapon or nil, respawn = false,
+			knockdown = false, yields = true, hit = body:GetAttribute("HitRadius") and { radius = body:GetAttribute("HitRadius"), below = body:GetAttribute("HitBelow"),
+				above = body:GetAttribute("HitAbove"), back = body:GetAttribute("HitBack") } or nil })
+	end)
+	if not (ok and model) then return { ok = false, msg = "Nothing spawned: " .. tostring(model) } end
+	mark(model, player)
+	model:PivotTo(CFrame.lookAt(model:GetPivot().Position, model:GetPivot().Position - look)) -- it faces you
+	model:SetAttribute("KeeperState", fights and "fighting" or "still")
+	local worn, err = pcall(function() require(module).attach(model, id) end)
+	if not worn then
+		model:Destroy()
+		return { ok = false, msg = "It could not be put together: " .. tostring(err) }
+	end
+	if not armed then -- SpawnDummy hands out a random weapon; a host's hands are empty
+		for _, n in ipairs({ "EquippedWeapon", "OffHandWeapon" }) do
+			local held = model:FindFirstChild(n)
+			if held then held:Destroy() end
+		end
+	end
+	model:GetAttributeChangedSignal("KeeperState"):Connect(function()
+		if model:GetAttribute("KeeperState") ~= "letting_go" then return end
+		task.wait(CREATURE_LEAVES)
+		if model:GetAttribute("KeeperState") == "letting_go" then model:Destroy() end
+	end)
+	model:GetAttributeChangedSignal("Yielded"):Connect(function() -- beaten: CombatServer leaves it at 1 health
+		if model:GetAttribute("Yielded") then model:SetAttribute("KeeperState", "letting_go") end
+	end)
+	return { ok = true, msg = listed.name .. (fights and " spawned: it will attack." or " spawned.") }
+end
+
+handlers.CreatureMood = function(player, state)
+	if not table.find(CREATURE_STATES, state) then return { ok = false, msg = "Unknown mood." } end
+	local n = 0
+	for _, m in ipairs(CollectionService:GetTagged(TAG)) do
+		if m.Parent and m:GetAttribute("SpawnedBy") == player.UserId and m:GetAttribute("KeeperState") then
+			m:SetAttribute("KeeperState", state)
+			n += 1
+		end
+	end
+	return { ok = n > 0, msg = n > 0 and ("Changed %d."):format(n) or "Spawn a creature first." }
+end
+-- [ElysiumCreatures] end
+
+-- [ElysiumLore] quest stages, standing, oaths and quest fights for testing (Lore tab)
+handlers.Lore = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("LoreAdmin")
+	if not hook then return { ok = false, msg = "The lore system is not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown lore tool." } end
+	local ok, res = pcall(function() return hook:Invoke(op, player, args) end)
+	if not ok then return { ok = false, msg = "Lore error: " .. tostring(res) } end
+	return res
 end
 
 handlers.Clear = function(player, mine)
@@ -620,6 +740,70 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
+handlers.CastSpell = function(player, spellId)
+	local hook = ServerStorage:FindFirstChild("CastSpell")
+	if not hook then return { ok = false, msg = "Magic is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	local ok, reason = hook:Invoke(player.Character, tostring(spellId))
+	if not ok then return { ok = false, msg = tostring(reason or "Refused.") } end
+	return { ok = true, msg = "Casting " .. tostring(spellId) .. "." }
+end
+
+-- [ElysiumMagic] for testing healing: breaks every limb region of your character
+handlers.BreakLimbs = function(player)
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	for _, region in ipairs({ "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Torso" }) do
+		hook:Invoke(player.Character, region, 1000)
+	end
+	return { ok = true, msg = "Limbs broken." }
+end
+
+-- [ElysiumMagic] for testing healing: one injury of every kind (a = "Bruise" | "Wound" | "Break" | "Mix")
+local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
+local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
+local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
+-- [ElysiumWounds] optional cause for every region at once, to see each wound on skin, cloth and every armour material
+local INJURY_CAUSES = { cut = true, pierce = true, blunt = true }
+handlers.Injure = function(player, kind, by)
+	if by ~= nil and not INJURY_CAUSES[by] then return { ok = false, msg = "Unknown cause." } end
+	local hook = ServerStorage:FindFirstChild("DamageLimb")
+	local heal = ServerStorage:FindFirstChild("HealLimbs")
+	if not hook then return { ok = false, msg = "Limb damage is not installed." } end
+	if not player.Character then return { ok = false, msg = "You have no character." } end
+	if kind ~= "Mix" and not INJURY_DAMAGE[kind] then return { ok = false, msg = "Unknown injury." } end
+	if heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time
+	for region, mixed in pairs(INJURY_MIX) do
+		player.Character:SetAttribute("LimbHurt_" .. region, by or INJURY_BY[region]) -- what made it, as a real hit would say
+		hook:Invoke(player.Character, region, INJURY_DAMAGE[kind == "Mix" and mixed or kind])
+	end
+	return { ok = true, msg = "Injured: " .. string.lower(kind) .. (if by then " by " .. by else "") .. "." }
+end
+
+-- [ElysiumTraverse] swing bars and hook rings in front of you, for testing pole swing and the grappling hook
+handlers.TraverseCourse = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnTraverseCourse")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hook then return { ok = false, msg = "Pole swing and grapple are not installed." } end
+	if not root then return { ok = false, msg = "You have no character." } end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local origin = CFrame.lookAlong(root.Position - Vector3.new(0, 3, 0), if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis)
+	hook:Invoke(origin)
+	return { ok = true, msg = "Swing bars and hook rings are ahead of you." }
+end
+
+-- [ElysiumLoot] a bag of a few random items on the ground ahead, for testing drops and looting
+handlers.LootBag = function(player)
+	local hook = ServerStorage:FindFirstChild("SpawnLootBag")
+	if not hook then return { ok = false, msg = "Loot bags are not installed." } end
+	local pos = spotFor(player, 1, 1, 6)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local id = hook:Invoke(pos)
+	return { ok = id ~= nil, msg = id and "A loot bag lies ahead of you." or "Could not make a bag." }
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end
@@ -721,8 +905,11 @@ local function chip(text, parent, onClick)
 	local s = new("UIStroke", { Color = C.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	b.Activated:Connect(onClick)
 	local function set(on)
-		b.TextColor3 = on and C.Accent or C.Muted
-		s.Color = on and C.Accent or C.Line
+		-- the current choice: wine-wash ground, wine-soft border, ink text
+		b.BackgroundColor3 = C.Wine
+		b.BackgroundTransparency = on and UI.Alpha.Wash or 1
+		b.TextColor3 = on and C.WineOnSurface or C.InkSoft
+		s.Color = on and C.WineSoft or C.Rule
 	end
 	return b, set
 end
@@ -822,8 +1009,8 @@ gui.Enabled = false
 
 local window = UI.panel({
 	Name = "Window",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -UI.Size.HudMargin, 0.5, 0),
 	Size = UDim2.fromOffset(900, 620),
 	Parent = root,
 })
@@ -843,7 +1030,7 @@ new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = U
 
 local body = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 130), Size = UDim2.new(1, -48, 1, -180) }, window)
 
-local status = label("", 14, C.Accent2, UI.Font.Label, window, {
+local status = label("", 14, C.InkSoft, UI.Font.Label, window, {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -14), Size = UDim2.new(1, -52, 0, 20),
 	TextTruncate = Enum.TextTruncate.AtEnd,
 })
@@ -853,7 +1040,7 @@ local function say(msg, good)
 	statusToken += 1
 	local token = statusToken
 	status.Text = msg or ""
-	status.TextColor3 = good == false and C.Danger or C.Accent2
+	status.TextColor3 = good == false and C.Alarm or C.InkSoft
 	task.delay(6, function() if statusToken == token then status.Text = "" end end)
 end
 
@@ -915,7 +1102,7 @@ local function build()
 		if it.hidden then continue end
 		local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 		local caption = string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. (it.stack > 1 and ("  ·  stacks to " .. it.stack) or "") .. "  ·  " .. it.id)
-		local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, itemCount()) end } }
+		local buttons = { { text = "Give", onClick = function() call("GiveItem", it.id, itemCount()) end } }
 		if it.stack > 1 then
 			table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", it.id, it.stack) end })
 		end
@@ -961,7 +1148,7 @@ local function build()
 	label("ICONIC HORSES", 12, C.Muted, UI.Font.LabelBold, hscroll, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
 	for i, ic in ipairs(cat.iconics) do
 		row(hscroll, ic.name, rarityColor("unique"), string.upper("Iconic  ·  " .. ic.breed), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = ic.id }) end },
 			{ text = "Stable", width = 74, onClick = function() call("GiveHorse", { iconic = ic.id }) end },
 		}, 10 + i)
 	end
@@ -1005,7 +1192,7 @@ local function build()
 			for _, r in ipairs(g.rows) do
 				order += 1
 				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
-					{ text = "Give", variant = "primary", onClick = function()
+					{ text = "Give", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
 						call("GiveItem", id, craftCount())
@@ -1020,7 +1207,7 @@ local function build()
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do
 				order += 1
-				local buttons = { { text = "Give", variant = "primary", onClick = function() call("GiveItem", r.id, craftCount()) end } }
+				local buttons = { { text = "Give", onClick = function() call("GiveItem", r.id, craftCount()) end } }
 				if r.stack > 1 then
 					table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", r.id, r.stack) end })
 				end
@@ -1084,7 +1271,7 @@ local function build()
 			anyHidden = true
 			local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
 			row(hs, it.name, rarityColor(it.rarity), string.upper(rarity .. "  ·  " .. (it.caption or it.kind) .. "  ·  " .. it.id), {
-				{ text = "Give", variant = "primary", onClick = function() call("GiveItem", it.id, 1) end },
+				{ text = "Give", onClick = function() call("GiveItem", it.id, 1) end },
 			}, 20 + i)
 		end
 	end
@@ -1103,7 +1290,7 @@ local function build()
 	for i, c in ipairs(cat.currencies) do
 		local r = new("Frame", { BackgroundColor3 = C.Panel2, BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 92), LayoutOrder = i }, cl)
 		new("UICorner", { CornerRadius = UDim.new(0, 3) }, r)
-		label(c.name, 20, C.Accent, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, 0, 0, 24) })
+		label(c.name, 17, C.Ink, UI.Font.Display, r, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.5, 0, 0, 24) })
 		label(string.upper(c.desc), 12, C.Muted, UI.Font.Label, r, { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(0.6, 0, 0, 16) })
 		local have = label("", 15, C.Ink, UI.Font.LabelBold, r, {
 			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(220, 22), TextXAlignment = Enum.TextXAlignment.Right,
@@ -1136,7 +1323,7 @@ local function build()
 	end
 	for i, m in ipairs(cat.bossMounts) do
 		row(rs, m.name, rarityColor("unique"), string.upper("Never rolled  ·  " .. m.breed .. (m.source and ("  ·  from " .. m.source) or "")), {
-			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
+			{ text = "Spawn", onClick = function() call("SpawnHorse", { iconic = m.id }) end },
 			{ text = "To stable", width = 96, onClick = function() call("GrantMount", m.id) end },
 		}, 1 + i)
 	end
@@ -1147,7 +1334,7 @@ local function build()
 	end
 	for i, p in ipairs(cat.pets) do
 		row(rs, p.name, rarityColor(p.rarity), string.upper("Pet" .. (p.source and ("  ·  from " .. p.source) or "")), {
-			{ text = "Give", variant = "primary", onClick = function() call("GrantPet", p.id) end },
+			{ text = "Give", onClick = function() call("GrantPet", p.id) end },
 		}, 101 + i)
 	end
 
@@ -1166,13 +1353,30 @@ local function build()
 	local nlist = scroller(npcs, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 1, -104) })
 	for i, e in ipairs(cat.entities) do
 		local r = row(nlist, e.name, e.id == "bandit" and C.Danger or C.Ink, string.upper(e.desc), {
-			{ text = "Spawn", variant = "primary", onClick = function()
+			{ text = "Spawn", onClick = function()
 				local w = getWeapon()
 				call("SpawnEntity", { kind = e.id, weapon = w ~= "random" and w or nil, count = npcCount() })
 			end },
 		}, i)
 		r.Size = UDim2.new(1, 0, 0, 44)
 	end
+
+	-- [ElysiumCreatures] every creature body in ReplicatedStorage.Creatures
+	for i, c in ipairs(cat.creatures or {}) do
+		row(nlist, c.name, nil, "CREATURE ON ITS HOST", {
+			{ text = "Spawn", variant = "primary", onClick = function() call("SpawnCreature", c.id) end },
+			{ text = "Hostile", width = 80, onClick = function() call("SpawnCreature", c.id, true) end },
+		}, 200 + i).Size = UDim2.new(1, 0, 0, 44)
+	end
+	if cat.creatures and #cat.creatures > 0 then
+		row(nlist, "Creature mood", nil, "THE CREATURES YOU SPAWNED", {
+			{ text = "Still", width = 64, onClick = function() call("CreatureMood", "still") end },
+			{ text = "Speak", width = 70, onClick = function() call("CreatureMood", "speaking") end },
+			{ text = "Fight", width = 64, onClick = function() call("CreatureMood", "fighting") end },
+			{ text = "Let go", width = 74, onClick = function() call("CreatureMood", "letting_go") end },
+		}, 300).Size = UDim2.new(1, 0, 0, 44)
+	end
+	-- [ElysiumCreatures] end
 
 	-- Tools ---------------------------------------------------------------
 	local tools = addTab("Tools", 8)
@@ -1181,7 +1385,74 @@ local function build()
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
+	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
+	if okSpells and type(spellData) == "table" then
+		for i, id in ipairs(spellData.Order) do
+			local spell = spellData.Spells[id]
+			row(tl, "Spell: " .. spell.name, nil, spell.caption, { { text = "Cast", variant = "primary", onClick = function() call("CastSpell", id) end } }, 10 + i)
+		end
+		row(tl, "Break my limbs", nil, "FOR TESTING HEALING AND LIMB REGROWTH", { { text = "Break", onClick = function() call("BreakLimbs") end } }, 30)
+		row(tl, "Injure me", nil, "EVERY BODY REGION: BRUISES, WOUNDS, BREAKS OR A MIX", {
+			{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise") end },
+			{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound") end },
+			{ text = "Break", width = 80, onClick = function() call("Injure", "Break") end },
+			{ text = "Mix", width = 70, onClick = function() call("Injure", "Mix") end },
+		}, 31)
+		-- [ElysiumWounds] one cause on every region, to check each wound look on skin, cloth and armour
+		for i, cause in ipairs({ { "cut", "Cut" }, { "pierce", "Stab" }, { "blunt", "Blunt" } }) do
+			local by = cause[1]
+			row(tl, "Injure me: " .. string.lower(cause[2]), nil, "EVERY REGION, ONE CAUSE: " .. string.upper(cause[2]) .. " WOUNDS ON SKIN, CLOTH OR ARMOUR", {
+				{ text = "Bruise", width = 80, onClick = function() call("Injure", "Bruise", by) end },
+				{ text = "Wound", width = 80, onClick = function() call("Injure", "Wound", by) end },
+				{ text = "Break", width = 80, onClick = function() call("Injure", "Break", by) end },
+			}, 33 + i)
+		end
+	end -- [ElysiumMagic] end
+	-- [ElysiumTraverse] test course for pole swing and the grappling hook
+	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
+	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
+	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 
+	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
+	if cat.lore then
+		local lt = addTab("Lore", 9)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		row(ll, "Reset my story", C.Danger, "CLEAR QUESTS, FLAGS, STANDING AND OATHS OF THIS CHARACTER", {
+			{ text = "Reset", onClick = function() call("Lore", "resetAll") end },
+		}, nextO())
+		row(ll, "Journal", nil, "OPEN THE JOURNAL (O)", { { text = "Open", onClick = function() if _G.LoreUI then _G.LoreUI.journal(true) end end } }, nextO())
+		for _, q in ipairs(cat.lore.quests) do
+			row(ll, "Quest: " .. q.title, nil, string.upper(q.region), {
+				{ text = "Back", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "back" }) end },
+				{ text = "Next", width = 64, variant = "primary", onClick = function() call("Lore", "stage", { quest = q.id, how = "next" }) end },
+				{ text = "Done", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "done" }) end },
+				{ text = "Reset", width = 64, onClick = function() call("Lore", "stage", { quest = q.id, how = "reset" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.foes) do
+			row(ll, "Quest fight: " .. f.name, C.Danger, string.upper(f.quest), {
+				{ text = "Spawn", onClick = function() call("Lore", "foe", { id = f.id }) end },
+			}, nextO())
+		end
+		for _, fe in ipairs(cat.lore.feuds or {}) do -- [ElysiumLore] feuds (faction PvP missions)
+			row(ll, "Feud: " .. fe.title, nil, string.upper(fe.faction) .. " · " .. fe.marks .. " MARKS (SWEAR FIRST)", {
+				{ text = "Take", width = 56, onClick = function() call("Lore", "feud", { how = "take", id = fe.id }) end },
+				{ text = "+Mark", width = 60, variant = "primary", onClick = function() call("Lore", "feud", { how = "mark" }) end },
+				{ text = "Drop", width = 56, onClick = function() call("Lore", "feud", { how = "drop" }) end },
+				{ text = "No wait", width = 72, onClick = function() call("Lore", "feud", { how = "cooldown" }) end },
+			}, nextO())
+		end
+		for _, f in ipairs(cat.lore.factions) do
+			row(ll, "Standing: " .. f.name, nil, string.upper(f.bloc), {
+				{ text = "-500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = -500 }) end },
+				{ text = "+500", width = 60, onClick = function() call("Lore", "rep", { faction = f.id, amount = 500 }) end },
+				{ text = "Swear", width = 64, onClick = function() call("Lore", "swear", { faction = f.id }) end },
+			}, nextO())
+		end
+	end -- [ElysiumLore] end
 	showTab("Items")
 	built = true
 	return true

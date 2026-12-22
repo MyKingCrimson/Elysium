@@ -436,28 +436,33 @@ class Limb:
         self.flat, self.kind = flat, kind
         self.length = float(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1).sum())
 
-    def _i(self, s):
-        return min(max(int(round(s * (len(self.q) - 1))), 0), len(self.q) - 1)
+    def _at(self, s):
+        """Middle, radius, direction and side at a share s of the length, blended between the samples: steps would show as rings."""
+        f = min(max(s, 0), 1) * (len(self.q) - 1)
+        i = min(int(f), len(self.q) - 2)
+        q, t, a = ((1 - f + i) * v[i] + (f - i) * v[i + 1] for v in (self.q, self.t, self.a))
+        t = t / np.linalg.norm(t)
+        a = a - t * a.dot(t)
+        return q[:3], float(q[3]), t, a / np.linalg.norm(a)
 
     def axis(self, s):
-        i = self._i(s)
-        return self.q[i, :3], self.t[i]
+        middle, _, t, _ = self._at(s)
+        return middle, t
 
     def radius(self, s):
-        return float(self.q[self._i(s), 3])
+        return self._at(s)[1]
 
     def point(self, s, t):
-        i = self._i(s)
-        a, d, r = self.a[i], self.t[i], self.q[i, 3]
+        middle, r, d, a = self._at(s)
         an = 2 * math.pi * t
         out = a * math.cos(an) + np.cross(d, a) * math.sin(an) * self.flat
         if self.kind == "arm":
             c = _mix(ARM, .66 - .16 * math.sin(an + .6))
             soft = max(0, 1 - s / .16)  # the first part is still body
             c = c * (1 - soft) + _mix(FLESH, .75) * soft
-            return self.q[i, :3] + out * r, c, ROUGH["arm"]
+            return middle + out * r, c, ROUGH["arm"]
         step = (s * 13) % 1
-        return self.q[i, :3] + out * r * (.95 + .13 * step), _mix(NAIL, .3 + .7 * step), ROUGH["nail"]
+        return middle + out * r * (.95 + .13 * step), _mix(NAIL, .3 + .7 * step), ROUGH["nail"]
 
 
 def crooked(path, radius) -> Limb:
@@ -518,7 +523,7 @@ def pieces() -> list[dict]:
                 for h, (z, r, thick) in enumerate(((.60, .80, .23), (.90, .72, .28), (1.2, .6, .3))):
                     path = [centre + np.array((r * math.sin(w), -r * math.cos(w) * (1 if math.cos(w) < 0 else .55) + .1 * h, z + .05 * math.sin(3 * w + h))) for w in np.linspace(math.pi * .3, math.pi * 1.7, 9)]
                     roll = Limb(path, [thick] * 9, 1, "roll")
-                    skin = lambda s, t, roll=roll: (_roll_point(roll, s, t), _mix(FLESH, .62 + .2 * _clouds(roll.q[roll._i(s), :3], 3)), ROUGH["flesh"])  # noqa: E731
+                    skin = lambda s, t, roll=roll: (_roll_point(roll, s, t), _mix(FLESH, .62 + .2 * _clouds(roll.axis(s)[0], 3)), ROUGH["flesh"])  # noqa: E731
                     tube(m, skin, roll.radius, roll.axis, 0, 1, 60 if fine else 6, 24 if fine else 4, 3.4, 1.4, at=at)
                     at += GAP * 6
 
@@ -683,9 +688,9 @@ def swells(parts: list[dict]) -> tuple[dict, dict]:
 
 
 def _roll_point(roll: Limb, s, t):
-    i = roll._i(s)
+    middle, r, d, a = roll._at(s)
     an = 2 * math.pi * t
-    return roll.q[i, :3] + (roll.a[i] * math.cos(an) + np.cross(roll.t[i], roll.a[i]) * math.sin(an)) * roll.q[i, 3]
+    return middle + (a * math.cos(an) + np.cross(d, a) * math.sin(an)) * r
 
 
 def fan_plate(m: Mesh, fine, centre, up, along, length, wide, at):
