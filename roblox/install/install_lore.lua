@@ -5921,6 +5921,8 @@ local objects: { Object } = {
 -- Condition; the player for whom it holds no longer sees them.
 local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 	{ id = "HearthholmBedroll", goneWhen = FREED }, -- nobody sleeps on the green once the keep is open
+	-- the lord's pyre burns from the moment this player has lit it until the village has its people back
+	{ id = "HearthholmPyreFire", goneWhen = { any = { { stageBefore = { quest = "sealed_keep", stage = "household" } }, FREED } } },
 }
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
@@ -5937,7 +5939,8 @@ script(shared, "ModuleScript", "LifeActs", [=[
 --!strict
 -- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
 --   layer (Locomotion) that already breathes, walks and looks about.
--- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward.
+-- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
+--   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
 -- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
@@ -5959,58 +5962,64 @@ local acts: { [string]: Act } = {
 	stand = { pose = {} },
 	play = { pose = {} }, -- children: LifePath runs them about, the movement layer does the rest
 	-- hands low in front, a word now and then with one hand
-	talk = { pose = { RS = { 24, -14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
+	talk = { pose = { RS = { 24, 14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
 	-- long pulls through the rows
-	rake = { pose = { RS = { 46, -10, 0 }, RE = { 40, 0, 0 }, LS = { 62, 12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
+	rake = { pose = { RS = { 46, 10, 0 }, RE = { 40, 0, 0 }, LS = { 62, -12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
-		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.4, -2.8, -3.6 } } },
+		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.8, -2.9, -2.6 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
 	-- hand over hand on the well rope
-	draw = { pose = { RS = { 74, -16, 0 }, RE = { 44, 0, 0 }, LS = { 74, 16, 0 }, LE = { 44, 0, 0 }, W = { -8, 0, 0 }, N = { -12, 0, 0 } },
+	draw = { pose = { RS = { 74, 16, 0 }, RE = { 44, 0, 0 }, LS = { 74, -16, 0 }, LE = { 44, 0, 0 }, W = { -8, 0, 0 }, N = { -12, 0, 0 } },
 		swing = { RS = { 26, 0, 0, 0.55, 0 }, LS = { 26, 0, 0, 0.55, 0.5 }, W = { 5, 0, 0, 1.1, 0 } } },
 	-- one hand offers, the other counts
-	trade = { pose = { RS = { 58, 8, 0 }, RE = { 28, 0, 0 }, LS = { 30, 14, 0 }, LE = { 62, 0, 0 } },
+	trade = { pose = { RS = { 58, 8, 0 }, RE = { 28, 0, 0 }, LS = { 30, -14, 0 }, LE = { 62, 0, 0 } },
 		swing = { RS = { 10, 6, 0, 0.23, 0 }, LE = { 8, 0, 0, 0.6, 0.2 }, N = { 0, 10, 0, 0.17, 0 } } },
 	-- net or cloth in the lap, small quick hands
-	mend = { pose = sitting({ RS = { 40, -16, 0 }, RE = { 64, 0, 0 }, LS = { 40, 16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
+	mend = { pose = sitting({ RS = { 40, 16, 0 }, RE = { 64, 0, 0 }, LS = { 40, -16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
 		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
 	-- hammer up, then down hard: two swings of different speed never look like a clock
-	hammer = { pose = { RS = { 78, 0, 0 }, RE = { 62, 0, 0 }, LS = { 40, 8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
-		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 26, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
-		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0, 0.8, -2.9 } } },
-	sweep = { pose = { RS = { 44, -12, 0 }, RE = { 48, 0, 0 }, LS = { 36, 14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
-		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 6, 8, 0, 0.5, 0 }, LS = { 6, 8, 0, 0.5, 0 } } },
+	hammer = { pose = { RS = { 66, 44, 0 }, RE = { 60, 0, 0 }, LS = { 40, -8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
+		swing = { RS = { 34, 0, 0, 0.75, 0 }, RE = { 30, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
+		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0.45, 0.25, -1.6 } } },
+	sweep = { pose = { RS = { 44, 12, 0 }, RE = { 48, 0, 0 }, LS = { 36, -14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
+		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 3, 8, 0, 0.5, 0 }, LS = { 3, 8, 0, 0.5, 0 } }, tool = "broom" },
+	-- a book open in both hands, and now and then a look up from the page
+	read = { pose = { RS = { 44, 18, 0 }, RE = { 50, 0, 0 }, LS = { 44, -18, 0 }, LE = { 50, 0, 0 }, N = { -16, 0, 0 } },
+		swing = { N = { 4, 5, 0, 0.08, 0 }, RE = { 3, 0, 0, 0.11, 0.4 } }, tool = "book" },
+	-- arms folded, weight on one foot: watching a gate or a gang at work
+	fold = { pose = { RS = { 34, 34, 0 }, RE = { 74, 0, 0 }, LS = { 34, -34, 0 }, LE = { 74, 0, 0 }, N = { 2, 0, 0 } },
+		swing = { N = { 0, 16, 0, 0.06, 0 }, W = { 0, 3, 1.5, 0.05, 0.3 } } },
 	-- on one knee, a coin pushed into the road with the thumb, and a moment more
 	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
-		RS = { 48, -12, 0 }, RE = { 30, 0, 0 }, LS = { 26, 6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
+		RS = { 48, 12, 0 }, RE = { 30, 0, 0 }, LS = { 26, -6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
 	-- on one knee at a wall: mortar on, stroke, and look at it
 	lay = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -8, 0, 0 }, N = { -10, 0, 0 },
-		RS = { 66, -8, 0 }, RE = { 26, 0, 0 }, LS = { 40, 8, 0 }, LE = { 30, 0, 0 } },
+		RS = { 66, 8, 0 }, RE = { 26, 0, 0 }, LS = { 40, -8, 0 }, LE = { 30, 0, 0 } },
 		swing = { RS = { 6, 16, 0, 0.36, 0 }, W = { 3, 6, 0, 0.36, 0.1 }, N = { 3, 5, 0, 0.09, 0 } }, kneel = true, tool = "trowel" },
-	pray = { pose = { RS = { 44, -30, 0 }, RE = { 68, 0, 0 }, LS = { 44, 30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
+	pray = { pose = { RS = { 44, 30, 0 }, RE = { 68, 0, 0 }, LS = { 44, -30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
-	sit = { pose = sitting({ RS = { 28, -6, 0 }, RE = { 26, 0, 0 }, LS = { 28, 6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
+	sit = { pose = sitting({ RS = { 28, 6, 0 }, RE = { 26, 0, 0 }, LS = { 28, -6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
 	-- down on the verge, arms on the knees
 	sit_ground = { pose = { RH = { 112, 0, 8 }, LH = { 104, 0, -8 }, RK = { -78, 0, 0 }, LK = { -66, 0, 0 }, W = { -12, 0, 0 }, N = { -14, 0, 0 },
-		RS = { 62, -6, 0 }, RE = { 22, 0, 0 }, LS = { 58, 6, 0 }, LE = { 24, 0, 0 } }, swing = { N = { 3, 7, 0, 0.06, 0 } }, ground = true },
+		RS = { 62, 6, 0 }, RE = { 22, 0, 0 }, LS = { 58, -6, 0 }, LE = { 24, 0, 0 } }, swing = { N = { 3, 7, 0, 0.06, 0 } }, ground = true },
 	-- a cup to the mouth, slowly, and down again
-	drink = { pose = sitting({ RS = { 42, -10, 0 }, RE = { 66, 0, 0 }, LS = { 26, 6, 0 }, LE = { 30, 0, 0 } }),
+	drink = { pose = sitting({ RS = { 42, 10, 0 }, RE = { 66, 0, 0 }, LS = { 26, -6, 0 }, LE = { 30, 0, 0 } }),
 		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
 	-- in front of the fire: both palms to the warmth, rubbed together now and then, weight from foot to foot
-	warm = { pose = { RS = { 58, -8, 0 }, RE = { 30, 0, 0 }, LS = { 56, 8, 0 }, LE = { 32, 0, 0 }, W = { -5, 0, 0 }, N = { -8, 0, 0 } },
+	warm = { pose = { RS = { 58, 8, 0 }, RE = { 30, 0, 0 }, LS = { 56, -8, 0 }, LE = { 32, 0, 0 }, W = { -5, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 3, 7, 0, 0.16, 0 }, LS = { 3, -7, 0, 0.16, 0 }, W = { 0, 0, 2.5, 0.05, 0 }, N = { 3, 9, 0, 0.07, 0.4 } } },
 	-- on a bench by the fire, telling somebody about the day
-	sit_talk = { pose = sitting({ RS = { 34, -10, 0 }, RE = { 56, 0, 0 }, LS = { 26, 6, 0 }, LE = { 28, 0, 0 }, W = { -6, 0, 0 } }),
+	sit_talk = { pose = sitting({ RS = { 34, 10, 0 }, RE = { 56, 0, 0 }, LS = { 26, -6, 0 }, LE = { 28, 0, 0 }, W = { -6, 0, 0 } }),
 		swing = { RS = { 10, 4, 0, 0.4, 0 }, RE = { 16, 0, 0, 0.63, 0.3 }, N = { 4, 14, 0, 0.13, 0 } }, sit = true },
 }
 
 -- What the arms do on the way with something in them (LifeProps); the legs go on walking.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
-acts.carry_basket = { pose = { RS = { 40, -14, 0 }, RE = { 58, 0, 0 }, LS = { 40, 14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
-acts.carry_catch = { pose = { RS = { 40, -14, 0 }, RE = { 56, 0, 0 }, LS = { 40, 14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
+acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
+acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
@@ -6021,7 +6030,7 @@ script(shared, "ModuleScript", "LifeData", [=[
 --!strict
 -- Purpose: the day plans of townsfolk, animals and wagons: who is where at which hour, and what they do there.
 -- Dependencies: none (pure data). Spots and lanes come from LifeMaps, acts from LifeActs, the sums from LifePath.
--- Public API: returns { towns = { [town] = Town } }.
+-- Public API: returns { towns = { [town] = Town }, standing = { [spawn id] = { { hour, act } } }, walk = studs per second }.
 --
 -- A plan is a list of { hour they set off, spot (or a list to pick one from each day), what they do there, what they carry there? }; "home" means
 -- indoors and out of sight. days = { plan, plan } alternates between days (a traveller goes up one day, back the next).
@@ -6148,7 +6157,31 @@ local towns: { [string]: Town } = {
 	},
 }
 
-return { towns = towns, walk = WALK }
+-- People whose town has no day plan yet (or not in this place): they stay where they stand and change what they do there by
+-- the hour. Only acts that need nothing around them: no seat, no anvil, no partner. A day plan above wins as soon as it runs.
+local KEEPER = { { 6, "sweep" }, { 8.5, "stand" }, { 13, "read" }, { 15, "stand" }, { 18, "sweep" }, { 19, "stand" } }
+local GUARD = { { 0, "stand" }, { 7, "fold" }, { 11, "stand" }, { 14, "fold" }, { 20, "stand" } }
+local PRIEST = { { 5.5, "pray" }, { 8, "stand" }, { 12, "pray" }, { 13, "read" }, { 16, "stand" }, { 18, "pray" }, { 20.5, "stand" } }
+local TRADER = { { 0, "stand" }, { 7, "trade" }, { 12, "stand" }, { 13.5, "trade" }, { 19, "stand" } }
+local SCHOLAR = { { 0, "stand" }, { 8, "read" }, { 12, "stand" }, { 13, "read" }, { 20, "stand" } }
+local SWEEPER = { { 0, "stand" }, { 6, "sweep" }, { 9, "stand" }, { 17.5, "sweep" }, { 19, "stand" } }
+local ROADHAND = { { 0, "stand" }, { 7, "press" }, { 11.8, "stand" }, { 13, "press" }, { 17.5, "stand" } }
+local FOREMAN = { { 0, "stand" }, { 7, "fold" }, { 9.5, "read" }, { 11, "fold" }, { 18, "stand" } }
+
+local standing: { [string]: { { any } } } = {
+	joe = SWEEPER, shrinekeeper = PRIEST, hh_villager_2 = SWEEPER,
+	aldith = KEEPER, hild = KEEPER, perrin = KEEPER, berit = KEEPER,
+	crew_lead = FOREMAN, dorrin = FOREMAN, sefa = FOREMAN, rw_mason = ROADHAND, rw_coinlayer = ROADHAND, rw_novice = SCHOLAR,
+	ws_priest = PRIEST, ws_paladin = GUARD, gp_pilgrim = ROADHAND,
+	rosamund = SWEEPER, br_maltster = { { 0, "stand" }, { 6, "rake" }, { 11.5, "stand" }, { 13, "rake" }, { 17.5, "stand" } },
+	stallkeeper = TRADER, au_clerk = SCHOLAR, au_watch = GUARD,
+	as_market = TRADER, as_student = SCHOLAR, as_terrace = SWEEPER, orrin = SCHOLAR,
+	ve_guard = GUARD, ve_servant = SWEEPER,
+	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
+	hesper = SCHOLAR,
+}
+
+return { towns = towns, standing = standing, walk = WALK }
 ]=])
 script(shared, "ModuleScript", "LifeFx", [=[
 --!strict
@@ -6497,7 +6530,7 @@ return {
 			{ id = "table_3", x = -6949, y = 124, z = 4738.6, yaw = 50, seat = 1.7 },
 			{ id = "table_4", x = -6955.1, y = 124, z = 4733.5, yaw = 230, seat = 1.7 },
 			{ id = "tavern_door", x = -6959.6, y = 124, z = 4787.8, yaw = 230 },
-			{ id = "forge", x = -7036.5, y = 124.6, z = 4922.1, yaw = -25 },
+			{ id = "forge", x = -7036.1, y = 124.6, z = 4921.3, yaw = -25 },
 			{ id = "shrine", x = -6740.4, y = 118.8, z = 4982.3, yaw = 50 },
 			{ id = "nets", x = -6683.4, y = 2.9, z = 5207.6, yaw = 309 },
 			{ id = "road_in", x = -6849.2, y = 123.9, z = 4535.8, yaw = 104 },
@@ -7157,9 +7190,11 @@ export type Prop = { model: string?, box: { size: { number }, color: string, glo
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
-	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.32, 0 }, turn = { 0, 0, 0 } },
-	-- the bar on the anvil: it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
-	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.1, 0.78, -2.9 }, turn = { 0, 12, 0 } },
+	broom = { model = "PropBroom", part = "RightHand", at = { 0, -0.45, 0.58 }, turn = { -57, 0, 0 } },
+	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 0, 0 } },
+	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.15, -0.1 }, turn = { 30, 0, 0 } },
+	-- the bar on the anvil (its top 2.5 studs up, its middle 2 studs from the smith's spot): it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
+	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.45, 0.16, -1.6 }, turn = { 0, 12, 0 } },
 	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
 	trowel = { model = "PropTrowel", part = "RightHand", at = { 0, -0.25, -0.05 }, turn = { 50, 0, 0 } },
 	coin = { model = "PropCoin", part = "RightHand", at = { 0, -0.24, 0 }, turn = { 0, 0, 0 } },
@@ -7180,7 +7215,9 @@ script(shared, "ModuleScript", "LifeShow", [=[
 -- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
---   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open.
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
+--   low(model) -> boolean: sitting or kneeling, so it must stay posed as far as it can be seen.
+--   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -7336,10 +7373,30 @@ local function nods(now: number)
 	end
 end
 
+-- What somebody without a day plan does where they stand, by the hour.
+local standHour, standAt = 0, -1
+local function standingAct(model: Model): string?
+	local plan = Data.standing[model:GetAttribute("SpawnId") or ""]
+	if not plan then
+		return nil
+	end
+	local now = os.clock()
+	if now - standAt > 1 then
+		standAt, standHour = now, hourNow()
+	end
+	local act = plan[#plan][2] -- before the first row it is still last night
+	for _, row in ipairs(plan) do
+		if standHour >= row[1] then
+			act = row[2]
+		end
+	end
+	return act
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
-	if not cam or next(movers) == nil then
+	if not cam or next(movers) == nil or ReplicatedStorage:GetAttribute("LifePaused") then
 		return
 	end
 	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
@@ -7409,6 +7466,14 @@ local function step(dt: number)
 	end
 end
 
+function M.low(model: Model): boolean
+	local a = acting[model]
+	local b = bodies[model]
+	local w = b and movers[b.id] and b.where
+	local act = w and not w.moving and Acts[w.act] or not w and a and Acts[a.act] or nil
+	return act ~= nil and (act.sit or act.kneel or act.ground) == true
+end
+
 function M.inside(model: Instance): boolean
 	local b = bodies[model :: Model]
 	return b ~= nil and b.inside
@@ -7443,9 +7508,9 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local b = bodies[model]
 	local a = actingOf(model)
 	local now = os.clock()
-	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
+	local talking = model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
 	local w = b and movers[b.id] and b.where
-	local doing = if w then not w.moving and w.act else model:GetAttribute("Act")
+	local doing = if w then not w.moving and w.act else model:GetAttribute("Act") or standingAct(model)
 	local want = doing and not talking and Acts[doing] and doing or "stand"
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
@@ -7555,7 +7620,11 @@ function M.start(shown: (Model, boolean) -> ())
 		end
 	end
 	-- after replication and before drawing, so the server's own coarse steps are never seen
-	RunService.PreRender:Connect(step)
+	RunService.PreRender:Connect(function(dt)
+		debug.profilebegin("LifeShow")
+		step(dt)
+		debug.profileend()
+	end)
 end
 
 return M
@@ -7619,6 +7688,7 @@ C.Npc = {
 C.Idle = {
 	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
 	Range = 90, -- studs from the camera: no NPC is posed beyond this
+	LowRange = 180, -- but one that sits or kneels keeps its pose this far, or it would stand in its bench
 	Max = 16, -- at most this many NPCs posed at once (the nearest)
 	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
 }
@@ -7641,7 +7711,7 @@ C.Life = {
 	NodRange = 9, NodAgain = 25, -- studs between two who pass, and seconds before the same one nods again
 	NodTurn = 1.7, -- seconds the head stays turned to the one they nodded at
 	LookUpSeconds = 3.2, LookUpAgain = 14, -- bent over their work they look up when a player comes near, then carry on
-	StoryTags = { "HearthholmBedroll" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
+	StoryTags = { "HearthholmBedroll", "HearthholmPyreFire" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
 	FreedTag = "HearthholmBedroll", -- once this one is gone, the people of the keep are home and their chimneys smoke
 	BurstRange = 70, -- studs from the camera for sparks and straw
 	Bursts = { -- Count and Rate go by quality level 0 to 3
@@ -8304,6 +8374,7 @@ function S.tick()
 	if not hooks then
 		return
 	end
+	debug.profilebegin("LifeService")
 	openTowns()
 	local now = WorldTime.serverNow()
 	for id in pairs(movers) do
@@ -8321,10 +8392,11 @@ function S.tick()
 			put(id, m, now)
 		end
 	end
+	debug.profileend()
 end
 
 function S.hold(model: Model, on: boolean)
-	if not model:GetAttribute("LifeId") then
+	if not model:GetAttribute("LifeId") and not Data.standing[model:GetAttribute("SpawnId") or ""] then
 		return
 	end
 	local now = WorldTime.serverNow()
@@ -10096,9 +10168,16 @@ UI.InputModeChanged:Connect(function() jButton.Visible = UI.isTouch() end)
 ---------------------------------------------------------------------------------------------------------------------
 -- Hiding what is not part of this player's story yet
 ---------------------------------------------------------------------------------------------------------------------
+local wasOn = setmetatable({}, { __mode = "k" }) -- fires and lights that were on when they were hidden
 local function setShown(inst, shown)
 	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then
+		if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Fire") or d:IsA("Smoke") then
+			if not shown and d.Enabled then
+				wasOn[d], d.Enabled = true, false
+			elseif shown and wasOn[d] then
+				wasOn[d], d.Enabled = nil, true
+			end
+		elseif d:IsA("BasePart") then
 			d.LocalTransparencyModifier = shown and 0 or 1
 		elseif d:IsA("ProximityPrompt") then
 			d.Enabled = shown
@@ -10458,7 +10537,7 @@ local function refreshIdle()
 		-- fighters (a Weapon attribute) belong to CombatClient
 		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
 			local d = (root.Position - eye).Magnitude
-			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
+			if d < (Life.low(m) and IC.LowRange or IC.Range) then table.insert(near, { m = m, root = root, d = d }) end
 		end
 	end
 	table.sort(near, function(a, b) return a.d < b.d end)

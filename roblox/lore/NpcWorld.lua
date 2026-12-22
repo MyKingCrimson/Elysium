@@ -369,6 +369,8 @@ local objects: { Object } = {
 -- Condition; the player for whom it holds no longer sees them.
 local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 	{ id = "HearthholmBedroll", goneWhen = FREED }, -- nobody sleeps on the green once the keep is open
+	-- the lord's pyre burns from the moment this player has lit it until the village has its people back
+	{ id = "HearthholmPyreFire", goneWhen = { any = { { stageBefore = { quest = "sealed_keep", stage = "household" } }, FREED } } },
 }
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }

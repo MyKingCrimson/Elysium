@@ -219,6 +219,14 @@ def rake():
                   [_rod(f"Brace{s}", (0, 0, 1.75), (0.4 * s, 0, 2.28), 0.03, segs=4) for s in (-1, 1)]])
 
 
+def broom():
+    """A besom: a stick with twigs bound round its lower end."""
+    twigs = [_rod(f"Twig{i}", (0.07 * np.cos(a), 0.05 * np.sin(a), -1.5), ((0.3 + 0.05 * (i % 3)) * np.cos(a), 0.2 * np.sin(a), -2.72 - 0.09 * (i % 4)), 0.022, "Timber#8E6B3A~g~s2", segs=4) for i, a in enumerate(np.linspace(0, 2 * np.pi, 11)[:-1])]
+    head = S.turned("Twigs", "Timber", [(0.05, -1.36), (0.13, -1.44), (0.13, -1.72), (0.24, -2.2), (0.31, -2.66), (0, -2.6)], 10, squash=0.7, fine_family="Timber#A8834A~g~s3")
+    bands = [S.turned(f"Band{k}", "Cloth", [(0.12, z + 0.05), (0.155, z + 0.03), (0.155, z - 0.03), (0.12, z - 0.05)], 10, squash=0.8, fine_family="Cloth#6E3A2A~s3") for k, z in enumerate((-1.5, -1.68))]
+    return _prop([_rod("Shaft", (0, 0, -1.6), (0.03, 0, 2.2), 0.06), head, twigs, bands])
+
+
 def pail():
     """A pail of milk, carried by the handle: the hand is at the top."""
     wood = "Timber#B08A5A~g~s2"
@@ -240,7 +248,7 @@ def reading():
 ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
          "NpcFisherCap": fisher_cap, "NpcFisherBelt": fisher_belt, "NpcSameCap": same_cap, "NpcSameApron": same_apron, "NpcMarketScarf": market_scarf, "NpcMarketSkirt": market_skirt,
          "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt}
-PROPS = {"PropShopping": shopping, "PropCatch": catch, "PropRake": rake, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropShopping": shopping, "PropCatch": catch, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

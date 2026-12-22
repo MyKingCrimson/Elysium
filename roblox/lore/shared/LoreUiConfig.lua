@@ -18,6 +18,7 @@ C.Npc = {
 C.Idle = {
 	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
 	Range = 90, -- studs from the camera: no NPC is posed beyond this
+	LowRange = 180, -- but one that sits or kneels keeps its pose this far, or it would stand in its bench
 	Max = 16, -- at most this many NPCs posed at once (the nearest)
 	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
 }
@@ -40,7 +41,7 @@ C.Life = {
 	NodRange = 9, NodAgain = 25, -- studs between two who pass, and seconds before the same one nods again
 	NodTurn = 1.7, -- seconds the head stays turned to the one they nodded at
 	LookUpSeconds = 3.2, LookUpAgain = 14, -- bent over their work they look up when a player comes near, then carry on
-	StoryTags = { "HearthholmBedroll" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
+	StoryTags = { "HearthholmBedroll", "HearthholmPyreFire" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
 	FreedTag = "HearthholmBedroll", -- once this one is gone, the people of the keep are home and their chimneys smoke
 	BurstRange = 70, -- studs from the camera for sparks and straw
 	Bursts = { -- Count and Rate go by quality level 0 to 3

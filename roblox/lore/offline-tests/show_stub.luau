@@ -17,3 +17,5 @@ meta.__index = function(self, k)
 end
 MODS.QualityService = function() return { GetLevel = function() return 3 end } end
 os = { clock = function() return NOW end, time = os.time, date = os.date }
+local lua = debug
+debug = { profilebegin = function() end, profileend = function() end, traceback = lua.traceback, info = lua.info }

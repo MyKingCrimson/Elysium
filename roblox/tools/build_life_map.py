@@ -41,7 +41,8 @@ for path in sorted(KEEP.glob("*.json")):
     more = KEEP / "extra" / path.name  # spots of our own beside the map's lanes; they stay when the map sends a new file
     if more.exists():
         own = json.loads(more.read_text())
-        for s in data["spots"]:  # turn = a better way to face at one of the map's spots
+        for s in data["spots"]:  # turn = a better way to face at one of the map's spots, move = a step aside from it (x, z)
+            s["x"], s["z"] = own.get("move", {}).get(s["id"], (s["x"], s["z"]))
             s["facing"] = own.get("turn", {}).get(s["id"], s.get("facing"))
         data["spots"] += own["spots"]
         data["lanes"] += own.get("lanes", [])

@@ -119,6 +119,7 @@ function S.tick()
 	if not hooks then
 		return
 	end
+	debug.profilebegin("LifeService")
 	openTowns()
 	local now = WorldTime.serverNow()
 	for id in pairs(movers) do
@@ -136,10 +137,11 @@ function S.tick()
 			put(id, m, now)
 		end
 	end
+	debug.profileend()
 end
 
 function S.hold(model: Model, on: boolean)
-	if not model:GetAttribute("LifeId") then
+	if not model:GetAttribute("LifeId") and not Data.standing[model:GetAttribute("SpawnId") or ""] then
 		return
 	end
 	local now = WorldTime.serverNow()

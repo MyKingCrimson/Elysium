@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the day plans of townsfolk, animals and wagons: who is where at which hour, and what they do there.
 -- Dependencies: none (pure data). Spots and lanes come from LifeMaps, acts from LifeActs, the sums from LifePath.
--- Public API: returns { towns = { [town] = Town } }.
+-- Public API: returns { towns = { [town] = Town }, standing = { [spawn id] = { { hour, act } } }, walk = studs per second }.
 --
 -- A plan is a list of { hour they set off, spot (or a list to pick one from each day), what they do there, what they carry there? }; "home" means
 -- indoors and out of sight. days = { plan, plan } alternates between days (a traveller goes up one day, back the next).
@@ -128,4 +128,28 @@ local towns: { [string]: Town } = {
 	},
 }
 
-return { towns = towns, walk = WALK }
+-- People whose town has no day plan yet (or not in this place): they stay where they stand and change what they do there by
+-- the hour. Only acts that need nothing around them: no seat, no anvil, no partner. A day plan above wins as soon as it runs.
+local KEEPER = { { 6, "sweep" }, { 8.5, "stand" }, { 13, "read" }, { 15, "stand" }, { 18, "sweep" }, { 19, "stand" } }
+local GUARD = { { 0, "stand" }, { 7, "fold" }, { 11, "stand" }, { 14, "fold" }, { 20, "stand" } }
+local PRIEST = { { 5.5, "pray" }, { 8, "stand" }, { 12, "pray" }, { 13, "read" }, { 16, "stand" }, { 18, "pray" }, { 20.5, "stand" } }
+local TRADER = { { 0, "stand" }, { 7, "trade" }, { 12, "stand" }, { 13.5, "trade" }, { 19, "stand" } }
+local SCHOLAR = { { 0, "stand" }, { 8, "read" }, { 12, "stand" }, { 13, "read" }, { 20, "stand" } }
+local SWEEPER = { { 0, "stand" }, { 6, "sweep" }, { 9, "stand" }, { 17.5, "sweep" }, { 19, "stand" } }
+local ROADHAND = { { 0, "stand" }, { 7, "press" }, { 11.8, "stand" }, { 13, "press" }, { 17.5, "stand" } }
+local FOREMAN = { { 0, "stand" }, { 7, "fold" }, { 9.5, "read" }, { 11, "fold" }, { 18, "stand" } }
+
+local standing: { [string]: { { any } } } = {
+	joe = SWEEPER, shrinekeeper = PRIEST, hh_villager_2 = SWEEPER,
+	aldith = KEEPER, hild = KEEPER, perrin = KEEPER, berit = KEEPER,
+	crew_lead = FOREMAN, dorrin = FOREMAN, sefa = FOREMAN, rw_mason = ROADHAND, rw_coinlayer = ROADHAND, rw_novice = SCHOLAR,
+	ws_priest = PRIEST, ws_paladin = GUARD, gp_pilgrim = ROADHAND,
+	rosamund = SWEEPER, br_maltster = { { 0, "stand" }, { 6, "rake" }, { 11.5, "stand" }, { 13, "rake" }, { 17.5, "stand" } },
+	stallkeeper = TRADER, au_clerk = SCHOLAR, au_watch = GUARD,
+	as_market = TRADER, as_student = SCHOLAR, as_terrace = SWEEPER, orrin = SCHOLAR,
+	ve_guard = GUARD, ve_servant = SWEEPER,
+	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
+	hesper = SCHOLAR,
+}
+
+return { towns = towns, standing = standing, walk = WALK }

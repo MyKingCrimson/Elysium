@@ -128,4 +128,13 @@ for town, def in pairs(Data.towns) do
 		print("life of " .. town .. ":", "no map yet")
 	end
 end
+for id, plan in pairs(Data.standing) do
+	local before = -1
+	for _, row in ipairs(plan) do
+		local act = Acts[row[2]]
+		check(act ~= nil and not act.sit and not act.set, "standing " .. id .. ": " .. tostring(row[2]) .. " needs something around it")
+		check(row[1] > before and row[1] < 24, "standing " .. id .. ": hours out of order")
+		before = row[1]
+	end
+end
 print(fails == 0 and "LIFE OK" or "LIFE FAILS: " .. fails)

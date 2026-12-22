@@ -8,9 +8,11 @@ export type Prop = { model: string?, box: { size: { number }, color: string, glo
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
-	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.32, 0 }, turn = { 0, 0, 0 } },
-	-- the bar on the anvil: it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
-	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.1, 0.78, -2.9 }, turn = { 0, 12, 0 } },
+	broom = { model = "PropBroom", part = "RightHand", at = { 0, -0.45, 0.58 }, turn = { -57, 0, 0 } },
+	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 0, 0 } },
+	hammer = { model = "PropSetter", part = "RightHand", at = { 0, -0.15, -0.1 }, turn = { 30, 0, 0 } },
+	-- the bar on the anvil (its top 2.5 studs up, its middle 2 studs from the smith's spot): it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
+	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.45, 0.16, -1.6 }, turn = { 0, 12, 0 } },
 	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
 	trowel = { model = "PropTrowel", part = "RightHand", at = { 0, -0.25, -0.05 }, turn = { 50, 0, 0 } },
 	coin = { model = "PropCoin", part = "RightHand", at = { 0, -0.24, 0 }, turn = { 0, 0, 0 } },

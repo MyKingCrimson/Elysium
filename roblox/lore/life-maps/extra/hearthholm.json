@@ -1,4 +1,5 @@
 {"about":"Spots the people need besides the map's own (lore thread). All on open ground beside a lane.","turn":{"forge": -25, "tavern_door": 230, "field_1": 230, "field_2": 50},
+"move":{"forge": [-7036.1, 4921.3]},
 "lanes":[[[-6850.8, 124.2, 4804], [-6884, 124.2, 4804]], [[-6888, 124, 4761.5], [-6893, 124, 4775], [-6884, 124.2, 4804]]],
 "spots":[
 {"id": "lawn_bench_1", "x": -6867.5, "y": 124.2, "z": 4794.8, "facing": 135, "seat": 2.1},

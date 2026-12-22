@@ -360,9 +360,16 @@ UI.InputModeChanged:Connect(function() jButton.Visible = UI.isTouch() end)
 ---------------------------------------------------------------------------------------------------------------------
 -- Hiding what is not part of this player's story yet
 ---------------------------------------------------------------------------------------------------------------------
+local wasOn = setmetatable({}, { __mode = "k" }) -- fires and lights that were on when they were hidden
 local function setShown(inst, shown)
 	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then
+		if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Fire") or d:IsA("Smoke") then
+			if not shown and d.Enabled then
+				wasOn[d], d.Enabled = true, false
+			elseif shown and wasOn[d] then
+				wasOn[d], d.Enabled = nil, true
+			end
+		elseif d:IsA("BasePart") then
 			d.LocalTransparencyModifier = shown and 0 or 1
 		elseif d:IsA("ProximityPrompt") then
 			d.Enabled = shown
@@ -722,7 +729,7 @@ local function refreshIdle()
 		-- fighters (a Weapon attribute) belong to CombatClient
 		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
 			local d = (root.Position - eye).Magnitude
-			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
+			if d < (Life.low(m) and IC.LowRange or IC.Range) then table.insert(near, { m = m, root = root, d = d }) end
 		end
 	end
 	table.sort(near, function(a, b) return a.d < b.d end)

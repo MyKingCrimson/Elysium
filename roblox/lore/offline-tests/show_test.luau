@@ -6,7 +6,7 @@ store:SetAttribute("WT_Epoch", 0)
 store:SetAttribute("Life_hearthholm", true)
 local folder = Instance.new("Folder", store)
 folder.Name = "LifePropModels"
-for _, n in ipairs({ "PropRake", "PropSetter", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropCoin" }) do Instance.new("MeshPart", folder).Name = n end
+for _, n in ipairs({ "PropRake", "PropBroom", "PropReading", "PropSetter", "PropBowl", "PropTrowel", "PropPail", "PropShopping", "PropCatch", "PropCoin" }) do Instance.new("MeshPart", folder).Name = n end
 
 local people = {}
 TAGS.LoreNpc, TAGS.LifeMover = {}, {}
@@ -79,5 +79,25 @@ Show.freed(true)
 play(18, 3, Vector3.new(-6890, 130, 4850))
 check(before > 0 and smoking() > before, "more chimneys smoke when they are home: " .. before .. " then " .. smoking())
 check(fx:FindFirstChild("Hearth") ~= nil, "the hearth flickers")
+-- somebody whose town has no day plan: another act by the hour, the tool with it, and hands off it during a talk
+body("rosamund", "LoreNpc")
+local rosamund = people.rosamund
+rosamund:SetAttribute("LifeId", nil)
+rosamund:SetAttribute("SpawnId", "rosamund")
+play(6.5, 5, Vector3.new(0, 5, 0))
+check(has("rosamund", 1), "she sweeps in the morning")
+rosamund:SetAttribute("LifeHoldFrom", 1)
+play(6.6, 3, Vector3.new(0, 5, 0))
+check(has("rosamund", 0), "no broom while she talks")
+rosamund:SetAttribute("LifeHoldTo", 2)
+play(10, 4, Vector3.new(0, 5, 0))
+check(has("rosamund", 0), "the broom is gone at ten")
+check(not Show.low(rosamund), "she stands")
+-- paused for measuring: nothing moves
+store:SetAttribute("LifePaused", true)
+local was = people.hh_carrier.PrimaryPart.Position
+play(8.1, 5, Vector3.new(-6900, 130, 4780))
+check((people.hh_carrier.PrimaryPart.Position - was).Magnitude < 0.01, "nothing moves while paused")
+store:SetAttribute("LifePaused", nil)
 print(("nodded %d, at the hearth %d, chimneys %d then %d, sparks %d, straw %d"):format(n, near, before, smoking(), EMITTED.sparks or 0, EMITTED.straw or 0))
 print(fails == 0 and "SHOW OK" or "SHOW FAILS: " .. fails)

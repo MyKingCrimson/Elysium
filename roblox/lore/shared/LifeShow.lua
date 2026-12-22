@@ -6,7 +6,9 @@
 -- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
---   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open.
+--   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
+--   low(model) -> boolean: sitting or kneeling, so it must stay posed as far as it can be seen.
+--   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -162,10 +164,30 @@ local function nods(now: number)
 	end
 end
 
+-- What somebody without a day plan does where they stand, by the hour.
+local standHour, standAt = 0, -1
+local function standingAct(model: Model): string?
+	local plan = Data.standing[model:GetAttribute("SpawnId") or ""]
+	if not plan then
+		return nil
+	end
+	local now = os.clock()
+	if now - standAt > 1 then
+		standAt, standHour = now, hourNow()
+	end
+	local act = plan[#plan][2] -- before the first row it is still last night
+	for _, row in ipairs(plan) do
+		if standHour >= row[1] then
+			act = row[2]
+		end
+	end
+	return act
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
-	if not cam or next(movers) == nil then
+	if not cam or next(movers) == nil or ReplicatedStorage:GetAttribute("LifePaused") then
 		return
 	end
 	local eye, now = cam.CFrame.Position, WorldTime.serverNow()
@@ -235,6 +257,14 @@ local function step(dt: number)
 	end
 end
 
+function M.low(model: Model): boolean
+	local a = acting[model]
+	local b = bodies[model]
+	local w = b and movers[b.id] and b.where
+	local act = w and not w.moving and Acts[w.act] or not w and a and Acts[a.act] or nil
+	return act ~= nil and (act.sit or act.kneel or act.ground) == true
+end
+
 function M.inside(model: Instance): boolean
 	local b = bodies[model :: Model]
 	return b ~= nil and b.inside
@@ -269,9 +299,9 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 	local b = bodies[model]
 	local a = actingOf(model)
 	local now = os.clock()
-	local talking = b and model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
+	local talking = model:GetAttribute("LifeHoldFrom") ~= nil and model:GetAttribute("LifeHoldTo") == nil
 	local w = b and movers[b.id] and b.where
-	local doing = if w then not w.moving and w.act else model:GetAttribute("Act")
+	local doing = if w then not w.moving and w.act else model:GetAttribute("Act") or standingAct(model)
 	local want = doing and not talking and Acts[doing] and doing or "stand"
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
@@ -381,7 +411,11 @@ function M.start(shown: (Model, boolean) -> ())
 		end
 	end
 	-- after replication and before drawing, so the server's own coarse steps are never seen
-	RunService.PreRender:Connect(step)
+	RunService.PreRender:Connect(function(dt)
+		debug.profilebegin("LifeShow")
+		step(dt)
+		debug.profileend()
+	end)
 end
 
 return M

@@ -7,6 +7,9 @@ Then:  luau <out.luau>
 import pathlib
 import sys
 
+if len(sys.argv) != 3 or sys.argv[2].endswith("_test.luau"):
+    sys.exit(__doc__)  # one test at a time: a second test named here would be overwritten
+
 LORE = pathlib.Path(__file__).resolve().parents[1]
 TEST = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(sys.argv[2])
