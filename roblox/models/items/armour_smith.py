@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -127,9 +128,67 @@ def lining(tone, z=-0.527):
     return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=False)
 
 
-def wrist(tone, r=0.45):
-    """The same for a wrist, worn by a glove without a tall cuff: a rounded end inside the sleeve, so a bent hand shows no bare gap."""
-    return limb("Wrist", [(0.10, 0.495, 0.495), (0.165, 0.495, 0.495), (0.20, r * 0.96, r * 0.96), (0.32, r * 0.74, r * 0.74), (0.38, r * 0.4, r * 0.4), (0.385, 0.004, 0.004)], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=6, tone=tone, rims="")
+WRIST = 0.135  # height of the hinge over the middle of the hand
+
+
+def wrist(tone, r=0.49):
+    """The same for a wrist, worn by the glove: its top closes over the hand and a drum round the hinge runs up into the sleeve,
+    so a bent hand shows leather all the way, neither skin nor an open box."""
+    seat = limb("WristSeat", [(0.085, 0.555, 0.555), (0.165, 0.555, 0.555), (0.172, 0.44, 0.44)], FULL, 7, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="")
+    turn = [6, 30, 52, 72, 90]
+    pulled = lambda c: 0.012 * np.sin(c.y * 19 + 1.3 * np.sin(c.x * 3.0)) * smooth(0.04, 0.12, c.y) * smooth(1.02, 0.84, c.v)  # soft creases across the bend
+    drum = limb("Wrist", [(WRIST + r * math.sin(math.radians(a)), 0.475, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=5, tone=tone, rims="", relief=pulled)
+    return [seat, drum]
+
+
+CUFF_RISE = 0.56  # how far a cuff climbs when it moves from the glove's space into the forearm's
+
+
+def wristed(builders, names=("Cuff", "Bind")):
+    """A cuff belongs to the forearm, not to the hand: a stiff cuff on a bent hand stands open like a box. The glove keeps the
+    hand and a rounded end that runs up inside the sleeve; the cuff rings close round it on the bracer. Same meshes, same maps."""
+    def cuffs_of(glove):
+        return [part for part in K._list(glove()) if part.name.startswith(names)]
+
+    def kept(glove):
+        parts = [part for part in K._list(glove()) if not part.name.startswith(names)]
+        if any(part.name == "Wrist" for part in parts):
+            return parts
+        return parts + wrist(next(part for part in parts if part.name in ("Glove", "Hand")).tone)
+
+    def sleeved(bracer, glove):
+        return K._list([bracer(), [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]])
+
+    out = {}
+    for metal, pieces in builders.items():
+        out[metal] = dict(pieces)
+        for name in ("Glove", "GloveL"):
+            if name in pieces and cuffs_of(pieces[name]):
+                out[metal][name] = partial(kept, pieces[name])
+        for name in ("Bracer", "BracerL"):
+            glove = pieces.get(name.replace("Bracer", "Glove"), pieces.get("Glove"))
+            if name in pieces and glove and cuffs_of(glove):
+                out[metal][name] = partial(sleeved, pieces[name], glove)
+    return out
+
+
+def _climbed(part, rise):
+    """Moves a cuff down into forearm space; its own ornament still reads the heights it was drawn with."""
+    part.moves.append(lambda p: p - np.array([0, 0, rise]))
+    part.name = "Glove" + part.name
+
+    def at_old_height(paint):
+        def run(c, *rest):
+            here = c.P
+            c.P = here + np.array([0, 0, rise])
+            try:
+                return paint(c, *rest)
+            finally:
+                c.P = here
+        return run
+    part.relief = part.relief and at_old_height(part.relief)
+    part.layers = part.layers and at_old_height(part.layers)
+    return part
 
 
 ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
@@ -918,7 +977,8 @@ PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Pauld
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
           "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirtVine", "#4E6CB8"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
-ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
+ITEMS = {metal + piece: build for metal, pieces in wristed(BUILDERS).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
+         for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}

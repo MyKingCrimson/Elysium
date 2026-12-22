@@ -421,12 +421,12 @@ def ribbed(c):
 
 def his_bracer():
     parts = worked(C.mithral_bracer(), 0.045)
-    parts = [A.lining(SAGE), limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in parts if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
+    parts = [A.lining(SAGE), limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in K._list(parts) if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
     return parts + berries("Bud", [((0.665, 0.0, 0.14), (1, 0, 0)), ((0.630, 0.0, -0.38), (1, 0, 0))], 0.055)
 
 
 def his_glove():
-    return [C.bound("Cuff", 0.10, 0.608, 0.608, 5, us=RING) if p.name == "Cuff" else p for p in worked(C.mithral_glove(), 0.03)]
+    return [C.bound("Cuff", 0.10, 0.608, 0.608, 5, us=RING) if p.name == "Cuff" else p for p in K._list([worked(C.mithral_glove(), 0.03)])]
 
 
 def his_cuisse():

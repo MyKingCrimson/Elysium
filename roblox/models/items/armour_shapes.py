@@ -13,7 +13,7 @@ import numpy as np
 import armour_irons as I
 import armour_smith as A
 import plate as K
-from armour_smith import BOX, FULL, near
+from armour_smith import BOX, FULL, near, wristed
 
 # share of the full width at each height, foot (0) to top (1)
 OUTLINE = {
@@ -83,6 +83,7 @@ def glove(tone):
 
 def tables(builders):
     """The lists build.py, pack.py and mannequin.py read from an armour module."""
+    builders = wristed(builders)
     items = {metal + piece: build for metal, pieces in builders.items() for piece, build in pieces.items()}
     unit = {metal + piece: A.PART_OF[piece] for metal, pieces in builders.items() for piece in pieces}
     A.UNIT_OF.update(unit)  # the shared workshop looks sizes up there
