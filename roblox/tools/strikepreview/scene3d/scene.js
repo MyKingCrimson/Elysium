@@ -521,19 +521,20 @@ function bcBuild(t){if(BF){bfBuild(t);return}cordMat.uniforms.t.value=t;cordMat.
 // ---- blood FLUID (user, Dec 22: "like you cut the blood out of them and it splashes behind them and lingers until its drawn back and its still
 // fluid in the air"). Each cut throws a sheet of liquid out behind the victim along the cut line; drag stops it in the air, surface tension opens it into
 // webs, strands and beads that keep flowing; at the combo's end it streams over the victim into the raised sword. Dark wine, no wound on the body, nothing falls.
-const BFN=150,BFH=6.6,BFC=V(6.1,5.4,.4);let bfm=null;const BFB=[];
-const bfMat=new T.ShaderMaterial({uniforms:{night:{value:NIGHT?1:0},cam:{value:cam.position}},vertexShader:`varying vec3 n,p;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-fragmentShader:`varying vec3 n,p;uniform float night;uniform vec3 cam;void main(){vec3 N=normalize(n),E=normalize(cam-p);vec3 R=reflect(-E,N);float f=pow(1.-max(dot(N,E),0.),3.);
+const BFN=190,BFH=6.6,BFC=V(6.1,5.4,.4);let bfm=null;const BFB=[];
+const bfMat=new T.ShaderMaterial({uniforms:{magic:{value:Q.get('bv')=='b'?0:1},tm:{value:0},night:{value:NIGHT?1:0},cam:{value:cam.position}},vertexShader:`varying vec3 n,p;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+fragmentShader:`varying vec3 n,p;uniform float night,magic,tm;uniform vec3 cam;void main(){vec3 N=normalize(n),E=normalize(cam-p);vec3 R=reflect(-E,N);float f=pow(1.-max(dot(N,E),0.),3.);
  vec3 L=normalize(vec3(-17,11,7));float d=max(dot(N,L),0.);vec3 deep=vec3(.014,.002,.005),body=vec3(.058,.005,.014);vec3 c=mix(deep,body,.25+.75*d);
  float sky=smoothstep(-.1,.7,R.y);c+=vec3(.32,.17,.22)*sky*(.02+.36*f);float s=pow(max(dot(R,L),0.),60.);float s2=pow(max(dot(R,normalize(vec3(.3,1.,.5))),0.),24.);c+=vec3(.95,.80,.78)*s*.85+vec3(.5,.34,.4)*s2*.22;
  c=mix(c,c*vec3(.34,.36,.5)+vec3(.030,.005,.013)*(f+.15),night);gl_FragColor=vec4(c,1.);
+ if(magic>.5){float v=.5+.5*sin(p.x*2.1+p.y*2.7-tm*3.)*sin(p.z*2.3+p.y*1.3+tm*2.);float e=pow(1.-max(dot(N,E),0.),1.6);vec3 k=vec3(.007,.003,.009)+vec3(.010,.004,.013)*d;k+=vec3(.55,.45,.75)*(s*.8+s2*.16)+vec3(.20,.15,.30)*sky*(.02+.25*f);k+=vec3(.21,.012,.105)*(e*.50+.30*v*v*v)*mix(1.,.32,night);gl_FragColor=vec4(mix(k,k*.75,night),1.);}
  #include <colorspace_fragment>
 }`});
 const ns=(x,y=0,z=0)=>Math.sin(x*1.7+y*2.3+z)*.5+Math.sin(x*3.1-y*1.9+z*1.7+1.3)*.3+Math.sin(x*5.3+y*4.1-z*1.1+2.7)*.2;
 function bfInit(){for(let k=0;k<3;k++){const th=TILT[k]*1.15;const c=V(0,-Math.cos(th),-Math.sin(th));const NU=92,NW=56;
   for(let i=0;i<NU;i++)for(let j=0;j<NW;j++){const u=Math.min(1,Math.max(0,(i+.5*(j%2)+(R()-.5)*.8)/(NU-1))),w=Math.min(1,Math.max(0,(j+(R()-.5)*.9)/(NW-1)));const fing=Math.pow(.5+.5*Math.sin(u*37+k*2.1+1.5*Math.sin(u*8+k*2)),1.4)*(.68+.32*Math.sin(u*19+k*3+1));const env=Math.pow(Math.sin(Math.PI*Math.min(1,.08+u*.88)),.6);
-   const len=(1.6+3.0*Math.max(0,fing))*env*(k==2?1.15:1);BFB.push({k,u,w,p0:V(FOE0.x+.55,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.42+.25*k*.5,0).addScaledVector(c,(u-.5)*3.6).addScaledVector(V(0,-c.z,c.y),.5*Math.sin(u*11+k*2)).normalize(),c,len,fing,tip:w*fing,bead:0})}
-  for(let b=0;b<14;b++){const u=.1+.8*R(),l=3.6+R()*1.5;BFB.push({k,u,w:1,p0:V(FOE0.x+.55,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.5+.3*R(),0).addScaledVector(c,(u-.5)*2.1).normalize(),c,len:l,fing:1,tip:1,bead:.07+R()*.13})}}}
+   const len=(1.7+3.6*Math.max(0,fing))*env*(k==2?.9:k==1?.9:1.1);BFB.push({k,u,w,p0:V(FOE0.x+1.15,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.42+.25*k*.5,0).addScaledVector(c,(u-.5)*3.6).addScaledVector(V(0,-c.z,c.y),.5*Math.sin(u*11+k*2)).normalize(),c,len,fing,tip:w*fing,bead:0})}
+  for(let b=0;b<7;b++){const u=.1+.8*R(),l=3.6+R()*1.5;BFB.push({k,u,w:1,p0:V(FOE0.x+.55,3.35,FOE0.z).addScaledVector(c,(u-.5)*2.3),dir:V(1,.5+.3*R(),0).addScaledVector(c,(u-.5)*2.1).normalize(),c,len:l,fing:1,tip:1,bead:.07+R()*.13})}}}
 function bfPos(o,t){const r=t-(o.k*CP+TW+.062)-.035*o.u;if(r<=0)return null;const s=1-Math.exp(-7.5*r);const lin=1+.10*Math.min(1.6,r);
  const p=o.p0.clone().addScaledVector(o.dir,(.75*Math.min(1,s*1.25)+o.w*o.len*s)*lin);p.y+=.9*o.w*o.w*s+.8*s;p.x+=.25*s+1.0*ss(.05,.35,r);
  // surface flow: slow, shared by neighbours, so it stays one liquid
@@ -542,16 +543,16 @@ function bfPos(o,t){const r=t-(o.k*CP+TW+.062)-.035*o.u;if(r<=0)return null;cons
  const ct=V(FOE0.x+2.7,5.1,FOE0.z),a=.32*g*Math.sin(t*1.1+o.k*1.9);const dy=p.y-ct.y,dz=p.z-ct.z;p.y=ct.y+dy*Math.cos(a)-dz*Math.sin(a);p.z=ct.z+dy*Math.sin(a)+dz*Math.cos(a);
  // a new cut knocks the older liquid: a ripple outwards
  for(let k=o.k+1;k<3;k++){const h=t-(k*CP+TW+.07);if(h>0&&!(BRK&&k>1)){const e=Math.exp(-4.5*h)*Math.sin(h*13)*.5;p.addScaledVector(p.clone().sub(ct).normalize(),e)}}
- p.x=Math.max(p.x,FOE0.x+.5+.75*ss(.05,.4,r));p.y=Math.max(p.y,1.1);
+ p.x=Math.max(p.x,FOE0.x+1.1+.5*ss(.05,.4,r));p.y=Math.max(p.y,1.1);
  // thickness: a full sheet at first, then surface tension gathers it into webs, strands and beads
- let R0;if(o.bead)R0=o.bead*ss(.03,.12,r)+.05;else{const fg=Math.max(0,o.fing);const sheet=.13+.05*fg*o.w;
+ let R0;if(o.bead)R0=o.bead*ss(.03,.12,r)+.05;else{const fg=Math.max(0,o.fing);const sheet=.095+.03*fg*o.w;
   // strands run along the throw, a few cross-webs tie them together; both creep, so holes open and close
   const str=ns(o.u*17+o.k*3+.5*Math.sin(o.w*4+t*.8),o.w*.9,t*.55),crs=ns(o.w*7-t*.7+o.k,o.u*2.2,t*.4);
-  const th=Math.max(ss(.12,.62,str+.35*fg),.8*ss(.30,.72,crs));const g2=ss(.08,.5,r+.12*o.w);const bulb=.04*Math.pow(o.w,4)*fg+.05*Math.max(0,ns(o.w*6-t*1.1,o.u*6));
-  R0=sheet*(1-g2)+(th>.06?(.06+.13*th+bulb*th)*g2:0);R0*=1-.45*Math.pow(o.w,1.5)*(1-.5*fg*Math.max(0,ns(o.w*8-t*.9,o.u*9)));if(o.w<.1)R0*=1-g2*.7*(1-o.w*10)}
+  const th=Math.max(ss(.16,.55,str+.28*fg),.8*ss(.30,.72,crs));const g2=ss(.08,.5,r+.12*o.w);const bulb=.04*Math.pow(o.w,4)*fg+.05*Math.max(0,ns(o.w*6-t*1.1,o.u*6));
+  R0=sheet*(1-g2)+(th>.06?(.045+.075*th+bulb*.6*th)*g2:0);R0*=1-.45*Math.pow(o.w,1.5)*(1-.5*fg*Math.max(0,ns(o.w*8-t*.9,o.u*9)));if(o.w<.1)R0*=1-g2*.7*(1-o.w*10)}
  return{p,R:R0*ss(0,.035,r),r}}
-function bfBuild(t){if(!bfm){bfInit();bfm=new MarchingCubes(BFN,bfMat,false,false,260000);bfm.isolation=.42;bfm.scale.setScalar(BFH);bfm.position.copy(BFC);bfm.castShadow=true;bfm.frustumCulled=false;sc.add(bfm);cordGeo.setIndex([]);dropGeo.setIndex([]);dimMat.uniforms.k.value=0}
- bfm.reset();foe.position.x=FOE0.x;if(!bladeH)return;const F=bfm.field,N=BFN,h=2*BFH/N;const put=(p,R)=>{R*=1.42;const x=(p.x-BFC.x+BFH)/h,y=(p.y-BFC.y+BFH)/h,z=(p.z-BFC.z+BFH)/h,q=R/h;const a=v=>Math.max(1,Math.ceil(v-q)),b=v=>Math.min(N-2,Math.floor(v+q));for(let k=a(z);k<=b(z);k++)for(let j=a(y);j<=b(y);j++){const d2=(k-z)*(k-z)+(j-y)*(j-y);if(d2>q*q)continue;for(let i=a(x);i<=b(x);i++){const f=1-(d2+(i-x)*(i-x))/(q*q);if(f>0)F[i+N*(j+N*k)]+=f*f}}};
+function bfBuild(t){if(!bfm){bfInit();bfm=new MarchingCubes(BFN,bfMat,false,false,400000);bfm.isolation=.42;bfm.scale.setScalar(BFH);bfm.position.copy(BFC);bfm.castShadow=true;bfm.frustumCulled=false;sc.add(bfm);cordGeo.setIndex([]);dropGeo.setIndex([]);dimMat.uniforms.k.value=0}
+ bfm.reset();bfMat.uniforms.tm.value=t;foe.position.x=FOE0.x;if(!bladeH)return;const F=bfm.field,N=BFN,h=2*BFH/N;const put=(p,R)=>{R*=1.32;const x=(p.x-BFC.x+BFH)/h,y=(p.y-BFC.y+BFH)/h,z=(p.z-BFC.z+BFH)/h,q=R/h;const a=v=>Math.max(1,Math.ceil(v-q)),b=v=>Math.min(N-2,Math.floor(v+q));for(let k=a(z);k<=b(z);k++)for(let j=a(y);j<=b(y);j++){const d2=(k-z)*(k-z)+(j-y)*(j-y);if(d2>q*q)continue;for(let i=a(x);i<=b(x);i++){const f=1-(d2+(i-x)*(i-x))/(q*q);if(f>0)F[i+N*(j+N*k)]+=f*f}}};
  const er=BRK?t-(CP+TS+1.5):t-FEND;const bp=bladeH.clone().lerp(bladeT,.74);let live=0,inn=0;
  for(const o of BFB){if(BRK&&o.k>1)continue;const b=bfPos(o,t);if(!b||b.R<.045)continue;let p=b.p,R=b.R;
   if(er>0&&BRK){R*=1-ss(0,.35,er);p.y-=.5*er*er*4;if(R<.06)continue}
