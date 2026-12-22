@@ -327,9 +327,14 @@ def wolf_helm(p):
     return W.draped_hide(p) + W.tiers(p, pelt)
 
 
+def rounded(start, rise=0.42, over=30):
+    """The front ends of a fur collar curve up instead of ending in a cut corner."""
+    return lambda th: rise * np.clip(1 - (near(th, 0) - start) / over, 0, 1) ** 1.6
+
+
 def ruff(p, foot=0.42, high=0.98, us=33):
     """Fur lying round the shoulders and up behind the neck."""
-    return pelt("Ruff", [(foot, 1.05, 0.70), (0.66, 1.03, 0.72), (0.86, 0.90, 0.76), (high, 0.80, 0.74)], (26, 334), p, us=us, n=4.0, ragged=0.10, size=0.20)
+    return pelt("Ruff", [(foot, 1.05, 0.70), (0.66, 1.03, 0.72), (0.86, 0.90, 0.76), (high, 0.80, 0.74)], (26, 334), p, us=us, n=4.0, ragged=0.10, size=0.20, low=rounded(26, 0.30))
 
 
 def wolf_torso(p):
@@ -379,7 +384,7 @@ def alpha_helm(p):
 
 
 def alpha_torso(p):
-    big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (24, 336), p, us=33, n=4.0, ragged=0.20, size=0.27)
+    big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (24, 336), p, us=33, n=4.0, ragged=0.20, size=0.27, low=rounded(24))
     parts = [core(p)] + lapels(p, -0.16) + [big, ruff(p, 0.34, 1.0)] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
     return parts + [tusk("GreatFang", [(0, -0.77, 0.26), (0.02, -0.80, 0.06), (-0.02, -0.76, -0.16)], 0.070), disc("FangCap", (0, -0.79, 0.24), (0, -1, 0.3), 0.075, [(1, -0.03), (0.9, 0.03), (0, 0.045)], p.fit, 8)]
 
