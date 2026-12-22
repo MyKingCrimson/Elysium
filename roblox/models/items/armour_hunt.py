@@ -190,7 +190,7 @@ def guarded(p):
 
 
 def gloves(p):
-    return [S.glove(p.trim), A.wrist(shade(p.trim, 0.6)), limb("Cuff", [(0.02, 0.585, 0.585), (0.12, 0.60, 0.60), (0.22, 0.60, 0.60)], FULL, 5.5, us=BOX, vs=3, tone=shade(p.trim, 0.75), rims="tb", back=True, thick=0.03, relief=lambda c: groove(c.y - c.height / 2, 0.012, 0.009))]
+    return [S.glove(p.trim), limb("Cuff", [(0.02, 0.585, 0.585), (0.12, 0.60, 0.60), (0.22, 0.60, 0.60)], FULL, 5.5, us=BOX, vs=3, tone=shade(p.trim, 0.75), rims="tb", back=True, thick=0.03, relief=lambda c: groove(c.y - c.height / 2, 0.012, 0.009))]
 
 
 def breeches(p):

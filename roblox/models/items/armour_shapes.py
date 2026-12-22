@@ -78,7 +78,7 @@ def sole(tone, relief=None, layers=None, square=3.2):
 
 
 def glove(tone):
-    return K.limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=tone, rims="", relief=A.fingers)
+    return [K.limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=tone, rims="", relief=A.fingers), A.wrist(tone)]
 
 
 def tables(builders):
