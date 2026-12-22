@@ -462,5 +462,6 @@ for _name, _build in (("Deer", deer_pauldron), ("Boar", boar_pauldron)):
     BUILDERS[_name]["PauldronL"] = lambda b=_build, p=PELTS[_name]: b(p, True)
 DRAPES = {name: list(p.skirt) for name, p in PELTS.items()}
 HINGES = {name + "Helm": A.hinge(-0.05) for name in ("Wolf", "AlphaWolf", "Moonmarked")}
+HINGES["AlphaWolfHelm"] = A.hinge(-0.05, 46)  # pulled down under the chin: lifted, it would push through the hood
 _T = S.tables(BUILDERS)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
