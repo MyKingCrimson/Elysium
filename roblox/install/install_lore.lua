@@ -5599,6 +5599,11 @@ C.Gate = {
 	SwingSeconds = 1.1,
 }
 
+-- Foes that walk in from afar (client): they come out of the haze instead of popping into sight
+C.WalkIn = {
+	FadeSeconds = 1.8,
+}
+
 return C
 ]=])
 note("wrote ReplicatedStorage.Lore (2 modules)")
@@ -6128,7 +6133,7 @@ script(SSS, "ModuleScript", "NpcService", [=[
 -- Dependencies: LoreRegistry, LoreConditions, LoreCore, LoreConfig; RaceBodies, ArmorVisuals, EquipmentData;
 --   QuestService, DialogueService; CombatServer's ServerStorage.SpawnDummy (quest foes); Workspace.ElysiumMap.Locations.
 -- Public API: start(), spawnAt(id, position) -> Model? (admin), placePosition(placeId) -> Vector3?, activeFoes().
---   Tags: LoreNpc (attributes SpawnId, NpcName, NpcRole, Barks, Talks), LoreObject (ObjectId), LoreFoe (FoeId).
+--   Tags: LoreNpc (attributes SpawnId, NpcName, NpcRole, Barks, Talks), LoreObject (ObjectId), LoreFoe (FoeId; WalksIn when it comes from afar).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6648,6 +6653,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				-- CombatServer walks a fighter with no opponent back to the spot it was made for: made at its place and
 				-- set down here, it comes walking in
 				m:PivotTo(m:GetPivot().Rotation + groundAt(group.from + ring) + Vector3.new(0, 3, 0))
+				m:SetAttribute("WalksIn", true) -- the clients let it come out of the haze (LoreClient)
 				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
 			end
 			local look = npcLook(def.race or "Human", def.look)
@@ -7890,6 +7896,33 @@ CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
 		gateState[inst] = nil
 	end
 end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Foes that walk in from afar (attribute WalksIn) come into sight gradually: their start can be seen from their goal.
+---------------------------------------------------------------------------------------------------------------------
+local function fadeIn(model)
+	if not model:GetAttribute("WalksIn") then return end
+	local shown = Instance.new("NumberValue")
+	local parts = {}
+	local function add(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			table.insert(parts, d)
+			d.LocalTransparencyModifier = 1 - shown.Value
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do add(d) end
+	local late = model.DescendantAdded:Connect(add) -- armour and hair can arrive after the body
+	shown.Changed:Connect(function(v)
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end
+	end)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = 1 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.2, function()
+		late:Disconnect()
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 0 end
+		shown:Destroy()
+	end)
+end
+CollectionService:GetInstanceAddedSignal("LoreFoe"):Connect(fadeIn)
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)

@@ -48,4 +48,9 @@ C.Gate = {
 	SwingSeconds = 1.1,
 }
 
+-- Foes that walk in from afar (client): they come out of the haze instead of popping into sight
+C.WalkIn = {
+	FadeSeconds = 1.8,
+}
+
 return C

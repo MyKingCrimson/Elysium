@@ -5,7 +5,7 @@
 -- Dependencies: LoreRegistry, LoreConditions, LoreCore, LoreConfig; RaceBodies, ArmorVisuals, EquipmentData;
 --   QuestService, DialogueService; CombatServer's ServerStorage.SpawnDummy (quest foes); Workspace.ElysiumMap.Locations.
 -- Public API: start(), spawnAt(id, position) -> Model? (admin), placePosition(placeId) -> Vector3?, activeFoes().
---   Tags: LoreNpc (attributes SpawnId, NpcName, NpcRole, Barks, Talks), LoreObject (ObjectId), LoreFoe (FoeId).
+--   Tags: LoreNpc (attributes SpawnId, NpcName, NpcRole, Barks, Talks), LoreObject (ObjectId), LoreFoe (FoeId; WalksIn when it comes from afar).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -525,6 +525,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 				-- CombatServer walks a fighter with no opponent back to the spot it was made for: made at its place and
 				-- set down here, it comes walking in
 				m:PivotTo(m:GetPivot().Rotation + groundAt(group.from + ring) + Vector3.new(0, 3, 0))
+				m:SetAttribute("WalksIn", true) -- the clients let it come out of the haze (LoreClient)
 				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
 			end
 			local look = npcLook(def.race or "Human", def.look)

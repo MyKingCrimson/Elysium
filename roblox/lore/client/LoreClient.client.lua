@@ -464,6 +464,33 @@ CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Foes that walk in from afar (attribute WalksIn) come into sight gradually: their start can be seen from their goal.
+---------------------------------------------------------------------------------------------------------------------
+local function fadeIn(model)
+	if not model:GetAttribute("WalksIn") then return end
+	local shown = Instance.new("NumberValue")
+	local parts = {}
+	local function add(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			table.insert(parts, d)
+			d.LocalTransparencyModifier = 1 - shown.Value
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do add(d) end
+	local late = model.DescendantAdded:Connect(add) -- armour and hair can arrive after the body
+	shown.Changed:Connect(function(v)
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end
+	end)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = 1 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.2, function()
+		late:Disconnect()
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 0 end
+		shown:Destroy()
+	end)
+end
+CollectionService:GetInstanceAddedSignal("LoreFoe"):Connect(fadeIn)
+
+---------------------------------------------------------------------------------------------------------------------
 -- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)
 ---------------------------------------------------------------------------------------------------------------------
 local function nameplate(model)
