@@ -78,6 +78,7 @@ local function foe(id)
 	if f.play then run(f.quest, f.play, {}) end
 end
 
+reg.marked["hearthholm.crypt_door"] = true -- the new village stands; the old one is tested at the end
 local out = {}
 Core.begin(reg, st, out); drain(out); played = {}
 run("sealed_keep", "carriage_wake", { "Take the ring" })
@@ -251,6 +252,26 @@ do
 	for id, n in pairs(q.dialogue) do
 		check(not string.find(n.text, "Amaria", 1, true) and not string.find(string.lower(n.text), "void", 1, true), "secret named in " .. id)
 	end
+end
+-- The old village: the smith's key and the cellar, no grave house; the map's marker switches both over
+do
+	local function hidden(s2, id) return table.find(Core.hidden(reg, s2, "Human"), id) ~= nil end
+	local s2 = Core.normalize(reg, nil)
+	Core.setStage(reg, s2, "sealed_keep", "mansion", true, {})
+	check(hidden(s2, "cellar_stair") and not hidden(s2, "crypt_door"), "new village: grave house only")
+	reg.marked["hearthholm.crypt_door"] = nil
+	check(hidden(s2, "crypt_door") and not hidden(s2, "cellar_stair"), "old village: cellar only")
+	local o2 = {}
+	local v = Core.enter(reg, s2, "Human", "sealed_keep", "smith_crypt", o2)
+	check(string.find(v.text, "cellar", 1, true) and #o2 > 0, "old village: the smith hands over the key")
+	v = Core.view(reg, s2, "Human", "sealed_keep", "mansion_box")
+	check(not string.find(v.text, "key", 1, true) and v.replies[1].text == "Read the papers.", "old village: no key on the desk")
+	v = Core.view(reg, s2, "Human", "sealed_keep", "mansion_cellar")
+	check(v.replies[1].text == "Unlock the grate.", "old village: the cellar grate opens")
+	reg.marked["hearthholm.crypt_door"] = true
+	o2 = {}
+	Core.enter(reg, s2, "Human", "sealed_keep", "smith_crypt", o2)
+	check(#o2 == 0, "new village: no key from the smith")
 end
 -- The crypt grate opens with the key and stays open for the later quest
 do

@@ -21,6 +21,7 @@ export type Registry = {
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
 	greetings: { [string]: any },
+	marked: { [string]: boolean },
 	scenes: { any },
 	gates: { [string]: any }, -- gate id -> condition
 	foes: { [string]: any },
@@ -51,6 +52,7 @@ function M.build(data: any): Registry
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
+		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
@@ -184,6 +186,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 				bad("%s: %s names unknown stage %s/%s", where, key, tostring(s.quest), tostring(s.stage))
 			end
 		end
+		for _, key in ipairs({ "marked", "notMarked" }) do
+			if cond[key] and not reg.places[cond[key]] then
+				bad("%s: %s names unknown place %s", where, key, tostring(cond[key]))
+			end
+		end
 		if cond.questDone and not reg.quests[cond.questDone] then
 			bad("%s: questDone names unknown quest %s", where, cond.questDone)
 		end
@@ -202,6 +209,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			return
 		end
 		for _, e in ipairs(effects) do
+			checkCond(where .. " effect", { marked = e.marked, notMarked = e.notMarked })
 			if e.setStage and not (reg.order[e.setStage.quest] and reg.order[e.setStage.quest][e.setStage.stage]) then
 				bad("%s: setStage to unknown %s/%s", where, tostring(e.setStage.quest), tostring(e.setStage.stage))
 			end

@@ -99,6 +99,7 @@ function M.context(reg: any, st: State, raceId: string?): Conditions.Context
 		state = st :: any,
 		people = Conditions.peopleOf(raceId),
 		order = reg.order,
+		marked = reg.marked,
 		tier = function(faction: string): number
 			return M.tier(reg, st, faction, raceId)
 		end,
@@ -301,6 +302,9 @@ function M.applyEffects(reg: any, st: State, effects: any, quest: string, raceId
 	end
 	local cfg = reg.config.Quest
 	for _, e in ipairs(effects) do
+		if (e.marked and not reg.marked[e.marked]) or (e.notMarked and reg.marked[e.notMarked]) then
+			continue -- belongs to the other state of the map
+		end
 		if e.setFlag then
 			M.setFlag(reg, st, e.setFlag)
 		end

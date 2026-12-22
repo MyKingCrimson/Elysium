@@ -39,7 +39,7 @@ C.World = {
 	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
 	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
 	FoeArrived = 8, -- this close to its place it has arrived
-	CreatureLinger = 6, -- seconds a beaten creature stays, to let its sleeper go; NpcService then removes it
+	CreatureLinger = 9, -- seconds a beaten creature stays, to let its sleeper go; NpcService then removes it
 	-- body a blade can hit, in studs around the root (CombatServer SpawnDummy `hit`): a guess until the model is measured
 	CreatureHit = {
 		FieldKeeper = { radius = 1.8, below = 2.7, above = 5.2, back = 0.8 },

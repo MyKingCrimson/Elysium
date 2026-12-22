@@ -23,7 +23,7 @@ local quest: LoreTypes.QuestLine = {
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the crossroads on the golden road, and press a coin into it.",
+		{ id = "offering", title = "What it cost you", objective = "Take the road north, and press a coin into the golden road.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
 		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
@@ -69,6 +69,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "Up from the coast? Then you felt the coins begin at Vessina. This is the Gilded Path proper. It will carry you, "
 				.. "if you ask it. Press a coin into it. Any coin. The road doesn't count what it's worth.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "Heading north? The road will carry you, if you ask it. Press a coin into "
+					.. "it. Any coin. The road doesn't count what it's worth." },
+			},
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -96,6 +100,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the road that feeds the Wall, "
 				.. "and it's bright as a hearth. Down toward your coast you'll find a coin here and there.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the "
+					.. "road that feeds the Wall, and it's bright as a hearth." },
+			},
 			next = "ancel_hello",
 			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many; the trade road that supplies the Wall)",
 		},

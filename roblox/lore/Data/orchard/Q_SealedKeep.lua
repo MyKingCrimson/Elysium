@@ -31,7 +31,7 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "IX Hearthholm (the people)" },
 		{ id = "hold_green", title = "Hold the green", objective = "Hold the green with Joe. Burn the fallen.",
 			canon = "derived", src = "IX Hearthholm; VI Corruption (after death)" },
-		{ id = "mansion", title = "The lord's manor", objective = "Find the crypt key in the lord's manor, then the grave house behind it.",
+		{ id = "mansion", title = "The lord's manor", objective = "Search the lord's manor and its grounds for the way down to the crypt.",
 			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt; owner's battlemap, Dec 22" },
 		{ id = "crypt", title = "The crypt", objective = "Cross the crypt under the rise. Burn what you find there.",
 			canon = "new", src = "Owner's ruling, Dec 15; VI Corruption (after death)" },
@@ -128,6 +128,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "joe",
 			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
 				.. "Carriage ask me the way home next. I can't help with that one.",
+			variants = { -- until the village stands on the coast
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
+					.. "Most who come off that Carriage ask me the way home next. I can't help with that one." },
+			},
 			next = "joe_hello",
 			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens); owner, Dec 22 (the village lies on the south-west coast, off the Gilded Path)",
 		},
@@ -280,7 +284,11 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "The way down is in the graveyard behind the lord's manor. The grate under the grave house is our work. "
 				.. "The lord kept the key, so look in his house.",
-			effects = { { setFlag = "saw_smith" } },
+			variants = { -- until the new village stands: the old way in, through the cellar
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "The way down starts in the lord's house, in the cellar. The grate at the "
+					.. "bottom is our work. Here. I kept the key, though he never asked me for it." },
+			},
+			effects = { { setFlag = "saw_smith" }, { giveItem = "key_crypt_grate", notMarked = "hearthholm.crypt_door" } },
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
@@ -297,17 +305,29 @@ local quest: LoreTypes.QuestLine = {
 			text = "On the lord's desk, a small box lined with cloth, shaped to hold something the size of a hen's egg. "
 				.. "It is empty. The cloth is still warm. Beside it lies an iron key with the Brannock mark.",
 			variants = {
-				{ when = { flag = "found_crypt_key" }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
+				{ when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
 					.. "something the size of a hen's egg. It is empty. The cloth is still warm." },
 			},
 			replies = {
-				{ text = "Take the key.", when = { notFlag = "found_crypt_key" }, go = nil, effects = {
+				{ text = "Take the key.", when = { notFlag = "found_crypt_key", marked = "hearthholm.crypt_door" }, go = nil, effects = {
 					{ setFlag = "found_crypt_key" }, { giveItem = "key_crypt_grate" }, { openDocument = "lords_ledger" },
 				} },
-				{ text = "Read the papers.", when = { flag = "found_crypt_key" }, go = nil, effects = { { openDocument = "lords_ledger" } } },
+				{ text = "Read the papers.", when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, go = nil, effects = { { openDocument = "lords_ledger" } } },
 				{ text = "Leave it.", go = nil },
 			},
 			canon = "derived", src = "IX Hearthholm (the cursed crystal he found on the shore)",
+		},
+		-- Only in the old village: goes when the new one stands (its map marks hearthholm.crypt_door).
+		mansion_cellar = {
+			speaker = "self",
+			text = "Behind the wine racks, a stair goes down into the rock, and at its foot an iron grate with the Brannock mark.",
+			replies = {
+				{ text = "Unlock the grate.", when = { flag = "saw_smith" }, go = nil, effects = {
+					{ setStage = { quest = Q, stage = "crypt" } },
+				} },
+				{ text = "Leave it for now.", go = nil },
+			},
+			canon = "new", src = "Owner's ruling, Dec 15",
 		},
 		grave_house = {
 			speaker = "self",

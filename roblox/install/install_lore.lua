@@ -45,6 +45,8 @@ export type Condition = {
 	stageIs: { quest: string, stage: string }?,
 	flag: string?,        -- per-player flag is set
 	notFlag: string?,     -- per-player flag is not set
+	marked: string?,      -- place id: the map has a marker of that name
+	notMarked: string?,   -- place id: it has none yet
 	people: { People }?,  -- speaker's people is one of these
 }
 
@@ -57,6 +59,8 @@ export type Effect = {
 	giveItem: string?,       -- item id from ItemData
 	openDocument: string?,   -- document id in this file's documents table
 	reward: string?,         -- reward key in the reward config
+	marked: string?,         -- place id: applied only once the map marks it
+	notMarked: string?,      -- place id: applied only until then
 }
 
 export type Variant = { when: Condition, text: string }
@@ -164,7 +168,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, canon = "new" },
 		{ text = "You look like you haven't slept. None of us have, since the Inquisition came.", when = { flag = "restless_month" }, canon = "book", src = "VI Angels of Amaria (everyone present sleeps badly for a month)" },
 		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", canon = "book", src = "IX Hearthholm (the broken pass)" },
-		{ text = "One road out now. North, to Vessina. Mind the second glass.", canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
+		{ text = "One road out now. North, to Vessina. Mind the second glass.", when = { marked = "hearthholm.crypt_door" }, canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
 		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", canon = "book", src = "IX Hearthholm (the tavern)" },
 		{ text = "Off the Carriage? Thought so. You've got that look.", canon = "derived", src = "X Ringbearers (most understand within the hour)" },
 		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
@@ -177,7 +181,7 @@ local places: { [string]: { Bark } } = {
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
 		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
 		{ text = "Astorre to Auramvale to the Wall. No road shines like it.", canon = "derived", src = "Owner, Dec 22 (the trade road that supplies the Wall)" },
-		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", canon = "book", src = "II The Warden of the Way (the offering)" },
+		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", when = { marked = "gilded_path.vessina_road" }, canon = "book", src = "II The Warden of the Way (the offering)" },
 		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
 		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", canon = "book", src = "X The Viatics (the waystations)" },
 		{ text = "Paladin coming home. Twenty-eight days off. Look at his eyes.", canon = "book", src = "X The Inquisition (eleven days on, twenty-eight off)" },
@@ -1943,7 +1947,7 @@ local quest: LoreTypes.QuestLine = {
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Go north past Vessina to the crossroads on the golden road, and press a coin into it.",
+		{ id = "offering", title = "What it cost you", objective = "Take the road north, and press a coin into the golden road.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
 		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
@@ -1989,6 +1993,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "Up from the coast? Then you felt the coins begin at Vessina. This is the Gilded Path proper. It will carry you, "
 				.. "if you ask it. Press a coin into it. Any coin. The road doesn't count what it's worth.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "Heading north? The road will carry you, if you ask it. Press a coin into "
+					.. "it. Any coin. The road doesn't count what it's worth." },
+			},
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -2016,6 +2024,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the road that feeds the Wall, "
 				.. "and it's bright as a hearth. Down toward your coast you'll find a coin here and there.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the "
+					.. "road that feeds the Wall, and it's bright as a hearth." },
+			},
 			next = "ancel_hello",
 			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many; the trade road that supplies the Wall)",
 		},
@@ -2298,7 +2310,7 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "IX Hearthholm (the people)" },
 		{ id = "hold_green", title = "Hold the green", objective = "Hold the green with Joe. Burn the fallen.",
 			canon = "derived", src = "IX Hearthholm; VI Corruption (after death)" },
-		{ id = "mansion", title = "The lord's manor", objective = "Find the crypt key in the lord's manor, then the grave house behind it.",
+		{ id = "mansion", title = "The lord's manor", objective = "Search the lord's manor and its grounds for the way down to the crypt.",
 			canon = "new", src = "Owner's ruling, Dec 15: the way in runs through the lord's house and the crypt; owner's battlemap, Dec 22" },
 		{ id = "crypt", title = "The crypt", objective = "Cross the crypt under the rise. Burn what you find there.",
 			canon = "new", src = "Owner's ruling, Dec 15; VI Corruption (after death)" },
@@ -2395,6 +2407,10 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "joe",
 			text = "Hearthholm. End of the coast road, with the sea below us and a broken pass behind. Most who come off that "
 				.. "Carriage ask me the way home next. I can't help with that one.",
+			variants = { -- until the village stands on the coast
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "Hearthholm. A broken pass on one side, the long road on the other. "
+					.. "Most who come off that Carriage ask me the way home next. I can't help with that one." },
+			},
 			next = "joe_hello",
 			canon = "derived", src = "IX Hearthholm; X Ringbearers (nobody can reach the Gardens); owner, Dec 22 (the village lies on the south-west coast, off the Gilded Path)",
 		},
@@ -2547,7 +2563,11 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "smith",
 			text = "The way down is in the graveyard behind the lord's manor. The grate under the grave house is our work. "
 				.. "The lord kept the key, so look in his house.",
-			effects = { { setFlag = "saw_smith" } },
+			variants = { -- until the new village stands: the old way in, through the cellar
+				{ when = { notMarked = "hearthholm.crypt_door" }, text = "The way down starts in the lord's house, in the cellar. The grate at the "
+					.. "bottom is our work. Here. I kept the key, though he never asked me for it." },
+			},
+			effects = { { setFlag = "saw_smith" }, { giveItem = "key_crypt_grate", notMarked = "hearthholm.crypt_door" } },
 			canon = "new", src = "Owner's ruling, Dec 15 (the way in); owner's battlemap, Dec 22 (graveyard behind the manor)",
 		},
 
@@ -2564,17 +2584,29 @@ local quest: LoreTypes.QuestLine = {
 			text = "On the lord's desk, a small box lined with cloth, shaped to hold something the size of a hen's egg. "
 				.. "It is empty. The cloth is still warm. Beside it lies an iron key with the Brannock mark.",
 			variants = {
-				{ when = { flag = "found_crypt_key" }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
+				{ when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, text = "On the lord's desk, a small box lined with cloth, shaped to hold "
 					.. "something the size of a hen's egg. It is empty. The cloth is still warm." },
 			},
 			replies = {
-				{ text = "Take the key.", when = { notFlag = "found_crypt_key" }, go = nil, effects = {
+				{ text = "Take the key.", when = { notFlag = "found_crypt_key", marked = "hearthholm.crypt_door" }, go = nil, effects = {
 					{ setFlag = "found_crypt_key" }, { giveItem = "key_crypt_grate" }, { openDocument = "lords_ledger" },
 				} },
-				{ text = "Read the papers.", when = { flag = "found_crypt_key" }, go = nil, effects = { { openDocument = "lords_ledger" } } },
+				{ text = "Read the papers.", when = { any = { { flag = "found_crypt_key" }, { notMarked = "hearthholm.crypt_door" } } }, go = nil, effects = { { openDocument = "lords_ledger" } } },
 				{ text = "Leave it.", go = nil },
 			},
 			canon = "derived", src = "IX Hearthholm (the cursed crystal he found on the shore)",
+		},
+		-- Only in the old village: goes when the new one stands (its map marks hearthholm.crypt_door).
+		mansion_cellar = {
+			speaker = "self",
+			text = "Behind the wine racks, a stair goes down into the rock, and at its foot an iron grate with the Brannock mark.",
+			replies = {
+				{ text = "Unlock the grate.", when = { flag = "saw_smith" }, go = nil, effects = {
+					{ setStage = { quest = Q, stage = "crypt" } },
+				} },
+				{ text = "Leave it for now.", go = nil },
+			},
+			canon = "new", src = "Owner's ruling, Dec 15",
 		},
 		grave_house = {
 			speaker = "self",
@@ -3563,6 +3595,7 @@ export type Context = {
 	people: string?,                                   -- lore people name of the character (Human, SwampbornElf ...)
 	order: { [string]: { [string]: number } },         -- quest id -> stage id -> index
 	tier: ((faction: string) -> number)?,              -- standing tier 1..6 of a faction
+	marked: { [string]: boolean }?,                    -- place ids the map marks itself (what the world holds by now)
 }
 
 -- RaceData ids that the lore spells differently
@@ -3648,6 +3681,13 @@ function M.eval(cond: any, ctx: Context): boolean
 	if cond.stageBefore ~= nil and not stageCheck(ctx, cond.stageBefore, "before") then
 		return false
 	end
+	-- a place id the map has a marker for, so text and routes change over together with the map
+	if cond.marked ~= nil and not (ctx.marked and ctx.marked[cond.marked]) then
+		return false
+	end
+	if cond.notMarked ~= nil and ctx.marked and ctx.marked[cond.notMarked] then
+		return false
+	end
 	if cond.questDone ~= nil then
 		local q = ctx.state.q[cond.questDone]
 		if not (q and q.d) then
@@ -3731,7 +3771,7 @@ C.World = {
 	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
 	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
 	FoeArrived = 8, -- this close to its place it has arrived
-	CreatureLinger = 6, -- seconds a beaten creature stays, to let its sleeper go; NpcService then removes it
+	CreatureLinger = 9, -- seconds a beaten creature stays, to let its sleeper go; NpcService then removes it
 	-- body a blade can hit, in studs around the root (CombatServer SpawnDummy `hit`): a guess until the model is measured
 	CreatureHit = {
 		FieldKeeper = { radius = 1.8, below = 2.7, above = 5.2, back = 0.8 },
@@ -4019,6 +4059,7 @@ function M.context(reg: any, st: State, raceId: string?): Conditions.Context
 		state = st :: any,
 		people = Conditions.peopleOf(raceId),
 		order = reg.order,
+		marked = reg.marked,
 		tier = function(faction: string): number
 			return M.tier(reg, st, faction, raceId)
 		end,
@@ -4221,6 +4262,9 @@ function M.applyEffects(reg: any, st: State, effects: any, quest: string, raceId
 	end
 	local cfg = reg.config.Quest
 	for _, e in ipairs(effects) do
+		if (e.marked and not reg.marked[e.marked]) or (e.notMarked and reg.marked[e.notMarked]) then
+			continue -- belongs to the other state of the map
+		end
 		if e.setFlag then
 			M.setFlag(reg, st, e.setFlag)
 		end
@@ -4673,6 +4717,7 @@ export type Registry = {
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
 	greetings: { [string]: any },
+	marked: { [string]: boolean },
 	scenes: { any },
 	gates: { [string]: any }, -- gate id -> condition
 	foes: { [string]: any },
@@ -4703,6 +4748,7 @@ function M.build(data: any): Registry
 		objects = {}, objectOrder = {}, places = data.world.places or {},
 		outfits = data.outfits.outfits or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
+		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
@@ -4836,6 +4882,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 				bad("%s: %s names unknown stage %s/%s", where, key, tostring(s.quest), tostring(s.stage))
 			end
 		end
+		for _, key in ipairs({ "marked", "notMarked" }) do
+			if cond[key] and not reg.places[cond[key]] then
+				bad("%s: %s names unknown place %s", where, key, tostring(cond[key]))
+			end
+		end
 		if cond.questDone and not reg.quests[cond.questDone] then
 			bad("%s: questDone names unknown quest %s", where, cond.questDone)
 		end
@@ -4854,6 +4905,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			return
 		end
 		for _, e in ipairs(effects) do
+			checkCond(where .. " effect", { marked = e.marked, notMarked = e.notMarked })
 			if e.setStage and not (reg.order[e.setStage.quest] and reg.order[e.setStage.quest][e.setStage.stage]) then
 				bad("%s: setStage to unknown %s/%s", where, tostring(e.setStage.quest), tostring(e.setStage.stage))
 			end
@@ -5314,6 +5366,7 @@ local places: { [string]: Place } = {
 	["hearthholm.smithy"] = at(HH, 20, -18),
 	["hearthholm.mansion"] = at(HH, -8, -44),
 	["hearthholm.mansion.desk"] = at(HH, -12, -50),
+	["hearthholm.mansion.cellar"] = at(HH, -4, -54), -- the way down in the old village only
 	["hearthholm.crypt_door"] = at(HH, -4, -54), -- the grate under the grave house
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
@@ -5468,7 +5521,9 @@ local objects: { Object } = {
 	{ id = "lords_desk", name = "The lord's desk", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.desk",
 		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" } } },
 	{ id = "crypt_door", name = "The grave house", prompt = "Look", quest = "sealed_keep", place = "hearthholm.crypt_door",
-		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" } } },
+		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, marked = "hearthholm.crypt_door" } },
+	{ id = "cellar_stair", name = "Wine racks", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.cellar",
+		node = "mansion_cellar", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -8, 0, 0 },
 		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
 		toast = "Marta knows her own name. You walk her to the door.",
@@ -5533,7 +5588,7 @@ return {
 	CryptGrateKey = {
 		name = "Crypt Grate Key", kind = "quest", rarity = "uncommon", stack = 1, weight = 0.2,
 		icon = "charm", iconColor = hex("#8C7A5B"), caption = "Quest",
-		desc = "Brannock iron, three generations old. It opens the grate under the grave house in Hearthholm.",
+		desc = "Brannock iron, three generations old. It opens the grate above the crypt of Hearthholm.",
 		quest = "sealed_keep",
 	},
 	RoadFundChest = {
@@ -6207,6 +6262,21 @@ local function anchorPosition(name: string): Vector3?
 	return nil
 end
 
+-- Which places the map marks itself: conditions `marked` / `notMarked` read it.
+local function readMarks()
+	local new = false
+	for id in pairs(reg.places) do
+		if not reg.marked[id] and anchorPosition(id) then
+			reg.marked[id], new = true, true
+		end
+	end
+	if new then
+		for _, player in ipairs(Players:GetPlayers()) do
+			Quests.push(player) -- what they see may change over with it
+		end
+	end
+end
+
 -- A place's position, cached once found: the marker named like the place id itself ("hearthholm.crypt") when the map
 -- has one, else a town marker + offset. nil while the map has neither.
 function N.placePosition(placeId: string): Vector3?
@@ -6761,6 +6831,7 @@ end
 -- The world check: scenes and foe triggers (CheckHz, one throttled Heartbeat; no shared Scheduler exists yet)
 ---------------------------------------------------------------------------------------------------------------------
 local function check()
+	readMarks()
 	local quest = Config.Quest
 	local now = os.clock()
 	local wanted: { [string]: { [Player]: boolean } } = {}
@@ -7003,6 +7074,7 @@ function N.start()
 		folder.Name = CFG.Folder
 		folder.Parent = workspace
 	end
+	readMarks()
 	readPosts()
 	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(addPost)
 	Quests.extraHidden(hiddenByFights)

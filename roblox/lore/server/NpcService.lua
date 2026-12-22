@@ -71,6 +71,21 @@ local function anchorPosition(name: string): Vector3?
 	return nil
 end
 
+-- Which places the map marks itself: conditions `marked` / `notMarked` read it.
+local function readMarks()
+	local new = false
+	for id in pairs(reg.places) do
+		if not reg.marked[id] and anchorPosition(id) then
+			reg.marked[id], new = true, true
+		end
+	end
+	if new then
+		for _, player in ipairs(Players:GetPlayers()) do
+			Quests.push(player) -- what they see may change over with it
+		end
+	end
+end
+
 -- A place's position, cached once found: the marker named like the place id itself ("hearthholm.crypt") when the map
 -- has one, else a town marker + offset. nil while the map has neither.
 function N.placePosition(placeId: string): Vector3?
@@ -625,6 +640,7 @@ end
 -- The world check: scenes and foe triggers (CheckHz, one throttled Heartbeat; no shared Scheduler exists yet)
 ---------------------------------------------------------------------------------------------------------------------
 local function check()
+	readMarks()
 	local quest = Config.Quest
 	local now = os.clock()
 	local wanted: { [string]: { [Player]: boolean } } = {}
@@ -867,6 +883,7 @@ function N.start()
 		folder.Name = CFG.Folder
 		folder.Parent = workspace
 	end
+	readMarks()
 	readPosts()
 	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(addPost)
 	Quests.extraHidden(hiddenByFights)

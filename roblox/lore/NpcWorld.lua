@@ -52,6 +52,7 @@ local places: { [string]: Place } = {
 	["hearthholm.smithy"] = at(HH, 20, -18),
 	["hearthholm.mansion"] = at(HH, -8, -44),
 	["hearthholm.mansion.desk"] = at(HH, -12, -50),
+	["hearthholm.mansion.cellar"] = at(HH, -4, -54), -- the way down in the old village only
 	["hearthholm.crypt_door"] = at(HH, -4, -54), -- the grate under the grave house
 	["hearthholm.crypt"] = at(HH, -6, -64),
 	["hearthholm.keep"] = at(HH, 6, -80),
@@ -206,7 +207,9 @@ local objects: { Object } = {
 	{ id = "lords_desk", name = "The lord's desk", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.desk",
 		node = "mansion_box", when = { stageAtLeast = { quest = "sealed_keep", stage = "mansion" } } },
 	{ id = "crypt_door", name = "The grave house", prompt = "Look", quest = "sealed_keep", place = "hearthholm.crypt_door",
-		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" } } },
+		node = "grave_house", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, marked = "hearthholm.crypt_door" } },
+	{ id = "cellar_stair", name = "Wine racks", prompt = "Search", quest = "sealed_keep", place = "hearthholm.mansion.cellar",
+		node = "mansion_cellar", when = { stageIs = { quest = "sealed_keep", stage = "mansion" }, notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_1", name = "Old Marta", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { -8, 0, 0 },
 		rig = { outfit = "villager_c", look = { skin = 2 } }, effects = { { setFlag = "household_1" } }, once = true,
 		toast = "Marta knows her own name. You walk her to the door.",
