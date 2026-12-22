@@ -135,13 +135,22 @@ def _dent(obj, size: float = 0.1, depth: float = 0.008) -> None:
     mesh.update()
 
 
+HAMMER_WAIST = (-0.22, 0.25)  # along a hammer's head, between the crowned face and the peen
+
+
 def _pattern(obj, metal: str, craft: dict) -> list[str]:
     """The metal's surface on the flat sides of a forged bar (pick, hammer): returns its new families."""
     import bmesh
     import weapon_kit as K
     bm = bmesh.new()
     bm.from_mesh(obj.data)
+    waisted = obj.name.startswith("Head")  # a hammer: the pattern fills its waist and leaves the face and the peen clean
     bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=2, use_grid_fill=True)
+    if waisted:
+        for _ in range(4):  # until the pattern's edges read as lines
+            long = [e for e in bm.edges if e.calc_length() > 0.009]
+            if long:
+                bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
     bm.normal_update()
     bm.verts.ensure_lookup_table()
     co, no = (np.array([getattr(v, k)[:] for v in bm.verts]) for k in ("co", "normal"))
@@ -151,10 +160,15 @@ def _pattern(obj, metal: str, craft: dict) -> list[str]:
     np.minimum.at(low, slot, co[:, 2])
     wide = np.maximum((top - low)[slot] / 2, 0.01)
     run = np.abs(co[:, 0])
+    inside = np.ones(len(co))
+    if waisted:
+        start, end = HAMMER_WAIST
+        run = np.clip(co[:, 0] - start, 0, end - start)
+        inside = np.clip(np.minimum(co[:, 0] - start, end - co[:, 0]) / 0.03, 0, 1)
     lat = co[:, 2] - (top + low)[slot] / 2
-    spot = metal_faces.Spot(run, run / run.max(), lat, wide, wide - np.abs(lat) + 0.03, 0 * run + 0.05, 0.05, coarse=True)
+    spot = metal_faces.Spot(run, run / run.max() * (0.6 if waisted else 1), lat, wide, wide - np.abs(lat) + 0.03, 0 * run + 0.05, 0.05, coarse=True)
     height, mark = metal_faces.FACES[metal](spot)
-    flat = np.clip((np.abs(no[:, 1]) - 0.6) / 0.3, 0, 1)
+    flat = np.clip((np.abs(no[:, 1]) - 0.6) / 0.3, 0, 1) * inside
     for v, move in zip(bm.verts, np.broadcast_to(height, run.shape) * flat):
         v.co += v.normal * float(move)
     paint = np.where(flat > 0.5, mark, 0)

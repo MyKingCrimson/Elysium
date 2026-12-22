@@ -46,7 +46,8 @@ def hammer():
 def hatchet():
     """A woodsman's hatchet: a small bearded bit, a hammer poll, a fawn-foot haft."""
     m = S.Mask(400, 400)
-    m.wedge(0.3, 0.5, 0.26, 0.12, 90, 3)
+    if not M.current():  # a metal's own pattern takes the mark's place
+        m.wedge(0.3, 0.5, 0.26, 0.12, 90, 3)
     sway = lambda z: 0.07 * np.sin((z + 0.9) / 2.05 * 2 * math.pi)
     return [K.haft("Haft", -0.9, 1.18, curve((-0.9, 0.115), (-0.7, 0.085), (0.2, 0.082), (1.18, 0.085)), squash=0.75, stations=(-0.9, -0.76, -0.6, -0.4, -0.15, 0.1, 0.35, 0.6, 0.85, 1.18), wraps=((-0.68, -0.2),), centre=sway),
             _eye(0.78, 1.12, 0.17, 0.1), _bit(0.95, 0.34, 0.45, -0.42, 0.26, 0.07, 0.07, 0.03, 0.05, (0, 0.2, 0.5, 0.8, 1), (0, 0.3, 0.55, 0.78, 0.92, 1), m, beard=0.6, temper=0.07)]
