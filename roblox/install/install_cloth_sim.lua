@@ -17,7 +17,7 @@ end
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "BannerCoat", "Cape", "CaravanTunic", "CoatSkirt", "CourtTails", "CrestCoat", "DuellistCoat", "FinTrain", "FoldedCape", "FoldedTabard", "GlassWrap", "GownSkirt", "LadyGown", "LeafPetals", "NightCoat", "PathSurcoat", "Pennant", "RidingSkirt", "SaddleDrape", "ScarfCape", "SentinelCoat", "SmithApron", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TemplePleats", "TornCape" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "BannerCoat", "BearCoat", "BearPelt", "BeaterJacket", "BoarCoat", "Cape", "CaravanTunic", "ClawCoat", "CoatSkirt", "CourtTails", "CrescentCoat", "CrestCoat", "DeerCoat", "DuellistCoat", "FawnTunic", "FinTrain", "FoldedCape", "FoldedTabard", "GlassWrap", "GownSkirt", "HareCoat", "LadyGown", "LeafPetals", "MoonCoat", "NightCoat", "PathSurcoat", "Pennant", "RiderTails", "RidingSkirt", "SaddleDrape", "ScarfCape", "SentinelCoat", "SmithApron", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TemplePleats", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -173,6 +173,31 @@ local ClothData = {
 		SplitSkirtLong = { Mesh = "SplitSkirtLong", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- His hunting coats (Dec 23): two pleated tails, the left lapped over the right behind.
+		HareCoat = { Mesh = "HareCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		DeerCoat = { Mesh = "DeerCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BoarCoat = { Mesh = "BoarCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BearCoat = { Mesh = "BearCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		MoonCoat = { Mesh = "MoonCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- Her hunting coats (Dec 23). The fawn tunic lies across the front as one piece, so it does not part for a knee.
+		RiderTails = { Mesh = "RiderTails", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		FawnTunic = { Mesh = "FawnTunic", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		BeaterJacket = { Mesh = "BeaterJacket", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		ClawCoat = { Mesh = "ClawCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		CrescentCoat = { Mesh = "CrescentCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		-- The bear's back, from her shoulders down to the knee, over the green coat.
+		BearPelt = { Mesh = "BearPelt", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ClawCoat",
+			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
 		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -310,7 +335,18 @@ return {
 	PathSurcoat = { PinMid = Vector3.new(-0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99985, 0.00000, 0.01754), Up = Vector3.new(-0.00119, 0.99770, -0.06773), Far = 6, Columns = 10, Rows = 7, Width = 0.064, Length = 2.053 },
 	CrestCoat = { PinMid = Vector3.new(0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99984, 0.00000, -0.01764), Up = Vector3.new(0.00337, 0.98157, -0.19109), Far = 8, Columns = 13, Rows = 6, Width = 0.064, Length = 1.247 },
 	BannerCoat = { PinMid = Vector3.new(-0.1872, 0.3000, -0.0124), Across = Vector3.new(-0.69571, 0.00000, 0.71832), Up = Vector3.new(0.07616, 0.99436, 0.07376), Far = 8, Columns = 16, Rows = 6, Width = 0.046, Length = 1.897 },
+	RiderTails = { PinMid = Vector3.new(0.0828, 0.3000, -0.1988), Across = Vector3.new(0.95187, 0.00000, 0.30650), Up = Vector3.new(-0.13007, 0.90549, 0.40394), Far = 7, Columns = 8, Rows = 4, Width = 1.489, Length = 0.536 },
+	FawnTunic = { PinMid = Vector3.new(-0.0000, 0.3000, -0.0477), Across = Vector3.new(-0.99985, 0.00000, 0.01748), Up = Vector3.new(-0.00223, 0.99181, -0.12769), Far = 6, Columns = 10, Rows = 6, Width = 0.064, Length = 1.506 },
+	BeaterJacket = { PinMid = Vector3.new(0.2716, 0.3000, -0.0076), Across = Vector3.new(0.56438, 0.00000, 0.82552), Up = Vector3.new(-0.28906, 0.93669, 0.19762), Far = 8, Columns = 12, Rows = 4, Width = 0.143, Length = 0.760 },
+	HareCoat = { PinMid = Vector3.new(0.1115, 0.2000, -0.2186), Across = Vector3.new(0.95371, 0.00000, 0.30074), Up = Vector3.new(-0.07649, 0.96711, 0.24257), Far = 7, Columns = 8, Rows = 4, Width = 1.234, Length = 1.659 },
+	DeerCoat = { PinMid = Vector3.new(0.1377, 0.2000, -0.0163), Across = Vector3.new(0.76125, 0.00000, 0.64845), Up = Vector3.new(-0.15023, 0.97280, 0.17636), Far = 6, Columns = 8, Rows = 4, Width = 0.786, Length = 1.658 },
+	BoarCoat = { PinMid = Vector3.new(0.1377, 0.2000, -0.0163), Across = Vector3.new(0.76125, 0.00000, 0.64845), Up = Vector3.new(-0.11931, 0.98293, 0.14006), Far = 6, Columns = 8, Rows = 5, Width = 0.786, Length = 2.093 },
+	BearCoat = { PinMid = Vector3.new(0.1377, 0.2000, -0.0163), Across = Vector3.new(0.76125, 0.00000, 0.64845), Up = Vector3.new(-0.11931, 0.98293, 0.14006), Far = 6, Columns = 8, Rows = 5, Width = 0.786, Length = 2.093 },
+	MoonCoat = { PinMid = Vector3.new(0.1377, 0.2000, -0.0163), Across = Vector3.new(0.76125, 0.00000, 0.64845), Up = Vector3.new(-0.11025, 0.98544, 0.12943), Far = 6, Columns = 8, Rows = 6, Width = 0.786, Length = 2.112 },
+	ClawCoat = { PinMid = Vector3.new(0.2885, 0.3000, -0.0087), Across = Vector3.new(0.56394, 0.00000, 0.82581), Up = Vector3.new(-0.08550, 0.99463, 0.05839), Far = 8, Columns = 12, Rows = 7, Width = 0.107, Length = 1.972 },
+	CrescentCoat = { PinMid = Vector3.new(0.3621, 0.3000, -0.1827), Across = Vector3.new(0.85866, 0.00000, 0.51255), Up = Vector3.new(-0.24057, 0.88300, 0.40303), Far = 10, Columns = 12, Rows = 7, Width = 0.371, Length = 0.713 },
 	ScarfCape = { PinMid = Vector3.new(-0.4200, 0.7200, 0.7000), Across = Vector3.new(-0.99990, 0.00000, 0.01411), Up = Vector3.new(-0.00060, 0.99910, -0.04251), Far = 3, Columns = 3, Rows = 6, Width = 0.600, Length = 2.352 },
+	BearPelt = { PinMid = Vector3.new(0.0000, 0.6000, 0.5800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99098, -0.13399), Far = 5, Columns = 5, Rows = 7, Width = 1.720, Length = 1.798 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -329,8 +365,10 @@ return {
 	AlphaWolf = { { kind = "SplitSkirtLong", color = hex("#2E2A2C") } },
 	Arrendell = { { kind = "ArmingSkirt", color = hex("#66783E") }, { kind = "ArmCloakTorn", color = hex("#7E9450") } },
 	Astorre = { { kind = "ArmingSkirt", color = hex("#7A4634") }, { kind = "FoldedTabard", color = hex("#7A4634") } },
-	Bear = { { kind = "SplitSkirt", color = hex("#35564E") } },
-	Boar = { { kind = "SplitSkirt", color = hex("#6A2A26") } },
+	Bear = { { kind = "BearCoat", color = hex("#FFFFFF") } },
+	BearLady = { { kind = "ClawCoat", color = hex("#FFFFFF") }, { kind = "BearPelt", color = hex("#FFFFFF") } },
+	Boar = { { kind = "BoarCoat", color = hex("#FFFFFF") } },
+	BoarLady = { { kind = "BeaterJacket", color = hex("#FFFFFF") } },
 	BornBetween = { { kind = "ArmingSkirt", color = hex("#44546A") }, { kind = "FoldedCape", color = hex("#4E6078") } },
 	Coachman = { { kind = "SplitSkirtLong", color = hex("#2C443A") } },
 	ColdIron = { { kind = "ArmingSkirt", color = hex("#C4BAA6") } },
@@ -348,7 +386,8 @@ return {
 	CrimsonSteelDex = { { kind = "ArmingSkirt", color = hex("#40363A") }, { kind = "ArmCloak", color = hex("#5A2A30") } },
 	CrimsonSteelLady = { { kind = "DuellistCoat", color = hex("#FFFFFF") } },
 	CrimsonSteelMed = { { kind = "ArmingSkirt", color = hex("#40363A") } },
-	Deer = { { kind = "SplitSkirtKnee", color = hex("#A07850") } },
+	Deer = { { kind = "DeerCoat", color = hex("#FFFFFF") } },
+	DeerLady = { { kind = "FawnTunic", color = hex("#FFFFFF") } },
 	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
 	FirstFlame = { { kind = "ArmingSkirtLong", color = hex("#D8CCB4") }, { kind = "FoldedCape", color = hex("#C0582A") } },
 	Gladiator = { { kind = "ArmingSkirt", color = hex("#A83A2E") }, { kind = "FoldedCape", color = hex("#A8382C") } },
@@ -357,7 +396,8 @@ return {
 	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
 	GoldLady = { { kind = "TemplePleats", color = hex("#FFFFFF") } },
 	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
-	Hare = { { kind = "ArmingSkirt", color = hex("#8A7450") } },
+	Hare = { { kind = "HareCoat", color = hex("#FFFFFF") } },
+	HareLady = { { kind = "RiderTails", color = hex("#FFFFFF") } },
 	Inquisitor = { { kind = "SplitSkirtLong", color = hex("#2E2A2E") } },
 	Iron = { { kind = "ArmingSkirt", color = hex("#96483A") } },
 	IronArcane = { { kind = "ArmingSkirtLong", color = hex("#6A3228") }, { kind = "FoldedCape", color = hex("#7C3A2C") } },
@@ -371,7 +411,8 @@ return {
 	MithralDex = { { kind = "ArmingSkirt", color = hex("#B4C4A8") }, { kind = "ArmCloak", color = hex("#8FA486") } },
 	MithralLady = { { kind = "LeafPetals", color = hex("#FFFFFF") } },
 	MithralMed = { { kind = "ArmingSkirt", color = hex("#B4C4A8") } },
-	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#66748A") } },
+	Moonmarked = { { kind = "MoonCoat", color = hex("#FFFFFF") } },
+	MoonmarkedLady = { { kind = "CrescentCoat", color = hex("#FFFFFF") } },
 	Mourner = { { kind = "ArmingSkirtLong", color = hex("#7A756E") }, { kind = "TornCape", color = hex("#A8A29A") }, { kind = "ArmCloakTorn", color = hex("#8A857E") } },
 	Nailwarden = { { kind = "ArmingSkirt", color = hex("#7A6048") } },
 	Noctyr = { { kind = "ArmingSkirtLong", color = hex("#3A2C34") }, { kind = "FoldedCape", color = hex("#6A2436") } },
