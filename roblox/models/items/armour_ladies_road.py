@@ -380,9 +380,9 @@ def crest(name, rows, thick, tone, lower, y, z=0.10, count=43):
     def base(u, v):  # u runs round the cross section, v from her right side to her left
         q = 2 * math.pi * u
         tip = 0.5 - 0.5 * np.cos(q)
-        a = np.radians(ang(v) * (1 - 0.10 * tip))
+        a = np.radians(ang(v) * (1 - 0.32 * tip))  # the hair stands up rather than fanning out, which also clears a tiefling's horns
         out = inner(v) + high(v) * tip * (1 + (lock(v) - 1) * tip)
-        side = thick * np.sin(q) * (0.55 + 0.45 * np.cos(q / 2) ** 2)
+        side = thick * np.sin(q) * (0.55 + 0.45 * np.cos(q / 2) ** 2) * np.interp(np.minimum(v, 1 - v), [0, 0.024, 0.048], [0, 0.8, 1])  # closed at both ends
         return np.stack([out * np.sin(a), y + side + 0.14 * high(v) * tip * lock(v), z + out * np.cos(a)], -1)
     rim = lambda c: np.minimum(c.u, 1 - c.u)
     strand = lambda c: np.abs(np.sin(c.v * 210 + 5 * noise(c.x, c.y, 1.2, 3) + 3 * rim(c))) ** 0.6
@@ -407,7 +407,7 @@ def vanguard_helm():
         a, b = sorted((s * 44, s * 92))
         parts.append(limb(f"Cheek{s}", [(-0.43, 0.835, 0.785), (-0.15, 0.830, 0.765), (0.22, 0.822, 0.755)], (a, b), 2.2, us=7, vs=[0, 0.12, 0.3, 0.48, 0.62, 0.8, 1], at=Y.SNUG, rims="btlr", back=True, thick=0.035, sides=cut, **armoury(step=0.14, inset=0.026)))
         parts.append(disc(f"Sun{s}", tuple(W.skin(s * 80, 0.285, 0.105)), tuple((W.skin(s * 80, 0, 1) - (0, Y.SNUG[1], 0)) * (1, 1, 0)), 0.130, [(1, -0.03), (0.70, 0.020), (0.46, 0.024), (0, 0.055)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))))
-    parts.append(crest("Crest", [(0, 0.745, 0.60), (14, 0.755, 0.57), (28, 0.785, 0.49), (40, 0.815, 0.37), (50, 0.835, 0.22), (56, 0.835, 0.08)], 0.130, RED, 0.15, Y.SNUG[1] + 0.02))
+    parts.append(crest("Crest", [(0, 0.745, 0.66), (12, 0.755, 0.65), (22, 0.770, 0.61), (30, 0.790, 0.55), (34, 0.800, 0.48)], 0.130, RED, 0.15, Y.SNUG[1] + 0.02))
     at = W.skin(0, 0.330, 0.058)
     return parts + [disc("SunRim", tuple(at), (0, -1, 0.05), 0.110, [(1, -0.02), (0.72, 0.012), (0.50, 0.014), (0, 0.0)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))), disc("Gem", tuple(at + (0, -0.006, 0)), (0, -1, 0.05), 0.050, [(1, 0), (0.7, 0.016), (0, 0.022)], A.GEM, 8)]
 
@@ -493,7 +493,7 @@ def vanguard_greave():
 
 # ===================================================================================== Warlord: she is the standard
 INK, BRASS, WINE, NIGHT = replace(O.WL_BLACK, base="#3A3A42", light="#A2A2B0"), replace(O.WL_BRASS, base="#B48A44"), replace(O.WL_WINE, base="#5E1E30", light="#A85A6A", dark="#220810"), O.WL_HIDE
-LACE = replace(WINE, base="#8A2C40")
+LACE = replace(WINE, base="#6C1E30", light="#9A4456", dark="#220810")
 WOLF = H.Pelt(NIGHT, NIGHT, WINE, H.hair("#6A6460"), H.hair("#B9B0A4"), BRASS, (), True)
 rings_ = lambda: O.links(replace(O.WL_BLACK, base="#4A4A52", light="#A8A8B4"))
 HORN = replace(O.WL_BONE, base="#2E2A2C", light="#8A827C", dark="#0E0C0E")
@@ -556,7 +556,7 @@ def warlord_helm():
     # the horsetail, bound with brass at the back of the crown
     y0 = Y.SNUG[1]
     tail = [(0, y0 + 0.50, 0.66), (0, y0 + 0.72, 0.84), (0.02, y0 + 0.98, 0.78), (0.05, y0 + 1.12, 0.48), (0.08, y0 + 1.14, 0.12), (0.10, y0 + 1.18, -0.20)]
-    parts.append(roll("Horsetail", tail, lambda u: np.interp(u, [0, 0.12, 0.40, 0.70, 0.90, 1.0], [0.075, 0.115, 0.165, 0.165, 0.095, 0.012]), replace(LACE, base="#6E2234"), us=12, sides=10, relief=strands))
+    parts.append(roll("Horsetail", tail, lambda u: np.interp(u, [0, 0.12, 0.40, 0.70, 0.90, 1.0], [0.075, 0.115, 0.165, 0.165, 0.095, 0.012]), LACE, us=12, sides=10, relief=strands))
     parts.append(roll("Binding", [(0, y0 + 0.50, 0.65), (0, y0 + 0.625, 0.775)], 0.112, BRASS, us=3, sides=10))
     for s in (-1, 1):  # three laced lames beside each cheek
         a, b = sorted((s * 47, s * 98))

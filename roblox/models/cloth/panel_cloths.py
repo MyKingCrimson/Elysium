@@ -79,7 +79,7 @@ PANELS = {
     # Vanguard, the first over the wall: short strips of crimson with gilt tongues in front, two long tails behind
     "CrestCoat": Cloth(6, (Panel(-86, 86, left=0.88, right=0.88, grow=1.20, flare=0.30, cols=7, look="lappet", dye="#7E1C2C", thread="#C89C46"), *pair(lo=82, hi=180, left=1.20, right=1.72, grow=1.30, flare=0.46, out=0.06, look="crested", dye="#7E1C2C", thread="#C89C46", folds=3))),
     # Warlord, her own standard: a long wine banner before and behind, black laced lamellae over the hips
-    "BannerCoat": Cloth(6, (Panel(-30, 30, 1.62, 1.62, grow=1.12, flare=0.30, cols=3, tip=0.12, look="banner", dye="#5E1E30", thread="#B48A44"), *pair(lo=26, hi=128, left=0.86, right=0.98, grow=1.16, flare=0.30, out=0.07, cols=4, look="lamellar", dye="#3A3A42", thread="#8A2C40"), Panel(124, 236, 1.80, 1.80, grow=1.30, flare=0.50, cols=5, look="banner", dye="#5E1E30", thread="#B48A44", folds=5))),
+    "BannerCoat": Cloth(6, (Panel(-30, 30, 1.62, 1.62, grow=1.12, flare=0.30, cols=3, tip=0.12, look="banner", dye="#5E1E30", thread="#B48A44"), *pair(lo=26, hi=128, left=0.86, right=0.98, grow=1.16, flare=0.30, out=0.07, cols=4, look="lamellar", dye="#34343C", thread="#74223A"), Panel(124, 236, 1.80, 1.80, grow=1.30, flare=0.50, cols=5, look="banner", dye="#5E1E30", thread="#B48A44", folds=5))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
