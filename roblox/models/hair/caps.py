@@ -19,8 +19,9 @@ LOW = -0.32  # from here down hair hangs as it always does
 ROOM = 0.03  # between the hair and the inside of the helm
 DOME = 0.79  # height where the helm closes
 SMALL = 140  # fewer points than this below the band is a stray tuft (a crest, a loc): better nothing at all
-# Nobody pulls a helm over a high tail: these are tied low instead, and borrow the whole low style (its tail still sways)
-TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid"}
+# Nobody pulls a helm over a high tail: these are tied low instead, and borrow the whole low style (its tail still sways). The others
+# would come out through cheek plates: they borrow a calmer style of the same kind
+TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid", "SideTail": "LowTail", "TwinTails": "LowTwins", "DrillCurls": "LongCurls", "Afro": "ShortAfro"}
 # Plaits that start in a star of combed locks get a round knot over it, (azimuth, polar angle, lift), as the low twin tails have
 KNOTS = {"TwinBraids": ((112, 96, .08), (-112, 96, .08)), "SideBraid": ((112, 98, .09),)}
 # Helms that reach down to the nape ("deep"): most hair would come out through the back plate. Long styles (measured with check_caps.py) are
@@ -28,9 +29,12 @@ KNOTS = {"TwinBraids": ((112, 96, .08), (-112, 96, .08)), "SideBraid": ((112, 98
 DEEP = dict.fromkeys((
     "WolfCut", "Mullet", "LongStraight", "LongBangs", "Hime", "LongWaves", "SideSwept", "Layered", "WaistLength", "SlickLong",
     "LooseMane", "LowTail", "HighTail", "SideTail", "TwinTails", "LowTwins", "HalfUp", "HalfKnot", "SingleBraid", "TwinBraids",
-    "SideBraid", "Shieldmaiden", "ElvenHalf", "BoxBraids", "Ringlets", "LongCurls", "LongLocs", "LocTail", "HalfShaved", "DreadHawk",
-    "BeadedElder", "SpikyLong", "LowTied", "BubbleTail", "HighBraid", "RowsLoose", "DrillCurls", "Halo", "DruidMane",
-), "NapeTail") | dict.fromkeys(("Waves", "LowBun", "Chignon", "BraidBob", "Afro", "CurlyBob", "CurlyTail", "SideBun"))
+    "SideBraid", "Raider", "Shieldmaiden", "ElvenHalf", "BoxBraids", "Ringlets", "LongCurls", "LongLocs", "LocTail", "HalfShaved",
+    "WarBraids", "DreadHawk", "BeadedElder", "SpikyLong", "LowTied", "BubbleTail", "HighBraid", "RowsLoose", "DrillCurls", "Halo",
+    "DruidMane",
+), "NapeTail") | dict.fromkeys((
+    "Shag", "ChinBob", "AsymBob", "Lob", "Waves", "LowBun", "Chignon", "BraidBob", "CurlyBob", "Feathered", "CurlyTail", "SideBun",
+))
 AZ, ZS = 36, 14  # cells of the thickness map: round the head, and from LOW to CUT
 
 
