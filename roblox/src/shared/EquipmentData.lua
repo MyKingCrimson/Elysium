@@ -88,7 +88,7 @@ E.Items = {
 
 	-- Wayfarer: light leather, for the road
 	WayfarerHood = {
-		name = "Wayfarer Hood", kind = "armor", slot = "Helmet", set = "Wayfarer", rarity = "common", stack = 1, weight = 1,
+		name = "Wayfarer Headgear", kind = "armor", slot = "Helmet", set = "Wayfarer", rarity = "common", stack = 1, weight = 1,
 		caption = "Helmet · leather", hidesHair = true,
 		desc = "Oiled leather and a wool lining. Keeps the Orchard rain off and the wind out of your ears.",
 		stats = { Armor = 2, Resolve = 2 },

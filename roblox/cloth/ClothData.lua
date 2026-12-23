@@ -57,8 +57,8 @@ local ClothData = {
 		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
-		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per metal, worn untinted. The first group is open in front and parts for a knee;
-		-- the temple pleats and the glass wrap lie across the front as one piece, so they do not part.
+		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per set, worn untinted. The first group is open in front and parts for a knee;
+		-- the temple pleats, the glass wrap and the path surcoat lie across the front as one piece, so they do not part.
 		-- No Grow: with the arming skirts' room the coat tails snapped nearly twice as hard in a sprint and lay in the legs just as deep.
 		LeafPetals = { Mesh = "LeafPetals", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -74,9 +74,13 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CourtTails = { Mesh = "CourtTails", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		RidingSkirt = { Mesh = "RidingSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		TemplePleats = { Mesh = "TemplePleats", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		GlassWrap = { Mesh = "GlassWrap", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		PathSurcoat = { Mesh = "PathSurcoat", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Copper's scarf: one tail down the back from the left shoulder.
 		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CaravanTunic",

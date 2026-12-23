@@ -17,7 +17,7 @@ end
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CaravanTunic", "CoatSkirt", "CourtTails", "DuellistCoat", "FinTrain", "FoldedCape", "FoldedTabard", "GlassWrap", "GownSkirt", "LadyGown", "LeafPetals", "NightCoat", "Pennant", "SaddleDrape", "ScarfCape", "SentinelCoat", "SmithApron", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TemplePleats", "TornCape" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CaravanTunic", "CoatSkirt", "CourtTails", "DuellistCoat", "FinTrain", "FoldedCape", "FoldedTabard", "GlassWrap", "GownSkirt", "LadyGown", "LeafPetals", "NightCoat", "PathSurcoat", "Pennant", "RidingSkirt", "SaddleDrape", "ScarfCape", "SentinelCoat", "SmithApron", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TemplePleats", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -117,8 +117,8 @@ local ClothData = {
 		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
-		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per metal, worn untinted. The first group is open in front and parts for a knee;
-		-- the temple pleats and the glass wrap lie across the front as one piece, so they do not part.
+		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per set, worn untinted. The first group is open in front and parts for a knee;
+		-- the temple pleats, the glass wrap and the path surcoat lie across the front as one piece, so they do not part.
 		-- No Grow: with the arming skirts' room the coat tails snapped nearly twice as hard in a sprint and lay in the legs just as deep.
 		LeafPetals = { Mesh = "LeafPetals", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -134,9 +134,13 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CourtTails = { Mesh = "CourtTails", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		RidingSkirt = { Mesh = "RidingSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		TemplePleats = { Mesh = "TemplePleats", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		GlassWrap = { Mesh = "GlassWrap", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
+		PathSurcoat = { Mesh = "PathSurcoat", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Copper's scarf: one tail down the back from the left shoulder.
 		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CaravanTunic",
@@ -298,6 +302,9 @@ return {
 	TemplePleats = { PinMid = Vector3.new(-0.0355, 0.3000, -0.0002), Across = Vector3.new(-0.50135, 0.00000, 0.86524), Up = Vector3.new(0.04584, 0.99860, 0.02656), Far = 6, Columns = 8, Rows = 6, Width = 1.021, Length = 2.217 },
 	CourtTails = { PinMid = Vector3.new(0.0313, 0.3000, -0.0347), Across = Vector3.new(0.90475, 0.00000, 0.42594), Up = Vector3.new(-0.04563, 0.99425, 0.09692), Far = 10, Columns = 12, Rows = 6, Width = 1.623, Length = 0.782 },
 	GlassWrap = { PinMid = Vector3.new(-0.0332, 0.3000, -0.0384), Across = Vector3.new(-0.90664, 0.00000, 0.42191), Up = Vector3.new(0.04204, 0.99502, 0.09034), Far = 7, Columns = 9, Rows = 5, Width = 1.130, Length = 0.865 },
+	RidingSkirt = { PinMid = Vector3.new(0.2461, 0.3000, -0.0093), Across = Vector3.new(0.61703, 0.00000, 0.78694), Up = Vector3.new(-0.27300, 0.93790, 0.21406), Far = 8, Columns = 12, Rows = 5, Width = 0.292, Length = 1.385 },
+	PathSurcoat = { PinMid = Vector3.new(-0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99985, 0.00000, 0.01754), Up = Vector3.new(-0.00119, 0.99770, -0.06773), Far = 6, Columns = 10, Rows = 7, Width = 0.064, Length = 2.053 },
+	CrestCoat = { PinMid = Vector3.new(0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99984, 0.00000, -0.01764), Up = Vector3.new(0.00337, 0.98157, -0.19109), Far = 8, Columns = 13, Rows = 6, Width = 0.064, Length = 1.247 },
 	ScarfCape = { PinMid = Vector3.new(-0.4200, 0.7200, 0.7000), Across = Vector3.new(-0.99990, 0.00000, 0.01411), Up = Vector3.new(-0.00060, 0.99910, -0.04251), Far = 3, Columns = 3, Rows = 6, Width = 0.600, Length = 2.352 },
 }
 ]==])
@@ -391,12 +398,15 @@ return {
 	UnnamedKing = { { kind = "ArmingSkirtLong", color = hex("#D2CEC2") }, { kind = "FoldedCape", color = hex("#D8D4C8") } },
 	Uruk = { { kind = "ArmingSkirtLong", color = hex("#CDBE9C") }, { kind = "FoldedCape", color = hex("#7E3A30") } },
 	Vanguard = { { kind = "ArmingSkirt", color = hex("#8E2636") }, { kind = "FoldedCape", color = hex("#8E2636") } },
+	VanguardLady = { { kind = "CrestCoat", color = hex("#FFFFFF") } },
 	Vessina = { { kind = "SplitSkirtLong", color = hex("#6A2234") } },
 	Viatic = { { kind = "ArmingSkirtCoins", color = hex("#FFFFFF") } },
 	WallPaladin = { { kind = "ArmingSkirt", color = hex("#D8CCA8") }, { kind = "FoldedTabard", color = hex("#E4DAC0") }, { kind = "FoldedCape", color = hex("#D8CCA8") } },
 	Warden = { { kind = "ArmingSkirt", color = hex("#74876A") }, { kind = "FoldedTabard", color = hex("#74876A") } },
+	WardenLady = { { kind = "PathSurcoat", color = hex("#FFFFFF") } },
 	Warlord = { { kind = "ArmingSkirtLong", color = hex("#54202E") }, { kind = "TornCape", color = hex("#5E2232") } },
 	Wayfarer = { { kind = "SplitSkirtKnee", color = hex("#8A6240") } },
+	WayfarerLady = { { kind = "RidingSkirt", color = hex("#FFFFFF") } },
 	Wolf = { { kind = "SplitSkirt", color = hex("#6A6864") } },
 	Wyrmscale = { { kind = "ArmingSkirt", color = hex("#5A4034") }, { kind = "ArmCloakTorn", color = hex("#7A5A48") } },
 } :: { [string]: { { kind: string, color: Color3 } } }
