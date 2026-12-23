@@ -53,7 +53,7 @@ local function go(seconds, speed, turn, look)
 	end
 end
 local function stand(z, x) b.pos, b.head = V(x or 0, 3, z), pi b.root.CFrame = CFrame.new(b.pos) b:solve() return function() return b.parts.N.CFrame.Position end end
-local function attack(name, look) for f = 1, KM.Moves[name].frames + 8 do step(f <= KM.Moves[name].frames and name or nil, f, look()) end end
+local function attack(name, look) for f = 1, KC.Moves[name].frames + 8 do step(f <= KC.Moves[name].frames and name or nil, f, look()) end end
 local S = {
 	rest = function() go(9, 0, 0) end,
 	crawl = function() -- quick bursts that stop dead: { seconds, studs a second, radians a second }
@@ -72,12 +72,12 @@ local S = {
 			mark(n) attack(n, who) up = false go(1.2, 0, 0, who)
 		end
 	end,
-	flow = function() -- one breath: it crawls up, rolls up from the tail, four strikes one out of the other, pours down and is on its way
-		local who = stand(-20.6)
+	flow = function() -- one breath: it crawls up, rolls up from the tail, three strikes one out of the other, pours down and is on its way
+		local who = stand(-21.6)
 		go(0.3, 0, 0, who) go(0.7, 8, 0, who) go(0.12, 0, 0, who) go(0.85, 7.5, 0, who)
 		up = true go(KC.RiseSeconds + 0.1, 0, 0, who)
-		for _, n in ipairs({ { "Lash", 80 }, { "Sweep", 88 }, { "Lash", 80 }, { "Embrace", 106 } }) do mark(n[1]) for f = 1, n[2] do step(n[1], f, who()) end end
-		up = false go(0.35, 0, 0.8, who) go(1.4, 5, 1.6, who) go(0.8, 8.5, 0.3, who) go(0.3, 0, 0, who)
+		for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do mark(n) for f = 1, n == "Embrace" and 140 or KC.Moves[n].next do step(n, f, who()) end end
+		up = false go(0.35, 0, 0.8, who) go(1.4, 5, 1.5, who) go(0.8, 8.5, 0.3, who) go(0.3, 0, 0, who)
 	end,
 }
 if ARGS[1] == "cost" then

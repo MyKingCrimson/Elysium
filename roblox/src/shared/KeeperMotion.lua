@@ -13,6 +13,7 @@ export type Input = {
 	mode: string, -- "still" | "speaking" | "fighting" | "letting_go"
 	look: Vector3?, -- the nearest player's head, from the sleeper's root in its own axes
 	move: string?, -- a name in Moves, while an attack plays
+	flare: number?, -- 0 to 1: how far the plates and the eye open for an attack somebody else plays (KeeperCrawl)
 	frame: number?, -- its frame, 60 a second
 	hurt: boolean?, -- true on the frame a blow lands on it
 	lit: boolean?, -- by day: its eye goes with the body, a lone eye only hangs in the dark
@@ -574,7 +575,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 
 	-- plates: what opens them starts at the head and runs down the back, each row after the one before it
 	local flare = 0
-	if move then flare = swell(frame, move.flare[1], move.flare[2], move.flare[3], move.flare[4]) end
+	if move then flare = swell(frame, move.flare[1], move.flare[2], move.flare[3], move.flare[4]) elseif input.flare then flare = input.flare end
 	local slack = if gone then swell(go, 0.4, 1.6, 4.6, 6.2) else 0
 	local wanted = 1.2 + 1.2 * echo + 6 * harking + talking * (3 + 1.5 * sin(w * 0.9)) + fight * (3 + 1.2 * sin(w * 1.4)) + 6 * slack
 	local lead = math.clamp(wanted + (CFG.Open - wanted) * flare, CFG.Shut, CFG.Open) * (1 - math.min(hurt, 1))
@@ -653,7 +654,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	turn(state, "Head", -7 * headUp, headTo, tilt)
 	turnEye(state, look, dt)
 	-- it opens wide after every swallow, before a strike, and as it leaves; it closes last of all
-	local wide = soft(state, "wide", math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else 0, headUp), 16, dt)
+	local wide = soft(state, "wide", math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else input.flare or 0, headUp), 16, dt)
 	local closing = between(go, 8.35, 8.75)
 	local blink = swell(stir, 3.2, 3.4, 3.46, 3.8) * quiet
 	local lid = (9 * wide - 47 * blink) * (1 - closing) - 47 * closing -- mostly open at rest; -47 is shut

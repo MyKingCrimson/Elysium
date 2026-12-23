@@ -7,7 +7,7 @@ lab = here.parent / "animlab"
 rig = json.load(open(sys.argv[2])); rig = rig.get("parts", rig)
 lua = lambda v: "{" + ",".join(f"{x}" for x in v) + "}"
 r = ",".join(f'["{n}"]={{pivot={lua(p["pivot"])},centre={lua(p["centre"])}' + (f',parent="{p["parent"]}"' if p.get("parent") else "") + (f',along={lua(p["along"])}' if p.get("along") else "") + (f',hinge={lua(p["hinge"])}' if p.get("hinge") else "") + "}" for n, p in rig.items())
-mods = "".join(f'MODS["{m}"]=function(script)\n{(root / f"src/shared/{m}.lua").read_text()}\nend\n' for m in ("MotionMath", "KeeperMotion", "KeeperCrawl", "KeeperRig", "KeeperAttacks"))
+mods = "".join(f'MODS["{m}"]=function(script)\n{(root / f"src/shared/{m}.lua").read_text()}\nend\n' for m in ("MotionMath", "StrikeFlow", "KeeperMotion", "KeeperCrawl", "KeeperRig", "KeeperAttacks"))
 if sys.argv[3] == "client": mods += f'MODS["KeeperClient"]=function(script)\n{(root / "src/client/KeeperClient.client.lua").read_text()}\nend\n'
 if sys.argv[3] == "server": mods += f'MODS["CombatServer"]=function(script)\n{(root / "src/server/CombatServer.server.lua").read_text()}\nend\n'
 s = f"CLOCK=os.clock\nRIG={{{r}}}\n" + mods + (here / (f"{sys.argv[3]}_test.luau" if sys.argv[3] in ("client", "server") else "crawl.luau" if sys.argv[3] == "crawl" else "keeper.luau")).read_text()
