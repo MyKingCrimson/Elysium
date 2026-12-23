@@ -314,7 +314,7 @@ def mourner_helm():
         up = np.array((0, -math.sin(ahead), math.cos(ahead)))
         k = np.clip(v / 0.36, 0, 1)
         d = up * np.cos(k * np.pi / 2)[..., None] + flat * np.sin(k * np.pi / 2)[..., None]
-        rho = (np.abs(d[..., 0] / 0.810) ** 2.5 + np.abs(d[..., 1] / 0.765) ** 2.5 + np.abs(d[..., 2] / 0.800) ** 2.5) ** (-1 / 2.5)
+        rho = (np.abs(d[..., 0] / 0.788) ** 2.5 + np.abs(d[..., 1] / 0.742) ** 2.5 + np.abs(d[..., 2] / 0.790) ** 2.5) ** (-1 / 2.5)
         dome = d * rho[..., None] + np.array((0, SNUG[1], 0))
         w = np.clip((v - 0.36) / 0.64, 0, 1)  # from the ears down it hangs free
         deep = 0.074 * smooth(0.0, 0.7, w) * (np.cos(s * 9.5 * np.pi + 1.1 * np.sin(s * 5 + 0.6) + 0.5 * w) + 0.45 * np.cos(s * 5.3 * np.pi + 1.0)) / 1.2
@@ -331,9 +331,9 @@ def mourner_helm():
     parts = [K.surface("Veil", fall, 49, [0, 0.12, 0.24, 0.36, 0.48, 0.61, 0.74, 0.87, 1], VEIL, thick=0.014, rims="blr", back=True, flip=True, relief=lambda c: sewn(c) + 0.006 * noise(c.x, c.y, 3, 4), layers=lambda c, h: [(0.28 * c.hem, ASH), (0.9 * c.thread, COAL)])]
     # the crown: three thin branches twisted together, short twigs standing out of them all the way round, no two alike
     rough = lambda c: 0.010 * np.sin(c.y * 40 + 3 * np.sin(c.u * 2 * math.pi)) + 0.008 * noise(c.x, c.y, 8, 3)
-    around = lambda t, z, off: W.skin(t, z, 0.075 + off)
+    around = lambda t, z, off: W.skin(t, z, 0.020 + off)  # pressed on the forehead in front, on the veil behind
     for k in range(3):
-        parts.append(roll(f"Bind{k}", [tuple(around(t, 0.40 + 0.050 * math.sin(rad(t) * 5 + k * 2.1), 0.030 * math.cos(rad(t) * 5 + k * 2.1))) for t in np.linspace(-180, 180, 41)], 0.034, COAL, us=41, sides=5, closed=True, relief=rough))
+        parts.append(roll(f"Bind{k}", [tuple(around(t, 0.40 + 0.050 * math.sin(rad(t) * 5 + k * 2.1), 0.022 * math.cos(rad(t) * 5 + k * 2.1))) for t in np.linspace(-180, 180, 41)], 0.034, COAL, us=41, sides=5, closed=True, relief=rough))
     dice = lambda i, a: math.sin(i * a + 0.7) * 43758.5453 % 1
     count = 34
     for i in range(count):
@@ -349,8 +349,8 @@ def mourner_helm():
             parts.append(G.horn(f"Fork{i}", [tuple(m), tuple((m + b) / 2 + np.array(around(t + 90, 0, 0)) * 0.09 * way), tuple(b + np.array(around(t + 90, 0, 0)) * 0.17 * way + (0, 0, -0.06 * dice(i, 6.1)))], 0.022, COAL, 4, 4))
     for i, (t, to, z) in enumerate(((-58, -34, 0.36), (-36, -11, 0.40), (36, 11, 0.40), (58, 34, 0.36))):  # burnt leaves lying flat along the brow
         o = (math.sin(rad((t + to) / 2)), -math.cos(rad((t + to) / 2)), 0.0)
-        parts.append(G.jungle(f"Leaf{i}", tuple(around(t, z, 0.036)), tuple(around(to, z - 0.05, 0.040)), 0.17, o))
-    parts.append(shard("Green", tuple(around(-9, 0.46, 0.040)), tuple(around(9, 0.33, 0.046)), 0.15, GREEN, (0, -1, 0), thick=0.022, us=3, rims="btlr", back=True))  # the one leaf the fire missed
+        parts.append(G.jungle(f"Leaf{i}", tuple(around(t, z, 0.040)), tuple(around(to, z - 0.05, 0.034)), 0.17, o))
+    parts.append(shard("Green", tuple(around(-9, 0.46, 0.046)), tuple(around(9, 0.33, 0.046)), 0.15, GREEN, (0, -1, 0), thick=0.022, us=3, rims="btlr", back=True))  # the one leaf the fire missed
     return parts
 
 
@@ -415,27 +415,31 @@ def ruled(c, step=0.085, y=None):
 
 
 def hour_helm():
-    """A tall black clerk's hat, folded once and pinned, over a white band lying flat on her face; behind it the ring of hours, broken where the twelfth stood."""
+    """A pleated black cap, one piece with the cloth behind her head, a broad flap folded across its front and pinned; behind it the ring of hours, broken where the twelfth stood."""
     pleat = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 24)) * smooth(0.02, 0.08, c.et)
-    tall = [(0.265, 0.800, 0.750), (0.45, 0.775, 0.725), (0.75, 0.665, 0.635), (1.05, 0.555, 0.540), (1.30, 0.470, 0.465)]
-    slope = lambda x, z: z - 0.30 * (x + 0.30) * smooth(0.60, 1.30, z)  # its top runs down from her right to her left
+    rows = [(0.265, 0.796, 0.746), (0.45, 0.786, 0.736), (0.62, 0.728, 0.684), (0.76, 0.610, 0.575), (0.865, 0.430, 0.410), (0.925, 0.210, 0.205), (0.938, 0.004, 0.004)]
 
     def on_hat(th, z, off):
-        a, b = (np.interp(z, [r[0] for r in tall], [r[k] for r in tall]) + off for k in (1, 2))
+        a, b = (K.PchipInterpolator([r[0] for r in rows], [r[k] for r in rows])(z) + off for k in (1, 2))
         r = np.radians(th)
         k = (np.abs(np.sin(r) / a) ** 2.4 + np.abs(np.cos(r) / b) ** 2.4) ** (-1 / 2.4)
-        x = k * np.sin(r)
-        return np.stack([x, SNUG[1] - k * np.cos(r), slope(x, z)], -1)
-    felt = lambda c: 0.010 * (noise(c.x, c.y, 1.6, 3) - 0.5)
-    hat = limb("Hat", [*tall, (1.315, 0.44, 0.435), (1.30, 0.004, 0.004)], FULL, 2.4, us=25, vs=[0, 0.16, 0.42, 0.68, 0.90, 0.94, 1], tone=BLACK, at=SNUG, rims="b", back=True, thick=0.04, relief=lambda c: felt(c) + 0.010 * smooth(0.045, 0.036, c.eb), layers=lambda c, h: [(smooth(0.026, 0.018, c.eb), SILVER)])
-    hat.moves.append(lambda q: np.stack([q[..., 0], q[..., 1], slope(q[..., 0], q[..., 2])], -1))
-    # the one fold: half the felt laid over the other, its edge running from the left brow up to the right corner
-    edge = lambda v: 52 - 84 * v
-    fold = lambda u, v: on_hat(-172 + u * (edge(v) + 172), 0.275 + v * 1.03, 0.012 + 0.045 * smooth(0.0, 0.35, u))
-    parts = [hat, K.surface("Fold", fold, 17, 7, BLACK, thick=0.045, rims="btr", back=True, relief=felt, layers=lambda c, h: [(smooth(0.024, 0.017, (1 - c.u) * c.width) * (c.u > 0.5), SILVER)])]
-    at = on_hat(np.array(24.0), np.array(0.62), 0.085)  # the pin that holds it: a long needle with a small round head
-    o = np.array((0.42, -1.0, 0.25))
-    parts += [roll("Pin", [tuple(at + (-0.21, -0.010, -0.10)), tuple(at), tuple(at + (0.19, 0.045, 0.10))], lambda u: 0.013 + 0.004 * u, SILVER, us=4, sides=5), disc("PinHead", tuple(at + (0.0, 0.0, 0.0)), tuple(o), 0.060, [(1, -0.02), (0.85, 0.022), (0.5, 0.018), (0, 0.030)], SILVER, 10)]
+        return np.stack([k * np.sin(r), SNUG[1] - k * np.cos(r), z + 0 * k], -1)
+    upright = lambda c: 0.018 * np.abs(np.sin(c.u * math.pi * 36)) * smooth(1.0, 0.62, c.v) * smooth(0.02, 0.07, c.eb)
+    parts = [limb("Cap", rows, FULL, 2.4, us=25, vs=[0, 0.20, 0.42, 0.60, 0.76, 0.90, 1], tone=BLACK, at=SNUG, rims="b", back=True, thick=0.04, relief=upright, layers=lambda c, h: [(smooth(0.026, 0.018, c.eb), SILVER)])]
+    # the flap: broad over her right side, gathered under the pin, its end falling loose over the left temple
+    along = np.array([0, 0.25, 0.5, 0.74, 0.86, 1.0])
+    curve = lambda ys: K.PchipInterpolator(along, ys)
+    turn, middle, half, lift = curve([-128, -82, -34, 22, 40, 60]), curve([0.500, 0.535, 0.535, 0.470, 0.400, 0.290]), curve([0.200, 0.215, 0.180, 0.085, 0.130, 0.185]), curve([0.020, 0.040, 0.042, 0.024, 0.040, 0.060])
+
+    def flap(u, v):
+        s = 2 * v - 1
+        loose = 0.020 * np.sin(v * math.pi * 3.2 + 0.4) * smooth(0.05, 0.4, u)
+        return on_hat(turn(u) + 5 * s * u, middle(u) + half(u) * s, lift(u) + 0.022 * (1 - s * s) + loose)
+    drawn = lambda c: 0.024 * np.abs(np.sin(c.v * math.pi * 4 + 0.8 * np.sin(c.u * 5))) * smooth(0.10, 0.55, c.u) * smooth(0.02, 0.07, np.minimum(c.eb, c.et))
+    hem = lambda c: np.minimum(np.minimum(c.eb, c.et), (1 - c.u) * c.width)
+    parts.append(K.surface("Flap", flap, 17, 7, replace(BLACK, base="#2C2A30", light="#56535C"), thick=0.045, rims="btr", back=True, relief=drawn, layers=lambda c, h: [(smooth(0.024, 0.017, hem(c)), SILVER)]))
+    at, o = on_hat(np.array(22.0), np.array(0.470), 0.080), np.array((0.40, -1.0, 0.25))
+    parts += [roll("Pin", [tuple(at + (-0.10, -0.004, -0.17)), tuple(at), tuple(at + (0.10, 0.030, 0.17))], lambda u: 0.015 + 0.005 * u, SILVER, us=4, sides=5), disc("PinHead", tuple(at), tuple(o), 0.075, [(1, -0.02), (0.85, 0.026), (0.5, 0.020), (0, 0.034)], SILVER, 12)]
     # the white band: flat on forehead and cheeks
     way = [(-56, -0.54), (-59, -0.28), (-58, 0.00), (-50, 0.135), (-30, 0.195), (0, 0.205)]
     way += [(-t, z) for t, z in way[-2::-1]]

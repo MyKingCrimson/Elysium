@@ -27,7 +27,7 @@ import armour_smith as A
 import lady_kit as Y
 import plate as K
 from armour_ladies_legend import arm_plate, body, cap, forearm, rad, shin, shoes
-from armour_ladies_myth import out_at, rim_of
+from armour_ladies_myth import drawn_in, out_at, rim_of
 from armour_regalia import runes
 from armour_smith import FULL, border, near
 from plate import disc, groove, limb, noise, ridge, roll, shard, smooth
@@ -77,7 +77,7 @@ def nail_helm():
     parts += spike("NailA", tuple(knot + (-0.86, 0.02, 0.62)), tuple(knot + (0.80, 0.06, -0.52)))
     parts += spike("NailB", tuple(knot + (0.86, 0.08, 0.62)), tuple(knot + (-0.80, 0.12, -0.52)))
     parts.append(disc("Clamp", tuple(knot + (0, 0.17, 0.03)), (0, 1, 0), 0.200, [(1, -0.14), (0.94, 0.0), (0.60, 0.030), (0, 0.045)], IRON, 4, up=(1, 0, 1), back=True, relief=lambda c: 0.5 * forged(c, "b"), layers=BRIGHT))  # the plate that holds them to the band
-    return parts
+    return drawn_in(parts, 0.060)
 
 
 def nail_torso():
@@ -141,17 +141,23 @@ def unit_helm():
     """Porcelain in the shape of hair: a smooth bob cut level with the jaw, parted once by the blow and mended in gold; two flat vanes like folded raven's wings."""
     part = lambda c: smooth(0.016, 0.006, np.abs(c.P[..., 0] - 0.16 - 0.03 * np.sin(c.P[..., 1] * 9))) * (c.P[..., 2] > 0.36)
     ink = lambda c: np.maximum.reduce([part(c), mended(c, 2, 0.012) * (c.P[..., 1] > -0.2), smooth(0.022, 0.014, c.eb)])
-    lock = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 9)) ** 0.6 * smooth(0.75, 0.30, c.v)
-    rows = [(-0.62, 0.900, 0.860), (-0.36, 0.935, 0.880), (0.02, 0.880, 0.815), (0.36, 0.835, 0.765), (0.60, 0.735, 0.685), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.825, 0.004, 0.004)]
+    lock = lambda c: (0.034 * np.abs(np.sin((c.u * 13 + 0.55 * c.v * np.sign(c.u - 0.53)) * math.pi)) ** 0.7 + 0.010 * np.abs(np.sin((c.u * 39 + 1.6 * c.v) * math.pi))) * smooth(0.97, 0.55, c.v)  # combed strands, falling away from the parting
+    rows = [(-0.62, 0.800, 0.770), (-0.40, 0.880, 0.835), (0.02, 0.835, 0.780), (0.36, 0.800, 0.730), (0.60, 0.715, 0.665), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.825, 0.004, 0.004)]
     cut = lambda th: 0.885 * smooth(64, 56, near(th, 0)) - 0.055 * smooth(6, 50, np.asarray(th)) * smooth(60, 50, near(th, 0)) - 0.02 * smooth(90, 180, near(th, 0))
     bob = limb("Bob", rows, FULL, 2.5, us=[-180, -160, -140, -120, -100, -84, -72, -64, -56, -40, -20, 0, 12, 26, 40, 56, 64, 72, 84, 100, 120, 140, 160, 180], vs=[0, 0.14, 0.30, 0.48, 0.64, 0.78, 0.88, 0.95, 1], tone=PALE, at=SNUG, rims="b", back=True, thick=0.05, low=cut, relief=lambda c: lock(c) - 0.008 * ink(c), layers=lambda c, h: [(ink(c), SEAM)])
-    parts = [bob, limb("Inner", [(-0.52, 0.820, 0.780), (-0.10, 0.800, 0.745), (0.24, 0.785, 0.725)], (62, 298), 2.4, us=15, vs=3, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))]
+
+    def to_cheek(q):  # the front locks curl in to the cheeks
+        a = np.arctan2(q[..., 0], -q[..., 1])
+        k = (smooth(92, 64, np.degrees(np.abs(a))) * smooth(0.34, 0.05, q[..., 2]))[..., None]
+        return q * (1 - k) + np.stack([0.690 * np.sin(a), -0.690 * np.cos(a), q[..., 2]], -1) * k
+    bob.moves.append(to_cheek)
+    parts = [bob, limb("Inner", [(-0.52, 0.820, 0.780), (-0.10, 0.800, 0.745), (0.24, 0.770, 0.710)], (88, 272), 2.4, us=13, vs=3, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))]
     for s in (-1, 1):
-        at = W.skin(s * 86, 0.12, 0.165)
+        at = W.skin(s * 90, 0.12, 0.115)
         parts.append(disc(f"Hub{s}", tuple(at), (s, 0, 0), 0.125, [(1, -0.07), (0.96, 0.030), (0.74, 0.034), (0.66, 0.018), (0, 0.030)], GRAPH, 16, back=True, layers=lambda c, h: [(smooth(0.03, 0.02, np.abs(1 - c.v - 0.70)), SEAM)]))
         for i, (dy, dz, w) in enumerate(((0.62, 0.62, 0.20), (0.74, 0.40, 0.19), (0.76, 0.18, 0.17))):
             parts.append(shard(f"Vane{s}{i}", tuple(at + (s * 0.035, 0.02, 0.02 - 0.03 * i)), tuple(at + (s * (0.07 + 0.02 * i), dy, dz)), w, PALE if i != 1 else GRAPH, (s, 0, 0.1), thick=0.030, belly=0.55, us=3, vs=(0, 0.3, 0.65, 1), rims="btlr", back=True, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), SEAM)]))
-    return parts + [disc("Eye", tuple(W.skin(-9, 0.420, 0.072)), (-0.12, -1, 0.2), 0.050, [(1, 0.0), (0.75, 0.025), (0, 0.036)], A.GEM, 12), disc("EyeRim", tuple(W.skin(-9, 0.420, 0.064)), (-0.12, -1, 0.2), 0.072, [(1, -0.01), (0.9, 0.02), (0.7, 0.018), (0, 0.0)], SEAM, 14)]
+    return parts + [disc("Eye", tuple(W.skin(-9, 0.420, 0.040)), (-0.12, -1, 0.2), 0.050, [(1, 0.0), (0.75, 0.025), (0, 0.036)], A.GEM, 12), disc("EyeRim", tuple(W.skin(-9, 0.420, 0.032)), (-0.12, -1, 0.2), 0.072, [(1, -0.01), (0.9, 0.02), (0.7, 0.018), (0, 0.0)], SEAM, 14)]
 
 
 def unit_torso():

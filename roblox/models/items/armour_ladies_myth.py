@@ -233,11 +233,11 @@ def flame_pauldron():
     parts = [Y.full("Sleeve", [(-0.60, 0.560, 0.560), (-0.30, 0.625, 0.620), (0.10, 0.610, 0.605), (0.40, 0.570, 0.570)], WHITE, 0.03, 10, 0.040), Y.sleeve(WHITE), cap(CHAR, None, lambda c, h: [(smooth(0.040, 0.032, c.eb), BRASS)], 0.40, 0.0)]
     lick = lambda t, r, z: (r * math.sin(rad(t)), -r * math.cos(rad(t)), z)
     for i, (t, foot, w) in enumerate(((14, 0.16, 0.34), (166, 0.16, 0.34), (44, 0.02, 0.42), (136, 0.02, 0.42), (90, -0.16, 0.56))):  # the tongues hang from the rim of the cap
-        parts.append(tongue(f"Flame{i}", lick(t, 0.600, 0.735), lick(t, 0.755, foot), w, out_at(t, 0.15), 0.05 * (1 if i % 2 else -1), BRASS if i % 2 == 0 else FIRE))
+        parts.append(tongue(f"Flame{i}", lick(t, 0.600, 0.715), lick(t, 0.755, foot), w, out_at(t, 0.15), 0.05 * (1 if i % 2 else -1), BRASS if i % 2 == 0 else FIRE))
     for i in range(9):  # and a low fire lies on its top, round the pin
         t = 40 * i
-        parts.append(tongue(f"Lick{i}", (0.20 + 0.07 * math.sin(rad(t)), -0.07 * math.cos(rad(t)), 0.850), (0.20 + (0.27 + 0.07 * (i % 2)) * math.sin(rad(t)), -(0.36 + 0.10 * (i % 2)) * math.cos(rad(t)), 0.852), 0.17, (0, 0, 1), 0.03 * (1 if i % 2 else -1), BRASS))
-    return parts + [disc("Pin", (0.20, 0, 0.865), (0.05, 0, 1), 0.110, [(1, -0.03), (0.9, 0.032), (0.6, 0.030), (0, 0.055)], BRASS, 12)]
+        parts.append(tongue(f"Lick{i}", (0.20 + 0.07 * math.sin(rad(t)), -0.07 * math.cos(rad(t)), 0.785), (0.20 + (0.27 + 0.07 * (i % 2)) * math.sin(rad(t)), -(0.36 + 0.10 * (i % 2)) * math.cos(rad(t)), 0.768), 0.17, (0, 0, 1), 0.03 * (1 if i % 2 else -1), BRASS))
+    return parts + [disc("Pin", (0.20, 0, 0.798), (0.05, 0, 1), 0.110, [(1, -0.03), (0.9, 0.032), (0.6, 0.030), (0, 0.055)], BRASS, 12)]
 
 
 def flame_bracer():
