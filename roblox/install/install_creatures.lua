@@ -9,9 +9,9 @@ local CREATURES = {
 		first = "Body",
 		attributes = { DisplayName = "Keeper", BodyTag = "KeeperBody", Weapon = "KeeperTendrils", HitRadius = 1.8, HitBelow = 2.7, HitAbove = 5.2, HitBack = 0.8, MidFrom = 45, FarFrom = 100 },
 		pieces = {
-			Body = { size = Vector3.new(6.5195, 8.8754, 5.1453), centre = Vector3.new(-0.1276, 1.3986, 1.127), bones = 83, detail = "Near", shadow = true },
-			BodyMid = { size = Vector3.new(6.5195, 8.8754, 5.1453), centre = Vector3.new(-0.1276, 1.3986, 1.127), bones = 83, detail = "Mid", shadow = true },
-			BodyFar = { size = Vector3.new(6.5195, 8.8754, 5.1453), centre = Vector3.new(-0.1276, 1.3986, 1.127), bones = 83, detail = "Far" },
+			Body = { size = Vector3.new(6.5195, 8.8796, 5.1453), centre = Vector3.new(-0.1276, 1.4007, 1.127), bones = 83, detail = "Near", shadow = true },
+			BodyMid = { size = Vector3.new(6.5195, 8.8796, 5.1453), centre = Vector3.new(-0.1276, 1.4007, 1.127), bones = 83, detail = "Mid", shadow = true },
+			BodyFar = { size = Vector3.new(6.5195, 8.8796, 5.1453), centre = Vector3.new(-0.1276, 1.4007, 1.127), bones = 83, detail = "Far" },
 			Eye = { size = Vector3.new(0.61, 0.609, 0.55), centre = Vector3.new(-0.7687, 1.9895, -1.1983), bones = 8, detail = "Near" },
 			EyeMid = { size = Vector3.new(0.61, 0.609, 0.55), centre = Vector3.new(-0.7687, 1.9895, -1.1983), bones = 8, detail = "Mid" },
 			EyeFar = { size = Vector3.new(0.61, 0.609, 0.55), centre = Vector3.new(-0.7687, 1.9895, -1.1983), bones = 8, detail = "Far" },

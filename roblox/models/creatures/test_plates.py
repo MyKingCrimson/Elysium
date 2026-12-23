@@ -1,7 +1,7 @@
 """Bends a creature as far as its movements may go and proves that no plate shows through another.
 
 Purpose: the check behind "plates never clip". Dependencies: bpy, numpy, the creature's builder, seen_through.py.
-Usage: python test_plates.py [field_keeper | stooper ...]   200 random poses inside the limits in its BENDS
+Usage: python test_plates.py [field_keeper | stooper | stooper.BROW_PLATES ...]   200 random poses inside the limits in its BENDS
 Prints the share of what a viewer sees that lies the wrong way round; more than LIMIT fails.
 """
 from __future__ import annotations
@@ -17,7 +17,10 @@ from seen_through import Looker
 LIMIT = .002  # below this only the odd ray that grazes an edge is left
 PLATE_OPEN, MIDDLE_OPEN, SHIFT = 14, 3, .3  # degrees a plate opens; studs a swelling comes out
 
-creature = importlib.import_module(sys.argv[1] if len(sys.argv) > 1 else "field_keeper")
+module, _, part = (sys.argv[1] if len(sys.argv) > 1 else "field_keeper").partition(".")
+creature = importlib.import_module(module)
+if part:  # another set of plates of the same creature
+    creature = getattr(creature, part)
 
 
 def turn(axis, degrees) -> np.ndarray:
@@ -73,7 +76,7 @@ def random_pose(body: Body, seed: int) -> dict:
         axis = axis / np.linalg.norm(axis)
         away = turn(axis, 1) @ -d
         local[creature.plate_name(i, a, b)] = turn(axis, opened * (1 if away @ -n > 0 else -1)), np.zeros(3)
-    numbers = [int(name[5]) for name in creature.swell_spots()]
+    numbers = [int(name[5]) for name in creature.swell_spots()] or [0]
     wave = rs.uniform(min(numbers) - 1, max(numbers) + 1)
     for name, (_, way, _, _) in creature.swell_spots().items():
         local[name] = np.eye(3), way * SHIFT * creature.SKIN.bulk * np.exp(-(int(name[5]) - wave) ** 2)

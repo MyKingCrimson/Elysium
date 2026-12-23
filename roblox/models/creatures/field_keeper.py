@@ -107,7 +107,7 @@ def _plate_columns(i: int):
     return [(-1, .08), (.08, 1)] if i % 2 else [(-1, -.36), (-.36, .4), (.4, 1)]
 
 
-SKIN = TiledBody(COURSE.p, width, depth, flesh, ROWS, _plate_columns, spread=.315,
+SKIN = TiledBody(COURSE.p, width, depth, flesh, ROWS, _plate_columns, spread=.315, back=.32,
                  brim=lambda u, x: (1.03 + .27 * _big(u)) * np.where(x > 0, 1.07 + .27 * _big(u), .95 + .02 * _big(u)),
                  swell=lambda u: .96 + .2 * _big(u), flare=lambda u: .2 * smooth_step(.28, .52, u))
 

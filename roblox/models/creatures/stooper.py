@@ -1,29 +1,33 @@
 """Builds the Stooper: two light skinned meshes (Body, Front) that hang on one skeleton, each with its own 1024 texture set.
 
 Purpose: every surface is one function drawn twice, fine for the bake and coarse for the game, so both always match.
-Dependencies: bpy (Blender as a module), numpy, creature_kit.py. Public API: parts(), skeleton(), command line.
+Dependencies: bpy (Blender as a module), numpy, creature_kit.py, tiled_body.py. Public API: parts(), skeleton(), command line.
 Usage: python stooper.py <out-dir>   writes Stooper_Body.fbx, Stooper_Front.fbx, Stooper.json and the Stooper_<Mesh>_<Map>.png files
 Rest pose: bent over three sleepers, its head closed over the middle one, a flat feeler on the brow of each of the others.
 Building axes: X left, Y back, Z up, the floor at Z = 0. The JSON uses Roblox axes, measured from the middle sleeper's
 HumanoidRootPart (forward = -Z): building (x, y, z) is (-x, z, y) there. Left and Right are the creature's own.
-Everything that moves is a bone. Bones that both meshes need (Hump, Chest) are in both skeletons under the same name.
+Everything that moves is a bone. The plates are part of the skin (see tiled_body.py): a Plate bone may only lift its free edge. Bones that both meshes need (Hump, Chest) are in both skeletons under the same name.
 """
 from __future__ import annotations
 
+import functools
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
-from creature_kit import GAP, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, fan_plate, mix, pick, rgb, roblox_axes, simplify, slab, smooth_path, smooth_step, tube
+from creature_kit import GAP, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, roblox_axes, simplify, smooth_path, smooth_step, tube
+from tiled_body import TiledBody
 
 NAME = "Stooper"
 MAP_SIZE = 1024
+LIGHTER = {"Mid": .4, "Far": .13}  # shares of the triangles for further away
 ROOT = np.array((.2, -6.6, 3.0))  # the middle sleeper's HumanoidRootPart
-CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Plate": .24}  # studs the bake rays start outside a piece
+CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Skin": .24, "Brow": .12}  # studs the bake rays start outside a piece
 CAGE_REST = .30
-SHARP = {"Plate": 52, "Keel": 50, "Leg": 75, "Palp": 100}  # degrees from where an edge stays crisp
+SHARP = {"Skin": 180, "Brow": 180, "Leg": 88, "Palp": 100}  # degrees from where an edge stays crisp
 SHARP_REST = 80
 
 # the spine from the tail end up, over and down to the chest, and the half width and half depth along it
@@ -36,19 +40,20 @@ ROWS = 15
 STIFF_ROWS = 6  # the plates of the tail move with the tail
 SEGMENTS = (("TailEnd", 0), ("Tail3", .08), ("Tail2", .18), ("Tail1", .30), ("Trunk", .42), ("Hump", .57), ("Chest", .82))  # and where each begins
 SEGMENT_JOINT = {"TailEnd": .08, "Tail3": .18, "Tail2": .30, "Tail1": .42, "Trunk": .57, "Hump": .69, "Chest": .82}
+BENDS = {"Hump": (-6, 6), "Chest": (-8, 8), "Trunk": (-7, 7), "Tail1": (-10, 10), "Tail2": (-10, 10), "Tail3": (-10, 10), "TailEnd": (-12, 12)}  # degrees about the X axis
 SEGMENT_PARENT = {"Hump": "Root", "Chest": "Hump", "Trunk": "Hump", "Tail1": "Trunk", "Tail2": "Tail1", "Tail3": "Tail2", "TailEnd": "Tail3"}
-RIBS = [.30 + .042 * i for i in range(9)]  # rolls of skin across the drawn-in belly
 
-NECK = ((0, -1.6, 13.0), (0, -2.6, 12.0), (.05, -3.5, 10.9), (.05, -3.75, 9.8), (.1, -3.3, 8.9), (.12, -3.0, 8.35), (.12, -3.5, 8.0))
+NECK = ((0, -1.6, 13.0), (0, -2.6, 12.0), (.05, -3.5, 10.9), (.05, -3.75, 9.8), (.1, -3.42, 8.95), (.12, -3.15, 8.35), (.12, -3.1, 7.85))
 NECK_RADIUS = (1.0, .86, .62, .55, .56, .66, .7)
 NECK_RINGS, NECK_BONES = 17, 6
 HEAD_MIDDLE, HEAD_TILT, HEAD_SIZE = np.array((.12, -5.75, 7.25)), math.radians(24), np.array((.90, 3.45, .78))
-KEEL = ((.93, .42), (.55, .02), (.14, -.42), (-.30, -.80), (-.66, -.985))  # pairs of narrow plates down the head, from the neck to the nose
+KEEL_ROWS = 5  # pairs of narrow plates down the head, counted from the neck to the nose
 FOLDS = 4.3  # heavy folds between the head and the sleeper's neck
 KNEAD_ROWS, KNEAD_COLUMNS = (.30, .57, .84), 6  # the bones that knead them
 HEM = 4.02
 MANTLE_GRID, MANTLE_TRIANGLES = (130, 150), 2000  # drawn dense, then thinned out where it is flat, so every fold keeps a clean edge
 MANTLE_SHEET = (0, 0, 5.4, 9.5)
+MANTLE_FROM = -.14  # the folds begin this far up, under the plates of the head
 LEGS = ((3.8, 13.0, 4.0, 1.0, 5.4, -2.6, .36), (5.8, 12.0, 5.2, 4.4, 7.2, 3.6, .38), (7.8, 9.2, 4.4, 9.0, 6.4, 11.6, .34))
 SLEEPERS = {"Right": (-3.9, -3.6, 60, 24), "Left": (4.0, -3.2, -62, 28)}  # where the outer two stand: x, y, turn, bow of the head
 ARMS = {"Right": ((-1.6, 1.4, 13.2), (-3.9, -.6, 12.6), (-5.0, -3.0, 9.8), (-4.4, -3.9, 7.6)), "Left": ((1.6, 1.6, 13.2), (4.3, -.2, 12.4), (5.4, -2.6, 9.4), (4.5, -3.5, 7.6))}
@@ -72,6 +77,13 @@ def _shell(pale):
     return lambda v, g: (lo + (hi - lo) * min(1, max(0, g + .1 * clouds(v, .9, 3))), ROUGH["shell"])
 
 
+def _back_shell(row, points, shade):
+    """Pale at the tail, darker towards the head."""
+    pale = .95 - .8 * row / ROWS
+    lo, hi = (rgb(d) * (1 - pale) + rgb(p) * pale for d, p in zip(SHELL_DARK, SHELL_PALE))
+    return lo + (hi - lo) * np.clip(shade + .1 * clouds(points, .9, 3), 0, 1)[:, None]
+
+
 def _pearl(v, g):
     return mix(PEARL, .25 + .6 * g), ROUGH["pearl"]
 
@@ -80,39 +92,33 @@ SPINE_PATH, NECK_PATH = Course(SPINE), Course(NECK, 60)
 
 
 def width(u):
-    return float(np.interp(u, *WIDTH))
+    return np.interp(u, *WIDTH)
 
 
 def depth(u):
-    return float(np.interp(u, *DEPTH))
+    return np.interp(u, *DEPTH)
 
 
 # ---- body
-def flesh(u, t):
-    p, n, d, si = SPINE_PATH.frame(u)
-    an = 2 * math.pi * t
-    co, s = math.cos(an), math.sin(an)
-    ring = abs(math.cos(math.pi * ROWS * (u - .02) / .945 - .25))
+def flesh(u, an):
+    """The bare skin at shares u of the spine and angles an: 0 and pi are the sides, half pi is the belly. Arrays."""
+    p, n, _, si = SKIN.frame(u)
+    co, s = np.cos(an), np.sin(an)
+    ring = np.abs(np.cos(math.pi * ROWS * (u - .02) / .945 - .25))
     b = .9 + .12 * ring ** .5
-    end = math.sqrt(max(0, 1 - max(0, (u - .93) / .07) ** 2)) * math.sqrt(max(0, 1 - max(0, (.05 - u) / .05) ** 2))
-    w, dp = width(u) * b * max(end, .02), depth(u) * b * 1.1 * max(end, .02)
-    front = max(0, s)
-    mid = math.exp(-(co / .34) ** 2) * front
-    crease = .05 * front * math.sin(u * 19 * ROWS + 3 * math.sin(co * 3)) * (.4 + .6 * abs(co))
-    lobe = .1 * front * math.sin(co * 7 + u * 9)
-    rib = max(math.exp(-((u + .006 * math.sin(3 * co) - r) * 27 / .30) ** 2) for r in RIBS) * float(smooth_step(-.15, .35, s))
-    out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + SPREAD * .33 * width(u) * co * co * (.35 + .65 * float(smooth_step(-.5, .1, s))) + .1 * BULK + .24 * rib
-    q = p + si * (w * co * (1 + .04 * math.sin(u * 47 + co * 3)) + .06 * rib * np.sign(co)) + n * out
-    g = .34 + .42 * ring ** .45 - .26 * mid * (1 - rib) + 2.2 * crease + .22 * rib + .13 * clouds(q, 1.1)
-    return q, mix(FLESH, g) * (.80 + .20 * float(smooth_step(.3, .6, u))), ROUGH["flesh"]
-
-
-def _turned(axis, angle):
-    """A turn about one of the three axes."""
-    c, s, (i, j) = math.cos(angle), math.sin(angle), ((1, 2), (2, 0), (0, 1))[axis]
-    m = np.eye(3)
-    m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
-    return m
+    end = np.sqrt(np.maximum(0, 1 - np.maximum(0, (u - .93) / .07) ** 2)) * np.sqrt(np.maximum(0, 1 - np.maximum(0, (.05 - u) / .05) ** 2))
+    w, dp = width(u) * b * np.maximum(end, .02), depth(u) * b * 1.1 * np.maximum(end, .02)
+    front = np.maximum(0, s)
+    mid = np.exp(-(co / .34) ** 2) * front
+    crease = .03 * front * np.sin(u * 19 * ROWS + 3 * np.sin(co * 3)) * (.4 + .6 * np.abs(co))
+    lobe = .1 * front * np.sin(co * 7 + u * 9)
+    rib = (.5 - .5 * np.cos(2 * math.pi * (ROWS * (u - .02) / .945 + .1 + .1 * np.sin(3 * co)))) * smooth_step(-.15, .35, s) * smooth_step(.22, .32, u) * smooth_step(.72, .64, u)  # one roll of skin for each row of plates
+    out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + SPREAD * .33 * width(u) * co * co * (.35 + .65 * smooth_step(-.5, .1, s)) + .1 * BULK + .18 * rib
+    room = .55 / np.maximum(SKIN.bend(u), 1e-3)  # where the back curls over, the belly must not fold into itself
+    out = np.where(out > 0, room * np.tanh(out / room), out)
+    q = p + si * (w * co * (1 + .04 * np.sin(u * 47 + co * 3)) + .06 * rib * np.sign(co))[..., None] + n * out[..., None]
+    g = .34 + .42 * ring ** .45 - .26 * mid * (1 - rib) + 2.2 * crease + .26 * rib - .06 + .13 * clouds(q, 1.1)
+    return q, mix(FLESH, g) * (.80 + .20 * smooth_step(.3, .6, u))[..., None]
 
 
 def plate_columns(i):
@@ -121,60 +127,39 @@ def plate_columns(i):
     return [(-1, .08), (.08, 1)] if i % 2 else [(-1, -.36), (-.36, .4), (.4, 1)]
 
 
-def plates():
-    """{(row, from, to): (surface, hinge, outward)}: broken slates over the back, drifted a little apart."""
-    rs = np.random.RandomState(37)
-    edges = np.linspace(.02, .965, ROWS + 1)
-    out = {}
-    for i in range(ROWS):
-        for c0, c1 in plate_columns(i):
-            u0, u1, q = edges[i], edges[i + 1], rs.rand(4) * 6.28
-            um, cx, loose = (u0 + u1) / 2, (c0 + c1) / 2, .34 * min(1, max(0, (u0 - .2) / .4))
-            big, whole = min(1, max(0, (u0 - .75) / .25)), c1 - c0 > 1.9
-            _, n0, d0, s0 = SPINE_PATH.frame(um)
-
-            def at(u, x, a=.5, u0=u0, um=um, big=big, q=q):
-                ax, u = abs(x), min(max(u, 0), 1)
-                p, n, d, si = SPINE_PATH.frame(u)
-                h = depth(u) * (.96 + .2 * big) + (.09 + .10 * (1 - a)) * BULK
-                ring = (a * 3.4 + .5 * x * x + .12 * math.sin(5 * x + q[1])) % 1
-                lop = (1.06 if x > 0 else .98) if u0 > .75 else (1.07 if x > 0 else .95)
-                return (p + si * width(um * .5 + u * .5) * (1.03 + .05 * big) * lop * x - n * h * (1 - ax ** 2.6) - n * .2 * BULK * min(1, max(0, (u0 - .3) / .2)) * ax ** 1.5 * (1 - ax ** 6)
-                        + n * SPREAD * .75 * width(u0) * ax ** 3 - n * .04 * BULK * ring), ring
-
-            middle = at(um, cx)[0]
-            shrink = 1 - .17 * .34 * (i / ROWS > .3)
-            drift = (-n0 * (.5 + .6 * rs.rand()) + s0 * cx * 1.15 + d0 * (.75 * (i - ROWS * .62) / (ROWS * .38))) * loose * BULK
-            turn = _turned(1, loose * rs.uniform(-.38, .38)) @ _turned(0, loose * rs.uniform(-.34, .34)) @ _turned(2, loose * rs.uniform(-.2, .2))
-
-            def surface(a, b, u0=u0, u1=u1, c0=c0, c1=c1, q=q, cx=cx, middle=middle, shrink=shrink, drift=drift, turn=turn, whole=whole, at=at):
-                if whole:
-                    x, along = 2 * b - 1, a
-                else:
-                    s, r = 2 * a - 1, 2 * b - 1
-                    k = max(abs(s), abs(r), 1e-6)
-                    length = max((abs(s / k) ** 5 + abs(r / k) ** 5) ** .2, 1e-6)
-                    an = math.atan2(r, s)
-                    wob = (1 + .03 * math.sin(3 * an + q[0]) + .02 * math.sin(8 * an + q[1])) / length
-                    along, x = (s * wob * shrink + 1) / 2, cx + r * wob * shrink * (c1 - c0) / 2 * 1.03
-                u = u0 + (u1 - u0) * (along * 1.06 - .2 * (1 - along)) - (.028 * abs(x) ** 3 * (1.2 - along) + .012 * math.sin(9 * x + q[0]) * (1 - along)) * 8 / ROWS
-                v, ring = at(u, x, along)
-                return turn @ (v - middle) + middle + drift, (.12 + .8 * ring * (.45 + .55 * abs(x))) * (1 - .3 * max(0, (abs(x) - .86) / .14))
-
-            out[i, c0, c1] = surface, surface(.94, .5)[0], -n0
-    return out
+def _big(u):
+    return smooth_step(.72, 1, u)
 
 
-def plate_name(i, c0, c1):
-    side = "" if c1 - c0 > 1.9 else "Mid" if c0 < 0 < c1 and i % 2 == 0 else "Right" if c0 + c1 < 0 else "Left"
+SKIN = TiledBody(SPINE_PATH.p, width, depth, flesh, ROWS, plate_columns, spread=SPREAD,
+                 brim=lambda u, x: (1.03 + .05 * _big(u)) * np.where(x > 0, 1.07, .95 + .03 * _big(u)),
+                 swell=lambda u: .96 + .2 * _big(u), flare=lambda u: .2 * BULK * smooth_step(.28, .52, u),
+                 bulk=BULK, wear=2, calm=.3, seed=37, shell=_back_shell, pearl=PEARL, flesh=FLESH)
+
+
+def plate_name(i, a, b):
+    side = "" if b - a > 1.9 else "Mid" if a < 0 < b and i % 2 == 0 else "Right" if a + b < 0 else "Left"
     return f"Plate{i + 1}{side}"
+
+
+def plate_parent(i, a, b):
+    """The segment its free edge lies on, not the one its root is in."""
+    return _segment(SPINE_PATH.share([SKIN.base(SKIN.edges[i], (a + b) / 2)])[0])
+
+
+def skin_weights(share, lift, plate, base) -> dict:
+    """{bone: weights} of the back and belly, at most four for each point."""
+    return SKIN.weights(share, lift, plate, base, list(SEGMENTS), .05, plate_name, plate_parent, STIFF_ROWS, swell_spots(), 1.0)
 
 
 def leg_limb(row, s):
     y0, z0, x1, y1, x2, y2, r = LEGS[row]
     j = .35 * math.sin(y0 * 2 + s * 2)
     path = [(s * 1.3, y0, z0), (s * x1 * .8, (y0 + y1) / 2, z0 + 2.4 + j), (s * (x1 + 1.0), y1, z0 - 1.6), (s * (x2 - .9), (y1 + y2) / 2, 5.0 + j), (s * (x2 + .35), y2, 2.4), (s * x2, y2 - .2, .1)]
-    return path, crooked(path, r)
+    path = SKIN.from_under_the_edge([np.array(p, float) for p in path], .4, .55)
+    limb = crooked(path, r)
+    limb.q[:, 3] *= 1 + .45 * (1 - smooth_step(0, .12, np.linspace(0, 1, len(limb.q))))  # a soft foot of skin
+    return path, limb
 
 
 def palp_limb(i, s):
@@ -183,14 +168,15 @@ def palp_limb(i, s):
     return path, crooked(path, .11)
 
 
-def _bony(limb):
-    """Dry pale bone with fine growth rings, a little thicker at the joints."""
+def _bony(limb, soft=0):
+    """Dry pale bone with fine growth rings, a little thicker at the joints; up to the share `soft` it is still skin."""
     def point(s, t):
         v, _, _ = limb.point(s, t)
         middle = limb.axis(s)[0]
         step = (s * limb.length * 1.5) % 1
         g = .32 + .52 * step ** .7 + .17 * clouds(v, 1.3, 7)
-        return middle + (v - middle) * (.98 + .035 * step), mix(BONE, g), ROUGH["leg"]
+        skin = 1 - float(smooth_step(soft * .3, soft, s)) if soft else 0
+        return middle + (v - middle) * (.98 + .035 * step), mix(BONE, g) * (1 - skin) + mix(FLESH, .45 + .2 * math.sin(s * 260)) * skin, ROUGH["leg"] * (1 - skin) + ROUGH["flesh"] * skin
     return point
 
 
@@ -221,48 +207,52 @@ def neck(ring, t):
 
 
 # ---- head
-def head(a, b):
-    """The long narrow blind head, as a share from the top down and a share round."""
-    ph, th = math.pi * a, 2 * math.pi * b
-    x, y, z = math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph)
-    w1 = math.sin(2.1 * x + 1.3 * z + 4) + .8 * math.sin(2.7 * y - 1.9 * z + 8)
-    w2 = math.sin(2.4 * z + 1.7 * x * y + 4) + .7 * math.sin(3.1 * x - 1.2 * y)
-    f = abs(math.sin(5.2 * (z * 1.1 + .33 * w1 + .25 * w2) + 1.2 * math.sin(2.3 * x + 1.1 * w2))) ** .55
-    v = np.array((x, y, z)) * (1 + .5 * (.045 * (f - .6) + .015 * w1)) * HEAD_SIZE
-    nose = min(1, max(-1, -y))
-    v[0] *= 1 - .28 * nose * abs(nose) - .05 * math.sin(9 * y)
-    v[2] = v[2] * (1 - .22 * nose) + .10 * math.exp(-(x / .13) ** 2) * max(0, z)
-    return HEAD_MIDDLE + _tilted(v), mix(FLESH, .46 + .24 * f + .04 * w2), ROUGH["flesh"]
-
-
 def _tilted(v):
     c, s = math.cos(HEAD_TILT), math.sin(HEAD_TILT)
     return np.array((v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c))
 
 
-def keel(k, sg):
-    y0, y1 = KEEL[k]
-    y0 += .05 if sg < 0 else 0
-    lift = .10 - .015 * k
+def _nose(y):
+    """Half the width and the height of the head at y = -1 (nose) to 1 (neck)."""
+    round_ = np.sqrt(np.maximum(1 - y * y, .02))
+    return HEAD_SIZE[0] * round_ * (1 + .28 * y * np.abs(y)), HEAD_SIZE[2] * round_ * (1 + .22 * y)
 
-    def surface(u, t):
-        y = y0 + (y1 - y0) * u
-        w = (.06 + (1.18 - .22 * abs(u - .5)) * t) * (1 + (.10 * math.sin(7 * u + 3 * k) + .05 * math.sin(17 * u + k)) * t)
-        r = math.sqrt(max(.02, 1 - y * y))
-        q = np.array((sg * math.sin(w) * r * HEAD_SIZE[0] * (1 + .28 * y * abs(y)), y * HEAD_SIZE[1], math.cos(w) * r * HEAD_SIZE[2] * (1 + .22 * y))) * 1.04
-        q[2] += lift * (.4 + .6 * u)
-        return HEAD_MIDDLE + _tilted(q), .15 + .7 * ((u * 3.3 + .3 * t * t) % 1)
-    return surface
+
+def _brow_skin(u, an):
+    """What lies under the plates of the head; the folds cover all of it."""
+    p, n, _, si = BROW.frame(u)
+    wide, high = _nose(2 * u - 1)
+    return p + si * (wide * .86 * np.cos(an))[..., None] + n * (high * .25 * np.sin(an) + .02)[..., None], mix(FLESH, .4 + 0 * u)
+
+
+BROW = TiledBody(np.array([HEAD_MIDDLE + _tilted(np.array((0, y * HEAD_SIZE[1] * .985, 0))) for y in np.linspace(-1, 1, 200)]), lambda u: _nose(2 * u - 1)[0], lambda u: _nose(2 * u - 1)[1] * 1.03 + .05, _brow_skin,
+                 KEEL_ROWS, lambda i: [(-1, .02), (.02, 1)], spread=.05, brim=lambda u, x: 1.02 + 0 * x, swell=lambda u: 1 + 0 * u, bulk=.62, wear=1.5, calm=.2, seed=5, right=(-1, 0, 0),
+                 shell=lambda row, points, shade: _back_shell(ROWS - .5 * (KEEL_ROWS - row), points, shade), pearl=PEARL, flesh=FLESH)
+
+
+def keel_name(i, a, b):
+    return f"Keel{KEEL_ROWS - i}{'Right' if a + b > 0 else 'Left'}"  # its sideways axis is turned round
+
+
+def brow_weights(share, lift, plate, base) -> dict:
+    return BROW.weights(share, lift, plate, base, [("Head", 0)], .05, keel_name, lambda *_: "Head", 1, {}, 1.0)
+
+
+# for test_plates.py: the plates of the head on their own
+BROW_PLATES = SimpleNamespace(SKIN=BROW, skin_weights=brow_weights, skeleton=lambda: skeleton(), BENDS={}, STIFF_ROWS=1, plate_name=keel_name, swell_spots=lambda: {})
 
 
 def mantle(u, th):
     """The lower half of the head: one heavy skin in uneven folds, shut round the whole head of the sleeper. Arrays in, arrays out."""
     u, th = np.broadcast_arrays(np.asarray(u, float), np.asarray(th, float))
+    up = np.minimum(u, 0) / MANTLE_FROM  # above 0 it follows the round top of the head to under its plates
+    u = np.maximum(u, 0)
     s, c = np.sin(th), np.cos(th)
     square = lambda q: np.sign(q) * np.abs(q) ** .72  # noqa: E731
     rx, ry = HEAD_SIZE[0], HEAD_SIZE[1]
-    way, high = -ry * .965 * c, .10
-    tx = HEAD_MIDDLE[0] + rx * .98 * s * (1 - .24 * c * np.abs(c))
+    round_ = np.cos(up * .85) * (1 - .12 * up)
+    way, high = -ry * .965 * c * round_, .10 + HEAD_SIZE[2] * .72 * np.sin(up * .85) * (1 - .22 * c)
+    tx = HEAD_MIDDLE[0] + rx * .98 * s * round_ * (1 - .24 * c * np.abs(c))
     ty = HEAD_MIDDLE[1] + way * math.cos(HEAD_TILT) - high * math.sin(HEAD_TILT)
     tz = HEAD_MIDDLE[2] + way * math.sin(HEAD_TILT) + high * math.cos(HEAD_TILT)
     k, low = smooth_step(0, .62, u), smooth_step(.74, 1, u)
@@ -354,20 +344,21 @@ def skeleton() -> dict:
     bones = {"Root": (ROOT, None)}
     for name in ("Hump", "Chest", "Trunk", "Tail1", "Tail2", "Tail3", "TailEnd"):
         bones[name] = SPINE_PATH.frame(SEGMENT_JOINT[name])[0], SEGMENT_PARENT[name]
-    for (i, c0, c1), (_, hinge, _) in plates().items():
+    for i, a, b in SKIN.plates:
         if i >= STIFF_ROWS:
-            bones[plate_name(i, c0, c1)] = hinge, _segment(SPINE_PATH.share([hinge])[0])
+            bones[plate_name(i, a, b)] = SKIN.root(i, (a + b) / 2), plate_parent(i, a, b)
     for row in range(len(LEGS)):
         for s, side in ((1, "Left"), (-1, "Right")):
             path, _ = leg_limb(row, s)
-            for part, joint, parent in (("", 0, _segment(SPINE_PATH.share([path[0]])[0])), ("Knee", 1, f"Leg{row + 1}{side}"), ("Shin", 3, f"Leg{row + 1}{side}Knee"), ("Foot", 4, f"Leg{row + 1}{side}Shin")):
+            for part, joint, parent in (("", 0, _segment(SPINE_PATH.share([path[0]])[0])), ("Knee", 2, f"Leg{row + 1}{side}"), ("Shin", 4, f"Leg{row + 1}{side}Knee"), ("Foot", 5, f"Leg{row + 1}{side}Shin")):
                 bones[f"Leg{row + 1}{side}{part}"] = np.array(path[joint], float), parent
     stops = np.linspace(.08, 1, NECK_BONES + 1)
     for k in range(NECK_BONES):
         bones[f"Neck{k + 1}"] = NECK_PATH.frame(stops[k])[0], f"Neck{k}" if k else "Chest"
     bones["Head"] = np.array(NECK[-1], float), f"Neck{NECK_BONES}"
-    for k in range(len(KEEL)):
-        bones[f"Keel{k + 1}"] = (keel(k, 1)(0, 0)[0] + keel(k, -1)(0, 0)[0]) / 2, "Head"
+    for i, a, b in BROW.plates[1:]:
+        if i:
+            bones[keel_name(i, a, b)] = BROW.root(i, (a + b) / 2), "Head"
     for r, u in enumerate(KNEAD_ROWS):
         for c in range(KNEAD_COLUMNS):
             bones[f"Knead{r + 1}{'ABCDEF'[c]}"] = mantle(u, 2 * math.pi * c / KNEAD_COLUMNS)[0], "Head"
@@ -403,11 +394,19 @@ def _swells():
         p, n, d, si = NECK_PATH.frame(u)
         for side, way in (("Left", si), ("Right", -si), ("Under", n), ("Upper", -n)):
             out.append((f"Swell{k + 1}{side}", p + way * .5, way, f"Neck{int(np.clip(np.searchsorted(stops, u), 1, NECK_BONES))}", (p, d, .55, .5)))
+    for name, (spot, way, middle, d) in swell_spots().items():
+        out.append((name, spot, way, _segment(SPINE_PATH.share([middle])[0]), (middle, d, 1.0, 1.0)))
+    return out
+
+
+def swell_spots():
+    """{bone: (point, way out, middle, along)} of the bulges in the back, which follow those of the neck."""
+    out = {}
     for k, u in enumerate(SWELLS_BODY):
         p, n, d, si = SPINE_PATH.frame(u)
         p = p + n * .3 * depth(u)
         for side, way, far in (("Left", si, width(u)), ("Right", -si, width(u)), ("Under", n, depth(u) * .6)):
-            out.append((f"Swell{len(SWELLS_NECK) + k + 1}{side}", p + way * far * .8, way, _segment(u), (p, d, 1.0, far)))
+            out[f"Swell{len(SWELLS_NECK) + k + 1}{side}"] = p + way * far * .8, way, p, d
     return out
 
 
@@ -434,35 +433,17 @@ def parts() -> list[dict]:
     """[{name, mesh: Body | Front, low, high, share, weights: {bone: array}}]"""
     jobs = []
 
-    def add(*job):
-        jobs.append(job)
+    def add(name, mesh, draw, weigh, share=None, straight=None):
+        jobs.append((name, mesh, draw, weigh, share, straight))
 
-    names, starts = [n for n, _ in SEGMENTS], [s for _, s in SEGMENTS]
-    spine_axis = lambda u: (SPINE_PATH.frame(u)[0] + SPINE_PATH.frame(u)[1] * .3 * depth(u), SPINE_PATH.frame(u)[2])  # noqa: E731
+    def bony(name, mesh, limb, weigh, share, rows, segs, girth, soft=0):
+        fine_rows, fine_segs = rows[0], segs[0]
 
-    def draw_flesh(m, fine):
-        tube(m, flesh, lambda u: .02, spine_axis, 0, 1, 520 if fine else 48, 150 if fine else 14, 27, 11, False, False, flip=True)
+        def draw(m, fine, shape=limb):
+            tube(m, _bony(shape, soft), shape.radius, shape.axis, 0, 1, fine_rows, fine_segs if fine else segs[1], limb.length, girth, False, True, stops=None if fine else limb.rows(rows[1]))
+        add(name, mesh, draw, weigh, share, functools.partial(draw, shape=limb.straight()))  # baked straight, so no ray meets the next bend
 
-    add("Flesh", "Body", draw_flesh, lambda v: _bulging(chain(SPINE_PATH.share(v), starts, names, .035), v, tuple(f"Swell{len(SWELLS_NECK) + k + 1}" for k in range(len(SWELLS_BODY)))))
-
-    def draw_fan(m, fine):
-        p, n, d, si = SPINE_PATH.frame(.03)
-        at, k = 0, width(.03) / .45
-        for s, an, long in ((0, 0, .62), (1, .55, .6), (-1, -.55, .6), (1, 1.0, .42), (-1, -1.0, .42)):
-            way = -d * math.cos(an) + si * math.sin(an)
-            fan_plate(m, fine, p + (way * long * .75 - n * (.05 + .02 * abs(an))) * k, -n + np.array((0, 0, .1)), way, long * k * 1.5, long * .63 * k, at)
-            at += GAP * 4
-    add("Fan", "Body", draw_fan, lambda v: "TailEnd")
-
-    for (i, c0, c1), (surface, hinge, outward) in plates().items():
-        um = np.linspace(.02, .965, ROWS + 1)[i] + .03
-        size = (1.95, max(width(um) * 1.35 * (c1 - c0), .8))
-        paint = _shell(.95 - .8 * i / ROWS), _pearl
-
-        def draw(m, fine, surface=surface, size=size, outward=outward, paint=paint, wide=c1 - c0):
-            slab(m, surface, 60 if fine else 4, 100 if fine else 9 if wide > 1.9 else 7, .14, size, 0, outward, paint, inner=.35)
-        name = plate_name(i, c0, c1)
-        add(name, "Body", draw, (lambda v: chain(SPINE_PATH.share(v), starts, names, .035)) if i < STIFF_ROWS else lambda v, name=name: name)
+    add("Skin", "Body", SKIN.draw, lambda v: SKIN.weigh(skin_weights))
 
     for row in range(len(LEGS)):
         for s, side in ((1, "Left"), (-1, "Right")):
@@ -470,9 +451,9 @@ def parts() -> list[dict]:
             name = f"Leg{row + 1}{side}"
             line = np.array([limb.axis(k / 200)[0] for k in range(201)])
             near = lambda v, line=line: np.array([np.argmin(((line - q) ** 2).sum(1)) for q in v]) / 200  # noqa: E731
-            stops = [0, *near(np.array(path, float)[[1, 3, 4]])]
-            add(name, "Body", lambda m, fine, limb=limb: tube(m, _bony(limb), limb.radius, limb.axis, 0, 1, 260 if fine else 21, 20 if fine else 6, limb.length, 1.6, False, True),
-                lambda v, near=near, stops=stops, name=name: chain(near(v), stops, [name, name + "Knee", name + "Shin", name + "Foot"], .02), None if side == "Left" else f"Leg{row + 1}Left")
+            stops = [0, *near(np.array(path, float)[[2, 4, 5]])]
+            bony(name, "Body", limb, lambda v, near=near, stops=stops, name=name: chain(near(v), stops, [name, name + "Knee", name + "Shin", name + "Foot"], .04),
+                 None if name == "Leg1Left" else "Leg1Left", (260, 30), (20, 7), 1.6, .1)
 
     # ---- the front half
     necks = [f"Neck{k + 1}" for k in range(NECK_BONES)]
@@ -496,20 +477,11 @@ def parts() -> list[dict]:
         return _bulging({k: q / total for k, q in w.items()}, v, tuple(f"Swell{k + 1}" for k in range(len(SWELLS_NECK))))
     add("Neck", "Front", draw_neck, weigh_neck)
 
-    def draw_head(m, fine):
-        na, nb = (150, 260) if fine else (10, 22)
-        m.grid(na, nb, lambda i, j: head(max(i / (na - 1), .004) * .62, j / nb), (0, 0, 2.2, 9), closed=True, flip=True)
-    add("Head", "Front", draw_head, lambda v: "Head")
-
-    for k in range(len(KEEL)):
-        def draw_keel(m, fine, k=k):
-            for n, sg in enumerate((1, -1)):
-                slab(m, keel(k, sg), 50 if fine else 4, 50 if fine else 5, .07, (1.7, 1.0), GAP * 5 * n, np.array((sg * .5, -.4, 1.0)), (_shell(.04 + .08 * k), _pearl), inner=.4)
-        add(f"Keel{k + 1}", "Front", draw_keel, lambda v, k=k: f"Keel{k + 1}")
+    add("Brow", "Front", BROW.draw, lambda v: BROW.weigh(brow_weights))
 
     def draw_mantle(m, fine):
         nu, nv = (300, 420) if fine else MANTLE_GRID
-        v, g = mantle(np.linspace(0, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
+        v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
         m.grid(nu, nv, lambda i, j: (v[i, j], mix(FOLD, g[i, j]), ROUGH["flesh"]), MANTLE_SHEET, closed=True, flip=True)
         if not fine:
             simplify(m, MANTLE_TRIANGLES)
@@ -523,10 +495,10 @@ def parts() -> list[dict]:
 
     def weigh_mantle(v):
         nu, nv = MANTLE_GRID
-        dense = mantle(np.linspace(0, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)[0].reshape(-1, 3)
+        dense = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)[0].reshape(-1, 3)
         inside = len(LINING) * 16 + 1
         near = np.array([np.argmin(((dense - q) ** 2).sum(1)) for q in v[:-inside]])
-        u = np.concatenate([near // nv / (nu - 1), np.repeat([1, .95, .8, .6, .45], 16), [.4]])
+        u = np.concatenate([MANTLE_FROM + (1 - MANTLE_FROM) * (near // nv) / (nu - 1), np.repeat([1, .95, .8, .6, .45], 16), [.4]])
         t = np.concatenate([near % nv / nv, np.tile(np.arange(16) / 16, len(LINING)), [0]])
         levels = (0, *KNEAD_ROWS)
         w = {"Head": np.interp(u, levels, (1, 0, 0, 0))}
@@ -544,8 +516,8 @@ def parts() -> list[dict]:
             line = np.array([limb.axis(k / 100)[0] for k in range(101)])
             near = lambda v, line=line: np.array([np.argmin(((line - q) ** 2).sum(1)) for q in v]) / 100  # noqa: E731
             name = f"Palp{i + 1}{side}"
-            add(name, "Front", lambda m, fine, limb=limb: tube(m, _bony(limb), limb.radius, limb.axis, 0, 1, 120 if fine else 11, 14 if fine else 4, limb.length, .6, False, True),
-                lambda v, near=near, name=name, elbow=np.array(path[1], float): chain(near(v), [0, near([elbow])[0]], [name, name + "Tip"], .03), None if name == "Palp1Left" else "Palp1Left")
+            bony(name, "Front", limb, lambda v, near=near, name=name, elbow=np.array(path[1], float): chain(near(v), [0, near([elbow])[0]], [name, name + "Tip"], .05),
+                 None if name == "Palp1Left" else "Palp1Left", (120, 12), (14, 4), .6)
 
     for side in ARMS:
         limb, point = arm(side)
@@ -567,8 +539,9 @@ def parts() -> list[dict]:
 def build(folder: Path) -> dict:
     turn = roblox_axes
     seats = {side: {"root": turn(np.array((x, y, ROOT[2])) - ROOT), "turn": -t, "bow": b} for side, (x, y, t, b) in SLEEPERS.items()}
+    reach = {f"Arm{side}{k + 1}": np.diff([arm(side)[0].axis(q)[0] for q in (*_arm_stops(), .965)], axis=0)[k] for side in ARMS for k in range(ARM_BONES)}
     return build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
-                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees"})
+                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees"}, reach, LIGHTER)
 
 
 if __name__ == "__main__":
