@@ -59,13 +59,21 @@ local CFG = {
 	Freeze = 2.6, -- seconds it stops
 	Listen = { 1.1, 0.4 }, -- seconds until the first feelers turn to who came near, and from one pair to the next
 	StepTime = 1.5, StepHigh = 0.55, StepFar = 0.5, -- a leg moves with every other meal: seconds, studs up, studs aside
-	Shift = 0.4, -- studs the body goes to the side that stands when a leg is up
+	Shift = 0.5, -- studs the body goes to the side that stands when a leg is up
+	Load = { Drop = 0.45, Nose = 2.4, Speed = 8, Damp = 0.4 }, -- studs it sinks with two legs up, degrees it sags to the end that lost its leg; how fast that comes, and how much it swings past (1: not at all)
+	Inert = 0.1, -- studs its body stays behind for each stud a second, a second, it gains, and runs on when it stops
+	Taut = 0.88, -- share of its length from which the neck, when the head holds nobody, straightens more and more slowly
+	Turn = { Chest = 9, Head = 40, Trunk = -9, Tail = { -12, -16, -20 } }, -- degrees for each radian a second it turns: the front looks into the turn, the rest comes after
+	Trail = { Speed = { 6, 5, 4.2, 3.6 }, Damp = 0.42, Yaw = 12, Nod = 15, Most = 9, Joint = 0.65, Tip = 0.4, Carry = 0.35, Over = { 1.9, 4 } }, -- Joint, Tip: studs the joint of its end and its tip stay over the ground (it is that thick), Carry: more when it walks, Over: and so many more above somebody who lies there, from so far away; the tail, part by part: how fast it follows the part before, degrees for each stud it is behind, never more
+	Head = { Speed = 5, Damp = 0.42, Most = 0.9, Tip = 7 }, -- the free head: how fast it follows the chest, studs it may be off, degrees it tips for each stud
+	Swing = { Speed = { 10, 9, 8, 7.2, 6.5, 5.9, 5.4, 5 }, Damp = 0.4, Far = 26, Most = 17, Step = 4, Back = 0.25 }, -- the free arms, piece by piece, the same; Back: share of it they swing back, where the first legs are; Step: degrees they swing with the legs
 	OverHigh = 2.4, Beside = 2.5, -- studs a foot goes up where someone lies on its way, and how far beside them it comes down
-	Careful = 1.5, -- times as long as a plain step
+	Careful = 1.8, -- times as long as a plain step
 	Splay = 1, -- and outward, this share of what it goes higher than a plain step, or its knee meets the long arm
+	Floor = -3, -- the ground, in the axes of the root
 	TailUp = 5, -- degrees each part of the tail is carried higher as it walks
 	Yield = 38, -- degrees a long arm swings forward for each stud of that
-	Stride = 3, Swing = 0.34, Pace = { 0.95, 2.2 }, WalkHigh = 0.9, -- walking: studs a foot stays down for, share of a stride it is up, seconds a stride
+	Stride = 3, Air = 0.34, Pace = { 0.95, 2.2 }, WalkHigh = 0.9, -- walking: studs a foot stays down for, share of a stride it is up, seconds a stride
 	Bow = { Right = 24, Left = 28 }, -- degrees the heads of the outer two hang (the model's `seats`)
 	Bend = 0.25, -- and how far the hump goes down with the middle one
 	Go = { Lower = { 0.4, 2.9 }, Open = { 2.7, 3.7 }, Lift = { 3.5, 5.2 }, Shut = { 5, 6 }, End = 6.4 }, -- seconds: letting one sleeper go
@@ -86,7 +94,7 @@ type Swelling = { name: string, out: Vector3, row: number }
 type Fold = { name: string, inward: Vector3, ring: number, column: number }
 type Plate = { name: string, axis: Vector3, row: number, share: number, keel: boolean }
 type Leg = { -- at: the foot, from its place at rest; spot: where it likes to stand; a step goes from -> to in `long` seconds, `high` studs up
-	names: { string }, side: number, phase: number, stepped: boolean,
+	names: { string }, side: number, fore: number, phase: number, stepped: boolean,
 	at: Vector3, spot: Vector3, from: Vector3, to: Vector3, since: number, long: number, high: number, up: number,
 }
 type Palp = { base: string, tip: string, side: number, row: number, seed: number, rest: Vector3 }
@@ -98,6 +106,7 @@ export type State = {
 	free: { [string]: number }, leaving: number, back: number, stride: number, strike: Strike?, rows: { { bone: string, centre: Vector3 } },
 	pearl: number, pearlAt: Vector3, dark: number, fade: number,
 	offsets: { [string]: Vector3 }, -- from the parent's pivot to its own
+	tail: { Vector3 }, -- degrees each part of the tail bends and turns, this frame
 	felt: { number }, -- what each row of skin feels of the mouthful, this frame
 }
 
@@ -111,7 +120,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		swells = {}, folds = {}, plates = {}, legs = {}, palps = {}, springs = {},
 		t = 0, lung = 0, wave = 0, meal = 0, mealAt = 1.2, mealLong = CFG.Meal[1], stopped = 0, near = false, nearFor = 0,
 		free = { Middle = 0, Right = 0, Left = 0 }, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
-		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, felt = table.create(ROWS, 0),
+		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, felt = table.create(ROWS, 0), tail = {},
 	}
 	local middle: { [string]: Vector3 }, count: { [string]: number } = {}, {}
 	local function gather(key: string, at: Vector3)
@@ -146,8 +155,8 @@ function StooperMotion.new(parts: { [string]: Part }): State
 			local leg = "Leg" .. n .. side
 			if parts[leg .. "Foot"] then
 				table.insert(state.legs, {
-					names = { leg, leg .. "Knee", leg .. "Shin", leg .. "Foot" }, side = if s == 1 then -1 else 1,
-					phase = (3 - n) / 3 + (s - 1) / 2, stepped = false, -- a wave from the back to the front, the other side half a stride later
+					names = { leg, leg .. "Knee", leg .. "Shin", leg .. "Foot" }, side = if s == 1 then -1 else 1, fore = 2 - n,
+					phase = (3 - n) / 3 + (s - 1) * 0.42, stepped = false, -- a wave from the back to the front; the other side a little less than half a stride later, so they go in three soft beats of two
 					at = Vector3.new(), spot = Vector3.new(), from = Vector3.new(), to = Vector3.new(), since = 1, long = 1, high = 0, up = 0,
 				})
 			end
@@ -173,6 +182,26 @@ local function soft(state: State, name: string, goal: number, speed: number, dt:
 	return MM.follow(s, goal, speed, dt)
 end
 
+-- The same, but it swings past and comes back (damp below 1): what hangs or drags behind.
+local function swung(state: State, name: string, goal: number, speed: number, damp: number, dt: number): number
+	local s = state.springs[name]
+	if not s then
+		s = { x = goal, v = 0 }
+		state.springs[name] = s
+	end
+	for _ = 1, if dt > 0.03 then 3 else 1 do
+		local h = if dt > 0.03 then dt / 3 else dt
+		s.v += (speed * speed * (goal - s.x) - 2 * damp * speed * s.v) * h
+		s.x += s.v * h
+	end
+	return s.x
+end
+
+-- No more than `most` either way, and softly: near it, it only comes closer.
+local function bounded(x: number, most: number): number
+	return x / math.sqrt(1 + (x / most) ^ 2)
+end
+
 -- Puts a bone where its parent carries it, turned by `turn` (its own Transform), and keeps where that is.
 local function place(state: State, name: string, turn: CFrame)
 	local part = state.parts[name]
@@ -195,13 +224,25 @@ local function stand(state: State, name: string, turn: CFrame)
 	place(state, name, state.world[up].Rotation:Inverse() * turn.Rotation)
 end
 
+-- `knee` turns the side it bends to; it only matters where the limb is nearly straight along it.
+-- `give`, 0 to 1: how far the end may stay short of its place, so the limb straightens softly and never snaps tight.
 -- A chain whose end stays put: `first` starts at its joint, `second` halfway, and `last` is at `to`, turned as `way`.
-local function hold(state: State, names: { string }, first: number, second: number, last: number, to: Vector3, way: CFrame, roll: number)
+local function hold(state: State, names: { string }, first: number, second: number, last: number, to: Vector3, way: CFrame, roll: number, knee: CFrame?, give: number?)
 	local parts = state.parts
 	local up = parts[names[first]].parent :: string
 	local held = state.world[up]
 	local from = held * state.offsets[names[first]]
-	local one, two = MM.reach(parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot, from, to, held, roll)
+	if give and give > 0 then
+		local a, b, c = parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot
+		local far, tight = (to - from).Magnitude, (b - a).Magnitude + (c - b).Magnitude
+		local easy = CFG.Taut * tight
+		if far > easy then
+			local room = tight - easy
+			local short = easy + room * (1 - math.exp((easy - far) / room))
+			to = to:Lerp(from + (to - from) * (short / far), give)
+		end
+	end
+	local one, two = MM.reach(parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot, from, to, if knee then held.Rotation * knee else held, roll)
 	for k, name in names do
 		if k >= last then stand(state, name, way) elseif k >= second then stand(state, name, two) else stand(state, name, one) end
 	end
@@ -212,6 +253,29 @@ for side, names in ARMS do
 	for k = 1, 7 do names[k] = "Arm" .. side .. k end
 	names[8] = "Pad" .. side
 end
+local TAIL = { "Tail1", "Tail2", "Tail3", "TailEnd" }
+
+-- Lays the tail out as state.tail says, `bend` degrees further up in Tail2 and Tail3 and `more` in its end.
+local function trail(state: State, bend: number, more: number)
+	for k, name in TAIL do
+		local a = state.tail[k]
+		place(state, name, CFrame.Angles(rad(a.X - (if k == 1 then 0 elseif k == 4 then more else bend)), rad(a.Y), 0))
+	end
+end
+
+-- How much higher the tail goes at a point because somebody lies under it.
+local function crossed(at: Vector3, lying: { Vector3 }?): number
+	local near = math.huge
+	if lying then for _, body in lying do near = math.min(near, flat(at - body).Magnitude) end end
+	local over = CFG.Trail.Over
+	return over[1] * MM.smooth(1.4 * (1 - near / over[2]))
+end
+
+-- Nothing below 0, itself above, without a corner between.
+local function above(x: number): number
+	return math.log(1 + math.exp(8 * math.min(x, 20))) / 8
+end
+
 local NECK = { "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head" }
 
 ---------------------------------------------------------------------------
@@ -237,6 +301,8 @@ local SHAPES: { [string]: Shape } = {
 	Round = shape({ { 0.5, -0.1, -0.85 }, { 0.6, -0.4, -0.7 }, { 0.52, -0.8, -0.4 }, { 0.5, -0.82, -0.38 }, { 0.55, -0.76, -0.4 }, { 0.6, -0.55, -0.5 }, { 0.65, -0.3, -0.6 }, { 0.65, -0.1, -0.7 } }),
 	-- all the way: in front, the end bent inward
 	Across = shape({ { 0.4, -0.15, -0.9 }, { 0.36, -0.5, -0.82 }, { 0.02, -0.8, -0.6 }, { -0.22, -0.78, -0.6 }, { -0.5, -0.66, -0.6 }, { -0.75, -0.4, -0.55 }, { -0.88, -0.12, -0.45 }, { -0.92, 0.05, -0.35 } }),
+	-- and carried on by its own weight
+	Past = shape({ { 0.41, -0.12, -0.9 }, { 0.37, -0.46, -0.83 }, { 0.03, -0.77, -0.64 }, { -0.22, -0.74, -0.64 }, { -0.52, -0.58, -0.64 }, { -0.8, -0.28, -0.56 }, { -0.93, 0.02, -0.42 }, { -0.96, 0.18, -0.3 } }),
 	-- high over its own back, the pad looking down at you
 	Rear = shape({ { 0.95, 0.15, -0.4 }, { 0.85, 0.5, -0.35 }, { 0.3, 0.95, -0.15 }, { -0.1, 0.8, -0.55 }, { -0.2, 0.2, -0.95 }, { -0.15, -0.4, -0.9 }, { 0, -0.7, -0.7 }, { 0, -0.6, -0.8 } }),
 	-- straight out and down
@@ -256,12 +322,12 @@ export type Move = { frames: number, hit: { number }, still: { number }, lag: nu
 local MOVES: { [string]: Move } = {
 	Sweep = { -- far out to the side, then round and low in front of it
 		frames = 138, hit = { 62, 80 }, still = { 42, 56 }, lag = 0.9,
-		keys = { { at = 0, long = 1 }, { at = 36, to = "Wide", long = 1.05 }, { at = 54, to = "Wide", long = 1.05 }, { at = 66, to = "Round", long = 1.3 }, { at = 76, to = "Across", long = 1.36 }, { at = 84, to = "Across", long = 1.32 }, { at = 130, long = 1 } },
+		keys = { { at = 0, long = 1 }, { at = 36, to = "Wide", long = 1.05 }, { at = 54, to = "Wide", long = 1.05 }, { at = 66, to = "Round", long = 1.3 }, { at = 76, to = "Across", long = 1.36 }, { at = 90, to = "Past", long = 1.25 }, { at = 134, long = 1 } },
 		lean = { { 0, 0, 0, 0 }, { 38, -0.3, -0.3, 6 }, { 54, -0.3, -0.3, 6 }, { 74, 1.9, 0.9, -8 }, { 86, 1.8, 0.8, -7 }, { 134, 0, 0, 0 } },
 	},
 	Grab = { -- high over its back, then straight out; the pad closes and the arm curls in
 		frames = 156, hit = { 72, 84 }, still = { 48, 64 }, lag = 0.8,
-		keys = { { at = 0, long = 1 }, { at = 42, to = "Rear", long = 1 }, { at = 62, to = "Rear", long = 1 }, { at = 74, to = "Reach", long = 1.36 }, { at = 84, to = "Reach", long = 1.34 }, { at = 108, to = "Pull", long = 1.05 }, { at = 122, to = "Pull", long = 1.05 }, { at = 148, long = 1 } },
+		keys = { { at = 0, long = 1 }, { at = 42, to = "Rear", long = 1 }, { at = 62, to = "Rear", long = 1 }, { at = 74, to = "Reach", long = 1.36 }, { at = 84, to = "Reach", long = 1.34 }, { at = 112, to = "Pull", long = 1.05 }, { at = 150, long = 1 } },
 		lean = { { 0, 0, 0, 0 }, { 44, 0.3, -0.5, 0 }, { 62, 0.3, -0.5, 0 }, { 76, 1.9, 1.1, 0 }, { 88, 1.8, 1, 0 }, { 112, 0.4, 0, 0 }, { 150, 0, 0, 0 } },
 	},
 }
@@ -275,20 +341,26 @@ local function mix(a: Vector3, b: Vector3, u: number): Vector3
 	return CFrame.fromAxisAngle(axis, angle * u) * a
 end
 
+-- From one key to the next in one flow: through a key it goes on, and it stops only where two keys are alike (a pose that is held) or at the ends.
+-- a, b, c, d: the values around it at the times p, q, r, s; b and c are the ones it is between. Numbers and directions alike.
+local function flow(a: any, b: any, c: any, d: any, p: number, q: number, r: number, s: number, f: number, zero: any): any
+	local long = r - q
+	local u = math.clamp((f - q) / long, 0, 1)
+	local out = if a == b or b == c or p == q then zero else (c - a) * (long / (r - p))
+	local into = if c == d or b == c or r == s then zero else (d - b) * (long / (s - q))
+	local u2, u3 = u * u, u * u * u
+	return b * (2 * u3 - 3 * u2 + 1) + out * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + into * (u3 - u2)
+end
+
+local STILL = Vector3.new()
 local function strikeAt(move: Move, frame: number, k: number): (Vector3, number)
 	local f = frame - move.lag * (k - 1)
 	local keys = move.keys
-	for i = #keys, 1, -1 do
-		local key = keys[i]
-		if f >= key.at or i == 1 then
-			local after = keys[i + 1]
-			local from = SHAPES[key.to or "Ready"][k]
-			if not after then return from, key.long end
-			local u = MM.between(f, key.at, after.at)
-			return mix(from, SHAPES[after.to or "Ready"][k], u), key.long + (after.long - key.long) * u
-		end
-	end
-	return SHAPES.Ready[k], 1
+	local i = #keys - 1
+	while i > 1 and f < keys[i].at do i -= 1 end
+	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
+	local way = flow(SHAPES[a.to or "Ready"][k], SHAPES[b.to or "Ready"][k], SHAPES[c.to or "Ready"][k], SHAPES[d.to or "Ready"][k], a.at, b.at, c.at, d.at, f, STILL)
+	return way.Unit, flow(a.long, b.long, c.long, d.long, a.at, b.at, c.at, d.at, f, 0)
 end
 
 -- The same, evened out over a few frames, so an arm that swings on does not stop between two keys.
@@ -303,18 +375,12 @@ local function strikeDirection(move: Move, frame: number, k: number): (Vector3, 
 	return sum.Unit, long
 end
 
-local function lean(move: Move, frame: number): (number, number, number)
+local function lean(move: Move, frame: number, k: number): number
 	local keys = move.lean
-	for i = #keys, 1, -1 do
-		local key = keys[i]
-		if frame >= key[1] then
-			local after = keys[i + 1]
-			if not after then return key[2], key[3], key[4] end
-			local u = MM.between(frame, key[1], after[1])
-			return key[2] + (after[2] - key[2]) * u, key[3] + (after[3] - key[3]) * u, key[4] + (after[4] - key[4]) * u
-		end
-	end
-	return 0, 0, 0
+	local i = #keys - 1
+	while i > 1 and frame < keys[i][1] do i -= 1 end
+	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
+	return flow(a[k], b[k], c[k], d[k], a[1], b[1], c[1], d[1], frame, 0)
 end
 
 ---------------------------------------------------------------------------
@@ -462,50 +528,54 @@ local function clear(foot: Vector3, from: Vector3, to: Vector3, over: Vector3, h
 	return b - flat(foot) - over, high
 end
 
--- velocity: studs a second the body goes over the ground, in its own axes. Returns how far it is lifted to each side.
-local function tread(state: State, velocity: Vector3, turn: number, lying: { Vector3 }?, dt: number): number
+-- velocity: studs a second the body goes over the ground, in its own axes. Returns which side is up, which end (front more), and how many legs.
+local function tread(state: State, velocity: Vector3, turn: number, lying: { Vector3 }?, dt: number): (number, number, number)
 	local speed = velocity.Magnitude + 6 * math.abs(turn)
-	local pace = math.clamp(CFG.Stride / math.max((1 - CFG.Swing) * speed, 0.01), CFG.Pace[1], CFG.Pace[2])
+	local pace = math.clamp(CFG.Stride / math.max((1 - CFG.Air) * speed, 0.01), CFG.Pace[1], CFG.Pace[2])
 	local walking = speed > 0.3
 	if walking then state.stride += dt / pace end
-	local lifted, side = false, 0
-	for _, leg in state.legs do if leg.since < leg.long then lifted = true end end
+	local lifted, side, fore, up = false, 0, 0, 0
+	for _, leg in state.legs do if leg.since < 0.6 * leg.long then lifted = true end end
 	for _, leg in state.legs do
 		local home = state.parts[leg.names[3]].pivot
 		local over = velocity + Vector3.new(0, turn, 0):Cross(flat(home - Vector3.new(0, 0, 9)))
 		local moved = over * dt
 		if leg.since >= leg.long then
 			local phase = (state.stride + leg.phase) % 1
-			if phase >= CFG.Swing then leg.stepped = false end
-			if walking and phase < CFG.Swing and not leg.stepped then
+			if phase >= CFG.Air then leg.stepped = false end
+			if walking and phase < CFG.Air and not leg.stepped then
 				leg.stepped = true
-				local long = CFG.Swing * pace
-				local to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Swing) * pace), over * long, CFG.WalkHigh * math.min(1, speed / 2), lying)
+				local long = CFG.Air * pace
+				local to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Air) * pace), over * long, CFG.WalkHigh * math.min(1, speed / 2), lying)
 				if high > CFG.WalkHigh then -- a careful step takes longer
 					long *= CFG.Careful
-					to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Swing) * pace), over * long, high, lying)
+					to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Air) * pace), over * long, high, lying)
 				end
 				step(leg, to, long, high)
 			elseif not walking and not lifted and (leg.at - leg.spot).Magnitude > 0.25 then
 				lifted = true
 				local to, high = clear(state.parts[leg.names[4]].centre, leg.at, leg.spot, Vector3.new(), CFG.StepHigh, lying)
-				if (leg.at - to).Magnitude > 0.25 then step(leg, to, 0.9, high) end
+				if (leg.at - to).Magnitude > 0.25 then step(leg, to, 0.8, high) end
 			end
 		end
 		if leg.since < leg.long then
 			leg.since = math.min(leg.since + dt, leg.long)
 			leg.from -= moved -- both ends of a step are places on the ground
 			local tall = leg.high > CFG.WalkHigh -- up first, then across, then down
-			local u = MM.between(leg.since, (if tall then 0.2 else 0.1) * leg.long, (if tall then 0.8 else 0.92) * leg.long)
+			local u = if tall then MM.between(leg.since, 0.2 * leg.long, 0.8 * leg.long) else math.clamp((leg.since / leg.long - 0.06) / 0.88, 0, 1)
+			if not tall then u = u * u * (3 - 2 * u) end
 			leg.at = leg.from:Lerp(leg.to + over * (leg.long - leg.since), u)
 			leg.up = leg.high * MM.swell(leg.since, 0, (if tall then 0.38 else 0.45) * leg.long, (if tall then 0.6 else 0.5) * leg.long, leg.long)
 		else
 			leg.at -= moved
 			leg.up = 0
 		end
-		side -= leg.side * math.min(1, leg.up * 2)
+		local off = math.min(1, leg.up * 2)
+		side -= leg.side * off
+		fore += leg.fore * off
+		up += off
 	end
-	return side
+	return side, fore, up
 end
 
 ---------------------------------------------------------------------------
@@ -574,11 +644,13 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	end
 	local strike = state.strike
 	local act = soft(state, "act", if moving then 1 else 0, 16, dt)
-	local sink, out, twist, poise = 0, 0, 0, 0
+	local sink, out, twist, after, poise = 0, 0, 0, 0, 0
 	if strike then
 		local m = MOVES[strike.move]
-		sink, out, twist = lean(m, strike.frame)
-		sink, out, twist = sink * act, out * act, twist * act * (if strike.side == "Right" then -1 else 1)
+		sink, out, twist = lean(m, strike.frame, 2), lean(m, strike.frame, 3), lean(m, strike.frame, 4)
+		after = lean(m, strike.frame - 5, 4) -- the hips lead, the back end comes after
+		local side = act * (if strike.side == "Right" then -1 else 1)
+		sink, out, twist, after = sink * act, out * act, twist * side, after * side
 		poise = act * MM.swell(strike.frame, m.still[1] - 14, m.still[1], m.still[2], m.still[2] + 8) -- even its breath stops
 	end
 
@@ -595,7 +667,19 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local back = CFG.Back * MM.between(state.leaving, CFG.Away[1], CFG.Away[2])
 	local over = (input.walk or Vector3.new()) + Vector3.new(0, 0, if dt > 0 then (back - state.back) / dt else 0)
 	state.back = back
-	local side = soft(state, "side", tread(state, over, input.turn or 0, input.lying, dt), 5, dt)
+	local L = CFG.Load
+	local stood, fore, up = tread(state, over, input.turn or 0, input.lying, dt)
+	local side = swung(state, "side", bounded(stood, 0.9), 5, 0.6, dt)
+	local high = 0
+	for _, leg in state.legs do if leg.since < leg.long and leg.high > CFG.WalkHigh then high = 1 end end
+	local firm = 1 - 0.7 * soft(state, "wary", high, 5, dt) -- it holds itself up while a foot goes high over somebody
+	local load = swung(state, "load", up / 2, L.Speed, L.Damp, dt) -- its weight on the legs that stand
+	local nose = swung(state, "nose", fore, L.Speed, L.Damp, dt)
+	soft(state, "overX", over.X, 3, dt)
+	soft(state, "overZ", over.Z, 3, dt)
+	local behindX = swung(state, "behindX", -CFG.Inert * state.springs.overX.v, 5, 0.45, dt)
+	local behindZ = swung(state, "behindZ", -CFG.Inert * state.springs.overZ.v, 5, 0.45, dt)
+	local turning = soft(state, "turning", input.turn or 0, 3, dt)
 	local walk = soft(state, "walk", math.min(1, over.Magnitude / 2.5), 4, dt)
 	local gait = state.stride * 2 * pi
 	local shift = 0.3 * soft(state, "shift", sin(state.lung * 0.37) + 0.6 * sin(state.lung * 0.23 + 1), 4, dt) * (1 - poise) + CFG.Shift * side
@@ -607,24 +691,43 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	end
 	bow = math.max(bow, 0.6 * CFG.Bend * laid)
 	local tied = 0.3 + 0.7 * lift -- while its head is on a sleeper it cannot throw itself forward
-	sink, out, twist = sink * tied, out * tied, twist * tied
+	sink, out, twist, after = sink * tied, out * tied, twist * tied, after * tied
 	bow += CFG.Ease * (1 - lift)
 	local rear = lift * (1 - 0.6 * walk)
 
 	-- body
 	place(state, "Root", CFrame.new(0, 0, back))
-	place(state, "Hump", CFrame.new(shift, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - 0.15 * walk * sin(2 * gait), 0.06 * haul - 0.35 * bow - out)
-		* CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear), rad(twist + 1.6 * walk * sin(gait)), rad(1.2 * shift)))
-	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear), 0, rad(-0.8 * shift)))
-	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear), rad(-0.8 * twist - 1.2 * walk * sin(gait - 0.7)), rad(-0.8 * shift)))
-	for k, name in { "Tail1", "Tail2", "Tail3" } do
-		place(state, name, CFrame.Angles(rad(-0.12 * haul + CFG.TailUp * walk), rad(0.9 * sin(state.lung * 0.5 - k * 0.8) + 2.6 * walk * sin(gait - 0.7 - k * 0.7)), 0))
+	local hump = Vector3.new(shift + behindX, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - L.Drop * firm * load, 0.06 * haul - 0.35 * bow - out + behindZ)
+	place(state, "Hump", CFrame.new(hump) * CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear - L.Nose * firm * nose - 1.5 * behindZ), rad(twist + 1.6 * walk * sin(gait)), rad(1.8 * shift)))
+	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear + 0.6 * L.Nose * firm * nose), rad(CFG.Turn.Chest * turning), rad(-1.1 * shift)))
+	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear + 0.7 * L.Nose * firm * nose), rad(-0.8 * after - 1.2 * walk * sin(gait - 0.7) + CFG.Turn.Trunk * turning), rad(-1.2 * shift)))
+	-- the tail drags after the hump, each part after the one before it
+	local T = CFG.Trail
+	local aheadX, aheadY = hump.X, hump.Y
+	local tail = state.tail
+	for k, name in TAIL do
+		local x, y = swung(state, name .. "X", aheadX, T.Speed[k], T.Damp, dt), swung(state, name .. "Y", aheadY, T.Speed[k], T.Damp, dt)
+		local yaw, nod = bounded(T.Yaw * (x - aheadX), T.Most), bounded(T.Nod * (y - aheadY), T.Most)
+		aheadX, aheadY = x, y
+		if k < 4 then
+			yaw += soft(state, name .. "Turn", CFG.Turn.Tail[k] * turning, 5 - k, dt)
+			tail[k] = Vector3.new(-0.12 * haul - CFG.TailUp * walk - nod, 0.9 * sin(state.lung * 0.5 - k * 0.8) + 2.6 * walk * sin(gait - 0.7 - k * 0.7) + yaw, 0)
+		else
+			local flick = MM.swell(since, 2.6, 2.9, 3, 3.5) * (if state.meal % 5 == 2 then 1 else 0)
+			tail[k] = Vector3.new(-4 * flick - nod, 7 * flick + 3 * walk * sin(gait - 3.5) + yaw, 0)
+		end
 	end
-	local flick = MM.swell(since, 2.6, 2.9, 3, 3.5) * (if state.meal % 5 == 2 then 1 else 0)
-	place(state, "TailEnd", CFrame.Angles(rad(4 * flick), rad(7 * flick + 3 * walk * sin(gait - 3.5)), 0))
+	trail(state, 0, 0)
+	-- where it would go into the ground its last three parts bend up, just enough: first the joint of the end, then the tip
+	local world, tip = state.world, parts.TailEnd.centre * 2 - parts.TailEnd.pivot - parts.TailEnd.pivot
+	local two, three, last = world.Tail2.Position, world.Tail3.Position, world.TailEnd * tip
+	local joint = world.TailEnd.Position
+	local bend = above(CFG.Floor + T.Joint + T.Carry * walk + crossed(joint, input.lying) - joint.Y) / math.max(2 * joint.Z - two.Z - three.Z, 1)
+	local still = CFG.Floor + T.Tip + T.Carry * walk + crossed(last, input.lying) - last.Y - bend * (2 * last.Z - two.Z - three.Z)
+	trail(state, math.deg(bend), math.deg(above(still) / math.max(last.Z - joint.Z, 0.5)))
 	for _, leg in state.legs do
 		local shin = parts[leg.names[3]]
-		hold(state, leg.names, 1, 2, 3, shin.pivot + Vector3.new(leg.side * CFG.Splay * math.max(0, leg.up - CFG.WalkHigh), leg.up, back) + leg.at, CFrame.Angles(rad(9 * leg.up), 0, 0), 0)
+		hold(state, leg.names, 1, 2, 3, shin.pivot + Vector3.new(leg.side * CFG.Splay * math.max(0, leg.up - CFG.WalkHigh), leg.up, back) + leg.at, CFrame.Angles(rad(9 * leg.up - (if leg.high > CFG.WalkHigh then 0 else 7 * leg.up * math.cos(pi * leg.since / leg.long))), 0, 0), 0) -- the toes leave the ground last and come down first
 	end
 
 	-- the head sits on the middle sleeper's head and goes down with it; once that one is laid down it lifts straight up and
@@ -635,10 +738,14 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local hang = state.world.Chest * CFrame.new(mouth.pivot - parts.Chest.pivot + Vector3.new(0, 0.3, -0.6))
 	local yaw = 0
 	if look and lift > 0 then yaw = math.clamp(math.atan2(-(look.X - hang.X), -(look.Z - hang.Z)), -0.5, 0.5) end
-	yaw = soft(state, "yaw", yaw, 3, dt) + rad(3 * sin(state.lung * 0.6))
-	local at = onto:Lerp(Vector3.new(onto.X, hang.Y, onto.Z), lift):Lerp(hang.Position, MM.between(free, G.Lift[1] + 0.6, G.Lift[2] + 0.4))
-	local face = CFrame.new():Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(rad(9 + 2.5 * later), 0, rad(2 * shift)), lift)
-	hold(state, NECK, 1, 3, 5, at, face, rad(5 * sin(state.lung * 0.8) + 3 * haul))
+	yaw = soft(state, "yaw", yaw + rad(CFG.Turn.Head * (input.turn or 0)), 3, dt) + rad(3 * sin(state.lung * 0.6))
+	-- free, it hangs from the neck by its own weight: it comes after the chest and swings past
+	local D = CFG.Head
+	local drag = Vector3.new(swung(state, "headX", hang.X + 2 * behindX, D.Speed, D.Damp, dt) - hang.X, swung(state, "headY", hang.Y, D.Speed * 1.3, D.Damp, dt) - hang.Y, swung(state, "headZ", hang.Z + 2 * behindZ, D.Speed, D.Damp, dt) - hang.Z) * (lift * (1 - 0.8 * poise))
+	drag /= math.sqrt(1 + (drag.Magnitude / D.Most) ^ 2)
+	local at = onto:Lerp(Vector3.new(onto.X, hang.Y, onto.Z), lift):Lerp(hang.Position, MM.between(free, G.Lift[1] + 0.6, G.Lift[2] + 0.4)) + drag
+	local face = CFrame.new():Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(rad(9 + 2.5 * later + D.Tip * drag.Z), 0, rad(2 * shift - D.Tip * drag.X)), lift)
+	hold(state, NECK, 1, 3, 5, at, face, rad(5 * sin(state.lung * 0.8) + 3 * haul), CFrame.Angles(rad(35 * lift), 0, 0), MM.between(free, G.Open[1], G.Lift[1])) -- hanging, its first part points almost at the head
 
 	-- the arms: a pad on a brow, or free
 	for index, name in SIDES do
@@ -652,7 +759,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			for _, leg in state.legs do
 				if leg.names[1] == "Leg1" .. name then tall = math.max(0, leg.up - CFG.WalkHigh) end
 			end
-			local yield = CFrame.Angles(rad(CFG.Yield * soft(state, "yield" .. name, tall, 6, dt)), 0, 0) -- forward, out of the way of the knee that comes up behind it
+			local yield = CFrame.Angles(rad(CFG.Yield * soft(state, "yield" .. name, tall, 9, dt)), 0, 0) -- forward, out of the way of the knee that comes up behind it
 			local mine = if strike and strike.side == name then act else 0
 			local aim = 0
 			if strike then -- it draws back the same way every time and turns toward you only as it strikes
@@ -660,12 +767,22 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				aim = math.clamp(strike.aim * mirror, AIM[1], AIM[2]) * mirror * MM.between(strike.frame, m.still[2], m.hit[1])
 			end
 			local before, last, long = state.world.Hump.Rotation, nil :: any, 1
+			local S = CFG.Swing
+			local x, z = hump.X + 2 * behindX, hump.Z + 2 * behindZ
+			local fromX, fromZ = x, z
+			local paced = S.Step * walk * (1 - mine)
 			for k, piece in names do
 				local part = parts[piece]
 				local after = names[k + 1]
 				local rest = (if after then parts[after].pivot else part.centre) - part.pivot
 				local size = (0.7 + 0.5 * k) * (1.3 - 0.6 * calm) * (1 - poise)
-				local sway = CFrame.Angles(rad(size * sin(state.lung * 1.1 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(state.lung * 0.83 - k * 0.5 + index)), 0)
+				-- each piece hangs from the one before and comes after it
+				x, z = swung(state, piece .. "X", x, S.Speed[k], S.Damp, dt), swung(state, piece .. "Z", z, S.Speed[k], S.Damp, dt)
+				local loosed = (1 - poise) * (1 - 0.5 * mine)
+				local fore = -bounded(S.Far * (z - fromZ), S.Most) * loosed + paced * k / 8 * sin(gait + index * pi - k * 0.4)
+				if fore < 0 then fore *= S.Back end
+				local fall = CFrame.Angles(rad(fore), 0, rad(bounded(S.Far * (x - fromX), S.Most) * loosed * mirror))
+				local sway = fall * CFrame.Angles(rad(size * sin(state.lung * 1.1 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(state.lung * 0.83 - k * 0.5 + index)), 0)
 				local way = yield * sway * mix(SHAPES.Ready[k], SHAPES.Hang[k], calm)
 				local grown = 1
 				if strike and mine > 0 then
