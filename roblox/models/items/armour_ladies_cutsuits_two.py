@@ -248,9 +248,10 @@ def cold_mystic_torso(m):
 
 
 def cold_mystic_arm(m):
+    """A wide woollen sleeve with a woven band, one small plate of pale iron on the shoulder."""
     band = lambda c: smooth(0.075, 0.068, np.abs(c.P[..., 2] + 0.18))
     teeth = lambda c: band(c) * smooth(0.02, -0.01, np.abs((c.x / 0.14) % 1 - 0.5) * 0.14 - 0.05 * np.clip((c.P[..., 2] + 0.25) / 0.14, 0, 1))
-    return [Y.sleeve(PALE), sleeve_of(PALE, relief=lambda c: 0.012 * band(c) + 0.020 * (noise(c.x, c.y, 2, 5) - 0.5), layers=lambda c, h: [(band(c), LC.WOOLEN), (teeth(c), LC.FUR)])]
+    return [Y.sleeve(PALE), sleeve_of(PALE, relief=lambda c: 0.012 * band(c) + 0.020 * (noise(c.x, c.y, 2, 5) - 0.5), layers=lambda c, h: [(band(c), LC.WOOLEN), (teeth(c), LC.FUR)]), shoulder_plate(m, "IcePlate", 0.34, 36, 0.0, "lancet", tone=LC.ICE)]
 
 
 def cold_mystic_forearm(m):
@@ -560,6 +561,7 @@ def obsidian_mystic_forearm(m):
 
 # ===================================================================================== Mithral
 MOSS = replace(LC.SCARF, base="#6E8A68", light="#B4C8A4", dark="#2A3826")
+LICHEN = replace(LC.SCARF, base="#A9BC9A", light="#DDE8D0", dark="#4A5A42")  # pale moss: undyed linen here reads as bare skin
 
 
 def leafy(name, rows, count, deep, tone, first=0.0, n=6, vein=None, **kw):
@@ -580,7 +582,7 @@ def leafy(name, rows, count, deep, tone, first=0.0, n=6, vein=None, **kw):
 def mithral_light_torso(m):
     """A tunic of leaves in three greens, layer over layer, a spray of mithral leaves growing up from the belt to the left shoulder."""
     greens = (shade(MOSS, 0.78), m.cloth, MOSS)
-    parts = [Y.bodice(greens[0]), Y.neck(CREAM, 0.88)]
+    parts = [Y.bodice(greens[0]), Y.neck(LICHEN, 0.88)]
     for i, (z, top) in enumerate(((-0.50, -0.02), (-0.18, 0.32), (0.16, 0.82))):
         zs = [z, *[q for q in (-0.10, 0.10, 0.30, 0.52) if z + 0.12 < q < top - 0.12], top]
         o = 0.052 + 0.016 * i
@@ -596,7 +598,7 @@ def mithral_light_torso(m):
 
 def mithral_light_arm(m):
     """A linen sleeve under two layers of leaves that lie over the shoulder."""
-    parts = [Y.sleeve(CREAM), sleeve_of(CREAM, [(-0.62, 0.575, 0.570), (0.10, 0.590, 0.585), (0.45, 0.580, 0.580)], ruffled(9, 0.022), us=19, n=7, name="Linen")]
+    parts = [Y.sleeve(LICHEN), sleeve_of(LICHEN, [(-0.62, 0.575, 0.570), (0.10, 0.590, 0.585), (0.45, 0.580, 0.580)], ruffled(9, 0.022), us=19, n=7, name="Linen")]
     for i, (z, tone) in enumerate(((0.10, m.cloth), (0.34, MOSS))):
         o = 0.024 * i
         parts.append(leafy(f"Leaves{i}", [(z, 0.660 + o, 0.655 + o), (0.52, 0.620 + o, 0.620 + o), (0.655, 0.575 + o, 0.575 + o), (0.755 + o, 0.44, 0.44), (0.795 + o, 0.004, 0.004)], 9, 0.26, tone, vein=shade(MOSS, 0.5)))
@@ -607,7 +609,7 @@ def mithral_light_forearm(m):
     """A vine of mithral climbs the forearm."""
     lace = lower_sleeve(dark(m), [(-0.48, 0.548, 0.548), (0.16, 0.566, 0.566)], lambda c: 0.6 * CU.seams(c), name="Bracer", n=13, high=lambda th: 0.14 * np.clip(1 - near(th, 90) / 55, 0, 1))
     vine = [(0.600, 0.16 * math.sin(k * 5.0), -0.46 + 0.72 * k) for k in np.linspace(0, 1, 9)]
-    parts = [*Y.under(CREAM), Y.drum(A.ELBOW, CREAM), lace, roll("Vine", vine, 0.022, m.rim, us=15, sides=5)]
+    parts = [*Y.under(LICHEN), Y.drum(A.ELBOW, LICHEN), lace, roll("Vine", vine, 0.022, m.rim, us=15, sides=5)]
     for i, k in enumerate((0.16, 0.36, 0.56, 0.76, 0.96)):
         a, s = np.array((0.606, 0.16 * math.sin(k * 5.0), -0.46 + 0.72 * k)), i % 2 * 2 - 1
         parts.append(shard(f"Leaf{i}", tuple(a), tuple(a + (0.02, 0.22 * s, 0.16)), 0.13, m.main, (1, 0, 0), thick=0.03, belly=0.3, us=3, vs=(0, 0.45, 1), rims="btlr", back=True))
@@ -646,7 +648,7 @@ def mithral_mystic_arm(m):
 
 def mithral_mystic_forearm(m):
     """The leaves open wide over the hand."""
-    parts = [*Y.under(CREAM), Y.drum(A.ELBOW, m.cloth)]
+    parts = [*Y.under(LICHEN), Y.drum(A.ELBOW, m.cloth)]
     for i, (z, top, a, tone) in enumerate(((-0.42, 0.00, 0.800, shade(MOSS, 0.85)), (-0.16, 0.18, 0.735, m.cloth), (0.06, 0.32, 0.665, MOSS))):
         parts.append(leafy(f"Row{i}", [(z, a, a - 0.01), ((z + top) / 2, a - 0.05, a - 0.055), (top, 0.590 + 0.01 * i, 0.590 + 0.01 * i)], 9, 0.22, tone, vein=shade(MOSS, 0.5)))
     return parts
@@ -678,6 +680,6 @@ SUITS_TWO = {
     ("Adamantine", "Arcane"): dict(Torso=adamant_mystic_torso, Pauldron=adamant_mystic_arm, Bracer=adamant_mystic_forearm, **boots(lambda m: dark(m, 0.8), -0.10, None, lambda m: m.cloth)),
     ("Obsidian", "Dex"): dict(Torso=obsidian_light_torso, Pauldron=obsidian_light_arm, PauldronL=_left(obsidian_light_arm), Bracer=obsidian_light_forearm, **boots(lambda m: dark(m, 0.9), -0.16, None, lambda m: Q.WRAP, wound(0.17, 0.026))),
     ("Obsidian", "Arcane"): dict(Torso=obsidian_mystic_torso, Pauldron=obsidian_mystic_arm, Bracer=obsidian_mystic_forearm, **boots(lambda m: dark(m, 0.8), -0.16, None, lambda m: Q.WRAP, wound(0.17, 0.020))),
-    ("Mithral", "Dex"): dict(Torso=mithral_light_torso, Pauldron=mithral_light_arm, Bracer=mithral_light_forearm, **boots(lambda m: dark(m), 0.16, lambda m: shade(MOSS, 0.8), lambda m: CREAM)),
+    ("Mithral", "Dex"): dict(Torso=mithral_light_torso, Pauldron=mithral_light_arm, Bracer=mithral_light_forearm, **boots(lambda m: dark(m), 0.16, lambda m: shade(MOSS, 0.8), lambda m: LICHEN)),
     ("Mithral", "Arcane"): dict(Torso=mithral_mystic_torso, Pauldron=mithral_mystic_arm, Bracer=mithral_mystic_forearm, **boots(lambda m: dark(m), -0.10, None, lambda m: m.cloth)),
 }
