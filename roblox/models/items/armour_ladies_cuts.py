@@ -355,7 +355,7 @@ def light_gold(m):
 
 def light_platinum(m):
     """A small three-cornered court hat, tilted, one side pinned up with a pearl."""
-    crown = limb("Crown", [(0.30, 0.735, 0.685), (0.46, 0.700, 0.655), (0.74, 0.560, 0.520), (0.84, 0.400, 0.370), (0.86, 0.004, 0.004)], FULL, 2.2, us=17, vs=6, tone=m.cloth, at=SNUG, rims="", relief=lambda c: 0.012 * (K.noise3(c.P, 3, 4) - 0.5))
+    crown = limb("Crown", [(0.30, 0.748, 0.725), (0.46, 0.735, 0.720), (0.62, 0.680, 0.665), (0.76, 0.550, 0.535), (0.84, 0.400, 0.370), (0.86, 0.004, 0.004)], FULL, 2.2, us=17, vs=6, tone=m.cloth, at=SNUG, rims="", relief=lambda c: 0.012 * (K.noise3(c.P, 3, 4) - 0.5))
 
     def brim(u, v):
         t = u * 360 - 180
@@ -370,7 +370,7 @@ def light_platinum(m):
     hat += [disc("Pin", tuple(p), (0.35, -1, 0.2), 0.115, [(1, -0.02), (0.92, 0.030), (0.62, 0.034), (0.5, 0.012), (0, 0.02)], m.main, 12, relief=lambda c: 0.010 * np.abs(np.sin(c.u * math.pi * 12)) * (c.v < 0.3)), disc("Pearl", tuple(p + (0.012, -0.03, 0.006)), (0.35, -1, 0.2), 0.058, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 10),
             W.feather("Plume", [tuple(p + (0.02, 0.02, 0.05)), (0.62, -0.42, 0.98), (0.84, 0.10, 1.08), (0.98, 0.56, 0.86)], 0.26, m.main, (0.7, -0.4, 0.6), curl=0.06, dark=m.deep)]
     for q in hat:  # set a little to her right and forward of nothing: it leans, it does not hang over the brow
-        q.moves.append(lambda v: v + np.stack([0 * v[..., 0] - 0.02, 0.03 + 0 * v[..., 0], 0.10 * v[..., 0] + 0.03 * v[..., 1]], -1))
+        q.moves.append(lambda v: v + np.stack([0 * v[..., 0] - 0.02, 0.03 + 0 * v[..., 0], 0.10 * v[..., 0] + 0.03 * v[..., 1] - 0.065], -1))  # down over the edge of the hair
     return hat
 
 
@@ -618,7 +618,7 @@ def mystic_gold(m):
 
 
 def mystic_platinum(m):
-    """A chapel worn as a crown: five pointed windows in fine tracery, a fall of violet net behind."""
+    """A chapel worn as a crown: five pointed windows in fine tracery, a fall of violet net on either side."""
     parts = [circlet("Band", m.main, 0.275, 0.10, 0.004, relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et))), *brow_stone(m, 0.28, 0.06)]
     for i, (t, tall) in enumerate(((0, 0.98), (-36, 0.76), (36, 0.76), (-72, 0.58), (72, 0.58), (-108, 0.44), (108, 0.44), (-144, 0.44), (144, 0.44), (180, 0.44))):
         half = 17
@@ -629,7 +629,7 @@ def mystic_platinum(m):
         top = skin(t, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + tall)
         parts.append(disc(f"Finial{i}", tuple(top + o * 0.0 + (0, 0, 0.02)), tuple(o), 0.055, [(1, -0.03), (0.7, 0.03), (0, 0.045)], A.GEM if t == 0 else m.main, 8, back=True))
         parts.append(disc(f"Rose{i}", tuple(skin(t, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + tall * 0.83)), tuple(o), 0.050 + 0.02 * (t == 0), [(1, -0.02), (0.8, 0.018), (0, 0.022)], m.rim, 8, back=True))
-    return parts + [veil(Q.NET, m.main, (84, 276))]
+    return parts + [veil(Q.NET, m.main, (84, 150), name="VeilL"), veil(Q.NET, m.main, (210, 276), name="VeilR")]  # two falls: a bun or a braid comes out between them
 
 
 def mystic_obsidian(m):
