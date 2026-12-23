@@ -4,9 +4,11 @@ Purpose: shows before a Studio turn which patches no longer fit newer work in th
 attributes and folders are real, meshes and geometry are not, and require() gives an empty table.
 Dependencies: rbxl_scripts.py (extracts the place), a luau and a luau-compile binary (LUAU_DIR, default /tmp/luau).
 Usage: python roblox/tools/rbxl_scripts.py place.rbxl /tmp/place; python roblox/tools/installer_rig/run.py /tmp/place a.lua b.lua ...
-  The changed scripts land in /tmp/installer_rig/after. INSTANCES=<json of [path, class]> adds mesh folders of the place. Exit 1 on a failure.
+  PACKS=<folder of *.manifest.json> stands every armour pack in the workspace, as Studio's importer would. The changed scripts land in /tmp/installer_rig/after. INSTANCES=<json of [path, class]> adds mesh folders of the place. Exit 1 on a failure.
 """
 import json,sys,subprocess,os
+HERE=os.path.abspath(__file__)
+if os.environ.get('PACKS'): os.environ['PACKS']=os.path.abspath(os.environ['PACKS'])
 src=os.path.abspath(sys.argv[1]); files=[os.path.abspath(f) for f in sys.argv[2:]]; LUAU=os.environ.get('LUAU_DIR','/tmp/luau'); os.makedirs('/tmp/installer_rig',exist_ok=True); os.chdir('/tmp/installer_rig'); INSTANCES=json.load(open(os.environ['INSTANCES'])) if os.environ.get('INSTANCES') else []
 def L(s):
     n=8
@@ -62,7 +64,14 @@ local require=function() return {} end
 local warn=function(...) print("WARN",...) end
 '''
 INST='local N={'+',\n'.join('{%s,"%s"}'%(L(p),c) for p,c in INSTANCES if p.count('.')<4 and p.split('.')[1:2] and p.split('.')[1] in ('HairMeshes','ItemMeshes','ClothMeshes','FaceItemMeshes'))+'}\nfor _,e in N do put(e[1],e[2],"") end'
-out=[stub,'local T={'+',\n'.join(tree)+'}','local seen={} for _,t in T do put(t.path,t.class,t.src) end','local before={} for _,d in game:GetDescendants() do if d:IsA("LuaSourceContainer") then before[d]=d.Source end end',INST]
+PACK=''
+if os.environ.get('PACKS'):
+    from pathlib import Path
+    sys.path.insert(0,str(Path(HERE).parents[2]/'models'/'items')); from write_model_data import left_entries
+    for f in sorted(Path(os.environ['PACKS']).glob('pack_armour_*.manifest.json')):
+        names=[m for module,models in json.loads(f.read_text()).items() for e in {**models,**left_entries(module,models)}.values() for m in e['meshes']]
+        PACK+='do local p=new("Model","%s") p.Parent=workspace for _,n in {%s} do local m=new("MeshPart",n) m.CFrame={} m.Parent=p local a=new("SurfaceAppearance") a.ColorMap,a.NormalMap,a.RoughnessMap,a.MetalnessMap=n,n,n,n a.Parent=m end end\n'%(f.name.split('.')[0],','.join('"%s"'%n for n in names))
+out=[stub,'local T={'+',\n'.join(tree)+'}','local seen={} for _,t in T do put(t.path,t.class,t.src) end','local before={} for _,d in game:GetDescendants() do if d:IsA("LuaSourceContainer") then before[d]=d.Source end end',INST,PACK]
 for f in files:
     s=open(f).read().replace('--!strict','')
     out.append(f'print("===== {os.path.basename(f)}") do local ok,e=xpcall(function()\n{s}\nend,function(m) return m.."\\n"..debug.traceback() end) if not ok then print("FAILED",string.sub(e,1,700)) end end')
