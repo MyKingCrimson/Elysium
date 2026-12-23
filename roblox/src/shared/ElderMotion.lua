@@ -32,6 +32,7 @@ local CFG = {
 	Give = 0.85, GiveMost = 32, -- a foot leans to where its hip has gone: the share of the way its leg need not stretch, and degrees at most
 	Load = 0.35, -- studs it sinks on the side whose foot is up
 	Crouch = 6, Out = { 0.9, 3.4 }, -- born: studs it lies lower, and between which seconds it stands up
+	Tuck = { 0.3, 1.5, Tail = 31, Claw = Vector3.new(5, 0, 11), Foot = Vector3.new(5, 0, -8), Step = 2.5, Wide = 48 }, -- as the shell bursts it lies folded up inside: seconds from when to when it unfolds; degrees a part of its tail curls in; studs its foreleg claws and its last feet are pulled in, and how high those step out; degrees a lance swings out to its side on its way
 	Plate = 1.5, PlateWave = 2.5, PlateWary = 4, PlateMax = 12,
 	Bow = { Breath = 2.5, Wide = 13, Rim = 8 }, -- degrees the halves of the shell at its chest part: with a breath, and before a strike
 	Knead = 0.22, KneadTime = 3.2,
@@ -58,6 +59,11 @@ local LINKS = { "1", "2", "3", "4", "5", "6", "Claw" }
 local DRAWN = {
 	{ up = { 38, 78, 118, 100, 30, -14, -20 }, side = { 38, 52, 60, 40, 8, 0, 0 } },
 	{ up = { 8, 44, 104, 118, 44, -4, -12 }, side = { 62, 78, 72, 48, 14, 2, 0 } },
+}
+-- folded under its body, as it lies in the shell: degrees round (below 0: down, below -90: back under itself), and out to its side
+local TUCKED = {
+	{ round = { -10, -60, -115, -150, -168, -176, -180 }, out = { 30, 34, 24, 10, 0, 0, 0 } },
+	{ round = { -30, -90, -140, -160, -172, -178, -180 }, out = { 4, 0, 0, 0, 0, 0, 0 } },
 }
 -- the order of its body from the hood back: how late the wave comes to each
 local SPINE = { { "Waist", 1 }, { "Chest", 0.6 }, { "Neck", 0.3 }, { "Hood", 0 }, { "Tail1", 1.6 }, { "Tail2", 2.3 }, { "Tail3", 3 }, { "TailEnd", 3.7 } }
@@ -130,6 +136,8 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	local born = input.birth
 	local low = if born then 1 - MM.between(born, CFG.Out[1], CFG.Out[2]) else 0
 
+	local tuck = if born then 1 - MM.between(born, CFG.Tuck[1], CFG.Tuck[2]) else 0
+
 	-- the strike
 	local move = if input.move then MOVES[input.move] else nil
 	local f = input.frame or 0
@@ -175,6 +183,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local ahead = if tail then 0.55 * up else up
 		x += (if tail then -0.6 else 1) * ahead * (1.1 * rear - 1.1 * down) - 0.7 * up * low * (if tail then -0.3 else 1)
 		y += (CFG.Heed[name] or 0) * heed / 0.6 + (if tail then 3 * bounded(-turn, 1) else 2 * bounded(turn, 1))
+		if tail then y += CFG.Tuck.Tail * tuck end
 		place(state, name, CFrame.Angles(rad(x), rad(y), rad((if tail then 0.25 else -0.2) * y)))
 	end
 	-- the end of its tail never goes into the ground: its last three parts bend up, just enough
@@ -195,7 +204,9 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local swing = if leg.since < leg.long then cos(pi * leg.since / leg.long) else 0
 		local tip = CFG.Toe * leg.up * (1 - 0.7 * swing) * (if fore then 1 else -0.6)
 		local to = joint.pivot + leg.at + Vector3.new(-leg.side * 0.25 * leg.up * (if fore then 1 else 0), leg.up - (if fore then CFG.Sink else 0), 0)
-		local first = if born and fore then MM.swell(born - (if leg.side < 0 then 0 else 0.35), 0, 0.5, 0.9, 1.5) else 0
+		if fore and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Claw.X, CFG.Tuck.Claw.Y, CFG.Tuck.Claw.Z) * tuck end
+		if leg.fore == -1 and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Foot.X, 4 * CFG.Tuck.Step * (1 - tuck), CFG.Tuck.Foot.Z) * tuck end
+		local first = if born and fore then MM.swell(born - (if leg.side < 0 then 0.1 else 0.4), 0, 0.5, 0.9, 1.5) else 0
 		local lift = if fore then math.max(stamp, first) else 0
 		if lift > 0 then
 			to += Vector3.new(leg.side * 3.5, 15, -3) * lift
@@ -267,6 +278,11 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				local aimRound, aimOut = swing(aim)
 				way = swingWay(round + (aimRound - round) * shotBy, out + (aimOut - out) * shotBy)
 			end
+			if tuck > 0 then
+				local round, out = swing(way)
+				local by = MM.smooth(math.clamp(tuck * 1.1 - 0.1 * (1 - late), 0, 1))
+				way = swingWay(round + (TUCKED[l.low].round[i] - round) * by, out + (TUCKED[l.low].out[i] * l.side - out) * by + CFG.Tuck.Wide * l.side * 4 * by * (1 - by))
+			end
 			l.goes[i] = way
 		end
 		-- its claw stays over the ground: all of it lifts, the end more
@@ -276,7 +292,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			local under = (CFG.Floor + 1.4 - tip) * (1 - shot)
 			if under > -2 then
 				under = math.log(1 + math.exp(2 * under)) / 2
-				for i = 1, 7 do l.goes[i] = (l.goes[i] + Vector3.new(0, 1.6 * under / 31 * (i - 1) / 3, 0)).Unit end
+				for i = 1, 7 do l.goes[i] = (l.goes[i] + Vector3.new(0, math.min(1.6 * under / 31, 0.7) * (i - 1) / 3, 0)).Unit end
 			end
 		end
 		local turned = hood

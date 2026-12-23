@@ -24,7 +24,7 @@ local CFG = {
 	Shell = { { 0, 0 }, { 1.5, 0 }, { 2.0, 0.1 }, { 4.6, 0.5 }, { 5.3, 0.52 }, { 6.1, 0.62 }, { 6.6, 0.63 }, { 7.4, 0.72 }, { 7.9, 0.73 }, { 8.6, 0.8 }, { 9.1, 0.81 }, { 9.45, 1 } },
 	Strain = 1.5, Shut = 9.42, Dust = 1.6,
 	-- breaking out: three blows from within, each stronger, then it bursts
-	Seam = 0.92, Blows = { { 1.2, 0.04 }, { 2.7, 0.08 }, { 4.0, 0.14 } }, Blow = { 0.1, 0.75 },
+	Seam = 0.92, Blows = { { 1.2, 0.06 }, { 2.7, 0.11 }, { 4.0, 0.18 } }, Blow = { 0.1, 0.75 },
 	Burst = 5.2, Open = 0.6, Bursts = 0.7, Past = 0.05, -- seconds; the step at which the shell stays behind; seconds it takes; how far it swings past. Seam: the step at which the edges just touch
 }
 ElderRestMotion.ShellSeconds = 10

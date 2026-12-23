@@ -101,10 +101,10 @@ local SCENES = {
 	shell = function() run(3, function() return {} end) run(RM.ShellSeconds + 3, function(s) return { shelling = s } end) end,
 	hatch = function() -- it breaks open; what comes out climbs over the rim and walks off
 		run(2, function() return { shelling = 60 } end)
-		local z = 0
+		local z = -2
 		run(RM.HatchSeconds + 11, function(s)
 			local b = s - RM.BurstSeconds
-			if b < 0 then return { hatch = s } end
+			if b < 0 then return { hatch = s }, { birth = 0 }, base * CFrame.new(0, 0, z) end -- it lies folded up inside: the cracks show it
 			local speed = 9 * MM.between(b, 1.6, 3.2)
 			z = z - speed / 60
 			return { hatch = s }, { birth = b < 8 and b or nil, walk = V(0, 0, -speed) }, base * CFrame.new(0, 0, z)
