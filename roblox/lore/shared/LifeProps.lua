@@ -33,14 +33,14 @@ local props: { [string]: Prop } = {
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
 	-- The coin road in Auramvale. `at` is the middle of the mesh, `turn` holds the half turn that undoes how Studio lands these files
 	street_broom = { model = "PropStreetBroom", part = "UpperTorso", at = { -0.734, -0.693, -1.405 }, turn = { -169, 0.3, -129.5 } },
-	tray = { model = "PropTray", part = "UpperTorso", at = { 0, -0.398, -1.328 }, turn = { 177, 0, 180 } },
+	tray = { model = "PropTray", part = "UpperTorso", at = { 0, -0.13, -1.128 }, turn = { 177, 0, 180 } },
 	roll = { model = "PropClothRoll", part = "UpperTorso", at = { 0, -0.525, -1.454 }, turn = { -176, 0, 180 } },
-	slate = { model = "PropSlate", part = "UpperTorso", at = { -0.6, 0.36, -1.24 }, turn = { 166, 0, 180 } },
+	slate = { model = "PropSlate", part = "UpperTorso", at = { -0.67, 0.6, -1.27 }, turn = { 166, 0, 180 } },
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
 	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.13, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
 	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
-	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
-	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
+	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.46, 0.98, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
+	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.46, 0.98, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
 	stool = { model = "PropStool", part = "HumanoidRootPart", at = { 0, 0, 0.05 }, turn = { 0, 180, 0 }, stands = 0.7 }, -- as high as LoreUiConfig.Life.SeatHeight
 	-- A net on a rope (LifeFx.haul) is in nobody's hand: `at` = from its own zero (the net's knot, the ground under the others) to its middle, `turn` undoes
 	-- how Studio lands these files (back to front, as with the hair)
