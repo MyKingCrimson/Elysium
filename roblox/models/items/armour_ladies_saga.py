@@ -27,7 +27,8 @@ import armour_smith as A
 import lady_kit as Y
 import plate as K
 from armour_ladies_legend import arm_plate, body, cap, forearm, rad, shin, shoes
-from armour_ladies_myth import out_at, rim_of
+from armour_ladies_myth import drawn_in, out_at, rim_of
+from armour_ladies_realms import to_cheeks
 from armour_regalia import runes
 from armour_smith import FULL, border, near
 from plate import disc, groove, limb, noise, ridge, roll, shard, smooth
@@ -62,7 +63,7 @@ def spike(name, head, tip, r=0.075, wide=0.150):
 
 
 def nail_helm():
-    """A bolted iron band low on the brow with plates over the ears to listen through; behind, two of the great nails are crossed through her knot of hair."""
+    """A bolted iron band low on the brow with plates over the ears to listen through; two of the great nails are driven crosswise through her knot of hair and hold it."""
     band = limb("Band", [(0.225, 0.785, 0.727), (0.330, 0.812, 0.754), (0.440, 0.785, 0.728)], FULL, 2.6, us=[-180, -150, -118, -90, -62, -36, -12, 12, 36, 62, 90, 118, 150, 180], vs=3, tone=IRON, at=SNUG, rims="bt", back=True, thick=0.055, low=Y.nape(0.08), high=Y.nape(0.02), relief=forged, layers=BRIGHT)
     parts = [band]
     for t in (-48, -24, 24, 48, 150, -150):
@@ -73,15 +74,20 @@ def nail_helm():
         grille = lambda c: smooth(0.24, 0.14, np.abs(((c.u * 8) % 1) - 0.5)) * smooth(0.72, 0.66, 1 - c.v) * smooth(0.10, 0.18, 1 - c.v)
         parts.append(disc(f"Listen{s}", tuple(at), (s, -0.15, 0), 0.225, [(1, -0.05), (0.97, 0.045), (0.80, 0.055), (0.70, 0.025), (0, 0.015)], IRON, 8, back=True, relief=lambda c, g=grille: -0.020 * g(c), layers=lambda c, h, g=grille: [(g(c), A.BLACK), (smooth(0.80, 0.90, 1 - c.v), EDGE)]))
         parts.append(limb(f"Cheek{s}", [(-0.42, 0.770, 0.730), (-0.20, 0.795, 0.745), (0.02, 0.795, 0.740)], tuple(sorted((s * 64, s * 104))), 2.6, us=5, vs=3, tone=IRON, at=SNUG, rims="blr", back=True, thick=0.05, sides=lambda v: 8 * (1 - v), relief=lambda c: forged(c, "blr"), layers=lambda c, h: [(0.75 * rim_of(c, 0.036, "blr"), EDGE)]))
-    knot = np.array((0, 0.80, 0.42))
-    parts += spike("NailA", tuple(knot + (-0.86, 0.02, 0.62)), tuple(knot + (0.80, 0.06, -0.52)))
-    parts += spike("NailB", tuple(knot + (0.86, 0.08, 0.62)), tuple(knot + (-0.80, 0.12, -0.52)))
-    parts.append(disc("Clamp", tuple(knot + (0, 0.17, 0.03)), (0, 1, 0), 0.200, [(1, -0.14), (0.94, 0.0), (0.60, 0.030), (0, 0.045)], IRON, 4, up=(1, 0, 1), back=True, relief=lambda c: 0.5 * forged(c, "b"), layers=BRIGHT))  # the plate that holds them to the band
+    parts = drawn_in(parts, 0.060)
+    # an iron hoop on the crown, held by two straps, stands round her knot of hair; both nails go through hoop and knot
+    for s in (-1, 1):
+        way = [(s * 0.700, 0.13, 0.36), (s * 0.640, 0.14, 0.52), (s * 0.510, 0.16, 0.680), (s * 0.330, 0.17, 0.800)]
+        parts.append(K.ribbon(f"Strap{s}", [tuple(k) for k in way], 0.120, IRON, across=(0, s, 0), us=6, vs=3, bow=0.0, rims="btlr", back=True, thick=0.035, relief=lambda c: 0.012 * rim_of(c, 0.022, "bt")))
+    parts.append(limb("Hoop", [(0.745, 0.345, 0.345), (0.850, 0.360, 0.360), (0.945, 0.345, 0.345)], FULL, 2.0, us=17, vs=3, tone=IRON, at=(0, 0.17), rims="bt", back=True, thick=0.045, relief=lambda c: forged(c, "bt"), layers=BRIGHT))
+    knot = np.array((0, 0.17, 0.930))
+    parts += spike("NailA", tuple(knot + (-0.78, -0.05, 0.42)), tuple(knot + (0.66, 0.04, -0.29)))
+    parts += spike("NailB", tuple(knot + (0.78, 0.05, 0.46)), tuple(knot + (-0.66, 0.14, -0.25)))
     return parts
 
 
 def nail_torso():
-    """The coat's breast: iron plates lapped and nailed down on one side, two broad belts to hold a giant's width, a collar up to the ears."""
+    """The coat's breast: iron plates lapped and nailed down on one side, two broad belts to hold a giant's width, a collar close round the neck, up to the chin."""
     parts = [Y.bodice(FELT), Y.neck(FELT, 0.84)]
 
     def lapped(c):
@@ -93,12 +99,12 @@ def nail_torso():
     for i, z in enumerate((0.52, 0.30, 0.06, -0.16)):
         parts.append(G.nail(f"Nail{i}", body(-0.11, z, 0.115), (-0.1, -1, 0), 0.062))
     # the collar
-    wall = lambda th: -0.10 * smooth(150, 100, near(th, 180)) + 0.04 * (np.abs(near(th, 180) - 60) < 30)
-    parts.append(limb("Collar", [(0.60, 0.900, 0.660), (0.80, 0.930, 0.790), (1.06, 0.985, 0.915), (1.30, 1.040, 1.000)], (32, 328), 3.4, us=[32, 48, 66, 90, 112, 135, 158, 180, 202, 225, 248, 270, 294, 312, 328], vs=5, tone=IRON, rims="btlr", back=True, thick=0.065, high=wall,
+    wall = lambda th: 0.10 * smooth(110, 40, near(th, 180))
+    parts.append(limb("Collar", [(0.60, 0.880, 0.640), (0.78, 0.740, 0.670), (0.92, 0.680, 0.665), (1.04, 0.695, 0.690)], (32, 328), 3.4, us=[32, 48, 66, 90, 112, 135, 158, 180, 202, 225, 248, 270, 294, 312, 328], vs=5, tone=IRON, rims="btlr", back=True, thick=0.065, high=wall,
                       relief=lambda c: forged(c, "btlr") + groove(np.abs(np.abs(c.u - 0.5) - 0.17) * c.width, 0.018, 0.016), layers=lambda c, h: [(0.75 * rim_of(c, 0.040, "btlr"), EDGE)]))
-    parts.append(limb("CollarFelt", [(0.80, 0.830, 0.690), (1.06, 0.885, 0.815), (1.24, 0.930, 0.890)], (36, 324), 3.4, us=15, vs=3, tone=FELT, rims="", back=True, thick=0.02, relief=lambda c: 0.018 * np.abs(np.sin(c.y * 24))))
+    parts.append(limb("CollarFelt", [(0.78, 0.690, 0.625), (0.92, 0.638, 0.625), (1.01, 0.650, 0.645)], (36, 324), 3.4, us=15, vs=3, tone=FELT, rims="", back=True, thick=0.02, relief=lambda c: 0.018 * np.abs(np.sin(c.y * 24))))
     for s in (-1, 1):
-        parts.append(G.nail(f"CollarNail{s}", (s * 0.640, -0.640, 0.93), (s * 0.5, -1, 0), 0.075))
+        parts.append(G.nail(f"CollarNail{s}", (s * 0.465, -0.545, 0.90), (s * 0.7, -1, 0), 0.062))
     for i, (z, tilt) in enumerate(((-0.36, 0.03), (-0.62, -0.02))):
         parts.append(Y.ring(f"Belt{i}", z, 0.185, 0.095, HIDE, lip=0.0, rims="bt", back=True, thick=0.05, relief=R.sewn, layers=R.SEWN))
         parts.append(K.panel(f"Buckle{i}", (0.16 * (1 - 2 * i), body(0.16, z + 0.09, 0.150)[1], z + 0.092), [(-0.105, 0.115, 0.0), (0.105, 0.115, 0.0)], EDGE, us=2, bow=0.0, rims="btlr", back=True, thick=0.045, vs=2, relief=lambda c: -0.030 * smooth(0.035, 0.045, c.e)))
@@ -138,20 +144,48 @@ def shell_of(seed=0, wide=0.015, sides="btlr", cracks=True):
 
 
 def unit_helm():
-    """Porcelain in the shape of hair: a smooth bob cut level with the jaw, parted once by the blow and mended in gold; two flat vanes like folded raven's wings."""
+    """Porcelain in the shape of hair: parted clean, a fringe on the brow, one long carved braid down her back that broke and was mended with gold; two flat vanes like folded raven's wings."""
     part = lambda c: smooth(0.016, 0.006, np.abs(c.P[..., 0] - 0.16 - 0.03 * np.sin(c.P[..., 1] * 9))) * (c.P[..., 2] > 0.36)
     ink = lambda c: np.maximum.reduce([part(c), mended(c, 2, 0.012) * (c.P[..., 1] > -0.2), smooth(0.022, 0.014, c.eb)])
-    lock = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 9)) ** 0.6 * smooth(0.75, 0.30, c.v)
-    rows = [(-0.62, 0.900, 0.860), (-0.36, 0.935, 0.880), (0.02, 0.880, 0.815), (0.36, 0.835, 0.765), (0.60, 0.735, 0.685), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.825, 0.004, 0.004)]
-    cut = lambda th: 0.885 * smooth(64, 56, near(th, 0)) - 0.055 * smooth(6, 50, np.asarray(th)) * smooth(60, 50, near(th, 0)) - 0.02 * smooth(90, 180, near(th, 0))
-    bob = limb("Bob", rows, FULL, 2.5, us=[-180, -160, -140, -120, -100, -84, -72, -64, -56, -40, -20, 0, 12, 26, 40, 56, 64, 72, 84, 100, 120, 140, 160, 180], vs=[0, 0.14, 0.30, 0.48, 0.64, 0.78, 0.88, 0.95, 1], tone=PALE, at=SNUG, rims="b", back=True, thick=0.05, low=cut, relief=lambda c: lock(c) - 0.008 * ink(c), layers=lambda c, h: [(ink(c), SEAM)])
-    parts = [bob, limb("Inner", [(-0.52, 0.820, 0.780), (-0.10, 0.800, 0.745), (0.24, 0.785, 0.725)], (62, 298), 2.4, us=15, vs=3, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))]
+    lock = lambda c: (0.034 * np.abs(np.sin((c.u * 13 + (0.55 + 2.6 * smooth(0.16, 0.36, np.abs(c.u - 0.5))) * (c.v - 0.3) * np.sign(c.u - 0.53)) * math.pi)) ** 0.7 + 0.010 * np.abs(np.sin((c.u * 39 + 1.6 * c.v) * math.pi))) * smooth(0.97, 0.55, c.v)  # combed strands, falling away from the parting
+    rows = [(-0.62, 0.800, 0.770), (-0.40, 0.880, 0.835), (0.02, 0.835, 0.780), (0.36, 0.800, 0.730), (0.60, 0.715, 0.665), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.825, 0.004, 0.004)]
+    cut = lambda th: 0.885 * smooth(58, 50, near(th, 0)) - 0.055 * smooth(6, 46, np.asarray(th)) * smooth(56, 46, near(th, 0)) + 0.16 * np.exp(-((np.asarray(th) - 13) / 8.0) ** 2) + 0.52 * smooth(84, 172, near(th, 0))
+    bob = limb("Bob", rows, FULL, 2.5, us=[-180, -160, -140, -120, -100, -84, -70, -58, -50, -36, -18, 0, 8, 13, 18, 26, 36, 50, 58, 70, 84, 100, 120, 140, 160, 180], vs=[0, 0.14, 0.30, 0.48, 0.64, 0.78, 0.88, 0.95, 1], tone=PALE, at=SNUG, rims="b", back=True, thick=0.05, low=cut, relief=lambda c: lock(c) - 0.008 * ink(c), layers=lambda c, h: [(ink(c), SEAM)])
+
+    def to_cheek(q):  # fringe and front locks lie on forehead and cheeks
+        a = np.arctan2(q[..., 0], -q[..., 1])
+        k = (smooth(92, 60, np.degrees(np.abs(a))) * smooth(0.62, 0.36, q[..., 2]))[..., None]
+        q = q * (1 - k) + np.stack([0.655 * np.sin(a), -0.655 * np.cos(a), q[..., 2]], -1) * k
+        split = 0.075 * np.exp(-((q[..., 0] - 0.16) / 0.055) ** 2) * smooth(0.42, 0.62, q[..., 2]) * smooth(0.45, 0.15, q[..., 1])  # the parting is a real valley
+        return q - np.stack([0 * split, 0 * split, split], -1)
+    bob.moves.append(to_cheek)
+
+    def gathered(q):  # the hair behind is drawn together into the gold ring
+        k = smooth(0.30, 0.86, q[..., 1]) * smooth(0.50, 0.02, q[..., 2])
+        return np.stack([q[..., 0] * (1 - 0.66 * k), q[..., 1] + 0.055 * k, q[..., 2]], -1)
+    bob.moves.append(gathered)
+    inner = limb("Inner", [(-0.56, 0.700, 0.670), (-0.10, 0.790, 0.735), (0.24, 0.760, 0.700)], (88, 272), 2.4, us=13, vs=4, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, low=lambda th: 0.50 * smooth(84, 172, near(th, 0)), relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))
+    inner.moves.append(lambda q: gathered(q) - np.stack([0 * q[..., 0], 0.03 * smooth(0.3, 0.8, q[..., 1]), 0 * q[..., 0]], -1))
+    parts = [bob, inner]
+    # one long braid, carved in three strands, broken once and mended with gold
+    n = 4.5
+    fine = lambda c: 0.010 * np.abs(np.sin(c.u * math.pi * 6))
+    f = np.linspace(0, 1, 37)
+    thick = lambda u: 0.118 * (1.0 - 0.42 * np.asarray(u)) * smooth(-0.03, 0.05, u)
+    for k in range(3):
+        turn = 2 * math.pi * (n * f + k / 3)
+        size = 1 - 0.42 * f
+        way = np.stack([0.135 * size * np.sin(turn), 0.900 + 0.10 * smooth(0, 0.3, f) + 0.055 * size * np.sin(2 * turn), 0.06 - 1.62 * f], -1)
+        parts.append(roll(f"Braid{k}", [tuple(q) for q in way], thick, PALE, us=37, sides=6, relief=fine, layers=lambda c, h: [(smooth(0.020, 0.012, np.abs(c.v - 0.56 - 0.012 * np.sin(c.u * 12))), SEAM)]))
+    for i, (z, r, tall) in enumerate(((0.02, 0.250, 0.13), (-1.52, 0.150, 0.13))):  # gold clasps at both ends
+        parts.append(limb(f"Clasp{i}", [(z - tall / 2, r * 0.94, r * 0.80), (z, r, r * 0.86), (z + tall / 2, r * 0.94, r * 0.80)], FULL, 2.2, us=13, vs=3, tone=SEAM, at=(0, 0.905 + 0.095 * i), rims="bt", back=True, thick=0.035, relief=lambda c: border(c, 0.024, 0.012, 0.010, "bt")[0]))
+    parts.append(shard("Tuft", (0, 1.00, -1.55), (0.02, 1.02, -1.86), 0.20, PALE, (0, 1, 0), thick=0.06, belly=0.35, us=3, rims="btlr", back=True, relief=lambda c: 0.012 * np.abs(np.sin(c.u * 14))))
     for s in (-1, 1):
-        at = W.skin(s * 86, 0.12, 0.165)
+        at = W.skin(s * 90, 0.12, 0.115)
         parts.append(disc(f"Hub{s}", tuple(at), (s, 0, 0), 0.125, [(1, -0.07), (0.96, 0.030), (0.74, 0.034), (0.66, 0.018), (0, 0.030)], GRAPH, 16, back=True, layers=lambda c, h: [(smooth(0.03, 0.02, np.abs(1 - c.v - 0.70)), SEAM)]))
         for i, (dy, dz, w) in enumerate(((0.62, 0.62, 0.20), (0.74, 0.40, 0.19), (0.76, 0.18, 0.17))):
             parts.append(shard(f"Vane{s}{i}", tuple(at + (s * 0.035, 0.02, 0.02 - 0.03 * i)), tuple(at + (s * (0.07 + 0.02 * i), dy, dz)), w, PALE if i != 1 else GRAPH, (s, 0, 0.1), thick=0.030, belly=0.55, us=3, vs=(0, 0.3, 0.65, 1), rims="btlr", back=True, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), SEAM)]))
-    return parts + [disc("Eye", tuple(W.skin(-9, 0.420, 0.072)), (-0.12, -1, 0.2), 0.050, [(1, 0.0), (0.75, 0.025), (0, 0.036)], A.GEM, 12), disc("EyeRim", tuple(W.skin(-9, 0.420, 0.064)), (-0.12, -1, 0.2), 0.072, [(1, -0.01), (0.9, 0.02), (0.7, 0.018), (0, 0.0)], SEAM, 14)]
+    return parts + [disc("Eye", tuple(W.skin(-9, 0.420, 0.040)), (-0.12, -1, 0.2), 0.050, [(1, 0.0), (0.75, 0.025), (0, 0.036)], A.GEM, 12), disc("EyeRim", tuple(W.skin(-9, 0.420, 0.032)), (-0.12, -1, 0.2), 0.072, [(1, -0.01), (0.9, 0.02), (0.7, 0.018), (0, 0.0)], SEAM, 14)]
 
 
 def unit_torso():
@@ -184,7 +218,7 @@ def unit_arm(left=False):
         dents = -0.026 * smooth(0.12, 0.0, np.hypot(c.x + 0.30, c.y - 0.36)) - 0.020 * smooth(0.09, 0.0, np.hypot(c.x - 0.42, c.y - 0.52))
         return A.beaten(c, 6) + dents + border(c, 0.050, 0.026, 0.014)[0] + 0.010 * split(c)
     studs = [disc(f"Stud{i}", (0.700 * math.sin(rad(t)), -0.690 * math.cos(rad(t)), -0.01), out_at(t), 0.040, [(1, -0.01), (0.8, 0.025), (0, 0.036)], G.TROPHY_RIM, 7) for i, t in enumerate((30, 60, 90, 120, 150))]
-    return parts + [cap(PALE, a["relief"], a["layers"], 0.30, 0.0, "Under"), limb("Trophy", [(-0.08, 0.720, 0.705), (0.24, 0.735, 0.720), (0.52, 0.690, 0.680), (0.72, 0.52, 0.52), (0.835, 0.27, 0.27)], (0, 180), 3.6, us=13, vs=6, tone=G.TROPHY, rims="btlr", back=True, thick=0.055, relief=beat, layers=lambda c, h: [(rim_of(c, 0.050, "btlr"), G.TROPHY_RIM), (split(c), SEAM)]), *studs]
+    return parts + [cap(PALE, a["relief"], a["layers"], 0.30, 0.0, "Under"), limb("Trophy", [(-0.08, 0.720, 0.705), (0.24, 0.735, 0.720), (0.52, 0.700, 0.690), (0.675, 0.660, 0.655), (0.775, 0.49, 0.49), (0.850, 0.27, 0.27)], (0, 180), 4.6, us=13, vs=6, tone=G.TROPHY, rims="btlr", back=True, thick=0.055, relief=beat, layers=lambda c, h: [(rim_of(c, 0.050, "btlr"), G.TROPHY_RIM), (split(c), SEAM)]), *studs]
 
 
 def unit_bracer():
@@ -226,7 +260,7 @@ def coach_helm():
         r = v * (0.40 - 0.10 * roll_) * np.cos(0.9 * roll_ * v)
         return root + out * r[..., None] + np.stack([0 * r, 0 * r, 0.24 * roll_ * v ** 1.8 - 0.09 * v * (1 - roll_)], -1)
     parts.append(K.surface("Brim", brim, 33, [0, 0.35, 0.7, 1], JET, closed=True, rims="t", back=True, thick=0.045, relief=lambda c: felt(c) + 0.016 * smooth(0.045, 0.030, c.et), layers=lambda c, h: [(smooth(0.036, 0.028, c.et), COIN)]))
-    parts.append(limb("Ribbon", [(0.325, 0.785, 0.730), (0.42, 0.775, 0.722), (0.52, 0.758, 0.706)], FULL, 2.2, us=21, vs=3, tone=G.COACH.cloth, at=SNUG, rims="bt", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 40))))
+    parts.append(limb("Ribbon", [(0.325, 0.812, 0.757), (0.42, 0.800, 0.747), (0.52, 0.786, 0.734)], FULL, 2.2, us=23, vs=3, tone=G.COACH.cloth, at=SNUG, rims="bt", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 40))))
     for i, t in enumerate(range(-160, 181, 32)):
         parts.append(G.coin(f"Coin{i}", tuple(W.skin(t, 0.42, 0.085)), out_at(t, 0.1), 0.082, i))
     plume = [tuple(W.skin(-62, 0.42, 0.09)), (-0.86, -0.06, 0.86), (-0.96, 0.24, 1.14), (-0.94, 0.56, 1.32), (-0.88, 0.88, 1.40)]
@@ -234,10 +268,10 @@ def coach_helm():
     parts = tilted(parts, -11, "y", (0, 0, 0.32), (0.02, 0.0, 0.0))
     parts = parts if isinstance(parts, list) else [parts]
     # no face: the dark between collar and hat, and a scarf wound to the brow behind
-    parts.append(limb("Hollow", [(-0.66, 0.625, 0.640), (0.0, 0.645, 0.655), (0.40, 0.650, 0.660)], (-86, 86), 2.2, us=11, vs=3, tone=DARK, rims=""))
+    parts.append(limb("Hollow", [(-0.56, 0.620, 0.630), (0.0, 0.640, 0.650), (0.50, 0.640, 0.650)], (-86, 86), 2.2, us=11, vs=3, tone=DARK, rims=""))
     wound = lambda c: 0.034 * np.abs(np.sin(c.v * 7 + 0.9 * c.u + 0.8 * noise(c.x, c.y, 1.2, 3)))
-    parts.append(limb("Shroud", [(-0.70, 0.800, 0.765), (-0.20, 0.790, 0.740), (0.36, 0.770, 0.715)], (50, 310), 2.4, us=19, vs=5, tone=G.COACH.cloth, at=SNUG, rims="blr", back=True, thick=0.04, relief=wound))
-    parts.append(limb("Scarf", [(-0.64, 0.690, 0.720), (-0.42, 0.720, 0.745), (-0.22, 0.700, 0.720)], (-66, 66), 2.4, us=11, vs=4, tone=G.COACH.cloth, rims="btlr", back=True, thick=0.04, relief=wound))
+    parts.append(limb("Shroud", [(-0.46, 0.690, 0.650), (-0.12, 0.735, 0.685), (0.30, 0.735, 0.680), (0.54, 0.690, 0.640)], (50, 310), 2.4, us=19, vs=5, tone=G.COACH.cloth, at=SNUG, rims="blr", back=True, thick=0.04, relief=wound))
+    parts.append(limb("Scarf", [(-0.56, 0.655, 0.660), (-0.38, 0.672, 0.682), (-0.22, 0.655, 0.665)], (-66, 66), 2.4, us=11, vs=4, tone=G.COACH.cloth, rims="btlr", back=True, thick=0.04, relief=wound))
     return parts
 
 
@@ -257,21 +291,22 @@ def coach_torso():
         c0 = L.fitted(f"Cape{i}", COACH_GREEN, 0.110 + 0.035 * i, foot, 0.84, rims="blr", back=True, thick=0.04, span=(13 + 4 * i, 347 - 4 * i), us=[13 + 4 * i, 30, 45, 62, 76, 90, 104, 118, 133, 149, 165, 180, 195, 211, 227, 242, 256, 270, 284, 298, 315, 330, 347 - 4 * i],
                       relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 9)) * smooth(0.9, 0.2, c.v) + 0.010 * line(c), layers=lambda c, h: [(line(c), COIN)])
         parts.append(c0)
-    parts.append(limb("Collar", [(0.80, 0.720, 0.600), (0.98, 0.760, 0.700), (1.18, 0.850, 0.815)], (30, 330), 2.6, us=19, vs=4, tone=COACH_GREEN, rims="btlr", back=True, thick=0.05, high=lambda th: -0.10 * smooth(100, 150, near(th, 180)), relief=lambda c: 0.012 * line(c), layers=lambda c, h: [(np.maximum(smooth(0.036, 0.028, c.et), smooth(0.036, 0.028, c.es)), COIN)]))
+    # one standing collar: the scarf goes down inside it, the capes begin outside its foot
+    parts.append(limb("Collar", [(0.78, 0.760, 0.640), (0.92, 0.790, 0.745), (1.06, 0.830, 0.800), (1.14, 0.870, 0.840)], (34, 326), 2.5, us=21, vs=4, tone=COACH_GREEN, at=(0, 0.05), rims="btlr", back=True, thick=0.045, high=lambda th: -0.08 * smooth(100, 150, near(th, 180)), relief=lambda c: 0.012 * line(c), layers=lambda c, h: [(np.maximum(smooth(0.036, 0.028, c.et), smooth(0.036, 0.028, c.es)), COIN)]))
     parts += [disc("Clasp", (0, -0.735, 0.70), (0, -1, 0.3), 0.110, [(1, -0.04), (0.95, 0.034), (0.76, 0.038), (0.68, 0.014), (0, 0.016)], COIN, 14), disc("ClaspGem", (0, -0.745, 0.703), (0, -1, 0.3), 0.074, [(1, 0.0), (0.75, 0.035), (0, 0.050)], A.GEM, 10)]
     parts.append(Y.yoke(COACH_GREEN))
     parts.append(Y.ring("Belt", -0.60, 0.17, 0.080, JET, lip=0.0, rims="bt", back=True, thick=0.045, relief=R.sewn, layers=R.SEWN))
     parts.append(disc("Buckle", (0.02, -0.600, -0.515), (0, -1, 0), 0.115, [(1, -0.03), (0.94, 0.032), (0.70, 0.034), (0.62, 0.006), (0, 0.008)], COIN, 14))
-    # the reins, looped at her hip, and the coins the Path was paid with
+    # the reins, looped at her hip, and a string of coins
     parts += [roll(f"Rein{i}", [(-0.58, -0.66, -0.50), (-0.78 - 0.03 * i, -0.72, -0.80 - 0.05 * i), (-0.62, -0.78, -1.04 - 0.08 * i), (-0.44 + 0.03 * i, -0.74, -0.80), (-0.56, -0.67, -0.50)], 0.022, JET, us=12, sides=5) for i in range(2)]
-    return parts + [G.coin(f"Path{i}", (0.48 + 0.02 * math.sin(i * 2.1), -0.700 - 0.006 * i, -0.68 - 0.105 * i), (0, -1, 0.05), 0.058, i) for i in range(4)]
+    return parts + [G.coin(f"Fare{i}", (0.48 + 0.02 * math.sin(i * 2.1), -0.700 - 0.006 * i, -0.68 - 0.105 * i), (0, -1, 0.05), 0.058, i) for i in range(4)]
 
 
 def coach_pauldron():
     line = lambda c: smooth(0.040, 0.032, c.eb)
     parts = [L.leather_sleeve(COACH_GREEN)]
-    for i, (foot, r) in enumerate(((-0.10, 0.700), (0.12, 0.690), (0.34, 0.680))):
-        parts.append(limb(f"Cape{i}", [(foot, r + 0.02, r + 0.01), (0.52, 0.655 + 0.012 * (2 - i) * -1 + 0.012, 0.650), (0.70, 0.555, 0.550), (0.79 + 0.012 * i, 0.30, 0.30), (0.815 + 0.012 * i, 0.004, 0.004)], FULL, 4.2, us=21, vs=6, tone=COACH_GREEN, rims="b", back=True, thick=0.035, low=lambda th, k=0.36 - 0.10 * i: k * A.window(th, -90, 50, 24),
+    for i, (foot, r) in enumerate(((-0.10, 0.680), (0.12, 0.706), (0.34, 0.728))):
+        parts.append(limb(f"Cape{i}", [(foot, r + 0.02, r + 0.01), (0.52, 0.650 + 0.026 * i, 0.645 + 0.026 * i), (0.70, 0.550 + 0.022 * i, 0.545 + 0.022 * i), (0.79 + 0.012 * i, 0.30 + 0.01 * i, 0.30 + 0.01 * i), (0.815 + 0.012 * i, 0.004, 0.004)], FULL, 4.2, us=21, vs=6, tone=COACH_GREEN, rims="b", back=True, thick=0.035, low=lambda th, k=0.36 - 0.10 * i: k * A.window(th, -90, 50, 24),
                           relief=lambda c: 0.020 * np.abs(np.sin(c.u * math.pi * 9)) * smooth(0.7, 0.1, c.v) + 0.010 * line(c), layers=lambda c, h: [(line(c), COIN)]))
     return parts
 
@@ -337,7 +372,7 @@ def king_torso():
         for s in (-1, 1):
             if i == 2 and s < 0:
                 continue
-            a, m, b = np.array(body(s * x, z, 0.075 + 0.022 * i)), np.array(body(s * (x + tx) / 2, (z + tz) / 2, 0.105 + 0.022 * i)), np.array(body(s * tx, tz, 0.105 + 0.022 * i))
+            a, m, b = np.array(body(s * x, z, 0.075 + 0.022 * i)), np.array(body(s * (x + tx) / 2, (z + tz) / 2, 0.105 + 0.022 * i)), np.array(body(s * tx, tz, 0.070 + 0.010 * i))
             l = leaf(f"Bud{i}{s}", tuple(a), tuple(b), w, (0, -1, 0), LEAF if i % 2 == 0 else STEEL, 0.0)
             bend = float((a + b)[1] / 2 - m[1])
             l.moves.append(lambda q, a=a, b=b, bend=bend: q - np.stack([0 * q[..., 0], bend * np.sin(np.pi * np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)), 0 * q[..., 0]], -1))
@@ -387,6 +422,8 @@ def king_greave():
 
 # ===================================================================================== the Shed Scale
 SCALE, BELLY, HORN, BROWN = G.DR_SCALE, G.DR_BELLY, G.DR_HORN, G.DRAGON.cloth
+SHED = replace(SCALE, base="#9A6A50", light="#E0BE98")
+PALE_EDGE = replace(BELLY, base="#D8BE94", light="#F4E4C4")
 EMBER = replace(SCALE, base="#8A3E22", light="#F0A060")
 
 
@@ -398,22 +435,43 @@ def ridged(name, path, r, us=12):
     return G.horn(name, path, r, HORN, us, 8, relief=lambda c: 0.016 * np.abs(np.sin(c.y * 26)) * smooth(1.0, 0.5, c.v))
 
 
+def slough(c, wide=0.19):
+    """Shed skin: thin flat scales, and down the middle of the back the belly-pale plates of the ridge."""
+    c.ridge = smooth(wide, wide - 0.03, np.abs(c.P[..., 0])) * (c.P[..., 1] > -0.15)
+    step = (c.v * 13) % 1
+    c.plate = step
+    return 0.45 * G.hide_scales(c, 0.16, 0.080) * (1 - c.ridge) + c.ridge * (0.040 * step + 0.010)
+
+
+SLOUGHED = lambda c, h: [(0.45 * smooth(0.80, 1.0, c.s) * (1 - c.ridge), PALE_EDGE), (0.50 * smooth(0.40, 0.10, c.s) * (1 - c.ridge), SCALE), (c.ridge, BELLY), (c.ridge * smooth(0.16, 0.04, c.plate) * 0.8, SCALE)]
+
+
 def wyrm_helm():
-    """The skin of a dragon's brow drawn back over the hair: two long horns sweep behind her, two short ones under them, spines stand from the jaw."""
-    peak = lambda th: 0.10 * np.clip(1 - near(th, 0) / 16, 0, 1) * -1 + 0.10 * np.clip(1 - np.abs(near(th, 0) - 34) / 16, 0, 1)
-    side = lambda th: -0.46 * smooth(56, 68, near(th, 0)) * smooth(112, 98, near(th, 0)) - 0.44 * smooth(104, 150, near(th, 0))
-    cowl = limb("Cowl", [(0.270, 0.790, 0.730), (0.44, 0.785, 0.730), (0.60, 0.705, 0.665), (0.725, 0.500, 0.480), (0.790, 0.004, 0.004)], FULL, 2.3, us=[-180, -156, -132, -112, -98, -84, -68, -56, -44, -34, -22, -11, 0, 11, 22, 34, 44, 56, 68, 84, 98, 112, 132, 156, 180], vs=[0, 0.15, 0.32, 0.5, 0.68, 0.85, 1], tone=SCALE, at=SNUG, rims="b", back=True, thick=0.045, low=lambda th: peak(th) + side(th), relief=lambda c: keeled(c, 0.17, 0.085), layers=G.SCALED)
-    parts = [cowl]
+    """The shed skin of a dragon worn as a hood: thin and pale, torn uneven round her face, hanging down behind her into the spine and the tail; two horns sweep back from it."""
+    torn = lambda t: 0.022 * np.sin(t * 0.19) + 0.018 * np.sin(t * 0.43 + 1.3)
+    foot = lambda th: 1.17 * smooth(66, 52, near(th, 0)) + torn(np.asarray(th)) + 0.24 * np.exp(-((near(th, 0) - 100) / 18.0) ** 2)
+    rows = [(-0.80, 0.800, 0.800), (-0.50, 0.800, 0.770), (-0.10, 0.790, 0.730), (0.30, 0.770, 0.715), (0.56, 0.705, 0.660), (0.72, 0.500, 0.475), (0.785, 0.240, 0.230), (0.795, 0.004, 0.004)]
+    slot = lambda c: np.hypot((np.abs(c.P[..., 0]) - 0.27) / 0.150, (c.P[..., 2] - 0.565 - 0.16 * (np.abs(c.P[..., 0]) - 0.27)) / 0.055) + 9 * (c.P[..., 1] > 0)  # where the beast's own eyes were
+    hood = limb("Shed", rows, FULL, 2.4, us=[-180, -168, -154, -138, -122, -106, -92, -80, -70, -64, -58, -52, -42, -30, -18, -6, 6, 18, 30, 42, 52, 58, 64, 70, 80, 92, 106, 122, 138, 154, 168, 180], vs=[0, 0.12, 0.26, 0.42, 0.58, 0.72, 0.85, 0.94, 1], tone=SHED, at=SNUG, rims="b", back=True, thick=0.028, low=foot,
+                relief=lambda c: slough(c) + 0.030 * smooth(1.45, 1.05, slot(c)) - 0.045 * smooth(1.05, 0.90, slot(c)), layers=lambda c, h: [*SLOUGHED(c, h), (smooth(1.02, 0.92, slot(c)), DARK), (smooth(0.030, 0.018, c.eb), PALE_EDGE)])
+    to_cheeks(hood, 0.640, 58, 88, 0.36)
+
+    def hang(q):
+        """The front edge curls loosely off the face; below the neck the skin narrows into one strip."""
+        a = np.degrees(np.abs(np.arctan2(q[..., 0], -q[..., 1])))
+        z = q[..., 2]
+        curl = smooth(80, 56, a) * smooth(48, 56, a) * smooth(0.34, 0.10, z) * (0.055 + 0.030 * np.sin(z * 11 + np.sign(q[..., 0])))
+        brow = smooth(56, 40, a) * smooth(0.47, 0.37, z) * (0.030 + 0.016 * np.sin(q[..., 0] * 13))
+        d = np.stack([np.sign(q[..., 0]) * curl, -brow, 0.4 * brow], -1)
+        k = smooth(-0.34, -0.78, z) * smooth(70, 130, a)
+        fold = 0.030 * np.sin(q[..., 1] * 12 + 3 * z) * smooth(70, 95, a) * smooth(150, 125, a) * smooth(0.45, 0.0, z)
+        x = (q[..., 0] + np.sign(q[..., 0]) * fold) * (1 - 0.36 * k)
+        return np.stack([x, q[..., 1] + 0.02 * k, z], -1) + d
+    hood.moves.append(hang)
+    parts = [hood]
     for s in (-1, 1):
-        parts.append(ridged(f"Great{s}", [tuple(W.skin(s * 32, 0.52, -0.02)), (s * 0.52, -0.16, 0.86), (s * 0.62, 0.30, 0.98), (s * 0.66, 0.78, 0.90), (s * 0.62, 1.16, 0.94), (s * 0.56, 1.36, 1.10)], 0.120, 14))
-        parts.append(ridged(f"Second{s}", [tuple(W.skin(s * 70, 0.36, -0.02)), (s * 0.92, 0.18, 0.46), (s * 0.98, 0.52, 0.44), (s * 0.92, 0.84, 0.52)], 0.080, 9))
-        for i in range(3):
-            t = 72 + 14 * i
-            parts.append(G.horn(f"Jaw{s}{i}", [tuple(W.skin(s * t, -0.02 - 0.10 * i, 0.02)), tuple(W.skin(s * (t + 5), -0.06 - 0.12 * i, 0.16)), tuple(W.skin(s * (t + 14), -0.04 - 0.13 * i, 0.30 - 0.03 * i))], 0.045, HORN, 5, 6))
-        brow = [tuple(W.skin(s * t, z, off)) for t, z, off in ((5, 0.30, 0.050), (20, 0.38, 0.080), (38, 0.42, 0.075), (54, 0.36, 0.050))]
-        parts.append(roll(f"Brow{s}", brow, lambda u: np.interp(u, [0, 0.3, 0.7, 1], [0.012, 0.055, 0.050, 0.012]), HORN, us=9, sides=6, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30))))
-    parts += [shard(f"Ridge{i}", (0, y - 0.09, z), (0, y + 0.18, z + 0.20 - 0.02 * i), 0.22, HORN, (0.99, 0, 0.1), thick=0.05, belly=0.3, back=True) for i, (y, z) in enumerate(((-0.40, 0.66), (-0.12, 0.77), (0.18, 0.79), (0.46, 0.70), (0.68, 0.50), (0.82, 0.22)))]
-    return parts + [disc("Eye", tuple(W.skin(0, 0.345, 0.055)), (0, -1, 0.1), 0.085, [(1, -0.02), (0.75, 0.034), (0, 0.050)], A.GEM, 10)]
+        parts.append(ridged(f"Great{s}", [tuple(W.skin(s * 40, 0.52, -0.02)), (s * 0.58, -0.16, 0.84), (s * 0.66, 0.30, 0.94), (s * 0.68, 0.78, 0.88), (s * 0.62, 1.12, 0.94), (s * 0.56, 1.30, 1.08)], 0.105, 14))
+    return parts
 
 
 def wyrm_torso():
@@ -429,11 +487,7 @@ def wyrm_torso():
         for i, (z, x) in enumerate(((0.50, 0.30), (0.26, 0.26), (0.02, 0.22), (-0.22, 0.20))):
             way = [body(s * 0.88, z + 0.10, 0.07), body(s * 0.62, z + 0.05, 0.115), body(s * (x + 0.10), z, 0.120), body(s * (x - 0.05), z - 0.05, 0.095)]
             parts.append(roll(f"Rib{s}{i}", way, lambda u: np.interp(u, [0, 0.2, 0.7, 1], [0.012, 0.044, 0.040, 0.006]), HORN, us=9, sides=6))
-        # the skin of the neck folds outward into a ragged collar
-    parts.append(limb("Collar", [(0.74, 0.800, 0.610), (0.90, 0.780, 0.690), (1.08, 0.880, 0.840)], (40, 320), 2.8, us=21, vs=4, tone=SCALE, rims="btlr", back=True, thick=0.05, high=lambda th: 0.10 * np.abs(np.sin(np.radians(np.asarray(th) - 180) * 3.9)) ** 2, relief=keeled, layers=G.SCALED))
-    for i, z in enumerate((0.62, 0.38, 0.14, -0.10, -0.32)):
-        a = np.array(body(0, z + 0.10, 0.04, True))
-        parts.append(shard(f"Spine{i}", tuple(a), tuple(a + (0, 0.34 - 0.03 * i, -0.14)), 0.25, HORN, (0.99, 0, 0), thick=0.05, belly=0.3, back=True))
+    parts.append(Y.roll_round("Throat", 0.80, 0.02, 0.05, HORN))  # a cord of horn holds the hide; the hood's strip falls over it behind
     parts.append(Y.yoke(BROWN))
     heart = body(0, 0.40, 0.125)
     parts += [disc("HeartRim", heart, (0, -1, 0.05), 0.130, [(1, -0.04), (0.95, 0.034), (0.74, 0.040), (0.66, 0.012), (0, 0.0)], HORN, 9, relief=lambda c: 0.012 * np.abs(np.sin(c.u * 28))), disc("Heart", (heart[0], heart[1] - 0.012, heart[2]), (0, -1, 0.05), 0.086, [(1, 0.0), (0.75, 0.040), (0, 0.058)], A.GEM, 10)]
@@ -474,7 +528,7 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"NailwardenLady": [("GiantCoat", "#FFFFFF")], "OdinUnitLady": [("UnitTails", "#FFFFFF")], "CoachmanLady": [("DrivingCoat", "#FFFFFF")], "UnnamedKingLady": [("KingRobe", "#FFFFFF"), ("LeafTrain", "#FFFFFF")], "WyrmscaleLady": [("WyrmCoat", "#FFFFFF"), ("WyrmTail", "#FFFFFF")]}
-HAIR = {"NailwardenLady": "all", "OdinUnitLady": "deep", "CoachmanLady": "deep", "UnnamedKingLady": "all", "WyrmscaleLady": "cap"}
+HAIR = {"NailwardenLady": "all", "OdinUnitLady": "deep", "CoachmanLady": "deep", "UnnamedKingLady": "all", "WyrmscaleLady": "deep"}
 EARS_HIDDEN = ("NailwardenLady", "OdinUnitLady", "CoachmanLady", "WyrmscaleLady")
 EARS_ONLY = ("UnnamedKingLady",)
 HINGES = {}

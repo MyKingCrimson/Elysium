@@ -166,7 +166,7 @@ PANELS = {
     # her Long Grudge: what is left of a quilted arming skirt
     "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
     # her Mourner: long grey linen, the hem burnt
-    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=179, left=1.74, right=1.78, grow=1.14, flare=0.30, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
     "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
     # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
@@ -191,8 +191,8 @@ PANELS = {
     "WallSurcoat": Cloth(7, (Panel(-80, 80, 1.84, 1.84, grow=1.18, flare=0.38, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=3, depth=0.03), Panel(84, 276, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, depth=0.03))),
     # her Inquisitor: narrow black tails, split before, behind and at the sides, lined in red
     "SealCoat": Cloth(7, (*pair(lo=6, hi=84, left=1.90, right=1.90, grow=1.04, flare=0.20, cols=4, look="seal", dye="#26232A", thread="#7E2430"), *pair(lo=88, hi=178, left=1.90, right=1.94, grow=1.08, flare=0.28, cols=4, look="seal", dye="#26232A", thread="#7E2430"))),
-    # her Viatic Pilgrim: a striped travelling skirt, every coin of the road stitched to its hem
-    "CoinSkirt": Cloth(6, (Panel(-70, 70, 1.44, 1.44, grow=1.24, flare=0.40, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=5, depth=0.05), Panel(74, 286, 1.50, 1.50, grow=1.26, flare=0.46, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=7, depth=0.05))),
+    # her Viatic Pilgrim: a striped travelling skirt, rows of bronze discs stitched to its hem
+    "DiscSkirt": Cloth(6, (Panel(-70, 70, 1.44, 1.44, grow=1.24, flare=0.40, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=5, depth=0.05), Panel(74, 286, 1.50, 1.50, grow=1.26, flare=0.46, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=7, depth=0.05))),
     # her Leviathan: the open coat goes on below the belt, rib after rib laced to oilskin
     "OilSkirt": Cloth(7, (*pair(lo=30, hi=104, left=1.56, right=1.70, grow=1.20, flare=0.40, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"), *pair(lo=106, hi=180, left=1.70, right=1.80, grow=1.24, flare=0.46, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"))),
     # her StormWall: the skirt of the bell, copper tiles down to the knee
@@ -255,7 +255,7 @@ def gown(cut: str, look: dict) -> tuple[Panel, ...]:
 for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
     _own = dict(look=_look, dye=_dye, thread=_thread, folds=_folds, depth=0.035)
     PANELS[f"{_metal}MedLadySkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
-    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
+    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=62, hi=112, left=0.66, right=0.96, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
     PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
 
@@ -284,9 +284,9 @@ PELTS = {
     "WolfPelt": Pelt(0.74, 0.86, 2.30, Panel(0, 0, 2.30, 2.75, cols=5, look="pelt", dye="#5A5754", thread="#B4B0A8"), point=0.42, ragged=0.12, tail=0.45),  # her Wolf: head and back are one hide, the tail behind her knees
     "AlphaPelt": Pelt(0.78, 0.98, 2.75, Panel(0, 0, 2.75, 3.25, cols=5, look="pelt", dye="#8E8A86", thread="#F4F0E8"), flare=0.34, point=0.38, ragged=0.12, tail=0.50),  # her Alpha Wolf: the white one, trailing to the ankle
     "MendedCloak": Pelt(0.84, 1.10, 2.95, Panel(0, 0, 2.95, 2.95, cols=5, look="patched", dye="#4A4034", thread="#A8906A"), flare=0.30, point=0.06, ragged=0.10),  # her Long Grudge: more mending than cloak
-    "LeafCloak": Pelt(0.96, 1.42, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#5A5046", thread="#A6A19A"), flare=0.42, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
+    "LeafCloak": Pelt(0.96, 1.42, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#5A5046", thread="#A6A19A"), flare=0.60, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
     "LeafTrain": Pelt(0.80, 1.24, 3.20, Panel(0, 0, 3.20, 3.20, cols=5, look="leaves", dye="#8FA398", thread="#D8B45E"), flare=0.50, point=-0.02, ragged=0.13),  # her Unnamed King: silver leaves edged in gold, just clear of the ground
-    "WyrmTail": Pelt(0.44, 0.13, 3.05, Panel(0, 0, 3.05, 3.25, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.62, point=0.08, ragged=0.0, tail=0.20),  # her Shed Scale: the skin of the spine, tapering into a tail
+    "WyrmTail": Pelt(0.44, 0.13, 3.05, Panel(0, 0, 3.05, 3.25, cols=5, look="spine", dye="#7E5440", thread="#D9C39A"), flare=0.62, point=0.08, ragged=0.0, tail=0.20),  # her Shed Scale: the skin of the spine, tapering into a tail
     "SealCape": Pelt(0.40, 0.66, 2.10, Panel(0, 0, 2.10, 2.10, cols=5, look="seal", dye="#221F25", thread="#7E2430"), flare=0.30, point=-0.04, ragged=0.0, side=0.52),  # her Inquisitor: a cape on the left shoulder only
     "FurMantle": Pelt(0.92, 1.04, 1.66, Panel(0, 0, 1.66, 1.66, cols=5, look="pelt", dye="#7E7466", thread="#E4DACA"), flare=0.26, point=0.16, ragged=0.12),  # her Aesir: deep fur to below the belt
 }
@@ -947,7 +947,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         q = np.sin(x * 30) + 0.6 * np.sin(x * 71 + 1)
         ink = 0.50 * np.clip((q - 0.5) / 0.3, 0, 1)
         field = 0.92 + 0.08 * np.sin(y * 120)
-        for k, (row_, size) in enumerate(((0.44, 0.052), (0.33, 0.062), (0.20, 0.074), (0.085, 0.080))):  # four rows of coins, larger toward the hem
+        for k, (row_, size) in enumerate(((0.44, 0.052), (0.33, 0.062), (0.20, 0.074), (0.085, 0.080))):  # four rows of discs, larger toward the hem
             n = max(int(wide / (size * 2.12)), 2)
             cx = (np.round((x / wide + 0.5) * n - 0.5 - 0.5 * (k % 2)) + 0.5 + 0.5 * (k % 2) - 0.5 * n) / n * wide
             r = np.hypot(x - cx, foot - row_)

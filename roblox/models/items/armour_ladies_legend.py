@@ -3,7 +3,7 @@
 Purpose: each lore armour of armour_legend.py cut anew for a woman who could have worn it; the same story, a silhouette of its own.
 Uruk = a queen of the river cities: lapis scales, a fleece skirt in tiers, a fringed shawl on one shoulder, thin gold leaves over loose hair.
 Long Grudge = the knight who came back: heavy rusted plate, a broken chain for a sash, a cloak mended over and over, half a visor left.
-Mourner = a veil hanging from burnt boughs, a bodice of charred bark, a cloak of dead leaves almost to the ground.
+Mourner = a thin veil under a crown of dead twigs, a bodice of charred bark, a cloak of dead leaves almost to the ground.
 Appointed Hour = a severe straight coat to the ankle, ruled like a ledger, eleven buttons and the thread of a twelfth, the broken ring of hours.
 Dependencies: armour_legend.py (tones and motifs), armour_ladies_hunt.py (shared tailoring), lady_kit.py, panel_cloths.py.
 Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSHOP, DRAPES, HAIR, EARS_HIDDEN, EARS_ONLY (read by build.py, pack.py and mannequin.py).
@@ -166,13 +166,20 @@ def uruk_torso():
     return parts
 
 
+def weave(c, step=0.24):
+    """Lozenges and thin lines woven in gold thread."""
+    x, y = np.abs((c.x / step) % 1 - 0.5) * step, np.abs((c.y / (step * 1.25)) % 1 - 0.5) * step * 1.25
+    d = x + 0.9 * y
+    return np.maximum(np.maximum(smooth(0.030, 0.022, d), smooth(0.009, 0.005, np.abs(d - 0.066))), smooth(0.009, 0.005, np.abs(y - 0.143))) * smooth(0.11, 0.13, c.eb)
+
+
 def uruk_arm(left=False):
     if not left:  # the free arm: a small golden cap over a short pleated sleeve
         sun = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 26)) * smooth(0.02, 0.10, c.eb)
         return [Y.sleeve(IVORY, relief=lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 22))), cap(LAPIS, lambda c: lapis_scales(c) + 0.020 * smooth(0.055, 0.046, c.eb), lambda c, h: [(0.95 * smooth(0.90, 0.98, c.s), GOLD), (smooth(0.055, 0.046, c.eb), GOLD)]), G.rosette("Boss", (0.655, 0, 0.50), (1, 0, 0.25), 0.150, 8), bead_string("Armlet", [(0.555 * a, 0.555 * b, -0.10) for a, b in _square(21)], 0.030, 31)]
     lay = [(-0.10, 0.690, 0.675), (0.20, 0.690, 0.675), (0.48, 0.665, 0.655), (0.68, 0.585, 0.580), (0.80, 0.33, 0.33), (0.835, 0.004, 0.004)]
     return [Y.sleeve(IVORY, relief=lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 22))),
-            limb("Shawl", lay, FULL, 4.4, us=21, vs=7, tone=RED, rims="b", back=True, thick=0.045, low=lambda th: 0.34 * A.window(th, -90, 50, 24), relief=lambda c: 0.030 * np.abs(np.sin(c.P[..., 1] * 9 + c.P[..., 2] * 5 + 0.6 * np.sin(c.P[..., 0] * 6))), layers=lambda c, h: [(smooth(0.060, 0.050, c.eb), GOLD)]),
+            limb("Shawl", lay, FULL, 4.4, us=21, vs=7, tone=RED, rims="b", back=True, thick=0.045, low=lambda th: 0.34 * A.window(th, -90, 50, 24), relief=flat_top(lambda c: 0.012 * weave(c) + 0.034 * smooth(0.098, 0.088, c.eb) + 0.014 * np.abs(np.sin(c.x * 30)) * smooth(0.078, 0.070, c.eb) * smooth(0.020, 0.028, c.eb)), layers=flat_top(lambda c, h: [(0.85 * weave(c), GOLD), (smooth(0.098, 0.088, c.eb), GOLD)])),
             fringe("Fringe", IVORY, [(-0.40, 0.705, 0.690), (-0.06, 0.680, 0.665)], (-38, 218), 4.4, 29, 0.08), G.rosette("Boss", (0.705, 0, 0.30), (1, 0, 0.10), 0.160, 8)]
 
 
@@ -195,9 +202,13 @@ def uruk_cuisse():
 
 
 def uruk_greave():
-    """Tall sandal boots of red leather, a gold band and leaves under the knee."""
-    leafed = [shard(f"Leaf{i}", (0.575 * math.sin(rad(t)), -0.595 * math.cos(rad(t)), 0.20), (0.600 * math.sin(rad(t)), -0.625 * math.cos(rad(t)), -0.04), 0.17, GOLD, (math.sin(rad(t)), -math.cos(rad(t)), 0.1), thick=0.022, belly=0.45, us=3, vs=(0, 0.4, 0.8, 1), rims="btlr", back=True) for i, t in enumerate((-34, -17, 0, 17, 34))]
-    return [Y.hose(IVORY, True), Y.drum(A.KNEE, IVORY), shin(G.URUK.leather, lambda c: groove(np.abs((c.y / 0.17) % 1 - 0.5) * 0.17, 0.010, 0.012) + 0.012 * smooth(0.05, 0.04, c.et), lambda c, h: [(smooth(0.052, 0.044, c.et), GOLD), (smooth(0.012, 0.007, np.abs(np.abs((c.y / 0.17) % 1 - 0.5) * 0.17 - 0.022)), GOLD)], 0.0), *leafed]
+    """Greaves of golden scales with a lapis edge above and below, a star under the knee."""
+    rim = lambda c: smooth(0.066, 0.058, np.minimum(c.eb, c.et))
+
+    def scales(c):
+        c.s = shingle(c, 0.170, 0.080, 0.9)
+        return 0.032 * c.s * (1 - rim(c)) + 0.022 * rim(c) + border(c, 0.030, 0.010, 0.008, "bt")[0]
+    return [Y.hose(IVORY, True), Y.drum(A.KNEE, IVORY), shin(GOLD, scales, lambda c, h: [(0.55 * smooth(0.30, 0.12, c.s) * (1 - rim(c)), shade(GOLD, 0.45)), (rim(c) * smooth(0.012, 0.018, np.minimum(c.eb, c.et)), LAPIS)], 0.13), G.rosette("Star", (0, -0.655, 0.10), (0, -1, 0.05), 0.140, 8)]
 
 
 # ===================================================================================== the Long Grudge: the knight who came back
@@ -293,31 +304,53 @@ VEIL = shade(PALE, 0.86)
 
 
 def mourner_helm():
-    """A long veil laid over a spreading crown of burnt boughs, so it hangs from them like mist from a dead tree. The face stays free."""
-    hang = lambda th: 0.34 * smooth(70, 180, near(th, 0)) * (0.35 + 0.65 * np.abs(np.sin(np.radians(np.asarray(th)) * 3.5))) - 0.30 * smooth(120, 66, near(th, 0))  # short beside the face, falling in points behind
-    soft = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 17 + 0.5 * np.sin(c.v * 4))) * smooth(0.95, 0.45, c.v) + 0.008 * noise(c.x, c.y, 2, 4)
-    rows = [(-1.00, 0.860, 0.900), (-0.55, 0.890, 0.880), (0.0, 0.855, 0.810), (0.40, 0.805, 0.745), (0.62, 0.715, 0.670), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.830, 0.004, 0.004)]
-    lifted = lambda th: 1.10 * smooth(66, 50, near(th, 0))  # parted before the face
-    parts = [limb("Veil", rows, FULL, 2.3, us=[-180, -160, -140, -120, -100, -84, -70, -58, -46, -30, -15, 0, 15, 30, 46, 58, 70, 84, 100, 120, 140, 160, 180], vs=[0, 0.12, 0.26, 0.42, 0.58, 0.72, 0.84, 0.93, 1], tone=VEIL, at=SNUG, rims="b", back=True, thick=0.035, low=lambda th: lifted(th) - hang(th), relief=soft, layers=lambda c, h: [(0.6 * smooth(0.10, 0.0, c.eb), COAL)])]
-    parts.append(limb("Shade", [(-0.60, 0.830, 0.790), (-0.20, 0.815, 0.765), (0.26, 0.780, 0.715)], (54, 306), 2.3, us=15, vs=3, tone=shade(ASH, 0.6), at=SNUG, rims="", back=True, thick=0.02))
-    # the boughs: two great ones sweep out to the sides, smaller ones between, all burnt
-    rough = lambda c: 0.012 * np.sin(c.y * 36 + 3 * np.sin(c.u * 2 * math.pi)) + 0.010 * noise(c.x, c.y, 8, 3)
-    ring = [tuple(W.skin(t, 0.375 + 0.025 * math.sin(rad(t) * 5), 0.095 + 0.015 * math.cos(rad(t) * 7))) for t in np.linspace(-180, 180, 25)]
-    parts += [roll("Bind0", ring, 0.060, COAL, us=33, sides=6, closed=True, relief=rough), roll("Bind1", [tuple(W.skin(t, 0.375 + 0.060 * math.sin(rad(t) * 4), 0.115 + 0.03 * math.cos(rad(t) * 4))) for t in np.linspace(-180, 180, 25)], 0.036, COAL, us=33, sides=5, closed=True, relief=rough)]
-    y0 = SNUG[1]
-    plan = [((0.62, 0.02), [(0.92, 0.04, 0.62), (1.18, 0.10, 0.94), (1.24, 0.06, 1.24)], 0.088), ((0.40, 0.10), [(0.56, 0.20, 0.86), (0.72, 0.26, 1.18), (0.66, 0.30, 1.42)], 0.072), ((0.70, 0.30), [(1.00, 0.44, 0.60), (1.26, 0.56, 0.76), (1.44, 0.58, 0.74)], 0.068)]
-    forks = [((1.18, 0.10, 0.94), (1.42, 0.12, 1.10), (1.52, 0.10, 1.32)), ((0.72, 0.26, 1.18), (0.90, 0.30, 1.32), (0.96, 0.28, 1.50)), ((0.92, 0.04, 0.62), (1.14, -0.08, 0.66), (1.30, -0.10, 0.80)), ((0.56, 0.20, 0.86), (0.44, 0.16, 1.04), (0.46, 0.14, 1.20))]
-    for s in (-1, 1):
-        lean = 1.0 if s > 0 else 0.90  # no two sides of a tree are the same
-        for i, ((x, y), way, r) in enumerate(plan):
-            root = (s * (x + 0.10), y0 + y - 0.05, 0.38)
-            parts.append(G.horn(f"Bough{s}{i}", [root, *[(s * a * (0.86 + 0.14 * lean), y0 + b, 0.40 + (c - 0.40) * lean) for a, b, c in way]], r, COAL, 9, 6, relief=rough))
-        for i, (a, b, c) in enumerate(forks if s > 0 else forks[1:]):
-            parts.append(G.horn(f"Fork{s}{i}", [(s * p[0] * (0.86 + 0.14 * lean), y0 + p[1], 0.40 + (p[2] - 0.40) * lean) for p in (a, b, c)], 0.042, COAL, 5, 5, relief=rough))
-    for i, (t, z) in enumerate(((-34, 0.40), (-14, 0.44), (12, 0.42), (31, 0.40))):  # burnt leaves on the brow, pointing up
-        o = (math.sin(rad(t)), -math.cos(rad(t)), 0.3)
-        parts.append(G.jungle(f"Leaf{i}", tuple(W.skin(t, z - 0.10, 0.155)), tuple(W.skin(t * 1.35, z + 0.24, 0.150)), 0.23, o))
-    parts.append(shard("Green", tuple(W.skin(2, 0.30, 0.175)), tuple(W.skin(6, 0.56, 0.17)), 0.15, GREEN, (0, -1, 0.2), thick=0.025, us=3, rims="btlr", back=True))  # the one leaf the fire missed
+    """A thin mourning veil set back on her hair, spread in loose folds over both shoulders; a crown of many short dead twigs holds it, one leaf of them green."""
+    ahead = rad(20)  # the veil's crown point lies a little before the top of the head, so its two edges fall like a mantilla
+
+    def fall(u, v):
+        s = 2 * u - 1
+        th = np.pi + s * rad(118)  # behind her, from ear to ear
+        flat = np.stack([-np.sin(th), -np.cos(th), 0 * u], -1)
+        up = np.array((0, -math.sin(ahead), math.cos(ahead)))
+        k = np.clip(v / 0.36, 0, 1)
+        d = up * np.cos(k * np.pi / 2)[..., None] + flat * np.sin(k * np.pi / 2)[..., None]
+        rho = (np.abs(d[..., 0] / 0.788) ** 2.5 + np.abs(d[..., 1] / 0.742) ** 2.5 + np.abs(d[..., 2] / 0.790) ** 2.5) ** (-1 / 2.5)
+        dome = d * rho[..., None] + np.array((0, SNUG[1], 0))
+        w = np.clip((v - 0.36) / 0.64, 0, 1)  # from the ears down it hangs free
+        deep = 0.074 * smooth(0.0, 0.7, w) * (np.cos(s * 9.5 * np.pi + 1.1 * np.sin(s * 5 + 0.6) + 0.5 * w) + 0.45 * np.cos(s * 5.3 * np.pi + 1.0)) / 1.2
+        side = np.abs(flat[..., 0]) ** 1.4
+        wide = 0.50 * smooth(0.38, 1.0, w) * side + 0.28 * w * np.clip(flat[..., 1], 0, 1) + 0.075 * smooth(0.0, 0.35, w)
+        foot = 0.94 + 0.42 * np.clip(flat[..., 1], 0, 1) ** 1.5 + 0.10 * np.sin(s * 7 + 0.8) + 0.05 * np.sin(s * 17)
+        return dome + flat * (wide + deep)[..., None] + np.stack([0 * u, 0 * u, -foot * w], -1)
+    seam = lambda c: np.minimum(c.eb, c.es)
+
+    def sewn(c):  # a hem turned over once and sewn down by hand
+        d, along = seam(c), np.where(c.eb < c.es, c.x, c.y)
+        c.hem, c.thread = smooth(0.078, 0.070, d), smooth(0.012, 0.007, np.abs((along / 0.085 + d * 5) % 1 - 0.5) * 0.085) * smooth(0.030, 0.036, d) * smooth(0.098, 0.090, d)
+        return 0.012 * c.hem + 0.010 * c.thread
+    parts = [K.surface("Veil", fall, 49, [0, 0.12, 0.24, 0.36, 0.48, 0.61, 0.74, 0.87, 1], VEIL, thick=0.014, rims="blr", back=True, flip=True, relief=lambda c: sewn(c) + 0.006 * noise(c.x, c.y, 3, 4), layers=lambda c, h: [(0.28 * c.hem, ASH), (0.9 * c.thread, COAL)])]
+    # the crown: three thin branches twisted together, short twigs standing out of them all the way round, no two alike
+    rough = lambda c: 0.010 * np.sin(c.y * 40 + 3 * np.sin(c.u * 2 * math.pi)) + 0.008 * noise(c.x, c.y, 8, 3)
+    around = lambda t, z, off: W.skin(t, z, 0.020 + off)  # pressed on the forehead in front, on the veil behind
+    for k in range(3):
+        parts.append(roll(f"Bind{k}", [tuple(around(t, 0.40 + 0.050 * math.sin(rad(t) * 5 + k * 2.1), 0.022 * math.cos(rad(t) * 5 + k * 2.1))) for t in np.linspace(-180, 180, 41)], 0.034, COAL, us=41, sides=5, closed=True, relief=rough))
+    dice = lambda i, a: math.sin(i * a + 0.7) * 43758.5453 % 1
+    count = 34
+    for i in range(count):
+        t = -180 + 360 * (i + 0.7 * dice(i, 3.1)) / count
+        tall, lean, out = 0.22 + 0.40 * dice(i, 5.3), 26 * (dice(i, 7.7) - 0.5), 0.02 + 0.10 * dice(i, 2.3)
+        if near(np.array(t), 0) < 40:
+            tall, out = min(tall, 0.40), 0.0  # over the forehead they stand straight up
+        a, m, b = (np.array(around(t + lean * k, 0.40, out * k)) + (0, 0, tall * k) for k in (0, 0.5, 1))
+        m += np.array(around(t + 90, 0, 0)) * 0.035 * (1 if i % 2 else -1)
+        parts.append(G.horn(f"Twig{i}", [tuple(a), tuple(m), tuple(b)], 0.030 + 0.012 * dice(i, 9.1), COAL, 5, 4, relief=rough))
+        if i % 2 == 0:
+            way = 1 if dice(i, 4.4) > 0.5 else -1
+            parts.append(G.horn(f"Fork{i}", [tuple(m), tuple((m + b) / 2 + np.array(around(t + 90, 0, 0)) * 0.09 * way), tuple(b + np.array(around(t + 90, 0, 0)) * 0.17 * way + (0, 0, -0.06 * dice(i, 6.1)))], 0.022, COAL, 4, 4))
+    for i, (t, to, z) in enumerate(((-58, -34, 0.36), (-36, -11, 0.40), (36, 11, 0.40), (58, 34, 0.36))):  # burnt leaves lying flat along the brow
+        o = (math.sin(rad((t + to) / 2)), -math.cos(rad((t + to) / 2)), 0.0)
+        parts.append(G.jungle(f"Leaf{i}", tuple(around(t, z, 0.040)), tuple(around(to, z - 0.05, 0.034)), 0.17, o))
+    parts.append(shard("Green", tuple(around(-9, 0.46, 0.046)), tuple(around(9, 0.33, 0.046)), 0.15, GREEN, (0, -1, 0), thick=0.022, us=3, rims="btlr", back=True))  # the one leaf the fire missed
     return parts
 
 
@@ -333,7 +366,7 @@ def mourner_torso():
     for i, (x, z, tx, tz, w) in enumerate(((0.34, 0.74, 0.92, 0.50, 0.34), (0.28, 0.66, 0.74, 0.24, 0.34), (0.16, 0.60, 0.40, 0.08, 0.32), (0.05, 0.58, 0.10, 0.02, 0.30))):
         for s in (-1, 1):
             for back in (False, True):
-                if back and i == 3 and s > 0:
+                if back and (i == 0 or i == 3 and s > 0):  # behind, the veil lies where the outer leaves would stand
                     continue
                 a, b = np.array(body(s * x, z, 0.075 + 0.016 * (3 - i), back)), np.array(body(s * min(tx, 0.86), tz, 0.100 + 0.020 * (3 - i), back))
                 parts.append(G.jungle(f"Leaf{i}{s}{int(back)}", tuple(a), tuple(b), w, (s * 0.2, 1 if back else -1, 0.1)))
@@ -349,7 +382,7 @@ def mourner_pauldron():
     """A thin grey sleeve under four dead leaves folded over the shoulder."""
     linen = shade(ASH, 0.85)
     parts = [Y.sleeve(linen, relief=lambda c: 0.020 * np.abs(np.sin(c.u * math.pi * 15 + np.sin(c.v * 5)))), cap(COAL, lambda c: G.bark(c) * smooth(0.62, 0.40, c.v), G.ASHY, 0.44, 0.0)]
-    for i, (t, foot, w) in enumerate(((90, -0.30, 0.44), (48, -0.14, 0.40), (132, -0.14, 0.40), (12, 0.06, 0.34), (168, 0.06, 0.34))):
+    for i, (t, foot, w) in enumerate(((90, -0.30, 0.44), (48, -0.14, 0.40), (132, -0.14, 0.40), (14, 0.08, 0.32), (150, 0.10, 0.30))):
         s, k = math.sin(rad(t)), -math.cos(rad(t))
         parts.append(G.jungle(f"Leaf{i}", (0.46 * s, 0.46 * k, 0.735 + 0.02 * (i == 0)), (0.735 * s, 0.735 * k, foot + 0.10), w, (s, k, 0.45)))
     return parts
@@ -382,16 +415,54 @@ def ruled(c, step=0.085, y=None):
 
 
 def hour_helm():
-    """A flat-topped black cap over a bone-white band that frames the face; behind it the ring of hours, broken where the twelfth stood."""
+    """A pleated black cap, one piece with the cloth behind her head, a broad flap folded across its front and pinned; behind it the ring of hours, broken where the twelfth stood."""
     pleat = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 24)) * smooth(0.02, 0.08, c.et)
-    rows = [(0.300, 0.790, 0.735), (0.62, 0.800, 0.745), (0.80, 0.805, 0.750), (0.835, 0.780, 0.725), (0.838, 0.30, 0.28), (0.840, 0.004, 0.004)]
-    parts = [limb("Cap", rows, FULL, 2.4, us=25, vs=[0, 0.3, 0.55, 0.70, 0.78, 0.86, 1], tone=BLACK, at=SNUG, rims="b", back=True, thick=0.045, low=Y.nape(0.06), relief=lambda c: 0.010 * (noise(c.x, c.y, 1.6, 3) - 0.5) + 0.012 * smooth(0.05, 0.04, c.eb), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), SILVER), (0.8 * smooth(0.008, 0.004, np.abs(c.eb - 0.055)), SILVER)])]
-    # the white band: over the brow, down the cheeks and under the chin
-    way = lambda off, k: [tuple(W.skin(s * t, z, off)) for s, t, z in [(-1, 0, 0.255 * k), (-1, 26, 0.250 * k), (-1, 46, 0.20 * k), (-1, 57, 0.02), (-1, 58, -0.22), (-1, 55, -0.46)]]
-    left = [tuple(p) for p in way(0.010, 1.0)][::-1]
-    right = [(-p[0], p[1], p[2]) for p in left][::-1]
-    parts.append(roll("Band", left + right[1:], 0.052, BONE, us=23, sides=8, relief=lambda c: 0.006 * np.abs(np.sin(c.u * math.pi * 6))))
-    parts.append(limb("Coif", [(-0.66, 0.800, 0.765), (-0.30, 0.785, 0.740), (0.32, 0.780, 0.725)], (58, 302), 2.4, us=19, vs=4, tone=BLACK, at=SNUG, rims="blr", back=True, thick=0.04, low=lambda th: -0.24 * smooth(90, 180, near(th, 0)), relief=pleat, layers=lambda c, h: [(smooth(0.026, 0.018, c.eb), SILVER)]))
+    rows = [(0.265, 0.796, 0.746), (0.45, 0.786, 0.736), (0.62, 0.728, 0.684), (0.76, 0.610, 0.575), (0.865, 0.430, 0.410), (0.925, 0.210, 0.205), (0.938, 0.004, 0.004)]
+
+    def on_hat(th, z, off):
+        a, b = (K.PchipInterpolator([r[0] for r in rows], [r[k] for r in rows])(z) + off for k in (1, 2))
+        r = np.radians(th)
+        k = (np.abs(np.sin(r) / a) ** 2.4 + np.abs(np.cos(r) / b) ** 2.4) ** (-1 / 2.4)
+        return np.stack([k * np.sin(r), SNUG[1] - k * np.cos(r), z + 0 * k], -1)
+    upright = lambda c: 0.018 * np.abs(np.sin(c.u * math.pi * 36)) * smooth(1.0, 0.62, c.v) * smooth(0.02, 0.07, c.eb)
+    parts = [limb("Cap", rows, FULL, 2.4, us=25, vs=[0, 0.20, 0.42, 0.60, 0.76, 0.90, 1], tone=BLACK, at=SNUG, rims="b", back=True, thick=0.04, relief=upright, layers=lambda c, h: [(smooth(0.026, 0.018, c.eb), SILVER)])]
+    # the flap: broad over her right side, gathered under the pin, its end falling loose over the left temple
+    along = np.array([0, 0.25, 0.5, 0.74, 0.86, 1.0])
+    curve = lambda ys: K.PchipInterpolator(along, ys)
+    turn, middle, half, lift = curve([-128, -82, -34, 22, 40, 60]), curve([0.500, 0.535, 0.535, 0.470, 0.400, 0.290]), curve([0.200, 0.215, 0.180, 0.085, 0.130, 0.185]), curve([0.020, 0.040, 0.042, 0.024, 0.040, 0.060])
+
+    def flap(u, v):
+        s = 2 * v - 1
+        loose = 0.020 * np.sin(v * math.pi * 3.2 + 0.4) * smooth(0.05, 0.4, u)
+        return on_hat(turn(u) + 5 * s * u, middle(u) + half(u) * s, lift(u) + 0.022 * (1 - s * s) + loose)
+    drawn = lambda c: 0.024 * np.abs(np.sin(c.v * math.pi * 4 + 0.8 * np.sin(c.u * 5))) * smooth(0.10, 0.55, c.u) * smooth(0.02, 0.07, np.minimum(c.eb, c.et))
+    hem = lambda c: np.minimum(np.minimum(c.eb, c.et), (1 - c.u) * c.width)
+    parts.append(K.surface("Flap", flap, 17, 7, replace(BLACK, base="#2C2A30", light="#56535C"), thick=0.045, rims="btr", back=True, relief=drawn, layers=lambda c, h: [(smooth(0.024, 0.017, hem(c)), SILVER)]))
+    at, o = on_hat(np.array(22.0), np.array(0.470), 0.080), np.array((0.40, -1.0, 0.25))
+    parts += [roll("Pin", [tuple(at + (-0.10, -0.004, -0.17)), tuple(at), tuple(at + (0.10, 0.030, 0.17))], lambda u: 0.015 + 0.005 * u, SILVER, us=4, sides=5), disc("PinHead", tuple(at), tuple(o), 0.075, [(1, -0.02), (0.85, 0.026), (0.5, 0.020), (0, 0.034)], SILVER, 12)]
+    # the white band: flat on forehead and cheeks
+    way = [(-56, -0.54), (-59, -0.28), (-58, 0.00), (-50, 0.135), (-30, 0.195), (0, 0.205)]
+    way += [(-t, z) for t, z in way[-2::-1]]
+
+    def band(u, v):
+        n = np.linspace(0, 1, len(way))
+        go = lambda q: (K.PchipInterpolator(n, [w[0] for w in way])(np.clip(q, 0, 1)), K.PchipInterpolator(n, [w[1] for w in way])(np.clip(q, 0, 1)))
+        (t0, z0), (t1, z1), (t, z) = go(v - 0.01), go(v + 0.01), go(v)
+        dx, dz = rad(1) * 0.60 * (t1 - t0), z1 - z0
+        long = np.hypot(dx, dz) + 1e-9
+        w = (u - 0.5) * 0.135
+        t, z = np.radians(t) + w * dz / long / 0.60, z - w * dx / long
+        r = 0.608 + 0.010 * (1 - (2 * u - 1) ** 2)
+        return np.stack([r * np.sin(t), -r * np.cos(t), z], -1)
+    parts.append(K.surface("Band", band, 3, 25, replace(BONE, base="#E6E0D2", light="#FFFCF4", dark="#8A8070"), thick=0.012, rims="lr", relief=lambda c: 0.004 * np.abs(np.sin(c.y * 40)), layers=lambda c, h: [(smooth(0.020, 0.013, c.es), BLACK)]))
+    coif = limb("Coif", [(-0.66, 0.800, 0.775), (-0.30, 0.795, 0.755), (0.32, 0.785, 0.735)], (62, 298), 2.2, us=19, vs=4, tone=BLACK, at=SNUG, rims="blr", back=True, thick=0.03, low=lambda th: -0.24 * smooth(90, 180, near(th, 0)), relief=pleat, layers=lambda c, h: [(smooth(0.026, 0.018, c.eb), SILVER)])
+
+    def close(q):  # its front edges come in to meet the cheeks
+        a = np.arctan2(q[..., 0], -q[..., 1])
+        k = smooth(88, 68, np.degrees(np.abs(a)))[..., None]
+        return q * (1 - k) + np.stack([0.645 * np.sin(a), -0.645 * np.cos(a), q[..., 2]], -1) * k
+    coif.moves.append(close)
+    parts.append(coif)
     # the hours
     mid, y, r = np.array((0.0, 0.0, 0.30)), 0.74, 1.06
     spot = lambda hour, k: (mid[0] + math.sin(rad(hour * 30)) * k, y, mid[2] + math.cos(rad(hour * 30)) * k)
@@ -422,7 +493,7 @@ def hour_torso():
     parts += L.buttons([(0.0, z) for z in np.linspace(0.70, -0.42, 11)], SILVER, 0.060, 0.034, 8)
     end = L.chest(0.0, -0.53, 0.105)
     parts.append(roll("LostButton", [end, (0.03, end[1] - 0.02, -0.60), (0.01, end[1] - 0.015, -0.70), (0.05, end[1] - 0.01, -0.78)], 0.010, SILVER, us=7, sides=4))
-    parts.append(limb("Collar", [(0.80, 0.670, 0.585), (0.96, 0.655, 0.615), (1.10, 0.690, 0.665)], (16, 344), 2.6, us=19, vs=3, tone=BLACK, rims="btlr", back=True, thick=0.045, relief=lambda c: 0.012 * smooth(0.030, 0.022, c.et), layers=lambda c, h: [(np.maximum(smooth(0.026, 0.018, c.et), 0.8 * smooth(0.008, 0.004, np.abs(c.et - 0.050))), SILVER)]))
+    parts.append(limb("Collar", [(0.80, 0.670, 0.585), (0.89, 0.645, 0.615), (0.965, 0.650, 0.640)], FULL, 2.4, us=21, vs=3, tone=BLACK, rims="bt", back=True, thick=0.045, relief=lambda c: 0.012 * smooth(0.030, 0.022, c.et), layers=lambda c, h: [(np.maximum(smooth(0.026, 0.018, c.et), 0.8 * smooth(0.008, 0.004, np.abs(c.et - 0.050))), SILVER)]))
     parts.append(Y.yoke(BLACK))
     parts.append(Y.ring("Belt", -0.60, 0.115, 0.072, SILVER, lip=0.0, rims="bt", back=True, thick=0.04, relief=lambda c: border(c, 0.018, 0.010, 0.008, "bt")[0] + 0.010 * ((c.x % 0.18) < 0.10)))
     # the scales hang level from her belt, one pan on each side
@@ -470,7 +541,7 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"UrukLady": [("FleeceSkirt", "#FFFFFF")], "ThaneLady": [("GrudgeSkirt", "#FFFFFF"), ("MendedCloak", "#FFFFFF")], "MournerLady": [("AshRobe", "#FFFFFF"), ("LeafCloak", "#FFFFFF")], "LedgerLady": [("HourCoat", "#FFFFFF")]}
-HAIR = {"UrukLady": "all", "ThaneLady": "cap", "MournerLady": "deep", "LedgerLady": "deep"}
+HAIR = {"UrukLady": "all", "ThaneLady": "cap", "MournerLady": "cap", "LedgerLady": "deep"}
 EARS_HIDDEN = ("ThaneLady", "MournerLady", "LedgerLady")
 EARS_ONLY = ("UrukLady",)
 HINGES = {}
