@@ -2401,6 +2401,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local side = LimbData.Side[regionId] or 0
 	local hostName = names[math.min(def.part or 1, #names)]
 	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
+	local shell = MEND.Shells[hostName]
+	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
+	-- a shell's own Size is not what is seen (the races' head shell is a 2 x 1 x 1 part with a mesh, measured in Play): marks are laid out by the size of the part it stands in for
 ]=], [=[
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
 -- healing: the piece will be sewn shut now, so it takes its thread with it (WoundPieces).
@@ -2412,6 +2415,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local side = LimbData.Side[regionId] or 0
 	local hostName = def.host or names[math.min(def.part or 1, #names)]
 	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
+	local shell = MEND.Shells[hostName]
+	local host = (shell and character:FindFirstChild(shell, true)) or character:FindFirstChild(hostName)
+	-- a shell's own Size is not what is seen (the races' head shell is a 2 x 1 x 1 part with a mesh, measured in Play): marks are laid out by the size of the part it stands in for
 ]=] }, { [=[
 	if def.blocks and ready then return nil end
 	if def.draw then
