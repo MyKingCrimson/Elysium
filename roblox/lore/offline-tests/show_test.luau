@@ -197,7 +197,7 @@ play(9, 6, at, hands)
 local stool
 for _, p in ipairs(people.bay_mender:GetChildren()) do if p:GetAttribute("Prop") == "stool" then stool = p end end
 check(stool ~= nil, "a stool under the net mender")
-local hip, on = people.bay_mender:FindFirstChildOfClass("Humanoid"), people.bay_mender.HumanoidRootPart
+local hip, on = people.bay_mender:FindFirstChildOfClass("Humanoid"), people.bay_mender:FindFirstChild("HumanoidRootPart")
 check(math.abs(stool:FindFirstChildOfClass("Weld").C0.Position.Y + on.Size.Y / 2 + hip.HipHeight - 0.7) < 0.01, "its feet are on the ground")
 play(13.8, 2, Vector3.new(0, 5, 0))
 check(workspace:FindFirstChild("LifeHaul") == nil, "nothing of it is left far away")
