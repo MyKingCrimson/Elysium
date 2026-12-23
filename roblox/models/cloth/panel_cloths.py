@@ -72,6 +72,8 @@ PANELS = {
     "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.00, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
+    # Wayfarer, dressed for the rain: a riding skirt of moss wool, open in front over the breeches, a vine with orchard blossom sewn along the hem
+    "RidingSkirt": Cloth(5, (*pair(lo=16, hi=90, left=1.06, right=1.26, grow=1.22, flare=0.40, look="vine", dye="#66694F", thread="#D8C8A2", folds=3), *pair(lo=92, hi=179, left=1.28, right=1.48, grow=1.24, flare=0.46, look="vine", dye="#66694F", thread="#D8C8A2", folds=3))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
@@ -151,7 +153,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
     x, y = np.meshgrid((np.arange(w) + 0.5) / w * wide - wide / 2, (np.arange(h) + 0.5) / h * long)
     side, foot = wide / 2 - np.abs(x), long - y
     edge = np.minimum(side, foot)
-    ink, metal = np.zeros((h, w)), np.zeros((h, w))
+    ink, metal, rose = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
     band = lambda d, at, half: np.clip((half - np.abs(d - at)) / 0.006 + 0.5, 0, 1)
     rng = np.random.default_rng(3)
     field = np.ones((h, w))
@@ -220,10 +222,26 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         glass = (d <= 0) & (foot > 0.02) & (foot < tall)
         metal = np.where(glass, 0.35 + 1.0 * np.clip(px + 0.2, 0, 1), 0)
         ink = np.maximum(ink, 0.8 * np.clip((0.020 - np.hypot(px * 0.17, foot - tall - 0.03)) / 0.008, 0, 1))
+    elif p.look == "vine":
+        ink = np.maximum(band(edge, 0.040, 0.012), 0.8 * band(foot, 0.36, 0.008))
+        step = 0.42  # one swing of the vine
+        stem = 0.20 + 0.055 * np.sin(x / step * 2 * np.pi)
+        ink = np.maximum(ink, np.clip((0.010 - np.abs(foot - stem) * 0.8) / 0.006, 0, 1))
+        inside = np.abs(x) < wide / 2 - 0.09
+        for k in range(-12, 13):
+            cx, up = k * step / 2 + step / 4, 1 if k % 2 == 0 else -1
+            cy = 0.20 + 0.055 * up
+            fx, fy = x - cx, foot - cy + 0.075 * up
+            flower = np.hypot(fx, fy) / (0.050 * (0.66 + 0.34 * np.abs(np.cos(2.5 * np.arctan2(fx, fy)))))
+            rose = np.maximum(rose, np.clip((1 - flower) / 0.15, 0, 1) * inside)
+            for s in (-1, 1):  # a pair of leaves beside every flower
+                lx, ly = (fx - s * 0.085) * 0.8 + s * (fy + 0.0) * 0.6, -s * (fx - s * 0.085) * 0.6 + (fy + 0.0) * 0.8
+                ink = np.maximum(ink, 0.8 * np.clip((1 - np.hypot(lx / 0.040, ly / 0.017)) / 0.3, 0, 1) * inside)
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
+    out = out + (rgb("#E9C4BE") - out) * rose[..., None]
     if p.look in ("plated", "shards"):
         tone = rgb("#86827E") if p.look == "plated" else rgb("#8A7CC0")
         out = np.where(metal[..., None] > 0.02, tone * metal[..., None] * (0.92 if p.look == "plated" else 0.55), out)
