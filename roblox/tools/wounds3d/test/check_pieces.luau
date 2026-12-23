@@ -18,7 +18,21 @@ local SKIN, LINEN = Color3.fromRGB(184, 128, 94), Color3.fromRGB(165, 159, 148)
 local COVER = { plate = Color3.fromRGB(143, 146, 153), leather = Color3.fromRGB(91, 63, 44), cloth = LINEN, mail = Color3.fromRGB(120, 122, 126) }
 local BODY = { UpperTorso = { 0, 3.8, 2, 1.6, 1 }, LowerTorso = { 0, 2.8, 2, 0.4, 1 }, Head = { 0, 5.2, 1.2, 1.2, 1.2 }, LeftUpperArm = { -1.5, 4, 1, 1.2, 1 }, LeftLowerArm = { -1.5, 3, 1, 1, 1 }, LeftHand = { -1.5, 2.4, 1, 0.3, 1 },
 	RightUpperArm = { 1.5, 4, 1, 1.2, 1 }, RightLowerArm = { 1.5, 3, 1, 1, 1 }, RightHand = { 1.5, 2.4, 1, 0.3, 1 }, LeftUpperLeg = { -0.5, 2, 1, 1.2, 1 }, LeftLowerLeg = { -0.5, 1, 1, 1, 1 }, RightUpperLeg = { 0.5, 2, 1, 1.2, 1 }, RightLowerLeg = { 0.5, 1, 1, 1, 1 },
-	HumanoidRootPart = { 0, 3.6, 2, 2, 1 } }
+	LeftFoot = { -0.5, 0.3, 1, 0.3, 1 }, RightFoot = { 0.5, 0.3, 1, 0.3, 1 }, HumanoidRootPart = { 0, 3.6, 2, 2, 1 } }
+-- The live bodies: parts overlap at the joints, which are AnimationConstraints, and an idle elbow is never quite straight. Joint heights are shares of each part.
+local JOINTS = { { "UpperArm", "LowerArm", -0.286, 0.246, 18 }, { "LowerArm", "Hand", -0.476, 0.4, 0 }, { "UpperLeg", "LowerLeg", -0.33, 0.318, -4 }, { "LowerLeg", "Foot", -0.459, 0.4, 4 } }
+local function jointed(char)
+	for _, side in { "Left", "Right" } do
+		for _, j in JOINTS do
+			local on, own = char:FindFirstChild(side .. j[1]), char:FindFirstChild(side .. j[2])
+			local joint = Instance.new("AnimationConstraint")
+			joint.Attachment0, joint.Attachment1 = Instance.new("Attachment"), Instance.new("Attachment")
+			joint.Attachment0.Position, joint.Attachment1.Position = vec(0, j[3] * on.Size.Y, 0), vec(0, j[4] * own.Size.Y, 0)
+			joint.Attachment0.Parent, joint.Attachment1.Parent, joint.Parent = on, own, own
+			own.CFrame = on.CFrame * CFrame.new(joint.Attachment0.Position) * CFrame.Angles(math.rad(j[5]), 0, 0) * CFrame.new(-joint.Attachment1.Position)
+		end
+	end
+end
 local function body(cover)
 	local char = Instance.new("Model")
 	char.Name = "Body"
@@ -28,6 +42,7 @@ local function body(cover)
 		part.AssemblyLinearVelocity = vec(0, 0, 0)
 		part.Parent = char
 	end
+	jointed(char)
 	local humanoid = Instance.new("Humanoid") humanoid.Sit = false humanoid.Parent = char
 	if cover == "garment" then
 		for class, name in { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } do local g = Instance.new(class) g.Name = name g.Color3 = LINEN g.Parent = char end
@@ -36,10 +51,17 @@ local function body(cover)
 		for name, b in BODY do
 			if name == "HumanoidRootPart" then continue end
 			local piece = Instance.new("MeshPart")
-			piece.Name, piece.Size, piece.CFrame, piece.Color, piece.Transparency = name .. "Piece", vec(b[3] + 0.2, b[4] + 0.1, b[5] + 0.3), CFrame.new(b[1], b[2], 0), COVER[cover], 0
+			piece.Name, piece.Size, piece.CFrame, piece.Color, piece.Transparency = name .. "Piece", vec(b[3] + 0.2, b[4] + 0.1, b[5] + 0.3), char:FindFirstChild(name).CFrame, COVER[cover], 0
 			piece:SetAttribute("BodyPart", name) piece:SetAttribute("ArmorStyle", cover)
+			if string.find(name, "Hand") then -- a gauntlet: fixed to the hand, but it reaches up the forearm
+				piece.Size, piece.CFrame = vec(b[3] + 0.26, 0.9, b[5] + 0.36), piece.CFrame * CFrame.new(0, 0.32, 0)
+			end
 			piece.Parent = armour
 		end
+		local belt = Instance.new("Part")
+		belt.Name, belt.Size, belt.CFrame, belt.Color, belt.Transparency = "BeltPiece", vec(2.4, 0.2, 1.4), CFrame.new(0, 2.86, 0), COVER.leather, 0
+		belt:SetAttribute("BodyPart", "LowerTorso") belt:SetAttribute("ArmorSlot", "Belt") belt:SetAttribute("InjuryLook", "none")
+		belt.Parent = armour
 	end
 	char.Parent = workspace
 	return char
@@ -157,10 +179,54 @@ local function limbs()
 	SpellFX.regrow(char, "LeftArm", 0)
 	wait(1)
 	check(math.abs(lower.LocalTransparencyModifier - 0.95) < 0.01 and plate.LocalTransparencyModifier > 0.99 and trim.LocalTransparencyModifier > 0.99, "the limb is see-through, its armour and trim out of the way")
+	check(char:FindFirstChild("ElysiumArmor"):FindFirstChild("LeftHandPiece").LocalTransparencyModifier > 0.99, "the gauntlet goes with the armour of the arm")
 	check(hand.LocalTransparencyModifier == 0 and chest.LocalTransparencyModifier == 0, "the hand and the body stay")
 	SpellFX.regrow(char, "LeftArm", 0) -- a second Mend on the same limb must not start over it
-	wait(3)
+	wait(0.85) -- 1.85 s: snapped straight
+	do
+		local ups, spots, tops = {}, {}, 0
+		local upper = char:FindFirstChild("LeftUpperArm")
+		for _, f in workspace._kids do
+			if f.ClassName ~= "Folder" then continue end
+			for _, p in f:GetDescendants() do
+				local weld = p.Transparency ~= 1 and p:FindFirstChild("Hold")
+				if not weld then continue end
+				local at = upper.CFrame:ToObjectSpace(weld.Part0.CFrame * weld.C0)
+				if p.Name == "MendBand" then table.insert(ups, at.YVector.Y) if at.ZVector.Z < -0.9 then table.insert(spots, at.Position.Y) end end
+				if p.Name == "MendCord" or p.Name == "MendBoneEnd" then tops = math.max(tops, at.Position.Y + math.abs(at.YVector.Y) * p.Size.Y / 2) end
+			end
+		end
+		check(#ups == 12, "three bands of four sides, not " .. #ups)
+		for _, y in ups do check(y > 0.999, "the bands lie parallel once the arm is straight: " .. y) end
+		table.sort(spots)
+		check(#spots == 3 and math.abs((spots[3] - spots[2]) - (spots[2] - spots[1])) < 0.06, "the gaps between the bands are even: " .. table.concat(spots, " "))
+		check(tops <= upper.Size.Y / 2 - 0.1, "cords and bone stay inside the shoulder: " .. tops)
+	end
+	wait(2.2)
 	check(not hiddenPart(char) and trim.LocalTransparencyModifier == 0 and fxParts() == 0, "a second call on the same limb leaves nothing")
+	-- broken chest and hips: the bands reach round both sides and keep clear of the belt
+	for _, waist in { false, true } do
+		WAIST = waist
+		SpellFX.mend(char, "Torso", 3) SpellFX.mend(char, "Core", 3)
+		wait(1.6)
+		local left, right, hips = 0, 0, 0
+		for _, f in workspace._kids do
+			if f.ClassName ~= "Folder" then continue end
+			for _, p in f:GetDescendants() do
+				local weld = p.Name == "MendBand" and p.Transparency < 1 and p:FindFirstChild("Hold")
+				if not weld then continue end
+				if weld.C0.ZVector.X < -0.9 then left += 1 elseif weld.C0.ZVector.X > 0.9 then right += 1 end
+				if weld.Part0.Name == "LowerTorso" then
+					hips += 1
+					check((weld.Part0.CFrame * weld.C0).Position.Y + p.Size.Y / 2 <= 2.76, "a hip band lies on the belt")
+				end
+			end
+		end
+		check(left == 8 and right == 8 and hips == 5, string.format("trunk bands round the sides: %d left, %d right, %d on the hips", left, right, hips))
+		wait(2)
+		check(fxParts() == 0, "trunk bands leave nothing")
+	end
+	WAIST = false
 	-- first person: the camera hides the body meanwhile, and shows it again later
 	local function camera(v) for _, p in char:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier = v end end end
 	SpellFX.regrow(char, "LeftArm", 0)
@@ -317,10 +383,10 @@ else
 			-- what CharacterLayers would do with the angles: the lower part turns in the joint
 			for _, add in moved do
 				for key, a in add do
-					local limb, low, last = if key == "LE" then "LeftLowerArm" else "RightLowerLeg", 0, 0
-					local at = rest[char:FindFirstChild(limb)].Position + vec(0, char:FindFirstChild(limb).Size.Y / 2, 0)
+					local limb = if key == "LE" then "LeftLowerArm" else "RightLowerLeg"
+					local at = rest[char:FindFirstChild(limb)] * char:FindFirstChild(limb):FindFirstChildOfClass("AnimationConstraint").Attachment1.Position
 					local turn = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(a[3])) * CFrame.new(-at)
-					for p, frame in rest do local on = p:GetAttribute("BodyPart") or p.Name if on == limb or (key == "LE" and on == "LeftHand") then p.CFrame = turn * frame end end
+					for p, frame in rest do local on = p:GetAttribute("BodyPart") or p.Name if on == limb or on == (if key == "LE" then "LeftHand" else "RightFoot") then p.CFrame = turn * frame end end
 				end
 			end
 			local rows = {}

@@ -28,7 +28,7 @@ export type Limb = {
 	parts: number,
 }
 type Piece = { part: BasePart, weld: Weld, name: string }
-type Segment = { host: BasePart, top: number, low: number } -- heights on its host between which bone, cords and skin run
+type Segment = { host: BasePart, top: number, low: number, inner: number } -- heights on its host between which the skin runs; bone and cords start at `inner`
 type Bone = { from: number, to: number, x: number, z: number, wide: number, knob: number, host: BasePart, first: number, last: number, head: Piece, shaft: Piece, foot: Piece }
 type Cord = { host: BasePart, a: Vector3, b: Vector3, first: number, last: number, piece: Piece }
 type Side = { piece: Piece, turn: number, wide: number, deep: number }
@@ -194,7 +194,8 @@ local function unveil(v: Veil)
 	if math.abs(now - v.last) <= SAME then v.inst.LocalTransparencyModifier = v.base end
 end
 
-local function collect(character: Model, limbs: { BasePart }): ({ Veil }, { Veil })
+-- What is worn on the hand or foot goes as well (a gauntlet reaches up the forearm, a boot up the shin); the hand itself stays.
+local function collect(character: Model, limbs: { BasePart }, last: BasePart?): ({ Veil }, { Veil })
 	local own: { Veil }, worn: { Veil } = {}, {}
 	local names: { [string]: boolean } = {}
 	local function add(list: { Veil }, part: BasePart)
@@ -207,6 +208,7 @@ local function collect(character: Model, limbs: { BasePart }): ({ Veil }, { Veil
 		names[limb.Name] = true
 		add(own, limb)
 	end
+	if last then names[last.Name] = true end
 	for _, item in character:GetDescendants() do
 		local name = if item:IsA("BasePart") then item:GetAttribute("BodyPart") else nil
 		if type(name) == "string" and names[name] then add(worn, item :: BasePart) end
@@ -221,6 +223,11 @@ end
 local function hinge(parent: BasePart, child: BasePart): (Vector3, Vector3)
 	for _, joint in child:GetChildren() do
 		if joint:IsA("Motor6D") and joint.Part0 == parent then return joint.C0.Position, joint.C1.Position end
+		-- the newer bodies are jointed with constraints between two attachments
+		if joint:IsA("AnimationConstraint") then
+			local on, own = joint.Attachment0, joint.Attachment1
+			if on and own and on.Parent == parent and own.Parent == child then return on.Position, own.Position end
+		end
 	end
 	return Vector3.new(0, -parent.Size.Y / 2, 0), Vector3.new(0, child.Size.Y / 2, 0)
 end
@@ -239,16 +246,15 @@ function Limbs.new(options: Options): Limb
 	local quality = if full then options.quality else 0
 	alive += 1
 
-	local gold = colour(CFG.Gold)
-	local hot, cool = gold:Lerp(Color3.new(1, 1, 1), CFG.HotWhite), colour(CFG.Settle)
+	local gold, hot, cool = colour(CFG.Gold), colour(CFG.Hot), colour(CFG.Settle)
 	local cordTint = gold:Lerp(Color3.new(0, 0, 0), CFG.CordDim)
 	local bend0, bend1 = hinge(upper, lower)
 	local wrist = if last then (hinge(lower, last)) else Vector3.new(0, -lower.Size.Y / 2, 0)
 	local segments: { Segment } = {
-		{ host = upper, top = upper.Size.Y / 2 - 0.02, low = bend0.Y },
-		{ host = lower, top = bend1.Y, low = wrist.Y },
+		{ host = upper, top = upper.Size.Y / 2 - 0.02, low = bend0.Y, inner = upper.Size.Y / 2 - CFG.InnerTop },
+		{ host = lower, top = bend1.Y, low = wrist.Y, inner = bend1.Y },
 	}
-	local own, worn = collect(character, { upper, lower })
+	local own, worn = collect(character, { upper, lower }, last)
 
 	local outline = Instance.new("Model")
 	outline.Name = "MendLimb"
@@ -282,7 +288,7 @@ function Limbs.new(options: Options): Limb
 	local bones: { Bone } = {}
 	local function bone(segment: Segment, x: number, z: number, share: number, first: number, ends: number)
 		local thick = math.min(segment.host.Size.X, segment.host.Size.Z)
-		table.insert(bones, { from = segment.top, to = segment.low, x = x * segment.host.Size.X, z = z * segment.host.Size.Z, wide = thick * CFG.BoneWide * share, knob = thick * CFG.KnobWide * share,
+		table.insert(bones, { from = segment.inner, to = segment.low, x = x * segment.host.Size.X, z = z * segment.host.Size.Z, wide = thick * CFG.BoneWide * share, knob = thick * CFG.KnobWide * share,
 			host = segment.host, first = first, last = ends,
 			head = add("MendBoneEnd", segment.host, CFG.Bone, CFG.BoneMaterial), shaft = add("MendBoneShaft", segment.host, CFG.Bone, CFG.BoneMaterial), foot = add("MendBoneEnd", segment.host, CFG.Bone, CFG.BoneMaterial) })
 	end
@@ -305,7 +311,7 @@ function Limbs.new(options: Options): Limb
 			local size = segment.host.Size
 			local a = angle + (order - 1) * CFG.CordTurn
 			local half = (1 - CFG.CordStagger) / 2
-			table.insert(cords, { host = segment.host, a = onSquare(a, size, segment.top), b = onSquare(a + CFG.CordTurn, size, segment.low),
+			table.insert(cords, { host = segment.host, a = onSquare(a, size, segment.inner), b = onSquare(a + CFG.CordTurn, size, segment.low),
 				first = first + (order - 1) * half, last = first + order * half, piece = add("MendCord", segment.host, cordTint, CFG.CordMaterial) })
 		end
 	end
@@ -320,13 +326,14 @@ function Limbs.new(options: Options): Limb
 		return sides
 	end
 	local bands: { Band } = {}
+	-- the gaps are the same number of studs on both parts, or they would look uneven
+	local least = math.min(segments[1].top - segments[1].low, segments[2].top - segments[2].low)
 	for index, def in CFG.Bands do
 		if quality == 0 and index ~= #CFG.Bands then continue end
 		local above = def.At >= 0
 		local segment = segments[if above then 1 else 2]
 		local joint = if above then segment.low else segment.top
-		local long = segment.top - segment.low
-		table.insert(bands, { host = segment.host, y = joint + def.At * long, lean = math.rad(def.Lean), starts = def.Starts, flip = def.Flip,
+		table.insert(bands, { host = segment.host, y = joint + def.At * least, lean = math.rad(def.Lean), starts = def.Starts, flip = def.Flip,
 			sides = sidesFor("MendBand", segment.host, gold, Enum.Material.Neon), lock = add("MendWedge", segment.host, gold, Enum.Material.Neon) })
 	end
 
@@ -396,7 +403,18 @@ function Limbs.new(options: Options): Limb
 		end
 	end
 
-	local function drawBand(b: Band, t: number)
+	-- The turn that lays a ring on the forearm (or shin) parallel to those above the joint. A limb held in a real bend is left
+	-- alone: there a ring lies square on its own part.
+	local function levelled(): CFrame
+		local up = lower.CFrame:VectorToObjectSpace(upper.CFrame.YVector)
+		local angle = math.acos(math.clamp(up.Y, -1, 1))
+		local share = 1 - span(math.deg(angle), CFG.LevelTo)
+		local axis = Vector3.yAxis:Cross(up)
+		if share <= 0 or axis.Magnitude < 1e-3 then return CFrame.identity end
+		return CFrame.fromAxisAngle(axis.Unit, angle * share)
+	end
+
+	local function drawBand(b: Band, t: number, level: CFrame, straight: number)
 		local ends = b.starts + TIME.Wind
 		local run = easeOut(span(t, { b.starts, ends }))
 		local tight = ease(span(t, { ends - TIME.Wind / 4, ends + TIME.Pull }))
@@ -407,7 +425,9 @@ function Limbs.new(options: Options): Limb
 		local tint = gold:Lerp(hot, math.min(1, flash)):Lerp(cool, cooled)
 		local material = if cooled < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		local off = CFG.BandOff + CFG.BandLoose * (1 - tight) - CFG.SinkDeep * sunk
-		local frame = CFrame.new(0, b.y, 0) * CFrame.Angles(0, 0, b.lean)
+		-- once the limb is straight the three lie parallel
+		local frame = CFrame.new(0, b.y, 0) * (if b.host == lower then CFrame.identity:Lerp(level, straight) else CFrame.identity) * CFrame.Angles(0, 0, b.lean * (1 - straight))
+		if b.host == lower then off += b.sides[1].deep * (1 / math.max(0.8, level.YVector.Y) - 1) * straight end -- a tilted ring needs more room
 		drawRound(b.sides, "MendBand", frame, run, off, 1, clear, tint, material)
 		local lock = b.lock.part
 		lock.Transparency = if tight <= 0.02 then 1 else clear
@@ -455,11 +475,14 @@ function Limbs.new(options: Options): Limb
 		for _, c in cords do
 			drawCord(c, span(corded, { c.first, c.last }), open)
 		end
+		local straight = ease(span(t, { TIME.Snap, TIME.Snapped }))
+		local level = if straight > 0 and t < TIME.Sink[2] then levelled() else CFrame.identity
 		for _, band in bands do
-			drawBand(band, t)
+			drawBand(band, t, level, straight)
 		end
 
 		local reach = (segments[1].top - segments[1].low + segments[2].top - segments[2].low) * skin
+		local drawnIn = 2 * CFG.SkinIn * span(t, TIME.SkinIn) -- it draws back before the sleeve comes over it, so its border is never seen through the cloth
 		for index, piece in skins do
 			local segment = segments[index]
 			local long = segment.top - segment.low
@@ -469,7 +492,7 @@ function Limbs.new(options: Options): Limb
 			local shown = mine > 0.01 and back < 1
 			piece.part.Transparency = if shown then 0 else 1
 			if shown then
-				piece.part.Size = Vector3.new(size.X * CFG.SkinWide, mine, size.Z * CFG.SkinWide)
+				piece.part.Size = Vector3.new(size.X * CFG.SkinWide - drawnIn, mine, size.Z * CFG.SkinWide - drawnIn)
 				piece.weld.C0 = CFrame.new(0, segment.top - mine / 2, 0)
 			end
 			local leading = open and mine > 0.01 and mine < long - 0.001

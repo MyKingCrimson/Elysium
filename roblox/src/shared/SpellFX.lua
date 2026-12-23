@@ -1110,11 +1110,12 @@ local FACES: { [string]: { Vector3 } } = {
 	Right = { Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 1, 0) },
 	Top = { Vector3.new(0, 1, 0), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1) },
 }
+local WRAP = MEND.Wrap
 local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, sunk: number?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, sunk: number?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection?, ends: { Vector3 }? }
 
 -- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
 -- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
@@ -1288,6 +1289,14 @@ local function drawCard(live: LiveMark, u: number)
 	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn)))
 end
 
+-- A mark that changes colour as it heals; one that glowed stops glowing on the way, as the bands round a limb do.
+local function cool(live: LiveMark, u: number)
+	if not live.shadeTo then return end
+	local far = span(u, live.def.shift[1], live.def.shift[2])
+	live.part.Color = live.shade:Lerp(live.shadeTo, far)
+	if live.def.neon then live.part.Material = if far < 0.6 then Enum.Material.Neon else Enum.Material.SmoothPlastic end
+end
+
 local function drawMark(live: LiveMark, u: number)
 	local def, host, part = live.def, live.host, live.part
 	if def.draw then
@@ -1295,6 +1304,21 @@ local function drawMark(live: LiveMark, u: number)
 		return
 	end
 	local t = def.t
+	if live.ends then
+		-- one stretch of a band round the trunk: it grows from the end the band comes from
+		local grown = span(u, t[1], t[2])
+		part.Transparency = if u < t[1] or u >= t[4] or grown <= 0.02 then 1 else live.alpha + (1 - live.alpha) * span(u, t[3], t[4])
+		if part.Transparency >= 1 then return end
+		cool(live, u)
+		local a, b = live.ends[1], live.ends[2]
+		if def.from > 0 then a, b = b, a end
+		local long = (b - a).Magnitude * grown
+		local right = (live.ends[1] - live.ends[2]).Unit
+		local out = right:Cross(Vector3.yAxis).Unit
+		part.Size = Vector3.new(long, def.size[2], def.thick)
+		place(live, CFrame.fromMatrix(a + (b - a) * (grown / 2) + out * def.thick / 2, right, out:Cross(right), out))
+		return
+	end
 	if u < t[1] or u >= t[4] then
 		part.Transparency = 1
 		return
@@ -1344,7 +1368,7 @@ local function drawMark(live: LiveMark, u: number)
 	if def.alongTo then along += (def.alongTo - along) * span(u, t[2], t[3]) end
 	local lineX, lineY = along * faceW, (def.off or 0) * faceW
 	local ownX, ownY = shiftX * faceW, shiftY * faceH - (if def.hang then h / 2 else 0)
-	if live.shadeTo then part.Color = live.shade:Lerp(live.shadeTo, span(u, def.shift[1], def.shift[2])) end
+	cool(live, u)
 	local line = if def.line then math.rad(def.line + live.dturn) else turn
 	local spot = out * lift
 		+ across * (x * faceW + lineX * math.cos(line) - lineY * math.sin(line) + ownX * math.cos(lean) - ownY * math.sin(lean))
@@ -1421,6 +1445,70 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 		end
 	end
 	return if best then best + MEND.Armour.Gap else nil, over
+end
+
+-- The lower edge of the belt over a body part, as a share of its height; nil without one. Straps and buckles in the same slot are too narrow to count.
+local function beltEdge(character: Model, host: BasePart): number?
+	local low: number? = nil
+	for _, modelName in MEND.Armour.Models do
+		local model = character:FindFirstChild(modelName)
+		for _, piece in if model then model:GetDescendants() else {} do
+			if piece:IsA("BasePart") and piece:GetAttribute("ArmorSlot") == WRAP.Belt and piece:GetAttribute("BodyPart") == host.Name and piece.Transparency < 1 then
+				local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+				if reach(rel, piece.Size, Vector3.xAxis) * 2 >= host.Size.X * WRAP.BeltLeast then
+					low = math.min(low or 1, (rel.Position.Y - reach(rel, piece.Size, Vector3.yAxis)) / host.Size.Y)
+				end
+			end
+		end
+	end
+	return low
+end
+
+-- One stretch of the way round the trunk at height `y` (studs from the part's middle): its two ends, just off what is worn there or off
+-- the body, whose waist it follows. nil when a neighbour covers it, which is so on a straight front.
+local function wrapEnds(host: BasePart, def: any, pieces: { BasePart }?, y: number): { Vector3 }?
+	local half = host.Size / 2
+	local lift = MEND.Pieces.Lift
+	local share = y / host.Size.Y
+	local function off(face: string): (number, boolean)
+		local axes = FACES[face]
+		local cover = coverAt(host, axes, { at = { 0, share } }, pieces, Vector3.zero)
+		return cover or (math.abs(axes[1]:Dot(half)) + lift), cover ~= nil
+	end
+	local front, worn = off("Front")
+	local left, right = off("Left"), off("Right")
+	local slope = math.tan(math.rad(def.turn or 0))
+	local function depth(x: number): number -- of the front at x
+		return if worn then front else front - sunkAt(host, Vector3.new(0, 0, -1), Vector3.new(math.clamp(x, -half.X, half.X), y, 0))
+	end
+	local function width(side: number, z: number): number -- of a side at z
+		local wide = if side < 0 then left else right
+		return if worn then wide else wide - sunkAt(host, Vector3.new(side, 0, 0), Vector3.new(0, y, math.clamp(z, -half.Z, half.Z)))
+	end
+	local function onFront(x: number): Vector3
+		return Vector3.new(x, y + x * slope, -depth(x))
+	end
+	local function onSide(side: number, back: number): Vector3
+		local corner = width(side, -half.Z)
+		local z = -depth(side * corner) + back
+		local x = side * width(side, z)
+		return Vector3.new(x, y + side * corner * slope, z)
+	end
+	local function stretch(a: Vector3, b: Vector3): { Vector3 } -- a band's thickness longer at both ends, so that they close at the corners
+		local more = (b - a).Unit * def.thick
+		return { a - more, b + more }
+	end
+	local inner = half.X * WRAP.Inner
+	local straight = math.abs(depth(half.X) - depth(0)) < 0.02 and math.abs(depth(-half.X) - depth(0)) < 0.02
+	local n = def.wrap
+	if n == 1 then return stretch(onSide(-1, WRAP.Round), onSide(-1, WRAP.Round / 2)) end
+	if n == 2 then return stretch(onSide(-1, WRAP.Round / 2), onSide(-1, 0)) end
+	if n == 6 then return stretch(onSide(1, 0), onSide(1, WRAP.Round / 2)) end
+	if n == 7 then return stretch(onSide(1, WRAP.Round / 2), onSide(1, WRAP.Round)) end
+	if straight then return if n == 4 then stretch(onSide(-1, 0), onSide(1, 0)) else nil end
+	if n == 3 then return stretch(onSide(-1, 0), onFront(-inner)) end
+	if n == 5 then return stretch(onFront(inner), onSide(1, 0)) end
+	return stretch(onFront(-inner), onFront(inner))
 end
 
 -- What colour a worn piece shows: painted meshes say it themselves, for their own Color only tints the painting.
@@ -1554,7 +1642,25 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if face == "Outer" then face = if side < 0 then "Left" elseif side > 0 then "Right" else "Front" end
 	local axes = FACES[face]
 	if not host or not host:IsA("BasePart") or not axes then return nil end
+	if def.still then
+		vary = Vector3.zero
+		local edge = if def.belt then beltEdge(character, host) else nil
+		if edge and edge > WRAP.Room - 0.5 then
+			local place = def.belt
+			if (edge + 0.5) * host.Size.Y < WRAP.Pair then -- room for one band only: the first, in the middle
+				if place > 0.5 then return nil end
+				place = 0.5
+			end
+			vary = Vector3.new(0, edge - (edge + 0.5) * place - def.at[2], 0)
+		end
+	end
+	local ends = if def.wrap then wrapEnds(host, def, armour[hostName], (def.at[2] + vary.Y) * host.Size.Y) else nil
+	if def.wrap and not ends then return nil end
 	local cover, piece = coverAt(host, axes, def, armour[hostName], vary)
+	if def.still and not def.wrap and not cover then
+		-- the wedge lies on the band, so as deep as the body is there
+		cover = math.abs(axes[1]:Dot(host.Size)) / 2 - sunkAt(host, axes[1], Vector3.new(0, (def.at[2] + vary.Y) * host.Size.Y, 0))
+	end
 	local hard = piece ~= nil and pieceLook(piece) == "plate"
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
 	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
@@ -1662,7 +1768,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
-		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z }
+		shadeTo = if def.shadeTo then shadeOf(def.shadeTo, host) else nil, cover = cover, measure = measure, dx = vary.X, dy = vary.Y, dturn = vary.Z, ends = ends }
 end
 
 -- A few motes of light rise from a part as its injury closes (quality 2 and up).

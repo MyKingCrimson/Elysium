@@ -60,6 +60,9 @@ export type Mark = {
 	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
 	piece: string?, long: number?, healing: boolean?, flat: boolean?,
 	host: string?, -- the body part it lies on, when that is not one of the region's own
+	-- bands round the trunk: wrap = which stretch of the way round, 1 (left side, far end) to WRAP; still = no chance shift;
+	-- belt = where it goes under a worn belt, as a share of the room left there
+	wrap: number?, still: boolean?, belt: number?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -262,27 +265,36 @@ local function battered(spots: { { any } }, split: { any }): Recipe
 end
 
 -- Chest and hips: nothing is laid bare. Three gold bands are drawn across one after another, a wedge locks each, they turn verdigris and go.
+-- Each runs from side to side in short stretches (left side two, front three, right side two), so that it follows the body, and thins out on the sides.
 local BAND_TIME = 2.8 -- seconds, as long as a limb takes
-local function boundTrunk(bands: { { any } }): Recipe
+local WRAP = 7
+local WRAP_LOOK = { { 2, 0.62 }, { 1, 0.15 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 0.15 }, { 2, 0.62 } } -- { lowest quality, how clear }
+local function boundTrunk(tall: number, bands: { { any } }): Recipe -- tall in studs
 	local marks: { Mark } = {}
 	for index, band in bands do
-		local face, x, y, wide, turn = band[1], band[2], band[3], band[4], band[5]
-		local starts = band[6] / BAND_TIME
+		local y, turn, belt = band[1], band[2], band[4]
+		local starts = band[3] / BAND_TIME
 		local least = if index == 1 then 0 else 1
-		mark(marks, { face = face, at = { x, y }, size = { wide, 0.05 }, square = true, turn = turn, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendBand",
-			thick = 0.035, grow = "across", from = if index % 2 == 0 then 1 else -1, t = { starts, starts + 0.13, 0.82, 0.97 }, go = "fade", min = least })
-		mark(marks, { face = face, at = { x, y }, size = { 0.09, 0.235 }, square = true, turn = turn + 90, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendWedge",
-			thick = 0.06, slide = 0.2, t = { starts + 0.1, starts + 0.17, 0.82, 0.97 }, go = "fade", min = least })
+		for stretch = 1, WRAP do
+			local order = if index % 2 == 0 then WRAP - stretch else stretch - 1
+			local first = starts + 0.13 * order / WRAP
+			mark(marks, { face = "Front", at = { 0, y }, size = { 1, tall }, turn = turn, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendBand",
+				thick = 0.035, wrap = stretch, still = true, belt = belt, from = if index % 2 == 0 then 1 else -1, t = { first, first + 0.13 / WRAP, 0.82, 0.97 }, go = "fade",
+				alpha = WRAP_LOOK[stretch][2], min = math.max(least, WRAP_LOOK[stretch][1]) })
+		end
+		mark(marks, { face = "Front", at = { 0, y }, size = { tall * 0.9, tall * 2.35 }, square = true, turn = turn + 90, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendWedge",
+			thick = 0.06, slide = 0.2, still = true, belt = belt, t = { starts + 0.1, starts + 0.17, 0.82, 0.97 }, go = "fade", min = least })
 	end
 	return { Time = BAND_TIME, Marks = marks }
 end
 
+-- { height on the part, degrees, start in seconds, place under a belt }
 local function brokenTorso(): Recipe
-	return boundTrunk({ { "Front", 0, 0.02, 0.62, -4, 0 }, { "Front", 0, 0.24, 0.62, 4, 0.42 }, { "Front", 0, -0.2, 0.62, 3, 0.84 } })
+	return boundTrunk(0.1, { { 0.02, -2, 0 }, { 0.24, -2, 0.42 }, { -0.2, -2, 0.84 } })
 end
 
 local function brokenCore(): Recipe
-	return boundTrunk({ { "Front", 0, 0.32, 0.56, -2, 0 }, { "Front", 0, -0.32, 0.56, 2, 0.5 } })
+	return boundTrunk(0.06, { { 0.28, 0, 0, 0.3 }, { -0.28, 0, 0.5, 0.78 } })
 end
 
 -- One crack: a crooked dark line over a face. Gold light runs along it from its first point, the dark closes
@@ -627,7 +639,11 @@ local MEND = {
 	-- parts that are round, not boxes: marks on their sides are wrapped onto the curve (value = radius as a share of half the part's depth)
 	Round = { Head = 1, ElysiumHeadShell = 1 },
 	RoundLimit = 0.92, -- how far round towards the silhouette a mark may sit (sine of the angle)
-	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
+	-- bands round a broken trunk: Round = studs they run on along each side, Inner = where the front stops being flat (share of its half width),
+	-- Belt = armour slot they keep clear of, BeltLeast = how wide a piece in it must be (share of the body), Room = least share left under it,
+	-- Pair = studs under it that two bands need
+	Wrap = { Round = 0.3, Inner = 0.55, Belt = "Belt", BeltLeast = 0.5, Room = 0.25, Pair = 0.3 },
+	MaxMarks = 128, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
 	-- this order, from: its attribute InjuryLook ("plate" | "soft" | "none"), its attribute ArmorStyle through
@@ -879,19 +895,22 @@ return {
 				Folder = "MendPieceMeshes", RingFolder = "WoundPieceMeshes", -- in ReplicatedStorage: one MeshPart per entry of MendPieceData; the ring comes from the wound pieces
 				Time = { -- seconds after the strands land
 					Away = { 0, 0.2 }, Bone = { 0.1, 0.72 }, Cord = { 0.5, 1.4 }, Wind = 0.3, Pull = 0.12, Snap = 1.62, Snapped = 1.7,
-					Skin = { 1.72, 2.16 }, Limb = { 2.14, 2.34 }, Ring = { 1.68, 2.1 }, Cool = { 2, 2.28 }, Sink = { 2.28, 2.72 }, All = 2.8,
+					Skin = { 1.72, 2.1 }, SkinIn = { 2.08, 2.16 }, Limb = { 2.14, 2.34 }, Ring = { 1.68, 2.1 }, Cool = { 2, 2.28 }, Sink = { 2.28, 2.72 }, All = 2.8,
 				},
-				-- At = place from the elbow or knee, as a share of the part above (+) or below (-) it; the last one is the only one on Lowest
-				Bands = { { At = -0.34, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
+				-- At = place from the elbow or knee, as a share of the shorter part, above (+) or below (-) it; Lean = degrees, gone once the limb is straight; the last one is the only one on Lowest
+				Bands = { { At = -0.36, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
 				Most = { [0] = 2, 4, 8, 12 }, -- limbs healing in full at once on this client, by quality; more play as on Lowest
 				Front = 0.95, Pane = 0.84, Walls = 0.32, -- how clear the limb itself, the dark near sides and the dark far walls are
-				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(250, 226, 164), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
-				Gold = "CastGold", Settle = "Verdigris", HotWhite = 0.35, CordDim = 0.22,
+				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(178, 156, 108), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
+				-- glowing pieces burn out to white in the game long before they look bright here: resting bands in Gold, CastGold only while one is pulled tight; cords well under the bands
+				Gold = "Gold", Hot = "CastGold", Settle = "Verdigris", CordDim = 0.32,
+				InnerTop = 0.12, -- studs bone and cords stay under the shoulder or hip end
+				LevelTo = { 25, 50 }, -- degrees the joint is bent: up to the first the lower band lies parallel to the others, from the second on square to its own part
 				BoneWide = 0.175, KnobWide = 0.36, KnobTall = 0.62, -- shares of the limb's thickness; Tall = of the knob's own width
 				Cords = { [0] = 0, 3, 5, 5 }, CordWide = 0.12, CordOut = 0.68, CordTurn = 0.7, CordStagger = 0.4, -- Wide in studs, Out = share of the half width, Turn in radians per part
-				BandOff = 0.012, BandLoose = 0.13, SinkDeep = 0.05, WedgeSize = 1.4, WedgeOver = 0.024, SkinWide = 0.975,
+				BandOff = 0.012, BandLoose = 0.13, SinkDeep = 0.05, WedgeSize = 1.4, WedgeOver = 0.024, SkinWide = 0.975, SkinIn = 0.03,
 				RingFrom = 1.2, RingTo = 2.3, RingThick = 0.8, RingLean = 8, -- widths of the limb; degrees
-				Lamps = 4, LampFrom = 2, LampRange = 5, LampLight = 0.9, -- lights alive at once, all without shadows
+				Lamps = 4, LampFrom = 2, LampRange = 5, LampLight = 0.6, -- lights alive at once, all without shadows
 				Crooked = { Arm = 26, Leg = 14 }, Past = 0.14, -- degrees the lower part stands off while it is broken; how far past straight it gives on the snap
 				Spare = 32,
 			},

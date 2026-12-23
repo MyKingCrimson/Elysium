@@ -40,9 +40,19 @@ end
 function CF.ToObjectSpace(a, b) return a:Inverse() * b end
 function CF.PointToObjectSpace(c, p) return c:Inverse() * p end
 function CF.VectorToWorldSpace(c, v) return turned(c, v) end
+function CF.VectorToObjectSpace(c, v) return vec(c.XVector:Dot(v), c.YVector:Dot(v), c.ZVector:Dot(v)) end
+function CF.Lerp(a, b, t) -- good enough for small turns: the axes are mixed and squared up again
+	local x, y = a.XVector:Lerp(b.XVector, t), a.YVector:Lerp(b.YVector, t).Unit
+	local z = x:Cross(y).Unit
+	return frame(a.Position:Lerp(b.Position, t), y:Cross(z), y, z)
+end
 local CFrame = {
 	new = function(x, y, z) return frame(if type(x) == "table" then x else vec(x or 0, y or 0, z or 0), vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)) end,
 	fromMatrix = function(p, x, y, z) return frame(p, x, y, z or x:Cross(y)) end,
+	fromAxisAngle = function(k, angle)
+		local c, s, d = math.cos(angle), math.sin(angle), 1 - math.cos(angle)
+		return frame(vec(0, 0, 0), vec(c + k.X * k.X * d, k.Y * k.X * d + k.Z * s, k.Z * k.X * d - k.Y * s), vec(k.X * k.Y * d - k.Z * s, c + k.Y * k.Y * d, k.Z * k.Y * d + k.X * s), vec(k.X * k.Z * d + k.Y * s, k.Y * k.Z * d - k.X * s, c + k.Z * k.Z * d))
+	end,
 	Angles = function(x, y, z)
 		local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
 		local o = vec(0, 0, 0)
