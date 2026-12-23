@@ -124,7 +124,11 @@ HEAD_SCALE, HEAD_AT, HEAD_TURN = 1.83, np.array((-.02, -9.9, 6.2)), math.radians
 
 
 def head_place(v):
-    v = np.asarray(v, float)
+    """Where the stooper's folds sit here. Nobody is under them, so their hem is drawn together into a crumpled slit."""
+    v = np.array(v, float)
+    shut = smooth_step(stooper.HEM + 1.7, stooper.HEM - .05, v[..., 2])
+    for k, share in ((0, .52), (1, .86)):
+        v[..., k] += (stooper.ROOT[k] - v[..., k]) * share * shut
     c, s = math.cos(HEAD_TURN), math.sin(HEAD_TURN)
     return HEAD_AT + HEAD_SCALE * np.stack([v[..., 0], v[..., 1] * c - v[..., 2] * s, v[..., 1] * s + v[..., 2] * c], -1)
 
@@ -185,13 +189,16 @@ def weigh_bow(v, side):
 FORELEG = ((2.4, -1.0, 18.0), (6.0, -4.2, 23.4), (9.4, -8.0, 25.2), (11.6, -13.5, 21.4), (12.6, -18.5, 15.2), (12.2, -22.2, 9.6), (11.2, -25.2, 3.4))
 FORE_RADIUS = ((0, .12, .3, .42, .55, .70, .80, .92, 1), (2.0, 2.7, 2.2, 1.75, 1.95, 1.35, 1.25, 1.05, .95))
 FORE_ROWS = 12
+FORE_FROM = .58  # share of the spine where they leave the chest
 FORE_JOINTS = (("", 0), ("Elbow", .40), ("Wrist", .74))
 FORE_BENDS = {"": (-8, 8), "Elbow": (-14, 14), "Wrist": (-12, 12)}
 
 
 @functools.lru_cache(None)
 def foreleg(side) -> TiledBody:
-    limb = Limb([np.array((side * x, y, z)) for x, y, z in FORELEG], [1.6] * len(FORELEG), 1.0, "arm")
+    p, _, _, si = (np.asarray(q) for q in SKIN.frame(np.array(FORE_FROM)))
+    path = [p + si * side * np.sign(si[0]) * 1.5, *(np.array((side * x, y, z)) for x, y, z in FORELEG[1:])]  # rooted deep in the chest, which sways to one side
+    limb = Limb(path, [1.6] * len(FORELEG), 1.0, "arm")
     line = limb.q[:, :3][::-1]  # from the claw up, so its plates point down
     first, last = line[0], line[-1]
     plane = np.cross(np.array((side * 9.4, -8.0, 25.2)) - last, first - last)
@@ -281,9 +288,12 @@ def mane(k):
     u = .93 - .042 * k
     s = 1 if k % 2 else -1
     p, n, d, si = (np.asarray(q) for q in SKIN.frame(np.array(u)))
-    b = np.asarray(SKIN.base(np.array(u), np.array(s * .13)))
-    side = si * s * np.sign(si[0])
-    path = [b + n * .5, b - n * 1.5 - d * 1.4 + side * .5, b - n * 1.9 - d * 5.2 + side * 1.1, b - n * 1.6 - d * 8.6 + side * 1.3]
+    long = np.linalg.norm(np.diff(SKIN.spine, axis=0), axis=1).sum()
+    free = max(0, 1 - k / 5)  # those on the hood stand up, the rest lie along the back
+    path = []
+    for back, high, wide in ((-.6, -.9, .10), (1.6, 1.0 + .4 * free, .16), (5.2, 1.7 + 1.6 * free, .30), (8.6, 1.9 + 2.6 * free, .42)):  # each point stands over the back below it
+        w = np.array(u - back / long)
+        path.append(np.asarray(SKIN.base(w, np.array(s * wide))) - np.asarray(SKIN.frame(w)[1]) * high)
     return path, crooked(path, .46).knuckles(path[1:3], (.35, .35))
 
 
@@ -384,7 +394,7 @@ def parts() -> list[dict]:
     back = lambda share: RIDGE_FROM + (RIDGE_TO - RIDGE_FROM) * share  # noqa: E731
     add("Ridge", "Limbs", RIDGE_SKIN.draw, lambda v: RIDGE_SKIN.weigh(lambda share, *_: chain(back(share), [u for _, u in SEGMENTS], [n for n, _ in SEGMENTS], .05)))
 
-    add("Mantle", "Front", functools.partial(stooper.draw_mantle, place=head_place, size=HEAD_SCALE, triangles=2600), functools.partial(stooper.weigh_mantle, place=head_place))
+    add("Mantle", "Front", functools.partial(stooper.draw_mantle, place=head_place, size=HEAD_SCALE, triangles=2600, deep=.3), functools.partial(stooper.weigh_mantle, place=head_place))
     for s, side in ((1, "Left"), (-1, "Right")):
         add(f"Bow{side}", "Front", functools.partial(draw_bow, side=s), functools.partial(weigh_bow, side=s))
         leg = foreleg(s)

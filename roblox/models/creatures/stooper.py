@@ -260,8 +260,8 @@ def mantle(u, th):
 LINING = ((.03, 1.01, .0), (.25, .86, .40), (.6, .84, 1.0), (.85, .74, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
 
 
-def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES):
-    """place = moves points to where another creature wears the same folds, size = how much bigger they are there."""
+def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES, deep=1.0):
+    """place = moves points to where another creature wears the same folds, size = how much bigger they are there, deep = how wide the inside is."""
     nu, nv = (300, 420) if fine else MANTLE_GRID
     v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
     v = place(v)
@@ -272,7 +272,7 @@ def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES
     nv = 40 if fine else 16
     hem = mantle(1, 2 * math.pi * np.arange(nv) / nv)[0]
     middle = np.array((*ROOT[:2], HEM))
-    inner = lambda i, j: (place(middle + (hem[j] - middle) * (LINING[i][1], LINING[i][1], 0) + np.array((0, 0, LINING[i][2]))), mix(HOLLOW, (1 - LINING[i][0]) ** 1.6 * (.75 + .25 * math.sin(16 * math.pi * j / nv))), ROUGH["flesh"])  # noqa: E731
+    inner = lambda i, j: (place(middle + (hem[j] - middle) * np.array((1, 1, 0)) * LINING[i][1] * (deep if i else 1) + np.array((0, 0, LINING[i][2]))), mix(HOLLOW, (1 - LINING[i][0]) ** 1.6 * (.75 + .25 * math.sin(16 * math.pi * j / nv))), ROUGH["flesh"])  # noqa: E731
     k = m.grid(len(LINING), nv, inner, (GAP, 0, GAP + 1.2 * size, 4 * size), closed=True, flip=True)
     m.fan([k(len(LINING) - 1, j) for j in range(nv)][::-1], place(middle + np.array((0, 0, 1.75))), mix(HOLLOW, 0), ROUGH["flesh"], (GAP * 2, 0, .2))
 
