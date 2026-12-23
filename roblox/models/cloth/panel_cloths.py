@@ -90,6 +90,18 @@ PANELS = {
     "ClawCoat": Cloth(7, (*pair(lo=6, hi=90, left=1.72, right=1.74, grow=1.04, flare=0.16, look="claws", dye="#2F5048", thread="#B99A6E"), *pair(lo=92, hi=179, left=1.74, right=1.76, grow=1.04, flare=0.20, look="claws", dye="#2F5048", thread="#B99A6E"))),
     # her Moonmarked: open in front, the hem one long crescent from the hip to the calf, the month along it in tin
     "CrescentCoat": Cloth(7, (*pair(lo=20, hi=100, left=0.42, right=1.22, grow=1.24, flare=0.36, look="moons", dye="#5E7086", thread="#C4CCDA", folds=2, depth=0.04), *pair(lo=98, hi=179, left=1.20, right=1.74, grow=1.30, flare=0.44, out=0.02, look="moons", dye="#5E7086", thread="#C4CCDA", folds=2, depth=0.04))),
+    # her Wolf: a short coat, open in front, edged with the wolf's own fur
+    "WolfCoat": Cloth(4, (*pair(lo=12, hi=92, left=0.62, right=0.76, grow=1.16, flare=0.28, look="furred", dye="#4A4A48", thread="#A8A49C"), *pair(lo=94, hi=179, left=0.78, right=0.70, grow=1.16, flare=0.28, look="furred", dye="#4A4A48", thread="#A8A49C"))),
+    # her Alpha Wolf: a long narrow black coat, the three scars of the old leader sewn into its hem
+    "AlphaCoat": Cloth(7, (*pair(lo=5, hi=90, left=1.70, right=1.76, grow=1.03, flare=0.15, look="scars", dye="#2C282C", thread="#B8B4B8"), *pair(lo=92, hi=179, left=1.76, right=1.80, grow=1.04, flare=0.20, look="scars", dye="#2C282C", thread="#B8B4B8"))),
+    # her Uruk: a skirt of fleece in tiers, one lock under the other
+    "FleeceSkirt": Cloth(6, (Panel(-88, 88, 1.40, 1.40, grow=1.18, flare=0.36, cols=5, look="fleece", dye="#CDBE9C", thread="#F2E8CE"), Panel(92, 268, 1.44, 1.44, grow=1.20, flare=0.40, cols=5, look="fleece", dye="#CDBE9C", thread="#F2E8CE"))),
+    # her Long Grudge: what is left of a quilted arming skirt
+    "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
+    # her Mourner: long grey linen, the hem burnt
+    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=179, left=1.74, right=1.78, grow=1.14, flare=0.30, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
+    "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
@@ -108,10 +120,15 @@ class Pelt:
     flare: float = 0.16
     point: float = 0.25  # how much longer its middle hangs than its edges
     ragged: float = 0.09
+    tail: float = 0.0  # studs the beast's tail hangs on below the middle
 
 
 PELTS = {
     "BearPelt": Pelt(0.86, 1.02, 2.50, Panel(0, 0, 2.50, 2.50, cols=5, look="pelt", dye="#35231A", thread="#7A5A3E")),  # her Bear: the beast's back, down to the knee
+    "WolfPelt": Pelt(0.74, 0.86, 2.30, Panel(0, 0, 2.30, 2.75, cols=5, look="pelt", dye="#5A5754", thread="#B4B0A8"), point=0.42, ragged=0.12, tail=0.45),  # her Wolf: head and back are one hide, the tail behind her knees
+    "AlphaPelt": Pelt(0.78, 0.98, 2.75, Panel(0, 0, 2.75, 3.25, cols=5, look="pelt", dye="#8E8A86", thread="#F4F0E8"), flare=0.34, point=0.38, ragged=0.12, tail=0.50),  # her Alpha Wolf: the white one, trailing to the ankle
+    "MendedCloak": Pelt(0.84, 1.10, 2.95, Panel(0, 0, 2.95, 2.95, cols=5, look="patched", dye="#4A4034", thread="#A8906A"), flare=0.30, point=0.06, ragged=0.10),  # her Long Grudge: more mending than cloak
+    "LeafCloak": Pelt(0.88, 1.24, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#3A3632", thread="#A6A19A"), flare=0.42, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
 }
 CAPES = ("ScarfCape", *PELTS)
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}}
@@ -145,6 +162,7 @@ def pelt_point(q: Pelt, a: float, t: float):
     long = q.long * (1 - q.point * abs(a) ** 2.2)
     lock = math.sin(round((a + 1) * 8) * 12.9898) * 43758.5453 % 1
     long -= q.ragged * (0.4 + lock) * (round((a + 1) * 8) % 2) * t ** 3
+    long += q.tail * math.exp(-((a / 0.17) ** 4)) * min(1.0, t * 1.2) ** 2
     wide = q.top + (q.foot - q.top) * t
     return a * wide, q.off + q.flare * t - 0.16 * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
 
@@ -375,6 +393,65 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         strand = soft(60, 5, 6)
         field = 0.42 + 0.85 * best + 0.30 * (strand - 0.5)
         ink = np.clip(0.34 * np.clip((best - 0.3) / 0.6, 0, 1) + 0.25 * (strand - 0.4) - 0.45 * np.clip((0.22 - np.abs(x)) / 0.16, 0, 1), 0, 0.7)  # darker along the spine
+    elif p.look == "scars":
+        ink = np.maximum(0.75 * band(edge, 0.040, 0.012), 0.45 * band(edge, 0.085, 0.006))
+        for k in range(3):  # three long cuts closed with silver thread
+            along = np.clip((foot - 0.22 - 0.07 * k) / (0.62 - 0.05 * k), 0, 1)
+            line = x - 0.14 * (k - 1) - 0.16 * (foot - 0.5) - 0.05 * np.sin(along * np.pi)
+            on = (along > 0) & (along < 1)
+            ink = np.maximum(ink, on * np.clip((0.012 - np.abs(line)) / 0.006, 0, 1))
+            rung = np.abs((foot / 0.075) % 1 - 0.5) * 0.075
+            ink = np.maximum(ink, 0.85 * on * np.clip((0.009 - np.abs(rung - 0.0)) / 0.005, 0, 1) * (np.abs(line) < 0.042))
+        field = 1 + 0.03 * np.sin(x * 170) * np.sin(y * 170)
+    elif p.look == "fleece":
+        tier = 0.27
+        k = np.floor(foot / tier)
+        up = foot / tier - k  # 0 at the points of a tier, 1 where the next one covers it
+        q = (x / 0.085 + 0.5 * k + 0.22 * np.sin(up * 4 + k)) % 1 - 0.5
+        lock = np.clip((1.02 - np.abs(q) * 2 / (0.25 + 1.2 * np.clip(up, 0, 0.6))) / 0.25, 0, 1)
+        field = (0.52 + 0.55 * lock) * (1.08 - 0.42 * np.clip((up - 0.55) / 0.45, 0, 1))
+        ink = 0.55 * lock * np.clip((0.7 - up) / 0.5, 0, 1) * (0.7 + 0.3 * np.sin(x * 190 + 8 * up))
+        ink = np.where(y < 0.10, 0, ink)
+    elif p.look == "burnt":
+        soft = np.asarray(Image.fromarray((np.random.default_rng(4).random((max(h // 22, 3), max(w // 14, 3))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+        ink = np.clip((0.30 + 0.34 * soft - foot) / 0.20, 0, 1)
+        ink = np.maximum(ink * 0.92, 0.35 * np.clip((0.75 - foot) / 0.6, 0, 1) * soft)
+        field = 1 + 0.06 * np.sin(x * 150) * (soft - 0.3)
+    elif p.look == "ruled":
+        ink = np.maximum(band(edge, 0.035, 0.016), 0.7 * band(edge, 0.075, 0.005))
+        row = foot / 0.085
+        n = np.floor(row)
+        word = (np.sin(x * 60 + n * 9) + np.sin(x * 23 + n * 4)) > -0.7
+        full = np.where(n % 7 == 3, x < 0, True)  # one line in seven was never written to its end
+        ink = np.maximum(ink, 0.75 * band(np.abs(row % 1 - 0.5) * 0.085, 0.0, 0.0055) * (edge > 0.13))
+        ink = np.maximum(ink, 0.55 * band(np.abs(row % 1 - 0.80) * 0.085, 0.0, 0.0085) * word * full * (edge > 0.15) * (foot < 1.0))
+    elif p.look == "patched":
+        best, tone_ = np.full((h, w), 9.0), np.ones((h, w))
+        for k in range(17):  # patch over patch, each sewn on with big stitches
+            cx, cy, a, b, turn = rng.uniform(-wide / 2, wide / 2), rng.uniform(0.35, long - 0.05), rng.uniform(0.12, 0.26), rng.uniform(0.12, 0.24), rng.uniform(-0.35, 0.35)
+            px, py = (x - cx) * np.cos(turn) + (y - cy) * np.sin(turn), (y - cy) * np.cos(turn) - (x - cx) * np.sin(turn)
+            d = np.minimum(a - np.abs(px), b - np.abs(py))
+            best = np.where(d > 0, d, best)
+            tone_ = np.where(d > 0, rng.choice((0.66, 0.82, 1.22, 1.42)), tone_)
+            ink = np.where(d > 0, 0, ink)
+            run = np.where(a - np.abs(px) < b - np.abs(py), py, px)
+            ink = np.maximum(ink, 0.9 * band(d, 0.0, 0.026) * (np.abs(run / 0.062 % 1 - 0.5) < 0.16))
+        field = tone_ * (0.72 + 0.28 * np.clip(best / 0.02, 0, 1)) * (1 + 0.05 * np.sin(x * 200) * np.sin(y * 200))
+        ink = np.maximum(ink, 0.6 * band(edge, 0.05, 0.007) * (np.abs((x + y) / 0.06 % 1 - 0.5) < 0.3))
+    elif p.look == "leaves":
+        size, tall = 0.30, 0.34
+        field = np.full((h, w), 0.35)
+        for r in range(int(long / 0.21) + 2, -1, -1):  # rows of dead leaves, each over the one below
+            for k in range(-7, 8):
+                cx = (k + 0.5 * (r % 2)) * size + 0.05 * np.sin(r * 3.3 + k * 5.1)
+                top = r * 0.21 - 0.12 + 0.04 * np.sin(k * 7.7 + r)
+                t = (y - top) / tall
+                lean = x - cx - 0.10 * np.sin(k * 2.9 + r * 1.7) * t
+                half = 0.155 * np.clip(np.sin(np.pi * np.clip(t, 0, 1) ** 0.75), 0, 1) ** 0.8
+                on = (t > 0) & (t < 1) & (np.abs(lean) < half)
+                vein = np.maximum(band(np.abs(lean), 0, 0.007), 0.5 * band(np.abs(((t * 6 - np.abs(lean) * 14) % 1) - 0.5) * 0.05, 0, 0.004))
+                field = np.where(on, (0.62 + 0.50 * t) * (0.85 + 0.25 * np.sin(k * 3.7 + r * 2.1)), field)
+                ink = np.where(on, np.maximum(0.55 * vein, 0.7 * np.clip((0.014 - (half - np.abs(lean))) / 0.008, 0, 1)), ink)
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]

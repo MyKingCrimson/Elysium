@@ -4,7 +4,8 @@ Purpose: Steel = open tourney helm with great wings; Mithral = a crown of twigs;
 folds run into the ponytail; Obsidian = wrap, veil and glass splinters; Gold = the sun behind the head; Platinum = a tilted helm with one long
 plume; Silver = a deep star hood; Cold Iron = a fur hat with slit goggles; Iron = a smith's face shield pushed up; Copper = a scarf between two spirals.
 Dependencies: plate.py, lady_kit.py (Y), armour_ladies.py (L), armour_ladies_noble.py (Q), armour_raised.py (R), armour_adamant.py, armour_mithral.py, armour_lady.py.
-Public API: HELMS {set name: builder}, HAIR {set name: "all" | "cap"} = all the hair shows, or only what is below the band; EARS_HIDDEN.
+Public API: HELMS {set name: builder}, HAIR {set name: "all" | "cap"} = all the hair shows, or only what is below the band; EARS_HIDDEN;
+RINGS = the silver rings round a tiefling's horns on the Platinum helm, one piece per horn shape.
 Space: as armour_smith.py; the face is a cylinder of radius 0.60 in front of the middle, the hair reaches Y.SNUG +- 0.75. Nothing stands
 out over the forehead by more than its own thickness.
 """
@@ -300,11 +301,14 @@ def gold_helm():
             return -0.018 * c.ink + N.beads(c.u * 2 * math.radians(arc) * 0.92, (c.v - 0.885) * 0.46, 0.062, 0.024) + 0.018 * smooth(0.96, 1.0, c.v)
         return K.surface(face, base, 21, [0, 0.4, 0.8, 1], Q.GO, relief=rays, layers=lambda c, h: [(c.ink, R.LAPIS)], thick=0.05, rims="btlr", back=True)
     parts.append(sun("Sun", 0.0))
-    for i in range(17):
-        a = math.radians(-arc + 6 + (2 * arc - 12) / 16 * i)
-        way, long = np.array((math.sin(a), 0.03, math.cos(a))), i % 2 == 0
+    # five rays over the crown and five at each side; the two openings between them let a tiefling's horns through
+    for i, turn in enumerate((-114, -101, -88, -75, -62, -24, -12, 0, 12, 24, 62, 75, 88, 101, 114)):
+        a = math.radians(turn)
+        way, long = np.array((math.sin(a), 0.03, math.cos(a))), i % 5 % 2 == 0
         root, tip = centre + way * 0.96 + (0, 0.04, 0), centre + way * (1.46 if long else 1.20) + (0, 0.06, 0)
         parts.append(shard(f"Ray{i}", tuple(root), tuple(tip), 0.165 if long else 0.150, Q.GO if long else replace(Q.GO, base="#B98A30"), (0, -1, 0.02), thick=0.045, belly=0.10, us=3, vs=(0, 0.12, 0.6, 1), rims="btlr", back=True, relief=lambda c: 0.022 * np.clip(1 - np.abs(c.u - 0.5) * 2, 0, 1)))
+    for s in (-1, 1):  # a bead in each opening
+        parts.append(disc(f"Opening{s}", tuple(centre + (s * 0.965 * math.sin(math.radians(43)), -0.02, 0.965 * math.cos(math.radians(43)))), (0, -1, 0.02), 0.080, [(1, -0.03), (0.92, 0.035), (0.66, 0.040), (0.55, 0.020), (0, 0.055)], Q.GO, 12, layers=lambda c, h: [(smooth(0.50, 0.60, c.v), R.LAPIS)]))
     peak = lambda th: 0.17 * np.clip(1 - near(th, 0) / 34, 0, 1) ** 1.3
     parts.append(limb("Diadem", [(0.235, 0.775, 0.718), (0.285, 0.790, 0.732), (0.335, 0.778, 0.722)], (-106, 106), 2.2, us=[-106, -80, -56, -34, -17, 0, 17, 34, 56, 80, 106], vs=3, tone=Q.GO, at=SNUG, rims="btlr", back=True, thick=0.04, high=peak, relief=lambda c: N.beads(c.x, c.eb - 0.030, 0.055, 0.020) + border(c, 0.014, 0.012, 0.010, "t")[0]))
     parts += [disc("GemRim", tuple(skin(0, 0.345, 0.035)), (0, -1, 0.05), 0.100, [(1, -0.02), (0.98, 0.03), (0.72, 0.035), (0, 0.0)], Q.GO, 12), disc("Gem", tuple(skin(0, 0.345, 0.045)), (0, -1, 0.05), 0.070, [(1, 0.0), (0.75, 0.035), (0, 0.05)], A.GEM, 10)]
@@ -342,14 +346,14 @@ def platinum_helm():
     for i in range(0, 10):
         helm += [disc(f"Pearl{i}{j}", knots(i, j), tuple(np.array(knots(i, j)) - (0, SNUG[1], knots(i, j)[2])), 0.026, [(1, -0.010), (0.7, 0.014), (0, 0.022)], Q.PL_RIM, 5) for j in range(1 + i % 2, 6, 2)]
     helm.append(roll("Hem", [knots(i, 5) for i in range(10)], 0.020, Q.PL_RIM, us=10, sides=4, relief=lambda c: 0.008 * np.abs(np.sin(c.y * 40))))
-    helm.append(disc("Clasp", (0.800, 0.02, 0.330), (1, -0.25, 0.1), 0.150, [(1, -0.03), (0.95, 0.03), (0.72, 0.035), (0.64, 0.012), (0, 0.012)], Q.PL_RIM, 14))
-    helm.append(disc("ClaspGem", (0.815, 0.015, 0.330), (1, -0.25, 0.1), 0.088, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 8))
+    helm.append(disc("Clasp", (0.775, 0.360, 0.330), (1, 0.28, 0.1), 0.150, [(1, -0.03), (0.95, 0.03), (0.72, 0.035), (0.64, 0.012), (0, 0.012)], Q.PL_RIM, 14))
+    helm.append(disc("ClaspGem", (0.790, 0.365, 0.330), (1, 0.28, 0.1), 0.088, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 8))
     pale, plum = replace(N.IVORY, base="#E9E2E4"), replace(N.PLUM, base="#6B4672", light="#B48EBC")
-    root = np.array((0.80, 0.06, 0.40))
+    root = np.array((0.775, 0.390, 0.40))  # behind the ear, where a Vanir's branches leave it free
     for i, (tone, pts, wide) in enumerate(((plum, ((0, 0, 0), (0.05, 0.16, 0.52), (0.04, 0.62, 0.86), (0.02, 1.16, 0.70), (0.0, 1.46, 0.10), (-0.02, 1.42, -0.62)), 0.42),
                                            (pale, ((0.05, -0.02, 0), (0.12, 0.10, 0.40), (0.14, 0.48, 0.66), (0.12, 0.94, 0.50), (0.10, 1.20, 0.02), (0.08, 1.20, -0.40)), 0.33),
                                            (plum, ((0.08, -0.03, -0.02), (0.17, 0.10, 0.24), (0.20, 0.40, 0.40), (0.18, 0.72, 0.22), (0.16, 0.90, -0.14)), 0.24))):
-        helm.append(feather(f"Plume{i}", [tuple(root + p) for p in pts], wide, tone, (1, -0.75, 0.25), us=5, count=12, light=pale if tone is plum else None, dark=None))
+        helm.append(feather(f"Plume{i}", [tuple(root + np.array(p) * (1, 0.86, 1)) for p in pts], wide, tone, (1, -0.75, 0.25), us=5, count=12, light=pale if tone is plum else None, dark=None))
     helm.append(disc("Gem", tuple(skin(0, 0.365, 0.035)), (0, -1, 0.05), 0.062, [(1, -0.02), (0.7, 0.03), (0, 0.045)], A.GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a)))))
     a, mid = math.radians(12), np.array((0, 0, 0.28))
 
@@ -489,14 +493,43 @@ def steel_helm():
     return parts
 
 
+# Where a tiefling's horns leave the Platinum helm, per horn shape, measured on the race meshes: each ring is
+# middle + a cos t + b sin t + c cos 2t + d sin 2t, so it follows the curve of the helm.
+HORN_FEET = {
+    "Ram": (((0.453, -0.352, 0.582), (-0.213, -0.192, -0.019), (0.093, -0.123, -0.195), (0.014, -0.013, 0.006), (0.004, 0.008, 0.006)),
+            ((-0.429, -0.365, 0.522), (-0.174, 0.170, -0.007), (-0.167, -0.062, -0.151), (-0.011, -0.005, -0.000), (0.000, -0.010, -0.003))),
+    "Swept": (((0.362, -0.471, 0.588), (-0.196, -0.076, 0.016), (0.049, -0.062, -0.109), (0.001, -0.003, 0.001), (0.004, -0.005, 0.004)),
+            ((-0.333, -0.459, 0.552), (-0.171, 0.085, -0.021), (-0.066, -0.033, -0.058), (0.000, 0.001, -0.002), (0.001, -0.001, -0.001))),
+    "Bull": (((0.555, -0.326, 0.511), (-0.147, -0.172, -0.001), (0.096, -0.066, -0.255), (0.008, -0.005, 0.017), (-0.002, -0.001, 0.006)),
+            ((-0.530, -0.316, 0.463), (-0.083, 0.170, 0.045), (-0.093, -0.114, -0.183), (-0.011, -0.006, 0.011), (-0.015, -0.012, 0.009))),
+    "Crown": (((0.268, -0.503, 0.602), (-0.186, -0.043, 0.007), (0.026, -0.067, -0.088), (-0.000, -0.002, 0.001), (0.001, -0.004, 0.003)),
+            ((0.551, -0.340, 0.597), (-0.121, -0.118, 0.014), (0.064, -0.029, -0.104), (0.003, -0.002, -0.000), (0.005, -0.002, 0.003)),
+            ((0.734, 0.020, 0.551), (-0.015, -0.156, 0.003), (0.039, 0.003, -0.103), (0.003, 0.000, 0.002), (0.001, 0.000, 0.001)),
+            ((-0.239, -0.482, 0.577), (-0.167, 0.068, -0.011), (-0.046, -0.050, -0.056), (0.000, -0.000, -0.001), (-0.000, -0.002, 0.001)),
+            ((-0.523, -0.321, 0.524), (-0.102, 0.103, -0.022), (-0.093, -0.010, -0.073), (-0.002, -0.001, -0.001), (0.002, -0.000, -0.002)),
+            ((-0.706, 0.017, 0.461), (-0.009, 0.134, 0.003), (-0.072, -0.003, -0.086), (-0.006, 0.000, 0.000), (-0.001, -0.002, -0.000))),
+}
+
+
+def platinum_rings(shape):
+    """A beaded silver ring round the foot of every horn, so it does not simply break through the helm."""
+    made = []
+    turn = np.linspace(0, 2 * math.pi, 15)
+    waves = np.stack([np.ones_like(turn), np.cos(turn), np.sin(turn), np.cos(2 * turn), np.sin(2 * turn)], axis=1)
+    for i, foot in enumerate(np.array(HORN_FEET[shape])):
+        made.append(roll(f"Ring{i}", [tuple(p) for p in waves @ foot], 0.032, Q.PL_RIM, us=15, sides=6, closed=True, relief=lambda c: 0.008 * np.abs(np.sin(c.y * 42))))
+    return made
+
+
 TUSKED = "ObsidianLadyTusks"  # the same headpiece with slits in the veil, for a wearer with tusks
 HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, TUSKED: partial(obsidian_helm, True), "GoldLady": gold_helm,
          "PlatinumLady": platinum_helm, "SilverLady": silver_helm, "ColdIronLady": coldiron_helm, "IronLady": iron_helm, "CopperLady": copper_helm}.items()}
+RINGS = {f"PlatinumLady{shape}Rings": partial(platinum_rings, shape) for shape in HORN_FEET}  # own pieces, worn with the Platinum helm by a tiefling with that horn shape
 HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady", TUSKED)}
 EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady", TUSKED)  # what covers the side of the head covers long ears too
 # the armour modules hold no helm for these sets; pack the heads from here
-BUILDERS = {name: {"Helm": build} for name, build in HELMS.items()}
+BUILDERS = {name: {"Helm": build} for name, build in (HELMS | RINGS).items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
 _T = S.tables(BUILDERS)  # also makes the pieces known to the shared workshop
-_T.size.update({name: 1024 for name in _T.items})
+_T.size.update({name: 256 if "Rings" in name else 1024 for name in _T.items})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
