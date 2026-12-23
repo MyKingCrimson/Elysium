@@ -53,13 +53,24 @@ def bone(name, path, r, us=9):
 
 
 def fell_helm():
-    """An iron crown, nine thin spires of unequal height with fire in the slits between them, and the lower jaw of a skull laid along her own."""
+    """An iron crown, long and short spires by turns over a ring of arches, fire in the slits of the long ones, and the lower jaw of a skull laid along her own."""
     parts = [limb("Band", [(0.260, 0.790, 0.732), (0.34, 0.812, 0.754), (0.44, 0.800, 0.744)], FULL, 2.2, us=25, vs=4, tone=BLACK, at=SNUG, rims="bt", back=True, thick=0.05, low=Y.nape(0.10), high=Y.nape(0.08), relief=lambda c: 0.014 * rim_of(c, 0.030, "bt"), layers=lambda c, h: [(rim_of(c, 0.028, "bt"), RIM)])]
-    for t, h in ((0, 0.86), (-32, 0.62), (32, 0.62), (-66, 0.74), (66, 0.74), (-104, 0.52), (104, 0.52), (-145, 0.58), (145, 0.58)):
-        a = np.array(W.skin(t, 0.36 - (0.06 if abs(t) > 90 else 0), 0.065))
-        o = np.array(out_at(t))
-        b = a + np.array((o[0] * 0.05, o[1] * 0.05 + 0.05, h))
-        parts.append(shard(f"Spire{t}", tuple(a), tuple(b), 0.235, BLACK, tuple(o), thick=0.06, belly=0.16, us=5, vs=(0, 0.2, 0.45, 0.75, 1), rims="btlr", back=True, relief=lambda c: ridge(np.abs(c.u - 0.5) * 0.23, 0.03, 0.022), layers=lambda c, h_: [(smooth(0.024, 0.014, c.e), RIM), (smooth(0.012, 0.006, np.abs(c.u - 0.5) * 0.2) * smooth(0.10, 0.2, c.v) * smooth(0.75, 0.55, c.v), FIRE)]))
+    tall = (0.92, 0.40, 0.62, 0.34, 0.76, 0.32, 0.56, 0.30, 0.50)  # from her brow to the nape, a long spire and a short one by turns
+    for i, h in enumerate(tall):
+        for s in ((1,) if i in (0, 8) else (-1, 1)):
+            t = s * 22.5 * i
+            a = np.array(W.skin(t, 0.40 - 0.09 * smooth(80, 150, abs(t)), 0.040))
+            o = np.array(out_at(t))
+            side = np.array((-o[1], o[0], 0.0))
+            at = lambda f, a=a, o=o, h=h: tuple(a + np.array((o[0] * 0.10 * f, o[1] * 0.10 * f + 0.05 * f, h * f)))
+            parts.append(roll(f"Spire{i}{s}", [at(0), at(0.30), at(0.34), at(0.38), at(1.0)], lambda u, long=i % 2 == 0: (1.0 if long else 0.72) * np.interp(u, [0, 0.29, 0.33, 0.39, 1], [0.070, 0.056, 0.078, 0.050, 0.003]), BLACK, us=[0, 0.29, 0.33, 0.39, 0.7, 1], sides=4))
+            if i % 2 == 0:  # fire burns in the slit of each long one
+                k = a + o * 0.062 + (0, 0, 0.05)
+                parts.append(shard(f"Slit{i}{s}", tuple(k), tuple(k + (0, 0, 0.17)), 0.040, FIRE, tuple(o), thick=0.012, belly=0.5))
+            if i < 8:  # low arches tie them together
+                t1 = s * 22.5 * (i + 1)
+                q = lambda f, z, t=t, t1=t1: tuple(W.skin(t + (t1 - t) * f, 0.44 - 0.09 * smooth(80, 150, abs(t + (t1 - t) * f)) + z, 0.045))
+                parts.append(roll(f"Arch{i}{s}", [q(0.05, 0.02), q(0.3, 0.13), q(0.5, 0.17), q(0.7, 0.13), q(0.95, 0.02)], 0.022, RIM, us=7, sides=5))
     # the jaw: bone along her own, teeth up to under her lip; the mouth stays free above it
     teeth = lambda c: smooth(0.030, 0.038, np.abs((c.u * 13) % 1 - 0.5) * c.width / 13) * smooth(0.16, 0.13, c.et)
     jaw = limb("Jaw", [(-0.670, 0.630, 0.655), (-0.55, 0.670, 0.690), (-0.42, 0.675, 0.680)], (-92, 92), 2.3, us=23, vs=4, tone=BONE, rims="btlr", back=True, thick=0.045, high=lambda th: 0.34 * smooth(48, 92, near(th, 0)), relief=lambda c: 0.012 * (noise(c.x, c.y, 5, 6) - 0.5) - 0.018 * teeth(c) + 0.010 * rim_of(c, 0.03, "blr"), layers=lambda c, h: [(0.85 * teeth(c), A.BLACK)])
@@ -79,7 +90,7 @@ def fell_torso():
         for s in (-1, 1):
             parts.append(bone(f"Rib{i}{s}", [body(s * w, z + 0.10, 0.075), body(s * w * 0.6, z + 0.05, 0.105), body(s * 0.055, z, 0.115)], 0.040, 8))
         parts.append(disc(f"Toggle{i}", body(0, z - 0.005, 0.120), (0, -1, 0), 0.052, [(1, -0.01), (0.85, 0.028), (0, 0.040)], RIM, 8))
-    parts.append(limb("Collar", [(0.76, 0.720, 0.590), (0.94, 0.720, 0.670), (1.14, 0.790, 0.760)], (16, 344), 2.6, us=21, vs=4, tone=WOOL, rims="btlr", back=True, thick=0.05, high=lambda th: 0.06 * smooth(90, 0, near(th, 180)), relief=lambda c: 0.012 * rim_of(c, 0.026, "tlr"), layers=lambda c, h: [(rim_of(c, 0.024, "tlr"), FIRE)]))
+    parts.append(limb("Collar", [(0.76, 0.720, 0.590), (0.86, 0.720, 0.650), (0.96, 0.770, 0.740)], (24, 336), 2.6, us=21, vs=4, tone=WOOL, rims="btlr", back=True, thick=0.05, high=lambda th: 0.24 * smooth(120, 30, near(th, 180)), relief=lambda c: 0.012 * rim_of(c, 0.026, "tlr"), layers=lambda c, h: [(rim_of(c, 0.024, "tlr"), FIRE)]))
     for i in range(4):  # the spine worn outside
         a = body(0, 0.60 - 0.26 * i, 0.09, True)
         parts.append(disc(f"Spine{i}", a, (0, 1, 0), 0.125, [(1, -0.04), (0.8, 0.040), (0.4, 0.070), (0, 0.060)], BONE, 6, back=True, edge=lambda d: 1 + 0.22 * np.cos(np.radians(d) * 2)))
@@ -154,7 +165,7 @@ def vessina_helm():
         foot = np.stack([0.93 * np.sin(th), SNUG[1] - 0.92 * np.cos(th) + 0.10, -0.92 - 0.22 * np.cos((2 * u - 1) * np.pi / 2)], -1)
         over = np.stack([0.90 * np.sin(th), SNUG[1] - 0.86 * np.cos(th), 0.10 + 0 * u], -1)
         w = v[..., None]
-        q = (1 - w) ** 2 * top + 2 * w * (1 - w) * (over + np.array((0, 0.10, 0.62))) + w ** 2 * foot
+        q = (1 - w) ** 2 * top + 2 * w * (1 - w) * (over + np.array((0, 0.20, 0.62))) + w ** 2 * foot
         return q + np.stack([0 * u, 0.045 * np.cos(u * 2 * np.pi * 8) * v, 0 * u], -1)
     edge_ = lambda c: smooth(0.075, 0.060, np.minimum(c.et, c.es))
     parts.append(K.surface("Veil", veil, 33, [0, 0.10, 0.22, 0.36, 0.52, 0.68, 0.84, 1], LACE, thick=0.025, rims="btlr", back=True, relief=lambda c: 0.010 * net(c) + 0.010 * edge_(c), layers=lambda c, h: [(0.75 * net(c), replace(WINE, base="#8E3A50")), (0.9 * edge_(c), GOLD)]))
@@ -237,29 +248,33 @@ def flower(name, at, out, r=0.12):
 
 
 def arrendell_helm():
-    """A bud: broad leaves grow up from the nape and temples and close over her head, the last ones not yet; from its tip one twig stands up in flower."""
-    vein = lambda c: 0.020 * np.abs(np.sin((c.v * 8 + np.abs(c.u - 0.5) * 5) * math.pi)) - 0.018 * smooth(0.03, 0.0, np.abs(c.u - 0.5))
-    parts = [limb("Base", [(0.28, 0.760, 0.705), (0.46, 0.760, 0.708), (0.62, 0.680, 0.640), (0.74, 0.480, 0.460), (0.79, 0.004, 0.004)], FULL, 2.2, us=19, vs=6, tone=replace(LEAF, base="#3E5A28"), at=SNUG, rims="b", thick=0.03, low=Y.nape(0.20), relief=lambda c: 0.0 * c.x)]
+    """A garland that never stopped growing: twisted vine lies tilted on her hair, thick with blossom over the left temple, thinning to buds behind the right ear, and ivy hangs from it into her hair."""
+    height = lambda t: 0.36 - 0.10 * (1 - math.cos(rad(t))) / 2 + 0.06 * math.sin(rad(t))  # higher on the side of the blossom
+    parts = []
+    for k in range(3):  # three vines, wound round one another
+        turn = lambda t, k=k: rad(t * 5 + 120 * k)
+        way = [tuple(np.array(W.skin(t, height(t) + 0.050 * math.sin(turn(t)), 0.040 + 0.034 * math.cos(turn(t))))) for t in np.linspace(-180, 180, 37)]
+        parts.append(roll(f"Vine{k}", way, 0.040 - 0.006 * k, WOOD if k != 1 else replace(WOOD, base="#7A5A36"), us=37, sides=4, relief=lambda c: 0.006 * np.sin(c.y * 40 + 4 * np.sin(c.u * 2 * math.pi))))
 
-    def petal(name, t, foot, top, wide, off, tone, open_=0.0):
-        """A leaf lying on the hair along the meridian t, from height foot to past the crown."""
-        def base(u, v):
-            z = foot + (top - foot) * np.sin(np.pi / 2 * np.clip(v, 0, 1)) ** 0.9
-            half = wide / 2 * np.interp(v, [0, 0.15, 0.45, 0.8, 1], [0.55, 0.95, 1.0, 0.62, 0.03])
-            r_in = np.interp(z, [-0.3, 0.3, 0.45, 0.62, 0.74, 0.82], [0.82, 0.79, 0.785, 0.70, 0.50, 0.16])
-            ang = np.radians(t) + (2 * u - 1) * half / np.maximum(r_in, 0.30)
-            r = r_in + off + 0.030 * (1 - (2 * u - 1) ** 2) + open_ * np.clip((v - 0.6) / 0.4, 0, 1) ** 1.6
-            return np.stack([r * np.sin(ang), SNUG[1] - r * 0.94 * np.cos(ang), z + open_ * 0.9 * np.clip((v - 0.6) / 0.4, 0, 1) ** 1.4], -1)
-        return K.surface(name, base, 7, [0, 0.15, 0.32, 0.5, 0.68, 0.84, 1], tone, thick=0.03, rims="btlr", back=True, relief=vein, layers=lambda c, h: [(0.8 * smooth(0.024, 0.012, c.e), YOUNG), (0.45 * smooth(0.02, 0.008, np.abs(c.u - 0.5) * 0.5), YOUNG)])
-    for i, t in enumerate((0, -52, 52, -104, 104, -156, 156)):
-        parts.append(petal(f"Outer{i}", t, 0.27 - (0.12 if abs(t) > 90 else 0) - (0.10 if abs(t) > 150 else 0), 0.80, 0.80, 0.020 + 0.018 * (i % 2), LEAF if i % 2 else replace(LEAF, base="#4E7430")))
-    for i, t in enumerate((-78, 78, 180, -26, 26, -130, 130)):
-        parts.append(petal(f"Low{i}", t, 0.10 if abs(t) in (78, 130, 180) else 0.26, 0.60 if abs(t) < 30 else 0.66, 0.46, 0.070, YOUNG if i % 2 else LEAF, 0.10 if abs(t) > 30 else 0.03))
-    twig = [(0.04, SNUG[1] + 0.05, 0.76), (0.10, SNUG[1] + 0.09, 1.00), (0.02, SNUG[1] + 0.13, 1.20), (0.10, SNUG[1] + 0.12, 1.42)]
-    parts += [Z.branch("Twig", twig, 0.062, WOOD, 11), Z.branch("Twig1", [(0.09, SNUG[1] + 0.09, 0.98), (0.26, SNUG[1] + 0.04, 1.10), (0.34, SNUG[1] + 0.02, 1.26)], 0.036, WOOD, 6), Z.branch("Twig2", [(0.03, SNUG[1] + 0.13, 1.17), (-0.14, SNUG[1] + 0.16, 1.27), (-0.20, SNUG[1] + 0.16, 1.40)], 0.032, WOOD, 6)]
-    y = SNUG[1]
-    parts += flower("Flower0", (0.10, y + 0.10, 1.47), (0.1, -0.5, 0.9), 0.150) + flower("Flower1", (0.35, y + 0.0, 1.30), (0.5, -0.7, 0.6), 0.120) + flower("Flower2", (-0.21, y + 0.14, 1.44), (-0.4, -0.7, 0.6), 0.120)
-    parts += [Z.leaf(f"Sprig{i}", a, b, 0.13, (0.1, -1, 0.3), YOUNG) for i, (a, b) in enumerate((((0.09, y + 0.09, 1.02), (-0.10, y + 0.02, 1.10)), ((0.22, y + 0.05, 1.07), (0.36, y + 0.02, 1.00)), ((0.05, y + 0.12, 1.28), (0.22, y + 0.10, 1.36)), ((-0.10, y + 0.15, 1.25), (-0.24, y + 0.12, 1.18))))]
+    def on(t, dz=0.0, off=0.09):
+        return np.array(W.skin(t, height(t) + dz, off))
+    for i, (t, dz, off, r) in enumerate(((58, 0.03, 0.115, 0.270), (22, 0.05, 0.085, 0.185), (96, 0.03, 0.110, 0.215), (40, 0.22, 0.060, 0.150), (78, 0.24, 0.055, 0.165), (132, 0.02, 0.10, 0.170), (-172, 0.03, 0.09, 0.130))):  # the blossom, biggest over the temple
+        out = np.array(out_at(t, 0.25 + 1.2 * dz))
+        parts += flower(f"Flower{i}", tuple(on(t, dz, off)), tuple(out), r)
+    for i, (t, dz) in enumerate(((-6, 0.05), (-34, 0.06), (-62, 0.05), (-112, 0.05), (-142, 0.04))):  # buds, still closed
+        a, o = on(t, 0.0, 0.07), np.array(out_at(t, 0.8))
+        o /= np.linalg.norm(o)
+        parts.append(roll(f"Bud{i}", [tuple(a), tuple(a + o * 0.05), tuple(a + o * 0.12), tuple(a + o * 0.17)], lambda u: np.interp(u, [0, 0.35, 0.7, 1], [0.020, 0.046, 0.034, 0.004]), PETAL if i % 2 else YOUNG, us=5, sides=6))
+    for i, (t, dt, dz, w) in enumerate(((6, -20, 0.05, 0.16), (-20, -20, -0.01, 0.15), (-48, -20, 0.05, 0.16), (-78, -20, -0.02, 0.17), (-98, -20, 0.06, 0.16), (-128, -20, -0.02, 0.17), (-158, -18, 0.05, 0.16), (150, 20, -0.04, 0.18), (112, 22, -0.13, 0.19), (62, -24, -0.13, 0.17), (76, 26, -0.13, 0.20), (36, -20, 0.20, 0.17), (100, 22, 0.20, 0.18))):  # leaves lie along the vine
+        parts.append(Z.leaf(f"Leaf{i}", tuple(on(t, 0.3 * dz, 0.060)), tuple(on(t + dt, dz * 1.25, 0.075)), w, out_at(t + dt / 2, 0.2), LEAF if i % 3 else YOUNG))
+    for i, (t, foot) in enumerate(((112, -0.86), (150, -1.02), (-150, -0.62))):  # ivy down into her hair
+        drop = [np.array(W.skin(t + 5 * math.sin(3.2 * f + i), height(t) - 0.02 + (foot - height(t)) * f, 0.075 + 0.05 * f)) for f in np.linspace(0, 1, 7)]
+        parts.append(roll(f"Ivy{i}", [tuple(q) for q in drop], lambda u: 0.020 - 0.010 * np.asarray(u), WOOD, us=9, sides=4))
+        for k in range(1, 7):
+            a, sway = drop[k], (1 if k % 2 else -1)
+            o = np.array(out_at(t))
+            side = np.array((-o[1], o[0], 0.0)) * sway
+            parts.append(shard(f"IvyLeaf{i}{k}", tuple(a), tuple(a + side * 0.13 + o * 0.03 + (0, 0, -0.10)), 0.135 - 0.008 * k, YOUNG if k % 3 == 0 else LEAF, tuple(o), thick=0.018, belly=0.45, us=3, vs=(0, 0.35, 0.7, 1), rims="btlr", back=True, layers=lambda c, h: [(0.6 * smooth(0.012, 0.005, np.abs(c.u - 0.5) * 0.1), YOUNG)]))
     return parts
 
 
@@ -485,9 +500,9 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"FellLady": [("ParadeCoat", "#FFFFFF")], "VessinaLady": [("PinnedSkirt", "#FFFFFF")], "ArrendellLady": [("LivingSkirt", "#FFFFFF")], "AesirLady": [("ScaleCoat", "#FFFFFF"), ("FurMantle", "#FFFFFF")], "GladiatorLady": [("PlatedKilt", "#FFFFFF")]}
-HAIR = {"FellLady": "all", "VessinaLady": "all", "ArrendellLady": "cap", "AesirLady": "cap", "GladiatorLady": "cap"}
-EARS_HIDDEN = ("ArrendellLady", "AesirLady", "GladiatorLady")
-EARS_ONLY = ("FellLady", "VessinaLady")
+HAIR = {"FellLady": "all", "VessinaLady": "all", "ArrendellLady": "all", "AesirLady": "cap", "GladiatorLady": "cap"}
+EARS_HIDDEN = ("AesirLady", "GladiatorLady")
+EARS_ONLY = ("FellLady", "VessinaLady", "ArrendellLady")
 HINGES = {}
 _T = S.tables(BUILDERS)
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
