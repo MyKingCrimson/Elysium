@@ -86,7 +86,7 @@ for name, line in pairs(ENTRIES) do
 		ready[name] = line
 		for _, piece in ipairs(PIECES) do
 			local set = string.match(name, "^(%w-)" .. piece .. "L?$")
-			if set then sets[set] = true end
+			if set and piece == "Torso" then sets[set] = true end -- a pack of helms alone leaves the bodies as they are
 		end
 	else
 		table.insert(waiting, name)
