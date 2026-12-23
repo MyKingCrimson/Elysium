@@ -259,6 +259,20 @@ for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
     PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
 LILAC = "#BBAAC4"
+PANELS |= {  # his Light and Mystic suits with a cut of their own (armour_cutsuits.py)
+    # Copper, light: the tails of his shirt, and the two ends of the sash on his left
+    "CopperDexSkirt": Cloth(5, (Panel(24, 42, 1.12, 1.30, grow=1.25, flare=0.36, out=0.10, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(42, 60, 1.46, 1.34, grow=1.25, flare=0.34, out=0.08, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(64, 296, 0.58, 0.58, grow=1.14, flare=0.32, cols=7, look="hide", dye=OCHRE, thread="#8A5E2C", folds=9, depth=0.05), Panel(-60, 20, 0.52, 0.52, grow=1.14, flare=0.30, cols=4, look="hide", dye=OCHRE, thread="#8A5E2C", folds=4, depth=0.05))),
+    # Copper, mystic: one long cloth lapped over in front, the green border climbing with it to the right hip
+    "CopperArcaneSkirt": Cloth(6, (Panel(-74, 36, 1.18, 1.88, grow=1.16, flare=0.40, out=0.06, cols=5, look="woven", dye=OCHRE, thread="#4E7A62", folds=4, depth=0.05), Panel(36, 160, 1.88, 1.90, grow=1.18, flare=0.42, cols=5, look="woven", dye=OCHRE, thread="#4E7A62", folds=5, depth=0.05), Panel(160, 286, 1.90, 1.80, grow=1.18, flare=0.42, cols=5, look="woven", dye=OCHRE, thread="#4E7A62", folds=5, depth=0.05))),
+    # Crimson, light: the jacket's skirt cut on the slant, short on the right and long on the left where it closes
+    "CrimsonSteelDexSkirt": Cloth(5, (Panel(-84, 40, 0.62, 1.44, grow=1.08, flare=0.28, out=0.05, cols=5, look="piped", dye="#3A2A2E", thread="#A8323A"), Panel(40, 178, 1.40, 0.84, grow=1.10, flare=0.30, cols=6, look="piped", dye="#3A2A2E", thread="#A8323A"), Panel(182, 274, 0.84, 0.62, grow=1.10, flare=0.28, cols=4, look="piped", dye="#3A2A2E", thread="#A8323A"))),
+    # Crimson, mystic: broad panels to the shin, each cut to one long point, red cloth in the gaps
+    "CrimsonSteelArcaneSkirt": Cloth(6, (*pair(lo=2, hi=62, left=1.28, right=1.28, grow=1.10, flare=0.30, out=0.06, tip=0.60, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=62, hi=121, left=1.32, right=1.32, grow=1.10, flare=0.32, out=0.06, tip=0.60, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=121, hi=179, left=1.36, right=1.36, grow=1.10, flare=0.34, out=0.06, tip=0.60, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=34, hi=92, left=1.10, right=1.10, grow=1.06, flare=0.24, tip=0.44, look="piped", dye="#5E1E28", thread="#C8505A"), *pair(lo=93, hi=150, left=1.14, right=1.14, grow=1.06, flare=0.24, tip=0.44, look="piped", dye="#5E1E28", thread="#C8505A"))),
+    # Platinum, light: a tailcoat's tails, nothing before the thighs
+    "PlatinumDexSkirt": Cloth(6, tails(lo=92, hi=178, left=0.86, right=1.86, grow=1.04, flare=0.26, cols=4, look="piped", dye="#5E3E64", thread="#D8D4D0", pleats=(0.42,))),
+    # Platinum, mystic: the robe to the ankle, the two ends of the stole hanging over it, a window in each
+    "PlatinumArcaneSkirt": Cloth(6, (*pair(lo=11, hi=39, left=1.56, right=1.56, grow=1.10, flare=0.38, out=0.09, cols=2, look="chapel", dye="#A895B2", thread="#DDD9D6"), Panel(-52, 52, 1.82, 1.82, grow=1.14, flare=0.32, cols=5, look="piped", dye="#4E3254", thread="#D8D4D0", folds=5, depth=0.04), Panel(54, 306, 1.86, 1.86, grow=1.18, flare=0.40, cols=8, look="piped", dye="#4E3254", thread="#D8D4D0", folds=11, depth=0.05))),
+}
 PANELS |= {  # the metals whose Light and Mystic suits have a cut of their own (armour_ladies_cutsuits.py)
     # Copper, light: the waistcoat's short skirts, and the two ends of the sash on her left
     "CopperDexLadySkirt": Cloth(5, (Panel(20, 40, 1.10, 1.30, grow=1.25, flare=0.36, out=0.10, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(40, 58, 1.42, 1.30, grow=1.25, flare=0.34, out=0.08, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(62, 298, 0.62, 0.62, grow=1.16, flare=0.36, cols=7, look="woven", dye="#6E4A32", thread="#C98A4A", folds=5, depth=0.04))),
@@ -886,8 +900,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
     elif p.look == "strap":  # stiff white webbing between two gold edges
         ink = np.maximum(np.clip((0.050 - np.abs(edge - 0.045)) / 0.006, 0, 1) * (edge > 0.012), 0.8 * band(np.abs(x), 0.0, 0.007))
         field = 1 - 0.35 * band(edge, 0.105, 0.012)
-    elif p.look == "windows":  # three tall lancets side by side, wine glass between silver bars
-        n, tall = 3, 0.68 * long
+    elif p.look in ("windows", "chapel"):  # three tall lancets side by side, wine glass between silver bars; or one window, violet
+        n, tall = (3, 0.68 * long) if p.look == "windows" else (1, 0.70 * long)
         q = np.abs((x / wide + 0.5) * n % 1 - 0.5) * wide / n
         up, half = foot - 0.13, wide / n / 2 - 0.040
         cut = half * np.clip(1 - np.clip((up - tall * 0.72) / (tall * 0.28), 0, 1) ** 1.7, 0, 1)
@@ -1133,8 +1147,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(ink, 0.8 * np.maximum(sewn, tack))
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
-    out = out + (rgb({"gothic": "#5E1830", "windows": "#74203A", "bronze": "#2E3E5E"}.get(p.look, "#E9C4BE")) - out) * rose[..., None]
-    if p.look in ("gothic", "windows"):
+    out = out + (rgb({"gothic": "#5E1830", "windows": "#74203A", "chapel": "#5A4A9C", "bronze": "#2E3E5E"}.get(p.look, "#E9C4BE")) - out) * rose[..., None]
+    if p.look in ("gothic", "windows", "chapel"):
         out = out + (rgb(p.thread) - out) * (0.92 * np.clip(ink, 0, 1))[..., None]
     if p.look == "flames":  # white, then ember, then gold at the points nearest the hem
         glow = np.clip(1.15 - foot / 0.5, 0, 1)[..., None]
