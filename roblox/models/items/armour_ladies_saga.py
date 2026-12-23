@@ -305,8 +305,8 @@ def coach_torso():
 def coach_pauldron():
     line = lambda c: smooth(0.040, 0.032, c.eb)
     parts = [L.leather_sleeve(COACH_GREEN)]
-    for i, (foot, r) in enumerate(((-0.10, 0.700), (0.12, 0.690), (0.34, 0.680))):
-        parts.append(limb(f"Cape{i}", [(foot, r + 0.02, r + 0.01), (0.52, 0.655 + 0.012 * (2 - i) * -1 + 0.012, 0.650), (0.70, 0.555, 0.550), (0.79 + 0.012 * i, 0.30, 0.30), (0.815 + 0.012 * i, 0.004, 0.004)], FULL, 4.2, us=21, vs=6, tone=COACH_GREEN, rims="b", back=True, thick=0.035, low=lambda th, k=0.36 - 0.10 * i: k * A.window(th, -90, 50, 24),
+    for i, (foot, r) in enumerate(((-0.10, 0.680), (0.12, 0.706), (0.34, 0.728))):
+        parts.append(limb(f"Cape{i}", [(foot, r + 0.02, r + 0.01), (0.52, 0.650 + 0.026 * i, 0.645 + 0.026 * i), (0.70, 0.550 + 0.022 * i, 0.545 + 0.022 * i), (0.79 + 0.012 * i, 0.30 + 0.01 * i, 0.30 + 0.01 * i), (0.815 + 0.012 * i, 0.004, 0.004)], FULL, 4.2, us=21, vs=6, tone=COACH_GREEN, rims="b", back=True, thick=0.035, low=lambda th, k=0.36 - 0.10 * i: k * A.window(th, -90, 50, 24),
                           relief=lambda c: 0.020 * np.abs(np.sin(c.u * math.pi * 9)) * smooth(0.7, 0.1, c.v) + 0.010 * line(c), layers=lambda c, h: [(line(c), COIN)]))
     return parts
 

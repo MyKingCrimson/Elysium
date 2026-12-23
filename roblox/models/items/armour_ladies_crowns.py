@@ -27,8 +27,8 @@ import armour_smith as A
 import lady_kit as Y
 import plate as K
 from armour_ladies_legend import arm_plate, body, cap, forearm, rad, shin, shoes
-from armour_ladies_myth import out_at, rim_of
-from armour_ladies_realms import GOLD, edge, knee, quilt
+from armour_ladies_myth import drawn_in, out_at, rim_of
+from armour_ladies_realms import GOLD, edge, knee, quilt, to_cheeks
 from armour_regalia import runes, shingle
 from armour_smith import FULL, near
 from plate import disc, groove, limb, noise, ridge, roll, shard, smooth
@@ -75,9 +75,6 @@ def fell_helm():
     teeth = lambda c: smooth(0.030, 0.038, np.abs((c.u * 13) % 1 - 0.5) * c.width / 13) * smooth(0.16, 0.13, c.et)
     jaw = limb("Jaw", [(-0.670, 0.630, 0.655), (-0.55, 0.670, 0.690), (-0.42, 0.675, 0.680)], (-92, 92), 2.3, us=23, vs=4, tone=BONE, rims="btlr", back=True, thick=0.045, high=lambda th: 0.34 * smooth(48, 92, near(th, 0)), relief=lambda c: 0.012 * (noise(c.x, c.y, 5, 6) - 0.5) - 0.018 * teeth(c) + 0.010 * rim_of(c, 0.03, "blr"), layers=lambda c, h: [(0.85 * teeth(c), A.BLACK)])
     parts.append(jaw)
-    for s in (-1, 1):
-        parts.append(disc(f"Hinge{s}", tuple(np.array(W.skin(s * 88, 0.0, 0.075))), out_at(s * 88), 0.095, [(1, -0.03), (0.9, 0.028), (0.6, 0.042), (0, 0.030)], RIM, 9))
-        parts.append(roll(f"Strut{s}", [tuple(W.skin(s * 88, 0.02, 0.06)), tuple(W.skin(s * 86, 0.18, 0.075)), tuple(W.skin(s * 82, 0.32, 0.06))], 0.034, RIM, us=5, sides=6))
     return parts + [disc("StoneRim", tuple(W.skin(0, 0.345, 0.085)), (0, -1, 0.05), 0.110, [(1, -0.03), (0.94, 0.032), (0.74, 0.036), (0.64, 0.012), (0, 0.0)], RIM, 6), disc("Stone", tuple(W.skin(0, 0.345, 0.092)), (0, -1, 0.05), 0.070, [(1, 0.0), (0.75, 0.036), (0, 0.050)], A.GEM, 8)]
 
 
@@ -258,8 +255,8 @@ def arrendell_helm():
 
     def on(t, dz=0.0, off=0.09):
         return np.array(W.skin(t, height(t) + dz, off))
-    for i, (t, dz, off, r) in enumerate(((58, 0.03, 0.115, 0.270), (22, 0.05, 0.085, 0.185), (96, 0.03, 0.110, 0.215), (40, 0.22, 0.060, 0.150), (78, 0.24, 0.055, 0.165), (132, 0.02, 0.10, 0.170), (-172, 0.03, 0.09, 0.130))):  # the blossom, biggest over the temple
-        out = np.array(out_at(t, 0.25 + 1.2 * dz))
+    for i, (t, dz, off, r) in enumerate(((50, 0.03, 0.115, 0.270), (16, 0.05, 0.085, 0.185), (96, 0.03, 0.110, 0.215), (30, 0.21, 0.060, 0.150), (78, 0.24, 0.055, 0.165), (132, 0.02, 0.10, 0.170), (-172, 0.03, 0.09, 0.130))):  # the blossom, biggest over the temple
+        out = np.array(out_at(t - 14, 0.25 + 1.2 * dz))
         parts += flower(f"Flower{i}", tuple(on(t, dz, off)), tuple(out), r)
     for i, (t, dz) in enumerate(((-6, 0.05), (-34, 0.06), (-62, 0.05), (-112, 0.05), (-142, 0.04))):  # buds, still closed
         a, o = on(t, 0.0, 0.07), np.array(out_at(t, 0.8))
@@ -275,7 +272,7 @@ def arrendell_helm():
             o = np.array(out_at(t))
             side = np.array((-o[1], o[0], 0.0)) * sway
             parts.append(shard(f"IvyLeaf{i}{k}", tuple(a), tuple(a + side * 0.13 + o * 0.03 + (0, 0, -0.10)), 0.135 - 0.008 * k, YOUNG if k % 3 == 0 else LEAF, tuple(o), thick=0.018, belly=0.45, us=3, vs=(0, 0.35, 0.7, 1), rims="btlr", back=True, layers=lambda c, h: [(0.6 * smooth(0.012, 0.005, np.abs(c.u - 0.5) * 0.1), YOUNG)]))
-    return parts
+    return drawn_in(parts, by=0.050, back=0.060)
 
 
 def arrendell_torso():
@@ -333,6 +330,7 @@ def arrendell_greave():
 # ===================================================================================== Aesir Runescale
 BRONZE, STEEL, BLUE, TAN = Z.AE_BRONZE, Z.AE_STEEL, Z.AE_BLUE, Z.AESIR.leather
 FUR = K.Tone("#A89C8A", "#EDE4D4", "#4A4036", rough=0.95, metal=0.0, streak=0.0, mottle=0.12, shine=0.0, edge=0.8)
+SOFT = L.H.tufts(FUR, 0.20, 0.060)
 
 
 def scale_paint(c, h):
@@ -343,7 +341,13 @@ def aesir_helm():
     """A smooth steel helm with a bronze boar ridge; two raven wings lie folded back along its sides, feathers pointing down behind the ears."""
     rows = [(0.270, 0.792, 0.734), (0.44, 0.795, 0.740), (0.62, 0.710, 0.665), (0.745, 0.500, 0.480), (0.815, 0.240, 0.235), (0.830, 0.004, 0.004)]
     low = lambda th: 0.08 * np.clip(1 - near(th, 0) / 50, 0, 1) - 0.36 * smooth(70, 104, near(th, 0))
-    skull = limb("Skull", rows, FULL, 2.3, us=[-180, -155, -130, -110, -92, -76, -60, -45, -30, -15, 0, 15, 30, 45, 60, 76, 92, 110, 130, 155, 180], vs=[0, 0.15, 0.32, 0.5, 0.7, 0.86, 1], tone=STEEL, at=SNUG, rims="b", back=True, thick=0.05, low=low, relief=lambda c: 0.008 * (noise(c.x, c.y, 5, 3) - 0.5) + 0.012 * smooth(0.012, 0.004, np.abs(np.abs(np.sin(c.u * 2 * math.pi)) - 0.72)) * 0)
+    def scroll(c):  # bronze inlaid in the steel on each side of the ridge: two lines, and lozenges between brow and crown
+        a, z = np.abs(c.P[..., 0]), c.P[..., 2]
+        lines = np.maximum(smooth(0.014, 0.008, np.abs(a - 0.185)), smooth(0.010, 0.005, np.abs(a - 0.225)))
+        k = ((c.P[..., 1] + 0.09) / 0.18) % 1 - 0.5
+        loz = np.abs(k) * 0.18 / 0.060 + np.abs(a - 0.33) / 0.075
+        return np.maximum(lines, smooth(1.0, 0.85, loz) * smooth(0.45, 0.62, loz)) * smooth(0.45, 0.48, z)
+    skull = limb("Skull", rows, FULL, 2.3, us=[-180, -155, -130, -110, -92, -76, -60, -45, -30, -15, 0, 15, 30, 45, 60, 76, 92, 110, 130, 155, 180], vs=[0, 0.15, 0.32, 0.5, 0.7, 0.86, 1], tone=STEEL, at=SNUG, rims="b", back=True, thick=0.05, low=low, relief=lambda c: 0.008 * (noise(c.x, c.y, 5, 3) - 0.5) + 0.016 * scroll(c), layers=lambda c, h: [(0.9 * scroll(c), BRONZE)])
     cut = lambda c: runes(c, 0.055, 0.095, 6) * smooth(0.03, 0.05, c.e)
     band = limb("Brow", [(0.262, 0.812, 0.754), (0.34, 0.826, 0.768), (0.425, 0.812, 0.755)], FULL, 2.3, us=25, vs=4, tone=BRONZE, at=SNUG, rims="bt", back=True, thick=0.045, low=lambda th: low(th) * 0.9, high=lambda th: low(th) * 0.9, relief=lambda c: 0.012 * rim_of(c, 0.024, "bt") - 0.016 * cut(c), layers=lambda c, h: [(cut(c), A.BLACK)])
     ridge_ = roll("Ridge", [(0, SNUG[1] - 0.80, 0.42), (0, SNUG[1] - 0.70, 0.66), (0, SNUG[1] - 0.36, 0.86), (0, SNUG[1] + 0.05, 0.92), (0, SNUG[1] + 0.46, 0.82), (0, SNUG[1] + 0.72, 0.56), (0, SNUG[1] + 0.80, 0.24)], lambda u: np.interp(u, [0, 0.08, 0.5, 0.92, 1], [0.040, 0.070, 0.090, 0.070, 0.030]), BRONZE, us=21, sides=8, relief=lambda c: 0.022 * np.abs(np.sin(c.y * 24)))
@@ -361,7 +365,7 @@ def aesir_helm():
             a, b = np.array(W.skin(s * (56 + 7 * i), 0.26 + 0.09 * i, 0.115)), np.array(W.skin(s * (92 + 8 * i), 0.10 + 0.13 * i, 0.180))
             parts.append(shard(f"Covert{s}{i}", tuple(a), tuple(b), 0.22, BRONZE, out_at(s * 80, 0.1), thick=0.03, belly=0.5, us=3, vs=(0, 0.35, 0.7, 1), blunt=0.25, rims="btlr", back=True, relief=vane))
         parts.append(disc(f"Boss{s}", tuple(W.skin(s * 56, 0.34, 0.125)), out_at(s * 56), 0.105, [(1, -0.05), (0.94, 0.030), (0.74, 0.036), (0.62, 0.012), (0, 0.040)], BRONZE, 12))
-        parts.append(limb(f"Cheek{s}", [(-0.46, 0.745, 0.715), (-0.20, 0.785, 0.735), (0.24, 0.800, 0.742)], tuple(sorted((s * 60, s * 92))), 2.3, us=5, vs=4, tone=STEEL, at=SNUG, rims="blr", back=True, thick=0.045, sides=lambda v: 9 * (1 - v) ** 1.5, **edge(BRONZE, 0.030, "blr")))
+        parts.append(to_cheeks(limb(f"Cheek{s}", [(-0.46, 0.745, 0.715), (-0.20, 0.785, 0.735), (0.24, 0.800, 0.742)], tuple(sorted((s * 60, s * 92))), 2.3, us=5, vs=4, tone=STEEL, at=SNUG, rims="blr", back=True, thick=0.045, sides=lambda v: 9 * (1 - v) ** 1.5, **edge(BRONZE, 0.030, "blr")), 0.655, 60, 92, 0.12))
     return parts + [disc("Stone", tuple(W.skin(0, 0.40, 0.095)), (0, -1, 0.05), 0.082, [(1, -0.01), (0.75, 0.038), (0, 0.054)], A.GEM, 10), disc("StoneRim", tuple(W.skin(0, 0.40, 0.085)), (0, -1, 0.05), 0.120, [(1, -0.03), (0.94, 0.030), (0.74, 0.034), (0.66, 0.010), (0, 0.0)], BRONZE, 12)]
 
 
@@ -391,7 +395,7 @@ def aesir_torso():
 def aesir_pauldron():
     """The mantle's fur over the shoulder, scales under it, a bronze arm ring."""
     fall = L.fringe_of("Fur", [(0.70 * math.sin(rad(t)) * 0.94, -0.70 * math.cos(rad(t)) * 0.94, 0.30 + 0.05 * math.sin(rad(t))) for t in range(-10, 191, 20)], 0.150, FUR, FUR, 25, 9)
-    return [Y.sleeve(BLUE, relief=quilt(0.18)), cap(FUR, lambda c: 0.05 * K.noise(c.x, c.y * 0.35, 9, 3), None, 0.34, 0.045), fall, arm_plate("Scales", BRONZE, [(-0.14, 0.640, 0.630), (0.10, 0.655, 0.645), (0.30, 0.640, 0.630)], lambda c: 0.8 * Z.runescale(c), lambda c, h: [(c.mark, A.BLACK)], lambda th: -0.05 * np.abs(np.sin(np.radians(np.asarray(th)) * 6)), 90), limb("Ring", [(-0.36, 0.572, 0.572), (-0.30, 0.592, 0.592), (-0.24, 0.572, 0.572)], FULL, 7, us=A.BOX, vs=3, tone=BRONZE, rims="bt", back=True, thick=0.035, relief=lambda c: 0.012 * np.sin(c.x * 34 + c.v * 5))]
+    return [Y.sleeve(BLUE, relief=quilt(0.18)), cap(FUR, SOFT["relief"], SOFT["layers"], 0.34, 0.045), fall, arm_plate("Scales", BRONZE, [(-0.14, 0.640, 0.630), (0.10, 0.655, 0.645), (0.30, 0.640, 0.630)], lambda c: 0.8 * Z.runescale(c), lambda c, h: [(c.mark, A.BLACK)], lambda th: -0.05 * np.abs(np.sin(np.radians(np.asarray(th)) * 6)), 90), limb("Ring", [(-0.36, 0.572, 0.572), (-0.30, 0.592, 0.592), (-0.24, 0.572, 0.572)], FULL, 7, us=A.BOX, vs=3, tone=BRONZE, rims="bt", back=True, thick=0.035, relief=lambda c: 0.012 * np.sin(c.x * 34 + c.v * 5))]
 
 
 def aesir_bracer():
@@ -423,20 +427,21 @@ def gladiator_helm():
     rows = [(0.262, 0.796, 0.738), (0.44, 0.795, 0.740), (0.62, 0.710, 0.665), (0.745, 0.500, 0.480), (0.815, 0.240, 0.235), (0.830, 0.004, 0.004)]
     curl = lambda c: smooth(0.018, 0.006, np.abs(np.hypot((np.abs(near(np.degrees(np.arctan2(c.P[..., 0], -c.P[..., 1])), 0) - 40)) * 0.0125, c.P[..., 2] - 0.50) - 0.10))
     parts = [limb("Skull", rows, FULL, 2.3, us=[-180, -155, -130, -112, -96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 96, 112, 130, 155, 180], vs=[0, 0.15, 0.32, 0.5, 0.7, 0.86, 1], tone=BRASS, at=SNUG, rims="b", back=True, thick=0.05, low=low, relief=lambda c: 0.018 * curl(c) + 0.014 * rim_of(c, 0.040, "b"), layers=lambda c, h: [(np.maximum(rim_of(c, 0.038, "b"), 0.9 * curl(c)), GOLD)])]
-    parts.append(limb("Brow", [(0.36, 0.812, 0.754), (0.44, 0.830, 0.772), (0.52, 0.795, 0.740)], (-78, 78), 2.3, us=15, vs=4, tone=GOLD, at=SNUG, rims="btlr", back=True, thick=0.045, sides=lambda v: 10 * v, high=lambda th: 0.16 * np.clip(1 - near(th, 0) / 30, 0, 1) ** 1.3, relief=lambda c: 0.016 * np.abs(np.sin(c.x * 15)) * smooth(0.02, 0.05, c.e)))
+    parts.append(limb("Brow", [(0.36, 0.806, 0.748), (0.43, 0.822, 0.762), (0.49, 0.800, 0.742)], (-78, 78), 2.3, us=19, vs=4, tone=GOLD, at=SNUG, rims="btlr", back=True, thick=0.045, sides=lambda v: 10 * v, high=lambda th: 0.05 * np.clip(1 - near(th, 0) / 30, 0, 1) ** 1.3, relief=lambda c: 0.016 * np.abs(np.sin(c.x * 15)) * smooth(0.02, 0.05, c.e)))
     y0 = SNUG[1] + 0.02
     holder = [(math.sin(rad(t)) * 0.80, y0, max(0.10 + 0.76 * math.cos(rad(t)), -1) + 0.0) for t in np.linspace(-82, 82, 17)]
     parts.append(roll("Holder", holder, 0.055, GOLD, us=21, sides=7, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 22))))
     for f in (-1, 1):
         def fan(u, v, f=f):
             t = np.radians(-80 + 160 * (u if f > 0 else 1 - u))
-            r = 0.80 + (0.50 - 0.16 * np.abs(np.sin(t)) ** 2 + 0.030 * np.sin(u * 97)) * v
-            return np.stack([np.sin(t) * r, y0 - f * (0.060 * np.sin(np.pi * np.clip(v * 0.9 + 0.08, 0, 1)) + 0.012) + 0.05 * v, 0.10 + np.cos(t) * (r - 0.04)], -1)
-        parts.append(K.surface(f"Crest{f}", fan, 41, 6, HORSE, thick=0.02, rims="t" if f > 0 else "", relief=lambda c: 0.022 * np.abs(np.sin(c.u * 150)) * smooth(0, 0.2, c.v), layers=lambda c, h: [(0.85 * smooth(0.035, 0.028, np.abs(c.v - 0.80)), LINEN)]))
+            r = 0.80 + (0.50 - 0.16 * np.abs(np.sin(t)) ** 2 + 0.012 * np.sin(u * 41)) * v
+            return np.stack([np.sin(t) * r, y0 - f * (0.085 * np.sin(np.pi * np.clip(v * 0.8 + 0.12, 0, 1)) + 0.010) + 0.05 * v, 0.10 + np.cos(t) * (r - 0.04)], -1)
+        parts.append(K.surface(f"Crest{f}", fan, 41, 6, HORSE, thick=0.055, rims="tlr", relief=lambda c: 0.016 * noise(c.u * 95, c.v * 1.5, 1.0, 4) + 0.010 * np.abs(np.sin(c.u * 50)) * c.v, layers=lambda c, h: [(0.75 * smooth(0.55, 0.95, c.v + 0.25 * (noise(c.u * 95, c.v * 1.5, 1.0, 4) - 0.5)), LINEN)]))
     for s in (-1, 1):
-        leaf = shard(f"Cheek{s}", tuple(W.skin(s * 82, 0.20, 0.045)), (s * 0.46, -0.60, -0.60), 0.44, BRASS, (s * 0.8, -0.6, 0), thick=0.045, belly=0.35, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="btlr", back=True, curl=-0.05, relief=lambda c: 0.014 * rim_of(c, 0.034), layers=lambda c, h: [(rim_of(c, 0.032), GOLD)])
+        point = lambda th, s=s: 0.36 * np.abs(near(th, s * 66) / 26) ** 1.5  # a leaf, its point beside the chin
+        leaf = to_cheeks(limb(f"Cheek{s}", [(-0.56, 0.745, 0.700), (-0.20, 0.785, 0.735), (0.24, 0.800, 0.742)], tuple(sorted((s * 48, s * 96))), 2.3, us=9, vs=5, tone=BRASS, at=SNUG, rims="blr", back=True, thick=0.045, low=point, sides=lambda v: 0 * v, relief=lambda c: 0.014 * rim_of(c, 0.034, "blr") + 0.016 * curl(c), layers=lambda c, h: [(rim_of(c, 0.032, "blr"), GOLD)]), 0.655, 60, 96, 0.14)
         parts += [leaf, disc(f"Boss{s}", tuple(W.skin(s * 86, 0.18, 0.090)), out_at(s * 86), 0.120, [(1, -0.05), (0.94, 0.032), (0.72, 0.038), (0.60, 0.012), (0, 0.050)], GOLD, 14)]
-    return parts + [disc("Sun", tuple(W.skin(0, 0.45, 0.115)), (0, -1, 0.1), 0.082, [(1, -0.01), (0.75, 0.038), (0, 0.054)], A.GEM, 10)]
+    return parts + [disc("Sun", tuple(W.skin(0, 0.43, 0.085)), (0, -1, 0.1), 0.082, [(1, -0.01), (0.75, 0.038), (0, 0.054)], A.GEM, 10)]
 
 
 def gladiator_torso():

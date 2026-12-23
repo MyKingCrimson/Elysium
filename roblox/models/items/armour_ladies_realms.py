@@ -431,7 +431,7 @@ def storm_helm():
             return np.stack([s * x, yy + y0 * 0, z - 0.10 * smooth(0.6, 1.0, q)], -1)
         parts.append(K.surface(f"Slope{s}", slope, 11, [0, 0.10, 0.22, 0.34, 0.48, 0.62, 0.76, 0.90, 1], COPPER, thick=0.06, rims="btlr", back=True, relief=tiled, layers=lambda c, h: [(np.maximum(rim_of(c, 0.045, "blr"), 0), REDCU)]))
     # the gable walls, in front a narrow arch over the brow, behind closed
-    parts.append(to_cheeks(limb("Hood", [(-0.62, 0.800, 0.720), (-0.10, 0.785, 0.715), (0.36, 0.775, 0.710), (0.62, 0.690, 0.645), (0.76, 0.44, 0.42), (0.80, 0.004, 0.004)], FULL, 2.3, us=[-180, -150, -120, -95, -76, -62, -52, -40, -20, 0, 20, 40, 52, 62, 76, 95, 120, 150, 180], vs=8, tone=WOOL, at=(0, 0.0), rims="b", back=True, thick=0.04, low=lambda th: 0.94 * smooth(64, 54, near(th, 0)), relief=Y.cloth(0.02)), 0.645, 60, 92, 0.42))
+    parts.append(to_cheeks(limb("Hood", [(-0.62, 0.800, 0.720), (-0.10, 0.785, 0.715), (0.36, 0.775, 0.710), (0.62, 0.690, 0.645), (0.76, 0.44, 0.42), (0.80, 0.004, 0.004)], FULL, 2.3, us=[-180, -150, -120, -95, -76, -62, -52, -40, -20, 0, 20, 40, 52, 62, 76, 95, 120, 150, 180], vs=8, tone=WOOL, at=(0, 0.0), rims="b", back=True, thick=0.04, low=lambda th: 0.94 * smooth(64, 54, near(th, 0)), relief=Y.cloth(0.02)), 0.640, 60, 92, 0.75))
     def shut(u, v):  # the wall behind, built of oak boards up to the ridge
         z = np.interp(v, [0, 1], [-0.52, 0.90])
         half = np.interp(z + 0.10, [-0.50, 0.12, 0.62, 1.04], [0.985, 0.900, 0.660, 0.0]) * 0.88 - 0.03
@@ -507,7 +507,7 @@ def deep_helm():
         def gate(u, v, us_=us_, lift=lift, back_=back_):
             th = np.interp(u, np.linspace(0, 1, len(us_)), us_)
             foot = 0.315 - 0.10 * smooth(40, 96, near(th, 0))
-            root = W.skin(th, foot, 0.035 + back_)
+            root = W.skin(th, foot, 0.055 + back_)
             top = lift(th)
             lean = np.stack([-0.10 * np.sin(np.radians(th)), 0.16 * np.cos(np.radians(th)) + 0.02, np.ones_like(th)], -1)
             return root + lean * (top * v)[..., None]
@@ -529,7 +529,7 @@ def deep_helm():
             y = -0.665 + 0.22 * x
             parts.append(braid(f"Braid{i}{s}", [(s * x * 0.92, y + 0.02, -0.58), (s * x, y - 0.085, -0.70), (s * x * 0.92, y - 0.17, -0.86), (s * x * 0.80, y - 0.20, zz)], 0.066 - 0.006 * i))
             parts.append(disc(f"Ring{i}{s}", (s * x * 0.80, y - 0.20, zz + 0.05), (0, 0, -1), 0.070, [(1, -0.05), (1, 0.03), (0.6, 0.045), (0, 0.045)], DEEP, 8, up=(0, 1, 0), back=True))
-    door = np.array(W.skin(0, 0.52, 0.035)) + (0, 0.03, 0)
+    door = np.array(W.skin(0, 0.52, 0.055)) + (0, 0.03, 0)
     parts += [disc("StoneRim", tuple(door), (0, -1, 0.16), 0.125, [(1, -0.03), (0.94, 0.034), (0.74, 0.038), (0.64, 0.012), (0, 0.0)], RUNE, 6), disc("Stone", tuple(door + (0, -0.008, 0)), (0, -1, 0.16), 0.080, [(1, 0.0), (0.75, 0.036), (0, 0.050)], A.GEM, 6)]
     return parts
 
