@@ -284,17 +284,6 @@ def _sky(marks, centre=None):
     return lambda c: R.sky(c, around(c, centre), c.P[..., 2], marks), STARS
 
 
-def silver_helm():
-    def crown(c):  # one large star sewn on the crown and a ring of small ones, one in every gore
-        x, y = c.P[..., 0], c.P[..., 1] - 0.08
-        far, turn = np.hypot(x, y), np.arctan2(y, x) / (2 * np.pi) * 6
-        a = (turn % 1 - 0.5) / 6 * 2 * np.pi
-        px, py = far * np.cos(a), far * np.sin(a)
-        c.orn = np.maximum.reduce([R.star(x, y, 0.200), R.star(px - 0.38, py, 0.085), smooth(0.020, 0.012, np.hypot(px - 0.50, np.abs(py) - 0.14))]) * (c.P[..., 2] > 0.62)
-        return 0.006 * c.orn
-    return dressed(Q.silver_helm(), {"Cap": (crown, painted(Q.SI))})
-
-
 def silver_torso():
     small = [(s * x, y, r) for s in (-1, 1) for x, y, r in ((0.17, 0.60, 0.030), (0.45, 0.60, 0.045), (0.72, 0.56, 0.028), (0.22, 0.19, 0.040), (0.45, 0.22, 0.022), (0.62, 0.24, 0.035))]
     back = [(s * x, y, r) for s in (-1, 1) for x, y, r in ((0.45, 0.62, 0.075), (0.72, 0.42, 0.045), (0.38, 0.24, 0.045), (0.60, 0.22, 0.020), (0.66, 0.66, 0.020))]
@@ -465,7 +454,7 @@ BUILDERS = {
     "IronLady": _set(L, "IronLady", Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Greave=iron_greave),
     "ColdIronLady": _set(L, "ColdIronLady", Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Cuisse=coldiron_cuisse, Greave=coldiron_greave),
     "CrimsonSteelLady": _set(L, "CrimsonSteelLady", Torso=crimson_torso, **L.Y.two_sided(crimson_cape, crimson_pauldron), Bracer=crimson_bracer, Cuisse=crimson_cuisse, Greave=crimson_greave),
-    "SilverLady": _set(Q, "SilverLady", Helm=silver_helm, Torso=silver_torso, **L.Y.two_sided(silver_shoulder, lambda: silver_shoulder(False)), Bracer=silver_bracer, Cuisse=silver_cuisse, Greave=silver_greave),
+    "SilverLady": _set(Q, "SilverLady", Torso=silver_torso, **L.Y.two_sided(silver_shoulder, lambda: silver_shoulder(False)), Bracer=silver_bracer, Cuisse=silver_cuisse, Greave=silver_greave),
     "GoldLady": _set(Q, "GoldLady", Helm=gold_helm, Torso=gold_torso, Pauldron=gold_pauldron, Bracer=gold_bracer, Cuisse=gold_cuisse, Greave=gold_greave),
     "PlatinumLady": _set(Q, "PlatinumLady", Torso=platinum_torso, Pauldron=platinum_shoulder, Bracer=platinum_bracer, Cuisse=platinum_cuisse, Greave=platinum_greave),
     "ObsidianLady": {piece: _glass(build) for piece, build in Q.BUILDERS["ObsidianLady"].items()} | dict(Torso=obsidian_torso),

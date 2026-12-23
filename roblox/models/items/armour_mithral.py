@@ -150,11 +150,11 @@ def her_helm():
     for s in (-1, 1):
         parts += [bud_leaf(f"In{s}", (8, 134), s * 33, 0.54, 0.036, 0.15, MI), bud_leaf(f"Out{s}", (4, 142), s * 64, 0.50, 0.046, 0.07, MI)]
         parts.append(blade(f"Ear{s}", (s * 0.690, -0.265, 0.27), (s * 0.655, -0.225, -0.19), 0.18, (s, -0.55, 0.05), curl=0.0, back=False))  # one leaf lies on each temple, before the ear
-        parts.append(blade(f"Brow{s}", (s * 0.04, -0.645, 0.265), (s * 0.40, -0.565, 0.47), 0.15, (s * 0.35, -1, 0.15), curl=0.0, vs=(0, 0.3, 0.65, 1), back=False))  # two small leaves close over the brow
+        parts.append(blade(f"Brow{s}", (s * 0.04, -0.622, 0.265), (s * 0.40, -0.548, 0.45), 0.15, (s * 0.35, -1, 0.15), curl=0.0, vs=(0, 0.3, 0.65, 1), back=False))  # two small leaves close over the brow
         parts += berries(f"Bud{s}", [((s * 0.735, -0.265, 0.285), (s, -0.55, 0))], 0.042)
     drop = lambda th: back(th) - 0.03 * np.clip(1 - near(th, 0) / 20, 0, 1)
     parts.append(limb("Circlet", [(0.245, 0.768, 0.712), (0.285, 0.788, 0.732), (0.325, 0.768, 0.712)], FULL, 2.2, us=17, vs=3, tone=WIRE, rims="bt", thick=0.03, at=SNUG, low=drop, high=drop, relief=lambda c: 0.35 * A.roped(c.y - c.height / 2, c.x, 0.05, 0.05, 0.10)))
-    return parts + brooch((0, -0.645, 0.265), (0, -1, 0.05), 0.045)
+    return parts + brooch((0, -0.630, 0.265), (0, -1, 0.05), 0.042)
 
 
 def bud_leaf(name, back, side, wide, lift, rise, tone):
@@ -165,8 +165,8 @@ def bud_leaf(name, back, side, wide, lift, rise, tone):
         b, f = np.radians(back[0] + (back[1] - back[0]) * v), np.radians(side * (1 - 0.35 * v) + (2 * u - 1) * np.degrees(np.interp(v, at, share) * wide / 2 / 0.74))
         d = np.stack([np.sin(f), -np.cos(f) * np.cos(b), np.cos(f) * np.sin(b)], -1)
         k = (np.abs(d) ** 2.2).sum(-1) ** (-1 / 2.2)
-        off = lift + 0.040 * np.interp(u, [0, 0.5, 1], [0, 1, 0])
-        p = np.array([0, SNUG[1], 0.24]) + d * (k[..., None] * np.array([0.758, 0.698, 0.575]) + off[..., None])
+        off = lift * np.interp(v, [0, 0.45], [0.25, 1]) + 0.030 * np.interp(u, [0, 0.5, 1], [0, 1, 0])  # flat on the brow, lifting only further back
+        p = np.array([0, SNUG[1], 0.24]) + d * (k[..., None] * np.array([0.752, 0.688, 0.575]) + off[..., None])
         t = np.clip((v - 0.45) / 0.55, 0, 1)
         return p + np.stack([0 * t, 0.16 * t ** 1.5, rise * t ** 1.8], -1)
     return K.surface(name, base, [0, 0.5, 1], at, tone, relief=lambda c: veined(c, c.x, c.height - c.y, np.minimum(c.es, c.et), 0.17), layers=lambda c, h: [(0.85 * smooth(0.70 * c.height, 0.0, c.y), ROOT), (0.32 * c.rib, ROOT), (c.bright, PALE)], thick=0.03, rims="lrbt", back=True)

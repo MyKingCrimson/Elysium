@@ -64,17 +64,22 @@ def phases(c, y, spots):
 
 
 def silver_helm():
-    """A close night-blue cap sewn with stars; a thin silver circlet with one star at the brow."""
-    def stars(c, h):  # sewn in two rows above the band; higher up the drawing narrows and would squeeze them
+    """A watchman's night cap: close on the head, drawn out behind into a slim tail that falls through the great moon, a star at its tip."""
+    rows = [(0.27, 0.755, 0.702), (0.42, 0.742, 0.690), (0.56, 0.650, 0.610), (0.66, 0.450, 0.430), (0.78, 0.270, 0.255), (1.05, 0.175, 0.165), (1.38, 0.095, 0.090), (1.50, 0.004, 0.004)]
+
+    def stars(c, h):  # sewn in rows, every row with as many stars as its round has room for
+        round_ = 2 * math.pi * np.interp(c.v, np.linspace(0, 1, len(rows)), [0.7 * r[1] + 0.3 * r[2] for r in rows])
         out = np.zeros_like(c.x)
-        for row, (y, count, r) in enumerate(((0.155, 16, 0.075), (0.265, 16, 0.045))):
-            p = ((c.u * count + 0.5 * row) % 1 - 0.5) * c.width / count
+        for row, (y, count, r) in enumerate(((0.12, 16, 0.070), (0.22, 16, 0.040), (0.36, 12, 0.062), (0.50, 8, 0.045), (0.68, 6, 0.060), (0.88, 4, 0.045), (1.08, 3, 0.055), (1.26, 2, 0.040))):
+            p = ((c.u * count + 0.5 * (row % 2)) % 1 - 0.5) * round_ / count
             out = np.maximum(out, smooth(1.0, 0.9, (np.abs(p) / r) ** 0.55 + (np.abs(c.y - y) / r) ** 0.55))
         return [(out, SI)]
-    parts = [Y.cap("Cap", NIGHT, relief=lambda c: 0.010 * smooth(0.02, 0.0, np.abs((c.u * 6 + 0.5) % 1 - 0.5) * c.width / 6) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5), layers=stars)]
+    seam = lambda c: 0.008 * smooth(0.02, 0.0, np.abs((c.u * 4 + 0.5) % 1 - 0.5) * c.width / 4) + 0.006 * (noise(c.x, c.y, 2.2, 4) - 0.5)
+    parts = [Y.swept(Y.cap("Cap", NIGHT, rows=rows, vs=[0, 0.10, 0.20, 0.30, 0.42, 0.55, 0.68, 0.80, 0.91, 1], relief=seam, layers=stars), 0.42, [(0, 0), (0.14, 0.05), (0.24, 0.35), (0.36, 0.95), (0.63, 1.90), (0.96, 2.60), (1.10, 2.70)], [(0, 0), (0.14, 0.04), (0.24, 0.16), (0.36, 0.26), (1.10, 0.26)])]
+    parts.append(star("TipStar", tuple(parts[0].moves[-1](np.array((0, Y.SNUG[1], rows[-1][0]))) + np.array((0, 0.02, -0.04))), (0, 1, 0.12), 0.150, SI))
     parts.append(Y.circlet("Band", SI, tall=0.09, relief=lambda c: border(c, 0.018, 0.014, 0.010, "bt")[0], layers=lambda c, h: [(smooth(0.012, 0.007, np.abs(c.y - c.height / 2)), NIELLO)]))
-    parts.append(star("BrowStar", (0, -0.640, 0.330), (0, -1, 0.10), 0.165, SI))
-    parts.append(disc("Gem", (0, -0.700, 0.336), (0, -1, 0.10), 0.040, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
+    parts.append(star("BrowStar", (0, -0.620, 0.320), (0, -1, 0.05), 0.150, SI, high=0.028))
+    parts.append(disc("Gem", (0, -0.655, 0.322), (0, -1, 0.05), 0.038, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
     return parts
 
 
@@ -193,11 +198,11 @@ def gold_helm():
     for i in range(13):
         a = math.radians(-108 + 18 * i)
         way, long = np.array((math.sin(a), 0.10, math.cos(a))), i % 2 == 0
-        root, tip = centre + way * 0.62 + (0, 0, 0), centre + way * (1.16 if long else 0.94)
+        root, tip = centre + way * 0.62 + (0, 0, 0), centre + way * (1.42 if long else 1.05)
         parts.append(shard(f"Ray{i}", tuple(root), tuple(tip), 0.150 if long else 0.125, GO if long else replace(GO, base="#B98A30"), (0, -1, 0.1), thick=0.04, belly=0.12, us=3, vs=(0, 0.2, 0.7, 1), rims="btlr", back=True, relief=lambda c: 0.026 * np.clip(1 - np.abs(c.u - 0.5) * 2, 0, 1)))
     arc = [tuple(centre + np.array((math.sin(t), 0.0, math.cos(t))) * 0.68) for t in np.radians(np.linspace(-118, 118, 21))]
     parts.append(roll("FanBand", arc, 0.055, GO, us=21, sides=6, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 40))))
-    parts += [disc("GemRim", (0, -0.645, 0.300), (0, -1, 0.05), 0.100, [(1, -0.02), (0.98, 0.03), (0.72, 0.035), (0, 0.0)], GO, 12), disc("Gem", (0, -0.655, 0.300), (0, -1, 0.05), 0.070, [(1, 0.0), (0.75, 0.035), (0, 0.05)], A.GEM, 10)]
+    parts += [disc("GemRim", (0, -0.628, 0.300), (0, -1, 0.05), 0.100, [(1, -0.02), (0.98, 0.03), (0.72, 0.035), (0, 0.0)], GO, 12), disc("Gem", (0, -0.638, 0.300), (0, -1, 0.05), 0.070, [(1, 0.0), (0.75, 0.035), (0, 0.05)], A.GEM, 10)]
     return parts
 
 
@@ -270,9 +275,10 @@ NET = replace(PLUM, base="#BBAAC4", light="#E8DEEC", dark="#7A6684")
 
 
 def platinum_helm():
-    """Small, low and quite smooth; a fine net set with pearls falls from it behind the left shoulder."""
-    rows = [(0.27, 0.755, 0.702), (0.34, 0.775, 0.768), (0.45, 0.780, 0.778), (0.59, 0.715, 0.725), (0.70, 0.500, 0.510), (0.760, 0.004, 0.004)]
-    parts = [Y.cap("Cap", PL, rows=rows, relief=lambda c: 0.0 * c.x, layers=lambda c, h: [(smooth(0.010, 0.005, np.abs(c.eb - 0.115)), PL_LINE)])]
+    """Smooth, and swept back over the head into one low point; a fine net set with pearls falls from it behind the left shoulder."""
+    rows = [(0.27, 0.755, 0.702), (0.42, 0.742, 0.690), (0.55, 0.665, 0.625), (0.65, 0.480, 0.455), (0.725, 0.270, 0.255), (0.775, 0.110, 0.105), (0.790, 0.004, 0.004)]
+    lines = lambda c, h: [(np.maximum(smooth(0.010, 0.005, np.abs(c.eb - 0.115)), smooth(0.011, 0.006, np.abs(c.P[..., 0])) * smooth(0.13, 0.15, c.eb)), PL_LINE)]
+    parts = [Y.swept(Y.cap("Cap", PL, rows=rows, vs=[0, 0.14, 0.28, 0.42, 0.57, 0.72, 0.88, 1], relief=lambda c: 0.016 * smooth(0.05, 0.0, np.abs(c.P[..., 0])) * smooth(0.13, 0.25, c.eb), layers=lines), 0.42, [(0, 0), (0.40, 0)], [(0, 0), (0.13, 0.05), (0.23, 0.20), (0.305, 0.44), (0.355, 0.68), (0.40, 0.80)])]
     parts.append(Y.circlet("Band", PL_RIM, tall=0.085, relief=lambda c: N.lattice(c, 0.085, 0.016, "bt"), layers=lambda c, h: [(0.8 * c.ink, PL_LINE)]))
 
     def net(c):
@@ -285,7 +291,7 @@ def platinum_helm():
                       bulge=lambda th, z: 0.050 * np.sin(np.radians(th) * 17) * smooth(0.40, -0.45, z), relief=net, layers=lambda c, h: [(np.maximum(c.line, c.hem), PL_RIM), (c.pearl, PL_RIM)]))
     parts.append(disc("Clasp", (0.700, -0.150, 0.330), (1, -0.35, 0), 0.105, [(1, -0.02), (0.95, 0.03), (0.70, 0.030), (0.62, 0.012), (0, 0.012)], PL_RIM, 12))
     parts.append(disc("ClaspGem", (0.712, -0.155, 0.330), (1, -0.35, 0), 0.062, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 8))
-    parts.append(disc("Gem", (0, -0.645, 0.290), (0, -1, 0.05), 0.058, [(1, -0.01), (0.7, 0.03), (0, 0.045)], A.GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a)))))
+    parts.append(disc("Gem", (0, -0.630, 0.290), (0, -1, 0.05), 0.055, [(1, -0.01), (0.7, 0.03), (0, 0.045)], A.GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a)))))
     return parts
 
 
@@ -376,14 +382,17 @@ def bound(name, z, half, tone=CORD, n=7, r=0.030, at=(0, 0), over=(0, 1, 0.0)):
 
 def obsidian_helm():
     """A wound head cloth held by a cord; five long shards swept back from the left temple."""
-    parts = [Y.cap("Wrap", WRAP, relief=lambda c: 0.034 * np.abs(np.sin(c.v * 9 + 2.2 * np.sin(c.u * 2 * math.pi + 0.6))) ** 0.7 * smooth(1.0, 0.8, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5), vs=6)]
+    parts = [Y.cap("Wrap", WRAP, relief=lambda c: 0.026 * np.abs(np.sin(c.v * 9 + 2.2 * np.sin(c.u * 2 * math.pi + 0.6))) ** 0.7 * smooth(1.0, 0.8, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5), vs=6)]
     parts.append(Y.circlet("Band", SOOT, tall=0.090, relief=lambda c: 0.026 * np.abs(np.sin((c.x + c.y * 0.9) * 34)), layers=lambda c, h: [(0.95 + 0 * c.x, CORD)]))
-    for i, (a, z, long, wide, up) in enumerate(((76, 0.42, 0.66, 0.23, 0.22), (92, 0.48, 0.84, 0.26, 0.38), (110, 0.42, 0.66, 0.24, 0.20), (84, 0.30, 0.50, 0.18, 0.02), (104, 0.27, 0.50, 0.19, -0.04))):
+    for i, (a, z, long, wide, up) in enumerate(((58, 0.40, 0.92, 0.26, 0.50), (80, 0.46, 1.06, 0.31, 0.72), (104, 0.42, 0.80, 0.28, 0.40), (74, 0.30, 0.72, 0.21, 0.12), (98, 0.26, 0.60, 0.20, -0.02))):
         r = math.radians(a)
         root = np.array((0.755 * math.sin(r), 0.10 - 0.70 * math.cos(r), z))
         tip = root + np.array((0.16, long, up))
         parts.append(shard(f"Shard{i}", tuple(root), tuple(tip), wide, OB, (1, -0.2, 0.25), thick=0.06, belly=0.35, us=5, vs=(0, 0.25, 0.6, 1), rims="btlr", back=True, relief=A.chipped(600 + i, 3, 0.30), layers=A.scarred))
-    parts += [disc("GemRim", (0, -0.640, 0.290), (0, -1, 0.05), 0.090, [(1, -0.02), (1, 0.03), (0.72, 0.035), (0, 0.0)], SOOT, 8), disc("Gem", (0, -0.650, 0.290), (0, -1, 0.05), 0.064, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 6)]
+    # the loose end of the cloth hangs from under the cord down the right side, ready to be drawn over the face in a storm
+    parts.append(limb("Drape", [(0.30, 0.770, 0.712), (0.05, 0.800, 0.760), (-0.25, 0.835, 0.810), (-0.56, 0.885, 0.870)], (-168, -72), 2.3, us=13, vs=6, sides=lambda v: 20 * v ** 1.3, tone=WRAP, at=Y.SNUG, rims="btlr", back=True, thick=0.03,
+                      bulge=lambda th, z: 0.040 * np.sin(np.radians(th) * 15) * smooth(0.30, -0.45, z), relief=lambda c: 0.012 * np.abs(np.sin(c.x * 11 + c.y * 2)), layers=lambda c, h: [(0.8 * smooth(0.012, 0.006, np.abs(c.eb - 0.10)), CORD)]))
+    parts += [disc("GemRim", (0, -0.625, 0.290), (0, -1, 0.05), 0.090, [(1, -0.02), (1, 0.03), (0.72, 0.035), (0, 0.0)], SOOT, 8), disc("Gem", (0, -0.635, 0.290), (0, -1, 0.05), 0.064, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 6)]
     return parts
 
 
