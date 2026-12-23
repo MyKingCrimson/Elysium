@@ -303,12 +303,12 @@ local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "al
 	WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "cap", MournerLady = "cap", LedgerLady = "deep",
 	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", OdinUnitLady = "deep",
 	CoachmanLady = "deep", UnnamedKingLady = "all", WyrmscaleLady = "deep", WallPaladinLady = "deep", InquisitorLady = "all", ViaticLady = "cap",
-	LeviathanLady = "cap", StormWallLady = "deep", AstorreLady = "all", FellLady = "all", VessinaLady = "all", ArrendellLady = "all",
+	LeviathanLady = "cap", StormWallLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all", ArrendellLady = "all",
 	AesirLady = "cap", GladiatorLady = "cap" }
 local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
 	DeerLady = "ears", MoonmarkedLady = "ears",
 	UrukLady = "ears", TideLady = "ears", FirstFlameLady = "ears", BornBetweenLady = "ears", NoctyrLady = "ears", UnnamedKingLady = "ears",
-	InquisitorLady = "ears", AstorreLady = "ears", FellLady = "ears", VessinaLady = "ears", ArrendellLady = "ears" }
+	InquisitorLady = "ears", AstorreLady = "ears", FellLegionLady = "ears", VessinaLady = "ears", ArrendellLady = "ears" }
 
 -- Under these the lower end of the Aesir antler's brace would hang out like a loose strap: it hides, the antler stays.
 local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }
@@ -348,7 +348,10 @@ local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true,
 	PackCoat = true, ScarCoat = true, TuftedSkirt = true, MendedSkirt = true, CinderRobe = true, RuledRobe = true, WovenCape = true,
 	LeafCape = true, RuledCape = true, FinRobe = true, EmberRobe = true, ClaimedSkirt = true, ArcadeRobe = true, NailedHide = true,
 	PorcelainSkirt = true, BoxCoat = true, TwigRobe = true, ShedSkirt = true, FinCape = true, FlameCape = true, ClaimedCape = true,
-	WindowCape = true, StrapCape = true, TrainCape = true, SpineCape = true } -- cloth kinds that hang behind the hips
+	WindowCape = true, StrapCape = true, TrainCape = true, SpineCape = true,
+	SunSurcoat = true, OathCoat = true, CoinCoat = true, RibCoat = true, TileSkirt = true, RuneApron = true, BoneCoat = true,
+	LaceCoat = true, LeafSkirt = true, BronzeCoat = true, TonguedKilt = true, SunCape = true, OathCape = true, StormCape = true,
+	BoneCape = true, RuneCape = true, LaurelCape = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 

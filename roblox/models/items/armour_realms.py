@@ -105,9 +105,15 @@ def paladin_bracer():
     return G.low_sleeve(WP_CREAM) + [G.vambrace(WP_STEEL, edged(), trim(WP_GOLD))] + vial("Vial", (0.68, 0, -0.30), (0.68, 0, 0.18), 0.055)
 
 
+def battlement(c):
+    """Studs above (+) or below (-) the city's battlements, which run round the shin."""
+    return c.P[..., 2] + 0.16 - 0.13 * (np.abs(((c.u * 14) % 1) - 0.5) < 0.27)
+
+
 def paladin_greave():
-    return G.greave(WP_STEEL, edged(sides="bt"), trim(WP_GOLD, "bt"), WP_CREAM) + [limb("Wall", [(0.44, 0.63, 0.67), (0.64, 0.635, 0.675)], (-52, 52), 5, us=7, vs=2, tone=WP_STEEL, rims="btlr", back=True, thick=0.05, relief=edged(), layers=trim(WP_GOLD))] + [
-        limb(f"Merlon{i}", [(0.62, 0.625, 0.665), (0.80, 0.62, 0.66)], (t - 9, t + 9), 5, us=3, vs=2, tone=WP_STEEL, rims="tlr", back=True, thick=0.05, layers=lambda c, h: [(smooth(0.026, 0.018, c.et), WP_GOLD)]) for i, t in enumerate((-40, 0, 40))]  # the city's battlements
+    wall = lambda c: 0.030 * smooth(0.010, -0.010, battlement(c)) + edged(sides="bt")(c)
+    gold = lambda c, h: [(np.maximum(smooth(0.020, 0.012, np.abs(battlement(c))), G.rim_of(c, 0.036, sides="bt")), WP_GOLD)]
+    return G.greave(WP_STEEL, wall, gold, WP_CREAM)
 
 
 # ===================================================================================== Inquisitor
@@ -174,9 +180,16 @@ def charm(name, kind, at, string=0.16):
     return parts
 
 
+def straw(c):
+    """Plaited straw: narrow rounds, the plait leaning one way in one and the other way in the next."""
+    row = c.y / 0.062
+    k = np.floor(row)
+    return 0.012 * np.sin(math.pi * (row - k)) ** 0.6 + 0.006 * np.sin(2 * math.pi * (c.u * 60 + (row - k) * np.where(k % 2, 0.9, -0.9)))
+
+
 def viatic_helm():
     """A wide straw-pale hat hung with charms; the face is open, as the road is."""
-    parts = [H.crown(VI_COAT, shade(VI_SAND, 1.1), H.HAT, lambda c: 0.012 * np.sin(c.y * 60) + 0.010 * np.sin(c.x * 40)), limb("Brim", [(0.12, 1.24, 1.26), (0.19, 0.98, 1.0), (0.27, 0.69, 0.71)], FULL, 2.1, us=25, vs=4, tone=shade(VI_SAND, 1.1), rims="b", back=True, thick=0.045, relief=lambda c: 0.012 * np.sin(c.y * 60) + groove(c.eb - 0.05, 0.012, 0.010)), H.hatband(VI_COAT, VI_COAT.lining)]
+    parts = [H.crown(VI_COAT, shade(VI_SAND, 1.1), H.HAT, straw), limb("Brim", [(0.12, 1.24, 1.26), (0.19, 0.98, 1.0), (0.27, 0.69, 0.71)], FULL, 2.1, us=25, vs=4, tone=shade(VI_SAND, 1.1), rims="b", back=True, thick=0.045, relief=lambda c: straw(c) + groove(c.eb - 0.05, 0.012, 0.010)), H.hatband(VI_COAT, VI_COAT.lining)]
     for i, t in enumerate((-158, -112, -84, -56, 56, 84, 112, 158)):
         parts += charm(f"Charm{i}", CHARMS[i], round_head(t, 1.18, 0.13, 1.01), 0.10 + 0.05 * (i % 3))
     parts += [disc("Badge", (0, -0.76, 0.40), (0, -1, 0.12), 0.13, [(1, -0.02), (0.92, 0.035), (0.7, 0.035), (0.62, 0.015), (0, 0.03)], VI_BRASS, 12)] + stone(VIATIC, (0, -0.785, 0.40), (0, -1, 0.12), 0.05)
@@ -221,11 +234,17 @@ def rope(name, path, r=0.036, us=10, closed=False):
     return roll(name, path, r, LE_ROPE, us=us, sides=6, closed=closed, relief=lambda c: 0.010 * np.sin(c.y * 60 + c.u * 2 * math.pi * 2))
 
 
+def socket(c):
+    """Studs from the rim of the calf's eye sockets, below 0 inside: long almonds, slanting down to the snout."""
+    a, z = (np.abs(near(heading(c), 0)) - 52) * 0.013, c.P[..., 2] - 0.44
+    return np.hypot(a * 0.72, (z - 0.35 * a) * 1.35) - 0.12
+
+
 def leviathan_helm():
     """A leviathan calf's skull: its snout juts over the brow, its teeth hang in front of the eyes' edge."""
     snout = lambda th, z: 0.34 * np.exp(-(near(th, 0) / 30) ** 2) * smooth(0.62, 0.30, z)
-    parts = [limb("Skull", [(0.17, 0.74, 0.78), (0.36, 0.76, 0.80), (0.60, 0.65, 0.69), (0.78, 0.36, 0.39), (0.83, 0.004, 0.004)], FULL, 2.5, us=[-180, -150, -120, -90, -64, -44, -28, -14, 0, 14, 28, 44, 64, 90, 120, 150, 180], vs=6, tone=LE_BONE, rims="b", back=True, thick=0.06, bulge=snout, relief=lambda c: boned(c) + groove(np.abs(c.P[..., 0]), 0.014, 0.014) * smooth(0.0, 0.1, c.v) - 0.05 * smooth(0.09, 0.05, np.hypot(np.abs(near(heading(c), 0) - 52) * 0.013, (c.P[..., 2] - 0.44) * 1.2)),
-                  layers=lambda c, h: [(smooth(0.09, 0.05, np.hypot(np.abs(near(heading(c), 0) - 52) * 0.013, (c.P[..., 2] - 0.44) * 1.2)), A.BLACK)])]
+    parts = [limb("Skull", [(0.17, 0.74, 0.78), (0.36, 0.76, 0.80), (0.60, 0.65, 0.69), (0.78, 0.36, 0.39), (0.83, 0.004, 0.004)], FULL, 2.5, us=[-180, -150, -120, -90, -64, -44, -28, -14, 0, 14, 28, 44, 64, 90, 120, 150, 180], vs=6, tone=LE_BONE, rims="b", back=True, thick=0.06, bulge=snout, relief=lambda c: boned(c) + groove(np.abs(c.P[..., 0]), 0.014, 0.014) * smooth(0.0, 0.1, c.v) - 0.06 * smooth(-0.01, -0.05, socket(c)) + 0.030 * smooth(0.05, 0.0, np.abs(socket(c) - 0.02)),
+                  layers=lambda c, h: [(smooth(-0.01, -0.04, socket(c)), A.BLACK)])]
     parts += [limb("Nape", [(-0.60, 0.79, 0.83), (-0.28, 0.73, 0.76), (0.22, 0.70, 0.72)], (62, 298), 2.6, us=13, vs=4, tone=LE_HIDE, rims="blr", back=True, thick=0.04, relief=lambda c: 0.030 * shingle(c, 0.16, 0.07))]
     for i, t in enumerate((-62, -46, -31, -17, 17, 31, 46, 62)):
         r = 0.74 + 0.30 * math.exp(-(t / 30) ** 2)
@@ -271,7 +290,7 @@ SW_STONE, SW_COPPER, SW_RED = metal("#565B62", A.ST, light="#B9C0C8", dark="#1C1
 
 
 def granite(c):
-    return 0.010 * noise(c.x, c.y, 9, 3) + border(c, 0.036, 0.022, 0.014)[0]
+    return 0.012 * noise(c.x, c.y, 3.5, 3) + border(c, 0.036, 0.022, 0.014)[0]
 
 
 def tiled(c):
@@ -281,6 +300,11 @@ def tiled(c):
 
 
 STORMWALL = look(SW_STONE, SW_COPPER, SW_RED, cloth("#2F4844"), leather("#3A3430"), "arch", granite, 8)
+
+
+def blocks(c):
+    """Courses of cut stone."""
+    return groove(np.minimum(np.abs(((c.y / 0.24) % 1) - 0.5) * 0.24, np.abs(((c.x / 0.42 + 0.5 * np.floor(c.y / 0.24 + 0.5)) % 1) - 0.5) * 0.42), 0.012, 0.014)
 
 
 def stormwall_helm():
@@ -295,7 +319,6 @@ def stormwall_helm():
 
 def stormwall_torso():
     flash = lambda c: smooth(0.050, 0.030, np.min([Q.stroke(c.P[..., 0], c.P[..., 2], *q) for q in ((0.20, 0.62, -0.10, 0.18), (-0.10, 0.18, 0.12, 0.14), (0.12, 0.14, -0.20, -0.42))], axis=0)) * (c.P[..., 1] < 0)
-    blocks = lambda c: groove(np.minimum(np.abs(((c.y / 0.24) % 1) - 0.5) * 0.24, np.abs(((c.x / 0.42 + 0.5 * np.floor(c.y / 0.24 + 0.5)) % 1) - 0.5) * 0.42), 0.012, 0.014)
     parts = G.robe(STORMWALL) + [G.shell(SW_STONE, lambda c: granite(c) + blocks(c) * smooth(0.10, 0.14, np.abs(c.P[..., 0])) + 0.040 * flash(c), lambda c, h: [(np.maximum(flash(c), G.rim_of(c, 0.036, sides="bt")), SW_RED)], keel=0.07)]
     parts += stone(STORMWALL, (0.02, -0.78, 0.18), (0, -1, 0), 0.10, 1.2)
     parts += [limb("RoofCollar", [(0.50, 1.045, 0.69), (0.72, 1.01, 0.64), (0.88, 0.76, 0.54)], FULL, 5, us=[-180, -149, -118, -90, -62, -31, 0, 31, 62, 90, 118, 149, 180], vs=4, tone=SW_COPPER, rims="b", back=True, thick=0.05, low=lambda th: 0.10 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=tiled, layers=lambda c, h: [(smooth(0.036, 0.028, c.eb), SW_RED)])]
@@ -309,11 +332,11 @@ def stormwall_pauldron():
 
 
 def stormwall_bracer():
-    return G.low_sleeve(STORMWALL.cloth) + [G.vambrace(SW_STONE, granite, trim(SW_RED)), plate(STORMWALL, "Tile", [(-0.34, 0.65, 0.65), (0.0, 0.66, 0.66), (0.34, 0.68, 0.68)], 90, 36, "block", SW_COPPER, n=5, us=7, belly=0.02, relief=tiled)]
+    return G.low_sleeve(STORMWALL.cloth) + [G.vambrace(SW_STONE, lambda c: granite(c) + blocks(c), trim(SW_RED)), plate(STORMWALL, "Tile", [(-0.34, 0.65, 0.65), (0.0, 0.66, 0.66), (0.34, 0.68, 0.68)], 90, 36, "block", SW_COPPER, n=5, us=7, belly=0.02, relief=tiled)]
 
 
 def stormwall_greave():
-    return G.greave(SW_STONE, granite, trim(SW_RED, "bt"), STORMWALL.cloth) + [limb("Eave", [(0.44, 0.71, 0.76), (0.60, 0.66, 0.70), (0.78, 0.585, 0.62)], (-64, 64), 4.5, us=11, vs=3, tone=SW_COPPER, rims="blr", back=True, thick=0.05, relief=tiled, layers=lambda c, h: [(smooth(0.036, 0.028, c.eb), SW_RED)])]
+    return G.greave(SW_STONE, lambda c: granite(c) + blocks(c), trim(SW_RED, "bt"), STORMWALL.cloth) + [limb("Eave", [(0.44, 0.71, 0.76), (0.60, 0.66, 0.70), (0.78, 0.585, 0.62)], (-64, 64), 4.5, us=11, vs=3, tone=SW_COPPER, rims="blr", back=True, thick=0.05, relief=tiled, layers=lambda c, h: [(smooth(0.036, 0.028, c.eb), SW_RED)])]
 
 
 # ===================================================================================== Astorre Deepguard
@@ -338,6 +361,7 @@ def astorre_helm():
     parts = [S.blockish("Skull", [(0.06, 0.72, 0.74), (0.44, 0.72, 0.74), (0.66, 0.60, 0.62), (0.80, 0.36, 0.38), (0.82, 0.004, 0.004)], AR_STONE, vs=5, relief=ASTORRE.skin["relief"], rims="b", thick=0.05, n=3.4),
              S.blockish("Neck", [(-0.60, 0.80, 0.84), (-0.24, 0.755, 0.785), (0.10, 0.725, 0.745)], AR_STONE, span=(38, 322), us=[38, 62, 90, 118, 149, 180, 211, 242, 270, 298, 322], vs=3, relief=ASTORRE.skin["relief"], rims="blr", back=True, thick=0.05, n=3.4),
              limb("RuneBand", [(0.12, 0.745, 0.765), (0.20, 0.765, 0.785), (0.30, 0.765, 0.785), (0.36, 0.745, 0.765)], FULL, 3.2, us=17, vs=4, tone=AR_IRON, rims="bt", thick=0.045, relief=lambda c: 0.016 * smooth(0.035, 0.03, np.minimum(c.eb, c.et)) - 0.018 * band(c), layers=lambda c, h: [(smooth(0.034, 0.028, np.minimum(c.eb, c.et)), AR_GOLD), (band(c), AR_GOLD)])]
+    parts += [S.blockish(f"Step{i}", [(z, r, r + 0.02), (z + 0.035, r + 0.02, r + 0.04), (z + 0.10, r + 0.012, r + 0.032), (z + 0.125, r - 0.05, r - 0.03)], AR_IRON, vs=4, n=3.4, rims="bt", thick=0.04, relief=lambda c: 0.016 * smooth(0.030, 0.024, np.minimum(c.eb, c.et)), layers=lambda c, h: [(smooth(0.030, 0.024, np.minimum(c.eb, c.et)), AR_GOLD)]) for i, (z, r) in enumerate(((0.43, 0.725), (0.60, 0.645)))]  # the halls' terraces go on up the crown
     parts += [plate(ASTORRE, f"Ridge{i}", [(0.30 + 0.05 * i, 0.745, 0.79 - 0.03 * i), (0.52 + 0.06 * i, 0.70, 0.76 - 0.03 * i), (0.74 + 0.05 * i, 0.42, 0.50)], 0, 22 - 6 * i, "block", AR_GOLD if i else AR_IRON, n=3, us=5, belly=0.02) for i in range(2)]
     waves = lambda a, z: smooth(0.012, 0.004, np.abs(((a + 0.10 * (z + 0.3)) / 0.10) % 1 - 0.5) * 0.10) * (z < -0.24 + 0.25 * np.clip(a - 0.2, 0, 1))
     brow = lambda a, z, c: 0.05 * smooth(0.055, 0.0, np.abs(z - 0.045 - 0.05 * a)) + 0.022 * (z < -0.24 + 0.25 * np.clip(a - 0.2, 0, 1))
@@ -420,7 +444,7 @@ def fell_bracer():
 
 
 def fell_greave():
-    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [roll(f"KneeRib{s}{i}", [(s * w, -0.60, z + 0.09), (s * w * 0.80, -0.67, z + 0.05), (s * 0.07, -0.72, z - 0.05)], lambda u: 0.050 * (1 - 0.45 * u), FE_BONE, us=6, sides=6) for s in (-1, 1) for i, (z, w) in enumerate(((0.46, 0.40), (0.62, 0.44), (0.78, 0.38)))]
+    return G.greave(FE_BLACK, edged(sides="bt"), trim(FE_EDGE, "bt"), FELL.cloth) + [roll(f"KneeRib{s}{i}", [(s * w, -0.60, z + 0.09), (s * w * 0.80, -0.67, z + 0.05), (s * 0.07, -0.72, z - 0.05)], lambda u: 0.050 * (1 - 0.45 * u), FE_BONE, us=6, sides=6) for s in (-1, 1) for i, (z, w) in enumerate(((0.46, 0.40), (0.62, 0.44), (0.78, 0.38)))] + [roll(f"ShinBone{i}", [(x, -0.655, -0.50), (x * 0.8, -0.70, -0.22), (x, -0.665, 0.06)], lambda u: 0.036 + 0.020 * np.abs(2 * u - 1) ** 3, FE_BONE, us=9, sides=6) for i, x in enumerate((-0.10, 0.10))]
 
 
 # ===================================================================================== Vessina Veil
@@ -472,8 +496,8 @@ def vessina_torso():
 
 
 def vessina_pauldron():
-    puff = limb("Puff", [(-0.36, 0.60, 0.60), (-0.10, 0.76, 0.75), (0.30, 0.79, 0.775), (0.62, 0.66, 0.66), (0.82, 0.32, 0.32), (0.86, 0.004, 0.004)], FULL, 3.0, us=17, vs=6, tone=VE_WINE, rims="b", back=True, thick=0.04, low=lambda th: 0.16 * A.window(th, -90, 38, 24), bulge=lambda th, z: -0.10 * A.window(th, -90, 38, 24),
-                relief=lambda c: 0.045 * np.abs(np.cos(c.u * math.pi * 9)) ** 0.7, layers=lambda c, h: [(smooth(0.020, 0.008, h) * smooth(0.95, 0.8, c.v), VE_COAT.lining)])
+    puff = limb("Puff", [(-0.36, 0.60, 0.60), (-0.10, 0.76, 0.75), (0.30, 0.79, 0.775), (0.62, 0.66, 0.66), (0.82, 0.32, 0.32), (0.86, 0.004, 0.004)], FULL, 3.0, us=17, vs=6, tone=VE_WINE, rims="b", back=True, thick=0.04, low=lambda th: 0.16 * A.window(th, -90, 38, 24), bulge=lambda th, z: -0.10 * A.window(th, -90, 38, 24) * smooth(0.80, 0.55, z),
+                relief=lambda c: 0.045 * np.abs(np.cos(c.u * math.pi * 9)) ** 0.7 * smooth(1.0, 0.75, c.v), layers=lambda c, h: [(smooth(0.020, 0.008, h) * smooth(0.88, 0.72, c.v), VE_COAT.lining)])
     return [H.arm(VE_COAT), puff, limb("Band", [(-0.44, 0.61, 0.61), (-0.38, 0.625, 0.625), (-0.32, 0.61, 0.61)], FULL, 5, us=A.BOX, vs=3, tone=GOLDEN, rims="bt", thick=0.03)]
 
 
@@ -494,7 +518,7 @@ def grain(c):
     for kx, ky in ((-0.22, 0.30), (0.26, 0.62)):
         px, py = x - kx * c.width, c.y - ky * c.height
         x = x + 0.06 * px / (0.10 + 8 * (px * px + py * py))
-    return 0.0075 * np.sin((x + y * 0.5) * 40 + 5.0 * noise(c.x * 0.7, c.y * 0.25, 2.2, 6)) * smooth(0.0, 0.04, c.e) + 0.012 * noise(c.x, c.y * 0.3, 6, 2)
+    return 0.011 * smooth(0.25, 0.85, noise(c.x * 1.4, c.y * 0.5, 2.6, 12)) * np.sin((x + y * 0.5) * 30 + 11.0 * noise(c.x * 0.7, c.y * 0.25, 2.2, 6)) * smooth(0.0, 0.04, c.e) + 0.012 * noise(c.x, c.y * 0.3, 6, 2)
 
 
 mossy = lambda c, h: [(0.95 * smooth(0.35, 0.75, noise(c.x, c.y, 2.0, 21) + 0.9 * smooth(0.12, 0.0, c.et) - 0.35), AD_MOSS)]
@@ -615,8 +639,8 @@ def aesir_bracer():
 
 
 def aesir_greave():
-    cut = lambda c: runes(c, 0.16, 0.17, 5)
-    return G.greave(AE_BRONZE, lambda c: edged(sides="bt")(c) - 0.016 * cut(c), lambda c, h: [(cut(c), A.BLACK)], AE_BLUE) + [G.knee_guard(AE_STEEL, "diamond", 0.16, 1.0, 34)]
+    cut = lambda c: runes(c, 0.44, 0.17, 5)
+    return G.greave(AE_BRONZE, lambda c: edged(sides="bt")(c) - 0.016 * cut(c), lambda c, h: [(cut(c), A.BLACK)], AE_BLUE) + [plate(AESIR, "Knee", [(0.40, 0.58, 0.62), (0.66, 0.585, 0.63), (0.92, 0.565, 0.60)], 0, 30, "shield", AE_STEEL, n=4.5, us=7, belly=0.02)] + [H.pelt("BootFur", [(-0.60, 0.665, 0.70), (-0.46, 0.675, 0.71), (-0.34, 0.62, 0.65)], FULL, AE_FUR, us=25, n=4.5, ragged=0.06, size=0.20)]
 
 
 # ===================================================================================== Auramvale Gladiator
@@ -643,6 +667,7 @@ def gladiator_helm():
             p[..., 0] = s * (0.095 - 0.025 * v)
             return p
         parts.append(K.surface(f"Comb{s}", side, 11, 3, GD_RED, rims="t", thick=0.05, flip=(s < 0), relief=lambda c: 0.014 * np.sin(c.x * 70), layers=lambda c, h: [(smooth(0.16, 0.13, c.v), GOLDEN)]))
+    parts.append(roll("CombTop", fin, 0.074, GD_RED, us=17, sides=7, relief=lambda c: 0.014 * np.sin(c.y * 70)))  # the hair closes over the ridge
     parts.append(roll("CombBase", [(0, y, z) for _, y, z in inner], 0.095, GOLDEN, us=11, sides=6))
     return parts + stone(GLADIATOR, (0, -0.76, 0.40), (0, -1, 0.15), 0.075)
 
@@ -660,7 +685,7 @@ def gladiator_torso():
         return front * (chest + belly) + (~front) * (0.030 * smooth(0.40, 0.0, np.abs(x - 0.40)) * smooth(-0.3, 0.2, z)) + border(c, 0.045, 0.026, 0.014, "bt")[0]
     parts = G.robe(GLADIATOR, G.folds(14, 0.04)) + [G.shell(GD_BRONZE, muscles, trim(GOLDEN, "bt", 0.045), keel=0.0)]
     for s in (-1, 1):
-        parts.append(ribbon(f"Cross{s}", [(s * 0.66, 0.40, 0.88), (s * 0.68, -0.10, 0.90), (s * 0.64, -0.60, 0.76), (s * 0.38, -0.765, 0.46), (0, -0.79, 0.14), (-s * 0.44, -0.755, -0.26), (-s * 0.80, -0.62, -0.54)], 0.15, GD_LEATHER, across=(0.72, 0, s * 0.70), us=11, vs=2, thick=0.035, rims="bt", flip=True, relief=lambda c: groove(c.eb - 0.02, 0.008, 0.006) + groove(c.et - 0.02, 0.008, 0.006) + rivets((c.x % 0.22) - 0.11, c.y - c.height / 2, [(0, 0)], 0.026, 0.018), layers=lambda c, h: [(np.hypot((c.x % 0.22) - 0.11, c.y - c.height / 2) < 0.028, GOLDEN)]))
+        parts.append(ribbon(f"Cross{s}", [(s * 0.66, 0.40, 0.88), (s * 0.68, -0.10, 0.90), (s * 0.64, -0.60, 0.76), (s * 0.38, -0.765, 0.46), (0, -0.79, 0.14), (-s * 0.44, -0.755, -0.26), (-s * 0.80, -0.62, -0.54)], 0.15, GD_LEATHER, across=(0.72, 0, -s * 0.70), us=11, vs=2, thick=0.035, rims="bt", back=True, flip=False, relief=lambda c: groove(c.eb - 0.02, 0.008, 0.006) + groove(c.et - 0.02, 0.008, 0.006) + rivets((c.x % 0.22) - 0.11, c.y - c.height / 2, [(0, 0)], 0.026, 0.018), layers=lambda c, h: [(np.hypot((c.x % 0.22) - 0.11, c.y - c.height / 2) < 0.028, GOLDEN)]))
     parts += [disc("Boss", (0, -0.825, 0.14), (0, -1, 0), 0.23, [(1, -0.04), (0.96, 0.045), (0.74, 0.055), (0.66, 0.025), (0, 0.06)], GOLDEN, 14, relief=lambda c: 0.022 * np.abs(np.sin(c.u * math.pi * 14)) * (c.v > 0.30))] + stone(GLADIATOR, (0, -0.875, 0.14), (0, -1, 0), 0.085)
     road = lambda c: smooth(0.012, 0.005, np.minimum(np.abs(((c.y / 0.085) % 1) - 0.5) * 0.085, np.abs(((c.x / 0.15 + 0.5 * np.floor(c.y / 0.085 + 0.5)) % 1) - 0.5) * 0.15))
     parts += [limb("RoadBelt", [(-0.78, 1.02, 0.63), (-0.64, 1.04, 0.665), (-0.44, 1.02, 0.63)], FULL, 5, us=17, vs=3, tone=GOLDEN, rims="bt", thick=0.045, relief=lambda c: border(c, 0.03, 0.02, 0.012, "bt")[0] - 0.012 * road(c), layers=lambda c, h: [(0.8 * road(c), A.BLACK)])]
@@ -682,7 +707,15 @@ def gladiator_bracer():
 
 
 def gladiator_greave():
-    return G.greave(GD_BRONZE, lambda c: edged(sides="bt")(c), trim(GOLDEN, "bt"), GD_RED)
+    def sun(c):
+        """A sun hammered out of the shin, half risen over a ground line."""
+        x, z = c.P[..., 0], c.P[..., 2] + 0.30
+        r, a = np.hypot(x, z), np.arctan2(x, z)
+        front = (c.P[..., 1] < 0) * (z > 0)
+        return front * np.maximum(smooth(0.13, 0.115, r), smooth(0.018, 0.006, np.abs(np.sin(a * 6)) * r / 6) * (r > 0.165) * (r < 0.30 + 0.05 * np.cos(a * 12)))
+    ground = lambda c: (c.P[..., 1] < 0) * smooth(0.016, 0.008, np.abs(c.P[..., 2] + 0.33)) * (np.abs(c.P[..., 0]) < 0.40)
+    mark = lambda c: np.maximum(sun(c), ground(c))
+    return G.greave(GD_BRONZE, lambda c: edged(sides="bt")(c) + 0.022 * mark(c), lambda c, h: [(np.maximum(mark(c), G.rim_of(c, 0.036, sides="bt")), GOLDEN)], GD_RED)
 
 
 # =====================================================================================
@@ -701,20 +734,21 @@ BUILDERS = {
     "Aesir": dict(Helm=aesir_helm, Torso=aesir_torso, Pauldron=aesir_pauldron, Bracer=aesir_bracer, Glove=lambda: G.gauntlet(AESIR), Cuisse=lambda: G.thigh(AE_BLUE), Greave=aesir_greave, Boot=_iron_shoe(AESIR, AE_BRONZE)),
     "Gladiator": dict(Helm=gladiator_helm, Torso=gladiator_torso, Pauldron=gladiator_pauldron, PauldronL=lambda: gladiator_pauldron(True), Bracer=gladiator_bracer, Glove=lambda: G.gauntlet(GLADIATOR), Cuisse=_cloth_leg(GD_RED), Greave=gladiator_greave, Boot=_iron_shoe(GLADIATOR, GD_BRONZE)),
 }
-DRAPES = {
-    "WallPaladin": [("ArmingSkirt", "#D8CCA8"), ("FoldedTabard", "#E4DAC0"), ("FoldedCape", "#D8CCA8")],
-    "Inquisitor": [("SplitSkirtLong", "#2E2A2E")],
-    "Viatic": [("ArmingSkirtCoins", "#FFFFFF")],
-    "Leviathan": [("ArmingSkirt", "#3E6264"), ("ArmCloakTorn", "#6A7E78")],
-    "StormWall": [("ArmingSkirt", "#3E5E58"), ("FoldedCape", "#3E6258")],
-    "Astorre": [("ArmingSkirt", "#7A4634"), ("FoldedTabard", "#7A4634")],
-    "FellLegion": [("ArmingSkirtLong", "#38423E"), ("FoldedCape", "#38483F")],
-    "Vessina": [("SplitSkirtLong", "#6A2234")],
-    "Arrendell": [("ArmingSkirt", "#66783E"), ("ArmCloakTorn", "#7E9450")],
-    "Aesir": [("ArmingSkirt", "#40557E"), ("FoldedCape", "#40557E")],
-    "Gladiator": [("ArmingSkirt", "#A83A2E"), ("FoldedCape", "#A8382C")],
+DRAPES = {  # each has its own drawn cloth (../cloth/panel_cloths.py)
+    "WallPaladin": [("SunSurcoat", "#FFFFFF"), ("SunCape", "#FFFFFF")],
+    "Inquisitor": [("OathCoat", "#FFFFFF"), ("OathCape", "#FFFFFF")],
+    "Viatic": [("CoinCoat", "#FFFFFF"), ("ArmCloakRoad", "#FFFFFF")],
+    "Leviathan": [("RibCoat", "#FFFFFF"), ("ArmCloakRib", "#FFFFFF")],
+    "StormWall": [("TileSkirt", "#FFFFFF"), ("StormCape", "#FFFFFF")],
+    "Astorre": [("RuneApron", "#FFFFFF")],
+    "FellLegion": [("BoneCoat", "#FFFFFF"), ("BoneCape", "#FFFFFF")],
+    "Vessina": [("LaceCoat", "#FFFFFF"), ("ArmCloakLace", "#FFFFFF")],
+    "Arrendell": [("LeafSkirt", "#FFFFFF"), ("ArmCloakLeaf", "#FFFFFF")],
+    "Aesir": [("BronzeCoat", "#FFFFFF"), ("RuneCape", "#FFFFFF")],
+    "Gladiator": [("TonguedKilt", "#FFFFFF"), ("LaurelCape", "#FFFFFF")],
 }
 HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name not in ("Viatic", "Leviathan")}
-G.seated(BUILDERS, DRAPES, ("Aesir",))  # its fur already covers the cape's top
+for _name, _tint in (("WallPaladin", "#C8BC9C"), ("FellLegion", "#262D2A"), ("Gladiator", "#8A2A22")):  # the band that holds the cape; on the others fur, a collar or a capelet lies over it
+    BUILDERS[_name]["Torso"] = lambda torso=BUILDERS[_name]["Torso"], tint=_tint: torso() + G.cape_seat(tint)
 _T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

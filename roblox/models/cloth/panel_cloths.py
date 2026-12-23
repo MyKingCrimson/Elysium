@@ -131,6 +131,28 @@ PANELS = {
     "TwigRobe": Cloth(6, tails(lo=36, hi=178, left=1.86, right=1.86, grow=1.20, flare=0.30, cols=5, look="garland", dye="#C2C2BC", thread="#B08A3C", pleats=(0.17, 0.62))),
     # his Shed Scale: a skirt of keeled scales to the knee
     "ShedSkirt": Cloth(4, tails(lo=36, hi=178, left=1.40, right=1.40, grow=1.18, flare=0.25, cols=4, look="wyrm", dye="#5E3024", thread="#D08A54")),
+    # his Wall Paladin: a quilted surcoat to the ankle, open in front beside its own tabard, the Wall's sun low on that
+    "SunSurcoat": Cloth(6, (*tails(lo=44, hi=178, left=1.78, right=1.78, grow=1.18, flare=0.28, cols=4, look="sun", dye="#C8BC9C", thread="#B8903A", pleats=(0.17, 0.38)), Panel(-30, 30, 1.66, 1.66, grow=1.08, flare=0.24, cols=3, look="sun", dye="#D2C7A8", thread="#B8903A"))),
+    # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
+    "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
+    # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
+    "CoinCoat": Cloth(5, tails(lo=36, hi=178, left=1.62, right=1.62, grow=1.20, flare=0.28, cols=4, look="tokens", dye="#8E7450", thread="#5E6B58", pleats=(0.17, 0.38))),
+    # his Leviathan: oilskin to the shin, the calf's ribs laced across it
+    "RibCoat": Cloth(5, tails(lo=34, hi=178, left=1.62, right=1.62, grow=1.18, flare=0.27, cols=5, look="ribs", dye="#2F5254", thread="#C8BC9C")),
+    # his Storm Wall: rows of copper tiles to the knee, split for the stairs
+    "TileSkirt": Cloth(4, tails(lo=34, hi=178, left=1.30, right=1.30, grow=1.20, flare=0.30, cols=4, look="tiles", dye="#4E8A74", thread="#A8603A")),
+    # his Astorre: bands of runes, square to the knee, a narrower one before
+    "RuneApron": Cloth(4, (*tails(lo=40, hi=178, left=1.30, right=1.30, grow=1.14, flare=0.28, cols=4, look="runebands", dye="#5A4A3C", thread="#B07A34"), Panel(-32, 32, 1.36, 1.36, grow=1.04, flare=0.24, cols=3, look="runebands", dye="#4C4A50", thread="#B07A34"))),
+    # his Fell-Legion: a long black coat, rib bones down its open edges, green thread in the seams
+    "BoneCoat": Cloth(6, tails(lo=34, hi=178, left=1.90, right=1.90, grow=1.18, flare=0.27, cols=5, look="fell", dye="#262D2A", thread="#3C9A66", pleats=(0.17, 0.38))),
+    # his Vessina: a courtier's coat, full pleats behind, lace along the hem
+    "LaceCoat": Cloth(6, tails(lo=36, hi=178, left=1.84, right=1.84, grow=1.22, flare=0.32, cols=5, look="lacehem", dye="#6A2234", thread="#C9A25A", pleats=(0.17, 0.38, 0.62))),
+    # his Arrendell: living leaves to the knee
+    "LeafSkirt": Cloth(4, tails(lo=34, hi=178, left=1.42, right=1.42, grow=1.20, flare=0.30, cols=5, look="leaves", dye="#5A7F36", thread="#CFE69A")),
+    # his Aesir: a bronze scale coat to the shin, blue wool under its last row
+    "BronzeCoat": Cloth(5, tails(lo=34, hi=178, left=1.58, right=1.58, grow=1.18, flare=0.27, cols=5, look="bronze", dye="#8E6230", thread="#E8BC74")),
+    # his Gladiator: leather tongues with bronze plates, deep enough to cover the thigh, and the long end of a red sash before
+    "TonguedKilt": Cloth(4, (*tails(lo=32, hi=178, left=1.16, right=1.16, grow=1.20, flare=0.28, cols=5, look="pteruges", dye="#6A4026", thread="#C99A4E"), Panel(-26, 22, 1.52, 1.52, grow=0.96, flare=0.24, cols=3, look="sash", dye="#8A2A22", thread="#C99A4E"))),
     # her Bear: a slim coat of green felt to the ankle, a row of claws over the hem
     "ClawCoat": Cloth(7, (*pair(lo=6, hi=90, left=1.72, right=1.74, grow=1.04, flare=0.16, look="claws", dye="#2F5048", thread="#B99A6E"), *pair(lo=92, hi=179, left=1.74, right=1.76, grow=1.04, flare=0.20, look="claws", dye="#2F5048", thread="#B99A6E"))),
     # her Moonmarked: open in front, the hem one long crescent from the hip to the calf, the month along it in tin
@@ -289,6 +311,18 @@ PELTS |= {
     "TrainCape": Pelt(0.62, 1.04, 3.10, Panel(0, 0, 3.10, 3.10, cols=5, look="leaves", dye="#A6ACAE", thread="#D8B45E", wide=1.60), flare=0.42, point=0.02, ragged=0.13),
     # his Shed Scale: the skin of the spine running on as a tail
     "SpineCape": Pelt(0.36, 0.13, 2.90, Panel(0, 0, 2.90, 3.10, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.34, point=0.08, ragged=0.0, tail=0.20, bow=0.02),
+    # his Wall Paladin: quilted cream, the sun of Lumengard over the hem
+    "SunCape": Pelt(0.54, 0.80, 2.95, Panel(-1, -1, 2.95, 2.95, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, wide=1.36), flare=0.26, point=0.0, ragged=0.0, depth=0.05),
+    # his Inquisitor: narrow and black, bound in red
+    "OathCape": Pelt(0.50, 0.70, 2.90, Panel(0, 0, 2.90, 2.90, cols=5, look="oath", dye="#221F25", thread="#7E2430", folds=4, wide=1.22), flare=0.22, point=0.0, ragged=0.0, depth=0.07),
+    # his Storm Wall: slate wool, a copper bolt sewn from shoulder to hem
+    "StormCape": Pelt(0.54, 0.80, 2.66, Panel(0, 0, 2.66, 2.66, cols=5, look="bolt", dye="#2F4844", thread="#B8693E", folds=4, wide=1.36), flare=0.26, point=0.0, ragged=0.0, depth=0.06),
+    # his Fell-Legion: black, torn to three points, bones down both edges
+    "BoneCape": Pelt(0.52, 0.82, 3.00, Panel(0, 0, 3.00, 3.00, cols=7, look="fell", dye="#222826", thread="#3C9A66", wide=1.36), flare=0.28, point=0.0, ragged=0.07, points=3),
+    # his Aesir: blue wool with a woven border of runes
+    "RuneCape": Pelt(0.52, 0.78, 2.70, Panel(0, 0, 2.70, 2.70, cols=5, look="runehem", dye="#34486E", thread="#D8A860", folds=4, wide=1.32), flare=0.24, point=0.0, ragged=0.0, depth=0.07),
+    # his Gladiator: sand red, a laurel climbing from the hem
+    "LaurelCape": Pelt(0.52, 0.76, 2.62, Panel(0, 0, 2.62, 2.62, cols=5, look="garland", dye="#8A2A22", thread="#D0A048", folds=4, wide=1.30), flare=0.24, point=0.0, ragged=0.0, depth=0.07),
 }
 CAPES = ("ScarfCape", *PELTS)
 
@@ -307,6 +341,10 @@ SLEEVES = {
     "ArmCloakMended": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="mended", dye="#4A4238", thread="#A8906A", folds=3, depth=0.13, wide=2.6), ragged=0.04),  # his Thane: more mending than cloak
     "ArmCloakAsh": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.10, wide=2.6), ragged=0.07),  # his Mourner: burnt linen
     "ArmCloakWing": Sleeve(Panel(0, 0, 1.40, 1.40, cols=7, look="wing", dye="#6E3E28", thread="#C99A66", wide=2.6), long=1.40, ribs=6),  # his Shed Scale: the skin of a wing over its long bones
+    "ArmCloakRoad": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="tokens", dye="#7A5836", thread="#5E6B58", folds=3, depth=0.11, wide=2.6)),  # his Viatic Pilgrim: a blanket over one arm, coins along it
+    "ArmCloakRib": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="wing", dye="#3E6A66", thread="#D6CBAC", wide=2.6), long=1.36, ribs=5),  # his Leviathan: one fin over its own bones
+    "ArmCloakLace": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6)),  # his Vessina: a courtier's half cloak, lace along it
+    "ArmCloakLeaf": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="leaves", dye="#4E7032", thread="#B8D880", wide=2.6), ragged=0.09),  # his Arrendell: a branch in full leaf
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
 
@@ -822,6 +860,33 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             coin_ = np.clip((0.054 - r) / 0.008, 0, 1) * (0.80 + 0.35 * (np.abs(r - 0.044) < 0.007)) * np.where((np.abs(inner - 0.115) < 0.012) & (np.abs(foot - 0.30 - 0.21 * k) < 0.012), 0.35, 1.0)
             ink = np.where(r < 0.054, coin_, ink)
             field = np.where((r > 0.054) & (r < 0.074), 0.55, field)
+    elif p.look == "oath":  # a red edge, and the seal's eye large and low between the shoulders and the hem
+        ink = np.maximum(band(edge, 0.036, 0.024), 0.7 * band(edge, 0.095, 0.006))
+        field = 0.94 + 0.06 * np.sin(x * 150) * np.sin(y * 150)
+        py = foot - 0.80
+        r_ = np.hypot(x, py)
+        lid = np.abs(np.abs(py) - 0.125 * (1 - (x / 0.24) ** 2))
+        ink = np.maximum.reduce([ink, band(r_, 0.33, 0.016), 0.8 * band(r_, 0.285, 0.006), np.clip((0.014 - lid) / 0.006, 0, 1) * (np.abs(x) < 0.24), np.clip((0.055 - r_) / 0.008, 0, 1)])
+    elif p.look == "bolt":  # copper binding, and one long bolt sewn on
+        ink = np.maximum(band(edge, 0.036, 0.024), 0.8 * band(edge, 0.105, 0.007))
+        field = 0.93 + 0.07 * np.sin(x * 150) * np.sin(y * 150)
+        path = [(0.16, 0.45), (-0.17, 1.22), (0.09, 1.14), (-0.10, 1.86), (0.12, 1.78), (-0.05, 2.38)]
+        for i_, ((ax, ay), (bx, by)) in enumerate(zip(path, path[1:])):
+            t = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+            half = 0.050 * (1 - (i_ + t) / len(path)) + 0.012
+            ink = np.maximum(ink, np.clip((half - np.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))) / 0.008, 0, 1))
+    elif p.look == "runehem":  # a woven border of runes round a plain field
+        ink = np.maximum.reduce([band(edge, 0.026, 0.014), band(edge, 0.225, 0.012), 0.7 * band(edge, 0.262, 0.005)])
+        run, up = np.where(foot < side, x, foot), edge - 0.125
+        cell_ = 0.125
+        i_ = np.floor(run / cell_)
+        px = (run / cell_ - i_ - 0.5) * cell_
+        h1, h2 = np.sin(i_ * 12.9 + 3.1) * 43758.5 % 1, np.sin(i_ * 39.3 + 7.7) * 24634.6 % 1
+        arm = np.where(h1 < 0.33, np.abs(up - 0.02 - 0.8 * (px + 0.026)), np.where(h1 < 0.66, np.abs(np.abs(up) - (0.040 - (px + 0.026))), np.abs(up + 0.02 + 0.8 * (px + 0.026))))
+        arm = np.where((px > -0.026) & (px < 0.030), arm * 0.75, 9)
+        mark = np.minimum(np.minimum(np.abs(px + 0.026), np.where(h2 > 0.6, np.abs(px - 0.028), 9)), arm)
+        ink = np.maximum(ink, np.clip((0.0105 - mark) / 0.004, 0, 1) * (np.abs(up) < 0.062) * (np.abs(foot - side) > 0.10))
+        field = np.where(edge < 0.225, 0.62, 1.0) * (0.94 + 0.06 * np.sin(x * 150) * np.sin(y * 150))
     elif p.look == "garland":
         ink = np.maximum(band(edge, 0.030, 0.014), 0.7 * band(edge, 0.075, 0.005))
         n = max(2, round(wide / 0.36))
@@ -867,7 +932,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(band(edge, 0.045, 0.026), 0.8 * band(edge, 0.110, 0.008))
         if p.lo < 0:  # the sun of the Wall over its battlements
             px, py = x, foot - 0.62
-            r, th = np.hypot(px, py), np.arctan2(px, py)
+            small = max(1.0, 0.44 / (wide / 2 - 0.12))  # a narrow panel gets a smaller sun
+            r, th = np.hypot(px, py) * small, np.arctan2(px, py)
             plain_ = np.clip((0.40 - r) / 0.02, 0, 1)
             field = field + (0.98 - field) * plain_
             ink = np.maximum(ink * (1 - plain_), np.maximum.reduce([band(r, 0.385, 0.014), np.clip((0.125 - r) / 0.008, 0, 1), np.clip((np.abs(np.cos(th * 6)) ** 3 * 0.20 + 0.13 - r) / 0.012, 0, 1) * (r > 0.15)]))
@@ -937,6 +1003,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(band(edge, 0.030, 0.012), 0.85 * band(np.abs(x), wide * 0.16, 0.006))
         field = 0.94 + 0.06 * np.sin(x * 160) * np.sin(y * 160)
         front = np.where(p.lo < 90, x + wide / 2, wide / 2 - x) if p.hi <= 180 else np.where(p.hi > 270, wide / 2 - x, x + wide / 2)
+        if p.wide:  # a cape carries them down both edges
+            front = side
         for cy in np.arange(0.24, long - 0.30, 0.19):  # rib bones along the open edge
             t = np.clip((front - 0.05) / 0.26, 0, 1)
             half = 0.020 + 0.010 * np.clip(1 - np.minimum(t, 1 - t) / 0.12, 0, 1)
@@ -958,6 +1026,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.where(lace_, 0.62 * np.clip((0.011 - net) / 0.006, 0, 1), 0)
         ink = np.maximum(ink, np.maximum(band(up, scallop, 0.012), band(up, 0.018, 0.014)))
         ink = np.maximum(ink, 0.8 * band(up, scallop + 0.055, 0.005))
+        if p.back:  # a coat's edges are piped
+            ink = np.maximum(ink, band(side, 0.024, 0.014))
     elif p.look == "bronze":
         size, tall = 0.15, 0.115
         k = np.floor(foot / tall)
