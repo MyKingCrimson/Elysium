@@ -1,6 +1,6 @@
-"""Turns the solved work of the timber crew (town-people/source/tim_game.py -> tim_game.json) into roblox/lore/shared/LifeCraft.lua.
+"""Turns solved work (town-people/source/tim_game.py and as_game.py -> tim_game.json, as_game.json) into roblox/lore/shared/LifeCraft.lua.
 
-python3 roblox/tools/build_life_craft.py <tim_game.json>
+python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json>
 Keys that lie on the straight line between their neighbours are left out: what is lost stays under TOL.
 """
 import json
@@ -10,12 +10,17 @@ import sys
 TOL = {"pose": 2.0, "arm": 14.0, "go": 0.03, "hand": 0.03, "tool": 0.03, "more": 0.6}  # degrees, degrees (LifeHands closes the arm by itself), studs, studs, studs or shares, degrees
 JOINTS = (("W", 3), ("N", 3), ("RS", 2), ("RE", 1), ("LS", 2), ("LE", 1), ("RH", 3), ("RK", 1), ("RA", 1), ("LH", 3), ("LK", 1), ("LA", 1))
 NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole": "hook_pole", "PropRaftPole": "raft_pole",
-         "PropMarkHammer": "mark_hammer", "PropCampLadle": "camp_ladle", "PropCampBowl": "camp_bowl"}
+         "PropMarkHammer": "mark_hammer", "PropCampLadle": "camp_ladle", "PropCampBowl": "camp_bowl",
+         "PropScaleGrip": "scale_grip", "PropScaleBeam": "scale_beam", "PropScalePanW": "scale_pan_w", "PropScalePanO": "scale_pan_o", "PropScaleWeight": "scale_weight",
+         "PropShoulderPlate": "shoulder_plate", "PropMeasureRibbon": "measure_ribbon", "PropTicketBoard": "ticket_board", "PropLiftTicket": "lift_ticket",
+         "PropScrubBrush": "scrub_brush", "PropSudsPail": "suds_pail", "PropHandBell": "hand_bell", "PropClothRod": "cloth_rod", "PropClothPiece": "cloth_piece",
+         "PropClothRoll": "cloth_bolt", "PropRingStaff": "ring_staff", "PropSquareGlass": "square_glass", "PropGlassPost": "glass_post"}
+LAST = ("PropSquareGlass", "PropGlassPost")  # these stay standing when nobody is there (LifeWork stay): behind what is in the hands
 MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned
 BACK = {"roll": 4.5}  # studs from the solver's zero (the trunk) back to where they stand
 SAW = (4.25, 3.0)  # half the way between the two sawyers, height of the blade
 
-data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+data = {act: a for path in sys.argv[1:] for act, a in json.loads(pathlib.Path(path).read_text()).items()}
 
 
 def flat(act: str, key: dict, tools: list[str]) -> list[tuple[str, float]]:
@@ -50,20 +55,20 @@ def thin(times: list[float], rows: list[list[tuple[str, float]]]) -> list[int]:
 
 num = lambda v, kind: f"{round(v, 1 if kind in ('pose', 'arm', 'more') else 2) + 0:g}"
 out = ["""--!strict
--- Purpose: the timber crew's work as it was solved: where the body, the hands and the tool are at every moment. Made by
+-- Purpose: work with tools as it was solved (the timber river, Astorre's square): where the body, the hands and the tool are at every moment. Made by
 --   tools/build_life_craft.py: never edit by hand.
 -- Dependencies: none (pure data). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
 return {"""]
 for act, a in data.items():
-    tools = ["PropCrossSaw"] if act == "saw_a" else sorted(a["keys"][0]["tool"])
+    tools = ["PropCrossSaw"] if act == "saw_a" else sorted(a["keys"][0].get("tool", {}), key=lambda t: (t in LAST, t))
     rows = [flat(act, k, tools) for k in a["keys"]]
     times = [k["t"] for k in a["keys"]]
     kept = thin(times, rows)
     held = a["keys"][0]["hand"]
     free = [s for s in "RL" if s not in held]
-    names = ", ".join(f'"{NAMES[t]}"' for t in tools)
+    names = ", ".join(f'"{NAMES[t.rstrip("0123456789")]}"' for t in tools)
     out.append(f"\t{act} = {{ every = {round(a['every'], 2):g}, tools = {{ {names} }}," + (f' free = "{free[0]}",' if free else "") + " keys = {")
     out += ["\t\t{ " + ", ".join([f"{times[i]:g}"] + [num(v, kind) for kind, v in rows[i]]) + " }," for i in kept]
     out.append("\t} },")

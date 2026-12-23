@@ -3,7 +3,8 @@
 --   layer (Locomotion) that already breathes, walks and looks about.
 -- Dependencies: LifeCraft (pure data as this is). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
--- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
+-- tool = the LifeProps entry in their hand, set = one in front of them, more = a list of further ones (only with hands), stays = how many of the last tools of LifeCraft
+--   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
 --   are on the ground; front = the hand nearer to the net.
@@ -15,7 +16,7 @@
 --   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, more: { string }?, stays: number?, stood: { string }?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
 	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, walks: { from: number, to: number, studs: { number } }? }
 export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
 export type Burst = { kind: string, every: number, phase: number, at: { number } }
@@ -232,6 +233,9 @@ acts.carry_cask_rear = { pose = { RS = { 53.1, 2.4, 0 }, RE = { 83.2, 0, 0 }, W 
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
 acts.carry_cask_bare_rear = acts.carry_cask_rear
 
+-- Astorre's warden between two turns of the glass: the staff upright on the ground beside them
+acts.guard_square = { pose = acts.guard.pose, swing = acts.guard.swing, tool = "ward_staff" }
+acts.carry_ward_staff = { pose = acts.carry_staff.pose, tool = "ward_staff" }
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
 
@@ -242,7 +246,7 @@ for _, name in ipairs({ "mend", "sit", "sit_talk" }) do
 	acts[name .. "_stool"] = own
 end
 
--- The timber crew: every act as it was solved, unfolded into keys.
+-- The timber crew and Astorre's square: every act as it was solved, unfolded into keys.
 local WIDTH = { { "W", 3 }, { "N", 3 }, { "RS", 2 }, { "RE", 1 }, { "LS", 2 }, { "LE", 1 }, { "RH", 3 }, { "RK", 1 }, { "RA", 1 }, { "LH", 3 }, { "LK", 1 }, { "LA", 1 } }
 local function crafted(name: string, more: { [string]: any }): Act
 	local solved = Craft[name]
@@ -275,10 +279,15 @@ local function crafted(name: string, more: { [string]: any }): Act
 		key.turned = row[i + 1] or 0
 		table.insert(keys, key)
 	end
-	local act: any = { pose = keys[1].pose, keys = keys, every = solved.every, planted = true, hands = true, tool = solved.tools[1], set = solved.tools[2] }
+	local act: any = { pose = keys[1].pose, keys = keys, every = solved.every, planted = true, hands = true }
 	for k, v in pairs(more) do
 		act[k] = v
 	end
+	local held = #solved.tools - (act.stays or 0)
+	act.tool = if held > 0 then solved.tools[1] else nil
+	act.set = if held > 1 then solved.tools[2] else nil
+	act.more = if held > 2 then table.move(solved.tools, 3, held, 1, {}) else nil
+	act.stood = table.move(solved.tools, held + 1, #solved.tools, 1, {})
 	return act
 end
 acts.saw_near = crafted("saw_a", { together = true }) -- the one who has the saw; the other only holds on
@@ -288,5 +297,15 @@ acts.roll_log = crafted("roll", {})
 acts.pole_raft = crafted("raft", { rides = true })
 acts.stir_pot = crafted("cook", {})
 acts.stamp_log = crafted("stamp", { rounds = 1, after = "fold" })
+-- Astorre's square. The customers' acts run on the same clock as the ones who serve them.
+acts.weigh_iron = crafted("weigh", {})
+acts.fit_shoulder = crafted("fit", { together = true })
+acts.be_fitted = crafted("aesir", { together = true })
+acts.sell_lift = crafted("lift", {})
+acts.wash_gold = crafted("wash", { burst = { kind = "suds", every = 1 / 0.95, phase = 0.5, at = { -1.2, -2.7, -2.3 } } })
+acts.ring_bell = crafted("bell", { rounds = 2, after = "fold" })
+acts.show_cloth = crafted("cloth", { together = true })
+acts.feel_cloth = crafted("cust", { together = true })
+acts.turn_glass = crafted("ward", { stays = 2, rounds = 1, after = "guard_square" })
 
 return acts

@@ -1,0 +1,43 @@
+{
+ "about": "The fitter turns to the open side of the step, a little to one side of the Aesir, who stands where the solver has them (as_game.py: 3.6 studs away, turned so that the shoulder comes first). The cloth is thrown open in front of the stall: the counter is in the way behind it.",
+ "move": {
+  "aesir_fit": [
+   -2388.9,
+   23856.7
+  ]
+ },
+ "turn": {
+  "fitter": 254,
+  "aesir_fit": 197
+ },
+ "spots": [
+  {
+   "id": "cloth_show",
+   "x": -2399.6,
+   "y": 40.4,
+   "z": 23816.4,
+   "facing": 201
+  },
+  {
+   "id": "cloth_buyer",
+   "x": -2402.3,
+   "y": 40.4,
+   "z": 23819.3,
+   "facing": 291
+  }
+ ],
+ "lanes": [
+  [
+   [
+    -2402.3,
+    40.4,
+    23819.3
+   ],
+   [
+    -2400,
+    40.4,
+    23820
+   ]
+  ]
+ ]
+}

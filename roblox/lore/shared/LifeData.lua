@@ -326,6 +326,50 @@ local towns: { [string]: Town } = {
 			} },
 		},
 	},
+	-- The south square of Astorre, in the walkable city: who serves somebody is there before them and stays longer, or the other way round where
+	-- the work needs the customer (nobody fits armour to the air).
+	astorre = {
+		needs = "astorre.square",
+		work = { stay = { by = "as_warden", act = "turn_glass", at = "warden_post" } },
+		people = {
+			as_weigher = { speed = 4.2, side = 1, cover = "door_2", day = {
+				{ 7.2, "scales_weigher", "weigh_iron" }, { 11.8, "table_1", "drink" }, { 13, "scales_weigher", "weigh_iron" }, { 17.4, "table_2", "sit_talk" }, { 20.8, "door_2", "home" },
+			} },
+			as_aesir = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 7.8, "aesir_fit", "be_fitted" }, { 11.6, "trophies", "fold" }, { 13, "aesir_fit", "be_fitted" }, { 16.4, "table_5", "drink" }, { 21, "door_4", "home" },
+			} },
+			as_fitter = { speed = 4, side = 1, cover = "door_5", day = {
+				{ 6.6, "anvil", "hammer" }, { 8.6, "fitter", "fit_shoulder" }, { 11, "table_3", "drink" }, { 13.8, "fitter", "fit_shoulder" }, { 15.8, "anvil", "hammer" },
+				{ 17.8, "table_3", "sit_talk" }, { 21.2, "door_5", "home" },
+			} },
+			as_clothseller = { speed = WALK, side = 1, cover = "door_10", day = {
+				{ 7, "keeper_cloth", "trade" }, { 9, "cloth_show", "show_cloth" }, { 11.9, "keeper_cloth", "stand" }, { 13, "cloth_show", "show_cloth" }, { 16.6, "keeper_cloth", "trade" },
+				{ 19, "table_6", "sit_talk" }, { 21.4, "door_10", "home" },
+			} },
+			as_buyer = { speed = WALK, side = 1, cover = "door_7", day = {
+				{ 8.2, "stall_bread", "trade" }, { 9.8, "cloth_buyer", "feel_cloth" }, { 11.3, "stall_fruit", "trade" }, { 12.3, "table_7", "drink" }, { 13.8, "cloth_buyer", "feel_cloth" },
+				{ 15.8, "stall_cheese", "trade" }, { 17, "door_7", "home" },
+			} },
+			as_liftman = { speed = 4.2, side = 1, cover = "door_4", day = {
+				{ 5.3, "lift_desk", "sell_lift" }, { 12, "table_4", "sit" }, { 13.2, "lift_desk", "sell_lift" }, { 19.2, "table_4", "drink" }, { 22, "door_4", "home" },
+			} },
+			-- up the golden street with brush and pail while it is quiet; the coins stay where they are
+			as_washer = { speed = 4, side = 1, cover = "door_9", day = {
+				{ 5.2, "wash_1", "wash_gold", "pail" }, { 7.6, "wash_2", "wash_gold", "pail" }, { 9.6, "wash_3", "wash_gold", "pail" }, { 11.6, "door_9", "home", "pail" },
+				{ 14.4, "wash_2", "wash_gold", "pail" }, { 16.4, "wash_1", "wash_gold", "pail" }, { 18, "table_8", "drink", "pail" }, { 20.6, "door_9", "home", "pail" },
+			} },
+			-- the hours for the whole square, and a look at the road in between
+			as_bellringer = { speed = 3.8, side = 1, day = {
+				{ 5.3, "bell_porch", "ring_bell" }, { 9, "bell_porch", "ring_bell" }, { 12, "bell_porch", "ring_bell" }, { 13, "lane_street", "stand" }, { 14.8, "bell_porch", "ring_bell" },
+				{ 18, "bell_porch", "ring_bell" }, { 21, "bell_porch", "ring_bell" }, { 21.8, "door_4", "home" },
+			} },
+			as_warden = { speed = 3.8, side = 1, day = {
+				{ 6.4, "warden_post", "turn_glass", "ward_staff" }, { 8, "trophies", "guard_square", "ward_staff" }, { 9.4, "warden_post", "turn_glass", "ward_staff" },
+				{ 11, "fire", "guard_square", "ward_staff" }, { 12.4, "warden_post", "turn_glass", "ward_staff" }, { 14, "lane_square", "guard_square", "ward_staff" },
+				{ 15.4, "warden_post", "turn_glass", "ward_staff" }, { 17, "fire", "guard_square", "ward_staff" }, { 18.4, "warden_post", "turn_glass", "ward_staff" }, { 21.4, "door_8", "home", "ward_staff" },
+			} },
+		},
+	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
 	gilded_path = {

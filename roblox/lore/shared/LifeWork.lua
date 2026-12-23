@@ -4,6 +4,7 @@
 --   the clock of the one who does it (LifePath), so every player sees the same.
 -- Dependencies: LifeActs, LifeHands, LifeFx, LifeProps, LifeData (towns.<town>.work = who does what), LifeMaps (towns.<town>.work = where), LoreUiConfig beside it.
 --   The map tags its movable models LifeWork, attribute LifeId; without them only the people move.
+--   stay = { act, by, at }: things of that act which stand at the spot `at` all day and move only while somebody is at them (LifeActs stays).
 -- Public API: town(id): a town whose life has begun; ride(id, w) -> w: where somebody is who works on the raft; step(dt, eye, now, whereIs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,7 +21,7 @@ local M = {}
 
 type Way = { points: { Vector3 }, at: { number }, length: number }
 type Piece = { model: Model, home: CFrame, parts: { BasePart }, shown: boolean, twin: Piece? }
-type Site = { work: any, roll: Way?, feed: Vector3?, raft: Way?, middle: Vector3, trunk: { [number]: number }, marks: { [string]: BasePart }, bare: { BasePart }, strips: { BasePart }, dust: number, steam: number }
+type Site = { work: any, roll: Way?, feed: Vector3?, raft: Way?, middle: Vector3, trunk: { [number]: number }, marks: { [string]: BasePart }, bare: { BasePart }, strips: { BasePart }, dust: number, steam: number, stay: { BasePart }, stand: CFrame? }
 local sites: { Site } = {}
 local pieces: { [string]: Piece } = {}
 
@@ -399,6 +400,30 @@ local function steam(site: Site, w: any, now: number)
 	end
 end
 
+-- What belongs to somebody's work and still never leaves its place: the hourglass in its post.
+local function stay(site: Site, w: any)
+	local def, stand = site.work.stay, site.stand
+	if not stand then
+		return
+	end
+	local act = Acts[def.act]
+	local first = #act.keys[1].tools - act.stays
+	if #site.stay == 0 then
+		for i = 1, act.stays do
+			local part = Fx.loose(act.stood[i])
+			if part then
+				part:SetAttribute("Slot", first + i)
+				table.insert(site.stay, part)
+			end
+		end
+	end
+	local t = if w and not w.moving and w.act == def.act then (Hands.clock(act, w.since or 0, w.left)) else 0
+	local tools = Hands.at(act, t).tools
+	for _, part in ipairs(site.stay) do
+		part.CFrame = stand * tools[part:GetAttribute("Slot")] * Fx.seat(part.Name, 1)
+	end
+end
+
 function M.town(id: string)
 	local work, map = Data.towns[id].work, Maps[id].work
 	if not work then
@@ -411,17 +436,20 @@ function M.town(id: string)
 		CollectionService:GetInstanceAddedSignal("LifeWork"):Connect(add)
 		CollectionService:GetInstanceRemovedSignal("LifeWork"):Connect(drop)
 	end
-	local one = Maps[id].spots[1]
+	local one, stand = Maps[id].spots[1], nil :: CFrame?
 	for _, spot in ipairs(Maps[id].spots) do
 		if work.steam and spot.id == work.steam.at then
 			hangPot(spot)
+		elseif work.stay and spot.id == work.stay.at then
+			stand = CFrame.new(spot.x, spot.y, spot.z) * CFrame.Angles(0, math.rad(spot.yaw or 0), 0)
 		end
 	end
 	local feed = map and map.feed
 	table.insert(sites, { work = work, roll = map and way(map.roll), feed = feed and Vector3.new(feed[1], feed[2], feed[3]), raft = map and way(map.raft),
-		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0 })
+		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0, stay = {}, stand = stand })
 end
 
+local KINDS: { [string]: (Site, any, number) -> () } = { trunk = trunk, peel = peel, raft = raft, mark = mark, saw = saw, steam = steam, stay = stay }
 local coarse = 0
 function M.step(dt: number, eye: Vector3, now: number, whereIs: (string) -> any)
 	coarse += dt
@@ -435,12 +463,11 @@ function M.step(dt: number, eye: Vector3, now: number, whereIs: (string) -> any)
 			continue
 		end
 		local work = site.work
-		trunk(site, whereIs(work.trunk.by))
-		peel(site, whereIs(work.peel.by))
-		raft(site, whereIs(work.raft.by), now)
-		mark(site, whereIs(work.mark.by))
-		saw(site, whereIs(work.saw.by), now)
-		steam(site, whereIs(work.steam.by), now)
+		for kind, does in pairs(KINDS) do
+			if work[kind] then
+				does(site, whereIs(work[kind].by), now)
+			end
+		end
 	end
 end
 

@@ -22,9 +22,11 @@ for _, e in ipairs(reg.extras) do
 		if not found then table.insert(problems, e.id .. ".rest: LifeMaps has no " .. e.rest) end
 	end
 end
+local own = {}
+for _, e in ipairs(reg.extras) do own[e.id] = true end
 for what, list in pairs({ gear = reg.gear, people = reg.people }) do
 	for id in pairs(list) do
-		if not (reg.spawns[id] or reg.foes[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn or foe") end
+		if not (reg.spawns[id] or reg.foes[id] or own[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn, foe or extra") end
 	end
 end
 local n = 0

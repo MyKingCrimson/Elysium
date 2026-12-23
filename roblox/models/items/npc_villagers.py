@@ -2279,10 +2279,53 @@ def ring_staff():
     return _prop([_rod("Shaft", (0, 0, -3.1), (0, 0, 2.2), 0.08, "Timber#C2A06C~g~s2", segs=8), wound, top, S.turned("Shoe", "Bone", [(0.09, 0.24), (0.11, 0.2), (0.11, -0.12), (0, -0.14)], 8, at=(0, 0, -3.05), fine_family=ROCK_IRON)])
 
 
+def measure_ribbon():
+    """The fitter's ribbon where it comes out of the hand: (0, 0, 0) at its upper end, one stud long, its marks to both sides."""
+    marks = lambda u, v: ((u * 12) % 1 < 0.2) & ((v > 0.45) | ((u * 12) % 2 < 0.25))
+    faces = [S.skin(f"Face{s}", "Cloth", lambda u, v, s=s: ((v - 0.5) * 0.24 * s, -0.012 * s + 0.03 * u * u, -1.0 * u), (0, 0.5, 1), (0, 0.5, 1), 0.015, None, [WASHED, FORGE_DARK, RED_COPPER], lambda u, v: np.where(u > 0.955, 2, marks(u, v).astype(int)), fine=(300, 40)) for s in (1, -1)]
+    return _prop(faces)
+
+
+def cloth_rod():
+    """The rod the open cloth hangs from, across the fist; (0, 0, 0) in its middle."""
+    return _prop([_rod("Rod", (-1.05, 0, 0), (1.05, 0, 0), 0.065, "Cloth#C2915A~s0.8", segs=8), [S.turned(f"Knob{s}", "Timber", [(0, 0.08), (0.1, 0.04), (0.1, -0.04), (0, -0.08)], 8, at=(1.08 * s, 0, 0), rot=(0, 90, 0), fine_family=RED_COPPER) for s in (-1, 1)]])
+
+
+CLOTH_WIDE, CLOTH_PIECE = 1.8, 0.44
+
+
+def cloth_piece():
+    """One of the five pieces the open cloth hangs in: (0, 0, 0) in the middle of its upper edge. Each carries one row of the pattern, so they read as one length."""
+    def paint(u, v):
+        x = (v * 12) % 1 - 0.5
+        gem = np.abs(x) * 1.6 + np.abs(u - 0.5) * 2.6 < 0.42
+        return np.where(np.abs(v - 0.5) > 0.465, 3, np.where(gem, 3, np.where((u < 0.1) | (u > 0.9), 1, np.where((np.abs(u - 0.16) < 0.03) | (np.abs(u - 0.84) < 0.03), 2, 0))))
+    families = ["Cloth#7D6F96~s1.4", "Cloth#4D4166~s1.4", "Cloth#D8D0E2~s1.4", "Cloth#E0B45A~s1.4"]
+    sides = [S.skin(f"Side{s}", "Cloth", lambda u, v, s=s: ((v - 0.5) * CLOTH_WIDE * s, -0.012 * s, 0.01 - (CLOTH_PIECE + 0.02) * u), (0, 1), np.linspace(0, 1, 5), 0.015, None, families, paint, fine=(120, 480)) for s in (1, -1)]
+    return _prop(sides)
+
+
+def lift_ticket():
+    """A ticket off its hook; (0, 0, 0) in the fingers."""
+    return _prop([_box("Ticket", "Timber", (0.22, 0.045, 0.4), (0, 0, 0.18), "Cloth#D8B074~s0.8"), _box("Notch", "Bone", (0.13, 0.055, 0.05), (0, 0, 0.27), RED_COPPER)])
+
+
+GLASS_UP = 2.55
+
+
+def glass_post():
+    """The stone post the square's sandglass hangs in, its fork of iron. (0, 0, 0) on the ground, the pins at GLASS_UP."""
+    top = GLASS_UP - 0.92
+    post = S.turned("Post", "Bone", [(0, top), (0.36, top), (0.42, top - 0.1), (0.36, top - 0.24), (0.42, 0.34), (0.56, 0.24), (0.58, 0), (0, 0)], 8, fine_family="Bone#8E8A82~r1.2~h0.3")
+    fork = [_box("Bar", "Bone", (1.5, 0.3, 0.14), (0, 0, top + 0.04), ROCK_IRON), [_box(f"Arm{s}", "Bone", (0.11, 0.2, 1.04), (0.66 * s, 0, top + 0.5), ROCK_IRON) for s in (-1, 1)], [S.stud((0.735 * s, 0, GLASS_UP), 0.09, RED_COPPER, 0) for s in (-1, 1)]]
+    return _prop([post, fork])
+
+
 ASTORRE = {"NpcAs": as_rings, "NpcAsWeighCap": as_weigher_cap, "NpcAsWeigh": as_weigher, "NpcAsWeighSkirt": as_weigher_skirt, "NpcAsFitCap": as_fitter_cap, "NpcAsFit": as_fitter, "NpcAsFitApron": as_fitter_apron,
            "NpcAsLiftHat": as_lift_hat, "NpcAsLift": as_lift, "NpcAsLiftBelt": as_lift_belt, "NpcAsWash": as_washer, "NpcAsWashApron": as_washer_apron, "NpcAsBellCap": as_bell_cap, "NpcAsBell": as_bell, "NpcAsBellBelt": as_bell_belt,
            "NpcAsClothHat": as_cloth_hat, "NpcAsCloth": as_cloth, "NpcAsClothBelt": as_cloth_belt, "NpcAsWardHat": as_warden_hat, "NpcAsWard": as_warden, "NpcAsWardBelt": as_warden_belt}
-ASTORRE_PROPS = {"PropHandScales": hand_scales, "PropScaleGrip": scale_grip, "PropScaleBeam": scale_beam, "PropScalePanW": scale_pan_weights, "PropScalePanO": scale_pan_ore, "PropScaleWeight": scale_weight, "PropShoulderPlate": shoulder_plate, "PropTicketBoard": ticket_board, "PropScrubBrush": scrub_brush, "PropSudsPail": suds_pail, "PropHandBell": hand_bell, "PropRingStaff": ring_staff, "PropSquareGlass": square_glass}
+ASTORRE_PROPS = {"PropHandScales": hand_scales, "PropScaleGrip": scale_grip, "PropScaleBeam": scale_beam, "PropScalePanW": scale_pan_weights, "PropScalePanO": scale_pan_ore, "PropScaleWeight": scale_weight, "PropShoulderPlate": shoulder_plate, "PropTicketBoard": ticket_board, "PropScrubBrush": scrub_brush, "PropSudsPail": suds_pail, "PropHandBell": hand_bell, "PropRingStaff": ring_staff, "PropSquareGlass": square_glass,
+                 "PropMeasureRibbon": measure_ribbon, "PropClothRod": cloth_rod, "PropClothPiece": cloth_piece, "PropLiftTicket": lift_ticket, "PropGlassPost": glass_post}
 
 ITEMS = {**ASTORRE, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,

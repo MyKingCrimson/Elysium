@@ -3,7 +3,7 @@
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeActs, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
 -- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
---   hold(model, tool?, set?): what somebody has in hand and in front of them;
+--   hold(model, tool?, set?, more?): what somebody has in hand and in front of them, more = a list of further things (attribute Slot = which one it is);
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
@@ -20,7 +20,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart } }
+type Held = { tool: string?, set: string?, more: { string }?, made: { BasePart } }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -55,9 +55,9 @@ local function make(name: string, model: Model): BasePart?
 	return p
 end
 
-function M.hold(model: Model, tool: string?, set: string?)
+function M.hold(model: Model, tool: string?, set: string?, more: { string }?)
 	local h = held[model]
-	if h and h.tool == tool and h.set == set or not h and not tool and not set then
+	if h and h.tool == tool and h.set == set and h.more == more or not h and not tool and not set then
 		return
 	end
 	if h then
@@ -66,13 +66,18 @@ function M.hold(model: Model, tool: string?, set: string?)
 		end
 	end
 	local made = {}
-	for _, name in ipairs({ tool or "", set or "" }) do
+	local names = { tool or "", set or "" }
+	for _, name in ipairs(more or {}) do
+		table.insert(names, name)
+	end
+	for i, name in ipairs(names) do
 		local p = name ~= "" and make(name, model)
 		if p then
+			p:SetAttribute("Slot", i)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, more = more, made = made } else nil :: any
 end
 
 -- Every frame near the camera, for the loads that do not sit still on the body. walked = studs since they first carried
@@ -255,7 +260,7 @@ function M.plain(name: string, size: Vector3, color: Color3): BasePart
 	return p
 end
 
--- What somebody holds, for work that says where it goes (LifeActs hands): in the order tool, set.
+-- What somebody holds, for work that says where it goes (LifeActs hands): attribute Slot = 1 tool, 2 set, then more.
 function M.inHand(model: Model): { BasePart }
 	local h = held[model]
 	return h and h.made or {}

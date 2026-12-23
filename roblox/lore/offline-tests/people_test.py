@@ -1,8 +1,8 @@
 """Runs an add-on for townsfolk (install/install_harbour_people.lua or install/install_fishing_bay.lua) over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
 in their order), with daily life off and on, and checks who stands where once the town's marker is set. bay: over the harbour add-on and without it; auramvale: over the bay's too.
 
-Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay|auramvale|timber
-timber: over the lore that is live since the outfits turn; the folder is then studio-turn-outfits.
+Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay|auramvale|timber|astorre
+timber, astorre: over the lore that is live since the outfits turn (astorre also over the timber crew's add-on); the folder is then studio-turn-outfits.
 """
 import pathlib
 import re
@@ -18,8 +18,9 @@ FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of t
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing_bay", "fishing_bay.beach", 8, 8),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "auramvale", "auramvale.coin_road", 9, 9),
     "timber": ("install_timber_people.lua", "TimberPeopleReport", "timber_river", "timber_river.camp", 7, 7),
+    "astorre": ("install_astorre_people.lua", "AstorrePeopleReport", "astorre", "astorre.square", 9, 9),
 }[TURN]
-FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac", "auramvale": "3b07b36"}  # as they were handed over
+FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac", "auramvale": "3b07b36", "timber": "20ec030"}  # as they were handed over
 BAY_MAPS = "62dc0ad"  # LifeMaps of the bay: newer lanes
 
 
@@ -48,7 +49,10 @@ FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "Lif
          **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
 if TURN != "harbour":
     FILES |= {"LoreUiConfig": "shared/LoreUiConfig.lua", "Barks": "Data/ambient/Barks.lua"}
-if TURN == "timber":
+LATE = TURN in ("timber", "astorre")
+if TURN == "astorre":
+    FILES["NpcOutfits"] = "NpcOutfits.lua"
+if LATE:
     FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraft", "LifeHands", "LifeWork")}
 check = "local WANT = {" + ", ".join(f"{n} = {quote(source(f))}" for n, f in FILES.items()) + "}\n" + r'''
 local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
@@ -113,19 +117,21 @@ extras = source("NpcWorld.lua")
 extras = extras[extras.index("local FREED ="):extras.index("\n}\n", extras.index("local extras: ")) + 3]
 maps = source("shared/LifeMaps.lua")
 check = check.replace("HarbourPeopleReport", REPORT)
-if TURN == "timber":
+if LATE:
     before = stub + piece("3-install_lore_combined.lua")
 else:
     before = stub + piece("6-install_lore.lua") + piece("7-life_switch.lua") + "".join(piece(n) for n in ("10-npc_ring.lua", "12-notice_labels.lua", "13-village_spots.lua"))
-SWITCH = "4-life_switch.lua" if TURN == "timber" else "7-life_switch.lua"
+SWITCH = "4-life_switch.lua" if LATE else "7-life_switch.lua"
 text = before + check
-if TURN == "timber":  # daily life is on there: once over it as it is, then asleep like the others
+if LATE:  # daily life is on there: once over it as it is, then asleep like the others
     text = before + check + run(new) + 'reported("LifeShow written") reported("LifeCraft written") reported("daily life is on") same(false)\n' + 'print("OVER THE LIVE ONE OK")\n' + before + run((turn / SWITCH).read_text().replace("local ON = true", "local ON = false")) + check
 text += run(new) + 'reported("LifeShow written") reported("daily life is off") same(true)\n' + run(new) + 'reported("LifeShow already in") same(true)\n'
 text += run((turn / SWITCH).read_text().replace("local ON = false", "local ON = true")) + "same(false)\n" + run(new) + 'reported("daily life is on") same(false)\n'
 text += 'holds("LifeShow").Source ..= " " holds("NpcWorld").Source = "old"\n' + run(new) + 'reported("STOPPED: LifeShow") reported("nothing was changed") assert(holds("NpcWorld").Source == "old")\nprint("HARBOUR INSTALL OK")'
 stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("PEOPLE OK")'
 texts = [text, stand]
+if TURN == "astorre":
+    texts.append(before + run((ROOT / "install" / "install_timber_people.lua").read_text()) + run(new) + check + 'reported("LifeShow written") reported("LifeHands already in") same(false) print("AFTER THE TIMBER CREW OK")')
 order = ["install_harbour_people.lua", "install_fishing_bay.lua", "install_auramvale_people.lua"]
 if TURN in ("bay", "auramvale"):  # the way it will most likely go: the earlier ones first
     texts.append(before + "".join(run((ROOT / "install" / n).read_text()) for n in order[:order.index(FILE)]) + check + run(new) + 'reported("LifeShow written") reported("daily life is off") same(true) print("AFTER THE EARLIER ONES OK")')

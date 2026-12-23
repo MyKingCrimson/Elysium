@@ -32,12 +32,12 @@ local props: { [string]: Prop } = {
 	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
 	-- The coin road in Auramvale. `at` is the middle of the mesh, `turn` holds the half turn that undoes how Studio lands these files
-	street_broom = { model = "PropStreetBroom", part = "UpperTorso", at = { -1.506, -1.317, -1.526 }, turn = { -169, 0.3, -129.5 } },
+	street_broom = { model = "PropStreetBroom", part = "UpperTorso", at = { -0.734, -0.693, -1.405 }, turn = { -169, 0.3, -129.5 } },
 	tray = { model = "PropTray", part = "UpperTorso", at = { 0, -0.398, -1.328 }, turn = { 177, 0, 180 } },
 	roll = { model = "PropClothRoll", part = "UpperTorso", at = { 0, -0.525, -1.454 }, turn = { -176, 0, 180 } },
 	slate = { model = "PropSlate", part = "UpperTorso", at = { -0.6, 0.36, -1.24 }, turn = { 166, 0, 180 } },
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
-	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.79, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
+	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.13, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
 	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
 	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
 	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
@@ -61,6 +61,26 @@ local props: { [string]: Prop } = {
 	bark_strip = { model = "PropBarkStrip", part = "", at = { 0.42, 0.534, 0 }, turn = { 0, 180, 0 } },
 	cook_pot = { model = "PropCookPot", part = "", at = { 0, -0.839, 0 }, turn = { 0, 180, 0 } }, -- its zero: the middle of the soup
 	log_mark = { model = "PropLogMark", part = "", at = { 0, 0.016, 0 }, turn = { 0, 180, 0 } },
+	-- Astorre's square: the same way as the timber crew's
+	scale_grip = { model = "PropScaleGrip", part = "HumanoidRootPart", at = { 0, -0.3, 0 }, turn = { 0, 180, 0 } },
+	scale_beam = { model = "PropScaleBeam", part = "HumanoidRootPart", at = { 0, -0.15, -0.01 }, turn = { 0, 180, 0 } },
+	scale_pan_w = { model = "PropScalePanW", part = "HumanoidRootPart", at = { 0, -0.53, 0 }, turn = { 0, 180, 0 } },
+	scale_pan_o = { model = "PropScalePanO", part = "HumanoidRootPart", at = { 0, -0.55, 0 }, turn = { 0, 180, 0 } },
+	scale_weight = { model = "PropScaleWeight", part = "HumanoidRootPart", at = { -0.2, -0.79, -0.08 }, turn = { 0, 180, 0 } },
+	shoulder_plate = { model = "PropShoulderPlate", part = "HumanoidRootPart", at = { -0.05, 0.03, -0.02 }, turn = { 0, 180, 0 } },
+	measure_ribbon = { model = "PropMeasureRibbon", part = "HumanoidRootPart", at = { 0, -0.5, 0.01 }, turn = { 0, 180, 0 } },
+	ticket_board = { model = "PropTicketBoard", part = "HumanoidRootPart", at = { 0, 0.72, -0.02 }, turn = { 0, 180, 0 } },
+	lift_ticket = { model = "PropLiftTicket", part = "HumanoidRootPart", at = { 0, 0.18, 0 }, turn = { 0, 180, 0 } },
+	scrub_brush = { model = "PropScrubBrush", part = "HumanoidRootPart", at = { -0.02, -0.63, 0 }, turn = { 0, 180, 0 } },
+	suds_pail = { model = "PropSudsPail", part = "HumanoidRootPart", at = { 0, 0.61, 0 }, turn = { 0, 180, 0 } },
+	hand_bell = { model = "PropHandBell", part = "HumanoidRootPart", at = { 0, -0.41, 0 }, turn = { 0, 180, 0 } },
+	cloth_rod = { model = "PropClothRod", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	cloth_piece = { model = "PropClothPiece", part = "HumanoidRootPart", at = { 0, -0.22, 0 }, turn = { 0, 180, 0 } },
+	cloth_bolt = { model = "PropClothRoll", part = "HumanoidRootPart", at = { 0, 0, -0.01 }, turn = { 0, 180, 0 } },
+	ring_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 0, -0.09, 0 }, turn = { 0, 180, 0 } },
+	square_glass = { model = "PropSquareGlass", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	glass_post = { model = "PropGlassPost", part = "HumanoidRootPart", at = { 0, 1.32, 0 }, turn = { 0, 180, 0 } },
+	ward_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 1.87, 0, -0.92 }, turn = { 0, 180, 0 }, stands = 3.13 }, -- upright in a dwarf's fist, its foot on the ground
 }
 
 return props

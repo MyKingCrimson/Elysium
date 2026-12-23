@@ -181,6 +181,13 @@ local places: { [string]: { Bark } } = {
 		{ text = "Aesir in the square again, trading. Mind your elbows.", canon = "book", src = "IX Astorre City (the Aesir trade)" },
 		{ text = "The deeper doors? Nobody goes to the deeper doors.", canon = "book", src = "IX Astorre City (beneath the city)" },
 		{ text = "Forge hasn't gone cold in a generation up there. Listen to it.", canon = "book", src = "IX Astorre City (forge vents)" },
+		{ text = "Dwarf stone, human stone: the scales don't care. Neither do I.", canon = "new", src = "Astorre's square (the weigher)" },
+		{ text = "Hold still. A shoulder that pinches here bites you on the road.", canon = "new", src = "Astorre's square (the armour fitter)" },
+		{ text = "Going up? Ticket first. The lift is patient. I'm not.", canon = "new", src = "Astorre's square (the great lift's ticket seller)" },
+		{ text = "The coins stay. People gave them to the road. I keep them bright.", canon = "new", src = "Astorre's square (the washer; the coins are offerings, IX the Golden Road)" },
+		{ text = "There. Now they know the hour up on the terraces, too.", canon = "new", src = "Astorre's square (the bell-ringer of the waystation)" },
+		{ text = "Feel the edge. Go on. Cheap cloth goes soft there first.", canon = "new", src = "Astorre's square (the cloth seller)" },
+		{ text = "I turn the glass and I shut the gates. In between I look stern.", canon = "new", src = "Astorre's square (the warden: the square's gates, never doors below)" },
 		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
 	},
 }

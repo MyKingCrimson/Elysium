@@ -452,7 +452,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	end
 	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
 	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
-	Fx.hold(model, busy and busy.tool, busy and busy.set)
+	Fx.hold(model, busy and busy.tool, busy and busy.set, busy and busy.more)
 	if a.carry and w then
 		a.rolled += w.speed * dt
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
@@ -485,8 +485,8 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local moment = Hands.at(act, (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())))
 		Hands.reach(model, pose, drop or 0, b.cf, b.spot, moment, ease)
 		if busy == act then
-			for i, part in ipairs(Fx.inHand(model)) do
-				Hands.place(part, b.spot, moment.tools[i] * Fx.seat(part:GetAttribute("Prop"), 1))
+			for _, part in ipairs(Fx.inHand(model)) do
+				Hands.place(part, b.spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
 			end
 		end
 	end
