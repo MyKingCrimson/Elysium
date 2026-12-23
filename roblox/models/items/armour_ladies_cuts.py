@@ -218,9 +218,21 @@ def dex_greave(m):
 
 
 # ------------------------------------------------------------------------------------- the eleven light heads
+def close(t, z, off=0.0):
+    """As skin(), but nearer beside and behind the head, where close-worn hair is thinner."""
+    return skin(t, z, off - 0.055 * smooth(20, 75, near(t, 0)))
+
+
+def circlet(name, tone, *at, **kw):
+    """The kit's circlet, drawn in beside and behind the head as close() does."""
+    made = Y.circlet(name, tone, *at, **kw)
+    made.moves.append(lambda q: q - np.stack([q[..., 0], q[..., 1] - SNUG[1], 0 * q[..., 2]], -1) * (0.070 * smooth(20, 75, np.degrees(np.arctan2(np.abs(q[..., 0]), -(q[..., 1] - SNUG[1])))))[..., None])
+    return made
+
+
 def thread_round(tone, z=0.27, r=0.026, name="Thread", off=-0.022):
     """A thin twisted wire lying round the hair."""
-    return roll(name, [tuple(skin(t, z, off)) for t in np.linspace(-180, 180, 33)], r, tone, us=41, sides=5, relief=lambda c: 0.006 * np.sin(c.u * 6.28 + c.y * 60))
+    return roll(name, [tuple(close(t, z, off)) for t in np.linspace(-180, 180, 33)], r, tone, us=41, sides=5, relief=lambda c: 0.006 * np.sin(c.u * 6.28 + c.y * 60))
 
 
 def brow_stone(m, z=0.27, off=0.045, r=0.050):
@@ -228,22 +240,15 @@ def brow_stone(m, z=0.27, off=0.045, r=0.050):
     return [disc("GemRim", p, (0, -1, 0.05), r * 1.45, [(1, -0.04), (0.96, 0.022), (0.72, 0.026), (0, 0.0)], m.rim, max(m.segs, 6)), disc("Gem", p, (0, -1, 0.05), r, [(1, 0.004), (0.72, 0.026), (0, 0.036)], A.GEM, max(m.segs, 6))]
 
 
-def over(name, tone, wide, off=0.05, y=0.06, foot=0.10, us=13, **kw):
-    """A band over the top of the head from ear to ear."""
-    half = [(0.76, foot), (0.765, 0.30), (0.745, 0.48), (0.66, 0.62), (0.46, 0.735), (0.22, 0.775)]
-    path = [(-x - off * (z < 0.7), y, z + off * (z > 0.55)) for x, z in half] + [(0, y, 0.785 + off)] + [(x + off * (z < 0.7), y, z + off * (z > 0.55)) for x, z in reversed(half)]
-    return K.ribbon(name, path, wide, tone, across=(0, 1, 0), us=us, vs=3, thick=0.04, rims="btlr", back=True, **kw)
-
-
 def light_copper(m):
     """A great coil of wire over one ear and a small one over the other, joined by a wire laid across the brow."""
     parts = [thread_round(m.rim), *brow_stone(m)]
     for s, r, t in ((1, 0.33, 88), (-1, 0.19, 94)):
-        p = np.array(skin(s * t, 0.24, 0.075))
+        p = np.array(skin(s * t, 0.24, 0.030))
         parts += [disc(f"Back{s}", tuple(p - 0.02 * np.array(out_at(s * t))), out_at(s * t, 0.08), r * 0.98, [(1, -0.02), (0.96, 0.012), (0, 0.02)], m.deep, 16, relief=lambda c: A.beaten(c, 8)), W.spiral_disc(f"Coil{s}", tuple(p), out_at(s * t, 0.08), r, m.main, 2.6 if s > 0 else 1.7, 0.048, 0.09, s)]
         if s > 0:
             for i in range(3):
-                a = np.array(skin(s * (t - 13 + 13 * i), 0.24 - r * 0.92, 0.085))
+                a = np.array(skin(s * (t - 13 + 13 * i), 0.24 - r * 0.92, 0.045))
                 parts.append(roll(f"Drop{i}", [tuple(a), tuple(a - (0, 0, 0.10)), tuple(a - (0, 0, 0.20 + 0.05 * (i == 1)))], lambda u: np.interp(u, [0, 0.45, 0.8, 1], [0.012, 0.014, 0.036, 0.010]), m.rim, us=[0, 0.45, 0.65, 0.8, 0.92, 1], sides=6))
     return parts
 
@@ -258,7 +263,7 @@ def light_iron(m):
         return np.stack([p[..., 0] - 0.17 * k, y + 0.05 * k, p[..., 2] + 0.16 * k * p[..., 0]], -1)
     felt = limb("Cap", rows, FULL, 2.2, us=21, vs=8, tone=m.cloth, at=SNUG, rims="b", back=True, thick=0.04, low=Y.nape(0.13), relief=lambda c: 0.018 * (K.noise3(c.P, 2.5, 4) - 0.5) + groove(np.abs(((c.u * 8) % 1) - 0.5) * 0.5, 0.012, 0.010) * smooth(0.25, 0.45, c.v))
     felt.moves.append(slouch)
-    band = Y.circlet("Band", m.leather, 0.29, 0.11, 0.012, relief=lambda c: 0.5 * R.sewn(c))
+    band = circlet("Band", m.leather, 0.29, 0.11, 0.012, relief=lambda c: 0.5 * R.sewn(c))
     p = tuple(skin(32, 0.335, 0.075))
     badge = S.small(CU.sign_iron(m), (0, 0, 0), 32)
     for q in badge:
@@ -269,7 +274,7 @@ def light_iron(m):
 def light_steel(m):
     """One swept wing over the left ear, held by a gilded cord."""
     parts = [thread_round(m.rim, 0.27, 0.024), *brow_stone(m)]
-    p = np.array(skin(74, 0.26, 0.060))
+    p = np.array(skin(74, 0.26, 0.010))
     for i in range(6):
         k = i / 5
         tip = p + np.array((0.10 + 0.04 * k, 0.72 - 0.20 * k, 0.12 + 0.62 * k))
@@ -279,31 +284,39 @@ def light_steel(m):
 
 
 def light_cold(m):
-    """Warm ears before anything: a band of cold-filed iron over the crown and two great rounds of fur."""
-    parts = [over("Arch", m.main, 0.17, 0.055, 0.08, 0.16, 15, relief=lambda c: I.filed(c, 5, 20) + I.bevel(c, 0.03, 0.010))]
-    fur = LC.SOFT
-    for s in (-1, 1):
-        p = np.array((s * 0.80, 0.08, 0.10))
-        parts.append(disc(f"Muff{s}", tuple(p), (s, 0, 0), 0.31, [(1, -0.06), (1.06, 0.04), (0.92, 0.13), (0.55, 0.175), (0, 0.18)], LC.FUR, 16, back=True, edge=lambda a: 1 + 0.07 * np.abs(np.sin(np.radians(a) * 8)), relief=fur["relief"], layers=fur["layers"]))
-        parts.append(disc(f"Plate{s}", tuple(p + (s * 0.165, 0, 0)), (s, 0, 0), 0.155, [(1, -0.02), (0.92, 0.030), (0, 0.040)], m.main, 6, relief=lambda c: I.filed(c, 5, 30)))
-        parts += [shard(f"Ice{s}{i}", tuple(p + (s * 0.20, 0.0, 0.0)), tuple(p + (s * 0.215, 0.135 * math.sin(rad(60 * i)), 0.135 * math.cos(rad(60 * i)))), 0.055, LC.ICE, (s, 0, 0), thick=0.02, us=3, vs=(0, 0.4, 1)) for i in range(6)]
-    return parts
+    """The winter fox worn whole: wound once round the head, its brush hanging over the left shoulder, pinned with a star of cold iron."""
+    turn = np.linspace(-262, 98, 31)  # from above the left ear round the back and the brow to the left ear again
+    low = lambda t: 0.30 - 0.11 * smooth(60, 180, near(t, 0)) + 0.07 * smooth(-200, -262, t)
+    path = [tuple(skin(t, low(t), 0.030 - 0.050 * smooth(30, 80, near(t, 0)))) for t in turn]
+    girth = lambda u: np.interp(u, [0, 0.04, 0.3, 0.72, 1], [0.03, 0.085, 0.100, 0.100, 0.085])
+    parts = [roll("Fox", path, girth, LC.FUR, us=41, sides=8, relief=LC.SOFT["relief"], layers=LC.SOFT["layers"])]
+    p = np.array(skin(98, 0.30, 0.02))
+    brush = [tuple(p), tuple(p + (0.12, 0.02, -0.16)), tuple(p + (0.13, -0.10, -0.52)), tuple(p + (0.08, -0.30, -0.92)), tuple(p + (0.02, -0.40, -1.20))]
+    grey = lambda c, h: [*LC.SOFT["layers"](c, h), (0.85 * smooth(0.80, 0.90, c.v), m.deep)]
+    parts.append(roll("Brush", brush, lambda u: np.interp(u, [0, 0.12, 0.45, 0.72, 0.90, 1], [0.075, 0.085, 0.150, 0.165, 0.100, 0.012]), LC.FUR, us=17, sides=9, relief=LC.SOFT["relief"], layers=grey))
+    q = p + (0.085, -0.03, 0.0)
+    parts.append(disc("Pin", tuple(q), (1, -0.35, 0.1), 0.125, [(1, -0.05), (0.92, 0.028), (0, 0.040)], m.main, 6, relief=lambda c: I.filed(c, 5, 30)))
+    o = np.array((1, -0.35, 0.1)) / np.linalg.norm((1, -0.35, 0.1))
+    side = np.cross(o, (0, 0, 1.0))
+    side /= np.linalg.norm(side)
+    up = np.cross(side, o)
+    return parts + [shard(f"Star{i}", tuple(q + o * 0.035), tuple(q + o * 0.040 + 0.25 * (side * math.sin(rad(60 * i)) + up * math.cos(rad(60 * i)))), 0.085, LC.ICE, tuple(o), thick=0.03, us=3, vs=(0, 0.4, 1), rims="lr", back=True) for i in range(6)]
 
 
 def light_crimson(m):
     """A comb of six curved blades along the middle of the head, each folded over the next."""
     parts = [thread_round(m.leather, 0.27, 0.026), *brow_stone(m)]
     for i in range(6):
-        a = rad(-46 + 31 * i)  # from over the brow to the nape
+        a = rad(-46 + 18 * i)  # close behind one another, from over the brow to the crown
         c0 = np.array((0, 0.10, 0.12))
         way, back = np.array((0, math.sin(a), math.cos(a))), np.array((0, math.cos(a), -math.sin(a)))
         r = 0.655 if i else 0.70
         root = c0 + way * r - back * 0.10
-        tip = c0 + way * (r + (0.24, 0.36, 0.42, 0.40, 0.33, 0.24)[i]) + back * (0.30 + 0.02 * i)
+        tip = c0 + way * (r + (0.20, 0.31, 0.38, 0.40, 0.36, 0.28)[i]) + back * (0.32 + 0.02 * i)
         for s in (-1, 1):
-            parts.append(shard(f"Blade{i}{s}", tuple(root + (s * 0.020, 0, 0)), tuple(tip + (s * 0.012, 0, 0)), 0.34, m.main, (s, 0, 0), thick=0.03, belly=0.35, us=3, vs=(0, 0.2, 0.45, 0.75, 1), curl=0.0, rims="btlr", back=True, relief=lambda c: C.runs(c, 2.5, 0.8, 0.02) + C.lip(c, "lr", 0.012)))
-    spine = [tuple(np.array((0, 0.10, 0.12)) + 0.665 * np.array((0, math.sin(rad(t)), math.cos(rad(t))))) for t in (-58, -30, 0, 30, 60, 90, 118)]
-    return parts + [K.ribbon("Spine", spine, 0.13, m.leather, across=(1, 0, 0), us=11, vs=3, bow=0.02, thick=0.04, rims="btlr", back=True, flip=True, relief=lambda c: 0.5 * R.sewn(c))]
+            parts.append(shard(f"Blade{i}{s}", tuple(root + (s * 0.020, 0, 0)), tuple(tip + (s * 0.012, 0, 0)), 0.36, m.main, (s, 0, 0), thick=0.03, belly=0.35, us=3, vs=(0, 0.2, 0.45, 0.75, 1), curl=0.0, rims="btlr", back=True, relief=lambda c: C.runs(c, 2.5, 0.8, 0.02) + C.lip(c, "lr", 0.012)))
+    spine = [tuple(np.array((0, 0.10, 0.12)) + 0.690 * np.array((0, math.sin(rad(t)), math.cos(rad(t))))) for t in (-60, -30, 0, 30, 56)]
+    return parts + [K.ribbon("Spine", spine, 0.17, m.leather, across=(1, 0, 0), us=11, vs=3, bow=0.02, thick=0.04, rims="btlr", back=True, flip=True, relief=lambda c: 0.5 * R.sewn(c))]
 
 
 def light_silver(m):
@@ -326,23 +339,23 @@ def light_gold(m):
     bead = lambda name, pts, us=25: bead_string(name, pts, 0.026, us, 0.10, N.GO)
     for i in range(12):
         t = 15 + 30 * i
-        parts.append(bead(f"Fall{i}", [tuple(skin(t, 0.70, 0.030)), tuple(skin(t, 0.62, 0.030)), tuple(skin(t, 0.45, 0.026)), tuple(skin(t, 0.29, 0.030))], 9))
-        a, b = skin(t, 0.45, 0.030), skin(t + 30, 0.45, 0.030)
-        parts.append(bead(f"Swag{i}", [tuple(a), tuple(skin(t + 15, 0.37, 0.034)), tuple(b)], 7))
+        parts.append(bead(f"Fall{i}", [tuple(close(t, 0.70, 0.030)), tuple(close(t, 0.62, 0.030)), tuple(close(t, 0.45, 0.026)), tuple(close(t, 0.29, 0.030))], 9))
+        a, b = close(t, 0.45, 0.030), close(t + 30, 0.45, 0.030)
+        parts.append(bead(f"Swag{i}", [tuple(a), tuple(close(t + 15, 0.37, 0.034)), tuple(b)], 7))
     for i, t in enumerate((-172, -150, -128, 128, 150, 172)):
-        a = np.array(skin(t, 0.24, 0.045))
+        a = np.array(close(t, 0.24, 0.045))
         parts.append(disc(f"Coin{i}", tuple(a - (0, 0, 0.06)), out_at(t), 0.062, [(1, -0.012), (0.9, 0.012), (0, 0.016)], N.GO, 10, relief=lambda c: 0.006 * np.cos(c.u * 6.28 * 8)))
     return parts
 
 
 def light_platinum(m):
     """A small three-cornered court hat, tilted, one side pinned up with a pearl."""
-    crown = limb("Crown", [(0.30, 0.660, 0.620), (0.46, 0.640, 0.600), (0.74, 0.560, 0.520), (0.84, 0.400, 0.370), (0.86, 0.004, 0.004)], FULL, 2.2, us=17, vs=6, tone=m.cloth, at=SNUG, rims="", relief=lambda c: 0.012 * (K.noise3(c.P, 3, 4) - 0.5))
+    crown = limb("Crown", [(0.30, 0.735, 0.685), (0.46, 0.700, 0.655), (0.74, 0.560, 0.520), (0.84, 0.400, 0.370), (0.86, 0.004, 0.004)], FULL, 2.2, us=17, vs=6, tone=m.cloth, at=SNUG, rims="", relief=lambda c: 0.012 * (K.noise3(c.P, 3, 4) - 0.5))
 
     def brim(u, v):
         t = u * 360 - 180
         fold = 0.5 + 0.5 * np.cos(np.radians(t) * 3)  # turned up in front and behind both ears; corners between them
-        root = skin(t, 0.30, 0.0) * np.array([0.93, 0.93, 1]) + np.array([0, SNUG[1] * 0.07, 0])
+        root = skin(t, 0.30, 0.0) * np.array([0.98, 0.98, 1]) + np.array([0, SNUG[1] * 0.02, 0])
         out = np.stack([np.sin(np.radians(t)), -np.cos(np.radians(t)), 0 * t], -1)
         r = v * (0.42 - 0.27 * fold)
         return root + out * r[..., None] + np.stack([0 * r, 0 * r, (0.10 + 0.34 * fold) * v ** 1.3], -1)
@@ -401,13 +414,13 @@ def light_mithral(m):
 
 def light_adamant(m):
     """Five squared blocks standing on a band from temple to temple, like the top course of a wall."""
-    parts = [Y.circlet("Band", m.rim, 0.275, 0.09, 0.004, deep=0.10)]
+    parts = [circlet("Band", m.rim, 0.275, 0.09, 0.004, deep=0.10)]
     for i, t in enumerate((-64, -33, 0, 33, 64)):
         top = (0.44, 0.54, 0.68, 0.54, 0.44)[i]
         half = 13.5 if t else 15
         parts.append(I.cut(limb(f"Block{i}", [(0.245, 0.775, 0.722), (top - 0.06, 0.795, 0.742), (top, 0.760, 0.708)], (t - half, t + half), 2.2, us=[t - half, t - half + 3.5, t + half - 3.5, t + half], vs=3, tone=m.main, at=SNUG, rims="btlr", back=True, thick=0.10, relief=lambda c: C.ground(c, 0.05, 0.024))))
     for s in (-1, 1):
-        parts.append(I.cut(disc(f"Ear{s}", tuple(skin(s * 97, 0.16, 0.07)), out_at(s * 97), 0.21, [(1, -0.05), (0.96, 0.03), (0.62, 0.045), (0.55, 0.020), (0, 0.024)], m.main, 4, up=(0, 1, 1), back=True)))
+        parts.append(I.cut(disc(f"Ear{s}", tuple(close(s * 97, 0.16, 0.07)), out_at(s * 97), 0.21, [(1, -0.05), (0.96, 0.03), (0.62, 0.045), (0.55, 0.020), (0, 0.024)], m.main, 4, up=(0, 1, 1), back=True)))
     return parts + S.small([], (0, 0, 0)) + brow_stone(m, 0.43, 0.105, 0.060)
 
 
@@ -489,22 +502,22 @@ def veil(tone, trim, span=(58, 302), foot=-0.62, wide=1.0, top=0.30, name="Veil"
     """A stiff fall of cloth behind the head, over the hair."""
     rows = [(foot, 0.930 * wide, 0.900 * wide), (-0.20, 0.850 * wide, 0.800 * wide), (0.10, 0.810, 0.755), (top, 0.782, 0.725)]
     at = lambda c: smooth(0.042, 0.034, np.minimum(c.eb, c.es))
-    return limb(name, rows, span, 2.3, us=19, vs=5, tone=tone, at=SNUG, rims="blr", back=True, thick=0.03, relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 11)) * smooth(1.0, 0.4, c.v) + 0.010 * at(c), layers=lambda c, h: [(at(c), trim)])
+    return limb(name, rows, span, 2.3, us=19, vs=5, tone=tone, at=SNUG, rims="blr", back=True, thick=0.03, low=lambda th: -0.16 * np.clip(1 - near(th, 180) / 90, 0, 1), relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 11)) * smooth(1.0, 0.4, c.v) + 0.010 * at(c), layers=lambda c, h: [(at(c), trim)])
 
 
 def mystic_copper(m):
     """One great spring of copper wire standing behind the head, as wide as the shoulders."""
-    parts = [Y.circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06)]
+    parts = [circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06)]
     parts.append(W.spiral_disc("Wheel", (0, 0.90, 0.52), (0, -1, 0), 0.86, m.main, 3.6, 0.062, 0.0, 1, us=96))
     for i, t in enumerate((-150, -90, -30, 30, 90, 150)):
         a = np.array((0.86 * math.sin(rad(t)), 0.92, 0.52 + 0.86 * math.cos(rad(t))))
         parts.append(roll(f"Spoke{i}", [(0, 0.95, 0.52), tuple(a)], 0.024, m.rim, us=2, sides=5))
-    return parts + [roll(f"Stay{s}", [tuple(skin(s * 140, 0.28, 0.02)), (s * 0.42, 0.88, 0.34)], 0.034, m.rim, us=2, sides=6) for s in (-1, 1)] + [veil(shade(m.cloth, 0.95), m.rim, (100, 260))]
+    return parts + [roll(f"Stay{s}", [tuple(skin(s * 140, 0.28, 0.02)), (s * 0.42, 0.88, 0.34)], 0.034, m.rim, us=2, sides=6) for s in (-1, 1)]
 
 
 def mystic_iron(m):
     """A crown of forge nails driven up through a leather ring, no two of one length, over a red veil."""
-    parts = [Y.circlet("Band", m.leather, 0.285, 0.12, 0.010, relief=lambda c: 0.5 * R.sewn(c)), *brow_stone(m, 0.29, 0.07)]
+    parts = [circlet("Band", m.leather, 0.285, 0.12, 0.010, relief=lambda c: 0.5 * R.sewn(c)), *brow_stone(m, 0.29, 0.07)]
     for i in range(16):
         t = 11.25 + 22.5 * i
         tall = 0.26 + 0.42 * (math.sin(i * 2.4) * 0.5 + 0.5) * (0.65 + 0.35 * math.cos(rad(t)))
@@ -515,8 +528,8 @@ def mystic_iron(m):
 
 
 def mystic_steel(m):
-    """Two fluted fans of steel opening behind the temples like a butterfly, a blue veil between them."""
-    parts = [Y.circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06), veil(shade(m.cloth, 0.95), m.rim, (104, 256))]
+    """Two fluted fans of steel opening behind the temples like a butterfly."""
+    parts = [circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06)]
     for s in (-1, 1):
         root = np.array(skin(s * 96, 0.26, 0.02))
         for i in range(6):
@@ -543,13 +556,14 @@ def mystic_cold(m):
         up = 1 - abs(v - 0.5) * 2
         o = np.array((p[0] * 1.0, 0.0, max(p[2], -0.1) + 0.25)) / np.linalg.norm((p[0], 0, max(p[2], -0.1) + 0.25))
         long = (0.26 + 0.40 * up) * (1.0 if i % 2 == 0 else 0.62)
-        parts.append(shard(f"Ice{i}", tuple(p + o * 0.02 + (0, 0.06, 0)), tuple(p + o * long + (0, 0.16, 0)), 0.115 if i % 2 == 0 else 0.085, LC.ICE if i % 2 else m.main, (0, -1, 0.1), thick=0.07, belly=0.25, us=3, vs=(0, 0.3, 1), rims="btlr", back=True))
+        q = p + (0, 0.05, 0)
+        parts.append(I.cut(roll(f"Ice{i}", [tuple(q), tuple(q + o * long * 0.55 + (0, 0.05, 0)), tuple(q + o * long + (0, 0.12, 0))], lambda u, w=0.078 if i % 2 == 0 else 0.058: w * np.clip(1 - u, 0.04, 1) ** 0.8, LC.ICE if i % 2 else m.main, us=[0, 0.35, 0.7, 1], sides=5, relief=lambda c: I.filed(c, 5, 30))))
     return parts
 
 
 def mystic_crimson(m):
     """A gable of folded steel: three chevrons one behind the other over the brow, black cloth behind."""
-    parts = [Y.circlet("Band", m.main, 0.275, 0.08, 0.004, relief=lambda c: C.lip(c, "bt", 0.010)), *brow_stone(m, 0.28, 0.06)]
+    parts = [circlet("Band", m.main, 0.275, 0.08, 0.004, relief=lambda c: C.lip(c, "bt", 0.010)), *brow_stone(m, 0.28, 0.06)]
     for i, (w, foot, top, y) in enumerate(((0.80, 0.02, 0.86, -0.42), (0.90, -0.04, 1.08, -0.22), (0.98, -0.10, 1.30, 0.0))):
         for s in (-1, 1):
             way = [(s * w * 0.96, y + 0.16, foot - 0.22), (s * w, y + 0.08, foot + 0.12), (s * w * 0.62, y, foot + 0.12 + (top - foot - 0.12) * 0.42), (s * -0.012, y, top)]
@@ -560,29 +574,23 @@ def mystic_crimson(m):
 def mystic_silver(m):
     """The month over her head: a thin arch on which the moon grows from temple to crown and wanes again."""
     parts = [thread_round(m.main, 0.27, 0.028), *brow_stone(m, 0.28)]
-    r, y, z0 = 0.98, 0.16, 0.24
-    arch = [(r * 0.80 * math.sin(rad(t)), y, z0 + r * math.cos(rad(t))) for t in np.linspace(-94, 94, 19)]
+    r, y, z0 = 1.00, 0.16, 0.22
+    arch = [(r * 0.84 * math.sin(rad(t)), y, z0 + r * math.cos(rad(t))) for t in np.linspace(-94, 94, 19)]
     parts.append(roll("Arch", arch, 0.030, m.main, us=33, sides=6))
-    for i, t in enumerate((-72, -48, -24, 0, 24, 48, 72)):
+    for i, t in enumerate((-78, -53, -27, 0, 27, 53, 78)):
         k = abs(i - 3)
-        at = np.array((r * 0.80 * math.sin(rad(t)), y, z0 + r * math.cos(rad(t))))
-        size = (0.205, 0.150, 0.130, 0.110)[k]
-        for f in (-1, 1):
-            if k == 0:
-                parts.append(disc(f"Full{f}", tuple(at + (0, 0.02 * f, 0)), (0, f, 0), size, [(1, -0.02), (0.94, 0.022), (0.86, 0.022), (0.82, 0.012), (0, 0.030)], m.main, 18, relief=lambda c: 0.010 * (noise(c.P[..., 0], c.P[..., 2], 7, 3) - 0.5)))
-                continue
-            gap = (0, 40, 100, 150)[k]
-            moon = CU.crescent(f"Moon{i}{f}", m.main, size * 0.72, gap, size * (0.42, 0.44, 0.34, 0.26)[k], (0, 0, 0), (0, f, 0))
-            turn = (1 if t > 0 else -1) * math.pi / 2
-            moon.moves.append(lambda q, a=turn, at=at, f=f: np.stack([q[..., 0] * math.cos(a) + q[..., 2] * math.sin(a), q[..., 1] + 0.02 * f, -q[..., 0] * math.sin(a) + q[..., 2] * math.cos(a)], -1) + at)
-            parts.append(moon)
-    return parts + [veil(shade(m.cloth, 0.95), m.main, (92, 268))]
+        at = np.array((r * 0.84 * math.sin(rad(t)), y, z0 + r * math.cos(rad(t))))
+        size, bite, way = (0.265, 0.215, 0.180, 0.150)[k], (9, 1.55, 1.10, 0.66)[k], 1 if t < 0 else -1
+        for f in (-1, 1):  # a whole disc each time; what is not lit lies in black
+            shadow = lambda c, h, r=size, bite=bite, way=way: [((bite < 9) * smooth(0.004, -0.004, np.hypot(np.sin(2 * math.pi * c.u) * (1 - c.v) * r + way * bite * r, np.cos(2 * math.pi * c.u) * (1 - c.v) * r) - r * 0.95) * smooth(0.10, 0.13, c.v), Q.NIELLO)]
+            parts.append(disc(f"Moon{i}{f}", tuple(at + (0, 0.022 * f, 0)), (0, f, 0), size, [(1, -0.022), (0.95, 0.018), (0.88, 0.020), (0.84, 0.008), (0, 0.020)], replace(Q.SI, base="#E6EAF0"), 18, relief=lambda c: 0.012 * (noise(c.P[..., 0], c.P[..., 2], 7, 3) - 0.5), layers=shadow))
+    return parts
 
 
 def mystic_gold(m):
     """A ring of light floating level above the crown on four slender stays, short rays all round it."""
-    parts = [Y.circlet("Band", N.GO, 0.275, 0.09, 0.004, relief=lambda c: 0.012 * np.abs(np.sin(c.u * math.pi * 40))), *brow_stone(m, 0.28, 0.06)]
-    c0, tilt, r = np.array((0, 0.16, 0.92)), 0.30, 0.82
+    parts = [circlet("Band", N.GO, 0.275, 0.09, 0.004, relief=lambda c: 0.012 * np.abs(np.sin(c.u * math.pi * 40))), *brow_stone(m, 0.28, 0.06)]
+    c0, tilt, r = np.array((0, 0.38, 0.94)), 0.42, 0.80
     at = lambda t, q=r, h=0.0: c0 + np.array((q * math.sin(rad(t)), -q * math.cos(rad(t)) * math.cos(tilt) + h * math.sin(tilt), q * math.cos(rad(t)) * math.sin(tilt) + h * math.cos(tilt)))
     parts.append(roll("Ring", [tuple(at(t)) for t in np.linspace(-180, 180, 33)], 0.052, N.GO, us=41, sides=6, relief=lambda c: 0.010 * np.abs(np.sin(c.y * 16))))
     parts.append(roll("Inner", [tuple(at(t, r - 0.12)) for t in np.linspace(-180, 180, 33)], 0.022, N.GO, us=33, sides=5))
@@ -595,12 +603,12 @@ def mystic_gold(m):
         a = np.array(skin(t, 0.28, 0.02))
         b = at(t)
         parts.append(roll(f"Stay{i}", [tuple(a), tuple((a + b) / 2 + 0.05 * np.array(out_at(t))), tuple(b)], 0.026, N.GO, us=6, sides=5))
-    return parts + [veil(shade(N.IVORY, 0.98), N.GO, (96, 264))]
+    return parts
 
 
 def mystic_platinum(m):
     """A chapel worn as a crown: five pointed windows in fine tracery, a fall of violet net behind."""
-    parts = [Y.circlet("Band", m.main, 0.275, 0.10, 0.004, relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et))), *brow_stone(m, 0.28, 0.06)]
+    parts = [circlet("Band", m.main, 0.275, 0.10, 0.004, relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et))), *brow_stone(m, 0.28, 0.06)]
     for i, (t, tall) in enumerate(((0, 0.98), (-36, 0.76), (36, 0.76), (-72, 0.58), (72, 0.58), (-108, 0.44), (108, 0.44), (-144, 0.44), (144, 0.44), (180, 0.44))):
         half = 17
         for k, (h, rise, thick) in enumerate(((half, tall, 0.034), (half * 0.55, tall * 0.70, 0.022))):
@@ -642,8 +650,8 @@ def mystic_mithral(m):
             foot = 0.36  # short over the brow, so the eyes stay free
         else:
             foot = -0.30 - 0.34 * (side > 100)
-        way = [tuple(knot + 0.10 * np.array(out_at(t))), tuple(np.array(skin(t, 0.66, 0.16)) + (0, 0, 0.16)), tuple(skin(t, 0.45, 0.17))] + ([tuple(skin(t, 0.10, 0.18)), tuple(skin(t, foot, 0.17))] if foot < 0.2 else [tuple(skin(t, foot, 0.10))])
-        parts += spray(f"Strand{i}", way, m.rim, m, 8 if foot < 0.2 else 4, 0.20, 0.115, 8)
+        way = [tuple(knot + 0.10 * np.array(out_at(t))), tuple(np.array(skin(t, 0.66, 0.16)) + (0, 0, 0.16)), tuple(skin(t, 0.45, 0.16 if side > 40 else 0.09))] + ([tuple(skin(t, 0.10, 0.16)), tuple(skin(t, foot, 0.14))] if foot < 0.2 else [tuple(skin(t, foot, 0.06))])
+        parts += spray(f"Strand{i}", way, m.rim, m, 8 if foot < 0.2 else 4, 0.25, 0.145, 8)
     return parts
 
 

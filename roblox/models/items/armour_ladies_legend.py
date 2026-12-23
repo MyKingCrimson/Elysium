@@ -117,6 +117,8 @@ def uruk_helm():
             root, tip = W.skin(t, z - drop, 0.024), W.skin(t * 1.01, z - drop - reach, 0.030 if row == 2 else 0.040)
             o = (math.sin(rad(t)), -math.cos(rad(t)), 0.15)
             parts.append(shard(f"Leaf{row}{i}", tuple(root), tuple(tip), wide, GOLD, o, thick=0.020, belly=0.45, us=3, vs=(0, 0.45, 1), rims="", back=True, relief=vein))
+    for p in parts:  # drawn in beside and behind the head, where the hair is thinner than W.skin()
+        p.moves.append(lambda q: q - np.stack([q[..., 0], q[..., 1] - Y.SNUG[1], 0 * q[..., 2]], -1) * (0.085 * smooth(20, 75, np.degrees(np.arctan2(np.abs(q[..., 0]), -(q[..., 1] - Y.SNUG[1])))))[..., None])
     # the comb: a gold plate behind the crown, five stems, five flowers
     foot = np.array((0, 0.62, 0.50))
     parts.append(K.panel("Comb", tuple(foot), [(-0.20, 0.20, 0.10), (0.05, 0.23, 0.08), (0.26, 0.32, 0.06)], GOLD, us=7, bow=0.02, rims="btlr", back=True, thick=0.05, relief=lambda c: border(c, 0.030, 0.014, 0.010)[0] + 0.010 * np.sin(c.y * 60) * (c.e > 0.04)))
