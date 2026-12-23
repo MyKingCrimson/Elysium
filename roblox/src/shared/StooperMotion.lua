@@ -38,7 +38,8 @@ local CFG = {
 	Draw = 0.75, -- seconds before the jolt that the folds begin to tighten
 	RowStep = 0.27, -- seconds the mouthful takes from one row of the neck to the next
 	RowWide = 0.5, -- and how long before and after its middle a row feels it
-	SwellNeck = 0.72, SwellBody = 0.34, -- studs the skin comes out: one lump, almost twice as wide as the neck
+	Swell = { 0.1, 0.45, 0.72, 0.72, 0.72, 0.34, 0.34, 0.34 }, -- studs the skin comes out, row by row: one lump, almost twice as wide as the neck.
+	-- The first row lies against the folds of the head and has no room
 	Knead = 0.11, -- studs the folds go in and out, one ring after the other
 	KneadTime = 2.1, -- seconds a wave
 	Squeeze = 0.17, -- studs further in as it draws
@@ -68,7 +69,6 @@ StooperMotion.ReleaseSeconds = 10
 
 local rad, sin, pi = math.rad, math.sin, math.pi
 local ROWS = 8 -- rows of swelling skin: 5 in the neck, 3 in the body
-local NECK_ROWS = 5
 local SIDES = { "Left", "Right" }
 
 type Swelling = { name: string, out: Vector3, row: number }
@@ -594,7 +594,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		place(state, f.name, CFrame.new(f.inward * inward + Vector3.new(0, 0.4 * CFG.Knead * w + 0.06 * draw + 0.25 * part, 0)))
 	end
 	for _, b in state.swells do
-		place(state, b.name, CFrame.new(b.out * ((if b.row <= NECK_ROWS then CFG.SwellNeck else CFG.SwellBody) * passing(b.row))))
+		place(state, b.name, CFrame.new(b.out * (CFG.Swell[b.row] * passing(b.row))))
 	end
 	for _, p in state.plates do
 		local open: number
