@@ -370,24 +370,32 @@ def armoury(sides="btlr", inset=0.030, step=0.17, **kw):
     return dict(tone=VAN, relief=relief, layers=lambda c, h: [(c.ray, GILT), (paint(c)[0], GILT)], **kw)
 
 
-def crest(name, rows, thick, tone, lower, y, z=0.10, count=43):
-    """A brush of horsehair standing across the top of the head, cut uneven. rows = [(degrees from upright, inner radius, height)], one side; the other mirrors it."""
+def crest(name, rows, thick, tone, y, z=0.10, count=49):
+    """Horsehair along the curve of the head from temple to temple, cut uneven, in a gilt strip. rows = [(degrees from upright, inner radius, height)], one side; the other mirrors it."""
     rows = [(-a, r, h) for a, r, h in rows[:0:-1]] + rows
     t = np.linspace(0, 1, len(rows))
     ang, inner, high = (K.PchipInterpolator(t, [q[k] for q in rows]) for k in range(3))
-    lock = lambda v: np.interp(np.asarray(v) * (count - 1), np.arange(count), 0.80 + 0.20 * (np.sin(np.arange(count) * 5.17 + 1) * 43758.5453 % 1) + 0.07 * (np.arange(count) % 2))
+    lock = lambda v: np.interp(np.asarray(v) * (count - 1), np.arange(count), 0.78 + 0.22 * (np.sin(np.arange(count) * 5.17 + 1) * 43758.5453 % 1) + 0.07 * (np.arange(count) % 2))
+    shut = lambda v: np.interp(np.minimum(v, 1 - v), [0, 0.021, 0.042], [0, 0.8, 1])  # closed at both ends
+    end = lambda v: np.abs(2 * np.asarray(v) - 1) ** 2
 
-    def base(u, v):  # u runs round the cross section, v from her right side to her left
+    def hair_(u, v):  # u runs round the cross section, v from her right side to her left
         q = 2 * math.pi * u
         tip = 0.5 - 0.5 * np.cos(q)
-        a = np.radians(ang(v) * (1 - 0.32 * tip))  # the hair stands up rather than fanning out, which also clears a tiefling's horns
+        a = np.radians(ang(v))
         out = inner(v) + high(v) * tip * (1 + (lock(v) - 1) * tip)
-        side = thick * np.sin(q) * (0.55 + 0.45 * np.cos(q / 2) ** 2) * np.interp(np.minimum(v, 1 - v), [0, 0.024, 0.048], [0, 0.8, 1])  # closed at both ends
-        return np.stack([out * np.sin(a), y + side + 0.14 * high(v) * tip * lock(v), z + out * np.cos(a)], -1)
+        side = thick * np.sin(q) * (0.55 + 0.45 * np.cos(q / 2) ** 2) * shut(v)
+        return np.stack([out * np.sin(a), y + side + (0.05 + 0.20 * end(v)) * tip, z + out * np.cos(a)], -1)  # it falls back, most at the ends
+
+    def strip_(u, v):
+        q = 2 * math.pi * u
+        a = np.radians(ang(v) * 1.03)
+        out = inner(v) + 0.035 + 0.050 * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** 0.5 * shut(v)
+        return np.stack([out * np.sin(a), y + 0.02 * end(v) - thick * 1.20 * np.sign(np.sin(q)) * np.abs(np.sin(q)) ** 0.5 * shut(v), z + out * np.cos(a)], -1)
     rim = lambda c: np.minimum(c.u, 1 - c.u)
-    strand = lambda c: np.abs(np.sin(c.v * 210 + 5 * noise(c.x, c.y, 1.2, 3) + 3 * rim(c))) ** 0.6
-    hair = lambda c: (0.022 * strand(c) + 0.018 * noise(c.x, c.y, 5, 4)) * smooth(lower, lower + 0.05, rim(c))
-    return K.surface(name, base, 9, count, tone, closed=True, rims="", relief=hair, layers=lambda c, h: [(0.35 * smooth(0.36, 0.49, rim(c)) * strand(c), replace(RED, base="#B04450")), (smooth(lower + 0.02, lower, rim(c)), GILT)])
+    strand = lambda c: np.abs(np.sin(c.v * 250 + 5 * noise(c.x, c.y, 1.2, 3) + 3 * rim(c))) ** 0.6
+    return [K.surface(name, hair_, 9, count, tone, closed=True, rims="", relief=lambda c: 0.022 * strand(c) + 0.018 * noise(c.x, c.y, 5, 4), layers=lambda c, h: [(0.35 * smooth(0.36, 0.49, rim(c)) * strand(c), replace(RED, base="#B04450"))]),
+            K.surface(name + "Strip", strip_, 9, 25, GILT, closed=True, rims="")]
 
 
 def vanguard_helm():
@@ -407,7 +415,7 @@ def vanguard_helm():
         a, b = sorted((s * 44, s * 92))
         parts.append(limb(f"Cheek{s}", [(-0.43, 0.835, 0.785), (-0.15, 0.830, 0.765), (0.22, 0.822, 0.755)], (a, b), 2.2, us=7, vs=[0, 0.12, 0.3, 0.48, 0.62, 0.8, 1], at=Y.SNUG, rims="btlr", back=True, thick=0.035, sides=cut, **armoury(step=0.14, inset=0.026)))
         parts.append(disc(f"Sun{s}", tuple(W.skin(s * 80, 0.285, 0.105)), tuple((W.skin(s * 80, 0, 1) - (0, Y.SNUG[1], 0)) * (1, 1, 0)), 0.130, [(1, -0.03), (0.70, 0.020), (0.46, 0.024), (0, 0.055)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))))
-    parts.append(crest("Crest", [(0, 0.745, 0.66), (12, 0.755, 0.65), (22, 0.770, 0.61), (30, 0.790, 0.55), (34, 0.800, 0.48)], 0.130, RED, 0.15, Y.SNUG[1] + 0.02))
+    parts += crest("Crest", [(0, 0.770, 0.34), (18, 0.785, 0.335), (34, 0.825, 0.29), (47, 0.850, 0.22), (58, 0.855, 0.13)], 0.115, RED, Y.SNUG[1] + 0.02)
     at = W.skin(0, 0.330, 0.058)
     return parts + [disc("SunRim", tuple(at), (0, -1, 0.05), 0.110, [(1, -0.02), (0.72, 0.012), (0.50, 0.014), (0, 0.0)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))), disc("Gem", tuple(at + (0, -0.006, 0)), (0, -1, 0.05), 0.050, [(1, 0), (0.7, 0.016), (0, 0.022)], A.GEM, 8)]
 
