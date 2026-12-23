@@ -276,9 +276,9 @@ NET = replace(PLUM, base="#BBAAC4", light="#E8DEEC", dark="#7A6684")
 
 def platinum_helm():
     """Smooth, and swept back over the head into one low point; a fine net set with pearls falls from it behind the left shoulder."""
-    rows = [(0.27, 0.755, 0.702), (0.42, 0.742, 0.690), (0.55, 0.665, 0.625), (0.65, 0.480, 0.455), (0.725, 0.270, 0.255), (0.775, 0.110, 0.105), (0.790, 0.004, 0.004)]
+    rows = [(0.27, 0.755, 0.702), (0.42, 0.742, 0.690), (0.575, 0.680, 0.640), (0.690, 0.500, 0.470), (0.770, 0.275, 0.260), (0.820, 0.110, 0.105), (0.835, 0.004, 0.004)]
     lines = lambda c, h: [(np.maximum(smooth(0.010, 0.005, np.abs(c.eb - 0.115)), smooth(0.011, 0.006, np.abs(c.P[..., 0])) * smooth(0.13, 0.15, c.eb)), PL_LINE)]
-    parts = [Y.swept(Y.cap("Cap", PL, rows=rows, vs=[0, 0.14, 0.28, 0.42, 0.57, 0.72, 0.88, 1], relief=lambda c: 0.016 * smooth(0.05, 0.0, np.abs(c.P[..., 0])) * smooth(0.13, 0.25, c.eb), layers=lines), 0.42, [(0, 0), (0.40, 0)], [(0, 0), (0.13, 0.05), (0.23, 0.20), (0.305, 0.44), (0.355, 0.68), (0.40, 0.80)])]
+    parts = [Y.swept(Y.cap("Cap", PL, rows=rows, vs=[0, 0.14, 0.28, 0.42, 0.57, 0.72, 0.88, 1], relief=lambda c: 0.016 * smooth(0.05, 0.0, np.abs(c.P[..., 0])) * smooth(0.13, 0.25, c.eb), layers=lines), 0.42, [(0, 0), (0.45, 0)], [(0, 0), (0.155, 0.03), (0.27, 0.16), (0.35, 0.42), (0.40, 0.68), (0.45, 0.80)])]
     parts.append(Y.circlet("Band", PL_RIM, tall=0.085, relief=lambda c: N.lattice(c, 0.085, 0.016, "bt"), layers=lambda c, h: [(0.8 * c.ink, PL_LINE)]))
 
     def net(c):

@@ -292,7 +292,7 @@ def coldiron_helm():
     """A steep cap of flat plates running up to a point, its brim a soft roll of fur."""
     rows = [(0.29, 0.755, 0.705), (0.38, 0.750, 0.700), (0.50, 0.680, 0.645), (0.72, 0.470, 0.460), (0.94, 0.235, 0.235), (1.13, 0.004, 0.004)]
     parts = [I.cut(limb("Cap", rows, FULL, 2.2, us=SIDES, vs=6, at=Y.SNUG, low=Y.nape(0.13), rims="b", back=True, thick=0.035, **icy(sides="b", seed=0.2)))]
-    parts.append(limb("Brim", [(0.17, 0.750, 0.692), (0.21, 0.800, 0.742), (0.29, 0.815, 0.757), (0.37, 0.795, 0.737), (0.42, 0.730, 0.675)], FULL, 2.2, us=25, vs=5, tone=FUR, at=Y.SNUG, low=Y.nape(0.13), high=Y.nape(0.13), rims="", **SOFT))
+    parts.append(limb("Brim", [(0.17, 0.750, 0.692), (0.21, 0.800, 0.742), (0.29, 0.815, 0.757), (0.37, 0.790, 0.732), (0.43, 0.690, 0.635)], FULL, 2.2, us=25, vs=5, tone=FUR, at=Y.SNUG, low=Y.nape(0.13), high=Y.nape(0.13), rims="", **SOFT))
     return parts
 
 
