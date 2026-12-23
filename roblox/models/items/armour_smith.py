@@ -144,6 +144,32 @@ def wrist(tone, r=0.49):
 CUFF_RISE = 0.56  # how far a cuff climbs when it moves from the glove's space into the forearm's
 
 
+COAT_PARTS = ("Jack", "Coat", "CoatCollar", "CoatWaist", "Waist")  # the coat itself lies under the skirt and stays where it is
+
+
+def _swung(p):
+    down = np.clip(-0.93 - p[..., 2], 0.0, 0.55)
+    behind, side = smooth(-0.35, 0.15, p[..., 1]), smooth(0.45, 0.95, np.abs(p[..., 0]))
+    edge = side * smooth(-0.84, -0.97, p[..., 2])
+    return p + np.stack([np.sign(p[..., 0]) * (0.62 * down * side + 0.09 * edge), ((0.46 + 0.14 * side) * down + 0.05 * edge) * behind, 0 * down], -1)
+
+
+def swinging(builders, drapes):
+    """Over an arming skirt, whatever hangs from the belt swings out, most of all behind where the skirt opens: else the cloth
+    cuts through the plates' lower edges."""
+    def torso(build):
+        parts = K._list([build()])
+        for part in parts:
+            if part.name not in COAT_PARTS:
+                part.moves.append(_swung)
+        return parts
+
+    def skirted(metal):
+        return any(kind.startswith("ArmingSkirt") for kind, _ in drapes.get(metal, ()))
+
+    return {metal: {name: partial(torso, build) if name == "Torso" and skirted(metal) else build for name, build in pieces.items()} for metal, pieces in builders.items()}
+
+
 def wristed(builders, names=("Cuff", "Bind")):
     """A cuff belongs to the forearm, not to the hand: a stiff cuff on a bent hand stands open like a box. The glove keeps the
     hand and a rounded end that runs up inside the sleeve; the cuff rings close round it on the bracer. Same meshes, same maps."""
@@ -979,7 +1005,7 @@ PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Pauld
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
           "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirtVine", "#4E6CB8"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
-ITEMS = {metal + piece: build for metal, pieces in wristed(BUILDERS).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
+ITEMS = {metal + piece: build for metal, pieces in swinging(wristed(BUILDERS), DRAPES).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
          for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}

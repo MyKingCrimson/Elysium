@@ -457,6 +457,6 @@ HER = {"Helm": her_helm, "Torso": her_torso, "Pauldron": her_pauldron, "Bracer":
 BUILDERS = {"Mithral": HIS, "MithralLady": HER}
 DRAPES = {"Mithral": [("ArmingSkirtVine", "#B4C4A8")], "MithralLady": [("LeafPetals", "#FFFFFF")]}
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(BUILDERS, DRAPES)
 _T.size.update(MithralLadyHelm=1024, MithralHelm=1024)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

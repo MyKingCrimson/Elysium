@@ -68,19 +68,8 @@ def waisted(build):
         coat = next((part for part in parts if part.name in ("Jack", "Coat")), None)
         if coat is None:
             return parts
-        for part in parts:
-            if part.name not in ("Jack", "Coat", "CoatCollar"):
-                part.moves.append(swung)
         return parts + [limb("Waist", [(-1.17, 0.985, 0.560), (-0.86, 0.985, 0.560), (-0.54, 0.995, 0.548)], FULL, 6, us=A.HIPS, vs=3, tone=coat.tone, relief=coat.relief, layers=coat.layers, rims="")]
     return torso
-
-
-def swung(p):
-    """What hangs from the belt swings out over the coat's skirt, most of all behind, where the skirt opens."""
-    down = np.clip(-0.93 - p[..., 2], 0.0, 0.55)
-    behind, side = smooth(-0.35, 0.15, p[..., 1]), smooth(0.45, 0.95, np.abs(p[..., 0]))
-    edge = side * smooth(-0.84, -0.97, p[..., 2])
-    return p + np.stack([np.sign(p[..., 0]) * (0.62 * down * side + 0.09 * edge), ((0.46 + 0.14 * side) * down + 0.05 * edge) * behind, 0 * down], -1)
 
 
 def shut(build):
@@ -1340,5 +1329,5 @@ DRAPES = {metal: source.DRAPES[metal] for source in (A, I, C, N) for metal in so
 HEMS = {"Adamantine": ("ArmingSkirtStep", "#CB9670"), "Platinum": ("ArmingSkirtLace", "#A871B2"), "Gold": ("ArmingSkirtPleat", "#E4D8BA")}  # skirts with this metal's own hem; the first two maps are darker, so their dye is paler
 DRAPES = {metal: [HEMS[metal] if kind == "ArmingSkirt" and metal in HEMS else (kind, tint) for kind, tint in cloths] for metal, cloths in DRAPES.items()}
 HINGES = {name: hinge for source in (A, I, C, N) for name, hinge in source.HINGES.items() if name.removesuffix("Helm") in BUILDERS}
-_T = S.tables(BUILDERS)
+_T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

@@ -944,5 +944,5 @@ BUILDERS = {
 DRAPES = {name: row[2] for name, row in SOURCES.items()}
 HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name != "Coachman"}
 G.seated(BUILDERS, DRAPES, ("FirstFlame",))  # its mantle already covers the cape's top
-_T = S.tables(BUILDERS)
+_T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
