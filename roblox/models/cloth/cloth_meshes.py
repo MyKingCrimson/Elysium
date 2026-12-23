@@ -162,10 +162,10 @@ def lady_points(angles, rows, front, back, wide, train, out=0.0, power=1.3):
 
 LADY_ANGLES = (-74, -48, -20, 8, 36, 63, 90, 117, 144, 172, 200, 228, 254)
 LADY_OVER_ANGLES = (-40, -16, 8, 36, 63, 90, 117, 144, 172, 196, 220)
-LADY_UNDER = (2.00, 2.42, 0.52, 0.62)  # front, back, wide, train
+LADY_UNDER = (1.94, 2.12, 0.52, 0.62)  # front, back, wide, train
 # Two layers sewn into one cloth: one simulation, one mesh, and the upper layer can never sink through the lower one.
 LAYERED = {"LadyGown": (("LadyUnder", "#C4D0EA"), ("LadyOver", "#4E6CB8"))}  # each layer with its own dye, so the cloth is worn untinted
-LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 2.10, 0.62, 0.58, 0.055, 1.6)}
+LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 1.84, 0.62, 0.58, 0.055, 1.6)}
 
 
 def coat_tail_points():
@@ -240,10 +240,10 @@ def tabard_points(side):
 # name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
-         "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.56), "SplitSkirtLong": hunt_skirt_points(6, 0.54),
-         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), **{kind: coat_skirt_points(4, 0.52) for kind in ("ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat")}, "ArmingSkirtLong": coat_skirt_points(5, 0.52),
+         "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.50), "SplitSkirtLong": hunt_skirt_points(6, 0.40),
+         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), **{kind: coat_skirt_points(4, 0.52) for kind in ("ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat")}, "ArmingSkirtLong": coat_skirt_points(5, 0.50),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
-         "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
+         "GownSkirt": gown_points(5, 1.98, 2.24), "SweptSkirt": gown_points(5, 0.95, 2.24, 0.46), "FinTrain": gown_points(6, 1.86, 2.22, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.50)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.0, 0.13), "ArmingSkirtVine": (10, 0.0, 0.13), "ArmingSkirtStep": (10, 0.0, 0.13), "ArmingSkirtLace": (10, 0.0, 0.13), "ArmingSkirtPleat": (10, 0.0, 0.13), "ArmingSkirtLong": (10, 0.0, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
