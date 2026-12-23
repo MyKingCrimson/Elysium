@@ -295,7 +295,7 @@ UI.Sky = {
 		Painted = {
 			-- by day the disc burns from a pale heart through Alarm red to a wine rim, so a blue sky still shows a RED giant (VFX critic)
 			DayCentre = hex("#FFC590"), DayEdge = hex("#D9502F"), DayRim = hex("#7E2420"), DayGlow = hex("#F0835A"), DayHot = hex("#FFCFA0"), DayFlare = hex("#F27A4A"),
-			DuskCentre = hex("#FFC48E"), DuskEdge = hex("#E03A2C"), DuskRim = hex("#74202A"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FFE0B8"), DuskFlare = hex("#FF7A54"),
+			DuskCentre = hex("#F0683E"), DuskEdge = hex("#C62A26"), DuskRim = hex("#74202A"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FF9A6A"), DuskFlare = hex("#FF7A54"),
 			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
 			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
 		},

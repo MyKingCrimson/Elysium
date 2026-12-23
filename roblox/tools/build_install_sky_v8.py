@@ -1,10 +1,11 @@
 """Builds the Studio installer for sky v8: suns and moon cut to the pixel at towers, thinner rain, stricter flashes.
 
 Usage: python3 roblox/tools/build_install_sky_v8.py <base rev> <out.lua>
+Upload the five StormDusk faces, put their ids in sky_ids.json, run sky_theme_block.py and commit first.
   <base rev>: the commit whose sky scripts are live in the place (eee8868 = sky v7).
 
 All or nothing, in the command bar in edit mode: SkySystem is replaced whole if the live one still equals
-<base rev>; WeatherFX is patched by hunks; SkyOutline is new. Copies go to ServerStorage.SkyV8Backup first.
+<base rev>; WeatherFX and ElysiumTheme (red low sun, storm dusk) are patched by hunks; SkyOutline is new. Copies go to ServerStorage.SkyV8Backup first.
 """
 import sys
 
@@ -73,8 +74,9 @@ def main(base, out_path):
 
     old, new = both("SkySystem")
     lua = HEAD + f'whole("SkySystem", {len(old.encode())}, {byte_sum(old)}, {long_string(new)})\n'
-    pairs = ",\n".join(f"{{ {long_string(a)}, {long_string(b)} }}" for a, b in hunks(*both("WeatherFX")))
-    lua += f'patch("WeatherFX", {{\n{pairs}\n}})\n'
+    for name in ("WeatherFX", "ElysiumTheme"):
+        pairs = ",\n".join(f"{{ {long_string(a)}, {long_string(b)} }}" for a, b in hunks(*both(name)))
+        lua += f'patch("{name}", {{\n{pairs}\n}})\n'
     lua += "local outline = " + long_string(show("HEAD", f"{SHARED}SkyOutline.lua")) + TAIL
     with open(out_path, "w") as f:
         f.write(lua)
