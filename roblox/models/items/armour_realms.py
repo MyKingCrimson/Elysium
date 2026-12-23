@@ -50,20 +50,17 @@ def ringed(name, tone, radius, inner, at, segs=33, relief=None, layers=None):
 
 # ===================================================================================== Wall Paladin (Lumengard)
 WP_STEEL, WP_GOLD, WP_CREAM = metal("#5C6066", A.ST, light="#D6DADC", dark="#1C1E24"), GOLDEN, cloth("#C8BC9C")
+IVORY = Tone("#C9B78F", "#E8DCBC", "#6A5432", rough=0.6, metal=0.0, streak=0.10, mottle=0.16, shine=0.05, edge=0.5)
 PALADIN = look(WP_STEEL, WP_STEEL, WP_GOLD, WP_CREAM, leather("#4A3626"), "shield", edged(), 12, layers=trim(WP_GOLD))
 
 
-def vial(name, a, b, r=0.075):
-    """A small reservoir of the Wall's light: a glass column in two golden caps."""
+def scroll(name, a, b, r=0.075):
+    """A scroll case of old ivory in two brass caps, a brass band round its middle."""
     a, b = np.array(a, float), np.array(b, float)
     d = b - a
-    parts = [roll(name, [a, b], r, GEM, us=2, sides=8)]
-    for i, (p, q) in enumerate(((a, a + 0.16 * d), (b - 0.16 * d, b))):
-        parts.append(roll(f"{name}Cap{i}", [p, q], r * 1.35, WP_GOLD, us=2, sides=8))
-    o = np.cross(d / np.linalg.norm(d), (0.31, 0.2, 0.9))
-    o /= np.linalg.norm(o)
-    w = np.cross(d / np.linalg.norm(d), o)
-    parts += [roll(f"{name}Bar{i}", [a + r * 1.2 * (o * math.cos(t) + w * math.sin(t)), b + r * 1.2 * (o * math.cos(t) + w * math.sin(t))], 0.014, WP_GOLD, us=2, sides=4) for i, t in enumerate(np.linspace(0, 2 * math.pi, 5)[:-1])]
+    parts = [roll(name, [a, b], r, IVORY, us=2, sides=8)]
+    for i, (k, q, wide) in enumerate(((-0.02, 0.14, 1.28), (0.86, 1.02, 1.28), (0.46, 0.54, 1.16))):
+        parts.append(roll(f"{name}Cap{i}", [a + k * d, a + q * d], r * wide, WP_GOLD, us=2, sides=8))
     return parts
 
 
@@ -89,8 +86,7 @@ def paladin_torso():
     rays = lambda c: 0.022 * np.abs(np.sin(np.arctan2(c.P[..., 0], c.P[..., 2] - 0.18) * 9)) * smooth(0.30, 0.42, np.hypot(c.P[..., 0], c.P[..., 2] - 0.18)) * (np.abs(c.P[..., 1]) > 0.4)
     parts = G.robe(PALADIN) + [G.shell(WP_STEEL, lambda c: rays(c) + border(c, 0.045, 0.028, 0.014, "bt")[0], trim(WP_GOLD, "bt", 0.045), keel=0.08)]
     parts += ringed("Seal", WP_GOLD, 0.34, 0.24, (0, -0.79, 0.18), 25, lambda c: border(c, 0.028, 0.016, 0.010, "bt")[0])[:1] + [disc("SealFloor", (0, -0.775, 0.18), (0, -1, 0), 0.26, [(1, 0.0), (0, 0.02)], WP_CREAM, 16)] + stone(PALADIN, (0, -0.80, 0.18), (0, -1, 0), 0.135, 1.3)
-    parts += [q for s in (-1, 1) for q in vial(f"Vial{s}", (s * 0.66, -0.74, -0.30), (s * 0.66, -0.76, 0.46), 0.070)]
-    parts += [roll(f"Pipe{s}", [(s * 0.66, -0.76, 0.48), (s * 0.60, -0.76, 0.62), (s * 0.34, -0.79, 0.56), (s * 0.24, -0.80, 0.38)], 0.030, WP_GOLD, us=8, sides=6) for s in (-1, 1)]
+    parts += [q for s in (-1, 1) for q in scroll(f"Scroll{s}", (s * 0.66, -0.74, -0.30), (s * 0.66, -0.76, 0.46), 0.070)]
     parts += [plate(PALADIN, f"Fauld{t}", [(-1.12, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 23, n=5, belly=0.03) for t in (-84, 84)]
     parts.append(ribbon("Prayer", [(-0.34, -0.80, -0.34), (-0.35, -0.80, -0.66), (-0.33, -0.76, -0.94)], 0.11, WP_CREAM, across=(1, 0, 0), us=4, vs=2, thick=0.02, rims="btlr", back=True, flip=True, relief=lambda c: 0.0 * c.x))
     parts.append(disc("Wax", (-0.34, -0.83, -0.32), (0, -1, 0), 0.075, [(1, 0), (0.9, 0.035), (0.5, 0.025), (0, 0.03)], Tone("#8C2A22", "#C86050", "#3A100C", rough=0.4, metal=0.0, streak=0, mottle=0.05, edge=0.3), 9))
@@ -98,11 +94,11 @@ def paladin_torso():
 
 
 def paladin_pauldron():
-    return [G.arm(WP_CREAM), G.dome(WP_STEEL, edged(sides="b"), trim(WP_GOLD, "b"))] + G.lames(WP_STEEL, ((-0.26, 0.735, 0.32), (-0.03, 0.745, 0.32)), edged(), trim(WP_GOLD)) + vial("Vial", (0.70, -0.24, 0.56), (0.70, 0.24, 0.56), 0.062)
+    return [G.arm(WP_CREAM), G.dome(WP_STEEL, edged(sides="b"), trim(WP_GOLD, "b"))] + G.lames(WP_STEEL, ((-0.26, 0.735, 0.32), (-0.03, 0.745, 0.32)), edged(), trim(WP_GOLD)) + scroll("Scroll", (0.70, -0.24, 0.56), (0.70, 0.24, 0.56), 0.062)
 
 
 def paladin_bracer():
-    return G.low_sleeve(WP_CREAM) + [G.vambrace(WP_STEEL, edged(), trim(WP_GOLD))] + vial("Vial", (0.68, 0, -0.30), (0.68, 0, 0.18), 0.055)
+    return G.low_sleeve(WP_CREAM) + [G.vambrace(WP_STEEL, edged(), trim(WP_GOLD))] + scroll("Scroll", (0.68, 0, -0.30), (0.68, 0, 0.18), 0.055)
 
 
 def battlement(c):
@@ -147,6 +143,8 @@ def inquisitor_torso():
     parts = [H.core(IQ_COAT, "double"), H.stand(IQ_COAT, 1.20, 40), H.capelet(IQ_COAT, IQ_BLACK, 0.16, 0.12)] + H.buttons(IQ_COAT, (-0.24, 0.24), (0.02, -0.16, -0.34), 0.045) + H.belt(IQ_COAT)
     parts.append(ribbon("Sash", [(0.78, -0.36, 0.86), (0.66, -0.66, 0.62), (0.30, -0.735, 0.27), (-0.20, -0.73, -0.14), (-0.74, -0.68, -0.52), (-1.03, -0.36, -0.66)], 0.19, IQ_RED, across=(0.6, 0, -0.8), us=11, vs=3, bow=0.03, thick=0.03, rims="bt", back=True, relief=lambda c: 0.024 * np.abs(np.sin(c.y * 24))))
     parts += [seal_of("Seal", (0.18, -0.80, 0.18), (0, -1, 0), 0.24)] + L.links("Chain", [(-0.60, -0.72, 0.52), (-0.24, -0.78, 0.30), (0.10, -0.80, 0.34)], 6, IQ_IRON, 0.055) + stone(INQUISITOR, (0.18, -0.83, 0.18), (0, -1, 0), 0.055)
+    for t in (-1, 1):  # two dark buckles hold the cape under the collar
+        parts += [disc(f"CapeBuckle{t}", (t * 0.46, 0.87, 0.58), (0, 1, 0.1), 0.125, [(1, -0.05), (0.94, 0.035), (0.62, 0.04), (0.54, 0.005), (0, 0.005)], IQ_IRON, 4, up=(1, 0, 1)), roll(f"CapeTongue{t}", [(t * 0.46, 0.89, 0.67), (t * 0.46, 0.915, 0.58), (t * 0.46, 0.89, 0.49)], 0.018, IQ_IRON, us=4, sides=5)]
     return parts + L.book((-0.72, -0.70, -0.80), 10, leather("#3A1418")) + [roll(f"Cord{i}", [(0.58 + 0.10 * i, -0.68, -0.62), (0.60 + 0.11 * i, -0.72, -0.90), (0.57 + 0.12 * i, -0.72, -1.16)], lambda u: 0.026 + 0.018 * (u > 0.8), IQ_RED, us=7, sides=5) for i in range(2)]
 
 
@@ -323,6 +321,9 @@ def stormwall_torso():
     parts += stone(STORMWALL, (0.02, -0.78, 0.18), (0, -1, 0), 0.10, 1.2)
     parts += [limb("RoofCollar", [(0.50, 1.045, 0.69), (0.72, 1.01, 0.64), (0.88, 0.76, 0.54)], FULL, 5, us=[-180, -149, -118, -90, -62, -31, 0, 31, 62, 90, 118, 149, 180], vs=4, tone=SW_COPPER, rims="b", back=True, thick=0.05, low=lambda th: 0.10 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=tiled, layers=lambda c, h: [(smooth(0.036, 0.028, c.eb), SW_RED)])]
     parts += [limb(f"Fauld{i}", [(z - 0.16, 1.07 - 0.01 * i, 0.70), (z + 0.06, 1.03, 0.65)], (-172, 172), 5, us=15, vs=2, tone=SW_COPPER, rims="blr", back=True, thick=0.045, relief=tiled, layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), SW_RED)]) for i, z in enumerate((-0.94, -0.74))]
+    for t in (-1, 1):  # copper clamps bite over the cape's upper edge
+        parts += [ribbon(f"Clamp{t}", [(t * 0.50, 0.70, 0.86), (t * 0.50, 0.86, 0.87), (t * 0.50, 0.965, 0.76), (t * 0.50, 0.955, 0.50)], 0.20, SW_RED, across=(1, 0, 0), us=7, vs=3, bow=0.02, thick=0.045, rims="btlr", back=True, relief=lambda c: border(c, 0.030, 0.014, 0.010)[0]),
+                  disc(f"ClampBolt{t}", (t * 0.50, 0.98, 0.62), (0, 1, 0), 0.055, [(1, -0.03), (0.9, 0.03), (0, 0.045)], SW_STONE, 6)]
     return parts + G.belt(STORMWALL.leather, SW_RED, segs=4)
 
 
@@ -357,12 +358,13 @@ def braid_of(name, path, r, tone):
 
 def astorre_helm():
     """A dwarven king-guard's mask, its beard forged in braids; the brow is a terrace of the mountain."""
-    band = carved(0.05, 0.13, 3)
-    parts = [S.blockish("Skull", [(0.06, 0.72, 0.74), (0.44, 0.72, 0.74), (0.66, 0.60, 0.62), (0.80, 0.36, 0.38), (0.82, 0.004, 0.004)], AR_STONE, vs=5, relief=ASTORRE.skin["relief"], rims="b", thick=0.05, n=3.4),
-             S.blockish("Neck", [(-0.60, 0.80, 0.84), (-0.24, 0.755, 0.785), (0.10, 0.725, 0.745)], AR_STONE, span=(38, 322), us=[38, 62, 90, 118, 149, 180, 211, 242, 270, 298, 322], vs=3, relief=ASTORRE.skin["relief"], rims="blr", back=True, thick=0.05, n=3.4),
-             limb("RuneBand", [(0.12, 0.745, 0.765), (0.20, 0.765, 0.785), (0.30, 0.765, 0.785), (0.36, 0.745, 0.765)], FULL, 3.2, us=17, vs=4, tone=AR_IRON, rims="bt", thick=0.045, relief=lambda c: 0.016 * smooth(0.035, 0.03, np.minimum(c.eb, c.et)) - 0.018 * band(c), layers=lambda c, h: [(smooth(0.034, 0.028, np.minimum(c.eb, c.et)), AR_GOLD), (band(c), AR_GOLD)])]
-    parts += [S.blockish(f"Step{i}", [(z, r, r + 0.02), (z + 0.035, r + 0.02, r + 0.04), (z + 0.10, r + 0.012, r + 0.032), (z + 0.125, r - 0.05, r - 0.03)], AR_IRON, vs=4, n=3.4, rims="bt", thick=0.04, relief=lambda c: 0.016 * smooth(0.030, 0.024, np.minimum(c.eb, c.et)), layers=lambda c, h: [(smooth(0.030, 0.024, np.minimum(c.eb, c.et)), AR_GOLD)]) for i, (z, r) in enumerate(((0.43, 0.725), (0.60, 0.645)))]  # the halls' terraces go on up the crown
-    parts += [plate(ASTORRE, f"Ridge{i}", [(0.30 + 0.05 * i, 0.745, 0.79 - 0.03 * i), (0.52 + 0.06 * i, 0.70, 0.76 - 0.03 * i), (0.74 + 0.05 * i, 0.42, 0.50)], 0, 22 - 6 * i, "block", AR_GOLD if i else AR_IRON, n=3, us=5, belly=0.02) for i in range(2)]
+    parts = [S.blockish("Skull", [(0.06, 0.72, 0.74), (0.30, 0.72, 0.74), (0.40, 0.70, 0.72), (0.405, 0.004, 0.004)], AR_STONE, vs=5, relief=ASTORRE.skin["relief"], rims="b", thick=0.05, n=3.4),
+             S.blockish("Neck", [(-0.60, 0.80, 0.84), (-0.24, 0.755, 0.785), (0.10, 0.725, 0.745)], AR_STONE, span=(38, 322), us=[38, 62, 90, 118, 149, 180, 211, 242, 270, 298, 322], vs=3, relief=ASTORRE.skin["relief"], rims="blr", back=True, thick=0.05, n=3.4)]
+    rune = lambda name, rows, span, seed, us: (lambda cut: limb(name, rows, span, 3.2, us=us, vs=4, tone=AR_IRON, rims="btlr" if span != FULL else "bt", back=span != FULL, thick=0.045, relief=lambda c: 0.016 * smooth(0.035, 0.03, np.minimum(c.eb, c.et)) - 0.018 * cut(c), layers=lambda c, h: [(smooth(0.034, 0.028, np.minimum(c.eb, c.et)), AR_GOLD), (cut(c), AR_GOLD)]))(carved(0.05, 0.13, seed))
+    parts += [rune("RuneBand", [(0.12, 0.745, 0.765), (0.20, 0.765, 0.785), (0.30, 0.765, 0.785), (0.36, 0.745, 0.765)], FULL, 3, 17), rune("NapeRunes", [(-0.38, 0.795, 0.83), (-0.32, 0.815, 0.85), (-0.20, 0.800, 0.835), (-0.14, 0.775, 0.81)], (66, 294), 8, 13)]
+    # three steps of the mountain, each smaller than the one below: solid blocks with a gilded edge
+    for i, (z, r) in enumerate(((0.38, 0.655), (0.55, 0.475), (0.72, 0.295))):
+        parts.append(S.blockish(f"Step{i}", [(z, r, r + 0.02), (z + 0.125, r, r + 0.02), (z + 0.165, r - 0.03, r - 0.01), (z + 0.17, 0.004, 0.004)], AR_STONE if i % 2 else AR_IRON, vs=[0, 0.30, 0.42, 1], n=3.6, rims="b", thick=0.04, layers=lambda c, h, z=z: [(smooth(0.052, 0.044, np.abs(c.P[..., 2] - z - 0.150)) * smooth(0.10, 0.09, c.v - 0.40), AR_GOLD)]))
     waves = lambda a, z: smooth(0.012, 0.004, np.abs(((a + 0.10 * (z + 0.3)) / 0.10) % 1 - 0.5) * 0.10) * (z < -0.24 + 0.25 * np.clip(a - 0.2, 0, 1))
     brow = lambda a, z, c: 0.05 * smooth(0.055, 0.0, np.abs(z - 0.045 - 0.05 * a)) + 0.022 * (z < -0.24 + 0.25 * np.clip(a - 0.2, 0, 1))
     parts += G.face(AR_GOLD, ((0.08, -0.060, 0.012), (0.28, -0.050, 0.028), (0.48, -0.025, 0.012)), brow, waves, rim=AR_IRON, nose=0.06)
@@ -656,19 +658,18 @@ def gladiator_helm():
     holes = lambda a, z: smooth(0.034, 0.028, np.hypot(((a / 0.095) % 1 - 0.5) * 0.095, (((z + 0.52) / 0.095) % 1 - 0.5) * 0.095)) * (z < 0.08) * (z > -0.26) * (a > 0.045) * (a < 0.50)
     face = G.face(GD_BRONZE, EYES_NONE, lambda a, z, c: 0.030 * smooth(0.03, 0.0, np.abs(a - 0.0)) + 0.024 * smooth(0.022, 0.0, np.abs(z + 0.30)) - 0.02 * holes(a, z) + 0.028 * smooth(0.10, 0.0, np.hypot(a - 0.30, z + 0.42)), holes, rim=GOLDEN, nose=0.0, lit=None, lip=0.0)
     parts += face
-    fin = [(0, -0.86, 0.50), (0, -0.62, 0.92), (0, -0.10, 1.16), (0, 0.46, 1.04), (0, 0.78, 0.62), (0, 0.84, 0.26)]
-    inner = [(0, -0.70, 0.46), (0, -0.52, 0.66), (0, -0.08, 0.84), (0, 0.38, 0.76), (0, 0.62, 0.50), (0, 0.72, 0.24)]
-    for s in (-1, 1):
-        def side(u, v, s=s):
-            t = np.linspace(0, 1, 6)
-            a = np.stack([np.interp(u, t, [q[k] for q in inner]) for k in range(3)], -1)
-            b = np.stack([np.interp(u, t, [q[k] for q in fin]) for k in range(3)], -1)
-            p = a + (b - a) * v[..., None]
-            p[..., 0] = s * (0.095 - 0.025 * v)
-            return p
-        parts.append(K.surface(f"Comb{s}", side, 11, 3, GD_RED, rims="t", thick=0.05, flip=(s < 0), relief=lambda c: 0.014 * np.sin(c.x * 70), layers=lambda c, h: [(smooth(0.16, 0.13, c.v), GOLDEN)]))
-    parts.append(roll("CombTop", fin, 0.074, GD_RED, us=17, sides=7, relief=lambda c: 0.014 * np.sin(c.y * 70)))  # the hair closes over the ridge
-    parts.append(roll("CombBase", [(0, y, z) for _, y, z in inner], 0.095, GOLDEN, us=11, sides=6))
+    rail = K.PchipInterpolator(np.linspace(0, 1, 6), np.array([(0, -0.74, 0.46), (0, -0.54, 0.70), (0, -0.08, 0.88), (0, 0.38, 0.80), (0, 0.64, 0.52), (0, 0.74, 0.22)]))
+    parts.append(roll("CombBase", [tuple(rail(k)) for k in np.linspace(0, 1, 11)], 0.085, GOLDEN, us=13, sides=6, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 16))))
+    long = (0.34, 0.41, 0.31, 0.38, 0.43, 0.33, 0.40, 0.30)
+    for i in range(16):  # red feathers in two leaning rows, no two neighbours of one length
+        for s in (-1, 1):
+            k = 0.03 + 0.060 * i + 0.030 * (s > 0)
+            q, along = rail(k), rail.derivative()(k)
+            along = along / np.linalg.norm(along)
+            up = np.cross((1, 0, 0), along)
+            up = up if up @ (q - np.array((0, 0, 0.2))) > 0 else -up
+            tip = q + up * long[(i * 3 + (s > 0) * 2) % 8] * (0.72 + 0.28 * math.sin(math.pi * min(k, 1))) + along * 0.16 + np.array((s * (0.05, 0.12, 0.08)[i % 3], 0, 0))
+            parts.append(shard(f"Plume{i}{s}", tuple(q + (s * 0.03, 0, 0)), tuple(tip), 0.170, GD_RED, (s, 0, 0.15), thick=0.024, belly=0.6, us=3, vs=(0, 0.35, 0.75, 1), blunt=0.25, rims="", back=True, relief=lambda c: 0.012 * np.abs(np.sin((c.v * 9 + np.abs(c.u - 0.5) * 5) * math.pi)), layers=lambda c, h: [(0.7 * smooth(0.05, 0.02, np.abs(c.u - 0.5)), shade(GD_RED, 0.5)), (0.55 * smooth(0.82, 0.96, c.v), shade(GD_RED, 1.5))]))
     return parts + stone(GLADIATOR, (0, -0.76, 0.40), (0, -1, 0.15), 0.075)
 
 

@@ -313,10 +313,10 @@ PELTS |= {
     "SpineCape": Pelt(0.36, 0.13, 2.90, Panel(0, 0, 2.90, 3.10, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.34, point=0.08, ragged=0.0, tail=0.20, bow=0.02),
     # his Wall Paladin: quilted cream, the sun of Lumengard over the hem
     "SunCape": Pelt(0.54, 0.80, 2.95, Panel(-1, -1, 2.95, 2.95, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, wide=1.36), flare=0.26, point=0.0, ragged=0.0, depth=0.05),
-    # his Inquisitor: narrow and black, bound in red
-    "OathCape": Pelt(0.50, 0.70, 2.90, Panel(0, 0, 2.90, 2.90, cols=5, look="oath", dye="#221F25", thread="#7E2430", folds=4, wide=1.22), flare=0.22, point=0.0, ragged=0.0, depth=0.07),
-    # his Storm Wall: slate wool, a copper bolt sewn from shoulder to hem
-    "StormCape": Pelt(0.54, 0.80, 2.66, Panel(0, 0, 2.66, 2.66, cols=5, look="bolt", dye="#2F4844", thread="#B8693E", folds=4, wide=1.36), flare=0.26, point=0.0, ragged=0.0, depth=0.06),
+    # his Inquisitor: black, bound in red, buckled on under the collar
+    "OathCape": Pelt(0.66, 0.94, 2.92, Panel(0, 0, 2.90, 2.90, cols=5, look="oath", dye="#221F25", thread="#7E2430", folds=5, wide=1.60), lift=0.74, off=0.84, flare=0.20, point=0.0, ragged=0.0, depth=0.06),
+    # his Storm Wall: slate wool, a copper bolt sewn from shoulder to hem, clamped to both shoulders
+    "StormCape": Pelt(0.66, 0.88, 2.72, Panel(0, 0, 2.66, 2.66, cols=5, look="bolt", dye="#2F4844", thread="#B8693E", folds=4, wide=1.54), lift=0.78, off=0.90, flare=0.20, point=0.0, ragged=0.0, depth=0.06),
     # his Fell-Legion: black, torn to three points, bones down both edges
     "BoneCape": Pelt(0.52, 0.82, 3.00, Panel(0, 0, 3.00, 3.00, cols=7, look="fell", dye="#222826", thread="#3C9A66", wide=1.36), flare=0.28, point=0.0, ragged=0.07, points=3),
     # his Aesir: blue wool with a woven border of runes
@@ -334,6 +334,8 @@ class Sleeve:
     long: float = 1.34
     front: float = 0.42  # how much shorter it is before the arm, so the forearm can swing
     ragged: float = 0.0
+    lift: float = 0.34  # where it starts above the middle of the upper arm
+    top: float = 0.52  # and how far out
     ribs: int = 0  # a wing: so many ribs, the skin drawn up between their tips
 
 
@@ -343,7 +345,7 @@ SLEEVES = {
     "ArmCloakWing": Sleeve(Panel(0, 0, 1.40, 1.40, cols=7, look="wing", dye="#6E3E28", thread="#C99A66", wide=2.6), long=1.40, ribs=6),  # his Shed Scale: the skin of a wing over its long bones
     "ArmCloakRoad": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="tokens", dye="#7A5836", thread="#5E6B58", folds=3, depth=0.11, wide=2.6)),  # his Viatic Pilgrim: a blanket over one arm, coins along it
     "ArmCloakRib": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="wing", dye="#3E6A66", thread="#D6CBAC", wide=2.6), long=1.36, ribs=5),  # his Leviathan: one fin over its own bones
-    "ArmCloakLace": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6)),  # his Vessina: a courtier's half cloak, lace along it
+    "ArmCloakLace": Sleeve(Panel(0, 0, 1.62, 1.62, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6), long=1.62, lift=0.64, top=0.66),  # his Vessina: a courtier's half cloak from the shoulder, lace along it
     "ArmCloakLeaf": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="leaves", dye="#4E7032", thread="#B8D880", wide=2.6), ragged=0.09),  # his Arrendell: a branch in full leaf
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
@@ -352,7 +354,7 @@ ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for 
 def sleeve_point(q: Sleeve, a: float, t: float):
     """Round the middle of the upper arm; its outer side is +X, the wearer's left."""
     deg = 118 + 98 * a  # from the outer front corner to behind the arm: before it the forearm comes up
-    half = 0.52 + 0.20 * min(1.0, t / 0.22) ** 0.8 + 0.05 * t  # out over the cap's rim, then down
+    half = q.top + 0.20 * min(1.0, t / 0.22) ** 0.8 + 0.05 * t  # out over the cap's rim, then down
     s, c = math.sin(math.radians(deg)), -math.cos(math.radians(deg))
     k = half * (abs(s) ** 3.4 + abs(c) ** 3.4) ** (-1 / 3.4) + fold_at(q.drawing, a, t, q.drawing.depth)
     lock = math.sin(round((a + 1) * 12) * 12.9898) * 43758.5453 % 1
@@ -361,7 +363,7 @@ def sleeve_point(q: Sleeve, a: float, t: float):
         at = (a + 1) / 2 * q.ribs % 1
         long -= 0.16 * math.sin(math.pi * at) * t ** 2
         k += 0.05 * (1 - math.sin(math.pi * at)) * min(1.0, 3 * t)  # the skin sinks between the bones
-    return k * s, k * c, 0.34 - long * t
+    return k * s, k * c, q.lift - long * t
 
 
 def fold_at(p: Panel, a: float, t: float, depth: float) -> float:
@@ -955,6 +957,10 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             kind_ = (np.round(cx / wide * n) * 7 + k * 3) % 5
             tone_ = np.where(kind_ == 0, 0.80, np.where(kind_ == 3, 1.18, 1.0))
             coin_ = tone_ * (0.80 + 0.30 * (np.abs(r - size * 0.80) < 0.008) + 0.22 * (np.hypot(x - cx + 0.015, foot - row_ - 0.015) < size * 0.42))
+            if p.back or p.wide:  # his: worn bronze, each held by two stitches through a hole
+                coin_ = 0.70 * coin_
+                thread_ = (np.abs(x - cx) < 0.006) | (np.abs(foot - row_) < 0.006)
+                coin_ = np.where(r < size * 0.46, np.where(thread_, 1.55, 0.45 * coin_), coin_)
             metal = np.where(on, coin_, metal)
             field = np.where((r >= size) & (r < size + 0.014), field * 0.6, field)
     elif p.look == "ribs":
