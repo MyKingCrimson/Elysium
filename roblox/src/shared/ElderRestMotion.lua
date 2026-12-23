@@ -22,7 +22,7 @@ local CFG = {
 	Curve = { 22, 20 }, -- how hard a feeler leaves the hill upward and meets the rock upward: one soft bow between
 	Bead = { Size = 0.62, Off = 0.88, Turns = 1.4, Count = 3, Apart = 0.12 }, -- the light that climbs: studs, studs from the middle of the feeler, times it winds round it, beads one after another, share of the way between two
 	Rock = { Reach = 15, Seconds = 2.2, Dots = 6 }, -- where it reaches a pad a faint glow runs on along the rock: studs, seconds
-	Cling = 14, -- degrees the flaps of a pad press outward with each beat
+	Cling = { 13, 22 }, -- degrees the rim of a pad lies spread, and pressed flat against the rock as the light reaches it (more would go into the rock)
 	Beat = 5.2, Second = 0.55, Climb = 1.7, -- seconds between two double beats; the second one after the first; seconds up a feeler
 	-- shelling up. { seconds, how far along the model's steps }: a jerk as the feelers let go of the rock, they are pulled in, the plates grind up in three heaves, and it falls shut
 	Shell = { { 0, 0 }, { 1.5, 0 }, { 2.0, 0.1 }, { 4.6, 0.5 }, { 5.3, 0.52 }, { 6.1, 0.62 }, { 6.6, 0.63 }, { 7.4, 0.72 }, { 7.9, 0.73 }, { 8.6, 0.8 }, { 9.1, 0.81 }, { 9.45, 1 } },
@@ -186,7 +186,7 @@ function ElderRestMotion.update(state: any, dt: number, input: Input): { [string
 	-- the feelers: the pads hold on to the rock, the feet go with the bodies under them, and what is between sways
 	local beat = t % CFG.Beat
 	local bright = 0.05 + 0.1 * (MM.pulse(beat, 0.25, 0.9) + MM.pulse(beat - CFG.Second, 0.25, 1.4)) -- the feelers themselves only glimmer
-	state.shine = life * bright + 0.5 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
+	state.shine = life * bright + 0.16 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
 	for _, f in state.feelers do
 		local on = RIG.carry(state, f.on)
 		put(state, f.foot, if life > 0 then step(f.foot, u):Lerp(on * CFrame.new(f.line[1]), life) else (if state.empty then CFrame.new(0, -85, 0) else step(f.foot, u)))
@@ -230,11 +230,11 @@ function ElderRestMotion.update(state: any, dt: number, input: Input): { [string
 					for d = 1, CFG.Rock.Dots do
 						local a = d * 2 * pi / CFG.Rock.Dots + f.n + 0.5 * k
 						local far = 3 + CFG.Rock.Reach * (1 - (1 - ago) ^ 2) * (0.7 + 0.3 * MM.chance(d + 7 * f.n))
-						table.insert(beads, { pad + Vector3.new(far * cos(a), -1, far * sin(a)), 3.4, 0.26 * life * MM.swell(ago, 0, 0.1, 0.25, 1) })
+						table.insert(beads, { pad + Vector3.new(far * cos(a), -1.5, far * sin(a)), 6.5, 0.13 * life * MM.swell(ago, 0, 0.1, 0.25, 1) })
 					end
 				end
 			end
-			local cling = CFG.Cling * (0.6 + 0.4 * MM.pulse(beat - CFG.Climb - late, 0.3, 1.2)) * life
+			local cling = (CFG.Cling[1] + (CFG.Cling[2] - CFG.Cling[1]) * MM.pulse(beat - CFG.Climb - late, 0.35, 1.8)) * life
 			for d = 0, 3 do
 				local flap = "Pad" .. f.n .. "Rim" .. string.char(65 + d)
 				if parts[flap] then RIG.tilt(state, flap, CFrame.fromAxisAngle(parts[flap].hinge, rad(cling))) end

@@ -4,7 +4,10 @@ ElderWalkerRIG.json: ElderWalker.json after CREATURE=elder_walker tools/keeper/h
 import json, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent
 def lua(v): return "{" + ",".join((f"{k}=" if isinstance(v, dict) else "") + (lua(x) if isinstance(x, (list, dict)) else json.dumps(x)) for k, x in (v.items() if isinstance(v, dict) else enumerate(v))) + "}"
-keep = lambda f: {n: {k: p[k] for k in ("parent", "pivot", "centre", "hinge") if p.get(k)} for n, p in json.load(open(f))["parts"].items()}
+def keep(f):
+    model = json.load(open(f))
+    for n, flap in model.get("flaps", {}).items(): model["parts"][n]["hinge"] = flap["hinge"]
+    return {n: {k: p[k] for k in ("parent", "pivot", "centre", "hinge") if p.get(k)} for n, p in model["parts"].items()}
 s = f"REST={lua(keep(sys.argv[2]))}\nWALKER={lua(keep(sys.argv[3]))}\n"
 s += "".join(f'MODS["{m}"]=function(script)\n{f.read_text()}\nend\n' for m in ("MotionMath", "BoneRig", "LegGait", "ElderShelling", "ElderRestMotion", "ElderMotion") if (f := root / f"src/shared/{m}.lua").exists())
 s += (here / "elder.luau").read_text()
