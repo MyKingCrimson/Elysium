@@ -60,7 +60,7 @@ FITS |= {f"{metal}MedLady": FITS[f"{metal}Lady"] for metal in METALS}  # the med
 # the light and mystic cuts wear threads and thin bands that already lie on the hair at 1.46 to 1.53 studs; only these stood off:
 FITS |= {
     "ColdIronDexLady": OPEN, "IronDexLady": replace(CLOSED, height=0.75, near=0.70), "PlatinumDexLady": replace(CLOSED, height=0.92, front=0.700), "IronArcaneLady": CLOSED, "CrimsonSteelArcaneLady": CLOSED,
-    "ColdIronArcaneLady": replace(CLOSED, height=0.70, near=0.60, far=0.30), "AdamantineArcaneLady": replace(CLOSED, side=0.640, near=0.60, far=0.10),
+    "ColdIronArcaneLady": replace(CLOSED, height=0.86, near=0.70, far=0.60, chin=(-1.40, -1.00)), "AdamantineArcaneLady": OPEN,
 }
 
 

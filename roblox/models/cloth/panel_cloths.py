@@ -258,6 +258,22 @@ for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
     PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=62, hi=112, left=0.66, right=0.96, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
     PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
+LILAC = "#BBAAC4"
+PANELS |= {  # the metals whose Light and Mystic suits have a cut of their own (armour_ladies_cutsuits.py)
+    # Copper, light: the waistcoat's short skirts, and the two ends of the sash on her left
+    "CopperDexLadySkirt": Cloth(5, (Panel(20, 40, 1.10, 1.30, grow=1.25, flare=0.36, out=0.10, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(40, 58, 1.42, 1.30, grow=1.25, flare=0.34, out=0.08, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(62, 298, 0.62, 0.62, grow=1.16, flare=0.36, cols=7, look="woven", dye="#6E4A32", thread="#C98A4A", folds=5, depth=0.04))),
+    # Copper, mystic: the robe goes on lapping, a green edge down the overlap
+    "CopperArcaneLadySkirt": Cloth(7, (Panel(-66, 30, 1.30, 1.90, grow=1.18, flare=0.40, out=0.06, cols=5, look="woven", dye=OCHRE, thread="#4E7A62", folds=2, depth=0.035), Panel(30, 150, 1.90, 1.92, grow=1.18, flare=0.42, cols=5, look="woven", dye=OCHRE, thread="#4E7A62", folds=3, depth=0.035), Panel(150, 294, 1.92, 1.86, grow=1.18, flare=0.42, cols=6, look="woven", dye=OCHRE, thread="#4E7A62", folds=3, depth=0.035))),
+    # Crimson, light: the legs are free; only two narrow swallow points behind
+    "CrimsonSteelDexLadySkirt": Cloth(5, pair(lo=140, hi=177, left=1.02, right=1.40, grow=0.80, flare=0.26, tip=0.16, look="piped", dye="#3A2A2E", thread="#A8323A")),
+    # Crimson, mystic: eight narrow panels, each cut to a long point
+    "CrimsonSteelArcaneLadySkirt": Cloth(7, (*pair(lo=1, hi=48, left=1.22, right=1.28, grow=1.06, flare=0.22, tip=0.52, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=46, hi=93, left=1.28, right=1.32, grow=1.06, flare=0.24, tip=0.52, look="piped", dye="#5E1E28", thread="#C8505A"), *pair(lo=91, hi=138, left=1.32, right=1.36, grow=1.06, flare=0.26, tip=0.52, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=136, hi=179, left=1.36, right=1.40, grow=1.06, flare=0.28, tip=0.52, look="piped", dye="#5E1E28", thread="#C8505A"))),
+    # Platinum, light: two long tails
+    "PlatinumDexLadySkirt": Cloth(7, pair(lo=112, hi=177, left=1.20, right=1.90, grow=0.74, flare=0.34, cols=4, look="piped", dye="#5E4064", thread="#D8D4D0")),
+    # Platinum, mystic: the gown opens in front over a lilac petticoat
+    "PlatinumArcaneLadySkirt": Cloth(7, (Panel(-34, 34, 1.86, 1.86, grow=1.26, flare=0.36, cols=4, look="scaled", dye=LILAC, thread="#EDEBE6", folds=5, depth=0.035), *pair(lo=22, hi=100, left=1.80, right=1.90, grow=1.24, flare=0.50, out=0.06, cols=4, look="piped", dye="#5E4064", thread="#D8D4D0"), Panel(100, 260, 1.92, 1.92, grow=1.24, flare=0.54, out=0.06, cols=6, look="piped", dye="#5E4064", thread="#D8D4D0", folds=4, depth=0.04))),
+}
+
 
 @dataclass(frozen=True)
 class Pelt:
