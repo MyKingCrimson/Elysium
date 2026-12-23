@@ -59,9 +59,9 @@ PANELS = {
     # Copper, caravan guard: a short tunic, ochre with a woven border, open at both sides
     "CaravanTunic": Cloth(4, (*pair(lo=3, hi=84, left=0.86, right=0.98, grow=1.20, flare=0.34, look="woven", dye=OCHRE, thread="#4E7A62", folds=3), *pair(lo=88, hi=179, left=1.02, right=1.10, grow=1.20, flare=0.36, look="woven", dye=OCHRE, thread="#4E7A62", folds=3))),
     # Iron, village smith: a long split work apron with iron plates riveted on, short flaps behind
-    "SmithApron": Cloth(5, (*pair(lo=2, hi=78, left=1.95, right=1.70, grow=1.12, flare=0.26, look="plated", dye="#6A4A34", thread="#8C8882"), *pair(lo=80, hi=178, left=1.05, right=1.05, grow=1.14, flare=0.26, look="hide", dye="#6A4A34", thread="#B08A5E"))),
+    "SmithApron": Cloth(5, (*pair(lo=2, hi=78, left=1.78, right=1.56, grow=1.12, flare=0.26, look="plated", dye="#6A4A34", thread="#8C8882"), *pair(lo=80, hi=178, left=1.05, right=1.05, grow=1.14, flare=0.26, look="hide", dye="#6A4A34", thread="#B08A5E"))),
     # Cold Iron, sentinel of the snow line: a heavy coat to the ankle, open in front, fur along every edge
-    "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=1.86, right=1.90, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=1.90, right=1.96, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
+    "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=1.86, right=1.90, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=1.86, right=1.90, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
     # Crimson, duellist: a short fitted coat, longer behind, cut into two swallow points
     "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.78, right=1.08, grow=1.06, flare=0.12, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.10, right=1.38, grow=1.08, flare=0.24, look="piped", dye="#3A2A2E", thread="#A8323A"))),
     # Silver, night watcher: a long narrow coat with no sleeves, split before and behind, stars toward the hem
