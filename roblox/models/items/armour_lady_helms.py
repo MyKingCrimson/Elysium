@@ -24,6 +24,7 @@ import armour_lady as T
 import armour_mithral as M
 import armour_noble as N
 import armour_raised as R
+import armour_shapes as S
 import armour_smith as A
 import lady_kit as Y
 import plate as K
@@ -133,21 +134,21 @@ def copper_helm():
     fall = lambda th: -0.78 * smooth(70, 104, near(th, 0))
     hem = lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.06)), L.OCHRE)]
     parts = [limb("Scarf", [(0.24, 0.758, 0.706), (0.42, 0.765, 0.722), (0.60, 0.690, 0.655), (0.76, 0.485, 0.470), (0.830, 0.004, 0.004)], FULL, 2.2, us=21, vs=[0, 0.16, 0.32, 0.48, 0.64, 0.82, 1], tone=L.SCARF, at=SNUG, back=True, rims="b", thick=0.035,
-                  low=fall, bulge=lambda th, z: (0.08 + 0.13 * smooth(60, 10, near(th, 180))) * smooth(0.20, -0.25, z) + 0.025 * np.sin(np.radians(th) * 13) * smooth(0.2, -0.5, z), relief=folds, layers=hem)]
+                  low=fall, bulge=lambda th, z: -0.040 * smooth(98, 70, near(th, 0)) * smooth(0.55, 0.42, z) + (0.08 + 0.13 * smooth(60, 10, near(th, 180))) * smooth(0.20, -0.25, z) + 0.025 * np.sin(np.radians(th) * 13) * smooth(0.2, -0.5, z), relief=folds, layers=hem)]
     # crossed over the brow, the end tucked in on the left
     for s, foot in ((1, 0.245), (-1, 0.265)):
-        parts.append(ribbon(f"Cross{s}", [(-92 * s, foot, 0.02, 0.20), (-40 * s, foot + 0.07, 0.025, 0.20), (0, foot + 0.13, 0.035, 0.19), (40 * s, foot + 0.22, 0.03, 0.20), (92 * s, foot + 0.20, 0.01, 0.16)], L.SCARF, us=5, count=9, swell=0.060, back=False, rims="tb", relief=lambda c: 0.012 * np.abs(np.sin((c.u + 0.10 * np.sin(c.v * 7)) * 9.4))))
+        parts.append(ribbon(f"Cross{s}", [(-92 * s, foot, 0.01, 0.20), (-40 * s, foot + 0.07, 0.0, 0.20), (0, foot + 0.13, -0.010 + 0.006 * s, 0.19), (40 * s, foot + 0.22, 0.005, 0.20), (92 * s, foot + 0.20, 0.005, 0.16)], L.SCARF, us=5, count=9, swell=0.034, back=False, rims="tb", relief=lambda c: 0.012 * np.abs(np.sin((c.u + 0.10 * np.sin(c.v * 7)) * 9.4))))
     for s in (-1, 1):
         at, out = np.array((s * 0.800, 0.095, 0.13)), np.array((s, -0.06, 0.05))
         parts.append(disc(f"Plate{s}", tuple(at - out * 0.03), tuple(out), 0.455, [(1, -0.06), (0.98, 0.005), (0.80, 0.015), (0, 0.025)], A.CU_DEEP, 16, back=True, relief=lambda c: 0.5 * A.beaten(c, 3)))
         parts.append(spiral_disc(f"Spiral{s}", at + out * 0.040, out, 0.405, A.CU, 2.6, 0.060, 0.035, hand=s))
         parts.append(disc(f"Heart{s}", tuple(at + out * 0.095), tuple(out), 0.085, [(1, -0.05), (0.8, 0.025), (0, 0.045)], A.WIRE, 8))
-        parts.append(roll(f"Chain{s}", [tuple(at + out * 0.05 + (0, -0.24, 0.32)), tuple(skin(s * 38, 0.285, 0.045)), tuple(skin(s * 2, 0.235, 0.035))], 0.020, A.WIRE, us=9, sides=4, relief=lambda c: 0.010 * np.abs(np.sin(c.y * 60))))
+        parts.append(roll(f"Chain{s}", [tuple(at + out * 0.05 + (0, -0.24, 0.32)), tuple(skin(s * 38, 0.285, 0.040)), tuple(skin(s * 2, 0.235, 0.020))], 0.020, A.WIRE, us=9, sides=4, relief=lambda c: 0.010 * np.abs(np.sin(c.y * 60))))
         for i, z in enumerate((-0.42, -0.56)):  # two coins swing under each spiral
             parts.append(disc(f"Drop{s}{i}", tuple(at + out * 0.03 + (0, -0.10 + 0.20 * i, z + 0.10 * i)), tuple(out), 0.070, [(1, -0.012), (0.85, 0.014), (0.5, 0.006), (0, 0.014)], A.WIRE, 8))
     for i, th in enumerate((-36, -18, 0, 18, 36)):
-        parts.append(disc(f"Coin{i}", tuple(skin(th, 0.215 + 0.0011 * abs(th), 0.035)), tuple(skin(th, 0, 1) * (1, 1, 0) - (0, SNUG[1], 0)), 0.062 if th else 0.082, [(1, -0.012), (0.85, 0.014), (0.5, 0.006), (0, 0.014)], A.WIRE, 8))
-    parts.append(disc("Gem", tuple(skin(0, 0.215, 0.047)), (0, -1, 0), 0.040, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
+        parts.append(disc(f"Coin{i}", tuple(skin(th, 0.215 + 0.0011 * abs(th), 0.018)), tuple(skin(th, 0, 1) * (1, 1, 0) - (0, SNUG[1], 0)), 0.062 if th else 0.082, [(1, -0.012), (0.85, 0.014), (0.5, 0.006), (0, 0.014)], A.WIRE, 8))
+    parts.append(disc("Gem", tuple(skin(0, 0.215, 0.030)), (0, -1, 0), 0.040, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
     return parts
 
 
@@ -192,11 +193,11 @@ def coldiron_helm():
     rows = [(0.36, 0.800, 0.750), (0.58, 0.770, 0.725), (0.84, 0.540, 0.515), (1.06, 0.250, 0.240), (1.15, 0.004, 0.004)]
     parts = [L.I.cut(limb("Crown", rows, FULL, 2.4, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], tone=COLD, at=SNUG, rims="", relief=lambda c: 0.004 * (K.noise3(c.P, 5, 2) - 0.5),
                           layers=lambda c, h: [(0.9 * np.maximum.reduce([R.fern(((c.u * 8 + 0.5) % 1 - 0.5) * c.width / 8, c.y, (0, 0.16), (0, 0.62), 0.7)]), R.FROST)]))]
-    parts.append(R.fur("Fur", [(0.18, 0.740, 0.685), (0.21, 0.810, 0.735), (0.34, 0.865, 0.760), (0.50, 0.870, 0.770), (0.60, 0.810, 0.735), (0.66, 0.620, 0.580)], 5, 0.05, n=2.3, at=SNUG))
+    parts.append(R.fur("Fur", [(0.18, 0.735, 0.680), (0.21, 0.775, 0.700), (0.34, 0.810, 0.715), (0.50, 0.810, 0.715), (0.60, 0.770, 0.690), (0.66, 0.620, 0.580)], 5, 0.05, n=2.3, at=SNUG, bulge=lambda th, z: -0.030 * smooth(62, 44, near(th, 0)) * smooth(0.22, 0.32, z)))
     for s in (-1, 1):
-        flap = lambda name, out, tall, half, tone, **kw: limb(name, [(0.26, 0.775 + out, 0.722 + out), (0.0, 0.790 + out, 0.735 + out), (-0.30, 0.790 + out, 0.735 + out), (-0.30 - tall, 0.835 + out, 0.770 + out)], (s * 97 - half, s * 97 + half), 2.3, tone=tone, at=SNUG, back=True, rims="btlr", sides=lambda v: half * 0.62 * smooth(0.62, 1.0, v) ** 1.5, **kw)
+        flap = lambda name, out, tall, half, tone, **kw: limb(name, [(0.26, 0.760 + out, 0.710 + out), (0.0, 0.770 + out, 0.718 + out), (-0.30, 0.780 + out, 0.725 + out), (-0.30 - tall, 0.800 + out, 0.745 + out)], (s * 97 - half, s * 97 + half), 2.3, tone=tone, at=SNUG, back=True, rims="btlr", sides=lambda v: half * 0.62 * smooth(0.62, 1.0, v) ** 1.5, **kw)
         parts.append(flap(f"Flap{s}", 0.0, 0.30, 36, SNOW, us=7, vs=[0, 0.25, 0.5, 0.75, 0.9, 1], thick=0.09, **R.SOFT))
-        parts.append(L.I.cut(flap(f"Cheek{s}", 0.105, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
+        parts.append(L.I.cut(flap(f"Cheek{s}", 0.085, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
 
     def goggles(c):
         a = np.abs(c.x)
@@ -204,9 +205,9 @@ def coldiron_helm():
         c.slit = np.maximum(np.abs(c.y - 0.140 - 0.03 * (a - 0.27)) - 0.020, np.abs(a - 0.285) - 0.155)
         return 0.040 * smooth(0.012, -0.012, lens) - 0.045 * smooth(0.005, -0.005, c.slit) + ridge(lens - 0.012, 0.018, 0.014) + border(c, 0.02, 0.014, 0.008)[0]
     nose = lambda th: 0.085 * np.clip(1 - near(th, 0) / 9, 0, 1)
-    parts.append(limb("Goggles", [(0.275, 0.898, 0.796), (0.42, 0.922, 0.818), (0.61, 0.872, 0.786)], (-47, 47), 2.3, us=13, vs=4, tone=R.COLD_DEEP, at=SNUG, rims="btlr", back=True, thick=0.06, low=nose, relief=goggles, layers=lambda c, h: [(smooth(0.005, -0.005, c.slit), A.BLACK)]))
-    parts.append(limb("Strap", [(0.38, 0.918, 0.812), (0.49, 0.916, 0.812)], (46, 314), 2.3, us=13, vs=2, tone=A.HIDE, at=SNUG, rims="bt", thick=0.03))
-    parts += [disc("GemRim", tuple(skin(0, 0.665, 0.140)), (0, -1, 0.35), 0.085, [(1, -0.05), (0.95, 0.03), (0.7, 0.03), (0, 0.0)], COLD, 6), disc("Gem", tuple(skin(0, 0.665, 0.150)), (0, -1, 0.35), 0.058, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 6)]
+    parts.append(limb("Goggles", [(0.275, 0.826, 0.726), (0.42, 0.844, 0.744), (0.61, 0.806, 0.712)], (-47, 47), 2.3, us=13, vs=4, tone=R.COLD_DEEP, at=SNUG, rims="btlr", back=True, thick=0.06, low=nose, relief=goggles, layers=lambda c, h: [(smooth(0.005, -0.005, c.slit), A.BLACK)]))
+    parts.append(limb("Strap", [(0.38, 0.856, 0.758), (0.49, 0.856, 0.758)], (46, 314), 2.3, us=13, vs=2, tone=A.HIDE, at=SNUG, rims="bt", thick=0.03))
+    parts += [disc("GemRim", tuple(skin(0, 0.665, 0.105)), (0, -1, 0.35), 0.085, [(1, -0.05), (0.95, 0.03), (0.7, 0.03), (0, 0.0)], COLD, 6), disc("Gem", tuple(skin(0, 0.665, 0.115)), (0, -1, 0.35), 0.058, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 6)]
     return parts
 
 
@@ -247,7 +248,7 @@ def silver_helm():
         k = np.clip((p[..., 2] - 0.50) / 0.96, 0, 1)
         return p + np.stack([0.62 * k ** 2.2, 0.52 * k ** 1.6, -0.32 * k ** 3], -1)
     hood = limb("Hood", rows, FULL, 2.3, us=mouth(half), vs=[0, 0.12, 0.24, 0.36, 0.47, 0.57, 0.67, 0.77, 0.87, 0.95, 1], tone=Q.NIGHT, at=SNUG, rims="b", back=True, thick=0.04, low=opened(half, 0.29, -0.66, 0.30),
-                bulge=lambda th, z: 0.030 * np.sin(np.radians(th) * 11) * smooth(-0.15, -0.60, z), relief=lambda c: 0.010 * (K.noise3(c.P, 3, 4) - 0.5) + 0.020 * np.abs(np.sin((c.P[..., 1] * 0.9 - c.P[..., 2] * 0.5 + 0.5 * np.abs(c.P[..., 0])) * 8)) ** 0.8 * smooth(-0.2, 0.3, c.P[..., 1]), layers=stars)
+                bulge=lambda th, z: 0.030 * np.sin(np.radians(th) * 11) * smooth(-0.15, -0.60, z) - 0.024 * smooth(48, 20, near(th, 0)) * np.exp(-((z - 0.32) / 0.11) ** 2), relief=lambda c: 0.010 * (K.noise3(c.P, 3, 4) - 0.5) + 0.020 * np.abs(np.sin((c.P[..., 1] * 0.9 - c.P[..., 2] * 0.5 + 0.5 * np.abs(c.P[..., 0])) * 8)) ** 0.8 * smooth(-0.2, 0.3, c.P[..., 1]), layers=stars)
     def close(p):  # the opening draws in along the cheeks toward the chin, as the face does
         k = 0.20 * smooth(0.12, -0.62, p[..., 2]) * smooth(0.10, -0.25, p[..., 1])
         return p * np.stack([1 - k, 1 + 0 * k, 1 + 0 * k], -1)
@@ -266,8 +267,8 @@ def silver_helm():
         side = np.cross(along, out)
         side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-9
         s = 2 * u - 1
-        return p - side * (0.060 + s * 0.108)[..., None] + out * (0.026 - 0.030 * s * s)[..., None]
-    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.05, rims="btlr", back=True, relief=lambda c: C.lip(c, "lr", 0.012), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
+        return p - side * (0.060 + s * 0.108)[..., None] + out * (0.014 - 0.012 * s * s)[..., None]
+    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.035, rims="btlr", back=True, relief=lambda c: C.lip(c, "lr", 0.010), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
     for i, v in enumerate((0.5, 0.405, 0.595, 0.32, 0.68, 0.235, 0.765)):
         p = band(np.array(0.5), np.array(v))
         out = (p - np.array([0, SNUG[1], 0])) * (1, 1, 0) + (0, 0, 0.02)
@@ -275,8 +276,8 @@ def silver_helm():
         r = (0.135, 0.092, 0.092, 0.084, 0.084, 0.078, 0.078)[i]
         bite, way = (9, 1.60, 1.60, 1.15, 1.15, 0.72, 0.72)[i], 1 if v < 0.5 else -1
         lit = lambda c, h, r=r, bite=bite, way=way: [((bite < 9) * smooth(0.004, -0.004, np.hypot(np.sin(2 * math.pi * c.u) * (1 - c.v) * r + way * bite * r, np.cos(2 * math.pi * c.u) * (1 - c.v) * r) - r * 0.95), Q.NIELLO)]
-        parts.append(disc(f"Moon{i}", tuple(p + out * 0.040), tuple(out), r, [(1, -0.02), (0.94, 0.012), (0.5, 0.018), (0, 0.020)], replace(Q.SI, base="#E6EAF0"), 12, layers=lit))
-    parts.append(disc("Gem", tuple(band(np.array(0.5), np.array(0.5)) + (0, -0.065, 0)), (0, -1, 0.02), 0.055, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
+        parts.append(disc(f"Moon{i}", tuple(p + out * 0.022), tuple(out), r, [(1, -0.02), (0.94, 0.012), (0.5, 0.018), (0, 0.020)], replace(Q.SI, base="#E6EAF0"), 12, layers=lit))
+    parts.append(disc("Gem", tuple(band(np.array(0.5), np.array(0.5)) + (0, -0.036, 0)), (0, -1, 0.02), 0.055, [(1, 0), (0.7, 0.014), (0, 0.020)], A.GEM, 8))
     return parts
 
 
@@ -365,19 +366,27 @@ def obsidian_helm():
     parts = [Y.cap("Wrap", Q.WRAP, rows=[(0.24, 0.755, 0.702), (0.42, 0.760, 0.710), (0.62, 0.690, 0.655), (0.80, 0.460, 0.445), (0.88, 0.004, 0.004)], relief=lambda c: 0.02 * (K.noise3(c.P, 3, 4) - 0.5))]
     fold = lambda c: 0.014 * np.abs(np.sin((c.u - 0.5) * 7 + 0.8 * np.sin(c.v * 11)))
     for i, (s, z0, z1, off, w) in enumerate(((1, 0.20, 0.45, -0.020, 0.25), (-1, 0.27, 0.45, -0.005, 0.25), (1, 0.44, 0.58, 0.0, 0.25))):  # wound round and round, crossing over the brow
-        parts.append(ribbon(f"Wind{i}", [(s * t, z0 + (z1 - z0) * (0.5 - 0.5 * math.cos(math.radians(t + 180))), off - (0.06 if abs(t) > 180 else 0.0), w) for t in (-190, -135, -90, -45, 0, 45, 90, 135, 190)], Q.WRAP, us=6, count=17, swell=0.070, back=False, rims="", relief=fold))
-    veil = lambda c: 0.022 * np.abs(np.sin(c.P[..., 0] * 7 + c.y * 5)) ** 0.7 + 0.010 * smooth(0.03, 0.02, c.et)
+        parts.append(ribbon(f"Wind{i}", [(s * t, z0 + (z1 - z0) * (0.5 - 0.5 * math.cos(math.radians(t + 180))), off - (0.06 if abs(t) > 180 else 0.0), w) for t in (-190, -135, -90, -45, 0, 45, 90, 135, 190)], Q.WRAP, us=6, count=17, swell=0.050, back=False, rims="", relief=fold))
+    def slits(c):  # two stitched slits where an orc's tusks come through
+        x, z = np.abs(c.P[..., 0]) - 0.275, c.P[..., 2] + 0.395
+        along, off = 0.77 * x + 0.64 * z, np.abs(-0.64 * x + 0.77 * z)
+        c.cut = smooth(1.05, 0.85, np.hypot(along / 0.115, off / 0.040))
+        c.sewn = smooth(0.010, 0.005, np.abs(np.hypot(along / 0.150, off / 0.072) - 1) * 0.08) * (np.abs((np.arctan2(off, along) * 4) % 1 - 0.5) < 0.30)
+
+    def veil(c):
+        slits(c)
+        return 0.022 * np.abs(np.sin(c.P[..., 0] * 7 + c.y * 5)) ** 0.7 + 0.010 * smooth(0.03, 0.02, c.et) - 0.020 * c.cut + 0.008 * c.sewn
     parts.append(limb("Veil", [(-0.70, 0.790, 0.750), (-0.44, 0.720, 0.690), (-0.18, 0.690, 0.665), (-0.02, 0.690, 0.660)], (-82, 82), 2.1, us=17, vs=5, tone=replace(Q.WRAP, base="#4A4456"), at=(0, 0.045), rims="btlr", back=True, thick=0.03, high=lambda th: -0.045 * np.clip(1 - near(th, 0) / 80, 0, 1) + 0.20 * smooth(48, 80, near(th, 0)) - 0.02, low=lambda th: -0.10 * np.clip(1 - near(th, 0) / 45, 0, 1),
-                      bulge=lambda th, z: 0.025 * np.cos(np.radians(th) * 11) * smooth(-0.2, -0.65, z), relief=veil, layers=lambda c, h: [(0.85 * smooth(0.014, 0.007, np.abs(c.et - 0.050)), A.CORD), (0.85 * smooth(0.010, 0.005, np.abs(c.eb - 0.07)), A.CORD)]))
-    parts.append(Y.circlet("Cord", A.SOOT, z=0.250, tall=0.080, out=0.020, relief=lambda c: 0.026 * np.abs(np.sin((c.x + c.y * 0.9) * 34)), layers=lambda c, h: [(0.95 + 0 * c.x, A.CORD)]))
-    for i, (th, long, wide, lean) in enumerate(((13, 0.56, 0.36, 0.0), (30, 0.88, 0.38, 0.10), (47, 1.16, 0.42, 0.20), (65, 0.84, 0.38, 0.30), (82, 0.52, 0.33, 0.34))):
+                      bulge=lambda th, z: 0.025 * np.cos(np.radians(th) * 11) * smooth(-0.2, -0.65, z), relief=veil, layers=lambda c, h: [(c.cut, A.BLACK), (0.9 * c.sewn, A.CORD), (0.85 * smooth(0.014, 0.007, np.abs(c.et - 0.050)), A.CORD), (0.85 * smooth(0.010, 0.005, np.abs(c.eb - 0.07)), A.CORD)]))
+    parts.append(Y.circlet("Cord", A.SOOT, z=0.250, tall=0.080, out=0.004, relief=lambda c: 0.026 * np.abs(np.sin((c.x + c.y * 0.9) * 34)), layers=lambda c, h: [(0.95 + 0 * c.x, A.CORD)]))
+    for i, (th, long, wide, lean) in enumerate(((50, 0.60, 0.32, 0.06), (66, 0.98, 0.37, 0.14), (84, 1.18, 0.41, 0.20), (103, 0.84, 0.37, 0.22), (121, 0.52, 0.32, 0.20))):
         root = skin(th, 0.29, 0.045)
         tip = root + np.array((lean, 0.20 + 0.10 * long, long)) - (root - (0, SNUG[1], root[2])) * 0.10
         mid = (root * 0.55 + tip * 0.45) + (root - (0, SNUG[1], root[2])) * 0.05
         spire = roll(f"Splinter{i}", [tuple(root - (0, 0, 0.06)), tuple(root * 0.8 + tip * 0.2), tuple(mid), tuple(tip)], lambda u, w=wide: w * np.interp(np.asarray(u), [0, 0.22, 0.5, 1], [0.26, 0.46, 0.40, 0.02]), A.OB, us=[0, 0.22, 0.5, 1], sides=5, relief=lambda c, n=i: 0.010 * (K.noise3(c.P, 5, n) - 0.5),
                      layers=lambda c, h: [(0.85 * smooth(0.020, 0.006, np.minimum((c.u * 5) % 1, 1 - (c.u * 5) % 1) * 0.12), A.LIP), (0.7 * smooth(0.80, 1.0, c.v), A.CHIP)])
         parts.append(L.I.cut(spire))
-    parts += [disc("GemRim", tuple(skin(0, 0.250, 0.055)), (0, -1, 0.05), 0.085, [(1, -0.04), (1, 0.03), (0.72, 0.035), (0, 0.0)], A.SOOT, 8), disc("Gem", tuple(skin(0, 0.250, 0.065)), (0, -1, 0.05), 0.060, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 6)]
+    parts += [disc("GemRim", tuple(skin(0, 0.250, 0.030)), (0, -1, 0.05), 0.085, [(1, -0.04), (1, 0.03), (0.72, 0.035), (0, 0.0)], A.SOOT, 8), disc("Gem", tuple(skin(0, 0.250, 0.040)), (0, -1, 0.05), 0.060, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 6)]
     return parts
 
 
@@ -459,11 +468,17 @@ def mithral_helm():
 def steel_helm():
     """The fluted helm she was liked in, now a true open-faced helm: hinged cheek plates close beside the jaw, and the wings run back past the crown."""
     parts = [p for p in T.helm() if not p.name.startswith(("Wing", "Drop"))]
+    def under(p):  # the foot of the skull goes in under the hair at the nape
+        k = 0.12 * smooth(0.24, 0.0, p[..., 2]) * smooth(-0.05, 0.30, p[..., 1])
+        return p * np.stack([1 - k, 1 - k, 1 + 0 * k], -1)
+    for part in parts:
+        if part.name == "Skull":
+            part.moves.append(under)
     feathers = lambda c: 0.014 * np.abs(np.sin(c.v * 34 + np.abs(c.u - 0.5) * 9)) * smooth(0.02, 0.05, c.e) + ridge(np.abs(c.u - 0.5) * c.width, 0.012, 0.014)
     for s in (-1, 1):
         a, b = sorted((s * 40, s * 98))
-        parts.append(limb(f"Cheek{s}", [(-0.52, 0.735, 0.690), (-0.20, 0.800, 0.735), (0.24, 0.812, 0.735)], (a, b), 2.15, us=7, vs=5, at=(0, 0.075), tone=T.SILVER, rims="btlr", back=True, thick=0.045,
-                          sides=lambda v: 15 * (1 - np.clip(v / 0.30, 0, 1)) ** 1.4, low=lambda th: 0.20 * smooth(66, 98, near(th, 0)), relief=lambda c: border(c, 0.030, 0.018, 0.013)[0] + 0.016 * np.abs(np.sin(c.u * math.pi * 4)) * smooth(0.05, 0.12, c.e), layers=lambda c, h: [(T.rim_of(c, 0.030), A.GILT)]))
+        parts.append(limb(f"Cheek{s}", [(-0.32, 0.785, 0.722), (-0.06, 0.805, 0.735), (0.24, 0.812, 0.735)], (a, b), 2.15, us=7, vs=5, at=(0, 0.075), tone=T.SILVER, rims="btlr", back=True, thick=0.045,
+                          sides=lambda v: 15 * (1 - np.clip(v / 0.30, 0, 1)) ** 1.4, low=lambda th: 0.13 * smooth(66, 98, near(th, 0)), relief=lambda c: border(c, 0.030, 0.018, 0.013)[0] + 0.016 * np.abs(np.sin(c.u * math.pi * 4)) * smooth(0.05, 0.12, c.e), layers=lambda c, h: [(T.rim_of(c, 0.030), A.GILT)]))
         for i, (z0, tip, w) in enumerate(((0.36, (1.00, 1.30, 1.22), 0.30), (0.30, (1.10, 1.44, 0.92), 0.29), (0.23, (1.14, 1.42, 0.62), 0.27), (0.16, (1.10, 1.26, 0.36), 0.24), (0.10, (1.02, 1.02, 0.16), 0.20))):
             parts.append(shard(f"Wing{s}{i}", (s * (0.815 + 0.012 * i), -0.20 + 0.02 * i, z0), (s * tip[0], tip[1], tip[2]), w, T.SILVER, (s, 0, 0.12), thick=0.045, belly=0.40, curl=0.05, us=3, vs=(0, 0.2, 0.45, 0.75, 1), rims="lr", back=True, relief=feathers, layers=lambda c, h: [(T.rim_of(c, 0.020), A.GILT)]))
         parts.append(disc(f"WingBoss{s}", (s * 0.850, -0.20, 0.225), (s, -0.15, 0), 0.135, [(1, -0.05), (0.88, 0.030), (0.55, 0.022), (0, 0.06)], A.GILT, 12))
@@ -477,5 +492,6 @@ EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "Col
 # the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in HELMS.items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
-ITEMS = {name + "Helm": build for name, build in HELMS.items()}
-UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = {k: "Head" for k in ITEMS}, {k: 1024 for k in ITEMS}, [], []
+_T = S.tables(BUILDERS)  # also makes the pieces known to the shared workshop
+_T.size.update({name: 1024 for name in _T.items})
+ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
