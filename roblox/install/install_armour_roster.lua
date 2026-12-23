@@ -1395,13 +1395,13 @@ local function optional(name)
 	return m and m:IsA("ModuleScript") and require(m) or nil
 end
 
--- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
--- not the ears says openCap = true on the item instead.
--- "all" = a diadem, every hair shows; "cap" = a real cap, only the hair below its brow band shows. The hair system trims
--- by the character's attribute HAIR_CAP (its add-on install_haircaps.lua goes in right after the armour roster).
+-- Open headgear of the female cuts. "all" = a diadem or crown, every hair shows; "cap" = a real cap, only the hair below its
+-- brow band shows. The hair system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour
+-- roster). OPEN_EARS: those that also leave long ears in sight; a helmet item can say openCap = true for the same.
 local HAIR_CAP = "ElysiumHairCap"
-local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap", MithralLady = "cap", AdamantineLady = "cap",
-	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
+local OPEN_CAP = { SteelLady = "all", MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap",
+	AdamantineLady = "cap", SilverLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
+local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = true }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 -- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
@@ -1455,7 +1455,7 @@ local function tellRace(char, equipment)
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] ~= nil) })
+		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_EARS[cut or ""] == true) })
 end
 ]==])
 hunk("EquipmentClient", 1, [==[	remote:FireServer("HideHair", look.hideHair)
