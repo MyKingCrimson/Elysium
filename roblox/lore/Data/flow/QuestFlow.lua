@@ -183,7 +183,7 @@ local foes = {
 		weapon = "Dagger", hides = "lady_gate",
 		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated", notMarked = "hearthholm.crypt_door" },
 		onDefeat = { { setFlag = "lady_defeated" } } },
-	{ id = "harl_band", quest = "road_remembers", name = "Harl", place = "gilded_path.worn_stretch", outfit = "bandit",
+	{ id = "harl_band", quest = "road_remembers", name = "Harl", place = "gilded_path.worn_stretch", outfit = "highwayman",
 		weapon = "Sword", count = 1,
 		when = { stageAtLeast = { quest = "road_remembers", stage = "worn_stretch" }, flag = "harl_fight", notFlag = "saw_seventh_step" },
 		onDefeat = { { reward = "harl_driven_off" } }, play = "harl_flees" },

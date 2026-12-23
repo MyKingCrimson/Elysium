@@ -22,6 +22,11 @@ for _, e in ipairs(reg.extras) do
 		if not found then table.insert(problems, e.id .. ".rest: LifeMaps has no " .. e.rest) end
 	end
 end
+for what, list in pairs({ gear = reg.gear, people = reg.people }) do
+	for id in pairs(list) do
+		if not (reg.spawns[id] or reg.foes[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn or foe") end
+	end
+end
 local n = 0
 for _ in pairs(reg.quests) do n += 1 end
 print(("quests %d, spawns %d, extras %d, objects %d, scenes %d, foes %d, rules %d, factions %d, feuds %d"):format(
