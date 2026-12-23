@@ -103,8 +103,8 @@ def paladin_helm():
         parts.append(K.surface(f"Merlon{i}", course(t - 8.5, t + 8.5, 0.125, 0.235, 0.020, 0.026), 3, 2, GILT, thick=0.050, rims="tlr", back=True, **stone_))
         if i % 2 == 0:
             a = np.array(W.skin(t, float(foot(np.array(float(t)))) + 0.215, 0.052))
-            tall = 0.200 + 0.060 * (t == 0)
-            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.115, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
+            tall = 0.270 + 0.080 * (t == 0)
+            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.145, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
     for s in (-1, 1):
         parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 92, 0.14, 0.050)), out_at(s * 92), 0.095, [(1, -0.03), (0.92, 0.030), (0.6, 0.040), (0, 0.045)], GILT, 12))
     return parts
@@ -343,7 +343,7 @@ def leviathan_helm():
         c.k = shingle(c, 0.200, 0.100, 0.9) * smooth(0.80, 0.62, c.v)
         return 0.034 * c.k + 0.5 * oiled(c)
     cap_ = limb("Hat", [(0.250, 0.785, 0.728), (0.42, 0.775, 0.722), (0.60, 0.690, 0.648), (0.74, 0.490, 0.470), (0.805, 0.004, 0.004)], FULL, 2.3, us=[-180, -162, -144, -126, -110, -96, -84, -72, -62, -46, -30, -15, 0, 15, 30, 46, 62, 72, 84, 96, 110, 126, 144, 162, 180], vs=[0, 0.12, 0.26, 0.42, 0.58, 0.76, 0.9, 1], tone=HIDE, at=SNUG, rims="b", back=True, thick=0.045, low=cut,
-                bulge=lambda th, z: 0.10 * smooth(60, 20, near(th, 180)) * smooth(0.10, -0.55, z), relief=skin, layers=lambda c, h: [(0.75 * smooth(0.86, 0.98, c.k), SKIN), (smooth(0.050, 0.040, c.eb), SKIN)])
+                bulge=lambda th, z: 0.17 * smooth(60, 20, near(th, 180)) * smooth(0.10, -0.55, z), relief=skin, layers=lambda c, h: [(0.75 * smooth(0.86, 0.98, c.k), SKIN), (smooth(0.050, 0.040, c.eb), SKIN)])
     parts = [to_cheeks(cap_, 0.665, 64, 96, 0.15)]
     for s in (-1, 1):  # the ribs close round her head
         for i, (y, t, foot) in enumerate(((-0.34, 58, 0.02), (0.02, 86, -0.24), (0.40, 116, -0.34), (0.68, 146, -0.30))):
