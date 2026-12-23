@@ -50,6 +50,16 @@ local props: { [string]: Prop } = {
 	haul_post = { model = "PropHaulPost", part = "", at = { 0, 0.95, 0 }, turn = { 0, 180, 0 } },
 	haul_track = { model = "PropHaulTrail", part = "", at = { -0.015, 0.028, 0 }, turn = { 0, 180, 0 }, clear = 0.5 },
 	haul_fish = { model = "PropHaulFish", part = "", at = { -0.064, 0, 0 }, turn = { 0, 180, 0 } },
+	-- The timber crew's tools: LifeActs says where they are (hands), `at` = from their own zero to their middle, `turn` as with the net
+	cross_saw = { model = "PropCrossSaw", part = "HumanoidRootPart", at = { 0, 0.1, 0 }, turn = { 0, 180, 0 } },
+	bark_iron = { model = "PropBarkIron", part = "HumanoidRootPart", at = { 0, 0.035, 0 }, turn = { 0, 180, 0 } },
+	hook_pole = { model = "PropHookPole", part = "HumanoidRootPart", at = { 0, -0.209, -0.482 }, turn = { 0, 180, 0 } },
+	raft_pole = { model = "PropRaftPole", part = "HumanoidRootPart", at = { -0.005, -0.499, 0.094 }, turn = { 0, 180, 0 } },
+	mark_hammer = { model = "PropMarkHammer", part = "HumanoidRootPart", at = { 0.005, 0.249, 0.04 }, turn = { 0, 180, 0 } },
+	camp_ladle = { model = "PropCampLadle", part = "HumanoidRootPart", at = { 0.007, -0.325, -0.25 }, turn = { 0, 180, 0 } },
+	camp_bowl = { model = "PropCampBowl", part = "HumanoidRootPart", at = { 0.009, -0.02, 0 }, turn = { 0, 180, 0 } },
+	bark_strip = { model = "PropBarkStrip", part = "", at = { 0.42, 0.534, 0 }, turn = { 0, 180, 0 } },
+	log_mark = { model = "PropLogMark", part = "", at = { 0, 0.016, 0 }, turn = { 0, 180, 0 } },
 }
 
 return props

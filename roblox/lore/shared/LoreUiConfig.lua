@@ -52,6 +52,23 @@ C.Life = {
 			Size = 0.16, SizeEnd = 0.02, Clear = 0, Life = { 0.25, 0.6 }, Speed = { 7, 14 }, Spread = 65, Pull = Vector3.new(0, -38, 0), Light = 1 },
 		straw = { Count = { 1, 2, 4, 6 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(214, 190, 116),
 			Size = 0.22, SizeEnd = 0.12, Clear = 0.1, Life = { 0.4, 0.8 }, Speed = { 3, 6 }, Spread = 45, Pull = Vector3.new(0, -16, 0), Light = 0 },
+		dust = { Count = { 1, 3, 5, 8 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 216, 164),
+			Size = 0.14, SizeEnd = 0.08, Clear = 0.05, Life = { 0.4, 0.7 }, Speed = { 1, 3 }, Spread = 60, Pull = Vector3.new(0, -14, 0), Light = 0 },
+		steam = { Count = { 0, 1, 1, 1 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 238, 232),
+			Size = 0.5, SizeEnd = 1.5, Clear = 0.6, Life = { 1.4, 2.2 }, Speed = { 1, 1.4 }, Spread = 8, Pull = Vector3.new(0.1, 0, 0.05), Light = 0 },
+		splash = { Count = { 4, 9, 16, 24 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 240, 238),
+			Size = 0.9, SizeEnd = 0.4, Clear = 0.25, Life = { 0.5, 1 }, Speed = { 8, 15 }, Spread = 50, Pull = Vector3.new(0, -32, 0), Light = 0 },
+	},
+	-- What moves because somebody works on it (LifeWork). The numbers of Peel, Trunk.Radius, Mark and Pot are the solver's own (tools/build_life_craft.py): change them there
+	Work = {
+		Range = 700, -- studs from the camera: the raft is seen from far
+		PaleWood = Color3.fromRGB(222, 184, 128),
+		Trunk = { Radius = 1.4, Free = 9.9, Pull = 2, Arrives = 5.6, Drifts = 9 }, -- seconds into the round it leaves the pole, studs/s2 down the skids, seconds before the round the next one comes, seconds it is seen in the river
+		Peel = { Log = { 0, 1.2, -3.1 }, Radius = 1.3, Edge = -1.9, Reach = 1.1, Step = -1.1, Push = 1.6, Bench = 5.8, Angles = { 22, 41, 60 }, Turn = 120 },
+		Raft = { Speed = 1.5, Rest = 9, Walk = 4, Bend = 9, Stand = { 7.5, 2, 11 } }, -- the raftsman's place: studs right of the raft's middle, up, back
+		Mark = { Hit = 1.5, At = { -0.25, 4, -2.1 } },
+		Saw = { Stroke = 0.85, Stops = 8.4, At = { 2.5, 4.25 } }, -- seconds, height of the cut, half the way between the two
+		Pot = { 0.55, 2.5, -2.45 }, SteamSeconds = 0.55,
 	},
 	SmokeRange = 380, SmokeSeconds = 1.5, SmokeMax = { 3, 5, 8, 10 },
 	Smoke = { Rate = { 1, 1.5, 2.2, 3 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 224, 220),

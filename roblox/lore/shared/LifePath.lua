@@ -19,7 +19,7 @@ export type Stop = { t: number, hour: number, spots: { string }, act: string, ke
 export type Leg = { from: { number }, to: { number }, length: number, start: number, walk: number } -- walk first, then wait at `to`
 export type Graze = { legs: { Leg }, loop: number, from: number, to: number, speed: number }
 export type Mover = { id: string, graph: Graph, speed: number, days: { { Stop } }, cycle: number, leader: Mover?, behind: number, pair: number, second: boolean, partner: string?, cover: string?, side: number, graze: Graze?, gait: boolean }
-export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string?, partner: string?, since: number? } -- since = seconds they have been there
+export type Where = { x: number, y: number, z: number, dx: number, dz: number, moving: boolean, inside: boolean, from: string, act: string, spot: string, seat: number, speed: number, carry: string?, partner: string?, since: number?, left: number? } -- since = seconds they have been there, left = until they set off again
 
 local JOIN = 0.75 -- studs: lane points this close are one crossing
 local EASE = 10 -- studs: over this stretch somebody leaves the spot for their side of the lane
@@ -374,14 +374,15 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	if m.pair == 0 and not m.leader and (walked >= path.length or path.length < 0.1) then
 		local w = still(m, to, s.act)
 		w.since = gone - path.length / m.speed
+		local n, nc = day[i + 1], cycle
+		local ahead = 0
+		if not n then
+			nc, ahead = cycle + 1, m.cycle
+			n = m.days[nc % #m.days + 1][1]
+		end
+		w.left = ahead + n.t + late(n, nc) - pos
 		if s.act == "play" then
-			local n, nc = day[i + 1], cycle
-			local ahead = 0
-			if not n then
-				nc, ahead = cycle + 1, m.cycle
-				n = m.days[nc % #m.days + 1][1]
-			end
-			w = playing(w, gone - path.length / m.speed, ahead + n.t + late(n, nc) - pos, m.behind)
+			w = playing(w, gone - path.length / m.speed, w.left, m.behind)
 		end
 		return w
 	end

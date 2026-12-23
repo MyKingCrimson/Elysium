@@ -75,7 +75,14 @@ CF = tagged(class("CFrame", {
 	PointToWorldSpace = function(a, v) return a * v end,
 	VectorToWorldSpace = function(a, v) return turn(a, v) end,
 	VectorToObjectSpace = function(a, v) return turn(inverse(a), v) end,
-	Lerp = function(a, b) return b end,
+	Lerp = function(a, b, t) -- near enough to the engine's for turns well under 180 degrees
+		if t >= 1 then return b end
+		local x, y = a.x:Lerp(b.x, t), a.y:Lerp(b.y, t)
+		if x.Magnitude < 1e-3 then return b end
+		x = x.Unit
+		y = (y - x * y:Dot(x)).Unit
+		return cf(a.p:Lerp(b.p, t), x, y, x:Cross(y))
+	end,
 }, { __mul = mul, __add = function(a, v) return cf(a.p + v, a.x, a.y, a.z) end, __sub = function(a, v) return cf(a.p - v, a.x, a.y, a.z) end }), "CFrame")
 local ID = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
 local function rx(a) local c, s = math.cos(a), math.sin(a) return cf(v3(), v3(1, 0, 0), v3(0, c, s), v3(0, -s, c)) end
@@ -91,6 +98,11 @@ CFrame = {
 	end,
 }
 CFrame.fromEulerAnglesXYZ, CFrame.identity = CFrame.Angles, CFrame.new()
+CFrame.fromAxisAngle = function(axis, a)
+	local c, s = math.cos(a), math.sin(a)
+	local function around(v) return v * c + axis:Cross(v) * s + axis * (axis:Dot(v) * (1 - c)) end
+	return cf(v3(), around(ID[1]), around(ID[2]), around(ID[3]))
+end
 CFrame.fromMatrix = function(p, x, y, z) return cf(p, x, y, z or x:Cross(y)) end
 
 local C3

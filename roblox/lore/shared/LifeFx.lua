@@ -5,6 +5,7 @@
 -- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
 --   hold(model, tool?, set?): what somebody has in hand and in front of them;
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
+--   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
@@ -224,6 +225,36 @@ end
 local function put(p: BasePart, name: string, at: CFrame)
 	local def = Props[name]
 	p.CFrame = at * CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+end
+
+-- The same for things other modules move (LifeWork): one of its own in the world, how it sits round its own zero, and its true size.
+function M.loose(name: string): BasePart?
+	return loose(name, workspace)
+end
+
+function M.seat(name: string, scale: number): CFrame
+	local def = Props[name]
+	return CFrame.new(def.at[1] * scale, def.at[2] * scale, def.at[3] * scale) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+end
+
+function M.sizeOf(name: string): Vector3
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local source = folder and folder:FindFirstChild(Props[name].model) :: BasePart?
+	return if source then source.Size else Vector3.one
+end
+
+function M.plain(name: string, size: Vector3, color: Color3): BasePart
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color, p.Material = name, size, color, Enum.Material.Wood
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+	p.Parent = workspace
+	return p
+end
+
+-- What somebody holds, for work that says where it goes (LifeActs hands): in the order tool, set.
+function M.inHand(model: Model): { BasePart }
+	local h = held[model]
+	return h and h.made or {}
 end
 
 local function stretch(p: BasePart, a: Vector3, b: Vector3)

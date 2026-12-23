@@ -1,0 +1,74 @@
+"""Turns the solved work of the timber crew (town-people/source/tim_game.py -> tim_game.json) into roblox/lore/shared/LifeCraft.lua.
+
+python3 roblox/tools/build_life_craft.py <tim_game.json>
+Keys that lie on the straight line between their neighbours are left out: what is lost stays under TOL.
+"""
+import json
+import pathlib
+import sys
+
+TOL = {"pose": 2.0, "arm": 14.0, "go": 0.03, "hand": 0.03, "tool": 0.03, "more": 0.6}  # degrees, degrees (LifeHands closes the arm by itself), studs, studs, studs or shares, degrees
+JOINTS = (("W", 3), ("N", 3), ("RS", 2), ("RE", 1), ("LS", 2), ("LE", 1), ("RH", 3), ("RK", 1), ("RA", 1), ("LH", 3), ("LK", 1), ("LA", 1))
+NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole": "hook_pole", "PropRaftPole": "raft_pole",
+         "PropMarkHammer": "mark_hammer", "PropCampLadle": "camp_ladle", "PropCampBowl": "camp_bowl"}
+MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned
+BACK = {"roll": 4.5}  # studs from the solver's zero (the trunk) back to where they stand
+SAW = (4.25, 3.42)  # half the way between the two sawyers, height of the blade
+
+data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+
+
+def flat(act: str, key: dict, tools: list[str]) -> list[tuple[str, float]]:
+    back = BACK.get(act, 0)
+    arms = {j for side in key["hand"] for j in (f"{side}S", f"{side}E")}
+    row = [("arm" if joint in arms else "pose", v) for joint, n in JOINTS for v in key["pose"][joint][:n]]
+    row += [("go", key["go"][0]), ("go", key["go"][1] - back)]
+    for side in "RL":
+        x, y, z = key["hand"].get(side, (0, 0, back))
+        row += [("hand", x), ("hand", y), ("hand", z - back)]
+    for name in tools:
+        t = [0, SAW[1], -SAW[0] - key["s"], 0, 0, -1, 0, 1, 0] if name == "PropCrossSaw" else key["tool"][name]
+        row += [("tool", v - (back if i == 2 else 0)) for i, v in enumerate(t[:9])]  # its middle, its x and its y; z follows
+    if act in MORE:
+        row.append(("more", key[MORE[act]]))
+    return row
+
+
+def thin(times: list[float], rows: list[list[tuple[str, float]]]) -> list[int]:
+    keep, a = [0], 0
+    while a < len(rows) - 1:
+        b = a + 1
+        while b + 1 < len(rows) and all(
+                abs(p + (q - p) * (times[i] - times[a]) / (times[b + 1] - times[a]) - v) <= TOL[kind]
+                for i in range(a + 1, b + 1)
+                for (kind, v), (_, p), (_, q) in zip(rows[i], rows[a], rows[b + 1])):
+            b += 1
+        keep.append(b)
+        a = b
+    return keep
+
+
+num = lambda v, kind: f"{round(v, 1 if kind in ('pose', 'arm', 'more') else 2) + 0:g}"
+out = ["""--!strict
+-- Purpose: the timber crew's work as it was solved: where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand.
+-- Dependencies: none (pure data). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
+--   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
+return {"""]
+for act, a in data.items():
+    tools = ["PropCrossSaw"] if act == "saw_a" else sorted(a["keys"][0]["tool"])
+    rows = [flat(act, k, tools) for k in a["keys"]]
+    times = [k["t"] for k in a["keys"]]
+    kept = thin(times, rows)
+    held = a["keys"][0]["hand"]
+    free = [s for s in "RL" if s not in held]
+    names = ", ".join(f'"{NAMES[t]}"' for t in tools)
+    out.append(f"\t{act} = {{ every = {round(a['every'], 2):g}, tools = {{ {names} }}," + (f' free = "{free[0]}",' if free else "") + " keys = {")
+    out += ["\t\t{ " + ", ".join([f"{times[i]:g}"] + [num(v, kind) for kind, v in rows[i]]) + " }," for i in kept]
+    out.append("\t} },")
+    print(act, len(rows), "->", len(kept))
+out.append("}\n")
+target = pathlib.Path(__file__).resolve().parents[1] / "lore" / "shared" / "LifeCraft.lua"
+target.write_text("\n".join(out))
+print(target.stat().st_size, "bytes")

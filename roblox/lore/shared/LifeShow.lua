@@ -3,7 +3,7 @@
 --   step out of a rider's way, run from the rain and go indoors. Wagons and animals (tag LifeMover) use the same path.
 --   Only what is near is moved; the server knows the same spots from the same clock (LifeService).
 --   They nod to each other and to you in passing and look up from their work; tools, sparks and smoke are LifeFx's.
--- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
+-- Dependencies: LifePath, LifeData, LifeMaps, LifeActs, LifeFx, LifeHands, LifeWork, LoreUiConfig beside it; WorldTime; attributes set by LifeService.
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
 --   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
@@ -20,13 +20,15 @@ local Data = require(script.Parent:WaitForChild("LifeData")) :: any
 local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
 local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
 local Fx = require(script.Parent:WaitForChild("LifeFx")) :: any
+local Hands = require(script.Parent:WaitForChild("LifeHands")) :: any
+local Work = require(script.Parent:WaitForChild("LifeWork")) :: any
 local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 
 local M = {}
 
 type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
-	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, ahead: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, ahead: number, go: Vector3, spot: CFrame, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
 	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
@@ -65,6 +67,7 @@ local function openTown(town: string)
 			movers[id] = m
 		end
 		Fx.town(town)
+		Work.town(town)
 		if Data.towns[town].haul then
 			table.insert(hauls, Data.towns[town].haul)
 		end
@@ -84,7 +87,7 @@ local function add(inst: Instance)
 	local cf = inst:GetPivot()
 	modelOf[id] = inst
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
-		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0, ahead = 0,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0, ahead = 0, go = Vector3.zero, spot = cf,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
 end
 
@@ -230,6 +233,23 @@ local function ahead(w: any, now: number): number
 	return studs + walks.studs[n + 1] * u * u * (3 - 2 * u)
 end
 
+-- Seconds into the round of somebody whose hands follow a tool, and whether they are at it.
+local function workClock(act: any, w: any, now: number): (number, boolean)
+	if act.together then
+		return now % act.every, true
+	end
+	local t, _, busy = Hands.clock(act, w and w.since or 0, w and w.left)
+	return t, busy
+end
+
+local STEP = 6 -- studs per second: as fast as the work ever moves a body; one who is called away in the middle is not thrown back
+local function goes(b: Body, w: any, now: number, dt: number)
+	local act = not w.moving and Acts[w.act]
+	local want = if act and act.hands then Hands.at(act, (workClock(act, w, now))).go else Vector3.zero
+	local to = want - b.go
+	b.go = if b.fresh or to.Magnitude <= STEP * dt then want else b.go + to.Unit * STEP * dt
+end
+
 local function whereIs(id: string): any
 	local mover = movers[id]
 	return mover and Path.now(mover, WorldTime.serverNow(), clockAt, rain())
@@ -261,6 +281,9 @@ local function step(dt: number)
 		end
 		local from, to = model:GetAttribute("LifeHoldFrom"), model:GetAttribute("LifeHoldTo")
 		local w = Path.now(mover, Path.held(now, from, to), clockAt, shower)
+		if not w.moving and Acts[w.act] and Acts[w.act].rides then
+			w = Work.ride(b.id, w)
+		end
 		b.where = w
 		if w.inside ~= b.inside then
 			b.inside = w.inside
@@ -291,9 +314,11 @@ local function step(dt: number)
 		local want = CFrame.lookAt(Vector3.zero, Vector3.new(w.dx, 0, w.dz))
 		local turned = b.cf.Rotation:Lerp(want, ease)
 		local y = b.fresh and b.y or (b.cf.Y - b.lift) + (b.y - (b.cf.Y - b.lift)) * (1 - math.exp(-14 * step))
+		goes(b, w, now, step)
 		local on = ahead(w, now)
 		b.ahead += (on - b.ahead) * (b.fresh and 1 or 1 - math.exp(-9 * step))
-		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side + want.LookVector * b.ahead
+		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side + want.LookVector * b.ahead + want:VectorToWorldSpace(b.go)
+		b.spot = want + Vector3.new(w.x, y, w.z)
 		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
 		b.fresh = false
 		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
@@ -303,12 +328,13 @@ local function step(dt: number)
 		end
 		local is = model:GetPivot()
 		local settled = (is.Position - b.cf.Position).Magnitude < 0.01 and is.LookVector:Dot(b.cf.LookVector) > 0.99999
-		b.rest = settled and not w.moving and not (Acts[w.act] and Acts[w.act].walks)
+		b.rest = settled and not w.moving and not (Acts[w.act] and (Acts[w.act].walks or Acts[w.act].hands))
 		if not settled then
 			model:PivotTo(b.cf)
 		end
 	end
 	Fx.shutters(dt, hourNow(), eye, whereIs)
+	Work.step(dt, eye, now, whereIs)
 	for _, haul in ipairs(hauls) do
 		Fx.haul(haul, handsOn(haul), hourNow(), now, eye)
 	end
@@ -319,7 +345,7 @@ function M.low(model: Model): boolean
 	local b = bodies[model]
 	local w = b and movers[b.id] and b.where
 	local act = w and not w.moving and Acts[w.act] or not w and a and Acts[a.act] or nil
-	return act ~= nil and (act.sit or act.kneel or act.ground or act.together) == true
+	return act ~= nil and (act.sit or act.kneel or act.ground or act.together or act.hands) == true
 end
 
 function M.inside(model: Instance): boolean
@@ -396,6 +422,9 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	if Acts[want].once and not (w and w.since and w.since < Acts[want].once) then
 		want = "stand" -- done, or nobody knows since when: only once, not for ever
 	end
+	if Acts[want].after and not select(2, workClock(Acts[want], w, 0)) then
+		want = Acts[want].after
+	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
 	if want == "talk" and model:GetAttribute("Hush") and root then
@@ -430,7 +459,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	end
 	Fx.across(model)
 	if ease > 0 then
-		local t = if act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
+		local t = if act.hands then (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
@@ -450,6 +479,15 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 			local seat = w and w.seat > 0 and w.seat or CFG.SeatHeight
 			local down = if act.kneel then hip * 0.5 elseif act.ground then hip - CFG.ThighHalf else hip - seat - CFG.ThighHalf
 			drop = (drop or 0) * (1 - ease) + down * ease
+		end
+	end
+	if act.hands and b and ease > 0.3 then
+		local moment = Hands.at(act, (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())))
+		Hands.reach(model, pose, drop or 0, b.cf, b.spot, moment, ease)
+		if busy == act then
+			for i, part in ipairs(Fx.inHand(model)) do
+				Hands.place(part, b.spot, moment.tools[i] * Fx.seat(part:GetAttribute("Prop"), 1))
+			end
 		end
 	end
 	-- the eyes follow whoever comes close, and one hand goes up when they greet
@@ -480,7 +518,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local to = cf:PointToObjectSpace(a.nodTo)
 		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
 	end
-	local bound = (act.together or act.once) and ease > 0.3 -- both hands and the eyes belong to the rope or the pole
+	local bound = (act.together or act.once or act.hands) and ease > 0.3 -- both hands and the eyes belong to the rope or the pole
 	if bound then
 		look = 0
 	end

@@ -62,7 +62,9 @@ for f in ["src/shared/ItemData.lua", "src/shared/EquipmentData.lua", "install/bo
     ids.update(re.findall(r"^\t(\w+) = \{", (ROBLOX / f).read_text(), re.M))
 known = "KNOWN_ITEMS = {" + ", ".join(f'{i} = true' for i in sorted(ids)) + "}"
 
-parts = [PRELUDE, known]
+stub = (ROBLOX / "creator" / "offline-tests" / "roblox_stub.luau").read_text()
+FRAMES = "do\n" + stub[:stub.index("local C3\n")] + "end\n"  # Vector3, CFrame
+parts = [FRAMES, PRELUDE, known]
 folders = {"": "ROOT"}
 for path in sorted(LORE.rglob("*.lua")):
     rel = path.relative_to(LORE)

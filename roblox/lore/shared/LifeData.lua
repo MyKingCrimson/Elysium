@@ -10,6 +10,7 @@
 -- they move carries the tag LifeMover and the attribute LifeId.
 -- side = studs to the right of the lane's middle, so people who meet pass each other.
 -- behind, without with = seconds after the other child in a game of "play".
+-- work = who moves which thing (LifeWork): by = the person, act = while they do this, model = the LifeId of the map's model.
 -- cover = the door they run to when it rains; without one they stay out in it.
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
@@ -18,7 +19,7 @@ export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?
 -- the ground), yaw = towards the sea, slope = studs up per stud inland, out = studs it starts further out; along the rope, studs behind the knot:
 -- coil = the loose end, post = what it is made fast to; beat = pulls per second (as in LifeActs), knot = its height, leaps = where fish jump.
 export type Haul = { people: { string }, hours: { { number } }, x: number, y: number, z: number, yaw: number, slope: number, out: number, coil: number, post: number, beat: number, knot: number, leaps: { { number } } }
-export type Town = { needs: string, people: { [string]: Person }, haul: Haul? } -- needs: a place the map must mark before the plan runs
+export type Town = { needs: string, people: { [string]: Person }, haul: Haul?, work: { [string]: { by: string, act: string, model: string? } }? } -- needs: a place the map must mark before the plan runs
 
 -- A day of the same few stops over and over: { from, to?, every?, stops with their hour counted from the start of the round }.
 -- Coming from indoors nobody carries a load for two, so the first way of a run is empty-handed.
@@ -286,6 +287,42 @@ local towns: { [string]: Town } = {
 			au_watch_2 = { speed = 4.2, side = 1.4, day = {
 				{ 5.6, "board_1", "guard", "staff" }, { 9.5, "road_arena", "guard", "staff" }, { 12.6, "board_1", "guard", "staff" }, { 16, "bazaar_in", "guard", "staff" },
 				{ 19, "road_arena", "guard", "staff" },
+			} },
+		},
+	},
+	-- The logging camp on the river west of Astorre: the trunks go down the river to Auramvale. They work in any weather.
+	timber_river = {
+		needs = "timber_river.camp",
+		work = { trunk = { by = "ti_roller", act = "roll_log", model = "timber.log" }, peel = { by = "ti_barker", act = "peel_bark", model = "timber.peel_log" },
+			raft = { by = "ti_raftsman", act = "pole_raft", model = "timber.raft" }, mark = { by = "ti_forewoman", act = "stamp_log" },
+			saw = { by = "ti_sawyer_1", act = "saw_near" }, steam = { by = "ti_cook", act = "stir_pot" } },
+		people = {
+			-- the second one is there first: nobody pulls a two-handed saw alone
+			ti_sawyer_1 = { speed = WALK, side = 1, day = {
+				{ 6.6, "saw_1", "saw_near" }, { 11.6, "bench_1", "drink" }, { 13.2, "saw_1", "saw_near" }, { 17.6, "bench_1", "sit_talk" }, { 21, "door_1", "home" },
+			} },
+			ti_sawyer_2 = { speed = WALK, side = 1, day = {
+				{ 6.2, "saw_2", "saw_far" }, { 11.7, "bench_2", "drink" }, { 12.9, "saw_2", "saw_far" }, { 17.7, "bench_2", "drink" }, { 21.2, "door_1", "home" },
+			} },
+			ti_barker = { speed = 4.2, side = 1, day = {
+				{ 6.4, "peel", "peel_bark" }, { 11.8, "bench_3", "drink" }, { 12.8, "peel", "peel_bark" }, { 18, "door_2", "home" },
+			} },
+			ti_roller = { speed = WALK, side = 1, day = {
+				{ 6.7, "roll_from", "roll_log" }, { 13.5, "bench_1", "drink" }, { 14.4, "roll_from", "roll_log" }, { 18, "bench_3", "drink" }, { 21.4, "door_2", "home" },
+			} },
+			-- twice down the river and back, and twice again after noon
+			ti_raftsman = { speed = WALK, side = 1, day = {
+				{ 6.5, "landing_plank", "pole_raft" }, { 11.5, "look", "fold" }, { 13.1, "bench_2", "drink" }, { 14, "landing_plank", "pole_raft" }, { 19, "look", "sit_ground" }, { 21, "door_2", "home" },
+			} },
+			-- the first one up, and the pot is on again before the others are hungry
+			ti_cook = { speed = 4, side = 1, day = {
+				{ 5.4, "cook_fire", "stir_pot" }, { 14.9, "bench_1", "sit" }, { 15.8, "cook_fire", "stir_pot" }, { 20.4, "door_1", "home" },
+			} },
+			-- from one row of ends to the next with the hammer, and a look at everybody in between
+			ti_forewoman = { speed = WALK, side = 1, day = {
+				{ 6.8, "mark", "stamp_log" }, { 7.5, "mark_2", "stamp_log" }, { 8.3, "camp_way", "fold" }, { 9.4, "mark", "stamp_log" }, { 10.1, "mark_2", "stamp_log" },
+				{ 10.9, "landing", "fold" }, { 13, "bench_3", "drink" }, { 14, "mark", "stamp_log" }, { 14.7, "mark_2", "stamp_log" }, { 15.5, "look", "fold" }, { 16.8, "mark", "stamp_log" },
+				{ 17.6, "landing", "fold" }, { 19.4, "door_1", "home" },
 			} },
 		},
 	},

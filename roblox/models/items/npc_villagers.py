@@ -1787,6 +1787,30 @@ def camp_bowl():
                   [S.stud((x, y, 0.15), 0.075, fam, 0) for x, y, fam in ((0.15, 0.08, "Bone#D8602E~r1"), (-0.18, 0.15, "Bone#6E8A46~r1"), (-0.05, -0.22, "Bone#E6D7A0~r1"))]])
 
 
+def bark_strip():
+    """One strip of bark as the peeling iron lifts it: (0, 0, 0) where it still holds to the trunk, it rises towards -x and curls over, bark outside, pale inside."""
+    x, z, heading, pts, out = 0.0, 0.0, 0.05, [], []
+    for i in range(13):
+        pts.append((x, z))
+        out.append((-np.sin(heading), np.cos(heading)))
+        heading += 0.09 + 0.022 * i
+        x, z = x + 0.137 * np.cos(heading), z + 0.137 * np.sin(heading)
+    side = lambda k: [(-(a + k * o[0]), 0.0, b + k * o[1]) for (a, b), o in zip(pts, out)]
+    width = [0.2 + 0.035 * np.sin(1.7 * i) - (0.09 if i in (0, 12) else 0) for i in range(13)]
+    return _prop([S.bar("Bark", "Bone", side(0.03), [(w, 0.035) for w in width], side=(0, 1, 0), segs=4, square=2, fine_family="Bone#7A5640~r1.6~h0.8", smooth=1),
+                  S.bar("Bast", "Cloth", side(-0.02), [(w * 0.97, 0.025) for w in width], side=(0, 1, 0), segs=4, square=2, fine_family="Cloth#E3BF84~s0.8", smooth=1)])
+
+
+def log_mark():
+    """The crew's pine as it stays in the end of a log: burnt in, thin, (0, 0, 0) in its middle on the wood; it faces -y."""
+    r = 0.36
+    pine = [S.bar(f"Pine{k}", "Bone", [(0, 0, low * r), (0, 0, (low + high * 0.5) * r), (0, 0, (low + high) * r)], [(wide * r, 0.012), (wide * r * 0.5, 0.012), (0.004, 0.012)], side=(1, 0, 0), segs=4, square=2, fine_family=BURNT)
+            for k, (low, wide, high) in enumerate(((-0.12, 0.46, 0.36), (0.14, 0.36, 0.32), (0.38, 0.26, 0.32)))]
+    trunk = S.bar("Stem", "Bone", [(0, 0, -0.34 * r), (0, 0, 0)], [(0.07 * r, 0.012)] * 2, side=(1, 0, 0), segs=4, square=2, fine_family=BURNT)
+    wave = S.bar("Wave", "Bone", [(x * r, 0, (-0.48 + 0.07 * np.sin(x * 11)) * r) for x in np.linspace(-0.6, 0.6, 9)], [(0.012, 0.06 * r)] * 9, side=(0, 1, 0), segs=4, square=2, fine_family=BURNT, smooth=2)
+    return _prop([pine, trunk, wave])
+
+
 ITEMS = {"NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,
          "NpcTiForeHat": forewoman_hat, "NpcTiFore": forewoman, "NpcTiForeBelt": forewoman_belt,
@@ -1802,7 +1826,7 @@ ITEMS = {"NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "N
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropSawLog": saw_log, "PropPeelLog": peel_log, "PropRollLog": roll_log, "PropCookPot": cook_pot, "PropCampLadle": camp_ladle, "PropCampBowl": camp_bowl, "PropCrossSaw": cross_saw, "PropBarkIron": bark_iron, "PropHookPole": hook_pole, "PropRaftPole": raft_pole, "PropMarkHammer": mark_hammer, "PropStool": stool, "PropWatchStaff": watch_staff, "PropSlate": slate_board, "PropChalk": chalk, "PropTray": bread_tray, "PropShutterPole": shutter_pole, "PropStreetBroom": street_broom, "PropSlungCask": slung_cask, "PropClothRoll": folded_cloth, "PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropHaulPost": haul_post, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropSawLog": saw_log, "PropPeelLog": peel_log, "PropRollLog": roll_log, "PropCookPot": cook_pot, "PropCampLadle": camp_ladle, "PropCampBowl": camp_bowl, "PropBarkStrip": bark_strip, "PropLogMark": log_mark, "PropCrossSaw": cross_saw, "PropBarkIron": bark_iron, "PropHookPole": hook_pole, "PropRaftPole": raft_pole, "PropMarkHammer": mark_hammer, "PropStool": stool, "PropWatchStaff": watch_staff, "PropSlate": slate_board, "PropChalk": chalk, "PropTray": bread_tray, "PropShutterPole": shutter_pole, "PropStreetBroom": street_broom, "PropSlungCask": slung_cask, "PropClothRoll": folded_cloth, "PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropHaulPost": haul_post, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "Foot" if n.endswith("Calk") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

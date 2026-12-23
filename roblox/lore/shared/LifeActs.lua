@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how townsfolk look while they do something: a resting pose per act plus small swings, laid over the movement
 --   layer (Locomotion) that already breathes, walks and looks about.
--- Dependencies: none (pure data). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
+-- Dependencies: LifeCraft (pure data as this is). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
 -- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
@@ -11,12 +11,16 @@
 --   through without stopping. every = seconds until it begins again, on the shared clock; once = it is done one time from the moment they arrive, then
 --   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round (with once: the one step). lid = how far the shutter they
 --   push stands open, in degrees (LifeFx.shutters).
+-- hands = both arms are closed round a tool that has its own path (LifeHands), in rounds from the moment they arrive (with together: on the shared clock);
+--   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
 export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
-	keys: { Key }?, every: number?, once: number?, walks: { from: number, to: number, studs: { number } }? }
-export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number? }
+	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, walks: { from: number, to: number, studs: { number } }? }
+export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
 export type Burst = { kind: string, every: number, phase: number, at: { number } }
+
+local Craft = require(script.Parent:WaitForChild("LifeCraft")) :: any
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
 
@@ -237,5 +241,52 @@ for _, name in ipairs({ "mend", "sit", "sit_talk" }) do
 	own.set = "stool"
 	acts[name .. "_stool"] = own
 end
+
+-- The timber crew: every act as it was solved, unfolded into keys.
+local WIDTH = { { "W", 3 }, { "N", 3 }, { "RS", 2 }, { "RE", 1 }, { "LS", 2 }, { "LE", 1 }, { "RH", 3 }, { "RK", 1 }, { "RA", 1 }, { "LH", 3 }, { "LK", 1 }, { "LA", 1 } }
+local function crafted(name: string, more: { [string]: any }): Act
+	local solved = Craft[name]
+	local keys: { Key } = {}
+	for _, row in ipairs(solved.keys) do
+		local i = 1
+		local function three(): Vector3
+			i += 3
+			return Vector3.new(row[i - 2], row[i - 1], row[i])
+		end
+		local pose = {}
+		for _, joint in ipairs(WIDTH) do
+			local a = { 0, 0, 0 }
+			for n = 1, joint[2] do
+				a[n] = row[i + n]
+			end
+			i += joint[2]
+			pose[joint[1]] = a
+		end
+		local key: Key = { at = row[1], pose = pose, flow = true, go = Vector3.new(row[i + 1], 0, row[i + 2]), tools = {}, turned = 0 }
+		i += 2
+		local right, left = three(), three()
+		key.R = if solved.free ~= "R" then right else nil
+		key.L = if solved.free ~= "L" then left else nil
+		for _ = 1, #solved.tools do
+			local at, x, y = three(), three().Unit, three()
+			y = (y - x * y:Dot(x)).Unit
+			table.insert(key.tools :: { CFrame }, CFrame.fromMatrix(at, x, y))
+		end
+		key.turned = row[i + 1] or 0
+		table.insert(keys, key)
+	end
+	local act: any = { pose = keys[1].pose, keys = keys, every = solved.every, planted = true, hands = true, tool = solved.tools[1], set = solved.tools[2] }
+	for k, v in pairs(more) do
+		act[k] = v
+	end
+	return act
+end
+acts.saw_near = crafted("saw_a", { together = true }) -- the one who has the saw; the other only holds on
+acts.saw_far = crafted("saw_b", { together = true })
+acts.peel_bark = crafted("peel", {})
+acts.roll_log = crafted("roll", {})
+acts.pole_raft = crafted("raft", { rides = true })
+acts.stir_pot = crafted("cook", {})
+acts.stamp_log = crafted("stamp", { rounds = 1, after = "fold" })
 
 return acts

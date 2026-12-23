@@ -151,6 +151,15 @@ local places: { [string]: { Bark } } = {
 		{ text = "The bones were here before us. They hold a net well.", canon = "new", src = "fishing bay (the whale's ribs)" },
 	},
 
+	timber_river = {
+		{ text = "Three pines and a wave. If it's on the log, it's ours.", canon = "new", src = "the timber river's crew (their mark)" },
+		{ text = "Pull. Don't push. The saw knows the difference.", canon = "new", src = "the timber river's crew (the two-handed saw)" },
+		{ text = "It's all going down to Auramvale. Shops, stairs, the lot.", canon = "derived", src = "IX (the western river ports send timber to Auramvale)" },
+		{ text = "Never stand below a log. Never. Not even for a song.", canon = "new", src = "the timber river's crew" },
+		{ text = "The river does the walking. I only argue with it.", canon = "new", src = "the timber river's crew (the raft)" },
+		{ text = "Stew's on. It was on yesterday, too.", canon = "new", src = "the timber river's crew (the camp pot)" },
+	},
+
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
 		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },

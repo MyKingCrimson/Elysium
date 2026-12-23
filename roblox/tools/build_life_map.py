@@ -7,6 +7,7 @@ Animals that graze come from lore/life-maps/animals/life-movers.json (the map's 
 Facing: degrees, 0 looks to -Z, counted like CFrame.Angles(0, yaw, 0).
 """
 import json
+import math
 import pathlib
 import shutil
 import sys
@@ -22,7 +23,7 @@ for arg in sys.argv[1:]:
 ANIMALS = json.loads((KEEP / "animals" / "life-movers.json").read_text())["movers"]
 
 
-TOWNS = ("hearthholm", "brewham", "vessina", "vessina_city", "sirens_end", "fishing_bay", "auramvale", "sedgecombe", "astorre")
+TOWNS = ("hearthholm", "brewham", "vessina", "vessina_city", "sirens_end", "fishing_bay", "auramvale", "timber_river", "sedgecombe", "astorre")
 
 HEARTH_HOURS = (5, 9, 16, 22)  # a chimney the map gives no hours for: morning and evening fires
 
@@ -38,8 +39,9 @@ def num(v):
 out = ["""--!strict
 -- Purpose: the spots and lanes of each town that has a daily life. Made by tools/build_life_map.py from the map's own
 --   <town>-life.json: never edit by hand.
--- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes, graze, smoke, fire } }:
---   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light.
+-- Dependencies: none (pure data). Public API: returns { [town] = { spots, lanes, graze, smoke, fire, work } }:
+--   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light,
+--   work = the ways of things people move (LifeWork): roll = the middle of the trunk from the skids into the water, feed = where the next one comes from, raft = its middle.
 return {"""]
 for path in sorted(KEEP.glob("*.json")):
     data = json.loads(path.read_text())
@@ -78,6 +80,12 @@ for path in sorted(KEEP.glob("*.json")):
         c = data["fire"]
         out.append(f'\t\tfire = {{ x = {num(c["x"])}, y = {num(c["y"])}, z = {num(c["z"])}, color = "{c["light"]}", range = {num(c["range"])}, '
                    f'brightness = {{ {num(c["brightness"][0])}, {num(c["brightness"][1])} }}, flicker = {{ {c["flickerSeconds"][0]}, {c["flickerSeconds"][1]} }} }},')
+    if data.get("roll"):
+        roll = data["roll"]
+        first, along = roll["middle_points"][0], math.radians(roll["along"])
+        feed = roll.get("feed") or [first[0] - 22 * math.sin(along), first[1], first[2] - 22 * math.cos(along)]
+        line = lambda pts: "{ " + ", ".join("{ " + ", ".join(num(c) for c in p) + " }" for p in pts) + " }"
+        out.append(f'\t\twork = {{\n\t\t\troll = {line(roll["middle_points"])},\n\t\t\tfeed = {{ {", ".join(num(c) for c in feed)} }},\n\t\t\traft = {line(data["raft"]["path"])},\n\t\t}},')
     out.append("\t},")
 out.append("}\n")
 (LORE / "shared" / "LifeMaps.lua").write_text("\n".join(out))
