@@ -177,23 +177,23 @@ _G.__loreShowDoc = showDoc
 local function notice(n)
 	local k = n.kind
 	if k == "questStarted" then
-		UI.toast("lore_q_" .. n.title, "New quest: " .. n.title, n.objective, "hope", 6)
+		UI.toast("Quest", "New quest: " .. n.title, n.objective, "hope", 6)
 	elseif k == "stage" then
-		UI.toast("lore_s_" .. n.title, n.title .. ": " .. n.heading, n.objective, nil, 6)
+		UI.toast("Quest", n.title .. ": " .. n.heading, n.objective, nil, 6)
 	elseif k == "questDone" then
-		UI.toast("lore_d_" .. n.title, "Quest complete", n.title, "hope", 6)
+		UI.toast("Quest", "Quest complete", n.title, "hope", 6)
 	elseif k == "rep" then
 		local sign = n.delta > 0 and "+" or ""
 		local detail = n.tierChanged and ("You are now " .. n.tierName .. ".") or (sign .. n.delta .. " standing")
-		UI.toast("lore_r_" .. n.name, n.name, detail, n.delta < 0 and "warn" or nil, 4)
+		UI.toast("Standing", n.name, detail, n.delta < 0 and "warn" or nil, 4)
 	elseif k == "sworn" then
-		UI.toast("lore_w_" .. n.name, "Oath sworn", n.name, "hope", 5)
+		UI.toast("Oath", "Oath sworn", n.name, "hope", 5)
 	elseif k == "gold" then
-		UI.toast("lore_gold", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
+		UI.toast("Purse", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
 	elseif k == "packFull" then
-		UI.toast("lore_full", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
+		UI.toast("Pack", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
 	elseif k == "text" then
-		UI.toast("lore_t_" .. n.text, n.text, nil, n.ok == false and "warn" or nil, 4)
+		UI.toast("Notice", n.text, nil, n.ok == false and "warn" or nil, 4)
 	end
 end
 
