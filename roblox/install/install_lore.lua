@@ -312,7 +312,7 @@ local places: { [string]: { Bark } } = {
 
 	working_wood = {
 		{ text = "A knot for every layer. Lose count, lose the lot.", by = { "ww_stacker" }, canon = "new", src = "the working wood (his knotted string)" },
-		{ text = "The river lads send us their crooked ends. Straight ones cost.", by = { "ww_stacker" }, canon = "new", src = "the working wood (the timber river's crew)" },
+		{ text = "Cut it low and the stump sprouts. My gran cut this same tree.", by = { "ww_stacker" }, canon = "new", src = "the working wood (they cut their own trees and the stumps sprout again)" },
 		{ text = "White smoke's good. Blue smoke, you run.", by = { "ww_watcher" }, canon = "new", src = "the working wood (the burning mound)" },
 		{ text = "One hole, and three weeks go up in a night.", by = { "ww_watcher" }, canon = "new", src = "the working wood (turf for every hole)" },
 		{ text = "Astorre's forges eat it faster than I can rake it.", by = { "ww_raker" }, canon = "derived", src = "IX Astorre (the forges)" },
