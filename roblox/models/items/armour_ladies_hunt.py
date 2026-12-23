@@ -503,11 +503,11 @@ def bear_helm():
     for s in (-1, 1):  # a thick lock of fur framing the face
         way = [tuple(W.skin(s * t, z, off)) for t, z, off in ((46, 0.24, 0.020), (54, 0.12, 0.070), (60, -0.12, 0.130), (62, -0.44, 0.145), (60, -0.74, 0.150), (57, -0.96, 0.130))]
         parts.append(roll(f"Edge{s}", way, lambda u: np.interp(u, [0, 0.12, 0.30, 0.55, 0.85, 1], [0.010, 0.045, 0.100, 0.130, 0.110, 0.012]), p.fur, us=11, sides=8, **H.coat_of(p, p.tip, 0.20)))
-        at = np.array((s * 0.60, y0 - 0.02, 0.84))
+        at = np.array((s * 0.68, y0 - 0.02, 0.92))
         ragged = lambda q, s=s: 0.92 + 0.12 * (np.sin(np.round(np.asarray(q) / 20) * 5.17 + s) * 43758.5453 % 1)
         coat = down(H.hair("#8E6A48"), 0.7)
-        parts.append(disc(f"Ear{s}", tuple(at), (s * 0.35, -1, 0.10), 0.190, [(1, -0.12), (1.0, 0.0), (0.80, 0.055), (0.56, 0.030), (0, 0.0)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=lambda c, h, coat=coat: [(0.8 * smooth(0.35, 0.60, c.v), H.hair("#7A5A40")), *coat["layers"](c, h)]))
-        parts.append(disc(f"EarBack{s}", tuple(at + (0, 0.05, 0)), (-s * 0.35, 1, 0.0), 0.195, [(1, 0.0), (0.88, 0.12), (0, 0.18)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=down(p.tip)["layers"]))
+        parts.append(disc(f"Ear{s}", tuple(at), (s * 0.35, -1, 0.10), 0.285, [(1, -0.12), (1.0, 0.0), (0.80, 0.055), (0.56, 0.030), (0, 0.0)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=lambda c, h, coat=coat: [(0.8 * smooth(0.35, 0.60, c.v), H.hair("#7A5A40")), *coat["layers"](c, h)]))
+        parts.append(disc(f"EarBack{s}", tuple(at + (0, 0.05, 0)), (-s * 0.35, 1, 0.0), 0.292, [(1, 0.0), (0.88, 0.12), (0, 0.18)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=down(p.tip)["layers"]))
     # five claws on a cord across the brow, lying flat
     parts.append(roll("ClawCord", [tuple(W.skin(t, 0.315 - 0.00010 * t * t, 0.045)) for t in np.linspace(-46, 46, 11)], 0.026, BEAR.trim, us=11, sides=5))
     for i, t in enumerate((-34, -17, 0, 17, 34)):

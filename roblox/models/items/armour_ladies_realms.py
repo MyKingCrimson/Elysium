@@ -104,8 +104,8 @@ def paladin_helm():
         parts.append(K.surface(f"Merlon{i}", course(t - 8.5, t + 8.5, 0.125, 0.235, 0.020, 0.026), 3, 2, GILT, thick=0.050, rims="tlr", back=True, **stone_))
         if i % 2 == 0:
             a = np.array(W.skin(t, float(foot(np.array(float(t)))) + 0.215, 0.052))
-            tall = 0.270 + 0.080 * (t == 0)
-            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.145, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
+            tall = 0.540 + 0.140 * (t == 0)
+            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.165, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
     for s in (-1, 1):
         parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 92, 0.14, 0.050)), out_at(s * 92), 0.095, [(1, -0.03), (0.92, 0.030), (0.6, 0.040), (0, 0.045)], GILT, 12))
     return parts

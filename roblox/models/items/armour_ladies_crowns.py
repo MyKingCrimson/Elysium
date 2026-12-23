@@ -440,7 +440,7 @@ def gladiator_helm():
         for s in (-1, 1):
             q, n = crest(k + 0.02 * (s > 0)), up_(k)
             n = n if n[2] > 0 or k > 0.8 else -n
-            tip = q + n * (0.390 - 0.15 * smooth(0.6, 0.9, k)) * (0.62 + 0.38 * smooth(0.15, 0.32, k)) + crest.derivative()(k) / np.linalg.norm(crest.derivative()(k)) * 0.13 + (s * (0.03, 0.15, 0.09)[i % 3], 0, 0)
+            tip = q + n * (0.590 - 0.20 * smooth(0.6, 0.9, k)) * (1.0, 0.80, 1.14, 0.90)[(i + 2 * (s > 0)) % 4] * (0.62 + 0.38 * smooth(0.15, 0.32, k)) + crest.derivative()(k) / np.linalg.norm(crest.derivative()(k)) * 0.13 + (s * (0.03, 0.15, 0.09)[i % 3], 0, 0)
             parts.append(shard(f"Mane{i}{s}", tuple(q + (s * 0.02, 0, 0)), tuple(tip), 0.150, HORSE, (s, 0, 0.15), thick=0.022, belly=0.6, us=3, vs=(0, 0.35, 0.75, 1), blunt=0.25, rims="", back=True, relief=lambda c: 0.012 * np.abs(np.sin((c.v * 9 + np.abs(c.u - 0.5) * 5) * math.pi)), layers=lambda c, h: [(0.8 * smooth(0.80, 0.95, c.v), LINEN), (0.7 * smooth(0.05, 0.02, np.abs(c.u - 0.5)), shade(HORSE, 0.5))]))
     # the griffin: it lies on the brow of the helm and looks down it
     h0 = np.array((0, SNUG[1] - 0.690, 0.640))

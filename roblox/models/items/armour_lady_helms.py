@@ -327,7 +327,7 @@ def platinum_helm():
     """A slim smooth helm worn a little to one side, one very long plume from its left, the pearl net falling on the right."""
     rows = [(0.250, 0.778, 0.722), (0.38, 0.780, 0.724), (0.55, 0.710, 0.665), (0.67, 0.530, 0.505), (0.735, 0.270, 0.265), (0.750, 0.004, 0.004)]
     def foot(th):  # high over the brow, short on her left, long over the right ear
-        return 0.05 * np.clip(1 - near(th, 0) / 22, 0, 1) - 0.42 * smooth(40, 74, near(th, 0)) * smooth(142, 106, near(th, 0)) * (np.asarray(th) < 0) - 0.17 * smooth(30, 80, near(th, 0)) * (np.asarray(th) > 0) - 0.12 * smooth(120, 165, near(th, 180) * 0 + near(th, 0)) * (np.asarray(th) < 0)
+        return 0.05 * np.clip(1 - near(th, 0) / 22, 0, 1) - 0.42 * smooth(40, 74, near(th, 0)) * smooth(142, 106, near(th, 0)) * (np.asarray(th) < 0) - 0.23 * smooth(4, 62, near(th, 0)) * (np.asarray(th) > 0) - 0.12 * smooth(120, 165, near(th, 180) * 0 + near(th, 0)) * (np.asarray(th) < 0)
     stripes = lambda c, h: [(np.maximum(smooth(0.010, 0.005, np.abs(c.eb - 0.125)), smooth(0.011, 0.006, np.abs(np.abs(c.P[..., 0]) - 0.075)) * smooth(0.13, 0.15, c.eb)), Q.PL_LINE), (0.8 * getattr(c, "ink", 0 * c.x), Q.PL_LINE)]
 
     def edge(c):
