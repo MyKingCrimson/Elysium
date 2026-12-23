@@ -176,10 +176,19 @@ local function limbs()
 	local lower, hand = char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
 	local plate, chest = char:FindFirstChild("ElysiumArmor"):FindFirstChild("LeftLowerArmPiece"), char:FindFirstChild("UpperTorso")
 	local trim = Instance.new("Decal") trim.Parent = plate
+	local function cloth(on) -- as ClothWear hangs it: no BodyPart, only a weld
+		local c, weld = Instance.new("MeshPart"), Instance.new("WeldConstraint")
+		c.Size, c.CFrame, c.Transparency = vec(1, 1, 0.1), char:FindFirstChild(on).CFrame, 0
+		weld.Part0 = char:FindFirstChild(on) weld.Parent = c
+		c:SetAttribute("ClothKind", "Test") c.Parent = char:FindFirstChild("ElysiumArmor")
+		return c
+	end
+	local cloak, cape = cloth("LeftUpperArm"), cloth("UpperTorso")
 	SpellFX.regrow(char, "LeftArm", 0)
 	wait(1)
 	check(math.abs(lower.LocalTransparencyModifier - 0.95) < 0.01 and plate.LocalTransparencyModifier > 0.99 and trim.LocalTransparencyModifier > 0.99, "the limb is see-through, its armour and trim out of the way")
 	check(char:FindFirstChild("ElysiumArmor"):FindFirstChild("LeftHandPiece").LocalTransparencyModifier > 0.99, "the gauntlet goes with the armour of the arm")
+	check(cloak.LocalTransparencyModifier > 0.99 and cape.LocalTransparencyModifier == 0, "a cloak over that arm goes too, a cape on the back stays")
 	check(hand.LocalTransparencyModifier == 0 and chest.LocalTransparencyModifier == 0, "the hand and the body stay")
 	SpellFX.regrow(char, "LeftArm", 0) -- a second Mend on the same limb must not start over it
 	wait(0.85) -- 1.85 s: snapped straight

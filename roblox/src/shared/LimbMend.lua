@@ -208,10 +208,17 @@ local function collect(character: Model, limbs: { BasePart }, last: BasePart?): 
 		names[limb.Name] = true
 		add(own, limb)
 	end
+	local hung = table.clone(names) -- a cloak over the arm hangs from the arm itself and says so only by its weld
 	if last then names[last.Name] = true end
 	for _, item in character:GetDescendants() do
-		local name = if item:IsA("BasePart") then item:GetAttribute("BodyPart") else nil
-		if type(name) == "string" and names[name] then add(worn, item :: BasePart) end
+		if not item:IsA("BasePart") then continue end
+		if item:GetAttribute(CFG.ClothKind) ~= nil then
+			local weld = item:FindFirstChildOfClass("WeldConstraint")
+			if weld and weld.Part0 and hung[weld.Part0.Name] then add(worn, item) end
+			continue
+		end
+		local name = item:GetAttribute("BodyPart")
+		if type(name) == "string" and names[name] then add(worn, item) end
 	end
 	return own, worn
 end

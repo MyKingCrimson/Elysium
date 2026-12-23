@@ -892,7 +892,7 @@ return {
 			GoreMotes = { [0] = 0, 6, 12, 18 }, -- per second per region
 			-- The see-through limb (owner's pick, Dec 23): it stays in place, heals inside in gold light, and three bands pull it straight.
 			Glass = {
-				Folder = "MendPieceMeshes", RingFolder = "WoundPieceMeshes", -- in ReplicatedStorage: one MeshPart per entry of MendPieceData; the ring comes from the wound pieces
+				Folder = "MendPieceMeshes", RingFolder = "WoundPieceMeshes", ClothKind = "ClothKind", -- in ReplicatedStorage: one MeshPart per entry of MendPieceData; the ring comes from the wound pieces; ClothKind = ClothData.KindAttribute
 				Time = { -- seconds after the strands land
 					Away = { 0, 0.2 }, Bone = { 0.1, 0.72 }, Cord = { 0.5, 1.4 }, Wind = 0.3, Pull = 0.12, Snap = 1.62, Snapped = 1.7,
 					Skin = { 1.72, 2.1 }, SkinIn = { 2.08, 2.16 }, Limb = { 2.14, 2.34 }, Ring = { 1.68, 2.1 }, Cool = { 2, 2.28 }, Sink = { 2.28, 2.72 }, All = 2.8,
