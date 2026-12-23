@@ -1,7 +1,8 @@
-"""The first armours of the road, the female versions: her Wayfarer (Warden, Vanguard and Warlord follow here).
+"""The first armours of the road, the female versions: her Wayfarer and her Warden (Vanguard and Warlord follow here).
 
 Purpose: each set of the road gets a wearer of her own (owner, Dec 22), headpiece included, and no head repeats one of the eleven metals.
 Wayfarer = a traveller dressed for the rain: a hat turned up over the brow, a mantle cut into leaves, a riding skirt, tall laced boots.
+Warden = she walks the Gilded Path: its paving runs over her sallet, across her breast as a sash and down the front of her surcoat, on mail.
 Dependencies: lady_kit.py (the shared cloth and breast), panel_cloths.py (their cloths), armour_road.py (the colours of the male sets), armour_lady_helms.py (skin).
 Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSHOP, DRAPES, HAIR, EARS_HIDDEN (read by build.py, pack.py and mannequin.py).
 Space: as armour_smith.py. Limbs are modelled as left limbs, see pack.py; a name ending in L is the left arm's own piece.
@@ -84,12 +85,14 @@ def leaves(name, rows, count, deep, tone, shift=0.0, span=FULL, n=3.6, curl=0.05
 def wayfarer_helm():
     """The oiled hood of the road worn as a rain hat over loose hair: a leather crown lined with wool, whose brim is pinned up over the brow with a pressed coin and falls long behind."""
     lining = limb("Lining", [(0.185, 0.775, 0.718), (0.245, 0.800, 0.740), (0.31, 0.785, 0.725)], FULL, 2.3, us=17, vs=3, tone=OAT, at=Y.SNUG, rims="b", back=True, thick=0.04, low=Y.nape(0.05), relief=ribbed(60, 0.012))
-    crown = limb("Crown", [(0.25, 0.790, 0.730), (0.42, 0.785, 0.728), (0.64, 0.720, 0.660), (0.82, 0.600, 0.545), (0.925, 0.340, 0.310), (0.935, 0.004, 0.004)], FULL, 2.3, us=19, vs=8, tone=COAT, at=Y.SNUG, rims="b", back=True, thick=0.045,
-                 bulge=lambda th, z: -0.10 * np.exp(-(near(th, 38) / 26) ** 2) * smooth(0.50, 0.80, z) - 0.10 * np.exp(-(near(th, -38) / 26) ** 2) * smooth(0.50, 0.80, z), relief=lambda c: 0.030 * (K.noise3(c.P, 1.6, 4) - 0.5) + groove(np.abs(c.P[..., 0]), 0.018, 0.012) * smooth(0.97, 0.90, c.v))
+    # two fingers' dents in front; none at the pole, where a dent turns the hide inside out
+    crown = limb("Crown", [(0.25, 0.790, 0.730), (0.42, 0.785, 0.728), (0.64, 0.720, 0.660), (0.84, 0.610, 0.570), (0.945, 0.420, 0.420), (0.985, 0.004, 0.004)], FULL, 2.3, us=21, vs=[0, 0.15, 0.3, 0.45, 0.6, 0.73, 0.84, 1], tone=replace(COAT, edge=0.0), at=Y.SNUG, rims="b", thick=0.045,
+                 bulge=lambda th, z: -0.10 * (np.exp(-(near(th, 38) / 26) ** 2) + np.exp(-(near(th, -38) / 26) ** 2)) * smooth(0.50, 0.80, z) * smooth(0.975, 0.90, z), relief=lambda c: 0.030 * (K.noise3(c.P, 1.6, 4) - 0.5) * smooth(0.92, 0.80, c.v))
 
     def tip_back(p):  # the crown leans back, so the hat sits on the head instead of standing on it
         k = np.clip((p[..., 2] - 0.42) / 0.5, 0, 1)
-        return p + np.stack([0 * k, 0.12 * k, 0 * k], -1)
+        crease = 0.20 * np.exp(-(p[..., 0] / 0.17) ** 2) * smooth(0.62, 0.92, p[..., 2]) * smooth(0.75, 0.35, np.abs(p[..., 1] - Y.SNUG[1]))  # pressed in by a hand, front to back
+        return p + np.stack([0 * k, 0.12 * k, -crease], -1)
     crown.moves.append(tip_back)
     pinned = lambda th: smooth(78, 30, near(th, -14))  # 1 where the brim is turned up: the brow, a little more to her right
     lengths = lambda th: 0.40 + 0.26 * smooth(70, 170, near(th, 0)) - 0.02 * pinned(th)
@@ -108,10 +111,7 @@ def wayfarer_helm():
     line = lambda c: sewn_edge(c, "t")
     rim = K.surface("Brim", brim, 31, [0, 0.14, 0.4, 0.72, 1], COAT, closed=True, rims="t", back=True, thick=0.045, flip=False, relief=line, layers=lambda c, h: [(0.9 * c.stitch, OAT)])
     band = limb("Band", [(0.335, 0.800, 0.742), (0.40, 0.812, 0.754), (0.465, 0.792, 0.736)], (24, 316), 2.3, us=15, vs=3, tone=DARK, at=Y.SNUG, rims="bt", back=True, thick=0.03, relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.035, 0.010, 0.007))
-    parts = [lining, crown, rim, band, disc("Button", (0, Y.SNUG[1] + 0.12, 0.955), (0, 0.05, 1), 0.085, [(1, -0.05), (0.85, 0.025), (0, 0.045)], DARK, 9, up=(0, 1, 0))]
-    for s in (-1, 1):  # the chin cord, slack, drawn together by a bead
-        parts.append(roll(f"Cord{s}", [tuple(W.skin(s * 58, 0.24, 0.00)), tuple(W.skin(s * 56, -0.05, 0.010)), (s * 0.44, -0.585, -0.42), (0.0, -0.665, -0.665)], 0.017, CORD, us=9, sides=4))
-    parts.append(disc("Bead", (0, -0.680, -0.665), (0, -1, 0), 0.050, [(1, -0.03), (0.8, 0.03), (0, 0.045)], FIT, 7))
+    parts = [lining, crown, rim, band]
     # the pin: the coin the Carriage gives to everyone it brings, and a sprig from the orchards along the road
     face = lambda th, z: brim(np.array((th + 180) / 360), np.array(z))
     at = face(-14, 0.55)
@@ -156,7 +156,7 @@ def wayfarer_torso():
     # the mantle: two rows of leaves round the shoulders and a rolled wool collar
     parts.append(leaves("MantleLow", [(0.56, 1.060, 0.745), (0.70, 1.010, 0.700), (0.82, 0.880, 0.630)], 14, 0.26, COAT, 0.0))
     parts.append(leaves("MantleHigh", [(0.72, 0.985, 0.735), (0.82, 0.900, 0.690), (0.91, 0.740, 0.610)], 12, 0.20, DARK, 0.5, curl=0.03))
-    ring = [(0.655 * math.sin(t), -0.560 * math.cos(t) + 0.02, 0.900 - 0.035 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)]
+    ring = [(0.655 * math.sin(t), (-0.540 if math.cos(t) > 0 else -0.455) * math.cos(t), 0.900 - 0.035 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)]
     parts.append(roll("Collar", ring, 0.090, OAT, us=17, sides=6, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30))))
     # what a traveller carries: a satchel strap across the breast, a pouch, a bedroll low on the back
     parts += Q.pouch((-0.60, -0.62, -0.70), DARK, FIT, 0.18, -12) + Q.pouch((0.62, -0.60, -0.68), COAT, FIT, 0.13, 12)
@@ -171,7 +171,7 @@ def wayfarer_pauldron():
     clear = lambda th: 0.26 * A.window(th, -90, 44, 24)
     parts = [Y.sleeve(MOSS), Y.full("Puff", [(-0.36, 0.545, 0.545), (-0.22, 0.625, 0.630), (0.02, 0.605, 0.610), (0.22, 0.490, 0.490)], MOSS, at=0.04, count=9, depth=0.045, vs=5, rims="b"),
              limb("Band", [(-0.47, 0.560, 0.560), (-0.33, 0.565, 0.565)], FULL, 8, us=BOX, vs=2, tone=DARK, rims="bt", thick=0.035, relief=lambda c: sewn(c, 0.030), layers=SEWN),
-             limb("Cap", [(0.24, 0.625, 0.625), (0.46, 0.605, 0.605), (0.62, 0.618, 0.618), (0.70, 0.45, 0.45), (0.74, 0.004, 0.004)], FULL, 5, us=BOX, vs=5, tone=COAT, rims="b", thick=0.045, low=clear, relief=lambda c: sewn_edge(c, "b"), layers=SEWN)]
+             limb("Cap", [(0.24, 0.625, 0.625), (0.46, 0.605, 0.605), (0.655, 0.612, 0.612), (0.725, 0.45, 0.45), (0.755, 0.004, 0.004)], FULL, 5, us=BOX, vs=5, tone=COAT, rims="b", thick=0.045, low=clear, relief=lambda c: sewn_edge(c, "b"), layers=SEWN)]
 
     def vein(c):
         h = sewn(c)
@@ -184,10 +184,10 @@ def wayfarer_pauldron():
 
 def wayfarer_bracer():
     """A long riding cuff laced on the outside, its wool lining turned over at the elbow."""
-    lace = [roll(f"Lace{i}{s}", [(0.615, -s * 0.085, z), (0.640, 0, z + 0.055), (0.622, s * 0.085, z + 0.11)], 0.015, CORD, us=3, sides=4) for i, z in enumerate((-0.32, -0.21, -0.10, 0.01)) for s in (-1, 1)]
-    return [*Y.under(MOSS), Y.drum(A.ELBOW, MOSS), limb("Cuff", [(-0.46, 0.550, 0.550), (-0.10, 0.565, 0.565), (0.20, 0.625, 0.625)], FULL, 7, us=BOX, vs=3, tone=COAT, rims="b", thick=0.045, relief=lambda c: sewn_edge(c, "b"), layers=SEWN),
-            limb("Tongue", [(-0.36, 0.585, 0.585), (0.0, 0.592, 0.592), (0.16, 0.612, 0.612)], (74, 106), 7, us=4, vs=3, tone=DARK, rims="btlr", thick=0.02), *lace,
-            limb("Turned", [(0.12, 0.655, 0.655), (0.21, 0.665, 0.665), (0.31, 0.620, 0.620)], FULL, 6, us=BOX, vs=3, tone=OAT, rims="bt", back=True, thick=0.045, relief=ribbed(44, 0.014))]
+    lace = [roll(f"Lace{i}{s}", [(0.630, -s * 0.085, z), (0.655, 0, z + 0.055), (0.640, s * 0.085, z + 0.11)], 0.015, CORD, us=3, sides=4) for i, z in enumerate((-0.32, -0.21, -0.10, 0.01)) for s in (-1, 1)]
+    return [*Y.under(MOSS), Y.drum(A.ELBOW, MOSS), limb("Cuff", [(-0.46, 0.560, 0.560), (-0.10, 0.585, 0.605), (0.14, 0.620, 0.640)], FULL, 16, us=BOX, vs=3, tone=COAT, rims="b", thick=0.045, relief=lambda c: sewn_edge(c, "b"), layers=SEWN),
+            limb("Tongue", [(-0.36, 0.595, 0.595), (0.0, 0.615, 0.615), (0.16, 0.638, 0.638)], (74, 106), 7, us=4, vs=3, tone=DARK, rims="btlr", thick=0.02), *lace,
+            limb("Turned", [(0.06, 0.645, 0.665), (0.15, 0.655, 0.668), (0.235, 0.610, 0.625)], FULL, 6, us=BOX, vs=3, tone=OAT, rims="bt", back=True, thick=0.045, relief=ribbed(44, 0.014))]
 
 
 def wayfarer_glove():
@@ -196,14 +196,14 @@ def wayfarer_glove():
 
 def wayfarer_cuisse():
     """Wool breeches with a sewn riding patch."""
-    return [Y.full("Breeches", [(-0.60, 0.555, 0.565), (-0.25, 0.565, 0.590), (0.12, 0.545, 0.565), (0.58, 0.495, 0.505)], MOSS, at=0.04, vs=5, count=9, depth=0.028),
+    return [Y.full("Breeches", [(-0.60, 0.505, 0.505), (-0.30, 0.560, 0.585), (0.12, 0.545, 0.565), (0.58, 0.495, 0.505)], MOSS, at=0.04, vs=5, count=9, depth=0.028),
             lobe("Patch", [(-0.50, 0.600, 0.640), (-0.10, 0.590, 0.635), (0.24, 0.565, 0.600)], 40, 50, "shield", DARK, n=6, us=7, thick=0.03, relief=sewn, layers=SEWN)]
 
 
 def wayfarer_greave():
     """Tall riding boots laced up the front, a wool sock turned over the edge, a leaf of hide on the knee."""
-    parts = [Y.hose(MOSS, True), Y.drum(A.KNEE, MOSS), limb("Shaft", [(-0.60, 0.530, 0.535), (-0.10, 0.545, 0.560), (0.22, 0.565, 0.585)], FULL, 8, us=BOX, vs=3, tone=DARK, rims="", thick=0.04, relief=lambda c: H.seams(c) * 0.6),
-             limb("Turned", [(0.14, 0.600, 0.620), (0.23, 0.612, 0.632), (0.33, 0.575, 0.590)], FULL, 6, us=BOX, vs=3, tone=OAT, rims="bt", back=True, thick=0.05, relief=ribbed(44, 0.014)),
+    parts = [Y.hose(MOSS, True), Y.drum(A.KNEE, MOSS), limb("Shaft", [(-0.60, 0.530, 0.535), (-0.10, 0.545, 0.560), (0.22, 0.565, 0.585)], FULL, 14, us=BOX, vs=3, tone=DARK, rims="", thick=0.04, relief=lambda c: H.seams(c) * 0.6),
+             limb("Turned", [(0.12, 0.605, 0.625), (0.24, 0.622, 0.642), (0.37, 0.585, 0.600)], FULL, 9, us=BOX, vs=3, tone=OAT, rims="bt", back=True, thick=0.05, relief=ribbed(44, 0.014)),
              limb("Tongue", [(-0.58, 0.560, 0.568), (-0.10, 0.572, 0.592), (0.14, 0.585, 0.612)], (-17, 17), 7, us=3, vs=3, tone=COAT, rims="blr", thick=0.025)]
     for i, z in enumerate((-0.50, -0.36, -0.22, -0.08)):
         y = float(np.interp(z, [-0.58, -0.10, 0.14], [0.568, 0.592, 0.612])) + 0.034
@@ -212,12 +212,131 @@ def wayfarer_greave():
     return parts
 
 
+# ===================================================================================== Warden: she walks the Gilded Path
+MAIL, STEEL, SAGE = O.WD_IRON, replace(O.WD_STEEL, base="#9A9FA2"), replace(O.WD_SAGE, base="#71876A", light="#B4C6A6", dark="#2C382A")
+GOLD, HIDE = O.WD_GOLD, O.WD_HIDE
+mail = lambda: O.links(MAIL)
+
+
+def gilt(inset=0.030, sides="btlr"):
+    """A raised gilt lip along the named edges, as (relief, layer) for other drawings to build on."""
+    def d(c):
+        out = np.full_like(c.x, 9.0)
+        for k, v in (("b", c.eb), ("t", c.et), ("l", c.es), ("r", c.es)):
+            if k in sides:
+                out = np.minimum(out, v)
+        return out
+    return (lambda c: 0.018 * smooth(inset + 0.006, inset - 0.006, d(c)) - 0.008 * smooth(0.012, 0.0, np.abs(d(c) - inset - 0.010))), (lambda c: (smooth(inset + 0.004, inset - 0.004, d(c)), GOLD))
+
+
+def gilded(tone=STEEL, sides="btlr", inset=0.030, more=None, **kw):
+    """Plain bright plate with a gilt lip."""
+    lip, paint = gilt(inset, sides)
+    return dict(tone=tone, relief=lambda c: lip(c) + 0.010 * (noise(c.x, c.y, 2.2, 4) - 0.5) + (more(c) if more else 0), layers=lambda c, h: [paint(c)], **kw)
+
+
+def warden_helm():
+    """A sallet pushed back from the face, its tail swept out over the neck; the Gilded Path runs over it from brow to tail, and mail hangs beside the cheeks."""
+    def sweep(p):  # the foot runs out behind into a long tail
+        y = p[..., 1] - Y.SNUG[1]
+        k = np.clip(y / 0.75, 0, 1) ** 1.6 * smooth(0.62, 0.10, p[..., 2])
+        return p + np.stack([-0.10 * p[..., 0] * k, 0.50 * k, -0.20 * k], -1)
+
+    def path(c):
+        along = np.degrees(np.arctan2(c.P[..., 2] - 0.05, -(c.P[..., 1] - Y.SNUG[1]))) / 57.3 * 0.78
+        O.paved(c, c.P[..., 0], along, 0.105)
+        c.gold = np.maximum(c.stone, c.kerb) * smooth(0.02, 0.05, c.eb)
+        lip = 0.018 * smooth(0.040, 0.028, c.eb)
+        flutes = 0.022 * np.abs(np.cos(c.u * math.pi * 12)) ** 0.6 * smooth(0.16, 0.24, np.abs(c.P[..., 0])) * smooth(0.05, 0.14, c.eb) * smooth(0.80, 0.55, c.v)
+        return lip + flutes + 0.016 * c.gold
+    skull = limb("Sallet", [(0.215, 0.800, 0.738), (0.34, 0.806, 0.746), (0.54, 0.755, 0.705), (0.72, 0.600, 0.570), (0.84, 0.360, 0.350), (0.885, 0.004, 0.004)], FULL, 2.2, us=25, vs=[0, 0.12, 0.26, 0.42, 0.6, 0.8, 1], tone=STEEL, at=Y.SNUG, rims="b", back=True, thick=0.022,
+                 low=lambda th: 0.055 * smooth(60, 20, near(th, 0)) - 0.10 * smooth(80, 180, near(th, 0)), bulge=lambda th, z: 0.050 * (np.exp(-(near(th, 0) / 13) ** 2) + np.exp(-(near(th, 180) / 13) ** 2)) * smooth(0.18, 0.40, z) * smooth(0.90, 0.70, z),
+                 relief=path, layers=lambda c, h: [(c.gold, GOLD), (smooth(0.034, 0.026, c.eb), GOLD)])
+    skull.moves.append(sweep)
+    lip, paint = gilt(0.028, "blr")
+    parts = [skull]
+    for s in (-1, 1):  # mail from the temple to the jaw, ending in a point; the hair is gathered at the nape
+        a, b = sorted((s * 44, s * 112))
+        m = mail()
+        parts.append(limb(f"Curtain{s}", [(-0.46, 0.840, 0.800), (-0.20, 0.812, 0.758), (0.27, 0.790, 0.730)], (a, b), 2.2, us=8, vs=5, tone=MAIL, at=Y.SNUG, rims="blr", back=True, thick=0.03, low=lambda th: -0.20 * np.clip(1 - near(th, s * 74) / 34, 0, 1),
+                          relief=lambda c, m=m: m["relief"](c) * smooth(0.02, 0.04, np.minimum(c.eb, c.es)) + lip(c), layers=lambda c, h, m=m: m["layers"](c, h) + [paint(c)]))
+        parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 74, 0.285, 0.085)), tuple(W.skin(s * 74, 0, 1) * (1, 1, 0) - (0, Y.SNUG[1], 0)), 0.095, [(1, -0.04), (0.94, 0.026), (0.62, 0.030), (0.50, 0.012), (0, 0.040)], GOLD, 10, edge=lambda q: 0.86 + 0.14 * np.abs(np.cos(np.radians(np.asarray(q) * 2.5)))))
+    at = W.skin(0, 0.355, 0.080)
+    return parts + [disc("GemRim", tuple(at), (0, -1, 0.10), 0.092, [(1, -0.05), (0.95, 0.028), (0.68, 0.032), (0, 0.0)], GOLD, 10), disc("Gem", tuple(at + (0, -0.010, 0)), (0, -1, 0.10), 0.062, [(1, 0), (0.7, 0.032), (0, 0.045)], A.GEM, 8)]
+
+
+def warden_torso():
+    """Mail from neck to hip under a sage tunic, steel round the waist, and the Gilded Path laid over one shoulder as a sash."""
+    m = mail()
+    parts = [Y.bodice(MAIL, relief=m["relief"], layers=m["layers"]), Y.neck(MAIL, 0.80)]
+    lip, paint = gilt(0.030)
+    fold = lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 9 + 0.5 * np.sin(c.y * 4))) ** 0.8 * smooth(0.03, 0.12, c.e)
+    for name, centre, out in (("Tunic", 0, 0.0), ("TunicBack", 180, -0.01)):
+        parts.append(Y.breast(name, centre, tone=SAGE, relief=lambda c: fold(c) + lip(c), layers=lambda c, h: [paint(c)], out=out))
+    for i, (foot, out) in enumerate(((0.0, 0.074), (-0.145, 0.056), (-0.29, 0.038))):
+        dip = lambda th, k=i: -0.09 * np.clip(1 - near(th, 0) / 50, 0, 1) - 0.06 * np.clip(1 - near(th, 180) / 50, 0, 1)
+        parts.append(Y.ring(f"Waist{i}", foot, 0.185, out, low=dip, high=dip, **gilded(sides="b", more=lambda c: 0.018 * np.abs(np.cos(c.u * math.pi * 20)) * smooth(0.04, 0.09, c.eb))))
+    parts.append(Y.yoke(SAGE))
+    parts.append(Y.ring("Belt", -0.555, 0.17, 0.052, HIDE, lip=0.0, rims="bt", relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.056, 0.010, 0.007)))
+    parts += [disc("Buckle", (0, -0.535, -0.470), (0, -1, 0), 0.130, [(1, -0.03), (0.95, 0.030), (0.72, 0.030), (0.66, 0.008), (0, 0.030)], GOLD, 10, relief=lambda c: 0.010 * np.abs(np.cos(c.u * math.pi * 5)) * (c.v > 0.4))]
+
+    # the sash: paving stones and kerbs, from the left shoulder over the breast to the right hip and back up behind
+    def road(c):
+        O.paved(c, c.y - c.height / 2, c.x, 0.095)
+        c.gold = np.maximum(c.stone, c.kerb)
+        return 0.022 * c.gold
+    front = [(0.62, 0.02, 0.905), (0.58, -0.500, 0.800), (0.40, -0.690, 0.520), (0.10, -0.775, 0.230), (-0.26, -0.735, 0.010), (-0.62, -0.610, -0.200), (-0.88, -0.360, -0.350)]
+    behind = [(0.62, 0.02, 0.905), (0.56, 0.500, 0.790), (0.34, 0.660, 0.480), (0.0, 0.690, 0.180), (-0.38, 0.655, -0.060), (-0.72, 0.520, -0.250), (-0.90, 0.300, -0.350)]
+    for name, way, flip in (("Sash", front, True), ("SashBack", behind, False)):
+        parts.append(K.ribbon(name, way, 0.285, HIDE, across=(-0.66, 0.0, 0.75), us=13, vs=3, thick=0.035, rims="bt", flip=flip, back=True, relief=road, layers=lambda c, h: [(c.gold, GOLD)]))
+    parts.append(limb("Collar", [(0.70, 0.86, 0.570), (0.80, 0.730, 0.580), (0.945, 0.745, 0.640)], (26, 334), 3, us=15, vs=3, rims="btlr", back=True, thick=0.04, **gilded(SAGE, "tlr", 0.036)))
+    return parts
+
+
+def warden_pauldron():
+    """A bell of mail over the sage sleeve, its hem cut in points, under a small steel leaf."""
+    m = mail()
+    lip, paint = gilt(0.026, "b")
+    clear = lambda th: 0.30 * A.window(th, -90, 50, 24)
+    bell = limb("Bell", [(-0.16, 0.715, 0.690), (0.08, 0.660, 0.640), (0.38, 0.618, 0.612), (0.655, 0.600, 0.600), (0.725, 0.44, 0.44), (0.755, 0.004, 0.004)], FULL, 4.5, us=[-180, -160, -135, -112, -90, -68, -45, -22, 0, 22, 45, 68, 90, 112, 135, 158, 180], vs=6, tone=MAIL, rims="b", back=True, thick=0.03,
+                low=lambda th: clear(th) - np.where(np.round((np.asarray(th) + 180) / 22.5).astype(int) % 2 == 0, 0.10, 0.0), relief=lambda c: m["relief"](c) * smooth(0.02, 0.04, c.eb) + lip(c), layers=lambda c, h: m["layers"](c, h) + [paint(c)])
+    leaf = lobe("Leaf", [(0.06, 0.715, 0.690), (0.26, 0.685, 0.670), (0.48, 0.655, 0.645), (0.70, 0.50, 0.50)], 90, 42, "drop", n=4.5, us=7, belly=0.04, thick=0.045, back=True, **{k: v for k, v in gilded(inset=0.032, more=lambda c: 0.04 * smooth(0.22, 0.0, np.abs(c.x)) + 0.010 * np.abs(np.sin((c.y - np.abs(c.x)) * 16)) * smooth(0.05, 0.10, c.e)).items()})
+    fold = lambda c: 0.012 * np.abs(np.sin(c.u * math.pi * 14)) + 0.008 * (noise(c.x, c.y, 2, 4) - 0.5)
+    return [Y.sleeve(SAGE, relief=fold), bell, leaf, disc("Boss", (0.745, 0, 0.42), (1, 0, 0.22), 0.075, [(1, -0.03), (0.85, 0.028), (0, 0.045)], GOLD, 10)]
+
+
+def warden_bracer():
+    """Steel splints on hide over the sage sleeve, a point of steel at the elbow."""
+    point = lambda th: 0.20 * np.clip(1 - near(th, 90) / 50, 0, 1)
+    return [*Y.under(SAGE), Y.drum(A.ELBOW, MAIL, **mail()), limb("Splints", [(-0.46, 0.550, 0.550), (-0.08, 0.572, 0.600), (0.24, 0.600, 0.650)], FULL, 14, us=BOX, vs=4, rims="bt", back=True, thick=0.04, high=point, **gilded(sides="bt", more=lambda c: 0.026 * np.abs(np.cos(c.u * math.pi * 16)) ** 0.7 * smooth(0.04, 0.08, np.minimum(c.eb, c.et)))),
+            limb("Strap", [(-0.30, 0.600, 0.612), (-0.20, 0.604, 0.624)], FULL, 14, us=BOX, vs=2, tone=HIDE, rims="bt", thick=0.025)]
+
+
+def warden_glove():
+    return [Y.glove(HIDE), Y.wrist(HIDE), lobe("Back", [(-0.15, 0.532, 0.532), (0.0, 0.546, 0.546), (0.13, 0.546, 0.546)], 90, 34, "shield", n=8, us=3, thick=0.03, **gilded(inset=0.026))]
+
+
+def warden_cuisse():
+    """Mail to the knee, a steel leaf on the thigh."""
+    m = mail()
+    return [Y.hose(MAIL, relief=m["relief"], layers=m["layers"]), lobe("Thigh", [(-0.46, 0.555, 0.590), (-0.04, 0.550, 0.585), (0.40, 0.520, 0.545)], 14, 44, "shield", n=7, us=5, belly=0.02, thick=0.04, **gilded(more=lambda c: 0.022 * np.abs(np.cos(c.x * 11)) ** 0.7 * smooth(0.05, 0.09, c.e)))]
+
+
+def warden_greave():
+    """A riding boot under a fluted shin; the knee is a small leaf of its own."""
+    m = mail()
+    return [Y.hose(MAIL, True, relief=m["relief"], layers=m["layers"]), Y.drum(A.KNEE, MAIL, **mail()), limb("Shaft", [(-0.60, 0.525, 0.530), (-0.05, 0.545, 0.560), (0.30, 0.560, 0.580)], FULL, 8, us=BOX, vs=3, tone=HIDE, rims="t", back=True, thick=0.045, at=(0.01, 0), relief=lambda c: H.seams(c) * 0.6),
+            lobe("Shin", [(-0.56, 0.555, 0.575), (-0.10, 0.570, 0.605), (0.26, 0.580, 0.625)], 0, 42, "shield", n=6, us=7, belly=0.035, thick=0.045, **gilded(more=lambda c: 0.022 * np.abs(np.cos(c.x * 11)) ** 0.7 * smooth(0.05, 0.09, c.e))),
+            S.poleyn("Knee", [(0.26, 0.565, 0.610), (0.56, 0.575, 0.650), (0.88, 0.530, 0.575)], "drop", STEEL, half=31, keel=0.08, edge=lambda c: gilt(0.028)[0](c), layers=lambda c, h: [gilt(0.028)[1](c)])]
+
+
 # =====================================================================================
 BUILDERS = {
     "WayfarerLady": dict(Helm=M.woven(wayfarer_helm), Torso=M.woven(wayfarer_torso), Pauldron=M.woven(wayfarer_pauldron), Bracer=M.woven(wayfarer_bracer), Glove=wayfarer_glove, Cuisse=M.woven(wayfarer_cuisse), Greave=M.woven(wayfarer_greave), Boot=lambda: H.shoes(O.WAYFARER)),
+    "WardenLady": dict(Helm=warden_helm, Torso=M.woven(warden_torso), Pauldron=M.woven(warden_pauldron), Bracer=M.woven(warden_bracer), Glove=warden_glove, Cuisse=warden_cuisse, Greave=M.woven(warden_greave), Boot=lambda: O.G.shoe(HIDE)),
 }
-DRAPES = {"WayfarerLady": [("RidingSkirt", "#FFFFFF")]}
-HAIR, EARS_HIDDEN = {"WayfarerLady": "cap"}, ()
+DRAPES = {"WayfarerLady": [("RidingSkirt", "#FFFFFF")], "WardenLady": [("PathSurcoat", "#FFFFFF")]}
+HAIR, EARS_HIDDEN = {"WayfarerLady": "cap", "WardenLady": "deep"}, ("WardenLady",)
 HINGES = {}
 _T = S.tables(BUILDERS)
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
