@@ -160,7 +160,7 @@ return {
 	TrainCape = { PinMid = Vector3.new(0.0000, 0.6000, 0.5800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.98583, -0.16777), Far = 5, Columns = 5, Rows = 7, Width = 1.240, Length = 3.010 },
 	SpineCape = { PinMid = Vector3.new(0.0000, 0.6000, 0.7200), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99084, -0.13504), Far = 5, Columns = 5, Rows = 7, Width = 0.720, Length = 2.602 },
 	SunCape = { PinMid = Vector3.new(0.0000, 0.6000, 0.5800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99296, -0.11846), Far = 5, Columns = 5, Rows = 7, Width = 1.080, Length = 2.882 },
-	OathCape = { PinMid = Vector3.new(0.0000, 0.6400, 0.6800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99511, -0.09880), Far = 5, Columns = 5, Rows = 7, Width = 1.320, Length = 2.848 },
+	OathCape = { PinMid = Vector3.new(0.0000, 0.7600, 0.6800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99550, -0.09481), Far = 5, Columns = 5, Rows = 7, Width = 1.320, Length = 2.967 },
 	StormCape = { PinMid = Vector3.new(0.0000, 0.6800, 0.7400), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99434, -0.10627), Far = 5, Columns = 5, Rows = 7, Width = 1.320, Length = 2.644 },
 	BoneCape = { PinMid = Vector3.new(0.0000, 0.6000, 0.5800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99238, -0.12320), Far = 7, Columns = 7, Rows = 7, Width = 1.040, Length = 2.721 },
 	RuneCape = { PinMid = Vector3.new(0.0000, 0.6000, 0.5800), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99251, -0.12216), Far = 5, Columns = 5, Rows = 7, Width = 1.040, Length = 2.632 },
@@ -170,6 +170,6 @@ return {
 	ArmCloakWing = { PinMid = Vector3.new(0.0797, 0.3400, -0.0189), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.10136, 0.99335, 0.05457), Far = 7, Columns = 7, Rows = 4, Width = 1.127, Length = 1.139 },
 	ArmCloakRoad = { PinMid = Vector3.new(0.0797, 0.3400, -0.0189), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.08839, 0.99495, 0.04759), Far = 7, Columns = 7, Rows = 4, Width = 1.127, Length = 1.053 },
 	ArmCloakRib = { PinMid = Vector3.new(0.0797, 0.3400, -0.0189), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.10536, 0.99282, 0.05672), Far = 7, Columns = 7, Rows = 4, Width = 1.127, Length = 1.102 },
-	ArmCloakLace = { PinMid = Vector3.new(0.1011, 0.6400, -0.0240), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.06889, 0.99693, 0.03709), Far = 7, Columns = 7, Rows = 4, Width = 1.431, Length = 1.319 },
+	ArmCloakLace = { PinMid = Vector3.new(0.1134, 0.6600, -0.0269), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.06889, 0.99693, 0.03709), Far = 7, Columns = 7, Rows = 4, Width = 1.604, Length = 1.319 },
 	ArmCloakLeaf = { PinMid = Vector3.new(0.0797, 0.3400, -0.0189), Across = Vector3.new(0.47402, 0.00000, 0.88051), Up = Vector3.new(-0.08839, 0.99495, 0.04759), Far = 7, Columns = 7, Rows = 4, Width = 1.127, Length = 1.053 },
 }

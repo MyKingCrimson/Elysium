@@ -314,7 +314,7 @@ PELTS |= {
     # his Wall Paladin: quilted cream, the sun of Lumengard over the hem
     "SunCape": Pelt(0.54, 0.80, 2.95, Panel(-1, -1, 2.95, 2.95, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, wide=1.36), flare=0.26, point=0.0, ragged=0.0, depth=0.05),
     # his Inquisitor: black, bound in red, buckled on under the collar
-    "OathCape": Pelt(0.66, 0.94, 2.92, Panel(0, 0, 2.90, 2.90, cols=5, look="oath", dye="#221F25", thread="#7E2430", folds=5, wide=1.60), lift=0.74, off=0.84, flare=0.20, point=0.0, ragged=0.0, depth=0.06),
+    "OathCape": Pelt(0.66, 0.94, 3.04, Panel(0, 0, 3.02, 3.02, cols=5, look="oath", dye="#221F25", thread="#7E2430", folds=5, wide=1.60), lift=0.86, off=0.84, flare=0.20, point=0.0, ragged=0.0, depth=0.06),
     # his Storm Wall: slate wool, a copper bolt sewn from shoulder to hem, clamped to both shoulders
     "StormCape": Pelt(0.66, 0.88, 2.72, Panel(0, 0, 2.66, 2.66, cols=5, look="bolt", dye="#2F4844", thread="#B8693E", folds=4, wide=1.54), lift=0.78, off=0.90, flare=0.20, point=0.0, ragged=0.0, depth=0.06),
     # his Fell-Legion: black, torn to three points, bones down both edges
@@ -345,7 +345,7 @@ SLEEVES = {
     "ArmCloakWing": Sleeve(Panel(0, 0, 1.40, 1.40, cols=7, look="wing", dye="#6E3E28", thread="#C99A66", wide=2.6), long=1.40, ribs=6),  # his Shed Scale: the skin of a wing over its long bones
     "ArmCloakRoad": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="tokens", dye="#7A5836", thread="#5E6B58", folds=3, depth=0.11, wide=2.6)),  # his Viatic Pilgrim: a blanket over one arm, coins along it
     "ArmCloakRib": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="wing", dye="#3E6A66", thread="#D6CBAC", wide=2.6), long=1.36, ribs=5),  # his Leviathan: one fin over its own bones
-    "ArmCloakLace": Sleeve(Panel(0, 0, 1.62, 1.62, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6), long=1.62, lift=0.64, top=0.66),  # his Vessina: a courtier's half cloak from the shoulder, lace along it
+    "ArmCloakLace": Sleeve(Panel(0, 0, 1.62, 1.62, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6), long=1.62, lift=0.66, top=0.74),  # his Vessina: a courtier's half cloak from the shoulder, lace along it
     "ArmCloakLeaf": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="leaves", dye="#4E7032", thread="#B8D880", wide=2.6), ragged=0.09),  # his Arrendell: a branch in full leaf
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
