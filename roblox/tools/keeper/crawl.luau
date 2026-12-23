@@ -13,10 +13,11 @@ local state = KC.new(parts, 1)
 local frames, marks, at, worst, slip, last = {}, {}, 0, {}, 0, {}
 local pos, heading = V(0, 0, 0), 0
 local function root() return CFrame.new(pos + V(0, 3, 0)) * CFrame.Angles(0, heading, 0) end
+local up = false
 local function step(move, frame, look)
 	at += DT
 	local r = root()
-	local pose, s = KC.update(state, DT, { root = r, look = look, move = move, frame = frame })
+	local pose, s = KC.update(state, DT, { root = r, look = look, up = up, move = move, frame = frame })
 	local out, world = {}, {}
 	local function put(cf) local w, x, y, z = QuatOf(cf) for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.5f", n)) end end
 	for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
@@ -67,8 +68,16 @@ local S = {
 		go(0.4, 0, 0, who) go(0.5, 7.5, 0, who) go(0.25, 0, 0, who) go(0.4, 7, 0, who) go(0.8, 0, 0, who)
 		for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do
 			if n == "Embrace" then who = stand(-16.7) end -- a step back, clear of its mouth
-			mark(n) attack(n, who) go(0.8, 0, 0, who)
+			up = true go(KC.RiseSeconds, 0, 0, who)
+			mark(n) attack(n, who) up = false go(1.2, 0, 0, who)
 		end
+	end,
+	flow = function() -- one breath: it crawls up, rolls up from the tail, four strikes one out of the other, pours down and is on its way
+		local who = stand(-20.6)
+		go(0.3, 0, 0, who) go(0.7, 8, 0, who) go(0.12, 0, 0, who) go(0.85, 7.5, 0, who)
+		up = true go(KC.RiseSeconds + 0.1, 0, 0, who)
+		for _, n in ipairs({ { "Lash", 80 }, { "Sweep", 88 }, { "Lash", 80 }, { "Embrace", 106 } }) do mark(n[1]) for f = 1, n[2] do step(n[1], f, who()) end end
+		up = false go(0.35, 0, 0.8, who) go(1, 4.5, 2.3, who) go(1, 8.5, 0.4, who) go(0.3, 0, 0, who)
 	end,
 }
 if ARGS[1] == "cost" then

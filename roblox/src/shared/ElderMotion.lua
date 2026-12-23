@@ -34,7 +34,9 @@ local CFG = {
 	Rush = { 15, 27, Low = 2.4, Calm = 0.45, Rise = 1.3 }, -- a burst: from and to which speed; studs it goes lower; how much of its waves is left out, it is stretched; how slowly it comes up again
 	Prowl = 1.4, -- studs it goes lower when it hunts
 	-- a strike runs through it like a whip, from the end of its tail to its head: degrees each part coils to the side, frames from part to part
-	Coil = { Tail1 = -7, Tail2 = -8, Tail3 = -8, TailEnd = -9, Waist = 4, Chest = 6, Neck = 6, Hood = 5 }, CoilLater = 1.7, Lunge = 2.4,
+	Coil = { Tail1 = -9, Tail2 = -12, Tail3 = -13, TailEnd = -14, Waist = 2, Chest = 3, Neck = 2, Hood = 2 }, CoilLater = 2.4, Lunge = 2.4,
+	Crest = { Tail1 = -6, Tail2 = -8, Tail3 = -8, TailEnd = -8, Waist = 3, Chest = 4, Neck = 0, Hood = 0 }, -- degrees its back lifts as that whip goes by
+	Arch = { Tail1 = -4, Tail2 = -7, Tail3 = -8, TailEnd = -9, Waist = 5, Chest = 6, Neck = 0, Hood = 0 }, -- degrees more it bends like a bow as it draws itself up
 	Rest = 0.6, -- how much of its up and down is left when it only breathes
 	Heed = { Neck = 11, Hood = 13, Head = 14 }, -- degrees it turns to whoever it watches
 	Give = 0.85, GiveMost = 32, -- a foot leans to where its hip has gone: the share of the way its leg need not stretch, and degrees at most
@@ -53,7 +55,7 @@ ElderMotion.BirthSeconds = 4
 -- rear: how far it draws itself up before the strike (1: all the way); wide: how far the shell at its chest opens
 local MOVES: { [string]: Move } = {
 	Lance = { frames = 128, hit = { 74, 82 }, still = { 32, 62 }, lances = { { arm = 1, at = 0 } }, rear = 0.1, wide = 0.5 },
-	Volley = { frames = 186, hit = { 82, 136 }, still = { 40, 70 }, lances = { { arm = 1, at = 0 }, { arm = 4, at = 15 }, { arm = 3, at = 30 }, { arm = 2, at = 45 } }, rear = 0.08, wide = 1 },
+	Volley = { frames = 192, hit = { 87, 141 }, still = { 46, 74 }, lances = { { arm = 1, at = 0 }, { arm = 4, at = 15 }, { arm = 3, at = 30 }, { arm = 2, at = 45 } }, rear = 0.08, wide = 1 },
 	Stamp = { frames = 168, hit = { 94, 100 }, still = { 52, 82 }, rear = 1.4, wide = 0.8 },
 }
 ElderMotion.Moves = MOVES
@@ -62,10 +64,10 @@ local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
 local place, tilt, stand, soft, swung, bounded = RIG.place, RIG.tilt, RIG.stand, RIG.soft, RIG.swung, RIG.bounded
 local LANCES = { "LanceUpperLeft", "LanceUpperRight", "LanceLowerLeft", "LanceLowerRight" }
 local LINKS = { "1", "2", "3", "4", "5", "6", "Claw" }
--- a lance drawn back like a snake: degrees up from level (over 90: it goes backward) and to its own side, link by link
+-- a lance drawn back like a bow: degrees up from level (over 90: it goes backward) and to its own side, link by link
 local DRAWN = {
-	{ up = { 38, 78, 118, 100, 30, -14, -20 }, side = { 38, 52, 60, 40, 8, 0, 0 } },
-	{ up = { 8, 44, 104, 118, 44, -4, -12 }, side = { 62, 78, 72, 48, 14, 2, 0 } },
+	{ up = { 44, 82, 110, 100, 66, 26, -14 }, side = { 38, 50, 54, 42, 24, 10, 0 } },
+	{ up = { 12, 52, 88, 92, 60, 20, -16 }, side = { 62, 74, 70, 52, 30, 12, 0 } },
 }
 -- folded back along its body as it walks, in the same degrees as TUCKED
 local FOLDED = {
@@ -197,7 +199,14 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		go(0, move.hit[2] + 4, move.frames)
 		return sum
 	end
-	local thrust = if move and move.lances then MM.swell(f, move.still[2], move.hit[1] + 2, move.hit[2], move.frames - 6) - 0.7 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[1]) else 0
+	local function crest(at: number): number
+		if not move or not move.lances then return 0 end
+		local most = 0
+		for _, one in move.lances do local x = at - move.hit[1] - one.at most = math.max(most, MM.swell(x, -14, -3, -3, 9)) end
+		return most
+	end
+	-- one slow push forward through all of its strikes
+	local thrust = if move and move.lances then MM.swell(f, move.still[2], move.hit[2] - 4, move.hit[2] + 4, move.frames) - 0.7 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[2] - 4) else 0
 
 	-- its whole body: a wave runs through it from the hood to the end of its tail
 	place(state, "Root", RIG.Stay)
@@ -221,6 +230,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local wave = wag * swim * sin(g - late * 1.5)
 		local y = wave + 0.5 * wag * still * sin(0.5 * breath - late)
 		x += (if tail then -0.6 * 0.55 else 1) * up * (1.1 * rear - 1.1 * down) - 0.7 * up * low * (if tail then -0.3 else 1)
+		x += CFG.Arch[name] * (rear - 0.3 * down) + CFG.Crest[name] * crest(f - (3.7 - order) * CFG.CoilLater + 6)
 		y += CFG.Bend[name] * soft(state, name .. "Bend", bounded(turn / 0.4, 1.3), CFG.BendLater[1] + (CFG.BendLater[2] - CFG.BendLater[1]) * order / 3.7, dt)
 		y += CFG.Coil[name] * coil(f - (3.7 - order) * CFG.CoilLater)
 		if name == "Neck" or name == "Hood" then y -= 0.5 * (yaw + state.swum) + 0.5 * wag * swim * sin(g) elseif not tail then state.swum = (if name == "Waist" then 0 else state.swum) + wave end -- what swims behind it does not turn its head
@@ -229,7 +239,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		turns[name] = CFrame.Angles(rad(x), rad(y), rad((if tail then 0.25 else -0.2) * y))
 	end
 	-- where its head then is, against the smooth line it keeps to: the whole body gives way by that much
-	local struck = soft(state, "struck", if not move then 0 elseif move.lances then 0.1 else 1, 5, dt)
+	local struck = soft(state, "struck", if not move then 0 elseif move.lances then 0 else 1, 5, dt)
 	local shift = Vector3.new(CFG.Sway * swim * sin(g + 0.9), high, ahead)
 	place(state, "Trunk", CFrame.new(shift) * trunk)
 	for i = 1, 4 do place(state, SPINE[i][1], turns[SPINE[i][1]]) end
@@ -324,12 +334,13 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	local hood = RIG.carry(state, "Hood").Rotation
 	local fold = soft(state, "fold", math.max(math.min(1, over.Magnitude / 4), wary), CFG.Fold, dt) * (1 - tuck)
 	for k, l in state.lances do
-		local drawn, shot, x, strike = 0, 0, 0, nil :: Move?
+		local drawn, fan, shot, x, strike = 0, 0, 0, 0, nil :: Move?
 		if move and move.lances then
 			for _, one in move.lances do
 				if one.arm == k then
 					x, strike = f - one.at, move
-					drawn = MM.swell(f, 2 + 0.3 * one.at, move.still[1], move.hit[1] + one.at + 12, move.hit[1] + one.at + 50)
+					fan = math.clamp((f - 0.3 * one.at) / (move.still[1] - 14), 0, 1) -- one after the other they open like a fan
+					drawn = MM.smooth(fan) * (1 - MM.between(f, move.hit[1] + one.at + 12, move.hit[1] + one.at + 50))
 					shot = MM.between(x, move.still[2], move.hit[1]) * (1 - MM.between(x, move.hit[1] + 5, move.hit[1] + 42))
 				end
 			end
@@ -350,7 +361,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				out += ((FOLDED[l.low].out[i] + drift * cos(w)) * l.side - out) * fold
 			end
 			if drawn > 0 then -- by angles, not by the shortest turn: it always swings over the top, never flips
-				local drawnBy, shotBy = MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)), if strike then MM.between(x, strike.still[2] + 2 * late, strike.hit[1] - 2 + 2 * late) * (1 - MM.between(x, strike.hit[1] + 5 + 5 * late, strike.hit[1] + 42)) else 0
+				local drawnBy, shotBy = math.min(MM.smooth(math.clamp(fan * 1.3 - 0.3 * late, 0, 1)), if drawn < 1 and fan >= 1 then MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)) else 1), if strike then MM.between(x, strike.still[2] + 2 * late, strike.hit[1] - 2 + 2 * late) * (1 - MM.between(x, strike.hit[1] + 5 + 5 * late, strike.hit[1] + 42)) else 0
 				local toRound, toOut = swing(heading(shape.up[i], shape.side[i] * l.side))
 				if toRound < -90 then toRound += 360 end
 				round, out = round + (toRound - round) * drawnBy, out + (toOut - out) * drawnBy

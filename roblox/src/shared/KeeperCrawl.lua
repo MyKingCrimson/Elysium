@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how the FieldKeeper moves without a sleeper: low over the ground like a bug, and up like a snake only to strike. Maths only.
 -- Dependencies: MotionMath, KeeperMotion (attacks, plates, eye).
--- Public: KeeperCrawl.new(parts, seed?) -> state; update(state, dt, input) -> pose, extra; raised(move, frame) -> 0..1; Lower.
+-- Public: KeeperCrawl.new(parts, seed?) -> state; update(state, dt, input) -> pose, extra; Lower, RiseSeconds.
 --
 -- parts and pose are KeeperMotion's: studs from the root, which here is an empty point 3 studs above the ground under its middle, forward -Z.
 -- Its feet stay where they are on the ground; the spine follows the way the head went, one piece after the other.
@@ -13,7 +13,8 @@ type Part = { parent: string?, pivot: Vector3, centre: Vector3 }
 export type Input = {
 	root: CFrame, -- upright, in the world
 	look: Vector3?, -- the head of whoever is nearest, in the world
-	move: string?, frame: number?, -- an attack of KeeperMotion.Moves and its frame, 60 a second
+	up: boolean?, -- it stands up to fight: from RiseSeconds before the first attack until after the last
+	move: string?, frame: number?, -- an attack of KeeperMotion.Moves and its frame, 60 a second; the next may cut in once it has struck
 	hurt: boolean?,
 }
 
@@ -41,16 +42,25 @@ local CFG = {
 	BendMost = { Head = 34, Crown = 24, Neck = 14, Trunk = 0, Tail = 26, TailEnd = 44 }, -- degrees it may lag behind or lead
 	Slide = 0.3, -- studs a stiff leg may slide along itself to keep its foot down
 	-- rearing up
-	Press = 9, PressDown = 0.16, PressBack = 0.8, PressHead = 9, -- frames it first presses flat and draws its head back; studs; degrees
+	Press = 0.15, PressDown = 0.16, PressBack = 0.8, PressHead = 9, -- seconds it first presses flat and draws its head back; studs; degrees
 	Lower = 1.4, -- studs it stays lower than on a sleeper: the tail lies on the ground
-	Sinks = 40, -- frames from the end of a strike until it lies low again
-	Rear = { Neck = 14, Crown = 26, Head = 8, Tail = -44, TailEnd = 14 }, -- degrees added to the pose on a sleeper
-	Ahead = 2.1, Lunge = 2, -- studs it stands further forward than the root when up, and goes forward with the strike
-	Later = { Trunk = 0, Tail = 0, TailEnd = 2, Neck = 2, Crown = 4, Head = 6 }, -- frames after the trunk that each part goes up; down again in the opposite order
+	Rear = { Neck = 14, Crown = 26, Head = 8, Tail = -48, TailEnd = 14 }, -- degrees added to the pose on a sleeper
+	Ahead = 2.1, -- studs it stands further forward than the root when up
+	Rise = 0.55, Sink = 0.6, -- seconds each part takes to go up, and to pour down again
+	RiseLater = { Tail = 0.08, TailEnd = 0.1, Trunk = 0.12, Neck = 0.24, Crown = 0.34, Head = 0.42 }, -- seconds: it rolls up from the tail...
+	SinkLater = { Head = 0, Crown = 0.06, Neck = 0.13, Trunk = 0.18, Tail = 0.26, TailEnd = 0.32 }, -- ...and pours down head first
+	-- a strike runs through it from the tail to the head. Degrees each part draws back into an S, and then throws forward; to the side: it winds up away from the blow and unwinds with it
+	Draw = { TailEnd = 4, Tail = -2, Trunk = 9, Neck = 15, Crown = -16, Head = -7 }, Throw = { TailEnd = -8, Tail = 12, Trunk = -15, Neck = -17, Crown = 6, Head = 17 },
+	Wind = { TailEnd = 16, Tail = 10, Trunk = 13, Neck = 8, Crown = 7, Head = -20 },
+	Late = { TailEnd = 0, Tail = 0.5, Trunk = 1.5, Neck = 3, Crown = 4.5, Head = 5.5 }, -- frames
+	Back = 1.3, Lunge = 2.8, -- studs all of it goes back before a strike and forward with it
+	Side = { Lash = -1, Sweep = 1.5, Embrace = 0 }, -- which way it winds up, and how much
+	Weave = { Trunk = 5, Neck = -7, Crown = -5, Head = 6, Tail = 5, TailEnd = 8 }, WeaveTime = 2.6, -- degrees it sways between two strikes; seconds
 	Spread = 1.1, -- studs the front legs stand away from where they hold a sleeper
 	Floor = 0.16, -- studs the long arms stay above the ground
 }
 KeeperCrawl.Lower = CFG.Lower
+KeeperCrawl.RiseSeconds = CFG.RiseLater.Head + CFG.Rise
 
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
 local SPINE = { "Trunk", "Neck", "Crown", "Head", "Tail", "TailEnd" }
@@ -63,6 +73,7 @@ type Arm = { names: { string }, rest: { Vector3 }, long: { number }, side: numbe
 export type State = {
 	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { string }, skin: { { name: string, out: Vector3, row: number } },
 	t: number, seed: number, stride: number, last: CFrame?, speed: number, way: Vector3, tidyAt: number, headAt: CFrame, heading: number,
+	tall: boolean, tallAt: number, ups: { [string]: number },
 }
 
 -- ends of the legs and where they stand: studs beside and behind the trunk's joint (the model: tips from its skin)
@@ -84,6 +95,7 @@ function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 	local state: State = {
 		parts = parts, motion = KM.new(parts), pose = {}, springs = {}, yaw = {}, legs = {}, arms = {}, folds = {}, skin = {},
 		t = 0, seed = seed or 1, stride = 0, last = nil, speed = 0, way = Vector3.new(0, 0, -1), tidyAt = 0, headAt = CFrame.new(), heading = 0,
+		tall = false, tallAt = -10, ups = {},
 	}
 	for name, part in parts do
 		local row = string.match(name, "^Swell(%d)")
@@ -129,12 +141,14 @@ local function soft(state: State, key: string, goal: number, speed: number, dt: 
 	return MM.follow(s, goal, speed, dt)
 end
 
--- How far up it is at this frame of an attack: up before the warning is held, down again after the strike. `late`: frames later.
-function KeeperCrawl.raised(name: string?, frame: number, late: number?): number
-	local move = name and KM.Moves[name]
-	if not move then return 0 end
-	local l = late or 0
-	return MM.between(frame, CFG.Press - 3 + math.max(l, 0), move.still[1] - 5 + l) * (1 - MM.between(frame, move.hit[2] + 6 - l, move.hit[2] + 6 + CFG.Sinks - l))
+-- How far each part of its spine is up, 0 to 1. Cut short, it turns round where it is.
+local function rise(state: State, tall: boolean, dt: number)
+	if tall ~= state.tall then state.tall, state.tallAt = tall, state.t end
+	local since = state.t - state.tallAt
+	for _, name in SPINE do
+		local late = ((if tall then CFG.RiseLater else CFG.SinkLater) :: any)[name]
+		if since > late then state.ups[name] = math.clamp((state.ups[name] or 0) + (if tall then dt / CFG.Rise else -dt / CFG.Sink), 0, 1) end
+	end
 end
 
 local function shortest(a: number): number
@@ -256,7 +270,8 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	aside = soft(state, "aside", aside * (1 - 0.6 * run), 5, dt)
 	local quest = (1 - near) * (1 - run) -- alone and still: the head feels about, slowly
 	local lie: { [string]: CFrame } = {}
-	local press = if input.move then MM.swell(frame, 0, CFG.Press - 2, CFG.Press, CFG.Press + 9) else 0 -- before it goes up it makes itself flat
+	rise(state, input.up == true or input.move ~= nil, dt)
+	local press = if state.tall then MM.swell(t - state.tallAt, 0, CFG.Press, CFG.Press, 2.2 * CFG.Press) * (1 - (state.ups.Trunk or 0)) else 0 -- before it goes up it makes itself flat
 	local brake = CFG.Brake * (soft(state, "late", run, 7, dt) - run)
 	for _, name in SPINE do
 		local s = state.yaw[name]
@@ -282,19 +297,25 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	end
 	local high = CFG.Low + CFG.Walk * run + CFG.Heave * breath + 0.05 * run * sin(state.stride * 4 * pi) - CFG.PressDown * press
 
-	-- up: the front first, the tail last
 	local ups: { [string]: number } = {}
-	for _, name in SPINE do
-		ups[name] = soft(state, "up" .. name, KeeperCrawl.raised(input.move, frame, (CFG.Later :: any)[name]), 26, dt)
-	end
+	for _, name in SPINE do ups[name] = MM.smooth(state.ups[name] or 0) end
 	local raise = ups.Trunk
 	local trunk = parts.Trunk
 	local rears = CFG.Rear :: any
 	local lieAt = Vector3.new(trunk.pivot.X, high - CFG.Hip, CFG.Middle + CFG.PressBack * press - brake)
 	local upAt = trunk.pivot + from.Trunk.Position - Vector3.new(0, CFG.Lower, CFG.Ahead)
 	local move = input.move and KM.Moves[input.move]
-	local lunge = if move then MM.between(frame, move.hit[1] - 6, move.hit[1] + 3) * (1 - MM.between(frame, move.hit[2] + 4, move.hit[2] + 30)) else 0
-	upAt -= Vector3.new(0, 0.2 * lunge, CFG.Lunge * lunge)
+	-- how far it is drawn back, and thrown forward, at this moment of a strike; softly, so the next one takes over where this one is
+	local function strike(late: number): (number, number)
+		if not move then return 0, 0 end
+		local f = frame - late
+		return MM.swell(f, 2, move.still[1] - 3, move.still[2] - 3, move.hit[1] + 3), MM.swell(f, move.still[2] - 3, move.hit[1] + 4, move.hit[2] - 2, move.hit[2] + 30)
+	end
+	local drawn, thrown = strike(CFG.Late.Trunk)
+	drawn, thrown = soft(state, "drawn", drawn, 40, dt), soft(state, "thrown", thrown, 40, dt)
+	upAt += Vector3.new(0, -0.25 * drawn - 0.3 * thrown, CFG.Back * drawn - CFG.Lunge * thrown)
+	local aims = if move then (CFG.Side :: any)[input.move] else 0
+	local sways = soft(state, "sways", if move and frame < move.hit[2] + 8 then 0 else 1, 5, dt)
 	local at = lieAt:Lerp(upAt, raise) + Vector3.new(0, 0.35 * sin(pi * raise), 0.5 * sin(pi * raise)) -- it draws back as it goes up
 	local world: { [string]: CFrame } = {}
 	for _, name in SPINE do
@@ -302,6 +323,11 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 		local up = if name == "Trunk" then nil else part.parent
 		local low = if up then lie[up]:Inverse() * lie[name] else lie[name]
 		local tall = (if name == "Head" then CFrame.Angles(0, rad(extra.N[2] + 0), 0) else from[name].Rotation) * CFrame.Angles(rad(rears[name] or 0), 0, 0)
+		local back, forth = strike((CFG.Late :: any)[name])
+		local lean = soft(state, "lean" .. name, (CFG.Draw :: any)[name] * back + (CFG.Throw :: any)[name] * forth, 40, dt)
+		local wind = soft(state, "wind" .. name, (CFG.Wind :: any)[name] * aims * (back - 1.1 * forth), 40, dt)
+		local weave = (CFG.Weave :: any)[name] * sways
+		tall *= CFrame.Angles(rad(lean + 0.4 * weave * sin(2 * t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)), rad(wind), rad(weave * sin(t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)))
 		local now = low:Lerp(tall, ups[name])
 		if up then
 			pose[name] = now
@@ -319,7 +345,8 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	end
 
 	-- the long arms: on its way they reach out, come down and pull; at rest they feel the ground; in an attack they do what they do on a sleeper
-	local moving = state.speed > 0.5 and raise < 0.05
+	local moving = state.speed > 0.5 and raise < 0.4
+	local off = if state.tall then ups.Crown else ups.Head * raise -- they feel the ground until the neck is up, and reach out for it before the body comes down
 	local pulls = soft(state, "pulls", if moving then 1 else 0, 9, dt)
 	local P = CFG.Pull
 	for index, arm in state.arms do
@@ -366,7 +393,7 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 			way = (if k <= 3 then first else second) * way
 			local now = MM.align(before * arm.rest[k], way) * before
 			local own = before:Inverse() * now
-			if raise > 0 then own = own:Lerp(from[name], raise) now = before * own.Rotation end
+			if off > 0 then own = own:Lerp(from[name], off) now = before * own.Rotation end
 			local ends = joint + own.Position + now * (arm.rest[k] * arm.long[k])
 			local under = CFG.Floor - CFG.Hip - ends.Y
 			if under > 0 then -- it lies on the ground, forward, instead of in it

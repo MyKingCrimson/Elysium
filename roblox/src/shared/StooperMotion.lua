@@ -106,16 +106,17 @@ type Fold = { name: string, inward: Vector3, ring: number, column: number }
 type Plate = { name: string, axis: Vector3, row: number, share: number, keel: boolean, last: number }
 type Leg = any -- LegGait's
 type Palp = { base: string, tip: string, side: number, row: number, seed: number, rest: Vector3 }
-type Strike = { move: string, side: string, aim: number, frame: number }
+type Strike = { move: string, side: string, aim: number, frame: number } -- one that another cuts short plays on to its end, with the arm that began it
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, world: { [string]: CFrame }, sleepers: { [string]: any },
 	swells: { Swelling }, folds: { Fold }, plates: { Plate }, legs: { Leg }, palps: { Palp }, springs: { [string]: any }, limbs: { [string]: any },
 	t: number, lung: number, wave: number, meal: number, mealAt: number, mealLong: number, stopped: number, near: boolean, nearFor: number,
 	free: { [string]: number }, form: { [string]: number }, shut: { [string]: number }, shown: { [string]: number }, slides: { [string]: Vector3 }, -- form: how far each arm is a weapon; shown: the same as its bones last had it; slides: where that moved the pieces of the arms
-	leaving: number, back: number, stride: number, strike: Strike?, rows: { { bone: string, centre: Vector3 } },
+	leaving: number, back: number, stride: number, strike: Strike?, blows: { [string]: Strike }, given: { [string]: number }, rows: { { bone: string, centre: Vector3 } },
 	pearl: number, pearlAt: Vector3, dark: number, fade: number,
 	offsets: { [string]: Vector3 }, seated: { [string]: CFrame }, -- from the parent's pivot to its own
 	tail: { Vector3 }, -- degrees each part of the tail bends and turns, this frame
+	whip: { number }, -- degrees its shoulders had turned when the wave reaches each part of its tail
 	felt: { number }, -- what each row of skin feels of the mouthful, this frame
 }
 
@@ -128,8 +129,8 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		parts = parts, pose = {}, world = {}, sleepers = { Middle = {}, Right = {}, Left = {} },
 		swells = {}, folds = {}, plates = {}, legs = {}, palps = {}, springs = {}, limbs = {},
 		t = 0, lung = 0, wave = 0, meal = 0, mealAt = 1.2, mealLong = CFG.Meal[1], stopped = 0, near = false, nearFor = 0,
-		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
-		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, seated = {}, felt = table.create(ROWS, 0), tail = {},
+		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, blows = {}, given = { Left = 0, Right = 0 }, rows = {},
+		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, seated = {}, felt = table.create(ROWS, 0), tail = {}, whip = { 0, 0, 0, 0 },
 	}
 	for key, value in RIG.new(parts) do (state :: any)[key] = value end -- a state is a rig with more in it
 	local middle: { [string]: Vector3 }, count: { [string]: number } = {}, {}
@@ -195,6 +196,7 @@ for _, names in { ARMS.Left, ARMS.Right, TAIL } do
 	for _, name in names do KEY_X[name], KEY_Y[name], KEY_Z[name], KEY_TURN[name] = name .. "X", name .. "Y", name .. "Z", name .. "Turn" end
 end
 local KEY_YIELD, KEY_OVER = { Left = "yieldLeft", Right = "yieldRight" }, { Left = "overLeft", Right = "overRight" }
+local KEY_GIVEN = { Left = "givenLeft", Right = "givenRight" }
 local FRONT = { Left = "Leg1Left", Right = "Leg1Right" }
 
 -- Lays the tail out as state.tail says, from this part on, `bend` degrees further up in Tail2 and Tail3 and `more` in its end.
@@ -294,16 +296,16 @@ export type Move = { frames: number, hit: { number }, still: { number }, lag: nu
 
 local MOVES: { [string]: Move } = {
 	Sweep = { -- the lash: far out and high; its plates run dark from the shoulder to the tip, steadily, and as the tip is dark it comes round low
-		frames = 162, hit = { 76, 94 }, still = { 38, 70 }, lag = 0.9, side = "Right", rest = "LashReady",
-		keys = { { at = 0, long = 1, roll = 100 }, { at = 34, to = "LashWarn", long = 1, roll = 100 }, { at = 66, to = "LashWarn", long = 1, roll = 100 }, { at = 80, to = "LashRound", long = 1, roll = 100 }, { at = 90, to = "LashAcross", long = 1, roll = 100 }, { at = 104, to = "LashPast", long = 1, roll = 100 }, { at = 154, long = 1, roll = 100 } },
-		lean = { { 0, 0, 0, 0 }, { 36, 0.2, -0.4, 7 }, { 66, 0.2, -0.4, 7 }, { 88, 1.7, 0.9, -9 }, { 102, 1.5, 0.7, -7 }, { 154, 0, 0, 0 } },
-		form = { { 0, 1 }, { 26, 0.3 }, { 34, 0.3 }, { 67, 1 }, { 162, 1 } },
+		frames = 162, hit = { 76, 94 }, still = { 40, 62 }, lag = 1.5, side = "Right", rest = "LashReady",
+		keys = { { at = 0, long = 1, roll = 100 }, { at = 29, to = "LashWarn", long = 1, roll = 100 }, { at = 62, to = "LashWarn", long = 1, roll = 100 }, { at = 75, to = "LashRound", long = 1, roll = 100 }, { at = 84, to = "LashAcross", long = 1, roll = 100 }, { at = 98, to = "LashPast", long = 1, roll = 100 }, { at = 154, long = 1, roll = 100 } },
+		lean = { { 0, 0, 0, 0 }, { 36, 0.2, -0.9, 15 }, { 60, 0.2, -0.9, 15 }, { 84, 1.7, 1.5, -20 }, { 102, 1.4, 1.1, -17 }, { 156, 0, 0, 0 } },
+		form = { { 0, 1 }, { 26, 0.3 }, { 34, 0.3 }, { 62, 1 }, { 162, 1 } },
 	},
 	Reap = { -- the sickle: up and out, the blade slides out to its point, then it falls and cuts across
-		frames = 132, hit = { 60, 78 }, still = { 36, 54 }, lag = 0.7, side = "Left", rest = "SickleReady",
-		keys = { { at = 0, long = 1, roll = 130 }, { at = 32, to = "SickleWarn", long = 1, roll = 55 }, { at = 52, to = "SickleWarn", long = 1, roll = 55 }, { at = 64, to = "Fall", long = 1, roll = 90 }, { at = 76, to = "Cut", long = 1, roll = 120 }, { at = 124, long = 1, roll = 130 } },
-		lean = { { 0, 0, 0, 0 }, { 34, 0.3, -0.4, 6 }, { 52, 0.3, -0.4, 6 }, { 72, 1.6, 0.9, -8 }, { 84, 1.4, 0.7, -6 }, { 126, 0, 0, 0 } },
-		form = { { 0, 1 }, { 24, 0.4 }, { 32, 0.4 }, { 52, 1 }, { 132, 1 } },
+		frames = 132, hit = { 60, 78 }, still = { 36, 50 }, lag = 1.2, side = "Left", rest = "SickleReady",
+		keys = { { at = 0, long = 1, roll = 130 }, { at = 27, to = "SickleWarn", long = 1, roll = 55 }, { at = 49, to = "SickleWarn", long = 1, roll = 55 }, { at = 60, to = "Fall", long = 1, roll = 90 }, { at = 71, to = "Cut", long = 1, roll = 120 }, { at = 124, long = 1, roll = 130 } },
+		lean = { { 0, 0, 0, 0 }, { 33, 0.3, -0.8, 14 }, { 47, 0.3, -0.8, 14 }, { 69, 1.6, 1.4, -19 }, { 84, 1.3, 1, -16 }, { 128, 0, 0, 0 } },
+		form = { { 0, 1 }, { 24, 0.4 }, { 32, 0.4 }, { 50, 1 }, { 132, 1 } },
 	},
 	Grab = { -- to grip, the arm changes back first: high over its back, then straight out; the pad closes and the arm curls in
 		frames = 156, hit = { 72, 84 }, still = { 48, 64 }, lag = 0.8, rest = "Ready",
@@ -313,6 +315,10 @@ local MOVES: { [string]: Move } = {
 	},
 }
 StooperMotion.Moves = MOVES
+-- its two arms are one pair of scales: while one hangs high the other goes low, and as that one comes down it is lifted for the next strike. Shares of the way there
+local SCALES = { Low = 0.45, High = 0.7 }
+local LOW = { Left = "Fall", Right = "LashRound" }
+local WHIP = { Early = 6, Trunk = 1.1, Tail = { 0.25, 0.35, 0.45, 0.6 }, Later = 4 } -- frames its back turns before its shoulders; how much, against each degree of theirs; its tail too, each part these frames after the one before
 local AIM = { rad(-20), rad(12) } -- how far an arm turns outward and inward of straight ahead; further out it would go through a leg, so the creature turns
 
 -- Between two directions, evenly.
@@ -588,20 +594,36 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		if not s or s.move ~= input.move or (input.frame or 0) < s.frame then
 			local aim = input.aim or 0
 			s = { move = input.move, side = moving.side or (if aim > 0.01 then "Left" else "Right"), aim = aim, frame = 0 }
-			state.strike = s
+			state.strike, state.blows[s.side] = s, s
 		end
 		s.frame = input.frame or 0
 	end
 	local strike = state.strike
-	local act = soft(state, "act", if moving then 1 else 0, 16, dt)
-	local sink, out, twist, after, poise = 0, 0, 0, 0, 0
-	if strike then
-		local m = MOVES[strike.move]
-		sink, out, twist = lean(m, strike.frame, 2), lean(m, strike.frame, 3), lean(m, strike.frame, 4)
-		after = lean(m, strike.frame - 5, 4) -- the hips lead, the back end comes after
-		local side = act * (if strike.side == "Right" then -1 else 1)
-		sink, out, twist, after = sink * act, out * act, twist * side, after * side
-		poise = act * MM.swell(strike.frame, m.still[1] - 14, m.still[1], m.still[2], m.still[2] + 8) -- even its breath stops
+	local sink, out, twist, early, poise = 0, 0, 0, 0, 0
+	local whip = state.whip
+	for k = 1, #TAIL do whip[k] = 0 end
+	for _, name in SIDES do
+		local b = state.blows[name]
+		if not b then
+			soft(state, KEY_GIVEN[name], 0, 16, dt)
+			continue
+		end
+		local m = MOVES[b.move]
+		local on = moving ~= nil
+		if b ~= strike then
+			b.frame = math.min(b.frame + 60 * dt, m.frames)
+			on = on and b.frame < m.frames
+		end
+		local act = soft(state, KEY_GIVEN[name], if on then 1 else 0, if state.given[if name == "Left" then "Right" else "Left"] > 0.05 then 12 else 16, dt)
+		state.given[name] = act
+		if act <= 0 then continue end
+		local side = act * (if name == "Right" then -1 else 1)
+		sink += lean(m, b.frame, 2) * act
+		out += lean(m, b.frame, 3) * act
+		twist += lean(m, b.frame, 4) * side
+		early += lean(m, b.frame + WHIP.Early, 4) * side -- its back leads
+		for k = 1, #TAIL do whip[k] += lean(m, b.frame - WHIP.Later * k, 4) * side end
+		if b == strike then poise = act * MM.swell(b.frame, m.still[1] - 14, m.still[1], m.still[2], m.still[2] + 8) end -- even its breath stops
 	end
 
 	-- breath: the sleepers first, the creature a beat later and slower
@@ -641,7 +663,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	end
 	bow = math.max(bow, 0.6 * CFG.Bend * laid)
 	local tied = 0.3 + 0.7 * lift -- while its head is on a sleeper it cannot throw itself forward
-	sink, out, twist, after = sink * tied, out * tied, twist * tied, after * tied
+	sink, out, twist, early = sink * tied, out * tied, twist * tied, early * tied
 	bow += CFG.Ease * (1 - lift)
 	local rear = lift * (1 - 0.6 * walk)
 
@@ -654,7 +676,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local hump = Vector3.new(shift + behindX, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - L.Drop * firm * load + bob, 0.06 * haul - 0.35 * bow - out + behindZ)
 	place(state, "Hump", CFrame.new(hump) * CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear - L.Nose * firm * nose + rock - 1.5 * behindZ), rad(twist + 1.6 * walk * sin(gait)), rad(0.6 * shift - L.Tip * firm * side + roll)))
 	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear + 0.6 * L.Nose * firm * nose + L.Rock * heave * sin(2 * gait - 1.9)), rad(CFG.Turn.Chest * turning), rad(-1.1 * shift + 0.4 * (L.Tip * firm * side - roll))))
-	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear + 0.7 * L.Nose * firm * nose - 1.6 * L.Rock * heave * sin(2 * gait - 2.6)), rad(-0.8 * after - 1.2 * walk * sin(gait - 0.7) + CFG.Turn.Trunk * turning), rad(-1.2 * shift)))
+	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear + 0.7 * L.Nose * firm * nose - 1.6 * L.Rock * heave * sin(2 * gait - 2.6)), rad(-WHIP.Trunk * early - 1.2 * walk * sin(gait - 0.7) + CFG.Turn.Trunk * turning), rad(-1.2 * shift)))
 	-- the tail drags after the hump, each part after the one before it
 	local T = CFG.Trail
 	local aheadX, aheadY = hump.X, hump.Y
@@ -663,6 +685,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		local x, y = swung(state, KEY_X[name], aheadX, T.Speed[k], T.Damp, dt), swung(state, KEY_Y[name], aheadY, T.Speed[k], T.Damp, dt)
 		local yaw, nod = bounded(T.Yaw * (x - aheadX), T.Most), bounded(T.Nod * (y - aheadY), T.Most)
 		aheadX, aheadY = x, y
+		yaw -= WHIP.Tail[k] * whip[k] * tied
 		if k < 4 then
 			yaw += soft(state, KEY_TURN[name], CFG.Turn.Tail[k] * turning, 5 - k, dt)
 			tail[k] = Vector3.new(-0.12 * haul - CFG.TailUp * walk - nod, 0.9 * sin(state.lung * 0.5 - k * 0.8) + 2.6 * walk * sin(gait - 0.7 - k * 0.7) + yaw, 0)
@@ -713,8 +736,9 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		local goal, pace = 0, 1 / CFG.Fast
 		if open and state.free[name] >= G.End then
 			goal = 1
-			if strike and strike.side == name and moving then
-				goal = formed(MOVES[strike.move], strike.frame)
+			local blow = state.blows[name]
+			if blow and moving and (blow == strike or blow.frame < MOVES[blow.move].frames) then
+				goal = formed(MOVES[blow.move], blow.frame)
 			else
 				pace = 1 / CFG.Change
 				if waits then goal = was end
@@ -747,7 +771,15 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			end
 			over = soft(state, KEY_OVER[name], over, 20, dt)
 			local yield = CFrame.Angles(rad(CFG.Yield * knee * (1 - state.form[name])), 0, 0) -- forward, out of the way of the knee that comes up behind it; a weapon is lifted over it
-			local mine = if strike and strike.side == name then act else 0
+			local strike, other = state.blows[name], state.blows[if name == "Left" then "Right" else "Left"]
+			local mine = if strike then state.given[name] else 0
+			local low, high = 0, 0
+			if other then
+				local m, f = MOVES[other.move], other.frame
+				local act = state.given[other.side]
+				low = SCALES.Low * act * MM.swell(f, 4, m.still[1], m.still[2], m.hit[1] + 4)
+				high = SCALES.High * act * MM.swell(f, m.hit[1] - 6, m.hit[2] + 6, m.hit[2] + 14, m.frames)
+			end
 			local aim = 0
 			if strike then -- it draws back the same way every time and turns toward you only as it strikes
 				local m = MOVES[strike.move]
@@ -780,8 +812,9 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 					local sway = fall * CFrame.Angles(rad(size * sin(state.lung * 1.1 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(state.lung * 0.83 - k * 0.5 + index)), 0)
 					way = if armed < 0.5 then mix(SHAPES.Ready[k], SHAPES.Hang[k], calm) else STILL
 					if armed > 0 then
-						way = mix(mix(way, mix(SHAPES[weapon][k], SHAPES[aside][k], 1 - lift), math.min(1, armed * 2)), SHAPES[warning][k], math.max(warned[name], CFG.Over.Lift * over))
-						roll = (if name == "Right" then 100 else 130 - 75 * warned[name]) * MM.smooth(armed * 2)
+						way = mix(mix(way, mix(SHAPES[weapon][k], SHAPES[aside][k], 1 - lift), math.min(1, armed * 2)), SHAPES[warning][k], math.max(warned[name], CFG.Over.Lift * over, high))
+						if low > 0 then way = mix(way, SHAPES[LOW[name]][k], low) end
+						roll = (if name == "Right" then 100 else 130 - 75 * math.max(warned[name], high) - 40 * low) * MM.smooth(armed * 2)
 					end
 					way = sway * way
 					if knee > 0 then way = yield * way end
