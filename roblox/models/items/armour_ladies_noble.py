@@ -147,7 +147,7 @@ def silver_glove():
 
 
 def silver_cuisse():
-    return [Y.hose(NIGHT), limb("Thigh", [(-0.44, 0.545, 0.565), (0.0, 0.535, 0.560), (0.34, 0.515, 0.535)], (-46, 110), 7, us=[-46, -31, 0, 31, 45, 60, 85, 110], vs=3, tone=SI, rims="btlr", thick=0.04, low=lambda th: 0.10 * (near(th, 20) / 90) ** 2 - 0.05,
+    return [Y.hose(NIGHT), limb("Thigh", [(-0.44, 0.560, 0.570), (0.0, 0.555, 0.566), (0.34, 0.547, 0.552)], (-46, 110), 7, us=[-46, -31, 0, 31, 45, 60, 85, 110], vs=3, tone=SI, rims="btlr", thick=0.04, low=lambda th: 0.10 * (near(th, 20) / 90) ** 2 - 0.05,
                                     relief=lambda c: N.side_rings(c, 0.10, (0.42, 0.52), 0.010, 20) + border(c)[0], layers=INK)]
 
 
@@ -249,8 +249,17 @@ def gold_glove():
 
 def gold_cuisse():
     """The whole leg is gold: the pleats leave it free."""
-    return [Y.hose(LINEN), limb("Thigh", [(-0.48, 0.550, 0.570), (0.0, 0.540, 0.560), (0.36, 0.515, 0.530)], FULL, 8, us=BOX, vs=4, tone=GO, rims="bt", thick=0.04, high=lambda th: -0.10 * np.clip(1 - near(th, -90) / 60, 0, 1),
+    return [Y.hose(LINEN, relief=PLEATS[0], layers=PLEATS[1]), limb("Thigh", [(-0.48, 0.560, 0.575), (0.0, 0.556, 0.568), (0.36, 0.548, 0.552)], FULL, 8, us=BOX, vs=4, tone=GO, rims="bt", thick=0.04, high=lambda th: -0.10 * np.clip(1 - near(th, -90) / 60, 0, 1),
                                      relief=lambda c: _cut_rays(c) + beaded(c, 0.040) + border(c, 0.074, 0.016, 0.010, "b")[0], layers=lambda c, h: [(c.ink, UNDER)])]
+
+
+def pleated(c):
+    """Narrow pressed pleats down the leg, the same as in the long panels. Sets c.ink = height of the pleat."""
+    c.ink = np.abs(np.sin(c.x * 15))
+    return 0.026 * c.ink ** 0.7
+
+
+PLEATS = pleated, lambda c, h: [(0.75 * smooth(0.30, 0.05, c.ink), UNDER)]
 
 
 def _cut_rays(c, pitch=22.5):
@@ -262,7 +271,7 @@ def _cut_rays(c, pitch=22.5):
 
 
 def gold_greave():
-    parts = [Y.hose(LINEN, True), Y.drum(A.KNEE, LINEN)]
+    parts = [Y.hose(LINEN, True), Y.drum(A.KNEE, LINEN, *PLEATS)]
     parts.append(limb("Greave", [(-0.60, 0.540, 0.550), (-0.12, 0.548, 0.570), (0.32, 0.545, 0.565)], FULL, 8, us=BOX, vs=4, tone=GO, rims="t", thick=0.035, relief=lambda c: _cut_rays(c) + beaded(c, 0.040, "t"), layers=lambda c, h: [(c.ink, UNDER)]))
     parts.append(lobe("Knee", [(0.06, 0.560, 0.585), (0.46, 0.568, 0.625), (0.76, 0.545, 0.575)], 0, 42, "ray", GO, n=6, us=7, belly=0.03, thick=0.045, relief=lambda c: N.beams(c) + border(c, 0.030, 0.018, 0.012)[0], layers=lambda c, h: [(c.ink, UNDER)]))
     return parts
@@ -340,15 +349,23 @@ def platinum_glove():
     return [Y.glove(white), Y.wrist(white), lobe("Back", [(-0.15, 0.530, 0.530), (0.0, 0.545, 0.545), (0.13, 0.545, 0.545)], 90, 32, "arch", PL, n=8, us=5, belly=0.02, thick=0.03, **N.laced(0.10, 0.030, "blr"))]
 
 
+BREECHES = replace(N.IVORY, base="#4C3354", light="#7C5C86", dark="#241628")  # plum cloth, quilted in the diamonds of the coat
+
+
+def _seam(c):
+    return np.minimum(*(np.abs((c.x / 0.26 + s * c.y / 0.34) % 1 - 0.5) for s in (-1, 1)))
+
+
+QUILTED = lambda c: 0.022 * smooth(0.0, 0.22, _seam(c)), lambda c, h: [(0.8 * smooth(0.055, 0.025, _seam(c)), N.PL)]
+
+
 def platinum_cuisse():
-    breeches = replace(N.IVORY, base="#B8AFB4", light="#E8E2E4", dark="#544C54")
-    return [Y.hose(breeches), lobe("Thigh", [(-0.34, 0.545, 0.570), (0.04, 0.535, 0.560), (0.36, 0.515, 0.535)], 14, 56, "arch", PL, n=7, us=[-42, -24, 0, 30, 52, 70], belly=0.02, thick=0.04, **N.laced(0.16, 0.055))]
+    return [Y.hose(BREECHES, relief=QUILTED[0], layers=QUILTED[1]), lobe("Thigh", [(-0.20, 0.560, 0.575), (0.08, 0.556, 0.568), (0.36, 0.548, 0.555)], 14, 56, "arch", PL, n=7, us=[-42, -24, 0, 30, 52, 70], belly=0.02, thick=0.04, **N.laced(0.16, 0.055))]
 
 
 def platinum_greave():
     """A tall slim boot of plate, its front cut to a point over the knee."""
-    breeches = replace(N.IVORY, base="#B8AFB4", light="#E8E2E4", dark="#544C54")
-    parts = [Y.hose(breeches, True), Y.drum(A.KNEE, breeches)]
+    parts = [Y.hose(BREECHES, True), Y.drum(A.KNEE, BREECHES, *QUILTED)]
     parts.append(limb("Greave", [(-0.60, 0.535, 0.545), (-0.12, 0.545, 0.565), (0.34, 0.540, 0.560)], FULL, 8, us=BOX, vs=4, tone=PL, rims="t", thick=0.035, **N.laced(0.16, 0.060, "t")))
     parts.append(lobe("Knee", [(0.60, 0.545, 0.560), (0.36, 0.568, 0.625), (0.04, 0.555, 0.580)], 0, 40, "lancet", PL_RIM, n=6, us=7, belly=0.03, thick=0.045, flip=True, relief=lambda c: border(c, 0.030, 0.018, 0.012)[0] + N.spine(c), layers=lambda c, h: [(smooth(0.010, 0.005, np.abs(c.e - 0.075)), PL_LINE)]))
     return parts
@@ -418,11 +435,11 @@ def obsidian_torso():
 
 
 def obsidian_shoulder():
-    """The glass side: three great shards over the arm, two rising off the shoulder."""
-    parts = [Y.sleeve(WRAP, relief=lambda c: wound(c, 5)), limb("Cap", [(0.02, 0.560, 0.560), (0.54, 0.555, 0.555), (0.66, 0.47, 0.47), (0.71, 0.004, 0.004)], FULL, 8, us=13, vs=4, tone=A.PITCH, rims="b", low=CLEAR)]
+    """The glass side: three great shards over the arm, three of different length rising off the shoulder, one behind the other."""
+    parts = [Y.sleeve(WRAP, relief=lambda c: wound(c, 5)), limb("Cap", [(0.02, 0.560, 0.560), (0.54, 0.555, 0.555), (0.66, 0.47, 0.47), (0.71, 0.004, 0.004)], FULL, 8, us=13, vs=4, tone=OB, rims="b", low=CLEAR, relief=A.chipped(649, 7, 0.44), layers=A.scarred)]
     fall = [(0.72, 0.30, 0.30), (0.58, 0.52, 0.52), (0.26, 0.585, 0.585), (-0.40, 0.600, 0.600)]
     parts += A.slabs("Fall", fall, (24, 90, 156), 0.80, 640, n=4.6, thick=0.075)
-    for i, (y, tip, wide) in enumerate(((-0.16, (0.66, -0.30, 1.16), 0.36), (0.20, (0.80, 0.40, 1.06), 0.32))):
+    for i, (y, tip, wide) in enumerate(((-0.30, (0.95, -0.46, 0.88), 0.30), (-0.02, (0.84, 0.06, 1.42), 0.42), (0.28, (0.72, 0.62, 1.10), 0.34))):
         parts.append(shard(f"Rise{i}", (0.26, y, 0.60), tip, wide, OB, (0.8, 0, 0.6), thick=0.08, belly=0.35, us=5, vs=(0, 0.3, 0.65, 1), rims="btlr", back=True, relief=A.chipped(650 + i, 3, 0.35), layers=A.scarred))
     return parts + [bound("Tie", 0.10, 0.585, n=4.6, over=(90, 110, 0.110))]
 

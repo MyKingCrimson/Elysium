@@ -127,7 +127,7 @@ def helm():
     """A stepped crown like the top of a tower, snug on the head and open at the face; it steps down before the ears, hair and braids stay free."""
     def foot(x, y):  # down past the temples, up again behind them where the braids leave
         return 0.0 if y < -0.40 else (-0.22 if y < 0.12 else -0.08)
-    parts = [block("Base", slab(0.25, 0.47, 0.765, 0.608, 0.800, lid=0.24), AD, cut=0.30, sy=(0.12,), foot=foot, back=True, thick=0.045, **band(0.350, 0.12, 0.25)),
+    parts = [block("Base", slab(0.25, 0.47, 0.735, 0.606, 0.770, lid=0.24), AD, cut=0.30, sy=(0.12,), foot=foot, back=True, thick=0.045, **band(0.350, 0.12, 0.25)),
              block("Mid", slab(0.45, 0.64, 0.665, 0.535, 0.690, lid=0.22, bevel=0.035), AD, cut=0.24, thick=0.04, relief=lambda c: C.ground(c, 0.03, 0.010, "b") - 0.018 * smooth(0.012, 0.0, np.abs(c.x % 0.34 - 0.17)) * (c.P[..., 2] < 0.60)),
              block("Top", slab(0.62, 0.79, 0.515, 0.445, 0.530, lid=0.512, bevel=0.035), KEY, cut=0.17, thick=0.04)]
     # the keystone rises over the brow in the same steps

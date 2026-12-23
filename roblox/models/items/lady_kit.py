@@ -39,7 +39,7 @@ def neck(tone, high=0.79):
 
 def sleeve(tone, relief=None, **kw):
     """The upper arm."""
-    return limb("Sleeve", [(-0.62, 0.530, 0.530), (-0.20, 0.508, 0.508), (0.28, 0.490, 0.490)], FULL, 16, us=BOX, vs=3, tone=tone, rims="", relief=relief or cloth(), **kw)
+    return limb("Sleeve", [(-0.62, 0.533, 0.533), (-0.20, 0.523, 0.523), (0.28, 0.521, 0.521)], FULL, 16, us=BOX, vs=3, tone=tone, rims="", relief=relief or cloth(), **kw)
 
 
 def under(tone, relief=None, **kw):
@@ -49,7 +49,7 @@ def under(tone, relief=None, **kw):
 
 def hose(tone, lower=False, relief=None, **kw):
     """Thigh or, lower, shin."""
-    rows = [(-0.60, 0.494, 0.494), (0.58, 0.500, 0.500)] if lower else [(-0.60, 0.530, 0.530), (-0.10, 0.500, 0.500), (0.58, 0.486, 0.486)]
+    rows = [(-0.60, 0.514, 0.514), (0.58, 0.516, 0.516)] if lower else [(-0.60, 0.532, 0.532), (-0.10, 0.519, 0.519), (0.58, 0.518, 0.518)]  # just over the closed layer that armour_smith.clothed() lays on the limb at 0.509
     return limb("Hose", rows, FULL, 16, us=BOX, vs=len(rows), tone=tone, rims="", relief=relief or cloth(), **kw)
 
 
@@ -71,10 +71,12 @@ def glove(tone, relief=0.5):
 wrist = M.fist
 
 
-def drum(z, tone):
+def drum(z, tone, relief=None, layers=None):
     """Cloth round a hinge, so a bent elbow or knee opens on cloth."""
     part = M.bend(z, 0.518, 14)
     part.tone = tone
+    if relief:
+        part.relief, part.layers = relief, layers
     return part
 
 

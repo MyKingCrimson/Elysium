@@ -71,7 +71,7 @@ def shell(name, at, reach, turns=1.9, us=34):
 def copper_helm():
     """A headscarf knotted behind, held by a copper band with a coil at the brow and one on each temple."""
     folds = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 7 + c.v * 2.4)) ** 0.7 * smooth(1.0, 0.6, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5)
-    parts = [Y.cap("Scarf", SCARF, rows=[(0.27, 0.755, 0.702), (0.40, 0.742, 0.690), (0.53, 0.660, 0.625), (0.63, 0.470, 0.450), (0.68, 0.004, 0.004)], relief=folds, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), OCHRE)]),
+    parts = [Y.cap("Scarf", SCARF, rows=[(0.27, 0.755, 0.704), (0.42, 0.750, 0.710), (0.55, 0.670, 0.645), (0.65, 0.475, 0.460), (0.70, 0.004, 0.004)], relief=folds, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), OCHRE)]),
              Y.circlet("Band", CU, tall=0.10, relief=lambda c: 0.35 * A.beaten(c, 3) + ridge(np.minimum(c.eb, c.et) - 0.012, 0.018, 0.010), layers=lambda c, h: [(smooth(0.024, 0.018, np.minimum(c.eb, c.et)), WIRE)])]
     parts.append(small_coil("Brow", (0, -0.628, 0.292), (0, -1, 0.05), 0.085))
     parts += [small_coil(f"Temple{s}", (s * 0.690, -0.245, 0.275), (s, -0.45, 0), 0.085) for s in (-1, 1)]

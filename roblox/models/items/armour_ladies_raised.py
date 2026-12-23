@@ -65,8 +65,14 @@ def _breast_waves(c):
     return np.minimum.reduce([spiral(x, c.y, 0.0, 0.40, 0.235, 2.4, 1), spiral(x, c.y, 0.47, 0.52, 0.13, 2.4, -1), spiral(x, c.y, 0.78, 0.50, 0.11, 2.0, 1), spiral(x, c.y, 0.30, 0.17, 0.075, 1.8, -1)])
 
 
+def _brow_spiral(c):
+    """One great copper spiral sewn on the front of the scarf, over the brow."""
+    c.orn = ink(spiral(c.P[..., 0], c.P[..., 2], 0.0, 0.475, 0.135, 2.4, 1), 0.024) * (c.P[..., 1] < -0.2)
+    return 0.030 * c.orn
+
+
 def copper_helm():
-    return dressed(L.copper_helm(), {"Band": raised(lambda c: running(c, c.y - c.height / 2, 0.105, 0.030), None)})
+    return dressed(L.copper_helm(), {"Scarf": (_brow_spiral, painted(A.CU, 0.95)), "Band": raised(lambda c: running(c, c.y - c.height / 2, 0.105, 0.030), None)})
 
 
 def copper_torso():

@@ -63,13 +63,13 @@ PANELS = {
     # Cold Iron, sentinel of the snow line: a heavy coat to the ankle, open in front, fur along every edge
     "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=2.32, right=2.36, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=2.36, right=2.42, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
     # Crimson, duellist: a short fitted coat, longer behind, cut into two swallow points
-    "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.62, right=0.98, grow=1.16, flare=0.28, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.02, right=1.30, grow=1.12, flare=0.34, look="piped", dye="#3A2A2E", thread="#A8323A"))),
+    "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.78, right=1.08, grow=1.06, flare=0.12, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.10, right=1.38, grow=1.08, flare=0.24, look="piped", dye="#3A2A2E", thread="#A8323A"))),
     # Silver, night watcher: a long narrow coat with no sleeves, split before and behind, stars toward the hem
     "NightCoat": Cloth(6, (*pair(lo=7, hi=88, left=2.24, right=2.28, grow=1.05, flare=0.20, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=90, hi=179, left=2.28, right=2.34, grow=1.07, flare=0.26, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
     # Gold, temple champion: two long pleated panels, one before and one behind, the legs free beside them
     "TemplePleats": Cloth(6, (Panel(-27, 27, 2.10, 2.10, grow=1.12, flare=0.34, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=7, depth=0.045), Panel(147, 213, 2.24, 2.24, grow=1.20, flare=0.36, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=8, depth=0.045))),
     # Platinum, officer of the court: a tailcoat, nothing before the thighs, two long tails sweeping out behind
-    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.50, right=2.40, grow=1.02, flare=0.80, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
+    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.16, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
 }
