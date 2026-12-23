@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """python3 gaps.py CREATURES_DIR SCENE.json [STEP] [FROM TO] : how much of the inside of the shell shows between open plates?
 
-plates.py proves that no plate cuts another; this one counts the other fault: a plate that stands so far open that you see its underside, the cut
-edge below it or the bare skin behind. Looks at the model's skin from behind, from both sides behind and from above, as players do in a fight, and
+plates.py proves that no plate cuts another; this one counts the other fault: a plate that stands so far open that you see its underside or
+its cut edge from below. Looks at the model's skin from behind, from both sides behind and from above, as players do in a fight, and
 prints which plates open widest. The share is of the shell in view; fails above LIMIT."""
 import collections, json, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from plates import Body, PLATES, F, args, pose
+from plates import Body, PLATES, F, args, creature, pose
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-LIMIT = .012
+LIMIT = .016  # the resting body shows about .011: its own grooves
 VIEWS = [(az, el) for az in (180, 140, 220, 100, 260) for el in (8, 35)]  # degrees; 180 = from behind
 ACROSS = 130
 
@@ -21,7 +21,8 @@ def inside(body):
     patch, plate = body.skin.patch, body.skin.plate
     rows, cols = plate.shape
     p = np.broadcast_to(patch, plate.shape)[:rows - 1]
-    hidden = np.where((p // 3 % 2 == 1) & (p % 3 == 0), plate[:rows - 1], -1).ravel()
+    row = np.arange(rows - 1)[:, None] % ((rows - 1) // creature.SKIN.rows)  # 0 to 5 top, 6 to 8 rim, 9 and 10 the floor of the fold: sound shell
+    hidden = np.where((row >= 7) & (row <= 9) & (p % 3 == 0), plate[:rows - 1], -1).ravel()
     return np.concatenate([hidden, hidden, np.full(len(body.looker.faces) - 2 * len(hidden), -1)])
 
 

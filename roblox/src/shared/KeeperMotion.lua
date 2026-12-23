@@ -30,10 +30,10 @@ local CFG = {
 	SwallowAt = 4, -- it starts this far into the round
 	SwallowStep = 0.5, -- seconds from one row of plates to the next, head to tail
 	SwallowWide = 0.95, -- seconds before and after its middle that a row feels the mouthful: neighbours move together
-	SwallowOpen = 3, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
+	SwallowOpen = 2, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
 	-- how far plates may open, as roblox/models/creatures/test_plates.py proves that none cuts another: never quite flat, ...
-	Shut = 1, Open = 5, -- ...and never so far that you see under it (degrees; tools/keeper/gaps.py)
-	OpenMiddle = 2, -- ...and the middle one of three, which lies on top of its two neighbours, hardly at all
+	Shut = 1, Open = 3.5, -- ...and never so far that you see under it (degrees; tools/keeper/gaps.py)
+	OpenMiddle = 1.5, -- ...and the middle one of three, which lies on top of its two neighbours, hardly at all
 	Wave = 24, -- how fast a piece of the listening arm follows the piece before it
 	Down = 26, Side = 22, -- how fast a row of plates follows the row before it, and a side plate the middle of its row
 	Dark = 0.86, -- how far its colours go toward black as it leaves: never flat black, the shell keeps its shape
