@@ -26,14 +26,17 @@ HIP, KNEE, ANKLE = (0.5, -0.2), -1.022, -1.95  # x and z of the hip, z of the kn
 GROUND = -2.2
 HALF = 0.5  # half a leg's width
 KIT = 0.77  # the leg of the game's body against the drawing kit's: NpcService shortens long cloth by it (NpcService.LEG_SHARE)
-WRAPS = {"NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt"}
+WRAPS = {"NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcFoFlowerSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt"}
 SEAT_DROP = 0.1  # how far the hips come down onto a seat of LoreUiConfig.Life.SeatHeight
 AIR = 0.05  # studs between leg and cloth
 PIECE = 0.45  # no edge of cloth that goes round the body is longer, in studs: a long one would cut across a knee; 0.6 of that on an apron
 
 # legs as in LifeActs / LifeCraft: hip and knee pitch in degrees (forward and bent back), spread of the left and right leg
 SIT = {"L": (86, -80, 6), "R": (88, -86, 5), "seat": True}
+# on both knees, sitting back on the heels: the hips come down by `down` (LifeShow: half of HipHeight)
+KNEEL = {"L": (46, -136, 2), "R": (46, -136, 2), "down": 1.0}
 CUTS = {
+    "NpcFoFlowerSkirt": {"Kneel": KNEEL},
     "NpcFoBindSkirt": {"Work": {"L": (28, -34, 6), "R": (10, -35, 7)}},
     "NpcFoWatchSkirt": {"Work": {"L": (40, -48, 6), "R": (16, -48, 7)}},
     "NpcBaySkirt": {"Sit": SIT},
@@ -120,6 +123,30 @@ def on_lap(p: np.ndarray) -> np.ndarray:
     return out
 
 
+def kneeling(unit: np.ndarray, down: float) -> np.ndarray:
+    """A long skirt round somebody on their knees: over the thighs to the ground, and what is left of its length lies there in folds."""
+    top = unit[:, 2].max()
+    along = (top - unit[:, 2]) / (top - unit[:, 2].min())  # 0 at the waist, 1 at the hem
+    p = unit * TORSO
+    floor = GROUND + down + 0.05
+    fall = 0.62  # this share of its length reaches the ground
+    out = p.copy()
+    lie = np.clip((along - fall) / (1 - fall), 0, 1)
+    out[:, 2] = np.where(along < fall, top * TORSO[2] + (floor - top * TORSO[2]) * (along / fall) ** 1.15, floor + 0.05 * (1 - lie))
+    for axis, sign, reach in ((0, 1, 1.24), (0, -1, 1.24), (1, -1, 1.3), (1, 1, 1.3)):  # both sides, front, back: how far knees and feet come out
+        side = p[:, axis] * sign > 0
+        half = np.interp(along, (0, 1), (np.abs(p[along < 0.15, axis]).max(), np.abs(p[along > 0.9, axis]).max()))
+        lap = (0.46, 1.4, 1.46) if (axis, sign) == (1, -1) else (0.04, reach - 0.08, reach)  # in front it lies over the thighs
+        want = np.interp(along, (0, 0.12, 0.3, fall, 1), (half.min(), half.min() + lap[0], lap[1], lap[2], lap[2] + 0.42))
+        k = np.maximum(want / half, 1)
+        out[side, axis] = (p[:, axis] * k)[side]
+    a = np.arctan2(out[:, 1], out[:, 0])
+    ripple = 1 + 0.035 * np.sin(9 * a + 0.8) * lie  # the folds on the ground
+    out[:, :2] *= ripple[:, None]
+    out[:, 2] += 0.06 * np.clip(np.sin(9 * a), 0, 1) * np.sin(np.pi * lie)
+    return out / TORSO
+
+
 def drape(unit: np.ndarray, pose: dict, skirt: bool) -> np.ndarray:
     """unit: the mesh's points in the space of a 1 x 1 x 1 lower torso. Returns them there again, laid over the legs."""
     top = unit[:, 2].max()
@@ -197,7 +224,8 @@ def main() -> None:
                 refine(obj.data, world, PIECE * (1 if name in WRAPS else 0.6))
                 co = np.empty(len(obj.data.vertices) * 3, np.float32)
                 obj.data.vertices.foreach_get("co", co)
-                laid = move(drape(move(co.reshape(-1, 3), world), pose, "Skirt" in name), np.linalg.inv(world))
+                flat = move(co.reshape(-1, 3), world)
+                laid = move(kneeling(flat, pose["down"]) if "down" in pose else drape(flat, pose, "Skirt" in name), np.linalg.inv(world))
                 obj.data.vertices.foreach_set("co", laid.astype(np.float32).ravel())
                 obj.data.update()
                 obj.data.shade_smooth()

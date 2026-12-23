@@ -32,6 +32,7 @@ C.Life = {
 	GroundSeconds = 0.2, -- how often a near walker looks for the ground under it
 	ActFade = 2.2, -- per second: how fast one act turns into the next
 	SeatHeight = 1.4, -- studs, for a spot that names no seat of its own
+	CalmSeconds = 1.6, -- a smile fades, and comes back, over so long
 	ThighHalf = 0.5,
 	LookRange = 12, LookDegrees = 50, -- they look at a player this close, turning the head this far
 	HushRange = 18, HushEnd = 26, -- people marked Hush stop talking inside the first, and start again outside the second

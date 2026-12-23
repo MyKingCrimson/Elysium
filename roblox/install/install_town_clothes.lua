@@ -103,6 +103,10 @@ local LINES = [==[
 	NpcFoBindSkirt_Work = { meshes = { "NpcFoBindSkirt_Work" }, triangles = 3662, unit = "LowerTorso" },
 	NpcFoCoal = { meshes = { "NpcFoCoal" }, triangles = 366, unit = "UpperTorso" },
 	NpcFoCoalUp = { meshes = { "NpcFoCoalUp" }, triangles = 366, unit = "UpperTorso" },
+	NpcFoFlowerHair = { meshes = { "NpcFoFlowerHair" }, triangles = 360, unit = "Head" },
+	NpcFoFlowerShawl = { meshes = { "NpcFoFlowerShawl" }, triangles = 536, unit = "UpperTorso" },
+	NpcFoFlowerSkirt = { meshes = { "NpcFoFlowerSkirt" }, triangles = 686, unit = "LowerTorso" },
+	NpcFoFlowerSkirt_Kneel = { meshes = { "NpcFoFlowerSkirt_Kneel" }, triangles = 2432, unit = "LowerTorso" },
 	NpcFoKeep = { meshes = { "NpcFoKeep" }, triangles = 228, unit = "UpperTorso" },
 	NpcFoKeepBelt = { meshes = { "NpcFoKeepBelt" }, triangles = 690, unit = "LowerTorso" },
 	NpcFoKeepHat = { meshes = { "NpcFoKeepHat" }, triangles = 1088, unit = "Head" },
@@ -216,7 +220,7 @@ end
 -- 3. The cuts for bent legs wear the pictures of the piece they were cut from.
 local dressed, bare = 0, {}
 for _, d in ipairs(meshes:GetChildren()) do
-	local from = string.match(d.Name, "^(Npc%w+)_Sit$") or string.match(d.Name, "^(Npc%w+)_Work$")
+	local from = string.match(d.Name, "^(Npc%w+)_Sit$") or string.match(d.Name, "^(Npc%w+)_Work$") or string.match(d.Name, "^(Npc%w+)_Kneel$")
 	local base = from and meshes:FindFirstChild(from)
 	local look = base and base:FindFirstChildOfClass("SurfaceAppearance")
 	if from and d:IsA("MeshPart") then

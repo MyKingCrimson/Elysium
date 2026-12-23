@@ -22,12 +22,13 @@ BAY_MAPS = "62dc0ad"  # its lanes from bay-life-v5; the coin road's spots in the
 AURAMVALE = "3b07b36"  # the coin road add-on
 LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the named people, daily life on
 TOWNS = "473d156"  # what install_town_people.lua wrote on Dec 23 2026, 22:38 Brussels
+EIGHT = "58e92d0"  # the next one, with the eight of the woods and fields (studio-turn-hand-tools): this runs over it or without it
 OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing bay", "the family of the fishing bay (and Siren's End people)", "fishing_bay.beach"),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "Auramvale's people", "the people of the coin road in Auramvale (and the fishing bay's and Siren's End's)", "auramvale.coin_road"),
-    "towns": ("install_town_people.lua", "TownPeopleReport", "the timber crew and Astorre's square", "the crew of the timber river and the people of Astorre's square", "timber_river.camp, astorre.square or one of golden_road.*"),
+    "towns": ("install_town_people.lua", "TownPeopleReport", "the timber crew and Astorre's square", "the crew of the timber river and the people of Astorre's square", "timber_river.camp, astorre.square one of golden_road.* or brewham.war_wood"),
 }
 TURN = sys.argv[1]
 NAME, REPORT, SHORT, WHAT, MARKER = TURNS[TURN]
@@ -96,6 +97,7 @@ for where, name, rel, commit in SCRIPTS:
         texts = [old, new] if old else [new]
         if name not in ("LifeCraftThree", "LifeCraftFour"):  # came later
             texts.append(was(rel, TOWNS))
+        texts.append(was(rel, EIGHT))
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}

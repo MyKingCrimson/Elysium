@@ -88,6 +88,13 @@ local props: { [string]: Prop } = {
 	billets = { model = "PropBillets", part = "HumanoidRootPart", at = { 0.019, 0.321, -0.016 }, turn = { 0, 180, 0 } },
 	turf = { model = "PropTurf", part = "HumanoidRootPart", at = { 0.008, 0.22, -0.003 }, turn = { 0, 180, 0 } },
 	coal_rake = { model = "PropCoalRake", part = "HumanoidRootPart", at = { 0, -0.558, -0.135 }, turn = { 0, 180, 0 } },
+	-- The woman with the flowers: `at` = from the middle of the basket's handle, of the bunch's stems, of the shaft
+	flower_basket = { model = "PropFlowerBasket", part = "HumanoidRootPart", at = { 0.019, -0.728, -0.09 }, turn = { 0, 180, 0 } },
+	empty_basket = { model = "PropEmptyBasket", part = "HumanoidRootPart", at = { 0, -0.728, 0 }, turn = { 0, 180, 0 } },
+	posy = { model = "PropPosy", part = "HumanoidRootPart", at = { -0.024, 0.171, 0.011 }, turn = { 0, 180, 0 } },
+	spear_ribbon = { model = "PropSpearRibbon", part = "HumanoidRootPart", at = { -0.001, -0.375, -0.042 }, turn = { 0, 180, 0 } },
+	flowers = { model = "PropFlowerBasket", part = "LeftHand", at = { 0.09, -0.868, 0.019 }, turn = { 0, 90, 0 } }, -- on the way, along the leg
+	flowers_bare = { model = "PropEmptyBasket", part = "LeftHand", at = { 0, -0.868, 0 }, turn = { 0, 90, 0 } },
 	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 180, 0 } },
 }
 

@@ -14,10 +14,11 @@
 --   push stands open, in degrees (LifeFx.shutters).
 -- hands = both arms are closed round a tool that has its own path (LifeHands), in rounds from the moment they arrive (with together: on the shared clock);
 --   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
+-- solemn = whoever has a second, calm mouth (NpcWorld look.calm) stops smiling while they do it.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
 export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, more: { string }?, stays: number?, stood: { string }?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
-	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, upright: boolean?, walks: { from: number, to: number, studs: { number } }? }
+	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, upright: boolean?, solemn: boolean?, walks: { from: number, to: number, studs: { number } }? }
 export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
 export type Burst = { kind: string, every: number, phase: number, till: number?, at: { number } }
 
@@ -306,5 +307,12 @@ acts.stack_wood = crafted("stack", {})
 acts.lay_turf = crafted("turf", {})
 acts.rake_coal = crafted("coal", { burst = { kind = "soot", every = 1 / 2.9, phase = 0.5, at = { -0.6, -2.7, -2.8 } } })
 acts.tend_hives = crafted("bees", { burst = { kind = "steam", every = 1 / 1.3, phase = 0.3, at = { 0.7, 0.2, -2.1 } } }) -- the smoke pot's thin smoke
+
+-- The woman of Brewham in the old war's wood: a bunch out of the basket and down at the statue's feet, on both knees; then on her feet, hands folded.
+acts.lay_flowers = crafted("flower", { planted = false, kneel = true, solemn = true, rounds = 5, after = "mourn" })
+acts.mourn = crafted("mourn", { upright = true, solemn = true })
+acts.tie_ribbon = crafted("ribbon", { upright = true, rounds = 2, after = "stand" }) -- round the shaft of the spear, 1.6 studs in front of her
+acts.carry_flowers = { pose = { LS = { 8, 0, -11 }, LE = { 14, 0, 0 }, W = { 0, 0, 3 } }, tool = "flowers" }
+acts.carry_flowers_bare = { pose = acts.carry_flowers.pose, tool = "flowers_bare" }
 
 return acts

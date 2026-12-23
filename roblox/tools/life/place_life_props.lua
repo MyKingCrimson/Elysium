@@ -5,6 +5,8 @@ local SIZES = {
 	PropPole = Vector3.new(0.185, 0.185, 10.15), PropTub = Vector3.new(1.62, 2.835, 1.62), PropBarrel = Vector3.new(2.5, 1.958, 1.985),
 	PropHaulNet = Vector3.new(4.458, 2.079, 6.3), PropHaulRope = Vector3.new(0.107, 0.124, 4), PropHaulCoil = Vector3.new(2.05, 0.212, 2.181),
 	PropHaulPost = Vector3.new(0.594, 3.3, 0.566), PropHaulTrail = Vector3.new(3.007, 0.004, 4), PropHaulFish = Vector3.new(1.287, 0.34, 0.19),
+	PropFlowerBasket = Vector3.new(1.256, 1.523, 1.166), PropEmptyBasket = Vector3.new(1.219, 1.523, 0.951), PropPosy = Vector3.new(0.911, 1.189, 0.628),
+	PropSpearRibbon = Vector3.new(0.514, 1, 0.35),
 	PropStool = Vector3.new(1.27, 1.41, 1.33),
 	PropStreetBroom = Vector3.new(1.692, 6.983, 0.37), PropTray = Vector3.new(3.097, 0.6, 1.32), PropSlungCask = Vector3.new(1.775, 2.617, 2.24),
 	PropClothRoll = Vector3.new(2, 0.528, 0.52), PropShutterPole = Vector3.new(0.211, 6.171, 0.37), PropSlate = Vector3.new(1.33, 1.43, 0.14),

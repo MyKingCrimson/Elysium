@@ -170,6 +170,13 @@ local places: { [string]: { Bark } } = {
 		{ text = "We were two on this road once. Go home.", by = { "wo_warner" }, canon = "new", src = "Owner, Dec 23 (the old woman's story)" },
 	},
 
+	war_wood = {
+		{ text = "My grandmother brought them first. Now it's my walk.", by = { "ow_flowers" }, canon = "new", src = "Owner, Dec 23 (the woman with the flowers)" },
+		{ text = "One flower on the shawl for every year. There's room yet.", by = { "ow_flowers" }, canon = "new", src = "Owner, Dec 23 (her grandmother's shawl)" },
+		{ text = "Nobody kept her name. So we bring her flowers.", by = { "ow_flowers" }, canon = "derived", src = "VI (the mother without a name; the end of the war)" },
+		{ text = "Rain takes the ribbon off the spear. I bring a new one.", by = { "ow_flowers" }, canon = "new", src = "the old war's wood (the spear at the road's end)" },
+	},
+
 	fields = {
 		{ text = "They won't pass the last hedge. Sheep know more than most.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the flock keeps away from the wood)" },
 		{ text = "This fleece goes to Astorre. Best stall on the square.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the cloth seller of Astorre)" },

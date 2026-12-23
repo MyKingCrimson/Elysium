@@ -93,7 +93,7 @@ local notes: { [string]: string } = {
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
 type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }? }
 -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
--- for bent legs, meshes <model>_Sit and <model>_Work (models/items/drape_cuts.py)
+-- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py)
 
 local BENT = { "Sit", "Work" }
 
@@ -263,6 +263,8 @@ local gear: { [string]: { Piece } } = {
 	au_watch_2 = auWatch,
 	-- headscarf, shawl with a white stone of the road on a cord, a long patched skirt
 	wo_warner = worn({ { model = "NpcFoWomanScarf", part = "Head" }, { model = "NpcFoWoman", part = "UpperTorso" }, { model = "NpcFoWomanSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- flowers over the ear, her grandmother's shawl with a stitched flower for every year, a skirt green at the knees
+	ow_flowers = worn({ { model = "NpcFoFlowerHair", part = "Head" }, { model = "NpcFoFlowerShawl", part = "UpperTorso" }, { model = "NpcFoFlowerSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
 	-- a whole sheepskin, felt hood, bell and flute
 	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
 	-- straw hat with the first ears, skirt tucked up out of the stubble
@@ -348,6 +350,7 @@ local drawn: { [string]: Drawn } = {
 	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
 	wo_warner = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a7468"), legs = "HedgelaneLegs" },
+	ow_flowers = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("efe6d2"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
 	fi_shepherd = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f9a7a"), legs = "ShepherdLegs" },
 	fi_binder = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("f2ead6"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
 	fi_loader = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6d8b4"), legs = "LeatherBreeches", legsDye = Color3.fromHex("8a6a48") },

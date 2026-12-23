@@ -1,7 +1,7 @@
-"""Turns solved work (town-people/source/tim_game.py, as_game.py, hand_game.py and wood_game.py -> json) into roblox/lore/shared/LifeCraft.lua and, for the other
+"""Turns solved work (town-people/source/tim_game.py, as_game.py, hand_game.py, wood_game.py and flower_game.py -> json) into roblox/lore/shared/LifeCraft.lua and, for the other
 files, LifeCraftTwo.lua, LifeCraftThree.lua and LifeCraftFour.lua, which LifeCraft reads in: Roblox refuses a script of 200,000 characters or more.
 
-python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json> <hand_game.json> <wood_game.json>
+python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json> <hand_game.json> <wood_game.json> <flower_game.json>
 Keys that lie on the straight line between their neighbours are left out: what is lost stays under TOL.
 """
 import json
@@ -17,13 +17,15 @@ NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole
          "PropScrubBrush": "scrub_brush", "PropSudsPail": "suds_pail", "PropHandBell": "hand_bell", "PropClothRod": "cloth_rod", "PropClothPiece": "cloth_piece",
          "PropHammer": "hammer", "PropIron": "iron", "PropMallet": "mallet", "PropBroom": "broom", "PropRake": "rake", "PropCoin": "coin", "PropTrowel": "trowel",
          "PropClothRoll": "cloth_bolt", "PropRingStaff": "ring_staff", "PropSquareGlass": "square_glass", "PropGlassPost": "glass_post",
-         "PropWoodStick": "wood_stick", "PropCrook": "crook", "PropSheaf": "sheaf", "PropBillets": "billets", "PropTurf": "turf", "PropCoalRake": "coal_rake", "PropSmokePot": "smoke_pot"}
+         "PropWoodStick": "wood_stick", "PropCrook": "crook", "PropSheaf": "sheaf", "PropBillets": "billets", "PropTurf": "turf", "PropCoalRake": "coal_rake", "PropSmokePot": "smoke_pot",
+         "PropFlowerBasket": "flower_basket", "PropEmptyBasket": "empty_basket", "PropPosy": "posy", "PropSpearRibbon": "spear_ribbon"}
 LAST = ("PropSquareGlass", "PropGlassPost")  # these stay standing when nobody is there (LifeWork stay): behind what is in the hands
 MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned
 BACK = {"roll": 4.5}  # studs from the solver's zero (the trunk) back to where they stand
 SAW = (4.25, 3.0)  # half the way between the two sawyers, height of the blade
 
 parts = [json.loads(pathlib.Path(path).read_text()) for path in sys.argv[1:5]]
+parts[3] |= json.loads(pathlib.Path(sys.argv[5]).read_text())  # she belongs to the woods too
 
 
 def flat(act: str, key: dict, tools: list[str]) -> list[tuple[str, float]]:

@@ -2829,14 +2829,23 @@ def _bunch_of(n: int, spread_: float, tall: float, seed: int) -> list:
     return out
 
 
-def flower_basket():
-    """The basket at its handle (0, 0, 0): red, white and blue flowers of the meadow heaped over the rim, two stems hanging out, and the new ribbon for the spear on the way."""
+def flower_basket(full: bool = True):
+    """The basket at its handle (0, 0, 0): red, white and blue flowers of the meadow heaped over the rim, two stems hanging out, and the new ribbon
+    for the spear on the way. Empty, for the way home: a few leaves and one petal on its cloth."""
     down = 1.02
-    base = _moved([_basket(0.62, 0.46), S.turned("Lining", "Cloth", [(0, 0.05), (0.54, 0.02)], 12, squash=0.78, fine_family=STEM), _bunch_of(16, 0.56, 0.3, 1),
-                   *[_rod(f"Stem{k}", (x, -0.3, 0.05), (x * 1.5, -0.66, -0.12), 0.025, STEM, "Cloth", 5) for k, x in enumerate((-0.25, 0.1, 0.3))]], (0, 0, -down), (0, 0, 0))
-    spare = S.bar("Spare", "Cloth", [(-0.2, -0.34, -down + 0.12), (-0.24, -0.52, -down + 0.06), (-0.22, -0.56, -down - 0.16), (-0.28, -0.52, -down - 0.42)], [(0.07, 0.015)] * 4, side=(1, 0, 0), square=3, fine_family=MADDER)
+    rest = [_bunch_of(16, 0.56, 0.3, 1), *[_rod(f"Stem{k}", (x, -0.3, 0.05), (x * 1.5, -0.66, -0.12), 0.025, STEM, "Cloth", 5) for k, x in enumerate((-0.25, 0.1, 0.3))]] if full else [
+        S.turned("Petal", "Cloth", [(0, 0.03), (0.09, 0)], 6, at=(0.2, -0.1, 0.08), fine_family=POPPY), *[_rod(f"Stem{k}", (x, 0.1 * k, 0.09), (x + 0.22, 0.12 * k - 0.14, 0.07), 0.025, STEM, "Cloth", 5) for k, x in enumerate((-0.3, 0.02))]]
+    base = _moved([_basket(0.62, 0.46), S.turned("Lining", "Cloth", [(0, 0.05), (0.54, 0.02)], 12, squash=0.78, fine_family=STEM if full else LINEN), rest], (0, 0, -down), (0, 0, 0))
+    spare = [S.bar("Spare", "Cloth", [(-0.2, -0.34, -down + 0.12), (-0.24, -0.52, -down + 0.06), (-0.22, -0.56, -down - 0.16), (-0.28, -0.52, -down - 0.42)], [(0.07, 0.015)] * 4, side=(1, 0, 0), square=3, fine_family=MADDER)] if full else []
     handle = S.bar("Handle", "Bone", [(-0.57, 0, -down - 0.04), (-0.52, 0, -0.36), (0, 0, 0), (0.52, 0, -0.36), (0.57, 0, -down - 0.04)], [(0.045, 0.035)] * 5, segs=5, square=2, fine_family=WICKER_DARK, smooth=1)
     return _prop([base, spare, handle])
+
+
+def spear_ribbon():
+    """The new ribbon as it sits on the shaft: wound twice, a knot in front (0, 0, 0 = the middle of the shaft), two long tails."""
+    wound = [S.loop(f"Turn{k}", "Cloth", lambda u, k=k: (0.115 * np.cos(2 * np.pi * u), 0.115 * np.sin(2 * np.pi * u), 0.05 - 0.1 * k + 0.02 * np.sin(2 * np.pi * u)), (0.055, 0.02), 9, 4, side=(0, 0, 1), square=6, families=[MADDER]) for k in range(2)]
+    tails = [S.bar(f"Tail{s}", "Cloth", [(0.02 * s, -0.13, 0), (0.12 * s, -0.17, -0.14), (0.1 * s, -0.13, -0.45), (0.19 * s, -0.16, -0.78 - 0.08 * s)], [(0.03, 0.03), (0.07, 0.016), (0.075, 0.014), (0.07, 0.01)], side=(1, 0, 0), square=3, fine_family=(MADDER, MADDER_DARK)[s > 0]) for s in (-1, 1)]
+    return _prop([wound, tails, S.turned("Knot", "Cloth", [(0, 0.07), (0.075, 0), (0, -0.07)], 7, at=(0, -0.14, 0), fine_family=MADDER)])
 
 
 def posy():
@@ -2848,7 +2857,7 @@ def posy():
 WOODFOLK = {"NpcFoFlowerShawl": flower_shawl, "NpcFoFlowerHair": flower_hair, "NpcFoFlowerSkirt": flower_skirt, "NpcFoWomanScarf": wood_woman_scarf, "NpcFoWoman": wood_woman, "NpcFoWomanSkirt": wood_woman_skirt, "NpcFoBindHat": binder_hat, "NpcFoBind": binder, "NpcFoBindSkirt": binder_skirt, "NpcFoLoadHat": loader_hat, "NpcFoLoad": loader, "NpcFoLoadBelt": loader_belt,
             "NpcFoCoal": coal_neck, "NpcFoCoalUp": lambda: coal_neck(1.0), "NpcFoStackCap": stacker_cap, "NpcFoStack": stacker, "NpcFoStackBelt": stacker_belt, "NpcFoWatchScarf": watcher_scarf, "NpcFoWatch": watcher, "NpcFoWatchSkirt": watcher_skirt, "NpcFoRake": raker, "NpcFoRakeCap": raker_cap, "NpcFoRakeCuff": raker_cuff, "NpcFoRakeBelt": raker_belt,
             "NpcFoKeepHat": keeper_hat, "NpcFoKeep": keeper, "NpcFoKeepBelt": keeper_belt}
-WOODFOLK_PROPS = {"PropFlowerBasket": flower_basket, "PropPosy": posy, "PropWoodStick": wood_stick, "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
+WOODFOLK_PROPS = {"PropFlowerBasket": flower_basket, "PropEmptyBasket": lambda: flower_basket(False), "PropSpearRibbon": spear_ribbon, "PropPosy": posy, "PropWoodStick": wood_stick, "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
 
 ITEMS = {**ASTORRE, **WOODFOLK, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,

@@ -498,5 +498,21 @@
 "NpcTiSawTwo": {
 "triangles": 312,
 "unit": "UpperTorso"
+},
+"NpcFoFlowerShawl": {
+"triangles": 536,
+"unit": "UpperTorso"
+},
+"NpcFoFlowerHair": {
+"triangles": 360,
+"unit": "Head"
+},
+"NpcFoFlowerSkirt": {
+"triangles": 686,
+"unit": "LowerTorso"
+},
+"NpcFoFlowerSkirt_Kneel": {
+"triangles": 2432,
+"unit": "LowerTorso"
 }
 }

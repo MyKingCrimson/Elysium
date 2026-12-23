@@ -33,7 +33,7 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
 	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number?,
-	gear: { Instance }?, cut: string?, loose: boolean? }
+	gear: { Instance }?, cut: string?, loose: boolean?, calm: number? }
 type Key = { at: number, pose: { [string]: { number } }, flow: boolean? }
 
 local movers: { [string]: any } = {}
@@ -453,6 +453,21 @@ local function recut(model: Model, a: Acting, cut: string, ease: number)
 	end
 end
 
+-- The smile goes while they do something solemn: the server gave the face a second mouth (NpcService, look.calm).
+local function calm(model: Model, a: Acting, goal: number, dt: number)
+	local was = a.calm or 0
+	if was == goal then
+		return
+	end
+	local new = was + math.clamp(goal - was, -dt / CFG.CalmSeconds, dt / CFG.CalmSeconds)
+	a.calm = new
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Decal") and d:GetAttribute("Calm") ~= nil then
+			d.Transparency = if d:GetAttribute("Calm") then 1 - new else new
+		end
+	end
+end
+
 -- True while somebody wears a cut that fits bent legs: their steps are not held short then (Locomotion.skirt).
 function M.loose(model: Model): boolean
 	return acting[model] ~= nil and acting[model].loose == true
@@ -507,7 +522,10 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	Fx.across(model)
-	recut(model, a, if act.sit then "Sit" elseif act.planted then "Work" else "", ease)
+	recut(model, a, if act.sit then "Sit" elseif act.kneel then "Kneel" elseif act.planted then "Work" else "", ease)
+	if model:GetAttribute("CalmMouth") then
+		calm(model, a, if act.solemn and ease > 0.5 then 1 else 0, dt)
+	end
 	if ease > 0 then
 		local t = if act.hands then (workClock(act, planOf(model, a, b, w), WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)

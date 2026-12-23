@@ -19,6 +19,7 @@ local Config = require(Lore:WaitForChild("LoreConfig")) :: any
 local Conditions = require(Lore:WaitForChild("LoreConditions")) :: any
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local RaceBodies = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
+local RaceAssetIds = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
 local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
 local ItemModels = require(ReplicatedStorage:WaitForChild("ItemModels")) :: any
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
@@ -503,6 +504,29 @@ local function wearCreature(rig: Model, id: string?, state: string): boolean
 	return ok
 end
 
+-- look.brows = the brows of another face; look.calm = the face whose mouth they get while they do something solemn (LifeShow fades it in).
+local function ownFace(rig: Model, look: any)
+	local function image(face: string, layer: string): string?
+		local id = RaceAssetIds.Faces["Face_" .. face .. "_" .. layer]
+		return if id then "rbxassetid://" .. id else nil
+	end
+	for _, d in ipairs(rig:GetDescendants()) do
+		if not d:IsA("Decal") then
+			continue
+		end
+		if look.brows and d.Name == RaceBodies.CFG.FacePrefix .. "Brows" then
+			d.Texture = image(look.brows, "Brows") or d.Texture
+		elseif look.calm and d.Name == RaceBodies.CFG.FacePrefix .. "Mouth" and image(look.calm, "Mouth") then
+			local second = d:Clone()
+			second.Texture, second.Transparency = image(look.calm, "Mouth") :: string, 1
+			d:SetAttribute("Calm", false)
+			second:SetAttribute("Calm", true)
+			second.Parent = d.Parent
+			rig:SetAttribute("CalmMouth", true)
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, worldLook: any, outfitId: string, creature: string?): Model?
 	local person, look = personLook(id, worldLook)
@@ -544,6 +568,9 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	local shirt = rig:FindFirstChildOfClass("Shirt")
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
+	end
+	if look and (look.brows or look.calm) then
+		ownFace(rig, look)
 	end
 	drawOwn(rig, id, outfitId)
 	hangGear(rig, id)

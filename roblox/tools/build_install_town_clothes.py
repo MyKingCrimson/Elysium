@@ -71,7 +71,7 @@ end
 -- 3. The cuts for bent legs wear the pictures of the piece they were cut from.
 local dressed, bare = 0, {}
 for _, d in ipairs(meshes:GetChildren()) do
-	local from = string.match(d.Name, "^(Npc%w+)_Sit$") or string.match(d.Name, "^(Npc%w+)_Work$")
+	local from = string.match(d.Name, "^(Npc%w+)_Sit$") or string.match(d.Name, "^(Npc%w+)_Work$") or string.match(d.Name, "^(Npc%w+)_Kneel$")
 	local base = from and meshes:FindFirstChild(from)
 	local look = base and base:FindFirstChildOfClass("SurfaceAppearance")
 	if from and d:IsA("MeshPart") then
