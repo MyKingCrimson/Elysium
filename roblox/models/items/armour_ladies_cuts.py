@@ -702,7 +702,7 @@ DRAPES = {f"{metal}{cut}Lady": [(f"{metal}{cut}LadySkirt", "#FFFFFF")] for metal
 CLOSED = ("IronDexLady", "PlatinumDexLady", "ColdIronArcaneLady")  # a hat or hood: only the hair below its edge shows
 HAIR = {f"{metal}{cut}Lady": W.HAIR.get(f"{metal}Lady", "all") if cut == "Med" else "cap" if f"{metal}{cut}Lady" in CLOSED else "all" for metal in SMITHS for cut in CUT_NAMES}
 HAIR.update(IronArcaneLady="none", ColdIronArcaneLady="none", CrimsonSteelArcaneLady="none")  # a veil or hood closes round the whole head: no hair shows
-EARS_HIDDEN = ("ColdIronArcaneLady", "ColdIronDexLady", *(f"{metal}MedLady" for metal in SMITHS if f"{metal}Lady" in W.EARS_HIDDEN))
+EARS_HIDDEN = ("ColdIronArcaneLady", "IronArcaneLady", "CrimsonSteelArcaneLady", "ColdIronDexLady", *(f"{metal}MedLady" for metal in SMITHS if f"{metal}Lady" in W.EARS_HIDDEN))
 EARS_ONLY = tuple(name for name in BUILDERS if name not in EARS_HIDDEN)
 HINGES = {}
 _T = S.tables(armour_head_fit.fitted(BUILDERS))
