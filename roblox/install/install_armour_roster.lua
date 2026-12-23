@@ -1404,9 +1404,11 @@ local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "ca
 	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
+-- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
 local function helmCut(char, helm)
 	local set, models = helm.look and helm.look.set, optional("ItemModels")
-	return set and models and models.cutOf(char, set) or set
+	local cut = set and models and models.cutOf(char, set)
+	return cut and models.available(cut .. "Helm") and cut or set
 end
 
 -- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be

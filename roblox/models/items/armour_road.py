@@ -101,7 +101,7 @@ def wayfarer_torso():
     """Boiled leather front and back over a wool shirt, laced at both sides so it fits anyone."""
     boiled = lambda c: stitched(c) + 0.030 * (noise(c.x, c.y, 1.3, 5) - 0.5) + groove(np.abs(c.P[..., 0]) * (c.P[..., 1] < 0) + 9 * (c.P[..., 1] > 0), 0.014, 0.012)
     parts = G.robe(look(WA_FIT, WA_FIT, WA_FIT, WA_WOOL, WA_TRIM, "shield", edged()), G.folds(14, 0.035), collar=False) + cowl(WA_COAT, WA_WOOL)
-    rows = [(-1.02, 1.06, 0.68), (-0.66, 1.02, 0.63), (-0.20, 1.03, 0.65), (0.25, 1.03, 0.665), (0.62, 1.0, 0.62), (0.80, 0.86, 0.53)]
+    rows = [(-0.84, 1.035, 0.655), (-0.62, 1.02, 0.63), (-0.20, 1.03, 0.65), (0.25, 1.03, 0.665), (0.62, 1.0, 0.62), (0.80, 0.86, 0.53)]
     for name, span in (("Front", (-72, 72)), ("Back", (108, 252))):
         parts.append(limb(name, rows, span, 5, us=11, vs=6, tone=WA_COAT, rims="btlr", back=True, thick=0.05, relief=boiled, low=lambda th: -0.10 * np.clip(1 - near(th, 0) / 60, 0, 1)))
     yoke = limb("Yoke", [(0.30, 1.055, 0.70), (0.58, 1.03, 0.665), (0.80, 0.90, 0.56)], (112, 248), 5, us=9, vs=3, tone=WA_TRIM, rims="btlr", back=True, thick=0.03, relief=stitched)
@@ -178,7 +178,7 @@ def warden_torso():
         front = (c.P[..., 1] < 0) * smooth(0.60, 0.52, c.P[..., 2])
         c.gold = front * np.maximum(c.stone, c.kerb)
         return fold(c) * (1 - 0.7 * c.gold) + 0.014 * c.gold + border(c, 0.050, 0.014, 0.012)[0]
-    cut = [(-1.12, 1.06, 0.70), (-0.62, 0.99, 0.645), (-0.20, 0.99, 0.65), (0.30, 0.98, 0.665), (0.66, 0.94, 0.62), (0.84, 0.74, 0.50)]
+    cut = [(-0.86, 1.02, 0.665), (-0.62, 0.99, 0.645), (-0.20, 0.99, 0.65), (0.30, 0.98, 0.665), (0.66, 0.94, 0.62), (0.84, 0.74, 0.50)]
     for name, span in (("SurcoatFront", (-60, 60)), ("SurcoatBack", (120, 240))):
         parts.append(limb(name, cut, span, 5, us=13, vs=6, tone=WD_SAGE, rims="btlr", back=True, thick=0.04, relief=road, bulge=lambda th, z: -0.03 * A.window(th, 180, 44, 14), layers=lambda c, h: [(G.rim_of(c, 0.046), WD_GOLD), (c.gold, WD_GOLD)]))
     collar = limb("Gorget", [(0.60, 0.90, 0.655), (0.74, 0.84, 0.66), (0.88, 0.755, 0.65), (0.98, 0.76, 0.68)], FULL, 3.2, us=19, vs=4, tone=WD_STEEL, rims="bt", back=True, thick=0.045, low=lambda th: -0.13 * np.clip(1 - near(th, 0) / 40, 0, 1), relief=edged(sides="bt"), layers=trim(WD_GOLD, "bt"))
