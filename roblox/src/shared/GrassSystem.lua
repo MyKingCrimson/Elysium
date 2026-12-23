@@ -59,6 +59,8 @@
 --     stubble, throws a few clippings and lets them grow back (CFG.Cut).
 --   * Bloom: GrassSystem.bloom(position, radius, seconds) opens extra flowers
 --     for a while (healing magic).
+--   * Clearings: GrassSystem.clear(position, radius) -> id keeps the grass short and sparse
+--     around a spot until GrassSystem.unclear(id) (Alchemy flowers stay findable).
 --   * Impulses: GrassSystem.impulse(position, radius, strength, seconds) sends
 --     one ring of bent grass outward (spell bursts, landings, heavy hits).
 --   * Motes: a single capped emitter of drifting glow motes follows the player
@@ -582,15 +584,16 @@ local function covered(pos)
 	return v
 end
 
--- Returns position, solid, colour, and the facet's Ground kind (nil when it has none).
+-- Returns position, solid, colour, and the facet's Ground kind (nil when it has none). A bare spot
+-- also returns, fifth, why it is bare and the part hit (read by Grass.probe; growing ignores them).
 local function groundAt(x, z, topY)
 	local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
-	if not hit then return nil, false end
-	if hit.Normal.Y < CFG.MaxSlope then return nil, true end
+	if not hit then return nil, false, nil, nil, "nohit" end
 	local inst = hit.Instance
+	if hit.Normal.Y < CFG.MaxSlope then return nil, true, nil, nil, "steep", inst end
 	local color
 	if inst:IsA("Terrain") then
-		if not GREEN_MATERIALS[hit.Material] then return nil, true end
+		if not GREEN_MATERIALS[hit.Material] then return nil, true, nil, nil, "terrainmat", inst end
 		-- each green terrain material has its own colour (meadow Grass, dry upland LeafyGrass)
 		color = terrainGrass[hit.Material]
 		if not color then
@@ -598,19 +601,20 @@ local function groundAt(x, z, topY)
 			terrainGrass[hit.Material] = color
 		end
 	elseif inst:IsA("BasePart") then
-		if inst.Transparency > 0.5 then return nil, true end
-		if BARE_MATERIALS[hit.Material] then return nil, true end
+		if inst.Transparency > 0.5 then return nil, true, nil, nil, "clear", inst end
+		if BARE_MATERIALS[hit.Material] then return nil, true, nil, nil, "material", inst end
 		local kind = Biomes and groundKind(inst)
 		if kind then
-			if not CFG.Ground.Kinds[kind] then return nil, true end
+			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
 		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then
-			return nil, true
+			return nil, true, nil, nil, "colour", inst
 		end
-		if noGrass(inst) or not isGround(inst) then return nil, true end
-		if covered(hit.Position) then return nil, true end
+		if noGrass(inst) then return nil, true, nil, nil, "nograss", inst end
+		if not isGround(inst) then return nil, true, nil, nil, "notground", inst end
+		if covered(hit.Position) then return nil, true, nil, nil, "covered", inst end
 		return hit.Position, true, inst.Color, kind
 	else
-		return nil, true
+		return nil, true, nil, nil, "other", inst
 	end
 	return hit.Position, true, color
 end
@@ -973,6 +977,40 @@ local function cutFactor(b, now)
 	return C.To + (1 - C.To) * math.max(0, grown)
 end
 
+-- Clearings (Grass.clear): short, sparse grass around a spot, such as an Alchemy flower, so a
+-- small find is not drowned by tall blades. Kept in a 16-stud grid; each blade caches its factor
+-- until the clearings change (clearVersion).
+local CLEAR_CELL = 16
+local clearGrid = {} -- [cellKey] = { clearing, ... }
+local clearById = {}
+local clearVersion, clearNext = 0, 0
+local function clearCellKey(cx, cz) return cx * 65536 + cz end
+local function clearFactor(b)
+	if b.cv == clearVersion then return b.cf end
+	local f = 1
+	local x, z = b.pos.X, b.pos.Z
+	local list = clearGrid[clearCellKey(math.floor(x / CLEAR_CELL), math.floor(z / CLEAR_CELL))]
+	if list then
+		for _, c in ipairs(list) do
+			local dx, dz = x - c.x, z - c.z
+			local d2 = dx * dx + dz * dz
+			if d2 < c.r * c.r then
+				local t = math.sqrt(d2) / c.r -- 0 at the centre, 1 at the rim
+				local keep = 0.3 + 0.7 * t -- sparser towards the centre
+				local g
+				if (b.phase * 7.919) % 1 > keep then
+					g = 0.04 -- this blade sinks out of sight
+				else
+					g = 0.3 + 0.7 * t ^ 1.3 -- and shorter: a soft falloff, not a mown circle
+				end
+				if g < f then f = g end
+			end
+		end
+	end
+	b.cv, b.cf = clearVersion, f
+	return f
+end
+
 -- Size and Color are only written when they change: resizing a MeshPart is
 -- far dearer than moving it, and pooled parts often come back already right.
 local sizedAs = setmetatable({}, { __mode = "k" })
@@ -1092,7 +1130,7 @@ local function workChunk(k, ch, stopAt)
 		if b.top then setColor(b.top, color) end
 		b.lodH = curved and 1 or l.height
 		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, now))
+		applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
 		if l.noFlowers then
 			if b.fpart then
 				giveFlower(b.fpart)
@@ -1113,7 +1151,7 @@ local function workChunk(k, ch, stopAt)
 		dressBlade(b, bandColor(b, l), curved)
 		b.lodH = curved and 1 or l.height
 		b.hShown = b.h * l.height
-		applyHeight(b, b.hShown * cutFactor(b, now))
+		applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
 		b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
 		if b.flower and not l.noFlowers then dressFlower(b) end
 		nb = pose(b, lx, lz, 0, workParts, workCFrames, nb)
@@ -1578,7 +1616,7 @@ local function housekeeping(now, n)
 			table.remove(cutList, cutCursor)
 		else
 			local factor = cutFactor(b, now)
-			applyHeight(b, b.hShown * factor)
+			applyHeight(b, b.hShown * factor * clearFactor(b))
 			ch.settled = false
 			if factor >= 1 then table.remove(cutList, cutCursor) end
 		end
@@ -2016,7 +2054,7 @@ function Grass.cut(position, radius)
 		if b.cutAt and now - b.cutAt < C.Delay then return end -- already stubble
 		local fresh = b.cutAt == nil
 		b.cutAt = now
-		applyHeight(b, b.hShown * C.To)
+		applyHeight(b, b.hShown * C.To * clearFactor(b))
 		ch.settled = false
 		if fresh then table.insert(cutList, { b = b, ch = ch }) end
 		if bits > 0 and #clippings < C.MaxClippings then
@@ -2057,6 +2095,78 @@ function Grass.bloom(position, radius, seconds)
 		b.ax = nil -- pose the new flower head on the next step
 		table.insert(bloomList, { b = b, t0 = now, untilT = untilT })
 	end)
+end
+
+-- Keeps the grass short and sparse within `radius` (1..6 studs) of `position` until Grass.unclear(id):
+-- shorter and thinner towards the centre with a soft rim. Returns an id. Used by AlchemyClient so a
+-- flower is not hidden in tall grass. Works before Grass.start too (blades grown later read it).
+function Grass.clear(position, radius)
+	if typeof(position) ~= "Vector3" then return nil end
+	radius = math.clamp(tonumber(radius) or 3, 1, 6)
+	clearNext += 1
+	local c = { id = clearNext, x = position.X, y = position.Y, z = position.Z, r = radius, cells = {} }
+	for cx = math.floor((c.x - radius) / CLEAR_CELL), math.floor((c.x + radius) / CLEAR_CELL) do
+		for cz = math.floor((c.z - radius) / CLEAR_CELL), math.floor((c.z + radius) / CLEAR_CELL) do
+			local k = clearCellKey(cx, cz)
+			local list = clearGrid[k]
+			if not list then
+				list = {}
+				clearGrid[k] = list
+			end
+			table.insert(list, c)
+			table.insert(c.cells, k)
+		end
+	end
+	clearById[c.id] = c
+	clearVersion += 1
+	if started then
+		local now = os.clock()
+		eachBladeNear(position, radius + 0.5, function(b, ch)
+			applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
+			ch.settled = false
+		end)
+	end
+	return c.id
+end
+
+function Grass.unclear(id)
+	local c = id and clearById[id]
+	if not c then return end
+	clearById[id] = nil
+	for _, k in ipairs(c.cells) do
+		local list = clearGrid[k]
+		if list then
+			local i = table.find(list, c)
+			if i then table.remove(list, i) end
+			if #list == 0 then clearGrid[k] = nil end
+		end
+	end
+	clearVersion += 1
+	if started then
+		local now = os.clock()
+		eachBladeNear(Vector3.new(c.x, c.y, c.z), c.r + 0.5, function(b, ch)
+			applyHeight(b, b.hShown * cutFactor(b, now) * clearFactor(b))
+			ch.settled = false
+		end)
+	end
+end
+
+-- Debug: would grass grow at (x, z)? topY is where the downward ray starts (in play: the player's
+-- height + 120); by default just above the highest solid surface there, so a roof is judged as a
+-- roof. Returns grows, reason ("grow" or why it is bare), the part hit and the ground position.
+-- Works in Edit mode too (nothing streams out there), for whole-map audits.
+function Grass.probe(x, z, topY)
+	if not topY then
+		local top = workspace:Raycast(Vector3.new(x, 3000, z), Vector3.new(0, -6000, 0), rayParams)
+		if not top then return false, "nohit", nil, nil end
+		topY = top.Position.Y + 5
+	end
+	local pos, _, _, _, why, inst = groundAt(x, z, topY)
+	if pos then
+		local hit = workspace:Raycast(Vector3.new(x, topY, z), Vector3.new(0, -600, 0), rayParams)
+		return true, "grow", hit and hit.Instance, pos
+	end
+	return false, why, inst, nil
 end
 
 function Grass.stats()
