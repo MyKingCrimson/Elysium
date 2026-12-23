@@ -223,7 +223,7 @@ script(RS, "ModuleScript", "FaceItemVisuals", [=[
 --!strict
 -- Purpose: puts a beard and face items on a character's head, and fits them to the armour worn (server and previews).
 -- Dependencies: ReplicatedStorage.FaceItems, ReplicatedStorage.FaceItemMeshes (imported MeshParts).
--- Public API: wear(char, look, dye, skin), clear(char), fit(char, overPlate, hidden).
+-- Public API: wear(char, look, dye, skin), clear(char), fit(char, overPlate, hidden, openHelm).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -318,18 +318,21 @@ function Visuals.wear(char: Model, look: any, dye: Color3, skin: Color3)
 	model.Parent = char
 end
 
-local function setHidden(char: Model, hidden: boolean)
+-- openHelm: an open helm or a diadem lies where brow items go, so only those hide.
+local function setHidden(char: Model, hidden: boolean, openHelm: boolean?)
 	local model = char:FindFirstChild(CFG.ModelName)
 	if not model then return end
 	for _, p in ipairs(model:GetChildren()) do
 		if p:IsA("BasePart") then
-			p.Transparency = if hidden then 1 elseif string.match(p.Name, "_Glass$") then CFG.GlassClear else 0
+			local item = openHelm and FaceItems.WearById[string.match(p.Name, "^Wear_(%w+)_") or ""]
+			local covered = hidden or (item and item.where == "brow")
+			p.Transparency = if covered then 1 elseif string.match(p.Name, "_Glass$") then CFG.GlassClear else 0
 		end
 	end
 end
 
--- Called whenever the armour changes. overPlate: a chestpiece is worn; hidden: a closed helm is.
-function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean)
+-- Called whenever the armour changes. overPlate: a chestpiece is worn; hidden: a closed helm is; openHelm: an open one is.
+function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean, openHelm: boolean?)
 	if (char:GetAttribute(CFG.PlateAttr) == true) ~= overPlate then
 		char:SetAttribute(CFG.PlateAttr, overPlate)
 		local model = char:FindFirstChild(CFG.ModelName)
@@ -340,7 +343,7 @@ function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean)
 			Visuals.wear(char, { beard = beard.id, wears = wears }, model:GetAttribute("Dye"), model:GetAttribute("Skin"))
 		end
 	end
-	setHidden(char, hidden)
+	setHidden(char, hidden, openHelm)
 end
 
 return Visuals
@@ -442,7 +445,7 @@ store.Name = "FaceItemMeshes"
 store.Parent = RS
 local leftovers = {}
 for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("MeshPart") and (string.match(d.Name, "^Beard_%w+_%a+$") or string.match(d.Name, "^Wear_%w+_%a+$")) then
+	if d:IsA("MeshPart") and ((string.match(d.Name, "^Beard_%w+_%a+$") or string.match(d.Name, "^Wear_%w+_%a+$")) or string.match(d.Name, "^HairCap_%w+$")) then
 		local old = store:FindFirstChild(d.Name)
 		if old then old:Destroy() end
 		local top = d:FindFirstAncestorWhichIsA("Model")
@@ -524,7 +527,8 @@ end
 	local faceVisuals, helm = game:GetService("ReplicatedStorage"):FindFirstChild("FaceItemVisuals"), EQ.itemAt(equipment, "Helmet")
 	if faceVisuals then
 		local closed = helm and helm.hidesHair == true and not (helm.look and helm.look.hood)
-		require(faceVisuals).fit(char, EQ.itemAt(equipment, "Chest") ~= nil, closed == true)
+		local open = char:GetAttribute("ElysiumHairCap") ~= nil -- [ElysiumHairCaps] a female cut that leaves the face free
+		require(faceVisuals).fit(char, EQ.itemAt(equipment, "Chest") ~= nil, closed == true and not open, open)
 	end
 	return model
 ]=] },

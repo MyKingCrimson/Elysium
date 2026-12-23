@@ -2,7 +2,7 @@
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
     HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6),
-    HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
+    HAIR_CAP=1 (as worn under an open helm, with a plain helm; HAIR_HELM=<file from check_caps.py> for a real one), HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import caps  # noqa: E402
 import kit  # noqa: E402
 import styles  # noqa: E402
 
@@ -174,6 +175,41 @@ def armour(style: str) -> list:
     return list(keep)
 
 
+def helm():
+    """A plain open helm of the size every open helm in the game has."""
+    a, b, y0 = caps.SHELL
+    verts, faces, n = [], [], 48
+    real = os.environ.get("HAIR_HELM")
+    if real:
+        d = np.load(real)
+        verts, faces = d["v"].tolist(), d["f"].tolist()
+    rows = [(caps.BAND, 1), (.42, 1)] + [(.42 + (caps.DOME - .42) * math.sin(t * math.pi / 16), math.cos(t * math.pi / 16)) for t in range(1, 9)]
+    for z, k in [] if real else rows:
+        verts += [(a * k * math.sin(2 * math.pi * i / n), y0 - b * k * math.cos(2 * math.pi * i / n), z) for i in range(n)]
+    for r in range(0 if real else len(rows) - 1):
+        faces += [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for i in range(n)]
+    me = bpy.data.meshes.new("Helm")
+    me.from_pydata(verts, [], faces)
+    me.shade_smooth()
+    me.materials.append(material("Helm", lin("#8f8a80"), .4, False, .5))
+    ob = bpy.data.objects.new("Helm", me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def under_helm(hair: kit.Hair) -> kit.Hair:
+    """The style as HairVisuals shows it with ElysiumHairCap = "cap"."""
+    cap = caps.capped(hair)
+    if cap.mode == "all":
+        return hair
+    for c in kit.CHANNELS:
+        if c not in cap.keep:
+            hair.v[c], hair.f[c], hair.c[c] = [], [], []
+    if cap.mode == "low":
+        hair.v["Hair"], hair.f["Hair"], hair.c["Hair"] = cap.v.tolist(), cap.f, cap.c.tolist()
+    return hair
+
+
 def box(size, at, mat):
     bpy.ops.mesh.primitive_cube_add(size=1, location=at)
     ob = bpy.context.object
@@ -212,6 +248,9 @@ def render(name: str, out: Path):
     st = styles.STYLES[name]
     sc = scene()
     hair = styles.build(name)
+    capped = os.environ.get("HAIR_CAP") == "1"
+    if capped:
+        hair = under_helm(hair)
     i = list(styles.STYLES).index(name)
     skin = st.get("skin") or SKINS[i % len(SKINS)]
     dye = DYES[st.get("dye", "brown")]
@@ -221,7 +260,7 @@ def render(name: str, out: Path):
         skin, dye = people[0], DYES[people[1]]
     face = ["Steady", "Keen", "Hooded", "Bright", "Stern", "Sly", "Weary", "Proud", "Grim", "Gentle"][i % 10]
     long = min([v[2] for c in kit.CHANNELS for v in hair.v[c]] or [0])
-    parts = [head_object(skin, face, dye)]
+    parts = [head_object(skin, face, dye)] + ([helm()] if capped else [])
     if os.environ.get("HAIR_ARMOUR"):
         parts += armour(os.environ["HAIR_ARMOUR"])
     parts += [race_part(*p) for p in people[2]] if people else []

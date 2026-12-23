@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: puts a beard and face items on a character's head, and fits them to the armour worn (server and previews).
 -- Dependencies: ReplicatedStorage.FaceItems, ReplicatedStorage.FaceItemMeshes (imported MeshParts).
--- Public API: wear(char, look, dye, skin), clear(char), fit(char, overPlate, hidden).
+-- Public API: wear(char, look, dye, skin), clear(char), fit(char, overPlate, hidden, openHelm).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -96,18 +96,21 @@ function Visuals.wear(char: Model, look: any, dye: Color3, skin: Color3)
 	model.Parent = char
 end
 
-local function setHidden(char: Model, hidden: boolean)
+-- openHelm: an open helm or a diadem lies where brow items go, so only those hide.
+local function setHidden(char: Model, hidden: boolean, openHelm: boolean?)
 	local model = char:FindFirstChild(CFG.ModelName)
 	if not model then return end
 	for _, p in ipairs(model:GetChildren()) do
 		if p:IsA("BasePart") then
-			p.Transparency = if hidden then 1 elseif string.match(p.Name, "_Glass$") then CFG.GlassClear else 0
+			local item = openHelm and FaceItems.WearById[string.match(p.Name, "^Wear_(%w+)_") or ""]
+			local covered = hidden or (item and item.where == "brow")
+			p.Transparency = if covered then 1 elseif string.match(p.Name, "_Glass$") then CFG.GlassClear else 0
 		end
 	end
 end
 
--- Called whenever the armour changes. overPlate: a chestpiece is worn; hidden: a closed helm is.
-function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean)
+-- Called whenever the armour changes. overPlate: a chestpiece is worn; hidden: a closed helm is; openHelm: an open one is.
+function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean, openHelm: boolean?)
 	if (char:GetAttribute(CFG.PlateAttr) == true) ~= overPlate then
 		char:SetAttribute(CFG.PlateAttr, overPlate)
 		local model = char:FindFirstChild(CFG.ModelName)
@@ -118,7 +121,7 @@ function Visuals.fit(char: Model, overPlate: boolean, hidden: boolean)
 			Visuals.wear(char, { beard = beard.id, wears = wears }, model:GetAttribute("Dye"), model:GetAttribute("Skin"))
 		end
 	end
-	setHidden(char, hidden)
+	setHidden(char, hidden, openHelm)
 end
 
 return Visuals

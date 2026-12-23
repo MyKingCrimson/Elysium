@@ -5,8 +5,8 @@ Run from anywhere:  python3 roblox/tools/build_install_hair.py
 
 In Studio, EDIT mode: import the hair_pack_*.fbx files (3D Importer, no single mesh) from roblox/models/hair/export.py,
 then run the installer. It
-  1. writes ReplicatedStorage.HairShapes, HairData, HairVisuals, HairSway and StarterPlayerScripts.HairClient;
-  2. moves every imported MeshPart named Hair_<Style>_<Channel> into ReplicatedStorage.HairMeshes and lists missing ones;
+  1. writes ReplicatedStorage.HairShapes, HairData, HairCaps, HairVisuals, HairSway and StarterPlayerScripts.HairClient;
+  2. moves every imported MeshPart named Hair_<Style>_<Channel> or HairCap_<Style> into ReplicatedStorage.HairMeshes and lists missing ones;
   3. patches RaceBodies, ArmorVisuals, EquipmentService, MenuClient, AdminServer, AdminClient in place (marker [ElysiumHair]).
 Safe to run again. Report: ServerStorage.HairInstallReport. NPC hair rides in install_lore.lua (NpcHair, NpcService).
 """
@@ -144,6 +144,8 @@ PATCHES = [
     (ARMOR, "function ArmorVisuals.setHairHidden(char, hidden)\n", "after",
      "\tlocal hairVisuals = game:GetService(\"ReplicatedStorage\"):FindFirstChild(\"HairVisuals\") -- [ElysiumHair]\n"
      "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n"),
+    (ARMOR, "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n", "after",
+     "\thidden = hidden or char:GetAttribute(\"ElysiumHairCap\") == \"cap\" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes\n"),
     (EQUIP, 'local RACEBODY = require(ReplicatedStorage:WaitForChild("RaceBodies"))\n', "after",
      'local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) -- [ElysiumHair]\n'),
     (EQUIP, "\t-- install an upgrade in a body slot: returns ok, reason\n", "before", SET_HAIR),
@@ -206,7 +208,7 @@ store.Name = "HairMeshes"
 store.Parent = RS
 local leftovers = {}
 for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("MeshPart") and string.match(d.Name, "^Hair_%w+_%a+$") then
+	if d:IsA("MeshPart") and (string.match(d.Name, "^Hair_%w+_%a+$") or string.match(d.Name, "^HairCap_%w+$")) then
 		local old = store:FindFirstChild(d.Name)
 		if old then old:Destroy() end
 		local top = d:FindFirstAncestorWhichIsA("Model")
@@ -273,7 +275,7 @@ print("[ElysiumHair] done: see ServerStorage.HairInstallReport")
 
 
 def build():
-    modules = "".join(f'script(RS, "ModuleScript", "{n}", {long_string((HAIR / f"{n}.lua").read_text())})\n' for n in ("HairShapes", "HairData", "HairVisuals", "HairSway"))
+    modules = "".join(f'script(RS, "ModuleScript", "{n}", {long_string((HAIR / f"{n}.lua").read_text())})\n' for n in ("HairShapes", "HairData", "HairCaps", "HairVisuals", "HairSway"))
     modules += f'script(game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts"), "LocalScript", "HairClient", {long_string((HAIR / "HairClient.client.lua").read_text())})\n'
     rows = "".join(f'\t{{ where = "{w}", anchor = {long_string(a)}, mode = "{m}", text = {long_string(t)} }},\n' for w, a, m, t in PATCHES)
     OUT.write_text(INSTALLER.replace("@MODULES@", modules).replace("@PATCHES@", rows))

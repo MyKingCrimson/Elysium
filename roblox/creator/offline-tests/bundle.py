@@ -18,7 +18,7 @@ pathlib.Path(OUT).write_text("\n".join(parts))
 
 ROOT = HERE.parents[1]
 FILES = {n: f"src/shared/{n}.lua" for n in ("ElysiumTheme", "ElysiumUI", "QualityConfig", "QualityService", "BodyData", "EquipmentData", "ArmorVisuals", "RaceData", "CharacterPreview")}
-FILES |= {n: hair.FILES[n] for n in hair.FILES if n in ("RaceTorsoData", "HairShapes", "HairData", "HairVisuals", "HairSway", "FaceItemShapes", "FaceItems", "FaceItemVisuals", "RaceLookData", "RaceAssetIds", "RaceBodies")}
+FILES |= {n: hair.FILES[n] for n in hair.FILES if n in ("RaceTorsoData", "HairShapes", "HairData", "HairCaps", "HairVisuals", "HairSway", "FaceItemShapes", "FaceItems", "FaceItemVisuals", "RaceLookData", "RaceAssetIds", "RaceBodies")}
 FILES |= {n: f"creator/{n}.lua" for n in ("CreatorOptions", "CreatorStage", "CharacterCreator")}
 screen = [(HERE / "roblox_stub.luau").read_text()]
 for name, rel in FILES.items():

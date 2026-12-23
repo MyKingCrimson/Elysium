@@ -365,7 +365,7 @@ function S.onCharacter(player, char)
 		if d:IsA("Accessory") then
 			task.defer(function()
 				local cur = api.current(player)
-				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look)) end
+				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look, char)) end
 			end)
 		end
 	end)

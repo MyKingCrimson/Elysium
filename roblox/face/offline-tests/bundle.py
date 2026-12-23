@@ -8,7 +8,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ("ElysiumTheme", "ElysiumUI", "QualityConfig", "QualityService", "BodyData", "EquipmentData", "ArmorVisuals", "RaceLookData", "RaceAssetIds", "RaceBodies")
 FILES = {n: f"src/shared/{n}.lua" for n in SHARED}
-FILES |= {n: f"hair/{n}.lua" for n in ("HairShapes", "HairData", "HairVisuals")}
+FILES |= {n: f"hair/{n}.lua" for n in ("HairShapes", "HairData", "HairCaps", "HairVisuals")}
 FILES |= {n: f"face/{n}.lua" for n in ("FaceItemShapes", "FaceItems", "FaceItemVisuals", "FaceItemPanel")}
 FILES |= {"NpcWorld": "lore/NpcWorld.lua", "LoreConfig": "lore/LoreConfig.lua"}
 parts = [(ROOT / "creator/offline-tests/roblox_stub.luau").read_text()]

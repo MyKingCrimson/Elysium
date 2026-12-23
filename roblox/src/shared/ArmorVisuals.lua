@@ -275,6 +275,7 @@ end
 function ArmorVisuals.setHairHidden(char, hidden)
 	local hairVisuals = game:GetService("ReplicatedStorage"):FindFirstChild("HairVisuals") -- [ElysiumHair]
 	if hairVisuals then require(hairVisuals).setHidden(char, hidden) end
+	hidden = hidden or char:GetAttribute("ElysiumHairCap") == "cap" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes
 	for _, acc in ipairs(char:GetChildren()) do
 		if acc:IsA("Accessory") and isHair(acc) then
 			for _, p in ipairs(acc:GetDescendants()) do
@@ -330,7 +331,8 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 	local faceVisuals, helm = game:GetService("ReplicatedStorage"):FindFirstChild("FaceItemVisuals"), EQ.itemAt(equipment, "Helmet")
 	if faceVisuals then
 		local closed = helm and helm.hidesHair == true and not (helm.look and helm.look.hood)
-		require(faceVisuals).fit(char, EQ.itemAt(equipment, "Chest") ~= nil, closed == true)
+		local open = char:GetAttribute("ElysiumHairCap") ~= nil -- [ElysiumHairCaps] a female cut that leaves the face free
+		require(faceVisuals).fit(char, EQ.itemAt(equipment, "Chest") ~= nil, closed == true and not open, open)
 	end
 	return model
 end

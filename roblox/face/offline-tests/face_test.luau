@@ -105,6 +105,14 @@ for _, p in ipairs(model:GetChildren()) do assert(p.Transparency == 1) end
 Visuals.fit(char, false, false)
 assert(glass() == Face.CFG.GlassClear)
 
+-- an open helm hides what lies on the brow and nothing else
+dress({ wears = { "RoseGlasses", "GrownBand" } })
+model = char:FindFirstChild(Face.CFG.ModelName)
+Visuals.fit(char, false, false, true)
+assert(glass() == Face.CFG.GlassClear and model:FindFirstChild("Wear_GrownBand_Matte").Transparency == 1)
+Visuals.fit(char, false, false)
+assert(model:FindFirstChild("Wear_GrownBand_Matte").Transparency == 0)
+
 -- the circlet of a people goes under a brow item and comes back
 local parts = Instance.new("Model", char)
 parts.Name = Face.CFG.RaceParts

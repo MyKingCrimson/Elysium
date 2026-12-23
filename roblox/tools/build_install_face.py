@@ -130,7 +130,8 @@ PATCHES = [
      "\tlocal faceVisuals, helm = game:GetService(\"ReplicatedStorage\"):FindFirstChild(\"FaceItemVisuals\"), EQ.itemAt(equipment, \"Helmet\")\n"
      "\tif faceVisuals then\n"
      "\t\tlocal closed = helm and helm.hidesHair == true and not (helm.look and helm.look.hood)\n"
-     "\t\trequire(faceVisuals).fit(char, EQ.itemAt(equipment, \"Chest\") ~= nil, closed == true)\n"
+     "\t\tlocal open = char:GetAttribute(\"ElysiumHairCap\") ~= nil -- [ElysiumHairCaps] a female cut that leaves the face free\n"
+     "\t\trequire(faceVisuals).fit(char, EQ.itemAt(equipment, \"Chest\") ~= nil, closed == true and not open, open)\n"
      "\tend\n"
      "\treturn model\n"),
     (EQUIP, 'local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) -- [ElysiumHair]\n', "after",
