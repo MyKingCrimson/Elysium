@@ -19,7 +19,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from creature_kit import GAP, Course, Limb, Pleats, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, roblox_axes, simplify, smooth_step, tube
+from creature_kit import GAP, Course, Limb, Mesh, Pleats, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, roblox_axes, simplify, smooth_step, tube
+from far_eye import Cluster, glow_mask
 from tiled_body import TiledBody
 import stooper_arms as fight
 
@@ -27,7 +28,7 @@ NAME = "Stooper"
 MAP_SIZE = 1024
 LIGHTER = {"Mid": .4, "Far": .13}  # shares of the triangles for further away
 ROOT = np.array((.2, -6.6, 3.0))  # the middle sleeper's HumanoidRootPart
-CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Skin": .24, "Brow": .12, "Blade": .05, "Spine": .04, "Thorn": .04, "Barb": .04, "Tip": .05, "Sheath": .06, "Lining": .03}  # studs the bake rays start outside a piece
+CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Skin": .24, "Brow": .12, "Blade": .05, "Spine": .04, "Thorn": .04, "Barb": .04, "Tip": .05, "Sheath": .06, "Lining": .03, "Eye": .02, "Around": .07}  # studs the bake rays start outside a piece
 CAGE_REST = .30
 SHARP = {"Skin": 180, "Brow": 180, "Leg": 88, "Palp": 100, "Blade": 60, "Tip": 60}  # degrees from where an edge stays crisp
 SHARP_REST = 80
@@ -55,6 +56,7 @@ KNEAD_ROWS, KNEAD_COLUMNS = (.30, .57, .84), 6  # the bones that knead them
 HEM = 4.02
 MANTLE_GRID, MANTLE_TRIANGLES = (130, 150), 2000  # drawn dense, then thinned out where it is flat, so every fold keeps a clean edge
 MANTLE_SHEET = (0, 0, 5.4, 9.5)
+EYES = dict(begin=(.15, -18.6, 6.6), towards=(.15, -7.6, 5.5), out=(-.05, -1, .05), size=.235, sizes=(1, .82, .70, .58, .46, .38, .30), seed=2, shape=(1.1, .9), shut=(5,), skin=("#4b4c4d", "#dccfbd"))
 MANTLE_FROM = -.14  # the folds begin this far up, under the plates of the head
 NOSE_IN = .5  # and are this much narrower there at the nose
 LEGS = ((3.8, 13.0, 4.0, 1.0, 5.4, -2.6, .36), (5.8, 12.0, 5.2, 4.4, 7.2, 3.6, .38), (7.8, 9.2, 4.4, 9.0, 6.4, 11.6, .34))
@@ -208,10 +210,13 @@ def worn_bones(brow, place) -> dict:
     return bones | {f"Knead{r + 1}{'ABCDEF'[c]}": (place(mantle(u, 2 * math.pi * c / KNEAD_COLUMNS)[0]), "Head") for r, u in enumerate(KNEAD_ROWS) for c in range(KNEAD_COLUMNS)}
 
 
-def add_worn_head(add, mesh, brow, place, size):
-    """Its two parts, for a parts() with add(name, mesh, draw, weigh)."""
+def add_worn_head(add, mesh, brow, place, size, clusters=()):
+    """Its two parts, for a parts() with add(name, mesh, draw, weigh). clusters = eyes in the folds."""
     add("Brow", mesh, brow.draw, lambda v: brow.weigh(lambda *q: brow.weights(*q, [("Head", 0)], .05, keel_name, lambda *_: "Head", 1, {}, 1.0)))
-    add("Mantle", mesh, functools.partial(draw_mantle, place=place, size=size, triangles=2600), functools.partial(weigh_mantle, place=place))
+    weigh = functools.partial(weigh_mantle, place=place)
+    for cluster in clusters:
+        weigh = cluster.still(weigh)
+    add("Mantle", mesh, functools.partial(draw_mantle, place=place, size=size, triangles=2600, clusters=clusters), weigh)
 
 
 def keel_name(i, a, b):
@@ -263,14 +268,16 @@ def mantle(u, th):
 LINING = ((.03, 1.01, .0), (.25, .86, .40), (.6, .84, 1.0), (.85, .74, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
 
 
-def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES, deep=1.0):
-    """place = moves points to where another creature wears the same folds, size = how much bigger they are there, deep = how wide the inside is."""
+def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES, deep=1.0, clusters=()):
+    """clusters = eyes that sit in the folds. place = moves points to where another creature wears the same folds, size = how much bigger they are there, deep = how wide the inside is."""
     nu, nv = (300, 420) if fine else MANTLE_GRID
     v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
     v = place(v)
     m.grid(nu, nv, lambda i, j: (v[i, j], mix(FOLD, g[i, j]), ROUGH["flesh"]), tuple(q * size for q in MANTLE_SHEET), closed=True, flip=True)
     if not fine:
         simplify(m, triangles)
+    for cluster in clusters:
+        cluster.cut(m, fine)
     # inside: a smooth bag that stays clear of the sleeper's head
     nv = 40 if fine else 16
     hem = mantle(1, 2 * math.pi * np.arange(nv) / nv)[0]
@@ -298,6 +305,25 @@ def weigh_mantle(v, place=lambda v: v):
             gap = np.abs((t * KNEAD_COLUMNS - c + KNEAD_COLUMNS / 2) % KNEAD_COLUMNS - KNEAD_COLUMNS / 2)
             w[f"Knead{r + 1}{'ABCDEF'[c]}"] = high * np.clip(1 - gap, 0, 1)
     return w
+
+
+def in_the_folds(place=lambda v: v, **eyes) -> Cluster:
+    """A cluster on these folds, wherever place moves them."""
+    m = Mesh()
+    nu, nv = 300, 420
+    v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
+    v = place(v)
+    m.grid(nu, nv, lambda i, j: (v[i, j], (g[i, j],) * 3, 0), MANTLE_SHEET, closed=True, flip=True)
+    found = Cluster.on(m, home="Head", weigh=None, **eyes)
+    inside = len(LINING) * 16 + 1
+    found.weigh = lambda v: {b: q[:len(v)] for b, q in weigh_mantle(np.concatenate([v, np.zeros((inside, 3))]), place).items()}
+    return found
+
+
+@functools.lru_cache(None)
+def eyes() -> Cluster:
+    """Under the tip of the hood."""
+    return in_the_folds(**EYES)
 
 
 # ---- the flat feelers
@@ -402,7 +428,7 @@ def skeleton() -> dict:
         bones |= fight.bones(weapon_arm(side))
     for name, spot, _, parent, _ in _swells():
         bones[name] = spot, parent
-    return bones
+    return bones | eyes().joints("Head")
 
 
 def _arm_stops():
@@ -510,7 +536,8 @@ def parts() -> list[dict]:
 
     add("Brow", "Front", BROW.draw, lambda v: BROW.weigh(brow_weights))
 
-    add("Mantle", "Front", draw_mantle, weigh_mantle)
+    add("Mantle", "Front", functools.partial(draw_mantle, clusters=[eyes()]), lambda v: eyes().still(weigh_mantle)(v))
+    jobs.extend(eyes().jobs("", "Front"))
 
     for i in range(3):
         for s, side in ((1, "Left"), (-1, "Right")):
@@ -548,11 +575,13 @@ def build(folder: Path) -> dict:
     for side in ARMS:
         tuck |= fight.tuck(weapon_arm(side))
         ways[side] = {bone: {k: [turn(p) for p in q] if k == "slide" else {"axis": turn(q["axis"]), "degrees": [round(d, 2) for d in q["degrees"]]} for k, q in way.items()} for bone, way in fight.moves(weapon_arm(side)).items()}
-    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
-                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees",
+    made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
+                         {"rootAboveGround": float(ROOT[2]), "eyes": eyes().told(), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees",
                           "fight": {"about": "How a gripping arm becomes a weapon, each arm by itself: at the shares of the change in `at`, how far every bone has slid (studs) and turned (degrees about axis, right-handed) from rest, "
                                              "straight in between. At 0 the arm is the gripping one. The pad stays unturned from its arm while the change is above 0.", "at": list(fight.KEYS), "kinds": {fight.SICKLE: "Sickle", fight.LASH: "Lash"}, "arms": ways}},
                          reach, LIGHTER, tuck=tuck)
+    glow_mask(folder, f"{NAME}_Front", [s for k in range(len(eyes().eyes)) for s in eyes().sheets(k)], ROOT, MAP_SIZE)
+    return made
 
 
 if __name__ == "__main__":

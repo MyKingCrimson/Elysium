@@ -22,13 +22,14 @@ import numpy as np
 import clinger
 import stooper
 from creature_kit import FLESH, GAP, ROUGH, Course, Limb, Mesh, Pleats, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, roblox_axes, simplify, smooth_path, smooth_step, tube
+from far_eye import Cluster, glow_mask
 from tiled_body import TiledBody
 
 NAME = "Cradle"
 MAP_SIZE = {"Tail": 1024, "Front": 1024, "Head": 1024, "Brood": 1024, "Larva": 1024}
 LIGHTER = {"Mid": .4, "Far": .12}  # shares of the triangles for further away
 ROOT = np.array((0, 0, 20.5))  # the middle of the curl
-CAGE = {"Tail": .5, "Front": .5, "Neck": .35, "Brow": .25, "Mantle": .5, "Pocket": .25, "Ball": .12, "Lash": .06, "Curl": .18, "Crown": .3, "Bud": .12, "Nail": .06, "Band": .25, "Lid": .1, "Gaze": .08}
+CAGE = {"Tail": .5, "Front": .5, "Neck": .35, "Brow": .25, "Mantle": .5, "Pocket": .25, "Ball": .12, "Lash": .06, "Curl": .18, "Crown": .3, "Bud": .12, "Nail": .06, "Band": .25, "Lid": .1, "Gaze": .08, "Eye": .05, "Around": .18}
 CAGE_REST = .2
 SHARP = {"Tail": 180, "Front": 180, "Curl": 180, "Brow": 180, "Lash": 88, "Nail": 88, "Ball": 50}
 SHARP_REST = 80
@@ -331,6 +332,9 @@ def pockets():
 
 
 POCKETS_ALL = pockets()
+CLUSTERS = (dict(begin=(1.6, -30, 28), towards=(1.7, -4.4, 27.4), out=(.1, -1, .05), size=.62, sizes=(1, .80, .66, .55, .42, .34), seed=5, shape=(1.5, .8), shut=(4,), skin=stooper.FOLD),
+            dict(begin=(-1.6, -30, 31), towards=(-1.2, -4, 29.6), out=(-.1, -1, .1), size=.42, sizes=(1, .70, .50, .40), seed=8, shape=(1.3, .8), shut=(2,), skin=stooper.FOLD, first=7))
+FIRST_EYE = dict(begin=(1.6, -30, 20.9), towards=(1.6, -5.7, 20.9), out=(.05, -1, .35), size=.62, sizes=(1,), seed=4, shut=(0,), skin=LARVA, raised=.02, first=11, plain=True)  # the unborn begins to see
 EYES = [k for k, q in enumerate(POCKETS_ALL) if not q[4]][::2]  # an eye lies there instead of an empty pocket
 OPEN_EYES = EYES[1:2]
 
@@ -462,7 +466,22 @@ def skeleton() -> dict:
     bones["Veil"] = LARVA_AT, "Root"
     for name, way in VEIL_WAYS.items():
         bones[name] = LARVA_AT + np.array(way) * VEIL_SIZE * .7, "Veil"
+    for cluster, parent in [(c, "Head") for c in head_eyes()] + [(first_eye(), "Crown")]:
+        bones |= cluster.joints(parent)
     return bones
+
+
+@functools.lru_cache(None)
+def head_eyes() -> list:
+    return [stooper.in_the_folds(head_place, **c) for c in CLUSTERS]
+
+
+@functools.lru_cache(None)
+def first_eye() -> Cluster:
+    m, (nu, nv) = Mesh(), (160, 240)
+    v, g = crown(np.linspace(.0005, .9995, nu)[:, None], np.arange(nv)[None] / nv)
+    m.grid(nu, nv, lambda i, j: (v[i, j], (0, 0, 0), 0), (0, 0, 9, 15), closed=True, flip=True)
+    return Cluster.on(m, weigh=lambda v: "Crown", home="Crown", **FIRST_EYE)
 
 
 VEIL_WAYS = {"VeilLeft": (1, 0, 0), "VeilRight": (-1, 0, 0), "VeilTop": (0, 0, 1), "VeilUnder": (0, 0, -1), "VeilFront": (0, -1, 0), "VeilBack": (0, 1, 0)}
@@ -508,7 +527,9 @@ def parts() -> list[dict]:
         w = chain(NECK_PATH.share(v), [0, *NECK_STOPS, .9], [SEGMENTS[-1][0], *(f"Neck{k + 1}" for k in range(NECK_BONES)), "Head"], .08)
         return w
     add("Neck", "Head", draw_neck, weigh_neck)
-    stooper.add_worn_head(add, "Head", BROW, head_place, HEAD_SCALE)
+    stooper.add_worn_head(add, "Head", BROW, head_place, HEAD_SCALE, head_eyes())
+    for cluster in head_eyes():
+        jobs.extend(cluster.jobs("", "Head"))
 
     # ---- the brood
     for k, (u, _, r, _, full) in enumerate(POCKETS_ALL):
@@ -545,7 +566,9 @@ def parts() -> list[dict]:
         m.grid(nu, nv, lambda i, j: (v[i, j], mix(LARVA, g[i, j]), ROUGH["flesh"]), (0, 0, 9, 15), closed=True, flip=True)
         if not fine:
             simplify(m, 1900)
+        first_eye().cut(m, fine)
     add("Crown", "Larva", draw_crown, lambda v: "Crown")
+    jobs.extend(first_eye().jobs("", "Larva"))
     for i in range(len(BUDS)):
         limb = bud(i)
         line = np.array([limb.axis(k / 100)[0] for k in range(101)])
@@ -703,9 +726,11 @@ def build(folder: Path) -> dict:
     turn = roblox_axes
     seats = [{"root": turn(np.array((x, y, 3.0)) - ROOT), "turn": t, "bow": b, "path": [turn(p - ROOT) for p in path]} for x, y, t, b, path in feelers()]
     walk = [{"at": turn(p - ROOT), "up": turn(up), "ahead": turn(ahead)} for p, up, ahead in crawlers()]
-    more = {"rootAboveGround": float(ROOT[2]), "feelers": seats, "crawlers": walk,
+    more = {"rootAboveGround": float(ROOT[2]), "feelers": seats, "crawlers": walk, "eyes": {k: v for c in (*head_eyes(), first_eye()) for k, v in c.told().items()},
             "aboutFeelers": "one CradleFeeler_Body each: `root` = the sleeper's HumanoidRootPart, `turn` about +Y and `bow` in degrees, `path` = where Feeler1, Feeler2, ... lie, from the brow to the plate it comes out of"}
     made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, ("Tail", "Front"), {"Veil": veil_mesh()})
+    for mesh, clusters in (("Head", head_eyes()), ("Larva", [first_eye()])):
+        glow_mask(folder, f"{NAME}_{mesh}", [s for c in clusters for k in range(len(c.eyes)) for s in c.sheets(k)], ROOT, MAP_SIZE[mesh])
     paint_veil(folder)
     return made
 

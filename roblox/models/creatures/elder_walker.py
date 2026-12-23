@@ -21,13 +21,14 @@ import numpy as np
 
 import stooper
 from creature_kit import FLESH, ROUGH, Course, Limb, Mesh, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, simplify, smooth_step, tube
+from far_eye import Cluster, glow_mask
 from tiled_body import TiledBody
 
 NAME = "ElderWalker"
 MAP_SIZE = {"Body": 1024, "Front": 1024, "Limbs": 1024}
 LIGHTER = {"Mid": .4, "Far": .12}  # shares of the triangles for further away
 ROOT = np.array((0, 0, 14.0))
-CAGE = {"Skin": .4, "Ridge": .25, "Mantle": .45, "Bow": .3, "Foreleg": .3, "Crook": .18, "Lance": .15, "Claw": .12, "Mane": .12}
+CAGE = {"Skin": .4, "Ridge": .25, "Mantle": .45, "Bow": .3, "Foreleg": .3, "Crook": .18, "Lance": .15, "Claw": .12, "Mane": .12, "Eye": .07, "Around": .28}
 CAGE_REST = .2
 SHARP = {"Skin": 180, "Ridge": 180, "Foreleg": 180, "Bow": 180, "Crook": 88, "Mane": 88}
 SHARP_REST = 80
@@ -147,6 +148,18 @@ def folds(u, turn):
     return p, .14 + .80 * f * (.8 + .2 * np.sin(2 * th + 5 * u)) + .05 * np.sin(9 * th + 9 * u)
 
 
+EYES = dict(begin=(1.5, -60, 19.4), towards=(-.2, -18, 19.2), out=(0, -1, .15), size=.95, sizes=(1, .85, .72, .60, .50, .42, .36, .30), seed=4, shape=(1.25, .85), shut=(6,), skin=stooper.FOLD)
+
+
+@functools.lru_cache(None)
+def eyes() -> Cluster:
+    """Behind the split of the shell, in the upper folds."""
+    m, (nu, nv) = Mesh(), (300, 330)
+    v, _ = folds(np.linspace(0, 1, nu)[:, None], np.arange(nv)[None] / nv)
+    m.grid(nu, nv, lambda i, j: (v[i, j], (0, 0, 0), 0), (0, 0, 17, 17), closed=True, flip=True)
+    return Cluster.on(m, weigh=weigh_folds, home="Head", **EYES)
+
+
 def draw_folds(m, fine):
     nu, nv = (420, 460) if fine else FOLDS_GRID
     v, g = folds(np.linspace(0, 1, nu)[:, None], np.arange(nv)[None] / nv)
@@ -154,6 +167,7 @@ def draw_folds(m, fine):
     m.fan([k(nu - 1, j) for j in range(nv)][::-1], FOLDS_END, mix(stooper.FOLD, 0), ROUGH["flesh"], (60, 0, .2))
     if not fine:
         simplify(m, FOLDS_TRIANGLES)
+    eyes().cut(m, fine)
     # a dark core behind them, up into the hood: nothing can be seen through between two rims
     th = 2 * np.pi * np.arange(20) / 20
 
@@ -161,6 +175,7 @@ def draw_folds(m, fine):
         u = -.16 + 1.02 * i / 11
         out = np.interp(max(u, 0), *FOLDS_REACH) - .62 + .5 * max(0, -u) / .16
         p = FOLDS_TOP + (FOLDS_END - FOLDS_TOP) * u + (1.10 * out * np.sin(th[j]), -.92 * out * np.cos(th[j]), 0)
+        p = p - eyes().axes[2] * 2.0 * eyes().size * smooth_step(1.6, .6, eyes().past(p))  # the eyes reach in this deep
         return p, mix(stooper.FOLD, .10), ROUGH["flesh"]
     m.grid(12, 20, core, (100, 0, 8, 8), closed=True, flip=True)
 
@@ -426,7 +441,7 @@ def skeleton() -> dict:
     for k in range(MANE):
         path, _ = mane(k)
         bones[f"Mane{k + 1}"], bones[f"Mane{k + 1}Tip"] = (path[0], _segment(.93 - .042 * k)), (path[1], f"Mane{k + 1}")
-    return bones
+    return bones | eyes().joints("Head")
 
 
 def _nearest(limb, count=300):
@@ -460,7 +475,8 @@ def parts() -> list[dict]:
     back = lambda share: RIDGE_FROM + (RIDGE_TO - RIDGE_FROM) * share  # noqa: E731
     add("Ridge", "Limbs", RIDGE_SKIN.draw, lambda v: RIDGE_SKIN.weigh(lambda share, *_: chain(back(share), [u for _, u in SEGMENTS], [n for n, _ in SEGMENTS], .05)))
 
-    add("Mantle", "Front", draw_folds, weigh_folds)
+    add("Mantle", "Front", draw_folds, eyes().still(weigh_folds))
+    jobs.extend(eyes().jobs("", "Front"))
     for s, side in ((1, "Left"), (-1, "Right")):
         add(f"Bow{side}", "Front", functools.partial(draw_bow, side=s), functools.partial(weigh_bow, side=s))
         leg = foreleg(s)
@@ -488,10 +504,12 @@ def parts() -> list[dict]:
 
 # ---- Blender: bake and export
 def build(folder: Path) -> dict:
-    more = {"rootAboveGround": float(ROOT[2]), "limits": {k: list(v) for k, v in {**BENDS, **{f"Foreleg*{k}": v for k, v in FORE_BENDS.items()}}.items()},
+    more = {"rootAboveGround": float(ROOT[2]), "eyes": eyes().told(), "limits": {k: list(v) for k, v in {**BENDS, **{f"Foreleg*{k}": v for k, v in FORE_BENDS.items()}}.items()},
             "aboutLimits": "degrees about the X axis that were tested without one plate cutting through another; plates open 0 to 14",
             "aboutGlow": "the mesh Glow is light in the seams (Neon); it pulses twice, slowly"}
-    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, (), {"Glow": glow_mesh()})
+    made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, (), {"Glow": glow_mesh()})
+    glow_mask(folder, f"{NAME}_Front", [s for k in range(len(eyes().eyes)) for s in eyes().sheets(k)], ROOT, MAP_SIZE["Front"])
+    return made
 
 
 FORELEG_PLATES.SKIN = foreleg(1)

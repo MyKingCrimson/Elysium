@@ -7,6 +7,7 @@ Along the body everything is measured in bands: r = 0 at the tip of the brow to 
 """
 from __future__ import annotations
 
+import functools
 import math
 import sys
 from pathlib import Path
@@ -14,13 +15,13 @@ from pathlib import Path
 import numpy as np
 
 import clinger
-from clinger import BANDS, ENDS, FEEL, LEGS, NAIL, PLATES, SLATE
-from creature_kit import GAP, Limb, build_skinned, chain, clouds, draw_all, mix, pick, ringed, smooth_step, tube
+from clinger import BANDS, ENDS, EYES, FEEL, LEGS, NAIL, PLATES, SLATE
+from creature_kit import GAP, Limb, Mesh, build_skinned, chain, clouds, draw_all, mix, pick, ringed, smooth_step, tube
+from far_eye import Cluster, glow_mask
 
 NAME = "ClingerFed"
 SKIN = ("#33363c", "#a8a8ae")  # dry and grey with a touch of violet, palest on top of a roll
 PLAIN = mix(SKIN, .4)
-EYE = ("#7d8a8c", "#aab4b2")
 RIM = ("#59646a", "#87918f")
 BROW = .92  # its shell ends here
 TUCKED = .02  # rolled up, the tail lies over the tip of the brow
@@ -125,14 +126,12 @@ def _skin(place, r, x, fine, rolled):
     if not fine:
         return place(r, x, lift), PLAIN, .88
     v = place(r, x, lift)
-    if k < 0:  # the brow stays shell, with the same two dull eyes
+    if k < 0:  # the brow stays shell
         q = min(1, r / BROW)
         c = mix(SLATE, .16 + .24 * (.5 + .5 * math.sin(q * 15 + 2 * x * x)) + .14 * clouds(v, 5, 2))
         rim = float(smooth_step(BROW - .20, BROW - .08, r) * smooth_step(BROW + .03, BROW - .01, r))
         c = c * (1 - .6 * rim) + mix(RIM, .3 + .3 * clouds(v, 9, 4)) * .6 * rim
         c = c * (1 - .75 * float(smooth_step(BROW - .01, BROW + .03, r)))
-        for a in (1, -1) if not rolled else ():
-            c = c + (mix(EYE, .5) - c) * float(smooth_step(.075, .05, math.hypot(v[0] - a * .15, (v[1] + .82) * 1.25)))
         return v, c, .82
     fold = _creases(r, x, v, rolled)
     line = .32 + .16 * math.sin(2.2 * x + 1.7 * k)  # one long fold on every roll, for part of its width
@@ -228,9 +227,19 @@ def _along_back(v):
     return chain((v[:, 1] - ENDS[0]) / (ENDS[1] - ENDS[0]), [0, .30, .68], ["Tail", "Middle", "Front"], .12)
 
 
+@functools.lru_cache(None)
+def eyes() -> Cluster:
+    m = Mesh()
+    _draw_shell(m, True)
+    return Cluster.on(m, weigh=_along_back, home="Front", **EYES)
+
+
 def parts() -> list[dict]:
+    def body(m, fine):
+        _draw_shell(m, fine)
+        eyes().cut(m, fine)
     ball = _in_ball()
-    jobs = [("Shell", "Body", _draw_shell, _along_back, None, None), ("Ball", "Rolled", _draw_ball, lambda v: "Rolled", None, None)]
+    jobs = [*eyes().jobs("", "Body"), ("Shell", "Body", body, eyes().still(_along_back), None, None), ("Ball", "Rolled", _draw_ball, lambda v: "Rolled", None, None)]
     for k, piece in enumerate(PIECES):
         if piece[0] < 6:  # the last gap only opens rolled up
             jobs.append((f"Plate{k + 1}", "Body", lambda m, fine, p=piece, k=k: _draw_piece(m, p, _on_body, fine, k, True), _along_back, None, None))
@@ -248,8 +257,10 @@ def parts() -> list[dict]:
 
 
 def build(folder: Path) -> dict:
-    return build_skinned(folder, NAME, parts(), clinger.skeleton(), np.zeros(3), {"Body": 512, "Rolled": 512}, lambda n: pick({"Shell": .05, "Ball": .05, "Plate": .02, "BallPlate": .02}, .02, n), lambda n: pick({"Shell": 60, "Ball": 60}, 80, n),
-                         {"rootAboveGround": 0, "rolledRadius": BALL, "aboutRolled": "the ball turns round its joint, Rolled. It is larger than the joint is high: lift it by rolledRadius - 0.48 while it lies on the floor"}, None, LIGHTER)
+    made = build_skinned(folder, NAME, parts(), clinger.skeleton(eyes()), np.zeros(3), {"Body": 512, "Rolled": 512}, lambda n: pick({"Shell": .05, "Ball": .05, "Plate": .02, "BallPlate": .02}, .006 if "Eye" in n else .02, n), lambda n: pick({"Shell": 60, "Ball": 60}, 80, n),
+                         {"rootAboveGround": 0, "eyes": eyes().told(), "rolledRadius": BALL, "aboutRolled": "the ball turns round its joint, Rolled. It is larger than the joint is high: lift it by rolledRadius - 0.48 while it lies on the floor"}, None, LIGHTER)
+    glow_mask(folder, f"{NAME}_Body", [s for k in range(len(eyes().eyes)) for s in eyes().sheets(k)], np.zeros(3), 512)
+    return made
 
 
 if __name__ == "__main__":

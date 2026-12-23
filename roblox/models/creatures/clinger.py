@@ -7,13 +7,15 @@ Building axes: X left, Y back, Z up; it faces -Y and stands on Z = 0. The JSON u
 """
 from __future__ import annotations
 
+import functools
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from creature_kit import GAP, ROUGH, Limb, build_skinned, chain, clouds, draw_all, mix, pick, ringed, smooth_step, tube
+from creature_kit import GAP, ROUGH, Limb, Mesh, build_skinned, chain, clouds, draw_all, mix, pick, ringed, smooth_step, tube
+from far_eye import Cluster, glow_mask
 
 NAME = "Clinger"
 SLATE = ("#1c2226", "#4a5357")
@@ -27,6 +29,7 @@ LONG = ((0, .12, .35, .62, .85, 1), (.30, .50, .68, .70, .58, .34))  # half widt
 HIGH = ((0, .15, .45, .8, 1), (.10, .24, .36, .30, .17))
 ENDS = (1.0, -.98)  # y of the tail end and of the brow
 LEGS = (.55, .28, .0, -.28, -.52)
+EYES = dict(begin=(.02, -2.2, 1.5), towards=(0, -.84, .33), out=(0, -.72, .70), size=.092, sizes=(1, .8, .62, .42), seed=12, shape=(1.25, 1.0), shut=(3,), skin=("#20292e", "#58676c"), plain=True)
 
 
 def _bands(x, soft=.06):
@@ -87,8 +90,6 @@ def shell(s, t):
         lines = .5 + .5 * math.sin(band * 17 + 3 * x * x)
         rim = float(smooth_step(.80, .97, band))
         c = mix(SLATE, .12 + .32 * lines * band + .12 * clouds(v, 5, 2)) * (1 - rim) + mix(EDGE, .35 + .3 * lines) * rim
-        for side in (1, -1):  # two dull eyes, low on the brow
-            c = c + (mix(("#7d8a8c", "#aab4b2"), .5) - c) * float(smooth_step(.075, .05, math.hypot((x * w - side * .15), (y + .80) * .9)))
         return v, c, .82
     v = np.array((x * w * scallop * 1.05, y, .12 - .035 * (1 - ax ** 4)))
     return v, mix(UNDER, .4 + .4 * math.sin(s * PLATES * 6.283)), ROUGH["flesh"]
@@ -103,31 +104,47 @@ def feeler(s):
     return Limb([(s * .13, -.80, .17), (s * .20, -1.05, .15), (s * .33, -1.26, .10), (s * .46, -1.32, .06)], [.055, .05, .042, .03], .8, "arm")
 
 
-def skeleton() -> dict:
-    """{bone: (point, parent)} in building axes."""
+def skeleton(cluster=None) -> dict:
+    """{bone: (point, parent)} in building axes. cluster = the eyes of another body on the same joints."""
     bones = {"Root": (np.zeros(3), None), "Middle": (np.array((0, .1, .2)), "Root"), "Tail": (np.array((0, .45, .2)), "Middle"), "Front": (np.array((0, -.35, .2)), "Middle"), "Rolled": (np.array((0, 0, .5)), "Root")}
     for s, side in ((1, "Left"), (-1, "Right")):
         for i in range(len(LEGS)):
             bones[f"Leg{i + 1}{side}"] = np.array((s * .32, LEGS[i], .13)), "Tail" if i == 0 else "Front" if i == 4 else "Middle"
         bones[f"Feeler{side}"] = np.array((s * .13, -.80, .17)), "Front"
-    return bones
+    return bones | (cluster or eyes()).joints("Front")
+
+
+def _skin(m, fine):
+    if fine:
+        rows, turns = np.linspace(0, 1, 260), np.arange(200) / 200
+    else:
+        rows = sorted({0, .04, *(round(1 - (k + q) / PLATES, 4) for k in range(PLATES) for q in (.03, .55, .93)), .97, 1})
+        turns = np.array([(q + 1) / 2 * .7 for q in (-1, -.93, -.72, -.36, 0, .36, .72, .93, 1)] + [.79, .91])
+    cols = len(turns)
+    m.grid(len(rows), cols, lambda i, j: shell(rows[i], turns[j]), (0, 0, 2.0, 2.6), closed=True, flip=True)
+    for i in (0, len(rows) - 1):
+        ring = [i * cols + j for j in range(cols)]
+        m.fan(ring[::-1] if i else ring, np.mean([m.v[k] for k in ring], 0), mix(SLATE, .2), .82, (GAP * (1 + (i > 0)), 0, .05))
+
+
+def _carried(v):
+    return chain((v[:, 1] - ENDS[0]) / (ENDS[1] - ENDS[0]), [0, .30, .68], ["Tail", "Middle", "Front"], .12)
+
+
+@functools.lru_cache(None)
+def eyes() -> Cluster:
+    m = Mesh()
+    _skin(m, True)
+    return Cluster.on(m, weigh=_carried, home="Front", **EYES)
 
 
 def parts() -> list[dict]:
-    jobs = []
+    jobs = eyes().jobs("", "Body")
 
     def draw_body(m, fine):
-        if fine:
-            rows, turns = np.linspace(0, 1, 260), np.arange(200) / 200
-        else:
-            rows = sorted({0, .04, *(round(1 - (k + q) / PLATES, 4) for k in range(PLATES) for q in (.03, .55, .93)), .97, 1})
-            turns = np.array([(q + 1) / 2 * .7 for q in (-1, -.93, -.72, -.36, 0, .36, .72, .93, 1)] + [.79, .91])
-        cols = len(turns)
-        m.grid(len(rows), cols, lambda i, j: shell(rows[i], turns[j]), (0, 0, 2.0, 2.6), closed=True, flip=True)
-        for i in (0, len(rows) - 1):
-            ring = [i * cols + j for j in range(cols)]
-            m.fan(ring[::-1] if i else ring, np.mean([m.v[k] for k in ring], 0), mix(SLATE, .2), .82, (GAP * (1 + (i > 0)), 0, .05))
-    jobs.append(("Shell", "Body", draw_body, lambda v: chain((v[:, 1] - ENDS[0]) / (ENDS[1] - ENDS[0]), [0, .30, .68], ["Tail", "Middle", "Front"], .12), None, None))
+        _skin(m, fine)
+        eyes().cut(m, fine)
+    jobs.append(("Shell", "Body", draw_body, eyes().still(_carried), None, None))
     for s, side in ((1, "Left"), (-1, "Right")):
         for i in range(len(LEGS)):
             limb = leg(i, s)
@@ -142,7 +159,9 @@ def parts() -> list[dict]:
 
 
 def build(folder: Path) -> dict:
-    return build_skinned(folder, NAME, parts(), skeleton(), np.zeros(3), {"Body": 256, "Rolled": 256}, lambda n: pick({"Shell": .05, "Ball": .05}, .02, n), lambda n: pick({"Shell": 50, "Ball": 50}, 80, n), {"rootAboveGround": 0})
+    made = build_skinned(folder, NAME, parts(), skeleton(), np.zeros(3), {"Body": 512, "Rolled": 256}, lambda n: pick({"Shell": .05, "Ball": .05, "Around": .02}, .006 if "Eye" in n else .02, n), lambda n: pick({"Shell": 50, "Ball": 50}, 80, n), {"rootAboveGround": 0, "eyes": eyes().told()})
+    glow_mask(folder, f"{NAME}_Body", [s for k in range(len(eyes().eyes)) for s in eyes().sheets(k)], np.zeros(3), 512)
+    return made
 
 
 if __name__ == "__main__":

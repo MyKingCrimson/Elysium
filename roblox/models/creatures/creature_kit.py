@@ -561,6 +561,7 @@ def simplify(m: Mesh, triangles: int) -> np.ndarray:
     m.uv = [[tuple(loop[sheet].uv) for loop in f.loops] for f in b.faces]
     where = np.array([tuple(v.link_loops[0][sheet].uv) for v in b.verts])
     b.free()
+    bpy.data.objects.remove(ob)  # or it would lie in the light while the sheets are baked
     return where
 
 

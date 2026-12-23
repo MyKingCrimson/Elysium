@@ -20,13 +20,14 @@ import numpy as np
 
 from creature_kit import ARM, FLESH, ROUGH, Limb, Mesh, build_skinned, chain, clouds, draw_all, mix, pick, smooth_path, smooth_step, tube
 from elder_walker import BONE, PEARL, RIDGE, _tone, broken
+from far_eye import Cluster, glow_mask as eye_light
 from tiled_body import TiledBody
 
 NAME = "ElderRest"
-MAP_SIZE = {"HillLeft": 1024, "HillRight": 1024, "ShellLeft": 1024, "ShellRight": 1024, "Limbs": 1024}
+MAP_SIZE = {"HillLeft": 1024, "HillRight": 1024, "ShellLeft": 1024, "ShellRight": 1024, "Limbs": 1024, "Eyes": 1024}
 LIGHTER = {"Mid": .4, "Far": .12}  # shares of the triangles for further away
 ROOT = np.array((0, 0, 14.0))
-CAGE, CAGE_REST = {"Hill": .8, "Plate": .40, "Ridge": .25, "Feeler": .3, "Pad": .2}, .2
+CAGE, CAGE_REST = {"Hill": .8, "Plate": .40, "Ridge": .25, "Feeler": .3, "Pad": .2, "Eye": .15, "Around": .6}, .2
 SHARP, SHARP_REST = {"Hill": 180, "Ridge": 180, "Feeler": 88, "Pad": 88}, 70
 CEILING = 52.0  # the hall it lies in must be this high where the pads touch
 
@@ -193,6 +194,27 @@ def hill(ring, turn):
     return p, .33 + .24 * sag + .07 * crease + 1.25 * pale * calm * (1 - .6 * under) + .10 * clouds(p, .5, 4) - .25 * under, smooth_step(.05, .22, high), worn
 
 
+CLUSTERS = (dict(begin=(14, -80, 12), towards=(13.5, -25, 9.5), out=(.12, -1, .40), size=3.0, sizes=(1, .85, .72, .62, .52, .45, .38, .32, .27, .22), seed=6, shape=(1.35, .85), shut=(4, 8), skin=FLESH),
+            dict(begin=(-15, -80, 12), towards=(-16, -24, 9), out=(-.2, -1, .35), size=1.5, sizes=(1, .70, .52, .40), seed=9, shape=(1.2, .9), shut=(3,), skin=FLESH, first=11),
+            dict(begin=(24, -60, 24), towards=(20.5, -10.5, 18), out=(.2, -1, .55), size=1.1, sizes=(1, .75, .50), seed=11, skin=FLESH, first=15))
+
+
+@functools.lru_cache(None)
+def clusters() -> list:
+    """Three groups of eyes between the bodies in front. Each hangs on a bone of its own, Around1 to Around3, that is drawn in with the skin round it."""
+    m, (nu, nv) = Mesh(), (300, 700)
+    v = hill(np.linspace(.01, 1, nu)[:, None], 2 * np.pi * np.arange(nv)[None] / nv)[0]
+    m.grid(nu, nv, lambda i, j: (v[i, j], (0, 0, 0), 0), (0, 0, 1, 1), closed=True, flip=True)
+    return [Cluster.on(m, weigh=weigh_hill, home=f"Around{k + 1}", **c) for k, c in enumerate(CLUSTERS)]
+
+
+def weigh_skin(v):
+    weigh = weigh_hill
+    for cluster in clusters():
+        weigh = cluster.still(weigh)
+    return weigh(v)
+
+
 def draw_hill(m, fine, side):
     """One half; the cut runs under the ridge and both halves share its points."""
     rings = np.linspace(.004, 1, 420) if fine else np.array([.004, *HILL_RINGS])
@@ -215,6 +237,9 @@ def draw_hill(m, fine, side):
     new = {v: i for i, v in enumerate(keep)}
     m.f = [tuple(new[v] for v in f) for f in m.f]
     m.v, m.c, m.r = ([q[v] for v in keep] for q in (m.v, m.c, m.r))
+    for cluster in clusters():
+        if cluster.centre[0] * side > 0:
+            cluster.cut(m, fine)
 
 
 def _flat(p):
@@ -501,6 +526,9 @@ def skeleton() -> dict:
         for j in range(RINGS):
             for k in range(PLATES):
                 bones[plate_name(s, j, k)] = np.array((s * APART, float(_ring_line(j, .5)[0]), 0)), f"Shell{side}"  # on the axis it turns about
+    for k, cluster in enumerate(clusters()):
+        bones[f"Around{k + 1}"] = cluster.centre, "Hill"
+        bones |= cluster.joints(f"Around{k + 1}")
     return bones
 
 
@@ -563,6 +591,10 @@ def shelling(t) -> dict:
     for name, p in rest.items():
         if name.startswith(("Rim", "Body", "Foot")):
             out[name] = np.eye(3), _drawn_in(p, q["draw_in"]) - np.array((0, 0, FEET_SINK * q["feelers"] * name.startswith("Foot")))
+    for k, cluster in enumerate(clusters()):
+        way = _drawn_in(cluster.centre, q["draw_in"]) - cluster.centre
+        for name in (f"Around{k + 1}", *cluster.joints("")):
+            out[name] = np.eye(3), rest[name] + way
     for k in range(len(FEELERS)):
         joints, _ = feeler(k)
         line, foot_at = _way_in(k)
@@ -652,7 +684,7 @@ def parts() -> list[dict]:
         jobs.append((name, mesh, draw, weigh, share, straight))
 
     for s, side in ((1, "Left"), (-1, "Right")):
-        add(f"Hill{side}", f"Hill{side}", functools.partial(draw_hill, side=s), weigh_hill)
+        add(f"Hill{side}", f"Hill{side}", functools.partial(draw_hill, side=s), weigh_skin)
         for j in range(RINGS):
             for k in range(PLATES):
                 name = plate_name(s, j, k)
@@ -676,6 +708,8 @@ def parts() -> list[dict]:
         names = [f"Feeler{k + 1}{q}" for q in LETTERS]
         add(f"Feeler{k + 1}", "Limbs", draw, lambda v, near=near, joints=joints, names=names: chain(near(v), [i / FEELER_BONES for i in range(FEELER_BONES)], names, 1 / FEELER_BONES), None if k == 0 else "Feeler1", functools.partial(draw, shape=limb.straight()))
         add(f"Pad{k + 1}", "Limbs", functools.partial(draw_pad, k=k), functools.partial(weigh_pad, k=k), None if k == 0 else "Pad1")
+    for cluster in clusters():
+        jobs.extend(cluster.jobs("", "Eyes"))
     return draw_all(jobs)
 
 
@@ -689,7 +723,7 @@ def _as_cframe(turn, at) -> list:
 
 def build(folder: Path) -> dict:
     steps = [shelling(k / 10) for k in range(11)]
-    more = {"rootAboveGround": float(ROOT[2]), "ceilingAboveGround": CEILING,
+    more = {"rootAboveGround": float(ROOT[2]), "eyes": {n: v for c in clusters() for n, v in c.told().items()}, "ceilingAboveGround": CEILING,
             "aboutShelling": "eleven even steps from open to shut: each bone's CFrame measured from the root, not from its parent. Between two steps turn the plates about their own joint, never in a straight line.",
             "shelling": {name: [_as_cframe(*step[name]) for step in steps] for name in steps[0] if name != "Root"},
             "flaps": {f"Pad{k + 1}Rim{n}": {"hinge": [round(float(c), 4) for c in np.array(((-1, 0, 0), (0, 0, 1), (0, 1, 0))) @ np.cross(w, (0, 0, 1))], "degrees": FLAP_OPEN} for k in range(len(FEELERS)) for n, w in FLAP_WAYS.items()},
@@ -698,6 +732,7 @@ def build(folder: Path) -> dict:
             "aboutGlow": "the skin of the feelers glows by itself: ElderRest_Limbs_Emissive.png is the EmissiveMaskContent of the Limbs' SurfaceAppearance; let EmissiveStrength breathe slowly, and to 0 before the shell closes. glowAt = where each feeler is brightest, for a small light without shadows"}
     made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, ("HillLeft", "HillRight"))
     glow_mask(folder)
+    eye_light(folder, f"{NAME}_Eyes", [s for c in clusters() for k in range(len(c.eyes)) for s in c.sheets(k)], ROOT, MAP_SIZE["Eyes"])
     return made
 
 
