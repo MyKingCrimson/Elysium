@@ -29,7 +29,8 @@ P.Config = {
 		MaxTime = 1.5,
 		MaxFall = -15, -- dropping faster than this lets go
 		Along = 0.35, -- how much of your motion must be along the wall (dot)
-		Stick = 3, -- push into the wall so corners do not shake you off
+		Stick = 6, -- fastest pull toward the wall (or off it) to stay StandOff away
+		StandOff = 1.45, -- from the body's centre to the wall: MoveBank's feet are placed for it
 		KickOut = 22, KickUp = 30, KickKeep = 0.9, -- jump off: away, up, share of speed kept
 	},
 	Climb = {
@@ -38,6 +39,7 @@ P.Config = {
 		Facing = 0.72, -- how squarely you must face the wall (dot)
 		KickOut = 30, KickUp = 34, -- jump off backwards
 		Reach = 2.4,
+		StandOff = 1.35, -- as in WallRun
 	},
 	AirDash = {
 		Charges = 1, -- per time in the air; a wall kick gives it back

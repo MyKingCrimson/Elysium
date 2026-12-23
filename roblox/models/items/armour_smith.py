@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -127,9 +128,67 @@ def lining(tone, z=-0.527):
     return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=False)
 
 
-def wrist(tone, r=0.45):
-    """The same for a wrist, worn by a glove without a tall cuff: a rounded end inside the sleeve, so a bent hand shows no bare gap."""
-    return limb("Wrist", [(0.10, 0.495, 0.495), (0.165, 0.495, 0.495), (0.20, r * 0.96, r * 0.96), (0.32, r * 0.74, r * 0.74), (0.38, r * 0.4, r * 0.4), (0.385, 0.004, 0.004)], FULL, 6, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=6, tone=tone, rims="")
+WRIST = 0.135  # height of the hinge over the middle of the hand
+
+
+def wrist(tone, r=0.49):
+    """The same for a wrist, worn by the glove: its top closes over the hand and a drum round the hinge runs up into the sleeve,
+    so a bent hand shows leather all the way, neither skin nor an open box."""
+    seat = limb("WristSeat", [(0.085, 0.555, 0.555), (0.165, 0.555, 0.555), (0.172, 0.44, 0.44)], FULL, 7, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="")
+    turn = [6, 30, 52, 72, 90]
+    pulled = lambda c: 0.012 * np.sin(c.y * 19 + 1.3 * np.sin(c.x * 3.0)) * smooth(0.04, 0.12, c.y) * smooth(1.02, 0.84, c.v)  # soft creases across the bend
+    drum = limb("Wrist", [(WRIST + r * math.sin(math.radians(a)), 0.475, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=5, tone=tone, rims="", relief=pulled)
+    return [seat, drum]
+
+
+CUFF_RISE = 0.56  # how far a cuff climbs when it moves from the glove's space into the forearm's
+
+
+def wristed(builders, names=("Cuff", "Bind")):
+    """A cuff belongs to the forearm, not to the hand: a stiff cuff on a bent hand stands open like a box. The glove keeps the
+    hand and a rounded end that runs up inside the sleeve; the cuff rings close round it on the bracer. Same meshes, same maps."""
+    def cuffs_of(glove):
+        return [part for part in K._list(glove()) if part.name.startswith(names)]
+
+    def kept(glove):
+        parts = [part for part in K._list(glove()) if not part.name.startswith(names)]
+        if any(part.name == "Wrist" for part in parts):
+            return parts
+        return parts + wrist(next(part for part in parts if part.name in ("Glove", "Hand")).tone)
+
+    def sleeved(bracer, glove):
+        return K._list([bracer(), [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]])
+
+    out = {}
+    for metal, pieces in builders.items():
+        out[metal] = dict(pieces)
+        for name in ("Glove", "GloveL"):
+            if name in pieces and cuffs_of(pieces[name]):
+                out[metal][name] = partial(kept, pieces[name])
+        for name in ("Bracer", "BracerL"):
+            glove = pieces.get(name.replace("Bracer", "Glove"), pieces.get("Glove"))
+            if name in pieces and glove and cuffs_of(glove):
+                out[metal][name] = partial(sleeved, pieces[name], glove)
+    return out
+
+
+def _climbed(part, rise):
+    """Moves a cuff down into forearm space; its own ornament still reads the heights it was drawn with."""
+    part.moves.append(lambda p: p - np.array([0, 0, rise]))
+    part.name = "Glove" + part.name
+
+    def at_old_height(paint):
+        def run(c, *rest):
+            here = c.P
+            c.P = here + np.array([0, 0, rise])
+            try:
+                return paint(c, *rest)
+            finally:
+                c.P = here
+        return run
+    part.relief = part.relief and at_old_height(part.relief)
+    part.layers = part.layers and at_old_height(part.layers)
+    return part
 
 
 ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
@@ -462,8 +521,10 @@ WOOL = Tone("#6E4A3A", "#A88470", "#2A1812", rough=0.95, metal=0.0, streak=0.10,
 
 def beaten(c, seed=3, depth=1.0):
     """Soft uneven hammer marks: shallow, mixed sizes, never in rows."""
-    patch = smooth(0.35, 0.65, noise(c.x, c.y, 1.7, seed + 7))
-    return depth * (blows(c.x, c.y, 0.21, 0.0040, seed) * (0.4 + 0.6 * patch) + blows(c.x + 0.3, c.y, 0.12, 0.0020, seed + 1) * (1 - 0.7 * patch))
+    where = c.P if hasattr(c, "P") else np.stack([c.x, c.y, 0 * c.x], -1)
+    patch = smooth(0.35, 0.65, K.noise3(where, 1.7, seed + 7))
+    dish = lambda size, deep, n: -deep * np.clip(1 - (K.cells3(where, size, n) / 0.80) ** 2, 0, 1)  # in space: on a dome unrolled marks draw out into grain
+    return depth * (dish(0.21, 0.0080, seed) * (0.4 + 0.6 * patch) + dish(0.12, 0.0040, seed + 1) * (1 - 0.7 * patch))
 
 
 def wired(sides="b", inset=0.036, tone=None, more=None):
@@ -591,7 +652,7 @@ def copper_torso():
             c.radius = 0.19
             return spin(c)
         parts.append(disc(f"RollEnd{s}", (s * 0.72, 0.84, -0.66), (s, 0, 0), 0.19, [(1, 0), (0.6, 0.012), (0, 0.016)], WOOL, 10, relief=end))
-        ring = [(s * 0.42, 0.85 + 0.226 * math.cos(t), -0.66 + 0.226 * math.sin(t)) for t in np.linspace(math.pi * 1.02, -math.pi * 0.98, 11)]
+        ring = [(s * 0.42, 0.85 + 0.211 * math.cos(t), -0.66 + 0.211 * math.sin(t)) for t in np.linspace(math.pi * 1.02, -math.pi * 0.98, 11)]
         parts.append(ribbon(f"RollStrap{s}", ring, 0.085, HIDE, across=(1, 0, 0), us=11, vs=2, rims="", relief=lambda c: groove(c.eb - 0.012, 0.007, 0.005) + groove(c.et - 0.012, 0.007, 0.005)))
     parts.append(disc("GemRim", (0, -0.885, 0.103), (0, -1, 0.02), 0.115, [(1, -0.02), (1, 0.03), (0.72, 0.045), (0, 0.02)], WIRE, 10))
     parts.append(disc("Gem", (0, -0.895, 0.103), (0, -1, 0.02), 0.082, [(1, 0.03), (0.7, 0.06), (0, 0.065)], GEM, 8))
@@ -600,7 +661,7 @@ def copper_torso():
 
 def copper_pauldron(left=False):
     """A round bowl cap wearing a great scrolled disc, with studded strips below."""
-    rows = [(0.14, 0.655, 0.655), (0.34, 0.70, 0.70), (0.54, 0.665, 0.665), (0.70, 0.52, 0.52), (0.80, 0.28, 0.28), (0.83, 0.02, 0.02)]
+    rows = [(0.14, 0.655, 0.655), (0.34, 0.70, 0.70), (0.54, 0.665, 0.665), (0.70, 0.52, 0.52), (0.80, 0.28, 0.28), (0.83, 0.003, 0.003)]
     parts = [limb("Cap", rows, FULL, 3.0, us=[-180, -145, -112, -90, -68, -35, 0, 35, 68, 90, 112, 145, 180], vs=6, tone=CU_DEEP, relief=lambda c: beaten(c, 71) + border(c, 0.045, 0.028, 0.018, "b")[0], rims="b", thick=0.05, layers=wired("b", 0.045),
                   low=lambda th: 0.49 * window(th, -90, 38, 24))]
     parts.append(bowl("Roundel", (0.635, -0.02, 0.385), (1, -0.10, 0.62), 0.52, 0.19, (0.56,), 10, segs=20, seed=73, boss=0.22))
@@ -644,26 +705,26 @@ def copper_cuisse():
     return [limb("Quilt", [(-0.58, 0.525, 0.525), (-0.40, 0.55, 0.55), (0.10, 0.55, 0.55), (0.50, 0.53, 0.53)], FULL, 6, us=BOX, vs=4, tone=OCHRE, relief=quilt, layers=stitches(OCHRE), rims="")]
 
 
-def copper_greave():
-    """Shaped to the calf and swept up over the knee, a scroll on either side of it."""
+def copper_greave(closed=False):
+    """Shaped to the calf and swept up over the knee, a scroll on either side of it; closed = one plate right round the calf."""
+    ends, sides = (180, "tb") if closed else (158, "tblr")
     def shin(c):
         a, side = np.abs(c.x), near(heading(c), 90)
         curl = whorl(a, c.y, 0.40, c.height * 0.72, 0.17, 2.4, 1)
         tail = line(a, c.y, arched([(0.40 + 0.17, c.height * 0.72), (0.50, 0.50), (0.30, 0.26), (0.10, 0.10)]))
         calf = line(a, c.y, arched([(0.0, 0.30), (0.13, 0.42), (0.17, 0.62), (0.08, 0.86), (0.0, 0.92)]))
-        return beaten(c, 101) * smooth(0, 0.03, np.minimum(curl, np.minimum(tail, calf))) + ridge(curl, 0.017, 0.013) + ridge(tail, 0.022, 0.014) + ridge(calf, 0.024, 0.014) + border(c, 0.042, 0.026, 0.016, "tbs".replace("s", "lr"))[0] + 0 * side
-    return [limb("Greave", [(-0.58, 0.605, 0.615), (-0.42, 0.575, 0.58), (-0.08, 0.60, 0.635), (0.22, 0.605, 0.635), (0.50, 0.60, 0.66), (0.62, 0.595, 0.64)], (-158, 158), 5.4, us=[-158, -135, -121, -90, -59, -45, -28, -12, 0, 12, 28, 45, 59, 90, 121, 135, 158], vs=6, tone=CU, relief=shin, thick=0.055, rims="tlr",
-                 layers=wired("tbs", 0.042), high=lambda th: 0.20 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
+        return beaten(c, 101) * smooth(0, 0.03, np.minimum(curl, np.minimum(tail, calf))) + ridge(curl, 0.017, 0.013) + ridge(tail, 0.022, 0.014) + ridge(calf, 0.024, 0.014) + border(c, 0.042, 0.026, 0.016, sides)[0] + 0 * side
+    return [limb("Greave", [(-0.58, 0.605, 0.615), (-0.42, 0.575, 0.58), (-0.08, 0.60, 0.635), (0.22, 0.605, 0.635), (0.50, 0.60, 0.66), (0.62, 0.595, 0.64)], (-ends, ends), 5.4, us=[-ends, -135, -121, -90, -59, -45, -28, -12, 0, 12, 28, 45, 59, 90, 121, 135, ends], vs=6, tone=CU, relief=shin, thick=0.055, rims="t" if closed else "tlr",
+                 layers=wired("tb" if closed else "tbs", 0.042), high=lambda th: 0.20 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
                  bulge=lambda th, z: 0.06 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(-0.6, -0.2, z) + 0.05 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z)),
             limb("Lining", [(-0.10, 0.54, 0.54), (0.35, 0.565, 0.58), (0.60, 0.575, 0.615)], (-150, 150), 5.6, us=[-150, -121, -90, -59, -45, -28, 0, 28, 45, 59, 90, 121, 150], vs=2, tone=TAN, rims="t", thick=0.07, high=lambda th: 0.19 * np.clip(1 - near(th, 0) / 60, 0, 1) ** 0.8 - 0.28 * smooth(60, 110, near(th, 0)),
                  bulge=lambda th, z: 0.09 * np.clip(1 - near(th, 0) / 45, 0, 1) * smooth(0.35, 0.6, z), relief=lambda c: groove(c.et - 0.03, 0.010, 0.008)),
-            joint(OCHRE, KNEE),
-            limb("Laces", [(-0.45, 0.57, 0.575), (0.30, 0.59, 0.60)], (150, 210), 6, us=3, vs=2, tone=TAN, rims="", relief=lambda c: ridge(np.minimum(line(np.abs((c.y % 0.2) - 0.1), c.x * 0 + np.abs(c.x) * 0.5, [(0, 0), (0.1, 0.12)]), 1), 0.02, 0.014))]
+            joint(OCHRE, KNEE)] + ([] if closed else [
+            limb("Laces", [(-0.45, 0.57, 0.575), (0.30, 0.59, 0.60)], (150, 210), 6, us=3, vs=2, tone=TAN, rims="", relief=lambda c: ridge(np.minimum(line(np.abs((c.y % 0.2) - 0.1), c.x * 0 + np.abs(c.x) * 0.5, [(0, 0), (0.1, 0.12)]), 1), 0.02, 0.014))])
 
 
 BOOT = [(0.57, 0.42, 0.02), (0.565, 0.51, 0.30), (0.50, 0.565, 0.41), (0.05, 0.575, 0.43), (-0.42, 0.575, 0.36), (-0.70, 0.52, 0.28), (-0.87, 0.38, 0.18), (-0.93, 0.26, 0.002)]
 ARCH = [0, 0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1]
-
 
 def copper_boot():
     def leather(c):
@@ -844,7 +905,7 @@ def obsidian_torso():
 
 def obsidian_pauldron(left=False):
     """Five slabs over the shoulder and five below them, both rows seated on the arm."""
-    rows = [(0.16, 0.62, 0.62), (0.40, 0.66, 0.66), (0.60, 0.60, 0.60), (0.74, 0.40, 0.40), (0.79, 0.02, 0.02)]
+    rows = [(0.16, 0.62, 0.62), (0.40, 0.66, 0.66), (0.60, 0.60, 0.60), (0.74, 0.40, 0.40), (0.79, 0.003, 0.003)]
     parts = [limb("Cap", rows, FULL, 3.4, us=13, vs=5, tone=PITCH, rims="b", low=lambda th: 0.47 * window(th, -90, 38, 24), relief=lambda c: groove(np.abs(c.x % 0.3 - 0.15), 0.012, 0.009))]
     low = [(0.26, 0.60, 0.60), (-0.08, 0.60, 0.60), (-0.46, 0.615, 0.615)]
     parts.append(coat_sleeve(CHAR, 0.53 if left else 0.565, quilted=False))
@@ -918,7 +979,8 @@ PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Pauld
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
           "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirtVine", "#4E6CB8"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
-ITEMS = {metal + piece: build for metal, pieces in BUILDERS.items() for piece, build in pieces.items()}
+ITEMS = {metal + piece: build for metal, pieces in wristed(BUILDERS).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
+         for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}
 MAP_SIZE = {name: 1024 if name.endswith("Torso") else 512 for name in ITEMS}

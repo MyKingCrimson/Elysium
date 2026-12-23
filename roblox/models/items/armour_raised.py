@@ -15,6 +15,7 @@ import numpy as np
 
 import armour_adamant as D
 import armour_cast as C
+import armour_hunt as H
 import armour_irons as I
 import armour_noble as N
 import armour_shapes as S
@@ -37,6 +38,53 @@ def worked(parts, plan):
         if found:
             _over(part, *found)
     return parts
+
+
+def without(parts, *names):
+    return [part for part in K._list([parts]) if not part.name.startswith(names)]
+
+
+def snug_knee(parts, name="Knee", near_=0.045, foot=0.055, top=0.045):
+    """A pointed knee plate follows the shin: drawn in all over, most at its foot, and cut short above the hinge, so it does not
+    stand off when the knee bends."""
+    def pull(p):
+        z = p[..., 2]
+        y = p[..., 1] + near_ + foot * smooth(0.50, 0.08, z) + top * smooth(0.55, 0.90, z)
+        return np.stack([p[..., 0], y, np.where(z > 0.5, 0.5 + (z - 0.5) * 0.62, z)], -1)
+    for part in K._list([parts]):
+        if part.name == name:
+            part.moves.append(pull)
+    return parts
+
+
+# the top edge of a broad knee plate lies down on the thigh
+TUCKED = lambda p: np.stack([p[..., 0], p[..., 1] + 0.11 * smooth(0.52, 0.92, p[..., 2]) * smooth(-0.30, -0.62, p[..., 1]), p[..., 2] - 0.05 * smooth(0.55, 0.92, p[..., 2])], -1)
+
+
+def waisted(build):
+    """The coat runs on under the belt and down over the hips: between two hanging plates there is cloth, not a dark hole."""
+    def torso():
+        parts = K._list([build()])
+        coat = next((part for part in parts if part.name in ("Jack", "Coat")), None)
+        if coat is None:
+            return parts
+        return parts + [limb("Waist", [(-1.17, 0.985, 0.560), (-0.86, 0.985, 0.560), (-0.54, 0.995, 0.548)], FULL, 6, us=A.HIPS, vs=3, tone=coat.tone, relief=coat.relief, layers=coat.layers, rims="")]
+    return torso
+
+
+def shut(build):
+    """Closes the open ends of a leg with the coat's cloth: below the thigh and inside the rim of the shin, where a bent knee looks in."""
+    def legs():
+        parts = K._list([build()])
+        cloth = next((part for part in parts if part.name in ("Quilt", "Joint")), None)
+        if cloth is None:
+            return parts
+        n = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
+        if cloth.name == "Quilt":
+            cloth.moves.append(lambda p: p * np.stack([k := 1 + 0.055 * smooth(-0.25, -0.45, p[..., 2]), k, 1 + 0 * k], -1))  # the corners of the leg stay inside
+            return parts + [limb("Shut", [(-0.50, 0.520, 0.520), (-0.585, 0.520, 0.520), (-0.590, 0.004, 0.004)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="", flip=False)]
+        return parts + [limb("Shut", [(0.28, 0.560, 0.570), (0.395, 0.560, 0.570), (0.400, 0.30, 0.30)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="")]
+    return legs
 
 
 def _over(part, relief, layers=None, bare=False):
@@ -119,6 +167,14 @@ def stepped(inset=0.10, step=0.08):
     return relief, painted(BRONZE)
 
 
+def rails(inset=0.085):
+    """A line along the top and the foot of a plate, run out to its ends: two knees side by side carry one unbroken line."""
+    def relief(c):
+        c.orn = ink(np.abs(np.minimum(c.eb, c.et) - inset), 0.018)
+        return 0.014 * c.orn
+    return relief, painted(BRONZE)
+
+
 def pinned():
     """A bronze pin through the waist of a dovetail key."""
     def relief(c):
@@ -144,11 +200,13 @@ def adamantine_helm():
         "Block": (_block_bands, painted(BRONZE)),
         "Face": (lambda c: _slot_line(c), painted(BRONZE)),
         "Key*": pinned()})
-    # the brow climbs to the crown in two square steps, like the head of a tower
-    for name, wide, rows in (("StepLow", 0.24, [(0.43, -0.075), (0.55, -0.010)]), ("StepHigh", 0.14, [(0.53, -0.040), (0.69, 0.085)])):
-        (z0, y0), (z1, y1) = rows
-        parts.append(panel(name, (0, -0.745, 0), [(z0, wide, y0), (z1 - 0.02, wide, y1 - 0.015), (z1, wide - 0.02, y1 + 0.03)], C.AD if name == "StepLow" else C.AD_KEY, us=2, bow=0.0, vs=3, thick=0.09, rims="btlr", back=True,
-                           relief=lambda c: C.ground(c, 0.024, 0.010) - 0.010 * ink(np.abs(c.e - 0.045), 0.012), layers=lambda c, h: [(ink(np.abs(c.e - 0.045), 0.012), BRONZE)]))
+    # the brow climbs to the crown in two square steps laid flat on the block, like the head of a tower
+    skull = [(0.44, 0.715, 0.745), (0.74, 0.50, 0.53)]
+    at = lambda z, out: (z, *(float(np.interp(z, [q[0] for q in skull], [q[k] for q in skull])) + out for k in (1, 2)))
+    keel = lambda th, z: 0.05 * np.clip(1 - near(th, 0) / 32, 0, 1)
+    for name, half, rows, tone in (("StepLow", 20, [at(0.40, 0.035), at(0.57, 0.035)], C.AD), ("StepHigh", 13, [at(0.50, 0.062), at(0.68, 0.055)], C.AD_KEY)):
+        parts.append(limb(name, rows, (-half, half), 3.4, us=[-half, 0, half], vs=2, tone=tone, thick=0.05, rims="btlr", bulge=keel,
+                          relief=lambda c: C.ground(c, 0.022, 0.010) - 0.010 * ink(np.abs(c.e - 0.040), 0.011), layers=lambda c, h: [(ink(np.abs(c.e - 0.040), 0.011), BRONZE)]))
     return parts
 
 
@@ -205,7 +263,11 @@ def adamantine_cuisse():
 
 
 def adamantine_greave():
-    return worked(C.adamantine_greave(), {"Shin": banded(-0.16, 0.215, 0.33), "Knee": stepped(0.09, 0.07), "Key": pinned()})
+    parts = C.adamantine_greave()
+    for part in K._list([parts]):
+        if part.name == "Knee":
+            part.moves.append(TUCKED)
+    return worked(parts, {"Shin": banded(-0.16, 0.215, 0.33), "Knee": rails(0.085), "Key": pinned()})
 
 
 # ===================================================================================== Crimson: dark engraving in the folds, small drops over the great ones
@@ -262,7 +324,11 @@ def crimson_helm():
         lids = np.maximum(ink(np.abs(c.eye - 0.060), 0.012), ink(np.abs(c.eye - 0.092), 0.007))
         c.orn = np.maximum(c.orn * keep, lids)
         return h * keep - 0.008 * lids
-    return worked(C.crimson_helm(), {"Cast": (skin, paint), "Face": (skin, paint), "Brow": _one_tear(0.36)})
+    parts = C.crimson_helm()
+    for part in K._list([parts]):
+        if part.name in ("Brow", "Gem", "GemRim"):  # the drop on the brow lies on the metal, it does not hover before it
+            part.moves.append(lambda p: p + np.array([0, 0.045, 0]))
+    return worked(parts, {"Cast": (skin, paint), "Face": (skin, paint), "Brow": _one_tear(0.36)})
 
 
 def _one_tear(at, r=0.05, tall=0.22):
@@ -289,14 +355,18 @@ def _wave_row(c, pitch):
 
 
 def crimson_pauldron():
-    parts = worked(C.crimson_pauldron(), {"Fore": folded(3, 0.9, 0.085, "blr"), "Hind": folded(3, 0.9, 0.085, "blr"), "Great": folded(3, 0.9, 0.095, "blr")})
+    parts = worked(C.crimson_pauldron(), {"Fore": folded(3, 0.9, 0.085, "blr"), "Hind": folded(3, 0.9, 0.085, "blr"), "Great": folded(3, 0.9, 0.095, "blr"),
+                                          "Cap": folded(0, 0, 0.07, "b", lambda c: (near(heading(c), 90) / 180 * 6.0 + 0.9 * c.P[..., 2]) % 1)})
     parts += drops("High", [(0.36, 0.765, 0.765), (0.58, 0.72, 0.72), (0.80, 0.36, 0.36)], (24, 57, 90, 123, 156), 19, 3.2)
-    parts += drops("Under", [(-0.44, 0.645, 0.645), (-0.26, 0.655, 0.655), (-0.05, 0.65, 0.65)], (8, 40, 140, 172), 19, 4.5)
+    parts += drops("Under", [(-0.36, 0.625, 0.625), (-0.22, 0.650, 0.650), (-0.05, 0.65, 0.65)], (8, 40, 140, 172), 19, 4.5)
     return parts
 
 
 def crimson_bracer():
     parts = worked(C.crimson_bracer(), {"Arm": folded(7, 1.2, 0.09, "bt")})
+    for part in K._list([parts]):
+        if part.name == "Arm":  # its point over the elbow would hang loose under a bent arm
+            part.moves.append(lambda p: np.stack([p[..., 0], p[..., 1], np.where(p[..., 2] > 0.34, 0.34 + (p[..., 2] - 0.34) * 0.30, p[..., 2])], -1))
     return parts + drops("Cuff", [(-0.05, 0.680, 0.680), (0.15, 0.685, 0.685), (0.36, 0.670, 0.670)], (18, 54, 90, 126, 162), 17, 4.6)
 
 
@@ -310,6 +380,7 @@ def crimson_cuisse():
 
 def crimson_greave():
     parts = worked(C.crimson_greave(), {"Greave": folded(7, 1.2, 0.09, "b"), "Knee": _one_tear(0.40, 0.055, 0.24)})
+    snug_knee(parts)
     return parts + drops("Garter", [(-0.12, 0.655, 0.675), (0.04, 0.655, 0.680), (0.20, 0.635, 0.655)], (-62, 62, 98, 134), 17, 5)
 
 
@@ -404,7 +475,11 @@ def silver_torso():
         h = h + sky(c, c.x, c.y, marks)
         c.orn = np.maximum(c.orn, moons)
         return h
-    parts = worked(N.silver_torso(), {"Breast": (breast, MOONS), "Back": (back, MOONS), "BreastMoon": horned(0.095), "Hip*": horned(0.11), "Fore*": horned(0.11), "Hind*": horned(0.11),
+    base = without(N.silver_torso(), "Hip", "Fore", "Hind")
+    for name, centre, half, foot, out, tone in (("Hip1", 90, 37, -1.42, 0.0, N.SI_DEEP), ("Hip-1", -90, 37, -1.42, 0.0, N.SI_DEEP), ("Fore", 0, 50, -1.50, 0.015, N.SI), ("Hind", 180, 50, -1.42, -0.015, N.SI)):
+        base.append(N.moon(f"{name}Low", foot, 1.035 + out, 0.775 + out, centre, half, 0.44, 0.56, tone, n=4.6, us=9, thick=0.05))
+        base.append(N.moon(f"{name}High", foot + 0.40, 1.015 + out, 0.705 + out, centre, half * 0.92, 0.36, 0.30, tone, n=4.6, us=9, thick=0.05))
+    parts = worked(base, {"Breast": (breast, MOONS), "Back": (back, MOONS), "BreastMoon": horned(0.095), "Hip*": horned(0.11), "Fore*": horned(0.11), "Hind*": horned(0.11),
                                       "Belt": (lambda c: phases(c, c.y - c.height / 2, 0.165, 0.058), MOONS), "Strap*": (lambda c: _studs(c), painted(SI_INK))})
     return parts
 
@@ -420,13 +495,22 @@ def silver_pauldron(left=False):
         p = c.P
         x, y = p[..., 0], p[..., 1]
         z = p[..., 2]
-        h = -0.009 * star(x - 0.10, y, 0.26)
-        c.orn = star(x - 0.10, y, 0.26) * (z > 0.66)
+        c.orn = 0.0 * z
         for th, zz, r in ((0, 0.47, 0.13), (180, 0.47, 0.13), (38, 0.55, 0.05), (142, 0.55, 0.05), (-22, 0.60, 0.04), (202, 0.60, 0.04), (20, 0.38, 0.018), (160, 0.38, 0.018), (-18, 0.40, 0.018), (198, 0.40, 0.018)):
             m = star(around(c, th, 0.70), z - zz, r) if r > 0.03 else smooth(r, r - 0.006, np.hypot(around(c, th, 0.70), z - zz))
             c.orn = np.maximum(c.orn, m)
         return -0.009 * c.orn
-    return worked(N.silver_pauldron(left), {"Moon": (dome, painted(SI_INK)), "High": horned(0.105), "Low": horned(0.11)})
+    parts = without(N.silver_pauldron(left))
+    for part in parts:
+        if part.name == "Moon":
+            part.relief, part.layers = (lambda c: A.border(c, sides="b")[0]), None
+
+    def face(c):  # a flat moon on the point of the shoulder: seen from above its star keeps its shape
+        q = np.hypot(c.P[..., 0], c.P[..., 1])
+        c.orn = np.maximum(star(c.P[..., 0], c.P[..., 1], 0.20), ink(np.abs(q - 0.225), 0.010))
+        return -0.010 * c.orn
+    parts.append(disc("TopMoon", (0, 0, 0.795), (0, 0, 1), 0.31, [(1, -0.06), (0.97, 0.018), (0.88, 0.036), (0.45, 0.058), (0, 0.068)], N.SI, 20, up=(0, 1, 0), relief=face, layers=painted(SI_INK)))
+    return worked(parts, {"Moon": (dome, painted(SI_INK)), "High": horned(0.105), "Low": horned(0.11)})
 
 
 def silver_bracer():
@@ -447,7 +531,7 @@ def silver_cuisse():
 def silver_greave():
     def shin(c):
         return sky(c, around(c, 0), c.P[..., 2], [(0.0, -0.20, 0.17), (-0.27, 0.0, 0.06), (0.27, 0.0, 0.06), (-0.26, -0.40, 0.05), (0.26, -0.40, 0.05), (0.0, -0.45, 0.02), (-0.36, -0.20, 0.018), (0.36, -0.20, 0.018), (1.60, -0.10, 0.12), (-1.60, -0.10, 0.12)])
-    return worked(N.silver_greave(), {"Greave": (shin, painted(SI_INK)), "CalfMoon": horned(0.10)})
+    return snug_knee(worked(N.silver_greave(), {"Greave": (shin, painted(SI_INK)), "CalfMoon": horned(0.10)}))
 
 
 # ===================================================================================== Gold: beads on every ray, a finer face, pleats
@@ -507,7 +591,13 @@ def gold_helm():
         fold = ink(line(a, z, [(0.085, -0.31), (0.16, -0.36), (0.215, -0.43)]), 0.008)
         c.orn = np.maximum.reduce([lids, 0.8 * hairs, cheek, curls, nose, 0.7 * fold])
         return -0.010 * c.orn + ridge(beard, 0.020, 0.010) * (z < -0.455)
-    return worked(N.gold_helm(), {"Mask": (mask, painted(N.UNDER)), "Ray*": beaded("tlr", 0.024, 0.016, 0.046), "Nape": gilt_beads(0.026, "b"), "Skull": (lambda c: 0.0 * c.x, None)})
+    parts = N.gold_helm()
+    for part in K._list([parts]):
+        if part.name.startswith("Ray") or part.name == "Band":  # the crown sits on the skull and leans in with it
+            part.moves.append(lambda p: p * np.stack([k := 0.968 - 0.30 * np.clip(p[..., 2] - 0.24, 0, 1), k, 1 + 0 * k], -1))
+        if part.name.startswith("Gem"):
+            part.moves.append(lambda p: p + np.array([0, 0.035, 0]))
+    return worked(parts, {"Mask": (mask, painted(N.UNDER)), "Ray*": beaded("tlr", 0.024, 0.016, 0.046), "Nape": gilt_beads(0.026, "b"), "Skull": (lambda c: 0.0 * c.x, None)})
 
 
 def gold_torso():
@@ -542,7 +632,15 @@ def _belt_suns(c):
 
 
 def gold_pauldron():
-    return worked(pleated(N.gold_pauldron()), {"Ray*": beaded("blr", 0.026, 0.017, 0.048), "Sun": (_sun_ring, painted(LAPIS))})
+    return worked(pleated(N.gold_pauldron()), {"Ray*": beaded("blr", 0.026, 0.017, 0.048), "Sun": (_sun_ring, painted(LAPIS)), "Cap": (_neck_rays, lambda c, h: [(c.gold, N.GO)])})
+
+
+def _neck_rays(c):
+    """The rays run on round the back of the shoulder, inlaid where the neck leaves no room for blades."""
+    th = heading(c)
+    m = smooth(6.0, 5.2, np.abs((th + 22 + 14) % 28 - 14)) * (near(th, 270) < 62)
+    c.gold = np.maximum(m * smooth(0.10, 0.12, c.eb), smooth(0.062, 0.052, c.eb))
+    return 0.020 * c.gold
 
 
 def gold_bracer():
@@ -560,11 +658,12 @@ def _line_at(c, d, width=0.014):
 
 
 def gold_cuisse():
-    return worked(pleated(N.gold_cuisse()), {"Thigh": gilt_beads(0.030)})
+    return worked(pleated(N.gold_cuisse(20)), {"Thigh": gilt_beads(0.030)})
 
 
 def gold_greave():
-    parts = worked(N.gold_greave(), {"Greave": gilt_beads(0.042, "b"), "Knee": beaded("btlr", 0.032, 0.020, 0.052, spine=False)})
+    parts = worked(N.gold_greave(16), {"Greave": gilt_beads(0.042, "b"), "Knee": beaded("btlr", 0.032, 0.020, 0.052, spine=False)})
+    snug_knee(parts)
     parts.append(disc("ShinSun", (0, -0.625, -0.14), (0, -1, 0.02), 0.155, [(1, -0.04), (1, 0.025), (0.88, 0.040), (0.50, 0.045), (0, 0.075)], N.GO, 14, relief=lambda c: N.beads(c.u * 2 * math.pi * 0.122, (c.v - 0.32) * 0.155, 0.0547, 0.020) - 0.012 * smooth(0.45, 0.6, np.abs((c.u * 12) % 1 - 0.5) * 2) * smooth(0.55, 0.58, c.v) * smooth(0.84, 0.81, c.v),
                       layers=lambda c, h: [(smooth(0.45, 0.6, np.abs((c.u * 12) % 1 - 0.5) * 2) * smooth(0.55, 0.58, c.v) * smooth(0.84, 0.81, c.v), LAPIS)]))
     return parts
@@ -631,7 +730,18 @@ def platinum_helm():
         quat = _quatrefoil(((th + 9) % 18 - 9) / 57.3 * 0.70, z - 0.345, 0.045) * far
         c.orn = np.maximum.reduce([windows, 0.9 * vine, rows, quat])
         return -0.010 * c.orn - 0.012 * c.glass
-    parts = worked(N.platinum_helm(), {"Skull": (skull, lambda c, h: [(0.85 * c.glass, PLUM_ENAMEL), (c.orn, N.PL_LINE)]), "Crest": (lambda c: _lozenges(c), painted(PLUM_ENAMEL))})
+    base = without(N.platinum_helm(), "Gem", "Prong", "Crest")
+
+    def comb(u, v):  # the ridge lies on the skull from the point of the arch to the nape
+        b = np.radians(52 + 122 * v)
+        d = np.stack([0 * b, -np.cos(b), np.sin(b)], -1)
+        k = (np.abs(d) ** 2.3).sum(-1) ** (-1 / 2.3)
+        p = np.array([0, 0, 0.10]) + d * (k[..., None] * np.array([1, 0.735, 0.785]) + (0.055 * smooth(0.0, 0.14, v) * smooth(1.0, 0.72, v) - 0.030)[..., None])
+        p[..., 0] = (2 * u - 1) * np.interp(v, [0, 0.12, 0.7, 1], [0.030, 0.080, 0.085, 0.012])
+        return p
+    base.append(K.surface("Crest", comb, 3, 10, N.PL_RIM, relief=lambda c: 0.02 * smooth(0.05, 0.0, np.abs(c.x)), thick=0.06, rims="lrbt"))
+    base.append(disc("Gem", (0, -0.405, 0.810), (0, -0.50, 0.87), 0.082, [(1, -0.03), (0.96, 0.020), (0.72, 0.030), (0.62, 0.018), (0, 0.045)], N.GEM, 10, layers=lambda c, h: [(smooth(0.42, 0.38, c.v), N.PL_RIM)]))  # one stone where the ridge begins
+    parts = worked(base, {"Skull": (skull, lambda c, h: [(0.85 * c.glass, PLUM_ENAMEL), (c.orn, N.PL_LINE)]), "Crest": (lambda c: _lozenges(c), painted(PLUM_ENAMEL))})
     return parts
 
 
@@ -665,7 +775,8 @@ def platinum_torso():
 
 def platinum_pauldron(left=False):
     parts = scales(N.platinum_pauldron(left), {"High": (0.205, 0.103, 0.20, 0.07, "blr"), "Low": (0.18, 0.09, 0.17, 0.07, "blr")})
-    return worked(parts, {"Crown": (lambda c: _crown_leaves(c), painted(PLUM_ENAMEL))})
+    parts = without(parts, "Crown") + [disc("Rose", (0, 0, 0.775), (0, 0, 1), 0.42, [(1, -0.14), (0.985, -0.085), (0.80, -0.005), (0.45, 0.045), (0, 0.060)], N.PL, 24, up=(0, 1, 0))]
+    return worked(parts, {"Rose": (lambda c: _crown_leaves(c), painted(PLUM_ENAMEL))})
 
 
 def _crown_leaves(c):
@@ -708,7 +819,7 @@ def platinum_greave():
     for part in K._list([parts]):
         if part.name == "Greave":
             _over(part, *_limb_scales(0, 0.205, 0.103, 0.20, "b"), bare=True)
-    return parts
+    return snug_knee(parts, foot=0.015)
 
 
 # ===================================================================================== Cold Iron: ice grows in from the edges
@@ -763,14 +874,24 @@ def facets(c, sides, wide=0.10, pitch=0.13):
     return (-0.030 * np.clip(1 - d / depth, 0, 1) + tilt) * (d < depth)
 
 
-def fur(name, rows, seed=5, tone=None, **kw):
-    """Fleece in tufts: large locks of uneven length with fine hair in them."""
-    def curl(c):
-        near_, own = K.cells(c.x, c.y * 0.6, 0.12, seed)
-        lock = np.clip(1 - near_ / 0.075, 0, 1)
-        hair = np.abs(((c.x + 0.25 * c.y + 0.10 * own) / 0.022) % 1 - 0.5)
-        return 0.060 * lock ** 0.7 + 0.010 * hair + 0.014 * noise(c.x, c.y, 9, seed)
-    return limb(name, rows, FULL, kw.pop("n", 3.4), us=kw.pop("us", 21), vs=len(rows), tone=tone or I.FLEECE, relief=curl, rims="", **kw)
+COLD, COLD_DEEP = replace(I.CI, rough=0.52, shine=0.22), replace(I.CI_DEEP, rough=0.54, shine=0.20)  # ice over iron, not plaster
+SNOW = replace(I.FLEECE, base="#D6D0C4", light="#FBF8F0", dark="#7A7468")
+SOFT = H.W.fur(replace(SNOW, base="#FBF8F0"), replace(SNOW, base="#8E8878", light="#B8B2A2"), 0.125, 0.055, even=True)  # short soft locks lying over each other, as on the wolves
+
+
+def fur(name, rows, seed=5, ragged=0.085, **kw):
+    """A soft band of fur: locks of every length, a ragged foot and an uneven swell, nowhere a rope."""
+    turn = np.radians
+    loose = lambda th: -ragged * (0.5 + 0.5 * np.sin(turn(th) * 9 + seed + 2 * np.sin(turn(th) * 4)))
+    swell, more = lambda th, z: 0.026 * np.sin(turn(th) * 7 + seed + 1.7 * np.sin(turn(th) * 3)), kw.pop("bulge", lambda th, z: 0.0)
+    low = kw.pop("low", None) or (lambda th: 0.0)
+    return limb(name, rows, FULL, kw.pop("n", 3.4), us=kw.pop("us", 33), vs=len(rows), tone=SNOW, low=lambda th: loose(th) + low(th), bulge=lambda th, z: swell(th, z) + more(th, z), rims="b", back=True, thick=0.05, **SOFT, **kw)
+
+
+def iced(parts):
+    for part in K._list([parts]):
+        part.tone = {id(I.CI): COLD, id(I.CI_DEEP): COLD_DEEP}.get(id(part.tone), part.tone)
+    return parts
 
 
 def coldiron_helm():
@@ -786,7 +907,10 @@ def coldiron_torso():
     parts = worked(I.coldiron_torso(), {"Breast": frosted(corner, chip="blr"), "Back": frosted([((0.80, -0.36), (0.46, 0.20), 0.6), ((0.0, 0.58), (0.0, 0.10), 0.5)], chip="btlr"),
                                         "Fauld*": frosted([], chip="b"), "Wedge": frosted([((0.62, -0.90), (0.20, -1.22), 0.45)], chip="blr")})
     # the fleece rolls over the edge of the breastplate and stands up behind the neck
-    parts = [p for p in parts if p.name != "Fleece"]
+    parts = without(parts, "Fleece")
+    for part in parts:  # the ward nails hang behind, on the small of the back: at the hip they stood out of the cuff
+        if part.name.startswith("Nail"):
+            part.moves.append(lambda p: np.stack([-p[..., 0] - 0.80, -p[..., 1] - 0.115, p[..., 2]], -1))
     under_chin = lambda th, z: -0.17 * np.clip(1.7 - near(th, 0) / 40, 0, 1)
     parts.append(fur("FleeceLow", [(0.50, 0.93, 0.60), (0.56, 1.03, 0.76), (0.68, 1.09, 0.835), (0.80, 1.05, 0.79), (0.84, 0.92, 0.66)], 7, bulge=lambda th, z: -0.13 * np.clip(1.4 - near(th, 0) / 40, 0, 1)))
     parts.append(fur("Fleece", [(0.72, 0.92, 0.64), (0.80, 1.01, 0.745), (0.92, 1.00, 0.745), (1.00, 0.88, 0.63), (0.97, 0.55, 0.42)], 5, bulge=under_chin, high=lambda th: -0.09 * np.clip(1.5 - near(th, 0) / 50, 0, 1), low=None))
@@ -811,11 +935,18 @@ def coldiron_glove():
 
 
 def coldiron_cuisse():
-    return worked(I.coldiron_cuisse(), {"Thigh": frosted([((-0.34, -0.36), (-0.10, 0.22), 0.55), ((0.60, 0.26), (0.38, -0.26), 0.55)], mirror=False, chip="btlr")})
+    parts = I.coldiron_cuisse()
+    for part in K._list([parts]):
+        if part.name == "Thigh":  # its flats dip below the cloth otherwise
+            part.moves.append(lambda p: p * np.array([1.035, 1.035, 1.0]))
+    return worked(parts, {"Thigh": frosted([((-0.34, -0.36), (-0.10, 0.22), 0.55), ((0.60, 0.26), (0.38, -0.26), 0.55)], mirror=False, chip="btlr")})
 
 
 def coldiron_greave():
     parts = worked(I.coldiron_greave(), {"Greave": frosted([((0.44, -0.56), (0.42, 0.14), 0.32), ((0.95, 0.34), (0.98, -0.40), 0.5)], x=lambda c: around(c, 0), chip="b"), "Knee": frosted([((0.60, 0.40), (0.22, 0.66), 0.5)], chip="btlr")})
+    for part in K._list([parts]):
+        if part.name == "Knee":  # its top edge lies down on the thigh
+            part.moves.append(TUCKED)
     parts.append(fur("BootFur", [(-0.60, 0.60, 0.61), (-0.56, 0.665, 0.70), (-0.46, 0.665, 0.70), (-0.41, 0.60, 0.61)], 13, n=5, us=17))
     return parts
 
@@ -922,7 +1053,13 @@ def iron_torso():
             c.orn = c.orn * (1 - c.pit)
             return h
         return relief, lambda c, h: [(0.8 * c.orn, SOOT), (c.pit, SOOT), (c.mark, I.IR)]
-    return worked(I.iron_torso(), {"Lame0": lame(0), "Lame1": lame(1), "Lame2": lame(2), "Back": smithed(15, "btlr", 0.085), "Saltire*": strapwork(), "Tabs*": (lambda c: struck(c, 17) + _tab_punch(c), painted(SOOT, 0.8)),
+    base = without(I.iron_torso())
+    for part in base:
+        if part.name == "Tally":
+            part.tone = replace(I.BOARD, base="#4A382A", light="#7E6448", dark="#241810")
+        if part.name.startswith("Strap"):  # the same iron bands as the cross they run into
+            part.tone, part.relief = I.IR_BAND, lambda c: A.border(c, 0.022, 0.014, 0.008, "bt")[0]
+    return worked(base, {"Lame0": lame(0), "Lame1": lame(1), "Lame2": lame(2), "Back": smithed(15, "btlr", 0.085), "Saltire*": strapwork(), "Strap*": strapwork(), "Tabs*": (lambda c: struck(c, 17) + _tab_punch(c), painted(SOOT, 0.8)),
                                    "Belt": (lambda c: _belt_punch(c), painted(SOOT, 0.8)), "GemRim": (lambda c: 0.0 * c.x, None)})
 
 
@@ -1005,7 +1142,8 @@ def triskele(x, y, r):
 def copper_helm():
     def skull(c):
         a = np.abs(c.x)
-        d = np.minimum.reduce([spiral(a, c.y, 1.42, 0.50, 0.23, 2.6, -1), spiral(a, c.y, 0.30, 0.50, 0.115, 2.0, 1), spiral(a, c.y, 1.84, 0.62, 0.115, 2.0, 1),
+        d = np.minimum.reduce([spiral(a, c.y, 1.42, 0.50, 0.23, 2.6, -1), spiral(a, c.y, 0.30, 0.50, 0.115, 2.0, 1), spiral(a, c.y, 1.84, 0.62, 0.115, 2.0, 1), spiral(a, c.y, 2.13, 0.44, 0.085, 1.9, -1),
+                               line(a, c.y, A.arched([(1.70, 0.30), (1.92, 0.26), (2.13, 0.34), (2.30, 0.30)], 10)),
                                line(a, c.y, A.arched([(0.30, 0.385), (0.52, 0.30), (0.80, 0.20)], 10)), line(a, c.y, A.arched([(1.42, 0.27), (1.70, 0.30), (1.86, 0.50)], 10))])
         return d
     nape = lambda c: running(c, c.y - 0.42, 0.33, 0.115)
@@ -1043,7 +1181,7 @@ def copper_greave():
         x, z = around(c, 0), c.P[..., 2]
         d = np.minimum.reduce([triskele(x, z - 0.50, 0.150), spiral(x, z, 0.0, -0.30, 0.105, 2.0, 1), spiral(np.abs(x), z, 0.95, 0.02, 0.19, 2.5, -1), spiral(np.abs(x), z, 1.02, -0.36, 0.125, 2.1, 1), line(np.abs(x), z, A.arched([(0.95, -0.17), (0.80, -0.30), (0.90, -0.46), (1.02, -0.485)], 10))])
         return d
-    return worked(A.copper_greave(), {"Greave": raised(shin, lambda c: smooth(0.03, 0.05, edge(c)))})
+    return worked(A.copper_greave(True), {"Greave": raised(shin, lambda c: smooth(0.03, 0.05, edge(c)))})
 
 
 def copper_boot():
@@ -1112,7 +1250,16 @@ def beads_on(name, path, order, r=0.052):
 
 
 def obsidian_helm():
-    return bound(clear(A.obsidian_helm()))
+    parts = without(A.obsidian_helm(), "Crown")
+    # the slabs lie on the skull like scales, each tip on the root of the next: no lid, no hollow behind
+    for r, (span, wide) in enumerate((((108, 170), 158), ((62, 140), 150), ((22, 92), 92))):
+        parts.append(A.crown_slab(f"Crown{r}", span, 0, wide, 200 + r * 9, lift=0.020 + 0.022 * r, thick=0.050, rise=0.010))
+    for part in parts:
+        if part.name == "Frame":  # the cord lies against the head behind
+            part.moves.append(lambda p: p * np.stack([1 - 0.012 * smooth(0.0, 0.3, p[..., 1]), 1 - 0.018 * smooth(0.0, 0.3, p[..., 1]), 1 + 0 * p[..., 2]], -1))
+        if part.name == "Mask":
+            _over(part, lambda c: ridge(c.slit - 0.020, 0.020, 0.020), lambda c, h: [(ink(np.abs(c.slit - 0.020), 0.017), A.CHIP)])
+    return bound(clear(parts))
 
 
 def obsidian_torso():
@@ -1124,6 +1271,13 @@ def obsidian_torso():
 
 def obsidian_pauldron(left=False):
     parts = bound(clear(A.obsidian_pauldron(left)))
+    for part in parts:
+        if part.name == "Tie":  # it lies on the slabs and stops at the knot behind
+            part.moves.append(lambda p: np.stack([p[..., 0], np.where(p[..., 1] > 0.5, np.minimum(p[..., 1], 0.845), p[..., 1]), p[..., 2]], -1))
+    # behind it is tied as in front: a second knot, two slack ends and a string of beads
+    parts.append(disc("KnotHind", (0.10, 0.880, 0.16), (0, 1, 0.1), 0.095, [(1, -0.03), (0.85, 0.045), (0, 0.06)], A.CORD, 8, relief=lambda c: A.roped(c.x, c.y, 0.06, 0.012, 0.05)))
+    for s, foot in ((-1, -0.20), (1, -0.13)):
+        parts.append(K.ribbon(f"TieHind{s}", [(0.10 - 0.02 * s, 0.890, 0.14), (0.10 - 0.075 * s, 0.925, 0.0), (0.10 - 0.055 * s, 0.915, foot)], 0.075, A.CORD, across=(1, 0, 0), us=3, vs=2, back=True, thick=0.02, rims="b", relief=lambda c: A.roped(c.y - c.height / 2, c.x, 0.06, 0.014, 0.08), flip=True))
     for s, z in ((-1, -0.24), (1, -0.30)):
         at = (-0.05 + 0.10 * s, -0.925)
         parts.append(beads_on(f"Beads{s}", [(at[0], at[1], 0.02), (at[0], at[1] - 0.005, -0.10), (at[0], at[1], z)], "gbs" if s < 0 else "bgbb", 0.046))
@@ -1163,6 +1317,8 @@ BUILDERS = {
     "Copper": dict(Helm=copper_helm, Torso=copper_torso, Pauldron=copper_pauldron, PauldronL=lambda: copper_pauldron(True), Bracer=copper_bracer, Glove=copper_glove, Cuisse=A.copper_cuisse, Greave=copper_greave, Boot=copper_boot),
     "Obsidian": dict(Helm=obsidian_helm, Torso=obsidian_torso, Pauldron=obsidian_pauldron, PauldronL=lambda: obsidian_pauldron(True), Bracer=obsidian_bracer, Glove=obsidian_glove, Cuisse=obsidian_cuisse, Greave=obsidian_greave, Boot=obsidian_boot),
 }
+BUILDERS = {metal: {piece: shut(build) if piece in ("Cuisse", "Greave") else waisted(build) if piece == "Torso" else build for piece, build in pieces.items()} for metal, pieces in BUILDERS.items()}
+BUILDERS["ColdIron"] = {piece: (lambda b=build: iced(b())) for piece, build in BUILDERS["ColdIron"].items()}
 DRAPES = {metal: source.DRAPES[metal] for source in (A, I, C, N) for metal in source.DRAPES if metal in BUILDERS}
 HEMS = {"Adamantine": ("ArmingSkirtStep", "#CB9670"), "Platinum": ("ArmingSkirtLace", "#A871B2"), "Gold": ("ArmingSkirtPleat", "#E4D8BA")}  # skirts with this metal's own hem; the first two maps are darker, so their dye is paler
 DRAPES = {metal: [HEMS[metal] if kind == "ArmingSkirt" and metal in HEMS else (kind, tint) for kind, tint in cloths] for metal, cloths in DRAPES.items()}

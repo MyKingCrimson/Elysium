@@ -310,14 +310,14 @@ def gold_glove():
             limb("Back", [(-0.16, 0.585, 0.585), (0.03, 0.60, 0.60)], (54, 126), 6, us=[54, 62, 90, 118, 126], vs=2, tone=UNDER, rims="btlr", thick=0.035, **gilt(0, 1.8, 60, 0.6, 0.1, 0.035))]
 
 
-def gold_cuisse():
-    return [coat_leg(IVORY), limb("Thigh", [(-0.42, 0.58, 0.60), (0.0, 0.59, 0.61), (0.30, 0.575, 0.585)], (-52, 76), 6, us=[-52, -45, -31, 0, 31, 45, 60, 76], vs=3, tone=UNDER, rims="btlr", thick=0.045, **gilt(0, -0.4, 44, 0.6, 0.2, 0.06))]
+def gold_cuisse(count=44):
+    return [coat_leg(IVORY), limb("Thigh", [(-0.42, 0.58, 0.60), (0.0, 0.59, 0.61), (0.30, 0.575, 0.585)], (-52, 76), 6, us=[-52, -45, -31, 0, 31, 45, 60, 76], vs=3, tone=UNDER, rims="btlr", thick=0.045, **gilt(0, -0.4, count, 0.6, 0.2, 0.06))]
 
 
-def gold_greave():
+def gold_greave(count=34):
     def shin(c):
         x = near(heading(c), 0) / 57 * 0.6 * np.sign(c.P[..., 0])
-        m, off, r = rays(x, c.y, 0, 1.18, 34, 0.60 - 0.62 * smooth(48, 125, near(heading(c), 0)), 0.3)
+        m, off, r = rays(x, c.y, 0, 1.18, count, 0.60 - 0.62 * smooth(48, 125, near(heading(c), 0)), 0.3)
         rear = near(heading(c), 180) / 57 * 0.6
         edge = np.maximum(smooth(0.085, 0.077, c.eb), smooth(0.055, 0.047, np.abs(rear - 0.20)))
         c.gold = np.maximum(m * smooth(0.11, 0.12, c.eb), edge)

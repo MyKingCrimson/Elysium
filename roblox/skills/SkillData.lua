@@ -41,6 +41,12 @@ D.XPTable = XP
 
 local function speed(skill) return K.Skills.Speed[skill] or 1 end
 
+-- [ElysiumMastery] a fighter's level with a weapon, from its own level and its class level
+function D.mastery(ownLevel, classLevel)
+	local own = K.Mastery.Own
+	return math.floor(own * ownLevel + (1 - own) * classLevel)
+end
+
 -- XP needed to reach level l in this skill
 function D.xpForLevel(skill, l)
 	l = math.clamp(l, 1, K.Skills.MaxLevel)

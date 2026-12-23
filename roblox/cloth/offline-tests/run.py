@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """python3 run.py LUAU CLOTH_DIR SCENE WEAPON KINDS [WIND [30|uneven]] > out.json : the game's ClothSim on a body playing an animlab scene (dashes, traverse, gait ...).
+Env ARMOUR = a dressed body from dress.py: the cloth then hangs over that armour.
 CLOTH_DIR holds ClothSim, ClothSolver and ClothData (an older copy gives the "before"). Prints a table to stderr: per part of the scene
 the worst tear (length of a mesh edge over its length at rest), depth inside a limb, speed of the sheet, and the mean and most of it that is inside a limb below the first row."""
-import base64, importlib.util, json, math, pathlib, subprocess, sys, tempfile, types
+import base64, importlib.util, json, math, os, pathlib, subprocess, sys, tempfile, types
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]; lab = root / "tools/animlab"
 luau, cloth, scene, weapon, kinds = sys.argv[1:6]; wind = "".join(f',"{a}"' for a in sys.argv[6:8])
 body = json.loads(subprocess.run([sys.executable, str(lab / "run.py"), luau, str(root), "scenes.luau", scene, weapon], capture_output=True, text=True, check=True).stdout)
@@ -11,6 +12,11 @@ s = (lab / "shim.luau").read_text() + f'\nARGS={{"{kinds}"{wind}}}\n'
 sys.modules["bpy"] = types.ModuleType("bpy")
 spec = importlib.util.spec_from_file_location("cloth_meshes", root / "models/cloth/cloth_meshes.py"); meshes = importlib.util.module_from_spec(spec); sys.modules["cloth_meshes"] = meshes; spec.loader.exec_module(meshes)
 studio = lambda p: f"Vector3.new({-p[0]:.4f},{p[2]:.4f},{p[1]:.4f})"
+if os.environ.get("ARMOUR"):
+    span = lambda p, k: (min(p[k::3]), max(p[k::3]))
+    pieces = [(q["limb"], [span(q["p"], k) for k in range(3)]) for q in json.load(open(os.environ["ARMOUR"]))["pieces"] if not q["body"]]
+    three = lambda v: "Vector3.new(" + ",".join(f"{x:.4f}" for x in v) + ")"
+    s += "ARMOUR={" + ",".join(f'{{"{limb}",{three([(a + b) / 2 for a, b in box])},{three([b - a for a, b in box])}}}' for limb, box in pieces) + "}\n"
 skins, s = {}, s + "SHAPE={}\n"
 for k in kinds.split(","):
     m = meshes.sheet(k); g = m["grid"]; n = len(g[0])
