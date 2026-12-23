@@ -12,9 +12,9 @@ import numpy as np
 
 import kit
 
-SHELL = (0.735, 0.705, 0.085)  # half width, half depth, how far its middle lies behind the head's: what the snuggest cap leaves
+SHELL = (0.735, 0.69, 0.095)  # half width, half depth, how far its middle lies behind the head's: what the snuggest cap leaves
 BAND = 0.22  # height of the lower edge of the helm
-CUT = 0.36  # hair is cut here, a little inside the helm
+CUT = 0.32  # hair is cut here, a little inside the helm
 LOW = -0.32  # from here down hair hangs as it always does
 ROOM = 0.03  # between the hair and the inside of the helm
 DOME = 0.79  # height where the helm closes
@@ -37,9 +37,9 @@ class Cap:
     other: str = ""
 
 
-def shell_radius(az: np.ndarray) -> np.ndarray:
+def shell_radius(az: np.ndarray, room: float = ROOM) -> np.ndarray:
     """Distance from the head's axis to the inside of the helm, by azimuth (radians, 0 = face)."""
-    a, b, y0 = SHELL[0] - ROOM, SHELL[1] - ROOM, SHELL[2]
+    a, b, y0 = SHELL[0] - room, SHELL[1] - room, SHELL[2]
     s, c = np.sin(az), -np.cos(az)
     A, B, C = (s / a) ** 2 + (c / b) ** 2, -2 * c * y0 / b ** 2, (y0 / b) ** 2 - 1
     return (-B + np.sqrt(B * B - 4 * A * C)) / (2 * A)
@@ -49,14 +49,14 @@ def polar(v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.arctan2(v[:, 0], -v[:, 1]), np.hypot(v[:, 0], v[:, 1])
 
 
-def inside(v: np.ndarray) -> bool:
+def inside(v: np.ndarray, room: float = ROOM) -> bool:
     """Does everything above the band fit in the helm?"""
     up = v[v[:, 2] > BAND]
     if not len(up):
         return True
     az, r = polar(up)
     share = np.clip((up[:, 2] - .42) / (DOME - .42), 0, 1)
-    return bool((r <= shell_radius(az) * np.sqrt(1 - share ** 2)).all())
+    return bool((r <= shell_radius(az, room) * np.sqrt(1 - share ** 2)).all())
 
 
 def press(v: np.ndarray) -> np.ndarray:
@@ -124,7 +124,7 @@ def capped(hair: kit.Hair) -> Cap:
     v = {ch: np.array(hair.v[ch], float).reshape(-1, 3) for ch in kit.CHANNELS}
     below = {ch: len(v[ch]) > 0 and float(v[ch][:, 2].max()) < BAND + .02 for ch in kit.CHANNELS}
     keep = [ch for ch in ("Tie", "Swing") if below[ch]]
-    if len(v["Stubble"]) and inside(v["Stubble"]):
+    if len(v["Stubble"]) and inside(v["Stubble"], 0):
         keep.append("Stubble")
     merge = ["Hair"] + (["Swing"] if len(v["Swing"]) and not below["Swing"] else [])
     if all(inside(v[ch]) for ch in kit.CHANNELS if len(v[ch])):
