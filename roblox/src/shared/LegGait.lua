@@ -3,7 +3,7 @@
 -- Dependencies: MotionMath.
 -- Public: leg(names, side, fore, phase) -> leg; step(leg, to, long, high); tread(state, cfg, velocity, turn, lying, dt) -> side, fore, up.
 --
--- state: legs, stride, parts (name -> { pivot, centre }). cfg: Stride, Air, Pace, WalkHigh, StepHigh, Middle; and for whoever lies in the way Beside, OverHigh, Careful.
+-- state: legs, stride, parts (name -> { pivot, centre }). cfg: Stride, Air, Pace, WalkHigh, StepHigh, Middle, Far (studs a foot may stay behind; none: as far as it goes); and for whoever lies in the way Beside, OverHigh, Careful.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 
 local LegGait = {}
@@ -62,7 +62,8 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 		if leg.since >= leg.long then
 			local phase = (state.stride + leg.phase) % 1
 			if phase >= cfg.Air then leg.stepped = false end
-			if walking and phase < cfg.Air and not leg.stepped then
+			local left = cfg.Far and -flat(leg.at):Dot(velocity) / math.max(speed, 0.01) > cfg.Far -- as it sets off: left too far behind to wait for its turn
+			if walking and (left or phase < cfg.Air and not leg.stepped) then
 				leg.stepped = true
 				local long = cfg.Air * pace
 				local to, high = clear(cfg, state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - cfg.Air) * pace), over * long, cfg.WalkHigh * math.min(1, speed / 2), lying)

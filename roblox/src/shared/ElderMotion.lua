@@ -21,7 +21,7 @@ local ElderMotion = {}
 local CFG = {
 	Floor = -14, Hangs = 0.8, -- Hangs: at rest its foreleg claws hang this far over the ground
 	-- LegGait's: studs a foot stays down for, share of a stride it is up, seconds a stride, studs a foot lifts
-	Stride = 8.5, Air = 0.36, Pace = { 0.62, 1.9 }, WalkHigh = 3.2, StepHigh = 2.4, Middle = 0, Toe = 5, -- Toe: degrees a foot tips as it lifts, for each stud
+	Far = 5.6, Stride = 8.5, Air = 0.36, Pace = { 0.62, 1.9 }, WalkHigh = 3.2, StepHigh = 2.4, Middle = 0, Toe = 5, -- Toe: degrees a foot tips as it lifts, for each stud
 	OverHigh = 6.5, -- as it climbs out of its shell
 	Breath = 6.5,
 	-- the body as it walks: studs and degrees; every part a little after the one before it, from the hood to the end of the tail
