@@ -119,12 +119,12 @@ def coat_skirt_points(rows, step, flare=0.32):
     return points
 
 
-# The second cuts (Dec 22): skirts whose hem runs from short in front to long behind, open in front, a riding vent up the back.
-GOWN_ANGLES = (-86, -56, -18, 18, 54, 90, 90, 126, 162, 198, 236, 266)
+# The second cuts (Dec 22): skirts whose hem runs from short in front to long behind, open in front, one half lapped over the other behind.
+GOWN_ANGLES = (-86, -56, -18, 18, 54, 90, 126, 162, 198, 236, 266)
 
 
 def gown_points(rows, front, back, flare=0.40, power=1.3, bell=1.0):
-    """front, back = length of the hem at the front opening and at the vent; power bends the hem between them;
+    """front, back = length of the hem at the front opening and behind; power bends the hem between them;
     bell above 1 keeps the skirt close to the knee and opens it below."""
     def points():
         grid = []
@@ -132,11 +132,10 @@ def gown_points(rows, front, back, flare=0.40, power=1.3, bell=1.0):
             t = row / (rows - 1)
             half_w, half_d = 1.03 * (1 + flare * t ** bell), 0.575 * (1 + flare * 1.9 * t ** bell)
             ring = []
-            for k, deg in enumerate(GOWN_ANGLES):
+            for deg in GOWN_ANGLES:
                 long = front + (back - front) * ((math.sin(math.radians(deg)) + 1) / 2) ** power
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-                x = half_w * math.copysign(abs(c) ** SKIRT_POWER, c) if deg != 90 else (0.10 if k == 6 else -0.10) * -t
-                ring.append((x, half_d * math.copysign(abs(s) ** SKIRT_POWER, s) + (0.04 if k == 6 else 0.0), 0.02 - long * t))
+                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), half_d * math.copysign(abs(s) ** SKIRT_POWER, s), 0.02 - long * t))
             grid.append(ring)
         return grid
     return points
@@ -254,6 +253,7 @@ HEMMED = {"ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtP
 QUILTED = {"ArmingSkirt", "ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace"}  # stitched lozenges in the map
 WORN = {"ArmingSkirtLong", "ArmCloakTorn", "TornCape"}  # a frayed, uneven hem
 FINE_ACROSS = {"FoldedCape": 4, "ArmingSkirt": 4, "ArmingSkirtVine": 4, "ArmingSkirtStep": 4, "ArmingSkirtLace": 4, "ArmingSkirtPleat": 4, "ArmingSkirtLong": 4, "FoldedTabard": 6, "ArmCloak": 6, "ArmCloakTorn": 6, "ArmCloakGilt": 6, "TornCape": 6, "GownSkirt": 5, "SweptSkirt": 5, "FinTrain": 5, "CoatTails": 5, "LadyUnder": 5, "LadyOver": 5, "ArmingSkirtCoins": 4, "SplitSkirtKnee": 4, "SplitSkirt": 4, "SplitSkirtLong": 4}  # quads per bone cell across, where folds need them
+GOWNS = {"GownSkirt", "SweptSkirt", "FinTrain"}  # lapped behind like the hunting coats, but of thin cloth
 COATS = {"CoatSkirt", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong"}
 HIDE_EDGE = 0.075  # studs: how thick the hide of a hunting coat looks along its edges
 
@@ -513,7 +513,7 @@ def sheet(kind: str) -> dict:
             weights.append({(c0, r0): (1 - tc) * (1 - tr), (c0 + 1, r0): tc * (1 - tr), (c0, r0 + 1): (1 - tc) * tr, (c0 + 1, r0 + 1): tc * tr})
     faces = [(fr * fine_cols + fc, fr * fine_cols + fc + 1, (fr + 1) * fine_cols + fc + 1, (fr + 1) * fine_cols + fc)
              for fr in range(fine_rows - 1) for fc in range(fine_cols - 1) if min(fc // across, cols - 2) not in split]
-    if kind.startswith("SplitSkirt"):
+    if kind.startswith("SplitSkirt") or kind in GOWNS:
         def add(source, away, u):
             x, y, z = verts[source]
             far = math.hypot(x, y)
@@ -521,10 +521,11 @@ def sheet(kind: str) -> dict:
             uvs.append((u, uvs[source][1]))
             weights.append(dict(weights[source]))
             return len(verts) - 1
-        # the hide turns in along its edges, so it looks as thick as it is
-        rim = [r * fine_cols for r in range(fine_rows)] + [(fine_rows - 1) * fine_cols + c for c in range(1, fine_cols)] + [r * fine_cols + fine_cols - 1 for r in range(fine_rows - 2, -1, -1)]
-        under = [add(i, -HIDE_EDGE, uvs[i][0]) for i in rim]
-        faces += [(rim[k + 1], rim[k], under[k], under[k + 1]) for k in range(len(rim) - 1)]
+        if kind not in GOWNS:
+            # the hide turns in along its edges, so it looks as thick as it is
+            rim = [r * fine_cols for r in range(fine_rows)] + [(fine_rows - 1) * fine_cols + c for c in range(1, fine_cols)] + [r * fine_cols + fine_cols - 1 for r in range(fine_rows - 2, -1, -1)]
+            under = [add(i, -HIDE_EDGE, uvs[i][0]) for i in rim]
+            faces += [(rim[k + 1], rim[k], under[k], under[k + 1]) for k in range(len(rim) - 1)]
         # the right tail laps over the left one down the middle of the back, and stands off a little more toward the hem
         middle = fine_cols // 2
         flap = []

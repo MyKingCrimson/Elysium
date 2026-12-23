@@ -100,7 +100,7 @@ S.cloak = function() -- what a cloak is judged by; the last part is meant for wi
 		run(n, function(u) b.head = from + turn * u vel = CFrame.Angles(0, b.head, 0).LookVector * speed end)
 		go(speed, CFrame.Angles(0, b.head, 0).LookVector, on, sprint)
 	end
-	go(25, nil, 40, true) mark("Sharp turn") round(math.pi / 2, 8, 25, 40, true) mark("Back the other way") round(-math.pi, 12, 16, 45) mark("Turning on the spot") go(0, nil, 20) round(math.pi, 10, 0, 40) round(-math.pi / 2, 4, 0, 40)
+	go(25, nil, 40, true) mark("Sharp turn") round(math.pi / 2, 8, 25, 40, true) mark("Back the other way") round(-math.pi, 12, 16, 45) mark("Turning on the spot") go(0, nil, 20) round(math.pi, 24, 0, 40) round(-math.pi / 2, 24, 0, 40)
 	mark("Standing in the wind") run(240)
 end
 -- a course: three vaults, a wall run, the kick-off, an air dash, a landing roll, a slide, a run up a wall
