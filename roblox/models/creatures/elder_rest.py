@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from creature_kit import ARM, FLESH, ROUGH, Limb, Mesh, build_skinned, chain, clouds, crooked, draw_all, mix, pick, smooth_path, smooth_step, tube
-from elder_walker import BONE, PEARL, RIDGE, _tone
+from elder_walker import BONE, PEARL, RIDGE, _tone, broken
 from tiled_body import TiledBody
 
 NAME = "ElderRest"
@@ -200,7 +200,7 @@ OVER = 1.44  # a ring is this much longer than its share, so it covers the start
 ARC, STEP, FIRST = 25.0, 22.0, -2.5  # degrees: length of a plate, from one to the next when shut, where the lowest begins
 FOLDED, FOLD_STEP = -13.0, 1.6  # degrees: where the plates begin when folded away, partly in the ground
 APART = 9.0  # studs each half stands aside when open
-UNDER, THICK, STAND = .33, .27, 2.1  # studs: a plate lies this far under the one below it; its thickness; how high a ring stands over the next
+UNDER, THICK, STAND = .60, .48, 3.0  # studs: a plate lies this far under the one below it; its thickness; how high a ring stands over the next
 
 
 def dome(y):
@@ -217,7 +217,7 @@ def _ring_line(j, u):
     small = np.clip(dome(y) / 9, 0, 1)
     stand = STAND * smooth_step(.26, .70, u) * (j < RINGS - 1)
     groove = np.abs(np.sin(np.pi * (u * 4 + .15 * np.sin(5 * u + j)))) ** .6
-    return y, dome(y) + (stand + .30 * groove * smooth_step(0, .08, u)) * small, small, groove
+    return y, dome(y) + (stand + .30 * groove * smooth_step(0, .08, u) * smooth_step(.86, .78, u)) * small, small, groove
 
 
 def folded(k):
@@ -231,12 +231,14 @@ def shut(k):
 def plate(side, j, k, u, t, inner):
     """u = along the creature, t = 0 (low edge) to 1 (high edge). Points as they lie when folded away, and shade."""
     u, t = np.broadcast_arrays(np.asarray(u, float), np.asarray(t, float))
+    u = u - (.11 * (1 - np.clip(broken(t * .8 + .23 * k, 3 * j + side), 0, 1)) * smooth_step(.85, 1, u) if j < RINGS - 2 else 0)  # its free edge is broken off unevenly; what is left still lies on the same ring
     y, r, small, groove = _ring_line(j, u)
-    rag = .9 + .9 * np.sin(7 * u + 1.7 * j) * np.sin(3 * u + j) + .5 * np.sin(19 * u + 2 * j)  # degrees its high edge is uneven
+    rag = 2.6 * (1 - np.clip(broken(u * .9, 2 * j + 1), 0, 1))  # degrees its high edge is uneven
+    rag = rag * (.35 if k == PLATES - 1 else 1)  # the highest ones meet under the ridge
     an = np.radians(folded(k) + ARC * t - np.maximum(0, rag) * t ** 3 - 2.2 * (1 - (4 * u * (1 - u)) ** .25) * t ** 6)
     r = r - (UNDER * k + (THICK * np.clip(np.sin(np.pi * t) * 3, 0, 1) ** .6 if inner else 0)) * small
     p = np.stack([side * (r * np.cos(an) + APART), y, r * np.sin(an)], -1)
-    return p, (.35 + .3 * np.sin(6 * t + j) * u if inner else .08 + .56 * groove * (.45 + .55 * u) + .10 * t)
+    return p, (.30 + .35 * groove + .1 * np.sin(6 * t + j) if inner else .08 + .56 * groove * (.45 + .55 * u) + .10 * t)
 
 
 def plate_name(side, j, k):
@@ -245,8 +247,8 @@ def plate_name(side, j, k):
 
 def draw_plate(m, fine, side, j, k):
     """One closed skin: along the outside, round the free edge and back inside; it runs out to nothing at its low and high edge."""
-    us = np.linspace(0, 1, 120) if fine else np.array((0, .13, .26, .40, .55, .70, .85, 1))
-    ts = np.linspace(0, 1, 110) if fine else np.array((0, .06, .28, .52, .76, .94, 1))
+    us = np.linspace(0, 1, 120) if fine else np.array((0, .13, .26, .40, .55, .70, .78, .86, 1))
+    ts = np.linspace(0, 1, 160) if fine else np.array((0, .05, .17, .29, .41, .53, .65, .77, .88, .96, 1))
     top, g1 = plate(side, j, k, us[None], ts[:, None], False)
     low, g2 = plate(side, j, k, us[::-1][None], ts[:, None], True)
     lips = []
@@ -427,7 +429,7 @@ def _turn_between(a, b):
     return _turn(axis, math.atan2(np.linalg.norm(axis), a @ b))
 
 
-DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .60, .68, -.8
+DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -2.0
 
 
 def _drawn_in(p, q):
@@ -470,7 +472,7 @@ def shelling(t) -> dict:
         now = [at(s + pulled) for s in run]
         for i in range(FEELER_BONES):
             out[f"Feeler{k + 1}{'ABCDE'[i]}"] = _turn_between(joints[i + 1] - joints[i], now[i + 1] - now[i]), now[i]
-        lid = joints[0] + np.array((0, 0, 3.4)) + move
+        lid = joints[0] + np.array((0, 0, 3.0)) + move
         share = float(smooth_step(.75, 1, q["feelers"]))
         out[f"Pad{k + 1}"] = _turn_between((0, 0, 1), np.array((lid[0] * share, lid[1] * share, 26.0))), now[-1] * (1 - share) + lid * share  # it ends as a lid on its own foot
         out[f"Pulse{k + 1}"] = np.eye(3), rest[f"Pulse{k + 1}"] * (1 - q["feelers"]) + (joints[0] - np.array((0, 0, 6.0))) * q["feelers"]

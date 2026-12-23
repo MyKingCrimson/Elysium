@@ -1,7 +1,7 @@
 """Builds the walking form of the Elder Mind: a long armoured body that rears up on two heavy forelegs, its shell split like a ship's bow.
 
 Purpose: every surface is one function drawn twice, fine for the bake and coarse for the game, so both always match.
-Dependencies: bpy (Blender as a module), numpy, creature_kit.py, tiled_body.py, stooper.py (the feeding folds, worn here almost twice as big).
+Dependencies: bpy (Blender as a module), numpy, creature_kit.py, tiled_body.py, stooper.py (the colours of its feeding folds).
 Public API: parts(), skeleton(), command line.
 Usage: python elder_walker.py <out-dir>   writes ElderWalker_<Mesh>.fbx (Body, Front, Limbs, Glow), ElderWalker.json and the texture sheets
 Rest pose: standing on all its legs, the lances half drawn back.
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import numpy as np
 
 import stooper
-from creature_kit import FLESH, ROUGH, Course, Limb, Mesh, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, smooth_step, tube
+from creature_kit import FLESH, ROUGH, Course, Limb, Mesh, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, simplify, smooth_step, tube
 from tiled_body import TiledBody
 
 NAME = "ElderWalker"
@@ -119,46 +119,104 @@ RIDGE_SKIN = TiledBody(RIDGE_LINE, _ridge_wide, lambda u: 1.15 * _ridge_wide(u),
                        bulk=1.7, wear=2.2, calm=.2, rise=lambda i: 1.5, ragged=.06, ridge=.03, seed=11, small=True, seam=(), shell=lambda row, p, g: mix(RIDGE, .25 + .75 * g + .1 * clouds(p, 1.1, 3)), pearl=PEARL, flesh=FLESH)
 
 
-# ---- the feeding folds under the hood
-HEAD_SCALE, HEAD_AT, HEAD_TURN = 1.83, np.array((-.02, -9.9, 6.2)), math.radians(-20)
+# ---- the feeding folds under the hood: six heavy rims, each hanging over the next, drawn shut at the bottom because nobody is under them
+FOLDS_TOP, FOLDS_END = np.array((0, -15.9, 23.2)), np.array((.1, -18.6, 12.9))
+FOLDS_REACH = ((0, .12, .35, .58, .78, .92, .985, 1), (2.0, 2.3, 2.75, 2.95, 2.55, 1.75, .85, .12))  # studs from the middle
+RIMS, RIM_OUT, RIM_DOWN = 5.4, 1.05, .75
+FOLDS_GRID, FOLDS_TRIANGLES = (140, 150), 3400
+KNEAD_ROWS, KNEAD_COLUMNS = (.25, .52, .80), 6
 
 
-def head_place(v):
-    """Where the stooper's folds sit here. Nobody is under them, so their hem is drawn together into a crumpled slit."""
-    v = np.array(v, float)
-    shut = smooth_step(stooper.HEM + 1.7, stooper.HEM - .05, v[..., 2])
-    for k, share in ((0, .80), (1, .94)):
-        v[..., k] += (stooper.ROOT[k] - v[..., k]) * share * shut
-    c, s = math.cos(HEAD_TURN), math.sin(HEAD_TURN)
-    return HEAD_AT + HEAD_SCALE * np.stack([v[..., 0], v[..., 1] * c - v[..., 2] * s, v[..., 1] * s + v[..., 2] * c], -1)
+def folds(u, turn):
+    """u = 0 (under the plates of the hood) to 1 (the slit), turn = 0 to 1 round it, 0 in front. Arrays in, points and shade out."""
+    u, turn = np.broadcast_arrays(np.asarray(u, float), np.asarray(turn, float))
+    th = 2 * np.pi * turn
+    phase = u * RIMS + .42 * np.sin(th + .7 + 1.1 * u) + .26 * np.sin(2 * th + 2.1 + 3 * u) + .10 * np.sin(5 * th + 4 * u)
+    f = 0  # each rim swells slowly, rolls over and draws back under itself; averaged a little, so its lip is thick and round
+    for shift in np.linspace(-.05, .05, 7):
+        q = np.mod(phase + shift, 1.0)
+        f = f + np.where(q < .70, .5 - .5 * np.cos(np.pi * (q / .70) ** 1.15), .5 + .5 * np.cos(np.pi * (q - .70) / .30)) / 7
+    lip = f ** 3
+    ruffle = np.sin(4 * th + 9 * u + 1.6 * np.sin(2 * th + 4 * u)) + .55 * np.sin(9 * th - 14 * u)
+    size = smooth_step(0, .08, u) * smooth_step(1.0, .86, u) * (1 + .38 * np.sin(th + 11 * u) * np.sin(2 * th + 7 * u))
+    out = np.interp(u, *FOLDS_REACH) + size * (RIM_OUT * (f - .45) + .27 * ruffle * lip)
+    way = FOLDS_END - FOLDS_TOP
+    x = 1.10 * out * np.sin(th) * (1 + .9 * smooth_step(.93, 1, u))  # it shuts to a slit from side to side
+    y = -.92 * out * np.cos(th)
+    p = FOLDS_TOP + way * u[..., None] + np.stack([x, y, -size * lip * (RIM_DOWN + .30 * ruffle)], -1)
+    return p, .14 + .80 * f * (.8 + .2 * np.sin(2 * th + 5 * u)) + .05 * np.sin(9 * th + 9 * u)
+
+
+def draw_folds(m, fine):
+    nu, nv = (420, 460) if fine else FOLDS_GRID
+    v, g = folds(np.linspace(0, 1, nu)[:, None], np.arange(nv)[None] / nv)
+    k = m.grid(nu, nv, lambda i, j: (v[i, j], mix(stooper.FOLD, g[i, j]), ROUGH["flesh"]), (0, 0, 17, 17), closed=True, flip=True)
+    m.fan([k(nu - 1, j) for j in range(nv)][::-1], FOLDS_END, mix(stooper.FOLD, 0), ROUGH["flesh"], (60, 0, .2))
+    if not fine:
+        simplify(m, FOLDS_TRIANGLES)
+    # a dark core behind them, up into the hood: nothing can be seen through between two rims
+    th = 2 * np.pi * np.arange(20) / 20
+
+    def core(i, j):
+        u = -.16 + 1.02 * i / 11
+        out = np.interp(max(u, 0), *FOLDS_REACH) - .62 + .5 * max(0, -u) / .16
+        p = FOLDS_TOP + (FOLDS_END - FOLDS_TOP) * u + (1.10 * out * np.sin(th[j]), -.92 * out * np.cos(th[j]), 0)
+        return p, mix(stooper.FOLD, .10), ROUGH["flesh"]
+    m.grid(12, 20, core, (100, 0, 8, 8), closed=True, flip=True)
+
+
+def weigh_folds(v):
+    nu, nv = FOLDS_GRID
+    dense = folds(np.linspace(0, 1, nu)[:, None], np.arange(nv)[None] / nv)[0].reshape(-1, 3)
+    near = np.array([np.argmin(((dense - q) ** 2).sum(1)) for q in v])
+    u, turn = near // nv / (nu - 1), near % nv / nv
+    levels = (0, *KNEAD_ROWS)
+    w = {"Head": np.interp(u, levels, (1, 0, 0, 0))}
+    for r in range(len(KNEAD_ROWS)):
+        high = np.interp(u, levels, [float(k == r + 1) for k in range(len(levels))])
+        for c in range(KNEAD_COLUMNS):
+            gap = np.abs((turn * KNEAD_COLUMNS - c + KNEAD_COLUMNS / 2) % KNEAD_COLUMNS - KNEAD_COLUMNS / 2)
+            w[f"Knead{r + 1}{'ABCDEF'[c]}"] = high * np.clip(1 - gap, 0, 1)
+    return w
 
 
 # ---- the split shell round the chest: two halves, each in four steps that lie over one another
-BOW_STEPS, BOW_LONG, BOW_THICK = 5, 19.6, .5
+BOW_STEPS, BOW_LONG, BOW_THICK = 5, 19.6, .95
+
+
+def broken(t, seed):
+    """An uneven broken edge, 0 to 1: slow waves with chips knocked out of them."""
+    chips = np.abs(np.mod(t * 7.3 + .37 * seed + .3 * np.sin(5 * t + seed), 1.0) - .45) * 2
+    return .5 + .28 * np.sin(6 * t + 2.1 * seed) + .22 * np.sin(17 * t + seed) - .55 * smooth_step(.45, .05, chips) * (np.sin(9 * t + 3 * seed) > -.2)
 
 
 def bow(side, along, round_, inner):
     """A half at along (0 = the rim in front, 1 = at the body) and round_ (0 = the split above, 1 = the split below). Arrays in, points and shade out."""
     a, t = np.broadcast_arrays(np.asarray(along, float), np.asarray(round_, float))
+    edge = np.clip(np.sin(np.pi * np.clip(t, 0, 1)) * 7, 0, 1) ** .6  # as thick as a crab's shell right up to the split
+    a = a + .115 * (1 - np.clip(broken(t, 2 + side), 0, 1)) * (1 - a) ** 3  # the rim in front and both splits are broken off unevenly
+    t = .055 * (1 - broken(a, 5 + side)) * (1 - t) ** 6 + t - .05 * (1 - broken(a, 8 + side)) * t ** 6
     wave = .035 * np.sin(4 * t + 1 + side) + .02 * np.sin(11 * t + 2 * side)
     q = a * BOW_STEPS + wave * np.sin(np.pi * np.clip(a, 0, 1)) * 2
     f = np.clip(q - np.floor(np.minimum(q, BOW_STEPS - 1e-6)), 0, 1)
     lip = f ** 1.6 * smooth_step(1.0, .93, f)  # each step rises towards its free edge at the back and falls onto the next
     ring = np.abs(np.sin(np.pi * (f * 3 + .25 * np.sin(4 * t + side)))) ** .6
-    taper = np.sin(np.pi * np.clip(t, 0, 1)) ** .35
+    taper = np.clip(np.sin(np.pi * np.clip(t, 0, 1)), 0, 1) ** .35 * edge
+    rib = (.5 - .5 * np.cos(2 * np.pi * f)) ** 1.4  # inside: one soft rib under every step, with finer ones between
+    fine = .5 + .5 * np.sin(2 * np.pi * (q * 3 + .3 * np.sin(6 * t)))
     back = smooth_step(.1, .85, a)
     an = (.10 + .90 * back) * (1 - t) + 2.45 * t  # behind, it leaves room for the neck and the forelegs
     wide, tall = 7.1 - 1.6 * back, 6.3 - 1.0 * back
     y = -20.4 + 3.2 * (2 * t - .75) ** 2 * (1 - .8 * back) + BOW_LONG * a * (1 - .30 * a * np.abs(2 * t - 1) ** 2.2) + .5 * a * np.sin(7 * t + 2 * side)
     out_x, out_z = np.sin(an), np.cos(an)
-    lift = (.80 * lip * (1 + .25 * np.sin(5 * t + 3 * np.floor(q))) + .07 * ring * (1 - lip)) * taper if not inner else -BOW_THICK * taper
+    lift = (.80 * lip * (1 + .25 * np.sin(5 * t + 3 * np.floor(q))) + .07 * ring * (1 - lip)) * taper if not inner else -(BOW_THICK * (1 + .5 * smooth_step(.16, .03, a)) + .55 * rib + .09 * fine) * edge
     points = np.stack([side * out_x * (wide + lift) - 4.3 * back, y, 14.4 + .8 * back + out_z * (tall + lift)], -1)
-    return points, (.45 + .25 * np.sin(9 * t + 3 * a) if inner else .10 + .62 * ring * (.4 + .6 * f))
+    return points, (.12 + .55 * rib + .16 * fine + .10 * np.sin(9 * t + 3 * a) if inner else .10 + .62 * ring * (.4 + .6 * f))
 
 
 def draw_bow(m, fine, side):
     """One closed skin: outside from the rim to the back, round and back along the inside; it runs out to nothing at both splits."""
-    na, nt = (260, 200) if fine else (0, 15)
+    na, nt = (300, 420) if fine else (0, 27)
     outer = np.linspace(0, 1, na) if fine else np.array(sorted({min(1, (k + q) / BOW_STEPS) for k in range(BOW_STEPS) for q in (.0, .5, .9, .985)} | {1.0}))
     inside = outer[::-1]  # the same places, so both sides meet exactly at the splits
     ts = np.linspace(0, 1, nt) if fine else (1 - np.cos(np.linspace(0, np.pi, nt))) / 2 * .5 + np.linspace(0, 1, nt) * .5
@@ -260,7 +318,8 @@ def crook(k, s):
     path = [p + np.array((s * 1.8, 0, 0)), (p + knee) / 2 + np.array((0, 0, 2.2)), knee, (s * (x2 - 1.8), (y1 + y2) / 2, 7.5), (s * (x2 + .6), y2, 3.2), (s * x2, y2 - .3, .15)]
     path = SKIN.from_under_the_edge([np.array(q, float) for q in path], .45, 1.3)
     limb = crooked(path, CROOK_RADIUS)
-    limb.q[:, 3] *= 1 + .5 * (1 - smooth_step(0, .12, np.linspace(0, 1, len(limb.q))))  # a soft foot of skin
+    s_ = np.linspace(0, 1, len(limb.q))
+    limb.q[:, 3] *= (1 + .5 * (1 - smooth_step(0, .12, s_))) * (1 + .36 * (1 - smooth_step(.34, .62, s_)))  # a soft foot of skin, a heavy upper half, a thin foot
     return path, limb.knuckles(path[2:5], (.42, .42, .42))
 
 
@@ -294,7 +353,9 @@ def mane(k):
     for back, high, wide in ((-.6, -.9, .10), (1.6, 1.0 + .4 * free, .16), (5.2, 1.7 + 1.6 * free, .30), (8.6, 1.9 + 2.6 * free, .42)):  # each point stands over the back below it
         w = np.array(u - back / long)
         path.append(np.asarray(SKIN.base(w, np.array(s * wide))) - np.asarray(SKIN.frame(w)[1]) * high)
-    return path, crooked(path, .46).knuckles(path[1:3], (.35, .35))
+    limb = crooked(path, .50)
+    limb.q[:, 3] *= 1 - .80 * np.linspace(0, 1, len(limb.q)) ** 1.7  # runs out to a point
+    return path, limb.knuckles(path[1:3], (.35, .35))
 
 
 # ---- light in the seams beside the ridge
@@ -338,8 +399,10 @@ def skeleton() -> dict:
     for i, a, b in SKIN.plates:
         if not is_stiff(i, a, b):
             bones[plate_name(i, a, b)] = SKIN.root(i, (a + b) / 2), plate_parent(i, a, b)
-    bones["Head"] = head_place(stooper.NECK[-1]), "Hood"
-    bones |= {name: q for name, q in stooper.worn_bones(stooper.worn_brow(head_place, HEAD_SCALE, (1, 0, 0), None), head_place).items() if name.startswith("Knead")}
+    bones["Head"] = FOLDS_TOP, "Hood"
+    for r, u in enumerate(KNEAD_ROWS):
+        for c in range(KNEAD_COLUMNS):
+            bones[f"Knead{r + 1}{'ABCDEF'[c]}"] = folds(u, c / KNEAD_COLUMNS)[0], "Head"
     for s, side in ((1, "Left"), (-1, "Right")):
         top, _ = bow(s, .98, .18, False)
         rim, _ = bow(s, .45, .3, False)
@@ -394,7 +457,7 @@ def parts() -> list[dict]:
     back = lambda share: RIDGE_FROM + (RIDGE_TO - RIDGE_FROM) * share  # noqa: E731
     add("Ridge", "Limbs", RIDGE_SKIN.draw, lambda v: RIDGE_SKIN.weigh(lambda share, *_: chain(back(share), [u for _, u in SEGMENTS], [n for n, _ in SEGMENTS], .05)))
 
-    add("Mantle", "Front", functools.partial(stooper.draw_mantle, place=head_place, size=HEAD_SCALE, triangles=2600, deep=.3), functools.partial(stooper.weigh_mantle, place=head_place))
+    add("Mantle", "Front", draw_folds, weigh_folds)
     for s, side in ((1, "Left"), (-1, "Right")):
         add(f"Bow{side}", "Front", functools.partial(draw_bow, side=s), functools.partial(weigh_bow, side=s))
         leg = foreleg(s)

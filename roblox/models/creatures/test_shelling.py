@@ -60,7 +60,7 @@ def check(t) -> tuple:
     out = {}
     for name, (v, _, _) in now.items():
         if name.startswith(("Hill", "Pad")):
-            beyond = np.hypot(v[:, 0], v[:, 2]) - rest.dome(v[:, 1])
+            beyond = np.hypot(v[:, 0], v[:, 2]) - rest.dome(v[:, 1]) + rest.UNDER * (rest.PLATES - 1) + rest.THICK  # as far in as the highest plate reaches
             out[name] = round(float(beyond[v[:, 2] > .5].max()), 2)
     return t, meet, turned / total, out
 
@@ -71,5 +71,5 @@ if __name__ == "__main__":
     for t, meet, turned, _ in results:
         print(f"{t:.2f} plates that meet: {len(meet)} {meet[:3]} | folded skin {turned:.2%}")
     shown = {name: d for name, d in results[-1][3].items() if d > 0}
-    print("outside the closed shell:", shown or "nothing", "| closest:", max(results[-1][3].values()))
+    print("in or outside the closed shell:", shown or "nothing", "| closest:", max(results[-1][3].values()))
     sys.exit(bool(shown) or any(meet for _, meet, _, _ in results))
