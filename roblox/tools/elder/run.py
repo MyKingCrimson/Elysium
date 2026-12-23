@@ -9,7 +9,7 @@ def keep(f):
     for n, flap in model.get("flaps", {}).items(): model["parts"][n]["hinge"] = flap["hinge"]
     return {n: {k: p[k] for k in ("parent", "pivot", "centre", "hinge") if p.get(k)} for n, p in model["parts"].items()}
 s = f"REST={lua(keep(sys.argv[2]))}\nWALKER={lua(keep(sys.argv[3]))}\n"
-s += "".join(f'MODS["{m}"]=function(script)\n{f.read_text()}\nend\n' for m in ("MotionMath", "BoneRig", "LegGait", "ElderShelling", "ElderRestMotion", "ElderMotion") if (f := root / f"src/shared/{m}.lua").exists())
+s += "".join(f'MODS["{m}"]=function(script)\n{f.read_text()}\nend\n' for m in ("MotionMath", "BoneRig", "LegGait", "StrikeFlow", "ElderShelling", "ElderRestMotion", "ElderMotion") if (f := root / f"src/shared/{m}.lua").exists())
 s += (here / "elder.luau").read_text()
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "elder.luau"; f.write_text(s)

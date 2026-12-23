@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Clinger moves: resting, skittering, noticing, leaping, holding on, feeding, rolling up. Maths only.
--- Dependencies: MotionMath.
+-- Dependencies: MotionMath, StrikeFlow.
 -- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
 --
 -- parts: name -> { parent, pivot, centre }, studs from the spot under its middle, forward -Z, up away from what it sits on.
@@ -9,6 +9,7 @@
 -- fed: 0 while the thin body or ball shows; above 0 the fed ones show instead, 1 once the ball has swollen (it then lies Radius.Fed - Radius.Thin higher).
 -- Its feet stay where they are on whatever it stands on (`on`), and its three body parts lie along the surface (`ground`), round corners too.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3 }
 export type Ground = (ahead: number) -> CFrame -- the surface so many studs ahead of its middle, in the axes of the root
@@ -46,14 +47,14 @@ local CFG = {
 	CurlTurn = 1.95, -- radians the front and the tail turn under
 	Ball = 0.78, BallFrom = 1.32, -- the ball takes over at this share of the curl, so many times its size, and draws tight
 	Short = 0.17, Long = 0.13, -- studs nose and tail each draw in before a leap, and reach out in the air
-	Spring = { 0.2, 0.26, 0.12 }, -- radians nose and tail are drawn under before a leap, studs the back rises with it: bent like a spring
+	Spring = { 0.3, 0.4, 0.17 }, Back = 0.2, Tremble = 0.06, -- radians nose and tail are drawn under before a leap, studs the back rises with it: bent like a spring; studs it leans back; radians its tail trembles
 	Bow = { 0.72, 0.85 }, -- radians nose and tail bend back in the air, belly first
 	Slap = { 0.5, 0.75, 0.13, 0.1 }, -- radians the middle and the tail still stand off as the front takes hold, seconds the middle takes to come down, and the tail after it
 	Close = 0.26, Whip = { 0.55, 8, 21 }, -- seconds from the first legs taking hold to the last; radians the feelers whip on, how fast that dies down, swings
 	Press = 2.6, -- seconds from one press of the feelers to the next as it feeds
 }
--- seconds: it shrinks down, holds dead still, flies, and settles
-ClingerMotion.Leap = { Shrink = 0.26, Still = 0.62, Land = 1.04, Settled = 1.4, High = 1.1 }
+-- seconds: it has turned to its aim, has shrunk down lower and lower until it springs, flies, and settles
+ClingerMotion.Leap = { Aim = 0.26, Spring = 0.66, Land = 1.1, Settled = 1.46, High = 1.1 }
 ClingerMotion.Radius = { Thin = 0.48, Fed = 0.6 } -- studs, of the ball
 local LEAP, RADIUS = ClingerMotion.Leap, ClingerMotion.Radius
 
@@ -143,7 +144,7 @@ end
 
 -- Where its root is in a leap from one place onto another, `t` seconds after it began.
 function ClingerMotion.leap(from: CFrame, to: CFrame, t: number): CFrame
-	local u = math.clamp((t - LEAP.Still) / (LEAP.Land - LEAP.Still), 0, 1)
+	local u = math.clamp((t - LEAP.Spring) / (LEAP.Land - LEAP.Spring), 0, 1)
 	if u <= 0 then return from end
 	local spot = from.Position:Lerp(to.Position, u) + Vector3.new(0, 4 * LEAP.High * u * (1 - u), 0)
 	return from.Rotation:Lerp(to.Rotation, MM.smooth(u ^ 0.72)) + spot
@@ -208,8 +209,8 @@ local function walkLegs(state: State, dt: number, input: Input, on: CFrame, grou
 		local foot = toRoot * (leg.foot :: Vector3)
 		if spread > 0 then -- in the air: wide open, ready to close
 			local t = (input.since or 0)
-			local push = MM.swell(t, LEAP.Still - 0.05, LEAP.Still + 0.05, LEAP.Still + 0.06, LEAP.Still + 0.2)
-			local open = Vector3.new(0.86 * leg.side, -0.16 * MM.between(t, LEAP.Still + 0.06, LEAP.Still + 0.2) * (1 - MM.between(t, LEAP.Land - 0.14, LEAP.Land)) + 0.03 * leg.side * sin(t * 31 + leg.index), leg.spot.Z * 1.12 + 0.24 * push - 0.07 * (1 - push) - (if leg.index > 3 then 0.16 * MM.between(t, LEAP.Land - 0.2, LEAP.Land - 0.04) else 0))
+			local push = MM.swell(t, LEAP.Spring - 0.05, LEAP.Spring + 0.05, LEAP.Spring + 0.06, LEAP.Spring + 0.2)
+			local open = Vector3.new(0.86 * leg.side, -0.16 * MM.between(t, LEAP.Spring + 0.06, LEAP.Spring + 0.2) * (1 - MM.between(t, LEAP.Land - 0.14, LEAP.Land)) + 0.03 * leg.side * sin(t * 31 + leg.index), leg.spot.Z * 1.12 + 0.24 * push - 0.07 * (1 - push) - (if leg.index > 3 then 0.16 * MM.between(t, LEAP.Land - 0.2, LEAP.Land - 0.04) else 0))
 			foot = foot:Lerp(open, spread)
 			if spread > 0.99 then leg.foot, leg.up = base * foot, false end
 		end
@@ -287,7 +288,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	state.t += dt
 	local t, mode, parts, pose = state.t, input.mode, state.parts, state.pose
 	local on, ground = input.on or CFrame.new(), input.ground or FLAT
-	local flying = mode == "leaping" and (input.since or 0) > LEAP.Still and (input.since or 0) < LEAP.Land
+	local flying = mode == "leaping" and (input.since or 0) > LEAP.Spring and (input.since or 0) < LEAP.Land
 	-- how it goes over what it stands on
 	local here = on:Inverse() * input.root
 	local last = state.last or here
@@ -314,22 +315,23 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local arch = CFG.BreathHigh * breath * (1 - run)
 	local low = if state.held > 0 then CFG.Grip else CFG.Low
 	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
-	local nose, rump, high, long, quick, tilt = 0, 0, 0, 0, 26, 0 -- tilt: radians its middle stands off, hinged at the front
+	local nose, rump, high, long, back, quick, tilt = 0, 0, 0, 0, 0, 26, 0 -- tilt: radians its middle stands off, hinged at the front
 	if mode == "alert" then
 		local seen = MM.between(state.alertFor, 0, 0.3)
 		nose, high = 0.13 * seen, 0.05 * seen
 	elseif mode == "leaping" then
 		local s = input.since or 0
-		-- pressed flat, tail drawn in: the warning
-		local down = MM.between(s, 0, LEAP.Shrink) * (1 - MM.between(s, LEAP.Still - 0.02, LEAP.Still + 0.05))
+		-- lower and tighter, back on its hind legs, its tail trembling: the warning
+		local down = FLOW.drawn(s, 0, LEAP.Spring, LEAP.Spring + 0.07)
 		-- the front goes up first and the tail pushes after it; then the whole body is one bow, belly first; the front comes to the back first
-		local off = MM.swell(s, LEAP.Still - 0.02, LEAP.Still + 0.05, LEAP.Still + 0.08, LEAP.Still + 0.2)
-		local bow = MM.swell(s, LEAP.Still + 0.04, LEAP.Still + 0.17, LEAP.Land - 0.16, LEAP.Land)
+		local off = MM.swell(s, LEAP.Spring - 0.02, LEAP.Spring + 0.05, LEAP.Spring + 0.08, LEAP.Spring + 0.2)
+		local bow = MM.swell(s, LEAP.Spring + 0.04, LEAP.Spring + 0.17, LEAP.Land - 0.16, LEAP.Land)
 		tilt = MM.between(s, LEAP.Land - 0.2, LEAP.Land)
 		nose = -CFG.Spring[1] * down + 0.45 * off + CFG.Bow[1] * bow
-		rump = -CFG.Spring[2] * down - 0.3 * off + CFG.Bow[2] * bow + CFG.Slap[2] * tilt
+		rump = -CFG.Spring[2] * down - 0.3 * off + CFG.Bow[2] * bow + CFG.Slap[2] * tilt + CFG.Tremble * down * down * down * sin(46 * s)
 		tilt *= CFG.Slap[1]
 		high = CFG.Spring[3] * down
+		back = CFG.Back * down
 		long = -CFG.Short * down + CFG.Long * math.max(off, bow)
 		quick = 40
 	elseif state.held > 0 then
@@ -364,7 +366,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local middle = along(ground, -0.42, 0.42) * CFrame.Angles(-tilt, shake, rock)
 	local pm = parts.Middle.pivot
 	local seat = (ground(0.42).Position + ground(-0.42).Position) / 2
-	local spot = seat + middle * Vector3.new(0, pm.Y + lift + high + arch, pm.Z) + Vector3.new(0, 0.42 * sin(tilt), 0)
+	local spot = seat + middle * Vector3.new(0, pm.Y + lift + high + arch, pm.Z + back) + Vector3.new(0, 0.42 * sin(tilt), 0)
 	-- rolled up, the middle rides on top of the ball
 	spot = spot:Lerp(Vector3.new(0, 0.66, 0.06), curl)
 	-- and rises in time, so nose and tail do not go through the ground as they turn under
@@ -388,7 +390,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local spread = 0
 	if mode == "leaping" then
 		local s = input.since or 0
-		spread = MM.between(s, LEAP.Still - 0.05, LEAP.Still + 0.05)
+		spread = MM.between(s, LEAP.Spring - 0.05, LEAP.Spring + 0.05)
 		state.air = spread
 	else
 		-- after the landing the legs close, from the front to the back

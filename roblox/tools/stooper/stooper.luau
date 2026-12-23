@@ -150,16 +150,16 @@ local SCENES = {
 	flow = function() -- it comes on, and lash and sickle swing in turn without a pause
 		state.free = { Middle = 6.4, Right = 6.4, Left = 6.4 }
 		ground = CFrame.new(0, 0, -40)
-		man.root.CFrame = CFrame.new(3, 3, -61.5) * CFrame.Angles(0, math.pi, 0) man:solve()
+		man.root.CFrame = CFrame.new(1.5, 3, -57) * CFrame.Angles(0, math.pi, 0) man:solve()
 		run(3.4, function(s) return { mode = "fighting", loose = true, look = V(0, 1, -12), walk = V(0, 0, s > 1.8 and -2.6 * math.min(1, (s - 1.8) * 2) or 0) } end)
-		for i, n in ipairs({ { "Sweep", 104 }, { "Reap", 90 }, { "Sweep", 104 }, { "Reap", 134 } }) do
-			local m = SM.Moves[n[1]]
-			local side = n[1] == "Sweep" and 1 or -1
-			run(n[2] / 60, function(s)
+		for i, n in ipairs({ "Sweep", "Reap", "Sweep", "Reap" }) do
+			local m = SM.Moves[n]
+			local side = n == "Sweep" and 1 or -1
+			run((i < 4 and m.next or m.frames) / 60, function(s)
 				local f = s * 60 - 1
 				local go = math.max(0, 1 - math.abs(f - m.hit[1]) / 26) -- it steps into the blow, and is carried round by it
-				return { mode = "fighting", loose = true, look = V(0, 1, -12), move = f < m.frames and n[1] or nil, frame = f, aim = 0, walk = V(0, 0, -3.2 * go), turn = 0.24 * side * go }
-			end, n[1])
+				return { mode = "fighting", loose = true, look = V(0, 1, -12), move = f < m.frames and n or nil, frame = f, aim = 0, walk = V(0, 0, -3.2 * go), turn = 0.24 * side * go }
+			end, n)
 		end
 		run(2, function(s) return { mode = "fighting", loose = true, look = V(0, 1, -12), walk = V(0, 0, -2.6) } end)
 	end,

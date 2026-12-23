@@ -250,7 +250,7 @@ local SCENES = {
 	fight = function()
 		run(2, still, "")
 		run(4, fight(), "Someone comes too near: she draws tighter round it, and four feelers let go")
-		run(4, fight(hits({ { 1, "Slam", 0.2, -0.1 } })), "One rears up, hangs still, and falls")
+		run(4, fight(hits({ { 1, "Slam", 0.2, -0.1 } })), "One rears up to its full height, and falls")
 		run(4, fight(hits({ { 2, "Sweep", 0.2 } })), "One swings low across")
 		run(5, fight(hits({ { 4, "Slam", 0.2, 0.15 }, { 1, "Sweep", 1.6 } })), "")
 		run(8, fight(function(s) return { birth = s } end), "She lets a few of her brood out")
@@ -261,9 +261,9 @@ local SCENES = {
 		run(5, still, "")
 	end,
 	waves = function() -- her feelers strike one after another, like waves on a beach
-		man.root.CFrame = base * CFrame.new(1.6, FLOOR + 3, -30.5) * CFrame.Angles(0, math.pi, 0) man:solve()
+		man.root.CFrame = base * CFrame.new(1.2, FLOOR + 3, -27.5) * CFrame.Angles(0, math.pi, 0) man:solve()
 		run(2, still, "") run(4, fight(), "")
-		run(7.5, fight(hits({ { 3, "Slam", 0.2 }, { 2, "Slam", 0.85, 0.22 }, { 1, "Slam", 1.5 }, { 4, "Slam", 2.15, 0.36 }, { 1, "Sweep", 4.1 } })), "")
+		run(8, fight(hits({ { 3, "Slam", 0.2 }, { 1, "Sweep", 2 }, { 2, "Slam", 3.8, 0.22 }, { 1, "Slam", 5.3 } })), "")
 	end,
 	["end"] = function()
 		run(2, still) run(4, fight())

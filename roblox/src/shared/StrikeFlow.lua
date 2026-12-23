@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: attacks of creatures moved by code as one flowing line: they build up without ever standing still, whip through, swing past and settle. Maths only.
 -- Dependencies: none.
--- Public: StrikeFlow.at(keys, frame, column) -> number; StrikeFlow.way(keys, shapes, idle, frame, piece) -> Vector3; StrikeFlow.shape(list) -> Shape; StrikeFlow.above(line, long, from, floor).
+-- Public: StrikeFlow.between(p0, p1, p2, p3, h0, h1, h2, u) -> number; at(keys, frame, column) -> number; build(u), drawn(frame, from, strike, hit) -> 0 to 1; way(keys, shapes, idle, frame, piece) -> Vector3; shape(list) -> Shape; above(line, long, from, floor).
 --
 -- keys: rows sorted by frame. Between them runs one curve without corners that never goes past a key by itself: to overshoot, write a key for it.
 -- A limb plays its keys piece by piece, each a little later than the one before: that is what makes it a whip.
@@ -17,12 +17,24 @@ local function steep(d0: number, d1: number, h0: number, h1: number): number
 	return (a + b) / (a / d0 + b / d1)
 end
 
-local function curve(p0: number, p1: number, p2: number, p3: number, h0: number, h1: number, h2: number, u: number): number
+-- From p1 to p2, on the way from p0 and to p3; h0, h1, h2: the frames between them; u: 0 to 1 between the middle two.
+function StrikeFlow.between(p0: number, p1: number, p2: number, p3: number, h0: number, h1: number, h2: number, u: number): number
 	local d = (p2 - p1) / h1
 	local into = if h0 > 0 then steep((p1 - p0) / h0, d, h0, h1) else 0
 	local out = if h2 > 0 then steep(d, (p3 - p2) / h2, h1, h2) else 0
 	local v = u * u * (3 - 2 * u)
 	return p1 + (p2 - p1) * v + h1 * u * (1 - u) * (into * (1 - u) - out * u)
+end
+
+-- How far a wind-up is, u from 0 to 1: soon under way, then slower and slower, and never still before the end.
+function StrikeFlow.build(u: number): number
+	return 1 - (1 - math.clamp(u, 0, 1) ^ 1.4) ^ 1.5
+end
+
+-- The same from frame to frame, and gone again with the strike: `from` it starts, at `strike` it is full, at `hit` over.
+function StrikeFlow.drawn(frame: number, from: number, strike: number, hit: number): number
+	local u = math.clamp((frame - strike) / (hit - strike), 0, 1)
+	return StrikeFlow.build((frame - from) / (strike - from)) * (1 - u * u * (3 - 2 * u))
 end
 
 -- A column of numbers in the keys ({ frame, a, b, ... }) at a frame.
@@ -33,7 +45,7 @@ function StrikeFlow.at(keys: { { number } }, frame: number, column: number): num
 	local i = 1
 	while frame >= keys[i + 1][1] do i += 1 end
 	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, last)]
-	return curve(a[column], b[column], c[column], d[column], b[1] - a[1], c[1] - b[1], d[1] - c[1], (frame - b[1]) / (c[1] - b[1]))
+	return StrikeFlow.between(a[column], b[column], c[column], d[column], b[1] - a[1], c[1] - b[1], d[1] - c[1], (frame - b[1]) / (c[1] - b[1]))
 end
 
 -- Where piece `k` of a limb points at a frame.
@@ -50,7 +62,7 @@ function StrikeFlow.way(keys: { ArmKey }, shapes: { [string]: Shape }, idle: Vec
 	local c, d = if kc.to then shapes[kc.to][k] else idle, if kd.to then shapes[kd.to][k] else idle
 	local h0, h1, h2 = kb.at - ka.at, kc.at - kb.at, kd.at - kc.at
 	local u = (frame - kb.at) / h1
-	return Vector3.new(curve(a.X, b.X, c.X, d.X, h0, h1, h2, u), curve(a.Y, b.Y, c.Y, d.Y, h0, h1, h2, u), curve(a.Z, b.Z, c.Z, d.Z, h0, h1, h2, u)).Unit
+	return Vector3.new(StrikeFlow.between(a.X, b.X, c.X, d.X, h0, h1, h2, u), StrikeFlow.between(a.Y, b.Y, c.Y, d.Y, h0, h1, h2, u), StrikeFlow.between(a.Z, b.Z, c.Z, d.Z, h0, h1, h2, u)).Unit
 end
 
 function StrikeFlow.shape(list: { { number } }): Shape

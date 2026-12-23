@@ -1,10 +1,11 @@
 --!strict
 -- Purpose: the Elder Mind on its legs: it crawls out of its shell, walks with its whole body, thrusts four lances and stamps with its forelegs.
--- Dependencies: MotionMath, BoneRig, LegGait.
+-- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow.
 -- Public: new(parts) -> state; update(state, dt, input) -> pose (bone -> Transform); state.shine, state.beads, state.puffs; Moves; BirthSeconds.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local GAIT = require(script.Parent:WaitForChild("LegGait")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 
 export type Input = {
 	mode: string?, -- "still" or "fighting"
@@ -14,7 +15,7 @@ export type Input = {
 	birth: number?, -- seconds since the shell burst
 	move: string?, frame: number?, -- a name in Moves and its frame, 60 a second
 }
-export type Move = { frames: number, hit: { number }, still: { number }, lances: { { arm: number, at: number } }?, rear: number, wide: number }
+export type Move = { frames: number, hit: { number }, strike: number, lances: { { arm: number, at: number } }?, rear: number, wide: number }
 
 local ElderMotion = {}
 
@@ -48,15 +49,17 @@ local CFG = {
 	Mane = { Speed = 5, Damp = 0.4, Drag = 1.5, Wave = 9, Fast = 8 }, -- how the feelers on its neck stream back: spring, degrees for each stud a second, degrees they wave, seconds a wave takes... turned faster as it runs
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
 	Weave = 10, WeaveTime = 4.4, Fold = 2.2, -- Fold: how fast the upper two are laid back over its shoulders and the lower two curled under its chin when it sets off; Weave: degrees they weave, seconds
+	Back = 1, Past = 0.06, Tight = 34, Tremble = 2.5, -- how far it draws back before its lances fly, against how far it goes along; share of its way a lance goes past; degrees its end draws in, and trembles, as the strike comes nearer
 	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far (in the game this is the reach of the hit: the ring shows it, to the stud); seconds the dust of a step hangs
 }
 ElderMotion.BirthSeconds = 4
 
+-- Each builds up all the way to `strike`, first fast, then slower and tighter, and never hangs still.
 -- rear: how far it draws itself up before the strike (1: all the way); wide: how far the shell at its chest opens
 local MOVES: { [string]: Move } = {
-	Lance = { frames = 128, hit = { 74, 82 }, still = { 32, 62 }, lances = { { arm = 1, at = 0 } }, rear = 0.1, wide = 0.5 },
-	Volley = { frames = 192, hit = { 87, 141 }, still = { 46, 74 }, lances = { { arm = 1, at = 0 }, { arm = 4, at = 15 }, { arm = 3, at = 30 }, { arm = 2, at = 45 } }, rear = 0.08, wide = 1 },
-	Stamp = { frames = 168, hit = { 94, 100 }, still = { 52, 82 }, rear = 1.4, wide = 0.8 },
+	Lance = { frames = 134, hit = { 79, 87 }, strike = 62, lances = { { arm = 1, at = 0 } }, rear = 0.3, wide = 0.5 },
+	Volley = { frames = 200, hit = { 92, 146 }, strike = 74, lances = { { arm = 1, at = 0 }, { arm = 4, at = 15 }, { arm = 3, at = 30 }, { arm = 2, at = 45 } }, rear = 0.3, wide = 1 },
+	Stamp = { frames = 176, hit = { 100, 106 }, strike = 82, rear = 1.4, wide = 0.8 },
 }
 ElderMotion.Moves = MOVES
 
@@ -159,10 +162,10 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	local rear, down, poise, wide = 0, 0, 0, 0
 	if move then
 		local lands = if move.lances then move.hit[1] + 22 else move.hit[1]
-		rear = move.rear * MM.swell(f, 0, move.still[1], move.still[2], lands)
-		down = move.rear * (if move.lances then 0.5 else 1) * MM.swell(f, move.still[2], lands, lands + 8, move.frames - 12)
-		poise = MM.swell(f, move.still[1] - 26, move.still[1], move.still[2], move.still[2] + 6) -- even its breath stops
-		wide = move.wide * MM.swell(f, 4, move.still[1], move.hit[2] + 4, move.frames - 10)
+		rear = move.rear * FLOW.drawn(f, 0, move.strike, lands)
+		down = move.rear * (if move.lances then 0.5 else 1) * MM.swell(f, move.strike, lands, lands + 8, move.frames - 12)
+		poise = MM.swell(f, 0.3 * move.strike, move.strike, move.strike, move.strike + 6) -- it holds its breath
+		wide = move.wide * MM.swell(f, 4, move.strike, move.hit[2] + 4, move.frames - 10)
 	end
 	rear, down = soft(state, "rear", rear, 22, dt), soft(state, "down", down, 26, dt)
 	local go = 1 - poise
@@ -189,15 +192,15 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	-- how a strike coils it: to the other side of the first lance, then from side to side with each. The end of one is the wind-up of the next
 	local function coil(at: number): number
 		if not move or not move.lances then return 0 end
-		local sum, was = 0, 0
+		local sum, was, first = 0, 0, 0
 		local function go(to: number, from: number, till: number) sum += (to - was) * MM.between(at, from, till) was = to end
 		for i, one in move.lances do
 			local side = if one.arm % 2 == 1 then 1 else -1
-			if i == 1 then go(-side, 2, move.still[1]) end
-			go(side, (if i == 1 then move.still[2] else move.hit[1] + one.at - 13), move.hit[1] + one.at + 3)
+			if i == 1 then first = -side * FLOW.build((at - 2) / (move.strike - 2)) was = -side end
+			go(side, (if i == 1 then move.strike else move.hit[1] + one.at - 13), move.hit[1] + one.at + 3)
 		end
 		go(0, move.hit[2] + 4, move.frames)
-		return sum
+		return first + sum
 	end
 	local function crest(at: number): number
 		if not move or not move.lances then return 0 end
@@ -206,7 +209,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		return most
 	end
 	-- one slow push forward through all of its strikes
-	local thrust = if move and move.lances then MM.swell(f, move.still[2], move.hit[2] - 4, move.hit[2] + 4, move.frames) - 0.7 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[2] - 4) else 0
+	local thrust = if move and move.lances then MM.swell(f, move.strike, move.hit[2] - 4, move.hit[2] + 4, move.frames) - CFG.Back * FLOW.drawn(f, 4, move.strike, move.hit[2] - 4) else 0
 
 	-- its whole body: a wave runs through it from the hood to the end of its tail
 	place(state, "Root", RIG.Stay)
@@ -257,7 +260,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	place(state, "Head", CFrame.Angles(rad(2 * still * sin(breath + 0.4) + 6 * rear - 8 * down), rad(CFG.Heed.Head * heed / 0.75), 0))
 
 	-- legs. The forelegs too, unless they are lifted to stamp
-	local stamp = if move and input.move == "Stamp" then MM.swell(f, 0, move.still[1], move.still[2], move.hit[1]) else 0
+	local stamp = if move and input.move == "Stamp" then FLOW.drawn(f, 0, move.strike, move.hit[1]) else 0
 	for _, leg in state.legs do
 		local fore = leg.fore == 2
 		local n = if fore then 3 else 4
@@ -330,7 +333,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		place(state, name .. "Rim", CFrame.Angles(0, rad(sign * (0.4 * open + CFG.Bow.Rim * wide)), 0))
 	end
 
-	-- the lances weave; before a strike one is drawn back like a snake, hangs dead still, and shoots out straight
+	-- the lances weave; before a strike one is drawn back like a snake, tighter and tighter, and shoots out from its root to its tip, a little past, and settles
 	local hood = RIG.carry(state, "Hood").Rotation
 	local fold = soft(state, "fold", math.max(math.min(1, over.Magnitude / 4), wary), CFG.Fold, dt) * (1 - tuck)
 	for k, l in state.lances do
@@ -339,9 +342,9 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			for _, one in move.lances do
 				if one.arm == k then
 					x, strike = f - one.at, move
-					fan = math.clamp((f - 0.3 * one.at) / (move.still[1] - 0.3 * one.at), 0, 1) -- one after the other they open like a fan, and all of them stand as the warning begins
-					drawn = MM.smooth(fan) * (1 - MM.between(f, move.hit[1] + one.at + 12, move.hit[1] + one.at + 50))
-					shot = MM.between(x, move.still[2], move.hit[1]) * (1 - MM.between(x, move.hit[1] + 5, move.hit[1] + 42))
+					fan = math.clamp((f - 0.3 * one.at) / (move.strike - 0.3 * one.at), 0, 1) -- one after the other they open like a fan, further and further
+					drawn = FLOW.build(fan) * (1 - MM.between(f, move.hit[1] + one.at + 12, move.hit[1] + one.at + 50))
+					shot = MM.between(x, move.strike, move.hit[1]) * (1 - MM.between(x, move.hit[1] + 5, move.hit[1] + 42))
 				end
 			end
 		end
@@ -361,8 +364,10 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				out += ((FOLDED[l.low].out[i] + drift * cos(w)) * l.side - out) * fold
 			end
 			if drawn > 0 then -- by angles, not by the shortest turn: it always swings over the top, never flips
-				local drawnBy, shotBy = math.min(MM.smooth(math.clamp(fan * 1.3 - 0.3 * late, 0, 1)), if drawn < 1 and fan >= 1 then MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)) else 1), if strike then MM.between(x, strike.still[2] + 2 * late, strike.hit[1] - 2 + 2 * late) * (1 - MM.between(x, strike.hit[1] + 5 + 5 * late, strike.hit[1] + 42)) else 0
-				local toRound, toOut = swing(heading(shape.up[i], shape.side[i] * l.side))
+				local drawnBy, shotBy = math.min(FLOW.build(fan * 1.3 - 0.3 * late), if drawn < 1 and fan >= 1 then MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)) else 1), if strike then MM.between(x, strike.strike + 5 * late, strike.hit[1] - 5 + 5 * late) * (1 - MM.between(x, strike.hit[1] + 5 + 5 * late, strike.hit[1] + 42)) + CFG.Past * MM.swell(x, strike.hit[1] - 5 + 5 * late, strike.hit[1] + 1 + 5 * late, strike.hit[1] + 1 + 5 * late, strike.hit[1] + 14 + 5 * late) else 0
+				local tight = FLOW.drawn(x, 0, move.strike, move.hit[1])
+				local shakes = CFG.Tremble * late * late * tight * tight
+				local toRound, toOut = swing(heading(shape.up[i] + CFG.Tight * late * tight + shakes * sin(2.9 * f - 4 * late), shape.side[i] * l.side + shakes * cos(2.3 * f - 4 * late)))
 				if toRound < -90 then toRound += 360 end
 				round, out = round + (toRound - round) * drawnBy, out + (toOut - out) * drawnBy
 				local aimRound, aimOut = swing(aim)

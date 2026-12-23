@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
--- Dependencies: MotionMath, BoneRig, LegGait, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
+-- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
 -- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
@@ -14,6 +14,7 @@ local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local ARMED = require(script.Parent:WaitForChild("StooperArms")) :: any
 local GAIT = require(script.Parent:WaitForChild("LegGait")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 local FALLS = require(script.Parent:WaitForChild("StooperFalls")) :: any
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3, hinge: Vector3? }
@@ -268,17 +269,23 @@ local SHAPES: { [string]: Shape } = {
 	SickleReady = shape({ { 0.65, 0.21, -0.73 }, { 0.62, 0.06, -0.78 }, { 0.31, -0.49, -0.82 }, { -0.06, -0.7, -0.71 }, { -0.1, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 } }),
 	SickleAside = shape({ { 0.7, 0.28, -0.65 }, { 0.7, 0.19, -0.69 }, { 0.55, -0.34, -0.77 }, { 0.21, -0.65, -0.73 }, { 0.13, -0.68, -0.72 }, { 0.01, -0.7, -0.71 }, { 0, -0.71, -0.71 }, { 0, -0.71, -0.71 } }), -- further out, while somebody stands under its head
 	SickleWarn = shape({ { 0.69, 0.69, -0.21 }, { 0.76, 0.57, -0.31 }, { 0.85, 0.05, -0.52 }, { 0.72, -0.43, -0.54 }, { 0.59, -0.64, -0.5 }, { 0.44, -0.78, -0.44 }, { 0.44, -0.79, -0.44 }, { 0.44, -0.79, -0.44 } }),
+	SickleHigh = shape({ { 0.6, 0.78, -0.15 }, { 0.6, 0.8, -0.02 }, { 0.7, 0.7, 0 }, { 0.75, 0.55, -0.25 }, { 0.72, 0.3, -0.55 }, { 0.6, 0, -0.8 }, { 0.5, -0.2, -0.84 }, { 0.5, -0.2, -0.84 } }), -- higher still, the blade over whoever stands there
+	SicklePast = shape({ { 0.42, -0.06, -0.91 }, { 0.33, -0.36, -0.88 }, { 0, -0.68, -0.76 }, { -0.25, -0.58, -0.78 }, { -0.45, -0.42, -0.79 }, { -0.62, -0.24, -0.75 }, { -0.7, -0.1, -0.7 }, { -0.7, -0.1, -0.7 } }),
 	Fall = shape({ { 0.6, 0.15, -0.8 }, { 0.5, 0.05, -0.86 }, { 0.35, -0.35, -0.87 }, { 0.2, -0.58, -0.8 }, { 0.08, -0.66, -0.75 }, { 0, -0.68, -0.73 }, { -0.03, -0.68, -0.73 }, { -0.03, -0.68, -0.73 } }),
 	Cut = shape({ { 0.45, -0.1, -0.89 }, { 0.36, -0.4, -0.84 }, { 0, -0.75, -0.66 }, { -0.25, -0.66, -0.72 }, { -0.42, -0.55, -0.74 }, { -0.55, -0.42, -0.74 }, { -0.6, -0.32, -0.74 }, { -0.6, -0.32, -0.74 } }),
 	-- the lash (right): reaching out before it; high and spread, while its plates run dark
 	LashReady = shape({ { 0.76, -0.05, -0.65 }, { 0.69, -0.19, -0.7 }, { 0.23, -0.57, -0.79 }, { 0.07, -0.58, -0.81 }, { 0.37, -0.54, -0.76 }, { 0.59, -0.4, -0.7 }, { 0.61, -0.39, -0.69 }, { 0.61, -0.39, -0.69 } }),
 	LashWarn = shape({ { 0.72, 0.67, -0.2 }, { 0.78, 0.55, -0.28 }, { 0.83, -0.19, -0.53 }, { 0.51, -0.73, -0.46 }, { 0.46, -0.79, -0.4 }, { 0.53, -0.76, -0.38 }, { 0.53, -0.76, -0.38 }, { 0.53, -0.76, -0.38 } }),
+	LashOut = shape({ { 0.8, 0.1, -0.6 }, { 0.85, 0, -0.5 }, { 0.82, -0.3, -0.48 }, { 0.8, -0.42, -0.42 }, { 0.85, -0.4, -0.3 }, { 0.92, -0.3, -0.2 }, { 0.95, -0.2, -0.1 }, { 0.95, -0.2, -0.1 } }),
+	LashCoil = shape({ { 0.66, 0.74, -0.15 }, { 0.62, 0.78, -0.05 }, { 0.65, 0.75, 0.05 }, { 0.65, 0.7, 0.25 }, { 0.55, 0.65, 0.5 }, { 0.4, 0.5, 0.75 }, { 0.25, 0.25, 0.92 }, { 0.25, 0.25, 0.92 } }), -- all of it thrown back over its shoulder
+	LashSide = shape({ { 0.75, 0.3, -0.6 }, { 0.85, 0.15, -0.5 }, { 0.93, 0, -0.35 }, { 0.96, -0.08, -0.2 }, { 0.97, -0.1, -0.1 }, { 0.98, -0.08, 0 }, { 0.98, -0.05, 0 }, { 0.98, -0.05, 0 } }),
 	-- it comes round at the height of a chest, its end trailing, and swings out past
 	LashRound = shape({ { 0.5, -0.1, -0.85 }, { 0.6, -0.35, -0.7 }, { 0.6, -0.6, -0.5 }, { 0.62, -0.62, -0.48 }, { 0.68, -0.5, -0.52 }, { 0.72, -0.35, -0.6 }, { 0.72, -0.2, -0.66 }, { 0.72, -0.2, -0.66 } }),
 	LashAcross = shape({ { 0.4, -0.1, -0.9 }, { 0.36, -0.35, -0.85 }, { 0.05, -0.62, -0.78 }, { -0.2, -0.64, -0.74 }, { -0.48, -0.5, -0.72 }, { -0.7, -0.32, -0.62 }, { -0.82, -0.15, -0.55 }, { -0.82, -0.15, -0.55 } }),
 	LashPast = shape({ { 0.41, -0.08, -0.9 }, { 0.37, -0.3, -0.87 }, { 0.03, -0.58, -0.8 }, { -0.22, -0.58, -0.78 }, { -0.5, -0.42, -0.75 }, { -0.76, -0.2, -0.62 }, { -0.9, -0.02, -0.42 }, { -0.9, -0.02, -0.42 } }),
 	-- high over its own back, the pad looking down at you
 	Rear = shape({ { 0.76, 0.22, -0.6 }, { 0.73, 0.48, -0.48 }, { 0.56, 0.7, -0.44 }, { 0.26, 0.68, -0.69 }, { 0.02, 0.36, -0.93 }, { -0.1, -0.08, -1 }, { -0.06, -0.48, -0.88 }, { 0, -0.6, -0.8 } }),
+	RearBack = shape({ { 0.75, 0.35, -0.55 }, { 0.68, 0.65, -0.33 }, { 0.46, 0.85, -0.25 }, { 0.18, 0.85, -0.48 }, { 0, 0.52, -0.85 }, { -0.08, 0.1, -1 }, { -0.05, -0.35, -0.93 }, { 0, -0.5, -0.86 } }),
 	-- straight out and down
 	Reach = shape({ { 0.45, -0.15, -0.85 }, { 0.2, -0.5, -0.85 }, { -0.04, -0.68, -0.74 }, { -0.12, -0.7, -0.72 }, { -0.14, -0.66, -0.75 }, { -0.12, -0.5, -0.86 }, { -0.05, -0.25, -0.95 }, { 0, -0.1, -1 } }),
 	-- curled in again with what it holds
@@ -286,33 +293,36 @@ local SHAPES: { [string]: Shape } = {
 }
 
 ---------------------------------------------------------------------------
--- Attacks, 60 frames a second. Each draws back, hangs perfectly still (still = from, to), then strikes: that is what a player reads.
--- keys: frame, shape (nil = raised), stretch (an arm is soft: it grows this much longer as it strikes).
--- lean: frame, studs the hump goes down, studs forward, degrees it turns to the side that strikes. lag: frames from one piece to the next.
+-- Attacks, 60 frames a second. Each builds up all the way to `strike`, first fast, then slower and tighter: that is what a player reads. The strike
+-- runs out of the body through the arm in one wide curve, swings past, and from `next` on another attack may begin.
+-- keys: when the first piece of the arm is where (no shape: as it is held between attacks); each piece comes `lag` frames after the one before.
+-- soft: frame, how much longer the arm grows, degrees it turns about its own length, spread over its five outer pieces.
+-- lean: frame, studs the hump goes down, studs forward, degrees it turns to the side that strikes. form: frame, how far the arm is a weapon: the strike comes when it is one.
+-- side: whose weapon it is. rest: how that arm is held between attacks.
 ---------------------------------------------------------------------------
-type Key = { at: number, to: string?, long: number, roll: number? }
--- side: whose weapon it is. rest: how that arm is held between attacks. form: frame, how far the arm is a weapon (straight in between): the strike comes when it is one.
--- roll: degrees the arm turns about its own length, spread over its five outer pieces.
-export type Move = { frames: number, hit: { number }, still: { number }, lag: number, keys: { Key }, lean: { { number } }, form: { { number } }, side: string?, rest: string }
+export type Move = { frames: number, hit: { number }, strike: number, next: number, lag: number, keys: { any }, soft: { { number } }, lean: { { number } }, form: { { number } }, side: string?, rest: string }
 
 local MOVES: { [string]: Move } = {
-	Sweep = { -- the lash: far out and high; its plates run dark from the shoulder to the tip, steadily, and as the tip is dark it comes round low
-		frames = 162, hit = { 76, 94 }, still = { 40, 62 }, lag = 1.5, side = "Right", rest = "LashReady",
-		keys = { { at = 0, long = 1, roll = 100 }, { at = 29, to = "LashWarn", long = 1, roll = 100 }, { at = 62, to = "LashWarn", long = 1, roll = 100 }, { at = 75, to = "LashRound", long = 1, roll = 100 }, { at = 84, to = "LashAcross", long = 1, roll = 100 }, { at = 98, to = "LashPast", long = 1, roll = 100 }, { at = 154, long = 1, roll = 100 } },
-		lean = { { 0, 0, 0, 0 }, { 36, 0.2, -0.9, 15 }, { 60, 0.2, -0.9, 15 }, { 84, 1.7, 1.5, -20 }, { 102, 1.4, 1.1, -17 }, { 156, 0, 0, 0 } },
-		form = { { 0, 1 }, { 26, 0.3 }, { 34, 0.3 }, { 62, 1 }, { 162, 1 } },
+	Sweep = { -- the lash: out, up and back over its shoulder, while its plates run dark from the shoulder to the tip; then it rolls out and comes round low
+		frames = 172, hit = { 82, 100 }, strike = 64, next = 112, lag = 2, side = "Right", rest = "LashReady",
+		keys = { { at = 0 }, { at = 17, to = "LashOut" }, { at = 38, to = "LashWarn" }, { at = 62, to = "LashCoil" }, { at = 71, to = "LashSide" }, { at = 78, to = "LashRound" }, { at = 86, to = "LashAcross" }, { at = 98, to = "LashPast" }, { at = 156 } },
+		soft = { { 0, 1, 100 }, { 172, 1, 100 } },
+		lean = { { 0, 0, 0, 0 }, { 18, 0.5, -0.5, 8 }, { 42, 0.1, -1.1, 17 }, { 63, -0.3, -1.4, 20 }, { 80, 1.1, 0.7, -6 }, { 94, 1.7, 1.5, -20 }, { 110, 1.3, 1.1, -16 }, { 160, 0, 0, 0 } },
+		form = { { 0, 1 }, { 26, 0.25 }, { 66, 1 }, { 172, 1 } },
 	},
-	Reap = { -- the sickle: up and out, the blade slides out to its point, then it falls and cuts across
-		frames = 132, hit = { 60, 78 }, still = { 36, 50 }, lag = 1.2, side = "Left", rest = "SickleReady",
-		keys = { { at = 0, long = 1, roll = 130 }, { at = 27, to = "SickleWarn", long = 1, roll = 55 }, { at = 49, to = "SickleWarn", long = 1, roll = 55 }, { at = 60, to = "Fall", long = 1, roll = 90 }, { at = 71, to = "Cut", long = 1, roll = 120 }, { at = 124, long = 1, roll = 130 } },
-		lean = { { 0, 0, 0, 0 }, { 33, 0.3, -0.8, 14 }, { 47, 0.3, -0.8, 14 }, { 69, 1.6, 1.4, -19 }, { 84, 1.3, 1, -16 }, { 128, 0, 0, 0 } },
-		form = { { 0, 1 }, { 24, 0.4 }, { 32, 0.4 }, { 50, 1 }, { 132, 1 } },
+	Reap = { -- the sickle: up high, the blade slides out to its point, and the higher the slower; then it falls and cuts across
+		frames = 146, hit = { 66, 84 }, strike = 52, next = 98, lag = 1.6, side = "Left", rest = "SickleReady",
+		keys = { { at = 0 }, { at = 24, to = "SickleWarn" }, { at = 51, to = "SickleHigh" }, { at = 62, to = "Fall" }, { at = 72, to = "Cut" }, { at = 84, to = "SicklePast" }, { at = 134 } },
+		soft = { { 0, 1, 130 }, { 27, 1, 55 }, { 52, 1, 55 }, { 66, 1, 90 }, { 80, 1, 120 }, { 134, 1, 130 } },
+		lean = { { 0, 0, 0, 0 }, { 16, 0.5, -0.3, 6 }, { 36, 0, -0.9, 15 }, { 50, -0.4, -1.3, 18 }, { 67, 1.1, 0.7, -6 }, { 81, 1.7, 1.4, -19 }, { 96, 1.3, 1, -15 }, { 138, 0, 0, 0 } },
+		form = { { 0, 1 }, { 20, 0.35 }, { 54, 1 }, { 146, 1 } },
 	},
-	Grab = { -- to grip, the arm changes back first: high over its back, then straight out; the pad closes and the arm curls in
-		frames = 156, hit = { 72, 84 }, still = { 48, 64 }, lag = 0.8, rest = "Ready",
-		keys = { { at = 0, long = 1 }, { at = 42, to = "Rear", long = 1 }, { at = 62, to = "Rear", long = 1 }, { at = 74, to = "Reach", long = 1.36 }, { at = 84, to = "Reach", long = 1.34 }, { at = 112, to = "Pull", long = 1.05 }, { at = 150, long = 1 } },
-		lean = { { 0, 0, 0, 0 }, { 44, 0.3, -0.5, 0 }, { 62, 0.3, -0.5, 0 }, { 76, 1.9, 1.1, 0 }, { 88, 1.8, 1, 0 }, { 112, 0.4, 0, 0 }, { 150, 0, 0, 0 } },
-		form = { { 0, 1 }, { 42, 0 }, { 124, 0 }, { 156, 0.8 } },
+	Grab = { -- to grip, the arm changes back first: high over its back, further and further, then straight out; the pad closes and the arm curls in
+		frames = 162, hit = { 78, 90 }, strike = 64, next = 120, lag = 1, rest = "Ready",
+		keys = { { at = 0 }, { at = 34, to = "Rear" }, { at = 63, to = "RearBack" }, { at = 78, to = "Reach" }, { at = 88, to = "Reach" }, { at = 118, to = "Pull" }, { at = 156 } },
+		soft = { { 0, 1, 0 }, { 64, 0.94, 0 }, { 80, 1.36, 0 }, { 90, 1.34, 0 }, { 118, 1.05, 0 }, { 156, 1, 0 } },
+		lean = { { 0, 0, 0, 0 }, { 14, 0.5, 0, 0 }, { 40, 0, -0.6, 0 }, { 64, -0.3, -1, 0 }, { 80, 1.8, 1.1, 0 }, { 92, 1.8, 1, 0 }, { 118, 0.4, 0, 0 }, { 156, 0, 0, 0 } },
+		form = { { 0, 1 }, { 42, 0 }, { 128, 0 }, { 162, 0.8 } },
 	},
 }
 StooperMotion.Moves = MOVES
@@ -329,30 +339,7 @@ local function mix(a: Vector3, b: Vector3, u: number): Vector3
 	return CFrame.fromAxisAngle(axis, angle * u) * a
 end
 
--- From one key to the next in one flow: through a key it goes on, and it stops only where two keys are alike (a pose that is held) or at the ends.
--- a, b, c, d: the values around it at the times p, q, r, s; b and c are the ones it is between. Numbers and directions alike.
-local function flow(a: any, b: any, c: any, d: any, p: number, q: number, r: number, s: number, f: number, zero: any): any
-	local long = r - q
-	local u = math.clamp((f - q) / long, 0, 1)
-	local out = if a == b or b == c or p == q then zero else (c - a) * (long / (r - p))
-	local into = if c == d or b == c or r == s then zero else (d - b) * (long / (s - q))
-	local u2, u3 = u * u, u * u * u
-	return b * (2 * u3 - 3 * u2 + 1) + out * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + into * (u3 - u2)
-end
-
-local function strikeAt(move: Move, frame: number, k: number): (Vector3, number, number)
-	local f = frame - move.lag * (k - 1)
-	local keys = move.keys
-	local i = #keys - 1
-	while i > 1 and f < keys[i].at do i -= 1 end
-	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
-	local way = flow(SHAPES[a.to or move.rest][k], SHAPES[b.to or move.rest][k], SHAPES[c.to or move.rest][k], SHAPES[d.to or move.rest][k], a.at, b.at, c.at, d.at, f, STILL)
-	return way.Unit, flow(a.long, b.long, c.long, d.long, a.at, b.at, c.at, d.at, f, 0), flow(a.roll or 0, b.roll or 0, c.roll or 0, d.roll or 0, a.at, b.at, c.at, d.at, f, 0)
-end
-
--- The same, evened out over a few frames, so an arm that swings on does not stop between two keys.
--- That is worked out once for each whole frame; between two of them it goes straight.
-local EVEN = { { -4, 1 }, { -2, 2 }, { 0, 3 }, { 2, 2 }, { 4, 1 } }
+-- Where a piece of the arm points, how much longer it is and how far it turns. Worked out once for each whole frame; between two of them it goes straight.
 type Aimed = { way: Vector3, long: number, roll: number }
 local AIMED: { [Move]: { [number]: Aimed } } = {}
 local function strikeOn(move: Move, whole: number, k: number): Aimed
@@ -364,14 +351,8 @@ local function strikeOn(move: Move, whole: number, k: number): Aimed
 	local key = whole * 8 + k
 	local known = list[key]
 	if known then return known end
-	local sum, long, roll = Vector3.new(), 0, 0
-	for _, e in EVEN do
-		local way, l, turn = strikeAt(move, whole + e[1], k)
-		sum += way * e[2]
-		long += l * e[2] / 9
-		roll += turn * e[2] / 9
-	end
-	known = { way = sum.Unit, long = long, roll = roll }
+	local f = whole - move.lag * (k - 1)
+	known = { way = FLOW.way(move.keys, SHAPES, SHAPES[move.rest][k], f, k), long = FLOW.at(move.soft, f, 2), roll = FLOW.at(move.soft, f, 3) }
 	list[key] = known
 	return known
 end
@@ -384,24 +365,6 @@ local function strikeDirection(move: Move, frame: number, k: number): (Vector3, 
 	if u == 0 then return a.way, a.long, a.roll end
 	local b = strikeOn(move, whole + 1, k)
 	return a.way:Lerp(b.way, u).Unit, a.long + (b.long - a.long) * u, a.roll + (b.roll - a.roll) * u
-end
-
--- How far the arm is a weapon at a frame of the attack.
-local function formed(move: Move, frame: number): number
-	local keys = move.form
-	for i = #keys - 1, 1, -1 do
-		local a, b = keys[i], keys[i + 1]
-		if frame >= a[1] then return a[2] + (b[2] - a[2]) * math.clamp((frame - a[1]) / (b[1] - a[1]), 0, 1) end
-	end
-	return keys[1][2]
-end
-
-local function lean(move: Move, frame: number, k: number): number
-	local keys = move.lean
-	local i = #keys - 1
-	while i > 1 and frame < keys[i][1] do i -= 1 end
-	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
-	return flow(a[k], b[k], c[k], d[k], a[1], b[1], c[1], d[1], frame, 0)
 end
 
 ---------------------------------------------------------------------------
@@ -619,12 +582,12 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		state.given[name] = act
 		if act <= 0 then continue end
 		local side = act * (if name == "Right" then -1 else 1)
-		sink += lean(m, b.frame, 2) * act
-		out += lean(m, b.frame, 3) * act
-		twist += lean(m, b.frame, 4) * side
-		early += lean(m, b.frame + WHIP.Early, 4) * side -- its back leads
-		for k = 1, #TAIL do whip[k] += lean(m, b.frame - WHIP.Later * k, 4) * side end
-		if b == strike then poise = act * MM.swell(b.frame, m.still[1] - 14, m.still[1], m.still[2], m.still[2] + 8) end -- even its breath stops
+		sink += FLOW.at(m.lean, b.frame, 2) * act
+		out += FLOW.at(m.lean, b.frame, 3) * act
+		twist += FLOW.at(m.lean, b.frame, 4) * side
+		early += FLOW.at(m.lean, b.frame + WHIP.Early, 4) * side -- its back leads
+		for k = 1, #TAIL do whip[k] += FLOW.at(m.lean, b.frame - WHIP.Later * k, 4) * side end
+		if b == strike then poise = act * MM.swell(b.frame, 0.4 * m.strike, m.strike, m.strike, m.strike + 8) end -- it holds its breath
 	end
 
 	-- breath: the sleepers first, the creature a beat later and slower
@@ -739,7 +702,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			goal = 1
 			local blow = state.blows[name]
 			if blow and moving and (blow == strike or blow.frame < MOVES[blow.move].frames) then
-				goal = formed(MOVES[blow.move], blow.frame)
+				goal = FLOW.at(MOVES[blow.move].form, blow.frame, 2)
 			else
 				pace = 1 / CFG.Change
 				if waits then goal = was end
@@ -778,13 +741,13 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			if other then
 				local m, f = MOVES[other.move], other.frame
 				local act = state.given[other.side]
-				low = SCALES.Low * act * MM.swell(f, 4, m.still[1], m.still[2], m.hit[1] + 4)
+				low = SCALES.Low * act * MM.swell(f, 4, m.strike, m.strike, m.hit[1] + 4)
 				high = SCALES.High * act * MM.swell(f, m.hit[1] - 6, m.hit[2] + 6, m.hit[2] + 14, m.frames)
 			end
 			local aim = 0
 			if strike then -- it draws back the same way every time and turns toward you only as it strikes
 				local m = MOVES[strike.move]
-				aim = math.clamp(strike.aim * mirror, AIM[1], AIM[2]) * mirror * MM.between(strike.frame, m.still[2], m.hit[1])
+				aim = math.clamp(strike.aim * mirror, AIM[1], AIM[2]) * mirror * MM.between(strike.frame, m.strike, m.hit[1])
 			end
 			local before, last, long = state.world.Hump.Rotation, nil :: any, 1
 			local S = CFG.Swing

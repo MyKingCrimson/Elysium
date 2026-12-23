@@ -191,13 +191,13 @@ function SCENES.fight()
 			o.input.look = o.root:PointToObjectSpace(b.parts.N.CFrame.Position)
 		else
 			local since = t - start
-			if not o.input.since then mark("It shrinks down, holds still, and leaps") o.from = o.root end
+			if not o.input.since then mark("It shrinks lower and lower, and leaps") o.from = o.root end
 			o.input.mode, o.input.since = "leaping", since
 			local root = onBack()
 			-- it turns to them while it shrinks
 			local to = root.Position - o.from.Position
 			local face = CFrame.new(o.from.Position) * yaw(math.atan2(-to.X, -to.Z))
-			local aim = o.from:Lerp(face, MM.between(since, 0, LP.Shrink))
+			local aim = o.from:Lerp(face, MM.between(since, 0, LP.Aim))
 			o.root = CM.leap(aim, root, since)
 		end
 	end)

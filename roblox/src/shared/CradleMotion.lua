@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Cradle moves: breathing and feeding what it holds, waking, curling tighter, striking with loose feelers, letting its brood out, its end. Maths only.
--- Dependencies: MotionMath, BoneRig, StooperMotion (how a sleeper is laid down).
+-- Dependencies: MotionMath, BoneRig, StrikeFlow, StooperMotion (how a sleeper is laid down).
 -- Public: CradleMotion.new(parts, feelers, brood) -> state; update(state, dt, input) -> pose, sleepers; Moves, EndSeconds, BirthSeconds.
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, studs from the middle of the curl, at rest (= feeding), forward -Z.
@@ -10,6 +10,7 @@
 -- state.born[k]: where a rolled up one that has left its pocket is; from `down` on it lies on the floor and is a creature of its own.
 -- A feeler has one end on a brow and one under a plate of her body: the floor between them keeps still while she breathes. Four at the front let go in a fight and strike.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local STOOPER = require(script.Parent:WaitForChild("StooperMotion")) :: any
 
@@ -57,8 +58,10 @@ local CFG = {
 	Aim = { -0.42, -0.08 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
 	Weave = 5, -- degrees they weave
 	Swing = 0.17, Crest = { 18, 0.34 }, -- a strike runs out along a feeler like a wave: seconds its end comes after its root; degrees the crest lifts it as it passes, and over which share of it
-	Teeter = 9, -- degrees the end of a raised feeler sways before it hangs still
+	Teeter = 9, -- degrees the end of a raised feeler sways
 	Swell = { Curl = 1.1, Plates = 3.4, Ahead = 30, Wide = 15, Close = 0.55, Draw = 17 }, -- before that it runs through her, from her tail to her hood: how much of a curl, degrees the plates stand up with it, frames before the hit it sets out from the tail, frames each coil feels it; how much closer she curls while she strikes; degrees the other feelers draw back and come forward with her
+	Apart = 14, -- degrees the outer two rise further to their own side, clear of the inner two
+	Rear = 0.95, -- how far she draws back while a strike builds up, against how far she comes forward with it
 	Dust = 1.1, -- seconds the dust of a blow hangs
 	Birth = { Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.6, Apart = { -0.9, 1.2, 0.2, -1.6 } }, -- seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her; and to which side each goes
 	End = { Shut = 0.5, Hold = 2.6, Unroll = { 0.45, 5 }, Out = { 6.5, 1.8 }, Settle = 0.7, Lift = 3.2, Hang = { 6.2, 13 }, Sink = 7.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 0.25, Gently = 0.85, Dark = 0.55 }, -- all plates shut at once; for one breath; then she opens like a fern that dies, each coil so many seconds after the one before it and for so long; her light goes out in the time it takes from tail to hood, and each part for so long; studs the unborn settles into her hollow, studs her hood lifts as she opens, and the seconds in which it sinks again, last of all, until it rests just over the unborn; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, from her tail to her hood, so many seconds apart, laid down so much slower
@@ -102,13 +105,16 @@ type Shape = { up: { number }, side: { number } }
 local SHAPES: { [string]: Shape } = {
 	-- risen like a snake before her, the pad looking down
 	Ready = { up = { -22, -4, 72, 58, -48 }, side = { 26, 34, 24, 14, 6 } },
-	-- risen in an S like a cobra, the neck bent back and the pad looking at whoever it is: held dead still
+	-- risen in an S like a cobra, the neck bent back and the pad looking at whoever it is; then to its full height
+	Gather = { up = { -28, -2, 64, 40, -66 }, side = { 22, 30, 24, 10, 0 } },
 	SlamWarn = { up = { -26, 22, 116, 116, -8 }, side = { 10, 14, 10, -6, -14 } },
+	SlamHigh = { up = { -8, 64, 100, 84, -22 }, side = { 8, 12, 10, 0, -10 } },
 	SlamFall = { up = { -26, -8, 28, 22, 6 }, side = { 4, 0, -4, -5, -5 } },
 	Slam = { up = { -34, -22, -4, 0, 0 }, side = { 0, -3, -5, -5, -5 } },
 	Lie = { up = { -34, -22, -4, 0, 0 }, side = { 0, -2, -4, -3, 1 } },
 	-- far out to its own side and high, bent back like a hook
 	SweepWarn = { up = { -20, 16, 54, 50, 8 }, side = { 30, 44, 64, 100, 156 } },
+	SweepHigh = { up = { -14, 34, 66, 58, 14 }, side = { 38, 58, 84, 122, 176 } },
 	SweepIn = { up = { -14, -8, 2, 4, -8 }, side = { 0, 6, 28, 70, 124 } },
 	Sweep = { up = { -14, -12, -6, 0, 2 }, side = { -10, -20, -16, 16, 74 } },
 	SweepOut = { up = { -12, -6, 6, 16, 18 }, side = { -12, -26, -42, -48, -40 } },
@@ -121,10 +127,11 @@ local SHAPES: { [string]: Shape } = {
 	Droop = { up = { -20, 6, 60, -40, -80 }, side = { 26, 30, 20, 10, 0 } },
 }
 type Key = { at: number, to: string }
-export type Move = { frames: number, hit: { number }, still: { number }, keys: { Key } }
+-- Each builds up all the way to `strike`, first fast, then slower and tighter; then it runs out along the feeler, and settles.
+export type Move = { frames: number, hit: { number }, strike: number, next: number, keys: { Key } }
 local MOVES: { [string]: Move } = {
-	Slam = { frames = 168, hit = { 70, 80 }, still = { 41, 53 }, keys = { { at = 0, to = "Ready" }, { at = 29, to = "SlamWarn" }, { at = 52, to = "SlamWarn" }, { at = 60, to = "SlamFall" }, { at = 68, to = "Slam" }, { at = 84, to = "Lie" }, { at = 152, to = "Ready" } } },
-	Sweep = { frames = 186, hit = { 76, 94 }, still = { 45, 58 }, keys = { { at = 0, to = "Ready" }, { at = 33, to = "SweepWarn" }, { at = 57, to = "SweepWarn" }, { at = 69, to = "SweepIn" }, { at = 78, to = "Sweep" }, { at = 91, to = "SweepOut" }, { at = 172, to = "Ready" } } },
+	Slam = { frames = 180, hit = { 84, 94 }, strike = 63, next = 100, keys = { { at = 0, to = "Ready" }, { at = 16, to = "Gather" }, { at = 38, to = "SlamWarn" }, { at = 63, to = "SlamHigh" }, { at = 73, to = "SlamFall" }, { at = 82, to = "Slam" }, { at = 98, to = "Lie" }, { at = 166, to = "Ready" } } },
+	Sweep = { frames = 198, hit = { 86, 104 }, strike = 66, next = 112, keys = { { at = 0, to = "Ready" }, { at = 36, to = "SweepWarn" }, { at = 66, to = "SweepHigh" }, { at = 78, to = "SweepIn" }, { at = 88, to = "Sweep" }, { at = 101, to = "SweepOut" }, { at = 184, to = "Ready" } } },
 }
 CradleMotion.Moves = MOVES
 
@@ -136,23 +143,17 @@ local function across(list: { number }, s: number): number -- s: 0 at her body t
 	return b + u * (p + u * (3 * (c - b) - 2 * p - q + u * (2 * (b - c) + p + q)))
 end
 
--- Two angles at once, one flow through all keys (it stops only where two are alike or at the ends).
+-- Two angles at once, one flow through all keys.
 local function shaped(move: Move, frame: number, s: number): (number, number)
 	local keys = move.keys
 	local i = #keys - 1
 	while i > 1 and frame < keys[i].at do i -= 1 end
-	local k = { keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)] }
-	local long = k[3].at - k[2].at
-	local u = math.clamp((frame - k[2].at) / long, 0, 1)
-	local out: { number } = {}
-	for n, axis in { "up", "side" } do
-		local a, b, c, d = across((SHAPES[k[1].to] :: any)[axis], s), across((SHAPES[k[2].to] :: any)[axis], s), across((SHAPES[k[3].to] :: any)[axis], s), across((SHAPES[k[4].to] :: any)[axis], s)
-		local held = k[2].to == k[3].to
-		local from = if held or k[1] == k[2] or k[1].to == k[2].to then 0 else (c - a) * long / (k[3].at - k[1].at)
-		local into = if held or k[3] == k[4] or k[3].to == k[4].to then 0 else (d - b) * long / (k[4].at - k[2].at)
-		out[n] = b + u * (from + u * (3 * (c - b) - 2 * from - into + u * (2 * (b - c) + from + into)))
-	end
-	return out[1], out[2]
+	local ka, kb, kc, kd = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
+	local a, b, c, d = SHAPES[ka.to], SHAPES[kb.to], SHAPES[kc.to], SHAPES[kd.to]
+	local h0, h1, h2 = kb.at - ka.at, kc.at - kb.at, kd.at - kc.at
+	local u = math.clamp((frame - kb.at) / h1, 0, 1)
+	return FLOW.between(across(a.up, s), across(b.up, s), across(c.up, s), across(d.up, s), h0, h1, h2, u),
+		FLOW.between(across(a.side, s), across(b.side, s), across(c.side, s), across(d.side, s), h0, h1, h2, u)
 end
 
 local function heading(up: number, side: number): Vector3 -- degrees; side: + is to the left (-X)
@@ -349,7 +350,7 @@ local function strand(state: any, s: any, dt: number, input: Input, hum: number,
 	local aside = 0
 	if s.arm then
 		local other = false
-		for arm, one in input.strikes or {} do if arm ~= s.arm and one.move == "Sweep" and one.frame < MOVES.Sweep.keys[6].at + 20 then other = true end end
+		for arm, one in input.strikes or {} do if arm ~= s.arm and one.move == "Sweep" and one.frame < MOVES.Sweep.hit[2] + 20 then other = true end end
 		aside = soft(state, "aside" .. s.seed, if other then 1 else 0, 6, dt) * (1 - act)
 	end
 	for i = LINKS, 1, -1 do
@@ -381,12 +382,13 @@ local function strand(state: any, s: any, dt: number, input: Input, hum: number,
 			if own and act > 0 then
 				local move = MOVES[own.move]
 				local u, v = shaped(move, own.frame - 60 * CFG.Swing * along, along)
-				local crest = (own.frame - move.still[2]) / (move.hit[2] + 6 - move.still[2])
+				local crest = (own.frame - move.strike) / (move.hit[2] + 6 - move.strike)
 				if crest > 0 and crest < 1.6 then u += CFG.Crest[1] * MM.smooth(1 - math.abs(along - 1.2 * crest) / CFG.Crest[2]) end
-				v += math.deg(own.aim) * MM.between(own.frame, move.still[2] - 4, move.hit[1]) * math.min(1, along * 3)
-				local swaying = along * MM.swell(own.frame, 4, 18, move.still[1] - 14, move.still[1]) -- its end sways until it hangs still
+				v += math.deg(own.aim) * MM.between(own.frame, move.strike - 4, move.hit[1]) * math.min(1, along * 3)
+				local swaying = along * MM.swell(own.frame, 4, 18, 24, move.strike) -- its end sways, less and less as it aims
 				u += CFG.Teeter * swaying * sin(0.24 * own.frame - 3 * along)
 				v += 1.6 * CFG.Teeter * swaying * cos(0.24 * own.frame - 3 * along)
+				if s.arm > 2 then v += CFG.Apart * along * FLOW.drawn(own.frame, 0, move.strike, move.hit[1]) end
 				up, side = up + (u - up) * act, side + (v - side) * act
 			end
 			local risen = s.loose
@@ -463,7 +465,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	for arm, one in input.strikes or {} do
 		local move = MOVES[one.move]
 		local f = one.frame
-		local go = MM.swell(f, move.still[2], move.hit[1] + 3, move.hit[1] + 6, move.frames - 40) - 0.6 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[1])
+		local go = MM.swell(f, move.strike, move.hit[1] + 3, move.hit[1] + 6, move.frames - 40) - CFG.Rear * MM.swell(f, 4, move.strike, move.strike, move.hit[1])
 		heave += go
 		table.insert(waves, f - move.hit[1] + W.Ahead)
 		if one.move == "Slam" and f > move.hit[1] then -- it lands: the floor jars her, and dust goes up along it
