@@ -40,7 +40,7 @@ local CFG = {
 	Mane = { Speed = 5, Damp = 0.4, Drag = 1.5, Wave = 9, Fast = 8 }, -- how the feelers on its neck stream back: spring, degrees for each stud a second, degrees they wave, seconds a wave takes... turned faster as it runs
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
 	Weave = 9, WeaveTime = 3.4, -- degrees the lances weave, seconds
-	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far; seconds the dust of a step hangs
+	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far (in the game this is the reach of the hit: the ring shows it, to the stud); seconds the dust of a step hangs
 }
 ElderMotion.BirthSeconds = 4
 
@@ -259,7 +259,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 					for k = 1, 5 do
 						local a = k * 2 * pi / 5 + leg.side
 						local far = 1 + 3.5 * math.sqrt(s)
-						table.insert(puffs, { Vector3.new(at.X + far * cos(a), CFG.Floor + 0.5 + s, at.Z + far * sin(a)), 0.9 + 1.8 * math.sqrt(s), 0.42 * (1 - s) * walk })
+						table.insert(puffs, { Vector3.new(at.X + far * cos(a), CFG.Floor + 0.5 + s, at.Z + far * sin(a)), 1.3 + 2.4 * math.sqrt(s), 0.7 * (1 - s) * walk })
 					end
 				end
 			end
