@@ -64,12 +64,12 @@ def uruk_torso():
     def scales(c):
         c.s = shingle(c, 0.20, 0.085, 0.9)
         return 0.045 * c.s
-    parts = G.robe(URUK, G.folds(16, 0.03), UR_IVORY)
+    parts = G.robe(URUK, G.folds(16, 0.03), UR_IVORY, collar=False, top=shade(UR_LAPIS, 0.6))
     parts.append(G.shell(UR_LAPIS, lambda c: scales(c) + border(c, 0.05, 0.03, 0.014, "bt")[0], lambda c, h: [(smooth(0.93, 0.99, c.s), UR_GOLD), (G.rim_of(c, 0.05, sides="bt"), UR_GOLD)]))
-    # the shawl runs from the left shoulder to the right hip, before and behind
+    # the shawl runs from the left shoulder to the right hip, before and behind, where the cape hides its end
     red = URUK.cloth
     for i, (y, s) in enumerate(((-0.70, 1), (0.69, -1))):
-        path = [(0.80, y * 0.80, 0.80), (0.44, y * 1.02, 0.50), (-0.06, y * 1.04, 0.08), (-0.54, y * 1.02, -0.36), (-0.98, y * 0.86, -0.74)]
+        path = ([(0.80, y * 0.80, 0.80), (0.44, y * 1.02, 0.50)] if s > 0 else [(0.24, y * 1.00, 0.34)]) + [(-0.06, y * 1.04, 0.08), (-0.54, y * 1.02, -0.36), (-0.98, y * 0.86, -0.74)]
         parts.append(ribbon(f"Shawl{i}", path[::s], 0.46, red, across=(0.66, 0, -0.75), us=9, vs=4, bow=0.05, thick=0.045, rims="bt", back=True, relief=lambda c: 0.030 * np.abs(np.sin(c.y * 17 + 0.4 * np.sin(c.x * 3))) + border(c, 0.045, 0.02, 0.012, "bt")[0], layers=lambda c, h: [(G.rim_of(c, 0.045, sides="bt"), UR_GOLD)]))
     parts += [rosette("GreatStar", (0.10, -0.76, 0.20), (0, -1, 0.04), 0.27, 16)] + stone(URUK, (0.10, -0.83, 0.20), (0, -1, 0), 0.075) + [rosette("Clasp", (0.72, -0.66, 0.66), (0.2, -1, 0.3), 0.13, 8)]
     parts += G.belt(UR_GOLD, UR_GOLD, relief=lambda c: border(c, 0.024, 0.014, 0.010)[0], layers=lambda c, h: [(((c.x % 0.26) < 0.13) * smooth(0.030, 0.036, c.e), UR_LAPIS)], clasp=False)
@@ -381,7 +381,7 @@ def sea_greave():
 
 
 # ===================================================================================== the First Flame
-FL_WHITE, FL_BRASS, FL_EMBER, FL_CHAR = cloth("#C9BDA6"), metal("#A8662A", N.GO, light="#E8B060", dark="#3E1E0C"), cloth("#B2481E"), cloth("#33261F")
+FL_WHITE, FL_BRASS, FL_EMBER, FL_CHAR = replace(cloth("#C9BDA6"), streak=0, mottle=0.06), metal("#A8662A", N.GO, light="#E8B060", dark="#3E1E0C"), cloth("#B2481E"), cloth("#33261F")
 FLAME = look(FL_BRASS, FL_BRASS, FL_BRASS, FL_WHITE, leather("#5A3420"), "drop", edged(), 12)
 
 
@@ -409,7 +409,7 @@ def flame_helm():
 
 
 def flame_torso():
-    parts = G.robe(FLAME, G.folds(18, 0.045), FL_WHITE) + [G.mantle(FL_CHAR, FL_BRASS, 0.30, 0.30, 15)]
+    parts = G.robe(FLAME, G.folds(18, 0.045), FL_WHITE, collar=False, top=FL_CHAR) + [G.mantle(FL_CHAR, FL_BRASS, 0.30, 0.30, 15)]
     parts.append(panel("Stole", (0, -0.68, 0), [(-1.22, 0.34, -0.11), (-0.60, 0.33, -0.02), (0.0, 0.30, 0.0), (0.30, 0.27, 0.0)], FL_EMBER, us=7, bow=0.03, back=True, thick=0.035, relief=lambda c: border(c, 0.036, 0.02, 0.012)[0], layers=lambda c, h: [(G.rim_of(c, 0.036), FL_BRASS), (smooth(0.0, 0.25, np.sin(c.x * 20 + 2.2 * np.sin(c.y * 7)) - 1.15 + 1.5 * (1 - c.v)) * 0.9, FL_BRASS)]))
     parts.append(disc("Hearth", (0, -0.735, 0.24), (0, -1, 0), 0.30, [(1, -0.03), (0.97, 0.05), (0.74, 0.055), (0.66, 0.02), (0, 0.02)], FL_BRASS, 14, relief=lambda c: 0.014 * np.abs(np.sin(c.u * math.pi * 14)) * (c.v < 0.3)))
     parts += [tongue(f"Fire{i}", (x, -0.78, 0.10), (x * 1.5, -0.80, 0.10 + h), 0.15, (0, -1, 0), 0.03 * (1 if x >= 0 else -1)) for i, (x, h) in enumerate(((0, 0.72), (-0.10, 0.50), (0.10, 0.50), (-0.19, 0.32), (0.19, 0.32)))]
@@ -599,6 +599,11 @@ def slabbed(c):
     return 0.014 * noise(c.x, c.y, 3, 7) + I.drawn(c, 7, 0.24) * 0.7 + I.bevel(c, 0.055, 0.020)
 
 
+def giant_hide(c):
+    """Heavy leather: a few long creases, a seam laced down each side."""
+    return 0.030 * (H.creases(c, 5) - 0.5) + groove(np.abs((c.u * 4) % 1 - 0.5) * c.width / 4, 0.016, 0.014)
+
+
 def nail(name, at, out, r=0.11, tone=NA_EDGE):
     """The square head of a great nail, struck flat."""
     return disc(name, at, out, r, [(1, -0.03), (0.98, 0.05), (0.62, 0.09), (0, 0.095)], tone, 4, relief=lambda c: 0.006 * noise(c.x, c.y, 9, 3))
@@ -619,7 +624,7 @@ def nails_helm():
 def nails_torso():
     """Two halves of a girder, wedged shut; the tuning fork hangs at the belt."""
     word = lambda c: runes(c, 0.62, 0.20, 2) * (near(heading(c), 0) < 70)
-    parts = G.robe(NAILS)
+    parts = G.robe(NAILS, giant_hide)
     breast = G.shell(NA_IRON, lambda c: slabbed(c) - 0.022 * word(c), lambda c, h: [(word(c), NA_HEAT)], [(-0.50, 1.0, 0.62), (-0.10, 1.05, 0.68), (0.42, 1.06, 0.69), (0.74, 1.02, 0.62), (0.85, 0.80, 0.50)], keel=0, n=7, us=[-180, -118, -90, -62, -30, 30, 62, 90, 118, 180])
     parts.append(I.cut(breast))
     parts += [I.cut(limb(f"Girder{i}", [(z - 0.10, 1.07, 0.71), (z, 1.09, 0.74), (z + 0.10, 1.07, 0.71)], FULL, 7, us=[-180, -118, -90, -62, -30, 30, 62, 90, 118, 180], vs=3, tone=NA_EDGE, rims="bt", thick=0.05, relief=slabbed)) for i, z in enumerate((-0.36, 0.52))]
@@ -641,12 +646,12 @@ def nails_torso():
 
 def nails_pauldron():
     block_ = S.blockish("Block", [(0.10, 0.76, 0.75), (0.40, 0.77, 0.76), (0.62, 0.72, 0.71), (0.86, 0.46, 0.46), (0.87, 0.004, 0.004)], NA_IRON, vs=5, n=4.2, rims="b", back=True, thick=0.055, relief=slabbed, low=G.INNER)
-    return [G.arm(NAILS.cloth), block_] + [I.cut(p) for p in G.lames(NA_IRON, ((-0.24, 0.755, 0.36),), slabbed, us=7)] + [disc("NailHead", (0.60, 0, 0.84), (0.7, 0, 1), 0.27, [(1, -0.10), (0.98, 0.04), (0.7, 0.08), (0, 0.085)], NA_EDGE, 4, up=(-1, 1, 0.7), relief=lambda c: 0.010 * noise(c.x, c.y, 6, 3))]
+    return [G.arm(NAILS.cloth, giant_hide), block_] + [I.cut(p) for p in G.lames(NA_IRON, ((-0.24, 0.755, 0.36),), slabbed, us=7)] + [disc("NailHead", (0.60, 0, 0.84), (0.7, 0, 1), 0.27, [(1, -0.10), (0.98, 0.04), (0.7, 0.08), (0, 0.085)], NA_EDGE, 4, up=(-1, 1, 0.7), relief=lambda c: 0.010 * noise(c.x, c.y, 6, 3))]
 
 
 def nails_bracer():
     word = lambda c: runes(c, 0.36, 0.22, 4)
-    return G.low_sleeve(NAILS.cloth) + [G.vambrace(NA_IRON, lambda c: slabbed(c) - 0.022 * word(c), lambda c, h: [(word(c), NA_HEAT)], rows=((-0.46, 0.63, 0.63), (-0.05, 0.64, 0.64), (0.34, 0.66, 0.66)), high=lambda th: 0.0 * np.asarray(th), flat=True), nail("Nail", (0.665, 0, -0.32), (1, 0, 0), 0.10)]
+    return G.low_sleeve(NAILS.cloth, giant_hide) + [G.vambrace(NA_IRON, lambda c: slabbed(c) - 0.022 * word(c), lambda c, h: [(word(c), NA_HEAT)], rows=((-0.46, 0.63, 0.63), (-0.05, 0.64, 0.64), (0.34, 0.66, 0.66)), high=lambda th: 0.0 * np.asarray(th), flat=True), nail("Nail", (0.665, 0, -0.32), (1, 0, 0), 0.10)]
 
 
 def nails_greave():
@@ -696,6 +701,7 @@ def unit_torso():
     parts = G.robe(UNIT, ribbed, OD_GRAPH, collar=False) + [limb("NeckRing", [(0.76, 0.76, 0.60), (0.88, 0.70, 0.58), (0.91, 0.56, 0.46)], FULL, 3, us=17, vs=3, tone=OD_GRAPH, rims="", relief=ribbed)]
     gold = lambda c: np.maximum(mended(c, 5), 0)
     parts.append(G.shell(OD_WHITE, lambda c: fitted(c) - 0.010 * gold(c) + groove(np.abs(c.P[..., 0]), 0.010, 0.010), lambda c, h: [(np.maximum(gold(c), smooth(0.020, 0.012, np.minimum(c.eb, c.et))), OD_SEAM)], [(-0.16, 0.99, 0.61), (0.10, 1.03, 0.665), (0.42, 1.03, 0.675), (0.70, 1.0, 0.61), (0.83, 0.80, 0.50)], low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 30, 0, 1) + 0.10 * A.window(th, 90, 10, 40) + 0.10 * A.window(th, -90, 10, 40), keel=0.05))
+    parts += [disc(f"Clasp{s}", (s * 0.36, 0.74, 0.50), (0, 1, 0), 0.15, [(1, -0.09), (0.95, 0.03), (0.60, 0.04), (0, 0.045)], OD_SEAM, 16) for s in (-1, 1)]  # hold the two straps at the shoulder blades
     for i, z in enumerate((-0.34, -0.58)):  # the waist in fitted rings
         parts.append(limb(f"Waist{i}", [(z - 0.11, 0.985, 0.60 + 0.01 * i), (z, 1.0, 0.625), (z + 0.09, 0.985, 0.60)], (-64, 64), 5, us=9, vs=3, tone=OD_WHITE, rims="btlr", thick=0.04, sides=lambda v: 6 * abs(2 * v - 1), relief=fitted, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), OD_SEAM)]))
     parts.append(disc("SealPlate", (0, -0.745, 0.30), (0, -1, 0), 0.25, [(1, -0.02), (0.97, 0.03), (0, 0.045)], OD_WHITE, 24, relief=lambda c: 0.022 * unit_seal(c), layers=lambda c, h: [(np.maximum(unit_seal(c), smooth(0.022, 0.014, c.eb)), OD_SEAM)]))
@@ -726,7 +732,7 @@ def unit_trophy():
     def beat(c):
         dents = -0.030 * smooth(0.13, 0.0, np.hypot(c.x + 0.34, c.y - 0.42)) - 0.024 * smooth(0.10, 0.0, np.hypot(c.x - 0.46, c.y - 0.60))
         return A.beaten(c, 6) + dents + border(c, 0.055, 0.030, 0.016)[0] + 0.012 * split(c) + rivets(np.abs(c.x) - c.width / 2 + 0.09, (c.y % 0.24) - 0.12, [(0, 0)], 0.026, 0.020)
-    guard = limb("Trophy", [(-0.06, 0.80, 0.78), (0.30, 0.79, 0.78), (0.58, 0.69, 0.69), (0.80, 0.42, 0.42), (0.92, 0.22, 0.22)], (-4, 184), 3.2, us=13, vs=6, tone=TROPHY, rims="btlr", back=True, thick=0.06, relief=beat, layers=lambda c, h: [(G.rim_of(c, 0.055), TROPHY_RIM), (split(c), OD_SEAM)])
+    guard = limb("Trophy", [(-0.06, 0.80, 0.78), (0.30, 0.80, 0.79), (0.50, 0.775, 0.765), (0.70, 0.665, 0.665), (0.85, 0.42, 0.42), (0.925, 0.20, 0.20)], (-4, 184), 3.4, us=17, vs=6, tone=TROPHY, rims="btlr", back=True, thick=0.06, relief=beat, layers=lambda c, h: [(G.rim_of(c, 0.055), TROPHY_RIM), (split(c), OD_SEAM)])
     return unit_pauldron() + [guard]
 
 
@@ -768,8 +774,8 @@ def coach_helm():
 def coach_torso():
     """The long green driving coat, three capes deep; the Path itself runs down the front in coins."""
     parts = [H.core(COAT, "double"), H.stand(COAT, 1.24, 40, CO_GREEN)]
-    for i, (foot, wide) in enumerate(((-0.02, 0.05), (0.24, 0.035), (0.48, 0.02))):
-        parts.append(limb(f"Cape{i}", [(foot, 1.045 + wide, 0.67 + wide), (max(foot + 0.12, 0.58), 1.04 + wide * 0.8, 0.665 + wide * 0.8), (0.76, 1.0, 0.62), (0.88, 0.76, 0.52)], (20, 340), 5, us=17, vs=4, tone=CO_GREEN, rims="blr", back=True, thick=0.04, relief=lambda c: groove(c.eb - 0.045, 0.012, 0.009) + 0.030 * (noise(c.x * 0.8, c.y * 0.4, 2.0, 6) - 0.5), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), CO_COIN)]))
+    for i, (foot, wide) in enumerate(((-0.02, 0.02), (0.24, 0.045), (0.48, 0.07))):
+        parts.append(limb(f"Cape{i}", [(foot, 1.045 + wide, 0.67 + wide), (max(foot + 0.12, 0.58), 1.04 + wide * 0.8, 0.665 + wide * 0.8), (0.76, 1.0, 0.62), (0.88, 0.76, 0.52)], (20, 340), 5, us=17, vs=4, tone=CO_GREEN, rims="blr", back=True, thick=0.04, relief=lambda c: groove(c.eb - 0.066, 0.012, 0.009) + 0.030 * (noise(c.x * 0.8, c.y * 0.4, 2.0, 6) - 0.5), layers=lambda c, h: [(smooth(0.052, 0.044, c.eb), CO_COIN)]))
     seed = 0
     for i, z in enumerate(np.arange(0.62, -1.20, -0.105)):
         for x in ((-0.055, 0.055) if i % 2 else (0.0,)):
@@ -783,8 +789,8 @@ def coach_torso():
 
 def coach_pauldron():
     parts = [H.arm(COAT), H.cap(COAT, CO_GREEN)]
-    for i, (foot, r) in enumerate(((-0.18, 0.755), (0.08, 0.735), (0.32, 0.715))):
-        parts.append(limb(f"Cape{i}", [(foot, r, r - 0.01), (0.46, 0.70 + 0.01 * (2 - i), 0.69 + 0.01 * (2 - i)), (0.68, 0.57, 0.57), (0.82, 0.28, 0.28), (0.86, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=CO_GREEN, rims="b", back=True, thick=0.04, low=lambda th: 0.42 * A.window(th, -90, 38, 24), relief=lambda c: groove(c.eb - 0.045, 0.012, 0.009) + 0.03 * (noise(c.x, c.y, 1.3, 3) - 0.5), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), CO_COIN)]))
+    for i, (foot, r) in enumerate(((-0.18, 0.725), (0.08, 0.742), (0.32, 0.758))):
+        parts.append(limb(f"Cape{i}", [(foot, r, r - 0.01), (0.46, 0.70 + 0.017 * i, 0.69 + 0.017 * i), (0.68, 0.57 + 0.017 * i, 0.57 + 0.017 * i), (0.82 + 0.012 * i, 0.28, 0.28), (0.86 + 0.014 * i, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=CO_GREEN, rims="b", back=True, thick=0.04, low=lambda th: 0.42 * A.window(th, -90, 38, 24), relief=lambda c: groove(c.eb - 0.066, 0.012, 0.009) + 0.03 * (noise(c.x, c.y, 1.3, 3) - 0.5), layers=lambda c, h: [(smooth(0.052, 0.044, c.eb), CO_COIN)]))
     return parts
 
 
@@ -794,7 +800,7 @@ def coach_bracer():
 
 
 # ===================================================================================== the unnamed king of Lumengard
-KI_SILVER, KI_GOLD, KI_CLOTH, KI_LEAF = metal("#A9ADB4", A.ST, light="#F0F3F6", dark="#4A505C"), metal("#C09A4A", N.GO), cloth("#C9C6BC"), metal("#8FA9A0", A.ST, light="#D8EAE2", dark="#3A4C48")
+KI_SILVER, KI_GOLD, KI_CLOTH, KI_LEAF = metal("#A9ADB4", A.ST, light="#F0F3F6", dark="#4A505C"), metal("#C09A4A", N.GO), replace(cloth("#C9C6BC"), streak=0, mottle=0.06), metal("#8FA9A0", A.ST, light="#D8EAE2", dark="#3A4C48")
 KING = look(KI_SILVER, KI_SILVER, KI_GOLD, KI_CLOTH, leather("#7A6A54"), "leaf", lambda c: C_vein(c) + border(c, 0.030, 0.016, 0.011)[0], 12)
 
 
@@ -818,7 +824,7 @@ def king_helm():
 
 
 def king_torso():
-    parts = G.robe(KING, G.folds(18, 0.04), KI_CLOTH)
+    parts = G.robe(KING, G.folds(18, 0.04), KI_CLOTH, collar=False, top=shade(KI_CLOTH, 0.35))
     parts.append(G.shell(KI_SILVER, lambda c: 0.020 * filigree(c) + border(c, 0.05, 0.03, 0.015, "bt")[0] + 0.05 * smooth(0.05, 0.0, np.abs(c.P[..., 0])) * (c.P[..., 1] < 0), lambda c, h: [(np.maximum(filigree(c) * 0.9, G.rim_of(c, 0.05, sides="bt")), KI_GOLD)], low=lambda th: -0.20 * np.clip(1 - near(th, 0) / 50, 0, 1) - 0.12 * np.clip(1 - near(th, 180) / 50, 0, 1), keel=0.09))
     for s in (-1, 1):
         for i, (x, z, tx, tz) in enumerate(((0.10, 0.02, 0.66, 0.58), (0.10, -0.10, 0.80, 0.26), (0.10, -0.22, 0.72, -0.08))):
@@ -863,6 +869,9 @@ def hide_scales(c, w=0.26, h=0.13):
 SCALED = lambda c, h: [(0.55 * smooth(0.80, 1.0, c.s), DR_HORN), (0.65 * smooth(0.40, 0.10, c.s), Tone("#1A0C0A", "#3A1C14", "#0A0504", rough=0.7, metal=0.0, streak=0, mottle=0))]
 
 
+small_scales = lambda c: 0.55 * hide_scales(c, 0.17, 0.085)  # the soft skin under the great scales
+
+
 def dragon_helm():
     """Made from what a dragon of the Colum let fall in a century of sleep: brow, horns and jaw."""
     parts = G.skull(DR_SCALE, hide_scales, layers=SCALED)
@@ -876,27 +885,26 @@ def dragon_helm():
 
 
 def dragon_torso():
-    """Belly plates before, keeled scale on the flanks, a row of back spines."""
+    """Belly plates before, keeled scale on the flanks; the spine behind is cloth (SpineCape)."""
     front = lambda c: smooth(0.47, 0.43, np.abs(c.P[..., 0]) + 0.18 * np.clip(-c.P[..., 2], 0, 1)) * (c.P[..., 1] < 0)
 
     def relief(c):
         c.front = front(c)
         k = ((c.P[..., 2] + 0.10 * np.abs(c.P[..., 0])) / 0.17) % 1
         return hide_scales(c) * (1 - c.front) + c.front * (0.050 * (1 - k) + 0.015) + border(c, 0.045, 0.02, 0.014, "bt")[0]
-    parts = G.robe(DRAGON) + [G.shell(DR_SCALE, relief, lambda c, h: [(m * (1 - c.front), t) for m, t in SCALED(c, h)] + [(c.front, DR_BELLY)], keel=0.07)]
-    parts += [shard(f"Spine{i}", (0, 0.66 + 0.02 * (i == 1), z + 0.12), (0, 1.02 - 0.05 * i, z - 0.02), 0.26, DR_HORN, (0.99, 0, 0), thick=0.05, belly=0.3, back=True) for i, z in enumerate((0.56, 0.30, 0.04, -0.20))]
+    parts = G.robe(DRAGON, small_scales, layers=SCALED) + [G.shell(DR_SCALE, relief, lambda c, h: [(m * (1 - c.front), t) for m, t in SCALED(c, h)] + [(c.front, DR_BELLY)], keel=0.07)]
     parts += [horn(f"Rib{s}{i}", [(s * 0.96, 0.10, z), (s * 0.94, -0.52, z - 0.02), (s * 0.66, -0.76, z - 0.07), (s * 0.44, -0.80, z - 0.13)], 0.060, DR_HORN, 8, 6) for s in (-1, 1) for i, z in enumerate((0.50, 0.24, -0.02))]
     parts += stone(DRAGON, (0, -0.80, 0.32), (0, -1, 0), 0.13, 1.3) + [plate(DRAGON, f"Hip{t}", [(-1.16, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 24, "lancet", n=5, belly=0.05, layers=SCALED) for t in (-136, -84, 84, 136, 180)]
     return parts + G.belt(DRAGON.leather, DR_HORN, segs=6)
 
 
 def dragon_pauldron():
-    parts = [G.arm(DRAGON.cloth), G.dome(DR_SCALE, hide_scales, SCALED)] + G.lames(DR_SCALE, ((-0.32, 0.75, 0.36), (-0.08, 0.765, 0.36)), hide_scales, SCALED, low=lambda th: -0.10 * np.abs(np.cos(np.radians(np.asarray(th) - 90) * 3)))
+    parts = [G.arm(DRAGON.cloth, small_scales, SCALED), G.dome(DR_SCALE, hide_scales, SCALED)] + G.lames(DR_SCALE, ((-0.32, 0.75, 0.36), (-0.08, 0.765, 0.36)), hide_scales, SCALED, low=lambda th: -0.10 * np.abs(np.cos(np.radians(np.asarray(th) - 90) * 3)))
     return parts + [horn(f"Horn{i}", [(0.52 * math.sin(rad(t)), -0.52 * math.cos(rad(t)), 0.66), (0.78 * math.sin(rad(t)), -0.78 * math.cos(rad(t)), 0.80), (0.98 * math.sin(rad(t)), -0.90 * math.cos(rad(t)), h)], r, DR_HORN, 7, 8, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 30))) for i, (t, h, r) in enumerate(((50, 0.98, 0.080), (92, 1.12, 0.105), (134, 0.98, 0.080)))]
 
 
 def dragon_bracer():
-    return G.low_sleeve(DRAGON.cloth) + [G.vambrace(DR_SCALE, hide_scales, SCALED)] + [horn(f"Spur{i}", [(0.60, 0.05, z), (0.74, 0.16, z + 0.05), (0.80, 0.34, z + 0.14)], 0.055, DR_HORN, 5, 6) for i, z in enumerate((-0.20, 0.10, 0.38))]
+    return G.low_sleeve(DRAGON.cloth, small_scales, SCALED) + [G.vambrace(DR_SCALE, hide_scales, SCALED)] + [horn(f"Spur{i}", [(0.60, 0.05, z), (0.74, 0.16, z + 0.05), (0.80, 0.34, z + 0.14)], 0.055, DR_HORN, 5, 6) for i, z in enumerate((-0.20, 0.10, 0.38))]
 
 
 def dragon_glove():
@@ -910,19 +918,19 @@ def dragon_greave():
 
 # =====================================================================================
 SOURCES = {  # set: (name in the game, the sourcebook's entry, colours of its cloth, what the item says)
-    "Uruk": ("Regalia of Uruk", "Book III, Gilgamesh", [("ArmingSkirtLong", "#CDBE9C"), ("FoldedCape", "#7E3A30")], "The horned cap and lapis scale of the king who united the Unug. No golden age since has matched his."),
-    "Thane": ("Plate of the Long Grudge", "Book II, Thane", [("ArmingSkirt", "#4A4238"), ("ArmCloakTorn", "#6A6258")], "An honourable warrior's plate under rust and broken chain. The book on the belt is borrowed and will be brought back."),
-    "Mourner": ("Mourner of the Wastes", "Book II, The Aspect of Ash", [("ArmingSkirtLong", "#7A756E"), ("TornCape", "#A8A29A"), ("ArmCloakTorn", "#8A857E")], "Leaves of a jungle that is gone. You will remember the words, and not the face."),
-    "Ledger": ("The Appointed Hour", "Book II, Thanatos", [("ArmingSkirtLong", "#3A383E"), ("FoldedCape", "#3A383E")], "Every line on the page is closed but one. The one who wears it is never early."),
-    "Tide": ("The Drowning Light", "Book II, Thalasys", [("ArmingSkirtLong", "#2C5A6C"), ("FoldedCape", "#3E8088")], "Scale, coral and pearl, given to those who came to the deep with respect."),
-    "FirstFlame": ("Vestments of the First Flame", "Book II, Agni; Book IX, Lumengard", [("ArmingSkirtLong", "#D8CCB4"), ("FoldedCape", "#C0582A")], "Worn by the priests who tend the First Flame. Few have ever walked into it. The hem is always warm."),
-    "BornBetween": ("Born Between", "Book II, Hadad", [("ArmingSkirt", "#44546A"), ("FoldedCape", "#4E6078")], "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither."),
-    "Noctyr": ("The Crimson King's Harness", "Book IV, The Age of the Crimson King", [("ArmingSkirtLong", "#3A2C34"), ("FoldedCape", "#6A2436")], "Black plate raised like a cathedral. A continent learned to look down when it passed."),
-    "Nailwarden": ("Nail-Warden", "Book VIII, The Giants of the Nails", [("ArmingSkirt", "#7A6048")], "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the Nails have moved."),
-    "OdinUnit": ("Odin-Unit", "Book VIII, The Aesir and the Vanir", [("ArmingSkirt", "#4A4E58"), ("FoldedCape", "#C8CACC")], "Built towards perfect form for its own sake. The gold marks where it met something better."),
-    "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("SplitSkirtLong", "#2C443A")], "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last."),
-    "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("ArmingSkirtLong", "#D2CEC2"), ("FoldedCape", "#D8D4C8")], "Elven silver from the city that no longer says his name. The name on the crown has been sanded away."),
-    "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ArmingSkirt", "#5A4034"), ("ArmCloakTorn", "#7A5A48")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
+    "Uruk": ("Regalia of Uruk", "Book III, Gilgamesh", [("TuftedSkirt", "#FFFFFF"), ("WovenCape", "#FFFFFF")], "The horned cap and lapis scale of the king who united the Unug. No golden age since has matched his."),
+    "Thane": ("Plate of the Long Grudge", "Book II, Thane", [("MendedSkirt", "#FFFFFF"), ("ArmCloakMended", "#FFFFFF")], "An honourable warrior's plate under rust and broken chain. The book on the belt is borrowed and will be brought back."),
+    "Mourner": ("Mourner of the Wastes", "Book II, The Aspect of Ash", [("CinderRobe", "#FFFFFF"), ("LeafCape", "#FFFFFF"), ("ArmCloakAsh", "#FFFFFF")], "Leaves of a jungle that is gone. You will remember the words, and not the face."),
+    "Ledger": ("The Appointed Hour", "Book II, Thanatos", [("RuledRobe", "#FFFFFF"), ("RuledCape", "#FFFFFF")], "Every line on the page is closed but one. The one who wears it is never early."),
+    "Tide": ("The Drowning Light", "Book II, Thalasys", [("FinRobe", "#FFFFFF"), ("FinCape", "#FFFFFF")], "Scale, coral and pearl, given to those who came to the deep with respect."),
+    "FirstFlame": ("Vestments of the First Flame", "Book II, Agni; Book IX, Lumengard", [("EmberRobe", "#FFFFFF"), ("FlameCape", "#FFFFFF")], "Worn by the priests who tend the First Flame. Few have ever walked into it. The hem is always warm."),
+    "BornBetween": ("Born Between", "Book II, Hadad", [("ClaimedSkirt", "#FFFFFF"), ("ClaimedCape", "#FFFFFF")], "One shoulder is claimed by the sea, the other by the wild. The storm has accepted neither."),
+    "Noctyr": ("The Crimson King's Harness", "Book IV, The Age of the Crimson King", [("ArcadeRobe", "#FFFFFF"), ("WindowCape", "#FFFFFF")], "Black plate raised like a cathedral. A continent learned to look down when it passed."),
+    "Nailwarden": ("Nail-Warden", "Book VIII, The Giants of the Nails", [("NailedHide", "#FFFFFF")], "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the Nails have moved."),
+    "OdinUnit": ("Odin-Unit", "Book VIII, The Aesir and the Vanir", [("PorcelainSkirt", "#FFFFFF"), ("StrapCape", "#FFFFFF")], "Built towards perfect form for its own sake. The gold marks where it met something better."),
+    "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("BoxCoat", "#FFFFFF")], "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one."),
+    "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("TwigRobe", "#FFFFFF"), ("TrainCape", "#FFFFFF")], "Elven silver from the city that no longer says his name. The name on the crown has been sanded away."),
+    "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ShedSkirt", "#FFFFFF"), ("SpineCape", "#FFFFFF"), ("ArmCloakWing", "#FFFFFF")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
 }
 _robe_glove = lambda m: G.soft_glove(m.leather, shade(m.leather, 0.72))
 _plate = lambda m, sole: G.shoe(m.leather, plates=sole)
@@ -935,11 +943,11 @@ BUILDERS = {
     "FirstFlame": dict(Helm=flame_helm, Torso=flame_torso, Pauldron=flame_pauldron, Bracer=flame_bracer, Glove=lambda: _robe_glove(FLAME), Cuisse=lambda: G.thigh(shade(FL_WHITE, 0.8), G.folds(12, 0.03)), Greave=flame_greave, Boot=lambda: G.shoe(FLAME.leather)),
     "BornBetween": dict(Helm=storm_helm, Torso=storm_torso, Pauldron=storm_pauldron, PauldronL=lambda: storm_pauldron(True), Bracer=storm_bracer, Glove=lambda: G.gauntlet(STORM), Cuisse=lambda: G.thigh(STORM.cloth, G.folds(12, 0.03)), Greave=storm_greave, Boot=lambda: _plate(STORM, ST_CLOUD)),
     "Noctyr": dict(Helm=noctyr_helm, Torso=noctyr_torso, Pauldron=noctyr_pauldron, Bracer=noctyr_bracer, Glove=lambda: G.gauntlet(NOCTYR), Cuisse=lambda: G.thigh(NOCTYR.cloth, G.folds(12, 0.03)), Greave=noctyr_greave, Boot=lambda: _plate(NOCTYR, NO_BLACK)),
-    "Nailwarden": dict(Helm=nails_helm, Torso=nails_torso, Pauldron=nails_pauldron, Bracer=nails_bracer, Glove=lambda: G.gauntlet(NAILS), Cuisse=lambda: G.thigh(NAILS.cloth), Greave=nails_greave, Boot=lambda: _plate(NAILS, NA_IRON)),
+    "Nailwarden": dict(Helm=nails_helm, Torso=nails_torso, Pauldron=nails_pauldron, Bracer=nails_bracer, Glove=lambda: G.gauntlet(NAILS), Cuisse=lambda: G.thigh(NAILS.cloth, giant_hide), Greave=nails_greave, Boot=lambda: _plate(NAILS, NA_IRON)),
     "OdinUnit": dict(Helm=unit_helm, Torso=unit_torso, Pauldron=unit_pauldron, PauldronL=unit_trophy, Bracer=unit_bracer, Glove=unit_glove, Cuisse=lambda: G.thigh(OD_GRAPH, ribbed), Greave=unit_greave, Boot=lambda: _plate(UNIT, OD_WHITE)),
     "Coachman": dict(Helm=coach_helm, Torso=coach_torso, Pauldron=coach_pauldron, Bracer=coach_bracer, Glove=lambda: H.gloves(COAT), Cuisse=lambda: H.breeches(replace(COAT, lining=cloth("#3A3630"))), Greave=lambda: H.tall_boot(COAT, 3), Boot=lambda: H.shoes(COAT)),
     "UnnamedKing": dict(Helm=king_helm, Torso=king_torso, Pauldron=king_pauldron, Bracer=king_bracer, Glove=lambda: _robe_glove(KING), Cuisse=lambda: G.thigh(KI_CLOTH, G.folds(12, 0.03)), Greave=king_greave, Boot=lambda: _plate(KING, KI_SILVER)),
-    "Wyrmscale": dict(Helm=dragon_helm, Torso=dragon_torso, Pauldron=dragon_pauldron, Bracer=dragon_bracer, Glove=dragon_glove, Cuisse=lambda: G.thigh(DRAGON.cloth), Greave=dragon_greave, Boot=lambda: _plate(DRAGON, DR_SCALE)),
+    "Wyrmscale": dict(Helm=dragon_helm, Torso=dragon_torso, Pauldron=dragon_pauldron, Bracer=dragon_bracer, Glove=dragon_glove, Cuisse=lambda: G.thigh(DRAGON.cloth, small_scales, SCALED), Greave=dragon_greave, Boot=lambda: _plate(DRAGON, DR_SCALE)),
 }
 DRAPES = {name: row[2] for name, row in SOURCES.items()}
 HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name != "Coachman"}

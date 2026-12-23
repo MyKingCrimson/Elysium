@@ -1093,9 +1093,13 @@ function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 			sheet, tint = base.sheet, base.color
 		end
 		local legs = if slotType == "Pants" then outfitLegs(equipment, def) else nil
-		setLayer(char, layer, legs or sheet, if legs then nil else tint)
 		local look = def and def.look
 		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
+		if look and base and slotType == "Pants" and look.set and not look.sheet and not overlay then
+			-- every set has its own sculpted legs, leather and cloth ones too: they go on over plain hose (a set's colour is its glow, not a dye)
+			overlay, sheet, tint = true, if uploaded(base.sheet) then base.sheet else sheet, base.color
+		end
+		setLayer(char, layer, legs or sheet, if legs then nil else tint)
 		if def and sheet and not overlay then drawn[slotType] = true end
 	end
 	-- A coat is a chestpiece drawn in place of the underarmour it covers; its skirt is ClothWear's.
@@ -1648,7 +1652,7 @@ end)
 player.CharacterRemoving:Connect(close)
 ]==] note("WardrobeClient: written") else note("WardrobeClient: NOT FOUND") end
 end
-hunk("RecipeConfig", 2, [==[		materials = { { "Comp_LeatherStrap", 6 }, { "Comp_ClothWrap", 3 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
+hunk("RecipeConfig", 1, [==[		materials = { { "Comp_LeatherStrap", 6 }, { "Comp_ClothWrap", 3 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
 	-- [/Wardrobe]
 ]==], [==[		materials = { { "Comp_LeatherStrap", 6 }, { "Comp_ClothWrap", 3 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
 	{ output = "CopperOutfit", level = 7, xp = 34, category = "Underarmour",
@@ -1903,7 +1907,7 @@ hunk("RecipeConfig", 2, [==[		materials = { { "Comp_LeatherStrap", 6 }, { "Comp_
 		materials = { { "Comp_ClothWrap", 6 }, { "Comp_LeatherStrap", 1 } }, unlock = { { type = "component", item = "Comp_ClothWrap" } } },
 	-- [/Wardrobe]
 ]==])
-hunk("RecipeConfig", 4, [==[			{ recipe = "Crafting:CaptainsCoat", skill = "Crafting", level = 36 },
+hunk("RecipeConfig", 2, [==[			{ recipe = "Crafting:CaptainsCoat", skill = "Crafting", level = 36 },
 			-- [/Wardrobe] tailor
 ]==], [==[			{ recipe = "Crafting:CaptainsCoat", skill = "Crafting", level = 36 },
 			{ recipe = "Crafting:UnugOutfit", skill = "Crafting", level = 75 },
@@ -1958,21 +1962,14 @@ end
 	remote:FireClient(player, "Sync", payload(c, wearOnly))
 end
 ]==])
-hunk("EquipmentService", 5, [==[				local cur = api.current(player)
-				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look)) end
-			end)
-]==], [==[				local cur = api.current(player)
-				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look, char)) end
-			end)
-]==])
-hunk("EquipmentService", 6, [==[				api.notify(player, "Your underarmour is wearing thin.")
+hunk("EquipmentService", 5, [==[				api.notify(player, "Your underarmour is wearing thin.")
 				S.sync(player)
 			elseif event == "step" then
 ]==], [==[				api.notify(player, "Your underarmour is wearing thin.")
 				S.sync(player, true)
 			elseif event == "step" then
 ]==])
-hunk("EquipmentService", 7, [==[			elseif event == "step" then
+hunk("EquipmentService", 6, [==[			elseif event == "step" then
 				S.sync(player)
 			end
 ]==], [==[			elseif event == "step" then

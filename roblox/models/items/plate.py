@@ -235,6 +235,7 @@ class Surf:
     flat: bool = False
     flip: bool = False
     moves: list = field(default_factory=list)
+    inside: float = 0.0  # how much lighter its back is painted, and the least light it keeps there: hair that hangs free is not black inside
 
     def at(self, u, v):
         p = self.base(u, v)
@@ -247,14 +248,14 @@ def _list(parts):
     return [s for p in parts for s in (_list(p) if isinstance(p, (list, tuple)) else [p])]
 
 
-def surface(name, base, us, vs, tone, relief=None, layers=None, thick=0.04, rims="btlr", back=False, closed=False, weight=1.0, seed=0, flip=False):
+def surface(name, base, us, vs, tone, relief=None, layers=None, thick=0.04, rims="btlr", back=False, closed=False, weight=1.0, seed=0, flip=False, inside=0.0):
     """base(u, v) -> (..., 3). us, vs = station count or list. relief(ctx) -> studs along the
     normal; layers(ctx, h) -> [(mask 0..1, Tone)] painted over `tone` in order.
     rims = which edges show the metal's thickness (b, t, l, r)."""
     grid = lambda s: np.linspace(0, 1, s) if isinstance(s, int) else np.asarray(s, float)
     if closed:
         rims = rims.replace("l", "").replace("r", "")
-    return Surf(name, base, grid(us), grid(vs), tone, relief, layers, thick, rims, back, closed, weight, seed, flip=flip)
+    return Surf(name, base, grid(us), grid(vs), tone, relief, layers, thick, rims, back, closed, weight, seed, flip=flip, inside=inside)
 
 
 def curve(rows, column):
@@ -471,12 +472,13 @@ def _paint(surf: Surf):
     blur = lambda f, r: gaussian_filter(f, (r * step[0], r * step[1]), mode="nearest")
     proud = (h - blur(h, 0.018)) / 0.0055
     broad = (h - blur(h, 0.06)) / 0.016
+    # noise in space where a piece closes on itself: unrolled, its two ends would meet in a hard line
     dome = float((run[-1] / max(run[-1].max(), 1e-6)).min()) < 0.4  # it narrows to a pole
-    cloud = (lambda k, seed: noise3(p, k, seed)) if dome else (lambda k, seed: noise(ctx.x, ctx.y, k, seed))
+    cloud = (lambda k, seed: noise3(p, k, seed)) if dome or surf.closed else (lambda k, seed: noise(ctx.x, ctx.y, k, seed))
     t = cloud(2.3, surf.seed) * 0.6 + cloud(6.1, surf.seed + 1) * 0.4
     grain = (noise(ctx.x * 1.5, ctx.y * 46, 1.0, surf.seed + 2) - 0.5) * smooth(0.35, 0.95, run[-1] / max(run[-1].max(), 1e-6))  # brushed the long way, polished out where a dome closes
     scuff = cloud(21, surf.seed + 4)
-    rim = 1 - smooth(0.0, 0.03, ctx.e) if surf.rims else 0 * h
+    rim = 1 - smooth(0.0, 0.03, ctx.e) if surf.rims and not surf.inside else 0 * h  # the edge of a pelt is not rubbed bright
 
     colour, rough, metal = np.zeros(u.shape + (3,)), np.zeros_like(u), np.zeros_like(u)
     for mask, tone in [(np.ones_like(u), surf.tone)] + (surf.layers(ctx, h) if surf.layers else []):
@@ -627,7 +629,7 @@ def finish(name: str, parts: list, size=(1, 1, 1)):
         raise ValueError(f"{name}: nothing to build")
     verts, faces, uvs, looks, owner, slot = [], [], [], [], [], []
     families = []
-    fines = [_paint(s) for s in surfs]
+    fines = [{**_paint(s), "inside": s.inside} for s in surfs]
     built = [_build(s, fine) for s, fine in zip(surfs, fines)]
     _fold(built, [s.weight for s in surfs])
     for k, s in enumerate(surfs):
@@ -712,7 +714,7 @@ def bake(obj, out: Path, size: int = 512) -> dict[str, Path]:
     mesh.attributes["owner"].data.foreach_get("value", owner)
     big = size * SUPER
     colour, rm, nm = np.zeros((big, big, 3), np.float32), np.zeros((big, big, 2), np.float32), np.zeros((big, big, 3), np.float32)
-    done = np.zeros((big, big), bool)
+    done, lit = np.zeros((big, big), bool), np.zeros((big, big), np.float32)
     for f in range(len(mesh.polygons)):
         ids = [3 * f, 3 * f + 1, 3 * f + 2]
         t = uv[ids] * big
@@ -745,7 +747,8 @@ def bake(obj, out: Path, size: int = 512) -> dict[str, Path]:
         if look[ids, 2].max() > 0.5:  # the cut edge and the back: the plain plate, a little darker
             nm[rows, cols] = (0, 0, 1)
             if look[ids, 2].min() > 0.5:
-                colour[rows, cols] *= 0.82
+                colour[rows, cols] *= 0.82 + fine["inside"]
+                lit[rows, cols] = fine["inside"]
         else:
             hi_n = np.stack([pick(fine["N"][..., k]) for k in range(3)], -1)
             n = w @ normal[ids]
@@ -761,6 +764,7 @@ def bake(obj, out: Path, size: int = 512) -> dict[str, Path]:
     mesh.free_tangents()
     shade = _ao(obj, size)
     shade = np.asarray(Image.fromarray(shade).resize((big, big), Image.BILINEAR))
+    shade = np.maximum(shade, lit)
     colour *= (1 - AO_DEPTH * (1 - np.clip(shade, 0, 1)))[..., None]
     far, near = distance_transform_edt(~done, return_indices=True)
     colour, rm, nm = colour[tuple(near)], rm[tuple(near)], nm[tuple(near)]

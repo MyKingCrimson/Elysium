@@ -191,6 +191,7 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
     """The set's flowing cloths (look.drapes in the game), shown hanging at rest from their real cloth meshes' grids."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
     import cloth_meshes  # noqa: E402
+    CLOTH_ANCHOR.update(getattr(sys.modules.get("panel_cloths"), "ANCHORS", {}))
     made = []
     for mod in (*(sys.modules.get(f"armour_{m}") for m in ("raised", "cuts", "smith", "irons", "cast", "noble", "hunt", "legend", "realms", "second", "steelmaw", "lady", "road")), armour_forged, armour_styles, armour_hide, armour_lore):
         if made or mod is None:

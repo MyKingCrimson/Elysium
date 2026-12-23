@@ -1047,35 +1047,35 @@ do
 	CoachmanHelm = {
 		name = "Coachman's Helm", kind = "armor", slot = "Helmet", set = "Coachman", rarity = "rare", stack = 1, weight = 1.2, hidesHair = true,
 		caption = "Helmet · leather",
-		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		desc = "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one.",
 		stats = { Armor = 4, Poise = 1, Speed = 0.1 },
 		look = { set = "Coachman", style = "leather", color = hex("#FFD060"), helm = "CoachmanHelm" },
 	},
 	CoachmanChest = {
 		name = "Coachman's Greatcoat", kind = "armor", slot = "Chest", set = "Coachman", rarity = "rare", stack = 1, weight = 3.6,
 		caption = "Chestpiece · leather",
-		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		desc = "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one.",
 		stats = { Armor = 8, Poise = 3, Speed = 0.1 },
 		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
 	},
 	CoachmanGloves = {
 		name = "Coachman's Gloves", kind = "armor", slot = "Gloves", set = "Coachman", rarity = "rare", stack = 1, weight = 0.8,
 		caption = "Gloves · leather",
-		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		desc = "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one.",
 		stats = { Armor = 2, Poise = 1, Speed = 0.1 },
 		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
 	},
 	CoachmanGreaves = {
 		name = "Coachman's Greaves", kind = "armor", slot = "Pants", set = "Coachman", rarity = "rare", stack = 1, weight = 1.4,
 		caption = "Pants · leather",
-		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		desc = "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one.",
 		stats = { Armor = 3, Poise = 1, Speed = 0.1 },
 		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
 	},
 	CoachmanBoots = {
 		name = "Coachman's Boots", kind = "armor", slot = "Boots", set = "Coachman", rarity = "rare", stack = 1, weight = 1,
 		caption = "Boots · leather",
-		desc = "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last.",
+		desc = "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one.",
 		stats = { Armor = 2, Poise = 1, Speed = 0.1 },
 		look = { set = "Coachman", style = "leather", color = hex("#FFD060") },
 	},
@@ -1187,83 +1187,6 @@ do
 		note("EquipmentData: " .. named .. " looks of the first sets named (15 and one new name the first time, 0 after that or while their pack is not imported)")
 	end
 end
-hunk("CraftConfig", 1, [==[
-
--- Every metal that can be forged into armour: each has its own smithing look in three cuts
--- (Strength plate, Dexterity, Arcane; models in roblox/models/items/armour_forged.py and armour_styles.py).
-local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
-]==], [==[
-
--- Every metal that can be forged into armour: each has its own smithing look in four cuts
--- (Strength plate, medium, Dexterity, Arcane; models in roblox/models/items/armour_smith/irons/cast/noble.py and armour_cuts.py).
-local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
-]==])
-hunk("CraftConfig", 2, [==[			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
-		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
-]==], [==[			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
-		-- The medium cut (armorCut = "Med"): a harness of fewer plates over a padded coat, between plate and the Duelist cut. (proposed)
-		MedHelm = { name = "Skirmisher's Helm", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 4, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Med",
-			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.2, Weight = 2.2 } },
-		MedCuirass = { name = "Skirmisher's Cuirass", station = "Anvil", bars = 4, comps = { LeatherStrap = 2, ClothWrap = 1 }, lvl = 9, hits = 9, kind = "armor", slot = "Chest", armorCut = "Med",
-			metals = ARMOUR_METALS, base = { Armor = 12.8, Poise = 6.8, Weight = 9, Slow = 0.4 } },
-		MedGauntlets = { name = "Skirmisher's Gauntlets", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Med",
-			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.5 } },
-		MedGreaves = { name = "Skirmisher's Greaves", station = "Anvil", bars = 2, comps = { LeatherStrap = 1, ClothWrap = 1 }, lvl = 6, hits = 6, kind = "armor", slot = "Pants", armorCut = "Med",
-			metals = ARMOUR_METALS, base = { Armor = 6.4, Poise = 3.8, Weight = 5.2, Slow = 0.2 } },
-		MedBoots = { name = "Skirmisher's Boots", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Boots", armorCut = "Med",
-			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.8 } },
-		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
-]==])
-hunk("CraftData", 1, [==[		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
-		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>DexHelm,
-		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
-]==], [==[		def.stats = { Armor = stats.Armor, Poise = stats.Poise, Speed = stats.Speed, Ward = stats.Ward, Resolve = stats.Resolve }
-		-- Each metal has its own set of models per combat cut (ItemModels: <Metal>Helm, <Metal>MedHelm, <Metal>DexHelm,
-		-- <Metal>ArcaneTorso...); a socketed gem colours its sockets. Metals without a set fall back to
-]==])
-hunk("Recipes", 1, [==[--   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
---   minigame (rhythm | forge | jewel | smelt), hits, gems
---
-]==], [==[--   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
---   minigame (rhythm | forge | jewel | smelt), hits, gems,
---   also { skill, level, xp }: a second craft the work asks for and teaches (metal and hide in one piece)
---
-]==])
-hunk("Recipes", 2, [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
-	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
-]==], [==[	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
-	MedHelm = "Armor", MedCuirass = "Armor", MedGauntlets = "Armor", MedGreaves = "Armor", MedBoots = "Armor",
-	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
-]==])
-hunk("Recipes", 3, [==[			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
-			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time,
-		})
-]==], [==[			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
-			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time, also = e.also,
-		})
-]==])
-hunk("Recipes", 4, [==[	return rec.xp
-end
-]==], [==[	return rec.xp
-end
-
--- the first skill that is still too low for the recipe, and the level it needs; levelOf(skill) -> number
-function Recipes.lacking(rec, gemId, levelOf)
-	local req = Recipes.levelReq(rec, gemId)
-	if levelOf(rec.skill) < req then return rec.skill, req end
-	if rec.also and levelOf(rec.also.skill) < rec.also.level then return rec.also.skill, rec.also.level end
-	return nil
-end
-
--- gives one made item's xp to every skill it teaches; share = a bulk item's part; returns the total
-function Recipes.award(rec, gemId, share, give)
-	local xp = Recipes.xp(rec, gemId) * share
-	give(rec.skill, xp)
-	if not rec.also then return xp end
-	give(rec.also.skill, rec.also.xp * share)
-	return xp + rec.also.xp * share
-end
-]==])
 hunk("SkillConfig", 1, [==[		Double = { Max = 0.16, Exp = 1 }, -- "fine bloom" (double pick) chance on top of 4 %
 	},
 ]==], [==[		Double = { Max = 0.16, Exp = 1 }, -- "fine bloom" (double pick) chance on top of 4 %
@@ -1283,294 +1206,6 @@ K.Mastery = {
 		Qiang = "Medium", Hoplite = "Medium", Bo = "Medium", VikingAxe = "Medium", Mace = "Medium", Moonglaive = "Medium",
 		Greatsword = "Heavy", Greataxe = "Heavy", Battleaxe = "Heavy", Twinsun = "Heavy",
 	},
-]==])
-hunk("SkillConfig", 2, [==[K.Gates = {
-	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
-	-- the Duelist cut, Magic for the Spellward cut)
-]==], [==[K.Gates = {
-	-- forged armour by metal: the level needed in the cut's skill (Strength for plate and medium, Dexterity for
-	-- the Duelist cut, Magic for the Spellward cut)
-]==])
-hunk("SkillData", 1, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
-	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
-]==], [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
-	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
-	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
-]==])
-hunk("ItemModels", 1, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
-	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
-	Worn = {
-]==], [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
-	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided, optional }.
-	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
-	Worn = {
-]==])
-hunk("ItemModels", 2, [==[		Gloves = { { "Glove", "Hand", true } },
-		Pants = { { "Greave", "LowerLeg", true } },
-		Boots = { { "Boot", "Foot", true } },
-]==], [==[		Gloves = { { "Glove", "Hand", true } },
-		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
-		Boots = { { "Boot", "Foot", true } },
-]==])
-hunk("ItemModels", 3, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
-	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
-	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses. "<model><metal>" (SwordSilver) is that
-]==], [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
-	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
-	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses. "<model><metal>" (SwordSilver) is that
-]==])
-hunk("ItemModels", 4, [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
-	-- Items whose model is not the default of their icon.
-]==], [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
-	-- A female body wears the set's own female cut ("SteelLady..."), when there is one. Same item, same stats, looks only.
-	FemaleSuffix = "Lady",
-	FemaleAttr = "ElysiumTorso", -- set by RaceBodies on a body with the female torso
-	-- Items whose model is not the default of their icon.
-]==])
-hunk("ItemModels", 5, [==[	return (set and Data[set .. "Torso"]) and set or nil
-end
-]==], [==[	return (set and Data[set .. "Torso"]) and set or nil
-end
-
--- The cut of a set this character wears: the set itself, or its female cut on a female body.
-function ItemModels.cutOf(char: Instance?, set: string): string
-	local lady = set .. CFG.FemaleSuffix
-	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
-end
-
--- The race parts (RaceBodies) stand on the body before it is dressed.
-local function hasTusks(char: Instance?): boolean
-	for _, d in ipairs(char and char:GetDescendants() or {}) do
-		if d:GetAttribute("RaceSlot") == "Tusks" then return true end
-	end
-	return false
-end
-
--- The female cut's own helm on this character ("SteelLadyHelm"), or nil when the set's helm serves: a male body, or a
--- helm that is not in the game yet. A veil that closes over the mouth has a twin with slits for tusks.
-function ItemModels.ladyHelm(char: Instance?, set: string): string?
-	local cut = ItemModels.cutOf(char, set)
-	if cut == set then return nil end
-	local slit = cut .. "TusksHelm"
-	if Data[slit] and ItemModels.available(slit) and hasTusks(char) then return slit end
-	return ItemModels.available(cut .. "Helm") and cut .. "Helm" or nil
-end
-]==])
-hunk("ItemModels", 6, [==[	if not (pieces and style and look) then return false end
-	local wanted = {}
-]==], [==[	if not (pieces and style and look) then return false end
-	local cut = ItemModels.cutOf(char, style)
-	local wanted = {}
-]==])
-hunk("ItemModels", 7, [==[	for _, piece in ipairs(pieces) do
-		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
-		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
-]==], [==[	for _, piece in ipairs(pieces) do
-		local base = cut .. piece[1]
-		if slotType == "Helmet" then -- a female cut may have its own helm; any other set names it
-			base = ItemModels.ladyHelm(char, style) or (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
-		end
-		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
-]==])
-hunk("ItemModels", 8, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
-			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
-			table.insert(wanted, { name = name, part = bodyPart })
-		end
-]==], [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
-			local ready = bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)
-			if ready then
-				table.insert(wanted, { name = name, part = bodyPart })
-			elseif not piece[4] then
-				return false
-			end
-		end
-]==])
-hunk("ItemModels", 9, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
-	for _, d in ipairs(model:GetChildren()) do
-]==], [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
-	local slide = CFrame.identity
-	local shift = (hinge :: any).shift :: Vector3?
-	if shift then -- a mask that is lifted off and laid on top of the helm: out in front of the brow, then up
-		slide = CFrame.new(scaled(shift * fraction + Vector3.new(0, 0, -0.4 * math.sin(math.pi * fraction)), size))
-	end
-	for _, d in ipairs(model:GetChildren()) do
-]==])
-hunk("ItemModels", 10, [==[			if joint then joint.Enabled = false end
-			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
-			if joint then joint.Enabled = true end
-]==], [==[			if joint then joint.Enabled = false end
-			d.CFrame = pivot * slide * turn * pivot:ToObjectSpace(closed)
-			if joint then joint.Enabled = true end
-]==])
-hunk("ArmorVisuals", 1, [==[
-
--- Should hair show? The player's choice wins; otherwise the helmet's default.
-function ArmorVisuals.hairHidden(equipment, look)
-	local helm = EQ.itemAt(equipment, "Helmet")
-]==], [==[
-
-local function optional(name)
-	local m = script.Parent:FindFirstChild(name)
-	return m and m:IsA("ModuleScript") and require(m) or nil
-end
-
--- Open headgear of the female cuts, measured on the helms. "all" = a diadem or crown, every hair shows; "cap" = a real cap,
--- only the hair below its brow band shows; "deep" = a cap down to the nape, long hair is tied under its edge. The hair
--- system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour roster).
--- OPEN_EARS: those that also leave long ears and horns in sight ("ears": the ears only, Iron's raised visor stands where
--- the horns grow); a helmet item can say openCap = true for the same.
-local HAIR_CAP = "ElysiumHairCap"
-local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
-	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
-	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep" }
-local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true }
-
--- Under these the lower end of the Aesir antler's brace would hang out like a loose strap: it hides, the antler stays.
-local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }
-
--- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
--- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
-local function helmCut(char, helm)
-	local set, models = helm.look and helm.look.set, optional("ItemModels")
-	return set and models and (models.ladyHelm(char, set) and models.cutOf(char, set) or set)
-end
-
--- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
--- an open cap although the same helmet closes over a male head.
-function ArmorVisuals.hairHidden(equipment, look, char)
-	local helm = EQ.itemAt(equipment, "Helmet")
-]==])
-hunk("ArmorVisuals", 2, [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true
-end
-]==], [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
-end
-
--- "all", "cap", "deep" or nil: how much hair the worn headgear leaves in sight on this body.
-local function hairCap(equipment, char)
-	local helm = EQ.itemAt(equipment, "Helmet")
-	return helm and OPEN_CAP[helmCut(char, helm) or ""] or nil
-end
-
----------------------------------------------------------------------------
--- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
----------------------------------------------------------------------------
-local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
-	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
-	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
-	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
-	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true, CrestCoat = true, BannerCoat = true } -- cloth kinds that hang behind the hips
-
-local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
-
-local function tellRace(char, equipment)
-	local Races = optional("RaceBodies")
-	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
-	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
-	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
-	local cut = helm and helmCut(char, helm)
-	-- A closed helm hides ears and horns, also when the player lets the hair show; an open one never does.
-	local open = helm and (helm.openCap or OPEN_EARS[cut or ""])
-	if helm and helm.hidesHair == true and open ~= true then char:SetAttribute(Races.CFG.HeadCoveredAttr, true) end
-	local helmName = helm and helm.look and (if cut ~= helm.look.set then cut .. "Helm" else helm.look.helm)
-	local helmModel = helmName and models[helmName]
-	local tail = false
-	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest, char) or {}) do
-		tail = tail or OVER_TAIL[drape.kind] == true
-	end
-	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
-	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
-		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = open == true or open == "ears", OpenCrown = open == true, Graft = OVER_BRACE[cut or ""] == true })
-end
-]==])
-hunk("EquipmentClient", 1, [==[	remote:FireServer("HideHair", look.hideHair)
-	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look)) end
-	refreshHairButton()
-]==], [==[	remote:FireServer("HideHair", look.hideHair)
-	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look, pv.model)) end
-	refreshHairButton()
-]==])
-hunk("RecipeConfig", 1, [==[		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
-	-- [Wardrobe] underarmour recipes: generated by tools/make_underarmour_recipes.py, do not edit by hand
-]==], [==[		materials = { { "Comp_LeatherStrap", 1 }, { "Gem_Amethyst", 1 } }, unlock = { { type = "component", item = "Gem_Amethyst" } } },
-	-- [Steelmaw] steel plates laced to wolf hide: worked at the bench, but only by hands that also know the forge (owner, Dec 22)
-	{ output = "SteelmawHelm", level = 32, xp = 60, category = "Armour", also = { skill = "Smithing", level = 30, xp = 60 },
-		materials = { { "Bar_Steel", 3 }, { "WolfPelt", 1 }, { "WolfFang", 6 }, { "Bone", 2 }, { "Comp_LeatherStrap", 2 } }, unlock = { { type = "component", item = "WolfPelt" } } },
-	{ output = "SteelmawChest", level = 38, xp = 80, category = "Armour", also = { skill = "Smithing", level = 36, xp = 80 },
-		materials = { { "Bar_Steel", 6 }, { "WolfPelt", 3 }, { "Comp_LeatherStrap", 4 }, { "Comp_ClothWrap", 4 } }, unlock = { { type = "component", item = "WolfPelt" } } },
-	{ output = "SteelmawGloves", level = 28, xp = 50, category = "Armour", also = { skill = "Smithing", level = 26, xp = 50 },
-		materials = { { "Bar_Steel", 2 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 2 } }, unlock = { { type = "component", item = "WolfPelt" } } },
-	{ output = "SteelmawPants", level = 34, xp = 65, category = "Armour", also = { skill = "Smithing", level = 32, xp = 65 },
-		materials = { { "Bar_Steel", 4 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 3 } }, unlock = { { type = "component", item = "WolfPelt" } } },
-	{ output = "SteelmawBoots", level = 30, xp = 55, category = "Armour", also = { skill = "Smithing", level = 28, xp = 55 },
-		materials = { { "Bar_Steel", 2 }, { "WolfPelt", 1 }, { "Comp_LeatherStrap", 3 } }, unlock = { { type = "component", item = "WolfPelt" } } },
-	-- [/Steelmaw]
-	-- [Wardrobe] underarmour recipes: generated by tools/make_underarmour_recipes.py, do not edit by hand
-]==])
-hunk("RecipeConfig", 3, [==[}
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
-R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
-]==], [==[}
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Armour", "Clothing", "Leather", "Bags", "Charms" }
-R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
-]==])
-hunk("CraftFramework", 1, [==[	local lvl = S.level(player, rec.skill)
-	local req = Recipes.levelReq(rec, gemId)
-	if lvl < req then return nil, ("You need %s %d."):format(rec.skill, req) end
-	return rec, Recipes.inputs(rec, gemId), lvl
-]==], [==[	local lvl = S.level(player, rec.skill)
-	local skill, req = Recipes.lacking(rec, gemId, function(s) return S.level(player, s) end)
-	if skill then return nil, ("You need %s %d."):format(skill, req) end
-	return rec, Recipes.inputs(rec, gemId), lvl
-]==])
-hunk("CraftFramework", 2, [==[	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
-	S.addXP(player, rec.skill, Recipes.xp(rec, run.gem))
-	RS.discover(player)
-]==], [==[	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
-	Recipes.award(rec, run.gem, 1, function(skill, xp) S.addXP(player, skill, xp) end)
-	RS.discover(player)
-]==])
-hunk("BulkService", 1, [==[		local lvl = S.level(player, rec.skill)
-		if lvl < Recipes.levelReq(rec, q.gem) then Q.stop(player, "level") return end
-		-- materials are consumed per item as it starts (journal in the save)
-]==], [==[		local lvl = S.level(player, rec.skill)
-		if Recipes.lacking(rec, q.gem, function(s) return S.level(player, s) end) then Q.stop(player, "level") return end
-		-- materials are consumed per item as it starts (journal in the save)
-]==])
-hunk("BulkService", 2, [==[		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
-		local xp = Recipes.xp(rec, q.gem) * Recipes.bulkXPShare(rec)
-		q.xp += xp
-		S.addXP(player, rec.skill, xp)
-		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
-]==], [==[		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
-		q.xp += Recipes.award(rec, q.gem, Recipes.bulkXPShare(rec), function(skill, xp) S.addXP(player, skill, xp) end)
-		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
-]==])
-hunk("CraftBookClient", 1, [==[				local can = known and maxCraftable(rec) > 0
-				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and lvl >= rec.levelReq) or (sel.filter == "missing" and known and not can))
-				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
-]==], [==[				local can = known and maxCraftable(rec) > 0
-				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and not Recipes.lacking(rec, nil, level)) or (sel.filter == "missing" and known and not can))
-				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
-]==])
-hunk("CraftBookClient", 2, [==[					if e.known then
-						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
-						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
-]==], [==[					if e.known then
-						local color = Recipes.lacking(e.rec, nil, level) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
-						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
-]==])
-hunk("CraftBookClient", 3, [==[			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
-		if rec.minigame == "rhythm" and book.best[rec.id] then
-]==], [==[			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
-		if rec.also then
-			local have = level(rec.also.skill)
-			info.Text = ("<font color='#%s'>Also %s %d</font> (you: %d) · XP %d\n"):format(
-				(have >= rec.also.level and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.also.skill, rec.also.level, have, rec.also.xp) .. info.Text
-		end
-		if rec.minigame == "rhythm" and book.best[rec.id] then
 ]==])
 
 local report = SS:FindFirstChild("ArmourRosterReport") or Instance.new("StringValue")
