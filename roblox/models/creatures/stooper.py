@@ -67,6 +67,7 @@ SHELL_DARK, SHELL_PALE = ("#1f2327", "#6a7076"), ("#85837d", "#dcd6c8")  # head 
 PEARL = ("#8b9296", "#e2dfd6")
 FLESH = ("#777876", "#ddd4c5")
 FOLD = ("#4b4c4d", "#dccfbd")
+HOLLOW = ("#0f1213", "#8d867b")  # inside the hood, darker the deeper
 ARM = ("#6d7174", "#cfc8bc")
 PAD = ("#8f8c86", "#cdc6ba")
 BONE = ("#8f8d87", "#e4dfd3")
@@ -115,7 +116,7 @@ def _big(u):
 SKIN = TiledBody(SPINE_PATH.p, width, depth, flesh, ROWS, plate_columns, spread=SPREAD,
                  brim=lambda u, x: (1.03 + .05 * _big(u)) * np.where(x > 0, 1.07, .95 + .03 * _big(u)),
                  swell=lambda u: .96 + .2 * _big(u), flare=lambda u: .2 * BULK * smooth_step(.28, .52, u),
-                 bulk=BULK, wear=2, calm=.3, seed=37, shell=_back_shell, pearl=PEARL, flesh=FLESH)
+                 bulk=BULK, wear=2.6, calm=.12, rise=lambda i: 1 + .55 * float(smooth_step(6, 9, i)), pillow=.07, ragged=.08, ridge=.03, front_cap=False, seed=37, shell=_back_shell, pearl=PEARL, flesh=FLESH)
 
 
 def plate_name(i, a, b):
@@ -140,7 +141,7 @@ def leg_limb(row, s):
     path = SKIN.from_under_the_edge([np.array(p, float) for p in path], .4, .55)
     limb = crooked(path, r)
     limb.q[:, 3] *= 1 + .45 * (1 - smooth_step(0, .12, np.linspace(0, 1, len(limb.q))))  # a soft foot of skin
-    return path, limb
+    return path, limb.knuckles(path[2:5], (.42 if row else .05, .42, .42))  # an arm passes close in front of the first pair
 
 
 def palp_limb(i, s):
@@ -231,7 +232,7 @@ def mantle(u, th):
     rx, ry = HEAD_SIZE[0], HEAD_SIZE[1]
     round_ = np.cos(up * .6) * (1 - .16 * up) * (1 - NOSE_IN * up * np.maximum(0, c) ** 2)  # more so at the nose, where the plates are short
     way, high = -ry * .965 * c * round_, .10 + HEAD_SIZE[2] * .72 * np.sin(up * .6) * (1 - .22 * c)
-    tx = HEAD_MIDDLE[0] + rx * .98 * s * round_ * (1 - .24 * c * np.abs(c))
+    tx = HEAD_MIDDLE[0] + rx * (.98 - .08 * (1 - smooth_step(0, .10, u))) * s * round_ * (1 - .24 * c * np.abs(c))
     ty = HEAD_MIDDLE[1] + way * math.cos(HEAD_TILT) - high * math.sin(HEAD_TILT)
     tz = HEAD_MIDDLE[2] + way * math.sin(HEAD_TILT) + high * math.cos(HEAD_TILT)
     k, low = smooth_step(0, .62, u), smooth_step(.74, 1, u)
@@ -255,7 +256,7 @@ def mantle(u, th):
     return np.stack([x + s * h, y - c * h * 1.05, z - .10 * f * smooth_step(.05, .3, u) * (1 - low)], -1), np.clip(g, 0, 1)
 
 
-LINING = ((.03, .93, .0), (.25, .90, .45), (.6, .92, 1.0), (.85, .80, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
+LINING = ((.03, 1.01, .0), (.25, .90, .40), (.6, .92, 1.0), (.85, .80, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
 
 
 def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES):
@@ -270,9 +271,9 @@ def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES
     nv = 40 if fine else 16
     hem = mantle(1, 2 * math.pi * np.arange(nv) / nv)[0]
     middle = np.array((*ROOT[:2], HEM))
-    inner = lambda i, j: (place(middle + (hem[j] - middle) * (LINING[i][1], LINING[i][1], 0) + np.array((0, 0, LINING[i][2]))), mix(FOLD, .45 - .4 * LINING[i][0]), ROUGH["flesh"])  # noqa: E731
+    inner = lambda i, j: (place(middle + (hem[j] - middle) * (LINING[i][1], LINING[i][1], 0) + np.array((0, 0, LINING[i][2]))), mix(HOLLOW, (1 - LINING[i][0]) ** 1.6 * (.75 + .25 * math.sin(16 * math.pi * j / nv))), ROUGH["flesh"])  # noqa: E731
     k = m.grid(len(LINING), nv, inner, (GAP, 0, GAP + 1.2 * size, 4 * size), closed=True, flip=True)
-    m.fan([k(len(LINING) - 1, j) for j in range(nv)][::-1], place(middle + np.array((0, 0, 1.75))), mix(FOLD, .05), ROUGH["flesh"], (GAP * 2, 0, .2))
+    m.fan([k(len(LINING) - 1, j) for j in range(nv)][::-1], place(middle + np.array((0, 0, 1.75))), mix(HOLLOW, 0), ROUGH["flesh"], (GAP * 2, 0, .2))
 
 
 def weigh_mantle(v, place=lambda v: v):
@@ -464,7 +465,7 @@ def parts() -> list[dict]:
             near = lambda v, line=line: np.array([np.argmin(((line - q) ** 2).sum(1)) for q in v]) / 200  # noqa: E731
             stops = [0, *near(np.array(path, float)[[2, 4, 5]])]
             bony(name, "Body", limb, lambda v, near=near, stops=stops, name=name: chain(near(v), stops, [name, name + "Knee", name + "Shin", name + "Foot"], .04),
-                 None if name == "Leg1Left" else "Leg1Left", (260, 30), (20, 7), 1.6, .1)
+                 None if name == "Leg1Left" else "Leg1Left", (420, 12), (24, 7), 1.6, .1)
 
     # ---- the front half
     necks = [f"Neck{k + 1}" for k in range(NECK_BONES)]
@@ -474,7 +475,9 @@ def parts() -> list[dict]:
         rows = np.linspace(.6, NECK_RINGS, 330) if fine else [k + q for k in range(1, NECK_RINGS) for q in (0, .24, .76)] + [NECK_RINGS]
         cols = 130 if fine else 14
         m.grid(len(rows), cols, lambda i, j: PLEATS.point(rows[i], j / cols), (0, 0, 7.6, 4.4), closed=True, flip=True)
-        end = [len(m.v) - cols + j for j in range(cols)]
+        p, _, d, _ = NECK_PATH.frame(0)
+        m.fan([len(m.v) - cols * len(rows) + j for j in range(cols)], p - d * .5, mix(FOLD, .3), ROUGH["flesh"], (GAP * 2, 0, .4))  # closed inside the body too
+        end = [len(m.v) - 1 - cols + j for j in range(cols)]
         m.fan(end[::-1], HEAD_MIDDLE + _tilted(np.array((0, 1.6, .1))), mix(FOLD, .3), ROUGH["flesh"], (GAP, 0, .4))
 
     def weigh_neck(v):
@@ -520,7 +523,7 @@ def parts() -> list[dict]:
 # ---- Blender: bake and export
 def build(folder: Path) -> dict:
     turn = roblox_axes
-    seats = {side: {"root": turn(np.array((x, y, ROOT[2])) - ROOT), "turn": -t, "bow": b} for side, (x, y, t, b) in SLEEPERS.items()}
+    seats = {side: {"root": turn(np.array((x, y, ROOT[2])) - ROOT), "turn": t, "bow": b} for side, (x, y, t, b) in SLEEPERS.items()}
     reach = {f"Arm{side}{k + 1}": np.diff([arm(side)[0].axis(q)[0] for q in (*_arm_stops(), .965)], axis=0)[k] for side in ARMS for k in range(ARM_BONES)}
     return build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
                          {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees"}, reach, LIGHTER)

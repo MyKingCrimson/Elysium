@@ -224,12 +224,26 @@ class Limb:
         out.t, out.a = np.tile((0, 0, 1.0), (len(run), 1)), [np.array((1.0, 0, 0))] * len(run)
         return out
 
+    def knuckles(self, joints, sizes):
+        """Swells the limb at these points into bony knuckles with a collar on both sides; rows() then gives them lines of their own."""
+        run = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(self.q[:, :3], axis=0), axis=1))))
+        thin, share = self.q[:, 3].copy(), np.linspace(0, 1, len(run))
+        self.knots = []
+        for joint, size in zip(joints, sizes):
+            k = np.argmin(((self.q[:, :3] - joint) ** 2).sum(1))
+            x, r = (run - run[k]) / thin[k], thin[k]
+            self.q[:, 3] += r * (size * np.exp(-np.abs(x / 1.15) ** 2.6) + .3 * size * np.exp(-((np.abs(x) - 2.0) / .3) ** 2) - .28 * size * np.exp(-((np.abs(x) - 1.45) / .25) ** 2))
+            self.knots += [float(np.interp(run[k] + q * r, run, share)) for q in (-2.4, -2.0, -1.45, -.75, 0, .75, 1.45, 2.0, 2.4)]
+        return self
+
     def rows(self, count):
         """Shares of the length for a light mesh: many where the limb bends, few where it is straight."""
         turn = np.arccos(np.clip((self.t[1:] * self.t[:-1]).sum(1), -1, 1))
         turn = np.convolve(turn, np.hanning(9) / np.hanning(9).sum(), "same")
         gone = np.concatenate([[0], np.cumsum(1 / len(turn) + 1.1 * turn / max(turn.sum(), 1e-6))])
-        return np.interp(np.linspace(0, gone[-1], count), gone, np.linspace(0, 1, len(gone)))
+        even = np.interp(np.linspace(0, gone[-1], count), gone, np.linspace(0, 1, len(gone)))
+        knots = getattr(self, "knots", [])
+        return sorted([s for s in even if all(abs(s - q) > .5 / count for q in knots)] + knots)
 
     def axis(self, s):
         middle, _, t, _ = self._at(s)

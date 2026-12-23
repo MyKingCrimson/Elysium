@@ -38,8 +38,8 @@ RADIUS = 12.6
 ANGLES = (-62, 176)
 SPINE = tuple((RADIUS * (1 + .26 * (1 - q) ** 3) * 1.12 * math.cos(math.radians(-a - 60)), 1.56 * math.sin(q * 5) - 1.6 * max(0, (q - .75) / .25) ** 2,
                ROOT[2] + RADIUS * (1 + .26 * (1 - q) ** 3) * math.sin(math.radians(-a - 60))) for q, a in zip(np.linspace(0, 1, 15), np.linspace(*ANGLES, 15)))
-WIDTH = ((0, .08, .2, .4, .6, .78, .9, 1), (.9, 1.7, 3.0, 4.4, 4.8, 4.4, 3.5, 2.7))
-DEPTH = ((0, .15, .35, .6, .8, .93, 1), (.5, 1.2, 2.3, 3.0, 2.8, 2.2, 1.9))
+WIDTH = ((0, .03, .08, .2, .4, .6, .78, .9, 1), (.35, 1.0, 1.7, 3.0, 4.4, 4.8, 4.4, 3.5, 2.7))
+DEPTH = ((0, .03, .15, .35, .6, .8, .93, 1), (.22, .6, 1.2, 2.3, 3.0, 2.8, 2.2, 1.9))
 ROWS = 24
 CUT = 12  # plates from this row on belong to the Front mesh
 FULL_ROWS = 7  # so many single plates on the tail
@@ -76,7 +76,7 @@ def plate_columns(i):
 SPINE_PATH = smooth_path(SPINE)
 SKIN = TiledBody(SPINE_PATH, lambda u: np.interp(u, *WIDTH), lambda u: np.interp(u, *DEPTH), flesh, ROWS, plate_columns, spread=.2, right=(0, 1, 0),
                  brim=lambda u, x: 1.03 + 0 * x, swell=lambda u: .96 + .1 * smooth_step(.6, .9, u), flare=lambda u: .5 * smooth_step(.28, .52, u),
-                 bulk=2.46, wear=2, calm=.4, seed=61, seam=(-.05, 0, .05), shell=lambda row, p, g: _shell(math.sin(math.pi * row / ROWS))(p, g), pearl=PEARL, flesh=SKIN_TONE)
+                 bulk=2.46, wear=2, calm=.4, seed=61, seam=(-.05, 0, .05), shell=lambda row, p, g: _shell(math.sin(math.pi * row / ROWS))(p, g), pearl=PEARL, flesh=SKIN_TONE, pillow=.05, ragged=.05, ridge=.02, front_cap=False)
 
 
 def plate_name(i, a, b):
@@ -267,8 +267,18 @@ def head_place(v):
 
 BROW = stooper.worn_brow(head_place, HEAD_SCALE, (0, -1, 0), lambda row, p, g: _shell(.05 + .07 * (stooper.KEEL_ROWS - row))(p, g))
 _p, _, _d, _ = (np.asarray(q) for q in SKIN.frame(np.array(1.0)))
-NECK = (_p - _d * 2.6, _p - _d * .6, _p + _d * .9, (_p + _d * 2 + head_place((.12, -2.6, 8.5))) / 2, head_place((.12, -3.0, 8.35)), head_place((.12, -3.6, 8.0)), head_place((.12, -4.1, 7.75)))
-NECK_RADIUS, NECK_RINGS, NECK_BONES = (1.0, 2.1, 2.7, 2.6, 2.1, 1.7, .9), 9, 3
+
+
+def _neck_line(steps=9, start=(-3.4, 10.0), end=5.0):
+    """One even arc from inside the body to under the plates of the head, so the pleats never crowd each other. start = (studs along, pull), end = pull."""
+    a, b = _p + _d * start[0], head_place((.12, -4.4, 7.62))
+    way = b - head_place((.12, -3.9, 7.87))
+    t = np.linspace(0, 1, steps)[:, None]
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * a + (t ** 3 - 2 * t ** 2 + t) * _d * start[1] + (3 * t ** 2 - 2 * t ** 3) * b + (t ** 3 - t ** 2) * way / np.linalg.norm(way) * end
+
+
+NECK = tuple(_neck_line())
+NECK_RADIUS, NECK_RINGS, NECK_BONES = (1.2, 1.7, 2.4, 2.85, 2.9, 2.75, 2.3, 1.6, .9), 9, 3
 NECK_PATH = Course(NECK, 60, (0, 1.0, 0))
 PLEATS = Pleats(NECK_PATH, NECK_RADIUS, NECK_RINGS, stooper.FOLD, (.45, .10, .14))
 NECK_STOPS = np.linspace(.12, .8, NECK_BONES)
@@ -660,7 +670,7 @@ def veil_mesh() -> tuple:
 
 def build(folder: Path) -> dict:
     turn = roblox_axes
-    seats = [{"root": turn(np.array((x, y, 3.0)) - ROOT), "turn": -t, "bow": b, "path": [turn(p - ROOT) for p in path]} for x, y, t, b, path in feelers()]
+    seats = [{"root": turn(np.array((x, y, 3.0)) - ROOT), "turn": t, "bow": b, "path": [turn(p - ROOT) for p in path]} for x, y, t, b, path in feelers()]
     walk = [{"at": turn(p - ROOT), "up": turn(up), "ahead": turn(ahead)} for p, up, ahead in crawlers()]
     more = {"rootAboveGround": float(ROOT[2]), "feelers": seats, "crawlers": walk,
             "aboutFeelers": "one CradleFeeler_Body each: `root` = the sleeper's HumanoidRootPart, `turn` about +Y and `bow` in degrees, `path` = where Feeler1, Feeler2, ... lie, from the brow to the plate it comes out of"}

@@ -50,6 +50,10 @@ class TiledBody:
     flare: Callable = lambda u: 0 * u
     bulk: float = 1.0  # how much thicker the plates are than the Keeper's
     wear: float = 1.0  # how uneven their free edges are
+    rise: Callable = lambda i: 1.0  # row -> how much further its plates stand off
+    pillow: float = 0.0  # how much the middle of a plate arches above its sides, towards the free edge
+    ragged: float = 0.0  # how much longer one plate is than its neighbour, as a share of its length
+    ridge: float = .010  # height of the growth rings
     calm: float = 1.0  # how much flatter and calmer the rows beside the head are
     back: float = .45  # how far the next plate runs up under a plate, as a share of its length: wide, so a lifted plate never bares the body
     ends: tuple = (.02, .965)
@@ -59,6 +63,7 @@ class TiledBody:
     flesh: tuple = FLESH
     right: tuple = tuple(X)  # turn it round for a body whose belly would come out on top
     seam: tuple = (-.13, -.045, 0, .045, .13)  # where the light mesh has lines beside a seam between two plates
+    front_cap: bool = True  # the end beside the head closes to the end of the spine; False = to its own middle, for one with a bare neck
     small: bool = False  # a narrow strip of plates that needs few points
     plates: list = field(default_factory=list)
 
@@ -142,7 +147,7 @@ class TiledBody:
         for row, ring in ((0, range(cols - 1, -1, -1)), (rows - 1, range(cols))):
             if low if row else high not in (None, self.rows):
                 continue
-            m.fan([row * cols + j for j in ring], self.frame(np.array(1.0))[0] if row == 0 else skin.points[-1].mean(0), rgb(self.flesh[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
+            m.fan([row * cols + j for j in ring], (self.frame(np.array(1.0))[0] if self.front_cap else skin.points[0].mean(0)) if row == 0 else skin.points[-1].mean(0), rgb(self.flesh[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
 
     def weigh(self, weights: Callable, low=0, high=None) -> dict:
         """For draw_all: weights(share, lift, plate, base) of every point the light mesh has."""
@@ -251,8 +256,9 @@ class TiledBody:
         near = 1 - .85 * self.calm * smooth_step(self.rows * .6, self.rows - 1.5, i)  # short rows beside the head keep a calmer edge
         corner = np.where(inner > 0, max(0, near - .3) / .7 * CORNER * (1 - (1 - np.minimum(ar, 1) ** 5) ** (1 / 2.5)), 1.2 * CORNER * np.minimum(ar, 1) ** 4)  # round towards the belly, close beside a neighbour
         edge = corner + (.025 * np.sin(5 * x + q[1]) + .012 * np.sin(13 * x + q[2])) * min(1, k / self.bulk) * self.wear * (.4 + .6 * near) + .035 + .02 * (self.wear - 1)
+        edge = edge + self.ragged * np.sin(number * 2.4 + i) * (1 - ar ** 4)
         free = 1 - inner * ar ** 8  # a plate holds on to the skin at its sides
-        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * (.45 + .55 * near) * (1 - a)) * (1 - .6 * near * groove)) * k  # noqa: E731
+        top = lambda a: (SUNK + (.07 * smooth_step(1, .6, a) + RISE * self.rise(i) * (.45 + .55 * near) * (1 - a) + self.pillow * (1 - ar ** 2.5) * smooth_step(1, .5, a)) * (1 - .6 * near * groove)) * k  # noqa: E731
         thick = THICK * (1 - .55 * near * groove) * k
         run = np.linalg.norm(np.diff(self.base(np.linspace(self.edges[i], self.edges[i + 1], 12), 0.0), axis=0), axis=1).sum() / 1.26  # studs per share of a plate
         begin, end = self._along(i, 1.0, 0 * x), self._along(i - 1, 1.0, 0 * x) if i else np.full(len(x), self.edges[0] * .3)
@@ -290,7 +296,7 @@ class TiledBody:
             normal = np.cross(down, across)
             normal /= np.linalg.norm(normal, axis=1, keepdims=True)
             ring = (a * 3.4 + .5 * x * x + .12 * np.sin(5 * x + q[1])) % 1
-            relief = .010 * k * np.sin(np.pi * ring) ** 2 * free if kind == "top" else 0
+            relief = self.ridge * k * np.sin(np.pi * ring) ** 2 * free if kind == "top" else 0
             points = base + normal * np.broadcast_to(h + relief, x.shape)[:, None]
             band = ring * smooth_step(1, .84, ring)  # growth rings that fade out instead of breaking off
             shade = .12 + .85 * band * (.45 + .55 * np.abs(x)) if kind == "top" else np.full(len(x), .5)
