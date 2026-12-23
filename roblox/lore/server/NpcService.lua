@@ -436,7 +436,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start-up queue: a few rigs per tick, retried while the map's markers stream in
 ---------------------------------------------------------------------------------------------------------------------
-type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string? }
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string?, city: string? }
 
 local function jobs(): { Job }
 	local list: { Job } = {}
@@ -451,7 +451,7 @@ local function jobs(): { Job }
 		if not own and not e.rest then
 			continue -- daily life is switched off: only its plan knows where they are
 		end
-		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, rest = not own and e.rest or nil, run = function(cf)
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, rest = not own and e.rest or nil, city = e.city, run = function(cf)
 			return makeExtra(e, cf)
 		end })
 	end
@@ -462,6 +462,18 @@ local function jobs(): { Job }
 		end })
 	end
 	return list
+end
+
+-- People of a walkable city come and go with its copy: without it they would stand in the empty sky, and nobody could see them.
+local cityPeople: { [Instance]: string } = {}
+local function withTheirCity()
+	local live = workspace:FindFirstChild("LiveCities")
+	for inst, city in pairs(cityPeople) do
+		local there = live == nil or live:FindFirstChild(city) ~= nil
+		if there ~= (inst.Parent ~= nil) then
+			inst.Parent = there and folder or nil
+		end
+	end
 end
 
 local function runQueue(list: { Job })
@@ -477,6 +489,9 @@ local function runQueue(list: { Job })
 			local inst = job.run(cf)
 			if inst then
 				built[job.id] = inst :: any
+				if job.city then
+					cityPeople[inst] = job.city
+				end
 			end
 			made += 1
 			if made % CFG.SpawnPerTick == 0 then
@@ -685,6 +700,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local function check()
 	readMarks()
+	withTheirCity()
 	Life.tick()
 	local quest = Config.Quest
 	local now = os.clock()

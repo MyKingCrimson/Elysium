@@ -80,6 +80,7 @@ local places: { [string]: Place } = {
 	["vessina.street"] = at({}, 0, 0),
 	["sirens_end.quay"] = at({}, 0, 0),
 	["fishing_bay.beach"] = at({}, 0, 0),
+	["auramvale.coin_road"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
 	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
@@ -202,8 +203,9 @@ local spawns: { Spawn } = {
 -- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
 -- needs = the marker of a town with a day plan (LifeData). While daily life is switched off they stand at rest = "town/spot" of
 -- LifeMaps; those without one do not come at all, or they would all stand on the marker.
+-- city = the walkable copy of a city they live in (a child of Workspace.LiveCities): they are there only while the copy is.
 export type Extra = { id: string, name: string, role: string, place: string, onlyWhen: any?, offset: { number }, outfit: string,
-	race: string?, look: { [string]: any }?, barks: string?, face: number?, needs: string?, rest: string?, act: string?, hush: boolean? }
+	race: string?, look: { [string]: any }?, barks: string?, face: number?, needs: string?, rest: string?, act: string?, hush: boolean?, city: string? }
 -- The book: Hearthholm's children, elders and wounded are shut in the keep when the story begins. So the village is quiet
 -- and only grown people are about until this player has brought them out; then the rest come back to the green.
 local FREED = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }
@@ -349,6 +351,25 @@ local extras: { Extra } = {
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
 	{ id = "au_clerk", name = "Guild clerk", role = "Auramvale", place = "auramvale.guildhall", offset = { 6, 0, 2 }, outfit = "guild", race = "Tiefling", barks = "auramvale", look = { wears = { "RoseGlasses" } } },
+	-- The coin road, in the walkable city: whoever trades there wears the Guild's band. Nobody of a quest.
+	{ id = "au_bookmaker", name = "Bookmaker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_bets", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", race = "Dwarf", barks = "auramvale",
+		look = { face = "Sly", skin = 1, brow = 5, hair = "LowTied", hairDye = 6, beard = "Handlebar", beardDye = 6 } },
+	{ id = "au_baker", name = "Baker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_baker", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "auramvale",
+		look = { body = "Female", face = "Bright", skin = 5, brow = 1, hair = "LowBun", hairDye = 2 } },
+	{ id = "au_mapmaker", name = "Mapmaker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_mapmaker", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "scholar", race = "HighElf", barks = "auramvale",
+		look = { face = "Gentle", skin = 6, brow = 2, hair = "LowTied", hairDye = 10, wears = { "Loupe" } } },
+	{ id = "au_sweeper", name = "Sweeper", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/sweep", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "auramvale",
+		look = { face = "Gentle", skin = 1, hair = "NapeTail", hairDye = 10 } },
+	{ id = "au_cask_1", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_jars_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", barks = "auramvale",
+		look = { body = "Female", face = "Steady", skin = 2, brow = 5, hair = "SingleBraid", hairDye = 6 } },
+	{ id = "au_cask_2", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_copper_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", barks = "auramvale",
+		look = { face = "Keen", skin = 6, brow = 1, hair = "ShortLocs", hairDye = 2, beard = "Circle", beardDye = 2 } },
+	{ id = "au_trader", name = "Trader", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/bazaar_back", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "villager_c", race = "WoodElf", barks = "auramvale",
+		look = { face = "Hooded", skin = 5, hair = "Pixie", hairDye = 11 } },
+	{ id = "au_watch_1", name = "City watch", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/road_west", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", barks = "auramvale",
+		look = { body = "Female", face = "Steady", skin = 2, brow = 4, hair = "SingleBraid", hairDye = 8 } },
+	{ id = "au_watch_2", name = "City watch", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/fountain", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", barks = "auramvale",
+		look = { face = "Gentle", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
 	{ id = "au_watch", name = "Guild watch", role = "Auramvale", place = "auramvale.guildhall", offset = { -6, 0, 5 }, outfit = "hired_blade", barks = "auramvale" },
 	-- Sedgecombe: they stand together and talk, fall silent while a player is near, and carry on afterwards. No lines of their own.
 	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, face = -117, outfit = "villager", act = "talk", hush = true,

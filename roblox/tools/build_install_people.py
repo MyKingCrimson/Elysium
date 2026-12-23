@@ -1,8 +1,9 @@
 """Builds the add-ons that bring a place with the lore system of Dec 23 2026 (01:43 Brussels) up to a later daily life.
 
-Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay
+Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay|auramvale
 harbour = install/install_harbour_people.lua: Siren's End, frozen as it was handed over (commit b0dfc04).
-bay     = install/install_fishing_bay.lua: everything up to now, the fishing bay included; runs over the harbour add-on or without it.
+bay     = install/install_fishing_bay.lua: the fishing bay too, frozen at commit 7f250ac; runs over the harbour add-on or without it.
+auramvale = install/install_auramvale_people.lua: everything up to now, the coin road included; runs over the bay add-on, the harbour's or neither.
 An add-on replaces only the scripts that differ, and only if every one of them still holds a text it had before (or already the
 new one). Daily life stays switched off or on, as it was. A later full install_lore.lua brings the same.
 """
@@ -14,9 +15,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALLED = "df21e2e"  # what 6-install_lore.lua wrote
 REPAIRED = "1e754f6"  # what it became with the small repairs 10 to 13
 HARBOUR = "b0dfc04"  # the harbour add-on
+BAY = "7f250ac"  # the fishing bay add-on
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing bay", "the family of the fishing bay (and Siren's End people)", "fishing_bay.beach"),
+    "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "Auramvale's people", "the people of the coin road in Auramvale (and the fishing bay's and Siren's End's)", "auramvale.coin_road"),
 }
 TURN = sys.argv[1]
 NAME, REPORT, SHORT, WHAT, MARKER = TURNS[TURN]
@@ -36,7 +39,7 @@ SCRIPTS = [
     ("server", "LifeService", "server/LifeService.lua", INSTALLED),
     ("client", "LoreClient", "client/LoreClient.client.lua", None),
 ]
-if TURN == "bay":
+if TURN != "harbour":
     SCRIPTS += [("shared", "LoreUiConfig", "shared/LoreUiConfig.lua", INSTALLED), ("ambient", "Barks", "Data/ambient/Barks.lua", INSTALLED)]
 SLEEP = {  # as in tools/life/life_switch.lua
     "LifeData": ("return { towns = towns, standing = standing, walk = WALK }", "return { towns = {}, standing = {}, walk = WALK }"),
@@ -66,14 +69,14 @@ def quote(text: str) -> str:
 
 rows = []
 for where, name, rel, commit in SCRIPTS:
-    new = was(rel, HARBOUR) if TURN == "harbour" else (ROOT / "lore" / rel).read_text()
+    new = was(rel, HARBOUR) if TURN == "harbour" else was(rel, BAY) if TURN == "bay" else (ROOT / "lore" / rel).read_text()
     if commit:
         old = was(rel, commit)
     else:  # LoreClient: only the notice words came later, not the step of the walk
         old = was(rel, REPAIRED).replace("drop = Life.pose(m, pose, drop, dt, r.loco.phase)", "drop = Life.pose(m, pose, drop, dt)")
     assert old != new, f"{name} did not change: take it out"
     awake, asleep = SLEEP.get(name, ("", ""))
-    texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN == "bay" else [])
+    texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}
     if awake:
         assert old.count(awake) == new.count(awake) == 1, name
@@ -89,7 +92,7 @@ local WHERE = {
 	story = game:GetService("ServerStorage"):FindFirstChild("Lore"),
 	server = game:GetService("ServerScriptService"),
 ''' + ("""	ambient = game:GetService("ServerStorage"):FindFirstChild("Lore") and game:GetService("ServerStorage").Lore:FindFirstChild("Data"):FindFirstChild("ambient"),
-""" if TURN == "bay" else "") + '''	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
+""" if TURN != "harbour" else "") + '''	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
 ''' + "".join(rows) + '''}

@@ -245,6 +245,50 @@ local towns: { [string]: Town } = {
 			bay_child_2 = { speed = 6, side = 1, cover = "door_3", day = { { 8.7, "crab_2", "crab" }, { 11.9, "door_3", "home" }, { 13.7, "crab_2", "crab" }, { 18.2, "door_3", "home" } } },
 		},
 	},
+	-- The coin road from Auramvale's western gate to the Arena. At sunrise every shutter in the street goes up at once (LifeFx.shutters); whoever
+	-- trades here works for the Guild and wears its band.
+	auramvale = {
+		needs = "auramvale.coin_road",
+		people = {
+			-- the first batch goes round while it is warm: to the board, where they have stood since before it was light, then to the bazaar
+			au_baker = { speed = 3.6, side = 1.4, cover = "door_baker", day = {
+				{ 6.2, "board_3", "offer", "tray" }, { 8.4, "door_baker", "home", "tray" }, { 9.6, "bazaar_in", "offer", "tray" }, { 12, "door_baker", "home", "tray" },
+				{ 14, "fountain", "offer", "tray" }, { 17, "door_baker", "home", "tray" },
+			} },
+			-- her shutter is the one that sticks: she pushes it up herself, and down again at night (LoreUiConfig.Life.KeeperHours follows these hours)
+			au_mapmaker = { speed = WALK, side = 1, cover = "door_mapmaker", day = {
+				{ 6, "shutter", "shutter_up" }, { 6.5, "door_mapmaker", "read" }, { 11.6, "shop_bookseller", "trade" }, { 13, "door_mapmaker", "read" },
+				{ 16.4, "road_mid", "stand" }, { 17.4, "door_mapmaker", "fold" }, { 19.4, "shutter", "shutter_down" }, { 20.1, "door_mapmaker", "home" },
+			} },
+			au_sweeper = { speed = 4, side = 1.4, cover = "door_cloth_south", day = {
+				{ 5.4, "sweep", "sweep_street" }, { 9, "bench_1", "sit" }, { 10, "sweep", "sweep_street" }, { 12.2, "door_cloth_south", "home" },
+				{ 15.5, "bench_2", "sit" }, { 17.3, "sweep", "sweep_street" }, { 20, "door_cloth_south", "home" },
+			} },
+			-- casks from the cart to the house across the road, until the cart is empty
+			au_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+				{ from = 6.3, to = 11.3, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
+				{ from = 12.2, { 0, "door_jars_south", "home" } },
+				{ from = 13.4, to = 16.4, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
+				{ from = 17.4, { 0, "door_jars_south", "home" } }) },
+			au_cask_2 = { with = "au_cask_1", pair = 5.6 },
+			-- in front of the painted board: the bouts are at noon and after dark
+			au_bookmaker = { speed = 3.8, side = 1, cover = "door_bets", day = {
+				{ 5.6, "board_2", "odds" }, { 12.3, "door_bets", "home" }, { 13.6, "board_2", "odds" }, { 21.5, "door_bets", "home" },
+			} },
+			-- gone before the first shutter moves
+			au_trader = { speed = 3.8, side = 1, cover = "bazaar_back", day = {
+				{ 21.8, "alley", "trade", "roll" }, { 5.2, "bazaar_back", "home", "roll" },
+			} },
+			au_watch_1 = { speed = 4.2, side = 1.4, day = {
+				{ 5, "road_west", "guard", "staff" }, { 8, "road_mid", "guard", "staff" }, { 10.5, "fountain", "guard", "staff" }, { 13.5, "road_west", "guard", "staff" },
+				{ 17.8, "road_mid", "guard", "staff" }, { 23, "bazaar_in", "guard", "staff" },
+			} },
+			au_watch_2 = { speed = 4.2, side = 1.4, day = {
+				{ 5.6, "board_1", "guard", "staff" }, { 9.5, "road_arena", "guard", "staff" }, { 12.6, "board_1", "guard", "staff" }, { 16, "bazaar_in", "guard", "staff" },
+				{ 19, "road_arena", "guard", "staff" },
+			} },
+		},
+	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
 	gilded_path = {

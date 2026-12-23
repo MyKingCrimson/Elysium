@@ -201,6 +201,69 @@ local hip, on = people.bay_mender:FindFirstChildOfClass("Humanoid"), people.bay_
 check(math.abs(stool:FindFirstChildOfClass("Weld").C0.Position.Y + on.Size.Y / 2 + hip.HipHeight - 0.7) < 0.01, "its feet are on the ground")
 play(13.8, 2, Vector3.new(0, 5, 0))
 check(workspace:FindFirstChild("LifeHaul") == nil, "nothing of it is left far away")
+-- the coin road at sunrise: the shutters are down until six and go up together, the mapmaker's by her own hand; the sweeper steps on
+for name, size in pairs({ PropStreetBroom = { 1.7, 7, 0.4 }, PropShutterPole = { 0.2, 6.2, 0.4 }, PropTray = { 3.1, 0.6, 1.3 }, PropSlungCask = { 1.8, 2.6, 2.2 }, PropSlate = { 1.3, 1.4, 0.1 }, PropChalk = { 0.1, 0.4, 0.1 }, PropWatchStaff = { 0.9, 6.1, 0.2 }, PropClothRoll = { 2, 0.5, 0.5 } }) do
+	local p = Instance.new("MeshPart", folder)
+	p.Name, p.Size, p.Transparency = name, Vector3.new(table.unpack(size)), 0
+end
+store:SetAttribute("Life_auramvale", true)
+local road = Data.towns.auramvale
+for id in pairs(road.people) do body(id, "LoreNpc") end
+local function lid(x, keeper)
+	local p = Instance.new("Part", workspace)
+	p.Size, p.CFrame = Vector3.new(6, 2.6, 0.2), CFrame.new(x, 50, 23198)
+	p:SetAttribute("Open", 54)
+	if keeper then p:SetAttribute("Keeper", keeper) end
+	TAGGED("LifeShutter", p)
+	return p, p.CFrame
+end
+local shop, shopOpen = lid(-17667)
+local hers, hersOpen = lid(-17642, "au_mapmaker")
+Show.start(function() end)
+local corner = Vector3.new(-17650, 46, 23215)
+local function shut(p, open) return math.deg(math.acos(math.clamp(p.CFrame.UpVector:Dot(open.UpVector), -1, 1))) end
+play(5.5, 12, corner)
+check(shut(shop, shopOpen) > 50 and shut(hers, hersOpen) > 50, ("shut before sunrise: %.0f %.0f"):format(shut(shop, shopOpen), shut(hers, hersOpen)))
+local out, back, broom = -9, 9, false
+play(10.7, 3, corner)
+play(10.72, 40, corner, function()
+	local p = people.au_sweeper.PrimaryPart.Position
+	for _, s in ipairs(require(store:FindFirstChild("LifeMaps")).auramvale.spots) do
+		if s.id == "sweep" then
+			local on = CFrame.Angles(0, math.rad(s.yaw), 0).LookVector:Dot(p - Vector3.new(s.x, p.Y, s.z))
+			out, back = math.max(out, on), math.min(back, on)
+		end
+	end
+	broom = broom or has("au_sweeper", 1)
+end)
+check(broom and out > 1.4 and out < 1.8 and back > -0.1, ("sweeping, two steps on and two back: %.2f to %.2f"):format(back, out))
+local pole, half, straight = false, false, 0
+play(6, 75, corner, function()
+	local m = people.au_mapmaker
+	if has("au_mapmaker", 1) then
+		pole = true
+		for side, k in pairs({ Left = 0.1, Right = -0.1 }) do
+			m:FindFirstChild(side .. "Hand").CFrame = m.PrimaryPart.CFrame * CFrame.new(k, 0.5 + k * 7, -1.2)
+		end
+		local prop = m:FindFirstChild("LifeProp")
+		local weld = prop:FindFirstChildOfClass("Weld")
+		local up = (weld.Part0.CFrame * weld.C0).UpVector
+		straight = math.max(straight, up:Dot((m:FindFirstChild("LeftHand").Position - m:FindFirstChild("RightHand").Position).Unit))
+	end
+	local a = shut(hers, hersOpen)
+	half = half or (a > 15 and a < 45)
+end)
+check(pole and half and straight > 0.999, "she pushes it up with the pole in both hands: " .. tostring(pole) .. " " .. tostring(half) .. " " .. straight)
+check(shut(hers, hersOpen) < 0.5 and shut(shop, shopOpen) < 0.5, ("all open after sunrise: %.1f %.1f"):format(shut(shop, shopOpen), shut(hers, hersOpen)))
+play(6.35, 6, corner)
+check(has("au_mapmaker", 0), "the pole is put away")
+local loaf, cask, staff = false, false, false
+play(6.4, 120, corner, function()
+	loaf, cask, staff = loaf or has("au_baker", 1), cask or has("au_cask_1", 2) or has("au_cask_2", 2), staff or has("au_watch_2", 1)
+end)
+check(loaf and cask and staff, "tray, cask and staff are carried: " .. tostring(loaf) .. tostring(cask) .. tostring(staff))
+play(20.2, 12, corner)
+check(shut(shop, shopOpen) > 50 and shut(hers, hersOpen) > 50, ("shut at night: %.0f %.0f"):format(shut(shop, shopOpen), shut(hers, hersOpen)))
 -- paused for measuring: nothing moves
 store:SetAttribute("LifePaused", true)
 local was = people.hh_carrier.PrimaryPart.Position

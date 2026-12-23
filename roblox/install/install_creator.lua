@@ -853,7 +853,9 @@ local function bodyTab(raceId: string, look: any): { Section }
 		local label = if r.partLabel then r.partLabel elseif first then "Colour of the " .. string.lower(first.name or first.slot) else "Colour"
 		table.insert(out, field("part", label, r.partDyes, look, "part"))
 	end
-	if raceId ~= "Human" then table.insert(out, markings(r, look)) end
+	-- a people whose only marking is its beard (Dwarf): a woman has none, so the row would do nothing
+	local none = raceId == "Human" or look.body == "Female" and r.marks[1].name == "Beard"
+	if not none then table.insert(out, markings(r, look)) end
 	return out
 end
 

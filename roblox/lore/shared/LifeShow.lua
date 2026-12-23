@@ -26,10 +26,11 @@ local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 local M = {}
 
 type Body = { model: Model, id: string, root: BasePart, lift: number, where: any, cf: CFrame, vel: Vector3, y: number, side: number,
-	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
+	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, ahead: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
 	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
+type Key = { at: number, pose: { [string]: { number } }, flow: boolean? }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
@@ -83,7 +84,7 @@ local function add(inst: Instance)
 	local cf = inst:GetPivot()
 	modelOf[id] = inst
 	bodies[inst] = { model = inst, id = id, root = root, lift = hum and hum.HipHeight + root.Size.Y / 2 or 0, where = nil, cf = cf, vel = Vector3.zero,
-		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0,
+		y = cf.Y, side = 0, sideWant = 0, fresh = true, near = false, rest = false, inside = false, rayAt = 0, gait = 0, ahead = 0,
 		proxy = { CFrame = cf, AssemblyLinearVelocity = Vector3.zero } }
 end
 
@@ -209,6 +210,27 @@ local function handsOn(haul: any): { BasePart }
 	return out
 end
 
+-- Studs in front of their spot after so many steps of their work (LifeActs walks); without a round they take one step and stay.
+local function ahead(w: any, now: number): number
+	local act = not w.moving and Acts[w.act]
+	local walks = act and act.walks
+	if not walks then
+		return 0
+	end
+	local round = math.floor(now / act.every)
+	local u = math.clamp((now - round * act.every - walks.from) / (walks.to - walks.from), 0, 1)
+	local n, studs = round % #walks.studs, 0
+	for i = 1, n do
+		studs += walks.studs[i]
+	end
+	return studs + walks.studs[n + 1] * u * u * (3 - 2 * u)
+end
+
+local function whereIs(id: string): any
+	local mover = movers[id]
+	return mover and Path.now(mover, WorldTime.serverNow(), clockAt, rain())
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -265,7 +287,9 @@ local function step(dt: number)
 		local want = CFrame.lookAt(Vector3.zero, Vector3.new(w.dx, 0, w.dz))
 		local turned = b.cf.Rotation:Lerp(want, ease)
 		local y = b.fresh and b.y or (b.cf.Y - b.lift) + (b.y - (b.cf.Y - b.lift)) * (1 - math.exp(-14 * step))
-		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side
+		local on = ahead(w, now)
+		b.ahead += (on - b.ahead) * (b.fresh and 1 or 1 - math.exp(-9 * step))
+		b.cf = turned + Vector3.new(w.x, y + b.lift, w.z) + want.RightVector * b.side + want.LookVector * b.ahead
 		b.vel = Vector3.new(w.dx, 0, w.dz) * w.speed
 		b.fresh = false
 		b.proxy.CFrame, b.proxy.AssemblyLinearVelocity = b.cf, b.vel
@@ -275,11 +299,12 @@ local function step(dt: number)
 		end
 		local is = model:GetPivot()
 		local settled = (is.Position - b.cf.Position).Magnitude < 0.01 and is.LookVector:Dot(b.cf.LookVector) > 0.99999
-		b.rest = settled and not w.moving
+		b.rest = settled and not w.moving and not (Acts[w.act] and Acts[w.act].walks)
 		if not settled then
 			model:PivotTo(b.cf)
 		end
 	end
+	Fx.shutters(dt, hourNow(), eye, whereIs)
 	for _, haul in ipairs(hauls) do
 		Fx.haul(haul, handsOn(haul), hourNow(), now, eye)
 	end
@@ -310,8 +335,28 @@ function M.greet(model: Model)
 	end
 end
 
+-- The pose of a timeline at t seconds. One table for everybody: it is laid on at once.
+local keyed: { [string]: { number } } = {}
+local function poseAt(act: any, t: number): { [string]: { number } }
+	local keys: { Key } = act.keys
+	t = if act.every then t % act.every else math.clamp(t, 0, keys[#keys].at)
+	local i = 1
+	while i < #keys - 1 and t >= keys[i + 1].at do
+		i += 1
+	end
+	local a, b = keys[i], keys[i + 1]
+	local u = math.clamp((t - a.at) / (b.at - a.at), 0, 1)
+	u = if a.flow and b.flow then u elseif a.flow then u * (2 - u) elseif b.flow then u * u else u * u * (3 - 2 * u)
+	table.clear(keyed)
+	for joint, p in pairs(a.pose) do
+		local q = b.pose[joint]
+		keyed[joint] = { p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u, p[3] + (q[3] - p[3]) * u }
+	end
+	return keyed
+end
+
 local function lay(pose: any, act: any, w: number, t: number, keep: number, still: number?)
-	for joint, p in pairs(act.pose) do
+	for joint, p in pairs(if act.keys then poseAt(act, t) else act.pose) do
 		local a = pose[joint] or { 0, 0, 0 }
 		pose[joint] = { a[1] * (1 - w * keep) + p[1] * w, a[2] * (1 - w * keep) + p[2] * w, a[3] * (1 - w * keep) + p[3] * w }
 	end
@@ -344,6 +389,9 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	local w = b and movers[b.id] and b.where
 	local doing = if w then not w.moving and w.act else model:GetAttribute("Act") or standingAct(model)
 	local want = doing and not talking and Acts[doing] and doing or "stand"
+	if Acts[want].once and not (w and w.since and w.since < Acts[want].once) then
+		want = "stand" -- done, or nobody knows since when: only once, not for ever
+	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cf = b and b.cf or (model.PrimaryPart and model.PrimaryPart.CFrame) or CFrame.identity
 	if want == "talk" and model:GetAttribute("Hush") and root then
@@ -376,8 +424,9 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		a.rolled += w.speed * dt
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
+	Fx.across(model)
 	if ease > 0 then
-		local t = if act.together then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
+		local t = if act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
@@ -427,7 +476,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local to = cf:PointToObjectSpace(a.nodTo)
 		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
 	end
-	local bound = act.together and ease > 0.3 -- both hands and the eyes belong to the rope
+	local bound = (act.together or act.once) and ease > 0.3 -- both hands and the eyes belong to the rope or the pole
 	if bound then
 		look = 0
 	end
@@ -436,7 +485,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	local dip = nod > 0.2 and nod < 0.2 + CFG.NodSeconds and math.sin((nod - 0.2) / CFG.NodSeconds * math.pi) * CFG.NodDegrees or 0
 	pose.N = { n[1] * (1 - a.up) + a.up * 4 - dip, n[2] + a.look, n[3] }
 	local since = now - a.wave
-	if since < CFG.GreetSeconds and not bound then
+	if since < CFG.GreetSeconds and not bound and not act.keys then
 		local u = since / CFG.GreetSeconds
 		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
 	end

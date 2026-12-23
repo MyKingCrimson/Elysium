@@ -1,7 +1,7 @@
 """Runs an add-on for townsfolk (install/install_harbour_people.lua or install/install_fishing_bay.lua) over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
-in their order), with daily life off and on, and checks who stands where once the town's marker is set. bay: over the harbour add-on and without it.
+in their order), with daily life off and on, and checks who stands where once the town's marker is set. bay: over the harbour add-on and without it; auramvale: over the bay's too.
 
-Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay
+Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay|auramvale
 """
 import pathlib
 import re
@@ -11,14 +11,19 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 turn = pathlib.Path(sys.argv[2])
-BAY = sys.argv[3] == "bay"
-FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = ("install_fishing_bay.lua", "FishingBayReport", "fishing_bay", "fishing_bay.beach", 8, 8) if BAY else ("install_harbour_people.lua", "HarbourPeopleReport", "sirens_end", "sirens_end.quay", 11, 10)
+TURN = sys.argv[3]
+FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of the town come with daily life on and off
+    "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "sirens_end", "sirens_end.quay", 11, 10),
+    "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing_bay", "fishing_bay.beach", 8, 8),
+    "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "auramvale", "auramvale.coin_road", 9, 9),
+}[TURN]
+FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac"}  # as they were handed over
 
 
-def source(rel: str) -> str:  # what the add-on brings: the harbour's is frozen as it was handed over
-    if BAY:
+def source(rel: str) -> str:  # what the add-on brings
+    if TURN not in FROZEN:
         return (ROOT / "lore" / rel).read_text()
-    return subprocess.run(["git", "show", f"b0dfc04:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["git", "show", f"{FROZEN[TURN]}:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
 stub = re.search(r"STUB = r'''(.*?)'''", (ROOT / "lore/offline-tests/install_test.py").read_text(), re.S).group(1)
@@ -37,7 +42,7 @@ new = (ROOT / "install" / FILE).read_text()
 quote = lambda t: "[====[\n" + t + "]====]"
 FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "LifeService": "server/LifeService.lua", "LoreClient": "client/LoreClient.client.lua",
          **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
-if BAY:
+if TURN != "harbour":
     FILES |= {"LoreUiConfig": "shared/LoreUiConfig.lua", "Barks": "Data/ambient/Barks.lua"}
 check = "local WANT = {" + ", ".join(f"{n} = {quote(source(f))}" for n, f in FILES.items()) + "}\n" + r'''
 local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
@@ -109,8 +114,9 @@ text += run((turn / "7-life_switch.lua").read_text().replace("local ON = false",
 text += 'holds("LifeShow").Source ..= " " holds("NpcWorld").Source = "old"\n' + run(new) + 'reported("STOPPED: LifeShow") reported("nothing was changed") assert(holds("NpcWorld").Source == "old")\nprint("HARBOUR INSTALL OK")'
 stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("PEOPLE OK")'
 texts = [text, stand]
-if BAY:  # the way it will most likely go: the harbour first
-    texts.append(before + run((ROOT / "install/install_harbour_people.lua").read_text()) + check + run(new) + 'reported("LifeShow written") reported("daily life is off") same(true) print("AFTER THE HARBOUR OK")')
+order = ["install_harbour_people.lua", "install_fishing_bay.lua", "install_auramvale_people.lua"]
+if TURN != "harbour":  # the way it will most likely go: the earlier ones first
+    texts.append(before + "".join(run((ROOT / "install" / n).read_text()) for n in order[:order.index(FILE)]) + check + run(new) + 'reported("LifeShow written") reported("daily life is off") same(true) print("AFTER THE EARLIER ONES OK")')
 bad = 0
 for one in texts:
     with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:

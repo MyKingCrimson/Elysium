@@ -1,15 +1,18 @@
 --!strict
 -- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
--- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
+-- Dependencies: LifeProps, LifeActs, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
 -- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
 --   hold(model, tool?, set?): what somebody has in hand and in front of them;
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
+--   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Props = require(script.Parent:WaitForChild("LifeProps")) :: any
+local Acts = require(script.Parent:WaitForChild("LifeActs")) :: any
 local Maps = require(script.Parent:WaitForChild("LifeMaps")) :: any
 local CFG = (require(script.Parent:WaitForChild("LoreUiConfig")) :: any).Life
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -100,6 +103,88 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 		end
 	end
 end
+
+-- Every frame near the camera: a pole in both hands lies on the line through them.
+function M.across(model: Model)
+	local h = held[model]
+	for _, one in ipairs(h and h.made or {}) do
+		local def = Props[one:GetAttribute("Prop")]
+		local weld = def.across and one:FindFirstChildOfClass("Weld")
+		local upper = weld and model:FindFirstChild(def.across) :: BasePart?
+		local lower = weld and weld.Part0 :: BasePart
+		local root = model.PrimaryPart
+		if upper and lower and root and (upper.Position - lower.Position).Magnitude > 0.1 then
+			local up = (upper.Position - lower.Position).Unit
+			local right = root.CFrame.RightVector
+			right = (right - up * right:Dot(up)).Unit
+			weld.C0 = lower.CFrame:ToObjectSpace(CFrame.fromMatrix(upper.Position + up * def.middle[2], right, up))
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The shutters of a street. The map builds them open and tags them LifeShutter: a part or a model whose pivot lies in the hinge, X along it and -Z out
+-- of the wall. Attributes: Open = degrees from closed to open (more than 0 = the lower edge goes out and up, less = the upper edge goes out and
+-- down), Opens and Closes = hours (not with a keeper), Keeper = the LifeId of
+-- somebody who does it by hand (LifeActs keys with a lid).
+---------------------------------------------------------------------------------------------------------------------
+type Shutter = { inst: PVInstance, open: CFrame, now: number, late: number }
+local shutters: { [Instance]: Shutter } = {}
+
+local function addShutter(inst: Instance)
+	if inst:IsA("PVInstance") and not shutters[inst] then
+		local cf = inst:GetPivot()
+		shutters[inst] = { inst = inst, open = cf, now = inst:GetAttribute("Open") or 0, late = math.noise(cf.X * 0.37, cf.Z * 0.37, 0.5) + 0.5 }
+	end
+end
+
+-- How far the one pushed by hand stands open, 0 to 1; nil = nobody is at it.
+local function byHand(w: any): number?
+	local act = w and not w.moving and Acts[w.act]
+	local keys = act and act.once and act.keys
+	if not keys or not keys[1].lid then
+		return nil
+	end
+	local since, low = w.since or 0, math.min(keys[1].lid, keys[#keys].lid)
+	for i = 2, #keys do
+		local a, b = keys[i - 1], keys[i]
+		if since < b.at then
+			local lid = a.lid + (b.lid - a.lid) * math.clamp((since - a.at) / (b.at - a.at), 0, 1)
+			return (lid - low) / math.abs(keys[#keys].lid - keys[1].lid)
+		end
+	end
+	return if keys[#keys].lid > low then 1 else 0
+end
+
+-- dt since the last call; whereIs(id) = where a townsman is just now (LifePath), nil without a plan.
+function M.shutters(dt: number, hour: number, eye: Vector3, whereIs: (string) -> any)
+	for inst, s in pairs(shutters) do
+		if (s.open.Position - eye).Magnitude > CFG.FarRange then
+			continue
+		end
+		local full = inst:GetAttribute("Open") or 0
+		local w = inst:GetAttribute("Keeper") and whereIs(inst:GetAttribute("Keeper"))
+		local hand = byHand(w)
+		-- the plan's hours for a keeper lie after the latest they can have come to it
+		local hours = if w then CFG.KeeperHours else CFG.ShopHours
+		local want = if hand then hand * full elseif hour >= (inst:GetAttribute("Opens") or hours[1]) and hour < (inst:GetAttribute("Closes") or hours[2]) then full else 0
+		-- all the street at once, and still every hand a little earlier or later than the next
+		local pace = math.abs(full) / CFG.ShutterSeconds * (0.7 + 0.6 * s.late)
+		local now = if hand then want else s.now + math.clamp(want - s.now, -pace * dt, pace * dt)
+		if math.abs(now - s.now) > 0.01 or now == want and s.now ~= want then
+			s.now = now
+			inst:PivotTo(s.open * CFrame.Angles(math.rad(now - full), 0, 0))
+		end
+	end
+end
+
+for _, inst in ipairs(CollectionService:GetTagged("LifeShutter")) do
+	addShutter(inst)
+end
+CollectionService:GetInstanceAddedSignal("LifeShutter"):Connect(addShutter)
+CollectionService:GetInstanceRemovedSignal("LifeShutter"):Connect(function(inst)
+	shutters[inst] = nil
+end)
 
 ---------------------------------------------------------------------------------------------------------------------
 -- A net hauled up the beach: it comes out of the sea while they pull, lies there full for a while and is gone when nobody looks.

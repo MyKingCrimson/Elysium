@@ -7,9 +7,15 @@
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
 --   are on the ground; front = the hand nearer to the net.
+-- keys = poses on a timeline instead of swings, for work with a beginning and an end: every key names all joints it shares with `pose`; flow = passes
+--   through without stopping. every = seconds until it begins again, on the shared clock; once = it is done one time from the moment they arrive, then
+--   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round. lid = how far the shutter they
+--   push stands open, in degrees (LifeFx.shutters).
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string? }
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
+	keys: { Key }?, every: number?, once: number?, walks: { from: number, to: number, studs: { number } }? }
+export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number? }
 export type Burst = { kind: string, every: number, phase: number, at: { number } }
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
@@ -133,6 +139,85 @@ acts.carry_pole_bare_rear = acts.carry_pole_rear
 -- Bent over a barrel that rolls ahead: palms flat on the side toward them, pushing one after the other
 acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50, -20, 0 }, LE = { 28, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
 	swing = { RS = { 6, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }
+
+-- Sweeping the paving with the long broom: three sweeps, each pushed out, held, and drawn back with the broom lifted, then a step on. The broom is
+-- fast to the chest and the arms stay closed round it, so it is the back that sweeps; the lean keeps the brush on the ground through the turn.
+do
+	local base = { RS = { 72.8, 52.5, 0 }, RE = { 23.6, 0, 0 }, LS = { 40.5, -25.6, 0 }, LE = { 23.3, 0, 0 }, W = { -4.5, -42, 5 }, N = { -8, 24, 0 },
+		LH = { 22, 0, -5 }, LK = { -21.6, 0, 0 }, LA = { 0, 0, 0 }, RH = { -2, 0, 5 }, RK = { -21.6, 0, 0 }, RA = { 23.6, 0, 0 } }
+	local SWEEP, STEP = 2.2, 0.95
+	local keys: { Key } = {}
+	local function key(at: number, changed: { [string]: { number } }, flow: boolean?)
+		local pose = table.clone(base)
+		for joint, a in pairs(changed) do
+			pose[joint] = a
+		end
+		table.insert(keys, { at = at, pose = pose, flow = flow })
+	end
+	for i = 0, 2 do
+		local t = i * SWEEP
+		key(t, {})
+		key(t + 0.4, { W = { -5.6, -23, 5 } }, true)
+		key(t + 0.8, { W = { -9.2, -4, 5 } })
+		key(t + 1.1, { W = { -9.2, -4, 5 } })
+		key(t + 1.5, { W = { -4.1, -23, -1 } }, true) -- the upper elbow drops, and the brush comes back clear of the ground
+		key(t + 1.9, {})
+	end
+	local step = 3 * SWEEP
+	key(step, {})
+	key(step + STEP * 0.25, { LH = { 28, 0, -5 }, LK = { -51.6, 0, 0 } }, true)
+	key(step + STEP * 0.5, {})
+	key(step + STEP * 0.75, { RH = { 8, 0, 5 }, RK = { -51.6, 0, 0 } }, true)
+	key(step + STEP, {})
+	acts.sweep_street = { pose = base, keys = keys, every = step + STEP, planted = true, tool = "street_broom",
+		walks = { from = step, to = step + STEP, studs = { 0.85, 0.85, -0.85, -0.85 } } }
+end
+
+-- A shop's shutter pushed up with a forked pole in three pushes, out of the knees and with a step back (measured on the hinge: the fork stays on its
+-- edge). In the evening the same the other way round.
+local PUSH: { Key } = {
+	{ at = 0, lid = 10, pose = { LS = { 50.3, -47.7, 0 }, LE = { 56.5, 0, 0 }, RS = { 52.3, 52.9, 0 }, RE = { 21.3, 0, 0 }, N = { 8, 0, 0 }, RH = { 40.1, 0, 3 }, RK = { -64.5, 0, 0 }, LH = { 28.1, 0, -3 }, LK = { -61.5, 0, 0 }, RA = { 24.3, 0, 0 }, LA = { 33.3, 0, 0 }, W = { -3.0, -4, 0 } } },
+	{ at = 0.5, lid = 10, flow = true, pose = { LS = { 50.3, -47.7, 0 }, LE = { 56.5, 0, 0 }, RS = { 52.3, 52.9, 0 }, RE = { 21.3, 0, 0 }, N = { 8, 0, 0 }, RH = { 40.1, 0, 3 }, RK = { -64.5, 0, 0 }, LH = { 28.1, 0, -3 }, LK = { -61.5, 0, 0 }, RA = { 24.3, 0, 0 }, LA = { 33.3, 0, 0 }, W = { -3.0, -4, 0 } } },
+	{ at = 0.75, lid = 14, flow = true, pose = { LS = { 50, -47.3, 0 }, LE = { 54.5, 0, 0 }, RS = { 63.1, 51.9, 0 }, RE = { 0.2, 0, 0 }, N = { 9.4, 0, 0 }, RH = { 38.2, 0, 3 }, RK = { -61.2, 0, 0 }, LH = { 26.2, 0, -3 }, LK = { -58.2, 0, 0 }, RA = { 23, 0, 0 }, LA = { 32, 0, 0 }, W = { -2.5, -4, 0 } } },
+	{ at = 1.05, lid = 18, flow = true, pose = { LS = { 50.2, -47, 0 }, LE = { 52.9, 0, 0 }, RS = { 62.8, 51.1, 0 }, RE = { 0, 0, 0 }, N = { 10.8, 0, 0 }, RH = { 36.3, 0, 3 }, RK = { -57.9, 0, 0 }, LH = { 24.3, 0, -3 }, LK = { -54.9, 0, 0 }, RA = { 21.7, 0, 0 }, LA = { 30.7, 0, 0 }, W = { -2.0, -4, 0 } } },
+	{ at = 1.3, lid = 22, flow = true, pose = { LS = { 50.8, -46.6, 0 }, LE = { 51.8, 0, 0 }, RS = { 63, 50.3, 0 }, RE = { 0, 0, 0 }, N = { 12.3, 0, 0 }, RH = { 34.2, 0, 3 }, RK = { -54.5, 0, 0 }, LH = { 22.2, 0, -3 }, LK = { -51.5, 0, 0 }, RA = { 20.3, 0, 0 }, LA = { 29.3, 0, 0 }, W = { -1.5, -4, 0 } } },
+	{ at = 1.5, lid = 28, flow = true, pose = { LS = { 52.7, -46.1, 0 }, LE = { 50.9, 0, 0 }, RS = { 64.6, 49, 0 }, RE = { 0, 0, 0 }, N = { 14.8, 0, 0 }, RH = { 30.5, 0, 3 }, RK = { -49.4, 0, 0 }, LH = { 18.8, 0, -3 }, LK = { -45.6, 0, 0 }, RA = { 18.8, 0, 0 }, LA = { 26.9, 0, 0 }, W = { -0.6, -4, 0 } } },
+	{ at = 1.7, lid = 35, flow = true, pose = { LS = { 55.9, -45.6, 0 }, LE = { 50.5, 0, 0 }, RS = { 67.1, 48.5, 0 }, RE = { 0, 0, 0 }, N = { 17.3, 0, 0 }, RH = { 18.3, 0, 3 }, RK = { -72.3, 0, 0 }, LH = { 15.1, 0, -3 }, LK = { -39.4, 0, 0 }, RA = { 54, 0, 0 }, LA = { 24.3, 0, 0 }, W = { 0.3, -4, 0 } } },
+	{ at = 1.95, lid = 39, flow = true, pose = { LS = { 58.5, -45.2, 0 }, LE = { 49.9, 0, 0 }, RS = { 69, 48.4, 0 }, RE = { 0, 0, 0 }, N = { 18.8, 0, 0 }, RH = { 24.8, 0, 3 }, RK = { -38.5, 0, 0 }, LH = { 11.9, 0, -3 }, LK = { -38.4, 0, 0 }, RA = { 13.7, 0, 0 }, LA = { 26.5, 0, 0 }, W = { 0.8, -4, 0 } } },
+	{ at = 2.1, lid = 39, flow = true, pose = { LS = { 58.5, -45.2, 0 }, LE = { 49.9, 0, 0 }, RS = { 69, 48.4, 0 }, RE = { 0, 0, 0 }, N = { 18.8, 0, 0 }, RH = { 24.8, 0, 3 }, RK = { -38.5, 0, 0 }, LH = { 11.9, 0, -3 }, LK = { -38.4, 0, 0 }, RA = { 13.7, 0, 0 }, LA = { 26.5, 0, 0 }, W = { 0.8, -4, 0 } } },
+	{ at = 2.35, lid = 44, flow = true, pose = { LS = { 62.3, -44.7, 0 }, LE = { 48.6, 0, 0 }, RS = { 71.6, 48.3, 0 }, RE = { 0, 0, 0 }, N = { 20.5, 0, 0 }, RH = { 22, 0, 3 }, RK = { -33.7, 0, 0 }, LH = { 1.8, 0, -3 }, LK = { -58.8, 0, 0 }, RA = { 11.7, 0, 0 }, LA = { 57, 0, 0 }, W = { 1.4, -4, 0 } } },
+	{ at = 2.55, lid = 52, flow = true, pose = { LS = { 71.2, -43.8, 0 }, LE = { 43.4, 0, 0 }, RS = { 73.2, 47.3, 0 }, RE = { 7.3, 0, 0 }, N = { 23.4, 0, 0 }, RH = { 17.1, 0, 3 }, RK = { -25.2, 0, 0 }, LH = { 5.1, 0, -3 }, LK = { -22.2, 0, 0 }, RA = { 8.1, 0, 0 }, LA = { 17.1, 0, 0 }, W = { 2.4, -4, 0 } } },
+	{ at = 2.75, lid = 59, flow = true, pose = { LS = { 85.8, -42.7, 0 }, LE = { 30.1, 0, 0 }, RS = { 84.3, 45.9, 0 }, RE = { 0, 0, 0 }, N = { 26.3, 0, 0 }, RH = { 11.4, 0, 3 }, RK = { -15.3, 0, 0 }, LH = { -0.6, 0, -3 }, LK = { -12.3, 0, 0 }, RA = { 3.9, 0, 0 }, LA = { 12.9, 0, 0 }, W = { 3.4, -4, 0 } } },
+	{ at = 3, lid = 64, pose = { LS = { 104.8, -41.9, 0 }, LE = { 4.1, 0, 0 }, RS = { 89.2, 45, 0 }, RE = { 0, 0, 0 }, N = { 28, 0, 0 }, RH = { 6, 0, 3 }, RK = { -6, 0, 0 }, LH = { -6, 0, -3 }, LK = { -3, 0, 0 }, RA = { 0, 0, 0 }, LA = { 9, 0, 0 }, W = { 4.0, -4, 0 } } },
+}
+local function shutter(keys: { Key }): Act
+	return { pose = keys[1].pose, keys = keys, once = 4.4, planted = true, tool = "shutter_pole" }
+end
+local LOWER: { Key } = {}
+for i = #PUSH, 1, -1 do
+	local k = table.clone(PUSH[i])
+	k.at = PUSH[#PUSH].at - k.at
+	table.insert(LOWER, k)
+end
+acts.shutter_up, acts.shutter_down = shutter(PUSH), shutter(LOWER)
+
+-- A tray of loaves held by its two ends: to customers, and on the way to them.
+acts.offer = { pose = { RS = { 21, 0, 0 }, RE = { 53.8, 0, 0 }, LS = { 21, 0, 0 }, LE = { 53.8, 0, 0 }, W = { 3, 0, 0 }, N = { 2, 0, 0 } },
+	swing = { W = { 0, 5, 0, 0.09, 0 }, N = { 3, 16, 0, 0.13, 0.2 } }, tool = "tray" }
+acts.carry_tray = { pose = acts.offer.pose, swing = { W = { 0, 3, 0, 1, 0 }, N = { 0, -3, 0, 1, 0 } }, tool = "tray" }
+-- The odds called out: the slate up in the left hand, the chalk in the right one counts along.
+acts.odds = { pose = { LS = { 61, -33, 0 }, LE = { 4.5, 0, 0 }, RS = { 44, 8, 0 }, RE = { 84, 0, 0 }, W = { 2, 0, 0 }, N = { 3, 0, 0 } },
+	swing = { RS = { 16, 10, 0, 0.55, 0 }, RE = { 14, 0, 0, 1.1, 0.2 }, W = { 0, 6, 0, 0.11, 0 }, N = { 4, 18, 0, 0.13, 0.3 } }, tool = "slate", set = "chalk" }
+-- The city watch: a plain staff beside them, its foot on the ground.
+acts.guard = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 }, LS = { 4, 0, -5 }, LE = { 8, 0, 0 } }, swing = { N = { 0, 22, 0, 0.05, 0 } }, tool = "watch_staff" }
+acts.carry_staff = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 } }, tool = "watch_staff" }
+-- The folded stall in both arms.
+acts.carry_roll = { pose = { RS = { 34.4, 26.4, 0 }, RE = { 32.1, 0, 0 }, LS = { 34.4, -26.4, 0 }, LE = { 32.1, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } }, tool = "roll" }
+-- A cask in two slings under the pole. Walked 5.6 studs apart, the fist closed round the pole in front of the shoulder.
+acts.carry_cask = { pose = { RS = { 53.1, 4.7, 0 }, RE = { 83, 0, 0 }, W = { -2, 0, 0 } }, tool = "cask_pole", set = "cask" }
+acts.carry_cask_rear = { pose = { RS = { 53.1, 2.4, 0 }, RE = { 83.2, 0, 0 }, W = { -2, 0, 0 } } }
+acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
+acts.carry_cask_bare_rear = acts.carry_cask_rear
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
