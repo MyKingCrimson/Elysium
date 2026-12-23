@@ -21,7 +21,7 @@ OWN = {"Mithral": "armour_mithral", **dict.fromkeys(RAISED, "armour_raised")}  #
 def specs(manifest: dict, metal: str) -> list[str]:
     out = []
     for module, models in manifest.items():
-        names = [n for n in models if not (n.endswith("L") and n[:-1] in models)]
+        names = list(models)  # a "...L" in here is a left piece with its own shape; mirrored twins are never listed
         if module in PLAIN and metal in OWN:
             out.append(f"{OWN[metal]}:" + ",".join(names))
         else:
@@ -35,7 +35,11 @@ def pack(source: Path, out: Path) -> str:
     args = [sys.executable, str(ITEMS / "pack.py"), str(out / f"{name}.fbx"), str(out / "work" / name), *specs(json.loads(source.read_text()), name.removeprefix("pack_armour_"))]
     with log.open("w") as f:
         code = subprocess.run(args, cwd=ITEMS, stdout=f, stderr=subprocess.STDOUT).returncode
-    return f"{name}: {'ok' if code == 0 else 'FAILED, see ' + str(log)}"
+    if code != 0:
+        return f"{name}: FAILED, see {log}"
+    pieces = lambda path: {n for models in json.loads(path.read_text()).values() for n in models}
+    lost = sorted(pieces(source) - pieces(out / source.name))
+    return f"{name}: {'MISSING ' + ', '.join(lost) if lost else 'ok'}"
 
 
 if __name__ == "__main__":

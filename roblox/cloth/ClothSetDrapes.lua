@@ -95,6 +95,7 @@ return {
 	Warden = { { kind = "ArmingSkirt", color = hex("#74876A") }, { kind = "FoldedTabard", color = hex("#74876A") } },
 	WardenLady = { { kind = "PathSurcoat", color = hex("#FFFFFF") } },
 	Warlord = { { kind = "ArmingSkirtLong", color = hex("#54202E") }, { kind = "TornCape", color = hex("#5E2232") } },
+	WarlordLady = { { kind = "BannerCoat", color = hex("#FFFFFF") } },
 	Wayfarer = { { kind = "SplitSkirtKnee", color = hex("#8A6240") } },
 	WayfarerLady = { { kind = "RidingSkirt", color = hex("#FFFFFF") } },
 	Wolf = { { kind = "SplitSkirt", color = hex("#6A6864") } },
