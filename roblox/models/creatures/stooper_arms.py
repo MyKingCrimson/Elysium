@@ -308,52 +308,88 @@ def _thorn_weights(arm, s):
     return out
 
 
-def _head_width(u):
-    return np.interp(u, (0, .25, .52, .60, 1), (.27, .30, .52, .47, .02))
+def _head_radius(u):
+    """The stinger: thick where the last plate lies over it, then to one point."""
+    return np.interp(u, (0, .16, .34, .55, .78, 1), (.335, .345, .295, .205, .11, .012))
+
+
+def _head_spot(arm, u):
+    """The middle of the stinger, which bends inwards, and the way out from it towards its edge there."""
+    end = _end(arm)
+    bend = 1.05 * u ** 2.2
+    slope = 1.05 * 2.2 * u ** 1.2 / HEAD_LENGTH
+    out = (end.d * slope - end.a) / math.hypot(1, slope)
+    return end.p + end.d * (u * HEAD_LENGTH * (1 - .05 * u) - .25) - end.a * bend, -out, end.b
+
+
+HEAD_SIDES = {"Left": (1, 0), "Right": (-1, 0), "Over": (0, 1), "Under": (0, -1)}
+HOOKS = ((.27, .46, "Right"), (.44, .30, "Left"), (.56, .36, "Left"))  # share of the stinger, length, and the bone that carries it
+HOOKS_STOWED = {"Right": (-.34, .10), "Left": (-.62, .10)}  # along the arm and sideways, in studs from its end
+
+
+def _hook_base(arm, u):
+    spot, side, _ = _head_spot(arm, u)
+    return spot - side * float(_head_radius(u)) * .78
 
 
 def _head_ways(arm):
     end, ways = _end(arm), {}
-    wide, thin = _head_width(HEAD_STOPS), np.array((.12, .12, .035))
-    for side, sign in (("Left", 1), ("Right", -1)):
+    thin, aside = np.array((.075, .055, .012)), (0, -.055, -.03)  # how it lies in the arm
+    for name, (x, y) in HEAD_SIDES.items():
         rows = []
         for k in KEYS:
-            x = -(STOWED * (1 - HEAD_STOPS) + STOWED_END) * (1 - k) + (HEAD_STOPS * HEAD_LENGTH - .25) * k
-            w = thin + (wide - thin) * smooth_step(.3, 1, k)
-            rows.append([end.p + end.d * x[j] + end.a * sign * w[j] for j in range(3)])
+            row = []
+            for j, u in enumerate(HEAD_STOPS):
+                spot, side, up = _head_spot(arm, u)
+                hidden = end.p - end.d * (STOWED * (1 - u) + STOWED_END) + end.a * aside[j]
+                wide = thin[j] + (float(_head_radius(u)) - thin[j]) * float(smooth_step(.3, 1, k))
+                off = (spot - hidden) @ end.a
+                row.append(hidden + end.d * ((spot - hidden) @ end.d) * k + end.a * off * float(smooth_step(.2, 1, k)) + (side * x + up * y) * wide)
+            rows.append(row)
         for j in range(3):
-            ways[f"Tip{side}{j + 1}"] = [r[j] for r in rows], f"Arm{arm.side}7"
-        stowed, out = end.p - end.d * .30 - end.a * sign * .06, end.p + end.d * (.48 * HEAD_LENGTH - .25) + end.a * sign * .30
-        ways[f"Barb{side}"] = [stowed + end.d * ((out - stowed) @ end.d) * k + end.a * ((out - stowed) @ end.a) * float(smooth_step(.45, 1, k)) for k in KEYS], f"Arm{arm.side}7"
+            ways[f"Tip{name}{j + 1}"] = [row[j] for row in rows], f"Arm{arm.side}7"
+    for name, (along, side) in HOOKS_STOWED.items():
+        out = _hook_base(arm, next(u for u, _, bone in HOOKS if bone == name))
+        hidden = end.p + end.d * along + end.a * side
+        ways[f"Barb{name}"] = [hidden + end.d * ((out - hidden) @ end.d) * k + end.a * ((out - hidden) @ end.a) * float(smooth_step(.45, 1, k)) for k in KEYS], f"Arm{arm.side}7"
     return ways
 
 
-HEAD_ROWS = (0, .25, .40, .52, .60, .80, 1)
+HEAD_ROWS, HEAD_COLUMNS = (0, .10, .22, .34, .46, .58, .70, .82, .92, 1), 10
 
 
 def _draw_head(m, fine, arm):
-    end = _end(arm)
-    us = np.linspace(0, 1, 160) if fine else HEAD_ROWS
-    cols = 48 if fine else 8
+    us = np.linspace(0, 1, 200) if fine else HEAD_ROWS
+    cols = 60 if fine else HEAD_COLUMNS
 
     def point(i, j):
         u, an = us[i], 2 * math.pi * j / cols
         c, s = math.cos(an), math.sin(an)
-        fold = math.cos(5 * an + 3 * u) * (1 - u)
-        thick = .15 * (1 - .92 * u)
-        v = end.p + end.d * (u * HEAD_LENGTH - .25) + end.a * float(_head_width(u)) * c * (1 + .04 * fold) + end.b * thick * (abs(s) ** 1.25 * np.sign(s)) * (1 + .10 * fold)
-        rim = float(smooth_step(.72, .96, abs(c)) * smooth_step(.40, .55, u))
-        return v, mix(SLATE, .28 + .22 * fold + .12 * clouds(v, 3, 4)) * (1 - .45 * rim) + mix(EDGE, .5) * .45 * rim, ROUGH["blade"]
+        spot, side, up = _head_spot(arm, u)
+        f = (u * 9 + .2 * c) % 1
+        saw = (f / .9) ** 1.2 if f < .9 else (1 - f) / .1  # grown in layers, like the sickle
+        r = float(_head_radius(u)) * (1 + .05 * (saw - .5) * (1 - u))
+        keel = float(smooth_step(.25, .5, u)) * max(0, -c) ** 3  # its inner side sharpens into an edge
+        v = spot + side * r * c * (1 + .12 * keel) + up * r * s * (1 - .35 * float(smooth_step(.25, .5, u)) * max(0, -c))
+        edge = float(smooth_step(.62, .90, -c) * smooth_step(.20, .42, u))
+        tone = mix(SLATE, .16 + .50 * saw + .10 * clouds(v, 2, 4))
+        return v, tone * (1 - .95 * edge) + mix(EDGE, .55 + .45 * saw) * .95 * edge, ROUGH["blade"]
     g = m.grid(len(us), cols, point, (0, 0, HEAD_LENGTH, 1.7), closed=True)
-    m.fan([g(len(us) - 1, j) for j in range(cols)][::-1], end.p + end.d * (HEAD_LENGTH * 1.01 - .25), mix(EDGE, .6), ROUGH["blade"], (GAP, 0, .08))
+    m.fan([g(len(us) - 1, j) for j in range(cols)][::-1], _head_spot(arm, 1.008)[0], mix(EDGE, .8), ROUGH["blade"], (GAP, 0, .06))
 
 
 def _weigh_head(v, arm):
-    cols = 8
-    u, c = np.repeat(HEAD_ROWS, cols), np.tile(np.cos(2 * math.pi * np.arange(cols) / cols), len(HEAD_ROWS))
-    u, c = np.append(u, 1), np.append(c, 0)
+    cols = HEAD_COLUMNS
+    an = 2 * math.pi * np.arange(cols) / cols
+    u = np.append(np.repeat(HEAD_ROWS, cols), 1)
+    c, s = (np.append(np.tile(f(an), len(HEAD_ROWS)), q) for f, q in ((np.cos, 1), (np.sin, 0)))
     along = _hat(u, HEAD_STOPS)
-    return {f"Tip{side}{j + 1}": along[j] * (.5 + sign * .5 * c) for side, sign in (("Left", 1), ("Right", -1)) for j in range(3)}
+    out = {}
+    for name, (x, y) in HEAD_SIDES.items():
+        q = c * x + s * y
+        for j in range(3):
+            out[f"Tip{name}{j + 1}"] = along[j] * np.where(q > 0, q * q, 0)
+    return out
 
 
 def _turn(station):
@@ -398,14 +434,14 @@ def moves(arm) -> dict:
     out = {name: {"slide": [p - places[0] for p in places]} for name, (places, _) in _ways(arm).items()}
     for k, (way, hinge) in enumerate(_lobe_ways(arm)):
         if arm.side == LASH:
-            out[f"Lobe{arm.side}{k + 1}"] = {"slide": [(arm.crown * LOBE_UP - way * LOBE_IN) * float(smooth_step(.35, .95, q)) for q in KEYS]}
+            out[f"Lobe{arm.side}{k + 1}"] = {"slide": [(arm.crown * LOBE_UP - way * LOBE_IN) * float(smooth_step(.25, .72, q)) for q in KEYS]}
             continue
         out[f"Lobe{arm.side}{k + 1}"] = {"turn": {"axis": hinge, "degrees": [LOBE_TURN * float(smooth_step(0, .8, q)) for q in KEYS]}}
     if arm.side == LASH:
         joints = [arm.limb.axis(s)[0] for s in arm.stops]
         for k in range(3, len(joints) - 1):
             out[f"Arm{arm.side}{k + 1}"] = {"slide": [(joints[k] - joints[k - 1]) * GROWTH * q for q in KEYS]}
-        out[f"Pad{arm.side}"] = {"slide": [arm.crown * PAD_UP * float(smooth_step(.35, .95, q)) for q in KEYS]}
+        out[f"Pad{arm.side}"] = {"slide": [arm.crown * PAD_UP * float(smooth_step(.25, .72, q)) for q in KEYS]}
     return out
 
 
@@ -438,7 +474,6 @@ def add_parts(add, mesh, arm):
         add(f"Thorn{k + 1}", mesh, bind(horn, base=p - a * sd * r * .40 + out, way=a * sd * .72 - d * .85, bend=-d, length=length, r=.12, wide=1.0, thin=.7),
             lambda v, w=w, side=side: {f"Thorns{side}{n}": np.full(len(v), q) for n, q in w.items()}, "Thorn1" if k else None)
     add("Tip", mesh, bind(_draw_head, arm=arm), bind(_weigh_head, arm=arm))
-    end = _end(arm)
-    for side, sign in (("Left", 1), ("Right", -1)):
-        base = end.p + end.d * (.48 * HEAD_LENGTH - .25) + end.a * sign * .22
-        add(f"Barb{side}", mesh, bind(horn, base=base, way=end.a * sign * .75 - end.d * .55, bend=-end.d, length=.56, r=.12, wide=1.0, thin=.75, tone=.1), lambda v, side=side: f"Barb{side}", None if side == "Left" else "BarbLeft")
+    for k, (at, length, bone) in enumerate(HOOKS):
+        side = _head_spot(arm, at)[1]
+        add(f"Barb{k + 1}", mesh, bind(horn, base=_hook_base(arm, at), way=-side * .8 - _end(arm).d * .55, bend=-_end(arm).d, length=length, r=.10, wide=1.0, thin=.8, tone=.1), lambda v, bone=bone: f"Barb{bone}", "Barb1" if k else None)
