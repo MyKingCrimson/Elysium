@@ -440,7 +440,7 @@ def crimson_cuisse():
 def crimson_greave():
     parts = [Y.hose(BLACKED, True), Y.drum(A.KNEE, BLACKED), limb("Shaft", [(-0.60, 0.520, 0.525), (-0.05, 0.535, 0.550), (0.40, 0.535, 0.550)], FULL, 9, us=BOX, vs=3, tone=BLACKED, rims="t", thick=0.035, relief=lambda c: 0.014 * (noise(c.x, c.y * 2, 2, 5) - 0.5))]
     parts.append(lobe("Shin", [(-0.56, 0.550, 0.570), (0.0, 0.565, 0.595), (0.52, 0.560, 0.640)], 0, 44, "drop", CR, n=7, us=7, belly=0.035, thick=0.045, relief=lambda c: poured(c, 3, 1.0, 0.036), layers=DEEP))
-    parts.append(disc("Spur", (0.560, 0.0, -0.40), (1, 0, 0), 0.085, [(1, -0.02), (0.7, 0.03), (0, 0.045)], LIT, 10))
+    parts.append(disc("Spur", (0.560, 0.0, -0.40), (1, 0, 0), 0.085, [(1, -0.02), (0.7, 0.03), (0, 0.045)], BLACKED, 10))
     return parts
 
 
