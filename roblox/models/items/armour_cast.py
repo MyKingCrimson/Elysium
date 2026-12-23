@@ -290,7 +290,7 @@ def ground(c, width=0.10, height=0.045, sides="btlr"):
     for key, value in (("b", c.eb), ("t", c.et), ("l", c.es), ("r", c.es)):
         if key in sides:
             d = np.minimum(d, value)
-    return -height * np.clip(1 - d / width, 0, 1) + 0.0015 * (noise(c.x, c.y, 40, 5) - 0.5)
+    return -height * np.clip(1 - d / width, 0, 1) + 0.0015 * (K.noise3(c.P, 40, 5) - 0.5)
 
 
 def key(name, wide=0.15, tall=0.26, deep=0.05):
@@ -348,7 +348,7 @@ def adamantine_torso():
 def adamantine_pauldron():
     """One great cube with its edges ground off, standing out square from the shoulder."""
     rows = [(-0.06, 0.62, 0.62), (0.08, 0.685, 0.67), (0.60, 0.685, 0.67), (0.82, 0.49, 0.48), (0.825, 0.004, 0.004)]
-    cube = blockish("Cube", rows, AD, n=6, rims="b", thick=0.07, low=lambda th: 0.62 * A.window(th, -90, 40, 22), relief=lambda c: 0.0015 * (noise(c.x, c.y, 40, 5) - 0.5) - 0.018 * smooth(0.012, 0.0, np.abs(near(heading(c), 90) / 57 * 0.8)) * smooth(0.75, 0.70, c.y))
+    cube = blockish("Cube", rows, AD, n=6, rims="b", thick=0.07, low=lambda th: 0.62 * A.window(th, -90, 40, 22), relief=lambda c: 0.0015 * (K.noise3(c.P, 40, 5) - 0.5) - 0.018 * smooth(0.012, 0.0, np.abs(near(heading(c), 90) / 57 * 0.8)) * smooth(0.75, 0.70, c.y))
     return [cube] + small([key("Key", 0.17, 0.28, 0.05)], (0.685, 0, 0.34), 90) + [
         blockish("Lame", [(-0.24, 0.625, 0.625), (-0.14, 0.66, 0.655), (0.06, 0.65, 0.645)], AD_KEY, span=(-34, 214), us=[-34, 34, 56, 124, 146, 214], n=6, rims="blr", thick=0.05), coat_arm(EARTH)]
 
