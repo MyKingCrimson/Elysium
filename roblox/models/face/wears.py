@@ -409,19 +409,19 @@ def grown_band(p):
 def loupe(p):
     """A naturalist's loupe from Auramvale: one glass for the wing, a second that folds down for the vein."""
     az, z = EYE
-    c, n = v(-.225, -.715, z), v(-.14, -1, 0)
+    c, n = at(-21, z, .035), v(-.14, -1, 0)  # close against the eye: from the side it must not float
     p.disc("clearglass", c, n, .135, .016, sides=16, dome=.02)
     p.hoop("brass", c, n, .145, .024, n=16, sides=5)
     p.hoop("bronze", c + n * .05, n, .125, .012, n=16, sides=4)
     # the second glass, folded up on its hinge
     h = c + v(-.10, -.03, .145)
-    d = v(-.03, -.11, .185)
+    d = v(-.03, -.05, .195)
     p.bead("bronze", h, .03, n=4, m=6)
     p.tube("brass", [h, h + d * .45], .013, n=2, sides=4)
     p.disc("greenglass", h + d * 1.0, v(-.1, -1, .45), .085, .014, sides=12, dome=.012)
     p.hoop("brass", h + d * 1.0, v(-.1, -1, .45), .092, .015, n=12, sides=4)
     # the arm and the band
-    p.tube("brass", [c + v(-.14, .02, .02), at(-46, .10, .06), at(-62, .14, .04)], .016, n=6, sides=4)
+    p.tube("brass", [c + v(-.14, .02, .02), at(-46, .10, .04), at(-62, .14, .04)], .016, n=6, sides=4)
     q = at(-64, .15, .035)
     p.disc("bronze", q, normal(q), .05, .035, sides=8, dome=.01)
     p.strap("leather", [(-64, .15), (-30, .275), (0, .30), (40, .27), (100, .20), (180, .15), (296, .15)], wide=.06, n=30)

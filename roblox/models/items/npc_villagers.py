@@ -1359,10 +1359,14 @@ def shutter_pole():
 
 
 def street_broom():
-    """A broad street broom: (0, 0, 0) between the hands, the brush at z = -3, wide along x."""
-    straw = [_box(f"Tuft{i}", "Timber", (0.17, 0.3 - 0.02 * (i % 2), 0.62), (-0.7 + 0.175 * i, 0, -3.02 - 0.02 * (i % 2)), ("Timber#C9A45C~g~s3", "Timber#B08A46~g~s3")[i % 2], (0, 3.0 * (4 - i), 0)) for i in range(9)]
-    return _prop([_rod("Shaft", (0, 0, -2.7), (0, 0, 2.2), 0.066, "Timber#B08A5A~g~s2"), S.bar("Block", "Timber", [(-0.8, 0, -2.66), (0.8, 0, -2.66)], [(0.17, 0.1)] * 2, side=(0, 1, 0), segs=6, square=4, fine_family="Timber#7A4E30~g~s2"),
-                  _box("Stripe", "Cloth", (1.64, 0.36, 0.05), (0, 0, -2.74), GUILD), straw])
+    """A long street broom, held aslant: (0, 0, 0) in the lower hand, the upper one at z = 1.6.
+    The shaft leans 45.5 degrees towards +x, and the head is set on at that angle, so all of it lies on the paving."""
+    lean, foot = 45.5, -3.2
+    c, k = np.cos(np.radians(lean)), np.sin(np.radians(lean))
+    spot = lambda a, b: (a * c + b * k, 0, foot - a * k + b * c)  # a along the paving, b upwards
+    straw = [_box(f"Tuft{i}", "Timber", (0.17, 0.32 - 0.02 * (i % 2), 0.6), spot(-0.7 + 0.175 * i, -0.38 - 0.02 * (i % 2)), ("Timber#C9A45C~g~s3", "Timber#B08A46~g~s3")[i % 2], (0, lean + 3.0 * (4 - i), 0)) for i in range(9)]
+    return _prop([_rod("Shaft", (0, 0, foot), (0, 0, 2.6), 0.07, "Timber#B08A5A~g~s2"), S.turned("Knob", "Timber", [(0, 0.1), (0.1, 0.06), (0.11, -0.04), (0, -0.09)], 8, at=(0, 0, 2.62), fine_family="Timber#7A4E30~g~s2"),
+                  _box("Block", "Timber", (1.6, 0.34, 0.2), spot(0, 0), "Timber#7A4E30~g~s2", (0, lean, 0)), _box("Stripe", "Cloth", (1.64, 0.37, 0.05), spot(0, -0.09), GUILD, (0, lean, 0)), straw])
 
 
 def slung_cask():
